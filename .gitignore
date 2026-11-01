@@ -1,0 +1,25 @@
+# зависимости, сборки, окружение
+node_modules/
+dist/
+dist-audit/
+dist-report/
+.builds/
+.astro/
+.venv/
+media/raw/
+
+# локальное
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+test-results/
+playwright-report/
+lighthouse-report/
+# сырые отчёты Lighthouse (161 МБ JSON) — сводка в docs/reviews/build-lighthouse.md и round-1-fixes.md
+docs/reviews/lh/
+
+# Firebase CLI
+.firebase/
+firebase-debug.log
