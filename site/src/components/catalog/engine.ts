@@ -373,9 +373,14 @@ export function start(root: HTMLElement) {
   }
 
   // ── Применить: пресет посадочной, рендер, фокус ──
+  /** Куда уйти с посадочной при смене пресета (T05, T16); null — остаёмся */
+  const away = () =>
+    cfg.t === 'T05' || cfg.t === 'T16'
+      ? leavePreset(s, { preset: cfg.p, parent: cfg.pa, landings: cfg.l, fam: data?.c.fam ?? 0, ctx: { sort: cfg.s } })
+      : null;
   async function apply(focus = false) {
-    const away = leavePreset(s, { preset: cfg.p, parent: cfg.pa, landings: cfg.l, fam: data?.c.fam ?? 0, ctx: { sort: cfg.s } });
-    if (cfg.t === 'T05' || cfg.t === 'T16') if (away) return location.assign(away);
+    const to = away();
+    if (to) return location.assign(to);
     await yieldToMain();
     if (!data) return;
     if (url() !== rendered) {
@@ -416,6 +421,9 @@ export function start(root: HTMLElement) {
   if (sheet.open) opened();
   sheet.addEventListener('close', () => {
     isOpen = false;
+    const to = away();
+    // уход с посадочной из записи шторки — replace: «назад» ведёт на посадочную, а не на её копию
+    if (to && pushed) return location.replace(to);
     if (pushed) {
       pushed = false;
       history.back(); // запись шторки; URL выдачи вернёт popstate ниже
