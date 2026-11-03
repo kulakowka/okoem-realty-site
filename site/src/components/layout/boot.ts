@@ -1,6 +1,7 @@
 // L1 boot (D46, 60 §60.8.1): единственная точка входа Astro, только dynamic import(); postbuild встраивает её инлайн
-// в конец <body> (≤ 0,8 КБ br). Острова — по data-load (idle, visible, intent, query), frame L2 — на load + idle или
-// первый ввод; ранний клик по #lead / #quiz ждёт frame или остров ≤ 1 с, потом — нативно; #menu — из <template>.
+// в конец <body> (≤ 1,2 КБ br). Острова — по data-load (idle, visible, intent, query), frame L2 — на load + idle или
+// первый ввод; ранний клик по #lead / #quiz ждёт frame или остров ≤ 1 с, потом — нативно; #menu и строки #napisat —
+// из <template>. Повтор клика — новой задачей: вложенный click() внутри клавиатурного (Enter, Space) движок глушит.
 const mods = import.meta.glob('./**/islands/*.ts', { base: '/src/components/' });
 const by: Record<string, () => Promise<unknown>> = {};
 for (const p in mods) by[p.slice(p.lastIndexOf('/') + 1, -3)] = mods[p] as () => Promise<unknown>;
@@ -11,6 +12,7 @@ const up = (n: string) => {
     void by[n]();
   }
 };
+const $ = (id: string) => document.getElementById(id);
 let fr: Promise<unknown> | undefined;
 const frame = () => (fr ??= import('./frame/frame'));
 const wait: Record<string, () => Promise<unknown>> = {
@@ -36,14 +38,16 @@ addEventListener(
     const t = e.target as Element;
     const b = t.closest?.<HTMLElement>('[commandfor]');
     const id = b?.getAttribute('commandfor') ?? '';
-    if (id === 'menu' && !document.getElementById('menu'))
-      document.body.append((document.getElementById('tpl-menu') as HTMLTemplateElement).content.cloneNode(true)); // #menu из <template> (D77)
+    // #menu — в конец <body> (D77); строки #napisat — на месте шаблона: диалог уже в DOM
+    const tpl = $(`tpl-${id}`) as HTMLTemplateElement | null;
+    if (id === 'menu' && !$('menu') && tpl) document.body.append(tpl.content.cloneNode(true));
+    if (id === 'napisat') tpl?.replaceWith(tpl.content.cloneNode(true));
     if (b && wait[id] && !ok.has(id)) {
       e.preventDefault();
       e.stopImmediatePropagation();
       void Promise.race([wait[id](), new Promise((r) => setTimeout(r, 1000))]).then(() => {
         ok.add(id);
-        b.click();
+        setTimeout(() => b.click());
       });
       return;
     }
@@ -52,12 +56,16 @@ addEventListener(
     e.preventDefault();
     e.stopImmediatePropagation();
     up(el.localName);
-    void customElements.whenDefined(el.localName).then(() => (t as HTMLElement).click());
+    // клик по <svg>/<use> иконки — повторяем на кнопке: у SVG нет click(); define — своя задача, не вложенный клик
+    const c = t.closest<HTMLElement>('button,a,label') ?? (t as HTMLElement);
+    void customElements.whenDefined(el.localName).then(() => c.click?.());
   },
   true,
 );
 if (!('command' in HTMLButtonElement.prototype) || !('closedBy' in HTMLDialogElement.prototype)) void import('../ui/dialog-fallback');
 document.querySelectorAll('.q [data-load="query"]').forEach((el) => up(el.localName));
+// #prog=… (заход с параметрами калькулятора) — остров пока не будим: применение hash сдвигает раскладку (CLS 0,19,
+// ревью buy r1 perf); включить вместе с правкой buy P1-1 и e2e на CLS: if (/^#prog=/.test(location.hash)) up('mortgage-calc')
 // крошки на мобайле — прокрутка к концу (30 §30.7.5): текущая страница в поле зрения с первой отрисовки
 document.querySelectorAll('.crumbs ol').forEach((o) => (o.scrollLeft = o.scrollWidth));
 const start = () =>
@@ -67,9 +75,10 @@ const start = () =>
       const io = new IntersectionObserver((es) => es.forEach((x) => x.isIntersecting && (io.unobserve(x.target), up(x.target.localName))), {
         rootMargin: '200px',
       });
-      document.querySelectorAll<HTMLElement>('[data-load="idle"],[data-load="visible"]').forEach((el) => {
+      // idle, visible и query (query — как idle: префетч JSON выдачи, 20 §20.8.4; при html.q он уже поднят выше)
+      document.querySelectorAll<HTMLElement>('[data-load]:not([data-load=intent])').forEach((el) => {
         if (el.dataset.media && !matchMedia(el.dataset.media).matches) return;
-        if (el.dataset.load === 'idle') up(el.localName);
+        if (el.dataset.load !== 'visible') up(el.localName);
         else io.observe(el);
       });
     },

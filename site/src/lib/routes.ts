@@ -69,8 +69,9 @@ export interface Route {
 const alt = (list: readonly string[]) =>
   list.map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\\{yyyy\\}', '20\\d{2}')).join('|');
 const LISTS: Record<string, readonly string[]> = { COMPANY, SERVICE, P1_WAYS, NOVOSTROYKI };
-/** Регулярка значения параметра по имени */
-const PARAM_RE: Record<string, string> = {
+/** Регулярка значения параметра по имени. Верхний уровень модуля — с @__PURE__: клиентский чанк, которому нужен
+ *  только lotPath() или списки, не тянет таблицу, regexp и compile (§7.3 Ж, ревью core r1 perf) */
+const PARAM_RE: Record<string, string> = /* @__PURE__ */ (() => ({
   ...PARAM,
   zhk: SLUG_RE.source.slice(1, -1),
   slug: SLUG_RE.source.slice(1, -1),
@@ -79,7 +80,7 @@ const PARAM_RE: Record<string, string> = {
   facet: alt(KV_FACET),
   way: alt(WAYS),
   doc: alt(LEGAL),
-};
+}))();
 
 /** Строки таблицы: `T p ix sm gate parent`, «-» — нет значения */
 function rows(src: string): Route[] {
@@ -109,7 +110,7 @@ const P1_PATHS = [
 ];
 
 // порядок важен: match() берёт первое совпадение
-export const ROUTES: readonly Route[] = [
+export const ROUTES: readonly Route[] = /* @__PURE__ */ (() => [
   ...rows(`
 T01 / i pages - -
 T02 /zhk/ i pages - T01
@@ -149,7 +150,7 @@ T28d /pravovaya-informaciya/:doc/ n - - T28
 T29 /:s(SERVICE)/ n - - T01
 T29e /404.html n - - -`),
   ...P1_PATHS.map((p): Route => ({ t: 'P1', p, ix: 'i', prio: 'P1' })),
-];
+])();
 
 /** Файлы и их заголовки (D92, 60 §60.11). ix: a — X-Robots-Tag: noindex всегда · o — только в closed · f — без заголовка */
 export type FileIx = 'a' | 'o' | 'f';
@@ -255,6 +256,13 @@ export interface PlanRef {
   slug: string;
 }
 
+/**
+ * URL лота T08 / T08t без таблицы маршрутов: клиентские чанки выдачи (lotSlots() data, LotCard) импортируют только
+ * её — без ROUTES, compile и словарей (≈ 2,1 КБ br). Равенство с build(route('T08' | 'T08t')) — routes.test.ts.
+ */
+export const lotPath = (l: LotRef): string =>
+  l.kind === 'townhouse' ? `/zhk/${l.zhk}/taunhaus/t${l.korpus}-${l.number}/` : `/zhk/${l.zhk}/kvartira/k${l.korpus}-${l.number}/`;
+
 const z = (zhk: ZhkRef) => ({ zhk: zhk.slug });
 export const url = {
   home: () => '/',
@@ -265,10 +273,7 @@ export const url = {
   townhouses: (zhk: ZhkRef) => build(route('T05t').p, z(zhk)),
   plans: (zhk: ZhkRef) => build(route('T06').p, z(zhk)),
   plan: (fp: PlanRef) => build(route('T07').p, { zhk: fp.zhk, plan: fp.slug }),
-  lot: (l: LotRef) =>
-    l.kind === 'townhouse'
-      ? build(route('T08t').p, { zhk: l.zhk, blok: l.korpus, nomer: l.number })
-      : build(route('T08').p, { zhk: l.zhk, korpus: l.korpus, nomer: l.number }),
+  lot: lotPath,
   chess: (zhk: ZhkRef, k = 1) => (k === 1 ? build(route('T09').p, z(zhk)) : build(route('T09k').p, { ...z(zhk), k2: k })),
   genplan: (zhk: ZhkRef) => build(route('T10').p, z(zhk)),
   hod: (zhk: ZhkRef) => build(route('T11').p, z(zhk)),

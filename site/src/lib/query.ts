@@ -59,7 +59,8 @@ const list = (v: string) => new RegExp(`^(?:${v})(?:,(?:${v}))*$`);
 const range = (n: string) => new RegExp(`^(?:(?:${n})-(?:${n})?|-(?:${n}))$`); // 15.5-30 · 40- · -25.8
 const N1 = '\\d{1,3}(?:\\.\\d)?';
 
-export const GRAMMAR: Record<QueryKey, RegExp> = {
+// верхний уровень — с @__PURE__: импорт QUERY_KEYS или parse() не тянет то, чем не пользуется (клиентские чанки)
+export const GRAMMAR: Record<QueryKey, RegExp> = /* @__PURE__ */ (() => ({
   zhk: list('[a-z]{2}'),
   korpus: list('\\d{1,2}'),
   bedrooms: list('[0-4]'),
@@ -87,11 +88,11 @@ export const GRAMMAR: Record<QueryKey, RegExp> = {
   cell: /^(?:price|area)$/,
   ids: list('[a-z]{2}\\/[kt]\\d{1,2}-\\d{1,4}') /* ≤ 20 */,
   note: /^[^<>]{1,140}$/,
-};
+}))();
 // P1: prog it, sort plan, cell ppm·num; mode — резерв
 export const DEFAULTS: Query = { kind: 'flat', mode: 'tile', cell: 'price' };
 /** Ключи-списки «a,b,c»: в нормализации без дублей и по порядку */
-export const LIST_KEYS: ReadonlySet<QueryKey> = new Set([
+export const LIST_KEYS: ReadonlySet<QueryKey> = /* @__PURE__ */ new Set([
   'zhk',
   'korpus',
   'bedrooms',
@@ -158,4 +159,4 @@ export const HASH = {
 } as const;
 
 /** Регулярка «в query есть фильтр» — для L0 (класс html.q и preload JSON каталога) */
-export const QUERY_RE = new RegExp(`[?&](?:${QUERY_KEYS.join('|')})=`);
+export const QUERY_RE = /* @__PURE__ */ new RegExp(`[?&](?:${QUERY_KEYS.join('|')})=`);

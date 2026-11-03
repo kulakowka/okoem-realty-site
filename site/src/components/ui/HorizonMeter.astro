@@ -4,7 +4,7 @@
 // Шкала — SVG без inline style: ширина заполнения — атрибут, рисование — data-reveal="draw" (40 §40.6.3); исключение
 // [svg-inline] — svg.hm__bar (D114). При horizonKm < 1 шкалы и засечек нет — только note.
 import type { HorizonMeterProps } from '~/types/contracts';
-import { dateText, km } from '~/lib/format';
+import { dateLegal, km } from '~/lib/format';
 import Icon from './Icon.astro';
 import { assertView, fillWidth, viewLine } from './horizon';
 
@@ -13,7 +13,7 @@ const { view, variant } = Astro.props;
 assertView(view);
 const line = viewLine(view);
 const scaleText = `${line.text} · ${view.openSectorDeg}°`;
-const caveat = `Оценка по рельефу на ${dateText(view.asOf)}, не гарантия.`;
+const caveat = `Оценка по рельефу на ${dateLegal(view.asOf)}, не гарантия.`;
 ---
 
 {variant === 'line' && (

@@ -1,30 +1,30 @@
 // Кадры и пресеты (60 §60.9, 30 §30.9.4, 90 §90.15.3; порт lib/images «Сажени» 🔧). Id кадра — из манифеста
-// media (§7.3 А5): `placeholder: true` → .cache/media-ph/{id}.jpg, кроп `{id}~{suffix}` → .cache/media-crops/,
-// иначе мастер src/assets/media/**. AVIF q50 (LCP q45) на брейкпоинт + JPEG q75 одним кандидатом ≈ 1440w, без WebP.
+// media (§7.3 А5, src/data/media-manifest.json): `placeholder: true` → .cache/media-ph/{id}.jpg, кроп `{id}~{suffix}` →
+// .cache/media-crops/, иначе мастер src/assets/media/**. AVIF q50 (LCP q45) на брейкпоинт + JPEG q75 одним кандидатом
+// (≤ 1440w и не шире самого широкого источника пресета), без WebP. srcset не шире источника: ширина больше мастера
+// прижимается к мастеру (90 §90.15.3), а не выбрасывается.
 import type { ImageMetadata } from 'astro';
 import { getImage } from 'astro:assets';
-import fixture from './media.fixture.json';
+import manifestJson from '../data/media-manifest.json';
 
+/** Запись манифеста media (§7.3 А5): все 13 полей обязательны; focus — доли кадра (у кропа — в его координатах) */
 export interface MediaFrame {
   src: string; // путь мастера, кропа или плейсхолдера от site/
   w: number;
   h: number;
-  focus?: string;
-  horizonY?: number;
+  focus: [number, number];
+  horizonY: number | null;
   alt: string;
-  caption?: string;
+  caption: string | null;
   ai: boolean;
-  dominant?: string;
-  zhk?: string | null; // общие кадры G-* — null
-  kind?: string;
-  placeholder?: boolean;
-  sha256?: string;
+  dominant: string;
+  zhk: string | null; // общие кадры G-* — null
+  kind: string;
+  placeholder: boolean;
+  sha256: string | null; // у плейсхолдера — null
 }
 type Manifest = Record<string, MediaFrame>;
-
-const MANIFEST = Object.values(import.meta.glob<Manifest>('/src/data/media-manifest.json', { eager: true, import: 'default' }))[0];
-// TODO(media): до src/data/media-manifest.json — фикстура с весовыми плейсхолдерами (scripts/ph-stub.mjs)
-export const manifest: Manifest = MANIFEST ?? (fixture as Manifest);
+export const manifest = manifestJson as unknown as Manifest;
 
 // Лениво: в сборку попадают только кадры, которые страница действительно кодирует (оригиналы прочих не копируются)
 const FILES = import.meta.glob<ImageMetadata>(['/src/assets/media/**/*.jpg', '/.cache/media-crops/*.jpg', '/.cache/media-ph/*.jpg'], {
@@ -45,6 +45,8 @@ export interface ImgPreset {
   sizes: string;
   /** AVIF-качество: 50, у LCP — 45 */
   q?: number;
+  /** Место уже 160 px хотя бы на одной ширине — метка ИИ `size="s"` «ИИ» (§7.3 Г); иначе — по `sizes` в px */
+  small?: boolean;
 }
 
 const MOB = '(width < 37.5em)';
@@ -100,7 +102,8 @@ export const IMG = {
     sources: [{ crop: '3x2', widths: [360, 540, 720, 1080, 1440] }],
   },
   zhkCompact: { name: 'zhkCompact', sizes: SIZES_3, sources: [{ crop: '3x2', widths: [360, 540, 720] }] },
-  zhkMenu: { name: 'zhkMenu', sizes: '(min-width:100em) 269px, 18vw', sources: [{ crop: '4x3', widths: [320, 640] }] },
+  // карточка мега-меню 170–243 px на 1024–1599: полная метка «Визуализация · ИИ» (≈ 160) не влезает в одну строку
+  zhkMenu: { name: 'zhkMenu', sizes: '(min-width:100em) 269px, 18vw', small: true, sources: [{ crop: '4x3', widths: [320, 640] }] },
   interior: {
     name: 'interior',
     sizes: '(min-width:64em) 58vw, 100vw',
@@ -127,8 +130,34 @@ export const IMG = {
     ],
   },
   cover: { name: 'cover', sizes: SIZES_3, sources: [{ crop: '4x3', widths: [360, 540, 720, 1080] }] },
-  coverRow: { name: 'coverRow', sizes: '96px', sources: [{ crop: '4x3', widths: [240, 360] }] },
+  coverRow: { name: 'coverRow', sizes: '96px', small: true, sources: [{ crop: '4x3', widths: [240, 360] }] },
+  /** Карточка ленты T21 и B16 (30 §30.9.3, content): < 37.5em — строка 96 × 72, шире — плитка 4:3 по SIZES_3 */
+  newsTile: {
+    name: 'newsTile',
+    sizes: SIZES_3.replace(/calc\(100vw - 32px\)$/, '96px'),
+    sources: [{ crop: '4x3', widths: [240, 360, 540, 720, 1080] }],
+  },
 } as const satisfies Record<string, ImgPreset>;
+
+/**
+ * Кроп обложки 16:9 (90 §90.15.3 «мастер или `~16x9`»): у мастера 3:2 — `~16x9`, у мастера 16:9 — сам мастер;
+ * ни того ни другого — `[img-crop]`
+ */
+export function coverCrop(id: string, m: Readonly<Record<string, Pick<MediaFrame, 'w' | 'h'>>> = manifest): '16x9' | undefined {
+  if (m[`${id}~16x9`]) return '16x9';
+  const f = m[id];
+  if (f && Math.abs(f.w / f.h - 16 / 9) < 0.02) return undefined;
+  throw new Error(`[img-crop] у обложки «${id}» нет 16:9 — ни мастера, ни ~16x9`);
+}
+
+/** Обложка T22, T23a — LCP (90 §90.15.3, content): 16:9, [540, 720, 1080, 1440]; < 37.5em — во всю ширину экрана */
+export const articleCover = (id: string): ImgPreset => ({
+  name: 'articleCover',
+  sizes:
+    '(min-width:96em) 1440px, (min-width:80em) calc(100vw - 128px), (min-width:64em) calc(100vw - 80px), (min-width:37.5em) calc(100vw - 64px), 100vw',
+  q: 45,
+  sources: [{ crop: coverCrop(id), widths: [540, 720, 1080, 1440] }],
+});
 
 export interface Preload {
   imagesrcset: string;
@@ -152,25 +181,35 @@ export function frameOf(id: string, crop?: string): MediaFrame {
   return f;
 }
 
-/** Кодирование кадра по пресету: AVIF на брейкпоинт, JPEG ≈ 1440w для <img> */
+/** Метка ИИ — короткая «ИИ» (§7.3 Г «< 160 px — size="s"»): флаг пресета или любой px-слот `sizes` < 160 (у плитки
+ *  ленты 96 px на мобайле — тоже «ИИ» на всех ширинах: одна разметка, метка не вылезает за кадр нигде) */
+export function isSmall(preset: Pick<ImgPreset, 'sizes' | 'small'>): boolean {
+  if (preset.small) return true;
+  return [...preset.sizes.matchAll(/(?:^|[\s,])(\d+(?:\.\d+)?)px(?:\s*(?:,|$))/g)].some((m) => Number(m[1]) < 160);
+}
+
+/** Ширины srcset: ≤ ширины источника — больше прижимаются к ней (без повторов), порядок сохраняется */
+export const clampWidths = (widths: readonly number[], max: number): number[] => [...new Set(widths.map((w) => Math.min(w, max)))];
+
+/** Кодирование кадра по пресету: AVIF на брейкпоинт, JPEG ≤ 1440w для <img> */
 export async function render(id: string, preset: ImgPreset): Promise<Rendered> {
   const q = preset.q ?? 50;
   const sources: Rendered['sources'] = [];
-  let jpegFrom: { meta: ImageMetadata; frame: MediaFrame } | undefined;
+  let jpegFrom: { meta: ImageMetadata; frame: MediaFrame; max: number } | undefined;
   let main: MediaFrame | undefined;
   for (const s of preset.sources) {
     const f = frameOf(id, s.crop);
     main ??= frameOf(id.split('~')[0] ?? id);
     const meta = await file(f.src);
     if (!meta) throw new Error(`[img-crop] нет файла «${f.src}» для «${id}»`);
-    const widths = s.widths.filter((w) => w <= meta.width);
-    if (!widths.length) widths.push(meta.width);
+    const widths = clampWidths(s.widths, meta.width);
     const out = await Promise.all(widths.map((w) => getImage({ src: meta, width: w, format: 'avif', quality: q })));
     sources.push({ media: s.media, srcset: out.map((o, i) => `${o.src} ${widths[i]}w`).join(', '), width: f.w, height: f.h });
-    jpegFrom = { meta, frame: f }; // последний брейкпоинт — самый широкий
+    jpegFrom = { meta, frame: f, max: Math.max(...widths) }; // последний брейкпоинт — самый широкий
   }
   if (!jpegFrom || !main) throw new Error(`[img] пустой пресет ${preset.name}`);
-  const jw = Math.min(1440, jpegFrom.meta.width);
+  // JPEG — только браузерам без AVIF: не шире самого широкого источника (zhkMenu — 640, а не 1440)
+  const jw = Math.min(1440, jpegFrom.max, jpegFrom.meta.width);
   const jpeg = await getImage({ src: jpegFrom.meta, width: jw, format: 'jpg', quality: 75 });
   return {
     frame: main,

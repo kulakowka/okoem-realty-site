@@ -4,7 +4,7 @@
 // Юр. полоса: Dz Г → агент застройщиков → price full → render → demo footer → правовые ссылки.
 // Каркас ≤ 450 узлов ([chrome-dom]): шевроны колонок — CSS, мессенджеры — текстом.
 import { PUBLIC_YM_ID } from 'astro:env/client';
-import { hoursText } from '~/lib/format';
+import { hoursLegal, hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { COMPANY_LABELS, LABELS, LEGAL_LABELS, isPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
@@ -13,7 +13,13 @@ import { legend } from '~/lib/legend';
 import Disclaimer from '../ui/Disclaimer.astro';
 import { SITE_DEMO, company } from './chrome-data';
 import { footerColumns } from './nav';
+import { viewingCta, type ViewingTo } from './cta';
 
+interface Props {
+  viewing: ViewingTo;
+}
+const cta = viewingCta(Astro.props.viewing, 'footer');
+const Cta = cta.tag;
 const year = legend().epoch.slice(0, 4);
 const offices = company.salesOffices.filter((o) => o.id !== 'office-main');
 const main = company.salesOffices.find((o) => o.id === 'office-main');
@@ -58,16 +64,9 @@ const channels = [
               <li>{tp(o.name)}</li>
             ))}
           </ul>
-          <button
-            class="btn btn--on-dark ftr__cta"
-            type="button"
-            commandfor="lead"
-            command="show-modal"
-            value="viewing"
-            data-place="footer"
-          >
+          <Cta class="btn btn--on-dark ftr__cta" {...cta.attrs}>
             Записаться на показ
-          </button>
+          </Cta>
           <button class="ftr__btn" type="button" commandfor="napisat" command="show-modal" data-place="footer">
             Написать или позвонить
           </button>
@@ -86,7 +85,7 @@ const channels = [
           <ul role="list">
             {c.links.map((l) => (
               <li>
-                <a href={l.href}>{l.label}</a>
+                <a href={l.href}>{tp(l.label)}</a>
                 {'note' in l && l.note && <span class="ftr__note">{l.note}</span>}
               </li>
             ))}
@@ -98,7 +97,7 @@ const channels = [
       <Disclaimer kind="zhk" variant="footer" />
       <p class="disclaimer disclaimer--footer">
         {tp(
-          `Сайт и офис продаж — ${company.legal.name} (агент застройщиков), ${company.legal.address}, ${hoursText(company.hours)}. Договоры заключают застройщики, указанные выше.`,
+          `Сайт и офис продаж — ${company.legal.name} (агент застройщиков), ${company.legal.address}, ${hoursLegal(company.hours)}. Договоры заключают застройщики, указанные выше.`,
         )}
         {isPublished(url.company('o-kompanii')) && <a href={`${url.company('o-kompanii')}#rekvizity`}>Реквизиты →</a>}
       </p>

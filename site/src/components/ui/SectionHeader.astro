@@ -1,6 +1,7 @@
 ---
 // SectionHeader (30 §30.7.5, §30.1 п. 1): горизонт 1 px stone-600 (только .page--show, ≤ 6 на странице) → eyebrow
-// (только .page--show, без номеров — D89 п. 4) → H2 → лид → «Все …» Tertiary. Горизонт — ::before, без разметки.
+// (только .page--show, без номеров — D89 п. 4) → H2 → лид → «Все …» Tertiary. Горизонт — ::before, без разметки;
+// `line={false}` — секция без горизонта (шаблон сам выбирает ≤ 6 блоков с линией, 40 M27).
 import { tp } from '~/lib/typograf';
 import Icon from './Icon.astro';
 
@@ -11,12 +12,14 @@ interface Props {
   lede?: string;
   all?: { href: string; label: string };
   hLevel?: 2 | 3;
+  /** Линия горизонта над заголовком (только .page--show); false — без неё */
+  line?: boolean;
 }
-const { title, id, eyebrow, lede, all, hLevel = 2 } = Astro.props;
+const { title, id, eyebrow, lede, all, hLevel = 2, line = true } = Astro.props;
 const H = `h${hLevel}` as const;
 ---
 
-<header class="shead">
+<header class:list={['shead', !line && 'shead--flat']}>
   {eyebrow && <p class="eyebrow">{tp(eyebrow)}</p>}
   <H id={id}>{tp(title)}</H>
   {lede && <p class="shead__lede">{tp(lede)}</p>}

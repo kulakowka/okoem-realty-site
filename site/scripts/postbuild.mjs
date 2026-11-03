@@ -1,15 +1,21 @@
 // Пост-обработка HTML после сборки (60 §60.6; порт lib/postbuild.mjs «Сажени» 🔧). Шаги по каждой странице:
 //  0. L1 boot инлайн: точка входа Base (<script type="module" src>) без статических импортов и ≤ 1,2 КБ br (D107) — в конец
-//     <body> текстом, «./x.js» → «/_astro/x.js»; иначе предупреждение [boot-inline] (внешний файл остаётся).
+//     <body> текстом, «./x.js» → «/_astro/x.js» (размер — того, что ушло в HTML); иначе предупреждение [boot-inline]
+//     (внешний файл остаётся). Встроенная везде точка входа из dist удаляется — на хостинг не уезжает.
+//  0b. Порядок слоёв (§7.3 В): первым правилом первого инлайн-<style> — `@layer reset, …, utilities;` — критический
+//     CSS страницы зоны встаёт в инлайн раньше каркаса, а lightningcss выкидывает строку порядка из reset.css.
 //  1. Дефисы: U+2011 в h1–h6 и <a> → span.nowrap с обычным дефисом, длинные составные слова — span.hy; в <title>,
 //     JSON-LD и атрибутах — обычный дефис, U+2060 убираем.
-//  2. Предохранитель дат (D83): правило вне слоёв в первый инлайн-<style> по data-start/data-end этой <html>.
+//  2. Предохранитель дат (D83): правило вне слоёв в первый инлайн-<style> по data-start/data-end этой <html>:
+//     data-before/data-after и [data-end="{d}"] (чипы, карточки и [data-ad="offer"] акций, 70 §70.6.4) после конца.
 //  3. CSP по странице: хеши только своих инлайн-скриптов (L0, L1, speculationrules) и <style>.
 //  4. modulepreload статических зависимостей внешних точек входа (глубина цепочки ≤ 2).
 //  5. Неиспользуемые оригиналы кадров: Astro копирует в _astro/ каждый импортированный мастер и кроп, даже если страница
 //     кодировала из него только AVIF/JPEG; файл, на который не ссылается ни один текстовый файл dist, удаляем.
 //  6. <image:image> в sitemap.xml (50 §50.11): у T03, T13, T22, T23a — JPEG-кандидаты <img src> из <main> собранной
 //     страницы (≤ 10, порядок DOM): в карте ровно те кадры, что видит робот на странице (урок «Сажени», раунд 2).
+//  7. IPTC DigitalSourceType у кадров ИИ и OG (90 §90.15.4): scripts/media/iptc-dist.sh (media), нужен exiftool.
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -20,6 +26,8 @@ import { match } from '../src/lib/routes.ts';
 const sha = (s) => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
 export const brSize = (s) => brotliCompressSync(Buffer.from(s), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
 export const BOOT_MAX = 1.2 * 1024; // D107: карта 14 островов import.meta.glob — 1 065 Б br
+/** Канон порядка слоёв (§7.3 В, base.css) — первым правилом инлайн-CSS страницы */
+export const LAYER_ORDER = '@layer reset,tokens,base,layout,components,utilities;';
 
 async function* files(dir, re) {
   for (const e of await readdir(dir, { withFileTypes: true })) {
@@ -97,13 +105,22 @@ export function inlineBoot(html, read) {
   const code = read(m[1]);
   if (code === undefined) return { html, warn: `нет файла ${m[1]}` };
   if (staticImportsOf(code).length) return { html, warn: `${m[1]}: статические импорты` };
-  const size = brSize(code);
-  if (size > BOOT_MAX) return { html, warn: `${m[1]}: ${size} Б br > ${BOOT_MAX}` };
   const body = code
     .replace(/(["'`])\.\/([^"'`]+\.js)\1/g, '$1/_astro/$2$1')
     .replace(/<\/script/gi, '<\\/script')
     .trim();
-  return { html: html.replace(m[0], () => `<script type="module">${body}</script>`), size };
+  const size = brSize(body); // то, что уходит в HTML (пути уже /_astro/…): так же меряет budget [frame]
+  if (size > BOOT_MAX) return { html, warn: `${m[1]}: ${size} Б br > ${BOOT_MAX}` };
+  return { html: html.replace(m[0], () => `<script type="module">${body}</script>`), size, entry: m[1] };
+}
+
+// ── 0b. Порядок слоёв ──
+/** Строка порядка слоёв — в начало первого инлайн-<style> <head> (или своим <style>, если инлайн-CSS нет) */
+export function injectLayerOrder(html) {
+  const head = /<head\b[\s\S]*?<\/head>/.exec(html)?.[0];
+  if (!head || head.includes(LAYER_ORDER)) return html;
+  if (/<style\b[^>]*>/.test(head)) return html.replace(/(<style\b[^>]*>)/, (m) => m + LAYER_ORDER);
+  return html.replace('</head>', `<style>${LAYER_ORDER}</style></head>`);
 }
 
 // ── 1. Дефисы ──
@@ -171,7 +188,8 @@ export function fuseRule(html) {
   const list = (k) => (new RegExp(`\\sdata-${k}="([^"]*)"`).exec(tag)?.[1] ?? '').split(' ').filter((x) => ISO.test(x));
   const rule = (d, cls) => {
     const c = `${cls}${d.replace(/-/g, '')}`;
-    return `html:not(.${c}) [data-after="${d}"],.${c} [data-before="${d}"]{display:none}`;
+    const ended = cls === 'ended-' ? `,.${c} [data-end="${d}"]` : ''; // акция кончилась — её чипы и карточки скрыты
+    return `html:not(.${c}) [data-after="${d}"],.${c} [data-before="${d}"]${ended}{display:none}`;
   };
   return [...list('start').map((d) => rule(d, 'started-')), ...list('end').map((d) => rule(d, 'ended-'))].join('');
 }
@@ -247,6 +265,8 @@ export default function postbuild() {
           return staticImportsOf(code.get(f) ?? '').map((u) => new URL(u, `http://x/${base}`).pathname.slice(1));
         };
         const warns = new Set();
+        const inlined = new Set();
+        const kept = new Set();
         let pages = 0;
         let boot = 0;
         for await (const file of htmlFiles(dist)) {
@@ -256,6 +276,10 @@ export default function postbuild() {
           html = b.html;
           if (b.warn) warns.add(b.warn);
           if (b.size) boot = b.size;
+          if (b.entry) inlined.add(b.entry);
+          const left = ENTRY.exec(html)?.[1];
+          if (left) kept.add(left);
+          html = injectLayerOrder(html);
           html = fixHyphens(html);
           html = injectFuse(html);
           html = rewriteCsp(html);
@@ -263,11 +287,17 @@ export default function postbuild() {
           if (html !== orig) await writeFile(file, html);
           pages++;
         }
+        // встроенная на всех страницах точка входа L1 больше никому не нужна (ни одна страница не ссылается)
+        const gone = [...inlined].filter((e) => !kept.has(e));
+        await Promise.all(gone.map((e) => rm(join(astro, e), { force: true })));
         const images = await injectSitemapImages(dist);
         const dead = await removeOrphans(dist);
         for (const w of warns) logger.warn(`[boot-inline] ${w}`);
+        // 7. IPTC кадров ИИ (media): без exiftool — предупреждение (метку проверяет iptc qa-gates)
+        const iptc = spawnSync('bash', [fileURLToPath(new URL('./media/iptc-dist.sh', import.meta.url)), dist], { encoding: 'utf8' });
+        if (iptc.status !== 0) logger.warn(`[iptc] ${(iptc.stdout + iptc.stderr).trim() || `exit ${iptc.status}`}`);
         logger.info(
-          `страниц ${pages}; L1 инлайн ${boot} Б br; CSP — хеши по странице; неиспользуемых оригиналов удалено ${dead}; картинок в sitemap ${images}`,
+          `страниц ${pages}; L1 инлайн ${boot} Б br (точек входа удалено ${gone.length}); CSP — хеши по странице; неиспользуемых оригиналов удалено ${dead}; картинок в sitemap ${images}; ${(iptc.stdout ?? '').trim().replace(/^✓ /, '') || 'iptc —'}`,
         );
       },
     },

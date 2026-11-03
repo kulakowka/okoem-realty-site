@@ -58,8 +58,19 @@ const POSTCODE_START = new RegExp(`^([${SP}]*)(\\d{3})${NNBSP}(\\d{3})(?=,)`);
 const ZEROS = new RegExp(`(?<![\\d${NNBSP}])0{1,3}(?:${NNBSP}000)+(?![\\d${NNBSP}])`, 'g');
 /** «Евро-4 108 м²»: движок склеивает «4 108» в число с разрядом — после «буква-цифра» разряда нет, пробел обычный (U+00A0) */
 const EURO_GROUP = new RegExp(`([${L}][-${NBHY}]\\d{1,2})${NNBSP}(?=\\d{3}(?!\\d))`, 'g');
-/** Номер документа из групп цифр через дефис («РНС 50-00-000001-2024»): движок группирует «000001» — снимаем */
+/** Номер документа из групп цифр через дефис («РНС 50-00-000001-2024»): движок группирует «000001» — снимаем;
+ *  в номерах из 4+ групп (РНС, РВЭ) дефисы — U+2011: номер не рвётся после дефиса на 360/390 ([hyphen] qa) */
 const DOC_NUMBER = new RegExp(`\\d[\\d${NNBSP}]*(?:-\\d[\\d${NNBSP}]*){2,}`, 'g');
+const docNumber = (m: string) => {
+  const u = ungroup(m);
+  return (u.match(/-/g)?.length ?? 0) >= 3 ? u.replace(/-/g, NBHY) : u;
+};
+/** Короткое число после запятой («бульвар, 12», «корп. 2, 118») не уходит на строку одно — U+00A0 перед ним */
+const SHORT_NUM = new RegExp(`,[ ${NBSP}](\\d{1,3}[а-яё]?)(?=$|[.,;:)!?\\s])`, 'g');
+/** Имя в кавычках из 1–2 слов ≤ 24 знаков («Ольховый яр», „Окоём Затон“) не рвётся внутри — U+00A0 */
+const QUOTED_NAME = new RegExp(`([«„])([^«»„“\\s]+)[ ${NBSP}]([^«»„“\\s]+)([»“])`, 'g');
+const quotedName = (m: string, a: string, w1: string, w2: string, b: string) =>
+  [...`${w1} ${w2}`].length <= 24 ? `${a}${w1}${NBSP}${w2}${b}` : m;
 /** Телефон без пробелов «+74950000000»: движок группирует разряды — снимаем */
 const PHONE = new RegExp(`\\+\\d[\\d${NNBSP}]{9,}`, 'g');
 /** «П-образная», «3D-проект»: 1–2 символа + дефис + слово (≥ 2 букв) */
@@ -92,7 +103,9 @@ function post(s: string): string {
     .replace(POSTCODE, (_, pre: string, a: string, b: string) => `${pre}${a}${b}`)
     .replace(POSTCODE_START, (_, pre: string, a: string, b: string) => `${pre}${a}${b}`)
     .replace(PHONE, (m) => m.replace(new RegExp(NNBSP, 'g'), ''))
-    .replace(DOC_NUMBER, ungroup)
+    .replace(DOC_NUMBER, docNumber)
+    .replace(QUOTED_NAME, quotedName)
+    .replace(SHORT_NUM, `,${NBSP}$1`)
     .replace(SHORT_HYPHEN, `$1$2${NBHY}`)
     .replace(PARTICLE, `$1${NBHY}$2`)
     .replace(KOE, `$1$2${NBHY}`)

@@ -2,6 +2,10 @@
 // T27 /karta-sayta/ (20 §20.19, 50 §50.12): HTML-карта из routes.ts и published() — разделы → ЖК с подстраницами,
 // подборками по типам и планировками → подборки → покупка → акции → новости → компания и правовая. Только i, без лотов
 // и T09k, без цен и счётчиков. Указатель: заголовок группы слева, ссылки колонками справа (≥ 64em), мобайл — стопкой.
+// CSS страницы — критический инлайн (critical/site-map.css), не в site.css. Шапки групп — <div>, не <header>: ссылки
+// на обзоры ЖК в <header> гейт [link-graph] считает каркасом, а не телом карты (ревью complex).
+import '~/components/layout/critical/site-map.css';
+import { NBSP } from '~/lib/format';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
@@ -49,13 +53,13 @@ const groups: Group[] = [
     <h1>
       <span class="main">{tp(m.h1.main)}</span> <span class="rest">{tp(m.h1.rest)}</span>
     </h1>
-    <p class="site-map__dim">{tp(dim.join(' · '))}</p>
+    <p class="site-map__dim">{tp(dim.join(`${NBSP}· `))}</p>
   </div>
   <div class="site-map container">
     <section class="site-map__group" aria-labelledby="map-sections">
-      <header class="site-map__head">
+      <div class="site-map__head">
         <h2 id="map-sections">{tp('Разделы')}</h2>
-      </header>
+      </div>
       <ul class="site-map__links" role="list">
         {map.sections.map((l) => (
           <li>
@@ -66,16 +70,16 @@ const groups: Group[] = [
     </section>
 
     <section class="site-map__group" aria-labelledby="map-zhk">
-      <header class="site-map__head">
+      <div class="site-map__head">
         <h2 id="map-zhk">{tp('Жилые комплексы')}</h2>
         <p class="site-map__note">{tp('Разделы, квартиры по типам и планировки')}</p>
-      </header>
+      </div>
       <div class="site-map__body">
         {map.zhk.map((z) => {
           const s = stage(z.zhk);
           return (
             <article class="site-map__zhk">
-              <header class="site-map__zhk-head">
+              <div class="site-map__zhk-head">
                 <h3>
                   <a href={z.overview.path}>{tp(z.overview.label)}</a>
                 </h3>
@@ -85,7 +89,7 @@ const groups: Group[] = [
                     {tp(s.text)}
                   </Badge>
                 </p>
-              </header>
+              </div>
               <div class="site-map__cols">
                 <div>
                   <h4 class="site-map__label">{tp('Разделы')}</h4>
@@ -128,10 +132,10 @@ const groups: Group[] = [
 
     {groups.map((g, i) => (
       <section class="site-map__group" aria-labelledby={`map-g${i}`}>
-        <header class="site-map__head">
+        <div class="site-map__head">
           <h2 id={`map-g${i}`}>{tp(g.title)}</h2>
           {g.note && <p class="site-map__note">{tp(g.note)}</p>}
-        </header>
+        </div>
         <ul class="site-map__links" role="list">
           {g.links.map((l) => (
             <li>

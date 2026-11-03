@@ -1,6 +1,6 @@
 // Время легенды (D7, 10 §10.3) — единственное место, где на сборке появляется «сегодня». Даты в данных хранятся
-// от ANCHOR; сдвиг на Δ = epoch − ANCHOR: даты — на дни, месяцы — по 15-му числу, кварталы — на round(Δ/91),
-// годы — на floor(Δ/365). market.json и mortgage-programs.json не сдвигаются. Голый Node: env — из process.env.
+// от ANCHOR; сдвиг на Δ = epoch − ANCHOR: даты — на дни, месяцы — по 15-му числу, кварталы — по середине квартала
+// (квартал даты d(15-е среднего месяца)), годы — на floor(Δ/365). market.json и mortgage-programs.json не сдвигаются. Голый Node: env — из process.env.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dateText, monthText, quarterText } from './format.ts';
@@ -40,7 +40,7 @@ export interface Legend {
   d(iso: string): string;
   /** Месяц «2026-10»: месяц даты d('2026-10-15') */
   m(ym: string): string;
-  /** Квартал «2027-Q2» + round(Δ/91) */
+  /** Квартал «2027-Q2» → квартал даты d(«2027-05-15»): сдвиг кварталов идёт вместе со сдвигом дней ({{d}} + {{q}}) */
   q(qq: string): string;
   /** Год + floor(Δ/365) */
   y(year: number): number;
@@ -63,8 +63,8 @@ export function legendAt(at: string): Legend {
     q: (qq) => {
       const mm = /^(\d{4})-Q([1-4])$/.exec(qq);
       if (!mm) throw new Error(`legend: не квартал «${qq}»`);
-      const n = Number(mm[1]) * 4 + Number(mm[2]) - 1 + Math.round(delta / 91);
-      return `${Math.floor(n / 4)}-Q${(n % 4) + 1}`;
+      const mid = d(`${mm[1]}-${String(Number(mm[2]) * 3 - 1).padStart(2, '0')}-15`);
+      return `${mid.slice(0, 4)}-Q${Math.ceil(Number(mid.slice(5, 7)) / 3)}`;
     },
     y: (year) => year + Math.floor(delta / 365),
     asOf: () => at,

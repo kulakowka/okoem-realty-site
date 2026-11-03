@@ -2,9 +2,22 @@
 // lifecycle (below, 301), sitemap и карта сайта
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { applyLifecycle, firstSeen, indexable, pageCtx, parseLock, published, siteMap, type Pub } from './published.ts';
+import {
+  NEWS_PAGE,
+  applyLifecycle,
+  facetsByWeight,
+  firstSeen,
+  indexable,
+  isIndexable,
+  pageCtx,
+  parseLock,
+  published,
+  siteMap,
+  topFacets,
+  type Pub,
+} from './published.ts';
 import { getCatalog } from './catalog/load.ts';
-import { match } from './routes.ts';
+import { match, route } from './routes.ts';
 
 const pages = published();
 const asOf = getCatalog().asOf;
@@ -52,6 +65,14 @@ describe('published(): реестр', () => {
     expect(sm.some((p) => ['T08', 'T08t', 'T09k', 'T21p', 'T28d', 'T29', 'T29e'].includes(p.t))).toBe(false);
     expect(sm.length).toBeGreaterThan(140);
   });
+  it('T21p (лента сверх 12 новостей) — i, но вне sitemap: у маршрута нет группы sitemap (50 §50.11)', () => {
+    const r = route('T21p');
+    const pages21 = Array.from({ length: 3 }, (_, i) => ({ path: `/novosti/stranica-${i + 2}/`, ix: r.ix, sm: r.sm, below: undefined }));
+    expect(NEWS_PAGE).toBe(12);
+    expect(r.ix).toBe('i');
+    for (const p of pages21) expect(isIndexable({ ...p, canonical: p.path })).toBe(false);
+    expect(isIndexable({ path: '/novosti/', ix: 'i', sm: route('T21').sm, canonical: '/novosti/' })).toBe(true);
+  });
   it('pageCtx: проекции и сводка выдачи по подписи', () => {
     const c = pageCtx('/zhk/tihiy-zaton/kvartiry/1-komnatnye/');
     expect(c).toMatchObject({ t: 'T05', facet: '1-komnatnye', zhk: { id: 'tz' }, euro: true, zhkCount: 1 });
@@ -63,6 +84,9 @@ describe('published(): реестр', () => {
       organizerName: 'ООО «СЗ „Окоём Затон“»',
     });
     expect(pageCtx('/kak-kupit/eskrou/').way).toBe('eskrou');
+    // T22, T23a: frontmatter новости/статьи — в контексте по пути (meta без страницы, гейты)
+    for (const p of pages.filter((x) => x.t === 'T22' || x.t === 'T23a').slice(0, 3))
+      expect(pageCtx(p.path).entry?.description.length, p.path).toBeGreaterThanOrEqual(107);
     expect(pageCtx('/nesushchestvuet/').t).toBe('T29e');
   });
 });
@@ -78,6 +102,17 @@ describe('applyLifecycle (50 §50.5)', () => {
     expect(out.some((p) => p.path === a?.path)).toBe(false);
     expect(out.find((p) => p.path === b?.path)?.below).toBe('2026-11-01');
   });
+  it('canonical лота на источник 301 — на его цель (50 §50.7 «планировка или её 301-цель»)', () => {
+    const lots = pages.filter((p) => p.t === 'T08').slice(0, 2) as Pub[];
+    const plan = lots[0]?.canonical ?? '';
+    const to = pages.find((p) => p.t === 'T07' && p.path !== plan)?.path ?? '';
+    const out = applyLifecycle([...lots, ...pages.filter((p) => p.path === plan || p.path === to)], {
+      below: [],
+      redirects: [{ from: plan, to, since: '2026-11-01', why: 'plan-gone' }],
+    });
+    expect(out.find((p) => p.path === lots[0]?.path)?.canonical).toBe(to);
+    expect(out.some((p) => p.path === plan)).toBe(false);
+  });
   it('below без страницы в реестре добавляется по маршруту; чужой путь — ошибка', () => {
     const out = applyLifecycle(base, { below: [{ path: '/kvartiry/s-otdelkoy/', since: '2026-11-01' }], redirects: [] });
     expect(out.find((p) => p.path === '/kvartiry/s-otdelkoy/')).toMatchObject({
@@ -87,6 +122,17 @@ describe('applyLifecycle (50 §50.5)', () => {
       ctx: { facet: 's-otdelkoy' },
     });
     expect(() => applyLifecycle(base, { below: [{ path: '/vladeltsam/', since: '2026-11-01' }], redirects: [] })).toThrow(/lifecycle/);
+  });
+});
+
+describe('подборки T16 в меню и футере (20 §20.2.3 «T16 ≤ 6»)', () => {
+  it('комнатность и самые большие подборки, вывод — в порядке KV_FACET, не по алфавиту', () => {
+    const top = topFacets(6).map((p) => p.ctx.facet);
+    expect(top).toHaveLength(6);
+    for (const f of ['studii', '1-komnatnye', '2-komnatnye', '3-komnatnye']) expect(top).toContain(f);
+    const rest = facetsByWeight().filter((p) => !['studii', '1-komnatnye', '2-komnatnye', '3-komnatnye'].includes(p.ctx.facet ?? ''));
+    expect(top).toContain(rest[0]?.ctx.facet); // самая большая из прочих (сдача, семейная) — в меню
+    expect(top.indexOf('studii')).toBe(0);
   });
 });
 

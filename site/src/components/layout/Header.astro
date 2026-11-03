@@ -11,6 +11,7 @@ import { inlineSprite } from '../ui/icons';
 import { company } from './chrome-data';
 import MegaMenu from './MegaMenu.astro';
 import { groups, topLinks } from './nav';
+import { viewingCta, type ViewingTo } from './cta';
 
 interface Props {
   /** Прозрачная над фото-hero (T01, T03) */
@@ -20,9 +21,13 @@ interface Props {
   /** На /zhk/vysokiy-lug/** CTA ведёт в демонстрационный зал (D9) */
   showroom: boolean;
   quiz: boolean;
+  /** «Записаться» — диалог, якорь или ссылка (80 §80.1) */
+  viewing: ViewingTo;
 }
-const { over, ctaFixed, showroom, quiz } = Astro.props;
+const { over, ctaFixed, showroom, quiz, viewing } = Astro.props;
 const tel = telHref(company.phone);
+const cta = viewingCta(viewing, 'header', showroom ? '{"format":"showroom"}' : undefined);
+const Cta = cta.tag;
 ---
 
 <header class:list={['site-header', over && 'site-header--over']}>
@@ -73,18 +78,13 @@ const tel = telHref(company.phone);
       <Icon name="git-compare-arrows" />
       <span class="hdr__n hdr__n--cmp" hidden></span>
     </a>
-    <button
+    <Cta
       class:list={['btn', 'btn--secondary', 'hdr__cta', ctaFixed && 'hdr__cta--fixed']}
-      type="button"
-      commandfor="lead"
-      command="show-modal"
-      value="viewing"
-      data-place="header"
-      data-ctx={showroom ? '{"format":"showroom"}' : undefined}
+      {...cta.attrs}
       aria-label={showroom ? 'Записаться в демонстрационный зал' : 'Записаться на показ'}
     >
       Записаться<span class="hdr__cta-tail">{showroom ? 'в демонстрационный зал' : 'на показ'}</span>
-    </button>
+    </Cta>
     <button class="hdr__icon hdr__burger" type="button" commandfor="menu" command="show-modal" aria-label="Меню"></button>
   </div>
   <MegaMenu quiz={quiz} />

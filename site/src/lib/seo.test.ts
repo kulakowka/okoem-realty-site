@@ -48,6 +48,27 @@ describe('seo: title (50 §50.8 п. 1, D33)', () => {
   it('ни один не влез — ошибка сборки', () => {
     expect(() => fitTitle(['x'.repeat(61)], 'closed')).toThrow(/\[len\]/);
   });
+  it('frontmatter (entry): ≤ 60 в любом режиме, « · демо» — только если итог ≤ 60 (50 §50.8)', () => {
+    const t = (n: number) => `Новость ${'о'.repeat(n - 8)}`; // n графем
+    expect(graphemes(t(60))).toBe(60);
+    expect(fitTitle([t(60), 'Новости | Окоём'], 'open', undefined, { entry: true })).toBe(t(60));
+    expect(fitTitle([t(54)], 'open', undefined, { entry: true })).toBe(t(54));
+    expect(fitTitle([t(53)], 'open', undefined, { entry: true })).toBe(`${t(53)} · демо`);
+    expect(fitTitle([t(60)], 'prod', undefined, { entry: true })).toBe(t(60));
+    // без entry 54–60 графем в open — следующий вариант (база ≤ 53)
+    expect(fitTitle([t(60), 'Новости | Окоём'], 'open')).toBe('Новости | Окоём · демо');
+    // meta() помечает frontmatter: Head передаёт titleEntry в fitTitle
+    expect(meta('T27', { path: '/o-kompanii/', entry: { title: t(60), h1: 'О компании', description: 'x'.repeat(120) } }).titleEntry).toBe(
+      true,
+    );
+  });
+  it('entry.h1Rest — .rest H1: name JSON-LD = видимый H1 ([jsonld-visible])', () => {
+    const m = meta('T27', {
+      path: '/o-kompanii/',
+      entry: { title: 'О компании Окоём', h1: 'О компании «Окоём»', h1Rest: 'Кварталы у воды и леса', description: 'x'.repeat(120) },
+    });
+    expect(m.h1).toEqual({ main: 'О компании «Окоём»', rest: 'Кварталы у воды и леса' });
+  });
 });
 
 describe('seo: description (50 §50.8 п. 4)', () => {
@@ -307,11 +328,21 @@ describe('файлы индексации (50 §50.11)', () => {
     expect(txt).toMatch(/\[ЖК «Высокий луг»\]\([^)]+\): .*старт продаж 14 ноября 2026/);
     expect(Buffer.byteLength(txt, 'utf8')).toBeLessThanOrEqual(4096); // ≤ 4 КБ — байты (гейт [llms] qa-gates), домен демо
     const local = llmsTxt('https://localhost', 'open', { feedDescription: (z) => feedDescription(z, { demo: true }) });
-    expect(local).toMatch(/\]\([^)]+\/kvartiry\/\): все в продаже; подборки по комнатам и сроку сдачи\n/);
-    expect(txt).toMatch(/\]\([^)]+\/kak-kupit\/\): ипотека, семейная ипотека, рассрочка, трейд-ин, эскроу, бронь, сделка дистанционно\n/);
-    // пояснения — только если влезают: на localhost (короче демо на 18 знаков) — все пять
-    expect(local).toMatch(/\]\([^)]+\/o-proekte\/\): что в демо вымышлено\n$/);
+    // D37: «обмен квартиры (трейд-ин)»; одно число этажей — «по 4 этажа», диапазон — «7–9 этажей»
+    expect(txt).toMatch(
+      /\]\([^)]+\/kak-kupit\/\): ипотека, семейная ипотека, рассрочка, обмен квартиры \(трейд-ин\), эскроу, бронь, сделка дистанционно\n/,
+    );
+    expect(txt).toContain('3 дома по 4 этажа;');
+    expect(txt).toContain('6 корпусов 7–9 этажей;');
+    // необязательное — по важности, пока влезает (пояснения T17, T15, контакты, строки T18 и T16): на localhost — больше
     expect(Buffer.byteLength(local, 'utf8')).toBeLessThanOrEqual(4096);
+    expect(local).toMatch(/\]\([^)]+\/kvartiry\/\): все в продаже; подборки по комнатам и сроку сдачи\n/);
+    const subs = (s: string, re: RegExp) => [...s.matchAll(re)].map((m) => m[1]);
+    for (const s of [txt, local]) {
+      const ways = subs(s, /\]\([^)]+(\/kak-kupit\/[a-z-]+\/)\)$/gm);
+      expect(ways).toEqual(pages.filter((p) => p.t === 'T18' && ways.includes(p.path)).map((p) => p.path));
+      for (const f of subs(s, /\]\([^)]+(\/kvartiry\/[a-z0-9-]+\/)\)$/gm)) expect(pages.find((p) => p.path === f)?.t).toBe('T16');
+    }
     expect(txt).not.toMatch(/%|\/мес|ставк|взнос|[  ‑]/);
     for (const [, href] of txt.matchAll(/\]\(([^)]+)\)/g))
       expect(

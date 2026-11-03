@@ -1,22 +1,31 @@
 // [data-act] (§7.3 Е): fav · cmp · share · copy · print; счётчики ♡ ⇄ в шапке и баре; pageshow.persisted — пересчёт.
-// TODO(convert): хранилище — lib/storage.ts (ключи 03 §12, fav.v1 ≤ 50); до него — localStorage с try/catch.
+// Формат хранилища — 80 §80.12: `{v:1, items:[{id, t, …}]}`, новые первыми, ≤ 50 / 4; старый массив id читается;
+// запись шлёт `store:change` (его слушают <fav-list> и <lot-filter>), чужая вкладка — `storage`.
+// TODO(convert): перейти на fav / cmp / onStore из lib/storage.ts (снимок цены и подписи — favSnapshot catalog).
 import { toast } from './toast';
 
 const KEYS = { fav: 'fav.v1', cmp: 'cmp.v1' } as const;
 const LIMIT = { fav: 50, cmp: 4 } as const;
 type Kind = keyof typeof KEYS;
+interface Item {
+  id: string;
+  t: number;
+}
 
-const read = (k: Kind): string[] => {
+const read = (k: Kind): Item[] => {
   try {
-    const v = JSON.parse(localStorage.getItem(KEYS[k]) ?? '[]');
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+    const v: unknown = JSON.parse(localStorage.getItem(KEYS[k]) ?? 'null');
+    if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string').map((id) => ({ id, t: 0 })); // до v1
+    const items = (v as { v?: number; items?: unknown } | null)?.v === 1 ? (v as { items: unknown }).items : [];
+    return Array.isArray(items) ? items.filter((x): x is Item => typeof (x as Item | null)?.id === 'string') : [];
   } catch {
     return [];
   }
 };
-const write = (k: Kind, ids: string[]) => {
+const write = (k: Kind, items: Item[]) => {
   try {
-    localStorage.setItem(KEYS[k], JSON.stringify(ids));
+    localStorage.setItem(KEYS[k], JSON.stringify({ v: 1, items }));
+    dispatchEvent(new CustomEvent('store:change', { detail: { key: KEYS[k] } }));
   } catch {
     document.documentElement.dataset.store = '0'; // хранилище недоступно (80 §80.12)
   }
@@ -33,7 +42,7 @@ function counts() {
   }
   document.querySelectorAll<HTMLButtonElement>('[data-act="fav"],[data-act="cmp"]').forEach((b) => {
     const k = b.dataset.act as Kind;
-    b.setAttribute('aria-pressed', String(read(k).includes(b.dataset.lot ?? '')));
+    b.setAttribute('aria-pressed', String(read(k).some((x) => x.id === b.dataset.lot)));
   });
 }
 
@@ -46,15 +55,19 @@ const pop = (els: Iterable<Element>) => {
   }
 };
 
+/** Тексты 20 §20.21: предел сравнения; ♡ — тост с [Открыть] (дубль ссылки шапки, 2.2.1) */
+const FULL = { fav: 'В избранном уже 50 квартир. Уберите одну', cmp: 'В сравнении уже 4 квартиры. Уберите одну' } as const;
+
 function toggle(k: Kind, id: string, b: HTMLElement) {
-  const ids = read(k);
-  const i = ids.indexOf(id);
-  if (i >= 0) ids.splice(i, 1);
-  else if (ids.length >= LIMIT[k]) return toast(k === 'cmp' ? 'Сравнить можно до 4 квартир' : 'В избранном уже 50 квартир');
-  else ids.push(id);
-  write(k, ids);
+  const items = read(k);
+  const was = items.some((x) => x.id === id);
+  if (!was && items.length >= LIMIT[k]) return toast(FULL[k]);
+  write(k, was ? items.filter((x) => x.id !== id) : [{ id, t: Date.now() }, ...items]);
   counts();
-  if (i < 0) pop([b, ...document.querySelectorAll(`.hdr__n--${k}, .bar__n--${k}`)]);
+  if (was) return;
+  pop([b, ...document.querySelectorAll(`.hdr__n--${k}, .bar__n--${k}`)]);
+  const href = document.querySelector('.hdr__n--fav')?.closest('a')?.getAttribute('href'); // ♡ шапки → /izbrannoe/
+  if (k === 'fav' && href) toast('Добавлено в избранное', { href, label: 'Открыть' });
 }
 
 export function initActions() {
@@ -75,5 +88,7 @@ export function initActions() {
     }
   });
   addEventListener('pageshow', (e) => e.persisted && counts());
+  addEventListener('store:change', counts);
+  addEventListener('storage', (e) => (e.key === KEYS.fav || e.key === KEYS.cmp) && counts());
   counts();
 }

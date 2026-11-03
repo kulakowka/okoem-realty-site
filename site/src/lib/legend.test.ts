@@ -31,6 +31,20 @@ describe('legend: сдвиг дат (10 §10.3)', () => {
     expect(l.q('2028-Q4')).toBe('2029-Q4');
     expect(legendAt('2027-02-01').q('2027-Q4')).toBe('2028-Q1');
   });
+  it('квартал идёт вместе с днями: квартал q(qq) = квартал d(середина qq) на сетке Δ 0…365 (ревью data r1)', () => {
+    const quarterOf = (iso: string) => `${iso.slice(0, 4)}-Q${Math.ceil(Number(iso.slice(5, 7)) / 3)}`;
+    for (let delta = 0; delta <= 365; delta++) {
+      const at = new Date(Date.parse(`${ANCHOR}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
+      const l = legendAt(at);
+      for (const [qq, mid] of [
+        ['2026-Q4', '2026-11-15'],
+        ['2027-Q2', '2027-05-15'],
+      ] as const)
+        expect(l.q(qq), `${at} ${qq}`).toBe(quarterOf(l.d(mid)));
+    }
+    // эпоха 2026-12-17 (Δ 46): отчёт «от 15.12.2026» и его квартал — IV кв. 2026, а не I кв. 2027
+    expect(legendAt('2026-12-17').q('2026-Q4')).toBe('2026-Q4');
+  });
   it('мусор на входе — ошибка', () => {
     expect(() => legendAt('2026-13')).toThrow();
     expect(() => legendAt(ANCHOR).q('2027-Q5')).toThrow();

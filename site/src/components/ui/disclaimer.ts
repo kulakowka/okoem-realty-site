@@ -1,6 +1,6 @@
 // Тексты <Disclaimer> (70 §70.2–70.3, §70.15): только из данных через tp(), литералов юрлиц, номеров и дат нет.
 // Очереди — QueueLegal из lib/catalog (getQueueLegal, queuesOf) через адаптер каркаса layout/chrome-data.ts.
-import { NBSP, dateText } from '~/lib/format';
+import { NBSP, dateLegal } from '~/lib/format';
 import { tp } from '~/lib/typograf';
 import { SITE_DEMO, ZHK_ORDER, getQueueLegal, queuesOf, type QueueLegal } from '../layout/chrome-data';
 import type { ZhkId } from '~/types/contracts';
@@ -46,13 +46,13 @@ export function zhkText(qs: QueueLegal[]): Part[] {
     out.push(
       `${tp(`Застройщик${queue ? ` (${queue})` : ''} — ${q.developerName}. Проектная декларация — на`)}${NBSP}`,
       nashDom(q),
-      tp(` ↗${tail}.`),
+      `${NBSP}${tp(`↗${tail}.`)}`, // «наш.дом.рф ↗» — с пробелом (70 §70.3.3), неразрывным: ↗ не уходит на строку
     );
     return out;
   }
   if (b.length) {
     const list = b.map(({ q, queue }) => `${q.developerName} (ЖК «${q.commercialName}»${queue ? `, ${queue}` : ''})`).join(', ');
-    out.push(`${tp(`Застройщики: ${list}. Проектные декларации — на`)}${NBSP}`, nashDom(b[0]!.q), tp(` ↗${tail}.`));
+    out.push(`${tp(`Застройщики: ${list}. Проектные декларации — на`)}${NBSP}`, nashDom(b[0]!.q), `${NBSP}${tp(`↗${tail}.`)}`);
   }
   if (built.length) out.push(...(b.length ? [' '] : []), tp(builtText(built, b.length > 0)));
   return out;
@@ -66,9 +66,9 @@ function builtText(qs: QueueLegal[], inList: boolean): string {
     const dev = (list[0] as QueueLegal).developerName;
     if (list.length === 1) {
       const q = list[0] as QueueLegal;
-      return `Продавец — ${dev}. Дом введён в эксплуатацию ${dateText(q.rve!.date)}, разрешение № ${q.rve!.number}.`;
+      return `Продавец — ${dev}. Дом введён в эксплуатацию ${dateLegal(q.rve!.date)}, разрешение № ${q.rve!.number}.`;
     }
-    const parts = list.map((q) => `${nth(q.n)} — ${dateText(q.rve!.date)}, разрешение № ${q.rve!.number}`).join('; ');
+    const parts = list.map((q) => `${nth(q.n)} — ${dateLegal(q.rve!.date)}, разрешение № ${q.rve!.number}`).join('; ');
     return `Продавец — ${dev}. Дома введены в эксплуатацию: ${parts}.`;
   }
   const rows = [...byZhk.entries()].map(([name, list]) => {
@@ -82,8 +82,8 @@ function builtText(qs: QueueLegal[], inList: boolean): string {
 export const priceText = (asOf: string, variant: 'full' | 'short') =>
   tp(
     variant === 'short'
-      ? `Цены на ${dateText(asOf)}, не оферта.`
-      : `Цены на ${dateText(asOf)}. Вид из окон — оценка по рельефу на ${dateText(asOf)}, не гарантия. Информация на сайте не является публичной офертой (ст. 437 ГК РФ).`,
+      ? `Цены на ${dateLegal(asOf)}, не оферта.`
+      : `Цены на ${dateLegal(asOf)}. Вид из окон — оценка по рельефу на ${dateLegal(asOf)}, не гарантия. Информация на сайте не является публичной офертой (ст. 437 ГК РФ).`,
   );
 
 export const RENDER_TEXT = tp(
@@ -93,7 +93,9 @@ export const RENDER_TEXT = tp(
 /** demo (70 §70.15.2) */
 export const demoFooterText = (epoch: string, marketAt: string) =>
   tp(
-    `Демо-проект: компания, ЖК, цены и документы вымышлены, изображения созданы с помощью ИИ. Легенда на ${dateText(epoch)}, рынок на ${dateText(marketAt)}.`,
+    `Демо-проект: компания, ЖК, цены и документы вымышлены, изображения созданы с помощью ИИ. Легенда на ${dateLegal(epoch)}, рынок на ${dateLegal(marketAt)}.`,
   );
 export const DEMO_FORM_TEXT = tp('Это демо: заявка никуда не уйдёт.');
+/** Строка печати (70 §70.15.5): плашка DemoBar не печатается, вместо неё — эта строка и адрес страницы */
+export const DEMO_PRINT_TEXT = 'Демо-проект: компания и цены вымышлены';
 export const DEMO_OG_TEXT = 'Демо · Визуализация · ИИ';

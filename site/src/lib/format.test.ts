@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   area,
   areaRange,
+  dateLegal,
   dateShort,
   dateText,
   dayMonth,
   formatNumber,
   fromMln,
+  hoursLegal,
   hoursText,
   isoMsk,
   km,
@@ -74,6 +76,10 @@ describe('format: даты', () => {
     expect(dateShort('2026-11-01')).toBe('01.11.2026');
     expect(isoMsk('2026-11-01')).toBe('2026-11-01T00:00:00+03:00');
   });
+  it('{x:text} юр. строк 70 — с «года», мета 50 — без', () => {
+    expect(dateLegal('2026-11-01')).toBe(`1${NB}ноября 2026${NB}года`);
+    expect(dateText('2026-11-01')).not.toMatch(/года/);
+  });
   it('месяц и квартал', () => {
     expect(monthText('2026-10')).toBe('октябрь 2026');
     expect(quarterText('2027-Q2')).toBe(`II${NB}кв.${NB}2027`);
@@ -83,5 +89,6 @@ describe('format: даты', () => {
   });
   it('часы работы', () => {
     expect(hoursText({ from: '10:00', to: '21:00', off: [] })).toBe('ежедневно 10:00–21:00');
+    expect(hoursLegal({ from: '10:00', to: '21:00', off: [] })).toBe(`ежедневно 10:00–21:00 по${NB}Москве`);
   });
 });

@@ -1,5 +1,6 @@
 // <cookie-banner> (§7.3 Ж, core, idle, ≤ 0,85 КБ br; 60 §60.13). Кнопка → consent.v1 → событие `consent` →
-// баннер прячется (fade 150 мс, слот — бару), --cookie-h = 0. «Настройки cookie» в футере открывают выбор снова.
+// баннер прячется (fade 150 мс, слот — бару), --cookie-h = 0; фокус с его кнопки — на <main> (иначе уходит в <body>).
+// «Настройки cookie» в футере открывают выбор снова.
 import { readConsent, revokeAnalytics, saveConsent } from '../consent';
 
 const root = document.documentElement;
@@ -13,6 +14,7 @@ class CookieBanner extends HTMLElement {
       const b = (e.target as Element).closest('button');
       if (!b) return;
       const analytics = b.value === '1';
+      if (this.contains(document.activeElement)) document.getElementById('main')?.focus({ preventScroll: true });
       saveConsent(v, analytics);
       root.classList.add('consent-set');
       set(0);

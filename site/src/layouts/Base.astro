@@ -3,6 +3,8 @@
 // Astro.locals. Порядок <head>: charset → viewport → CSP-meta (Astro) → L0 → слот head (<Head>) → preload → крит. CSS.
 // <body>: DemoBar (skip-link) → шапка → подменю ЖК → [data-nosnippet] (бар, cookie) → <main> (hero → site.css →
 // контент) → футер → #lead → #napisat → <template id="tpl-menu"> → L1. Мега-меню и футер — в DOM всегда (D77).
+// T03: подменю — после hero (20 §20.2.5 «T03 — под hero»): ≥ 64em полоса встаёт под кадр, < 64em она fixed.
+// «Записаться на показ» каркаса — по 80 §80.1 (cta.ts): диалог, якорь #zayavka или ссылка на /zapis-na-prosmotr/.
 // Слой бара — до <main> (спайк a): <link> в <main> останавливает парсер, и бар после футера появлялся бы только
 // с приходом site.css (T04 +0,3 с, T08 +0,5 с к FCP), а на T04, T08, T09 он нужен с первой отрисовки (SPEC §6.7).
 import '~/styles/reset.css';
@@ -14,11 +16,13 @@ import '~/styles/utilities.css';
 import siteCss from '~/styles/site.css?url';
 import catalogUrl from '~/.generated/catalog.json?url';
 import fonts from '~/assets/fonts/fonts.json';
-import { PUBLIC_YM_ID } from 'astro:env/client';
+import { PUBLIC_SITE_URL, PUBLIC_YM_ID } from 'astro:env/client';
 import type { BaseProps } from '~/types/contracts';
 import { match } from '~/lib/routes';
 import { l0 } from '~/components/layout/l0';
-import { zhkBySlug } from '~/components/layout/chrome-data';
+import { SITE_DEMO, zhkBySlug } from '~/components/layout/chrome-data';
+import { viewingTo } from '~/components/layout/cta';
+import { DEMO_PRINT_TEXT } from '~/components/ui/disclaimer';
 import DemoBar from '~/components/layout/DemoBar.astro';
 import Header from '~/components/layout/Header.astro';
 import SubNav from '~/components/layout/SubNav.astro';
@@ -49,6 +53,11 @@ const end = [...new Set(dates.end ?? [])].filter((d) => !start.includes(d)).sort
 const heroCta = /\sdata-hero-cta[\s>=]/.test(hero);
 const over = page === 'show' && /\sdata-lcp[\s>=]/.test(hero);
 const quiz = /\sid="quiz"/.test(content);
+const viewing = viewingTo({ path, leadForms, html: hero + content });
+// печать (70 §70.15.5): строка демо и адрес страницы — .u-print в [data-nosnippet], на экране скрыта
+const pageUrl = `${(PUBLIC_SITE_URL ?? Astro.site?.href ?? 'https://localhost').replace(/\/$/, '')}${path}`;
+const print = SITE_DEMO ? `${DEMO_PRINT_TEXT} · ${pageUrl}` : pageUrl;
+const subnavAfterHero = t === 'T03';
 const consentVersion = PUBLIC_YM_ID ? 'cookies@1' : undefined; // TODO(content): версия из src/content/legal/cookies.md
 const L0 = l0({ json: catalogUrl, consentVersion }); // preload JSON при заходе с ?фильтрами (D107)
 const preload = Astro.locals.preload ?? [];
@@ -84,24 +93,26 @@ const preload = Astro.locals.preload ?? [];
   </head>
   <body class:list={[`page--${page}`, zhk && `zhk--${zhk.id}`, zhk && 'has-subnav']}>
     <DemoBar />
-    <Header over={over} ctaFixed={t === 'T07' || t === 'T08' || t === 'T08t'} showroom={zhk?.id === 'vl'} quiz={quiz} />
-    {zhk && <SubNav zhk={zhk} path={path} />}
+    <Header over={over} ctaFixed={t === 'T07' || t === 'T08' || t === 'T08t'} showroom={zhk?.id === 'vl'} quiz={quiz} viewing={viewing} />
+    {zhk && !subnavAfterHero && <SubNav zhk={zhk} path={path} viewing={viewing} />}
     <div data-nosnippet>
-      <MobileBar profile={barProfile} path={path} salesStart={salesStart}>
+      <p class="u-print">{print}</p>
+      <MobileBar profile={barProfile} path={path} salesStart={salesStart} quiz={quiz} viewing={viewing}>
         <Fragment set:html={bar} />
       </MobileBar>
       {consentVersion && <CookieBanner version={consentVersion} />}
     </div>
     <main id="main" tabindex="-1">
       <Fragment set:html={hero} />
+      {zhk && subnavAfterHero && <SubNav zhk={zhk} path={path} viewing={viewing} />}
       <link rel="stylesheet" href={siteCss} />
       <Fragment set:html={content} />
     </main>
-    <Footer />
+    <Footer viewing={viewing} />
     <LeadDialog forms={leadForms} context={leadContext} />
     <WriteSheet />
     <template id="tpl-menu">
-      <MobileMenu quiz={quiz} />
+      <MobileMenu quiz={quiz} viewing={viewing} />
     </template>
     <script>
       import '~/components/layout/boot';

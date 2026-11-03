@@ -1,0 +1,156 @@
+/* /karta-sayta/ (20 §20.19): критический CSS только этой страницы — инлайн, не в site.css (ревью core r1 perf п. 1).
+   Hero: крошки → H1 → размерная строка (обычный регистр, 30 §30.4.3, D105); указатель — группа слева (sticky ≥ 64em),
+   ссылки колонками справа; мобайл — стопкой, планировки в две колонки. Без цен и счётчиков (D89 п. 6). */
+@layer layout {
+  /* .site-hero.site-hero--map: инлайн страницы может встать раньше layout.css каркаса — модификатор сильнее базы */
+  .site-hero.site-hero--map {
+    gap: var(--space-4);
+    padding-block: var(--space-2) var(--space-9);
+  }
+  .site-hero--map h1 {
+    margin-block-start: var(--space-4);
+  }
+  .site-map__dim {
+    margin: 0;
+    color: var(--stone-700);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+}
+@layer components {
+  /* Карта сайта /karta-sayta/ (20 §20.19): указатель — заголовок группы слева (sticky), ссылки колонками справа;
+     мобайл — стопкой, планировки в две колонки. Без цен и счётчиков (D89 п. 6) */
+  .site-map {
+    padding-block-end: var(--section-y);
+  }
+  .site-map__group {
+    display: grid;
+    gap: var(--space-5) var(--gutter);
+    align-items: start;
+    padding-block: var(--space-6) var(--space-9);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .site-map__head {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .site-map :is(h2, h3, h4, p) {
+    margin: 0;
+  }
+  .site-map__note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .site-map__links {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    columns: 14em auto;
+    column-gap: var(--gutter);
+  }
+  .site-map__links li {
+    padding-block: var(--space-1);
+    break-inside: avoid;
+  }
+  .site-map__links a {
+    text-decoration: none;
+    text-underline-offset: 0.2em;
+  }
+  /* < 64em — цель для пальца 40 (шаг строки 40 вместо 33; D102, ревью core r1 design п. 11) */
+  @media (width < 64em) {
+    .site-map__links li {
+      padding-block: 0;
+    }
+    .site-map__links a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 40px;
+    }
+  }
+  .site-map__links a:focus-visible {
+    text-decoration: underline 2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .site-map__links a:hover {
+      text-decoration: underline 2px;
+    }
+  }
+  .site-map__body {
+    display: grid;
+    gap: var(--space-9);
+  }
+  .site-map__zhk {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .site-map__zhk + .site-map__zhk {
+    padding-block-start: var(--space-8);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .site-map__zhk-head {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .site-map__zhk h3 a {
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .site-map__zhk h3 a:focus-visible {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .site-map__zhk h3 a:hover {
+      color: var(--color-link);
+    }
+  }
+  .site-map__label {
+    margin-block-end: var(--space-2);
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .site-map__cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-6) var(--gutter);
+  }
+  .site-map__cols .site-map__links {
+    columns: auto;
+  }
+  .site-map__cols .site-map__links--plans {
+    columns: 2;
+  }
+  .site-map__wide {
+    grid-column: 1 / -1;
+  }
+  @media (width >= 37.5em) {
+    .site-map__cols {
+      grid-template-columns: repeat(auto-fit, minmax(12em, 1fr));
+    }
+    .site-map__wide {
+      grid-column: span 2;
+    }
+  }
+  @media (width >= 64em) {
+    .site-map__group {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      padding-block: var(--space-8) var(--space-10);
+    }
+    .site-map__head {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
+      grid-column: 1 / span 4;
+    }
+    .site-map__group > :not(.site-map__head) {
+      grid-column: 5 / -1;
+    }
+  }
+}

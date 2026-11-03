@@ -1,6 +1,6 @@
 import picomatch from 'picomatch';
 import { describe, expect, it } from 'vitest';
-import { COMPANY, FILES, KV_FACET, LEGAL, ROUTES, SERVICE, TIP, WAYS, compile, match, route, url } from './routes.ts';
+import { COMPANY, FILES, KV_FACET, LEGAL, ROUTES, SERVICE, TIP, WAYS, build, compile, lotPath, match, route, url } from './routes.ts';
 
 const tz = { slug: 'tihiy-zaton' };
 const vl = { slug: 'vysokiy-lug' };
@@ -105,6 +105,18 @@ describe('routes: match()', () => {
     expect(match('/zhk/tihiy-zaton/hod-stroitelstva/2026-10/', { withP1: true })?.route.t).toBe('P1');
     expect(match('/kvartiry/?zhk=tz&rooms=2')?.route.t).toBe('T15');
     expect(match('/zhk/tihiy-zaton/genplan/#k2-e7')?.route.t).toBe('T10');
+  });
+});
+
+describe('routes: lotPath (клиентский URL лота без таблицы)', () => {
+  it('= build(route(T08 | T08t)) на сетке корпусов, блоков и номеров, и это url.lot', () => {
+    expect(url.lot).toBe(lotPath);
+    for (const zhk of ['tihiy-zaton', 'olhovyy-yar', 'sosnovaya-gryada'])
+      for (const korpus of [1, 2, 9, 12])
+        for (const number of [1, 7, 42, 118, 1024]) {
+          expect(lotPath({ zhk, kind: 'apartment', korpus, number })).toBe(build(route('T08').p, { zhk, korpus, nomer: number }));
+          expect(lotPath({ zhk, kind: 'townhouse', korpus, number })).toBe(build(route('T08t').p, { zhk, blok: korpus, nomer: number }));
+        }
   });
 });
 

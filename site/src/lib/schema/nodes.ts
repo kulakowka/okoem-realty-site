@@ -3,6 +3,7 @@
 // Чужой узел — заглушка {@type, @id, url} ([jsonld-id]). Строки — через tpMeta: обычные пробелы и дефисы ([nbsp]).
 import type {
   AggregateOffer,
+  GeoCoordinates,
   ApartmentComplex,
   BreadcrumbList,
   BusinessFunction,
@@ -56,6 +57,16 @@ export function postal(address: string, o: { locality?: string; region?: string 
 /** Площадь в м² (UN/CEFACT MTK) */
 export const m2 = (value: number): QuantitativeValue => ({ '@type': 'QuantitativeValue', value, unitCode: 'MTK' });
 
+/** Профили компании для sameAs (prod, 50 §50.9 п. 4): только внешние https-адреса каналов; в демо каналы ведут
+ *  на /o-proekte/#messendzhery (D84) — их нет */
+export const sameAs = (channels: Record<string, { url?: string; enabled?: boolean }>): string[] =>
+  Object.values(channels)
+    .filter((c) => c.enabled !== false && /^https:\/\//.test(c.url ?? ''))
+    .map((c) => c.url as string);
+/** Точка офиса (prod, 50 §50.6): координат в данных демо нет (D64 — «точка только prod») — без geo */
+export const geo = (point?: { lat: number; lng: number }): { geo?: GeoCoordinates } =>
+  point ? { geo: { '@type': 'GeoCoordinates', latitude: point.lat, longitude: point.lng } } : {};
+
 /** Организация «Окоём»: полная — T01 и T27 (o-kompanii, kontakty), иначе заглушка (50 §50.9 п. 1) */
 export function organization(s: string, o: { full: boolean; mode: IndexingMode; demo: boolean }): Organization {
   if (!o.full) return { '@type': 'Organization', '@id': ID.org(s), url: `${s}/` };
@@ -84,6 +95,7 @@ export function organization(s: string, o: { full: boolean; mode: IndexingMode; 
             areaServed: ['RU-MOW', 'RU-MOS'],
             availableLanguage: 'ru',
           },
+          ...(sameAs(c.channels).length ? { sameAs: sameAs(c.channels) } : {}),
         }
       : {}),
     ...(o.mode === 'prod' && !o.demo ? { taxID: c.legal.inn } : {}),
@@ -226,6 +238,9 @@ export function office(s: string, mode: IndexingMode): RealEstateAgent {
     email: c.email.sales,
     openingHours: `Mo-Su ${c.hours.from}-${c.hours.to}`,
     parentOrganization: ref(ID.org(s)),
-    ...(mode === 'prod' ? { areaServed: ['RU-MOW', 'RU-MOS'] } : {}),
+    // TODO(data): salesOffices[].geo {lat, lng} — для prod без демо (просьба data); до неё geo() пуст
+    ...(mode === 'prod'
+      ? { areaServed: ['RU-MOW', 'RU-MOS'], ...geo((main as { geo?: { lat: number; lng: number } } | undefined)?.geo) }
+      : {}),
   };
 }

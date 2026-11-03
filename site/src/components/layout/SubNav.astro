@@ -5,12 +5,17 @@
 import type { ZhkView } from '~/types/catalog';
 import { subnav } from './nav';
 import { url } from '~/lib/routes';
+import { viewingCta, type ViewingTo } from './cta';
 
 interface Props {
   zhk: ZhkView;
   path: string;
+  /** «Демонстрационный зал» — диалог viewing или ссылка (80 §80.1) */
+  viewing?: ViewingTo;
 }
-const { zhk, path } = Astro.props;
+const { zhk, path, viewing = 'dialog' } = Astro.props;
+const hall = viewingCta(viewing, 'subnav', '{"format":"showroom"}');
+const Hall = hall.tag;
 const items = subnav(zhk, path);
 const current = items.find((i) => i.current) ?? items[0];
 const name = `ЖК «${zhk.name}»`;
@@ -22,21 +27,13 @@ const name = `ЖК «${zhk.name}»`;
   <button class="subnav__toggle" type="button" popovertarget="subnav-list">
     {current?.label}
   </button>
-  <ul class="subnav__list" id="subnav-list" popover role="list">
+  <ul class="subnav__list" id="subnav-list" popover="auto" role="list">
     {items.map((i) => (
       <li>
         {i.showroom ? (
-          <button
-            class="subnav__item"
-            type="button"
-            commandfor="lead"
-            command="show-modal"
-            value="viewing"
-            data-place="subnav"
-            data-ctx='{"format":"showroom"}'
-          >
+          <Hall class="subnav__item" {...hall.attrs}>
             {i.label}
-          </button>
+          </Hall>
         ) : (
           <a class="subnav__item" href={i.href} aria-current={i.current ? 'page' : undefined}>
             {i.label}

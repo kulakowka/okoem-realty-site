@@ -4,7 +4,7 @@ import { initHeader } from './header';
 import { initMobilebar } from './mobilebar';
 import { initActions } from './actions';
 import { initGoals } from './goal';
-import { initTrackFocus } from './track-focus';
+import { initFocusReturn, initTrackFocus } from './track-focus';
 import { initForms } from '../../forms/frame'; // convert: captureAttr, префилл, tel: и [data-msg], submit (80 §80.2.3)
 
 initHeader();
@@ -12,6 +12,7 @@ initMobilebar();
 initActions();
 initGoals();
 initTrackFocus();
+initFocusReturn();
 initForms();
 if (document.querySelector('[data-reveal]') && matchMedia('(prefers-reduced-motion: no-preference)').matches)
   void import('../../ui/motion');

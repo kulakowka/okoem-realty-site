@@ -5,6 +5,7 @@
 // и CTA (у «Квартир» — «Подобрать квартиру»), справа колонки с подписью над линией горизонта (columns()).
 // Каркас ≤ 450 узлов ([chrome-dom]): панель — сама контейнер и сетка (без обёрток), подпись колонки — aria-label
 // списка, видимая через ::before (alt ""), стрелки — «→» в ::after.
+import { tp } from '~/lib/typograf';
 import { url } from '~/lib/routes';
 import ZhkCard from '../zhk/ZhkCard.astro';
 import { columns, groups, zhkList, type NavLink } from './nav';
@@ -70,7 +71,7 @@ const narrow = (l: NavLink) => [l.narrow && 'mega__narrow', l.wide === 80 && 'me
               <ul class="mega__links" role="list" aria-label={c.sec}>
                 {c.links.map((l) => (
                   <li class:list={narrow(l)}>
-                    <a href={l.href}>{l.label}</a>
+                    <a href={l.href}>{tp(l.label)}</a>
                   </li>
                 ))}
               </ul>

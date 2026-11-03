@@ -3,7 +3,9 @@ import {
   BOOT_MAX,
   fixHyphens,
   fuseRule,
+  LAYER_ORDER,
   injectFuse,
+  injectLayerOrder,
   inlineBoot,
   mainJpegs,
   orphans,
@@ -33,6 +35,13 @@ describe('postbuild: L1 boot инлайн (шаг 0)', () => {
     expect(r.warn).toMatch(String(Math.round(BOOT_MAX * 10) / 10));
     expect(r.html).toBe(html);
   });
+  it('размер — того, что ушло в HTML (пути /_astro/…), и имя точки входа для удаления из dist', () => {
+    const code = 'let f=()=>import("./frame.x1.js"),g=()=>import("./tab-set.x2.js");';
+    const r = inlineBoot(html, () => code);
+    expect(r.entry).toBe('Base.abc.js');
+    expect(r.size).toBeGreaterThan(0);
+    expect(r.size).toBe(inlineBoot(html, () => code.replace(/\.\//g, '/_astro/')).size);
+  });
   it('staticImportsOf видит import и from, но не import()', () => {
     expect(staticImportsOf('import"./a.js";export{x}from"./b.js";import("./c.js")')).toEqual(['./a.js', './b.js']);
   });
@@ -59,6 +68,30 @@ describe('no-preload-helper', () => {
     ).toBe('const m = () => import("./motion.js");\n');
     expect(stripPreloadHelper('let x = 1;')).toBeNull();
   });
+  it('формы Vite 8: __vite__mapDeps, [], void 0, .then и async-фабрика — без хелпера и объявления mapDeps', () => {
+    const code = [
+      'const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["_astro/a.css"])))=>i.map(i=>d[i]);',
+      'import { t as __vitePreload } from "./boot.js";',
+      'const a = () => __vitePreload(() => import("./a.js"), __vite__mapDeps([0]));',
+      'const b = () => __vitePreload(() => import("./b.js").then((m) => m.open("x, y")), __VITE_PRELOAD__);',
+      'const c = () => __vitePreload(async () => { const { q } = await import(`./c.js`); return { q }; }, []);',
+      'const d = () => __vitePreload(() => import("./d.js"), void 0);',
+      '',
+    ].join('\n');
+    expect(stripPreloadHelper(code)).toBe(
+      [
+        'const a = () => import("./a.js");',
+        'const b = () => (() => import("./b.js").then((m) => m.open("x, y")))();',
+        'const c = () => (async () => { const { q } = await import(`./c.js`); return { q }; })();',
+        'const d = () => import("./d.js");',
+        '',
+      ].join('\n'),
+    );
+  });
+  it('незнакомая форма вызова — null (чанк остаётся как есть)', () => {
+    expect(stripPreloadHelper('const a = __vitePreload(load, __VITE_PRELOAD__);')).toBeNull();
+    expect(stripPreloadHelper('const a = __vitePreload(() => import("./a.js"), deps, extra);')).toBeNull();
+  });
 });
 
 describe('postbuild: дефисы (шаг 1)', () => {
@@ -81,14 +114,25 @@ describe('postbuild: предохранитель дат (шаг 2, D83)', () =>
     const html = page(' data-start="2026-11-14" data-end="2026-12-15 2027-03-01"');
     expect(fuseRule(html)).toBe(
       'html:not(.started-20261114) [data-after="2026-11-14"],.started-20261114 [data-before="2026-11-14"]{display:none}' +
-        'html:not(.ended-20261215) [data-after="2026-12-15"],.ended-20261215 [data-before="2026-12-15"]{display:none}' +
-        'html:not(.ended-20270301) [data-after="2027-03-01"],.ended-20270301 [data-before="2027-03-01"]{display:none}',
+        'html:not(.ended-20261215) [data-after="2026-12-15"],.ended-20261215 [data-before="2026-12-15"],.ended-20261215 [data-end="2026-12-15"]{display:none}' +
+        'html:not(.ended-20270301) [data-after="2027-03-01"],.ended-20270301 [data-before="2027-03-01"],.ended-20270301 [data-end="2027-03-01"]{display:none}',
     );
     expect(injectFuse(html)).toContain('<style>html:not(.started-20261114)');
   });
   it('без дат — без правила', () => {
     expect(fuseRule(page(''))).toBe('');
     expect(injectFuse(page(''))).toBe(page(''));
+  });
+});
+
+describe('postbuild: порядок слоёв (шаг 0b, §7.3 В)', () => {
+  it('строка порядка — первым правилом первого инлайн-<style> в <head>, один раз', () => {
+    const html =
+      '<html><head><style>@layer components{.a{}}</style><style>@layer reset{*{}}</style></head><body><style>x{}</style></body></html>';
+    const out = injectLayerOrder(html);
+    expect(out).toContain(`<style>${LAYER_ORDER}@layer components{.a{}}</style>`);
+    expect(injectLayerOrder(out)).toBe(out);
+    expect(injectLayerOrder('<html><head></head><body></body></html>')).toContain(`<style>${LAYER_ORDER}</style></head>`);
   });
 });
 

@@ -2,7 +2,7 @@
 // рынка, гейт галереи. Шапка, мега-меню, #menu, подменю ЖК, бар, футер, оговорки и published() читают только отсюда.
 // Даты легенды в проекциях уже сдвинуты на эпоху сборки (lib/legend.ts, D7) — здесь их не сдвигаем.
 // Голый Node (published() читают скрипты гейтов): относительные импорты с .ts, без алиасов и astro:*.
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA_DIR, getCatalog } from '../../lib/catalog/load.ts';
 import { getQueueLegal, queuesOf, zhkView } from '../../lib/catalog/indexes.ts';
@@ -27,7 +27,7 @@ export const zhkById = (id: ProjectId) => ZHK.find((z) => z.id === id);
 
 export { getQueueLegal, queuesOf, type QueueLegal };
 
-// ── Гейт галереи T13 (50 §50.3): ≥ 6 кадров ЖК в манифесте media (до него — фикстура core с плейсхолдерами) ──
+// ── Гейт галереи T13 (50 §50.3): ≥ 6 кадров ЖК в манифесте media (src/data/media-manifest.json) ──
 
 /** Виды кадров галереи по порядку T13 (90 §90.15.6); стройка и рамы не входят */
 export const GALLERY_KINDS = ['ext', 'aer', 'yard', 'lobby', 'amen', 'th', 'roof', 'det', 'int', 'fin', 'view'] as const;
@@ -41,9 +41,7 @@ interface ManifestFrame {
 let frames: Record<string, ManifestFrame> | undefined;
 function manifest(): Record<string, ManifestFrame> {
   if (frames) return frames;
-  const real = join(DATA_DIR, 'media-manifest.json');
-  const file = existsSync(real) ? real : join(DATA_DIR, '..', 'lib', 'media.fixture.json');
-  frames = JSON.parse(readFileSync(file, 'utf8')) as Record<string, ManifestFrame>;
+  frames = JSON.parse(readFileSync(join(DATA_DIR, 'media-manifest.json'), 'utf8')) as Record<string, ManifestFrame>;
   return frames;
 }
 /** Кадры галереи ЖК: мастера (без кропов `~`) с zhk и видом галереи, в порядке T13 */

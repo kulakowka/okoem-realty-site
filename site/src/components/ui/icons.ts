@@ -1,22 +1,17 @@
-// Спрайт иконок (30 §30.15, D77): внешний /_astro/icons.<hash>.svg (immutable) + 5 символов 1Э инлайн в шапке.
-// TODO(media): src/assets/media/icons.svg (95 символов, build-icons.mjs) — до него временный спрайт core ./stub/icons.svg.
-import stubUrl from './stub/icons.svg?url';
-import stubRaw from './stub/icons.svg?raw';
+// Спрайт иконок (30 §30.15, D77): внешний /_astro/icons.<hash>.svg (immutable, 95 символов media, build-icons.mjs) +
+// символы 1Э инлайн в шапке. Штриховые символы — fill="none" stroke="currentColor" без round: концы и стыки даёт .icon.
+import SPRITE_URL_ from '~/assets/media/icons.svg?url';
+import RAW from '~/assets/media/icons.svg?raw';
 import wordmarkRaw from './brand/wordmark.svg?raw';
 
-const pick = <T>(m: Record<string, T>) => Object.values(m)[0];
-const mediaUrl = pick(import.meta.glob<string>('/src/assets/media/icons.svg', { eager: true, query: '?url', import: 'default' }));
-const mediaRaw = pick(import.meta.glob<string>('/src/assets/media/icons.svg', { eager: true, query: '?raw', import: 'default' }));
-
-export const SPRITE_URL: string = mediaUrl ?? stubUrl;
-const RAW: string = mediaRaw ?? stubRaw;
+export const SPRITE_URL: string = SPRITE_URL_;
 
 /** Символы спрайта по id без префикса `i-` */
 const SYMBOLS = new Map([...RAW.matchAll(/<symbol id="i-([a-z0-9-]+)"[\s\S]*?<\/symbol>/g)].map((m) => [m[1] as string, m[0]]));
 export const hasIcon = (name: string) => SYMBOLS.has(name);
 
-/** Инлайн в 1Э (D77): ☎ ♡ ≡ ✕ ▶ */
-export const INLINE = ['phone', 'heart', 'menu', 'x', 'play'] as const;
+/** Инлайн в 1Э (D77): ☎ ♡ ✕ — ≡ рисует CSS, ▶ hero нет (V1 отклонён, 90 §90.11 п. 7) — из внешнего спрайта */
+export const INLINE = ['phone', 'heart', 'x'] as const;
 const isInline = (name: string): boolean => (INLINE as readonly string[]).includes(name);
 
 export function iconHref(name: string): string {

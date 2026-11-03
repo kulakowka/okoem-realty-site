@@ -2,86 +2,53 @@
 // Нижний бар < 64em (D53, §1.2 А–Б, 20 §20.2.7, 30 §30.8): repeat(--bar-icons, 64px) 1fr; слот 64 × 48 — иконка 24 +
 // подпись ≤ 8 знаков; Primary — короткая barLabel, aria-label начинается с видимого (2.5.3). Порядок «Звонок → Написать»
 // везде. < 22.5em — минус первый слот (container query). Профиль `lot`: цена — слот страницы, иконка одна (Звонок).
-import type { BarProfile, FormId } from '~/types/contracts';
-import { telHref } from '~/lib/phone';
-import { match, url } from '~/lib/routes';
+// Состав — barModel() (bar.ts): малый остаток catalog и /izbrannoe/ — «Записаться», бронь лота — «Сообщить».
+import type { BarProfile } from '~/types/contracts';
+import { match } from '~/lib/routes';
+import { pubOf } from '~/lib/published';
+import { lotView } from '~/lib/catalog/indexes';
 import Icon from '../ui/Icon.astro';
 import { company, zhkBySlug } from './chrome-data';
+import { barModel, type BarPrimary } from './bar';
+import type { ViewingTo } from './cta';
 
 interface Props {
   profile: BarProfile;
   path: string;
   /** Дата старта продаж ВЛ (D83): после неё Primary профиля presale — callback */
   salesStart?: string;
+  /** На странице есть <Quiz>: Primary `home` открывает #quiz */
+  quiz?: boolean;
+  viewing?: ViewingTo;
 }
-const { profile, path, salesStart } = Astro.props;
+const { profile, path, salesStart, quiz, viewing } = Astro.props;
 const m = match(path);
 const zhk = m?.params.zhk ? zhkBySlug(m.params.zhk) : undefined;
-
-type Slot = { href?: string; command?: 'napisat'; icon: string; label: string; fav?: boolean };
-const call: Slot = { href: telHref(company.phone), icon: 'phone', label: 'Звонок' };
-const write: Slot = { command: 'napisat', icon: 'message-circle', label: 'Написать' };
-// Квартиры → T04 ЖК страницы (вне ЖК — T15); на /zhk/vysokiy-lug/** — Планы → T06 ВЛ (20 §20.2.7)
-const flats: Slot =
-  zhk?.saleState === 'presale'
-    ? { href: url.plans(zhk), icon: 'plan', label: 'Планы' }
-    : { href: zhk ? url.catalog(zhk) : url.kvartiry(), icon: 'plan', label: 'Квартиры' };
-
-type Primary = { short: string; full: string; form?: FormId; ctx?: string; command?: string; href?: string };
-const viewing: Primary = { short: 'Записаться', full: 'Записаться на показ', form: 'viewing' };
-const way = m?.route.t === 'T18' ? m.params.way : undefined;
-
-let slots: Slot[];
-let primary: Primary = viewing;
-let after: Primary | undefined; // вариант после старта продаж (D83)
-switch (profile) {
-  case 'home':
-    slots = [flats, call, write];
-    // TODO(convert): #quiz (Quiz) на T01, T15, T16; до него — подбор в каталоге
-    primary = { short: 'Подобрать', full: 'Подобрать квартиру', href: `${url.kvartiry()}#podbor` };
-    break;
-  case 'presale':
-    slots = [flats, call];
-    primary = { short: 'Узнать о старте', full: 'Узнать о старте продаж', form: 'waitlist' };
-    after = { short: 'Перезвоните', full: 'Перезвоните мне', form: 'callback' };
-    break;
-  case 'catalog':
-    slots = [{ href: url.service('izbrannoe'), icon: 'heart', label: '♡', fav: true }, call, write];
-    if (m?.route.t !== 'T29') primary = { short: 'Фильтры', full: 'Фильтры', command: 'filters' };
-    break;
-  case 'lot':
-    slots = [call];
-    break;
-  case 'buy':
-    slots = [{ href: '#raschet', icon: 'calculator', label: 'Расчёт' }, call, write];
-    primary =
-      way === 'rassrochka'
-        ? { short: 'Обсудить', full: 'Обсудить рассрочку', form: 'callback', ctx: '{"purchase":"installment"}' }
-        : { short: 'Подобрать', full: 'Подобрать программу', form: 'mortgage' };
-    break;
-  case 'kontakty':
-    slots = [{ href: '#marshrut', icon: 'map-pin', label: 'Маршрут' }, call, write];
-    break;
-  default:
-    slots = [flats, call, write];
-    if (m?.route.t === 'T17')
-      primary = { short: 'Подобрать', full: 'Подобрать способ покупки', form: 'mortgage', ctx: '{"purchase":"unknown"}' };
-    if (way === 'trade-in') primary = { short: 'Оценить', full: 'Оценить квартиру', form: 'tradein' };
-    if (way === 'distancionno') primary = { short: 'Обсудить', full: 'Обсудить покупку', form: 'remote' };
-}
-const icons = profile === 'lot' ? 1 : slots.length;
-const cta = (p: Primary, extra?: Record<string, string>) => ({
+const lotId = profile === 'lot' ? pubOf(path)?.ctx.lot : undefined;
+const bar = barModel({
+  profile,
+  t: m?.route.t,
+  way: m?.route.t === 'T18' ? m.params.way : undefined,
+  zhk,
+  phone: company.phone,
+  quiz,
+  lotStatus: lotId ? lotView(lotId).status : undefined,
+  viewing,
+});
+const { slots, primary, after } = bar;
+const cta = (p: BarPrimary, extra?: Record<string, string>) => ({
   class: 'btn btn--primary bar__cta',
   'aria-label': p.full,
   'data-place': 'bar',
   'data-ctx': p.ctx,
+  'data-intent': p.intent,
   ...extra,
 });
 ---
 
-<nav class:list={['mobile-bar', `bar--${profile}`, `bar--i${icons}`]} aria-label="Быстрые действия">
+<nav class:list={['mobile-bar', `bar--${bar.profile}`, `bar--i${bar.icons}`]} aria-label="Быстрые действия">
   <div class="bar__row">
-    {profile === 'lot' && (
+    {bar.profile === 'lot' && (
       <div class="bar__lot">
         <slot />
       </div>
@@ -102,9 +69,16 @@ const cta = (p: Primary, extra?: Record<string, string>) => ({
     {primary.href ? (
       <a href={primary.href} {...cta(primary)}>
         {primary.short}
+        {primary.tail && <span class="bar__tail"> на показ</span>}
       </a>
     ) : primary.command ? (
-      <button type="button" commandfor={primary.command} command="show-modal" {...cta(primary)}>
+      <button
+        type="button"
+        commandfor={primary.command}
+        command="show-modal"
+        data-quiz={primary.command === 'quiz' ? '' : undefined}
+        {...cta(primary)}
+      >
         {primary.short}
       </button>
     ) : (
@@ -117,7 +91,7 @@ const cta = (p: Primary, extra?: Record<string, string>) => ({
           {...cta(primary, after && salesStart ? { 'data-before': salesStart } : {})}
         >
           {primary.short}
-          {profile === 'lot' && <span class="bar__tail"> на показ</span>}
+          {primary.tail && <span class="bar__tail"> на показ</span>}
         </button>
         {after && salesStart && (
           <button type="button" commandfor="lead" command="show-modal" value={after.form} {...cta(after, { 'data-after': salesStart })}>
