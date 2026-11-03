@@ -6,15 +6,15 @@
 
 | Проверка | Итог |
 |---|---|
-| `astro check` | ✅ 311 файлов, 0 ошибок, 0 предупреждений, 0 подсказок |
-| vitest | ✅ 62 файла, все зелёные (свои новые: `e2e-report`, `h2-resolve`, `fixture-data` — 10 тестов; `budget` +2: `[layer-order]`, план ТХ) |
-| `zone-guard qa` · `--self-test` | ✅ · ✅ 897 файлов, 12 зон; дифф зоны — 33 файла |
+| `astro check` | ✅ 326 файлов, 0 ошибок, 0 предупреждений, 0 подсказок |
+| vitest | ✅ 70 файлов, 1611 из 1613 (2 — skip чужих); свои новые: `e2e-report`, `h2-resolve`, `fixture-data` — 10 тестов, `budget` +2 (`[layer-order]`, план ТХ) |
+| `zone-guard qa` · `--self-test` | ✅ · ✅ 914 файлов, 12 зон |
 | Сборка зоны (`slot.sh … zone.sh build qa`) | ✅ 3 страницы (T01-скелет core, T27:karta-sayta, T29e) по main c4fd987, сборка 4,7 с (ожидание слота — 7 мин при load 120–140) |
-| e2e (13 спеков qa + 2 qa-gates, 745 тестов × 5 проектов) | по `main` (c4fd987): ✓ 48 · ✗ 13 (все — core, в `known.json`) · skip 681 (шаблоны не в main); по сборкам зон — ниже |
+| e2e (13 спеков qa + 2 seo qa-gates до merge их этапа 2; 745 тестов на 5 проектах) | по `main` (c4fd987): ✓ 48 · ✗ 13 (все — core, в `known.json`) · skip 681 (шаблоны не в main); по сборкам зон — ниже |
 | Полный `verify --keep-going` по `main` | 33,9 мин при load 100–140: ✅ env, contrast, lint-styles, unit, zone-guard, contract ×2, build, html-validate 0, budget, url-lock, media, feeds-assert (0 ошибок — data исправил), overflow, transfer, INP (10 сценариев, 9 — шаблон не сдан), glyphs, photocontrast, LH, shots, lh-closed, seo-mode, lh-ym, ym-diag; ✗ было: `check`/`prettier` — свои (исправлено), `lint` 3 stylelint, `layout` 3 `[hyphen]` (karta-sayta), `e2e` 13 — всё core → `known.json`; `lh-ym` — ENOENT `.cache/media-crops` (симлинк на main в момент пересборки кеша), повтор `--only lh-ym,ym-diag` — ✅ |
 | Lighthouse mobile (эталоны main: T01-скелет, T27:karta-sayta, T29e; у qa своих нет) | mobile × 3: T27:karta-sayta 100 × 4 (LCP 925 мс, TBT 0, CLS 0, крит. 53,8 КБ), T29e 100 × 3 (922 мс); desktop: 100 × 4 / × 3 (248 мс); T01-скелет 100 × 4, `[lcp-element]` Dz (pending, D113); closed SEO 100; ym T01 100 × 4 |
 | Глазами (`npm run shot`, 360 и 1440) | T01, T27:karta-sayta, T29e × 360, 1440 (`dist-report/shots`): раскладка цела, переполнений нет; на 360 в Dz футера — «№ 50-00-\|000103-2025» (`[hyphen]`, core) |
-| `zone.sh accept qa` | {{ACCEPT}} |
+| `zone.sh accept qa` | ✅ зелёный (`71f1d81`, 8,5 мин, после merge qa-gates этапа 2): ошибок 0; известных — `lint` 6, `seo-assert` 20, `lint-content` 4, `link-graph` 9, `iptc` 38, `layout` 6, `e2e` 13; e2e 21 спек — ✓ 55 · ✗ 13 (известные core) · skip 707; LH mobile T27:karta-sayta 100 × 4 (927 мс), T29e 100 × 3 (917 мс), T01-скелет 100 × 4 (`[lcp-element]` Dz — pending); первый accept (`f293303`) — ❌ на новых гейтах qa-gates в main, внесены владельцам |
 
 **e2e по сборкам зон** (`.builds/<zone>`, h2 на свободном порту, `BASE_URL` + `OUT_DIR`): спеки отлажены на настоящих шаблонах до merge.
 
@@ -40,7 +40,8 @@
 - **`zones.json`**: тесты `scripts/qa/{iptc,pdf,storage}-check.test.ts` — qa-gates (просьба core).
 - **`verify html-validate`** — отчёт `-f json=dist-report/html-validate.json` (просьба media: JSON в stdout обрезался); **`qa/ad-area.mjs`** — перед замером состояний `#prog=…` фокус на поле калькулятора будит остров (просьба buy).
 - **`templates.json`**: `T27:karta-sayta` сдан (core в main) — `pending` снят; `lcp` T21, T23 → `img[data-lcp]` (content).
-- **`known.json`** (храповик по main): +13 `e2e`, +3 `lint`, +3 `layout` — все core (просьбы — `inbox/core.md`).
+- **`known.json`** (храповик по main, 101 запись): core — `e2e` 13, `lint` +3, `layout` +3, `iptc` 38 (postbuild IPTC), `lint-content [d37]` 2; convert — страницы `/kontakty/`, `/zapis-na-prosmotr/`, `/partneram/` (`seo-assert`, `link-graph`), `consent` 2; content — `/o-kompanii/`, `/o-proekte/`, `/dokumenty/`, `/vladelcam/`, `/faq/`; complex — `link-graph [karta]` (T03 нет в main); media — `lint-content [latin]` 2. Страницы зон уйдут с их merge — `verify` покажет «убрать из known.json». Просьбы — `inbox/{core,convert,content,complex,media}.md`.
+- **`zone.sh setup`**: `sparse.expectFilesOutsideOfPatterns true` в worktree-конфиге — иначе после merge media в main 179 путей `src/assets/media/**` видны «удалёнными» (beyond a symbolic link) и `git merge main` падает на авто-stash. **Уже созданным worktree** (все зоны, кроме media): `git config --worktree sparse.expectFilesOutsideOfPatterns true`, затем убрать симлинк `site/src/assets/media`, `git sparse-checkout reapply`, вернуть симлинк (`ln -s <main>/site/src/assets/media site/src/assets/media`).
 
 ### Как запускать (этап 2)
 
@@ -284,3 +285,5 @@ Worktree во временной папке, ветка от `main`. Комми�
 **Открытый вопрос к ядру — `[lcp-element]` на T04/T08 mobile.** LCP-узел — Dz `p.disclaimer` (372 × 60, больше H1 в одну строку 24 px), в той же отрисовке, что H1 (FCP = LCP: t04 961, t08 1052 мс). С `lcp: 'h1'` гейт красный на T04, T08 mobile (ожидаемо и на T05, T15, T16; desktop — `h1`). Предложение: значение `lcp: 'hero'` (узел — потомок слота hero, не cookie и не поздний узел выдачи) или `[data-disclaimer]` для mobile. До решения — `templates.json` не трогаю.
 
 - accept 2026-11-03 22:24 · `f293303` · verify --zone qa: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-03 22:34 · `71f1d81` · verify --zone qa: ✅ зелёный (dist-report/verify.md)
