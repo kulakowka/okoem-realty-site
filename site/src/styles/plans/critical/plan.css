@@ -1,7 +1,10 @@
 /* Инлайн-план 1Э T07/T08 (30 §30.14.1, D77): классы plan-* из lib/plan/render.ts, цвета — токены. Подписи 12 px
    при боксе 328 (кегль — атрибутом группы в единицах плана), --plan-k по контейнеру .plan-box; тонкие линии —
    non-scaling-stroke. Слои «Мебель» (вкл.) и «Размеры» (выкл.) — чекбоксы name="plan-furn" / "plan-dims" внутри
-   .plan-box или общей обёртки .plan-view (:has(), 0 JS — 40 §40.7.3). */
+   .plan-box или общей обёртки .plan-view (:has(), 0 JS — 40 §40.7.3). Схема этажа и блока ТХ лота (<FloorScheme>,
+   классы plan-fl-*) — здесь же: она во вкладке «Этаж» T08 рядом с планом. */
+/* порядок слоёв каркаса (reset.css) — первой строкой: файл может оказаться на странице раньше Base */
+@layer reset, tokens, base, layout, components, utilities;
 @layer components {
   .plan-box {
     container: plan / inline-size;
@@ -203,6 +206,161 @@
     }
     .plan-rose .plan-rose-s {
       fill: Canvas;
+    }
+  }
+
+  /* Схема этажа и блока ТХ (30 §30.14.2, §30.3.3, 40 §40.7.4): вписана в бокс панели, номера 12 px × --plan-k */
+  .plan-floor {
+    container: plan-fl / inline-size;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+  .plan-fl {
+    --plan-k: 1;
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    font-family: var(--font-sans);
+  }
+  @container plan-fl (min-width: 480px) {
+    .plan-fl {
+      --plan-k: 0.62;
+    }
+  }
+  @container plan-fl (min-width: 720px) {
+    .plan-fl {
+      --plan-k: 0.45;
+    }
+  }
+  :is(.plan-fl-sec, .plan-fl-plot, .plan-fl-c, .plan-fl-lift, .plan-fl-lock, .plan-fl-x) {
+    vector-effect: non-scaling-stroke;
+  }
+  .plan-fl-sec {
+    fill: var(--chalk-50);
+    stroke: var(--ink-800);
+    stroke-width: 1.5px;
+  }
+  .plan-fl-core {
+    fill: var(--chalk-200);
+  }
+  .plan-fl-plot {
+    fill: var(--chalk-100);
+    stroke: var(--chalk-300);
+    stroke-width: 1px;
+  }
+  .plan-fl-plot--cur {
+    fill: var(--pine-50);
+    stroke: var(--pine-700);
+  }
+  .plan-fl-c {
+    stroke-width: 1px;
+  }
+  .plan-fl-c--free {
+    fill: var(--pine-50);
+    stroke: var(--pine-700);
+  }
+  .plan-fl-c--reserved {
+    fill: var(--status-warn-bg);
+    stroke: var(--stone-600);
+  }
+  .plan-fl-c--sold {
+    fill: var(--sold-100);
+    stroke: var(--chalk-300);
+  }
+  .plan-fl-c--closed {
+    fill: var(--chalk-50);
+    stroke: var(--stone-600);
+    stroke-dasharray: 3 2;
+  }
+  .plan-fl-c--cur {
+    fill: var(--pine-700);
+    stroke: var(--pine-700);
+    stroke-width: 2px;
+  }
+  .plan-fl-hl {
+    stroke: var(--stone-500);
+    stroke-width: 1px;
+  }
+  .plan-fl-n {
+    fill: var(--ink-900);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-anchor: middle;
+  }
+  .plan-fl-d {
+    display: none;
+    fill: var(--stone-700);
+    font-size: 12px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    text-anchor: middle;
+  }
+  .plan-fl-cur :is(.plan-fl-n, .plan-fl-d) {
+    fill: var(--chalk-0);
+  }
+  /* текст и значки ячейки — группа с центром в центре ячейки, лифт — сам по себе */
+  .plan-fl-t,
+  .plan-fl-x {
+    transform: scale(var(--plan-k));
+  }
+  .plan-fl-lift {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(var(--plan-k));
+  }
+  @container plan-fl (min-width: 480px) {
+    .plan-fl-d {
+      display: inline;
+    }
+    .plan-fl-t--d {
+      translate: 0 calc(-7px * var(--plan-k));
+    }
+  }
+  .plan-floor a {
+    text-decoration: none;
+  }
+  :is(.plan-fl-lift, .plan-fl-lock, .plan-fl-x) {
+    fill: none;
+    stroke-width: 1.25px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .plan-fl-lift {
+    stroke: var(--stone-700);
+  }
+  .plan-fl-lock {
+    stroke: var(--ink-900);
+  }
+  .plan-fl-x {
+    stroke: var(--stone-600);
+  }
+  .plan-fl-a:focus-visible {
+    outline: none;
+  }
+  .plan-fl-a:is(:hover, :focus-visible) .plan-fl-c {
+    fill: var(--pine-50);
+    stroke: var(--pine-700);
+    stroke-width: 2px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .plan-fl-c {
+      transition:
+        fill var(--dur-2) var(--ease-out),
+        stroke var(--dur-2) var(--ease-out);
+    }
+  }
+  @media (forced-colors: active) {
+    .plan-fl {
+      forced-color-adjust: none;
+    }
+    .plan-fl-c--cur {
+      stroke: Highlight;
+      stroke-width: 3px;
+    }
+    .plan-fl-a:focus-visible .plan-fl-c {
+      stroke: Highlight;
+      stroke-width: 3px;
     }
   }
 }
