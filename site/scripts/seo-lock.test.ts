@@ -27,6 +27,11 @@ describe('seo-lock', () => {
       'строка 4: не «путь<TAB>дата»: «/x/ 2026-11-01»',
     ]);
   });
+  it('[url-lock] строки не по алфавиту — своё сообщение', () => {
+    const lock = parseLock(`${HEADER}\n/zhk/\t2026-11-01\n/\t2026-11-01\n`);
+    const r = checkLock(lock, { pubs: new Set(['/', '/zhk/']), lifecycle: lifecycle(), epoch: '2026-11-01' });
+    expect(r.errors).toContain('[url-lock] seo/published-urls.lock: строки не по алфавиту (seo-lock --write пересортирует)');
+  });
   it('mergeLock: новые — с датой эпохи, старые даты не меняются, ничего не удаляется', () => {
     const { entries, added } = mergeLock(parseLock(LOCK).entries, ['/', '/kvartiry/'], '2026-12-01');
     expect(added).toEqual(['/kvartiry/']);

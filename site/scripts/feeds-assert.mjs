@@ -14,7 +14,10 @@
 //  [feed-url]    url и картинки есть в dist (страница шаблона, который не сдан, — предупреждение)
 //  [feed-desc]   описание кончается feedDescription() побуквенно (ч. 7 ст. 28), ≤ 1000 знаков, без условий кредита
 //  [feed-geo]    вне prod координат нет (D32)
-//  [price-sync]  цены = данные: YRL — цена лота, YML — минимум свободных выдачи; оффер ЖК = минимум ЖК = минимум YRL
+//  [price-sync]  цены = данные: YRL — цена лота, YML — минимум свободных выдачи; оффер ЖК = минимум ЖК = минимум YRL;
+//                значения = данные: YRL — площади, этажность, потолок, ЖК, год сдачи, building-state (50 §50.10, с прошедшим
+//                readyQuarter); YML — Класс жилья, Отделка (без завышения), Число этажей, Адрес; «N в продаже» и «от X»
+//                в описании — lotStats()
 //  [count-sync]  офферов YRL = свободных квартир и ТХ sale/built; «Число объявлений» = свободных выдачи
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,8 +34,11 @@ import {
   internalPath,
   loadContext,
   notReady,
+  onlyGuard,
   parseXml,
-  pendingOf,
+  pendingAt,
+  priceMatches,
+  priceOfText,
   walkDist,
   xkid,
   xkids,
@@ -61,6 +67,37 @@ const YML_ZHK_PARAMS = [
 const YML_GROUP_PARAMS = ['Число комнат', 'Площадь', 'Число объявлений'];
 const YML_PLAN_PARAMS = ['Площадь', 'Число комнат', 'Этажи', 'Число объявлений'];
 const DESC_MAX = 1000;
+/** Коды feeds-assert (--only сверяется с ними) */
+export const CODES = ['xml', 'yrl', 'yml', 'feed-url', 'feed-desc', 'feed-geo', 'price-sync', 'count-sync'];
+/** Класс жилья YML по Project.class — без завышения: «бизнес+» — «Бизнес» (своя таблица гейта, справка Вебмастера) */
+export const YML_CLASS = { economy: 'Эконом', comfort: 'Комфорт', comfort_plus: 'Комфорт+', business: 'Бизнес', business_plus: 'Бизнес', premium: 'Премиум', elite: 'Элитный' }; // prettier-ignore
+/** Отделка YML по finish.base: предчистовой в справке нет — «Черновая» (ст. 5 38-ФЗ: не завышаем) */
+export const YML_FINISH = { none: 'Черновая', prefinish: 'Черновая', final: 'Чистовая', turnkey: 'Под ключ', designer: 'Под ключ' };
+/** Последний день квартала «2027-Q2» → «2027-06-30» */
+export const quarterEnd = (q) => {
+  const m = /^(\d{4})-Q([1-4])$/.exec(String(q ?? ''));
+  return m ? `${m[1]}-${['03-31', '06-30', '09-30', '12-31'][Number(m[2]) - 1]}` : null;
+};
+/** building-state YRL (50 §50.10): commissioned или прошедший readyQuarter → hand-over; constructed → built; иначе unfinished */
+export function buildingStateOf(state, readyQuarter, asOf) {
+  const end = quarterEnd(readyQuarter);
+  if (state === 'commissioned' || (end && asOf && end < asOf)) return 'hand-over';
+  return state === 'constructed' ? 'built' : 'unfinished';
+}
+/** «N в продаже» описания (сумма чисел фразы: «11 квартир и 2 таунхауса в продаже») и «от X» после него */
+export function descStats(desc) {
+  const at = desc.indexOf('в продаже');
+  if (at < 0) return null;
+  const clause =
+    desc
+      .slice(0, at)
+      .split(/[.:;]\s/)
+      .at(-1) ?? '';
+  const nums = [...clause.matchAll(/(?<![\d,])\d+(?![\d,]|\s?м²)/g)].map((m) => Number(m[0]));
+  const rest = desc.slice(at);
+  const from = /от\s+\d[\d ,]*\s*(?:млн\s*)?₽/u.exec(rest)?.[0];
+  return { count: nums.length ? nums.reduce((a, b) => a + b, 0) : null, price: from ? priceOfText(from) : null };
+}
 /** Текст фида — как tpMeta(): обычные пробелы и дефисы (50 §50.7); концовку feedDescription() сверяем в этом виде */
 export const plain = (s) =>
   s
@@ -111,9 +148,10 @@ export function sampleParams(file = SAMPLE) {
  * @typedef {{ id: string, kind: 'apartment' | 'townhouse', url: string, zhk: string, price: number, area: number, floor: number,
  *   buildingName: string, readyQuarter: string, roomsLegal: number | null, studio: boolean, plot: number | null, png: string,
  *   updatedAt: string, buildingState: string, dealStatus: string, salesStart?: string, yandexBuildingId?: string,
- *   yandexHouseId?: string, description: string }} FeedLot
+ *   yandexHouseId?: string, description: string, builtYear: string | null, zhkName?: string, floorsTotal?: number,
+ *   ceiling?: number, living: number | null, kitchen: number | null }} FeedLot
  * @typedef {{ id: string, kind: 'zhk' | 'group' | 'plan', zhk: string, url: string, price: number, count: number,
- *   category?: string, png?: string }} YmlRow
+ *   category?: string, png?: string, params?: Record<string, string | null>, address?: string[] }} YmlRow
  * @typedef {{ lots: FeedLot[], yml: YmlRow[], zhks: { id: string, slug: string, name: string, saleState: string }[],
  *   descZhk: (id: string) => string }} FeedExpect
  */
@@ -145,7 +183,13 @@ export function feedExpect(data, landings) {
       plot: v.plotArea,
       png: v.plan.png,
       updatedAt: v.updatedAt,
-      buildingState: { unfinished: 'unfinished', constructed: 'built', commissioned: 'hand-over' }[phase?.state ?? 'unfinished'],
+      buildingState: buildingStateOf(phase?.state ?? 'unfinished', phase?.readyQuarter, cat.asOf),
+      builtYear: phase?.rve?.date ? String(phase.rve.date).slice(0, 4) : String(phase?.readyQuarter ?? '').slice(0, 4) || null,
+      zhkName: project?.name,
+      floorsTotal: v.floors ?? building?.floors,
+      ceiling: v.ceiling ?? building?.ceiling,
+      living: u.areaLiving ?? null,
+      kitchen: u.areaKitchen ?? null,
       dealStatus: phase?.contract === 'dkp' ? 'продажа от застройщика' : '214ФЗ',
       salesStart: phase?.salesStart,
       yandexBuildingId: project?.feed?.yandexBuildingId,
@@ -157,7 +201,24 @@ export function feedExpect(data, landings) {
   for (const z of zhks) {
     const free = idx.lotsOf({ projectId: z.id }, cat);
     const stats = idx.lotStats(free, cat);
-    yml.push({ id: `zhk-${z.id}`, kind: 'zhk', zhk: z.id, url: `/zhk/${z.slug}/`, price: stats.min, count: stats.count });
+    const p = cat.projects.find((x) => x.id === z.id);
+    const houses = cat.buildings.filter(
+      (b) => b.projectId === z.id && cat.phases.find((ph) => ph.id === b.phaseId)?.saleState !== 'concept',
+    );
+    yml.push({
+      id: `zhk-${z.id}`,
+      kind: 'zhk',
+      zhk: z.id,
+      url: `/zhk/${z.slug}/`,
+      price: stats.min,
+      count: stats.count,
+      params: {
+        'Класс жилья': YML_CLASS[p?.class] ?? null,
+        Отделка: YML_FINISH[p?.finish?.base] ?? null,
+        'Число этажей': houses.length ? String(Math.max(...houses.map((b) => b.floors ?? 0))) : null,
+      },
+      address: [p?.address, p?.seo?.okrug].filter(Boolean),
+    });
     const t05 = new Set(landings.filter((r) => r.t === 'T05' && r.zhk === z.id && ROOM_TIPS.includes(r.facet)).map((r) => r.facet));
     if (free.length >= GROUP_MIN)
       for (const tip of t05) {
@@ -258,6 +319,12 @@ function checkYrl(xml, ctx, r, site, exp) {
     if (xtext(kid('creation-date')) && !xtext(kid('creation-date')).endsWith('T10:00:00+03:00'))
       r.add('yrl', here, 'creation-date не T10:00:00+03:00 (D93)');
     if (xtext(kid('creation-date')).slice(0, 10) > ctx.epoch) r.add('yrl', here, 'creation-date позже эпохи');
+    const lud = xtext(kid('last-update-date'));
+    if (lud && gen && Date.parse(lud) > Date.parse(gen)) r.add('yrl', here, `last-update-date ${lud} позже generation-date ${gen}`);
+    if (xtext(kid('creation-date')) && lud && Date.parse(xtext(kid('creation-date'))) > Date.parse(lud))
+      r.add('yrl', here, 'creation-date позже last-update-date');
+    const phone = xtext(kid('sales-agent/phone'));
+    if (phone && !/^\+7\d{10}$/.test(phone.replace(/[\s()-]/g, ''))) r.add('yrl', here, `sales-agent/phone «${phone}» — не +7 и 10 цифр`);
     // [feed-geo]
     if (ctx.mode !== 'prod' && (xkid(xkid(o, 'location'), 'latitude') || xkid(xkid(o, 'location'), 'longitude')))
       r.add('feed-geo', here, 'координаты вне prod');
@@ -302,6 +369,31 @@ function checkYrl(xml, ctx, r, site, exp) {
       }
       if (bs !== lot.buildingState) r.add('price-sync', here, `building-state ${bs} ≠ ${lot.buildingState}`);
       if (Number(xtext(kid('area/value'))) !== lot.area) r.add('price-sync', here, `area ${xtext(kid('area/value'))} ≠ ${lot.area}`);
+      const living = xtext(kid('living-space/value'));
+      if (living && Number(living) > Number(xtext(kid('area/value'))))
+        r.add('yrl', here, `living-space ${living} > area ${xtext(kid('area/value'))}`);
+      if (living && lot.living != null && Number(living) !== lot.living)
+        r.add('price-sync', here, `living-space ${living} ≠ ${lot.living}`);
+      const kitchen = xtext(kid('kitchen-space/value'));
+      if (kitchen && lot.kitchen != null && Number(kitchen) !== lot.kitchen)
+        r.add('price-sync', here, `kitchen-space ${kitchen} ≠ ${lot.kitchen}`);
+      if (lot.zhkName && xtext(kid('building-name')) !== lot.zhkName)
+        r.add('yrl', here, `building-name «${xtext(kid('building-name'))}» ≠ ЖК «${lot.zhkName}»`);
+      if (
+        lot.kind === 'apartment' &&
+        lot.floorsTotal &&
+        xtext(kid('floors-total')) &&
+        Number(xtext(kid('floors-total'))) !== lot.floorsTotal
+      )
+        r.add('price-sync', here, `floors-total ${xtext(kid('floors-total'))} ≠ ${lot.floorsTotal}`);
+      if (lot.ceiling && xtext(kid('ceiling-height')) && Number(xtext(kid('ceiling-height'))) !== lot.ceiling)
+        r.add('price-sync', here, `ceiling-height ${xtext(kid('ceiling-height'))} ≠ ${lot.ceiling}`);
+      if (lot.builtYear && xtext(kid('built-year')) && xtext(kid('built-year')) !== lot.builtYear)
+        r.add(
+          'price-sync',
+          here,
+          `built-year ${xtext(kid('built-year'))} ≠ ${lot.builtYear} (${lot.buildingState === 'hand-over' ? 'год РВЭ' : 'год readyQuarter'})`,
+        );
       if (lot.kind === 'apartment' && Number(xtext(kid('floor'))) !== lot.floor)
         r.add('yrl', here, `floor ${xtext(kid('floor')) || '—'} ≠ ${lot.floor}`);
       if (xtext(kid('deal-status')) !== lot.dealStatus) r.add('yrl', here, `deal-status ≠ ${lot.dealStatus}`);
@@ -334,15 +426,15 @@ function checkYrl(xml, ctx, r, site, exp) {
 }
 
 /** /plans/** — у plans; без сборки планов — предупреждение */
-const notReadyPlans = (_ctx, path) =>
-  path.startsWith('/plans/') && !existsSync(join(SITE_DIR, 'src/pages/plans')) ? 'plans ещё не сдала файлы' : null;
+const notReadyPlans = (ctx, path) =>
+  path.startsWith('/plans/') && !existsSync(join(ctx.root ?? SITE_DIR, 'src/pages/plans')) ? 'plans ещё не сдала файлы' : null;
 
 function checkUrl(url, here, ctx, r, site, ban = []) {
   const path = internalPath(url, '/', ctx.site);
   if (!url.startsWith(`${ctx.site}/`) || !path) return r.add('feed-url', here, `url не на ${ctx.site}: ${url}`);
   const t = match(path)?.route.t ?? null;
   if (ban.length && !ban.includes(t ?? '')) return r.add('feed-url', here, `url ${path} — шаблон ${t ?? '—'}`);
-  if (!site.byPath.has(path)) r.add('feed-url', here, `страницы ${path} нет в dist`, pendingOf(ctx, t));
+  if (!site.byPath.has(path)) r.add('feed-url', here, `страницы ${path} нет в dist`, pendingAt(ctx, path));
   return t;
 }
 
@@ -467,15 +559,26 @@ function checkYml(xml, ctx, r, site, exp, names, yrlMin) {
         r.add('price-sync', here, `оффер ЖК ${v} ≠ минимум YRL ${yrlMin.get(w.zhk)}`);
       const pic = internalPath(xtext(xkid(o, 'picture')), '/', ctx.site);
       if (w.png && pic !== w.png) r.add('yml', here, `picture ${pic} ≠ план ${w.png} (D92)`);
+      for (const [n, want] of Object.entries(w.params ?? {}))
+        if (want !== null && params.has(n) && params.get(n) !== want)
+          r.add('price-sync', here, `param «${n}» = «${params.get(n)}» ≠ по данным «${want}»`);
+      if (w.address && params.has('Адрес')) {
+        const a = params.get('Адрес') ?? '';
+        const miss = w.address.filter((x) => !a.includes(x));
+        if (miss.length) r.add('price-sync', here, `param «Адрес» без «${miss.join('», «')}» (адрес ЖК по данным)`);
+      }
+      const ds = descStats(xtext(xkid(o, 'description')));
+      if (ds?.count != null && ds.count !== w.count) r.add('count-sync', here, `описание: ${ds.count} в продаже ≠ ${w.count} (lotStats)`);
+      if (ds?.price && !priceMatches(ds.price, w.price)) r.add('price-sync', here, `описание: «от …» ≠ минимум ${w.price} (lotStats)`);
     }
   }
   if (exp) for (const id of want.keys()) if (!seen.has(id)) r.add('yml', at, `нет строки ${id}`);
 }
 
-/** @param {{ profile?: string, exp?: FeedExpect | null, names?: Set<string> }} [o] */
+/** @param {{ profile?: string, exp?: FeedExpect | null, names?: Set<string>, only?: string[] }} [o] */
 export function run(ctx, o = {}) {
-  const { profile = 'realty', exp = null, names = sampleParams() } = o;
-  const r = new Report();
+  const { profile = 'realty', exp = null, names = sampleParams(), only = [] } = o;
+  const r = new Report(only);
   const files = walkDist(ctx.dist);
   const pages = files.filter((f) => f.endsWith('.html')).map((f) => `/${f.replace(/(^|\/)index\.html$/, '$1')}`);
   const site = { files: new Set(files), byPath: new Set(pages) };
@@ -508,14 +611,18 @@ export function run(ctx, o = {}) {
   return { errors: r.errors, warnings: r.warnings, offers };
 }
 
-if (import.meta.main) {
+/** CLI: без top-level await — иначе динамический import() модулей гейтов (pdf-check, lint-content) ждёт сам себя */
+async function main() {
   const args = cliArgs(process.argv.slice(2));
   const o = gateOptions(args);
+  onlyGuard('feeds-assert', o.only, CODES);
   const profile = String(args.profile ?? 'realty');
   if (!['realty', 'yml', 'yrl', 'direct'].includes(profile)) throw new Error(`--profile ${profile}`);
-  if (distMissing('feeds-assert', o.dist)) process.exit(1);
+  if (distMissing('feeds-assert', o.dist)) return 1;
   const ctx = await loadContext(o);
   const exp = ctx.data ? feedExpect(ctx.data, ctx.landings) : null;
-  const res = run(ctx, { profile, exp });
-  process.exit(finish('feeds-assert', res, args, `профиль ${profile}, офферов ${res.offers}`));
+  const res = run(ctx, { profile, exp, only: o.only });
+  return finish('feeds-assert', res, args, `профиль ${profile}, офферов ${res.offers}`);
 }
+
+if (import.meta.main) main().then((code) => process.exit(code));

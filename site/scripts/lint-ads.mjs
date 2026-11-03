@@ -2,18 +2,24 @@
 // Юр.-гейт рекламы по dist (SPEC §6.5; 70 §70.3.6, §70.6, §70.8, §70.10.3, §70.15.6; D11, D80–D86, D89, D105) и общий
 // разбор текста страниц для lint-content и pdf-check. usage:
 //   node scripts/lint-ads.mjs [--dist dist-audit] [--mode open|closed|prod] [--zone <z>] [--only код,код] [--json f] [--quiet]
-//                             [--root <site/>]   — манифест медиа другой рабочей копии (прогон по сборкам зон)
+//                             [--root <site/>] [--demo true|false]
+//   --root — site/ рабочей копии, чья сборка проверяется: каталог, published(), templates.json, манифест медиа, входы OG.
 // Вывод — как у seo-assert: «✗ [код] /путь/: суть» — ошибка, «△ …» — предупреждение (шаблон pending, D112; файл чужой
-// зоны не сдан); exit 1 — есть ошибки.
-// Правила: [ad] (AD_RE вне [data-ad]: текст, alt/title/aria-label/placeholder, meta, <title>, JSON-LD, llms.txt, фиды,
-//   входы OG, pdftotext PDF) [one-price] [ad-dom] [offers] [legal-zhk] [price-attr] [concept] [concept-totals] [presale]
-//   [built] [forms-consent] [demo-first] [ai-badge] [ai-alt] [demo-links] [agent].
+// зоны не сдан); exit 1 — есть ошибки; --only с неизвестным кодом — exit 2.
+// Правила: [ad] (AD_RE вне [data-ad]: текст блока целиком — разметка его не режет; alt/title/aria-*/placeholder/value
+//   кнопок, meta, <title>, JSON-LD, llms.txt, фиды, входы OG) [one-price] [ad-dom] [offers] [legal-zhk] [price-attr]
+//   [concept] [concept-totals] [presale] [built] [forms-consent] [demo-first] [ai-badge] [ai-alt] [demo-links] [agent].
+// PDF — одним гейтом здесь же: qa/pdf-check (колонтитул, мета, размер, noindex) и правила обоих линтеров по тексту страниц.
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import picomatch from 'picomatch';
 import {
+  PRICE_RE,
   Report,
   SITE_DIR,
+  adHits,
+  areaOf,
+  around,
   cliArgs,
   closest,
   descendants,
@@ -23,80 +29,27 @@ import {
   finish,
   gateOptions,
   hasClass,
+  hits,
+  importFrom,
+  internalPath,
   loadContext,
   loadSite,
+  normalize,
+  oneHits,
+  onlyGuard,
   parseXml,
   pendingOf,
+  siteFooter,
   walkJson,
   xtext,
 } from './seo-assert.mjs';
 
-// ═════════ нормализация и регулярки 70 §70.8 ═════════
+// ═════════ нормализация и регулярки 70 §70.8 — в seo-assert.mjs (общая библиотека гейтов, без цикла импортов) ═════════
 
-/** 70 §70.8: NFC; U+2060, U+00AD — прочь; U+00A0, U+202F (и прочие пробелы типографа) — пробел; U+2011 — дефис */
-export const normalize = (s) =>
-  String(s ?? '')
-    .normalize('NFC')
-    .replace(/[⁠­​﻿]/g, '')
-    .replace(/[      ]/g, ' ')
-    .replace(/[‐‑]/g, '-')
-    .replace(/[ \t\r\n]+/g, ' ')
-    .trim();
+export { AD_RE, AD_WHITELIST, LB as B, RB as E, ONE_PRICE_RE, PRICE_RE, adHits, around, hits, normalize, oneHits } from './seo-assert.mjs';
 
-// \w и \b не используем — в JS они ASCII (08 §2.11); B — левая граница (D105 п. 4)
-export const B = String.raw`(?<![\p{L}\d])`;
-export const E = String.raw`(?![\p{L}\d])`;
-const N = String.raw`\d+(?:[.,]\d+)?(?:\s?[–—-]\s?\d+(?:[.,]\d+)?)?`;
-export const AD_RE = new RegExp(
-  [
-    String.raw`₽\s?\/\s?мес`,
-    String.raw`(?:тыс\.?|млн)\s?₽?\s?(?:\/|в)\s?мес`,
-    String.raw`в\s+месяц`,
-    String.raw`ежемесячн\p{L}*\s+плат`,
-    String.raw`плат[её]ж\p{L}*\s+(?:от|—|–|-|:)?\s*\d`,
-    B + String.raw`(?:ипотек\p{L}*|под|от|ставк\p{L}*)\s*[—–:-]?\s*` + N + String.raw`\s?%`,
-    String.raw`%\s*годовых`,
-    String.raw`взнос\p{L}*\s*[—–:-]?\s*(?:от\s+)?\d`,
-    B + String.raw`ПВ(?![\p{L}\d])`,
-    String.raw`без\s+(?:первоначальн\p{L}*\s+)?взнос\p{L}*`,
-    String.raw`полн\p{L}*\s+стоимост\p{L}*\s+кредит\p{L}*(?:\s*\(займа\))?\s*[—–:-]?\s*(?:от\s+)?\d`,
-    B + String.raw`ПСК(?![\p{L}\d])\s*[—–:-]?\s*(?:от\s+)?\d`,
-    String.raw`(?:срок|сумм)\p{L}*\s+кредит\p{L}*\s*[—–:-]?\s*(?:до\s+|от\s+)?\d`,
-    String.raw`лимит\p{L}*(?:\s+семейн\p{L}*)?(?:\s+ипотек\p{L}*)?\s*[—–:-]?\s*(?:до\s+)?\d`,
-  ].join('|'),
-  'giu',
-);
-/** Совпадение затирается пробелами до AD_RE (70 §70.8) */
-export const AD_WHITELIST = [
-  /ключев\p{L}*\s+ставк\p{L}*(?:\s+ЦБ)?\s*[—–:-]?\s*\d+(?:[.,]\d+)?\s?%/giu,
-  /1\/300\s+(?:ключев\p{L}*\s+)?ставк\p{L}*/giu,
-  /₽\/м²\s+в\s+месяц/giu,
-  /раз\s+в\s+месяц/giu,
-  /НДФЛ[^.]{0,40}\d+[–-]\d+\s?%/giu,
-];
-/** [one-price] (D11, 70 §70.8): вторая цена и скидка за способ оплаты; область — как у AD_RE */
-export const ONE_PRICE_RE = [
-  /при\s+100\s?%\s+оплат\p{L}*\s*[—–:-]?\s*\d/giu,
-  /(?:скидк\p{L}*|дешевле|выгод\p{L}*)[^.]{0,40}100\s?%\s+оплат/giu,
-  /без\s+переплат/giu,
-  /без\s+удорожани/giu,
-  /процентов\s+и\s+наценки\s+нет/giu,
-];
-/** [price-attr] (D105 п. 3): «… ₽» в видимом тексте — только в [data-price] или [data-ad] */
-export const PRICE_RE = /\d[\d  ]*(?:[.,]\d+)?\s?(?:млн|тыс\.)?\s?₽(?!\s?\/\s?м²\s+в\s+мес)/gu;
-
-const blank = (s, re) => s.replace(re, (m) => ' '.repeat(m.length));
-/** Совпадения регулярки: [{m, at}] (глобальная копия — lastIndex исходной не трогаем) */
-export function hits(s, re) {
-  const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
-  return [...s.matchAll(g)].map((x) => ({ m: x[0], at: x.index }));
-}
-/** AD_RE после белого списка */
-export const adHits = (s) => hits(AD_WHITELIST.reduce(blank, normalize(s)), AD_RE);
-export const oneHits = (s) => ONE_PRICE_RE.flatMap((re) => hits(normalize(s), re));
-/** Строка вокруг совпадения — для сообщения */
-export const around = (s, at, len, pad = 28) =>
-  `«${at > pad ? '…' : ''}${s.slice(Math.max(0, at - pad), at + len + pad).trim()}${at + len + pad < s.length ? '…' : ''}»`;
+/** Коды lint-ads (--only сверяется с ними); pdf-* и правила lint-content — PDF через qa/pdf-check */
+export const CODES = ['ad', 'one-price', 'ad-dom', 'offers', 'legal-zhk', 'price-attr', 'concept', 'concept-totals', 'presale', 'built', 'forms-consent', 'demo-first', 'ai-badge', 'ai-alt', 'demo-links', 'agent', 'pdf-size', 'pdf-footer', 'pdf-meta', 'pdf-noindex', 'pdf-docs', 'pdf-tools', 'ban', 'ctx', 'd37', 'review', 'latin', 'caps', 'bang', 'yo', 'date-text']; // prettier-ignore
 
 // ═════════ сегменты текста страницы (общие для lint-ads, lint-content, pdf-check) ═════════
 
@@ -106,34 +59,40 @@ const INLINE = new Set([
 ]); // prettier-ignore
 const NO_TEXT = new Set(['script', 'style', 'head']);
 const has = (n, a) => n.attrs[a] !== undefined;
+/** Флаги сегмента */
+export const FLAGS = ['ad', 'price', 'code', 'guide', 'tpl', 'vh'];
 
 /** @typedef {{ text: string, node: any, ad: boolean, price: boolean, code: boolean, guide: boolean, tpl: boolean, vh: boolean }} Seg */
 
 /**
- * Текст под узлом сегментами: подряд идущий текст одного блока с одинаковыми флагами. Шаблоны (`<template>`),
- * `[hidden]`, `.vh`, `noscript`, SVG `<text>` — входят: их покажут клон, дата или скринридер. Блоки и смена флагов
- * режут сегмент — регулярка не склеит соседние абзацы.
+ * Текст под узлом сегментами: подряд идущий текст одного блока. Шаблоны (`<template>`), `[hidden]`, `.vh`, `noscript`,
+ * SVG `<text>` — входят: их покажут клон, дата или скринридер. Блоки режут сегмент всегда; смена флагов из `cut` — тоже
+ * (по умолчанию все: `[price-attr]`, `[latin]` смотрят на флаги частей). Для `[ad]` и `[one-price]` — `adSegments()`:
+ * режет только `ad`, иначе «Платёж <span data-price>от 45 000 ₽</span>/мес» прошёл бы по частям.
  * Флаги: ad — внутри [data-ad]; price — внутри [data-price]; code — <code>/<kbd>; guide — p/li внутри
- * article[data-kind="guide"]; tpl — внутри <template>; vh — подсказка скринридеру `.vh`.
+ * article[data-kind="guide"]; tpl — внутри <template>; vh — подсказка скринридеру `.vh`. Флаги склеенного сегмента — его начала.
+ * @param {any} root
+ * @param {readonly string[]} [cut]
  * @returns {Seg[]}
  */
-export function textSegments(root) {
+export function textSegments(root, cut = FLAGS) {
   /** @type {Seg[]} */
   const out = [];
   let buf = '';
   let cur = null;
   let node = root;
-  const key = (f) => `${f.ad}${f.price}${f.code}${f.guide}${f.tpl}${f.vh}`;
+  const key = (f) => cut.map((k) => (f[k] ? 1 : 0)).join('');
   const flush = () => {
     const text = normalize(buf);
     if (text && cur) out.push({ text, node, ...cur });
     buf = '';
+    cur = null;
   };
   const walk = (n, f) => {
     for (const c of n.children) {
       if (typeof c === 'string') {
         if (!cur || key(cur) !== key(f)) {
-          flush();
+          if (cur) flush();
           cur = f;
         }
         if (!buf.trim() && c.trim()) node = n; // узел сегмента — где начался его текст
@@ -160,18 +119,27 @@ export function textSegments(root) {
   flush();
   return out;
 }
+/** Сегменты для [ad] и [one-price]: блок целиком, режет только граница [data-ad] (70 §70.8 — область без [data-ad]) */
+export const adSegments = (root) => textSegments(root, ['ad']);
 
-const TEXT_ATTRS = ['alt', 'title', 'aria-label', 'placeholder'];
+/** Атрибуты с текстом: подпись, подсказка, озвучка (70 §70.8, §70.9) */
+const TEXT_ATTRS = ['alt', 'title', 'aria-label', 'aria-description', 'aria-valuetext', 'placeholder'];
+/** value кнопок-input — видимый текст (у <button> value не виден) */
+const isButtonValue = (n) => n.tag === 'input' && /^(?:submit|button|reset)$/i.test(n.attrs.type ?? '');
 /**
- * Атрибуты с текстом (alt, title, aria-label, placeholder) в body и meta[content], <title> в head
+ * Атрибуты с текстом (alt, title, aria-label, aria-description, aria-valuetext, placeholder, value кнопок) в body и
+ * meta[content], <title> в head
  * @returns {{ text: string, where: string, ad: boolean, narrow: boolean }[]}
  */
 export function attrSegments(p) {
   const out = [];
-  for (const n of descendants(p.body))
-    for (const a of TEXT_ATTRS)
-      if (n.attrs[a])
-        out.push({ text: normalize(n.attrs[a]), where: `${n.tag}[${a}]`, ad: !!closest(n, (x) => has(x, 'data-ad')), narrow: true });
+  for (const n of descendants(p.body)) {
+    const ad = !!closest(n, (x) => has(x, 'data-ad'));
+    const tpl = !!templateOf(n);
+    for (const a of TEXT_ATTRS) if (n.attrs[a]) out.push({ text: normalize(n.attrs[a]), where: `${n.tag}[${a}]`, ad, tpl, narrow: true });
+    if (isButtonValue(n) && n.attrs.value && /\p{L}/u.test(n.attrs.value))
+      out.push({ text: normalize(n.attrs.value), where: `${n.tag}[value]`, ad, tpl, narrow: true });
+  }
   const NARROW_META = new Set(['description', 'og:title', 'og:description', 'og:image:alt']);
   for (const m of findAll(p.head, (n) => n.tag === 'meta' && n.attrs.content !== undefined)) {
     const k = m.attrs.name ?? m.attrs.property ?? m.attrs['http-equiv'] ?? '?';
@@ -218,14 +186,43 @@ export async function pdfPagesOf(file) {
   return pdfPages(file);
 }
 
+// ═════════ видимость и порядок узлов ═════════
+
+/**
+ * Почему узел не виден (70 §70.2.2 п. 2): `<template>` (клон — позже, в своём контейнере), `[hidden]`, `aria-hidden`,
+ * `inert`, `display:none` в style, закрытый `<details>` (кроме его `<summary>`); null — виден. Предохранитель дат
+ * (`[data-before]`, `[data-after]`) и печать прячут CSS — не причина.
+ */
+export function hiddenBy(n) {
+  for (let p = n; p; p = p.parent) {
+    if (p.tag === 'template') return '<template>';
+    if (has(p, 'data-before') || has(p, 'data-after')) continue;
+    if (has(p, 'hidden')) return '[hidden]';
+    if (p.attrs['aria-hidden'] === 'true') return 'aria-hidden';
+    if (has(p, 'inert')) return 'inert';
+    if (/display\s*:\s*none/i.test(p.attrs.style ?? '')) return 'display:none';
+    if (p.tag === 'details' && p !== n && !has(p, 'open') && !closest(n, (x) => x.tag === 'summary' && x.parent === p))
+      return 'закрытый <details>';
+  }
+  return null;
+}
+const templateOf = (n) => closest(n, (x) => x.tag === 'template');
+/** Порядок узлов документа: node → номер */
+function orderOf(root) {
+  const m = new Map();
+  let i = 0;
+  for (const n of descendants(root)) m.set(n, i++);
+  return (n) => m.get(n) ?? -1;
+}
+
 // ═════════ данные (data, core) ═════════
 
 /** @typedef {{ id: string, projectId: string, n: number, saleState: string, developerName: string, commercialName: string, declarationUrl: string | null, rve: { number: string, date: string } | null }} Queue */
 
-/** Контекст юр.-гейтов из данных data (§7.3 А): очереди, ЖК, акции, агент, справочные суммы, манифест медиа */
+/** Контекст юр.-гейтов из данных data (§7.3 А) рабочей копии root: очереди, ЖК, акции, агент, суммы, манифест медиа */
 export async function loadLegal(root = SITE_DIR) {
-  const idx = await import('../src/lib/catalog/indexes.ts');
-  const { getCatalog } = await import('../src/lib/catalog/load.ts');
+  const idx = await importFrom(root, 'src/lib/catalog/indexes.ts');
+  const { getCatalog } = await importFrom(root, 'src/lib/catalog/load.ts');
   const cat = getCatalog();
   /** @type {Map<string, Queue>} */
   const queues = new Map();
@@ -244,7 +241,10 @@ export async function loadLegal(root = SITE_DIR) {
     });
   }
   const concept = new Set(cat.phases.filter((p) => p.saleState === 'concept').map((p) => p.id));
+  const presale = new Set(cat.phases.filter((p) => p.saleState === 'presale').map((p) => p.id));
   const conceptBuildings = new Set(cat.buildings.filter((b) => concept.has(b.phaseId)).map((b) => b.id));
+  /** Очередей у ЖК всего (с concept): «{n}-я очередь», если у ЖК есть очередь вне блока (70 §70.3.3) */
+  const projectPhases = new Map(cat.projects.map((p) => [p.id, cat.phases.filter((ph) => ph.projectId === p.id).length]));
   const zhk = new Map(
     cat.projects.map((p) => {
       const ids = cat.phases.filter((ph) => ph.projectId === p.id && !concept.has(ph.id)).map((ph) => ph.id);
@@ -283,24 +283,39 @@ export async function loadLegal(root = SITE_DIR) {
     end: o.end,
     organizer: devName.get(o.organizer) ?? o.organizer,
     conditions: o.conditions,
+    value: o.discount?.value,
   }));
   const ref = [];
   walkJson(cat.market.reference ?? {}, (o) => {
     for (const v of Object.values(o)) if (typeof v === 'number') ref.push(v);
   });
+  // очереди страниц T07 (планировка) и T08 (лот): presale — без рассрочки, built — только ипотека (70 §70.3.1)
+  const lotQueue = new Map(cat.lots.map((l) => [l.id, l.phaseId]));
+  const planQueues = new Map();
+  for (const l of cat.lots) {
+    if (l.kind !== 'apartment' && l.kind !== 'townhouse') continue; // коммерция, паркинг — без планировок T07
+    const fp = idx.lotView(l, cat).plan?.floorPlanId;
+    if (fp) planQueues.set(fp, new Set([...(planQueues.get(fp) ?? []), l.phaseId]));
+  }
   return {
     asOf: cat.asOf,
     queues,
     concept,
+    presale,
     conceptBuildings,
     conceptLots: new Set(cat.lots.filter((l) => concept.has(l.phaseId)).map((l) => l.id)),
+    presaleLots: new Set(cat.lots.filter((l) => presale.has(l.phaseId)).map((l) => l.id)),
+    projectPhases,
     zhk,
     totals,
     offers,
     agent: cat.company.legal.name,
     developers: cat.developers.filter((d) => d.id !== 'gk').map((d) => d.legalName),
     reference: ref,
+    lotQueue,
+    planQueues,
     manifest: loadManifest(root),
+    root,
   };
 }
 
@@ -341,6 +356,92 @@ export function frameOfSrc(src, frames) {
   return idx.get(stem) ?? idx.get(parts[0]) ?? idx.get(parts[0].split('~')[0]) ?? null;
 }
 
+// ═════════ Dz: своя копия шаблонов А–Г 70 §70.3.3 по QueueLegal (гейт не проверяет core его же zhkText()) ═════════
+
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+/** {date:text}: «20 декабря 2022» (« года» — по решению ядра, сверка его не различает) */
+export const dateText = (iso) => {
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+};
+const nth = (n) => `${n}-я очередь`;
+/**
+ * Текст Dz по очередям блока (70 §70.3.3): А — один строящийся ЖК, Б — несколько, В — сданный, Г — Б + сданные.
+ * «{n}-я очередь» — если у ЖК есть очередь вне блока (ВЛ — всегда: vl-2 в concept); в А — «Застройщик (1-я очередь)».
+ * @param {Queue[]} qs — очереди в порядке data-queues
+ * @param {{ demo?: boolean, phasesOf: (projectId: string) => number }} o
+ */
+export function zhkTextExpected(qs, { demo = true, phasesOf }) {
+  const live = qs.filter((q) => q.saleState !== 'built');
+  const built = qs.filter((q) => q.saleState === 'built');
+  const tail = demo ? ' (демо: юрлица вымышлены)' : '';
+  const by = Map.groupBy(live, (q) => q.projectId);
+  const builders = [...by.values()].map((list) => {
+    const q = list[0];
+    return { q, queue: phasesOf(q.projectId) > list.length && list.length === 1 ? nth(q.n) : null };
+  });
+  if (builders.length === 1 && !built.length) {
+    const { q, queue } = builders[0];
+    return `Застройщик${queue ? ` (${queue})` : ''} — ${q.developerName}. Проектная декларация — на наш.дом.рф ↗${tail}.`;
+  }
+  const parts = [];
+  if (builders.length) {
+    const list = builders.map(({ q, queue }) => `${q.developerName} (ЖК «${q.commercialName}»${queue ? `, ${queue}` : ''})`).join(', ');
+    parts.push(`Застройщики: ${list}. Проектные декларации — на наш.дом.рф ↗${tail}.`);
+  }
+  if (built.length) {
+    const byZhk = Map.groupBy(built, (q) => q.commercialName);
+    if (!builders.length && byZhk.size === 1) {
+      const dev = built[0].developerName;
+      if (built.length === 1) {
+        const q = built[0];
+        parts.push(`Продавец — ${dev}. Дом введён в эксплуатацию ${dateText(q.rve?.date)}, разрешение № ${q.rve?.number}.`);
+      } else {
+        const rows = built.map((q) => `${nth(q.n)} — ${dateText(q.rve?.date)}, разрешение № ${q.rve?.number}`).join('; ');
+        parts.push(`Продавец — ${dev}. Дома введены в эксплуатацию: ${rows}.`);
+      }
+    } else {
+      const rows = [...byZhk].map(([name, list]) => {
+        const nums = list.map((q) => `№ ${q.rve?.number}`).join(', ');
+        return `ЖК «${name}» — продавец ${list[0].developerName}, введён в эксплуатацию, ${list.length > 1 ? 'разрешения' : 'разрешение'} ${nums}`;
+      });
+      parts.push(`Готовые дома: ${rows.join('; ')}.`);
+    }
+  }
+  return parts.join(' ');
+}
+/** Сверка Dz: нормализация 70 §70.8, пробелы у «↗» и « года» после даты не различаем */
+export const canonDz = (s) =>
+  normalize(s)
+    .replace(/\s*↗\s*/gu, '↗')
+    .replace(/(\d{4}) года/gu, '$1')
+    .replace(/\s+([.,;:)])/gu, '$1')
+    .replace(/\(\s+/gu, '(');
+
+/**
+ * Нарушения текста Dz (70 §70.3.3, §70.3.6 «побуквенно»): лишний застройщик, ИНН/ОГРН, текст ≠ шаблону
+ * @param {string} text — видимый текст Dz (без `.vh`)
+ * @param {Queue[]} queues
+ * @param {{ demo?: boolean, phasesOf: (projectId: string) => number, developers?: string[] }} o
+ */
+export function zhkIssues(text, queues, o) {
+  const t = normalize(text);
+  const out = [];
+  const own = new Set(queues.map((q) => normalize(q.developerName)));
+  for (const d of o.developers ?? [])
+    if (!own.has(normalize(d)) && t.includes(normalize(d))) out.push(`лишний застройщик «${d}» — не из data-queues`);
+  if (/ИНН|ОГРН/u.test(t)) out.push('ИНН/ОГРН в оговорке (D32)');
+  const a = canonDz(t);
+  const b = canonDz(zhkTextExpected(queues, o));
+  if (a !== b) {
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    const cut = (s) => `${i > 30 ? '…' : ''}${s.slice(Math.max(0, i - 30), i + 50)}${s.length > i + 50 ? '…' : ''}`;
+    out.push(`текст ≠ шаблону 70 §70.3.3: «${cut(a)}» ≠ «${cut(b)}»`);
+  }
+  return out;
+}
+
 // ═════════ правила страницы ═════════
 
 const attrList = (n, a) => (n.attrs[a] ?? '').split(/\s+/).filter(Boolean);
@@ -360,361 +461,499 @@ const visibleTextIn = (n) =>
   );
 const isCard = (n) => n.tag === 'section' || n.tag === 'dialog';
 /** Узел в DOM, а не в <template> (клон появится позже — в своём контейнере) */
-const live = (n) => !closest(n, (x) => x.tag === 'template');
+const live = (n) => !templateOf(n);
+const isDz = (n) => n.attrs['data-disclaimer'] === 'zhk';
 const LEGAL_FREE = picomatch(['/pravovaya-informaciya/**', '/vladelcam/'], { dot: true });
-
-/** Ожидаемые части Dz для набора очередей (70 §70.3.3): имена СЗ, декларация, РВЭ, демо-хвост */
-export function zhkIssues(text, queues, { demo = true } = {}) {
-  const t = normalize(text);
-  const out = [];
-  const live = queues.filter((q) => q.saleState !== 'built');
-  const built = queues.filter((q) => q.saleState === 'built');
-  for (const q of queues) if (!t.includes(normalize(q.developerName))) out.push(`нет «${q.developerName}» (${q.id})`);
-  if (live.length) {
-    if (!/Проектн\p{L}+ деклараци\p{L}+ — на наш\.дом\.рф ?↗/u.test(t)) out.push('нет «Проектная декларация — на наш.дом.рф ↗»');
-    if (!/Застройщик/u.test(t)) out.push('нет «Застройщик»');
-    if (demo && !t.includes('(демо: юрлица вымышлены)')) out.push('нет «(демо: юрлица вымышлены)»');
-  }
-  for (const q of built) {
-    if (q.rve && !t.includes(`№ ${q.rve.number}`)) out.push(`нет разрешения № ${q.rve.number} (${q.id})`);
-    if (!/введ[её]н\p{L}* в эксплуатацию/u.test(t)) out.push('нет «введён в эксплуатацию»');
-    if (!/[Пп]родав(?:ец|цы)/u.test(t)) out.push('нет «Продавец»');
-  }
-  if (/ИНН|ОГРН/u.test(t)) out.push('ИНН/ОГРН в оговорке (D32)');
-  return out;
-}
+const LOT_T = new Set(['T07', 'T08', 'T08t']);
+const SUMMARY_T = new Set(['T03', 'T04']); // «от X» ЖК вне карточек лотов и планировок
+/** «от X» и «Цена со старта продаж от X» */
+const FROM_RE = /^(?:Цена со старта продаж\s+)?от\s+\d/u;
+const PHOTO = 'ИИ-изображение, не реальная съёмка';
+const RENDER = 'Визуализация · ИИ';
+const SMALL = 160; // кадр < 160 px — «ИИ» 12/16 (70 §70.15.3)
+const BUILD_TEXT = 'В демо кадры стройки созданы нейросетью.';
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const DEMO_LINK = /^tg:|(?:^|\/\/|\.)(?:max\.ru|vk\.me|t\.me|telegram\.me)\//i;
+const SHARE = /(?:t|telegram)\.me\/share\/url|vk\.com\/share\.php/i;
+/** Поля ПДн формы заявки (152-ФЗ): телефон, почта, имя, ИНН */
+const PD_NAME = /^(?:name|first-?name|last-?name|surname|fio|phone|tel|email|inn|client(?:Name|Phone))$/i;
+const isPdField = (x) =>
+  (x.tag === 'input' &&
+    (/^(?:tel|email)$/i.test(x.attrs.type ?? '') ||
+      PD_NAME.test(x.attrs.name ?? '') ||
+      /^(?:name|given-name|family-name|tel|email)\b/.test(x.attrs.autocomplete ?? ''))) ||
+  (x.tag === 'textarea' && PD_NAME.test(x.attrs.name ?? ''));
+/** Форма заявки: поля ПДн, lead или consent_*; поиск (role=search, input[type=search]) — нет */
+export const isLeadForm = (f) =>
+  f.tag === 'form' &&
+  f.attrs.role !== 'search' &&
+  !find(f, (x) => x.tag === 'input' && x.attrs.type === 'search') &&
+  !!find(f, (x) => isPdField(x) || (x.tag === 'input' && (x.attrs.name === 'lead' || /^consent_/.test(x.attrs.name ?? ''))));
 
 /** Правила одной страницы */
 export function checkPage(p, ctx, r) {
-  const pend = pendingOf(ctx, p.t);
+  const pend = pendingOf(ctx, p.t, p.path);
   const L = ctx.legal;
   const add = (rule, msg) => r.add(rule, p.path, msg, pend);
   const segs = textSegments(p.body);
-  const attrs = attrSegments(p);
   const ld = ldSegments(p.ld);
+  if (r.on('ad') || r.on('one-price')) adRules(p, add, ld);
+  if (r.on('ad-dom')) adDom(p, add);
+  if (r.on('offers')) offerRules(p, ctx, add, segs);
+  if (r.on('legal-zhk') && L) legalZhk(p, ctx, add);
+  if (r.on('price-attr')) priceAttr(p, add, segs, L);
+  if (r.on('concept')) conceptRules(p, add, ld, L);
+  if (r.on('concept-totals') && L) conceptTotals(p, add, L);
+  if (r.on('presale') && L) presaleRules(p, ctx, add, L);
+  if (r.on('built')) builtRules(p, ctx, add, L);
+  if (r.on('forms-consent')) formsConsent(p, ctx, add);
+  if (r.on('demo-first') && ctx.demo) demoFirst(p, add);
+  if ((r.on('ai-badge') || r.on('ai-alt')) && L) aiRules(p, ctx, add, L);
+  if (r.on('demo-links') && ctx.demo) demoLinks(p, add);
+  if (r.on('agent') && L) agentRules(p, add, segs, L);
+}
 
-  // [ad] и [one-price]: вне [data-ad]
-  if (r.on('ad') || r.on('one-price'))
-    for (const s of [...segs, ...attrs.map((a) => ({ ...a, node: null })), ...ld.map((a) => ({ ...a, node: null }))]) {
-      if (s.ad) continue;
-      const where = s.where ? ` (${s.where})` : '';
-      for (const h of adHits(s.text)) add('ad', `«${h.m}» вне [data-ad]${where}: ${around(s.text, h.at, h.m.length)}`);
-      for (const h of oneHits(s.text)) add('one-price', `«${h.m}» — вторая цена или скидка за способ оплаты${where}`);
-    }
-
-  // [ad-dom] (D85, 70 §70.4.1–§70.4.2, §70.5): один [data-ad="mortgage"]; части; T03 и T16 «под семейную» — без [data-ad]
-  if (r.on('ad-dom')) {
-    const ads = findAll(p.body, (n) => has(n, 'data-ad') && live(n));
-    const mort = ads.filter((n) => n.attrs['data-ad'] === 'mortgage');
-    if (mort.length > 1) add('ad-dom', `[data-ad="mortgage"] × ${mort.length} (один на странице, D85 п. 2)`);
-    if (p.t === 'T03' && mort.length) add('ad-dom', 'на T03 калькулятора и [data-ad] нет (D85 п. 4)');
-    if (p.path === '/kvartiry/pod-semeynuyu-ipoteku/' && ads.length) add('ad-dom', 'T16 «под семейную ипотеку» — без [data-ad] (D85 п. 5)');
-    for (const a of ads) {
-      const kind = a.attrs['data-ad'];
-      if (!['mortgage', 'installment', 'offer'].includes(kind))
-        add('ad-dom', `[data-ad="${kind}"] вне канона (mortgage·installment·offer)`);
-      if (kind === 'mortgage' || kind === 'installment') {
-        for (const part of ['ad-head', 'ad-body']) {
-          const n = findAll(a, (x) => hasClass(x, part) && live(x)).length;
-          if (n !== 1) add('ad-dom', `[data-ad="${kind}"]: .${part} × ${n} (ровно одна, 70 §70.2.2 п. 6)`);
-        }
-        if (a.tag !== 'section' || !['raschet', 'rassrochka'].includes(a.attrs.id))
-          add('ad-dom', `[data-ad="${kind}"] — не section#raschet/#rassrochka (<${a.tag}${a.attrs.id ? `#${a.attrs.id}` : ''}>)`);
-      }
-      if (kind === 'mortgage') {
-        const first = textSegments(a).find((s) => !s.tpl && /\d/.test(s.text));
-        if (first && !closest(first.node, (x) => hasClass(x, 'ad-psk') || hasClass(x, 'ad-psk-calc')))
-          add('ad-dom', `первая цифра в [data-ad="mortgage"] — не в .ad-psk: «${first.text.slice(0, 60)}»`);
-        if (!findAll(a, (x) => hasClass(x, 'ad-warn')).length) add('ad-dom', '[data-ad="mortgage"] без .ad-warn (ч. 2.1, 3.1 ст. 28)');
-      }
-      if (kind === 'offer') {
-        const n = findAll(a, (x) => x.attrs['data-disclaimer'] === 'offer').length;
-        if (n !== 1) add('offers', `[data-ad="offer"]: оговорок offer × ${n} (одна, 70 §70.2.2 п. 6)`);
-        if (!a.attrs['data-end']) add('offers', '[data-ad="offer"] без data-end (70 §70.6.3)');
-      }
-    }
-  }
-
-  // [offers] (70 §70.6, §70.8): T20 — без цифр в мете; чип — ссылка с data-end; просроченные — только на T20
-  if (r.on('offers')) {
-    if (p.t === 'T20') {
-      const meta = [['<title>', p.title], ['description', p.description], ['og:title', p.meta('og:title')], ['og:description', p.meta('og:description')], ['H1', p.h1]]; // prettier-ignore
-      for (const [k, v] of meta) if (v && /[\d%]/u.test(v)) add('offers', `${k} акции с цифрой или «%»: «${normalize(v)}»`);
-      const o = L?.offers.find((x) => x.id === p.params.slug);
-      if (o) {
-        const all = textIn(p.main ?? p.body);
-        if (normalize(p.h1) !== normalize(o.title)) add('offers', `H1 ≠ title акции «${o.title}»`);
-        if (!all.includes(normalize(o.organizer))) add('offers', `нет организатора «${o.organizer}»`);
-        if (!all.includes(normalize(o.conditions).slice(0, 80))) add('offers', 'нет условий акции (conditions)');
-        const dt = find(
-          find(p.main ?? p.body, (n) => n.tag === 'dl'),
-          (n) => n.tag === 'dt' || n.tag === 'dd',
-        );
-        if (!dt || !/^Размер/u.test(textIn(dt))) add('offers', '<dl> акции: первая строка — «Размер — …» (70 §70.6.3)');
-      }
-    }
-    for (const s of segs) {
-      if (s.ad || p.t === 'T20') continue;
-      if (/^[−-]\s?\d+\s?%/u.test(s.text) && /·/u.test(s.text)) {
-        const a = closest(s.node, (x) => x.tag === 'a');
-        if (!a || !/^\/akcii\/[^/]+\/$/.test(a.attrs.href ?? '') || !a.attrs['data-end'])
-          add('offers', `чип акции без ссылки на правила и data-end: «${s.text}» (ст. 9, 70 §70.6.3)`);
-      }
-    }
-    for (const n of findAll(p.body, (x) => has(x, 'data-end')))
-      for (const end of attrList(n, 'data-end'))
-        if (end < ctx.epoch && p.t !== 'T20') add('offers', `data-end ${end} < ${ctx.epoch}: истёкшая акция вне T20`);
-  }
-
-  // [legal-zhk] (70 §70.3.6, D89 п. 6–7)
-  if (r.on('legal-zhk')) {
-    const dzs = findAll(p.body, (n) => n.attrs['data-disclaimer'] === 'zhk');
-    for (const dz of dzs) {
-      const ids = attrList(dz, 'data-queues');
-      if (!ids.length) {
-        add('legal-zhk', 'Dz без data-queues');
-        continue;
-      }
-      const qs = ids.map((i) => L?.queues.get(i));
-      const bad = ids.filter((_, k) => !qs[k]);
-      if (bad.length) {
-        add('legal-zhk', `Dz: очереди ${bad.join(', ')} нет среди sale·presale·built (concept — никогда)`);
-        continue;
-      }
-      if (L)
-        for (const e of zhkIssues(visibleTextIn(dz), /** @type {Queue[]} */ (qs), { demo: ctx.demo }))
-          add('legal-zhk', `Dz «${ids.join(' ')}»: ${e}`);
-      const link = find(dz, (n) => n.tag === 'a' && /наш\.дом\.рф/u.test(textIn(n)));
-      const want = qs.find((q) => q?.declarationUrl)?.declarationUrl;
-      if (want && link && link.attrs.href !== want) add('legal-zhk', `Dz: ссылка наш.дом.рф → ${link.attrs.href} ≠ ${want}`);
-      if (link && (!/noopener/.test(link.attrs.rel ?? '') || link.attrs.target !== '_blank'))
-        add('legal-zhk', 'Dz: ссылка наш.дом.рф без rel="noopener" target="_blank" (70 §70.2.2 п. 5)');
-    }
-    const blocks = findAll(
-      p.body,
-      (n) =>
-        (has(n, 'data-price') || has(n, 'data-count') || n.attrs['data-intent'] === 'book') && !closest(n, (x) => x.tag === 'template'),
-    );
-    for (const e of blocks) {
-      const what = has(e, 'data-price') ? '[data-price]' : has(e, 'data-count') ? '[data-count]' : '[data-intent="book"]';
-      if (closest(e, (x) => x.tag === 'header' || x.tag === 'nav' || x.attrs.id === 'menu' || x.attrs.id === 'tpl-menu'))
-        if (what !== '[data-intent="book"]') add('legal-zhk', `${what} в шапке, nav или #menu (D89 п. 6)`);
-      if (closest(e, (x) => x.tag === 'footer')) continue; // футер несёт свою Dz «Г»
-      const want = attrList(e, 'data-queue');
-      if (!want.length) {
-        add('legal-zhk', `${what} без data-queue: «${textIn(e).slice(0, 50)}»`);
-        continue;
-      }
-      const scope = closest(e.parent, isCard) ?? p.body;
-      const cover = findAll(scope, (n) => n.attrs['data-disclaimer'] === 'zhk' && !closest(n, (x) => x.tag === 'footer'));
-      const covered = cover.some((dz) => want.every((q) => attrList(dz, 'data-queues').includes(q)));
-      if (!covered)
-        add(
-          'legal-zhk',
-          `${what} «${textIn(e).slice(0, 40)}» (${want.join(' ')}): нет Dz с этими очередями в своей ${scope === p.body ? 'странице' : `<${scope.tag}>`}`,
-        );
-    }
-  }
-
-  // [price-attr] (D105 п. 3)
-  if (r.on('price-attr') && !LEGAL_FREE(p.path)) {
-    const okAmount = (m) => {
-      const v = normalize(m).replace(/\s/g, '');
-      const n = /млн/.test(v)
-        ? Number(v.replace(/[^\d,.]/g, '').replace(',', '.')) * 1e6
-        : Number(v.replace(/[^\d,.]/g, '').replace(',', '.'));
-      return [2e6, 3e6, 10e6, 30e6, ...(L?.reference ?? [])].some((x) => Math.abs(x - n) < 1);
-    };
-    for (const s of segs) {
-      if (s.ad || s.price) continue;
-      if (closest(s.node, (x) => x.tag === 'footer' || x.attrs['data-disclaimer'] !== undefined)) continue;
-      for (const h of hits(s.text, PRICE_RE))
-        if (!okAmount(h.m)) add('price-attr', `«${h.m.trim()}» вне [data-price] и [data-ad]: ${around(s.text, h.at, h.m.length)}`);
-    }
-  }
-
-  // [concept] (70 §70.3.6, D82)
-  if (r.on('concept')) {
-    for (const c of findAll(p.body, (n) => n.attrs['data-queue-status'] === 'concept')) {
-      const t = textIn(c);
-      for (const [re, name] of [
-        [/₽/u, '₽'],
-        [/%/u, '%'],
-        [/м²/u, 'м²'],
-        [/20\d{2}/u, 'год'],
-        [/(?<![\p{L}])(?:I|II|III|IV)\s+кв/u, 'квартал'],
-      ])
-        // prettier-ignore
-        if (re.test(t)) add('concept', `в concept-блоке ${name}: «${t.slice(0, 60)}»`);
-      for (const sel of ['data-price', 'data-lot', 'data-ad', 'data-intent'])
-        if (find(c, (n) => has(n, sel))) add('concept', `в concept-блоке [${sel}]`);
-      if (find(c, (n) => n.attrs['data-disclaimer'] === 'zhk')) add('concept', 'в concept-блоке Dz');
-      if (find(c, (n) => /waitlist/.test(n.attrs.class ?? '') || n.attrs.value?.startsWith('waitlist')))
-        add('concept', 'в concept-блоке waitlist');
-    }
-    if (L)
-      for (const n of findAll(p.body, (x) => has(x, 'data-lot') || has(x, 'data-queue'))) {
-        const lot = n.attrs['data-lot'];
-        const qs = attrList(n, 'data-queue');
-        if (lot && L.conceptLots.has(lot)) add('concept', `лот concept-очереди ${lot}`);
-        for (const q of qs) if (L.concept.has(q)) add('concept', `data-queue="${q}" — concept-очередь`);
-      }
-    for (const s of ld)
-      if (L && [...L.conceptLots].some((id) => s.text.includes(`/${id}`)))
-        add('concept', `JSON-LD ссылается на лот concept-очереди (${s.where})`);
-  }
-
-  // [concept-totals] (D82): на /zhk/{ЖК с concept}/**, T01, T02 — числа без concept-очередей
-  if (r.on('concept-totals') && L)
-    for (const [slug, list] of L.totals) {
-      if (!(p.path.startsWith(`/zhk/${slug}/`) || p.t === 'T01' || p.t === 'T02')) continue;
-      const scopeNodes = p.path.startsWith(`/zhk/${slug}/`)
-        ? [p.main ?? p.body]
-        : findAll(p.main ?? p.body, (n) => (n.attrs.href ?? '').startsWith(`/zhk/${slug}/`)).map(
-            (a) => closest(a, (x) => x.tag === 'article' || x.tag === 'li') ?? a,
-          );
-      for (const node of scopeNodes) {
-        const t = textIn(node);
-        for (const { word, n } of list) {
-          const re = new RegExp(`(?<![\\d\\p{L},.])${n}\\s+${word}`, 'iu');
-          if (re.test(t)) add('concept-totals', `«${n} ${word}…» у ${slug} — число вместе с concept-очередью (D82)`);
-        }
-      }
-    }
-
-  // [presale] (70 §70.3.6): у ЖК presale нет лотов, брони, ссылок на kvartiry/ и shahmatka/
-  if (r.on('presale') && L)
-    for (const z of L.zhk.values()) {
-      if (!z.presale) continue;
-      for (const a of p.anchors)
-        if (new RegExp(`^/zhk/${z.slug}/(?:kvartiry|shahmatka|kvartira|taunhaus)/`).test(a.href))
-          add('presale', `ссылка на ${a.href} у presale-ЖК`);
-      for (const n of findAll(p.body, (x) => attrList(x, 'data-queue').some((q) => z.queueIds.includes(q))))
-        if (has(n, 'data-lot') || n.attrs['data-intent'] === 'book')
-          add('presale', `${has(n, 'data-lot') ? 'лот' : 'бронь'} у presale-очереди ${attrList(n, 'data-queue').join(' ')}`);
-    }
-
-  // [built] (70 §70.3.6): в блоках built нет «эскроу», «проектная декларация», «срок ввода»
-  if (r.on('built')) {
-    const scopes = findAll(p.body, (n) => n.attrs['data-queue-status'] === 'built');
-    const z = p.params.zhk ? L?.zhk.get(p.params.zhk) : null;
-    if ((p.t === 'T08' || p.t === 'T08t') && z && z.queueIds.every((q) => L?.queues.get(q)?.saleState === 'built') && p.main)
-      scopes.push(p.main);
-    for (const sc of scopes) {
-      const t = textSegments(sc)
-        .filter((s) => !closest(s.node, (x) => x.attrs['data-disclaimer'] !== undefined && x.attrs['data-disclaimer'] !== 'zhk'))
-        .map((s) => s.text)
-        .join(' ');
-      for (const re of [/эскроу/iu, /проектн\p{L}* деклараци/iu, /срок\p{L}* ввода/iu]) {
-        const m = re.exec(t);
-        if (m) add('built', `«${m[0]}» в блоке сданного дома`);
-      }
-    }
-  }
-
-  // [forms-consent] (D86, 70 §70.10.3)
-  if (r.on('forms-consent'))
-    for (const f of findAll(
-      p.body,
-      (n) => n.tag === 'form' && !!find(n, (x) => x.tag === 'input' && (x.attrs.name === 'lead' || /^consent_/.test(x.attrs.name ?? ''))),
-    )) {
-      const id = formIdOf(f);
-      const at = `форма ${id ?? '?'}${closest(f, (x) => x.tag === 'template') ? ' (шаблон)' : ''}`;
-      const boxes = findAll(f, (x) => x.tag === 'input' && /^consent_/.test(x.attrs.name ?? ''));
-      const names = boxes.map((b) => b.attrs.name).sort();
-      if (names.join() !== 'consent_ad,consent_pd')
-        add('forms-consent', `${at}: согласия ${names.join(', ') || '—'} (нужны ровно consent_pd и consent_ad)`);
-      for (const b of boxes) {
-        if (b.attrs.type !== 'checkbox') add('forms-consent', `${at}: ${b.attrs.name} — не checkbox`);
-        if (has(b, 'checked')) add('forms-consent', `${at}: ${b.attrs.name} отмечен по умолчанию`);
-        const label = closest(b, (x) => x.tag === 'label') ?? findAll(f, (x) => x.tag === 'label' && x.attrs.for === b.attrs.id)[0];
-        if (label && find(label, (x) => x.tag === 'a')) add('forms-consent', `${at}: ссылка внутри <label> ${b.attrs.name}`);
-      }
-      const pd = boxes.find((b) => b.attrs.name === 'consent_pd');
-      const ad = boxes.find((b) => b.attrs.name === 'consent_ad');
-      if (pd && !has(pd, 'required')) add('forms-consent', `${at}: consent_pd без required`);
-      const adNeed = id === 'subscribe' || id === 'waitlist';
-      if (ad && has(ad, 'required') !== adNeed)
-        add('forms-consent', `${at}: consent_ad ${adNeed ? 'без required' : 'с required'} (обязателен только в subscribe и waitlist)`);
-      if (id === 'partner') {
-        const cc = find(f, (x) => x.tag === 'input' && x.attrs.name === 'clientConsent');
-        if (!cc || !has(cc, 'required')) add('forms-consent', `${at}: нет обязательного clientConsent`);
-      }
-      const hrefs = findAll(f, (x) => x.tag === 'a').map((a) => a.attrs.href ?? '');
-      for (const [doc, why] of [
-        ['soglasie-pd', 'текст согласия на ПДн'],
-        ['soglasie-reklama', 'текст согласия на рекламу'],
-        ['politika', 'Политика у кнопки'],
-      ])
-        if (!hrefs.some((h) => h.includes(`/pravovaya-informaciya/${doc}/`)))
-          add('forms-consent', `${at}: нет ссылки /pravovaya-informaciya/${doc}/ (${why})`);
-      if (/Вы\s+принимаете\s+Политик/iu.test(textIn(f))) add('forms-consent', `${at}: «Вы принимаете Политику» — нельзя`);
-      if (ctx.demo && !find(f, (x) => x.attrs['data-disclaimer'] === 'demo'))
-        add('forms-consent', `${at}: нет демо-строки «Это демо: заявка никуда не уйдёт.»`);
-    }
-
-  // [demo-first] (D80, 70 §70.15.6)
-  if (r.on('demo-first') && ctx.demo) {
-    const first = p.body.children.find((c) => typeof c !== 'string');
-    if (!first || !hasClass(first, 'demo-bar')) add('demo-first', 'первый ребёнок body — не .demo-bar');
-    else {
-      const skip = first.children.find((c) => typeof c !== 'string');
-      if (!skip || skip.tag !== 'a' || !hasClass(skip, 'skip-link') || skip.attrs.href !== '#main')
-        add('demo-first', 'первый ребёнок .demo-bar — не a.skip-link[href="#main"]');
-      const focus = [...descendants(p.body)].find(focusable);
-      if (focus && focus !== skip) add('demo-first', `первый фокусируемый — <${focus.tag}>, не skip-link`);
-    }
-    if (!find(p.body, (n) => n.attrs.id === 'main')) add('demo-first', 'нет #main — цели skip-link');
-    const footer = find(p.body, (n) => n.tag === 'footer');
-    if (footer && !find(footer, (n) => n.attrs['data-disclaimer'] === 'demo')) add('demo-first', 'в футере нет [data-disclaimer="demo"]');
-  }
-
-  // [ai-badge], [ai-alt] (D80, 70 §70.15.3)
-  if ((r.on('ai-badge') || r.on('ai-alt')) && L) {
-    for (const img of findAll(p.body, (n) => n.tag === 'img')) {
-      const fr = frameOfSrc(img.attrs.src ?? '', L.manifest.frames);
-      if (!fr?.ai) continue;
-      const box = closest(img, (x) => hasClass(x, 'img')) ?? img.parent?.parent ?? img.parent;
-      const badge = box && find(box, (x) => hasClass(x, 'badge--ai'));
-      const name = (img.attrs.src ?? '').split('/').pop();
-      if (!badge) add('ai-badge', `кадр ИИ ${name} без .badge--ai`);
-      else if (badge.attrs['aria-hidden'] !== 'true') add('ai-badge', `.badge--ai ${name} без aria-hidden="true"`);
-      if (badge && (p.t === 'T11' || p.t === 'T24') && textIn(badge) !== 'ИИ' && textIn(badge) !== 'ИИ-изображение, не реальная съёмка')
-        add('ai-badge', `стройка: метка «${textIn(badge)}» ≠ «ИИ-изображение, не реальная съёмка»`);
-      if (!/^ИИ-/u.test(normalize(img.attrs.alt ?? '')))
-        add('ai-alt', `alt кадра ИИ ${name} не с «ИИ-»: «${normalize(img.attrs.alt ?? '')}»`);
-    }
-    const og = p.meta('og:image') ?? '';
-    if (/\/og\/(?:zhk-[^/]+|default)\.jpg$/.test(og) && !/^ИИ-/u.test(normalize(p.meta('og:image:alt') ?? '')))
-      add('ai-alt', `og:image:alt кадра ИИ не с «ИИ-»: «${normalize(p.meta('og:image:alt') ?? '')}»`);
-  }
-
-  // [demo-links] (D84)
-  if (r.on('demo-links') && ctx.demo) {
-    const urls = [];
-    for (const n of descendants(p.doc)) for (const a of ['href', 'src', 'action', 'content']) if (n.attrs[a]) urls.push(n.attrs[a]);
-    walkJson(p.ld, (o) => {
-      for (const v of Object.values(o)) for (const s of [].concat(v)) if (typeof s === 'string') urls.push(s);
-    });
-    for (const u of new Set(urls))
-      if (DEMO_LINK.test(u) && !SHARE.test(u)) add('demo-links', `${u}: в демо мессенджеры → /o-proekte/#messendzhery`);
-  }
-
-  // [agent] (D81): «Сайт и офис продаж — … (агент застройщиков)» в футере, /kontakty/, хабе; «Продавец — ГК» — нигде
-  if (r.on('agent') && L) {
-    const all = segs.map((s) => s.text).join(' ¶ ');
-    if (new RegExp(`Продав\\p{L}*\\s+—\\s+${escape(normalize(L.agent))}`, 'u').test(all) || /Продав\p{L}*\s+—\s+(?:ООО\s+)?«?ГК/u.test(all))
-      add('agent', '«Продавец — ГК»: продаёт застройщик, ГК — агент (D81)');
-    const need = [find(p.body, (n) => n.tag === 'footer'), ...(['/kontakty/', '/pravovaya-informaciya/'].includes(p.path) ? [p.main] : [])];
-    for (const n of need.filter(Boolean))
-      if (!new RegExp(`Сайт и офис продаж — ${escape(normalize(L.agent))} \\(агент застройщиков\\)`, 'u').test(textIn(n)))
-        add('agent', `${n.tag === 'footer' ? 'футер' : 'страница'}: нет «Сайт и офис продаж — ${L.agent} (агент застройщиков)»`);
+/** [ad] и [one-price]: вне [data-ad] — текст блока целиком, атрибуты, JSON-LD */
+function adRules(p, add, ld) {
+  const all = [...adSegments(p.body), ...attrSegments(p).map((a) => ({ ...a, node: null })), ...ld.map((a) => ({ ...a, node: null }))];
+  for (const s of all) {
+    if (s.ad) continue;
+    const where = s.where ? ` (${s.where})` : '';
+    for (const h of adHits(s.text)) add('ad', `«${h.m}» вне [data-ad]${where}: ${around(s.text, h.at, h.m.length)}`);
+    for (const h of oneHits(s.text)) add('one-price', `«${h.m}» — вторая цена или скидка за способ оплаты${where}`);
   }
 }
 
-const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const DEMO_LINK = /(?:^|\/\/|\.)(?:max\.ru|vk\.me|t\.me)\//i;
-const SHARE = /t\.me\/share\/url|vk\.com\/share\.php/i;
+/** [ad-dom] (D85, 70 §70.4.1–§70.4.2, §70.5): один [data-ad="mortgage"]; части; T03 и T16 «под семейную» — без [data-ad] */
+function adDom(p, add) {
+  const ads = findAll(p.body, (n) => has(n, 'data-ad') && live(n));
+  const mort = ads.filter((n) => n.attrs['data-ad'] === 'mortgage');
+  if (mort.length > 1) add('ad-dom', `[data-ad="mortgage"] × ${mort.length} (один на странице, D85 п. 2)`);
+  if (p.t === 'T03' && mort.length) add('ad-dom', 'на T03 калькулятора и [data-ad] нет (D85 п. 4)');
+  if (p.path === '/kvartiry/pod-semeynuyu-ipoteku/' && ads.length) add('ad-dom', 'T16 «под семейную ипотеку» — без [data-ad] (D85 п. 5)');
+  for (const a of ads) {
+    const kind = a.attrs['data-ad'];
+    if (!['mortgage', 'installment', 'offer'].includes(kind)) add('ad-dom', `[data-ad="${kind}"] вне канона (mortgage·installment·offer)`);
+    if (kind === 'mortgage' || kind === 'installment') {
+      for (const part of ['ad-head', 'ad-body']) {
+        const n = findAll(a, (x) => hasClass(x, part) && live(x)).length;
+        if (n !== 1) add('ad-dom', `[data-ad="${kind}"]: .${part} × ${n} (ровно одна, 70 §70.2.2 п. 6)`);
+      }
+      if (a.tag !== 'section' || !['raschet', 'rassrochka'].includes(a.attrs.id))
+        add('ad-dom', `[data-ad="${kind}"] — не section#raschet/#rassrochka (<${a.tag}${a.attrs.id ? `#${a.attrs.id}` : ''}>)`);
+    }
+    if (kind === 'mortgage') {
+      const first = textSegments(a).find((s) => !s.tpl && /\d/.test(s.text));
+      if (first && !closest(first.node, (x) => hasClass(x, 'ad-psk') || hasClass(x, 'ad-psk-calc')))
+        add('ad-dom', `первая цифра в [data-ad="mortgage"] — не в .ad-psk: «${first.text.slice(0, 60)}»`);
+      const warns = findAll(a, (x) => hasClass(x, 'ad-warn') && live(x)).length;
+      if (warns !== 2) add('ad-dom', `[data-ad="mortgage"]: .ad-warn × ${warns} (две полосы ч. 2.1, 3.1 ст. 28, 70 §70.4.4)`);
+    }
+  }
+}
+
+/** [offers] (70 §70.6, §70.8): offer и data-end; T20 — мета без цифр, H1, срок, <dl>, организатор, условия; чипы; истёкшие */
+function offerRules(p, ctx, add, segs) {
+  const L = ctx.legal;
+  for (const a of findAll(p.body, (n) => n.attrs['data-ad'] === 'offer' && live(n))) {
+    const n = findAll(a, (x) => x.attrs['data-disclaimer'] === 'offer').length;
+    if (n !== 1) add('offers', `[data-ad="offer"]: оговорок offer × ${n} (одна, 70 §70.2.2 п. 6)`);
+    if (!a.attrs['data-end']) add('offers', '[data-ad="offer"] без data-end (70 §70.6.3)');
+  }
+  if (p.t === 'T20') {
+    const meta = [['<title>', p.title], ['description', p.description], ['og:title', p.meta('og:title')], ['og:description', p.meta('og:description')], ['H1', p.h1]]; // prettier-ignore
+    for (const [k, v] of meta) if (v && /[\d%]/u.test(v)) add('offers', `${k} акции с цифрой или «%»: «${normalize(v)}»`);
+    const o = L?.offers.find((x) => x.id === p.params.slug);
+    if (o) {
+      const all = textIn(p.main ?? p.body);
+      const day = (iso) => `${escape(dateText(iso))}(?: года)?`;
+      if (normalize(p.h1) !== normalize(o.title)) add('offers', `H1 ≠ title акции «${o.title}»`);
+      // «Организатор — {СЗ}» (offer) или строка <dl> «Организатор»: имя СЗ в Dz — не организатор
+      if (!new RegExp(`Организатор\\s*(?:—\\s*)?${escape(normalize(o.organizer))}`, 'u').test(all))
+        add('offers', `нет организатора «${o.organizer}»`);
+      if (!all.includes(normalize(o.conditions).slice(0, 80))) add('offers', 'нет условий акции (conditions)');
+      if (!new RegExp(`Действует до ${day(o.end)}`, 'u').test(all)) add('offers', `нет «Действует до ${dateText(o.end)}» (70 §70.6.3)`);
+      if (o.start > ctx.epoch && !new RegExp(`Начн[её]тся ${day(o.start)}`, 'u').test(all))
+        add('offers', `акция ещё не началась: нет «Начнётся ${dateText(o.start)}» (70 §70.6.4)`);
+      const dl = find(p.main ?? p.body, (n) => n.tag === 'dl');
+      const row = find(dl, (n) => n.tag === 'dt' || n.tag === 'dd');
+      if (!row || !/^Размер/u.test(textIn(row))) add('offers', '<dl> акции: первая строка — «Размер — …» (70 §70.6.3)');
+      else if (o.value !== undefined && !new RegExp(`(?<![\\d,])${o.value}\\s?%`, 'u').test(textIn(dl)))
+        add('offers', `<dl> акции: «Размер» без ${o.value} % (70 §70.6.3)`);
+      if (dl && !(new RegExp(day(o.start), 'u').test(textIn(dl)) && new RegExp(day(o.end), 'u').test(textIn(dl))))
+        add('offers', `<dl> акции: срок без ${dateText(o.start)} и ${dateText(o.end)} (start, end — 70 §70.6.3)`);
+    }
+  }
+  for (const s of segs) {
+    if (s.ad || p.t === 'T20') continue;
+    if (/^[−-]\s?\d+\s?%/u.test(s.text) && /·/u.test(s.text)) {
+      const a = closest(s.node, (x) => x.tag === 'a');
+      const href = a ? internalPath(a.attrs.href ?? '', p.path, ctx.site) : null;
+      if (!a || !/^\/akcii\/[^/]+\/$/.test(href ?? '') || !a.attrs['data-end'])
+        add('offers', `чип акции без ссылки на правила и data-end: «${s.text}» (ст. 9, 70 §70.6.3)`);
+    }
+  }
+  for (const n of findAll(p.body, (x) => has(x, 'data-end')))
+    for (const end of attrList(n, 'data-end'))
+      if (end < ctx.epoch && p.t !== 'T20') add('offers', `data-end ${end} < ${ctx.epoch}: истёкшая акция вне T20`);
+}
+
+/** [legal-zhk] (70 §70.3.6, D89 п. 6–7): Dz — текст по шаблону, видима; блоки с ценой — Dz своих очередей рядом */
+function legalZhk(p, ctx, add) {
+  const L = ctx.legal;
+  const phasesOf = (id) => L.projectPhases?.get(id) ?? 1;
+  for (const dz of findAll(p.body, isDz)) {
+    const ids = attrList(dz, 'data-queues');
+    if (!ids.length) {
+      add('legal-zhk', 'Dz без data-queues');
+      continue;
+    }
+    const why = hiddenBy(dz);
+    if (why && why !== '<template>')
+      add('legal-zhk', `Dz «${ids.join(' ')}» скрыта (${why}) — оговорка не сворачивается (70 §70.2.2 п. 2)`);
+    const qs = ids.map((i) => L.queues.get(i));
+    const bad = ids.filter((_, k) => !qs[k]);
+    if (bad.length) {
+      add('legal-zhk', `Dz: очереди ${bad.join(', ')} нет среди sale·presale·built (concept — никогда)`);
+      continue;
+    }
+    for (const e of zhkIssues(visibleTextIn(dz), /** @type {Queue[]} */ (qs), { demo: ctx.demo, phasesOf, developers: L.developers }))
+      add('legal-zhk', `Dz «${ids.join(' ')}»: ${e}`);
+    const link = find(dz, (n) => n.tag === 'a' && /наш\.дом\.рф/u.test(textIn(n)));
+    const want = qs.find((q) => q?.declarationUrl)?.declarationUrl;
+    if (want && !link) add('legal-zhk', `Dz «${ids.join(' ')}»: «наш.дом.рф» — не ссылка на declaration.url`);
+    if (want && link && link.attrs.href !== want) add('legal-zhk', `Dz: ссылка наш.дом.рф → ${link.attrs.href} ≠ ${want}`);
+    if (link && (!/(?:^|\s)noopener(?:\s|$)/.test(link.attrs.rel ?? '') || link.attrs.target !== '_blank'))
+      add('legal-zhk', 'Dz: ссылка наш.дом.рф без rel="noopener" target="_blank" (70 §70.2.2 п. 5)');
+  }
+  const blocks = findAll(p.body, (n) => has(n, 'data-price') || has(n, 'data-count') || n.attrs['data-intent'] === 'book');
+  for (const e of blocks) {
+    const what = has(e, 'data-price') ? '[data-price]' : has(e, 'data-count') ? '[data-count]' : '[data-intent="book"]';
+    const area = areaOf(e);
+    if ((area === 'header' || area === 'nav' || area === 'menu') && what !== '[data-intent="book"]')
+      add('legal-zhk', `${what} в шапке, nav или #menu (D89 п. 6)`);
+    if (area === 'footer') continue; // футер несёт свою Dz «Г»
+    const holder = has(e, 'data-queue') ? e : closest(e.parent, (x) => has(x, 'data-queue')); // карточка несёт очередь за цену
+    const want = holder ? attrList(holder, 'data-queue') : [];
+    if (!want.length) {
+      add('legal-zhk', `${what} без data-queue: «${textIn(e).slice(0, 50)}»`);
+      continue;
+    }
+    // «от X» ЖК — все продаваемые очереди ЖК (70 §70.3.6)
+    if (what === '[data-price]' && FROM_RE.test(textIn(e))) {
+      const zhkLevel =
+        !!closest(e, (x) => hasClass(x, 'zhk-card')) ||
+        (SUMMARY_T.has(p.t ?? '') && !closest(e, (x) => has(x, 'data-lot') || hasClass(x, 'plan-card') || hasClass(x, 'lot-card')));
+      const pid = L.queues.get(want[0])?.projectId;
+      const z = zhkLevel && pid ? [...L.zhk.values()].find((x) => x.id === pid) : null;
+      const miss = z ? z.queueIds.filter((q) => !want.includes(q)) : [];
+      if (z && miss.length)
+        add('legal-zhk', `«${textIn(e).slice(0, 30)}» ЖК ${z.slug}: в data-queue нет ${miss.join(', ')} (все продаваемые очереди)`);
+    }
+    const tpl = templateOf(e);
+    const scope = area === 'bar' ? (p.main ?? p.body) : (closest(e.parent, isCard) ?? p.body);
+    // Dz покрывает живую цену — видимая живая Dz; цену шаблона — Dz того же шаблона или видимая Dz контейнера клонов
+    const covers = (dz) => hiddenBy(dz) === null || (!!tpl && templateOf(dz) === tpl && hiddenBy(dz) === '<template>');
+    const covered = findAll(scope, (n) => isDz(n) && areaOf(n) !== 'footer' && covers(n)).some((dz) =>
+      want.every((q) => attrList(dz, 'data-queues').includes(q)),
+    );
+    if (!covered) {
+      const where = area === 'bar' ? 'странице (бар)' : scope === p.body ? 'странице' : `<${scope.tag}>`;
+      add('legal-zhk', `${what} «${textIn(e).slice(0, 40)}» (${want.join(' ')}): нет видимой Dz с этими очередями в своей ${where}`);
+    }
+  }
+  dzPlace(p, add);
+}
+
+/** Место Dz на /zhk/{slug}/** (D89 п. 7): первый блок — T07, T08, T08t сразу после цены, прочие — под H1 (до первого H2) */
+function dzPlace(p, add) {
+  if (!/^\/zhk\/[^/]+\//.test(p.path) || !p.main) return;
+  const shown = (n) => live(n) && hiddenBy(n) === null && areaOf(n) === 'main';
+  const priced = (n) => has(n, 'data-price') || has(n, 'data-count') || n.attrs['data-intent'] === 'book';
+  if (!find(p.main, (n) => priced(n) && shown(n))) return;
+  const ord = orderOf(p.main);
+  const h1 = find(p.main, (n) => n.tag === 'h1' && live(n));
+  if (!h1) return;
+  const anchor = LOT_T.has(p.t ?? '') ? (find(p.main, (n) => has(n, 'data-price') && shown(n)) ?? h1) : h1;
+  const h2 = findAll(p.main, (n) => n.tag === 'h2' && shown(n)).find((n) => ord(n) > ord(anchor));
+  const first = findAll(p.main, (n) => isDz(n) && shown(n)).find((n) => ord(n) > ord(anchor));
+  if (!first || (h2 && ord(first) > ord(h2)))
+    add('legal-zhk', `нет Dz в первом блоке страницы (${anchor === h1 ? 'под H1' : 'сразу после цены'}, D89 п. 7)`);
+}
+
+/** [price-attr] (D105 п. 3): «… ₽» только в [data-price] и [data-ad]; новость и гайд с ценой или акцией — offer и Dz в конце */
+function priceAttr(p, add, segs, L) {
+  if (LEGAL_FREE(p.path)) return;
+  const okAmount = (m) => {
+    const v = normalize(m).replace(/\s/g, '');
+    const n = Number(v.replace(/[^\d,.]/g, '').replace(',', '.')) * (/млн/.test(v) ? 1e6 : /тыс/.test(v) ? 1e3 : 1);
+    return [2e6, 3e6, 10e6, 30e6, ...(L?.reference ?? [])].some((x) => Math.abs(x - n) < 1);
+  };
+  for (const s of segs) {
+    if (s.ad || s.price) continue;
+    for (const h of hits(s.text, PRICE_RE))
+      if (!okAmount(h.m)) add('price-attr', `«${h.m.trim()}» вне [data-price] и [data-ad]: ${around(s.text, h.at, h.m.length)}`);
+  }
+  if (p.t !== 'T22' && p.t !== 'T23a') return;
+  const art = find(p.main, (n) => n.tag === 'article') ?? p.main;
+  if (!art) return;
+  const promo =
+    !!find(art, (n) => n.attrs['data-disclaimer'] === 'offer' || has(n, 'data-promo')) ||
+    !!find(art, (n) => n.tag === 'a' && /^\/akcii\/[^/]+\/$/.test(n.attrs.href ?? ''));
+  // цены лотов: [data-price] или «… ₽» вне [data-ad] (расчёт ипотеки в статье — своё раскрытие, D85 п. 6)
+  const priced =
+    !!find(art, (n) => has(n, 'data-price') && !closest(n, (x) => has(x, 'data-ad'))) ||
+    textSegments(art).some((s) => !s.ad && hits(s.text, PRICE_RE).some((h) => !okAmount(h.m))); // константы закона — не цены
+  if (!promo && !priced) return;
+  const kids = art.children.filter((c) => typeof c !== 'string' && !['script', 'style', 'template'].includes(c.tag));
+  const tail = kids.at(-1);
+  const inTail = (pred) => !!tail && (pred(tail) || !!find(tail, pred));
+  if (!inTail(isDz)) add('price-attr', `${promo ? 'новость с акцией' : 'текст с ценой'}: в конце нет Dz (D105 п. 3)`);
+  if (promo && !inTail((n) => n.attrs['data-disclaimer'] === 'offer'))
+    add('price-attr', 'новость с акцией: в конце нет <Disclaimer kind="offer"> (D105 п. 3)');
+}
+
+/** [concept] (70 §70.3.6, D82): concept-блок без цен, дат, лотов и Dz; лоты и JSON-LD без concept */
+function conceptRules(p, add, ld, L) {
+  for (const c of findAll(p.body, (n) => n.attrs['data-queue-status'] === 'concept')) {
+    const t = textIn(c);
+    for (const [re, name] of [
+      [/₽/u, '₽'],
+      [/%/u, '%'],
+      [/м²/u, 'м²'],
+      [/20\d{2}/u, 'год'],
+      [/(?<![\p{L}])(?:I|II|III|IV)\s+кв/u, 'квартал'],
+    ])
+      // prettier-ignore
+      if (re.test(t)) add('concept', `в concept-блоке ${name}: «${t.slice(0, 60)}»`);
+    for (const sel of ['data-price', 'data-lot', 'data-ad', 'data-intent'])
+      if (find(c, (n) => has(n, sel))) add('concept', `в concept-блоке [${sel}]`);
+    if (find(c, isDz)) add('concept', 'в concept-блоке Dz');
+    if (find(c, (n) => /waitlist/.test(n.attrs.class ?? '') || n.attrs.value?.startsWith('waitlist')))
+      add('concept', 'в concept-блоке waitlist');
+  }
+  if (!L) return;
+  for (const n of findAll(p.body, (x) => has(x, 'data-lot') || has(x, 'data-queue'))) {
+    const lot = n.attrs['data-lot'];
+    if (lot && L.conceptLots.has(lot)) add('concept', `лот concept-очереди ${lot}`);
+    for (const q of attrList(n, 'data-queue')) if (L.concept.has(q)) add('concept', `data-queue="${q}" — concept-очередь`);
+  }
+  for (const s of ld)
+    if ([...L.conceptLots].some((id) => s.text.includes(`/${id}`))) add('concept', `JSON-LD ссылается на лот concept-очереди (${s.where})`);
+}
+
+/** [concept-totals] (D82): на /zhk/{ЖК с concept}/**, T01, T02 — числа без concept-очередей */
+function conceptTotals(p, add, L) {
+  for (const [slug, list] of L.totals) {
+    if (!(p.path.startsWith(`/zhk/${slug}/`) || p.t === 'T01' || p.t === 'T02')) continue;
+    const scopeNodes = p.path.startsWith(`/zhk/${slug}/`)
+      ? [p.main ?? p.body]
+      : findAll(p.main ?? p.body, (n) => (n.attrs.href ?? '').startsWith(`/zhk/${slug}/`)).map(
+          (a) => closest(a, (x) => x.tag === 'article' || x.tag === 'li') ?? a,
+        );
+    for (const node of scopeNodes) {
+      const t = textIn(node);
+      for (const { word, n } of list) {
+        const re = new RegExp(`(?<![\\d\\p{L},.])${n}\\s+${word}`, 'iu');
+        if (re.test(t)) add('concept-totals', `«${n} ${word}…» у ${slug} — число вместе с concept-очередью (D82)`);
+      }
+    }
+  }
+}
+
+/** Очереди страницы T07 (планировка) или T08/T08t (лот) по published().ctx; null — не такая страница */
+function pageQueues(p, ctx, L) {
+  const pub = ctx.pubs?.get(p.path);
+  if (!pub || !L) return null;
+  if (pub.ctx?.lot) {
+    const q = L.lotQueue?.get(String(pub.ctx.lot));
+    return q ? [q] : null;
+  }
+  if (pub.ctx?.plan) {
+    const qs = L.planQueues?.get(String(pub.ctx.plan));
+    return qs ? [...qs] : null;
+  }
+  return null;
+}
+/** Общее состояние очередей или null — разное */
+const stateOf = (L, qs) => {
+  const s = new Set(qs.map((q) => L.queues.get(q)?.saleState));
+  return s.size === 1 ? [...s][0] : null;
+};
+const installmentOf = (p) => find(p.body, (n) => live(n) && (n.attrs['data-ad'] === 'installment' || n.attrs.id === 'rassrochka'));
+const isPresaleQueue = (L, q) => L.queues.get(q)?.saleState === 'presale';
+
+/** [presale] (70 §70.3.1, §70.3.6, D9): у очереди presale нет лотов, брони, рассрочки; у ЖК без продаж — выдачи и шахматки */
+function presaleRules(p, ctx, add, L) {
+  for (const z of L.zhk.values()) {
+    if (!z.presale) continue;
+    for (const a of p.anchors) {
+      const ip = internalPath(a.href, p.path, ctx.site) ?? '';
+      if (new RegExp(`^/zhk/${z.slug}/(?:kvartiry|shahmatka|kvartira|taunhaus)/`).test(ip)) add('presale', `ссылка на ${ip} у presale-ЖК`);
+    }
+  }
+  for (const n of findAll(p.body, (x) => attrList(x, 'data-queue').some((q) => isPresaleQueue(L, q))))
+    if (has(n, 'data-lot') || n.attrs['data-intent'] === 'book')
+      add('presale', `${has(n, 'data-lot') ? 'лот' : 'бронь'} у presale-очереди ${attrList(n, 'data-queue').join(' ')}`);
+  const qs = pageQueues(p, ctx, L);
+  if (qs && stateOf(L, qs) === 'presale' && installmentOf(p))
+    add('presale', 'рассрочка у presale-очереди: в <Raschet> — только ипотека (70 §70.3.1)');
+}
+
+/** [built] (70 §70.3.6, §70.5): в блоках built нет «эскроу», «проектная декларация», «срок ввода»; рассрочки нет */
+function builtRules(p, ctx, add, L) {
+  const scopes = findAll(p.body, (n) => n.attrs['data-queue-status'] === 'built');
+  const qs = L ? pageQueues(p, ctx, L) : null;
+  const built = !!qs && stateOf(L, qs) === 'built';
+  if (built && p.main) scopes.push(p.main);
+  for (const sc of scopes) {
+    const t = textSegments(sc)
+      .filter((s) => !closest(s.node, (x) => x.attrs['data-disclaimer'] !== undefined && x.attrs['data-disclaimer'] !== 'zhk'))
+      .map((s) => s.text)
+      .join(' ');
+    for (const re of [/эскроу/iu, /проектн\p{L}* деклараци/iu, /срок\p{L}* ввода/iu]) {
+      const m = re.exec(t);
+      if (m) add('built', `«${m[0]}» в блоке сданного дома`);
+    }
+  }
+  if (built && installmentOf(p))
+    add('built', 'рассрочка у сданного дома: только ипотека, «Условия рассрочки по ДКП — у менеджера» (70 §70.5)');
+}
+
+/** [forms-consent] (D86, 70 §70.10.3): каждая форма с ПДн — два согласия по правилам */
+function formsConsent(p, ctx, add) {
+  for (const f of findAll(p.body, isLeadForm)) {
+    const id = formIdOf(f);
+    const at = `форма ${id ?? '?'}${templateOf(f) ? ' (шаблон)' : ''}`;
+    const boxes = findAll(f, (x) => x.tag === 'input' && /^consent_/.test(x.attrs.name ?? ''));
+    const names = boxes.map((b) => b.attrs.name).sort();
+    if (names.join() !== 'consent_ad,consent_pd')
+      add('forms-consent', `${at}: согласия ${names.join(', ') || '—'} (нужны ровно consent_pd и consent_ad)`);
+    for (const b of boxes) {
+      if (b.attrs.type !== 'checkbox') add('forms-consent', `${at}: ${b.attrs.name} — не checkbox`);
+      if (has(b, 'checked')) add('forms-consent', `${at}: ${b.attrs.name} отмечен по умолчанию`);
+      const label = closest(b, (x) => x.tag === 'label') ?? findAll(f, (x) => x.tag === 'label' && x.attrs.for === b.attrs.id)[0];
+      if (label && find(label, (x) => x.tag === 'a')) add('forms-consent', `${at}: ссылка внутри <label> ${b.attrs.name}`);
+    }
+    const pd = boxes.find((b) => b.attrs.name === 'consent_pd');
+    const ad = boxes.find((b) => b.attrs.name === 'consent_ad');
+    if (pd && !has(pd, 'required')) add('forms-consent', `${at}: consent_pd без required`);
+    const adNeed = id === 'subscribe' || id === 'waitlist';
+    if (ad && has(ad, 'required') !== adNeed)
+      add('forms-consent', `${at}: consent_ad ${adNeed ? 'без required' : 'с required'} (обязателен только в subscribe и waitlist)`);
+    if (id === 'partner') {
+      const cc = find(f, (x) => x.tag === 'input' && x.attrs.name === 'clientConsent');
+      if (!cc || !has(cc, 'required')) add('forms-consent', `${at}: нет обязательного clientConsent`);
+    }
+    const hrefs = findAll(f, (x) => x.tag === 'a').map((a) => a.attrs.href ?? '');
+    for (const [doc, why] of [
+      ['soglasie-pd', 'текст согласия на ПДн'],
+      ['soglasie-reklama', 'текст согласия на рекламу'],
+      ['politika', 'Политика у кнопки'],
+    ])
+      if (!hrefs.some((h) => h.includes(`/pravovaya-informaciya/${doc}/`)))
+        add('forms-consent', `${at}: нет ссылки /pravovaya-informaciya/${doc}/ (${why})`);
+    if (/Вы\s+принимаете\s+Политик/iu.test(textIn(f))) add('forms-consent', `${at}: «Вы принимаете Политику» — нельзя`);
+    if (ctx.demo && !find(f, (x) => x.attrs['data-disclaimer'] === 'demo'))
+      add('forms-consent', `${at}: нет демо-строки «Это демо: заявка никуда не уйдёт.»`);
+  }
+}
+
+/** [demo-first] (D80, 70 §70.15.6): плашка — первый ребёнок body, skip-link — первый фокусируемый; демо-строка футера */
+function demoFirst(p, add) {
+  const first = p.body.children.find((c) => typeof c !== 'string');
+  if (!first || !hasClass(first, 'demo-bar')) add('demo-first', 'первый ребёнок body — не .demo-bar');
+  else {
+    const skip = first.children.find((c) => typeof c !== 'string');
+    if (!skip || skip.tag !== 'a' || !hasClass(skip, 'skip-link') || skip.attrs.href !== '#main')
+      add('demo-first', 'первый ребёнок .demo-bar — не a.skip-link[href="#main"]');
+    const focus = [...descendants(p.body)].find(focusable);
+    if (focus && focus !== skip) add('demo-first', `первый фокусируемый — <${focus.tag}>, не skip-link`);
+  }
+  if (!find(p.body, (n) => n.attrs.id === 'main')) add('demo-first', 'нет #main — цели skip-link');
+  const footer = siteFooter(p.body);
+  if (footer && !find(footer, (n) => n.attrs['data-disclaimer'] === 'demo')) add('demo-first', 'в футере нет [data-disclaimer="demo"]');
+}
+
+/** [ai-badge], [ai-alt] (D80, 70 §70.15.3): метка у каждого кадра ИИ (и постера видео), её текст; alt и og:image:alt «ИИ-» */
+function aiRules(p, ctx, add, L) {
+  const construction = p.t === 'T11' || p.t === 'T24';
+  let builds = 0;
+  for (const img of findAll(p.body, (n) => n.tag === 'img' || (n.tag === 'video' && !!n.attrs.poster))) {
+    const src = img.tag === 'video' ? img.attrs.poster : img.attrs.src;
+    const fr = frameOfSrc(src ?? '', L.manifest.frames);
+    if (!fr?.ai) continue;
+    const name = String(src ?? '')
+      .split('/')
+      .pop();
+    const box = closest(img, (x) => hasClass(x, 'img')) ?? img.parent?.parent ?? img.parent;
+    const badge = box && find(box, (x) => hasClass(x, 'badge--ai'));
+    const photo = fr.kind === 'build'; // кадр стройки — «photo» (T11, T24, лента стройки); прочее — «render» или «photo»
+    if (fr.kind === 'build') builds++;
+    if (!badge) add('ai-badge', `кадр ИИ ${name}${img.tag === 'video' ? ' (постер видео)' : ''} без .badge--ai`);
+    else {
+      if (badge.attrs['aria-hidden'] !== 'true') add('ai-badge', `.badge--ai ${name} без aria-hidden="true"`);
+      const label = textIn(badge);
+      const small = renderedMax(img) < SMALL;
+      const ok = small && label === 'ИИ' ? true : photo ? label === PHOTO : label === RENDER || label === PHOTO;
+      if (!ok)
+        add(
+          'ai-badge',
+          `метка ${name} «${label}» ≠ «${photo ? PHOTO : RENDER}»${small ? ' или «ИИ»' : `; «ИИ» — только у кадра < ${SMALL} px`} (70 §70.15.3)`,
+        );
+    }
+    if (img.tag === 'img' && !/^ИИ-/u.test(normalize(img.attrs.alt ?? '')))
+      add('ai-alt', `alt кадра ИИ ${name} не с «ИИ-»: «${normalize(img.attrs.alt ?? '')}»`);
+  }
+  if (ctx.demo && construction && builds && !textIn(p.main ?? p.body).includes(BUILD_TEXT))
+    add('ai-badge', `стройка: нет «${BUILD_TEXT} …» (70 §70.15.3)`);
+  const og = p.meta('og:image') ?? '';
+  if (/\/og\/(?:zhk-[^/]+|default)\.jpg$/.test(og) && !/^ИИ-/u.test(normalize(p.meta('og:image:alt') ?? '')))
+    add('ai-alt', `og:image:alt кадра ИИ не с «ИИ-»: «${normalize(p.meta('og:image:alt') ?? '')}»`);
+}
+
+/**
+ * Наибольшая ширина кадра на экране, px: из sizes (<img> или <source> того же <picture>; vw — от 1 920 px), иначе width.
+ * width у <img> Astro — размер исходника, не показа; calc() и неизвестное — Infinity (кадр считается большим)
+ */
+export function renderedMax(img) {
+  const sizes = img.attrs.sizes ?? findAll(img.parent ?? img, (n) => n.tag === 'source' && !!n.attrs.sizes)[0]?.attrs.sizes;
+  if (!sizes) return Number(img.attrs.width) > 0 ? Number(img.attrs.width) : Infinity;
+  let max = 0;
+  for (const part of sizes.split(',')) {
+    const v = part.trim().split(/\s+/).at(-1) ?? '';
+    const px = /^(\d+(?:\.\d+)?)px$/.exec(v);
+    const vw = /^(\d+(?:\.\d+)?)vw$/.exec(v);
+    if (px) max = Math.max(max, Number(px[1]));
+    else if (vw) max = Math.max(max, (Number(vw[1]) * 1920) / 100);
+    else return Infinity;
+  }
+  return max;
+}
+
+/** [demo-links] (D84): в демо мессенджеры (MAX, ВК, Telegram, tg://) — только через /o-proekte/#messendzhery, кроме шаринга */
+function demoLinks(p, add) {
+  const urls = [];
+  for (const n of descendants(p.doc)) for (const a of ['href', 'src', 'action', 'content']) if (n.attrs[a]) urls.push(n.attrs[a]);
+  walkJson(p.ld, (o) => {
+    for (const v of Object.values(o)) for (const s of [].concat(v)) if (typeof s === 'string') urls.push(s);
+  });
+  for (const u of new Set(urls))
+    if (DEMO_LINK.test(u) && !SHARE.test(u)) add('demo-links', `${u}: в демо мессенджеры → /o-proekte/#messendzhery`);
+}
+
+/** [agent] (D81): «Сайт и офис продаж — … (агент застройщиков)» в футере, /kontakty/, хабе; «Продавец — ГК» — нигде */
+function agentRules(p, add, segs, L) {
+  const all = segs.map((s) => s.text).join(' ¶ ');
+  if (new RegExp(`Продав\\p{L}*\\s+—\\s+${escape(normalize(L.agent))}`, 'u').test(all) || /Продав\p{L}*\s+—\s+(?:ООО\s+)?«?ГК/u.test(all))
+    add('agent', '«Продавец — ГК»: продаёт застройщик, ГК — агент (D81)');
+  const footer = siteFooter(p.body);
+  const need = [footer, ...(['/kontakty/', '/pravovaya-informaciya/'].includes(p.path) ? [p.main] : [])];
+  for (const n of need.filter(Boolean))
+    if (!new RegExp(`Сайт и офис продаж — ${escape(normalize(L.agent))} \\(агент застройщиков\\)`, 'u').test(textIn(n)))
+      add('agent', `${n === footer ? 'футер' : 'страница'}: нет «Сайт и офис продаж — ${L.agent} (агент застройщиков)»`);
+}
+
 const FOCUSABLE = new Set(['a', 'button', 'input', 'select', 'textarea', 'summary', 'iframe']);
 function focusable(n) {
   if (closest(n, (x) => x.tag === 'template' || x.attrs.hidden !== undefined || x.attrs.inert !== undefined || x.tag === 'dialog'))
@@ -736,10 +975,13 @@ export function formIdOf(f) {
   return host ? /lead--([a-z]+)/.exec(host.attrs.class)[1] : null;
 }
 
-// ═════════ файлы сайта: llms.txt, фиды, входы OG, PDF ═════════
+// ═════════ файлы сайта: llms.txt, фиды, входы OG, клиентский JSON ═════════
 
-/** Тексты не-HTML файлов: [{path, segs}]; pdf — null, если pdftotext нет */
-export async function fileSegments(ctx, files) {
+/**
+ * Тексты не-HTML файлов: [{path, segs}] — llms.txt, фиды, входы OG (scripts/media/og.config.mjs рабочей копии root).
+ * PDF — не здесь: их целиком проверяет pdf-check (один гейт, 70 §70.15.4)
+ */
+export async function fileSegments(ctx, files, root = ctx.legal?.root ?? SITE_DIR) {
   const out = [];
   const read = (f) => readFileSync(join(ctx.dist, f), 'utf8');
   for (const f of files) {
@@ -751,22 +993,15 @@ export async function fileSegments(ctx, files) {
           .map((t) => ({ text: normalize(t), where: 'llms.txt', ad: false, narrow: false })),
       });
     else if (/^feeds\/.+\.xml$/.test(f)) out.push({ path: `/${f}`, segs: xmlSegments(read(f)) });
-    else if (f.endsWith('.pdf')) {
-      const pages = await pdfPagesOf(join(ctx.dist, f));
-      out.push({
-        path: `/${f}`,
-        pdf: true,
-        segs: pages ? pages.map((t, i) => ({ text: normalize(t), where: `стр. ${i + 1}`, ad: false, narrow: true })) : null,
-      });
-    }
   }
-  const og = join(SITE_DIR, 'scripts/media/og.config.mjs');
+  const og = join(root, 'scripts/media/og.config.mjs');
   if (existsSync(og)) {
-    const mod = await import(og);
+    const mod = await importFrom(root, 'scripts/media/og.config.mjs');
     const segs = [];
     walkJson(mod.default ?? mod, (o) => {
       for (const [k, v] of Object.entries(o))
-        if (typeof v === 'string' && /\p{L}/u.test(v)) segs.push({ text: normalize(v), where: `og.config ${k}`, ad: false, narrow: true });
+        // входы OG — область AD_RE и полная lint-content (70 §70.8); в узкую [latin] не входят: id кадров, пути
+        if (typeof v === 'string' && /\p{L}/u.test(v)) segs.push({ text: normalize(v), where: `og.config ${k}`, ad: false, narrow: false });
     });
     out.push({ path: 'scripts/media/og.config.mjs', segs });
   } else
@@ -778,7 +1013,7 @@ export async function fileSegments(ctx, files) {
 export function checkFiles(list, r) {
   for (const f of list) {
     if (!f.segs) {
-      r.warn('ad', f.path, f.missing ?? 'pdftotext не найден — PDF не проверен (brew install poppler)');
+      r.warn('ad', f.path, f.missing ?? 'файл не прочитан');
       continue;
     }
     for (const s of f.segs) {
@@ -788,28 +1023,70 @@ export function checkFiles(list, r) {
   }
 }
 
+/** Клиентский JSON (`_astro/*.json`, D9, 70 §70.3.6): нет id concept-очередей и их корпусов и лотов, нет лотов presale */
+export function checkJson(ctx, files, r) {
+  const L = ctx.legal;
+  if (!L) return;
+  const concept = new Set([...L.concept, ...L.conceptBuildings, ...L.conceptLots]);
+  const presale = new Set([...(L.presaleLots ?? [])]);
+  for (const f of files.filter((x) => /^_astro\/.+\.json$/.test(x))) {
+    let j;
+    try {
+      j = JSON.parse(readFileSync(join(ctx.dist, f), 'utf8'));
+    } catch {
+      continue;
+    }
+    const seen = { concept: new Set(), presale: new Set() };
+    const walk = (v) => {
+      if (typeof v === 'string') {
+        if (concept.has(v)) seen.concept.add(v);
+        if (presale.has(v)) seen.presale.add(v);
+      } else if (Array.isArray(v)) v.forEach(walk);
+      else if (v && typeof v === 'object')
+        for (const [k, x] of Object.entries(v)) {
+          walk(k);
+          walk(x);
+        }
+    };
+    walk(j);
+    if (seen.concept.size) r.add('concept', `/${f}`, `concept в клиентском JSON: ${[...seen.concept].slice(0, 4).join(', ')} (70 §70.3.6)`);
+    if (seen.presale.size) r.add('presale', `/${f}`, `лоты presale в клиентском JSON: ${[...seen.presale].slice(0, 4).join(', ')} (D9)`);
+  }
+}
+
 // ═════════ гейт ═════════
 
-/** Гейт целиком: ctx.dist — сборка, ctx.legal — loadLegal() */
+/** Гейт целиком: ctx.dist — сборка, ctx.legal — loadLegal(); PDF — через qa/pdf-check */
 export async function run(ctx, only = []) {
   const r = new Report(only);
   const site = loadSite(ctx.dist);
   for (const p of site.pages) checkPage(p, ctx, r);
   checkFiles(await fileSegments(ctx, site.files), r);
+  if (r.on('concept') || r.on('presale')) checkJson(ctx, site.files, r);
+  if (site.files.some((f) => f.endsWith('.pdf'))) {
+    const pdf = await import('./qa/pdf-check.mjs');
+    const res = await pdf.run({ dist: ctx.dist, mode: ctx.mode, root: ctx.legal?.root }, only);
+    r.errors.push(...res.errors);
+    r.warnings.push(...res.warnings);
+  }
   return { pages: site.pages.length, files: site.files.length, errors: r.errors, warnings: r.warnings };
 }
 
-/** Контекст: seo-assert (published, templates, режим) + юр. данные */
+/** Контекст: seo-assert (published, templates, режим) + юр. данные рабочей копии o.root */
 export async function legalContext(o) {
   const ctx = await loadContext({ ...o, data: false });
-  return { ...ctx, legal: await loadLegal(o.root) };
+  return { ...ctx, legal: await loadLegal(o.root ?? SITE_DIR) };
 }
 
-if (import.meta.main) {
+/** CLI: без top-level await — иначе динамический import() модулей гейтов (pdf-check, lint-content) ждёт сам себя */
+async function main() {
   const args = cliArgs(process.argv.slice(2));
   const o = gateOptions(args);
-  if (distMissing('lint-ads', o.dist)) process.exit(1);
-  const ctx = await legalContext({ ...o, root: args.root ? resolve(String(args.root)) : SITE_DIR });
+  onlyGuard('lint-ads', o.only, CODES);
+  if (distMissing('lint-ads', o.dist)) return 1;
+  const ctx = await legalContext(o);
   const res = await run(ctx, o.only);
-  process.exit(finish('lint-ads', res, args, `${res.pages} страниц, ${res.files} файлов`));
+  return finish('lint-ads', res, args, `${res.pages} страниц, ${res.files} файлов`);
 }
+
+if (import.meta.main) main().then((code) => process.exit(code));

@@ -1,21 +1,26 @@
 // [installment] (70 §70.5, D11, D50, D104): блок рассрочки — лицо, взнос, график, срок, разница с ценой, пример, дата;
-// одна .ad-head и одна .ad-body; эскроу; без order, grid-area, *-reverse. Один проект — chromium-1440, ширины 360 и 1440.
+// одна .ad-head и одна .ad-body; эскроу; без order, grid-area, *-reverse. Эталоны (T07 sale, T08 tz-k4, T18 rassrochka) —
+// без лимита: сданный без блока — ✗, pending — skip; прочие страницы с блоком — до 6. Один проект — chromium-1440, 360 и 1440.
 import { expect, test } from '@playwright/test';
-import { pagesWith } from './legal-ctx.ts';
+import { etalons, pagesFor, requireEtalon } from './legal-ctx.ts';
 
-const pages = pagesWith((h) => /data-ad="installment"/.test(h));
+const HAS = (h: string) => /data-ad="installment"/.test(h);
+const pages = pagesFor(HAS, etalons(['T07:sale', 'T08:free', 'T18:rassrochka']));
 
 test.describe('[installment] рассрочка застройщика', () => {
   test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium-1440', 'ширины перебираются в одном проекте'));
-  test.skip(!pages.length, 'в сборке нет страниц с [data-ad="installment"] (T07, T08, T18 ещё не сданы)');
 
-  for (const url of pages)
-    test(`${url}`, async ({ page }) => {
+  for (const { url, etalon } of pages)
+    test(`${etalon ? `${etalon.key} ` : ''}${url}`, async ({ page }) => {
+      const why = requireEtalon(etalon, url, HAS, '[data-ad="installment"]');
+      test.skip(!!why, why ?? '');
       for (const w of [360, 1440]) {
         await page.setViewportSize({ width: w, height: 900 });
         await page.goto(url, { waitUntil: 'load' });
         const at = `${url} @${w}`;
-        for (const sec of await page.locator('[data-ad="installment"]').all()) {
+        const secs = await page.locator('[data-ad="installment"]').all();
+        expect(secs.length, `${at}: блок рассрочки`).toBeGreaterThan(0);
+        for (const sec of secs) {
           const parts = await sec.evaluate((el) => ({
             head: [...el.querySelectorAll('.ad-head')].filter((x) => !x.closest('template')).map((x) => x.textContent ?? ''),
             body: [...el.querySelectorAll('.ad-body')].filter((x) => !x.closest('template')).map((x) => x.textContent ?? ''),
@@ -25,7 +30,12 @@ test.describe('[installment] рассрочка застройщика', () => {
               return s.order !== '0' || /reverse/.test(s.flexDirection) || s.gridRowStart !== 'auto';
             }),
           }));
-          const flat = (s: string) => s.replace(/\s+/g, ' ');
+          // как normalize lint-ads: U+2011 — дефис, U+2060/U+00AD — прочь, пробелы типографа — пробел
+          const flat = (s: string) =>
+            s
+              .replace(/\u2011/g, '-')
+              .replace(/[\u2060\u00ad]/g, '')
+              .replace(/[\s\u00a0\u202f]+/g, ' ');
           expect.soft(parts.head.length, `${at}: .ad-head`).toBe(1);
           expect.soft(parts.body.length, `${at}: .ad-body`).toBe(1);
           expect

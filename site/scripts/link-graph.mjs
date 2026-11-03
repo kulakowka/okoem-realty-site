@@ -28,8 +28,10 @@ import {
   loadContext,
   loadSite,
   low,
+  onlyGuard,
   pendingOf,
   relOf,
+  siteFooter,
 } from './seo-assert.mjs';
 
 export const BANNED = ['подробнее', 'здесь', 'тут', 'далее', 'читать', 'читать далее', 'узнать больше', 'смотреть', 'перейти', 'еще'];
@@ -38,6 +40,8 @@ const MAX_DEPTH = { T03: 1, T05: 2, T05t: 2, T09: 2, T08: 4, T08t: 4 };
 const NO_IN = new Set(['/', '/spasibo/', '/404.html']);
 const CHROME = new Set(['header', 'nav', 'footer', 'menu']);
 const tOf = (path) => (path === '/404.html' ? 'T29e' : (match(path)?.route.t ?? null));
+/** Коды link-graph (--only сверяется с ними) */
+export const CODES = ['href', 'param-href', 'link-text', 'menu-footer', 'orphan', 'depth', 'money-links', 'must-link', 'karta'];
 
 /** Внутренние ссылки страницы на страницы (не файлы): Set путей; areas — фильтр областей; withTemplate — и из <template> */
 export function pageLinks(p, site, { areas, withTemplate = false } = {}) {
@@ -184,7 +188,8 @@ export function run(ctx, only = []) {
   const fileSet = new Set(files);
   const redir = new Set(ctx.lifecycle.redirects.map((x) => x.from));
   const integrated = ctx.integrated ?? true;
-  const pendT = (t) => pendingOf(ctx, t);
+  /** pending страницы (D112) — по её пути, не по шаблону: T27 и T29 делят несколько зон */
+  const pendP = (path) => pendingOf(ctx, tOf(path), path);
   const exists = (path) => (path.endsWith('/') ? fileSet.has(relOf(path)) : fileSet.has(path.slice(1)) || path === '/404.html');
   const bad = new Map(); // одна ошибка со многих страниц — одной строкой
   const note = (rule, key, from, pending) => {
@@ -193,7 +198,7 @@ export function run(ctx, only = []) {
   };
 
   for (const p of pages) {
-    const pend = pendT(p.t);
+    const pend = pendP(p.path);
     for (const a of p.anchors) {
       const h = a.href.trim();
       if (h === '' || h === '#') {
@@ -222,8 +227,8 @@ export function run(ctx, only = []) {
       if (!isFile && !path.endsWith('/')) note('href', `нет слэша на конце: ${h}`, p.path, pend);
       if (redir.has(path)) note('href', `ссылка на 301: ${path}`, p.path, pend);
       if (!exists(isFile || path.endsWith('/') ? path : `${path}/`)) {
-        const tt = isFile ? null : tOf(path.endsWith('/') ? path : `${path}/`);
-        note('href', `цель нет в dist (404): ${path}`, p.path, pend ?? (tt ? pendT(tt) : null));
+        const target = path.endsWith('/') ? path : `${path}/`;
+        note('href', `цель нет в dist (404): ${path}`, p.path, pend ?? (!isFile && tOf(target) ? pendP(target) : null));
       }
     }
     // [menu-footer]
@@ -243,7 +248,7 @@ export function run(ctx, only = []) {
   const d = depths(pages, ctx.site);
   for (const p of pages) {
     if (NO_IN.has(p.path)) continue;
-    const pend = pendT(p.t) ?? (integrated ? null : 'интеграция не закончена: ссылающиеся шаблоны не сданы');
+    const pend = pendP(p.path) ?? (integrated ? null : 'интеграция не закончена: ссылающиеся шаблоны не сданы');
     if (!inbound.get(p.path)) r.add('orphan', p.path, 'ни одной входящей SSR-ссылки', pend);
     const depth = d.get(p.path);
     const max = MAX_DEPTH[p.t ?? ''] ?? 3;
@@ -255,15 +260,15 @@ export function run(ctx, only = []) {
   for (const p of pages) {
     if (p.t !== 'T22' && p.t !== 'T23a') continue;
     const money = [...pageLinks(p, ctx.site, { areas: new Set(['main']) })].filter((x) => MONEY.has(tOf(x) ?? ''));
-    if (money.length < 2) r.add('money-links', p.path, `коммерческих ссылок ${money.length} < 2`, pendT(p.t));
+    if (money.length < 2) r.add('money-links', p.path, `коммерческих ссылок ${money.length} < 2`, pendP(p.path));
   }
 
   // [must-link]: каркас и шаблоны
   const chrome = chromeLinks(ctx.pubs);
   for (const p of pages) {
-    const pend = pendT(p.t);
+    const pend = pendP(p.path);
     const all = pageLinks(p, ctx.site, { withTemplate: true });
-    if (p.t !== 'T29e' && find(p, 'footer')) {
+    if (p.t !== 'T29e' && siteFooter(p.body)) {
       const ch = pageLinks(p, ctx.site, { areas: CHROME, withTemplate: true });
       for (const rule of chrome) {
         const miss = rule.paths.filter((x) => !ch.has(x));
@@ -290,13 +295,20 @@ export function run(ctx, only = []) {
   // [karta]
   const karta = byPath.get('/karta-sayta/');
   if (karta && ctx.pubs) {
-    const pend = pendT('T27');
+    const pend = pendP('/karta-sayta/');
     const have = pageLinks(karta, ctx.site, { areas: new Set(['main']) });
     const below = new Set(ctx.lifecycle.below.map((x) => x.path));
     const want = [...ctx.pubs.values()].filter((x) => x.ix === 'i' && x.t !== 'T21p' && !below.has(x.path) && x.path !== '/karta-sayta/');
     const miss = want.filter((x) => !have.has(x.path)).map((x) => x.path);
-    if (miss.length)
-      r.add('karta', '/karta-sayta/', `нет ${miss.length} i-страниц: ${miss.slice(0, 4).join(' ')}${miss.length > 4 ? ' …' : ''}`, pend);
+    // нет ссылки на несданную чужую страницу — предупреждение (её шаблон), на сданную — ошибка
+    const groups = Map.groupBy(miss, (x) => pend ?? pendP(x) ?? '');
+    for (const [why, list] of groups)
+      r.add(
+        'karta',
+        '/karta-sayta/',
+        `нет ${list.length} i-страниц: ${list.slice(0, 4).join(' ')}${list.length > 4 ? ' …' : ''}`,
+        why || null,
+      );
     for (const x of have) {
       const t = tOf(x);
       if (t === 'T08' || t === 'T08t' || t === 'T09k') r.add('karta', '/karta-sayta/', `ссылка на ${t}: ${x}`, pend);
@@ -306,19 +318,17 @@ export function run(ctx, only = []) {
   return { pages: pages.length, errors: r.errors, warnings: r.warnings, maxDepth };
 }
 
-/** Есть ли у страницы элемент tag */
-function find(p, tag) {
-  for (const a of p.anchors) if (a.area === tag) return true;
-  return p.html.includes(`<${tag}`);
-}
-
 export { baseContext };
 
-if (import.meta.main) {
+/** CLI: без top-level await — иначе динамический import() модулей гейтов (pdf-check, lint-content) ждёт сам себя */
+async function main() {
   const args = cliArgs(process.argv.slice(2));
   const o = gateOptions(args);
-  if (distMissing('link-graph', o.dist) || !existsSync(join(o.dist))) process.exit(1);
+  onlyGuard('link-graph', o.only, CODES);
+  if (distMissing('link-graph', o.dist) || !existsSync(join(o.dist))) return 1;
   const ctx = await loadContext({ ...o, data: false });
   const res = run(ctx, o.only);
-  process.exit(finish('link-graph', res, args, `${res.pages} страниц, глубина ≤ ${res.maxDepth}`));
+  return finish('link-graph', res, args, `${res.pages} страниц, глубина ≤ ${res.maxDepth}`);
 }
+
+if (import.meta.main) main().then((code) => process.exit(code));

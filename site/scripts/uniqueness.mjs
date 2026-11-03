@@ -25,6 +25,7 @@ import {
   hasClass,
   loadContext,
   loadSite,
+  onlyGuard,
   pendingOf,
   textOf,
   visibleSkip,
@@ -37,7 +38,7 @@ export const GROUPS = [
   { name: 'ЖК', ts: ['T03'], min: 0.8 },
   { name: 'ЖК × тип', ts: ['T05', 'T05t'], min: 0.6, by: 'zhk', parent: 'T04' },
   { name: 'подборки', ts: ['T16'], min: 0.6, parent: 'T15' },
-  { name: 'планировки', ts: ['T07'], min: 0.4 },
+  { name: 'планировки', ts: ['T07'], min: 0.4, sub: 'zhk' }, // блоки уровня ЖК (presale, шоурум, FAQ ЖК) — шаблон подгруппы
   { name: 'статьи', ts: ['T23a'], min: 0.8 },
 ];
 /** [words]: [min, max?, предупреждение?] (50 §50.13, D94 п. 5) */
@@ -63,14 +64,19 @@ export const WORDS = {
 };
 const WORDS_PATH = { '/kak-kupit/eskrou/': [600, 900] };
 const CARD = /^(?:lot|zhk|plan|offer|news)-card$/;
-const NOT_TEXT = new Set(['nav', 'form', 'dialog', 'template', 'header', 'footer', 'aside']);
+/** Не текст страницы: навигация, формы, диалоги; header и footer статьи (H1, концовка D105) — текст, каркас — вне main */
+const NOT_TEXT = new Set(['nav', 'form', 'dialog', 'template', 'aside']);
 
-/** Текст <main> для объёма и уникальности: без навигации, форм, диалогов, крошек, шахматки и карточек */
-export function mainText(p, { details = true } = {}) {
+/**
+ * Текст <main> для объёма и уникальности: без навигации, форм, диалогов, крошек, шахматки, карточек; legal — с оговорками
+ * (`[data-disclaimer]`): в объём они входят, в уникальность — нет (одинаковы у всех страниц очереди, 70 §70.3.3)
+ */
+export function mainText(p, { details = true, legal = true } = {}) {
   const skip = (n) =>
     visibleSkip(n) ||
     NOT_TEXT.has(n.tag) ||
     (!details && n.tag === 'details') ||
+    (!legal && n.attrs['data-disclaimer'] !== undefined) ||
     (n.attrs.class ?? '').split(/\s+/).some((c) => CARD.test(c) || c === 'crumbs' || c.startsWith('chess')) ||
     n.attrs['data-lot'] !== undefined;
   return textOf(p.main, skip);
@@ -121,7 +127,7 @@ export function run(ctx, only = [], o = {}) {
   const r = new Report(only);
   const { pages } = loadSite(ctx.dist);
   const idx = pages.filter((p) => p.ix === 'i' && p.t !== 'T29e');
-  const pend = (p) => pendingOf(ctx, p.t);
+  const pend = (p) => pendingOf(ctx, p.t, p.path);
 
   // [words] [kw-stuff]
   for (const p of idx) {
@@ -146,7 +152,7 @@ export function run(ctx, only = [], o = {}) {
   }
 
   // [text]
-  const sets = new Map(idx.map((p) => [p.path, shingles(mainText(p))]));
+  const sets = new Map(idx.map((p) => [p.path, shingles(mainText(p, { legal: false }))]));
   const freq = new Map();
   for (const s of sets.values()) for (const x of s) freq.set(x, (freq.get(x) ?? 0) + 1);
   const limit = idx.length / 2;
@@ -160,14 +166,23 @@ export function run(ctx, only = [], o = {}) {
       if (all.length < 2) continue;
       const gfreq = new Map();
       for (const p of all) for (const x of sets.get(p.path) ?? []) gfreq.set(x, (gfreq.get(x) ?? 0) + 1);
-      // блоки шаблона: шингл на ≥ 75 % группы; в группах меньше 4 страниц так не отличить шаблон от копии
-      const gl = all.length >= 4 ? Math.ceil(all.length * 0.75) : Infinity;
-      const clean = new Map(
-        all.map((p) => [
-          p.path,
-          new Set([...(sets.get(p.path) ?? [])].filter((x) => (freq.get(x) ?? 0) <= limit && (gfreq.get(x) ?? 0) < gl)),
-        ]),
-      );
+      // блоки шаблона: шингл на ≥ 75 % группы (и подгруппы ЖК у T07); в группах меньше 4 страниц шаблон от копии не отличить
+      const share = (n) => (n >= 4 ? Math.ceil(n * 0.75) : Infinity);
+      const gl = share(all.length);
+      const subOf = (p) => (g.sub ? p.params[g.sub] : '');
+      const sub = new Map();
+      for (const p of all) {
+        const k = subOf(p);
+        const e = sub.get(k) ?? { n: 0, freq: new Map() };
+        e.n++;
+        for (const x of sets.get(p.path) ?? []) e.freq.set(x, (e.freq.get(x) ?? 0) + 1);
+        sub.set(k, e);
+      }
+      const tpl = (p, x) => {
+        const e = g.sub ? sub.get(subOf(p)) : null;
+        return (freq.get(x) ?? 0) > limit || (gfreq.get(x) ?? 0) >= gl || (!!e && (e.freq.get(x) ?? 0) >= share(e.n));
+      };
+      const clean = new Map(all.map((p) => [p.path, new Set([...(sets.get(p.path) ?? [])].filter((x) => !tpl(p, x)))]));
       for (const a of list)
         for (const b of all) {
           if (a === b) continue;
@@ -196,15 +211,22 @@ export function run(ctx, only = [], o = {}) {
   return { pages: idx.length, errors: r.errors, warnings: r.warnings, pairs: report.length, min };
 }
 
+/** Коды uniqueness (--only сверяется с ними) */
+export const CODES = ['text', 'words', 'kw-stuff', 'facet-text'];
+
 export { baseContext };
 
-if (import.meta.main) {
+/** CLI: без top-level await — иначе динамический import() модулей гейтов (pdf-check, lint-content) ждёт сам себя */
+async function main() {
   const args = cliArgs(process.argv.slice(2));
   const o = gateOptions(args);
-  if (distMissing('uniqueness', o.dist)) process.exit(1);
+  onlyGuard('uniqueness', o.only, CODES);
+  if (distMissing('uniqueness', o.dist)) return 1;
   const ctx = await loadContext(o);
-  const near = JSON.parse(readFileSync(join(SITE_DIR, 'seo/landings.json'), 'utf8')).near ?? [];
-  const res = run(ctx, o.only, { near });
+  const near = JSON.parse(readFileSync(join(o.root, 'seo/landings.json'), 'utf8')).near ?? [];
+  const res = run(ctx, o.only, { near, contentDir: join(o.root, 'src/content') });
   const info = `${res.pages} i-страниц, пар ${res.pairs}${res.pairs ? `, минимум ${res.min.u.toFixed(2)} (${res.min.a} × ${res.min.b})` : ''}`;
-  process.exit(finish('uniqueness', res, args, info));
+  return finish('uniqueness', res, args, info);
 }
+
+if (import.meta.main) main().then((code) => process.exit(code));

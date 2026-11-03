@@ -1,24 +1,37 @@
-// Предохранитель дат (D83, 70 §70.6.4, 60 §60.8 п. 6): `Date` = старт продаж vl-1 + 1 с и эпоха + 20 дней на T01,
-// T03 `vl`, T07 `presale`, T19, T20 (и прочих страницах с data-before/data-after) — прошедших дат «в будущем» нет:
-// [data-before="d"] при d ≤ сегодня (МСК) скрыт, [data-after="d"] — показан; истёкшие [data-end] скрыты (кроме T20);
-// html несёт started-/ended-; CLS ≤ 0,01. До даты — наоборот. Один проект — chromium-1440.
+// Предохранитель дат (D83, 70 §70.6.4, 60 §60.8 п. 6): `Date` = старт продаж vl-1 + 1 с, эпоха + 20 дней и конец самой
+// ранней акции + 1 с на T01, T03 `vl`, T07 `presale`, T19, T20 (и прочих страницах с data-before/data-after/data-end) —
+// прошедших дат «в будущем» нет: [data-before="d"] при d ≤ сегодня (МСК) скрыт, [data-after="d"] — показан; истёкшие
+// [data-end] скрыты (кроме T20), html несёт started-/ended-; CLS ≤ 0,01. До даты — наоборот. Один проект — chromium-1440.
 import { expect, test } from '@playwright/test';
 import { getCatalog } from '../../src/lib/catalog/load.ts';
+import { publishedOffers } from '../../src/lib/catalog/indexes.ts';
 import { distPages, etalonsIn } from './legal-ctx.ts';
 
 const EPOCH = process.env.LEGEND_EPOCH || '2026-11-01';
-const salesStart = getCatalog().phases.find((p) => p.saleState === 'presale')?.salesStart ?? null;
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00+03:00`) + n * 864e5).toISOString().slice(0, 10);
-/** Моменты проверки: эпоха (всё «до»), старт продаж + 1 с, эпоха + 20 дней */
+const cat = getCatalog();
+const salesStart = cat.phases.find((p) => p.saleState === 'presale')?.salesStart ?? null;
+/** Дата МСК + n дней: календарь, без toISOString() (полночь МСК — это вчера по UTC) */
+function addDays(iso: string, n: number) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = new Date(Date.UTC(y!, m! - 1, d! + n));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`;
+}
+/** Самый ранний конец активной акции — после него проверяются ended-* и скрытые [data-end] */
+const firstEnd = publishedOffers(cat)
+  .map((o) => String(o.end).slice(0, 10))
+  .filter((d) => d >= EPOCH)
+  .sort()[0];
+/** Моменты проверки: эпоха (всё «до»), старт продаж + 1 с, эпоха + 20 дней, конец акции + 1 с (23:59:59 МСК + 1 с) */
 const MOMENTS = [
   { name: `эпоха ${EPOCH}`, at: `${EPOCH}T12:00:00+03:00` },
   ...(salesStart ? [{ name: `старт продаж ${salesStart} + 1 с`, at: `${salesStart}T00:00:01+03:00` }] : []),
-  { name: `эпоха + 20 дней`, at: `${addDays(EPOCH, 20)}T12:00:00+03:00` },
+  { name: `эпоха + 20 дней (${addDays(EPOCH, 20)})`, at: `${addDays(EPOCH, 20)}T12:00:00+03:00` },
+  ...(firstEnd ? [{ name: `конец акции ${firstEnd} + 1 с`, at: `${addDays(firstEnd, 1)}T00:00:00+03:00` }] : []),
 ];
 const urls = [
   ...etalonsIn(['T01', 'T03:vl', 'T07:presale', 'T19', 'T20']).map((e) => e.url),
   ...distPages()
-    .filter((p) => /data-(?:before|after)="/.test(p.html))
+    .filter((p) => /data-(?:before|after|end)="/.test(p.html))
     .map((p) => p.path),
 ];
 const pages = [...new Set(urls)].slice(0, 8);
@@ -43,6 +56,8 @@ function fuse(today: string) {
   }
   for (const d of (document.documentElement.dataset.start ?? '').split(' ').filter(Boolean))
     if (d <= today && !cls.contains(`started-${d.replace(/-/g, '')}`)) bad.push(`нет html.started-${d}`);
+  for (const d of (document.documentElement.dataset.end ?? '').split(' ').filter(Boolean))
+    if (d < today && !cls.contains(`ended-${d.replace(/-/g, '')}`)) bad.push(`нет html.ended-${d}`);
   return bad;
 }
 

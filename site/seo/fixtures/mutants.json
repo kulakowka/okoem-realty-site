@@ -1,0 +1,114 @@
+[
+  {
+    "id": "lint-ads ручной: Dz ⊇ очередей цены → ∃",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "want.every((q) => attrList(dz, 'data-queues').includes(q))",
+    "to": "want.some((q) => attrList(dz, 'data-queues').includes(q))"
+  },
+  {
+    "id": "lint-ads ручной: область Dz section → body",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "(closest(e.parent, isCard) ?? p.body)",
+    "to": "p.body"
+  },
+  {
+    "id": "lint-ads ручной: «ИИ» только у кадра < 160 px",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "const SMALL = 160;",
+    "to": "const SMALL = 2000;"
+  },
+  {
+    "id": "lint-ads ручной: .ad-warn × 2",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "if (warns !== 2)",
+    "to": "if (warns < 1)"
+  },
+  {
+    "id": "lint-ads ручной: Dz в [hidden] — скрыта",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "if (has(p, 'hidden')) return '[hidden]';",
+    "to": ""
+  },
+  {
+    "id": "lint-ads ручной: тыс. ₽ × 1 000",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "* (/млн/.test(v) ? 1e6 : /тыс/.test(v) ? 1e3 : 1);",
+    "to": "* (/млн/.test(v) ? 1e6 : 1);"
+  },
+  {
+    "id": "seo-assert ручной: llms ≤ 4 КБ",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (Buffer.byteLength(txt) > 4096)",
+    "to": "if (Buffer.byteLength(txt) > 40960)"
+  },
+  {
+    "id": "seo-assert ручной: imgloc ≤ 10",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (imgs.length > 10)",
+    "to": "if (imgs.length > 100)"
+  },
+  {
+    "id": "seo-assert ручной: у лота нет узла страницы",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "const lotPage = t === 'T08' || t === 'T08t';",
+    "to": "const lotPage = false;"
+  },
+  {
+    "id": "seo-assert ручной: студия — 1 комната",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "export const STUDIO_ROOMS = 1;",
+    "to": "export const STUDIO_ROOMS = 0;"
+  },
+  {
+    "id": "seo-assert ручной: своя страница без записи — сдана",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (owner === o.zone) return true;",
+    "to": ""
+  },
+  {
+    "id": "lint-content ручной: акция ≥ 7 дней от эпохи",
+    "gate": "lint-content",
+    "file": "scripts/lint-content.mjs",
+    "from": "if (end >= epoch && left < 7)",
+    "to": "if (end >= epoch && left < 6)"
+  },
+  {
+    "id": "lint-content ручной: conditions ≤ 600",
+    "gate": "lint-content",
+    "file": "scripts/lint-content.mjs",
+    "from": "if (c.length > 600)",
+    "to": "if (c.length > 6000)"
+  },
+  {
+    "id": "feeds-assert ручной: JPEG ЖК 2–4",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "if (jpegs < 2 || jpegs > 4)",
+    "to": "if (jpegs < 1 || jpegs > 4)"
+  },
+  {
+    "id": "feeds-assert ручной: прошедший readyQuarter → hand-over",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "if (state === 'commissioned' || (end && asOf && end < asOf)) return 'hand-over';",
+    "to": "if (state === 'commissioned') return 'hand-over';"
+  },
+  {
+    "id": "feeds-assert ручной: класс без завышения",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "business_plus: 'Бизнес'",
+    "to": "business_plus: 'Премиум'"
+  }
+]

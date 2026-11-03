@@ -2,6 +2,80 @@
 
 > Гейты SPEC §6.3–6.5 по `dist`. Этап 1 — `seo-assert`, `link-graph`, `uniqueness`, `feeds-assert`, `seo-lock` (+ `[url-lock]`), образец `seo/fixtures/yml-sample.xml`, `e2e/seo/**`. Этап 2 — `lint-ads`, `lint-content`, `qa/{iptc,pdf,storage}-check`, `e2e/legal/**`. Ядро — SPEC §6.3–6.5, §7.2; модули — `50-seo.md` §50.3–§50.14, `70-legal.md` §70.3–§70.15 (D7, D11, D33, D37, D60, D62, D79–D86, D89, D90, D92–D94, D101, D105, D106). Пути — от `site/`. Порт зоны — 4412, `astro dev` — 4312.
 
+## Ревью r1 (04.11.2026): правки по `docs/reviews/zone-qa-gates-r1-{spec,adversary}.md`
+
+### Итог
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 0 / 0 / 0 |
+| vitest своих файлов | ✅ @@TESTS@@ |
+| мутационный прогон `seo/fixtures/mutate.mjs` | @@MUT@@ |
+| e2e `e2e/legal/**` на `.builds/buy` (T18 × 2 эталона + матрица 10 состояний) | работают: ловят известное buy (CTA 500 > 400, полосы 3,x %, высота 2 340 / 1 041), ПСК = `pskRange()` совпадает; на `.builds/lot` с `QA_DELIVERED=T07,T08,T08t` эталоны без блока — ✗ (заглушка Raschet) |
+| zone-guard qa-gates | @@GUARD@@ |
+| accept | @@ACCEPT@@ |
+
+Прогон всех гейтов по сборкам зон с `--zone z --root .wt/z/site` (их же код `published()` и каталога), ✗: core — lint-ads 10 (метка «ИИ» на большой карточке меню); catalog — lint-ads 41, uniqueness 3; lot — seo-assert 1 340 (`[canonical]` лота на себя), link-graph 7 (PDF data нет в сборке lot), lint-ads 2 876 (заглушки ZhkCard и Raschet); complex — lint-ads 7, uniqueness 6; buy — lint-ads 10, seo 8 (фавиконы не влиты); content — seo 2 (латиница в мете T28d), lint-ads 17, lint-content 5 (`{{d …}}` в JSON-LD); convert, data, media, plans, main — по 0–2 (общие: «трейд-ин» core, `tz-k1-14` data). Ложные классы ревью (P0 pending, 754 на T07/T08, 574 бара, `[mode]` ИНН, `[ad-meta]` FAQ, `[text]` VL) — 0. Нарушения переданы владельцам (inbox: core, lot, complex, content, buy, media, data, qa).
+
+### По находкам
+
+| № | Находка | Итог |
+|---|---|---|
+| 1 | P0 pending по шаблону | ✅ `deliveredFn(templates, {zone, zones, ownerOf})(t, path)`: запись `templates.json` по url (T15q не перекрывает T15), без записи — зона-владелец файла страницы по глобам `src/pages/**` (`pageFiles()`, `pageOwnerFn()`); без пути — сданы все записи шаблона. Все гейты передают путь (`pendingOf(ctx, t, path)`, `pendingAt`); `[route-contract]` missing, `[karta]`, `[href]` цели — по странице. Тесты «T27 делят convert, core, content» и `link-graph` «каркас → чужая несданная» |
+| 2 | P1 e2e ипотеки, рассрочки, печати | ✅ `legal-ctx.ts`: эталоны 70 §70.4.8 без лимита (T07 sale/presale, T08 tz-k4 и sl, T08t, T18 semeynaya/ipoteka, Г1), лимит 6 — прочим; матрица 10 состояний на 360 и 1440 (кегли, 5 %, части, ПСК неизменна) и высота худшего состояния ≤ 1 400 / 900; installment — T07, T08, T18 rassrochka; print — все T07/T08/T08t + izbrannoe. `combos: []` достигается вводом «комбо», если у программы нет комбинаций (данные) |
+| 3 | P1 каркас по тегу | ✅ `areaOf`: `header.site-header`, `footer.ftr` (или ребёнок body), `nav` вне main, `#menu`; `nav.mobile-bar` — «бар» (цена можно, Dz — по странице; D у ядра). header/footer статьи — текст (`uniqueness`), концовка новости — не футер (`[demo-first]`, `[agent]`, `[legal-zhk]`, `[menu-footer]`) |
+| 4 | P1 Dz по частям | ✅ своя копия А–Г 70 §70.3.3 (`zhkTextExpected`) и сверка после нормализации (`canonDz`); место D89 п. 7 (`dzPlace`): на /zhk/** первая видимая Dz — под H1 до первого H2, на T07/T08/T08t — после первой цены. По всем сборкам — 0 расхождений с `zhkText()` core |
+| 5 | P1 правила §6.5, 70, 50 §50.10 | ✅ новость/гайд с акцией или ценой — offer + Dz в последнем блоке статьи (`[price-attr]`, D105 п. 3); `end − эпоха < 7` (`[offers]` --src); T20 — «Действует до», «Начнётся» до старта, `<dl>`: Размер = value %, срок start и end, организатор; conditions ≤ 600 без организатора (--src); `allowPaymentMethodDiscount === false` (`[one-price]` --src); concept и лоты presale вне `_astro/*.json` (`checkJson`); у presale-очереди и у сданной — без рассрочки (`[presale]`, `[built]` по `published().ctx`); `building-state` с прошедшим `readyQuarter` (`buildingStateOf`) |
+| 6 | P1 `[ad-meta]` в JSON-LD | ✅ `\d %` и пр. — title, og:title, og:image:alt, H1; description, og:description, JSON-LD и llms.txt — `AD_RE` + белый список (лексика перенесена в seo-assert — без цикла импортов) |
+| 7 | P1 storage-check за обёрткой | ✅ ключ-переменная без `--base` — ✗; зонд: Proxy на local/sessionStorage, ♡ ⇄, фильтр, квиз, согласие, форма; URL — эталоны templates.json. `--base` в verify — просьба qa |
+| 8 | P1 e2e cookie и форм | ✅ consent: «Настройки cookie» → «Отклонить» → `_ym*` удалены, `analytics: false`; `reachGoal lead_viewing`; forms: все формы с ПДн и диалог `#lead` по кнопкам `[value]` (с шаблоном tpl-lead-*), payload: pd, ad, `pdDoc`/`adDoc` = `<html data-pd-ver/data-ad-ver>`, `ts` с +03:00, partner.clientConsent |
+| 9 | P2 `[ai-badge]` | ✅ «ИИ» — только у кадра < 160 px (по `sizes`, vw от 1 920; иначе `width`); кадр `kind: build` — «ИИ-изображение, не реальная съёмка», прочие — «Визуализация · ИИ»; фраза о стройке на T11/T24; постер `<video>` |
+| 10 | P2 `[price-attr]` | ✅ футер и `[data-disclaimer]` — не исключения; «тыс.» × 1 000 |
+| 11 | P2 «20 минут» | ✅ `\d\s?мин` без lookahead, как 70 §70.9 |
+| 12 | P2 ПСК и 5 % | ✅ `.ad-psk` = `pskRange()` data (`scripts/catalog/calc/ref.ts`, контракт; buy `pskRanges()` не влит), полоса во всю ширину, `padding-block` ≤ 12, строки ≥ 70 %, без `min-block-size` |
+| 13 | P2 очереди целиком | ✅ «от X» ЖК (`.zhk-card`, T03/T04 вне карточек лотов) — все продаваемые очереди; `[presale]` — по очереди (лот, бронь), ссылки — по ЖК без продаж |
+| 14 | P2 `--root` | ✅ main влит; `--root` — published(), каталог, templates.json, zones.json, lifecycle, landings, манифест, og.config, documents.json |
+| 15 | P2 PDF трижды, невидимые символы, `--only offers` | ✅ PDF — только pdf-check внутри lint-ads; символы — `\u`-escape; `[offers]` вынесены из `[ad-dom]` |
+| 16 | P2 `{x}` в живом тексте | ✅ `{x}` — только в `<template>`; `[token]` — `{…}`, `{{…}}`, `}}` в тексте, атрибутах, JSON-LD, фидах, llms.txt (нашёл `{{d 14.11.2026}}` у content) |
+| 17 | P2 входящие | ✅ раздел «Входящие (ревью r1)» ниже |
+| 18 | P1 754 на T07/T08 | ✅ у T08/T08t узла страницы нет; «от X до Y» — нижняя граница; студия — `STUDIO_ROOMS` = 1 (D у ядра); mini-site: `lotFiles()` с T07 (диапазон) и T08 (студия) |
+| 19 | P1 `[mode]` ИНН | ✅ `INN_RE` — номер (10–15 цифр), без `form`/`label` |
+| 20 | P1 `[ad]` режется разметкой | ✅ `adSegments` — режет только `[data-ad]`; + `input[type=submit/button/reset][value]`, `aria-description`, `aria-valuetext` |
+| 21 | P1 скрытая Dz | ✅ `hiddenBy()`: template, `[hidden]`, aria-hidden, inert, display:none, закрытый details — не покрывает; скрытая (кроме template) — сама ошибка |
+| 22 | P1 форма без согласий | ✅ `isLeadForm`: поля tel/email/name/phone/inn, кроме поиска; e2e — те же признаки |
+| 23 | P1 тесты по коду | ✅ тесты по подправилам с текстом сообщения (lint-ads 169, seo-assert 102, feeds 46 …); `seo/fixtures/mutate.mjs` — мутант на каждый guard + ручные границы (`mutants.json`), в копии site/; шаг verify — просьба qa |
+| 24 | P1 значения фидов | ✅ см. 5 и inbox data: YML param против данных (класс без завышения, отделка, этажи, адрес), «N в продаже»/«от X» — `lotStats()`, YRL площади, этажность, потолок, ЖК, `built-year`, даты, телефон; XML 1.0 — `parseXml` |
+| 25 | P1 skip при нуле страниц | ✅ `requireEtalon()`: сданный эталон без страницы или блока — ✗, pending — skip; поля — `toHaveCount ≥ 1` перед вводом, без `.catch(() => {})` |
+| 26 | P2 `[stub]` навсегда △ | ✅ на интеграции — ✗; фраза-метка вырезается, остаток сегмента линтуется |
+| 27 | P2 dates.spec | ✅ `addDays` по календарю МСК; момент «конец первой акции + 1 с»; `ended-*` проверяется |
+| 28 | P2 лишний СЗ | ✅ «лишний застройщик» + сверка текста по шаблону (пара СЗ ↔ ЖК) |
+| 29 | P2 iptc-check | ✅ все растры dist (JPEG, AVIF, WebP, PNG; кроме фавиконов); XMP — APP1, iTXt, `XMP `, AVIF iinf/iloc mime |
+| 30 | P2 storage свойством, первые 40 | ✅ `localStorage.k =`, `['k'] =`, `[k] =`; Proxy в зонде; эталоны templates.json |
+| 31 | P2 `--only` опечатка | ✅ `onlyGuard` во всех гейтах — exit 2 |
+| 32 | P2 legal-review.md | ✅ своя сборка — `dist-report/`, чужая — `<dist>.legal-review.md`, или `--review f` |
+| 33 | P2 `ctx.demo` всегда true | ✅ `siteDemo()`: `--demo`, `SITE_DEMO`, `SITE_DEMO` каркаса core |
+| 34 | P2 мелкие обходы | ✅ tg://, telegram.me; `[presale]` — `internalPath()`; `legendSync`, `lawMin` — нет контракта = ✗; `/Lang` — `pdfLang()` по /Root (в т. ч. /ObjStm), не регэксп |
+| 35 | P2 `[text]` T07 VL | ✅ шаблон подгруппы ЖК (≥ 75 % страниц ЖК) и без `[data-disclaimer]`: 57 → 3 (две пары ТХ ВЛ с одинаковым списком особенностей — настоящее) |
+
+### Решения (r1)
+
+1. **Бар** — не каркас; цена в нём по D53/D98 п. 4, Dz — по странице. Нужен D ядра (передано).
+2. **Форма А с очередью** — «Застройщик (1-я очередь) — …», как `zhkText()`; в 70 §70.3.3 места нет — просьба ядру.
+3. **Новость с ценой без акции** — в конце Dz; offer — только при акции (с ценой без `promoId` оговорки акции не бывает).
+4. **7 дней** — календарная разность `end − LEGEND_EPOCH`.
+5. **`floors-total` ТХ** не сверяется (уровни ТХ ≠ этажам блока) — вопрос data.
+6. **Лексика 70 §70.8** живёт в `seo-assert.mjs` (lint-ads её реэкспортирует): seo-assert ↔ lint-ads без цикла, иначе динамический import pdf-check ждал сам себя; CLI всех гейтов — `main()` без top-level await.
+
+### Входящие (ревью r1)
+
+- **lot — бар и D89 п. 6:** сделано (см. решение 1); остальное по lot — inbox/lot.md.
+- **ревью data r1 — building-state, `param` против данных, сырые токены:** сделано (5, 16, 24); функцию data `feedBuildingState(state, readyQuarter, asOf)` не беру — у гейта своя копия правила 50 §50.10 (независимость, как INTENT).
+- **data r1 — даты YRL, district, чип, PDF:** `last-update-date ≤ generation-date` и `creation-date ≤ last-update-date` — в гейте; `make-pdf --check` не нужен — pdf-check сверяет снаружи.
+- **core — feeds в `--zone core`:** 88 `[yml]` были значения `param` data — на main 0; осталось `tz-k1-14` (data, в их ветке исправлено).
+- **content — «IP»:** «IP-адрес» в `LATIN_OK` (финальный текст 70 §70.14.3), список 70 §70.9 — вопрос ядру.
+- **convert — pending по варианту, `[mode]` ИНН:** сделано (1, 19).
+- **catalog — 729 → 40:** остаток — `ZhkCard compact` complex (передано).
+
 ## Этап 2: юр.-гейты (03.11.2026)
 
 | Проверка | Итог |
@@ -172,3 +246,5 @@ BASE_URL=https://localhost:4412 OUT_DIR=../.builds/qa-gates npx playwright test 
 - **core — «SEO-слой для seo-assert»:** `[h1-title]` — только i и c ✅; латиница — исключения «IV кв.» и «cookie» ✅; llms.txt — гейт считает байты (вопрос к ядру — в inbox/core.md); `e2e/seo/meta-ctx.ts` передаёт в `meta()` и `path` (ваш `meta(t, {path})`), и поля проекций (заглушка D120).
 
 - accept 2026-11-03 19:43 · `53fa5ac` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-03 19:58 · `35f04f7` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)

@@ -232,10 +232,104 @@ export function goodFiles() {
   return files;
 }
 
-/** published() образцового сайта */
-export function goodPubs() {
-  const pub = (path, t, ix = 'i') => [path, { path, t, ix, canonical: path, label: path, ctx: {} }];
-  return new Map([pub('/', 'T01'), pub('/zhk/', 'T02'), pub('/zhk/tihiy-zaton/', 'T03')]);
+/** published() образцового сайта; lots — с T07 и T08 (lotFiles) */
+export function goodPubs({ lots = false } = {}) {
+  const pub = (path, t, ix = 'i', canonical = path, ctx = {}) => [path, { path, t, ix, canonical, label: path, ctx }];
+  return new Map([
+    pub('/', 'T01'),
+    pub('/zhk/', 'T02'),
+    pub('/zhk/tihiy-zaton/', 'T03'),
+    ...(lots
+      ? [pub(PLAN, 'T07', 'i', PLAN, { zhk: 'tz', plan: 'tz-3e-72m' }), pub(LOT, 'T08', 'c', PLAN, { zhk: 'tz', lot: 'tz-k4-101' })]
+      : []),
+  ]);
+}
+
+export const PLAN = '/zhk/tihiy-zaton/planirovki/3e-72m/';
+export const LOT = '/zhk/tihiy-zaton/kvartira/k4-101/';
+/**
+ * Образцовый сайт с лотом и планировкой (50 §50.9): T07 — RealEstateListing#webpage + FloorPlan#plan, цена диапазоном
+ * «от 11,8 до 12,2 млн ₽» (lowPrice — нижняя граница); T08 — студия: Apartment#lot без узла страницы, numberOfRooms 1
+ */
+export function lotFiles() {
+  const files = goodFiles();
+  const tz = `${SITE}/zhk/tihiy-zaton/`;
+  const plan = SITE + PLAN;
+  const lot = SITE + LOT;
+  files['zhk/tihiy-zaton/index.html'] = String(files['zhk/tihiy-zaton/index.html']).replace(
+    '</main>',
+    `<p><a href="${PLAN}">Планировка 3-комнатной 72 м²</a> · <a href="${LOT}">Студия № 101</a></p></main>`,
+  );
+  files['zhk/tihiy-zaton/planirovki/3e-72m/index.html'] = page({
+    path: PLAN,
+    title: 'Планировка 3-комнатной 72 м² в ЖК «Тихий затон» · демо',
+    description:
+      'Демо-проект. Планировка 3-комнатной квартиры 72 м² в ЖК «Тихий затон»: 4 в продаже от 11,8 млн ₽ на 1 ноября 2026, этажи 2–9.',
+    h1: 'Планировка 3-комнатной квартиры 72 м²',
+    ogImage: 'zhk-tihiy-zaton',
+    main: `<p data-price="11767460">от 11,8 до 12,2 млн ₽</p><p>${prose(160, 7)}</p><p><a href="/zhk/tihiy-zaton/">ЖК «Тихий затон»</a></p>`,
+    ld: [
+      {
+        '@type': 'RealEstateListing',
+        '@id': `${plan}#webpage`,
+        name: 'Планировка 3-комнатной квартиры 72 м²',
+        url: plan,
+        breadcrumb: { '@id': `${plan}#breadcrumbs` },
+        about: { '@id': `${plan}#plan` },
+        offers: {
+          '@type': 'AggregateOffer',
+          priceCurrency: 'RUB',
+          lowPrice: 11767460,
+          highPrice: 12190000,
+          offerCount: 4,
+          businessFunction: 'http://purl.org/goodrelations/v1#Sell',
+          seller: { '@id': `${SITE}/#org` },
+        },
+      },
+      { '@type': 'Organization', '@id': `${SITE}/#org`, url: `${SITE}/` },
+      {
+        '@type': 'FloorPlan',
+        '@id': `${plan}#plan`,
+        name: '3-комнатная 72 м²',
+        floorSize: { '@type': 'QuantitativeValue', value: 72, unitCode: 'MTK' },
+        numberOfRooms: 3,
+        numberOfBedrooms: 2,
+        numberOfBathroomsTotal: 2,
+        layoutImage: `${SITE}/plans/tz-3e-72m.png`,
+      },
+      crumbs(plan, [['Главная', '/'], ['Жилые комплексы', '/zhk/'], ['ЖК «Тихий затон»', '/zhk/tihiy-zaton/'], ['Планировка']]),
+    ],
+  });
+  files['zhk/tihiy-zaton/kvartira/k4-101/index.html'] = page({
+    path: LOT,
+    ix: 'c',
+    canonical: plan,
+    title: 'Студия № 101, 35,8 м² в ЖК «Тихий затон» · демо',
+    description:
+      'Демо-проект. Студия № 101, 35,8 м², 1-й этаж из 9, корпус 4, ЖК «Тихий затон». 11 767 460 ₽ на 1 ноября 2026. Сдача — IV кв. 2027.',
+    h1: 'Студия № 101',
+    ogImage: 'zhk-tihiy-zaton',
+    main: `<p data-price>11 767 460 ₽</p><p><a href="${PLAN}">Планировка</a> · <a href="/zhk/tihiy-zaton/">ЖК</a></p>`,
+    ld: [
+      {
+        '@type': 'Apartment',
+        '@id': `${lot}#lot`,
+        name: 'Студия № 101',
+        floorLevel: 1,
+        floorSize: { '@type': 'QuantitativeValue', value: 35.8, unitCode: 'MTK' },
+        numberOfRooms: 1,
+        numberOfBedrooms: 0,
+        accommodationFloorPlan: { '@id': `${plan}#plan` },
+        containedInPlace: { '@id': `${tz}#zhk` },
+      },
+      { '@type': 'FloorPlan', '@id': `${plan}#plan`, url: plan },
+      { '@type': 'ApartmentComplex', '@id': `${tz}#zhk`, url: tz },
+      crumbs(lot, [['Главная', '/'], ['ЖК «Тихий затон»', '/zhk/tihiy-zaton/'], ['Студия № 101']]),
+    ],
+  });
+  files['plans/tz-3e-72m.png'] = png(1600, 1200);
+  files['sitemap.xml'] = String(files['sitemap.xml']).replace('</urlset>', `<url><loc>${plan}</loc></url></urlset>`);
+  return files;
 }
 
 /** Пишет файлы во временный каталог; возвращает его путь */

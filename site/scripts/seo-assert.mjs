@@ -11,7 +11,7 @@
 //   [ad-meta] [price-sync] [count-sync] [facet-min]. Граф ссылок — link-graph.mjs, тексты — uniqueness.mjs, фиды — feeds-assert.mjs.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import picomatch from 'picomatch';
 import { hosting } from '../hosting.config.mjs';
 import { FILES, match } from '../src/lib/routes.ts';
@@ -27,6 +27,8 @@ export const DEMO_PREFIX = 'Демо-проект. ';
 export const TITLE_MAX = 60;
 export const DESC = { min: 120, max: 160 };
 export const EPOCH_DEFAULT = '2026-11-01'; // verify, зоны, тесты (D7)
+/** numberOfRooms студии: roomsLegal = null (10 §10.6), schema.org и core — 1 (решение гейта до D ядра) */
+export const STUDIO_ROOMS = 1;
 export const BOTS = ['yandex', 'googlebot', 'bingbot'];
 /** ИИ-боты robots.txt в closed (50 §50.11) */
 export const AI_BOTS = [
@@ -114,6 +116,73 @@ export const baseTitle = (t) =>
   norm(t)
     .replace(/ · демо$/, '')
     .replace(/ \| Окоём$/, '');
+
+// ═════════ лексика рекламы 70 §70.8 (lint-ads, seo-assert [ad-meta], pdf-check): нормализация и регулярки ═════════
+
+/** 70 §70.8: NFC; U+2060, U+00AD — прочь; U+00A0, U+202F (и прочие пробелы типографа) — пробел; U+2011 — дефис */
+export const normalize = (s) =>
+  String(s ?? '')
+    .normalize('NFC')
+    .replace(/[\u2060\u00ad\u200b\ufeff]/g, '')
+    .replace(/[\u00a0\u202f\u2009\u2007\u2002\u2003\u2008]/g, ' ')
+    .replace(/[\u2010\u2011]/g, '-')
+    .replace(/[ \t\r\n]+/g, ' ')
+    .trim();
+
+// \w и \b не используем — в JS они ASCII (08 §2.11); LB (в 70 — B) — левая граница (D105 п. 4), RB — правая
+export const LB = String.raw`(?<![\p{L}\d])`;
+export const RB = String.raw`(?![\p{L}\d])`;
+const N = String.raw`\d+(?:[.,]\d+)?(?:\s?[–—-]\s?\d+(?:[.,]\d+)?)?`;
+export const AD_RE = new RegExp(
+  [
+    String.raw`₽\s?\/\s?мес`,
+    String.raw`(?:тыс\.?|млн)\s?₽?\s?(?:\/|в)\s?мес`,
+    String.raw`в\s+месяц`,
+    String.raw`ежемесячн\p{L}*\s+плат`,
+    String.raw`плат[её]ж\p{L}*\s+(?:от|—|–|-|:)?\s*\d`,
+    LB + String.raw`(?:ипотек\p{L}*|под|от|ставк\p{L}*)\s*[—–:-]?\s*` + N + String.raw`\s?%`,
+    String.raw`%\s*годовых`,
+    String.raw`взнос\p{L}*\s*[—–:-]?\s*(?:от\s+)?\d`,
+    LB + String.raw`ПВ(?![\p{L}\d])`,
+    String.raw`без\s+(?:первоначальн\p{L}*\s+)?взнос\p{L}*`,
+    String.raw`полн\p{L}*\s+стоимост\p{L}*\s+кредит\p{L}*(?:\s*\(займа\))?\s*[—–:-]?\s*(?:от\s+)?\d`,
+    LB + String.raw`ПСК(?![\p{L}\d])\s*[—–:-]?\s*(?:от\s+)?\d`,
+    String.raw`(?:срок|сумм)\p{L}*\s+кредит\p{L}*\s*[—–:-]?\s*(?:до\s+|от\s+)?\d`,
+    String.raw`лимит\p{L}*(?:\s+семейн\p{L}*)?(?:\s+ипотек\p{L}*)?\s*[—–:-]?\s*(?:до\s+)?\d`,
+  ].join('|'),
+  'giu',
+);
+/** Совпадение затирается пробелами до AD_RE (70 §70.8) */
+export const AD_WHITELIST = [
+  /ключев\p{L}*\s+ставк\p{L}*(?:\s+ЦБ)?\s*[—–:-]?\s*\d+(?:[.,]\d+)?\s?%/giu,
+  /1\/300\s+(?:ключев\p{L}*\s+)?ставк\p{L}*/giu,
+  /₽\/м²\s+в\s+месяц/giu,
+  /раз\s+в\s+месяц/giu,
+  /НДФЛ[^.]{0,40}\d+[–-]\d+\s?%/giu,
+];
+/** [one-price] (D11, 70 §70.8): вторая цена и скидка за способ оплаты; область — как у AD_RE */
+export const ONE_PRICE_RE = [
+  /при\s+100\s?%\s+оплат\p{L}*\s*[—–:-]?\s*\d/giu,
+  /(?:скидк\p{L}*|дешевле|выгод\p{L}*)[^.]{0,40}100\s?%\s+оплат/giu,
+  /без\s+переплат/giu,
+  /без\s+удорожани/giu,
+  /процентов\s+и\s+наценки\s+нет/giu,
+];
+/** [price-attr] (D105 п. 3): «… ₽» в видимом тексте — только в [data-price] или [data-ad] */
+export const PRICE_RE = /\d[\d\u202f ]*(?:[.,]\d+)?\s?(?:млн|тыс\.)?\s?₽(?!\s?\/\s?м²\s+в\s+мес)/gu;
+
+const blank = (s, re) => s.replace(re, (m) => ' '.repeat(m.length));
+/** Совпадения регулярки: [{m, at}] (глобальная копия — lastIndex исходной не трогаем) */
+export function hits(s, re) {
+  const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
+  return [...s.matchAll(g)].map((x) => ({ m: x[0], at: x.index }));
+}
+/** AD_RE после белого списка */
+export const adHits = (s) => hits(AD_WHITELIST.reduce(blank, normalize(s)), AD_RE);
+export const oneHits = (s) => ONE_PRICE_RE.flatMap((re) => hits(normalize(s), re));
+/** Строка вокруг совпадения — для сообщения */
+export const around = (s, at, len, pad = 28) =>
+  `«${at > pad ? '…' : ''}${s.slice(Math.max(0, at - pad), at + len + pad).trim()}${at + len + pad < s.length ? '…' : ''}»`;
 
 // ═════════ HTML: дерево с текстом (вход — вывод Astro: теги закрыты, атрибуты в кавычках) ═════════
 
@@ -268,13 +337,22 @@ export function parseXml(src) {
     return lo + 1;
   };
   const err = (p, msg) => errors.push(`строка ${lineOf(p)}: ${msg}`);
+  // XML 1.0 Char: без управляющих (кроме \t \n \r), U+FFFE/U+FFFF и одиночных суррогатов — такой фид Вебмастер отвергнет
+  for (const m of src.matchAll(
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g,
+  ))
+    err(m.index ?? 0, `запрещённый в XML 1.0 символ U+${(m[0].codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`);
   const XENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
   const ent = (s, p) =>
     s.replace(/&([^;\s<&]*)(;?)/g, (m, e, semi) => {
       if (!semi) return (err(p, `«&» без «;»: «${m.slice(0, 12)}»`), m);
       if (e in XENT) return XENT[e];
-      if (/^#x[0-9a-f]+$/i.test(e)) return String.fromCodePoint(parseInt(e.slice(2), 16));
-      if (/^#\d+$/.test(e)) return String.fromCodePoint(Number(e.slice(1)));
+      const cp = /^#x[0-9a-f]+$/i.test(e) ? parseInt(e.slice(2), 16) : /^#\d+$/.test(e) ? Number(e.slice(1)) : null;
+      if (cp !== null) {
+        if ((cp < 0x20 && ![9, 10, 13].includes(cp)) || cp === 0xfffe || cp === 0xffff || (cp >= 0xd800 && cp <= 0xdfff) || cp > 0x10ffff)
+          return (err(p, `ссылка &${e}; на запрещённый в XML 1.0 символ`), '');
+        return String.fromCodePoint(cp);
+      }
       return (err(p, `неизвестная сущность &${e};`), m);
     });
   /** @type {XNode} */
@@ -409,13 +487,31 @@ export function internalPath(href, from, site) {
   }
 }
 
-/** Область ссылки: menu (#menu / tpl-menu) · header · footer · nav · main · other */
-function areaOf(n) {
+// ═════════ каркас страницы: шапка, футер, nav, бар — по разметке core, не по тегу ═════════
+
+const inMain = (n) => !!closest(n, (x) => x.tag === 'main');
+/** Шапка сайта: header.site-header (или header — ребёнок body); header статьи в main — не каркас */
+export const isSiteHeader = (n) => n.tag === 'header' && (hasClass(n, 'site-header') || n.parent?.tag === 'body');
+/** Футер сайта: footer.ftr (или footer — ребёнок body); footer статьи (концовка новости D105) — не каркас */
+export const isSiteFooter = (n) => n.tag === 'footer' && (hasClass(n, 'ftr') || n.parent?.tag === 'body');
+/** Мобильный бар действий core (`nav.mobile-bar`): CTA и цена лота по D53 и D98 п. 4 — не навигация сайта */
+export const isBar = (n) => n.tag === 'nav' && hasClass(n, 'mobile-bar');
+/** Навигация каркаса: nav вне main, кроме бара */
+export const isSiteNav = (n) => n.tag === 'nav' && !isBar(n) && !inMain(n);
+const isMenu = (n) => n.attrs.id === 'menu' || n.attrs.id === 'tpl-menu';
+/** Футер сайта страницы: footer.ftr, иначе последний footer — ребёнок body */
+export function siteFooter(body) {
+  return find(body, (n) => n.tag === 'footer' && hasClass(n, 'ftr')) ?? findAll(body, (n) => isSiteFooter(n)).at(-1) ?? null;
+}
+
+/** Область узла: menu (#menu / tpl-menu) · header · footer · nav · bar · main · other */
+export function areaOf(n) {
   for (let p = n.parent; p; p = p.parent) {
-    if (p.attrs.id === 'menu' || p.attrs.id === 'tpl-menu') return 'menu';
-    if (p.tag === 'footer') return 'footer';
-    if (p.tag === 'header') return 'header';
-    if (p.tag === 'nav' && !closest(p, (x) => x.tag === 'main')) return 'nav';
+    if (isMenu(p)) return 'menu';
+    if (isSiteFooter(p)) return 'footer';
+    if (isSiteHeader(p)) return 'header';
+    if (isBar(p)) return 'bar';
+    if (isSiteNav(p)) return 'nav';
     if (p.tag === 'main') return 'main';
   }
   return 'other';
@@ -532,18 +628,91 @@ export class Report {
   }
 }
 
+/** --only с кодом вне списка гейта: опечатка дала бы 0 проверок и ✓ — печать и exit 2 */
+export function onlyGuard(name, only, codes) {
+  const bad = only.filter((c) => !codes.includes(c));
+  if (!bad.length) return;
+  console.log(`✗ [${name}] --only: неизвестные коды ${bad.join(', ')} (есть: ${codes.join(' ')})`);
+  process.exit(2);
+}
+
+/** Коды seo-assert (--only сверяется с ними) */
+export const CODES = ['h1', 'morph', 'len', 'desc-all', 'mode', 'intent-kw', 'h1-title', 'nbsp', 'repeat', 'canonical', '404', 'og', 'ad-meta', 'jsonld', 'schema-ban', 'schema-req', 'jsonld-visible', 'price-sync', 'count-sync', 'route-contract', 'redirect-chain', 'canonical-target', 'favicon', 'asset-noindex', 'robots', 'clean-param-sync', 'llms', 'sitemap', 'lastmod', 'imgloc', 'jsonld-id', 'dup', 'question', 'facet-min']; // prettier-ignore
+
+// ═════════ сдача шаблонов (D112): запись templates.json страницы, иначе — зона-владелец её файла ═════════
+
+/** Шаблон пути: /404.html — T29e, прочее — routes.ts */
+export const templateOfPath = (path) => (path === '/404.html' ? 'T29e' : (match(path)?.route.t ?? null));
+
 /**
- * Сдан ли шаблон: есть запись templates.json без pending (или своя запись зоны --zone); шаблон без записей сдан,
- * когда сданы все (интеграция)
+ * Файлы src/pages/**, которые могут отрисовать путь (Astro): параметр списка (`:s(COMPANY)`, `:doc`) — значением, прочие —
+ * `[имя]`; `x.astro` и `x/index.astro`. Файла может ещё не быть — владельца ищем по глобам zones.json
  */
-export function deliveredFn(templates, own = []) {
-  const mine = new Set(own);
-  const done = (e) => !e.pending || mine.has(e.key) || mine.has(e.t) || mine.has(`${e.t}:${e.variant}`);
+export function pageFiles(path) {
+  if (path === '/404.html') return ['src/pages/404.astro'];
+  const m = match(path);
+  if (!m) return [];
+  const segs = m.route.p
+    .split('/')
+    .filter(Boolean)
+    .map((seg) =>
+      seg.replace(/^.*?:([a-z][a-z0-9]*)(\([A-Z0-9_]+\))?.*$/, (all, name, list) =>
+        list || name === 'doc' ? (m.params[name] ?? all) : `[${name}]`,
+      ),
+    );
+  if (!segs.length) return ['src/pages/index.astro'];
+  const base = `src/pages/${segs.join('/')}`;
+  return [`${base}.astro`, `${base}/index.astro`];
+}
+
+/** Зона-владелец страницы по глобам src/pages/** (zones.json); null — глоба нет */
+export function pageOwnerFn(zones) {
+  const names = Object.keys(zones);
+  return (path) => {
+    for (const f of pageFiles(path)) {
+      const z = names.find((n) => zones[n].test(f));
+      if (z) return z;
+    }
+    return null;
+  };
+}
+
+/** Записи templates.json зоны: ключ `T27:kontakty`, шаблон `T08` или `T08:free` */
+const ofZone = (e, keys) => keys.includes(e.key) || keys.includes(e.t) || keys.includes(`${e.t}:${e.variant}`);
+
+/**
+ * Сдана ли страница (D112). Путь известен: запись templates.json с этим url → её pending (запись своей зоны --zone —
+ * сдана); записи нет — зона-владелец файла страницы: своя — сдана, чужая — сдана, если сдана её запись этого шаблона.
+ * Без пути (и без владельца) — шаблон сдан, когда сданы все его записи; шаблон без записей — после всех (интеграция).
+ * @param {{ key: string, t: string, url: string, variant: string, pending?: boolean }[]} templates
+ * @param {{ zone?: string, zones?: Record<string, { templates: string[] }>, ownerOf?: (path: string) => string | null }} [o]
+ * @returns {(t: string | null, path?: string) => boolean}
+ */
+export function deliveredFn(templates, o = {}) {
+  const own = o.zone ? (o.zones?.[o.zone]?.templates ?? []) : [];
+  const done = (e) => !e.pending || ofZone(e, own);
   const all = templates.every(done);
-  return (t) => {
+  const base = (t) => t.replace(/q$/, '');
+  const byUrl = new Map();
+  for (const e of templates) {
+    const u = e.url.split('?')[0];
+    if (e.url === u || !byUrl.has(u)) byUrl.set(u, e); // T15q (с «?») не перекрывает T15
+  }
+  return (t, path) => {
     if (!t) return true;
-    const list = templates.filter((e) => e.t.replace(/q$/, '') === t);
-    return list.length ? list.some(done) : all;
+    if (path) {
+      const e = byUrl.get(path);
+      if (e && base(e.t) === t) return done(e);
+      const owner = o.ownerOf?.(path) ?? null;
+      if (owner) {
+        if (owner === o.zone) return true;
+        const keys = o.zones?.[owner]?.templates ?? [];
+        const list = templates.filter((x) => base(x.t) === t && ofZone(x, keys));
+        return list.length ? list.some(done) : all;
+      }
+    }
+    const list = templates.filter((e) => base(e.t) === t);
+    return list.length ? list.every(done) : all;
   };
 }
 
@@ -552,6 +721,8 @@ export function deliveredFn(templates, own = []) {
 export function baseContext(o = {}) {
   return {
     dist: o.dist ?? '',
+    /** site/ рабочей копии, чья сборка проверяется (--root): данные, контент, файлы зон */
+    root: o.root ?? SITE_DIR,
     site: (o.site ?? 'https://localhost').replace(/\/$/, ''),
     mode: o.mode ?? 'open',
     demo: o.demo ?? true,
@@ -561,6 +732,7 @@ export function baseContext(o = {}) {
     lifecycle: o.lifecycle ?? { v: 1, below: [], redirects: [] },
     /** @type {{path: string, t: string, zhk?: string, facet: string, count: number, share: number, parentShare?: number, zhkShare?: number}[]} */
     landings: o.landings ?? [],
+    /** @type {(t: string | null, path?: string) => boolean} сдана ли страница (D112): deliveredFn() */
     delivered: o.delivered ?? (() => true),
     /** Интеграция: все шаблоны сданы — [orphan], [depth] становятся ошибками */
     integrated: o.integrated ?? true,
@@ -569,36 +741,53 @@ export function baseContext(o = {}) {
     /** Ожидания из данных (data): null — без сверки «одной правды» */
     data: o.data ?? null,
     zhkSlugs: o.zhkSlugs ?? [],
+    /** hosting() для [asset-noindex]; null — из hosting.config.mjs по режиму (тесты подменяют) */
+    hosting: o.hosting ?? null,
   };
 }
 const OWNER = { robots: 'core', sitemap: 'core', llms: 'core', feeds: 'data', og: 'media', favicon: 'media', content: 'content' };
 export const notReady = (ctx, what) => (ctx.ready[what] ? null : `${OWNER[what]} ещё не сдала ${what}`);
-export const pendingOf = (ctx, t) => (ctx.delivered(t) ? null : `шаблон ${t} не сдан`);
+/** pending (D112): причина-предупреждение или null; путь — по странице, без пути — по шаблону */
+export const pendingOf = (ctx, t, path) => (ctx.delivered(t, path) ? null : `шаблон ${t} не сдан`);
+/** pending по пути: шаблон — из routes.ts */
+export const pendingAt = (ctx, path) => pendingOf(ctx, templateOfPath(path), path);
 
-/** Реальный контекст: published(), lifecycle, landings, templates.json, данные data */
+/** Модуль рабочей копии root (--root): published(), каталог — код той копии, чью сборку проверяем */
+export const importFrom = (root, rel) => import(pathToFileURL(join(root, rel)).href);
+
+/** site.demo: --demo, SITE_DEMO или константа каркаса (core, chrome-data.ts); без них — демо (D33) */
+export function siteDemo(arg, root = SITE_DIR) {
+  const no = (v) => /^(?:false|0|no)$/i.test(String(v).trim());
+  if (arg !== undefined) return arg === true || !no(arg);
+  if (process.env.SITE_DEMO?.trim()) return !no(process.env.SITE_DEMO);
+  const f = join(root, 'src/components/layout/chrome-data.ts');
+  const m = existsSync(f) ? /export const SITE_DEMO\s*=\s*(true|false)/.exec(readFileSync(f, 'utf8')) : null;
+  return m ? m[1] === 'true' : true;
+}
+
+/** Реальный контекст: published(), lifecycle, landings, templates.json, данные data — из рабочей копии o.root */
 export async function loadContext(o = {}) {
-  const has = (rel) => existsSync(join(SITE_DIR, rel));
-  const dirHas = (rel, re) => has(rel) && readdirSync(join(SITE_DIR, rel)).some((f) => re.test(f));
-  const json = (rel) => JSON.parse(readFileSync(join(SITE_DIR, rel), 'utf8'));
-  const { published } = await import('../src/lib/published.ts');
+  const root = o.root ?? SITE_DIR;
+  const has = (rel) => existsSync(join(root, rel));
+  const dirHas = (rel, re) => has(rel) && readdirSync(join(root, rel)).some((f) => re.test(f));
+  const json = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
+  const { published } = await importFrom(root, 'src/lib/published.ts');
   const pubs = new Map(published().map((p) => [p.path, p]));
-  const own = o.zone ? (loadZones()[o.zone]?.templates ?? []) : [];
-  const epochLock = has('seo/epoch.lock')
-    ? /\d{4}-\d{2}-\d{2}/.exec(readFileSync(join(SITE_DIR, 'seo/epoch.lock'), 'utf8'))?.[0]
-    : undefined;
-  const data = o.data === false ? null : await loadData();
-  const templates = loadTemplates();
-  const delivered = deliveredFn(templates, own);
+  const zones = loadZones(json('scripts/zones.json'));
+  const epochLock = has('seo/epoch.lock') ? /\d{4}-\d{2}-\d{2}/.exec(readFileSync(join(root, 'seo/epoch.lock'), 'utf8'))?.[0] : undefined;
+  const data = o.data === false ? null : await loadData(root);
+  const templates = loadTemplates(json('src/data/templates.json'));
+  const own = o.zone ? (zones[o.zone]?.templates ?? []) : [];
+  const delivered = deliveredFn(templates, { zone: o.zone, zones, ownerOf: pageOwnerFn(zones) });
   return baseContext({
     ...o,
+    demo: o.demo ?? siteDemo(undefined, root),
     epoch: process.env.LEGEND_EPOCH?.trim() || epochLock || EPOCH_DEFAULT,
     pubs,
     lifecycle: json('seo/lifecycle.json'),
     landings: json('seo/landings.json').pages,
     delivered,
-    integrated:
-      templates.every((e) => delivered(e.t.replace(/q$/, ''))) &&
-      !templates.some((e) => e.pending && !own.includes(e.key) && !own.includes(e.t)),
+    integrated: templates.every((e) => !e.pending || own.includes(e.key) || own.includes(e.t)),
     ready: {
       robots: has('src/pages/robots.txt.ts'),
       sitemap: has('src/pages/sitemap.xml.ts'),
@@ -614,9 +803,9 @@ export async function loadContext(o = {}) {
 }
 
 /** Ожидания из данных data (§7.3 А2): сводки выдачи, состояние ЖК, комнаты, концовки фидов */
-export async function loadData() {
-  const idx = await import('../src/lib/catalog/indexes.ts');
-  const { getCatalog } = await import('../src/lib/catalog/load.ts');
+export async function loadData(root = SITE_DIR) {
+  const idx = await importFrom(root, 'src/lib/catalog/indexes.ts');
+  const { getCatalog } = await importFrom(root, 'src/lib/catalog/load.ts');
   const cat = getCatalog();
   const zhks = cat.projects.map((p) => idx.zhkView(p.id, cat)).filter((z) => z.saleState !== 'concept');
   const bySlug = new Map(zhks.map((z) => [z.slug, z]));
@@ -658,11 +847,10 @@ export async function loadData() {
       const set = idx.lotsOf({ projectId: z.id, facet: row.t === 'T05t' ? 'taunhausy' : row.facet }, cat);
       return { count: set.length, parentShare: parent.length ? set.length / parent.length : 0, zhks: 1, buildings: 0 };
     },
-    /** roomsLegal лота или планировки по пути страницы (published().ctx) */
+    /** numberOfRooms лота или планировки по пути страницы (published().ctx): roomsLegal, студия — STUDIO_ROOMS (D21) */
     roomsOf(pub) {
-      if (pub?.ctx?.lot) return idx.lotView(String(pub.ctx.lot), cat).roomsLegal;
-      if (pub?.ctx?.plan) return idx.planView(String(pub.ctx.plan), cat).roomsLegal;
-      return undefined;
+      const v = pub?.ctx?.lot ? idx.lotView(String(pub.ctx.lot), cat) : pub?.ctx?.plan ? idx.planView(String(pub.ctx.plan), cat) : null;
+      return v ? (v.studio ? STUDIO_ROOMS : v.roomsLegal) : undefined;
     },
     idx,
     cat,
@@ -774,6 +962,8 @@ const AD_META = [
   /(?<![\p{L}\d])платеж\p{L}*\s+(?:от\s+)?\d/iu,
 ];
 export const adMetaHit = (s) => AD_META.find((re) => re.test(low(s)))?.source ?? null;
+/** Номер ИНН/ОГРН(ИП) в тексте (D32): 10–15 цифр, в т. ч. нули демо; слово без номера — не нарушение */
+export const INN_RE = /(?<![\p{L}\d])(ИНН|ОГРНИП|ОГРН)(?![\p{L}\d])\D{0,12}?(\d[\d ]{8,18}\d)/u;
 const LD_SKIP = new Set(['@id', '@context', 'url', 'item', 'image', 'logo', 'contentUrl', 'layoutImage', 'sameAs', 'email', 'telephone']);
 /** Строковые значения JSON-LD (кроме ссылок и контактов): [key, value] */
 function ldStrings(nodes) {
@@ -790,10 +980,10 @@ export function botMetaWant(ix, mode) {
   return { bots: ix === 'n' ? 'noindex, follow' : undefined, robots: ix === 'i' ? 'max-image-preview:large' : undefined };
 }
 
-/** «от 11,8 млн ₽» / «19 452 300 ₽» → {mln} | {rub} */
+/** «от 11,8 млн ₽», «от 11,8 до 12,2 млн ₽», «11,8–12,2 млн ₽» (нижняя граница) / «19 452 300 ₽» → {mln} | {rub} */
 export function priceOfText(s) {
   const t = norm(s);
-  const mln = /(\d+(?:,\d+)?)\s*млн/u.exec(t);
+  const mln = /(\d+(?:,\d+)?)(?:\s*(?:–|—|-|до)\s*\d+(?:,\d+)?)?\s*млн/u.exec(t);
   if (mln) return { mln: Number(mln[1].replace(',', '.')) };
   const rub = /(\d[\d ]*\d|\d)\s*₽/u.exec(t);
   return rub ? { rub: Number(rub[1].replace(/ /g, '')) } : null;
@@ -828,15 +1018,17 @@ export function schemaIssues(p, ctx) {
   };
   const t = p.t;
   if (t === 'T29e') return out;
-  // страница
+  // страница: у лота (T08, T08t) узла страницы нет — Apartment/SingleFamilyResidence#lot (50 §50.9)
+  const lotPage = t === 'T08' || t === 'T08t';
   const page = ld.find((n) => n['@id'] === `${own}#webpage`) ?? ld.find((n) => typesOf(n).some((x) => PAGE_TYPES.includes(x)));
   const state = p.params.zhk ? ctx.data?.zhk(p.params.zhk)?.saleState : undefined;
   let pageType = COLLECTION_LIST.has(t) || COLLECTION_NOLIST.has(t) ? 'CollectionPage' : t === 'T13' ? 'ImageGallery' : 'WebPage';
   if (t === 'T03' && (state === 'sale' || state === 'built')) pageType = 'RealEstateListing';
   if (t === 'T27' && ['o-kompanii', 'o-proekte'].includes(p.params.s)) pageType = 'AboutPage';
   if (t === 'T27' && p.params.s === 'kontakty') pageType = 'ContactPage';
-  if (!page) out.push(`нет узла страницы (${pageType})`);
-  else {
+  if (!page) {
+    if (!lotPage) out.push(`нет узла страницы (${pageType})`);
+  } else {
     const ok = typesOf(page).includes(pageType) || (pageType === 'WebPage' && typesOf(page).some((x) => PAGE_TYPES.includes(x)));
     if (!ok && !(t === 'T07' && typesOf(page).includes('RealEstateListing')))
       out.push(`узел страницы ${typesOf(page).join(',')} ≠ ${pageType}`);
@@ -968,7 +1160,7 @@ export function schemaIssues(p, ctx) {
 /** Правила одной страницы */
 export function checkPage(p, ctx, r) {
   const u = p.path;
-  const pend = pendingOf(ctx, p.t);
+  const pend = pendingOf(ctx, p.t, u);
   const E = (rule, msg) => r.add(rule, u, msg, pend);
   const is404 = p.t === 'T29e';
   const own = ctx.site + u;
@@ -1081,23 +1273,35 @@ export function checkPage(p, ctx, r) {
   if (keys.has('taxID') && !(ctx.mode === 'prod' && !ctx.demo)) E('mode', 'taxID в JSON-LD (только prod без site.demo, D32)');
   for (const k of ['geo', 'sameAs', 'contactPoint']) if (keys.has(k) && ctx.mode !== 'prod') E('mode', `${k} в JSON-LD вне prod`);
   if (!['T28', 'T28d'].includes(p.t ?? '')) {
-    const txt = textOf(p.body, (n) => visibleSkip(n) || n.attrs.id === 'rekvizity');
-    if (/(?<![\p{L}\d])(?:ИНН|ОГРН)(?![\p{L}\d])/u.test(txt)) E('mode', 'ИНН/ОГРН в тексте вне #rekvizity и юр. документов (D32)');
+    // D32: видимые номера реквизитов (и нули «демо»); слово «ИНН» в подписи поля, ошибке формы, тексте — можно
+    const txt = textOf(p.body, (n) => visibleSkip(n) || n.attrs.id === 'rekvizity' || n.tag === 'form' || n.tag === 'label');
+    const hit = INN_RE.exec(txt);
+    if (hit) E('mode', `номер ${hit[1]} в тексте вне #rekvizity и юр. документов (D32): «${hit[0]}»`);
   }
-  // [ad-meta]
-  for (const [where, s] of [
+  // [ad-meta]: title, og:title, og:image:alt, H1 — без %, ₽/мес, ставки, взноса, срока (50 §50.8 п. 3); description и
+  // JSON-LD (FAQPage = видимому тексту) — AD_RE с белым списком 70 §70.8, как lint-ads
+  const strict = [
     ['title', p.title],
-    ['description', p.description ?? ''],
     ['og:title', ogt ?? ''],
-    ['og:description', p.meta('og:description') ?? ''],
     ['og:image:alt', p.meta('og:image:alt') ?? ''],
+    ['H1', p.h1],
+  ];
+  const wide = [
+    ['description', p.description ?? ''],
+    ['og:description', p.meta('og:description') ?? ''],
     ...ldStrings(p.ld).map(([k, v]) => [`JSON-LD ${k}`, v]),
-  ]) {
+  ];
+  for (const [where, s] of strict) {
     const hit = adMetaHit(s);
     if (hit) E('ad-meta', `${where}: условия кредита /${hit}/ — «${norm(s).slice(0, 80)}»`);
-    if ((p.t === 'T19' || p.t === 'T20') && !where.startsWith('JSON') && where !== 'og:image:alt' && /\d/.test(s))
-      E('ad-meta', `${where}: цифры в мете акций (§6.5) — «${norm(s).slice(0, 80)}»`);
   }
+  for (const [where, s] of wide) {
+    const [hit] = adHits(s);
+    if (hit) E('ad-meta', `${where}: условия кредита «${hit.m}» (AD_RE) — «${norm(s).slice(0, 80)}»`);
+  }
+  if (p.t === 'T19' || p.t === 'T20')
+    for (const [where, s] of [...strict.filter(([w]) => w !== 'og:image:alt'), ...wide.filter(([w]) => !w.startsWith('JSON'))])
+      if (/\d/.test(s)) E('ad-meta', `${where}: цифры в мете акций (§6.5) — «${norm(s).slice(0, 80)}»`);
   // JSON-LD
   for (const e of p.ldErrors) E('jsonld', `не разбирается: ${e}`);
   const types = new Set();
@@ -1217,10 +1421,10 @@ export function imgUrls(p, site) {
 export function checkSite(site, ctx, r) {
   const { files, pages, byPath } = site;
   const fileSet = new Set(files);
-  const conf = hosting({ mode: ctx.mode === 'prod' ? 'prod' : ctx.mode, local: true });
+  const conf = ctx.hosting ?? hosting({ mode: ctx.mode === 'prod' ? 'prod' : ctx.mode, local: true }); // ctx.hosting — тесты
   const redirFrom = new Map(ctx.lifecycle.redirects.map((x) => [x.from, x]));
   const below = new Set(ctx.lifecycle.below.map((x) => x.path));
-  const pendPath = (path) => pendingOf(ctx, path === '/404.html' ? 'T29e' : (match(path)?.route.t ?? null));
+  const pendPath = (path) => pendingAt(ctx, path);
 
   // [route-contract]: страницы и файлы dist ⊆ ROUTES/FILES, страницы ⊆ published(), published() ⊆ dist
   for (const p of pages) {
@@ -1239,23 +1443,25 @@ export function checkSite(site, ctx, r) {
     else if (rule.f.modes && !rule.f.modes.includes(ctx.mode)) r.add('mode', path, `файл только для ${rule.f.modes.join('/')}`);
   }
   if (ctx.pubs) {
+    // pending — по странице (D112): сданные страницы без dist — ошибки, несданные — предупреждение на шаблон
     const missing = new Map();
-    for (const [path, pub] of ctx.pubs) if (!byPath.has(path)) missing.set(pub.t, [...(missing.get(pub.t) ?? []), path]);
-    for (const [t, list] of missing) {
-      const pend = pendingOf(ctx, t);
-      if (pend)
-        r.add(
-          'route-contract',
-          t,
-          `${list.length} из published() нет в dist (${list.slice(0, 2).join(' ')}${list.length > 2 ? ' …' : ''})`,
-          pend,
-        );
-      else for (const path of list) r.add('route-contract', path, 'в published(), нет в dist');
+    for (const [path, pub] of ctx.pubs) {
+      if (byPath.has(path)) continue;
+      const pend = pendingOf(ctx, pub.t, path);
+      if (!pend) r.add('route-contract', path, 'в published(), нет в dist');
+      else missing.set(pub.t, [...(missing.get(pub.t) ?? []), path]);
     }
+    for (const [t, list] of missing)
+      r.add(
+        'route-contract',
+        t,
+        `${list.length} из published() нет в dist (${list.slice(0, 2).join(' ')}${list.length > 2 ? ' …' : ''})`,
+        `шаблон ${t} не сдан`,
+      );
     // меню, футер, #menu — только published()
     for (const p of pages)
       for (const a of p.anchors) {
-        if (!['header', 'nav', 'footer', 'menu'].includes(a.area)) continue;
+        if (!['header', 'nav', 'footer', 'menu', 'bar'].includes(a.area)) continue;
         const ip = internalPath(a.href, p.path, ctx.site);
         if (!ip || /\.[a-z0-9]+$/i.test(ip) || ctx.pubs.has(ip)) continue;
         r.add('route-contract', p.path, `ссылка ${a.area} на неопубликованное ${ip}`, pendPath(p.path));
@@ -1390,7 +1596,7 @@ export function checkSite(site, ctx, r) {
     }
     for (const [k, list] of by)
       if (list.length > 1) {
-        const pend = list.map((p) => pendingOf(ctx, p.t)).find(Boolean) ?? null;
+        const pend = list.map((p) => pendingOf(ctx, p.t, p.path)).find(Boolean) ?? null;
         r.add(
           'dup',
           list
@@ -1498,11 +1704,11 @@ export function checkLlms(txt, site, ctx, r) {
     if (!m[1].startsWith(`${ctx.site}/`) || !path) r.add('llms', at, `ссылка не на ${ctx.site}: ${m[1]}`);
     else if (ctx.pubs && (!ctx.pubs.has(path) || ctx.pubs.get(path).ix !== 'i'))
       r.add('llms', at, `ссылка на неопубликованное или не i: ${path}`);
-    else if (!site.byPath.has(path)) r.add('llms', at, `ссылка на ${path}: нет в dist`, pendingOf(ctx, match(path)?.route.t ?? null));
+    else if (!site.byPath.has(path)) r.add('llms', at, `ссылка на ${path}: нет в dist`, pendingAt(ctx, path));
   }
   for (const line of txt.split('\n')) {
-    const hit = adMetaHit(line);
-    if (hit) r.add('ad-meta', at, `условия кредита /${hit}/: «${line.slice(0, 80)}»`);
+    const [hit] = adHits(line);
+    if (hit) r.add('ad-meta', at, `условия кредита «${hit.m}» (AD_RE): «${line.slice(0, 80)}»`);
   }
   if (ctx.data) {
     const zhkLines = txt.split('\n').filter((l) => /^- \[ЖК «/.test(l));
@@ -1549,7 +1755,7 @@ export function checkSitemap(site, ctx, r) {
     if (seen.has(path)) r.add('sitemap', path, 'повтор в sitemap');
     seen.add(path);
     if (xkid(u, 'changefreq') || xkid(u, 'priority')) r.add('sitemap', path, 'changefreq/priority запрещены');
-    const pend = pendingOf(ctx, match(path)?.route.t ?? null);
+    const pend = pendingAt(ctx, path);
     if (want && !want.has(path)) r.add('sitemap', path, 'в sitemap, но не i из published() (лот, n, T21p, below или 301)');
     const p = byPath.get(path);
     if (!p) r.add('sitemap', path, 'в sitemap, нет в dist', pend);
@@ -1584,8 +1790,7 @@ export function checkSitemap(site, ctx, r) {
   }
   if (want)
     for (const path of want)
-      if (!seen.has(path))
-        r.add('sitemap', path, 'i из published() нет в sitemap', byPath.has(path) ? null : pendingOf(ctx, ctx.pubs?.get(path)?.t));
+      if (!seen.has(path)) r.add('sitemap', path, 'i из published() нет в sitemap', byPath.has(path) ? null : pendingAt(ctx, path));
 }
 
 /** Гейт целиком: ctx.dist — сборка */
@@ -1611,14 +1816,21 @@ export function cliArgs(argv) {
   }
   return out;
 }
-/** Общие опции гейтов из флагов и env */
+/**
+ * Общие опции гейтов из флагов и env. --root — site/ рабочей копии, чья сборка проверяется: published(), каталог,
+ * templates.json, zones.json, манифест берутся оттуда (иначе — своя копия); --demo true|false — site.demo (иначе SITE_DEMO
+ * или константа каркаса core)
+ */
 export function gateOptions(args) {
   const dist = resolve(SITE_DIR, String(args.dist ?? process.env.OUT_DIR ?? 'dist-audit'));
   const mode = String(args.mode ?? process.env.INDEXING_MODE ?? 'open');
   if (!['open', 'closed', 'prod'].includes(mode)) throw new Error(`--mode ${mode}`);
+  const root = args.root ? resolve(String(args.root)) : SITE_DIR;
   return {
     dist,
     mode,
+    root,
+    demo: siteDemo(args.demo, root),
     site: String(args.site ?? process.env.PUBLIC_SITE_URL ?? 'https://localhost'),
     zone: args.zone ? String(args.zone) : undefined,
     only: args.only
@@ -1644,11 +1856,15 @@ export const distMissing = (name, dist) => {
   return true;
 };
 
-if (import.meta.main) {
+/** CLI: без top-level await — иначе динамический import() модулей гейтов (pdf-check, lint-content) ждёт сам себя */
+async function main() {
   const args = cliArgs(process.argv.slice(2));
   const o = gateOptions(args);
-  if (distMissing('seo-assert', o.dist)) process.exit(1);
+  onlyGuard('seo-assert', o.only, CODES);
+  if (distMissing('seo-assert', o.dist)) return 1;
   const ctx = await loadContext(o);
   const res = run(ctx, o.only);
-  process.exit(finish('seo-assert', res, args, `${res.pages} страниц, ${o.mode}`));
+  return finish('seo-assert', res, args, `${res.pages} страниц, ${o.mode}`);
 }
+
+if (import.meta.main) main().then((code) => process.exit(code));

@@ -113,3 +113,41 @@ describe('uniqueness', () => {
     expect(phraseCount('Квартиры в ЖК «А». Квартиры в ЖК «А»!', 'квартиры в жк а')).toBe(2);
   });
 });
+
+describe('uniqueness: ревью r1', () => {
+  it('[words]: H1 в <header> статьи и концовка в <footer> статьи — текст; шапка и футер сайта — нет', () => {
+    const p = parsePage(
+      '<body><header class="site-header"><p>шапка сайта</p></header><main><article><header><h1>Заголовок статьи</h1></header><p>текст</p><footer><p>концовка новости</p></footer></article></main><footer class="ftr"><p>футер</p></footer></body>',
+      '/novosti/x/',
+    );
+    expect(mainText(p)).toBe('Заголовок статьи текст концовка новости');
+  });
+  it('[text] T07: блоки ЖК (≥ 75 % страниц своего ЖК) и оговорки — шаблон подгруппы, не копия', () => {
+    const plan = (zhk: string, slug: string, seed: number, block: string, legal = '') =>
+      page({
+        path: `/zhk/${zhk}/planirovki/${slug}/`,
+        title: `Планировка ${slug} в ЖК «${zhk}» · демо`,
+        h1: `Планировка ${slug} ${zhk}`,
+        main: `<p>${prose(140, seed)}</p><section>${block}</section>${legal}`,
+      });
+    const add = (dz: boolean) => (f: Files) => {
+      ['3e-64m', '3e-82m', '4e-108m', '4e-126m'].forEach((s, i) => {
+        const legal = dz ? `<p class="disclaimer" data-disclaimer="zhk" data-queues="vl-1">${prose(60, 77)}</p>` : '';
+        f[`zhk/vysokiy-lug/planirovki/${s}/index.html`] = plan('vysokiy-lug', s, 30 + i, prose(120, 99), legal);
+        f[`zhk/tihiy-zaton/planirovki/${s}/index.html`] = plan('tihiy-zaton', s, 40 + i, prose(120, 98));
+      });
+    };
+    const r = gate(add(true));
+    expect(r.errors.filter((e) => e.startsWith('[text]'))).toEqual([]);
+    expect(r.warnings.filter((e) => e.startsWith('[text]'))).toEqual([]);
+    // копия текста внутри ЖК по-прежнему видна
+    const copy = gate((f) => {
+      add(false)(f);
+      f['zhk/vysokiy-lug/planirovki/3e-82m/index.html'] = plan('vysokiy-lug', '3e-82m', 30, prose(120, 99));
+    });
+    expect(copy.errors.filter((e) => e.startsWith('[text]'))).toEqual([
+      '[text] /zhk/vysokiy-lug/planirovki/3e-64m/: планировки: уникальность против /zhk/vysokiy-lug/planirovki/3e-82m/ 0.02 < 0.4',
+      '[text] /zhk/vysokiy-lug/planirovki/3e-82m/: планировки: уникальность против /zhk/vysokiy-lug/planirovki/3e-64m/ 0.02 < 0.4',
+    ]);
+  });
+});

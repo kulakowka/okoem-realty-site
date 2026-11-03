@@ -2,10 +2,10 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { writeSite } from '../seo/fixtures/mini-site.mjs';
+import { png, writeSite } from '../seo/fixtures/mini-site.mjs';
 import { feedFiles } from '../seo/fixtures/feeds-sample.mjs';
 import { SITE_DIR, baseContext, loadData } from './seo-assert.mjs';
-import { categoryOf, feedExpect, run, sampleParams } from './feeds-assert.mjs';
+import { buildingStateOf, categoryOf, descStats, feedExpect, quarterEnd, run, sampleParams } from './feeds-assert.mjs';
 
 type Files = Record<string, string | Buffer>;
 type Exp = ReturnType<typeof feedExpect>;
@@ -191,5 +191,280 @@ describe('feeds-assert: YML', () => {
       edit(f, YML, `<picture>https://localhost${plans[1].png}</picture>`, `<picture>https://localhost${plans[0].png}</picture>`),
     );
     expect(r.errors).toContain(`[yml] /feeds/yml-realty.xml#${plans[1].id}: повтор в сете sl: https://localhost${plans[0].png}`);
+  });
+});
+
+describe('feeds-assert: значения = данные (мутанты ревью r1)', () => {
+  const apt = () => exp.lots.find((x) => x.kind === 'apartment' && x.living != null) as Exp['lots'][number];
+  /** Правка внутри оффера YRL лота */
+  const inOffer = (f: Files, id: string, from: string, to: string) =>
+    edit(f, YRL, new RegExp(`(<offer internal-id="${id}">[\\s\\S]*?)${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), `$1${to}`);
+  const at = (id: string) => `/feeds/yrl-realty.xml#${id}`;
+  it('[price-sync] YRL: area, floor, living-space, building-name, built-year', () => {
+    const l = apt();
+    expect(gate((f) => inOffer(f, l.id, `<area><value>${l.area}</value>`, `<area><value>${l.area + 1}</value>`)).errors).toEqual([
+      `[price-sync] ${at(l.id)}: area ${l.area + 1} ≠ ${l.area}`,
+    ]);
+    expect(gate((f) => inOffer(f, l.id, `<floor>${l.floor}</floor>`, `<floor>${l.floor + 1}</floor>`)).errors).toEqual([
+      `[yrl] ${at(l.id)}: floor ${l.floor + 1} ≠ ${l.floor}`,
+    ]);
+    expect(
+      gate((f) => inOffer(f, l.id, `<living-space><value>${l.living}</value>`, `<living-space><value>${l.area + 5}</value>`)).errors,
+    ).toEqual([
+      `[yrl] ${at(l.id)}: living-space ${l.area + 5} > area ${l.area}`,
+      `[price-sync] ${at(l.id)}: living-space ${l.area + 5} ≠ ${l.living}`,
+    ]);
+    expect(gate((f) => inOffer(f, l.id, `<building-name>`, `<building-name>Другой `)).errors).toEqual([
+      `[yrl] ${at(l.id)}: building-name «Другой ${l.zhkName}» ≠ ЖК «${l.zhkName}»`,
+    ]);
+    const built = exp.lots.find((x) => x.buildingState === 'hand-over') as Exp['lots'][number];
+    expect(
+      gate((f) => inOffer(f, built.id, `<built-year>${built.builtYear}</built-year>`, '<built-year>2030</built-year>')).errors,
+    ).toEqual([`[price-sync] ${at(built.id)}: built-year 2030 ≠ ${built.builtYear} (год РВЭ)`]);
+  });
+  it('[yrl] даты: last-update-date ≤ generation-date, creation-date ≤ last-update-date; телефон +7', () => {
+    const l = apt();
+    expect(
+      gate((f) => inOffer(f, l.id, '<last-update-date>', '<last-update-date>2026-11-02T10:00:00+03:00</last-update-date><x>')).errors,
+    ).toContain(`[yrl] ${at(l.id)}: last-update-date 2026-11-02T10:00:00+03:00 позже generation-date 2026-11-01T00:05:00+03:00`);
+    expect(gate((f) => inOffer(f, l.id, '<phone>+74950000000</phone>', '<phone>84950000000</phone>')).errors).toEqual([
+      `[yrl] ${at(l.id)}: sales-agent/phone «84950000000» — не +7 и 10 цифр`,
+    ]);
+  });
+  it('[yrl] картинки: JPEG 2–4, PNG плана ≥ 1200 px; [feed-desc] ≤ 1 000 знаков и без U+00A0', () => {
+    const l = apt();
+    expect(gate((f) => inOffer(f, l.id, `<image>https://localhost/_astro/${l.zhk}-2.jpg</image>`, '')).errors).toEqual([
+      `[yrl] ${at(l.id)}: JPEG ЖК 1 (2–4)`,
+    ]);
+    expect(gate((f) => (f[l.png.slice(1)] = png(800, 600))).errors.filter((e) => e.startsWith(`[yrl] ${at(l.id)}`))).toEqual([
+      `[yrl] ${at(l.id)}: PNG плана 800 px < 1200`,
+    ]);
+    expect(gate((f) => inOffer(f, l.id, '<description>Квартира в ЖК.', `<description>${'Ж'.repeat(1000)}`)).errors).toEqual([
+      expect.stringMatching(new RegExp(`^\\[feed-desc\\] ${at(l.id).replace(/[./#]/g, '\\$&')}: описание \\d+ > 1000$`)),
+    ]);
+    expect(gate((f) => inOffer(f, l.id, '<description>Квартира в ЖК.', '<description>Квартира в ЖК.')).errors).toEqual([
+      `[feed-desc] ${at(l.id)}: U+00A0/U+2011 в описании (tpMeta, 50 §50.7)`,
+    ]);
+  });
+  it('[xml] U+000B в описании — запрещённый символ XML 1.0', () => {
+    const l = apt();
+    expect(gate((f) => inOffer(f, l.id, '<description>Квартира в ЖК.', '<description>Квартира\u000b в ЖК.')).errors).toEqual([
+      expect.stringMatching(/^\[xml\] \/feeds\/yrl-realty\.xml: строка \d+: запрещённый в XML 1\.0 символ U\+000B$/),
+    ]);
+  });
+  it('[price-sync] YML: Класс, Отделка, Число этажей, Адрес — по данным; описание: «N в продаже» и «от X» — lotStats()', () => {
+    const row = exp.yml.find((x) => x.id === 'zhk-tz') as Exp['yml'][number];
+    const z = { ...row, params: row.params ?? {}, address: row.address ?? [] };
+    const inZhk = (f: Files, from: string, to: string) => edit(f, YML, new RegExp(`(<offer id="zhk-tz">[\\s\\S]*?)${from}`), `$1${to}`);
+    const Z = '/feeds/yml-realty.xml#zhk-tz';
+    expect(
+      gate((f) => inZhk(f, `<param name="Класс жилья">${z.params['Класс жилья']}</param>`, '<param name="Класс жилья">Премиум</param>'))
+        .errors,
+    ).toEqual([`[price-sync] ${Z}: param «Класс жилья» = «Премиум» ≠ по данным «${z.params['Класс жилья']}»`]);
+    expect(
+      gate((f) => inZhk(f, `<param name="Отделка">${z.params.Отделка}</param>`, '<param name="Отделка">Чистовая</param>')).errors,
+    ).toEqual([`[price-sync] ${Z}: param «Отделка» = «Чистовая» ≠ по данным «${z.params.Отделка}»`]);
+    expect(
+      gate((f) => inZhk(f, `<param name="Число этажей">${z.params['Число этажей']}</param>`, '<param name="Число этажей">3</param>'))
+        .errors,
+    ).toEqual([`[price-sync] ${Z}: param «Число этажей» = «3» ≠ по данным «${z.params['Число этажей']}»`]);
+    expect(gate((f) => inZhk(f, '<param name="Адрес">[^<]*</param>', '<param name="Адрес">Москва</param>')).errors).toEqual([
+      `[price-sync] ${Z}: param «Адрес» без «${z.address.join('», «')}» (адрес ЖК по данным)`,
+    ]);
+    expect(gate((f) => inZhk(f, `Факты: ${z.count} в продаже`, `Факты: ${z.count + 64} в продаже`)).errors).toEqual([
+      `[count-sync] ${Z}: описание: ${z.count + 64} в продаже ≠ ${z.count} (lotStats)`,
+    ]);
+    expect(gate((f) => inZhk(f, 'в продаже от [\\d,]+ млн ₽', 'в продаже от 9,9 млн ₽')).errors).toEqual([
+      `[price-sync] ${Z}: описание: «от …» ≠ минимум ${z.price} (lotStats)`,
+    ]);
+  });
+  it('buildingStateOf (50 §50.10), quarterEnd, descStats', () => {
+    expect(buildingStateOf('commissioned', '2027-Q4', '2026-11-01')).toBe('hand-over');
+    expect(buildingStateOf('constructed', '2026-Q2', '2026-11-01')).toBe('hand-over');
+    expect(buildingStateOf('constructed', '2027-Q2', '2026-11-01')).toBe('built');
+    expect(buildingStateOf('unfinished', '2026-Q3', '2026-11-01')).toBe('hand-over');
+    expect(buildingStateOf('unfinished', '2026-Q4', '2026-11-01')).toBe('unfinished');
+    expect(quarterEnd('2027-Q2')).toBe('2027-06-30');
+    expect(descStats('ЖК у воды. 11 квартир и 2 таунхауса в продаже от 15,8 млн ₽ на 1 ноября')).toEqual({
+      count: 13,
+      price: { mln: 15.8 },
+    });
+    expect(descStats('2-комнатная, 64 м² в ЖК: 1 в продаже, этажи 2, от 21 491 200 ₽')).toEqual({ count: 1, price: { rub: 21491200 } });
+    expect(descStats('Без счётчика')).toBeNull();
+  });
+});
+
+// Мутационный прогон: подправила YRL и YML — по случаю на каждое, текст сообщения точно.
+describe('feeds-assert: подправила YRL', () => {
+  const apt = () => exp.lots.find((x) => x.kind === 'apartment' && !x.studio && x.buildingState === 'unfinished') as Exp['lots'][number];
+  const th = () => exp.lots.find((x) => x.kind === 'townhouse') as Exp['lots'][number];
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const inOffer = (f: Files, id: string, from: string, to: string) =>
+    edit(f, YRL, new RegExp(`(<offer internal-id="${id}">[\\s\\S]*?)${esc(from)}`), `$1${to}`);
+  const at = (id: string) => `/feeds/yrl-realty.xml#${id}`;
+  type Lot = Exp['lots'][number];
+  it.each<[string, (l: Lot) => [string, string], string | RegExp | ((l: Lot) => string | RegExp)]>([
+    ['type', () => ['<type>продажа</type>', '<type>аренда</type>'], 'type ≠ «продажа»'],
+    [
+      'property-type',
+      () => ['<property-type>жилая</property-type>', '<property-type>коммерческая</property-type>'],
+      'property-type ≠ «жилая»',
+    ],
+    ['category', () => ['<category>квартира</category>', '<category>дом</category>'], 'category «дом» ∉ квартира, таунхаус'],
+    [
+      'deal-status',
+      (l: Lot) => [`<deal-status>${l.dealStatus}</deal-status>`, '<deal-status>переуступка</deal-status>'],
+      'deal-status «переуступка»',
+    ],
+    [
+      'building-state словарь',
+      () => ['<building-state>unfinished</building-state>', '<building-state>soon</building-state>'],
+      'building-state «soon»',
+    ],
+    ['строящийся без ready-quarter', () => [/<ready-quarter>\d<\/ready-quarter>/.source, ''], 'строящийся без built-year/ready-quarter'],
+    ['валюта', () => ['<currency>RUB</currency>', '<currency>USD</currency>'], 'price/currency ∉ RUB, RUR'],
+    ['единица площади', () => ['<unit>кв. м</unit></area>', '<unit>м²</unit></area>'], 'area/unit ≠ «кв. м»'],
+    ['new-flat', () => ['<new-flat>да</new-flat>', '<new-flat>нет</new-flat>'], 'new-flat ≠ «да»'],
+    ['нет floor', (l: Lot) => [`<floor>${l.floor}</floor>`, ''], 'нет <floor>'],
+    ['нет rooms', (l: Lot) => [`<rooms>${l.roomsLegal}</rooms>`, ''], 'нет rooms или studio'],
+    ['дата не ISO', () => ['T10:00:00+03:00</creation-date>', 'T10:00:00Z</creation-date>'], 'creation-date не ISO с +03:00'],
+    [
+      'creation-date не 10:00',
+      () => ['T10:00:00+03:00</creation-date>', 'T11:00:00+03:00</creation-date>'],
+      'creation-date не T10:00:00+03:00 (D93)',
+    ],
+    [
+      'план не /plans/',
+      (l: Lot) => [`<image tag="plan">https://localhost${l.png}`, '<image tag="plan">https://localhost/_astro/plan.png'],
+      'план не /plans/{zhk}-{plan}{-m}.png: /_astro/plan.png',
+    ],
+    ['картинка ЖК не JPEG', (l: Lot) => [`/_astro/${l.zhk}-1.jpg`, `/_astro/${l.zhk}-1.webp`], (l) => `не JPEG: /_astro/${l.zhk}-1.webp`],
+    [
+      'url ≠ данным',
+      (l: Lot) => [
+        `<url>https://localhost${l.url}</url>`,
+        `<url>https://localhost${exp.lots.find((x) => x.id !== l.id && x.kind === l.kind)!.url}</url>`,
+      ],
+      (l) => new RegExp(`^url https://localhost/zhk/.+ ≠ https://localhost${esc(l.url)}$`),
+    ],
+    [
+      'building-state ≠ данным',
+      () => ['<building-state>unfinished</building-state>', '<building-state>built</building-state>'],
+      'building-state built ≠ unfinished',
+    ],
+    [
+      'kitchen-space ≠ данным',
+      (l: Lot) => [`<kitchen-space><value>${l.kitchen}</value>`, '<kitchen-space><value>99</value>'],
+      (l) => `kitchen-space 99 ≠ ${l.kitchen}`,
+    ],
+    [
+      'ceiling-height ≠ данным',
+      (l: Lot) => [`<ceiling-height>${l.ceiling}</ceiling-height>`, '<ceiling-height>30</ceiling-height>'],
+      (l) => `ceiling-height 30 ≠ ${l.ceiling}`,
+    ],
+    [
+      'last-update-date ≠ updatedAt',
+      (l: Lot) => [`<last-update-date>${l.updatedAt.slice(0, 10)}`, '<last-update-date>2020-01-01'],
+      (l) => `last-update-date ≠ updatedAt ${l.updatedAt} (D93)`,
+    ],
+    [
+      'yandex-building-id',
+      () => ['<yandex-building-id>0</yandex-building-id>', '<yandex-building-id>1</yandex-building-id>'],
+      'yandex-building-id ≠ Project.feed',
+    ],
+    [
+      'yandex-house-id',
+      () => ['<yandex-house-id>0</yandex-house-id>', '<yandex-house-id>1</yandex-house-id>'],
+      'yandex-house-id ≠ Building.feed',
+    ],
+  ])('[yrl] %s', (_, pair, m) => {
+    const l = apt();
+    const msg = typeof m === 'function' ? m(l) : m;
+    const [from, to] = pair(l);
+    const errs = gate((f) =>
+      from.startsWith('<ready')
+        ? edit(f, YRL, new RegExp(`(<offer internal-id="${l.id}">[\\s\\S]*?)${from}`), `$1${to}`)
+        : inOffer(f, l.id, from, to),
+    ).errors.filter((e) => e.startsWith(`[`) && e.includes(`${at(l.id)}:`));
+    expect(
+      errs.some((e) => (typeof msg === 'string' ? e.endsWith(`${at(l.id)}: ${msg}`) : msg.test(e.slice(e.indexOf(': ') + 2)))),
+      errs.join('\n'),
+    ).toBe(true);
+  });
+  it('[yrl] ТХ без lot-area; creation-date позже эпохи и позже last-update-date; раньше старта продаж', () => {
+    const t = th();
+    expect(gate((f) => inOffer(f, t.id, '<unit>сотка</unit>', '<unit>га</unit>')).errors).toContain(
+      `[yrl] ${at(t.id)}: ТХ без lot-area в сотках`,
+    );
+    const l = apt();
+    const late = gate((f) =>
+      edit(
+        f,
+        YRL,
+        new RegExp(`(<offer internal-id="${l.id}">[\\s\\S]*?)<creation-date>[^<]*</creation-date>`),
+        '$1<creation-date>2026-12-01T10:00:00+03:00</creation-date>',
+      ),
+    ).errors;
+    expect(late).toContain(`[yrl] ${at(l.id)}: creation-date позже эпохи`);
+    expect(late).toContain(`[yrl] ${at(l.id)}: creation-date позже last-update-date`);
+    const early = exp.lots.find((x) => x.salesStart) as Exp['lots'][number];
+    expect(
+      gate((f) =>
+        edit(
+          f,
+          YRL,
+          new RegExp(`(<offer internal-id="${early.id}">[\\s\\S]*?)<creation-date>[^<]*</creation-date>`),
+          '$1<creation-date>2000-01-01T10:00:00+03:00</creation-date>',
+        ),
+      ).errors,
+    ).toContain(`[yrl] ${at(early.id)}: creation-date раньше старта продаж ${early.salesStart}`);
+  });
+  it('[yrl] internal-id: нет, повтор; оффер не из свободных; generation-date', () => {
+    const [a, b] = exp.lots;
+    expect(gate((f) => edit(f, YRL, `<offer internal-id="${b!.id}">`, `<offer internal-id="${a!.id}">`)).errors).toContain(
+      `[yrl] ${at(a!.id)}: повтор internal-id`,
+    );
+    expect(
+      gate((f) => edit(f, YRL, `<offer internal-id="${a!.id}">`, '<offer>')).errors.some((e) =>
+        /^\[yrl\] \/feeds\/yrl-realty\.xml#строка \d+: нет internal-id$/.test(e),
+      ),
+    ).toBe(true);
+    expect(gate((f) => edit(f, YRL, `<offer internal-id="${a!.id}">`, '<offer internal-id="x-1">')).errors).toContain(
+      `[count-sync] ${at('x-1')}: оффер не свободный лот sale/built`,
+    );
+    expect(
+      gate((f) => edit(f, YRL, '<generation-date>2026-11-01T00:05:00+03:00', '<generation-date>2026-11-02T00:05:00+03:00')).errors,
+    ).toContain('[xml] /feeds/yrl-realty.xml: generation-date 2026-11-02T00:05:00+03:00 ≠ 2026-11-01T00:05:00+03:00');
+  });
+  it('[yrl] обязательные поля, url страницы нет в dist, условия кредита в описании', () => {
+    const l = apt();
+    expect(gate((f) => inOffer(f, l.id, '<country>Россия</country>', '<country></country>')).errors).toContain(
+      `[yrl] ${at(l.id)}: нет <location/country>`,
+    );
+    expect(gate((f) => delete f[`${l.url.slice(1)}index.html`]).errors).toContain(`[feed-url] ${at(l.id)}: страницы ${l.url} нет в dist`);
+    expect(gate((f) => inOffer(f, l.id, '<description>Квартира в ЖК.', '<description>Ипотека от 6 % годовых.')).errors).toContain(
+      `[feed-desc] ${at(l.id)}: условия кредита /\\d\\s?%/ в описании`,
+    );
+  });
+});
+
+describe('feeds-assert: подправила YML', () => {
+  it('корень, дата, shop/url, категории, сет zhk', () => {
+    const Y = '/feeds/yml-realty.xml';
+    expect(gate((f) => edit(f, YML, /<yml_catalog date="[^"]*">/, '<yml_catalog date="2026-11-02T00:05:00+03:00">')).errors).toContain(
+      `[xml] ${Y}: yml_catalog date 2026-11-02T00:05:00+03:00 ≠ 2026-11-01T00:05:00+03:00`,
+    );
+    expect(
+      gate((f) => edit(f, YML, '<url>https://localhost/</url><categories>', '<url>https://localhost/x/</url><categories>')).errors,
+    ).toContain(`[yml] ${Y}: shop/url ≠ https://localhost/`);
+    expect(gate((f) => edit(f, YML, '<category id="11" parentId="1">', '<category id="11">')).errors).toContain(
+      `[yml] ${Y}: категория 11 без parentId="1"`,
+    );
+    expect(gate((f) => edit(f, YML, ' id="zhk"><name>', ' id="all"><name>')).errors).toContain(`[yml] ${Y}: нет сета zhk`);
+    const root = (f: Files) => {
+      edit(f, YML, '<yml_catalog date=', '<catalog date=');
+      edit(f, YML, '</yml_catalog>', '</catalog>');
+    };
+    expect(gate(root).errors).toContain(`[xml] ${Y}: корень ≠ <yml_catalog>`);
   });
 });

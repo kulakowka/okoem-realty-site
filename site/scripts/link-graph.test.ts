@@ -161,3 +161,63 @@ describe('link-graph', () => {
     void SITE;
   });
 });
+
+describe('link-graph: pending по странице (D112, ревью r1 P0)', () => {
+  it('ссылка каркаса на несданную чужую страницу общего шаблона — предупреждение, на сданную — ошибка', () => {
+    // T27 делят зоны: /kontakty/ — convert (сдан), /faq/ — content (не сдан); прогон --zone convert
+    const delivered = (t: string | null, path?: string) => !(t === 'T27' && path === '/faq/');
+    const r = gate(
+      (f) => (f[ZHK] = String(f[ZHK]).replace('</footer>', '<a href="/faq/">Вопросы</a><a href="/kontakty/">Контакты</a></footer>')),
+      { delivered },
+    );
+    expect(r.errors).toEqual(['[href] /zhk/: цель нет в dist (404): /kontakty/']);
+    expect(r.warnings).toEqual(['[href] /zhk/: цель нет в dist (404): /faq/ (шаблон T27 не сдан)']);
+  });
+  it('[karta] нет ссылки на несданную чужую страницу — предупреждение; на сданную — ошибка', () => {
+    const pubs = goodPubs().set('/karta-sayta/', pub('/karta-sayta/', 'T27')).set('/faq/', pub('/faq/', 'T27'));
+    const delivered = (_t: string | null, path?: string) => path !== '/faq/';
+    const r = gate(
+      (f) => {
+        f['karta-sayta/index.html'] = page({
+          path: '/karta-sayta/',
+          title: 'Карта сайта · демо',
+          h1: 'Карта сайта',
+          main: '<ul><li><a href="/">Главная</a></li><li><a href="/zhk/">ЖК</a></li></ul>',
+        });
+        f['index.html'] = String(f['index.html']).replace('</footer>', '<a href="/karta-sayta/">Карта сайта</a></footer>');
+      },
+      { pubs, delivered },
+    );
+    expect(r.errors.filter((e) => e.startsWith('[karta]'))).toEqual(['[karta] /karta-sayta/: нет 1 i-страниц: /zhk/tihiy-zaton/']);
+    expect(r.warnings.filter((e) => e.startsWith('[karta]'))).toEqual([
+      '[karta] /karta-sayta/: нет 1 i-страниц: /faq/ (шаблон T27 не сдан)',
+    ]);
+  });
+  it('ссылки статьи в её <footer> — область main, не каркас: [menu-footer] видит пропуск в футере сайта', () => {
+    const r = gate(
+      (f) =>
+        (f[ZHK] = String(f[ZHK])
+          .replace('<a href="/zhk/tihiy-zaton/">ЖК «Тихий затон»</a></footer>', '</footer>')
+          .replace('</main>', '<article><p>Текст</p><footer><a href="/zhk/tihiy-zaton/">ЖК</a></footer></article></main>')
+          .replace('<dialog id="menu">', '<dialog id="menu"><a href="/zhk/tihiy-zaton/">ЖК «Тихий затон»</a>')),
+    );
+    expect(r.errors).toEqual(['[menu-footer] /zhk/: ссылки #menu нет в футере: /zhk/tihiy-zaton/']);
+  });
+});
+
+describe('link-graph: подправила каркаса', () => {
+  it('[must-link] в каркасе T16 > 6', () => {
+    const facets = ['studii', '1-komnatnye', '2-komnatnye', '3-komnatnye', '4-komnatnye', 's-terrasoy', 'gotovye'];
+    const pubs = goodPubs();
+    for (const x of facets) pubs.set(`/kvartiry/${x}/`, pub(`/kvartiry/${x}/`, 'T16'));
+    const links = facets.map((x) => `<a href="/kvartiry/${x}/">${x}</a>`).join('');
+    const r = gate(
+      (f) => {
+        for (const x of facets) f[`kvartiry/${x}/index.html`] = page({ path: `/kvartiry/${x}/`, title: x, h1: x });
+        f[ZHK] = String(f[ZHK]).replace('</footer>', `${links}</footer>`);
+      },
+      { pubs },
+    );
+    expect(r.errors.filter((e) => e.startsWith('[must-link] /zhk/:'))).toEqual(['[must-link] /zhk/: в каркасе T16: 7 > 6']);
+  });
+});
