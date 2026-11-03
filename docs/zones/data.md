@@ -3,6 +3,53 @@
 > Легенда, каталог, генератор, zod-контракт данных, загрузчик, индексы и проекции, цены, клиентский JSON, посадочные, фиды, токены юр. текстов.
 > Ядро — `docs/spec/SPEC.md` §2, §3 п. 3–4, §6.6, §7.2–7.3 А; модуль — `docs/spec/10-data.md`. Пути — от `site/`. Порт зоны — 4402.
 
+## Фаза 1 · этап 2 — PDF-образцы и входящие (03.11.2026)
+
+| Проверка | Итог |
+|---|---|
+| `make-pdf.mjs` | ✅ 29 PDF, 98 страниц (= `doc.pages` у каждого), 42–127 КБ (max `oy-declaration` 126,9 КБ ≤ 150), Σ 2,05 МБ; холодный прогон 3–5 с, из кеша ≈ 0,3 с без Chrome |
+| `vitest` data (`src/lib/catalog`, `pricing`, `scripts/catalog`, `scripts/docs`, `src/pages/feeds`) | ✅ 15 файлов, 176 тестов + 2 пропуска по условию (как в этапе 1); новые — `scripts/docs/sample.test.ts` (16), `make-pdf.test.ts` (5) |
+| `astro check` · `tsc --noEmit` · `prettier` | ✅ 0 · 0 · чисто |
+| Сборка зоны (`slot.sh … zone.sh build data`) | ✅ 29 PDF в `.builds/data/files/dokumenty/**`; `h2.mjs`: `application/pdf`, `X-Robots-Tag: noindex`, `max-age=86400` (FILES `/files/**`) |
+| Глазами | все 98 страниц листами (pdftoppm), крупно — декларация, РНС, ДДУ, ДКП, отчёт, РВЭ, акты, бронь; витрина `/dev/data/` раздел «Документы» на 360 и 1440 — без горизонтального скролла |
+| Lighthouse | — эталонов LH у data нет (`zones.json` → `templates: []`); PDF — не страницы |
+| `zone-guard data` | ✅ после коммита |
+
+### Сделано
+
+- **`scripts/docs/`** (10 §10.20, D63, 70 §70.15.4):
+  - `sample.ts` — один шаблон «Образец документа»: страница 1 — шапка (`issuer`, `title` с раскрытыми `{{q}}`, № и дата), таблица полей `docRows()` и основание документа; дальше разделы по `type` (ТЭП и корпуса, квартирография по `roomsLegal`, эскроу и гарантии D55 через `legalTokens()`, ход стройки `progressAt()` + `STAGE_TEXT`, договоры по очередям, условия брони из `company.sales`, бланки актов). Все числа — из каталога; страниц ровно `doc.pages`, иначе ошибка. `footerText()` — колонтитул 70 §70.15.4 обычным регистром, у документов компании без наш.дом.рф; `{url}` — страница документа (T14 или `/dokumenty/`), origin — `PUBLIC_SITE_URL` или `DOMAIN`.
+  - `html.ts` — A4, страница = секция фиксированной высоты: бегущая строка с вордмарком и «Образец · демо», колонтитул и «стр. N из M» на каждой, содержание на первой (≥ 3 стр.), акцент ЖК из `tokens.json`. Текст — SS4, метаданные — Onest 500/600: только **статические TTF** (вариативный woff2 Chrome встраивает Type 3 — поток на глиф, ×2,5 к размеру, 160 КБ на 3 страницы). Декор (`.top`, линейка, номер страницы) — `aria-hidden`, в структуру тегов не идёт.
+  - `pdf.ts` + `make-pdf.mjs` — Chrome `page.pdf()` (tagged → `Lang=ru`, `Title` = «{title} № {number} от {date} · Образец · демо»), проверка шрифтов и переполнения страниц до печати, страниц и ≤ 150 КБ после; кеш `.cache/pdf/<sha256(версия + HTML)>.pdf`; раскладка в `public/files/dokumenty/**` (лишние удаляются), манифест `src/.generated/documents.json` (`DocFiles`).
+  - `lexicon.ts` — AD_RE + белый список 70 §70.8 и правила 70 §70.9 дословно (предпроверка до гейтов qa-gates); 0 нарушений и по тексту образцов, и по `pdftotext`.
+- **Проекции** (`indexes.ts`, типы `DocRow`, `DocView`, `DocFiles`): `docRows(doc)` — таблица полей (одна для PDF и HTML-сводки T14, `brief` — 3–5 строк), `docView()`/`docViews()` — DocCard: `line`, `summary`, `size` («75 КБ», из манифеста; без prebuild — `null`), `docPage()`, `docFiles()`, `fileSize()`, `docCtx()`, `housesText()` («дома 1–3 и блоки Т1–Т3»), `queuesText()`, `andList()`, `notLater()` («не позднее II квартала 2027 года»), `landUse()` (ВРИ по этажности), `progressAt()`, `reportQuarter()`. `status.ts` — `STAGE_TEXT`.
+- **Витрина** `/dev/data/` — раздел «Документы-образцы — docView»: строка DocCard, размер и страницы, сводка.
+
+### Как запускать (этап 2)
+
+```bash
+export PATH=/opt/homebrew/opt/node@24/bin:$PATH
+cd site
+node scripts/docs/make-pdf.mjs [--force]                 # → public/files/dokumenty/** + src/.generated/documents.json
+npx vitest run scripts/docs                              # образцы, лексика, 29 PDF через poppler (нет poppler — пропуск)
+pdftoppm -r 80 -png public/files/dokumenty/tz/tz-declaration.pdf /tmp/decl   # глазами
+```
+
+### Заглушки и границы
+
+- Меток TODO в файлах data — 0. До шага в prebuild (просьба core) PDF попадают в сборку, только если `make-pdf.mjs` запущен вручную; `docView().size` без манифеста — `null`.
+- Обход `tp()` для «наш.дом.рф» — в `html.ts` (просьба core); `№` и единицы — узкий неразрывный пробел типографа, как на сайте.
+- В SS4 нет «³» — в бланке акта «куб. м»; тест `make-pdf.test.ts` ловит системный фолбэк шрифта (Times) в `pdffonts`.
+- Тегированный PDF — ≈ 25 % размера (структура таблиц); запас до 150 КБ у самой тяжёлой декларации — 23 КБ.
+
+### Просьбы (в `.builds/inbox/`)
+
+core — `make-pdf.mjs` в `prebuild`, `scripts/docs` в `test:data`, `tp()` режет «наш.дом.рф»; complex — `docView()`/`docViews()` для DocCard, T14 и `/dokumenty/`, `STAGE_TEXT` для T11; qa-gates — где PDF и манифест, что уже проверено, `lexicon.ts` как основа для PDF в `lint-ads`/`lint-content`.
+
+### Входящие
+
+`.builds/inbox/data.md` на начало этапа (03.11.2026, 20:00) — файла нет, просьб к data нет.
+
 ## Фаза 1 · этап 1 — проекции, фиды, спайк d (03.11.2026)
 
 | Проверка | Итог |
@@ -148,7 +195,7 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 
 ### Не сделано в фазе 0 (фаза 1 по 10 §10.29)
 
-Фиды, `legalTokens()` и `legal-tokens.test.ts`, тесты `programs`/`mortgage`/`psk`/`installment`, спайк d — ✅ этап 1 фазы 1 (выше). Осталось: PDF-образцы `scripts/docs/make-pdf.mjs` → `public/files/**` (этап 2), пересборка каталога на `derived.json` всех 43 планировок (по мере plans).
+Фиды, `legalTokens()` и `legal-tokens.test.ts`, тесты `programs`/`mortgage`/`psk`/`installment`, спайк d — ✅ этап 1 фазы 1; PDF-образцы `scripts/docs/make-pdf.mjs` → `public/files/**` — ✅ этап 2 (выше). Осталось: пересборка каталога на `derived.json` всех 43 планировок (по мере plans).
 
 ### Открытые вопросы к ядру
 

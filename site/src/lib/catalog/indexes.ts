@@ -1,18 +1,33 @@
 // Индексы, выборки и проекции каталога (10 §10.26, §7.3 А2). Счётчики, «от» и диапазоны — только отсюда;
 // компоненты читают проекции (LotView, ZhkView, PlanView, QueueLegal), сырые Lot/Project — нет. ВЛ на сайте — vl-1 (D82).
 // Все функции принимают каталог последним аргументом (по умолчанию — каталог сборки).
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { FORMS, plural } from '../plural.ts';
-import { NDASH, dateShort, dateText, formatNumber, fromMln, hoursText, quarterText } from '../format.ts';
+import { NBSP, NDASH, dateShort, dateText, formatNumber, fromMln, hoursText, quarterText } from '../format.ts';
+import { expand } from '../legend.ts';
 import { TIP, url, type Tip } from '../routes.ts';
-import { finishLabel, getCatalog, isUnit, type Catalog, type CatalogLot, type PhaseInfo, type Premises, type Unit } from './load.ts';
+import {
+  DATA_DIR,
+  finishLabel,
+  getCatalog,
+  isUnit,
+  type Catalog,
+  type CatalogLot,
+  type PhaseInfo,
+  type Premises,
+  type Unit,
+} from './load.ts';
 import { LEGEND, MORTGAGE_REF, priceSub } from './schema.ts';
 import { isPublicState, projectSaleState, promoChip, unitTitle } from './status.ts';
-import { MortgagePrograms } from '../../types/catalog.ts';
+import { DocFiles, MortgagePrograms } from '../../types/catalog.ts';
 import type {
   Building,
   BuildingView,
   CompanyFacts,
   ConstructionView,
+  DocRow,
+  DocView,
   DocumentItem,
   FloorPlan,
   Layout,
@@ -707,6 +722,359 @@ export function documentsOf(
       (!q.types || q.types.includes(d.type)),
   );
 }
+
+// ── Документы-образцы (10 §10.20, D63, 70 §70.14, §70.15.4): таблица полей — одна для PDF и HTML-сводки T14 ──
+
+/** Юр. лицо строкой: нули ИНН и ОГРН — только в юр. документах, с пометкой «(демо)» (D32) */
+const legalLine = (d: { legalName: string; inn: string; ogrn: string }) => `${d.legalName}, ИНН ${d.inn}, ОГРН ${d.ogrn} (демо)`;
+const HOUSE_FORMS: Readonly<Record<string, readonly [one: string, many: string]>> = {
+  Корпус: ['корпус', 'корпуса'],
+  Дом: ['дом', 'дома'],
+  Блок: ['блок', 'блоки'],
+};
+/** «a, b и c» */
+export const andList = (xs: readonly string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} и ${xs.at(-1)}` : (xs[0] ?? ''));
+/** Корпуса строкой: «корпуса 1–3», «дома 1–3 и блоки Т1–Т3», «корпус 4» — подряд идущие номера сворачиваются */
+export function housesText(bs: readonly { name: string }[]): string {
+  const groups = new Map<string, { head: string; pre: string; ns: number[] }>();
+  for (const b of bs) {
+    const m = /^(\S+)\s+(\D*)(\d+)$/u.exec(b.name);
+    if (!m) throw new Error(`housesText: имя корпуса «${b.name}»`);
+    const [, head = '', pre = '', num = ''] = m;
+    const g = groups.get(`${head}|${pre}`) ?? { head, pre, ns: [] };
+    g.ns.push(Number(num));
+    groups.set(`${head}|${pre}`, g);
+  }
+  return andList(
+    [...groups.values()].map(({ head, pre, ns }) => {
+      const forms = HOUSE_FORMS[head] ?? [head.toLowerCase(), head.toLowerCase()];
+      const sorted = [...new Set(ns)].sort((a, b) => a - b);
+      const parts: string[] = [];
+      for (let i = 0; i < sorted.length;) {
+        let j = i;
+        while (j + 1 < sorted.length && sorted[j + 1] === sorted[j]! + 1) j++;
+        if (j - i >= 2) parts.push(`${pre}${sorted[i]}${NDASH}${pre}${sorted[j]}`);
+        else for (let k = i; k <= j; k++) parts.push(`${pre}${sorted[k]}`);
+        i = j + 1;
+      }
+      return `${sorted.length === 1 ? forms[0] : forms[1]} ${andList(parts)}`;
+    }),
+  );
+}
+/** «1-я очередь», «1-я и 2-я очереди» */
+export const queuesText = (ns: readonly number[]) =>
+  ns.length === 1 ? `${ns[0]}-я очередь` : `${andList(ns.map((n) => `${n}-я`))} очереди`;
+/** «II квартал 2027 года» — формат `q` токенов (70 §70.0) */
+const quarterLong = (q: string) => tokenText({ kind: 'quarter', value: q }, 'q');
+/** «не позднее II квартала 2027 года» — родительный падеж после «не позднее» */
+export const notLater = (q: string) => `не позднее ${quarterLong(q).replace(' квартал ', ' квартала ')}`;
+const upper1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Контекст документа: ЖК, очереди, корпуса, застройщик или эмитент компании */
+export interface DocCtx {
+  doc: DocumentItem;
+  project: Project | null;
+  queues: QueueLegal[];
+  houses: BuildingView[];
+  units: Unit[];
+  /** застройщик очередей; у документов компании — эмитент (ГК или УК) */
+  party: { legalName: string; inn: string; ogrn: string };
+  address: string | null;
+}
+export function docCtx(doc: DocumentItem, cat: Catalog = getCatalog()): DocCtx {
+  const project = doc.projectId ? projectOf(doc.projectId, cat) : null;
+  const queues = doc.phaseIds.map((id) => getQueueLegal(id, cat));
+  const phases = new Set(doc.phaseIds);
+  const houses = project ? buildingsOf(project.id, cat).filter((b) => phases.has(b.queue.id)) : [];
+  const units = byId(cat).units.filter((u) => phases.has(u.phaseId));
+  const name = queues[0]?.developerName ?? doc.issuer;
+  const party = need(
+    cat.developers.find((d) => d.legalName === name),
+    `юр. лица «${name}»`,
+  );
+  const address = project ? `Московская область, ${project.locality}, ${project.address}` : null;
+  return { doc, project, queues, houses, units, party, address };
+}
+
+/** Вид разрешённого использования по этажности (классификатор ВРИ): до 4 — мало-, 5–8 — средне-, 9+ — многоэтажная */
+export function landUse(houses: readonly Pick<BuildingView, 'kind' | 'floors'>[]): string {
+  const flats = houses.filter((b) => b.kind === 'house');
+  const max = Math.max(0, ...flats.map((b) => b.floors));
+  const main =
+    max >= 9
+      ? 'многоэтажная жилая застройка (высотная застройка)'
+      : max >= 5
+        ? 'среднеэтажная жилая застройка'
+        : 'малоэтажная многоквартирная жилая застройка';
+  return houses.some((b) => b.kind === 'townhouseBlock') ? `${main}, блокированная жилая застройка` : main;
+}
+
+/** Готовность корпусов на дату (отчёт застройщика): последний месяц хода стройки не позже `until` */
+export function progressAt(zhk: ProjectId, until: string, cat: Catalog = getCatalog()): ConstructionView | null {
+  const months = constructionOf(zhk, cat);
+  return months.find((m) => m.date <= until) ?? months.at(-1) ?? null;
+}
+/** Отчётный квартал документа: `{{q …}}` в title, со сдвигом эпохи */
+export function reportQuarter(doc: DocumentItem, cat: Catalog = getCatalog()): string | null {
+  const q = /\{\{q (\d{4}-Q[1-4])\}\}/.exec(doc.title)?.[1];
+  return q ? cat.legend.q(q) : null;
+}
+const quarterEnd = (q: string) => {
+  const [y, n] = q.split('-Q').map(Number) as [number, number];
+  return `${y}-${String(n * 3).padStart(2, '0')}-${n === 1 || n === 4 ? 31 : 30}`;
+};
+
+/**
+ * Таблица полей первой страницы образца (D63): тип документа → строки «поле — значение»; `brief` — 3–5 строк
+ * HTML-сводки T14 (70 §70.14). Значения — из данных (очереди, корпуса, компания), литералов чисел и дат нет.
+ */
+export function docRows(doc: DocumentItem, cat: Catalog = getCatalog()): DocRow[] {
+  const c = docCtx(doc, cat);
+  const { project: p, queues: qs, houses } = c;
+  const t = legalTokens({}, cat);
+  const tok = (s: string) => fillTokens(s, t);
+  const party = legalLine(c.party);
+  const zhk = p ? `ЖК «${p.name}»` : '';
+  const object = p ? `${upper1(housesText(houses))}, ${zhk}, ${queuesText(qs.map((q) => q.n))}` : '';
+  const perQueue = (f: (q: QueueLegal) => string | undefined) =>
+    qs.length === 1 ? upper1(f(qs[0]!) ?? '—') : qs.map((q) => `${q.n}-я очередь — ${f(q) ?? '—'}`).join('; ');
+  const decl = qs.find((q) => q.rns);
+  const expertise = cat.documents.find((d) => d.projectId === doc.projectId && d.type === 'expertise');
+  const no = (n: string, d: string) => `№ ${n} от ${dateShort(d)}`;
+  const B = true as const;
+  const cadastre = 'Кадастровый номер 50:00:0000000:0000';
+  const warranty = tok(
+    '{warranty.structureYears} лет на дом, {warranty.equipmentYears} года на оборудование, {warranty.finishYears} года на отделку',
+  );
+  const apts = c.units.filter((u) => u.kind === 'apartment').length;
+  const ths = c.units.filter((u) => u.kind === 'townhouse').length;
+  const unitsLine = [plural(apts, FORMS.apartment), ...(ths ? [plural(ths, FORMS.townhouse)] : [])].join(', ');
+  const fill = 'Заполняется при заключении договора';
+  switch (doc.type) {
+    case 'rns':
+      return [
+        { k: 'Застройщик', v: party, brief: B },
+        { k: 'Объект', v: `Многоквартирные жилые дома: ${object}`, brief: B },
+        { k: 'Вид работ', v: 'Новое строительство' },
+        { k: 'Адрес', v: c.address!, brief: B },
+        { k: 'Земельный участок', v: cadastre },
+        {
+          k: 'Проектная документация',
+          v: expertise ? `Положительное заключение экспертизы ${no(expertise.number, expertise.date)}` : '—',
+        },
+        { k: 'Срок ввода по проектной декларации', v: perQueue((q) => quarterLong(q.readyQuarter)), brief: B },
+      ];
+    case 'declaration':
+      return [
+        { k: 'Застройщик', v: party, brief: B },
+        { k: 'Коммерческое обозначение', v: zhk },
+        { k: 'Очереди', v: qs.map((q) => `${q.n}-я — ${housesText(houses.filter((b) => b.queue.id === q.id))}`).join('; '), brief: B },
+        { k: 'Адрес', v: c.address! },
+        { k: 'Разрешение на строительство', v: decl?.rns ? no(decl.rns.number, decl.rns.date) : '—', brief: B },
+        {
+          k: 'Права на земельный участок',
+          v: decl?.land ? `${upper1(LAND[decl.land.kind]!)} с ${dateShort(decl.land.date)}` : '—',
+        },
+        { k: 'Срок ввода по проектной декларации', v: perQueue((q) => quarterLong(q.readyQuarter)), brief: B },
+        { k: 'Передача ключей по ДДУ', v: perQueue((q) => q.keysByDdu && quarterLong(q.keysByDdu)) },
+        {
+          k: 'Счета эскроу',
+          v: decl?.escrowBank ? `${decl.escrowBank.name}, лицензия ${decl.escrowBank.license}` : '—',
+          brief: B,
+        },
+      ];
+    case 'zos':
+      return [
+        { k: 'Орган', v: doc.issuer },
+        { k: 'Застройщик', v: party, brief: B },
+        { k: 'Объект', v: object, brief: B },
+        { k: 'Проектная декларация', v: decl?.declaration ? `от ${dateShort(decl.declaration.date)}` : '—', brief: B },
+        {
+          k: 'Результат',
+          v: 'Застройщик и проектная декларация соответствуют требованиям Федерального закона № 214-ФЗ',
+          brief: B,
+        },
+      ];
+    case 'land':
+      return decl?.land?.kind === 'lease'
+        ? [
+            { k: 'Земельный участок', v: cadastre, brief: B },
+            { k: 'Арендатор', v: party, brief: B },
+            { k: 'Арендодатель', v: 'Собственник участка (демо)' },
+            { k: 'Адрес', v: c.address! },
+            { k: 'Вид разрешённого использования', v: upper1(landUse(houses)), brief: B },
+            { k: 'Срок аренды', v: 'На период строительства и ввода объекта в эксплуатацию', brief: B },
+            { k: 'Регистрация договора', v: no(doc.number, doc.date), brief: B },
+          ]
+        : [
+            { k: 'Кадастровый номер', v: '50:00:0000000:0000', brief: B },
+            { k: 'Категория земель', v: 'Земли населённых пунктов' },
+            { k: 'Вид разрешённого использования', v: upper1(landUse(houses)), brief: B },
+            { k: 'Адрес', v: c.address! },
+            { k: 'Правообладатель', v: party, brief: B },
+            { k: 'Вид права', v: 'Собственность', brief: B },
+            { k: 'Регистрация права', v: no(doc.number, doc.date), brief: B },
+          ];
+    case 'expertise':
+      return [
+        { k: 'Экспертная организация', v: doc.issuer },
+        { k: 'Застройщик', v: party, brief: B },
+        { k: 'Объект', v: object, brief: B },
+        { k: 'Вид работ', v: 'Новое строительство' },
+        { k: 'Предмет экспертизы', v: 'Проектная документация и результаты инженерных изысканий', brief: B },
+        { k: 'Результат', v: 'Положительное заключение', brief: B },
+      ];
+    case 'ddu-sample':
+      return [
+        { k: 'Застройщик', v: party, brief: B },
+        { k: 'Участник', v: fill },
+        {
+          k: 'Объект долевого строительства',
+          v: `Квартира: номер, корпус, этаж и проектная площадь — в приложении 1; ${zhk}`,
+          brief: B,
+        },
+        { k: 'Адрес', v: c.address! },
+        { k: 'Разрешение на строительство', v: decl?.rns ? no(decl.rns.number, decl.rns.date) : '—' },
+        { k: 'Цена договора', v: 'Определяется при заключении; оплата — через счёт эскроу', brief: B },
+        { k: 'Уполномоченный банк', v: decl?.escrowBank ? `${decl.escrowBank.name}, лицензия ${decl.escrowBank.license}` : '—' },
+        { k: 'Передача квартиры по договору', v: perQueue((q) => q.keysByDdu && notLater(q.keysByDdu)), brief: B },
+        { k: 'Гарантийный срок', v: upper1(warranty), brief: B },
+      ];
+    case 'dkp-sample':
+      return [
+        { k: 'Продавец', v: party, brief: B },
+        { k: 'Покупатель', v: fill },
+        { k: 'Квартира', v: `Номер, дом, этаж и площадь по обмерам — в приложении 1; ${zhk}`, brief: B },
+        { k: 'Адрес', v: c.address! },
+        { k: 'Разрешение на ввод', v: perQueue((q) => q.rve && no(q.rve.number, q.rve.date)), brief: B },
+        { k: 'Цена', v: 'Определяется при заключении; расчёт безналичный', brief: B },
+        { k: 'Передача', v: 'По акту приёма-передачи после оплаты цены' },
+        { k: 'Гарантийный срок', v: upper1(warranty), brief: B },
+      ];
+    case 'report': {
+      const q = reportQuarter(doc, cat);
+      const pr = p && q ? progressAt(p.id, quarterEnd(q), cat) : null;
+      return [
+        { k: 'Застройщик', v: party, brief: B },
+        { k: 'Объект', v: object, brief: B },
+        { k: 'Отчётный период', v: q ? upper1(quarterLong(q)) : '—', brief: B },
+        {
+          k: 'Готовность корпусов',
+          v: pr ? pr.progress.map((x) => `${x.building.name.toLowerCase()} — ${x.pct}${NBSP}%`).join(', ') : '—',
+          brief: B,
+        },
+        { k: 'Срок ввода по проектной декларации', v: perQueue((x) => quarterLong(x.readyQuarter)) },
+        {
+          k: 'Счета эскроу',
+          v: decl?.escrowBank ? `${decl.escrowBank.name}, лицензия ${decl.escrowBank.license}` : '—',
+          brief: B,
+        },
+      ];
+    }
+    case 'rve': {
+      const q = qs[0]!;
+      return [
+        { k: 'Застройщик', v: party, brief: B },
+        { k: 'Объект', v: `${upper1(housesText(houses))}, ${zhk}, ${q.n}-я очередь`, brief: B },
+        { k: 'Адрес', v: c.address!, brief: B },
+        { k: 'Квартиры и таунхаусы', v: upper1(unitsLine) },
+        { k: 'Вид работ', v: 'Новое строительство' },
+        { k: 'Дата ввода в эксплуатацию', v: q.rve ? `${dateText(q.rve.date)} года` : '—', brief: B },
+        { k: 'Номер разрешения', v: q.rve ? `№ ${q.rve.number}` : '—', brief: B },
+      ];
+    }
+    case 'uk-contract':
+      return [
+        { k: 'Управляющая организация', v: party, brief: B },
+        { k: 'Собственник', v: fill },
+        { k: 'Многоквартирный дом', v: 'Адрес — по решению общего собрания собственников', brief: B },
+        { k: 'Основание', v: 'Решение общего собрания собственников, протокол — в приложении 1' },
+        { k: 'Срок договора', v: '5 лет с продлением на тот же срок', brief: B },
+        { k: 'Размер платы', v: 'Утверждает общее собрание собственников', brief: B },
+        { k: 'Аварийная служба', v: tok('Круглосуточно, телефон {company.phone}'), brief: B },
+      ];
+    case 'acceptance':
+      return [
+        { k: 'Квартира', v: 'Номер, корпус, этаж и жилой комплекс — заполняются', brief: B },
+        { k: 'Участник или покупатель', v: 'Фамилия, имя, отчество — заполняются', brief: B },
+        { k: 'Представитель застройщика', v: 'Фамилия, имя, отчество и должность — заполняются' },
+        { k: 'Дата и время осмотра', v: 'Заполняются', brief: B },
+        { k: 'Порядок', v: 'Замечания вносятся в акт, застройщик устраняет их в согласованный срок', brief: B },
+      ];
+    case 'booking-sample': {
+      const h = (n: number) => plural(n, FORMS.hour);
+      return [
+        { k: 'Агент', v: `${party}, действует по поручению застройщика`, brief: B },
+        { k: 'Клиент', v: fill },
+        { k: 'Квартира', v: 'Жилой комплекс, корпус, номер, площадь и цена на дату брони — в приложении 1', brief: B },
+        {
+          k: 'Срок брони',
+          v: `${h(cat.company.sales.bookingHours)} после звонка менеджера, продление — ещё на ${h(cat.company.sales.bookingExtendHours)}`,
+          brief: B,
+        },
+        { k: 'Плата за бронь', v: 'Не взимается', brief: B },
+        { k: 'Что даёт бронь', v: 'На срок брони квартиру не предлагают другим покупателям', brief: B },
+      ];
+    }
+    case 'transfer-act':
+      return [
+        { k: 'Передаёт', v: 'Застройщик или продавец — по договору', brief: B },
+        { k: 'Принимает', v: 'Участник или покупатель — по договору' },
+        { k: 'Договор', v: 'Договор участия в долевом строительстве или купли-продажи: номер и дата — заполняются', brief: B },
+        { k: 'Квартира', v: 'Номер, корпус и этаж — заполняются', brief: B },
+        { k: 'Площадь по обмерам', v: 'Заполняется по данным обмеров после ввода дома', brief: B },
+        { k: 'Разрешение на ввод', v: 'Номер и дата — заполняются', brief: B },
+      ];
+  }
+}
+
+/** Страница сайта, где лежит документ: T14 ЖК или `/dokumenty/` (документы компании) */
+export const docPage = (doc: DocumentItem, cat: Catalog = getCatalog()) =>
+  doc.projectId ? url.docs(projectOf(doc.projectId, cat)) : url.company('dokumenty');
+
+/** «84 КБ», «1,2 МБ» — размер файла для DocCard (30 §30.9) */
+export function fileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))}${NBSP}КБ`;
+  return `${formatNumber(Math.round(bytes / 104_857.6) / 10)}${NBSP}МБ`;
+}
+
+let files: { at: string; v: DocFiles | null } | undefined;
+/** Манифест make-pdf (prebuild) `src/.generated/documents.json`; нет файла (astro dev без prebuild) — null */
+export function docFiles(): DocFiles | null {
+  const at = join(DATA_DIR, '..', '.generated', 'documents.json');
+  if (files?.at !== at) files = { at, v: existsSync(at) ? DocFiles.parse(JSON.parse(readFileSync(at, 'utf8'))) : null };
+  return files.v;
+}
+
+/** Документ для DocCard и сводки T14: заголовок с раскрытыми токенами, строка «№ … от …», сводка, размер PDF */
+export function docView(doc: DocumentItem, cat: Catalog = getCatalog()): DocView {
+  const title = expand(doc.title, cat.legend);
+  const rows = docRows(doc, cat);
+  const f = docFiles()?.files[doc.id];
+  const ok = f && f.file === doc.file;
+  return {
+    id: doc.id,
+    type: doc.type,
+    zhk: doc.projectId ? zhkRef(projectOf(doc.projectId, cat)) : null,
+    phaseIds: doc.phaseIds,
+    title,
+    number: doc.number,
+    date: doc.date,
+    issuer: doc.issuer,
+    line: `${title} № ${doc.number} от ${dateShort(doc.date)}`,
+    summary: rows.filter((r) => r.brief),
+    rows,
+    file: doc.file,
+    pages: doc.pages,
+    size: ok ? fileSize(f.bytes) : null,
+    bytes: ok ? f.bytes : null,
+    eisgsUrl: doc.eisgsUrl,
+    demo: doc.demo,
+  };
+}
+/** DocView по фильтру documentsOf() */
+export const docViews = (q: Parameters<typeof documentsOf>[0] = {}, cat: Catalog = getCatalog()) =>
+  documentsOf(q, cat).map((d) => docView(d, cat));
 
 /** POI ЖК (T12, FAQ «школы и сады»): «Легенда демо-проекта», оценка, не замер */
 export const poiOf = (zhk: ProjectId, cat: Catalog = getCatalog()): Poi[] => projectOf(zhk, cat).poi;

@@ -539,6 +539,26 @@ export const DocumentItem = z
 export const Documents = z.array(DocumentItem);
 export type DocumentItem = z.infer<typeof DocumentItem>;
 
+/** Манифест `scripts/docs/make-pdf.mjs` (prebuild) → `src/.generated/documents.json`: собранные PDF, их размер и страницы */
+export const DocFiles = z
+  .object({
+    version: z.literal(1),
+    epoch: isoDate(),
+    files: z.record(
+      id(),
+      z
+        .object({
+          file: z.string().regex(/^\/files\/dokumenty\/[a-z]+\/[a-z0-9-]+\.pdf$/),
+          bytes: z.number().int().positive(),
+          pages: z.number().int().positive(),
+          sha256: z.string().regex(/^[0-9a-f]{64}$/),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type DocFiles = z.infer<typeof DocFiles>;
+
 // ── market.json (не сдвигается, 10 §10.16) и mortgage-programs.json (buy, схема — 10 §10.17) ──
 
 export const Market = z
@@ -1037,6 +1057,39 @@ export interface ConstructionView {
   text: string;
   progress: { building: { id: string; n: number; name: string }; stage: Stage; pct: number; floorsDone: number | null }[];
   media: string[];
+}
+
+/** Строка таблицы полей образца: первая страница PDF и HTML-сводка T14 (`brief` — 3–5 строк сводки) */
+export interface DocRow {
+  k: string;
+  v: string;
+  brief?: true;
+}
+
+/** Документ-образец (T14, `/dokumenty/`, блок 8 лота; 70 §70.14): строка DocCard, сводка и файл — одна правда с PDF */
+export interface DocView {
+  id: string;
+  type: DocumentItem['type'];
+  /** null — документ компании */
+  zhk: ZhkRefView | null;
+  phaseIds: string[];
+  /** Токены легенды раскрыты: «Отчёт застройщика за III кв. 2026» */
+  title: string;
+  number: string;
+  date: string;
+  issuer: string;
+  /** «Разрешение на строительство № 50-00-000001-2024 от 18.03.2024» (70 §70.14) */
+  line: string;
+  /** HTML-сводка 3–5 строк = строки `brief` первой страницы PDF */
+  summary: DocRow[];
+  rows: DocRow[];
+  file: string;
+  pages: number;
+  /** «84 КБ» — из манифеста make-pdf; без prebuild (astro dev) — null */
+  size: string | null;
+  bytes: number | null;
+  eisgsUrl: string;
+  demo: true;
 }
 
 export interface QueueLegal {

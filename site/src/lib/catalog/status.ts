@@ -3,7 +3,18 @@
 // load.ts, страницы и острова catalog (`lib/catalog/view.ts` реэкспортирует lotSlots — одна функция для SSR и клиента).
 import { NBSP, area as fmtArea, dayMonth, formatNumber, km, ppmText, quarterText, rub } from '../format.ts';
 import { url } from '../routes.ts';
-import type { Band, BuildState, ClientCatalog, Format, LotView, Nature, SaleState, ViewId, ViewPassport } from '../../types/catalog.ts';
+import type {
+  Band,
+  BuildState,
+  ClientCatalog,
+  Format,
+  LotView,
+  Nature,
+  SaleState,
+  Stage,
+  ViewId,
+  ViewPassport,
+} from '../../types/catalog.ts';
 
 // ── Статусы очередей и публикация (10 §10.11) ──
 
@@ -17,6 +28,17 @@ export interface PhaseLike {
   state: BuildState;
   salesStart?: string;
 }
+
+/** Этап стройки строчными (T11 «корпус · этап · %», отчёт застройщика в PDF, 10 §10.21) */
+export const STAGE_TEXT: Readonly<Record<Stage, string>> = {
+  pit: 'котлован',
+  frame: 'каркас',
+  roof: 'кровля',
+  facade: 'фасад',
+  engineering: 'инженерные системы',
+  finishing: 'отделка',
+  landscaping: 'благоустройство',
+};
 
 /** Продажи открыты: декларация есть и даты РНС, декларации, ЗОС, земли ≤ asOf */
 export function salesOpen(decl: DeclarationDates | undefined, asOf: string): boolean {
