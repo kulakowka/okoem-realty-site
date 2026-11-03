@@ -1,19 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import { canonical, fitDesc, fitTitle, graphemes, ogFile, robotsMeta, titleBudget } from './seo.ts';
+import {
+  AI_BOTS,
+  B,
+  INTENT_H1,
+  canonical,
+  crumbs,
+  fitDesc,
+  fitTitle,
+  graphemes,
+  h1Text,
+  intentOf,
+  llmsTxt,
+  meta,
+  ogFile,
+  ogImage,
+  robotsMeta,
+  robotsTxt,
+  sitemapXml,
+  titleBudget,
+} from './seo.ts';
+import { published, type Pub } from './published.ts';
+import { ROUTES } from './routes.ts';
+import { cleanParam } from './query.ts';
+import { feedDescription } from './catalog/indexes.ts';
+import { zhkBySlug } from '../components/layout/chrome-data.ts';
+import type { Way } from './routes.ts';
 
-/** Типограф ставит U+00A0 после коротких слов — сравниваем по обычным пробелам */
-const sp = (s: string) => s.replace(/\u00A0/g, ' ');
+const MODES = ['closed', 'open', 'prod'] as const;
+/** Проекции format.ts ставят U+00A0 и U+202F — сравниваем по обычным пробелам */
+const sp = <T>(v: T): T => JSON.parse(JSON.stringify(v).replace(/[\u00a0\u202f]/g, ' '));
+const pages = published();
+const all = pages.map((p) => ({ p, m: meta(p.t, { path: p.path }) }));
+const way = (p: Pub) => (p.t === 'T18' ? (p.path.split('/')[2] as Way) : undefined);
 
 describe('seo: title (50 §50.8 п. 1, D33)', () => {
   it('первый влезший вариант; в open — база ≤ 53 + « · демо»', () => {
     const long = 'Новостройки бизнес- и премиум-класса в Подмосковье от застройщика | Окоём';
-    expect(sp(fitTitle([long, 'Новостройки в Подмосковье | Окоём'], 'closed'))).toBe('Новостройки в Подмосковье | Окоём');
-    expect(sp(fitTitle(['Новостройки в Подмосковье | Окоём'], 'open'))).toBe('Новостройки в Подмосковье | Окоём · демо');
+    expect(fitTitle([long, 'Новостройки в Подмосковье | Окоём'], 'closed')).toBe('Новостройки в Подмосковье | Окоём');
+    expect(fitTitle(['Новостройки в Подмосковье | Окоём'], 'open')).toBe('Новостройки в Подмосковье | Окоём · демо');
     expect(titleBudget('open')).toBe(53);
   });
   it('вариант, равный H1 без « | Окоём», пропускается ([h1-title])', () => {
     expect(
-      sp(fitTitle(['Квартиры в ЖК «Тихий затон» | Окоём', 'Купить квартиру в ЖК «Тихий затон»'], 'prod', 'Квартиры в ЖК «Тихий затон»')),
+      fitTitle(['Квартиры в ЖК «Тихий затон» | Окоём', 'Купить квартиру в ЖК «Тихий затон»'], 'prod', 'Квартиры в ЖК «Тихий затон»'),
     ).toBe('Купить квартиру в ЖК «Тихий затон»');
   });
   it('ни один не влез — ошибка сборки', () => {
@@ -23,16 +52,17 @@ describe('seo: title (50 §50.8 п. 1, D33)', () => {
 
 describe('seo: description (50 §50.8 п. 4)', () => {
   const req = 'Пять жилых комплексов у леса и воды в Подмосковье: квартиры и таунхаусы бизнес- и премиум-класса.';
-  it('«Демо-проект.» + обязательное + необязательное, 120–160', () => {
+  it('«Демо-проект.» + обязательное + необязательное, 120–160; без U+00A0 ([nbsp])', () => {
     const d = fitDesc(req, ['Планировки и ход строительства.']);
-    expect(sp(d).startsWith('Демо-проект. Пять')).toBe(true);
+    expect(d.startsWith('Демо-проект. Пять')).toBe(true);
     expect(graphemes(d)).toBeGreaterThanOrEqual(120);
     expect(graphemes(d)).toBeLessThanOrEqual(160);
+    expect(d).not.toMatch(/[  ‑⁠]/);
   });
   it('короче 120 — филлеры; без демо — без префикса', () => {
-    expect(
-      sp(fitDesc('Квартиры в ЖК «Тихий затон» у Пестовского водохранилища, 26 км по Дмитровскому шоссе.', [], { demo: false })),
-    ).toContain('Планировки, цены и бесплатная бронь.');
+    expect(fitDesc('Квартиры в ЖК «Тихий затон» у Пестовского водохранилища, 26 км по Дмитровскому шоссе.', [], { demo: false })).toContain(
+      'Планировки, цены и бесплатная бронь.',
+    );
   });
   it('префикс во входе запрещён; длиннее 160 — ошибка', () => {
     expect(() => fitDesc(`Демо-проект. ${req}`)).toThrow(/desc-all/);
@@ -40,7 +70,7 @@ describe('seo: description (50 §50.8 п. 4)', () => {
   });
 });
 
-describe('seo: режимы (50 §50.6) и canonical', () => {
+describe('seo: режимы (50 §50.6), canonical, OG (D62)', () => {
   it('bot-meta и robots по матрице', () => {
     expect(robotsMeta('i', 'closed')).toEqual({ bots: 'noindex, nofollow' });
     expect(robotsMeta('n', 'closed')).toEqual({ bots: 'noindex, nofollow' });
@@ -52,7 +82,7 @@ describe('seo: режимы (50 §50.6) и canonical', () => {
     expect(canonical('https://okoem.demo.antonkulakov.com', '/kvartiry?zhk=tz#x')).toBe('https://okoem.demo.antonkulakov.com/kvartiry/');
     expect(canonical('https://localhost', '/404.html')).toBe('https://localhost/404.html');
   });
-  it('OG по D62', () => {
+  it('файл OG по шаблону', () => {
     expect(ogFile('T08', 'tihiy-zaton')).toBe('zhk-tihiy-zaton');
     expect(ogFile('T16')).toBe('razdel-kvartiry');
     expect(ogFile('T18')).toBe('razdel-kak-kupit');
@@ -61,19 +91,213 @@ describe('seo: режимы (50 §50.6) и canonical', () => {
     expect(ogFile('T01')).toBe('default');
     expect(ogFile('T28d')).toBe('default');
   });
+  it('ogImage: 10 файлов, alt кадров ИИ — «ИИ-…» (D80), у разделов — текст', () => {
+    const files = new Set(pages.map((p) => ogImage(p.t, p.ctx.zhk ? zhkBySlug(p.path.split('/')[2] ?? '') : undefined).path));
+    expect([...files].sort()).toEqual(
+      [
+        'default',
+        'razdel-kak-kupit',
+        'razdel-kvartiry',
+        'razdel-novosti',
+        'razdel-o-kompanii',
+        'zhk-olhovyy-yar',
+        'zhk-sosnovaya-gryada',
+        'zhk-starye-lipy',
+        'zhk-tihiy-zaton',
+        'zhk-vysokiy-lug',
+      ]
+        .map((f) => `/og/${f}.jpg`)
+        .sort(),
+    );
+    expect(ogImage('T03', zhkBySlug('tihiy-zaton')).alt).toMatch(/^ИИ-визуализация: /);
+    expect(ogImage('T01').alt).toMatch(/^ИИ-визуализация: /);
+    expect(ogImage('T17').alt).toBe('Как купить квартиру в «Окоёме»');
+  });
 });
 
-describe('seo: meta() — контракт D120 (заглушка до 50 §50.8)', () => {
-  it('форма PageMeta проходит fitTitle и fitDesc во всех режимах', async () => {
-    const { meta, h1Text } = await import('./seo.ts');
-    for (const ctx of [
-      { label: 'Как купить' },
-      { zhk: { name: 'Тихий затон', developerName: 'ООО «СЗ „Окоём Затон“»' }, label: 'Планировки' },
-    ]) {
-      const m = meta('T06', ctx);
-      expect(m.title.length).toBeGreaterThan(0);
-      for (const mode of ['closed', 'open', 'prod'] as const) expect(() => fitTitle(m.title, mode, h1Text(m.h1))).not.toThrow();
-      expect(graphemes(fitDesc(m.description, m.descOptional))).toBeGreaterThanOrEqual(120);
+describe('meta(): все страницы published() (50 §50.8, D90, D97)', () => {
+  it('у каждого шаблона §4.1 есть мета, страниц — ≈ 840', () => {
+    const mvp = new Set(ROUTES.filter((r) => !r.prio).map((r) => r.t));
+    for (const t of mvp) expect(() => meta(t, {}), t).not.toThrow(/нет шаблона/);
+    expect(pages.length).toBeGreaterThan(800);
+    expect(pages.filter((p) => p.t === 'T08' || p.t === 'T08t')).toHaveLength(670);
+  });
+  it.each(MODES)('%s: длины, title ≠ H1, « · демо» только в open', (mode) => {
+    for (const { p, m } of all) {
+      const h1 = h1Text(m.h1);
+      const title = fitTitle(m.title, mode, p.ix === 'n' ? undefined : h1);
+      expect(graphemes(title), p.path).toBeLessThanOrEqual(60);
+      expect(title.endsWith(' · демо'), p.path).toBe(mode === 'open');
+      if (p.ix !== 'n') expect(title.replace(' · демо', '').replace(B, ''), p.path).not.toBe(h1);
+      const d = fitDesc(m.description, m.descOptional);
+      expect(graphemes(d), p.path).toBeGreaterThanOrEqual(120);
+      expect(graphemes(d), p.path).toBeLessThanOrEqual(160);
     }
+  });
+  it.each(MODES)('%s: title, H1 и description уникальны среди i и c — включая 670 лотов ([dup])', (mode) => {
+    const ic = all.filter(({ p }) => p.ix !== 'n');
+    const titles = ic.map(({ p, m }) => fitTitle(m.title, mode, h1Text(m.h1)) + p.ix.slice(0, 0));
+    const h1s = ic.map(({ m }) => h1Text(m.h1));
+    const descs = ic.map(({ m }) => fitDesc(m.description, m.descOptional));
+    for (const [name, xs] of [
+      ['title', titles],
+      ['h1', h1s],
+      ['description', descs],
+    ] as const) {
+      const seen = new Map<string, number>();
+      for (const x of xs) seen.set(x, (seen.get(x) ?? 0) + 1);
+      expect(
+        [...seen].filter(([, n]) => n > 1).map(([x]) => x),
+        `[dup] ${name}`,
+      ).toEqual([]);
+    }
+  });
+  it('ключ интента — в каждом варианте title и в H1 у T01, T02, T04–T09, T15, T16 ([intent-kw])', () => {
+    for (const { p, m } of all) {
+      const kw = intentOf(p.t, { facet: p.ctx.facet, way: way(p) });
+      if (!kw) continue;
+      for (const v of m.title) expect(kw.test(v), `${p.path}: «${v}»`).toBe(true);
+      if (INTENT_H1.has(p.t)) expect(kw.test(h1Text(m.h1)), `${p.path}: H1`).toBe(true);
+    }
+  });
+  it('без мусора, латиницы, «г. о.»; цены, %, ставок — нет в title и H1; у акций — ни одной цифры (D12, D54)', () => {
+    for (const { p, m } of all) {
+      const h1 = h1Text(m.h1);
+      const text = [...m.title, h1, m.description, ...m.descOptional].join(' | ').replace(/cookie|\b[IVX]+(?=[\s\u00a0]кв\.)/g, ''); // «Файлы cookie» — термин 70; «IV кв.» — римские цифры
+      expect(text, p.path).not.toMatch(/undefined|NaN|null|\{|\}|г\. о\.|[A-Za-z]/);
+      for (const x of [...m.title, h1]) expect(x, p.path).not.toMatch(/₽|%|ставк|взнос|\/мес/u);
+      if (p.t === 'T19' || p.t === 'T20') expect([...m.title, h1, m.description].join(' '), p.path).not.toMatch(/\d/);
+    }
+  });
+  it('«Застройщик — …» первым необязательным у ЖК sale и presale (обзор и каталог — всегда)', () => {
+    const zhkPages = all.filter(({ p }) => p.path.startsWith('/zhk/') && p.ctx.zhk && ['tz', 'oy', 'vl'].includes(p.ctx.zhk));
+    for (const { m } of zhkPages) expect(m.descOptional[0]).toMatch(/^Застройщик — ООО/);
+    const missing = zhkPages.filter(({ m }) => !fitDesc(m.description, m.descOptional).includes('Застройщик — '));
+    for (const t of ['T03', 'T04', 'T05', 'T06', 'T09', 'T10', 'T11', 'T12', 'T13', 'T14'])
+      expect(
+        missing.filter(({ p }) => p.t === t).map(({ p }) => p.path),
+        t,
+      ).toEqual([]);
+    expect(missing.length).toBeLessThanOrEqual(12); // отчёт: длинные планировки ВЛ (seo.test, 50 §50.14)
+  });
+  it('нормативные примеры 50 §50.8 и 20 §20.1', () => {
+    const at = (path: string) => sp(meta(pages.find((p) => p.path === path)?.t ?? '', { path }));
+    expect(at('/').h1).toEqual({
+      main: 'Дом с горизонтом',
+      rest: 'Новостройки бизнес- и премиум-класса в Подмосковье — у воды, леса и реки',
+    });
+    expect(at('/zhk/').h1.main).toBe('Жилые комплексы «Окоёма»');
+    expect(at('/zhk/tihiy-zaton/').h1).toEqual({ main: 'ЖК «Тихий затон»' });
+    expect(fitTitle(at('/zhk/starye-lipy/').title, 'prod', 'ЖК «Старые липы»')).toBe(
+      'ЖК «Старые липы» на Рублёвке — официальный сайт застройщика',
+    );
+    expect(at('/zhk/tihiy-zaton/kvartiry/').h1.main).toBe('Квартиры в ЖК «Тихий затон»');
+    expect(at('/zhk/sosnovaya-gryada/kvartiry/').h1.main).toBe('Квартиры и таунхаусы в ЖК «Сосновая гряда»');
+    expect(at('/zhk/tihiy-zaton/kvartiry/1-komnatnye/').h1).toEqual({
+      main: '1-комнатные квартиры и евродвушки',
+      rest: 'в ЖК «Тихий затон»',
+    });
+    expect(at('/zhk/tihiy-zaton/planirovki/2e-44m/').h1).toEqual({
+      main: 'Планировка 1-комнатной квартиры (евро-2) 43,8 м²',
+      rest: 'в ЖК «Тихий затон»',
+    });
+    expect(at('/zhk/tihiy-zaton/kvartira/k4-118/').h1.main).toMatch(/^2-комнатная квартира \(евро-3\) № 118$/);
+    expect(at('/zhk/sosnovaya-gryada/taunhaus/t2-1/').h1.rest).toMatch(/^236 м² · участок \d+,\d сот\. · блок 2, ЖК «Сосновая гряда»$/);
+    expect(at('/zhk/tihiy-zaton/shahmatka/k4/').h1).toEqual({ main: 'Шахматка ЖК «Тихий затон»', rest: 'корпус 4' });
+    expect(at('/kvartiry/pod-semeynuyu-ipoteku/').h1).toEqual({ main: 'Квартиры под семейную ипотеку' });
+    expect(at('/kvartiry/pod-semeynuyu-ipoteku/').description).toMatch(/до 18,75 млн ₽ для покупки с семейной ипотекой/);
+    expect(at('/kak-kupit/semeynaya-ipoteka/').h1.main).toBe('Семейная ипотека на новостройки в Подмосковье');
+    expect(at('/akcii/tz-terrasy-5/').ogTitle).toBe('Скидка на квартиры с террасой');
+    expect(at('/zhk/vysokiy-lug/').description).toMatch(/старт продаж — 14 ноября 2026/);
+    expect(at('/zhk/tihiy-zaton/galereya/').description).toMatch(/Изображения созданы с помощью ИИ\./);
+    expect(meta('T29e').description).toBe('');
+  });
+  it('frontmatter content поверх значений по умолчанию; токены дат раскрываются (D7)', () => {
+    const m = meta('T22', {
+      path: '/novosti/start-prodazh-vysokiy-lug/',
+      entry: {
+        title: 'Старт продаж «Высокого луга» — {{d 2026-11-14}}',
+        h1: 'Продажи «Высокого луга» начинаются {{d 2026-11-14}}',
+        description:
+          'Первая очередь «Высокого луга»: квартиры, таунхаусы и дома на крыше над долиной Москвы-реки. Как попасть в лист ожидания.',
+        date: '2026-10-30',
+      },
+    });
+    expect(sp(m.title[0])).toBe('Старт продаж «Высокого луга» — 14 ноября 2026');
+    expect(sp(m.h1.main)).toBe('Продажи «Высокого луга» начинаются 14 ноября 2026');
+    expect(m).toMatchObject({ ogType: 'article', published: '2026-10-30', modified: '2026-10-30' });
+  });
+});
+
+describe('crumbs() = BreadcrumbList (50 §50.12)', () => {
+  it('лот: Главная › Жилые комплексы › ЖК › Планировки › {short} {S} › Кв. {num}, корп. {k}', () => {
+    const c = crumbs('/zhk/tihiy-zaton/kvartira/k4-118/');
+    expect(sp(c.map((x) => x.label))).toEqual([
+      'Главная',
+      'Жилые комплексы',
+      'ЖК «Тихий затон»',
+      'Планировки',
+      'Евротрёшка 72 м²',
+      'Кв. 118, корп. 4',
+    ]);
+    expect(c.at(-1)?.href).toBeUndefined();
+    expect(c.slice(0, -1).every((x) => x.href)).toBe(true);
+  });
+  it('подборки — FACET.crumb, T18 — H1, T09k — «Корпус {k}», главная и 404 — без крошек', () => {
+    expect(crumbs('/zhk/tihiy-zaton/kvartiry/1-komnatnye/').map((x) => x.label)).toEqual([
+      'Главная',
+      'Жилые комплексы',
+      'ЖК «Тихий затон»',
+      'Квартиры',
+      '1-комнатные',
+    ]);
+    expect(crumbs('/kvartiry/s-terrasoy/').map((x) => x.label)).toEqual(['Главная', 'Квартиры', 'С террасой']);
+    expect(crumbs('/kak-kupit/eskrou/').at(-1)?.label).toBe('Эскроу-счёт: как защищены деньги');
+    expect(
+      crumbs('/zhk/tihiy-zaton/shahmatka/k4/')
+        .map((x) => x.label)
+        .slice(-2),
+    ).toEqual(['Шахматка', 'Корпус 4']);
+    expect(crumbs('/karta-sayta/').map((x) => x.label)).toEqual(['Главная', 'Карта сайта']);
+    expect(crumbs('/')).toEqual([]);
+    expect(crumbs('/404.html')).toEqual([]);
+  });
+});
+
+describe('файлы индексации (50 §50.11)', () => {
+  const site = 'https://okoem.demo.antonkulakov.com';
+  it('robots.txt: closed — ИИ-группа Disallow: /, общий агент открыт; open — Sitemap без ИИ-группы', () => {
+    const closed = robotsTxt('closed', site, cleanParam());
+    expect(closed).toContain(`${AI_BOTS.map((b) => `User-agent: ${b}`).join('\n')}\nDisallow: /\n`);
+    expect(closed).toMatch(/User-agent: \*\nDisallow:\nClean-param: utm_source&/);
+    expect(closed).not.toContain('Sitemap:');
+    const open = robotsTxt('open', `${site}/`, cleanParam());
+    expect(open).not.toContain('GPTBot');
+    expect(open).toContain(`Sitemap: ${site}/sitemap.xml`);
+    expect(open.match(/^Clean-param: /gm)).toHaveLength(2);
+  });
+  it('sitemap.xml: без changefreq и priority, lastmod — дата, ≤ 10 картинок', () => {
+    const xml = sitemapXml([
+      { loc: `${site}/`, lastmod: '2026-11-01', images: Array.from({ length: 12 }, (_, i) => `${site}/i${i}.jpg`) },
+      { loc: `${site}/zhk/` },
+    ]);
+    expect(xml).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9"/);
+    expect(xml).toContain('<url><loc>https://okoem.demo.antonkulakov.com/</loc><lastmod>2026-11-01</lastmod><image:image>');
+    expect(xml.match(/<image:image>/g)).toHaveLength(10);
+    expect(xml).not.toMatch(/changefreq|priority/);
+  });
+  it('llms.txt: демо-строка, 5 ЖК с концовкой feedDescription, только опубликованное, ≤ 4 КБ текста, без ставок', () => {
+    const txt = llmsTxt(site, 'open', { feedDescription: (z) => feedDescription(z, { demo: true }) });
+    expect(txt.startsWith('# Окоём\n\n> Демо-проект: компания, ЖК и цены вымышлены.\n')).toBe(true);
+    expect(txt.match(/^- \[ЖК «/gm)).toHaveLength(5);
+    expect(txt).toContain('Проектная декларация — на наш.дом.рф.');
+    expect(txt).toMatch(/\[ЖК «Высокий луг»\]\([^)]+\): .*старт продаж 14 ноября 2026/);
+    expect([...txt].length).toBeLessThanOrEqual(4096);
+    expect(txt).not.toMatch(/%|\/мес|ставк|взнос|[  ‑]/);
+    for (const [, href] of txt.matchAll(/\]\(([^)]+)\)/g))
+      expect(
+        pages.some((p) => `${site}${p.path}` === href),
+        href,
+      ).toBe(true);
   });
 });

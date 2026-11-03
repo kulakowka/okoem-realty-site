@@ -180,3 +180,12 @@ export async function render(id: string, preset: ImgPreset): Promise<Rendered> {
     placeholder: !!main.placeholder,
   };
 }
+
+/** JPEG ≈ 1440w кадра (без кропа) — для JSON-LD, sitemap и фидов: тот же getImage q75, что `src` у <Img> (90 §90.15.7) */
+export async function jpeg(id: string, width = 1440): Promise<string> {
+  const f = frameOf(id);
+  const meta = await file(f.src);
+  if (!meta) throw new Error(`[img] нет файла «${f.src}» для «${id}»`);
+  const out = await getImage({ src: meta, width: Math.min(width, meta.width), format: 'jpg', quality: 75 });
+  return out.src;
+}

@@ -39,7 +39,7 @@ const inject = (name, on, rs) => ({
 });
 const en = (context, values, def) => f.enum({ access: 'public', context, values, default: def });
 const str = (context) => f.string({ access: 'public', context, optional: true });
-const ZONES = ['core', 'plans', 'catalog', 'lot', 'complex', 'buy', 'convert', 'content'];
+const ZONES = ['core', 'data', 'plans', 'catalog', 'lot', 'complex', 'buy', 'convert', 'content'];
 
 export default defineConfig({
   site: SITE,

@@ -236,7 +236,9 @@
     --btn-bg: var(--night-text);
     --btn-fg: var(--ink-900);
   }
+  /* Tertiary — цвет текста своей поверхности: на .surface--dark — night-text (ревью complex: ink-900 на pine-900 = 1,05) */
   .btn--tertiary {
+    --btn-fg: var(--color-text);
     min-block-size: var(--control-tap-chip);
     padding: 0;
     text-decoration: underline 1px;
@@ -464,9 +466,12 @@
     inline-size: 100%;
     block-size: auto;
   }
+  /* Длинная метка («ИИ-изображение, не реальная съёмка») переносится в пределах кадра, а не выходит за него на 320 */
   .img .badge--ai {
     position: absolute;
     inset: auto auto var(--space-3) var(--space-3);
+    max-inline-size: calc(100% - 2 * var(--space-3));
+    white-space: normal;
   }
   .img--ph::after {
     content: 'плейсхолдер';

@@ -5,7 +5,10 @@ import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import { isPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
+import { meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
+
+const m = meta('T29e');
 
 const links = [
   { href: url.zhkList(), label: 'Жилые комплексы' },
@@ -16,9 +19,9 @@ const links = [
 ---
 
 <Base page="ui" barProfile="default">
-  <Head slot="head" title="Страница не найдена | Окоём" />
+  <Head slot="head" {...m} />
   <section class="site-hero container" slot="hero">
-    <h1>{tp('Страница не найдена')}</h1>
+    <h1>{tp(m.h1.main)}</h1>
     <p>{tp('Возможно, квартиру уже продали.')}</p>
     <a class="btn btn--primary btn--l" href={url.kvartiry()} data-hero-cta>
       Выбрать квартиру

@@ -1,7 +1,100 @@
-# Зона core — фаза 0
+# Зона core
 
 > Каркас Astro, токены, шрифты, слои JS, каркас страницы, UI-компоненты §7.3 Г, маршруты и SEO-основа. Ядро — `docs/spec/SPEC.md` §3, §6, §7; модули 30, 40, 50, 60, 70.
 > Пути — от `site/`. Порт зоны — 4401, `astro dev` — 4300 (`DEV_PORT`).
+
+## Фаза 1 · этап 1 — SEO-слой и карта сайта (03.11.2026)
+
+### Готовность
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 0 ошибок, 0 предупреждений (204 файла) |
+| `vitest run` | ✅ 574 теста, 37 файлов; новые — `morph` 6, `seo` 27, `schema` 14, `published` 10, `epoch` 3, postbuild + 2 (sitemap) |
+| `zone-guard core` | ✅ чисто |
+| Сборка зоны (`audit · open · 2026-11-01`) | ✅ 3 страницы + `robots.txt`, `sitemap.xml` (145 URL, 50 PNG планов), `llms.txt`; `closed` — robots с ИИ-группой, sitemap и llms не создаются («response body was empty») |
+| LH 13.6, `/karta-sayta/` | ✅ mobile 100 × 4 (LCP 962 мс, CLS 0, крит. 49 КБ, LCP-узел — H1) · desktop 100 × 4 (LCP 262 мс) |
+| LH `/404.html` | ✅ mobile и desktop 100/100/100 (без SEO) |
+| `/karta-sayta/` бюджеты | HTML 16,8 КБ br (≤ 25), DOM 906 (≤ 1 000) |
+| Overflow | ✅ 0 на 320–1600 (`/`, `/404.html`, `/karta-sayta/`) |
+| Скриншоты 360 и 1440 | ✅ проверены глазами (контактный лист — `npm run shot`, см. «Как запускать») |
+| `verify --zone core` | ❌ только `lint-styles` (EISDIR на симлинке `src/assets/media` в worktree — qa, просьба отправлена); с `--skip lint-styles` — `unit` по таймаутам чужих тестов при load ≈ 30 (по отдельности зелёные) |
+
+### Что сделано
+
+- **`lib/morph.ts`** — `typeForms(slug, roomsLegal)` (TYPE: nom · gen · short, евро по префиксу слага, D21) и `facetForms(facet, {euro})` (FACET: h1 · h1b · crumb · kw, хвост «… и евродвушки / евротрёшки»).
+- **`lib/seo.ts` — `meta(t, ctx)` всех шаблонов §4** (D120 — та же форма `PageMeta`, + `ogTitle`, `ogType`, `published`, `modified`): TITLES/H1S 50 §50.8 дословно, DESCS по формуле «объект + «{count} от {min} млн ₽ на {asOf}.» + [застройщик] + [факты]»; варианты обязательной части подбираются так, чтобы влез «Застройщик — …» (`reqZ`); T18 — H1 08b §2; T27 — title §50.8 + H1 08b §4 по умолчанию, frontmatter `ctx.entry` поверх (T22, T23a, T27, T28, T28d), токены `{{d …}}` раскрываются. `INTENT`, `WAY_INTENT`, `intentOf()`, `INTENT_H1` — для `[intent-kw]`. `crumbs(path)` — цепочка canonical 50 §50.12 (лот → его планировка, FACET.crumb, «Корпус {k}», T18 — H1). `ogImage(t, zhk)` — 10 файлов D62, `og:image:alt` — `alt` кадра манифеста (`{z}-EXT`, `vl-EXT`), у разделов — `OG_ALT`. Файлы: `robotsTxt()`, `sitemapXml()`, `llmsTxt()`.
+- **`lib/schema/`** — `graph(t, ctx)` по таблице 50 §50.9: T01 WebPage + полные WebSite/Organization; T03 sale/built — RealEstateListing (`datePosted` = min salesStart, AggregateOffer = `priceFrom`/`priceTo`/`counts.free`, seller → `#sz-{slug}`) + ApartmentComplex + СЗ → `#org`, presale — без offers; FAQPage — только при `ctx.faq` (T03, `/faq/`); T02, T06, T21, T23 — CollectionPage + ItemList (T02 — порядок портфеля); T04, T05, T15, T16 — CollectionPage; T07 — FloorPlan + AggregateOffer по свободным; T08/T08t — Apartment/SingleFamilyResidence без offers + заглушки; T22/T23a — NewsArticle/Article; T27 kontakty — ContactPage + RealEstateAgent#office, o-kompanii/o-proekte — AboutPage; T13 — ImageGallery; BreadcrumbList везде, кроме T01 и 404. `prod` — `contactPoint` RU-MOW/RU-MOS; `taxID` — только без демо (D32). Граф ≤ 3,3 КБ, ItemList ≤ 3 КБ.
+- **`lib/published.ts` — полный реестр:** lastmod D93 (ЖК — лоты, стройка, документы; выдачи — `updatedAt` лотов; T11/T24 — стройка; T18 — `asOf` mortgage-programs; T19/T20 — `start`; T22/T23a — `updatedDate ?? date`; будущее — до эпохи); content (`src/content/{news,guides}/*.md`, схемы `NewsItem`/`GuideItem`) → T22, T23a, T21p; лоты по lock (проданные из `published-urls.lock` остаются в 200, D23); `applyLifecycle()` — источники 301 вне реестра, below — 200 с пометкой и вне sitemap; `indexable()` (= sitemap); `pageCtx(path)` — контекст meta/graph (ЖК, факты, планировка, лот, подборка, `stats`/`euro`/`zhkCount`/`townhouses` выдачи, акция + организатор, способ, страница); `siteMap()` — состав `/karta-sayta/`; `parseLock()`/`lockedUrls()`/`firstSeen()`.
+- **Head.astro** — пропсы = `PageMeta` (`h1` строкой или частями; `[h1-title]` — только у i и c), OG по `ogImage()`, JSON-LD по умолчанию `graph(t, {path})` (`jsonld={false}` — без разметки).
+- **Эндпоинты:** `pages/robots.txt.ts` (closed — 13 ИИ-ботов `Disallow: /`, общий агент открыт, 2 Clean-param; open/prod — Sitemap), `pages/sitemap.xml.ts` (open/prod; T07 — PNG плана), `pages/llms.txt.ts` (open/prod; 5 ЖК с фактами и `feedDescription()`, квартиры, покупка, компания; 4 037 знаков ≤ 4 096). postbuild шаг 6 — `<image:image>` T03/T13/T22/T23a из JPEG `<img src>` собранной страницы (≤ 10).
+- **`scripts/seo/epoch.mjs`** — `--check` (ISO, ≥ ANCHOR, ≤ сегодня МСК), `--print`, `--write YYYY-MM-DD [--apply]` (re-anchor: lock + 301 исчезнувших `sdacha-*` в `lifecycle.json`); `seo/lifecycle.json` читает `published()` и `hosting.config.mjs`. Запись эпохи — интегратор фазы 2.
+- **`/karta-sayta/`** (`pages/karta-sayta.astro`, CSS `.site-map*` — `ui.css`, hero — `layout.css`): указатель — группа слева (sticky ≥ 64em), ссылки колонками справа; разделы → 5 ЖК (стадия, разделы, «Квартиры по типам», планировки по площади) → подборки → покупка → акции → новости и журнал → компания и правовая; только i, без лотов и T09k, без цен и счётчиков; H1 «Карта сайта · Все разделы, жилые комплексы и их планировки», строка «144 страницы · 5 ЖК · 50 планировок · 27 подборок · 7 способов покупки».
+- **Попутно:** `tpMeta()` — U+00A0/U+202F → пробел (`[nbsp]`, просьба data); типограф не рвёт домены («наш.дом.рф») и не склеивает «Евро-4 108 м²» в число; `404.astro` — `meta('T29e')`; `astro.config.mjs` `ZONES` + `data`; `test:data` + `src/pages/feeds`; `.btn--tertiary` — цвет поверхности (на `.surface--dark` — night-text), `.img .badge--ai` переносится в кадре.
+
+### Спайк h (с complex): реальная T01 + SEO-слой core
+
+Стенд — копия сборки complex (`.builds/complex`, этап 1) + title, description и JSON-LD `graph('T01')` core (992 Б), весовой LCP-кадр (`padIsobmff`, 10 кандидатов), `h2.mjs` :4401, load 18–22.
+
+| Метрика | Цель | Итог |
+|---|---|---|
+| LH mobile × 5 | 100 × 4 в 5 из 5 | ✅ 5/5; LCP 1 351 · 1 351 · 1 352 · 1 353 · 1 360 мс, TBT 0, CLS 0, крит. 111,4–111,9 КБ |
+| LH desktop × 1 | 100 × 4 | ✅ LCP 367 мс, крит. 174 КБ |
+| HTML T01 | ≤ 30 КБ br | ✅ 23,2 КБ (complex 22,9 + SEO-слой 0,3) |
+
+Вывод: SEO-слой на T01 стоит +0,3 КБ br и не трогает LCP; бюджет HTML T01 — с запасом 6,8 КБ. Остальные цифры complex (DOM 1 121, инлайн-CSS 7,3, `.rest` 16/24 < 37.5em) — `docs/zones/complex.md`.
+
+### Как звать (для зон)
+
+```ts
+import { meta, crumbs } from '~/lib/seo';
+import { graph } from '~/lib/schema';
+const path = Astro.url.pathname;
+const m = meta('T07', { path });                       // недостающее (проекции, stats) — по пути, pageCtx()
+// <Head slot="head" {...m} jsonld={graph('T07', { path })} />   — без jsonld Head ставит graph(t, {path}) сам
+// <Breadcrumbs items={crumbs(path)} />, <h1><span class="main">{m.h1.main}</span> <span class="rest">{m.h1.rest}</span></h1>
+// T03: graph('T03', { path, images: [await jpeg('tz-EXT'), …], faq }); /faq/: graph('T27', { path, faq });
+// T22/T23a/T27/T28: meta(t, { path, entry: {title, h1, description, date?, updatedDate?} })
+```
+
+### Как запускать (этап 1)
+
+```bash
+export PATH=/opt/homebrew/opt/node@24/bin:$PATH
+cd /Users/ak/sources/experiments/realty-site/.wt/core
+bash ../../.builds/slot.sh bash site/scripts/qa/zone.sh build core      # audit · open · 2026-11-01 → .builds/core
+bash site/scripts/qa/zone.sh serve core &                                # https://localhost:4401
+cd site
+npx vitest run src/lib/seo.test.ts src/lib/morph.test.ts src/lib/schema src/lib/published.test.ts scripts/seo
+node scripts/qa/lh.mjs https://localhost:4401 dist-report/lh --form both --runs 1 T27:karta-sayta T29e
+node scripts/qa/shot.mjs https://localhost:4401 dist-report/shots --widths 360,1440 /karta-sayta/
+node scripts/seo/epoch.mjs --check                                       # seo/epoch.lock (нет — эпоха не прибита)
+# closed: OUT_DIR=… PUBLIC_SITE_ENV=audit INDEXING_MODE=closed LEGEND_EPOCH=2026-11-01 npm run build — robots с ИИ-группой, без sitemap и llms
+```
+
+### Заглушки и TODO
+
+- `TODO(media)` в `Head.astro`: 10 OG `public/og/*.jpg` (make-og) и фавиконы — пути и alt уже по D62.
+- `TODO(content)` снят из `published.ts`: новости и статьи читаются из `src/content/{news,guides}/*.md`, пока каталогов нет — T21p/T22/T23a нет в реестре.
+- `TODO(buy)` (data): `familyLimitPrice()` 18,75 млн — до `mortgage-programs.json`; `lastmod` T18 появится с его `asOf`.
+
+### Просьбы (`.builds/inbox/`)
+
+- **complex** — перейти на `meta()`/`graph()` (T01, T02, T03: `images`, `faq`), убрать `components/zhk/meta.ts`.
+- **data** — `src/lib/catalog/seo.test.ts` перевести на `meta('T08')` или удалить (те же проверки — в `src/lib/seo.test.ts` по 833 страницам); читалка lock — `firstSeen()`.
+- **content** — frontmatter → `ctx.entry`; FAQ `/faq/` → `graph('T27', {faq})`; формат `src/content/{news,guides}`.
+- **catalog, lot, buy, convert** — как звать `meta`/`graph`/`crumbs`, «одна правда» с `pageCtx().stats`.
+- **qa** — `lint-styles` EISDIR в worktree; префикс `fy` у core в `zones.json`; `testTimeout` для unit под нагрузкой; снять `pending` у `T27:karta-sayta`.
+- **qa-gates** — список экспорта SEO-слоя для `seo-assert`. **media** — OG и alt.
+
+### Входящие (ответы)
+
+- **complex · meta()/graph() T01, T02** — сделано (см. выше); ItemList T02 — vl, tz, oy, sl, sg.
+- **complex · спайк h** — итог выше; **D на `.rest` T01 16/24 < 37.5em** — решение ядра (правка 30 §30.4.3 или короче `.rest` в 50 §50.8): передаю оркестратору, в `docs/spec` не пишу. До решения у complex — `.hero--home .rest` 16/24.
+- **complex · мелочи:** 1 tertiary на dark — ✅ `base.css`; 2 перенос `badge--ai` — ✅ `.img .badge--ai` (`max-inline-size`, `white-space: normal`); 3 U+221A в Onest — этап 2 (пересборка шрифтов меняет хеши всем зонам, нужен venv fontTools); 4 `.fy-*` — после префикса `fy` в `zones.json` (qa); 5 футер на 360 (1 861 px) — этап 2, сверю со схемой 30 §30.8; 6 порядок `@layer` — правило: зональный critical CSS импортировать после `Base` (или начинать файл оператором `@layer reset, tokens, base, layout, components, utilities;`); витрина plans — сообщить plans.
+- **data · ZONES, test:data, tpMeta, lock** — ✅ все четыре; postbuild быстрее (кеш по sha) — этап 2.
+
+## Фаза 0
 
 ## Готовность (03.11.2026)
 
@@ -127,4 +220,6 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 - **Каркас:** вордмарк в футере — `fill="currentColor"` на `<symbol>`; skip-link в фокусе — chalk-0 на ink-900 (`:where(.demo-bar) a`); `DemoBar` — многоточие у текста, ссылки вне клипа; бар — пороги container query по content-box (21.5em, хвост — 24em): 3 слота с 360; кнопки — иконки 20/24/16 и `vertical-align: middle`; навигационные списки без подчёркивания (2 px по hover и фокусу); юр. полоса ≤ 100ch, `.disclaimer` ≤ `--measure`; ссылки футера < 64em — цель 44; резерв бара — в футере; тост — рамка pine-800; cookie < 24.375em — кнопки уже; `наш.дом.рф` — без пробелов в `<a>` (`ExtLink.astro`, в `.prettierignore`); `HorizonMeter scale` — засечки только со шкалой; `#menu` — стадия строкой, порядок 20 §20.2.4, Telegram с иконкой, почта на колонке иконок, подпункты 16/24, номер — цель 48; мега-меню — поток по колонкам на сетке карточек, бейдж карточки по низу; шапка — D116; крошки внутри `.container` не отступают дважды; `.chips` держат ширину.
 - **Кит** (D115): `field check choice seg slider fold status shead data-table pager empty skel` в `ui.css`, `SectionHeader.astro`, витрина `/dev/core/` — все состояния 30 §30.20 п. 3 (`:autofill` и фокус — интерактивно).
 - **SEO:** `meta()` и `graph()` — сигнатуры D120 (заглушки той же формы), нормативные тексты — фаза 1.
-- **Не сделано (фаза 1 core):** нормативные `TITLES/DESCS/H1S` 50 §50.8 и `morph.ts`; схемы 50 §50.9; `/karta-sayta/`, robots, sitemap, `llms.txt`, OG-привязка.
+- **Фаза 1, этап 1 (сделано — раздел выше):** нормативные `TITLES/DESCS/H1S` 50 §50.8 и `morph.ts`; схемы 50 §50.9; `/karta-sayta/`, robots, sitemap, `llms.txt`, OG-привязка.
+
+- accept 2026-11-03 18:50 · `fabe4e0` · verify --zone core: ❌ красный (dist-report/verify.md) — `lint-styles` EISDIR на симлинке медиа worktree (qa); прочее — см. «Фаза 1 · этап 1»
