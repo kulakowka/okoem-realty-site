@@ -2,6 +2,7 @@
 // Lighthouse 13.6 по эталонам templates.json или списку URL (60 §60.16; порт qa/lh.mjs «Сажени» 🔧). Только через h2.mjs.
 // usage: node scripts/qa/lh.mjs <base> <outdir> [--form mobile|desktop|both] [--runs N] [--cats seo,…] [T01 T03:tz /url …]
 //   · аргумент — ключ эталона (T08, T27:kontakty, all) или URL; у эталона сверяется [lcp-element] (п. 10);
+//   · `fixture` эталона — localStorage из e2e/fixture-data.ts до замера (qa/lh-fixture.mjs, холодный кеш);
 //   · один Chrome за раз — lock ${TMPDIR}/okoem-lh.lock (LH_LOCK), мёртвый PID снимается; перед серией — прогрев;
 //   · --runs N: медиана по Performance, при равенстве — по LCP (п. 4);
 //   · порог (п. 5–7): категории ≥ 0,995 (404 — без SEO), CLS ≤ 0,01, критические байты mobile ≤ 130 / desktop ≤ 300 КБ,
@@ -10,6 +11,8 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
+import { FIXTURES, isFixture } from '../../e2e/fixture-data.ts';
+import { seedStorage } from './lh-fixture.mjs';
 import { CATS, median, summarize, verdict } from './lh-summary.mjs';
 import { acquireLock, releaseLock } from './lock.mjs';
 import { loadTemplates, selectTemplates } from './templates.mjs';
@@ -53,10 +56,13 @@ try {
     for (const form of forms) {
       const its = it.url === '/404.html' ? cats.filter((k) => k !== 'seo') : cats;
       const done = [];
+      // fixture (T29 /sravnenie/ — cmp-2): хранилище до замера, сброс хранилища LH выключен (qa/lh-fixture.mjs)
+      const fx = it.fixture && isFixture(it.fixture) ? FIXTURES[it.fixture].local : null;
       for (let i = 0; i < runs; i++) {
+        if (fx) await seedStorage(chrome.port, base, fx);
         const res = await lighthouse(
           base + it.url,
-          { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: its },
+          { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: its, disableStorageReset: !!fx },
           form === 'desktop' ? desktopConfig : undefined,
         );
         if (res?.lhr) done.push({ report: res.report, s: summarize(res.lhr) });
