@@ -1,0 +1,296 @@
+// Схема этажа секции и схема блока ТХ на лоте (SPEC §7.3 Г `<FloorScheme>`, 30 §30.14.2, §30.3.3, 40 §40.7.4, D65).
+// Не в масштабе: позиции этажа — прямоугольники по порядку шаблона (10 §10.5: ряд T слева направо, ряд B — по
+// часовой, сквозные TB — колонны по месту в списке, торцевые TLB/TRB — у торцов), ширина ∝ площади; ядро chalk-200
+// с лифтом — в коридоре между рядами; статусы — §30.3.3, текущая — pine-700; свободные и бронь — <a> на лот.
+// Блок ТХ («Участок»): дома рядом, участки к фасаду T (глубина ∝ участку), улица — у B. Подпись «Схема, не в
+// масштабе» — у страницы. Координаты — px при боксе 328 × 224 (поле 16, снизу 36), подписи 12 px × --plan-k.
+import type { LotStatus } from '../../types/catalog.ts';
+import { byId, lotView } from '../catalog/indexes.ts';
+import { getCatalog, type Catalog, type Unit } from '../catalog/load.ts';
+import { esc, n1, rectD } from './carto.ts';
+import { readPlan } from './files.ts';
+import { bbox } from './geometry.ts';
+
+/** Поле рисунка, px: бокс 328 × 224 минус поля 16 / 16 / 36 */
+export const FLOOR_BOX = { w: 296, h: 164 } as const;
+const PAD = 4;
+const GAP = 3;
+const BAND = 22;
+const MIN_CELL = 30;
+const CORE_MIN = 40;
+
+export interface FloorRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface FloorCell extends FloorRect {
+  lotId: string;
+  number: number;
+  status: LotStatus;
+  current: boolean;
+  href: string | null;
+  aria: string;
+  /** вторая строка в широкой ячейке: «2к · 64,2», «ст · 28», у ТХ — «236 м²» */
+  detail: string;
+}
+export interface FloorModel {
+  kind: 'section' | 'block';
+  /** часть id в DOM: `tz-k4-s2-5`, `sg-t2` */
+  key: string;
+  title: string;
+  /** контур секции (у блока — нет) */
+  outline: FloorRect | null;
+  /** ядро и коридор (у блока — улица) */
+  core: FloorRect[];
+  lift: { x: number; y: number } | null;
+  cells: FloorCell[];
+  /** участки ТХ (по cells) и признак текущего */
+  plots: (FloorRect & { current: boolean })[];
+}
+
+const STATUS_F: Readonly<Record<LotStatus, string>> = {
+  free: 'свободна',
+  reserved: 'забронирована',
+  sold: 'продана',
+  closed: 'не в продаже',
+};
+const STATUS_M: Readonly<Record<LotStatus, string>> = {
+  free: 'свободен',
+  reserved: 'забронирован',
+  sold: 'продан',
+  closed: 'не в продаже',
+};
+const fmt = (v: number) => v.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+
+function cellOf(u: Unit, r: FloorRect, highlight: string | undefined, cat: Catalog): FloorCell {
+  const v = lotView(u, cat);
+  const current = u.id === highlight;
+  const link = !current && v.hasPage && (u.status === 'free' || u.status === 'reserved');
+  const aria =
+    u.kind === 'townhouse'
+      ? `Таунхаус № ${u.number} · ${fmt(u.area)} м² · участок ${fmt(u.plotArea / 100)} сот., ${STATUS_M[u.status]}`
+      : `${u.number} — ${v.titleShort.replace(' · ', ', ')}, ${STATUS_F[u.status]}`;
+  const detail = u.kind === 'townhouse' ? `${fmt(u.area)} м²` : `${u.studio ? 'ст' : `${u.rooms}к`} · ${fmt(u.area)}`;
+  return { ...r, lotId: u.id, number: u.number, status: u.status, current, href: link ? v.url : null, aria, detail };
+}
+
+interface Pos {
+  u: Unit;
+  t: boolean;
+  b: boolean;
+  l: boolean;
+  r: boolean;
+}
+
+/** Схема этажа секции: позиции из лотов (sectionId, floor) по pos */
+export function floorModel(sectionId: string, floor: number, highlight?: string, cat: Catalog = getCatalog()): FloorModel {
+  const section = cat.sections.find((s) => s.id === sectionId);
+  if (!section) throw new Error(`floor: нет секции ${sectionId}`);
+  const units = byId(cat)
+    .units.filter((u) => u.kind === 'apartment' && u.sectionId === sectionId && u.floor === floor)
+    .sort((a, z) => (a.kind === 'apartment' && z.kind === 'apartment' ? a.pos - z.pos : 0));
+  if (!units.length) throw new Error(`floor: нет квартир на ${floor}-м этаже секции ${sectionId}`);
+  const pos: Pos[] = units.map((u) => ({ u, t: u.at.includes('T'), b: u.at.includes('B'), l: u.at.includes('L'), r: u.at.includes('R') }));
+
+  // колонны во всю глубину: торцевые с L — слева, с R — справа; сквозные TB — по месту в списке
+  const firstRow = pos.findIndex((p) => !(p.t && p.b));
+  const full = pos.filter((p) => p.t && p.b);
+  const left = [...full.filter((p) => p.l), ...full.filter((p) => !p.l && !p.r && (firstRow < 0 || pos.indexOf(p) < firstRow))];
+  const right = [...full.filter((p) => !p.l && !p.r && firstRow >= 0 && pos.indexOf(p) > firstRow), ...full.filter((p) => p.r && !p.l)];
+  const top = pos.filter((p) => p.t && !p.b);
+  const bottom = pos.filter((p) => !p.t).reverse(); // ряд B в шаблоне — по часовой, справа налево
+
+  const inner = { x: PAD + 2, y: PAD + 2, w: FLOOR_BOX.w - 2 * (PAD + 2), h: FLOOR_BOX.h - 2 * (PAD + 2) };
+  const rowH = (inner.h - BAND - 2 * GAP) / 2;
+  const area = (p: Pos) => p.u.area;
+  const colW = [...left, ...right].map((p) => area(p) / 2);
+  const sumT = top.reduce((s, p) => s + area(p), 0);
+  const sumB = bottom.reduce((s, p) => s + area(p), 0);
+  const cols = left.length + right.length + 1;
+  const free = inner.w - GAP * (cols - 1);
+  // ширины колонн и середины ∝ площади, середина — не уже ядра; колонна — не уже MIN_CELL
+  let k = free / (colW.reduce((s, v) => s + v, 0) + Math.max(sumT, sumB, 1));
+  let mid = Math.max(CORE_MIN, Math.max(sumT, sumB) * k);
+  const widths = colW.map((v) => Math.max(MIN_CELL, v * k));
+  const rest = free - mid;
+  const wsum = widths.reduce((s, v) => s + v, 0);
+  if (wsum > rest || Math.abs(wsum - rest) > 0.5) {
+    // перераспределить остаток между колоннами пропорционально
+    k = rest / (wsum || 1);
+    for (let i = 0; i < widths.length; i++) widths[i] = Math.max(MIN_CELL, (widths[i] as number) * k);
+    mid = free - widths.reduce((s, v) => s + v, 0);
+  }
+
+  const cells: FloorCell[] = [];
+  let x = inner.x;
+  left.forEach((p, i) => {
+    const w = widths[i] as number;
+    cells.push(cellOf(p.u, { x, y: inner.y, w, h: inner.h }, highlight, cat));
+    x += w + GAP;
+  });
+  const midX = x;
+  const row = (list: Pos[], y: number) => {
+    const sum = list.reduce((s, p) => s + area(p), 0);
+    const avail = mid - GAP * (list.length - 1);
+    let cx = midX;
+    for (const p of list) {
+      const w = (avail * area(p)) / sum;
+      cells.push(cellOf(p.u, { x: cx, y, w, h: rowH }, highlight, cat));
+      cx += w + GAP;
+    }
+  };
+  if (top.length) row(top, inner.y);
+  if (bottom.length) row(bottom, inner.y + rowH + BAND + 2 * GAP);
+  x = midX + mid + GAP;
+  right.forEach((p, i) => {
+    const w = widths[left.length + i] as number;
+    cells.push(cellOf(p.u, { x, y: inner.y, w, h: inner.h }, highlight, cat));
+    x += w + GAP;
+  });
+
+  // ядро: коридор между рядами середины; пустой ряд — холл
+  const bandY = inner.y + rowH + GAP;
+  const y0 = top.length ? bandY : inner.y;
+  const y1 = bottom.length ? bandY + BAND : inner.y + inner.h;
+  const core: FloorRect[] = [{ x: midX, y: y0, w: mid, h: y1 - y0 }];
+  const building = cat.buildings.find((b) => b.id === section.buildingId);
+  return {
+    kind: 'section',
+    key: `${sectionId}-${floor}`,
+    title: `Схема ${floor}-го этажа, секция ${section.n}${building ? `, ${building.name.toLowerCase()}` : ''}`,
+    outline: { x: PAD, y: PAD, w: FLOOR_BOX.w - 2 * PAD, h: FLOOR_BOX.h - 2 * PAD },
+    core,
+    lift: { x: midX + mid / 2, y: (y0 + y1) / 2 },
+    cells,
+    plots: [],
+  };
+}
+
+/** Схема блока ТХ: дома по номерам, участки к фасаду T; ширина ∝ участку, глубина участка ∝ его глубине */
+export function blockModel(buildingId: string, highlight?: string, cat: Catalog = getCatalog()): FloorModel {
+  const b = cat.buildings.find((x) => x.id === buildingId);
+  if (!b || b.kind !== 'townhouseBlock' || !b.units) throw new Error(`floor: ${buildingId} — не блок ТХ`);
+  const units = byId(cat)
+    .units.filter((u) => u.buildingId === b.id)
+    .sort((a, z) => a.number - z.number);
+  const SIDE = 7; // боковой сад торцевых, м (как genplan-src)
+  const sizes = b.units.map((id) => {
+    const f = readPlan(id);
+    if (!f) throw new Error(`floor: нет геометрии ${id}`);
+    const r = bbox(f.levels[0]!.outline);
+    return (r.x1 - r.x0) / 1000;
+  });
+  const plotW = sizes.map((w, i) => w + (i === 0 ? SIDE : 0) + (i === sizes.length - 1 ? SIDE : 0));
+  const depth = units.map((u, i) => (u.kind === 'townhouse' ? u.plotArea : 0) / (plotW[i] as number));
+  const dMax = Math.max(...depth);
+  const inner = { x: PAD + 2, y: PAD + 2, w: FLOOR_BOX.w - 2 * (PAD + 2), h: FLOOR_BOX.h - 2 * (PAD + 2) };
+  const street = 18;
+  const houseH = 46;
+  const houseY = inner.y + inner.h - street - GAP - houseH;
+  const plotTop = inner.y;
+  const k = (inner.w - GAP * (units.length - 1)) / plotW.reduce((s, v) => s + v, 0);
+  const cells: FloorCell[] = [];
+  const plots: FloorModel['plots'] = [];
+  let x = inner.x;
+  units.forEach((u, i) => {
+    const pw = (plotW[i] as number) * k;
+    const hw = (sizes[i] as number) * k;
+    const hx = x + (i === 0 ? SIDE * k : 0);
+    const ph = ((houseY - plotTop) * (depth[i] as number)) / dMax;
+    const cell = cellOf(u, { x: hx, y: houseY, w: hw, h: houseH }, highlight, cat);
+    cells.push(cell);
+    plots.push({ x, y: houseY - ph, w: pw, h: ph + houseH, current: cell.current });
+    x += pw + GAP;
+  });
+  return {
+    kind: 'block',
+    key: b.id,
+    title: `Схема блока ${b.name.replace(/^Блок\s*/, '')}: участки таунхаусов`,
+    outline: null,
+    core: [{ x: inner.x, y: inner.y + inner.h - street, w: inner.w, h: street }],
+    lift: null,
+    cells,
+    plots,
+  };
+}
+
+/** Модель по аргументам <FloorScheme>: секция (`tz-k4-s2`) или блок ТХ (`sg-t2`, floor игнорируется) */
+export function schemeModel(section: string, floor: number, highlight?: string, cat: Catalog = getCatalog()): FloorModel {
+  const block = cat.buildings.find((b) => b.id === section && b.kind === 'townhouseBlock');
+  return block ? blockModel(section, highlight, cat) : floorModel(section, floor, highlight, cat);
+}
+
+// ── Рендер (инлайн, классы plan-fl-*; CSS — styles/plans/critical/plan.css) ──
+
+/** ширина ячейки (единицы схемы), с которой при ≥ 480 px видна вторая строка */
+const DETAIL_W = 40;
+/** Замок 12 px и крест 12 px с центром в (x, y) */
+const lockD = (x: number, y: number) => `M${n1(x - 3.5)} ${n1(y - 1)}h7v5h-7zM${n1(x - 2)} ${n1(y - 1)}v-1.6a2 2 0 0 1 4 0v1.6`;
+const crossD = (x: number, y: number) => `M${n1(x - 6)} ${n1(y - 6)}l12 12M${n1(x + 6)} ${n1(y - 6)}l-12 12`;
+
+export function renderFloor(m: FloorModel): string {
+  const id = `fl-${m.key}`;
+  const p: string[] = [];
+  if (m.cells.some((c) => c.status === 'reserved' && !c.current))
+    p.push(
+      `<defs><pattern id="${id}-h" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">` +
+        `<path class="plan-fl-hl" d="M0 0V6"/></pattern></defs>`,
+    );
+  if (m.outline) p.push(`<rect class="plan-fl-sec" x="${m.outline.x}" y="${m.outline.y}" width="${m.outline.w}" height="${m.outline.h}"/>`);
+  const plots = m.plots.filter((r) => !r.current);
+  if (plots.length) p.push(`<path class="plan-fl-plot" d="${plots.map((r) => rectD(r.x, r.y, r.w, r.h)).join('')}"/>`);
+  const cur = m.plots.find((r) => r.current);
+  if (cur) p.push(`<path class="plan-fl-plot plan-fl-plot--cur" d="${rectD(cur.x, cur.y, cur.w, cur.h)}"/>`);
+  p.push(`<path class="plan-fl-core" d="${m.core.map((r) => rectD(r.x, r.y, r.w, r.h)).join('')}"/>`);
+  if (m.lift) {
+    const { x, y } = m.lift;
+    // лифт 16: кабина и стрелки вверх-вниз
+    p.push(
+      `<path class="plan-fl-lift" d="M${n1(x - 7)} ${n1(y - 8)}h14v16h-14zM${n1(x - 3)} ${n1(y - 1.5)}l3 -3.5l3 3.5M${n1(x - 3)} ${n1(y + 1.5)}l3 3.5l3 -3.5"/>`,
+    );
+  }
+  // ячейка: прямоугольник по статусу (30 §30.3.3), бронь — штриховка и замок, продана — крест; номер — у текущей,
+  // свободных и брони; в широкой ячейке ≥ 480 px — вторая строка «2к · 64,2». Текст и значки — группа в px с центром
+  // в центре ячейки, масштаб --plan-k (plan.css)
+  for (const c of m.cells) {
+    const [x, y, w, h] = [n1(c.x), n1(c.y), n1(c.w), n1(c.h)];
+    const lock = c.status === 'reserved' && !c.current;
+    const parts = [
+      `<rect class="plan-fl-c plan-fl-c--${c.current ? 'cur' : c.status}" x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>`,
+    ];
+    if (lock) parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#${id}-h)"/>`);
+    const at = `translate(${n1(c.x + c.w / 2)} ${n1(c.y + c.h / 2)})`;
+    if (c.current || c.status === 'free' || lock) {
+      const detail = c.w >= DETAIL_W && c.h >= 40 ? c.detail : '';
+      const t = [`<text class="plan-fl-n" y="${lock ? -4 : 4.3}">${c.number}</text>`];
+      if (lock) t.push(`<path class="plan-fl-lock" d="${lockD(0, 9)}"/>`);
+      if (detail) t.push(`<text class="plan-fl-d" y="${lock ? 26 : 19}">${esc(detail)}</text>`);
+      parts.push(`<g transform="${at}"><g class="plan-fl-t${detail ? ' plan-fl-t--d' : ''}">${t.join('')}</g></g>`);
+    }
+    if (c.status === 'sold' && !c.current) parts.push(`<g transform="${at}"><path class="plan-fl-x" d="${crossD(0, 0)}"/></g>`);
+    const body = parts.join('');
+    p.push(
+      c.current
+        ? `<g class="plan-fl-cur" aria-current="true">${body}</g>`
+        : c.href
+          ? `<a class="plan-fl-a" href="${esc(c.href)}" aria-label="${esc(c.aria)}">${body}</a>`
+          : body,
+    );
+  }
+  const role = m.cells.some((c) => c.href) ? 'group' : 'img';
+  return (
+    `<div class="plan-floor"><svg class="plan-fl" viewBox="0 0 ${FLOOR_BOX.w} ${FLOOR_BOX.h}" role="${role}" aria-labelledby="${id}-t" focusable="false">` +
+    `<title id="${id}-t">${esc(m.title)}</title>${p.join('')}</svg></div>`
+  );
+}
+
+const memo = new Map<string, string>();
+/** Инлайн-схема этажа или блока для <FloorScheme> */
+export function floorSvg(section: string, floor: number, highlight?: string): string {
+  const key = `${section}|${floor}|${highlight ?? ''}`;
+  let s = memo.get(key);
+  if (!s) memo.set(key, (s = renderFloor(schemeModel(section, floor, highlight))));
+  return s;
+}
