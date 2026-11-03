@@ -68,12 +68,6 @@
     block-size: 20px;
     pointer-events: none;
   }
-  .lot-act[aria-pressed='true'] {
-    color: var(--copper-600);
-  }
-  .lot-act[data-act='fav'][aria-pressed='true'] svg {
-    fill: currentColor;
-  }
 
   /* Вкладки и бокс панели: один размер у всех панелей — цена под ним не прыгает (D65) */
   .lot-top__media {

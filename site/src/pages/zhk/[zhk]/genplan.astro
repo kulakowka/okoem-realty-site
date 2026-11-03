@@ -4,8 +4,9 @@
 // `#k{n}-e{m}`; vl — планировки дома) → текст из данных → B13 q2, q26 → B14 на dark (presale — зал + waitlist).
 import catalogCss from '~/styles/catalog/catalog.css?url';
 import type { GetStaticPaths } from 'astro';
-// Критический CSS 1Э: сначала lot (первой строкой задаёт порядок @layer), затем plans — схема генплана (если plans влита)
+// Критический CSS 1Э: сначала lot (первой строкой задаёт порядок @layer), затем plans — инлайн-схема <GenplanSvg full>
 import '~/styles/lot/critical/genplan.css';
+import '~/styles/plans/critical/genplan.css';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
@@ -24,9 +25,6 @@ import { url } from '~/lib/routes';
 import { crumbs, h1Text, meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
 import type { LeadContext } from '~/types/contracts';
-
-// TODO(plans): styles/plans/critical/genplan.css — в main после влития plans (этап 3); пока GenplanSvg — заглушка
-import.meta.glob('/src/styles/plans/critical/genplan.css', { eager: true });
 
 export const getStaticPaths = (() =>
   published()
@@ -92,12 +90,12 @@ const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' 
             {r.href ? (
               <a class="lot-gp__a" href={r.href}>
                 <span class="lot-gp__t">{r.text}</span>
-                {r.from && <span class="lot-gp__p" data-price set:text={r.from} />}
+                {r.from && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={r.from} />}
               </a>
             ) : (
               <span class="lot-gp__a lot-gp__a--off">
                 <span class="lot-gp__t">{r.text}</span>
-                {r.from && <span class="lot-gp__p" data-price set:text={r.from} />}
+                {r.from && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={r.from} />}
               </span>
             )}
             {r.units.length > 0 && (
@@ -106,7 +104,7 @@ const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' 
                   <li>
                     <a class="lot-gp__unit" href={u.href}>
                       <span>{u.text}</span>
-                      <span class="lot-gp__p" data-price set:text={u.price} />
+                      <span class="lot-gp__p" data-price data-queue={r.queue} set:text={u.price} />
                     </a>
                   </li>
                 ))}
@@ -154,7 +152,7 @@ const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' 
                     <li>
                       <a class="lot-gp-e__a" href={l.href}>
                         <span>{l.text} · </span>
-                        <span class="lot-gp__p" data-price set:text={l.price} />
+                        <span class="lot-gp__p" data-price data-queue={p.queue} set:text={l.price} />
                       </a>
                     </li>
                   ))}

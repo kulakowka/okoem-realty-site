@@ -113,25 +113,36 @@
     list-style: none;
     border-block-start: 1px solid var(--chalk-300);
   }
-  .chess-list__a {
+  /* строка 56 — ссылка «Кв. N» растянута на всю строку; nowrap — «2-комн.» не рвётся на дефисе */
+  .chess-list__i {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0 var(--space-3);
+    gap: 0 var(--space-1);
     min-block-size: 56px;
     padding-block: var(--space-2);
     border-block-end: 1px solid var(--chalk-300);
     color: var(--ink-900);
     font: 400 var(--fs-sm)/var(--lh-sm) var(--font-sans);
-    text-decoration: none;
-  }
-  .chess-list__p {
-    font-weight: 600;
     white-space: nowrap;
   }
+  .chess-list__a {
+    color: inherit;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .chess-list__a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .chess-list__p {
+    margin-inline-start: auto;
+    font-weight: 600;
+  }
   @media (hover: hover) and (pointer: fine) {
-    .chess-list__a:hover {
+    .chess-list__i:has(> a:hover) {
       color: var(--pine-700);
     }
   }

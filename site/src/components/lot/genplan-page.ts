@@ -6,6 +6,7 @@ import { finishLabel, getCatalog, type Catalog } from '../../lib/catalog/load.ts
 import { dateText, formatNumber, mln, quarterText } from '../../lib/format.ts';
 import { FORMS, plural, pluralForm, type PluralForms } from '../../lib/plural.ts';
 import type { BuildingView, LotView, PlanView, ProjectId, ZhkView } from '../../types/catalog.ts';
+import { shortName } from '../../lib/plan/genplan.ts';
 import { cellType, typeLong } from '../chess/cell.ts';
 import type { Para } from './plans.ts';
 
@@ -70,8 +71,8 @@ export interface GenplanPage {
   text: Para[];
 }
 
-/** «Корпус 4» → «К4», «Дом 3» → «Д3», «Блок Т2» → «Т2» (как shortName в lib/plan/genplan) */
-export const shortName = (name: string, n: number) => (/^Блок/.test(name) ? `Т${n}` : /^Дом/.test(name) ? `Д${n}` : `К${n}`);
+/** «Корпус 4» → «К4», «Дом 3» → «Д3», «Блок Т2» → «Т2» — подписи схемы plans */
+export { shortName };
 
 const lotRow = (v: LotView, withFloor = false): GpLotRow => {
   const area = `${formatNumber(v.area, { decimals: 1 })}${NBSP}м²`;

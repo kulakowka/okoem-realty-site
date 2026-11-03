@@ -42,8 +42,8 @@ export const cellVh = (d: CellData, mode: CellMode, status: CellStatus) =>
     ? `${NBSP}м², кв.${NBSP}${d[0]}, ${d[4]}${NBSP}млн${NBSP}₽, ${STATUS[status]}`
     : `${NBSP}млн${NBSP}₽, кв.${NBSP}${d[0]}, ${d[3]}${NBSP}м², ${STATUS[status]}`;
 
-/** Заголовок превью: «№ 118 · 2-комн. · 64,2 м² · эт. 7» (D91 п. 6) */
-export const previewTitle = (d: CellData) => `№${NBSP}${d[0]} · ${typeLong(d[2])} · ${d[3]}${NBSP}м² · эт.${NBSP}${d[1]}`;
+/** Заголовок превью: «№ 118 · 2-комн. · 64,2 м² · эт. 7» (D91 п. 6); «·» не начинает строку */
+export const previewTitle = (d: CellData) => `№${NBSP}${d[0]}${NBSP}· ${typeLong(d[2])}${NBSP}· ${d[3]}${NBSP}м²${NBSP}· эт.${NBSP}${d[1]}`;
 
 /** Значение query `cell`: неизвестное — цена */
 export const modeOf = (search: string): CellMode => (new URLSearchParams(search).get('cell') === 'area' ? 'area' : 'price');

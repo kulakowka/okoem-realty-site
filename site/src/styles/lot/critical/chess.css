@@ -15,6 +15,10 @@
   .chess-hero h1 .rest {
     margin-block-start: var(--space-1);
   }
+  /* отступ .lot-legal блоков (lot/index.css) приходит позже hero — здесь свой, иначе сдвиг (CLS) */
+  .chess-hero .lot-legal {
+    margin-block-start: 0;
+  }
 
   /* Корпуса: чипы-ссылки 48 × ≥ 52; текущий — заливка ink-900; продан — без ссылки, пунктир (D44) */
   .chess-houses {
@@ -22,9 +26,10 @@
     min-inline-size: 0;
     margin-block-start: var(--space-1);
   }
+  /* сетка равных чипов: ширина — от контейнера, не от текста — смена шрифта (swap) их не сдвигает */
   .chess-houses__list {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
     gap: var(--space-2);
     margin: 0;
     padding: 0;
@@ -32,6 +37,7 @@
   }
   .chess-houses__a {
     display: inline-flex;
+    inline-size: 100%;
     align-items: center;
     justify-content: center;
     min-block-size: 48px;
@@ -67,7 +73,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-3);
+    gap: var(--space-2);
     min-block-size: 48px;
   }
   .chess-tools__cell {
@@ -76,6 +82,17 @@
     gap: var(--space-2);
     font: 500 0.875rem/1.25rem var(--font-sans);
     color: var(--stone-700);
+  }
+  /* < 37.5em тулбар — одной строкой: подпись «В ячейке» только для чтения с экрана */
+  @media (width < 37.5em) {
+    .chess-tools__k {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
   .chess-tools__sel {
     block-size: 40px;
@@ -91,7 +108,7 @@
     font: 500 0.9375rem/1.25rem var(--font-sans);
     appearance: none;
   }
-  /* Фильтр catalog: < 64em — по кнопке «Фильтры», ≥ 64em — строкой под тулбаром; без JS скрыт (D91 п. 1) */
+  /* Фильтр catalog — панель по кнопке «Фильтры · {n}» (30 §30.14.4); без JS скрыт вместе с кнопкой (D91 п. 1) */
   .chess-flt {
     display: none;
     margin-block-start: var(--space-3);
@@ -319,7 +336,9 @@
   }
 
   /* Скролл секции — только если ячейка уже 32 (n ≥ 8 на 320): тени краёв фоном local, без JS */
+  /* figure, не section: section — граница блока цен для Dz ([legal-zhk]), а Dz у таблиц одна, над ними */
   .chess-scroll {
+    margin: 0;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
@@ -334,7 +353,7 @@
   .chess-scroll .chess-t {
     margin-inline: 0;
   }
-  .chess__legal {
+  .chess .chess__legal {
     margin-block-start: var(--space-4);
   }
 
@@ -361,11 +380,8 @@
     .chess-hero {
       padding-block-start: var(--space-4);
     }
-    .chess-flt {
-      display: block;
-    }
-    .chess-tools__flt {
-      display: none;
+    .chess-houses__list {
+      grid-template-columns: repeat(auto-fill, 5.5rem);
     }
     .chess__secs {
       flex-flow: row wrap;

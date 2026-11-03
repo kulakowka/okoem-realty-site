@@ -5,6 +5,35 @@
 @import './genplan.css';
 
 @layer components {
+  /* Из критического T07, T08 (инлайн ≤ 9 КБ br): состояния после загрузки и черновой план (D110) */
+  .lot-act[aria-pressed='true'] {
+    color: var(--copper-600);
+  }
+  .lot-act[data-act='fav'][aria-pressed='true'] svg {
+    fill: currentColor;
+  }
+  .lot-seg__i:has(:focus-visible) {
+    outline: 2px solid var(--pine-700);
+    outline-offset: -4px;
+  }
+  /* Черновой план (D110): площадей нет — только расшифровка номеров */
+  .lot-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    list-style: none;
+  }
+  .lot-marks li {
+    display: flex;
+    align-items: center;
+  }
+  .lot-marks .lot-expl__n {
+    vertical-align: baseline;
+  }
+
   /* ── Шапка блока, сетки карточек ── */
   .lot-head {
     display: flex;

@@ -1,8 +1,8 @@
 ---
 // Вкладки лота 1Э (20 §20.10.2, 30 §30.13.4, D65): «План · Этаж (ТХ — Участок) · Генплан · Вид» — <Tabs> core (APG,
 // tab-set по намерению; без JS панели подряд). Все панели — один бокс 328 × 224 (≥ 64em — 4:3): цена под ним при смене
-// вкладки не прыгает. «Вид» — только при кадре в манифесте; «Генплан» — файл корпуса, пока plans его не отдаёт —
-// подпись корпуса и ссылка на генплан ЖК.
+// вкладки не прыгает. «Вид» — только при кадре в манифесте; «Генплан» — файл корпуса plans (`genplan-{zhk}-k{n}.svg`),
+// у блока ТХ его нет — подпись блока и ссылка на генплан ЖК.
 import { levelsText, type LotPage } from './lot-page';
 import FloorScheme from '~/components/floor/FloorScheme.astro';
 import Icon from '~/components/ui/Icon.astro';
@@ -10,6 +10,7 @@ import Img from '~/components/ui/Img.astro';
 import Tabs from '~/components/ui/Tabs.astro';
 import LotPlan from './LotPlan.astro';
 import { IMG } from '~/lib/images';
+import { genplanAlt, genplanSize } from '~/lib/plan/genplan';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
@@ -22,6 +23,7 @@ const { lot, zhk } = m;
 const genplanHref = ifPublished(url.genplan(zhk));
 const what = m.th ? `Таунхаус № ${lot.number}` : `Квартира № ${lot.number}`;
 const place = m.th ? `${lot.building.name}` : `Корпус ${lot.building.n}`;
+const gp = m.genplan ? { ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, lot.building.id) } : null;
 ---
 
 <div class="lot-media">
@@ -31,7 +33,6 @@ const place = m.th ? `${lot.building.name}` : `Корпус ${lot.building.n}`;
     </div>
     {m.th ? (
       <div slot="plot" class="lot-media__box lot-media__box--scheme">
-        {/* TODO(plans): схема блока ТХ — <FloorScheme> с id блока вместо секции (просьба plans) */}
         <FloorScheme section={lot.building.id} floor={1} highlight={lot.id} />
         <p class="lot-media__cap">{tp(`${what} · участок ${m.plot} сот. · схема, не в масштабе`)}</p>
       </div>
@@ -42,16 +43,8 @@ const place = m.th ? `${lot.building.name}` : `Корпус ${lot.building.n}`;
       </div>
     )}
     <div slot="genplan" class="lot-media__box lot-media__box--genplan">
-      {m.genplan ? (
-        <img
-          class="lot-media__gp"
-          src={m.genplan}
-          width="755"
-          height="566"
-          loading="lazy"
-          decoding="async"
-          alt={tp(`Генплан ЖК «${zhk.name}»: ${place.toLowerCase()} выделен`)}
-        />
+      {m.genplan && gp ? (
+        <img class="lot-media__gp" src={m.genplan} width={gp.w} height={gp.h} loading="lazy" decoding="async" alt={tp(gp.alt)} />
       ) : (
         <div class="lot-media__where">
           <p class="lot-media__k">{place}</p>

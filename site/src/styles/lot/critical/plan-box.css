@@ -84,10 +84,6 @@
     background: var(--ink-900);
     color: var(--chalk-0);
   }
-  .lot-seg__i:has(:focus-visible) {
-    outline: 2px solid var(--pine-700);
-    outline-offset: -4px;
-  }
 
   .lot-plan__bar {
     display: flex;
@@ -176,23 +172,6 @@
     border-radius: 50%;
     font: 600 0.75rem/1 var(--font-sans);
     vertical-align: -4px;
-  }
-  /* Черновой план (D110): площадей нет — только расшифровка номеров */
-  .lot-marks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-5);
-    margin: 0;
-    padding: 0;
-    font: 400 0.875rem/1.25rem var(--font-sans);
-    list-style: none;
-  }
-  .lot-marks li {
-    display: flex;
-    align-items: center;
-  }
-  .lot-marks .lot-expl__n {
-    vertical-align: baseline;
   }
   .lot-expl__n--none {
     border-color: transparent;

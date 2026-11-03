@@ -49,7 +49,7 @@ describe('ячейка: тексты SSR = тексты острова (cell.ts)
     expect(cellText(d, 'area')).toBe('2к\n64,2');
     expect(cellVh(d, 'price', 'free')).toBe(' млн ₽, кв. 118, 64,2 м², свободна');
     expect(cellVh(d, 'area', 'reserved')).toBe(' м², кв. 118, 18,4 млн ₽, забронирована');
-    expect(previewTitle(d)).toBe('№ 118 · 2‑комн. · 64,2 м² · эт. 7');
+    expect(previewTitle(d)).toBe('№\u00a0118\u00a0· 2\u2011комн.\u00a0· 64,2\u00a0м²\u00a0· эт.\u00a07');
   });
   it('тип по roomsLegal: студия — «ст»; query cell — только price · area', () => {
     expect(cellType(null)).toBe('ст');

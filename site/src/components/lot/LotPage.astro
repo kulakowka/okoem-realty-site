@@ -23,7 +23,7 @@ import LotAbout from './LotAbout.astro';
 import LotFinish from './LotFinish.astro';
 import LotFaq from './LotFaq.astro';
 import LotPrintCalc from './LotPrintCalc.astro';
-import { hasGenplanFile } from './optional';
+import { hasGenplanFile } from '~/lib/plan/genplan';
 import { hasIcon } from '~/components/ui/icons';
 import { LOT_FAQ, lotPage } from './lot-page';
 import { surfaceAt, surfaceClass } from './plans';
@@ -38,7 +38,7 @@ import { tp } from '~/lib/typograf';
 interface Props {
   id: string;
 }
-// файлы генплана корпусов /plans/genplan-{zhk}-k{n}.svg — lib/plan/genplan (plans, optional.ts); до них — подпись корпуса
+// файлы генплана корпусов /plans/genplan-{zhk}-k{n}.svg — lib/plan/genplan (plans); у блока ТХ — подпись блока
 const m = lotPage(Astro.props.id, { hasFrame: (f) => f in manifest, hasGenplan: hasGenplanFile });
 const { lot, zhk, plan, th } = m;
 const t = th ? 'T08t' : 'T08';

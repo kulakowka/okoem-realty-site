@@ -14,6 +14,10 @@
   .lot-gp-hero h1 .rest {
     margin-block-start: var(--space-1);
   }
+  /* отступ .lot-legal блоков (lot/index.css) приходит позже hero — здесь свой, иначе сдвиг (CLS) */
+  :is(.lot-gp-hero, .lot-gp) .lot-legal {
+    margin-block-start: 0;
+  }
   .lot-gp-hero__sum {
     font: 500 var(--fs-body)/var(--lh-body) var(--font-sans);
     color: var(--color-text-2);

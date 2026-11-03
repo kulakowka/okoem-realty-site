@@ -11,7 +11,8 @@ import CellPreview from './CellPreview.astro';
 import Price from '~/components/lot/Price.astro';
 import { chessPage } from './chess';
 import { typeset } from '~/components/lot/plans';
-import { ChessFilter, genplanImg } from '~/components/lot/optional';
+import { ChessFilter } from '~/components/lot/optional';
+import { genplanAlt, genplanSize, hasGenplanFile } from '~/lib/plan/genplan';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { crumbs, h1Text, meta } from '~/lib/seo';
@@ -28,7 +29,8 @@ const { zhk, building: b, queue: q } = m;
 const path = url.chess(zhk, korpus);
 // title, description, H1 и крошки — SEO-слой core по пути (D79); JSON-LD — Head (graph(t, {path}))
 const pm = meta(korpus === 1 ? 'T09' : 'T09k', { path });
-const gp = genplanImg(zhk.id, b.genplanFile, b.id);
+const gp =
+  b.genplanFile && hasGenplanFile(b.genplanFile) ? { src: b.genplanFile, ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, b.id) } : null;
 const genplan = ifPublished(url.genplan(zhk));
 const catalog = ifPublished(url.catalog(zhk));
 const wide = (n: number) => n >= 8;
@@ -115,7 +117,7 @@ const wide = (n: number) => n >= 8;
                       rowspan={c.rowspan > 1 ? c.rowspan : undefined}
                     >
                       {c.link ? (
-                        <a href={c.link.href} data-price data-json={JSON.stringify(c.link.data)}>
+                        <a href={c.link.href} data-price data-queue={q} data-json={JSON.stringify(c.link.data)}>
                           {c.link.text}
                           <span class="vh">{c.link.vh}</span>
                         </a>
@@ -130,9 +132,9 @@ const wide = (n: number) => n >= 8;
           </table>
         );
         return wide(s.cols) ? (
-          <div class="chess-scroll" role="region" aria-label={s.caption} tabindex="0">
+          <figure class="chess-scroll" aria-label={s.caption} tabindex="0">
             {table}
-          </div>
+          </figure>
         ) : (
           table
         );
@@ -152,10 +154,12 @@ const wide = (n: number) => n >= 8;
       {m.list.length ? (
         <ul class="chess-list__ul" role="list">
           {m.list.map((r) => (
-            <li>
+            <li class="chess-list__i">
               <a class="chess-list__a" href={r.href}>
-                {r.text} · <span class="chess-list__p num" data-price set:text={r.price} />
+                {r.label}
               </a>
+              {r.text}
+              <span class="chess-list__p num" data-price data-queue={q} set:text={r.price} />
             </li>
           ))}
         </ul>

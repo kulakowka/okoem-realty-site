@@ -14,25 +14,3 @@ export interface ChessFilterProps {
 export const ChessFilter = first(
   import.meta.glob<AstroComponentFactory>('/src/components/catalog/ChessFilter.astro', { eager: true, import: 'default' }),
 );
-
-/** plans · src/lib/plan/genplan.ts: файлы генплана корпусов /plans/genplan-{zhk}-k{n}.svg (30 §30.14.2, D65) */
-interface GenplanFiles {
-  hasGenplanFile(path: string): boolean;
-  genplanSize(zk: ProjectId): { w: number; h: number };
-  genplanAlt(zk: ProjectId, highlight?: string): string;
-}
-// TODO(plans): lib/plan/genplan — в main после влития plans (этап 3); до него файлов генплана нет — картинок тоже
-const gp = first(import.meta.glob<GenplanFiles>('/src/lib/plan/genplan.ts', { eager: true }));
-
-/** Файл генплана с корпусом для <img> или null, если plans его не строит */
-export function genplanImg(
-  zk: ProjectId,
-  file: string | null,
-  buildingId: string,
-): { src: string; w: number; h: number; alt: string } | null {
-  if (!gp || !file || !gp.hasGenplanFile(file)) return null;
-  const { w, h } = gp.genplanSize(zk);
-  return { src: file, w, h, alt: gp.genplanAlt(zk, buildingId) };
-}
-/** Есть ли у plans файл генплана (вкладка «Генплан» лота T08) */
-export const hasGenplanFile = (file: string) => !!gp?.hasGenplanFile(file);

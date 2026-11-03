@@ -41,9 +41,10 @@ export interface HouseChip {
   href: string | null;
   current: boolean;
 }
-/** Строка #spisok: «Кв. 118 · 2-комн. · 64,2 м² · эт. 7 · » + цена «18,4 млн ₽» */
+/** Строка #spisok: ссылка «Кв. 118» + « · 2-комн. · 64,2 м² · эт. 7 · » + цена «18,4 млн ₽» */
 export interface ListRow {
   href: string;
+  label: string;
   text: string;
   price: string;
 }
@@ -139,9 +140,12 @@ export function sectionGrid(units: readonly LotView[]): { cols: number; rows: Ch
   return { cols, rows };
 }
 
+// Ссылка строки — «Кв. 118», остальное — текстом рядом (ссылка растянута на строку CSS): дефис «2-комн.» внутри <a>
+// postbuild обернул бы в span.nowrap + span строки — + 2 узла на строку, DOM T09 (≤ 1 500) 85 таких строк не вмещает
 const listRow = (v: LotView): ListRow => ({
   href: v.url,
-  text: `Кв.${NBSP}${v.number} · ${typeLong(cellType(v.roomsLegal))} · ${formatNumber(v.area, { decimals: 1 })}${NBSP}м² · эт.${NBSP}${v.floor}`,
+  label: `Кв.${NBSP}${v.number}`,
+  text: ` · ${typeLong(cellType(v.roomsLegal)).replace('\u2011', '-')} · ${formatNumber(v.area, { decimals: 1 })}${NBSP}м² · эт.${NBSP}${v.floor} · `,
   price: `${mln(v.price)}${NBSP}млн${NBSP}₽`,
 });
 

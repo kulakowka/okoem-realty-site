@@ -3,7 +3,7 @@
 //     немодальное #cell-preview со слотами из data-json ячейки, фокус на заголовок; другая ячейка — смена содержимого,
 //     повторный тап по той же — переход (клик не трогаем); мышь, клавиатура (detail 0) и Ctrl/⌘-клик — сразу на лот;
 //   · Esc и ✕ закрывают превью, фокус — обратно на ячейку;
-//   · «В ячейке» (query `cell`, replaceState) — тексты ячеек и их .vh; «Фильтры · {n}» (< 64em) — панель фильтра
+//   · «В ячейке» (query `cell`, replaceState) — тексты ячеек и их .vh; «Фильтры · {n}» — панель фильтра
 //     catalog и число активных условий по `lot-filter:change`.
 import { cellText, cellVh, modeOf, previewTitle, type CellData, type CellMode } from '../cell';
 

@@ -22,7 +22,7 @@ const d = cellData(lot);
     <h2 class="cell-preview__h" id="cell-preview-h" tabindex="-1">
       {previewTitle(d)}
     </h2>
-    <p class="cell-preview__price num" data-price>
+    <p class="cell-preview__price num" data-price data-queue={lot.queue.id}>
       {d[5]}
     </p>
     <HorizonMeter view={lot.view} variant="line" />
