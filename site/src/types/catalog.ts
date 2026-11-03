@@ -619,6 +619,8 @@ export const MortgagePrograms = z
   })
   .strict();
 export type MortgagePrograms = z.infer<typeof MortgagePrograms>;
+export type MortgageProgram = MortgagePrograms['programs'][number];
+export type MortgageProgramsInput = z.input<typeof MortgagePrograms>;
 
 // ── company.ts (D96, §7.3 А3) ──
 
@@ -836,6 +838,9 @@ export interface LotView {
   queue: { id: string; n: number; saleState: SaleState };
   building: { id: string; n: number; name: string; floors: number; kind: 'house' | 'townhouseBlock' };
   section: number | null; // номер секции; у ТХ — null
+  sectionId: string | null; // `tz-k4-s1`; у ТХ — null
+  /** Стояк — колонка шахматки (20 §20.11); у ТХ — null */
+  pos: number | null;
   number: number;
   floor: number;
   floorTo: number | null;
@@ -883,6 +888,8 @@ export interface LotView {
     svg: string;
     png: string;
   };
+  /** Экспликация лота: Σ комнат + Σ outdoor·k = area точно (D90 п. 2); без геометрии plans — null */
+  explication: { name: string; area: number }[] | null;
   views: ViewId[];
   orientation: Rumb[];
   view: ViewPassport & { asOf: string };
@@ -949,13 +956,87 @@ export interface PlanView {
   outdoor: Outdoor[];
   bathrooms: number;
   state: 'sale' | 'presale' | 'soldout';
+  /** «от» — минимум свободных; presale — цена со старта продаж */
   priceFrom: number | null;
+  priceTo: number | null;
   freeCount: number;
   lotsCount: number;
-  /** Экспликация номинала из геометрии (D90); до derived.json — null (TODO(plans)) */
+  /** Этажи «{a}–{b}» по тем же лотам, что и цена (soldout — по всем) */
+  floors: [number, number] | null;
+  /** Площади лотов планировки (фактические, не номинал) */
+  area: [number, number];
+  /** Очереди с лотами планировки (Dz `data-queues`), без concept */
+  queues: string[];
+  /** Корпуса со свободными лотами — ссылки на шахматки (20 §20.9 блок 2) */
+  buildings: { id: string; n: number }[];
+  /** presale: старт продаж (D83) */
+  salesStart: string | null;
+  /** Экспликация номинала из геометрии (D90); без геометрии plans — null */
   explication: { name: string; area: number }[] | null;
   svg: string;
   png: string;
+}
+
+/** Корпус или блок ТХ: «О корпусе» T09, строки T10 (20 §20.11–20.12, 50 §50.13) */
+export interface BuildingView {
+  id: string;
+  n: number;
+  name: string; // «Корпус 4», «Блок Т2»
+  kind: 'house' | 'townhouseBlock';
+  zhk: ZhkRefView;
+  queue: { id: string; n: number; saleState: SaleState };
+  state: BuildState;
+  floors: number;
+  ceiling: number;
+  sections: { id: string; n: number; total: number; free: number }[];
+  /** Квартиры и ТХ корпуса по статусам (concept — нули, D82) */
+  counts: { total: number; free: number; reserved: number; sold: number; closed: number };
+  priceFrom: number | null;
+  priceTo: number | null;
+  readyQuarter: string;
+  keysByDdu: string | null;
+  /** built: дата разрешения на ввод */
+  builtDate: string | null;
+  finish: FinishId;
+  /** Шахматка корпуса, если опубликована (D44): корпус 1 — `shahmatka/`, n ≥ 2 — `shahmatka/k{n}/` */
+  chess: string | null;
+  /** Файл генплана с подсветкой корпуса `/plans/genplan-{zhk}-k{n}.svg`; у блоков ТХ — null */
+  genplanFile: string | null;
+}
+
+/** Коммерческое помещение T25 (D24): цена с НДС, характеристики */
+export interface PremisesView {
+  id: string;
+  zhk: ZhkRefView;
+  queue: { id: string; n: number; saleState: SaleState };
+  building: { id: string; n: number; name: string };
+  number: number;
+  floor: number;
+  status: LotStatus;
+  area: number;
+  price: number; // с НДС
+  priceExVat: number;
+  vatRate: number;
+  ppm: number;
+  ceiling: number;
+  entrance: 'street' | 'street+yard';
+  wetPoint: boolean;
+  hood: boolean;
+  powerKw: number;
+  glazingM: number;
+  purposes: string[];
+  inSale: boolean;
+}
+
+/** Месяц хода строительства T11, T24 (10 §10.21): проценты и стадии — только отсюда (D47) */
+export interface ConstructionView {
+  id: string; // `tz-2026-10` после сдвига
+  zhk: ZhkRefView;
+  date: string;
+  month: string; // `2026-10`
+  text: string;
+  progress: { building: { id: string; n: number; name: string }; stage: Stage; pct: number; floorsDone: number | null }[];
+  media: string[];
 }
 
 export interface QueueLegal {
@@ -1006,6 +1087,8 @@ export interface CompanyFacts {
   buildingM2Floor: number; // «≈ 95 000 м²»
   buildingUnits: number;
   floorsMax: number;
+  /** «Потолки — от {facts.ceilingsMin} м» (70 §70.14.2): минимум по квартирам и ТХ на сайте */
+  ceilingsMin: number;
   landHa: number;
   team: number;
   founded: number;
