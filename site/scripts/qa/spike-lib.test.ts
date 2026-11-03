@@ -32,7 +32,7 @@ describe('standinCss', () => {
     expect(Math.abs(br(css) - 8 * KB)).toBeLessThan(0.01 * 8 * KB);
     expect(css).toContain('@layer components{.cat-');
     expect(standinCss('cat', 8 * KB)).toBe(css);
-  });
+  }, 30_000); // подбор br q11 по шагам: под нагрузкой машины (12 зон, браузерные тесты рядом) — до 9 с
 });
 
 describe('padIsobmff', () => {
