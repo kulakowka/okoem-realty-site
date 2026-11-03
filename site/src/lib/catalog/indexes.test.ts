@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { ANCHOR, legendAt } from '../legend.ts';
 import { isUnit, loadCatalog } from './load.ts';
 import {
+  buildingLine,
+  buildingView,
+  buildingsOf,
   companyFacts,
+  constructionOf,
+  documentsOf,
+  familyLimitPrice,
   feedDescription,
   fromLabel,
   getQueueLegal,
@@ -14,10 +20,14 @@ import {
   lotStats,
   parking,
   planView,
+  plainText,
   plansOf,
+  poiOf,
+  premisesOf,
   publishedOffers,
   sameLayoutOtherFloors,
   similar,
+  similarPlans,
   storage,
   zhkFacts,
   zhkView,
@@ -243,5 +253,115 @@ describe('паспорт вида на лотах каталога (10 §10.12)'
     const l6 = units.find((u) => u.buildingId === 'tz-k4' && u.floor === 6 && u.at === 'T');
     const l7 = units.find((u) => u.buildingId === 'tz-k4' && u.floor === 7 && u.at === 'T');
     expect([l6?.views, l7?.views]).toEqual([['yard'], ['water']]);
+  });
+});
+
+describe('проекции фазы 1 (20 §20.4, §20.9–20.12, 50 §50.13): потребители не читают сырые данные', () => {
+  it('LotView: секция, стояк и экспликация (Σ = area, D90); у ТХ — null', () => {
+    const v = lotView('tz-k4-118', cat);
+    expect([v.sectionId, v.pos, v.section]).toEqual(['tz-k4-s3', 5, 3]);
+    const th = lotView('sg-t2-1', cat);
+    expect([th.sectionId, th.pos, th.section]).toEqual([null, null, null]);
+    const withEx = cat.lots.filter(isUnit).find((u) => u.explication);
+    expect(withEx).toBeDefined();
+    const ex = lotView(withEx!.id, cat).explication!;
+    const out = withEx!.outdoor.reduce((s, o) => s + o.area * o.k, 0);
+    expect(Math.round((ex.reduce((s, r) => s + r.area, 0) + out) * 100) / 100).toBe(withEx!.area);
+  });
+  it('PlanView: «от — до», этажи, площади, очереди, корпуса со свободными; presale — старт продаж', () => {
+    expect(planView('tz-3e-72m', cat)).toMatchObject({
+      state: 'sale',
+      priceFrom: 22_849_820,
+      priceTo: 23_392_800,
+      freeCount: 30,
+      lotsCount: 51,
+      floors: [2, 5],
+      area: [71.8, 72.2],
+      queues: ['tz-2'],
+      buildings: [
+        { id: 'tz-k4', n: 4 },
+        { id: 'tz-k5', n: 5 },
+        { id: 'tz-k6', n: 6 },
+      ],
+      salesStart: null,
+    });
+    expect(planView('vl-3e-64m', cat)).toMatchObject({ state: 'presale', freeCount: 0, buildings: [], salesStart: '2026-11-14' });
+    for (const v of plansOf('oy', cat)) {
+      if (v.state === 'soldout') expect([v.priceFrom, v.priceTo]).toEqual([null, null]);
+      else expect(v.priceFrom! <= v.priceTo!).toBe(true);
+    }
+  });
+  it('похожие планировки: тот же ЖК, ± 1 комната или ± 15 % площади, ≤ 4', () => {
+    const me = planView('tz-3e-72m', cat);
+    const sim = similarPlans(me.id, 4, cat);
+    expect(sim.map((x) => x.id)).toEqual(['tz-3e-68m', 'tz-3e-76m', 'tz-3e-64m', 'tz-3e-62m']);
+    expect(sim.every((x) => x.zhk.id === 'tz' && x.id !== me.id)).toBe(true);
+  });
+  it('BuildingView ТЗ К4 и строка «О корпусе» T09 (50 §50.13)', () => {
+    const b = buildingView('tz-k4', cat);
+    expect(b).toMatchObject({
+      name: 'Корпус 4',
+      floors: 9,
+      queue: { id: 'tz-2', n: 2, saleState: 'sale' },
+      counts: { total: 146, free: 68, reserved: 3, sold: 60, closed: 15 },
+      chess: '/zhk/tihiy-zaton/shahmatka/k4/',
+      genplanFile: '/plans/genplan-tz-k4.svg',
+      builtDate: null,
+    });
+    expect(b.sections.map((s) => [s.n, s.total, s.free])).toEqual([
+      [1, 49, 21],
+      [2, 49, 24],
+      [3, 48, 23],
+    ]);
+    expect(b.sections.reduce((s, x) => s + x.free, 0)).toBe(b.counts.free);
+    expect(buildingLine(b)).toBe('Корпус 4: 9 этажей, 3 секции, 68 из 146 в продаже, ввод IV кв. 2027, отделка предчистовая');
+    expect(buildingLine(buildingView('sl-k1', cat))).toBe(
+      'Корпус 1: 6 этажей, 3 секции, 3 из 45 в продаже, дом введён в эксплуатацию 20 ноября 2025, без отделки',
+    );
+  });
+  it('корпуса ЖК без concept (D82): ВЛ — только vl-1; шахматка — по гейту D44', () => {
+    expect(buildingsOf('vl', cat).map((b) => b.id)).toEqual(['vl-k1', 'vl-k2', 'vl-k3', 'vl-t1', 'vl-t2', 'vl-t3']);
+    expect(buildingsOf('vl', cat).every((b) => b.chess === null && b.counts.free === 0)).toBe(true);
+    expect(() => buildingView(cat.buildings.find((b) => b.phaseId === 'vl-2')!.id, cat)).toThrow(/concept/);
+    expect(buildingsOf('sg', cat).every((b) => b.chess === null)).toBe(true); // СГ — club, шахматки нет
+    expect(buildingsOf('tz', cat).filter((b) => b.chess).length).toBe(6);
+  });
+  it('коммерция T25: 19 в продаже из 26, цена с НДС 22 %', () => {
+    const all = premisesOf({ all: true }, cat);
+    const sale = premisesOf({}, cat);
+    expect([all.length, sale.length]).toEqual([26, 19]);
+    for (const p of sale) expect(Math.round(p.price / (1 + p.vatRate))).toBe(p.priceExVat);
+  });
+  it('ход строительства: ТЗ и ОЯ × 4 месяца, новые сверху, проценты — из projects.yaml (D47)', () => {
+    expect(constructionOf('tz', cat).map((c) => c.id)).toEqual(['tz-2026-10', 'tz-2026-09', 'tz-2026-08', 'tz-2026-07']);
+    expect(constructionOf(undefined, cat)).toHaveLength(8);
+    expect(constructionOf('oy', cat)[0]?.progress[0]).toEqual({
+      building: { id: 'oy-k1', n: 1, name: 'Корпус 1' },
+      stage: 'roof',
+      pct: 56,
+      floorsDone: null,
+    });
+    expect(constructionOf('sg', cat)).toEqual([]);
+  });
+  it('документы, POI, агрегат паркинга очереди', () => {
+    expect(documentsOf({ projectId: 'tz' }, cat)).toHaveLength(7);
+    expect(documentsOf({ projectId: null }, cat).map((d) => d.type)).toEqual([
+      'uk-contract',
+      'acceptance',
+      'booking-sample',
+      'transfer-act',
+    ]);
+    expect(documentsOf({ phaseId: 'vl-1' }, cat)).toHaveLength(6);
+    expect(documentsOf({ projectId: 'sg', types: ['rve'] }, cat)).toHaveLength(2);
+    expect(poiOf('tz', cat)).toHaveLength(6);
+    expect(parking({ phaseId: 'tz-1' }, cat)).toEqual({ count: 240, free: 130, priceFrom: 1_700_000, priceTo: 2_400_000 });
+  });
+  it('факты: «Потолки — от» (70 §70.14.2); порог семейной — из программы (18 750 000)', () => {
+    expect(companyFacts(cat).ceilingsMin).toBe(2.9);
+    expect(familyLimitPrice(cat)).toBe(18_750_000);
+  });
+  it('feedDescription — простой текст без U+00A0, U+202F (50 §50.7)', () => {
+    for (const z of ['sg', 'sl', 'tz', 'oy'] as const) expect(feedDescription(z, {}, cat)).not.toMatch(/[\u00a0\u202f\u2011\u2060]/u);
+    expect(plainText('19\u202f450\u00a0₽ 152\u2011ФЗ')).toBe('19 450 ₽ 152-ФЗ');
   });
 });

@@ -1,19 +1,26 @@
 // Индексы, выборки и проекции каталога (10 §10.26, §7.3 А2). Счётчики, «от» и диапазоны — только отсюда;
 // компоненты читают проекции (LotView, ZhkView, PlanView, QueueLegal), сырые Lot/Project — нет. ВЛ на сайте — vl-1 (D82).
 // Все функции принимают каталог последним аргументом (по умолчанию — каталог сборки).
-import { dateText, fromMln } from '../format.ts';
+import { FORMS, plural } from '../plural.ts';
+import { NDASH, dateShort, dateText, formatNumber, fromMln, hoursText, quarterText } from '../format.ts';
 import { TIP, url, type Tip } from '../routes.ts';
-import { finishLabel, getCatalog, isUnit, type Catalog, type CatalogLot, type PhaseInfo, type Unit } from './load.ts';
-import { LEGEND, priceSub } from './schema.ts';
+import { finishLabel, getCatalog, isUnit, type Catalog, type CatalogLot, type PhaseInfo, type Premises, type Unit } from './load.ts';
+import { LEGEND, MORTGAGE_REF, priceSub } from './schema.ts';
 import { isPublicState, projectSaleState, promoChip, unitTitle } from './status.ts';
+import { MortgagePrograms } from '../../types/catalog.ts';
 import type {
   Building,
+  BuildingView,
   CompanyFacts,
+  ConstructionView,
+  DocumentItem,
   FloorPlan,
   Layout,
   LotStats,
   LotView,
   PlanView,
+  Poi,
+  PremisesView,
   Project,
   ProjectId,
   Promo,
@@ -62,8 +69,23 @@ const zhkRef = (p: Project) => ({ id: p.id, slug: p.slug, name: p.name });
 
 // ── Посадочные: предикаты типов и подборок (50 §50.4, D21, D94) ──
 
-/** Порог семейной ипотеки: limit(2 детей) / (1 − взнос) = 15 000 000 / 0,8. TODO(buy): из mortgage-programs.json */
-export const familyLimitPrice = () => 18_750_000;
+/** Программы ипотеки: mortgage-programs.json (buy), без файла — эталон 10 §10.17 (тест programs сверяет одно с другим) */
+let ref: MortgagePrograms | undefined;
+export const mortgagePrograms = (cat: Catalog = getCatalog()): MortgagePrograms =>
+  cat.mortgage ?? (ref ??= MortgagePrograms.parse(MORTGAGE_REF));
+
+/** Порог подборки «под семейную ипотеку»: limit(2 детей) / (1 − minDownPct/100) = 15 000 000 / 0,8 = 18 750 000 */
+export function familyLimitPrice(cat: Catalog = getCatalog()): number {
+  const family = need(
+    mortgagePrograms(cat).programs.find((p) => p.id === 'family'),
+    'программы family',
+  );
+  const two = need(
+    family.rates?.find((r) => r.children === 2),
+    'ставки семейной на 2 детей',
+  );
+  return Math.round(two.limit / (1 - family.minDownPct / 100));
+}
 
 export const TIP_MATCH: Readonly<Record<Tip, (u: Unit) => boolean>> = {
   studii: (u) => u.studio,
@@ -78,7 +100,7 @@ export const TIP_MATCH: Readonly<Record<Tip, (u: Unit) => boolean>> = {
   dvuhurovnevye: (u) => u.levels >= 2,
 };
 /** Подборка T16: TIP + gotovye, sdacha-{yyyy}, pod-semeynuyu-ipoteku, s-vysokimi-potolkami, taunhausy */
-export function facetMatch(facet: string): (u: Unit) => boolean {
+export function facetMatch(facet: string, cat: Catalog = getCatalog()): (u: Unit) => boolean {
   if (facet in TIP_MATCH) {
     const m = TIP_MATCH[facet as Tip];
     return (u) => u.kind === 'apartment' && m(u);
@@ -88,7 +110,7 @@ export function facetMatch(facet: string): (u: Unit) => boolean {
   const ap = (f: (u: Unit) => boolean) => (u: Unit) => u.kind === 'apartment' && f(u);
   const special: Record<string, (u: Unit) => boolean> = {
     gotovye: ap((u) => u.saleState === 'built'),
-    'pod-semeynuyu-ipoteku': ap((u) => u.price <= familyLimitPrice()),
+    'pod-semeynuyu-ipoteku': ap((u) => u.price <= familyLimitPrice(cat)),
     's-vysokimi-potolkami': ap((u) => u.ceiling >= 3.3),
     taunhausy: (u) => u.kind === 'townhouse',
   };
@@ -112,7 +134,7 @@ export interface LotQuery {
 export function lotsOf(q: LotQuery = {}, cat: Catalog = getCatalog()): Unit[] {
   const scope = q.scope ?? 'sale';
   const tip = q.tip ? TIP_MATCH[q.tip] : undefined;
-  const facet = q.facet ? facetMatch(q.facet) : undefined;
+  const facet = q.facet ? facetMatch(q.facet, cat) : undefined;
   return byId(cat).units.filter(
     (u) =>
       (scope === 'all' || (scope === 'sale' ? u.inSale : u.hasPage)) &&
@@ -177,7 +199,7 @@ export function quizBuckets(cat: Catalog = getCatalog()): { edges: number[]; vip
 
 /** Коммерческие помещения (T25): в продаже или все */
 export const commercial = (o: { projectId?: ProjectId; all?: boolean } = {}, cat: Catalog = getCatalog()) =>
-  cat.lots.filter((l) => l.kind === 'commercial' && (o.all || l.inSale) && (!o.projectId || l.projectId === o.projectId));
+  cat.lots.filter((l): l is Premises => l.kind === 'commercial' && (o.all || l.inSale) && (!o.projectId || l.projectId === o.projectId));
 
 type Agg = { count: number; free: number; priceFrom?: number; priceTo?: number; areaFrom?: number; areaTo?: number };
 const aggregate = (rows: Agg[]): Agg => {
@@ -197,10 +219,15 @@ const aggregate = (rows: Agg[]): Agg => {
   }
   return out;
 };
-/** Паркинг ЖК — агрегат очередей без concept (D25), цены с НДС */
-export const parking = (zhk: ProjectId, cat: Catalog = getCatalog()) => aggregate(sitePhases(zhk, cat).map((p) => p.parking));
-/** Кладовые ЖК — агрегат очередей без concept */
-export const storage = (zhk: ProjectId, cat: Catalog = getCatalog()) => aggregate(sitePhases(zhk, cat).map((p) => p.storage));
+/** Очереди агрегата: ЖК без concept или одна очередь (`{phaseId}`, блок 7 лота, 20 §20.10.2) */
+const aggPhases = (scope: ProjectId | { phaseId: string }, cat: Catalog) =>
+  typeof scope === 'string' ? sitePhases(scope, cat) : [phaseOf(scope.phaseId, cat)];
+/** Паркинг ЖК или очереди — агрегат (D25), цены с НДС */
+export const parking = (scope: ProjectId | { phaseId: string }, cat: Catalog = getCatalog()) =>
+  aggregate(aggPhases(scope, cat).map((p) => p.parking));
+/** Кладовые ЖК или очереди — агрегат */
+export const storage = (scope: ProjectId | { phaseId: string }, cat: Catalog = getCatalog()) =>
+  aggregate(aggPhases(scope, cat).map((p) => p.storage));
 
 /** Акции: идёт — start ≤ asOf ≤ end; опубликована (T20) — end ≥ asOf − 30 (D54) */
 export const isActive = (o: Promo, asOf: string) => o.start <= asOf && asOf <= o.end;
@@ -242,13 +269,24 @@ export function getQueueLegal(id: string, cat: Catalog = getCatalog()): QueueLeg
 /** Очереди ЖК на сайте, по порядку */
 export const queuesOf = (zhk: ProjectId, cat: Catalog = getCatalog()) => sitePhases(zhk, cat).map((p) => getQueueLegal(p.id, cat));
 
+/** Обычные пробелы и дефисы (50 §50.7: мета, JSON-LD, фиды, llms.txt — без U+00A0, U+202F, U+2011, U+2060) */
+export const plainText = (s: string) =>
+  s
+    .replace(/[\u00a0\u202f]/g, ' ')
+    .replace(/\u2011/g, '-')
+    .replace(/\u2060/g, '');
+
 /**
- * Концовка описаний фидов, групп и строки ЖК в llms.txt (D92, ч. 7 ст. 28) — `feeds-assert` сверяет побуквенно
+ * Концовка описаний фидов, групп и строки ЖК в llms.txt (D92, ч. 7 ст. 28) — `feeds-assert` сверяет побуквенно.
+ * Простой текст: обычные пробелы (plainText), даты — «1 ноября 2026».
  */
 export function feedDescription(target: Unit | ProjectId, o: { demo?: boolean } = {}, cat: Catalog = getCatalog()): string {
+  return plainText(feedTail(target, o.demo ?? true, cat));
+}
+function feedTail(target: Unit | ProjectId, demoOn: boolean, cat: Catalog): string {
   const queues = typeof target === 'string' ? queuesOf(target, cat) : [getQueueLegal(target.phaseId, cat)];
   const built = queues.filter((q) => q.saleState === 'built');
-  const demo = (o.demo ?? true) ? ' Демо-проект: компания вымышленная.' : '';
+  const demo = demoOn ? ' Демо-проект: компания вымышленная.' : '';
   const first = need(queues[0], 'очередей');
   if (built.length && built.length === queues.length) {
     const dates = built.map((q) => dateText(need(q.rve, 'РВЭ').date));
@@ -288,6 +326,7 @@ export function companyFacts(cat: Catalog = getCatalog()): CompanyFacts {
     buildingM2Floor: Math.floor(buildingM2 / 5000) * 5000,
     buildingUnits: building.length,
     floorsMax: Math.max(...cat.buildings.filter((b) => b.kind === 'house').map((b) => b.floors)),
+    ceilingsMin: Math.min(...units.filter((u) => u.saleState !== 'concept').map((u) => u.ceiling)),
     landHa: cat.company.landHa,
     team: cat.company.team,
     founded: cat.company.founded,
@@ -412,6 +451,8 @@ export function lotView(lotOrId: Unit | string, cat: Catalog = getCatalog()): Lo
     queue: { id: ph.id, n: ph.n, saleState: ph.saleState },
     building: { id: b.id, n: b.n, name: b.name, floors: b.floors, kind: b.kind },
     section: l.kind === 'apartment' ? Number(/-s(\d+)$/.exec(l.sectionId)?.[1]) : null,
+    sectionId: l.kind === 'apartment' ? l.sectionId : null,
+    pos: l.kind === 'apartment' ? l.pos : null,
     number: l.number,
     floor: l.floor,
     floorTo: l.floorTo ?? null,
@@ -456,6 +497,7 @@ export function lotView(lotOrId: Unit | string, cat: Catalog = getCatalog()): Lo
       svg: `${planFile}.svg`,
       png: `${planFile}.png`,
     },
+    explication: l.explication,
     views: l.views,
     orientation: l.orientation,
     view: l.view,
@@ -467,7 +509,7 @@ export function lotView(lotOrId: Unit | string, cat: Catalog = getCatalog()): Lo
   };
 }
 
-/** PlanView: состояние sale · presale · soldout, «от» — по свободным (presale — со старта продаж) */
+/** PlanView: состояние sale · presale · soldout, «от» — по свободным (presale — со старта продаж, soldout — нет цены) */
 export function planView(fpId: string, cat: Catalog = getCatalog()): PlanView {
   const fp = need(byId(cat).floorPlan.get(fpId), `планировки ${fpId}`);
   const p = projectOf(fp.projectId, cat);
@@ -476,7 +518,10 @@ export function planView(fpId: string, cat: Catalog = getCatalog()): PlanView {
   const free = lots.filter((u) => u.inSale);
   const presale = lots.length > 0 && lots.every((u) => u.saleState === 'presale');
   const priced = presale ? lots.filter((u) => u.status === 'free') : free;
+  const floorsOf = priced.length ? priced : lots;
   const d = cat.derived?.[fp.layoutId];
+  const queues = [...new Set(lots.map((u) => u.phaseId))].sort();
+  const houses = new Map(free.map((u) => [u.buildingId, buildingOf(u.buildingId, cat).n]));
   return {
     id: fp.id,
     slug: fp.slug,
@@ -499,8 +544,14 @@ export function planView(fpId: string, cat: Catalog = getCatalog()): PlanView {
     bathrooms: lay.bathrooms,
     state: presale ? 'presale' : free.length ? 'sale' : 'soldout',
     priceFrom: priced.length ? Math.min(...priced.map((u) => u.price)) : null,
+    priceTo: priced.length ? Math.max(...priced.map((u) => u.price)) : null,
     freeCount: free.length,
     lotsCount: lots.length,
+    floors: floorsOf.length ? range(floorsOf.map((u) => u.floor)) : null,
+    area: lots.length ? range(lots.map((u) => u.area)) : [lay.areaNominal, lay.areaNominal],
+    queues,
+    buildings: [...houses].map(([id, n]) => ({ id, n })).sort((a, b) => a.n - b.n),
+    salesStart: presale ? (queues.map((q) => phaseOf(q, cat).salesStart).find(Boolean) ?? null) : null,
     explication: d ? d.rooms.map((r) => ({ name: r.name, area: r.area })) : null,
     svg: `/plans/${p.id}-${fp.slug}.svg`,
     png: `/plans/${p.id}-${fp.slug}.png`,
@@ -512,6 +563,153 @@ export const plansOf = (zhk: ProjectId, cat: Catalog = getCatalog()) =>
     .filter((f) => f.projectId === zhk && f.status === 'active')
     .map((f) => planView(f.id, cat))
     .filter((v) => v.lotsCount > 0);
+
+/** Похожие планировки T07 (20 §20.9 блок 6): тот же ЖК, ± 1 комната или ± 15 % площади; ближе по площади — раньше */
+export function similarPlans(fpId: string, n = 4, cat: Catalog = getCatalog()): PlanView[] {
+  const me = planView(fpId, cat);
+  return plansOf(me.zhk.id, cat)
+    .filter((v) => v.id !== me.id && (Math.abs(v.rooms - me.rooms) <= 1 || Math.abs(v.areaNominal / me.areaNominal - 1) <= 0.15))
+    .sort((a, b) => Math.abs(a.areaNominal - me.areaNominal) - Math.abs(b.areaNominal - me.areaNominal) || (a.id < b.id ? -1 : 1))
+    .slice(0, n);
+}
+
+// ── Корпуса, коммерция, стройка, документы, POI ──
+
+const FINISH_ADJ: Readonly<Record<LotView['finish'], string>> = {
+  none: 'без отделки',
+  prefinish: 'отделка предчистовая',
+  final: 'отделка чистовая',
+  design: 'отделка дизайнерская',
+};
+
+/** BuildingView: «О корпусе» T09, строки T10; concept — ошибка (D10, D82) */
+export function buildingView(id: string, cat: Catalog = getCatalog()): BuildingView {
+  const b = buildingOf(id, cat);
+  const ph = phaseOf(b.phaseId, cat);
+  if (ph.saleState === 'concept') throw new Error(`buildingView: ${id} в очереди concept (D10)`);
+  const p = projectOf(b.projectId, cat);
+  const units = byId(cat).units.filter((u) => u.buildingId === b.id);
+  const free = units.filter((u) => u.inSale);
+  const count = (s: Unit['status']) => units.filter((u) => u.status === s).length;
+  const z = zhkView(p.id, cat);
+  const chess = z.gates.chess && b.kind === 'house' && (b.n === 1 || free.length > 0) ? url.chess(p, b.n) : null;
+  return {
+    id: b.id,
+    n: b.n,
+    name: b.name,
+    kind: b.kind,
+    zhk: zhkRef(p),
+    queue: { id: ph.id, n: ph.n, saleState: ph.saleState },
+    state: ph.state,
+    floors: b.floors,
+    ceiling: b.ceiling,
+    sections: cat.sections
+      .filter((s) => s.buildingId === b.id)
+      .map((s) => {
+        const mine = units.filter((u) => u.kind === 'apartment' && u.sectionId === s.id);
+        return { id: s.id, n: s.n, total: mine.length, free: mine.filter((u) => u.inSale).length };
+      }),
+    counts: { total: units.length, free: free.length, reserved: count('reserved'), sold: count('sold'), closed: count('closed') },
+    priceFrom: free.length ? Math.min(...free.map((u) => u.price)) : null,
+    priceTo: free.length ? Math.max(...free.map((u) => u.price)) : null,
+    readyQuarter: ph.readyQuarter,
+    keysByDdu: ph.saleState === 'built' ? null : (ph.keysByDdu ?? null),
+    builtDate: ph.saleState === 'built' ? (ph.rve?.date ?? null) : null,
+    finish: p.finish.base,
+    chess,
+    genplanFile: b.kind === 'house' ? `/plans/genplan-${p.id}-k${b.n}.svg` : null,
+  };
+}
+/** Корпуса и блоки ТХ ЖК на сайте (без concept), по порядку */
+export const buildingsOf = (zhk: ProjectId, cat: Catalog = getCatalog()) => {
+  const phases = new Set(sitePhases(zhk, cat).map((p) => p.id));
+  return cat.buildings.filter((b) => b.projectId === zhk && phases.has(b.phaseId)).map((b) => buildingView(b.id, cat));
+};
+
+const SECTION_FORMS = ['секция', 'секции', 'секций'] as const;
+/**
+ * Строка фактов корпуса T09 (50 §50.13): «Корпус 4: 9 этажей, 2 секции, 53 из 146 в продаже, ввод II кв. 2027,
+ * отделка предчистовая»; сданный — «дом введён в эксплуатацию 14 октября 2024». Обычные пробелы — набор у вёрстки.
+ */
+export function buildingLine(b: BuildingView): string {
+  const parts = [
+    plural(b.floors, FORMS.floor),
+    ...(b.kind === 'house' ? [plural(b.sections.length, SECTION_FORMS)] : []),
+    `${b.counts.free} из ${b.counts.total} в продаже`,
+    b.builtDate ? `дом введён в эксплуатацию ${dateText(b.builtDate)}` : `ввод ${quarterText(b.readyQuarter)}`,
+    FINISH_ADJ[b.finish],
+  ];
+  return plainText(`${b.name}: ${parts.join(', ')}`);
+}
+
+/** Коммерческое помещение T25 (D24): цена с НДС и без, характеристики */
+export function premisesView(l: Premises, cat: Catalog = getCatalog()): PremisesView {
+  const p = projectOf(l.projectId, cat);
+  const ph = phaseOf(l.phaseId, cat);
+  const b = buildingOf(l.buildingId, cat);
+  return {
+    id: l.id,
+    zhk: zhkRef(p),
+    queue: { id: ph.id, n: ph.n, saleState: ph.saleState },
+    building: { id: b.id, n: b.n, name: b.name },
+    number: l.number,
+    floor: l.floor,
+    status: l.status,
+    area: l.area,
+    price: l.price,
+    priceExVat: l.priceExVat,
+    vatRate: l.vatRate,
+    ppm: l.ppm,
+    ceiling: l.ceiling,
+    entrance: l.entrance,
+    wetPoint: l.wetPoint,
+    hood: l.hood,
+    powerKw: l.powerKw,
+    glazingM: l.glazingM,
+    purposes: l.purposes,
+    inSale: l.inSale,
+  };
+}
+/** Таблица T25: помещения в продаже (или все), ЖК → корпус → номер */
+export const premisesOf = (o: { projectId?: ProjectId; all?: boolean } = {}, cat: Catalog = getCatalog()): PremisesView[] =>
+  commercial(o, cat).map((l) => premisesView(l, cat));
+
+/** Ход строительства T11 (ЖК) и T24 (все): месяцы от новых к старым; проценты и стадии — только отсюда (D47) */
+export function constructionOf(zhk?: ProjectId, cat: Catalog = getCatalog()): ConstructionView[] {
+  return cat.projects
+    .filter((p) => !zhk || p.id === zhk)
+    .flatMap((p) =>
+      p.construction.map((c): ConstructionView => ({
+        id: c.id,
+        zhk: zhkRef(p),
+        date: c.date,
+        month: c.date.slice(0, 7),
+        text: c.text,
+        progress: c.progress.map((x) => {
+          const b = buildingOf(x.buildingId, cat);
+          return { building: { id: b.id, n: b.n, name: b.name }, stage: x.stage, pct: x.pct, floorsDone: x.floorsDone ?? null };
+        }),
+        media: c.media,
+      })),
+    )
+    .sort((a, b) => (a.date === b.date ? (a.zhk.id < b.zhk.id ? -1 : 1) : a.date < b.date ? 1 : -1));
+}
+
+/** Документы (T14, `/dokumenty/`, блок 8 лота): ЖК (`null` — компании), очередь, типы; concept-очередей нет в данных */
+export function documentsOf(
+  q: { projectId?: ProjectId | null; phaseId?: string; types?: readonly DocumentItem['type'][] } = {},
+  cat: Catalog = getCatalog(),
+): DocumentItem[] {
+  return cat.documents.filter(
+    (d) =>
+      (q.projectId === undefined || d.projectId === q.projectId) &&
+      (!q.phaseId || d.phaseIds.includes(q.phaseId)) &&
+      (!q.types || q.types.includes(d.type)),
+  );
+}
+
+/** POI ЖК (T12, FAQ «школы и сады»): «Легенда демо-проекта», оценка, не замер */
+export const poiOf = (zhk: ProjectId, cat: Catalog = getCatalog()): Poi[] => projectOf(zhk, cat).poi;
 
 // ── Посадочные T05, T05t, T16 (D94, 50 §50.4) → site/seo/landings.json ──
 
@@ -569,7 +767,7 @@ export function landings(cat: Catalog = getCatalog()): { pages: Landing[]; near:
   const years = [...new Set(cat.phases.filter((ph) => ph.saleState === 'sale').map((ph) => ph.readyQuarter.slice(0, 4)))].sort();
   const facets = [...TIP, 'gotovye', ...years.map((y) => `sdacha-${y}`), 'pod-semeynuyu-ipoteku', 's-vysokimi-potolkami', 'taunhausy'];
   for (const facet of facets) {
-    const set = free.filter(facetMatch(facet));
+    const set = free.filter(facetMatch(facet, cat));
     const per = new Map<ProjectId, number>();
     for (const u of set) per.set(u.projectId, (per.get(u.projectId) ?? 0) + 1);
     const zhkShare = set.length ? Math.max(...per.values()) / set.length : 0;
@@ -585,6 +783,133 @@ export function landings(cat: Catalog = getCatalog()): { pages: Landing[]; near:
     put({ path: url.facet(facet), t: 'T16', facet, count: set.length, share: r3(share), zhkShare: r3(zhkShare) }, fail);
   }
   return { pages, near };
+}
+
+// ── Токены 70 → данные (10 §10.26, 70 §70.18): legalTokens() и подстановка {token} ──
+
+/**
+ * Значение токена с типом: формат выбирает суффикс `{name:fmt}` (70 §70.0): дата — `text` «1 ноября 2026 года»
+ * (по умолчанию), `date` «01.11.2026», `iso`; квартал — `q` «II квартал 2027 года» (по умолчанию), `qs` «II кв. 2027»
+ */
+export type Token =
+  | { kind: 'text'; value: string }
+  | { kind: 'number'; value: number }
+  | { kind: 'date'; value: string }
+  | { kind: 'quarter'; value: string };
+export type LegalTokens = ReadonlyMap<string, Token>;
+export type TokenFormat = 'text' | 'date' | 'iso' | 'q' | 'qs';
+/** Область токенов: `queue.*` — очередь (QueueLegal), `program.*` и `creditor.*` — программа ипотеки */
+export interface TokenScope {
+  queue?: string;
+  program?: MortgagePrograms['programs'][number]['id'];
+}
+
+/** `{company.legal.name}`, `{queue.rve.date:text}`; не трогает `{{d …}}` легенды (D7) и `${…}` кода */
+export const TOKEN_RE = /(?<![{$])\{([a-zA-Z][\w-]*(?:\.[\w-]+)+|asOf)(?::([a-z]+))?\}(?!\})/g;
+
+const ISO_D = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_Q = /^\d{4}-Q[1-4]$/;
+const ROMAN_Q = ['I', 'II', 'III', 'IV'] as const;
+const LAND: Readonly<Record<string, string>> = { own: 'собственность', lease: 'аренда' };
+const CONTRACT: Readonly<Record<string, string>> = { ddu: 'ДДУ', dkp: 'ДКП' };
+
+/** Ключ элемента массива объектов: id, число детей (ставки семейной) или номер с 1 */
+const keyOf = (x: unknown, i: number) => {
+  const o = x as { id?: string; children?: number };
+  return o.id ?? o.children ?? i + 1;
+};
+/** Плоский словарь: скаляры по путям, массивы скаляров — `.1`, `.2` и целиком через запятую, объекты с id — по id */
+function flatten(out: Map<string, Token>, prefix: string, v: unknown): void {
+  if (v === null || v === undefined) return;
+  if (typeof v === 'number') out.set(prefix, { kind: 'number', value: v });
+  else if (typeof v === 'string')
+    out.set(
+      prefix,
+      ISO_D.test(v) ? { kind: 'date', value: v } : ISO_Q.test(v) ? { kind: 'quarter', value: v } : { kind: 'text', value: v },
+    );
+  else if (typeof v === 'boolean') return;
+  else if (Array.isArray(v)) {
+    if (!v.length) return;
+    if (v.every((x) => typeof x === 'number' || typeof x === 'string')) {
+      v.forEach((x, i) => flatten(out, `${prefix}.${i + 1}`, x));
+      const words = v.map((x) => (typeof x === 'number' ? formatNumber(x, { group4: false }) : x));
+      out.set(prefix, {
+        kind: 'text',
+        value: words.length > 1 ? `${words.slice(0, -1).join(', ')} и ${words.at(-1)}` : `${words[0] ?? ''}`,
+      });
+    } else v.forEach((x, i) => flatten(out, `${prefix}.${keyOf(x, i)}`, x));
+  } else for (const [k, x] of Object.entries(v)) flatten(out, `${prefix}.${k}`, x);
+}
+
+/**
+ * Токены юридических текстов, страниц и оговорок (10 §10.26): `company.*` (D96, без salesOffices), `warranty.*`
+ * (= company.warranty, 70 §70.13), `facts.*` (companyFacts), `market.*`, `mortgagePrograms.*`, `asOf`; с областью —
+ * `queue.*` (QueueLegal) и `program.*`, `creditor.*`. ИНН и ОГРН — только company.legal (видимы в #rekvizity, D32).
+ */
+export function legalTokens(scope: TokenScope = {}, cat: Catalog = getCatalog()): LegalTokens {
+  const out = new Map<string, Token>();
+  flatten(out, 'company', { ...cat.company, salesOffices: undefined }); // офисы — проекция zhkView().office
+  out.set('company.hours', { kind: 'text', value: `${hoursText(cat.company.hours)} по Москве` });
+  out.set('company.processors', { kind: 'text', value: cat.company.processors.map((x, i) => (i ? lc(x.role) : x.role)).join(', ') });
+  for (const [zk, [a, b]] of Object.entries(cat.company.partner.commissionPct))
+    out.set(`company.partner.commissionPct.${zk}`, { kind: 'text', value: `${formatNumber(a)}${NDASH}${formatNumber(b)}` });
+  flatten(out, 'warranty', cat.company.warranty);
+  flatten(out, 'facts', companyFacts(cat));
+  flatten(out, 'market', cat.market);
+  const mp = mortgagePrograms(cat);
+  flatten(out, 'mortgagePrograms', { asOf: mp.asOf, insurance: mp.insurance });
+  out.set('asOf', { kind: 'date', value: cat.asOf });
+  if (scope.queue) {
+    const q = getQueueLegal(scope.queue, cat);
+    flatten(out, 'queue', { ...q, contract: CONTRACT[q.contract], land: q.land ? { kind: LAND[q.land.kind], date: q.land.date } : null });
+  }
+  if (scope.program) {
+    const pr = need(
+      mp.programs.find((p) => p.id === scope.program && p.status === 'active'),
+      `программы ${scope.program} (active)`,
+    );
+    const rate = pr.rate === 'market' ? cat.market.marketRate.value : pr.rate;
+    flatten(out, 'program', { ...pr, rate, subsidyYears: pr.subsidyMonths ? pr.subsidyMonths / 12 : undefined, source: undefined });
+    flatten(
+      out,
+      'creditor',
+      mp.creditors.find((c) => c.id === pr.creditorId),
+    );
+  }
+  return out;
+}
+const lc = (s: string) => (/^[А-ЯЁ][а-яё]/.test(s) ? s[0]!.toLowerCase() + s.slice(1) : s);
+
+/** Текст токена по формату; несовместимый формат — ошибка */
+export function tokenText(t: Token, fmt?: string): string {
+  const bad = () => {
+    throw new Error(`[legal-tokens] формат «${fmt}» не подходит к ${t.kind}`);
+  };
+  switch (t.kind) {
+    case 'text':
+      return fmt && fmt !== 'text' ? bad() : t.value;
+    case 'number':
+      return fmt ? bad() : formatNumber(t.value, { group4: false });
+    case 'date':
+      if (!fmt || fmt === 'text') return `${dateText(t.value)} года`;
+      if (fmt === 'date') return dateShort(t.value);
+      return fmt === 'iso' ? t.value : bad();
+    case 'quarter': {
+      if (fmt === 'qs') return quarterText(t.value);
+      if (fmt && fmt !== 'q' && fmt !== 'text') return bad();
+      const [y, n] = t.value.split('-Q');
+      return `${ROMAN_Q[Number(n) - 1]} квартал ${y} года`;
+    }
+  }
+}
+
+/** Подстановка всех `{token}` в тексте; неизвестный токен — ошибка сборки (legal-tokens.test ловит раньше) */
+export function fillTokens(text: string, tokens: LegalTokens): string {
+  return text.replace(TOKEN_RE, (_, name: string, fmt?: string) => {
+    const t = tokens.get(name);
+    if (!t) throw new Error(`[legal-tokens] нет токена «${name}»`);
+    return tokenText(t, fmt);
+  });
 }
 
 // ── [legend-sync]: данные = SPEC §2 (гейт qa-gates, тест data) ──
