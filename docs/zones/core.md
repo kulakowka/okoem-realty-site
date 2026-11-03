@@ -104,3 +104,19 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 6. **L0:** preload JSON — `import catalogUrl from '~/.generated/catalog.json?url'` (проверено: в сборке — `/_astro/catalog.<hash>.json`, 6,4 КБ br).
 7. **`seo/landings.json`** (владелец — core) пишет `scripts/catalog/landings.mjs` (data) на 2026-11-01 через тот же prettier; 10 §10.1 называет вход `scripts/seo/landings.mjs` — можно обернуть его вызовом `landings()` или перенести скрипт. В `near` — поле `fail`.
 8. **`meta()` T08/T08t (фаза 1):** формулы 50 §50.8 и `TYPE` сейчас собраны в `src/lib/catalog/seo.test.ts`; когда появятся `lib/seo.ts:meta()` и `lib/morph.ts`, тест переходит на них (проверки те же: уникальность 670 лотов в `closed` и `open`).
+
+## Спайки фазы 0 (03.11.2026, тех-лид)
+
+Итоги и цифры — журнал SPEC, строка 1.2. Страницы — `src/dev/spike-{t01,t04,t08}.astro` и блоки-заглушки `spike-blocks.astro` (core, маршруты `/_spike/{t}/` только при `SPIKE=1`); прогон — `node scripts/qa/spike.mjs [a fouc b crawl serif] --runs 3` (qa), отчёт — `dist-spike-report/spike.json`.
+
+**Что поменялось в каркасе**
+
+1. **`base.css` ← `ui.css`:** вкладки (`.tabs__*` вместе с `html:not(.js) .tabs__list` и `.js .tabs__panel:not(.is-on)`), чипы (`.chip*`, `.chips`) и `HorizonMeter line` (`.hm--line`) — в критическом слое `base`. Они стоят в 1Э T01 (чипы подборок), T04–T08 (полоса фильтров, вкладки и «Вид» лота); при `<link>` в `<main>` до прихода `site.css` рисовались без стилей: при CSS +1,5 с на t01 — 53 расхождения стиля и геометрии (чипы), на t08 — 66 (вкладки показывали все панели, «Вид» — 16 px вместо 14), CLS 0,0166 mobile. После — 0 расхождений, CLS 0. Инлайн-CSS 5,7 → 5,9 КБ br (t08 с `plan.css` — 6,3 → 6,5; ≤ 9), `site.css` 2,6 → 2,2.
+2. **`Base.astro`: слой `[data-nosnippet]` (бар, cookie) — после шапки и подменю, перед `<main>`** (было — в конце `<body>`). `<link>` в `<main>` останавливает парсер, и бар после футера появлялся только с приходом CSS: при троттлинге LH mobile — FCP +114 мс (t01), +316 (t04, `catalog.css`), +467 (t08, `catalog.css` + `buy.css`), а SPEC §6.7 требует бар с первой отрисовки на T04, T08, T09. Сейчас бар — в одном кадре с FCP, LH 100 × 4, CLS 0. Фокус: skip-link → шапка → бар → `<main>` (skip-link ведёт в `#main`). Порядок `<body>` в 60 §60.5 в этом пункте устарел — правка зафиксирована в журнале SPEC 1.2.
+
+**Наблюдения (решать владельцам)**
+
+- `frame/header.ts` ставит `html.cta-in-view` по IO на `[data-hero-cta]` и на профиле `lot`, хотя SSR Base для `lot` его не ставит: после L2 бар T08 прячется, пока ◀ целиком во вьюпорте. Сверить с D88 (на лоте цена — в баре).
+- `<Img>` в контейнере «по содержимому» (grid `justify-items: start`, как у `.site-hero`; inline-flex) до загрузки кадра имеет бокс 0 × 0 — первая версия спайка t01 дала CLS 0,28 (mobile) и 0,16–0,46 (desktop) в каждом прогоне, где AVIF приходил после первой отрисовки. `.site-hero` — не для кадров; hero T01/T03 (complex) — кадр блоком на всю ширину. FOUC-проверка спайка теперь задерживает и AVIF (+2 с).
+- H1 главной на 360: `.rest` — 3 строки («Новостройки бизнес- / и премиум-класса / в Подмосковье»: типограф держит предлоги), 20 §20.5 ждёт 2 (+26 px; диагностика D98) → complex, content.
+- D40 подтверждён: preload SS4-cyr на мобайле (вариант `ss4all`) не меняет ни LCP, ни критические байты — SS4 и без preload скачивается до конца LCP-кадра (H1 в hero); экономии «−13 КБ» в LH нет, вреда тоже. Без preload Onest — CLS 0,023 на T04 desktop (> 0,01): preload Onest обязателен.

@@ -27,25 +27,28 @@ export function criticalBytes(lhr) {
 }
 
 /**
- * Узел LCP из lcp-breakdown-insight (LH 13)
+ * Узел LCP из lcp-breakdown-insight (LH 13); path — цепочка «индекс,ТЕГ» от <html> до узла
  * @param {Lhr} lhr
- * @returns {{ selector: string, snippet: string } | null}
+ * @returns {{ selector: string, snippet: string, path: string } | null}
  */
 export function lcpNode(lhr) {
   const items = lhr.audits['lcp-breakdown-insight']?.details?.items ?? [];
   const node = items.find((x) => x.type === 'node');
-  return node ? { selector: node.selector ?? node.path ?? '', snippet: node.snippet ?? '' } : null;
+  return node ? { selector: node.selector ?? node.path ?? '', snippet: node.snippet ?? '', path: node.path ?? '' } : null;
 }
 
 /**
  * Совпадает ли узел LCP с селектором templates.json: `img[data-lcp]` · `h1` · `[data-price]` (§7.3 А6).
- * LH отдаёт снимок открывающего тега (`<h1 class="…">`) — сверяем тег и атрибуты по нему.
+ * LH отдаёт снимок открывающего тега (`<h1 class="…">`) — сверяем тег и атрибуты по нему. Селектор-тег засчитывает
+ * и потомка: у H1-split (`.main`, `.rest` — блоки) LCP-узлом Chrome считает `span.main` (спайк a, фаза 0).
  * @param {string} selector
  * @param {string} snippet
+ * @param {string} [path] — `lcpNode().path`, «1,HTML,1,BODY,…,1,H1,0,SPAN»
  */
-export function lcpMatches(selector, snippet) {
+export function lcpMatches(selector, snippet, path = '') {
   const m = /^([a-z][a-z0-9-]*)?((?:\[[a-z-]+\])*)$/.exec(selector);
   if (!m) throw new Error(`lcp: неподдержанный селектор «${selector}»`);
+  if (m[1] && !m[2] && path.split(',').slice(0, -1).includes(m[1].toUpperCase())) return true;
   const open = /^<([a-z][a-z0-9-]*)([^>]*)>?/i.exec(snippet.trim());
   if (!open) return false;
   const [, tag, attrs] = open;
@@ -58,7 +61,7 @@ export function lcpMatches(selector, snippet) {
  * Сводка прогона: баллы, метрики, LCP-узел, критические байты, консоль, провалившиеся аудиты
  * @param {Lhr} lhr
  * @returns {{ scores: Record<string, number>, fcp: number, lcp: number, tbt: number, cls: number | null, critical: number | null,
- *   lcpElement: string | null, console: number, fails: string[] }}
+ *   lcpElement: string | null, lcpPath: string | null, console: number, fails: string[] }}
  */
 export function summarize(lhr) {
   const a = lhr.audits;
@@ -73,6 +76,7 @@ export function summarize(lhr) {
     cls: a['cumulative-layout-shift']?.numericValue == null ? null : +a['cumulative-layout-shift'].numericValue.toFixed(3),
     critical: criticalBytes(lhr),
     lcpElement: node?.snippet || node?.selector || null,
+    lcpPath: node?.path || null,
     console: consoleItems.length,
     fails: Object.values(a)
       .filter((x) => x.score !== null && x.score < 0.9 && !['informative', 'manual', 'notApplicable'].includes(x.scoreDisplayMode))
@@ -104,7 +108,8 @@ export function verdict(s, { form, cats, lcp }) {
     if (s.cls == null || s.cls > CLS_MAX) errors.push(`[cls] ${s.cls}`);
     if (s.critical != null && s.critical > CRITICAL_KB[form] * 1024)
       errors.push(`[critical] ${(s.critical / 1024).toFixed(1)} КБ > ${CRITICAL_KB[form]}`);
-    if (lcp && !(s.lcpElement && lcpMatches(lcp, s.lcpElement))) errors.push(`[lcp-element] ${s.lcpElement ?? '—'} ≠ ${lcp}`);
+    if (lcp && !(s.lcpElement && lcpMatches(lcp, s.lcpElement, s.lcpPath ?? '')))
+      errors.push(`[lcp-element] ${s.lcpElement ?? '—'} ≠ ${lcp}`);
   }
   if (s.console) errors.push(`[no-console] ${s.console}`);
   return errors;

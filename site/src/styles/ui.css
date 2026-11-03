@@ -1,5 +1,6 @@
-/* UI ниже первого экрана (site.css, D76): мега-меню, #menu, диалоги, шторки, вкладки, чипы, футер, тост, HorizonMeter,
-   reveal и переходы постоянных слоёв (40 §40.6). Всё — в @layer components; движение — только в no-preference. */
+/* UI ниже первого экрана (site.css, D76): мега-меню, #menu, диалоги, шторки, футер, тост, HorizonMeter scale и block,
+   reveal и переходы постоянных слоёв (40 §40.6); вкладки, чипы и HorizonMeter line — в критическом base.css (спайк a).
+   Всё — в @layer components; движение — только в no-preference. */
 @layer components {
   /* Мега-меню ≥ 64em (30 §30.8): chalk-50, рамка-верх, тень, без цен и счётчиков */
   .mega {
@@ -259,104 +260,7 @@
     inline-size: 100%;
   }
 
-  /* Вкладки (APG): без JS — панели подряд; с JS — только .is-on */
-  .tabs__list {
-    display: flex;
-    gap: var(--space-4);
-    overflow-x: auto;
-    border-block-end: 1px solid var(--chalk-300);
-    scrollbar-width: none;
-  }
-  .tabs__tab {
-    min-block-size: var(--control-tap);
-    padding-inline: var(--space-1);
-    color: var(--stone-700);
-    font: 500 1rem/1.5rem var(--font-sans);
-    white-space: nowrap;
-  }
-  .tabs__tab[aria-selected='true'] {
-    color: var(--ink-900);
-    box-shadow: inset 0 -2px var(--pine-700);
-  }
-  .tabs__panel {
-    padding-block: var(--space-5);
-  }
-  html:not(.js) .tabs__list {
-    display: none;
-  }
-  .js .tabs__panel:not(.is-on) {
-    display: none;
-  }
-
-  /* Чипы (30 §30.7.2): 44, радиус 999; выбран — ink-900/chalk-0 + check */
-  .chip {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    min-block-size: var(--control-tap-chip);
-    padding: 0 var(--space-4);
-    border: 1px solid var(--stone-600);
-    border-radius: var(--r-pill);
-    background: var(--chalk-0);
-    color: var(--ink-900);
-    font: 500 0.875rem/1.25rem var(--font-sans);
-    text-decoration: none;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .chip .icon {
-    inline-size: 16px;
-    block-size: 16px;
-  }
-  .chip__check {
-    display: none;
-  }
-  .chip:has(:checked),
-  .chip[aria-current] {
-    background: var(--ink-900);
-    border-color: var(--ink-900);
-    color: var(--chalk-0);
-  }
-  .chip:has(:checked) .chip__check {
-    display: block;
-  }
-  .chip:has(:focus-visible) {
-    outline: 2px solid var(--chalk-0);
-    box-shadow: 0 0 0 5px var(--ink-900);
-  }
-  .chip--zero {
-    border-color: var(--chalk-300);
-    color: var(--stone-700);
-  }
-  .chip__n {
-    color: var(--stone-700);
-  }
-  .chip:has(:checked) .chip__n {
-    color: inherit;
-  }
-  .chips {
-    display: flex;
-    gap: var(--space-2);
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    padding: 6px;
-    margin: -6px;
-    scrollbar-width: none;
-  }
-
-  /* HorizonMeter (30 §30.11) */
-  .hm--line {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    color: var(--zhk-fg);
-    font: 500 0.875rem/1.25rem var(--font-sans);
-  }
-  .hm--line .icon {
-    inline-size: 16px;
-    block-size: 16px;
-  }
+  /* HorizonMeter (30 §30.11): scale и block; line — в base.css (1Э лота) */
   .hm--scale {
     display: grid;
     gap: var(--space-2);

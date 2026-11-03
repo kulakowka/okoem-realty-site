@@ -91,3 +91,13 @@ Worktree во временной папке, ветка от `main`. Комми�
 4. **`!important` у `[hidden]` и `.vh`** — стандартный сброс; разрешить в 60 §60.7 п. 7 наравне с reduced motion?
 5. **`[svg-inline]`:** символы бренда в инлайн-спрайте (п. 7) и `hm__bar` (вопрос core № 3).
 6. **T09 в покрытии §6.1** — только ТЗ К4 (`T09k`, n); `shahmatka/` (корпус 1, i) эталоном не покрыт — добавить?
+
+## Спайки фазы 0 (03.11.2026, тех-лид)
+
+Итоги и цифры — журнал SPEC, строка 1.2.
+
+- **`scripts/qa/spike.mjs` + `spike-lib.mjs`** (тест `spike-lib.test.ts`): сборка `SPIKE=1` в `dist-spike` (open) и `dist-spike-closed`; заглушки входов зон `catalog.css` 8,0 и `buy.css` 5,0 КБ br (`.cache/spike/`, страницы берут их через `import.meta.glob`); весовой LCP — AVIF-плейсхолдеры добиты боксом `free` до бюджета (42 КБ на 768w, 150 на 1920w, прочие ширины — по площади); варианты страниц спайков a (`head`, `sazhen`, `inline`) и b (`onest`, `none`, `ss4all`); LH через `h2.mjs` и `lh.mjs` (mobile и desktop × 3, медиана); FOUC (внешний CSS +1,5 с, AVIF +2 с: стиль и геометрия 1Э до и после, CLS); время появления бара при троттлинге LH; `h1-lines`; robots.txt 50 §50.11 до `pages/robots.txt.ts`; тест антиквы (instancer + subset, `qa/shot.mjs` 320–1600). Пригодится спайкам фазы 1 (h — реальная T01 × 5, «T08 реальный»).
+- **`lh-summary.lcpMatches`**: селектор-тег засчитывает потомка по `path` LH — у H1-split LCP-узел `h1 > span.main` (t08 desktop был красным); в сводке — `lcpPath`.
+- **`known.json`**: ключ `.chips` — `ui.css` → `base.css` (правило переехало в критический CSS, нарушение то же).
+
+**Открытый вопрос к ядру — `[lcp-element]` на T04/T08 mobile.** LCP-узел — Dz `p.disclaimer` (372 × 60, больше H1 в одну строку 24 px), в той же отрисовке, что H1 (FCP = LCP: t04 961, t08 1052 мс). С `lcp: 'h1'` гейт красный на T04, T08 mobile (ожидаемо и на T05, T15, T16; desktop — `h1`). Предложение: значение `lcp: 'hero'` (узел — потомок слота hero, не cookie и не поздний узел выдачи) или `[data-disclaimer]` для mobile. До решения — `templates.json` не трогаю.

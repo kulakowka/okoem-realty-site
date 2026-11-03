@@ -35,6 +35,12 @@ describe('lcpMatches ([lcp-element], 60 §60.16 п. 10)', () => {
     ['[data-price]', '<span class="price" data-price="12000000">', true],
     ['[data-price]', '<span class="price">', false],
   ])('%s ~ %s → %s', (sel, snippet, ok) => expect(lcpMatches(sel, snippet)).toBe(ok));
+  it('потомок h1 (H1-split .main) засчитывается за h1; атрибутный селектор потомка не берёт', () => {
+    const path = '1,HTML,1,BODY,2,MAIN,0,SECTION,1,H1,0,SPAN';
+    expect(lcpMatches('h1', '<span class="main">', path)).toBe(true);
+    expect(lcpMatches('h1', '<p class="disclaimer">', '1,HTML,1,BODY,2,MAIN,0,SECTION,3,P')).toBe(false);
+    expect(lcpMatches('[data-price]', '<span class="main">', path)).toBe(false);
+  });
   it('сложный селектор не поддержан', () => expect(() => lcpMatches('main > h1', '<h1>')).toThrow());
 });
 

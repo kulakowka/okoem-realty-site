@@ -37,7 +37,7 @@
     "[css-owner] src/styles/tokens.css: .surface--dark — без префикса зоны core": "core",
     "[css-rule] src/styles/ui.css: #id в селекторе «#napisat»": "core",
     "[css-rule] src/styles/ui.css: #id в селекторе «html:has(#cell-preview:popover-open) .mobile-bar»": "core",
-    "[css-owner] src/styles/ui.css: .chips — без префикса зоны core": "core",
+    "[css-owner] src/styles/base.css: .chips — без префикса зоны core": "core",
     "[css-owner] src/styles/ui.css: .surface--dark — без префикса зоны core": "core",
     "[css-owner] src/styles/ui.css: .logo — без префикса зоны core": "core",
     "[css-owner] src/styles/ui.css: .mobile-bar — без префикса зоны core": "core",
