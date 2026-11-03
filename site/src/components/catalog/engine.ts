@@ -1,448 +1,288 @@
-// Движок <lot-filter> выдачи T04, T05, T15, T16 (20 §20.8.2–20.8.4, D91, 60 §60.8.3; бюджет ≤ 5 КБ br вне islands/,
-// D121). Состояние — FilterState (URL, replaceState), форма шторки — его вид (клон <template id="tpl-filters"> при
-// первом открытии). Пока шторка открыта — только фасеты и счётчик; любое закрытие = «Показать» (D91 п. 2): выход
-// шторки → yieldToMain → рендер → фокус на H2 «Найдено». Карточки — клон <template id="tpl-lot-tile"> + textContent.
+// Движок <lot-filter> выдачи T04, T05, T15, T16 (20 §20.8.2–20.8.4, D91, 60 §60.8.3; вне islands/, D121). Ядро —
+// состояние (FilterState ↔ URL, replaceState), данные и порядок выдачи; вид — по сценарию, отдельными чанками:
+// render.ts (карточки, «Применённые», «Пусто», Dz) — при первой перерисовке или «Показать ещё», sheet.ts (форма и
+// фасеты) — при открытии шторки, desk.ts (поповеры и sticky-сводка) — только ≥ 64em, url-state (query ↔ состояние,
+// пресеты, «Применённые») — когда состояние уходит от SSR или заход с ?. Так «открыть шторку» не тянет слоты карточек
+// и URL, а «Показать ещё» в состоянии SSR и вовсе обходится без движка (more.ts) — §7.3 Ж: ≤ 8 КБ на сценарий.
+// Любое закрытие шторки = «Показать» (D91 п. 2): выход шторки → yieldToMain → рендер → фокус на H2 «Найдено».
 import { load, yieldToMain, type Loaded } from './data';
-import { counts, relax, type Counts } from '~/lib/catalog/facets';
-import { ordered, select, state, type FilterState, type Group, type Range } from '~/lib/catalog/filter';
-import {
-  CARRY_KEY,
-  activeGroups,
-  carryQuery,
-  clearGroup,
-  fromQuery,
-  fromSearch,
-  groupText,
-  leavePreset,
-  search,
-  type LandingRef,
-} from '~/lib/catalog/url-state';
+import { ordered, select, state, type FilterState, type Group } from '~/lib/catalog/filter';
+import type { LandingRef } from '~/lib/catalog/url-state';
+import { pluralForm } from '~/lib/plural';
+import type { Item } from '~/lib/catalog/view';
 import type { ProjectId } from '~/types/catalog';
-import { cardNode, type CardCfg } from './cards';
-import { cmp as cmpList, fav as favList } from './store';
+import type { CardCfg } from './cards';
+import type { LotFilter } from './islands/lot-filter';
 
-interface Config extends CardCfg {
+export interface Config extends CardCfg {
   t: 'T04' | 'T05' | 'T15' | 'T16';
   z: ProjectId | null;
+  /** Пресет посадочной */
   p: Partial<FilterState>;
+  /** Сортировка страницы по умолчанию */
   s: FilterState['sort'];
+  /** Родитель посадочной (T04 / T15) */
   pa: string;
+  /** Опубликованные посадочные области с пресетами — уход с пресета */
   l: LandingRef[];
+  /** Круг ЖК T15 без фильтров (D91 п. 4) */
   rr: ProjectId[] | null;
+  /** Порядок SSR-выдачи (индексы строк JSON) — «Показать ещё» без движка (more.ts) */
+  o: number[];
+  /** URL catalog.json (оболочка) */
+  j: string;
+}
+type Url = typeof import('./url');
+
+/** Форма шторки (sheet.ts) */
+export interface Form {
+  write(): void;
+  read(): FilterState;
+  facets(): void;
+  /** Ошибка JSON: чипы aria-disabled, строка ошибки в шторке */
+  lock(on: boolean): void;
 }
 
-const PAGE = 24;
-const $ = <T extends Element = HTMLElement>(root: ParentNode, sel: string) => root.querySelector<T>(sel) as T;
+/** Состояние движка — общее для render, sheet и desk */
+export interface Ctx {
+  root: LotFilter;
+  cfg: Config;
+  data: Loaded | null;
+  s: FilterState;
+  /** Показано карточек («Показать ещё 24», history.state) */
+  shown: number;
+  /** URL отрисованной выдачи (SSR — чистый путь) */
+  rendered: string;
+  form: Form | null;
+  /** url-state, когда загружен (до того состояние = SSR) */
+  u: Url | null;
+  flats(n: number): string;
+  scope(): Item[];
+  results(): Item[];
+  url(): string;
+  writeUrl(): void;
+  apply(focus?: boolean): Promise<void>;
+  /** Состояние = пресет страницы (без своих фильтров) */
+  pristine(): boolean;
+  param(name: string, value: unknown): void;
+  /** Первый ввод в шторке: url-state — заранее, «Показать» потом ждёт только вид */
+  warm(): void;
+}
+
+export const PAGE = 24;
 const FLATS = ['квартира', 'квартиры', 'квартир'] as const;
 const HOUSES = ['таунхаус', 'таунхауса', 'таунхаусов'] as const;
-const count = (n: number, f: readonly [string, string, string]) => {
-  const a = n % 10;
-  const b = n % 100;
-  return `${n} ${f[a === 1 && b !== 11 ? 0 : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 1 : 2]}`;
-};
-const ids = (l: typeof favList | typeof cmpList) => new Set(l.all().map((x) => x.id));
-/** «15,5» → 15 500 000 (цена в млн) · «60» → 60; пусто и мусор — undefined */
-const num = (v: string, k = 1) => {
-  const x = Number(v.replace(/\s/g, '').replace(',', '.'));
-  return v.trim() && Number.isFinite(x) && x >= 0 ? Math.round(x * k) : undefined;
-};
-const fmt = (n: number | undefined, k = 1) => (n === undefined ? '' : String(n / k).replace('.', ','));
+/** «Показано» из history.state (возврат «лот → назад», bfcache): не меньше страницы */
+export const shownOf = (st: unknown) => Math.max(PAGE, Number((st as { shown?: unknown } | null)?.shown) || PAGE);
 
-export function start(root: HTMLElement) {
+export function start(root: LotFilter) {
   const cfg = JSON.parse(root.dataset.json ?? '{}') as Config;
-  // «Найдено 3 таунхауса» — на T05t и /taunhausy/ (пресет kind)
-  const flats = (n: number) => count(n, cfg.p.kind === 'townhouse' ? HOUSES : FLATS);
-  const ctx = { sort: cfg.s, preset: cfg.p };
+  const pc = { sort: cfg.s, preset: cfg.p };
   const path = location.pathname;
-  const sheet = $<HTMLDialogElement>(root, 'dialog');
-  const body = $(sheet, '.flt-sheet__body');
-  const tplForm = $<HTMLTemplateElement>(root, '#tpl-filters');
-  const tplLot = $<HTMLTemplateElement>(root, '#tpl-lot-tile');
-  const list = $<HTMLOListElement>(root, '.cat-results');
-  const quiz = list.querySelector('.cat-quiz');
-  const sort = $<HTMLSelectElement>(root, '.flt-sort__sel');
-  const applied = $(root, '.flt-applied');
-  const more = $(root, '.cat-more');
-  const empty = $(root, '.cat-empty');
-  const error = $(root, '.flt-error');
-  const found = $(root, '.flt-found');
-  const live = $(sheet, '.flt-live');
-  let form: HTMLFormElement | null = null;
-  let data: Loaded | null = null;
-  let shown = Math.max(PAGE, (history.state as { shown?: number } | null)?.shown ?? PAGE);
-  let focusOn: string;
-  let pushed = false;
-  let isOpen = false;
-  let timer = 0;
-  let rendered = location.pathname + location.search;
+  const sheet = root.querySelector('dialog') as HTMLDialogElement;
+  const list = root.querySelector('.cat-results') as HTMLOListElement;
+  const sort = root.querySelector('.flt-sort__sel') as HTMLSelectElement;
+  const found = root.querySelector('.flt-found') as HTMLElement;
+  const forms = cfg.p.kind === 'townhouse' ? HOUSES : FLATS;
+  let render: Promise<typeof import('./render')> | undefined;
+  let sheetMod: Promise<typeof import('./sheet')> | undefined;
+  let urlMod: Promise<Url> | undefined;
+  const view = () => (render ??= import('./render'));
+  // вид — всегда с url-state: «Применённые», URL и пресет нужны каждой перерисовке
+  const draw = (append = false) => Promise.all([view(), url()]).then(([m]) => m.render(c, append));
+  /** url-state: до первого ухода от SSR (или захода с ?) не нужен — его нет и в «открыть шторку» */
+  // import() — отдельным выражением, без .then на нём: иначе Vite оборачивает всю цепочку и no-preload-helper core
+  // её не снимает — в чанк попадает __vitePreload из L1 (ломается встраивание boot)
+  const loadUrl = () => import('./url');
+  const url = () => (urlMod ??= loadUrl().then((m) => (c.u = m)));
 
-  // ── Состояние: URL + перенос data-carry (sessionStorage) ──
-  let s = fromSearch(location.search, ctx);
-  try {
-    const carry = sessionStorage.getItem(CARRY_KEY);
-    if (carry) {
-      sessionStorage.removeItem(CARRY_KEY);
-      s = fromQuery(carryQuery(carry), s);
-    }
-  } catch {
-    // без хранилища переноса нет
-  }
-  const ssr = !search(s, ctx); // состояние = SSR: выдачу не перерисовываем
-  sort.value = s.sort;
-
-  const scope = () => (data ? (cfg.z ? data.items.filter((it) => it.zhk === cfg.z) : data.items) : []);
-  const pristine = () => !activeGroups(s, cfg.p).length && s.sort === cfg.s;
-  const results = () => (data ? ordered(select(scope(), s, data.promos), pristine() ? cfg.rr : null, PAGE / 4) : []);
-  const url = () => {
-    const q = search(s, ctx);
-    return q ? `${path}?${q}` : path;
+  const c: Ctx = {
+    root,
+    cfg,
+    data: null,
+    s: state({ ...cfg.p, sort: cfg.s }),
+    shown: shownOf(history.state),
+    rendered: path,
+    form: null,
+    u: null,
+    flats: (n) => `${n} ${pluralForm(n, forms)}`,
+    scope: () => (c.data ? (cfg.z ? c.data.items.filter((it) => it.zhk === cfg.z) : c.data.items) : []),
+    results: () => (c.data ? ordered(select(c.scope(), c.s, c.data.promos), c.pristine() ? cfg.rr : null, PAGE / 4) : []),
+    url: () => {
+      const q = c.u?.search(c.s, pc);
+      return q ? `${path}?${q}` : path;
+    },
+    writeUrl: () => history.replaceState({ ...(history.state as object), shown: c.shown }, '', c.url()),
+    apply,
+    pristine: () => !c.u || (!c.u.activeGroups(c.s, cfg.p).length && c.s.sort === cfg.s),
+    param: (name, value) => document.dispatchEvent(new CustomEvent('param', { detail: { name, value } })), // 80 §80.14
+    warm: () => void url(),
   };
-  const writeUrl = () => history.replaceState({ ...(history.state as object), shown }, '', url());
-
-  // ── Форма — вид состояния ──
-  const ensureForm = () => {
-    if (!form) {
-      body.prepend(tplForm.content.cloneNode(true));
-      form = $<HTMLFormElement>(body, 'form');
-      form.addEventListener('input', onInput);
-      form.addEventListener('change', onInput);
-      // Enter в поле цены — как «Показать»: закрыть шторку (close применит)
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        s = readForm();
-        sheet.close();
-      });
-      writeForm();
-      if (data) facets();
-    }
-    return form;
-  };
-  /** Группа флажка: имя `rooms[]` → `rooms` */
-  const key = (i: HTMLInputElement) => i.name.replace('[]', '');
-  const field = (name: string) => form?.elements.namedItem(name) as HTMLInputElement | null;
-  const setRange = (name: string, r: Range, k = 1) => {
-    const lo = field(`${name}-min`);
-    const hi = field(`${name}-max`);
-    if (lo) lo.value = fmt(r.min, k);
-    if (hi) hi.value = fmt(r.max, k);
-  };
-  function writeForm() {
-    if (!form) return;
-    const on: Record<string, readonly (string | number)[]> = {
-      zhk: s.zhk,
-      korpus: s.korpus,
-      rooms: s.rooms,
-      ready: s.ready,
-      finish: s.finish,
-      view: s.view,
-      feat: s.feat,
-      promo: s.promo ? [s.promo] : [],
-      etazh: [...(s.notFirst ? ['not-first'] : []), ...(s.notLast ? ['not-last'] : [])],
-    };
-    for (const i of form.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) {
-      if (i.name === 'euro') i.checked = s.euro;
-      else if (i.name === 'status') i.checked = s.reserved;
-      else i.checked = (on[key(i)] ?? []).map(String).includes(i.value);
-    }
-    setRange('price', s.price, 1e6);
-    setRange('area', s.area);
-    setRange('floor', s.floor);
+  // состояние из URL и переноса `carry` (20 §20.21, только свой путь — оболочка сняла его при подключении)
+  const fromUrl =
+    location.search || root.carry
+      ? url().then((u) => {
+          c.s = u.fromSearch(location.search, pc);
+          const carried = u.carryQuery(root.carry, path);
+          if (carried) c.s = u.fromQuery(carried, c.s);
+          c.form?.write();
+        })
+      : null;
+  // поля, изменённые до движка (оболочка держит touched): сортировка — в состояние, форма — в sheet.ts
+  const early = root.touched.get(sort);
+  if (typeof early === 'string') {
+    c.s = { ...c.s, sort: early as FilterState['sort'] };
+    void url();
   }
-  const readRange = (name: string, k = 1): Range | null => {
-    const lo = num(field(`${name}-min`)?.value ?? '', k);
-    const hi = num(field(`${name}-max`)?.value ?? '', k);
-    const bad = lo !== undefined && hi !== undefined && lo > hi;
-    for (const x of [field(`${name}-min`), field(`${name}-max`)]) x?.setAttribute('aria-invalid', String(bad));
-    form?.querySelector(`[id$="-${name}-err"]`)?.toggleAttribute('hidden', !bad);
-    return bad ? null : { ...(lo !== undefined ? { min: lo } : {}), ...(hi !== undefined ? { max: hi } : {}) };
-  };
-  function readForm(): FilterState {
-    const f = ensureForm();
-    const vals = (name: string) => [...f.querySelectorAll<HTMLInputElement>(`input[name="${name}[]"]:checked`)].map((i) => i.value);
-    const promo = vals('promo');
-    const next = state({
-      ...s,
-      zhk: vals('zhk') as ProjectId[],
-      korpus: vals('korpus').map(Number),
-      rooms: vals('rooms').map(Number),
-      euro: !!field('euro')?.checked,
-      ready: vals('ready') as FilterState['ready'],
-      finish: vals('finish') as FilterState['finish'],
-      view: vals('view') as FilterState['view'],
-      feat: vals('feat') as FilterState['feat'],
-      notFirst: vals('etazh').includes('not-first'),
-      notLast: vals('etazh').includes('not-last'),
-      reserved: !!field('status')?.checked,
-      promo: promo.find((p) => p !== s.promo) ?? promo[0] ?? null,
-    });
-    next.price = readRange('price', 1e6) ?? s.price;
-    next.area = readRange('area') ?? s.area;
-    next.floor = readRange('floor') ?? s.floor;
-    return next;
-  }
-
-  // ── Фасеты и счётчики (шторка открыта — выдачу не трогаем) ──
-  function facets(k: Counts | null = data ? counts(scope(), s, data.promos) : null) {
-    if (!k) return;
-    const text = `Показать ${flats(k.total)}`;
-    $(sheet, '.flt-show__n').textContent = flats(k.total);
-    clearTimeout(timer);
-    timer = window.setTimeout(() => (live.textContent = text), 300);
-    if (!form) return;
-    for (const i of form.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) {
-      const flag = { euro: k.flags.euro, status: k.flags.reserved } as Record<string, number>;
-      const g = key(i);
-      const n =
-        g === 'etazh'
-          ? i.value === 'not-first'
-            ? k.flags.notFirst
-            : k.flags.notLast
-          : (flag[g] ?? k.by[g as keyof Counts['by']]?.get(i.value) ?? 0);
-      const zero = !n && !i.checked;
-      i.parentElement?.classList.toggle('chip--zero', zero);
-      if (zero) i.setAttribute('aria-disabled', 'true');
-      else i.removeAttribute('aria-disabled');
-      const c = i.parentElement?.querySelector('.chip__n');
-      if (c) c.textContent = String(n);
-    }
-  }
-  function onInput(e: Event) {
-    const t = e.target as HTMLInputElement;
-    // ноль фокусируется, но не выбирается (aria-disabled); акция — одна
-    if (t.getAttribute('aria-disabled') === 'true' && t.checked) t.checked = false;
-    s = readForm();
-    if (t.name === 'promo[]' && t.checked) writeForm();
-    if (data) facets();
-  }
-
-  // ── Выдача ──
-  async function render(append = false) {
-    if (!data) return;
-    const c = data.c;
-    const all = results();
-    const n = all.length;
-    if (!append) {
-      // заход с ?: при n < 24 список держит высоту SSR до первого ввода (CLS 0, 20 §20.8.3)
-      // (держит обёртка выдачи: место занимают «Пусто» с ослаблениями и «Показать ещё»)
-      const box = list.parentElement as HTMLElement;
-      box.style.minBlockSize = document.documentElement.classList.contains('q') && n < PAGE ? `${box.offsetHeight}px` : '';
-      list.replaceChildren();
-    }
-    rendered = url();
-    list.classList.add('is-live');
-    const pressed = { fav: ids(favList), cmp: ids(cmpList) };
-    const from = append ? list.querySelectorAll('.cat-results__li').length : 0;
-    const to = Math.min(n, shown - (quiz && n > 8 ? 1 : 0)); // квиз — 9-я ячейка: карточек на одну меньше
-    for (let k = from; k < to; k += PAGE) {
-      if (k > from) await yieldToMain();
-      const frag = document.createDocumentFragment();
-      for (const it of all.slice(k, Math.min(to, k + PAGE))) frag.append(cardNode(tplLot, c, it, cfg, pressed));
-      list.append(frag);
-    }
-    if (quiz) {
-      if (n > 8) list.children[8]?.before(quiz);
-      else quiz.remove();
-    }
-    list.dataset.state = 'ready';
-    document.documentElement.classList.remove('q');
-    found.lastElementChild!.textContent = flats(n);
-    more.hidden = n <= to;
-    $(more, '.cat-more__n').textContent = `Показано ${to} из ${n}`;
-    empty.hidden = n > 0;
-    if (!n) emptyState();
-    chips();
-    writeUrl();
-  }
-
-  // ── «Применённые», полоса, «Пусто» ──
-  // подпись значения — текст метки формы без счётчика (метка: <input> · текст · <span>n</span>)
-  const labelOf = (name: string, value: string) => {
-    const l = tplForm.content.querySelector(`input[name="${name}[]"][value="${value}"]`)?.parentElement;
-    const t = l
-      ? [...l.childNodes]
-          .filter((n) => n.nodeType === 3)
-          .map((n) => n.textContent)
-          .join('')
-          .trim()
-      : '';
-    return t || value;
-  };
-  const text = (g: Group): string => {
-    const own = groupText(s, g);
-    if (own) return own;
-    const v: Record<string, readonly (string | number)[]> = {
-      zhk: s.zhk,
-      korpus: s.korpus,
-      ready: s.ready,
-      finish: s.finish,
-      view: s.view,
-      promo: s.promo ? [s.promo] : [],
-    };
-    const name = g === 'feat' ? 'feat' : g;
-    const values = g === 'feat' ? s.feat : (v[g] ?? []);
-    return values.map((x) => labelOf(name, String(x))).join(', ');
-  };
-  const x = $<HTMLTemplateElement>(document, '#tpl-flt-x');
-  function chips() {
-    const groups = activeGroups(s, cfg.p);
-    const ul = $(applied, 'ul');
-    ul.replaceChildren(
-      ...groups.map((g) => {
-        const li = x.content.firstElementChild?.cloneNode(true) as HTMLElement;
-        const b = $<HTMLButtonElement>(li, 'button');
-        b.value = g;
-        b.prepend(text(g));
-        b.setAttribute('aria-label', `Убрать фильтр: ${text(g)}`);
-        return li;
-      }),
-    );
-    applied.hidden = !groups.length;
-    for (const b of root.querySelectorAll<HTMLButtonElement>('.flt-bar__btn')) {
-      const g = b.value as Group;
-      if (b.value === 'far') b.setAttribute('aria-pressed', String(s.view.includes('far')));
-      else {
-        const on = g ? groups.includes(g) : groups.length > 0;
-        b.classList.toggle('is-on', !!g && on);
-        const n = b.querySelector<HTMLElement>('.flt-bar__n');
-        // число выбранных значений группы (диапазон — 1); у «Все фильтры» — число групп
-        const picked = (s as unknown as Record<string, unknown>)[g];
-        if (n) {
-          n.hidden = !on;
-          n.textContent = String(!g ? groups.length : Array.isArray(picked) ? picked.length || 1 : 1);
-        }
-      }
-    }
-  }
-  function emptyState() {
-    if (!data) return;
-    const ul = $(empty, 'ul');
-    ul.replaceChildren(
-      ...relax(scope(), s, data.promos, activeGroups(s, cfg.p)).map((r) => {
-        const li = document.createElement('li');
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'btn btn--secondary btn--s';
-        b.value = r.group;
-        b.textContent = `Убрать «${text(r.group)}» → ${r.n}`;
-        li.append(b);
-        return li;
-      }),
-    );
-    const cb = empty.querySelector<HTMLElement>('[value="callback"]');
-    if (cb) cb.dataset.ctx = JSON.stringify({ label: `Подбор: ${activeGroups(s, cfg.p).map(text).join(', ')}` });
-  }
+  sort.value = c.s.sort;
+  // выдача будет перерисована (заход с ?, carry, ввод до движка) — вид грузим вместе с данными, не после них
+  if (fromUrl || c.shown > PAGE || root.touched.size) void view();
 
   // ── Применить: пресет посадочной, рендер, фокус ──
   /** Куда уйти с посадочной при смене пресета (T05, T16); null — остаёмся */
   const away = () =>
-    cfg.t === 'T05' || cfg.t === 'T16'
-      ? leavePreset(s, { preset: cfg.p, parent: cfg.pa, landings: cfg.l, fam: data?.c.fam ?? 0, ctx: { sort: cfg.s } })
+    c.u && (cfg.t === 'T05' || cfg.t === 'T16')
+      ? c.u.leavePreset(c.s, { preset: cfg.p, parent: cfg.pa, landings: cfg.l, ctx: { sort: cfg.s } })
       : null;
   async function apply(focus = false) {
+    void view();
+    await url();
     const to = away();
-    if (to) return location.assign(to);
+    if (to) {
+      c.param('preset_change', { from: path, to });
+      return location.assign(to);
+    }
     await yieldToMain();
-    if (!data) return;
-    if (url() !== rendered) {
-      shown = PAGE;
-      await render();
+    if (!c.data) return; // данные придут — boot() перерисует по URL
+    if (c.url() !== c.rendered) {
+      c.shown = PAGE;
+      await draw();
+      c.param('catalog_filter', { q: c.u?.search(c.s, pc) });
     }
     if (focus) {
+      await yieldToMain(); // фокус и прокрутка — следующим кадром после рендера (LoAF)
       found.focus({ preventScroll: true });
       found.scrollIntoView({ block: 'start' });
     }
   }
-  const reset = () => {
-    s = state({ ...cfg.p, sort: s.sort });
-    writeForm();
-    facets();
-  };
 
-  // ── Шторка: открытие (pushState, фокус на легенду группы кнопки), любое закрытие = «Показать» ──
+  // ── Шторка: форма и фасеты (sheet.ts), запись шторки в истории; любое закрытие = «Показать» ──
+  let pushed = false;
+  /** Форма — при первом открытии (bind: состояние → поля → ввод до движка); дальше — запись состояния */
+  const bindForm = () =>
+    (sheetMod ??= import('./sheet')).then((m) => {
+      if (c.form) c.form.write();
+      else c.form = m.bind(c);
+      return c.form;
+    });
   const opened = () => {
-    if (isOpen) return;
-    isOpen = true;
-    focusOn = (root as HTMLElement & { want?: string }).want ?? ''; // группа кнопки ловит оболочка (lot-filter.ts)
-    // первое открытие: ensureForm() уже записал форму и фасеты — второй проход удлинил бы кадр (LoAF)
-    if (form) {
-      writeForm();
-      facets();
-    } else ensureForm();
+    if (!sheet.open || !sheet.matches(':modal')) return;
+    void bindForm().then((f) => f.facets());
     if (!pushed) {
       history.pushState({ ...(history.state as object), sheet: 1 }, '', location.href);
       pushed = true;
     }
-    const lg = focusOn ? form?.querySelector<HTMLElement>(`#cat-form-${focusOn}`) : null;
-    (lg ?? $(sheet, 'h2')).focus();
-    lg?.scrollIntoView({ block: 'start' });
-    focusOn = '';
   };
-  // toggle у <dialog> есть не везде — подстраховка кадром после клика по кнопке шторки
-  sheet.addEventListener('toggle', (e) => (e as ToggleEvent).newState === 'open' && opened());
-  root.ownerDocument.addEventListener('click', () => requestAnimationFrame(() => sheet.open && opened()));
-  if (sheet.open) opened();
-  sheet.addEventListener('close', () => {
-    isOpen = false;
+  sheet.addEventListener('toggle', opened);
+  document.addEventListener('click', () => requestAnimationFrame(opened));
+  opened();
+  // поля изменили до движка, а шторку уже закрыли («Показать» раньше движка) — применить
+  if (!sheet.open && [...root.touched.keys()].some((el) => sheet.contains(el))) void bindForm().then(() => apply());
+  sheet.addEventListener('close', async () => {
+    if (!pushed) return void apply(); // поповер ≥ 64em закрыт — применено по ходу
+    void view();
+    await url();
     const to = away();
     // уход с посадочной из записи шторки — replace: «назад» ведёт на посадочную, а не на её копию
-    if (to && pushed) return location.replace(to);
-    if (pushed) {
-      pushed = false;
-      history.back(); // запись шторки; URL выдачи вернёт popstate ниже
-    }
+    if (to) return location.replace(to);
+    pushed = false;
+    history.back(); // запись шторки; URL выдачи вернёт popstate ниже
     void apply(true);
   });
   addEventListener('popstate', () => {
-    if (sheet.open) {
+    if (sheet.open && pushed) {
       pushed = false;
       sheet.close();
-    } else writeUrl();
+    } else c.writeUrl();
   });
 
-  // ── Делегирование: сброс, «Ещё», чипы, ослабления, вид дальше 5 км, повтор, сортировка ──
+  // ── Делегирование: сброс, «Ещё», чипы «Применённые», ослабления, вид дальше 5 км, повтор ──
+  const reset = () => {
+    c.s = state({ ...cfg.p, sort: c.s.sort });
+    c.form?.write();
+    c.form?.facets();
+  };
   root.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button');
     if (!b) return;
     if (b.classList.contains('flt-reset')) reset();
-    else if (b.classList.contains('flt-applied__reset') || b.classList.contains('flt-reset-all')) {
+    else if (b.matches('.flt-applied__reset, .flt-reset-all')) {
       reset();
       void apply(true);
     } else if (b.classList.contains('cat-more__btn')) {
-      shown += PAGE;
-      void render(true);
-    } else if (b.closest('.flt-applied__list, .cat-empty__relax')) {
-      s = clearGroup(s, b.value as Group, cfg.p);
-      writeForm();
+      c.shown += PAGE;
+      void draw(true);
+    } else if (b.closest('.flt-applied__list, .cat-empty__relax') && c.u) {
+      c.s = c.u.clearGroup(c.s, b.value as Group, cfg.p);
+      c.form?.write();
       void apply(true);
-    } else if (b.value === 'far' && !b.hasAttribute('commandfor')) {
-      s = { ...s, view: s.view.includes('far') ? s.view.filter((v) => v !== 'far') : [...s.view, 'far'] };
-      writeForm();
+    } else if (b.classList.contains('flt-bar__far')) {
+      const v = c.s.view;
+      c.s = { ...c.s, view: v.includes('far') ? v.filter((x) => x !== 'far') : [...v, 'far'] };
+      c.form?.write();
       void apply();
     } else if (b.classList.contains('flt-retry')) void boot(true);
   });
   sort.addEventListener('change', () => {
-    s = { ...s, sort: sort.value as FilterState['sort'] };
+    c.s = { ...c.s, sort: sort.value as FilterState['sort'] };
     void apply();
   });
+  // ≥ 64em — поповеры групп и sticky-сводка; клик по группе до загрузки чанка ждёт его
+  if (matchMedia('(width >= 64em)').matches) {
+    const loadDesk = () => import('./desk');
+    const desk = loadDesk().then((m) => m.start(c));
+    root.pop = (g, b) =>
+      void desk.then(
+        () => root.pop?.(g, b),
+        () => sheet.showModal(),
+      );
+  }
 
-  // ── Данные: JSON сразу (остров будит ввод или html.q); сбой — строка ошибки, SSR остаётся (D91 п. 3) ──
+  // ── Данные: сбой — строка ошибки (и в шторке), кнопки полосы и чипы aria-disabled, SSR остаётся (D91 п. 3) ──
+  const ready = () => {
+    list.dataset.state = 'ready';
+    document.documentElement.classList.remove('q');
+  };
+  // строка ошибки — и в шторке (20 §20.8.4): своя короткая, только при сбое (DOM T05 без запаса, 1 400 §6.1)
+  const lock = (on: boolean) => {
+    const copy = sheet.querySelector('.flt-error');
+    if (on && !copy) {
+      const x = (root.querySelector('.flt-head ~ .flt-error') as HTMLElement).cloneNode(true) as HTMLElement;
+      (x.querySelector('p') as HTMLElement).textContent = 'Нет связи — счётчики фильтров не обновились.';
+      sheet.querySelector('.flt-sheet__body')?.prepend(x);
+    } else if (!on) copy?.remove();
+    for (const x of root.querySelectorAll<HTMLElement>('.flt-error')) x.hidden = !on;
+    for (const b of root.querySelectorAll('.flt-bar__btn'))
+      on ? b.setAttribute('aria-disabled', 'true') : b.removeAttribute('aria-disabled');
+    c.form?.lock(on);
+  };
   async function boot(again = false) {
     list.setAttribute('aria-busy', 'true');
     const skel = setTimeout(() => list.classList.add('is-wait'), 300); // скелетон — только при долгом ожидании
     try {
-      data = await load(again);
-      error.hidden = true;
-      if (!ssr || again || shown > PAGE) await render();
-      else {
-        list.dataset.state = 'ready';
-        chips();
-      }
-      facets();
+      c.data = await load(again, root.res);
+      await fromUrl;
+      if (urlMod) await urlMod; // ввод до данных (сортировка, шторка) уже в c.s — сравнить URL можно только с url-state
+      lock(false);
+      // SSR-выдача уже та (в т. ч. после «Ещё» без движка) — не перерисовываем
+      const n = c.results().length;
+      const want = Math.min(n, c.shown - (list.querySelector('.cat-quiz') && n > 8 ? 1 : 0));
+      if (again || c.url() !== c.rendered || list.querySelectorAll('.cat-results__li').length < want) await draw();
+      else ready();
+      c.form?.facets();
     } catch {
-      error.hidden = false;
-      list.dataset.state = 'ready';
-      document.documentElement.classList.remove('q');
-      form?.querySelectorAll('input').forEach((i) => i.setAttribute('aria-disabled', 'true'));
+      ready();
+      lock(true);
     } finally {
       clearTimeout(skel);
       list.classList.remove('is-wait');

@@ -3,10 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import raw from '~/.generated/catalog.json';
 import { lotView } from '~/lib/catalog/indexes';
-import { lotSlots, slotLotOf } from '~/lib/catalog/view';
-import { area } from '~/lib/format';
+import { lotSlots, slotLotOf } from '~/lib/catalog/status';
+import { area, formatNumber } from '~/lib/format';
 import type { ClientCatalog } from '~/types/catalog';
-import { STRIDE, cmpData, columns, outdoorText, rows } from './rows';
+import { cmpData, columns, outdoorText, rows } from './rows';
 
 const c = raw as unknown as ClientCatalog;
 const d = cmpData(c, (id) => lotView(id));
@@ -20,10 +20,21 @@ const find = (f: (v: ReturnType<typeof lotView>) => boolean) => {
 const value = (rs: ReturnType<typeof rows>, label: string) => rs.find((r) => r.label === label)?.cells;
 
 describe('cmpData', () => {
-  it('stride 3 на каждую строку JSON, планировки — все dict.fp', () => {
-    expect(d.x).toHaveLength(c.rows.length * STRIDE);
+  it('по планировке dict.fp и корпусу dict.b (свойства не лота), сотни байт вместо 10 КБ', () => {
     expect(d.fp).toHaveLength(c.dict.fp.length);
-    expect(d.fp.every(([baths, out]) => baths >= 1 && out.length > 0)).toBe(true);
+    expect(d.b).toHaveLength(c.dict.b.length);
+    expect(d.fp.every(([baths, out, living]) => baths >= 1 && out.length > 0 && living > 0)).toBe(true);
+    expect(d.b.every((x) => x >= 250)).toBe(true);
+    expect(d.dl).toHaveLength(c.rows.length * 3);
+  });
+  it('у каждого лота жилая, кухня и потолок — как в LotView', () => {
+    for (let i = 0; i < c.rows.length; i++) {
+      const v = lotView(idOf(i));
+      const rs = rows(c, d, [i]);
+      expect(value(rs, 'Жилая')?.[0], v.id).toBe(area(v.areaLiving));
+      expect(value(rs, 'Кухня')?.[0], v.id).toBe(v.areaKitchen === null ? 'Кухня-гостиная' : area(v.areaKitchen));
+      expect(value(rs, 'Потолки')?.[0]?.replace(/\s/g, ' '), v.id).toBe(`${formatNumber(Math.round(v.ceiling * 100) / 100)} м`);
+    }
   });
   it('открытые пространства: «Терраса 14,2 м² · лоджия 4,1 м²», пусто — «Нет»', () => {
     expect(

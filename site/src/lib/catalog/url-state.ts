@@ -1,7 +1,7 @@
 // Состояние выдачи ↔ query (20 §20.8.3, 50 §50.2): ключи и грамматика — lib/query.ts, строка — normalize() (порядок
-// QUERY_KEYS, без умолчаний, сортировки страницы и пресета посадочной). Пресеты T05/T16 (50 §50.4), подписи чипов
-// «Применённые», перенос фильтра по ссылке `data-carry`. Чистые функции: читают SSR, движок <lot-filter> и тесты.
-import { formatNumber, NBSP, NDASH } from '../format.ts';
+// QUERY_KEYS, без умолчаний, сортировки страницы и пресета посадочной). Пресеты T05/T16 (50 §50.4), активные группы,
+// перенос фильтра `carry` (20 §20.21). Чистые функции: читают SSR, движок <lot-filter> и тесты. Подписи чипов — в
+// components/catalog/chips.ts: они тянут format.ts, а этот модуль — в каждом клиентском графе выдачи.
 import { normalize, parse, type Query } from '../query.ts';
 import { EMPTY, SORTS, state, type FilterState, type Group, type Range, type ReadyKey, type Sort, type ViewKey } from './filter.ts';
 import { FEATURES, FINISH_IDS, PROJECT_IDS, VIEW_IDS } from './view.ts';
@@ -145,9 +145,10 @@ export function withoutPreset(s: FilterState, preset: Partial<FilterState>): Fil
   return out;
 }
 
+/** Посадочная области с её пресетом (presetOf считает SSR: таблица фасетов в клиент не едет) */
 export interface LandingRef {
   path: string;
-  facet: string;
+  p: Partial<FilterState>;
 }
 /**
  * Куда уйти, когда на посадочной сменили или сняли пресет (20 §20.8.3): на опубликованную посадочную нового значения,
@@ -155,64 +156,16 @@ export interface LandingRef {
  */
 export function leavePreset(
   s: FilterState,
-  page: { preset: Partial<FilterState>; parent: string; landings: readonly LandingRef[]; fam: number; ctx: PageCtx },
+  page: { preset: Partial<FilterState>; parent: string; landings: readonly LandingRef[]; ctx: PageCtx },
 ): string | null {
   if (hasPreset(s, page.preset)) return null;
   for (const l of page.landings) {
-    const p = presetOf(l.facet, page.fam);
-    if (!hasPreset(s, p)) continue;
-    const q = search(withoutPreset(s, p), { sort: page.ctx.sort });
+    if (!hasPreset(s, l.p)) continue;
+    const q = search(withoutPreset(s, l.p), { sort: page.ctx.sort });
     return q ? `${l.path}?${q}` : l.path;
   }
   const q = search(s, { sort: page.ctx.sort });
   return q ? `${page.parent}?${q}` : page.parent;
-}
-
-// ── Подписи чипов «Применённые» (20 §20.8.2): «2–3 комн. ✕ · до 30 млн ₽ ✕» ──
-
-const mlnText = (rub: number) => formatNumber(Math.round(rub / 1e5) / 10);
-function spanText(r: Range, unit: string, f: (n: number) => string = formatNumber): string {
-  if (r.min !== undefined && r.max !== undefined) return `${f(r.min)}${NDASH}${f(r.max)}${NBSP}${unit}`;
-  return r.min !== undefined ? `от${NBSP}${f(r.min)}${NBSP}${unit}` : `до${NBSP}${f(r.max ?? 0)}${NBSP}${unit}`;
-}
-/** «Студия, 2–3 комн.», «от 3 комн.» (4 = «4+») */
-export function roomsText(rooms: readonly number[]): string {
-  const xs = [...new Set(rooms)].sort((a, b) => a - b);
-  const studio = xs[0] === 0;
-  const rest = xs.filter((x) => x > 0);
-  const runs: [number, number][] = [];
-  for (const x of rest) {
-    const last = runs.at(-1);
-    if (last && x === last[1] + 1) last[1] = x;
-    else runs.push([x, x]);
-  }
-  const text = runs
-    .map(([a, b]) => (b === 4 && a < 4 ? `от${NBSP}${a}` : a === b ? (a === 4 ? '4+' : String(a)) : `${a}${NDASH}${b}`))
-    .join(', ');
-  return [studio ? 'Студия' : '', text ? `${text}${NBSP}комн.` : ''].filter(Boolean).join(', ');
-}
-
-/** Подпись группы для чипа; null — группа пуста. Перечисления без своих слов — подписи меток формы (движок) */
-export function groupText(s: FilterState, g: Group): string | null {
-  switch (g) {
-    case 'rooms':
-      return s.rooms.length ? roomsText(s.rooms) : null;
-    case 'euro':
-      return s.euro ? 'Евроформат' : null;
-    case 'price':
-      return s.price.min === undefined && s.price.max === undefined ? null : spanText(s.price, `млн${NBSP}₽`, mlnText);
-    case 'area':
-      return s.area.min === undefined && s.area.max === undefined ? null : spanText(s.area, 'м²');
-    case 'floor': {
-      const span = s.floor.min !== undefined || s.floor.max !== undefined ? [`этаж ${spanText(s.floor, '').trim()}`] : [];
-      const text = [...span, ...(s.notFirst ? ['не первый'] : []), ...(s.notLast ? ['не последний'] : [])].join(', ');
-      return text ? text[0]?.toUpperCase() + text.slice(1) : null;
-    }
-    case 'reserved':
-      return s.reserved ? 'С бронью' : null;
-    default:
-      return null;
-  }
 }
 
 /** Активные группы состояния относительно пресета страницы (чипы и ослабления); kind и levels — только пресеты */
@@ -252,16 +205,26 @@ export function clearGroup(s: FilterState, g: Group, preset: Partial<FilterState
   return out;
 }
 
-// ── Перенос фильтра ссылкой без «?» (20 §20.8.3, 50 §50.2 п. 1): <a href data-carry='{"korpus":"4"}'> → sessionStorage ──
+// ── Перенос фильтра ссылкой без «?» (20 §20.8.3, §20.21, 50 §50.2 п. 1): <a href data-carry='{"korpus":"4"}'> →
+//    sessionStorage `carry` = {path, q} (пишет frame core по клику); выдача применяет его только на своём пути ──
 
 export const CARRY_KEY = 'carry';
-/** Query из `data-carry` (JSON-объект ключ → значение); невалидное отбрасывается */
-export function carryQuery(json: string | null | undefined): Query {
-  if (!json) return {};
+/** Query из `carry` {path, q}: только для `path` этой страницы; `q` — строка query (или объект ключ → значение
+ *  атрибута data-carry); невалидное и чужой путь — null */
+export function carryQuery(json: string | null | undefined, path: string): Query | null {
+  if (!json) return null;
   try {
-    const o = JSON.parse(json) as Record<string, unknown>;
-    return parse(new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString());
+    const o = JSON.parse(json) as { path?: unknown; q?: unknown };
+    if (o?.path !== path) return null;
+    const q =
+      typeof o.q === 'string'
+        ? o.q
+        : o.q && typeof o.q === 'object'
+          ? new URLSearchParams(Object.entries(o.q).map(([k, v]) => [k, String(v)])).toString()
+          : '';
+    const out = parse(q);
+    return Object.keys(out).length ? out : null;
   } catch {
-    return {};
+    return null;
   }
 }

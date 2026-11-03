@@ -1,6 +1,6 @@
 // Фасеты выдачи (20 §20.8.2): значения групп — только из данных области страницы, счётчик «2 · 41» считается без
-// своей группы (ИЛИ внутри, И между), ноль — aria-disabled. Ослабления пустой выдачи — «Убрать «до 20 млн ₽» → 36».
-import { compile, test, type FilterState, type Group, type ReadyKey, type ViewKey } from './filter.ts';
+// своей группы (ИЛИ внутри, И между), ноль — aria-disabled; значения области — форма SSR.
+import { compile, test, type FilterState, type ReadyKey, type ViewKey } from './filter.ts';
 import { FEATURES, FEATURE_BIT, FINISH_BIT, FINISH_IDS, VIEW_BIT, VIEW_IDS, type Item } from './view.ts';
 import type { Feature, FinishId, ProjectId } from '../../types/catalog.ts';
 
@@ -121,18 +121,5 @@ export function options(items: readonly Item[], promos: readonly string[], zhkOr
   };
 }
 
-// ── Ослабления пустой выдачи (20 §20.8.4): ≤ 3, со счётчиком, сильнейшее первым ──
-
-export interface Relax {
-  group: Group;
-  n: number;
-}
-/** Что убрать, чтобы появились лоты: группы состояния по числу лотов без них */
-export function relax(items: readonly Item[], s: FilterState, promos: readonly string[], active: readonly Group[], max = 3): Relax[] {
-  const c = compile(s, promos);
-  return active
-    .map((group) => ({ group, n: items.reduce((n, it) => n + (test(it, c, group) ? 1 : 0), 0) }))
-    .filter((r) => r.n > 0)
-    .sort((a, b) => b.n - a.n)
-    .slice(0, max);
-}
+// Ослабления пустой выдачи (relax) — в filter.ts: их зовёт вид выдачи, а этот модуль едет только со шторкой
+export { relax, type Relax } from './filter.ts';

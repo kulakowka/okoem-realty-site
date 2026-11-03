@@ -158,8 +158,7 @@ export function onStore(key: ListKey, cb: () => void): () => void {
 /** Снимок для ♡ по карточке (писателю — actions.ts core): id, цена из [data-price], планировка из src плана */
 export function favSnapshot(card: Element, id: string, now = Date.now()): FavItem {
   const price = Number(card.querySelector('[data-price]')?.textContent?.replace(/\D/g, '') ?? '');
-  const fp = /\/plans\/(.+?)(?:-m)?\.svg$/.exec(
-    card.querySelector<HTMLImageElement>('img[src^="/plans/"]')?.getAttribute('src') ?? '',
-  )?.[1];
+  const plan = card.querySelector('img[src^="/plans/"], use[href^="/plans/"]');
+  const fp = /\/plans\/(.+?)(?:-m)?\.svg(?:#plan)?$/.exec(plan?.getAttribute('src') ?? plan?.getAttribute('href') ?? '')?.[1];
   return { id, t: now, ...(price > 0 ? { p: price } : {}), ...(fp ? { fp } : {}) };
 }

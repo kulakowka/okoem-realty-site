@@ -1,24 +1,68 @@
 // Карточка лота на клиенте (30 §30.9.2, 60 §60.8.3): клон <template id="tpl-lot-tile"> (разметка LotCardView) + слоты
-// textContent из lotSlots() — те же, что SSR. Общая для выдачи <lot-filter> и избранного <fav-list>.
-import { rowCard, type BadgeCtx, type Item } from '~/lib/catalog/view';
-import type { ClientCatalog } from '~/types/catalog';
+// textContent из lotSlots() — те же, что SSR (D18); бейджи строки = badgesFor() SSR. Общая для выдачи <lot-filter>
+// (render.ts) и избранного <fav-list>; граф фильтра её не тянет — slots и routes едут только с рендером.
+import { lotSlots, slotLotOfRow } from '~/lib/catalog/status';
+import { FEATURE_BIT, FINISH_BIT, buildingOf, type Item } from '~/lib/catalog/view';
+import type { ClientCatalog, ProjectId } from '~/types/catalog';
 
 /** Конфиг страницы для карточек (data-json острова) */
 export interface CardCfg {
   /** Корпус → очередь: data-queue цены ([legal-zhk]) */
   q: Record<string, string>;
-  /** Базовая отделка ЖК — бейдж «С отделкой» */
-  fb: BadgeCtx['baseFinish'];
+  /** Базовая отделка ЖК (индекс FINISH_IDS) — бейдж «С отделкой» */
+  fb: Partial<Record<ProjectId, number>>;
   /** Ветка строки вида → href символа спрайта */
   vi: Record<string, string>;
 }
 
-/** id корпуса лота: `tz-k4-118` → `tz-k4` */
-export const buildingOf = (id: string) => id.slice(0, id.lastIndexOf('-'));
-
 /** Имя ♡ ⇄ (20 §20.21): «Добавить в избранное: кв. 118» · «Сравнить: таунхаус 5»; состояние — aria-pressed */
 export const actName = (act: string, id: string, townhouse: boolean) =>
   `${act === 'fav' ? 'Добавить в избранное' : 'Сравнить'}: ${townhouse ? 'таунхаус' : 'кв.'} ${id.slice(id.lastIndexOf('-') + 1)}`;
+
+/** «·» не начинает строку: неразрывный пробел перед разделителем (30 §30.9.2 строки 320–390) */
+export const glue = (s: string) => s.replaceAll(' · ', ' · ');
+
+// ── Бейджи строки (30 §30.10) = badgesFor() SSR: «Бронь» → акция → «С отделкой» → «Терраса»/«Сад», не больше двух ──
+
+export type CardBadgeKind = 'warn' | 'promo' | 'neutral';
+export interface CardBadge {
+  kind: CardBadgeKind;
+  text: string;
+}
+const TERRACE = 1 << FEATURE_BIT.terrace;
+const GARDEN = 1 << FEATURE_BIT.garden;
+const FINAL = [FINISH_BIT.final, FINISH_BIT.design];
+
+/** Бейджи строки клиента; promo — чип активной акции (dict.pm); fb — базовая отделка ЖК */
+export function rowBadges(c: ClientCatalog, it: Item, fb: CardCfg['fb']): CardBadge[] {
+  const out: CardBadge[] = [];
+  if (it.reserved) out.push({ kind: 'warn', text: 'Бронь' });
+  const pm = it.pm ? c.dict.pm[Math.log2(it.pm & -it.pm)] : undefined;
+  if (pm) out.push({ kind: 'promo', text: pm[1] });
+  const base = fb[it.zhk];
+  if (FINAL.includes(it.fin) && base !== undefined && it.fin !== base) out.push({ kind: 'neutral', text: 'С отделкой' });
+  // терраса и сад квартиры — outdoor планировки; у ТХ сад — это участок, бейджа нет (как badgesFor)
+  if (it.kind === 'flat' && it.ft & TERRACE) out.push({ kind: 'neutral', text: 'Терраса' });
+  else if (it.kind === 'flat' && it.ft & GARDEN) out.push({ kind: 'neutral', text: 'Сад' });
+  return out.slice(0, 2);
+}
+
+/** Карточка строки: слоты + бейджи */
+export const rowCard = (c: ClientCatalog, it: Item, fb: CardCfg['fb']) => ({
+  slots: lotSlots(slotLotOfRow(c, it.i)),
+  badges: rowBadges(c, it, fb),
+});
+
+/** id отмеченных ♡ / ⇄ из localStorage: `{v:1, items}` (80 §80.12) или массив id (frame core до lib/storage) */
+export function listIds(key: 'fav.v1' | 'cmp.v1'): Set<string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? 'null') as { items?: { id?: unknown }[] } | unknown[] | null;
+    const xs = Array.isArray(v) ? v : (v?.items ?? []).map((x) => x?.id);
+    return new Set(xs.filter((x): x is string => typeof x === 'string'));
+  } catch {
+    return new Set();
+  }
+}
 
 /** <li> с карточкой лота; ♡ ⇄ — aria-pressed по спискам */
 export function cardNode(
@@ -28,7 +72,7 @@ export function cardNode(
   cfg: CardCfg,
   pressed: { fav: ReadonlySet<string>; cmp: ReadonlySet<string> },
 ): HTMLLIElement {
-  const { slots, badges } = rowCard(c, it, { baseFinish: cfg.fb });
+  const { slots, badges } = rowCard(c, it, cfg.fb);
   const li = tpl.content.firstElementChild?.cloneNode(true) as HTMLLIElement;
   const art = li.querySelector('article') as HTMLElement;
   art.dataset.lot = it.id;
@@ -40,9 +84,11 @@ export function cardNode(
     else if (k === 'calc') (el as HTMLAnchorElement).href = `${slots.href}#raschet`;
     else if (k === 'view') {
       el.querySelector('use')?.setAttribute('href', cfg.vi[slots.viewKind] ?? '');
-      for (const n of [...el.childNodes]) if (n.nodeType === Node.TEXT_NODE) n.remove(); // текст — после иконки
+      for (const n of [...el.childNodes]) if (n.nodeType === 3) n.remove(); // текст — после иконки
       el.append(slots.view);
-    } else el.textContent = slots[k];
+    } else if (k === 'keys' && !slots.keys)
+      el.remove(); // сданный дом: строки срока нет (как SSR)
+    else el.textContent = glue(slots[k]);
   }
   // цена и ₽/м² — одна очередь корпуса ([legal-zhk], D105)
   for (const p of art.querySelectorAll<HTMLElement>('[data-price]')) p.dataset.queue = cfg.q[buildingOf(it.id)] ?? '';

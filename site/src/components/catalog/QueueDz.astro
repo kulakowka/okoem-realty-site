@@ -1,0 +1,19 @@
+---
+// Dz выдачи (70 §70.2.2 п. 4, §70.3.3): корень p.disclaimer[data-disclaimer="zhk"][data-queues] — как <Disclaimer> core,
+// текст — dzOf() (= zhkText побуквенно); строки застройщиков и сданных ЖК — span[data-queues]: их удаляет движок
+// по очередям текущей выдачи (20 §20.8.3). TODO(core): <Disclaimer kind="zhk" queues lines> — см. dz.ts.
+import { dzHtml, dzOf } from './dz';
+
+interface Props {
+  queues: readonly string[];
+  class?: string;
+}
+const { queues, class: cls } = Astro.props;
+---
+
+<p
+  class:list={['disclaimer', 'disclaimer--zhk', cls]}
+  data-disclaimer="zhk"
+  data-queues={queues.join(' ')}
+  set:html={dzHtml(dzOf(queues))}
+/>

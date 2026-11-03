@@ -5,6 +5,8 @@
 // можно вернуть. Подборка по ссылке ?ids= — без хранилища, [Сохранить себе] переносит её в fav.v1.
 import { load, type Loaded } from './data';
 import { actName, cardNode, type CardCfg } from './cards';
+import { buildingOf } from '~/lib/catalog/view';
+import { pruneDz } from './dz-live';
 import { cmp, fav, onStore, type FavItem } from './store';
 import { lotLabel, sharePath, sharedIds, tabs } from './shared';
 import { toast } from '../layout/frame/toast';
@@ -15,7 +17,7 @@ const $ = <T extends Element = HTMLElement>(root: ParentNode, sel: string) => ro
 const idsOf = (l: { all(): { id: string }[] }) => new Set(l.all().map((x) => x.id));
 const STATES = ['fav--list', 'fav--empty', 'fav--error'] as const;
 
-export function mount(root: HTMLElement) {
+export function mount(root: HTMLElement, res?: Promise<Response>) {
   const cfg = JSON.parse(root.dataset.json ?? '{}') as CardCfg;
   const ol = $<HTMLOListElement>(root, '.fav__list');
   const gone = $<HTMLUListElement>(root, '.fav__gone');
@@ -96,6 +98,9 @@ export function mount(root: HTMLElement) {
       }),
     );
     gone.replaceChildren(...list.filter((x) => !byId.has(x.id)).map((x) => goneRow(x, d)));
+    // Dz списка — строки очередей отмеченных в продаже (20 §20.21)
+    const dz = root.querySelector('.fav__legal [data-disclaimer="zhk"]');
+    if (dz) pruneDz(dz, new Set(list.filter((x) => byId.has(x.id)).map((x) => cfg.q[buildingOf(x.id)] ?? '')));
     ol.dataset.state = 'ready';
     state('fav--list');
     sync();
@@ -104,7 +109,7 @@ export function mount(root: HTMLElement) {
   async function fetchData(again = false) {
     const wait = setTimeout(() => root.classList.add('fav--wait'), 300); // скелетон — только при долгом ожидании
     try {
-      data = await load(again);
+      data = await load(again, res);
       render();
     } catch {
       state('fav--error');
@@ -120,6 +125,7 @@ export function mount(root: HTMLElement) {
     if (b.classList.contains('fav__x')) {
       const k = [...gone.querySelectorAll('.fav__x')].indexOf(b);
       fav.remove(b.value);
+      document.dispatchEvent(new CustomEvent('param', { detail: { name: 'fav_remove', value: { lot: b.value } } })); // 80 §80.14
       if (link) link = link.filter((id) => id !== b.value);
       render();
       // фокус — на соседний ✕, иначе на «Сравнить выбранные» или «Выбрать квартиру» пустого списка

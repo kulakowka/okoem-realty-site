@@ -5,7 +5,7 @@
 // `lot-filter:change` {ids: Set<string>, n}. Без JS форма скрыта (D91 п. 1) — шахматка и ссылки работают.
 import { counts, options } from '~/lib/catalog/facets';
 import { state } from '~/lib/catalog/filter';
-import { CATALOG, PROMOS } from './page';
+import { CATALOG, CATALOG_URL, PROMOS } from './page';
 import { decode } from '~/lib/catalog/view';
 import { VIEW_LABELS } from './labels';
 import { mln } from '~/lib/format';
@@ -20,7 +20,7 @@ const { zhk, korpus } = Astro.props;
 const scope = decode(CATALOG).filter((it) => it.zhk === zhk && (korpus === undefined || it.korpus === korpus));
 const o = options(scope, PROMOS, [zhk]);
 const k = counts(scope, state({ reserved: true }), PROMOS);
-const config = JSON.stringify({ z: zhk, k: korpus ?? null });
+const config = JSON.stringify({ z: zhk, k: korpus ?? null, j: CATALOG_URL });
 ---
 
 <lot-filter class="flt flt--chess" mode="chess" data-load="query" data-json={config}>

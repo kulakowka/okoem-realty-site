@@ -1,10 +1,8 @@
-// Выдача каталога для SSR и клиента (D18, 10 §10.14): строка catalog.<hash>.json v3 → Item (поля фильтра и сортировки),
-// слоты карточки — одна функция lotSlots() (status.ts, data), бейджи строки = badgesFor() SSR. Модуль без данных и Node:
-// его читают страницы catalog, движок <lot-filter> и тесты. SSR фильтрует тот же JSON, что клиент, — выдача совпадает.
-import { lotSlots, promoChip, slotLotOf, slotLotOfRow, type LotSlots, type SlotLot } from './status.ts';
+// Выдача каталога для SSR и клиента (D18, 10 §10.14): строка catalog.<hash>.json v3 → Item (поля фильтра и сортировки).
+// Модуль без данных, Node и слотов: его читают страницы catalog, все движки (выдача, шахматка, T29) и тесты; слоты и
+// бейджи карточки — components/catalog/cards.ts (lotSlots() data), чтобы граф фильтра не тянул status.ts и routes.ts.
+// SSR фильтрует тот же JSON, что клиент, — выдача совпадает.
 import type { ClientCatalog, Feature, FinishId, ProjectId, ViewId } from '../../types/catalog.ts';
-
-export { lotSlots, promoChip, slotLotOf, slotLotOfRow, type LotSlots, type SlotLot };
 
 // ── Словари битов клиентского JSON (10 §10.2, §10.14) без zod: types/catalog.ts тянет схемы в клиентский бандл
 //    ([client-deps]); равенство словарям data и dict JSON — view.test.ts ──
@@ -117,6 +115,9 @@ export function decode(c: ClientCatalog): Item[] {
   });
 }
 
+/** id корпуса лота: `tz-k4-118` → `tz-k4` (корпус → очередь в data-json — data-queue цены, строки Dz) */
+export const buildingOf = (id: string) => id.slice(0, id.lastIndexOf('-'));
+
 /** Номера битов словарей — для масок фильтра */
 export const VIEW_BIT: Readonly<Record<ViewId, number>> = Object.fromEntries(VIEW_IDS.map((v, i) => [v, i])) as Record<ViewId, number>;
 export const FEATURE_BIT: Readonly<Record<Feature, number>> = Object.fromEntries(FEATURES.map((f, i) => [f, i])) as Record<Feature, number>;
@@ -124,39 +125,3 @@ export const FINISH_BIT: Readonly<Record<FinishId, number>> = Object.fromEntries
   FinishId,
   number
 >;
-
-// ── Бейджи строки (30 §30.10) = badgesFor() SSR: «Бронь» → акция → «С отделкой» → «Терраса»/«Сад», не больше двух ──
-
-export type CardBadgeKind = 'warn' | 'promo' | 'neutral';
-export interface CardBadge {
-  kind: CardBadgeKind;
-  text: string;
-}
-/** Опции страницы для бейджей: базовая отделка ЖК (индекс FINISH_IDS) — «С отделкой», если у лота другая чистовая */
-export interface BadgeCtx {
-  baseFinish: Partial<Record<ProjectId, number>>;
-}
-
-const TERRACE = 1 << FEATURE_BIT.terrace;
-const GARDEN = 1 << FEATURE_BIT.garden;
-const FINAL = [FINISH_BIT.final, FINISH_BIT.design];
-
-/** Бейджи строки клиента; promo — чип активной акции (dict.pm) */
-export function rowBadges(c: ClientCatalog, it: Item, ctx: BadgeCtx): CardBadge[] {
-  const out: CardBadge[] = [];
-  if (it.reserved) out.push({ kind: 'warn', text: 'Бронь' });
-  const pm = it.pm ? c.dict.pm[Math.log2(it.pm & -it.pm)] : undefined;
-  if (pm) out.push({ kind: 'promo', text: pm[1] });
-  const base = ctx.baseFinish[it.zhk];
-  if (FINAL.includes(it.fin) && base !== undefined && it.fin !== base) out.push({ kind: 'neutral', text: 'С отделкой' });
-  // терраса и сад квартиры — outdoor планировки; у ТХ сад — это участок, бейджа нет (как badgesFor)
-  if (it.kind === 'flat' && it.ft & TERRACE) out.push({ kind: 'neutral', text: 'Терраса' });
-  else if (it.kind === 'flat' && it.ft & GARDEN) out.push({ kind: 'neutral', text: 'Сад' });
-  return out.slice(0, 2);
-}
-
-/** Карточка строки: слоты + бейджи (клиент) */
-export const rowCard = (c: ClientCatalog, it: Item, ctx: BadgeCtx) => ({
-  slots: lotSlots(slotLotOfRow(c, it.i)),
-  badges: rowBadges(c, it, ctx),
-});

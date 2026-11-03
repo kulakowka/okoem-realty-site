@@ -4,7 +4,9 @@
 // aria-disabled (фокусируется). В группе — ИЛИ, между — И. Легенда группы — цель фокуса кнопки полосы (D91 п. 2).
 // Чип — метка + vh-чекбокс + счётчик (галочка — CSS): 3 узла вместо 5 у core <Chip> — бюджет DOM 1 400 (§6.1).
 // Группа флажков — имя `{ключ}[]` (одно имя на группу, html-validate form-dup-name); submit — «Показать» низа шторки
-// (`form=`, Enter в поле).
+// (`form=`, Enter в поле). `data-g` — группа поповера ≥ 64em (desk.ts). Сортировка в шторке — только при узкой
+// полосе (< 24.5em: «Найдено» занимает ряд целиком, 20 §20.8.1).
+import { SORTS, SORT_LABELS } from '~/lib/catalog/filter';
 import type { CatalogModel } from './page';
 import { FEATURE_LABELS, FINISH_LABELS, TOP_FEATURES, VIEW_LABELS } from './labels';
 import { formatNumber, mln } from '~/lib/format';
@@ -71,7 +73,7 @@ if (o.view.length)
 if (o.feat.length) {
   const all = o.feat.map((f) => chip('feat', f, FEATURE_LABELS[f], by.feat.get(f) ?? 0, s.feat.includes(f)));
   const top = all.filter((c) => (TOP_FEATURES as readonly string[]).includes(c.value));
-  tail.push({ key: 'feat', title: 'Особенности', chips: top, more: all.filter((c) => !top.includes(c)) });
+  tail.push({ key: 'feat', title: 'Признаки', chips: top, more: all.filter((c) => !top.includes(c)) });
 }
 if (o.promo.length)
   tail.push({
@@ -86,15 +88,30 @@ const ph = (n: number) => mln(n);
 /** Значение поля цены — точно (пресет «до 18,75 млн ₽»): движок читает его обратно без округления */
 const exact = (n: number) => formatNumber(n / 1e6);
 const k = m.counts.flags;
-const range = (name: string, title: string, unit: string, lo: string, hi: string, hint: string) => ({ name, title, unit, lo, hi, hint });
-const price = range('price', 'Цена', 'млн ₽', ph(o.price[0]), ph(o.price[1]), 'Например, 15,5');
-const area = range('area', 'Площадь', 'м²', String(Math.floor(o.area[0])), String(Math.ceil(o.area[1])), '');
+const range = (name: string, title: string, unit: string, lo: string, hi: string) => ({ name, title, unit, lo, hi });
+const price = range('price', 'Цена', 'млн ₽', ph(o.price[0]), ph(o.price[1]));
+const area = range('area', 'Площадь', 'м²', String(Math.floor(o.area[0])), String(Math.ceil(o.area[1])));
 const val = (n: number | undefined, f: (x: number) => string) => (n === undefined ? undefined : f(n));
 ---
 
 <form class="flt-form" id={id} role="search" method="get" action={m.path} aria-label="Фильтры квартир" novalidate>
+  <fieldset class="flt-g flt-g--sort" data-g="sort">
+    <legend class="flt-g__lg" id={`${id}-sort`} tabindex="-1">
+      Сортировка
+    </legend>
+    <span class="field__select">
+      <select class="field__input" name="sort" aria-labelledby={`${id}-sort`}>
+        {SORTS.map((v) => (
+          <option value={v} selected={v === m.sort}>
+            {SORT_LABELS[v]}
+          </option>
+        ))}
+      </select>
+      <Icon name="chevron-down" />
+    </span>
+  </fieldset>
   {groups.map((g) => (
-    <fieldset class="flt-g">
+    <fieldset class="flt-g" data-g={g.key}>
       <legend class="flt-g__lg" id={`${id}-${g.key}`} tabindex="-1">
         {g.title}
       </legend>
@@ -123,7 +140,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
     </fieldset>
   ))}
   {[price, area].map((r) => (
-    <fieldset class="flt-g">
+    <fieldset class="flt-g" data-g={r.name}>
       <legend class="flt-g__lg" id={`${id}-${r.name}`} tabindex="-1">
         {r.title}, {r.unit}
       </legend>
@@ -161,7 +178,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
       </p>
     </fieldset>
   ))}
-  <fieldset class="flt-g">
+  <fieldset class="flt-g" data-g="floor">
     <legend class="flt-g__lg" id={`${id}-floor`} tabindex="-1">
       Этаж
     </legend>
@@ -176,6 +193,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
           autocomplete="off"
           placeholder={String(o.floor[0])}
           value={val(s.floor.min, String)}
+          aria-describedby={`${id}-floor-err`}
         />
       </label>
       <label class="field">
@@ -188,9 +206,14 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
           autocomplete="off"
           placeholder={String(o.floor[1])}
           value={val(s.floor.max, String)}
+          aria-describedby={`${id}-floor-err`}
         />
       </label>
     </div>
+    <p class="field__err flt-err" id={`${id}-floor-err`} hidden>
+      <Icon name="triangle-alert" />
+      «С» больше, чем «по»
+    </p>
     <div class="flt-g__chips">
       <label class="chip flt-chip">
         <input class="vh" type="checkbox" name="etazh[]" value="not-first" checked={s.notFirst} />
@@ -203,7 +226,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
     </div>
   </fieldset>
   {tail.map((g) => (
-    <fieldset class="flt-g">
+    <fieldset class="flt-g" data-g={g.key}>
       <legend class="flt-g__lg" id={`${id}-${g.key}`} tabindex="-1">
         {g.title}
       </legend>
@@ -226,7 +249,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
       {g.more && g.more.length > 0 && (
         <details class="fold flt-more">
           <summary>
-            Все особенности
+            Все признаки
             <Icon name="chevron-down" />
           </summary>
           <div class="flt-g__chips">
@@ -250,7 +273,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
     </fieldset>
   ))}
   {o.reserved && (
-    <fieldset class="flt-g">
+    <fieldset class="flt-g" data-g="reserved">
       <legend class="flt-g__lg" id={`${id}-reserved`} tabindex="-1">
         Бронь
       </legend>

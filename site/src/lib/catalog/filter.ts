@@ -229,3 +229,19 @@ export function roundRobin(items: readonly Item[], order: readonly ProjectId[], 
   for (let k = 0; k < per; k++) for (const list of by) if (list[k]) out.push(list[k] as Item);
   return out;
 }
+
+// ── Ослабления пустой выдачи (20 §20.8.4): ≤ 3, со счётчиком, сильнейшее первым — «Убрать «до 20 млн ₽» → 36» ──
+
+export interface Relax {
+  group: Group;
+  n: number;
+}
+/** Что убрать, чтобы появились лоты: группы состояния по числу лотов без них */
+export function relax(items: readonly Item[], s: FilterState, promos: readonly string[], active: readonly Group[], max = 3): Relax[] {
+  const c = compile(s, promos);
+  return active
+    .map((group) => ({ group, n: items.reduce((n, it) => n + (test(it, c, group) ? 1 : 0), 0) }))
+    .filter((r) => r.n > 0)
+    .sort((a, b) => b.n - a.n)
+    .slice(0, max);
+}

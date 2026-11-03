@@ -2,21 +2,25 @@
 // query — по 6 дешёвых из каждого ЖК по кругу, D91 п. 4), значения и счётчики фасетов, малый остаток (`sg`, `sl` —
 // все лоты группами), очереди Dz и конфиг острова <lot-filter>. Фильтр SSR — тот же catalog.<hash>.json, что у клиента.
 import raw from '~/.generated/catalog.json';
+import jsonUrl from '~/.generated/catalog.json?url';
 import { activeOffers, lotView } from '~/lib/catalog/indexes';
 import { counts, options, type Counts, type Options } from '~/lib/catalog/facets';
 import { compile, ordered, select, state, test, type FilterState, type Sort } from '~/lib/catalog/filter';
 import { presetOf } from '~/lib/catalog/url-state';
 import { decode, type Item } from '~/lib/catalog/view';
 import { FINISH_IDS, type ClientCatalog, type LotView, type ProjectId, type ZhkView } from '~/types/catalog';
-import { facetLabel, pageCtx, published } from '~/lib/published';
+import { facetLabel, ifPublished, pageCtx, published } from '~/lib/published';
 import { url, type Tip } from '~/lib/routes';
-import { zhkById } from '../layout/chrome-data';
+import { ZHK_ORDER, queuesOf, zhkById } from '../layout/chrome-data';
+import { pluralForm, FORMS } from '~/lib/plural';
 import { viewIcons } from './card';
 import type { CardCfg } from './cards';
 
 export const CATALOG = raw as unknown as ClientCatalog;
 export const ITEMS = decode(CATALOG);
 export const PROMOS = CATALOG.dict.pm.map((p) => p[0]);
+/** URL клиентского JSON (/_astro/catalog.<hash>.json): оболочка острова начинает запрос до движка без своего import */
+export const CATALOG_URL = jsonUrl;
 /** Конец активных акций чипов карточек — Base dates.end (предохранитель дат D83, 70 §70.6.4) */
 export const PROMOS_END = [...new Set(CATALOG.dict.pm.map((p) => p[2]))];
 /** Круг T15 и порядок ЖК в фильтре «Проект» (D91 п. 4) */
@@ -61,8 +65,12 @@ export interface CatalogModel {
   counts: Counts;
   /** Свободные области с пресетом: «{n} в продаже», «от X» */
   inSale: { flats: number; townhouses: number; min: number | null };
-  /** Очереди области — data-queue счётчика (Dz — data-queues) */
+  /** Очереди SSR-выдачи пресета (с бронью) — Dz HeroUi строками и data-queue фактов hero */
   queues: string[];
+  /** Таунхаусы области вне выдачи квартир (T15: «Ещё 2 таунхауса — в ЖК …») */
+  houses: { n: number; zhk: ZhkView; href: string }[];
+  /** Лид HeroUi посадочной (pod-semeynuyu-ipoteku, 20 §20.8.1): «Квартиры до {X}…» → калькулятор */
+  lead: { cap: number; href: string | null } | null;
   /** Опубликованные посадочные области: чипы блока 3, уход с пресета */
   landings: LandingLink[];
   /** Активные акции: подписи фильтра «Акция» (заголовок без чисел, D54) */
@@ -84,10 +92,11 @@ const landingLinks = (t: 'T05' | 'T16', zhk?: ProjectId): LandingLink[] =>
     .filter((p) => p.t === t && (!zhk || p.ctx.zhk === zhk))
     .map((p) => ({ path: p.path, facet: String(p.ctx.facet), label: p.label, zhk: p.ctx.zhk }));
 
-const plural3 = (n: number, f: readonly [string, string, string]) => {
-  const a = n % 10;
-  const b = n % 100;
-  return f[a === 1 && b !== 11 ? 0 : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 1 : 2];
+/** Очереди сайта в порядке Dz core (ZHK_ORDER → номер очереди): data-queues и строки Dz одинаковы везде */
+const QUEUE_ORDER = ZHK_ORDER.flatMap((z) => queuesOf(z).map((q) => q.id));
+export const queueOrder = (ids: Iterable<string>) => {
+  const set = new Set(ids);
+  return QUEUE_ORDER.filter((id) => set.has(id));
 };
 
 /** Малый остаток: группы по спальням (студии первыми), таунхаусы — последней группой; внутри — планировка, цена */
@@ -103,8 +112,8 @@ function smallGroups(items: readonly Item[]): SmallGroup[] {
     const list = flats.filter((l) => bedsOf(l) === b).sort(byPlan);
     return {
       id: `spalni-${b}`,
-      title: b === 0 ? 'Студии' : `${b} ${plural3(b, ['спальня', 'спальни', 'спален'])}`,
-      count: `${list.length} ${plural3(list.length, ['квартира', 'квартиры', 'квартир'])}`,
+      title: b === 0 ? 'Студии' : `${b} ${pluralForm(b, ['спальня', 'спальни', 'спален'])}`,
+      count: `${list.length} ${pluralForm(list.length, FORMS.apartment)}`,
       lots: list,
     };
   });
@@ -112,7 +121,7 @@ function smallGroups(items: readonly Item[]): SmallGroup[] {
     groups.push({
       id: 'taunhausy',
       title: 'Таунхаусы',
-      count: `${th.length} ${plural3(th.length, ['таунхаус', 'таунхауса', 'таунхаусов'])}`,
+      count: `${th.length} ${pluralForm(th.length, FORMS.townhouse)}`,
       lots: th,
     });
   return groups;
@@ -127,6 +136,12 @@ export function cardConfig(scope: readonly Item[] = ITEMS): CardCfg {
     vi: viewIcons(),
   };
 }
+
+/** Калькулятор семейной (T18 #raschet), если страница опубликована; иначе лид без ссылки */
+const famCalc = () => {
+  const p = ifPublished(url.way('semeynaya-ipoteka'));
+  return p ? `${p}#raschet` : null;
+};
 
 /** Модель страницы; zhk — T04/T05, facet — T05/T16 */
 export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } = {}): CatalogModel {
@@ -158,11 +173,23 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
     p: preset,
     s: sort,
     pa: parent,
-    l: o.facet ? landings.map(({ path: p, facet }) => ({ path: p, facet })) : [],
+    l: o.facet ? landings.map(({ path: p, facet }) => ({ path: p, p: presetOf(facet, CATALOG.fam) })) : [],
     ...cardConfig(scope),
     rr: round,
-    zk: !zhk,
+    j: CATALOG_URL,
+    // порядок SSR-выдачи — «Показать ещё» без движка (more.ts)
+    o: ordered(found, round, PAGE / ZHK_ROUND.length).map((it) => it.i),
   };
+  const withReserved = select(scope, { ...s, reserved: true }, PROMOS);
+  // ТХ области, которых нет в выдаче квартир (kind в форме — резерв, 20 §20.8.2): ссылка на группу малого остатка ЖК
+  const houses =
+    s.kind === 'flat' && !small
+      ? [...new Set(saleTh.map((it) => it.zhk))].flatMap((id) => {
+          const zz = zhkById(id);
+          const n = saleTh.filter((it) => it.zhk === id).length;
+          return zz && n ? [{ n, zhk: zz, href: `${url.catalog(zz)}#g-taunhausy` }] : [];
+        })
+      : [];
   return {
     t,
     path,
@@ -178,7 +205,9 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
     options: options(scope, PROMOS, ZHK_ROUND),
     counts: counts(scope, s, PROMOS),
     inSale: { flats: flats.length, townhouses: saleTh.length, min: found.length ? Math.min(...found.map((it) => it.price)) : null },
-    queues: [...new Set(Object.values(config.q))].sort(),
+    queues: queueOrder(withReserved.map((it) => config.q[CATALOG.dict.b[it.b]?.[0] ?? ''] ?? '')),
+    houses,
+    lead: o.facet === 'pod-semeynuyu-ipoteku' ? { cap: CATALOG.fam, href: famCalc() } : null,
     landings,
     promos: activeOffers().map((x) => ({ id: x.id, title: x.title })),
     config: JSON.stringify(config),

@@ -1,13 +1,16 @@
 ---
-// Блок 1 выборщика HeroUi (20 §20.8.1): крошки → H1 (.main · .rest) → «{n} квартир в продаже · от X» → Dz + Dp.
-// Не <section> и не <header>: [legal-zhk] ищет Dz в ближайшей section/dialog цены, а выдача — ниже, в <lot-filter>;
-// [data-count] в header запрещён. LCP — h1 или Dz (D113): кегль и порядок держат их в первом экране без движения.
+// Блок 1 выборщика HeroUi (20 §20.8.1): крошки → H1 (.main · .rest) → «{n} квартир в продаже · от X» → лид посадочной
+// (pod-semeynuyu-ipoteku, D85 п. 5) → Dz + Dp. Dz — строками по очередям SSR-выдачи пресета (QueueDz): движок удаляет
+// строки ЖК вне текущей выдачи. Не <section> и не <header>: [legal-zhk] ищет Dz в ближайшей section/dialog цены,
+// а выдача — ниже, в <lot-filter>; [data-count] в header запрещён. LCP — h1 или Dz (D113).
 import { heroFacts, type CatalogModel } from './page';
 import type { Crumb } from '~/types/contracts';
 import type { H1Parts } from '~/lib/seo';
 import Breadcrumbs from '../layout/Breadcrumbs.astro';
 import Disclaimer from '../ui/Disclaimer.astro';
-import { fromMln } from '~/lib/format';
+import QueueDz from './QueueDz.astro';
+import { NBSP, formatNumber, fromMln } from '~/lib/format';
+import { FORMS, pluralForm } from '~/lib/plural';
 import { tp } from '~/lib/typograf';
 
 interface Props {
@@ -16,18 +19,22 @@ interface Props {
   crumbs: Crumb[];
 }
 const { m, h1, crumbs } = Astro.props;
-const word = (n: number, f: readonly [string, string, string]) => {
-  const a = n % 10;
-  const b = n % 100;
-  return f[a === 1 && b !== 11 ? 0 : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 1 : 2];
-};
 const { flats, townhouses: th, count, min } = heroFacts(m);
 // «13 в продаже: 11 квартир и 2 таунхауса» (малый остаток с ТХ) · «236 квартир в продаже» · T05t — «3 таунхауса в продаже»
-const flatWord = (n: number) => word(n, ['квартира', 'квартиры', 'квартир']);
-const thWord = (n: number) => word(n, ['таунхаус', 'таунхауса', 'таунхаусов']);
 const tail =
-  th && flats ? `в продаже: ${flats}\u00a0${flatWord(flats)} и ${th}\u00a0${thWord(th)}` : `${th ? thWord(th) : flatWord(flats)} в продаже`;
+  th && flats
+    ? `в продаже: ${flats}${NBSP}${pluralForm(flats, FORMS.apartment)} и ${th}${NBSP}${pluralForm(th, FORMS.townhouse)}`
+    : `${th ? pluralForm(th, FORMS.townhouse) : pluralForm(flats, FORMS.apartment)} в продаже`;
 const queues = m.queues.join(' ');
+// TODO(content): лид — landingText().lead (20 §20.8.1, ящик content); до того — формулировка 20 §20.8.1
+// разметка строкой: «₽.» без пробела перед точкой (форматтер переносит inline-узлы .astro по строкам)
+const cap = m.lead ? `${formatNumber(m.lead.cap / 1e6)}${NBSP}млн${NBSP}₽` : '';
+const calc = 'посчитайте в калькуляторе';
+const lead = m.lead
+  ? `Квартиры до <span class="num" data-price data-queue="${queues}">${cap}</span>. ${tp('Ставка и лимит зависят от числа детей —')} ${
+      m.lead.href ? `<a href="${m.lead.href}">${calc}</a>` : calc
+    }`
+  : '';
 ---
 
 <div class="cat-hero container">
@@ -49,8 +56,9 @@ const queues = m.queues.join(' ');
       </span>
     )}
   </p>
+  {m.lead && <p class="cat-hero__lede" set:html={lead} />}
   <div class="cat-hero__legal">
-    <Disclaimer kind="zhk" zhk={m.zhk?.id} />
+    <QueueDz queues={m.queues} />
     <Disclaimer kind="price" />
   </div>
 </div>

@@ -3,10 +3,11 @@
 // одинаковые строки и выделяет разные. < 37.5em — две колонки, лоты выбирают два <select>. Нет в JSON — строка
 // «больше не продаётся».
 import { load, type Loaded } from './data';
-import { buildingOf } from './cards';
+import { buildingOf } from '~/lib/catalog/view';
+import { pruneDz } from './dz-live';
 import { cmp, onStore } from './store';
 import { lotLabel, tabs } from './shared';
-import { columns, rows, type CmpData } from '../compare/rows';
+import { columns, oddCells, rows, type CmpData } from '../compare/rows';
 
 interface Cfg {
   q: Record<string, string>;
@@ -21,7 +22,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 };
 const STATES = ['fav--list', 'fav--empty', 'fav--error'] as const;
 
-export function mount(root: HTMLElement) {
+export function mount(root: HTMLElement, res?: Promise<Response>) {
   const cfg = JSON.parse(root.dataset.json ?? '{}') as Cfg;
   const table = el('table', 'cmp__t');
   const wrap = $(root, '.cmp__wrap');
@@ -81,6 +82,8 @@ export function mount(root: HTMLElement) {
         }),
     );
     cta.dataset.ctx = JSON.stringify({ compare: live });
+    const dz = root.querySelector('.fav__legal [data-disclaimer="zhk"]');
+    if (dz) pruneDz(dz, new Set(live.map((id) => cfg.q[buildingOf(id)] ?? '')));
     root.classList.toggle('cmp--one', live.length === 1);
     if (!live.length) {
       table.replaceChildren();
@@ -115,12 +118,13 @@ export function mount(root: HTMLElement) {
     const tbody = el('tbody');
     for (const r of rows(d.c, cfg.d, idx)) {
       const row = el('tr', r.same && idx.length > 1 ? 'cmp__r cmp__r--same' : 'cmp__r');
+      const odd = oddCells(r.cells);
       const th = el('th', undefined, r.label);
       th.scope = 'row';
       row.append(
         th,
         ...r.cells.map((v, k) => {
-          const td = el('td', undefined, v);
+          const td = el('td', odd[k] ? 'cmp__d' : undefined, v);
           if (r.price) {
             td.dataset.price = '';
             td.dataset.queue = cfg.q[buildingOf(cols[k]?.id ?? '')] ?? '';
@@ -148,7 +152,7 @@ export function mount(root: HTMLElement) {
   // sticky-шапка: пока таблица на экране, её высота — в --sticky-extra (фокус не уходит под шапку, D102)
   let onScreen = false;
   const stick = () => {
-    const h = onScreen && !narrow.matches ? (table.tHead?.offsetHeight ?? 0) : 0;
+    const h = onScreen ? (table.tHead?.offsetHeight ?? 0) : 0;
     document.documentElement.style.setProperty('--sticky-extra', `${h}px`);
   };
   new IntersectionObserver(([e]) => {
@@ -159,7 +163,7 @@ export function mount(root: HTMLElement) {
   async function fetchData(again = false) {
     const wait = setTimeout(() => root.classList.add('fav--wait'), 300);
     try {
-      data = await load(again);
+      data = await load(again, res);
       render();
     } catch {
       state('fav--error');

@@ -47,13 +47,14 @@
     font: 400 var(--fs-body) / var(--lh-body) var(--font-sans);
     text-wrap: pretty;
   }
-  /* Вкладки T29 «Квартиры {n} · Сравнение {m}» (20 §20.21): место под число — всегда (CLS 0 при записи счётчика) */
+  /* Вкладки T29 «Квартиры {n} · Сравнение {m}» (20 §20.21) — вид <Tabs> кита (30 §30.7.2): полоса 2 px pine-700 у
+     текущей, одна строка и на 320; место под число — всегда (CLS 0 при записи счётчика) */
   .fav-tabs ul {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: var(--space-5);
     margin: 0;
     padding: 0;
+    border-block-end: 1px solid var(--chalk-300);
     list-style: none;
   }
   .fav-tab {
@@ -61,25 +62,20 @@
     align-items: center;
     gap: var(--space-2);
     min-block-size: var(--control-tap);
-    padding: 0 var(--space-3) 0 var(--space-5);
-    border: 1px solid var(--stone-600);
-    border-radius: var(--r-pill);
-    color: var(--ink-900);
+    padding-inline: var(--space-1);
+    color: var(--stone-700);
     font: 500 1rem/1.5rem var(--font-sans);
     text-decoration: none;
+    white-space: nowrap;
   }
   .fav-tab[aria-current] {
-    border-color: var(--ink-900);
-    background: var(--ink-900);
-    color: var(--chalk-0);
+    color: var(--ink-900);
+    box-shadow: inset 0 -2px var(--pine-700);
   }
   .fav-tab__n {
     min-inline-size: 2.5ch;
     color: var(--stone-700);
     font-variant-numeric: tabular-nums;
-  }
-  .fav-tab[aria-current] .fav-tab__n {
-    color: var(--night-muted);
   }
   @media (width >= 64em) {
     .cat-hero {

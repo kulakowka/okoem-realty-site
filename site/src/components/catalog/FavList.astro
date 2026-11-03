@@ -3,8 +3,11 @@
 // вид состояния — класс корня от движка: fav--list · fav--empty · fav--nostore · fav--error (+ fav--shared, fav--wait,
 // cmp--diff, cmp--pick, cmp--one). Место под список зарезервировано (CLS 0), без JS — строка про JavaScript.
 // mode="cmp" — сравнение: «Только различия», два <select> узкого экрана, <table>; иначе — карточки (h2: над списком
-// T29 других H2 нет, heading-order) и строки снимков.
+// T29 других H2 нет, heading-order) и строки снимков. Dz + Dp — у списка (20 §20.21): видны с ним, строки Dz — только
+// очередей отмеченных (движок удаляет лишние); у пустого списка цен нет — нет и оговорок.
 import Icon from '../ui/Icon.astro';
+import Disclaimer from '../ui/Disclaimer.astro';
+import QueueDz from './QueueDz.astro';
 import LotCardView from './LotCardView.astro';
 import type { CardData } from './card';
 import { hasIcon } from '../ui/icons';
@@ -17,8 +20,10 @@ interface Props {
   json: string;
   /** Прототип <template id="tpl-lot-tile"> (fav) */
   proto?: CardData;
+  /** Очереди всех лотов JSON — строки Dz списка */
+  queues: string[];
 }
-const { mode, json, proto } = Astro.props;
+const { mode, json, proto, queues } = Astro.props;
 const cmp = mode === 'cmp';
 const ic = (name: string) => hasIcon(name);
 ---
@@ -51,23 +56,30 @@ const ic = (name: string) => hasIcon(name);
       </a>
     )}
     {!cmp && (
-      <button class="btn btn--tertiary fav__share" type="button">
+      <button class="btn btn--tertiary fav__tool fav__share" type="button">
         {ic('share-2') && <Icon name="share-2" />}
-        Отправить близким
+        <span class="fav__tool-t">Отправить близким</span>
       </button>
     )}
-    <button class="btn btn--tertiary fav__print" type="button" data-act="print">
+    <button class="btn btn--tertiary fav__tool fav__print" type="button" data-act="print">
       {ic('printer') && <Icon name="printer" />}
-      Распечатать
+      <span class="fav__tool-t">Распечатать</span>
     </button>
   </div>
+
+  {!cmp && (
+    <div class="fav__legal">
+      <QueueDz queues={queues} />
+      <Disclaimer kind="price" />
+    </div>
+  )}
 
   {cmp ? (
     <div class="cmp__box">
       <div class="cmp__pick">
-        {[1, 2].map((k) => (
+        {['Слева', 'Справа'].map((k) => (
           <label class="field">
-            <span class="field__label">Колонка {k}</span>
+            <span class="field__label">{k}</span>
             <span class="field__select">
               <select class="field__input" />
               <Icon name="chevron-down" />
@@ -84,7 +96,7 @@ const ic = (name: string) => hasIcon(name);
     </div>
   ) : (
     <div class="cat-list fav__box">
-      <ol class="cat-results fav__list" role="list" aria-label="Квартиры в избранном" />
+      <ol class="cat-results cat-results--zk fav__list" role="list" aria-label="Квартиры в избранном" />
       <div class="fav__skel" aria-hidden="true">
         <span class="skel" />
         <span class="skel" />
@@ -93,6 +105,12 @@ const ic = (name: string) => hasIcon(name);
     </div>
   )}
   <ul class="fav__gone" role="list" aria-label="Больше не продаются" />
+  {cmp && (
+    <div class="fav__legal">
+      <QueueDz queues={queues} />
+      <Disclaimer kind="price" />
+    </div>
+  )}
 
   <div class="fav__empty">
     <Icon name={cmp ? 'git-compare-arrows' : 'heart'} />

@@ -4,14 +4,15 @@ import { ANCHOR, legendAt } from '../legend.ts';
 import { clientCatalog } from '../../../scripts/catalog/client-json.ts';
 import { lotView, zhkView } from './indexes.ts';
 import { loadCatalog } from './load.ts';
-import { badgesFor } from './status.ts';
+import { badgesFor, lotSlots, slotLotOf } from './status.ts';
+import { rowBadges, rowCard, type CardCfg } from '../../components/catalog/cards.ts';
 import * as data from '../../types/catalog.ts';
-import { FEATURES, FINISH_IDS, PROJECT_IDS, VIEW_IDS, decode, lotSlots, rowBadges, rowCard, slotLotOf, type BadgeCtx } from './view.ts';
+import { FEATURES, FINISH_IDS, PROJECT_IDS, VIEW_IDS, decode } from './view.ts';
 
 const cat = loadCatalog(legendAt(ANCHOR));
 const c = clientCatalog(cat);
 const items = decode(c);
-const ctx: BadgeCtx = { baseFinish: Object.fromEntries(c.dict.zk.map((z) => [z[0], FINISH_IDS.indexOf(zhkView(z[0], cat).finish)])) };
+const fb: CardCfg['fb'] = Object.fromEntries(c.dict.zk.map((z) => [z[0], FINISH_IDS.indexOf(zhkView(z[0], cat).finish)]));
 
 describe('словари без zod', () => {
   it('= словари data и dict клиентского JSON (порядок — биты)', () => {
@@ -56,10 +57,10 @@ describe('карточка строки = SSR', () => {
     for (const it of items) {
       const v = lotView(it.id, cat);
       const ssr = badgesFor({ lot: v }, { baseFinish: zhkView(v.zhk.id, cat).finish }).map(({ kind, text }) => ({ kind, text }));
-      expect(rowBadges(c, it, ctx), it.id).toEqual(ssr);
+      expect(rowBadges(c, it, fb), it.id).toEqual(ssr);
     }
   });
   it('слоты rowCard = lotSlots(slotLotOf(LotView))', () => {
-    for (const it of items) expect(rowCard(c, it, ctx).slots, it.id).toEqual(lotSlots(slotLotOf(lotView(it.id, cat))));
+    for (const it of items) expect(rowCard(c, it, fb).slots, it.id).toEqual(lotSlots(slotLotOf(lotView(it.id, cat))));
   });
 });

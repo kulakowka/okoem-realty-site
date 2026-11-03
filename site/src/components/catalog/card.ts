@@ -2,10 +2,8 @@
 // badgesFor() (≤ 2, 30 §30.10), иконка строки вида — ветка viewLine() (core horizon.ts). SSR и <template> рисует один
 // компонент LotCardView (в шаблоне — прототип первой карточки, слоты переписывает движок), поэтому разметка
 // клиента и сервера совпадает по построению.
-import { badgesFor } from '~/lib/catalog/status';
+import { badgesFor, lotSlots, slotLotOf, type LotSlots, type ViewLineKind } from '~/lib/catalog/status';
 import { zhkView } from '~/lib/catalog/indexes';
-import { lotSlots, slotLotOf, type LotSlots } from '~/lib/catalog/view';
-import type { ViewLineKind } from '~/lib/catalog/status';
 import { viewLine } from '../ui/horizon';
 import { iconHref } from '../ui/icons';
 import type { LotView, ProjectId, ViewPassport } from '~/types/catalog';

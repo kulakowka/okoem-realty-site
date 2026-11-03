@@ -1,5 +1,6 @@
-// Клиентский каталог для движков <lot-filter> (D18, D91 п. 3): один fetch catalog.<hash>.json (L0 уже ставит preload
-// при html.q), таймаут 8 с; 404 после деплоя (вкладка старше сборки) — один location.replace, флаг в sessionStorage.
+// Клиентский каталог для движков выдачи, шахматки и T29 (D18, D91 п. 3): один fetch catalog.<hash>.json (L0 ставит
+// preload при html.q, оболочка острова начинает запрос параллельно с import() движка), таймаут 8 с; 404 после деплоя
+// (вкладка старше сборки) — один location.replace, флаг в sessionStorage.
 import url from '~/.generated/catalog.json?url';
 import { decode, type Item } from '~/lib/catalog/view';
 import type { ClientCatalog } from '~/types/catalog';
@@ -13,10 +14,13 @@ export interface Loaded {
 const RELOAD = 'catalog.reload';
 let pending: Promise<Loaded> | undefined;
 
-/** Каталог (мемо на страницу); ошибка — отклонённое обещание, повтор — load(true) */
-export function load(again = false): Promise<Loaded> {
+/** Запрос JSON (его же зовёт оболочка острова — ответ передаётся в load) */
+export const request = (): Promise<Response> => fetch(url, { signal: AbortSignal.timeout(8000), credentials: 'same-origin' });
+
+/** Каталог (мемо на страницу); `pre` — уже начатый запрос оболочки; ошибка — отклонённое обещание, повтор — load(true) */
+export function load(again = false, pre?: Promise<Response>): Promise<Loaded> {
   if (pending && !again) return pending;
-  pending = fetch(url, { signal: AbortSignal.timeout(8000), credentials: 'same-origin' })
+  pending = (again || !pre ? request() : pre)
     .then((r) => {
       if (r.status === 404) {
         try {

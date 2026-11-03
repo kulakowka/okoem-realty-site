@@ -1,7 +1,7 @@
-// URL-состояние (20 §20.8.3, 50 §50.2): разбор и нормализация, пресеты, уход с посадочной, подписи, carry.
+// URL-состояние (20 §20.8.3, 50 §50.2): разбор и нормализация, пресеты, уход с посадочной, группы, carry {path, q}.
 import { describe, expect, it } from 'vitest';
 import { state } from './filter.ts';
-import { activeGroups, carryQuery, clearGroup, fromSearch, groupText, leavePreset, presetOf, roomsText, search } from './url-state.ts';
+import { activeGroups, carryQuery, clearGroup, fromSearch, leavePreset, presetOf, search } from './url-state.ts';
 
 const FAM = 18_750_000;
 
@@ -41,10 +41,9 @@ describe('уход с посадочной (20 §20.8.3)', () => {
     preset: presetOf('2-komnatnye', FAM),
     parent: '/zhk/tihiy-zaton/kvartiry/',
     landings: [
-      { path: '/zhk/tihiy-zaton/kvartiry/2-komnatnye/', facet: '2-komnatnye' },
-      { path: '/zhk/tihiy-zaton/kvartiry/3-komnatnye/', facet: '3-komnatnye' },
+      { path: '/zhk/tihiy-zaton/kvartiry/2-komnatnye/', p: presetOf('2-komnatnye', FAM) },
+      { path: '/zhk/tihiy-zaton/kvartiry/3-komnatnye/', p: presetOf('3-komnatnye', FAM) },
     ],
-    fam: FAM,
     ctx: {},
   };
   it('пресет на месте — остаёмся', () => expect(leavePreset(state({ rooms: [2], korpus: [1] }), page)).toBeNull());
@@ -56,22 +55,7 @@ describe('уход с посадочной (20 §20.8.3)', () => {
   });
 });
 
-describe('подписи и группы', () => {
-  it('комнаты', () => {
-    expect(roomsText([2, 3])).toBe('2–3 комн.');
-    expect(roomsText([0, 1, 3])).toBe('Студия, 1, 3 комн.');
-    expect(roomsText([3, 4])).toBe('от 3 комн.');
-    expect(roomsText([4])).toBe('4+ комн.');
-    expect(roomsText([0])).toBe('Студия');
-  });
-  it('цена, площадь, этаж', () => {
-    expect(groupText(state({ price: { max: 30e6 } }), 'price')).toBe('до 30 млн ₽');
-    expect(groupText(state({ price: { min: 15.5e6, max: 30e6 } }), 'price')).toBe('15,5–30 млн ₽');
-    expect(groupText(state({ area: { min: 60 } }), 'area')).toBe('от 60 м²');
-    expect(groupText(state({ floor: { min: 3, max: 9 }, notLast: true }), 'floor')).toBe('Этаж 3–9, не последний');
-    expect(groupText(state({ notFirst: true }), 'floor')).toBe('Не первый');
-    expect(groupText(state(), 'price')).toBeNull();
-  });
+describe('группы', () => {
   it('активные группы — относительно пресета; сброс группы — до пресета', () => {
     const preset = presetOf('2-komnatnye', FAM);
     const s = state({ ...preset, korpus: [4], notFirst: true });
@@ -81,10 +65,17 @@ describe('подписи и группы', () => {
   });
 });
 
-describe('carry', () => {
-  it('JSON ссылки → валидный query; мусор — пусто', () => {
-    expect(carryQuery('{"korpus":"4","foo":"1","price":"-30"}')).toEqual({ korpus: '4', price: '-30' });
-    expect(carryQuery('не json')).toEqual({});
-    expect(carryQuery(null)).toEqual({});
+describe('carry {path, q} (20 §20.21)', () => {
+  const at = '/zhk/tihiy-zaton/kvartiry/';
+  it('только свой путь; q — строка или объект data-carry; невалидное отброшено', () => {
+    expect(carryQuery(JSON.stringify({ path: at, q: 'korpus=4&foo=1&price=-30' }), at)).toEqual({ korpus: '4', price: '-30' });
+    expect(carryQuery(JSON.stringify({ path: at, q: { korpus: 4 } }), at)).toEqual({ korpus: '4' });
+    expect(carryQuery(JSON.stringify({ path: '/kvartiry/', q: 'korpus=4' }), at)).toBeNull();
+    expect(carryQuery(JSON.stringify({ path: at, q: 'rooms=9' }), at)).toBeNull();
+  });
+  it('мусор и пусто — null', () => {
+    expect(carryQuery('не json', at)).toBeNull();
+    expect(carryQuery(null, at)).toBeNull();
+    expect(carryQuery('{"korpus":"4"}', at)).toBeNull();
   });
 });

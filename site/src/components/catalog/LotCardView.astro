@@ -1,12 +1,17 @@
 ---
 // Разметка карточки лота (30 §30.9.2) — общая для SSR (LotCard) и <template id="tpl-lot-{variant}"> (движок клонирует
-// и пишет слоты textContent). tile — плитка ≥ 37.5em; в выдаче < 37.5em та же плитка встаёт строкой (container query),
+// и пишет слоты textContent). tile — плитка ≥ 37.5em; в выдаче < 37.5em та же плитка встаёт строкой (по вьюпорту),
 // поэтому в ней оба заголовка (`title`, `titleShort`). Растяжка — ссылка заголовка; ♡ ⇄ и «Рассчитать платёж» — над ней.
 // DOM: row ≤ 20, tile ≤ 24, compact ≤ 16 (+ бейджи). Бейджей ≤ 2 (row, compact — 1); Dz — у контейнера выдачи.
 // Цена и ₽/м² — [data-price][data-queue] (D105); чип акции — ссылка на правила с data-end (70 §70.6.3).
+// План — <img loading=lazy> 240 × 210 (30 §30.9.2); у первых карточек 1Э (`eager`) — <svg><use href="…svg#plan">
+// (символ plans, 551d167): фигуры без текста LCP-кандидатом не бывают — LCP desktop T04/T05 остаётся H1 или Dz (D113,
+// D98), а <img> плана крупнее H1. +1 узел только у 4 карточек. «·» в строках — с неразрывным пробелом перед ним
+// (glue): точка не начинает строку на 320–390.
+// ♡ ⇄ — в порядке взгляда: ⇄ левее ♡ — и в DOM (Tab) раньше.
 import Icon from '../ui/Icon.astro';
 import type { CardData, CardVariant } from './card';
-import { actName } from './cards';
+import { actName, glue } from './cards';
 import type { HLevel } from '~/types/contracts';
 
 interface Props {
@@ -25,22 +30,28 @@ const s = card.slots;
 const badges = blank ? [{ kind: 'neutral' as const, text: '' }] : card.badges.slice(0, variant === 'tile' ? 2 : 1);
 const place = variant === 'compact' ? 'placeRow' : showZhk ? (variant === 'tile' ? 'place' : 'placeRow') : 'placeShort';
 const lot = blank ? undefined : card.id;
-// плитка выдачи со всеми ЖК встаёт строкой < 33.5em: там место — «ЖК · эт.» (placeRow), в плитке — с корпусом
+// плитка выдачи со всеми ЖК встаёт строкой < 600: там место — «ЖК · эт.» (placeRow), в плитке — с корпусом
 const twoPlaces = variant === 'tile' && showZhk;
 const th = s.href.includes('/taunhaus/');
 ---
 
 <article class:list={['lot-card', `lot-card--${variant}`, !blank && `zhk--${card.zhk}`]} data-lot={lot}>
-  <img
-    class="lot-card__plan"
-    src={s.plan || undefined}
-    width="240"
-    height="210"
-    alt=""
-    loading={eager ? 'eager' : 'lazy'}
-    decoding="async"
-    data-slot="plan"
-  />
+  {eager ? (
+    <svg class="lot-card__plan" viewBox="0 0 240 210" aria-hidden="true">
+      <use href={`${s.plan}#plan`} width="240" height="210" />
+    </svg>
+  ) : (
+    <img
+      class="lot-card__plan"
+      src={s.plan || undefined}
+      width="240"
+      height="210"
+      alt=""
+      loading="lazy"
+      decoding="async"
+      data-slot="plan"
+    />
+  )}
   {badges.length > 0 && (
     <p class="lot-card__badges">
       {badges.map((b) =>
@@ -61,12 +72,12 @@ const th = s.href.includes('/taunhaus/');
     <a class="lot-card__a" href={s.href} data-slot="href">
       {variant !== 'row' && (
         <span class="lot-card__t" data-slot="title">
-          {s.title}
+          {glue(s.title)}
         </span>
       )}
       {variant !== 'compact' && (
         <span class="lot-card__ts" data-slot="titleShort">
-          {s.titleShort}
+          {glue(s.titleShort)}
         </span>
       )}
     </a>
@@ -80,11 +91,11 @@ const th = s.href.includes('/taunhaus/');
     </p>
   )}
   <p class:list={['lot-card__place', twoPlaces && 'lot-card__place--tile']} data-slot={place}>
-    {s[place]}
+    {glue(s[place])}
   </p>
   {twoPlaces && (
     <p class="lot-card__place lot-card__place--row" data-slot="placeRow">
-      {s.placeRow}
+      {glue(s.placeRow)}
     </p>
   )}
   {variant !== 'compact' && (
@@ -93,7 +104,7 @@ const th = s.href.includes('/taunhaus/');
       {!blank && s.view}
     </p>
   )}
-  {variant !== 'compact' && (
+  {variant !== 'compact' && (blank || s.keys) && (
     <p class="lot-card__keys" data-slot="keys">
       {s.keys}
     </p>
@@ -103,16 +114,6 @@ const th = s.href.includes('/taunhaus/');
       Рассчитать платёж
     </a>
   )}
-  <button
-    class="lot-card__act lot-card__fav"
-    type="button"
-    data-act="fav"
-    data-lot={lot}
-    aria-pressed="false"
-    aria-label={actName('fav', card.id, th)}
-  >
-    <Icon name="heart" />
-  </button>
   {variant === 'tile' && (
     <button
       class="lot-card__act lot-card__cmp"
@@ -125,4 +126,14 @@ const th = s.href.includes('/taunhaus/');
       <Icon name="git-compare-arrows" />
     </button>
   )}
+  <button
+    class="lot-card__act lot-card__fav"
+    type="button"
+    data-act="fav"
+    data-lot={lot}
+    aria-pressed="false"
+    aria-label={actName('fav', card.id, th)}
+  >
+    <Icon name="heart" />
+  </button>
 </article>

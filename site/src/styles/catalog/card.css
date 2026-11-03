@@ -1,0 +1,259 @@
+/* LotCard (30 §30.9.2, §7.3 Г) — отдельным файлом: catalog.css импортирует его первым, buy.css может импортировать
+   его же для LotCard на T18/T20 (D76: catalog.css там нет) — правила карточки одни на сайт. Выдача и строка < 600 —
+   в index.css (контекст выдачи). */
+@layer components {
+  /* ── LotCard (30 §30.9.2): tile — по умолчанию; row и выдача < 600 — строкой; compact — B20 ── */
+  .lot-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    block-size: 100%;
+    padding: var(--space-4);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+  }
+  .lot-card > p {
+    margin: 0;
+  }
+  /* чертёж — ниже кнопок ♡ ⇄ и бейджей (ревью r1 design P2-15): верхнее поле бокса под них */
+  .lot-card__plan {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 8 / 7;
+    margin-block-end: var(--space-4);
+    padding: 44px var(--space-3) var(--space-3);
+    object-fit: contain;
+    object-position: center bottom;
+    border-radius: var(--r-control);
+    background: var(--chalk-50);
+  }
+  .lot-card__badges {
+    position: absolute;
+    inset: var(--space-6) auto auto var(--space-6);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    max-inline-size: calc(100% - 128px);
+    pointer-events: none;
+  }
+  /* чип акции — ссылка над растяжкой карточки (70 §70.6.3) */
+  .lot-card__promo {
+    position: relative;
+    z-index: var(--z-raised);
+    pointer-events: auto;
+    text-decoration: none;
+  }
+  .lot-card__h {
+    margin: 0 0 var(--space-2);
+    padding-inline-end: var(--space-1);
+    font: 500 1rem/1.375rem var(--font-sans);
+    text-wrap: pretty;
+  }
+  .lot-card__a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .lot-card__a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .lot-card__a:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .lot-card:has(.lot-card__a:focus-visible) {
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  .lot-card__ts {
+    display: none;
+  }
+  .lot-card__price {
+    font: 600 var(--fs-price) / var(--lh-price) var(--font-sans);
+    white-space: nowrap;
+  }
+  .lot-card__ppm,
+  .lot-card__keys {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-card__place {
+    margin-block-start: var(--space-2);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-card__view {
+    margin-block: var(--space-1);
+  }
+  .lot-card__place--row {
+    display: none;
+  }
+  .lot-card__keys:empty {
+    display: none;
+  }
+  .lot-card__calc {
+    position: relative;
+    z-index: var(--z-raised);
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: var(--control-tap-chip);
+    margin-block: var(--space-1) calc(-1 * var(--space-2));
+    color: var(--ink-900);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+  }
+  .lot-card__calc::after {
+    content: '→' / '';
+  }
+  .lot-card__act {
+    position: absolute;
+    z-index: var(--z-raised);
+    inset-block-start: var(--space-5);
+    display: grid;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
+    padding: 0;
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-pill);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    cursor: pointer;
+  }
+  /* рамка покоя — border: кольцо фокуса кита (box-shadow 5 px ink-900) не перебивается (§6.2, WCAG 2.4.7) */
+  .lot-card__act:focus-visible {
+    border-color: var(--ink-900);
+  }
+  .lot-card__act::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .lot-card__act svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  .lot-card__fav {
+    inset-inline-end: var(--space-5);
+  }
+  .lot-card__cmp {
+    inset-inline-end: calc(var(--space-5) + 48px);
+  }
+  .lot-card__act[aria-pressed='true'] {
+    border-color: var(--ink-900);
+    background: var(--ink-900);
+    color: var(--chalk-0);
+  }
+  .lot-card__fav[aria-pressed='true'] svg {
+    fill: currentColor;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lot-card:hover {
+      border-color: var(--stone-600);
+    }
+    .lot-card__act:hover {
+      border-color: var(--ink-900);
+    }
+    /* «Рассчитать платёж» — по наведению; место зарезервировано (CLS 0), на touch видна всегда (30 §30.9.2) */
+    .lot-card__calc {
+      clip-path: inset(0 0 100% 0);
+    }
+    .lot-card:is(:hover, :focus-within) .lot-card__calc {
+      clip-path: none;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .lot-card__plan {
+      transition: scale var(--dur-4) var(--ease-emph);
+    }
+    .lot-card:is(:hover, :focus-within) .lot-card__plan {
+      scale: 1.02;
+    }
+    .lot-card__calc::after {
+      transition: translate var(--dur-2) var(--ease-out);
+    }
+    .lot-card__calc:hover::after {
+      translate: 4px 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lot-card__act.is-pop svg {
+      animation: lot-card-pop var(--dur-3) var(--ease-pop);
+    }
+  }
+
+  /* row: 112 × 98 план слева, только ♡, бейдж ≤ 1 — и плитка выдачи в узком контейнере */
+  .lot-card--row,
+  .lot-card--compact {
+    padding: var(--space-3);
+  }
+  .lot-card--row {
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: var(--space-3);
+  }
+  .lot-card--row > :not(.lot-card__plan, .lot-card__badges, .lot-card__act) {
+    grid-column: 2;
+  }
+  .lot-card--row .lot-card__plan {
+    grid-row: 1 / span 6;
+    inline-size: 112px;
+    block-size: 98px;
+    margin: 0;
+    padding: var(--space-2);
+  }
+  .lot-card--row .lot-card__h {
+    margin-block-end: var(--space-1);
+    padding-inline-end: 44px;
+    font: 600 1rem/1.25rem var(--font-sans);
+    text-wrap: balance;
+  }
+  .lot-card--row .lot-card__ts {
+    display: inline;
+  }
+  .lot-card--row .lot-card__price,
+  .lot-card--compact .lot-card__price {
+    font: 600 1.125rem/1.5rem var(--font-sans);
+  }
+  .lot-card--row :is(.lot-card__place, .lot-card__keys) {
+    margin: 0;
+    line-height: 1.125rem;
+  }
+  .lot-card--row .lot-card__fav {
+    inset: var(--space-1) var(--space-1) auto auto;
+    border-color: transparent;
+  }
+  .lot-card--row .lot-card__plan,
+  .lot-card--compact .lot-card__plan {
+    padding: var(--space-2);
+    object-position: center;
+  }
+  .lot-card--row .lot-card__badges,
+  .lot-card--compact .lot-card__badges {
+    inset: var(--space-4) auto auto var(--space-4);
+  }
+  .lot-card--row .lot-card__badges > * + *,
+  .lot-card--compact .lot-card__badges > * + * {
+    display: none;
+  }
+  .lot-card--compact .lot-card__h {
+    margin-block-end: var(--space-1);
+  }
+  .lot-card--compact .lot-card__fav {
+    inset-block-start: var(--space-4);
+    inset-inline-end: var(--space-4);
+  }
+}
+
+@keyframes lot-card-pop {
+  from {
+    scale: 0.6;
+  }
+}

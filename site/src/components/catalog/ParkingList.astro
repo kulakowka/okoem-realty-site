@@ -40,8 +40,9 @@ const ctx = (name: string, id: string) => JSON.stringify({ zhk: id, label: `Ма
 
 <section class="cat-sec section park" aria-labelledby="mesta">
   <div class="container">
+    {/* не «Машино-места и кладовые»: так называется B14 (70 §70.14.6) — два региона с одним именем (axe landmark-unique) */}
     <h2 class="cat-sec__h" id="mesta">
-      Машино-места и кладовые
+      В продаже по жилым комплексам
     </h2>
     <ul class="park__list" role="list">
       {cards.map((c) => (
@@ -103,7 +104,7 @@ const ctx = (name: string, id: string) => JSON.stringify({ zhk: id, label: `Ма
               </dl>
             )}
             {c.offer?.href && (
-              <a class="chip park__offer" href={c.offer.href} data-end={c.offer.end}>
+              <a class="badge badge--promo park__offer" href={c.offer.href} data-end={c.offer.end}>
                 {tp(c.offer.chip)}
               </a>
             )}

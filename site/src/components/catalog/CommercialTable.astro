@@ -2,7 +2,9 @@
 // Блок T25 «Помещения в продаже» (20 §20.18, 30 §30.9.3, D24): сводка по ЖК («{n} помещений · {м²} · от X с НДС»)
 // → таблица по ЖК (tbody на ЖК, внутри — по цене): № и назначение (sticky < 37.5em) · цена с НДС (вторая,
 // 30 §30.7.5) · м² · ₽/м² · потолок · вход · мокрая точка · кВт · статус · [Обсудить] → #zayavka {unit} → Dz ЖК + Dp.
-// Цена — [data-price][data-queue], счётчик — [data-count][data-queue]: Dz тех же очередей — в этой же section.
+// Цена и ₽/м² — [data-price][data-queue], счётчик — [data-count][data-queue]: Dz тех же очередей — в этой же section.
+// < 37.5em строки — карточки (№ и назначение · [Обсудить] · цена · м² · ₽/м² · остальное с подписями CSS): ни
+// обреза чисел, ни заявки в 10-м столбце за прокруткой (ревью r1 design P1-8); ≥ 37.5em — region с прокруткой.
 import { premisesOf } from '~/lib/catalog/indexes';
 import { area, formatNumber, fromMln } from '~/lib/format';
 import { plural, pluralForm } from '~/lib/plural';
@@ -56,8 +58,8 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
       ))}
     </ul>
 
-    {/* прокрутка < 37.5em — фокусируемый контейнер (как сравнение ЖК T16); не section: Dz цен — в этом блоке */}
-    <div class="cat-table comm__table" tabindex="0">
+    {/* region с именем (20 §20.18 «М — role=region»): прокрутку вбок видно и с клавиатуры; не section: Dz цен — в этом блоке */}
+    <div class="cat-table cat-table--cards comm__table" tabindex="0" role="region" aria-label="Помещения в продаже, таблица">
       <table>
         <caption class="vh">{tp(`Коммерческие помещения в продаже: ${plural(total, PREMISES)}`)}</caption>
         <thead>
@@ -102,14 +104,16 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
                 <td class="cat-table__n comm__price" data-price data-queue={p.queue.id}>
                   {formatNumber(p.price)}
                 </td>
-                <td class="cat-table__n">{formatNumber(p.area)}</td>
-                <td class="cat-table__n">{formatNumber(p.ppm)}</td>
-                <td class="cat-table__n">{dec1(p.ceiling)}</td>
-                <td>{p.entrance === 'street' ? 'С улицы' : 'С улицы и со двора'}</td>
-                <td>{p.wetPoint ? 'Есть' : 'Нет'}</td>
-                <td class="cat-table__n">{p.powerKw}</td>
-                <td>{p.status === 'reserved' ? 'Забронировано' : 'Свободно'}</td>
-                <td>
+                <td class="cat-table__n comm__a">{formatNumber(p.area)}</td>
+                <td class="cat-table__n comm__ppm" data-price data-queue={p.queue.id}>
+                  {formatNumber(p.ppm)}
+                </td>
+                <td class="cat-table__n comm__x comm__ceil">{dec1(p.ceiling)}</td>
+                <td class="comm__x comm__in">{p.entrance === 'street' ? 'с улицы' : 'с улицы и со двора'}</td>
+                <td class="comm__x comm__wet">{p.wetPoint ? 'есть' : 'нет'}</td>
+                <td class="cat-table__n comm__x comm__kw">{p.powerKw}</td>
+                <td class="comm__x comm__st">{p.status === 'reserved' ? 'Забронировано' : 'Свободно'}</td>
+                <td class="comm__act">
                   <a
                     class="btn btn--secondary btn--s"
                     href="#zayavka"

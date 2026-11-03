@@ -3,6 +3,7 @@
 import { cmp, fav, onStore, storeOk, type StoredList } from './store';
 
 export const MAX_SHARE = 20;
+const loadData = () => import('./data');
 const ID = /^([a-z]{2})\/([kt]\d{1,2}-\d{1,4})$/;
 
 /** id лота ↔ значение ids: `tz-k4-118` ↔ `tz/k4-118` */
@@ -42,19 +43,29 @@ export function tabs(doc: Document = document) {
   }
 }
 
+/** Вид списка T29: монтируется с уже начатым запросом catalog.json */
+export interface ListView {
+  mount(root: HTMLElement, res: Promise<Response>): void;
+}
 /**
  * Старт <fav-list> T29 (§7.3 Ж): счётчики вкладок, «Пусто» и «нет хранилища» — без catalog.json и карточек; вид
  * списка (fav-view.ts, compare-view.ts: JSON, LotCard, таблица) грузится, только когда показывать есть что — у пустого
- * избранного JS старта — каркас и оболочка (бюджет 6 КБ br), а не 9 КБ выдачи.
+ * избранного JS старта — каркас и оболочка, а не граф выдачи. С отметками JSON идёт параллельно с import() вида —
+ * без лесенки «вид → его импорты → JSON» (ревью r1 perf P1-1). Общие чанки вида параллельно не тянем: import() модуля
+ * внутри чужого чанка rolldown пишет как import().then(ns), и no-preload-helper core его не снимает.
  */
 export function t29(
   root: HTMLElement,
   list: StoredList<{ id: string }>,
   key: 'fav.v1' | 'cmp.v1',
   has: boolean,
-  view: () => Promise<{ mount(root: HTMLElement): void }>,
+  view: () => Promise<ListView>,
 ): void {
-  const run = () => void view().then((m) => m.mount(root));
+  const run = () => {
+    const res = loadData().then((d) => d.request()); // чанк data — и так зависимость вида: JSON без лесенки
+    res.catch(() => {}); // сбой покажет вид (fav--error)
+    void view().then((m) => m.mount(root, res));
+  };
   if (boot(root, list, key, has, run)) run();
 }
 

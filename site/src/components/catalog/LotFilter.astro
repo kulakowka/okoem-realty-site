@@ -1,10 +1,13 @@
 ---
-// Блок 2 выборщика (20 §20.8.2–20.8.4): остров <lot-filter> (data-load query: сразу при html.q, иначе — первым вводом),
-// внутри — полоса, шторка #filters с формой, «Найдено {n}» + сортировка, «Применённые», выдача (SSR 24), «Пусто»,
-// «Показать ещё 24», строка ошибки JSON и <template id="tpl-lot-tile">. Без JS: полоса, форма, сортировка, «Ещё»
-// скрыты — работают SSR-выдача, посадочные и ссылки (D91 п. 1); в шторке без JS — ссылки подборок.
-// Форма — в <template id="tpl-filters">: остров вставляет её при первом открытии шторки (≈ 200 узлов вне DOM 1Э,
-// бюджет 1 400, §6.1); состояние держит движок, форма — его вид.
+// Блок 2 выборщика (20 §20.8.2–20.8.4): остров <lot-filter> (data-load query: html.q, первый ввод в фильтрах, idle —
+// оболочка; движок — по намерению), внутри — полоса, шторка #filters с формой, sticky-сводка ≥ 64em, «Найдено {n}» +
+// сортировка, «Применённые», выдача (SSR 24), «Пусто», «Показать ещё 24», строка ошибки JSON (и в шторке) и
+// <template id="tpl-lot-tile">. Без JS: полоса, форма, сортировка, «Ещё» скрыты — работают SSR-выдача, посадочные и
+// ссылки (D91 п. 1); в шторке без JS — ссылки подборок. Форма — в <template id="tpl-filters">: оболочка вставляет её
+// при первом открытии (≈ 200 узлов вне DOM 1Э, бюджет 1 400, §6.1); состояние держит движок, форма — его вид.
+// Квиз-ячейка — внутри выдачи, но намерением выборщика не считается (оболочка не будит движок, ревью r1 perf P0-1).
+// Кнопки групп полосы — команда `#filters` (< 64em шторка с фокусом на легенде группы); ≥ 64em оболочка отменяет
+// команду и открывает поповер группы (desk.ts); «Ещё» — панель со всеми группами.
 import type { CatalogModel } from './page';
 import { PAGE } from './page';
 import LotCardView from './LotCardView.astro';
@@ -14,6 +17,7 @@ import Icon from '../ui/Icon.astro';
 import { SORTS, SORT_LABELS } from '~/lib/catalog/filter';
 import { dateText } from '~/lib/format';
 import { legend } from '~/lib/legend';
+import { FORMS, pluralForm } from '~/lib/plural';
 import { tp } from '~/lib/typograf';
 
 interface Props {
@@ -27,13 +31,8 @@ const quiz = m.t === 'T15' || m.t === 'T16';
 const withQuiz = quiz && m.found > 8;
 const first = withQuiz ? m.first.slice(0, PAGE - 1) : m.first;
 // «Найдено 3 таунхауса» на T05t и /taunhausy/ (пресет kind) — как движок
-const forms =
-  m.preset.kind === 'townhouse' ? (['таунхаус', 'таунхауса', 'таунхаусов'] as const) : (['квартира', 'квартиры', 'квартир'] as const);
-const flats = (n: number) => {
-  const a = n % 10;
-  const b = n % 100;
-  return `${n} ${forms[a === 1 && b !== 11 ? 0 : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 1 : 2]}`;
-};
+const forms = m.preset.kind === 'townhouse' ? FORMS.townhouse : FORMS.apartment;
+const flats = (n: number) => `${n}\u00a0${pluralForm(n, forms)}`;
 const o = m.options;
 type Btn = { value: string; label: string; wide?: boolean };
 const bar: Btn[] = [
@@ -46,6 +45,7 @@ const bar: Btn[] = [
 ];
 const far = o.view.includes('far');
 const asOf = dateText(legend().asOf());
+const errText = tp(`Не получилось обновить список. Показаны квартиры на ${asOf}`);
 // прототип <template>: настоящая первая карточка (валидная разметка: текст ссылки, src плана), движок переписывает слоты
 const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
 ---
@@ -55,7 +55,7 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
     <div class="flt-bar__row" role="group" aria-label="Фильтры">
       {bar.map((b) => (
         <button
-          class:list={['flt-bar__btn', b.wide && 'flt-bar__btn--wide']}
+          class:list={['flt-bar__btn', 'flt-bar__g', b.wide && 'flt-bar__btn--wide']}
           type="button"
           commandfor="filters"
           command="show-modal"
@@ -74,15 +74,15 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
       )}
       <button class="flt-bar__btn flt-bar__all" type="button" commandfor="filters" command="show-modal" value="">
         <Icon name="sliders-horizontal" />
-        <span class="flt-bar__all-t">Все фильтры</span>
-        <span class="flt-bar__n" hidden />
+        Ещё<span class="vh"> фильтры</span>
+        <span class="flt-bar__all-n num" />
       </button>
     </div>
   </div>
 
   <dialog class="sheet flt-sheet" id="filters" closedby="any" aria-labelledby="filters-title">
     <div class="sheet__in">
-      <div class="sheet__head">
+      <div class="sheet__head flt-sheet__head">
         <h2 id="filters-title" tabindex="-1">
           Фильтры
         </h2>
@@ -121,7 +121,7 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
     </h2>
     <label class="flt-sort">
       <span class="vh">Сортировка</span>
-      <span class="field__select">
+      <span class="field__select flt-sort__box">
         <select class="field__input flt-sort__sel" name="sort">
           {SORTS.map((v) => (
             <option value={v} selected={v === m.sort}>
@@ -133,6 +133,13 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
       </span>
     </label>
   </div>
+  {m.houses.length > 0 && (
+    <p class="flt-th container">
+      {m.houses.map((h) => (
+        <a href={h.href}>{tp(`Ещё ${h.n} ${pluralForm(h.n, FORMS.townhouse)} — в ЖК «${h.zhk.name}»`)}</a>
+      ))}
+    </p>
+  )}
   <div class="flt-applied container" hidden>
     <ul class="flt-applied__list" role="list" aria-label="Применённые фильтры"></ul>
     <button class="btn btn--tertiary btn--s flt-applied__reset" type="button">
@@ -141,14 +148,14 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
   </div>
   <div class="status status--warn flt-error container" role="status" hidden>
     <Icon name="triangle-alert" />
-    <p>{tp(`Не получилось обновить список. Показаны квартиры на ${asOf}`)}</p>
+    <p>{errText}</p>
     <button class="btn btn--secondary btn--s flt-retry" type="button">
       Повторить
     </button>
   </div>
 
   <div class="cat-list container">
-    <ol class="cat-results" aria-labelledby="found" role="list">
+    <ol class:list={['cat-results', showZhk && 'cat-results--zk']} aria-labelledby="found" role="list">
       {first.map((lot, i) => (
         <>
           {withQuiz && i === 8 && (
@@ -169,7 +176,7 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
     <div class="cat-empty" hidden>
       <Icon name="search" />
       <h2 class="cat-empty__h">{tp('Таких квартир сейчас нет')}</h2>
-      <p class="cat-empty__hint">{tp('Измените площадь или этаж — или уберите один из фильтров:')}</p>
+      <p class="cat-empty__hint">{tp('Уберите один из фильтров:')}</p>
       <ul class="cat-empty__relax" role="list"></ul>
       <div class="cat-empty__acts">
         <button class="btn btn--secondary flt-reset-all" type="button">
@@ -178,16 +185,21 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
         <button class="btn btn--tertiary" type="button" commandfor="lead" command="show-modal" value="callback" data-place="empty">
           Перезвоните мне
         </button>
-        {quiz ? (
-          <button class="btn btn--tertiary" type="button" commandfor="quiz" command="show-modal" data-place="empty">
-            Подобрать квартиру
-          </button>
-        ) : (
+        {!quiz && (
           <a class="btn btn--tertiary" href="/kvartiry/#podbor">
             Подобрать квартиру
           </a>
         )}
       </div>
+      {quiz && (
+        <div class="cat-quiz cat-empty__quiz surface--dark">
+          <h3>{tp('Подберём по вашим условиям')}</h3>
+          <p>{tp('Несколько вопросов о бюджете и планировке — подборка появится сразу, без телефона')}</p>
+          <button class="btn btn--on-dark" type="button" commandfor="quiz" command="show-modal" data-place="empty">
+            Подобрать квартиру
+          </button>
+        </div>
+      )}
     </div>
     <div class="cat-more" hidden={m.found <= PAGE}>
       <p class="cat-more__n num">
@@ -198,6 +210,18 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
       </button>
     </div>
   </div>
+  {/* ≥ 64em после ухода полосы (20 §20.8.1, D102): «2–3 комн. · до 30 млн ₽ · {n} квартир [Изменить]» — вставляет
+      desk.ts: на мобайле этих узлов в DOM нет (бюджет 1 400) */}
+  <template id="tpl-flt-sum">
+    <div class="flt-sum" inert>
+      <div class="container flt-sum__in">
+        <p class="flt-sum__t num">{flats(m.found)}</p>
+        <button class="btn btn--secondary btn--s" type="button" commandfor="filters" command="show-modal" value="">
+          Изменить
+        </button>
+      </div>
+    </div>
+  </template>
   <template id="tpl-flt-x">
     <li>
       <button class="chip flt-x" type="button" aria-label="Убрать фильтр">
