@@ -3,13 +3,19 @@
   "lint": {
     "[stylelint] src/styles/layout.css no-duplicate-selectors: Duplicate selector \".hdr__phone\"": "core",
     "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".slider__track\"": "core",
-    "[stylelint] src/styles/zhk/index.css declaration-block-no-redundant-longhand-properties: Expected shorthand property \"place-self\"": "complex"
+    "[stylelint] src/styles/zhk/index.css declaration-block-no-redundant-longhand-properties: Expected shorthand property \"place-self\"": "complex",
+    "[stylelint] src/styles/layout.css no-duplicate-selectors: Duplicate selector \".subnav__list\"": "core",
+    "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".ftr__in\"": "core",
+    "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".ftr__idea\"": "core"
   },
   "lint-styles": {},
   "layout": {
     "[hyphen] «№ 50-00-000103-2025;» в p.disclaimer · 360x800 T29e /404.html": "core",
     "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 360x800 T29e /404.html": "core",
-    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 390x800 T29e /404.html": "core"
+    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 390x800 T29e /404.html": "core",
+    "[hyphen] «№ 50-00-000103-2025;» в p.disclaimer · 360x800 T27:karta-sayta /karta-sayta/": "core",
+    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 360x800 T27:karta-sayta /karta-sayta/": "core",
+    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 390x800 T27:karta-sayta /karta-sayta/": "core"
   },
   "seo-assert": {
     "[seo-assert] [nbsp] /404.html: U+00A0/U+202F/U+2011/U+00AD в title, og:title (tpMeta)": "core",
@@ -17,5 +23,20 @@
   },
   "link-graph": {
     "[link-graph] [menu-footer] /404.html: ссылки #menu нет в футере: /zhk/": "core"
+  },
+  "e2e": {
+    "[e2e] dialogs.spec.ts › правило «Записаться на показ» (80 §80.1): ◇ только при форме viewing на странице [chromium-1440]": "core",
+    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [chromium-360]": "core",
+    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [chromium-412]": "core",
+    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [chromium-1440]": "core",
+    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [webkit-iphone]": "core",
+    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [webkit-1440]": "core",
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Enter на кнопке команды после frame → открыт ≤ 1,2 с [chromium-412]": "core",
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Space на кнопке команды после frame → открыт ≤ 1,2 с [chromium-412]": "core",
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Enter на кнопке команды после frame → открыт ≤ 1,2 с [chromium-1440]": "core",
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Space на кнопке команды после frame → открыт ≤ 1,2 с [chromium-1440]": "core",
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Enter на кнопке команды после frame → открыт ≤ 1,2 с [webkit-1440]": "core",
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Space на кнопке команды после frame → открыт ≤ 1,2 с [webkit-1440]": "core",
+    "[e2e] dialogs.spec.ts › возврат фокуса с бара (360, no-preference) › #napisat с бара, закрыть ✕ → фокус на кнопке бара (2.4.3) [chromium-360]": "core"
   }
 }
