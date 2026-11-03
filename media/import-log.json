@@ -9,12 +9,28 @@
     "recipes": {},
     "weights": [
       {
+        "key": "G-COM~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 88.5,
+        "limit": 160
+      },
+      {
         "key": "G-COM",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 96.6,
+        "kb": 97.1,
         "limit": 160
+      },
+      {
+        "key": "G-COM~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 17.1,
+        "limit": 45
       }
     ]
   },
@@ -28,12 +44,28 @@
     "recipes": {},
     "weights": [
       {
+        "key": "G-KEYS~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 41.7,
+        "limit": 160
+      },
+      {
         "key": "G-KEYS",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 34.2,
+        "kb": 34.7,
         "limit": 160
+      },
+      {
+        "key": "G-KEYS~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 8.7,
+        "limit": 45
       }
     ]
   },
@@ -47,12 +79,28 @@
     "recipes": {},
     "weights": [
       {
+        "key": "G-MAKET~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 26,
+        "limit": 160
+      },
+      {
         "key": "G-MAKET",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 33.3,
+        "kb": 33.8,
         "limit": 160
+      },
+      {
+        "key": "G-MAKET~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 8.6,
+        "limit": 45
       }
     ]
   },
@@ -66,12 +114,28 @@
     "recipes": {},
     "weights": [
       {
+        "key": "G-OFFICE~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 22.6,
+        "limit": 160
+      },
+      {
         "key": "G-OFFICE",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 37.7,
+        "kb": 38.2,
         "limit": 160
+      },
+      {
+        "key": "G-OFFICE~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 9.5,
+        "limit": 45
       }
     ]
   },
@@ -85,12 +149,28 @@
     "recipes": {},
     "weights": [
       {
+        "key": "G-PARK~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 14.2,
+        "limit": 160
+      },
+      {
         "key": "G-PARK",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 16,
+        "kb": 16.5,
         "limit": 160
+      },
+      {
+        "key": "G-PARK~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 5.2,
+        "limit": 45
       }
     ]
   },
@@ -104,12 +184,28 @@
     "recipes": {},
     "weights": [
       {
+        "key": "G-STOR~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 19,
+        "limit": 160
+      },
+      {
         "key": "G-STOR",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 17.6,
+        "kb": 18.1,
         "limit": 160
+      },
+      {
+        "key": "G-STOR~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 5.7,
+        "limit": 45
       }
     ]
   },
@@ -123,28 +219,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "oy-AER~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 124.9,
+        "limit": 160
+      },
+      {
         "key": "oy-AER",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 94.6,
+        "kb": 95.1,
         "limit": 160
       },
       {
         "key": "oy-AER~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 33.4,
+        "kb": 33.9,
         "limit": 40
       },
       {
+        "key": "oy-AER~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 60.2,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "oy-AER~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 18.3,
+        "kb": 18.8,
         "limit": 40
+      },
+      {
+        "key": "oy-AER",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 194,
+        "limit": 260
       }
     ]
   },
@@ -162,16 +283,57 @@
         "place": "стройка",
         "width": 1440,
         "q": 50,
-        "kb": 51,
+        "kb": 51.5,
         "limit": 60
       },
       {
         "key": "oy-BUILD-1~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 13.3,
+        "kb": 13.8,
         "limit": 45
+      },
+      {
+        "key": "oy-BUILD-1~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 22,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "oy-BUILD-1~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 12.7,
+        "limit": 45
+      },
+      {
+        "key": "oy-BUILD-1~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.3,
+        "limit": 12
+      },
+      {
+        "key": "oy-BUILD-1~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 51.5,
+        "limit": 120
+      },
+      {
+        "key": "oy-BUILD-1~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 14.5,
+        "limit": 42
       }
     ]
   },
@@ -189,16 +351,57 @@
         "place": "стройка",
         "width": 1440,
         "q": 50,
-        "kb": 47,
+        "kb": 47.5,
         "limit": 60
       },
       {
         "key": "oy-BUILD-2~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 12.3,
+        "kb": 12.8,
         "limit": 45
+      },
+      {
+        "key": "oy-BUILD-2~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 20.4,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "oy-BUILD-2~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 11.9,
+        "limit": 45
+      },
+      {
+        "key": "oy-BUILD-2~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.2,
+        "limit": 12
+      },
+      {
+        "key": "oy-BUILD-2~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 47.5,
+        "limit": 120
+      },
+      {
+        "key": "oy-BUILD-2~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 13.5,
+        "limit": 42
       }
     ]
   },
@@ -216,16 +419,57 @@
         "place": "стройка",
         "width": 1440,
         "q": 50,
-        "kb": 51.9,
+        "kb": 52.4,
         "limit": 60
       },
       {
         "key": "oy-BUILD-3~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 13.5,
+        "kb": 14,
         "limit": 45
+      },
+      {
+        "key": "oy-BUILD-3~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 22.5,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "oy-BUILD-3~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 12.9,
+        "limit": 45
+      },
+      {
+        "key": "oy-BUILD-3~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.3,
+        "limit": 12
+      },
+      {
+        "key": "oy-BUILD-3~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 52.4,
+        "limit": 120
+      },
+      {
+        "key": "oy-BUILD-3~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 14.9,
+        "limit": 42
       }
     ]
   },
@@ -243,16 +487,57 @@
         "place": "стройка",
         "width": 1440,
         "q": 50,
-        "kb": 57,
+        "kb": 57.5,
         "limit": 60
       },
       {
         "key": "oy-BUILD-4~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 14.6,
+        "kb": 15.1,
         "limit": 45
+      },
+      {
+        "key": "oy-BUILD-4~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 24.5,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "oy-BUILD-4~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 13.8,
+        "limit": 45
+      },
+      {
+        "key": "oy-BUILD-4~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.5,
+        "limit": 12
+      },
+      {
+        "key": "oy-BUILD-4~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 57.5,
+        "limit": 120
+      },
+      {
+        "key": "oy-BUILD-4~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 16,
+        "limit": 42
       }
     ]
   },
@@ -270,7 +555,15 @@
         "place": "hero mob",
         "width": 768,
         "q": 45,
-        "kb": 25.1,
+        "kb": 25.6,
+        "limit": 42
+      },
+      {
+        "key": "oy-EXT~3x2",
+        "place": "hero tab",
+        "width": 768,
+        "q": 45,
+        "kb": 19.6,
         "limit": 42
       },
       {
@@ -278,7 +571,7 @@
         "place": "hero T01 desk",
         "width": 1920,
         "q": 45,
-        "kb": 81.8,
+        "kb": 82.3,
         "limit": 150
       },
       {
@@ -286,31 +579,56 @@
         "place": "hero T03 desk",
         "width": 1920,
         "q": 45,
-        "kb": 67.9,
+        "kb": 68.4,
         "limit": 150
       },
       {
-        "key": "oy-EXT~5x3",
-        "place": "ZhkCard feature",
+        "key": "oy-EXT~4x5",
+        "place": "ZhkCard feature mob",
         "width": 1080,
         "q": 50,
-        "kb": 37.4,
+        "kb": 79.4,
         "limit": 90
+      },
+      {
+        "key": "oy-EXT",
+        "place": "ZhkCard feature tab",
+        "width": 1080,
+        "q": 50,
+        "kb": 35.1,
+        "limit": 90
+      },
+      {
+        "key": "oy-EXT~5x3",
+        "place": "ZhkCard feature desk",
+        "width": 1080,
+        "q": 50,
+        "kb": 37.9,
+        "limit": 90
+      },
+      {
+        "key": "oy-EXT~3x2",
+        "place": "ZhkCard grid mob",
+        "width": 540,
+        "q": 50,
+        "kb": 13.7,
+        "limit": 40
+      },
+      {
+        "key": "oy-EXT~3x2",
+        "place": "ZhkCard grid mob · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 21.6,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "oy-EXT~4x5",
         "place": "ZhkCard grid",
         "width": 540,
         "q": 50,
-        "kb": 21.9,
-        "limit": 40
-      },
-      {
-        "key": "oy-EXT~3x2",
-        "place": "ZhkCard list",
-        "width": 540,
-        "q": 50,
-        "kb": 13.2,
+        "kb": 23.9,
         "limit": 40
       },
       {
@@ -318,16 +636,66 @@
         "place": "ZhkCard menu",
         "width": 320,
         "q": 50,
-        "kb": 6,
+        "kb": 6.5,
         "limit": 12
       },
       {
+        "key": "oy-EXT~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 39.4,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "oy-EXT",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 117,
+        "limit": 260
+      },
+      {
         "key": "oy-EXT~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 14.4,
+        "kb": 14.9,
         "limit": 45
+      },
+      {
+        "key": "oy-EXT~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 24.3,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "oy-EXT~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.5,
+        "limit": 12
+      },
+      {
+        "key": "oy-EXT~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 59,
+        "limit": 120
+      },
+      {
+        "key": "oy-EXT~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 16,
+        "limit": 42
       }
     ]
   },
@@ -341,36 +709,94 @@
     "recipes": {},
     "weights": [
       {
+        "key": "oy-INT1~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 51.6,
+        "limit": 160
+      },
+      {
         "key": "oy-INT1",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 47.3,
+        "kb": 47.8,
         "limit": 160
       },
       {
         "key": "oy-INT1~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 14.4,
+        "kb": 14.9,
         "limit": 40
+      },
+      {
+        "key": "oy-INT1~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 23.8,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "oy-INT1~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 9.3,
+        "kb": 9.8,
         "limit": 40
       },
       {
+        "key": "oy-INT1",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 88.8,
+        "limit": 260
+      },
+      {
         "key": "oy-INT1~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 10.2,
+        "kb": 10.7,
         "limit": 45
+      },
+      {
+        "key": "oy-INT1~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 16.6,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "oy-INT1~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 3.4,
+        "limit": 12
+      },
+      {
+        "key": "oy-INT1~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 44.1,
+        "limit": 120
+      },
+      {
+        "key": "oy-INT1~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 12.3,
+        "limit": 42
       }
     ]
   },
@@ -384,28 +810,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "oy-LOBBY~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 60.4,
+        "limit": 160
+      },
+      {
         "key": "oy-LOBBY",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 58.1,
+        "kb": 58.6,
         "limit": 160
       },
       {
         "key": "oy-LOBBY~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 17.6,
+        "kb": 18.1,
         "limit": 40
       },
       {
+        "key": "oy-LOBBY~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 29.9,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "oy-LOBBY~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 10,
+        "kb": 10.5,
         "limit": 40
+      },
+      {
+        "key": "oy-LOBBY",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 105.8,
+        "limit": 260
       }
     ]
   },
@@ -419,28 +870,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "oy-VIEW-park-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 61,
-        "limit": 90
-      },
-      {
         "key": "oy-VIEW-park-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 44.1,
+        "kb": 44.6,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-park-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 61.5,
         "limit": 90
       },
       {
         "key": "oy-VIEW-park-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 18.9,
+        "kb": 19.4,
         "limit": 40
+      },
+      {
+        "key": "oy-VIEW-park-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 33.6,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "oy-VIEW-park-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 13.6,
+        "limit": 40
+      },
+      {
+        "key": "oy-VIEW-park-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 130.3,
+        "limit": 260
       }
     ]
   },
@@ -454,28 +930,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "oy-VIEW-park-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 72.3,
-        "limit": 90
-      },
-      {
         "key": "oy-VIEW-park-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 51.7,
+        "kb": 52.2,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-park-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 72.8,
         "limit": 90
       },
       {
         "key": "oy-VIEW-park-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 21.8,
+        "kb": 22.4,
         "limit": 40
+      },
+      {
+        "key": "oy-VIEW-park-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 39.4,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "oy-VIEW-park-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 14.8,
+        "limit": 40
+      },
+      {
+        "key": "oy-VIEW-park-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 148,
+        "limit": 260
       }
     ]
   },
@@ -489,28 +990,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "oy-VIEW-park-mid~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 75.2,
-        "limit": 90
-      },
-      {
         "key": "oy-VIEW-park-mid~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 54,
+        "kb": 54.5,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-park-mid~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 75.7,
         "limit": 90
       },
       {
         "key": "oy-VIEW-park-mid~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 24.6,
+        "kb": 25.1,
         "limit": 40
+      },
+      {
+        "key": "oy-VIEW-park-mid~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 44,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "oy-VIEW-park-mid~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 15.6,
+        "limit": 40
+      },
+      {
+        "key": "oy-VIEW-park-mid",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 121.9,
+        "limit": 260
       }
     ]
   },
@@ -524,28 +1050,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "oy-VIEW-ravine-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 54.6,
-        "limit": 90
-      },
-      {
         "key": "oy-VIEW-ravine-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 40.3,
+        "kb": 40.8,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 55.1,
         "limit": 90
       },
       {
         "key": "oy-VIEW-ravine-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 21.8,
+        "kb": 22.3,
         "limit": 40
+      },
+      {
+        "key": "oy-VIEW-ravine-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 40.2,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "oy-VIEW-ravine-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 11.2,
+        "limit": 40
+      },
+      {
+        "key": "oy-VIEW-ravine-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 84.3,
+        "limit": 260
       }
     ]
   },
@@ -559,28 +1110,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "oy-VIEW-ravine-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 71,
-        "limit": 90
-      },
-      {
         "key": "oy-VIEW-ravine-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 53,
+        "kb": 53.5,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 71.5,
         "limit": 90
       },
       {
         "key": "oy-VIEW-ravine-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 26.2,
+        "kb": 26.7,
         "limit": 40
+      },
+      {
+        "key": "oy-VIEW-ravine-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 41.8,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "oy-VIEW-ravine-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 17.2,
+        "limit": 40
+      },
+      {
+        "key": "oy-VIEW-ravine-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 117,
+        "limit": 260
       }
     ]
   },
@@ -594,28 +1170,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "oy-VIEW-ravine-mid~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 53.6,
-        "limit": 90
-      },
-      {
         "key": "oy-VIEW-ravine-mid~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 40.6,
+        "kb": 41.1,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-mid~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 54.1,
         "limit": 90
       },
       {
         "key": "oy-VIEW-ravine-mid~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 22.7,
+        "kb": 23.2,
         "limit": 40
+      },
+      {
+        "key": "oy-VIEW-ravine-mid~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 41.1,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "oy-VIEW-ravine-mid~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 11.5,
+        "limit": 40
+      },
+      {
+        "key": "oy-VIEW-ravine-mid",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 88.4,
+        "limit": 260
       }
     ]
   },
@@ -629,28 +1230,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "oy-VIEW-street-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 43.3,
-        "limit": 90
-      },
-      {
         "key": "oy-VIEW-street-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 30.6,
+        "kb": 31.1,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-street-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 43.8,
         "limit": 90
       },
       {
         "key": "oy-VIEW-street-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 9.9,
+        "kb": 10.4,
         "limit": 40
+      },
+      {
+        "key": "oy-VIEW-street-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 16.1,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "oy-VIEW-street-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 10.4,
+        "limit": 40
+      },
+      {
+        "key": "oy-VIEW-street-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 70.8,
+        "limit": 260
       }
     ]
   },
@@ -664,28 +1290,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "oy-VIEW-street-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 59,
-        "limit": 90
-      },
-      {
         "key": "oy-VIEW-street-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 45.3,
+        "kb": 45.8,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-street-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 59.5,
         "limit": 90
       },
       {
         "key": "oy-VIEW-street-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 19.8,
+        "kb": 20.3,
         "limit": 40
+      },
+      {
+        "key": "oy-VIEW-street-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 33.9,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "oy-VIEW-street-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 13.2,
+        "limit": 40
+      },
+      {
+        "key": "oy-VIEW-street-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 121.4,
+        "limit": 260
       }
     ]
   },
@@ -699,28 +1350,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "oy-VIEW-yard-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 49.5,
-        "limit": 90
-      },
-      {
         "key": "oy-VIEW-yard-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 36.7,
+        "kb": 37.2,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-yard-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 50,
         "limit": 90
       },
       {
         "key": "oy-VIEW-yard-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 16.3,
+        "kb": 16.8,
         "limit": 40
+      },
+      {
+        "key": "oy-VIEW-yard-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 30,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "oy-VIEW-yard-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 12.3,
+        "limit": 40
+      },
+      {
+        "key": "oy-VIEW-yard-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 112.1,
+        "limit": 260
       }
     ]
   },
@@ -734,28 +1410,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "oy-VIEW-yard-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 60.7,
-        "limit": 90
-      },
-      {
         "key": "oy-VIEW-yard-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 48.6,
+        "kb": 49.1,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-yard-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 61.2,
         "limit": 90
       },
       {
         "key": "oy-VIEW-yard-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 22.3,
+        "kb": 22.8,
         "limit": 40
+      },
+      {
+        "key": "oy-VIEW-yard-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 34.2,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "oy-VIEW-yard-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 16.3,
+        "limit": 40
+      },
+      {
+        "key": "oy-VIEW-yard-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 63,
+        "limit": 260
       }
     ]
   },
@@ -769,36 +1470,94 @@
     "recipes": {},
     "weights": [
       {
+        "key": "oy-YARD~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 88.5,
+        "limit": 160
+      },
+      {
         "key": "oy-YARD",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 83.1,
+        "kb": 83.6,
         "limit": 160
       },
       {
         "key": "oy-YARD~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 24.3,
+        "kb": 24.8,
         "limit": 40
+      },
+      {
+        "key": "oy-YARD~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 41.4,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "oy-YARD~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 15.3,
+        "kb": 15.8,
         "limit": 40
       },
       {
+        "key": "oy-YARD",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 161.2,
+        "limit": 260
+      },
+      {
         "key": "oy-YARD~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 16.3,
+        "kb": 16.8,
         "limit": 45
+      },
+      {
+        "key": "oy-YARD~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 25.7,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "oy-YARD~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.8,
+        "limit": 12
+      },
+      {
+        "key": "oy-YARD~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 79.2,
+        "limit": 120
+      },
+      {
+        "key": "oy-YARD~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 20.6,
+        "limit": 42
       }
     ]
   },
@@ -812,28 +1571,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "sg-AER~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 120,
+        "limit": 160
+      },
+      {
         "key": "sg-AER",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 102.5,
+        "kb": 103,
         "limit": 160
       },
       {
         "key": "sg-AER~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 32.4,
+        "kb": 32.9,
         "limit": 40
       },
       {
+        "key": "sg-AER~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 57,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "sg-AER~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 19.3,
+        "kb": 19.8,
         "limit": 40
+      },
+      {
+        "key": "sg-AER",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 207.2,
+        "limit": 260
       }
     ]
   },
@@ -844,14 +1628,24 @@
     "h": 1429,
     "kb": 704.3,
     "level": "d0",
-    "recipes": {},
+    "recipes": {
+      "4x5": "m3"
+    },
     "weights": [
       {
         "key": "sg-EXT~m115",
         "place": "hero mob",
         "width": 768,
         "q": 45,
-        "kb": 27.5,
+        "kb": 28,
+        "limit": 42
+      },
+      {
+        "key": "sg-EXT~3x2",
+        "place": "hero tab",
+        "width": 768,
+        "q": 45,
+        "kb": 22.1,
         "limit": 42
       },
       {
@@ -859,7 +1653,7 @@
         "place": "hero T01 desk",
         "width": 1920,
         "q": 45,
-        "kb": 107.2,
+        "kb": 107.7,
         "limit": 150
       },
       {
@@ -867,31 +1661,56 @@
         "place": "hero T03 desk",
         "width": 1920,
         "q": 45,
-        "kb": 85.9,
+        "kb": 86.4,
         "limit": 150
       },
       {
-        "key": "sg-EXT~5x3",
-        "place": "ZhkCard feature",
+        "key": "sg-EXT~4x5",
+        "place": "ZhkCard feature mob",
         "width": 1080,
         "q": 50,
-        "kb": 46.2,
+        "kb": 67.6,
         "limit": 90
+      },
+      {
+        "key": "sg-EXT",
+        "place": "ZhkCard feature tab",
+        "width": 1080,
+        "q": 50,
+        "kb": 44,
+        "limit": 90
+      },
+      {
+        "key": "sg-EXT~5x3",
+        "place": "ZhkCard feature desk",
+        "width": 1080,
+        "q": 50,
+        "kb": 46.7,
+        "limit": 90
+      },
+      {
+        "key": "sg-EXT~3x2",
+        "place": "ZhkCard grid mob",
+        "width": 540,
+        "q": 50,
+        "kb": 14.7,
+        "limit": 40
+      },
+      {
+        "key": "sg-EXT~3x2",
+        "place": "ZhkCard grid mob · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 24.8,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "sg-EXT~4x5",
         "place": "ZhkCard grid",
         "width": 540,
         "q": 50,
-        "kb": 24,
-        "limit": 40
-      },
-      {
-        "key": "sg-EXT~3x2",
-        "place": "ZhkCard list",
-        "width": 540,
-        "q": 50,
-        "kb": 14.2,
+        "kb": 24.8,
         "limit": 40
       },
       {
@@ -899,16 +1718,66 @@
         "place": "ZhkCard menu",
         "width": 320,
         "q": 50,
-        "kb": 6.4,
+        "kb": 6.9,
         "limit": 12
       },
       {
+        "key": "sg-EXT~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 38,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "sg-EXT",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 160.5,
+        "limit": 260
+      },
+      {
         "key": "sg-EXT~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 16.3,
+        "kb": 16.8,
         "limit": 45
+      },
+      {
+        "key": "sg-EXT~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 28,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "sg-EXT~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.8,
+        "limit": 12
+      },
+      {
+        "key": "sg-EXT~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 77.3,
+        "limit": 120
+      },
+      {
+        "key": "sg-EXT~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 18.9,
+        "limit": 42
       }
     ]
   },
@@ -922,28 +1791,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "sg-INT1~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 73.4,
+        "limit": 160
+      },
+      {
         "key": "sg-INT1",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 57.9,
+        "kb": 58.4,
         "limit": 160
       },
       {
         "key": "sg-INT1~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 21.7,
+        "kb": 22.2,
         "limit": 40
       },
       {
+        "key": "sg-INT1~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 36.2,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "sg-INT1~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 11,
+        "kb": 11.5,
         "limit": 40
+      },
+      {
+        "key": "sg-INT1",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 105.4,
+        "limit": 260
       }
     ]
   },
@@ -957,63 +1851,113 @@
     "recipes": {},
     "weights": [
       {
+        "key": "sg-INT2~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 35.6,
+        "limit": 160
+      },
+      {
         "key": "sg-INT2",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 47.1,
+        "kb": 47.6,
         "limit": 160
       },
       {
         "key": "sg-INT2~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 10.8,
+        "kb": 11.3,
         "limit": 40
       },
       {
+        "key": "sg-INT2~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 18.6,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "sg-INT2~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 8.6,
+        "kb": 9.1,
         "limit": 40
+      },
+      {
+        "key": "sg-INT2",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 80.7,
+        "limit": 260
       }
     ]
   },
   {
     "id": "sg-TH",
     "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-taunhausy.jpg",
-    "w": 2528,
-    "h": 1696,
-    "kb": 1304.9,
-    "level": "d0",
+    "w": 2304,
+    "h": 1546,
+    "kb": 1081.5,
+    "level": "s2304",
     "recipes": {},
     "weights": [
+      {
+        "key": "sg-TH~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 115.1,
+        "limit": 160
+      },
       {
         "key": "sg-TH",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 139.8,
+        "kb": 140.2,
         "limit": 160
       },
       {
         "key": "sg-TH~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 29.6,
+        "kb": 30.3,
         "limit": 40
       },
       {
+        "key": "sg-TH~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 52.7,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "sg-TH~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 20,
+        "kb": 20.6,
         "limit": 40
+      },
+      {
+        "key": "sg-TH",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 237.5,
+        "limit": 260
       }
     ]
   },
@@ -1027,28 +1971,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "sg-VIEW-forest-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 47.7,
-        "limit": 90
-      },
-      {
         "key": "sg-VIEW-forest-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 35.8,
+        "kb": 36.3,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-forest-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 48.2,
         "limit": 90
       },
       {
         "key": "sg-VIEW-forest-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 17.7,
+        "kb": 18.2,
         "limit": 40
+      },
+      {
+        "key": "sg-VIEW-forest-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 32.4,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "sg-VIEW-forest-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 10.2,
+        "limit": 40
+      },
+      {
+        "key": "sg-VIEW-forest-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 105.8,
+        "limit": 260
       }
     ]
   },
@@ -1062,28 +2031,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "sg-VIEW-forest-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 58.2,
-        "limit": 90
-      },
-      {
         "key": "sg-VIEW-forest-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 42.5,
+        "kb": 43,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-forest-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 58.7,
         "limit": 90
       },
       {
         "key": "sg-VIEW-forest-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 21.6,
+        "kb": 22.1,
         "limit": 40
+      },
+      {
+        "key": "sg-VIEW-forest-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 39.3,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "sg-VIEW-forest-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 12.3,
+        "limit": 40
+      },
+      {
+        "key": "sg-VIEW-forest-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 107.7,
+        "limit": 260
       }
     ]
   },
@@ -1097,28 +2091,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "sg-VIEW-yard-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 79.1,
-        "limit": 90
-      },
-      {
         "key": "sg-VIEW-yard-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 57.9,
+        "kb": 58.4,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-yard-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 79.6,
         "limit": 90
       },
       {
         "key": "sg-VIEW-yard-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 25.2,
+        "kb": 25.7,
         "limit": 40
+      },
+      {
+        "key": "sg-VIEW-yard-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 45.1,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "sg-VIEW-yard-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 17.2,
+        "limit": 40
+      },
+      {
+        "key": "sg-VIEW-yard-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 131,
+        "limit": 260
       }
     ]
   },
@@ -1132,71 +2151,154 @@
     "recipes": {},
     "weights": [
       {
-        "key": "sg-VIEW-yard-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 63.2,
-        "limit": 90
-      },
-      {
         "key": "sg-VIEW-yard-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 47.2,
+        "kb": 47.7,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-yard-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 63.7,
         "limit": 90
       },
       {
         "key": "sg-VIEW-yard-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 20.4,
+        "kb": 20.9,
         "limit": 40
+      },
+      {
+        "key": "sg-VIEW-yard-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 32.7,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "sg-VIEW-yard-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 15.5,
+        "limit": 40
+      },
+      {
+        "key": "sg-VIEW-yard-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 73.2,
+        "limit": 260
       }
     ]
   },
   {
     "id": "sg-YARD",
     "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-dvor.jpg",
-    "w": 2528,
-    "h": 1696,
-    "kb": 1097.3,
-    "level": "d0",
+    "w": 2432,
+    "h": 1632,
+    "kb": 1004.4,
+    "level": "s2432",
     "recipes": {},
     "weights": [
+      {
+        "key": "sg-YARD~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 110.7,
+        "limit": 160
+      },
       {
         "key": "sg-YARD",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 121.6,
+        "kb": 122.7,
         "limit": 160
       },
       {
         "key": "sg-YARD~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 26.4,
+        "kb": 28,
         "limit": 40
+      },
+      {
+        "key": "sg-YARD~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 49.4,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "sg-YARD~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 17.5,
+        "kb": 17.9,
         "limit": 40
       },
       {
+        "key": "sg-YARD",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 233.7,
+        "limit": 260
+      },
+      {
         "key": "sg-YARD~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 18.5,
+        "kb": 19.1,
         "limit": 45
+      },
+      {
+        "key": "sg-YARD~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 31.3,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "sg-YARD~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 5,
+        "limit": 12
+      },
+      {
+        "key": "sg-YARD~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 104.3,
+        "limit": 120
+      },
+      {
+        "key": "sg-YARD~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 22.2,
+        "limit": 42
       }
     ]
   },
@@ -1210,28 +2312,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "sl-AER~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 76.5,
+        "limit": 160
+      },
+      {
         "key": "sl-AER",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 75.1,
+        "kb": 75.6,
         "limit": 160
       },
       {
         "key": "sl-AER~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 23.5,
+        "kb": 24,
         "limit": 40
       },
       {
+        "key": "sl-AER~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 38.6,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "sl-AER~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 15.9,
+        "kb": 16.4,
         "limit": 40
+      },
+      {
+        "key": "sl-AER",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 143.5,
+        "limit": 260
       }
     ]
   },
@@ -1249,7 +2376,15 @@
         "place": "hero mob",
         "width": 768,
         "q": 45,
-        "kb": 23.8,
+        "kb": 24.3,
+        "limit": 42
+      },
+      {
+        "key": "sl-EXT~3x2",
+        "place": "hero tab",
+        "width": 768,
+        "q": 45,
+        "kb": 20.5,
         "limit": 42
       },
       {
@@ -1257,7 +2392,7 @@
         "place": "hero T01 desk",
         "width": 1920,
         "q": 45,
-        "kb": 93.7,
+        "kb": 94.2,
         "limit": 150
       },
       {
@@ -1265,31 +2400,56 @@
         "place": "hero T03 desk",
         "width": 1920,
         "q": 45,
-        "kb": 59.1,
+        "kb": 59.6,
         "limit": 150
       },
       {
-        "key": "sl-EXT~5x3",
-        "place": "ZhkCard feature",
+        "key": "sl-EXT~4x5",
+        "place": "ZhkCard feature mob",
         "width": 1080,
         "q": 50,
-        "kb": 41,
+        "kb": 79.6,
         "limit": 90
+      },
+      {
+        "key": "sl-EXT",
+        "place": "ZhkCard feature tab",
+        "width": 1080,
+        "q": 50,
+        "kb": 37.9,
+        "limit": 90
+      },
+      {
+        "key": "sl-EXT~5x3",
+        "place": "ZhkCard feature desk",
+        "width": 1080,
+        "q": 50,
+        "kb": 41.5,
+        "limit": 90
+      },
+      {
+        "key": "sl-EXT~3x2",
+        "place": "ZhkCard grid mob",
+        "width": 540,
+        "q": 50,
+        "kb": 14,
+        "limit": 40
+      },
+      {
+        "key": "sl-EXT~3x2",
+        "place": "ZhkCard grid mob · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 22.7,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "sl-EXT~4x5",
         "place": "ZhkCard grid",
         "width": 540,
         "q": 50,
-        "kb": 22.5,
-        "limit": 40
-      },
-      {
-        "key": "sl-EXT~3x2",
-        "place": "ZhkCard list",
-        "width": 540,
-        "q": 50,
-        "kb": 13.5,
+        "kb": 22.4,
         "limit": 40
       },
       {
@@ -1297,16 +2457,66 @@
         "place": "ZhkCard menu",
         "width": 320,
         "q": 50,
-        "kb": 6,
+        "kb": 6.5,
         "limit": 12
       },
       {
+        "key": "sl-EXT~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 38.6,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "sl-EXT",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 135.6,
+        "limit": 260
+      },
+      {
         "key": "sl-EXT~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 14.5,
+        "kb": 15.1,
         "limit": 45
+      },
+      {
+        "key": "sl-EXT~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 24.5,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "sl-EXT~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.4,
+        "limit": 12
+      },
+      {
+        "key": "sl-EXT~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 66.7,
+        "limit": 120
+      },
+      {
+        "key": "sl-EXT~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 17.1,
+        "limit": 42
       }
     ]
   },
@@ -1320,28 +2530,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "sl-FIN-shell~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 59.2,
+        "limit": 160
+      },
+      {
         "key": "sl-FIN-shell",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 56.6,
+        "kb": 57.2,
         "limit": 160
       },
       {
         "key": "sl-FIN-shell~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 15.7,
+        "kb": 16.2,
         "limit": 40
       },
       {
+        "key": "sl-FIN-shell~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 27.3,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "sl-FIN-shell~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 9.1,
+        "kb": 9.6,
         "limit": 40
+      },
+      {
+        "key": "sl-FIN-shell",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 110.3,
+        "limit": 260
       }
     ]
   },
@@ -1355,28 +2590,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "sl-INT1~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 42.7,
+        "limit": 160
+      },
+      {
         "key": "sl-INT1",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 44.6,
+        "kb": 45.1,
         "limit": 160
       },
       {
         "key": "sl-INT1~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 13.1,
+        "kb": 13.6,
         "limit": 40
       },
       {
+        "key": "sl-INT1~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 21.5,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "sl-INT1~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 9,
+        "kb": 9.6,
         "limit": 40
+      },
+      {
+        "key": "sl-INT1",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 83.5,
+        "limit": 260
       }
     ]
   },
@@ -1390,28 +2650,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "sl-POOL~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 31.1,
+        "limit": 160
+      },
+      {
         "key": "sl-POOL",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 35.3,
+        "kb": 35.8,
         "limit": 160
       },
       {
         "key": "sl-POOL~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 11,
+        "kb": 11.5,
         "limit": 40
       },
       {
+        "key": "sl-POOL~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 16.9,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "sl-POOL~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 8.8,
+        "kb": 9.3,
         "limit": 40
+      },
+      {
+        "key": "sl-POOL",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 62.7,
+        "limit": 260
       }
     ]
   },
@@ -1425,28 +2710,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "sl-VIEW-park-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 47,
-        "limit": 90
-      },
-      {
         "key": "sl-VIEW-park-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 35.1,
+        "kb": 35.6,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-park-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 47.5,
         "limit": 90
       },
       {
         "key": "sl-VIEW-park-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 16.5,
+        "kb": 17,
         "limit": 40
+      },
+      {
+        "key": "sl-VIEW-park-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 29.3,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "sl-VIEW-park-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 10.3,
+        "limit": 40
+      },
+      {
+        "key": "sl-VIEW-park-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 95.8,
+        "limit": 260
       }
     ]
   },
@@ -1460,28 +2770,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "sl-VIEW-park-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 73.6,
-        "limit": 90
-      },
-      {
         "key": "sl-VIEW-park-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 52.8,
+        "kb": 53.3,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-park-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 74.1,
         "limit": 90
       },
       {
         "key": "sl-VIEW-park-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 24.2,
+        "kb": 24.7,
         "limit": 40
+      },
+      {
+        "key": "sl-VIEW-park-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 44.1,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "sl-VIEW-park-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 13.5,
+        "limit": 40
+      },
+      {
+        "key": "sl-VIEW-park-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 87.9,
+        "limit": 260
       }
     ]
   },
@@ -1495,28 +2830,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "sl-VIEW-yard-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 54.5,
-        "limit": 90
-      },
-      {
         "key": "sl-VIEW-yard-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 39.7,
+        "kb": 40.2,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-yard-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 55,
         "limit": 90
       },
       {
         "key": "sl-VIEW-yard-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 20.2,
+        "kb": 20.7,
         "limit": 40
+      },
+      {
+        "key": "sl-VIEW-yard-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 34.8,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "sl-VIEW-yard-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 12.6,
+        "limit": 40
+      },
+      {
+        "key": "sl-VIEW-yard-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 109.2,
+        "limit": 260
       }
     ]
   },
@@ -1530,73 +2890,157 @@
     "recipes": {},
     "weights": [
       {
-        "key": "sl-VIEW-yard-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 58.5,
-        "limit": 90
-      },
-      {
         "key": "sl-VIEW-yard-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 42.5,
+        "kb": 43,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-yard-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 59,
         "limit": 90
       },
       {
         "key": "sl-VIEW-yard-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 20.2,
+        "kb": 20.7,
         "limit": 40
+      },
+      {
+        "key": "sl-VIEW-yard-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 36.5,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "sl-VIEW-yard-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 11.8,
+        "limit": 40
+      },
+      {
+        "key": "sl-VIEW-yard-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 121.4,
+        "limit": 260
       }
     ]
   },
   {
     "id": "sl-YARD",
     "src": "src/assets/media/starye-lipy/starye-lipy-dvor.jpg",
-    "w": 2528,
-    "h": 1696,
-    "kb": 1147,
-    "level": "d0",
+    "w": 2304,
+    "h": 1546,
+    "kb": 964.6,
+    "level": "s2304",
     "recipes": {
-      "4x5": "m3b8"
+      "4x5": "m3b8",
+      "16x9": "m3"
     },
     "weights": [
+      {
+        "key": "sl-YARD~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 91.4,
+        "limit": 160
+      },
       {
         "key": "sl-YARD",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 145.8,
+        "kb": 146.3,
         "limit": 160
       },
       {
         "key": "sl-YARD~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 36.6,
+        "kb": 35.7,
         "limit": 40
+      },
+      {
+        "key": "sl-YARD~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 54.3,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "sl-YARD~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 21.1,
+        "kb": 21.6,
         "limit": 40
       },
       {
+        "key": "sl-YARD",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 245.1,
+        "limit": 260
+      },
+      {
         "key": "sl-YARD~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 24.5,
+        "kb": 24.9,
         "limit": 45
+      },
+      {
+        "key": "sl-YARD~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 43.2,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "sl-YARD~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 6.1,
+        "limit": 12
+      },
+      {
+        "key": "sl-YARD~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 93.2,
+        "limit": 120
+      },
+      {
+        "key": "sl-YARD~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 26.3,
+        "limit": 42
       }
     ]
   },
@@ -1610,28 +3054,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "tz-AER~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 85.6,
+        "limit": 160
+      },
+      {
         "key": "tz-AER",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 75.8,
+        "kb": 76.3,
         "limit": 160
       },
       {
         "key": "tz-AER~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 25.8,
+        "kb": 26.3,
         "limit": 40
       },
       {
+        "key": "tz-AER~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 42.9,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "tz-AER~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 16.2,
+        "kb": 16.7,
         "limit": 40
+      },
+      {
+        "key": "tz-AER",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 148.9,
+        "limit": 260
       }
     ]
   },
@@ -1649,16 +3118,57 @@
         "place": "стройка",
         "width": 1440,
         "q": 50,
-        "kb": 47.2,
+        "kb": 47.7,
         "limit": 60
       },
       {
         "key": "tz-BUILD-2~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 14.9,
+        "kb": 15.4,
         "limit": 45
+      },
+      {
+        "key": "tz-BUILD-2~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 24.1,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "tz-BUILD-2~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 13.9,
+        "limit": 45
+      },
+      {
+        "key": "tz-BUILD-2~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.7,
+        "limit": 12
+      },
+      {
+        "key": "tz-BUILD-2~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 47.7,
+        "limit": 120
+      },
+      {
+        "key": "tz-BUILD-2~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 15.1,
+        "limit": 42
       }
     ]
   },
@@ -1676,16 +3186,57 @@
         "place": "стройка",
         "width": 1440,
         "q": 50,
-        "kb": 54.1,
+        "kb": 54.6,
         "limit": 60
       },
       {
         "key": "tz-BUILD-3~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 16.5,
+        "kb": 17,
         "limit": 45
+      },
+      {
+        "key": "tz-BUILD-3~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 26.7,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "tz-BUILD-3~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 15.1,
+        "limit": 45
+      },
+      {
+        "key": "tz-BUILD-3~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.9,
+        "limit": 12
+      },
+      {
+        "key": "tz-BUILD-3~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 54.6,
+        "limit": 120
+      },
+      {
+        "key": "tz-BUILD-3~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 16.9,
+        "limit": 42
       }
     ]
   },
@@ -1703,16 +3254,57 @@
         "place": "стройка",
         "width": 1440,
         "q": 50,
-        "kb": 54.3,
+        "kb": 54.8,
         "limit": 60
       },
       {
         "key": "tz-BUILD-4~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 16.6,
+        "kb": 17.1,
         "limit": 45
+      },
+      {
+        "key": "tz-BUILD-4~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 26.8,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "tz-BUILD-4~3x2",
+        "place": "OfferCard 3:2-форма",
+        "width": 540,
+        "q": 50,
+        "kb": 15.1,
+        "limit": 45
+      },
+      {
+        "key": "tz-BUILD-4~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 5,
+        "limit": 12
+      },
+      {
+        "key": "tz-BUILD-4~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 54.8,
+        "limit": 120
+      },
+      {
+        "key": "tz-BUILD-4~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 17,
+        "limit": 42
       }
     ]
   },
@@ -1730,7 +3322,15 @@
         "place": "hero mob",
         "width": 768,
         "q": 45,
-        "kb": 25.5,
+        "kb": 25.9,
+        "limit": 42
+      },
+      {
+        "key": "tz-EXT~3x2",
+        "place": "hero tab",
+        "width": 768,
+        "q": 45,
+        "kb": 19.5,
         "limit": 42
       },
       {
@@ -1738,7 +3338,7 @@
         "place": "hero T01 desk",
         "width": 1920,
         "q": 45,
-        "kb": 66,
+        "kb": 66.5,
         "limit": 150
       },
       {
@@ -1746,31 +3346,56 @@
         "place": "hero T03 desk",
         "width": 1920,
         "q": 45,
-        "kb": 60,
+        "kb": 60.5,
         "limit": 150
       },
       {
-        "key": "tz-EXT~5x3",
-        "place": "ZhkCard feature",
+        "key": "tz-EXT~4x5",
+        "place": "ZhkCard feature mob",
         "width": 1080,
         "q": 50,
-        "kb": 33.4,
+        "kb": 73.4,
         "limit": 90
+      },
+      {
+        "key": "tz-EXT",
+        "place": "ZhkCard feature tab",
+        "width": 1080,
+        "q": 50,
+        "kb": 30.9,
+        "limit": 90
+      },
+      {
+        "key": "tz-EXT~5x3",
+        "place": "ZhkCard feature desk",
+        "width": 1080,
+        "q": 50,
+        "kb": 33.9,
+        "limit": 90
+      },
+      {
+        "key": "tz-EXT~3x2",
+        "place": "ZhkCard grid mob",
+        "width": 540,
+        "q": 50,
+        "kb": 13.5,
+        "limit": 40
+      },
+      {
+        "key": "tz-EXT~3x2",
+        "place": "ZhkCard grid mob · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 21,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "tz-EXT~4x5",
         "place": "ZhkCard grid",
         "width": 540,
         "q": 50,
-        "kb": 22.7,
-        "limit": 40
-      },
-      {
-        "key": "tz-EXT~3x2",
-        "place": "ZhkCard list",
-        "width": 540,
-        "q": 50,
-        "kb": 13,
+        "kb": 23.8,
         "limit": 40
       },
       {
@@ -1778,16 +3403,66 @@
         "place": "ZhkCard menu",
         "width": 320,
         "q": 50,
-        "kb": 6.5,
+        "kb": 7,
         "limit": 12
       },
       {
+        "key": "tz-EXT~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 37.5,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "tz-EXT",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 92.7,
+        "limit": 260
+      },
+      {
         "key": "tz-EXT~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 15,
+        "kb": 15.5,
         "limit": 45
+      },
+      {
+        "key": "tz-EXT~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 24.1,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "tz-EXT~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.7,
+        "limit": 12
+      },
+      {
+        "key": "tz-EXT~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 49.2,
+        "limit": 120
+      },
+      {
+        "key": "tz-EXT~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 15.1,
+        "limit": 42
       }
     ]
   },
@@ -1801,28 +3476,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "tz-FIN-pre~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 27.3,
+        "limit": 160
+      },
+      {
         "key": "tz-FIN-pre",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 25.8,
+        "kb": 26.3,
         "limit": 160
       },
       {
         "key": "tz-FIN-pre~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 9.1,
+        "kb": 9.6,
         "limit": 40
       },
       {
+        "key": "tz-FIN-pre~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 14.3,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "tz-FIN-pre~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 5.8,
+        "kb": 6.3,
         "limit": 40
+      },
+      {
+        "key": "tz-FIN-pre",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 43.5,
+        "limit": 260
       }
     ]
   },
@@ -1836,36 +3536,94 @@
     "recipes": {},
     "weights": [
       {
+        "key": "tz-INT1~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 38.7,
+        "limit": 160
+      },
+      {
         "key": "tz-INT1",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 34.3,
+        "kb": 34.8,
         "limit": 160
       },
       {
         "key": "tz-INT1~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 12.4,
+        "kb": 12.9,
         "limit": 40
+      },
+      {
+        "key": "tz-INT1~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 19.7,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "tz-INT1~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 7.9,
+        "kb": 8.4,
         "limit": 40
       },
       {
+        "key": "tz-INT1",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 58.8,
+        "limit": 260
+      },
+      {
         "key": "tz-INT1~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 8.7,
+        "kb": 9.2,
         "limit": 45
+      },
+      {
+        "key": "tz-INT1~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 13.6,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "tz-INT1~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 3.2,
+        "limit": 12
+      },
+      {
+        "key": "tz-INT1~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 30.8,
+        "limit": 120
+      },
+      {
+        "key": "tz-INT1~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 10.3,
+        "limit": 42
       }
     ]
   },
@@ -1879,28 +3637,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "tz-LOBBY~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 65.7,
+        "limit": 160
+      },
+      {
         "key": "tz-LOBBY",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 74.6,
+        "kb": 75.1,
         "limit": 160
       },
       {
         "key": "tz-LOBBY~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 17.8,
+        "kb": 18.3,
         "limit": 40
       },
       {
+        "key": "tz-LOBBY~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 30.6,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "tz-LOBBY~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 11.6,
+        "kb": 12.1,
         "limit": 40
+      },
+      {
+        "key": "tz-LOBBY",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 138,
+        "limit": 260
       }
     ]
   },
@@ -1914,28 +3697,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "tz-PIER~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 67.9,
+        "limit": 160
+      },
+      {
         "key": "tz-PIER",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 80,
+        "kb": 80.5,
         "limit": 160
       },
       {
         "key": "tz-PIER~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 19.9,
+        "kb": 20.4,
         "limit": 40
       },
       {
+        "key": "tz-PIER~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 32.5,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "tz-PIER~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 15.1,
+        "kb": 15.6,
         "limit": 40
+      },
+      {
+        "key": "tz-PIER",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 153.7,
+        "limit": 260
       }
     ]
   },
@@ -1949,28 +3757,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "tz-VIEW-forest-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 61.5,
-        "limit": 90
-      },
-      {
         "key": "tz-VIEW-forest-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 43.3,
+        "kb": 43.8,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-forest-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 62,
         "limit": 90
       },
       {
         "key": "tz-VIEW-forest-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 18.3,
+        "kb": 18.8,
         "limit": 40
+      },
+      {
+        "key": "tz-VIEW-forest-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 31.8,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "tz-VIEW-forest-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 12.9,
+        "limit": 40
+      },
+      {
+        "key": "tz-VIEW-forest-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 129.7,
+        "limit": 260
       }
     ]
   },
@@ -1984,28 +3817,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "tz-VIEW-forest-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 74.9,
-        "limit": 90
-      },
-      {
         "key": "tz-VIEW-forest-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 54.6,
+        "kb": 55.1,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-forest-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 75.4,
         "limit": 90
       },
       {
         "key": "tz-VIEW-forest-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 23.2,
+        "kb": 23.7,
         "limit": 40
+      },
+      {
+        "key": "tz-VIEW-forest-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 38.6,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "tz-VIEW-forest-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 15.7,
+        "limit": 40
+      },
+      {
+        "key": "tz-VIEW-forest-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 137.1,
+        "limit": 260
       }
     ]
   },
@@ -2019,28 +3877,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "tz-VIEW-street-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 45.7,
-        "limit": 90
-      },
-      {
         "key": "tz-VIEW-street-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 33,
+        "kb": 33.5,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-street-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 46.2,
         "limit": 90
       },
       {
         "key": "tz-VIEW-street-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 14.8,
+        "kb": 15.3,
         "limit": 40
+      },
+      {
+        "key": "tz-VIEW-street-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 25.1,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "tz-VIEW-street-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 10.8,
+        "limit": 40
+      },
+      {
+        "key": "tz-VIEW-street-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 95.8,
+        "limit": 260
       }
     ]
   },
@@ -2054,28 +3937,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "tz-VIEW-street-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 58.6,
-        "limit": 90
-      },
-      {
         "key": "tz-VIEW-street-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 45.4,
+        "kb": 45.9,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-street-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 59.1,
         "limit": 90
       },
       {
         "key": "tz-VIEW-street-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 22.1,
+        "kb": 22.6,
         "limit": 40
+      },
+      {
+        "key": "tz-VIEW-street-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 38.7,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "tz-VIEW-street-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 13.8,
+        "limit": 40
+      },
+      {
+        "key": "tz-VIEW-street-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 123.1,
+        "limit": 260
       }
     ]
   },
@@ -2089,28 +3997,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "tz-VIEW-water-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 30.7,
-        "limit": 90
-      },
-      {
         "key": "tz-VIEW-water-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 23,
+        "kb": 23.5,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 31.2,
         "limit": 90
       },
       {
         "key": "tz-VIEW-water-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 10.2,
+        "kb": 10.7,
         "limit": 40
+      },
+      {
+        "key": "tz-VIEW-water-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 17,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "tz-VIEW-water-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 8.3,
+        "limit": 40
+      },
+      {
+        "key": "tz-VIEW-water-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 63.5,
+        "limit": 260
       }
     ]
   },
@@ -2124,28 +4057,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "tz-VIEW-water-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 68.4,
-        "limit": 90
-      },
-      {
         "key": "tz-VIEW-water-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 48.9,
+        "kb": 49.4,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 68.9,
         "limit": 90
       },
       {
         "key": "tz-VIEW-water-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 28.2,
+        "kb": 28.7,
         "limit": 40
+      },
+      {
+        "key": "tz-VIEW-water-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 47.3,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "tz-VIEW-water-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 15.6,
+        "limit": 40
+      },
+      {
+        "key": "tz-VIEW-water-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 127.2,
+        "limit": 260
       }
     ]
   },
@@ -2159,28 +4117,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "tz-VIEW-water-mid~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 47.1,
-        "limit": 90
-      },
-      {
         "key": "tz-VIEW-water-mid~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 35.1,
+        "kb": 35.6,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-mid~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 47.6,
         "limit": 90
       },
       {
         "key": "tz-VIEW-water-mid~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 15.9,
+        "kb": 16.4,
         "limit": 40
+      },
+      {
+        "key": "tz-VIEW-water-mid~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 27.2,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "tz-VIEW-water-mid~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 11.5,
+        "limit": 40
+      },
+      {
+        "key": "tz-VIEW-water-mid",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 97.7,
+        "limit": 260
       }
     ]
   },
@@ -2194,28 +4177,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "tz-VIEW-yard-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 65.7,
-        "limit": 90
-      },
-      {
         "key": "tz-VIEW-yard-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 45.8,
+        "kb": 46.3,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-yard-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 66.2,
         "limit": 90
       },
       {
         "key": "tz-VIEW-yard-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 20.8,
+        "kb": 21.3,
         "limit": 40
+      },
+      {
+        "key": "tz-VIEW-yard-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 33.9,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "tz-VIEW-yard-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 15.5,
+        "limit": 40
+      },
+      {
+        "key": "tz-VIEW-yard-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 133.1,
+        "limit": 260
       }
     ]
   },
@@ -2229,28 +4237,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "tz-VIEW-yard-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 79.6,
-        "limit": 90
-      },
-      {
         "key": "tz-VIEW-yard-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 61.4,
+        "kb": 61.9,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-yard-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 80.1,
         "limit": 90
       },
       {
         "key": "tz-VIEW-yard-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 26,
+        "kb": 26.5,
         "limit": 40
+      },
+      {
+        "key": "tz-VIEW-yard-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 40.7,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "tz-VIEW-yard-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 20.1,
+        "limit": 40
+      },
+      {
+        "key": "tz-VIEW-yard-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 140.9,
+        "limit": 260
       }
     ]
   },
@@ -2264,36 +4297,94 @@
     "recipes": {},
     "weights": [
       {
+        "key": "tz-YARD~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 82.3,
+        "limit": 160
+      },
+      {
         "key": "tz-YARD",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 80.9,
+        "kb": 81.4,
         "limit": 160
       },
       {
         "key": "tz-YARD~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 22.9,
+        "kb": 23.1,
         "limit": 40
+      },
+      {
+        "key": "tz-YARD~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 39,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "tz-YARD~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 16.3,
+        "kb": 16.8,
         "limit": 40
       },
       {
+        "key": "tz-YARD",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 159.7,
+        "limit": 260
+      },
+      {
         "key": "tz-YARD~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 17.2,
+        "kb": 17.7,
         "limit": 45
+      },
+      {
+        "key": "tz-YARD~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 27,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "tz-YARD~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 5.2,
+        "limit": 12
+      },
+      {
+        "key": "tz-YARD~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 80.4,
+        "limit": 120
+      },
+      {
+        "key": "tz-YARD~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 22.8,
+        "limit": 42
       }
     ]
   },
@@ -2307,36 +4398,94 @@
     "recipes": {},
     "weights": [
       {
+        "key": "vl-AER~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 91.2,
+        "limit": 160
+      },
+      {
         "key": "vl-AER",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 75.4,
+        "kb": 75.9,
         "limit": 160
       },
       {
         "key": "vl-AER~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 25.1,
+        "kb": 25.6,
         "limit": 40
+      },
+      {
+        "key": "vl-AER~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 43.8,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "vl-AER~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 15.1,
+        "kb": 15.6,
         "limit": 40
       },
       {
+        "key": "vl-AER",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 148,
+        "limit": 260
+      },
+      {
         "key": "vl-AER~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 16.6,
+        "kb": 17.1,
         "limit": 45
+      },
+      {
+        "key": "vl-AER~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 27.9,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "vl-AER~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.6,
+        "limit": 12
+      },
+      {
+        "key": "vl-AER~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 75.9,
+        "limit": 120
+      },
+      {
+        "key": "vl-AER~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 19.6,
+        "limit": 42
       }
     ]
   },
@@ -2350,28 +4499,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "vl-DET~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 45,
+        "limit": 160
+      },
+      {
         "key": "vl-DET",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 77.1,
+        "kb": 77.6,
         "limit": 160
       },
       {
         "key": "vl-DET~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 13.5,
+        "kb": 14.1,
         "limit": 40
       },
       {
+        "key": "vl-DET~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 22.2,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "vl-DET~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 9.2,
+        "kb": 9.7,
         "limit": 40
+      },
+      {
+        "key": "vl-DET",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 80.6,
+        "limit": 260
       }
     ]
   },
@@ -2389,7 +4563,15 @@
         "place": "hero mob",
         "width": 768,
         "q": 45,
-        "kb": 27.9,
+        "kb": 28.4,
+        "limit": 42
+      },
+      {
+        "key": "vl-EXT~3x2",
+        "place": "hero tab",
+        "width": 768,
+        "q": 45,
+        "kb": 22,
         "limit": 42
       },
       {
@@ -2397,7 +4579,7 @@
         "place": "hero T01 desk",
         "width": 1920,
         "q": 45,
-        "kb": 85.4,
+        "kb": 85.9,
         "limit": 150
       },
       {
@@ -2405,31 +4587,56 @@
         "place": "hero T03 desk",
         "width": 1920,
         "q": 45,
-        "kb": 61.1,
+        "kb": 61.6,
         "limit": 150
       },
       {
-        "key": "vl-EXT~5x3",
-        "place": "ZhkCard feature",
+        "key": "vl-EXT~4x5",
+        "place": "ZhkCard feature mob",
         "width": 1080,
         "q": 50,
-        "kb": 42,
+        "kb": 78,
         "limit": 90
+      },
+      {
+        "key": "vl-EXT",
+        "place": "ZhkCard feature tab",
+        "width": 1080,
+        "q": 50,
+        "kb": 39.5,
+        "limit": 90
+      },
+      {
+        "key": "vl-EXT~5x3",
+        "place": "ZhkCard feature desk",
+        "width": 1080,
+        "q": 50,
+        "kb": 42.5,
+        "limit": 90
+      },
+      {
+        "key": "vl-EXT~3x2",
+        "place": "ZhkCard grid mob",
+        "width": 540,
+        "q": 50,
+        "kb": 15.2,
+        "limit": 40
+      },
+      {
+        "key": "vl-EXT~3x2",
+        "place": "ZhkCard grid mob · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 24.3,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "vl-EXT~4x5",
         "place": "ZhkCard grid",
         "width": 540,
         "q": 50,
-        "kb": 24.1,
-        "limit": 40
-      },
-      {
-        "key": "vl-EXT~3x2",
-        "place": "ZhkCard list",
-        "width": 540,
-        "q": 50,
-        "kb": 14.7,
+        "kb": 24.9,
         "limit": 40
       },
       {
@@ -2437,16 +4644,66 @@
         "place": "ZhkCard menu",
         "width": 320,
         "q": 50,
-        "kb": 6.8,
+        "kb": 7.3,
         "limit": 12
       },
       {
+        "key": "vl-EXT~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 39.9,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "vl-EXT",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 118.2,
+        "limit": 260
+      },
+      {
         "key": "vl-EXT~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 16.5,
+        "kb": 17,
         "limit": 45
+      },
+      {
+        "key": "vl-EXT~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 27.3,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "vl-EXT~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.9,
+        "limit": 12
+      },
+      {
+        "key": "vl-EXT~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 65.6,
+        "limit": 120
+      },
+      {
+        "key": "vl-EXT~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 18.3,
+        "limit": 42
       }
     ]
   },
@@ -2460,28 +4717,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "vl-FIN-final~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 30.1,
+        "limit": 160
+      },
+      {
         "key": "vl-FIN-final",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 27.8,
+        "kb": 28.3,
         "limit": 160
       },
       {
         "key": "vl-FIN-final~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 9.4,
+        "kb": 9.9,
         "limit": 40
       },
       {
+        "key": "vl-FIN-final~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 15.6,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "vl-FIN-final~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 6.3,
+        "kb": 6.8,
         "limit": 40
+      },
+      {
+        "key": "vl-FIN-final",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 48.5,
+        "limit": 260
       }
     ]
   },
@@ -2495,28 +4777,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "vl-FIN-pre~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 24,
+        "limit": 160
+      },
+      {
         "key": "vl-FIN-pre",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 23.1,
+        "kb": 23.6,
         "limit": 160
       },
       {
         "key": "vl-FIN-pre~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 8.2,
+        "kb": 8.7,
         "limit": 40
       },
       {
+        "key": "vl-FIN-pre~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 12.9,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "vl-FIN-pre~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 6.1,
+        "kb": 6.6,
         "limit": 40
+      },
+      {
+        "key": "vl-FIN-pre",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 38,
+        "limit": 260
       }
     ]
   },
@@ -2530,28 +4837,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "vl-INT1~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 43.9,
+        "limit": 160
+      },
+      {
         "key": "vl-INT1",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 37.9,
+        "kb": 38.4,
         "limit": 160
       },
       {
         "key": "vl-INT1~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 13.3,
+        "kb": 13.8,
         "limit": 40
       },
       {
+        "key": "vl-INT1~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 21.8,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "vl-INT1~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 8.4,
+        "kb": 8.9,
         "limit": 40
+      },
+      {
+        "key": "vl-INT1",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 70.3,
+        "limit": 260
       }
     ]
   },
@@ -2565,28 +4897,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "vl-INT2~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 53.4,
+        "limit": 160
+      },
+      {
         "key": "vl-INT2",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 47.6,
+        "kb": 48.1,
         "limit": 160
       },
       {
         "key": "vl-INT2~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 16.1,
+        "kb": 16.6,
         "limit": 40
       },
       {
+        "key": "vl-INT2~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 26.2,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "vl-INT2~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 8.5,
+        "kb": 9,
         "limit": 40
+      },
+      {
+        "key": "vl-INT2",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 79.6,
+        "limit": 260
       }
     ]
   },
@@ -2600,28 +4957,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "vl-LOBBY~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 33,
+        "limit": 160
+      },
+      {
         "key": "vl-LOBBY",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 36.2,
+        "kb": 36.7,
         "limit": 160
       },
       {
         "key": "vl-LOBBY~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 11.7,
+        "kb": 12.2,
         "limit": 40
       },
       {
+        "key": "vl-LOBBY~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 17.7,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "vl-LOBBY~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 8,
+        "kb": 8.5,
         "limit": 40
+      },
+      {
+        "key": "vl-LOBBY",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 60.9,
+        "limit": 260
       }
     ]
   },
@@ -2635,28 +5017,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "vl-ROOF~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 62.6,
+        "limit": 160
+      },
+      {
         "key": "vl-ROOF",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 53.4,
+        "kb": 53.9,
         "limit": 160
       },
       {
         "key": "vl-ROOF~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 17.8,
+        "kb": 18.3,
         "limit": 40
       },
       {
+        "key": "vl-ROOF~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 30,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "vl-ROOF~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 10,
+        "kb": 10.5,
         "limit": 40
+      },
+      {
+        "key": "vl-ROOF",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 98.8,
+        "limit": 260
       }
     ]
   },
@@ -2670,28 +5077,53 @@
     "recipes": {},
     "weights": [
       {
+        "key": "vl-TH~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 92.3,
+        "limit": 160
+      },
+      {
         "key": "vl-TH",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 101.7,
+        "kb": 102.2,
         "limit": 160
       },
       {
         "key": "vl-TH~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 21.7,
+        "kb": 22.2,
         "limit": 40
       },
       {
+        "key": "vl-TH~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 39.9,
+        "limit": 40,
+        "lab": true
+      },
+      {
         "key": "vl-TH~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 16.3,
+        "kb": 16.9,
         "limit": 40
+      },
+      {
+        "key": "vl-TH",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 212.9,
+        "limit": 260
       }
     ]
   },
@@ -2705,28 +5137,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "vl-VIEW-meadow-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 60.7,
-        "limit": 90
-      },
-      {
         "key": "vl-VIEW-meadow-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 42.7,
+        "kb": 43.2,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-meadow-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 61.2,
         "limit": 90
       },
       {
         "key": "vl-VIEW-meadow-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 17.3,
+        "kb": 17.8,
         "limit": 40
+      },
+      {
+        "key": "vl-VIEW-meadow-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 31.1,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "vl-VIEW-meadow-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 12.1,
+        "limit": 40
+      },
+      {
+        "key": "vl-VIEW-meadow-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 123.6,
+        "limit": 260
       }
     ]
   },
@@ -2740,28 +5197,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "vl-VIEW-meadow-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 73.9,
-        "limit": 90
-      },
-      {
         "key": "vl-VIEW-meadow-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 51.2,
+        "kb": 51.7,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-meadow-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 74.4,
         "limit": 90
       },
       {
         "key": "vl-VIEW-meadow-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 21.2,
+        "kb": 21.7,
         "limit": 40
+      },
+      {
+        "key": "vl-VIEW-meadow-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 39.2,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "vl-VIEW-meadow-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 12.7,
+        "limit": 40
+      },
+      {
+        "key": "vl-VIEW-meadow-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 123.4,
+        "limit": 260
       }
     ]
   },
@@ -2775,28 +5257,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "vl-VIEW-valley-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 33.7,
-        "limit": 90
-      },
-      {
         "key": "vl-VIEW-valley-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 24.5,
+        "kb": 25,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 34.2,
         "limit": 90
       },
       {
         "key": "vl-VIEW-valley-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 11.4,
+        "kb": 11.9,
         "limit": 40
+      },
+      {
+        "key": "vl-VIEW-valley-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 18.9,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "vl-VIEW-valley-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 8.6,
+        "limit": 40
+      },
+      {
+        "key": "vl-VIEW-valley-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 62.4,
+        "limit": 260
       }
     ]
   },
@@ -2810,28 +5317,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "vl-VIEW-valley-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 40.3,
-        "limit": 90
-      },
-      {
         "key": "vl-VIEW-valley-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 30.3,
+        "kb": 30.8,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 40.8,
         "limit": 90
       },
       {
         "key": "vl-VIEW-valley-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 12.3,
+        "kb": 12.8,
         "limit": 40
+      },
+      {
+        "key": "vl-VIEW-valley-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 19.8,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "vl-VIEW-valley-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 9.8,
+        "limit": 40
+      },
+      {
+        "key": "vl-VIEW-valley-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 73.6,
+        "limit": 260
       }
     ]
   },
@@ -2845,28 +5377,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "vl-VIEW-valley-roof~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 29.9,
-        "limit": 90
-      },
-      {
         "key": "vl-VIEW-valley-roof~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 22.5,
+        "kb": 23,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-roof~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 30.4,
         "limit": 90
       },
       {
         "key": "vl-VIEW-valley-roof~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 10.6,
+        "kb": 11.1,
         "limit": 40
+      },
+      {
+        "key": "vl-VIEW-valley-roof~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 16.8,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "vl-VIEW-valley-roof~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 8.2,
+        "limit": 40
+      },
+      {
+        "key": "vl-VIEW-valley-roof",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 52.7,
+        "limit": 260
       }
     ]
   },
@@ -2880,28 +5437,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "vl-VIEW-yard-high~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 56.2,
-        "limit": 90
-      },
-      {
         "key": "vl-VIEW-yard-high~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 40.3,
+        "kb": 40.8,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-yard-high~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 56.7,
         "limit": 90
       },
       {
         "key": "vl-VIEW-yard-high~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 18.3,
+        "kb": 18.8,
         "limit": 40
+      },
+      {
+        "key": "vl-VIEW-yard-high~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 32.4,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "vl-VIEW-yard-high~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 12.3,
+        "limit": 40
+      },
+      {
+        "key": "vl-VIEW-yard-high",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 115.2,
+        "limit": 260
       }
     ]
   },
@@ -2915,28 +5497,53 @@
     "recipes": {},
     "weights": [
       {
-        "key": "vl-VIEW-yard-low~win-21x9",
-        "place": "вид desk",
-        "width": 1440,
-        "q": 50,
-        "kb": 59.4,
-        "limit": 90
-      },
-      {
         "key": "vl-VIEW-yard-low~win-3x2",
         "place": "вид mob",
         "width": 1080,
         "q": 50,
-        "kb": 42.8,
+        "kb": 43.3,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-yard-low~win-21x9",
+        "place": "вид",
+        "width": 1440,
+        "q": 50,
+        "kb": 59.9,
         "limit": 90
       },
       {
         "key": "vl-VIEW-yard-low~win-4x5",
-        "place": "лента вид",
+        "place": "лента вид 4:5",
         "width": 540,
         "q": 50,
-        "kb": 17.5,
+        "kb": 18,
         "limit": 40
+      },
+      {
+        "key": "vl-VIEW-yard-low~win-4x5",
+        "place": "лента вид 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 30.3,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "vl-VIEW-yard-low~win-3x2",
+        "place": "лента вид 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 12.9,
+        "limit": 40
+      },
+      {
+        "key": "vl-VIEW-yard-low",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 113.9,
+        "limit": 260
       }
     ]
   },
@@ -2950,36 +5557,94 @@
     "recipes": {},
     "weights": [
       {
+        "key": "vl-YARD~4x5",
+        "place": "B04 / G mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 92.1,
+        "limit": 160
+      },
+      {
         "key": "vl-YARD",
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 87.8,
+        "kb": 88.3,
         "limit": 160
       },
       {
         "key": "vl-YARD~4x5",
-        "place": "лента 4:5",
+        "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 23.1,
+        "kb": 23.2,
         "limit": 40
+      },
+      {
+        "key": "vl-YARD~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 41.2,
+        "limit": 40,
+        "lab": true
       },
       {
         "key": "vl-YARD~3x2",
-        "place": "сетка T13 3:2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 14.2,
+        "kb": 14.7,
         "limit": 40
       },
       {
+        "key": "vl-YARD",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 175.7,
+        "limit": 260
+      },
+      {
         "key": "vl-YARD~4x3",
-        "place": "обложка 4:3",
+        "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 15.5,
+        "kb": 16,
         "limit": 45
+      },
+      {
+        "key": "vl-YARD~4x3",
+        "place": "NewsCard 4:3 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 25.2,
+        "limit": 45,
+        "lab": true
+      },
+      {
+        "key": "vl-YARD~4x3",
+        "place": "строка 96 × 72",
+        "width": 240,
+        "q": 50,
+        "kb": 4.2,
+        "limit": 12
+      },
+      {
+        "key": "vl-YARD~16x9",
+        "place": "обложка T22/T23",
+        "width": 1440,
+        "q": 50,
+        "kb": 87.9,
+        "limit": 120
+      },
+      {
+        "key": "vl-YARD~16x9",
+        "place": "обложка T22/T23 LCP",
+        "width": 768,
+        "q": 45,
+        "kb": 20.7,
+        "limit": 42
       }
     ]
   }
