@@ -1,10 +1,13 @@
 ---
 // Мега-меню ≥ 64em (20 §20.2.3, 30 §30.8, D77, D89 п. 6): всегда в DOM (disclosure, hidden), без цен и счётчиков.
 // «Проекты» — 5 × <ZhkCard variant="menu"> (complex, §7.3 Г): кадр 4:3 [320, 640] lazy, имя, «{шоссе} · {км} км»,
-// бейдж стадии. Ссылки групп — колонками по группам (eyebrow), поток по колонкам, на 5-колоночной сетке карточек.
+// бейдж стадии; под карточками — строка ссылок со стрелкой. Прочие группы — слева название группы, обзорная ссылка
+// и CTA (у «Квартир» — «Подобрать квартиру»), справа колонки с подписью над линией горизонта (columns()).
+// Каркас ≤ 450 узлов ([chrome-dom]): панель — сама контейнер и сетка (без обёрток), подпись колонки — aria-label
+// списка, видимая через ::before (alt ""), стрелки — «→» в ::after.
 import { url } from '~/lib/routes';
 import ZhkCard from '../zhk/ZhkCard.astro';
-import { groups, zhkList } from './nav';
+import { columns, groups, zhkList, type NavLink } from './nav';
 
 interface Props {
   /** На T01, T15, T16 «Подобрать квартиру» открывает #quiz */
@@ -12,37 +15,69 @@ interface Props {
 }
 const { quiz } = Astro.props;
 const zhk = zhkList();
+// «при нехватке» (D88 п. 1): пункт виден в группе, пока его нет в верхнем уровне шапки
+const narrow = (l: NavLink) => [l.narrow && 'mega__narrow', l.wide === 80 && 'mega__narrow--80'];
 ---
 
-{groups().map((g) => (
-  <div class="mega" id={`mega-${g.key}`} hidden>
-    <div class="mega__in container">
-      {g.key === 'proekty' && (
-        <ul class="mega__cards" role="list">
-          {zhk.map((z) => (
-            <li class="mega__card">
-              <ZhkCard zhk={z} variant="menu" />
-            </li>
-          ))}
-        </ul>
+{groups().map((g) => {
+  const [overview, ...rest] = g.links;
+  return (
+    <div class="mega" id={`mega-${g.key}`} hidden>
+      {g.key === 'proekty' ? (
+        <>
+          <ul class="mega__cards" role="list">
+            {zhk.map((z) => (
+              <li class="mega__card">
+                <ZhkCard zhk={z} variant="menu" />
+              </li>
+            ))}
+          </ul>
+          <ul class="mega__more" role="list">
+            {g.links.map((l) => (
+              <li>
+                <a href={l.href}>{l.label}</a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <>
+          <p class="mega__title">{g.label}</p>
+          {overview && (
+            <a class="mega__overview" href={overview.href}>
+              {overview.label === g.label ? `${g.label} «Окоём»` : overview.label}
+            </a>
+          )}
+          {g.key === 'kvartiry' &&
+            (quiz ? (
+              <button
+                class="btn btn--secondary mega__cta"
+                type="button"
+                commandfor="quiz"
+                command="show-modal"
+                data-quiz
+                data-place="header"
+              >
+                Подобрать квартиру
+              </button>
+            ) : (
+              <a class="btn btn--secondary mega__cta" href={`${url.kvartiry()}#podbor`}>
+                Подобрать квартиру
+              </a>
+            ))}
+          <div class="mega__cols">
+            {columns(rest).map((c) => (
+              <ul class="mega__links" role="list" aria-label={c.sec}>
+                {c.links.map((l) => (
+                  <li class:list={narrow(l)}>
+                    <a href={l.href}>{l.label}</a>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </>
       )}
-      <ul class="mega__links" role="list">
-        {g.links.map((l) => (
-          <li class:list={[l.narrow && 'mega__narrow', l.wide === 80 && 'mega__narrow--80']}>
-            <a href={l.href}>{l.label}</a>
-          </li>
-        ))}
-      </ul>
-      {g.key === 'kvartiry' &&
-        (quiz ? (
-          <button class="btn btn--secondary" type="button" commandfor="quiz" command="show-modal" data-quiz data-place="header">
-            Подобрать квартиру
-          </button>
-        ) : (
-          <a class="btn btn--secondary" href={`${url.kvartiry()}#podbor`}>
-            Подобрать квартиру
-          </a>
-        ))}
     </div>
-  </div>
-))}
+  );
+})}
