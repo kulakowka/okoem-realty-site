@@ -27,9 +27,9 @@ import LotPrintCalc from '~/components/lot/LotPrintCalc.astro';
 import { ZHK } from '~/components/layout/chrome-data';
 import { planPage } from '~/components/lot/plan-page';
 import { explicationOf, markerLegend } from '~/components/lot/explication';
-import { surfaceAt, surfaceClass } from '~/components/lot/plans';
+import { compositionText, placesText, surfaceAt, surfaceClass } from '~/components/lot/plans';
 import { published } from '~/lib/published';
-import { activeOffers } from '~/lib/catalog/indexes';
+import { activeOffers, lotView, lotsOf } from '~/lib/catalog/indexes';
 import { url } from '~/lib/routes';
 import { crumbs, h1Text, meta } from '~/lib/seo';
 import { dateText, mln } from '~/lib/format';
@@ -50,6 +50,18 @@ const m = planPage(id);
 const { plan, zhk } = m;
 const state = plan.state;
 const expl = explicationOf(plan);
+// где квартиры планировки (дома, этажи, стороны света) — строка состава «Особенностей»: у каждой планировки своя
+const units = lotsOf({ floorPlanId: plan.id, scope: 'all' })
+  .filter((u) => u.saleState !== 'concept')
+  .map((u) => lotView(u));
+const places = placesText({
+  townhouse: units.some((v) => v.kind === 'townhouse'),
+  houses: units.map((v) => v.building.n),
+  dom: units.some((v) => /^Дом/.test(v.building.name)),
+  floors: units.map((v) => v.floor),
+  rumbs: units.flatMap((v) => v.orientation),
+  plots: units.flatMap((v) => (v.plotArea ? [v.plotArea] : [])),
+});
 const legend = expl ? [] : markerLegend(plan);
 // title, description, H1 и крошки — SEO-слой core по пути страницы (D79, D120); JSON-LD ставит Head — graph(t, {path})
 const pm = meta('T07', { path: plan.url });
@@ -241,7 +253,7 @@ const ends = [
       class={bg('lots')}
     />
   )}
-  <PlanFeatures items={m.features} class={bg('feats')} />
+  <PlanFeatures items={m.features} lede={[compositionText(expl), places].filter(Boolean).join(' ')} class={bg('feats')} />
   {m.raschet && (
     <div class:list={['section', 'lot-raschet', bg('raschet')]}>
       <div class="container">

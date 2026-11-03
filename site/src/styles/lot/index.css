@@ -48,6 +48,13 @@
     white-space: normal;
     text-align: start;
   }
+  /* строка состава над «Особенностями» T07: текст страницы, не шапка блока (uniqueness считает только его) */
+  .lot-feats__lede {
+    max-inline-size: var(--measure);
+    margin-block: calc(-1 * var(--space-3)) var(--space-6);
+    color: var(--stone-700);
+    font: 400 var(--fs-body)/var(--lh-body) var(--font-sans);
+  }
   .lot-head__lede {
     color: var(--stone-700);
     font: 400 var(--fs-body)/var(--lh-body) var(--font-sans);

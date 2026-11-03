@@ -2,7 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { plansOf, zhkView } from '../../lib/catalog/indexes.ts';
 import { finishLabel } from '../../lib/catalog/load.ts';
 import { PROJECT_IDS, type PlanView } from '../../types/catalog.ts';
-import { groupsOf, planFeatures, plansMix, plansText, roomGroup, similarPlans, sortPlans, surfaceAt, typeset, wordCount } from './plans.ts';
+import {
+  compositionText,
+  groupsOf,
+  placesText,
+  planFeatures,
+  plansMix,
+  plansText,
+  roomGroup,
+  similarPlans,
+  sortPlans,
+  surfaceAt,
+  typeset,
+  wordCount,
+} from './plans.ts';
 
 const plan = (o: Partial<PlanView>): PlanView =>
   ({
@@ -134,5 +147,37 @@ describe('typeset (B19)', () => {
     expect(out[1]).toEqual({ price: 'от 12 млн ₽' });
     expect(String(out[0]).endsWith(' ')).toBe(true);
     expect(String(out[2]).startsWith('.')).toBe(true);
+  });
+});
+
+describe('строка состава «Особенностей» T07 (uniqueness планировок ≥ 0,4)', () => {
+  it('compositionText: число помещений, три самых больших, наружное — с коэффициентом', () => {
+    const t = compositionText({
+      levels: [
+        {
+          level: 1,
+          rows: [
+            { name: 'Спальня', area: 12.3 },
+            { name: 'Кухня-гостиная', area: 18.74 },
+            { name: 'Санузел', area: 4 },
+            { name: 'Прихожая', area: 8.2 },
+          ],
+        },
+      ],
+      outdoor: [{ name: 'Терраса', area: 12 }],
+    });
+    expect(t).toBe(
+      '4\u00a0помещения; самые большие — кухня-гостиная 18,7\u00a0м², спальня 12,3\u00a0м², прихожая 8,2\u00a0м² и санузел 4\u00a0м². Терраса 12\u00a0м² — в общей площади с понижающим коэффициентом.',
+    );
+    expect(compositionText(null)).toBeNull();
+  });
+  it('placesText: дома и этажи квартир, у таунхаусов — блоки без этажей; стороны света по кругу', () => {
+    expect(placesText({ townhouse: false, houses: [3, 1, 1], dom: true, floors: [3, 2], rumbs: ['З', 'С'] })).toBe(
+      'Квартиры этой планировки — в домах 1 и 3, на 2–3 этажах; окна — на север и запад.',
+    );
+    expect(placesText({ townhouse: true, houses: [2], dom: false, floors: [1], rumbs: [] })).toBe(
+      'Таунхаусы этой планировки — в блоке Т2.',
+    );
+    expect(placesText({ townhouse: false, houses: [], dom: false, floors: [], rumbs: [] })).toBeNull();
   });
 });

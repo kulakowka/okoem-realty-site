@@ -126,6 +126,82 @@ export function planFeatures(p: FeatureInput): PlanFeature[] {
   return out;
 }
 
+/** Экспликация для строки состава (структурно = Explication из explication.ts, без его зависимостей от lib/plan) */
+export interface CompositionInput {
+  levels: { level: number; rows: { name: string; area: number }[] }[];
+  outdoor: { name: string; area: number }[];
+}
+const ROOM_FORMS = ['помещение', 'помещения', 'помещений'] as const;
+const andJoin = (xs: readonly string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} и ${xs.at(-1)}` : (xs[0] ?? ''));
+const dec1 = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
+/**
+ * Строка состава над «Особенностями» T07 (50 §50.13 «экспликация», uniqueness ≥ 0,4 у планировок одного ЖК):
+ * «6 помещений; самые большие — кухня-гостиная 18,7 м², спальня 12,3 м², спальня 12,1 м² и прихожая 8,2 м². Терраса
+ * 12 м² — в общей площади с понижающим коэффициентом.»; у двух-трёх уровней — по три самых больших на каждом.
+ */
+export function compositionText(e: CompositionInput | null): string | null {
+  if (!e) return null;
+  const rows = e.levels.flatMap((l) => l.rows);
+  if (!rows.length) return null;
+  const big = (rs: readonly { name: string; area: number }[], n: number) =>
+    andJoin(
+      [...rs]
+        .sort((a, b) => b.area - a.area)
+        .slice(0, n)
+        .map((r) => `${r.name.toLowerCase()} ${dec1(r.area)}\u00a0м²`),
+    );
+  const out =
+    e.levels.length > 1
+      ? [
+          `${plural(rows.length, ROOM_FORMS)} на ${e.levels.length} уровнях: ` +
+            e.levels.map((l) => `на ${l.level}-м — ${big(l.rows, 3)}`).join('; ') +
+            '.',
+        ]
+      : [`${plural(rows.length, ROOM_FORMS)}; самые большие — ${big(rows, 4)}.`];
+  if (e.outdoor.length)
+    out.push(`${e.outdoor.map((o) => `${o.name} ${dec1(o.area)}\u00a0м²`).join(', ')} — в общей площади с понижающим коэффициентом.`);
+  return out.join(' ');
+}
+
+const RUMB_TEXT: Readonly<Record<string, string>> = {
+  С: 'север',
+  СВ: 'северо-восток',
+  В: 'восток',
+  ЮВ: 'юго-восток',
+  Ю: 'юг',
+  ЮЗ: 'юго-запад',
+  З: 'запад',
+  СЗ: 'северо-запад',
+};
+const RUMB_ORDER = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
+/**
+ * Где квартиры планировки (T07, из лотов): «Квартиры этой планировки — в домах 1, 2 и 3, на 2–3 этажах; окна — на
+ * северо-запад.»; у таунхаусов — блоки без этажей: «Таунхаусы этой планировки — в блоках Т1 и Т2; окна — на …».
+ */
+export function placesText(o: {
+  townhouse: boolean;
+  houses: readonly number[];
+  dom: boolean;
+  floors: readonly number[];
+  rumbs: readonly string[];
+  /** Участки ТХ, м² */
+  plots?: readonly number[];
+}): string | null {
+  const hs = [...new Set(o.houses)].sort((a, b) => a - b);
+  const fs = [...new Set(o.floors)].sort((a, b) => a - b);
+  if (!hs.length || !fs.length) return null;
+  const rs = RUMB_ORDER.filter((r) => o.rumbs.includes(r)).map((r) => RUMB_TEXT[r] ?? r);
+  const win = rs.length ? `; окна — на ${andJoin(rs)}` : '';
+  if (o.townhouse) {
+    const ps = (o.plots ?? []).map((m2) => Math.round(m2 / 10) / 10).sort((a, b) => a - b);
+    const plot = ps.length ? `, участки ${ps[0] === ps.at(-1) ? '' : `от ${dec1(ps[0] ?? 0)} до `}${dec1(ps.at(-1) ?? 0)}\u00a0сот.` : '';
+    return `Таунхаусы этой планировки — в ${hs.length > 1 ? 'блоках' : 'блоке'} ${andJoin(hs.map((n) => `Т${n}`))}${plot}${win}.`;
+  }
+  const what = hs.length > 1 ? (o.dom ? 'домах' : 'корпусах') : o.dom ? 'доме' : 'корпусе';
+  const fl = fs.length > 1 ? `на ${fs[0]}–${fs.at(-1)} этажах` : `на ${fs[0]}-м этаже`;
+  return `Квартиры этой планировки — в ${what} ${andJoin(hs.map(String))}, ${fl}${win}.`;
+}
+
 // ── Текст T06 из данных (B19, ≥ 120 слов, D94 п. 5) ──
 
 /** Кусок абзаца: текст или цена (страница рисует её в [data-price]) */

@@ -12,7 +12,9 @@
 | `budget` по `.builds/lot` | ✅ ошибок 0 (было 645 `[css-inline]` T08 и 50 `[layer-order]` T07 после влития plans — исправлено); T09 HTML ≤ 22,3 КБ br (≤ 40), DOM ≤ 1 230 (≤ 1 500), инлайн-CSS 8 294 Б; T10 HTML ≤ 21,9, DOM ≤ 960, инлайн 8 039; T08 инлайн 9 157 (≤ 9 216) |
 | Lighthouse mobile T09, T09k (ТЗ К4), T10 | ✅ 100/100/100/100 · LCP 930–947 мс · TBT 0 · CLS 0 · крит. 56,8–59,1 КБ (load avg ≈ 35–110) |
 | html-validate T09, T09k, T10 | ✅ своих 0 (`popover` без значения — подменю core, как на T06–T08) |
-| `lint-ads` qa-gates (main) по `.builds/lot` | ✅ ошибок 0; у цен шахматки и генплана — `data-queue` на самом `[data-price]` (main-версия гейта не ищет его у предка) |
+| `lint-ads` qa-gates (main) по `.builds/lot` | T09, T10 — ✅ 0 ошибок (`data-queue` на самом `[data-price]`: main-версия гейта не ищет его у предка); T06–T08 — чужие: заглушки `LotCard`/`ZhkCard`/`<Raschet>` (catalog, complex, buy), цена бара `lot` в `nav` (просьба qa-gates этапа 2) |
+| `uniqueness` (T07) | ✅ минимум 0,41 (было 11 ошибок у ВЛ `presale` — см. ниже) |
+| `[contract]` по dist | ✅ (вариант-класс `plan-card--{state}` → `is-{state}`) |
 | Острова | `chess-grid` 1,42 КБ br (≤ 3), `genplan-map` 0,42 КБ br (≤ 1,5); превью — 0 JSON |
 | INP тапа по ячейке (412 × 823 touch, CPU × 4, остров поднят) | 48–56 мс (T09 ТЗ К1, T09k ОЯ К4, × 3); холодный первый тап — см. просьбу core |
 | Глазами 360 и 1440 | T09 ТЗ К1, T09k ТЗ К4 и ОЯ К4 (n = 8), T10 tz, sg, vl (presale), превью на 360 (Playwright: открытие 53 мс, фокус на заголовок, смена ячейки, Esc → фокус на ячейку, второй тап → лот, «Площадь» → `?cell=area`, консоль чистая), T08 после влития plans («Этаж» — боевая `<FloorScheme>`) |
@@ -22,6 +24,7 @@
 - **`<chess-grid>`** (`islands/chess-grid.ts` + общие тексты `cell.ts`): касание (pointerType клика или последнего `pointerdown`; при `(pointer: coarse)` — любой указатель) → `#cell-preview` (`<section popover="manual">`, слоты из `data-json` ячейки: план 96, «№ 118 · 2-комн. · 64,2 м² · эт. 7», цена, `HorizonMeter line`, [Открыть квартиру], ♡ с `data-lot`, ✕ `popovertarget`, Dz), фокус на заголовок, другая ячейка — смена содержимого и кольцо 2 px, повторный тап — переход; мышь, клавиатура (`detail 0`) и ⌘/Ctrl — сразу на лот (20 §20.11). Esc/✕ → фокус на ячейку. «В ячейке» — тексты ячеек и `.vh` + `cell` в query (`replaceState`, чужие ключи сохраняются), на входе с `?cell=area` — при подъёме острова. «Фильтры · {n}» — число условий по `lot-filter:change`. Бар уходит по CSS core (`:has([id=cell-preview]:popover-open)`), вход превью — `translate` 100 % → 0 `--dur-3` `--ease-sheet`, `reduce` — fade 150 мс.
 - **T10** (`pages/zhk/[zhk]/genplan.astro`, модель `lot/genplan-page.ts`): HeroUi (H1 — `meta('T10')`, «6 корпусов · 236 в продаже» — `[data-count]` = `zhkView.counts.free`; presale — «старт продаж 14 ноября 2026» / после старта — «продажи 1-й очереди открыты», D83) → `<genplan-map>`: `<GenplanSvg variant="full">` 7/12 + список «Корпуса/Дома» 5/12 (HTML-дубль: «К2 · 8 этажей · 22 свободны» + «от 15,1 млн ₽»; продан — серым без ссылки; блок ТХ — свободные таунхаусы строками на лот; vl-2 — пунктир «2-я очередь · проект на стадии проектирования. Продажи не ведутся.» в `data-queue-status="concept"`) → раскрытия `#k{n}` (`:target`/`:has(:target)`, 0 JS): sg, sl — этажи «Этаж 2 · 1 свободна» → `#k{n}-e{m}` списки квартир; vl — `PlanCard row` планировок дома → текст из данных (≥ 120 слов) → B13 q2, q26 → B14 dark (presale — зал + `waitlist`). Ссылки строк = ссылки схемы plans (`chess ?? #k{n}`, лот ТХ) — `<genplan-map>` подсвечивает пару по общему `href` (`is-active`, вид = hover plans), hash `#k2-e7` подсвечивает корпус.
 - **После влития plans (этап 3):** T08 «Этаж» / «Участок» — боевая `<FloorScheme>`, вкладка «Генплан» — файл корпуса `genplanSize()`/`genplanAlt()`; T09 «О корпусе» — тот же файл; T10 — `styles/plans/critical/genplan.css` вторым импортом. Иконки `share-2`, `printer`, `maximize-2` в спрайте media уже есть — фолбэки `hasIcon()` больше не срабатывают.
+- **T07 — uniqueness планировок (≥ 0,4, гейт qa-gates в `main`):** у 11 пар `presale` ВЛ было 0,33–0,40 — над «Особенностями» строка состава из экспликации (`compositionText()`: помещения, самые большие, по уровням у ТХ, наружное) и где квартиры (`placesText()`: дома, этажи, стороны света; у ТХ — блоки и участки). Строка — не в `<header>` блока: uniqueness шапки не считает. Итог — минимум 0,41, ошибок 0.
 - **Правки T06–T08 этапа:** `[layer-order]` — строка порядка слоёв и в общих `head.css`, `plan-box.css` (Vite выносит общий файл в отдельный чанк, он встаёт в инлайн-CSS первым); инлайн-CSS T08 9 226 → 9 157 Б br (после влития plans): состояния после загрузки (`aria-pressed`, фокус сегмента) и черновой план `lot-marks` — в `lot/index.css`; `LotFaq` — + q2, q26 (T10).
 
 ### Спайк c (T09 ТЗ К4, 146 ячеек; ТЗ 60 §60.19: DOM ≤ 1 500, HTML ≤ 40, TBT ≤ 30, INP ≤ 100)
@@ -110,12 +113,13 @@ bash ../../.builds/slot.sh bash site/scripts/qa/zone.sh build lot     # → .bui
 bash site/scripts/qa/zone.sh serve lot                                # https://localhost:4411 (в фоне, потом остановить)
 cd site
 npx vitest run src/components/lot && npx astro check && node scripts/zone-guard.mjs lot && node scripts/qa/contract.mjs
-node scripts/qa/lh.mjs https://localhost:4411 dist-report/lh/open --form mobile T06 T07 T08 T08t   # desktop: --form desktop T07 T08:free T08t:free
-node scripts/qa/shot.mjs https://localhost:4411 dist-report/shots --widths 360,1440 T06 T07 T08 T08t /zhk/tihiy-zaton/kvartira/k1-42/
+node scripts/qa/lh.mjs https://localhost:4411 dist-report/lh/open --form mobile T06 T07 T08 T08t T09 T09k T10   # desktop: --form desktop T07 T08:free T08t:free
+node scripts/qa/shot.mjs https://localhost:4411 dist-report/shots --widths 360,1440 T06 T07 T08 T08t T09 T09k T10 /zhk/sosnovaya-gryada/genplan/ /zhk/vysokiy-lug/genplan/
+npx vitest run src/components/chess src/components/lot/genplan-page.test.ts                          # шахматка и генплан
 node scripts/qa/overflow.mjs https://localhost:4411 /zhk/tihiy-zaton/kvartira/k4-118/,/zhk/sosnovaya-gryada/taunhaus/t2-1/,/zhk/tihiy-zaton/planirovki/3e-72m/ 320,360,390
 node scripts/budget.mjs --dist ../../../.builds/lot --json dist-report/budget.json                     # HTML, DOM, инлайн-CSS по шаблонам
 node ../../qa-gates/site/scripts/lint-ads.mjs --dist ../../../.builds/lot --mode open --root .    # юр.-гейты qa-gates (чтение)
-DEV_PORT=4311 npm run dev                                             # витрина /dev/lot/: PlanCard × 3 × 2, ссылки на T06–T08t (эталоны D111 и по лоту ЖК × вид × статус)
+DEV_PORT=4311 npm run dev                                             # витрина /dev/lot/: PlanCard × 3 × 2, ссылки на T06–T10 (эталоны D111 и по лоту ЖК × вид × статус)
 ```
 
 ## Решения и отклонения (в рамках 20, 30; ядро не меняют)
@@ -134,18 +138,21 @@ DEV_PORT=4311 npm run dev                                             # витр
 12. **Иконки ↗ 🖨:** в спрайте нет `share-2`, `printer` — ↗ — `arrow-up-right`, печать — словом «Печать» (`hasIcon()`, `TODO(media)`).
 13. **Участок ТХ — до десятых сотки** («3,1 сот.»), как H1 и description core (50 §50.8).
 14. **B20 сданного ЖК — только сданные ЖК** (`[built]`, 70 §70.3.6: на странице сданного дома нет «проектных деклараций» и «эскроу»), Dz B20 — по каждому ЖК карточек, а не общая «Г».
+15. **Превью ячейки — без JSON** (20 §20.11 допускает «Данные не пришли за 300 мс — скелетон»): слоты превью — в `data-json` ссылки ячейки (≈ 90 Б на ячейку, + 0,4 КБ br на ТЗ К4), остров 1,42 КБ br; `lotSlots()`/`viewLine()` в клиенте тянули бы таблицу `routes.ts` (≈ 1,7 КБ br, замер rolldown) — бюджет `chess-grid` ≤ 3 не вместил бы.
+16. **Когда превью, а когда лот:** клавиатура (`detail 0`) и мышь при `(pointer: fine)` — сразу на лот (20 §20.11, 30 §30.14.4, 40 §40.7.2); касание (`pointerType` клика или последнего `pointerdown`) и любой указатель при `(pointer: coarse)` — превью (так Playwright-клик в touch-контексте qa тоже открывает превью).
+17. **«В ячейке» при входе с `?cell=area`** — применяет остров при подъёме (до первого ввода — цена, `select` тоже «Цена», рассинхрона нет); просьба core — поднимать остров при `html.q`.
+18. **Классы статусов `c--*`** (канон 30 §30.3.3) без префикса зоны — в CSS через `[class~='c--…']`, пока qa не добавит префикс `c` в `zones.json`; `.vh` «, не подходит под фильтр» — CSS `::after` (движок catalog ставит только классы).
+19. **Обёртка-скролл секции (n ≥ 8)** — `<figure tabindex=0 aria-label>`: `div role=region` html-validate просит заменить на `<section>`, а `<section>` — граница блока цен `[legal-zhk]` (Dz внутри каждой).
+20. **T10 sg/sl** — раскрытия `#k{n}` с этажами и квартирами (20 §20.12), блоки ТХ — строками на лоты (у блока на схеме ссылки нет, D65 plans); **vl** — раскрытие дома с `PlanCard row` его планировок; vl-2 — строка без цифр и ссылок (D10, D82).
+21. **Строка `#spisok`:** ссылка — «Кв. N» (растянута на строку), тип и площадь — текстом рядом: U+2011 и даже обычный дефис внутри `<a>` postbuild оборачивает в `span.nowrap` + `span` строки (+ 2 узла × 85 строк ОЯ К4).
 
 ## Заглушки и `TODO`
 
-- `TODO(media)` — `LotPlan.astro`: иконки `maximize-2`, `zoom-in`, `zoom-out`.
-- `TODO(content)` — `LotFaq.astro` (T06, T07, T08: q3, q4, q12, q20, q22, q23): `Faq` content готов в ветке content — после влития `<Faq refs surface>`, `LotFaq` удалить (проверено в спайке, `[literals]` «5 %» уйдёт с ним).
-- `TODO(plans)` — `LotMedia.astro`: `<FloorScheme>` в `main` — заглушка (вкладка «Этаж» — текст заглушки в боксе); схема блока ТХ («Участок») — тот же компонент с id блока; `LotPage.astro`: `hasGenplan` — файлы генплана корпусов.
-- `TODO(data)` — `lot-page.ts`: азимут корпуса для розы — из сырого каталога (`Building.azimuthDeg ?? Project.views.azimuthDeg`).
-- `TODO(media)` — `LotPage.astro`: иконки `share-2`, `printer`.
-- `TODO(complex)` — `LotFinish.astro`: текст секции `finish` из `src/content/zhk/{slug}.md` (B04).
-- Чужие заглушки на страницах: `<Raschet>` (buy), `<LeadForm>`/`LeadDialog` (convert), `ZhkCard compact` (complex, B12 и «О ЖК» T08), `LotCard compact` (catalog, B20 T07 `soldout` и T08), `<FloorScheme>` (plans). SEO-слой core — боевой (`meta(t, {path})`, `crumbs(path)`, JSON-LD — Head).
-- Ссылки T07 → T08 работают (≤ 24 лота), → T09 появятся на этапе 3.
-- `chess-grid`, `genplan-map` — пустые `define` (этап 3).
+- `TODO(catalog)` — `lot/optional.ts`: `ChessFilter` берётся `import.meta.glob` — в `main` его ещё нет, тулбар T09 до влития catalog — без кнопки «Фильтры» (без JS она скрыта и так); после влития подхватится без правок (проверено в спайке c).
+- `TODO(content)` — `LotFaq.astro` (T06, T07, T08, T10: q2, q3, q4, q12, q20, q22, q23, q26): после влития content — `<Faq refs surface>`, `LotFaq` удалить.
+- `TODO(data)` — `lot-page.ts`: азимут корпуса для розы — из сырого каталога, пока в `main` нет `LotView.building.azimuthDeg`.
+- `TODO(complex)` — `LotFinish.astro`: B04 — после влития complex `<ZhkSection section="finish">`.
+- Чужие заглушки на страницах: `<Raschet>` (buy), `<LeadForm>`/`LeadDialog` (convert), `ZhkCard compact` (complex), `LotCard compact` (catalog). plans влита: `<GenplanSvg full>`, `<FloorScheme>`, файлы генплана корпусов — боевые; иконки media — боевые (фолбэки `hasIcon()` сняты).
 
 ## Просьбы (написаны в `.builds/inbox/<зона>.md`)
 
@@ -161,6 +168,9 @@ DEV_PORT=4311 npm run dev                                             # витр
 - **Этап 2 — qa:** `[svg-inline]` — корни плана `levels × сторон` (+ схема этажа): красные T08t `sg-t2-1`, `sg-t3-1` (3 > 2) и 21 T07 (ТХ и «Зеркально»); снять `pending` у 6 строк T08/T08t `templates.json` при влитии.
 - **Этап 2 — qa-gates:** `[legal-zhk]` D89 п. 6 — исключить слот бара `nav.mobile-bar .bar__lot` (цена бара `lot` по §1.2 А в `[data-price]`, иначе `[price-attr]`).
 - **Этап 2 — buy, convert (к сведению, спайк):** на T08 `<Raschet>` — 2,6 КБ br и ≈ 2 900 px на 360, шаблоны форм `<template>` — 2,8 КБ br; HTML T08 с ними 29,0–29,7 КБ при бюджете 28.
+- **Этап 3 — core:** L1 — ранний тап по ячейке шахматки (`a[href]` в `<chess-grid>` при `(pointer: coarse)`): держать клик, поднять остров, повторить `PointerEvent('click', {detail: 1, pointerType: 'touch'})`, > 1 с — `location.assign`; без этого первый тап на холодной странице уходит на лот (qa `chess-cell`, INP T09, e2e `chess`/`layers` — красные); P2 — поднимать `chess-grid` при `html.q` с `cell=`.
+- **Этап 3 — qa:** (1) `chess.spec`/`keyboard.spec` ждут превью после Enter и клика мышью на `chromium-1440` — по 20 §20.11 это переход на лот; (2) до правки L1 — `pre` у `chess-cell` (фокус на `select[name=cell]` + `whenDefined`); (3) префикс `c` у lot в `zones.json` (классы `c--*` 30 §30.3.3).
+- **Этап 3 — catalog:** (1) `chess.ts` `replaceState` стирает чужие ключи query (`cell`); (2) первый клик по чипу `ChessFilter` теряется (`start()` перезаписывает `checked` из пустого URL).
 
 ## Входящие
 
@@ -176,3 +186,12 @@ DEV_PORT=4311 npm run dev                                             # витр
 - **Этап 2 — от оркестратора (прерванный запуск):** незакоммиченная работа прошлого запуска (22 пути) продолжена, не переписана.
 
 - accept 2026-11-04 00:02 · `caaff82` · verify --zone lot: ❌ красный (dist-report/verify.md)
+- **Этап 3 — plans (`<FloorScheme>`, файлы генплана, `<GenplanSvg full>`):** ✅ взяты после влития plans в `main`: T08 «Этаж»/«Участок» (`section` = id блока у ТХ), вкладка «Генплан» и «О корпусе» T09 — `/plans/genplan-{zhk}-k{n}.svg` с `genplanSize()`/`genplanAlt()`; T10 — `genplan.css` plans + `<GenplanSvg full>`, подсветка `is-active` по общему `href`.
+- **Этап 3 — catalog (`ChessFilter`, `td[data-lot]`, `c--match`/`c--miss`, `lot-filter:change`):** ✅ по контракту, через `optional.ts` (в `main` нет); вид совпавших/неподошедших, «Подходит» в легенде, «Фильтры · {n}» — lot. Просьбы — выше.
+- **Этап 3 — catalog (`PlanCard` `data-queue`):** ✅ было с этапа 2 (`plan.queues`); вариант-класс состояния `plan-card--{state}` → `is-{state}` (`[contract]` вариантов qa).
+- **Этап 3 — complex (`ZhkSection` для B04):** в `main` нет — `LotFinish` до влития complex (`TODO(complex)`).
+- **Этап 3 — data (`LotView.building.azimuthDeg`):** в `main` нет — роза по-прежнему из сырого каталога (`TODO(data)`).
+- **Этап 3 — qa (хуки `chess-cell`, `chess-filter`):** ✅ `main td.c--free a` → `#cell-preview:popover-open`, `lot-filter[mode="chess"] label:has([name^="rooms"][value="2"])` → `td.c--match` (проверено Playwright: превью 53 мс; фильтр — со второго клика, см. catalog). `plan-zoom` — `value="in"`/«Увеличить» (так в `lot.spec` qa).
+
+
+- accept 2026-11-04 00:45 · `87fd9c9` · verify --zone lot: ❌ красный (dist-report/verify.md)
