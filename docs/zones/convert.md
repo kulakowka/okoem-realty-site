@@ -128,3 +128,5 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/z
 - **оркестратор — прерванный этап** ✅ продолжил из рабочей копии (16 путей), `main` влит (core этапа 2).
 
 - accept 2026-11-03 19:19 · `39cce88` · verify --zone convert: ❌ красный (dist-report/verify.md) — единственный красный гейт `lint-styles`: EISDIR на симлинке `src/assets/media` в worktree (скрипт qa, просьба в inbox qa); правила модуля по файлам зоны — 0; check, unit 636, zone-guard, contract — зелёные; до сборки, budget и LH verify не дошёл — они прогнаны вручную (таблица выше)
+
+- accept 2026-11-03 21:28 · `0655772` · verify --zone convert: ❌ красный (dist-report/verify.md)

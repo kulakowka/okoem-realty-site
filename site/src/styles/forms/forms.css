@@ -424,14 +424,15 @@
     margin-block-start: var(--space-3);
   }
   .lead-final--dark .lead-final__form {
-    padding: var(--space-6) var(--space-4);
-    border-radius: var(--r-card);
-    background: var(--chalk-50);
-    color: var(--ink-900);
     --color-text: var(--ink-900);
     --color-text-2: var(--ink-800);
     --color-text-muted: var(--stone-700);
     --color-link: var(--pine-700);
+
+    padding: var(--space-6) var(--space-4);
+    border-radius: var(--r-card);
+    background: var(--chalk-50);
+    color: var(--ink-900);
   }
   @media (width >= 64em) {
     .lead-final__in {
