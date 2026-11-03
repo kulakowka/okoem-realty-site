@@ -4,19 +4,22 @@
 > 20 §20.15–20.16, 30 §30.9.3, §30.12, §30.13.3, 40 §40.7.6, 50 §50.8, 70 §70.4–70.6, §70.14.1, 80 §80.11.
 > Порт — 4406, `astro dev` — 4306. Пути — от `site/`.
 
-## Готовность (этап 2 — последний)
+## Готовность (этап 2 + правки ревью r1, 04.11.2026)
 
-| Проверка                                                        | Итог                                                                                                                                                                                                                                                                                                                                                                              |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `astro check` · prettier · `lint-styles` · stylelint (CSS зоны) | ✅ 0 · ✓ · 0 · 0                                                                                                                                                                                                                                                                                                                                                                  |
-| `vitest` зоны                                                   | ✅ 129 тестов (lib 71: эталоны 10 §10.18.5 из общей таблицы data `scripts/catalog/calc/etalons.ts`; buy 58: программы, раскрытие, hash, тексты T17/T18, акции T19/T20)                                                                                                                                                                                                            |
-| `zone-guard buy`                                                | ✅ чисто                                                                                                                                                                                                                                                                                                                                                                          |
-| Сборка `.builds/buy`                                            | ✅ 15 страниц: T17, T18 × 7, T19, T20 × 3 (`tz-terrasy-5`, `oy-parking-30`, `vl-pervye-20`)                                                                                                                                                                                                                                                                                       |
-| Бюджеты (`budget.mjs`)                                          | ✅ 0 ошибок: `mortgage-calc` 3,31 КБ br (≤ 3,4) · `installment-calc` 1,91 · `family-check` 1,03 · HTML T17–T20 16,8–20,1 КБ, DOM 512–770; `[css-set]` — только `site.css` + `buy.css`                                                                                                                                                                                             |
-| Lighthouse mobile, эталоны этапа                                | ✅ 100/100/100/100: T17 · T18 `semeynaya-ipoteka` (LCP 927 мс) · T18 `rassrochka` (926) · T19 (937) · T20 `tz-terrasy-5` (925); TBT 0, CLS 0, LCP-узел — `h1` (T17 — после `way-hero--hub`, см. решение 11); load average 64–72                                                                                                                                                   |
-| Глазами (360 и 1440, `shot.mjs` + Read)                         | ✅ T17, T18 × 7, T19, T20 × 3; секция расчёта отдельно (семейная 360/1440)                                                                                                                                                                                                                                                                                                        |
-| `ad-area` (D85 п. 3, 70 §70.4.6)                                | ❌ 21 ошибка (было 48): высота на 360 (обе T18), 1 041 > 900 на 1440 и 5 % на 360/390 (семейная) — нужно решение ядра (ниже, «Высота секции»)                                                                                                                                                                                                                                     |
-| `verify --zone buy --keep-going`                                | ✅ check, unit 919/920, zone-guard, contract src/dist, build, html-validate, budget, url-lock, overflow-360, transfer, INP, LH; ❌ не buy: `lint` (дубли селекторов `layout.css`/`ui.css` core), `feeds-assert` (88, YML data), `layout` (17 × `[hyphen]` номеров разрешений в Dz футера/`Disclaimer` core), `e2e` (`seo/http.spec.ts` redirect-chain, сервер); ❌ buy: `ad-area` |
+| Проверка | Итог |
+| --- | --- |
+| `astro check` · prettier · `lint-styles` · stylelint (CSS зоны) | ✅ 0 · ✓ · 0 · 0 |
+| `vitest` зоны | ✅ 139 (lib 71 — эталоны 10 §10.18.5; buy 68: + `family.test.ts`, `fmt.test.ts`); весь `unit` — 1 887 / 1 890 |
+| `zone-guard buy` | ✅ чисто (54 файла, своих TODO 7) |
+| Сборка `.builds/buy` | ✅ 15 страниц |
+| Бюджеты (`budget.mjs`) | ✅ 0 ошибок: `mortgage-calc` 3 413 Б br (≤ 3 482) · `installment-calc` 1,9 КБ · `family-check` 1,06 · HTML T17–T20 16,8–20,0 КБ, DOM 512–754 |
+| LCP-узел (Chrome, 12 страниц × 320, 360, 390, 412, 768, 1024, 1350, 1440) | ✅ `h1` 96 / 96 |
+| Lighthouse mobile эталонов (verify `--keep-going`) | ✅ 5 прогонов без ошибок (pending) |
+| Вылеты детей карточек/калькулятора на 320–360 | ✅ 0 (`.offer`, `.calc`, `.fam`, `.way-card`, hero) |
+| Playwright по сборке | ✅ FamilyCheck: клавиатура без автоперехода, кнопки not_fit; hash: тап 75 % → 74, без ввода на экране CLS 0, вне экрана — сразу; e2e `calc`, `[fuse]` — ✓ |
+| Глазами (`shot.mjs` + сегменты 360/1440) | ✅ T17, T18 (семейная, рассрочка, eskrou, бронь), T19, T20; калькулятор 360/1440; фокус карточек |
+| `ad-area` (D85 п. 3, 70 §70.4.6) | ❌ 18 (было 21): 1440 ✓; 360 — высота `ipoteka` 1 513, `semeynaya` 2 155, полосы 4,1 % (360/390) — ⏳ D ядра |
+| accept `7a988d7` | ❌ красные 6: `ad-area` (buy, ⏳ ядро); не buy — `seo-assert`/`link-graph` (`deliveredFn()` qa-gates, страницы content/convert), `lint-ads` (`[data-price]` без `data-queue` в заглушках `LotCard`/`PlanCard` main), `lint-content` (404, llms core; og.config media), `iptc` (media/core). Шаг 6 (`--keep-going`): `layout` — `[hyphen]` Dz core, `[dialog]` convert; `e2e` — `[ad-disclosure]` высота/5 % (D85), `[print]` demo-bar (core), `[installment]` U+2011 в спеке main (исправлено в qa-gates) |
 
 ## Что сделано
 
@@ -168,3 +171,5 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 - accept 2026-11-03 21:35 · `1c8eb95` · verify --zone buy: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-04 00:11 · `b5f402a` · verify --zone buy: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-04 00:50 · `7a988d7` · verify --zone buy: ❌ красный (dist-report/verify.md)
