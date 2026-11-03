@@ -1,0 +1,151 @@
+/* Генплан T10 инлайн (`<GenplanSvg variant="full">`, 30 §30.14.2, 40 §40.7.4): классы plan-gp-* из lib/plan/genplan.ts.
+   Корпус в продаже — <a>: chalk-200 + 1,5 ink-800, hover/focus — pine-50 + 2 pine-700 (цвет за --dur-2, толщина
+   мгновенно); продан — sold-100 без ссылки; ТХ — cedar-100; очередь concept — пунктир. Подсветка из списка
+   (<genplan-map>, lot) — класс is-active у <a>, как hover. Импорт — у страницы T10 (critical, 60 §60.7). */
+/* порядок слоёв каркаса (reset.css) — первой строкой: файл может оказаться на странице раньше Base */
+@layer reset, tokens, base, layout, components, utilities;
+@import './map.css';
+
+@layer components {
+  .plan-gp-bg {
+    fill: var(--chalk-50);
+  }
+  .plan-gp-green {
+    fill: var(--moss-100);
+  }
+  .plan-gp-water {
+    fill: var(--sky-100);
+    stroke: var(--water-300);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+  .plan-gp-road {
+    fill: none;
+    stroke: var(--chalk-200);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .plan-gp-plot {
+    fill: var(--chalk-100);
+    stroke: var(--chalk-300);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+  :is(.plan-gp-b, .plan-gp-u, .plan-gp-sec, .plan-gp-gate) {
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+  }
+  .plan-gp-b {
+    fill: var(--chalk-200);
+    stroke: var(--ink-800);
+    stroke-width: 1.5px;
+  }
+  .plan-gp-b--sold {
+    fill: var(--sold-100);
+    stroke: var(--stone-600);
+    stroke-width: 1px;
+  }
+  .plan-gp-b--concept {
+    fill: none;
+    stroke: var(--stone-600);
+    stroke-dasharray: 4 3;
+  }
+  .plan-gp-u {
+    fill: var(--cedar-100);
+    stroke: var(--ink-800);
+    stroke-width: 1px;
+  }
+  .plan-gp-u--sold {
+    fill: var(--sold-100);
+    stroke: var(--stone-600);
+  }
+  .plan-gp-sec {
+    fill: none;
+    stroke: var(--ink-800);
+    stroke-width: 0.75px;
+  }
+  /* КПП — точка: круглый конец нулевого штриха */
+  .plan-gp-gate {
+    fill: none;
+    stroke: var(--ink-800);
+    stroke-width: 7px;
+    stroke-linecap: round;
+  }
+
+  /* пин корпуса (< 600) и подпись «К2 · 12 свободно» (≥ 600) */
+  .plan-gp-k circle {
+    fill: var(--chalk-0);
+    stroke: var(--ink-800);
+    stroke-width: 1.5px;
+  }
+  .plan-gp-k--sold circle {
+    fill: var(--sold-100);
+    stroke: var(--stone-600);
+  }
+  .plan-gp-k--sold text {
+    fill: var(--stone-700);
+  }
+  .plan-gp-pill {
+    fill: var(--chalk-0);
+    stroke: var(--ink-800);
+    stroke-width: 1px;
+  }
+  .plan-gp-k--sold .plan-gp-pill {
+    fill: var(--sold-100);
+    stroke: var(--stone-600);
+  }
+  .plan-gp-lab,
+  .plan-gp-pill,
+  .plan-gp-names {
+    display: none;
+  }
+  @container plan-map (min-width: 600px) {
+    .plan-gp-k circle,
+    .plan-gp-pn {
+      display: none;
+    }
+    .plan-gp-lab,
+    .plan-gp-pill,
+    .plan-gp-names {
+      display: inline;
+    }
+  }
+
+  .plan-gp-a {
+    cursor: pointer;
+  }
+  .plan-gp-a:focus-visible {
+    outline: none;
+  }
+  .plan-gp-a:is(:hover, :focus-visible, .is-active) :is(.plan-gp-b, .plan-gp-u) {
+    fill: var(--pine-50);
+    stroke: var(--pine-700);
+    stroke-width: 2px;
+  }
+  .plan-gp-a:is(:hover, :focus-visible, .is-active) :is(.plan-gp-k circle, .plan-gp-pill) {
+    stroke: var(--pine-700);
+    stroke-width: 2px;
+  }
+  .plan-gp-a:is(:hover, :focus-visible, .is-active) text {
+    fill: var(--pine-700);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.plan-gp-b, .plan-gp-u, .plan-gp-k circle, .plan-gp-pill, .plan-gp-a text) {
+      transition:
+        fill var(--dur-2) var(--ease-out),
+        stroke var(--dur-2) var(--ease-out);
+    }
+  }
+  @media (forced-colors: active) {
+    :is(.plan-gp-b, .plan-gp-u, .plan-gp-sec, .plan-gp-k circle, .plan-gp-pill) {
+      stroke: CanvasText;
+    }
+    .plan-gp-a :is(.plan-gp-b, .plan-gp-u) {
+      stroke: LinkText;
+    }
+    .plan-gp-a:is(:hover, :focus-visible) :is(.plan-gp-b, .plan-gp-u) {
+      stroke: Highlight;
+      stroke-width: 3px;
+    }
+  }
+}

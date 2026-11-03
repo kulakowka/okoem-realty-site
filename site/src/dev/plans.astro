@@ -1,22 +1,68 @@
 ---
-// Витрина зоны plans (только astro dev, /dev/plans/): готовые планировки инлайн в боксах 328 × 224 (--plan-k 1) и
+// Витрина зоны plans (только astro dev, /dev/plans/): точные планировки инлайн в боксах 328 × 224 (--plan-k 1) и
 // 755 × 566 (0,45), переключатели «Мебель» и «Размеры», зеркальная, уровни ТХ, роза, экспликация с номерами,
-// миниатюры и PNG файлами, черновики scaffold остальных планировок (фаза 1).
-import '~/styles/plans/critical/plan.css';
+// миниатюры и PNG файлами; черновики scaffold — только у планировок без точной геометрии (D110; с фазы 1 их нет).
+// Этап 3 (#maps): генпланы 5 ЖК инлайн (T10) в боксах 328 и 1104, превью и файлы корпусов, схемы этажей и блока ТХ
+// в боксах панели лота 328 × 224 и 755 × 566, локации инлайн (T12) и файлами. ?s=maps · ?s=plans — одна часть.
+import Base from '~/layouts/Base.astro';
+import '~/styles/plans/critical/plan.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/plans/critical/genplan.css';
+import '~/styles/plans/critical/location.css';
 import '~/styles/plans/index.css';
 import '~/styles/plans/dev.css';
-import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Chip from '~/components/ui/Chip.astro';
 import PlanSvg from '~/components/plan/PlanSvg.astro';
+import FloorScheme from '~/components/floor/FloorScheme.astro';
+import GenplanSvg from '~/components/genplan/GenplanSvg.astro';
+import LocationScheme from '~/components/location/LocationScheme.astro';
+import { genplanAlt, genplanFileRefs, genplanSize } from '~/lib/plan/genplan';
+import { LOCATION_IDS, LOCATION_SIZE, locationAlt, locationPins, locationSvg } from '~/lib/plan/location';
+import { getCatalog } from '~/lib/catalog/load';
 import { LAYOUTS } from '~/data/catalog.config';
-import { planFile, planMarkers, planTitle, readyLayouts, roseAngle } from '~/lib/plan';
+import { planFile, planMarkers, planThumbSize, planTitle, readyLayouts, roseAngle } from '~/lib/plan';
 import { planAreas, checkPlan } from '~/lib/plan/check';
 import { planFileRefs } from '~/lib/plan/files-catalog';
 import { renderPlan } from '~/lib/plan/render';
 import { scaffold } from '~/lib/plan/scaffold';
 import { formatNumber } from '~/lib/format';
 
+const part = Astro.url.searchParams.get('s');
+const showMaps = part !== 'plans';
+const showPlans = part !== 'maps';
+const cat = getCatalog();
+const GP = ['tz', 'oy', 'sg', 'sl', 'vl'] as const;
+const gpFiles = genplanFileRefs().filter((r) => r.highlight);
+/** Схемы этажа: эталоны lot (D111) и статусы — бронь, ТХ (блок), сданный ЖК */
+const floors: { section: string; floor: number; highlight: string; note: string }[] = [
+  { section: 'tz-k4-s3', floor: 4, highlight: 'tz-k4-118', note: 'tz-k4-118 · T08 эталон' },
+  { section: 'sl-k1-s1', floor: 2, highlight: 'sl-k1-5', note: 'sl-k1-5 · бронь' },
+  { section: 'sl-k2-s2', floor: 2, highlight: 'sl-k2-19', note: 'sl-k2-19 · L27' },
+  ...['oy-k4-s1', 'sg-k9-s1', 'vl-k1-s1', 'tz-k1-s1'].map((section) => {
+    const lot = cat.lots.find((l) => l.kind === 'apartment' && l.sectionId === section && l.floor === 3)!;
+    return { section, floor: 3, highlight: lot.id, note: `${lot.id} · ${lot.status}` };
+  }),
+  {
+    section: 'tz-k4-s1',
+    floor: 9,
+    highlight: cat.lots.find((l) => l.kind === 'apartment' && l.sectionId === 'tz-k4-s1' && l.floor === 9)!.id,
+    note: 'верхний этаж tz-a',
+  },
+  {
+    section: 'sl-k1-s1',
+    floor: 6,
+    highlight: cat.lots.find((l) => l.kind === 'apartment' && l.sectionId === 'sl-k1-s1' && l.floor === 6)!.id,
+    note: 'L30TRB',
+  },
+  {
+    section: 'vl-k1-s1',
+    floor: 5,
+    highlight: cat.lots.find((l) => l.kind === 'apartment' && l.sectionId === 'vl-k1-s1' && l.floor === 5)!.id,
+    note: 'кровля L38TRBL',
+  },
+  { section: 'sg-t2', floor: 1, highlight: 'sg-t2-1', note: 'блок ТХ sg-t2 · «Участок»' },
+  { section: 'vl-t1', floor: 1, highlight: 'vl-t1-2', note: 'блок ТХ vl-t1 (presale)' },
+];
 const ready = readyLayouts();
 const refs = planFileRefs();
 const pct = (v: number, t: number | null) =>
@@ -44,10 +90,106 @@ const drafts = Object.keys(LAYOUTS)
   />
   <section slot="hero" class="section container">
     <h1>
-      <span class="main">Витрина plans</span> <span class="rest">L03 и 5 архетипов — геометрия, SVG на сборке, PNG</span>
+      <span class="main">Витрина plans</span>{' '}
+      <span class="rest">
+        {ready.length} точных геометрий из {Object.keys(LAYOUTS).length} — SVG на сборке, PNG
+      </span>
     </h1>
   </section>
-  <section class="section container plan-dev">
+  {showMaps && (
+    <section class="section container plan-dev" id="maps">
+      <h2>Генпланы · инлайн T10 (full) и файлы</h2>
+      {GP.map((zk) => (
+        <article class="plan-dev__item" id={`gp-${zk}`}>
+          <h3>{genplanAlt(zk)}</h3>
+          <div class="plan-dev__row">
+            <div class="plan-dev__mob plan-dev__map">
+              <GenplanSvg zhk={zk} variant="full" />
+            </div>
+            <div class="plan-dev__map plan-dev__map--4x3">
+              <GenplanSvg zhk={zk} variant="preview" />
+            </div>
+          </div>
+          <div class="plan-dev__wide plan-dev__map">
+            <GenplanSvg zhk={zk} variant="full" />
+          </div>
+          <div class="plan-dev__files">
+            {gpFiles
+              .filter((r) => r.zk === zk)
+              .map((r) => (
+                <figure class="plan-dev__map plan-dev__map--4x3">
+                  <img
+                    src={`/plans/${r.file}.svg`}
+                    width={genplanSize(zk).w}
+                    height={genplanSize(zk).h}
+                    loading="lazy"
+                    alt={genplanAlt(zk, r.highlight!)}
+                  />
+                  <figcaption>{r.file}</figcaption>
+                </figure>
+              ))}
+          </div>
+        </article>
+      ))}
+      <h2 id="fl">Схемы этажа и блока ТХ · вкладка «Этаж» / «Участок» лота</h2>
+      {floors.map((f, i) => (
+        <article class="plan-dev__item" id={`fl-${i}`}>
+          <h3>{f.note}</h3>
+          <div class="plan-dev__row">
+            <div class="plan-dev__mob">
+              <div class="plan-dev__panel">
+                <FloorScheme section={f.section} floor={f.floor} highlight={f.highlight} />
+              </div>
+            </div>
+            <div class="plan-dev__desk">
+              <div class="plan-dev__panel plan-dev__panel--4x3">
+                <FloorScheme section={f.section} floor={f.floor} highlight={f.highlight} />
+              </div>
+            </div>
+          </div>
+        </article>
+      ))}
+      <h2 id="loc">Локация · инлайн T12 (full) и файлы</h2>
+      {LOCATION_IDS.filter((id) => id !== 'portfolio').map((id) => (
+        <article class="plan-dev__item" id={`loc-${id}`}>
+          <h3>{locationAlt(id)}</h3>
+          <div class="plan-dev__row">
+            <div class="plan-dev__mob plan-dev__map plan-dev__map--4x3">
+              <Fragment set:html={locationSvg(id, { mode: 'inline' })} />
+            </div>
+            <div class="plan-dev__desk plan-dev__map plan-dev__map--4x3">
+              <Fragment set:html={locationSvg(id, { mode: 'inline' })} />
+            </div>
+            <div class="plan-dev__mob plan-dev__map plan-dev__map--4x3">
+              <LocationScheme zhk={id} variant="full" />
+            </div>
+          </div>
+          <div class="plan-dev__map plan-dev__map--21x9">
+            <Fragment set:html={locationSvg(id, { mode: 'inline' })} />
+          </div>
+        </article>
+      ))}
+      <article class="plan-dev__item" id="loc-portfolio">
+        <h3>{locationAlt('portfolio')}</h3>
+        <div class="plan-dev__row">
+          <div class="plan-dev__desk plan-dev__map plan-dev__map--4x3">
+            <LocationScheme zhk="portfolio" variant="portfolio" />
+          </div>
+          <ol>
+            {locationPins('portfolio')
+              .filter((p) => p.n)
+              .map((p) => (
+                <li>{p.name}</li>
+              ))}
+          </ol>
+        </div>
+        <p>
+          Файлы: {LOCATION_IDS.map((id) => `/plans/lokaciya-${id}.svg`).join(' · ')} · {LOCATION_SIZE.w} × {LOCATION_SIZE.h}
+        </p>
+      </article>
+    </section>
+  )}
+  <section class:list={['section container plan-dev', !showPlans && 'plan-dev--off']}>
     {items.map(({ id, file, l, a, errors, refs: own, mirrored }) => (
       <article class="plan-dev__item">
         <h2>
@@ -124,7 +266,13 @@ const drafts = Object.keys(LAYOUTS)
         <div class="plan-dev__row">
           {own.map((r) => (
             <a class="plan-dev__thumb" href={`/plans/${r.file}.png`}>
-              <img src={`/plans/${r.file}.svg`} alt={`Миниатюра ${r.file}`} loading="lazy" />
+              <img
+                src={`/plans/${r.file}.svg`}
+                alt={`Миниатюра ${r.file}`}
+                loading="lazy"
+                width={planThumbSize(id).w}
+                height={planThumbSize(id).h}
+              />
             </a>
           ))}
         </div>
@@ -138,17 +286,19 @@ const drafts = Object.keys(LAYOUTS)
       </article>
     ))}
   </section>
-  <section class="section container">
-    <h2>Черновики scaffold (фаза 1)</h2>
-    <div class="plan-dev__drafts">
-      {drafts.map((d) => (
-        <figure>
-          <Fragment set:html={d.svg} />
-          <figcaption>
-            {d.id} · {LAYOUTS[d.id]!.kLayout} · {d.issues ? `замечаний: ${d.issues}` : '✓'}
-          </figcaption>
-        </figure>
-      ))}
-    </div>
-  </section>
+  {drafts.length > 0 && (
+    <section class="section container">
+      <h2>Черновики scaffold: {drafts.length} (фаза 1)</h2>
+      <div class="plan-dev__drafts">
+        {drafts.map((d) => (
+          <figure>
+            <Fragment set:html={d.svg} />
+            <figcaption>
+              {d.id} · {LAYOUTS[d.id]!.kLayout} · {d.issues ? `замечаний: ${d.issues}` : '✓'}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  )}
 </Base>

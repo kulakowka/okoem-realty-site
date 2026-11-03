@@ -1,10 +1,27 @@
 ---
-// TODO(plans): заглушка <LocationScheme> (§7.3 Г, 30 §30.14.3, D64): инлайн — только T12 (variant full),
-// ниже 1Э — файл /plans/lokaciya-{zhk|portfolio}.svg через <img> + HTML-список POI.
+// <LocationScheme> (§7.3 Г, 30 §30.14.3, D64, D77): схема из src/data/location/{zhk|portfolio}.json (lib/plan/location.ts).
+// Инлайн — только T12 (`full` на странице /zhk/{zhk}/lokaciya/): пины POI с иконками «Место», ≥ 600 px — подписи;
+// CSS — styles/plans/critical/location.css (импортирует страница). Прочие места (T01/T02 `portfolio`, T03 B06 `full`,
+// /kontakty/) — файл /plans/lokaciya-{zhk|portfolio}.svg: <img loading="lazy" width height alt> + HTML-список у страницы.
+// Номера пинов портфеля для списка — locationPins('portfolio') в lib/plan/location.
 import type { LocationSchemeProps } from '~/types/contracts';
+import { match } from '~/lib/routes';
+import { LOCATION_SIZE, locationAlt, locationSvg } from '~/lib/plan/location';
 
 type Props = LocationSchemeProps;
-const { zhk } = Astro.props;
+const { zhk, variant } = Astro.props;
+const inline = variant === 'full' && zhk !== 'portfolio' && match(Astro.url.pathname)?.route.t === 'T12';
 ---
 
-<p class="location">Схема локации ({zhk}) появится вместе с зоной plans.</p>
+{inline ? (
+  <Fragment set:html={locationSvg(zhk, { mode: 'inline' })} />
+) : (
+  <img
+    src={`/plans/lokaciya-${zhk}.svg`}
+    width={LOCATION_SIZE.w}
+    height={LOCATION_SIZE.h}
+    loading="lazy"
+    decoding="async"
+    alt={locationAlt(zhk)}
+  />
+)}

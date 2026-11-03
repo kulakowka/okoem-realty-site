@@ -7,6 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
+import { FIXTURES, isFixture } from '../../e2e/fixture-data.ts';
 import { loadTemplates, selectTemplates } from './templates.mjs';
 
 const require = createRequire(import.meta.url);
@@ -55,6 +56,15 @@ try {
     });
     for (const it of items) {
       const page = await ctx.newPage();
+      // fixture эталона (T29 — cmp-2, fav-2): localStorage до первой загрузки (e2e/fixture-data.ts); прочие — с пустым
+      // хранилищем (контекст общий на ширину — фикстура не должна протечь в следующие эталоны)
+      await page.addInitScript(
+        (local) => {
+          localStorage.clear();
+          for (const [k, v] of Object.entries(local)) localStorage.setItem(k, JSON.stringify(v));
+        },
+        it.fixture && isFixture(it.fixture) ? FIXTURES[it.fixture].local : {},
+      );
       const res = await page.goto(base + it.url, { waitUntil: 'load' });
       const status = res?.status() ?? 0;
       if (status >= 400 && it.url !== '/404.html') {

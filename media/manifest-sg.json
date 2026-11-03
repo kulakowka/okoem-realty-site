@@ -1,0 +1,1366 @@
+{
+ "_meta": {
+  "group": "sg",
+  "zone": "media",
+  "phase": "M3 (90 §90.13), tier A «Сосновая гряда»",
+  "date": "2026-11-03",
+  "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+  "balance_baseline_D49": 441.11,
+  "balance_at_group_start": 427.36,
+  "balance_at_end": 316.36,
+  "spent_since_baseline_all_groups_at_end": 124.75,
+  "spent_group": 22,
+  "budget_group": {
+   "plan": 14,
+   "pool_40pct": 5.6,
+   "limit": 19.6,
+   "overrun": 0.4,
+   "note": "перерасход 0,4 кр. — ретрай sg-VIEW-forest-high (горизонт 0,13 вне 0,30–0,36); ретрай sg-VIEW-forest-low не делался; redo 1 (qa/tier-a.md): +2 кр. — ретрай sg-VIEW-forest-low, итого по группе 22,0"
+  },
+  "stop_rule": "перед каждым пакетом balance: потрачено с 441,11 < 250 — во всех 7 пакетах (13,75 → 116,75)",
+  "prices": "nano_banana_pro 2k — get_cost 2 кр. (08:42Z), как §90.4",
+  "use_unlim": false,
+  "committed": false,
+  "raw_dir": "media/raw/ (вне git)",
+  "prompts_dir_note": "отправленные промпты — шот-лист + дописки (см. deviations); генератор media-shotlist.gen.py не правился",
+  "redo_1": {
+   "date": "2026-11-03",
+   "source": "qa/tier-a.md — sg-VIEW-forest-low: regenerate (кадр tier A отсутствует)",
+   "balance_before": 304.36,
+   "balance_after": 288.36,
+   "spent_redo": 2,
+   "spent_redo_source": "get_cost 2 кр.; transactions: −2 Nano Banana Pro 09:57:02Z = job 2d8ac47d. Остальные −14 между замерами — параллельные группы",
+   "spent_since_baseline_all_groups_after": 152.75,
+   "stop_rule": "перед пакетом balance 304,36: 441,11 − 304,36 = 136,75 < 270 — продолжили; после — 152,75 < 270",
+   "attempts": "1 из 2 (вторая не понадобилась)",
+   "use_unlim": false,
+   "manifest_backup": "media/raw/candidates/manifest-sg.pre-redo-1.json"
+  },
+  "tier_bc": {
+   "date": "2026-11-03",
+   "phase": "M5 (tier B) + M6 (tier C), 90 §90.13 — sg-VIEW-yard-high, sg-VIEW-yard-low (B), sg-INT2 (C)",
+   "consent": "D106: траты B и C в пределах потолка факта 290 согласованы; use_unlim не использовался",
+   "price_check": "get_cost nano_banana_pro 2k 16:9 + реф = 2 кр. (10:40Z), как §90.4; jobs_wait называет модель nano_banana_2 — внутреннее имя (см. manifest-G.json)",
+   "balance_at_start": 284.36,
+   "spent_since_baseline_at_start": 156.75,
+   "packages": [
+    {
+     "n": 1,
+     "what": "sg-VIEW-yard-high (a) + sg-INT2 (a)",
+     "balance_before": 274.36,
+     "spent_since_baseline_before": 166.75,
+     "rule": "< 270 — продолжаем; C: 166,75 < 230 — разрешён"
+    },
+    {
+     "n": 2,
+     "what": "sg-VIEW-yard-high retry 1",
+     "balance_before": 232.36,
+     "spent_since_baseline_before": 208.75,
+     "rule": "< 270"
+    },
+    {
+     "n": 3,
+     "what": "sg-VIEW-yard-high retry 2",
+     "balance_before": 230.36,
+     "spent_since_baseline_before": 210.75,
+     "rule": "< 270"
+    },
+    {
+     "n": 4,
+     "what": "sg-VIEW-yard-low (a): 3 отказа 429 без задания и без списания, 4-я подача принята",
+     "balance_before": [
+      218.36,
+      208.36,
+      194.36
+     ],
+     "spent_since_baseline_before": [
+      222.75,
+      232.75,
+      246.75
+     ],
+     "rule": "< 270 при каждой проверке"
+    }
+   ],
+   "balance_at_end": 180.36,
+   "spent_since_baseline_all_groups_at_end": 260.75,
+   "spent_group_bc": 10,
+   "spent_group_bc_source": "5 заданий × 2 кр. (get_cost); transactions: −2 в 10:45:46Z (6a7b3155), 10:48:15Z (bd3b1871), 10:56:38Z (86944add); 87d38e04 и 69aecdc8 — 10:40:47–48Z. Прочее списание между замерами — параллельные группы",
+   "cut_rule": "порог 270 (урезание по §90.12) и стоп 285 не достигнуты: максимум перед пакетом 246,75, в конце 260,75",
+   "result": "B: 2 из 2 приняты (yard-high — со 2-го ретрая, yard-low — с 1-й попытки); C: 1 из 1 принят",
+   "prompts": "prompts/sg/{id}.r{n}.prompt.txt — отправленные тексты (prompt + \\n\\n + negative)",
+   "manifest_backup": "media/raw/candidates/manifest-sg.pre-tier-bc.json",
+   "committed": false
+  }
+ },
+ "uploads": [
+  {
+   "media_id": "3e4b0bcb-3092-44e0-81ac-c3b9c78e506a",
+   "file": "media/raw/sg-EXT.png",
+   "role": "финальный sg-EXT — реф 1 производных"
+  },
+  {
+   "media_id": "8bd0e4d5-d318-4fcb-ace1-c57f6647c90d",
+   "file": "media/raw/sg-BOARD.png",
+   "role": "борд sg — реф 2 производных"
+  },
+  {
+   "media_id": "d568808b-18b7-4008-b76d-01dec18a4e73",
+   "file": "media/raw/sg-AER.png",
+   "role": "финальный sg-AER — реф плиты high"
+  },
+  {
+   "media_id": "ccd5d1f4-b1c6-4b2c-b1e6-7e4287ded80f",
+   "file": "media/raw/vl-INT1.png",
+   "role": "финальный vl-INT1 (approved в manifest-vl.json, media_id там не было) — реф 1 sg-INT1"
+  },
+  {
+   "media_id": "aa27c369-eaf1-4b6b-9b7b-4ff3f252c9a8",
+   "file": "media/raw/sg-VIEW-forest-high.png",
+   "role": "финальный high — реф правки low"
+  },
+  {
+   "media_id": "41d3e2db-15de-4fe1-a204-ea3bb7cef77d",
+   "file": "media/raw/sg-VIEW-yard-high.png",
+   "role": "финальный sg-VIEW-yard-high (кроп + грейд) — реф правки sg-VIEW-yard-low"
+  }
+ ],
+ "jobs": [
+  {
+   "job_id": "c5e90a05-71f8-4965-bf80-0cf1b5fffb9f",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:43:03Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084303_c5e90a05-71f8-4965-bf80-0cf1b5fffb9f.png",
+   "id": "sg-EXT",
+   "attempt": "first (промпт шот-листа)",
+   "refs": [
+    "media:23c8eb66-7115-40c5-84e6-9d545202596c (vl-EXT)"
+   ],
+   "file": "media/raw/candidates/sg-EXT-a.png",
+   "status": "rejected",
+   "reason": "паспорт 4/4/4 (нужно 4, 4, 5); зоны: верх 22 % L* p5 25,8 (кроны сосен), нижний левый RMS 15,7 (тропа, стволы); свет — контровой слева, не из-за правого плеча"
+  },
+  {
+   "job_id": "c3343218-265c-4b7f-b1a4-1765c32a886d",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:45:38Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084538_c3343218-265c-4b7f-b1a4-1765c32a886d.png",
+   "id": "sg-EXT",
+   "attempt": "retry 1 (уточнены зоны, этажность, солнце)",
+   "refs": [
+    "media:23c8eb66-7115-40c5-84e6-9d545202596c (vl-EXT)"
+   ],
+   "file": "media/raw/candidates/sg-EXT-r1.png",
+   "status": "rejected",
+   "reason": "паспорт ≈ 6/5/5 эт. с надстройками; зоны: верх 22 % L* p5 19,5 (кроны в верхнем левом углу и по центру), нижний левый RMS 17,4 (крупный ствол)"
+  },
+  {
+   "job_id": "674cd69b-a4f7-462e-bbed-21f1f10c46ef",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:48:12Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084812_674cd69b-a4f7-462e-bbed-21f1f10c46ef.png",
+   "id": "sg-EXT",
+   "attempt": "retry 2 (поляна, без деревьев на переднем плане, тропа справа)",
+   "refs": [
+    "media:23c8eb66-7115-40c5-84e6-9d545202596c (vl-EXT)"
+   ],
+   "file": "media/raw/sg-EXT.orig.png",
+   "status": "selected-base",
+   "reason": "лучшая композиция и свет; 4/4/4 эт. (одному дому +1 этаж ретушью), верх 22 % L* p5 39,9 (крона берёзы и ветвь сосны в правом верхнем углу), нижний левый RMS 15,2 → локальная ретушь 0 кр."
+  },
+  {
+   "job_id": "91f6c750-c3e0-47e7-b62d-151a623e7217",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:05:54Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_090554_91f6c750-c3e0-47e7-b62d-151a623e7217.png",
+   "id": "sg-AER",
+   "attempt": "first",
+   "refs": [
+    "media:3e4b0bcb-3092-44e0-81ac-c3b9c78e506a (sg-EXT)",
+    "media:8bd0e4d5-d318-4fcb-ace1-c57f6647c90d (sg-BOARD)"
+   ],
+   "file": "media/raw/sg-AER.orig.png",
+   "status": "approved",
+   "reason": "дома 5/5/4 эт., ряды ТХ 3 эт., без машин и дорог; отражён по горизонтали (солнце за правым плечом при номинальных 320°)"
+  },
+  {
+   "job_id": "d69990bd-691d-4f59-b043-1f28c71eedec",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:05:53Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_090553_d69990bd-691d-4f59-b043-1f28c71eedec.png",
+   "id": "sg-YARD",
+   "attempt": "first",
+   "refs": [
+    "media:3e4b0bcb-3092-44e0-81ac-c3b9c78e506a (sg-EXT)",
+    "media:8bd0e4d5-d318-4fcb-ace1-c57f6647c90d (sg-BOARD)"
+   ],
+   "file": "media/raw/sg-YARD.orig.png",
+   "status": "approved",
+   "reason": "дома по 4 эт., две фигуры со спины 4,9 % высоты; без ретуши"
+  },
+  {
+   "job_id": "9b7928a2-491b-46c6-9dbd-863451a6ca1f",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:05:54Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_090554_9b7928a2-491b-46c6-9dbd-863451a6ca1f.png",
+   "id": "sg-TH",
+   "attempt": "first",
+   "refs": [
+    "media:3e4b0bcb-3092-44e0-81ac-c3b9c78e506a (sg-EXT)",
+    "media:8bd0e4d5-d318-4fcb-ace1-c57f6647c90d (sg-BOARD)"
+   ],
+   "file": "media/raw/sg-TH.orig.png",
+   "status": "approved",
+   "reason": "3 эт., ступенчатый ряд из 7 объёмов → последний (1,3 % кадра) убран клоном леса = 6 ТХ; отражён по горизонтали"
+  },
+  {
+   "job_id": "9c2f76bd-f4c0-4769-9695-adde9279aeaa",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:16:19Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_091619_9c2f76bd-f4c0-4769-9695-adde9279aeaa.png",
+   "id": "sg-INT1",
+   "attempt": "first",
+   "refs": [
+    "media:ccd5d1f4-b1c6-4b2c-b1e6-7e4287ded80f (vl-INT1 финальный, загружен группой sg)",
+    "media:8bd0e4d5-d318-4fcb-ace1-c57f6647c90d (sg-BOARD)"
+   ],
+   "file": "media/raw/sg-INT1.orig.png",
+   "status": "approved",
+   "reason": "без ретуши; бронзовые рамы, сосны за окном, льняные шторы по краям окна (не ламели vl), текста и дисплеев нет"
+  },
+  {
+   "job_id": "f3aab45c-5931-41b1-9bfd-3bf00898fd3b",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:16:19Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_091619_f3aab45c-5931-41b1-9bfd-3bf00898fd3b.png",
+   "id": "sg-VIEW-forest-high",
+   "attempt": "first",
+   "refs": [
+    "media:d568808b-18b7-4008-b76d-01dec18a4e73 (sg-AER)"
+   ],
+   "file": "media/raw/candidates/sg-VIEW-forest-high-a.png",
+   "status": "rejected",
+   "reason": "п. 11: дальняя гряда на 0,11–0,15 высоты (камера смотрит круто вниз), горизонт не в 0,30–0,36; кроны крупных сосен касаются верхнего края — сдвиг кадра невозможен"
+  },
+  {
+   "job_id": "27751c9b-a919-4ef3-95e9-60efc2fb91c8",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:19:29Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_091929_27751c9b-a919-4ef3-95e9-60efc2fb91c8.png",
+   "id": "sg-VIEW-forest-high",
+   "attempt": "retry 1 (композиция: горизонт на 1/3, верхняя треть без ближних крон)",
+   "refs": [
+    "media:d568808b-18b7-4008-b76d-01dec18a4e73 (sg-AER)"
+   ],
+   "file": "media/raw/sg-VIEW-forest-high.orig.png",
+   "status": "selected-base",
+   "reason": "дальняя линия леса на 0,15, верхние 11 % — чистое небо → подъём объектива (rise) на 272 px с достройкой неба: горизонт 0,34"
+  },
+  {
+   "job_id": "77b458d4-2a79-49c6-9649-7c654d06a3ad",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:25:22Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_092522_77b458d4-2a79-49c6-9649-7c654d06a3ad.png",
+   "id": "sg-VIEW-forest-low",
+   "attempt": "first (правка от high)",
+   "refs": [
+    "media:aa27c369-eaf1-4b6b-9b7b-4ff3f252c9a8 (sg-VIEW-forest-high финальный)"
+   ],
+   "file": "media/raw/candidates/sg-VIEW-forest-low-a.png",
+   "status": "rejected",
+   "reason": "п. 11: камера на уровне земли (≈ 1,6 м), смотрит вверх — горизонт ≈ 0,78 (схождение тропы), не 0,30–0,36; сдвигом не исправить. Ретрай не делался: бюджет группы исчерпан (20,0 из 19,6)"
+  },
+  {
+   "job_id": "2d8ac47d-f0a1-4cbf-998a-adbeef4a4d84",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:57:02Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_095702_2d8ac47d-f0a1-4cbf-998a-adbeef4a4d84.png",
+   "id": "sg-VIEW-forest-low",
+   "attempt": "retry 1 (правка от финального high; промпт — retry_prompt_suggestion как есть + STYLE шот-листа; negative шот-листа через \\n\\n)",
+   "refs": [
+    "media:aa27c369-eaf1-4b6b-9b7b-4ff3f252c9a8 (sg-VIEW-forest-high финальный)"
+   ],
+   "params": {
+    "aspect_ratio": "16:9",
+    "resolution": "2k",
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+    "use_unlim": false
+   },
+   "prompt_sent": "Same landscape, colours, haze and morning light as the reference photograph, but seen from a lower window: eye height 5.1 m (2nd floor), looking east-south-east (bearing 110°), 35mm, camera pitched 5.5 degrees DOWN, never up. The true horizon lies exactly one third from the top of the frame, at the same height as the far tree line in the reference; the nearest Scots pine trunks stand about 40 m away and rise through the upper third; the lower two thirds show the moss and blueberry floor seen slightly from above and the timber-edged trail receding towards the horizon line. Nothing of the building, window or railing in view; no buildings; perfectly vertical trunks. Editorial architectural photography for a premium residential developer, one photographer, full-frame camera, tilt-shift lens: perfectly vertical lines, natural perspective. True material texture, believable scale, physically correct soft shadows, natural dynamic range. Moscow region context: Scots pines, birches, meadows. Warm-neutral white balance, saturation about ten percent lower, slightly lifted blacks, gentle S-curve, subtle film grain, photorealistic.\n\nNo text, letters, numbers or logos anywhere. No people. No recognisable real landmarks. No window frame, railing or glass in view. No tilted horizon. No CGI or 3D-render look.",
+   "file": "media/raw/candidates/sg-VIEW-forest-low-r1.png",
+   "status": "selected-base",
+   "reason": "камера приподнята и смотрит чуть вниз: пол бора (мох, черника) в нижней половине, стволы вертикальны и уходят за верх, контровое солнце слева-спереди, тени к камере и вправо; зданий, рам, перил, людей, текста нет. Горизонт (скрыт стволами) ≈ 0,43 → кроп «fall» до 0,34"
+  },
+  {
+   "job_id": "87d38e04-7713-4959-afcf-9290d0e6326e",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:40:47Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104047_87d38e04-7713-4959-afcf-9290d0e6326e.png",
+   "id": "sg-VIEW-yard-high",
+   "tier": "B",
+   "attempt": "first (промпт шот-листа + композиция: соседний дом 4 эт. через двор, кровля над уровнем глаз, окна отражают небо)",
+   "refs": [
+    "media:d568808b-18b7-4008-b76d-01dec18a4e73 (sg-AER финальный)"
+   ],
+   "params": {
+    "resolution": "2k",
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+    "use_unlim": false,
+    "aspect_ratio": "16:9"
+   },
+   "prompt_file": "prompts/sg/sg-VIEW-yard-high.r0.prompt.txt",
+   "file": "media/raw/candidates/sg-VIEW-yard-high-a.png",
+   "status": "rejected",
+   "reason": "п. 11 и паспорт точки: глаз ≈ 3–5 м, а не 12 м (основания ближних стволов в 0,78–0,80 высоты при Ø ≈ 0,35 м → h ≈ 3–5 м), горизонт ≈ 0,5; фасад — плоская стена с рядом окон без лоджий (не как sg-AER/sg-YARD), над кровлей — ещё объём (читается как лишний этаж); фасад не в солнце при солнце за правым плечом. Кропом не исправить"
+  },
+  {
+   "job_id": "69aecdc8-dd1b-42e8-9478-c1beea972c52",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:40:48Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104048_69aecdc8-dd1b-42e8-9478-c1beea972c52.png",
+   "id": "sg-INT2",
+   "tier": "C",
+   "attempt": "first (промпт шот-листа + рамы как в INT1, льняные шторы, пустые стены, тумба с керамической лампой, за окном только сосны)",
+   "refs": [
+    "job:9c2f76bd-f4c0-4769-9695-adde9279aeaa (sg-INT1, неизменённый результат)",
+    "media:8bd0e4d5-d318-4fcb-ace1-c57f6647c90d (sg-BOARD)"
+   ],
+   "params": {
+    "resolution": "2k",
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+    "use_unlim": false,
+    "aspect_ratio": "3:2"
+   },
+   "prompt_file": "prompts/sg/sg-INT2.r0.prompt.txt",
+   "file": "media/raw/sg-INT2.orig.png",
+   "status": "approved",
+   "reason": "без ретуши; дубовая кровать, льняное бельё, шерстяной ковёр, остекление в пол в тёмной бронзе, сосны за окном; текста, книг, экранов нет"
+  },
+  {
+   "job_id": "6a7b3155-27b9-4f63-8d9d-6b9d0bfb48d8",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:45:46Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104546_6a7b3155-27b9-4f63-8d9d-6b9d0bfb48d8.png",
+   "id": "sg-VIEW-yard-high",
+   "tier": "B",
+   "attempt": "retry 1 (камера на 12 м смотрит вниз во двор, ближайшая земля ≈ 30 м, верхний ряд окон соседа на уровне глаз)",
+   "refs": [
+    "media:d568808b-18b7-4008-b76d-01dec18a4e73 (sg-AER финальный)"
+   ],
+   "params": {
+    "resolution": "2k",
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+    "use_unlim": false,
+    "aspect_ratio": "16:9"
+   },
+   "prompt_file": "prompts/sg/sg-VIEW-yard-high.r1.prompt.txt",
+   "file": "media/raw/candidates/sg-VIEW-yard-high-r1.png",
+   "status": "rejected",
+   "reason": "паспорт: соседние дома по 3 эт. (нужно 4–5); горизонт по точке схода фасада ≈ 0,50 (через средний этаж трёхэтажного дома → глаз ≈ 5 м); у левого края — полоса кирпича своего дома (откос окна). Кроп «fall» до 0,34 срезает кровли"
+  },
+  {
+   "job_id": "bd3b1871-6ca8-49db-ae6d-13e95430d450",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:48:15Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104815_bd3b1871-6ca8-49db-ae6d-13e95430d450.png",
+   "id": "sg-VIEW-yard-high",
+   "tier": "B",
+   "attempt": "retry 2 (геометрия: верхний ряд окон соседа — на линии горизонта, ровно 4 эт., кровля чуть выше; без ближних стволов и стены своего дома)",
+   "refs": [
+    "media:d568808b-18b7-4008-b76d-01dec18a4e73 (sg-AER финальный)"
+   ],
+   "params": {
+    "resolution": "2k",
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+    "use_unlim": false,
+    "aspect_ratio": "16:9"
+   },
+   "prompt_file": "prompts/sg/sg-VIEW-yard-high.r2.prompt.txt",
+   "file": "media/raw/sg-VIEW-yard-high.orig.png",
+   "status": "selected-base",
+   "reason": "дома 4 / 5 / 5 эт., клинкер, тёмные рамы, лоджии, зелёные кромки кровель, габионы и тропы как в sg-AER; глаз ≈ 12–12,7 м (горизонт по головам окон 4-го эт.), но горизонт 0,46 (камера без наклона −5,5°) → кроп «fall»"
+  },
+  {
+   "job_id": null,
+   "model": "nano_banana_pro",
+   "credits": 0,
+   "at": "2026-11-03T10:54:40Z",
+   "id": "sg-VIEW-yard-low",
+   "attempt": "first — подача 1",
+   "status": "submission_failed",
+   "reason": "429 rate_limit_reached: Submitted 0/1, задания нет, списания нет (transactions); параллельные группы подали 5 заданий в 10:54:29–32Z"
+  },
+  {
+   "job_id": null,
+   "model": "nano_banana_pro",
+   "credits": 0,
+   "at": "2026-11-03T10:55:00Z",
+   "id": "sg-VIEW-yard-low",
+   "attempt": "first — подача 2",
+   "status": "submission_failed",
+   "reason": "429 rate_limit_reached, задания нет, списания нет"
+  },
+  {
+   "job_id": null,
+   "model": "nano_banana_pro",
+   "credits": 0,
+   "at": "2026-11-03T10:55:30Z",
+   "id": "sg-VIEW-yard-low",
+   "attempt": "first — подача 3",
+   "status": "submission_failed",
+   "reason": "429 rate_limit_reached, задания нет, списания нет; далее пауза 45 с"
+  },
+  {
+   "job_id": "86944add-13ef-43ca-824f-7bcd7db582e7",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:56:38Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105638_86944add-13ef-43ca-824f-7bcd7db582e7.png",
+   "id": "sg-VIEW-yard-low",
+   "tier": "B",
+   "attempt": "first (правка от финального high: тот же взгляд ниже на 7 м, линия глаз через окна 2-го эт., пол двора под малым углом)",
+   "refs": [
+    "media:41d3e2db-15de-4fe1-a204-ea3bb7cef77d (sg-VIEW-yard-high финальный)"
+   ],
+   "params": {
+    "resolution": "2k",
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+    "use_unlim": false,
+    "aspect_ratio": "16:9"
+   },
+   "prompt_file": "prompts/sg/sg-VIEW-yard-low.r0.prompt.txt",
+   "file": "media/raw/sg-VIEW-yard-low.orig.png",
+   "status": "selected-base",
+   "reason": "дома 4 / 5 / 5 эт. + ближний справа (верх за кадром), габион, тропа с бортом, мох и черника; горизонт 0,54 (камера без наклона) → кроп «fall» до 0,34; глаз ≈ 2,5–3,5 м (ниже номинала 5,1 м — замечание)"
+  }
+ ],
+ "frames": [
+  {
+   "id": "sg-EXT",
+   "job_id": "674cd69b-a4f7-462e-bbed-21f1f10c46ef",
+   "media_id": "3e4b0bcb-3092-44e0-81ac-c3b9c78e506a",
+   "file": "media/raw/sg-EXT.png",
+   "orig": "media/raw/sg-EXT.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "f2adbd710de6a728028024db4dd888b2366e5fd6bf4d130dc1abafe141d3c4dc",
+   "focus": [
+    0.62,
+    0.52
+   ],
+   "horizonY": 0.68,
+   "retries": 2,
+   "camera_fact": {
+    "az": "номинально 320 (не проверяемо по кадру)",
+    "h": 1.6,
+    "lens": 24,
+    "note": "съёмка с края поляны; 3 дома по диагонали, ближний справа"
+   },
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/storey-persp.cjs + storey-persp.sg-EXT.json",
+     "credits": 0,
+     "what": "средний дом 4 → 5 эт.: копия верхнего этажа по перспективе двух граней (угол x 1048, VP x −620 / 3710, горизонт y 1060, шаг этажа 91 px у угла), парапет поднят, шов растушёван 6 px; листва сосны перед домом сохранена поверх (маска по L* и зелёности)",
+     "file": "media/raw/work/sg-EXT.storey.png",
+     "area_pct": 2.0
+    },
+    {
+     "step": 2,
+     "tool": "tools/sky-fill.cjs + sky-fill.sg-EXT.json",
+     "credits": 0,
+     "what": "верх 22 %: убрана ветвь сосны и верх кроны берёзы у правого края (2160–2658 px), небо — 2D-полином по пикселям неба + шум σ 0,9; кромка кроны — уровень плотности листвы (без резких дуг); ствол сосны 2659+ не тронут",
+     "file": "media/raw/work/sg-EXT.sky.png",
+     "area_pct": 3.9
+    },
+    {
+     "step": 3,
+     "tool": "tools/calm-ll.cjs + calm-ll.sg-EXT.json",
+     "credits": 0,
+     "what": "нижний левый сектор: градиентный подъём теней по низу кадра (до +0,7 EV к краю, света защищены) и лёгкая дымка (α 0,14) на дальнем лесу слева",
+     "file": "media/raw/work/sg-EXT.retouched.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "tools.mjs grade --style --temp 0.06 --sat -0.08 --lift 0.015 --s 0.04 --grain 0 (как vl-EXT)",
+     "tools.mjs grade --to vl-EXT ×2 (гамма упирается в 0,85), смесь проходов 40/60"
+    ],
+    "note": "без зерна (как vl-EXT); светлый high-key, как цель"
+   },
+   "qa": {
+    "checks": {
+     "1_passport_check": {
+      "pass": true,
+      "note": "3 дома: 4 эт. (дальний слева), 5 эт. (средний, после ретуши), 4 эт. (ближний справа); клинкер, тёмная бронза рам, плоские кровли с зелёной кромкой, бор, терренкур с деревянным бортом, территория без машин"
+     },
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.04,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 1:1 по фасадам, кровлям, тропе, краям",
+      "found": 0,
+      "pass": true
+     },
+     "4_rails_windows_reflections": {
+      "pass": true,
+      "note": "ограждения лоджий и французских балконов целы; в стекле — кроны, «второго дома» нет"
+     },
+     "5_shadows": {
+      "pass": true,
+      "method": "визуально (tools.mjs shadow не реализован)",
+      "note": "низкое тёплое солнце справа-сзади: правая грань ближнего дома освещена, тени стволов на фасаде; согласовано с «behind the camera's right shoulder»"
+     },
+     "6_zones": {
+      "tool": "tools.mjs zones",
+      "top22_Lp5": 92.68,
+      "lowerLeft_Lrms": 9.89,
+      "pass": true,
+      "note": "до ретуши: 39,92 / 15,23; дома занимают 15–89 % ширины (дальний — в дымке левее 40 %, как у vl-EXT)"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": 2.07,
+      "da": 0.31,
+      "dLp50": -1.95,
+      "pass": true
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 21.9,
+      "avif_q45_1920w_KB": 136.5,
+      "visible_steps": false,
+      "pass": true,
+      "note": "проверено и на синтезированном небе справа"
+     },
+     "13_budget_preview": {
+      "hero_768w_le_42": true,
+      "hero_1920w_le_150": true,
+      "note": "окончательно — budget.mjs после import-media"
+     },
+     "14_photocontrast": "не запускался (qa, после импорта)"
+    },
+    "verdict": "approved",
+    "notes": "Якорь sg. Ретушь > 3 % площади (этаж 2 %, небо 3,9 %) сделана локально 0 кр.: ретраи исчерпаны (2/2), inpaint не по бюджету группы. Отклонённые кандидаты — media/raw/candidates/sg-EXT-{a,r1,r2}.png (r2 = orig)."
+   }
+  },
+  {
+   "id": "sg-BOARD",
+   "job_id": null,
+   "media_id": "8bd0e4d5-d318-4fcb-ace1-c57f6647c90d",
+   "file": "media/raw/sg-BOARD.png",
+   "w": 1024,
+   "h": 1024,
+   "sha256": "9883c52f1b200411ca708fb647a1b645b1f91479e9d090d1003dfe4a103baf31",
+   "coords": "media/boards/sg-BOARD.json",
+   "credits": 0,
+   "retries": 0,
+   "patches": [
+    "клинкер, освещённая грань ближнего дома (2150,600,256)",
+    "тёмно-бронзовая рама с остеклением и ограждением (1850,620,200)",
+    "кора сосны и берёзы (2590,820,160)",
+    "мох и черника (200,1250,256)"
+   ],
+   "qa": {
+    "checks": {
+     "source": "финальный sg-EXT (после ретуши и грейда)",
+     "pseudotext": 0
+    },
+    "verdict": "approved",
+    "notes": "4 патча 512² по шот-листу: клинкер, рама, кора, мох/черника"
+   }
+  },
+  {
+   "id": "sg-AER",
+   "job_id": "91f6c750-c3e0-47e7-b62d-151a623e7217",
+   "media_id": "d568808b-18b7-4008-b76d-01dec18a4e73",
+   "file": "media/raw/sg-AER.png",
+   "orig": "media/raw/sg-AER.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "9eb1ba59a54e2d7e93ed90916ab0b5099ab7d543ed4a493e61ebf6184239715d",
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "retouch": [
+    {
+     "tool": "sharp flop",
+     "credits": 0,
+     "what": "отражение по горизонтали: освещённые грани домов справа = солнце за правым плечом при номинальной камере 320° (как у sg-EXT)"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "grade --style --temp 0 --sat -0.08 --lift 0.015 --s 0.04",
+     "tools/tone-lift.cjs --to vl-EXT --offset -1.5 (k 2,20)",
+     "tools.mjs grade --to vl-EXT"
+    ]
+   },
+   "qa": {
+    "checks": {
+     "1_passport_check": {
+      "pass": true,
+      "note": "на переднем плане 3 клубных дома 5/5/4 эт., в глубине ещё 4 дома и ряды ТХ по 3 эт.; плоские озеленённые кровли, клинкер; дорожки, без дорог, машин и парковок"
+     },
+     "2_verticals": "n/a (AER), факт 0,73°",
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "на кровлях — вентиляционные блоки без надписей"
+     },
+     "4_rails_windows": {
+      "pass": true
+     },
+     "5_shadows": {
+      "pass": true,
+      "method": "визуально",
+      "note": "после отражения: свет справа-сзади, длинные тени влево"
+     },
+     "7_grade": {
+      "db": 2.84,
+      "da": -0.01,
+      "dLp50": -0.49,
+      "pass": true
+     }
+    },
+    "verdict": "approved",
+    "notes": "Реф плит вида high (media d568808b)."
+   }
+  },
+  {
+   "id": "sg-YARD",
+   "job_id": "d69990bd-691d-4f59-b043-1f28c71eedec",
+   "media_id": null,
+   "file": "media/raw/sg-YARD.png",
+   "orig": "media/raw/sg-YARD.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "6783898b9c03394d2aadeb560379299e9664dbd00902534a5a7a1ac419bf3e2e",
+   "focus": [
+    0.5,
+    0.55
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "grade": {
+    "steps": [
+     "grade --style --temp -0.05 --sat -0.08 --lift 0.015 --s 0.04",
+     "tools/tone-lift.cjs --to vl-EXT --offset -1.5 (k 3,01)",
+     "tools.mjs grade --to vl-EXT"
+    ]
+   },
+   "qa": {
+    "checks": {
+     "1_passport_check": {
+      "pass": true,
+      "note": "клинкерные дома по 4 эт., кровли с зелёной кромкой; тропа-настил с деревянным бортом, мох, черника, каменные ограды"
+     },
+     "2_verticals": {
+      "tiltDeg": -0.02,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "4_rails_windows": {
+      "pass": true,
+      "note": "в стекле кроны и небо"
+     },
+     "5_shadows": {
+      "pass": true,
+      "method": "визуально",
+      "note": "земля в светлой тени, освещены верхи; яркая дымка в глубине (не диск солнца)"
+     },
+     "people": {
+      "pass": true,
+      "note": "2 фигуры со спины, 4,9 % высоты (< 5 %)"
+     },
+     "7_grade": {
+      "db": 3.59,
+      "da": 1.0,
+      "dLp50": -0.15,
+      "pass": true
+     }
+    },
+    "verdict": "approved",
+    "notes": "cover (Н2). Грейд светлый (high-key) — следствие нормы ΔL* p50 ≤ 3 к vl-EXT для лесного кадра."
+   }
+  },
+  {
+   "id": "sg-TH",
+   "job_id": "9b7928a2-491b-46c6-9dbd-863451a6ca1f",
+   "media_id": null,
+   "file": "media/raw/sg-TH.png",
+   "orig": "media/raw/sg-TH.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "d153d62b9c452a2480888d8551f4cc9e78394112cd22215e74e6780140921460",
+   "focus": [
+    0.62,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "retouch": [
+    {
+     "tool": "tools/clone-patch.cjs 1551,688,72,392 95,0 4",
+     "credits": 0,
+     "what": "убран 7-й (последний) объём ряда клоном леса справа: ряд = 6 объёмов = 6 ТХ по паспорту (≈ 1,3 % кадра)",
+     "file": "media/raw/work/sg-TH.clone.png"
+    },
+    {
+     "tool": "sharp flop",
+     "credits": 0,
+     "what": "отражение по горизонтали: солнце за правым плечом при номинальных 320°"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "grade --style --temp -0.02 --sat -0.08 --lift 0.015 --s 0.04",
+     "tools/tone-lift.cjs --to vl-EXT --offset -1.5 (k 3,23)",
+     "tools.mjs grade --to vl-EXT"
+    ]
+   },
+   "qa": {
+    "checks": {
+     "1_passport_check": {
+      "pass": true,
+      "note": "ряд из 6 трёхэтажных ТХ (чередование широких и узких объёмов), входы под козырьками, палисадники за низкими каменными стенками (габион), плоские кровли с зелёной кромкой, сосны за рядом"
+     },
+     "2_verticals": {
+      "tiltDeg": 0.09,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "номеров на дверях нет; тёмные стеклянные тумбы-светильники без надписей"
+     },
+     "4_rails_windows": {
+      "pass": true
+     },
+     "5_shadows": {
+      "pass": true,
+      "method": "визуально"
+     },
+     "7_grade": {
+      "db": 3.59,
+      "da": 0.49,
+      "dLp50": -0.4,
+      "pass": true
+     }
+    },
+    "verdict": "approved",
+    "notes": "Число ТХ в ряду считывается как 6 объёмов; ширины объёмов разные (широкий/узкий) — замечание, не дефект паспорта."
+   }
+  },
+  {
+   "id": "sg-INT1",
+   "job_id": "9c2f76bd-f4c0-4769-9695-adde9279aeaa",
+   "media_id": null,
+   "file": "media/raw/sg-INT1.png",
+   "orig": "media/raw/sg-INT1.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "6bbff206346f3c7bc96184ce1e3f65f134118b38ee79e97a454dae343b762577",
+   "focus": [
+    0.45,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "grade": {
+    "steps": [
+     "tools.mjs grade --to vl-INT1 (каналы 0,97 / 1,01 / 1,03, гамма 1,08)"
+    ]
+   },
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": 0.04,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "индукционная панель без дисплея, книг и упаковок нет"
+     },
+     "4_rails_windows_reflections": {
+      "pass": true,
+      "note": "в стекле — отражения стульев и дивана, «второго дома» нет; за окном только сосны и небо"
+     },
+     "materials": {
+      "pass": true,
+      "note": "рамы тёмной бронзы (как борд), дубовый пол, белые стены, кухня дуб/белый, каменная столешница; вертикальные складки по краям окна — льняные шторы, не ламели vl"
+     },
+     "people": "нет",
+     "7_grade": {
+      "to": "vl-INT1",
+      "db": 1.74,
+      "da": 0.43,
+      "dLp50": -0.09,
+      "pass": true
+     }
+    },
+    "verdict": "approved",
+    "notes": "Подпись «Чистовая отделка входит в стоимость. Мебель и декор не входят» — по шот-листу."
+   }
+  },
+  {
+   "id": "sg-VIEW-forest-high",
+   "job_id": "27751c9b-a919-4ef3-95e9-60efc2fb91c8",
+   "media_id": "aa27c369-eaf1-4b6b-9b7b-4ff3f252c9a8",
+   "file": "media/raw/sg-VIEW-forest-high.png",
+   "orig": "media/raw/sg-VIEW-forest-high.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "45807bfc393f4869627b5c95e0e7c24584cf24942a8c18329d44a10f12f75cf7",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.34,
+   "retries": 1,
+   "retouch": [
+    {
+     "tool": "tools/view-rise.cjs 272",
+     "credits": 0,
+     "what": "подъём объектива (rise, как у tilt-shift): кадр сдвинут вниз на 272 px (17,7 %), сверху достроено чистое небо поколоночной экстраполяцией строк 0–160 (верхний край исходника — чистое небо, ничего не касается), низ обрезан; вертикали не меняются",
+     "file": "media/raw/work/sg-VIEW-forest-high.rise.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "grade --style --temp -0.06 --sat -0.08 --lift 0.015 --s 0.04",
+     "tools/tone-lift.cjs --to vl-EXT --offset -2",
+     "tools.mjs grade --to vl-EXT",
+     "tools/hl-wb.cjs 0.03 0.06 0.4 0.8 (охлаждение светов)",
+     "tools.mjs grade --to vl-EXT ×2"
+    ]
+   },
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": -0.09,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "frame_rails_buildings": {
+      "pass": true,
+      "note": "рам, перил, зданий нет"
+     },
+     "7_grade": {
+      "db": 3.81,
+      "da": -0.44,
+      "dLp50": -0.38,
+      "pass": true
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 14.1,
+      "avif_q45_1920w_KB": 91.4,
+      "visible_steps": false,
+      "pass": true,
+      "note": "шов синтеза неба (y 272) не виден и при контрасте ×6"
+     },
+     "11_horizon": {
+      "horizonY": 0.34,
+      "ridge_fit_y": 0.356,
+      "ridge_slope_deg": -0.31,
+      "pass": true,
+      "note": "линия дальнего леса; до правки 0,15"
+     }
+    },
+    "verdict": "approved",
+    "notes": "horizonKm 0,6: в кадре дальний лес в дымке. Композит с G-FRAME-business — при импорте."
+   }
+  },
+  {
+   "id": "sg-VIEW-forest-low",
+   "job_id": "2d8ac47d-f0a1-4cbf-998a-adbeef4a4d84",
+   "file": "media/raw/sg-VIEW-forest-low.png",
+   "orig": "media/raw/sg-VIEW-forest-low.orig.png",
+   "w": 2359,
+   "h": 1327,
+   "sha256": "49486c0bf4c7bd72f8e2569d759ab81d1397e0ca7ab3aaff5dcca5633f25de2b",
+   "orig_sha256": "0db9a7fcf353f6762d391b3c85559fbf0be7af0fff9866ceac22bbd66aefe286",
+   "focus": [
+    0.5,
+    0.55
+   ],
+   "horizonY": 0.34,
+   "retries": 1,
+   "retouch": [
+    {
+     "tool": "sharp extract (кроп «fall», как сдвиг tilt-shift вниз)",
+     "credits": 0,
+     "what": "срезаны верхние 209 px (кроны) и поля по 196/197 px, формат 16:9 сохранён: 2752×1536 → 2359×1327 (x 196, y 209); горизонт 0,43 → 0,34, вертикали не меняются, синтеза нет",
+     "file": "media/raw/work/sg-VIEW-forest-low.fall.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "tools.mjs grade --style --temp -0.06 --sat -0.08 --lift 0.015 --s 0.04 (как high; зерно 0,01 по умолчанию)",
+     "tools/tone-lift.cjs --to vl-EXT --offset -2 (k 3,785; L* p50 41,7 → 65,5)",
+     "кроп «fall» (см. retouch)",
+     "tools.mjs grade --to vl-EXT (gains 0,97/0,975/1,03, gamma 0,86)"
+    ],
+    "files": [
+     "media/raw/work/sg-VIEW-forest-low.style.png",
+     "media/raw/work/sg-VIEW-forest-low.lift.png",
+     "media/raw/work/sg-VIEW-forest-low.fall.png"
+    ]
+   },
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.05,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 1:1 по 6 зонам (пол, настил, кроны, края)",
+      "found": 0,
+      "pass": true
+     },
+     "frame_rails_buildings": {
+      "pass": true,
+      "note": "зданий, рам, перил нет; людей нет"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": 3.17,
+      "da": -0.49,
+      "dLp50": -0.58,
+      "pass": true,
+      "series": "к sg-VIEW-forest-high: Δb* −0,63, ΔL* p50 −0,19"
+     },
+     "8_overlay": {
+      "pass": null,
+      "note": "неприменимо по смыслу (как sl-VIEW-park-low): камера ниже high на ≈ 7 м, геометрия совпасть не может"
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 22.6,
+      "avif_q45_1920w_KB": 142.5,
+      "visible_steps": false,
+      "pass": true,
+      "note": "дымка и лучи слева сверху, контраст ×3 — ступеней нет; клип 0,01 %"
+     },
+     "11_horizon": {
+      "horizonY": 0.34,
+      "range_est": [
+       0.31,
+       0.37
+      ],
+      "tiltDeg": 0.05,
+      "pass": true,
+      "method": "горизонт скрыт стволами: регрессия «низ ствола ↔ ширина ствола» по 17 стволам исходника (y = yh + (h/Ø)·w): yh ≈ 0,43 (наклон 17,4 → h ≈ 5,2 м при Ø 0,3 м — сходится с 5,1 м); затем кроп «fall» y 209. Солнце (89°/12°) по геометрии — чуть выше кадра слева, лучи идут из левого верхнего угла — согласовано",
+      "note": "кандидат a: 0,78 (камера у земли, вверх)"
+     },
+     "13_budget_preview": {
+      "avif_q50_1440w_KB": 107.4,
+      "avif_q42_1440w_KB": 65.2,
+      "limit_view_1440w": 90,
+      "pass": null,
+      "note": "q50 выше предела из-за фактуры мха и черники (и без зерна 116 КБ); q42 — 65 КБ; композит с рамой закроет часть кадра — окончательно budget.mjs после импорта"
+     }
+    },
+    "verdict": "approved",
+    "notes": "Плита нижних этажей: взгляд со 2-го этажа в бор — стволы, пол с мхом и черникой, деревянный настил терренкура уходит в дымку. Отличия от брифа: терренкур — дощатый настил на лагах, а не гравийная тропа с деревянным бортом, как в sg-EXT (другой участок; не запрет); мастер 2359 px (после кропа, без апскейла). Композит с G-FRAME-business — при импорте."
+   },
+   "previous_rejection": {
+    "id": "sg-VIEW-forest-low",
+    "job_id": "77b458d4-2a79-49c6-9649-7c654d06a3ad",
+    "file": "media/raw/candidates/sg-VIEW-forest-low-a.png",
+    "w": 2752,
+    "h": 1536,
+    "retries": 0,
+    "qa": {
+     "checks": {
+      "2_verticals": {
+       "tiltDeg": -0.19,
+       "pass": true
+      },
+      "3_pseudotext": {
+       "found": 0,
+       "pass": true
+      },
+      "7_grade": {
+       "db": 2.85,
+       "dLp50": -24.58,
+       "pass": false,
+       "note": "не грейдился"
+      },
+      "11_horizon": {
+       "horizonY_est": 0.78,
+       "pass": false,
+       "note": "камера у земли и смотрит вверх: тропа сходится на ≈ 0,78–0,80; нижняя треть — пол леса, верх — стволы до края. Сдвигом кадра не исправить (нужно 0,42 H нового пола)"
+      }
+     },
+     "verdict": "rejected",
+     "notes": "Ретрай (≤ 2 по §90.14) не делался: бюджет группы исчерпан — потрачено 20,0 из 19,6 (14 план + 40 %). Нужен 1 ретрай, 2 кр.: промпт ниже, реф — media aa27c369 (финальный high)."
+    },
+    "retry_prompt_suggestion": "Same landscape, colours, haze and morning light as the reference photograph, but seen from a lower window: eye height 5.1 m (2nd floor), looking east-south-east (bearing 110°), 35mm, camera pitched 5.5 degrees DOWN, never up. The true horizon lies exactly one third from the top of the frame, at the same height as the far tree line in the reference; the nearest Scots pine trunks stand about 40 m away and rise through the upper third; the lower two thirds show the moss and blueberry floor seen slightly from above and the timber-edged trail receding towards the horizon line. Nothing of the building, window or railing in view; no buildings; perfectly vertical trunks. + блок STYLE и negative шот-листа"
+   }
+  },
+  {
+   "id": "sg-VIEW-yard-high",
+   "tier": "B",
+   "job_id": "bd3b1871-6ca8-49db-ae6d-13e95430d450",
+   "media_id": "41d3e2db-15de-4fe1-a204-ea3bb7cef77d",
+   "file": "media/raw/sg-VIEW-yard-high.png",
+   "orig": "media/raw/sg-VIEW-yard-high.orig.png",
+   "w": 2233,
+   "h": 1256,
+   "sha256": "c997c29babdb1aa8dbdbabf62219c16ea704125ca7fe65e47c625eb278a6db94",
+   "orig_sha256": "245d8fa00104d4494ecc15afd5e3e71dc22b5b396bcd123c1903d9d3de02302b",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.34,
+   "retries": 2,
+   "camera_fact": {
+    "az": "номинально 290 (по кадру не проверяемо)",
+    "h": "≈ 12–12,7 м: горизонт проходит по головам окон 4-го эт. пятиэтажного и верхнего эт. четырёхэтажного дома",
+    "lens": 35,
+    "pitch": "≈ 0° у модели → эквивалент −5,5° дан кропом (сдвиг tilt-shift)"
+   },
+   "retouch": [
+    {
+     "tool": "sharp extract (кроп «fall», как сдвиг tilt-shift вниз)",
+     "credits": 0,
+     "what": "срезаны верхние 280 px (небо и макушки сосен) и поля 260 / 259 px, 16:9 сохранён: 2752×1536 → 2233×1256 (x 260, y 280); горизонт 0,46 → 0,34, вертикали не меняются, синтеза нет",
+     "file": "media/raw/work/sg-VIEW-yard-high.fall.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "кроп «fall» (см. retouch)",
+     "tools.mjs grade --style --temp -0.06 --sat -0.08 --lift 0.015 --s 0.04 (как forest-*; зерно 0,01)",
+     "tools/tone-lift.cjs --to vl-EXT --offset -2 (k 8 — предел поиска; L* p50 28,0 → цель 65,5)",
+     "tools.mjs grade --to vl-EXT --gamma 0.9 (каналы по нейтралям; гамма 0,9 вместо 0,85 — чуть плотнее, ΔL* −1,95 в норме)"
+    ],
+    "files": [
+     "media/raw/work/sg-VIEW-yard-high.style.png",
+     "media/raw/work/sg-VIEW-yard-high.lift.png",
+     "media/raw/work/sg-VIEW-yard-high.graded3.png"
+    ]
+   },
+   "qa": {
+    "checks": {
+     "1_passport_check": {
+      "pass": true,
+      "note": "в кадре дома 4 эт. (слева), 5 эт. (центр), 5 эт. (справа за соснами) — в пределах паспорта 4–5; клинкер, тёмные рамы, лоджии с тёмными ограждениями, плоские кровли с зелёной кромкой; габионы, тропы-настилы, мох и черника как в sg-AER; машин и дорог нет"
+     },
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.04,
+      "orig_tiltDeg": 0.1,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 1:1 по трём фасадам, кровлям (венткоробы без надписей), лоджиям, низу кадра",
+      "found": 0,
+      "pass": true
+     },
+     "4_rails_windows_reflections": {
+      "pass": true,
+      "note": "ограждения лоджий целы; в окнах шторы и тёмные интерьеры, «второго дома» нет"
+     },
+     "frame_rails_buildings": {
+      "pass": true,
+      "note": "своего дома, рам, перил нет (после кропа); людей нет"
+     },
+     "5_shadows": {
+      "pass": true,
+      "method": "визуально",
+      "note": "солнце за правым плечом: обращённые к камере фасады в низком тёплом свете, тени сосен ложатся влево"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": 1.89,
+      "da": -0.16,
+      "dLp50": -1.95,
+      "pass": true,
+      "series": "к sg-VIEW-forest-high: Δb* −1,91, ΔL* p50 −1,57"
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 41.6,
+      "avif_q45_1920w_KB": 231.5,
+      "visible_steps": false,
+      "pass": true,
+      "note": "при обычном контрасте ступеней нет; при ×4 — слабые блоки AVIF в небе (верх 12–17 % закроет перекладина рамы)"
+     },
+     "11_horizon": {
+      "horizonY": 0.34,
+      "range_est": [
+       0.32,
+       0.36
+      ],
+      "tiltDeg": 0.04,
+      "pass": true,
+      "method": "горизонт скрыт домами: точка схода боковой грани центрального дома (карниз y 525 → 553, низ 1010 → 975 на 250 px; tools/grid-crop.cjs) → y ≈ 707 из 1536 (0,46) в исходнике; кроп «fall» y 280 → (707 − 280)/1256 = 0,34"
+     },
+     "13_budget_preview": {
+      "avif_q50_1440w_KB": 169.1,
+      "avif_q42_1440w_KB": 115.2,
+      "limit_view_1440w": 90,
+      "pass": null,
+      "note": "мелкая фактура двора (вереск, мох, кроны) — выше предела и на q42; зерно не влияет (без зерна 114,8). Композит с рамой закроет ≈ 30 % кадра — окончательно budget.mjs после импорта; при провале — лёгкое сглаживание низа (0 кр.)"
+     }
+    },
+    "verdict": "approved",
+    "notes": "Вид во двор с верхних этажей: через двор с габионами и тропами — клинкерные дома 4–5 эт. в утреннем солнце между соснами. Мастер 2233 px (после кропа, без апскейла). Грейд high-key, как у прочих кадров sg. Композит с G-FRAME-business — при импорте."
+   }
+  },
+  {
+   "id": "sg-VIEW-yard-low",
+   "tier": "B",
+   "job_id": "86944add-13ef-43ca-824f-7bcd7db582e7",
+   "media_id": null,
+   "file": "media/raw/sg-VIEW-yard-low.png",
+   "orig": "media/raw/sg-VIEW-yard-low.orig.png",
+   "w": 1913,
+   "h": 1076,
+   "sha256": "05b3f498325e312da0828a0a48208353d99bd97e58d6968dc10e05a7fe42e288",
+   "orig_sha256": "6d720f5f0c9c12d323059437c0eeb2d251e85d874c37c363051760d1d8362bdf",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.34,
+   "retries": 0,
+   "camera_fact": {
+    "az": "номинально 290",
+    "h": "≈ 2,5–3,5 м (оценка; номинал 5,1 м)",
+    "lens": 35,
+    "pitch": "≈ 0° у модели → эквивалент −5,5° дан кропом"
+   },
+   "retouch": [
+    {
+     "tool": "sharp extract (кроп «fall»)",
+     "credits": 0,
+     "what": "срезаны верхние 460 px (небо, верхние этажи) и поля 540 / 299 px (ближние стволы слева убраны, ближний дом справа оставлен на 13 % — под вертикалью рамы), 16:9: 2752×1536 → 1913×1076 (x 540, y 460); горизонт 0,54 → 0,34, синтеза нет",
+     "file": "media/raw/work/sg-VIEW-yard-low.fall.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "кроп «fall» (см. retouch)",
+     "tools.mjs grade --style --temp -0.06 --sat -0.08 --lift 0.015 --s 0.04 (как high)",
+     "tools/tone-lift.cjs --to vl-EXT --offset -2 (k 1,76; L* p50 55,3 → 65,5)",
+     "tools.mjs grade --to vl-EXT"
+    ],
+    "files": [
+     "media/raw/work/sg-VIEW-yard-low.style.png",
+     "media/raw/work/sg-VIEW-yard-low.lift.png",
+     "media/raw/work/sg-VIEW-yard-low.graded.png"
+    ]
+   },
+   "qa": {
+    "checks": {
+     "1_passport_check": {
+      "pass": true,
+      "note": "дома 4 эт. (слева), 5 и 5 эт. (центр), дальний малый дом; ближний справа — ≥ 4 эт., верх за кадром; клинкер, тёмные рамы, лоджии, зелёные кромки; габион, тропа с деревянным бортом, мох, черника, вереск; машин нет"
+     },
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.02,
+      "orig_tiltDeg": 0.16,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 1:1 по фасадам, лоджиям (мебель без надписей), низу",
+      "found": 0,
+      "pass": true
+     },
+     "4_rails_windows_reflections": {
+      "pass": true,
+      "note": "в окнах шторы, «второго дома» нет"
+     },
+     "frame_rails_buildings": {
+      "pass": true,
+      "note": "своего дома, рам, перил нет; людей нет"
+     },
+     "5_shadows": {
+      "pass": true,
+      "method": "визуально",
+      "note": "фасады к камере в солнце, тени влево — как у high"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": 1.99,
+      "da": 0.54,
+      "dLp50": -0.12,
+      "pass": true,
+      "series": "к sg-VIEW-yard-high: Δb* 0,10, ΔL* p50 1,84"
+     },
+     "8_overlay": {
+      "pass": null,
+      "note": "неприменимо по смыслу (как sg-VIEW-forest-low, sl-VIEW-park-low): камера ниже high на 7–9 м, геометрия совпасть не может"
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 31.9,
+      "avif_q45_1913w_KB": 119.6,
+      "visible_steps": false,
+      "pass": true,
+      "note": "неба в кадре мало (верхние 5–10 %)"
+     },
+     "11_horizon": {
+      "horizonY": 0.34,
+      "range_est": [
+       0.32,
+       0.36
+      ],
+      "tiltDeg": -0.02,
+      "pass": true,
+      "method": "точка схода ближнего дома справа: наклоны линий голов окон 1-го эт., подоконников 1-го и 2-го эт. → нулевой наклон при y ≈ 830 из 1536 (0,54); кроп «fall» y 460 → (830 − 460)/1076 = 0,344"
+     },
+     "13_budget_preview": {
+      "avif_q50_1440w_KB": 99.1,
+      "avif_q42_1440w_KB": 68.4,
+      "limit_view_1440w": 90,
+      "pass": true,
+      "note": "в пределе на q42 (пресет core); окончательно — budget.mjs после импорта"
+     }
+    },
+    "verdict": "approved",
+    "notes": "Замечания (не дефекты запретов): точка ниже номинала — глаз ≈ 2,5–3,5 м вместо 5,1 м (горизонт под головами окон 1-го эт. ближнего дома), читается как вид с нижних этажей; передний план мягкий (малая ГРИП), низ частично закроет подоконник рамы; расстановка домов близка к high, но не совпадает 1:1. Мастер 1913 px после кропа (без апскейла; прецедент sl-VIEW-park-low 1920). Композит с G-FRAME-business — при импорте."
+   }
+  },
+  {
+   "id": "sg-INT2",
+   "tier": "C",
+   "job_id": "69aecdc8-dd1b-42e8-9478-c1beea972c52",
+   "media_id": null,
+   "file": "media/raw/sg-INT2.png",
+   "orig": "media/raw/sg-INT2.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "fce37d1797daffd9d2c3f711bfefcbd9ca87b59d7af6b97a00589e234de0d29a",
+   "orig_sha256": "09bf4f39a9d7ec34dd0950e738970438d95ad844ff89b8c40f67d9cb96f680d6",
+   "focus": [
+    0.6,
+    0.6
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "grade": {
+    "steps": [
+     "tools.mjs grade --to vl-INT1 (каналы 0,97 / 1,02 / 1,03, гамма 1,15)"
+    ],
+    "files": [
+     "media/raw/work/sg-INT2.graded.png"
+    ]
+   },
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.04,
+      "orig_tiltDeg": -0.05,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 200 % по тумбе, лампе, кровати, окну, полу",
+      "found": 0,
+      "pass": true,
+      "note": "на пододеяльнике — пуговица, не бирка"
+     },
+     "4_rails_windows_reflections": {
+      "pass": true,
+      "note": "остекление в пол в тёмной бронзе, французский балкон со стеклом, за окном только сосны; «второго дома» нет"
+     },
+     "materials": {
+      "pass": true,
+      "note": "дубовый пол и кровать, льняное бельё и шторы, шерстяной ковёр, белые стены без декора, керамическая лампа; щелевой конвектор у окна — как в sg-INT1"
+     },
+     "people": "нет",
+     "7_grade": {
+      "to": "vl-INT1",
+      "db": 2.32,
+      "da": 1.13,
+      "dLp50": 2.0,
+      "pass": true,
+      "series": "к sg-INT1: Δb* 0,58, ΔL* p50 2,08"
+     },
+     "13_budget_preview": {
+      "avif_q50_1440w_KB": 45.2,
+      "avif_q50_4x5_540w_KB": 9.3,
+      "pass": true,
+      "note": "B04 1440w ≤ 160, GalleryStrip 540w ≤ 40"
+     }
+    },
+    "verdict": "approved",
+    "notes": "Спальня той же квартиры: утренний свет слева, солнечные пятна на правой стене. Замечания: за окном видна земля (как с нижнего этажа), у sg-INT1 — середина крон; задняя стена пустая (минимальный стайлинг). focus [0,6, 0,6] — кровать (кроп 4x5 x 839–2196). Подпись — «Мебель и декор не входят в стоимость»."
+   }
+  }
+ ],
+ "rejected": [],
+ "accepted_ids": [
+  "sg-EXT",
+  "sg-BOARD",
+  "sg-AER",
+  "sg-YARD",
+  "sg-TH",
+  "sg-INT1",
+  "sg-VIEW-forest-high",
+  "sg-VIEW-forest-low",
+  "sg-VIEW-yard-high",
+  "sg-VIEW-yard-low",
+  "sg-INT2"
+ ],
+ "rejected_ids": [],
+ "tools_added": [
+  "tools/storey-persp.cjs (+1 этаж по перспективе двух граней, листва переднего плана поверх) + storey-persp.sg-EXT.json",
+  "tools/sky-fill.cjs (синтез неба вместо листвы, кромка по плотности) + sky-fill.sg-EXT.json",
+  "tools/calm-ll.cjs (градиентный подъём теней + дымка) + calm-ll.sg-EXT.json",
+  "tools/tone-lift.cjs (подъём L* p50 к цели кривой с плечом)",
+  "tools/hl-wb.cjs (баланс белого в светах)",
+  "tools/view-rise.cjs (rise плиты вида с достройкой неба)",
+  "tools/sky-line.cjs (линия неба/земли: horizonY, наклон)",
+  "tools/sg-qa.cjs (Δb*/ΔL* по нейтралям — экспериментально, в приёмке не используется)",
+  "tools/grid-crop.cjs (кроп с подписанной сеткой полного кадра — замер линий фасадов и точки схода для horizonY)"
+ ],
+ "deviations": [
+  "sg-EXT: промпты retry 1–2 изменены против шот-листа (зоны, этажность «exactly», солнце, поляна без деревьев на переднем плане); генератор не правился — правку SUBJECT/ZONES для sg-EXT стоит внести в генератор: «верх 22 % — небо» несовместим с «стволы обрамляют дома» у камеры в бору.",
+  "sg-EXT: ретушь > 3 % (этаж 2 %, небо 3,9 %) — локально 0 кр. вместо перегенерации: ретраи исчерпаны (2/2), inpaint NB 2.1 не по бюджету группы.",
+  "Грейд-норма ΔL* p50 ≤ 3 к vl-EXT для лесных кадров достигнута сильным подъёмом экспозиции (tone-lift k 2,2–3,2): кадры sg светлые, high-key, как vl-EXT. Гамма tools.mjs ограничена 0,85 и одна не дотягивает.",
+  "Производные: к промптам шот-листа дописаны фразы-паспорта (AER, YARD, TH), «за окном только сосны, без дисплеев» (INT1), композиция горизонта (VIEW) — бюджет группы не оставлял ретраев.",
+  "sg-AER и sg-TH отражены по горизонтали, чтобы свет совпал с «behind the camera's right shoulder» при номинальных 320°; азимут камеры по кадру не проверяем.",
+  "sg-VIEW-forest-high: горизонт сдвинут подъёмом кадра (rise 17,7 %) с синтезом неба — модель дважды ставила дальний лес на 0,13–0,15.",
+  "sg-INT1: реф 1 — финальный vl-INT1, загружен группой sg (media ccd5d1f4), т. к. в manifest-vl.json нет media_id.",
+  "tools.mjs shadow, seam, zones --frame не реализованы — свет проверен визуально; photocontrast и budget.mjs — после импорта (qa).",
+  "Бюджет группы: план 14 + пул 40 % = 19,6; факт 22,0 (+2,4): первая серия 20,0 и ретрай sg-VIEW-forest-low по qa/tier-a.md (+2,0, в пределах ≤ 2 ретраев на позицию и общего потолка D49/D106).",
+  "sg-VIEW-forest-low: горизонт поставлен кропом «fall» (срез верхних 13,6 % и полей, 16:9 сохранён) вместо синтеза; мастер 2359×1327 < 2560 (без апскейла).",
+  "sg-VIEW-forest-low: horizonY — оценка (горизонт скрыт стволами), метод — в qa.11_horizon; терренкур в кадре — дощатый настил, а не тропа с бортом как в sg-EXT.",
+  "sg-VIEW-yard-high/-low, sg-INT2: к промптам шот-листа дописаны фразы композиции и паспорта (этажность «exactly 4», геометрия взгляда, «окна отражают небо», «без ближних стволов»; у INT2 — рамы как в INT1, пустые стены); тексты — prompts/sg/*.txt; генератор не правился.",
+  "sg-VIEW-yard-high: модель дважды ставила точку ≈ 3–5 м (a, r1) при номинале 12 м; r2 дал верную высоту глаза, но без наклона (горизонт 0,46) — горизонт поставлен кропом «fall» (как sg-VIEW-forest-low), мастер 2233×1256.",
+  "sg-VIEW-yard-low: глаз ≈ 2,5–3,5 м вместо 5,1 м (оценка по точке схода); ретрай не делался — расхождение не нарушает запретов, кадр читается как вид с нижних этажей, а общий факт подходил к порогу 270 (246,75 перед подачей). Горизонт 0,54 → кроп «fall», мастер 1913×1076.",
+  "sg-VIEW-yard-high: предварительный AVIF 1440w q42 115 КБ > 90 (мелкая фактура двора) — решать в budget.mjs после композита с рамой.",
+  "sg-INT2: реф 1 — job_id неизменённого sg-INT1 (9c2f76bd), не финальный файл (грейд INT1 мягкий, INT2 грейдился к vl-INT1 отдельно).",
+  "Три подачи sg-VIEW-yard-low получили 429 (Submitted 0/1): задания не созданы, списаний нет; повтор — только после паузы и нового balance."
+ ]
+}
