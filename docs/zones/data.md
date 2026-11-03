@@ -34,7 +34,9 @@
 | `catalog/check` · `landings --check` · `make-pdf --check` | ✅ 6 файлов (manifest — новый `configSha256` из-за `projects.yaml`, лоты те же) · 27 + 10 · 29 PDF = HTML |
 | Сборка (`slot.sh … build data`) | ✅ фиды: `locality-name` 372/236/13/6, «2-й этаж», «ЖК … у лесного оврага в Апрелевке.»; `feeds-assert` — 0 ошибок (653 предупр. — T05/T07/T08 не сданы) |
 | Глазами | PDF `tz-report` стр. 2 (pdftoppm) — этажность корпусов 1–3; `/dev/data/` 360 и 1440 — столбец «Аккредитация», раздел «Акции — пара чипов», без горизонтального скролла страницы |
-| `zone-guard data` | ✅ после коммита |
+| `zone-guard data` | ✅ `dd9d049`: 28 файлов, TODO 0 |
+| `accept data` (`dd9d049`) | ❌ только чужие гейты `main`, файлов data в ошибках нет: `seo-assert` 20 и `link-graph` 9 — T27 content/convert «в published(), нет в dist» (`deliveredFn()` qa-gates считает T27 сданным по любому варианту; уже в ящиках qa-gates и qa от convert, media, core), `lint-content` 4 — «трейд-ин» в `/404.html` и `/llms.txt` (core), латиница в `scripts/media/og.config.mjs` (media), `iptc` 38 — XMP кадров media. Зелёные: check 0 (337 файлов), unit 1 850/1 852, zone-guard, build, html-validate, contract, feeds-assert 0 ошибок, pdf-check 0 ошибок |
+| `verify --zone data --keep-going --skip unit,build` | ✅ по зоне: overflow-360, transfer, inp, glyphs, LH mobile/desktop 100 × 4 (LCP 928/245 мс, TBT 0, CLS 0); красные — те же 4 чужих |
 
 ### Входящие (r2)
 
@@ -338,3 +340,5 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 - accept 2026-11-03 19:35 · `788017d` · verify --zone data: ✅ зелёный (dist-report/verify.md)
 
 - accept 2026-11-03 21:55 · `d2fa206` · verify --zone data: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-03 23:34 · `dd9d049` · verify --zone data: ❌ красный (dist-report/verify.md)
