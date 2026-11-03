@@ -51,7 +51,7 @@ const salesStart = zhkById('vl')?.salesStart ?? undefined;
     <h2>Квиз #quiz</h2>
     <p>
       <Button variant="secondary" commandfor="quiz" command="show-modal" data-quiz data-ctx={JSON.stringify({ zhk: 'tz' })}>
-        Подобрать в «Тихом затоне» (как QuizCard)
+        Подбор в ТЗ (QuizCard)
       </Button>
     </p>
   </section>
@@ -75,6 +75,38 @@ const salesStart = zhkById('vl')?.salesStart ?? undefined;
       </Button>
       <Button variant="secondary" commandfor="lead" command="show-modal" value="waitlist">
         Сообщить о старте продаж
+      </Button>
+      <Button
+        variant="secondary"
+        commandfor="lead"
+        command="show-modal"
+        value="viewing"
+        data-ctx={JSON.stringify({ zhk: 'vl', format: 'showroom' })}
+        id="dev-btn-showroom"
+      >
+        В зал (/kontakty/)
+      </Button>
+      <Button variant="secondary" commandfor="lead" command="show-modal" value="viewing" data-ctx={JSON.stringify({ vip: true })}>
+        Приватный показ (VIP)
+      </Button>
+      <Button
+        variant="secondary"
+        commandfor="lead"
+        command="show-modal"
+        value="callback"
+        data-ctx={JSON.stringify({ topic: 'prices', zhk: 'tz' })}
+      >
+        Прислать планировки и цены
+      </Button>
+      <Button
+        variant="secondary"
+        commandfor="lead"
+        command="show-modal"
+        value="viewing"
+        data-place="izbrannoe"
+        data-ctx={JSON.stringify({ favorites: ['tz-k1-2', 'oy-k1-5', 'sg-k7-3'] })}
+      >
+        Показ из избранного
       </Button>
       <Button variant="secondary" commandfor="napisat" command="show-modal">
         Написать

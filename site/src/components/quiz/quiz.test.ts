@@ -22,6 +22,8 @@ import {
   type QuizData,
 } from './quiz.config';
 import { quizData, quizLots } from './lots';
+import { cardSlots } from './card';
+import { lotHrefs } from './hrefs';
 
 const cat = catalogJson as unknown as ClientCatalog;
 const VIP = company.sales.vipThreshold;
@@ -172,5 +174,33 @@ describe('заявка «Прислать подборку» из результ
     };
     const ok = schema.safeParse({ ...base, quiz, quizLots: r.lots.map((l) => l.id) });
     expect(ok.success, JSON.stringify(ok.error?.issues)).toBe(true);
+  });
+});
+
+describe('карточка результата (card.ts) = lotSlots() catalog без таблицы маршрутов', () => {
+  it('ссылка, заголовок, цена, строка места, ключи и план — как у выдачи, на всех строках', () => {
+    const hrefs = lotHrefs();
+    expect(hrefs.apartment).toMatch(/\{zhk\}.*\{k\}.*\{n\}/);
+    for (let i = 0; i < cat.rows.length; i++) {
+      const { lot, ...c } = cardSlots(cat, i, hrefs);
+      const s = lotSlots(slotLotOfRow(cat, i));
+      expect(c, `строка ${i}`).toEqual({
+        href: s.href,
+        titleShort: s.titleShort,
+        price: s.price,
+        placeRow: s.placeRow,
+        keys: s.keys,
+        plan: s.plan,
+      });
+      expect(lot.number).toBe(slotLotOfRow(cat, i).number);
+    }
+  });
+});
+
+describe('«Шаг N из M» (ревью r1 design P2-18)', () => {
+  it('3а «Дети» не меняет знаменатель: шагов без 3а — 6 при любом pay', () => {
+    const main = (a: QuizAnswers) => stepsFor(a, DATA).filter((x) => x.id !== 'family').length;
+    expect(main({})).toBe(6);
+    expect(main({ pay: 'family' })).toBe(6);
   });
 });

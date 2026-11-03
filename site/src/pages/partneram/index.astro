@@ -1,9 +1,11 @@
 ---
 // T27 /partneram/ (§4.1, 20 §20.19, 80 §80.1, D57, D81): агентам и брокерам. Hero — крошки, H1 и ◀ [Зафиксировать
-// клиента] → #zayavka (только критический CSS). H1 meta('T27'): .main «Агентам и брокерам» + .rest — суть условий
-// (однострочный H1 проигрывает LCP любому абзацу первого экрана; LCP — h1, templates.json). Дальше — фиксация (company.partner),
-// комиссия по ЖК (% от цены договора, D57; стадия — бейдж каркаса), «Как работаем» — 4 шага, B14 `partner`.
-// Бар — default; Primary «Фиксация» → #zayavka (D97) — TODO(core) в MobileBar.
+// клиента] → #zayavka (только критический CSS). H1 meta('T27'): .main «Агентам и брокерам» + .rest — суть условий без
+// «%» и ставок (полный H1 = name JSON-LD: [ad-meta], 50 §50.8, D57); процент — в «Фиксации» и в таблице. LCP — h1.
+// Дальше — фиксация (company.partner), комиссия по ЖК (% от цены договора, D57; стадия — бейдж каркаса), «Как
+// работаем» — 4 шага (договор — по стадии: ДДУ и эскроу у строящихся, ДКП у сданных; 20 §20.23, 70 §70.7), B14 `partner`
+// (место final, сбоку ≥ 64em — сводка условий и контакт отдела). Бар — default; Primary «Фиксация» → #zayavka (D97) —
+// правило core (cta.ts).
 import '~/styles/forms/critical/contact.css';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
@@ -14,6 +16,7 @@ import Badge from '~/components/ui/Badge.astro';
 import { company, ZHK } from '~/components/layout/chrome-data';
 import { stage } from '~/components/layout/nav';
 import { formatNumber } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
 import { plural, FORMS } from '~/lib/plural';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
@@ -34,9 +37,14 @@ const stages = (z: (typeof ZHK)[number]) => {
 const starts = [...new Set(ZHK.flatMap((z) => (stage(z).date ? [stage(z).date!] : [])))];
 const { m, h1, jsonld } = t27Meta(
   Astro.url.pathname,
-  `Фиксация клиента на ${plural(fixDays, FORMS.day)}, после показа — на ${fixAfterViewingDays}. Комиссия до ${maxPct} % от цены договора — по ставке каждого ЖК`,
+  `Фиксация клиента на ${plural(fixDays, FORMS.day)}, после показа — на ${fixAfterViewingDays}. Комиссия — своя у каждого ЖК`,
   Astro.site,
 );
+// Договор по стадии (20 §20.23, 70 §70.7): строящиеся — ДДУ и эскроу; сданные — договор купли-продажи
+const built = fee.filter(({ z }) => z.saleState === 'built').map(({ z }) => `«${z.name}»`);
+const contract = built.length
+  ? `Договор подписывает застройщик очереди. В строящихся ЖК — ДДУ, деньги клиента хранятся на эскроу-счёте до ввода дома; в сданных (${built.join(', ')}) — договор купли-продажи.`
+  : 'Договор подписывает застройщик очереди, деньги клиента хранятся на эскроу-счёте до ввода дома.';
 const steps = [
   [
     'Зафиксируйте клиента',
@@ -46,8 +54,13 @@ const steps = [
     'Покажите квартиру',
     `В офисе продаж, павильоне ЖК или онлайн по видео. После показа фиксация продлевается до ${plural(fixAfterViewingDays, FORMS.day)}.`,
   ],
-  ['Клиент заключает договор', 'Договор подписывает застройщик очереди, деньги клиента хранятся на эскроу-счёте до ввода дома.'],
+  ['Клиент заключает договор', contract],
   ['Получите вознаграждение', 'По договору с агентством: процент от цены договора клиента — по ставке ЖК из таблицы выше.'],
+] as const;
+const facts = [
+  [plural(fixDays, FORMS.day), 'с подтверждения заявки'],
+  [plural(fixAfterViewingDays, FORMS.day), 'после показа клиенту'],
+  [`до ${maxPct} %`, 'от цены договора'],
 ] as const;
 ---
 
@@ -55,7 +68,7 @@ const steps = [
   <Head slot="head" {...m} h1={h1} jsonld={jsonld} />
   <section class="site-hero container" slot="hero">
     <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Агентам и брокерам' }]} />
-    <h1>
+    <h1 class="contact-h1">
       <span class="main">{tp(h1.main)}</span> <span class="rest">{tp(h1.rest)}</span>
     </h1>
     <a class="btn btn--primary btn--l" href="#zayavka" data-hero-cta data-place="partneram">
@@ -67,28 +80,22 @@ const steps = [
     <div class="contact-terms__fix">
       <h2 id="partneram-fix">Фиксация</h2>
       <dl class="contact-terms__facts">
-        <div>
-          <dt>{plural(fixDays, FORMS.day)}</dt>
-          <dd>с подтверждения заявки</dd>
-        </div>
-        <div>
-          <dt>{plural(fixAfterViewingDays, FORMS.day)}</dt>
-          <dd>после показа клиенту</dd>
-        </div>
-        <div>
-          <dt>до {maxPct} %</dt>
-          <dd>от цены договора</dd>
-        </div>
+        {facts.map(([dt, dd]) => (
+          <div>
+            <dt>{tp(dt)}</dt>
+            <dd>{tp(dd)}</dd>
+          </div>
+        ))}
       </dl>
     </div>
     <div class="contact-terms__fee">
       <h2>Комиссия</h2>
-      <section class="data-table" aria-label="Комиссия по жилым комплексам" tabindex="0">
+      <section class="data-table contact-fee" aria-label="Комиссия по жилым комплексам" tabindex="0">
         <table>
           <thead>
             <tr>
               <th scope="col">Жилой комплекс</th>
-              <th scope="col" class="num">
+              <th scope="col" class="num contact-fee__pct">
                 Ставка
               </th>
             </tr>
@@ -133,5 +140,24 @@ const steps = [
     </ol>
   </section>
 
-  <LeadFinal form="partner" place="partneram" heading="Фиксация клиента" surface="alt" />
+  <LeadFinal form="partner" heading="Фиксация клиента" surface="alt">
+    <div class="contact-aside" slot="aside">
+      <p class="contact-aside__h">Условия</p>
+      <dl class="contact-aside__facts">
+        {facts.map(([dt, dd]) => (
+          <div>
+            <dt>{tp(dt)}</dt>
+            <dd>{tp(dd)}</dd>
+          </div>
+        ))}
+      </dl>
+      <p class="contact-aside__h">Отдел продаж</p>
+      <a class="contact-aside__tel num" href={telHref(company.phone)}>
+        {phoneText(company.phone)}
+      </a>
+      <a class="contact-aside__mail" href={`mailto:${company.email.sales}`}>
+        {company.email.sales}
+      </a>
+    </div>
+  </LeadFinal>
 </Base>

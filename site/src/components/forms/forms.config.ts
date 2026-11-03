@@ -60,6 +60,12 @@ export const FORMS: Record<FormId, FormDef> = {
   parking: { id: 'parking', fields: ['zhk', 'parkingKind', 'phone'], required: ['phone'] },
 };
 
+/** Поля формы по намерению: `lot` `notify` — только телефон (D86 п. 2, 80 §80.4: лишнее обязательное поле ПДн) */
+export const fieldsOf = (form: FormId, intent?: 'book' | 'notify'): readonly FieldId[] =>
+  form === 'lot' && intent === 'notify' ? ['phone'] : FORMS[form].fields;
+export const requiredOf = (form: FormId, intent?: 'book' | 'notify'): readonly FieldId[] =>
+  form === 'lot' && intent === 'notify' ? ['phone'] : FORMS[form].required;
+
 /** ЖК с демонстрационным залом и ЖК `presale` — правила схемы lib/lead.ts из данных */
 export function leadRules(): LeadRules {
   const showroom = company.salesOffices.filter((o) => o.showroom).flatMap((o) => o.projectIds) as ZhkId[];
@@ -73,7 +79,32 @@ export const isVip = (ctx: LeadContext = {}) =>
 export const segmentOf = (form: FormId, ctx: LeadContext = {}) => FORMS[form].segment ?? (isVip(ctx) ? 'vip' : 'retail');
 
 const HOURS = `${hoursText(company.hours)} по${' '}Москве`;
+const CALLBACK_NOTE = `Менеджер позвонит в рабочее время: ${HOURS}`;
 const zhkName = (id?: ZhkId) => (id ? zhkById(id)?.name : undefined);
+
+/** Варианты по data-ctx кнопки (70 §70.14.6): [заголовок, кнопка?, подпись?]; {zhk} — имя ЖК контекста */
+export type Variant = 'showroom' | 'vip' | 'prices';
+export const V = {
+  showroom: ['Запись в демонстрационный зал', 'Записаться в демонстрационный зал', ''],
+  vip: ['Приватный показ с персональным менеджером'],
+  prices: ['Пришлём планировки и цены «{zhk}»', 'Прислать планировки и цены', 'Менеджер пришлёт в MAX или СМС'],
+} as const satisfies Record<Variant, readonly string[]>;
+
+/** vl-1 после старта (70 §70.6.4 п. 2) */
+export const SALES_OPEN = 'Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж';
+/** Подпись зала (D9) до и после старта продаж (D83) */
+export const showroomSub = (date: string) => ({
+  date,
+  before: `Покажем макет, материалы и вид с участка. Квартиры начнём бронировать со старта продаж — ${dateText(date)}.`,
+  after: SALES_OPEN,
+});
+/** Успех и /spasibo/ в проде (80 §80.5; в демо ссылки нет, D84) */
+export const CONTINUE_MAX = 'Продолжить в MAX';
+/** Трансфер (80 §80.7): VIP · ЖК дальше 40 км */
+export const TRANSFER = [
+  'Покажет персональный менеджер в удобное вам время. Можем привезти и отвезти',
+  'Можем привезти и отвезти',
+] as const;
 
 export interface FormTexts {
   heading: string;
@@ -81,7 +112,61 @@ export interface FormTexts {
   note: string;
   /** Подпись showroom до и после старта продаж (D9, D83) */
   showroom?: { before: string; after: string; date: string };
+  /** `waitlist` после старта продаж (D83): тексты версии data-after */
+  after?: { heading: string; button: string; note: string };
   goal: GoalName;
+}
+
+/**
+ * Варианты формы по data-ctx (80 §80.2.2, §80.4): тексты всех вариантов — в разметке (span .lead__v--{вариант}),
+ * видимый выбирает CSS по классу формы `lead--{вариант}`; класс ставит SSR по контексту страницы и open.ts по data-ctx
+ * кнопки до showModal — без сети и без текстов в JS. data-json формы — только признаки для этого решения.
+ */
+export interface FormJson {
+  /** VIP (D52): порог цены лота и ЖК класса premium */
+  vip?: [number, ...string[]];
+  /** ЖК дальше 40 км — трансфер (80 §80.7) */
+  far?: string[];
+  /** Старт продаж ЖК с залом: подпись D9 — до или после (lead--after) */
+  sr?: string;
+  /** Имена ЖК для «Пришлём планировки и цены «{zhk}»»; '' — бренд */
+  z?: Record<string, string>;
+  /** H2 клона формы без своего заголовка */
+  h?: string;
+}
+
+/** Варианты, тексты которых рисует форма (зал — только если в данных есть ЖК с залом) */
+export function variantsOf(form: FormId): Variant[] {
+  if (form === 'callback') return ['prices'];
+  if (form !== 'viewing') return [];
+  return showroomZhk() ? ['showroom', 'vip'] : ['vip'];
+}
+const showroomZhk = () => ZHK.find((z) => z.salesStart && company.salesOffices.some((x) => x.showroom && x.projectIds.includes(z.id)));
+
+/** Классы варианта по контексту (SSR и open.ts — одно правило; FormJson — для клиента) */
+export function variantClasses(form: FormId, ctx: LeadContext): string[] {
+  const z = ctx.zhk ? zhkById(ctx.zhk) : undefined;
+  const c: string[] = [];
+  if (form === 'viewing') {
+    if (ctx.format === 'showroom' || z?.saleState === 'presale') c.push('lead--showroom');
+    if (isVip(ctx)) c.push('lead--vip');
+    if ((z?.km ?? 0) > 40) c.push('lead--far');
+  }
+  if (form === 'callback' && ctx.topic === 'prices') c.push('lead--prices');
+  return c;
+}
+
+export function formJson(form: FormId, o: { heading?: string | false; ctx?: LeadContext } = {}): FormJson | undefined {
+  const j: FormJson = {};
+  if (o.heading === false) j.h = textsFor(form, o.ctx).heading;
+  if (form === 'viewing') {
+    j.vip = [company.sales.vipThreshold, ...ZHK.filter((z) => z.class === 'premium').map((z) => z.id)];
+    j.far = ZHK.filter((z) => z.km > 40).map((z) => z.id);
+    const start = showroomZhk()?.salesStart;
+    if (start) j.sr = start;
+  }
+  if (form === 'callback') j.z = { '': company.brand, ...Object.fromEntries(ZHK.map((z) => [z.id, z.name])) };
+  return Object.keys(j).length ? j : undefined;
 }
 
 /** Тексты формы по контексту (70 §70.14.6 — финал) */
@@ -95,28 +180,17 @@ export function textsFor(
   switch (form) {
     case 'callback':
       return ctx.topic === 'prices'
-        ? {
-            heading: `Пришлём планировки и цены «${zhkName(ctx.zhk) ?? company.brand}»`,
-            button: 'Прислать планировки и цены',
-            note: 'Менеджер пришлёт в MAX или СМС',
-            goal,
-          }
-        : { heading: 'Перезвоним вам', button: 'Жду звонка', note: `Менеджер позвонит в рабочее время: ${HOURS}`, goal };
+        ? { heading: V.prices[0].replace('{zhk}', zhkName(ctx.zhk) ?? company.brand), button: V.prices[1], note: V.prices[2], goal }
+        : { heading: 'Перезвоним вам', button: 'Жду звонка', note: CALLBACK_NOTE, goal };
     case 'viewing': {
       const showroom = ctx.format === 'showroom' || z?.saleState === 'presale';
       const start = z?.salesStart ?? undefined;
       return {
-        heading: showroom ? 'Запись в демонстрационный зал' : isVip(ctx) ? 'Приватный показ с персональным менеджером' : 'Запись на показ',
-        button: showroom ? 'Записаться в демонстрационный зал' : 'Записаться на показ',
-        note: 'Онлайн-показ — по видео в MAX, Телемосте или VK Звонках',
-        showroom:
-          showroom && start
-            ? {
-                date: start,
-                before: `Покажем макет, материалы и вид с участка. Квартиры начнём бронировать со старта продаж — ${dateText(start)}.`,
-                after: 'Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж',
-              }
-            : undefined,
+        heading: showroom ? V.showroom[0] : isVip(ctx) ? V.vip[0] : 'Запись на показ',
+        button: showroom ? V.showroom[1] : 'Записаться на показ',
+        // у зала вместо «Онлайн-показ…» — подпись D9 (ревью r1: человек выбрал зал, не видео)
+        note: showroom ? '' : 'Онлайн-показ — по видео в MAX, Телемосте или VK Звонках',
+        showroom: showroom && start ? showroomSub(start) : undefined,
         goal,
       };
     }
@@ -162,6 +236,8 @@ export function textsFor(
         note: start
           ? `Позвоним или напишем, когда откроются продажи — ${dateText(start)}`
           : 'Позвоним или напишем, когда откроются продажи',
+        // после старта (D83, 70 §70.6.4 п. 2): форма уходит звонком — текст 70 и [Перезвоните мне]
+        after: start ? { heading: SALES_OPEN, button: 'Перезвоните мне', note: CALLBACK_NOTE } : undefined,
         goal,
       };
     }
@@ -227,7 +303,7 @@ export function formCtx(form: FormId, context: LeadContext = {}): FormCtx {
 export function okTexts(
   form: FormId,
   o: { intent?: 'book' | 'notify'; demo: boolean; lot?: LotView; zhk?: ZhkView },
-): { title: string; text?: string } {
+): { title: string; text?: string; after?: string } {
   if (o.demo)
     return o.intent === 'book'
       ? { title: 'Это демо: бронь не оформляется.', text: 'Бронь начинает действовать, когда менеджер подтверждает её по телефону.' }
@@ -251,7 +327,11 @@ export function okTexts(
       return { title: 'Готово.', text: 'Новости будут приходить на {email}' };
     case 'waitlist':
       return o.zhk?.salesStart
-        ? { title: 'Готово.', text: `Сообщим о старте продаж «${o.zhk.name}» — ${dateText(o.zhk.salesStart)}` }
+        ? {
+            title: 'Готово.',
+            text: `Сообщим о старте продаж «${o.zhk.name}» — ${dateText(o.zhk.salesStart)}`,
+            after: 'Продажи уже открыты — менеджер позвонит и расскажет о квартирах {when}',
+          }
         : generic;
     default:
       return generic;

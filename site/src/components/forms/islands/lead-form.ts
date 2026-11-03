@@ -1,21 +1,24 @@
-// <lead-form> (§7.3 Ж, intent, ≤ 6 КБ br с зависимостями; 80 §80.3, §80.5, 40 §40.7.6): маска телефона и «Номер
-// другой страны», проверка на blur после изменения и на submit (сводка, фокус на первое неверное, aria-invalid),
-// префилл строкой «{name}, {phone} · Изменить» (3.3.7), черновик form:draft (300 мс, без согласий), отправка через
-// submitLead(), успех с CLS 0 (min-block-size формы), ошибка с [Повторить] тем же кодом, сегменты B14, waitlist после
-// старта продаж. Делегирование на <lead-form>: клоны форм (диалог, сегменты) обслуживаются без повторной привязки.
-// Цели и параметры — DOM-событиями (их слушает lib/metrika.ts после согласия): импорт frame или metrika утяжелил бы
-// остров. Тексты успеха и ошибки отправки — SSR (<template> формы), здесь только подстановки.
-import { dayLong, slotDate, whenText, type Hours } from '~/lib/hours';
-import { applyMask, phoneError, phoneOf, phonePretty } from '~/lib/mask';
+// <lead-form> (§7.3 Ж, intent, ≤ 6 КБ br; 80 §80.3, §80.5, 40 §40.7.6): маска телефона и «Номер другой страны»,
+// проверка на blur после изменения и на submit (сводка, фокус на первое неверное, aria-invalid), префилл строкой
+// «{name}, {phone} · Изменить» (3.3.7), черновик form:draft (300 мс, без согласий), отправка через submitLead(),
+// успех с CLS 0 (min-block-size формы), ошибка с [Повторить] тем же кодом, сегменты B14, waitlist после старта продаж.
+// Делегирование на <lead-form>: клоны форм (диалог, сегменты) обслуживаются без повторной привязки. Контекст кнопки
+// (тексты, чип, формат, VIP) применяет open.ts до вставки клона — остров его не перерисовывает.
+// Отправка — две ступени (ревью r1 perf P0-2, P1-1): остров открывается без lib/hours, lib/storage и текстов; чанк
+// payload (сборка, транспорт, тексты 70 §70.14.6) грузится на первом вводе или отправке, hours — на отправке. Оба без
+// зависимостей. Хранилища — тем же форматом, что lib/storage.ts (JSON, try/catch), но без его чанка: ключи form:*,
+// msg:code сессионные, памяти вкладки вне страницы у них и так нет; attr.v1 читает payload (attrOf).
+// Цели и параметры — DOM-событиями (их слушает lib/metrika.ts после согласия).
+import { applyMask, phoneError, phoneOf, phonePretty, PHONE_CODES } from '~/lib/mask';
 import { leadCode } from '~/lib/code';
-import { lsGet, ssGet, ssSet } from '~/lib/storage';
 import { leadGoal } from '~/data/goals';
-import type { FormId, LeadContext, Place } from '~/types/contracts';
+import type { FormId, LeadContext } from '~/types/contracts';
 import type { Values } from '../payload';
 import type { Provider } from '../submit';
-import { summaryText, type MsgKey } from '../texts';
+import type { MsgKey } from '../texts';
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+type Texts = Record<MsgKey, string>;
 interface State {
   t0: number;
   started?: boolean;
@@ -28,10 +31,8 @@ type Drafts = Record<string, Values>;
 
 const NAME_RE = /^[\p{L}][\p{L}\s'’.-]{1,59}$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-/** Тексты (texts.ts) — из #tpl-lead-err LeadDialog: <li class="{ключ}">; кириллица — в HTML, не в острове */
+/** Прототип строки ошибки (иконка + текст) — #tpl-lead-err LeadDialog */
 const TPL = document.getElementById('tpl-lead-err') as HTMLTemplateElement | null;
-const MSGS = Object.fromEntries([...(TPL?.content.querySelectorAll('li') ?? [])].map((li) => [li.className, li.textContent ?? '']));
-const t = (k: MsgKey) => MSGS[k] ?? '';
 /** Ключ текста «пусто» по имени поля (70 §70.14.6); телефон — lib/mask.ts */
 const EMPTY: Record<string, MsgKey> = {
   name: 'nameEmpty',
@@ -42,18 +43,48 @@ const EMPTY: Record<string, MsgKey> = {
   consent_pd: 'consentPd',
   clientConsent: 'clientConsent',
 };
+const BAD: Record<string, MsgKey> = {
+  name: 'nameBad',
+  clientName: 'nameBad',
+  email: 'emailBad',
+  inn: 'inn',
+  agency: 'agency',
+  tradeArea: 'area',
+};
+/** Короткие имена согласий в сводке */
+const SUM: Record<string, MsgKey> = { consent_pd: 'sumPd', consent_ad: 'sumAd', clientConsent: 'sumClient' };
 const SKIP = ['consent_pd', 'consent_ad', 'clientConsent', 'website', 'lead', 'ctx'];
 const states = new WeakMap<HTMLFormElement, State>();
 /** Телефоны с кодом другой страны: маска выключена */
 const intl = new WeakSet<HTMLInputElement>();
 const root = document.documentElement;
 const emit = (type: 'goal' | 'param', detail: object) => document.dispatchEvent(new CustomEvent(type, { detail }));
+/** Тексты, сборка и транспорт — чанк send.ts по первому вводу; часы — на отправке (lib/hours, общий с frame) */
+const sender = () => import('../send');
+const clock = () => import('~/lib/hours');
+let T: Texts | undefined;
+const texts = async (): Promise<Texts> => (T ??= (await sender()).MSG);
+
+/** sessionStorage / localStorage: JSON, ошибки — как пусто (приватный режим, запрет cookie) */
+const get = <T>(area: 'sessionStorage' | 'localStorage', k: string): T | null => {
+  try {
+    return JSON.parse(window[area].getItem(k) ?? 'null') as T | null;
+  } catch {
+    return null;
+  }
+};
+const ssGet = <T>(k: string) => get<T>('sessionStorage', k);
+const ssSet = (k: string, v: unknown) => {
+  try {
+    sessionStorage.setItem(k, JSON.stringify(v));
+  } catch {}
+};
 
 const isField = (el: unknown): el is Field =>
   el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement;
 const named = <T = HTMLInputElement>(f: HTMLFormElement, n: string) => f.elements.namedItem(n) as T | null;
 /** «{form} {segment} {provider}» */
-const lead = (f: HTMLFormElement) => named(f, 'lead')!.value.split(' ') as [FormId, string, Provider];
+const lead = (f: HTMLFormElement) => named(f, 'lead')!.value.split(' ') as [FormId, string, Provider?];
 const ctxOf = (f: HTMLFormElement): LeadContext => {
   try {
     return JSON.parse(named(f, 'ctx')!.value || '{}');
@@ -62,8 +93,6 @@ const ctxOf = (f: HTMLFormElement): LeadContext => {
   }
 };
 const setCtx = (f: HTMLFormElement, c: LeadContext) => (named(f, 'ctx')!.value = JSON.stringify(c));
-const hours = (): Hours =>
-  JSON.parse(document.querySelector<HTMLElement>('.write__air')?.dataset.json ?? '{"from":"10:00","to":"21:00","off":[]}');
 const st = (f: HTMLFormElement): State => {
   let s = states.get(f);
   if (!s) states.set(f, (s = { t0: performance.now(), dirty: new Set() }));
@@ -84,26 +113,16 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, ...kids:
   e.append(...kids);
   return e;
 };
+const icon = () => TPL?.content.querySelector('svg')?.cloneNode(true) ?? '';
 
-// ── Проверка ──
+// ── Проверка: message() — ключ текста, сами тексты — из чанка payload ──
 
-const BAD: Record<string, MsgKey> = {
-  name: 'nameBad',
-  clientName: 'nameBad',
-  email: 'emailBad',
-  inn: 'inn',
-  agency: 'agency',
-  tradeArea: 'area',
-};
-function message(x: Field, f: HTMLFormElement): string {
+function message(x: Field, f: HTMLFormElement): MsgKey | '' {
   const v = x.value.trim();
-  const empty = () =>
-    t(x.name === 'consent_ad' ? (lead(f)[0] === 'subscribe' ? 'consentAdSubscribe' : 'consentAdWaitlist') : (EMPTY[x.name] ?? 'required'));
+  const empty = (): MsgKey =>
+    x.name === 'consent_ad' ? (lead(f)[0] === 'subscribe' ? 'consentAdSubscribe' : 'consentAdWaitlist') : (EMPTY[x.name] ?? 'required');
   if (x instanceof HTMLInputElement && x.type === 'checkbox') return x.required && !x.checked ? empty() : '';
-  if (x.type === 'tel') {
-    const e = phoneError(v, x.name === 'phone' ? (named<HTMLSelectElement>(f, 'phoneCode')?.value ?? '') : '', x.required);
-    return e && t(e);
-  }
+  if (x.type === 'tel') return phoneError(v, x.name === 'phone' ? (named<HTMLSelectElement>(f, 'phoneCode')?.value ?? '') : '', x.required);
   if (!v) return x.required ? empty() : '';
   const n = Number(v.replace(',', '.'));
   const bad: Record<string, boolean> = {
@@ -114,9 +133,10 @@ function message(x: Field, f: HTMLFormElement): string {
     agency: v.length < 2,
     tradeArea: !(n >= 10 && n <= 500),
   };
-  return bad[x.name] ? t(BAD[x.name]!) : '';
+  return bad[x.name] ? BAD[x.name]! : '';
 }
 
+/** Строка ошибки — сразу под полем (у флажка — в конце блока согласия), aria-describedby, aria-invalid */
 function setError(x: Field, msg: string) {
   const id = `${x.id}-err`;
   let err = document.getElementById(id);
@@ -125,7 +145,8 @@ function setError(x: Field, msg: string) {
     if (!err) {
       err = (TPL?.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined) ?? el('p', 'field__err');
       err.id = id;
-      (x.closest('.field') ?? x.parentElement!).append(err);
+      if (x.type === 'checkbox') (x.closest('.field') ?? x.parentElement!).append(err);
+      else x.after(err);
     }
     (err.querySelector('span') ?? err).textContent = msg;
     x.setAttribute('aria-invalid', 'true');
@@ -138,34 +159,35 @@ function setError(x: Field, msg: string) {
   x.setAttribute('aria-describedby', [...ids].join(' '));
   if (!ids.size) x.removeAttribute('aria-describedby');
 }
-const check = (x: Field, f: HTMLFormElement) => {
-  const m = message(x, f);
-  setError(x, m);
-  return m;
-};
+async function check(x: Field, f: HTMLFormElement) {
+  const k = message(x, f);
+  if (!k) return setError(x, '');
+  const t = await texts();
+  const now = message(x, f); // за время загрузки текстов поле могли поправить
+  setError(x, now ? t[now] : '');
+}
 const status = (f: HTMLFormElement, ...kids: Node[]) => f.querySelector('.lead__status')!.replaceChildren(...kids);
 
-// ── Префилл, черновик, чип, старт продаж ──
+// ── Префилл, черновик, старт продаж ──
 
 function prefill(f: HTMLFormElement) {
   const c = ssGet<Contact>('form:contact');
   const name = named(f, 'name');
   const phone = named(f, 'phone');
-  if (!c?.phone || !phone || phone.value) return;
+  const line = f.querySelector<HTMLElement>('.lead__me');
+  if (!c?.phone || !phone || phone.value || !line) return;
   if (name && c.name && !name.value) name.value = c.name;
   phone.value = phonePretty(c.phone);
   if ((name && message(name, f)) || message(phone, f)) return;
   const boxes = [name, phone].flatMap((x) => (x ? [x.closest<HTMLElement>('.field')!] : []));
   boxes.forEach((b) => b.classList.add('lead__who'));
-  const btn = el('button', '', t('edit'));
-  btn.type = 'button';
-  const line = el('p', 'lead__me', [c.name, phone.value].filter(Boolean).join(', '), ' · ', btn);
-  btn.onclick = () => {
+  line.firstElementChild!.textContent = [c.name, phone.value].filter(Boolean).join(', ');
+  line.hidden = false;
+  line.querySelector('button')!.onclick = () => {
     boxes.forEach((b) => b.classList.remove('lead__who'));
-    line.remove();
+    line.hidden = true;
     (name ?? phone).focus();
   };
-  boxes[0]!.before(line);
 }
 
 function draft(f: HTMLFormElement, save = false) {
@@ -190,128 +212,78 @@ function init(lf: HTMLElement, f: HTMLFormElement) {
   if (states.has(f)) return;
   st(f);
   f.querySelectorAll<HTMLButtonElement>('[data-nojs-off]').forEach((b) => (b.disabled = false));
-  // waitlist после старта продаж (D83): форма уходит звонком, рекламное согласие — по желанию
+  // waitlist после старта продаж (D83, 80 §80.4): форма уходит звонком с label «Старт продаж «{zhk}»», рекламное
+  // согласие — по желанию; тексты и чип — версии data-after разметки
   const d = lf.dataset.start;
   if (d && root.classList.contains(`started-${d.replaceAll('-', '')}`)) {
     const [, seg, prov] = lead(f);
-    named(f, 'lead')!.value = `callback ${seg} ${prov}`;
+    named(f, 'lead')!.value = `callback ${seg} ${prov ?? 'stub'}`;
     const ad = named(f, 'consent_ad');
     if (ad) ad.required = false;
+    const label = f.querySelector('.lead__ctx[data-after] span')?.textContent;
+    if (label) setCtx(f, { ...ctxOf(f), label });
   }
   draft(f);
   prefill(f);
-  const c = ctxOf(f);
-  if (c.label && !f.querySelector('.lead__chip'))
-    (f.querySelector('.lead__h') ?? f.firstElementChild)!.after(el('div', 'lead__ctx', el('p', 'lead__chip', c.label)));
   const cc = f.querySelector<HTMLDetailsElement>('.lead__cc');
   if (cc?.open) countries(cc);
 }
 
-/** «Номер другой страны»: <select name="phoneCode"> из #tpl-lead-err — при раскрытии */
+/** «Номер другой страны» (80 §80.3): <select name="phoneCode"> перед полем номера — при раскрытии, убирается при закрытии */
 function countries(d: HTMLDetailsElement) {
-  if (!d.querySelector('select')) d.append(TPL!.content.querySelector('select')!.cloneNode(true));
+  const ph = d.closest('.field')?.querySelector<HTMLInputElement>('input[type=tel]');
+  if (!ph) return;
+  let sel = d.closest('.field')!.querySelector('select');
+  if (!d.open) {
+    sel?.remove();
+    intl.delete(ph);
+    return;
+  }
+  if (sel) return;
+  const region = new Intl.DisplayNames('ru', { type: 'region' });
+  sel = el('select', 'field__input lead__code');
+  sel.name = 'phoneCode';
+  sel.setAttribute('aria-label', 'Код страны');
+  const opt = (v: string, t: string) => Object.assign(document.createElement('option'), { value: v, textContent: t });
+  sel.append(
+    opt('', '+7 · Россия и Казахстан'),
+    ...PHONE_CODES.map(([c, n]) => opt(c, `+${n} · ${region.of(c)}`)),
+    opt('ZZ', 'Другой код'),
+  );
+  ph.before(sel);
 }
-/** Сборка заявки и транспорт — отдельным чанком без зависимостей, по первой отправке (80 §80.6.1) */
-const sender = () => import('../payload');
 
-// ── Отправка ──
-
-/** «онлайн, суббота, 7 ноября, 13–16» — день или интервал выбраны; формат — подпись радио, дата — как в payload */
-function chosen(f: HTMLFormElement, v: Values, h: Hours): string {
-  const day = Number(v.day?.[0]);
-  const slot = v.slot?.[0];
-  if (!day && !slot) return '';
-  const fmt = f.querySelector('[name=format]:checked')?.parentElement?.textContent?.trim() ?? '';
-  return [fmt && fmt[0]!.toLowerCase() + fmt.slice(1), day && dayLong(slotDate(day, slot, Date.now(), h)), slot?.replace('-', '–')]
-    .filter(Boolean)
-    .join(', ');
-}
-
-/** Клон <template class="{cls}"> формы с подстановкой {code} {when} {email} {choice} */
-function fill(f: HTMLFormElement, cls: string, vals: Record<string, string>): HTMLElement {
-  const node = f.querySelector<HTMLTemplateElement>(`template.${cls}`)!.content.firstElementChild!.cloneNode(true) as HTMLElement;
-  const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-  for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeValue = n.nodeValue!.replace(/\{(\w+)\}/g, (_, k) => vals[k] ?? '');
-  return node;
-}
+// ── Отправка: вторая ступень — send.ts (сборка, транспорт, успех, ошибка) ──
 
 async function send(lf: HTMLElement, f: HTMLFormElement) {
-  const s = st(f);
-  const [form, segment, provider] = lead(f);
   const btn = f.querySelector<HTMLButtonElement>('.lead__btn')!;
-  const label = [...btn.childNodes];
+  // «Отправляем…» (30 §30.7.1, 40 §40.6.6): Primary со спиннером, aria-disabled — фокус остаётся на кнопке
   btn.style.minInlineSize = `${btn.offsetWidth}px`;
-  btn.disabled = true;
+  btn.setAttribute('aria-disabled', 'true');
   btn.setAttribute('aria-busy', 'true');
-  btn.replaceChildren(t('sending'));
   status(f);
-  const v = values(f);
-  const h = hours();
-  const now = Date.now();
-  const ctx = ctxOf(f);
-  const intent =
-    form === 'lot'
-      ? ((lf.dataset.intent as 'book' | 'notify' | undefined) ?? (ctx.lotStatus === 'reserved' ? 'notify' : 'book'))
-      : undefined;
-  const { attrOf, buildPayload, paramsFor, submitLead } = await sender();
-  const p = buildPayload(
-    v,
-    {
-      form,
-      segment: segment as 'retail',
-      intent,
-      place: (f.dataset.place as Place) || 'page',
-      page: location.pathname,
-      code: (s.code ??= leadCode()),
-      ctx,
-      attr: attrOf(lsGet('attr.v1', null), now),
-      pdDoc: root.dataset.pdVer ?? 'soglasie-pd@1',
-      adDoc: root.dataset.adVer ?? 'soglasie-reklama@1',
-      now,
-      fillMs: performance.now() - s.t0,
-      hours: h,
-    },
-    { phoneOf, slotDate },
-  );
-  const mailto = document.querySelector<HTMLAnchorElement>('a[href^="mailto:"]')?.href.slice(7).split('?')[0];
-  const r = await submitLead(p, { provider, endpoint: f.action, mailto });
-  btn.replaceChildren(...label);
-  btn.disabled = false;
-  btn.removeAttribute('aria-busy');
-  if (!r.ok) {
-    const fail = fill(f, 'lead__fail', {});
-    if (r.error === 'validation') fail.querySelector('span')!.textContent = t('invalid');
-    fail.querySelector('button')!.onclick = () => f.requestSubmit();
-    return status(f, fail);
-  }
-  s.done = true;
-  if (p.phone) ssSet('form:contact', { name: p.name, phone: p.phone } satisfies Contact);
-  const all = ssGet<Drafts>('form:draft');
-  if (all?.[form]) {
-    delete all[form];
-    ssSet('form:draft', all);
-  }
-  emit('goal', { name: leadGoal(form, intent), params: paramsFor(p, ctx.quizLots ? 'quiz' : undefined) });
-  const choice = form === 'viewing' ? chosen(f, v, h) : '';
-  const ok = fill(f, 'lead__done', { code: r.code, when: whenText(now, h), email: p.email ?? '', choice });
-  if (!choice) ok.querySelector('.lead__ok-c')?.remove();
-  f.style.minBlockSize = `${f.offsetHeight}px`;
-  for (const c of f.children) (c as HTMLElement).hidden = true;
-  f.append(ok);
-  ok.querySelector<HTMLElement>('.lead__ok-h')?.focus();
+  const [S, hours] = await Promise.all([sender(), clock()]);
+  await S.send(lf, f, { s: st(f), lead: lead(f), ctx: ctxOf(f), values: values(f), leadCode, phoneOf, leadGoal, hours });
 }
 
-function submit(lf: HTMLElement, f: HTMLFormElement) {
+/** Сводка (70 §70.14.6): «Проверьте N полей: Имя, Телефон»; больше трёх — первое и «и ещё N» */
+async function submit(lf: HTMLElement, f: HTMLFormElement) {
   const s = st(f);
   if (s.done || f.querySelector('[aria-busy]')) return;
-  const bad = fields(f).filter((x) => x.type !== 'radio' && check(x, f));
+  const bad = fields(f).filter((x) => x.type !== 'radio' && message(x, f));
   if (!bad.length) return void send(lf, f);
-  const links = bad.flatMap((x, i) => {
-    const a = el('a', '', (x.labels?.[0]?.textContent ?? x.name).replace(/\(необязательно\)/, '').trim());
+  const [t, { summaryText }] = await Promise.all([texts(), sender()]);
+  for (const x of bad) setError(x, t[message(x, f) as MsgKey]);
+  const link = (x: Field) => {
+    const a = el('a', '', SUM[x.name] ? t[SUM[x.name]!] : (x.labels?.[0]?.textContent ?? x.name).replace(/\(необязательно\)/, '').trim());
     a.href = `#${x.id}`;
-    return i ? [', ', a] : [a];
-  });
-  status(f, el('div', 'status status--err', summaryText(bad.length, t('summary')), ' ', ...links));
+    return a;
+  };
+  const n = bad.length;
+  const p = el('p', '', summaryText(n, t.summary), ' ');
+  if (n > 3) p.append(link(bad[0]!), ` ${t.more.replace('{n}', String(n - 1))}`);
+  else bad.forEach((x, i) => p.append(...(i ? [', ', link(x)] : [link(x)])));
+  status(f, el('div', 'status status--err', icon(), p));
   bad[0]!.focus();
   emit('param', { name: 'form_error', value: { form: lead(f)[0], field: bad[0]!.name } });
 }
@@ -328,7 +300,7 @@ class LeadForm extends HTMLElement {
     this.addEventListener('input', (e) => this.#input(e));
     this.addEventListener('focusout', (e) => {
       const f = (e.target as Element).closest?.('form');
-      if (f && isField(e.target) && st(f).dirty.has(e.target)) check(e.target, f);
+      if (f && isField(e.target) && st(f).dirty.has(e.target)) void check(e.target, f);
     });
     this.addEventListener('change', (e) => this.#change(e));
     this.addEventListener('toggle', (e) => (e.target as Element).matches('.lead__cc') && countries(e.target as HTMLDetailsElement), true);
@@ -350,7 +322,7 @@ class LeadForm extends HTMLElement {
     });
     this.addEventListener('submit', (e) => {
       e.preventDefault();
-      submit(this, e.target as HTMLFormElement);
+      void submit(this, e.target as HTMLFormElement);
     });
     this.closest('dialog')?.addEventListener('close', () => {
       const f = this.querySelector('form');
@@ -366,7 +338,7 @@ class LeadForm extends HTMLElement {
     if (!s.started) {
       s.started = true;
       emit('goal', { name: 'form_start', params: { form: lead(f)[0], place: f.dataset.place || 'page' } });
-      void sender(); // чанк отправки — заранее: в момент отправки stub не делает ни одного запроса
+      void texts(); // вторая ступень — заранее: к blur и отправке тексты и сборка уже здесь
     }
     if (x instanceof HTMLInputElement && x.type === 'tel') applyMask(x, (e as InputEvent).inputType, intl.has(x));
     s.dirty.add(x);
@@ -382,7 +354,7 @@ class LeadForm extends HTMLElement {
       const ph = named(f, 'phone')!;
       if (x.value) intl.add(ph);
       else intl.delete(ph);
-      if (ph.value) check(ph, f);
+      if (ph.value) void check(ph, f);
     }
     // формат показа: выбранный ЖК скрыт фильтром (:has) — «Пока не решил» или единственный ЖК с залом
     if (x.name === 'format') {

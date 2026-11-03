@@ -2,10 +2,13 @@
 // Тело <LeadForm> (80 §80.2.1, §80.4, §80.7, 70 §70.10, §70.14.6): <form method="post" novalidate data-place> → H2 →
 // чип контекста → поля → согласия → honeypot → кнопка, подпись, Политика, демо-строка → <details> показа → строка
 // статуса → <template> успеха. Без JS кнопка disabled (`data-nojs-off`, снимает frame), рядом — <noscript> с tel: и
-// MAX. Скрытые поля: `lead` — «{form} {segment}», `ctx` — JSON LeadContext (frame сливает в него data-ctx кнопки).
+// MAX. Скрытые поля: `lead` — «{form} {segment} {provider}» (провайдер — PUBLIC_FORM_PROVIDER: остров не тянет
+// astro:env), `ctx` — JSON LeadContext (open.ts сливает в него data-ctx кнопки). Варианты по контексту (зал, VIP,
+// prices): тексты всех — в разметке (.lead__d — базовый, .lead__v--{вариант}), видимый выбирает CSS по классу формы
+// lead--{вариант} (SSR — по контексту страницы, open.ts — по data-ctx кнопки); data-json — признаки (formJson()).
 import type { FormId, LeadContext, Place } from '~/types/contracts';
 import { PUBLIC_FORM_ENDPOINT, PUBLIC_FORM_PROVIDER } from 'astro:env/client';
-import { rub } from '~/lib/format';
+import { hoursText, rub } from '~/lib/format';
 import { FORMS as PL, plural } from '~/lib/plural';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
@@ -18,7 +21,22 @@ import Icon from '../ui/Icon.astro';
 import Consent from './fields/Consent.astro';
 import Input from './fields/Input.astro';
 import ViewingDetails from './fields/ViewingDetails.astro';
-import { FORMS, formCtx, okTexts, segmentOf, textsFor, zhkChoices } from './forms.config';
+import {
+  CONTINUE_MAX,
+  FORMS,
+  V,
+  fieldsOf,
+  formCtx,
+  formJson,
+  okTexts,
+  requiredOf,
+  segmentOf,
+  showroomSub,
+  textsFor,
+  variantClasses,
+  variantsOf,
+  zhkChoices,
+} from './forms.config';
 
 interface Props {
   form: FormId;
@@ -33,9 +51,16 @@ interface Props {
 const { form, place, mode, context = {}, heading, headingTag = 'h2', p } = Astro.props;
 const def = FORMS[form];
 const H = headingTag;
-const { ctx, lot, plan, zhk, intent, vip, waitStart } = formCtx(form, context);
-const t = textsFor(form, ctx, { intent, mode, num: lot?.number });
+const { ctx, lot, plan, zhk, intent, waitStart } = formCtx(form, context);
+// Формы с вариантами (viewing, callback): базовые тексты — без контекста, варианты — V; выбирает CSS по классу
+const vars = variantsOf(form);
+const t = textsFor(form, vars.length ? {} : ctx, { intent, mode, num: lot?.number });
 const title = heading === undefined ? t.heading : heading;
+const json = formJson(form, { heading, ctx });
+const vt = textsFor(form, ctx, { intent, mode, num: lot?.number }); // с контекстом — подпись зала D9 (SSR)
+const zName = (ctx.zhk && json?.z?.[ctx.zhk]) || json?.z?.[''];
+/** Текст варианта: 0 — заголовок, 1 — кнопка, 2 — подпись (нет — базовый) */
+const vSpan = (v: (typeof vars)[number], i: 0 | 1 | 2): string | undefined => (V[v] as readonly string[])[i];
 
 // Чип (80 §80.7): лот · планировка · избранное, сравнение, подборка · label как есть; ✕ — у лота и планировки, кроме брони
 const n = (ids?: string[]) => ids?.length ?? 0;
@@ -53,6 +78,8 @@ const chip = !def.chip
             ? `${plural(n(ctx.quizLots), PL.apartment)} из подборки`
             : ctx.label;
 const chipX = (lot || plan) && intent !== 'book';
+// waitlist после старта (80 §80.4): чип «Старт продаж «{zhk}»» — версией data-after; label в ctx ставит остров
+const startChip = waitStart && zhk ? `Старт продаж «${zhk.name}»` : undefined;
 
 // Допы брони (D25): только при свободных машино-местах и кладовых ЖК
 const addons =
@@ -62,33 +89,70 @@ const program = ctx.calc?.program === 'family' || ctx.purchase === 'family' ? 'f
 const endpoint = PUBLIC_FORM_PROVIDER === 'endpoint' ? PUBLIC_FORM_ENDPOINT : undefined;
 // Страница записи: кнопка формы — ◀ страницы (20 §20.19), бар прячется, пока она в кадре
 const hero = mode === 'inline' && place === 'page';
-const req = (f: string) => (def.required as readonly string[]).includes(f);
+const req = (f: string) => (requiredOf(form, intent) as readonly string[]).includes(f);
+const provider = PUBLIC_FORM_PROVIDER ?? 'stub';
 const max = company.channels.max.url;
 const ok = okTexts(form, { intent, demo: SITE_DEMO, lot, zhk });
+const hoursLine = `${hoursText(company.hours)} по Москве`;
 ---
 
-<form class="lead__form" method="post" action={endpoint ?? url.service('spasibo')} novalidate data-place={place}>
+<form
+  class:list={['lead__form', variantClasses(form, ctx)]}
+  method="post"
+  action={endpoint ?? url.service('spasibo')}
+  novalidate
+  data-place={place}
+  data-json={json && JSON.stringify(json)}
+>
   {title !== false && (
     <H class="lead__h" id={`${p}-h`}>
-      {waitStart ? (
+      {waitStart && t.after ? (
         <Fragment>
           <span data-before={waitStart}>{tp(title)}</span>
-          <span data-after={waitStart}>Перезвоним вам</span>
+          <span data-after={waitStart}>{tp(t.after.heading)}</span>
         </Fragment>
       ) : (
-        tp(title)
+        <Fragment>
+          <span class="lead__d">{tp(title)}</span>
+          {heading === undefined &&
+            vars.map((v) =>
+              v === 'prices' ? (
+                <span
+                  class="lead__v lead__v--prices"
+                  set:html={tp(V.prices[0]).replace('{zhk}', `<span class="lead__z">${zName}</span>`)}
+                />
+              ) : (
+                <span class:list={['lead__v', `lead__v--${v}`]}>{tp(V[v][0])}</span>
+              ),
+            )}
+        </Fragment>
       )}
     </H>
   )}
-  {t.showroom && (
+  {vt.showroom ? (
     <Fragment>
-      <p class="lead__sub" data-before={t.showroom.date}>
-        {tp(t.showroom.before)}
+      <p class="lead__sub" data-before={vt.showroom.date}>
+        {tp(vt.showroom.before)}
       </p>
-      <p class="lead__sub" data-after={t.showroom.date}>
-        {tp(t.showroom.after)}
+      <p class="lead__sub" data-after={vt.showroom.date}>
+        {tp(vt.showroom.after)}
       </p>
     </Fragment>
+  ) : (
+    json?.sr &&
+    vars.includes('showroom') && (
+      <p class="lead__sub lead__sub--v">
+        <span class="lead__b">{tp(showroomSub(json.sr).before)}</span>
+        <span class="lead__a">{tp(showroomSub(json.sr).after)}</span>
+      </p>
+    )
+  )}
+  {startChip && (
+    <div class="lead__ctx" data-after={waitStart}>
+      <p class="lead__chip">
+        <span>{tp(startChip)}</span>
+      </p>
+    </div>
   )}
   {chip && (
     <div class="lead__ctx">
@@ -104,10 +168,13 @@ const ok = okTexts(form, { intent, demo: SITE_DEMO, lot, zhk });
       {lot && intent === 'book' && <Disclaimer kind="price" variant="short" />}
     </div>
   )}
-  <input type="hidden" name="lead" value={`${form} ${segmentOf(form, ctx)}`} />
+  <input type="hidden" name="lead" value={`${form} ${segmentOf(form, ctx)} ${provider}`} />
   <input type="hidden" id={`${p}-ctx`} name="ctx" value={JSON.stringify(ctx)} />
+  <p class="lead__me" hidden>
+    <span></span> · <button type="button">Изменить</button>
+  </p>
   <div class="lead__fields">
-    {def.fields.map((f) => {
+    {fieldsOf(form, intent).map((f) => {
       if (f === 'name')
         return (
           <Input
@@ -329,31 +396,42 @@ const ok = okTexts(form, { intent, demo: SITE_DEMO, lot, zhk });
   <div class="lead__status" role="status"></div>
   <div class="lead__go">
     <button class="btn btn--primary btn--l lead__btn" type="submit" disabled data-nojs-off data-hero-cta={hero ? '' : undefined}>
-      {waitStart ? (
+      {waitStart && t.after ? (
         <Fragment>
           <span data-before={waitStart}>{t.button}</span>
-          <span data-after={waitStart}>Жду звонка</span>
+          <span data-after={waitStart}>{t.after.button}</span>
         </Fragment>
       ) : (
-        <span>{tp(t.button)}</span>
-      )}
-    </button>
-    <p class="lead__note">
-      {tp(t.note)}
-      {intent === 'book' && (
         <Fragment>
-          {' · '}
-          <a href={url.way('bronirovanie')}>Условия брони</a>
+          <span class="lead__d">{tp(t.button)}</span>
+          {vars.map((v) => vSpan(v, 1) && <span class:list={['lead__v', `lead__v--${v}`]}>{tp(vSpan(v, 1)!)}</span>)}
         </Fragment>
       )}
-    </p>
+    </button>
+    {waitStart && t.after ? (
+      <p class="lead__note">
+        <span data-before={waitStart}>{tp(t.note)}</span>
+        <span data-after={waitStart}>{tp(t.after.note)}</span>
+      </p>
+    ) : (
+      <p class="lead__note">
+        <span class="lead__d">{tp(t.note)}</span>
+        {vars.map((v) => vSpan(v, 2) && <span class:list={['lead__v', `lead__v--${v}`]}>{tp(vSpan(v, 2)!)}</span>)}
+        {intent === 'book' && (
+          <Fragment>
+            {' · '}
+            <a href={url.way('bronirovanie')}>Условия брони</a>
+          </Fragment>
+        )}
+      </p>
+    )}
     <p class="lead__policy">
       Как мы обрабатываем данные — в <ExtLink href={url.legalDoc('politika')} text="Политике" icon="arrow-up-right" />
     </p>
     {SITE_DEMO && <Disclaimer kind="demo" variant="form" />}
     {lot && intent !== 'book' && <Disclaimer kind="zhk" queue={lot.queue.id} />}
   </div>
-  {form === 'viewing' && <ViewingDetails id={p} zhk={ctx.zhk} vip={vip} />}
+  {form === 'viewing' && <ViewingDetails id={p} zhk={ctx.zhk} />}
   <noscript>
     <p class="lead__nojs">
       Форма работает с JavaScript. Позвоните <a href={telHref(company.phone)}>{phoneText(company.phone)}</a> или{' '}
@@ -363,7 +441,11 @@ const ok = okTexts(form, { intent, demo: SITE_DEMO, lot, zhk });
   <template class="lead__fail">
     <div class="status status--err">
       <Icon name="triangle-alert" />
-      <span>{tp(`Не получилось отправить. Позвоните ${phoneText(company.phone)}. Данные сохранены в этом браузере до отправки.`)}</span>
+      <span>
+        {/* номер в прозе — одной строкой (ревью core r1 design) */}
+        Не получилось отправить. Позвоните <span class="nowrap">{phoneText(company.phone)}</span>.
+        {tp('Данные сохранены в этом браузере до отправки.')}
+      </span>
       <button class="btn btn--secondary btn--s" type="button">
         Повторить
       </button>
@@ -383,17 +465,49 @@ const ok = okTexts(form, { intent, demo: SITE_DEMO, lot, zhk });
       <p class="lead__ok-h" tabindex="-1">
         {tp(ok.title)}
       </p>
-      {ok.text && <p>{tp(ok.text)}</p>}
+      {ok.text &&
+        (ok.after && waitStart ? (
+          <Fragment>
+            <p data-before={waitStart}>{tp(ok.text)}</p>
+            <p data-after={waitStart}>{tp(ok.after)}</p>
+          </Fragment>
+        ) : (
+          <p>{tp(ok.text)}</p>
+        ))}
       {form === 'viewing' && <p class="lead__ok-c">{'Вы выбрали: {choice}.'}</p>}
-      {mode === 'template' ? (
-        <button class="btn btn--secondary" type="button" commandfor="lead" command="close">
-          Закрыть
-        </button>
-      ) : (
-        <a class="btn btn--secondary" href={url.kvartiry()}>
-          Выбрать квартиру
-        </a>
-      )}
+      <div class="lead__next">
+        <p class="lead__next-h">Что дальше</p>
+        <ul role="list">
+          <li>
+            <Icon name="phone" />
+            <a href={telHref(company.phone)}>{`Позвонить ${phoneText(company.phone)}`}</a>
+          </li>
+          <li>
+            <Icon name="map-pin" />
+            <a href={`${url.company('kontakty')}#marshrut`}>Как добраться до офиса</a>
+          </li>
+          <li>
+            <Icon name="clock" />
+            <span>{tp(hoursLine[0]!.toUpperCase() + hoursLine.slice(1))}</span>
+          </li>
+        </ul>
+      </div>
+      <p class="lead__ok-acts">
+        {mode === 'template' ? (
+          <button class="btn btn--secondary" type="button" commandfor="lead" command="close">
+            Закрыть
+          </button>
+        ) : (
+          <a class="btn btn--primary" href={url.kvartiry()}>
+            Выбрать квартиру
+          </a>
+        )}
+        {!SITE_DEMO && (
+          <a class="btn btn--secondary" href={max} data-msg="max" target="_blank" rel="noopener">
+            {CONTINUE_MAX}
+          </a>
+        )}
+      </p>
     </div>
   </template>
 </form>

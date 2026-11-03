@@ -1,9 +1,10 @@
-// Подбор и результат квиза (80 §80.10.3–80.10.4, 70 §70.14.6) — чанк острова по требованию: грузится вместе с
-// catalog.<hash>.json (с определением <quiz-flow>), чтобы ≤ 6 КБ острова хватило шагам. Только модули, которых нет в
-// самом острове (match, lots, слоты карточки catalog): тексты шагов и хранилище остров передаёт аргументами — так у
-// чанка нет общих с островом зависимостей (обёртку __vitePreload с __vite__mapDeps плагин core не снимает).
+// Подбор и результат квиза (80 §80.10.3–80.10.4, 70 §70.14.6) — вторая ступень острова: чанк грузится вместе с
+// catalog.<hash>.json на шаге бюджета (4-й) или при показе результата, не при определении <quiz-flow> (ревью r1 perf
+// P0-1: открытие квиза — только остров). Только модули, которых нет в самом острове (match, lots, слоты карточки):
+// тексты шагов и хранилище остров передаёт аргументами — у чанка нет общих с островом зависимостей (обёртку
+// __vitePreload с __vite__mapDeps плагин core пока не снимает). Ссылки на лот — шаблоны SSR (card.ts), без routes.
 import { match, quizProgram, quizTokens, wantHits, type MatchResult, type ZhkInfo } from '~/lib/match';
-import { lotSlots, slotLotOfRow, type LotSlots } from '~/lib/catalog/status';
+import { cardSlots, type CardSlots, type LotHrefs } from './card';
 import { pluralForm } from '~/lib/plural';
 import type { QuizAnswers, QuizState } from '~/lib/storage';
 import type { ClientCatalog } from '~/types/catalog';
@@ -25,8 +26,9 @@ export interface RenderIn {
   /** Подписи ответов (summary()) и query каталога без «?» */
   answers: string[];
   query: string;
-  /** Адрес каталога и старт продаж ВЛ (SSR) */
+  /** Адрес каталога, шаблоны ссылок на лот и старт продаж ВЛ (SSR) */
   cat: string;
+  hrefs: LotHrefs;
   vlStart?: string;
   now?: number;
 }
@@ -117,13 +119,12 @@ export function render(o: RenderIn): RenderOut {
   proto.remove();
   const fav: RenderOut['fav'] = [];
   for (const l of r.lots) {
-    const sl = slotLotOfRow(o.d.c, l.i);
-    const s = lotSlots(sl);
+    const { lot: sl, ...s } = cardSlots(o.d.c, l.i, o.hrefs);
     fav.push({ id: l.id, p: l.price, l: `Кв. ${sl.number}, корп. ${sl.korpus} · ${sl.zhk.name}`, fp: l.plan });
     const li = proto.cloneNode(true) as HTMLElement;
     li.classList.add(`zhk--${l.zhk}`);
     li.querySelectorAll<HTMLElement>('[data-slot]').forEach((x) => {
-      const v = s[x.dataset.slot as keyof LotSlots];
+      const v = s[x.dataset.slot as keyof CardSlots] ?? '';
       if (x.dataset.slot === 'plan')
         x.replaceWith(Object.assign(new Image(112, 98), { className: x.className, alt: '', loading: 'lazy', decoding: 'async', src: v }));
       else if (x instanceof HTMLAnchorElement) x.href = v;
@@ -163,11 +164,14 @@ export function render(o: RenderIn): RenderOut {
       $('.quiz-res__send').classList.replace('btn--primary', 'btn--secondary');
     } else drop('.quiz-res__vip');
   }
+  // [Ещё N в каталоге]: href без query ([param-href], 80 §80.10.4) — query остров добавит по клику (data-json)
   const cat = $<HTMLAnchorElement>('.quiz-res__cat');
+  cat.href = o.cat;
   if (r.count > n) {
     cat.textContent = sub(RT.more, { n: r.count - n });
-    cat.href = o.query ? `${o.cat}?${o.query}` : o.cat;
+    if (o.query) cat.dataset.json = JSON.stringify(o.query);
   } else cat.textContent = RT.open;
+  if (r.vip) root.classList.add('quiz-res--vip');
   const vl = root.querySelector('.quiz-res__vl');
   const before = o.vlStart && (o.now ?? Date.now()) < Date.parse(`${o.vlStart}T00:00:00+03:00`);
   if (vl && !(r.vip && before)) vl.remove();

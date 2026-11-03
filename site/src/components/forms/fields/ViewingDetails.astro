@@ -7,13 +7,13 @@ import { slotsOf } from '~/lib/hours';
 import { NDASH } from '~/lib/format';
 import { company, ZHK } from '../../layout/chrome-data';
 import Icon from '../../ui/Icon.astro';
+import { TRANSFER } from '../forms.config';
 
 interface Props {
   id: string;
   zhk?: ZhkId;
-  vip: boolean;
 }
-const { id, zhk, vip } = Astro.props;
+const { id, zhk } = Astro.props;
 const z = zhk ? ZHK.find((x) => x.id === zhk) : undefined;
 const showroomZhk = new Set(company.salesOffices.filter((o) => o.showroom).flatMap((o) => o.projectIds));
 const LABEL: Record<ViewingFormat, string> = { office: 'Офис продаж', site: 'В ЖК', showroom: 'Демонстрационный зал', online: 'Онлайн' };
@@ -27,7 +27,6 @@ const def = formats[0];
 const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const DAY_FULL = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
 const slots = slotsOf(company.hours);
-const transfer = vip || (z?.km ?? 0) > 40;
 const APPS = [
   ['max', 'MAX'],
   ['telemost', 'Телемост'],
@@ -106,11 +105,13 @@ const APPS = [
         День и время — необязательно. Время московское
       </p>
     </fieldset>
-    {transfer && (
-      <label class="check">
-        <input type="checkbox" name="transfer" value="1" />
-        <span>{vip ? 'Покажет персональный менеджер в удобное вам время. Можем привезти и отвезти' : 'Можем привезти и отвезти'}</span>
-      </label>
-    )}
+    {/* трансфер — всегда в разметке: виден у VIP и ЖК дальше 40 км (классы формы lead--vip, lead--far — SSR и open.ts) */}
+    <label class="check lead__tr">
+      <input type="checkbox" name="transfer" value="1" />
+      <span>
+        <span class="lead__d">{TRANSFER[1]}</span>
+        <span class="lead__v lead__v--vip">{TRANSFER[0]}</span>
+      </span>
+    </label>
   </div>
 </details>

@@ -2,19 +2,23 @@
 // (клон <template id="tpl-quiz-step"> по quiz.config.ts), «Шаг N из M» + <progress>, фокус на <legend>, автопереход
 // 250 мс только после выбора указателем (3.2.2), с клавиатуры — «Далее». Ответы — в quiz.v1 после каждого выбора
 // (under7 — только в памяти), повторное открытие — «Продолжить с шага N» или готовый результат. #podbor в адресе:
-// открытие — pushState, «Назад» закрывает. Подбор и результат — чанк result.ts (match(), слоты lotSlots()) с
-// catalog.<hash>.json: оба грузятся сразу при определении острова; «Подбираем…» — скелетоном, сбой или 8 с —
-// «Не получилось подобрать.» + [Открыть каталог]. Цели — DOM-событиями (их слушает lib/metrika.ts после согласия).
+// открытие — pushState, «Назад» закрывает. Подбор и результат — вторая ступень: чанк result.ts (match(), слоты
+// карточки) с catalog.<hash>.json грузится на шаге бюджета (4-й) — к результату он готов, а открытие квиза стоит
+// только острова (ревью r1 perf P0-1); «Подбираем…» — скелетоном, сбой или 8 с — «Не получилось подобрать.» +
+// [Открыть каталог]. «Шаг N из M»: 3а «Дети» — тем же номером, что «Как покупать» (M не прыгает). Ответ шага 1 из
+// B17 (кнопка с value) — квиз сразу на шаге 2. Цели — DOM-событиями (их слушает lib/metrika.ts после согласия).
 // import() — через функцию-«шлюз», у чанка нет общих с островом модулей (см. result.ts).
 import { QT, answered, apply, catalogQuery, stepsFor, summary, valuesOf, type Group, type QuizData } from '../quiz.config';
 import { fav, lsSet, readQuiz, type QuizAnswers, type QuizState } from '~/lib/storage';
 import type { Data, RenderOut } from '../result';
+import type { LotHrefs } from '../card';
 
 interface Cfg extends QuizData {
   src: string;
   /** /kvartiry/ и /izbrannoe/ (url.* на сборке) */
   cat: string;
   fav: string;
+  hrefs: LotHrefs;
   vip: number;
   zhk: Record<string, [number, number, number]>;
   vlStart?: string;
@@ -53,6 +57,8 @@ class QuizFlow extends HTMLElement {
   #timer = 0;
   #place = 'page';
   #zhk?: string;
+  /** Ответ шага 1 с кнопки B17 */
+  #who?: string;
   #data?: Promise<Data>;
   #ready = false;
   #res?: RenderOut;
@@ -72,6 +78,7 @@ class QuizFlow extends HTMLElement {
         const b = (e.target as Element).closest?.<HTMLElement>('[commandfor="quiz"][command="show-modal"]');
         if (!b) return;
         this.#place = b.closest<HTMLElement>('[data-place]')?.dataset.place ?? 'page';
+        this.#who = (b as HTMLButtonElement).value || undefined;
         try {
           this.#zhk = (JSON.parse(b.dataset.ctx ?? '{}') as { zhk?: string }).zhk;
         } catch {}
@@ -81,7 +88,7 @@ class QuizFlow extends HTMLElement {
     this.addEventListener('pointerdown', () => (this.#ptr = true), true);
     this.addEventListener('keydown', () => (this.#ptr = false), true);
     this.addEventListener('change', (e) => this.#change(e.target as HTMLInputElement));
-    this.addEventListener('click', (e) => this.#click(e.target as Element));
+    this.addEventListener('click', (e) => this.#click(e));
     addEventListener('popstate', () => {
       if (this.#dlg.open && location.hash !== HASH) {
         this.#pushed = false;
@@ -89,7 +96,6 @@ class QuizFlow extends HTMLElement {
       }
     });
     addEventListener('hashchange', () => location.hash === HASH && !this.#dlg.open && this.#dlg.showModal());
-    this.#load().catch(() => {});
     if (this.#dlg.open) this.#open();
     else if (location.hash === HASH) this.#dlg.showModal();
   }
@@ -108,6 +114,9 @@ class QuizFlow extends HTMLElement {
       history.pushState(history.state, '', HASH);
       this.#pushed = true;
     }
+    const who = this.#who;
+    this.#who = undefined;
+    if (who) return this.#start(who);
     if (this.#shown) return this.#focus();
     this.#shown = true;
     const s = readQuiz();
@@ -116,6 +125,19 @@ class QuizFlow extends HTMLElement {
     if (s.done) return void this.#result();
     if (s.step > 0) return this.#resume(s.step);
     this.#go(0);
+  }
+
+  /** B17: ответ шага 1 уже выбран — сразу шаг 2 (прочие ответы сохраняются) */
+  #start(who: string) {
+    this.#shown = true;
+    const s = readQuiz();
+    if (s && !this.#started) [this.#a, this.#prog] = [s.answers, s.prog ?? null];
+    this.#a = apply(this.#steps()[0]!, this.#a, 'who', [who]);
+    if (!this.#started) {
+      this.#started = true;
+      emit('goal', { name: 'quiz_start', params: { place: this.#place } });
+    }
+    this.#go(1);
   }
 
   #closed() {
@@ -208,7 +230,11 @@ class QuizFlow extends HTMLElement {
       note.hidden = this.#under7 !== false;
       fs.append(note);
     }
-    this.#show(fs, [this.#ix + 1, steps.length]);
+    // «Шаг N из M»: 3а — номером «Как покупать», M — без 3а (знаменатель не прыгает при pay=family)
+    const main = steps.filter((x) => x.id !== 'family');
+    const n = main.indexOf(s.id === 'family' ? steps[this.#ix - 1]! : s);
+    this.#show(fs, [n + 1, main.length]);
+    if (this.#ix >= steps.findIndex((x) => x.id === 'budget')) void this.#load().catch(() => {}); // вторая ступень заранее
     this.#nav.querySelector<HTMLElement>('.quiz__back')!.hidden = this.#ix === 0;
     this.#next.textContent = this.#ix === steps.length - 1 ? QT.show : QT.next;
     this.#next.disabled = !answered(s, this.#a, this.#under7);
@@ -261,7 +287,14 @@ class QuizFlow extends HTMLElement {
     void this.#result();
   }
 
-  #click(t: Element) {
+  #click(e: Event) {
+    const t = e.target as Element;
+    // [Ещё N в каталоге]: query — по клику ([param-href]: внутренних ссылок с «?» нет)
+    const cat = t.closest?.<HTMLAnchorElement>('a.quiz-res__cat[data-json]');
+    if (cat) {
+      e.preventDefault();
+      return location.assign(`${cat.href}?${JSON.parse(cat.dataset.json!) as string}`);
+    }
     const b = t.closest?.('button');
     const c = b?.classList;
     if (!c) return;
@@ -305,6 +338,7 @@ class QuizFlow extends HTMLElement {
         answers: summary(this.#a),
         query: new URLSearchParams(catalogQuery(this.#a, this.#zhk)).toString(),
         cat: cfg.cat,
+        hrefs: cfg.hrefs,
         vlStart: cfg.vlStart,
       }));
       if (res.prog !== undefined) this.#prog = res.prog;

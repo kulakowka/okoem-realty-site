@@ -1,26 +1,51 @@
-/* Квиз (80 §80.10, 30 §30.13.3, 40 §40.7.6): B17 — текст 7/12 и кнопка справа. Диалог #quiz (.dlg кита + .quiz):
-   < 64em — на весь экран, ≥ 64em — 720 с постоянной высотой (шаги не прыгают); строки — шапка (прогресс сегментами
-   4 px), тело с прокруткой, низ (навигация шага или кнопки заявки результата). Ответы — радио-карточки кита (.choice). */
+/* Квиз (80 §80.10, 30 §30.13.3, 40 §40.7.6): B17 — текст и сразу первый вопрос чипами + кнопка. Диалог #quiz
+   (.dlg кита + .quiz): < 37.5em — на весь экран; шире — 720 по центру, высота по содержимому (не меньше 480,
+   не больше 760) — шаг не тонет в пустоте; строки — шапка (прогресс сегментами 4 px), тело с прокруткой, низ
+   (навигация шага или кнопки заявки результата). Ответы — радио-карточки кита (.choice), результат — карточки
+   строкой (план 112 + текст, 30 §30.13.3 «по ширине»). VIP — SS4 в заголовке и в блоке «Скоро». */
 @layer components {
   .quiz-block {
     padding-block: var(--section-y);
   }
   .quiz-block__in {
     display: grid;
-    gap: var(--space-5);
-    justify-items: start;
+    gap: var(--space-6);
   }
   .quiz-block__text {
     display: grid;
     gap: var(--space-3);
     max-inline-size: var(--measure);
   }
-  .quiz-block__text > * {
+  .quiz-block__text > *,
+  .quiz-block__go > * {
     margin: 0;
   }
   .quiz-block__text p {
     color: var(--color-text-2);
     font: 400 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  }
+  .quiz-block__go {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+  }
+  .quiz-block__q {
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+  }
+  .quiz-block__opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+  .quiz-block__btn {
+    margin-block-start: var(--space-2);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .quiz-block__opt:hover {
+      border-color: var(--ink-900);
+    }
   }
 
   .quiz {
@@ -32,9 +57,12 @@
     border-radius: 0;
   }
   .quiz__in {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    display: flex;
+    flex-direction: column;
     block-size: 100%;
+  }
+  :is(.quiz__head, .quiz__foot) {
+    flex: none;
   }
   .quiz__head {
     position: relative;
@@ -46,7 +74,7 @@
   .quiz__title {
     margin: 0;
     padding-inline-end: var(--space-9);
-    font: 500 1rem / 2.5rem var(--font-sans);
+    font: 500 var(--fs-body) / 2.5rem var(--font-sans);
   }
   .quiz__x {
     position: absolute;
@@ -81,6 +109,8 @@
     background-size: 100% 100%;
   }
   .quiz__body {
+    flex: 1 1 auto;
+    min-block-size: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: var(--space-6) var(--page-margin) var(--space-7);
@@ -142,7 +172,7 @@
     margin-block-start: var(--space-5);
   }
   .quiz-step--sub .quiz-step__q {
-    font: 500 1rem / 1.5rem var(--font-sans);
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
   }
   /* Дети — строка 1…5+, «Да · Нет», бюджет — по две: короткие подписи, без прокрутки на 360 */
   .quiz-step--family .quiz-step__opts {
@@ -174,15 +204,15 @@
     margin: var(--space-3) 0 0;
   }
 
-  /* Результат: карточка строкой (план 112 × 98 на подложке ЖК), 2 колонки ≥ 37.5em */
+  /* Результат: карточки строкой (план 112 × 98 на подложке ЖК + текст) одной колонкой на всех ширинах */
   .quiz-res {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
   }
-  /* длинные подписи кнопок («Приватный показ с персональным менеджером») переносятся, а не раздвигают диалог */
-  :is(.quiz-res__acts, .quiz-res__vl-acts) > * {
-    white-space: normal;
-    text-align: center;
+  .quiz-res--vip .quiz-res__h,
+  .quiz-res__vl-h {
+    color: var(--zhk-fg);
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
   }
   .quiz-res__ans {
     display: flex;
@@ -216,7 +246,7 @@
     display: grid;
     grid-template-columns: 112px minmax(0, 1fr);
     grid-auto-rows: min-content;
-    gap: 2px var(--space-3);
+    gap: 2px var(--space-4);
     min-block-size: 124px;
     padding: var(--space-3);
     border: 1px solid var(--chalk-300);
@@ -237,7 +267,7 @@
     object-fit: contain;
   }
   .quiz-card__h {
-    font: 600 1rem / 1.25rem var(--font-sans);
+    font: 600 var(--fs-body) / var(--lh-body) var(--font-sans);
   }
   .quiz-card__a {
     color: inherit;
@@ -250,7 +280,7 @@
     border-radius: inherit;
   }
   .quiz-card__price {
-    font: 600 1.125rem / 1.5rem var(--font-sans);
+    font: 600 var(--fs-lead) / var(--lh-lead) var(--font-sans);
   }
   .quiz-card__hits {
     display: flex;
@@ -267,12 +297,10 @@
     gap: var(--space-2);
   }
   .quiz-res__vl {
-    padding: var(--space-4);
+    gap: var(--space-3);
+    padding: var(--space-5);
     border-radius: var(--r-card);
     background: var(--zhk-tint);
-  }
-  .quiz-res__vl-h {
-    font: 500 1rem / 1.5rem var(--font-sans);
   }
   .quiz-res__vl-acts {
     display: flex;
@@ -289,6 +317,15 @@
   .quiz-res__acts {
     display: grid;
     gap: var(--space-2);
+  }
+  /* длинные подписи («Приватный показ с персональным менеджером») — во всю ширину, две ровные строки в 56
+     (30 §30.7.1: перенос — намеренный, поля 8; ревью r1 design P1-8) */
+  :is(.quiz-res__acts, .quiz-res__vl-acts) > * {
+    min-block-size: var(--control-l);
+    padding-block: var(--space-2);
+    white-space: normal;
+    text-wrap: balance;
+    text-align: center;
   }
   @media (hover: hover) and (pointer: fine) {
     .quiz-card:hover {
@@ -319,8 +356,35 @@
       }
     }
   }
+  @media (width < 37.5em) {
+    .quiz-res__vl-acts > * {
+      inline-size: 100%;
+    }
+  }
+  /* 768 и шире — диалог 720 по центру (8 колонок, ответы в два столбца), высота по содержимому */
   @media (width >= 37.5em) {
-    .quiz-res__list {
+    .quiz {
+      inline-size: min(720px, 100% - 2 * var(--page-margin));
+      block-size: fit-content; /* модальный диалог — inset 0: auto растянул бы его на всю высоту */
+      max-block-size: min(760px, 100dvh - 2 * var(--space-7));
+      margin: auto;
+      border-radius: var(--r-sheet);
+    }
+    .quiz__in {
+      block-size: auto;
+      min-block-size: min(480px, 100dvh - 2 * var(--space-7));
+      max-block-size: inherit;
+    }
+    :is(.quiz__head, .quiz__body, .quiz__foot) {
+      padding-inline: var(--space-8);
+    }
+    .quiz__foot {
+      padding-block-end: var(--space-4);
+    }
+    .quiz__x {
+      inset-inline-end: var(--space-4);
+    }
+    :is(.quiz-step--who, .quiz-step--bed, .quiz-step--pay, .quiz-step--ready, .quiz-step--want) > .quiz-step__opts {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .quiz-res__acts {
@@ -331,24 +395,9 @@
   }
   @media (width >= 64em) {
     .quiz-block__in {
-      grid-template-columns: minmax(0, 7fr) auto;
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
       align-items: end;
-      justify-content: space-between;
-    }
-    .quiz {
-      inline-size: min(720px, 100% - 2 * var(--page-margin));
-      block-size: min(760px, 100dvh - 2 * var(--space-7));
-      margin: auto;
-      border-radius: var(--r-sheet);
-    }
-    :is(.quiz__head, .quiz__body, .quiz__foot) {
-      padding-inline: var(--space-8);
-    }
-    .quiz__x {
-      inset-inline-end: var(--space-4);
-    }
-    :is(.quiz-step--who, .quiz-step--bed, .quiz-step--pay, .quiz-step--ready, .quiz-step--want) > .quiz-step__opts {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
     }
     .quiz-step--budget .quiz-step__opts {
       grid-template-columns: repeat(3, minmax(0, 1fr));

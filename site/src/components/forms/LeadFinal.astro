@@ -1,7 +1,8 @@
 ---
-// B14 «Офис и запись» (80 §80.2.1, 20 §20.3, D89 п. 4) — финал страницы, якорь #zayavka. `viewing`, `waitlist`:
-// карточка офиса 5/12 (имя, адрес, часы, номер, → /kontakty/#marshrut; ЖК presale — демонстрационный зал и [Записаться
-// в демонстрационный зал]) + <LeadForm mode="inline" id="zayavka" place="final"> 7/12; прочие формы — одна форма 8/12.
+// B14 «Офис и запись» (80 §80.2.1, 20 §20.3, D89 п. 4) — финал страницы, якорь #zayavka, место заявки — final.
+// `viewing`, `waitlist`: карточка офиса 5/12 (имя SS4, адрес, часы, номер, → /kontakty/#marshrut; ЖК presale —
+// демонстрационный зал, подпись D9 до и после старта продаж и [Записаться в демонстрационный зал]) + <LeadForm
+// mode="inline" id="zayavka"> 7/12; прочие формы — форма 8/12, справа ≥ 64em — слот `aside` (условия, контакт).
 // Фон — столбец «Фон» 20 (`surface`); на `dark` форма — светлая карточка (поля кита — на светлом).
 import type { FormId, LeadContext, Place, ZhkId } from '~/types/contracts';
 import { hoursText } from '~/lib/format';
@@ -11,6 +12,7 @@ import { tp } from '~/lib/typograf';
 import { company, zhkById } from '../layout/chrome-data';
 import Icon from '../ui/Icon.astro';
 import LeadForm from './LeadForm.astro';
+import { showroomSub } from './forms.config';
 
 interface Props {
   form: FormId;
@@ -21,15 +23,17 @@ interface Props {
   heading?: string;
   segments?: FormId[];
   surface?: 'base' | 'alt' | 'tint' | 'dark';
-  /** Место формы в заявке и целях (страницы зоны — kontakty, partneram) */
-  place?: Place;
 }
-const { form, zhk, office: officeId, context = {}, heading, segments, surface = 'base', place = 'final' } = Astro.props;
+const { form, zhk, office: officeId, context = {}, heading, segments, surface = 'base' } = Astro.props;
+const place: Place = 'final';
 const z = zhk ? zhkById(zhk) : undefined;
 const office = company.salesOffices.find((o) => o.id === (officeId ?? z?.office.id ?? 'office-main')) ?? company.salesOffices[0]!;
 const withOffice = form === 'viewing' || form === 'waitlist' || !!segments?.length;
 const hours = `${hoursText(company.hours)} по Москве`;
 const ctx: LeadContext = { ...context, ...(zhk ? { zhk } : {}) };
+// подпись зала (D9): до старта продаж — макет и дата, после — «Продажи 1-й очереди открыты…» (D83, data-after)
+const sub = office.showroom && z?.salesStart ? showroomSub(z.salesStart) : undefined;
+const aside = !withOffice && Astro.slots.has('aside');
 ---
 
 <section
@@ -38,6 +42,7 @@ const ctx: LeadContext = { ...context, ...(zhk ? { zhk } : {}) };
     surface !== 'base' && `surface--${surface}`,
     surface === 'dark' && 'lead-final--dark',
     withOffice && 'lead-final--office',
+    aside && 'lead-final--aside',
   ]}
   aria-labelledby="zayavka-h"
 >
@@ -60,6 +65,16 @@ const ctx: LeadContext = { ...context, ...(zhk ? { zhk } : {}) };
           Как добраться
           <Icon name="arrow-right" />
         </a>
+        {sub && (
+          <Fragment>
+            <p class="lead-final__sub" data-before={sub.date}>
+              {tp(sub.before)}
+            </p>
+            <p class="lead-final__sub" data-after={sub.date}>
+              {tp(sub.after)}
+            </p>
+          </Fragment>
+        )}
         {office.showroom && z && form !== 'viewing' && (
           <button
             class:list={['btn', surface === 'dark' ? 'btn--on-dark' : 'btn--secondary', 'lead-final__show']}
@@ -78,5 +93,10 @@ const ctx: LeadContext = { ...context, ...(zhk ? { zhk } : {}) };
     <div class="lead-final__form">
       <LeadForm form={form} place={place} mode="inline" id="zayavka" context={ctx} heading={heading} segments={segments} />
     </div>
+    {aside && (
+      <div class="lead-final__aside">
+        <slot name="aside" />
+      </div>
+    )}
   </div>
 </section>

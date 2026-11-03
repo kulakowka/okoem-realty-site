@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FORM_IDS, type FormId, type LeadContext } from '../types/contracts';
 import { company } from '../data/company';
-import { buildPayload as build, paramsFor, type Meta, type Values } from '../components/forms/payload';
+import { buildPayload as build, DOCS, paramsFor, type Meta, type Values } from '../components/forms/payload';
 import { phoneOf } from './mask';
 import { slotDate } from './hours';
 import { FORMS, leadRules, segmentOf } from '../components/forms/forms.config';
@@ -138,5 +138,15 @@ describe('lib/lead.ts + buildPayload (80 §80.6.2, §80.17)', () => {
     expect(PLACES).toContain('napisat');
     const big = buildPayload(filled('callback'), meta('callback', { ctx: { favorites: Array.from({ length: 51 }, (_, i) => `l${i}`) } }));
     expect(schema.safeParse(big).success).toBe(false);
+  });
+});
+
+// pdDoc/adDoc = frontmatter (80 §80.17, D59): документы — зона content (src/content/legal); до их влития тест молчит
+const LEGAL = import.meta.glob<string>('../content/legal/soglasie-*.md', { eager: true, query: '?raw', import: 'default' });
+const version = (doc: string) => /^version:\s*(\d+)\s*$/m.exec(LEGAL[`../content/legal/${doc}.md`] ?? '')?.[1];
+describe.skipIf(!Object.keys(LEGAL).length)('версии согласий в заявке = frontmatter content/legal (D59)', () => {
+  it('soglasie-pd, soglasie-reklama', () => {
+    expect(DOCS.pd).toBe(`soglasie-pd@${version('soglasie-pd')}`);
+    expect(DOCS.ad).toBe(`soglasie-reklama@${version('soglasie-reklama')}`);
   });
 });

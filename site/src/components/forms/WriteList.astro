@@ -1,5 +1,5 @@
 ---
-// Строки «Написать» (80 §80.9): Позвонить → MAX → ВКонтакте → почта → [Перезвоните мне]. WriteSheet рисует их дважды:
+// Строки «Написать» (80 §80.9): Позвонить → MAX → ВКонтакте → почта (текстом, без иконки — 30 §30.15) → [Перезвоните мне]. WriteSheet рисует их дважды:
 // в <template id="tpl-napisat"> (клон при первом открытии — вне каркаса 60 §60.14) и в <noscript> (без JS).
 import { phoneText, telHref } from '~/lib/phone';
 import Icon from '../ui/Icon.astro';
@@ -28,10 +28,7 @@ const ext = SITE_DEMO ? {} : { target: '_blank', rel: 'noopener' };
     </a>
   </li>
   <li>
-    <a href={`mailto:${company.email.sales}`}>
-      <Icon name="message-circle" />
-      Написать на почту
-    </a>
+    <a href={`mailto:${company.email.sales}`}>Написать на почту</a>
   </li>
   <li>
     <button class="write__cb" type="button" commandfor="lead" command="show-modal" value="callback">

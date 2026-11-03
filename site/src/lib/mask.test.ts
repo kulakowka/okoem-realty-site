@@ -29,7 +29,7 @@ describe('phoneOf и phoneError (80 §80.3, 70 §70.14.6)', () => {
     expect(phoneError('', '', false)).toBe('');
     expect(phoneError('+7 (916) 12')).toBe('phoneRu');
     expect(phoneError('123', 'DE')).toBe('phoneIntl');
-    expect(MSG.phoneRu).toBe('Проверьте номер: после +7 должно быть 10 цифр');
+    expect(MSG.phoneRu.replace(/\u00a0/g, ' ')).toBe('Проверьте номер: после +7 должно быть 10 цифр');
     expect(phoneError('+79161234567')).toBe('');
     expect(phonePretty('+79161234567')).toBe('+7 (916) 123-45-67');
     expect(phonePretty('+375291234567')).toBe('+375291234567');

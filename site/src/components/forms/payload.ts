@@ -1,15 +1,14 @@
 // Сборка заявки (80 §80.5 п. 2, §80.6.2): значения формы + контекст + код + место + атрибуция + согласия → LeadPayload.
 // Чистая функция без DOM: её зовёт остров lead-form на отправке, тест сверяет итог со схемой lib/lead.ts (zod) по
 // 12 формам. Метрика получает только paramsFor() — без ПДн, детей и семейного положения (D87).
-// Модуль без импортов (phoneOf, slotDate — аргументом `lib`): остров грузит его вместе с транспортом отдельным чанком
-// по первой отправке, и обёртка __vitePreload снимается (60 §60.8.1, бюджет острова ≤ 6 КБ br).
+// Часть второй ступени острова (чанк send.ts: первый ввод или отправка, ревью r1 perf P1-1). Без рантайм-импортов
+// (phoneOf, slotDate — аргументом `lib`): у чанка не должно быть зависимостей — иначе обёртка __vitePreload не
+// снялась бы (60 §60.8.1).
 import type { FormId, LeadContext, Place, ViewingFormat, ZhkId } from '~/types/contracts';
 import type { LeadPayload } from '~/lib/lead';
 import type { Channel } from '~/lib/attr';
 import type { phoneOf } from '~/lib/mask';
 import type { slotDate, Hours } from '~/lib/hours';
-
-export { submitLead } from './submit';
 
 /** Функции lib, которые сборке нужны (передаёт остров) */
 export interface PayloadLib {
@@ -36,6 +35,9 @@ export interface Meta {
   fillMs: number;
   hours: Hours;
 }
+
+/** Версии согласий, если <html data-pd-ver data-ad-ver> не задан (D59; тест сверяет с frontmatter content/legal) */
+export const DOCS = { pd: 'soglasie-pd@1', ad: 'soglasie-reklama@1' } as const;
 
 const ZK = new Set<string>(['sg', 'sl', 'tz', 'oy', 'vl']);
 const FORMATS = new Set<string>(['office', 'site', 'showroom', 'online']);

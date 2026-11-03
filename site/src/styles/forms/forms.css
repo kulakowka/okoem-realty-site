@@ -11,6 +11,7 @@
     display: grid;
     gap: var(--space-4);
     align-content: start;
+    min-inline-size: 0; /* длинная подпись кнопки не раздвигает форму за вьюпорт (ревью r1 design P1-1) */
   }
   .lead__form > * {
     margin: 0;
@@ -19,6 +20,34 @@
     color: var(--color-text-muted);
     font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
     max-inline-size: var(--measure);
+  }
+
+  /* Варианты по контексту (80 §80.4): зал, VIP, prices — тексты в разметке (.lead__d базовый, .lead__v--{вариант}),
+     видимый — по классу формы lead--{вариант} (SSR по странице, open.ts по data-ctx кнопки). Трансфер — у VIP и
+     ЖК дальше 40 км; подпись зала D9 без SSR-контекста — по дате старта (lead--after) */
+  :is(.lead__v, .lead__tr, .lead__sub--v, .lead__a) {
+    display: none;
+  }
+  .lead--showroom :is(.lead__h, .lead__btn) > .lead__v--showroom,
+  .lead--vip:not(.lead--showroom) .lead__h > .lead__v--vip,
+  .lead--vip .lead__tr .lead__v--vip,
+  .lead--prices .lead__v--prices,
+  .lead--after .lead__a {
+    display: inline;
+  }
+  .lead--showroom :is(.lead__h, .lead__btn):has(> .lead__v--showroom) > .lead__d,
+  .lead--vip:not(.lead--showroom) .lead__h > .lead__d,
+  .lead--vip .lead__tr .lead__d,
+  .lead--prices .lead__d,
+  .lead--after .lead__b,
+  .lead--showroom .lead__note {
+    display: none;
+  }
+  .lead--showroom .lead__sub--v {
+    display: block;
+  }
+  :is(.lead--vip, .lead--far) .lead__tr {
+    display: flex;
   }
 
   /* Чип контекста: лот · планировка · подборка · label; ✕ — цель 44 */
@@ -37,7 +66,7 @@
     border-radius: var(--r-card);
     background: var(--chalk-0);
     color: var(--ink-900);
-    font: 500 0.875rem / 1.25rem var(--font-sans);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
     font-variant-numeric: tabular-nums;
   }
   .lead__chip:has(.lead__chip-x) {
@@ -63,20 +92,19 @@
   .lead__fields {
     display: grid;
     gap: var(--space-4);
+    align-items: start; /* «Номер другой страны» растит колонку телефона, не поле рядом (ревью r1 design P1-5) */
   }
-  /* «Номер другой страны» — в строке лейбла справа; раскрыт — под полем, со списком кодов */
+  /* «Номер другой страны» — в строке лейбла справа (и раскрытая); код страны — <select> перед полем номера */
   .lead__fields > :has(> .lead__cc) {
     position: relative;
   }
   .lead__cc {
     position: absolute;
     inset: 0 0 auto auto;
-    font: 400 0.875rem / 1.25rem var(--font-sans);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
-  .lead__cc[open] {
-    position: static;
-    display: grid;
-    gap: var(--space-2);
+  .lead__code {
+    margin-block-end: var(--space-2);
   }
   .lead__cc > summary {
     position: relative;
@@ -94,9 +122,6 @@
     position: absolute;
     inset: -12px -8px;
   }
-  .lead__cc[open] > summary {
-    justify-self: end;
-  }
 
   /* Согласия 14/20: чекбокс 24, текст рядом, «Текст согласия ↗» — под текстом, зона 44 без своей высоты */
   .lead__agrees {
@@ -109,22 +134,23 @@
     gap: var(--space-3);
     min-block-size: 24px;
     padding-block: 0;
-    font: 400 0.875rem / 1.25rem var(--font-sans);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
     cursor: pointer;
   }
   .lead__doc {
     justify-self: start;
     margin-inline-start: 36px;
-    font: 400 0.875rem / 1.25rem var(--font-sans);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
   .lead__doc > a {
     position: relative;
     color: var(--color-link);
   }
+  /* зона 32: вниз — в промежуток до следующего согласия, вверх — не на текст своего (ревью r1 design P2-20) */
   .lead__doc > a::before {
     content: '';
     position: absolute;
-    inset: -12px -4px;
+    inset: -4px -4px -8px;
   }
   :is(.lead__doc, .lead__policy) svg {
     display: inline-block;
@@ -149,14 +175,36 @@
     display: grid;
     gap: var(--space-2);
     justify-items: start;
+    min-inline-size: 0;
   }
+  /* Кнопка формы: длинные подписи («Записаться в демонстрационный зал») — в две ровные строки, а не за край
+     (30 §30.7.1: перенос — намеренный, 56 и поля 8; ревью r1 design P1-1, P1-8) */
+  .lead__btn {
+    max-inline-size: 100%;
+    padding-block: var(--space-2);
+    white-space: normal;
+    text-wrap: balance;
+  }
+  /* «Отправляем…» (30 §30.7.1, 40 §40.6.6): цвет Primary, спиннер 16, фокус на кнопке (aria-disabled, не disabled) */
   .lead__btn[aria-busy='true'] {
+    --btn-bg: var(--color-primary);
+    --btn-fg: var(--color-on-primary);
+
     cursor: progress;
+  }
+  .lead__btn[aria-busy='true']::before {
+    content: '';
+    flex: none;
+    inline-size: 16px;
+    block-size: 16px;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
   }
   :is(.lead__note, .lead__policy, .lead__nojs, .lead__me) {
     margin: 0;
     color: var(--color-text-muted);
-    font: 400 0.875rem / 1.25rem var(--font-sans);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
   .lead__note {
     color: var(--color-text-2);
@@ -168,8 +216,8 @@
   }
   .lead__me {
     color: var(--color-text);
-    font-size: 1rem;
-    line-height: 1.5rem;
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
   }
   .lead__me > button {
     position: relative;
@@ -187,6 +235,7 @@
   }
   .lead__status a {
     color: inherit;
+    white-space: nowrap;
   }
 
   /* «Выбрать формат и время»: формат 2 × 2 при четырёх, приложение — только у «Онлайн», ЖК — по формату */
@@ -244,12 +293,18 @@
     border: 1px solid var(--stone-600);
     border-radius: var(--r-card);
     background: var(--chalk-0);
-    font: 500 0.875rem / 1.25rem var(--font-sans);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
     font-variant-numeric: tabular-nums;
     cursor: pointer;
   }
   .lead__days > .lead__pick {
     min-block-size: 56px;
+  }
+  /* < 24.375em семь чипов дня уже 44 — два ряда, 4 + 3 (30 §30.7.2: чип дня 48 × 56; ревью r1 design P2-20) */
+  @media (width < 24.375em) {
+    .lead__days {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
   .lead__pick > input {
     position: absolute;
@@ -303,6 +358,46 @@
     margin: 0;
     max-inline-size: var(--measure);
   }
+  /* «Что дальше» под текстом успеха: резерв высоты формы заполнен делом — номер, маршрут, часы (ревью r1 P2-11) */
+  .lead__next {
+    display: grid;
+    gap: var(--space-2);
+    justify-self: stretch;
+    margin-block-start: var(--space-3);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .lead__next > * {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lead__next-h {
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .lead__next li {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    min-block-size: var(--control-tap);
+  }
+  .lead__next svg {
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--pine-700);
+  }
+  .lead__next a {
+    color: inherit;
+  }
+  .lead__ok-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: var(--space-3) 0 0;
+  }
 
   /* Сегменты T01 B14: без JS — ссылки, с JS — радио */
   .lead__segs {
@@ -321,12 +416,21 @@
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
+  @media (width < 37.5em) {
+    .lead__btn {
+      inline-size: 100%;
+    }
+  }
   @media (width >= 37.5em) {
     .lead__fields {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .lead__fields > :not(:has([name='name'], [name='phone'], [name='clientName'], [name='clientPhone'])) {
+    .lead__fields > :not(:has([name='name'], [name='phone'], [name='clientName'], [name='clientPhone'], [name='agency'], [name='inn'])) {
       grid-column: 1 / -1;
+    }
+    /* partner: «Агентство» и ИНН (10–12 цифр) — одной строкой, ИНН — 3/8 (ревью r1 design P2-16) */
+    .lead--partner .lead__fields {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
     }
   }
 
@@ -422,6 +526,13 @@
   }
   .lead-final__show {
     margin-block-start: var(--space-3);
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .lead-final__sub {
+    max-inline-size: 36ch;
+    color: var(--color-text-2);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
   .lead-final--dark .lead-final__form {
     --color-text: var(--ink-900);
@@ -448,11 +559,28 @@
     .lead-final--office .lead-final__form {
       grid-column: 6 / span 7;
     }
+    /* прочие формы — 8/12, справа — слот aside (условия, контакт), липкий */
+    .lead-final__aside {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
+      align-self: start;
+      grid-column: 10 / span 3;
+    }
     .lead-final--dark .lead-final__form {
       padding: var(--space-8);
     }
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    .lead__btn[aria-busy='true']::before {
+      animation: lead-spin 0.8s linear infinite;
+    }
+    @keyframes lead-spin {
+      to {
+        rotate: 1turn;
+      }
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .lead__ok {
       transition: none;

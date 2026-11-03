@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { FORM_IDS } from '~/types/contracts';
 import { company } from '~/data/company';
-import { FORMS, okTexts, textsFor } from './forms.config';
+import { FORMS, fieldsOf, formJson, okTexts, requiredOf, textsFor, variantClasses, variantsOf } from './forms.config';
 import { MSG, summaryText } from './texts';
+import { tp } from '~/lib/typograf';
+import { zhkById as zhkView } from '../layout/chrome-data';
 
 /** Неразрывные пробелы (plural, типограф) — как обычные */
 const sp = (s?: string) => s?.replace(/\u00A0/g, ' ');
@@ -48,5 +50,35 @@ describe('forms.config (80 §80.4, 70 §70.14.6)', () => {
       'Проверьте 21 поле:',
       'Проверьте 22 поля:',
     ]);
+  });
+  it('тексты острова — уже после tp() (в клиент типограф не идёт)', () => {
+    for (const v of Object.values(MSG)) expect(tp(v)).toBe(v);
+  });
+  it('lot notify — только телефон (D86 п. 2): имени и допов нет', () => {
+    expect(fieldsOf('lot', 'notify')).toEqual(['phone']);
+    expect(requiredOf('lot', 'notify')).toEqual(['phone']);
+    expect(fieldsOf('lot', 'book')).toContain('name');
+  });
+  it('варианты по data-ctx: зал, VIP, prices, трансфер — классы формы и признаки data-json', () => {
+    expect(variantsOf('viewing')).toEqual(['showroom', 'vip']);
+    expect(variantsOf('callback')).toEqual(['prices']);
+    expect(variantsOf('partner')).toEqual([]);
+    expect(variantClasses('viewing', { zhk: 'vl', format: 'showroom' })).toEqual(['lead--showroom', 'lead--vip', 'lead--far']);
+    expect(variantClasses('viewing', { lotPrice: company.sales.vipThreshold })).toEqual(['lead--vip']);
+    expect(variantClasses('viewing', { zhk: 'tz' })).toEqual([]);
+    expect(variantClasses('callback', { topic: 'prices' })).toEqual(['lead--prices']);
+    const j = formJson('viewing')!;
+    expect(j.vip?.[0]).toBe(company.sales.vipThreshold);
+    expect(j.vip?.slice(1).sort()).toEqual(['sl', 'vl']);
+    expect(j.sr).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(formJson('callback')?.z?.['']).toBe(company.brand);
+    expect(formJson('viewing', { heading: false })?.h).toBe('Запись на показ');
+    expect(formJson('partner')).toBeUndefined();
+  });
+  it('waitlist после старта продаж — текст 70 §70.6.4 и [Перезвоните мне]; успех — «Продажи уже открыты…»', () => {
+    const t = textsFor('waitlist', { zhk: 'vl' });
+    expect(t.after?.button).toBe('Перезвоните мне');
+    expect(t.after?.heading).toMatch(/^Продажи 1-й очереди открыты/);
+    expect(okTexts('waitlist', { demo: false, zhk: zhkView('vl') }).after).toMatch(/^Продажи уже открыты — менеджер позвонит/);
   });
 });

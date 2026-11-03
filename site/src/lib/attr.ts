@@ -1,8 +1,9 @@
 // Атрибуция заявки (80 §80.13, D87; заменяет utm.ts «Сажени», D103): first и last касание в localStorage `attr.v1`
 // на 90 дней, на сервер — только вместе с заявкой. Читаем utm_*, erid, yclid (как «yandex / cpc», без значения),
 // внешний referrer (хост) и страницу входа; gclid, rb_clickid и прочие ID не читаем (ids — P1). ≤ 0,4 КБ br.
-// Без импортов: frame грузит модуль import() отдельным чанком без зависимостей (обёртка __vitePreload снимается);
-// остров заявки читает attr.v1 сам (payload.ts attrOf — то же правило TTL, тест сверяет).
+// Без импортов: frame грузит модуль import() отдельным чанком без зависимостей (обёртка __vitePreload снимается) в
+// idle каждой страницы — поэтому здесь только запись касания (captureAttr). Чтение для заявки (attrForLead 80 §80.5)
+// — payload.ts attrOf(): то же правило TTL, тест сверяет с mergeAttr.
 
 export interface Channel {
   src?: string;
@@ -90,10 +91,4 @@ export function captureAttr(now = Date.now()): void {
   try {
     if (next && next !== stored) localStorage.setItem(KEY, JSON.stringify(next));
   } catch {}
-}
-
-/** Только для заявки: {first, last} действующего состояния */
-export function attrForLead(now = Date.now()): { first?: Channel; last?: Channel } {
-  const s = read();
-  return fresh(s, now) ? { first: s.first, last: s.last } : {};
 }

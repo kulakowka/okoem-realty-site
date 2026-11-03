@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ATTR_KEYS, ATTR_TTL, attrForLead, captureAttr, mergeAttr, touchOf, type AttrState } from './attr';
+import { ATTR_KEYS, ATTR_TTL, captureAttr, mergeAttr, touchOf, type AttrState } from './attr';
 import { AD_KEYS } from './query';
 import { attrOf } from '../components/forms/payload';
 
@@ -59,9 +59,9 @@ describe('mergeAttr: first не перезаписывается, last — не 
   });
 });
 
-describe('captureAttr и attrForLead — через localStorage attr.v1', () => {
+describe('captureAttr — через localStorage attr.v1', () => {
   afterEach(() => vi.unstubAllGlobals());
-  it('пишет касание и отдаёт его только для заявки', () => {
+  it('пишет касание; заявка читает его тем же правилом TTL (payload.attrOf)', () => {
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (k: string) => store.get(k) ?? null,
@@ -71,22 +71,22 @@ describe('captureAttr и attrForLead — через localStorage attr.v1', () =>
     vi.stubGlobal('location', { href: `${SITE}/zhk/?utm_source=dzen` });
     vi.stubGlobal('document', { referrer: '' });
     captureAttr(T);
-    expect(JSON.parse(store.get('attr.v1')!)).toMatchObject({ v: 1, first: { src: 'dzen', landing: '/zhk/' } });
-    expect(attrForLead(T)).toMatchObject({ first: { src: 'dzen' } });
-    expect(attrForLead(T + ATTR_TTL + 1)).toEqual({});
+    const st = JSON.parse(store.get('attr.v1')!);
+    expect(st).toMatchObject({ v: 1, first: { src: 'dzen', landing: '/zhk/' } });
+    expect(attrOf(st, T)).toMatchObject({ first: { src: 'dzen' } });
+    expect(attrOf(st, T + ATTR_TTL + 1)).toEqual({});
   });
 });
 
-describe('payload.attrOf = attrForLead (одно правило TTL в острове и в attr.ts)', () => {
-  afterEach(() => vi.unstubAllGlobals());
+describe('payload.attrOf = правило TTL attr.ts (mergeAttr без касания)', () => {
   it('совпадает на свежем, просроченном, без last и битом состоянии', () => {
     const utm = touchOf(`${SITE}/?utm_source=a`, '', T)!;
     const ref = touchOf(`${SITE}/`, 'https://cian.ru/', T + 5000)!;
     const states: unknown[] = [{ v: 1, first: utm }, { v: 1, first: utm, last: ref }, { v: 2, first: utm }, null, { v: 1 }];
     for (const st of states)
       for (const now of [T + 1, T + ATTR_TTL - 1, T + ATTR_TTL + 4000, T + ATTR_TTL + 6000]) {
-        vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(st) });
-        expect(attrOf(st as never, now)).toEqual(attrForLead(now));
+        const live = mergeAttr(st as AttrState | null, null, now);
+        expect(attrOf(st as never, now)).toEqual(live ? { first: live.first, last: live.last } : {});
       }
   });
 });
