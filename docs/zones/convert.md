@@ -134,3 +134,5 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/z
 - accept 2026-11-03 21:28 · `0655772` · verify --zone convert: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-03 21:29 · `628e633` · verify --zone convert: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-03 22:17 · `c887b93` · verify --zone convert: ❌ красный (dist-report/verify.md) — единственный красный гейт `lint`: 3 дубля селекторов core (`layout.css:415` `.subnav__list`, `ui.css:439` `.ftr__in`, `ui.css:458` `.ftr__idea`; в `main` так же), файлы зоны — 0; check 313, unit 1523/1524, zone-guard, contract — ✅; дальше verify не идёт — прогон `--skip lint,seo-assert,link-graph` (таблица этапа 2): build, html-validate, budget, overflow, transfer, LH 4 × 100 ✅, красные `layout` (`[hyphen]` `<Disclaimer>` core) и `e2e` (регистр пути, `h2.mjs` qa) — чужие
