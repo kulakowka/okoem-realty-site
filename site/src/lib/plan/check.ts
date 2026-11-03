@@ -10,14 +10,16 @@ import {
   largestRect,
   polyInside,
   polysOverlap,
+  rectH,
   rectInside,
   rectsOverlap,
+  rectW,
   round1,
   round2,
   shoelace,
   type Rect,
 } from './geometry.ts';
-import { layoutLabels, scaleBox } from './labels.ts';
+import { layoutLabels, markerMin, scaleBox } from './labels.ts';
 import { sideRoom, swingRects, wallSpan } from './walls.ts';
 import { inlineFs, LABEL_PX, PLAN_K } from './scale.ts';
 import { sumTolerance } from './scaffold.ts';
@@ -202,30 +204,40 @@ export function checkLevel(g: PlanGeometry, lv: string, win: ReadonlySet<string>
     });
   });
 
-  // подписи: внутри помещения, не пересекаются при --plan-k 1 (узкий бокс: строки + номера) и 0,62 / 0,45
-  // (широкий: строки, включая запасные, + номера без запасной строки) — метрики TTF
+  // подписи при каждом --plan-k (1 · 0,62 · 0,45): у помещения ровно один видимый элемент; блок с полем и подложкой
+  // — внутри помещения (стены — вне полигона), вне квадратов открывания дверей (ревью P2-15), без пересечений
   const fs = inlineFs(g);
   const lab = layoutLabels(g, { fs, scale: LABEL_PX / fs });
-  type B = { id: string; box: Rect };
-  const narrow: B[] = [...lab.labels.filter((x) => !x.alt), ...lab.markers].map((x) => ({ id: x.room, box: x.box }));
-  const wide: B[] = [...lab.labels, ...lab.markers.filter((m) => !m.alt)].map((x) => ({ id: x.room, box: x.box }));
-  const sets: [number, B[]][] = [
-    [PLAN_K[0], narrow],
-    [PLAN_K[1], wide],
-    [PLAN_K[2], wide],
+  type B = { id: string; box: Rect; show: number; mark: boolean; origin?: [number, number] };
+  const all: B[] = [
+    ...lab.labels.map((x) => ({ id: x.room, box: x.box, show: x.show, mark: false, origin: x.origin })),
+    ...lab.markers.map((x) => ({ id: x.room, box: x.box, show: x.show, mark: true })),
   ];
-  for (const [k, boxes] of sets) {
+  const at = (b: B, k: number) => scaleBox(b.box, k, b.origin);
+  PLAN_K.forEach((k, bit) => {
+    const boxes = all.filter((b) => b.show & (1 << bit));
+    for (const r of g.rooms) {
+      const n = boxes.filter((b) => b.id === r.id).length;
+      // без подписи — только если не влез и уменьшенный номер (labels.ts: 14–18 px при k)
+      const bare = lab.bare.some((x) => x.room === r.id && x.show & (1 << bit));
+      const side = Math.min(rectW(largestRect(r.poly)), rectH(largestRect(r.poly)));
+      if (bare && side >= ((markerMin(10) + 1) * k) / (LABEL_PX / fs))
+        e.push(`${lv}/${r.id}: без подписи при k = ${k}, хотя номер влезает`);
+      if (r.type !== 'stair' && n !== (bare ? 0 : 1)) e.push(`${lv}/${r.id}: видимых подписей ${n} при k = ${k}`);
+    }
     for (const b of boxes) {
       const room = g.rooms.find((r) => r.id === b.id);
-      if (room && !rectInside(scaleBox(b.box, k), largestRect(room.poly), 1))
-        e.push(`${lv}/${b.id}: подпись выходит за помещение при k = ${k}`);
+      const box = at(b, k);
+      if (room && !rectInside(box, largestRect(room.poly), 1)) e.push(`${lv}/${b.id}: подпись выходит за помещение при k = ${k}`);
+      if (!b.mark && swings.some((z) => rectsOverlap(inflate(z, -1), box)))
+        e.push(`${lv}/${b.id}: подпись в открывании двери при k = ${k}`);
     }
     for (let i = 0; i < boxes.length; i++)
       for (let j = i + 1; j < boxes.length; j++) {
         const p = boxes[i] as B;
         const q = boxes[j] as B;
-        if (rectsOverlap(scaleBox(p.box, k), scaleBox(q.box, k))) e.push(`${lv}: подписи ${p.id} и ${q.id} пересекаются при k = ${k}`);
+        if (rectsOverlap(at(p, k), at(q, k))) e.push(`${lv}: подписи ${p.id} и ${q.id} пересекаются при k = ${k}`);
       }
-  }
+  });
   return e;
 }
