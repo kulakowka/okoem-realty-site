@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEMO_OG_TEXT } from '~/components/ui/disclaimer';
 import { OG_ALT } from '~/lib/seo';
-import { AI_LINE, DEFAULT_OG, DEMO_OG, RAZDEL, VL2_LINE, zhkNotes } from './og.config.mjs';
+import { DEFAULT_OG, DEMO_LINE, DEMO_OG, RAZDEL, VL2_LINE, zhkNotes } from './og.config.mjs';
 import {
   OG_H,
   OG_MAX_BYTES,
@@ -73,9 +73,9 @@ describe('раскладка 30 §30.16.3', () => {
     expect(l.wordmark).toMatchObject({ x: 60, y: 49, h: 40 });
     expect(l.lines[0]).toMatchObject({ text: 'Тихий затон', y: 200, size: 64, family: 'Source Serif 4' });
     expect(l.lines.find((t) => t.text === zhk.slogan)?.fill).toBe(zhk.accent);
-    expect(l.rules).toEqual([{ x0: 60, x1: 480, y: 430, stroke: C.rule, width: 1.5 }]);
+    expect(l.rules).toEqual([{ x0: 60, x1: 480, y: 430, stroke: C.rule, width: 2 }]); // ревью r1 P2-6: 1,5 таяли в превью
     const notes = l.lines.slice(-2);
-    expect(notes.map((t) => t.text)).toEqual([DEMO_OG, AI_LINE]);
+    expect(notes.map((t) => t.text)).toEqual([DEMO_OG, DEMO_LINE]);
     expect(bboxOf(notes[1]!).y + bboxOf(notes[1]!).h).toBeLessThanOrEqual(SAFE.y1);
     expect(checkLayout(l)).toEqual([]);
   });
@@ -85,7 +85,7 @@ describe('раскладка 30 §30.16.3', () => {
     expect(l.lines[2]?.y).toBe(320);
   });
   it('vl и default — с оговоркой D82', () => {
-    expect(zhkNotes('vl')).toEqual([DEMO_OG, AI_LINE, VL2_LINE]);
+    expect(zhkNotes('vl')).toEqual([DEMO_OG, DEMO_LINE, VL2_LINE]);
     expect(zhkNotes('sg')).toHaveLength(2);
   });
   it('razdel: фон pine-950, горизонт во всю ширину, кольцо знака — линия на 4/11 радиуса ниже центра', () => {
@@ -94,6 +94,7 @@ describe('раскладка 30 §30.16.3', () => {
     expect(l.rules[0]).toMatchObject({ x0: 0, x1: OG_W, y: 430 });
     const r = l.rings[0]!;
     expect(r.cy + (r.r * 4) / 11).toBeCloseTo(430, 1);
+    expect([l.rules[0]?.width, r.width, r.opacity]).toEqual([2, 3, 0.7]); // в превью 480 px ≈ 0,8–1,2 px
     expect(Math.max(...l.lines.map((t) => t.x + t.width))).toBeLessThan(r.cx - r.r);
     expect(checkLayout(l)).toEqual([]);
   });
@@ -121,7 +122,7 @@ describe('строки OG', () => {
     expect(adsProblems('Ставка 6 %')).toHaveLength(2);
     expect(adsProblems('Осталось 3 квартиры')).toEqual(['цены, платежи или счётчики']);
     expect(adsProblems('Рублёво‑Успенское шоссе · 14 км')).toEqual([]);
-    for (const t of [...Object.values(RAZDEL), DEMO_OG, AI_LINE, VL2_LINE, DEFAULT_OG.title, DEFAULT_OG.sub(5)])
+    for (const t of [...Object.values(RAZDEL), DEMO_OG, DEMO_LINE, VL2_LINE, DEFAULT_OG.title, DEFAULT_OG.sub(5)])
       expect(adsProblems(t), t).toEqual([]);
   });
   it('Dz og = DEMO_OG_TEXT core; заголовки razdel = og:image:alt (OG_ALT)', () => {

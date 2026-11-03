@@ -1,0 +1,92 @@
+// <FloorScheme> (30 §30.14.2, §30.3.3, D65, D77): схема каждого этажа каждой секции и каждого блока ТХ строится,
+// позиции = лоты этажа, ячейки не пересекаются и лежат в контуре, номер влезает, текущая — одна, ≈ 50 узлов.
+import { describe, expect, it } from 'vitest';
+import { getCatalog } from '../catalog/load.ts';
+import { blockModel, FLOOR_BOX, floorModel, floorSvg, type FloorRect } from './floor.ts';
+import { measure } from './fonts.ts';
+
+const cat = getCatalog();
+const nodes = (svg: string) => (svg.match(/<[a-z][a-zA-Z]*/g) ?? []).length;
+const overlap = (a: FloorRect, b: FloorRect) =>
+  a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+const inside = (a: FloorRect, o: FloorRect) =>
+  a.x >= o.x - 0.01 && a.y >= o.y - 0.01 && a.x + a.w <= o.x + o.w + 0.01 && a.y + a.h <= o.y + o.h + 0.01;
+
+/** Все пары (секция, этаж) с квартирами — у сайта и в данных; concept — тоже (лот vl-2 страницы не имеет) */
+const floors = [
+  ...new Map(
+    cat.lots.filter((l) => l.kind === 'apartment').map((l) => [`${l.sectionId}|${l.floor}`, [l.sectionId, l.floor] as const]),
+  ).values(),
+];
+
+describe('схемы этажей', () => {
+  it(`строятся все ${floors.length} этажей секций`, () => {
+    expect(floors.length).toBeGreaterThan(300);
+    for (const [s, f] of floors) expect(() => floorModel(s, f, undefined, cat), `${s} ${f}`).not.toThrow();
+  });
+  it('позиции = лоты этажа по pos; ячейки в контуре, без пересечений, не уже 30; номер влезает (Onest 600 12 px)', () => {
+    for (const [s, f] of floors) {
+      const m = floorModel(s, f, undefined, cat);
+      const lots = cat.lots.filter((l) => l.kind === 'apartment' && l.sectionId === s && l.floor === f);
+      expect(m.cells.map((c) => c.lotId).sort()).toEqual(lots.map((l) => l.id).sort());
+      for (const [i, a] of m.cells.entries()) {
+        expect(inside(a, m.outline!), `${s} ${f} ${a.lotId}`).toBe(true);
+        expect(a.w, `${s} ${f} ${a.lotId}`).toBeGreaterThanOrEqual(29.5);
+        expect(measure(String(a.number), 12, 600).w + 4, a.lotId).toBeLessThanOrEqual(a.w);
+        for (const b of m.cells.slice(i + 1)) expect(overlap(a, b), `${s} ${f} ${a.lotId}/${b.lotId}`).toBe(false);
+        for (const c of m.core) expect(overlap(a, c), `${s} ${f} ${a.lotId} ядро`).toBe(false);
+      }
+      expect(m.core[0]!.w).toBeGreaterThanOrEqual(39.5);
+    }
+  });
+  it('эталон T08 tz-k4-118: текущая одна (aria-current), свободные и бронь — ссылки, ≈ 50 узлов', () => {
+    const svg = floorSvg('tz-k4-s3', 4, 'tz-k4-118');
+    expect((svg.match(/aria-current="true"/g) ?? []).length).toBe(1);
+    const m = floorModel('tz-k4-s3', 4, 'tz-k4-118', cat);
+    for (const c of m.cells.filter((x) => !x.current)) {
+      const lot = cat.lots.find((l) => l.id === c.lotId)!;
+      expect(c.href !== null, c.lotId).toBe(lot.hasPage && (lot.status === 'free' || lot.status === 'reserved'));
+      if (c.href) expect(svg).toContain(`aria-label="${c.aria}"`);
+    }
+    expect(nodes(svg)).toBeLessThanOrEqual(60);
+    expect(svg).toMatch(
+      /^<div class="plan-floor"><svg class="plan-fl" viewBox="0 0 296 164" role="(group|img)" aria-labelledby="fl-tz-k4-s3-4-t"/,
+    );
+    expect(svg).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4</title>');
+  });
+  it('узлы: самый насыщенный этаж ≤ 70, только классы plan-*', () => {
+    let max = 0;
+    for (const [s, f] of floors) {
+      const svg = floorSvg(s, f);
+      max = Math.max(max, nodes(svg));
+      const classes = [...svg.matchAll(/class="([^"]+)"/g)].flatMap((x) => (x[1] as string).split(' '));
+      expect(classes.every((c) => c.startsWith('plan'))).toBe(true);
+    }
+    expect(max).toBeLessThanOrEqual(70);
+  });
+  it('aria-label ссылки: «118 — 3-комн., 72,1 м², свободна»', () => {
+    const c = floorModel('tz-k4-s3', 4, undefined, cat).cells.find((x) => x.lotId === 'tz-k4-118')!;
+    expect(c.aria).toMatch(/^118 — \d-комн\.( \(евро-\d\))?, [\d,]+ м², свободна$/);
+  });
+});
+
+describe('схема блока ТХ («Участок»)', () => {
+  const blocks = cat.buildings.filter((b) => b.kind === 'townhouseBlock');
+  it.each(blocks.map((b) => [b.id] as const))('%s: дом на участке, участки не пересекаются, всё в кадре', (id) => {
+    const m = blockModel(id, undefined, cat);
+    const box = { x: 0, y: 0, w: FLOOR_BOX.w, h: FLOOR_BOX.h };
+    expect(m.cells).toHaveLength(cat.buildings.find((b) => b.id === id)!.units!.length);
+    m.cells.forEach((c, i) => {
+      const p = m.plots[i]!;
+      expect(inside(c, p), c.lotId).toBe(true);
+      expect(inside(p, box)).toBe(true);
+      for (const q of m.plots.slice(i + 1)) expect(overlap(p, q)).toBe(false);
+    });
+  });
+  it('lot передаёт id блока в section: sg-t2, текущий — участок и дом подсвечены', () => {
+    const svg = floorSvg('sg-t2', 1, 'sg-t2-1');
+    expect(svg).toContain('plan-fl-plot--cur');
+    expect(svg).toContain('aria-current="true"');
+    expect(svg).toContain('Схема блока Т2');
+  });
+});
