@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { checkFile, contractIssues, stripComments } from './contract.mjs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkFile, checkHtml, contractIssues, distIssues, stripComments } from './contract.mjs';
 
 describe('qa/contract: канон §7.3 по src', () => {
   it('data-* — только из §7.3 Е (и data-nosnippet); комментарии не считаются', () => {
@@ -27,8 +30,68 @@ describe('qa/contract: канон §7.3 по src', () => {
       "[contract] src/components/catalog/islands/engine.ts: нет customElements.define('engine')",
     ]);
   });
+  it('класс кита data-table и селектор .data-table — не атрибуты; hash-состояние калькулятора — не якорь', () => {
+    expect(checkFile('src/a.astro', '<table class="data-table num">\n<div class:list={["data-table", x]}>')).toEqual([]);
+    expect(checkFile('src/a.ts', "el.querySelector('.data-table'); el.querySelector('[data-price]')")).toEqual([]);
+    expect(checkFile('src/a.astro', '<a href="#prog=market">р</a><a href="#prog=family&children=2">с</a>')).toEqual([]);
+    expect(checkFile('src/a.astro', '<table class="data-table">\n<p data-track>')).toEqual([
+      '[contract] src/a.astro:2: data-track вне §7.3 Е',
+    ]);
+  });
   it('stripComments не трогает URL в строках', () => {
     expect(stripComments("const u = 'https://x.ru/'; // data-zzz")).toBe("const u = 'https://x.ru/'; ");
   });
   it('репозиторий: src соответствует канону', () => expect(contractIssues()).toEqual([]));
+});
+
+describe('qa/contract: канон §7.3 по dist', () => {
+  const ok = `<html lang="ru" class="js cta-in-view started-20261114" data-pd-ver="soglasie-pd@1" data-ad-ver="soglasie-reklama@1"><body>
+    <main id="main"><button commandfor="lead" command="show-modal">x</button><dialog id="lead" closedby="closerequest"></dialog>
+    <button commandfor="menu">≡</button><template id="tpl-menu"></template>
+    <lot-filter data-load="idle"></lot-filter><a class="zhk-card zhk-card--feature zhk--tz" href="/zhk/tihiy-zaton/">ЖК</a>
+    <p class="disclaimer disclaimer--zhk disclaimer--short" data-disclaimer="zhk" data-queues="tz-1">СЗ</p>
+    <img src="/plans/tz-3e-72m-m.svg" alt=""><meta property="og:image" content="https://localhost/og/zhk-tihiy-zaton.jpg">
+    <svg><use href="/_astro/icons.DlyUAnOE.svg#i-heart"></use><use href="#brand-wordmark"></use></svg>
+    <section id="cell-preview" popover="manual"></section></main></body></html>`;
+  it('страница по канону — без нарушений', () => expect(checkHtml('/x/', ok)).toEqual([]));
+  it('нарочно сломанная страница: каждое правило — своя ошибка', () => {
+    const bad = `<html lang="ru" class="dark" data-store="0"><body><div data-store="0"></div>
+      <div data-track="1" data-act="like" data-disclaimer="legal"></div>
+      <x-widget></x-widget><fav-list data-load="visible"></fav-list><div data-load="idle"></div>
+      <button commandfor="quiz">?</button><dialog id="napisat" closedby="closerequest"></dialog>
+      <a class="lot-card lot-card--big zhk--xx">л</a><img src="/plans/plan-tz.svg" alt=""><use href="/sprite.svg#heart"></use>
+      <div id="cell-preview" popover="auto"></div></body></html>`;
+    expect(checkHtml('/b/', bad)).toEqual([
+      '[contract] /b/ <html>: класс dark вне §7.3 Е',
+      '[contract] /b/ <div>: data-store — только на <html>',
+      '[contract] /b/ <div>: data-track вне §7.3 Е',
+      '[contract] /b/ <div>: data-act="like" — не из fav·cmp·share·copy·print',
+      '[contract] /b/ <div>: data-disclaimer="legal" — не из zhk·mortgage·installment·offer·price·render·demo',
+      '[contract] /b/ <x-widget>: custom element <x-widget> вне островов §7.3 Ж',
+      '[contract] /b/ <fav-list>: data-load="visible" — у <fav-list> idle',
+      '[contract] /b/ <div>: data-load не на острове',
+      '[contract] /b/ <button>: commandfor="quiz" — нет #quiz и <template id="tpl-quiz">',
+      '[contract] /b/ <dialog#napisat>: closedby="closerequest" ≠ any (§7.3 Д)',
+      '[contract] /b/ <a>: .lot-card--big — вариант вне row·tile·compact',
+      '[contract] /b/ <a>: .zhk--xx — вариант вне sg·sl·tz·oy·vl',
+      '[contract] /b/ <img>: /plans/plan-tz.svg — путь вне §7.3 З',
+      '[contract] /b/ <use>: <use href="/sprite.svg#heart"> — не спрайт иконок §7.3 З',
+      '[contract] /b/ <div#cell-preview>: #cell-preview — <section popover="manual"> (§7.3 Д)',
+      '[contract] /b/: нет <main id="main"> (цель skip-link, §7.3 Д)',
+    ]);
+  });
+  it('сборка: имена файлов /og/ и /plans/ — по §7.3 З', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-contract-'));
+    try {
+      mkdirSync(join(dir, 'og'));
+      mkdirSync(join(dir, 'plans'));
+      writeFileSync(join(dir, 'index.html'), ok);
+      writeFileSync(join(dir, 'og', 'default.jpg'), '');
+      writeFileSync(join(dir, 'og', 'home.jpg'), '');
+      writeFileSync(join(dir, 'plans', 'genplan-tz-k2.svg'), '');
+      expect(distIssues(dir)).toEqual(['[contract] файл /og/home.jpg — имя вне §7.3 З']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

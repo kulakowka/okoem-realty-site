@@ -8,6 +8,9 @@ export default getViteConfig({
     include: ['src/**/*.test.ts', 'scripts/**/*.test.{ts,mjs}', '*.test.ts'],
     exclude: ['**/node_modules/**', 'e2e/**', 'dist*/**', '.cache/**'],
     environment: 'node',
+    // общая машина (12 зон, load ≈ 25–30): brotli q11, сборка планов и тесты гейтов в Chrome не укладываются в 5 с
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     reporters: process.env.VITEST_JSON ? ['default', ['json', { outputFile: process.env.VITEST_JSON }]] : ['default'],
   },
 });
