@@ -1,0 +1,122 @@
+// Образцовые фиды для тестов feeds-assert: YRL realty и YML «Квартиры в ЖК» из ожиданий feedExpect() (данные data),
+// плюс файлы dist, на которые они ссылаются (страницы лотов, ЖК, посадочных и планировок, PNG планов, JPEG ЖК).
+// Гейт принимает этот вывод без ошибок — образец разметки для pages/feeds/** (data, D92). Числа — из данных.
+import { jpeg, png } from './mini-site.mjs';
+
+const x = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const el = (name, body, attrs = '') => `<${name}${attrs}>${body}</${name}>`;
+const HTML = '<!doctype html><html lang="ru"><head><title>x</title></head><body><main><h1>x</h1></main></body></html>';
+
+/** YRL realty: офферы — свободные лоты */
+export function yrlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' } = {}) {
+  const offers = exp.lots.map((l) => {
+    const rooms = l.kind === 'townhouse' ? '' : l.studio ? el('studio', '1') : el('rooms', l.roomsLegal);
+    const year = l.readyQuarter.slice(0, 4);
+    const q = Number(l.readyQuarter.slice(-1));
+    return el(
+      'offer',
+      [
+        el('type', 'продажа'),
+        el('property-type', 'жилая'),
+        el('category', l.kind === 'townhouse' ? 'таунхаус' : 'квартира'),
+        el('url', `${site}${l.url}`),
+        el('creation-date', `${l.salesStart ?? '2026-01-15'}T10:00:00+03:00`),
+        el('last-update-date', `${l.updatedAt.slice(0, 10)}T10:00:00+03:00`),
+        el(
+          'location',
+          el('country', 'Россия') + el('region', 'Московская область') + el('locality-name', 'Городской округ') + el('address', 'Адрес ЖК'),
+        ),
+        el('sales-agent', el('phone', '+74950000000') + el('category', 'застройщик') + el('organization', 'ООО «СЗ»')),
+        el('deal-status', l.dealStatus),
+        el('price', el('value', l.price) + el('currency', 'RUB')),
+        el('area', el('value', l.area) + el('unit', 'кв. м')),
+        rooms,
+        l.kind === 'townhouse' ? el('lot-area', el('value', l.plot ?? 1) + el('unit', 'сотка')) : el('new-flat', 'да'),
+        l.kind === 'townhouse' ? '' : el('floor', l.floor),
+        el('building-name', x(l.buildingName)),
+        el('yandex-building-id', l.yandexBuildingId),
+        el('yandex-house-id', l.yandexHouseId),
+        el('building-state', l.buildingState),
+        l.buildingState === 'hand-over' ? '' : el('built-year', year) + el('ready-quarter', q),
+        el('image', `${site}${l.png}`, ' tag="plan"'),
+        el('image', `${site}/_astro/${l.zhk}-1.jpg`),
+        el('image', `${site}/_astro/${l.zhk}-2.jpg`),
+        el('description', x(`Квартира в ЖК. ${l.description}`)), // концовка — feedDescription() обычными пробелами
+      ].join(''),
+      ` internal-id="${l.id}"`,
+    );
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<realty-feed xmlns="http://webmaster.yandex.ru/schemas/feed/realty/2010-06">${el('generation-date', `${epoch}T00:05:00+03:00`)}${offers.join('\n')}</realty-feed>\n`;
+}
+
+/** YML «Квартиры в ЖК»: оффер ЖК, строки-группы и строки-планировки */
+export function ymlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' } = {}) {
+  const param = (n, v) => el('param', x(v), ` name="${n}"`);
+  const cats =
+    [['1', 'Квартира'], ['10', 'Студия', '1'], ['11', '1-комнатная', '1'], ['12', '2-комнатная', '1'], ['13', '3-комнатная', '1'], ['14', '4-комнатная и более', '1'], ['2', 'Таунхаус'], ['101', 'Жилой комплекс']] // prettier-ignore
+      .map(([id, n, p]) => el('category', n, ` id="${id}"${p ? ` parentId="${p}"` : ''}`))
+      .join('');
+  const sets = [
+    el('set', el('name', 'Жилые комплексы') + el('url', `${site}/zhk/`), ' id="zhk"'),
+    ...exp.zhks.map((z) => el('set', el('name', x(`ЖК «${z.name}»`)) + el('url', `${site}/zhk/${z.slug}/`), ` id="${z.id}"`)),
+  ].join('');
+  const offers = exp.yml.map((w) => {
+    const common = [
+      el('name', x(w.kind === 'zhk' ? 'ЖК' : `Строка ${w.id}`)),
+      el('url', `${site}${w.url}`),
+      el('price', w.price, ' from="true"'),
+      el('currencyId', 'RUR'),
+    ];
+    const tail = [el('description', x(`Факты. ${exp.descZhk(w.zhk)}`)), param('Конверсия', '1'), param('Тип предложения', 'Продажа')];
+    if (w.kind === 'zhk')
+      return el(
+        'offer',
+        [
+          ...common,
+          el('categoryId', '101'),
+          el('set-ids', 'zhk'),
+          ...[1, 2, 3, 4].map((i) => el('picture', `${site}/_astro/${w.zhk}-${i}.jpg`)),
+          ...tail,
+          ...[['Рынок жилья', 'Первичный'], ['Класс жилья', 'Бизнес'], ['Адрес', 'Адрес'], ['Число этажей', '9'], ['Сайт застройщика', `${site}/`], ['Отделка', 'Чистовая']].map(([n, v]) => param(n, v)), // prettier-ignore
+        ].join(''),
+        ` id="${w.id}"`,
+      );
+    const rows =
+      w.kind === 'group'
+        ? [
+            ['Число комнат', '2'],
+            ['Площадь', '40'],
+          ]
+        : [
+            ['Площадь', '40'],
+            ['Число комнат', '2'],
+            ['Этажи', '2–9'],
+          ];
+    return el(
+      'offer',
+      [
+        ...common,
+        el('categoryId', w.category),
+        el('set-ids', w.zhk),
+        el('picture', `${site}${w.png}`),
+        ...tail,
+        ...rows.map(([n, v]) => param(n, v)),
+        param('Число объявлений', w.count),
+      ].join(''),
+      ` id="${w.id}"`,
+    );
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<yml_catalog date="${epoch}T00:05:00+03:00"><shop>${el('name', 'Окоём')}${el('company', 'ООО «ГК «Окоём»»')}${el('url', `${site}/`)}<categories>${cats}</categories><sets>${sets}</sets><offers>${offers.join('\n')}</offers></shop></yml_catalog>\n`;
+}
+
+/** Файлы dist под фиды: страницы (HTML-заглушки), PNG планов 2000 px, JPEG ЖК 1440 px */
+export function feedFiles(exp, { site = 'https://localhost' } = {}) {
+  /** @type {Record<string, string | Buffer>} */
+  const files = { 'feeds/yrl-realty.xml': yrlXml(exp, { site }), 'feeds/yml-realty.xml': ymlXml(exp, { site }) };
+  const pagesOf = [...exp.lots.map((l) => l.url), ...exp.yml.map((w) => w.url)];
+  for (const u of pagesOf) files[`${u.slice(1)}index.html`] = HTML;
+  const plan = png(2000, 1400);
+  for (const p of new Set([...exp.lots.map((l) => l.png), ...exp.yml.map((w) => w.png).filter(Boolean)])) files[p.slice(1)] = plan;
+  for (const z of exp.zhks) for (const i of [1, 2, 3, 4]) files[`_astro/${z.id}-${i}.jpg`] = jpeg(1440, 960);
+  return files;
+}

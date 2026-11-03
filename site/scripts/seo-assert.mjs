@@ -1,0 +1,1654 @@
+#!/usr/bin/env node
+// SEO-гейт по dist (SPEC §6.4, 50 §50.6–§50.14; порт seo-assert «Сажени» с правилами «Окоёма») и общая библиотека разбора
+// dist для link-graph, uniqueness и feeds-assert. usage:
+//   node scripts/seo-assert.mjs [--dist dist-audit] [--mode open|closed|prod] [--site https://localhost] [--zone <z>]
+//                                [--only код,код] [--json <файл>] [--quiet]
+// Вывод: «✗ [код] /путь/: суть» — ошибка, «△ [код] …» — предупреждение: шаблон (templates.json pending, D112) или файл
+// чужой зоны ещё не сдан; exit 1 — есть ошибки. Сайт — --site, PUBLIC_SITE_URL или https://localhost (профиль audit).
+// Правила: [h1] [morph] [len] [desc-all] [intent-kw] [h1-title] [nbsp] [repeat] [canonical] [canonical-target] [404]
+//   [og] [mode] [robots] [clean-param-sync] [llms] [asset-noindex] [favicon] [route-contract] [redirect-chain]
+//   [sitemap] [lastmod] [imgloc] [jsonld] [jsonld-id] [schema-req] [schema-ban] [jsonld-visible] [dup] [question]
+//   [ad-meta] [price-sync] [count-sync] [facet-min]. Граф ссылок — link-graph.mjs, тексты — uniqueness.mjs, фиды — feeds-assert.mjs.
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import picomatch from 'picomatch';
+import { hosting } from '../hosting.config.mjs';
+import { FILES, match } from '../src/lib/routes.ts';
+import { AD_KEYS, QUERY_KEYS, cleanParam } from '../src/lib/query.ts';
+import { loadTemplates } from './qa/templates.mjs';
+import { loadZones } from './zone-guard.mjs';
+
+export const SITE_DIR = fileURLToPath(new URL('..', import.meta.url));
+export const BRAND = 'Окоём';
+export const B = ` | ${BRAND}`;
+export const DEMO_SUFFIX = ' · демо';
+export const DEMO_PREFIX = 'Демо-проект. ';
+export const TITLE_MAX = 60;
+export const DESC = { min: 120, max: 160 };
+export const EPOCH_DEFAULT = '2026-11-01'; // verify, зоны, тесты (D7)
+export const BOTS = ['yandex', 'googlebot', 'bingbot'];
+/** ИИ-боты robots.txt в closed (50 §50.11) */
+export const AI_BOTS = [
+  'GPTBot',
+  'OAI-SearchBot',
+  'ChatGPT-User',
+  'ClaudeBot',
+  'Claude-SearchBot',
+  'Claude-User',
+  'PerplexityBot',
+  'Perplexity-User',
+  'CCBot',
+  'Google-Extended',
+  'Applebot-Extended',
+  'YandexAdditional',
+  'YandexAdditionalBot',
+];
+/** Шаблоны с title из frontmatter: « · демо» — только если итог ≤ 60 (50 §50.8) */
+const FRONTMATTER = new Set(['T22', 'T23a', 'T27', 'T28', 'T28d']);
+const OG_RAZDEL = ['razdel-kvartiry', 'razdel-kak-kupit', 'razdel-novosti', 'razdel-o-kompanii', 'default'];
+export const OG_MAX = 120 * 1024;
+/** Фавиконы и манифест (30 §30.16.2) */
+export const FAVICONS = [
+  'favicon.svg',
+  'favicon.ico',
+  'favicon-120.png',
+  'apple-touch-icon.png',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-maskable-512.png',
+  'site.webmanifest',
+];
+
+// ═════════ текст ═════════
+
+const ENT = {
+  nbsp: '\u00a0',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  laquo: '«',
+  raquo: '»',
+  mdash: '—',
+  ndash: '–',
+  hellip: '…',
+  shy: '\u00ad',
+  thinsp: '\u2009',
+  times: '×',
+  minus: '−',
+  deg: '°',
+  sup2: '²',
+  middot: '·',
+  rsquo: '’',
+  lsquo: '‘',
+  ldquo: '“',
+  rdquo: '”',
+  bdquo: '„',
+  numero: '№',
+};
+/** HTML-сущности → символы */
+export const decode = (s) =>
+  String(s).replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (m, e) =>
+    e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (ENT[e] ?? m),
+  );
+/** Для сравнения: пробелы типографа — обычные, неразрывный дефис — обычный, мягкий перенос и word joiner — прочь */
+export const norm = (s) =>
+  String(s ?? '')
+    .replace(/[\u00a0\u202f\u2009\u2007\u2002\u2003]/g, ' ')
+    .replace(/[\u2010\u2011]/g, '-')
+    .replace(/[\u00ad\u200b\u2060\ufeff]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+export const low = (s) => norm(s).toLocaleLowerCase('ru').replace(/ё/g, 'е');
+const seg = new Intl.Segmenter('ru', { granularity: 'grapheme' });
+export const graphemes = (s) => [...seg.segment(String(s ?? ''))].length;
+export const words = (s) =>
+  low(s)
+    .split(/[^\p{L}\d]+/u)
+    .filter(Boolean);
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Title без « · демо» и « | Окоём» — так его сравнивают с H1 и og:title */
+export const baseTitle = (t) =>
+  norm(t)
+    .replace(/ · демо$/, '')
+    .replace(/ \| Окоём$/, '');
+
+// ═════════ HTML: дерево с текстом (вход — вывод Astro: теги закрыты, атрибуты в кавычках) ═════════
+
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const RAW = new Set(['script', 'style', 'textarea', 'title']);
+const ATTR = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+
+/** @typedef {{ tag: string, attrs: Record<string, string>, children: (HNode | string)[], parent: HNode | null, raw?: string }} HNode */
+
+/** Конец открывающего тега с учётом `>` в кавычках */
+function tagEnd(src, from) {
+  let q = '';
+  for (let j = from + 1; j < src.length; j++) {
+    const c = src[j];
+    if (q) {
+      if (c === q) q = '';
+    } else if (c === '"' || c === "'") q = c;
+    else if (c === '>') return j;
+  }
+  return src.length - 1;
+}
+
+/** @returns {HNode} */
+export function parseHtml(html) {
+  /** @type {HNode} */
+  const root = { tag: '#root', attrs: {}, children: [], parent: null };
+  const lower = html.toLowerCase();
+  let cur = root;
+  let i = 0;
+  const text = (a, b) => b > a && cur.children.push(decode(html.slice(a, b)));
+  while (i < html.length) {
+    const lt = html.indexOf('<', i);
+    if (lt < 0) {
+      text(i, html.length);
+      break;
+    }
+    text(i, lt);
+    if (html.startsWith('<!--', lt)) {
+      const e = html.indexOf('-->', lt + 4);
+      i = e < 0 ? html.length : e + 3;
+      continue;
+    }
+    const c = html[lt + 1];
+    if (c === '!' || c === '?') {
+      const e = html.indexOf('>', lt);
+      i = e < 0 ? html.length : e + 1;
+      continue;
+    }
+    if (c === '/') {
+      const gt = html.indexOf('>', lt);
+      const end = gt < 0 ? html.length : gt;
+      const name = lower.slice(lt + 2, end).trim();
+      for (let n = cur; n && n !== root; n = n.parent)
+        if (n.tag === name) {
+          cur = n.parent ?? root;
+          break;
+        }
+      i = end + 1;
+      continue;
+    }
+    const m = /^<([a-z][a-z0-9-]*)/i.exec(html.slice(lt, lt + 64));
+    if (!m) {
+      cur.children.push('<');
+      i = lt + 1;
+      continue;
+    }
+    const gt = tagEnd(html, lt);
+    let head = html.slice(lt + m[0].length, gt);
+    const self = /\/\s*$/.test(head);
+    if (self) head = head.replace(/\/\s*$/, '');
+    const tag = m[1].toLowerCase();
+    /** @type {Record<string, string>} */
+    const attrs = {};
+    for (const a of head.matchAll(ATTR)) attrs[a[1].toLowerCase()] = decode(a[2] ?? a[3] ?? a[4] ?? '');
+    /** @type {HNode} */
+    const node = { tag, attrs, children: [], parent: cur };
+    cur.children.push(node);
+    i = gt + 1;
+    if (RAW.has(tag) && !self) {
+      const close = lower.indexOf(`</${tag}`, i);
+      const end = close < 0 ? html.length : close;
+      node.raw = html.slice(i, end);
+      node.children.push(tag === 'title' || tag === 'textarea' ? decode(node.raw) : node.raw);
+      i = close < 0 ? html.length : html.indexOf('>', close) + 1;
+    } else if (!VOID.has(tag) && !self) cur = node;
+  }
+  return root;
+}
+
+/** @param {HNode} n @returns {Generator<HNode>} */
+export function* descendants(n) {
+  for (const c of n.children)
+    if (typeof c !== 'string') {
+      yield c;
+      yield* descendants(c);
+    }
+}
+export const findAll = (n, pred) => (n ? [...descendants(n)].filter(pred) : []);
+export function find(n, pred) {
+  if (n) for (const d of descendants(n)) if (pred(d)) return d;
+  return null;
+}
+export function closest(n, pred) {
+  for (let p = n; p; p = p.parent) if (pred(p)) return p;
+  return null;
+}
+export const hasClass = (n, c) => (n.attrs.class ?? '').split(/\s+/).includes(c);
+export const inTemplate = (n) => !!closest(n.parent, (x) => x.tag === 'template');
+const INLINE = new Set([
+  'a', 'abbr', 'b', 'bdi', 'bdo', 'cite', 'code', 'data', 'dfn', 'em', 'i', 'kbd', 'mark', 'q', 's', 'samp', 'small', 'span',
+  'strong', 'sub', 'sup', 'time', 'u', 'var', 'wbr', 'label', 'output', 'nobr',
+]); // prettier-ignore
+const SKIP = new Set(['script', 'style', 'template', 'noscript', 'svg', 'head']);
+/** Видимый текст: без script/style/template/noscript/svg и [hidden] (кроме until-found); блоки разделены пробелом */
+export const visibleSkip = (n) => SKIP.has(n.tag) || (n.attrs.hidden !== undefined && n.attrs.hidden !== 'until-found');
+export function textOf(n, skip = visibleSkip) {
+  if (!n) return '';
+  let out = '';
+  const rec = (x) => {
+    for (const c of x.children) {
+      if (typeof c === 'string') out += x.tag === 'script' || x.tag === 'style' ? '' : c;
+      else if (!skip(c)) {
+        const block = !INLINE.has(c.tag);
+        if (block) out += ' ';
+        rec(c);
+        if (block) out += ' ';
+      }
+    }
+  };
+  if (n.tag === 'title') return norm(n.children.join(''));
+  rec(n);
+  return norm(out);
+}
+
+// ═════════ XML: строгий разбор (well-formed) без зависимостей ═════════
+
+/** @typedef {{ name: string, attrs: Record<string, string>, children: (XNode | string)[], parent: XNode | null, line: number }} XNode */
+
+/** @returns {{ root: XNode | null, errors: string[] }} */
+export function parseXml(src) {
+  const errors = [];
+  const starts = [0];
+  for (let k = 0; k < src.length; k++) if (src[k] === '\n') starts.push(k + 1);
+  const lineOf = (p) => {
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= p) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo + 1;
+  };
+  const err = (p, msg) => errors.push(`строка ${lineOf(p)}: ${msg}`);
+  const XENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  const ent = (s, p) =>
+    s.replace(/&([^;\s<&]*)(;?)/g, (m, e, semi) => {
+      if (!semi) return (err(p, `«&» без «;»: «${m.slice(0, 12)}»`), m);
+      if (e in XENT) return XENT[e];
+      if (/^#x[0-9a-f]+$/i.test(e)) return String.fromCodePoint(parseInt(e.slice(2), 16));
+      if (/^#\d+$/.test(e)) return String.fromCodePoint(Number(e.slice(1)));
+      return (err(p, `неизвестная сущность &${e};`), m);
+    });
+  /** @type {XNode} */
+  const doc = { name: '#doc', attrs: {}, children: [], parent: null, line: 1 };
+  let cur = doc;
+  let i = src.charCodeAt(0) === 0xfeff ? 1 : 0;
+  let roots = 0;
+  while (i < src.length) {
+    const lt = src.indexOf('<', i);
+    const textEnd = lt < 0 ? src.length : lt;
+    if (textEnd > i) {
+      const t = src.slice(i, textEnd);
+      if (cur === doc) {
+        if (t.trim()) err(i, 'текст вне корневого элемента');
+      } else cur.children.push(ent(t, i));
+    }
+    if (lt < 0) break;
+    if (src.startsWith('<?', lt)) {
+      const e = src.indexOf('?>', lt);
+      if (e < 0) {
+        err(lt, 'незакрытая инструкция <?');
+        break;
+      }
+      if (/^<\?xml\s/i.test(src.slice(lt, lt + 6)) && src.slice(0, lt).replace(/^\ufeff/, '') !== '') err(lt, 'объявление XML не в начале');
+      i = e + 2;
+      continue;
+    }
+    if (src.startsWith('<!--', lt)) {
+      const e = src.indexOf('-->', lt + 4);
+      if (e < 0) {
+        err(lt, 'незакрытый комментарий');
+        break;
+      }
+      i = e + 3;
+      continue;
+    }
+    if (src.startsWith('<![CDATA[', lt)) {
+      const e = src.indexOf(']]>', lt);
+      if (e < 0) {
+        err(lt, 'незакрытый CDATA');
+        break;
+      }
+      if (cur === doc) err(lt, 'CDATA вне корня');
+      else cur.children.push(src.slice(lt + 9, e));
+      i = e + 3;
+      continue;
+    }
+    if (src.startsWith('<!', lt)) {
+      const e = src.indexOf('>', lt);
+      i = e < 0 ? src.length : e + 1;
+      continue;
+    }
+    if (src[lt + 1] === '/') {
+      const gt = src.indexOf('>', lt);
+      const name = src.slice(lt + 2, gt < 0 ? src.length : gt).trim();
+      if (cur === doc) err(lt, `лишний </${name}>`);
+      else if (cur.name !== name) {
+        err(lt, `</${name}> закрывает <${cur.name}> (строка ${cur.line})`);
+        for (let n = cur; n && n !== doc; n = n.parent)
+          if (n.name === name) {
+            cur = n.parent ?? doc;
+            break;
+          }
+      } else cur = cur.parent ?? doc;
+      i = gt < 0 ? src.length : gt + 1;
+      continue;
+    }
+    const m = /^<([A-Za-z_][\w.:-]*)/.exec(src.slice(lt, lt + 200));
+    if (!m) {
+      err(lt, '«<» вне тега');
+      i = lt + 1;
+      continue;
+    }
+    const gt = tagEnd(src, lt);
+    let head = src.slice(lt + m[0].length, gt);
+    const self = head.endsWith('/');
+    if (self) head = head.slice(0, -1);
+    /** @type {XNode} */
+    const node = { name: m[1], attrs: {}, children: [], parent: cur, line: lineOf(lt) };
+    const AT = /^\s+([A-Za-z_][\w.:-]*)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/;
+    let rest = head;
+    for (let mm = AT.exec(rest); mm; mm = AT.exec(rest)) {
+      if (mm[1] in node.attrs) err(lt, `<${m[1]}>: повтор атрибута ${mm[1]}`);
+      node.attrs[mm[1]] = ent(mm[2] ?? mm[3] ?? '', lt);
+      rest = rest.slice(mm[0].length);
+    }
+    if (rest.trim()) err(lt, `<${m[1]}>: не разобран атрибут «${rest.trim().slice(0, 30)}»`);
+    if (cur === doc && ++roots > 1) err(lt, `второй корневой элемент <${m[1]}>`);
+    cur.children.push(node);
+    if (!self) cur = node;
+    i = gt + 1;
+  }
+  if (cur !== doc) err(src.length, `не закрыт <${cur.name}> (строка ${cur.line})`);
+  const root = /** @type {XNode | undefined} */ (doc.children.find((c) => typeof c !== 'string'));
+  if (!root) errors.push('нет корневого элемента');
+  return { root: root ?? null, errors };
+}
+/** @param {XNode | null} n */
+export const xkids = (n, name) => (n ? n.children.filter((c) => typeof c !== 'string' && (!name || c.name === name)) : []);
+export const xkid = (n, name) => xkids(n, name)[0] ?? null;
+export const xtext = (n) =>
+  n
+    ? n.children
+        .map((c) => (typeof c === 'string' ? c : xtext(c)))
+        .join('')
+        .trim()
+    : '';
+
+// ═════════ dist ═════════
+
+/** Все файлы dist: пути от корня через «/», по алфавиту */
+export function walkDist(dist) {
+  return readdirSync(dist, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile())
+    .map((e) => relative(dist, join(e.parentPath, e.name)).split(sep).join('/'))
+    .sort();
+}
+/** a/b/index.html → /a/b/; 404.html → /404.html */
+export const pathOf = (rel) => `/${rel.replace(/(^|\/)index\.html$/, '$1')}`;
+/** Путь URL → файл dist относительно корня */
+export const relOf = (path) => (path.endsWith('/') ? `${path.slice(1)}index.html` : path.slice(1));
+
+/** Внутренний путь ссылки (без query и hash) или null: внешняя, mailto:, tel:, якорь */
+export function internalPath(href, from, site) {
+  if (!href || /^(?:mailto|tel|sms|javascript|data):/i.test(href) || href.startsWith('#')) return null;
+  try {
+    const u = new URL(href, site + from);
+    if (u.origin !== new URL(site).origin) return null;
+    return decodeURIComponent(u.pathname);
+  } catch {
+    return null;
+  }
+}
+
+/** Область ссылки: menu (#menu / tpl-menu) · header · footer · nav · main · other */
+function areaOf(n) {
+  for (let p = n.parent; p; p = p.parent) {
+    if (p.attrs.id === 'menu' || p.attrs.id === 'tpl-menu') return 'menu';
+    if (p.tag === 'footer') return 'footer';
+    if (p.tag === 'header') return 'header';
+    if (p.tag === 'nav' && !closest(p, (x) => x.tag === 'main')) return 'nav';
+    if (p.tag === 'main') return 'main';
+  }
+  return 'other';
+}
+
+/** JSON-LD: узлы @graph страницы */
+function ldOf(doc) {
+  const nodes = [];
+  const raw = [];
+  const errors = [];
+  for (const s of findAll(doc, (n) => n.tag === 'script' && n.attrs.type === 'application/ld+json')) {
+    raw.push(s.raw ?? '');
+    try {
+      const j = JSON.parse(s.raw ?? '');
+      nodes.push(...(Array.isArray(j) ? j : Array.isArray(j['@graph']) ? j['@graph'] : [j]));
+    } catch (e) {
+      errors.push(String(e.message));
+    }
+  }
+  return { nodes, raw, errors };
+}
+export function walkJson(v, fn, key = '') {
+  if (Array.isArray(v)) v.forEach((x) => walkJson(x, fn, key));
+  else if (v && typeof v === 'object') {
+    fn(v, key);
+    for (const [k, x] of Object.entries(v)) walkJson(x, fn, k);
+  }
+}
+export const typesOf = (n) => [].concat(n?.['@type'] ?? []);
+
+/** Страница dist: всё, что нужно гейтам */
+export function parsePage(html, path) {
+  const doc = parseHtml(html);
+  const head = find(doc, (n) => n.tag === 'head') ?? doc;
+  const body = find(doc, (n) => n.tag === 'body') ?? doc;
+  const main = find(body, (n) => n.tag === 'main');
+  const metas = findAll(head, (n) => n.tag === 'meta');
+  const metaAll = (k) => metas.filter((n) => n.attrs.name === k || n.attrs.property === k).map((n) => n.attrs.content ?? '');
+  const links = (rel) => findAll(head, (n) => n.tag === 'link' && (n.attrs.rel ?? '').split(/\s+/).includes(rel));
+  const titleEl = find(head, (n) => n.tag === 'title');
+  const m = path === '/404.html' ? null : match(path);
+  const t = path === '/404.html' ? 'T29e' : (m?.route.t ?? null);
+  const h1s = findAll(body, (n) => n.tag === 'h1' && !inTemplate(n)).map((n) => ({
+    node: n,
+    text: textOf(n),
+    main: textOf(find(n, (x) => hasClass(x, 'main'))),
+    rest: textOf(find(n, (x) => hasClass(x, 'rest'))),
+  }));
+  const ld = ldOf(doc);
+  return {
+    path,
+    t,
+    ix: m?.route.ix ?? (t === 'T29e' ? 'n' : null),
+    params: m?.params ?? {},
+    html,
+    doc,
+    head,
+    body,
+    main,
+    titleRaw: titleEl?.raw,
+    title: titleEl ? textOf(titleEl) : '',
+    description: metaAll('description')[0],
+    canonical: links('canonical')[0]?.attrs.href,
+    meta: (k) => metaAll(k)[0],
+    metaAll,
+    links,
+    h1s,
+    h1: h1s[0]?.text ?? '',
+    h2s: findAll(main ?? body, (n) => n.tag === 'h2' && !inTemplate(n)).map((n) => textOf(n)),
+    ld: ld.nodes,
+    ldRaw: ld.raw,
+    ldErrors: ld.errors,
+    anchors: findAll(body, (n) => n.tag === 'a' && n.attrs.href !== undefined).map((n) => ({
+      node: n,
+      href: n.attrs.href,
+      rel: n.attrs.rel ?? '',
+      text: textOf(n),
+      label: n.attrs['aria-label'],
+      area: areaOf(n),
+      template: inTemplate(n),
+    })),
+  };
+}
+
+/** Сайт: страницы и файлы dist */
+export function loadSite(dist) {
+  const files = walkDist(dist);
+  const pages = files.filter((f) => f.endsWith('.html')).map((f) => parsePage(readFileSync(join(dist, f), 'utf8'), pathOf(f)));
+  return { files, pages, byPath: new Map(pages.map((p) => [p.path, p])) };
+}
+
+// ═════════ отчёт и контекст ═════════
+
+/** Нарушения гейта: pending → предупреждение с причиной */
+export class Report {
+  constructor(only = []) {
+    this.only = new Set(only);
+    /** @type {string[]} */
+    this.errors = [];
+    /** @type {string[]} */
+    this.warnings = [];
+  }
+  on(rule) {
+    return !this.only.size || this.only.has(rule);
+  }
+  add(rule, path, msg, pending) {
+    if (!this.on(rule)) return;
+    const line = `[${rule}] ${path}: ${msg}`;
+    if (pending) this.warnings.push(`${line} (${pending})`);
+    else this.errors.push(line);
+  }
+  warn(rule, path, msg) {
+    if (this.on(rule)) this.warnings.push(`[${rule}] ${path}: ${msg}`);
+  }
+}
+
+/**
+ * Сдан ли шаблон: есть запись templates.json без pending (или своя запись зоны --zone); шаблон без записей сдан,
+ * когда сданы все (интеграция)
+ */
+export function deliveredFn(templates, own = []) {
+  const mine = new Set(own);
+  const done = (e) => !e.pending || mine.has(e.key) || mine.has(e.t) || mine.has(`${e.t}:${e.variant}`);
+  const all = templates.every(done);
+  return (t) => {
+    if (!t) return true;
+    const list = templates.filter((e) => e.t.replace(/q$/, '') === t);
+    return list.length ? list.some(done) : all;
+  };
+}
+
+/** @typedef {ReturnType<typeof baseContext>} Ctx */
+/** Контекст гейтов: без данных — только правила по dist (тесты передают свои части) */
+export function baseContext(o = {}) {
+  return {
+    dist: o.dist ?? '',
+    site: (o.site ?? 'https://localhost').replace(/\/$/, ''),
+    mode: o.mode ?? 'open',
+    demo: o.demo ?? true,
+    epoch: o.epoch ?? EPOCH_DEFAULT,
+    /** @type {Map<string, any> | null} опубликованное (published()) по пути */
+    pubs: o.pubs ?? null,
+    lifecycle: o.lifecycle ?? { v: 1, below: [], redirects: [] },
+    /** @type {{path: string, t: string, zhk?: string, facet: string, count: number, share: number, parentShare?: number, zhkShare?: number}[]} */
+    landings: o.landings ?? [],
+    delivered: o.delivered ?? (() => true),
+    /** Интеграция: все шаблоны сданы — [orphan], [depth] становятся ошибками */
+    integrated: o.integrated ?? true,
+    /** Сданы ли файлы чужих зон: robots, sitemap, llms (core), feeds (data), og, favicon (media), content */
+    ready: { robots: true, sitemap: true, llms: true, feeds: true, og: true, favicon: true, content: true, ...o.ready },
+    /** Ожидания из данных (data): null — без сверки «одной правды» */
+    data: o.data ?? null,
+    zhkSlugs: o.zhkSlugs ?? [],
+  };
+}
+const OWNER = { robots: 'core', sitemap: 'core', llms: 'core', feeds: 'data', og: 'media', favicon: 'media', content: 'content' };
+export const notReady = (ctx, what) => (ctx.ready[what] ? null : `${OWNER[what]} ещё не сдала ${what}`);
+export const pendingOf = (ctx, t) => (ctx.delivered(t) ? null : `шаблон ${t} не сдан`);
+
+/** Реальный контекст: published(), lifecycle, landings, templates.json, данные data */
+export async function loadContext(o = {}) {
+  const has = (rel) => existsSync(join(SITE_DIR, rel));
+  const dirHas = (rel, re) => has(rel) && readdirSync(join(SITE_DIR, rel)).some((f) => re.test(f));
+  const json = (rel) => JSON.parse(readFileSync(join(SITE_DIR, rel), 'utf8'));
+  const { published } = await import('../src/lib/published.ts');
+  const pubs = new Map(published().map((p) => [p.path, p]));
+  const own = o.zone ? (loadZones()[o.zone]?.templates ?? []) : [];
+  const epochLock = has('seo/epoch.lock')
+    ? /\d{4}-\d{2}-\d{2}/.exec(readFileSync(join(SITE_DIR, 'seo/epoch.lock'), 'utf8'))?.[0]
+    : undefined;
+  const data = o.data === false ? null : await loadData();
+  const templates = loadTemplates();
+  const delivered = deliveredFn(templates, own);
+  return baseContext({
+    ...o,
+    epoch: process.env.LEGEND_EPOCH?.trim() || epochLock || EPOCH_DEFAULT,
+    pubs,
+    lifecycle: json('seo/lifecycle.json'),
+    landings: json('seo/landings.json').pages,
+    delivered,
+    integrated:
+      templates.every((e) => delivered(e.t.replace(/q$/, ''))) &&
+      !templates.some((e) => e.pending && !own.includes(e.key) && !own.includes(e.t)),
+    ready: {
+      robots: has('src/pages/robots.txt.ts'),
+      sitemap: has('src/pages/sitemap.xml.ts'),
+      llms: has('src/pages/llms.txt.ts'),
+      feeds: dirHas('src/pages/feeds', /\.xml\.ts$/),
+      og: dirHas('public/og', /\.jpg$/),
+      favicon: dirHas('public', /^favicon/),
+      content: has('src/content'),
+    },
+    data,
+    zhkSlugs: [...pubs.values()].filter((p) => p.t === 'T03').map((p) => p.path.split('/')[2]),
+  });
+}
+
+/** Ожидания из данных data (§7.3 А2): сводки выдачи, состояние ЖК, комнаты, концовки фидов */
+export async function loadData() {
+  const idx = await import('../src/lib/catalog/indexes.ts');
+  const { getCatalog } = await import('../src/lib/catalog/load.ts');
+  const cat = getCatalog();
+  const zhks = cat.projects.map((p) => idx.zhkView(p.id, cat)).filter((z) => z.saleState !== 'concept');
+  const bySlug = new Map(zhks.map((z) => [z.slug, z]));
+  const stats = (q) => {
+    const s = idx.lotStats(idx.lotsOf(q, cat), cat);
+    return { count: s.count, min: s.min };
+  };
+  return {
+    asOf: cat.asOf,
+    zhks: zhks.map((z) => ({ id: z.id, slug: z.slug, name: z.name, saleState: z.saleState })),
+    zhk: (slug) => bySlug.get(slug) ?? null,
+    /** «от X» и «N в продаже» выдачи страницы; null — у шаблона нет сводки */
+    statsFor(t, params) {
+      const z = params.zhk ? bySlug.get(params.zhk) : null;
+      if (t === 'T03' || t === 'T04') return z && (z.saleState === 'sale' || z.saleState === 'built') ? stats({ projectId: z.id }) : null;
+      if (t === 'T05' && z) return stats({ projectId: z.id, facet: params.tip });
+      if (t === 'T05t' && z) return stats({ projectId: z.id, facet: 'taunhausy' });
+      if (t === 'T15') return stats({});
+      if (t === 'T16') return stats({ facet: params.facet ?? 'taunhausy' });
+      return null;
+    },
+    /** Посадочная заново по данным: сколько лотов, доли, ЖК и корпуса (50 §50.4) */
+    facetStats(row) {
+      const all = idx.lotsOf({}, cat);
+      if (row.t === 'T16') {
+        const set = idx.lotsOf({ facet: row.facet }, cat);
+        const per = new Map();
+        for (const u of set) per.set(u.projectId, (per.get(u.projectId) ?? 0) + 1);
+        return {
+          count: set.length,
+          share: set.length / all.length,
+          zhkShare: set.length ? Math.max(...per.values()) / set.length : 0,
+          zhks: per.size,
+          buildings: new Set(set.map((u) => u.buildingId)).size,
+        };
+      }
+      const z = idx.zhkView(/** @type {any} */ (row.zhk), cat);
+      const parent = idx.lotsOf({ projectId: z.id }, cat);
+      const set = idx.lotsOf({ projectId: z.id, facet: row.t === 'T05t' ? 'taunhausy' : row.facet }, cat);
+      return { count: set.length, parentShare: parent.length ? set.length / parent.length : 0, zhks: 1, buildings: 0 };
+    },
+    /** roomsLegal лота или планировки по пути страницы (published().ctx) */
+    roomsOf(pub) {
+      if (pub?.ctx?.lot) return idx.lotView(String(pub.ctx.lot), cat).roomsLegal;
+      if (pub?.ctx?.plan) return idx.planView(String(pub.ctx.plan), cat).roomsLegal;
+      return undefined;
+    },
+    idx,
+    cat,
+  };
+}
+
+// ═════════ правила страницы ═════════
+
+/** Ключи интента (50 §50.8 п. 2): регулярки — по тексту low() */
+const INTENT = {
+  T01: /новостройк/u,
+  T02: /новостройк/u,
+  T03: /жк «/u,
+  T04: /квартиры( и таунхаусы)? в жк/u,
+  T06: /планировк/u,
+  T07: /планировк/u,
+  T08: /№ \d+/u,
+  T08t: /№ \d+/u,
+  T12: /на карте/u,
+  T15: /квартиры в новостройках/u,
+  T26: /машино-места/u,
+};
+const WAY_KW = {
+  ipoteka: /ипотек/u,
+  'semeynaya-ipoteka': /семейная ипотека/u,
+  rassrochka: /рассрочка/u,
+  'trade-in': /обмен квартиры/u,
+  eskrou: /эскроу/u,
+  bronirovanie: /бронь/u,
+  distancionno: /дистанционно/u,
+};
+/** FACET.kw — основа отличительного слова */
+export function facetKw(facet) {
+  const n = /^(\d)-komnatnye$/.exec(facet)?.[1];
+  if (n) return new RegExp(`${n}-комнатн`, 'u');
+  if (/^sdacha-20\d{2}$/.test(facet)) return /сдач\p{L}* в 20\d{2}/u;
+  const kw = {
+    studii: 'студи',
+    penthausy: 'пентхаус',
+    dvuhurovnevye: 'двухуровнев',
+    's-terrasoy': 'террас',
+    's-otdelkoy': 'отделк',
+    's-patio': 'патио',
+    's-vysokimi-potolkami': 'потолк',
+    gotovye: 'готов',
+    'pod-semeynuyu-ipoteku': 'семейн\\p{L}* ипотек',
+    taunhausy: 'таунхаус',
+  }[facet];
+  return kw ? new RegExp(kw, 'u') : null;
+}
+const H1_KEY = new Set(['T01', 'T02', 'T04', 'T05', 'T05t', 'T06', 'T07', 'T08', 'T08t', 'T09', 'T15', 'T16']);
+const FIRST_WORD = new Set(['T09', 'T10', 'T11', 'T13', 'T14', 'T17', 'T19', 'T21', 'T21p', 'T23', 'T24', 'T25']);
+const stem = (w) => w.slice(0, Math.max(3, Math.ceil(w.length * 0.6)));
+/** Ключ интента страницы: {re, h1} — нужен ли и в H1; null — шаблон без ключа (T20, T22, T23a, T27–T29) */
+export function intentOf(t, params, h1) {
+  let re = INTENT[t];
+  if (t === 'T18') re = WAY_KW[params.way];
+  if (t === 'T05' || t === 'T05t' || t === 'T16') re = facetKw(params.tip ?? params.facet ?? 'taunhausy') ?? undefined;
+  if (!re && FIRST_WORD.has(t) && h1) {
+    const w = words(h1)[0];
+    if (w) re = new RegExp(escapeRe(stem(w)), 'u');
+  }
+  return re ? { re, h1: H1_KEY.has(t) } : null;
+}
+
+/** [morph]: шаблон не разрешился или латиница (50 §50.8 п. 5) */
+export function morphIssue(s) {
+  if (!s) return null;
+  if (/[{}]/.test(s)) return 'фигурная скобка';
+  if (/(?<![\p{L}])(?:undefined|NaN|null)(?![\p{L}])/u.test(s)) return 'undefined/NaN/null';
+  if (/г\.\s?о\./u.test(s)) return '«г. о.»';
+  // латиница — кроме римских кварталов («IV кв. 2027», токен {ready}) и слова «cookie» (T28d)
+  if (/[A-Za-z]/.test(s.replace(/(?<![A-Za-z])[IVX]{1,4}(?=\s?кв\.)/g, '').replace(/(?<![A-Za-z])cookie(?![A-Za-z])/gi, '')))
+    return 'латиница';
+  return null;
+}
+
+/** Подряд повторённая n-грамма слов (1–4), «Сажень»: одиночные числа и однобуквенные слова не считаются */
+export function repeatedNgram(text, maxN = 4) {
+  const w = words(text);
+  for (let n = 1; n <= maxN; n++)
+    for (let i = 0; i + 2 * n <= w.length; i++) {
+      const a = w.slice(i, i + n).join(' ');
+      if (n === 1 && (/^\d+$/.test(a) || a.length < 2)) continue;
+      if (a === w.slice(i + n, i + 2 * n).join(' ')) return a;
+    }
+  return undefined;
+}
+
+/** Привязка OG (D62) — своя копия правила, не ogFile() ядра: гейт не доверяет проверяемому коду */
+export function expectedOg(t, params) {
+  if (params.zhk && /^T(0[3-9]|1[0-4])/.test(t)) return `zhk-${params.zhk}`;
+  if (['T15', 'T16', 'T25', 'T26'].includes(t)) return 'razdel-kvartiry';
+  if (/^T(17|18|19|20)$/.test(t)) return 'razdel-kak-kupit';
+  if (/^T2[123]/.test(t)) return 'razdel-novosti';
+  if (t === 'T27') return 'razdel-o-kompanii';
+  return 'default';
+}
+export const ogNames = (slugs) => [...slugs.map((s) => `zhk-${s}`), ...OG_RAZDEL];
+
+/** Реклама кредита в мете ([ad-meta], 08 §2.11 упрощённо; полный lint-ads — свой гейт) */
+const AD_META = [
+  /\d\s?%/u,
+  /₽\s*\/\s*мес/u,
+  /годовых/u,
+  /(?<![\p{L}\d])ставк\p{L}*\s+(?:от\s+)?\d/iu,
+  /(?<![\p{L}\d])пск\s*(?:от\s*)?\d/iu,
+  /(?<![\p{L}\d])взнос\p{L}*\s+(?:от\s+)?\d/iu,
+  /(?<![\p{L}\d])платеж\p{L}*\s+(?:от\s+)?\d/iu,
+];
+export const adMetaHit = (s) => AD_META.find((re) => re.test(low(s)))?.source ?? null;
+const LD_SKIP = new Set(['@id', '@context', 'url', 'item', 'image', 'logo', 'contentUrl', 'layoutImage', 'sameAs', 'email', 'telephone']);
+/** Строковые значения JSON-LD (кроме ссылок и контактов): [key, value] */
+function ldStrings(nodes) {
+  const out = [];
+  walkJson(nodes, (o) => {
+    for (const [k, v] of Object.entries(o)) if (typeof v === 'string' && !LD_SKIP.has(k)) out.push([k, v]);
+  });
+  return out;
+}
+
+/** Нормативные bot-meta и robots по режиму (50 §50.6) */
+export function botMetaWant(ix, mode) {
+  if (mode === 'closed') return { bots: 'noindex, nofollow', robots: undefined };
+  return { bots: ix === 'n' ? 'noindex, follow' : undefined, robots: ix === 'i' ? 'max-image-preview:large' : undefined };
+}
+
+/** «от 11,8 млн ₽» / «19 452 300 ₽» → {mln} | {rub} */
+export function priceOfText(s) {
+  const t = norm(s);
+  const mln = /(\d+(?:,\d+)?)\s*млн/u.exec(t);
+  if (mln) return { mln: Number(mln[1].replace(',', '.')) };
+  const rub = /(\d[\d ]*\d|\d)\s*₽/u.exec(t);
+  return rub ? { rub: Number(rub[1].replace(/ /g, '')) } : null;
+}
+/** Совпадает ли цена из текста с числом: млн — по fromLabel() = ceil(min/1e5)/10 (10 §10.26) */
+export const priceMatches = (txt, value) =>
+  !!txt && ('rub' in txt ? txt.rub === value : Math.abs(txt.mln - Math.ceil(value / 1e5) / 10) < 1e-9);
+
+const BAN = ['Product', 'Review', 'AggregateRating', 'Person', 'SearchAction', 'Event', 'FinancialProduct', 'LoanOrCredit'];
+const PAGE_TYPES = ['WebPage', 'CollectionPage', 'AboutPage', 'ContactPage', 'ImageGallery', 'RealEstateListing', 'ItemPage', 'FAQPage'];
+const COLLECTION_LIST = new Set(['T02', 'T06', 'T21', 'T21p', 'T23']);
+const COLLECTION_NOLIST = new Set(['T04', 'T05', 'T05t', 'T15', 'T16']);
+const empty = (v) =>
+  v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
+
+/** Схемы по шаблонам (50 §50.9): ошибки строками */
+export function schemaIssues(p, ctx) {
+  const out = [];
+  const ld = p.ld;
+  const own = ctx.site + p.path;
+  const nodesOf = (type) => ld.filter((n) => typesOf(n).includes(type));
+  const all = [];
+  walkJson(ld, (o) => all.push(o));
+  const anyOf = (type) => all.filter((o) => typesOf(o).includes(type));
+  const req = (n, label, keys) => {
+    for (const k of keys) if (empty(n?.[k])) out.push(`${label} без ${k}`);
+  };
+  const need = (type, label = type) => {
+    const n = nodesOf(type)[0];
+    if (!n) out.push(`нет ${label}`);
+    return n;
+  };
+  const t = p.t;
+  if (t === 'T29e') return out;
+  // страница
+  const page = ld.find((n) => n['@id'] === `${own}#webpage`) ?? ld.find((n) => typesOf(n).some((x) => PAGE_TYPES.includes(x)));
+  const state = p.params.zhk ? ctx.data?.zhk(p.params.zhk)?.saleState : undefined;
+  let pageType = COLLECTION_LIST.has(t) || COLLECTION_NOLIST.has(t) ? 'CollectionPage' : t === 'T13' ? 'ImageGallery' : 'WebPage';
+  if (t === 'T03' && (state === 'sale' || state === 'built')) pageType = 'RealEstateListing';
+  if (t === 'T27' && ['o-kompanii', 'o-proekte'].includes(p.params.s)) pageType = 'AboutPage';
+  if (t === 'T27' && p.params.s === 'kontakty') pageType = 'ContactPage';
+  if (!page) out.push(`нет узла страницы (${pageType})`);
+  else {
+    const ok = typesOf(page).includes(pageType) || (pageType === 'WebPage' && typesOf(page).some((x) => PAGE_TYPES.includes(x)));
+    if (!ok && !(t === 'T07' && typesOf(page).includes('RealEstateListing')))
+      out.push(`узел страницы ${typesOf(page).join(',')} ≠ ${pageType}`);
+    req(page, typesOf(page)[0] ?? 'страница', t === 'T01' ? ['name', 'url'] : ['name', 'url', 'breadcrumb']);
+    if (page.url && page.url !== own) out.push(`url страницы ${page.url} ≠ ${own}`);
+  }
+  // крошки: везде, кроме T01 и 404; последний элемент без item
+  if (t !== 'T01') {
+    const bc = need('BreadcrumbList');
+    const items = [].concat(bc?.itemListElement ?? []);
+    if (bc && !items.length) out.push('BreadcrumbList пуст');
+    items.forEach((it, i) => {
+      if (i < items.length - 1 && empty(it.item)) out.push(`крошка ${i + 1} без item`);
+      if (i === items.length - 1 && !empty(it.item)) out.push('последняя крошка с item');
+    });
+  }
+  const org = (label) => {
+    const n = ld.find((x) => x['@id'] === `${ctx.site}/#org` && typesOf(x).includes('Organization'));
+    if (!n) return out.push(`нет полного Organization ${ctx.site}/#org (${label})`);
+    req(n, 'Organization', [
+      'name',
+      'alternateName',
+      'legalName',
+      'url',
+      'logo',
+      'foundingDate',
+      'address',
+      'telephone',
+      'email',
+      'description',
+    ]);
+    const alt = [].concat(n.alternateName ?? []);
+    if (!alt.includes('Окоем') || !alt.includes('Okoem')) out.push('Organization.alternateName ≠ ["Окоем","Okoem"]');
+    const logo = typeof n.logo === 'string' ? n.logo : n.logo?.url;
+    if (logo && !String(logo).endsWith('/icon-512.png')) out.push(`Organization.logo ${logo} ≠ /icon-512.png`);
+    if (ctx.demo && n.description && n.description !== 'Вымышленная компания, демонстрационный сайт')
+      out.push('Organization.description в демо ≠ «Вымышленная компания, демонстрационный сайт»');
+  };
+  if (t === 'T01' || (t === 'T27' && ['o-kompanii', 'kontakty'].includes(p.params.s))) {
+    org(t);
+    need('WebSite');
+  }
+  if (COLLECTION_LIST.has(t)) {
+    const list = ld.find((n) => typesOf(n).includes('ItemList'));
+    if (!list) out.push('нет ItemList#list');
+    else {
+      if (!String(list['@id'] ?? '').endsWith('#list')) out.push('ItemList без @id …#list');
+      [].concat(list.itemListElement ?? []).forEach((it, i) => req(it, `ListItem ${i + 1}`, ['position', 'url', 'name']));
+      const kb = Buffer.byteLength(JSON.stringify(list)) / 1024;
+      if (kb > 3) out.push(`ItemList ${kb.toFixed(1)} КБ > 3`);
+    }
+  }
+  if (COLLECTION_NOLIST.has(t) && anyOf('ItemList').length) out.push('ItemList на выдаче (на странице — лоты)');
+  if (t === 'T03') {
+    const zhk = ld.find((n) => n['@id'] === `${ctx.site}/zhk/${p.params.zhk}/#zhk`);
+    if (!zhk || !typesOf(zhk).includes('ApartmentComplex')) out.push(`нет ApartmentComplex ${ctx.site}/zhk/${p.params.zhk}/#zhk`);
+    else {
+      req(zhk, 'ApartmentComplex', [
+        'name',
+        'url',
+        'address',
+        'numberOfAccommodationUnits',
+        'numberOfAvailableAccommodationUnits',
+        'image',
+      ]);
+      const img = [].concat(zhk.image ?? []).map((x) => (typeof x === 'string' ? x : (x?.url ?? x?.contentUrl)));
+      if (img.length < 1 || img.length > 3) out.push(`ApartmentComplex.image: ${img.length} (1–3)`);
+      for (const u of img) if (!/\.jpe?g$/i.test(String(u))) out.push(`ApartmentComplex.image не JPEG: ${u}`);
+    }
+    const faq = need('FAQPage');
+    const q = [].concat(faq?.mainEntity ?? []).length;
+    if (faq && (q < 6 || q > 8)) out.push(`FAQPage: вопросов ${q} (6–8, D89)`);
+    if (state === 'sale' || state === 'built') {
+      if (page) req(page, 'RealEstateListing', ['datePosted', 'about']);
+      const sz = ld.find((n) => n['@id'] === `${ctx.site}/#sz-${p.params.zhk}`);
+      if (!sz) out.push(`нет Organization ${ctx.site}/#sz-${p.params.zhk}`);
+      else req(sz, 'Organization СЗ', ['parentOrganization']);
+      const ao = anyOf('AggregateOffer')[0];
+      if (!ao) out.push('нет AggregateOffer');
+      else {
+        req(ao, 'AggregateOffer', ['priceCurrency', 'lowPrice', 'highPrice', 'offerCount', 'businessFunction', 'seller']);
+        if (ao.seller && ao.seller['@id'] !== `${ctx.site}/#sz-${p.params.zhk}`) out.push('AggregateOffer.seller ≠ #sz-{slug} (D81)');
+      }
+    }
+  }
+  if (t === 'T07') {
+    const fp = ld.find((n) => n['@id'] === `${own}#plan`);
+    if (!fp || !typesOf(fp).includes('FloorPlan')) out.push(`нет FloorPlan ${own}#plan`);
+    else {
+      req(fp, 'FloorPlan', ['name', 'floorSize', 'numberOfRooms', 'numberOfBedrooms', 'numberOfBathroomsTotal', 'layoutImage']);
+      if (fp.floorSize && fp.floorSize.unitCode !== 'MTK') out.push('FloorPlan.floorSize.unitCode ≠ MTK');
+      if (fp.layoutImage && !/\/plans\/[^/]+\.png$/.test(String(fp.layoutImage?.url ?? fp.layoutImage)))
+        out.push('FloorPlan.layoutImage не /plans/…png');
+    }
+  }
+  if (t === 'T08' || t === 'T08t') {
+    const type = t === 'T08' ? 'Apartment' : 'SingleFamilyResidence';
+    const lot = ld.find((n) => n['@id'] === `${own}#lot`);
+    if (!lot || !typesOf(lot).includes(type)) out.push(`нет ${type} ${own}#lot`);
+    else {
+      req(lot, type, ['floorLevel', 'floorSize', 'numberOfRooms', 'numberOfBedrooms', 'accommodationFloorPlan', 'containedInPlace']);
+      if (t === 'T08t' && ![].concat(lot.additionalProperty ?? []).some((x) => x?.name === 'Участок, сот.'))
+        out.push('SingleFamilyResidence без additionalProperty «Участок, сот.»');
+    }
+  }
+  if (t === 'T22' || t === 'T23a') {
+    const type = t === 'T22' ? 'NewsArticle' : 'Article';
+    const a = need(type);
+    if (a) {
+      req(a, type, ['headline', 'datePublished', 'dateModified', 'author', 'publisher', 'image']);
+      for (const k of ['author', 'publisher']) if (a[k] && a[k]['@id'] !== `${ctx.site}/#org`) out.push(`${type}.${k} ≠ #org`);
+      const img = [].concat(a.image ?? []).map((x) => (typeof x === 'string' ? x : x?.url));
+      if (a.image && (img.length !== 3 || img.some((u) => !/\.jpe?g$/i.test(String(u)))))
+        out.push(`${type}.image: нужно 3 JPEG (обложка, ~4x3, ~1x1)`);
+    }
+  }
+  if (t === 'T27' && p.params.s === 'kontakty') {
+    const office = anyOf('RealEstateAgent')[0];
+    if (!office) out.push('нет RealEstateAgent#office');
+    else req(office, 'RealEstateAgent', ['address', 'telephone', 'email', 'openingHours', 'parentOrganization']);
+  }
+  if (t === 'T27' && p.params.s === 'faq') {
+    const faq = need('FAQPage');
+    if (faq && ![].concat(faq.mainEntity ?? []).length) out.push('FAQPage без вопросов');
+  }
+  return out;
+}
+
+/** Правила одной страницы */
+export function checkPage(p, ctx, r) {
+  const u = p.path;
+  const pend = pendingOf(ctx, p.t);
+  const E = (rule, msg) => r.add(rule, u, msg, pend);
+  const is404 = p.t === 'T29e';
+  const own = ctx.site + u;
+  // [h1] [morph]
+  if (p.h1s.length !== 1) E('h1', `<h1> на странице: ${p.h1s.length}`);
+  else if (!p.h1) E('h1', 'пустой <h1>');
+  for (const [where, s] of [
+    ['title', p.title],
+    ['description', p.description ?? ''],
+    ['H1', p.h1],
+  ]) {
+    const bad = morphIssue(norm(s));
+    if (bad) E('morph', `${where}: ${bad} — «${norm(s)}»`);
+  }
+  // [len] [desc-all]
+  if (!p.title) E('len', 'нет <title>');
+  const tl = graphemes(p.title);
+  if (tl > TITLE_MAX) E('len', `title ${tl} > ${TITLE_MAX}: «${p.title}»`);
+  if (p.description === undefined) {
+    if (!is404) E('desc-all', 'нет description');
+  } else {
+    const dl = graphemes(p.description);
+    if (dl < DESC.min || dl > DESC.max) E('len', `description ${dl} знаков (${DESC.min}–${DESC.max}): «${p.description}»`);
+    const n = (p.description.match(/Демо-проект/g) ?? []).length;
+    if (ctx.demo && (!p.description.startsWith(DEMO_PREFIX) || n !== 1))
+      E('desc-all', `в демо description начинается «${DEMO_PREFIX.trim()}» ровно один раз: «${p.description.slice(0, 40)}…»`);
+    if (!ctx.demo && n) E('desc-all', '«Демо-проект» в description без site.demo');
+    const ogd = p.meta('og:description');
+    if (ogd !== p.description) E('desc-all', `og:description ≠ description`);
+  }
+  // [mode] « · демо»: только в open; у frontmatter-шаблонов — если влезает
+  const suffix = p.title.endsWith(DEMO_SUFFIX);
+  if (ctx.mode === 'open' && !suffix && !(FRONTMATTER.has(p.t) && tl + graphemes(DEMO_SUFFIX) > TITLE_MAX))
+    E('mode', `в open title без « · демо»: «${p.title}»`);
+  if (ctx.mode !== 'open' && suffix) E('mode', `« · демо» в title вне open: «${p.title}»`);
+  // [h1-title] [intent-kw]
+  const base = baseTitle(p.title);
+  if ((p.ix === 'i' || p.ix === 'c') && p.h1 && low(base) === low(p.h1)) E('h1-title', `title без бренда = H1: «${p.h1}»`);
+  if (p.ix === 'i' || p.ix === 'c') {
+    const kw = intentOf(p.t, p.params, p.h1);
+    if (kw) {
+      if (!kw.re.test(low(p.title))) E('intent-kw', `title без ключа /${kw.re.source}/: «${p.title}»`);
+      if (kw.h1 && p.h1 && !kw.re.test(low(p.h1))) E('intent-kw', `H1 без ключа /${kw.re.source}/: «${p.h1}»`);
+    }
+  }
+  // [nbsp]: обычные пробелы и дефисы в мете и JSON-LD (tpMeta, 50 §50.7)
+  const rawHead = p.html.slice(0, Math.max(0, p.html.indexOf('</head>'))).replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '');
+  if (/&(?:amp;)?(?:nbsp|#160|#xa0|shy|#8209|#x2011);/i.test(rawHead)) E('nbsp', 'мнемоника &nbsp; / &shy; / &#8209; в <head>');
+  const NB = /[\u00a0\u202f\u2009\u2011\u00ad\u2060]/;
+  const metaFields = [
+    ['title', p.titleRaw ?? ''],
+    ...findAll(p.head, (n) => n.tag === 'meta' && n.attrs.content !== undefined).map((n) => [
+      n.attrs.name ?? n.attrs.property ?? 'meta',
+      n.attrs.content,
+    ]),
+  ];
+  const nb = metaFields.filter(([, v]) => NB.test(v)).map(([k]) => k);
+  if (nb.length) E('nbsp', `U+00A0/U+202F/U+2011/U+00AD в ${[...new Set(nb)].join(', ')} (tpMeta)`);
+  if (p.ldRaw.some((s) => NB.test(s) || /\\u(?:00a0|202f|2011|00ad)/i.test(s))) E('nbsp', 'U+00A0/U+2011 в JSON-LD (tpMeta)');
+  // [repeat]
+  const heads = [];
+  walkJson(p.ld, (o) => typeof o.headline === 'string' && heads.push(o.headline));
+  for (const [where, s] of [['title', base], ['H1', p.h1], ['og:title', p.meta('og:title') ?? ''], ...heads.map((h) => ['headline', h])]) {
+    const rep = s && repeatedNgram(s);
+    if (rep) E('repeat', `в ${where} подряд «${rep}»: «${norm(s)}»`);
+  }
+  // [canonical] [404] og:url
+  if (is404) {
+    if (p.canonical) E('404', 'canonical на 404');
+    if (p.meta('og:url')) E('404', 'og:url на 404');
+  } else {
+    const c = p.canonical;
+    if (!c) E('canonical', 'нет canonical');
+    else {
+      if (!c.startsWith(`${ctx.site}/`) || !/^https:\/\//.test(c) || /[?#]/.test(c) || !(c.endsWith('/') || /\.[a-z0-9]+$/i.test(c)))
+        E('canonical', `не абсолютный https на ${ctx.site} со слэшем без query: ${c}`);
+      if (p.ix === 'c') {
+        if (c === own) E('canonical', 'у c canonical на себя');
+        const want = ctx.pubs?.get(u)?.canonical;
+        if (want && c !== ctx.site + want) E('canonical', `canonical ${c} ≠ published().canonical ${want}`);
+      } else if (c !== own) E('canonical', `не self: ${c}`);
+    }
+    if (p.meta('og:url') !== own) E('og', `og:url ${p.meta('og:url') ?? '—'} ≠ ${own}`);
+  }
+  // [og]
+  const img = p.meta('og:image');
+  if (!img) E('og', 'нет og:image');
+  else {
+    const name = new RegExp(`^${escapeRe(ctx.site)}/og/([a-z0-9-]+)\\.jpg$`).exec(img)?.[1];
+    if (!name) E('og', `og:image не /og/*.jpg на ${ctx.site}: ${img}`);
+    else {
+      const want = expectedOg(p.t ?? '', p.params);
+      if (name !== want) E('og', `og:image ${name}.jpg ≠ ${want}.jpg (D62)`);
+    }
+    if (p.meta('og:image:width') !== '1200' || p.meta('og:image:height') !== '630') E('og', 'og:image:width/height ≠ 1200×630');
+    if (!p.meta('og:image:alt')) E('og', 'нет og:image:alt');
+  }
+  const ogt = p.meta('og:title');
+  if (p.t === 'T20' ? !(ogt && norm(p.title).startsWith(norm(ogt))) : norm(ogt) !== base) E('og', `og:title «${ogt ?? '—'}» ≠ «${base}»`);
+  // [mode] bot-meta, robots, verification, ИНН, prod-поля
+  const want = botMetaWant(p.ix, ctx.mode);
+  for (const b of BOTS) if (p.meta(b) !== want.bots) E('mode', `<meta name="${b}"> «${p.meta(b) ?? '—'}» ≠ «${want.bots ?? '—'}»`);
+  const robots = p.metaAll('robots');
+  if (robots.some((v) => /noindex|nofollow|none/i.test(v)))
+    E('mode', `общий <meta name="robots"> «${robots.join(', ')}» (только bot-meta, 50 §50.6)`);
+  else if ((robots[0] ?? undefined) !== want.robots) E('mode', `<meta name="robots"> «${robots[0] ?? '—'}» ≠ «${want.robots ?? '—'}»`);
+  if (ctx.mode === 'closed' && (p.meta('yandex-verification') || p.meta('google-site-verification'))) E('mode', 'verification в closed');
+  const keys = new Set();
+  walkJson(p.ld, (o) => Object.keys(o).forEach((k) => keys.add(k)));
+  if (keys.has('taxID') && !(ctx.mode === 'prod' && !ctx.demo)) E('mode', 'taxID в JSON-LD (только prod без site.demo, D32)');
+  for (const k of ['geo', 'sameAs', 'contactPoint']) if (keys.has(k) && ctx.mode !== 'prod') E('mode', `${k} в JSON-LD вне prod`);
+  if (!['T28', 'T28d'].includes(p.t ?? '')) {
+    const txt = textOf(p.body, (n) => visibleSkip(n) || n.attrs.id === 'rekvizity');
+    if (/(?<![\p{L}\d])(?:ИНН|ОГРН)(?![\p{L}\d])/u.test(txt)) E('mode', 'ИНН/ОГРН в тексте вне #rekvizity и юр. документов (D32)');
+  }
+  // [ad-meta]
+  for (const [where, s] of [
+    ['title', p.title],
+    ['description', p.description ?? ''],
+    ['og:title', ogt ?? ''],
+    ['og:description', p.meta('og:description') ?? ''],
+    ['og:image:alt', p.meta('og:image:alt') ?? ''],
+    ...ldStrings(p.ld).map(([k, v]) => [`JSON-LD ${k}`, v]),
+  ]) {
+    const hit = adMetaHit(s);
+    if (hit) E('ad-meta', `${where}: условия кредита /${hit}/ — «${norm(s).slice(0, 80)}»`);
+    if ((p.t === 'T19' || p.t === 'T20') && !where.startsWith('JSON') && where !== 'og:image:alt' && /\d/.test(s))
+      E('ad-meta', `${where}: цифры в мете акций (§6.5) — «${norm(s).slice(0, 80)}»`);
+  }
+  // JSON-LD
+  for (const e of p.ldErrors) E('jsonld', `не разбирается: ${e}`);
+  const types = new Set();
+  walkJson(p.ld, (o) => typesOf(o).forEach((x) => types.add(x)));
+  for (const b of BAN) if (types.has(b)) E('schema-ban', `@type ${b}`);
+  const hasOffers = keys.has('offers') || types.has('Offer') || types.has('AggregateOffer');
+  if ((p.t === 'T08' || p.t === 'T08t') && hasOffers) E('schema-ban', 'offers на лоте');
+  const state = p.params.zhk ? ctx.data?.zhk(p.params.zhk)?.saleState : undefined;
+  if (state === 'presale' && hasOffers) E('schema-ban', 'offers у presale');
+  if (types.has('FAQPage') && !(p.t === 'T03' || u === '/faq/')) E('schema-ban', 'FAQPage вне /faq/ и T03 (D89)');
+  for (const msg of schemaIssues(p, ctx)) E('schema-req', msg);
+  // [jsonld-visible]
+  const page = p.ld.find((n) => n['@id'] === `${own}#webpage`);
+  const art = p.ld.find((n) => typesOf(n).some((x) => x === 'NewsArticle' || x === 'Article'));
+  if (page?.name && p.h1 && norm(page.name) !== p.h1) E('jsonld-visible', `name «${page.name}» ≠ H1 «${p.h1}»`);
+  if (art?.headline && p.h1 && norm(art.headline) !== p.h1) E('jsonld-visible', `headline «${art.headline}» ≠ H1 «${p.h1}»`);
+  if (art?.datePublished) {
+    const time = find(p.main ?? p.body, (n) => n.tag === 'time' && !!n.attrs.datetime);
+    if (!time || time.attrs.datetime.slice(0, 10) !== String(art.datePublished).slice(0, 10))
+      E('jsonld-visible', `datePublished ${art.datePublished} ≠ <time datetime> ${time?.attrs.datetime ?? '—'}`);
+  }
+  const ao = [];
+  walkJson(p.ld, (o) => typesOf(o).includes('AggregateOffer') && ao.push(o));
+  const priceEl = find(p.main, (n) => n.attrs['data-price'] !== undefined && !inTemplate(n));
+  const countEl = find(p.main, (n) => n.attrs['data-count'] !== undefined && !inTemplate(n));
+  const count = countEl ? Number(/\d[\d ]*/.exec(norm(textOf(countEl)))?.[0].replace(/ /g, '') ?? NaN) : undefined;
+  for (const o of ao) {
+    if (!priceEl) E('jsonld-visible', 'AggregateOffer есть, [data-price] в <main> нет');
+    else if (!priceMatches(priceOfText(textOf(priceEl)), Number(o.lowPrice)))
+      E('jsonld-visible', `lowPrice ${o.lowPrice} ≠ первому [data-price] «${textOf(priceEl)}»`);
+    if (count !== undefined && Number(o.offerCount) !== count) E('jsonld-visible', `offerCount ${o.offerCount} ≠ [data-count] ${count}`);
+  }
+  // [price-sync] [count-sync] «одна правда» по данным
+  const st = ctx.data?.statsFor(p.t, p.params);
+  if (st && st.count) {
+    for (const o of ao) {
+      if (Number(o.lowPrice) !== st.min) E('price-sync', `lowPrice ${o.lowPrice} ≠ минимум свободных ${st.min}`);
+      if (Number(o.offerCount) !== st.count) E('count-sync', `offerCount ${o.offerCount} ≠ в продаже ${st.count}`);
+    }
+    if (priceEl && !priceMatches(priceOfText(textOf(priceEl)), st.min))
+      E('price-sync', `первый [data-price] «${textOf(priceEl)}» ≠ минимум свободных ${st.min}`);
+    if (count !== undefined && count !== st.count) E('count-sync', `[data-count] ${count} ≠ в продаже ${st.count}`);
+  }
+  const rooms = ctx.data?.roomsOf(ctx.pubs?.get(u));
+  if (rooms !== undefined)
+    walkJson(p.ld, (o) => {
+      if (o.numberOfRooms !== undefined && Number(o.numberOfRooms) !== rooms && (o['@id'] === `${own}#lot` || o['@id'] === `${own}#plan`))
+        E('price-sync', `numberOfRooms ${o.numberOfRooms} ≠ roomsLegal ${rooms} (D21)`);
+    });
+}
+
+// ═════════ правила сайта ═════════
+
+/** Действующие заголовки hosting() для пути (Firebase: применяются все совпавшие правила по порядку) */
+export function headersFor(conf, path) {
+  /** @type {Record<string, string>} */
+  const out = {};
+  for (const h of conf.headers) {
+    const hit = h.source ? picomatch(h.source, { dot: true })(path) : new RegExp(h.regex).test(path);
+    if (hit) for (const { key, value } of h.headers) out[key.toLowerCase()] = value;
+  }
+  return out;
+}
+
+/** robots.txt → группы {agents, lines} + Sitemap */
+export function parseRobots(txt) {
+  const groups = [];
+  const sitemaps = [];
+  let g = null;
+  let lastAgent = false;
+  for (const raw of txt.split('\n')) {
+    const line = raw.replace(/#.*$/, '').trim();
+    if (!line) continue;
+    const m = /^([A-Za-z-]+)\s*:\s*(.*)$/.exec(line);
+    if (!m) continue;
+    const [, k, v] = m;
+    if (/^user-agent$/i.test(k)) {
+      if (!lastAgent || !g) groups.push((g = { agents: [], lines: [] }));
+      g.agents.push(v);
+      lastAgent = true;
+      continue;
+    }
+    lastAgent = false;
+    if (/^sitemap$/i.test(k)) sitemaps.push(v);
+    else if (g) g.lines.push(`${k}: ${v}`.trim());
+  }
+  return { groups, sitemaps };
+}
+
+/** Размер JPEG/PNG по заголовку */
+export function imageSize(buf) {
+  if (buf[0] === 0x89 && buf.toString('ascii', 1, 4) === 'PNG') return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20), type: 'png' };
+  if (buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < buf.length) {
+      if (buf[i] !== 0xff) return null;
+      const marker = buf[i + 1];
+      const len = buf.readUInt16BE(i + 2);
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+        return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7), type: 'jpeg' };
+      i += 2 + len;
+    }
+  }
+  return null;
+}
+
+/** <img src/srcset> и <source srcset> страницы — пути без хоста */
+export function imgUrls(p, site) {
+  const out = new Set();
+  for (const n of findAll(p.body, (x) => x.tag === 'img' || x.tag === 'source')) {
+    for (const v of [n.attrs.src, ...(n.attrs.srcset ?? '').split(',').map((c) => c.trim().split(/\s+/)[0])])
+      if (v) out.add(internalPath(v, p.path, site) ?? v);
+  }
+  return out;
+}
+
+export function checkSite(site, ctx, r) {
+  const { files, pages, byPath } = site;
+  const fileSet = new Set(files);
+  const conf = hosting({ mode: ctx.mode === 'prod' ? 'prod' : ctx.mode, local: true });
+  const redirFrom = new Map(ctx.lifecycle.redirects.map((x) => [x.from, x]));
+  const below = new Set(ctx.lifecycle.below.map((x) => x.path));
+  const pendPath = (path) => pendingOf(ctx, path === '/404.html' ? 'T29e' : (match(path)?.route.t ?? null));
+
+  // [route-contract]: страницы и файлы dist ⊆ ROUTES/FILES, страницы ⊆ published(), published() ⊆ dist
+  for (const p of pages) {
+    if (!p.t) {
+      const p1 = match(p.path, { withP1: true });
+      r.add('route-contract', p.path, p1 ? 'P1-маршрут в MVP (§4.2)' : 'страница вне ROUTES');
+    } else if (ctx.pubs && p.t !== 'T29e' && !ctx.pubs.has(p.path))
+      r.add('route-contract', p.path, 'страница вне published()', pendPath(p.path));
+  }
+  const fileRules = FILES.map((f) => ({ f, is: picomatch(f.p, { dot: true }) }));
+  for (const f of files) {
+    if (f.endsWith('.html')) continue;
+    const path = `/${f}`;
+    const rule = fileRules.find((x) => x.is(path));
+    if (!rule) r.add('route-contract', path, 'файл вне FILES (routes.ts, D92)');
+    else if (rule.f.modes && !rule.f.modes.includes(ctx.mode)) r.add('mode', path, `файл только для ${rule.f.modes.join('/')}`);
+  }
+  if (ctx.pubs) {
+    const missing = new Map();
+    for (const [path, pub] of ctx.pubs) if (!byPath.has(path)) missing.set(pub.t, [...(missing.get(pub.t) ?? []), path]);
+    for (const [t, list] of missing) {
+      const pend = pendingOf(ctx, t);
+      if (pend)
+        r.add(
+          'route-contract',
+          t,
+          `${list.length} из published() нет в dist (${list.slice(0, 2).join(' ')}${list.length > 2 ? ' …' : ''})`,
+          pend,
+        );
+      else for (const path of list) r.add('route-contract', path, 'в published(), нет в dist');
+    }
+    // меню, футер, #menu — только published()
+    for (const p of pages)
+      for (const a of p.anchors) {
+        if (!['header', 'nav', 'footer', 'menu'].includes(a.area)) continue;
+        const ip = internalPath(a.href, p.path, ctx.site);
+        if (!ip || /\.[a-z0-9]+$/i.test(ip) || ctx.pubs.has(ip)) continue;
+        r.add('route-contract', p.path, `ссылка ${a.area} на неопубликованное ${ip}`, pendPath(p.path));
+      }
+  }
+
+  // [redirect-chain]: 301 одним шагом на опубликованное; below — 200
+  for (const x of ctx.lifecycle.redirects) {
+    const mask = /[*@(]/.test(x.from);
+    if (redirFrom.has(x.to)) r.add('redirect-chain', x.from, `цепочка: ${x.to} сам перенаправлен`);
+    if (ctx.pubs && !ctx.pubs.has(x.to)) r.add('redirect-chain', x.from, `цель ${x.to} не опубликована`);
+    if (!mask && (byPath.has(x.from) || ctx.pubs?.has(x.from))) r.add('redirect-chain', x.from, 'источник 301 всё ещё страница');
+    if (mask) for (const p of pages) if (picomatch(x.from)(p.path)) r.add('redirect-chain', p.path, `страница под маской 301 ${x.from}`);
+  }
+  for (const b of below) if (ctx.pubs && !ctx.pubs.has(b)) r.add('redirect-chain', b, 'below не опубликована (до 301 — 200)');
+
+  // [canonical-target]
+  for (const p of pages) {
+    if (!p.canonical || p.canonical === ctx.site + p.path || !p.canonical.startsWith(ctx.site)) continue;
+    const target = new URL(p.canonical).pathname;
+    const tp = byPath.get(target);
+    const pend = pendPath(p.path) ?? pendPath(target);
+    if (!tp) r.add('canonical-target', p.path, `цель ${target} нет в dist`, pend);
+    else {
+      if (tp.canonical !== ctx.site + target) r.add('canonical-target', p.path, `цель ${target} не self-canonical`, pend);
+      if (tp.ix !== 'i') r.add('canonical-target', p.path, `цель ${target} не индексируемая (${tp.ix})`, pend);
+    }
+    if (redirFrom.has(target)) r.add('canonical-target', p.path, `цель ${target} — источник 301`, pend);
+  }
+
+  // [og]: файлы
+  const used = new Set();
+  for (const p of pages) {
+    const name = /\/og\/([a-z0-9-]+)\.jpg$/.exec(p.meta('og:image') ?? '')?.[1];
+    if (name) used.add(name);
+  }
+  const names = new Set(ogNames(ctx.zhkSlugs));
+  for (const name of used) {
+    if (ctx.zhkSlugs.length && !names.has(name)) r.add('og', `/og/${name}.jpg`, 'не из 10 файлов D62');
+    const f = `og/${name}.jpg`;
+    if (!fileSet.has(f)) {
+      r.add('og', `/${f}`, 'нет в dist', notReady(ctx, 'og'));
+      continue;
+    }
+    const buf = readFileSync(join(ctx.dist, f));
+    const sz = imageSize(buf);
+    if (sz?.type !== 'jpeg' || sz.w !== 1200 || sz.h !== 630)
+      r.add('og', `/${f}`, `${sz ? `${sz.type} ${sz.w}×${sz.h}` : 'не JPEG'} ≠ JPEG 1200×630`);
+    if (buf.length > OG_MAX) r.add('og', `/${f}`, `${(buf.length / 1024).toFixed(0)} КБ > 120`);
+  }
+
+  // [favicon]
+  const icons = new Set();
+  for (const p of pages)
+    for (const rel of ['icon', 'apple-touch-icon', 'manifest'])
+      for (const l of p.links(rel)) {
+        const ip = internalPath(l.attrs.href, p.path, ctx.site);
+        if (ip) icons.add(ip);
+      }
+  for (const ip of icons) if (!fileSet.has(ip.slice(1))) r.add('favicon', ip, 'иконка из <link> нет в dist');
+  for (const f of FAVICONS) if (!fileSet.has(f)) r.add('favicon', `/${f}`, 'нет в dist (30 §30.16.2)', notReady(ctx, 'favicon'));
+
+  // [asset-noindex]: X-Robots-Tag по FILES и режиму; на HTML — никогда
+  for (const f of files) {
+    const path = f.endsWith('.html') ? pathOf(f) : `/${f}`;
+    const xrt = headersFor(conf, path)['x-robots-tag'];
+    if (f.endsWith('.html')) {
+      if (xrt) r.add('asset-noindex', path, `X-Robots-Tag «${xrt}» на HTML`);
+      continue;
+    }
+    const rule = fileRules.find((x) => x.is(path));
+    if (!rule) continue;
+    const want = rule.f.ix === 'a' || (rule.f.ix === 'o' && ctx.mode === 'closed');
+    if (want && !/noindex/.test(xrt ?? '')) r.add('asset-noindex', path, 'нет X-Robots-Tag: noindex');
+    if (!want && xrt) r.add('asset-noindex', path, `лишний X-Robots-Tag «${xrt}»`);
+  }
+
+  // [robots] [clean-param-sync]
+  if (!fileSet.has('robots.txt')) r.add('robots', '/robots.txt', 'нет в dist', notReady(ctx, 'robots'));
+  else checkRobots(readFileSync(join(ctx.dist, 'robots.txt'), 'utf8'), ctx, r);
+  // [llms]
+  if (ctx.mode === 'closed') {
+    if (fileSet.has('llms.txt')) r.add('mode', '/llms.txt', 'в closed не публикуется');
+  } else if (!fileSet.has('llms.txt')) r.add('llms', '/llms.txt', 'нет в dist', notReady(ctx, 'llms'));
+  else checkLlms(readFileSync(join(ctx.dist, 'llms.txt'), 'utf8'), site, ctx, r);
+  // [sitemap] [lastmod] [imgloc]
+  checkSitemap(site, ctx, r);
+
+  // [jsonld-id]
+  const defined = new Map(); // @id → путь страницы с полным узлом
+  // заглушка чужого узла (06 §5): только @id, @type, url, name — и url ведёт на другую страницу
+  const isStub = (n, path) =>
+    Object.keys(n).every((k) => ['@id', '@type', 'url', 'name'].includes(k)) && internalPath(String(n.url ?? ''), path, ctx.site) !== path;
+  for (const p of pages) for (const n of p.ld) if (n['@id'] && !isStub(n, p.path)) defined.set(n['@id'], p.path);
+  for (const p of pages) {
+    const top = new Set(p.ld.map((n) => n['@id']).filter(Boolean));
+    const pend = pendPath(p.path);
+    walkJson(p.ld, (o) => {
+      const id = o['@id'];
+      if (typeof id !== 'string') return;
+      if (!id.startsWith(`${ctx.site}/`) || !id.includes('#')) r.add('jsonld-id', p.path, `@id не «${ctx.site}/…#…»: ${id}`, pend);
+      if (Object.keys(o).length === 1 && !top.has(id)) r.add('jsonld-id', p.path, `ссылка ${id} без узла в @graph`, pend);
+    });
+    for (const n of p.ld) {
+      if (!n['@id'] || !isStub(n, p.path) || defined.get(n['@id']) === p.path) continue;
+      if (!n.url) r.add('jsonld-id', p.path, `заглушка ${n['@id']} без url`, pend);
+      const target = n.url ? internalPath(n.url, p.path, ctx.site) : null;
+      const tp = target ? byPath.get(target) : null;
+      if (!tp)
+        r.add(
+          'jsonld-id',
+          p.path,
+          `заглушка ${n['@id']}: страницы ${target ?? n.url} нет в dist`,
+          pend ?? (target ? pendPath(target) : null),
+        );
+      else if (!tp.ld.some((x) => x['@id'] === n['@id'] && !isStub(x, tp.path)))
+        r.add('jsonld-id', p.path, `заглушка ${n['@id']}: на ${target} нет полного узла`, pend ?? pendPath(target));
+    }
+  }
+
+  // [dup] среди i и c; [question] по сайту
+  const ic = pages.filter((p) => p.ix === 'i' || p.ix === 'c');
+  for (const [what, get] of [
+    ['title', (p) => low(p.title)],
+    ['description', (p) => low(p.description ?? '')],
+    ['H1', (p) => low(p.h1)],
+  ]) {
+    const by = new Map();
+    for (const p of ic) {
+      const k = get(p);
+      if (k) by.set(k, [...(by.get(k) ?? []), p]);
+    }
+    for (const [k, list] of by)
+      if (list.length > 1) {
+        const pend = list.map((p) => pendingOf(ctx, p.t)).find(Boolean) ?? null;
+        r.add(
+          'dup',
+          list
+            .slice(0, 3)
+            .map((p) => p.path)
+            .join(' ') + (list.length > 3 ? ` и ещё ${list.length - 3}` : ''),
+          `одинаковый ${what}: «${k.slice(0, 80)}»`,
+          pend,
+        );
+      }
+  }
+  const qs = new Map();
+  for (const p of pages)
+    walkJson(p.ld, (o) => {
+      if (!typesOf(o).includes('FAQPage')) return;
+      for (const q of [].concat(o.mainEntity ?? [])) {
+        const k = low(q?.name ?? '');
+        if (k) qs.set(k, [...(qs.get(k) ?? []), p.path]);
+      }
+    });
+  for (const [k, list] of qs)
+    if (list.length > 1) r.add('question', [...new Set(list)].join(' '), `Question.name ${list.length} раза: «${k}»`);
+
+  // [facet-min]: посадочные dist = landings.json; пороги D94 — заново по данным
+  const rows = new Map(ctx.landings.map((x) => [x.path, x]));
+  for (const p of pages)
+    if (['T05', 'T05t', 'T16'].includes(p.t ?? '') && !rows.has(p.path)) r.add('facet-min', p.path, 'посадочной нет в landings.json');
+  for (const row of ctx.landings) {
+    if (ctx.pubs && !ctx.pubs.has(row.path)) r.add('facet-min', row.path, 'строка landings.json не в published()');
+    const s = ctx.data?.facetStats(row) ?? row;
+    const bad = [];
+    if (row.t === 'T16') {
+      if (s.count < 5) bad.push(`лотов ${s.count} < 5`);
+      if (s.share > 0.8) bad.push(`доля ${s.share.toFixed(3)} > 0,8`);
+      if ((s.zhkShare ?? 0) > 0.8) bad.push(`доля одного ЖК ${s.zhkShare.toFixed(3)} > 0,8`);
+      if (s.zhks !== undefined && s.zhks < 2) bad.push(`ЖК ${s.zhks} < 2`);
+      if (/^(gotovye|sdacha-)/.test(row.facet) && (s.count < 10 || (s.buildings !== undefined && s.buildings < 2)))
+        bad.push(`gotovye/sdacha: лотов ${s.count} (≥ 10), корпусов ${s.buildings ?? '?'} (≥ 2)`);
+    } else {
+      if (s.count < 3) bad.push(`лотов ${s.count} < 3`);
+      if ((s.parentShare ?? 0) > 0.8) bad.push(`доля от T04 ${s.parentShare.toFixed(3)} > 0,8`);
+    }
+    if (ctx.data && s.count !== row.count) bad.push(`в landings.json ${row.count}, по данным ${s.count}`);
+    for (const b of bad) r.add('facet-min', row.path, b);
+  }
+}
+
+export function checkRobots(txt, ctx, r) {
+  const { groups, sitemaps } = parseRobots(txt);
+  const star = groups.find((g) => g.agents.includes('*'));
+  const ai = groups.filter((g) => !g.agents.includes('*'));
+  if (!star) r.add('robots', '/robots.txt', 'нет группы User-agent: *');
+  else {
+    const dis = star.lines.filter((l) => /^disallow:/i.test(l));
+    if (dis.length !== 1 || dis[0].replace(/^disallow:\s*/i, '') !== '')
+      r.add('robots', '/robots.txt', `у * должно быть одно пустое «Disallow:», есть: ${dis.join(' · ') || '—'}`);
+    if (star.lines.some((l) => /^allow:/i.test(l) || /^crawl-delay/i.test(l))) r.add('robots', '/robots.txt', 'лишние правила у *');
+  }
+  if (ctx.mode === 'closed') {
+    const agents = new Set(ai.flatMap((g) => g.agents));
+    const miss = AI_BOTS.filter((b) => !agents.has(b));
+    if (miss.length) r.add('robots', '/robots.txt', `closed: нет ИИ-ботов ${miss.join(', ')}`);
+    for (const g of ai)
+      if (!g.lines.includes('Disallow: /')) r.add('robots', '/robots.txt', `closed: ${g.agents.join(', ')} без «Disallow: /»`);
+    if (sitemaps.length) r.add('mode', '/robots.txt', 'Sitemap в closed');
+  } else {
+    if (ai.length) r.add('mode', '/robots.txt', `ИИ-группа вне closed: ${ai.flatMap((g) => g.agents).join(', ')}`);
+    const want = `${ctx.site}/sitemap.xml`;
+    if (sitemaps.length !== 1 || sitemaps[0] !== want) r.add('robots', '/robots.txt', `Sitemap: ${sitemaps.join(', ') || '—'} ≠ ${want}`);
+  }
+  const cp = (star?.lines ?? []).filter((l) => /^clean-param:/i.test(l));
+  const want = cleanParam();
+  if (JSON.stringify(cp) !== JSON.stringify(want))
+    r.add('clean-param-sync', '/robots.txt', `Clean-param ≠ cleanParam(): ${cp.length} строк`);
+  const keys = new Set(
+    cp.flatMap((l) =>
+      l
+        .replace(/^clean-param:\s*/i, '')
+        .split(/\s+/)[0]
+        .split('&'),
+    ),
+  );
+  const all = [...QUERY_KEYS, ...AD_KEYS];
+  const lost = all.filter((k) => !keys.has(k));
+  const extra = [...keys].filter((k) => !all.includes(k));
+  if (lost.length || extra.length)
+    r.add(
+      'clean-param-sync',
+      '/robots.txt',
+      `ключи ≠ QUERY_KEYS ∪ AD_KEYS: нет ${lost.join(',') || '—'}, лишние ${extra.join(',') || '—'}`,
+    );
+  for (const l of cp) if (l.length > 500) r.add('clean-param-sync', '/robots.txt', `строка ${l.length} > 500 знаков`);
+}
+
+export function checkLlms(txt, site, ctx, r) {
+  const at = '/llms.txt';
+  if (Buffer.byteLength(txt) > 4096) r.add('llms', at, `${(Buffer.byteLength(txt) / 1024).toFixed(1)} КБ > 4`);
+  if (!txt.startsWith('# Окоём\n')) r.add('llms', at, 'первая строка ≠ «# Окоём»');
+  if (ctx.demo && !txt.includes('> Демо-проект: компания, ЖК и цены вымышлены.'))
+    r.add('llms', at, 'нет «> Демо-проект: компания, ЖК и цены вымышлены.»');
+  for (const h of ['## Жилые комплексы', '## Квартиры', '## Покупка', '## Компания'])
+    if (!txt.split('\n').includes(h)) r.add('llms', at, `нет раздела «${h}»`);
+  for (const m of txt.matchAll(/\]\(([^)\s]+)\)/g)) {
+    const path = internalPath(m[1], '/', ctx.site);
+    if (!m[1].startsWith(`${ctx.site}/`) || !path) r.add('llms', at, `ссылка не на ${ctx.site}: ${m[1]}`);
+    else if (ctx.pubs && (!ctx.pubs.has(path) || ctx.pubs.get(path).ix !== 'i'))
+      r.add('llms', at, `ссылка на неопубликованное или не i: ${path}`);
+    else if (!site.byPath.has(path)) r.add('llms', at, `ссылка на ${path}: нет в dist`, pendingOf(ctx, match(path)?.route.t ?? null));
+  }
+  for (const line of txt.split('\n')) {
+    const hit = adMetaHit(line);
+    if (hit) r.add('ad-meta', at, `условия кредита /${hit}/: «${line.slice(0, 80)}»`);
+  }
+  if (ctx.data) {
+    const zhkLines = txt.split('\n').filter((l) => /^- \[ЖК «/.test(l));
+    for (const z of ctx.data.zhks) {
+      const line = zhkLines.find((l) => l.includes(`/zhk/${z.slug}/`));
+      if (!line) r.add('llms', at, `нет строки ЖК ${z.slug}`);
+      else if (!line.endsWith(ctx.data.idx.feedDescription(z.id, { demo: ctx.demo }, ctx.data.cat)))
+        r.add('llms', at, `строка ${z.slug} не кончается feedDescription() (D92)`);
+    }
+  }
+}
+
+export function checkSitemap(site, ctx, r) {
+  const { files, byPath } = site;
+  const others = files.filter((f) => /^sitemap.*\.xml$/.test(f) && f !== 'sitemap.xml');
+  if (others.length) r.add('sitemap', '/', `лишние sitemap (D60 — один): ${others.join(', ')}`);
+  const has = files.includes('sitemap.xml');
+  if (ctx.mode === 'closed') {
+    if (has) r.add('mode', '/sitemap.xml', 'в closed не публикуется');
+    return;
+  }
+  if (!has) return r.add('sitemap', '/sitemap.xml', 'нет в dist', notReady(ctx, 'sitemap'));
+  const at = '/sitemap.xml';
+  const { root, errors } = parseXml(readFileSync(join(ctx.dist, 'sitemap.xml'), 'utf8'));
+  for (const e of errors) r.add('sitemap', at, `XML: ${e}`);
+  if (!root) return;
+  if (root.name !== 'urlset' || root.attrs.xmlns !== 'http://www.sitemaps.org/schemas/sitemap/0.9')
+    r.add('sitemap', at, 'корень ≠ urlset sitemaps.org 0.9');
+  const below = new Set(ctx.lifecycle.below.map((x) => x.path));
+  const redir = new Set(ctx.lifecycle.redirects.map((x) => x.from));
+  const want = ctx.pubs
+    ? new Set(
+        [...ctx.pubs.values()].filter((p) => p.ix === 'i' && p.t !== 'T21p' && !below.has(p.path) && !redir.has(p.path)).map((p) => p.path),
+      )
+    : null;
+  const seen = new Set();
+  for (const u of xkids(root, 'url')) {
+    const loc = xtext(xkid(u, 'loc'));
+    const path = internalPath(loc, '/', ctx.site);
+    if (!loc.startsWith(`${ctx.site}/`) || !path) {
+      r.add('sitemap', at, `loc не на ${ctx.site}: ${loc}`);
+      continue;
+    }
+    if (seen.has(path)) r.add('sitemap', path, 'повтор в sitemap');
+    seen.add(path);
+    if (xkid(u, 'changefreq') || xkid(u, 'priority')) r.add('sitemap', path, 'changefreq/priority запрещены');
+    const pend = pendingOf(ctx, match(path)?.route.t ?? null);
+    if (want && !want.has(path)) r.add('sitemap', path, 'в sitemap, но не i из published() (лот, n, T21p, below или 301)');
+    const p = byPath.get(path);
+    if (!p) r.add('sitemap', path, 'в sitemap, нет в dist', pend);
+    else {
+      if (p.canonical !== ctx.site + path) r.add('sitemap', path, 'не self-canonical');
+      if (BOTS.some((b) => /noindex/.test(p.meta(b) ?? ''))) r.add('sitemap', path, 'страница с noindex');
+    }
+    const lastmod = xtext(xkid(u, 'lastmod'));
+    const pub = ctx.pubs?.get(path);
+    if (lastmod) {
+      if (!/^\d{4}-\d{2}-\d{2}/.test(lastmod)) r.add('lastmod', path, `lastmod «${lastmod}» не ISO`);
+      if (lastmod.slice(0, 10) > ctx.epoch) r.add('lastmod', path, `lastmod ${lastmod} позже эпохи ${ctx.epoch}`);
+      if (pub && pub.lastmod === undefined) r.add('lastmod', path, `lastmod ${lastmod} без даты источника (D93)`);
+      if (pub?.lastmod && lastmod.slice(0, 10) !== pub.lastmod.slice(0, 10))
+        r.add('lastmod', path, `lastmod ${lastmod} ≠ published().lastmod ${pub.lastmod}`);
+    } else if (pub?.lastmod) r.add('lastmod', path, `нет lastmod (published() ${pub.lastmod})`);
+    const imgs = xkids(u, 'image:image');
+    if (imgs.length > 10) r.add('imgloc', path, `<image:image> ${imgs.length} > 10`);
+    for (const im of imgs) {
+      const loc2 = xtext(xkid(im, 'image:loc'));
+      const ip = internalPath(loc2, '/', ctx.site);
+      if (!ip) {
+        r.add('imgloc', path, `image:loc не на сайте: ${loc2}`);
+        continue;
+      }
+      if (!/\.(jpe?g|png)$/i.test(ip)) r.add('imgloc', path, `image:loc не JPEG/PNG: ${ip}`);
+      if (/\.png$/i.test(ip) && !/^\/plans\//.test(ip)) r.add('imgloc', path, `PNG вне /plans/: ${ip}`);
+      if (!files.includes(ip.slice(1))) r.add('imgloc', path, `${ip} нет в dist`, pend);
+      else if (/\.jpe?g$/i.test(ip) && p && !imgUrls(p, ctx.site).has(ip))
+        r.add('imgloc', path, `${ip.split('/').pop()} нет в <img>/<source> страницы`);
+    }
+  }
+  if (want)
+    for (const path of want)
+      if (!seen.has(path))
+        r.add('sitemap', path, 'i из published() нет в sitemap', byPath.has(path) ? null : pendingOf(ctx, ctx.pubs?.get(path)?.t));
+}
+
+/** Гейт целиком: ctx.dist — сборка */
+export function run(ctx, only = []) {
+  const r = new Report(only);
+  const site = loadSite(ctx.dist);
+  for (const p of site.pages) checkPage(p, ctx, r);
+  checkSite(site, ctx, r);
+  return { pages: site.pages.length, files: site.files.length, errors: r.errors, warnings: r.warnings };
+}
+
+// ═════════ CLI ═════════
+
+/** Разбор флагов гейтов: --dist --mode --site --zone --only --json --quiet --profile --write --check */
+export function cliArgs(argv) {
+  const out = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith('--')) out._.push(a);
+    else if (a.includes('=')) out[a.slice(2, a.indexOf('='))] = a.slice(a.indexOf('=') + 1);
+    else if (argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')) out[a.slice(2)] = argv[++i];
+    else out[a.slice(2)] = true;
+  }
+  return out;
+}
+/** Общие опции гейтов из флагов и env */
+export function gateOptions(args) {
+  const dist = resolve(SITE_DIR, String(args.dist ?? process.env.OUT_DIR ?? 'dist-audit'));
+  const mode = String(args.mode ?? process.env.INDEXING_MODE ?? 'open');
+  if (!['open', 'closed', 'prod'].includes(mode)) throw new Error(`--mode ${mode}`);
+  return {
+    dist,
+    mode,
+    site: String(args.site ?? process.env.PUBLIC_SITE_URL ?? 'https://localhost'),
+    zone: args.zone ? String(args.zone) : undefined,
+    only: args.only
+      ? String(args.only)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [],
+  };
+}
+/** Печать итога гейта: ✗ — ошибки (verify берёт их в отчёт), △ — предупреждения; exit-код */
+export function finish(name, res, args, info = '') {
+  if (args.json) writeFileSync(resolve(String(args.json)), JSON.stringify({ gate: name, ...res }, null, 2));
+  if (!args.quiet) for (const w of res.warnings) console.log(`△ ${w}`);
+  for (const e of res.errors) console.log(`✗ ${e}`);
+  const tail = `${info}${info ? ' · ' : ''}ошибок ${res.errors.length}, предупреждений ${res.warnings.length}`;
+  console.log(res.errors.length ? `${name}: ${tail}` : `✓ ${name}: ${tail}`);
+  return res.errors.length ? 1 : 0;
+}
+export const distMissing = (name, dist) => {
+  if (existsSync(join(dist, 'index.html')) || (existsSync(dist) && statSync(dist).isDirectory() && walkDist(dist).length)) return false;
+  console.log(`✗ [${name}] нет сборки в ${relative(SITE_DIR, dist) || dist}`);
+  return true;
+};
+
+if (import.meta.main) {
+  const args = cliArgs(process.argv.slice(2));
+  const o = gateOptions(args);
+  if (distMissing('seo-assert', o.dist)) process.exit(1);
+  const ctx = await loadContext(o);
+  const res = run(ctx, o.only);
+  process.exit(finish('seo-assert', res, args, `${res.pages} страниц, ${o.mode}`));
+}
