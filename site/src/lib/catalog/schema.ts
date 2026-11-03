@@ -1,0 +1,177 @@
+// Инварианты каталога (10 §10.10–10.11, §10.21, SPEC §6.6) — load.ts падает на любой ошибке — и эталон легенды
+// SPEC §2 для [legend-sync] (сверяет indexes.ts:legendSync, гейт — qa-gates). Схемы файлов — src/types/catalog.ts.
+import { ppmBaseOf } from '../pricing.ts';
+import type { Catalog, Unit } from './load.ts';
+import type { ProjectId } from '../../types/catalog.ts';
+
+const quarterOf = (iso: string) => `${iso.slice(0, 4)}-Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}`;
+const DAY = 86_400_000;
+const days = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY);
+
+/** Подкаталог цены лота: ТХ — townhouse, ДнК — roof, прочие — основной (10 §10.9) */
+export const priceSub = (l: Unit): 'main' | 'townhouse' | 'roof' =>
+  l.kind === 'townhouse' ? 'townhouse' : l.format === 'roofHouse' ? 'roof' : 'main';
+
+/** Структурные инварианты — на любой эпохе; пустой список — ок */
+export function invariants(cat: Catalog): string[] {
+  const e: string[] = [];
+  const { asOf } = cat;
+  const units = cat.lots.filter((l): l is Unit => l.kind !== 'commercial');
+  const uniq = (what: string, keys: string[]) => {
+    const seen = new Set<string>();
+    for (const k of keys) {
+      if (seen.has(k)) e.push(`${what}: дубль ${k}`);
+      seen.add(k);
+    }
+  };
+  uniq(
+    'id лота',
+    cat.lots.map((l) => l.id),
+  );
+  uniq(
+    'номер в корпусе',
+    cat.lots.map((l) => `${l.buildingId}:${l.kind === 'commercial' ? 'p' : ''}${l.number}`),
+  );
+  uniq(
+    'FloorPlan',
+    cat.floorPlans.map((f) => f.id),
+  );
+
+  for (const l of cat.lots) {
+    if (l.statusDate > asOf) e.push(`${l.id}: statusDate ${l.statusDate} > asOf`);
+    if (l.updatedAt > asOf) e.push(`${l.id}: updatedAt ${l.updatedAt} > asOf`);
+    if (l.priceOld !== undefined && !(l.priceOld > l.price)) e.push(`${l.id}: priceOld ≤ price`);
+    for (const pid of l.promoIds) if (!cat.offers.some((o) => o.id === pid)) e.push(`${l.id}: нет акции ${pid}`);
+  }
+
+  // цена: ppm (после акции) в коридоре; min и max priceOld ?? price ЖК (не concept) ± 5 % к бюджету (D3)
+  for (const p of cat.projects) {
+    const subs = { main: p.pricing, townhouse: p.pricing.townhouse, roof: p.pricing.roof };
+    for (const [sub, pr] of Object.entries(subs)) {
+      const set = units.filter((l) => l.projectId === p.id && priceSub(l) === sub);
+      if (!pr) {
+        if (set.length) e.push(`${p.id} ${sub}: лоты без pricing`);
+        continue;
+      }
+      for (const l of set)
+        if (l.ppm < pr.corridor[0] || l.ppm > pr.corridor[1]) e.push(`${l.id}: ppm ${l.ppm} вне ${pr.corridor.join('–')}`);
+      const site = set.filter((l) => l.saleState !== 'concept').map((l) => l.priceOld ?? l.price);
+      if (!site.length) continue;
+      const [lo, hi] = [Math.min(...site), Math.max(...site)];
+      const [b0, b1] = pr.budget;
+      if (Math.abs(lo / b0 - 1) > 0.05 || Math.abs(hi / b1 - 1) > 0.05) e.push(`${p.id} ${sub}: бюджет ${lo}–${hi} вне ±5 % к ${b0}–${b1}`);
+    }
+  }
+
+  // ppmBase стояка на типовых этажах не убывает (шаблон: typ — одна планировка на pos)
+  const tpl = new Map(cat.templates.map((t) => [t.id, t]));
+  const typFloors = new Map<string, [number, number]>();
+  for (const s of cat.sections) {
+    const b = cat.buildings.find((x) => x.id === s.buildingId);
+    const t = tpl.get(s.templateId);
+    if (b && t) typFloors.set(s.id, [2, t.sb ? b.floors - 2 : b.floors - 1]);
+  }
+  const risers = new Map<string, Unit[]>();
+  for (const l of units)
+    if (l.kind === 'apartment') {
+      const r = typFloors.get(l.sectionId);
+      if (r && l.floor >= r[0] && l.floor <= r[1])
+        risers.set(`${l.sectionId}:${l.pos}`, [...(risers.get(`${l.sectionId}:${l.pos}`) ?? []), l]);
+    }
+  for (const [key, arr] of risers) {
+    const s = [...arr].sort((a, b) => a.floor - b.floor);
+    for (let i = 1; i < s.length; i++) {
+      const prev = s[i - 1];
+      const cur = s[i];
+      if (prev && cur && ppmBaseOf(cur) < ppmBaseOf(prev)) e.push(`стояк ${key}: ppm эт. ${cur.floor} < эт. ${prev.floor}`);
+    }
+  }
+
+  // экспликация лота: Σ комнат + Σ outdoor·k = area (D90)
+  for (const l of units)
+    if (l.explication) {
+      const sum = l.explication.reduce((s, r) => s + r.area, 0) + l.outdoor.reduce((s, o) => s + o.area * o.k, 0);
+      if (Math.abs(sum - l.area) > 0.005) e.push(`${l.id}: экспликация ${sum.toFixed(2)} ≠ ${l.area}`);
+    }
+
+  // статусы и гейты очередей (10 §10.11)
+  for (const ph of cat.phases) {
+    if (ph.readyQuarter < quarterOf(asOf) && ph.state !== 'commissioned')
+      e.push(`${ph.id}: ввод ${ph.readyQuarter} прошёл, а state ${ph.state}`);
+    if (ph.rve && ph.state !== 'commissioned') e.push(`${ph.id}: РВЭ у несданной очереди`);
+    if (ph.state === 'commissioned' && !ph.rve) e.push(`${ph.id}: сдана без РВЭ`);
+    if (ph.saleState === 'concept' && ph.declaration) e.push(`${ph.id}: concept с декларацией`);
+    if (ph.contract === 'ddu' && !ph.declarationId) e.push(`${ph.id}: ДДУ без декларации`);
+    if (ph.saleState !== 'sale' && ph.installment) e.push(`${ph.id}: рассрочка не в sale (D50)`);
+    const d = ph.declaration;
+    if (
+      d &&
+      (ph.saleState === 'sale' || ph.saleState === 'presale') &&
+      !(d.rns.date <= d.declaration.date && d.declaration.date <= d.zos.date && d.zos.date <= asOf)
+    )
+      e.push(`${ph.id}: порядок РНС → декларация → ЗОС ≤ asOf нарушен`);
+  }
+  for (const p of cat.projects) {
+    const last = new Map<string, number>();
+    for (const c of [...p.construction].sort((a, b) => (a.date < b.date ? -1 : 1))) {
+      if (c.date > asOf) e.push(`${c.id}: стройка в будущем`);
+      for (const pr of c.progress) {
+        const b = cat.buildings.find((x) => x.id === pr.buildingId);
+        const ph = cat.phases.find((x) => x.id === b?.phaseId);
+        if (!ph || ph.state !== 'unfinished' || ph.saleState === 'concept') e.push(`${c.id}: ${pr.buildingId} — не строящийся корпус`);
+        const k = `${pr.buildingId}:${pr.stage}`;
+        if (pr.pct < (last.get(k) ?? 0)) e.push(`${c.id}: ${k} — процент убывает`);
+        last.set(k, pr.pct);
+      }
+    }
+  }
+  // активная акция за 7 дней до конца — ошибка PR (70 §70.6.4)
+  for (const o of cat.offers) if (o.start <= asOf && asOf <= o.end && days(asOf, o.end) < 7) e.push(`${o.id}: до конца акции < 7 дней`);
+  return e;
+}
+
+/** Эталон легенды SPEC §2.1–2.2 (D6, D82, D100) — [legend-sync] */
+export const LEGEND = {
+  apartments: 1900,
+  townhouses: 58,
+  units: { sg: [428, 36], sl: [72, 0], tz: [612, 0], oy: [640, 0], vl: [148, 22] } as Record<ProjectId, [number, number]>,
+  site: { vl: [90, 12] } as Partial<Record<ProjectId, [number, number]>>,
+  /** свободно / бронь: [квартиры, ТХ] */
+  free: { sg: [11, 2], sl: [6, 0], tz: [236, 0], oy: [372, 0], vl: [0, 0] } as Record<ProjectId, [number, number]>,
+  reserved: { sg: [3, 1], sl: [2, 0], tz: [18, 0], oy: [19, 0], vl: [0, 0] } as Record<ProjectId, [number, number]>,
+  inSale: 627,
+  reservedTotal: 43,
+  lotPages: 670,
+  townhousePages: 3,
+  commercial: { tz: [14, 9], oy: [12, 10] } as Partial<Record<ProjectId, [number, number]>>,
+  parking: { sg: [430, 24], sl: [144, 8], tz: [490, 290], oy: [450, 200], vl: [222, 128] } as Record<ProjectId, [number, number]>,
+  storageFree: { sg: 12, sl: 6, tz: 170, oy: 140, vl: 72 } as Record<ProjectId, number>,
+  /** ₽/м², коридор §2.2 Б: основной · ТХ · ДнК */
+  corridor: {
+    sg: { main: [330_000, 390_000], townhouse: [330_000, 375_000] },
+    sl: { main: [560_000, 790_000] },
+    tz: { main: [300_000, 390_000] },
+    oy: { main: [255_000, 330_000] },
+    vl: { main: [390_000, 560_000], roof: [600_000, 690_000], townhouse: [360_000, 420_000] },
+  } as Record<ProjectId, Partial<Record<'main' | 'townhouse' | 'roof', [number, number]>>>,
+  /** Статусы free/reserved/closed/sold по очередям (02 §8, 10 §10.10) */
+  statuses: {
+    'sg-1': [3, 1, 0, 212],
+    'sg-2': [8, 2, 0, 202],
+    'sg-2:th': [2, 1, 0, 33],
+    'sl-1': [6, 2, 0, 64],
+    'tz-1': [82, 9, 15, 192],
+    'tz-2': [154, 9, 31, 120],
+    'oy-1': [140, 9, 10, 141],
+    'oy-2': [232, 10, 48, 50],
+    'vl-1': [90, 0, 0, 0],
+    'vl-1:th': [12, 0, 0, 0],
+    'vl-2': [0, 0, 58, 0],
+    'vl-2:th': [0, 0, 10, 0],
+  } as Record<string, [number, number, number, number]>,
+  /** D100: 9 из 9, 1 121, 1 354 — точно; м² — ± 10 % */
+  facts: { onTime: 9, total: 9, handedOver: 1121, buildingUnits: 1354, deliveredM2: 102_894, buildingM2: 98_313 },
+  early: { queues: 6, units: 610, m2: 48_000 },
+  floorPlans: { oy: 11, tz: 13, sg: 9, sl: 6, vl: 11 } as Record<ProjectId, number>,
+  documents: 29,
+} as const;

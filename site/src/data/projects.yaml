@@ -1,0 +1,637 @@
+# Легенда «Окоём» (SPEC §2, 10 §10.4) — компания и ЖК вымышлены, номера документов — нули «Образец · демо».
+# Даты — от anchor 2026-11-01; при загрузке их сдвигает lib/legend.ts (D7). market.json и mortgage-programs.json
+# не сдвигаются. Схема — src/types/catalog.ts (Root, zod .strict()). Расхождение с SPEC §2 — ошибка [legend-sync].
+# Корпуса, секции, шаблоны этажей и планировки — catalog.config.ts; лоты — catalog/*.json (генератор).
+# `{Y}` в номере документа — год его сдвинутой даты. `{m}` в near — метры до природы (10 §10.12).
+
+legend: { anchor: '2026-11-01', seed: 20261101, priceScenario: a } # сценарий B выключен (D71)
+
+# Ранние очереди 2013–2019 (D100): доказательство «Ключи по 9 из 9…», таблица /o-kompanii/#sdannye
+early:
+  queues:
+    - id: e1
+      name: Дом на Речной
+      city: Красногорск
+      year: 2014
+      units: 74
+      m2: 5800
+      rve: { number: '50-00-000011-{Y}', date: '2014-10-15' }
+      keysByDdu: 2014-Q4
+      keysFact: 2014-Q4
+    - id: e2
+      name: Дом у пруда
+      city: Красногорск
+      year: 2015
+      units: 96
+      m2: 7500
+      rve: { number: '50-00-000012-{Y}', date: '2015-08-20' }
+      keysByDdu: 2015-Q4
+      keysFact: 2015-Q3
+    - id: e3
+      name: Дом на Лесной
+      city: Нахабино
+      year: 2016
+      units: 104
+      m2: 8200
+      rve: { number: '50-00-000013-{Y}', date: '2016-11-10' }
+      keysByDdu: 2016-Q4
+      keysFact: 2016-Q4
+    - id: e4
+      name: Дом на Школьной
+      city: Дедовск
+      year: 2017
+      units: 112
+      m2: 8800
+      rve: { number: '50-00-000014-{Y}', date: '2017-10-25' }
+      keysByDdu: 2017-Q4
+      keysFact: 2017-Q4
+    - id: e5
+      name: Дом на Садовой
+      city: Истра
+      year: 2018
+      units: 108
+      m2: 8500
+      rve: { number: '50-00-000015-{Y}', date: '2018-08-30' }
+      keysByDdu: 2018-Q4
+      keysFact: 2018-Q3
+    - id: e6
+      name: Дом у парка
+      city: Красногорск
+      year: 2019
+      units: 116
+      m2: 9200
+      rve: { number: '50-00-000016-{Y}', date: '2019-11-15' }
+      keysByDdu: 2019-Q4
+      keysFact: 2019-Q4
+
+# ГК — оператор ПДн, сайт и офис продаж, агент застройщиков (D81); стороны ДДУ и ДКП — СЗ очереди. ИНН и ОГРН — нули (D32)
+developers:
+  - { id: gk, legalName: ООО «ГК „Окоём“», inn: '0000000000', ogrn: '0000000000000' }
+  - { id: sz-sg, legalName: ООО «СЗ „Окоём Гряда“», inn: '0000000000', ogrn: '0000000000000' }
+  - { id: sz-sl, legalName: ООО «СЗ „Окоём Липы“», inn: '0000000000', ogrn: '0000000000000' }
+  - { id: sz-tz, legalName: ООО «СЗ „Окоём Затон“», inn: '0000000000', ogrn: '0000000000000' }
+  - { id: sz-oy, legalName: ООО «СЗ „Окоём Яр“», inn: '0000000000', ogrn: '0000000000000' }
+  - { id: sz-vl, legalName: ООО «СЗ „Окоём Луг“», inn: '0000000000', ogrn: '0000000000000' }
+  - { id: uk, legalName: ООО «Окоём Сервис», inn: '0000000000', ogrn: '0000000000000' }
+
+# Порядок: РНС → декларация → ЗОС → ДДУ (01 §5.5). commercialName — имя ЖК в рекламе (ч. 7 ст. 28 38-ФЗ)
+declarations:
+  - id: tz-decl
+    projectId: tz
+    developerId: sz-tz
+    phaseIds: [tz-1, tz-2]
+    commercialName: Тихий затон
+    rns: { number: '50-00-000001-{Y}', date: '2024-03-18' }
+    declaration: { date: '2024-03-22', url: 'https://xn--80az8a.xn--d1aqf.xn--p1ai/' }
+    zos: { date: '2024-04-12' }
+    land: { kind: own, date: '2023-11-20' }
+  - id: oy-decl
+    projectId: oy
+    developerId: sz-oy
+    phaseIds: [oy-1, oy-2]
+    commercialName: Ольховый яр
+    rns: { number: '50-00-000002-{Y}', date: '2025-06-10' }
+    declaration: { date: '2025-06-16', url: 'https://xn--80az8a.xn--d1aqf.xn--p1ai/' }
+    zos: { date: '2025-07-04' }
+    land: { kind: lease, date: '2024-12-10' }
+  - id: vl1-decl
+    projectId: vl
+    developerId: sz-vl
+    phaseIds: [vl-1]
+    commercialName: Высокий луг
+    rns: { number: '50-00-000003-{Y}', date: '2026-10-02' }
+    declaration: { date: '2026-10-06', url: 'https://xn--80az8a.xn--d1aqf.xn--p1ai/' }
+    zos: { date: '2026-10-27' }
+    land: { kind: own, date: '2026-03-02' }
+
+projects:
+  # ── Сосновая гряда: сдан, ДКП ──
+  - id: sg
+    slug: sosnovaya-gryada
+    name: Сосновая гряда
+    class: business_plus
+    formats: [club, townhouse]
+    locality: г. о. Истра
+    address: Новорижское шоссе, 27 км, квартал «Сосновая гряда»
+    highway: Новорижское шоссе
+    kmFromMkad: 27
+    minsToMkad: { am: 30, pm: 40, method: 'Яндекс Карты, вт–чт, медиана 4 недель, 7:30 и 19:00 (оценка)' }
+    usp: [Сосновый бор 38 га, Терренкур 4 км]
+    ukTariff: [85, 110]
+    classSpec:
+      ceilings: 3,0–3,15 м
+      windows: 2,4 м
+      unitsPerHouse: 27–36
+      unitsPerFloor: 6–8
+      lifts: 1
+      parkingPerUnit: 1.0
+      facade: терракотовый клинкер
+      ventilation: механическая
+      conditioning: скрытые блоки
+      rw: 54
+      lnw: 55
+      soundClass: А
+      finish: чистовая в цене
+      lobby: КПП, консьержа нет
+      outdoorShare: 22 % и сады
+    finish: { base: final, upgrades: [] }
+    pricing:
+      base: 349000
+      lambda: 0.55
+      corridor: [330000, 390000]
+      budget: [16000000, 57700000]
+      townhouse: { base: 338000, lambda: 0.50, corridor: [330000, 375000], budget: [59000000, 88000000] }
+    views:
+      azimuthDeg: 110
+      sides: { T: forest, R: yard, B: yard, L: yard }
+      sectorDeg: [60, 90]
+      horizonKm: { forest: [0.04, 0.6], yard: [0.05, 0.05] }
+      near: { forest: 'Сосны в {m} метрах' }
+    seo:
+      place: { prep: на Новорижском шоссе, text: у соснового бора в Истринском округе }
+      okrug: городской округ Истра
+    feed: { yandexBuildingId: '0' }
+    developerId: sz-sg
+    salesOfficeId: office-main
+    phases:
+      - id: sg-1
+        n: 1
+        state: commissioned
+        contract: dkp
+        readyQuarter: 2022-Q4
+        keysByDdu: 2023-Q1
+        keysFact: 2022-Q4
+        salesStart: '2020-06-01'
+        rve: { number: '50-00-000101-{Y}', date: '2022-12-20' }
+        sales: { free: 3, reserved: 1, closed: 0 }
+        priceSteps: []
+        installment: null
+        parking: { count: 200, free: 6, priceFrom: 1600000, priceTo: 2200000 }
+        storage: { count: 30, free: 5, areaFrom: 3.5, areaTo: 7.0, priceFrom: 525000, priceTo: 1260000 }
+      - id: sg-2
+        n: 2
+        state: commissioned
+        contract: dkp
+        readyQuarter: 2024-Q3
+        keysByDdu: 2024-Q4
+        keysFact: 2024-Q3
+        salesStart: '2021-09-01'
+        rve: { number: '50-00-000102-{Y}', date: '2024-09-10' }
+        sales: { free: 8, reserved: 2, closed: 0 }
+        salesTh: { free: 2, reserved: 1, closed: 0 }
+        priceSteps: []
+        installment: null
+        parking: { count: 230, free: 18, priceFrom: 1600000, priceTo: 2200000 }
+        storage: { count: 30, free: 7, areaFrom: 3.5, areaTo: 7.0, priceFrom: 525000, priceTo: 1260000 }
+    # POI (10 §10.24): источник у всех один — якорь &poi у первого, дальше *poi; xy — в координатах location/{zk}.json
+    poi:
+      - id: sg-bor
+        kind: park
+        name: Сосновый бор с терренкуром
+        walkMin: 0
+        xy: [430, 210]
+        source: &poi { title: Легенда демо-проекта, method: 'оценка, не замер', asOf: '2026-11-01' }
+      - { id: sg-school, kind: school, name: Школа, walkMin: 12, xy: [640, 300], source: *poi }
+      - { id: sg-kindergarten, kind: kindergarten, name: Детский сад в квартале, walkMin: 3, xy: [540, 400], source: *poi }
+      - { id: sg-clinic, kind: clinic, name: Поликлиника, driveMin: 10, xy: [760, 470], source: *poi }
+      - { id: sg-shop, kind: shop, name: Супермаркет, walkMin: 6, xy: [600, 440], source: *poi }
+      - { id: sg-station, kind: transport, name: Железнодорожная станция, driveMin: 12, xy: [820, 560], source: *poi }
+    construction: []
+
+  # ── Старые липы: сдан, ДКП ──
+  - id: sl
+    slug: starye-lipy
+    name: Старые липы
+    class: premium
+    formats: [club]
+    locality: Одинцовский г. о.
+    address: Рублёво-Успенское шоссе, 14 км, квартал «Старые липы»
+    highway: Рублёво-Успенское шоссе
+    kmFromMkad: 14
+    minsToMkad: { am: 30, pm: 45, method: 'Яндекс Карты, вт–чт, медиана 4 недель, 7:30 и 19:00 (оценка)' }
+    usp: [Липовый парк 6 га, Флигель с бассейном]
+    ukTariff: [160, 220]
+    classSpec:
+      ceilings: 3,4 м, в пентхаусах 4,2 м
+      windows: 2,8 м
+      unitsPerHouse: 27–45
+      unitsPerFloor: до 3
+      lifts: 2
+      parkingPerUnit: 2.0
+      facade: штукатурка, неоклассика
+      ventilation: поквартирная с рекуперацией
+      conditioning: центральное холодоснабжение
+      rw: 57
+      lnw: 52
+      soundClass: выше А
+      finish: без отделки, дизайнерская — опция
+      lobby: холл, консьерж круглосуточно
+      outdoorShare: у пентхаусов
+    finish: { base: none, upgrades: [{ id: design, ppmAdd: 95000 }] }
+    pricing:
+      base: 653000
+      lambda: 0.58
+      corridor: [560000, 790000]
+      budget: [58000000, 251000000]
+    views:
+      azimuthDeg: 135
+      sides: { T: park, R: yard, B: yard, L: yard }
+      sectorDeg: [90, 140]
+      horizonKm: { park: [0.03, 1.8], yard: [0.04, 0.04] }
+      near: { park: 'Липы в {m} метрах' }
+    seo:
+      place: { prep: на Рублёвке, text: у липового парка в Одинцовском округе }
+      okrug: Одинцовский городской округ
+    feed: { yandexBuildingId: '0' }
+    developerId: sz-sl
+    salesOfficeId: office-main
+    phases:
+      - id: sl-1
+        n: 1
+        state: commissioned
+        contract: dkp
+        readyQuarter: 2025-Q4
+        keysByDdu: 2026-Q1
+        keysFact: 2025-Q4
+        salesStart: '2023-03-01'
+        rve: { number: '50-00-000103-{Y}', date: '2025-11-20' }
+        sales: { free: 6, reserved: 2, closed: 0 }
+        priceSteps: []
+        installment: null
+        parking: { count: 144, free: 8, priceFrom: 4200000, priceTo: 5600000 }
+        storage: { count: 40, free: 6, areaFrom: 4.0, areaTo: 9.0, priceFrom: 1000000, priceTo: 2700000 }
+    poi:
+      - { id: sl-park, kind: park, name: Липовый парк, walkMin: 0, xy: [470, 260], source: *poi }
+      - { id: sl-pool, kind: sport, name: Флигель с бассейном, walkMin: 2, xy: [530, 330], source: *poi }
+      - { id: sl-school, kind: school, name: Школа, driveMin: 15, xy: [780, 420], source: *poi }
+      - { id: sl-kindergarten, kind: kindergarten, name: Детский сад, walkMin: 8, xy: [610, 450], source: *poi }
+      - { id: sl-clinic, kind: clinic, name: Медицинский центр, driveMin: 10, xy: [720, 540], source: *poi }
+      - { id: sl-shop, kind: shop, name: Магазин, walkMin: 5, xy: [580, 410], source: *poi }
+    construction: []
+
+  # ── Тихий затон: строится, ДДУ, эскроу ──
+  - id: tz
+    slug: tihiy-zaton
+    name: Тихий затон
+    class: business_plus
+    formats: [midrise]
+    locality: Мытищинский г. о.
+    address: Дмитровское шоссе, 26 км, квартал «Тихий затон»
+    highway: Дмитровское шоссе
+    kmFromMkad: 26
+    minsToMkad: { am: 35, pm: 50, method: 'Яндекс Карты, вт–чт, медиана 4 недель, 7:30 и 19:00 (оценка)' }
+    usp: [Набережная 900 м, Пирс на 24 лодки]
+    ukTariff: [85, 110]
+    classSpec:
+      ceilings: 3,0–3,15 м
+      windows: 2,4 м
+      unitsPerHouse: 78–146
+      unitsPerFloor: 6–7
+      lifts: 2
+      parkingPerUnit: 0.8
+      facade: песочный кирпич
+      ventilation: механическая
+      conditioning: скрытые блоки
+      rw: 54
+      lnw: 55
+      soundClass: А
+      finish: предчистовая, чистовая — опция
+      lobby: вестибюль со стойкой консьержа
+      outdoorShare: 18 %
+    finish: { base: prefinish, upgrades: [{ id: final, ppmAdd: 30000 }] }
+    pricing:
+      base: 328000
+      lambda: 0.50
+      areaAnchor: 60
+      areaSlope: 0.002
+      corridor: [300000, 390000]
+      budget: [11800000, 72500000]
+    views:
+      azimuthDeg: 120
+      sides: { T: water, R: forest, B: yard, L: street }
+      sectorDeg: [120, 180]
+      horizonKm: { water: [1.4, 4, 7], forest: [0.06, 0.8, 2.5], yard: [0.05, 0.05, 0.06], street: [0.1, 0.3, 0.8] }
+      near: { water: 'Вода в {m} метрах', forest: 'Лес в {m} метрах' }
+    seo:
+      place: { prep: на Дмитровском шоссе, text: у Пестовского водохранилища в Мытищинском округе }
+      okrug: городской округ Мытищи
+    feed: { yandexBuildingId: '0' }
+    developerId: sz-tz
+    salesOfficeId: office-tz
+    phases:
+      - id: tz-1
+        n: 1
+        state: unfinished
+        contract: ddu
+        readyQuarter: 2027-Q2
+        keysByDdu: 2027-Q3
+        salesStart: '2024-04-20'
+        declarationId: tz-decl
+        sales: { free: 82, reserved: 9, closed: 15 }
+        priceSteps: [{ date: '2026-06-07', pct: 1.5 }, { date: '2026-10-04', pct: 1.0 }]
+        installment: { downMinPct: 30, maxMonths: auto }
+        parking: { count: 240, free: 130, priceFrom: 1700000, priceTo: 2400000 }
+        storage: { count: 120, free: 70, areaFrom: 3.2, areaTo: 7.8, priceFrom: 512000, priceTo: 1482000 }
+      - id: tz-2
+        n: 2
+        state: unfinished
+        contract: ddu
+        readyQuarter: 2027-Q4
+        keysByDdu: 2028-Q1
+        salesStart: '2024-04-20'
+        declarationId: tz-decl
+        sales: { free: 154, reserved: 9, closed: 31 }
+        priceSteps: [{ date: '2026-06-07', pct: 1.5 }, { date: '2026-10-04', pct: 1.0 }]
+        installment: { downMinPct: 30, maxMonths: auto }
+        parking: { count: 250, free: 160, priceFrom: 1700000, priceTo: 2400000 }
+        storage: { count: 140, free: 100, areaFrom: 3.2, areaTo: 7.8, priceFrom: 512000, priceTo: 1482000 }
+    poi:
+      - { id: tz-quay, kind: water, name: Набережная у Пестовского водохранилища, walkMin: 2, xy: [470, 250], source: *poi }
+      - { id: tz-pier, kind: water, name: Пирс на 24 лодки, walkMin: 5, xy: [400, 220], source: *poi }
+      - { id: tz-school, kind: school, name: Школа, walkMin: 15, xy: [690, 420], source: *poi }
+      - { id: tz-kindergarten, kind: kindergarten, name: Детский сад в квартале, walkMin: 4, xy: [560, 400], source: *poi }
+      - { id: tz-clinic, kind: clinic, name: Поликлиника, driveMin: 12, xy: [780, 520], source: *poi }
+      - { id: tz-station, kind: transport, name: Железнодорожная станция, driveMin: 15, xy: [860, 600], source: *poi }
+    # Ход строительства (10 §10.21): единственный источник процентов и стадий для T11 и промптов BUILD-* (D47, D95)
+    construction:
+      - id: tz-2026-07
+        date: '2026-07-25'
+        text: >-
+          Корпуса 1–3 первой очереди: каменщики выкладывают песочный кирпич на верхних этажах, в квартирах ставят окна.
+          Во втором ряду бетонируют каркасы: корпус 4 дошёл до седьмого этажа, корпуса 5 и 6 — до шестого и пятого.
+          На набережной размечают прогулочную дорожку, у берега начали забивку свай под пирс.
+        progress:
+          - { buildingId: tz-k1, stage: facade, pct: 62 }
+          - { buildingId: tz-k2, stage: facade, pct: 62 }
+          - { buildingId: tz-k3, stage: facade, pct: 62 }
+          - { buildingId: tz-k4, stage: frame, pct: 38, floorsDone: 7 }
+          - { buildingId: tz-k5, stage: frame, pct: 38, floorsDone: 6 }
+          - { buildingId: tz-k6, stage: frame, pct: 38, floorsDone: 5 }
+        media: [tz-BUILD-1]
+      - id: tz-2026-08
+        date: '2026-08-25'
+        text: >-
+          Фасады корпусов 1–3 почти закрыты кирпичом, остеклены нижние и средние этажи. Корпус 4 вышел на восьмой
+          этаж, корпуса 5 и 6 — на седьмой и шестой. На набережной забили сваи под пирс и уложили основание
+          прогулочной дорожки. Вдоль будущего бульвара прокладывают ливнёвку и кабельные линии.
+        progress:
+          - { buildingId: tz-k1, stage: facade, pct: 66 }
+          - { buildingId: tz-k2, stage: facade, pct: 66 }
+          - { buildingId: tz-k3, stage: facade, pct: 66 }
+          - { buildingId: tz-k4, stage: frame, pct: 43, floorsDone: 8 }
+          - { buildingId: tz-k5, stage: frame, pct: 43, floorsDone: 7 }
+          - { buildingId: tz-k6, stage: frame, pct: 43, floorsDone: 6 }
+        media: [tz-BUILD-2]
+      - id: tz-2026-09
+        date: '2026-09-25'
+        text: >-
+          В корпусах 1–3 закончили кладку фасадов и перешли к инженерии: монтируют стояки, вентиляцию и лифты.
+          Каркасы второй очереди закрыты — девять, восемь и семь этажей. На набережной собрали настил пирса, у воды
+          высаживают первые деревья. Во дворе первой очереди размечают детскую и спортивную площадки.
+        progress:
+          - { buildingId: tz-k1, stage: engineering, pct: 70 }
+          - { buildingId: tz-k2, stage: engineering, pct: 70 }
+          - { buildingId: tz-k3, stage: engineering, pct: 70 }
+          - { buildingId: tz-k4, stage: frame, pct: 48, floorsDone: 9 }
+          - { buildingId: tz-k5, stage: frame, pct: 48, floorsDone: 8 }
+          - { buildingId: tz-k6, stage: frame, pct: 48, floorsDone: 7 }
+        media: [tz-BUILD-3]
+      - id: tz-2026-10
+        date: '2026-10-25'
+        text: >-
+          Первая очередь: в корпусах 1–3 разводят отопление и электрику по квартирам, идёт пусконаладка лифтов.
+          Во второй очереди после закрытия каркасов готовят кладку наружных стен. Пирс готов к установке понтонов
+          весной. Во дворе первой очереди уложили основание под покрытие площадок и дорожек.
+        progress:
+          - { buildingId: tz-k1, stage: engineering, pct: 74 }
+          - { buildingId: tz-k2, stage: engineering, pct: 74 }
+          - { buildingId: tz-k3, stage: engineering, pct: 74 }
+          - { buildingId: tz-k4, stage: frame, pct: 53, floorsDone: 9 }
+          - { buildingId: tz-k5, stage: frame, pct: 53, floorsDone: 8 }
+          - { buildingId: tz-k6, stage: frame, pct: 53, floorsDone: 7 }
+        media: [tz-BUILD-4]
+
+  # ── Ольховый яр: строится, ДДУ, эскроу ──
+  - id: oy
+    slug: olhovyy-yar
+    name: Ольховый яр
+    class: business
+    formats: [midrise]
+    locality: Наро-Фоминский г. о., Апрелевка
+    address: Киевское шоссе, 24 км, квартал «Ольховый яр»
+    highway: Киевское шоссе
+    kmFromMkad: 24
+    minsToMkad: { am: 35, pm: 50, method: 'Яндекс Карты, вт–чт, медиана 4 недель, 7:30 и 19:00 (оценка)' }
+    usp: [Лесной овраг 14 га с ручьём, Детский сад на 150 мест, Школа в 900 м]
+    ukTariff: [65, 75]
+    classSpec:
+      ceilings: 2,9–3,0 м
+      windows: 2,1 м
+      unitsPerHouse: 90–130
+      unitsPerFloor: 8
+      lifts: 2
+      parkingPerUnit: 0.7
+      facade: кирпич двух тонов
+      ventilation: естественная, приточные клапаны
+      conditioning: корзины на фасаде
+      rw: 52
+      lnw: 58
+      soundClass: Б
+      finish: чистовая в цене
+      lobby: вестибюль, консьержа нет
+      outdoorShare: 6 %
+    finish: { base: final, upgrades: [] }
+    pricing:
+      base: 290000
+      lambda: 0.64
+      areaAnchor: 70
+      areaSlope: 0.001
+      corridor: [255000, 330000]
+      budget: [9400000, 38900000]
+    views:
+      azimuthDeg: 160
+      sides: { T: ravine, R: park, B: yard, L: street }
+      sectorDeg: [90, 150]
+      horizonKm: { ravine: [0.06, 1.5, 3], park: [0.05, 0.6, 1.2], yard: [0.05, 0.05, 0.06], street: [0.1, 0.3, 0.6] }
+      near: { ravine: 'Овраг в {m} метрах', park: 'Парк в {m} метрах' }
+    seo:
+      place: { prep: в Апрелевке, text: у лесного оврага в Апрелевке }
+      okrug: Наро-Фоминский городской округ
+    feed: { yandexBuildingId: '0' }
+    developerId: sz-oy
+    salesOfficeId: office-oy
+    phases:
+      - id: oy-1
+        n: 1
+        state: unfinished
+        contract: ddu
+        readyQuarter: 2027-Q4
+        keysByDdu: 2028-Q1
+        salesStart: '2025-07-10'
+        declarationId: oy-decl
+        sales: { free: 140, reserved: 9, closed: 10 }
+        priceSteps: [{ date: '2026-06-07', pct: 2.0 }, { date: '2026-09-13', pct: 1.5 }]
+        installment: { downMinPct: 30, maxMonths: auto }
+        parking: { count: 220, free: 80, priceFrom: 1300000, priceTo: 1800000 }
+        storage: { count: 110, free: 50, areaFrom: 3.0, areaTo: 7.0, priceFrom: 360000, priceTo: 1050000 }
+      - id: oy-2
+        n: 2
+        state: unfinished
+        contract: ddu
+        readyQuarter: 2028-Q3
+        keysByDdu: 2028-Q4
+        salesStart: '2025-07-10'
+        declarationId: oy-decl
+        sales: { free: 232, reserved: 10, closed: 48 }
+        priceSteps: [{ date: '2026-06-07', pct: 2.0 }, { date: '2026-09-13', pct: 1.5 }]
+        installment: { downMinPct: 30, maxMonths: auto }
+        parking: { count: 230, free: 120, priceFrom: 1300000, priceTo: 1800000 }
+        storage: { count: 130, free: 90, areaFrom: 3.0, areaTo: 7.0, priceFrom: 360000, priceTo: 1050000 }
+    poi:
+      - { id: oy-ravine, kind: park, name: Лесной овраг с ручьём, walkMin: 1, xy: [440, 240], source: *poi }
+      - { id: oy-school, kind: school, name: Школа в 900 метрах, walkMin: 12, xy: [650, 330], source: *poi }
+      - { id: oy-kindergarten, kind: kindergarten, name: Детский сад на 150 мест, walkMin: 5, xy: [560, 410], source: *poi }
+      - { id: oy-clinic, kind: clinic, name: Поликлиника, driveMin: 8, xy: [740, 500], source: *poi }
+      - { id: oy-shop, kind: shop, name: Супермаркет, walkMin: 7, xy: [620, 460], source: *poi }
+      - { id: oy-station, kind: transport, name: Станция «Апрелевка», driveMin: 10, xy: [820, 580], source: *poi }
+    construction:
+      - id: oy-2026-07
+        date: '2026-07-25'
+        text: >-
+          Корпуса 1–3 первой очереди: каркасы закрыты, идут кровельные работы — пароизоляция, утеплитель и мембрана.
+          Во второй очереди на корпусах 4–6 бетонируют первые этажи. Над ручьём в овраге начали ставить опоры
+          пешеходного моста. На участке детского сада размечают оси и готовят основание.
+        progress:
+          - { buildingId: oy-k1, stage: roof, pct: 41 }
+          - { buildingId: oy-k2, stage: roof, pct: 41 }
+          - { buildingId: oy-k3, stage: roof, pct: 41 }
+          - { buildingId: oy-k4, stage: frame, pct: 12, floorsDone: 1 }
+          - { buildingId: oy-k5, stage: frame, pct: 12, floorsDone: 1 }
+          - { buildingId: oy-k6, stage: frame, pct: 12, floorsDone: 1 }
+        media: [oy-BUILD-1]
+      - id: oy-2026-08
+        date: '2026-08-25'
+        text: >-
+          Кровля корпусов 1 и 2 закрыта мембраной, на корпусе 3 укладывают утеплитель. Каркасы корпусов 4 и 5 вышли
+          на второй этаж, на корпусе 6 бетонируют перекрытие первого. Мост через ручей собран на опорах, рядом
+          прокладывают дорожку вдоль оврага. На участке детского сада залили фундаментную плиту.
+        progress:
+          - { buildingId: oy-k1, stage: roof, pct: 46 }
+          - { buildingId: oy-k2, stage: roof, pct: 46 }
+          - { buildingId: oy-k3, stage: roof, pct: 46 }
+          - { buildingId: oy-k4, stage: frame, pct: 16, floorsDone: 2 }
+          - { buildingId: oy-k5, stage: frame, pct: 16, floorsDone: 2 }
+          - { buildingId: oy-k6, stage: frame, pct: 16, floorsDone: 1 }
+        media: [oy-BUILD-2]
+      - id: oy-2026-09
+        date: '2026-09-25'
+        text: >-
+          Первая очередь: на кровлях монтируют водосточные воронки и ограждения, у корпусов 1–3 готовят фасадные леса.
+          Каркасы корпусов 4–6 стоят на уровне второго этажа — бетонируют стены и колонны третьего. У детского сада
+          поднимают стены первого этажа, в овраге закончили тропу вдоль ручья.
+        progress:
+          - { buildingId: oy-k1, stage: roof, pct: 51 }
+          - { buildingId: oy-k2, stage: roof, pct: 51 }
+          - { buildingId: oy-k3, stage: roof, pct: 51 }
+          - { buildingId: oy-k4, stage: frame, pct: 21, floorsDone: 2 }
+          - { buildingId: oy-k5, stage: frame, pct: 21, floorsDone: 2 }
+          - { buildingId: oy-k6, stage: frame, pct: 21, floorsDone: 2 }
+        media: [oy-BUILD-3]
+      - id: oy-2026-10
+        date: '2026-10-25'
+        text: >-
+          Кровельные работы на корпусах 1–3 подходят к концу: монтируют выходы на кровлю и молниезащиту. Корпуса 4 и 5
+          вышли на третий этаж, корпус 6 — на второй. Мост через ручей открыт для строителей, тропа вдоль оврага
+          готова. Во дворе первой очереди начали подготовку грунта под озеленение.
+        progress:
+          - { buildingId: oy-k1, stage: roof, pct: 56 }
+          - { buildingId: oy-k2, stage: roof, pct: 56 }
+          - { buildingId: oy-k3, stage: roof, pct: 56 }
+          - { buildingId: oy-k4, stage: frame, pct: 26, floorsDone: 3 }
+          - { buildingId: oy-k5, stage: frame, pct: 26, floorsDone: 3 }
+          - { buildingId: oy-k6, stage: frame, pct: 26, floorsDone: 2 }
+        media: [oy-BUILD-4]
+
+  # ── Высокий луг: vl-1 presale (старт продаж — anchor + 13), vl-2 concept (D8, D10, D82) ──
+  - id: vl
+    slug: vysokiy-lug
+    name: Высокий луг
+    class: premium
+    formats: [club, roofHouse, townhouse]
+    locality: Одинцовский г. о., Звенигород
+    address: Звенигородское шоссе, 46 км, квартал «Высокий луг»
+    highway: Звенигородское шоссе
+    kmFromMkad: 46
+    minsToMkad: { am: 45, pm: 60, method: 'Яндекс Карты, вт–чт, медиана 4 недель, 7:30 и 19:00 (оценка)' }
+    usp: [Берег 38 м над рекой, Луг 9 га, Вид до 12 км]
+    ukTariff: [160, 220]
+    classSpec:
+      ceilings: 3,3–3,6 м
+      windows: 2,7 м
+      unitsPerHouse: 26–32
+      unitsPerFloor: до 4
+      lifts: 1
+      parkingPerUnit: 1.5
+      facade: известняк, дубовые ламели
+      ventilation: поквартирная с рекуперацией
+      conditioning: центральное холодоснабжение
+      rw: 57
+      lnw: 52
+      soundClass: выше А
+      finish: предчистовая, чистовая и дизайнерская — опции
+      lobby: холл, консьерж круглосуточно
+      outdoorShare: у каждой квартиры
+    finish: { base: prefinish, upgrades: [{ id: final, ppmAdd: 28000 }, { id: design, ppmAdd: 85000 }] }
+    pricing:
+      base: 465000
+      lambda: 0.84
+      corridor: [390000, 560000]
+      budget: [28200000, 138000000]
+      townhouse: { base: 367000, lambda: 0.60, corridor: [360000, 420000], budget: [74000000, 119000000] }
+      roof: { base: 595000, lambda: 1.00, corridor: [600000, 690000], budget: [125000000, 221000000] }
+    views:
+      azimuthDeg: 150
+      sides: { T: valley, R: yard, B: yard, L: meadow }
+      sectorDeg: [150, 220]
+      horizonKm: { valley: [8, 12, 14], meadow: [0.4, 1.2, 14], yard: [0.05, 0.06] }
+      near: { meadow: 'Луг в {m} метрах' }
+    seo:
+      place: { prep: в Звенигороде, text: на берегу Москвы-реки в Звенигороде }
+      okrug: Одинцовский городской округ
+    feed: { yandexBuildingId: '0' }
+    developerId: sz-vl
+    salesOfficeId: office-vl
+    phases:
+      - id: vl-1
+        n: 1
+        state: unfinished
+        contract: ddu
+        readyQuarter: 2028-Q4
+        keysByDdu: 2029-Q1
+        salesStart: '2026-11-14'
+        declarationId: vl1-decl
+        sales: { free: 90, reserved: 0, closed: 0 }
+        salesTh: { free: 12, reserved: 0, closed: 0 }
+        priceSteps: []
+        installment: null # рассрочка — только sale (D50)
+        parking: { count: 128, free: 128, priceFrom: 2600000, priceTo: 3400000 }
+        storage: { count: 72, free: 72, areaFrom: 4.0, areaTo: 9.0, priceFrom: 800000, priceTo: 2160000 }
+      - id: vl-2
+        n: 2
+        state: unfinished
+        contract: null
+        readyQuarter: 2029-Q3
+        sales: { free: 0, reserved: 0, closed: 58 }
+        salesTh: { free: 0, reserved: 0, closed: 10 }
+        priceSteps: []
+        installment: null
+        parking: { count: 94, free: 0 }
+        storage: { count: 0, free: 0 }
+    poi:
+      - { id: vl-river, kind: water, name: Берег Москвы-реки, walkMin: 3, xy: [450, 230], source: *poi }
+      - { id: vl-meadow, kind: park, name: Луг, walkMin: 0, xy: [380, 330], source: *poi }
+      - { id: vl-showroom, kind: shop, name: Демонстрационный зал, walkMin: 2, xy: [560, 390], source: *poi }
+      - { id: vl-school, kind: school, name: Школа, driveMin: 12, xy: [720, 470], source: *poi }
+      - { id: vl-kindergarten, kind: kindergarten, name: Детский сад, driveMin: 10, xy: [680, 520], source: *poi }
+      - { id: vl-center, kind: shop, name: Центр Звенигорода, driveMin: 10, xy: [820, 590], source: *poi }
+    construction: []

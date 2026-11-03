@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "fetchedAt": "2026-11-01",
+  "keyRate": {
+    "value": 14,
+    "decidedAt": "2026-10-23",
+    "nextReview": "2026-12-18",
+    "source": { "title": "Банк России. Ключевая ставка", "url": "https://www.cbr.ru/hd_base/KeyRate/", "asOf": "2026-10-23" }
+  },
+  "marketRate": {
+    "value": 18.74,
+    "segment": "primary",
+    "asOf": "2026-10-28",
+    "source": {
+      "title": "ДОМ.РФ. Обзор ставок на 28.10.2026",
+      "url": "https://xn--h1alcedd.xn--d1aqf.xn--p1ai/news/obzor-stavok-po-ipoteke-v-bankakh-na-28-oktyabrya-2026-goda/",
+      "asOf": "2026-10-28"
+    }
+  },
+  "reference": {
+    "asvLimit": 10000000,
+    "taxDeduction": { "property": 2000000, "interest": 3000000 },
+    "matcapital": { "first": 728921.9, "second": 963243.17 }
+  }
+}

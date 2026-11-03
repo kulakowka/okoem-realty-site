@@ -1,0 +1,247 @@
+// Выборки и проекции (10 §10.26, §7.3 А2): посадочные (снимок §10.8), слаги 50 планировок, «от», факты D100,
+// QueueLegal, feedDescription, паспорт вида на реальных лотах (10 §10.12).
+import { describe, expect, it } from 'vitest';
+import { ANCHOR, legendAt } from '../legend.ts';
+import { isUnit, loadCatalog } from './load.ts';
+import {
+  companyFacts,
+  feedDescription,
+  fromLabel,
+  getQueueLegal,
+  landings,
+  lotView,
+  lotsOf,
+  lotStats,
+  parking,
+  planView,
+  plansOf,
+  publishedOffers,
+  sameLayoutOtherFloors,
+  similar,
+  storage,
+  zhkFacts,
+  zhkView,
+} from './indexes.ts';
+import { viewLine } from './status.ts';
+
+const cat = loadCatalog(legendAt(ANCHOR));
+const sp = (s: string) => s.replace(/[  ]/g, ' ');
+
+describe('посадочные (D94, снимок 10 §10.8) → site/seo/landings.json', () => {
+  const { pages, near } = landings(cat);
+  it('T05 — 17, T16 — 10, состав и штуки', () => {
+    const row = (p: (typeof pages)[number]) => `${p.zhk ? `${p.zhk} ` : ''}${p.facet} ${p.count}`;
+    expect(pages.filter((p) => p.t === 'T05').map(row)).toEqual([
+      'sg 2-komnatnye 5', 'sg 3-komnatnye 4',
+      'tz studii 14', 'tz 1-komnatnye 48', 'tz 2-komnatnye 110', 'tz 3-komnatnye 57', 'tz 4-komnatnye 7', 'tz penthausy 4', 'tz s-terrasoy 32', 'tz s-patio 13',
+      'oy studii 38', 'oy 1-komnatnye 117', 'oy 2-komnatnye 113', 'oy 3-komnatnye 75', 'oy 4-komnatnye 29', 'oy s-terrasoy 19', 'oy s-patio 7',
+    ]); // prettier-ignore
+    expect(pages.filter((p) => p.t === 'T16').map(row)).toEqual([
+      'studii 52', '1-komnatnye 166', '2-komnatnye 229', '3-komnatnye 136', '4-komnatnye 42', 's-terrasoy 53', 's-patio 22',
+      'gotovye 17', 'sdacha-2027 376', 'pod-semeynuyu-ipoteku 261',
+    ]); // prettier-ignore
+    expect(pages.every((p) => (p.parentShare ?? 0) <= 0.8 && (p.zhkShare ?? 0) <= 0.8)).toBe(true);
+    expect(pages.find((p) => p.facet === 'sdacha-2027')?.path).toBe('/kvartiry/sdacha-2027/');
+  });
+  it('у порога (≥ 2 лотов): T05 sg s-terrasoy, sg s-otdelkoy, sl 4-komnatnye, oy s-otdelkoy; T16 s-otdelkoy по maxZhkShare', () => {
+    const n = (t: string, zhk: string | undefined, facet: string) => near.find((x) => x.t === t && x.zhk === zhk && x.facet === facet);
+    expect(n('T05', 'sg', 's-terrasoy')).toMatchObject({ count: 2, fail: ['count'] });
+    expect(n('T05', 'sg', 's-otdelkoy')).toMatchObject({ count: 11, parentShare: 0.846, fail: ['parentShare'] });
+    expect(n('T05', 'sl', '4-komnatnye')).toMatchObject({ count: 5, parentShare: 0.833 });
+    expect(n('T05', 'oy', 's-otdelkoy')).toMatchObject({ count: 372, parentShare: 1 });
+    expect(n('T16', undefined, 's-otdelkoy')).toMatchObject({ count: 383, fail: ['zhkShare'] });
+    expect(n('T16', undefined, 'sdacha-2028')?.fail).toContain('zhks');
+    expect(near.some((x) => x.facet === 'dvuhurovnevye')).toBe(false); // 0 лотов — не у порога
+  });
+});
+
+describe('планировки (D20, D21)', () => {
+  it('50 FloorPlan: ОЯ 11, ТЗ 13, СГ 9, СЛ 6, ВЛ 11 — снимок слагов', () => {
+    const by = (zk: string) => cat.floorPlans.filter((f) => f.projectId === zk).map((f) => f.slug);
+    expect(by('oy')).toEqual([
+      'studiya-34m',
+      '2e-44m',
+      '2e-48m',
+      '3e-62m',
+      '3e-68m',
+      '4e-78m',
+      '4e-86m',
+      '5e-104m',
+      '3e-64m',
+      '4e-92m',
+      '5e-118m',
+    ]);
+    expect(by('tz')).toEqual([
+      'studiya-36m', '2e-44m', '2e-48m', '3e-62m', '3e-68m', '4e-86m', '5e-104m', '3e-64m', '3e-72m', '4e-98m', '3e-76m', '4e-110m', 'penthaus-186m',
+    ]); // prettier-ignore
+    expect(by('sg')).toEqual(['2e-46m', '3e-64m', '4e-96m', '4k-112m', '3e-80m', '4e-104m', '5e-148m', 'taunhaus-172m', 'taunhaus-236m']);
+    expect(by('sl')).toEqual(['3e-92m', '4k-146m', '5k-182m', '4k-156m', 'penthaus-248m', 'penthaus-318m']);
+    expect(by('vl')).toEqual([
+      '3e-64m', '3e-82m', '4e-108m', '4e-126m', '5e-168m', '5e-246m', 'siti-villa-240m', 'dom-na-kryshe-204m', 'dom-na-kryshe-316m', 'taunhaus-196m', 'taunhaus-284m',
+    ]); // prettier-ignore
+  });
+  it('PlanView: sale «от» по свободным, presale — со старта, soldout — без цены', () => {
+    const p = planView('oy-2e-44m', cat);
+    expect([p.state, p.title, p.roomsLegal, p.euro]).toEqual(['sale', '1-комнатная (евро-2) · 43,8 м²', 1, true]);
+    expect(p.priceFrom).toBe(Math.min(...lotsOf({ floorPlanId: 'oy-2e-44m' }, cat).map((l) => l.price)));
+    expect(planView('vl-dom-na-kryshe-316m', cat)).toMatchObject({ state: 'presale', freeCount: 0, lotsCount: 1 });
+    const sold = plansOf('sl', cat).filter((x) => x.state === 'soldout');
+    expect(sold.every((x) => x.priceFrom === null && x.freeCount === 0)).toBe(true);
+    expect(plansOf('vl', cat)).toHaveLength(11);
+  });
+});
+
+describe('цены и счётчики — одна правда', () => {
+  it('«от» на сайте: СГ 15,8 · СЛ 60,2 · ТЗ 11,8 · ОЯ 9,8 млн ₽ (10 §10.9)', () => {
+    const from = (zk: 'sg' | 'sl' | 'tz' | 'oy') => sp(fromLabel(lotStats(lotsOf({ projectId: zk }, cat), cat).min ?? 0));
+    expect([from('sg'), from('sl'), from('tz'), from('oy')]).toEqual(['от 15,8 млн ₽', 'от 60,2 млн ₽', 'от 11,8 млн ₽', 'от 9,8 млн ₽']);
+  });
+  it('ZhkView и zhkFacts ВЛ — только vl-1 (D82)', () => {
+    const v = zhkView('vl', cat);
+    expect([v.saleState, v.queues, v.conceptQueues, v.counts.units, v.counts.townhouses, v.salesStart]).toEqual([
+      'presale',
+      ['vl-1'],
+      ['vl-2'],
+      90,
+      12,
+      '2026-11-14',
+    ]);
+    expect(v.office).toEqual({ kind: 'showroom', id: 'office-vl' });
+    const f = zhkFacts('vl', cat);
+    expect([f.buildings, f.units, f.townhouses, f.roofHouses, f.cityVillas, f.free]).toEqual([3, 90, 12, 4, 2, 0]);
+    expect(zhkView('tz', cat)).toMatchObject({
+      saleState: 'sale',
+      format: 'midrise',
+      gates: { chess: true, hod: true },
+      counts: { free: 236, reserved: 18 },
+    });
+    expect(zhkView('sg', cat)).toMatchObject({
+      saleState: 'built',
+      gates: { chess: false, hod: false },
+      counts: { free: 13, freeTownhouses: 2 },
+    });
+  });
+  it('факты компании D100: более 100 000 м², 9 из 9, 1 121 передано, ≈ 95 000 м² и 1 354 строится', () => {
+    expect(companyFacts(cat)).toMatchObject({
+      deliveredM2: 102_894,
+      deliveredM2Floor: 100_000,
+      keys: { onTime: 9, total: 9 },
+      handedOver: 1121,
+      buildingM2: 98_313,
+      buildingM2Floor: 95_000,
+      buildingUnits: 1354,
+      floorsMax: 9,
+      landHa: 46,
+      team: 400,
+    });
+  });
+  it('паркинг и кладовые — агрегаты очередей без concept', () => {
+    expect(parking('tz', cat)).toEqual({ count: 490, free: 290, priceFrom: 1_700_000, priceTo: 2_400_000 });
+    expect(storage('vl', cat)).toMatchObject({ count: 72, free: 72 });
+    expect(parking('vl', cat).count).toBe(128);
+  });
+  it('похожие и «на других этажах» — ≤ 8, без самого лота', () => {
+    const l = cat.lots.find((x) => x.id === 'tz-k4-118');
+    if (!l || !isUnit(l)) throw new Error('нет tz-k4-118');
+    const s = similar(l, 4, cat);
+    expect(s.length).toBeLessThanOrEqual(4);
+    expect(s.every((x) => x.id !== l.id && x.projectId === 'tz' && x.hasPage)).toBe(true);
+    const o = sameLayoutOtherFloors(l, cat);
+    expect(o.length).toBeLessThanOrEqual(8);
+    expect(o.every((x) => x.floorPlanId === l.floorPlanId && x.id !== l.id)).toBe(true);
+  });
+  it('акции: T20 — при end ≥ asOf − 30', () => {
+    expect(publishedOffers(cat).map((o) => o.id)).toEqual(['vl-pervye-20', 'tz-terrasy-5', 'oy-parking-30']);
+  });
+});
+
+describe('проекции §7.3 А2', () => {
+  it('LotView oy-k1-26: URL, название D21, план, вид', () => {
+    const v = lotView('oy-k1-26', cat);
+    expect(v.url).toBe('/zhk/olhovyy-yar/kvartira/k1-26/');
+    expect(v.title).toBe('1-комнатная (евро-2) · 43,9 м²');
+    expect(v.plan).toMatchObject({ floorPlanId: 'oy-2e-44m', url: '/zhk/olhovyy-yar/planirovki/2e-44m/', svg: '/plans/oy-2e-44m.svg' });
+    expect(v.view).toEqual({
+      side: 'ravine',
+      band: 'mid',
+      horizonKm: 1.5,
+      openSectorDeg: 120,
+      sunHoursMarch: 9.4,
+      note: null,
+      asOf: '2026-11-01',
+    });
+    expect([v.keysByDdu, v.readyQuarter, v.queue.saleState]).toEqual(['2028-Q1', '2027-Q4', 'sale']);
+  });
+  it('LotView под акцией: priceOld, чип «−5 % · до 1 марта»', () => {
+    const l = cat.lots.find((x) => x.promoIds.length);
+    const v = lotView(l?.id ?? '', cat);
+    expect(v.priceOld).toBeGreaterThan(v.price);
+    expect(v.promo && { ...v.promo, chip: sp(v.promo.chip) }).toEqual({
+      slug: 'tz-terrasy-5',
+      chip: '−5 % · до 1 марта',
+      end: '2027-03-01',
+    });
+  });
+  it('ТХ: URL t{блок}-{номер}, участок, уровни', () => {
+    const th = cat.lots.find((x) => x.kind === 'townhouse' && x.inSale);
+    const v = lotView(th?.id ?? '', cat);
+    expect(v.url).toMatch(/^\/zhk\/sosnovaya-gryada\/taunhaus\/t\d-\d\/$/);
+    expect([v.kind, v.levels >= 2, (v.plotArea ?? 0) >= 150]).toEqual(['townhouse', true, true]);
+  });
+  it('QueueLegal: ddu — поля ч. 7 ст. 28, dkp — РВЭ; concept — ошибка (D10)', () => {
+    expect(getQueueLegal('vl-1', cat)).toMatchObject({
+      saleState: 'presale',
+      developerName: 'ООО «СЗ „Окоём Луг“»',
+      commercialName: 'Высокий луг',
+      rns: { number: '50-00-000003-2026', date: '2026-10-02' },
+      zos: { date: '2026-10-27' },
+      contract: 'ddu',
+      escrowBank: { name: 'АО «Банк-партнёр» (демо)', license: '№ 0000' },
+    });
+    expect(getQueueLegal('sl-1', cat)).toMatchObject({
+      contract: 'dkp',
+      rns: null,
+      escrowBank: null,
+      rve: { number: '50-00-000103-2025' },
+    });
+    expect(() => getQueueLegal('vl-2', cat)).toThrow();
+  });
+  it('feedDescription (D92): строящиеся, сданные, демо', () => {
+    const tz = lotView('tz-k4-118', cat);
+    expect(sp(feedDescription('oy', {}, cat))).toBe(
+      'Застройщик — ООО «СЗ „Окоём Яр“». Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на 1 ноября 2026, не оферта. Демо-проект: компания вымышленная.',
+    );
+    expect(sp(feedDescription('sl', { demo: false }, cat))).toBe(
+      'Продавец — ООО «СЗ „Окоём Липы“». Дом введён в эксплуатацию 20 ноября 2025.',
+    );
+    expect(feedDescription('sg', {}, cat)).toMatch(
+      /^Продавец — .+ Дома введены в эксплуатацию: 1-я очередь — .+; 2-я очередь — .+\. Демо-проект/,
+    );
+    expect(tz.queue.id).toBe('tz-2');
+  });
+});
+
+describe('паспорт вида на лотах каталога (10 §10.12)', () => {
+  const units = cat.lots.filter(isUnit);
+  it('ОЯ к1 эт. 7, фасад T (160°) → high, 3 км, 150°, 9,9 ч, «Вид на 3 км»', () => {
+    const l = units.find((u) => u.buildingId === 'oy-k1' && u.floor === 7 && u.at === 'T');
+    expect(l?.view).toMatchObject({ side: 'ravine', band: 'high', horizonKm: 3, openSectorDeg: 150, sunHoursMarch: 9.9 });
+    expect(sp(viewLine(l!.view))).toBe('Вид на 3 км');
+  });
+  it('ВЛ эт. 4, долина → «Вид на 12 км»; ДнК — roof, 14 км', () => {
+    const l = units.find((u) => u.projectId === 'vl' && u.floor === 4 && u.view.side === 'valley');
+    expect(sp(viewLine(l!.view))).toBe('Вид на 12 км');
+    const roof = units.find((u) => u.format === 'roofHouse');
+    expect(roof?.view).toMatchObject({ side: 'valley', band: 'roof', horizonKm: 14, openSectorDeg: 220 });
+  });
+  it('СГ эт. 1, лес → low, «Сосны в 40 метрах», «Окна на лес»', () => {
+    const l = units.find((u) => u.projectId === 'sg' && u.kind === 'apartment' && u.floor === 1 && u.view.side === 'forest');
+    expect(l?.view).toMatchObject({ band: 'low', horizonKm: 0.04, note: 'Сосны в 40 метрах' });
+    expect(viewLine(l!.view)).toBe('Окна на лес');
+  });
+  it('задний ряд ТЗ видит воду с 7-го этажа', () => {
+    const l6 = units.find((u) => u.buildingId === 'tz-k4' && u.floor === 6 && u.at === 'T');
+    const l7 = units.find((u) => u.buildingId === 'tz-k4' && u.floor === 7 && u.at === 'T');
+    expect([l6?.views, l7?.views]).toEqual([['yard'], ['water']]);
+  });
+});

@@ -87,3 +87,20 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 3. **`[svg-inline]`** запрещает инлайн-SVG кроме иконки с `<use>`, а 40 §40.6.3 требует шкалу `HorizonMeter scale` SVG-ом (трек + `rect data-reveal="draw"`). Внести `hm__bar` в исключения гейта.
 4. **Весовые плейсхолдеры (D95):** шум σ 6 AVIF почти не кодирует (1–17 КБ вместо ≈ 42 КБ на 768w) — бисекция σ в `placeholders.mjs` должна идти по AVIF, а не JPEG.
 5. **Viewport без `viewport-fit=cover`** (60 §60.22 В12) — оставлено по ядру; бар — `padding-block-end: max(4px, env(safe-area-inset-bottom))`.
+
+## Просьбы data → core (03.11.2026)
+
+Фаза 0 data сдана (`docs/zones/data.md`). Файлы core data не правила; ниже — что поменять, чтобы фикстуры каркаса стали адаптерами реальных данных. Импорты — относительные с `.ts` (тесты идут без `vitest.config.ts`).
+
+1. **`package.json`:** в `prebuild` после `build-tokens --check` — `node scripts/catalog/check.mjs && node scripts/catalog/client.mjs && node scripts/catalog/landings.mjs --check` (60 §60.6 шаги 3–4; без `client.mjs` импорт `~/.generated/catalog.json?url` на чистом клоне падает). Скрипты: `"catalog": "node scripts/catalog/generate.mjs"`, `"test:data": "vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog"`.
+2. **`.prettierignore`:** `src/data/catalog/` (лот на строку, 10 §10.10 п. 7 — prettier развернёт 1 984 строки) и `src/.generated/`.
+3. **`components/layout/chrome-data.ts` → адаптер:**
+   - `company` — `getCatalog().company` (`lib/catalog/load.ts`; схема `Company` §7.3 А3, `founded` — год легенды) или `~/data/company.ts` напрямую; поля совпадают, у `channels` есть ещё `whatsapp`.
+   - `ZHK` — `zhkView(id)` (`lib/catalog/indexes.ts`): `id, slug, name, saleState, format, highway, km, keysQuarter, salesStart, queues` — те же имена; `gates` — `{chess, hod}`, `gallery` остаётся за манифестом media. `saleState` ВЛ — `presale`, у очередей concept счётчиков нет (D82).
+   - `getQueueLegal(id)`, `queuesOf(zhk)` — `indexes.ts`; поля `QueueLegal` §7.3 А2 + `id, projectId (было zhk), n, saleState (было status)`; номера РВЭ и РНС — из `projects.yaml` (у фикстуры другие).
+   - `MARKET_FETCHED_AT` — `getCatalog().market.fetchedAt` = **2026-11-01** (в фикстуре 2026-10-28).
+4. **`components/ui/horizon.ts`:** тип вида — `LotView['view']` (`src/types/catalog.ts`): `side` — `ViewId` стороны (`water…street`), а не буква фасада; природу даёт `isNature(side)`. Строка — `viewLine(view)` (`lib/catalog/status.ts`, D66), ветка для иконки — `viewLineKind(view)`: `km` · природа · `sun`. `assertView` — без изменений (note есть всегда при `horizonKm < 1`).
+5. **`lib/published.ts`:** T05/T05t/T16 — `seo/landings.json` `pages` (или `landings()`); T07 — `plansOf(zhk)` (`PlanView.url`); T08/T08t — `lotsOf({scope: 'pages'})` → `lotView(l).url`, ix `c`, canonical — `lotView(l).plan.url`; T09k — корпуса n ≥ 2 со свободными (`lotsOf({buildingId})`); T20 — `publishedOffers()`; `lastmod` лота — `updatedAt` (D93).
+6. **L0:** preload JSON — `import catalogUrl from '~/.generated/catalog.json?url'` (проверено: в сборке — `/_astro/catalog.<hash>.json`, 6,4 КБ br).
+7. **`seo/landings.json`** (владелец — core) пишет `scripts/catalog/landings.mjs` (data) на 2026-11-01 через тот же prettier; 10 §10.1 называет вход `scripts/seo/landings.mjs` — можно обернуть его вызовом `landings()` или перенести скрипт. В `near` — поле `fail`.
+8. **`meta()` T08/T08t (фаза 1):** формулы 50 §50.8 и `TYPE` сейчас собраны в `src/lib/catalog/seo.test.ts`; когда появятся `lib/seo.ts:meta()` и `lib/morph.ts`, тест переходит на них (проверки те же: уникальность 670 лотов в `closed` и `open`).
