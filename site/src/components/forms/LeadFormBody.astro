@@ -1,0 +1,399 @@
+---
+// Тело <LeadForm> (80 §80.2.1, §80.4, §80.7, 70 §70.10, §70.14.6): <form method="post" novalidate data-place> → H2 →
+// чип контекста → поля → согласия → honeypot → кнопка, подпись, Политика, демо-строка → <details> показа → строка
+// статуса → <template> успеха. Без JS кнопка disabled (`data-nojs-off`, снимает frame), рядом — <noscript> с tel: и
+// MAX. Скрытые поля: `lead` — «{form} {segment}», `ctx` — JSON LeadContext (frame сливает в него data-ctx кнопки).
+import type { FormId, LeadContext, Place } from '~/types/contracts';
+import { PUBLIC_FORM_ENDPOINT, PUBLIC_FORM_PROVIDER } from 'astro:env/client';
+import { rub } from '~/lib/format';
+import { FORMS as PL, plural } from '~/lib/plural';
+import { phoneText, telHref } from '~/lib/phone';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { parking, storage } from '~/lib/catalog/indexes';
+import { company, SITE_DEMO } from '../layout/chrome-data';
+import Disclaimer from '../ui/Disclaimer.astro';
+import ExtLink from '../ui/ExtLink.astro';
+import Icon from '../ui/Icon.astro';
+import Consent from './fields/Consent.astro';
+import Input from './fields/Input.astro';
+import ViewingDetails from './fields/ViewingDetails.astro';
+import { FORMS, formCtx, okTexts, segmentOf, textsFor, zhkChoices } from './forms.config';
+
+interface Props {
+  form: FormId;
+  place: Place;
+  mode: 'inline' | 'template';
+  context?: LeadContext;
+  heading?: string | false;
+  headingTag?: 'h2' | 'h3';
+  /** Префикс id: inline — `{id}`, шаблон — `lead` */
+  p: string;
+}
+const { form, place, mode, context = {}, heading, headingTag = 'h2', p } = Astro.props;
+const def = FORMS[form];
+const H = headingTag;
+const { ctx, lot, plan, zhk, intent, vip, waitStart } = formCtx(form, context);
+const t = textsFor(form, ctx, { intent, mode, num: lot?.number });
+const title = heading === undefined ? t.heading : heading;
+
+// Чип (80 §80.7): лот · планировка · избранное, сравнение, подборка · label как есть; ✕ — у лота и планировки, кроме брони
+const n = (ids?: string[]) => ids?.length ?? 0;
+const chip = !def.chip
+  ? undefined
+  : lot
+    ? `Кв. ${lot.number}, корп. ${lot.building.n} · ${lot.titleShort} · ${rub(lot.price)}`
+    : plan
+      ? `Планировка ${plan.titleShort}`
+      : n(ctx.favorites)
+        ? `${plural(n(ctx.favorites), PL.apartment)} из избранного`
+        : n(ctx.compare)
+          ? `${plural(n(ctx.compare), PL.apartment)} из сравнения`
+          : n(ctx.quizLots)
+            ? `${plural(n(ctx.quizLots), PL.apartment)} из подборки`
+            : ctx.label;
+const chipX = (lot || plan) && intent !== 'book';
+
+// Допы брони (D25): только при свободных машино-местах и кладовых ЖК
+const addons =
+  def.fields.includes('addons') && ctx.zhk ? { parking: parking(ctx.zhk).free > 0, storage: storage(ctx.zhk).free > 0 } : undefined;
+const program = ctx.calc?.program === 'family' || ctx.purchase === 'family' ? 'family' : ctx.calc?.program ? 'market' : 'unknown';
+// Провайдер endpoint (P1): без JS — POST urlencoded на адрес функции → 303 /spasibo/ (80 §80.2.4)
+const endpoint = PUBLIC_FORM_PROVIDER === 'endpoint' ? PUBLIC_FORM_ENDPOINT : undefined;
+// Страница записи: кнопка формы — ◀ страницы (20 §20.19), бар прячется, пока она в кадре
+const hero = mode === 'inline' && place === 'page';
+const req = (f: string) => (def.required as readonly string[]).includes(f);
+const max = company.channels.max.url;
+const ok = okTexts(form, { intent, demo: SITE_DEMO, lot, zhk });
+---
+
+<form class="lead__form" method="post" action={endpoint ?? url.service('spasibo')} novalidate data-place={place}>
+  {title !== false && (
+    <H class="lead__h" id={`${p}-h`}>
+      {waitStart ? (
+        <Fragment>
+          <span data-before={waitStart}>{tp(title)}</span>
+          <span data-after={waitStart}>Перезвоним вам</span>
+        </Fragment>
+      ) : (
+        tp(title)
+      )}
+    </H>
+  )}
+  {t.showroom && (
+    <Fragment>
+      <p class="lead__sub" data-before={t.showroom.date}>
+        {tp(t.showroom.before)}
+      </p>
+      <p class="lead__sub" data-after={t.showroom.date}>
+        {tp(t.showroom.after)}
+      </p>
+    </Fragment>
+  )}
+  {chip && (
+    <div class="lead__ctx">
+      <p class="lead__chip">
+        <span>{tp(chip)}</span>
+        {chipX && (
+          <button class="lead__chip-x" type="button" aria-label={`Убрать: ${chip}`}>
+            <Icon name="x" />
+          </button>
+        )}
+      </p>
+      {lot && intent === 'book' && <Disclaimer kind="zhk" queue={lot.queue.id} />}
+      {lot && intent === 'book' && <Disclaimer kind="price" variant="short" />}
+    </div>
+  )}
+  <input type="hidden" name="lead" value={`${form} ${segmentOf(form, ctx)}`} />
+  <input type="hidden" id={`${p}-ctx`} name="ctx" value={JSON.stringify(ctx)} />
+  <div class="lead__fields">
+    {def.fields.map((f) => {
+      if (f === 'name')
+        return (
+          <Input
+            id={`${p}-name`}
+            name="name"
+            label={form === 'partner' ? 'Ваше имя' : 'Имя'}
+            class="ym-disable-keys"
+            autocomplete="name"
+            maxlength={60}
+            required={req('name')}
+          />
+        );
+      if (f === 'phone')
+        return (
+          <Input
+            id={`${p}-phone`}
+            name="phone"
+            type="tel"
+            label={form === 'partner' ? 'Ваш телефон' : 'Телефон'}
+            class="ym-disable-keys"
+            autocomplete="tel"
+            inputmode="tel"
+            maxlength={24}
+            required
+          >
+            <details class="lead__cc" open={form === 'remote'}>
+              <summary>Номер другой страны</summary>
+            </details>
+          </Input>
+        );
+      if (f === 'email')
+        return (
+          <Input
+            id={`${p}-email`}
+            name="email"
+            type="email"
+            label="Почта"
+            class="ym-disable-keys"
+            autocomplete="email"
+            inputmode="email"
+            maxlength={120}
+            required
+          />
+        );
+      if (f === 'city') return <Input id={`${p}-city`} name="city" label="Город" autocomplete="address-level2" maxlength={60} />;
+      if (f === 'tradeCity') return <Input id={`${p}-tcity`} name="tradeCity" label="Город, где ваша квартира" maxlength={60} />;
+      if (f === 'tradeArea') return <Input id={`${p}-tarea`} name="tradeArea" label="Площадь, м²" inputmode="decimal" maxlength={5} />;
+      if (f === 'agency')
+        return <Input id={`${p}-agency`} name="agency" label="Агентство" autocomplete="organization" maxlength={120} required />;
+      if (f === 'inn') return <Input id={`${p}-inn`} name="inn" label="ИНН агентства" inputmode="numeric" maxlength={12} required />;
+      if (f === 'clientName')
+        return (
+          <Input
+            id={`${p}-cname`}
+            name="clientName"
+            label="Имя клиента"
+            class="ym-disable-keys"
+            autocomplete="off"
+            maxlength={60}
+            required
+          />
+        );
+      if (f === 'clientPhone')
+        return (
+          <Input
+            id={`${p}-cphone`}
+            name="clientPhone"
+            type="tel"
+            label="Телефон клиента"
+            class="ym-disable-keys"
+            autocomplete="off"
+            inputmode="tel"
+            maxlength={24}
+            required
+          />
+        );
+      if (f === 'program')
+        return (
+          <fieldset class="field">
+            <legend class="field__label">Программа</legend>
+            <div class="seg">
+              {(
+                [
+                  ['market', 'Рыночная'],
+                  ['family', 'Семейная'],
+                  ['unknown', 'Пока не знаю'],
+                ] as const
+              ).map(([v, l]) => (
+                <label>
+                  <input type="radio" name="program" value={v} checked={v === program} />
+                  {l}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        );
+      if (f === 'app')
+        return (
+          <fieldset class="field">
+            <legend class="field__label">Приложение для видео</legend>
+            <div class="seg">
+              {(
+                [
+                  ['max', 'MAX'],
+                  ['telemost', 'Телемост'],
+                  ['vk', 'VK Звонки'],
+                ] as const
+              ).map(([v, l]) => (
+                <label>
+                  <input type="radio" name="app" value={v} checked={v === 'max'} />
+                  {l}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        );
+      if (f === 'tradeRooms')
+        return (
+          <fieldset class="field">
+            <legend class="field__label">
+              Комнат в вашей квартире <span class="field__opt">(необязательно)</span>
+            </legend>
+            <div class="seg">
+              {['Студия', '1', '2', '3', '4+'].map((l, i) => (
+                <label>
+                  <input type="radio" name="tradeRooms" value={i} />
+                  {l}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        );
+      if (f === 'parkingKind')
+        return (
+          <fieldset class="field">
+            <legend class="field__label">Что нужно</legend>
+            <div class="seg">
+              {(
+                [
+                  ['parking', 'Машино-место'],
+                  ['storage', 'Кладовая'],
+                  ['both', 'Оба'],
+                ] as const
+              ).map(([v, l]) => (
+                <label>
+                  <input type="radio" name="parkingKind" value={v} checked={v === 'parking'} />
+                  {l}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        );
+      if (f === 'zhk' && !ctx.zhk)
+        return (
+          <div class="field">
+            <label class="field__label" for={`${p}-zhk`}>
+              Жилой комплекс <span class="field__opt">(необязательно)</span>
+            </label>
+            <span class="field__select">
+              <select class="field__input" id={`${p}-zhk`} name="zhk">
+                <option value="">Пока не решил</option>
+                {zhkChoices(form).map((z) => (
+                  <option value={z.id}>{`«${z.name}»`}</option>
+                ))}
+              </select>
+              <Icon name="chevron-down" />
+            </span>
+          </div>
+        );
+      if (f === 'addons' && intent === 'book' && addons && (addons.parking || addons.storage))
+        return (
+          <fieldset class="field">
+            <legend class="field__label">
+              Дополнительно <span class="field__opt">(необязательно)</span>
+            </legend>
+            {addons.parking && (
+              <label class="check">
+                <input type="checkbox" name="addon" value="parking" />+ машино-место
+              </label>
+            )}
+            {addons.storage && (
+              <label class="check">
+                <input type="checkbox" name="addon" value="storage" />+ кладовая
+              </label>
+            )}
+          </fieldset>
+        );
+      return null;
+    })}
+  </div>
+  <div class="lead__agrees">
+    <Consent
+      id={`${p}-pd`}
+      name="consent_pd"
+      label="Даю согласие на обработку персональных данных"
+      href={url.legalDoc('soglasie-pd')}
+      required
+    />
+    <Consent
+      id={`${p}-ad`}
+      name="consent_ad"
+      label="Даю согласие получать рекламу и предложения по телефону, в СМС, письмах и мессенджере"
+      href={url.legalDoc('soglasie-reklama')}
+      required={!!def.adRequired}
+    />
+    {form === 'partner' && (
+      <Consent
+        id={`${p}-client`}
+        name="clientConsent"
+        label={tp(`Клиент разрешил передать его имя и телефон ${company.legal.name} для фиксации`)}
+        required
+      />
+    )}
+  </div>
+  <div class="lead__hp" aria-hidden="true">
+    <label for={`${p}-website`}>Сайт</label>
+    <input type="text" id={`${p}-website`} name="website" tabindex="-1" autocomplete="off" />
+  </div>
+  <div class="lead__status" role="status"></div>
+  <div class="lead__go">
+    <button class="btn btn--primary btn--l lead__btn" type="submit" disabled data-nojs-off data-hero-cta={hero ? '' : undefined}>
+      {waitStart ? (
+        <Fragment>
+          <span data-before={waitStart}>{t.button}</span>
+          <span data-after={waitStart}>Жду звонка</span>
+        </Fragment>
+      ) : (
+        <span>{tp(t.button)}</span>
+      )}
+    </button>
+    <p class="lead__note">
+      {tp(t.note)}
+      {intent === 'book' && (
+        <Fragment>
+          {' · '}
+          <a href={url.way('bronirovanie')}>Условия брони</a>
+        </Fragment>
+      )}
+    </p>
+    <p class="lead__policy">
+      Как мы обрабатываем данные — в <ExtLink href={url.legalDoc('politika')} text="Политике" icon="arrow-up-right" />
+    </p>
+    {SITE_DEMO && <Disclaimer kind="demo" variant="form" />}
+    {lot && intent !== 'book' && <Disclaimer kind="zhk" queue={lot.queue.id} />}
+  </div>
+  {form === 'viewing' && <ViewingDetails id={p} zhk={ctx.zhk} vip={vip} />}
+  <noscript>
+    <p class="lead__nojs">
+      Форма работает с JavaScript. Позвоните <a href={telHref(company.phone)}>{phoneText(company.phone)}</a> или{' '}
+      <a href={max}>напишите в MAX</a>
+    </p>
+  </noscript>
+  <template class="lead__fail">
+    <div class="status status--err">
+      <Icon name="triangle-alert" />
+      <span>{tp(`Не получилось отправить. Позвоните ${phoneText(company.phone)}. Данные сохранены в этом браузере до отправки.`)}</span>
+      <button class="btn btn--secondary btn--s" type="button">
+        Повторить
+      </button>
+      <a class="btn btn--secondary btn--s" href={telHref(company.phone)}>
+        Позвонить
+      </a>
+      {!SITE_DEMO && (
+        <a class="btn btn--secondary btn--s" href={max} data-msg="max" target="_blank" rel="noopener">
+          Написать в MAX
+        </a>
+      )}
+    </div>
+  </template>
+  <template class="lead__done">
+    <div class="lead__ok">
+      <Icon name="circle-check" />
+      <p class="lead__ok-h" tabindex="-1">
+        {tp(ok.title)}
+      </p>
+      {ok.text && <p>{tp(ok.text)}</p>}
+      {form === 'viewing' && <p class="lead__ok-c">{'Вы выбрали: {choice}.'}</p>}
+      {mode === 'template' ? (
+        <button class="btn btn--secondary" type="button" commandfor="lead" command="close">
+          Закрыть
+        </button>
+      ) : (
+        <a class="btn btn--secondary" href={url.kvartiry()}>
+          Выбрать квартиру
+        </a>
+      )}
+    </div>
+  </template>
+</form>

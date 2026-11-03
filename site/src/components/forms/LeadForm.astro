@@ -1,19 +1,60 @@
 ---
-// TODO(convert): заглушка <LeadForm> (§7.3 Г, 80 §80.2): 12 конфигураций FormId, согласия D86 (consent_pd required,
-// consent_ad), LeadContext (поле plan, не layout), segments — только T01 B14; страница — mode="inline" + place="page",
-// диалог — mode="template" в общем #lead. Без JS — tel: и «Написать в MAX». Тексты — 70 §70.14.6.
-import type { LeadFormProps } from '~/types/contracts';
-import { phoneText, telHref } from '~/lib/phone';
-import { company } from '../layout/chrome-data';
+// <LeadForm> (§7.3 Г, 80 §80.2.1): <lead-form data-load="intent"> — остров; внутри одна <form> (LeadFormBody) на 12
+// конфигураций. Страница — mode="inline" + place="page", диалог — mode="template" в общем #lead (LeadDialog).
+// Id: inline `{id}-{поле}`, шаблон `lead-{поле}`; `id` inline — на <lead-form> (якорь #zayavka).
+// segments — только T01 B14: радио «Показ · Звонок · Ипотека» над формой (сегменты — <template>, остров клонирует
+// их на смену, имя и телефон переносит), без JS — три ссылки-якоря.
+import type { FormId, LeadFormProps } from '~/types/contracts';
+import { url } from '~/lib/routes';
+import LeadFormBody from './LeadFormBody.astro';
+import { formCtx } from './forms.config';
 
 type Props = LeadFormProps;
-const { form, place, heading = 'Оставьте заявку', headingTag = 'h2', id } = Astro.props;
-const H = headingTag;
+const { form, place, mode = 'inline', context = {}, segments, heading, headingTag = 'h2', id } = Astro.props;
+const p = mode === 'template' ? 'lead' : (id ?? form);
+const { intent, waitStart } = formCtx(form, context);
+const SEGS: Partial<Record<FormId, [string, string]>> = {
+  viewing: ['Показ', '#zayavka'],
+  callback: ['Звонок', `${url.company('kontakty')}#zayavka`],
+  mortgage: ['Ипотека', `${url.way('ipoteka')}#zayavka`],
+};
+const segs = segments?.length && segments.includes(form) ? segments : undefined;
 ---
 
-<section class:list={['form', `form--${form}`]} id={id} data-place={place}>
-  {heading && <H>{heading}</H>}
-  <p>
-    Формы появятся вместе с зоной convert. Пока — позвоните: <a href={telHref(company.phone)}>{phoneText(company.phone)}</a>
-  </p>
-</section>
+<lead-form
+  class:list={['lead', `lead--${form}`, segs && 'lead--segs']}
+  id={mode === 'inline' ? id : undefined}
+  data-load="intent"
+  data-intent={intent}
+  data-start={waitStart}
+>
+  {segs && (
+    <div class="lead__segs">
+      <p class="lead__seg-links">
+        {segs.map((s, i) => (
+          <Fragment>
+            {i > 0 && ' · '}
+            <a href={SEGS[s]?.[1]}>{SEGS[s]?.[0]}</a>
+          </Fragment>
+        ))}
+      </p>
+      <fieldset class="seg lead__seg">
+        <legend class="vh">Что нужно</legend>
+        {segs.map((s) => (
+          <label>
+            <input type="radio" name="seg" value={s} checked={s === form} />
+            {SEGS[s]?.[0]}
+          </label>
+        ))}
+      </fieldset>
+    </div>
+  )}
+  <LeadFormBody form={form} place={place} mode={mode} context={context} heading={heading} headingTag={headingTag} p={p} />
+  {segs
+    ?.filter((s) => s !== form)
+    .map((s) => (
+      <template class="lead__tpl">
+        <LeadFormBody form={s} place={place} mode={mode} context={context} heading={heading} headingTag={headingTag} p={`${p}-${s}`} />
+      </template>
+    ))}
+</lead-form>

@@ -1,0 +1,57 @@
+---
+// T29 /spasibo/ (§4.1, 20 §20.22, 80 §80.5, 70 §70.14.6, D36, D84): цель POST без JS при PUBLIC_FORM_PROVIDER=endpoint
+// (P1) — 303 сюда. noindex (T29 n). Без кода заявки и ПДн; демо — текст «это демо», прод — часы звонка (сроков не
+// обещаем). «Продолжить в MAX» — только при site.demo = false. С JS успех показывает сама форма.
+// LCP — h1: прочий текст первого экрана короче H1 (оговорка демо 14/20, строки «Что дальше» — по строке 14/20).
+// TODO(core): title и description — meta('T29') после влития SEO-слоя (H1 «Заявка принята» — 50 §50.8).
+import Base from '~/layouts/Base.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Head from '~/components/seo/Head.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { company, SITE_DEMO } from '~/components/layout/chrome-data';
+import { hoursText } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+
+const H1 = 'Заявка принята';
+const hours = `${hoursText(company.hours)} по Москве`;
+---
+
+<Base page="ui" barProfile="default">
+  <Head
+    slot="head"
+    title={['Заявка принята: что дальше | Окоём', 'Заявка принята — Окоём']}
+    description="Заявка на сайте «Окоёма» принята. Менеджер позвонит в рабочее время, а пока можно выбрать квартиру или посмотреть, как добраться до офиса."
+    h1={H1}
+  />
+  <section class="site-hero container" slot="hero">
+    <h1>{H1}</h1>
+    {SITE_DEMO ? <Disclaimer kind="demo" variant="form" /> : <p class="disclaimer">{tp(`Менеджер позвонит ${hours}.`)}</p>}
+    <a class="btn btn--primary btn--l" href={url.kvartiry()} data-hero-cta>
+      Выбрать квартиру
+    </a>
+  </section>
+  <section class="contact-thanks container" aria-labelledby="spasibo-next">
+    <h2 id="spasibo-next">Что дальше</h2>
+    <ul class="contact-thanks__list" role="list">
+      <li>
+        <Icon name="phone" />
+        <a href={telHref(company.phone)}>{`Позвонить ${phoneText(company.phone)}`}</a>
+      </li>
+      <li>
+        <Icon name="map-pin" />
+        <a href={`${url.company('kontakty')}#marshrut`}>Как добраться до офиса</a>
+      </li>
+      {!SITE_DEMO && (
+        <li>
+          <Icon name="max" />
+          <a href={company.channels.max.url} data-msg="max" target="_blank" rel="noopener">
+            Продолжить в MAX
+          </a>
+        </li>
+      )}
+    </ul>
+    <p class="contact-thanks__hours">{tp(`Звонки — ${hours}`)}</p>
+  </section>
+</Base>

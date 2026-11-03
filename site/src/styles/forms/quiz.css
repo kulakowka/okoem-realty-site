@@ -1,0 +1,30 @@
+/* Квиз (80 §80.10, 30 §30.13.3): блок B17 — текст 7/12 и кнопка справа; шаги и результат — этап 2. */
+@layer components {
+  .quiz-block {
+    padding-block: var(--section-y);
+  }
+  .quiz-block__in {
+    display: grid;
+    gap: var(--space-5);
+    justify-items: start;
+  }
+  .quiz-block__text {
+    display: grid;
+    gap: var(--space-3);
+    max-inline-size: var(--measure);
+  }
+  .quiz-block__text > * {
+    margin: 0;
+  }
+  .quiz-block__text p {
+    color: var(--color-text-2);
+    font: 400 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  }
+  @media (width >= 64em) {
+    .quiz-block__in {
+      grid-template-columns: minmax(0, 7fr) auto;
+      align-items: end;
+      justify-content: space-between;
+    }
+  }
+}

@@ -1,2 +1,6 @@
-/* convert (§7.2, 60 §60.7): формы, квиз, «Написать», контакты — вход site.css. Поля и выбор — кит core (ui.css).
-   TODO(convert): стили зоны. */
+/* convert (§7.2, 60 §60.7): формы, «Написать», квиз, контакты — вход site.css (≤ 2,5 КБ br, 80 §80.0). Поля и выбор —
+   кит core (ui.css); здесь — раскладка зоны с префиксами lead, write (zones.json). */
+@import './forms.css';
+@import './napisat.css';
+@import './contact.css';
+@import './quiz.css';

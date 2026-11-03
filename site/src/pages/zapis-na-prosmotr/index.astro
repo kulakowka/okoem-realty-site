@@ -1,0 +1,75 @@
+---
+// T27 /zapis-na-prosmotr/ (§4.1, 20 §20.19, 80 §80.7, D86 п. 3): главная конверсия — запись на показ. Hero — крошки
+// и H1 одним блоком в 2–3 строки (только критический CSS). LCP — h1: лида в hero нет, а H1 крупнее подписей согласий
+// первого экрана (у H1-split .main и .rest — отдельные блоки, и подпись согласия выигрывает у каждого). Форма
+// `viewing` (inline, place="page", #zayavka) — сразу под hero: её стили — в site.css, в слоте hero она рисовалась бы
+// без них. Кнопка формы — ◀ (data-hero-cta, бар прячется). Сбоку — как проходит показ, офисы продаж
+// (company.salesOffices), «Что взять с собой», видео. Бар — default. TODO(core): тексты — meta('T27') после влития SEO-слоя.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import LeadForm from '~/components/forms/LeadForm.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { company } from '~/components/layout/chrome-data';
+import { hoursText } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+
+const H1 = 'Запись на показ квартиры — в офисе продаж, ЖК или по видео';
+const hours = `${hoursText(company.hours)} по Москве`;
+const offices = company.salesOffices;
+---
+
+<Base page="ui" barProfile="default">
+  <Head
+    slot="head"
+    title={['Записаться на показ квартиры в офисе или ЖК | Окоём', 'Записаться на показ квартиры | Окоём']}
+    description="Запись на показ квартиры «Окоёма»: в офисе продаж, в павильоне ЖК, в демонстрационном зале или онлайн по видео."
+    descOptional={['Нужны только имя и телефон.', 'Формат и время — по желанию.']}
+    h1={H1}
+  />
+  <section class="site-hero container" slot="hero">
+    <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Запись на показ' }]} />
+    <h1>{tp(H1)}</h1>
+  </section>
+  <section class="contact-zapis container" aria-label="Запись и офисы">
+    <div class="contact-zapis__form">
+      <LeadForm form="viewing" mode="inline" place="page" id="zayavka" heading="Записаться на показ" />
+    </div>
+    <aside class="contact-zapis__side" aria-labelledby="zapis-where">
+      <p class="contact-zapis__lede">
+        {tp(
+          'Нужны только имя и телефон: менеджер перезвонит и согласует время. Формат и день можно выбрать сразу — в «Выбрать формат и время».',
+        )}
+      </p>
+      <h2 id="zapis-where">Где показываем</h2>
+      <ul class="contact-offices" role="list">
+        {offices.map((o) => (
+          <li>
+            <p class="contact-offices__name">{tp(o.name)}</p>
+            <p>{tp(o.address)}</p>
+          </li>
+        ))}
+      </ul>
+      <p class="contact-zapis__hours">
+        <Icon name="clock" />
+        <span>
+          {hours[0]?.toUpperCase() + hours.slice(1)} · <a href={telHref(company.phone)}>{phoneText(company.phone)}</a>
+        </span>
+      </p>
+      <h2>Что взять с собой</h2>
+      <p>
+        {tp(
+          'Для показа документы не нужны. Если думаете об ипотеке, возьмите паспорт: менеджер расскажет, что ещё понадобится для заявки в банк.',
+        )}
+      </p>
+      <h2>Можно показ по видео</h2>
+      <p>
+        {tp(
+          'Покажем квартиру, двор и вид из окон по видео в MAX, Телемосте или VK Звонках — удобно, если вы в другом городе. Выберите «Онлайн» в формате показа.',
+        )}
+      </p>
+    </aside>
+  </section>
+</Base>

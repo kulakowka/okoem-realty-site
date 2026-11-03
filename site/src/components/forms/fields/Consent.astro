@@ -1,0 +1,26 @@
+---
+// Согласие (70 §70.10.3, D86, [forms-consent]): чекбокс 24 в зоне 48 без checked, текст — <label>; «Текст согласия ↗» —
+// вне <label>, цель 44, новая вкладка. Префилл согласия не отмечает.
+import ExtLink from '../../ui/ExtLink.astro';
+
+interface Props {
+  id: string;
+  name: 'consent_pd' | 'consent_ad' | 'clientConsent';
+  label: string;
+  href?: string;
+  required?: boolean;
+}
+const { id, name, label, href, required = false } = Astro.props;
+---
+
+<div class="field lead__agree">
+  <label class="check">
+    <input type="checkbox" id={id} name={name} value="1" required={required} />
+    <span>{label}</span>
+  </label>
+  {href && (
+    <span class="lead__doc">
+      <ExtLink href={href} text="Текст согласия" icon="arrow-up-right" />
+    </span>
+  )}
+</div>

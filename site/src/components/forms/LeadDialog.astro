@@ -1,28 +1,62 @@
 ---
-// TODO(convert): заглушка каркаса с контрактом §7.3 Г — <dialog id="lead" closedby="closerequest"> + <template id="tpl-lead-{form}">
-// по Base.leadForms; `callback` — в DOM всегда (фолбэк раннего клика > 1 с, D46). Формы, поля, согласия, stub — 80, 70.
+// LeadDialog (§7.3 Г, 80 §80.2.1, D77): <dialog id="lead" closedby="closerequest">. Форма `callback` — шаблоном в самом
+// диалоге: открытый без JS или до frame (ранний клик > 1 с, D46) диалог показывает «Перезвоним вам» с номером и часами,
+// frame подставляет форму. В DOM каркаса форма не помещается: [chrome-dom] ≤ 450 (каркас core — 402 узла). Прочие
+// формы страницы — <template id="tpl-lead-{form}"> по Base.leadForms; шаблон нужен, только если на странице нет
+// inline-формы той же `form` (frame клонирует её). #tpl-lead-err — строка ошибки поля и тексты острова (texts.ts).
 import type { FormId, LeadContext } from '~/types/contracts';
+import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
-import Dialog from '../ui/Dialog.astro';
-import Disclaimer from '../ui/Disclaimer.astro';
+import { tp } from '~/lib/typograf';
 import { company } from '../layout/chrome-data';
+import { MSG } from './texts';
+import { PHONE_CODES } from '~/lib/mask';
+import Dialog from '../ui/Dialog.astro';
+import Icon from '../ui/Icon.astro';
+import LeadForm from './LeadForm.astro';
 
 interface Props {
   forms?: FormId[];
   context?: LeadContext;
 }
-const { forms = [] } = Astro.props;
+const { forms = [], context } = Astro.props;
+// «Номер другой страны» (80 §80.3): список кодов — один на страницу, остров клонирует его при раскрытии
+const region = new Intl.DisplayNames('ru', { type: 'region' });
 ---
 
-<Dialog id="lead" closedby="closerequest" labelledby="lead-title">
-  <h2 id="lead-title">Перезвоним вам</h2>
-  <p>
-    Формы появятся вместе с зоной convert. Пока — позвоните: <a href={telHref(company.phone)}>{phoneText(company.phone)}</a>
-  </p>
-  <Disclaimer kind="demo" variant="form" />
+<Dialog id="lead" closedby="closerequest" labelledby="lead-h">
+  <div class="lead-slot">
+    <h2 id="lead-h">Перезвоним вам</h2>
+    <p>
+      Позвоните <a href={telHref(company.phone)}>{phoneText(company.phone)}</a> — {hoursText(company.hours)} по Москве.
+    </p>
+    <template>
+      <LeadForm form="callback" place="page" mode="template" />
+    </template>
+  </div>
 </Dialog>
-{forms
+{[...new Set(forms)]
   .filter((f) => f !== 'callback')
   .map((f) => (
-    <template id={`tpl-lead-${f}`} />
+    <template id={`tpl-lead-${f}`}>
+      <LeadForm form={f} place="page" mode="template" context={context} />
+    </template>
   ))}
+<template id="tpl-lead-err">
+  <p class="field__err">
+    <Icon name="triangle-alert" />
+    <span></span>
+  </p>
+  <ul>
+    {Object.entries(MSG).map(([k, v]) => (
+      <li class={k}>{tp(v)}</li>
+    ))}
+  </ul>
+  <select class="field__input" name="phoneCode" aria-label="Код страны">
+    <option value="">+7 · Россия и Казахстан</option>
+    {PHONE_CODES.map(([c, n]) => (
+      <option value={c}>{`+${n} · ${region.of(c)}`}</option>
+    ))}
+    <option value="ZZ">Другой код</option>
+  </select>
+</template>

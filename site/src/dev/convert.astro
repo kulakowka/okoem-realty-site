@@ -1,0 +1,107 @@
+---
+// Витрина зоны convert (только `astro dev`, /dev/convert/): 12 форм inline, диалоги #lead по кнопкам с data-ctx,
+// бронь и «Сообщить», показ с лотом и VIP, B14 «Офис и запись» (офис, зал, сегменты), «Написать».
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Button from '~/components/ui/Button.astro';
+import LeadForm from '~/components/forms/LeadForm.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
+import QuizBlock from '~/components/quiz/QuizBlock.astro';
+import type { FormId, LeadContext } from '~/types/contracts';
+import { FORM_IDS } from '~/types/contracts';
+import { lotsOf } from '~/lib/catalog/indexes';
+import { zhkById } from '~/components/layout/chrome-data';
+
+const pages = lotsOf({ scope: 'pages' } as never);
+const free = pages.find((u) => u.status === 'free' && u.projectId === 'tz')!;
+const reserved = pages.find((u) => u.status === 'reserved')!;
+const vip = [...pages].filter((u) => u.status === 'free').sort((a, b) => b.price - a.price)[0]!;
+const lotCtx: LeadContext = { lotId: free.id };
+const CTX: Partial<Record<FormId, LeadContext>> = {
+  callback: { label: 'Двухкомнатные до 25 млн ₽' },
+  lot: lotCtx,
+  quiz: { quizLots: ['tz-k1-2', 'oy-k1-5', 'sg-k7-3'], quiz: ['who:family', 'budget:15-25'] },
+  commercial: { unit: 'tz-k1-p3', label: 'Помещение 64 м², корпус 1' },
+  waitlist: { zhk: 'vl' },
+  mortgage: { calc: { program: 'family' } },
+};
+const salesStart = zhkById('vl')?.salesStart ?? undefined;
+---
+
+<Base
+  page="ui"
+  barProfile="default"
+  leadForms={['viewing', 'lot', 'waitlist']}
+  leadContext={lotCtx}
+  dates={{ start: salesStart ? [salesStart] : [] }}
+>
+  <Head
+    slot="head"
+    title="Витрина convert | Окоём"
+    description="Витрина зоны convert: двенадцать форм заявки, диалог заявки, бронь, запись на показ, блок «Офис и запись» и шторка «Написать»."
+  />
+  <section class="site-hero container" slot="hero">
+    <h1>Витрина convert</h1>
+    <p class="lede">Формы, диалог #lead, бронь, «Написать». В dev обе версии дат D83 видны сразу (postbuild их не прячет).</p>
+  </section>
+  <section class="container dev-convert" data-place="lot">
+    <h2>Диалоги #lead</h2>
+    <p>
+      <Button commandfor="lead" command="show-modal" value="viewing" data-ctx={JSON.stringify(lotCtx)}>
+        Записаться на показ (лот)
+      </Button>
+      <Button variant="secondary" commandfor="lead" command="show-modal" value="lot">
+        Запросить бронь
+      </Button>
+      <Button
+        variant="secondary"
+        commandfor="lead"
+        command="show-modal"
+        value="callback"
+        data-ctx={JSON.stringify({ label: 'Студии в «Тихом затоне»' })}
+      >
+        Перезвоните мне
+      </Button>
+      <Button variant="secondary" commandfor="lead" command="show-modal" value="waitlist">
+        Сообщить о старте продаж
+      </Button>
+      <Button variant="secondary" commandfor="napisat" command="show-modal">
+        Написать
+      </Button>
+      <a href="#zayavka" data-ctx={JSON.stringify({ label: 'Из ссылки #zayavka' })}>
+        К форме #zayavka
+      </a>
+    </p>
+  </section>
+  <section class="container dev-convert">
+    <h2>12 форм inline</h2>
+    {FORM_IDS.map((f) => (
+      <div class="dev-convert__item">
+        <p>
+          <code>{f}</code>
+        </p>
+        <LeadForm form={f} place="page" mode="inline" id={`dev-${f}`} context={CTX[f]} headingTag="h3" />
+      </div>
+    ))}
+    <div class="dev-convert__item">
+      <p>
+        <code>lot · notify (reserved)</code>
+      </p>
+      <LeadForm form="lot" place="lot" mode="inline" id="dev-notify" context={{ lotId: reserved.id }} headingTag="h3" />
+    </div>
+    <div class="dev-convert__item">
+      <p>
+        <code>viewing · VIP (lotPrice ≥ порога)</code>
+      </p>
+      <LeadForm form="viewing" place="lot" mode="inline" id="dev-vip" context={{ lotId: vip.id }} headingTag="h3" />
+    </div>
+    <div class="dev-convert__item">
+      <p>
+        <code>viewing · showroom (vl)</code>
+      </p>
+      <LeadForm form="viewing" place="zhk" mode="inline" id="dev-showroom" context={{ zhk: 'vl', format: 'showroom' }} headingTag="h3" />
+    </div>
+  </section>
+  <LeadFinal form="viewing" zhk="tz" surface="dark" />
+  <QuizBlock surface="tint" quiz={false} />
+</Base>

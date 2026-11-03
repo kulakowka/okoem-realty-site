@@ -1,0 +1,116 @@
+---
+// «Выбрать формат и время (необязательно)» формы показа (80 §80.7, D86 п. 3): формат, приложение (только «Онлайн»),
+// ЖК (без контекста; фильтр по формату — :has() в CSS), день «Пн … Вс», интервал из company.hours, трансфер.
+// Не открывали — уходит формат по умолчанию. Дату дня считает остров (lib/hours.ts slotDate), здесь — только радио.
+import type { ViewingFormat, ZhkId } from '~/types/contracts';
+import { slotsOf } from '~/lib/hours';
+import { NDASH } from '~/lib/format';
+import { company, ZHK } from '../../layout/chrome-data';
+import Icon from '../../ui/Icon.astro';
+
+interface Props {
+  id: string;
+  zhk?: ZhkId;
+  vip: boolean;
+}
+const { id, zhk, vip } = Astro.props;
+const z = zhk ? ZHK.find((x) => x.id === zhk) : undefined;
+const showroomZhk = new Set(company.salesOffices.filter((o) => o.showroom).flatMap((o) => o.projectIds));
+const LABEL: Record<ViewingFormat, string> = { office: 'Офис продаж', site: 'В ЖК', showroom: 'Демонстрационный зал', online: 'Онлайн' };
+// Варианты и умолчание (80 §80.7): ЖК sale/built → В ЖК · Офис · Онлайн; presale → зал · онлайн; без ЖК — все четыре
+const formats: ViewingFormat[] = !z
+  ? ['office', 'site', 'showroom', 'online']
+  : z.saleState === 'presale'
+    ? ['showroom', 'online']
+    : ['site', 'office', 'online'];
+const def = formats[0];
+const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const DAY_FULL = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
+const slots = slotsOf(company.hours);
+const transfer = vip || (z?.km ?? 0) > 40;
+const APPS = [
+  ['max', 'MAX'],
+  ['telemost', 'Телемост'],
+  ['vk', 'VK Звонки'],
+] as const;
+---
+
+<details class="fold lead__more">
+  <summary>
+    Выбрать формат и время (необязательно)
+    <Icon name="chevron-down" />
+  </summary>
+  <div class="lead__more-in">
+    <fieldset class="field">
+      <legend class="field__label">Формат</legend>
+      <div class="seg lead__fmt">
+        {formats.map((f) => (
+          <label>
+            <input type="radio" name="format" value={f} checked={f === def} />
+            {LABEL[f]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    <fieldset class="field lead__app">
+      <legend class="field__label">Приложение для видео</legend>
+      <div class="seg">
+        {APPS.map(([v, t]) => (
+          <label>
+            <input type="radio" name="app" value={v} checked={v === 'max'} />
+            {t}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    {!z && (
+      <fieldset class="field lead__zhk">
+        <legend class="field__label">Жилой комплекс</legend>
+        <div class="lead__opts">
+          {ZHK.map((x) => (
+            <label class:list={['check', x.saleState === 'presale' ? 'lead__z--p' : 'lead__z--s', showroomZhk.has(x.id) && 'lead__z--r']}>
+              <input type="radio" name="zhk" value={x.id} />
+              {`«${x.name}»`}
+            </label>
+          ))}
+          <label class="check">
+            <input type="radio" name="zhk" value="" checked />
+            Пока не решил
+          </label>
+        </div>
+      </fieldset>
+    )}
+    <fieldset class="field">
+      <legend class="field__label">День</legend>
+      <div class="lead__days">
+        {DAYS.map((d, i) => (
+          <label class="lead__pick">
+            <input type="radio" name="day" value={i + 1} />
+            <span aria-hidden="true">{d}</span>
+            <span class="vh">{DAY_FULL[i]}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    <fieldset class="field" aria-describedby={`${id}-when`}>
+      <legend class="field__label">Время</legend>
+      <div class="lead__slots">
+        {slots.map((s) => (
+          <label class="lead__pick">
+            <input type="radio" name="slot" value={s} />
+            {s.replace('-', NDASH)}
+          </label>
+        ))}
+      </div>
+      <p class="field__hint" id={`${id}-when`}>
+        День и время — необязательно. Время московское
+      </p>
+    </fieldset>
+    {transfer && (
+      <label class="check">
+        <input type="checkbox" name="transfer" value="1" />
+        <span>{vip ? 'Покажет персональный менеджер в удобное вам время. Можем привезти и отвезти' : 'Можем привезти и отвезти'}</span>
+      </label>
+    )}
+  </div>
+</details>

@@ -1,0 +1,61 @@
+/* «Написать» #napisat (80 §80.9, 30 §30.7.3): строки 56 — шторка core (.sheet__body li > a|button); здесь номер,
+   часы и строка «Сейчас на связи» (пишет frame форм при открытии). */
+@layer components {
+  .write {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .write li + li {
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .write svg {
+    flex: none;
+    inline-size: 24px;
+    block-size: 24px;
+    color: var(--pine-700);
+  }
+  .write a[href^='tel:'] {
+    font-variant-numeric: tabular-nums;
+  }
+  /* [Перезвоните мне] — действие, не канал: кнопка во всю ширину */
+  .write__cb {
+    justify-content: center;
+    margin-block: var(--space-2);
+    border: 1px solid var(--ink-900);
+    border-radius: var(--r-control);
+    background: var(--chalk-0);
+    font: 500 1rem / 1.5rem var(--font-sans);
+  }
+  .write li:has(.write__cb) {
+    border-block-start: 0;
+  }
+  .write__hours {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font: 400 0.875rem / 1.25rem var(--font-sans);
+  }
+  .write__air:empty {
+    display: none;
+  }
+  .write__air {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-text);
+  }
+  .write__air::before {
+    content: '';
+    flex: none;
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 50%;
+    background: var(--stone-600);
+  }
+  .write__air--on::before {
+    background: var(--status-ok-fg);
+  }
+}

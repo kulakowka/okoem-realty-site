@@ -1,0 +1,465 @@
+/* <LeadForm>, #lead, B14 (80 §80.2–80.8, 30 §30.7.2, 40 §40.7.6). Поля и выбор — кит core (.field, .check, .seg,
+   .fold, .status): здесь только раскладка форм зоны (префикс lead), без классов чужих зон — через структуру.
+   Первый экран диалога показа (D86 п. 3, first-screen): кнопка видна на 360×640 и 375×553 с чипом лота —
+   поэтому шаги 12–16, согласия 14/20, ссылка согласия под текстом с зоной 44 без своей высоты, «другая страна» —
+   в строке лейбла телефона. */
+@layer components {
+  .lead {
+    display: block;
+  }
+  .lead__form {
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+  }
+  .lead__form > * {
+    margin: 0;
+  }
+  .lead__sub {
+    color: var(--color-text-muted);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+    max-inline-size: var(--measure);
+  }
+
+  /* Чип контекста: лот · планировка · подборка · label; ✕ — цель 44 */
+  .lead__ctx {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .lead__chip {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-tap-chip);
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font: 500 0.875rem / 1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .lead__chip:has(.lead__chip-x) {
+    padding-inline-end: 0;
+  }
+  .lead__chip > span {
+    flex: 1;
+  }
+  .lead__chip-x {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--control-tap-chip);
+    block-size: var(--control-tap-chip);
+    margin-block: calc(-1 * var(--space-2));
+    color: var(--stone-700);
+  }
+  .lead__chip-x svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+
+  .lead__fields {
+    display: grid;
+    gap: var(--space-4);
+  }
+  /* «Номер другой страны» — в строке лейбла справа; раскрыт — под полем, со списком кодов */
+  .lead__fields > :has(> .lead__cc) {
+    position: relative;
+  }
+  .lead__cc {
+    position: absolute;
+    inset: 0 0 auto auto;
+    font: 400 0.875rem / 1.25rem var(--font-sans);
+  }
+  .lead__cc[open] {
+    position: static;
+    display: grid;
+    gap: var(--space-2);
+  }
+  .lead__cc > summary {
+    position: relative;
+    color: var(--color-link);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+    list-style: none;
+  }
+  .lead__cc > summary::-webkit-details-marker {
+    display: none;
+  }
+  .lead__cc > summary::before {
+    content: '';
+    position: absolute;
+    inset: -12px -8px;
+  }
+  .lead__cc[open] > summary {
+    justify-self: end;
+  }
+
+  /* Согласия 14/20: чекбокс 24, текст рядом, «Текст согласия ↗» — под текстом, зона 44 без своей высоты */
+  .lead__agrees {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .lead__agree > label {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    gap: var(--space-3);
+    min-block-size: 24px;
+    padding-block: 0;
+    font: 400 0.875rem / 1.25rem var(--font-sans);
+    cursor: pointer;
+  }
+  .lead__doc {
+    justify-self: start;
+    margin-inline-start: 36px;
+    font: 400 0.875rem / 1.25rem var(--font-sans);
+  }
+  .lead__doc > a {
+    position: relative;
+    color: var(--color-link);
+  }
+  .lead__doc > a::before {
+    content: '';
+    position: absolute;
+    inset: -12px -4px;
+  }
+  :is(.lead__doc, .lead__policy) svg {
+    display: inline-block;
+    inline-size: 16px;
+    block-size: 16px;
+    vertical-align: -3px;
+  }
+  .lead__policy a {
+    white-space: nowrap;
+  }
+
+  /* Honeypot: вне экрана, не в фокусе */
+  .lead__hp {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .lead__go {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+  }
+  .lead__btn[aria-busy='true'] {
+    cursor: progress;
+  }
+  :is(.lead__note, .lead__policy, .lead__nojs, .lead__me) {
+    margin: 0;
+    color: var(--color-text-muted);
+    font: 400 0.875rem / 1.25rem var(--font-sans);
+  }
+  .lead__note {
+    color: var(--color-text-2);
+  }
+
+  /* Префилл строкой (3.3.7): поля свёрнуты до «Изменить» */
+  .lead__who {
+    display: none;
+  }
+  .lead__me {
+    color: var(--color-text);
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+  .lead__me > button {
+    position: relative;
+    color: var(--color-link);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+  }
+  .lead__me > button::before {
+    content: '';
+    position: absolute;
+    inset: -12px -8px;
+  }
+  .lead__status:empty {
+    display: none;
+  }
+  .lead__status a {
+    color: inherit;
+  }
+
+  /* «Выбрать формат и время»: формат 2 × 2 при четырёх, приложение — только у «Онлайн», ЖК — по формату */
+  .lead__more {
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .lead__more-in {
+    display: grid;
+    gap: var(--space-5);
+    padding-block: var(--space-2) var(--space-4);
+  }
+  .lead__fmt:has(> :nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+  .lead__fmt:has(> :nth-child(4)) > :nth-child(3) {
+    border-inline-start: 0;
+  }
+  .lead__fmt:has(> :nth-child(4)) > :nth-child(n + 3) {
+    border-block-start: 1px solid var(--stone-600);
+  }
+  .lead__fmt > label {
+    min-block-size: var(--control-m);
+    text-align: center;
+  }
+  .lead__app {
+    display: none;
+  }
+  .lead__form:has([name='format'][value='online']:checked) .lead__app {
+    display: grid;
+  }
+  .lead__form:has([name='format'][value='online']:checked) .lead__zhk,
+  .lead__form:has([name='format'][value='site']:checked) .lead__z--p,
+  .lead__form:has([name='format'][value='showroom']:checked) .lead__opts > :not(.lead__z--r) {
+    display: none;
+  }
+  .lead__opts {
+    display: grid;
+  }
+  .lead__days,
+  .lead__slots {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+  .lead__slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Чип дня 56 и интервал 44 (30 §30.7.2): рамка 1 stone-600; выбран — pine-50 + рамка 2 pine-700 (тенью, без сдвига) */
+  .lead__pick {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-block-size: var(--control-tap-chip);
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    font: 500 0.875rem / 1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .lead__days > .lead__pick {
+    min-block-size: 56px;
+  }
+  .lead__pick > input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .lead__pick:has(:checked) {
+    border-color: var(--pine-700);
+    background: var(--pine-50);
+    box-shadow: inset 0 0 0 1px var(--pine-700);
+  }
+  .lead__pick:has(:focus-visible) {
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lead__pick:hover {
+      border-color: var(--ink-900);
+    }
+  }
+  @media (forced-colors: active) {
+    .lead__pick:has(:checked) {
+      outline: 3px solid Highlight;
+    }
+  }
+
+  /* Успех: внутри той же формы (min-block-size её высоты — CLS 0), fade 200 мс, фокус на заголовок */
+  .lead__ok {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+    align-content: start;
+    transition: opacity var(--dur-2) var(--ease-out);
+  }
+  @starting-style {
+    .lead__ok {
+      opacity: 0;
+    }
+  }
+  .lead__ok > svg {
+    inline-size: 40px;
+    block-size: 40px;
+    color: var(--status-ok-fg);
+  }
+  .lead__ok-h {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .lead__ok > p {
+    margin: 0;
+    max-inline-size: var(--measure);
+  }
+
+  /* Сегменты T01 B14: без JS — ссылки, с JS — радио */
+  .lead__segs {
+    margin-block-end: var(--space-5);
+  }
+  .js .lead__seg-links,
+  html:not(.js) .lead__seg {
+    display: none;
+  }
+  .lead__seg {
+    max-inline-size: 30rem;
+  }
+
+  @media (width >= 24.375em) {
+    .lead__slots {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 37.5em) {
+    .lead__fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .lead__fields > :not(:has([name='name'], [name='phone'], [name='clientName'], [name='clientPhone'])) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* #lead: < 64em — на весь экран (100dvh, кнопка над клавиатурой, бар скрыт); ≥ 64em — диалог 560 */
+  [id='lead'] .lead__btn {
+    inline-size: 100%;
+  }
+  [id='lead'] .lead__fields {
+    grid-template-columns: none;
+  }
+  [id='lead'] .lead__fields > * {
+    grid-column: auto;
+  }
+  @media (width < 64em) {
+    [id='lead'] {
+      inline-size: 100%;
+      max-inline-size: none;
+      block-size: 100dvh;
+      max-block-size: none;
+      margin: 0;
+      border-radius: 0;
+    }
+    [id='lead'] > div {
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4) var(--space-6);
+    }
+    [id='lead'] .lead__form {
+      gap: var(--space-3);
+    }
+    [id='lead'] .lead__h {
+      min-block-size: var(--control-m);
+      display: flex;
+      align-items: center;
+    }
+  }
+
+  /* B14 «Офис и запись»: офис 5/12 + форма 7/12, прочие формы — 8/12; на тёмном — форма на светлой карточке */
+  .lead-final {
+    padding-block: var(--section-y);
+  }
+  .lead-final__in {
+    display: grid;
+    gap: var(--space-7);
+  }
+  .lead-final__office {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    justify-items: start;
+  }
+  .lead-final__office > * {
+    margin: 0;
+  }
+  .lead-final__eyebrow {
+    color: var(--zhk-fg);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .lead-final__name {
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+  }
+  .lead-final__addr {
+    font-style: normal;
+  }
+  .lead-final__hours {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    color: var(--color-text-muted);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .lead-final__hours svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .lead-final__tel {
+    color: inherit;
+    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+  }
+  .lead-final__route {
+    display: inline-flex;
+    gap: var(--space-2);
+    align-items: center;
+    min-block-size: var(--control-tap-chip);
+    color: var(--color-link);
+  }
+  .lead-final__route svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .lead-final__show {
+    margin-block-start: var(--space-3);
+  }
+  .lead-final--dark .lead-final__form {
+    padding: var(--space-6) var(--space-4);
+    border-radius: var(--r-card);
+    background: var(--chalk-50);
+    color: var(--ink-900);
+    --color-text: var(--ink-900);
+    --color-text-2: var(--ink-800);
+    --color-text-muted: var(--stone-700);
+    --color-link: var(--pine-700);
+  }
+  @media (width >= 64em) {
+    .lead-final__in {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .lead-final__office {
+      grid-column: 1 / span 5;
+    }
+    .lead-final__form {
+      grid-column: 1 / span 8;
+    }
+    .lead-final--office .lead-final__form {
+      grid-column: 6 / span 7;
+    }
+    .lead-final--dark .lead-final__form {
+      padding: var(--space-8);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lead__ok {
+      transition: none;
+    }
+  }
+  @media print {
+    .lead {
+      display: none;
+    }
+  }
+}

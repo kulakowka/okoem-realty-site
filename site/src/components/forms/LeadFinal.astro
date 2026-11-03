@@ -1,0 +1,80 @@
+---
+// B14 «Офис и запись» (80 §80.2.1, 20 §20.3, D89 п. 4) — финал страницы, якорь #zayavka. `viewing`, `waitlist`:
+// карточка офиса 5/12 (имя, адрес, часы, номер, → /kontakty/#marshrut; ЖК presale — демонстрационный зал и [Записаться
+// в демонстрационный зал]) + <LeadForm mode="inline" id="zayavka" place="final"> 7/12; прочие формы — одна форма 8/12.
+// Фон — столбец «Фон» 20 (`surface`); на `dark` форма — светлая карточка (поля кита — на светлом).
+import type { FormId, LeadContext, ZhkId } from '~/types/contracts';
+import { hoursText } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { company, zhkById } from '../layout/chrome-data';
+import Icon from '../ui/Icon.astro';
+import LeadForm from './LeadForm.astro';
+
+interface Props {
+  form: FormId;
+  zhk?: ZhkId;
+  /** Офис карточки (company.salesOffices[].id); по умолчанию — офис ЖК (ZhkView.office), без ЖК — центральный */
+  office?: string;
+  context?: LeadContext;
+  heading?: string;
+  segments?: FormId[];
+  surface?: 'base' | 'alt' | 'tint' | 'dark';
+}
+const { form, zhk, office: officeId, context = {}, heading, segments, surface = 'base' } = Astro.props;
+const z = zhk ? zhkById(zhk) : undefined;
+const office = company.salesOffices.find((o) => o.id === (officeId ?? z?.office.id ?? 'office-main')) ?? company.salesOffices[0]!;
+const withOffice = form === 'viewing' || form === 'waitlist' || !!segments?.length;
+const hours = `${hoursText(company.hours)} по Москве`;
+const ctx: LeadContext = { ...context, ...(zhk ? { zhk } : {}) };
+---
+
+<section
+  class:list={[
+    'lead-final',
+    surface !== 'base' && `surface--${surface}`,
+    surface === 'dark' && 'lead-final--dark',
+    withOffice && 'lead-final--office',
+  ]}
+  aria-labelledby="zayavka-h"
+>
+  <div class="container lead-final__in">
+    {withOffice && (
+      <div class="lead-final__office">
+        <p class="lead-final__eyebrow">{office.showroom ? 'Демонстрационный зал' : 'Офис и запись'}</p>
+        <p class="lead-final__name">{tp(office.name)}</p>
+        <address class="lead-final__addr">{tp(office.address)}</address>
+        <p class="lead-final__hours">
+          <Icon name="clock" />
+          {hours[0]?.toUpperCase() + hours.slice(1)}
+        </p>
+        <p>
+          <a class="lead-final__tel" href={telHref(company.phone)}>
+            {phoneText(company.phone)}
+          </a>
+        </p>
+        <a class="lead-final__route" href={`${url.company('kontakty')}#marshrut`}>
+          Как добраться
+          <Icon name="arrow-right" />
+        </a>
+        {office.showroom && z && form !== 'viewing' && (
+          <button
+            class:list={['btn', surface === 'dark' ? 'btn--on-dark' : 'btn--secondary', 'lead-final__show']}
+            type="button"
+            commandfor="lead"
+            command="show-modal"
+            value="viewing"
+            data-place="final"
+            data-ctx={JSON.stringify({ zhk: z.id, format: 'showroom' })}
+          >
+            Записаться в демонстрационный зал
+          </button>
+        )}
+      </div>
+    )}
+    <div class="lead-final__form">
+      <LeadForm form={form} place="final" mode="inline" id="zayavka" context={ctx} heading={heading} segments={segments} />
+    </div>
+  </div>
+</section>
