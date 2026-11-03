@@ -11,8 +11,8 @@
 | vitest зоны (`src/components/content`) | ✅ 45 тестов: конвейер, токены, ссылки, покрытие `landings.json`, объём, уникальность, запрет-лист, FAQ |
 | `zone-guard content` | ✅ чисто |
 | Сборка зоны (`zone.sh build content`) | ✅ `/faq/`, `/`, `/404.html` |
-| `/faq/` (T27:faq), Lighthouse 13.6 | ✅ mobile 100/100/100/100 · LCP 944 мс · TBT 0 · CLS 0 · крит. 65 КБ; desktop 100 × 4 · LCP 267 мс |
-| `/faq/`: бюджет · html-validate · overflow | ✅ HTML 21,4 КБ br (≤ 25), DOM 873 (≤ 1 000) · 0 ошибок · 0 на 320–1600 |
+| `/faq/` (T27:faq), Lighthouse 13.6, × 3 медиана | ✅ mobile 100/100/100/100 · LCP 941 мс · TBT 0 · CLS 0 во всех прогонах · крит. 52 КБ; desktop 100 × 4 · LCP 250 мс; LCP-узел — `h1 .rest` / `h1 .main` |
+| `/faq/`: бюджет · html-validate · overflow | ✅ HTML 21,4 КБ br (≤ 25), DOM 874 (≤ 1 000) · 0 ошибок · 0 на 320–1600 |
 | Скриншоты 360 и 1440 | ✅ `/faq/` (закрыто и с открытыми ответами), витрина `/dev/content/` (тексты, B13, B18) |
 
 **Объём текстов.** ЖК — 5 файлов × 5 секций (82–119 слов) + 2 своих вопроса: 527–599 рукописных слов на ЖК (≥ 500). Посадочные — 37 текстов по `seo/landings.json` (27 `pages` + 10 `near`): T05/T05t 84–108 слов (≥ 80), T16 172–208 (≥ 150), T15 — 198 (≥ 150). FAQ — 39 ответов в 8 темах.
@@ -49,7 +49,7 @@ node scripts/zone-guard.mjs content
 - `texts.ts` — чистые сборщики (`buildZhkText`, `renderLanding`, `buildFaq`, `faqGroups`, `faqPageNode`); `content.ts` — то же через `astro:content` для страниц; `fs.ts` — записи с диска для тестов.
 
 **Компоненты:** `Prose.astro` (текст ≤ 66ch, `lead` — первый абзац крупнее), `FaqItem.astro` (`<details>` 30 §30.7.2 + аккордеон M25 через `::details-content`), `Faq.astro` — B13, `TrustBlock.astro` — B18 «Проверьте нас сами» (по просьбе complex).
-**Страница** `src/pages/faq.astro` — T27 /faq/: крошки → H1 с `.rest` (LCP-узел — h1, D113: лида нет, иначе LCP — абзац) и цифрой «39 ответов · 8 тем» антиквой (высота строки фиксирована — смена шрифта не сдвигает) → темы-чипы (≥ 64em — липкий список 3/12) → 8 групп H2 → `<details id="q{n}">` × 39 → «Не нашли ответ?» + [Перезвоните мне] ◇ `callback`, номер, «Написать». Чип темы ведёт на `#q{первый}` (якоря тем вне §7.3 Д нельзя), `scroll-margin` первого вопроса оставляет H2 темы на экране; `:target` — полоса слева. FAQPage — 39 вопросов = видимым.
+**Страница** `src/pages/faq.astro` — T27 /faq/: крошки → H1 с `.rest` (LCP-узел — h1, D113: лида нет, иначе LCP — абзац; hero — только критический `.site-hero` core, своя геометрия hero из `site.css` давала CLS 0,011 при позднем CSS) → цифра «39 ответов · 8 тем» антиквой (строка фиксированной высоты — смена шрифта не сдвигает) и темы-чипы (≥ 64em — липкая колонка 3/12) → 8 групп H2 → `<details id="q{n}">` × 39 → «Не нашли ответ?» + [Перезвоните мне] ◇ `callback`, номер, «Написать». Чип темы ведёт на `#q{первый}` (якоря тем вне §7.3 Д нельзя), `scroll-margin` первого вопроса оставляет H2 темы на экране; `:target` — полоса слева. FAQPage — 39 вопросов = видимым.
 **CSS** — `src/styles/content/index.css` (префиксы `prose`, `faq`, `about`; слой `components`).
 **Витрина** — `src/dev/content.astro`: все тексты ЖК и 37 посадочных с числом слов, B13, B18.
 
@@ -82,6 +82,8 @@ node scripts/zone-guard.mjs content
 - **data → legalTokens():** имена `company.*`, `facts.*` в моих текстах выровнены под ваш словарь (`company.sales.bookingHours`, `company.warranty.finishYears`, `company.warranty.lawMin.N`, `company.legal.address`, `company.bank.name`, `facts.keys.onTime`); формы `{n|…}` и `:lc` — синтаксис конвейера content, ваш `TOKEN_RE` их не трогает. Конфликт — `lots.*`/`zhk.*` в `pages/kvartiry/**`, просьба выше.
 - **core → meta()/graph() из frontmatter:** принято; `/faq/` переведу на `meta('T27', {path, entry})` и `graph('T27', {path, faq})` после слияния core (в ветке зоны `graph()` — заглушка). Новости и статьи — по вашей читалке, этап 2.
 - **catalog → B19:** формат D94 п. 3 соблюдён, но читать — через `landingText()` (токены и ссылки-ключи раскрывает конвейер); B13 — `Faq.astro`.
+- **lot → B13 на T06, T07:** `<Faq refs={[20, 22, 23]} />` и `<Faq refs={[3, 22, 23]} />` — ответ в `.builds/inbox/lot.md`, `LotFaq.astro` можно удалить.
+- **buy → блок расчёта в Г1:** принято на этап 2 (гайды): `<MortgageSection price level={2} heading="Расчёт ипотеки" prog="family" />` в конце статьи + `buy.css`, в тексте — правила без чисел (70 §70.4.9).
 
 ## Решения и отклонения
 

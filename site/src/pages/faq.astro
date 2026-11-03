@@ -1,6 +1,7 @@
 ---
-// T27 /faq/ (20 §20.19, 70 §70.14.4, 50 §50.8–50.9): Text-hero (крошки → H1 с подзаголовком .rest — LCP-узел, D113)
-// с крупной цифрой «ответов · тем» →
+// T27 /faq/ (20 §20.19, 70 §70.14.4, 50 §50.8–50.9): Text-hero — крошки → H1 с подзаголовком .rest (LCP-узел, D113);
+// hero только на критическом .site-hero: site.css приходит после него, своя геометрия hero дала бы сдвиг H1 (CLS) →
+// крупная цифра «ответов · тем» →
 // темы-якоря (#q{n} — первый вопрос темы, §7.3 Д) → 8 групп H2 с <details id="q{n}"> × 39 → «Не нашли ответ?» +
 // [Перезвоните мне] ◇ callback (80 §80.1). FAQPage — все 39 (D89 п. 5), мета — pages/faq.md. ≥ 64em — темы в липкой
 // колонке слева 4/12, ответы — 8/12.
@@ -36,37 +37,39 @@ const topics = plural(groups.length, ['тема', 'темы', 'тем']);
   <Head slot="head" title={meta.title} description={meta.description} h1={h1} jsonld={jsonld} />
   <Fragment slot="hero">
     <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: COMPANY_LABELS.faq }]} />
-    <section class="container faq-hero">
-      <h1 class="faq-hero__title">
+    <section class="site-hero container">
+      <h1>
         <span class="main">{tp(meta.h1)}</span>
         {meta.h1Rest && <span class="rest">{tp(meta.h1Rest)}</span>}
       </h1>
-      <p class="faq-hero__stat" aria-hidden="true">
-        <span class="faq-hero__num num">{items.length}</span>
-        <span class="faq-hero__cap">{tp(`${pluralForm(items.length, ['ответ', 'ответа', 'ответов'])} · ${topics}`)}</span>
-      </p>
     </section>
   </Fragment>
 
   <div class="container faq">
-    <nav class="faq__nav" aria-labelledby="faq-topics">
-      <h2 id="faq-topics" class="faq__nav-title">
-        Темы
-      </h2>
-      <ul class="faq__topics" role="list">
-        {groups.map((g) => (
-          <li>
-            <a class="faq__topic" href={`#${g.items[0]?.id}`}>
-              <span>{tp(g.title)}</span>
-              <span class="faq__count num">
-                {g.items.length}
-                <span class="vh"> {pluralForm(g.items.length, ['вопрос', 'вопроса', 'вопросов'])}</span>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <div class="faq__side">
+      <p class="faq__stat" aria-hidden="true">
+        <span class="faq__num num">{items.length}</span>
+        <span class="faq__cap">{tp(`${pluralForm(items.length, ['ответ', 'ответа', 'ответов'])} · ${topics}`)}</span>
+      </p>
+      <nav class="faq__nav" aria-labelledby="faq-topics">
+        <h2 id="faq-topics" class="faq__nav-title">
+          Темы
+        </h2>
+        <ul class="faq__topics" role="list">
+          {groups.map((g) => (
+            <li>
+              <a class="faq__topic" href={`#${g.items[0]?.id}`}>
+                <span>{tp(g.title)}</span>
+                <span class="faq__count num">
+                  {g.items.length}
+                  <span class="vh"> {pluralForm(g.items.length, ['вопрос', 'вопроса', 'вопросов'])}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
 
     <div class="faq__groups">
       {groups.map((g) => (

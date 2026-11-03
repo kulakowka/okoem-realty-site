@@ -1,5 +1,5 @@
 /* content (§7.2, 60 §60.7; вход site.css): тексты ЖК и посадочных (.prose — B04, B19), FAQ — блок B13 (.faq-block),
-   вопрос-аккордеон (.faq-item) и страница /faq/ (.faq-hero, .faq), B18 «Проверьте нас сами» (.about-trust).
+   вопрос-аккордеон (.faq-item) и страница /faq/ (.faq; hero — критический .site-hero core), B18 «Проверьте нас сами» (.about-trust).
    Префиксы зоны — prose, faq, about (zones.json). */
 @layer components {
   /* ── Текст: колонка ≤ 66ch, абзацы по --fs-body, подзаголовки H3 (H2 — у страницы) ── */
@@ -161,57 +161,33 @@
     }
   }
 
-  /* ── /faq/: hero ── */
-  .faq-hero {
-    display: grid;
-    gap: var(--space-6);
-    padding-block: var(--space-5) var(--space-8);
-  }
-  .faq-hero__title {
-    margin: 0;
-    max-inline-size: 34rem;
-  }
-  /* Крупная цифра — антиква как «крупные цифры» (30 §30.1 п. 4); высота строки фиксирована: смена шрифта не сдвигает */
-  .faq-hero__stat {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
-    margin: 0;
-  }
-  .faq-hero__num {
-    block-size: 1em;
-    font: 400 var(--fs-stat) / 1 var(--font-serif);
-    letter-spacing: -0.02em;
-    color: var(--color-text);
-  }
-  .faq-hero__cap {
-    color: var(--color-text-muted);
-    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
-  }
-  @media (width >= 64em) {
-    .faq-hero {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      column-gap: var(--gutter);
-      align-items: end;
-      padding-block: var(--space-7) var(--space-10);
-    }
-    .faq-hero__title {
-      grid-column: 1 / span 8;
-    }
-    .faq-hero__stat {
-      grid-column: 10 / -1;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: var(--space-2);
-      justify-self: end;
-    }
-  }
-
   /* ── /faq/: темы, группы, «Не нашли ответ?» ── */
   .faq {
     display: grid;
     gap: var(--space-8);
     padding-block-end: var(--section-y);
+  }
+  /* Колонка тем: крупная цифра антиквой (30 §30.1 п. 4) над списком тем. Цифра — отдельной строкой фиксированной
+     высоты: смена фолбэка на SS4 не сдвигает ни подпись, ни список */
+  .faq__side {
+    display: grid;
+    gap: var(--space-7);
+    align-content: start;
+  }
+  .faq__stat {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .faq__num {
+    block-size: 1em;
+    color: var(--color-text);
+    font: 400 var(--fs-stat) / 1 var(--font-serif);
+    letter-spacing: -0.02em;
+  }
+  .faq__cap {
+    color: var(--color-text-muted);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
   .faq__nav-title {
     margin: 0 0 var(--space-3);
@@ -317,8 +293,8 @@
       column-gap: var(--gutter);
       align-items: start;
     }
-    /* Темы — липкий список слева: под шапкой, без собственной прокрутки (8 строк × 44 помещаются в 768) */
-    .faq__nav {
+    /* Цифра и темы — липкая колонка слева: под шапкой, без своей прокрутки (≈ 600 px — помещается в 768) */
+    .faq__side {
       position: sticky;
       inset-block-start: calc(var(--header-h) + var(--space-6));
       grid-column: 1 / span 3;
