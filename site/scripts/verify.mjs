@@ -282,7 +282,11 @@ function gitState() {
     return { sha: '?', branch: '?', porcelain: '', dirty: true };
   }
 }
-const STAMP = '.qa-build.json';
+/** Штамп сборки — в .cache/qa-build (вне git): внутри dist он был бы файлом вне FILES ([route-contract]) */
+const stampOf = (/** @type {string} */ out) => {
+  mkdirSync(join(SITE, '.cache', 'qa-build'), { recursive: true });
+  return join(SITE, '.cache', 'qa-build', `${relative(SITE, resolve(SITE, out)).replace(/[\\/.]+/g, '_') || 'site'}.json`);
+};
 /** Сборка профиля audit в out; штамп `{sha, dirty, env}` — чтобы готовую сборку варианта не взять с чужого коммита */
 async function build(id, out, env = {}) {
   const before = gitDiff();
@@ -291,7 +295,7 @@ async function build(id, out, env = {}) {
   if (!r.code && gitDiff() !== before) errors.push(`[build] сборка изменила генерируемое: ${GENERATED.join(', ')} (git diff)`);
   if (!r.code) {
     const g = gitState();
-    writeFileSync(join(resolve(SITE, out), STAMP), JSON.stringify({ sha: g.sha, dirty: g.dirty, env }));
+    writeFileSync(stampOf(out), JSON.stringify({ sha: g.sha, dirty: g.dirty, env }));
   }
   return { errors };
 }
@@ -299,7 +303,7 @@ async function build(id, out, env = {}) {
 async function variantBuild(id, out, env) {
   const d = join(SITE, out);
   const g = gitState();
-  if (existsSync(join(d, 'index.html')) && stampFresh(readJson(join(d, STAMP)), { sha: g.sha, dirty: g.dirty, env })) return { errors: [] };
+  if (existsSync(join(d, 'index.html')) && stampFresh(readJson(stampOf(out)), { sha: g.sha, dirty: g.dirty, env })) return { errors: [] };
   return build(id, out, env);
 }
 
