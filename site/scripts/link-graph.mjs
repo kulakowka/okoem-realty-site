@@ -1,0 +1,324 @@
+#!/usr/bin/env node
+// Граф внутренних ссылок по dist (SPEC §6.3, 50 §50.12; порт link-graph «Сажени»). usage:
+//   node scripts/link-graph.mjs [--dist dist-audit] [--mode open] [--site …] [--zone <z>] [--only код] [--json файл]
+// Правила:
+//  [href]        ссылка ведёт на страницу или файл dist, у страницы слэш на конце, не на 301 (lifecycle), без rel=nofollow,
+//                без href="#" и javascript:
+//  [param-href]  внутренних <a href> с «?» нет (внешние с ?text= — можно, 50 §50.2 п. 1)
+//  [link-text]   анкор целиком не «Подробнее», «Здесь», «Тут», «Далее», «Читать», «Читать далее», «Узнать больше»,
+//                «Смотреть», «Перейти», «Ещё»
+//  [menu-footer] каждая ссылка #menu есть в футере той же страницы (§6.3)
+//  [orphan]      у страницы ≥ 1 входящей SSR-ссылки с другой страницы (кроме /, /spasibo/, /404.html)
+//  [depth]       клики от / по SSR-ссылкам без JS (без <template>): T03 ≤ 1, T05 и T09 ≤ 2, лот ≤ 4, прочие ≤ 3
+//  [money-links] у новости и статьи ≥ 2 коммерческих ссылок в <main> (T03–T07, T15, T16, T18)
+//  [must-link]   обязательные ссылки шаблонов (таблица 50 §50.12): каркас, T01, T03–T10, T15–T18
+//  [karta]       /karta-sayta/ = все i из published(), кроме T21p; без лотов и T09k
+// [orphan] и [depth] — ошибки после интеграции (все шаблоны сданы), до неё — предупреждения: ссылающихся шаблонов нет.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { match } from '../src/lib/routes.ts';
+import {
+  Report,
+  baseContext,
+  cliArgs,
+  distMissing,
+  finish,
+  gateOptions,
+  internalPath,
+  loadContext,
+  loadSite,
+  low,
+  pendingOf,
+  relOf,
+} from './seo-assert.mjs';
+
+export const BANNED = ['подробнее', 'здесь', 'тут', 'далее', 'читать', 'читать далее', 'узнать больше', 'смотреть', 'перейти', 'еще'];
+const MONEY = new Set(['T03', 'T04', 'T05', 'T05t', 'T06', 'T07', 'T15', 'T16', 'T18']);
+const MAX_DEPTH = { T03: 1, T05: 2, T05t: 2, T09: 2, T08: 4, T08t: 4 };
+const NO_IN = new Set(['/', '/spasibo/', '/404.html']);
+const CHROME = new Set(['header', 'nav', 'footer', 'menu']);
+const tOf = (path) => (path === '/404.html' ? 'T29e' : (match(path)?.route.t ?? null));
+
+/** Внутренние ссылки страницы на страницы (не файлы): Set путей; areas — фильтр областей; withTemplate — и из <template> */
+export function pageLinks(p, site, { areas, withTemplate = false } = {}) {
+  const out = new Set();
+  for (const a of p.anchors) {
+    if (a.template && !withTemplate) continue;
+    if (areas && !areas.has(a.area)) continue;
+    const ip = internalPath(a.href, p.path, site);
+    if (ip && !/\.[a-z0-9]+$/i.test(ip)) out.add(ip);
+  }
+  return out;
+}
+
+/** Обход в ширину от «/»: путь → клики */
+export function depths(pages, site) {
+  const out = new Map(pages.map((p) => [p.path, pageLinks(p, site)]));
+  const d = new Map([['/', 0]]);
+  const queue = ['/'];
+  while (queue.length) {
+    const cur = /** @type {string} */ (queue.shift());
+    for (const t of out.get(cur) ?? [])
+      if (!d.has(t)) {
+        d.set(t, /** @type {number} */ (d.get(cur)) + 1);
+        queue.push(t);
+      }
+  }
+  return d;
+}
+
+/** Обязательные цели шаблона (50 §50.12) по published(): [{what, paths, min?}] */
+export function mustLinks(p, pubs) {
+  if (!pubs) return [];
+  const list = [...pubs.values()];
+  const of = (t, pred = () => true) => list.filter((x) => x.t === t && pred(x)).map((x) => x.path);
+  const z = p.params.zhk;
+  const inZhk = (x) => !!z && x.path.startsWith(`/zhk/${z}/`);
+  const all = (what, paths) => ({ what, paths, min: paths.length });
+  const some = (what, paths, n) => ({ what, paths, min: Math.min(n, paths.length) });
+  const rules = [];
+  switch (p.t) {
+    case 'T01':
+      rules.push(all('5 × T03', of('T03')), all('T15', of('T15')), some('≥ 4 T16', of('T16'), 4), all('T17', of('T17')));
+      rules.push(all('T19', of('T19')), all('T24', of('T24')), some('3 × T22', of('T22'), 3));
+      break;
+    case 'T03':
+      for (const t of ['T04', 'T06', 'T09', 'T10', 'T11', 'T12', 'T13', 'T14']) rules.push(all(`подменю ${t}`, of(t, inZhk)));
+      rules.push(all('T05 ЖК', [...of('T05', inZhk), ...of('T05t', inZhk)]));
+      rules.push(
+        all(
+          'T18 семейная и рассрочка',
+          ['/kak-kupit/semeynaya-ipoteka/', '/kak-kupit/rassrochka/'].filter((x) => pubs.has(x)),
+        ),
+      );
+      break;
+    case 'T04':
+      rules.push(all('T05 ЖК', [...of('T05', inZhk), ...of('T05t', inZhk)]), all('T06', of('T06', inZhk)), all('T09', of('T09', inZhk)));
+      rules.push(all('T10', of('T10', inZhk)), some('24 лота', [...of('T08', inZhk), ...of('T08t', inZhk)], 24));
+      break;
+    case 'T05':
+    case 'T05t': {
+      const facet = p.params.tip ?? 'taunhausy';
+      rules.push(
+        all('T04', of('T04', inZhk)),
+        all(
+          'T16 фасета',
+          of('T16', (x) => x.ctx?.facet === facet),
+        ),
+      );
+      break;
+    }
+    case 'T06':
+      rules.push(all('все T07', of('T07', inZhk)));
+      break;
+    case 'T07':
+      rules.push(all('T06', of('T06', inZhk)), all('T09', of('T09', inZhk)));
+      break;
+    case 'T08':
+    case 'T08t': {
+      const plan = pubs.get(p.path)?.canonical;
+      rules.push(all('T03', of('T03', inZhk)), all('T14', of('T14', inZhk)), all('T10', of('T10', inZhk)), all('T09', of('T09', inZhk)));
+      if (plan && plan !== p.path) rules.push(all('планировка', [plan]));
+      break;
+    }
+    case 'T09':
+    case 'T09k':
+      rules.push(all('T10', of('T10', inZhk)), all('T03', of('T03', inZhk)));
+      break;
+    case 'T10':
+      rules.push(all('T09', of('T09', inZhk)));
+      break;
+    case 'T15':
+      rules.push(all('все T16', of('T16')), all('T04 каждого ЖК', of('T04')));
+      break;
+    case 'T16':
+      rules.push(all('T15', of('T15')));
+      if (p.path === '/kvartiry/pod-semeynuyu-ipoteku/')
+        rules.push(
+          all(
+            'семейная ипотека',
+            ['/kak-kupit/semeynaya-ipoteka/'].filter((x) => pubs.has(x)),
+          ),
+        );
+      break;
+    case 'T17':
+      rules.push(all('все T18', of('T18')));
+      break;
+    case 'T18':
+      rules.push(all('T17', of('T17')), all('T15', of('T15')));
+      if (p.path === '/kak-kupit/semeynaya-ipoteka/')
+        rules.push(
+          all(
+            'под семейную ипотеку',
+            ['/kvartiry/pod-semeynuyu-ipoteku/'].filter((x) => pubs.has(x)),
+          ),
+        );
+      break;
+  }
+  return rules.filter((x) => x.paths.length);
+}
+
+/** Каркас (шапка, меню, футер, #menu): 50 §50.12, строка 1 */
+export function chromeLinks(pubs) {
+  if (!pubs) return [];
+  const list = [...pubs.values()];
+  const of = (t) => list.filter((x) => x.t === t).map((x) => x.path);
+  const one = (path) => (pubs.has(path) ? [path] : []);
+  return [
+    { what: 'T02', paths: of('T02') },
+    { what: '5 × T03', paths: of('T03') },
+    { what: 'T15', paths: of('T15') },
+    { what: 'T17', paths: of('T17') },
+    { what: '7 × T18', paths: of('T18') },
+    { what: 'T19', paths: of('T19') },
+    { what: 'T24–T26', paths: [...of('T24'), ...of('T25'), ...of('T26')] },
+    { what: 'T28', paths: of('T28') },
+    { what: 'карта сайта', paths: one('/karta-sayta/') },
+  ].filter((x) => x.paths.length);
+}
+
+export function run(ctx, only = []) {
+  const r = new Report(only);
+  const site = loadSite(ctx.dist);
+  const { pages, files, byPath } = site;
+  const fileSet = new Set(files);
+  const redir = new Set(ctx.lifecycle.redirects.map((x) => x.from));
+  const integrated = ctx.integrated ?? true;
+  const pendT = (t) => pendingOf(ctx, t);
+  const exists = (path) => (path.endsWith('/') ? fileSet.has(relOf(path)) : fileSet.has(path.slice(1)) || path === '/404.html');
+  const bad = new Map(); // одна ошибка со многих страниц — одной строкой
+  const note = (rule, key, from, pending) => {
+    const k = `${rule}\u0000${key}\u0000${pending ?? ''}`;
+    bad.set(k, [...(bad.get(k) ?? []), from]);
+  };
+
+  for (const p of pages) {
+    const pend = pendT(p.t);
+    for (const a of p.anchors) {
+      const h = a.href.trim();
+      if (h === '' || h === '#') {
+        note('href', `href="${h}"`, p.path, pend);
+        continue;
+      }
+      if (/^javascript:/i.test(h)) {
+        note('href', `javascript: ${h.slice(0, 30)}`, p.path, pend);
+        continue;
+      }
+      // [link-text]
+      const txt = low(a.text || a.label || '');
+      if (BANNED.includes(txt.replace(/[.…!→›»\s]+$/u, ''))) note('link-text', `анкор «${a.text || a.label}»`, p.path, pend);
+      let url;
+      try {
+        url = new URL(h, ctx.site + p.path);
+      } catch {
+        note('href', `не разбирается: ${h}`, p.path, pend);
+        continue;
+      }
+      if (!/^https?:$/.test(url.protocol) || url.origin !== new URL(ctx.site).origin) continue; // внешняя
+      const path = decodeURIComponent(url.pathname);
+      if (url.search) note('param-href', `ссылка с «?»: ${h}`, p.path, pend);
+      if (/(?:^|\s)nofollow(?:\s|$)/i.test(a.rel)) note('href', `rel=nofollow на внутренней: ${h}`, p.path, pend);
+      const isFile = /\.[a-z0-9]+$/i.test(path);
+      if (!isFile && !path.endsWith('/')) note('href', `нет слэша на конце: ${h}`, p.path, pend);
+      if (redir.has(path)) note('href', `ссылка на 301: ${path}`, p.path, pend);
+      if (!exists(isFile || path.endsWith('/') ? path : `${path}/`)) {
+        const tt = isFile ? null : tOf(path.endsWith('/') ? path : `${path}/`);
+        note('href', `цель нет в dist (404): ${path}`, p.path, pend ?? (tt ? pendT(tt) : null));
+      }
+    }
+    // [menu-footer]
+    const menu = pageLinks(p, ctx.site, { areas: new Set(['menu']), withTemplate: true });
+    const footer = pageLinks(p, ctx.site, { areas: new Set(['footer']) });
+    for (const m of menu) if (!footer.has(m)) note('menu-footer', `ссылки #menu нет в футере: ${m}`, p.path, pend);
+  }
+  for (const [k, from] of bad) {
+    const [rule, msg, pending] = k.split('\u0000');
+    const uniq = [...new Set(from)];
+    r.add(rule, uniq.slice(0, 3).join(' ') + (uniq.length > 3 ? ` и ещё ${uniq.length - 3}` : ''), msg, pending || null);
+  }
+
+  // [orphan] [depth]
+  const inbound = new Map();
+  for (const p of pages) for (const t of pageLinks(p, ctx.site)) if (t !== p.path) inbound.set(t, (inbound.get(t) ?? 0) + 1);
+  const d = depths(pages, ctx.site);
+  for (const p of pages) {
+    if (NO_IN.has(p.path)) continue;
+    const pend = pendT(p.t) ?? (integrated ? null : 'интеграция не закончена: ссылающиеся шаблоны не сданы');
+    if (!inbound.get(p.path)) r.add('orphan', p.path, 'ни одной входящей SSR-ссылки', pend);
+    const depth = d.get(p.path);
+    const max = MAX_DEPTH[p.t ?? ''] ?? 3;
+    if (depth === undefined) r.add('depth', p.path, 'недостижима от / по SSR-ссылкам', pend);
+    else if (depth > max) r.add('depth', p.path, `${depth} клика от / (> ${max})`, pend);
+  }
+
+  // [money-links]
+  for (const p of pages) {
+    if (p.t !== 'T22' && p.t !== 'T23a') continue;
+    const money = [...pageLinks(p, ctx.site, { areas: new Set(['main']) })].filter((x) => MONEY.has(tOf(x) ?? ''));
+    if (money.length < 2) r.add('money-links', p.path, `коммерческих ссылок ${money.length} < 2`, pendT(p.t));
+  }
+
+  // [must-link]: каркас и шаблоны
+  const chrome = chromeLinks(ctx.pubs);
+  for (const p of pages) {
+    const pend = pendT(p.t);
+    const all = pageLinks(p, ctx.site, { withTemplate: true });
+    if (p.t !== 'T29e' && find(p, 'footer')) {
+      const ch = pageLinks(p, ctx.site, { areas: CHROME, withTemplate: true });
+      for (const rule of chrome) {
+        const miss = rule.paths.filter((x) => !ch.has(x));
+        if (miss.length)
+          r.add('must-link', p.path, `каркас без ${rule.what}: ${miss.slice(0, 3).join(' ')}${miss.length > 3 ? ' …' : ''}`, pend);
+      }
+      const t16 = [...ch].filter((x) => tOf(x) === 'T16').length;
+      if (t16 > 6) r.add('must-link', p.path, `в каркасе T16: ${t16} > 6`, pend);
+    }
+    for (const rule of mustLinks(p, ctx.pubs)) {
+      const have = rule.paths.filter((x) => all.has(x)).length;
+      if (have < rule.min) {
+        const miss = rule.paths.filter((x) => !all.has(x));
+        r.add(
+          'must-link',
+          p.path,
+          `${rule.what}: ${have} из ${rule.min} (${miss.slice(0, 3).join(' ')}${miss.length > 3 ? ' …' : ''})`,
+          pend,
+        );
+      }
+    }
+  }
+
+  // [karta]
+  const karta = byPath.get('/karta-sayta/');
+  if (karta && ctx.pubs) {
+    const pend = pendT('T27');
+    const have = pageLinks(karta, ctx.site, { areas: new Set(['main']) });
+    const below = new Set(ctx.lifecycle.below.map((x) => x.path));
+    const want = [...ctx.pubs.values()].filter((x) => x.ix === 'i' && x.t !== 'T21p' && !below.has(x.path) && x.path !== '/karta-sayta/');
+    const miss = want.filter((x) => !have.has(x.path)).map((x) => x.path);
+    if (miss.length)
+      r.add('karta', '/karta-sayta/', `нет ${miss.length} i-страниц: ${miss.slice(0, 4).join(' ')}${miss.length > 4 ? ' …' : ''}`, pend);
+    for (const x of have) {
+      const t = tOf(x);
+      if (t === 'T08' || t === 'T08t' || t === 'T09k') r.add('karta', '/karta-sayta/', `ссылка на ${t}: ${x}`, pend);
+    }
+  }
+  const maxDepth = Math.max(0, ...[...d.values()]);
+  return { pages: pages.length, errors: r.errors, warnings: r.warnings, maxDepth };
+}
+
+/** Есть ли у страницы элемент tag */
+function find(p, tag) {
+  for (const a of p.anchors) if (a.area === tag) return true;
+  return p.html.includes(`<${tag}`);
+}
+
+export { baseContext };
+
+if (import.meta.main) {
+  const args = cliArgs(process.argv.slice(2));
+  const o = gateOptions(args);
+  if (distMissing('link-graph', o.dist) || !existsSync(join(o.dist))) process.exit(1);
+  const ctx = await loadContext({ ...o, data: false });
+  const res = run(ctx, o.only);
+  process.exit(finish('link-graph', res, args, `${res.pages} страниц, глубина ≤ ${res.maxDepth}`));
+}

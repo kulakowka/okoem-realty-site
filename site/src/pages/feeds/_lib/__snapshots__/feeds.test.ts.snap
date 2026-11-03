@@ -1,0 +1,82 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`YML «Квартиры в ЖК»: структура и данные > снапшот строки tz-2-komnatnye 1`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<offer id="tz-2-komnatnye">
+ <name>2-комнатные квартиры и евротрёшки в ЖК «Тихий затон»</name>
+ <url>https://okoem.example/zhk/tihiy-zaton/kvartiry/2-komnatnye/</url>
+ <price from="true">19819260</price>
+ <currencyId>RUR</currencyId>
+ <categoryId>12</categoryId>
+ <set-ids>tz</set-ids>
+ <picture>https://okoem.example/plans/tz-3e-62m.png</picture>
+ <description>2-комнатные квартиры и евротрёшки в ЖК «Тихий затон»: 110 в продаже, 61,8–76,2 м², 5 планировок, от 19,9 млн ₽ на 1 ноября 2026. Застройщик — ООО «СЗ „Окоём Затон“». Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на 1 ноября 2026, не оферта. Демо-проект: компания вымышленная.</description>
+ <param name="Конверсия">Звонок</param>
+ <param name="Тип предложения">Квартира</param>
+ <param name="Рынок жилья">Новостройка</param>
+ <param name="Число комнат">2</param>
+ <param name="Площадь" unit="м²">61.8</param>
+ <param name="Число объявлений">110</param>
+</offer>
+"
+`;
+
+exports[`YRL realty: структура и данные > снапшот оффера tz-k4-118 1`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<offer internal-id="tz-k4-118">
+ <type>продажа</type>
+ <property-type>жилая</property-type>
+ <category>квартира</category>
+ <url>https://okoem.example/zhk/tihiy-zaton/kvartira/k4-118/</url>
+ <creation-date>2024-04-20T10:00:00+03:00</creation-date>
+ <last-update-date>2026-10-04T10:00:00+03:00</last-update-date>
+ <location>
+  <country>Россия</country>
+  <region>Московская область</region>
+  <locality-name>городской округ Мытищи</locality-name>
+  <address>Дмитровское шоссе, 26 км, квартал «Тихий затон»</address>
+ </location>
+ <sales-agent>
+  <phone>+74950000000</phone>
+  <category>застройщик</category>
+  <organization>ООО «СЗ „Окоём Затон“»</organization>
+  <url>https://okoem.example/</url>
+ </sales-agent>
+ <deal-status>214ФЗ</deal-status>
+ <price>
+  <value>23158520</value>
+  <currency>RUB</currency>
+ </price>
+ <area>
+  <value>72.1</value>
+  <unit>кв. м</unit>
+ </area>
+ <living-space>
+  <value>27.24</value>
+  <unit>кв. м</unit>
+ </living-space>
+ <kitchen-space>
+  <value>21.83</value>
+  <unit>кв. м</unit>
+ </kitchen-space>
+ <image tag="plan">https://okoem.example/plans/tz-3e-72m.png</image>
+ <image>https://okoem.example/_astro/tz-EXT.jpg</image>
+ <image>https://okoem.example/_astro/tz-AER.jpg</image>
+ <image>https://okoem.example/_astro/tz-YARD.jpg</image>
+ <renovation>предчистовая</renovation>
+ <description>2-комнатная (евро-3), 72,1 м², 4-й этаж из 9, корпус 4, ЖК «Тихий затон». 2,9 ч солнца в марте. Предчистовая отделка. Застройщик — ООО «СЗ „Окоём Затон“». Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на 1 ноября 2026, не оферта. Демо-проект: компания вымышленная.</description>
+ <new-flat>да</new-flat>
+ <rooms>2</rooms>
+ <floor>4</floor>
+ <floors-total>9</floors-total>
+ <ceiling-height>3.15</ceiling-height>
+ <building-name>Тихий затон</building-name>
+ <building-section>Корпус 4</building-section>
+ <yandex-building-id>0</yandex-building-id>
+ <yandex-house-id>0</yandex-house-id>
+ <building-state>unfinished</building-state>
+ <built-year>2027</built-year>
+ <ready-quarter>4</ready-quarter>
+</offer>
+"
+`;
