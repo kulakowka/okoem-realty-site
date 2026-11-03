@@ -1,0 +1,200 @@
+// genplan.test (10 §10.24, 30 §30.14.2–30.14.3, D65, D77, D82): данные генпланов и локаций — исходник, полигоны у
+// каждого корпуса и секции очередей не concept, секция внутри корпуса, нормаль первого ребра = азимут ± 5°, участки
+// у каждого ТХ (площадь = plotArea), POI и пины в viewBox, пин каждого ЖК в portfolio; рендер — бюджеты, классы,
+// ссылки и подсветка; файлы — только атрибуты.
+import { brotliCompressSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { buildingView, buildingsOf } from '../catalog/indexes.ts';
+import { getCatalog, isUnit } from '../catalog/load.ts';
+import { bearingDiff, centroid, edgeBearing, inBox, polyArea, type XY } from './carto.ts';
+import { readGenplan, readLocation } from './files.ts';
+import { buildGenplan, GENPLAN_IDS, SITES } from './genplan-src.ts';
+import { genplanAlt, genplanFileRefs, genplanModel, genplanSvg, hasGenplanFile } from './genplan.ts';
+import { pointInPoly } from './geometry.ts';
+import { buildLocation, LOCATION_IDS } from './location-src.ts';
+import { locationAlt, locationPins, locationSvg } from './location.ts';
+
+const cat = getCatalog();
+const nodes = (svg: string) => (svg.match(/<[a-z][a-zA-Z]*/g) ?? []).length;
+const br = (s: string) => brotliCompressSync(Buffer.from(s)).length;
+const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+const phaseState = (phaseId: string) => cat.phases.find((p) => p.id === phaseId)?.saleState;
+/** точка внутри или на границе многоугольника (допуск округления до целых — 1,5 единицы) */
+const near = (p: XY, poly: readonly XY[]) =>
+  pointInPoly(p, poly) ||
+  poly.some((a, i) => {
+    const b = poly[(i + 1) % poly.length] as XY;
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) <= 1.5;
+  });
+
+describe('данные: файлы = исходник (scripts/plans/genplan.mjs)', () => {
+  it.each(SITES.map((s) => [s.zk, s] as const))('genplan/%s.json', (zk, spec) => {
+    expect(readGenplan(zk)).toEqual(plain(buildGenplan(spec, cat)));
+  });
+  it.each(LOCATION_IDS.map((id) => [id] as const))('location/%s.json', (id) => {
+    expect(readLocation(id)).toEqual(plain(buildLocation(id, cat)));
+  });
+});
+
+describe.each(GENPLAN_IDS.map((zk) => [zk] as const))('генплан %s (10 §10.24)', (zk) => {
+  const f = readGenplan(zk)!;
+  const project = cat.projects.find((p) => p.id === zk)!;
+  const [, , W, H] = f.viewBox;
+  const view = { x0: 0, y0: 0, x1: W, y1: H };
+  it('полигон у каждого корпуса и секции очередей не concept, секция внутри корпуса', () => {
+    const live = cat.buildings.filter((b) => b.projectId === zk && phaseState(b.phaseId) !== 'concept');
+    for (const b of live) {
+      const g = f.buildings.find((x) => x.buildingId === b.id);
+      expect(g, b.id).toBeDefined();
+      expect(g!.sections.map((s) => s.sectionId)).toEqual(cat.sections.filter((s) => s.buildingId === b.id).map((s) => s.id));
+      for (const s of g!.sections) for (const p of s.poly) expect(near(p as XY, g!.poly as XY[]), `${s.sectionId} ${p}`).toBe(true);
+    }
+  });
+  it('нормаль первого ребра секции (у блока ТХ — корпуса) = азимут фасада T ± 5°', () => {
+    for (const g of f.buildings) {
+      const b = cat.buildings.find((x) => x.id === g.buildingId)!;
+      const az = b.azimuthDeg ?? project.views.azimuthDeg;
+      const polys = g.sections.length ? g.sections.map((s) => s.poly as XY[]) : [g.poly as XY[]];
+      for (const poly of polys) {
+        const bearing = edgeBearing(poly[0] as XY, poly[1] as XY, centroid(poly));
+        expect(bearingDiff(bearing, az - f.northDeg), g.buildingId).toBeLessThanOrEqual(5);
+      }
+    }
+  });
+  it('участок у каждого ТХ очередей не concept, площадь = plotArea ± 1 %', () => {
+    const th = cat.lots.filter((l) => isUnit(l) && l.kind === 'townhouse' && l.projectId === zk && l.saleState !== 'concept');
+    const plots = new Map((f.plots ?? []).map((p) => [p.lotId, p.poly as XY[]]));
+    expect([...plots.keys()].sort()).toEqual(th.map((l) => l.id).sort());
+    const m2 = (f.scaleM / 100) ** 2;
+    for (const l of th) {
+      if (l.kind !== 'townhouse') continue;
+      expect(Math.abs(polyArea(plots.get(l.id)!) * m2 - l.plotArea) / l.plotArea, l.id).toBeLessThan(0.01);
+    }
+  });
+  it('всё в viewBox, север вверху, масштаб и пропорция кадра', () => {
+    expect(f.northDeg).toBe(0);
+    expect(W).toBe(1000);
+    expect(W / H).toBeGreaterThanOrEqual(0.99);
+    expect(W / H).toBeLessThanOrEqual(1.61);
+    for (const g of f.buildings) for (const p of [...g.poly, g.label]) expect(inBox(p as XY, view), g.buildingId).toBe(true);
+    for (const r of [...f.roads, ...(f.water ?? []), ...(f.green ?? [])]) for (const p of r) expect(inBox(p as XY, view)).toBe(true);
+    expect(f.scaleM).toBeGreaterThan(20);
+    expect(f.scaleM).toBeLessThan(90);
+  });
+});
+
+describe('ВЛ (D10, D82): 2-я очередь — пунктиром, без ссылок, чисел и участков', () => {
+  const m = genplanModel('vl');
+  it('дома и блоки vl-2 — concept, у них нет подписей и ссылок', () => {
+    const concept = m.buildings.filter((b) => b.state === 'concept').map((b) => b.id);
+    expect(concept.sort()).toEqual(['vl-k4', 'vl-k5', 'vl-t4', 'vl-t5']);
+    const svg = genplanSvg('vl', { mode: 'inline' });
+    for (const id of concept) expect(svg).not.toContain(`Д${id.slice(4)} ·`);
+    expect(readGenplan('vl')!.plots!.some((p) => /^vl-t[45]-/.test(p.lotId))).toBe(false);
+  });
+  it('presale vl-1: счётчиков нет, корпус — ссылка на #k{n}', () => {
+    const k1 = m.buildings.find((b) => b.id === 'vl-k1')!;
+    expect(k1.state).toBe('presale');
+    expect(k1.text).toMatch(/^Д1 · 4\sэтажа$/u);
+    expect(k1.href).toBe('#k1');
+  });
+});
+
+describe.each(GENPLAN_IDS.map((zk) => [zk] as const))('рендер генплана %s', (zk) => {
+  const svg = genplanSvg(zk, { mode: 'inline' });
+  const m = genplanModel(zk);
+  it('инлайн: ≈ 7 КБ br (30 §30.14), ≤ 260 узлов, только классы plan-* и zhk--*, без style', () => {
+    expect(br(svg)).toBeLessThanOrEqual(7 * 1024);
+    expect(nodes(svg)).toBeLessThanOrEqual(260);
+    const classes = [...svg.matchAll(/class="([^"]+)"/g)].flatMap((x) => (x[1] as string).split(' '));
+    expect(classes.every((c) => c.startsWith('plan'))).toBe(true);
+    expect(svg).not.toMatch(/style[=>]/);
+    expect(svg).toMatch(
+      /^<div class="plan-map plan-map--gp"><svg class="plan-gp" viewBox="0 0 1000 \d+" role="group" aria-labelledby="gp-\w+-t"/,
+    );
+  });
+  it('корпус в продаже — <a> на шахматку или #k{n}, aria-label начинается с видимой подписи', () => {
+    for (const b of m.buildings.filter((x) => x.kind === 'house' && x.state === 'sale')) {
+      const v = buildingView(b.id, cat);
+      expect(b.href).toBe(v.chess ?? `#k${b.n}`);
+      expect(b.aria.startsWith(b.text)).toBe(true);
+      expect(svg).toContain(`href="${b.href}" aria-label="${b.aria}"`);
+    }
+    for (const b of m.buildings.filter((x) => x.state === 'sold')) expect(b.href).toBeNull();
+  });
+  it('ТХ в продаже — ссылки на лоты, проданные — без ссылок', () => {
+    for (const u of m.buildings.flatMap((b) => b.units)) {
+      const lot = cat.lots.find((l) => l.id === u.lotId)!;
+      expect(u.href !== null, u.lotId).toBe(lot.hasPage && (lot.status === 'free' || lot.status === 'reserved'));
+      expect(u.poly.length).toBeGreaterThanOrEqual(4);
+    }
+  });
+  it('файлы: только атрибуты, без ссылок; из текста — номера корпусов, «С» и «50 м»', () => {
+    for (const r of genplanFileRefs().filter((x) => x.zk === zk)) {
+      const file = genplanSvg(zk, { mode: 'file', ...(r.highlight ? { highlight: r.highlight } : {}) });
+      expect(file).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 1000 \d+" width="\d+" height="\d+">/);
+      expect(file).not.toMatch(/class=|style|<a |href|url\(/);
+      for (const t of [...file.matchAll(/<text[^>]*>([^<]+)</g)].map((x) => x[1] as string)) expect(t).toMatch(/^(?:[КДТ]\d{1,2}|С|50 м)$/);
+      expect(br(file)).toBeLessThanOrEqual(7 * 1024);
+      if (r.highlight) {
+        const b = m.buildings.find((x) => x.id === r.highlight)!;
+        expect(file).toContain(`fill="#2A4535"`); // pine-700
+        expect(file).toContain(`>${b.short}</text>`);
+        expect(genplanAlt(zk, r.highlight)).toContain(`${b.short} выделен`);
+      }
+    }
+  });
+});
+
+describe('файлы корпусов для вкладки «Генплан» лота (D65)', () => {
+  it('у каждого корпуса очередей не concept есть /plans/genplan-{zhk}-k{n}.svg', () => {
+    for (const zk of GENPLAN_IDS)
+      for (const b of buildingsOf(zk, cat).filter((x) => x.kind === 'house')) expect(hasGenplanFile(b.genplanFile!), b.id).toBe(true);
+    expect(hasGenplanFile('/plans/genplan-vl-k4.svg')).toBe(false);
+    expect(genplanFileRefs()).toHaveLength(5 + 31);
+  });
+});
+
+describe('локация (10 §10.24, 30 §30.14.3, D64)', () => {
+  it('POI и пины — в viewBox 1000 × 750; у каждого ЖК — пин в portfolio, там же офис продаж', () => {
+    const view = { x0: 0, y0: 0, x1: 1000, y1: 750 };
+    for (const id of LOCATION_IDS) {
+      const f = readLocation(id)!;
+      expect(f.viewBox).toEqual([0, 0, 1000, 750]);
+      for (const p of f.pins) expect(inBox(p.xy as XY, view), `${id} ${p.id}`).toBe(true);
+    }
+    for (const p of cat.projects) for (const poi of p.poi) expect(inBox(poi.xy as XY, view), poi.id).toBe(true);
+    const pins = readLocation('portfolio')!.pins.map((p) => p.id);
+    for (const p of cat.projects) expect(pins).toContain(p.id);
+    expect(pins).toContain('office-main');
+    expect(readLocation('portfolio')!.mkad.length).toBeGreaterThan(20);
+  });
+  it('номера пинов портфеля 1…5 — по порядку ЖК, alt их называет', () => {
+    const pins = locationPins('portfolio').filter((p) => p.n);
+    expect(pins.map((p) => p.n)).toEqual([1, 2, 3, 4, 5]);
+    expect(locationAlt('portfolio')).toContain('1 — ЖК «Сосновая гряда»');
+  });
+  it.each(LOCATION_IDS.map((id) => [id] as const))('файл %s: только атрибуты, ≤ 8 КБ br; текст — номера пинов и масштаб', (id) => {
+    const svg = locationSvg(id, { mode: 'file' });
+    expect(svg).not.toMatch(/class=|style|<a |href|url\(/);
+    expect(br(svg)).toBeLessThanOrEqual(8 * 1024);
+    for (const t of [...svg.matchAll(/<text[^>]*>([^<]+)</g)].map((x) => x[1] as string)) expect(t).toMatch(/^(?:\d|С|\d+ км)$/);
+  });
+  it.each(LOCATION_IDS.filter((id) => id !== 'portfolio').map((id) => [id] as const))(
+    'инлайн T12 %s: ≤ 8 КБ br, role="img", POI с иконками',
+    (id) => {
+      const svg = locationSvg(id, { mode: 'inline' });
+      expect(br(svg)).toBeLessThanOrEqual(8 * 1024);
+      expect(nodes(svg)).toBeLessThanOrEqual(120);
+      expect(svg).toMatch(
+        new RegExp(`^<div class="plan-map plan-map--loc zhk--${id}"><svg class="plan-loc" viewBox="0 0 1000 750" role="img"`),
+      );
+      const project = cat.projects.find((p) => p.id === id)!;
+      for (const poi of project.poi) expect(svg).toContain(`>${poi.name}</text>`);
+      const classes = [...svg.matchAll(/class="([^"]+)"/g)].flatMap((x) => (x[1] as string).split(' '));
+      expect(classes.every((c) => c.startsWith('plan') || c === `zhk--${id}`)).toBe(true);
+    },
+  );
+});
