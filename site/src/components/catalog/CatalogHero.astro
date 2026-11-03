@@ -1,0 +1,60 @@
+---
+// Блок 1 выборщика HeroUi (20 §20.8.1): крошки → H1 (.main · .rest) → «{n} квартир в продаже · от X» → Dz + Dp.
+// Не <section> и не <header>: [legal-zhk] ищет Dz в ближайшей section/dialog цены, а выдача — ниже, в <lot-filter>;
+// [data-count] в header запрещён. LCP — h1 или Dz (D113): кегль и порядок держат их в первом экране без движения.
+import type { CatalogModel } from './page';
+import type { Crumb } from '~/types/contracts';
+import type { H1Parts } from '~/lib/seo';
+import Breadcrumbs from '../layout/Breadcrumbs.astro';
+import Disclaimer from '../ui/Disclaimer.astro';
+import { fromMln } from '~/lib/format';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  m: CatalogModel;
+  h1: H1Parts;
+  crumbs: Crumb[];
+}
+const { m, h1, crumbs } = Astro.props;
+const word = (n: number, f: readonly [string, string, string]) => {
+  const a = n % 10;
+  const b = n % 100;
+  return f[a === 1 && b !== 11 ? 0 : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 1 : 2];
+};
+const flats = m.small
+  ? m.small.filter((g) => g.id !== 'taunhausy').reduce((n, g) => n + g.lots.filter((l) => l.status === 'free').length, 0)
+  : m.inSale.flats;
+const th = m.small ? (m.small.find((g) => g.id === 'taunhausy')?.lots.filter((l) => l.status === 'free').length ?? 0) : 0;
+const count = flats + th;
+// «13 в продаже: 11 квартир и 2 таунхауса» (малый остаток с ТХ) · «236 квартир в продаже»
+const flatWord = (n: number) => word(n, ['квартира', 'квартиры', 'квартир']);
+const tail = th
+  ? `в продаже: ${flats}\u00a0${flatWord(flats)} и ${th}\u00a0${word(th, ['таунхаус', 'таунхауса', 'таунхаусов'])}`
+  : `${flatWord(flats)} в продаже`;
+const queues = m.queues.join(' ');
+---
+
+<div class="cat-hero container">
+  <Breadcrumbs items={crumbs} />
+  <h1 class="cat-hero__h1">
+    <span class="main">{tp(h1.main)}</span>
+    {h1.rest && <span class="rest">{tp(h1.rest)}</span>}
+  </h1>
+  <p class="cat-hero__facts num">
+    <span class="cat-hero__fact">
+      <span data-count data-queue={queues}>
+        {count}
+      </span>
+      {tp(tail)}
+    </span>
+    {m.inSale.min !== null && (
+      <span class="cat-hero__fact" data-price data-queue={queues}>
+        {fromMln(m.inSale.min)}
+      </span>
+    )}
+  </p>
+  <div class="cat-hero__legal">
+    <Disclaimer kind="zhk" zhk={m.zhk?.id} />
+    <Disclaimer kind="price" />
+  </div>
+</div>

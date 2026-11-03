@@ -1,2 +1,855 @@
-/* catalog (§7.2): выдача, LotCard, фильтры, избранное, сравнение, коммерция, паркинг — вход catalog.css.
-   TODO(catalog): стили зоны. */
+/* catalog (§7.2): выдача, LotCard, фильтры (вход catalog.css, ≤ 8 КБ br вместе с lot и plans, D76). Классы — префиксы
+   зоны (lot-card, cat, flt); классы core (chip, btn, field, sheet, status) задают вид в разметке, здесь — только свои.
+   Сетка выдачи — container query `cards`: < 33.5em — строки, 2 / 3 / 4 колонки — 600 / 1024 / 1280 вьюпорта (30 §30.5.1). */
+@layer components {
+  /* ── LotCard (30 §30.9.2): tile — по умолчанию; row и выдача < 33.5em — строкой; compact — B20 ── */
+  .lot-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    block-size: 100%;
+    padding: var(--space-4);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+  }
+  .lot-card > p {
+    margin: 0;
+  }
+  .lot-card__plan {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 8 / 7;
+    margin-block-end: var(--space-4);
+    padding: var(--space-3);
+    object-fit: contain;
+    border-radius: var(--r-control);
+    background: var(--chalk-50);
+  }
+  .lot-card__badges {
+    position: absolute;
+    inset: var(--space-6) auto auto var(--space-6);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    max-inline-size: calc(100% - 128px);
+    pointer-events: none;
+  }
+  .lot-card__h {
+    margin: 0 0 var(--space-2);
+    padding-inline-end: var(--space-1);
+    font: 500 1rem/1.375rem var(--font-sans);
+    text-wrap: pretty;
+  }
+  .lot-card__a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .lot-card__a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .lot-card__a:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .lot-card:has(.lot-card__a:focus-visible) {
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  .lot-card__ts {
+    display: none;
+  }
+  .lot-card__price {
+    font: 600 var(--fs-price) / var(--lh-price) var(--font-sans);
+    white-space: nowrap;
+  }
+  .lot-card__ppm,
+  .lot-card__keys {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-card__place {
+    margin-block-start: var(--space-2);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-card__view {
+    margin-block: var(--space-1);
+  }
+  .lot-card__place--row {
+    display: none;
+  }
+  .lot-card__keys:empty {
+    display: none;
+  }
+  .lot-card__calc {
+    position: relative;
+    z-index: var(--z-raised);
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: var(--control-tap-chip);
+    margin-block: var(--space-1) calc(-1 * var(--space-2));
+    color: var(--ink-900);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+  }
+  .lot-card__calc::after {
+    content: '→' / '';
+  }
+  .lot-card__act {
+    position: absolute;
+    z-index: var(--z-raised);
+    inset-block-start: var(--space-5);
+    display: grid;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: var(--chalk-0);
+    box-shadow: 0 0 0 1px var(--chalk-300);
+    color: var(--ink-900);
+    cursor: pointer;
+  }
+  .lot-card__act::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .lot-card__act svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  .lot-card__fav {
+    inset-inline-end: var(--space-5);
+  }
+  .lot-card__cmp {
+    inset-inline-end: calc(var(--space-5) + 48px);
+  }
+  .lot-card__act[aria-pressed='true'] {
+    background: var(--ink-900);
+    box-shadow: none;
+    color: var(--chalk-0);
+  }
+  .lot-card__fav[aria-pressed='true'] svg {
+    fill: currentColor;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lot-card:hover {
+      border-color: var(--stone-600);
+    }
+    .lot-card__act:hover {
+      box-shadow: 0 0 0 1px var(--ink-900);
+    }
+    /* «Рассчитать платёж» — по наведению; место зарезервировано (CLS 0), на touch видна всегда (30 §30.9.2) */
+    .lot-card__calc {
+      clip-path: inset(0 0 100% 0);
+    }
+    .lot-card:is(:hover, :focus-within) .lot-card__calc {
+      clip-path: none;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .lot-card__plan {
+      transition: scale var(--dur-4) var(--ease-emph);
+    }
+    .lot-card:is(:hover, :focus-within) .lot-card__plan {
+      scale: 1.02;
+    }
+    .lot-card__calc::after {
+      transition: translate var(--dur-2) var(--ease-out);
+    }
+    .lot-card__calc:hover::after {
+      translate: 4px 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lot-card__act.is-pop svg {
+      animation: lot-card-pop var(--dur-3) var(--ease-pop);
+    }
+  }
+
+  /* row: 112 × 98 план слева, только ♡, бейдж ≤ 1 — и плитка выдачи в узком контейнере */
+  .lot-card--row,
+  .lot-card--compact {
+    padding: var(--space-3);
+  }
+  .lot-card--row {
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: var(--space-3);
+  }
+  .lot-card--row > :not(.lot-card__plan, .lot-card__badges, .lot-card__act) {
+    grid-column: 2;
+  }
+  .lot-card--row .lot-card__plan {
+    grid-row: 1 / span 6;
+    inline-size: 112px;
+    block-size: 98px;
+    margin: 0;
+    padding: var(--space-2);
+  }
+  .lot-card--row .lot-card__h {
+    margin-block-end: var(--space-1);
+    padding-inline-end: 44px;
+    font: 600 1rem/1.25rem var(--font-sans);
+    text-wrap: balance;
+  }
+  .lot-card--row .lot-card__ts {
+    display: inline;
+  }
+  .lot-card--row .lot-card__price,
+  .lot-card--compact .lot-card__price {
+    font: 600 1.125rem/1.5rem var(--font-sans);
+  }
+  .lot-card--row :is(.lot-card__place, .lot-card__keys) {
+    margin: 0;
+    line-height: 1.125rem;
+  }
+  .lot-card--row .lot-card__fav {
+    inset: var(--space-1) var(--space-1) auto auto;
+    box-shadow: none;
+  }
+  .lot-card--row .lot-card__badges,
+  .lot-card--compact .lot-card__badges {
+    inset: var(--space-4) auto auto var(--space-4);
+  }
+  .lot-card--row .lot-card__badges > * + *,
+  .lot-card--compact .lot-card__badges > * + * {
+    display: none;
+  }
+  .lot-card--compact .lot-card__h {
+    margin-block-end: var(--space-1);
+  }
+  .lot-card--compact .lot-card__fav {
+    inset-block-start: var(--space-4);
+    inset-inline-end: var(--space-4);
+  }
+
+  /* ── Выдача (20 §20.8.4): container cards; SSR-карточки не анимируются, клиентские — fade (40 §40.7.1) ── */
+  .cat-list {
+    container: cards / inline-size;
+    padding-block-end: var(--space-10);
+  }
+  .cat-results {
+    display: grid;
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cat-results__li {
+    min-inline-size: 0;
+  }
+  @container cards (width < 33.5em) {
+    .cat-results .lot-card--tile {
+      grid-template-columns: 112px minmax(0, 1fr);
+      column-gap: var(--space-3);
+      padding: var(--space-3);
+    }
+    .cat-results .lot-card--tile > :not(.lot-card__plan, .lot-card__badges, .lot-card__act) {
+      grid-column: 2;
+    }
+    .cat-results .lot-card--tile .lot-card__plan {
+      grid-row: 1 / span 6;
+      inline-size: 112px;
+      block-size: 98px;
+      margin: 0;
+      padding: var(--space-2);
+    }
+    .cat-results .lot-card--tile .lot-card__h {
+      margin-block-end: var(--space-1);
+      padding-inline-end: 44px;
+      font: 600 1rem/1.25rem var(--font-sans);
+      text-wrap: balance;
+    }
+    .cat-results .lot-card--tile .lot-card__t,
+    .cat-results .lot-card--tile :is(.lot-card__ppm, .lot-card__calc, .lot-card__cmp) {
+      display: none;
+    }
+    .cat-results .lot-card--tile .lot-card__ts {
+      display: inline;
+    }
+    .cat-results .lot-card--tile .lot-card__place--tile {
+      display: none;
+    }
+    .cat-results .lot-card--tile .lot-card__place--row {
+      display: block;
+    }
+    .cat-results .lot-card--tile .lot-card__price {
+      font: 600 1.125rem/1.5rem var(--font-sans);
+    }
+    .cat-results .lot-card--tile :is(.lot-card__place, .lot-card__keys) {
+      margin: 0;
+      line-height: 1.125rem;
+    }
+    .cat-results .lot-card--tile .lot-card__fav {
+      inset: var(--space-1) var(--space-1) auto auto;
+      box-shadow: none;
+    }
+    .cat-results .lot-card--tile .lot-card__badges {
+      inset: var(--space-4) auto auto var(--space-4);
+    }
+    .cat-results .lot-card--tile .lot-card__badges > * + * {
+      display: none;
+    }
+  }
+  @container cards (width >= 33.5em) {
+    .cat-results {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container cards (width >= 59em) {
+    .cat-results {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @container cards (width >= 72em) {
+    .cat-results {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cat-results.is-live > * {
+      animation: cat-fade var(--dur-2) var(--ease-out) both;
+    }
+  }
+  /* Заход с ?фильтрами (T15q, 60 §60.8.3): место держит SSR, выдачу показывает движок; аварийно — через 2,5 с.
+     Скрыта вся обёртка выдачи (список, «Ещё», «Пусто»): ряд «Применённые» над ней появляется с рендером, и сдвиг
+     невидимого блока не идёт в CLS */
+  html.q .cat-list {
+    visibility: hidden;
+    animation: cat-q-show 0s calc(var(--dur-5) * 25 / 6) forwards;
+  }
+  .cat-results.is-wait .lot-card {
+    background: var(--chalk-100);
+  }
+
+  /* 9-я ячейка T15, T16 — квиз (30 §30.9.2): тёмная плитка бокса карточки */
+  .cat-quiz {
+    display: grid;
+    align-content: end;
+    justify-items: start;
+    gap: var(--space-3);
+    min-block-size: 100%;
+    padding: var(--space-6);
+    border-radius: var(--r-card);
+  }
+  .cat-quiz h3 {
+    margin: 0;
+    color: inherit;
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .cat-quiz p {
+    margin: 0 0 var(--space-2);
+    color: var(--night-muted);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+
+  /* «Пусто» (20 §20.8.4): кит core .empty + ослабления «Убрать «до 20 млн ₽» → 36» */
+  .cat-empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+    padding-block: var(--space-7);
+  }
+  .cat-empty[hidden],
+  .cat-more[hidden] {
+    display: none;
+  }
+  .cat-empty > svg {
+    inline-size: 40px;
+    block-size: 40px;
+    color: var(--stone-700);
+  }
+  .cat-empty__h {
+    margin: 0;
+  }
+  .cat-empty__hint {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+  .cat-empty__relax,
+  .cat-empty__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cat-more {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-3);
+    padding-block-start: var(--space-8);
+  }
+  .cat-more__n {
+    margin: 0;
+    color: var(--color-text-muted);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+
+  /* ── Полоса фильтров (20 §20.8.1, D91 п. 4): < 64em — 2–3 кнопки, ≥ 64em — + площадь, срок, вид, «Все» ── */
+  .flt-bar {
+    padding-block: var(--space-1) var(--space-2);
+  }
+  .flt-bar__row {
+    display: flex;
+    gap: var(--space-2);
+    margin: -8px;
+    padding: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .flt-bar__btn {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    min-block-size: var(--control-tap-chip);
+    padding-inline: var(--space-4) var(--space-3);
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-pill);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-1) var(--ease-out),
+      color var(--dur-1) var(--ease-out);
+  }
+  .flt-bar__btn svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .flt-bar__btn:is(.is-on, [aria-pressed='true']) {
+    border-color: var(--ink-900);
+    background: var(--ink-900);
+    color: var(--chalk-0);
+  }
+  .flt-bar__btn.is-on .flt-bar__n {
+    background: var(--pine-700);
+  }
+  /* счётчик — пузырь в углу: кнопка не меняет ширину, соседи не сдвигаются (CLS заход с ?, T15q) */
+  .flt-bar__n {
+    position: absolute;
+    inset: -4px -4px auto auto;
+    display: grid;
+    place-items: center;
+    min-inline-size: 20px;
+    block-size: 20px;
+    padding-inline: 5px;
+    border-radius: var(--r-pill);
+    background: var(--pine-700);
+    color: var(--chalk-0);
+    font: 600 0.75rem/1 var(--font-sans);
+    box-shadow: 0 0 0 2px var(--color-bg);
+  }
+  .flt-bar__n[hidden] {
+    display: none;
+  }
+  .flt-bar__btn--wide {
+    display: none;
+  }
+  /* < 64em «Все фильтры» — Primary бара («Фильтры»), в полосе — только группы */
+  .flt-bar__all {
+    display: none;
+    margin-inline-start: auto;
+  }
+  .flt-bar__all-t {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .flt-bar__btn:not(.is-on, [aria-pressed='true']):hover {
+      border-color: var(--ink-900);
+    }
+  }
+  @media (width >= 64em) {
+    .flt-bar {
+      padding-block: var(--space-2) var(--space-3);
+    }
+    .flt-bar__btn--wide {
+      display: inline-flex;
+    }
+    .flt-bar__all {
+      display: inline-flex;
+      padding-inline: var(--space-4);
+    }
+    .flt-bar__all-t {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      clip-path: none;
+    }
+  }
+
+  /* ── «Найдено {n}» + сортировка, «Применённые», ошибка JSON ── */
+  .flt-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-block: var(--space-3);
+  }
+  .flt-found {
+    margin: 0;
+    scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
+  }
+  .flt-found:focus {
+    outline: none;
+  }
+  .flt-found__n {
+    display: inline-block;
+    min-inline-size: 12ch;
+  }
+  .flt-sort__sel {
+    inline-size: auto;
+    min-block-size: var(--control-tap-chip);
+    padding-inline-end: 44px;
+    font-size: 0.875rem;
+  }
+  .flt-applied {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding-block-end: var(--space-4);
+  }
+  .flt-applied[hidden] {
+    display: none;
+  }
+  .flt-applied__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .flt-x svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @starting-style {
+      .flt-x {
+        opacity: 0;
+        scale: 0.96;
+      }
+    }
+    .flt-x {
+      transition:
+        opacity var(--dur-1) var(--ease-out),
+        scale var(--dur-1) var(--ease-out);
+    }
+  }
+  .flt-error {
+    margin-block-end: var(--space-4);
+  }
+  .flt-error[hidden] {
+    display: none;
+  }
+  html:not(.js) :is(.flt-bar, .flt-sort, .cat-more__btn, .flt--chess) {
+    display: none;
+  }
+  /* Фильтр шахматки T09 (ChessFilter): строка групп над таблицей */
+  .flt-chess {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-4) var(--space-6);
+  }
+  .flt-chess__n {
+    min-inline-size: 12ch;
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+
+  /* ── Шторка #filters (20 §20.8.2, 30 §30.7.3): < 37.5em снизу 92dvh, ≥ 37.5em — панель 440 справа ── */
+  .flt-sheet__body {
+    display: grid;
+    align-content: start;
+    gap: var(--space-6);
+    padding-block: var(--space-2) var(--space-6);
+  }
+  .flt-sheet__foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  /* «Показать 236 квартир» сжимается: иначе min-content подвала (nowrap) раздвигает шторку шире экрана на 360 */
+  .flt-show {
+    flex: 1;
+    min-inline-size: 0;
+    padding-inline: var(--space-4);
+    white-space: normal;
+  }
+  .flt-nojs {
+    display: none;
+  }
+  html:not(.js) .flt-nojs {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .flt-nojs :is(p, ul) {
+    margin: 0;
+  }
+  .flt-nojs ul {
+    display: grid;
+    gap: var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+  @media (width >= 37.5em) {
+    .flt-sheet {
+      inline-size: 440px;
+    }
+    /* панель на всю высоту: тело прокручивается, шапка и «Показать» на месте (у core .sheet__in — без предела) */
+    .flt-sheet > * {
+      max-block-size: 100dvh;
+    }
+  }
+  .flt-form {
+    display: grid;
+    gap: var(--space-7);
+  }
+  .flt-g {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .flt-g__lg {
+    padding: 0;
+    font: 600 1rem/1.5rem var(--font-sans);
+  }
+  .flt-g__lg:focus {
+    outline: none;
+    box-shadow: none;
+  }
+  .flt-g__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .flt-chip {
+    gap: var(--space-2);
+  }
+  /* галочка выбранного — CSS (30 §30.7.2), без узла иконки */
+  .flt-chip:has(:checked)::before {
+    content: '';
+    inline-size: 10px;
+    block-size: 5px;
+    margin-block-start: -3px;
+    border-block-end: 2px solid currentColor;
+    border-inline-start: 2px solid currentColor;
+    rotate: -45deg;
+  }
+  .flt-chip > span::before {
+    content: '·\00a0' / '';
+  }
+  .flt-range {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .flt-err[hidden] {
+    display: none;
+  }
+  .flt-switch {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: var(--control-tap);
+    font: 400 1rem/1.5rem var(--font-sans);
+    cursor: pointer;
+  }
+  .flt-switch input {
+    inline-size: 24px;
+    block-size: 24px;
+    margin: 0;
+    accent-color: var(--pine-700);
+  }
+  .flt-more > summary {
+    color: var(--ink-900);
+    font-size: 0.875rem;
+  }
+  .flt-more > summary svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+
+  /* ── Блоки 3–10 (20 §20.8.1) ── */
+  .cat-sec__h {
+    margin: 0 0 var(--space-6);
+  }
+  .cat-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cat-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cat-links__i {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-5);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .cat-links__i > svg {
+    grid-row: span 2;
+    color: var(--zhk-fg);
+  }
+  .cat-links__a {
+    color: var(--ink-900);
+    font: 600 1rem/1.5rem var(--font-sans);
+    text-decoration: none;
+  }
+  .cat-links__a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .cat-links__i p {
+    margin: 0;
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .cat-links__i:hover {
+      border-color: var(--stone-600);
+    }
+  }
+  .cat-plans,
+  .cat-zhk {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: var(--gutter);
+  }
+  /* Сравнение ЖК (T16): вид — .data-table кита core (30 §30.7.5); свой класс — гейт [contract] принимает
+     «data-table» за атрибут data-* (просьба qa) */
+  .cat-table {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+  .cat-table table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .cat-table :is(th, td) {
+    block-size: 64px;
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--chalk-300);
+    text-align: start;
+    white-space: nowrap;
+  }
+  .cat-table thead th {
+    block-size: 48px;
+    color: var(--stone-700);
+    font-weight: 500;
+  }
+  .cat-table tbody th {
+    font-weight: 500;
+  }
+  .cat-table__n {
+    text-align: end;
+  }
+  @media (width < 37.5em) {
+    .cat-table :is(th, td):first-child {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--color-bg);
+    }
+  }
+  .cat-sec__legal {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-start: var(--space-6);
+  }
+  .cat-text__in > p {
+    max-inline-size: var(--measure);
+    margin: 0 0 var(--space-4);
+  }
+  .cat-visit__in {
+    display: grid;
+    gap: var(--space-7);
+  }
+  .cat-visit__office > p {
+    margin: 0 0 var(--space-2);
+  }
+  .cat-visit__name {
+    font-weight: 600;
+  }
+  @media (width >= 64em) {
+    .cat-visit__in {
+      grid-template-columns: 5fr 7fr;
+    }
+  }
+
+  /* Малый остаток (20 §20.8.5): группы по спальням */
+  .cat-small {
+    container: cards / inline-size;
+    padding-block: var(--space-3) var(--space-10);
+  }
+  .cat-small__g + .cat-small__g {
+    margin-block-start: var(--space-9);
+  }
+  .cat-small__h {
+    margin: 0 0 var(--space-4);
+  }
+  .cat-small__n {
+    color: var(--color-text-muted);
+    font-weight: 400;
+  }
+}
+
+@keyframes cat-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cat-q-show {
+  to {
+    visibility: visible;
+  }
+}
+@keyframes lot-card-pop {
+  from {
+    scale: 0.6;
+  }
+}

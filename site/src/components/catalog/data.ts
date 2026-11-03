@@ -1,0 +1,41 @@
+// Клиентский каталог для движков <lot-filter> (D18, D91 п. 3): один fetch catalog.<hash>.json (L0 уже ставит preload
+// при html.q), таймаут 8 с; 404 после деплоя (вкладка старше сборки) — один location.replace, флаг в sessionStorage.
+import url from '~/.generated/catalog.json?url';
+import { decode, type Item } from '~/lib/catalog/view';
+import type { ClientCatalog } from '~/types/catalog';
+
+export interface Loaded {
+  c: ClientCatalog;
+  items: Item[];
+  promos: string[];
+}
+
+const RELOAD = 'catalog.reload';
+let pending: Promise<Loaded> | undefined;
+
+/** Каталог (мемо на страницу); ошибка — отклонённое обещание, повтор — load(true) */
+export function load(again = false): Promise<Loaded> {
+  if (pending && !again) return pending;
+  pending = fetch(url, { signal: AbortSignal.timeout(8000), credentials: 'same-origin' })
+    .then((r) => {
+      if (r.status === 404) {
+        try {
+          if (!sessionStorage.getItem(RELOAD)) {
+            sessionStorage.setItem(RELOAD, '1');
+            location.replace(location.href);
+          }
+        } catch {
+          // хранилище недоступно — без перезагрузки, покажем ошибку
+        }
+      }
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json() as Promise<ClientCatalog>;
+    })
+    .then((c) => ({ c, items: decode(c), promos: c.dict.pm.map((p) => p[0]) }));
+  pending.catch(() => (pending = undefined));
+  return pending;
+}
+
+/** Уступить главному потоку: выход шторки и ввод — раньше рендера (40 §40.7.1, INP) */
+export const yieldToMain = (): Promise<void> =>
+  (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler?.yield?.() ?? new Promise((r) => setTimeout(r, 0));

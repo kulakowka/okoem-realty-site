@@ -1,0 +1,105 @@
+---
+// Разметка карточки лота (30 §30.9.2) — общая для SSR (LotCard) и <template id="tpl-lot-{variant}"> (движок клонирует
+// и пишет слоты textContent). tile — плитка ≥ 37.5em; в выдаче < 37.5em та же плитка встаёт строкой (container query),
+// поэтому в ней оба заголовка (`title`, `titleShort`). Растяжка — ссылка заголовка; ♡ ⇄ и «Рассчитать платёж» — над ней.
+// DOM: row ≤ 20, tile ≤ 24, compact ≤ 16 (+ бейджи). Бейджей ≤ 2 (row, compact — 1); Dz — у контейнера выдачи.
+import Icon from '../ui/Icon.astro';
+import type { CardData, CardVariant } from './card';
+import type { HLevel } from '~/types/contracts';
+
+interface Props {
+  card: CardData;
+  variant: CardVariant;
+  showZhk?: boolean;
+  hLevel?: HLevel;
+  /** План — eager (первые карточки выдачи) */
+  eager?: boolean;
+  /** Пустая карточка шаблона: бейдж-прототип, без data-lot */
+  blank?: boolean;
+}
+const { card, variant, showZhk = false, hLevel = 3, eager = false, blank = false } = Astro.props;
+const H = `h${hLevel}` as const;
+const s = card.slots;
+const badges = blank ? [{ kind: 'neutral' as const, text: '' }] : card.badges.slice(0, variant === 'tile' ? 2 : 1);
+const place = variant === 'compact' ? 'placeRow' : showZhk ? (variant === 'tile' ? 'place' : 'placeRow') : 'placeShort';
+const lot = blank ? undefined : card.id;
+// плитка выдачи со всеми ЖК встаёт строкой < 33.5em: там место — «ЖК · эт.» (placeRow), в плитке — с корпусом
+const twoPlaces = variant === 'tile' && showZhk;
+---
+
+<article class:list={['lot-card', `lot-card--${variant}`, !blank && `zhk--${card.zhk}`]} data-lot={lot}>
+  <img
+    class="lot-card__plan"
+    src={s.plan || undefined}
+    width="240"
+    height="210"
+    alt=""
+    loading={eager ? 'eager' : 'lazy'}
+    decoding="async"
+    data-slot="plan"
+  />
+  {badges.length > 0 && (
+    <p class="lot-card__badges">
+      {badges.map((b) => (
+        <span class:list={['badge', b.kind !== 'neutral' && `badge--${b.kind}`]}>
+          {(b.kind === 'warn' || blank) && <Icon name="lock" />}
+          {b.text}
+        </span>
+      ))}
+    </p>
+  )}
+  <H class="lot-card__h">
+    <a class="lot-card__a" href={s.href} data-slot="href">
+      {variant !== 'row' && (
+        <span class="lot-card__t" data-slot="title">
+          {s.title}
+        </span>
+      )}
+      {variant !== 'compact' && (
+        <span class="lot-card__ts" data-slot="titleShort">
+          {s.titleShort}
+        </span>
+      )}
+    </a>
+  </H>
+  <p class="lot-card__price num" data-price data-queue={card.queue || undefined} data-slot="price">
+    {s.price}
+  </p>
+  {variant === 'tile' && (
+    <p class="lot-card__ppm num" data-slot="ppm">
+      {s.ppm}
+    </p>
+  )}
+  <p class:list={['lot-card__place', twoPlaces && 'lot-card__place--tile']} data-slot={place}>
+    {s[place]}
+  </p>
+  {twoPlaces && (
+    <p class="lot-card__place lot-card__place--row" data-slot="placeRow">
+      {s.placeRow}
+    </p>
+  )}
+  {variant !== 'compact' && (
+    <p class="hm hm--line num lot-card__view" data-slot="view">
+      <Icon name={card.viewIcon} />
+      {s.view}
+    </p>
+  )}
+  {variant !== 'compact' && (
+    <p class="lot-card__keys" data-slot="keys">
+      {s.keys}
+    </p>
+  )}
+  {variant === 'tile' && (
+    <a class="lot-card__calc" href={`${s.href}#raschet`} data-slot="calc">
+      Рассчитать платёж
+    </a>
+  )}
+  <button class="lot-card__act lot-card__fav" type="button" data-act="fav" data-lot={lot} aria-pressed="false" aria-label="В избранное">
+    <Icon name="heart" />
+  </button>
+  {variant === 'tile' && (
+    <button class="lot-card__act lot-card__cmp" type="button" data-act="cmp" data-lot={lot} aria-pressed="false" aria-label="Сравнить">
+      <Icon name="git-compare-arrows" />
+    </button>
+  )}
+</article>

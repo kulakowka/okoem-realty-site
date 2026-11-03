@@ -1,0 +1,43 @@
+/* Критический CSS выборщика (60 §60.7: T04, T05, T15, T16; инлайн, бюджет всего инлайна ≤ 9 КБ br): только HeroUi —
+   крошки → H1 → факты → Dz + Dp (LCP — h1 или Dz, D113). Выдача стоит после <link> catalog.css и рисуется уже с ним.
+   Порядок слоёв — первой строкой: импорт страницы встаёт в инлайн раньше reset.css каркаса, и без неё components
+   оказался бы слабее reset (60 §60.7). */
+@layer reset, tokens, base, layout, components, utilities;
+@layer components {
+  .cat-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding-block: var(--space-2) var(--space-5);
+  }
+  .cat-hero__h1 {
+    margin: 0;
+    max-inline-size: 30ch;
+  }
+  .cat-hero__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .cat-hero__fact + .cat-hero__fact::before {
+    content: '·';
+    margin-inline-end: var(--space-3);
+    color: var(--stone-600);
+  }
+  .cat-hero__legal {
+    display: grid;
+    gap: var(--space-2);
+  }
+  @media (width >= 64em) {
+    .cat-hero {
+      gap: var(--space-4);
+      padding-block: var(--space-3) var(--space-6);
+    }
+    .cat-hero__legal {
+      grid-template-columns: repeat(2, minmax(0, var(--measure)));
+      gap: var(--space-6);
+    }
+  }
+}

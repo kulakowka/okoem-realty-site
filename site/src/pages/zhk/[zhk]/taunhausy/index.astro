@@ -1,0 +1,19 @@
+---
+// T05t Таунхаусы ЖК /zhk/{zhk}/taunhausy/ (§4.1: ≥ 3 ТХ в продаже; MVP — 0 страниц, правило готово): пресет kind.
+import type { GetStaticPaths } from 'astro';
+import '~/styles/catalog/critical/listing.css';
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import CatalogPage from '~/components/catalog/CatalogPage.astro';
+import { catalogPage } from '~/components/catalog/page';
+import { published } from '~/lib/published';
+import type { ProjectId } from '~/types/catalog';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T05t')
+    .map((p) => ({ params: { zhk: p.path.split('/')[2] }, props: { id: p.ctx.zhk as ProjectId } }))) satisfies GetStaticPaths;
+
+const { id } = Astro.props;
+---
+
+<CatalogPage m={catalogPage('T05', { zhk: id, facet: 'taunhausy' })} css={catalogCss} />

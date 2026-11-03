@@ -1,0 +1,82 @@
+---
+// Фильтр шахматки T09 (D91 п. 7, 20 §20.11): <lot-filter mode="chess"> без выдачи — комнаты, цена, «Вид дальше 5 км»;
+// ставит lot в тулбар шахматки. Контракт для lot: ячейки свободных и брони — `td[data-lot="{lot.id}"]`; движок
+// (chess.ts) ставит им `c--match` / `c--miss` (вид — 30 §30.3.3, CSS lot), пишет «Подходит {n}» в <output> и шлёт
+// `lot-filter:change` {ids: Set<string>, n}. Без JS форма скрыта (D91 п. 1) — шахматка и ссылки работают.
+import { counts, options } from '~/lib/catalog/facets';
+import { state } from '~/lib/catalog/filter';
+import { CATALOG, PROMOS } from './page';
+import { decode } from '~/lib/catalog/view';
+import { VIEW_LABELS } from './labels';
+import { mln } from '~/lib/format';
+import type { ProjectId } from '~/types/catalog';
+
+interface Props {
+  zhk: ProjectId;
+  /** Номер корпуса; нет — весь ЖК */
+  korpus?: number;
+}
+const { zhk, korpus } = Astro.props;
+const scope = decode(CATALOG).filter((it) => it.zhk === zhk && (korpus === undefined || it.korpus === korpus));
+const o = options(scope, PROMOS, [zhk]);
+const k = counts(scope, state({ reserved: true }), PROMOS);
+const config = JSON.stringify({ z: zhk, k: korpus ?? null });
+---
+
+<lot-filter class="flt flt--chess" mode="chess" data-load="query" data-json={config}>
+  <form class="flt-chess" role="search" aria-label="Фильтр шахматки">
+    <fieldset class="flt-g">
+      <legend class="flt-g__lg">Комнаты</legend>
+      <div class="flt-g__chips">
+        {o.rooms.map((r) => (
+          <label class="chip flt-chip">
+            <input class="vh" type="checkbox" name="rooms[]" value={String(r)} />
+            {r === 0 ? 'Студия' : r === 4 ? '4+' : String(r)}
+            <span class="chip__n">{k.by.rooms.get(String(r)) ?? 0}</span>
+          </label>
+        ))}
+        {o.view.includes('far') && (
+          <label class="chip flt-chip">
+            <input class="vh" type="checkbox" name="view[]" value="far" />
+            {VIEW_LABELS.far}
+            <span class="chip__n">{k.by.view.get('far') ?? 0}</span>
+          </label>
+        )}
+      </div>
+    </fieldset>
+    <fieldset class="flt-g">
+      <legend class="flt-g__lg">Цена, млн ₽</legend>
+      <div class="flt-range">
+        <label class="field">
+          <span class="field__label">от</span>
+          <input
+            class="field__input num"
+            type="text"
+            name="price-min"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder={mln(o.price[0])}
+          />
+        </label>
+        <label class="field">
+          <span class="field__label">до</span>
+          <input
+            class="field__input num"
+            type="text"
+            name="price-max"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder={mln(o.price[1])}
+          />
+        </label>
+      </div>
+    </fieldset>
+    <output class="flt-chess__n num" aria-live="polite"></output>
+    <button class="btn btn--secondary btn--s" type="submit">
+      Показать
+    </button>
+    <button class="btn btn--tertiary btn--s" type="reset">
+      Сбросить
+    </button>
+  </form>
+</lot-filter>

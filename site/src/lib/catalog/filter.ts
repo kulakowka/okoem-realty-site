@@ -1,0 +1,231 @@
+// Фильтр и сортировка выдачи (20 §20.8.2, D21, D66, D91): чистые функции над Item (view.ts) — одни для SSR, клиента и
+// квиза (D70). В группе — ИЛИ, между группами — И. Забронированные — только с `status=reserved` и всегда в конце.
+import { FEATURE_BIT, FINISH_BIT, VIEW_BIT, type Item } from './view.ts';
+import type { Feature, FinishId, ProjectId, ViewId } from '../../types/catalog.ts';
+
+export const SORTS = ['price-asc', 'price-desc', 'area-asc', 'area-desc', 'ppm-asc', 'etazh-desc', 'ready-asc'] as const;
+export type Sort = (typeof SORTS)[number];
+export const SORT_LABELS: Readonly<Record<Sort, string>> = {
+  'price-asc': 'Сначала дешевле',
+  'price-desc': 'Сначала дороже',
+  'area-asc': 'Площадь ↑',
+  'area-desc': 'Площадь ↓',
+  'ppm-asc': 'Цена за м² ↑',
+  'etazh-desc': 'Сначала высокие этажи',
+  'ready-asc': 'Сначала готовые',
+};
+
+/** Вид: стороны паспорта + «дальше 5 км» (D66) */
+export type ViewKey = ViewId | 'far';
+/** Срок: «Сдан» или год ввода строящейся очереди */
+export type ReadyKey = 'built' | `${number}`;
+export interface Range {
+  min?: number;
+  max?: number;
+}
+
+export interface FilterState {
+  zhk: ProjectId[];
+  korpus: number[];
+  /** roomsLegal: 0 — студия, 4 — «4+» */
+  rooms: number[];
+  /** Только евроформат */
+  euro: boolean;
+  /** ₽ */
+  price: Range;
+  /** м² */
+  area: Range;
+  /** Этаж «от–до» */
+  floor: Range;
+  notFirst: boolean;
+  notLast: boolean;
+  ready: ReadyKey[];
+  finish: FinishId[];
+  view: ViewKey[];
+  feat: Feature[];
+  kind: 'flat' | 'townhouse';
+  /** Уровни (резерв query; пресет «Двухуровневые») */
+  levels: number[];
+  /** Показывать забронированные */
+  reserved: boolean;
+  promo: string | null;
+  sort: Sort;
+}
+
+export const EMPTY: Readonly<FilterState> = Object.freeze({
+  zhk: [],
+  korpus: [],
+  rooms: [],
+  euro: false,
+  price: {},
+  area: {},
+  floor: {},
+  notFirst: false,
+  notLast: false,
+  ready: [],
+  finish: [],
+  view: [],
+  feat: [],
+  kind: 'flat',
+  levels: [],
+  reserved: false,
+  promo: null,
+  sort: 'price-asc',
+});
+
+export const state = (s: Partial<FilterState> = {}): FilterState => ({ ...structuredClone(EMPTY), ...s });
+
+/** Группа фильтра — единица «ИЛИ внутри»: для фасетов и чипов «Применённые» */
+export const GROUPS = [
+  'zhk',
+  'korpus',
+  'rooms',
+  'euro',
+  'price',
+  'area',
+  'floor',
+  'ready',
+  'finish',
+  'view',
+  'feat',
+  'kind',
+  'levels',
+  'reserved',
+  'promo',
+] as const;
+export type Group = (typeof GROUPS)[number];
+
+/** Маски и множества состояния — один раз на проход */
+export interface Compiled {
+  s: FilterState;
+  zhk: ReadonlySet<ProjectId>;
+  korpus: ReadonlySet<number>;
+  rooms: ReadonlySet<number>;
+  ready: ReadonlySet<string>;
+  levels: ReadonlySet<number>;
+  finish: number;
+  view: number;
+  far: boolean;
+  feat: number;
+  /** Бит акции в dict.pm; −1 — акции нет в выдаче */
+  promo: number;
+}
+
+const mask = (bits: readonly number[]) => bits.reduce((m, b) => m | (1 << b), 0);
+
+/** Подготовка состояния; `promos` — dict.pm[*][0] (id акций в порядке битов) */
+export function compile(s: FilterState, promos: readonly string[]): Compiled {
+  return {
+    s,
+    zhk: new Set(s.zhk),
+    korpus: new Set(s.korpus),
+    rooms: new Set(s.rooms),
+    ready: new Set(s.ready),
+    levels: new Set(s.levels),
+    finish: mask(s.finish.map((f) => FINISH_BIT[f])),
+    view: mask(s.view.filter((v): v is ViewId => v !== 'far').map((v) => VIEW_BIT[v])),
+    far: s.view.includes('far'),
+    feat: mask(s.feat.map((f) => FEATURE_BIT[f])),
+    promo: s.promo === null ? -1 : promos.indexOf(s.promo),
+  };
+}
+
+const inRange = (x: number, r: Range) => (r.min === undefined || x >= r.min) && (r.max === undefined || x <= r.max);
+/** «4+»: roomsLegal ≥ 4 */
+const roomsKey = (it: Item) => Math.min(it.rooms, 4);
+const readyKey = (it: Item) => (it.built ? 'built' : it.ready.slice(0, 4));
+
+/** Проверка одной группы (пустая группа пропускает всё) */
+export function pass(it: Item, c: Compiled, g: Group): boolean {
+  const s = c.s;
+  switch (g) {
+    case 'zhk':
+      return !c.zhk.size || c.zhk.has(it.zhk);
+    case 'korpus':
+      return !c.korpus.size || c.korpus.has(it.korpus);
+    case 'rooms':
+      return !c.rooms.size || c.rooms.has(roomsKey(it));
+    case 'euro':
+      return !s.euro || it.euro;
+    case 'price':
+      return inRange(it.price, s.price);
+    case 'area':
+      return inRange(it.area, s.area);
+    case 'floor':
+      return inRange(it.floor, s.floor) && (!s.notFirst || it.floor > 1) && (!s.notLast || it.top < it.floors);
+    case 'ready':
+      return !c.ready.size || c.ready.has(readyKey(it));
+    case 'finish':
+      // чистовая — своя или опцией ЖК (бейдж «Отделка — опция», 20 §20.8.2)
+      return !c.finish || ((1 << it.fin) & c.finish) !== 0 || (it.fo & c.finish) !== 0;
+    case 'view':
+      return (!c.view && !c.far) || (it.vw & c.view) !== 0 || (c.far && it.hz > 50);
+    case 'feat':
+      return !c.feat || (it.ft & c.feat) !== 0;
+    case 'kind':
+      return it.kind === s.kind;
+    case 'levels':
+      return !c.levels.size || c.levels.has(it.levels);
+    case 'reserved':
+      return s.reserved || !it.reserved;
+    case 'promo':
+      return s.promo === null || (c.promo >= 0 && (it.pm & (1 << c.promo)) !== 0);
+  }
+}
+
+/** Лот проходит все группы, кроме `skip` (фасет группы считается без неё самой) */
+export function test(it: Item, c: Compiled, skip?: Group): boolean {
+  for (const g of GROUPS) if (g !== skip && !pass(it, c, g)) return false;
+  return true;
+}
+
+const KEY: Readonly<Record<Sort, (it: Item) => number | string>> = {
+  'price-asc': (it) => it.price,
+  'price-desc': (it) => -it.price,
+  'area-asc': (it) => it.area,
+  'area-desc': (it) => -it.area,
+  'ppm-asc': (it) => it.ppm,
+  'etazh-desc': (it) => -it.floor,
+  'ready-asc': (it) => (it.built ? '0' : it.ready),
+};
+
+/** Порядок выдачи: свободные раньше брони, затем ключ сортировки, затем seq — детерминированно и одинаково с SSR */
+export function compare(sort: Sort): (a: Item, b: Item) => number {
+  const key = KEY[sort];
+  return (a, b) => {
+    if (a.reserved !== b.reserved) return a.reserved ? 1 : -1;
+    const x = key(a);
+    const y = key(b);
+    return x < y ? -1 : x > y ? 1 : a.i - b.i;
+  };
+}
+
+/** Выдача: подходящие лоты в порядке сортировки */
+export function select(items: readonly Item[], s: FilterState, promos: readonly string[]): Item[] {
+  const c = compile(s, promos);
+  return items.filter((it) => test(it, c)).sort(compare(s.sort));
+}
+
+/**
+ * Порядок выдачи страницы: с кругом (T15 без фильтров, D91 п. 4) — сначала roundRobin, затем остальные в порядке
+ * сортировки; без круга — как есть. `found` — уже отсортированная выдача (select)
+ */
+export function ordered(found: readonly Item[], round: readonly ProjectId[] | null, per: number): Item[] {
+  if (!round) return [...found];
+  const head = roundRobin(found, round, per);
+  const seen = new Set(head);
+  return [...head, ...found.filter((it) => !seen.has(it))];
+}
+
+/** T15 без query (D91 п. 4): по `per` самых дешёвых свободных из каждого ЖК по кругу `order` */
+export function roundRobin(items: readonly Item[], order: readonly ProjectId[], per: number): Item[] {
+  const by = order.map((z) =>
+    items
+      .filter((it) => it.zhk === z)
+      .sort(compare('price-asc'))
+      .slice(0, per),
+  );
+  const out: Item[] = [];
+  for (let k = 0; k < per; k++) for (const list of by) if (list[k]) out.push(list[k] as Item);
+  return out;
+}
