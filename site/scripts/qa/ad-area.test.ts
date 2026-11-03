@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { groupOf, judgeAd, pagesWithAd, PHRASES } from './ad-area.mjs';
+import { adTargets, G1, groupOf, judgeAd, pagesWithAd, PHRASES } from './ad-area.mjs';
+import { loadTemplates } from './templates.mjs';
 import { page } from './fixture-dist.ts';
 
 const run = promisify(execFile);
@@ -59,7 +60,7 @@ describe('ad-area: CLI --dist на нарочно сломанной секци�
       }
       writeFileSync(join(dir, '404.html'), page('<h1>404</h1>'));
       expect(pagesWithAd(dir)).toEqual(['/kak-kupit/ipoteka/']);
-      const r = await run(process.execPath, ['scripts/qa/ad-area.mjs', '--dist', dir]).catch((e) => e);
+      const r = await run(process.execPath, ['scripts/qa/ad-area.mjs', '--dist', dir, '--all']).catch((e) => e);
       expect(r.code).toBe(1);
       expect(r.stdout).toMatch(
         /✗ \[ad-area\] mortgage \.ad-warn 1 «Изучите все условия кредита[^»]*»: [0-4]\.\d % площади секции < 5 % · 360 \/kak-kupit\/ipoteka\//,
@@ -68,4 +69,31 @@ describe('ad-area: CLI --dist на нарочно сломанной секци�
       rmSync(dir, { recursive: true, force: true });
     }
   }, 120_000);
+});
+
+describe('ad-area: цели по умолчанию — эталоны с расчётом и Г1 (ревью qa r1 P1-20)', () => {
+  it('T07, T08, T08t, T18 из templates.json + Г1; Г1 pending, пока pending T23a', () => {
+    const t = adTargets(loadTemplates());
+    expect([...new Set(t.map((x) => x.t))]).toEqual(['T07', 'T08', 'T08t', 'T18', 'T23a']);
+    expect(t.at(-1)).toMatchObject({ key: 'Г1', url: G1, pending: true });
+    expect(adTargets(loadTemplates().map((e) => ({ ...e, pending: false }))).at(-1)?.pending).toBe(false);
+  });
+  it('сданный эталон без страницы и без section[data-ad] — ошибки; pending без страницы — пропуск', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-ad-'));
+    try {
+      writeFileSync(join(dir, 'index.html'), page('<main><h1>Главная</h1></main>'));
+      mkdirSync(join(dir, 'kak-kupit', 'semeynaya-ipoteka'), { recursive: true });
+      writeFileSync(join(dir, 'kak-kupit', 'semeynaya-ipoteka', 'index.html'), page('<main><h1>Семейная</h1></main>'));
+      const r = await run(process.execPath, ['scripts/qa/ad-area.mjs', '--dist', dir], {
+        env: { ...process.env, QA_DELIVERED: 'T18' },
+      }).catch((e) => e);
+      expect(r.code).toBe(1);
+      expect(r.stdout).toMatch(/✗ \[ad-area\] T18:rassrochka \/kak-kupit\/rassrochka\/: сдан, нет в dist/);
+      expect(r.stdout).toMatch(/✗ \[ad-area\] T18:semeynaya-ipoteka \/kak-kupit\/semeynaya-ipoteka\/: нет section\[data-ad\] · 360/);
+      const p = await run(process.execPath, ['scripts/qa/ad-area.mjs', '--dist', dir], { env: { ...process.env, QA_DELIVERED: '' } });
+      expect(p.stdout).toMatch(/\(pending, диагностика\)/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 180_000);
 });

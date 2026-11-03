@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 // Правило 5 % для полос-предупреждений ипотеки (70 §70.4.6, D85 п. 3, 30 §30.18). usage:
-//   node scripts/qa/ad-area.mjs (--dist <dir> | <base>) [T18 /url …] [--write] [--json file]
-//   · страницы — эталоны/URL или (по умолчанию) все HTML сборки с section[data-ad="mortgage|installment"];
+//   node scripts/qa/ad-area.mjs (--dist <dir> | <base>) [T18 /url … | --all] [--write] [--json file]
+//   · страницы — эталоны/URL; по умолчанию — эталоны с расчётом (T07, T08, T08t, T18 из templates.json) и Г1 (§6.5,
+//     70 §70.4.8): сданный (QA_DELIVERED) без страницы или без section[data-ad] — ошибка, pending — пропуск;
+//     --all — все HTML сборки с section[data-ad] (вне CI: 717 лотов × 5 ширин × 3 состояния — часы);
 //   · ширины 360, 390, 768, 1280, 1440; состояния — SSR и худшие по hash калькулятора (комбо, комбо + ошибка взноса);
 //   · проверка (CI): каждая .ad-warn — во всю ширину секции, площадь ≥ 5 % секции, padding-block ≤ 12, текст ≥ 70 % высоты
 //     полосы, без min-block-size; секция ≤ 1 400 px на 360 и ≤ 900 на 1440; у mortgage — обе фразы 70; ad.warnFs ∈ {18, 20, 24};
 //   · --write (вне CI): наименьший кегль {18, 20, 24} по группам s · m · l (< 37.5em · 37.5–64em · ≥ 64em), при котором
 //     обе полосы ≥ 5 % во всех состояниях → src/data/tokens.json (ad.warnFs) и npm run tokens; коммит — через core.
-// --dist поднимает h2.mjs на свободном порту. Нет страниц с [data-ad] — пропуск (код 0). Код 1 — есть ошибки.
+// --dist поднимает h2.mjs на свободном порту. Нечего мерить (всё pending) — пропуск (код 0). Код 1 — есть ошибки.
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { args, context, launch, line, targets, writeReport } from './cli.mjs';
 import { serveDist } from './serve.mjs';
+import { delivered, distFile, loadTemplates } from './templates.mjs';
 
 const SITE = fileURLToPath(new URL('../..', import.meta.url));
 const TOKENS = join(SITE, 'src/data/tokens.json');
@@ -94,6 +97,20 @@ export function judgeAd(s, w) {
   return errors;
 }
 
+/** Шаблоны с `<Raschet>`/блоком расчёта (70 §70.4.3, §70.4.8) и Г1 — гайд «Семейная ипотека» (D67) */
+export const AD_T = ['T07', 'T08', 'T08t', 'T18'];
+export const G1 = '/zhurnal/semeynaya-ipoteka-s-1-oktyabrya-2026/';
+
+/**
+ * Цели правила 5 % по умолчанию: эталоны AD_T и Г1 (pending — пока не сдан T23a у content)
+ * @param {ReturnType<typeof loadTemplates>} entries — с учётом сдачи (delivered)
+ */
+export function adTargets(entries) {
+  const list = entries.filter((e) => AD_T.includes(e.t));
+  const g1 = entries.filter((e) => e.t === 'T23a');
+  return [...list, { key: 'Г1', url: G1, t: 'T23a', pending: !g1.length || g1.some((e) => e.pending) }];
+}
+
 /** Страницы сборки с section[data-ad] */
 export function pagesWithAd(/** @type {string} */ dist) {
   return readdirSync(dist, { withFileTypes: true, recursive: true })
@@ -124,14 +141,25 @@ if (import.meta.main) {
     process.exit(2);
   }
   const rest = a.rest;
-  // targets([]) — все эталоны; здесь пустой список страниц с [data-ad] — пустой обход
-  const found = distArg && !rest.length ? pagesWithAd(resolve(SITE, distArg)) : [];
-  const items = rest.length ? targets(rest) : found.length ? targets(found) : [];
+  const all = a.flag('--all');
+  const warnings = [];
+  /** @type {import('./cli.mjs').Target[]} */
+  let items = [];
+  if (rest.length) items = targets(rest);
+  else if (all && distArg) items = targets(pagesWithAd(resolve(SITE, distArg)));
+  else if (distArg) {
+    // эталоны с расчётом: нет страницы — pending пропуск, сданный — ошибка (ревью qa r1 P1-20)
+    for (const it of adTargets(delivered(loadTemplates()))) {
+      const has = existsSync(distFile(resolve(SITE, distArg), it.url));
+      if (has) items.push(it);
+      else if (!it.pending) errors.push(`[ad-area] ${it.key} ${it.url}: сдан, нет в dist`);
+    }
+  }
   if (!items.length) {
-    line('ok', 'ad-area: страниц с section[data-ad] нет — пропуск');
+    line('ok', 'ad-area: эталонов с расчётом в сборке нет (pending) — пропуск');
     await server?.stop();
     for (const e of errors) line('fail', e);
-    writeReport(json, { errors, warnings: [], skip: 'нет страниц с [data-ad]' });
+    writeReport(json, { errors, warnings, skip: 'нет эталонов с расчётом в сборке' });
     process.exit(errors.length ? 1 : 0);
   }
   const sizes = write ? SIZES : [null];
@@ -157,10 +185,14 @@ if (import.meta.main) {
                 .focus({ timeout: 2_000 })
                 .catch(() => {});
             await page.waitForTimeout(st ? 800 : 200);
-            for (const s of await page.evaluate(probeAd)) {
+            const secs = await page.evaluate(probeAd);
+            // у эталона с расчётом нет секции — регресс, а не «страниц нет» (сданный — ошибка)
+            if (!secs.length && !fs && !st)
+              (it.pending ? warnings : errors).push(`[ad-area] ${it.key} ${it.url}: нет section[data-ad] · ${w}`);
+            for (const s of secs) {
               const e = judgeAd(s, w).map((x) => `${x} · ${w} ${it.key}${st}${fs ? ` · ${fs}px` : ''}`);
               if (fs) fits[g][fs] = (fits[g][fs] ?? true) && !e.some((x) => x.includes('площади секции'));
-              else errors.push(...e);
+              else (it.pending ? warnings : errors).push(...e);
             }
             await page.close();
           }
@@ -179,7 +211,8 @@ if (import.meta.main) {
     line('ok', `ad-area --write: ad.warnFs = ${JSON.stringify(pick)} → tokens.json, tokens.css (коммит — просьбой к core)`);
   }
   for (const e of errors) line('fail', e);
+  for (const w of warnings) line('warn', `${w} (pending, диагностика)`);
   if (!errors.length) line('ok', `ad-area: страниц ${items.length} × ${WIDTHS.length} ширин × ${STATES.length} состояния — полосы ≥ 5 %`);
-  writeReport(json, { errors, warnings: [] });
+  writeReport(json, { errors, warnings });
   process.exit(errors.length ? 1 : 0);
 }

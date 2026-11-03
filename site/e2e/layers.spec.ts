@@ -2,7 +2,7 @@
 // прячет бар; на T04, T08, T09 бар виден с первой отрисовки. Слои ищем по геометрии, а не по классам зон.
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { isOpen, need, only, presentTemplates, run, visit, type Template } from './helpers.ts';
+import { isOpen, need, only, presentTemplates, run, settle, visit, type Template } from './helpers.ts';
 
 test.beforeEach(({}, info) => only(info, 'chromium-360', 'chromium-412', 'webkit-iphone'));
 
@@ -61,6 +61,7 @@ for (const key of ['T04:tz', 'T08:free', 'T09'])
 test('T09: превью ячейки — в слоте бара, бар скрыт', async ({ page }) => {
   await visit(page, 'T09');
   await run(page, 'chess-cell');
+  await settle(page); // въезд превью (opacity) и уход бара доиграны
   const l = await bottomLayers(page);
   expect(l, 'один слой — превью').toHaveLength(1);
   expect(l[0]).toMatch(/#cell-preview/);

@@ -10,7 +10,13 @@
 //   [css-rule]   внешний @import, backdrop-filter, #id в селекторе;
 //   [css-import] CSS импортируют только pages/ и layouts/ (каркас и critical/); ?url — только site.css, catalog.css, buy.css;
 //   [css-owner]  класс в CSS зоны — с её префиксом (zones.json css, самый длинный префикс);
-//   [no-sink]    innerHTML, outerHTML, insertAdjacentHTML, document.write, eval, new Function, on…= (кроме тестов).
+//   [no-sink]    innerHTML/outerHTML (и `el["innerHTML"]`), insertAdjacentHTML, setHTMLUnsafe, parseHTMLUnsafe,
+//                createContextualFragment, document.write, eval, Function / new Function, setTimeout и setInterval строкой,
+//                on…= (атрибут и `{...{onclick}}`; кроме тестов).
+// Разбор — AST @astrojs/compiler-rs (компилятор Astro: шаблон JSX + ESTree фронтматтера, <script> и выражений; .ts/.mjs —
+// как фронтматтер): `style=`/`on…=` после `>` в выражении атрибута, `<STYLE>`, spread и строки-ключи не проходят мимо
+// (ревью qa r1 P2-27). Не разобралось — запасной разбор регэкспами.
+import { parse } from '@astrojs/compiler-rs';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -106,8 +112,128 @@ function checkDecl(text, line, stack, errors, tokens) {
 
 const hexIn = (s) => /(?<![\w&#])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])|\b(?:rgba?|hsla?)\(/.test(s);
 
-/** Шаблон .astro: [no-style], [no-hex], [media] у атрибутов, [no-sink] у on…= */
+/** Обход AST (ESTree + JSX): fn для каждого узла с type */
+function walkAst(node, fn) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const n of node) walkAst(n, fn);
+    return;
+  }
+  if (typeof node.type === 'string') fn(node);
+  for (const [k, v] of Object.entries(node)) if (k !== 'type' && v && typeof v === 'object') walkAst(v, fn);
+}
+const jsxName = (n) =>
+  n?.type === 'JSXIdentifier'
+    ? n.name
+    : n?.type === 'JSXNamespacedName'
+      ? `${n.namespace.name}:${n.name.name}`
+      : n?.type === 'JSXMemberExpression'
+        ? `${jsxName(n.object)}.${n.property.name}`
+        : '';
+/** Имя свойства: `a.b` → b, `a["b"]` и a[`b`] → b; вычисляемое — null */
+const memberName = (m) => {
+  if (!m.computed) return m.property?.name ?? null;
+  if (m.property?.type === 'Literal') return String(m.property.value);
+  if (m.property?.type === 'TemplateLiteral' && !m.property.expressions.length) return m.property.quasis[0]?.value?.cooked ?? null;
+  return null;
+};
+const keyName = (p) =>
+  p.type !== 'Property'
+    ? null
+    : p.key?.type === 'Identifier' && !p.computed
+      ? p.key.name
+      : p.key?.type === 'Literal'
+        ? String(p.key.value)
+        : null;
+const SINK_SET = new Set(['innerHTML', 'outerHTML']);
+const SINK_CALL = new Set(['insertAdjacentHTML', 'setHTMLUnsafe', 'parseHTMLUnsafe', 'createContextualFragment']);
+const TIMER = new Set(['setTimeout', 'setInterval']);
+const isString = (n) => (n?.type === 'Literal' && typeof n.value === 'string') || n?.type === 'TemplateLiteral';
+/** Атрибут-обработчик: у элементов HTML — on* любым регистром (`onClick` Astro отдаёт как onclick), у компонентов — on[a-z]+ */
+const isHandler = (name, native) => (native ? /^on[a-z]+$/i : /^on[a-z]+$/).test(name);
+
+/**
+ * [no-sink] по AST (ESTree): присваивание innerHTML/outerHTML, вызовы HTML-парсеров, eval, Function, таймер строкой
+ * @param {any} ast
+ * @param {string} src — текст, к которому относятся offsets (UTF-16)
+ * @param {number} shift — сдвиг offsets (обёртка фронтматтера)
+ */
+function sinksAst(ast, src, shift = 0) {
+  const errors = [];
+  const at = (n, what) => errors.push({ i: n.start - shift, e: `[no-sink] ${lineOf(src, n.start - shift)}: ${what}` });
+  walkAst(ast, (n) => {
+    if (n.type === 'AssignmentExpression' && n.left?.type === 'MemberExpression' && SINK_SET.has(memberName(n.left)))
+      at(n, `.${memberName(n.left)} ${n.operator}`);
+    else if (n.type === 'CallExpression' || n.type === 'NewExpression') {
+      const c = n.callee;
+      const name = c?.type === 'MemberExpression' ? memberName(c) : c?.type === 'Identifier' ? c.name : null;
+      if (!name) return;
+      if (n.type === 'NewExpression') {
+        if (name === 'Function') at(n, 'new Function(');
+      } else if (c.type === 'MemberExpression' && SINK_CALL.has(name)) at(n, `.${name}(`);
+      else if (c.type === 'MemberExpression' && /^writeln?$/.test(name) && c.object?.type === 'Identifier' && c.object.name === 'document')
+        at(n, `document.${name}(`);
+      else if (c.type === 'Identifier' && (name === 'eval' || name === 'Function')) at(n, `${name}(`);
+      else if (TIMER.has(name) && isString(n.arguments?.[0])) at(n, `${name}(строка)`);
+    }
+  });
+  return errors.sort((a, b) => a.i - b.i).map((x) => x.e);
+}
+
+/** Код .ts/.mjs/.js — как фронтматтер (oxc разбирает TS); строка `---` в коде ломает обёртку — тогда регэкспы */
+function parseCode(code) {
+  if (/^---\s*$/m.test(code)) return null;
+  try {
+    const r = parse(`---\n${code}\n---\n`, { position: true });
+    if (r.diagnostics?.some((d) => /error/i.test(String(d.severity ?? '')))) return null;
+    return r.ast.frontmatter?.program ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Шаблон .astro: [no-style], [no-hex], [media] у атрибутов, [no-sink] у on…= и в <script> и выражениях — по AST */
 export function lintAstroTemplate(template) {
+  let ast = null;
+  try {
+    const r = parse(template, { position: true });
+    if (!r.diagnostics?.some((d) => /error/i.test(String(d.severity ?? '')))) ast = r.ast;
+  } catch {
+    ast = null;
+  }
+  if (!ast) return [...lintAstroTemplateRe(template), ...lintSinks(template)];
+  const found = [];
+  const at = (n, e) => found.push({ i: n.start, e: e.replace(/^(\[[\w-]+\]) /, `$1 ${lineOf(template, n.start)}: `) });
+  walkAst(ast.body, (n) => {
+    if (n.type === 'JSXOpeningElement') {
+      const tag = jsxName(n.name);
+      const native = /^[a-z]/.test(tag);
+      if (tag.toLowerCase() === 'style') at(n, '[no-style] <style>');
+      for (const a of n.attributes ?? []) {
+        if (a.type === 'JSXSpreadAttribute') {
+          for (const p of a.argument?.type === 'ObjectExpression' ? a.argument.properties : []) {
+            const k = keyName(p) ?? '';
+            if (k.toLowerCase() === 'style') at(a, '[no-style] {...{style}}');
+            else if (isHandler(k, native)) at(a, `[no-sink] {...{${k}}}`);
+          }
+          continue;
+        }
+        const name = jsxName(a.name);
+        if (name.toLowerCase() === 'style') at(a, '[no-style] style=');
+        else if (isHandler(name, native)) at(a, `[no-sink] ${name}=`);
+        else if (name === 'media' && a.value?.type === 'Literal' && !mediaAllowed(String(a.value.value)))
+          at(a, `[media] media="${a.value.value}"`);
+      }
+    }
+  });
+  const errors = found.sort((a, b) => a.i - b.i).map((x) => x.e);
+  errors.push(...sinksAst(ast.body, template));
+  for (const [i, l] of template.split('\n').entries()) if (hexIn(l)) errors.push(`[no-hex] ${i + 1}: ${l.trim().slice(0, 80)}`);
+  return errors;
+}
+
+/** Запасной разбор шаблона регэкспами (AST не построился) */
+function lintAstroTemplateRe(template) {
   const errors = [];
   for (const m of template.matchAll(/<style\b/g)) errors.push(`[no-style] ${lineOf(template, m.index)}: <style>`);
   for (const m of template.matchAll(/<[a-zA-Z][^>]*?\sstyle\s*=/g)) errors.push(`[no-style] ${lineOf(template, m.index)}: style=`);
@@ -119,11 +245,13 @@ export function lintAstroTemplate(template) {
   return errors;
 }
 
-/** [no-sink] в коде (ts, js, mjs, frontmatter и скрипты .astro) */
+/** [no-sink] в коде (ts, js, mjs, frontmatter): AST, не разобралось — регэкспы */
 export function lintSinks(code) {
+  const ast = parseCode(code);
+  if (ast) return sinksAst(ast, code, 4);
   const errors = [];
   const re =
-    /\.(?:innerHTML|outerHTML)\s*[+]?=|\.insertAdjacentHTML\s*\(|\bdocument\.write(?:ln)?\s*\(|(?<![\w.])eval\s*\(|\bnew\s+Function\s*\(/g;
+    /\.(?:innerHTML|outerHTML)\s*[+]?=|\[\s*["'`](?:innerHTML|outerHTML)["'`]\s*\]\s*[+]?=|\.(?:insertAdjacentHTML|setHTMLUnsafe|parseHTMLUnsafe|createContextualFragment)\s*\(|\bdocument\.write(?:ln)?\s*\(|(?<![\w.])eval\s*\(|\bnew\s+Function\s*\(|\bset(?:Timeout|Interval)\s*\(\s*["'`]/g;
   for (const m of code.matchAll(re)) errors.push(`[no-sink] ${lineOf(code, m.index)}: ${m[0].trim()}`);
   return errors;
 }
@@ -177,7 +305,11 @@ export function lintAll() {
         file,
         lintAstroTemplate(template).map((e) => e.replace(/ (\d+):/, (_, n) => ` ${Number(n) + shift}:`)),
       );
-      add(file, [...lintSinks(front), ...lintSinks(template).map((e) => e.replace(/ (\d+):/, (_, n) => ` ${Number(n) + shift}:`))]);
+      // фронтматтер — кодом; <script> и выражения шаблона — в lintAstroTemplate (AST)
+      add(
+        file,
+        lintSinks(front.replace(/^---\n|\n---\n?$/g, '')).map((e) => e.replace(/ (\d+):/, (_, n) => ` ${Number(n) + 1}:`)),
+      );
       if (!file.startsWith('src/dev/')) add(file, lintCssImports(file, front)); // витрины зон — только astro dev
     } else if (/\.(?:ts|mjs|js)$/.test(file)) {
       add(file, [...lintSinks(src), ...lintCssImports(file, src)]);

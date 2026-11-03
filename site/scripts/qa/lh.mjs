@@ -7,7 +7,9 @@
 //   · --runs N: медиана по Performance, при равенстве — по LCP (п. 4);
 //   · порог (п. 5–7): категории ≥ 0,995 (404 — без SEO), CLS ≤ 0,01, критические байты mobile ≤ 130 / desktop ≤ 300 КБ,
 //     LCP-узел = templates.json.lcp, пустые errors-in-console и inspector-issues;
-//   · вывод (п. 11): <outdir>/<form>/<key>.json (медианный прогон) + строка в <outdir>/summary.jsonl. Провал — код 1.
+//   · вывод (п. 11): <outdir>/<form>/<key>.json (медианный прогон) + строка в <outdir>/summary.jsonl. Провал — код 1;
+//     сбой Lighthouse на эталоне (PROTOCOL_TIMEOUT, падение Chrome) — строка с ошибкой «[lh] сбой …», серия идёт дальше
+//     (Chrome перезапускается), код 3: verify сверяет строки с набором «эталон × форма» (ревью qa r1 P0-3).
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -47,30 +49,59 @@ const items = (rest.length ? rest : ['/']).flatMap((a) => {
 // один Chrome за раз (п. 3) — qa/lock.mjs
 await acquireLock();
 mkdirSync(out, { recursive: true });
-const chrome = await chromeLauncher.launch({ chromeFlags: ['--headless=new', '--no-sandbox', '--ignore-certificate-errors'] });
+const FLAGS = ['--headless=new', '--no-sandbox', '--ignore-certificate-errors'];
+let chrome = await chromeLauncher.launch({ chromeFlags: FLAGS });
 let failed = 0;
+let crashed = 0;
+/** Строка summary.jsonl без отчёта: сбой Lighthouse — ошибка эталона, а не пропуск */
+const crashRow = (
+  /** @type {{ key: string, url: string, pending?: boolean }} */ it,
+  /** @type {string} */ form,
+  /** @type {string} */ why,
+) => ({
+  key: it.key,
+  url: it.url,
+  form,
+  pending: !!it.pending,
+  scores: {},
+  crash: why,
+  errors: [`[lh] сбой Lighthouse: ${why}`],
+  runs: [],
+});
 try {
-  // прогрев: первый запуск Chrome и кеш br на сервере
-  await lighthouse(base + items[0].url, { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: ['performance'] });
+  // прогрев: первый запуск Chrome и кеш br на сервере (сбой прогрева — не повод не мерить)
+  await lighthouse(base + items[0].url, { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: ['performance'] }).catch(
+    (e) => console.log(`△ прогрев: ${String(e?.message ?? e).split('\n')[0]}`),
+  );
   for (const it of items)
     for (const form of forms) {
       const its = it.url === '/404.html' ? cats.filter((k) => k !== 'seo') : cats;
       const done = [];
       // fixture (T29 /sravnenie/ — cmp-2): хранилище до замера, сброс хранилища LH выключен (qa/lh-fixture.mjs)
       const fx = it.fixture && isFixture(it.fixture) ? FIXTURES[it.fixture].local : null;
-      for (let i = 0; i < runs; i++) {
-        if (fx) await seedStorage(chrome.port, base, fx);
-        const res = await lighthouse(
-          base + it.url,
-          { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: its, disableStorageReset: !!fx },
-          form === 'desktop' ? desktopConfig : undefined,
-        );
-        if (res?.lhr) done.push({ report: res.report, s: summarize(res.lhr) });
-      }
+      let why = '';
+      for (let i = 0; i < runs; i++)
+        try {
+          if (fx) await seedStorage(chrome.port, base, fx);
+          const res = await lighthouse(
+            base + it.url,
+            { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: its, disableStorageReset: !!fx },
+            form === 'desktop' ? desktopConfig : undefined,
+          );
+          if (res?.lhr) done.push({ report: res.report, s: summarize(res.lhr) });
+          else why = 'нет отчёта';
+        } catch (e) {
+          why = String(/** @type {Error} */ (e)?.message ?? e).split('\n')[0];
+          // Chrome мог упасть: новый на следующий прогон
+          await Promise.resolve(chrome.kill()).catch(() => {});
+          chrome = await chromeLauncher.launch({ chromeFlags: FLAGS });
+        }
       const med = median(done);
       if (!med) {
         failed++;
-        console.log(`✗ ${form.padEnd(7)} ${it.key} ${it.url}  нет отчёта`);
+        crashed++;
+        appendFileSync(join(out, 'summary.jsonl'), `${JSON.stringify(crashRow(it, form, why || 'нет отчёта'))}\n`);
+        console.log(`✗ ${form.padEnd(7)} ${it.key} ${it.url}  сбой: ${why || 'нет отчёта'}`);
         continue;
       }
       const errors = verdict(med.s, { form, cats: its, lcp: it.lcp });
@@ -96,7 +127,7 @@ try {
       if (errors.length || med.s.fails.length) console.log(`   ${[...errors, ...med.s.fails].join(' ')}`);
     }
 } finally {
-  await chrome.kill();
+  await Promise.resolve(chrome.kill()).catch(() => {});
   releaseLock();
 }
-process.exit(failed ? 1 : 0);
+process.exit(crashed ? 3 : failed ? 1 : 0);

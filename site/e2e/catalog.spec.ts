@@ -2,7 +2,7 @@
 // ошибка JSON (route.abort) — строка статуса, SSR остаётся, «Повторить»; «Ещё 24» → лот → назад (позиция и число карточек).
 import { expect, test } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import { CATALOG_JSON, exists, isOpen, listingReady, need, only, run, visit } from './helpers.ts';
+import { CATALOG_JSON, isOpen, listingReady, need, only, requirePage, run, visit } from './helpers.ts';
 
 test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440', 'webkit-iphone'));
 
@@ -76,7 +76,7 @@ test('«Ещё 24» → лот → назад: число карточек и п
   const after = await cards(page).count();
   const link = cards(page).nth(Math.min(before + 2, after - 1));
   const href = (await link.getAttribute('href'))!;
-  test.skip(!(await exists(page, href)), `${href}: страницы лота нет в сборке — T08 не сдан`);
+  await requirePage(page, href);
   await link.scrollIntoViewIfNeeded();
   const y = await page.evaluate(() => scrollY);
   await link.click();

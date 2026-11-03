@@ -5,13 +5,17 @@
 //   · старт: JS (внешний по проводу + br инлайн-скриптов L0/L1) до тишины сети — 3 с после load и 0 запросов в полёте;
 //     DOM — document.getElementsByTagName('*') в этот момент (содержимое <template> не входит);
 //   · трафик до футера: прокрутка 400 px / 100 мс, без видео; шрифты; сторонние хосты; CLS по окнам сессии;
-//   · намерение (mobile): сценарии e2e/scenarios.ts эталона — прирост JS и JSON; нет элемента — пропуск сценария;
-//   · бюджеты и вердикт — qa/transfer-lib.mjs; эталон pending — всё предупреждениями.
+//   · намерение (mobile): сценарии e2e/scenarios.ts эталона — прирост JS и JSON с прогревом острова (warm — часть
+//     намерения); нет элемента: эталон pending — пропуск сценария, сдан — ошибка [scenario] «хук не найден»;
+//   · заход с `?` (T15q, D46): JS сверх каркаса (инлайн + граф frame.*.js) до тишины сети — намерение `query`;
+//   · бюджеты и вердикт — qa/transfer-lib.mjs (T15q — по T15); эталон pending — всё предупреждениями.
 // --json: {checked, errors[], warnings[], rows[]}; код 1 — есть ошибки.
 import { brotliCompressSync, constants } from 'node:zlib';
 import { args, context, launch, line, targets, writeReport } from './cli.mjs';
-import { clsOf, intentOf, judge, summarize } from './transfer-lib.mjs';
-import { play, prepare, ScenarioSkip, scenariosFor } from '../../e2e/scenarios.ts';
+import { delivered, loadTemplates, zoneDone } from './templates.mjs';
+import { clsOf, intentOf, isQuery, judge, kindOf, splitQuery, summarize } from './transfer-lib.mjs';
+import { staticImports } from '../budget.mjs';
+import { play, prepare, ScenarioSkip, scenariosFor, warmUp } from '../../e2e/scenarios.ts';
 
 const a = args();
 const json = a.opt('--json');
@@ -66,10 +70,20 @@ async function open(browser, form) {
     const r = reqs.get(e.requestId);
     if (r) r.mime = (e.response.mimeType ?? '').split(';')[0];
   });
+  /** @type {Map<string, Promise<string>>} — тексты JS (граф каркаса для захода с `?`) */
+  const bodies = new Map();
   cdp.on('Network.loadingFinished', (e) => {
     inflight.delete(e.requestId);
     const r = reqs.get(e.requestId);
     if (r) r.bytes = e.encodedDataLength;
+    if (r && kindOf(r) === 'js')
+      bodies.set(
+        r.url,
+        cdp
+          .send('Network.getResponseBody', { requestId: e.requestId })
+          .then((b) => (b.base64Encoded ? Buffer.from(b.body, 'base64').toString('utf8') : b.body))
+          .catch(() => ''),
+      );
   });
   cdp.on('Network.loadingFailed', (e) => inflight.delete(e.requestId));
   /** 0 запросов в полёте 500 мс подряд (не дольше max) */
@@ -81,7 +95,27 @@ async function open(browser, form) {
       calm = inflight.size ? 0 : calm + 100;
     }
   };
-  return { ctx, page, reqs, state, quiet };
+  return { ctx, page, reqs, state, quiet, bodies };
+}
+
+/**
+ * Каркас по проводу, КБ: граф статических импортов `frame.*.js` (L2) среди загруженного — без инлайна L0/L1
+ * @param {Awaited<ReturnType<typeof open>>} o
+ */
+async function frameKb(o) {
+  const js = [...o.reqs.values()].filter((r) => r.phase === 'start' && kindOf(r) === 'js');
+  const byName = new Map(js.map((r) => [new URL(r.url).pathname.split('/').pop(), r]));
+  const entry = [...byName.keys()].find((n) => /^frame\.[\w-]+\.js$/.test(n ?? ''));
+  if (!entry) return 0;
+  const seen = new Set();
+  const go = async (/** @type {string} */ n) => {
+    const r = byName.get(n);
+    if (!r || seen.has(n)) return;
+    seen.add(n);
+    for (const d of staticImports((await o.bodies.get(r.url)) ?? '')) await go(d);
+  };
+  await go(entry);
+  return [...seen].reduce((s, n) => s + (byName.get(n)?.bytes ?? 0), 0) / 1024;
 }
 
 /** До тишины сети после load: 3 с + 0 в полёте (D46: L2 на load + idle) */
@@ -94,6 +128,7 @@ const errors = [];
 const warnings = [];
 const rows = [];
 let checked = 0;
+const entries = delivered(loadTemplates()); // сдача зон хуков (QA_DELIVERED)
 const browser = await launch();
 try {
   for (const it of targets(rest)) {
@@ -126,14 +161,17 @@ try {
       await o.page.waitForTimeout(1000);
       await o.quiet();
       const cls = clsOf(await o.page.evaluate(() => /** @type {any} */ (window).__shifts ?? []));
-      const sum = summarize(
-        [...o.reqs.values()],
-        origin,
-        inline.reduce((s, x) => s + br(x), 0),
-      );
+      const inlineB = inline.reduce((s, x) => s + br(x), 0);
+      let sum = summarize([...o.reqs.values()], origin, inlineB);
+      const intents = [];
+      // заход с `?` (D46): движок по query — намерение, старт — каркас (инлайн + L2)
+      if (isQuery(it.t)) {
+        const q = splitQuery(sum, inlineB / 1024 + (await frameKb(o)));
+        sum = q.sum;
+        intents.push(q.intent);
+      }
       await o.ctx.close();
 
-      const intents = [];
       const skipped = [];
       if (form === 'mobile' && !noIntent)
         for (const s of scenariosFor(it.key, it.t)) {
@@ -144,12 +182,15 @@ try {
             await prepare(p.page, s);
             await p.quiet();
             p.state.phase = 'intent';
+            await warmUp(p.page, s); // прогрев острова — часть намерения: его JS в сумме
             await play(p.page, s);
             await p.page.waitForTimeout(1500);
             await p.quiet();
             intents.push({ id: s.id, ...intentOf([...p.reqs.values()]) });
           } catch (e) {
-            if (e instanceof ScenarioSkip) skipped.push(`${s.id}: ${e.message}`);
+            // нет хука: pending — пропуск (шаблон не сдан), сдан — ошибка (регресс сдачи не прячется, P0-1)
+            if (e instanceof ScenarioSkip && (it.pending || !zoneDone(s.owner, entries))) skipped.push(`${s.id}: ${e.message}`);
+            else if (e instanceof ScenarioSkip) errors.push(`[scenario] ${s.id} · ${tag}: хук не найден — ${e.message}`);
             else (it.pending ? warnings : errors).push(`[scenario] ${s.id} · ${tag}: ${String(e).split('\n')[0]}`);
           } finally {
             await p.ctx.close();

@@ -5,6 +5,7 @@
 import type { Locator, Page, Request } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import {
+  awaitZone,
   catchStub,
   exists,
   hasDeep,
@@ -36,7 +37,7 @@ async function leadForm(page: Page) {
   await form
     .first()
     .waitFor({ state: 'visible', timeout: 5_000 })
-    .catch(() => test.skip(true, '#lead без формы — convert не сдан'));
+    .catch(() => awaitZone('convert', '#lead без формы'));
   return form.first();
 }
 /** Имя, телефон, согласие на ПДн (D86: согласия не отмечены по умолчанию) */

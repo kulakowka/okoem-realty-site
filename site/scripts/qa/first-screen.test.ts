@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser } from 'playwright';
 import { context, launch } from './cli.mjs';
-import { coordsDiag, judge, judgeBar, judgeHeader, probe, type Probe } from './first-screen-lib.mjs';
+import { coordsDiag, judge, judgeBar, judgeHeader, probe, recordMotion, type Probe } from './first-screen-lib.mjs';
 import { fixtureDist, page } from './fixture-dist.ts';
 
 const run = promisify(execFile);
@@ -71,7 +71,7 @@ describe('first-screen: вердикт инвариантов D98 п. 4', () => 
   it('[motion-1e]: анимации, .reveal-on и /video/; [overflow]', () => {
     const j = judge({ ...good(), anims: ['h1 fade'], revealInView: 2, scrollW: 380 }, { ...lot, video: 1 });
     expect(j.errors).toEqual([
-      '[motion-1e] анимация в 1Э через 1 с после load: h1 fade',
+      '[motion-1e] анимация в 1Э с начала загрузки: h1 fade',
       '[motion-1e] .reveal-on в 1Э: 2',
       '[motion-1e] запросов к /video/ без клика: 1',
       '[overflow] scrollWidth 380 > 360',
@@ -99,11 +99,12 @@ describe('first-screen: замер в браузере на нарочно сл�
   }, 30_000);
   afterAll(() => browser?.close());
 
-  const measure = async (html: string, w = 360, h = 640) => {
+  const measure = async (html: string, w = 360, h = 640, wait = 300) => {
     const ctx = await context(browser, w, h, { reducedMotion: 'no-preference' });
+    await ctx.addInitScript(recordMotion);
     const p = await ctx.newPage();
-    await p.setContent(html, { waitUntil: 'load' });
-    await p.waitForTimeout(300);
+    await p.goto(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`, { waitUntil: 'load' });
+    await p.waitForTimeout(wait);
     const m = await p.evaluate(probe, { lcpSel: 'h1', waitLcp: 100 });
     await ctx.close();
     return m;
@@ -126,12 +127,24 @@ describe('first-screen: замер в браузере на нарочно сл�
     expect(j.errors).toEqual(
       expect.arrayContaining([
         '[dz] Dz не под H1 в первом блоке (D89 п. 7)',
-        expect.stringMatching(/^\[motion-1e\] анимация в 1Э через 1 с после load: h1\.anim f$/),
+        expect.stringMatching(/^\[motion-1e\] анимация в 1Э с начала загрузки: h1\.anim (?:f|@keyframes f)$/),
       ]),
     );
     expect(m.heroCta?.top).toBeGreaterThan(640);
     expect(m.bar?.shown).toBe(true); // ◀ за окном, но бар с CTA виден — [cta] не падает
     expect(j.errors.some((e) => e.startsWith('[cta]'))).toBe(false);
+  }, 20_000);
+
+  it('[motion-1e]: вход 600 мс на load виден и через 1 с (CSS и WAAPI); scroll-driven — не вход (ревью qa r1 P1-18)', async () => {
+    const m = await measure(
+      page(`<style>@keyframes up{from{opacity:0}}h1{animation:up .6s}@keyframes sd{to{opacity:.9}}.sd{animation:sd linear;animation-timeline:view()}</style>
+        <main><h1>Квартира</h1><p class="lede">Лид</p><p class="sd">прокрутка</p></main>
+        <script>document.querySelector('.lede').animate([{ opacity: 0 }, { opacity: 1 }], 500)</script>`),
+      360,
+      640,
+      1000,
+    );
+    expect(m.anims.sort()).toEqual(['h1 @keyframes up', 'p.lede animate(opacity)']);
   }, 20_000);
 
   it('шапка: перенос пункта и перекрытие; номер скрыт', async () => {

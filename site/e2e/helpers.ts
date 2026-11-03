@@ -1,10 +1,11 @@
-// Общее для спеков e2e: эталоны templates.json, «шаблон не сдан» (skip, а не провал), проекты, хранилища, ожидания.
-// Нет страницы в сборке или элемента контракта на ней — test.skip с причиной: зона ещё не сдала шаблон (D112).
+// Общее для спеков e2e: эталоны templates.json, «шаблон не сдан», проекты, хранилища, ожидания.
+// Нет страницы в сборке или элемента контракта: шаблон pending — test.skip с причиной (зона ещё не сдала, D112);
+// шаблон сдан (pending снят или QA_DELIVERED от verify --zone) — провал с причиной: регресс сдачи не прячется в skip.
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { loadTemplates, templateOf } from '../scripts/qa/templates.mjs';
-import { play, prepare, scenario, ScenarioSkip, type ScenarioId } from './scenarios.ts';
+import { delivered, loadTemplates, pendingAt, templateOf, zoneDone } from '../scripts/qa/templates.mjs';
+import { play, prepare, scenario, ScenarioSkip, warmUp, type ScenarioId } from './scenarios.ts';
 
 export interface Template {
   key: string;
@@ -17,7 +18,23 @@ export interface Template {
   pending?: boolean;
 }
 
-export const TEMPLATES: readonly Template[] = loadTemplates();
+/** Эталоны с учётом сдачи зоны (verify --zone передаёт QA_DELIVERED, как гейтам qa) */
+export const TEMPLATES: readonly Template[] = delivered(loadTemplates());
+
+/** Ждёт ли URL сдачи (эталон по URL, иначе шаблон routes.ts) — только тогда разрешён skip */
+export const isPending = (url: string) => pendingAt(TEMPLATES, url.replace(/^https?:\/\/[^/]+/, ''));
+
+/**
+ * Нечего проверять: pending — skip «шаблон не сдан», сдан — провал (D112; ревью qa r1 P0-1)
+ * @param url страница, на которой не нашлось нужного
+ */
+export function notDelivered(url: string, why: string): never {
+  if (isPending(url)) test.skip(true, `${why} — шаблон не сдан`);
+  throw new Error(`${why} — у сданного шаблона (${url.replace(/^https?:\/\/[^/]+/, '')})`);
+}
+
+/** Зона сдала все свои эталоны (с учётом QA_DELIVERED): её острова на чужих страницах — уже не заглушки */
+export const zoneDelivered = (zone: string): boolean => zoneDone(zone, TEMPLATES);
 
 /** Каталог сборки под сервером (verify передаёт OUT_DIR) */
 export const DIST = resolve(fileURLToPath(new URL('..', import.meta.url)), process.env.OUT_DIR ?? 'dist-audit');
@@ -54,19 +71,25 @@ export function exists(page: Page, url: string): Promise<boolean> {
 
 /**
  * Эталоны, чьи страницы есть в сборке; тайм-аут теста — по их числу (обход всех эталонов на общей машине: WebKit и
- * 40 шагов Tab — до 20 с на страницу). `pending: false` — только сданные.
+ * 40 шагов Tab — до 20 с на страницу). `pending: false` — только сданные. Сданного эталона нет в сборке — провал.
  */
 export async function presentTemplates(page: Page, msPerPage: number, o: { pending?: false } = {}): Promise<Template[]> {
   const out: Template[] = [];
-  for (const e of TEMPLATES) if (!(o.pending === false && e.pending) && (await exists(page, e.url))) out.push(e);
+  const lost: string[] = [];
+  for (const e of TEMPLATES) {
+    if (o.pending === false && e.pending) continue;
+    if (await exists(page, e.url)) out.push(e);
+    else if (!e.pending) lost.push(`${e.key} ${e.url}`);
+  }
+  if (lost.length) throw new Error(`сданных эталонов нет в сборке: ${lost.join(', ')}`);
   test.setTimeout(30_000 + out.length * msPerPage);
   return out;
 }
 
-/** Нет страницы — skip «шаблон не сдан» */
+/** Нет страницы: pending — skip «шаблон не сдан», сдан — провал */
 export async function requirePage(page: Page, keyOrUrl: string): Promise<string> {
   const url = urlOf(keyOrUrl);
-  test.skip(!(await exists(page, url)), `${keyOrUrl}: ${url} нет в сборке — шаблон не сдан`);
+  if (!(await exists(page, url))) notDelivered(url, `${keyOrUrl}: ${url} нет в сборке`);
   return url;
 }
 
@@ -77,19 +100,20 @@ export async function visit(page: Page, keyOrUrl: string, o: { hash?: string; wa
   return res;
 }
 
-/** Первый видимый элемент по селектору; нет — skip (элемент контракта не сдан) */
-export async function need(page: Page | Locator, selector: string, why = 'элемента нет — шаблон зоны не сдан'): Promise<Locator> {
+const pageOf = (p: Page | Locator): Page => ('page' in p && typeof p.page === 'function' ? p.page() : (p as Page));
+
+/** Первый видимый элемент по селектору; нет — skip у pending-шаблона, провал у сданного */
+export async function need(page: Page | Locator, selector: string, why = 'нет видимого элемента контракта'): Promise<Locator> {
   const all = page.locator(selector);
   const n = await all.count();
   for (let i = 0; i < n; i++) if (await all.nth(i).isVisible()) return all.nth(i);
-  test.skip(true, `${selector}: ${why}`);
-  throw new Error('unreachable');
+  return notDelivered(pageOf(page).url(), `${selector}: ${why}`);
 }
 
-/** Элемент есть в DOM (видимый или нет); нет — skip */
-export async function needAttached(page: Page, selector: string, why = 'элемента нет — шаблон зоны не сдан'): Promise<Locator> {
+/** Элемент есть в DOM (видимый или нет); нет — skip у pending-шаблона, провал у сданного */
+export async function needAttached(page: Page, selector: string, why = 'нет элемента контракта'): Promise<Locator> {
   const el = page.locator(selector).first();
-  test.skip(!(await el.count()), `${selector}: ${why}`);
+  if (!(await el.count())) notDelivered(page.url(), `${selector}: ${why}`);
   return el;
 }
 
@@ -146,9 +170,15 @@ export const hasDeep = (page: Page, selector: string) =>
     return seek(document);
   }, selector);
 
+/** Нет острова зоны на чужой странице: зона не сдана — skip (заглушка core), сдана — провал */
+export function awaitZone(zone: string, why: string): never {
+  if (!zoneDelivered(zone)) test.skip(true, `${why} — ${zone} не сдан (заглушка core)`);
+  throw new Error(`${why}, хотя ${zone} сдан`);
+}
+
 /** Формы convert на странице (`lead-form`, §7.3 Ж): без них `#lead`/`#napisat` — заглушки каркаса core */
 export async function requireConvert(page: Page): Promise<void> {
-  test.skip(!(await hasDeep(page, 'lead-form')), '#lead без lead-form — convert не сдан (заглушка core)');
+  if (!(await hasDeep(page, 'lead-form'))) awaitZone('convert', `#lead без lead-form (${page.url()})`);
 }
 
 /** Открыт ли диалог или поповер по id */
@@ -167,14 +197,17 @@ export const activeInfo = (page: Page) =>
     return `${a.localName}${a.id ? `#${a.id}` : ''}${a.className && typeof a.className === 'string' ? `.${a.className.trim().split(/\s+/).join('.')}` : ''}`;
   });
 
-/** Сценарий scenarios.ts с предусловиями; нет элемента — skip (а не провал) */
+/** Сценарий scenarios.ts с предусловиями и прогревом острова; нет элемента — skip у pending, провал у сданного */
 export async function run(page: Page, id: ScenarioId): Promise<void> {
   const s = scenario(id);
   try {
     await prepare(page, s);
+    await warmUp(page, s);
     await play(page, s);
   } catch (e) {
-    if (e instanceof ScenarioSkip) test.skip(true, `сценарий ${id}: ${e.message} — шаблон не сдан`);
-    throw e;
+    if (!(e instanceof ScenarioSkip)) throw e;
+    // хук принадлежит острову другой зоны (lot-filter на шахматке, формы convert): ждём её сдачи
+    if (s.owner && !zoneDelivered(s.owner)) awaitZone(s.owner, `сценарий ${id}: ${e.message}`);
+    notDelivered(page.url(), `сценарий ${id}: ${e.message}`);
   }
 }

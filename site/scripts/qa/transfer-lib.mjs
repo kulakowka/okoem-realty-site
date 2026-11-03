@@ -1,7 +1,9 @@
 // Трафик страницы (SPEC §6.1, D46, D76, 60 §60.14): бюджеты по шаблону, сводка запросов CDP, вердикт — чистые функции.
 // Замер — qa/transfer.mjs (412 × 823 DPR 1,75 и 1440 × 900, холодный кеш): старт — JS без ввода до тишины сети
 // (3 с после load), намерение — прирост JS одного сценария e2e/scenarios.ts, трафик — прокрутка до футера.
+// Заход с `?` (T15q, D46): бюджеты шаблона без суффикса; JS сверх каркаса до тишины сети — намерение `query`, старт — каркас.
 import { DEFAULT_BUDGET, OVER, PAGE_BUDGET } from '../budget.mjs';
+import { base } from './templates.mjs';
 
 const KB = 1024;
 /** JS «старт» и «по намерению», КБ br (60 §60.14); прочие шаблоны — 6 / 6 */
@@ -29,10 +31,26 @@ export const CLS_MAX = 0.01;
 /** Первый визит до футера без видео, КБ */
 export const TRAFFIC_MAX = { mobile: 0.9 * KB, desktop: 1.5 * KB };
 
-/** @param {string | null} t */
-export const jsBudget = (t) => (t && JS_BUDGET[/** @type {keyof typeof JS_BUDGET} */ (t)]) || JS_DEFAULT;
-/** @param {string | null} t */
-export const domBudget = (t) => (t && PAGE_BUDGET[/** @type {keyof typeof PAGE_BUDGET} */ (t)]?.[1]) || DEFAULT_BUDGET[1];
+/** Бюджет JS шаблона; `T15q` — по `T15` (ревью qa r1 P1-2) @param {string | null} t */
+export const jsBudget = (t) => (t && JS_BUDGET[/** @type {keyof typeof JS_BUDGET} */ (base(t))]) || JS_DEFAULT;
+/** Бюджет DOM шаблона; `T15q` — по `T15` @param {string | null} t */
+export const domBudget = (t) => (t && PAGE_BUDGET[/** @type {keyof typeof PAGE_BUDGET} */ (base(t))]?.[1]) || DEFAULT_BUDGET[1];
+/** Заход с `?` — шаблон `…q` (T15q): JS движка по query — сценарий намерения (D46) */
+export const isQuery = (/** @type {string | null} */ t) => !!t && /q$/.test(t);
+
+/**
+ * Старт захода с `?` (D46): каркас (инлайн L0/L1 + граф L2) — старт, остальной JS до тишины сети — намерение `query`
+ * @param {ReturnType<typeof summarize>} sum
+ * @param {number} frameKb — каркас, КБ
+ * @returns {{ sum: ReturnType<typeof summarize>, intent: { id: string, js: number, json: number } }}
+ */
+export function splitQuery(sum, frameKb) {
+  const frame = Math.min(sum.startJs, frameKb);
+  return {
+    sum: { ...sum, startJs: frame, startJson: 0 },
+    intent: { id: 'query', js: sum.startJs - frame, json: sum.startJson },
+  };
+}
 
 /**
  * @typedef {{ url: string, type: string, mime: string, bytes: number, phase: 'start' | 'scroll' | 'intent' }} Req

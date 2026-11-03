@@ -1,8 +1,10 @@
 // Сценарии намерения (60 §60.15.3, §60.14, §60.16): общие для qa/inp.mjs (INP, LoAF), qa/transfer.mjs (JS «по намерению»)
 // и e2e. Селекторы — только контракт §7.3 (id диалогов, атрибуты, острова) и классы 30 (ячейки шахматки); нет элемента —
-// ScenarioSkip (шаблон ещё не сдан), а не провал.
+// ScenarioSkip: вызывающий решает по эталону — pending (шаблон не сдан) — пропуск, сдан — ошибка «хук не найден».
 // act() — только действие; возвращает ready() — ожидание ответа UI. INP меряет окно act → +1 с и лишь потом зовёт ready():
 // ожидания Playwright опрашивают страницу в rAF и под CPU × 4 удлинили бы кадр самого взаимодействия.
+// warm() — прогрев острова `intent` до действия (фокус → import() → customElements.define): INP меряет ответ острова,
+// а не нативного контрола; transfer считает прогрев частью намерения (JS острова — в его сумме).
 import type { Locator, Page } from 'playwright';
 
 export const SCENARIO_IDS = [
@@ -38,6 +40,10 @@ export interface Scenario {
   inp?: string;
   /** Сценарии-предусловия (не меряются): шторка до чипа */
   pre?: readonly ScenarioId[];
+  /** Зона-владелец хука (остров §7.3 Ж): нет хука, пока она не сдана, — пропуск и на сданной странице чужой зоны */
+  owner: string;
+  /** Прогрев острова до действия: INP и e2e — вне замера, transfer — в намерении */
+  warm?(page: Page): Promise<void>;
   act(page: Page): Promise<Ready>;
 }
 
@@ -62,32 +68,49 @@ const openDialog =
     await (await need(page, `[commandfor="${id}"]`)).click();
     return opened(page, id);
   };
-/** Ползунок: фокус и шаг стрелкой */
+/** Остров определён (`customElements.define` после import() по намерению) */
+const defined = (page: Page, tags: readonly string[]) =>
+  page.waitForFunction((t) => t.some((x) => !!customElements.get(x)), tags, { timeout: TIMEOUT });
+/** Прогрев острова `intent`: фокус на поле внутри (focusin → import()) и ожидание define; фокус снимается */
+const warmIsland = (selector: string, tags: readonly string[]) => async (page: Page) => {
+  await (await need(page, selector)).focus();
+  await defined(page, tags);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+};
+/** Ползунок: фокус и шаг стрелкой (остров уже определён — warm) */
 const slide = (selector: string) => async (page: Page) => {
   await (await need(page, selector)).focus();
   await page.keyboard.press('ArrowRight');
   return async () => {};
 };
+const CALC = ['mortgage-calc', 'installment-calc'] as const;
 
 const CATALOG = ['T04', 'T05', 'T15', 'T16'] as const;
 const LOTS = ['T07', 'T08', 'T08t'] as const;
 
 export const SCENARIOS: readonly Scenario[] = [
-  { id: 'filter-open', on: CATALOG, inp: 'T15', act: openDialog('filters') },
+  { id: 'filter-open', on: CATALOG, inp: 'T15', owner: 'catalog', act: openDialog('filters') },
   {
     id: 'chip-2k',
     on: CATALOG,
     inp: 'T15',
+    owner: 'catalog',
     pre: ['filter-open'],
     async act(page) {
-      await (await need(page, '#filters label:has([name^="rooms"][value="2"])')).click();
-      return waitFor(page, '#filters [name^="rooms"][value="2"]:checked');
+      // «2-комн.», а на посадочной, где «2» — пресет (T05), первый неотмеченный чип: клик по пресету снял бы его
+      const chip = (await page.locator('#filters label:has([name^="rooms"][value="2"]:not(:checked))').count())
+        ? await need(page, '#filters label:has([name^="rooms"][value="2"]:not(:checked))')
+        : await need(page, '#filters label:has([name^="rooms"]:not(:checked))');
+      const value = await chip.locator('[name^="rooms"]').getAttribute('value');
+      await chip.click();
+      return waitFor(page, `#filters [name^="rooms"][value="${value}"]:checked`);
     },
   },
   {
     id: 'show-n',
     on: CATALOG,
     inp: 'T15',
+    owner: 'catalog',
     pre: ['filter-open', 'chip-2k'],
     async act(page) {
       // «Показать {n}» — команда закрытия без aria-label (✕ — с подписью «Закрыть»); D91 п. 2
@@ -99,6 +122,7 @@ export const SCENARIOS: readonly Scenario[] = [
     id: 'more-24',
     on: CATALOG,
     inp: 'T15',
+    owner: 'catalog',
     async act(page) {
       const before = await page.locator('main [data-lot]').count();
       await (await need(page, 'main button:has-text("Показать ещё")')).click();
@@ -106,9 +130,14 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    // 20 §20.11: превью — только касание ((pointer: coarse)); мышь и клавиатура — сразу на лот (e2e/chess.spec.ts).
+    // Меряется на телефоне 412 (touch) и самой тяжёлой шахматке ТЗ К4 (146 ячеек, спайк c). L1 отдаёт ранний клик по
+    // a[href] браузеру — без прогрева холодный тап ушёл бы на лот (просьба lot к core)
     id: 'chess-cell',
     on: ['T09', 'T09k'],
-    inp: 'T09',
+    inp: 'T09k',
+    owner: 'lot',
+    warm: warmIsland('chess-grid select[name="cell"], chess-grid button, chess-grid a', ['chess-grid']),
     async act(page) {
       await (await need(page, 'main td.c--free a')).click();
       return opened(page, 'cell-preview');
@@ -117,6 +146,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     id: 'chess-filter',
     on: ['T09', 'T09k'],
+    owner: 'catalog', // lot-filter[mode="chess"] — остров catalog
     async act(page) {
       await (await need(page, 'lot-filter[mode="chess"] label:has([name^="rooms"][value="2"])')).click();
       return waitFor(page, 'main td.c--match');
@@ -126,13 +156,22 @@ export const SCENARIOS: readonly Scenario[] = [
     id: 'calc-slider',
     on: ['T18'],
     inp: 'T18:semeynaya-ipoteka',
+    owner: 'buy',
+    warm: warmIsland('mortgage-calc input[type="range"], installment-calc input[type="range"]', CALC),
     act: slide('mortgage-calc input[type="range"], installment-calc input[type="range"]'),
   },
-  { id: 'calc', on: LOTS, act: slide('#raschet input[type="range"]') },
-  { id: 'plan-open', on: LOTS, inp: 'T08:free', act: openDialog('plan-viewer') },
+  {
+    id: 'calc',
+    on: LOTS,
+    owner: 'buy',
+    warm: warmIsland('#raschet input[type="range"]', CALC),
+    act: slide('#raschet input[type="range"]'),
+  },
+  { id: 'plan-open', on: LOTS, inp: 'T08:free', owner: 'lot', act: openDialog('plan-viewer') },
   {
     id: 'plan-zoom',
     on: LOTS,
+    owner: 'lot',
     pre: ['plan-open'],
     async act(page) {
       await (await need(page, '#plan-viewer button:is([value="in"], [aria-label^="Увеличить"])')).click();
@@ -140,25 +179,34 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    // намерение «форма» = открыть и начать ввод: чанк сборки заявки (payload) остров грузит на первом вводе (ревью
+    // convert r1 perf) — без ввода transfer его не видит; INP-эталона у сценария нет
     id: 'form',
     on: ['T01', 'T03', ...LOTS, 'T18'],
+    owner: 'convert',
     async act(page) {
       await (await need(page, '[commandfor="lead"][value="viewing"]')).click();
-      return async () => {
-        await opened(page, 'lead')();
-        // диалог-заглушка каркаса без формы — convert ещё не сдан
-        await waitFor(page, '#lead[open] form')().catch(() => {
-          throw new ScenarioSkip('в #lead нет формы');
-        });
-      };
+      await opened(page, 'lead')();
+      // диалог-заглушка каркаса без формы — convert ещё не сдан
+      await waitFor(page, '#lead[open] form')().catch(() => {
+        throw new ScenarioSkip('в #lead нет формы');
+      });
+      const tel = page.locator('#lead[open] input[type="tel"]').first();
+      await tel.waitFor({ state: 'visible', timeout: TIMEOUT }).catch(() => {
+        throw new ScenarioSkip('в форме #lead нет поля телефона');
+      });
+      await tel.click();
+      await page.keyboard.type('91');
+      return async () => {};
     },
   },
-  { id: 'menu', on: [], act: openDialog('menu') },
-  { id: 'write', on: [], act: openDialog('napisat') },
-  { id: 'quiz', on: ['T01', 'T15', 'T16'], act: openDialog('quiz') },
+  { id: 'menu', on: [], owner: 'core', act: openDialog('menu') },
+  { id: 'write', on: [], owner: 'convert', act: openDialog('napisat') },
+  { id: 'quiz', on: ['T01', 'T15', 'T16'], owner: 'convert', act: openDialog('quiz') },
   {
     id: 'gallery',
     on: ['T03', 'T13'],
+    owner: 'complex',
     async act(page) {
       // кадр T13 — `<button>` (30 §30.13.3), на T03 острова нет (ссылки на T13)
       await (await need(page, 'gallery-view :is(button, a)')).click();
@@ -177,9 +225,20 @@ export const scenario = (id: ScenarioId): Scenario => {
 export const scenariosFor = (key: string, t: string | null): Scenario[] =>
   SCENARIOS.filter((s) => s.on.includes(key) || (t !== null && s.on.includes(t)));
 
-/** Предусловия сценария (без замера): каждое — действие и ожидание ответа */
+/** Предусловия сценария (без замера): каждое — прогрев, действие и ожидание ответа */
 export async function prepare(page: Page, s: Scenario): Promise<void> {
-  for (const id of s.pre ?? []) await (await scenario(id).act(page))();
+  for (const id of s.pre ?? []) {
+    const p = scenario(id);
+    await warmUp(page, p);
+    await (
+      await p.act(page)
+    )();
+  }
+}
+
+/** Прогрев острова сценария (если есть) */
+export async function warmUp(page: Page, s: Scenario): Promise<void> {
+  await s.warm?.(page);
 }
 
 /** Сценарий целиком: действие и ответ UI (e2e, transfer) */

@@ -1,6 +1,8 @@
 // Отчёт Playwright (JSON reporter, dist-report/e2e.json) → ошибки и предупреждения гейта `e2e` verify (60 §60.15.2).
 // Ключ ошибки — «[e2e] файл › заголовок [проект]» без текста ошибки: храповик known.json не плывёт от чисел и таймингов;
 // текст — предупреждением «[e2e:why] …». Аннотации `warning` (эталон pending, D112) — предупреждения.
+// Ошибки прогона вне тестов (report.errors: global setup, webServer, загрузка спека) и прерванные тесты — ошибки;
+// пропуски видны сводкой «[e2e:skip] причина × N» (кроме отбора проектов) — skip сданного шаблона helpers.ts не даёт.
 
 /**
  * @typedef {{ title: string, file?: string, specs?: Spec[], suites?: Suite[] }} Suite
@@ -18,14 +20,20 @@ export const firstLine = (/** @type {string | undefined} */ m) =>
     .find((l) => l && !/^Error: expect\(/.test(l) && !/^Call log:/.test(l))
     ?.slice(0, 200) ?? '';
 
+/** Пропуск отбором проектов (helpers.only) — не сигнал, в сводку не идёт */
+const PROJECT_SKIP = /^спек — только /;
+
 /**
- * @param {{ suites?: Suite[], stats?: { expected?: number, unexpected?: number, skipped?: number, flaky?: number } }} report
- * @returns {{ errors: string[], warnings: string[], stats: { passed: number, failed: number, skipped: number, flaky: number } }}
+ * @param {{ suites?: Suite[], errors?: { message?: string }[], stats?: { expected?: number, unexpected?: number, skipped?: number, flaky?: number } }} report
+ * @returns {{ errors: string[], warnings: string[], skips: { why: string, n: number }[], stats: { passed: number, failed: number, skipped: number, flaky: number } }}
  */
 export function summarizeE2E(report) {
   const errors = [];
   const warnings = [];
   const seen = new Set();
+  /** @type {Map<string, number>} */
+  const skips = new Map();
+  for (const e of report.errors ?? []) errors.push(`[e2e] ошибка прогона: ${firstLine(e.message) || 'без текста'}`);
   /** Верхний уровень — файлы, вложенные — describe @param {Suite} s @param {string[]} path @param {boolean} top */
   const walk = (s, path, top) => {
     const here = top || !s.title ? path : [...path, s.title];
@@ -39,19 +47,27 @@ export function summarizeE2E(report) {
             const w = `[e2e] ${a.description}`;
             if (!seen.has(w)) (seen.add(w), warnings.push(w));
           }
-        if (t.status === 'unexpected') {
+        if (last?.status === 'interrupted') errors.push(`[e2e] прерван: ${at}`);
+        else if (t.status === 'unexpected') {
           errors.push(`[e2e] ${at}`);
           const why = firstLine(last?.error?.message ?? last?.errors?.[0]?.message);
           if (why) warnings.push(`[e2e:why] ${at}: ${why}`);
         } else if (t.status === 'flaky') warnings.push(`[e2e] нестабилен: ${at}`);
+        else if (t.status === 'skipped') {
+          const why = [...(t.annotations ?? []), ...(last?.annotations ?? [])].find((a) => a.type === 'skip')?.description ?? 'без причины';
+          if (!PROJECT_SKIP.test(why)) skips.set(why, (skips.get(why) ?? 0) + 1);
+        }
       }
     for (const c of s.suites ?? []) walk(c, here, false);
   };
   for (const s of report.suites ?? []) walk(s, [], true);
   const st = report.stats ?? {};
+  const top = [...skips].map(([why, n]) => ({ why, n })).sort((a, b) => b.n - a.n || a.why.localeCompare(b.why));
+  warnings.push(...top.map((x) => `[e2e:skip] ${x.why} × ${x.n}`));
   return {
     errors,
     warnings,
+    skips: top,
     stats: { passed: st.expected ?? 0, failed: st.unexpected ?? 0, skipped: st.skipped ?? 0, flaky: st.flaky ?? 0 },
   };
 }

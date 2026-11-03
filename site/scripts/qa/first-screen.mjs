@@ -2,7 +2,8 @@
 // Первый экран — инварианты (гейт, SPEC §6.7, D98 п. 4, 20 §20.25 п. 5, 40 [motion-1e]). usage:
 //   node scripts/qa/first-screen.mjs <base> [T01 T08:free /url … | urls.txt] [--viewports 360x640,…] [--json file]
 //   · окна — 11 вьюпортов 03 §4 (+ 1024×768 для [header-fit], 1280×800 — координаты каталога); prefers-reduced-motion:
-//     no-preference (40 §40.4: LH и first-screen — без reduce); замер через 1 с после load;
+//     no-preference (40 §40.4: LH и first-screen — без reduce); замер через 1 с после load, старты анимаций — с начала
+//     навигации (recordMotion: animationstart, transitionstart, Element.animate);
 //   · инварианты (ошибки): [cta] ◀ целиком в окне или бар с CTA; [h1] верх H1 выше середины; [price] на лоте цена в 1Э
 //     или в баре; [lcp] LCP-узел в 1Э; [dz] Dz по D89 п. 7 на /zhk/**; [motion-1e] 0 анимаций, 0 .reveal-on и /video/;
 //     [bar-fit] 320/360/390/412; [header-fit] 1024 и 1280, номер в шапке 1280 и 1440; [dialog] кнопка формы показа
@@ -22,6 +23,7 @@ import {
   judgeHeader,
   PHONE_WIDTHS,
   probe,
+  recordMotion,
 } from './first-screen-lib.mjs';
 
 const a = args();
@@ -50,6 +52,7 @@ try {
   for (const [w, h] of viewports) {
     const vp = `${w}x${h}`;
     const ctx = await context(browser, w, h, { reducedMotion: 'no-preference' });
+    await ctx.addInitScript(recordMotion);
     for (const it of items) {
       const page = await ctx.newPage();
       let video = 0;
@@ -121,7 +124,11 @@ async function viewingDialog(page) {
     }
     return 'closed';
   });
-  if (opened === 'no-trigger') return { warn: '[dialog] нет кнопки [commandfor="lead"][value="viewing"]' };
+  // 80 §80.1: без формы viewing на странице «Записаться на показ» — ссылка /zapis-na-prosmotr/, проверять нечего
+  if (opened === 'no-trigger')
+    return (await page.locator('a[href="/zapis-na-prosmotr/"]').count())
+      ? {}
+      : { warn: '[dialog] нет ни кнопки [commandfor="lead"][value="viewing"], ни ссылки /zapis-na-prosmotr/' };
   if (opened === 'closed') return { warn: '[dialog] #lead не открылся по команде (convert ещё не сдан?)' };
   await page.waitForTimeout(400); // шаблон формы и шторка
   const r = await page.evaluate(() => {

@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { checkPage, LAYER_ORDER, layerOrder, mediaMatches, OVER, PAGE_BUDGET, urlOf } from './budget.mjs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  checkPage,
+  chunkGraph,
+  dynamicImports,
+  islandIssues,
+  LAYER_ORDER,
+  layerOrder,
+  mediaMatches,
+  OVER,
+  PAGE_BUDGET,
+  staticImports,
+  urlOf,
+} from './budget.mjs';
 
 const css = new Map([
   ['/_astro/site.a1.css', 6 * 1024],
@@ -156,4 +171,46 @@ it('urlOf: файл dist → URL', () => {
   expect(urlOf('/d', '/d/index.html')).toBe('/');
   expect(urlOf('/d', '/d/zhk/tz/index.html')).toBe('/zhk/tz/');
   expect(urlOf('/d', '/d/404.html')).toBe('/404.html');
+});
+
+describe('budget: острова §7.3 Ж с import() (ревью qa r1 P1-4, P1-21)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'okoem-astro-'));
+  const put = (name: string, body: string) => writeFileSync(join(dir, name), body);
+  // оболочка грузит движок и chess через import(`…`) (Rolldown — бэктики), у движка — свои статические зависимости
+  put('lot-filter.A.js', 'const m=()=>import(`./chess.B.js`),e=()=>import("./engine.C.js");export{m,e}');
+  put('engine.C.js', `import{a}from"./data.D.js";import {b} from './frame.F.js';const x=()=>import('./extra.E.js');${'q'.repeat(10)}`);
+  put('chess.B.js', 'import{a}from"./data.D.js";');
+  put('data.D.js', 'export const a=1;');
+  put('extra.E.js', 'export const z=2;');
+  put('frame.F.js', 'export const b=3;');
+  it('staticImports / dynamicImports: любые кавычки и бэктики', () => {
+    expect(dynamicImports('import(`./a.js`);import("./b.js");import( \'./c.js\' )')).toEqual(['a.js', 'b.js', 'c.js']);
+    expect(staticImports('import{a}from"./x.js";export*from`./y.js`;import "./z.js"')).toEqual(['x.js', 'y.js', 'z.js']);
+  });
+  it('граф: оболочка — статика, режимы — import() со всем достижимым; чанки каркаса L2 не считаются', () => {
+    const g = chunkGraph(dir, 'lot-filter.A.js', new Map(), new Set(['frame.F.js']));
+    expect(g.static.files).toEqual(['lot-filter.A.js']);
+    expect(Object.keys(g.modes).sort()).toEqual(['chess', 'engine']);
+    expect(g.modes.engine.files.sort()).toEqual(['data.D.js', 'engine.C.js', 'extra.E.js']);
+    expect(g.modes.chess.files.sort()).toEqual(['chess.B.js', 'data.D.js']);
+    expect(g.files).not.toContain('frame.F.js');
+  });
+  it('[island]: lot-filter — оболочка ≤ 3, движок ≤ 5, chess ≤ 4,5; прочие — оболочка + худший режим ≤ бюджета', () => {
+    const g = (shell: number, modes: Record<string, number>) => ({
+      files: [],
+      br: 0,
+      static: { files: [], br: shell * 1024 },
+      modes: Object.fromEntries(Object.entries(modes).map(([k, v]) => [k, { files: [], br: v * 1024 }])),
+    });
+    expect(islandIssues('lot-filter', g(0.3, { engine: 4.9, chess: 4.1 }), 8)).toEqual([]);
+    expect(islandIssues('lot-filter', g(0.31, { engine: 13.42, chess: 9.21 }), 8)).toEqual([
+      '[island] lot-filter: движок 13.42 КБ > 5 (engine 13.42)',
+      '[island] lot-filter mode="chess": 9.52 КБ > 4.5 (оболочка 0.31 + chess 9.21)',
+    ]);
+    // ревью convert r1: lead-form 5,65 + payload 1,70 — в отчёте было 5,65
+    expect(islandIssues('lead-form', g(5.65, { payload: 1.7 }), 6)).toEqual([
+      '[island] lead-form: 7.35 КБ > 6 (оболочка 5.65 + import() payload 1.70; режимы: payload 1.70)',
+    ]);
+    expect(islandIssues('mortgage-calc', g(3.33, {}), 3.4)).toEqual([]);
+  });
 });

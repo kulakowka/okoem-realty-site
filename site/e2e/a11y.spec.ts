@@ -1,45 +1,22 @@
 // axe (SPEC §6.2, 60 §60.15.5): wcag2a/aa, wcag21a/aa, wcag22aa, best-practice — 0 нарушений на всех эталонах при 390
-// и 1440 и в состояниях (шторка фильтров, меню, «Написать», заявка с ошибкой, квиз, превью ячейки, вьюер плана,
-// шахматка с фильтром, калькулятор, FamilyCheck). Эталон pending со страницей — нарушения предупреждением (D112).
-import AxeBuilder from '@axe-core/playwright';
-import type { Page, TestInfo } from '@playwright/test';
+// и 1440 и в 19 состояниях §6.2: шторка фильтров, мега-меню, мобильное меню, поповер подменю ЖК, превью ячейки, вьюер
+// плана, шахматка с фильтром, калькулятор (семейная, комбо, рассрочка), FamilyCheck, квиз (шаги 1, 4, результат),
+// форма с ошибкой, бронь, «Написать», ошибка загрузки JSON; cookie — e2e/cookie.spec.ts по сборке dist-ym (verify шаг 8).
+// Плюс `states` эталонов templates.json. Эталон pending со страницей — нарушения предупреждением (D112).
+import type { Page } from '@playwright/test';
+import { axe, verdict } from './axe.ts';
 import { applyFixture, expect, isFixture, test } from './fixtures.ts';
-import { TEMPLATES, exists, isOpen, need, only, run, settle, tpl, visit, type Template } from './helpers.ts';
-
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+import { CATALOG_JSON, TEMPLATES, isOpen, need, only, requireConvert, requirePage, run, tpl, visit } from './helpers.ts';
+import { openQuiz, result, walk, WIDE } from './quiz-walk.ts';
 
 test.beforeEach(async ({ page }, info) => {
   only(info, 'chromium-412', 'chromium-1440');
   if (info.project.name === 'chromium-412') await page.setViewportSize({ width: 390, height: 844 }); // §6.2: 390
 });
 
-/** Нарушения axe строками `id: n узлов (цели)`; область — селектор или вся страница */
-async function axe(page: Page, include?: string): Promise<string[]> {
-  await settle(page);
-  let b = new AxeBuilder({ page }).withTags(TAGS);
-  if (include) b = b.include(include);
-  const { violations } = await b.analyze();
-  return violations.map(
-    (v) =>
-      `${v.id}: ${v.nodes.length} (${v.nodes
-        .slice(0, 3)
-        .map((n) => n.target.join(' '))
-        .join(', ')})`,
-  );
-}
-
-/** pending-эталон: предупреждение в отчёте; сданный — ошибка */
-function verdict(info: TestInfo, e: Template | null, found: string[]) {
-  if (e?.pending) {
-    for (const f of found) info.annotations.push({ type: 'warning', description: `${e.key} pending: ${f}` });
-    return;
-  }
-  expect(found).toEqual([]);
-}
-
 for (const e of TEMPLATES)
   test(`axe ${e.key} ${e.url}`, async ({ page }, info) => {
-    test.skip(!(await exists(page, e.url)), `${e.url} нет в сборке — шаблон не сдан`);
+    await requirePage(page, e.url);
     if (e.fixture && isFixture(e.fixture)) await applyFixture(page, e.fixture);
     await page.goto(e.url);
     verdict(info, e, await axe(page));
@@ -48,6 +25,14 @@ for (const e of TEMPLATES)
 interface State {
   name: string;
   key: string;
+  /** Проекты состояния (по умолчанию оба: 390 и 1440) */
+  projects?: readonly ('chromium-412' | 'chromium-1440')[];
+  /** Хеш захода (состояние калькулятора) */
+  hash?: string;
+  /** Ошибки страницы, разрешённые состоянию (ошибка JSON — route.abort) */
+  allowErrors?: RegExp[];
+  /** До загрузки страницы (route.abort) */
+  before?(page: Page): Promise<void>;
   /** Привести страницу в состояние; область axe — диалог или блок */
   open(page: Page): Promise<string | undefined>;
 }
@@ -56,15 +41,46 @@ const dialog = (id: string) => async (page: Page) => {
   await expect.poll(() => isOpen(page, id)).toBe(true);
   return `#${id}`;
 };
+/** Остров калькулятора по намерению: фокус на поле будит его (иначе hash и ввод — по SSR) */
+const wakeCalc = async (page: Page, tag: string) => {
+  await (await need(page, `${tag} input`)).focus();
+  await page.waitForFunction((t) => !!customElements.get(t), tag, { timeout: 5_000 });
+};
 
 const STATES: State[] = [
   { name: 'шторка фильтров', key: 'T15', open: async (p) => (await run(p, 'filter-open'), dialog('filters')(p)) },
   {
-    name: 'меню',
+    name: 'мега-меню',
     key: 'T29e',
+    projects: ['chromium-1440'],
+    open: async (p) => {
+      const b = await need(p, '.site-header button[aria-controls^="mega-"]');
+      const id = (await b.getAttribute('aria-controls'))!;
+      await b.click();
+      await expect(b).toHaveAttribute('aria-expanded', 'true');
+      await expect(p.locator(`#${id}`)).toBeVisible();
+      return `#${id}`;
+    },
+  },
+  {
+    name: 'мобильное меню',
+    key: 'T29e',
+    projects: ['chromium-412'], // ≥ 64em бургера нет — десктопная шапка
     open: async (p) => {
       await (await need(p, '[commandfor="menu"][command="show-modal"]')).click();
       return dialog('menu')(p);
+    },
+  },
+  {
+    name: 'поповер «{Раздел} ▾» подменю ЖК',
+    key: 'T03:tz',
+    projects: ['chromium-412'],
+    open: async (p) => {
+      // < 64em подменю выезжает после прокрутки за шапку (frame/header.ts)
+      await p.evaluate(() => scrollBy(0, 900));
+      await expect(p.locator('.subnav.is-on')).toBeAttached({ timeout: 5_000 });
+      await (await need(p, '.subnav__toggle[popovertarget]')).click();
+      return dialog('subnav-list')(p);
     },
   },
   {
@@ -85,8 +101,44 @@ const STATES: State[] = [
       return undefined;
     },
   },
-  { name: 'квиз, шаг 1', key: 'T15', open: async (p) => (await run(p, 'quiz'), dialog('quiz')(p)) },
-  { name: 'превью ячейки', key: 'T09', open: async (p) => (await run(p, 'chess-cell'), '#cell-preview') },
+  {
+    name: 'бронь',
+    key: 'T08:free',
+    open: async (p) => {
+      await requireConvert(p); // форма брони — lead-form convert
+      await (await need(p, '[commandfor="lead"][data-intent="book"]')).click();
+      await dialog('lead')(p);
+      await expect(p.locator('#lead[open] form').first()).toBeVisible({ timeout: 5_000 });
+      return '#lead';
+    },
+  },
+  {
+    name: 'квиз, шаг 1',
+    key: 'T15',
+    open: async (p) => {
+      await openQuiz(p, 'T15');
+      return '#quiz';
+    },
+  },
+  {
+    name: 'квиз, шаг 4',
+    key: 'T15',
+    open: async (p) => {
+      await walk(p, await openQuiz(p, 'T15'), WIDE, 'pointer', 4);
+      return '#quiz';
+    },
+  },
+  {
+    name: 'квиз: результат',
+    key: 'T15',
+    open: async (p) => {
+      const q = await openQuiz(p, 'T15');
+      await walk(p, q, WIDE);
+      await expect(result(q)).toBeVisible();
+      return '#quiz';
+    },
+  },
+  { name: 'превью ячейки', key: 'T09k', projects: ['chromium-412'], open: async (p) => (await run(p, 'chess-cell'), '#cell-preview') },
   { name: 'шахматка с фильтром', key: 'T09', open: async (p) => (await run(p, 'chess-filter'), undefined) },
   { name: 'вьюер плана', key: 'T08:free', open: async (p) => (await run(p, 'plan-open'), dialog('plan-viewer')(p)) },
   {
@@ -99,11 +151,25 @@ const STATES: State[] = [
     },
   },
   {
+    name: 'калькулятор: комбо',
+    key: 'T18:semeynaya-ipoteka',
+    hash: '#prog=combo',
+    open: async (p) => {
+      await wakeCalc(p, 'mortgage-calc');
+      const c = p.locator('mortgage-calc');
+      // кредит выше лимита семейной — два договора, ПСК у каждого (D85)
+      await c.locator('input[name$="price"]').fill('20000000');
+      await c.locator('input[name$="price"]').press('Tab');
+      await expect(c.locator('[data-slot="k1"]')).toBeVisible();
+      return 'mortgage-calc';
+    },
+  },
+  {
     name: 'калькулятор: рассрочка',
     key: 'T18:rassrochka',
     open: async (p) => {
-      const c = await need(p, 'installment-calc');
-      await c.locator('input[type="range"]').first().focus();
+      await wakeCalc(p, 'installment-calc');
+      await p.locator('installment-calc input[type="range"]').first().focus();
       await p.keyboard.press('ArrowRight');
       return 'installment-calc'; // #rassrochka — только у <Raschet> лота
     },
@@ -121,12 +187,52 @@ const STATES: State[] = [
       return 'family-check';
     },
   },
+  {
+    name: 'ошибка загрузки JSON',
+    key: 'T15',
+    allowErrors: [CATALOG_JSON],
+    before: async (p) => {
+      await p.route(CATALOG_JSON, (r) => r.abort('failed'));
+    },
+    open: async (p) => {
+      await run(p, 'filter-open'); // первый ввод будит движок → JSON
+      await expect(p.getByRole('button', { name: /Повторить/ }).first()).toBeVisible({ timeout: 10_000 });
+      return undefined;
+    },
+  },
 ];
 
+/** Состояния эталонов из templates.json `states` (STATE_IDS) */
+const TEMPLATE_STATES: Record<string, (page: Page) => Promise<string | undefined>> = {
+  'filters-open': async (p) => (await run(p, 'filter-open'), dialog('filters')(p)),
+  'tab-floor': async (p) => {
+    const tab = await need(p, 'tab-set [role="tab"][aria-controls$="floor-panel"]');
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    return 'tab-set';
+  },
+};
+
 for (const s of STATES)
-  test(`axe состояние «${s.name}» (${s.key})`, async ({ page }, info) => {
-    const e = tpl(s.key);
-    await visit(page, e.url);
-    const scope = await s.open(page);
-    verdict(info, e, await axe(page, scope));
+  test.describe(`axe состояние «${s.name}» (${s.key})`, () => {
+    if (s.allowErrors) test.use({ allowErrors: s.allowErrors });
+    test('0 нарушений', async ({ page }, info) => {
+      if (s.projects) only(info, ...s.projects);
+      const e = tpl(s.key);
+      await s.before?.(page);
+      await visit(page, e.url, { hash: s.hash });
+      const scope = await s.open(page);
+      verdict(info, e, await axe(page, scope));
+    });
   });
+
+for (const e of TEMPLATES)
+  for (const st of e.states ?? [])
+    test(`axe ${e.key} · состояние ${st}`, async ({ page }, info) => {
+      await requirePage(page, e.url);
+      if (e.fixture && isFixture(e.fixture)) await applyFixture(page, e.fixture);
+      await page.goto(e.url);
+      const open = TEMPLATE_STATES[st];
+      if (!open) throw new Error(`a11y: состояние «${st}» без сценария (STATE_IDS)`);
+      verdict(info, e, await axe(page, await open(page)));
+    });

@@ -1,121 +1,388 @@
 {
   "env": {},
   "lint": {
-    "[stylelint] src/styles/layout.css no-duplicate-selectors: Duplicate selector \".hdr__phone\"": "core",
-    "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".slider__track\"": "core",
-    "[stylelint] src/styles/zhk/index.css declaration-block-no-redundant-longhand-properties: Expected shorthand property \"place-self\"": "complex",
-    "[stylelint] src/styles/layout.css no-duplicate-selectors: Duplicate selector \".subnav__list\"": "core",
-    "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".ftr__in\"": "core",
-    "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".ftr__idea\"": "core"
+    "[stylelint] src/styles/layout.css no-duplicate-selectors: Duplicate selector \".hdr__phone\"": {
+      "zone": "core",
+      "n": 1
+    },
+    "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".slider__track\"": {
+      "zone": "core",
+      "n": 1
+    },
+    "[stylelint] src/styles/zhk/index.css declaration-block-no-redundant-longhand-properties: Expected shorthand property \"place-self\"": {
+      "zone": "complex",
+      "n": 1
+    },
+    "[stylelint] src/styles/layout.css no-duplicate-selectors: Duplicate selector \".subnav__list\"": {
+      "zone": "core",
+      "n": 1
+    },
+    "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".ftr__in\"": {
+      "zone": "core",
+      "n": 1
+    },
+    "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".ftr__idea\"": {
+      "zone": "core",
+      "n": 1
+    }
   },
   "lint-styles": {},
   "layout": {
-    "[hyphen] «№ 50-00-000103-2025;» в p.disclaimer · 360x800 T29e /404.html": "core",
-    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 360x800 T29e /404.html": "core",
-    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 390x800 T29e /404.html": "core",
-    "[hyphen] «№ 50-00-000103-2025;» в p.disclaimer · 360x800 T27:karta-sayta /karta-sayta/": "core",
-    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 360x800 T27:karta-sayta /karta-sayta/": "core",
-    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 390x800 T27:karta-sayta /karta-sayta/": "core"
+    "[hyphen] «№ 50-00-000103-2025;» в p.disclaimer · 360x800 T29e /404.html": {
+      "zone": "core",
+      "n": 1
+    },
+    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 360x800 T29e /404.html": {
+      "zone": "core",
+      "n": 1
+    },
+    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 390x800 T29e /404.html": {
+      "zone": "core",
+      "n": 1
+    },
+    "[hyphen] «№ 50-00-000103-2025;» в p.disclaimer · 360x800 T27:karta-sayta /karta-sayta/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 360x800 T27:karta-sayta /karta-sayta/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 390x800 T27:karta-sayta /karta-sayta/": {
+      "zone": "core",
+      "n": 1
+    }
   },
   "seo-assert": {
-    "[seo-assert] [nbsp] /404.html: U+00A0/U+202F/U+2011/U+00AD в title, og:title (tpMeta)": "core",
-    "[seo-assert] [og] /404.html: og:title «Страница не найдена | Окоём» ≠ «Страница не найдена»": "core",
-    "[seo-assert] [route-contract] /dokumenty/: в published(), нет в dist": "content",
-    "[seo-assert] [route-contract] /faq/: в published(), нет в dist": "content",
-    "[seo-assert] [route-contract] /kontakty/: в published(), нет в dist": "convert",
-    "[seo-assert] [route-contract] /o-kompanii/: в published(), нет в dist": "content",
-    "[seo-assert] [route-contract] /o-proekte/: в published(), нет в dist": "content",
-    "[seo-assert] [route-contract] /partneram/: в published(), нет в dist": "convert",
-    "[seo-assert] [route-contract] /vladelcam/: в published(), нет в dist": "content",
-    "[seo-assert] [route-contract] /zapis-na-prosmotr/: в published(), нет в dist": "convert",
-    "[seo-assert] [llms] /llms.txt: ссылка на /o-kompanii/: нет в dist": "content",
-    "[seo-assert] [llms] /llms.txt: ссылка на /kontakty/: нет в dist": "convert",
-    "[seo-assert] [llms] /llms.txt: ссылка на /faq/: нет в dist": "content",
-    "[seo-assert] [llms] /llms.txt: ссылка на /o-proekte/: нет в dist": "content",
-    "[seo-assert] [sitemap] /dokumenty/: в sitemap, нет в dist": "content",
-    "[seo-assert] [sitemap] /faq/: в sitemap, нет в dist": "content",
-    "[seo-assert] [sitemap] /kontakty/: в sitemap, нет в dist": "convert",
-    "[seo-assert] [sitemap] /o-kompanii/: в sitemap, нет в dist": "content",
-    "[seo-assert] [sitemap] /o-proekte/: в sitemap, нет в dist": "content",
-    "[seo-assert] [sitemap] /partneram/: в sitemap, нет в dist": "convert",
-    "[seo-assert] [sitemap] /vladelcam/: в sitemap, нет в dist": "content",
-    "[seo-assert] [sitemap] /zapis-na-prosmotr/: в sitemap, нет в dist": "convert"
+    "[seo-assert] [nbsp] /404.html: U+00A0/U+202F/U+2011/U+00AD в title, og:title (tpMeta)": {
+      "zone": "core",
+      "n": 1
+    },
+    "[seo-assert] [og] /404.html: og:title «Страница не найдена | Окоём» ≠ «Страница не найдена»": {
+      "zone": "core",
+      "n": 1
+    },
+    "[seo-assert] [route-contract] /dokumenty/: в published(), нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [route-contract] /faq/: в published(), нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [route-contract] /kontakty/: в published(), нет в dist": {
+      "zone": "convert",
+      "n": 1
+    },
+    "[seo-assert] [route-contract] /o-kompanii/: в published(), нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [route-contract] /o-proekte/: в published(), нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [route-contract] /partneram/: в published(), нет в dist": {
+      "zone": "convert",
+      "n": 1
+    },
+    "[seo-assert] [route-contract] /vladelcam/: в published(), нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [route-contract] /zapis-na-prosmotr/: в published(), нет в dist": {
+      "zone": "convert",
+      "n": 1
+    },
+    "[seo-assert] [llms] /llms.txt: ссылка на /o-kompanii/: нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [llms] /llms.txt: ссылка на /kontakty/: нет в dist": {
+      "zone": "convert",
+      "n": 1
+    },
+    "[seo-assert] [llms] /llms.txt: ссылка на /faq/: нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [llms] /llms.txt: ссылка на /o-proekte/: нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [sitemap] /dokumenty/: в sitemap, нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [sitemap] /faq/: в sitemap, нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [sitemap] /kontakty/: в sitemap, нет в dist": {
+      "zone": "convert",
+      "n": 1
+    },
+    "[seo-assert] [sitemap] /o-kompanii/: в sitemap, нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [sitemap] /o-proekte/: в sitemap, нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [sitemap] /partneram/: в sitemap, нет в dist": {
+      "zone": "convert",
+      "n": 1
+    },
+    "[seo-assert] [sitemap] /vladelcam/: в sitemap, нет в dist": {
+      "zone": "content",
+      "n": 1
+    },
+    "[seo-assert] [sitemap] /zapis-na-prosmotr/: в sitemap, нет в dist": {
+      "zone": "convert",
+      "n": 1
+    }
   },
   "link-graph": {
-    "[link-graph] [menu-footer] /404.html: ссылки #menu нет в футере: /zhk/": "core",
-    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /o-proekte/": "content",
-    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /o-kompanii/": "content",
-    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /dokumenty/": "content",
-    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /vladelcam/": "content",
-    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /partneram/": "convert",
-    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /faq/": "content",
-    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /kontakty/": "convert",
-    "[link-graph] [href] /karta-sayta/: цель нет в dist (404): /zapis-na-prosmotr/": "convert",
-    "[link-graph] [karta] /karta-sayta/: нет 5 i-страниц: /zhk/olhovyy-yar/ /zhk/sosnovaya-gryada/ /zhk/starye-lipy/ /zhk/tihiy-zaton/ …": "complex"
+    "[link-graph] [menu-footer] /404.html: ссылки #menu нет в футере: /zhk/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /o-proekte/": {
+      "zone": "content",
+      "n": 1
+    },
+    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /o-kompanii/": {
+      "zone": "content",
+      "n": 1
+    },
+    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /dokumenty/": {
+      "zone": "content",
+      "n": 1
+    },
+    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /vladelcam/": {
+      "zone": "content",
+      "n": 1
+    },
+    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /partneram/": {
+      "zone": "convert",
+      "n": 1
+    },
+    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /faq/": {
+      "zone": "content",
+      "n": 1
+    },
+    "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /kontakty/": {
+      "zone": "convert",
+      "n": 1
+    },
+    "[link-graph] [href] /karta-sayta/: цель нет в dist (404): /zapis-na-prosmotr/": {
+      "zone": "convert",
+      "n": 1
+    },
+    "[link-graph] [karta] /karta-sayta/: нет 5 i-страниц: /zhk/olhovyy-yar/ /zhk/sosnovaya-gryada/ /zhk/starye-lipy/ /zhk/tihiy-zaton/ …": {
+      "zone": "complex",
+      "n": 1
+    }
   },
   "e2e": {
-    "[e2e] dialogs.spec.ts › правило «Записаться на показ» (80 §80.1): ◇ только при форме viewing на странице [chromium-1440]": "core",
-    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [chromium-360]": "core",
-    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [chromium-412]": "core",
-    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [chromium-1440]": "core",
-    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [webkit-iphone]": "core",
-    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [webkit-1440]": "core",
-    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Enter на кнопке команды после frame → открыт ≤ 1,2 с [chromium-412]": "core",
-    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Space на кнопке команды после frame → открыт ≤ 1,2 с [chromium-412]": "core",
-    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Enter на кнопке команды после frame → открыт ≤ 1,2 с [chromium-1440]": "core",
-    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Space на кнопке команды после frame → открыт ≤ 1,2 с [chromium-1440]": "core",
-    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Enter на кнопке команды после frame → открыт ≤ 1,2 с [webkit-1440]": "core",
-    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Space на кнопке команды после frame → открыт ≤ 1,2 с [webkit-1440]": "core",
-    "[e2e] dialogs.spec.ts › возврат фокуса с бара (360, no-preference) › #napisat с бара, закрыть ✕ → фокус на кнопке бара (2.4.3) [chromium-360]": "core"
+    "[e2e] dialogs.spec.ts › правило «Записаться на показ» (80 §80.1): ◇ только при форме viewing на странице [chromium-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [chromium-360]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [chromium-412]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [chromium-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [webkit-iphone]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › заявка (#lead) › closedby=\"closerequest\": фон не закрывает, Esc — да, фокус обратно [webkit-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Enter на кнопке команды после frame → открыт ≤ 1,2 с [chromium-412]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Space на кнопке команды после frame → открыт ≤ 1,2 с [chromium-412]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Enter на кнопке команды после frame → открыт ≤ 1,2 с [chromium-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Space на кнопке команды после frame → открыт ≤ 1,2 с [chromium-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Enter на кнопке команды после frame → открыт ≤ 1,2 с [webkit-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › клавиатура с первого раза › #lead: Space на кнопке команды после frame → открыт ≤ 1,2 с [webkit-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › возврат фокуса с бара (360, no-preference) › #napisat с бара, закрыть ✕ → фокус на кнопке бара (2.4.3) [chromium-360]": {
+      "zone": "core",
+      "n": 1
+    }
   },
   "lint-content": {
-    "[lint-content] [d37] /404.html: «трейд-ин» → «обмен квартиры (трейд-ин)» (D37): «…купить Ипотека, рассрочка, трейд-ин и бронь»": "core",
-    "[lint-content] [d37] /llms.txt: «трейд-ин» → «обмен квартиры (трейд-ин)» (D37): «…емейная ипотека, рассрочка, трейд-ин, эскроу, бронь, сделка дист…» (llms.txt)": "core",
-    "[lint-content] [latin] scripts/media/og.config.mjs: латиница «vl» (168-ФЗ, 53-ФЗ): «vl-EXT» (og.config frame)": "media",
-    "[lint-content] [latin] scripts/media/og.config.mjs: латиница «EXT» (168-ФЗ, 53-ФЗ): «vl-EXT» (og.config frame)": "media"
+    "[lint-content] [d37] /404.html: «трейд-ин» → «обмен квартиры (трейд-ин)» (D37): «…купить Ипотека, рассрочка, трейд-ин и бронь»": {
+      "zone": "core",
+      "n": 1
+    },
+    "[lint-content] [d37] /llms.txt: «трейд-ин» → «обмен квартиры (трейд-ин)» (D37): «…емейная ипотека, рассрочка, трейд-ин, эскроу, бронь, сделка дист…» (llms.txt)": {
+      "zone": "core",
+      "n": 1
+    },
+    "[lint-content] [latin] scripts/media/og.config.mjs: латиница «vl» (168-ФЗ, 53-ФЗ): «vl-EXT» (og.config frame)": {
+      "zone": "media",
+      "n": 1
+    },
+    "[lint-content] [latin] scripts/media/og.config.mjs: латиница «EXT» (168-ФЗ, 53-ФЗ): «vl-EXT» (og.config frame)": {
+      "zone": "media",
+      "n": 1
+    }
   },
   "iptc": {
-    "[iptc] [iptc] /_astro/olhovyy-yar-aerosemka.CZq9cKGP_Z1dE4Y2.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/olhovyy-yar-dvor.9TTyF4IO_blW1F.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/olhovyy-yar-fasad-4x3.3a3dcd0c.BQO72H8O_1aL6Xs.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/olhovyy-yar-fasad-4x3.3a3dcd0c.BQO72H8O_1cj5o0.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/olhovyy-yar-fasad-4x3.3a3dcd0c.BQO72H8O_T4ohq.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/olhovyy-yar-fasad.DqYfWAuW_1qAmKq.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/olhovyy-yar-kuhnya-gostinaya.evkNXjZj_ZwVQWW.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/sosnovaya-gryada-aerosemka.rEVHH175_APeXB.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/sosnovaya-gryada-dvor.CFH7JfqK_Z3umBv.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/sosnovaya-gryada-fasad-4x3.15da4f28.CKijTe2N_Xh7ck.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/sosnovaya-gryada-fasad-4x3.15da4f28.CKijTe2N_ZTb7JY.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/sosnovaya-gryada-fasad-4x3.15da4f28.CKijTe2N_Zk7lvp.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/sosnovaya-gryada-fasad.TfX_UQFE_eP2lU.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/sosnovaya-gryada-kuhnya-gostinaya.PT-4q4g2_ZtRrTr.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/starye-lipy-aerosemka.BbKITKzh_1kWaGg.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/starye-lipy-dvor.CNyKlVMu_qukoT.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/starye-lipy-fasad-4x3.d3341f32.CY_0u79y_Z1azxdA.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/starye-lipy-fasad-4x3.d3341f32.CY_0u79y_Z2a8mWP.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/starye-lipy-fasad-4x3.d3341f32.CY_0u79y_ZRkQ71.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/starye-lipy-fasad.CupCJhKB_dYaBL.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/starye-lipy-kuhnya-gostinaya.Ci8x5YHb_2vAIoe.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/tihiy-zaton-aerosemka.CKNe7eAy_1lcnT2.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/tihiy-zaton-dvor.EKJcxBQT_1QaSHh.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/tihiy-zaton-fasad-4x3.d55eea91.DBduBOUV_2kCCMD.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/tihiy-zaton-fasad-4x3.d55eea91.DBduBOUV_Z1Hvw9h.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/tihiy-zaton-fasad-4x3.d55eea91.DBduBOUV_Z20KdfQ.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/tihiy-zaton-fasad.CrWszxOz_Z17ytlS.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/tihiy-zaton-kuhnya-gostinaya.Da97zoXb_1Tpuxg.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/vysokiy-lug-fasad-4x3.f6f0f4f8.bmJlCpf8_Z1s2osB.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/vysokiy-lug-fasad-4x3.f6f0f4f8.bmJlCpf8_ZEaynw.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/vysokiy-lug-fasad-4x3.f6f0f4f8.bmJlCpf8_ZlURgW.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/vysokiy-lug-fasad-4x5.a16e3a69.BRlJXJ9z_Z15cJQ3.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/vysokiy-lug-fasad-4x5.a16e3a69.BRlJXJ9z_ZSdHMF.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/vysokiy-lug-fasad-4x5.a16e3a69.BRlJXJ9z_ZtfWwp.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/vysokiy-lug-fasad.BxTke1DF_1fCUxr.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/vysokiy-lug-fasad.BxTke1DF_28l4I2.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/vysokiy-lug-fasad.BxTke1DF_Z18V3Ep.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
-    "[iptc] [iptc] /_astro/vysokiy-lug-fasad.BxTke1DF_ZTuasz.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core"
+    "[iptc] [iptc] /_astro/olhovyy-yar-aerosemka…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/olhovyy-yar-dvor…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/olhovyy-yar-fasad-4x3…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/olhovyy-yar-fasad-4x3…avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 2
+    },
+    "[iptc] [iptc] /_astro/olhovyy-yar-fasad…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/olhovyy-yar-kuhnya-gostinaya…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/sosnovaya-gryada-aerosemka…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/sosnovaya-gryada-dvor…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/sosnovaya-gryada-fasad-4x3…avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 2
+    },
+    "[iptc] [iptc] /_astro/sosnovaya-gryada-fasad-4x3…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/sosnovaya-gryada-fasad…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/sosnovaya-gryada-kuhnya-gostinaya…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/starye-lipy-aerosemka…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/starye-lipy-dvor…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/starye-lipy-fasad-4x3…avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 2
+    },
+    "[iptc] [iptc] /_astro/starye-lipy-fasad-4x3…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/starye-lipy-fasad…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/starye-lipy-kuhnya-gostinaya…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/tihiy-zaton-aerosemka…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/tihiy-zaton-dvor…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/tihiy-zaton-fasad-4x3…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/tihiy-zaton-fasad-4x3…avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 2
+    },
+    "[iptc] [iptc] /_astro/tihiy-zaton-fasad…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/tihiy-zaton-kuhnya-gostinaya…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/vysokiy-lug-fasad-4x3…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/vysokiy-lug-fasad-4x3…avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 2
+    },
+    "[iptc] [iptc] /_astro/vysokiy-lug-fasad-4x5…avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 3
+    },
+    "[iptc] [iptc] /_astro/vysokiy-lug-fasad…avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 3
+    },
+    "[iptc] [iptc] /_astro/vysokiy-lug-fasad…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    }
   },
   "consent": {
-    "[e2e] legal/consent.spec.ts › [consent] cookie и Метрика › до выбора и после «Отклонить» — Метрики нет; после «Принять» — init без webvisor [chromium-360]": "convert",
-    "[e2e] legal/consent.spec.ts › [consent] cookie и Метрика › до выбора и после «Отклонить» — Метрики нет; после «Принять» — init без webvisor [chromium-1440]": "convert"
+    "[e2e] legal/consent.spec.ts › [consent] cookie и Метрика › до выбора и после «Отклонить» — Метрики нет; после «Принять» — init без webvisor [chromium-360]": {
+      "zone": "convert",
+      "n": 1
+    },
+    "[e2e] legal/consent.spec.ts › [consent] cookie и Метрика › до выбора и после «Отклонить» — Метрики нет; после «Принять» — init без webvisor [chromium-1440]": {
+      "zone": "convert",
+      "n": 1
+    }
   }
 }

@@ -3,7 +3,7 @@
 // FamilyCheck fit → `#prog=family&children=N` в калькулятор, not_fit → рыночная. Числа — эталоны vitest buy.
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { exists, need, only, visit } from './helpers.ts';
+import { need, notDelivered, only, requirePage, visit } from './helpers.ts';
 
 test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440', 'webkit-iphone'));
 
@@ -21,7 +21,7 @@ test('семейная, 2 детей → hash и «Покажу квартиры
   await expect(budget).toHaveText(/Покажу квартиры до\s+[\d,]+\s*млн/);
   const carry = JSON.parse((await budget.getAttribute('data-carry')) ?? '{}') as { price?: string };
   expect(carry.price, 'data-carry {price: "-X"}').toMatch(/^-\d+/);
-  test.skip(!(await exists(page, '/kvartiry/')), '/kvartiry/ нет в сборке — T15 не сдан');
+  await requirePage(page, '/kvartiry/');
   await budget.click();
   await expect(page).toHaveURL(/\/kvartiry\/\?(?:.*&)?price=/, { timeout: 10_000 });
 });
@@ -38,7 +38,7 @@ test('комбо: семейная при цене выше лимита — д�
   await visit(page, 'T18:semeynaya-ipoteka', { hash: '#prog=combo' }); // combo — вкладка «Семейная», комбо включается само
   const calc = await need(page, 'mortgage-calc');
   const price = calc.locator('input[name$="price"]');
-  test.skip(!(await price.count()), 'поля цены нет — калькулятор лота');
+  if (!(await price.count())) notDelivered(page.url(), 'mortgage-calc: нет поля цены');
   await price.fill('20000000'); // кредит 16 млн: семейная до лимита + рыночная на остаток (D85)
   await price.press('Tab');
   await expect(calc.locator('[data-slot="k1"]')).toBeVisible();

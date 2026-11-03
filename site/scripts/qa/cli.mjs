@@ -2,7 +2,9 @@
 // разбор аргументов, цели проверки (ключи templates.json, URL, файл со списком), Chrome stable через Playwright, контексты.
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { loadTemplates, selectTemplates, templateOf } from './templates.mjs';
+import { delivered, loadTemplates, selectTemplates, templateOf } from './templates.mjs';
+
+export { delivered };
 
 const require = createRequire(import.meta.url);
 
@@ -45,23 +47,6 @@ export function targets(list, entries = delivered(loadTemplates())) {
     const e = entries.find((x) => x.url === a);
     return [e ?? { key: a, url: a, t: templateOf(a) }];
   });
-}
-
-/**
- * Сданные эталоны (verify --zone, D112): QA_DELIVERED="T04:tz,T05" снимает pending у этих ключей и шаблонов —
- * их провалы становятся ошибками, как в LH
- * @param {ReturnType<typeof loadTemplates>} entries
- */
-export function delivered(entries, env = process.env) {
-  const keys = new Set(
-    (env.QA_DELIVERED ?? '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
-  );
-  return keys.size
-    ? entries.map((e) => (keys.has(e.key) || keys.has(e.t) || keys.has(`${e.t}:${e.variant}`) ? { ...e, pending: false } : e))
-    : entries;
 }
 
 /** Окна первого экрана 03 §4 (11 вьюпортов, SPEC §6.7) */

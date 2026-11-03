@@ -3,6 +3,7 @@
 //   node scripts/qa/shot.mjs <base> <outdir> [--widths 360,390,1024,1440] [--viewport] [--selector css] [T01 T08:free /url …]
 //   · без аргументов — все эталоны templates.json; страница с 404 (pending) — пропуск;
 //   · --viewport — только первый экран; --selector — снимок элемента;
+//   · --forced — forced-colors: active + тёмная схема (ревью plans r1 design: стены и плашки планов, генплана, локации);
 //   · вывод: <outdir>/<key>@<w>.png + <outdir>/shots.json (вход qa/sheet.mjs).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,6 +26,7 @@ const flag = (name) => {
 const widths = opt('--widths', '360,390,1024,1440').split(',').map(Number);
 const selector = opt('--selector');
 const viewportOnly = flag('--viewport');
+const forced = flag('--forced');
 const [base, out = 'dist-report/shots', ...rest] = argv;
 if (!base) {
   console.error('usage: node scripts/qa/shot.mjs <base> <outdir> [--widths …] [--viewport] [--selector css] [T01 /url …]');
@@ -53,6 +55,7 @@ try {
       deviceScaleFactor: 1,
       isMobile: mobile,
       hasTouch: mobile,
+      ...(forced ? { forcedColors: /** @type {const} */ ('active'), colorScheme: /** @type {const} */ ('dark') } : {}),
     });
     for (const it of items) {
       const page = await ctx.newPage();
@@ -82,7 +85,7 @@ try {
         scrollTo(0, 0);
       });
       await page.waitForTimeout(300);
-      const file = `${it.key.replace(/[:/]/g, '-')}@${w}.png`;
+      const file = `${it.key.replace(/[:/]/g, '-')}@${w}${forced ? '-forced' : ''}.png`;
       if (selector)
         await page
           .locator(selector)
