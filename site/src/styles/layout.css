@@ -482,11 +482,12 @@
     min-inline-size: 0;
     contain: inline-size;
   }
+  /* overflow режет кольцо фокуса 30 §30.6 (2 + 5 px): поле 6 px внутри ленты, минус — снаружи (ревью buy r2 design) */
   .crumbs ol {
     display: flex;
     gap: var(--space-2);
-    margin: 0;
-    padding: 0;
+    margin: -6px;
+    padding: 6px;
     overflow-x: auto;
     font: 400 0.875rem/1.25rem var(--font-sans);
     white-space: nowrap;

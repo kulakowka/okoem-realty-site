@@ -252,9 +252,10 @@
     --btn-fg: var(--ink-900);
   }
   /* Tertiary — цвет текста своей поверхности: на .surface--dark — night-text (ревью complex: ink-900 на pine-900 = 1,05) */
+  /* Tertiary — тоже кнопка: цель 48 (D102 п. 2; было 44, ревью qa-gates r2) */
   .btn--tertiary {
     --btn-fg: var(--color-text);
-    min-block-size: var(--control-tap-chip);
+    min-block-size: var(--control-tap);
     padding: 0;
     text-decoration: underline 1px;
     text-underline-offset: 0.2em;
@@ -320,6 +321,12 @@
   .tabs__tab[aria-selected='true'] {
     color: var(--ink-900);
     box-shadow: inset 0 -2px var(--pine-700);
+  }
+  /* выбранная в фокусе: полоса и кольцо 30 §30.6 — одной тенью (своя тень вкладки перебивала кольцо, ревью qa-gates r2) */
+  .tabs__tab[aria-selected='true']:focus-visible {
+    box-shadow:
+      inset 0 -2px var(--pine-700),
+      0 0 0 5px var(--ink-900);
   }
   .tabs__panel {
     padding-block: var(--space-5);

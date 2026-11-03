@@ -318,6 +318,10 @@ export default function postbuild() {
         }
         // встроенная на всех страницах точка входа L1 больше никому не нужна (ни одна страница не ссылается)
         const gone = [...inlined].filter((e) => !kept.has(e));
+        // …и ни один чанк: импорт из неё (`__vitePreload`, общий код rolldown) после удаления — SyntaxError на клике
+        // (ревью buy r2 design п. 7) — роняем сборку, а не выпускаем битый остров
+        const users = [...code].filter(([f, src]) => !gone.includes(f) && gone.some((e) => src.includes(`./${e}`)));
+        if (users.length) throw new Error(`[boot-inline] чанки импортируют встроенную точку входа L1: ${users.map(([f]) => f).join(', ')}`);
         await Promise.all(gone.map((e) => rm(join(astro, e), { force: true })));
         for (const e of await readdir(astro).catch(() => []))
           if (e.endsWith('.css')) {

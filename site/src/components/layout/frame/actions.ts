@@ -65,6 +65,9 @@ function toggle(k: Kind, id: string, b: HTMLElement) {
   if (!was && items.length >= LIMIT[k]) return toast(FULL[k]);
   write(k, was ? items.filter((x) => x.id !== id) : [{ id, t: Date.now() }, ...items]);
   counts();
+  // параметр визита (80 §80.14): fav_add · fav_remove · cmp_add — Метрика convert слушает `param`
+  const name = k === 'fav' ? (was ? 'fav_remove' : 'fav_add') : was ? '' : 'cmp_add';
+  if (name) document.dispatchEvent(new CustomEvent('param', { detail: { name, value: { lot: id } } }));
   if (was) return;
   pop([b, ...document.querySelectorAll(`.hdr__n--${k}, .bar__n--${k}`)]);
   const href = document.querySelector('.hdr__n--fav')?.closest('a')?.getAttribute('href'); // ♡ шапки → /izbrannoe/

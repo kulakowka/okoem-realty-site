@@ -25,7 +25,7 @@
     "test:overflow": "node scripts/qa/overflow.mjs https://localhost:${PORT:-$(node scripts/qa/port.mjs)} /,/404.html 320,360,390",
     "firebase:config": "node scripts/firebase-config.mjs",
     "qa:cert": "bash scripts/qa/cert.sh",
-    "lint": "prettier --check . --ignore-path .prettierignore --ignore-path ../.gitignore && node scripts/lint-styles.mjs",
+    "lint": "prettier --check . --ignore-path .prettierignore --ignore-path ../.gitignore && stylelint \"src/**/*.css\" && node scripts/lint-styles.mjs && node scripts/lint-content.mjs --src",
     "lint:styles": "node scripts/lint-styles.mjs",
     "test:html": "html-validate \"${OUT_DIR:-dist-audit}/**/*.html\"",
     "test:budget": "node scripts/budget.mjs --dist ${OUT_DIR:-dist-audit}",
