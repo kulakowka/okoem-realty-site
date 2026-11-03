@@ -3,12 +3,15 @@
 
 /** Dz `og` (70 §70.15.2) = DEMO_OG_TEXT в components/ui/disclaimer.ts */
 export const DEMO_OG = 'Демо · Визуализация · ИИ';
-/** Строка ИИ под Dz у кадров (70 §70.15.3: «изображения созданы с помощью ИИ») */
-export const AI_LINE = 'Изображение создано с помощью ИИ';
+/** razdel-* (30 §30.16.3) = DemoBar < 64em без ссылки (70 §70.15.1) */
+export const RAZDEL_NOTE = 'Демо-проект · компания вымышленная';
+/**
+ * Вторая строка под Dz у кадров: ИИ уже назван в Dz `og` («… · ИИ»), второе «ИИ» подряд — повтор (ревью r1 P2-7);
+ * строка говорит о вымышленной компании, как у razdel
+ */
+export const DEMO_LINE = RAZDEL_NOTE;
 /** D82: на кадрах vl дома 2-й очереди — условно (подпись vl-EXT, коротко для OG) */
 export const VL2_LINE = 'Дома 2-й очереди показаны условно';
-/** razdel-* (30 §30.16.3) */
-export const RAZDEL_NOTE = 'Демо-проект · компания вымышленная';
 
 /** Заголовки razdel-* = og:image:alt (OG_ALT в lib/seo.ts): alt называет то, что написано на картинке */
 export const RAZDEL = {
@@ -27,4 +30,4 @@ export const DEFAULT_OG = {
 };
 
 /** zhk-{slug}: кадр {z}-EXT, оговорки снизу; vl — с D82 */
-export const zhkNotes = (zhk) => [DEMO_OG, AI_LINE, ...(zhk === 'vl' ? [VL2_LINE] : [])];
+export const zhkNotes = (zhk) => [DEMO_OG, DEMO_LINE, ...(zhk === 'vl' ? [VL2_LINE] : [])];

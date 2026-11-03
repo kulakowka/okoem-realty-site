@@ -62,4 +62,63 @@
     background: var(--chalk-0);
     padding: var(--space-3);
   }
+  .plan-dev--off {
+    display: none;
+  }
+  /* этап 3: боксы карт (как .zhk-map complex — 4:3 с полем) и панели лота (328 × 224, поле 16 / 16 / 36) */
+  .plan-dev__map {
+    display: grid;
+    place-items: center;
+    padding: var(--space-5);
+    background: var(--chalk-0);
+  }
+  .plan-dev__map img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+  }
+  .plan-dev__map--4x3 {
+    aspect-ratio: 4 / 3;
+    inline-size: min(480px, 100%);
+  }
+  .plan-dev__desk.plan-dev__map--4x3 {
+    inline-size: min(755px, 100%);
+  }
+  .plan-dev__map--21x9 {
+    aspect-ratio: 4 / 3;
+    inline-size: min(1104px, 100%);
+  }
+  @media (width >= 64em) {
+    .plan-dev__map--21x9 {
+      aspect-ratio: 21 / 9;
+    }
+  }
+  .plan-dev__wide {
+    inline-size: min(1104px, 100%);
+    padding: 0;
+  }
+  .plan-dev__files {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--space-4);
+  }
+  .plan-dev__files figure {
+    inline-size: 100%;
+    margin: 0;
+  }
+  .plan-dev__files figcaption {
+    font-size: var(--fs-xs);
+  }
+  .plan-dev__panel {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 328 / 224;
+    padding: var(--space-4) var(--space-4) var(--space-9);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-50);
+  }
+  .plan-dev__panel--4x3 {
+    aspect-ratio: 4 / 3;
+  }
 }

@@ -2,7 +2,7 @@
 // Статические бюджеты страниц dist (SPEC §6.1, D76, D46, D77, 60 §60.14; порт budget.mjs «Сажени» 🔧). usage:
 //   node scripts/budget.mjs [--dist dist-audit] [--json file]
 // Ошибка CI: инлайн-CSS, CSS и [css-set], шрифты, [preload], [charset-1024], [boot-inline], [frame], [client-deps],
-// [svg-inline], [chrome-dom], [depth], [fuse], [templates]. HTML и DOM — предупреждение на бюджете, ошибка при ≥ 15 %
+// [svg-inline], [chrome-dom], [depth], [fuse], [templates], [layer-order]. HTML и DOM — предупреждение на бюджете, ошибка при ≥ 15 %
 // сверху (D76); DOM здесь — статично по HTML (без <template>), после load — qa/transfer.mjs. [img] — после media.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
@@ -104,8 +104,36 @@ export function chunkGraph(astroDir, entry, sizes = new Map()) {
   return { files: [...seen], br: total };
 }
 
+/** Канонический порядок каскадных слоёв — оператор `@layer a, b, …;` первой строки `src/styles/reset.css` (core) */
+export const LAYER_ORDER = (/^@layer\s+([^;{]+);/m.exec(readFileSync(join(SITE, 'src/styles/reset.css'), 'utf8'))?.[1] ?? '')
+  .split(',')
+  .map((x) => x.trim())
+  .filter(Boolean);
+
+/**
+ * `[layer-order]` (просьба complex): порядок слоёв задаёт первое появление имени в CSS страницы по порядку документа
+ * (инлайн `<style>`, затем `<link>`). Минификатор вправе убрать оператор порядка, если блоки и так идут по порядку,
+ * поэтому сверяется фактический порядок: имена верхнего уровня — подпоследовательность `LAYER_ORDER`, чужих имён нет.
+ * @param {string[]} texts CSS по порядку документа
+ * @returns {string[]} ошибки
+ */
+export function layerOrder(texts, canon = LAYER_ORDER) {
+  const seen = [];
+  for (const css of texts)
+    for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@layer\s+([\w-]+(?:\.[\w-]+)*(?:\s*,\s*[\w-]+(?:\.[\w-]+)*)*)\s*[;{]/g))
+      for (const name of m[1].split(',').map((x) => x.trim().split('.')[0])) if (!seen.includes(name)) seen.push(name);
+  const errors = seen.filter((n) => !canon.includes(n)).map((n) => `[layer-order] слой «${n}» вне ${canon.join(', ')}`);
+  const known = seen.filter((n) => canon.includes(n));
+  for (let i = 1; i < known.length; i++)
+    if (canon.indexOf(known[i]) < canon.indexOf(known[i - 1])) {
+      errors.push(`[layer-order] ${known.join(' → ')} ≠ ${canon.join(' → ')}`);
+      break;
+    }
+  return errors;
+}
+
 /** Проверка одной страницы: { url, t, html, dom, … , errors[], warnings[] } */
-export function checkPage({ url, html, t, css, fonts, fontBudget }) {
+export function checkPage({ url, html, t, css, fonts, fontBudget, cssText = new Map() }) {
   const errors = [];
   const warnings = [];
   const root = parseHtml(html);
@@ -144,6 +172,7 @@ export function checkPage({ url, html, t, css, fonts, fontBudget }) {
     if (size > CSS_BUDGET[name] * KB) errors.push(`[css] ${name}.css ${(size / KB).toFixed(1)} КБ > ${CSS_BUDGET[name]}`);
   }
   if (cssTotal > CSS_BUDGET.total * KB) errors.push(`[css] на странице ${(cssTotal / KB).toFixed(1)} КБ > ${CSS_BUDGET.total}`);
+  errors.push(...layerOrder([...styles.map((st) => st.text), ...links.map((h) => cssText.get(h) ?? '')]));
   const raschet = findAll(root, (n) => n.attrs.id === 'raschet' || (n.tag === 'section' && n.attrs['data-ad'] === 'mortgage')).length > 0;
   const need = { site: true, catalog: CATALOG.has(t), buy: BUY.has(t) || raschet };
   for (const k of ['site', 'catalog', 'buy']) {
@@ -186,20 +215,23 @@ export function checkPage({ url, html, t, css, fonts, fontBudget }) {
 
   // [svg-inline]: иконка с одним <use>, спрайт ≤ 5 символов-иконок (brand-* — не иконки), корни plan-* по шаблону (D77),
   // шкала HorizonMeter scale svg.hm__bar (D114)
-  let planRoots = 0;
+  // корень плана — план целиком: уровни ТХ и пентхауса и сторона «Зеркально» — один план (`plan-{id}-{lvl}[m]-t`,
+  // D77 — бюджет узлов и br на уровень; просьба lot)
+  const plans = new Set();
   for (const svg of findAll(root, (n) => n.tag === 'svg' && !n.inTemplate && !closest(n.parent, (p) => p.tag === 'svg'))) {
     const kids = svg.children.filter((c) => c.tag !== 'title');
     const symbols = kids.filter((c) => c.tag === 'symbol');
     const cls = (svg.attrs.class ?? '').split(/\s+/);
     if (cls.includes('hm__bar')) continue;
-    if (cls.some((c) => c === 'plan' || c.startsWith('plan-'))) planRoots++;
+    if (cls.some((c) => c === 'plan' || c.startsWith('plan-')))
+      plans.add(/^plan-(.+)-\d+m?-t$/.exec(svg.attrs['aria-labelledby'] ?? '')?.[1] ?? svg);
     else if (kids.length === 1 && kids[0].tag === 'use') continue;
     else if (symbols.length && symbols.length === kids.length) {
       const icons = symbols.filter((s) => !(s.attrs.id ?? '').startsWith('brand-'));
       if (icons.length > ICON_SYMBOLS) errors.push(`[svg-inline] спрайт: ${icons.length} символов > ${ICON_SYMBOLS}`);
     } else errors.push(`[svg-inline] <svg class="${svg.attrs.class ?? ''}"> — не иконка, не спрайт, не план`);
   }
-  if (planRoots > (PLAN_ROOTS[t] ?? 0)) errors.push(`[svg-inline] корней plan-*: ${planRoots} > ${PLAN_ROOTS[t] ?? 0}`);
+  if (plans.size > (PLAN_ROOTS[t] ?? 0)) errors.push(`[svg-inline] корней plan-*: ${plans.size} > ${PLAN_ROOTS[t] ?? 0}`);
 
   // [chrome-dom]: каркас = потомки <body> вне <main>, без <template> и <script> (60 §60.14)
   const body = findAll(root, (n) => n.tag === 'body')[0];
@@ -251,10 +283,11 @@ export async function runBudget(dist) {
   const { ISLANDS } = await import('../src/types/contracts.ts');
   const tokens = JSON.parse(readFileSync(join(SITE, 'src/data/tokens.json'), 'utf8'));
   const css = new Map();
+  const cssText = new Map();
   const fonts = new Map();
   for (const f of walkFiles(dist)) {
     const u = urlOf(dist, f);
-    if (f.endsWith('.css')) css.set(u, br(readFileSync(f)));
+    if (f.endsWith('.css')) (css.set(u, br(readFileSync(f))), cssText.set(u, readFileSync(f, 'utf8')));
     if (f.endsWith('.woff2')) fonts.set(u, statSync(f).size);
   }
   const pages = walkFiles(dist)
@@ -263,7 +296,7 @@ export async function runBudget(dist) {
     .map((f) => {
       const url = urlOf(dist, f);
       const t = match(url)?.route.t ?? '—';
-      const r = checkPage({ url, html: readFileSync(f, 'utf8'), t, css, fonts, fontBudget: tokens.fonts.budget });
+      const r = checkPage({ url, html: readFileSync(f, 'utf8'), t, css, cssText, fonts, fontBudget: tokens.fonts.budget });
       if (t === '—') r.errors.push(`[route] ${url} не матчится на ROUTES`);
       return r;
     });
