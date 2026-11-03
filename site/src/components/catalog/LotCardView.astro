@@ -4,10 +4,10 @@
 // поэтому в ней оба заголовка (`title`, `titleShort`). Растяжка — ссылка заголовка; ♡ ⇄ и «Рассчитать платёж» — над ней.
 // DOM: row ≤ 20, tile ≤ 24, compact ≤ 16 (+ бейджи). Бейджей ≤ 2 (row, compact — 1); Dz — у контейнера выдачи.
 // Цена и ₽/м² — [data-price][data-queue] (D105); чип акции — ссылка на правила с data-end (70 §70.6.3).
-// План — <img loading=lazy> 240 × 210 (30 §30.9.2); у первых карточек 1Э (`eager`) — <svg><use href="…svg#plan">
-// (символ plans, 551d167): фигуры без текста LCP-кандидатом не бывают — LCP desktop T04/T05 остаётся H1 или Dz (D113,
-// D98), а <img> плана крупнее H1. +1 узел только у 4 карточек. «·» в строках — с неразрывным пробелом перед ним
-// (glue): точка не начинает строку на 320–390.
+// План — <img> 240 × 210 (30 §30.9.2), первые 4 — eager. TODO(qa): LCP desktop T04:sl, T05 — план, а не H1 (D98);
+// замена у eager-карточек — <svg viewBox="0 0 240 210" aria-hidden="true"><use href="{plan}#plan" width="240"
+// height="210"/></svg> (символ plans, 551d167), но гейт [contract] §7.3 З пускает в <use> только спрайт иконок —
+// просьба qa и core. «·» в строках — с неразрывным пробелом перед ним (glue): точка не начинает строку на 320–390.
 // ♡ ⇄ — в порядке взгляда: ⇄ левее ♡ — и в DOM (Tab) раньше.
 import Icon from '../ui/Icon.astro';
 import type { CardData, CardVariant } from './card';
@@ -36,22 +36,16 @@ const th = s.href.includes('/taunhaus/');
 ---
 
 <article class:list={['lot-card', `lot-card--${variant}`, !blank && `zhk--${card.zhk}`]} data-lot={lot}>
-  {eager ? (
-    <svg class="lot-card__plan" viewBox="0 0 240 210" aria-hidden="true">
-      <use href={`${s.plan}#plan`} width="240" height="210" />
-    </svg>
-  ) : (
-    <img
-      class="lot-card__plan"
-      src={s.plan || undefined}
-      width="240"
-      height="210"
-      alt=""
-      loading="lazy"
-      decoding="async"
-      data-slot="plan"
-    />
-  )}
+  <img
+    class="lot-card__plan"
+    src={s.plan || undefined}
+    width="240"
+    height="210"
+    alt=""
+    loading={eager ? 'eager' : 'lazy'}
+    decoding="async"
+    data-slot="plan"
+  />
   {badges.length > 0 && (
     <p class="lot-card__badges">
       {badges.map((b) =>

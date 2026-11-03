@@ -10,8 +10,9 @@
 | `zone-guard catalog` · prettier · stylelint · lint-styles | ✅ чисто |
 | JS по намерению (`qa/transfer.mjs`, 412 × 823, сборка зоны) | ✅ T04/T05/T15/T16: `filter-open` **7,3** · `chip-2k` 2,3 · `show-n` **7,5** · `more-24` **7,8** · `quiz` 1,4 КБ br (было 14,0 / 14,0 / 14,1); старт 3,8; JSON 6,5 отдельно. Из 7,8 у «Ещё» 3,9 — чанк `status`+`format`+`routes` (data/core): после `lotPath`/`offerPath` в main — ≈ 5,9 |
 | DOM после load (transfer) | T04:tz 1 247 · T05 tz-2k 1 400 (= бюджету, +4 узла `<use>`) · T15 1 286 · T16 1 376 · T25 792 · T26 591 |
-| LH desktop `[lcp-element]` (до `<use>`, сборка 5) | T04:tz ✅ h1 · T15 ✅ · T04:sl ❌ и T05 ❌ — `img.lot-card__plan`: натуральный размер файла LCP не ограничил → у 4 карточек 1Э `<svg><use>` (проверка — в accept) |
+| LH desktop `[lcp-element]` | T04:tz ✅ h1 · T15 ✅ · T04:sl ❌, T05 ❌ — `img.lot-card__plan` (100 × 4, LCP 248–283 мс); `<use>` упёрся в `[contract]` — см. № 5 |
 | Глазами (Playwright, `scratchpad`) | шторка 320/360 (`scrollWidth` тела = ширине, ✕ и «Показать» в окне), поповер «Комнаты» 1440 (применяется сразу, URL, «Применённые»), sticky «2 комн. · 229 квартир [Изменить]» + `--sticky-extra: 56px`, T15q `zhk=tz` — Dz одной строкой ТЗ, «Ещё» без движка (47 → 71 карточка, JS: оболочка, `more`, `data`, `view`, `cards`, `status`), T29 сравнение 360/1440 и избранное с проданной — Dz по очередям отмеченных |
+| `zone.sh accept catalog` (27693a4) | ❌ шаг 4 — красные чужие и общие: `seo-assert` 21 и `link-graph` 9 (T27, `/faq/` … нет в dist — content, convert), `lint-ads` 40 (`PlanCard` lot 36, `ZhkCard` complex 4 — как в этапе 2), `iptc` 54 и `lint-content` 4 (media, core), `html-validate` — разбор JSON отчёта (qa); `uniqueness` 11 — № 8; `[contract]` 128 — `<use>` плана (№ 5), исправлено откатом. Шаги 2–3 ✅ (check, unit 1842/1845, lint-styles, zone-guard, contract src, build) |
 | e2e `catalog.spec`, `fav.spec` (chromium-412, -1440, сборка 5) | 14 ✅; ❌ «ошибка JSON» — две строки с одним текстом и `Failed to fetch` без обработчика → исправлено (своя строка в шторке, `res.catch`); ❌ `fav.spec` × 4 — `frame/actions.ts` core в main пишет массив id (не `{v:1}`) |
 
 ### Архитектура JS после правок (§7.3 Ж, P0)
@@ -29,10 +30,10 @@
 | 2 · P1 | Dz HeroUi — все очереди области (spec P1-1) | ✅ SSR — очереди SSR-выдачи пресета (`m.queues`, без vl-1 и чужих ЖК: `/kvartiry/gotovye/` — только sl, sg), строки ЖК — `span.dz-i[data-queues]` (`QueueDz`, текст = `zhkText` побуквенно, тест 255 наборов); движок удаляет строки вне очередей текущей выдачи (`dz-live.ts`), пустая выдача — все строки |
 | 3 · P1 | Лид `pod-semeynuyu-ipoteku` (spec P1-2) | ✅ «Квартиры до 18,75 млн ₽. Ставка и лимит зависят от числа детей — посчитайте в калькуляторе» → `/kak-kupit/semeynaya-ipoteka/#raschet`, X — `[data-price][data-queue]` из `catalog.json fam`; `TODO(content)` — `landingText().lead` |
 | 4 · P1 | Десктоп выборщика (spec P1-3) | ✅ ≥ 64em кнопки групп — поповер (та же форма, `show()`, только поля группы, применяется сразу через 300 мс, Esc/клик мимо закрывают, фокус — на легенду и обратно на кнопку); «Ещё · {n}» (n — активные группы вне полосы) — панель 440; sticky-сводка 56 после ухода полосы, `--sticky-extra` (`desk.ts`, грузится только ≥ 64em) |
-| 5 · P1 | T04 desktop LCP — план (spec P1-4) | ✅ первые 4 карточки (eager, 1Э) — `<svg viewBox><use href="/plans/….svg#plan"/></svg>` (символ plans): фигуры без текста LCP-кандидатом не бывают; остальные — `<img loading=lazy>` по 30 §30.9.2 (+4 узла, а не +24). Натуральный размер файла вдвое меньше бокса LCP не спас (LH desktop до правки: T04:sl, T05 — `img.lot-card__plan`) |
+| 5 · P1 | T04 desktop LCP — план (spec P1-4) | ⏳ ждёт core/qa: натуральный размер файла вдвое меньше бокса LCP не ограничил (LH desktop: T04:tz ✅ h1, T15 ✅, T04:sl и T05 ❌ `img.lot-card__plan`); `<svg><use href="….svg#plan">` у 4 карточек 1Э проверен на сборке, но гейт `[contract]` §7.3 З пускает в `<use>` только спрайт иконок (128 ошибок) — откат на `<img>`, просьба core (строка в канон) и qa (гейт), замена — одна ветка `LotCardView.astro` (`TODO(qa)`) |
 | 6 · P1 | `carry` (spec P1-5) | ✅ формат 20 §20.21 `{path, q}` (`q` — строка или объект `data-carry`), только свой путь; оболочка снимает ключ при подключении и будит движок сразу (как html.q), «Ещё» при `carry` идёт в движок, а не в выдачу SSR; писатель — core (просьба) |
 | 7 · P1 | `chess.ts` стирает чужие ключи (spec P1-6) | ✅ `chessSearch()` — свои ключи поверх query, `cell` и прочие на месте (тест = `normalize()`); первый клик по чипу на холодной странице не теряется |
-| 8 · P1 | B19 из данных (spec P1-7) | ✅ числа — `formatNumber` («потолки 3,4–4,2 м»); абзац «как пользоваться» — только с фильтром (малый остаток — без) и называет группы фильтра этой страницы; + специфика: число планировок, евроформат, диапазон этажей. uniqueness — «Проверки» |
+| 8 · P1 | B19 из данных (spec P1-7) | ✅ числа — `formatNumber` («потолки 3,4–4,2 м»); абзац «как пользоваться» — только с фильтром (малый остаток — без), один на все страницы (гейт вычитает шинглы > ½ страниц — шаблон не роднит подборки, а варианты по группам роднили бы), без фразы H1 (`[kw-stuff]` семейной — 0); своё у подборки — 6 самых частых планировок с числом квартир и этажами, евроформат, этажи. ⏳ uniqueness 11 пар < 0,6 (0,46–0,60) — подборки с вложенными выборками (1-комн. ⊂ семейная, с террасой ⊂ 3-комн., сг 2k/3k): одинаковые карточки, рукописных текстов content нет (`[facet-text]`, D94) |
 | 9 · P2 | T15: 2 таунхауса не найти (spec P2-1) | ✅ `kind` — резерв 20 §20.8.2, поэтому пояснение под счётчиком: «Ещё 2 таунхауса — в ЖК «Сосновая гряда»» → группа малого остатка `#g-taunhausy` |
 | 10 · P2 | 3 колонки на 1280 (spec P2-2) | ✅ сетка — по вьюпорту 37.5/64/80em (см. 14) |
 | 11 · P2 | Параметры визита, aria-disabled полосы (spec P2-3/4) | ✅ `catalog_filter`, `preset_change`, `empty_result` — движок, `fav_remove` — ✕ T29; `fav_add`/`fav_remove`/`cmp_add` у ♡ ⇄ — `frame/actions.ts` core (просьба: один обработчик ♡ на сайт); ошибка JSON — `aria-disabled` у кнопок полосы и чипов, строка ошибки — и в шторке |
@@ -62,24 +63,24 @@
 | 35 · P2 | `fav__g-a` 20 px (design 22) | ✅ `min-block-size: 24px` |
 | 36 · P0 | Граф `lot-filter` 14,0 (perf P0-1) | ✅/⏳ = 1; квиз-ячейка движок не будит |
 | 37 · P1 | T29 старт 13,4 (perf P1-1) | ✅ параллельная загрузка, вид без лесенки; ⏳ ≤ 6 с видом списка недостижимо (слоты карточек ≈ 3,8 КБ) — D у core (просьба) |
-| 38 · P1 | Desktop LCP 4 из 10 (perf P1-2) | ✅ = 5 |
+| 38 · P1 | Desktop LCP 4 из 10 (perf P1-2) | ⏳ = 5 |
 | 39 · P1 | Первый тап — 4 запроса (perf P1-3) | ✅ форму вставляет оболочка (видна через ~1 RTT), JSON и чанк шторки — параллельно с движком; L1 idle для `query` — правка core (ветка core, не в main) |
 | 40 · P2 | Заглушки content-visibility (perf P2-1) | ✅ CV — только с 25-й ячейки (добавленные «Ещё»), заглушки 150 / 490 px по замеру |
 | 41 · P2 | `/sravnenie/` data-json 9,9 КБ (perf P2-2) | ✅ дополнения — по планировке и корпусу + отклонения лота (тест на всех 670 лотах = LotView) |
 | 42 · P2 | `show-n` и LoAF (perf P2-3) | ✅ форма — от оболочки (гонки нет), фокус и прокрутка — следующим кадром после рендера |
-| 43 · P2 | DOM без запаса (perf P2-4) | ✅ `<use>` — только у 4 карточек 1Э (+4); у сданных лотов нет пустой строки ключей; sticky-сводка — в `<template>` (desk.ts); строка ошибки в шторке — копия только при сбое |
+| 43 · P2 | DOM без запаса (perf P2-4) | ✅ T05 tz-2k 1 400 (= бюджету): у сданных лотов нет пустой строки ключей, sticky-сводка — в `<template>` (desk.ts), строка ошибки в шторке — только при сбое; `<use>` (№ 5) добавил бы +4 |
 
 ### Просьбы (`.builds/inbox/*.md`, 04.11)
 
-- **core** («от catalog: ревью catalog r1 …»): `<Disclaimer kind="zhk" queues lines>` вместо заглушки `QueueDz`; `param` `fav_add`/`fav_remove`/`cmp_add` в `frame/actions.ts`; `offerPath()` + `lotPath()` в main (ROUTES ≈ 1,9 КБ в каждом графе карточек); D на JS T29 с отметками; `happy-dom` для DOM-тестов; формат `carry` `{path, q}` для писателя.
-- **data:** `lotSlots()` — `lotPath()` и путь акции без ROUTES. **qa:** сценарии (селекторы прежние), поповеры ≥ 64em, overflow открытой шторки, фикстуры T29 в transfer. **lot:** query шахматки и первый клик — исполнено. **buy:** стили LotCard — `styles/catalog/card.css` для `@import` в buy.css.
+- **core** («от catalog: ревью catalog r1 …»): `<Disclaimer kind="zhk" queues lines>` вместо заглушки `QueueDz`; `<use href="/plans/….svg#plan">` в §7.3 З; `param` `fav_add`/`fav_remove`/`cmp_add` в `frame/actions.ts`; `offerPath()` + `lotPath()` в main (ROUTES ≈ 1,9 КБ в каждом графе карточек); D на JS T29 с отметками; `happy-dom` для DOM-тестов; формат `carry` `{path, q}` для писателя.
+- **data:** `lotSlots()` — `lotPath()` и путь акции без ROUTES. **qa:** сценарии (селекторы прежние), поповеры ≥ 64em, overflow открытой шторки, фикстуры T29 в transfer, `[contract]` — символ плана в `<use>`. **lot:** query шахматки и первый клик — исполнено. **buy:** стили LotCard — `styles/catalog/card.css` для `@import` в buy.css.
 
 ### Входящие (r1)
 
 - **от lot** (`cell` в query шахматки) и **от core r1** (первый клик по чипу ChessFilter) — сделано: `chessSearch()` сохраняет чужие ключи, `touched` поверх URL.
 - **от core r1:** бар малого остатка — профиль `zhk` остаётся до `components/layout/bar.ts` в main (профиль `catalog` сейчас дал бы «Фильтры» без `#filters`, `[contract]`); `lotPath` — ждёт main (просьба `offerPath`); строку `@layer` в `listing.css` и обход `.flt-sheet > *` оставил — postbuild 0b и `.sheet__in` core ещё не в main; ♡ ⇄ `{v:1}` — `store.ts` читает оба вида.
 - **от ревью core r1 (perf):** граф `lot-filter` и LCP T04 desktop — см. P0 и P1-5/№ 38.
-- **от plans:** символ `#plan` — принят: `<svg><use href="….svg#plan">` у 4 карточек 1Э (LCP desktop — H1/Dz), ниже — `<img loading=lazy>`.
+- **от plans:** символ `#plan` — проверен на сборке (`<svg><use>` у карточек 1Э), но гейт `[contract]` §7.3 З его не пускает — просьба core и qa, пока `<img>`.
 - **от data r1:** `viewLine()` D66 — без правок у catalog; чип «−5 % · до 01.03.2027» в строке на 360 — бейдж ≤ 104 px, переносится (снимок).
 - **от buy:** `LotCard` на T18/T20 — ответ в `buy.md` (`card.css`).
 - **от convert:** квиз на выдаче — `<Quiz />` без пропсов, кнопки `data-place="catalog|empty"`, при одном ЖК в фильтре — `data-ctx='{"zhk":…}'`; `store.ts` → реэкспорт `lib/storage.ts`, `FinalBlock` → `LeadFinal` — когда convert в main (`TODO(convert)`).
@@ -229,3 +230,5 @@ bash scripts/qa/zone.sh dev catalog                                      # ви�
 - accept 2026-11-03 22:34 · `36fa084` · verify --zone catalog: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-04 01:42 · `82308e6` · verify --zone catalog: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-04 01:45 · `27693a4` · verify --zone catalog: ❌ красный (dist-report/verify.md)
