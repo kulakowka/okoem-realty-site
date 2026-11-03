@@ -84,10 +84,17 @@ const topics = plural(groups.length, ['тема', 'темы', 'тем']);
           {tp('Спросите менеджера — ответим по телефону, в мессенджере или перезвоним, когда вам удобно. Частый вопрос добавим сюда.')}
         </p>
         <div class="faq__ask-actions">
-          <button class="btn btn--primary btn--l" type="button" commandfor="lead" command="show-modal" value="callback" data-place="faq">
+          <button
+            class="btn btn--primary btn--l faq__ask-btn"
+            type="button"
+            commandfor="lead"
+            command="show-modal"
+            value="callback"
+            data-place="faq"
+          >
             Перезвоните мне
           </button>
-          <a class="btn btn--secondary btn--l" href={telHref(company.phone)}>
+          <a class="btn btn--secondary btn--l faq__ask-btn" href={telHref(company.phone)}>
             <Icon name="phone" />
             {phoneText(company.phone)}
           </a>

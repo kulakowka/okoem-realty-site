@@ -43,8 +43,6 @@ const docs = (ctx: LegalCtx) => {
 };
 const byDoc = (ctx: LegalCtx) => new Map(docs(ctx).map((d) => [d.doc, d]));
 const text = (html: string) => norm(htmlText(html.replace(/<code>[\s\S]*?<\/code>/g, ' ')));
-/** CRM — роль обработчика в данных (company.processors), латиница вне списка [latin] 70 §70.9: вопрос ядру */
-const PENDING = ['CRM'];
 
 describe('коллекция legal (70 §70.12.1, D26)', () => {
   it('пять документов = LEGAL, по order, редакция 1 от 01.11.2026, review: legal', () => {
@@ -227,8 +225,7 @@ describe('документы: оглавление, ссылки, язык (70 �
         }
   });
   it('запрет-лист, кредит вне [data-ad], латиница (кроме ключей в <code>), «!», капс, «Окоём» — во всех ветках', () => {
-    for (const ctx of CTXS)
-      for (const d of docs(ctx)) expect(violations(text(d.body.html), { pending: PENDING }), `${d.doc} ${JSON.stringify(ctx)}`).toEqual([]);
+    for (const ctx of CTXS) for (const d of docs(ctx)) expect(violations(text(d.body.html)), `${d.doc} ${JSON.stringify(ctx)}`).toEqual([]);
   });
   it('исходники: даты — только токены и литерал редакции во frontmatter; ₽ нет', () => {
     for (const e of entries) {
@@ -243,7 +240,8 @@ describe('документы: оглавление, ссылки, язык (70 �
   it('обработчики — из данных: в демо — категории без наименований', () => {
     const rows = LEGAL_TABLES.processors?.((v) => v) ?? [];
     expect(rows[0]).toBe('| Что делает | Где хранит данные |');
-    for (const p of getCatalog().company.processors) expect(rows.join('\n')).toContain(p.role);
+    for (const p of getCatalog().company.processors)
+      expect(rows.join('\n')).toContain(p.role === 'CRM' ? 'Система учёта клиентов' : p.role);
     expect(rows.join('\n')).not.toContain('(демо: категория)');
   });
 });

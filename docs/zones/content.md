@@ -14,7 +14,8 @@
 | Сборка зоны | ✅ 24 страницы (+6): `/pravovaya-informaciya/` и 5 документов |
 | Скриншоты 360 и 1440 | ✅ хаб и 5 документов (врезка демо, оглавление, таблицы-карточки < 37.5em, «Агент и застройщики») |
 | html-validate · budget · lint-styles · lint · prettier | ✅ 0 на 24 HTML · HTML 17,6–21,6 КБ br, DOM 513–779 · 0 · известные core 6 · 0 |
-| Гейты qa-gates на сборке зоны (скрипты `.wt/qa-gates`, только чтение) | `lint-ads` — на `/pravovaya-informaciya/**` 0; `lint-content` — 2 ✗ `[latin] «CRM»` (роль `company.processors` data, вопрос ядру), «IP-адрес» гейт пропускает; `[ai-badge]` × 7 на /novosti/** — исправлено (обложки стройки — `photo`) |
+| Гейты qa-gates на сборке зоны (после merge main 04.11 00:14 — скрипты qa-gates в main) | на `/pravovaya-informaciya/**`: `lint-ads` 0; `lint-content` — только `[latin] «IP»` (версия гейта в main; в ветке qa-gates «IP-адрес» уже разрешён); «CRM» снят (роль по-русски, `TODO(data)`); seo-assert — 0 своих. Исправлено по прогону `verify --zone content --keep-going`: `[ai-badge]` × 7 (обложки стройки — `photo`), `[ad-meta]` /faq/ × 3 («%» в ответах → «процентов»), `[mode]` /o-proekte/ (слова «ИНН, ОГРН»), `[morph]` H1 и description «Доступности» (латиница), `uniqueness` T05 ОЯ studii (79 → 94 слова), `ad-area` × 36 (Dm Г1 во всю ширину секции), `layout` /faq/ 320 (321 px) и `[hyphen]` номера телефона |
+| `verify --zone content --keep-going` (1195 с, load avg ≈ 100) | красные не по зоне: `unit` (core, 2 файла), `lint-ads [legal-zhk]` (заглушки `ZhkCard`/`LotCard` без `data-queue`), `lint-content` («IP» — версия гейта; 404 и `og.config` — core, media), `link-graph` и `seo-assert [route-contract]`/`[sitemap]` (страницы convert, core вне сборки зоны), `iptc` 167 (media), `contract` 9 (`data-kind="news"|"guide"` — список qa `['article']`, просьба), `layout [hyphen]` в Dz футера (core), `e2e` 6 (Г1 — заглушка `MortgageSection` buy; T22/T23a «H1 = meta()» — `pageCtx` без `entry`, core). Зелёные: check, lint, lint-styles, contrast, zone-guard, build, html-validate, budget, url-lock, uniqueness, ad-area, overflow-360, transfer, glyphs, photocontrast, **LH 10 эталонов зоны** |
 | Lighthouse 13.6 mobile × 1 | ✅ 100/100/100/100 у всех 6: T28, T28d `politika`, `soglasie-pd`, `soglasie-reklama`, `cookies`, `dostupnost` · LCP 927–1 052 мс · TBT 0 · CLS 0 · крит. 53,6–57,0 КБ · `[lcp-element]` ✅ `h1` (`.main`/`.rest`) |
 | Lighthouse desktop | ✅ T28, T28d, cookies — 100 × 4 · LCP 247–250 мс · `[lcp-element]` ✅ `h1` |
 
@@ -134,6 +135,7 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 - Чужие заглушки на моих страницах: `LotCard` (catalog, «Подходящие квартиры»), `LeadForm` (convert, B14 и CTA) — заменятся слиянием зон.
 - `storage-registry.ts` — `TODO(convert)`: копия `STORAGE` из `lib/storage.ts` convert (та же сигнатура `{key, area, purpose, ttl, necessary}`); после слияния — реэкспорт `~/lib/storage`.
 - `Base.astro` (core) — `data-pd-ver`, `data-ad-ver`, `consentVersion` литералами `@1` (`TODO(content)` у core): значения = `legalRef()`, замена — просьба 1 в `inbox/core.md`.
+- `legal.ts` · `ROLE_RU` — `TODO(data)`: роль «CRM» обработчика показываем «Система учёта клиентов» ([latin], 168-ФЗ), пока data не поменяет роль или ядро не добавит «CRM» в список 70 §70.9.
 
 ## Просьбы (`.builds/inbox/`)
 
@@ -147,6 +149,7 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 - **qa (этап 2):** `templates.json` — `lcp: "img[data-lcp]"` у T21 и T23 (первая `NewsCard` 4:3 — элемент 1Э, D113); снять `pending` у T21, T22, T23, T23a, T27:o-kompanii, o-proekte, vladelcam.
 - **complex:** B16 — `NewsBlock.astro` готов. **buy:** Г1 ждёт `MortgageSection` в main. **convert:** `/o-proekte/#messendzhery` готов. **qa-gates:** «IP» в `LATIN_OK` после решения ядра.
 - **core (этап 3):** 1) Base — `legalRef()` для `data-pd-ver`, `data-ad-ver`, `consentVersion`; 2) **баг типографа**: счётчик меток safeTags не сбрасывается, с 10 000-й метки `digitGrouping` портит метку («tf21 021» в тексте; vitest с многократным рендером и долгий `astro dev` переходят порог) — сбрасывать `safeTags.counter` в `tp()`/`tpHtml()`; 3) tpHtml: вложенные кавычки в конце элемента (`<td>ООО «ГК „Окоём“»</td>` → «…““») — в content обход; 4) крючок «Настройки cookie» хаба — `.ftr__cookie`; 5) `[latin]` «CRM» (70 §70.12.2 против 70 §70.9).
+- **qa (этап 3):** `contract.mjs` `VALUES.kind` → `['guide', 'news']` (`article` — элемент, 70 §70.9, D105); снять `pending` у T28, T28d.
 - **data (этап 3):** роль «CRM» в `company.processors` — по-русски после решения ядра. **convert:** документы и `legalRef()` готовы, `STORAGE` — копия до слияния. **qa:** снять `pending` у T28, T28d (и этапа 2). **qa-gates:** T28/T28d — 2 ✗ «CRM» (data), ключи хранилища — в `<code>`.
 
 ## Входящие
@@ -185,4 +188,7 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 12. **Ветки демо/прода и Метрики — в тексте документа, не в странице:** документы описывают фактическую обработку (D84, D87): без `PUBLIC_YM_ID` Метрики нет ни в целях, ни в обработчиках, ни в «Как отключить»; при `site.demo = false` уходят «В рабочем проекте…» и пометка реквизитов. Директивы внутри таблиц нельзя (prettier делает из них строки таблицы) — строки-варианты вынесены из таблиц.
 13. **Значения данных — после типографа** (см. конвейер): иначе имена юрлиц «ООО «СЗ „Окоём Затон“»» в конце ячейки ломаются и сбивают кавычки дальше по документу.
 14. **Хранилище и срок — одной колонкой** «Где и сколько хранится» («в браузере, 30 дней», «во вкладке, до её закрытия»): на 360 карточка ключа — 3 строки вместо 4.
-15. **Не в этапе:** «Условия бронирования» `/kak-kupit/bronirovanie/` и правила акций T20 — страницы buy (20 §20.16, 70 §70.13); хаб на них ссылается.
+15. **Правки этапов 1–2 по гейтам main (qa-gates):** в ответах FAQ «13–22 %», «5 %» → «процентов» (`[ad-meta]`: «N %» в JSON-LD FAQPage — как условия кредита), на /o-proekte/ «ИНН, ОГРН» → «Регистрационные номера» (`[mode]` main ловит слово вне #rekvizity), токен `{company.phone}` — в `span.nowrap` (`[hyphen]`), /faq/ — колонки `minmax(0, 1fr)` и поля кнопок на 320, Г1 — секция расчёта по ширине оговорки (66ch кеглем 14/20; `ad-area`), иконка «↗» источников — в строке.
+16. **Не в этапе:** «Условия бронирования» `/kak-kupit/bronirovanie/` и правила акций T20 — страницы buy (20 §20.16, 70 §70.13); хаб на них ссылается.
+
+- accept 2026-11-03 23:16 · `df74b27` · verify --zone content: ❌ красный (dist-report/verify.md)

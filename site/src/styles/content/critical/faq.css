@@ -2,8 +2,10 @@
    аккордеон .faq-item (B13 на страницах зон). Вынесено из site.css (бюджет 12 КБ br, ревью core r1 perf). */
 @layer components {
   /* ── /faq/: темы, группы, «Не нашли ответ?» ── */
+  /* колонка не шире экрана: дорожка auto растягивалась по min-content (кнопка с номером) — 321 px на 320 */
   .faq {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-8);
     padding-block-end: var(--section-y);
   }
@@ -61,6 +63,7 @@
   }
   .faq__groups {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-9);
     min-inline-size: 0;
   }
@@ -111,6 +114,15 @@
     color: var(--color-text-muted);
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
+  }
+  /* 320: кнопка с номером (nowrap) шире колонки при полях L — поля карточки и кнопок уже */
+  @media (width < 24.375em) {
+    .faq__ask {
+      padding-inline: var(--space-4);
+    }
+    .faq__ask-actions .faq__ask-btn {
+      padding-inline: var(--space-4);
+    }
   }
   @media (hover: hover) and (pointer: fine) {
     .faq__topic:hover {

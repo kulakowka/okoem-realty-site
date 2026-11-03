@@ -27,7 +27,7 @@ const way = ifPublished(url.way(prog === 'family' ? 'semeynaya-ipoteka' : 'ipote
     {tp('Ставку, лимит и платёж для вашей семьи посчитает калькулятор программы — он появится здесь вместе с расчётами банка-партнёра.')}
   </p>
   {way && (
-    <Button href={`${way}#raschet`} variant="secondary" arrow>
+    <Button href={`${way}#raschet`} variant="secondary" arrow class="guide-raschet__go">
       Рассчитать платёж
     </Button>
   )}

@@ -60,7 +60,8 @@ export function companyTokens(): Dict {
     'company.legal.name': t(c.legal.name),
     'company.legal.address': t(c.legal.address),
     'company.office': t(main?.address ?? c.legal.address),
-    'company.phone': t(c.phone),
+    // номер не рвётся по дефисам ([hyphen] layout): «000-⏎00-00»
+    'company.phone': { text: c.phone, html: `<span class="nowrap">${c.phone}</span>` },
     'company.email.sales': t(c.email.sales),
     'company.email.privacy': t(c.email.privacy),
     'company.hours': t(`${hoursText(c.hours)} по Москве`),

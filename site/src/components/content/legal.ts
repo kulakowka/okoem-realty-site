@@ -1,7 +1,8 @@
 // Юридические документы T28d и хаб T28 (70 §70.12, 20 §20.20, D26, D81, D84): исходник src/content/legal/{doc}.md →
 // ветки `:::if demo` / `:::if ym` (+ `:::else`, `:::end`) → таблицы из данных `:::table {name}` → значения сборки
 // `{{name}}` → Markdown-подмножество с разделами «## » → токены 70 (`legalTokens()` data: `{company.legal.name}`,
-// `{asOf:text}`) → типограф. Ссылки — ключами render.ts (`@mail:privacy`, `@tel` — тоже там) и `@author` (автор демо ↗).
+// `{asOf:text}`) и значения таблиц — местами `{raw.N}` → типограф → значения, каждое через `tp()`. Ссылки — ключами
+// render.ts (`@mail:privacy`, `@tel` — тоже там) и `@author` (автор демо ↗).
 // Документ описывает фактическую обработку (D84, D87): ветки выбирают демо или прод и наличие Метрики. Голый Node.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -99,6 +100,12 @@ const storageRows = (rows: readonly StorageEntry[]) => rows.map((s) => [`\`${s.k
 /** Значение из данных — местом `{raw.N}`: в текст после типографа, по отдельности (см. hideTokens) */
 type Raw = (value: string) => string;
 const isDemoName = (name: string) => /^\(демо/.test(name);
+/**
+ * Роль обработчика по-русски: «CRM» в `company.processors` — латиница вне списка [latin] 70 §70.9 (168-ФЗ).
+ * TODO(data): роль по-русски в данных (просьба — inbox/data.md, решение ядра — inbox/core.md п. 5), тогда карта не нужна.
+ */
+const ROLE_RU: Readonly<Record<string, string>> = { CRM: 'Система учёта клиентов' };
+const roleOf = (role: string) => ROLE_RU[role] ?? role;
 
 /** Генераторы `:::table {name}`: строки Markdown-таблицы с подписью (md.ts) */
 export const LEGAL_TABLES: Readonly<Record<string, (raw: Raw) => string[]>> = {
@@ -109,12 +116,12 @@ export const LEGAL_TABLES: Readonly<Record<string, (raw: Raw) => string[]>> = {
     return named
       ? mdTable(
           ['Что делает', 'Обработчик', 'Где хранит данные'],
-          ps.map((p) => [raw(p.role), raw(p.name), raw(p.address)]),
+          ps.map((p) => [raw(roleOf(p.role)), raw(p.name), raw(p.address)]),
           'Обработчики по поручению Оператора',
         )
       : mdTable(
           ['Что делает', 'Где хранит данные'],
-          ps.map((p) => [raw(p.role), raw(p.address)]),
+          ps.map((p) => [raw(roleOf(p.role)), raw(p.address)]),
           'Обработчики по поручению Оператора: в демо — категории, наименования и адреса называются до запуска',
         );
   },
