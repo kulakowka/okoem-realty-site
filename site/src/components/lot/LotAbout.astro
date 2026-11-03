@@ -1,0 +1,58 @@
+---
+// Блок 8 лота «О ЖК» · «Документы очереди» (20 §20.10.2, 70 §70.14.5): ZhkCard compact (complex) и 3 документа очереди
+// (строится — декларация, РНС, типовой ДДУ; сдан — разрешение на ввод, ДКП) строками «{title} · № {number} от {date} ·
+// PDF, {pages} стр. · Образец · демо» + все документы ЖК (T14) и первоисточник наш.дом.рф.
+import type { DocumentItem, ZhkView } from '~/types/catalog';
+import ZhkCard from '~/components/zhk/ZhkCard.astro';
+import ExtLink from '~/components/ui/ExtLink.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { dateText } from '~/lib/format';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  zhk: ZhkView;
+  queue: number;
+  docs: DocumentItem[];
+  class?: string;
+}
+const { zhk, queue, docs, class: cls } = Astro.props;
+const all = ifPublished(url.docs(zhk));
+const eisgs = docs[0]?.eisgsUrl;
+---
+
+<section class:list={['section', 'lot-about', cls]} aria-labelledby="lot-about-h">
+  <div class="container lot-about__in">
+    <div class="lot-about__zhk">
+      <h2 id="lot-about-h" class="lot-about__h">
+        О ЖК
+      </h2>
+      <ZhkCard zhk={zhk} variant="compact" hLevel={3} />
+    </div>
+    {docs.length > 0 && (
+      <div class="lot-about__docs">
+        <h2 class="lot-about__h">{tp(`Документы ${queue}-й очереди`)}</h2>
+        <ul class="lot-docs" role="list">
+          {docs.map((d) => (
+            <li class="lot-docs__item">
+              <a class="lot-docs__a u-stretch" href={d.file}>
+                {tp(d.title)}
+              </a>
+              <p class="lot-docs__meta num">{tp(`№ ${d.number} от ${dateText(d.date)} · PDF, ${d.pages} стр. · Образец · демо`)}</p>
+            </li>
+          ))}
+        </ul>
+        <p class="lot-docs__src">
+          {all && (
+            <a class="btn btn--tertiary" href={all}>
+              Все документы ЖК
+              <Icon name="arrow-right" class="btn__arrow" />
+            </a>
+          )}
+          {eisgs && <ExtLink href={eisgs} text={'Первоисточник\u00a0— наш.дом.рф'} icon="external-link" />}
+        </p>
+      </div>
+    )}
+  </div>
+</section>

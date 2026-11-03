@@ -1,60 +1,61 @@
 ---
-// План 1Э T07 (20 §20.9 блок 1, 30 §30.14.1, D45, D77): инлайн-<PlanSvg> в боксе 328 × 224 (≥ 64em — 4:3), уровни ТХ —
-// вкладки core (<Tabs>, tab-set), «Мебель» / «Размеры» / «Зеркально» — чекбоксы и :has() без JS (40 §40.7.3),
-// [⛶] — <plan-viewer> с <dialog id="plan-viewer"> внутри той же .plan-view: слои клона во вьюере ведут те же чекбоксы
-// (кнопки вьюера переключают их). Без JS: уровни подряд, вьюер не нужен — план целиком в боксе.
-import type { PlanView } from '~/types/catalog';
+// План 1Э T07 и T08 (20 §20.9 блок 1, §20.10.2, 30 §30.14.1, D45, D65, D77): инлайн-<PlanSvg> в .plan-box; уровни ТХ —
+// сегмент радио, «Мебель» / «Размеры» / «Зеркально» — чекбоксы и :has() без JS (40 §40.7.3); [⛶] — <plan-viewer>
+// с <dialog id="plan-viewer"> внутри той же .plan-view: вьюер клонирует видимый план, уровень и слои ведут те же поля.
+// T07 — панель под боксом; T08 (inBox) — поверх бокса панели вкладок 328 × 224 (D65: цена при смене вкладки не прыгает).
+// Без JS вьюер не нужен — план целиком в боксе.
 import PlanSvg from '~/components/plan/PlanSvg.astro';
 import Chip from '~/components/ui/Chip.astro';
 import Icon from '~/components/ui/Icon.astro';
-import Tabs from '~/components/ui/Tabs.astro';
 import { hasIcon } from '~/components/ui/icons';
 import { planTitle } from '~/lib/plan';
 
 interface Props {
-  plan: PlanView;
+  layoutId: string;
   levels: number[];
-  /** Есть квартиры в зеркальном исполнении (D20): та же страница, переключатель «Зеркально» */
-  mirrored: boolean;
+  /** T07: есть зеркальные лоты (D20) — переключатель «Зеркально» и обе стороны; T08: сторона самого лота */
+  mirror: 'toggle' | boolean;
+  /** Угол розы «С» — только у лота (у планировки ориентация не одна) */
+  north?: number;
+  /** Управление поверх бокса (T08) */
+  inBox?: boolean;
 }
-const { plan, levels, mirrored } = Astro.props;
+const { layoutId, levels, mirror, north, inBox = false } = Astro.props;
 const multi = levels.length > 1;
+const toggle = mirror === 'toggle';
+const sides = toggle ? [false, true] : [mirror];
 // TODO(media): maximize-2, zoom-in, zoom-out — в спрайте 95 иконок (30 §30.14.1); до него — лупа и знаки
 const zoomIcon = hasIcon('maximize-2') ? 'maximize-2' : 'search';
-const title = planTitle(plan.layoutId).replace(/,.*$/, '');
+const title = planTitle(layoutId).replace(/,.*$/, '');
 ---
 
-<plan-viewer class="lot-plan" data-load="intent">
+<plan-viewer class:list={['lot-plan', inBox && 'lot-plan--box', multi && 'lot-plan--lvls']} data-load="intent">
   <div class="plan-view lot-plan__view">
-    {multi ? (
-      <Tabs label="Уровни планировки" prefix="lvl" items={levels.map((n) => ({ id: `l${n}`, label: `${n} уровень` }))}>
-        {levels.map((n) => (
-          <div slot={`l${n}`} class="plan-box lot-plan__box">
-            <div class="lot-plan__svg">
-              <PlanSvg layout={plan.layoutId} mode="inline" level={n} />
+    <div class="plan-box lot-plan__box">
+      {levels.map((n) => (
+        <div class:list={['lot-plan__lvl', `lot-plan__lvl--${n}`]}>
+          {sides.map((m) => (
+            <div class:list={['lot-plan__svg', toggle && m && 'lot-plan__svg--m']}>
+              <PlanSvg layout={layoutId} mode="inline" level={n} mirrored={m} north={north} />
             </div>
-            {mirrored && (
-              <div class="lot-plan__svg lot-plan__svg--m">
-                <PlanSvg layout={plan.layoutId} mode="inline" level={n} mirrored />
-              </div>
-            )}
-          </div>
-        ))}
-      </Tabs>
-    ) : (
-      <div class="plan-box lot-plan__box">
-        <div class="lot-plan__svg">
-          <PlanSvg layout={plan.layoutId} mode="inline" />
+          ))}
         </div>
-        {mirrored && (
-          <div class="lot-plan__svg lot-plan__svg--m">
-            <PlanSvg layout={plan.layoutId} mode="inline" mirrored />
-          </div>
-        )}
-      </div>
-    )}
+      ))}
+    </div>
     <div class="lot-plan__bar">
       <div class="lot-plan__chips">
+        {multi && (
+          <fieldset class="lot-seg lot-plan__lvls">
+            <legend class="vh">Уровень</legend>
+            {levels.map((n) => (
+              <label class="lot-seg__i">
+                <input type="radio" name="plan-lvl" value={n} checked={n === 1} />
+                {n}
+                <span class="lot-seg__t">&nbsp;уровень</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
         <Chip type="checkbox" name="plan-furn" value="1" checked>
           Мебель
         </Chip>
@@ -63,7 +64,7 @@ const title = planTitle(plan.layoutId).replace(/,.*$/, '');
             Размеры
           </Chip>
         </span>
-        {mirrored && (
+        {toggle && (
           <Chip type="checkbox" name="lot-mirror" value="1">
             Зеркально
           </Chip>

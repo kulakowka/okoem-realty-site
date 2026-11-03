@@ -1,22 +1,35 @@
 ---
-// B13 «Частые вопросы» на T06, T07 (20 §20.3, D89 п. 5): общие ответы qN без разметки FAQPage, `data-faq-ref`,
+// B13 «Частые вопросы» на T06, T07, T08 (20 §20.3, D89 п. 5): общие ответы qN без разметки FAQPage, `data-faq-ref`,
 // → /faq/. TODO(content): вопросы и ответы — из src/content/faq.yaml (08b §5, 70 §70.14.4); до него — их рабочие тексты.
+import Disclaimer from '~/components/ui/Disclaimer.astro';
 import Icon from '~/components/ui/Icon.astro';
 import { company } from '~/components/layout/chrome-data';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
+import { FORMS, plural } from '~/lib/plural';
 
 interface Props {
   refs: number[];
+  /** Dp под вопросами (T08: q12 — о цене, 20 §20.10.2 блок 9) */
+  price?: boolean;
   class?: string;
 }
-const { refs, class: cls } = Astro.props;
+const { refs, price = false, class: cls } = Astro.props;
 const h = company.sales.bookingHours;
+const ext = company.sales.bookingExtendHours;
 const QA: Record<number, [string, string]> = {
   3: [
     'Можно забронировать квартиру?',
-    `Да, бесплатно. Бронь действует ${h} часа с момента, когда менеджер подтвердит её по телефону. Всё это время цена не меняется, а квартиру не продают другим. Бронь можно отменить в любой момент и один раз продлить.`,
+    `Да, бесплатно. Бронь действует ${plural(h, FORMS.hour)} с момента, когда менеджер подтвердит её по телефону. Всё это время цена не меняется, а квартиру не продают другим. Бронь можно отменить в любой момент и один раз продлить.`,
+  ],
+  4: [
+    'Что с бронью, если банк откажет?',
+    `Бронь просто снимется — без штрафов и последствий. Пока она действует, ипотечный отдел может отправить заявку в другие банки. Если нужно больше времени, бронь можно один раз продлить ещё на ${plural(ext, FORMS.hour)}. Если квартиру к тому моменту продадут, менеджер предложит похожие.`,
+  ],
+  12: [
+    'Что входит в цену квартиры?',
+    'Квартира и отделка, указанные в карточке: без отделки, предчистовая или чистовая. Машино-место и кладовая — отдельно, по своим договорам. При ипотеке отдельно платите за страхование и оценку — по тарифам банка. Цена в карточке действует на дату, указанную рядом.',
   ],
   20: [
     'Какая отделка?',
@@ -56,6 +69,11 @@ const faq = ifPublished(url.company('faq'));
       <a class="btn btn--tertiary lot-faq__all" href={faq}>
         Все вопросы и ответы
       </a>
+    )}
+    {price && (
+      <div class="lot-legal">
+        <Disclaimer kind="price" variant="short" />
+      </div>
     )}
   </div>
 </section>

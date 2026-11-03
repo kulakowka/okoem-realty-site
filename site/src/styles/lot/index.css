@@ -1,5 +1,5 @@
 /* lot (§7.2): планировки, лот, вьюер, шахматка, генплан-страница — часть catalog.css (<link> после hero, D76).
-   Критическое 1Э — lot/critical/*.css у страниц. Здесь — PlanCard для чужих страниц, вьюер плана и блоки T06, T07. */
+   Критическое 1Э — lot/critical/*.css у страниц. Здесь — PlanCard для чужих страниц, вьюер плана и блоки T06–T08. */
 @import './plan-card.css';
 
 @layer components {
@@ -11,6 +11,11 @@
     justify-content: space-between;
     gap: var(--space-2) var(--space-5);
     margin-block-end: var(--space-6);
+  }
+  /* «Все …» в шапке блока переносится на 320 (имя ЖК длинное) */
+  .lot-head__more {
+    white-space: normal;
+    text-align: start;
   }
   .lot-head__lede {
     color: var(--stone-700);
@@ -254,12 +259,179 @@
     min-block-size: var(--control-tap-chip);
   }
 
+  /* ── Лот T08: панели вкладок «Этаж», «Генплан», «Вид» (D65) — скрыты до клика (с JS видна только «План»), поэтому
+     не в критическом CSS; бокс панели — lot/critical/lot.css ── */
+  .lot-media__box--scheme,
+  .lot-media__box--genplan {
+    display: grid;
+    place-items: center;
+    padding: var(--space-4) var(--space-4) var(--space-9);
+    background: var(--chalk-50);
+    text-align: center;
+  }
+  .lot-media__cap {
+    position: absolute;
+    inset: auto var(--space-4) var(--space-3);
+    color: var(--stone-700);
+    font: 400 0.75rem/1rem var(--font-sans);
+    text-align: start;
+  }
+  .lot-media__gp {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: var(--space-4) var(--space-4) var(--space-9);
+    object-fit: contain;
+  }
+  .lot-media__k {
+    font: 600 var(--fs-price)/var(--lh-price) var(--font-sans);
+  }
+  .lot-media__sub {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-media__more {
+    position: absolute;
+    inset: auto var(--space-2) var(--space-2) auto;
+    background: var(--chalk-0);
+  }
+  .lot-media__img,
+  .lot-media__img picture {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .lot-media__img img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  /* ── Лот T08: B20 — мобайл snap-ряд, ≥ 64em — 4 в ряд (30 §30.13.4) ── */
+  @media (width < 64em) {
+    .lot-similar__list {
+      display: flex;
+      gap: var(--gutter);
+      margin-inline: calc(-1 * var(--space-4));
+      padding-inline: var(--space-4);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--space-4);
+      scrollbar-width: none;
+    }
+    .lot-similar__list > li {
+      flex: 0 0 min(240px, 76%);
+      scroll-snap-align: start;
+    }
+  }
+
+  /* ── Лот: «Эта планировка на других этажах» — таблица 8/12 ── */
+  @media (min-width: 64em) {
+    .lot-floors .lot-lots__wrap {
+      max-inline-size: calc(8 / 12 * 100%);
+    }
+  }
+
+  /* ── Лот: «Паркинг и кладовые» ── */
+  /* мобайл — карточки стопкой: диапазон цен [data-price] не переносится (base.css), в пол-ширины 360 не влезает */
+  .lot-addons__list {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lot-addons__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    padding: var(--space-4) var(--space-4) var(--space-5);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .lot-addons__n {
+    font: 600 var(--fs-h3s)/var(--lh-h3s) var(--font-sans);
+    color: var(--zhk-fg);
+  }
+  .lot-addons__of {
+    color: var(--stone-700);
+    font: 500 var(--fs-lead)/var(--lh-lead) var(--font-sans);
+  }
+  .lot-addons__t {
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .lot-addons__p {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-addons__more {
+    margin-block-start: var(--space-5);
+  }
+
+  /* ── Лот: «О ЖК» · «Документы очереди» ── */
+  .lot-about__in {
+    display: grid;
+    gap: var(--space-9);
+  }
+  .lot-about__h {
+    margin-block-end: var(--space-5);
+  }
+  .lot-docs {
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--chalk-300);
+    list-style: none;
+  }
+  .lot-docs__item {
+    position: relative;
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-4);
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  .lot-docs__a {
+    color: var(--ink-900);
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .lot-docs__meta {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-docs__src svg {
+    display: inline;
+    inline-size: 16px;
+    block-size: 16px;
+    margin-inline-start: 2px;
+    vertical-align: -2px;
+  }
+  .lot-docs__src {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+    margin-block-start: var(--space-4);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lot-docs__item:hover .lot-docs__a {
+      text-decoration-thickness: 2px;
+    }
+  }
+
   @media (min-width: 37.5em) {
     .lot-feats {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .lot-grid--3 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .lot-addons__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
+    .lot-addons__item {
+      padding: var(--space-5) var(--space-5) var(--space-6);
     }
   }
   @media (min-width: 64em) {
@@ -294,6 +466,19 @@
     }
     .lot-text__body {
       grid-column: 5 / -1;
+    }
+    .lot-addons__list {
+      max-inline-size: calc(8 / 12 * 100%);
+    }
+    .lot-about__in {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .lot-about__zhk {
+      grid-column: 1 / span 4;
+    }
+    .lot-about__docs {
+      grid-column: 6 / -1;
     }
   }
 
@@ -411,16 +596,43 @@
   }
 
   /* ── Печать (D63, 30 §30.6): план и экспликация, без вьюера и переключателей ── */
+  /* T08 (20 §20.10.4): H1, мета, план, экспликация, характеристики, цена + Dz + Dp, адрес и дата (футер); [data-ad] скрыт */
   @media print {
     .lot-plan__bar,
     .viewer,
     .lot-office,
     .lot-plans__filter,
-    .lot-plans__cta {
+    .lot-plans__cta,
+    .lot-meta__acts,
+    .lot-cta,
+    .lot-tools,
+    .lot-price__sub a,
+    .lot-media [role='tablist'],
+    .lot-media [role='tabpanel']:not(:has(.lot-plan)),
+    .lot-similar,
+    .lot-floors,
+    .lot-addons,
+    .lot-about,
+    .lot-raschet,
+    .lot-finish,
+    .lot-faq,
+    [data-ad] {
       display: none;
     }
-    .lot-hero__aside {
+    .lot-hero__aside,
+    .lot-top__buy {
       position: static;
+    }
+    .lot-media [role='tabpanel']:has(.lot-plan) {
+      display: block;
+    }
+    .lot-media__box {
+      break-inside: avoid;
+    }
+    /* вместо расчёта [data-ad] — строка с адресом расчёта (70 §70.15.5) */
+    .lot-print {
+      display: block;
+      margin-block-start: var(--space-2);
     }
   }
 }

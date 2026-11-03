@@ -23,14 +23,15 @@ import PlanFeatures from '~/components/lot/PlanFeatures.astro';
 import LotFinish from '~/components/lot/LotFinish.astro';
 import LotFaq from '~/components/lot/LotFaq.astro';
 import LotOffice from '~/components/lot/LotOffice.astro';
+import LotPrintCalc from '~/components/lot/LotPrintCalc.astro';
 import { ZHK } from '~/components/layout/chrome-data';
 import { planPage } from '~/components/lot/plan-page';
 import { explicationOf, markerLegend } from '~/components/lot/explication';
 import { surfaceAt, surfaceClass } from '~/components/lot/plans';
 import { published } from '~/lib/published';
+import { activeOffers } from '~/lib/catalog/indexes';
 import { url } from '~/lib/routes';
-import { h1Text, meta } from '~/lib/seo';
-import { graph } from '~/lib/schema';
+import { crumbs, h1Text, meta } from '~/lib/seo';
 import { dateText, mln } from '~/lib/format';
 import { typo } from '~/lib/catalog/status';
 import { tp } from '~/lib/typograf';
@@ -50,8 +51,8 @@ const { plan, zhk } = m;
 const state = plan.state;
 const expl = explicationOf(plan);
 const legend = expl ? [] : markerLegend(plan);
-const ctx = { zhk: { name: zhk.name, developerName: zhk.developerName }, plan: { titleShort: plan.titleShort } };
-const pm = meta('T07', ctx);
+// title, description, H1 и крошки — SEO-слой core по пути страницы (D79, D120); JSON-LD ставит Head — graph(t, {path})
+const pm = meta('T07', { path: plan.url });
 const lead: LeadContext = { zhk: zhk.id, plan: plan.id };
 const ctxAttr = JSON.stringify(lead);
 const start = plan.salesStart ?? undefined;
@@ -75,13 +76,16 @@ const blocks: Block[] = (
 )[state].filter((b) => b !== 'raschet' || m.raschet) as Block[];
 const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'raschet' ? 'tint' : b === 'office' ? 'dark' : undefined));
 const others = ZHK.filter((z) => z.id !== zhk.id).slice(0, 3);
-const crumbs = [
-  { label: 'Главная', href: url.home() },
-  { label: 'Жилые комплексы', href: url.zhkList() },
-  { label: `ЖК «${zhk.name}»`, href: zhk.url },
-  { label: 'Планировки', href: url.plans(zhk) },
-  { label: plan.titleShort },
-];
+// концы акций чипов карточек (ZhkCard «Ещё ЖК», LotCard B20) — Base dates.end: предохранитель D83 прячет чип после end
+const shown = new Set(others.map((z) => z.id));
+const ends = [
+  ...new Set([
+    ...activeOffers()
+      .filter((o) => o.appliesTo.projectIds.some((id) => shown.has(id)))
+      .map((o) => o.end),
+    ...m.similarLots.flatMap((v) => (v.promo ? [v.promo.end] : [])),
+  ]),
+].sort();
 ---
 
 <Base
@@ -89,18 +93,11 @@ const crumbs = [
   barProfile={state === 'presale' ? 'presale' : 'zhk'}
   leadForms={state === 'soldout' ? [] : ['viewing']}
   leadContext={lead}
-  dates={start ? { start: [start] } : {}}
+  dates={{ start: start ? [start] : [], end: ends }}
 >
-  <Head
-    slot="head"
-    title={pm.title}
-    description={pm.description}
-    descOptional={pm.descOptional}
-    h1={h1Text(pm.h1)}
-    jsonld={graph('T07', { ...ctx, path: plan.url })}
-  />
+  <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
   <section class="lot-hero lot-hero--plan container" slot="hero">
-    <Breadcrumbs items={crumbs} />
+    <Breadcrumbs items={crumbs(plan.url)} />
     <div class="lot-hero__grid">
       <div class="lot-hero__aside">
         <h1>
@@ -114,7 +111,7 @@ const crumbs = [
         ) : state === 'presale' ? (
           <p class="lot-sum">
             <span class="lot-sum__pre">Цена со старта продаж</span>
-            <span class="lot-sum__price" data-price>
+            <span class="lot-sum__price" data-price data-queue={plan.queues.join(' ')}>
               {priceText}
             </span>
             {start && (
@@ -130,10 +127,10 @@ const crumbs = [
           </p>
         ) : (
           <p class="lot-sum">
-            <span class="lot-sum__price" data-price>
+            <span class="lot-sum__price" data-price data-queue={plan.queues.join(' ')}>
               {priceText}
             </span>
-            <span class="lot-sum__free" data-count>
+            <span class="lot-sum__free" data-count data-queue={plan.queues.join(' ')}>
               {free}
             </span>
           </p>
@@ -141,6 +138,7 @@ const crumbs = [
         <div class="lot-legal">
           <Disclaimer kind="zhk" zhk={zhk.id} queue={queue} />
           {state !== 'soldout' && <Disclaimer kind="price" />}
+          {m.raschet && <LotPrintCalc path={plan.url} />}
         </div>
         <div class="lot-cta" data-hero-cta>
           {state === 'sale' && (
@@ -207,7 +205,7 @@ const crumbs = [
         </p>
       </div>
       <div class="lot-hero__plan">
-        <LotPlan plan={plan} levels={m.levels} mirrored={m.mirrored} />
+        <LotPlan layoutId={plan.layoutId} levels={m.levels} mirror={m.mirrored ? 'toggle' : false} />
         {expl ? (
           <LotExpl expl={expl} />
         ) : (
@@ -251,7 +249,7 @@ const crumbs = [
           price={m.raschet.price}
           zhk={zhk.id}
           queue={m.raschet.queue}
-          programs={m.raschet.built ? ['market', 'family', 'combo'] : undefined}
+          programs={m.raschet.installment ? undefined : ['market', 'family', 'combo']}
         />
       </div>
     </div>
@@ -261,7 +259,7 @@ const crumbs = [
     <div class="container">
       <header class="lot-head">
         <h2 id="lot-similar-h">Похожие планировки</h2>
-        <a class="btn btn--tertiary" href={url.plans(zhk)}>
+        <a class="btn btn--tertiary lot-head__more" href={url.plans(zhk)}>
           {tp(`Все планировки ЖК «${zhk.name}»`)}
         </a>
       </header>

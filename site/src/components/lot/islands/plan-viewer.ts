@@ -1,7 +1,8 @@
 // <plan-viewer> (§7.3 Ж, D45, 40 §40.7.3; intent, ≤ 2 КБ br): [⛶] → <dialog id="plan-viewer"> на весь экран с клоном
 // видимого инлайн-плана (id с префиксом z-), pinch 1–4×, двойной тап 2,5×, колесо, [+] [−] [Сброс], клавиши, pushState
 // (назад закрывает). Открывает диалог Invoker Command кнопки; остров готовит холст на её click (до действия команды).
-// «Мебель» и «Размеры» вьюера переключают чекбоксы hero — диалог внутри той же .plan-view, слои клона следуют за ними.
+// Уровень, «Мебель» и «Размеры» вьюера переключают поля hero (радио plan-lvl, чекбоксы) — диалог внутри той же
+// .plan-view: видимый план и слои клона следуют за ними, сторона («Зеркально» T07 или сторона лота T08) — тоже.
 import { ARROW, STEP, ZERO, bound, fit, pan, pinch, tap2, wheelK, zoomAt, zoomText, type Frame, type P, type Zoom } from '../viewer';
 
 const PAD = 16; // поле холста = inset .plan (plans/critical/plan.css)
@@ -23,7 +24,6 @@ class PlanViewer extends HTMLElement {
     let aspect = 1;
     let raf = 0;
     let pushed = false;
-    let level = 1;
     let tap = { t: 0, x: 0, y: 0 };
     let moved = 0;
     let idle = 0;
@@ -47,10 +47,10 @@ class PlanViewer extends HTMLElement {
       f = fit(cv.clientWidth - 2 * PAD, cv.clientHeight - 2 * PAD, aspect);
       f = { ...f, W: cv.clientWidth, H: cv.clientHeight };
     };
-    // клон видимого плана нужного уровня и стороны: id и ссылки url(#…) — с префиксом z-
+    // клон видимого плана (уровень и сторону задают поля hero): id и ссылки url(#…) — с префиксом z-
+    const level = () => hero.querySelector<HTMLInputElement>('input[name="plan-lvl"]:checked')?.value ?? '1';
     const load = () => {
-      const m = check(hero, 'lot-mirror')?.checked ? 'm' : '';
-      const src = hero.querySelector<SVGSVGElement>(`svg.plan:not([aria-labelledby^="z-"])[aria-labelledby$="-${level}${m}-t"]`);
+      const src = [...hero.querySelectorAll<SVGSVGElement>('.plan-box svg.plan')].find((x) => x.getClientRects().length);
       if (!src) return;
       const c = src.cloneNode(true) as SVGSVGElement;
       for (const el of [c, ...c.querySelectorAll('*')])
@@ -62,7 +62,7 @@ class PlanViewer extends HTMLElement {
       aspect = vb.width / vb.height || 1;
       for (const b of dlg.querySelectorAll('button[aria-pressed]')) {
         const v = b.getAttribute('value') ?? '';
-        b.setAttribute('aria-pressed', String(v === `l${level}` || !!check(hero, `plan-${v}`)?.checked));
+        b.setAttribute('aria-pressed', String(v === `l${level()}` || !!check(hero, `plan-${v}`)?.checked));
       }
       measure();
       set(ZERO);
@@ -72,16 +72,17 @@ class PlanViewer extends HTMLElement {
       const b = (e.target as Element).closest<HTMLButtonElement>('button');
       if (!b) return;
       if (b.getAttribute('commandfor') === 'plan-viewer' && b.getAttribute('command') === 'show-modal') {
-        const tab = hero.querySelector('[role="tab"][aria-selected="true"]');
-        level = tab ? Number(tab.id.replace(/\D+/g, '')) || 1 : 1;
         load();
         history.pushState({ planViewer: 1 }, '');
         pushed = true;
       } else if (b.value === 'in' || b.value === 'out') set(zoomAt(z, b.value === 'in' ? STEP : 1 / STEP), true);
       else if (b.value === 'reset') set(ZERO, true);
       else if (/^l\d$/.test(b.value)) {
-        level = Number(b.value.slice(1));
-        load();
+        const r = hero.querySelector<HTMLInputElement>(`input[name="plan-lvl"][value="${b.value.slice(1)}"]`);
+        if (r) {
+          r.checked = true;
+          load();
+        }
       } else if (b.value === 'furn' || b.value === 'dims') {
         // слои клона ведут чекбоксы hero: вьюер — внутри той же .plan-view (plans/critical/plan.css, :has())
         const i = check(hero, `plan-${b.value}`);

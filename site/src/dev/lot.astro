@@ -1,16 +1,29 @@
 ---
 // Витрина зоны lot (только astro dev, /dev/lot/): PlanCard × (sale, presale, soldout) × (tile, row) и ссылки на эталоны
-// T06, T07 по вариантам. Без JS-островов — вьюер и вкладки проверяются на самих страницах.
+// T06, T07 по вариантам и T08, T08t (эталоны D111 и по одному лоту каждого ЖК и статуса). Без JS-островов — вьюер и вкладки проверяются на самих страницах.
 import Base from '~/layouts/Base.astro';
 // Критический CSS (первой строкой задаёт порядок @layer)
 import '~/styles/lot/critical/plans.css';
 import Head from '~/components/seo/Head.astro';
 import PlanCard from '~/components/lot/PlanCard.astro';
-import { planView } from '~/lib/catalog/indexes';
+import { lotView, planView } from '~/lib/catalog/indexes';
 import { published } from '~/lib/published';
 
 const cards = ['tz-3e-72m', 'vl-dom-na-kryshe-316m', 'sg-4k-112m', 'oy-studiya-34m'].map((id) => planView(id));
 const pages = published().filter((p) => p.t === 'T06' || p.t === 'T07');
+// лоты: эталоны D111 + первый лот каждого ЖК × вида × статуса
+const REF = new Set(['tz-k4-118', 'tz-k4-22', 'sl-k2-19', 'sl-k1-5', 'sg-t2-1', 'sg-t3-1']);
+const seen = new Set<string>();
+const lots = published()
+  .filter((p) => p.t === 'T08' || p.t === 'T08t')
+  .map((p) => ({ p, v: lotView(String(p.ctx.lot)) }))
+  .filter(({ v }) => {
+    const k = `${v.zhk.id}:${v.kind}:${v.status}`;
+    if (REF.has(v.id)) return true;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 ---
 
 <Base page="ui" barProfile="default">
@@ -43,6 +56,17 @@ const pages = published().filter((p) => p.t === 'T06' || p.t === 'T07');
         <li>
           <a href={p.path}>
             {p.t} · {p.path}
+          </a>
+        </li>
+      ))}
+    </ul>
+    <h2>Лоты T08, T08t ({lots.length})</h2>
+    <ul>
+      {lots.map(({ p, v }) => (
+        <li>
+          <a href={p.path}>
+            {p.t} · {v.status} · {REF.has(v.id) ? 'эталон · ' : ''}
+            {p.path}
           </a>
         </li>
       ))}

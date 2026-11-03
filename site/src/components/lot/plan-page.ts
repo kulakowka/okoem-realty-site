@@ -26,7 +26,8 @@ export interface PlanPage {
   floors: { from: number; to: number } | null;
   /** Очереди лотов планировки (без concept) — для Dz */
   queues: string[];
-  raschet: { price: number; queue: string; built: boolean } | null;
+  /** installment — рассрочка только в продаже (70 §70.3.1: presale — нет; built — «по ДКП у менеджера», это buy) */
+  raschet: { price: number; queue: string; built: boolean; installment: boolean } | null;
   mirrored: boolean;
   levels: number[];
   features: PlanFeature[];
@@ -73,7 +74,12 @@ export function planPage(fpId: string): PlanPage {
     queues: plan.queues,
     raschet:
       plan.state !== 'soldout' && cheapest
-        ? { price: cheapest.price, queue: cheapest.queue.id, built: cheapest.queue.saleState === 'built' }
+        ? {
+            price: cheapest.price,
+            queue: cheapest.queue.id,
+            built: cheapest.queue.saleState === 'built',
+            installment: cheapest.queue.saleState === 'sale',
+          }
         : null,
     mirrored: all.some((v) => v.plan.mirrored),
     levels: Array.from({ length: plan.levels }, (_, i) => i + 1),

@@ -38,6 +38,7 @@ describe('planPage (T07, 20 §20.9)', () => {
     expect(m.lots).toEqual([]);
     expect(m.price?.min).toBe(m.plan.priceFrom);
     expect(m.raschet?.queue).toBe('vl-1');
+    expect(m.raschet?.installment).toBe(false); // presale — без рассрочки (70 §70.3.1)
     expect(m.queues).toEqual(['vl-1']);
   });
 

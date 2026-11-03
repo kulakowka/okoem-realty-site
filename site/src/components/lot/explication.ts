@@ -1,5 +1,6 @@
-// Экспликация планировки T07 (D90 п. 2, 30 §30.14.1): номинал из точной геометрии (PlanView.explication = derived.json),
-// номера строк — номера в кружках инлайн-плана (planMarkers), по уровням; наружное — с понижающим коэффициентом.
+// Экспликация T07 и T08 (D90 п. 2, 30 §30.14.1): T07 — номинал из точной геометрии (PlanView.explication = derived.json),
+// T08 — площади лота (LotView.explication, Σ = area); номера строк — номера в кружках инлайн-плана (planMarkers той же
+// стороны), по уровням; наружное — с понижающим коэффициентом.
 // Черновик scaffold (D110) экспликации не даёт: PlanView.explication = null → таблицы нет.
 import { planFile, planMarkers } from '../../lib/plan/index.ts';
 import type { Outdoor, PlanView } from '../../types/catalog.ts';
@@ -20,8 +21,8 @@ export interface Explication {
 const OUTDOOR_NAME: Readonly<Record<Outdoor['type'], string>> = { loggia: 'Лоджия', balcony: 'Балкон', terrace: 'Терраса', garden: 'Сад' };
 
 type ExplInput = Pick<PlanView, 'layoutId' | 'explication' | 'outdoor' | 'areaNominal'>;
-/** Строки экспликации по уровням или null (черновая геометрия) */
-export function explicationOf(plan: ExplInput): Explication | null {
+/** Строки экспликации по уровням или null (черновая геометрия); mirrored — номера кружков зеркального плана */
+export function explicationOf(plan: ExplInput, mirrored = false): Explication | null {
   const rows = plan.explication;
   if (!rows?.length) return null;
   const file = planFile(plan.layoutId);
@@ -29,7 +30,7 @@ export function explicationOf(plan: ExplInput): Explication | null {
   const ids = file.levels.flatMap((g) => g.rooms.map((r) => ({ id: r.id, level: g.level })));
   const same = ids.length === rows.length;
   const levels = file.levels.map((g) => {
-    const marks = planMarkers(plan.layoutId, g.level);
+    const marks = planMarkers(plan.layoutId, g.level, mirrored);
     return {
       level: g.level,
       rows: rows.flatMap((r, i) => {

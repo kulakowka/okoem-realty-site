@@ -1,7 +1,7 @@
 ---
-// Экспликация T07 (D90 п. 2, 30 §30.14.1): номинал из точной геометрии; номер в кружке — как на плане, если подпись
-// не влезла; уровни ТХ — группами; наружное — с коэффициентом; итог — номинал. Строки 44 (компактнее .data-table 56:
-// план и экспликация вместе в 1Э десктопа), стили — в критическом CSS (таблица стоит в 1Э).
+// Экспликация T07 и T08 (D90 п. 2, 30 §30.14.1): T07 — номинал геометрии, T08 — площади лота (итог = area); номер
+// в кружке — как на плане, если подпись не влезла; уровни ТХ — группами с итогом уровня; наружное — с коэффициентом.
+// Строки 44 (компактнее .data-table 56: план и экспликация вместе в 1Э десктопа), стили — в критическом CSS.
 import type { Explication } from './explication';
 import { area } from '~/lib/format';
 
@@ -11,6 +11,8 @@ interface Props {
 const { expl } = Astro.props;
 const multi = expl.levels.length > 1;
 const k = (n: number) => String(n).replace('.', ',');
+// итог уровня — строкой группы (не colspan: иначе первая строка таблицы читается как подпись, axe table-fake-caption)
+const sum = (rows: { area: number }[]) => Math.round(rows.reduce((s, r) => s + r.area, 0) * 100) / 100;
 ---
 
 <table class="lot-expl">
@@ -19,9 +21,8 @@ const k = (n: number) => String(n).replace('.', ',');
     <tbody>
       {multi && (
         <tr class="lot-expl__lvl">
-          <th scope="rowgroup" colspan="2">
-            {l.level} уровень
-          </th>
+          <th scope="rowgroup">{l.level} уровень</th>
+          <td>{area(sum(l.rows))}</td>
         </tr>
       )}
       {l.rows.map((r) => (

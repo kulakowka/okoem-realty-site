@@ -60,7 +60,7 @@ const rest = lots.length - shown.length;
                   {v.kind === 'townhouse' ? 'ТХ' : 'Кв.'} {v.number}
                 </a>
               </th>
-              <td class="lot-lots__price" data-price>
+              <td class="lot-lots__price" data-price data-queue={v.queue.id}>
                 {rub(v.price)}
               </td>
               <td class="lot-lots__k">{v.building.n}</td>

@@ -1,0 +1,13 @@
+---
+// Печатная строка вместо расчёта (70 §70.15.5, D85 п. 7): [data-ad] в печати скрыт — на его месте «Расчёт ипотеки —
+// на странице {url}#raschet». На экране скрыта (lot/critical/plan-box.css), в печати — index.css. Адрес — как canonical
+// у Head: PUBLIC_SITE_URL + путь страницы.
+import { PUBLIC_SITE_URL } from 'astro:env/client';
+
+interface Props {
+  path: string;
+}
+const site = (PUBLIC_SITE_URL ?? Astro.site?.href ?? 'https://localhost').replace(/\/$/, '');
+---
+
+<p class="lot-print">{`Расчёт ипотеки — на странице ${site}${Astro.props.path}#raschet`}</p>

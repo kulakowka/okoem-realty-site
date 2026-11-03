@@ -2,6 +2,46 @@
 
 > Планировки T06–T07, лот T08/T08t, шахматка T09, генплан-страница T10; `PlanCard`, `<plan-viewer>`, `<chess-grid>` + `#cell-preview`, `<genplan-map>`. Ядро — SPEC §7.2–7.3, D45, D65, D77, D90, D110–D113; модули 20 §20.9–20.12, 30 §30.9.2, §30.13.4, §30.14, 40 §40.7.3. Порт — 4411, `astro dev` — 4311. Пути — от `site/`.
 
+## Этап 2 «Карточка квартиры и таунхауса» (03.11.2026) — сделано
+
+| Проверка | Итог |
+|---|---|
+| `astro check` · vitest зоны | ✅ 0 · 0 · 0 (295 файлов); 44 теста зоны (+14 `lot-page`: 670 моделей, вкладки, экспликация Σ = area, характеристики, B20, другие этажи, документы, даты акций, роза) |
+| prettier · html-validate | ✅ файлы зоны; html-validate у T06–T08 — 0 своих (остался `popover` без значения в подменю core) |
+| `[contract]` · `lint-styles` | ✅ канон §7.3 · новых 0 |
+| vitest весь набор | 1 116 ✓ · 1 ✗ — `pages/feeds/_lib/feeds.test.ts` (data): снапшот YRL `tz-k4-118` (`living-space`/`kitchen-space` из точной геометрии L13 — так и предупреждала plans) |
+| `zone-guard lot` | ✗ 48 `[own]` — **все чужие из `d0cdc5a`** («Sync zone/plans into main», откатанное в `main` в 20:11 слияние plans, попало в zone/lot через `merge main` в 20:10): файлы plans, побайтно как в `d0cdc5a`, зона их не меняла; своих нарушений 0. Уйдёт, когда plans снова вольют в `main` |
+| Сборка зоны (`zone.sh build lot`, open) | ✅ 728 страниц: T06 × 5, T07 × 50, T08 × 667, T08t × 3 |
+| Бюджеты T08/T08t (заглушки соседей) | HTML ≤ 25,0 КБ br (≤ 28) · DOM ≤ 1 054 (≤ 1 400) · инлайн-CSS 8 844 Б (≤ 9 216) · глубина 19 · каркас 447 |
+| Lighthouse mobile, 6 эталонов T08/T08t | ✅ 100/100/100/100 · LCP 935–1 051 мс · TBT 0 · CLS 0 · крит. 58–61 КБ · `[lcp-element]` ✓ (load avg ≈ 100–120) |
+| Lighthouse desktop T08:free, T08t:free | ✅ 100 × 4 · LCP 251–255 мс |
+| Регресс T06, T07 sale, presale (mobile) | ✅ 100 × 4 · LCP 929–969 мс |
+| Overflow 320/360/390/1024/1440 | ✅ 0 из 50 (6 эталонов, акция `tz-k1-42`, `oy-k1-111`, T06, T07) |
+| `lint-ads` qa-gates по `.builds/lot` | ✅ ошибок 0; предупреждения зоны сняты (см. «Входящие»), остались чужие заглушки и бар в `nav` |
+| Глазами 360 и 1440 | T08 free/reserved (`tz-k4-118`, `tz-k4-22`), крупный СЛ (`sl-k2-19`, `sl-k1-5`), ТХ (`sg-t2-1`, `sg-t3-1`), акция (`tz-k1-42`); вкладки «Этаж · Генплан · Вид» и вьюер (Playwright: открытие 38 мс, Esc закрывает, 0 ошибок консоли) |
+
+- **Маршруты:** `pages/zhk/[zhk]/kvartira/[lot].astro`, `…/taunhaus/[lot].astro` — `published()` (T08, T08t: `free`/`reserved`, D6), разметка — `components/lot/LotPage.astro`, модель — `lot-page.ts` (`lotPage(id, {hasFrame, hasGenplan?})` поверх `lotView`, `planView`, `zhkView`, `buildingView`, `getQueueLegal`, `parking`/`storage`, `documentsOf`).
+- **1Э (20 §20.10.1):** крошки и H1/title/description — SEO-слой core (`meta(t, {path})`, `crumbs(path)`, JSON-LD — Head); мета: «Свободна» / `Badge warn` «Бронь» · один бейдж (акция — ссылка `/akcii/{slug}/` с `data-end`, D83 через `Base dates.end`) · `HorizonMeter line` · ♡ ⇄ 44 (`data-act`). Вкладки `<Tabs>` «План · Этаж (ТХ — Участок) · Генплан · Вид»: один бокс 328 × 224 (≥ 64em — 4:3), цена под ним не прыгает (D65). «План» — `LotPlan inBox` (уровни ТХ — сегмент радио, «Мебель», «Размеры» ≥ 37.5em, [⛶] поверх бокса), роза `north = roseAngle(азимут, rotationDeg, mirrored)`. Цена 24/32 `tnum` + «было» + «{ppm} · Рассчитать платёж ↓» + «С чистовой отделкой — {total}» (≥ 64em скрыта, 20 «Д») → Dz + Dp → `free`: ◀ [Записаться на показ] L + [Запросить бронь] (`lot`, `book`, `data-queue`) + подпись брони; `reserved`: «По данным на {asOf} … забронирована» + ◀ [Сообщить, если освободится] (`lot`, `notify`) → ↗ · «Печать» · «Купить без визита» (`free`). ≥ 64em — вкладки и характеристики 7/12, H1 и сводка 5/12 sticky до конца блока 2.
+- **Бар `lot`:** слот `p.lot-bar` — цена и «кв. N · ₽/м²» в `[data-price][data-queue]`, CSS — в критическом.
+- **Блоки (20 §20.10.2):** 2 «Характеристики» `<dl>` (`specsOf()`: площади, комнаты по ДДУ/договору + евро, спальни, санузлы, потолок, наружное с коэфф., участок ТХ, окна, отделка с опцией, «Вид из окон» — `HorizonMeter scale` `#gorizont`, корпус · секция · этаж / блок · уровни, ввод и ключи (`built` — «Сдан …, ключи сразу, ДКП»), договор, застройщик) + экспликация лота (`explicationOf(…, mirrored)`: Σ = `area`, итог уровня у ТХ) → 3 `<Raschet>` (`tint`) → 4 B04 → 5 «Эта планировка на других этажах» (`otherFloors()`: ≤ 6 строк, сначала свой корпус и ближние этажи; ТХ — «в других блоках») → 6 B20 (`similarLots()`: 4 `LotCard compact`, ±15 % площади и ±20 % цены в своём ЖК → тот же `roomsLegal` в других → свой ЖК; у сданного ЖК добор только из сданных; мобайл — snap-ряд) → 7 «Паркинг и кладовые» (агрегат очереди, D25; нет свободных — блока нет) → 8 «О ЖК» (`ZhkCard compact`) · «Документы {n}-й очереди» (строится: декларация, РНС, ДДУ; сдан: разрешение на ввод, ДКП; → T14, наш.дом.рф) → 9 B13 q3, q4, q12, q23 + Dp. `reserved` — B20 сразу после hero (20 §20.10.4). Фоны — `surfaceAt()` (tint у расчёта на месте).
+- **Печать (D63, 70 §70.15.5):** H1, мета, план, экспликация, характеристики, цена + Dz + Dp; скрыты вкладки, CTA, блоки 3–9 и `[data-ad]`, вместо расчёта — «Расчёт ипотеки — на странице {url}#raschet» (`LotPrintCalc`, и на T07).
+- **Правки T06/T07 этапа:** `meta(t, {path})`, `crumbs(path)`, JSON-LD — Head; `[data-price]`/`[data-count]` с `data-queue` (`PlanCard` — `plan.queues`, B19 — очереди ЖК через `Price.astro`); Dz в секции сетки T06 и в B19; у `presale` расчёт без рассрочки (`raschet.installment`, 70 §70.3.1); `dates.end` акций карточек; общий бокс плана — `lot/critical/plan-box.css`.
+
+### Спайк «T08 реальный» (D111: `tz-k4-118`, `sl-k2-19`, `sg-t2-1`)
+
+Сборка-интеграция в scratchpad (без git): `.wt/lot` + закоммиченные изменения зон `plans` (этап 2, 43 точные геометрии), `buy` (боевой `<Raschet>`), `catalog` (`LotCard`), `complex` (`ZhkCard`), `content` (`Faq` вместо `LotFaq`), `convert` (`LeadDialog`, формы); собраны только T08/T08t (670 страниц).
+
+| Эталон | HTML br | DOM | LH mobile |
+|---|---|---|---|
+| `tz-k4-118` (free) | 29,17 КБ | 1 183 | 100 × 4 · LCP 1 051 мс · крит. 73 КБ |
+| `sl-k2-19` (крупный СЛ) | 29,31 КБ | 1 153 | 100 × 4 · LCP 1 201 мс · крит. 76 КБ |
+| `sg-t2-1` (ТХ) | 28,98 КБ | 1 180 | 100 × 4 · LCP 1 051 мс · крит. 76 КБ |
+| максимум по 670 | 29,66 КБ (`tz-k4-98`) | 1 231 (`oy-k1-111`) | — |
+
+- **HTML — над бюджетом 28 на 3,5–6 %** (D76: предупреждение, ошибка с 32,2). Вклад (br, удалением блока): `<head>` 10,0 (инлайн-CSS 8,8), шаблоны форм `<template>` convert 2,8, `<Raschet>` buy 2,6, шапка/мега-меню 2,7, hero лота 3,4 (из них план 1,5), футер 1,0, FAQ content 0,75, «О ЖК» 0,7. Своё в зоне ужато (панели вкладок 2–4 — вне критического CSS, `head.css` T06/T07 на T08 не грузится: инлайн 9 110 → 8 844 Б); дальше — только за счёт каркаса и соседей (просьбы ниже). `<FloorScheme>` боевой (≈ 50 узлов, ≈ 1 КБ) ещё добавит.
+- **DOM 1 151–1 231** — в бюджете 1 400 ✅. `[chrome-dom]` 451 > 450 у `tz`/`oy` — каркас core с формами convert. `[fuse]` — чип акции `ZhkCard` complex с `data-before`: у лота теперь `dates.end` = акции ЖК, лота и B20 (`lotPage().ends`), в спайке ещё без этой правки.
+- **Длина на 360:** 11 309 px при лимите 8 000 (20 §20.10.2): `<Raschet>` ≈ 2 900 (полные Dm, 70 §70.4), футер 1 860, блоки зоны ≈ 6 550. Лимит недостижим без решения ядра (просьба core — с цифрами).
+
 ## Этап 1 «Планировки» (03.11.2026) — сделано
 
 | Проверка | Итог |
@@ -34,10 +74,12 @@ bash ../../.builds/slot.sh bash site/scripts/qa/zone.sh build lot     # → .bui
 bash site/scripts/qa/zone.sh serve lot                                # https://localhost:4411 (в фоне, потом остановить)
 cd site
 npx vitest run src/components/lot && npx astro check && node scripts/zone-guard.mjs lot && node scripts/qa/contract.mjs
-node scripts/qa/lh.mjs https://localhost:4411 dist-report/lh/open --form mobile T06 T07   # desktop: --form desktop T07
-node scripts/qa/shot.mjs https://localhost:4411 dist-report/shots --widths 360,1440 T06 T07 /zhk/sosnovaya-gryada/planirovki/4k-112m/
-node scripts/qa/overflow.mjs https://localhost:4411 /zhk/tihiy-zaton/planirovki/,/zhk/tihiy-zaton/planirovki/3e-72m/ 320,360,390
-DEV_PORT=4311 npm run dev                                             # витрина /dev/lot/: PlanCard × 3 состояния × 2 варианта
+node scripts/qa/lh.mjs https://localhost:4411 dist-report/lh/open --form mobile T06 T07 T08 T08t   # desktop: --form desktop T07 T08:free T08t:free
+node scripts/qa/shot.mjs https://localhost:4411 dist-report/shots --widths 360,1440 T06 T07 T08 T08t /zhk/tihiy-zaton/kvartira/k1-42/
+node scripts/qa/overflow.mjs https://localhost:4411 /zhk/tihiy-zaton/kvartira/k4-118/,/zhk/sosnovaya-gryada/taunhaus/t2-1/,/zhk/tihiy-zaton/planirovki/3e-72m/ 320,360,390
+node scripts/budget.mjs --dist ../../../.builds/lot --json dist-report/budget.json                     # HTML, DOM, инлайн-CSS по шаблонам
+node ../../qa-gates/site/scripts/lint-ads.mjs --dist ../../../.builds/lot --mode open --root .    # юр.-гейты qa-gates (чтение)
+DEV_PORT=4311 npm run dev                                             # витрина /dev/lot/: PlanCard × 3 × 2, ссылки на T06–T08t (эталоны D111 и по лоту ЖК × вид × статус)
 ```
 
 ## Решения и отклонения (в рамках 20, 30; ядро не меняют)
@@ -50,14 +92,23 @@ DEV_PORT=4311 npm run dev                                             # витр
 6. **«{n} свободно»** — буквально по §7.3 Г, без склонения («1 свободно»).
 7. **«Похожие планировки» у `soldout`** — ссылка на T06: локальных якорей вне §7.3 Д нет, блок и так второй после «Особенностей».
 8. **B04, B13, B14 — обёртки зоны** (`LotFinish`, `LotFaq`, `LotOffice`) с данными из проекций и `<LeadForm>` convert; тексты B04 и ответы B13 — рабочие до коллекций content (`TODO(complex)`, `TODO(content)`).
+9. **«Вид» лота — кадр и метка ИИ без `HorizonMeter scale`:** шкала со строкой и оговоркой в боксе 328 × 224 закрыла бы кадр, а бокс один на все панели (D65: цена не прыгает); `scale` и `#gorizont` — строкой «Вид из окон» в «Характеристиках» у всех лотов (один `#gorizont` на странице).
+10. **«Эта планировка на других этажах» — ≤ 6 строк** (D90: ≤ 8): длина T08 на 360 (просьба core); сначала свой корпус и ближние этажи, в таблице — по корпусу и этажу, корпус колонкой — если корпусов несколько.
+11. **Генплан корпуса до файлов plans** — во вкладке подпись «Корпус N · ЖК · секция · этаж» и [Генплан ЖК] → T10 (если опубликован); `<img src="/plans/genplan-{zhk}-k{n}.svg">` — как только plans отдаст список файлов (`hasGenplan`).
+12. **Иконки ↗ 🖨:** в спрайте нет `share-2`, `printer` — ↗ — `arrow-up-right`, печать — словом «Печать» (`hasIcon()`, `TODO(media)`).
+13. **Участок ТХ — до десятых сотки** («3,1 сот.»), как H1 и description core (50 §50.8).
+14. **B20 сданного ЖК — только сданные ЖК** (`[built]`, 70 §70.3.6: на странице сданного дома нет «проектных деклараций» и «эскроу»), Dz B20 — по каждому ЖК карточек, а не общая «Г».
 
 ## Заглушки и `TODO`
 
 - `TODO(media)` — `LotPlan.astro`: иконки `maximize-2`, `zoom-in`, `zoom-out`.
-- `TODO(content)` — `LotFaq.astro`: вопросы и ответы q3, q20, q22, q23 — из `src/content/faq.yaml`.
+- `TODO(content)` — `LotFaq.astro` (T06, T07, T08: q3, q4, q12, q20, q22, q23): `Faq` content готов в ветке content — после влития `<Faq refs surface>`, `LotFaq` удалить (проверено в спайке, `[literals]` «5 %» уйдёт с ним).
+- `TODO(plans)` — `LotMedia.astro`: `<FloorScheme>` в `main` — заглушка (вкладка «Этаж» — текст заглушки в боксе); схема блока ТХ («Участок») — тот же компонент с id блока; `LotPage.astro`: `hasGenplan` — файлы генплана корпусов.
+- `TODO(data)` — `lot-page.ts`: азимут корпуса для розы — из сырого каталога (`Building.azimuthDeg ?? Project.views.azimuthDeg`).
+- `TODO(media)` — `LotPage.astro`: иконки `share-2`, `printer`.
 - `TODO(complex)` — `LotFinish.astro`: текст секции `finish` из `src/content/zhk/{slug}.md` (B04).
-- Чужие заглушки на страницах: `<Raschet>` (buy), `<LeadForm>` (convert), `ZhkCard compact` (complex, B12), `LotCard compact` (catalog, B20 у `soldout`). `meta()`/`graph()` — заглушки core в `main`; боевые (ветка core) — после влития перейти на `meta(t, { path })` и `crumbs(path)`.
-- Ссылки T07 → T08 (≤ 24 лота) и → T09 появятся страницами на этапах 2–3.
+- Чужие заглушки на страницах: `<Raschet>` (buy), `<LeadForm>`/`LeadDialog` (convert), `ZhkCard compact` (complex, B12 и «О ЖК» T08), `LotCard compact` (catalog, B20 T07 `soldout` и T08), `<FloorScheme>` (plans). SEO-слой core — боевой (`meta(t, {path})`, `crumbs(path)`, JSON-LD — Head).
+- Ссылки T07 → T08 работают (≤ 24 лота), → T09 появятся на этапе 3.
 - `chess-grid`, `genplan-map` — пустые `define` (этап 3).
 
 ## Просьбы (написаны в `.builds/inbox/<зона>.md`)
@@ -67,9 +118,23 @@ DEV_PORT=4311 npm run dev                                             # витр
 - **media:** `maximize-2`, `zoom-in`, `zoom-out` в спрайте 95.
 - **content:** `faq.yaml` с id `q{n}` (q3, q20, q22, q23 — T06/T07), чтобы `LotFaq` читал коллекцию.
 - **complex:** B04 «Отделка» — источник текста `finish` для T07 (общий компонент или договорённость читать `content/zhk`).
+- **Этап 2 — core:** (6) бар `lot` у брони — Primary «Сообщить» (`lot`, `notify`) вместо «Записаться»; (7) `<tab-set>` и вложенные вкладки (`tab.closest('tab-set') === this`); (8) длина T08 на 360 — 11 309 px в спайке при лимите 8 000 (`<Raschet>` ≈ 2 900, футер 1 860, зона ≈ 6 550): решение ядра; (9) **canonical у `c`** — Head ставит self-canonical лоту, нужен `pubOf(path).canonical` (планировка, D90 п. 4).
+- **Этап 2 — plans:** `<FloorScheme>` для вкладки «Этаж» и схема блока ТХ («Участок», `section` = id блока или проп `block`); список файлов генплана корпусов (`hasGenplanFile()`/`genplanFiles()`) и их `width`/`height`.
+- **Этап 2 — data:** азимут корпуса в проекции (`LotView.plan.north` или `building.azimuthDeg`).
+- **Этап 2 — media:** `share-2`, `printer` в спрайте.
+- **Этап 2 — qa:** `[svg-inline]` — корни плана `levels × сторон` (+ схема этажа): красные T08t `sg-t2-1`, `sg-t3-1` (3 > 2) и 21 T07 (ТХ и «Зеркально»); снять `pending` у 6 строк T08/T08t `templates.json` при влитии.
+- **Этап 2 — qa-gates:** `[legal-zhk]` D89 п. 6 — исключить слот бара `nav.mobile-bar .bar__lot` (цена бара `lot` по §1.2 А в `[data-price]`, иначе `[price-attr]`).
+- **Этап 2 — buy, convert (к сведению, спайк):** на T08 `<Raschet>` — 2,6 КБ br и ≈ 2 900 px на 360, шаблоны форм `<template>` — 2,8 КБ br; HTML T08 с ними 29,0–29,7 КБ при бюджете 28.
 
 ## Входящие
 
 - **data (проекции T06–T10):** взяты `planView.{priceFrom, priceTo, floors, queues, buildings, salesStart}` — цена, этажи, Dz и шахматки T07 теперь из них («одна правда»). `similarPlans()` data не взят (нет добора до 4, таунхаусы смешаны с квартирами) — свои правила в `plans.ts`. `lotView.explication`, `sectionId`, `pos`, `buildingView()` — этап 2–3.
 - **core (боевые `meta()`/`graph()`, `crumbs()`):** в `main` их ещё нет (ветка core); страницы зовут `meta(t, ctx)`/`graph(t, ctx)` заглушки, после влития — `meta(t, { path })`, `crumbs(path)`.
 - **catalog (`ChessFilter`, `td[data-lot]`, `LotCard compact`):** фильтр шахматки — этап 3; `LotCard compact` стоит в B20 T07 `soldout`; `PlanCard tile` для T05 готов (CSS — в `catalog.css`).
+- **Этап 2 — core (боевые `meta()`/`graph()`, `crumbs()`):** ✅ T06, T07, T08, T08t — `meta(t, { path })`, `crumbs(path)`, JSON-LD — Head (`graph(t, {path})`); «одна правда» — цены из тех же проекций.
+- **Этап 2 — buy (`<Raschet>`):** ✅ `<Raschet price zhk queue lotId programs?>` + `buy.css` на T07, T08; у `presale` T07 — `programs` без `installment` (70 §70.3.1), у `built` — решает `Raschet` (только ипотека + «по ДКП у менеджера»). В `main` — заглушка; боевой проверен в спайке.
+- **Этап 2 — content (`Faq`):** в `main` компонента нет — `LotFaq` до влития (в спайке `<Faq refs={[3, 4, 12, 23]}>` проверен: 0,75 КБ br, LH 100).
+- **Этап 2 — qa (хуки):** `plan-open` — `[commandfor="plan-viewer"]` видимый (≥ 1 кнопка [⛶] на лоте; [✕] вьюера тоже `commandfor`, сценарий берёт видимую), `plan-zoom` — `#plan-viewer button[aria-label^="Приблизить"]` есть; первый экран — `[data-price]` в 1Э и в баре, Dz сразу после цены в `.lot-top__buy`. Ответы qa на просьбы этапа 1 (`data-table`, EISDIR, таймаут) — ✅ приняты.
+- **Этап 2 — convert (формы лота):** ✅ `leadForms={['viewing', 'lot']}`, `leadContext={zhk, korpus, lotId, lotPrice, lotStatus}`; кнопки `commandfor="lead" command="show-modal"` — `viewing` (◀), `lot` + `data-intent="book"` / `notify`, `data-place="hero"`, `data-ctx`.
+- **Этап 2 — qa-gates (юр.-гейты):** ✅ `[data-price]`/`[data-count]`/`book` зоны — с `data-queue`; Dz в секции сетки T06 и B19; `#rassrochka` у `presale` убран; печать 70 §70.15.5 — `LotPrintCalc`; `[offers]` (чип акции — ссылка с `data-end`), `[built]` (B20 сданных), `[price-attr]` (₽/м², отделка, паркинг). Остались: бар в `nav` (просьба), заглушки `LotCard`/`ZhkCard`/`<Raschet>`, `[literals]` `LotFaq` (до `Faq` content).
+- **Этап 2 — от оркестратора (прерванный запуск):** незакоммиченная работа прошлого запуска (22 пути) продолжена, не переписана.

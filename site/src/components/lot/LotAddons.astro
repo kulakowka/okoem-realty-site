@@ -1,0 +1,78 @@
+---
+// Блок 7 лота «Паркинг и кладовые» (20 §20.10.2, D25): агрегат очереди — «Машино-мест в продаже: {free} из {count},
+// {priceFrom}–{priceTo} ₽ с НДС» · «Кладовых: {free}, от {priceFrom} ₽ с НДС» · «Добавить можно при брони» → T26; Dz + Dp.
+import type { LotPage } from './lot-page';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { formatNumber, rub } from '~/lib/format';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  addons: NonNullable<LotPage['addons']>;
+  zhk: LotPage['zhk']['id'];
+  queue: string;
+  class?: string;
+}
+const { addons, zhk, queue, class: cls } = Astro.props;
+const { parking: p, storage: s } = addons;
+const range = (a?: number, b?: number) => (a === undefined ? '' : b === undefined || a === b ? rub(a) : `${formatNumber(a)}–${rub(b)}`);
+const href = ifPublished(url.parking());
+---
+
+<section class:list={['section', 'lot-addons', cls]} aria-labelledby="lot-addons-h">
+  <div class="container">
+    <header class="lot-head">
+      <h2 id="lot-addons-h">Паркинг и кладовые</h2>
+      <p class="lot-head__lede">Добавить можно при брони</p>
+    </header>
+    <ul class="lot-addons__list" role="list">
+      {p && (
+        <li class="lot-addons__item">
+          <p class="lot-addons__n num">
+            {p.free}
+            <span class="lot-addons__of"> из {p.count}</span>
+          </p>
+          <p class="lot-addons__t">машино-мест в продаже</p>
+          {p.priceFrom !== undefined && (
+            <p class="lot-addons__p num">
+              <span data-price data-queue={queue}>
+                {range(p.priceFrom, p.priceTo)}
+              </span>
+              с&nbsp;НДС
+            </p>
+          )}
+        </li>
+      )}
+      {s && (
+        <li class="lot-addons__item">
+          <p class="lot-addons__n num">{s.free}</p>
+          <p class="lot-addons__t">
+            {tp(
+              `кладовых${s.areaFrom !== undefined && s.areaTo !== undefined ? `, ${formatNumber(s.areaFrom)}–${formatNumber(s.areaTo)} м²` : ''}`,
+            )}
+          </p>
+          {s.priceFrom !== undefined && (
+            <p class="lot-addons__p num">
+              <span data-price data-queue={queue}>
+                от&nbsp;{rub(s.priceFrom)}
+              </span>
+              с&nbsp;НДС
+            </p>
+          )}
+        </li>
+      )}
+    </ul>
+    {href && (
+      <a class="btn btn--tertiary lot-addons__more" href={href}>
+        Паркинг и кладовые всех ЖК
+        <Icon name="arrow-right" class="btn__arrow" />
+      </a>
+    )}
+    <div class="lot-legal">
+      <Disclaimer kind="zhk" zhk={zhk} queue={queue} />
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </div>
+</section>

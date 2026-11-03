@@ -11,6 +11,7 @@ import { typo } from '~/lib/catalog/status';
 type Props = PlanCardProps;
 const { plan, variant } = Astro.props;
 const { w, h } = planThumbSize(plan.layoutId);
+const queues = plan.queues.join(' '); // [legal-zhk]: Dz контейнера покрывает очереди цены (70 §70.3.6)
 const free = `${plan.freeCount} свободно`; // текст §7.3 Г: «{freeCount} свободно»
 ---
 
@@ -27,11 +28,14 @@ const free = `${plan.freeCount} свободно`; // текст §7.3 Г: «{f
     <p class="plan-card__note">Нет в продаже</p>
   ) : plan.state === 'presale' ? (
     <p class="plan-card__note">
-      Цена со старта продаж <span data-price>{fromMln(plan.priceFrom)}</span>
+      Цена со старта продаж{' '}
+      <span data-price data-queue={queues}>
+        {fromMln(plan.priceFrom)}
+      </span>
     </p>
   ) : (
     <p class="plan-card__note">
-      <span class="plan-card__price" data-price>
+      <span class="plan-card__price" data-price data-queue={queues}>
         {fromMln(plan.priceFrom)}
       </span>
       <span class="plan-card__free"> · {free}</span>

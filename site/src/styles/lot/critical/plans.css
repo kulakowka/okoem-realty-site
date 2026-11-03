@@ -32,6 +32,9 @@
   .lot-plans:has(input[name='lot-rooms'][value='th']:checked) .lot-plans__item:not(.lot-plans__item--th) {
     display: none;
   }
+  .lot-plans__legal {
+    margin-block-start: var(--space-5);
+  }
   .lot-plans__cta {
     display: flex;
     flex-wrap: wrap;

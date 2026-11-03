@@ -1,0 +1,84 @@
+---
+// Блок 5 лота «Эта планировка на других этажах» (20 §20.10.2, D90 п. 3, 30 §30.13.4): таблица ≤ 8 строк
+// «№ · (корпус) · этаж · цена · статус» по метрикам .data-table (классы зоны — как «Свободные квартиры» T07) + ссылка
+// на T07; ТХ — «в других блоках». Dz + Dp у таблицы с ценами (70 §70.2).
+import type { LotView } from '~/types/catalog';
+import Badge from '~/components/ui/Badge.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { rub } from '~/lib/format';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  lots: LotView[];
+  /** Корпус колонкой: строки из нескольких корпусов */
+  multi: boolean;
+  th: boolean;
+  planHref: string;
+  zhk: LotView['zhk']['id'];
+  class?: string;
+}
+const { lots, multi, th, planHref, zhk, class: cls } = Astro.props;
+const queues = [...new Set(lots.map((v) => v.queue.id))];
+const title = th ? 'Эта планировка в других блоках' : 'Эта планировка на других этажах';
+const no = (v: LotView) => (th ? `ТХ ${v.number}` : `Кв. ${v.number}`);
+const meta = (v: LotView) => (th ? `блок ${v.building.n}` : `${multi ? `корп. ${v.building.n} · ` : ''}эт. ${v.floor}`);
+---
+
+<section class:list={['section', 'lot-lots', 'lot-floors', cls]} aria-labelledby="lot-floors-h">
+  <div class="container">
+    <header class="lot-head">
+      <h2 id="lot-floors-h">{title}</h2>
+      <a class="btn btn--tertiary lot-head__more" href={planHref}>
+        Все квартиры планировки
+        <Icon name="arrow-right" class="btn__arrow" />
+      </a>
+    </header>
+    <div class="lot-lots__wrap">
+      <table class="lot-lots__t">
+        <caption class="vh">{title}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{th ? 'Таунхаус' : 'Квартира'}</th>
+            <th scope="col" class="lot-lots__num">
+              Цена
+            </th>
+            {multi && <th scope="col">{th ? 'Блок' : 'Корпус'}</th>}
+            {!th && <th scope="col">Этаж</th>}
+            <th scope="col">Статус</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lots.map((v) => (
+            <tr class="lot-lots__row">
+              <th scope="row" class="lot-lots__no">
+                <a class="u-stretch" href={v.url}>
+                  {no(v)}
+                </a>
+              </th>
+              <td class="lot-lots__price" data-price data-queue={v.queue.id}>
+                {rub(v.price)}
+              </td>
+              {multi && <td class="lot-lots__k">{v.building.n}</td>}
+              {!th && <td class="lot-lots__k">{v.floor}</td>}
+              <td class="lot-lots__meta">{tp(meta(v))}</td>
+              {v.status === 'reserved' ? (
+                <td class="lot-lots__st">
+                  <Badge kind="warn" icon="lock">
+                    Бронь
+                  </Badge>
+                </td>
+              ) : (
+                <td class="lot-lots__st lot-lots__free">Свободна</td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <div class="lot-legal">
+      <Disclaimer kind="zhk" zhk={zhk} queue={queues.length === 1 ? queues[0] : undefined} />
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </div>
+</section>

@@ -1,0 +1,305 @@
+/* T08, T08t 1Э (20 §20.10.1, 30 §30.13.4, D65): мобайл — стопкой в порядке DOM (H1 · мета · вкладки · бокс 328 × 224 ·
+   цена · Dz + Dp · CTA · характеристики); ≥ 64em — вкладки и характеристики 7/12 слева, H1 и сводка 5/12 справа,
+   сводка sticky до конца блока 2. Бокс плана и экспликация — plan-box.css (общий с T07); цена бара — тоже здесь:
+   бар lot виден с первой отрисовки (D53). */
+/* Порядок слоёв — первой строкой (см. plan.css, просьба core) */
+@layer reset, tokens, base, layout, components, utilities;
+@import './plan-box.css';
+
+@layer components {
+  .lot-top {
+    padding-block: var(--space-2) var(--space-9);
+  }
+  .lot-top__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-block-start: var(--space-2);
+  }
+  .lot-top__head {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .lot-top h1 .rest {
+    margin-block-start: var(--space-1);
+  }
+
+  /* Мета: статус · бейдж · вид (переносятся внутри своей ячейки) · ♡ ⇄ 44 справа — строка не растёт выше 44 */
+  .lot-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-tap-chip);
+  }
+  .lot-meta__info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+  }
+  .lot-meta__st {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--pine-700);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-meta__st::before {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .lot-meta__acts {
+    display: flex;
+    margin-inline-end: calc(-1 * var(--space-3));
+  }
+  .lot-act {
+    inline-size: var(--control-tap-chip);
+    min-block-size: var(--control-tap-chip);
+    border: 0;
+    background: none;
+    color: var(--ink-900);
+  }
+  .lot-act svg {
+    inline-size: 20px;
+    block-size: 20px;
+    pointer-events: none;
+  }
+  .lot-act[aria-pressed='true'] {
+    color: var(--copper-600);
+  }
+  .lot-act[data-act='fav'][aria-pressed='true'] svg {
+    fill: currentColor;
+  }
+
+  /* Вкладки и бокс панели: один размер у всех панелей — цена под ним не прыгает (D65) */
+  .lot-top__media {
+    min-inline-size: 0;
+    margin-block-start: var(--space-1);
+  }
+  .lot-media [role='tablist'] {
+    gap: var(--space-5);
+  }
+  .lot-media [role='tabpanel'] {
+    padding-block: var(--space-2) 0;
+  }
+  .lot-media__box {
+    position: relative;
+    aspect-ratio: 328 / 224;
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    overflow: clip;
+  }
+  /* Сводка: цена 24 → 32 600 tnum · ₽/м² и «Рассчитать» · отделка · Dz + Dp · CTA · ↗ 🖨 */
+  .lot-top__buy {
+    display: grid;
+    gap: var(--space-1);
+    align-content: start;
+    min-inline-size: 0;
+    margin-block-start: var(--space-3);
+  }
+  .lot-price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+  }
+  .lot-price__v {
+    font: 600 var(--fs-price)/var(--lh-price) var(--font-sans);
+    color: var(--ink-900);
+  }
+  .lot-price__old {
+    color: var(--stone-700);
+    font: 400 1rem/1.5rem var(--font-sans);
+  }
+  .lot-price__sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+  }
+  .lot-price__sub,
+  .lot-price__upg {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-price__sub a {
+    color: var(--ink-900);
+  }
+  .lot-legal {
+    display: grid;
+    gap: var(--space-1);
+    max-inline-size: var(--measure);
+  }
+  .lot-top__buy .lot-legal {
+    margin-block-start: var(--space-2);
+  }
+  .lot-top__buy .lot-cta {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-start: var(--space-4);
+  }
+  /* длинная подпись («Сообщить, если освободится») переносится на 320, а не распирает колонку */
+  .lot-cta__b {
+    min-inline-size: 0;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .lot-cta__note,
+  .lot-cta__state {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-cta__state {
+    color: var(--ink-900);
+  }
+  .lot-cta__state a {
+    color: inherit;
+  }
+  /* ↗ 🖨 48 и «Купить без визита» — одной строкой */
+  .lot-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-4);
+    margin-block-start: var(--space-2);
+    margin-inline-start: calc(-1 * var(--space-3));
+  }
+  .lot-tools__i {
+    inline-size: var(--control-tap);
+    min-block-size: var(--control-tap);
+    border: 0;
+    background: none;
+    color: var(--ink-900);
+  }
+  .lot-tools__i svg {
+    inline-size: 20px;
+    block-size: 20px;
+    pointer-events: none;
+  }
+  .lot-tools__b {
+    min-block-size: var(--control-tap);
+  }
+  .lot-tools__i + .lot-tools__b {
+    margin-inline-start: calc(-1 * var(--space-2));
+  }
+
+  /* Блок 2 «Характеристики»: строки dl 14/20, ≥ 37.5em — рядом с экспликацией */
+  .lot-top__info {
+    min-inline-size: 0;
+    margin-block-start: var(--space-8);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .lot-info h2 {
+    margin-block-end: var(--space-5);
+  }
+  .lot-info__grid {
+    display: grid;
+    gap: var(--space-7);
+    align-items: start;
+  }
+  .lot-specs {
+    display: grid;
+    margin: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-specs__row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--space-3);
+    padding-block: 10px;
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  .lot-specs dt {
+    color: var(--stone-700);
+  }
+  .lot-specs dd {
+    margin: 0;
+    color: var(--ink-900);
+  }
+  .lot-specs__row--view {
+    scroll-margin-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
+  }
+
+  /* Цена в баре lot (§1.2 А): 2 строки, ≥ 104 */
+  .lot-bar {
+    display: grid;
+    min-inline-size: 104px;
+    padding-inline-start: var(--space-2);
+  }
+  .lot-bar__p {
+    font: 600 0.9375rem/1.25rem var(--font-sans);
+    white-space: nowrap;
+  }
+  .lot-bar__s {
+    color: var(--stone-700);
+    font: 400 0.75rem/1rem var(--font-sans);
+    white-space: nowrap;
+  }
+
+  @media (min-width: 37.5em) {
+    .lot-top__buy .lot-cta {
+      grid-template-columns: auto auto;
+      justify-content: start;
+      align-items: center;
+    }
+    .lot-cta__note,
+    .lot-cta__state {
+      grid-column: 1 / -1;
+    }
+    .lot-info__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 64em) {
+    .lot-top {
+      padding-block: var(--space-4) var(--space-10);
+    }
+    .lot-top__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: auto auto 1fr;
+      column-gap: var(--gutter);
+      align-items: start;
+      margin-block-start: var(--space-3);
+    }
+    .lot-top__head,
+    .lot-top__buy {
+      grid-column: 8 / -1;
+      padding-inline-start: var(--space-4);
+    }
+    .lot-top__head {
+      grid-row: 1;
+    }
+    .lot-top h1 .rest {
+      font-size: 1.25rem;
+      line-height: 1.75rem;
+    }
+    .lot-top__media {
+      grid-column: 1 / span 7;
+      grid-row: 1 / span 2;
+      margin-block-start: 0;
+    }
+    .lot-media__box {
+      aspect-ratio: 4 / 3;
+    }
+    .lot-top__buy {
+      grid-row: 2 / span 2;
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
+      margin-block-start: var(--space-4);
+    }
+    .lot-top__info {
+      grid-column: 1 / span 7;
+      grid-row: 3;
+      margin-block-start: var(--space-9);
+    }
+    .lot-price__upg {
+      display: none;
+    }
+  }
+}

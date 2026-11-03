@@ -1,0 +1,55 @@
+---
+// Блок 2 лота «Характеристики» (20 §20.10.2, D90 п. 2): <dl> из specsOf() + экспликация площадей лота (Σ = area).
+// ≥ 64em — левая колонка под вьюером, рядом sticky-сводка (20 §20.10.2 «Д»); «Вид из окон» — HorizonMeter scale
+// (#gorizont), подпись «оценка, не гарантия» — в нём. Черновой план (D110) — только расшифровка номеров.
+import type { LotPage } from './lot-page';
+import HorizonMeter from '~/components/ui/HorizonMeter.astro';
+import LotExpl from './LotExpl.astro';
+import { markerLegend } from './explication';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  m: LotPage;
+}
+const { m } = Astro.props;
+const legend = m.expl ? [] : markerLegend({ layoutId: m.lot.plan.layoutId });
+---
+
+<section class="lot-info" aria-labelledby="lot-info-h">
+  <h2 id="lot-info-h">Характеристики</h2>
+  <div class="lot-info__grid">
+    <dl class="lot-specs">
+      {m.specs.map((s) =>
+        s.view ? (
+          <div class="lot-specs__row lot-specs__row--view" id="gorizont">
+            <dt>{s.k}</dt>
+            <dd>
+              <HorizonMeter view={m.lot.view} variant="scale" />
+            </dd>
+          </div>
+        ) : (
+          <div class="lot-specs__row">
+            <dt>{s.k}</dt>
+            <dd>{tp(s.v)}</dd>
+          </div>
+        ),
+      )}
+    </dl>
+    {m.expl ? (
+      <LotExpl expl={m.expl} />
+    ) : (
+      legend.length > 0 && (
+        <ul class="lot-marks" role="list" aria-label="Помещения с номерами на плане">
+          {legend.flatMap((l) =>
+            l.rows.map((r) => (
+              <li>
+                <span class="lot-expl__n">{r.n}</span>
+                {legend.length > 1 ? `${r.name}, ${l.level} уровень` : r.name}
+              </li>
+            )),
+          )}
+        </ul>
+      )
+    )}
+  </div>
+</section>
