@@ -96,16 +96,32 @@ export function summarize(reqs, origin, inlineJs = 0) {
   };
 }
 
-/** Прирост сценария: JS и JSON фазы intent, КБ */
+/** Прирост сценария: JS и JSON фазы intent, КБ; files — JS по пути (байт) для суммы намерений без повторов */
 export function intentOf(/** @type {Req[]} */ reqs) {
-  const s = (/** @type {string} */ k) => reqs.filter((r) => r.phase === 'intent' && kindOf(r) === k).reduce((a, r) => a + r.bytes, 0) / KB;
-  return { js: s('js'), json: s('json') };
+  const of = (/** @type {string} */ k) => reqs.filter((r) => r.phase === 'intent' && kindOf(r) === k);
+  const s = (/** @type {string} */ k) => of(k).reduce((a, r) => a + r.bytes, 0) / KB;
+  const files = Object.fromEntries(of('js').map((r) => [new URL(r.url).pathname, r.bytes]));
+  return { js: s('js'), json: s('json'), files };
+}
+
+/**
+ * Сумма намерений страницы (D46 ≤ 30): каждый сценарий меряется с холодного кеша, поэтому общий движок входит во все —
+ * считаем объединение файлов; сценарий без списка файлов (query) — целиком
+ * @param {{ js: number, files?: Record<string, number> }[]} intents
+ */
+export function intentTotal(intents) {
+  const union = new Map();
+  let loose = 0;
+  for (const i of intents)
+    if (i.files) for (const [p, b] of Object.entries(i.files)) union.set(p, b);
+    else loose += i.js;
+  return [...union.values()].reduce((a, b) => a + b, 0) / KB + loose;
 }
 
 /**
  * Вердикт страницы × формы
  * @param {{ t: string | null, form: 'mobile' | 'desktop', dom: number, cls: number, sum: ReturnType<typeof summarize>,
- *           intents: { id: string, js: number, json: number }[] }} r
+ *           intents: { id: string, js: number, json: number, files?: Record<string, number> }[] }} r
  * @returns {{ errors: string[], warnings: string[] }}
  */
 export function judge({ t, form, dom, cls, sum, intents }) {
@@ -128,8 +144,8 @@ export function judge({ t, form, dom, cls, sum, intents }) {
     if (i.js > intent) errors.push(`[js-intent] ${i.id}: ${f(i.js)} КБ > ${intent}`);
     if (i.json > JSON_MAX) errors.push(`[json] ${i.id}: ${f(i.json)} КБ > ${JSON_MAX}`);
   }
-  const total = intents.reduce((s, i) => s + i.js, 0);
-  if (total > INTENT_SUM) errors.push(`[js-intent] сумма намерений ${f(total)} КБ > ${INTENT_SUM}`);
+  const total = intentTotal(intents);
+  if (total > INTENT_SUM) errors.push(`[js-intent] сумма намерений ${f(total)} КБ > ${INTENT_SUM} (без повторов файлов)`);
   return { errors, warnings };
 }
 

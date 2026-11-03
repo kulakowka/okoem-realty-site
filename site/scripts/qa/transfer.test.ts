@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { clsOf, domBudget, intentOf, isQuery, jsBudget, judge, kindOf, splitQuery, summarize } from './transfer-lib.mjs';
+import { clsOf, domBudget, intentOf, intentTotal, isQuery, jsBudget, judge, kindOf, splitQuery, summarize } from './transfer-lib.mjs';
 import { fixtureDist, page } from './fixture-dist.ts';
 
 const run = promisify(execFile);
@@ -45,7 +45,16 @@ describe('transfer: сводка и бюджеты 60 §60.14', () => {
     ).toEqual({
       js: 4,
       json: 2,
+      files: { '/_astro/island.js': 4096 },
     });
+    // сумма намерений — без повторов: общий движок в двух холодных сценариях считается раз
+    expect(
+      intentTotal([
+        { js: 14, files: { '/_astro/engine.js': 10 * 1024, '/_astro/a.js': 4 * 1024 } },
+        { js: 12, files: { '/_astro/engine.js': 10 * 1024, '/_astro/b.js': 2 * 1024 } },
+        { js: 3 },
+      ]),
+    ).toBe(19);
   });
   it('бюджеты по шаблону: старт T15 — 11, T18 и прочие — 6; ошибки по каждому правилу', () => {
     expect(jsBudget('T15')).toEqual([11, 8]);

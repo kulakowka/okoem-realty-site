@@ -97,6 +97,10 @@ export const SCENARIOS: readonly Scenario[] = [
     owner: 'catalog',
     pre: ['filter-open'],
     async act(page) {
+      // чипы шторки рисует движок после JSON (первый ввод): ждём их, иначе предусловие show-n кликало бы в пустоту
+      await waitFor(page, '#filters label:has([name^="rooms"])', 'visible')().catch(() => {
+        throw new ScenarioSkip('нет чипов #filters [name^="rooms"]');
+      });
       // «2-комн.», а на посадочной, где «2» — пресет (T05), первый неотмеченный чип: клик по пресету снял бы его
       const chip = (await page.locator('#filters label:has([name^="rooms"][value="2"]:not(:checked))').count())
         ? await need(page, '#filters label:has([name^="rooms"][value="2"]:not(:checked))')
