@@ -396,6 +396,7 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 | синхронизация | `lint-ads.test` починен в main (6aae887) — влить main | ✅ влит `cde64fc` (fast-forward; sparse-checkout медиа: симлинк снят на время слияния, `sparse-checkout reapply`, симлинк вернул) |
 | синхронизация | этап 3 влит в main (551d167) | ✅ принято |
 | core | `genplan --check` в prebuild — с синком этапа 3 | ⏳ в `package.json` main строки пока нет — напомнил в ящике core |
+| qa | e2e «подписи внутри своих помещений» (`.plan-label--{k}` → `path.plan-r--{k}`), «печать лота», кадры forced-colors | ✅ учтено: у новой подписи наружного `plan-label--out` область — `path.plan-out.plan-r--out` (`f1c4840`), печать — бокс 4:3 > 0 |
 
 ### Просьбы другим зонам (ревью r1)
 
