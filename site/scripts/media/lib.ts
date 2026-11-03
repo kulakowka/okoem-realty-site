@@ -351,15 +351,17 @@ export interface CheckInput {
   shots: ShotItem[];
   spent: number;
   ceiling: number;
+  /** Видео, отклонённые после ретрая, с фолбэком 90 §90.11 п. 7 («hero без видео»): записи нет — гейт зелёный */
+  rejectedVideo?: ReadonlySet<string>;
 }
 
 /** Ошибки манифеста сайта; пустой массив — гейт зелёный */
-export function checkManifest({ site, shots, spent, ceiling }: CheckInput): string[] {
+export function checkManifest({ site, shots, spent, ceiling, rejectedVideo = new Set() }: CheckInput): string[] {
   const errors: string[] = [];
   const shot = new Map(shots.map((s) => [s.id, s]));
   for (const s of shots) {
     if (s.tier !== 'A') continue;
-    if (s.kind === 'video' ? !site[s.id] : !SKIP_KINDS.has(s.kind) && !site[s.id])
+    if (s.kind === 'video' ? !site[s.id] && !rejectedVideo.has(s.id) : !SKIP_KINDS.has(s.kind) && !site[s.id])
       errors.push(`[tier-a] ${s.id}: позиция tier A не принята — в манифесте сайта нет записи`);
   }
   if (spent > ceiling) errors.push(`[credits] факт ${spent} кр. > потолка ${ceiling} (D49)`);
@@ -371,6 +373,8 @@ export function checkManifest({ site, shots, spent, ceiling }: CheckInput): stri
       continue;
     }
     if (r.placeholder) errors.push(`[placeholder] ${key}: плейсхолдер (в main перед ревью — 0, §6.8)`);
+    // <video> — aria-hidden, текст несёт постер (90 §90.15.4): alt у записи видео нет
+    if (r.kind === 'video') continue;
     if (!r.alt) errors.push(`[alt] ${key}: пустой alt`);
     else if (!r.alt.startsWith(altPrefix(r.kind))) errors.push(`[ai-alt] ${key}: alt без префикса «${altPrefix(r.kind).trim()}» (D80)`);
     if (r.alt.length > 125) errors.push(`[alt] ${key}: alt ${r.alt.length} > 125 знаков`);

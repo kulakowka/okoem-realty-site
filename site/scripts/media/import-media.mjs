@@ -300,7 +300,9 @@ export async function runCrops() {
 async function runCheck() {
   const site = readJson(OUT);
   const fact = readJson(FACT);
-  const errors = checkManifest({ site, shots: readJson(SHOTLIST), spent: fact._meta.spent, ceiling: fact._meta.ceiling });
+  // V1 «rejected» после ретрая с решённым фолбэком (90 §90.11 п. 7) — не ошибка tier A
+  const rejectedVideo = new Set(fact.video?.status === 'rejected' && fact.video.fallback ? [fact.video.id] : []);
+  const errors = checkManifest({ site, shots: readJson(SHOTLIST), spent: fact._meta.spent, ceiling: fact._meta.ceiling, rejectedVideo });
   if ((await serialize(site)) !== readFileSync(OUT, 'utf8')) errors.push('[order] media-manifest.json не в каноническом виде — --import');
   const cache = new Map();
   for (const id of Object.keys(site).filter((k) => !k.includes('~'))) {

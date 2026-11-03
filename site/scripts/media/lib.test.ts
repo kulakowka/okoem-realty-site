@@ -215,6 +215,12 @@ describe('checkManifest — --check', () => {
     expect(e.some((x) => x.includes('tz-AER'))).toBe(true);
     expect(e.some((x) => x.includes('V1'))).toBe(true);
   });
+  it('V1 rejected после ретрая с фолбэком (90 §90.11 п. 7) — зелёный; запись видео без alt — не ошибка', () => {
+    const shots = [shot({}), shot({ id: 'V1', kind: 'video', zhk: null })];
+    expect(checkManifest({ ...base, shots, rejectedVideo: new Set(['V1']) })).toEqual([]);
+    const withVideo = { ...site, V1: { ...site['tz-EXT']!, kind: 'video', alt: '' } } as SiteManifest;
+    expect(checkManifest({ ...base, site: withVideo, shots })).toEqual([]);
+  });
   it('tier B без кадра — не ошибка (фолбэк 90 §90.15.6); борд и сцена — вне сайта', () => {
     expect(
       checkManifest({ ...base, shots: [shot({}), shot({ id: 'tz-INT2', tier: 'C' }), shot({ id: 'tz-BOARD', kind: 'board' })] }),

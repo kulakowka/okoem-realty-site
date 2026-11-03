@@ -4,21 +4,21 @@
   "date": "2026-11-03",
   "built_by": "финальная приёмка АД (tools/build-manifest.cjs)",
   "balance_start": 441.11,
-  "balance_end": 166.36,
-  "spent": 274.75,
+  "balance_end": 156.36,
+  "spent": 284.75,
   "ceiling": 290,
   "floor_balance": 151.11,
-  "left_to_ceiling": 15.25,
+  "left_to_ceiling": 5.25,
   "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
   "project_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
   "workspace_id": "367bdbec-5139-4e97-9179-e1b4cec0077a",
   "plan": "starter",
   "use_unlim": false,
-  "jobs_credits": 273,
+  "jobs_credits": 283,
   "unattributed_credits": 1.75,
   "unattributed_note": "1,75 кр. списаны до старта зоны, не этой зоной (manifest-setup.json balances.before_session_note); в факте от базы 441,11 учтены",
   "spent_by_tier": {
-   "A": 155,
+   "A": 165,
    "B": 114,
    "C": 4
   },
@@ -26,11 +26,12 @@
    "nano_banana_pro": 264,
    "nano_banana_2_1": 4,
    "3d_jutsu_angles": 5,
-   "kling3_0": 0
+   "kling3_0": 0,
+   "kling_o3_flf": 10
   },
   "spent_by_group": {
    "setup": 12,
-   "vl": 51,
+   "vl": 61,
    "tz": 70,
    "oy": 58,
    "sl": 32,
@@ -48,11 +49,9 @@
     "B": 39,
     "C": 2
    },
-   "rejected_positions": 4,
+   "rejected_positions": 5,
    "missing": 10,
-   "tier_A_not_accepted": [
-    "V1"
-   ]
+   "tier_A_not_accepted": []
   },
   "focus_rule": "focus/horizonY — факт группы (90 §90.17 п. 2: «фактические»), если замерен; иначе — шот-лист. План — focus_plan/horizonY_plan. alt, caption, crops, use — из шот-листа",
   "sources": [
@@ -72,7 +71,8 @@
    "id": "vl-SCENE",
    "jutsu_project_id": "fdaa052b-9a59-4945-93b6-a07a855ca565",
    "credits": 0
-  }
+  },
+  "video_note": "V1: 2 задания kling_o3_flf std × 5 кр. (03.11.2026, этап 2 зоны media), оба rejected — фолбэк «hero без видео»"
  },
  "jobs": [
   {
@@ -2737,6 +2737,38 @@
    "file": "media/raw/G-MAKET.orig.png",
    "status": "selected-base",
    "reason": "один кадр; макет — ряд 4-этажных домов с плоской кровлей и домами на крыше (близко к vl), рельеф слоями, свет из окна слева; дефекты: торс в рубашке в правой трети (бриф — только руки и предплечья) и линейка с псевдоцифрами → кроп 3:2 0 кр."
+  },
+  {
+   "job_id": "69383549-c731-4f7f-8748-23f0bcf8643c",
+   "model": "kling_o3_flf",
+   "credits": 5,
+   "at": "2026-11-03T16:15:02Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_161502_69383549-c731-4f7f-8748-23f0bcf8643c.mp4",
+   "id": "V1",
+   "tier": "A",
+   "group": "vl",
+   "attempt": "first (kling_o3_flf std, 5 с, sound off, 16:9; start_image = end_image = media 210d3f39 — vl-EXT.V1in; промпт шот-листа)",
+   "refs": [
+    "210d3f39-b057-40ca-ba75-f4fab1fde5f9"
+   ],
+   "status": "rejected",
+   "reason": "1284 × 716 @ 24, 121 кадр; фасад неподвижен (сдвиг 0 px), петля без скачка, но движения нет: |ΔY| кадров 0/60 = 1,48 — ролик читается как фото; шов SSIM 0,848, ΔE00 2,87 (720p → 1080)"
+  },
+  {
+   "job_id": "9aa462b4-9ba8-4e9a-b9e6-4b4437439893",
+   "model": "kling_o3_flf",
+   "credits": 5,
+   "at": "2026-11-03T16:20:10Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_162010_9aa462b4-9ba8-4e9a-b9e6-4b4437439893.mp4",
+   "id": "V1",
+   "tier": "A",
+   "group": "vl",
+   "attempt": "retry 1 (тот же вызов, промпт с явным движением травы, листвы, тумана и облаков; без «last frame identical»)",
+   "refs": [
+    "210d3f39-b057-40ca-ba75-f4fab1fde5f9"
+   ],
+   "status": "rejected",
+   "reason": "то же: |ΔY| 0/60 = 1,50, SSIM 0,849, ΔE00 2,84 — модель со start = end держит кадр почти статичным"
   }
  ],
  "frames": [
@@ -11221,10 +11253,10 @@
  ],
  "video": {
   "id": "V1",
-  "status": "blocked",
+  "status": "rejected",
   "file": null,
   "job_id": null,
-  "model": "kling3_0",
+  "model": "kling_o3_flf",
   "poster": "vl-EXT",
   "input": {
    "media_id": "210d3f39-b057-40ca-ba75-f4fab1fde5f9",
@@ -11245,17 +11277,83 @@
      "use_unlim": false
     },
     "reason": "сервис: «Error starting generation: Requires plus plan or higher» (тариф starter); задание не создано, баланс не изменился (368,36 до и после)"
+   },
+   {
+    "at": "2026-11-03T16:15Z",
+    "job_id": "69383549-c731-4f7f-8748-23f0bcf8643c",
+    "status": "rejected",
+    "params": {
+     "model": "kling_o3_flf",
+     "mode": "std",
+     "duration": 5,
+     "sound": "off",
+     "aspect_ratio": "16:9",
+     "start_image": "210d3f39",
+     "end_image": "210d3f39",
+     "use_unlim": false
+    },
+    "prompt": "Locked-off camera on a tripod, no camera movement, zoom or rotation. Only nature moves: meadow grass and apple trees sway gently in a light breeze, thin morning haze drifts slowly over the river, soft clouds drift to the right. The houses are perfectly rigid and unchanged. No new objects. The last frame is identical to the first. Photorealistic, calm, 24 fps.",
+    "credits": 5,
+    "qa": {
+     "ssimY": 0.848,
+     "deltaE": 2.866,
+     "motion": 1.483,
+     "loop": 1.444,
+     "bytes": {
+      "av1-1080": 258987,
+      "h264-1080": 692796
+     },
+     "errors": [
+      "[video] шов: SSIM (Y) 0.848 < 0.98",
+      "[video] шов: средний ΔE00 2.87 > 2",
+      "[video] движение: |ΔY| кадров 0 и 60 = 1.48 < 2.5 — ролик читается как фото"
+     ]
+    }
+   },
+   {
+    "at": "2026-11-03T16:20Z",
+    "job_id": "9aa462b4-9ba8-4e9a-b9e6-4b4437439893",
+    "status": "rejected",
+    "params": {
+     "model": "kling_o3_flf",
+     "mode": "std",
+     "duration": 5,
+     "sound": "off",
+     "aspect_ratio": "16:9",
+     "start_image": "210d3f39",
+     "end_image": "210d3f39",
+     "use_unlim": false
+    },
+    "prompt": "Static locked-off tripod shot, the camera never moves, no zoom, no pan. The buildings, windows, terraces and hedges stay perfectly rigid. Natural ambient motion only, clearly visible but calm: a steady breeze sends soft waves rolling through the tall meadow grass in the foreground, leaves of the birch and pine trees on the right flutter, thin morning mist flows slowly along the river valley on the left, the hazy sky glows and soft clouds drift slowly to the right. Photorealistic architectural film, early morning sun, 24 fps.",
+    "credits": 5,
+    "qa": {
+     "ssimY": 0.849,
+     "deltaE": 2.837,
+     "motion": 1.497,
+     "loop": 1.442,
+     "bytes": {
+      "av1-1080": 258999,
+      "h264-1080": 688773
+     },
+     "errors": [
+      "[video] шов: SSIM (Y) 0.849 < 0.98",
+      "[video] шов: средний ΔE00 2.84 > 2",
+      "[video] движение: |ΔY| кадров 0 и 60 = 1.50 < 2.5 — ролик читается как фото"
+     ]
+    }
    }
   ],
   "qa": {
    "checks": {
-    "loop_frames_0_60_119": "не проверялось — видео не создано",
-    "ffmpeg": "есть (/opt/homebrew/bin/ffmpeg, ffprobe)"
+    "tool": "site/scripts/media/encode-video.mjs --in … --out … --report …",
+    "ffprobe": "ok у обеих попыток (av1 Main, h264 High, 1920 × 1080, 24 fps, 120 кадров, без аудио, faststart; 0,25 и 0,66 МБ)",
+    "seam": "SSIM (Y) 0,85 < 0,98; ΔE00 2,84–2,87 > 2 — std отдаёт 1284 × 716, апскейл до 1080 мягче постера",
+    "motion": "|ΔY| кадров 0/60 = 1,48–1,50 < 2,5; YDIF соседних кадров ≈ 0,1 — движения нет, фасад неподвижен, петля 1,44"
    },
-   "verdict": "blocked",
-   "notes": "kling3_0 pro: «Requires plus plan or higher» на starter; 0 кр. Варианты для Антона: 1) тариф Plus и повтор как есть (8,75); 2) kling3_0 std — get_cost 7,5, доступность на starter не проверена; 3) A/B minimax_h3 (§90.11 п. 7, ≈ 10); 4) hero без видео (фолбэк §90.15.6). До решения записи V1 в манифесте сайта нет."
+   "verdict": "rejected",
+   "notes": "Kling 3.0 Omni Frames std — единственная модель со start + end в остатке ≤ 15 кр. и на тарифе starter (kling3_0 std 7,5 и minimax_h3 10 — по одной попытке, seedance_2_5 1080p 80, gemini_omni_flash 22,5, flux_3_video 40, kling4_0 16,25 — вне остатка). После ретрая (≤ 1, §90.11 п. 7) — rejected."
   },
-  "fallback": "hero без видео (§90.15.6, §90.11 п. 7); решение Антона: тариф Plus / kling3_0 std / A/B minimax_h3 / без видео",
+  "fallback": "hero без видео (90 §90.15.6, §90.11 п. 7): записи V1 в манифесте сайта нет, PUBLIC_HERO_VIDEO без файлов не включается; повтор — решение Антона (тариф Plus и kling3_0 pro 8,75 или minimax_h3 2K 10 кр.)",
   "caption": "Визуализация 1-й очереди. Дома 2-й очереди показаны условно: проект на стадии проектирования, продажи не ведутся",
   "alt": ""
  },

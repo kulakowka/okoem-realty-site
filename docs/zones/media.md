@@ -1,10 +1,25 @@
-# Зона media — фаза 1, этап 1: импорт кадров в сайт
+# Зона media — фаза 1: импорт кадров (этап 1), OG, иконки, фавиконы, видео V1 (этап 2)
 
-> Кадры Higgsfield → мастера сайта (LFS), кропы, манифест `src/data/media-manifest.json` по §7.3 А5 / D95, весовые плейсхолдеры, бюджеты картинок.
-> Ядро — `docs/spec/SPEC.md` §3 п. 15, §6.8, §7.2–7.3 (А5, З), D80, D95, D118; модули — `90-media.md` §90.9, §90.14–90.15, `60-tech.md` §60.6 п. 5, §60.9, `30-design.md` §30.9.4. Пути — от `site/`. Порт зоны — 4409, `astro dev` — 4309.
-> Вход — итоги генерации: `media/manifest.json` (факт: 89 принятых кадров, 274,75 кр. из 290), `media/qa/final.md`, `media/qa/ad-final.json`; исходники — `media/raw/` корня main (только чтение).
+> Этап 1 — кадры Higgsfield → мастера сайта (LFS), кропы, манифест `src/data/media-manifest.json` по §7.3 А5 / D95, весовые плейсхолдеры, бюджеты картинок. Этап 2 — 10 OG (D62), спрайт 95 иконок (D77), фавиконы и `site.webmanifest`, IPTC в dist, V1.
+> Ядро — `docs/spec/SPEC.md` §3 п. 15, §6.8, §7.2–7.3 (А5, З), D39, D62, D77, D80, D82, D95, D118; модули — `90-media.md` §90.9, §90.11, §90.14–90.15, `30-design.md` §30.9.4, §30.15–30.16, `70-legal.md` §70.15, `60-tech.md` §60.6 п. 5, §60.9. Пути — от `site/`. Порт зоны — 4409, `astro dev` — 4309.
+> Вход — итоги генерации: `media/manifest.json` (факт: 89 принятых кадров, 284,75 кр. из 290 после V1), `media/qa/final.md`, `media/qa/ad-final.json`, `media/qa/v1-qa.json`; исходники — `media/raw/` корня main (только чтение).
 
-## Готовность (03.11.2026)
+## Этап 2 — готовность (03.11.2026)
+
+| Проверка | Итог |
+|---|---|
+| OG × 10 (D62) | ✅ `make-og.mjs` → `public/og/` (вне git): `zhk-*` × 5 и `default` 97–107 КБ, `razdel-*` × 4 20–28 КБ, все q82 ≤ 120, 1200 × 630; раскладка 30 §30.16.3 (плита chalk-50 0–520, вордмарк 40, имя SS4 64/68, локация, слоган `--zhk-fg`, линия y 430, Dz + строка ИИ до y 585; razdel — pine-950, горизонт во всю ширину и тонкое кольцо знака); текст — resvg + TTF, `loadSystemFonts: false`; XMP `trainedAlgorithmicMedia` у 6 файлов с кадром; повтор — те же байты; `--cached` 0,2 с |
+| Спрайт 95 (D77) | ✅ `src/assets/media/icons.svg`: 78 Lucide 1.66.0 как есть + 14 своих + 3 бренда, 38,0 КБ / **5,3 КБ br** (≤ 12), 5 символов 1Э — **1 372 Б** (≤ 1 536); штрих 1,5 и `non-scaling-stroke` на каждой фигуре — 1,5 px на 16 и на 40; в сборке зоны `<Icon>` берёт его (29 ссылок на главной), иконки вьюера lot — есть |
+| P2-14: horizon и лес на 16 px | ✅ проверено при DPR 1 и 2 (7 вариантов `horizon`): дуга с засечкой — «зонт», плоская дуга — «крышка»; принято **кольцо знака, рассечённое горизонтом** (`circle 12/11 r7` + `M2 13.5h20`) — чётко на 16 и в языке бренда. Лес — `trees` Lucide (core уже ставит его вместо `tree-pine`) — читается |
+| Фавиконы, манифест (30 §30.16.2) | ✅ `favicon.svg` (pine-700 / chalk-50 в тёмной теме), `favicon.ico` 16 (кольцо с хинтингом 2 px) + 32, `favicon-120.png` на chalk-50, `apple-touch-icon.png` 180, `icon-192/512.png` (знак 60 %), `icon-maskable-512.png` (50 %) — RGB без альфы; `site.webmanifest`; все 200 из сборки зоны |
+| IPTC в dist | ✅ `iptc-dist.sh` (exiftool, без него — exit 1): проверен на копии сборки — 10 AVIF/JPEG `vysokiy-lug-*` + 6 OG; вызов в postbuild — просьба core |
+| V1 (Higgsfield) | ❌ → фолбэк. `models_explore`: со start + end и в остатке ≤ 15 кр. на starter — `kling_o3_flf` std (5), `kling3_0` std (7,5), `minimax_h3` 2K (10); прочие 16–80 кр. 2 задания `kling_o3_flf` (первое + 1 ретрай, 10 кр., `use_unlim: false`, `get_cost` и `balance` до и после: 166,36 → 156,36) — оба **rejected**: ffprobe-гейты зелёные (av1 0,25 МБ, h264 0,66 МБ), но шов SSIM 0,848 < 0,98, ΔE00 2,87 > 2 (std отдаёт 1284 × 716) и **движения нет** (|ΔY| кадров 0/60 = 1,48–1,50, соседние кадры ≈ 0,1) — «▶» ничего не меняет. Запись `V1` в манифесте сайта не создана, hero без видео (90 §90.11 п. 7, §90.15.6); `--check` — 0 ошибок |
+| Кредиты | ✅ факт 284,75 ≤ 290, баланс 156,36 ≥ 151,11; `jobs[]` — 152 задания (2 новых), `media/qa/v1-qa.json` — замеры обеих попыток |
+| `vitest` · `astro check` | ✅ media — 103 теста (`lib` 57, `manifest` 7, `icons` 17, `og` 11, `video` 11) · 0 / 0 / 0 |
+| Сборка зоны · глазами | ✅ `zone.sh build media` (через `slot.sh`); главная 360 и 1440 — иконки шапки, бейджей, бара из нового спрайта; `/dev/media/` 360 и 1440 — 95 иконок на 16/20/24/40, фавиконы, 10 OG; OG и фавиконы — каждый файл глазами |
+| Lighthouse mobile `/` | ✅ 100 / 100 / 100 / 100, LCP 916 мс, TBT 0, CLS 0, критические 62,5 КБ (`[lcp-element]` — Dz: главная core без hero, T01 — pending у complex, как на этапе 1) |
+
+## Этап 1 — готовность (03.11.2026)
 
 | Проверка | Итог |
 |---|---|
@@ -33,8 +48,15 @@ node scripts/media/import-media.mjs --check                    # гейт 90 §9
 node scripts/media/import-media.mjs --budget [--json f]        # веса мест 90 §90.15.3 (exit 1 при превышении)
 node scripts/media/placeholders.mjs                            # prebuild: JPEG для записей placeholder: true
 node scripts/media/placeholders.mjs --init [id…]               # записи плейсхолдеров для позиций без кадра
+node scripts/media/build-icons.mjs [--check]                  # спрайт 95 + фавиконы + site.webmanifest (--check — exit 1, если отстали)
+node scripts/media/build-icons.mjs --sync                      # 78 файлов Lucide из lucide-static@1.66.0 → src/assets/media/icons/
+node scripts/media/make-og.mjs [--cached]                      # 10 OG → public/og/ + .cache/og/og-layout.json (prebuild: --cached)
+bash scripts/media/iptc-dist.sh [dist]                         # postbuild: IPTC в _astro/{zhk|okoem}-* и og/{zhk-*,default}
+node scripts/media/encode-video.mjs [--in f] [--out d] [--manifest] [--report f.json]  # V1: 120 кадров → av1/h264, гейты, запись V1
 npx vitest run scripts/media
 ```
+
+`encode-video.mjs` без `--in` ищет `media/raw/V1.mp4` (как import-media); провал гейтов — exit 1 и ничего в `public/video`; `--manifest` пишет запись `V1` только после зелёных гейтов.
 
 `--import` без `--force` не перекодирует мастер с той же меткой (id, sha8 исходника, версия `v1`), но заново меряет бюджеты. Исходники ищутся в `OKOEM_ROOT/media/raw`, иначе в своей `media/raw`, иначе по `git --git-common-dir` (корень main). sha256 исходника сверяется с фактом. Полный импорт — ≈ 70 с при load ≈ 20.
 
@@ -47,6 +69,16 @@ npx vitest run scripts/media
 - **`src/dev/media.astro`** — витрина: места кадров (hero, feature, вид, отделка, стройка, лента) и листы всех кадров по ЖК.
 - **`media/import-log.json`** — журнал импорта: размер, ступень, рецепты кропов, веса мест; **`media/qa/budget.json`** — 260 замеров `--budget`.
 
+**Этап 2:**
+
+- **`scripts/media/icons.ts`** — набор 30 §30.15 по группам (`ICONS`, 95), `parseIcon` (фигуры первого уровня, атрибуты с цифрами), `symbolOf`, `buildSprite` (лишний или недостающий файл — `[icon-set]`), бюджеты 12 КБ br и 1,5 КБ 1Э. **`brand.ts`** — `faviconSvg`, `markIcon` (доля знака, непрозрачный фон), `hintSmall` (кольцо 16 px), `icoOf`, `webmanifest`. **`build-icons.mjs`** — `--sync`, сборка, `--check`; растр — resvg.
+- **`src/assets/media/icons/`** — 95 SVG + `LICENSE.md`; свои 14 нарисованы на сетке 24, бренды — Simple Icons (CC0) и условный знак MAX.
+- **`og.ts`** — перенос (`wrap`, U+00A0 и U+2011 не рвутся), `layoutZhk`, `layoutRazdel`, `bboxOf`, `checkLayout` (безопасная зона, плита, линия), `overlaySvg`, `adsProblems`; **`og.config.mjs`** — строки (70 §70.15, OG_ALT, D82); **`make-og.mjs`** — кадр `{z}-EXT` боксом `og` от мастера, метрики fontkit, слой resvg, лестница q82 → 78 → 74 (не понадобилась), XMP, кеш, `og-layout.json`.
+- **`video.ts`** — варианты 90 §90.11 п. 4, лестница CRF, `trimFilter`, `probeErrors`, `moovBeforeMdat`, CIEDE2000 и sRGB → Lab, шов и движение (`seamErrors`), `v1Record` (п. 6); **`encode-video.mjs`** — мезонин ffv1 → два варианта → ffprobe → шов с постером → отчёт и запись. **`iptc-dist.sh`** — postbuild.
+- **`lib.ts`** — `checkManifest({ rejectedVideo })`: `V1` со статусом `rejected` и фолбэком в `media/manifest.json` — не ошибка `[tier-a]`; запись видео не проверяется на `alt` (`<video>` — `aria-hidden`).
+- **`src/dev/media.astro`** — разделы «Иконки · 95», «Фавиконы», «OG · 10».
+- **`media/manifest.json`** — 2 задания V1 в `jobs[]`, `video.attempts` с замерами, `status: rejected`, `_meta` (284,75 кр.); **`media/qa/v1-qa.json`** — отчёты `encode-video.mjs`.
+
 ## Решения и отклонения (в рамках 90 и 60; ядро не меняют)
 
 1. **Имя кропа** — `.cache/media-crops/{имя мастера}-{suffix}[.{рецепт}].{h8}.jpg`, плоско. 90 §90.15.1 пишет `{папка}/{имя}-{suffix}.jpg`, 60 §60.6 п. 5 — `{sha8 мастера}-{suffix}.jpg`; взято общее: плоская папка — её ищет glob `lib/images` (core), h8 — от sha256 мастера, бокса, рецепта и кодека (кеш общий для worktree, разные версии не затирают друг друга), префикс `{zhkSlug}-`/`okoem-` — его ждёт IPTC-правило `iptc-dist` (90 §90.15.4). Плейсхолдер — `.cache/media-ph/{id}.{h8}.jpg`, h8 — от id, размера, цвета, бюджета и версии генератора.
@@ -58,9 +90,20 @@ npx vitest run scripts/media
 7. **Нет кадра → записи нет** (90 §90.15.6): `tz-INT2`, `oy-INT2`, `sl-INT2`, `tz-BUILD-1`, `tz-VIEW-{forest,yard,street}-mid`, `oy-VIEW-{yard,street}-mid`; видео `V1` — до решения Антона записи нет. Плейсхолдеров на них не ставлю: tier B/C с решённым фолбэком.
 8. **Грейд `tz-VIEW-forest-low`** (`qa/final.md`: «телефонный HDR») — median 3 плиты снял микроконтраст; насыщенность в композите в серии, отдельной правки нет.
 
+**Этап 2:**
+
+9. **`horizon` — кольцо знака.** 30 §30.15 описывает дугу с засечкой; ревью P2-14 просило дугу площе и без засечки. На 16 px при DPR 1 обе дуги — пятно 5 px высотой («зонт», «крышка»); кольцо, рассечённое горизонтом ниже центра (пропорция `mark.svg`: 4/11 радиуса), читается и связывает `HorizonMeter` с брендом «Дом с горизонтом». Свои `mcd` (станции r 2,75) и `facade-select` (окна штрихами, не точками) — тоже после проверки на 16.
+10. **Концы и стыки `round` — от `.icon`**, не от символа: с ними 5 символов 1Э — 1 607 Б > 1,5 КБ (D77). `fill`, `stroke`, `stroke-width` символ несёт сам, `vector-effect` — каждая фигура (свойство не наследуется).
+11. **MAX — условный знак** (облачко с «M» вырезом): пресс-кита с лицензией нет, по 30 §30.15 подпись «MAX» — в тексте кнопки. Simple Icons в `package.json` нет (npm install запрещён) — пути `telegram`, `vk` — CC0, как во временном спрайте core; версию прибьёт core при добавлении пакета.
+12. **OG: строка ИИ** — «Изображение создано с помощью ИИ» под Dz `og`; у `zhk-vysokiy-lug` и `default` (кадр `vl-EXT`) — третья строка D82 «Дома 2-й очереди показаны условно». Заголовки razdel = `OG_ALT` core: alt называет то, что написано на картинке. Локация 24/32 — Onest 500 (TTF 400 в `build-fonts.sh` нет; resvg берёт ближайший вес), различие — цветом (stone-700 против `--zhk-fg`). Кадр — бокс `og` от мастера (не кроп из `.cache`): make-og не зависит от порядка шагов prebuild.
+13. **razdel — кольцо знака** r 150, штрих 1,5 pine-300 55 % справа, горизонт y 430 проходит на 4/11 радиуса ниже центра — знак «Окоёма» в масштабе кадра; заголовок ограничен x 60–740, чтобы не заходить под кольцо.
+14. **`og-layout.json` — в `.cache/og/`**, не в `public/og/`: отчёт гейта не уезжает в dist.
+15. **V1 — модель и брак.** Kling pro на starter — «Requires plus plan»; в остатке 15,25 кр. и с `end_image` (петля без композита) — `kling_o3_flf` std за 5 кр.: остаётся на ретрай. Оба ролика почти статичны — со start = end модель держит кадр (второй промпт с явным движением травы, листвы, тумана и облаков ничего не изменил). Гейт движения (|ΔY| кадров 0/60 ≥ 2,5) добавлен к шву 90 §90.11 п. 5 как замер приёмки АД («▶» должен что-то показать). Третьей попытки нет: ≤ 1 ретрая (п. 7), а `kling3_0` std 7,5 и `minimax_h3` 10 — выше остатка 5,25.
+
+
 ## Заглушки
 
-Нет: меток TODO в файлах зоны — 0. Запись `V1` появится с `encode-video.mjs` (этап 2) после решения по тарифу.
+Нет: меток TODO в файлах зоны — 0. Запись `V1` нет по фолбэку (решение Антона — тариф Plus и `kling3_0` pro 8,75 кр. или `minimax_h3` 2K 10 кр.; пайплайн `encode-video.mjs` готов). Ждут другие зоны (их метки TODO media): `Head.astro` (фавиконы, OG), `icons.ts` и `components/ui/stub/` (спрайт), `lib/images.ts` и `ph-stub.mjs` (prebuild этапа 1) — просьбы core ниже.
 
 ## Просьбы другим зонам (отправлены в `.builds/inbox/<зона>.md`)
 
@@ -68,14 +111,23 @@ npx vitest run scripts/media
 |---|---|
 | core | 1) prebuild: `ph-stub` → `node scripts/media/placeholders.mjs && node scripts/media/import-media.mjs --crops` (порядок важен: кропы плейсхолдеров режутся из них); удалить `scripts/ph-stub.mjs` и `src/lib/media.fixture.json`, снять метку TODO зоны media в `lib/images.ts`. 2) `MediaFrame`: `focus: [number, number]`, `caption: string \| null`, `horizonY: number \| null`, все 13 полей обязательны. 3) `<Img>`: «< 160 px — `size="s"`» сравнивает `sources[].width` — это ширина кадра (≥ 1000), поэтому полная метка 154–165 px рисуется и на 96-px `coverRow`, и на `zhkMenu` и вылезает за кадр (видно на `/dev/media/`: `scrollWidth` 437 при 360). 4) `astro.config.mjs` `ZONES` — добавить `media` (витрина `/dev/media/`). 5) Мелочь: JPEG-фолбэк `<img src>` — 1440w даже у `zhkMenu` [320, 640] (≈ 200 КБ, качают только браузеры без AVIF) |
 | complex | `focusY()` (`components/zhk/media.ts`) разбирает `"68% 55%"` — с манифестом молча даст 50 у всех кадров: принимать `[x, y]` (доли); кадров без записи нет — фолбэки 90 §90.15.6 по списку п. 7; `V1` нет (hero без видео, `videoOf()` это уже умеет); «3:2-форма» ленты T13 — `~3x2` есть у всех кадров галереи |
+| core (этап 2) | `Head.astro`: 5 `<link>` фавиконов и манифеста вместо `markUrl`, снять метки TODO media у OG и фавиконов; prebuild — `make-og.mjs --cached`; postbuild — `iptc-dist.sh $OUT_DIR`; удалить `components/ui/stub/` и фолбэк в `icons.ts`; `.icon` хранит `round` концов и стыков; `ZONES` + `media` |
+| qa-gates (этап 2) | `[og]` bbox — `.cache/og/og-layout.json`; IPTC у OG уже в файлах; `[icon-set]` — `ICONS` и `build-icons.mjs --check`; `[favicon]` — 8 файлов в `public/` |
+| complex (этап 2) | V1 rejected — записи нет, hero без видео, `PUBLIC_HERO_VIDEO` не включать |
 | qa | `zone.exclude` не вешать на `.wt/media` (там мастера, не симлинк); `budget.mjs` `[img]` — правила 90 §90.15.3 уже в `scripts/media/lib.ts` (`BUDGET`, `budgetPlan`), замеры — `import-media.mjs --budget --json`; гейт §6.8 — `import-media.mjs --check` (сейчас красный только `V1`) |
 
 ## Входящие
 
-`.builds/inbox/media.md` на начало этапа — нет файла (просьб к media нет). Просьба core из ревью фундамента (иконки `horizon`, `trees` на 16 px) — в этапе 2 вместе со спрайтом 95 иконок.
+Этап 1: `.builds/inbox/media.md` — нет файла. Этап 2:
 
-## Этап 2 (не сделано)
+- **core — OG-привязка (D62) и alt:** ✅ 10 файлов `public/og/*.jpg` с именами `ogFile()`; `og:image:alt` кадров = `alt` `{z}-EXT` / `vl-EXT` (на картинке — имя ЖК и строка ИИ), у razdel заголовок картинки = `OG_ALT` (сверяет `og.test.ts`). Фавиконы — в `public/`, `<link>` — просьба core.
+- **lot — иконки вьюера плана:** ✅ `maximize-2`, `zoom-in`, `zoom-out` в спрайте (Lucide 1.66.0) — `hasIcon()` в `LotPlan.astro` вернёт `true`, лупу `search` и знаки «+ −» можно снять.
+- **core (ревью P2-14) — `horizon` и лес на 16 px:** ✅ решение 9.
 
-OG × 10 (`make-og.mjs`, `~og` уже есть у 5 EXT), спрайт 95 иконок (`build-icons.mjs`), фавиконы и `site.webmanifest`, `iptc-dist.sh` в postbuild (core), `encode-video.mjs` и запись `V1` — после решения Антона, раздел «Медиа» в `docs/REPORT.md`.
+## Не сделано (вне зоны или ждёт решения)
+
+- `V1` — решение Антона (тариф или модель), затем `encode-video.mjs --manifest`.
+- Раздел «Медиа» в `docs/REPORT.md` — файл не в `zones.json` media; факт для него: этот файл, `media/manifest.json._meta`, `media/qa/final.md`, `media/qa/v1-qa.json`.
+- Простановка `<link>`, prebuild и postbuild — core (просьбы выше).
 
 - accept 2026-11-03 19:05 · `92695aa` · verify --zone media: ❌ красный (dist-report/verify.md) — единственный красный гейт `html-validate`: verify зовёт его без `--config`, а сборка зоны в `.builds/media` вне `site/` (qa, `inbox/qa.md` п. 5); с `--config .htmlvalidate.json` — 0 ошибок. Зелёные: check 0/0/0, unit 583/583, zone-guard, contract, build, lint-styles; budget — предупреждение «снять pending T01» (T01 — complex)
