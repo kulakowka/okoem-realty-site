@@ -285,7 +285,8 @@ describe('lint-ads: файлы', () => {
     );
     const res = await run({ ...ctx({ dist }), dist }, ['ad']);
     expect(res.errors.map((e) => e.split(':')[0])).toEqual(['[ad] /feeds/yml-realty.xml', '[ad] /llms.txt']);
-    expect(res.warnings.join()).toMatch(/og\.config/);
+    // og.config.mjs сдан media (a33bbbf): проверен вместе с файлами — ни ошибки выше, ни предупреждения «не сдала»
+    expect(res.warnings.join()).not.toMatch(/og\.config/);
   });
 });
 
