@@ -23,7 +23,7 @@
 | 11 · P2 | контрольные ширины ≠ ширины LH | ✅ `lab` у правила — ширина, которую LH mobile (412 @1,75) берёт по `sizes` места, если больше контрольной; тест считает её из пресета (разбор `sizes` и `calc()`). `--budget`: lab-строки в `--json` (`lab: true`) и ⚠ без exit 1 — 94 замера, тяжелее предела 17 (лента 4:5 на 720w, max `oy-AER~4x5` 60,2 / 40). Вопрос контрольной ширины ленты — core (ревью perf) |
 | 12 · P2 | `--budget` без IPTC | ✅ вес AVIF = кодирование + `IPTC_AVIF_BYTES` 517 Б (замер ревью на dist); запас импорта — 0,98 от предела уже с IPTC (было 0,96 без него) |
 
-Проверки: `vitest scripts/media` — 6 файлов, 156 тестов (было 103); `astro check` 0 / 0 / 0 (289 файлов); `import-media --check` — 408 записей, 0 ошибок; `--crops` с нуля воспроизводит сдвинутые кропы по имени; `build-icons --check` чист; zone-guard чист.
+Accept — две записи в конце файла: красные гейты только чужие (`seo-assert`, `link-graph` — дефект verify у qa-gates). Проверки: `vitest scripts/media` — 6 файлов, 156 тестов + 1 пропуск (лайтбокс complex; было 103); `astro check` 0 / 0 / 0 (289 файлов); `import-media --check` — 408 записей, 0 ошибок; `--crops` с нуля воспроизводит сдвинутые кропы по имени; `build-icons --check` чист; zone-guard чист.
 
 ## Этап 2 — готовность (03.11.2026)
 
@@ -148,7 +148,7 @@ npx vitest run scripts/media
 | core (этап 2) | `Head.astro`: 5 `<link>` фавиконов и манифеста вместо `markUrl`, снять метки TODO media у OG и фавиконов; prebuild — `make-og.mjs --cached`; postbuild — `iptc-dist.sh $OUT_DIR`; удалить `components/ui/stub/` и фолбэк в `icons.ts`; `.icon` хранит `round` концов и стыков; `ZONES` + `media` |
 | qa-gates (этап 2) | `[og]` bbox — `.cache/og/og-layout.json`; IPTC у OG уже в файлах; `[icon-set]` — `ICONS` и `build-icons.mjs --check`; `[favicon]` — 8 файлов в `public/` |
 | complex (этап 2) | V1 rejected — записи нет, hero без видео, `PUBLIC_HERO_VIDEO` не включать |
-| core (r1) | prebuild — блокер слияния (п. 1); `render()` — ширины к источнику (мастера 2304/2432); ратификация OG-линий 2/3 px, второй строки и лайтбокса q42; `[icon-size]` по `MIN_SIZE` |
+| core (r1) | хвост prebuild `make-og.mjs --cached`, удалить `ph-stub` и фикстуру (п. 1); `render()` — ширины к источнику (мастера 2304/2432); ратификация OG-линий 2/3 px, второй строки и лайтбокса q42; `[icon-size]` по `MIN_SIZE` |
 | complex (r1) | `LIGHTBOX.q = 42`; кропы со сдвигом — без действий |
 | qa (r1) | `budget.mjs [img]` — `BUDGET` с `presets`, `lab`, `cover`, `IPTC_AVIF_BYTES`; lightbox q42 |
 | qa | `zone.exclude` не вешать на `.wt/media` (там мастера, не симлинк); `budget.mjs` `[img]` — правила 90 §90.15.3 уже в `scripts/media/lib.ts` (`BUDGET`, `budgetPlan`), замеры — `import-media.mjs --budget --json`; гейт §6.8 — `import-media.mjs --check` (сейчас красный только `V1`) |
@@ -157,7 +157,7 @@ npx vitest run scripts/media
 
 Ревью r1 (ящик `.builds/inbox/media.md`):
 
-- **синхронизация — откат zone/media → main (prebuild):** причина — prebuild core без `--crops`; повторена просьба core № 1 (теперь с `make-og.mjs --cached`) с пометкой «блокер слияния» и предложением одной заявки. Сам в `package.json` не пишу (зона core).
+- **синхронизация — откат zone/media → main (prebuild):** ✅ снято — main влил zone/media (`66d6a74`) с интеграционной правкой `c4fd987`: prebuild `placeholders.mjs && import-media.mjs --crops` (просьба core № 1). Хвост — `make-og.mjs --cached`, удаление `ph-stub` и фикстуры — у core (`inbox/core.md`, блок r1). `--crops` на сдвинутых кропах r1 проверен с нуля: те же байты по имени.
 - **qa-gates — IPTC и входы OG:** `scripts/media/iptc-dist.sh` и `og.config.mjs` есть в zone/media (в main — после слияния). `og.config.mjs` без `export default`: `lint-ads` берёт `mod.default ?? mod` — пространство имён с теми же строками; новая вторая строка `DEMO_LINE` = `RAZDEL_NOTE`.
 - **lot — `share-2`, `printer`:** ✅ оба в спрайте (Lucide 1.66.0, группа actions) — `hasIcon()` в `LotPage.astro` вернёт `true`, ↗ и слово «Печать» можно снять.
 - **core — OG-привязка, lot — иконки вьюера:** закрыты на этапе 2 (ниже).
@@ -180,4 +180,6 @@ npx vitest run scripts/media
 
 - accept 2026-11-03 19:48 · `a33bbbf` · verify --zone media: ❌ красный (dist-report/verify.md) — 4 красных гейта, все вне зоны media: `html-validate` — тот же дефект verify (без `--config`, сборка вне `site/`: 84 сообщения правил по умолчанию `no-redundant-role`, `tel-non-breaking`, вывод 174 КБ рвёт JSON; с `--config .htmlvalidate.json` — 0, qa `inbox/qa.md` п. 5); `seo-assert` — `/404.html` title и og:title (core, в `known.json` qa); `feeds-assert` — T08 не сдан (lot); `link-graph` — `#menu` → `/zhk/` нет в футере 404 (core). Зелёные: check 0/0/0, unit 772/773 (1 пропуск), zone-guard (382 файла, меток TODO 0), contract, build, lint-styles, uniqueness; `import-media --check` — 0; LH mobile `/` 100/100/100/100 (LCP 916 мс, `[lcp-element]` — главная core без hero)
 
-- accept 2026-11-03 22:16 · `be279e3` · verify --zone media: ❌ красный (dist-report/verify.md)
+- accept 2026-11-03 22:16 · `be279e3` · verify --zone media: ❌ красный (dist-report/verify.md) — до слияния свежего main: `lint` — 3 новых `no-duplicate-selectors` в `layout.css`/`ui.css` core (в main qa уже внёс их в `known.json`), дальше этапа 2 verify не пошёл
+
+- accept 2026-11-03 22:18 · `be4f902` · verify --zone media: ❌ красный (dist-report/verify.md) — после `git merge main` (`66d6a74` zone/media влита, `c4fd987` prebuild, `068fd7c` qa): красные только `seo-assert` (20) и `link-graph` (9) — дефект `deliveredFn()` verify (шаблон «сдан», если сдан любой вариант): несданные `T27` content (`/o-kompanii/`, `/faq/`, `/dokumenty/`, `/o-proekte/`, `/vladelcam/`) и `T27:kontakty|zapis-na-prosmotr|partneram` convert на `/karta-sayta/` core и в `llms.txt`/sitemap — уже в `inbox/qa-gates.md` (от другой зоны), файлов media среди них нет. Зелёные: check 0/0/0, lint (3 известных core), lint-styles, unit 1559/1561, zone-guard (27 файлов, TODO 0), contract, build (prebuild с `--crops`), html-validate, url-lock, media, contract dist; budget, feeds, uniqueness — предупреждения. LH mobile `/` × 3: 100/100/100/100, LCP 937 мс, TBT 0, CLS 0, крит. 62,8 КБ (`[lcp-element]` — Dz: главная core без hero, T01 — complex). Глазами: `vl-EXT~4x5` на главной 360 — корпус с угловой секцией и террасой целиком
