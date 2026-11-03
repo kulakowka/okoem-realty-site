@@ -87,6 +87,7 @@ node scripts/verify.mjs --dist ../../../.builds/qa --only layout,transfer,inp,gl
 | content | `zone.exclude` у media | ✅ `zone.sh setup media` — без `core.excludesFile` (уже созданному `.wt/media`: `git config --worktree --unset core.excludesFile`) |
 | media | бюджеты кадров `scripts/media/lib.ts`, `import-media --check` | ✅ гейт `media` (шаг 4) после merge media; `[img]` в `budget` — этап 2 по `budgetPlan()` |
 | data | спайк d | ✅ повторён `qa/spike-d.mjs` — совпадает (выше) |
+| convert | lint-styles EISDIR; `pending` у T27:zapis-na-prosmotr, T29:spasibo; хуки `#lead` | ✅ / при merge / `[dialog]` и сценарий `form` берут единственный `button[type=submit]` и `#lead[open] form` — с `.lead__form`, `.lead__btn` совпадает; `lead:stub` — для e2e этапа 2 |
 
 # Фаза 0
 
