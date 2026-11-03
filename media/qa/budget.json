@@ -1,0 +1,2342 @@
+[
+  {
+    "key": "G-COM",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 96.6,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "G-KEYS",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 34.2,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "G-MAKET",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 33.3,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "G-OFFICE",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 37.7,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "G-PARK",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 16,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "G-STOR",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 17.6,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "oy-AER",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 94.6,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "oy-AER~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 33.4,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-AER~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 18.3,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-BUILD-1",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 51,
+    "limit": 60,
+    "whole": true
+  },
+  {
+    "key": "oy-BUILD-1~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 13.3,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "oy-BUILD-2",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 47,
+    "limit": 60,
+    "whole": true
+  },
+  {
+    "key": "oy-BUILD-2~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 12.3,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "oy-BUILD-3",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 51.9,
+    "limit": 60,
+    "whole": true
+  },
+  {
+    "key": "oy-BUILD-3~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 13.5,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "oy-BUILD-4",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 57,
+    "limit": 60,
+    "whole": true
+  },
+  {
+    "key": "oy-BUILD-4~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 14.6,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "oy-EXT~m115",
+    "place": "hero mob",
+    "width": 768,
+    "q": 45,
+    "kb": 25.1,
+    "limit": 42,
+    "whole": false
+  },
+  {
+    "key": "oy-EXT",
+    "place": "hero T01 desk",
+    "width": 1920,
+    "q": 45,
+    "kb": 81.8,
+    "limit": 150,
+    "whole": true
+  },
+  {
+    "key": "oy-EXT~21x9",
+    "place": "hero T03 desk",
+    "width": 1920,
+    "q": 45,
+    "kb": 67.9,
+    "limit": 150,
+    "whole": false
+  },
+  {
+    "key": "oy-EXT~5x3",
+    "place": "ZhkCard feature",
+    "width": 1080,
+    "q": 50,
+    "kb": 37.4,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-EXT~4x5",
+    "place": "ZhkCard grid",
+    "width": 540,
+    "q": 50,
+    "kb": 21.9,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-EXT~3x2",
+    "place": "ZhkCard list",
+    "width": 540,
+    "q": 50,
+    "kb": 13.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-EXT~4x3",
+    "place": "ZhkCard menu",
+    "width": 320,
+    "q": 50,
+    "kb": 6,
+    "limit": 12,
+    "whole": false
+  },
+  {
+    "key": "oy-EXT~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 14.4,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "oy-INT1",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 47.3,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "oy-INT1~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 14.4,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-INT1~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 9.3,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "oy-INT1~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 10.2,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "oy-LOBBY",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 58.1,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "oy-LOBBY~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 17.6,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-LOBBY~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 10,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "oy-VIEW-park-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 61,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-park-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 44.1,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-park-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 18.9,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-park-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 72.3,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-park-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 51.7,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-park-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 21.8,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-park-mid~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 75.2,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-park-mid~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 54,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-park-mid~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 24.6,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-ravine-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 54.6,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-ravine-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 40.3,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-ravine-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 21.8,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-ravine-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 71,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-ravine-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 53,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-ravine-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 26.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-ravine-mid~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 53.6,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-ravine-mid~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 40.6,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-ravine-mid~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 22.7,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-street-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 43.3,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-street-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 30.6,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-street-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 9.9,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-street-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 59,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-street-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 45.3,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-street-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 19.8,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-yard-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 49.5,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-yard-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 36.7,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-yard-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 16.3,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-yard-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 60.7,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-yard-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 48.6,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "oy-VIEW-yard-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 22.3,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-YARD",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 83.1,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "oy-YARD~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 24.3,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "oy-YARD~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 15.3,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "oy-YARD~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 16.3,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "sg-AER",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 102.5,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "sg-AER~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 32.4,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-AER~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 19.3,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-EXT~m115",
+    "place": "hero mob",
+    "width": 768,
+    "q": 45,
+    "kb": 27.5,
+    "limit": 42,
+    "whole": false
+  },
+  {
+    "key": "sg-EXT",
+    "place": "hero T01 desk",
+    "width": 1920,
+    "q": 45,
+    "kb": 107.2,
+    "limit": 150,
+    "whole": true
+  },
+  {
+    "key": "sg-EXT~21x9",
+    "place": "hero T03 desk",
+    "width": 1920,
+    "q": 45,
+    "kb": 85.9,
+    "limit": 150,
+    "whole": false
+  },
+  {
+    "key": "sg-EXT~5x3",
+    "place": "ZhkCard feature",
+    "width": 1080,
+    "q": 50,
+    "kb": 46.2,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sg-EXT~4x5",
+    "place": "ZhkCard grid",
+    "width": 540,
+    "q": 50,
+    "kb": 24,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-EXT~3x2",
+    "place": "ZhkCard list",
+    "width": 540,
+    "q": 50,
+    "kb": 14.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-EXT~4x3",
+    "place": "ZhkCard menu",
+    "width": 320,
+    "q": 50,
+    "kb": 6.4,
+    "limit": 12,
+    "whole": false
+  },
+  {
+    "key": "sg-EXT~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 16.3,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "sg-INT1",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 57.9,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "sg-INT1~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 21.7,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-INT1~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 11,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "sg-INT2",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 47.1,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "sg-INT2~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 10.8,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-INT2~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 8.6,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "sg-TH",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 139.8,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "sg-TH~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 29.6,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-TH~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 20,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "sg-VIEW-forest-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 47.7,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sg-VIEW-forest-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 35.8,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sg-VIEW-forest-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 17.7,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-VIEW-forest-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 58.2,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sg-VIEW-forest-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 42.5,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sg-VIEW-forest-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 21.6,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-VIEW-yard-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 79.1,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sg-VIEW-yard-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 57.9,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sg-VIEW-yard-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 25.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-VIEW-yard-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 63.2,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sg-VIEW-yard-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 47.2,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sg-VIEW-yard-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 20.4,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-YARD",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 121.6,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "sg-YARD~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 26.4,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sg-YARD~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 17.5,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "sg-YARD~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 18.5,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "sl-AER",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 75.1,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "sl-AER~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 23.5,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-AER~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 15.9,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-EXT~m115",
+    "place": "hero mob",
+    "width": 768,
+    "q": 45,
+    "kb": 23.8,
+    "limit": 42,
+    "whole": false
+  },
+  {
+    "key": "sl-EXT",
+    "place": "hero T01 desk",
+    "width": 1920,
+    "q": 45,
+    "kb": 93.7,
+    "limit": 150,
+    "whole": true
+  },
+  {
+    "key": "sl-EXT~21x9",
+    "place": "hero T03 desk",
+    "width": 1920,
+    "q": 45,
+    "kb": 59.1,
+    "limit": 150,
+    "whole": false
+  },
+  {
+    "key": "sl-EXT~5x3",
+    "place": "ZhkCard feature",
+    "width": 1080,
+    "q": 50,
+    "kb": 41,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sl-EXT~4x5",
+    "place": "ZhkCard grid",
+    "width": 540,
+    "q": 50,
+    "kb": 22.5,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-EXT~3x2",
+    "place": "ZhkCard list",
+    "width": 540,
+    "q": 50,
+    "kb": 13.5,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-EXT~4x3",
+    "place": "ZhkCard menu",
+    "width": 320,
+    "q": 50,
+    "kb": 6,
+    "limit": 12,
+    "whole": false
+  },
+  {
+    "key": "sl-EXT~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 14.5,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "sl-FIN-shell",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 56.6,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "sl-FIN-shell~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 15.7,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-FIN-shell~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 9.1,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "sl-INT1",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 44.6,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "sl-INT1~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 13.1,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-INT1~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 9,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "sl-POOL",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 35.3,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "sl-POOL~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 11,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-POOL~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 8.8,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "sl-VIEW-park-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 47,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sl-VIEW-park-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 35.1,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sl-VIEW-park-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 16.5,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-VIEW-park-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 73.6,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sl-VIEW-park-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 52.8,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sl-VIEW-park-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 24.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-VIEW-yard-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 54.5,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sl-VIEW-yard-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 39.7,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sl-VIEW-yard-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 20.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-VIEW-yard-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 58.5,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sl-VIEW-yard-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 42.5,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "sl-VIEW-yard-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 20.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-YARD",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 145.8,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "sl-YARD~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 36.6,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "sl-YARD~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 21.1,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "sl-YARD~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 24.5,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "tz-AER",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 75.8,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "tz-AER~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 25.8,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-AER~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 16.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-BUILD-2",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 47.2,
+    "limit": 60,
+    "whole": true
+  },
+  {
+    "key": "tz-BUILD-2~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 14.9,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "tz-BUILD-3",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 54.1,
+    "limit": 60,
+    "whole": true
+  },
+  {
+    "key": "tz-BUILD-3~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 16.5,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "tz-BUILD-4",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 54.3,
+    "limit": 60,
+    "whole": true
+  },
+  {
+    "key": "tz-BUILD-4~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 16.6,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "tz-EXT~m115",
+    "place": "hero mob",
+    "width": 768,
+    "q": 45,
+    "kb": 25.5,
+    "limit": 42,
+    "whole": false
+  },
+  {
+    "key": "tz-EXT",
+    "place": "hero T01 desk",
+    "width": 1920,
+    "q": 45,
+    "kb": 66,
+    "limit": 150,
+    "whole": true
+  },
+  {
+    "key": "tz-EXT~21x9",
+    "place": "hero T03 desk",
+    "width": 1920,
+    "q": 45,
+    "kb": 60,
+    "limit": 150,
+    "whole": false
+  },
+  {
+    "key": "tz-EXT~5x3",
+    "place": "ZhkCard feature",
+    "width": 1080,
+    "q": 50,
+    "kb": 33.4,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-EXT~4x5",
+    "place": "ZhkCard grid",
+    "width": 540,
+    "q": 50,
+    "kb": 22.7,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-EXT~3x2",
+    "place": "ZhkCard list",
+    "width": 540,
+    "q": 50,
+    "kb": 13,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-EXT~4x3",
+    "place": "ZhkCard menu",
+    "width": 320,
+    "q": 50,
+    "kb": 6.5,
+    "limit": 12,
+    "whole": false
+  },
+  {
+    "key": "tz-EXT~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 15,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "tz-FIN-pre",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 25.8,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "tz-FIN-pre~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 9.1,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-FIN-pre~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 5.8,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "tz-INT1",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 34.3,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "tz-INT1~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 12.4,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-INT1~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 7.9,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "tz-INT1~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 8.7,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "tz-LOBBY",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 74.6,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "tz-LOBBY~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 17.8,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-LOBBY~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 11.6,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "tz-PIER",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 80,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "tz-PIER~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 19.9,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-PIER~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 15.1,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "tz-VIEW-forest-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 61.5,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-forest-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 43.3,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-forest-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 18.3,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-forest-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 74.9,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-forest-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 54.6,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-forest-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 23.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-street-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 45.7,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-street-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 33,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-street-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 14.8,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-street-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 58.6,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-street-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 45.4,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-street-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 22.1,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-water-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 30.7,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-water-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 23,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-water-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 10.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-water-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 68.4,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-water-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 48.9,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-water-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 28.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-water-mid~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 47.1,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-water-mid~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 35.1,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-water-mid~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 15.9,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-yard-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 65.7,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-yard-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 45.8,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-yard-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 20.8,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-yard-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 79.6,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-yard-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 61.4,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "tz-VIEW-yard-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 26,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-YARD",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 80.9,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "tz-YARD~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 22.9,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "tz-YARD~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 16.3,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "tz-YARD~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 17.2,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "vl-AER",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 75.4,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "vl-AER~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 25.1,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-AER~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 15.1,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-AER~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 16.6,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "vl-DET",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 77.1,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "vl-DET~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 13.5,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "vl-DET~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 9.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-EXT~m115",
+    "place": "hero mob",
+    "width": 768,
+    "q": 45,
+    "kb": 27.9,
+    "limit": 42,
+    "whole": false
+  },
+  {
+    "key": "vl-EXT",
+    "place": "hero T01 desk",
+    "width": 1920,
+    "q": 45,
+    "kb": 85.4,
+    "limit": 150,
+    "whole": true
+  },
+  {
+    "key": "vl-EXT~21x9",
+    "place": "hero T03 desk",
+    "width": 1920,
+    "q": 45,
+    "kb": 61.1,
+    "limit": 150,
+    "whole": false
+  },
+  {
+    "key": "vl-EXT~5x3",
+    "place": "ZhkCard feature",
+    "width": 1080,
+    "q": 50,
+    "kb": 42,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-EXT~4x5",
+    "place": "ZhkCard grid",
+    "width": 540,
+    "q": 50,
+    "kb": 24.1,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-EXT~3x2",
+    "place": "ZhkCard list",
+    "width": 540,
+    "q": 50,
+    "kb": 14.7,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-EXT~4x3",
+    "place": "ZhkCard menu",
+    "width": 320,
+    "q": 50,
+    "kb": 6.8,
+    "limit": 12,
+    "whole": false
+  },
+  {
+    "key": "vl-EXT~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 16.5,
+    "limit": 45,
+    "whole": false
+  },
+  {
+    "key": "vl-FIN-final",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 27.8,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "vl-FIN-final~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 9.4,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-FIN-final~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 6.3,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "vl-FIN-pre",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 23.1,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "vl-FIN-pre~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 8.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-FIN-pre~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 6.1,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "vl-INT1",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 37.9,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "vl-INT1~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 13.3,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-INT1~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 8.4,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "vl-INT2",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 47.6,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "vl-INT2~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 16.1,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-INT2~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 8.5,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "vl-LOBBY",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 36.2,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "vl-LOBBY~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 11.7,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-LOBBY~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 8,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "vl-ROOF",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 53.4,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "vl-ROOF~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 17.8,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-ROOF~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 10,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "vl-TH",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 101.7,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "vl-TH~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 21.7,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-TH~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 16.3,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "vl-VIEW-meadow-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 60.7,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-meadow-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 42.7,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-meadow-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 17.3,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-meadow-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 73.9,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-meadow-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 51.2,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-meadow-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 21.2,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-valley-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 33.7,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-valley-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 24.5,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-valley-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 11.4,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-valley-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 40.3,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-valley-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 30.3,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-valley-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 12.3,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-valley-roof~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 29.9,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-valley-roof~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 22.5,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-valley-roof~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 10.6,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-yard-high~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 56.2,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-yard-high~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 40.3,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-yard-high~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 18.3,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-yard-low~win-21x9",
+    "place": "вид desk",
+    "width": 1440,
+    "q": 50,
+    "kb": 59.4,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-yard-low~win-3x2",
+    "place": "вид mob",
+    "width": 1080,
+    "q": 50,
+    "kb": 42.8,
+    "limit": 90,
+    "whole": false
+  },
+  {
+    "key": "vl-VIEW-yard-low~win-4x5",
+    "place": "лента вид",
+    "width": 540,
+    "q": 50,
+    "kb": 17.5,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-YARD",
+    "place": "B04 / G",
+    "width": 1440,
+    "q": 50,
+    "kb": 87.8,
+    "limit": 160,
+    "whole": true
+  },
+  {
+    "key": "vl-YARD~4x5",
+    "place": "лента 4:5",
+    "width": 540,
+    "q": 50,
+    "kb": 23.1,
+    "limit": 40,
+    "whole": false
+  },
+  {
+    "key": "vl-YARD~3x2",
+    "place": "сетка T13 3:2",
+    "width": 540,
+    "q": 50,
+    "kb": 14.2,
+    "limit": 40,
+    "whole": true
+  },
+  {
+    "key": "vl-YARD~4x3",
+    "place": "обложка 4:3",
+    "width": 540,
+    "q": 50,
+    "kb": 15.5,
+    "limit": 45,
+    "whole": false
+  }
+]

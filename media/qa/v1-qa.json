@@ -1,0 +1,83 @@
+{
+  "attempts": [
+    {
+      "input": "kling_o3_flf job 69383549 (first)",
+      "source": {
+        "w": 1284,
+        "h": 716,
+        "fps": "24/1",
+        "frames": 121
+      },
+      "variants": {
+        "av1-1080": {
+          "crf": 35,
+          "bytes": 258987,
+          "codecs": "av01.0.08M.08"
+        },
+        "h264-1080": {
+          "crf": 23,
+          "bytes": 692796,
+          "codecs": "avc1.640028"
+        }
+      },
+      "qa": {
+        "ssimY": 0.847848,
+        "deltaE": 2.8658127054888296,
+        "motion": 1.4832045717592592,
+        "loop": 1.4440813078703705,
+        "thresholds": {
+          "ssimY": 0.98,
+          "deltaE": 2,
+          "motionMin": 2.5,
+          "loopMax": 3
+        }
+      },
+      "errors": [
+        "[video] шов: SSIM (Y) 0.848 < 0.98",
+        "[video] шов: средний ΔE00 2.87 > 2",
+        "[video] движение: |ΔY| кадров 0 и 60 = 1.48 < 2.5 — ролик читается как фото"
+      ],
+      "verdict": "rejected"
+    },
+    {
+      "input": "kling_o3_flf job 9aa462b4 (retry 1)",
+      "source": {
+        "w": 1284,
+        "h": 716,
+        "fps": "24/1",
+        "frames": 121
+      },
+      "variants": {
+        "av1-1080": {
+          "crf": 35,
+          "bytes": 258999,
+          "codecs": "av01.0.08M.08"
+        },
+        "h264-1080": {
+          "crf": 23,
+          "bytes": 688773,
+          "codecs": "avc1.640028"
+        }
+      },
+      "qa": {
+        "ssimY": 0.8487,
+        "deltaE": 2.8372316010177157,
+        "motion": 1.4974136766975308,
+        "loop": 1.441776138117284,
+        "thresholds": {
+          "ssimY": 0.98,
+          "deltaE": 2,
+          "motionMin": 2.5,
+          "loopMax": 3
+        }
+      },
+      "errors": [
+        "[video] шов: SSIM (Y) 0.849 < 0.98",
+        "[video] шов: средний ΔE00 2.84 > 2",
+        "[video] движение: |ΔY| кадров 0 и 60 = 1.50 < 2.5 — ролик читается как фото"
+      ],
+      "verdict": "rejected"
+    }
+  ],
+  "tool": "site/scripts/media/encode-video.mjs --in <ролик> --out <scratch> --report <json>"
+}
