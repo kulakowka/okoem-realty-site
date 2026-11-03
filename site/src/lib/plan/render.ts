@@ -10,8 +10,8 @@ import type { PlanFile, PlanGeometry } from '../../types/catalog.ts';
 import { bbox, inflate, rectH, rectW, type Rect, type XY } from './geometry.ts';
 import { measure } from './fonts.ts';
 import { color } from './files.ts';
-import { layoutLabels, showClass, textBox, type LabelLayout } from './labels.ts';
-import { PNG, THUMB, dimNormal, drawingRect, fit, inlineFs, inlineRect, LABEL_PX } from './scale.ts';
+import { layoutLabels, OUTDOOR_NAME, showClass, textBox, type LabelLayout } from './labels.ts';
+import { PNG, THUMB, dimNormal, fit, LABEL_PX, outdoorSide, planFs, planInlineRect, planRect, viewLevel } from './scale.ts';
 import { doorSide, wallLoops, wallSpan } from './walls.ts';
 import { placePrims, type Prim } from './symbols.ts';
 
@@ -26,9 +26,13 @@ export interface RenderOptions {
   title?: string;
 }
 
-/** Угол розы (10 §10.7): −(azimuthDeg + rotationDeg), у зеркальной знак меняется */
-export const roseAngle = (azimuthDeg: number, rotationDeg: number, mirrored: boolean) =>
-  ((((mirrored ? 1 : -1) * (azimuthDeg + rotationDeg)) % 360) + 360) % 360;
+/**
+ * Угол розы (10 §10.7, ревью plans r1 P1-1): −(azimuthDeg + rotationDeg) у прямой и у зеркальной. Чертёж -m уже
+ * отзеркален, а placement() зеркалит до поворота: верх обоих чертежей смотрит на az + rot. Третий аргумент — ради
+ * вызова lot (`roseAngle(az, rot, mirrored)`), на угол не влияет.
+ */
+export const roseAngle = (azimuthDeg: number, rotationDeg: number, _mirrored?: boolean) =>
+  ((-(azimuthDeg + rotationDeg) % 360) + 360) % 360;
 
 // ── Преобразование ──
 
@@ -279,40 +283,85 @@ interface LevelParts {
   rect: Rect;
 }
 
-function levelParts(src: PlanGeometry, o: RenderOptions & { id: string; scale: number; fs: number; rect: Rect }): LevelParts {
+/**
+ * Штриховка «/» (как <pattern> rotate(45) инлайна и PNG) линиями x + y = c внутри прямоугольника b; step — мм между
+ * линиями по горизонтали (перпендикулярно — step / √2)
+ */
+export function hatchD(b: Rect, step: number): string {
+  let d = '';
+  for (let c = b.x0 + b.y0 + step / 2; c < b.x1 + b.y1; c += step) {
+    const xa = Math.max(b.x0, c - b.y1);
+    const xb = Math.min(b.x1, c - b.y0);
+    if (xb - xa > 1) d += `M${u(xa)} ${u(c - xa)}L${u(xb)} ${u(c - xb)}`;
+  }
+  return d;
+}
+
+/**
+ * Контур наружного: прямоугольник целиком; у обрезанного (OUT_CUT) — три стороны и линия обрыва по дальнему краю с
+ * изломом «Z» посередине (размах zig, мм)
+ */
+function outdoorLineD(g: PlanGeometry, cut: readonly boolean[], zig: number): string {
+  return (g.outdoor ?? [])
+    .map((od, i) => {
+      if (!cut[i]) return polyD(od.poly);
+      const b = bbox(od.poly);
+      const side = outdoorSide(od.poly, g.outline);
+      // t — вдоль дальнего края, n — поперёк; обход: ближний край → дальний (с изломом) → ближний
+      const h = side === 'T' || side === 'B';
+      const far = side === 'T' ? b.y0 : side === 'B' ? b.y1 : side === 'L' ? b.x0 : b.x1;
+      const near = side === 'T' ? b.y1 : side === 'B' ? b.y0 : side === 'L' ? b.x1 : b.x0;
+      const [t0, t1] = h ? [b.x0, b.x1] : [b.y0, b.y1];
+      const P = (t: number, n: number): XY => (h ? [t, n] : [n, t]);
+      const m = (t0 + t1) / 2;
+      const pts: XY[] = [
+        P(t0, near),
+        P(t0, far),
+        P(m - zig, far),
+        P(m - zig / 2, far - zig),
+        P(m + zig / 2, far + zig),
+        P(m + zig, far),
+        P(t1, far),
+        P(t1, near),
+      ];
+      return `M${pts.map(([x, y]) => `${u(x)} ${u(y)}`).join('L')}`;
+    })
+    .join('');
+}
+
+function levelParts(
+  src: PlanGeometry,
+  o: RenderOptions & { id: string; scale: number; fs: number; rect: Rect; levels?: readonly PlanGeometry[] },
+): LevelParts {
   const inline = o.mode === 'inline';
   const png = o.mode === 'png';
-  const g = mirrorGeometry(src, !!o.mirrored);
+  const view = viewLevel(src);
+  const g = mirrorGeometry(view.g, !!o.mirrored);
   const mxSrc = mirrorOf(src, !!o.mirrored);
   const sw = strokes(o.scale, png ? PNG.line : 1);
   const attr = (name: string, v: string | number) => (inline ? '' : ` ${name}="${v}"`);
   let defs = '';
   let body = '';
 
-  // наружное: штриховка 45°; в миниатюре — линиями, не <pattern>: внешний <use href="…#plan"> в Safari узор не рисует
-  if (g.outdoor?.length && o.mode === 'thumb') {
-    const step = sw.hatchStep * Math.SQRT2; // мм между линиями по горизонтали
-    for (const od of g.outdoor) {
-      const b = inflate(bbox(od.poly), -sw.out / 2); // линии — внутри контура
-      let d = '';
-      for (let c = b.x0 - (b.y1 - b.y0) + step / 2; c < b.x1; c += step) {
-        // отрезок y = x − c внутри прямоугольника наружного (у всех наружных — 4 вершины, оси)
-        const xa = Math.max(b.x0, c + b.y0);
-        const xb = Math.min(b.x1, c + b.y1);
-        if (xb - xa > 1) d += `M${u(xa)} ${u(xa - c)}L${u(xb)} ${u(xb - c)}`;
-      }
-      body += `<path d="${polyD(od.poly)}" fill="${color('chalk-0')}" stroke="${color('stone-600')}" stroke-width="${n2(sw.out / U)}"/>`;
-      if (d) body += `<path d="${d}" fill="none" stroke="${color('chalk-300')}" stroke-width="${n2(sw.hatch / U)}"/>`;
+  // наружное: штриховка 45° «/»; в миниатюре — линиями, не <pattern>: внешний <use href="…#plan"> в Safari узор не
+  // рисует. Контур — отдельным путём: у обрезанного дальний край — линия обрыва (ревью plans r1 P1-1)
+  if (g.outdoor?.length) {
+    const fills = g.outdoor.map((od) => polyD(od.poly)).join('');
+    if (o.mode === 'thumb') {
+      const hatch = g.outdoor.map((od) => hatchD(inflate(bbox(od.poly), -sw.out / 2), sw.hatchStep * Math.SQRT2)).join('');
+      body += `<path d="${fills}" fill="${color('chalk-0')}"/>`;
+      if (hatch) body += `<path d="${hatch}" fill="none" stroke="${color('chalk-300')}" stroke-width="${n2(sw.hatch / U)}"/>`;
+    } else {
+      const s = Math.max(1, u(sw.hatchStep));
+      const hw = n2(sw.hatch / U);
+      defs +=
+        `<pattern id="${o.id}-h" patternUnits="userSpaceOnUse" width="${s}" height="${s}" patternTransform="rotate(45)">` +
+        `<rect width="${s}" height="${s}"${inline ? ' class="plan-hatch-bg"' : ` fill="${color('chalk-0')}"`}/>` +
+        `<path d="M0 0V${s}" stroke-width="${hw}"${inline ? ' class="plan-hatch"' : ` stroke="${color('chalk-300')}"`}/></pattern>`;
+      body += `<path${inline ? ' class="plan-out"' : ''} d="${fills}" fill="url(#${o.id}-h)"/>`;
     }
-  } else if (g.outdoor?.length) {
-    const s = Math.max(1, u(sw.hatchStep));
-    const hw = n2(sw.hatch / U);
-    defs +=
-      `<pattern id="${o.id}-h" patternUnits="userSpaceOnUse" width="${s}" height="${s}" patternTransform="rotate(45)">` +
-      `<rect width="${s}" height="${s}"${inline ? ' class="plan-hatch-bg"' : ` fill="${color('chalk-0')}"`}/>` +
-      `<path d="M0 0V${s}" stroke-width="${hw}"${inline ? ' class="plan-hatch"' : ` stroke="${color('chalk-300')}"`}/></pattern>`;
-    for (const od of g.outdoor)
-      body += `<path${inline ? ' class="plan-out"' : ''} d="${polyD(od.poly)}" fill="url(#${o.id}-h)"${attr('stroke', color('stone-600'))}${attr('stroke-width', n2(sw.out / U))}/>`;
+    const lines = outdoorLineD(g, view.cut, 5 / o.scale);
+    body += `<path${inline ? ' class="plan-out-l"' : ''} d="${lines}"${attr('fill', 'none')}${attr('stroke', color('stone-600'))}${attr('stroke-width', n2(sw.out / U))}/>`;
   }
   // помещения
   for (const r of g.rooms) {
@@ -345,46 +394,60 @@ function levelParts(src: PlanGeometry, o: RenderOptions & { id: string; scale: n
   // размеры (только инлайн, слой скрыт по умолчанию)
   if (inline && g.dims?.length) {
     const dm = dimsOf(g, o.fs);
-    // центр прописных — в точке (x, y); у вертикального размера строка повёрнута вокруг неё
+    // центр прописных — в начале группы translate (x, y), у вертикального — с поворотом; CSS-масштаб (--plan-k) на
+    // <text> — вокруг начала группы: WebKit не знает transform-box: fill-box у <text> (ревью plans r1 P0-1)
     const half = u(textBox('0', o.fs, 0, 0).base);
     body +=
       `<g class="plan-dims" font-size="${n2(o.fs / U)}"><path d="${dm.d}"/>` +
       dm.texts
-        .map((t) => {
-          const [x, y] = [u(t.x), u(t.y)];
-          // поворот — у обёртки: CSS-масштаб (--plan-k) на самом <text> перекрыл бы атрибут transform
-          const text = `<text x="${x}" y="${y + half}">${esc(t.text)}</text>`;
-          return t.rot ? `<g transform="rotate(${t.rot} ${x} ${y})">${text}</g>` : text;
-        })
+        .map(
+          (t) =>
+            `<g transform="translate(${u(t.x)} ${u(t.y)})${t.rot ? ` rotate(${t.rot})` : ''}"><text y="${half}">${esc(t.text)}</text></g>`,
+        )
         .join('') +
       '</g>';
   }
 
-  // подписи
-  const lab: LabelLayout = layoutLabels(g, { fs: o.fs, scale: o.scale, ...(png ? { padPx: 10, fallback: 'fit' as const } : {}) });
+  // подписи помещений и наружного
+  const lab: LabelLayout = layoutLabels(g, {
+    fs: o.fs,
+    scale: o.scale,
+    outdoorNames: OUTDOOR_NAME,
+    ...(png ? { padPx: 10, fallback: 'fit' as const } : {}),
+  });
   const kindOf = new Map(g.rooms.map((r) => [r.id, roomKind(r.type)]));
   const fsU = n2(o.fs / U);
   const textAttrs = inline
     ? ''
     : ` font-family="Onest" font-weight="500" font-size="${fsU}" fill="${color('ink-800')}" text-anchor="middle"`;
+  // на штриховке наружного — подложка chalk-0 (PNG: paint-order у resvg)
+  const halo = ` stroke="${color('chalk-0')}" stroke-width="${n2(3 / o.scale / U)}" stroke-linejoin="round" paint-order="stroke"`;
   let labels = '';
   const vis = (show: number) => {
     const c = showClass(show);
     return c ? ` ${c}` : '';
   };
   for (const l of lab.labels) {
-    const attrs = inline
-      ? ` class="plan-label plan-label--${kindOf.get(l.room)}${vis(l.show)}"`
-      : l.fs
-        ? textAttrs.replace(`font-size="${fsU}"`, `font-size="${n2(l.fs / U)}"`)
-        : textAttrs;
+    const kind = kindOf.get(l.room) ?? 'out';
+    if (inline) {
+      // группа с началом в центре CSS-масштаба (l.origin), строки — от него (ревью plans r1 P0-1)
+      const [ox, oy] = [u(l.origin[0]), u(l.origin[1])];
+      const ys = l.bases.map((b) => u(b) - oy);
+      const text = l.lines.length === 1 ? esc(l.text) : l.lines.map((line, i) => `<tspan x="0" y="${ys[i]}">${esc(line)}</tspan>`).join('');
+      labels +=
+        `<g transform="translate(${ox} ${oy})${l.rot ? ' rotate(-90)' : ''}">` +
+        `<text class="plan-label plan-label--${kind}${vis(l.show)}" y="${ys[0]}">${text}</text></g>`;
+      continue;
+    }
+    const attrs =
+      (l.fs ? textAttrs.replace(`font-size="${fsU}"`, `font-size="${n2(l.fs / U)}"`) : textAttrs) + (kind === 'out' ? halo : '');
     const rot = l.rot ? ` transform="rotate(-90 ${u(l.rot.cx)} ${u(l.rot.cy)})"` : '';
     const x = u(l.x);
-    const body =
+    const text =
       l.lines.length === 1
         ? esc(l.text)
         : l.lines.map((line, i) => `<tspan x="${x}" y="${u(l.bases[i] as number)}">${esc(line)}</tspan>`).join('');
-    labels += `<text${attrs} x="${x}" y="${u(l.bases[0] as number)}"${rot}>${body}</text>`;
+    labels += `<text${attrs} x="${x}" y="${u(l.bases[0] as number)}"${rot}>${text}</text>`;
   }
   for (const m of lab.markers) {
     const circle = inline
@@ -397,10 +460,11 @@ function levelParts(src: PlanGeometry, o: RenderOptions & { id: string; scale: n
   }
   body += inline ? `<g class="plan-labels" font-size="${fsU}">${labels}</g>` : labels;
 
-  // роза
+  // роза: место — по всем уровням лота (один viewBox у уровней)
   let rect = o.rect;
   if (inline && o.north !== undefined) {
-    const spot = roseSpot(g, o.rect, o.scale, o.north);
+    const all = (o.levels ?? [src]).map((l) => mirrorGeometry(viewLevel(l).g, !!o.mirrored));
+    const spot = roseSpot(all, o.rect, o.scale, o.north);
     rect = spot.view;
     body += rose(spot.cx, spot.cy, o.scale, o.north);
   }
@@ -445,15 +509,20 @@ export function roseBox(north: number): Rect {
   );
 }
 
-/** Место розы: свободный угол габарита (справа сверху → слева сверху → слева снизу), иначе — поле справа */
-export function roseSpot(g: PlanGeometry, view: Rect, scale: number, north = 0): { cx: number; cy: number; view: Rect } {
+/**
+ * Место розы: свободный угол габарита (справа сверху → слева сверху → слева снизу), иначе — поле справа. Препятствия —
+ * контуры, наружное и размеры всех уровней лота (gs)
+ */
+export function roseSpot(gs: readonly PlanGeometry[], view: Rect, scale: number, north = 0): { cx: number; cy: number; view: Rect } {
   const rb = roseBox(north);
   const [w, h] = [rectW(rb) / scale, rectH(rb) / scale];
-  const dims = (g.dims ?? []).map((d) => {
-    const [nx, ny] = dimNormal(d.a, d.b);
-    return bbox([d.a, d.b, ...[d.a, d.b].map(([x, y]) => [x + nx * 800, y + ny * 800] as XY)]);
+  const shapes = gs.flatMap((g) => {
+    const dims = (g.dims ?? []).map((d) => {
+      const [nx, ny] = dimNormal(d.a, d.b);
+      return bbox([d.a, d.b, ...[d.a, d.b].map(([x, y]) => [x + nx * 800, y + ny * 800] as XY)]);
+    });
+    return [g.outline, ...(g.outdoor ?? []).map((o) => o.poly)].map((p) => bbox(p)).concat(dims);
   });
-  const shapes = [g.outline, ...(g.outdoor ?? []).map((o) => o.poly)].map((p) => bbox(p)).concat(dims);
   const corners: Rect[] = [
     { x0: view.x1 - w, x1: view.x1, y0: view.y0, y1: view.y0 + h },
     { x0: view.x0, x1: view.x0 + w, y0: view.y0, y1: view.y0 + h },
@@ -515,7 +584,7 @@ function renderLevel(file: PlanFile, o: RenderOptions): string {
   const g = levelOf(file, o.level);
   const id = planDomId(file.layoutId, o.level, o.mirrored);
   if (o.mode === 'thumb') {
-    const rect = drawingRect(g);
+    const rect = planRect(file.levels);
     const k = fit(rect, THUMB.w, THUMB.h); // px на мм
     const p = levelParts(g, { ...o, id, scale: k, fs: LABEL_PX / k, rect: mirrorRect(rect, g, !!o.mirrored) });
     const w = Math.round(rectW(rect) * k * THUMB.natural);
@@ -529,11 +598,11 @@ function renderLevel(file: PlanFile, o: RenderOptions): string {
       `<use href="#${THUMB_SYMBOL}" x="${x0}" y="${y0}" width="${u(p.rect.x1) - x0}" height="${u(p.rect.y1) - y0}"/></svg>`
     );
   }
-  // inline
-  const fs = inlineFs(g);
+  // inline: кегль, масштаб и viewBox — по габариту лота (все уровни), подписи — по уровню
+  const fs = planFs(file.levels);
   const scale = LABEL_PX / fs;
-  const rect = mirrorRect(inlineRect(g, fs), g, !!o.mirrored);
-  const p = levelParts(g, { ...o, id, scale, fs, rect });
+  const rect = mirrorRect(planInlineRect(file.levels, fs), g, !!o.mirrored);
+  const p = levelParts(g, { ...o, id, scale, fs, rect, levels: file.levels });
   const title = o.title ?? 'План';
   return (
     `<svg class="plan" viewBox="${vb(p.rect)}" role="img" aria-labelledby="${id}-t" focusable="false">` +
@@ -551,7 +620,7 @@ function mirrorRect(r: Rect, g: PlanGeometry, on: boolean): Rect {
 /** Размер PNG и SVG для resvg: уровни рядом, подписи уровней сверху */
 function renderPngSvg(file: PlanFile, o: RenderOptions): string {
   const levels = file.levels;
-  const rects = levels.map((l) => mirrorRect(drawingRect(l), l, !!o.mirrored));
+  const rects = levels.map((l) => mirrorRect(planRect(levels), l, !!o.mirrored));
   const gapMm = levels.length > 1 ? 1500 : 0;
   const totalW = rects.reduce((s, r) => s + rectW(r), 0) + gapMm * (levels.length - 1);
   const totalH = Math.max(...rects.map((r) => rectH(r)));
@@ -587,14 +656,15 @@ function renderPngSvg(file: PlanFile, o: RenderOptions): string {
 
 /** Пиксельный размер миниатюры в боксе 240 × 210 (для <img width height>; натуральный у файла — × THUMB.natural) */
 export function thumbSize(file: PlanFile, level = 1): { w: number; h: number } {
-  const r = drawingRect(levelOf(file, level));
+  levelOf(file, level);
+  const r = planRect(file.levels);
   const k = fit(r, THUMB.w, THUMB.h);
   return { w: Math.round(rectW(r) * k), h: Math.round(rectH(r) * k) };
 }
 
-/** Раскладка подписей инлайн-плана: номера в кружках — для строк экспликации */
+/** Раскладка подписей инлайн-плана (уровень после обрезки наружного): номера в кружках — для строк экспликации */
 export function inlineLabels(file: PlanFile, level = 1, mirrored = false): LabelLayout {
-  const g = mirrorGeometry(levelOf(file, level), mirrored);
-  const fs = inlineFs(g);
-  return layoutLabels(g, { fs, scale: LABEL_PX / fs });
+  const g = mirrorGeometry(viewLevel(levelOf(file, level)).g, mirrored);
+  const fs = planFs(file.levels);
+  return layoutLabels(g, { fs, scale: LABEL_PX / fs, outdoorNames: OUTDOOR_NAME });
 }

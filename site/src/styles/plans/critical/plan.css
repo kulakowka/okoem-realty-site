@@ -18,7 +18,7 @@
   }
   /* план вписан в бокс (contain): абсолютно, иначе высоту задал бы собственный viewBox и бокс вырос бы */
   .plan {
-    --plan-k: 1;
+    --plan-k: 1.16;
     position: absolute;
     inset: var(--space-4);
     display: block;
@@ -26,15 +26,27 @@
     block-size: calc(100% - 2 * var(--space-4));
     overflow: visible;
   }
-  /* варианты подписи по --plan-k (lib/plan/labels.ts, D110 п. 4): n — < 480, m — 480–719, w — ≥ 720 */
-  :is(.plan-v-m, .plan-v-mw, .plan-v-w) {
+  /* --plan-k и варианты подписи по контейнеру (lib/plan/scale.ts PLAN_K, labels.ts showClass): x — < 290 (бокс 288 на
+     320 px, k 1,16 — 12 px), n — 290–479 (1), m — 480–719 (.62), w — ≥ 720 (.45); класс plan-v-{буквы} — где виден */
+  :is(.plan-v-n, .plan-v-nm, .plan-v-nmw, .plan-v-m, .plan-v-mw, .plan-v-w) {
     display: none;
+  }
+  @container plan (min-width: 290px) {
+    .plan {
+      --plan-k: 1;
+    }
+    :is(.plan-v-x, .plan-v-m, .plan-v-mw, .plan-v-w) {
+      display: none;
+    }
+    :is(.plan-v-n, .plan-v-nm, .plan-v-nmw) {
+      display: inline;
+    }
   }
   @container plan (min-width: 480px) {
     .plan {
       --plan-k: 0.62;
     }
-    .plan-v-n {
+    :is(.plan-v-x, .plan-v-xn, .plan-v-n, .plan-v-w) {
       display: none;
     }
     :is(.plan-v-m, .plan-v-mw) {
@@ -45,7 +57,7 @@
     .plan {
       --plan-k: 0.45;
     }
-    :is(.plan-v-nm, .plan-v-m) {
+    :is(.plan-v-xnm, .plan-v-nm, .plan-v-m) {
       display: none;
     }
     .plan-v-w {
@@ -77,14 +89,16 @@
   .plan-hatch {
     stroke: var(--chalk-300);
   }
-  :is(.plan-out, .plan-win, .plan-leaf, .plan-arc, .plan-furn, .plan-stair, .plan-dims path, .plan-mark circle, .plan-rose-s) {
+  :is(.plan-out-l, .plan-win, .plan-leaf, .plan-arc, .plan-furn, .plan-stair, .plan-dims path, .plan-mark circle, .plan-rose-s) {
     vector-effect: non-scaling-stroke;
   }
-  .plan-out {
+  /* наружное: заливка штриховкой, контур с линией обрыва — отдельным путём */
+  .plan-out-l {
     stroke: var(--stone-600);
     stroke-width: 1px;
+    stroke-linejoin: round;
   }
-  :is(.plan-win, .plan-leaf, .plan-arc, .plan-furn, .plan-stair, .plan-dims path) {
+  :is(.plan-out-l, .plan-win, .plan-leaf, .plan-arc, .plan-furn, .plan-stair, .plan-dims path) {
     fill: none;
   }
   .plan-win {
@@ -108,7 +122,8 @@
     stroke-width: 1px;
   }
 
-  /* подписи: масштаб вокруг центра строки, подложка цвета помещения — читаемость поверх мебели */
+  /* подписи: подложка цвета помещения — читаемость поверх мебели. Масштаб <text> — вокруг начала его группы
+     translate(центр): WebKit не знает transform-box: fill-box у <text> (ревью plans r1 P0-1); номер и роза — группы */
   .plan-labels,
   .plan-dims,
   .plan-rose {
@@ -117,9 +132,13 @@
     text-anchor: middle;
   }
   .plan-label,
-  .plan-mark,
-  .plan-rose,
   .plan-dims text {
+    transform-box: view-box;
+    transform-origin: 0 0;
+    transform: scale(var(--plan-k));
+  }
+  .plan-mark,
+  .plan-rose {
     transform-box: fill-box;
     transform-origin: center;
     transform: scale(var(--plan-k));
@@ -146,6 +165,9 @@
   }
   .plan-label--hall {
     stroke: var(--plan-hall);
+  }
+  .plan-label--out {
+    stroke: var(--chalk-0);
   }
   .plan-mark circle {
     fill: var(--chalk-0);
@@ -191,25 +213,16 @@
       transition: opacity var(--dur-2) var(--ease-out);
     }
   }
+  /* forced-colors: чертёж — как картинка (заливки помещений не форсируются, а штрих и текст в CanvasText на них не
+     видны — ревью plans r1 P1-3) */
   @media (forced-colors: active) {
-    .plan-wall,
-    .plan-rose :is(path, text),
-    .plan-label,
-    .plan-mark text {
-      fill: CanvasText;
-    }
-    .plan-label {
-      stroke: Canvas;
-    }
-    :is(.plan-win, .plan-leaf, .plan-out, .plan-mark circle, .plan-rose-s) {
-      stroke: CanvasText;
-    }
-    .plan-rose .plan-rose-s {
-      fill: Canvas;
+    .plan {
+      forced-color-adjust: none;
     }
   }
 
-  /* Схема этажа и блока ТХ (30 §30.14.2, §30.3.3, 40 §40.7.4): вписана в бокс панели, номера 12 px × --plan-k */
+  /* Схема этажа и блока ТХ (30 §30.14.2, §30.3.3, 40 §40.7.4): вписана в бокс панели, номера 12 px × --plan-k
+     (≥ 720 — 0,55: в ячейках ≈ 200 × 100 номер ≈ 17 px, ревью plans r1 P2-4) */
   .plan-floor {
     container: plan-fl / inline-size;
     inline-size: 100%;
@@ -229,10 +242,10 @@
   }
   @container plan-fl (min-width: 720px) {
     .plan-fl {
-      --plan-k: 0.45;
+      --plan-k: 0.55;
     }
   }
-  :is(.plan-fl-sec, .plan-fl-plot, .plan-fl-c, .plan-fl-lift, .plan-fl-lock, .plan-fl-x) {
+  :is(.plan-fl-sec, .plan-fl-plot, .plan-fl-c, .plan-fl-f, .plan-fl-lift, .plan-fl-lock, .plan-fl-x) {
     vector-effect: non-scaling-stroke;
   }
   .plan-fl-sec {
@@ -299,6 +312,13 @@
   .plan-fl-cur :is(.plan-fl-n, .plan-fl-d) {
     fill: var(--chalk-0);
   }
+  /* текст брони — на штриховке: подложка фона брони */
+  .plan-fl-t--r :is(.plan-fl-n, .plan-fl-d) {
+    paint-order: stroke;
+    stroke: var(--status-warn-bg);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
   /* текст и значки ячейки — группа с центром в центре ячейки, лифт — сам по себе */
   .plan-fl-t,
   .plan-fl-x {
@@ -333,13 +353,36 @@
   .plan-fl-x {
     stroke: var(--stone-600);
   }
+  /* hover и фокус свободной и брони — 30 §30.3.3: заливка pine-700, текст chalk-0 (у free pine-50 + 2 pine-700 было
+     неотличимо, ревью plans r1 P1-3); фокус — ещё кольцо 3 px pine-700 снаружи и 1 px chalk-0 по краю ячейки */
   .plan-fl-a:focus-visible {
     outline: none;
   }
-  .plan-fl-a:is(:hover, :focus-visible) .plan-fl-c {
-    fill: var(--pine-50);
+  .plan-fl-f {
+    fill: none;
+    stroke: none;
+  }
+  .plan-fl-a:is(:hover, :focus-visible, .is-active) .plan-fl-c {
+    fill: var(--pine-700);
     stroke: var(--pine-700);
-    stroke-width: 2px;
+  }
+  .plan-fl-a:is(:hover, :focus-visible, .is-active) :is(.plan-fl-n, .plan-fl-d) {
+    fill: var(--chalk-0);
+    stroke: none;
+  }
+  .plan-fl-a:is(:hover, :focus-visible, .is-active) .plan-fl-lock {
+    stroke: var(--chalk-0);
+  }
+  .plan-fl-a:is(:hover, :focus-visible, .is-active) .plan-fl-hr {
+    display: none;
+  }
+  .plan-fl-a:focus-visible .plan-fl-f {
+    stroke: var(--pine-700);
+    stroke-width: 7px;
+  }
+  .plan-fl-a:focus-visible .plan-fl-c {
+    stroke: var(--chalk-0);
+    stroke-width: 1px;
   }
   @media (prefers-reduced-motion: no-preference) {
     .plan-fl-c {
@@ -356,9 +399,8 @@
       stroke: Highlight;
       stroke-width: 3px;
     }
-    .plan-fl-a:focus-visible .plan-fl-c {
+    .plan-fl-a:focus-visible .plan-fl-f {
       stroke: Highlight;
-      stroke-width: 3px;
     }
   }
 }
