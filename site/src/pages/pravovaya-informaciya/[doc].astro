@@ -1,0 +1,76 @@
+---
+// T28d /pravovaya-informaciya/{doc}/ (20 §20.20, 70 §70.12.1, D26, D84): крошки → H1 (название + `.rest` — о чём
+// документ; LCP-узел — h1, D113) → «Редакция {version} от {updatedDate:date}» → врезка демо при site.demo →
+// оглавление при ≥ 4 разделах (мобайл — <details>, ≥ 64em — липкая колонка) → текст ≤ 68ch → «Прошлых редакций нет»
+// и вопросы по документу → «Другие документы». Тексты — src/content/legal/{doc}.md (legal.ts); мета —
+// meta('T28d', {path, entry}) core: title — название{B}, JSON-LD — WebPage с крошками (graph core).
+import type { GetStaticPaths } from 'astro';
+import Base from '~/layouts/Base.astro';
+import '~/styles/content/critical/legal.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/content/critical/legal-doc.css';
+import Head from '~/components/seo/Head.astro';
+import Icon from '~/components/ui/Icon.astro';
+import Prose from '~/components/content/Prose.astro';
+import TextHero from '~/components/content/TextHero.astro';
+import LegalDemo from '~/components/content/LegalDemo.astro';
+import LegalToc from '~/components/content/LegalToc.astro';
+import LegalDocList from '~/components/content/LegalDocList.astro';
+import { legalCtx, legalDocs, type LegalDocView } from '~/components/content/content';
+import { company } from '~/components/layout/chrome-data';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { B, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+
+export const getStaticPaths = (async () =>
+  (await legalDocs()).map((d) => ({ params: { doc: d.doc }, props: { d } }))) satisfies GetStaticPaths;
+
+interface Props {
+  d: LegalDocView;
+}
+const { d } = Astro.props;
+const path = Astro.url.pathname;
+const ctx = legalCtx();
+const others = (await legalDocs()).filter((x) => x.doc !== d.doc);
+// title — «{название}{B}» (50 §50.8), если влезает в 60; видимый H1 целиком = JSON-LD name ([jsonld-visible])
+const title = `${d.title}${B}`.length <= 60 ? `${d.title}${B}` : d.title;
+const entry = { title, h1: `${d.title} ${d.summary}`, description: d.description, updatedDate: d.updatedDate };
+const m = { path, page: d.doc, entry };
+const toc = d.body.headings.length >= 4;
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" {...meta('T28d', m)} jsonld={graph('T28d', m)} />
+  <TextHero slot="hero" path={path} h1={d.title} rest={d.summary} class="legal-hero">
+    <p class="legal-hero__rev">
+      <span>{tp(d.revision)}</span>
+    </p>
+    {ctx.demo && <LegalDemo author={ctx.author} />}
+  </TextHero>
+
+  <div class:list={['container', 'legal-doc', toc && 'legal-doc--toc']}>
+    <LegalToc headings={d.body.headings} variant="mobile" />
+    <article class="legal-doc__body" aria-label={d.title}>
+      <Prose html={d.body.html} class="legal-prose" />
+      <footer class="legal-doc__end">
+        <p class="legal-doc__past">{tp(`${d.revision}. Прошлых редакций нет.`)}</p>
+        <p>
+          {tp('Вопросы по документу — на')} <a href={`mailto:${company.email.privacy}`}>{company.email.privacy}</a>
+        </p>
+      </footer>
+    </article>
+    <aside class="legal-doc__aside" aria-label="Содержание и другие документы">
+      <LegalToc headings={d.body.headings} variant="desktop" />
+      <div class="legal-doc__more">
+        <h2 id="legal-more-h" class="legal-doc__more-title">
+          Другие документы
+        </h2>
+        <LegalDocList docs={others} variant="compact" labelledby="legal-more-h" />
+        <a class="btn btn--tertiary legal-doc__hub" href={url.legal()}>
+          Правовая информация
+          <Icon name="arrow-right" />
+        </a>
+      </div>
+    </aside>
+  </div>
+</Base>

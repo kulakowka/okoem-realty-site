@@ -1,0 +1,51 @@
+/* Правовая информация T28 и документы T28d — общий hero страниц (инлайн; 20 §20.20, 70 §70.12.1, D113): H1 с
+   подзаголовком .rest крупнее UI-кегля — LCP-узел, редакция, строка-пометка. Задан до site.css: геометрия первого экрана
+   не меняется (CLS 0). Документ — legal-doc.css, хаб — legal-hub.css (каждой странице — только своё, бюджет инлайна). */
+@layer components {
+  /* ── Hero: H1 крупнее UI-кегля — у длинного документа он остаётся крупнейшим текстом первого экрана ── */
+  .legal-hero {
+    gap: var(--space-5);
+    padding-block: var(--space-6) var(--space-8);
+  }
+  .legal-hero h1 {
+    max-inline-size: 22em;
+  }
+  .legal-hero h1 .main {
+    font: 500 var(--fs-h2) / var(--lh-h2) var(--font-sans);
+    letter-spacing: -0.015em;
+  }
+  .legal-hero h1 .rest {
+    max-inline-size: 34em;
+    margin-block-start: var(--space-4);
+    color: var(--color-text-2);
+    font: 400 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  }
+  .legal-hero__rev {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 32px;
+    margin: 0;
+    padding-inline: var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--r-pill);
+    color: var(--color-text);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .legal-hero__note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  /* внешняя ссылка: иконка «↗» не отрывается от подписи */
+  :is(.legal-hero__note, .legal-demo, .legal-agent__queues) a[target='_blank'] {
+    white-space: nowrap;
+  }
+  .legal-hero__note svg {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-start: 2px;
+    vertical-align: -1px;
+  }
+}

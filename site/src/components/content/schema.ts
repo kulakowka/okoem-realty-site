@@ -77,7 +77,8 @@ export const LegalEntry = z
     title: text().max(60),
     description: text().min(107).max(147).refine(noDemoPrefix, 'префикс «Демо-проект.» ставит только fitDesc() (D33)'),
     version: z.number().int().positive(),
-    updatedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    // YAML-дата без кавычек: Astro отдаёт Date, пакет yaml (fs.ts) — строку
+    updatedDate: z.preprocess((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)),
     review: z.literal('legal').optional(),
     order: z.number().int().nonnegative(),
     summary: text().max(240),

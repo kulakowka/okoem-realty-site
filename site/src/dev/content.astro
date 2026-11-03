@@ -7,7 +7,9 @@ import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Faq from '~/components/content/Faq.astro';
 import Prose from '~/components/content/Prose.astro';
 import TrustBlock from '~/components/content/TrustBlock.astro';
-import { catalogText, landingText, zhkText } from '~/components/content/content';
+import { catalogText, landingText, legalDocs, zhkText } from '~/components/content/content';
+import { legalRef } from '~/components/content/legal-ref';
+import { url } from '~/lib/routes';
 import type { ZhkSection } from '~/components/content/schema';
 import { ZHK_IDS } from '~/types/contracts';
 import landings from '../../seo/landings.json';
@@ -26,6 +28,7 @@ const rows = [...landings.pages.map((r) => ({ ...r, near: false })), ...landings
 })[];
 const texts = await Promise.all(rows.map(async (r) => ({ ...r, text: await landingText(r) })));
 const t15 = await catalogText();
+const legal = await legalDocs();
 ---
 
 <Base page="ui" barProfile="default">
@@ -39,7 +42,7 @@ const t15 = await catalogText();
     <section class="site-hero container">
       <h1>
         <span class="main">Витрина content</span>
-        <span class="rest">Тексты ЖК, посадочных и FAQ — как их получают complex и catalog</span>
+        <span class="rest">Тексты ЖК, посадочных, FAQ и юр. документы — как их получают complex, catalog и core</span>
       </h1>
     </section>
   </Fragment>
@@ -75,6 +78,18 @@ const t15 = await catalogText();
       <h3>T15 /kvartiry/ · {t15.words} слов</h3>
       <Prose html={t15.html} lead />
     </article>
+  </section>
+
+  <section class="section container" aria-labelledby="legal">
+    <h2 id="legal">Юридические документы T28d: {legal.length}</h2>
+    <ul class="site-list">
+      {legal.map((d) => (
+        <li>
+          <a href={url.legalDoc(d.doc)}>{d.title}</a> · {d.revision} · {d.body.words} слов · разделов {d.body.headings.length} · заявка и
+          баннер — <code>{legalRef(d.doc)}</code>
+        </li>
+      ))}
+    </ul>
   </section>
 
   <Faq refs={[3, 12, 20, 23]} />

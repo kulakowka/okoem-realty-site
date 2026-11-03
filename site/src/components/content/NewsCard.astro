@@ -11,7 +11,7 @@ import Img from '../ui/Img.astro';
 import { IMG } from '~/lib/images';
 import { dateText } from '~/lib/format';
 import { tp } from '~/lib/typograf';
-import { NEWS_TILE } from './images';
+import { NEWS_TILE, aiLabelOf } from './images';
 
 interface Props {
   article: Article;
@@ -27,7 +27,7 @@ const minutes = a.kind === 'guide' ? readingMinutes(a.body.words) : undefined;
 ---
 
 <article class:list={['news-card', kind, lead && 'news-card--lead']}>
-  <Img id={a.cover} sizes={lead ? IMG.cover : NEWS_TILE} priority={priority} class="news-card__media" />
+  <Img id={a.cover} sizes={lead ? IMG.cover : NEWS_TILE} priority={priority} aiLabel={aiLabelOf(a.cover)} class="news-card__media" />
   <div class="news-card__body">
     <p class="news-card__meta">
       {minutes ? (

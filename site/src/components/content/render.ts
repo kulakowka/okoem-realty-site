@@ -5,9 +5,10 @@ import { expand } from '../../lib/legend.ts';
 import { isPublished } from '../../lib/published.ts';
 import { build, match, route, url, type CompanyPage, type LegalDoc, type Tip, type Way } from '../../lib/routes.ts';
 import { tpHtml } from '../../lib/typograf.ts';
+import { telHref } from '../../lib/phone.ts';
 import { getCatalog } from '../../lib/catalog/load.ts';
 import { ANCHORS } from '../../types/contracts.ts';
-import { htmlText, mdToHtml, type MdHeading } from './md.ts';
+import { htmlText, mdToHtml, type MdHeading, type MdLink } from './md.ts';
 import { fill, type Dict } from './tokens.ts';
 
 const zhkRef = (id: string | undefined, source: string) => {
@@ -64,8 +65,12 @@ export function publishedOrParent(path: string, source = 'текст'): { path: 
   throw new Error(`[link] ${source}: «${path}» не опубликован и без опубликованного родителя`);
 }
 
-/** Ссылка-ключ → href; внешние ссылки и пути руками запрещены */
+/** Ссылка-ключ → href; внешние ссылки и пути руками запрещены; `@mail:privacy`, `@mail:sales`, `@tel` — контакты company */
 export function resolveRef(ref: string, source: string): string {
+  const c = getCatalog().company;
+  const mail = /^@mail:(privacy|sales)$/.exec(ref)?.[1] as 'privacy' | 'sales' | undefined;
+  if (mail) return `mailto:${c.email[mail]}`;
+  if (ref === '@tel') return telHref(c.phone);
   const m = REF_RE.exec(ref);
   const make = m && REFS[m[1] as string];
   if (!m || !make) throw new Error(`[link] ${source}: ссылка «${ref}» — только ключом @name:arg (render.ts, REFS)`);
@@ -92,11 +97,25 @@ export interface Rendered {
 /** Слова видимого текста: последовательности букв и цифр (как считают [words] и uniqueness) */
 export const wordsOf = (text: string) => text.match(/[\p{L}\d]+(?:[-\u2011][\p{L}\d]+)*/gu) ?? [];
 
-/** Текст Markdown-подмножества → HTML с токенами и типографом; `sections` — разделы «## » статьи */
-export function renderMd(src: string, dict: Dict, source: string, o: { sections?: boolean } = {}): Rendered {
+/** Шаги конвейера, которые отличаются у текстов: ссылки и подстановка токенов в готовый HTML */
+export interface RenderSteps {
+  link: (ref: string) => string | MdLink;
+  /** Токены в HTML до типографа */
+  fill: (html: string) => string;
+  /** После типографа: значения, которые типограф уже прошли по отдельности (юр. документы — legal.ts) */
+  after?: (html: string) => string;
+  /** Разделы «## » с якорями (статьи, юр. документы) */
+  sections?: boolean;
+  /** Таблицы-карточки на узком экране (md.ts) */
+  stack?: boolean;
+}
+
+/** Даты легенды → Markdown → токены → типограф (один проход); заголовки «## » — из готового HTML */
+export function renderWith(src: string, source: string, s: RenderSteps): Rendered {
   const marks: MdHeading[] = [];
-  const md = mdToHtml(expand(src), { source, link: (ref) => resolveRef(ref, source), sections: o.sections }, marks);
-  const html = tpHtml(fill(md, dict, source));
+  const md = mdToHtml(expand(src), { source, link: s.link, sections: s.sections, stack: s.stack }, marks);
+  const typed = tpHtml(s.fill(md));
+  const html = s.after ? s.after(typed) : typed;
   const text = htmlText(html);
   // заголовки — из готового HTML: те же токены и типограф, что видит читатель
   const headings = marks.map((m) => {
@@ -105,6 +124,10 @@ export function renderMd(src: string, dict: Dict, source: string, o: { sections?
   });
   return { html, text, words: wordsOf(text).length, headings };
 }
+
+/** Текст Markdown-подмножества → HTML с токенами и типографом; `sections` — разделы «## » статьи */
+export const renderMd = (src: string, dict: Dict, source: string, o: { sections?: boolean } = {}): Rendered =>
+  renderWith(src, source, { link: (ref) => resolveRef(ref, source), fill: (html) => fill(html, dict, source), sections: o.sections });
 
 /** Первый абзац и остальное (B19: «первый абзац — лид», 20 §20.3) */
 export function splitLead(html: string): { lead: string; body: string } {

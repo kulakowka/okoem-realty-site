@@ -1,0 +1,82 @@
+// Правила 70 §70.8–70.9 по видимому тексту — подмножество lint-content и lint-ads qa-gates для самопроверки исходников
+// зоны content в тестах (content.test.ts, legal.test.ts): запрет-лист, условия кредита вне [data-ad], латиница, «!»,
+// капс, «Окоём». Гейты qa-gates идут по dist; здесь — те же правила до сборки. Голый Node.
+export const B = String.raw`(?<![\p{L}\d])`;
+export const E = String.raw`(?![\p{L}\d])`;
+export const BAN = new RegExp(
+  [
+    B +
+      String.raw`(?:лучш|уникальн|элитн|престижн|эксклюзивн|идеальн|роскошн|единственн|доходност|окупаем|гарантиру|гарантированн|сдадим|успей)`,
+    B + String.raw`сам(?:ый|ая|ое|ые|ого|ой|ому|ую|ым|ыми|ых)` + E,
+    String.raw`без переплат|без удорожани|в шаговой доступности|экологически чист|в подарок|вид навсегда`,
+    String.raw`(?<![\d,.])0\s?%|осталось\s+\d|цен\p{L}*\s+(?:раст|выраст)`,
+    String.raw`(?:перв\p{L}*|№\s?1|лидер\p{L}*)\s+(?:застройщик|девелопер)`,
+    B + String.raw`(?:лобби|шоурум|лаунж|коммьюнити|сторадж|ресепшен|смарт|вью|велнес|спа)` + E,
+  ].join('|'),
+  'iu',
+);
+export const N = String.raw`\d+(?:[.,]\d+)?(?:\s?[–—-]\s?\d+(?:[.,]\d+)?)?`;
+export const AD_RE = new RegExp(
+  [
+    String.raw`₽\s?\/\s?мес`,
+    String.raw`(?:тыс\.?|млн)\s?₽?\s?(?:\/|в)\s?мес`,
+    String.raw`(?<!раз\s)в\s+месяц`,
+    String.raw`ежемесячн\p{L}*\s+плат`,
+    String.raw`плат[её]ж\p{L}*\s+(?:от|—|–|-|:)?\s*\d`,
+    B + String.raw`(?:ипотек\p{L}*|под|от|ставк\p{L}*)\s*[—–:-]?\s*` + N + String.raw`\s?%`,
+    String.raw`%\s*годовых`,
+    String.raw`взнос\p{L}*\s*[—–:-]?\s*(?:от\s+)?\d`,
+    B + String.raw`ПВ(?![\p{L}\d])`,
+    String.raw`без\s+(?:первоначальн\p{L}*\s+)?взнос\p{L}*`,
+    B + String.raw`ПСК(?![\p{L}\d])\s*[—–:-]?\s*(?:от\s+)?\d`,
+    String.raw`(?:срок|сумм)\p{L}*\s+кредит\p{L}*\s*[—–:-]?\s*(?:до\s+|от\s+)?\d`,
+    String.raw`лимит\p{L}*(?:\s+семейн\p{L}*)?(?:\s+ипотек\p{L}*)?\s*[—–:-]?\s*(?:до\s+)?\d`,
+  ].join('|'),
+  'iu',
+);
+/**
+ * Латиница вне разрешённого (70 §70.9 [latin]): почта и домены — да, слова — нет. IP — из финальных текстов 70
+ * §70.12.1 и §70.14.3 («получает IP-адрес»): в списке [latin] его нет — вопрос к core и qa-gates (docs/zones/content.md).
+ * `pending` — слова из данных, ждущие решения ядра (CRM в `company.processors`).
+ */
+export const latinWords = (text: string, pending: readonly string[] = []) =>
+  (
+    text
+      .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '')
+      .replace(/\b[\w.-]+\.(?:ru|рф|example)\b/g, '')
+      .replace(/Google LLC/g, '')
+      .match(/[A-Za-z]{2,}/g) ?? []
+  ).filter(
+    (w) =>
+      !/^(?:MAX|IT|PDF|VK|Telegram|Firebase|Higgsfield|Astro|WCAG|AA|VoiceOver|iOS|axe|cookies?|Cookies?|IP|[IVX]{1,4})$/.test(w) &&
+      !pending.includes(w),
+  );
+export const norm = (s: string) =>
+  s
+    .replace(/[\u00a0\u202f]/g, ' ')
+    .replace(/[\u2011]/g, '-')
+    .replace(/\u2060/g, '');
+
+/** Тариф УК «₽/м² в месяц» и «раз в месяц» — не условия кредита (как lint-ads qa-gates) */
+export const adFree = (t: string) => t.replace(/₽\/м²\s+в\s+месяц|раз\s+в\s+месяц/gu, '');
+
+export interface LintOptions {
+  /** Статья журнала: «элитн…» можно (Г4 объясняет термин, как в lint-content qa-gates) */
+  guide?: boolean;
+  /** Латиница из данных до решения ядра (latinWords) */
+  pending?: readonly string[];
+}
+/** Нарушения правил в тексте: [правило, найденное] */
+export function violations(text: string, o: LintOptions = {}): string[] {
+  const t = norm(text);
+  const out: string[] = [];
+  const ban = BAN.exec(o.guide ? t.replace(/элитн\p{L}*/giu, '') : t)?.[0];
+  if (ban) out.push(`[ban] ${ban}`);
+  const ad = AD_RE.exec(adFree(t))?.[0];
+  if (ad) out.push(`[ad] ${ad}`);
+  for (const w of latinWords(t, o.pending)) out.push(`[latin] ${w}`);
+  if (t.includes('!')) out.push('[bang] !');
+  for (const w of t.match(/\p{Lu}{5,}/gu)?.filter((x) => !['ЕИСЖС', 'ЕГРЮЛ', 'СНИЛС'].includes(x)) ?? []) out.push(`[caps] ${w}`);
+  if (/Окоем/.test(t)) out.push('[yo] Окоем');
+  return out;
+}

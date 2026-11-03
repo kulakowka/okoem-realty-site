@@ -2,10 +2,14 @@
 // catalogText() для B19 T04/T05/T15/T16, все — faqItems() для B13 и /faq/, content — pageMeta() для T27/T28.
 // Неизвестная посадочная, ЖК без текста, вопрос вне faq.yaml — ошибка сборки (`[facet-text]`, D94).
 import { getCollection, getEntry } from 'astro:content';
+import { PUBLIC_DEMO_AUTHOR_URL, PUBLIC_YM_ID } from 'astro:env/client';
+import { SITE_DEMO } from '~/components/layout/chrome-data';
+import { iconHref } from '~/components/ui/icons';
 import { zhkView } from '~/lib/catalog/indexes';
 import type { ZhkId } from '~/types/contracts';
 import { companyTokens, type LandingRef } from './dict';
 import { buildArticle, publishedArticles, type Article } from './articles';
+import { buildLegalDoc, sortLegal, verifiedAt, type LegalCtx, type LegalDocView } from './legal';
 import { ukRows } from './company';
 import { renderMd, splitLead } from './render';
 import { expand } from '~/lib/legend';
@@ -23,7 +27,7 @@ import {
   type ZhkText,
 } from './texts';
 
-export type { Article, FaqItem, LandingRef, LandingText, ZhkText };
+export type { Article, FaqItem, LandingRef, LandingText, LegalCtx, LegalDocView, ZhkText };
 
 /** Файл текста ЖК — по слагу из данных: `zhk/{slug}.md` (D94 п. 3) */
 const slugOf = (id: ZhkId) => zhkView(id).slug;
@@ -121,4 +125,25 @@ export const newsArticles = () =>
 export const guideArticles = () =>
   (guidesAll ??= getCollection('guides').then((es) =>
     publishedArticles(es.map((e) => buildArticle('guide', { data: e.data, body: e.body ?? '' }, `guides/${e.id}.md`))),
+  ));
+
+let legalAll: Promise<LegalDocView[]> | undefined;
+/**
+ * Условия сборки юр. документов: демо, Метрика (PUBLIC_YM_ID), автор демо, дата полного verify (70 §70.12.6) — одни
+ * на сборку; иконка «↗» внешних ссылок — из спрайта core
+ */
+export function legalCtx(): LegalCtx {
+  const author = PUBLIC_DEMO_AUTHOR_URL?.startsWith('https://') ? PUBLIC_DEMO_AUTHOR_URL : undefined;
+  return {
+    demo: SITE_DEMO,
+    ym: Boolean(PUBLIC_YM_ID),
+    verified: verifiedAt(),
+    author,
+    extIcon: `<svg class="icon" aria-hidden="true"><use href="${iconHref('arrow-up-right')}"></use></svg>`,
+  };
+}
+/** Документы T28d по `order` (хаб, страницы, «Другие документы») — один рендер на сборку */
+export const legalDocs = () =>
+  (legalAll ??= getCollection('legal').then((es) =>
+    sortLegal(es.map((e) => buildLegalDoc({ id: e.id, data: e.data, body: e.body ?? '' }, legalCtx()))),
   ));

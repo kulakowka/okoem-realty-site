@@ -1,7 +1,7 @@
 // Кадры новостей и статей (30 §30.9.3–30.9.4, 90 §90.15.3, §90.15.7): пресеты мест зоны content и JPEG обложки для
 // Article.image. Значения — из таблиц модулей без изменений; IMG core (lib/images.ts) их пока не содержит.
 // TODO(core): перенести NEWS_TILE и articleCover() в IMG (просьба — .builds/inbox/core.md), тогда здесь — реэкспорт.
-import { SIZES_3, manifest, render, type ImgPreset } from '~/lib/images';
+import { SIZES_3, frameOf, manifest, render, type ImgPreset } from '~/lib/images';
 
 /**
  * Карточка ленты T21 и B16 (30 §30.9.3): < 37.5em — строка 96 × 72 (первая карточка ленты — `IMG.cover`), шире —
@@ -42,3 +42,9 @@ export async function coverJpegs(id: string): Promise<string[]> {
   const out = await Promise.all([render(id, articleCover(id)), one('4x3', 1440), one('1x1', 1200)]);
   return out.map((r) => r.img.src);
 }
+
+/**
+ * Метка ИИ кадра (70 §70.15.3, [ai-badge]): стройка (`kind: build` манифеста) — «ИИ-изображение, не реальная съёмка»
+ * (`photo`), прочие — «Визуализация · ИИ». По кадру, а не по рубрике: обложка стройки бывает и у новости продаж.
+ */
+export const aiLabelOf = (id: string): 'photo' | 'render' => (frameOf(id).kind === 'build' ? 'photo' : 'render');

@@ -1,0 +1,45 @@
+---
+// Список документов T28d (20 §20.20, D26): `hub` — указатель хаба (номер, название, о чём документ, редакция и
+// «Прошлых редакций нет»; строка целиком — ссылка); `compact` — «Другие документы» в конце документа.
+import Icon from '~/components/ui/Icon.astro';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import type { LegalDocView } from './legal';
+
+interface Props {
+  docs: LegalDocView[];
+  variant: 'hub' | 'compact';
+  /** id заголовка списка (aria-labelledby у ol) */
+  labelledby?: string;
+}
+const { docs, variant, labelledby } = Astro.props;
+---
+
+{variant === 'hub' ? (
+  <ol class="legal-docs" role="list" aria-labelledby={labelledby}>
+    {docs.map((d, i) => (
+      <li class="legal-docs__item">
+        <span class="legal-docs__num" aria-hidden="true">
+          {String(i + 1).padStart(2, '0')}
+        </span>
+        <h3 class="legal-docs__name">
+          <a class="legal-docs__link" href={url.legalDoc(d.doc)}>
+            {tp(d.title)}
+          </a>
+        </h3>
+        <p class="legal-docs__sum">{tp(d.summary)}</p>
+        <p class="legal-docs__rev">{tp(`${d.revision} · прошлых редакций нет`)}</p>
+        <Icon name="arrow-right" class="legal-docs__arrow" />
+      </li>
+    ))}
+  </ol>
+) : (
+  <ul class="legal-more" role="list" aria-labelledby={labelledby}>
+    {docs.map((d) => (
+      <li>
+        <a href={url.legalDoc(d.doc)}>{tp(d.title)}</a>
+        <span class="legal-more__rev">{tp(d.revision)}</span>
+      </li>
+    ))}
+  </ul>
+)}

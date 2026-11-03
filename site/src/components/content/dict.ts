@@ -62,6 +62,7 @@ export function companyTokens(): Dict {
     'company.office': t(main?.address ?? c.legal.address),
     'company.phone': t(c.phone),
     'company.email.sales': t(c.email.sales),
+    'company.email.privacy': t(c.email.privacy),
     'company.hours': t(`${hoursText(c.hours)} по Москве`),
     'company.bank.name': t(c.bank.name),
     'company.founded': year(c.founded),

@@ -11,6 +11,7 @@ import { faqEntries, guideEntries, newsEntries, pageEntries, zhkEntries } from '
 import { CATALOG_PAGE_ID, buildFaq, buildPageSections, buildZhkText, faqGroups, facetPageId, renderLanding } from './texts.ts';
 import { FAQ_GROUPS, ZHK_SECTIONS } from './schema.ts';
 import { renderMd, type Rendered } from './render.ts';
+import { AD_RE, adFree, norm, violations } from './rules.ts';
 import { companyTokens } from './dict.ts';
 import { tokenKeys } from './tokens.ts';
 import {
@@ -69,72 +70,13 @@ const uniqueness = (a: Set<string>, others: Set<string>[]) => {
   return a.size ? 1 - [...a].filter((x) => pool.has(x)).length / a.size : 1;
 };
 
-// ── Правила 70 §70.8–70.9 (подмножество по видимому тексту) ──
-const B = String.raw`(?<![\p{L}\d])`;
-const E = String.raw`(?![\p{L}\d])`;
-const BAN = new RegExp(
-  [
-    B +
-      String.raw`(?:лучш|уникальн|элитн|престижн|эксклюзивн|идеальн|роскошн|единственн|доходност|окупаем|гарантиру|гарантированн|сдадим|успей)`,
-    B + String.raw`сам(?:ый|ая|ое|ые|ого|ой|ому|ую|ым|ыми|ых)` + E,
-    String.raw`без переплат|без удорожани|в шаговой доступности|экологически чист|в подарок|вид навсегда`,
-    String.raw`(?<![\d,.])0\s?%|осталось\s+\d|цен\p{L}*\s+(?:раст|выраст)`,
-    String.raw`(?:перв\p{L}*|№\s?1|лидер\p{L}*)\s+(?:застройщик|девелопер)`,
-    B + String.raw`(?:лобби|шоурум|лаунж|коммьюнити|сторадж|ресепшен|смарт|вью|велнес|спа)` + E,
-  ].join('|'),
-  'iu',
-);
-const N = String.raw`\d+(?:[.,]\d+)?(?:\s?[–—-]\s?\d+(?:[.,]\d+)?)?`;
-const AD_RE = new RegExp(
-  [
-    String.raw`₽\s?\/\s?мес`,
-    String.raw`(?:тыс\.?|млн)\s?₽?\s?(?:\/|в)\s?мес`,
-    String.raw`(?<!раз\s)в\s+месяц`,
-    String.raw`ежемесячн\p{L}*\s+плат`,
-    String.raw`плат[её]ж\p{L}*\s+(?:от|—|–|-|:)?\s*\d`,
-    B + String.raw`(?:ипотек\p{L}*|под|от|ставк\p{L}*)\s*[—–:-]?\s*` + N + String.raw`\s?%`,
-    String.raw`%\s*годовых`,
-    String.raw`взнос\p{L}*\s*[—–:-]?\s*(?:от\s+)?\d`,
-    B + String.raw`ПВ(?![\p{L}\d])`,
-    String.raw`без\s+(?:первоначальн\p{L}*\s+)?взнос\p{L}*`,
-    B + String.raw`ПСК(?![\p{L}\d])\s*[—–:-]?\s*(?:от\s+)?\d`,
-    String.raw`(?:срок|сумм)\p{L}*\s+кредит\p{L}*\s*[—–:-]?\s*(?:до\s+|от\s+)?\d`,
-    String.raw`лимит\p{L}*(?:\s+семейн\p{L}*)?(?:\s+ипотек\p{L}*)?\s*[—–:-]?\s*(?:до\s+)?\d`,
-  ].join('|'),
-  'iu',
-);
-/**
- * Латиница вне разрешённого (70 §70.9 [latin]): домены — да, слова — нет. IP — из финального текста 70 §70.14.3
- * («получает IP-адрес»): в списке [latin] его нет — вопрос к core и qa-gates (docs/zones/content.md).
- */
-const latinWords = (text: string) =>
-  (
-    text
-      .replace(/\b[\w.-]+\.(?:ru|рф|example)\b/g, '')
-      .replace(/Google LLC/g, '')
-      .match(/[A-Za-z]{2,}/g) ?? []
-  ).filter((w) => !/^(?:MAX|IT|PDF|VK|Telegram|Firebase|Astro|WCAG|AA|IP|[IVX]{1,4})$/.test(w));
-const norm = (s: string) =>
-  s
-    .replace(/[\u00a0\u202f]/g, ' ')
-    .replace(/[\u2011]/g, '-')
-    .replace(/\u2060/g, '');
-
-/** Тариф УК «₽/м² в месяц» и «раз в месяц» — не условия кредита (как lint-ads qa-gates) */
-const adFree = (t: string) => t.replace(/₽\/м²\s+в\s+месяц|раз\s+в\s+месяц/gu, '');
 /**
  * `dates: false` — по готовому тексту, где даты легенды уже раскрыты из {{d}} (литералы ловит sourceDates);
  * `guide` — статья журнала: «элитн…» можно (Г4 объясняет термин, как в lint-content qa-gates)
  */
 function lint(where: string, text: string, o: { dates?: boolean; guide?: boolean } = {}) {
-  const t = norm(text);
-  expect(BAN.exec(o.guide ? t.replace(/элитн\p{L}*/giu, '') : t)?.[0], `${where}: запрет-лист`).toBeUndefined();
-  expect(AD_RE.exec(adFree(t))?.[0], `${where}: условия кредита вне [data-ad]`).toBeUndefined();
-  expect(latinWords(t), `${where}: латиница`).toEqual([]);
-  expect(t, `${where}: «!»`).not.toMatch(/!/);
-  expect(t.match(/\p{Lu}{5,}/gu)?.filter((w) => !['ЕИСЖС', 'ЕГРЮЛ', 'СНИЛС'].includes(w)) ?? [], `${where}: капс`).toEqual([]);
-  expect(t, `${where}: «Окоём» с «ё»`).not.toMatch(/Окоем/);
-  if (o.dates !== false) sourceDates(where, t);
+  expect(violations(text, { guide: o.guide }), `${where}: правила 70 §70.8–70.9`).toEqual([]);
+  if (o.dates !== false) sourceDates(where, norm(text));
 }
 const DATE_RE =
   /\d{1,2}\s(?:январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр)|\d{2}\.\d{2}\.20\d{2}|20\d{2}-Q\d/iu;

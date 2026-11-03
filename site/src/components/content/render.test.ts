@@ -33,6 +33,35 @@ describe('mdToHtml', () => {
     expect(() => md('| a | b |\n|---|---|\n| 1 | 2 |')).toThrow(/нет подписи/);
     expect(() => md('| a | b |\n|---|---|\n| 1 |\n: П')).toThrow(/не 2 ячеек/);
   });
+  it('`код` — без разбора разметки внутри; незакрытый — ошибка', () => {
+    expect(md('Ключи `_ym_*` и `fav.v1`')).toBe('<p>Ключи <code>_ym_*</code> и <code>fav.v1</code></p>');
+    expect(() => md('Ключ `fav.v1')).toThrow(/незакрытая/);
+  });
+  it('ссылка с атрибутами (внешняя): атрибуты после href, HTML после подписи', () => {
+    const ext = mdToHtml('[автор](@author)', {
+      source: 'тест',
+      link: () => ({
+        href: 'https://example.org/',
+        attrs: ' rel="noopener" target="_blank"',
+        after: '<span class="vh"> (новая вкладка)</span>',
+      }),
+    });
+    expect(ext).toBe(
+      '<p><a href="https://example.org/" rel="noopener" target="_blank">автор<span class="vh"> (новая вкладка)</span></a></p>',
+    );
+    expect(htmlText(ext)).toBe('автор');
+  });
+  it('таблица-карточка (stack): роли таблицы, подпись столбца в ячейке — только при > 2 столбцах', () => {
+    const o = { source: 'тест', link: (r: string) => r, stack: true };
+    const three = mdToHtml('| Ключ | Зачем | Срок |\n|---|---|---|\n| а | б | в |\n: Т', o);
+    expect(three).toContain('<table role="table" aria-labelledby="tablica-1"><thead role="rowgroup"><tr role="row">');
+    expect(three).toContain(
+      '<th scope="row" role="rowheader">а</th><td role="cell"><span class="prose__lbl" aria-hidden="true">Зачем</span> б</td>',
+    );
+    expect(three).toContain('class="prose__table prose__table--stack"');
+    const two = mdToHtml('| Сведения | Значение |\n|---|---|\n| а | б |\n: Т', o);
+    expect(two).toContain('<td role="cell">б</td>');
+  });
   it('htmlText — видимый текст без тегов и word joiner', () => {
     expect(htmlText('<p>6\u2060–\u20609 этажей</p><ul><li>а&amp;б</li></ul>')).toBe('6–9 этажей а&б');
   });

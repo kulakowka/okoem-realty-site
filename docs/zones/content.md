@@ -3,6 +3,21 @@
 > Тексты ЖК и посадочных, FAQ, юр. документы, новости, гайды, страницы компании (SPEC §7.2; модули 50 §50.13, 70, 20 §20.17–20.20).
 > Пути — от `site/`. Порт — 4408, `astro dev` — 4308. Владение — `scripts/zones.json` → `content.own`.
 
+## Готовность — этап 3 «Юридические страницы» (04.11.2026)
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 0 ошибок, 0 предупреждений (360 файлов) |
+| vitest зоны (`src/components/content`) | ✅ 95 тестов (+27): `legal.test.ts` 24 — коллекция legal = LEGAL, редакция и даты, мета (title{B} ≤ 60, description 107–147), версии `legalRef()`, ветки `:::if`/`:::else`/`:::end` и их ошибки, таблицы из данных, токены 70 с форматами, кавычки после типографа, тексты 70 §70.12.2–70.12.6 по пунктам во всех 4 ветках (демо × Метрика), ключи STORAGE в cookie-документе, ссылки, правила lint-content по видимому тексту, «Агент и застройщики», `verifiedAt()`; `render.test.ts` +3 (код, ссылка с атрибутами, таблица-карточка) |
+| vitest всего сайта (после merge main 03.11 23:17) | ⚠️ 1558 зелёных, 2 файла красные — core: `lib/seo.test.ts`, `lib/schema/index.test.ts` (тот же `meta('T22', {path})` без `entry`, что на этапе 2; исправлено в ветке core `641b6d5`, ждёт синхронизации в main); `legal-tokens.test.ts` data — ✅ с документами |
+| `zone-guard content` | ✅ чисто |
+| Сборка зоны | ✅ 24 страницы (+6): `/pravovaya-informaciya/` и 5 документов |
+| Скриншоты 360 и 1440 | ✅ хаб и 5 документов (врезка демо, оглавление, таблицы-карточки < 37.5em, «Агент и застройщики») |
+| html-validate · budget · lint-styles · lint · prettier | ✅ 0 на 24 HTML · HTML 17,6–21,6 КБ br, DOM 513–779 · 0 · известные core 6 · 0 |
+| Гейты qa-gates на сборке зоны (скрипты `.wt/qa-gates`, только чтение) | `lint-ads` — на `/pravovaya-informaciya/**` 0; `lint-content` — 2 ✗ `[latin] «CRM»` (роль `company.processors` data, вопрос ядру), «IP-адрес» гейт пропускает; `[ai-badge]` × 7 на /novosti/** — исправлено (обложки стройки — `photo`) |
+| Lighthouse 13.6 mobile × 1 | ✅ 100/100/100/100 у всех 6: T28, T28d `politika`, `soglasie-pd`, `soglasie-reklama`, `cookies`, `dostupnost` · LCP 927–1 052 мс · TBT 0 · CLS 0 · крит. 53,6–57,0 КБ · `[lcp-element]` ✅ `h1` (`.main`/`.rest`) |
+| Lighthouse desktop | ✅ T28, T28d, cookies — 100 × 4 · LCP 247–250 мс · `[lcp-element]` ✅ `h1` |
+
 ## Готовность — этап 2 «Новости, журнал, компания» (03.11.2026)
 
 | Проверка | Итог |
@@ -43,9 +58,13 @@ npx astro check && npx vitest run src/components/content
 cd .. && bash site/scripts/qa/zone.sh dev content           # витрина http://localhost:4308/dev/content/, /faq/
 bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts/qa/zone.sh build content
 bash site/scripts/qa/zone.sh serve content                   # h2 https://localhost:4408
-cd site && node scripts/qa/lh.mjs https://localhost:4408 dist-report/lh --form mobile T21 T22 T23 T23a T27:o-kompanii T27:o-proekte T27:vladelcam T27:faq
-node scripts/qa/shot.mjs https://localhost:4408 dist-report/shots --widths 360,1440 /novosti/ /zhurnal/ /o-kompanii/ /o-proekte/ /vladelcam/ /faq/
+cd site && node scripts/qa/lh.mjs https://localhost:4408 dist-report/lh --form mobile T21 T22 T23 T23a T27:o-kompanii T27:o-proekte T27:vladelcam T27:faq T28 T28d
+node scripts/qa/shot.mjs https://localhost:4408 dist-report/shots --widths 360,1440 /novosti/ /zhurnal/ /o-kompanii/ /o-proekte/ /vladelcam/ /faq/ /pravovaya-informaciya/ /pravovaya-informaciya/politika/
 node scripts/zone-guard.mjs content
+# гейты qa-gates по сборке зоны (их скрипты — только чтение)
+(cd ../../qa-gates/site && node scripts/lint-content.mjs --dist ../../../.builds/content --root ../../content/site --zone content)
+(cd ../../qa-gates/site && node scripts/lint-ads.mjs --dist ../../../.builds/content --root ../../content/site --zone content --mode open)
+bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts/qa/zone.sh accept content   # из .wt/content
 ```
 
 ## Что сделано
@@ -80,6 +99,20 @@ node scripts/zone-guard.mjs content
 
 **Страницы:** `/novosti/` (T21: H1 → чипы → 6 карточек → B14 `subscribe`), `/novosti/stranica-{n}/` (T21p, при > 12), `/novosti/{slug}/` (T22: крошки → hero → текст ≤ 66ch и «По теме» справа ≥ 64em → у акции Do + Dz в конце → «Ещё новости»), `/zhurnal/` (T23), `/zhurnal/{slug}/` (T23a: hero → оглавление → текст → расчёт Г1 → источники → «Подходящие квартиры» → B13 → «Подобрать квартиру» `/kvartiry/#podbor` · [Перезвоните мне]), `/o-kompanii/` (`.page--show`: факты `companyFacts()` → «Что для нас важно» → «Сданные дома» #sdannye → «Что строим сейчас» `ZhkCard compact` × 3 + vl-2 + Dz → устройство и СЗ → «Документы и гарантии» → «Кто строит» (роли без имён, D56) → «Реквизиты» #rekvizity → CTA), `/o-proekte/` (что вымышлено → зачем → даты легенды и рынка → данные посетителей → #messendzhery → автор демо при `PUBLIC_DEMO_AUTHOR_URL`), `/vladelcam/` (УК: тарифы из данных, < 37.5em — карточками с ролями таблицы; отчёт, приёмка, гарантия D55, ремонт → B13 q24, q25, q31–q33 → CTA). Все — `meta(t, {path, entry})`, `graph(t, ctx)`, `crumbs(path)` core; /faq/ переведён туда же (FAQPage — `graph('T27', {faq})`).
 
+### Этап 3 — правовая информация (T28, T28d)
+
+**Коллекция** `legal` (`content.config.ts`) — `src/content/legal/{politika,soglasie-pd,soglasie-reklama,cookies,dostupnost}.md`, схема `LegalEntry` (70 §70.12.1: `title` = H1 ≤ 60, `description` 107–147 без «Демо-проект.», `version: 1`, `updatedDate: 2026-11-01` — литерал, не легенда; YAML-дата и строка — обе), `review: legal`, `order`, `summary` — подзаголовок H1 и строка хаба). Хаб — `pages/pravovaya-informaciya.md` (мета 50 §50.8 и секции `agent`, `oferta`, `vopros`).
+
+**Тексты** по 70 §70.12 (08b §6 + правки): Политика (12 разделов, таблица целей · данных · оснований · сроков, обработчики и застройщики из данных, D87 о метках и Метрике дословно, права, отзыв до 30 дней, утечки 24/72 ч), согласие на ПДн (п. 1–9 с правками 1–7: цели агентов, подбора и источника заявки, «Рекламные рассылки в цели этого согласия не входят», без «формой на сайте», «Редакция согласия сохраняется вместе с заявкой»), согласие на рекламу (под заголовком — про чекбокс, каналы = подпись `consent_ad`), cookie («Коротко» без ID / с ID, необходимые и источник перехода — из `STORAGE`, `_ym_*` ООО «Яндекс», как отключить, изменения), доступность (финал 70 §70.12.6, «360 px» и «HTML-сводка» — по-русски: [latin]).
+
+**Конвейер** `components/content/legal.ts` — `renderLegal(src, ctx)`: ветки `:::if demo|ym` (`!` — отрицание) `:::else` `:::end` по строкам (абзац вокруг сохраняется — ветка может быть частью предложения) → таблицы из данных `:::table processors|developers|storage|attr` → значения сборки `{{verified}}` → Markdown (`md.ts`: разделы «## » с якорями, таблицы `stack`, `` `код` ``) → типограф → токены 70 и значения данных. Токены — грамматика data (`TOKEN_RE`, `tokenText()`, `legalTokens()`; `{asOf:date}`), неизвестный и опечатка — ошибка сборки. Значения подставляются **после** типографа местами `{raw.N}`, каждое через `tp()`: tpHtml ломает вложенные кавычки в конце элемента и сам токен (`{asOf: date}`) — просьба core. `LegalCtx = {demo: site.demo, ym: PUBLIC_YM_ID, verified: verifiedAt(), author: PUBLIC_DEMO_AUTHOR_URL, extIcon}` — `legalCtx()` в `content.ts`; `verifiedAt()` — дата только полного зелёного `dist-report/verify.json` по Москве. Ссылки — ключи `render.ts` + `@author` (↗ в новой вкладке; нет URL — «О проекте»), `@mail:privacy|sales`, `@tel` (теперь у всех текстов). `legal-ref.ts` — `legalRef(doc)` → `soglasie-pd@1` синхронно (eager glob) для Base и форм. `agentRows()`, `domRfUrl()` — хаб.
+
+**Страницы:** `/pravovaya-informaciya/` (T28: крошки → H1 «Правовая информация» с `.rest` — лид → «Раскрытие … — на наш.дом.рф ↗» → указатель 5 документов (номер, название, о чём, «Редакция 1 от 01.11.2026 · прошлых редакций нет»; строка — ссылка) → «Агент и застройщики» (строка футера D81, по ЖК — СЗ, ИНН и ОГРН нулями «(демо)», очереди с ДДУ/ДКП, декларация ↗ / разрешение на ввод, «Документы ЖК») → «Условия покупки» (не оферта, «Условия бронирования», «Реквизиты компании», «Вопросы и ответы», Dp short) → «Вопросы о персональных данных» + [Перезвоните мне] + [Настройки cookie] при `PUBLIC_YM_ID`), `/pravovaya-informaciya/{doc}/` (T28d: крошки → H1 + `.rest` → «Редакция…» → врезка демо 70 §70.12.1 короткими абзацами → оглавление при ≥ 4 разделах (мобайл — `<details>`, ≥ 64em — липкая колонка) → текст ≤ 68ch → «Прошлых редакций нет» + почта → «Другие документы»). Мета — `meta('T28'|'T28d', {path, entry})`, JSON-LD — `graph()` core, крошки — `crumbs(path)`.
+
+**Компоненты:** `LegalDemo` (врезка), `LegalToc`, `LegalDocList` (`hub` · `compact`). **CSS** — инлайн `critical/legal.css` (общий hero), `legal-doc.css`, `legal-hub.css`; таблицы-карточки < 37.5em — роли таблицы и `.prose__lbl` с `aria-hidden` (у таблиц из 2 столбцов подписей нет). Призыв хаба — `.about-cta` (site.css).
+
+**Прочее этапа:** `rules.ts` — правила 70 §70.8–70.9 для тестов вынесены из `content.test.ts` (список [latin] — как 70 §70.9); `NewsCard`, `ArticleHero` — метка ИИ по `kind` кадра (`aiLabelOf()`: стройка — «ИИ-изображение, не реальная съёмка», `[ai-badge]`); витрина `/dev/content/` — документы, слова, разделы, `legalRef()`; `company.email.privacy` в словаре страниц.
+
 ## API для зон
 
 | Кто | Что | Как |
@@ -88,6 +121,8 @@ node scripts/zone-guard.mjs content
 | complex (T01, T02, T03) | B13, B16, B18 | `<Faq refs={[…]} surface>`, `<NewsBlock surface zhk? eyebrow?>`, `<TrustBlock surface>` |
 | catalog (T04/T05/T15/T16) | B19, B13 | `landingText({t, zhk, facet})`, `catalogText()` → `{html, lead, body}`; `<Faq refs={[3, 12, 20, 23]}>` |
 | buy, convert, lot | B13 | `<Faq refs={[1, 14, 15, 17, 39]}>` (T17) и др. по 20 |
+| core (Base), convert (формы) | версии документов (D59) | `legalRef('soglasie-pd' \| 'soglasie-reklama' \| 'cookies')` → `soglasie-pd@1` — `components/content/legal-ref.ts` |
+| convert, buy | ссылки форм и брони | `url.legalDoc('soglasie-pd')` и т. д. — опубликованы (5 документов + хаб `url.legal()`) |
 
 ## Заглушки и TODO (в своих файлах)
 
@@ -97,6 +132,8 @@ node scripts/zone-guard.mjs content
 - `images.ts` — `TODO(core)`: `NEWS_TILE`, `articleCover()` — в `IMG` core.
 - `pages/{novosti,zhurnal}/[slug].astro` — `TODO(core)`: подписи крошек раскрывают `{{d}}` сами (подпись `Pub` статьи — сырой `title`).
 - Чужие заглушки на моих страницах: `LotCard` (catalog, «Подходящие квартиры»), `LeadForm` (convert, B14 и CTA) — заменятся слиянием зон.
+- `storage-registry.ts` — `TODO(convert)`: копия `STORAGE` из `lib/storage.ts` convert (та же сигнатура `{key, area, purpose, ttl, necessary}`); после слияния — реэкспорт `~/lib/storage`.
+- `Base.astro` (core) — `data-pd-ver`, `data-ad-ver`, `consentVersion` литералами `@1` (`TODO(content)` у core): значения = `legalRef()`, замена — просьба 1 в `inbox/core.md`.
 
 ## Просьбы (`.builds/inbox/`)
 
@@ -109,6 +146,8 @@ node scripts/zone-guard.mjs content
 - **data (этап 2):** закрыто слиянием data в main — legal-tokens зелёный, `ZhkView.classSpec`/`ukTariff`, `company.service` используются.
 - **qa (этап 2):** `templates.json` — `lcp: "img[data-lcp]"` у T21 и T23 (первая `NewsCard` 4:3 — элемент 1Э, D113); снять `pending` у T21, T22, T23, T23a, T27:o-kompanii, o-proekte, vladelcam.
 - **complex:** B16 — `NewsBlock.astro` готов. **buy:** Г1 ждёт `MortgageSection` в main. **convert:** `/o-proekte/#messendzhery` готов. **qa-gates:** «IP» в `LATIN_OK` после решения ядра.
+- **core (этап 3):** 1) Base — `legalRef()` для `data-pd-ver`, `data-ad-ver`, `consentVersion`; 2) **баг типографа**: счётчик меток safeTags не сбрасывается, с 10 000-й метки `digitGrouping` портит метку («tf21 021» в тексте; vitest с многократным рендером и долгий `astro dev` переходят порог) — сбрасывать `safeTags.counter` в `tp()`/`tpHtml()`; 3) tpHtml: вложенные кавычки в конце элемента (`<td>ООО «ГК „Окоём“»</td>` → «…““») — в content обход; 4) крючок «Настройки cookie» хаба — `.ftr__cookie`; 5) `[latin]` «CRM» (70 §70.12.2 против 70 §70.9).
+- **data (этап 3):** роль «CRM» в `company.processors` — по-русски после решения ядра. **convert:** документы и `legalRef()` готовы, `STORAGE` — копия до слияния. **qa:** снять `pending` у T28, T28d (и этапа 2). **qa-gates:** T28/T28d — 2 ✗ «CRM» (data), ключи хранилища — в `<code>`.
 
 ## Входящие
 
@@ -127,6 +166,8 @@ node scripts/zone-guard.mjs content
 - **(этап 2) ревью qa-gates r1 → Г1 без раскрытия:** исправлено — в `#raschet` Dm `.ad-head` под H2 и `.ad-body` в конце, заглушка — `TODO(buy)` (D125), `buy.css` на странице; `lint-ads [ad-dom]` — 0.
 - **(этап 2) ревью core r1 (perf) → доля content в `site.css`:** страничное вынесено в инлайн `critical/{article,guide,faq,company,about}.css`; в `site.css` content — ≈ 1,9 КБ br (было 3,5 после этапа 2 и 2,5 у ревью), `site.css` сборки зоны — 6,4 КБ br; инлайн страниц — 6,7–7,4 КБ br (≤ 9).
 - **(этап 2) оркестратор → прерванный запуск:** работа продолжена, не переписана; ветка пересобрана на main (см. решения, п. 9).
+- **(этап 3) convert → ссылки форм и реестр:** `/pravovaya-informaciya/{soglasie-pd,soglasie-reklama,politika}/` опубликованы; версии — `legalRef()` (frontmatter `version`); cookie-документ строит таблицы из `STORAGE` (до слияния — копия, `TODO(convert)`). Ответ — `inbox/convert.md`.
+- **(этап 3) data → legal-tokens ловит опечатки:** в `src/content/legal/*.md` и `pages/**` — только грамматика 70 (`{x}`, `{x:fmt}`) и формы content `{n|а,б,в}`; значения сборки — `{{verified}}` (двойные скобки, не похожи на токен), места таблиц `{raw.N}` — только во время рендера. Тест data с документами — ✅.
 
 ## Решения и отклонения
 
@@ -140,3 +181,8 @@ node scripts/zone-guard.mjs content
 8. **T23 без блока коммерческих ссылок:** 20 §20.17 для списка — только H1 и статьи; ≥ 2 ссылки — в каждой статье (`MoneyLinks` в колонке, тест).
 9. **Ветка `zone/content` пересобрана на `main`:** в ней был merge `7ce9095` «Sync zone/media into main», который main тогда откатил (reset) — `zone-guard` видел 264 файла media как наши, а слияние content протащило бы media в main. Ветка — `main` + свои коммиты (`cherry-pick` этапов 1–2, деревья своих файлов те же; старая вершина — `48f2fb2`), затем merge main с media (22:37). Обложка статьи — `articleCover()` «мастер или `~16x9`»: собирается и на фикстуре плейсхолдеров, и на манифесте media. Симлинк `site/src/assets/media` — снова стандартный (`$ROOT/site/src/assets/media`). Оговорка для каркаса: после влития media у worktree зон `git status` показывает 179 ` D` (файлы media за симлинком — git снимает skip-worktree у «присутствующих» путей), а `git merge` со stash спотыкается «beyond a symbolic link»; обход — снять симлинк на время merge.
 10. **«IP-адрес» на /o-проекте/** — по финальному тексту 70 §70.14.3; в списке `[latin]` его нет — вопрос ядру (тест зоны «IP» пропускает).
+11. **H1 документа — название + `.rest` (`summary`):** у длинного документа первый экран — текст; чтобы LCP-узел был `h1` (templates.json, D113), H1 крупный (`--fs-h2`) с подзаголовком, а врезка демо — абзацами 14/20. Видимый H1 целиком — `entry.h1` (JSON-LD `name`), title — «{название}{B}».
+12. **Ветки демо/прода и Метрики — в тексте документа, не в странице:** документы описывают фактическую обработку (D84, D87): без `PUBLIC_YM_ID` Метрики нет ни в целях, ни в обработчиках, ни в «Как отключить»; при `site.demo = false` уходят «В рабочем проекте…» и пометка реквизитов. Директивы внутри таблиц нельзя (prettier делает из них строки таблицы) — строки-варианты вынесены из таблиц.
+13. **Значения данных — после типографа** (см. конвейер): иначе имена юрлиц «ООО «СЗ „Окоём Затон“»» в конце ячейки ломаются и сбивают кавычки дальше по документу.
+14. **Хранилище и срок — одной колонкой** «Где и сколько хранится» («в браузере, 30 дней», «во вкладке, до её закрытия»): на 360 карточка ключа — 3 строки вместо 4.
+15. **Не в этапе:** «Условия бронирования» `/kak-kupit/bronirovanie/` и правила акций T20 — страницы buy (20 §20.16, 70 §70.13); хаб на них ссылается.

@@ -9,13 +9,13 @@ import { dateText } from '~/lib/format';
 import { tp } from '~/lib/typograf';
 import type { Article } from './articles';
 import { readingMinutes } from './articles';
-import { articleCover } from './images';
+import { aiLabelOf, articleCover } from './images';
 
 interface Props {
   article: Article;
 }
 const { article: a } = Astro.props;
-const photo = a.newsKind === 'construction';
+const photo = aiLabelOf(a.cover) === 'photo';
 const updated = a.updatedDate && a.updatedDate !== a.date ? a.updatedDate : undefined;
 const byline = a.kind === 'guide' ? 'Редакция «Окоёма»' : undefined;
 ---

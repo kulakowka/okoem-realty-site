@@ -1,0 +1,349 @@
+/* Хаб T28 — CSS страницы (инлайн; 20 §20.20, D81): указатель документов, «Агент и застройщики», условия покупки.
+   Hero — legal.css. */
+@layer components {
+  /* ── Хаб: заголовки разделов, указатель документов ── */
+  .legal-hub {
+    display: grid;
+    gap: var(--space-6);
+    padding-block-end: var(--section-y);
+  }
+  .legal-hub__head {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .legal-hub__title {
+    margin: 0;
+    font: 500 var(--fs-h1-ui) / var(--lh-h1-ui) var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+  .legal-hub__count {
+    margin: 0;
+    color: var(--color-text-muted);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .legal-docs {
+    margin: 0;
+    padding: 0;
+    border-block-end: 1px solid var(--color-border);
+    list-style: none;
+  }
+  .legal-docs__item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) 20px;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
+    padding-block: var(--space-5);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .legal-docs__num {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    color: var(--color-text-muted);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .legal-docs__name {
+    grid-column: 2;
+    margin: 0;
+    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  }
+  .legal-docs__link {
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  /* вся строка — цель ссылки; фокус рисуется по строке */
+  .legal-docs__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r-control);
+  }
+  .legal-docs__link:focus-visible {
+    outline: none;
+  }
+  .legal-docs__link:focus-visible::after {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  :is(.legal-docs__sum, .legal-docs__rev) {
+    grid-column: 2;
+    margin: 0;
+  }
+  .legal-docs__sum {
+    color: var(--color-text-2);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .legal-docs__rev {
+    color: var(--color-text-muted);
+    font: 400 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .legal-docs__arrow {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--color-text-muted);
+    transition:
+      translate var(--dur-2) var(--ease-out),
+      color var(--dur-2) var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .legal-docs__item:hover .legal-docs__num {
+      color: var(--color-primary);
+    }
+    .legal-docs__item:hover .legal-docs__arrow {
+      translate: 4px 0;
+      color: var(--color-primary);
+    }
+    .legal-docs__item:hover .legal-docs__link {
+      text-decoration: underline 1px;
+      text-underline-offset: 0.2em;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .legal-docs__arrow {
+      transition: none;
+    }
+  }
+  @media (width >= 64em) {
+    .legal-hub {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .legal-hub__head {
+      grid-column: 1 / span 3;
+      align-content: start;
+    }
+    .legal-docs {
+      grid-column: 4 / -1;
+    }
+    .legal-docs__item {
+      grid-template-columns: 3rem minmax(0, 4fr) minmax(0, 5fr) minmax(0, 2.5fr) 24px;
+      gap: var(--space-5);
+      padding-block: var(--space-6);
+    }
+    .legal-docs__num {
+      grid-row: auto;
+    }
+    .legal-docs__sum {
+      grid-column: 3;
+    }
+    .legal-docs__rev {
+      grid-column: 4;
+    }
+    .legal-docs__arrow {
+      grid-column: 5;
+      align-self: baseline;
+    }
+  }
+
+  /* ── «Агент и застройщики»: строка D81, по ЖК — СЗ, реквизиты (демо), очереди и документы ── */
+  .legal-agent__in {
+    display: grid;
+    gap: var(--space-8);
+  }
+  .legal-agent__head {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .legal-agent__line {
+    max-inline-size: 60ch;
+    margin: 0;
+    color: var(--color-text);
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+  }
+  .legal-agent__line a {
+    margin-inline-start: var(--space-1);
+    white-space: nowrap;
+  }
+  .legal-agent__text {
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .legal-agent__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    border-block-end: 1px solid var(--color-border-strong);
+    list-style: none;
+  }
+  .legal-agent__row {
+    display: grid;
+    gap: var(--space-3);
+    padding-block: var(--space-5);
+    border-block-start: 1px solid var(--color-border-strong);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .legal-agent__zhk {
+    margin: 0;
+    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  }
+  .legal-agent__zhk a {
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .legal-agent__dl {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .legal-agent__dl div {
+    display: grid;
+    gap: 2px;
+  }
+  .legal-agent__dl dt {
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+  }
+  .legal-agent__dl dd {
+    margin: 0;
+    color: var(--color-text);
+  }
+  .legal-agent__ids span {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .legal-agent__queues {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .legal-agent__queues li {
+    display: grid;
+    gap: 2px;
+  }
+  .legal-agent__num {
+    white-space: nowrap;
+  }
+  .legal-agent__q {
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+  }
+  .legal-agent__queues svg {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-start: 2px;
+    vertical-align: -1px;
+  }
+  .legal-agent__docs {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: start;
+    min-block-size: var(--control-tap);
+    color: var(--color-link);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .legal-agent__docs svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.legal-agent__zhk a, .legal-agent__docs):hover {
+      text-decoration: underline 1px;
+      text-underline-offset: 0.2em;
+    }
+  }
+  @media (width >= 37.5em) {
+    .legal-agent__row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: var(--space-7);
+    }
+    .legal-agent__zhk {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (width >= 64em) {
+    .legal-agent__in {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .legal-agent__head {
+      grid-column: 1 / span 4;
+      align-content: start;
+    }
+    .legal-agent__list {
+      grid-column: 6 / -1;
+    }
+    .legal-agent__row {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 5fr);
+      align-items: baseline;
+    }
+    .legal-agent__zhk {
+      grid-column: auto;
+    }
+    .legal-agent__docs {
+      grid-column: 2 / -1;
+      min-block-size: 0;
+    }
+  }
+
+  /* ── Условия покупки ── */
+  .legal-terms {
+    display: grid;
+    gap: var(--space-6);
+  }
+  .legal-terms__body {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
+  .legal-terms__links {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    max-inline-size: 36rem;
+    border-block-start: 1px solid var(--color-border);
+    list-style: none;
+  }
+  .legal-terms__links a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: 56px;
+    border-block-end: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .legal-terms__links svg {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--color-text-muted);
+    transition: translate var(--dur-2) var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .legal-terms__links a:hover {
+      color: var(--color-link);
+    }
+    .legal-terms__links a:hover svg {
+      translate: 4px 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .legal-terms__links svg {
+      transition: none;
+    }
+  }
+  @media (width >= 64em) {
+    .legal-terms {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .legal-terms > h2 {
+      grid-column: 1 / span 3;
+    }
+    .legal-terms__body {
+      grid-column: 4 / span 7;
+    }
+  }
+}
