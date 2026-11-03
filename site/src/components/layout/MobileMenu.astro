@@ -3,7 +3,8 @@
 // Номер текстом → [Подобрать квартиру] Secondary L → Проекты (ЖК со стадией строкой 14/20) → Квартиры → Покупка →
 // Стройка → Акции → Коммерческая → Паркинг и кладовые → О компании → Контакты (20 §20.2.4) → «Написать в MAX»,
 // «Написать во ВКонтакте», «Электронная почта» → «Новости в Telegram» (telegram 20) → sticky Primary L «Записаться на показ».
-// Каждая ссылка #menu есть в футере (link-graph). Без цен и счётчиков. В демо мессенджеры → /o-proekte/#messendzhery (D84).
+// Каждая ссылка #menu есть в футере (link-graph, nav.test.ts). Без цен и счётчиков. Фокус при открытии — на скрытый
+// заголовок (autofocus): кольцо не загорается на номере, Tab ведёт по порядку. В демо мессенджеры → /o-proekte/#messendzhery (D84).
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
 import Icon from '../ui/Icon.astro';
@@ -23,7 +24,7 @@ const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
 
 <dialog class="dlg dlg--full menu" id="menu" closedby="any" aria-labelledby="menu-title">
   <div class="menu__head">
-    <h2 class="vh" id="menu-title">
+    <h2 class="vh" id="menu-title" tabindex="-1" autofocus>
       Меню
     </h2>
     <a class="menu__phone num" href={telHref(company.phone)}>
