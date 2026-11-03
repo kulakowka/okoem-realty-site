@@ -15,9 +15,13 @@ const plan = (id: string) => readPlan(id) as PlanFile;
 const clone = (f: PlanFile): PlanFile => structuredClone(f);
 const level1 = (f: PlanFile) => f.levels[0] as PlanGeometry;
 
-describe('plans: состав фазы 0 (D75)', () => {
-  it('эталон L03 и 5 архетипов: студия L01, евро-2 угловая L04, евро-3 L05, терраса L23, таунхаус T01', () => {
-    expect(ids).toEqual(['L01', 'L03', 'L04', 'L05', 'L23', 'T01']);
+describe('plans: состав (D75, D110)', () => {
+  it('фаза 0 (L03 + 5 архетипов) и эталоны lot первыми в фазе 1 (D111): L13, L27, L31, T02', () => {
+    expect(ids).toEqual(expect.arrayContaining(['L01', 'L03', 'L04', 'L05', 'L23', 'T01', 'L13', 'L27', 'L31', 'T02']));
+    expect(ids.every((id) => id in LAYOUTS)).toBe(true);
+  });
+  it('у каждой точной геометрии, кроме эталона L03, есть оверрайд (воспроизводимость scaffold --check)', () => {
+    expect(ids.filter((id) => id !== 'L03' && !overrideIds().includes(id))).toEqual([]);
   });
 });
 
@@ -43,8 +47,8 @@ describe.each(ids)('%s', (id) => {
 });
 
 describe('фикстуры цен: Σ комнат + Σ наружного·k = areaNominal ± 0,01 (D75)', () => {
-  it.each(['L03', 'L05'])('%s', (id) => {
-    expect(Math.abs(planAreas(plan(id)).sum - (LAYOUTS[id]?.areaNominal ?? 0))).toBeLessThanOrEqual(0.01);
+  it.each(['L03', 'L05', 'L13', 'L24', 'L30', 'L31', 'L37', 'L39', 'T04'].filter((id) => ids.includes(id)))('%s', (id) => {
+    expect(Math.abs(planAreas(plan(id)).sum - (LAYOUTS[id]?.areaNominal ?? 0))).toBeLessThanOrEqual(0.01 + 1e-9);
   });
 });
 

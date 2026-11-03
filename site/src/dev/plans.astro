@@ -1,7 +1,7 @@
 ---
-// Витрина зоны plans (только astro dev, /dev/plans/): готовые планировки инлайн в боксах 328 × 224 (--plan-k 1) и
+// Витрина зоны plans (только astro dev, /dev/plans/): точные планировки инлайн в боксах 328 × 224 (--plan-k 1) и
 // 755 × 566 (0,45), переключатели «Мебель» и «Размеры», зеркальная, уровни ТХ, роза, экспликация с номерами,
-// миниатюры и PNG файлами, черновики scaffold остальных планировок (фаза 1).
+// миниатюры и PNG файлами, черновики scaffold остальных планировок (фаза 1, D110).
 import '~/styles/plans/critical/plan.css';
 import '~/styles/plans/index.css';
 import '~/styles/plans/dev.css';
@@ -44,7 +44,10 @@ const drafts = Object.keys(LAYOUTS)
   />
   <section slot="hero" class="section container">
     <h1>
-      <span class="main">Витрина plans</span> <span class="rest">L03 и 5 архетипов — геометрия, SVG на сборке, PNG</span>
+      <span class="main">Витрина plans</span>{' '}
+      <span class="rest">
+        {ready.length} точных геометрий из {Object.keys(LAYOUTS).length} — SVG на сборке, PNG
+      </span>
     </h1>
   </section>
   <section class="section container plan-dev">
@@ -139,7 +142,7 @@ const drafts = Object.keys(LAYOUTS)
     ))}
   </section>
   <section class="section container">
-    <h2>Черновики scaffold (фаза 1)</h2>
+    <h2>Черновики scaffold: {drafts.length} (фаза 1)</h2>
     <div class="plan-dev__drafts">
       {drafts.map((d) => (
         <figure>
