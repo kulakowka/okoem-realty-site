@@ -59,13 +59,13 @@ npx vitest run scripts/media
 
 ## Заглушки
 
-Нет: `TODO(` в коде зоны — 0. Запись `V1` появится с `encode-video.mjs` (этап 2) после решения по тарифу.
+Нет: меток TODO в файлах зоны — 0. Запись `V1` появится с `encode-video.mjs` (этап 2) после решения по тарифу.
 
 ## Просьбы другим зонам (отправлены в `.builds/inbox/<зона>.md`)
 
 | Кому | Что |
 |---|---|
-| core | 1) prebuild: `ph-stub` → `node scripts/media/placeholders.mjs && node scripts/media/import-media.mjs --crops` (порядок важен: кропы плейсхолдеров режутся из них); удалить `scripts/ph-stub.mjs` и `src/lib/media.fixture.json`, снять `TODO(media)` в `lib/images.ts`. 2) `MediaFrame`: `focus: [number, number]`, `caption: string \| null`, `horizonY: number \| null`, все 13 полей обязательны. 3) `<Img>`: «< 160 px — `size="s"`» сравнивает `sources[].width` — это ширина кадра (≥ 1000), поэтому полная метка 154–165 px рисуется и на 96-px `coverRow`, и на `zhkMenu` и вылезает за кадр (видно на `/dev/media/`: `scrollWidth` 437 при 360). 4) `astro.config.mjs` `ZONES` — добавить `media` (витрина `/dev/media/`). 5) Мелочь: JPEG-фолбэк `<img src>` — 1440w даже у `zhkMenu` [320, 640] (≈ 200 КБ, качают только браузеры без AVIF) |
+| core | 1) prebuild: `ph-stub` → `node scripts/media/placeholders.mjs && node scripts/media/import-media.mjs --crops` (порядок важен: кропы плейсхолдеров режутся из них); удалить `scripts/ph-stub.mjs` и `src/lib/media.fixture.json`, снять метку TODO зоны media в `lib/images.ts`. 2) `MediaFrame`: `focus: [number, number]`, `caption: string \| null`, `horizonY: number \| null`, все 13 полей обязательны. 3) `<Img>`: «< 160 px — `size="s"`» сравнивает `sources[].width` — это ширина кадра (≥ 1000), поэтому полная метка 154–165 px рисуется и на 96-px `coverRow`, и на `zhkMenu` и вылезает за кадр (видно на `/dev/media/`: `scrollWidth` 437 при 360). 4) `astro.config.mjs` `ZONES` — добавить `media` (витрина `/dev/media/`). 5) Мелочь: JPEG-фолбэк `<img src>` — 1440w даже у `zhkMenu` [320, 640] (≈ 200 КБ, качают только браузеры без AVIF) |
 | complex | `focusY()` (`components/zhk/media.ts`) разбирает `"68% 55%"` — с манифестом молча даст 50 у всех кадров: принимать `[x, y]` (доли); кадров без записи нет — фолбэки 90 §90.15.6 по списку п. 7; `V1` нет (hero без видео, `videoOf()` это уже умеет); «3:2-форма» ленты T13 — `~3x2` есть у всех кадров галереи |
 | qa | `zone.exclude` не вешать на `.wt/media` (там мастера, не симлинк); `budget.mjs` `[img]` — правила 90 §90.15.3 уже в `scripts/media/lib.ts` (`BUDGET`, `budgetPlan`), замеры — `import-media.mjs --budget --json`; гейт §6.8 — `import-media.mjs --check` (сейчас красный только `V1`) |
 
