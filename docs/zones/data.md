@@ -59,7 +59,7 @@ core — `make-pdf.mjs` в `prebuild`, `scripts/docs` в `test:data`, `tp()` р�
 - **catalog — «0 ч солнца в марте»:** `viewLine()` при `sunHoursMarch < 1` — «Меньше 1 ч солнца в марте»: та же ветка D66 и та же иконка `sun` (`ViewLineKind` не меняется — `horizon.ts` core и `card.ts` catalog не ломаются). Строка стороны («Окна во двор») — четвёртая ветка D66, решение ядра; нужна — пишите core.
 - **catalog — `lotSlots()` через `lotPath()`:** жду `lotPath()` в `routes.ts` (просьба catalog → core); как появится — одна строка в `status.ts`.
 - **content — `ZhkView.classSpec` и `ukTariff`:** поля есть (`classSpec` = `Project.classSpec` 01 §5.4, `ukTariff: [от, до]` ₽/м² в месяц). **`company.service.warrantyVisitDays: 3`** — в `company.ts` и схеме `Company`; токен `{company.service.warrantyVisitDays}` разрешается `legalTokens()`. **`legal-tokens.test.ts`** не обходит `src/content/pages/kvartiry/**` (словарь посадочной — `landingTokens()` content).
-- **buy — `familyLimitPrice()`:** сделано в этапе 1 — `mortgagePrograms()` читает `src/data/mortgage-programs.json`, без файла — `MORTGAGE_REF`; `TODO(buy)` снят.
+- **buy — `familyLimitPrice()`:** сделано в этапе 1 — `mortgagePrograms()` читает `src/data/mortgage-programs.json`, без файла — `MORTGAGE_REF`; метка заглушки buy снята.
 
 ## Фаза 1 · этап 1 — проекции, фиды, спайк d (03.11.2026)
 
