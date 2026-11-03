@@ -15,7 +15,7 @@ const queues = plan.queues.join(' '); // [legal-zhk]: Dz контейнера п
 const free = `${plan.freeCount} свободно`; // текст §7.3 Г: «{freeCount} свободно»
 ---
 
-<article class:list={['plan-card', `plan-card--${variant}`, `plan-card--${plan.state}`]}>
+<article class:list={['plan-card', `plan-card--${variant}`, `is-${plan.state}`]}>
   <div class="plan-card__fig">
     <img src={plan.svg} width={w} height={h} alt="" loading="lazy" decoding="async" />
   </div>

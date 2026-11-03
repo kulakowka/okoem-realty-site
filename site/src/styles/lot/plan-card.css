@@ -44,7 +44,7 @@
     font-weight: 600;
   }
   .plan-card__free,
-  .plan-card--soldout .plan-card__note {
+  .plan-card.is-soldout .plan-card__note {
     color: var(--stone-700);
   }
 
