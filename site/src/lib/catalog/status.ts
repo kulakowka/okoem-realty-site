@@ -14,7 +14,57 @@ import type {
   Stage,
   ViewId,
   ViewPassport,
+  ZhkId,
 } from '../../types/catalog.ts';
+
+// ── Словари (порядок = биты клиентского JSON, 10 §10.2, §10.14) — без zod: types/catalog.ts реэкспортирует, клиент
+//    (выдача catalog, движки) импортирует отсюда ([client-deps]) ──
+
+export const PROJECT_IDS = ['sg', 'sl', 'tz', 'oy', 'vl'] as const satisfies readonly ZhkId[];
+export const VIEW_IDS = ['water', 'valley', 'forest', 'ravine', 'park', 'meadow', 'yard', 'street'] as const;
+export const NATURE_IDS = ['water', 'valley', 'forest', 'ravine', 'park', 'meadow'] as const;
+export const FEATURES = [
+  'terrace',
+  'garden',
+  'twoLevel',
+  'penthouse',
+  'fireplace',
+  'masterBedroom',
+  'walkInCloset',
+  'laundry',
+  'twoBaths',
+  'guestWc',
+  'study',
+  'cornerGlazing',
+  'windowsTwoSides',
+  'highCeiling',
+  'kitchenSeparate',
+  'privateEntrance',
+  'storageIncluded',
+] as const;
+export const FINISH_IDS = ['none', 'prefinish', 'final', 'design'] as const;
+export const SIDES = ['T', 'R', 'B', 'L'] as const;
+export const BANDS = ['low', 'mid', 'high', 'roof'] as const;
+export const RUMBS = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'] as const;
+export const K_LAYOUTS = [
+  'std',
+  'corner',
+  'through',
+  'garden',
+  'terrace',
+  'ph',
+  'ph2',
+  'villa',
+  'roof',
+  'roofCorner',
+  'th',
+  'thEnd',
+] as const;
+export const LOT_STATUSES = ['free', 'reserved', 'sold', 'closed'] as const;
+export const SALE_STATES = ['concept', 'presale', 'sale', 'built'] as const satisfies readonly SaleState[];
+export const BUILD_STATES = ['unfinished', 'constructed', 'commissioned'] as const;
+export const FORMATS = ['flat', 'penthouse', 'roofHouse', 'cityVilla', 'townhouse'] as const;
+export const STAGES = ['pit', 'frame', 'roof', 'facade', 'engineering', 'finishing', 'landscaping'] as const;
 
 // ── Статусы очередей и публикация (10 §10.11) ──
 
@@ -201,11 +251,15 @@ export function viewLineKind(v: ViewLineInput): ViewLineKind {
   return isNature(v.side) ? v.side : 'sun';
 }
 
-/** Строка HorizonMeter line, карточек и мета: «Вид на 3 км» · «Окна на лес» · «9,4 ч солнца в марте» */
+/**
+ * Строка HorizonMeter line, карточек и мета: «Вид на 3 км» · «Окна на лес» · «9,4 ч солнца в марте»; меньше часа —
+ * «Меньше 1 ч солнца в марте» (та же ветка D66, без «0 ч» у нижних этажей двора и улицы)
+ */
 export function viewLine(v: ViewLineInput): string {
   const k = viewLineKind(v);
   if (k === 'km') return `Вид на ${km(v.horizonKm)}`;
-  if (k === 'sun') return `${formatNumber(v.sunHoursMarch)}${NBSP}ч солнца в марте`;
+  if (k === 'sun')
+    return v.sunHoursMarch < 1 ? `Меньше 1${NBSP}ч солнца в марте` : `${formatNumber(v.sunHoursMarch)}${NBSP}ч солнца в марте`;
   return `Окна на ${ON[k]}`;
 }
 

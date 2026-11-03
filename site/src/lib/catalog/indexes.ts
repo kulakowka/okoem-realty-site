@@ -446,6 +446,8 @@ export function zhkView(zhk: ProjectId, cat: Catalog = getCatalog()): ZhkView {
     },
     seo: p.seo,
     developerName: phaseOf(need(phases[0], `очередей ${zhk}`).id, cat).developerName,
+    classSpec: p.classSpec,
+    ukTariff: [p.ukTariff[0], p.ukTariff[1]],
   };
 }
 

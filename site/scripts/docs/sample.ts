@@ -79,6 +79,8 @@ const range = (xs: readonly number[], f: (x: number) => string = n) => {
   return lo === hi ? f(lo) : `${f(lo)}${NDASH}${f(hi)}`;
 };
 const q1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Строчная первая буква у второго и дальше пунктов списка («Набережная 900 м и пирс на 24 лодки»); имена не трогаем */
+const lc1 = (s: string) => (/^[А-ЯЁ][а-яё]/u.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 const no = (num: string, iso: string) => `№ ${num} от ${dateShort(iso)}`;
 const P = (text: string): Block => ({ t: 'p', text });
 const note = (text: string): Block => ({ t: 'note', text });
@@ -286,7 +288,7 @@ function sections(s: Src): SamplePage[] {
           h: 'Раздел 5. Благоустройство и сроки',
           blocks: [
             rows([
-              { k: 'Благоустройство', v: q1(andList(p?.usp ?? []).toLowerCase()) },
+              { k: 'Особенности участка', v: andList((p?.usp ?? []).map((x, i) => (i ? lc1(x) : x))) },
               { k: 'Срок ввода по проектной декларации', v: perQueue(qs, (q) => quarterLong(q.readyQuarter)) },
               { k: 'Передача ключей по ДДУ', v: perQueue(qs, (q) => q.keysByDdu && quarterLong(q.keysByDdu)) },
               { k: 'Права на земельный участок', v: q1(landText) },
