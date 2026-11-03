@@ -2,18 +2,14 @@
 // Шаблон выборщика CatalogPage (20 §20.8): T04, T05 (ЖК, пресет типа), T15, T16 (все ЖК, пресет подборки).
 // Base `.page--ui`, бар `catalog` (малый остаток — без шторки, Primary «Записаться»: профиль `zhk`, TODO(core) ниже);
 // hero — HeroUi, первым <link> слота по умолчанию — catalog.css (D76), затем выдача и блоки. CSS импортирует
-// страница: критический critical/listing.css и catalog.css?url ([css-import]). Мета — meta(t, ctx)
-// и graph(t, ctx) core (D120): нормативные тексты 50 §50.8 придут из lib/seo.ts без правок страницы.
+// страница: критический critical/listing.css и catalog.css?url ([css-import]). Мета — meta(t, {path}), крошки —
+// crumbs(path), JSON-LD — graph(t, {path}) из Head (core, D120). Конец акций чипов — dates.end (D83).
 import Base from '~/layouts/Base.astro';
 import Head from '../seo/Head.astro';
 import Quiz from '../quiz/Quiz.astro';
-import { meta, h1Text } from '~/lib/seo';
-import { graph } from '~/lib/schema';
-import { url } from '~/lib/routes';
-import type { Crumb } from '~/types/contracts';
+import { crumbs, h1Text, meta } from '~/lib/seo';
 import type { CatalogModel } from './page';
-import { crumbLabel } from './page';
-import { facetLabel } from '~/lib/published';
+import { PROMOS_END } from './page';
 import CatalogHero from './CatalogHero.astro';
 import LotFilter from './LotFilter.astro';
 import SmallList from './SmallList.astro';
@@ -26,35 +22,17 @@ interface Props {
 }
 const { m, css } = Astro.props;
 const z = m.zhk;
-const label = m.facet ? facetLabel(m.facet) : m.t === 'T15' ? 'Квартиры в новостройках Подмосковья' : 'Квартиры';
-const ctx = { label, ...(z ? { zhk: { name: z.name, developerName: z.developerName } } : {}) };
-const pm = meta(m.t, ctx);
-const crumbs: Crumb[] = [
-  { label: 'Главная', href: url.home() },
-  ...(z
-    ? [
-        { label: 'Жилые комплексы', href: url.zhkList() },
-        { label: `ЖК «${z.name}»`, href: url.zhk(z) },
-        { label: 'Квартиры', href: m.facet ? url.catalog(z) : undefined },
-      ]
-    : [{ label: 'Квартиры', href: m.facet ? url.kvartiry() : undefined }]),
-  ...(m.facet ? [{ label: crumbLabel(m.facet) }] : []),
-];
+// T05t — свой шаблон мета (50 §50.8), модель — T05 с пресетом kind; тексты и числа — по пути (pageCtx core)
+const tm = z && m.facet === 'taunhausy' ? 'T05t' : m.t;
+const pm = meta(tm, { path: m.path });
 const quiz = m.t === 'T15' || m.t === 'T16';
 // TODO(core): MobileBar профиля catalog на малом остатке — Primary «Записаться» (20 §20.8.5); до правки — профиль zhk
 const barProfile = m.small ? 'zhk' : 'catalog';
 ---
 
-<Base page="ui" barProfile={barProfile} leadContext={z ? { zhk: z.id } : undefined}>
-  <Head
-    slot="head"
-    title={pm.title}
-    description={pm.description}
-    descOptional={pm.descOptional}
-    h1={h1Text(pm.h1)}
-    jsonld={graph(m.t, { ...ctx, path: m.path })}
-  />
-  <CatalogHero slot="hero" m={m} h1={pm.h1} crumbs={crumbs} />
+<Base page="ui" barProfile={barProfile} leadContext={z ? { zhk: z.id } : undefined} dates={{ end: PROMOS_END }}>
+  <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
+  <CatalogHero slot="hero" m={m} h1={pm.h1} crumbs={crumbs(m.path)} />
   <link rel="stylesheet" href={css} />
   {m.small ? <SmallList groups={m.small} /> : <LotFilter m={m} />}
   <CatalogBlocks m={m} />

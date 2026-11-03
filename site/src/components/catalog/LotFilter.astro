@@ -26,10 +26,13 @@ const quiz = m.t === 'T15' || m.t === 'T16';
 // 9-я ячейка — квиз (T15, T16 при > 8): карточек 23, ячеек 24 — сетки 2, 3, 4 без сирот (30 §30.9.1)
 const withQuiz = quiz && m.found > 8;
 const first = withQuiz ? m.first.slice(0, PAGE - 1) : m.first;
+// «Найдено 3 таунхауса» на T05t и /taunhausy/ (пресет kind) — как движок
+const forms =
+  m.preset.kind === 'townhouse' ? (['таунхаус', 'таунхауса', 'таунхаусов'] as const) : (['квартира', 'квартиры', 'квартир'] as const);
 const flats = (n: number) => {
   const a = n % 10;
   const b = n % 100;
-  return `${n} ${a === 1 && b !== 11 ? 'квартира' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'квартиры' : 'квартир'}`;
+  return `${n} ${forms[a === 1 && b !== 11 ? 0 : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 1 : 2]}`;
 };
 const o = m.options;
 type Btn = { value: string; label: string; wide?: boolean };
@@ -103,7 +106,8 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
         <button class="btn btn--tertiary flt-reset" type="button">
           Сбросить
         </button>
-        <button class="btn btn--primary btn--l flt-show" type="button" commandfor="filters" command="close">
+        {/* submit формы (Enter в поле — тот же «Показать»); пока форма не вставлена — команда close шторки */}
+        <button class="btn btn--primary btn--l flt-show" type="submit" form={FORM} commandfor="filters" command="close">
           Показать <span class="flt-show__n">{flats(m.found)}</span>
         </button>
         <p class="vh flt-live" role="status"></p>

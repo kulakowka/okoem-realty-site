@@ -1,0 +1,34 @@
+---
+// T29 Избранное /izbrannoe/ (§4.1 n, 20 §20.21): Text hero — крошки → H1 → «Квартиры {n} · Сравнение {m}» → Dz всех
+// очередей выдачи + Dp; список fav.v1 рисует <fav-list> после загрузки JSON (LCP — h1 или Dz, D113). ?ids= — подборка
+// по ссылке. Бар `catalog`: на T29 Primary — «Записаться»; запись на показ — диалог `viewing` с context.favorites.
+import '~/styles/catalog/critical/listing.css';
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import TextHero from '~/components/catalog/TextHero.astro';
+import FavTabs from '~/components/catalog/FavTabs.astro';
+import FavList from '~/components/catalog/FavList.astro';
+import { ITEMS, cardConfig, viewOf } from '~/components/catalog/page';
+import { cardOf } from '~/components/catalog/card';
+import { crumbs, h1Text, meta } from '~/lib/seo';
+
+const path = Astro.url.pathname;
+const pm = meta('T29', { path });
+const first = ITEMS.find((it) => !it.reserved) ?? ITEMS[0];
+if (!first) throw new Error('[T29] каталог пуст');
+---
+
+<Base page="ui" barProfile="catalog" leadForms={['viewing']}>
+  <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
+  <TextHero slot="hero" crumbs={crumbs(path)} h1={pm.h1}>
+    <FavTabs current="izbrannoe" />
+    <Fragment slot="legal">
+      <Disclaimer kind="zhk" />
+      <Disclaimer kind="price" />
+    </Fragment>
+  </TextHero>
+  <link rel="stylesheet" href={catalogCss} />
+  <FavList mode="fav" json={JSON.stringify(cardConfig())} proto={cardOf(viewOf(first.id))} />
+</Base>

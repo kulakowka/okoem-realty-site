@@ -1,0 +1,47 @@
+---
+// B14 страниц catalog (20 §20.3, 80 §80.1): `section#zayavka` — карточка офиса (адрес, часы, → /kontakty/#marshrut) +
+// inline-форма страницы. T04, T05 — офис ЖК, `dark`; T15, T16, T25, T26 — центральный офис, `tint`. Заголовок — форма
+// по 70 §70.14.6 (viewing «Запись на показ», commercial «Коммерческое помещение», parking «Машино-места и кладовые»).
+// TODO(convert): LeadFinal (80 §80.2.1) — когда придёт, блок станет его обёрткой.
+import type { FormId, LeadContext, Place } from '~/types/contracts';
+import type { ProjectId } from '~/types/catalog';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { company } from '../layout/chrome-data';
+import LeadForm from '../forms/LeadForm.astro';
+
+interface Props {
+  form: Extract<FormId, 'viewing' | 'commercial' | 'parking'>;
+  title: string;
+  place: Place;
+  /** Офис ЖК (T04, T05) — иначе центральный */
+  zhk?: ProjectId;
+  context?: LeadContext;
+  /** Фон: dark — только /zhk/** (20 §20.0) */
+  surface: 'dark' | 'tint';
+  class?: string;
+}
+const { form, title, place, zhk, context, surface, class: cls } = Astro.props;
+const office =
+  company.salesOffices.find((o) => (zhk ? o.projectIds.length === 1 && o.projectIds[0] === zhk : o.id === 'office-main')) ??
+  company.salesOffices[0];
+const route = ifPublished(url.company('kontakty'));
+---
+
+<section class:list={['cat-sec', 'section', 'cat-visit', `surface--${surface}`, cls]} id="zayavka" aria-labelledby="zayavka-h">
+  <div class="container cat-visit__in">
+    <div class="cat-visit__office">
+      <h2 class="cat-sec__h" id="zayavka-h">
+        {tp(title)}
+      </h2>
+      <p class="cat-visit__name">{tp(office?.name)}</p>
+      <p>{tp(office?.address)}</p>
+      <p>{tp(`Ежедневно ${company.hours.from}–${company.hours.to}`)}</p>
+      {route && <a href={`${route}#marshrut`}>Как добраться</a>}
+    </div>
+    <div class="cat-visit__form">
+      <LeadForm form={form} place={place} mode="inline" heading={false} context={context} />
+    </div>
+  </div>
+</section>

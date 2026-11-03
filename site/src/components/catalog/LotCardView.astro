@@ -3,8 +3,10 @@
 // и пишет слоты textContent). tile — плитка ≥ 37.5em; в выдаче < 37.5em та же плитка встаёт строкой (container query),
 // поэтому в ней оба заголовка (`title`, `titleShort`). Растяжка — ссылка заголовка; ♡ ⇄ и «Рассчитать платёж» — над ней.
 // DOM: row ≤ 20, tile ≤ 24, compact ≤ 16 (+ бейджи). Бейджей ≤ 2 (row, compact — 1); Dz — у контейнера выдачи.
+// Цена и ₽/м² — [data-price][data-queue] (D105); чип акции — ссылка на правила с data-end (70 §70.6.3).
 import Icon from '../ui/Icon.astro';
 import type { CardData, CardVariant } from './card';
+import { actName } from './cards';
 import type { HLevel } from '~/types/contracts';
 
 interface Props {
@@ -25,6 +27,7 @@ const place = variant === 'compact' ? 'placeRow' : showZhk ? (variant === 'tile'
 const lot = blank ? undefined : card.id;
 // плитка выдачи со всеми ЖК встаёт строкой < 33.5em: там место — «ЖК · эт.» (placeRow), в плитке — с корпусом
 const twoPlaces = variant === 'tile' && showZhk;
+const th = s.href.includes('/taunhaus/');
 ---
 
 <article class:list={['lot-card', `lot-card--${variant}`, !blank && `zhk--${card.zhk}`]} data-lot={lot}>
@@ -40,12 +43,18 @@ const twoPlaces = variant === 'tile' && showZhk;
   />
   {badges.length > 0 && (
     <p class="lot-card__badges">
-      {badges.map((b) => (
-        <span class:list={['badge', b.kind !== 'neutral' && `badge--${b.kind}`]}>
-          {(b.kind === 'warn' || blank) && <Icon name="lock" />}
-          {b.text}
-        </span>
-      ))}
+      {badges.map((b) =>
+        b.kind === 'promo' && s.promoHref ? (
+          <a class="badge badge--promo lot-card__promo" href={s.promoHref} data-end={s.promoEnd}>
+            {b.text}
+          </a>
+        ) : (
+          <span class:list={['badge', b.kind !== 'neutral' && `badge--${b.kind}`]}>
+            {(b.kind === 'warn' || blank) && <Icon name="lock" />}
+            {b.text}
+          </span>
+        ),
+      )}
     </p>
   )}
   <H class="lot-card__h">
@@ -66,7 +75,7 @@ const twoPlaces = variant === 'tile' && showZhk;
     {s.price}
   </p>
   {variant === 'tile' && (
-    <p class="lot-card__ppm num" data-slot="ppm">
+    <p class="lot-card__ppm num" data-price data-queue={card.queue || undefined} data-slot="ppm">
       {s.ppm}
     </p>
   )}
@@ -81,7 +90,7 @@ const twoPlaces = variant === 'tile' && showZhk;
   {variant !== 'compact' && (
     <p class="hm hm--line num lot-card__view" data-slot="view">
       <Icon name={card.viewIcon} />
-      {s.view}
+      {!blank && s.view}
     </p>
   )}
   {variant !== 'compact' && (
@@ -94,11 +103,25 @@ const twoPlaces = variant === 'tile' && showZhk;
       Рассчитать платёж
     </a>
   )}
-  <button class="lot-card__act lot-card__fav" type="button" data-act="fav" data-lot={lot} aria-pressed="false" aria-label="В избранное">
+  <button
+    class="lot-card__act lot-card__fav"
+    type="button"
+    data-act="fav"
+    data-lot={lot}
+    aria-pressed="false"
+    aria-label={actName('fav', card.id, th)}
+  >
     <Icon name="heart" />
   </button>
   {variant === 'tile' && (
-    <button class="lot-card__act lot-card__cmp" type="button" data-act="cmp" data-lot={lot} aria-pressed="false" aria-label="Сравнить">
+    <button
+      class="lot-card__act lot-card__cmp"
+      type="button"
+      data-act="cmp"
+      data-lot={lot}
+      aria-pressed="false"
+      aria-label={actName('cmp', card.id, th)}
+    >
       <Icon name="git-compare-arrows" />
     </button>
   )}

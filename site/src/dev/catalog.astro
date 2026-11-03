@@ -1,12 +1,17 @@
 ---
 // Витрина зоны catalog (только `astro dev`, /dev/catalog/; 30 §30.20 п. 4): LotCard × row · tile · compact ×
-// (квартира, евро, ТХ, зеркальная, акция, бронь) и фильтр шахматки ChessFilter (mode="chess") над тестовой таблицей.
+// (квартира, евро, ТХ, зеркальная, акция, бронь), фильтр шахматки ChessFilter (mode="chess") над тестовой таблицей и
+// T05t «Таунхаусы ЖК» по правилу (≥ 3 ТХ в продаже; в MVP 0 страниц) — hero и малый остаток модели выборщика.
 import '~/styles/catalog/critical/listing.css';
 import catalogCss from '~/styles/catalog/catalog.css?url';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import LotCard from '~/components/catalog/LotCard.astro';
 import ChessFilter from '~/components/catalog/ChessFilter.astro';
+import CatalogHero from '~/components/catalog/CatalogHero.astro';
+import SmallList from '~/components/catalog/SmallList.astro';
+import { catalogPage } from '~/components/catalog/page';
+import { meta } from '~/lib/seo';
 import { lotsOf, lotView } from '~/lib/catalog/indexes';
 import type { LotView } from '~/types/catalog';
 
@@ -25,6 +30,8 @@ const cases = [
   pick('Бронь', (v) => v.status === 'reserved'),
 ];
 const chess = views.filter((v) => v.zhk.id === 'tz' && v.building.n === 4).slice(0, 24);
+const t05t = catalogPage('T05', { zhk: 'sg', facet: 'taunhausy' });
+const t05tH1 = meta('T05t', { label: 'Таунхаусы', zhk: { name: 'Сосновая гряда' } }).h1;
 ---
 
 <Base page="ui" barProfile="default">
@@ -62,5 +69,10 @@ const chess = views.filter((v) => v.zhk.id === 'tz' && v.building.n === 4).slice
         </tr>
       </tbody>
     </table>
+  </section>
+  <section class="section">
+    <h2 class="container">T05t {t05t.path} (правило, MVP — 0 страниц)</h2>
+    <CatalogHero m={t05t} h1={t05tH1} crumbs={[{ label: 'Главная', href: '/' }, { label: 'Таунхаусы' }]} />
+    {t05t.small && <SmallList groups={t05t.small} />}
   </section>
 </Base>

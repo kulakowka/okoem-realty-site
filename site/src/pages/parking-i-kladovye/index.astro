@@ -1,0 +1,41 @@
+---
+// T26 Паркинг и кладовые /parking-i-kladovye/ (§4.1, 20 §20.18, D25): Text hero с Dz всех ЖК (LCP — h1 или Dz, D113)
+// → карточки ЖК (агрегаты очередей,
+// цены с НДС, чип oy-parking-30, Dz) + Dp → B14 `parking`. Конец акций паркинга — в Base dates.end: чип с data-end
+// скрывает предохранитель дат после конца (D83, 70 §70.6.4).
+import '~/styles/catalog/critical/listing.css';
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import TextHero from '~/components/catalog/TextHero.astro';
+import ParkingList from '~/components/catalog/ParkingList.astro';
+import FinalBlock from '~/components/catalog/FinalBlock.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import { activeOffers } from '~/lib/catalog/indexes';
+import { crumbs, h1Text, meta } from '~/lib/seo';
+
+const path = Astro.url.pathname;
+const pm = meta('T26', { path });
+const ends = activeOffers()
+  .filter((o) => o.appliesTo.kinds.includes('parking'))
+  .map((o) => o.end);
+---
+
+<Base page="ui" barProfile="default" dates={{ end: ends }}>
+  <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
+  <TextHero
+    slot="hero"
+    crumbs={crumbs(path)}
+    h1={pm.h1}
+    lede="Машино-места в подземных паркингах и кладовые в жилых комплексах «Окоёма». Цены указаны с НДС."
+  >
+    <Fragment slot="legal">
+      <Disclaimer kind="zhk" />
+      <Disclaimer kind="price" variant="short" />
+    </Fragment>
+  </TextHero>
+  <link rel="stylesheet" href={catalogCss} />
+  <ParkingList />
+  {/* TODO(content): B13 — <Faq refs={[34]} /> (20 §20.18), alt */}
+  <FinalBlock form="parking" title="Машино-места и кладовые" place="parking" surface="tint" />
+</Base>

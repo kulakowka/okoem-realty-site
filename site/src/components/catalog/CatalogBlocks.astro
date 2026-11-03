@@ -11,10 +11,10 @@ import { areaRange, fromMln, quarterText } from '~/lib/format';
 import { facetLabel, ifPublished, pubOf } from '~/lib/published';
 import { TIP, url, type Tip } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
-import { ZHK, company, zhkById } from '../layout/chrome-data';
+import { ZHK, zhkById } from '../layout/chrome-data';
 import Disclaimer from '../ui/Disclaimer.astro';
 import Icon from '../ui/Icon.astro';
-import LeadForm from '../forms/LeadForm.astro';
+import FinalBlock from './FinalBlock.astro';
 import PlanCard from '../lot/PlanCard.astro';
 import ZhkCard from '../zhk/ZhkCard.astro';
 import type { PlanView, ProjectId } from '~/types/catalog';
@@ -97,12 +97,6 @@ const shown: [string, boolean][] = [
 const bg: Record<string, string | undefined> = {};
 let k = 0;
 for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' : undefined;
-
-// 10 · B14 — офис ЖК (T04, T05) или центральный
-const office =
-  company.salesOffices.find((o) => (z ? o.projectIds.length === 1 && o.projectIds[0] === z.id : o.id === 'office-main')) ??
-  company.salesOffices[0];
-const dark = !!z;
 ---
 
 {m.landings.length > 0 && (
@@ -273,19 +267,11 @@ const dark = !!z;
   </div>
 </section>
 
-<section class:list={['cat-sec', 'section', 'cat-visit', dark ? 'surface--dark' : 'surface--tint']} id="zayavka" aria-labelledby="zapis">
-  <div class="container cat-visit__in">
-    <div class="cat-visit__office">
-      <h2 class="cat-sec__h" id="zapis">
-        Запись на показ
-      </h2>
-      <p class="cat-visit__name">{tp(office?.name)}</p>
-      <p>{tp(office?.address)}</p>
-      <p>{tp(`Ежедневно ${company.hours.from}–${company.hours.to}`)}</p>
-      {ifPublished(url.company('kontakty')) && <a href={`${url.company('kontakty')}#marshrut`}>Как добраться</a>}
-    </div>
-    <div class="cat-visit__form">
-      <LeadForm form="viewing" place="catalog" mode="inline" heading={false} context={z ? { zhk: z.id } : undefined} />
-    </div>
-  </div>
-</section>
+<FinalBlock
+  form="viewing"
+  title="Запись на показ"
+  place="catalog"
+  zhk={z?.id}
+  context={z ? { zhk: z.id } : undefined}
+  surface={z ? 'dark' : 'tint'}
+/>

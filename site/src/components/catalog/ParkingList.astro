@@ -1,0 +1,130 @@
+---
+// Блок T26 «Машино-места и кладовые» (20 §20.18, 30 §30.9.3, D25): карточка на ЖК — агрегаты очередей parking()/
+// storage() data: «{free} из {count} в продаже, {priceFrom}–{priceTo} ₽ с НДС» · «Кладовые: {free}, от {priceFrom} ₽
+// с НДС» · чип акции oy-parking-30 (ссылка на правила, data-end, 70 §70.6.3) · [Получить список] → #zayavka · Dz ЖК.
+// presale (ВЛ = vl-1, D82) — только «Со старта продаж: {count} машино-мест и {n} кладовых», без цен и заявки.
+import { activeOffers, parking, storage } from '~/lib/catalog/indexes';
+import { promoChip } from '~/lib/catalog/status';
+import { area, formatNumber, quarterText, rub } from '~/lib/format';
+import { pluralForm } from '~/lib/plural';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { ZHK, queuesOf } from '../layout/chrome-data';
+import Disclaimer from '../ui/Disclaimer.astro';
+import Icon from '../ui/Icon.astro';
+import { hasIcon } from '../ui/icons';
+
+const PLACES = ['машино-место', 'машино-места', 'машино-мест'] as const;
+const ROOMS = ['кладовая', 'кладовые', 'кладовых'] as const;
+const offers = activeOffers().filter((o) => o.appliesTo.kinds.includes('parking'));
+const cards = ZHK.map((z) => {
+  const p = parking(z.id);
+  const s = storage(z.id);
+  const offer = offers.find((o) => o.appliesTo.projectIds.includes(z.id));
+  return {
+    z,
+    p,
+    s,
+    presale: z.saleState === 'presale',
+    queues: queuesOf(z.id)
+      .map((q) => q.id)
+      .join(' '),
+    when: z.saleState === 'built' ? 'Дом сдан' : z.readyQuarter ? `Сдача — ${quarterText(z.readyQuarter)}` : '',
+    offer: offer && { href: ifPublished(url.offer(offer.id)), chip: promoChip(offer.chip, offer), end: offer.end },
+  };
+}).filter((c) => c.p.count > 0 || c.s.count > 0);
+const range = (a?: number, b?: number) => (a === undefined ? '' : b === undefined || a === b ? rub(a) : `${formatNumber(a)}–${rub(b)}`);
+const ctx = (name: string, id: string) => JSON.stringify({ zhk: id, label: `Машино-места и кладовые: ЖК «${name}»` });
+---
+
+<section class="cat-sec section park" aria-labelledby="mesta">
+  <div class="container">
+    <h2 class="cat-sec__h" id="mesta">
+      Машино-места и кладовые
+    </h2>
+    <ul class="park__list" role="list">
+      {cards.map((c) => (
+        <li class:list={['park__zk', `zhk--${c.z.id}`]}>
+          <article aria-labelledby={`mesta-${c.z.id}`}>
+            <h3 class="park__h" id={`mesta-${c.z.id}`}>
+              <a href={url.zhk(c.z)}>{tp(`ЖК «${c.z.name}»`)}</a>
+            </h3>
+            {c.when && <p class="park__when">{tp(c.when)}</p>}
+            {c.presale ? (
+              <p class="park__soon num">
+                {tp('Со старта продаж:')}{' '}
+                <span data-count data-queue={c.queues}>
+                  {c.p.count}
+                </span>{' '}
+                {pluralForm(c.p.count, PLACES)} и {c.s.count} {pluralForm(c.s.count, ROOMS)}
+              </p>
+            ) : (
+              <dl class="park__dl">
+                {c.p.count > 0 && (
+                  <div class="park__i">
+                    <dt>
+                      {hasIcon('square-parking') && <Icon name="square-parking" />}
+                      Машино-места
+                    </dt>
+                    <dd class="park__n num">
+                      <span class="park__big" data-count data-queue={c.queues}>
+                        {c.p.free}
+                      </span>{' '}
+                      из {c.p.count} в продаже
+                    </dd>
+                    {c.p.free > 0 && c.p.priceFrom !== undefined && (
+                      <dd class="park__p num" data-price data-queue={c.queues}>
+                        {range(c.p.priceFrom, c.p.priceTo)} с&nbsp;НДС
+                      </dd>
+                    )}
+                  </div>
+                )}
+                {c.s.count > 0 && (
+                  <div class="park__i">
+                    <dt>
+                      {hasIcon('storage') && <Icon name="storage" />}
+                      Кладовые
+                    </dt>
+                    <dd class="park__n num">
+                      <span class="park__big" data-count data-queue={c.queues}>
+                        {c.s.free}
+                      </span>{' '}
+                      в продаже
+                      {c.s.areaFrom !== undefined && ` · ${area(c.s.areaFrom).replace(/\s?м²$/u, '')}–${area(c.s.areaTo ?? c.s.areaFrom)}`}
+                    </dd>
+                    {c.s.free > 0 && c.s.priceFrom !== undefined && (
+                      <dd class="park__p num" data-price data-queue={c.queues}>
+                        от {rub(c.s.priceFrom)} с&nbsp;НДС
+                      </dd>
+                    )}
+                  </div>
+                )}
+              </dl>
+            )}
+            {c.offer?.href && (
+              <a class="chip park__offer" href={c.offer.href} data-end={c.offer.end}>
+                {tp(c.offer.chip)}
+              </a>
+            )}
+            {!c.presale && (
+              <a
+                class="btn btn--secondary btn--s park__cta"
+                href="#zayavka"
+                data-place="parking"
+                data-ctx={ctx(c.z.name, c.z.id)}
+                aria-label={tp(`Получить список мест и кладовых в ЖК «${c.z.name}»`)}
+              >
+                Получить список
+              </a>
+            )}
+            <Disclaimer kind="zhk" zhk={c.z.id} />
+          </article>
+        </li>
+      ))}
+    </ul>
+    <div class="cat-sec__legal">
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </div>
+</section>

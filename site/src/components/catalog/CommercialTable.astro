@@ -1,0 +1,136 @@
+---
+// Блок T25 «Помещения в продаже» (20 §20.18, 30 §30.9.3, D24): сводка по ЖК («{n} помещений · {м²} · от X с НДС»)
+// → таблица по ЖК (tbody на ЖК, внутри — по цене): № и назначение (sticky < 37.5em) · цена с НДС (вторая,
+// 30 §30.7.5) · м² · ₽/м² · потолок · вход · мокрая точка · кВт · статус · [Обсудить] → #zayavka {unit} → Dz ЖК + Dp.
+// Цена — [data-price][data-queue], счётчик — [data-count][data-queue]: Dz тех же очередей — в этой же section.
+import { premisesOf } from '~/lib/catalog/indexes';
+import { area, formatNumber, fromMln } from '~/lib/format';
+import { plural, pluralForm } from '~/lib/plural';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { ZHK_ORDER } from '../layout/chrome-data';
+import Disclaimer from '../ui/Disclaimer.astro';
+import type { PremisesView } from '~/types/catalog';
+
+const all = premisesOf();
+const groups = ZHK_ORDER.flatMap((id) => {
+  const rows = all.filter((p) => p.zhk.id === id).sort((a, b) => a.price - b.price);
+  return rows[0] ? [{ id, zhk: rows[0].zhk, rows }] : [];
+});
+const PREMISES = ['помещение', 'помещения', 'помещений'] as const;
+const queues = (rows: PremisesView[]) => [...new Set(rows.map((r) => r.queue.id))].sort().join(' ');
+const range = (xs: number[]) => {
+  const lo = Math.min(...xs);
+  const hi = Math.max(...xs);
+  return lo === hi ? area(lo) : `${formatNumber(Math.round(lo * 10) / 10)}–${area(hi)}`;
+};
+const purposes = (p: PremisesView) => p.purposes.join(', ');
+/** Потолок столбцом — один знак: «4,0» рядом с «4,2» */
+const dec1 = (n: number) => n.toFixed(1).replace('.', ',');
+const unit = (p: PremisesView) => `№ ${p.number}, корпус ${p.building.n}`;
+const ctx = (p: PremisesView) => JSON.stringify({ unit: p.id, zhk: p.zhk.id });
+const total = groups.reduce((n, g) => n + g.rows.length, 0);
+---
+
+<section class="cat-sec section comm" aria-labelledby="pomeshcheniya">
+  <div class="container">
+    <h2 class="cat-sec__h" id="pomeshcheniya">
+      Помещения в продаже
+    </h2>
+    <ul class="comm__sum" role="list">
+      {groups.map((g) => (
+        <li class:list={['comm__zk', `zhk--${g.id}`]}>
+          <h3 class="comm__zk-h">
+            <a href={url.zhk(g.zhk)}>{tp(`ЖК «${g.zhk.name}»`)}</a>
+          </h3>
+          <p class="comm__zk-n num">
+            <span data-count data-queue={queues(g.rows)}>
+              {g.rows.length}
+            </span>{' '}
+            {pluralForm(g.rows.length, PREMISES)} · {range(g.rows.map((r) => r.area))}
+          </p>
+          <p class="comm__zk-p num" data-price data-queue={queues(g.rows)}>
+            {fromMln(Math.min(...g.rows.map((r) => r.price)))} с НДС
+          </p>
+        </li>
+      ))}
+    </ul>
+
+    {/* прокрутка < 37.5em — фокусируемый контейнер (как сравнение ЖК T16); не section: Dz цен — в этом блоке */}
+    <div class="cat-table comm__table" tabindex="0">
+      <table>
+        <caption class="vh">{tp(`Коммерческие помещения в продаже: ${plural(total, PREMISES)}`)}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Помещение</th>
+            <th scope="col" class="cat-table__n">
+              Цена с&nbsp;НДС, ₽
+            </th>
+            <th scope="col" class="cat-table__n">
+              Площадь, м²
+            </th>
+            <th scope="col" class="cat-table__n">
+              ₽/м²
+            </th>
+            <th scope="col" class="cat-table__n">
+              Потолок, м
+            </th>
+            <th scope="col">Вход</th>
+            <th scope="col">Мокрая точка</th>
+            <th scope="col" class="cat-table__n">
+              Мощность, кВт
+            </th>
+            <th scope="col">Статус</th>
+            <th scope="col">
+              <span class="vh">Действие</span>
+            </th>
+          </tr>
+        </thead>
+        {groups.map((g) => (
+          <tbody>
+            <tr class="comm__g">
+              <th scope="rowgroup" colspan="10">
+                <span>{tp(`ЖК «${g.zhk.name}»`)}</span>
+              </th>
+            </tr>
+            {g.rows.map((p) => (
+              <tr>
+                <th scope="row">
+                  <span class="comm__u">{tp(unit(p))}</span>
+                  <span class="comm__use">{tp(purposes(p))}</span>
+                </th>
+                <td class="cat-table__n comm__price" data-price data-queue={p.queue.id}>
+                  {formatNumber(p.price)}
+                </td>
+                <td class="cat-table__n">{formatNumber(p.area)}</td>
+                <td class="cat-table__n">{formatNumber(p.ppm)}</td>
+                <td class="cat-table__n">{dec1(p.ceiling)}</td>
+                <td>{p.entrance === 'street' ? 'С улицы' : 'С улицы и со двора'}</td>
+                <td>{p.wetPoint ? 'Есть' : 'Нет'}</td>
+                <td class="cat-table__n">{p.powerKw}</td>
+                <td>{p.status === 'reserved' ? 'Забронировано' : 'Свободно'}</td>
+                <td>
+                  <a
+                    class="btn btn--secondary btn--s"
+                    href="#zayavka"
+                    data-place="kommerciya"
+                    data-ctx={ctx(p)}
+                    aria-label={tp(`Обсудить помещение ${unit(p)}, ЖК «${p.zhk.name}»`)}
+                  >
+                    Обсудить
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </div>
+    <div class="cat-sec__legal">
+      {groups.map((g) => (
+        <Disclaimer kind="zhk" zhk={g.id} />
+      ))}
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </div>
+</section>

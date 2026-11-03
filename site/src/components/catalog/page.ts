@@ -8,14 +8,17 @@ import { compile, ordered, select, state, test, type FilterState, type Sort } fr
 import { presetOf } from '~/lib/catalog/url-state';
 import { decode, type Item } from '~/lib/catalog/view';
 import { FINISH_IDS, type ClientCatalog, type LotView, type ProjectId, type ZhkView } from '~/types/catalog';
-import { facetLabel, published } from '~/lib/published';
+import { facetLabel, pageCtx, published } from '~/lib/published';
 import { url, type Tip } from '~/lib/routes';
 import { zhkById } from '../layout/chrome-data';
 import { viewIcons } from './card';
+import type { CardCfg } from './cards';
 
 export const CATALOG = raw as unknown as ClientCatalog;
-const ITEMS = decode(CATALOG);
+export const ITEMS = decode(CATALOG);
 export const PROMOS = CATALOG.dict.pm.map((p) => p[0]);
+/** Конец активных акций чипов карточек — Base dates.end (предохранитель дат D83, 70 §70.6.4) */
+export const PROMOS_END = [...new Set(CATALOG.dict.pm.map((p) => p[2]))];
 /** Круг T15 и порядок ЖК в фильтре «Проект» (D91 п. 4) */
 export const ZHK_ROUND: readonly ProjectId[] = ['tz', 'oy', 'sg', 'sl'];
 /** Карточек за раз: SSR и «Показать ещё 24» */
@@ -115,6 +118,16 @@ function smallGroups(items: readonly Item[]): SmallGroup[] {
   return groups;
 }
 
+/** Конфиг карточек клиента (cards.ts) по области: корпус → очередь, базовая отделка ЖК, иконки строки вида */
+export function cardConfig(scope: readonly Item[] = ITEMS): CardCfg {
+  const buildings = [...new Set(scope.map((it) => it.b))];
+  return {
+    q: Object.fromEntries(buildings.map((b) => [CATALOG.dict.b[b]?.[0], viewOf((scope.find((x) => x.b === b) as Item).id).queue.id])),
+    fb: Object.fromEntries([...new Set(scope.map((it) => it.zhk))].map((z) => [z, FINISH_IDS.indexOf(zhkById(z)?.finish ?? 'none')])),
+    vi: viewIcons(),
+  };
+}
+
 /** Модель страницы; zhk — T04/T05, facet — T05/T16 */
 export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } = {}): CatalogModel {
   const zhk = o.zhk ? zhkById(o.zhk) : undefined;
@@ -126,7 +139,9 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
   const found = select(scope, s, PROMOS);
   const saleTh = s.kind === 'townhouse' ? found : select(scope, { ...s, kind: 'townhouse' }, PROMOS);
   const flats = s.kind === 'flat' ? found : [];
-  const path = zhk ? (o.facet ? url.tip(zhk, o.facet as Tip) : url.catalog(zhk)) : o.facet ? url.facet(o.facet) : url.kvartiry();
+  // T05t /zhk/{zhk}/taunhausy/ — свой маршрут, не TIP (§4.1)
+  const zpath = (z: ZhkView) => (o.facet === 'taunhausy' ? url.townhouses(z) : o.facet ? url.tip(z, o.facet as Tip) : url.catalog(z));
+  const path = zhk ? zpath(zhk) : o.facet ? url.facet(o.facet) : url.kvartiry();
   const round = t === 'T15' ? ZHK_ROUND : null;
   const first = ordered(found, round, PAGE / ZHK_ROUND.length)
     .slice(0, PAGE)
@@ -137,7 +152,6 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
   const smallItems = small ? scope.filter((it) => test(it, all, o.facet ? undefined : 'kind')) : [];
   const landings = zhk ? landingLinks('T05', zhk.id) : landingLinks('T16');
   const parent = zhk ? url.catalog(zhk) : url.kvartiry();
-  const buildings = [...new Set(scope.map((it) => it.b))];
   const config = {
     t,
     z: zhk?.id ?? null,
@@ -145,10 +159,8 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
     s: sort,
     pa: parent,
     l: o.facet ? landings.map(({ path: p, facet }) => ({ path: p, facet })) : [],
-    q: Object.fromEntries(buildings.map((b) => [CATALOG.dict.b[b]?.[0], viewOf((scope.find((x) => x.b === b) as Item).id).queue.id])),
-    fb: Object.fromEntries([...new Set(scope.map((it) => it.zhk))].map((z) => [z, FINISH_IDS.indexOf(zhkById(z)?.finish ?? 'none')])),
+    ...cardConfig(scope),
     rr: round,
-    vi: viewIcons(),
     zk: !zhk,
   };
   return {
@@ -171,6 +183,17 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
     promos: activeOffers().map((x) => ({ id: x.id, title: x.title })),
     config: JSON.stringify(config),
   };
+}
+
+/**
+ * Факты HeroUi «{n} в продаже · от X» (20 §20.8.1) — сводка выдачи страницы pageCtx(path) core: те же count, min и
+ * таунхаусы, что description и AggregateOffer («одна правда», [price-sync], [count-sync]).
+ */
+export function heroFacts(m: Pick<CatalogModel, 'path'>): { flats: number; townhouses: number; count: number; min: number | null } {
+  const c = pageCtx(m.path);
+  const count = c.stats?.count ?? 0;
+  const townhouses = c.townhouses ?? 0;
+  return { flats: count - townhouses, townhouses, count, min: c.stats?.min ?? null };
 }
 
 /** Крошка посадочной: подпись без слова «квартиры» (50 §50.12) */

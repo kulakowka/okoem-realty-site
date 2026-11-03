@@ -3,7 +3,8 @@
 // Значения — из данных области (пустые не выводим), счётчик «Студия · 14» — фасет без своей группы, ноль —
 // aria-disabled (фокусируется). В группе — ИЛИ, между — И. Легенда группы — цель фокуса кнопки полосы (D91 п. 2).
 // Чип — метка + vh-чекбокс + счётчик (галочка — CSS): 3 узла вместо 5 у core <Chip> — бюджет DOM 1 400 (§6.1).
-// Группа флажков — имя `{ключ}[]` (одно имя на группу, html-validate form-dup-name); submit — скрытый (Enter в поле).
+// Группа флажков — имя `{ключ}[]` (одно имя на группу, html-validate form-dup-name); submit — «Показать» низа шторки
+// (`form=`, Enter в поле).
 import type { CatalogModel } from './page';
 import { FEATURE_LABELS, FINISH_LABELS, TOP_FEATURES, VIEW_LABELS } from './labels';
 import { formatNumber, mln } from '~/lib/format';
@@ -259,7 +260,4 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
       </label>
     </fieldset>
   )}
-  <button class="vh" type="submit" tabindex="-1">
-    Показать квартиры
-  </button>
 </form>

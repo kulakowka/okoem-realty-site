@@ -1,0 +1,57 @@
+// Модель выборщика: «одна правда» HeroUi и мета core ([price-sync], [count-sync]); T05t и /taunhausy/ (§4.1: правило
+// T05t — ≥ 3 ТХ в продаже; в MVP 0 страниц, D94): пресет kind=townhouse, малый остаток «Сосновой гряды» — одна группа
+// таунхаусов, счётчики — только ТХ.
+import { describe, expect, it } from 'vitest';
+import landings from '../../../seo/landings.json';
+import { catalogPage, heroFacts } from './page';
+import { pageCtx, published } from '~/lib/published';
+import { url } from '~/lib/routes';
+import type { ProjectId } from '~/types/catalog';
+
+describe('T05t · /taunhausy/', () => {
+  it('правило: ≥ 3 ТХ в продаже, иначе страницы нет (landings.json)', () => {
+    const rows: { t: string; count: number; fail?: string[] }[] = [...landings.pages, ...landings.near].filter((r) => r.t === 'T05t');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect((r.fail ?? []).includes('count')).toBe(r.count < 3);
+  });
+  it('ЖК с ТХ — малый остаток из одной группы таунхаусов', () => {
+    const m = catalogPage('T05', { zhk: 'sg', facet: 'taunhausy' });
+    expect(m.preset).toEqual({ kind: 'townhouse' });
+    expect(m.path).toBe(url.townhouses({ slug: 'sosnovaya-gryada' }));
+    expect(m.small?.map((g) => g.id)).toEqual(['taunhausy']);
+    expect(m.small?.[0]?.lots.every((l) => l.kind === 'townhouse')).toBe(true);
+    expect(m.inSale.flats).toBe(0);
+    expect(m.inSale.townhouses).toBeGreaterThan(0);
+  });
+  it('все ЖК — выдача только ТХ, конфиг движка с пресетом', () => {
+    const m = catalogPage('T16', { facet: 'taunhausy' });
+    expect(m.small).toBeNull();
+    expect(m.first.length).toBe(m.found);
+    expect(m.first.every((l) => l.kind === 'townhouse')).toBe(true);
+    expect(JSON.parse(m.config).p).toEqual({ kind: 'townhouse' });
+  });
+});
+
+describe('HeroUi и выдача', () => {
+  it('«N квартир в продаже · от X» = «Найдено N» и первая карточка SSR (price-asc) каждой страницы выборщика', () => {
+    const pages = published().filter((p) => ['T04', 'T05', 'T05t', 'T15', 'T16'].includes(p.t));
+    expect(pages.length).toBeGreaterThan(20);
+    for (const p of pages) {
+      const zhk = p.ctx.zhk as ProjectId | undefined;
+      const m =
+        p.t === 'T15'
+          ? catalogPage('T15')
+          : p.t === 'T16'
+            ? catalogPage('T16', { facet: p.ctx.facet })
+            : catalogPage(p.t === 'T04' ? 'T04' : 'T05', { zhk, facet: p.t === 'T05t' ? 'taunhausy' : p.ctx.facet });
+      expect(m.path, p.path).toBe(p.path);
+      const f = heroFacts(m);
+      expect(f.count, p.path).toBe(pageCtx(p.path).stats?.count);
+      if (m.small) continue; // малый остаток: все лоты с бронью, «Найдено» нет
+      const thPreset = m.preset.kind === 'townhouse';
+      expect(thPreset ? f.townhouses : f.flats, `${p.path}: «Найдено»`).toBe(m.found);
+      // T15 без query — круг ЖК, а не самые дешёвые: «от X» = минимум выдачи
+      expect(f.min, `${p.path}: «от X»`).toBe(m.inSale.min);
+    }
+  });
+});

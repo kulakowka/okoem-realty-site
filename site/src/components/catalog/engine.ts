@@ -17,37 +17,30 @@ import {
   search,
   type LandingRef,
 } from '~/lib/catalog/url-state';
-import { rowCard, type BadgeCtx, type Item } from '~/lib/catalog/view';
 import type { ProjectId } from '~/types/catalog';
+import { cardNode, type CardCfg } from './cards';
+import { cmp as cmpList, fav as favList } from './store';
 
-interface Config {
+interface Config extends CardCfg {
   t: 'T04' | 'T05' | 'T15' | 'T16';
   z: ProjectId | null;
   p: Partial<FilterState>;
   s: FilterState['sort'];
   pa: string;
   l: LandingRef[];
-  q: Record<string, string>;
-  fb: BadgeCtx['baseFinish'];
   rr: ProjectId[] | null;
-  vi: Record<string, string>;
 }
 
 const PAGE = 24;
 const $ = <T extends Element = HTMLElement>(root: ParentNode, sel: string) => root.querySelector<T>(sel) as T;
-const flats = (n: number) => {
+const FLATS = ['квартира', 'квартиры', 'квартир'] as const;
+const HOUSES = ['таунхаус', 'таунхауса', 'таунхаусов'] as const;
+const count = (n: number, f: readonly [string, string, string]) => {
   const a = n % 10;
   const b = n % 100;
-  return `${n} ${a === 1 && b !== 11 ? 'квартира' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'квартиры' : 'квартир'}`;
+  return `${n} ${f[a === 1 && b !== 11 ? 0 : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 1 : 2]}`;
 };
-const ids = (k: string) => {
-  try {
-    const v = JSON.parse(localStorage.getItem(k) ?? '[]') as unknown;
-    return new Set(Array.isArray(v) ? (v as string[]) : []);
-  } catch {
-    return new Set<string>();
-  }
-};
+const ids = (l: typeof favList | typeof cmpList) => new Set(l.all().map((x) => x.id));
 /** «15,5» → 15 500 000 (цена в млн) · «60» → 60; пусто и мусор — undefined */
 const num = (v: string, k = 1) => {
   const x = Number(v.replace(/\s/g, '').replace(',', '.'));
@@ -57,6 +50,8 @@ const fmt = (n: number | undefined, k = 1) => (n === undefined ? '' : String(n /
 
 export function start(root: HTMLElement) {
   const cfg = JSON.parse(root.dataset.json ?? '{}') as Config;
+  // «Найдено 3 таунхауса» — на T05t и /taunhausy/ (пресет kind)
+  const flats = (n: number) => count(n, cfg.p.kind === 'townhouse' ? HOUSES : FLATS);
   const ctx = { sort: cfg.s, preset: cfg.p };
   const path = location.pathname;
   const sheet = $<HTMLDialogElement>(root, 'dialog');
@@ -221,43 +216,9 @@ export function start(root: HTMLElement) {
   }
 
   // ── Выдача ──
-  const card = (it: Item, fav: Set<string>, cmp: Set<string>) => {
-    if (!data) throw new Error('catalog: нет данных');
-    const { slots, badges } = rowCard(data.c, it, { baseFinish: cfg.fb });
-    const li = tplLot.content.firstElementChild?.cloneNode(true) as HTMLLIElement;
-    const art = li.firstElementChild as HTMLElement;
-    art.dataset.lot = it.id;
-    art.classList.add(`zhk--${it.zhk}`);
-    for (const el of art.querySelectorAll<HTMLElement>('[data-slot]')) {
-      const k = el.dataset.slot as keyof typeof slots | 'calc';
-      if (k === 'plan') (el as HTMLImageElement).src = slots.plan;
-      else if (k === 'href') (el as HTMLAnchorElement).href = slots.href;
-      else if (k === 'calc') (el as HTMLAnchorElement).href = `${slots.href}#raschet`;
-      else if (k === 'view') {
-        el.querySelector('use')?.setAttribute('href', cfg.vi[slots.viewKind] ?? '');
-        el.append(slots.view);
-      } else el.textContent = slots[k];
-    }
-    $(art, '[data-price]').dataset.queue = cfg.q[it.id.slice(0, it.id.lastIndexOf('-'))] ?? '';
-    const box = $(art, '.lot-card__badges');
-    const proto = box.firstElementChild as HTMLElement;
-    for (const b of badges) {
-      const x = proto.cloneNode(true) as HTMLElement;
-      if (b.kind !== 'warn') x.firstElementChild?.remove();
-      if (b.kind !== 'neutral') x.classList.add(`badge--${b.kind}`);
-      x.append(b.text);
-      box.append(x);
-    }
-    proto.remove();
-    if (!badges.length) box.remove();
-    for (const b of art.querySelectorAll<HTMLButtonElement>('[data-act]')) {
-      b.dataset.lot = it.id;
-      b.setAttribute('aria-pressed', String((b.dataset.act === 'fav' ? fav : cmp).has(it.id)));
-    }
-    return li;
-  };
-
   async function render(append = false) {
+    if (!data) return;
+    const c = data.c;
     const all = results();
     const n = all.length;
     if (!append) {
@@ -269,14 +230,13 @@ export function start(root: HTMLElement) {
     }
     rendered = url();
     list.classList.add('is-live');
-    const fav = ids('fav.v1');
-    const cmp = ids('cmp.v1');
+    const pressed = { fav: ids(favList), cmp: ids(cmpList) };
     const from = append ? list.querySelectorAll('.cat-results__li').length : 0;
     const to = Math.min(n, shown - (quiz && n > 8 ? 1 : 0)); // квиз — 9-я ячейка: карточек на одну меньше
     for (let k = from; k < to; k += PAGE) {
       if (k > from) await yieldToMain();
       const frag = document.createDocumentFragment();
-      for (const it of all.slice(k, Math.min(to, k + PAGE))) frag.append(card(it, fav, cmp));
+      for (const it of all.slice(k, Math.min(to, k + PAGE))) frag.append(cardNode(tplLot, c, it, cfg, pressed));
       list.append(frag);
     }
     if (quiz) {
