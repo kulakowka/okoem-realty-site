@@ -1,5 +1,21 @@
 {
   "env": {},
-  "lint": {},
-  "lint-styles": {}
+  "lint": {
+    "[stylelint] src/styles/layout.css no-duplicate-selectors: Duplicate selector \".hdr__phone\"": "core",
+    "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".slider__track\"": "core",
+    "[stylelint] src/styles/zhk/index.css declaration-block-no-redundant-longhand-properties: Expected shorthand property \"place-self\"": "complex"
+  },
+  "lint-styles": {},
+  "layout": {
+    "[hyphen] «№ 50-00-000103-2025;» в p.disclaimer · 360x800 T29e /404.html": "core",
+    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 360x800 T29e /404.html": "core",
+    "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 390x800 T29e /404.html": "core"
+  },
+  "seo-assert": {
+    "[seo-assert] [nbsp] /404.html: U+00A0/U+202F/U+2011/U+00AD в title, og:title (tpMeta)": "core",
+    "[seo-assert] [og] /404.html: og:title «Страница не найдена | Окоём» ≠ «Страница не найдена»": "core"
+  },
+  "link-graph": {
+    "[link-graph] [menu-footer] /404.html: ссылки #menu нет в футере: /zhk/": "core"
+  }
 }

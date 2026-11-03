@@ -27,9 +27,10 @@ const CORE_THEME = /^zhk--(?:sg|sl|tz|oy|vl)$/;
 const CORE_FRAME = /(?:^|\/)styles\/(?:reset|tokens|fonts|base|layout|utilities)\.css$/;
 const URL_CSS = /(?:^|\/)(?:styles\/site|catalog\/catalog|buy\/buy)\.css\?url$/;
 
+// симлинки (src/assets/media в worktree зоны → main: кадры, ни CSS, ни .astro) — мимо: иначе EISDIR
 const walk = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.name.startsWith('.') ? [] : e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
+    e.name.startsWith('.') || e.isSymbolicLink() ? [] : e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
   );
 const lineOf = (src, index) => src.slice(0, index).split('\n').length;
 const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));

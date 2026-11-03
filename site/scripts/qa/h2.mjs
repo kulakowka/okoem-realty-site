@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // HTTP/2 + brotli + заголовки прода для локальных проверок (60 §60.16 п. 1, SPEC §3 п. 21; порт h2.mjs «Сажени» 🔧).
-// usage: node scripts/qa/h2.mjs <dist> <port> [--mode closed|open|prod]
+// usage: node scripts/qa/h2.mjs <dist> <port> [--mode closed|open|prod]   (port 0 — свободный, печатается фактический)
 //   · TLS — scripts/qa/{key,cert}.pem (npm run qa:cert); заголовки — hosting({mode, local: true}) без HSTS;
 //   · br q11 с кешем .cache/br/{sha256}.br (qa/br-cache.mjs: сжатие в пуле libuv, одно обещание на файл, атомарная запись);
 //   · каталог без слэша → 301 на слэш; нет файла → 404 с 404.html; Range → 206; HEAD; dot-файлы → 404.
@@ -134,4 +134,5 @@ server.on('request', async (req, res) => {
   }
 });
 server.on('sessionError', () => {});
-server.listen(port, () => console.log(`h2: https://localhost:${port}/ ← ${distArg} (${mode})`));
+// порт 0 — свободный от ОС (тесты гейтов на фикстурах, qa/serve.mjs): печатаем фактический
+server.listen(port, () => console.log(`h2: https://localhost:${server.address().port}/ ← ${distArg} (${mode})`));

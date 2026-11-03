@@ -116,6 +116,12 @@ describe('mediaMatches', () => {
     ['(min-width: 37.5em) and (width < 64em)', 768, true],
     ['(width < 37.5em), (min-width: 80em)', 1440, true],
     ['', 360, true],
+    // диапазон пресетов lib/images.ts (просьба complex): три preload картинки не пересекаются
+    ['(37.5em <= width < 64em)', 600, true],
+    ['(37.5em <= width < 64em)', 599, false],
+    ['(37.5em <= width < 64em)', 1024, false],
+    ['(64em <= width)', 1024, true],
+    ['(prefers-reduced-motion: reduce)', 360, true],
   ])('%s @ %d → %s', (m, w, ok) => expect(mediaMatches(m, w)).toBe(ok));
 });
 
