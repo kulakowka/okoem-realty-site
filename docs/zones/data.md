@@ -34,6 +34,19 @@
 
 Попутно: обход «наш.дом.рф» в `scripts/docs/html.ts` снят (tp() core его больше не режет); `firstSeen()` подключён в эндпоинт фидов (D93); заголовки столбцов «Квартир и ТХ» в образцах — по составу очередей. По ящику — `LotView.building.azimuthDeg` (lot), `ZhkView.finishUpgrades` и `minsToMkad.method` (complex).
 
+### Проверки (r1)
+
+| Проверка | Итог |
+|---|---|
+| `astro check` · `prettier` | ✅ 0 ошибок (271 файл) · чисто |
+| `vitest` data (`src/lib/catalog`, `pricing`, `scripts/catalog`, `src/pages/feeds`, `scripts/docs`) | ✅ 14 файлов, 196 + 1 пропуск; весь `vitest run` — 59 файлов, 830 + 1 пропуск |
+| Мутации (`feeds.ts`, `spec.ts`, `status.ts`, `indexes.ts`, `load.ts`, `sample.ts`) | ✅ 31 из 31 убита (было 6 из 21) |
+| PDF | ✅ 29 PDF, Σ 2,05 МБ, max 126,9 КБ; `--force` — тот же манифест (29 из 29 sha); `--check` чист; глазами — РНС ВЛ, отчёт ТЗ стр. 1 и 3, РВЭ СГ стр. 2 (pdftoppm) |
+| `zone-guard data` | ✅ 21 файл, TODO 0 |
+| `accept data` (`d2fa206`) | ❌ только чужие гейты main: `lint` — 3 дубля селекторов core (`layout.css:415`, `ui.css:439, 458`; уже в ящике core от buy и catalog), из-за него прогон стоит на шаге 2 |
+| `verify --zone data --keep-going` (тот же коммит) | ✅ всё зоны: check, unit 830/831, zone-guard, build (фиды: `checkYrl`/`checkYml`/`ymlCoverage` — 0), html-validate, feeds-assert 0 ошибок (653 предупр. — T05/T07/T08 не сданы), overflow-360, transfer, inp, LH mobile/desktop 100 × 4 (LCP 929/248 мс, TBT 0, CLS 0); ❌ чужие — `lint` (core) и `e2e [redirect-chain]` (`/KARTA-SAYTA/` = 200 на APFS — `h2.mjs`, уже в ящике qa) |
+| Глазами | витрина `/dev/data/` «Документы-образцы» на 360 и 1440 — сводки без ИНН, горизонтального скролла нет |
+
 ### Входящие (r1)
 
 `.builds/inbox/data.md` прочитан целиком; в зоне data сделано всё, кроме того, что ждёт ядро:
@@ -280,3 +293,5 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 - accept 2026-11-03 19:22 · `b84c124` · verify --zone data: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-03 19:35 · `788017d` · verify --zone data: ✅ зелёный (dist-report/verify.md)
+
+- accept 2026-11-03 21:55 · `d2fa206` · verify --zone data: ❌ красный (dist-report/verify.md)
