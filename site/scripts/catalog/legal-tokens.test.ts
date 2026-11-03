@@ -4,9 +4,10 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { ANCHOR, legendAt } from '../../src/lib/legend.ts';
 import { loadCatalog } from '../../src/lib/catalog/load.ts';
-import { TOKEN_LIKE_RE, TOKEN_RE, fillTokens, legalTokens, queuesOf, tokenText, type LegalTokens } from '../../src/lib/catalog/indexes.ts';
+import { TOKEN_RE, fillTokens, legalTokens, queuesOf, strayBraces, tokenText, type LegalTokens } from '../../src/lib/catalog/indexes.ts';
 import { PROJECT_IDS } from '../../src/types/catalog.ts';
 
 const SITE = fileURLToPath(new URL('../../', import.meta.url));
@@ -35,14 +36,19 @@ const scopes: LegalTokens[] = [
 ];
 /** Формы числа в грамматике content (`components/content/tokens.ts`): `{key|год,года,лет}` — словарь content */
 const PLURAL_RE = /(?<![{$])\{([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)*)\|([^{}|]+)\}/g;
+/** Значения сборки content `{{verified}}` (`components/content/legal.ts`, 70 §70.12.6): одно слово без точки */
+const CONTENT_VAR_RE = /\{\{[a-z][A-Za-z]*\}\}/g;
 const FORMS3 = /^[а-яё]+(?: [а-яё]+)*(?:,[а-яё]+(?: [а-яё]+)*){2}$/u;
-/** Комментарии YAML (файлы .yaml и фронтматтер .md) — не текст страницы */
+/** Строки значений YAML/JSON (ключи, комментарии и скобки разметки `{ a: b }` — не текст страницы) */
+const strings = (v: unknown): string[] =>
+  typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : [];
+/** Текст страницы: значения .yaml/.json, фронтматтер .md — значения, тело .md — как есть */
 function textOf(f: string): string {
   const src = readFileSync(f, 'utf8');
-  const strip = (s: string) => s.replace(/^\s*#.*$/gm, '');
-  if (/\.ya?ml$/.test(f)) return strip(src);
-  const fm = /^---\n[\s\S]*?\n---\n/.exec(src)?.[0] ?? '';
-  return strip(fm) + src.slice(fm.length);
+  if (/\.ya?ml$/.test(f)) return strings(parse(src)).join('\n');
+  if (/\.json$/.test(f)) return strings(JSON.parse(src)).join('\n');
+  const fm = /^---\n([\s\S]*?)\n---\n/.exec(src);
+  return [...strings(fm ? parse(fm[1]!) : null), src.slice(fm?.[0].length ?? 0)].join('\n');
 }
 const resolves = (name: string, fmt?: string) =>
   scopes.some((t) => {
@@ -77,7 +83,7 @@ describe('legal-tokens (70 §70.18)', () => {
         if (!FORMS3.test(forms) || (tok && tok.kind !== 'number')) bad.push(all);
         return '';
       });
-      return [...bad, ...(rest.match(TOKEN_LIKE_RE) ?? [])];
+      return [...bad, ...strayBraces(rest.replace(CONTENT_VAR_RE, ''))];
     };
     const found = sources()
       .filter((f) => !f.endsWith('.ts')) // disclaimer.ts — код: фигурные скобки там не токены
@@ -91,9 +97,36 @@ describe('legal-tokens (70 §70.18)', () => {
       '{company.phone:q2}',
       '{company.legal.nam}}',
     ]);
-    expect(typos('{company.warranty.finishYears|год,года,лет} {{d 2026-11-14}} ${x} {not a token}')).toEqual([]);
+    expect(typos('{company.warranty.finishYears|год,года,лет} {{d 2026-11-14}} на шаблонах{{verified}};')).toEqual([]);
+    expect(typos('{{company.phone}} · { company.phone } · {компания.телефон} · {company.phone')).toEqual([
+      '{{company.phone}}',
+      '{',
+      '}',
+      '{компания.телефон}',
+      '{company.phone',
+    ]);
     expect(() => fillTokens('Звоните {company.phon}}', legalTokens({}, cat))).toThrow(/не токен/);
     expect(() => fillTokens('на {asof}', legalTokens({}, cat))).toThrow(/не токен/);
+  });
+
+  it('fillTokens: любая скобка вне токенов 70 и легенды — ошибка (ревью r2: 6 из 7 форм уходили в текст)', () => {
+    const t = legalTokens({}, cat);
+    const forms = [
+      '{{company.phone}}',
+      '{ company.phone }',
+      '{company.phone',
+      'company.phone}',
+      '{company .phone}',
+      '{company.phone }',
+      '{компания.телефон}',
+      '{Company.Phone}',
+      '${company.phone}',
+      '{not a token}',
+      '{{d 2026-11-14}',
+    ];
+    for (const f of forms) expect(() => fillTokens(`Звоните ${f} ежедневно`, t), f).toThrow(/не токен по грамматике|нет токена/);
+    expect(strayBraces('Тел. {{company.phone}}, {{d 2026-11-14}} и {x')).toEqual(['{{company.phone}},', '{x']);
+    expect(sp(fillTokens('Звоните {company.phone} с {{d 2026-11-14}}', t))).toMatch(/^Звоните \+7 .* с \{\{d 2026-11-14\}\}$/);
   });
 
   it('таблица 10 §10.26: имена в данных', () => {
@@ -133,7 +166,7 @@ describe('legal-tokens (70 §70.18)', () => {
       '15 лет · до 15 000 000 ₽ · 18,74 % · с 2011',
     );
     expect(fill('{queue.contract}, {queue.land.kind}, {company.partner.commissionPct.vl} %')).toBe('ДДУ, собственность, 2,5–3 %');
-    expect(fill('{{d 2026-11-14}} ${x} {not a token}')).toBe('{{d 2026-11-14}} ${x} {not a token}'); // легенда и код — не токены
+    expect(fill('с {{d 2026-11-14}} по {{q 2027-Q2}}')).toBe('с {{d 2026-11-14}} по {{q 2027-Q2}}'); // легенду раскрывает expand()
   });
 
   it('неизвестный токен и чужой формат — ошибка; concept — без очереди (D10)', () => {

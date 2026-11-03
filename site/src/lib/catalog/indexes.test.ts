@@ -13,6 +13,8 @@ import {
   familyLimitPrice,
   feedDescription,
   fromLabel,
+  activeOffers,
+  chipOffers,
   getQueueLegal,
   landings,
   lotView,
@@ -32,7 +34,7 @@ import {
   zhkFacts,
   zhkView,
 } from './indexes.ts';
-import { viewLine } from './status.ts';
+import { promoChips, viewLine } from './status.ts';
 import { outdoorPart } from '../pricing.ts';
 
 const cat = loadCatalog(legendAt(ANCHOR));
@@ -208,14 +210,42 @@ describe('проекции §7.3 А2', () => {
       zos: { date: '2026-10-27' },
       contract: 'ddu',
       escrowBank: { name: 'АО «Банк-партнёр» (демо)', license: '№ 0000' },
+      accreditation: [{ bankId: 'demo-bank', name: 'АО «Банк-партнёр» (демо)', date: '2026-10-30' }],
     });
     expect(getQueueLegal('sl-1', cat)).toMatchObject({
       contract: 'dkp',
       rns: null,
       escrowBank: null,
+      accreditation: [],
       rve: { number: '50-00-000103-2025' },
     });
     expect(() => getQueueLegal('vl-2', cat)).toThrow();
+  });
+  it('QueueLegal.accreditation (T18 «{bank} — дом аккредитован {date}»): у ddu-очередей, дата сдвигается с эпохой', () => {
+    for (const id of ['tz-1', 'tz-2', 'oy-1', 'oy-2', 'vl-1']) {
+      const q = getQueueLegal(id, cat);
+      expect(q.accreditation.length, id).toBeGreaterThan(0);
+      for (const a of q.accreditation) expect(q.declaration!.date <= a.date && a.date <= cat.asOf, id).toBe(true);
+    }
+    expect(getQueueLegal('tz-1', cat).accreditation.map((a) => a.date)).toEqual(['2024-04-26']);
+    const later = loadCatalog(legendAt('2027-02-01'));
+    expect(getQueueLegal('tz-1', later).accreditation.map((a) => a.date)).toEqual(['2024-07-27']); // + 92 дня
+  });
+  it('chipOffers (D83): идущие и будущие акции, у каждой — пара чипов «с {start}» / «до {end}»', () => {
+    const pair = (o: Parameters<typeof promoChips>[0]) => {
+      const c = promoChips(o);
+      return [sp(c.before), sp(c.after), c.start];
+    };
+    expect(activeOffers(cat).map((o) => o.id)).toEqual(['tz-terrasy-5', 'oy-parking-30']);
+    expect(chipOffers(cat).map((o) => o.id)).toEqual(['vl-pervye-20', 'tz-terrasy-5', 'oy-parking-30']);
+    expect(chipOffers(cat).map(pair)).toEqual([
+      ['−3 % · с 14.11.2026', '−3 % · до 15.12.2026', '2026-11-14'],
+      ['−5 % · с 01.11.2026', '−5 % · до 01.03.2027', '2026-11-01'],
+      ['−30 % на машино-место · с 01.11.2026', '−30 % на машино-место · до 31.03.2027', '2026-11-01'],
+    ]);
+    const ended = { ...cat, offers: cat.offers.map((o) => (o.id === 'tz-terrasy-5' ? { ...o, end: '2026-10-31' as typeof o.end } : o)) };
+    expect(chipOffers(ended).map((o) => o.id)).toEqual(['vl-pervye-20', 'oy-parking-30']); // закончившаяся — без чипа
+    expect(() => promoChips({ id: 'x', chip: '−3 %', start: '2026-11-01', end: '2026-12-01' })).toThrow(/до \{end:date\}/);
   });
   it('feedDescription (D92): строящиеся, сданные (дата — как в Dz сайта), демо', () => {
     const tz = lotView('tz-k4-118', cat);
@@ -274,8 +304,8 @@ describe('проекции фазы 1 (20 §20.4, §20.9–20.12, 50 §50.13): �
       return rows.reduce((s, a) => s + cents(a), 0) === cents(v.area) ? [] : [`${u.id}: ${rows.join(' + ')} ≠ ${v.area}`];
     });
     expect(bad).toEqual([]);
-    // лоджия 4,03 × 0,5 — строка 2,02 (половина вверх), а не двоичное 2,01
-    expect(outdoorPart({ area: 4.03, k: 0.5 })).toBe(2.02);
+    // лоджия 2,01 × 0,5 — строка 1,01 (половина вверх), а не двоичное 1,00; сетка — pricing.test.ts
+    expect(outdoorPart({ area: 2.01, k: 0.5 })).toBe(1.01);
     expect(outdoorPart({ area: 12.5, k: 0.3 })).toBe(3.75);
   });
   it('PlanView: «от — до», этажи, площади, очереди, корпуса со свободными; presale — старт продаж', () => {

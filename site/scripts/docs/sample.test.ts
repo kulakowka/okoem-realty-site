@@ -2,6 +2,7 @@
 // 70 §70.8–70.9, сдвиг эпохи; вёрстка — колонтитул на каждой странице, Lang и Title, без капса. Без Chrome.
 import { describe, expect, it } from 'vitest';
 import { ANCHOR, legendAt } from '../../src/lib/legend.ts';
+import { dateText } from '../../src/lib/format.ts';
 import { getCatalog, isUnit, loadCatalog } from '../../src/lib/catalog/load.ts';
 import {
   constructionOf,
@@ -11,10 +12,13 @@ import {
   fileSize,
   housesText,
   pdfRows,
+  progressAt,
   quarterEnd,
   queuesText,
+  reportProgress,
   reportQuarter,
 } from '../../src/lib/catalog/indexes.ts';
+import type { DocFiles } from '../../src/types/catalog.ts';
 import { loadAssets, renderHtml } from './html.ts';
 import { lexicon } from './lexicon.ts';
 import { footerText, sampleOf, sampleText, STAMP } from './sample.ts';
@@ -222,9 +226,73 @@ describe('отчёт застройщика: период закончился �
     expect(table.rows.map((r) => r.slice(1).map((c) => Number(sp(c)!.replace(/\s/g, ''))))).toEqual(want);
     expect(units.some((u) => u.status === 'sold' && u.statusDate > end)).toBe(true); // октябрьские продажи — не в отчёте
   });
+  it('сводка T14 и таблица PDF — одна проекция reportProgress(): месяц ≤ конца квартала, те же корпуса и проценты', () => {
+    for (const at of [cat, loadCatalog(legendAt('2026-12-17')), loadCatalog(legendAt('2027-02-01'))])
+      for (const d of at.documents.filter((x) => x.type === 'report')) {
+        const r = reportProgress(d, at)!;
+        expect(r.date && r.date <= r.end, `${at.asOf} ${d.id}`).toBe(true);
+        const ready = sp(docRows(d, at).find((x) => x.k === 'Готовность корпусов')?.v);
+        expect(ready).toBe(r.rows.map((x) => `${x.building.name.toLowerCase()} — ${x.pct} %`).join(', '));
+        const blocks = sampleOf(d, at, { site: SITE }).pages.flatMap((p) => p.blocks);
+        const table = blocks.find((b) => b.t === 'table' && b.head.includes('Этажей возведено'));
+        if (table?.t !== 'table') throw new Error('нет таблицы хода стройки');
+        expect(table.rows.map((row) => sp(row[2]))).toEqual(r.rows.map((x) => `${x.pct} %`));
+        expect(blocks.some((b) => b.t === 'note' && sp(b.text) === `По данным застройщика на ${sp(dateText(r.date!))} года.`)).toBe(true);
+      }
+  });
+  it('«Этажей возведено»: каркас закрыт (стадия после frame) — этажность корпуса, а не «—»', () => {
+    const d = cat.documents.find((x) => x.id === 'tz-report')!;
+    const r = reportProgress(d, cat)!;
+    const floors = (id: string) => cat.buildings.find((b) => b.id === id)!.floors;
+    expect(r.rows.map((x) => [x.building.id, x.stage, x.floorsDone])).toEqual([
+      ['tz-k1', 'engineering', floors('tz-k1')],
+      ['tz-k2', 'engineering', floors('tz-k2')],
+      ['tz-k3', 'engineering', floors('tz-k3')],
+      ['tz-k4', 'frame', 9],
+      ['tz-k5', 'frame', 8],
+      ['tz-k6', 'frame', 7],
+    ]);
+    const table = sampleOf(d, cat, { site: SITE })
+      .pages.flatMap((p) => p.blocks)
+      .find((b) => b.t === 'table' && b.head.includes('Этажей возведено'));
+    expect(table?.t === 'table' && table.rows.some((row) => row[3] === '—')).toBe(false);
+  });
+  it('progressAt: месяцев не позже даты нет — null, а не более поздний месяц; отчёт тогда без таблицы', () => {
+    const first = constructionOf('tz', cat).at(-1)!.date;
+    expect(progressAt('tz', first, cat)?.date).toBe(first);
+    expect(progressAt('tz', '2026-06-30', cat)).toBeNull();
+    const doc = cat.documents.find((x) => x.id === 'tz-report')!;
+    const early = { ...doc, date: '2026-07-15' as typeof doc.date }; // квартал II — до хода стройки
+    expect(reportProgress(early, cat)).toEqual({ quarter: '2026-Q2', end: '2026-06-30', date: null, rows: [] });
+    expect(docRows(early, cat).find((x) => x.k === 'Готовность корпусов')?.v).toBe('—');
+    const blocks = sampleOf(early, cat, { site: SITE }).pages.flatMap((p) => p.blocks);
+    expect(blocks.some((b) => b.t === 'table' && b.head.includes('Этажей возведено'))).toBe(false);
+    expect(blocks).toContainEqual({ t: 'p', text: 'Сведений о ходе строительства на конец отчётного квартала нет.' });
+  });
   it('основание отчёта — ст. 23 214-ФЗ (ст. 19 — проектная декларация)', () => {
     const lead = byId('tz-report').pages[0]!.blocks.find((b) => b.t === 'p');
     expect(lead?.t === 'p' && lead.text).toMatch(/статье 23 Федерального закона № 214-ФЗ/);
+  });
+});
+
+describe('docView: размер PDF — только из манифеста той же эпохи и того же файла', () => {
+  const d = cat.documents.find((x) => x.id === 'tz-rns')!;
+  const manifest = (o: { epoch?: string; file?: string; id?: string } = {}): DocFiles => ({
+    version: 2,
+    epoch: o.epoch ?? cat.asOf,
+    files: {
+      [o.id ?? d.id]: { file: o.file ?? d.file, bytes: 76_878, pages: 3, sha256: '0'.repeat(64), html: '1'.repeat(64) },
+    },
+  });
+  it('та же эпоха и файл — «75 КБ» и байты', () => {
+    const v = docView(d, cat, manifest());
+    expect([sp(v.size ?? ''), v.bytes]).toEqual(['75 КБ', 76_878]);
+  });
+  it('другая эпоха, чужой файл, нет записи, нет манифеста — размера нет', () => {
+    expect(docView(d, cat, manifest({ epoch: '2026-10-31' }))).toMatchObject({ size: null, bytes: null });
+    expect(docView(d, cat, manifest({ file: '/files/dokumenty/tz/tz-declaration.pdf' }))).toMatchObject({ size: null, bytes: null });
+    expect(docView(d, cat, manifest({ id: 'tz-declaration' }))).toMatchObject({ size: null, bytes: null });
+    expect(docView(d, cat, null)).toMatchObject({ size: null, bytes: null });
   });
 });
 

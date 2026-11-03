@@ -166,6 +166,8 @@ export const Declaration = z
     zos: z.object({ date: legendDate() }).strict(),
     land: z.object({ kind: z.enum(['own', 'lease']), date: legendDate() }).strict(),
     escrowBank: Bank.optional(), // нет → company.bank
+    /** Аккредитация домов банками-кредиторами (T18 «{bank} — дом аккредитован {date}», 20 §20.15, 70 §70.4.1) */
+    accreditation: z.array(z.object({ bankId: id(), date: legendDate() }).strict()).default([]),
   })
   .strict();
 
@@ -274,7 +276,15 @@ export const Project = z
       })
       .strict(),
     seo: z.object({ place: z.object({ prep: text(20), text: text(60) }).strict(), okrug: text() }).strict(),
-    feed: z.object({ yandexBuildingId: z.string() }).strict(), // демо '0'
+    // демо '0'; locality — населённый пункт YRL `locality-name`, если в `locality` его нет (СГ, СЛ, ТЗ: там только округ)
+    feed: z
+      .object({
+        yandexBuildingId: z.string(),
+        locality: text()
+          .refine((s) => !/г\. ?о\./.test(s))
+          .optional(),
+      })
+      .strict(),
     developerId: id(),
     salesOfficeId: id(),
     phases: z.array(Phase).min(1),
@@ -1110,6 +1120,8 @@ export interface QueueLegal {
   rve?: { number: string; date: string };
   contract: 'ddu' | 'dkp';
   escrowBank: { name: string; license: string } | null;
+  /** Аккредитация дома банком-кредитором (T18, 20 §20.15): имя — из `mortgage-programs.json`; у dkp — [] */
+  accreditation: { bankId: string; name: string; date: string }[];
 }
 
 /** «Факты о ЖК» (50 §50.13, D82): только очереди не concept */

@@ -111,6 +111,13 @@ export function invariants(cat: Catalog): string[] {
     )
       e.push(`${ph.id}: порядок РНС → декларация → ЗОС ≤ asOf нарушен`);
   }
+  // аккредитация дома (T18): банк — кредитор mortgage-programs.json, дата — от декларации до asOf
+  const creditors = new Set<string>((cat.mortgage ?? MORTGAGE_REF).creditors.map((c) => c.id));
+  for (const d of cat.declarations)
+    for (const a of d.accreditation) {
+      if (!creditors.has(a.bankId)) e.push(`${d.id}: аккредитация — банк ${a.bankId} не кредитор mortgage-programs.json`);
+      if (a.date < d.declaration.date || a.date > asOf) e.push(`${d.id}: аккредитация ${a.date} вне «декларация … asOf»`);
+    }
   for (const p of cat.projects) {
     const last = new Map<string, number>();
     for (const c of [...p.construction].sort((a, b) => (a.date < b.date ? -1 : 1))) {

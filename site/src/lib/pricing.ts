@@ -35,8 +35,8 @@ export const round100 = (x: number) => Math.round(x / 100) * 100;
 export const round1 = (x: number) => Math.round(x * 10) / 10;
 export const round2 = (x: number) => Math.round(x * 100) / 100;
 /**
- * Наружное помещение в общей площади (D90, SPEC §6.6): area·k до сотых, половина — вверх (4,03 × 0,5 = 2,015 → 2,02;
- * без поправки двоичная дробь даёт 2,01). Эту строку видит покупатель в экспликации T08 — от неё считается остаток.
+ * Наружное помещение в общей площади (D90, SPEC §6.6): area·k до сотых, половина — вверх (2,01 × 0,5 = 1,005 → 1,01;
+ * без поправки двоичная дробь даёт 1,00). Эту строку видит покупатель в экспликации T08 — от неё считается остаток.
  */
 export const outdoorPart = (o: { area: number; k: number }) => Math.round(o.area * o.k * 100 + 1e-7) / 100;
 export const eff = (k: number, lambda: number) => 1 + lambda * (k - 1);

@@ -16,9 +16,7 @@ import {
   notLater,
   parking,
   pdfRows,
-  progressAt,
-  quarterEnd,
-  reportQuarter,
+  reportProgress,
   storage,
   type DocCtx,
 } from '../../src/lib/catalog/indexes.ts';
@@ -498,9 +496,10 @@ function sections(s: Src): SamplePage[] {
         },
       ];
     case 'report': {
-      const quarter = reportQuarter(doc);
-      const end = quarter ? quarterEnd(quarter) : s.cat.asOf;
-      const pr = p ? progressAt(p.id, end, s.cat) : null;
+      // одна проекция со сводкой T14 (docRows): квартал, его конец и ход стройки на конец квартала
+      const r = reportProgress(doc, s.cat);
+      if (!r) throw new Error(`[docs] ${doc.id}: отчёт без ЖК или квартала`);
+      const { end } = r;
       // на конец отчётного квартала: договор — продан не позже `end`; свободно — не продан, не в брони и не снят
       // с продажи к `end` (статус, поставленный после конца квартала, тогда ещё не действовал)
       const by = (u: Src['units'][number], st: string) => u.status === st && u.statusDate <= end;
@@ -513,12 +512,12 @@ function sections(s: Src): SamplePage[] {
       return [
         {
           h: 'Ход строительства',
-          blocks: pr
+          blocks: r.date
             ? [
                 {
                   t: 'table',
                   head: ['Корпус', 'Этап', 'Готовность', 'Этажей возведено'],
-                  rows: pr.progress.map((x) => [
+                  rows: r.rows.map((x) => [
                     x.building.name,
                     q1(STAGE_TEXT[x.stage]),
                     `${n(x.pct)}${NBSP}%`,
@@ -526,9 +525,9 @@ function sections(s: Src): SamplePage[] {
                   ]),
                   num: [2, 3],
                 },
-                note(`По данным застройщика на ${dateLong(pr.date)}.`),
+                note(`По данным застройщика на ${dateLong(r.date)}.`),
               ]
-            : [P('Сведений о ходе строительства нет.')],
+            : [P('Сведений о ходе строительства на конец отчётного квартала нет.')],
         },
         {
           h: 'Договоры и квартиры',

@@ -8,7 +8,7 @@ import { FORMS, pluralForm, type PluralForms } from '../../../lib/plural.ts';
 import { url, type Tip } from '../../../lib/routes.ts';
 import { byId, feedDescription, lotStats, lotView, lotsOf, plainText, planView, plansOf, zhkView } from '../../../lib/catalog/indexes.ts';
 import { finishLabel, type Catalog, type Unit } from '../../../lib/catalog/load.ts';
-import { feedBuildingState, viewLine } from '../../../lib/catalog/status.ts';
+import { feedBuildingState, feedStamp, viewLine, yrlDates } from '../../../lib/catalog/status.ts';
 import { PROJECT_IDS, type FinishId, type Project, type ProjectId } from '../../../types/catalog.ts';
 import { DESCRIPTION_MAX, YML_CATEGORIES, YRL_NS } from './spec.ts';
 import { child, kids, parse, serialize, text, x, type XNode } from './xml.ts';
@@ -27,16 +27,9 @@ export interface FeedCtx {
   firstSeen?: (path: string) => string | undefined;
 }
 
-const MSK = '+03:00';
 const abs = (ctx: FeedCtx, path: string) => (/^https:\/\//.test(path) ? path : `${ctx.site}${path}`);
-const dt = (iso: string, time: string) => `${iso.slice(0, 10)}T${time}${MSK}`;
-/** Дата фида — эпоха 00:05 МСК (50 §50.10) */
-export const feedDate = (cat: Catalog) => dt(cat.asOf, '00:05:00');
-/**
- * Дата оффера — день T10:00 МСК (D93), но не позже даты фида: в день эпохи 10:00 ещё не наступило → дата фида.
- * Так creation-date ≤ last-update-date ≤ generation-date у каждого оффера
- */
-export const offerDate = (iso: string, cat: Catalog) => (iso >= cat.asOf ? feedDate(cat) : dt(iso, '10:00:00'));
+/** Дата фида — эпоха 00:05 МСК (50 §50.10); даты офферов — yrlDates() (status.ts, общая с feeds-assert) */
+export const feedDate = (cat: Catalog) => feedStamp(cat.asOf);
 const num = (n: number) => String(Math.round(n * 100) / 100);
 const clip = (s: string) => {
   const t = plainText(s).replace(/\s+/g, ' ').trim();
@@ -73,8 +66,15 @@ const RENOVATION: Readonly<Record<FinishId, string>> = {
   design: 'под ключ',
 };
 
-/** locality-name — населённый пункт из `Project.locality` («Наро-Фоминский г. о., Апрелевка» → «Апрелевка»); без него — locality */
-export const settlement = (locality: string) => locality.split(', ').at(-1) ?? locality;
+/**
+ * locality-name — населённый пункт: `Project.feed.locality` (у СГ, СЛ, ТЗ в `locality` только округ), иначе хвост
+ * `locality` («Наро-Фоминский г. о., Апрелевка» → «Апрелевка»). Округ — в `<district>`; «г. о.» здесь — ошибка данных
+ */
+export function settlement(p: Pick<Project, 'id' | 'locality' | 'feed'>): string {
+  const s = p.feed.locality ?? p.locality.split(', ').at(-1) ?? p.locality;
+  if (/г\. ?о\./.test(s)) throw new Error(`[feeds] у ЖК ${p.id} нет населённого пункта: «${s}» — округ (feed.locality)`);
+  return s;
+}
 
 /** Описание оффера-лота: факты + концовка ч. 7 */
 function lotDescription(u: Unit, ctx: FeedCtx): string {
@@ -94,13 +94,13 @@ function yrlOffer(u: Unit, ctx: FeedCtx): XNode {
   const p = need(byId(cat).project.get(u.projectId), `ЖК ${u.projectId}`);
   const b = need(byId(cat).building.get(u.buildingId), `корпуса ${u.buildingId}`);
   const state = feedBuildingState(ph.state, ph.readyQuarter, cat.asOf);
-  // D93: creation-date = max(salesStart, первая дата URL в lock); last-update-date = updatedAt, но не раньше создания
-  const created =
-    [ph.salesStart, ctx.firstSeen?.(v.url)]
-      .filter((d): d is string => !!d)
-      .sort()
-      .at(-1) ?? u.statusDate;
-  const updated = v.updatedAt > created ? v.updatedAt : created;
+  const dates = yrlDates({
+    asOf: cat.asOf,
+    statusDate: u.statusDate,
+    updatedAt: v.updatedAt,
+    salesStart: ph.salesStart,
+    firstSeen: ctx.firstSeen?.(v.url),
+  });
   // год постройки: сданный — год РВЭ, строящийся (и hand-over без РВЭ) — год квартала ввода
   const builtYear = state === 'hand-over' && ph.rve ? ph.rve.date.slice(0, 4) : ph.readyQuarter.slice(0, 4);
   const apartment = v.kind === 'apartment';
@@ -113,15 +113,15 @@ function yrlOffer(u: Unit, ctx: FeedCtx): XNode {
     x('property-type', null, 'жилая'),
     x('category', null, apartment ? 'квартира' : 'таунхаус'),
     x('url', null, abs(ctx, v.url)),
-    x('creation-date', null, offerDate(created, cat)),
-    x('last-update-date', null, offerDate(updated, cat)),
+    x('creation-date', null, dates.creation),
+    x('last-update-date', null, dates.lastUpdate),
     x(
       'location',
       null,
       x('country', null, 'Россия'),
       x('region', null, 'Московская область'),
       x('district', null, p.seo.okrug),
-      x('locality-name', null, settlement(p.locality)),
+      x('locality-name', null, settlement(p)),
       x('address', null, plainText(p.address)),
     ),
     x(
@@ -205,7 +205,8 @@ function ymlZhkOffer(p: Project, ctx: FeedCtx): XNode {
   if (pics.length < 4) throw new Error(`[feeds] у ЖК ${p.id} ${pics.length} кадров, нужно ≥ 4 (50 §50.10)`);
   const free = unitsText(lotsOf({ projectId: p.id }, ctx.cat));
   const priceFrom = need(z.priceFrom, `цены «от» ЖК ${p.id}`);
-  const facts = `ЖК «${p.name}» ${p.seo.place.prep} — ${p.seo.place.text}. ${free} в продаже ${mlnText(priceFrom)} на ${asOfText(ctx.cat)}.`;
+  // место — одно из seo.place (как у core в lib/seo.ts): prep и text вместе повторяют город («в Апрелевке — … в Апрелевке»)
+  const facts = `ЖК «${p.name}» ${p.seo.place.text}. ${free} в продаже ${mlnText(priceFrom)} на ${asOfText(ctx.cat)}.`;
   return x(
     'offer',
     { id: `zhk-${p.id}` },
@@ -264,7 +265,7 @@ function ymlPlan(p: Project, fpId: string, ctx: FeedCtx): XNode {
   const name = `${v.title.replace(' · ', ', ')} в ЖК «${p.name}»`;
   // «Этажи» — этажи, которые занимают свободные лоты: нижний этаж — верхний этаж + уровни − 1 (ТХ в 3 уровня — «1–3»)
   const floors = range(Math.min(...free.map((u) => u.floor)), Math.max(...free.map((u) => u.floor + u.levels - 1)));
-  const where = th ? `${v.levels} ${pluralForm(v.levels, LEVELS)}` : `этажи ${floors}`;
+  const where = th ? `${v.levels} ${pluralForm(v.levels, LEVELS)}` : floors.includes('–') ? `этажи ${floors}` : `${floors}-й этаж`;
   const facts = `${name}: ${unitsText(free)} в продаже, ${where}, ${mlnText(v.priceFrom ?? 0)} на ${asOfText(ctx.cat)}.`;
   return x(
     'offer',

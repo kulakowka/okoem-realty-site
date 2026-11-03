@@ -16,7 +16,10 @@ export const DESCRIPTION_MAX = 1000;
 // ── YRL ──
 
 /** Дети <offer>: обязательность и проверка значения (null — только наличие). Порядок — как в образце 06 §6 */
-const YRL_OFFER: Record<string, { req: boolean | 'apartment' | 'townhouse' | 'unfinished'; ok?: (n: XNode) => boolean; many?: true }> = {
+export const YRL_OFFER: Record<
+  string,
+  { req: boolean | 'apartment' | 'townhouse' | 'unfinished'; ok?: (n: XNode) => boolean; many?: true }
+> = {
   type: { req: true, ok: (n) => text(n) === 'продажа' },
   'property-type': { req: true, ok: (n) => text(n) === 'жилая' },
   category: { req: true, ok: (n) => ['квартира', 'таунхаус'].includes(text(n) ?? '') },

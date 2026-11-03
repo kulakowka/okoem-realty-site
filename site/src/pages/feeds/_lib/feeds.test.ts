@@ -7,11 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ANCHOR, legendAt } from '../../../lib/legend.ts';
 import { feedDescription, lotStats, lotView, lotsOf, planView, quarterEnd, zhkView } from '../../../lib/catalog/indexes.ts';
-import { loadCatalog, type Catalog } from '../../../lib/catalog/load.ts';
+import { finishLabel, loadCatalog, type Catalog } from '../../../lib/catalog/load.ts';
+import { viewLine, yrlDates } from '../../../lib/catalog/status.ts';
 import { planFileRefs } from '../../../lib/plan/files-catalog.ts';
 import { url, type Tip } from '../../../lib/routes.ts';
 import { PROJECT_IDS, type ProjectId } from '../../../types/catalog.ts';
-import { FEED_FRAMES, GROUP_MIN_FREE, feedProjects, forbiddenInYml, offerDate, yml, ymlCoverage, yrl, type FeedCtx } from './feeds.ts';
+import { FEED_FRAMES, GROUP_MIN_FREE, feedProjects, forbiddenInYml, settlement, yml, ymlCoverage, yrl, type FeedCtx } from './feeds.ts';
 import { DESCRIPTION_MAX, YML_PARAMS, checkYml, checkYrl } from './spec.ts';
 import { child, kids, parse, serialize, text, x, type XNode } from './xml.ts';
 
@@ -44,6 +45,14 @@ const yrlOf = (offers: XNode[], id: string) => offers.find((o) => o.attrs['inter
 const RENOVATION = { none: 'без отделки', prefinish: 'предчистовая', final: 'чистовая', design: 'под ключ' } as const;
 const YML_FINISH = { none: 'Черновая', prefinish: 'Черновая', final: 'Чистовая', design: 'Под ключ' } as const;
 const YML_CLASS = { business: 'Бизнес', business_plus: 'Бизнес', premium: 'Премиум' } as const;
+/** Населённый пункт YRL (locality-name): округ — в district, здесь — только пункт */
+const SETTLEMENT: Partial<Record<ProjectId, string>> = {
+  sg: 'Павловская Слобода',
+  sl: 'Жуковка',
+  tz: 'Пестово',
+  oy: 'Апрелевка',
+  vl: 'Звенигород',
+};
 const GROUP = {
   studii: { rooms: '0', category: '10' },
   '1-komnatnye': { rooms: '1', category: '11' },
@@ -74,7 +83,7 @@ function yrlExpect(c: Catalog, id: string, fs?: FeedCtx['firstSeen']) {
     'creation-date': stamp(created),
     'last-update-date': stamp(v.updatedAt > created ? v.updatedAt : created),
     district: p.seo.okrug,
-    'locality-name': p.locality.includes(', ') ? p.locality.split(', ')[1] : p.locality,
+    'locality-name': SETTLEMENT[p.id],
     phone: `+${c.company.phone.replace(/\D/g, '')}`,
     organization: ph.developerName,
     'deal-status': ph.contract === 'dkp' ? 'продажа от застройщика' : '214ФЗ',
@@ -163,7 +172,48 @@ describe('YRL realty: структура и данные', () => {
     expect(count('deal-status')).toEqual({ '214ФЗ': 608, 'продажа от застройщика': 19 });
     expect(all.filter((a) => a.studio === 'да').length).toBeGreaterThan(0);
     expect(Object.keys(count('renovation')).sort()).toEqual(['без отделки', 'предчистовая', 'чистовая']);
-    expect(count('locality-name')).toMatchObject({ Апрелевка: lotsOf({ projectId: 'oy' }, cat).length });
+    expect(count('locality-name')).toEqual({
+      'Павловская Слобода': 13,
+      Жуковка: 6,
+      Пестово: 236,
+      Апрелевка: 372,
+    });
+    expect(all.filter((a) => /г\. ?о\.|округ/.test(a['locality-name'] ?? ''))).toEqual([]); // округ — только в <district>
+  });
+  it('locality-name: без населённого пункта (только округ) — ошибка данных', () => {
+    const p = cat.projects.find((z) => z.id === 'tz')!;
+    expect(settlement(p)).toBe('Пестово');
+    expect(() => settlement({ ...p, feed: { yandexBuildingId: '0' } })).toThrow(/нет населённого пункта/);
+    expect(settlement(cat.projects.find((z) => z.id === 'oy')!)).toBe('Апрелевка'); // хвост locality
+  });
+  it('кадры оффера — только своего ЖК (/_astro/{zk}-…), не чужого', () => {
+    for (const o of offersYrl) {
+      const zk = lotView(o.attrs['internal-id']!, cat).zhk.id;
+      const jpegs = kids(o, 'image')
+        .slice(1)
+        .map((i) => local(text(i)!));
+      expect(jpegs.length, o.attrs['internal-id']).toBeGreaterThan(0);
+      expect(
+        jpegs.filter((src) => !src.startsWith(`/_astro/${zk}-`)),
+        o.attrs['internal-id'],
+      ).toEqual([]);
+    }
+  });
+  it('описание оффера — факты лота: этаж из этажности или участок в сотках, корпус, ЖК, вид, отделка', () => {
+    const bad = offersYrl.flatMap((o) => {
+      const id = o.attrs['internal-id']!;
+      const lot = cat.lots.find((l) => l.id === id)!;
+      const v = lotView(id, cat);
+      const b = cat.buildings.find((x) => x.id === lot.buildingId)!;
+      const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+      const plot = lot.kind === 'townhouse' ? String(Math.round(lot.plotArea) / 100).replace('.', ',') : '';
+      const where = lot.kind === 'townhouse' ? `участок ${plot} сот., ${lc(b.name)}` : `${lot.floor}-й этаж из ${b.floors}, ${lc(b.name)}`;
+      const want = `${v.title.replace(' · ', ', ')}, ${where}, ЖК «${v.zhk.name}». ${viewLine(v.view)}. ${finishLabel(v.finish)}. `;
+      const got = t(o, 'description')!;
+      return got.startsWith(want.replace(/[\u00a0\u202f]/g, ' ')) ? [] : [`${id}: «${got.slice(0, want.length)}» ≠ «${want}»`];
+    });
+    expect(bad).toEqual([]);
+    expect(t(yrlOf(offersYrl, 'sg-t2-1'), 'description')).toMatch(/^Таунхаус, [\d,]+ м², участок \d+,\d+ сот\., /);
   });
   it('план первым (файл plans), 2–4 кадра ЖК, концовка ч. 7, даты ≤ generation-date', () => {
     const plans = new Set(planFileRefs(cat).map((r) => `/plans/${r.file}.png`));
@@ -204,6 +254,37 @@ describe('YRL realty: структура и данные', () => {
     expect(t(yrlOf(offers, 'oy-k1-26'), 'creation-date')).toBe(t(yrlOf(offersYrl, 'oy-k1-26'), 'creation-date')); // раньше — salesStart
     expect(t(yrlOf(offers, 'sg-t2-1'), 'creation-date')).toBe('2026-11-01T00:05:00+03:00'); // в день эпохи — дата фида
     expect(t(yrlOf(offers, 'sg-t2-1'), 'last-update-date')).toBe('2026-11-01T00:05:00+03:00');
+  });
+  it('lock записан на эпоху (seo-lock --write, DoD §6.9): у всех 627 creation = last-update = дата фида', () => {
+    const fs = () => cat.asOf;
+    const xml = yrl(ctxAt(cat, { firstSeen: fs }));
+    expect(checkYrl(xml)).toEqual([]);
+    const offers = kids(parse(xml), 'offer');
+    const gen = t(parse(xml), 'generation-date');
+    expect(offers).toHaveLength(627);
+    expect(yrlDiff(cat, offers, fs)).toEqual([]);
+    const dates = new Set(offers.flatMap((o) => [t(o, 'creation-date'), t(o, 'last-update-date')]));
+    expect([...dates]).toEqual([gen]); // буквальный D93 дал бы эпоху 10:00 — позже даты фида (вопрос в ядре)
+  });
+  it('yrlDates(): создание ≤ обновление ≤ дата фида на любых входах; T10:00 у прошлых дней', () => {
+    const asOf = '2026-11-01';
+    const days = ['2024-03-01', '2026-10-04', '2026-10-31', asOf];
+    for (const statusDate of days)
+      for (const updatedAt of days.filter((d) => d >= statusDate))
+        for (const salesStart of [undefined, ...days])
+          for (const firstSeen of [undefined, ...days]) {
+            const d = yrlDates({ asOf, statusDate, updatedAt, salesStart, firstSeen });
+            const at = JSON.stringify({ statusDate, updatedAt, salesStart, firstSeen });
+            expect(d.creation <= d.lastUpdate && d.lastUpdate <= d.generation, at).toBe(true);
+            for (const v of [d.creation, d.lastUpdate]) expect(v === d.generation || v.endsWith('T10:00:00+03:00'), at).toBe(true);
+          }
+    expect(yrlDates({ asOf, statusDate: '2026-10-31', updatedAt: '2026-10-31' })).toEqual({
+      creation: '2026-10-31T10:00:00+03:00',
+      lastUpdate: '2026-10-31T10:00:00+03:00',
+      generation: '2026-11-01T00:05:00+03:00',
+    });
+    const max = yrlDates({ asOf, statusDate: '2026-01-01', updatedAt: '2026-10-04', salesStart: '2024-03-01', firstSeen: '2026-10-20' });
+    expect([max.creation, max.lastUpdate]).toEqual(['2026-10-20T10:00:00+03:00', '2026-10-20T10:00:00+03:00']);
   });
   it('ID фида демо — 0, координат нет; описание ≤ 1 000 знаков (50 §50.10)', () => {
     expect(offersYrl.every((o) => t(o, 'yandex-building-id') === '0' && t(o, 'yandex-house-id') === '0')).toBe(true);
@@ -262,7 +343,21 @@ describe('YML «Квартиры в ЖК»: структура и данные',
         Отделка: YML_FINISH[p.finish.base],
       });
       expect(t(o, 'description')!.endsWith(feedDescription(id, {}, cat))).toBe(true);
+      // место — одно из seo.place (как в lib/seo.ts), без повтора города
+      expect(t(o, 'description')!.startsWith(`ЖК «${p.name}» ${p.seo.place.text}. `), id).toBe(true);
+      expect(
+        kids(o, 'picture')
+          .map((n) => local(text(n)!))
+          .filter((src) => !src.startsWith(`/_astro/${id}-`)),
+      ).toEqual([]);
     }
+    expect(
+      t(
+        zhkOffers.find((o) => o.attrs.id === 'zhk-oy'),
+        'description',
+      ),
+    ).toMatch(/^ЖК «Ольховый яр» у лесного оврага в Апрелевке\. /);
+    expect(zhkOffers.filter((o) => (t(o, 'description')!.match(/ в Апрелевке/g) ?? []).length > 1)).toEqual([]);
     // литералы: ТЗ — business_plus → «Бизнес», 7–9 этажей → 9, предчистовая → «Черновая» (не завышаем, ст. 5 38-ФЗ)
     const tz = params(zhkOffers.find((o) => o.attrs.id === 'zhk-tz')!);
     expect([tz['Класс жилья'], tz['Число этажей'], tz.Отделка]).toEqual(['Бизнес', '9', 'Черновая']);
@@ -326,7 +421,10 @@ describe('YML «Квартиры в ЖК»: структура и данные',
           Этажи: lo === hi ? String(lo) : `${lo}–${hi}`,
           'Число объявлений': String(free.length),
         });
-        expect(t(o, 'description')).toMatch(th ? / в продаже, [23] уровня, / : / (квартира|квартиры|квартир) в продаже, этажи /);
+        // один этаж — «2-й этаж», диапазон — «этажи 1–2» (не «этажи 2»)
+        const where = th ? `${v.levels} уровня` : lo === hi ? `${lo}-й этаж` : `этажи ${lo}–${hi}`;
+        expect(t(o, 'description'), o.attrs.id).toContain(` в продаже, ${where}, `);
+        expect(t(o, 'description')).not.toMatch(/этажи \d+,/);
       }
     }
     const th = rows.filter((o) => t(o, 'categoryId') === '2');
@@ -394,6 +492,37 @@ describe('правила строк YML на краях данных (D92)', () 
     expect(ymlCoverage(b, k)).toEqual([]);
     return kids(child(child(parse(b), 'shop')!, 'offers')!, 'offer').filter((o) => t(o, 'set-ids') === 'tz');
   };
+  /** Каталог, где у ТЗ свободными остаются только `keep` лотов 2-комнатных (прочие свободные ТЗ проданы) */
+  const only = (keep: number): Catalog => {
+    const kept = new Set(
+      lotsOf({ projectId: 'tz', tip: '2-komnatnye' }, cat)
+        .slice(0, keep)
+        .map((u) => u.id),
+    );
+    const sell = new Set(
+      lotsOf({ projectId: 'tz' }, cat)
+        .filter((u) => !kept.has(u.id))
+        .map((u) => u.id),
+    );
+    return { ...cat, lots: cat.lots.map((l) => (sell.has(l.id) ? { ...l, status: 'sold', inSale: false, hasPage: false } : l)) };
+  };
+  it(`порог ЖК ${GROUP_MIN_FREE} свободных: 19 — только планировки, 20 и 21 — строка-группа`, () => {
+    expect(lotsOf({ projectId: 'tz', tip: '2-komnatnye' }, cat).length).toBeGreaterThan(21);
+    const groupCount = (n: number) => {
+      const rows = rowsOf(only(n));
+      expect(rows.reduce((s, o) => s + Number(params(o)['Число объявлений']), 0)).toBe(n);
+      const g = rows.find((o) => o.attrs.id === 'tz-2-komnatnye');
+      return g ? params(g)['Число объявлений'] : null;
+    };
+    expect([19, 20, 21].map(groupCount)).toEqual([null, '20', '21']);
+  });
+  it('ymlCoverage: лишняя строка (двойной счёт лотов) — тоже ошибка, не только недосчёт', () => {
+    const row = /<offer id="tz-studii">[\s\S]*?<\/offer>\n/.exec(ymlXml)![0];
+    const dup = ymlXml.replace(row, row + row.replace('id="tz-studii"', 'id="tz-studii-2"'));
+    const n = Number(/<param name="Число объявлений">(\d+)</.exec(row)![1]);
+    const want = lotsOf({ projectId: 'tz' }, cat).length;
+    expect(ymlCoverage(dup, ctx)).toEqual([`ЖК tz: в строках YML ${want + n} объявлений из ${want} свободных`]);
+  });
   it('порог типа: 3 свободных — строка-группа, 2 — строки-планировки', () => {
     const three = rowsOf(leave('4-komnatnye', 3));
     expect(params(three.find((o) => o.attrs.id === 'tz-4-komnatnye')!)['Число объявлений']).toBe('3');
@@ -515,8 +644,9 @@ describe('эпохи (D7): даты сдвигаются, таблица ожи�
     expect(ids.length).toBeGreaterThan(0);
     expect(ids.map((id) => t(yrlOf(offers, id), 'built-year'))).toEqual(ids.map(() => '2023'));
   });
-  it('offerDate: день до эпохи — 10:00, день эпохи — дата фида', () => {
-    expect(offerDate('2026-10-31', cat)).toBe('2026-10-31T10:00:00+03:00');
-    expect(offerDate('2026-11-01', cat)).toBe('2026-11-01T00:05:00+03:00');
+  it('yrlDates: день до эпохи — 10:00, день эпохи — дата фида', () => {
+    const at = (d: string) => yrlDates({ asOf: cat.asOf, statusDate: d, updatedAt: d }).creation;
+    expect(at('2026-10-31')).toBe('2026-10-31T10:00:00+03:00');
+    expect(at('2026-11-01')).toBe('2026-11-01T00:05:00+03:00');
   });
 });

@@ -19,7 +19,7 @@ import {
   type Unit,
 } from './load.ts';
 import { LEGEND, MORTGAGE_REF, priceSub } from './schema.ts';
-import { isPublicState, projectSaleState, promoChip, unitTitle } from './status.ts';
+import { STAGES, isPublicState, projectSaleState, promoChip, unitTitle } from './status.ts';
 import { DocFiles, MortgagePrograms } from '../../types/catalog.ts';
 import type {
   Building,
@@ -40,12 +40,13 @@ import type {
   ProjectId,
   Promo,
   QueueLegal,
+  Stage,
   ZhkFacts,
   ZhkView,
 } from '../../types/catalog.ts';
 
-/** building-state фида — та же функция для фида и feeds-assert (qa-gates берёт её через indexes) */
-export { feedBuildingState } from './status.ts';
+/** building-state и даты YRL — те же функции для фида и feeds-assert (qa-gates берёт их через indexes) */
+export { feedBuildingState, yrlDates } from './status.ts';
 
 // ── Индексы ──
 
@@ -250,6 +251,11 @@ export const storage = (scope: ProjectId | { phaseId: string }, cat: Catalog = g
 /** Акции: идёт — start ≤ asOf ≤ end; опубликована (T20) — end ≥ asOf − 30 (D54) */
 export const isActive = (o: Promo, asOf: string) => o.start <= asOf && asOf <= o.end;
 export const activeOffers = (cat: Catalog = getCatalog()) => cat.offers.filter((o) => isActive(o, cat.asOf));
+/**
+ * Акции чипов и B15 (70 §70.6.4, D83): идущие и ещё не начавшиеся (`end ≥ asOf`) — у будущей до старта чип
+ * «с {start:date}», со старта L0 переключает на «до {end:date}» (`promoChips()`). Закончившиеся — нет
+ */
+export const chipOffers = (cat: Catalog = getCatalog()) => cat.offers.filter((o) => o.end >= cat.asOf);
 export function publishedOffers(cat: Catalog = getCatalog()): Promo[] {
   const limit = new Date(Date.parse(`${cat.asOf}T00:00:00Z`) - 30 * 86_400_000).toISOString().slice(0, 10);
   return cat.offers.filter((o) => o.end >= limit);
@@ -282,7 +288,17 @@ export function getQueueLegal(id: string, cat: Catalog = getCatalog()): QueueLeg
     ...(ph.rve ? { rve: { number: ph.rve.number, date: ph.rve.date } } : {}),
     contract: built ? 'dkp' : 'ddu',
     escrowBank: built || !d ? null : (d.escrowBank ?? cat.company.bank),
+    accreditation: built || !d ? [] : accreditationOf(d.accreditation, cat),
   };
+}
+/** Аккредитация: банк — кредитор `mortgage-programs.json` (без файла — эталон MORTGAGE_REF) */
+function accreditationOf(xs: readonly { bankId: string; date: string }[], cat: Catalog): QueueLegal['accreditation'] {
+  const creditors = mortgagePrograms(cat).creditors;
+  return xs.map((a) => ({
+    bankId: a.bankId,
+    name: need(creditors.find((c) => c.id === a.bankId)?.name, `банка ${a.bankId} в mortgage-programs.json`),
+    date: a.date,
+  }));
 }
 /** Очереди ЖК на сайте, по порядку */
 export const queuesOf = (zhk: ProjectId, cat: Catalog = getCatalog()) => sitePhases(zhk, cat).map((p) => getQueueLegal(p.id, cat));
@@ -825,10 +841,9 @@ export function landUse(houses: readonly Pick<BuildingView, 'kind' | 'floors'>[]
   return houses.some((b) => b.kind === 'townhouseBlock') ? `${main}, блокированная жилая застройка` : main;
 }
 
-/** Готовность корпусов на дату (отчёт застройщика): последний месяц хода стройки не позже `until` */
+/** Готовность корпусов на дату (отчёт застройщика): последний месяц хода стройки не позже `until`; раньше — null */
 export function progressAt(zhk: ProjectId, until: string, cat: Catalog = getCatalog()): ConstructionView | null {
-  const months = constructionOf(zhk, cat);
-  return months.find((m) => m.date <= until) ?? months.at(-1) ?? null;
+  return constructionOf(zhk, cat).find((m) => m.date <= until) ?? null;
 }
 /** Квартал даты: «2026-10-30» → «2026-Q4» */
 export const quarterOf = (iso: string) => `${iso.slice(0, 4)}-Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}`;
@@ -848,6 +863,35 @@ const prevQuarter = (q: string) => {
  */
 export function reportQuarter(doc: { type: DocumentItem['type']; date: string }): string | null {
   return doc.type === 'report' ? prevQuarter(quarterOf(doc.date)) : null;
+}
+/** Строка хода стройки отчёта; `floorsDone` у корпуса с закрытым каркасом (стадия после frame) — его этажность */
+export interface ReportProgressRow {
+  building: { id: string; n: number; name: string };
+  stage: Stage;
+  pct: number;
+  floorsDone: number | null;
+}
+/** Ход стройки отчёта застройщика на конец отчётного квартала — одна проекция для сводки T14 и таблицы PDF */
+export interface ReportProgress {
+  quarter: string;
+  /** Последний день отчётного квартала: договоры и свободные — на него */
+  end: string;
+  /** Дата месяца хода стройки (≤ end); месяцев до конца квартала нет — null */
+  date: string | null;
+  rows: ReportProgressRow[];
+}
+const FRAME = STAGES.indexOf('frame');
+/** Отчёт застройщика: квартал, его конец и ход стройки на конец квартала; у прочих документов и без ЖК — null */
+export function reportProgress(doc: Pick<DocumentItem, 'type' | 'date' | 'projectId'>, cat: Catalog = getCatalog()): ReportProgress | null {
+  const quarter = reportQuarter(doc);
+  if (!quarter || !doc.projectId) return null;
+  const end = quarterEnd(quarter);
+  const pr = progressAt(doc.projectId, end, cat);
+  const rows = (pr?.progress ?? []).map((x) => ({
+    ...x,
+    floorsDone: x.floorsDone ?? (STAGES.indexOf(x.stage) > FRAME ? buildingOf(x.building.id, cat).floors : null),
+  }));
+  return { quarter, end, date: pr?.date ?? null, rows };
 }
 const Q_TOKEN = /\{\{q \d{4}-Q[1-4]\}\}/;
 /** Название документа с раскрытыми токенами легенды; у отчёта квартал — reportQuarter() */
@@ -999,15 +1043,14 @@ function fieldRows(doc: DocumentItem, requisites: boolean, cat: Catalog): DocRow
         { k: 'Гарантийный срок', v: upper1(warranty), brief: B },
       ];
     case 'report': {
-      const q = reportQuarter(doc);
-      const pr = p && q ? progressAt(p.id, quarterEnd(q), cat) : null;
+      const r = reportProgress(doc, cat);
       return [
         { k: 'Застройщик', v: party, brief: B },
         { k: 'Объект', v: object, brief: B },
-        { k: 'Отчётный период', v: q ? upper1(quarterLong(q)) : '—', brief: B },
+        { k: 'Отчётный период', v: r ? upper1(quarterLong(r.quarter)) : '—', brief: B },
         {
           k: 'Готовность корпусов',
-          v: pr ? pr.progress.map((x) => `${x.building.name.toLowerCase()} — ${x.pct}${NBSP}%`).join(', ') : '—',
+          v: r?.rows.length ? r.rows.map((x) => `${x.building.name.toLowerCase()} — ${x.pct}${NBSP}%`).join(', ') : '—',
           brief: B,
         },
         { k: 'Срок ввода по проектной декларации', v: perQueue((x) => quarterLong(x.readyQuarter)) },
@@ -1103,14 +1146,14 @@ export function docFiles(at = DOC_FILES): DocFiles | null {
 
 /**
  * Документ для DocCard и сводки T14: заголовок с раскрытыми токенами, строка «№ … от …», сводка (без ИНН и ОГРН,
- * D32), размер PDF — только из манифеста той же эпохи (PDF другой эпохи несут другие даты: размера нет)
+ * D32), размер PDF — только из манифеста той же эпохи и того же файла (PDF другой эпохи несут другие даты, у
+ * переименованного документа файл другой: размера нет). `files` — манифест (по умолчанию — сборочный)
  */
-export function docView(doc: DocumentItem, cat: Catalog = getCatalog()): DocView {
+export function docView(doc: DocumentItem, cat: Catalog = getCatalog(), files: DocFiles | null = docFiles()): DocView {
   const title = docTitle(doc, cat);
   const rows = docRows(doc, cat);
-  const m = docFiles();
-  const f = m?.epoch === cat.asOf ? m.files[doc.id] : undefined;
-  const ok = f && f.file === doc.file;
+  const own = files?.epoch === cat.asOf ? files.files[doc.id] : undefined;
+  const f = own?.file === doc.file ? own : undefined;
   return {
     id: doc.id,
     type: doc.type,
@@ -1125,8 +1168,8 @@ export function docView(doc: DocumentItem, cat: Catalog = getCatalog()): DocView
     rows,
     file: doc.file,
     pages: doc.pages,
-    size: ok ? fileSize(f.bytes) : null,
-    bytes: ok ? f.bytes : null,
+    size: f ? fileSize(f.bytes) : null,
+    bytes: f ? f.bytes : null,
     eisgsUrl: doc.eisgsUrl,
     demo: doc.demo,
   };
@@ -1331,10 +1374,17 @@ export function tokenText(t: Token, fmt?: string): string {
 }
 
 /**
- * Похоже на токен, но не по грамматике TOKEN_RE: `{asof}`, `{x:Q}`, `{x:q2}`, `{x.y}}`, `{x|y}` — опечатка, иначе ушла бы
- * в текст как есть. Легенда `{{d …}}` и код `${…}` сюда не попадают (пробел, `$`, двойная скобка в начале)
+ * Похоже на токен, но не по грамматике TOKEN_RE: `{asof}`, `{x:Q}`, `{x:q2}`, `{x.y}}`, `{x|y}`. Узкая форма для текстов
+ * с кодом; в юр. тексте строже — strayBraces()
  */
 export const TOKEN_LIKE_RE = /(?<![{$])\{[A-Za-z][^{}\s]*\}{1,2}/g;
+/** Токен легенды `{{d 2026-11-14}}`, `{{m 2026-10}}`, `{{q 2027-Q2}}`, `{{y 2026}}` (D7) — раскрывает expand() */
+export const LEGEND_TOKEN_RE = /\{\{[dmqy] [0-9Q-]+\}\}/g;
+/**
+ * Фигурные скобки, оставшиеся в тексте после подстановки токенов 70 и вне токенов легенды: любая — опечатка
+ * (`{{company.phone}}`, `{ company.phone }`, `{company.phone`, `{компания.телефон}` …). Возвращает слова со скобкой
+ */
+export const strayBraces = (text: string): string[] => text.replace(LEGEND_TOKEN_RE, ' ').match(/[^\s{}]*[{}][^\s]*/g) ?? [];
 
 /** Подстановка всех `{token}` в тексте; неизвестный токен или опечатка — ошибка сборки (legal-tokens.test ловит раньше) */
 export function fillTokens(text: string, tokens: LegalTokens): string {
@@ -1343,16 +1393,17 @@ export function fillTokens(text: string, tokens: LegalTokens): string {
     if (!t) throw new Error(`[legal-tokens] нет токена «${name}»`);
     return tokenText(t, fmt);
   });
-  const typo = out.match(TOKEN_LIKE_RE);
-  if (typo) throw new Error(`[legal-tokens] не токен по грамматике 70 §70.18: ${typo.join(', ')}`);
+  const typo = strayBraces(out);
+  if (typo.length) throw new Error(`[legal-tokens] не токен по грамматике 70 §70.18: ${typo.join(', ')}`);
   return out;
 }
 
 // ── [legend-sync]: данные = SPEC §2 (гейт qa-gates, тест data) ──
 
-export function legendSync(cat: Catalog = getCatalog()): string[] {
+/** Расхождения данных с эталоном легенды SPEC §2; `ref` — LEGEND (тест подменяет значения и ждёт ошибку на каждом) */
+export function legendSync(cat: Catalog = getCatalog(), ref: typeof LEGEND = LEGEND): string[] {
   const e: string[] = [];
-  const L = LEGEND;
+  const L = ref;
   const { units } = byId(cat);
   const eq = (what: string, got: number, want: number) => got !== want && e.push(`${what}: ${got}, по SPEC §2 — ${want}`);
   eq('квартир в данных', units.filter((u) => u.kind === 'apartment').length, L.apartments);

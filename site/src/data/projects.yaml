@@ -74,7 +74,8 @@ developers:
   - { id: sz-vl, legalName: ООО «СЗ „Окоём Луг“», inn: '0000000000', ogrn: '0000000000000' }
   - { id: uk, legalName: ООО «Окоём Сервис», inn: '0000000000', ogrn: '0000000000000' }
 
-# Порядок: РНС → декларация → ЗОС → ДДУ (01 §5.5). commercialName — имя ЖК в рекламе (ч. 7 ст. 28 38-ФЗ)
+# Порядок: РНС → декларация → ЗОС → ДДУ (01 §5.5). commercialName — имя ЖК в рекламе (ч. 7 ст. 28 38-ФЗ).
+# accreditation — дом аккредитован банком-кредитором (bankId — creditors в mortgage-programs.json; T18, 20 §20.15)
 declarations:
   - id: tz-decl
     projectId: tz
@@ -85,6 +86,7 @@ declarations:
     declaration: { date: '2024-03-22', url: 'https://xn--80az8a.xn--d1aqf.xn--p1ai/' }
     zos: { date: '2024-04-12' }
     land: { kind: own, date: '2023-11-20' }
+    accreditation: [{ bankId: demo-bank, date: '2024-04-26' }]
   - id: oy-decl
     projectId: oy
     developerId: sz-oy
@@ -94,6 +96,7 @@ declarations:
     declaration: { date: '2025-06-16', url: 'https://xn--80az8a.xn--d1aqf.xn--p1ai/' }
     zos: { date: '2025-07-04' }
     land: { kind: lease, date: '2024-12-10' }
+    accreditation: [{ bankId: demo-bank, date: '2025-07-18' }]
   - id: vl1-decl
     projectId: vl
     developerId: sz-vl
@@ -103,6 +106,7 @@ declarations:
     declaration: { date: '2026-10-06', url: 'https://xn--80az8a.xn--d1aqf.xn--p1ai/' }
     zos: { date: '2026-10-27' }
     land: { kind: own, date: '2026-03-02' }
+    accreditation: [{ bankId: demo-bank, date: '2026-10-30' }]
 
 projects:
   # ── Сосновая гряда: сдан, ДКП ──
@@ -150,7 +154,7 @@ projects:
     seo:
       place: { prep: на Новорижском шоссе, text: у соснового бора в Истринском округе }
       okrug: городской округ Истра
-    feed: { yandexBuildingId: '0' }
+    feed: { yandexBuildingId: '0', locality: Павловская Слобода } # населённый пункт YRL (в locality — только округ)
     developerId: sz-sg
     salesOfficeId: office-main
     phases:
@@ -242,7 +246,7 @@ projects:
     seo:
       place: { prep: на Рублёвке, text: у липового парка в Одинцовском округе }
       okrug: Одинцовский городской округ
-    feed: { yandexBuildingId: '0' }
+    feed: { yandexBuildingId: '0', locality: Жуковка } # населённый пункт YRL (в locality — только округ)
     developerId: sz-sl
     salesOfficeId: office-main
     phases:
@@ -315,7 +319,7 @@ projects:
     seo:
       place: { prep: на Дмитровском шоссе, text: у Пестовского водохранилища в Мытищинском округе }
       okrug: городской округ Мытищи
-    feed: { yandexBuildingId: '0' }
+    feed: { yandexBuildingId: '0', locality: Пестово } # населённый пункт YRL (в locality — только округ)
     developerId: sz-tz
     salesOfficeId: office-tz
     phases:
