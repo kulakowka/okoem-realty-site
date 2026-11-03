@@ -1,6 +1,8 @@
 // Рассрочка (10 §10.18.6, 10 §10.18.5 № 11): график, срок до квартала ввода, Σ = цене
 import { describe, expect, it } from 'vitest';
 import { addMonths, maxMonths, quarterStart, schedule } from './installment.ts';
+import { INSTALLMENT, INSTALLMENT_MAX } from '../../scripts/catalog/calc/etalons.ts';
+import { installmentQueue } from '../components/buy/installment-terms.ts';
 
 describe('даты', () => {
   it('addMonths: конец месяца и год', () => {
@@ -49,4 +51,17 @@ describe('schedule', () => {
       expect(s.down + s.pay * (s.count - 1) + s.last).toBe(price);
     }
   });
+});
+
+// Общая таблица эталонов data (scripts/catalog/calc/etalons.ts): № 11 и предельные сроки очередей при epoch 2026-11-01
+
+describe('рассрочка — общая таблица etalons.ts', () => {
+  it('№ 11: помесячно и поквартально', () => {
+    const { price, downPct, months } = INSTALLMENT;
+    const m = schedule({ price, downPct, months, step: 1, start: '2026-11-01' });
+    const q = schedule({ price, downPct, months, step: 3, start: '2026-11-01' });
+    expect({ each: m.pay, count: m.count, last: m.last }).toEqual(INSTALLMENT.monthly);
+    expect({ each: q.pay, count: q.count, last: q.last }).toEqual(INSTALLMENT.quarterly);
+  });
+  it.each(Object.entries(INSTALLMENT_MAX))('%s: предельный срок %i мес.', (id, max) => expect(installmentQueue(id)?.max).toBe(max));
 });

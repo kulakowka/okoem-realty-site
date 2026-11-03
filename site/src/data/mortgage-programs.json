@@ -66,19 +66,6 @@
       "feesRub": 0,
       "eligibility": { "ageMin": 18, "ageMax": 50, "incomeMinRub": 150000, "region": "Москва и МО" },
       "source": { "title": "Минцифры России. Льготная ипотека для IT-специалистов", "asOf": "2026-10-01" }
-    },
-    {
-      "id": "military",
-      "status": "draft",
-      "title": "Военная ипотека",
-      "creditorId": "demo-bank",
-      "minDownPct": 20,
-      "minTermYears": 3,
-      "maxTermYears": 30,
-      "minLoan": 300000,
-      "feesRub": 0,
-      "eligibility": { "region": "Москва и МО" },
-      "source": { "title": "Росвоенипотека. Условия программы (не проверено)", "asOf": "2026-10-01" }
     }
   ],
   "combos": [{ "id": "family+market", "structure": "two-contracts", "parts": ["family", "market"] }]

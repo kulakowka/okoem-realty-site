@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { calcMortgage, partOf } from './mortgage.ts';
 import { psk, pskOfPart, pskRange } from './psk.ts';
 import { TERMS } from '../components/buy/terms.fixture.ts';
+import { PSK_RANGE } from '../../scripts/catalog/calc/etalons.ts';
 
 describe('psk', () => {
   it('аннуитет без страхования — ПСК = ставке', () => {
@@ -38,4 +39,12 @@ describe('pskRange', () => {
             expect(v).toBeLessThanOrEqual(hi);
           }
   });
+});
+
+// Общая таблица эталонов data (scripts/catalog/calc/etalons.ts)
+
+describe('pskRange — общая таблица etalons.ts', () => {
+  it.each(PSK_RANGE.filter((e) => e.program !== 'it'))('№ $n: $program', (e) =>
+    expect(pskRange(TERMS, e.program as 'market' | 'family')).toEqual(e.expect),
+  );
 });

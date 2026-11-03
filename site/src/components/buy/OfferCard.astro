@@ -1,8 +1,9 @@
 ---
 // Карточка акции (30 §30.9.3, 70 §70.6.3, D54, D83): кадр ЖК 4:3 → чип promo → заголовок 500 20/26 без чисел →
-// условия ≤ 3 строк → Do (offer) + Dz → «Условия акции». Корень — section[data-ad="offer"][data-end]: L0 прячет
-// истёкшую (ended-{d}); до старта — «Начнётся …» и чип «с …» (data-before / data-after), после — «Действует до …».
-// Где: T19 (buy), «Акция» на лоте (lot), B15 (complex). Страница передаёт Base dates {start: [start], end: [end]}.
+// срок → Do (offer) + Dz → «Условия акции». Корень — section[data-ad="offer"][data-end]. Предохранитель дат: до старта —
+// «Начнётся …» и чип «с …», после — «Действует до …» (data-before / data-after = start); после конца карточка скрыта
+// (data-before = end). Страница кладёт даты в Base dates — offerDates() из offers.ts. Завершённая на сборке — без дат.
+// Где: T19 (buy), «Акция» на лоте (lot), B15 (complex).
 import type { Promo } from '~/types/catalog';
 import type { HLevel } from '~/types/contracts';
 import Img from '../ui/Img.astro';
@@ -11,10 +12,10 @@ import Disclaimer from '../ui/Disclaimer.astro';
 import Icon from '../ui/Icon.astro';
 import { IMG } from '~/lib/images';
 import { url } from '~/lib/routes';
-import { dateShort } from '~/lib/format';
 import { tp } from '~/lib/typograf';
 import { legend } from '~/lib/legend';
 import { dateLong, offerDisclosure } from './disclosure';
+import { chipText, offerState } from './offers';
 
 interface Props {
   offer: Promo;
@@ -23,41 +24,38 @@ interface Props {
 const { offer: o, hLevel = 3 } = Astro.props;
 const H = `h${hLevel}` as 'h2' | 'h3' | 'h4';
 const zhk = o.appliesTo.projectIds[0]!;
-const asOf = legend().asOf();
-const ended = o.end < asOf;
-const soon = o.start > asOf;
-// чип: «−5 % · до 01.03.2027»; до старта — «−3 % · с 14.11.2026» (D83, 70 §70.6.4)
-const chipAfter = tp(o.chip.replace('{end:date}', dateShort(o.end)));
-const chipBefore = tp(o.chip.replace(/до \{end:date\}/, `с ${dateShort(o.start)}`));
+const state = offerState(o, legend().asOf());
 const id = `offer-${o.id}`;
 ---
 
-<section class="offer" data-ad="offer" data-end={o.end} aria-labelledby={id}>
+<section class="offer" data-ad="offer" data-end={o.end} data-before={state === 'ended' ? undefined : o.end} aria-labelledby={id}>
   <div class="offer__img">
     <Img id={`${zhk}-EXT`} sizes={IMG.cover} />
   </div>
   <div class="offer__body">
-    <p class="offer__chips">
-      {soon ? (
-        <>
-          <span data-before={o.start}>
-            <Badge kind="promo">{chipBefore}</Badge>
-          </span>
-          <span data-after={o.start}>
-            <Badge kind="promo">{chipAfter}</Badge>
-          </span>
-        </>
-      ) : (
-        <Badge kind="promo">{chipAfter}</Badge>
-      )}
-    </p>
+    {state !== 'ended' && (
+      <p class="offer__chips">
+        {state === 'soon' ? (
+          <>
+            <span data-before={o.start}>
+              <Badge kind="promo">{tp(chipText(o, 'before'))}</Badge>
+            </span>
+            <span data-after={o.start}>
+              <Badge kind="promo">{tp(chipText(o, 'after'))}</Badge>
+            </span>
+          </>
+        ) : (
+          <Badge kind="promo">{tp(chipText(o, 'after'))}</Badge>
+        )}
+      </p>
+    )}
     <H class="offer__t" id={id}>
       {tp(o.title)}
     </H>
     <p class="offer__when">
-      {ended ? (
+      {state === 'ended' ? (
         tp(`Акция завершилась ${dateLong(o.end)}`)
-      ) : soon ? (
+      ) : state === 'soon' ? (
         <>
           <span data-before={o.start}>{tp(`Начнётся ${dateLong(o.start)}`)}</span>
           <span data-after={o.start}>{tp(`Действует до ${dateLong(o.end)}`)}</span>

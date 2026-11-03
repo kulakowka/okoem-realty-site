@@ -1,5 +1,5 @@
-/* Hero T17, T18 (20 §20.15, D85 п. 2): без чисел кредита. Критический CSS — импорт страницы, инлайн в <head>:
-   buy.css приходит после hero, и H1 из него менял бы размер после первой отрисовки (CLS). */
+/* Hero T17–T20 (20 §20.1 «Text», §20.15–20.16, D85 п. 2): без чисел кредита. Критический CSS — импорт страницы, инлайн
+   в <head>: buy.css приходит после hero, и H1 из него менял бы размер после первой отрисовки (CLS). */
 @layer components {
   .way-hero {
     display: flex;
@@ -13,39 +13,100 @@
   .way-hero h1 {
     max-inline-size: 14em;
     margin: 0;
-    font: 500 clamp(2.5rem, 1.9rem + 2.4vw, 3.75rem) / 1.08 var(--font-sans);
+    font: 500 clamp(2.125rem, 1.4rem + 3.4vw, 3.75rem) / 1.08 var(--font-sans);
     letter-spacing: -0.02em;
   }
-  .way-hero > p {
-    margin: 0;
+  /* T17: H1 раздела 48→80 — площадь «Как купить / квартиру» больше лида в 3 строки на 360–412 (LCP — h1) */
+  .way-hero--hub h1 {
+    font-size: clamp(3rem, 2rem + 4.4vw, 5rem);
   }
-  .way-hero > .way-hero__asof {
-    font: 400 0.875rem/1.25rem var(--font-sans);
-    color: var(--stone-700);
+  .way-hero p {
+    margin: 0;
   }
   .way-hero__lede {
     max-inline-size: 22em;
     font-size: var(--fs-body);
   }
-  .way-hero > a {
+  /* низ hero: строка-оговорка (дата условий, срок акции) и ◀ */
+  .way-hero__foot {
+    position: relative;
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
     margin-block-start: var(--space-2);
+  }
+  .way-hero__note {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  /* правила акций T19 — по линии горизонта */
+  .way-rules {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .way-rules__t {
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .way-rules__p {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
   }
   @media (width >= 64em) {
     .way-hero__lede {
       max-inline-size: 30em;
     }
+    .way-rules {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
   }
-  /* мобайл: первый экран — только hero; «Условия на …» и ◀ прижаты к низу — переносы H1 при подмене шрифта
-     их не двигают, текст ниже не попадает в первый экран и не перебивает LCP */
+  /* мобайл (и cover — везде): hero на первый экран, низ прижат к линии горизонта — переносы H1 при подмене шрифта
+     его не двигают, блоки ниже не попадают в первый экран и не перебивают LCP */
   @media (width < 37.5em) {
     .way-hero {
       min-block-size: calc(100svh - var(--demo-h) - var(--header-h) - 2.75rem);
     }
-    .way-hero > .way-hero__asof {
+  }
+  .way-hero--cover {
+    min-block-size: calc(100svh - var(--demo-h) - var(--header-h) - 2.75rem);
+  }
+  @media (width < 37.5em) {
+    .way-hero__foot {
       align-self: stretch;
       margin-block-start: auto;
       padding-block-start: var(--space-4);
       border-block-start: 1px solid var(--color-horizon); /* линия горизонта (30 §30.1) */
     }
+  }
+  .way-hero--cover > .way-hero__foot {
+    align-self: stretch;
+    margin-block-start: auto;
+    padding-block-start: var(--space-5);
+    border-block-start: 1px solid var(--color-horizon);
+  }
+  /* «Дом с горизонтом»: солнце садится на линию горизонта — полукруг CSS над низом hero там, где hero растянут на
+     первый экран; не картинка (не кандидат LCP), не анимируется (0 анимаций в 1Э) */
+  @media (width < 37.5em) {
+    .way-hero__foot::before {
+      content: '';
+      position: absolute;
+      inset: auto 0 calc(100% + 1px) auto;
+      inline-size: 10rem;
+      aspect-ratio: 2;
+      border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+      background: linear-gradient(var(--cedar-100) 15%, var(--straw-300));
+    }
+  }
+  .way-hero--cover > .way-hero__foot::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 calc(100% + 1px) auto;
+    inline-size: clamp(7.5rem, 4rem + 18vw, 22rem);
+    aspect-ratio: 2;
+    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+    background: linear-gradient(var(--cedar-100) 15%, var(--straw-300));
   }
 }

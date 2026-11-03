@@ -1,0 +1,78 @@
+---
+// T19 «Акции» (20 §20.16, 70 §70.6, D54, D83; всегда 200): hero-обложка на первый экран (H1 — LCP-узел, карточки с
+// кадрами 4:3 — ниже) с правилами акций → OfferCard: идут → скоро → завершены ≤ 30 дней → «Как получить скидку» →
+// B14 subscribe. Пусто — «Сейчас акций нет. Напишем, когда появятся». ≥ 100 слов вне карточек (50 §50.13). Бар default.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Hero from '~/components/buy/Hero.astro';
+import SecHead from '~/components/buy/SecHead.astro';
+import Steps from '~/components/buy/Steps.astro';
+import OfferCard from '~/components/buy/OfferCard.astro';
+import LeadFinal from '~/components/buy/stub/LeadFinal.astro';
+import { listedOffers, offerDates } from '~/components/buy/offers';
+import { OFFER_RULES, OFFER_STEPS, OFFERS_LEDE } from '~/components/buy/offer-texts';
+import { getCatalog } from '~/lib/catalog/load';
+import { crumbs, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+import buyCss from '~/styles/buy/buy.css?url';
+import '~/styles/buy/critical/hero.css';
+
+const cat = getCatalog();
+const { live, ended } = listedOffers(cat);
+const dates = offerDates(live, cat.asOf);
+// все идущие и будущие кончились после сборки (D83) — пустое состояние показывает CSS по самой поздней дате
+const lastEnd = [...dates.end].sort().at(-1);
+const path = Astro.url.pathname;
+const m = meta('T19', { path });
+---
+
+<Base page="ui" barProfile="default" dates={dates}>
+  <Head slot="head" {...m} />
+  <Fragment slot="hero">
+    <Hero crumbs={crumbs(path)} h1={m.h1} lede={OFFERS_LEDE} cover>
+      <ul class="way-rules">
+        {OFFER_RULES.map((r) => (
+          <li class="way-rules__item">
+            <p class="way-rules__t">{tp(r.t)}</p>
+            <p class="way-rules__p">{tp(r.p)}</p>
+          </li>
+        ))}
+      </ul>
+    </Hero>
+  </Fragment>
+  <link rel="stylesheet" href={buyCss} />
+  <section class="section surface--alt" aria-labelledby="offers-live">
+    <div class="container way-sec way-sec--wide">
+      <SecHead id="offers-live" title="Предложения застройщиков" />
+      {live.length > 0 && (
+        <div class="offer-grid">
+          {live.map((o) => (
+            <OfferCard offer={o} />
+          ))}
+        </div>
+      )}
+      <p class="offer-empty" data-after={live.length ? lastEnd : undefined}>
+        {tp('Сейчас акций нет. Напишем, когда появятся.')}
+      </p>
+    </div>
+  </section>
+  {ended.length > 0 && (
+    <section class="section" aria-labelledby="offers-ended">
+      <div class="container way-sec way-sec--wide">
+        <SecHead id="offers-ended" title="Завершённые акции" />
+        <div class="offer-grid offer-grid--ended">
+          {ended.map((o) => (
+            <OfferCard offer={o} />
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+  <section class:list={['section', ended.length > 0 && 'surface--alt']} aria-labelledby="offers-how">
+    <div class="container way-sec way-sec--wide">
+      <SecHead id="offers-how" title="Как получить скидку" />
+      <Steps steps={OFFER_STEPS} variant="row" />
+    </div>
+  </section>
+  <LeadFinal form="subscribe" surface="tint" />
+</Base>

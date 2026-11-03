@@ -1,115 +1,203 @@
 ---
-// T18 «Способ покупки» (20 §20.15, тексты — 70 §70.14.1). Ипотечные: hero без чисел кредита → текст → (семейная —
-// FamilyCheck) → #raschet[data-ad="mortgage"] → блоки после; рассрочка — #raschet[data-ad="installment"] по всем ЖК
-// с рассрочкой. Один [data-ad] на странице (D85). Этап 1 — три способа с калькуляторами; остальные — этап 2.
-// TODO(buy): этап 2 — LotCard compact до {X} млн + Dz + → T16, B13 FAQ, B14 LeadForm (#zayavka), прочие способы.
+// T18 «Способ покупки» × 7 (20 §20.15; тексты — 70 §70.14.1, мета — 50 §50.8): hero без чисел кредита → блоки по
+// ways.ts → B13 → B14 #zayavka. Один [data-ad] — #raschet (ипотечные — mortgage, рассрочка — installment, D85).
+// Фон: блоки после hero — alt / base по очереди, #raschet и B14 — tint (20 §20.15). CTA и бар — SPEC §1.2 А, Б.
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
-import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Icon from '~/components/ui/Icon.astro';
+import ExtLink from '~/components/ui/ExtLink.astro';
+import LotCard from '~/components/catalog/LotCard.astro';
+import Hero from '~/components/buy/Hero.astro';
+import SecHead from '~/components/buy/SecHead.astro';
+import Steps from '~/components/buy/Steps.astro';
+import WayProse from '~/components/buy/WayProse.astro';
 import MortgageSection from '~/components/buy/MortgageSection.astro';
 import InstallmentSection from '~/components/buy/InstallmentSection.astro';
 import FamilyCheck from '~/components/buy/FamilyCheck.astro';
 import EscrowSteps from '~/components/buy/EscrowSteps.astro';
-import { WAY_TEXT, type WayBlock } from '~/components/buy/ways';
-import { PROGRAMS } from '~/components/buy/programs';
+import Faq from '~/components/buy/stub/Faq.astro';
+import LeadFinal from '~/components/buy/stub/LeadFinal.astro';
+import { WAY_TEXT, revisionText, type WayBlock } from '~/components/buy/ways';
+import { PROGRAMS, familyLimitMln, familyLots, partnerBanks } from '~/components/buy/programs';
 import { dateLong } from '~/components/buy/disclosure';
+import { getCatalog } from '~/lib/catalog/load';
 import { zhkView } from '~/lib/catalog/indexes';
-import { url, type Way } from '~/lib/routes';
+import { isPublished } from '~/lib/published';
+import { url, WAYS, type Way } from '~/lib/routes';
+import { crumbs, meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
-import { legend } from '~/lib/legend';
 import buyCss from '~/styles/buy/buy.css?url';
 import '~/styles/buy/critical/hero.css';
 
 export function getStaticPaths() {
-  return (Object.keys(WAY_TEXT) as Way[]).map((way) => ({ params: { way } }));
+  return WAYS.map((way) => ({ params: { way } }));
 }
 
 const way = Astro.params.way as Way;
-const w = WAY_TEXT[way]!;
-const credit = way !== 'rassrochka';
-// цена примера — «от» ЖК «Тихий затон» на дату легенды (из данных)
+const w = WAY_TEXT()[way];
+const path = Astro.url.pathname;
+const m = meta('T18', { path });
+const cat = getCatalog();
+// цена примера калькуляторов — «от» ЖК «Тихий затон» на дату легенды (из данных)
 const price = zhkView('tz').priceFrom ?? 15_000_000;
-const asOf = credit ? PROGRAMS.asOf : legend().asOf();
+const note = w.note && `Условия на ${dateLong(w.note === 'programs' ? PROGRAMS.asOf : cat.asOf)}`;
+const href = { raschet: '#raschet', zayavka: '#zayavka', catalog: url.kvartiry() }[w.cta.to];
+const ctx = w.cta.to === 'zayavka' && w.final.context ? JSON.stringify(w.final.context) : undefined;
+
+// фон: alt / base по очереди, #raschet — tint; B13 продолжает чередование, B14 — tint
+let k = 0;
+const surf = (b: WayBlock) => (b.kind === 'raschet' ? 'tint' : k++ % 2 === 0 ? 'alt' : 'base');
+const blocks = w.blocks.map((b) => ({ b, s: surf(b) }));
+const faqSurface = k % 2 === 0 ? 'alt' : 'base';
+
+const banks = partnerBanks(cat);
+const lots = w.blocks.some((b) => b.kind === 'lots') ? familyLots(6, cat) : [];
+const t16 = url.facet('pod-semeynuyu-ipoteku');
+const lotsMore = isPublished(t16)
+  ? { href: t16, label: 'Все квартиры под семейную ипотеку' }
+  : { href: url.kvartiry(), label: 'Все квартиры' };
+const lotZhk = [...new Set(lots.map((l) => l.zhk.id))];
+const credit = way === 'ipoteka' || way === 'semeynaya-ipoteka';
 ---
 
-<Base page="ui" barProfile="buy">
-  <Head slot="head" title={w.title} h1={w.h1} description={w.description} />
+<Base page="ui" barProfile={w.bar}>
+  <Head slot="head" {...m} />
   <Fragment slot="hero">
-    <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: 'Как купить', href: url.kakKupit() }, { label: w.h1 }]} />
-    <section class="way-hero container">
-      <h1>{tp(w.h1)}</h1>
-      <p class="lede way-hero__lede">{tp(w.lede)}</p>
-      <p class="way-hero__asof">{tp(`Условия на ${dateLong(asOf)}`)}</p>
-      <a class="btn btn--primary btn--l" href="#raschet" data-hero-cta>
-        {w.cta}
-      </a>
-    </section>
+    <Hero crumbs={crumbs(path)} h1={m.h1} lede={w.lede} cta={{ label: w.cta.label, href, ctx }}>
+      {note && <p class="way-hero__note">{tp(note)}</p>}
+    </Hero>
   </Fragment>
   <link rel="stylesheet" href={buyCss} />
-  {way === 'semeynaya-ipoteka' ? (
-    <section class="section surface--alt">
-      <div class="container way-split">
-        <div class="way-text">
-          {w.before.map((b: WayBlock) => (
-            <>
-              <h2>{tp(b.h)}</h2>
-              {b.p.map((p) => (
-                <p>{tp(p)}</p>
-              ))}
-            </>
-          ))}
+  {blocks.map(({ b, s }, i) =>
+    b.kind === 'raschet' ? (
+      <div class="section surface--tint">
+        <div class="container">
+          {credit ? (
+            <MortgageSection
+              price={price}
+              level={2}
+              heading="Расчёт ипотеки"
+              prog={way === 'semeynaya-ipoteka' ? 'family' : 'market'}
+              budgetLink
+              zayavka
+            />
+          ) : (
+            <InstallmentSection id="raschet" price={price} level={2} heading="Расчёт рассрочки" />
+          )}
         </div>
-        <FamilyCheck />
       </div>
-    </section>
-  ) : (
-    <section class="section surface--alt">
-      <div class="container way-text">
-        {w.before.map((b: WayBlock) => (
-          <>
-            <h2>{tp(b.h)}</h2>
-            {b.p.map((p) => (
-              <p>{tp(p)}</p>
-            ))}
-          </>
-        ))}
+    ) : b.kind === 'escrow' ? (
+      <div class:list={['section', s === 'alt' && 'surface--alt']}>
+        <div class="container">
+          <EscrowSteps />
+        </div>
       </div>
-    </section>
+    ) : b.kind === 'lots' ? (
+      <>
+        {/* TODO(core): LotCard без catalog.css — D76 [css-set] не даёт его T18 (просьба в inbox/core.md) */}
+        <section class:list={['section', s === 'alt' && 'surface--alt']} aria-labelledby="way-lots">
+          <div class="container way-sec way-sec--wide way-lots">
+            <SecHead
+              id="way-lots"
+              title={`Квартиры до ${familyLimitMln(cat)} млн ₽`}
+              lede="Цена — не выше лимита программы при двух детях и минимальном взносе. Ставка и лимит зависят от числа детей — посчитайте в калькуляторе выше."
+            />
+            <div class="way-lots__grid">
+              {lots.map((l) => (
+                <LotCard lot={l} variant="compact" showZhk />
+              ))}
+            </div>
+            <div class="way-dz">
+              {lotZhk.map((z) => (
+                <Disclaimer kind="zhk" zhk={z} />
+              ))}
+              <Disclaimer kind="price" />
+            </div>
+            <a class="btn btn--secondary way-lots__more" href={lotsMore.href}>
+              {lotsMore.label}
+              <Icon name="arrow-right" />
+            </a>
+          </div>
+        </section>
+      </>
+    ) : (
+      <section class:list={['section', s === 'alt' && 'surface--alt']} aria-labelledby={`way-b${i}`}>
+        <div
+          class:list={[
+            'container',
+            'way-sec',
+            b.kind === 'steps' && b.variant !== 'terms' && 'way-sec--wide',
+            b.kind === 'text' && b.aside && 'way-sec--aside',
+          ]}
+        >
+          <SecHead id={`way-b${i}`} title={b.h} lede={'lede' in b ? b.lede : undefined}>
+            {b.kind === 'steps' && b.variant === 'terms' && <p class="way-sec__meta">{tp(revisionText())}</p>}
+            {b.kind === 'text' && b.aside && <WayProse p={b.p} sub={b.sub} />}
+          </SecHead>
+          <div class="way-sec__body">
+            {b.kind === 'text' && !b.aside && <WayProse p={b.p} sub={b.sub} />}
+            {b.kind === 'text' && b.aside === 'family-check' && <FamilyCheck />}
+            {b.kind === 'steps' && <Steps steps={b.steps} variant={b.variant ?? (b.steps.length <= 5 ? 'row' : 'grid')} />}
+            {b.kind === 'list' && (
+              <ul class="way-list">
+                {b.items.map((x) => (
+                  <li>{tp(x)}</li>
+                ))}
+              </ul>
+            )}
+            {b.kind === 'banks' && (
+              <ul class="way-banks">
+                {banks.map((x) => (
+                  <li class="way-bank">
+                    <p class="way-bank__name">{tp(x.name)}</p>
+                    <p class="way-bank__lic">{tp(`Лицензия ${x.license}`)}</p>
+                    <dl class="way-bank__dl">
+                      {x.programs.length > 0 && (
+                        <div>
+                          <dt>Кредитор</dt>
+                          <dd>{tp(x.programs.join(', '))}</dd>
+                        </div>
+                      )}
+                      {x.escrow.length > 0 && (
+                        <div>
+                          <dt>Эскроу-агент</dt>
+                          <dd>{tp(x.escrow.map((z) => `ЖК «${z}»`).join(', '))}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {b.kind === 'article' && (
+              <div class="way-article">
+                {b.sections.map((x) => (
+                  <section class="way-article__sec">
+                    <h3>{tp(x.h)}</h3>
+                    {x.p.map((p) => (
+                      <p>{tp(p)}</p>
+                    ))}
+                  </section>
+                ))}
+                <section class="way-article__src">
+                  <h3>Источники</h3>
+                  <ul>
+                    {b.sources.map((x) => (
+                      <li>
+                        <ExtLink href={x.href} text={x.title} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </div>
+            )}
+            {'note' in b && b.note && <p class="way-sec__note">{tp(b.note)}</p>}
+          </div>
+        </div>
+      </section>
+    ),
   )}
-  <div class="section surface--tint">
-    <div class="container">
-      {credit ? (
-        <MortgageSection
-          price={price}
-          level={2}
-          heading="Расчёт ипотеки"
-          prog={way === 'semeynaya-ipoteka' ? 'family' : 'market'}
-          budgetLink
-        />
-      ) : (
-        <InstallmentSection id="raschet" price={price} level={2} heading="Расчёт рассрочки" />
-      )}
-    </div>
-  </div>
-  {w.after.length > 0 && (
-    <section class="section">
-      <div class="container way-text">
-        {w.after.map((b) => (
-          <>
-            <h2>{tp(b.h)}</h2>
-            {b.p.map((p) => (
-              <p>{tp(p)}</p>
-            ))}
-          </>
-        ))}
-      </div>
-    </section>
-  )}
-  {way === 'ipoteka' && (
-    <div class="section surface--alt">
-      <div class="container">
-        <EscrowSteps />
-      </div>
-    </div>
-  )}
+  <Faq refs={w.faq} surface={faqSurface} />
+  <LeadFinal form={w.final.form} heading={w.final.heading} context={w.final.context} surface="tint" />
 </Base>

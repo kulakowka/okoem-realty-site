@@ -1,0 +1,200 @@
+---
+// T20 «Акция» (20 §20.16, 70 §70.6.3, D54, D83): живёт при end ≥ asOf − 30, затем 301 на /akcii/ (lifecycle, core).
+// H1 = title (без чисел) → срок и состояние → section[data-ad="offer"] «Условия акции»: <dl> (размер первой строкой) →
+// conditions и Do без ссылки → Dz → «Кто участвует»: tz — 8 лотов + [Выбрать квартиру] (T05 s-terrasoy или T04 +
+// data-carry) + Dz; oy — паркинг; vl — планировки presale и [Сообщить о старте продаж] → /zhk/vysokiy-lug/#zayavka.
+// Состояния — по D83 в SSR: «Начнётся» / «Действует до» / «Акция завершилась»; после конца лоты скрыты. Бар default.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Icon from '~/components/ui/Icon.astro';
+import LotCard from '~/components/catalog/LotCard.astro';
+import PlanCard from '~/components/lot/PlanCard.astro';
+import Hero from '~/components/buy/Hero.astro';
+import SecHead from '~/components/buy/SecHead.astro';
+import { offerDisclosure, dateLong } from '~/components/buy/disclosure';
+import { offerLotCount, offerLots, offerPlans, offerRows, offerScope, offerState } from '~/components/buy/offers';
+import type { Promo } from '~/types/catalog';
+import { getCatalog } from '~/lib/catalog/load';
+import { dateText } from '~/lib/format';
+import { publishedOffers, zhkView } from '~/lib/catalog/indexes';
+import { isPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { crumbs, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+import buyCss from '~/styles/buy/buy.css?url';
+import '~/styles/buy/critical/hero.css';
+
+export function getStaticPaths() {
+  return publishedOffers().map((o) => ({ params: { slug: o.id }, props: { offer: o } }));
+}
+interface Props {
+  offer: Promo;
+}
+const { offer: o } = Astro.props;
+const cat = getCatalog();
+const state = offerState(o, cat.asOf);
+const zhk = zhkView(o.appliesTo.projectIds[0]!, cat);
+const rows = offerRows(o, cat);
+const path = Astro.url.pathname;
+const m = meta('T20', { path });
+const scope = offerScope(o, cat);
+const live = state !== 'ended';
+
+// участники и действие ◀
+const lots = scope.kind === 'lots' && live ? offerLots(o, 8, cat) : [];
+const lotCount = scope.kind === 'lots' ? offerLotCount(o, cat) : 0;
+const plans = scope.kind === 'plans' && live ? offerPlans(o, 6, cat) : [];
+const t05 = url.tip(zhk, 's-terrasoy');
+const pick =
+  o.appliesTo.features?.includes('terrace') && isPublished(t05)
+    ? { href: t05 }
+    : { href: url.catalog(zhk), carry: JSON.stringify({ promo: o.id }) };
+const salesStart = scope.kind === 'plans' ? zhk.salesStart : null;
+const cta = !live
+  ? { label: 'Все акции', href: url.akcii() }
+  : scope.kind === 'plans'
+    ? { label: 'Сообщить о старте продаж', href: `${url.zhk(zhk)}#zayavka` }
+    : scope.kind === 'parking'
+      ? { label: 'Машино-места и кладовые', href: url.parking() }
+      : { label: 'Выбрать квартиру', ...pick };
+
+// D83: старт «скоро», конец — «Действует до» → «Акция завершилась», лоты скрыты; старт продаж vl-1
+const dates = {
+  start: [...(state === 'soon' ? [o.start] : []), ...(salesStart && salesStart > cat.asOf ? [salesStart] : [])],
+  end: live ? [o.end] : [],
+};
+const callback = JSON.stringify({ label: o.title, zhk: zhk.id });
+---
+
+<Base page="ui" barProfile="default" dates={dates}>
+  <Head slot="head" {...m} />
+  <Fragment slot="hero">
+    <Hero crumbs={crumbs(path)} h1={m.h1} lede={`${dateText(o.start)} — ${dateText(o.end)}`} cta={cta}>
+      <p class="way-hero__note offer-status">
+        {state === 'ended' ? (
+          tp(`Акция завершилась ${dateLong(o.end)}.`)
+        ) : (
+          <>
+            {state === 'soon' && <span data-before={o.start}>{tp(`Начнётся ${dateLong(o.start)}`)}</span>}
+            <span data-after={state === 'soon' ? o.start : undefined}>
+              <span data-before={o.end}>{tp(`Действует до ${dateLong(o.end)}`)}</span>
+              <span data-after={o.end}>{tp(`Акция завершилась ${dateLong(o.end)}.`)}</span>
+            </span>
+          </>
+        )}
+      </p>
+    </Hero>
+  </Fragment>
+  <link rel="stylesheet" href={buyCss} />
+  <section class="section surface--alt" data-ad="offer" aria-labelledby="offer-terms">
+    <div class="container way-sec">
+      <SecHead id="offer-terms" title="Условия акции" />
+      <div class="way-sec__body offer-terms">
+        <dl class="offer-terms__dl">
+          {rows.map((r) => (
+            <div>
+              <dt>{tp(r.dt)}</dt>
+              <dd>{tp(r.dd)}</dd>
+            </div>
+          ))}
+        </dl>
+        <Disclaimer kind="offer" disclosure={offerDisclosure(o)} />
+        <Disclaimer kind="zhk" zhk={zhk.id} />
+      </div>
+    </div>
+  </section>
+  {live && (
+    <section class="section" aria-labelledby="offer-scope" data-before={o.end}>
+      {/* TODO(core): LotCard без catalog.css — D76 [css-set] не даёт его T20 (просьба в inbox/core.md) */}
+      <div class="container way-sec way-sec--wide offer-scope">
+        {scope.kind === 'lots' && (
+          <>
+            <SecHead id="offer-scope" title="Какие квартиры участвуют" lede="Цена со скидкой указана в карточке квартиры." />
+            <div class="way-lots__grid">
+              {lots.map((l) => (
+                <LotCard lot={l} variant="tile" />
+              ))}
+            </div>
+            <div class="way-dz">
+              <Disclaimer kind="zhk" zhk={zhk.id} />
+              <Disclaimer kind="price" />
+            </div>
+          </>
+        )}
+        {scope.kind === 'plans' && (
+          <>
+            <SecHead
+              id="offer-scope"
+              title="Какие квартиры участвуют"
+              lede="Список квартир акции назовёт менеджер со дня старта продаж. Пока — планировки 1-й очереди."
+            />
+            <p class="offer-scope__start">
+              <span data-before={salesStart ?? undefined}>{tp(`Старт продаж — ${salesStart ? dateLong(salesStart) : ''}`)}</span>
+              {salesStart && <span data-after={salesStart}>{tp('Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж')}</span>}
+            </p>
+            <div class="way-lots__grid">
+              {plans.map((p) => (
+                <PlanCard plan={p} variant="tile" />
+              ))}
+            </div>
+            <div class="way-dz">
+              <Disclaimer kind="zhk" zhk={zhk.id} />
+            </div>
+          </>
+        )}
+        {scope.kind === 'parking' && (
+          <SecHead
+            id="offer-scope"
+            title="Что участвует"
+            lede={`Машино-места подземного паркинга ЖК «${zhk.name}» — при покупке квартиры в этом ЖК. Свободные места и цены — на странице «Паркинг и кладовые».`}
+          />
+        )}
+        <p class="offer-scope__act">
+          {scope.kind === 'lots' && (
+            <a class="btn btn--primary" href={pick.href} data-carry={pick.carry}>
+              {lotCount > lots.length ? 'Все квартиры акции' : 'Выбрать квартиру'}
+            </a>
+          )}
+          {scope.kind === 'parking' && (
+            <>
+              <a class="btn btn--primary" href={url.parking()}>
+                Машино-места и кладовые
+              </a>
+              <a class="btn btn--secondary" href={url.catalog(zhk)}>
+                {tp(`Квартиры в ЖК «${zhk.name}»`)}
+              </a>
+            </>
+          )}
+          {scope.kind === 'plans' && (
+            <a class="btn btn--primary" href={`${url.zhk(zhk)}#zayavka`} data-before={salesStart ?? undefined}>
+              Сообщить о старте продаж
+            </a>
+          )}
+          <button
+            class="btn btn--secondary"
+            type="button"
+            commandfor="lead"
+            command="show-modal"
+            value="callback"
+            data-place="akcii"
+            data-ctx={callback}
+          >
+            Перезвоните мне
+          </button>
+        </p>
+      </div>
+    </section>
+  )}
+  {!live && (
+    <section class="section" aria-labelledby="offer-more">
+      <div class="container way-sec way-sec--wide">
+        <SecHead id="offer-more" title="Другие акции" lede="Действующие предложения застройщиков — в разделе «Акции»." />
+        <a class="btn btn--secondary" href={url.akcii()}>
+          Все акции
+          <Icon name="arrow-right" />
+        </a>
+      </div>
+    </section>
+  )}
+</Base>

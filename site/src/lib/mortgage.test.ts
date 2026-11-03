@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { annuity, balance, budget, budgetMln, calcMortgage, partOf, pv, type MortgageInput, type MortgageTerms } from './mortgage.ts';
 import { TERMS } from '../components/buy/terms.fixture.ts';
+import { ANNUITY, BUDGET, BY_LOAN, BY_PRICE, RATES, type LoanEtalon } from '../../scripts/catalog/calc/etalons.ts';
+import { pskOfPart } from './psk.ts';
 
 /** Фикстуры цен 10 §10.9 */
 const FX3 = 17_766_810;
@@ -167,5 +169,53 @@ describe('бюджет от платежа (10 §10.18.4)', () => {
   it('семейная — не выше maxLoan', () => {
     const big = budget(TERMS, { pay: 900_000, downPct: 20, termYears: 30, prog: 'family', children: 3, insurance: true });
     expect(big).toBe(30_000_000 / 0.8);
+  });
+});
+
+// Общая таблица эталонов data (scripts/catalog/calc/etalons.ts): та же, что у эталонной реализации ref.ts
+
+const MVP = (e: { program: string }) => e.program !== 'it'; // IT — P1 (D50)
+function check(e: LoanEtalon | (typeof BY_PRICE)[number], price: number) {
+  const t = { ...TERMS, keyRate: e.keyRate ?? TERMS.keyRate };
+  const prog = e.program as 'market' | 'family';
+  const r = calcMortgage(t, {
+    price,
+    downPct: e.downPct ?? 20,
+    termYears: e.termYears,
+    prog,
+    children: e.children ?? 1,
+    insurance: e.insurance ?? true,
+  });
+  const x = e.expect;
+  expect(r.issue).toBeNull();
+  expect(r.parts.map((p) => p.pay)).toEqual(x.parts);
+  expect(r.pay).toBe(x.payment);
+  if (x.paymentAfter !== undefined) expect(r.payAfter).toBe(x.paymentAfter);
+  if (x.rateAfter !== undefined) expect(r.parts[0]?.after?.rate).toBe(x.rateAfter);
+  if (x.balanceAt !== undefined) expect(r.parts[0]?.after?.balance).toBe(x.balanceAt);
+  if (x.overpay !== undefined) expect(r.overpay).toBe(x.overpay);
+  if (x.insurance !== undefined) expect(r.insurance).toBe(x.insurance);
+  if (x.total !== undefined) expect(r.total).toBe(x.total);
+  if (x.psk) expect(r.parts.map((p) => pskOfPart(t, p, r.n, e.insurance ?? true))).toEqual(x.psk);
+  if ('loan' in x && x.loan !== undefined) expect(r.loan).toBe(x.loan);
+  if ('income' in x && x.income !== undefined) expect(r.income).toBe(x.income);
+}
+
+describe('эталоны 10 §10.18.5 — общая таблица etalons.ts', () => {
+  it('рынок и ключевая фикстуры = RATES таблицы', () =>
+    expect([TERMS.marketRate, TERMS.keyRate]).toEqual([RATES.marketRate, RATES.keyRate]));
+  it.each(ANNUITY)('№ $n: annuity', (e) => expect(Math.round(annuity(e.S, e.y, e.months))).toBe(e.expect));
+  it.each(BY_LOAN.filter(MVP))('№ $n: кредит $loan', (e) => check(e, Math.round(e.loan / (1 - (e.downPct ?? 20) / 100))));
+  it.each(BY_PRICE.filter(MVP))('№ $n: цена $price', (e) => check(e, e.price));
+  it.each(BUDGET)('№ $n: бюджет от 200 000 ₽/мес', (e) => {
+    const p = budget(TERMS, {
+      pay: 200_000,
+      downPct: e.downPct,
+      termYears: 30,
+      prog: e.program,
+      children: e.children ?? 1,
+      insurance: true,
+    });
+    expect([p, budgetMln(p)]).toEqual(e.expect);
   });
 });

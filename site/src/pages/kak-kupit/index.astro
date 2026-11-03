@@ -1,0 +1,72 @@
+---
+// T17 «Как купить» (20 §20.15; тексты — 70 §70.14.1 = 08b §2.0, мета — 50 §50.8): hero без чисел, ◀ [Подобрать способ
+// покупки] → #zayavka (mortgage, purchase: unknown) → 1 «ДДУ и эскроу» + 5 шагов → 2 «Способы оплаты» (8 карточек
+// без чисел) → 3 эскроу → 4 B15 «Особые условия» → 5 B13 → 6 B14 mortgage «Подберём способ покупки». Бар default,
+// Primary «Подобрать» (SPEC §1.2 А, Б). Фон: alt / base по очереди, B14 — tint.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Hero from '~/components/buy/Hero.astro';
+import SecHead from '~/components/buy/SecHead.astro';
+import Steps from '~/components/buy/Steps.astro';
+import WayProse from '~/components/buy/WayProse.astro';
+import WayCards from '~/components/buy/WayCards.astro';
+import EscrowSteps from '~/components/buy/EscrowSteps.astro';
+import Offers from '~/components/buy/Offers.astro';
+import Faq from '~/components/buy/stub/Faq.astro';
+import LeadFinal from '~/components/buy/stub/LeadFinal.astro';
+import { HUB, WAY_CARDS } from '~/components/buy/ways';
+import { offerDates, offersOf } from '~/components/buy/offers';
+import { getCatalog } from '~/lib/catalog/load';
+import { url } from '~/lib/routes';
+import { crumbs, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+import buyCss from '~/styles/buy/buy.css?url';
+import '~/styles/buy/critical/hero.css';
+
+const hub = HUB();
+const cat = getCatalog();
+const offers = offersOf(undefined, 3, cat);
+const path = Astro.url.pathname;
+const m = meta('T17', { path });
+const ctx = JSON.stringify(hub.final.context);
+---
+
+<Base page="ui" barProfile="default" dates={offerDates(offers, cat.asOf)}>
+  <Head slot="head" {...m} />
+  <Fragment slot="hero">
+    <Hero hub crumbs={crumbs(path)} h1={m.h1} lede={hub.lede} cta={{ label: 'Подобрать способ покупки', href: '#zayavka', ctx }} />
+  </Fragment>
+  <link rel="stylesheet" href={buyCss} />
+  <section class="section surface--alt" aria-labelledby="hub-ddu">
+    <div class="container way-sec">
+      <SecHead id="hub-ddu" title={hub.ddu.h} />
+      <div class="way-sec__body">
+        <WayProse p={hub.ddu.p} />
+        <h3 class="way-sec__sub">{tp(hub.ddu.stepsH)}</h3>
+        <Steps steps={hub.ddu.steps} variant="grid" hLevel={4} />
+        <p class="way-sec__note">{tp(hub.ddu.note)}</p>
+      </div>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="hub-ways">
+    <div class="container way-sec way-sec--wide">
+      <SecHead id="hub-ways" title={hub.waysH} />
+      <WayCards cards={WAY_CARDS()} />
+    </div>
+  </section>
+  <div class="section surface--alt">
+    <div class="container">
+      <EscrowSteps />
+    </div>
+  </div>
+  {offers.length > 0 && (
+    <section class="section" aria-labelledby="hub-offers">
+      <div class="container way-sec way-sec--wide">
+        <SecHead id="hub-offers" title="Особые условия" all={{ href: url.akcii(), label: 'Все акции' }} />
+        <Offers />
+      </div>
+    </section>
+  )}
+  <Faq refs={hub.faq} surface={offers.length > 0 ? 'alt' : 'base'} />
+  <LeadFinal form={hub.final.form} heading={hub.final.heading} context={hub.final.context} surface="tint" />
+</Base>

@@ -1,21 +1,17 @@
 ---
-// B15 «Особые условия» (20 §20.5 T01 блок 7, T03; D54): ≤ 3 OfferCard — идут, затем скоро; истёкшие не показываем.
-// Без zhk — все акции сайта (T01), с zhk — акции ЖК (T03). Пусто — блока нет. Страница кладёт start/end акций в
-// Base dates (D83) и подключает buy.css. Заголовок — снаружи (SectionHeader страницы).
+// B15 «Особые условия» (20 §20.5 T01 блок 7, T03, T17 блок 4; D54): ≤ 3 OfferCard — идут, затем скоро; истёкшие не
+// показываем. Без zhk — все акции сайта, с zhk — акции ЖК. Пусто — блока нет. Страница кладёт даты в Base dates —
+// offerDates(offersOf(zhk), asOf) из offers.ts — и подключает buy.css. Заголовок — снаружи (SectionHeader страницы).
 import type { ZhkId } from '~/types/contracts';
-import { getCatalog } from '~/lib/catalog/load';
 import OfferCard from './OfferCard.astro';
+import { offersOf } from './offers';
 
 interface Props {
   zhk?: ZhkId;
   limit?: number;
 }
 const { zhk, limit = 3 } = Astro.props;
-const { offers, asOf } = getCatalog();
-const list = offers
-  .filter((o) => o.end >= asOf && (!zhk || o.appliesTo.projectIds.includes(zhk)))
-  .sort((a, b) => Number(a.start > asOf) - Number(b.start > asOf) || a.end.localeCompare(b.end))
-  .slice(0, limit);
+const list = offersOf(zhk, limit);
 ---
 
 {list.length > 0 && (

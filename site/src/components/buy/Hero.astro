@@ -1,0 +1,41 @@
+---
+// Hero «Text» страниц buy (20 §20.1, §20.15–20.16; D85 п. 2): крошки → H1 (LCP-узел, templates.json) → лид → низ:
+// строка-оговорка (дата условий, срок акции) и ◀ [data-hero-cta]. Чисел кредита нет. Мобайл — hero на первый экран,
+// низ прижат к линии горизонта: подмена шрифта не двигает ◀, блоки ниже не попадают в 1Э и не перебивают LCP.
+// cover — то же на любой ширине (T19: карточки с кадрами 4:3 ниже первого экрана). Стили — critical/hero.css страницы.
+import type { Crumb } from '~/types/contracts';
+import Breadcrumbs from '../layout/Breadcrumbs.astro';
+import { h1Text, type H1Parts } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  /** crumbs(path) core (= BreadcrumbList) */
+  crumbs: Crumb[];
+  /** meta(t, {path}).h1 core */
+  h1: H1Parts;
+  lede?: string;
+  /** ◀ hero (§1.2 Б): ссылка-якорь или страница; ctx — data-ctx заявки (#zayavka), carry — фильтр выдачи */
+  cta?: { label: string; href: string; ctx?: string; carry?: string };
+  cover?: boolean;
+  /** T17 — H1 раздела крупнее (короткий H1 должен остаться LCP-узлом рядом с лидом в 2–3 строки) */
+  hub?: boolean;
+}
+const { crumbs, h1, lede, cta, cover = false, hub = false } = Astro.props;
+const foot = Astro.slots.has('default') || !!cta;
+---
+
+<Breadcrumbs items={crumbs} />
+<section class:list={['way-hero', 'container', cover && 'way-hero--cover', hub && 'way-hero--hub']} aria-labelledby="way-h1">
+  <h1 id="way-h1">{tp(h1Text(h1))}</h1>
+  {lede && <p class="lede way-hero__lede">{tp(lede)}</p>}
+  {foot && (
+    <div class="way-hero__foot">
+      <slot />
+      {cta && (
+        <a class="btn btn--primary btn--l" href={cta.href} data-hero-cta data-place="hero" data-ctx={cta.ctx} data-carry={cta.carry}>
+          {cta.label}
+        </a>
+      )}
+    </div>
+  )}
+</section>

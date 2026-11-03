@@ -44,7 +44,7 @@
   .ad-body .ad-warn {
     max-inline-size: none;
     margin-inline: calc(-1 * var(--calc-pad));
-    padding: var(--space-1) max(var(--calc-pad), 100% - 16em) var(--space-1) var(--calc-pad);
+    padding: var(--space-2) max(var(--calc-pad), 100% - 13em) var(--space-2) var(--calc-pad);
     background: var(--chalk-200);
     color: var(--ink-900);
     font: 600 var(--ad-warn-fs-s) / 1.33 var(--font-sans);
@@ -237,7 +237,7 @@
     block-size: 16px;
     margin-block-start: 2px;
   }
-  /* сводка — строки «подпись … значение», как чек */
+  /* сводка: мобайл — строки «подпись … значение», как чек; ≥ 37.5em — ячейки в 3 колонки (высота секции, 70 §70.4.6) */
   .calc__dl {
     display: grid;
     gap: var(--space-2);
@@ -266,6 +266,9 @@
     flex-wrap: wrap;
     gap: var(--space-3);
   }
+  .calc__act > * {
+    flex: 1 1 100%;
+  }
 
   /* <Raschet> лота: H2 и вкладки снаружи секций */
   .calc-box {
@@ -290,6 +293,19 @@
     .ad-body .ad-warn {
       font-size: var(--ad-warn-fs-m);
     }
+    .calc__dl {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-3) var(--space-4);
+    }
+    .calc__dl > div {
+      display: block;
+    }
+    .calc__act > * {
+      flex: 0 0 auto;
+    }
+    .calc__dl dd {
+      margin: 0;
+    }
     .calc__in {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--space-4) var(--space-5);
@@ -302,9 +318,6 @@
     }
   }
   @media (width >= 64em) {
-    .ad-body .ad-warn {
-      font-size: var(--ad-warn-fs-l);
-    }
     .calc__grid {
       grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
       gap: var(--gutter);
@@ -324,8 +337,11 @@
       break-inside: avoid;
       margin-block-end: var(--space-2);
     }
+    /* полосы — во всю ширину под колонками, текст — в две строки: секция ≤ 900, и каждая всё равно ≥ 5 % её площади */
     .ad-body .ad-warn {
       column-span: all;
+      padding-inline-end: max(var(--calc-pad), 100% - 22em);
+      font-size: var(--ad-warn-fs-l);
     }
   }
 
@@ -426,55 +442,78 @@
     }
   }
 
-  /* Эскроу (30 §30.13.3): 01…05 SS4 pine-700; ≥ 64em — в ряд, номера соединяет линия горизонта */
-  .escrow__h {
-    margin: 0;
-  }
-  .escrow__list {
+  /* Шаги (30 §30.13.3): номер SS4 --fs-h3s pine-700, заголовок 16/24 500, текст 14/20. row — ≥ 64em в ряд по линии
+     горизонта; grid — столбец с разделителями (узкая колонка); terms — то же в 2 колонки ≥ 64em (условия брони) */
+  .way-steps {
     display: grid;
     gap: var(--space-6);
     margin: var(--space-7) 0 0;
     padding: 0;
     list-style: none;
   }
-  .escrow__step {
+  .way-sec__body > .way-steps,
+  .way-sec__sub + .way-steps {
+    margin-block-start: 0;
+  }
+  .way-steps__item {
     display: grid;
     grid-template-columns: 3.5rem minmax(0, 1fr);
+    align-content: start;
     gap: var(--space-1) var(--space-3);
   }
-  .escrow__n {
+  .way-steps__n {
     grid-row: span 2;
     font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
     color: var(--pine-700);
   }
-  .escrow__t {
+  .way-steps__t {
     margin: 0;
     font: 500 1rem/1.5rem var(--font-sans);
   }
-  .escrow__p {
+  .way-steps__p {
     margin: 0;
     font: 400 0.875rem/1.25rem var(--font-sans);
-    color: var(--ink-800);
+    color: var(--color-text-2);
+  }
+  .way-steps:is(.way-steps--grid, .way-steps--terms) {
+    gap: 0;
+  }
+  :is(.way-steps--grid, .way-steps--terms) .way-steps__item {
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+  }
+  :is(.way-steps--grid, .way-steps--terms) .way-steps__n {
+    font-size: 1.5rem;
+    line-height: 1.75rem;
   }
   @media (width >= 64em) {
-    .escrow__list {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+    .way-steps--row {
+      grid-template-columns: repeat(var(--steps, 5), minmax(0, 1fr));
       gap: var(--gutter);
     }
-    .escrow__step {
+    .way-steps--n3 {
+      --steps: 3;
+    }
+    .way-steps--n4 {
+      --steps: 4;
+    }
+    .way-steps--row .way-steps__item {
       position: relative;
       grid-template-columns: none;
-      align-content: start;
     }
-    .escrow__n {
+    .way-steps--row .way-steps__n {
       grid-row: auto;
       margin-block-end: var(--space-3);
     }
-    .escrow__step:not(:last-child)::after {
+    .way-steps--row .way-steps__item:not(:last-child)::after {
       content: '';
       position: absolute;
       inset: calc(var(--fs-h3s) * var(--lh-h3s) / 2) calc(var(--space-3) - var(--gutter)) auto 3.75rem;
       border-block-start: 1px solid var(--color-horizon);
+    }
+    .way-steps--terms {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
     }
   }
 
@@ -514,34 +553,402 @@
   }
   .offer-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
     gap: var(--gutter);
+  }
+  @media (width >= 37.5em) {
+    .offer-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64em) {
+    .offer-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .offer__more {
+    justify-self: start;
   }
   .offer__more::after {
     content: '';
     position: absolute;
     inset: 0;
   }
-
-  /* Страницы «Как купить»: блоки после hero — base / alt, #raschet — tint (20 §20.15); hero — critical/hero.css */
-  .way-text {
-    display: grid;
-    gap: var(--space-4);
-    max-inline-size: var(--measure);
+  .offer-empty {
+    margin: 0;
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
   }
-  .way-text :is(h2, p) {
+  .offer-grid + .offer-empty {
+    margin-block-start: var(--space-6);
+  }
+
+  /* T20: условия <dl> — размер первой строкой крупнее, затем срок, на что, как получить, ограничения, организатор */
+  .offer-terms__dl {
+    display: grid;
     margin: 0;
   }
-  .way-split {
+  .offer-terms__dl > div {
     display: grid;
-    gap: var(--space-7);
+    gap: var(--space-1) var(--gutter);
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .offer-terms__dl dt {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-muted);
+  }
+  .offer-terms__dl dd {
+    margin: 0;
+  }
+  .offer-terms__dl > div:first-child dd {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .offer-scope__start {
+    margin: 0 0 var(--space-6);
+    font-weight: 500;
+  }
+  .offer-scope__act {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: var(--space-7) 0 0;
+  }
+  @media (width >= 37.5em) {
+    .offer-terms__dl > div {
+      grid-template-columns: 11rem minmax(0, 1fr);
+      align-items: baseline;
+    }
+  }
+
+  /* Блоки «Как купить» (20 §20.15): ≥ 64em — заголовок 4/12 слева (липкий), содержимое 8/12; wide — заголовок над
+     содержимым во всю ширину; aside — текст 5/12 и виджет 7/12. Мобайл — стопка. Фон — классы surface страницы */
+  .way-sec {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .way-sec__head,
+  .way-sec__body {
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+  .way-sec__h,
+  .way-sec__lede,
+  .way-sec__meta,
+  .way-sec__note,
+  .escrow__h {
+    margin: 0;
+  }
+  /* H2 блоков — гротеск 24→36: hero buy 40→60, и H2 UI-кита (--fs-h4) рядом с ним терялся */
+  .way-sec__h,
+  h2.escrow__h {
+    font: 500 clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem) / 1.15 var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+  .way-sec__all {
+    justify-self: start;
+  }
+  .way-sec__lede {
+    max-inline-size: 34em;
+    color: var(--color-text-2);
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
+  }
+  .way-sec__meta,
+  .way-sec__note {
+    max-inline-size: var(--measure);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-muted);
+  }
+  .way-sec__sub {
+    margin: var(--space-4) 0 0;
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .way-prose {
+    display: grid;
+    gap: var(--space-4);
+    max-inline-size: 38em;
+  }
+  .way-prose :is(p, h3) {
+    margin: 0;
+  }
+  .way-prose h3 {
+    margin-block-start: var(--space-3);
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
   }
   @media (width >= 64em) {
-    .way-split {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    .way-sec {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
       gap: var(--gutter);
-      align-items: start;
     }
+    .way-sec:not(.way-sec--aside) > .way-sec__head {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
+    }
+    .way-sec--wide {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-7);
+    }
+    .way-sec--wide > .way-sec__head {
+      position: static;
+    }
+    .way-sec--aside {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+  }
+
+  /* Список с горизонтом: пункт — линия chalk-300 сверху и короткий штрих pine */
+  .way-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-inline-size: 38em;
+  }
+  .way-list li {
+    position: relative;
+    padding: var(--space-4) 0 var(--space-4) var(--space-7);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .way-list li::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--space-4) + 0.75em) auto auto 0;
+    inline-size: var(--space-4);
+    border-block-start: 2px solid var(--pine-700);
+  }
+
+  /* Карточки способов оплаты: без чисел; карточка — ссылка (растяжка); ≥ 37.5em — 2 колонки, ≥ 64em — 3 или 4 */
+  .way-cards {
+    display: grid;
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* мобайл — строкой: название и стрелка в одной строке, текст под ними; ≥ 37.5em — плитка со стрелкой внизу */
+  .way-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-4) var(--space-4) var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
+    background: var(--color-surface);
+    transition: border-color var(--dur-2) var(--ease-out);
+  }
+  .way-card__t {
+    margin: 0;
+    font: 500 1.25rem/1.625rem var(--font-sans);
+  }
+  .way-card__t a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .way-card__t a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .way-card__t a:focus-visible {
+    outline: none;
+  }
+  .way-card:has(a:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  .way-card__p {
+    grid-column: 1 / -1;
+    margin: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-2);
+  }
+  .way-card__arrow {
+    grid-area: 1 / 2;
+    justify-self: end;
+    color: var(--color-primary);
+    transition: translate var(--dur-2) var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .way-card:hover {
+      border-color: var(--color-primary);
+    }
+    .way-card:hover .way-card__arrow {
+      translate: var(--space-1) 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .way-card,
+    .way-card__arrow {
+      transition: none;
+    }
+  }
+  @media (width >= 37.5em) {
+    .way-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .way-card {
+      grid-template: auto 1fr auto / none;
+      gap: var(--space-3);
+      min-block-size: 11rem;
+      padding: var(--space-5) var(--space-5) var(--space-4);
+    }
+    .way-card__arrow {
+      grid-area: auto;
+    }
+  }
+  @media (width >= 64em) {
+    .way-cards--3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .way-cards--4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* B07 «Как купить» на T01/T03: карточки → built → эскроу (H3) → действия */
+  .way-buy {
+    display: grid;
+    gap: var(--space-8);
+  }
+  .way-buy__built,
+  .way-buy__act {
+    margin: 0;
+  }
+  .way-buy__built {
+    max-inline-size: var(--measure);
+  }
+  .way-buy__act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  /* Банки-партнёры T18 ipoteka */
+  .way-banks {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .way-bank {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
+    background: var(--color-surface);
+  }
+  .way-bank__name,
+  .way-bank__lic,
+  .way-bank__dl {
+    margin: 0;
+  }
+  .way-bank__name {
+    font: 500 1.25rem/1.75rem var(--font-sans);
+  }
+  .way-bank__lic,
+  .way-bank__dl dt {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-muted);
+  }
+  .way-bank__dl {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-start: var(--space-3);
+  }
+  .way-bank__dl dd {
+    margin: 0;
+  }
+
+  /* Статья эскроу (D67): разделы H3, абзацы ≤ 38em, источники 14/20 */
+  .way-article {
+    display: grid;
+    gap: var(--space-7);
+    max-inline-size: 38em;
+  }
+  .way-article__sec,
+  .way-article__src {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .way-article :is(h3, p, ul) {
+    margin: 0;
+  }
+  .way-article h3 {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .way-article__src {
+    padding-block-start: var(--space-5);
+    border-block-start: 1px solid var(--color-horizon);
+  }
+  /* ↗ текстом: иконка-<svg> после длинного названия переносилась отдельной строкой */
+  .way-article__src a::after {
+    content: '\00a0\2197';
+  }
+  .way-article__src ul {
+    display: grid;
+    gap: var(--space-2);
+    padding-inline-start: 1.1em;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+
+  /* Квартиры T18 semeynaya-ipoteka и T20: LotCard (catalog.css) сеткой; Dz и Dp — под сеткой */
+  .way-lots__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr));
+    gap: var(--gutter);
+    margin-block-end: var(--space-5);
+  }
+  /* Dz под карточками — одним блоком: строки через 8 px, а не через gap секции */
+  .way-dz {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: var(--measure);
+  }
+  .way-dz > [data-disclaimer] {
+    margin: 0;
+  }
+  /* мобайл — во всю ширину (палец), ≥ 37.5em — по содержимому */
+  .way-lots__more {
+    justify-self: stretch;
+  }
+  .offer-scope__act > * {
+    flex: 1 1 100%;
+  }
+  @media (width >= 37.5em) {
+    .way-lots__more {
+      justify-self: start;
+    }
+    .offer-scope__act > * {
+      flex: 0 0 auto;
+    }
+  }
+
+  /* B13 до content и B14 до convert — заглушки; форма — 8/12 */
+  .way-faq {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .way-faq :is(h2, ul) {
+    margin: 0;
+  }
+  .way-faq__refs {
+    display: grid;
+    gap: var(--space-2);
+    padding-inline-start: 1.1em;
+  }
+  .way-faq > a {
+    justify-self: start;
+  }
+  .way-final > * {
+    max-inline-size: 48rem;
   }
 
   @media print {

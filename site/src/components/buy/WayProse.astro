@@ -1,0 +1,25 @@
+---
+// Текст блока «Как купить»: абзацы ≤ 66ch и подразделы H3 (ways.ts). Чисел кредита нет (D12).
+import { tp } from '~/lib/typograf';
+import type { Sub } from './ways';
+
+interface Props {
+  p: string[];
+  sub?: Sub[];
+}
+const { p, sub = [] } = Astro.props;
+---
+
+<div class="way-prose">
+  {p.map((x) => (
+    <p>{tp(x)}</p>
+  ))}
+  {sub.map((s) => (
+    <>
+      <h3>{tp(s.h)}</h3>
+      {s.p.map((x) => (
+        <p>{tp(x)}</p>
+      ))}
+    </>
+  ))}
+</div>

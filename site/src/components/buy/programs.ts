@@ -6,6 +6,9 @@ import rawMarket from '~/data/market.json';
 import { Market, MortgagePrograms } from '~/types/catalog';
 import type { MortgageTerms, Prog } from '~/lib/mortgage';
 import { pskRange, type PskRange } from '~/lib/psk';
+import { getCatalog, type Catalog } from '~/lib/catalog/load';
+import { familyLimitPrice, getQueueLegal, lotsOf, lotView } from '~/lib/catalog/indexes';
+import { formatNumber } from '~/lib/format';
 
 export const PROGRAMS = MortgagePrograms.parse(raw);
 export const MARKET = Market.parse(rawMarket);
@@ -60,8 +63,50 @@ let ranges: Record<Prog, PskRange> | undefined;
 /** Диапазоны ПСК программ (мемо): 560 + 112 расчётов сетки — один раз на сборку */
 export const pskRanges = () => (ranges ??= { market: pskRange(mortgageTerms(), 'market'), family: pskRange(mortgageTerms(), 'family') });
 
-/** Порог T16 `pod-semeynuyu-ipoteku` (D85 п. 5): лимит семейной при 2 детях / (1 − минимальный взнос) */
-export function familyLimitPrice(children = 2): number {
-  const t = mortgageTerms();
-  return Math.round(t.family!.tiers[children - 1]!.limit / (1 - t.minDownPct / 100));
+/** Банки-партнёры T18 ipoteka (08b §2.1): кредитор программ и эскроу-агент очередей sale — по ЖК */
+export interface PartnerBank {
+  name: string;
+  license: string;
+  /** программы кредитора: «Рыночная ипотека», «Семейная ипотека» */
+  programs: string[];
+  /** ЖК, где банк — эскроу-агент очередей sale */
+  escrow: string[];
 }
+export function partnerBanks(cat: Catalog = getCatalog()): PartnerBank[] {
+  const out = new Map<string, PartnerBank>();
+  const of = (name: string, license: string) =>
+    out.get(name) ?? (out.set(name, { name, license, programs: [], escrow: [] }), out.get(name)!);
+  for (const p of PROGRAMS.programs.filter((x) => x.status === 'active')) {
+    const c = PROGRAMS.creditors.find((x) => x.id === p.creditorId);
+    if (c) of(c.name, c.license).programs.push(p.title);
+  }
+  for (const z of cat.projects) {
+    for (const ph of cat.phases.filter((x) => x.projectId === z.id && x.saleState === 'sale')) {
+      const bank = getQueueLegal(ph.id, cat).escrowBank;
+      if (!bank) continue;
+      const b = of(bank.name, bank.license);
+      if (!b.escrow.includes(z.name)) b.escrow.push(z.name);
+    }
+  }
+  return [...out.values()];
+}
+
+/**
+ * Квартиры «до X млн ₽» на T18 semeynaya-ipoteka (20 §20.15): подборка T16 pod-semeynuyu-ipoteku (порог —
+ * familyLimitPrice() data), по одной из каждого ЖК по кругу; в ЖК — больше комнат, затем дешевле.
+ */
+export function familyLots(n = 6, cat: Catalog = getCatalog()) {
+  const set = lotsOf({ facet: 'pod-semeynuyu-ipoteku' }, cat);
+  const byZhk = new Map<string, typeof set>();
+  for (const u of set) byZhk.set(u.projectId, [...(byZhk.get(u.projectId) ?? []), u]);
+  const queues = [...byZhk.values()].map((xs) =>
+    xs.sort((a, b) => (b.roomsLegal ?? 0) - (a.roomsLegal ?? 0) || a.price - b.price || a.id.localeCompare(b.id)),
+  );
+  const out: typeof set = [];
+  for (let i = 0; out.length < n && queues.some((q) => q.length > i); i++)
+    for (const q of queues) if (q[i] && out.length < n) out.push(q[i]!);
+  return out.map((u) => lotView(u, cat));
+}
+
+/** «до X млн ₽» — тот же порог и та же запись, что в мете T16 (core, `formatNumber(familyLimitPrice() / 1e6)`): «18,75» */
+export const familyLimitMln = (cat: Catalog = getCatalog()) => formatNumber(familyLimitPrice(cat) / 1e6);

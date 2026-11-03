@@ -102,10 +102,9 @@ class FamilyCheck extends HTMLElement {
     res.hidden = false;
     this.classList.add('is-done');
     res.querySelector<HTMLElement>('[tabindex]')?.focus({ preventScroll: true });
-    // param('family_check') — только fit / not_fit (D87); Метрику слушает convert
-    document.dispatchEvent(
-      new CustomEvent('goal', { detail: { name: 'family_check', params: { result: v === 'fit' ? 'fit' : 'not_fit' } } }),
-    );
+    // параметр визита (80 §80.14), не цель: событие `param` = param() из lib/metrika (convert), без импорта — тот же формат
+    const result = v === 'fit' ? 'fit' : 'not_fit';
+    document.dispatchEvent(new CustomEvent('param', { detail: { name: 'family_check', value: { result } } }));
   }
 
   #reset() {

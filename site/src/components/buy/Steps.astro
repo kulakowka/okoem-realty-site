@@ -1,0 +1,31 @@
+---
+// Шаги «Как купить» (30 §30.13.3): номер 01… антиквой SS4 pine-700, заголовок 16/24 500, текст 14/20. Варианты:
+// row — до 5 шагов, ≥ 64em в ряд, номера соединяет линия горизонта (эскроу, сделка, обмен); grid — 2–3 колонки;
+// terms — пункты условий (бронь, 10 пунктов) в 2 колонки с разделителями. Мобайл — столбец.
+import { tp } from '~/lib/typograf';
+import type { Step } from './ways';
+
+interface Props {
+  steps: Step[];
+  variant?: 'row' | 'grid' | 'terms';
+  hLevel?: 3 | 4;
+}
+const { steps, variant = steps.length <= 5 ? 'row' : 'grid', hLevel = 3 } = Astro.props;
+const H = `h${hLevel}` as 'h3' | 'h4';
+const pad = String(steps.length).length < 2 ? 2 : String(steps.length).length;
+---
+
+<ol class:list={['way-steps', `way-steps--${variant}`, variant === 'row' && `way-steps--n${steps.length}`]}>
+  {steps.map((s, i) => (
+    <li class="way-steps__item">
+      <span class="way-steps__n num" aria-hidden="true">
+        {String(i + 1).padStart(pad, '0')}
+      </span>
+      <H class="way-steps__t">{tp(s.t)}</H>
+      <p class="way-steps__p">
+        {tp(s.p)}
+        {s.link && [' ', <a href={s.link.href}>{s.link.text}</a>, '.']}
+      </p>
+    </li>
+  ))}
+</ol>

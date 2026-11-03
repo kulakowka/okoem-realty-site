@@ -1,0 +1,27 @@
+---
+// Карточки способов оплаты (20 §20.15 T17 блок 2, B07): без чисел (70 §70.14.1) — название 500 20/26, строка 14/20,
+// стрелка; карточка целиком — ссылка (растяжка заголовка). ≥ 37.5em — 2 колонки, ≥ 64em — 4 (T17) или 3 (B07).
+import { tp } from '~/lib/typograf';
+import Icon from '../ui/Icon.astro';
+import type { WayCard } from './ways';
+
+interface Props {
+  cards: WayCard[];
+  hLevel?: 3 | 4;
+  cols?: 3 | 4;
+}
+const { cards, hLevel = 3, cols = 4 } = Astro.props;
+const H = `h${hLevel}` as 'h3' | 'h4';
+---
+
+<ul class:list={['way-cards', `way-cards--${cols}`]}>
+  {cards.map((c) => (
+    <li class="way-card">
+      <H class="way-card__t">
+        <a href={c.href}>{tp(c.title)}</a>
+      </H>
+      <p class="way-card__p">{tp(c.text)}</p>
+      <Icon name="arrow-right" class="way-card__arrow" />
+    </li>
+  ))}
+</ul>

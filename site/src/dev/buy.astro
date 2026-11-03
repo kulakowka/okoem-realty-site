@@ -1,7 +1,8 @@
 ---
 // Витрина зоны buy (только `astro dev`, /dev/buy/): <Raschet> лота sale и built, расчёт ипотеки в состояниях
-// (семейная, комбо, рынок, ошибка), рассрочка по ЖК, FamilyCheck, EscrowSteps, OfferCard. Правило «один [data-ad]
-// на странице» здесь сознательно нарушено — это витрина; страницы зоны — /kak-kupit/{ipoteka,semeynaya-ipoteka,rassrochka}/.
+// (семейная, комбо, рынок, ошибка), рассрочка по ЖК, FamilyCheck, B07 BuyBlock (все ЖК, sale, built), шаги, OfferCard
+// (идёт, скоро, завершена). Правило «один [data-ad] на странице» здесь сознательно нарушено — это витрина; страницы
+// зоны — /kak-kupit/, /kak-kupit/{way}/, /akcii/, /akcii/{slug}/.
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Raschet from '~/components/buy/Raschet.astro';
@@ -10,6 +11,9 @@ import InstallmentSection from '~/components/buy/InstallmentSection.astro';
 import FamilyCheck from '~/components/buy/FamilyCheck.astro';
 import EscrowSteps from '~/components/buy/EscrowSteps.astro';
 import OfferCard from '~/components/buy/OfferCard.astro';
+import BuyBlock from '~/components/buy/BuyBlock.astro';
+import Steps from '~/components/buy/Steps.astro';
+import { WAY_TEXT, type WayBlock } from '~/components/buy/ways';
 import { lotView, publishedOffers } from '~/lib/catalog/indexes';
 import buyCss from '~/styles/buy/buy.css?url';
 import '~/styles/buy/critical/hero.css';
@@ -17,6 +21,9 @@ import '~/styles/buy/critical/hero.css';
 const tz = lotView('tz-k4-118');
 const sl = lotView('sl-k2-19');
 const offers = publishedOffers();
+// завершённая акция — та же, сдвинутая в прошлое (вид «Акция завершилась»)
+const ended = { ...offers[0]!, id: `${offers[0]!.id}-ended`, start: '2026-09-01', end: '2026-10-20' } as (typeof offers)[number];
+const terms = WAY_TEXT().bronirovanie.blocks.find((b): b is Extract<WayBlock, { kind: 'steps' }> => b.kind === 'steps')!;
 ---
 
 <Base page="ui" barProfile="default" dates={{ start: offers.map((o) => o.start), end: offers.map((o) => o.end) }}>
@@ -59,12 +66,28 @@ const offers = publishedOffers();
     <FamilyCheck zayavka />
   </section>
   <section class="section container surface--alt">
-    <EscrowSteps />
+    <EscrowSteps id="escrow-dev" />
+  </section>
+  <section class="section container">
+    <h2>B07 «Как купить»: все ЖК (T01)</h2>
+    <BuyBlock />
+  </section>
+  <section class="section container surface--alt">
+    <h2>B07: ЖК «Тихий затон» (sale)</h2>
+    <BuyBlock zhk="tz" />
+  </section>
+  <section class="section container">
+    <h2>B07: ЖК «Старые липы» (built)</h2>
+    <BuyBlock zhk="sl" />
+  </section>
+  <section class="section container surface--alt">
+    <h2>Шаги terms: условия брони</h2>
+    <Steps steps={terms.steps} variant="terms" />
   </section>
   <section class="section container">
     <h2>Акции</h2>
     <div class="offer-grid">
-      {offers.map((o) => (
+      {[...offers, ended].map((o) => (
         <OfferCard offer={o} />
       ))}
     </div>
