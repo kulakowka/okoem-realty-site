@@ -113,5 +113,9 @@
     "[iptc] [iptc] /_astro/vysokiy-lug-fasad.BxTke1DF_28l4I2.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
     "[iptc] [iptc] /_astro/vysokiy-lug-fasad.BxTke1DF_Z18V3Ep.avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core",
     "[iptc] [iptc] /_astro/vysokiy-lug-fasad.BxTke1DF_ZTuasz.jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": "core"
+  },
+  "consent": {
+    "[e2e] legal/consent.spec.ts › [consent] cookie и Метрика › до выбора и после «Отклонить» — Метрики нет; после «Принять» — init без webvisor [chromium-360]": "convert",
+    "[e2e] legal/consent.spec.ts › [consent] cookie и Метрика › до выбора и после «Отклонить» — Метрики нет; после «Принять» — init без webvisor [chromium-1440]": "convert"
   }
 }
