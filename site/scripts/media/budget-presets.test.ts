@@ -8,6 +8,8 @@ import { BUDGET } from './lib.ts';
 /** Лаборатория Lighthouse mobile: 412 css px, DPR 1,75 */
 const LAB = { vw: 412, dpr: 1.75 };
 const presets = IMG as Record<string, ImgPreset>;
+/** Лайтбокс T13 — пресет complex (`components/zhk/gallery.ts`), в main — после слияния complex */
+const gallery = Object.values(import.meta.glob<{ LIGHTBOX?: ImgPreset }>('/src/components/zhk/gallery.ts', { eager: true }))[0];
 
 /** Значение длины `sizes` при ширине окна vw: px, vw и calc() из + − × ÷ и скобок */
 export function lengthAt(len: string, vw: number): number {
@@ -77,6 +79,12 @@ describe('правила --budget ⇄ пресеты lib/images.ts', () => {
       expect(r.lab ?? 0, `${r.place} · ${name}`).toBe(lab > r.width ? lab : 0);
     }
   });
+});
+
+it.skipIf(!gallery?.LIGHTBOX)('лайтбокс T13: q пресета complex = q правила (90 §90.15.3: q42 при превышении)', () => {
+  const rule = BUDGET.find((r) => r.place === 'лайтбокс T13');
+  expect(gallery?.LIGHTBOX?.q ?? 50, 'LIGHTBOX.q в components/zhk/gallery.ts').toBe(rule?.q);
+  expect(gallery?.LIGHTBOX?.sources.map((s) => s.crop ?? 'мастер')).toEqual(['мастер']);
 });
 
 describe('sizes', () => {
