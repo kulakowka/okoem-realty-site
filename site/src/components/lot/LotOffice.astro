@@ -1,0 +1,64 @@
+---
+// B14 «Офис и запись» на T06, T07 (20 §20.3, D89 п. 4, 80 §80.1): `dark`, #zayavka — карточка офиса 5/12 (павильон ТЗ,
+// ОЯ, центральный офис СГ, СЛ, демонстрационный зал ВЛ с [Записаться в демонстрационный зал]) + <LeadForm inline> 7/12;
+// мобайл — стопкой. Форма — convert (viewing или waitlist у presale); блок-обёртка — зона lot.
+import type { ZhkView } from '~/types/catalog';
+import type { FormId, LeadContext } from '~/types/contracts';
+import LeadForm from '~/components/forms/LeadForm.astro';
+import Button from '~/components/ui/Button.astro';
+import { company } from '~/components/layout/chrome-data';
+import { hoursText } from '~/lib/format';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  zhk: ZhkView;
+  form: Extract<FormId, 'viewing' | 'waitlist'>;
+  context: LeadContext;
+}
+const { zhk, form, context } = Astro.props;
+const office = company.salesOffices.find((o) => o.id === zhk.office.id) ?? company.salesOffices[0];
+const showroom = zhk.office.kind === 'showroom';
+const route = ifPublished(url.company('kontakty'));
+const heading = form === 'waitlist' ? 'Узнать о старте продаж первым' : 'Запись на показ';
+---
+
+<section class="section surface--dark lot-office" id="zayavka" aria-labelledby="lot-office-h">
+  <div class="container lot-office__in">
+    <div class="lot-office__card">
+      <h2 class="lot-office__h" id="lot-office-h">
+        {tp(heading)}
+      </h2>
+      <p class="lot-office__name">{tp(office?.name)}</p>
+      <p class="lot-office__addr">{tp(office?.address)}</p>
+      <p class="lot-office__hours">{tp(`Работаем ${hoursText(company.hours)} по Москве`)}</p>
+      {showroom && (
+        <p class="lot-office__note">{tp('Покажем макет, материалы и вид с участка. Квартиры начнём бронировать со старта продаж.')}</p>
+      )}
+      <div class="lot-office__acts">
+        {showroom && (
+          <Button
+            class="lot-office__cta"
+            variant="on-dark"
+            commandfor="lead"
+            command="show-modal"
+            value="viewing"
+            data-place="zhk"
+            data-ctx={JSON.stringify({ ...context, format: 'showroom' })}
+          >
+            Записаться в демонстрационный зал
+          </Button>
+        )}
+        {route && (
+          <a class="lot-office__route" href={`${route}#marshrut`}>
+            Как добраться
+          </a>
+        )}
+      </div>
+    </div>
+    <div class="lot-office__form">
+      <LeadForm form={form} place="zhk" mode="inline" context={context} heading={false} />
+    </div>
+  </div>
+</section>

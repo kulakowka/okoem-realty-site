@@ -1,0 +1,58 @@
+---
+// Экспликация T07 (D90 п. 2, 30 §30.14.1): номинал из точной геометрии; номер в кружке — как на плане, если подпись
+// не влезла; уровни ТХ — группами; наружное — с коэффициентом; итог — номинал. Строки 44 (компактнее .data-table 56:
+// план и экспликация вместе в 1Э десктопа), стили — в критическом CSS (таблица стоит в 1Э).
+import type { Explication } from './explication';
+import { area } from '~/lib/format';
+
+interface Props {
+  expl: Explication;
+}
+const { expl } = Astro.props;
+const multi = expl.levels.length > 1;
+const k = (n: number) => String(n).replace('.', ',');
+---
+
+<table class="lot-expl">
+  <caption>Экспликация</caption>
+  {expl.levels.map((l) => (
+    <tbody>
+      {multi && (
+        <tr class="lot-expl__lvl">
+          <th scope="rowgroup" colspan="2">
+            {l.level} уровень
+          </th>
+        </tr>
+      )}
+      {l.rows.map((r) => (
+        <tr>
+          <th scope="row">
+            {r.n ? <span class="lot-expl__n">{r.n}</span> : <span class="lot-expl__n lot-expl__n--none" />}
+            {r.name}
+          </th>
+          <td>{area(r.area)}</td>
+        </tr>
+      ))}
+    </tbody>
+  ))}
+  {expl.outdoor.length > 0 && (
+    <tbody>
+      {expl.outdoor.map((o) => (
+        <tr>
+          <th scope="row">
+            <span class="lot-expl__n lot-expl__n--none" />
+            {o.name}
+            <span class="lot-expl__k"> · коэфф. {k(o.k)}</span>
+          </th>
+          <td>{area(o.area)}</td>
+        </tr>
+      ))}
+    </tbody>
+  )}
+  <tfoot>
+    <tr>
+      <th scope="row">Общая площадь</th>
+      <td>{area(expl.total)}</td>
+    </tr>
+  </tfoot>
+</table>

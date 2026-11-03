@@ -1,0 +1,167 @@
+/* T07 1Э (20 §20.9, 30 §30.13.4, §30.14.1): мобайл — стопкой в порядке DOM; ≥ 64em — план 7/12 слева, сводка 5/12
+   sticky справа. Бокс плана 328 × 224 (≥ 64em — 4:3), «Мебель» / «Размеры» / «Зеркально» — :has() без JS, экспликация. */
+/* Порядок слоёв — первой строкой: чанк страницы идёт в инлайн-CSS раньше чанка Base, а повтор порядка из reset.css
+   минификатор убирает — без этой строки слой components оказался бы слабее base (просьба core) */
+@layer reset, tokens, base, layout, components, utilities;
+@import './head.css';
+
+@layer components {
+  .lot-hero__plan {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+    margin-block-start: var(--space-3);
+  }
+
+  .lot-plan {
+    display: block;
+  }
+  .lot-plan__view {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .lot-plan .lot-plan__box {
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+  }
+  /* «Зеркально» (D20): две версии плана в одном боксе, видна одна */
+  .lot-plan__svg {
+    display: contents;
+  }
+  .lot-plan__svg--m {
+    display: none;
+  }
+  .lot-plan__view:has(input[name='lot-mirror']:checked) .lot-plan__svg {
+    display: none;
+  }
+  .lot-plan__view:has(input[name='lot-mirror']:checked) .lot-plan__svg--m {
+    display: contents;
+  }
+  .lot-plan__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  /* цель клика — кнопка и подпись, не иконка: L1 повторяет ранний клик через target.click(), у SVG его нет */
+  .lot-plan__bar svg {
+    pointer-events: none;
+  }
+  .lot-plan__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  @media (width < 37.5em) {
+    .lot-plan__dims {
+      display: none;
+    }
+  }
+
+  /* Экспликация: 14/20 tnum, строки 44, номер — как кружок на плане */
+  .lot-expl {
+    inline-size: 100%;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .lot-expl caption {
+    padding-block-end: var(--space-2);
+    font: 500 1rem/1.5rem var(--font-sans);
+    text-align: start;
+  }
+  .lot-expl :is(th, td) {
+    block-size: 44px;
+    padding: var(--space-2) 0;
+    border-block-end: 1px solid var(--chalk-300);
+    font-weight: 400;
+    text-align: start;
+    vertical-align: middle;
+  }
+  .lot-expl td {
+    padding-inline-start: var(--space-3);
+    text-align: end;
+    white-space: nowrap;
+  }
+  .lot-expl__n {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 20px;
+    block-size: 20px;
+    margin-inline-end: var(--space-2);
+    border: 1px solid var(--ink-800);
+    border-radius: 50%;
+    font: 600 0.75rem/1 var(--font-sans);
+    vertical-align: -4px;
+  }
+  /* Черновой план (D110): площадей нет — только расшифровка номеров */
+  .lot-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    list-style: none;
+  }
+  .lot-marks li {
+    display: flex;
+    align-items: center;
+  }
+  .lot-marks .lot-expl__n {
+    vertical-align: baseline;
+  }
+  .lot-expl__n--none {
+    border-color: transparent;
+  }
+  .lot-expl__k {
+    color: var(--stone-700);
+  }
+  .lot-expl .lot-expl__lvl th {
+    block-size: auto;
+    padding-block: var(--space-4) var(--space-1);
+    color: var(--stone-700);
+    font-weight: 500;
+  }
+  .lot-expl tfoot :is(th, td) {
+    border-block-end: 0;
+    font-weight: 600;
+  }
+
+  @media (min-width: 64em) {
+    .lot-hero__grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      align-items: start;
+      margin-block-start: var(--space-3);
+    }
+    .lot-hero__plan {
+      grid-column: 1 / span 7;
+      grid-row: 1;
+      margin-block-start: 0;
+    }
+    .lot-hero__aside {
+      grid-column: 8 / -1;
+      grid-row: 1;
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
+      gap: var(--space-3);
+      padding-inline-start: var(--space-4);
+    }
+    .lot-plan .lot-plan__box {
+      aspect-ratio: 4 / 3;
+    }
+    .lot-sum {
+      gap: var(--space-1);
+      margin-block-start: var(--space-2);
+    }
+    .lot-cta {
+      justify-self: start;
+      margin-block-start: var(--space-3);
+    }
+    .lot-expl {
+      max-inline-size: 30rem;
+    }
+  }
+}

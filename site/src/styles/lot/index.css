@@ -1,2 +1,426 @@
-/* lot (§7.2): лот, PlanCard, вьюер, шахматка, генплан-страница — часть catalog.css.
-   TODO(lot): стили зоны. */
+/* lot (§7.2): планировки, лот, вьюер, шахматка, генплан-страница — часть catalog.css (<link> после hero, D76).
+   Критическое 1Э — lot/critical/*.css у страниц. Здесь — PlanCard для чужих страниц, вьюер плана и блоки T06, T07. */
+@import './plan-card.css';
+
+@layer components {
+  /* ── Шапка блока, сетки карточек ── */
+  .lot-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-5);
+    margin-block-end: var(--space-6);
+  }
+  .lot-head__lede {
+    color: var(--stone-700);
+    font: 400 var(--fs-body)/var(--lh-body) var(--font-sans);
+  }
+  .lot-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lot-grid--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lot-sub {
+    margin-block: var(--space-9) var(--space-5);
+  }
+  .lot-legal {
+    margin-block-start: var(--space-6);
+  }
+  .lot-hero .lot-legal {
+    margin-block-start: 0;
+  }
+
+  /* ── «Свободные квартиры»: ≥ 37.5em — таблица кита, < 37.5em — строки «Кв. 118 · цена» + «корп. · эт. · вид» ── */
+  .lot-lots__wrap {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+  .lot-lots__t {
+    inline-size: 100%;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .lot-lots__t :is(th, td) {
+    block-size: 56px;
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--chalk-300);
+    font-weight: 400;
+    text-align: start;
+    white-space: nowrap;
+  }
+  .lot-lots__t thead th {
+    color: var(--stone-700);
+    font-weight: 500;
+  }
+  .lot-lots__t :is(.lot-lots__num, .lot-lots__price) {
+    text-align: end;
+  }
+  .lot-lots__row {
+    position: relative;
+  }
+  .lot-lots__no a {
+    font-weight: 600;
+    color: var(--ink-900);
+    text-decoration: none;
+  }
+  .lot-lots__t .lot-lots__price {
+    font-weight: 600;
+  }
+  .lot-lots__view,
+  .lot-lots__free {
+    color: var(--stone-700);
+  }
+  .lot-lots__t .lot-lots__view {
+    white-space: normal;
+  }
+  .lot-lots__meta {
+    display: none;
+  }
+  .lot-lots__more {
+    margin-block-start: var(--space-5);
+    color: var(--color-text-2);
+  }
+  @media (width < 37.5em) {
+    .lot-lots .lot-lots__t,
+    .lot-lots .lot-lots__t tbody {
+      display: block;
+    }
+    .lot-lots .lot-lots__row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas: 'no price st' 'meta meta meta';
+      align-items: baseline;
+      gap: 0 var(--space-3);
+      min-block-size: 56px;
+      padding-block: var(--space-2);
+      border-block-end: 1px solid var(--chalk-300);
+    }
+    .lot-lots .lot-lots__row > * {
+      position: static;
+      display: block;
+      block-size: auto;
+      padding: 0;
+      border: 0;
+      background: none;
+      font-size: 1rem;
+      line-height: 1.5rem;
+      text-align: start;
+    }
+    .lot-lots .lot-lots__t thead,
+    .lot-lots .lot-lots__row > :is(.lot-lots__k, .lot-lots__free) {
+      display: none;
+    }
+    .lot-lots .lot-lots__no {
+      grid-area: no;
+    }
+    .lot-lots .lot-lots__price {
+      grid-area: price;
+    }
+    .lot-lots .lot-lots__st {
+      grid-area: st;
+    }
+    .lot-lots .lot-lots__meta {
+      grid-area: meta;
+      color: var(--stone-700);
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lot-lots__row:hover {
+      background: var(--chalk-0);
+    }
+  }
+
+  /* ── «Особенности» ── */
+  .lot-feats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lot-feats__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding: var(--space-5) var(--space-5) var(--space-6);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .lot-feats__i {
+    font: 600 0.8125rem/1rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    color: var(--zhk-fg);
+  }
+  .lot-feats__d {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+
+  /* ── «Отделка» ── */
+  .lot-finish__in {
+    display: grid;
+    gap: var(--space-6);
+  }
+  .lot-finish__text {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    max-inline-size: var(--measure);
+  }
+  .lot-finish__label {
+    color: var(--zhk-fg);
+    font: 600 var(--fs-lead)/var(--lh-lead) var(--font-sans);
+  }
+  .lot-finish__img {
+    overflow: clip;
+    border-radius: var(--r-card);
+  }
+
+  /* ── Текст T06 (B19) ── */
+  .lot-text__in {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .lot-text__body {
+    display: grid;
+    gap: var(--space-4);
+    max-inline-size: var(--measure);
+    color: var(--color-text-2);
+  }
+
+  /* ── B13 ── */
+  .lot-faq__list {
+    max-inline-size: 50rem;
+    border-block-start: 1px solid var(--color-border);
+  }
+  .lot-faq__list > details {
+    border-block-end: 1px solid var(--color-border);
+  }
+  .lot-faq__list p {
+    max-inline-size: var(--measure);
+    padding-block-end: var(--space-5);
+    color: var(--color-text-2);
+  }
+  .lot-faq__all {
+    margin-block-start: var(--space-5);
+  }
+
+  /* ── B14 «Офис и запись» на dark ── */
+  .lot-office__in {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+  }
+  .lot-office__cta {
+    white-space: normal;
+    text-align: center;
+  }
+  .lot-office__card {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+  }
+  .lot-office__h {
+    margin-block-end: var(--space-3);
+  }
+  .lot-office__name {
+    font: 600 var(--fs-lead)/var(--lh-lead) var(--font-sans);
+  }
+  .lot-office__hours,
+  .lot-office__note {
+    color: var(--color-text-muted);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-office__acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    margin-block-start: var(--space-4);
+  }
+  .lot-office__route {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-tap-chip);
+  }
+
+  @media (min-width: 37.5em) {
+    .lot-feats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .lot-grid--3 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 64em) {
+    .lot-head {
+      margin-block-end: var(--space-7);
+    }
+    .lot-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .lot-grid--3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .lot-feats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .lot-finish__in,
+    .lot-text__in,
+    .lot-office__in {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .lot-finish__text,
+    .lot-office__card {
+      grid-column: 1 / span 5;
+    }
+    .lot-finish__img,
+    .lot-office__form {
+      grid-column: 6 / -1;
+    }
+    .lot-text__in h2 {
+      grid-column: 1 / span 4;
+    }
+    .lot-text__body {
+      grid-column: 5 / -1;
+    }
+  }
+
+  /* ── Вьюер плана #plan-viewer (D45, 30 §30.14.1, 40 §40.7.3): весь экран chalk-50, вход — только opacity ── */
+  .viewer {
+    inline-size: 100%;
+    block-size: 100dvh;
+    margin: 0;
+    background: var(--chalk-50);
+    color: var(--ink-900);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  .viewer::backdrop {
+    background: var(--chalk-50);
+  }
+  .viewer__in {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    block-size: 100%;
+  }
+  .viewer__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 't x' 'c c';
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-1) var(--space-3) var(--space-4);
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  .viewer__title {
+    grid-area: t;
+    overflow: hidden;
+    font: 500 1rem/1.5rem var(--font-sans);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .viewer__x {
+    grid-area: x;
+  }
+  .viewer__ctrl {
+    grid-area: c;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .viewer__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom)) var(--space-4);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  @media (min-width: 64em) {
+    .viewer__head {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas: 't c x';
+      padding-block-end: var(--space-1);
+    }
+  }
+  .viewer__tog {
+    min-block-size: var(--control-tap-chip);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-control);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+  }
+  .viewer__tog[aria-pressed='true'] {
+    background: var(--ink-900);
+    color: var(--chalk-0);
+  }
+  .viewer__canvas {
+    position: relative;
+    overflow: hidden;
+    touch-action: none;
+    cursor: grab;
+  }
+  .viewer__canvas:active {
+    cursor: grabbing;
+  }
+  .viewer__stage {
+    position: absolute;
+    inset: 0;
+    container: plan / inline-size;
+    transform-origin: 50% 50%;
+  }
+  .viewer__out {
+    margin-inline-end: auto;
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .viewer {
+      opacity: 0;
+      transition:
+        opacity var(--dur-2) var(--ease-in),
+        overlay var(--dur-2) allow-discrete,
+        display var(--dur-2) allow-discrete;
+    }
+    .viewer[open] {
+      opacity: 1;
+      transition-timing-function: var(--ease-out);
+    }
+    @starting-style {
+      .viewer[open] {
+        opacity: 0;
+      }
+    }
+    .viewer__stage.is-animating {
+      transition: transform var(--dur-2) var(--ease-out);
+    }
+  }
+
+  /* ── Печать (D63, 30 §30.6): план и экспликация, без вьюера и переключателей ── */
+  @media print {
+    .lot-plan__bar,
+    .viewer,
+    .lot-office,
+    .lot-plans__filter,
+    .lot-plans__cta {
+      display: none;
+    }
+    .lot-hero__aside {
+      position: static;
+    }
+  }
+}

@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import { plansOf, zhkView } from '../../lib/catalog/indexes.ts';
+import { finishLabel } from '../../lib/catalog/load.ts';
+import { PROJECT_IDS, type PlanView } from '../../types/catalog.ts';
+import { groupsOf, planFeatures, plansMix, plansText, roomGroup, similarPlans, sortPlans, surfaceAt, typeset, wordCount } from './plans.ts';
+
+const plan = (o: Partial<PlanView>): PlanView =>
+  ({
+    id: 'tz-x',
+    studio: false,
+    roomsLegal: 2,
+    format: 'flat',
+    state: 'sale',
+    areaNominal: 60,
+    euro: false,
+    features: [],
+    outdoor: [],
+    bathrooms: 1,
+    bedrooms: 2,
+    levels: 1,
+    priceFrom: 1e7,
+    freeCount: 1,
+    ...o,
+  }) as PlanView;
+
+describe('группы комнат (D21)', () => {
+  it('студия, комнаты по roomsLegal, 4+ и таунхаусы', () => {
+    expect(roomGroup(plan({ studio: true, roomsLegal: null }))).toBe('st');
+    expect(roomGroup(plan({ roomsLegal: 1 }))).toBe('r1');
+    expect(roomGroup(plan({ roomsLegal: 5 }))).toBe('r4');
+    expect(roomGroup(plan({ format: 'penthouse', roomsLegal: 3 }))).toBe('r3');
+    expect(roomGroup(plan({ format: 'townhouse', roomsLegal: 4 }))).toBe('th');
+  });
+  it('groupsOf: порядок и счётчики, пустых нет', () => {
+    const g = groupsOf([plan({ roomsLegal: 3 }), plan({ roomsLegal: 1 }), plan({ roomsLegal: 3 })]);
+    expect(g.map((x) => [x.group, x.count])).toEqual([
+      ['r1', 1],
+      ['r3', 2],
+    ]);
+  });
+});
+
+describe('порядок T06 и похожие', () => {
+  it('по комнатам и площади, soldout — в конце', () => {
+    const s = sortPlans([
+      plan({ id: 'a', roomsLegal: 3, areaNominal: 90 }),
+      plan({ id: 'b', roomsLegal: 1, areaNominal: 44, state: 'soldout' }),
+      plan({ id: 'c', roomsLegal: 1, areaNominal: 48 }),
+      plan({ id: 'd', studio: true, roomsLegal: null, areaNominal: 30 }),
+    ]);
+    expect(s.map((p) => p.id)).toEqual(['d', 'c', 'a', 'b']);
+  });
+  it('±1 комната или ±15 % площади, без себя, в продаже раньше; не хватает — ближайшие по площади', () => {
+    const me = plan({ id: 'me', roomsLegal: 2, areaNominal: 64 });
+    const all = [
+      me,
+      plan({ id: 'far', roomsLegal: 4, areaNominal: 110 }),
+      plan({ id: 'r3', roomsLegal: 3, areaNominal: 86 }),
+      plan({ id: 'sold', roomsLegal: 2, areaNominal: 62, state: 'soldout' }),
+      plan({ id: 'big5', roomsLegal: 5, areaNominal: 70 }),
+      plan({ id: 'th', format: 'townhouse', roomsLegal: 2, areaNominal: 64 }),
+    ];
+    expect(similarPlans(me, all).map((p) => p.id)).toEqual(['big5', 'r3', 'sold', 'far']);
+  });
+  it('у каждой планировки сайта — до 4 похожих того же вида (квартира или таунхаус)', () => {
+    for (const z of PROJECT_IDS) {
+      const ps = plansOf(z);
+      for (const p of ps) {
+        const same = ps.filter((x) => x.id !== p.id && (x.format === 'townhouse') === (p.format === 'townhouse'));
+        expect(similarPlans(p, ps).length, p.id).toBe(Math.min(4, same.length));
+      }
+    }
+  });
+});
+
+describe('особенности (20 §20.9 блок 3)', () => {
+  it('у каждой планировки сайта — от 3 до 6 пунктов без повторов', () => {
+    for (const z of PROJECT_IDS)
+      for (const p of plansOf(z)) {
+        const f = planFeatures(p);
+        expect(f.length, p.id).toBeGreaterThanOrEqual(3);
+        expect(f.length, p.id).toBeLessThanOrEqual(6);
+        expect(new Set(f.map((x) => x.title)).size).toBe(f.length);
+      }
+  });
+  it('терраса — с площадью, евроформат — кухня-гостиная, лоджия — с коэффициентом', () => {
+    const f = planFeatures(
+      plan({
+        euro: true,
+        features: ['terrace'],
+        outdoor: [
+          { type: 'terrace', area: 12, k: 0.3 },
+          { type: 'loggia', area: 5.2, k: 0.5 },
+        ],
+      }),
+    ).map((x) => x.title);
+    expect(f).toEqual(['Терраса 12\u00a0м²', 'Лоджия 5,2\u00a0м²', 'Кухня-гостиная', '2\u00a0спальни']);
+  });
+});
+
+describe('текст T06 (D94 п. 5)', () => {
+  it('состав выдачи словами', () => {
+    expect(
+      plansMix([plan({ studio: true, roomsLegal: null }), plan({ roomsLegal: 1 }), plan({ roomsLegal: 3 }), plan({ format: 'penthouse' })]),
+    ).toBe('студии, 1- и 3-комнатные квартиры и пентхаусы');
+  });
+  it('у каждого ЖК ≥ 120 слов, цены — отдельными частями, без дат и чисел кредита', () => {
+    for (const z of PROJECT_IDS) {
+      const v = zhkView(z);
+      if (v.saleState === 'concept') continue;
+      const paras = plansText({ ...v, finishLabel: finishLabel(v.finish) }, plansOf(z));
+      expect(wordCount(paras), z).toBeGreaterThanOrEqual(120);
+      const text = paras
+        .flat()
+        .filter((p): p is string => typeof p === 'string')
+        .join(' ');
+      expect(text, z).not.toMatch(/₽|%|\d{2}\.\d{2}\.\d{4}|январ|феврал|март|апрел|июн|июл|август|сентябр|октябр|ноябр|декабр/);
+      expect(paras.flat().some((p) => typeof p !== 'string')).toBe(true);
+    }
+  });
+});
+
+describe('фоны блоков (20 §20.0)', () => {
+  it('hero — base, дальше alt/base; tint и dark — на месте', () => {
+    expect([0, 1, 2, 3, 4].map((i) => surfaceAt(i, i === 3 ? 'tint' : undefined))).toEqual(['base', 'alt', 'base', 'tint', 'base']);
+    expect(surfaceAt(5, 'dark')).toBe('dark');
+  });
+});
+
+describe('typeset (B19)', () => {
+  it('цены остаются частями, пробелы вокруг — на месте', async () => {
+    const { tp } = await import('../../lib/typograf.ts');
+    const out = typeset(['Цены — ', { price: 'от 12 млн ₽' }, '. Дальше текст'], tp);
+    expect(out[1]).toEqual({ price: 'от 12 млн ₽' });
+    expect(String(out[0]).endsWith(' ')).toBe(true);
+    expect(String(out[2]).startsWith('.')).toBe(true);
+  });
+});

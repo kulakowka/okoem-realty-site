@@ -1,0 +1,114 @@
+---
+// «Свободные квартиры» T07 (20 §20.9 блок 2): ≥ 37.5em — таблица по метрикам кита core (№ · цена · корпус · этаж · вид ·
+// статус; класс кита не ставим — [contract] читает его как data-атрибут, просьба qa),
+// < 37.5em — та же таблица строками 56 «Кв. 118 · 18 412 000 ₽» + «корп. 4 · эт. 7 · вид» (ячейка meta — только
+// мобайл, вместо трёх колонок); строка — ссылка на лот.
+// > 24 — первые 24 по цене и шахматки корпусов. Dz + Dp — в секции (D89 п. 7).
+import type { LotView } from '~/types/catalog';
+import Badge from '~/components/ui/Badge.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import { rub } from '~/lib/format';
+import { FORMS, plural } from '~/lib/plural';
+import { viewLine } from '~/lib/catalog/status';
+import { tp } from '~/lib/typograf';
+import type { ZhkId } from '~/types/contracts';
+
+interface Props {
+  lots: LotView[];
+  shown: LotView[];
+  free: number;
+  chess: { n: number; href: string }[];
+  catalogHref?: string;
+  zhk: ZhkId;
+  queue?: string;
+  class?: string;
+}
+const { lots, shown, free, chess, catalogHref, zhk, queue, class: cls } = Astro.props;
+const reserved = lots.length - free;
+const floor = (v: LotView) => (v.floorTo ? `${v.floor}–${v.floorTo}` : String(v.floor));
+const lede = [plural(free, ['свободная квартира', 'свободные квартиры', 'свободных квартир']), reserved ? `${reserved} в брони` : '']
+  .filter(Boolean)
+  .join(' · ');
+const rest = lots.length - shown.length;
+---
+
+<section class:list={['section', 'lot-lots', cls]} aria-labelledby="lot-lots-h">
+  <div class="container">
+    <header class="lot-head">
+      <h2 id="lot-lots-h">Свободные квартиры</h2>
+      <p class="lot-head__lede">{tp(lede)}</p>
+    </header>
+    <div class="lot-lots__wrap">
+      <table class="lot-lots__t">
+        <thead>
+          <tr>
+            <th scope="col">Квартира</th>
+            <th scope="col" class="lot-lots__num">
+              Цена
+            </th>
+            <th scope="col">Корпус</th>
+            <th scope="col">Этаж</th>
+            <th scope="col">Вид из окон</th>
+            <th scope="col">Статус</th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((v) => (
+            <tr class="lot-lots__row">
+              <th scope="row" class="lot-lots__no">
+                <a class="u-stretch" href={v.url}>
+                  {v.kind === 'townhouse' ? 'ТХ' : 'Кв.'} {v.number}
+                </a>
+              </th>
+              <td class="lot-lots__price" data-price>
+                {rub(v.price)}
+              </td>
+              <td class="lot-lots__k">{v.building.n}</td>
+              <td class="lot-lots__k">{floor(v)}</td>
+              <td class="lot-lots__k lot-lots__view">{viewLine(v.view)}</td>
+              <td class="lot-lots__meta">
+                {tp(`${v.kind === 'townhouse' ? 'блок' : 'корп.'} ${v.building.n} · эт. ${floor(v)} · ${viewLine(v.view)}`)}
+              </td>
+              {v.status === 'reserved' ? (
+                <td class="lot-lots__st">
+                  <Badge kind="warn" icon="lock">
+                    Бронь
+                  </Badge>
+                </td>
+              ) : (
+                <td class="lot-lots__st lot-lots__free">Свободна</td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    {rest > 0 && (
+      <p class="lot-lots__more">
+        {tp(`Ещё ${plural(rest, FORMS.apartment)} с этой планировкой`)}
+        {chess.length > 0 ? (
+          <>
+            {' — в шахматке: '}
+            {chess.map((c, i) => (
+              <>
+                {i > 0 && ', '}
+                <a href={c.href}>корпус {c.n}</a>
+              </>
+            ))}
+          </>
+        ) : (
+          catalogHref && (
+            <>
+              {' — '}
+              <a href={catalogHref}>в каталоге квартир ЖК</a>
+            </>
+          )
+        )}
+      </p>
+    )}
+    <div class="lot-legal">
+      <Disclaimer kind="zhk" zhk={zhk} queue={queue} />
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </div>
+</section>

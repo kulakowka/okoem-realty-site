@@ -1,0 +1,51 @@
+---
+// Витрина зоны lot (только astro dev, /dev/lot/): PlanCard × (sale, presale, soldout) × (tile, row) и ссылки на эталоны
+// T06, T07 по вариантам. Без JS-островов — вьюер и вкладки проверяются на самих страницах.
+import Base from '~/layouts/Base.astro';
+// Критический CSS (первой строкой задаёт порядок @layer)
+import '~/styles/lot/critical/plans.css';
+import Head from '~/components/seo/Head.astro';
+import PlanCard from '~/components/lot/PlanCard.astro';
+import { planView } from '~/lib/catalog/indexes';
+import { published } from '~/lib/published';
+
+const cards = ['tz-3e-72m', 'vl-dom-na-kryshe-316m', 'sg-4k-112m', 'oy-studiya-34m'].map((id) => planView(id));
+const pages = published().filter((p) => p.t === 'T06' || p.t === 'T07');
+---
+
+<Base page="ui" barProfile="default">
+  <Head
+    slot="head"
+    title="Витрина зоны lot"
+    description="Витрина зоны lot: карточки планировок во всех состояниях и ссылки на страницы планировок ЖК для проверки."
+  />
+  <section class="lot-plans container" slot="hero">
+    <h1>Витрина lot</h1>
+    <h2>PlanCard tile</h2>
+    <ul class="lot-plans__grid" role="list">
+      {cards.map((p) => (
+        <li>
+          <PlanCard plan={p} variant="tile" />
+        </li>
+      ))}
+    </ul>
+    <h2>PlanCard row</h2>
+    <ul class="lot-plans__grid" role="list">
+      {cards.map((p) => (
+        <li>
+          <PlanCard plan={p} variant="row" />
+        </li>
+      ))}
+    </ul>
+    <h2>Страницы T06, T07 ({pages.length})</h2>
+    <ul>
+      {pages.map((p) => (
+        <li>
+          <a href={p.path}>
+            {p.t} · {p.path}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Base>

@@ -1,0 +1,62 @@
+// Экспликация планировки T07 (D90 п. 2, 30 §30.14.1): номинал из точной геометрии (PlanView.explication = derived.json),
+// номера строк — номера в кружках инлайн-плана (planMarkers), по уровням; наружное — с понижающим коэффициентом.
+// Черновик scaffold (D110) экспликации не даёт: PlanView.explication = null → таблицы нет.
+import { planFile, planMarkers } from '../../lib/plan/index.ts';
+import type { Outdoor, PlanView } from '../../types/catalog.ts';
+
+export interface ExplRow {
+  /** Номер в кружке на плане, если подпись не влезла */
+  n?: number;
+  name: string;
+  area: number;
+}
+export interface Explication {
+  levels: { level: number; rows: ExplRow[] }[];
+  outdoor: (Outdoor & { name: string })[];
+  /** Σ комнат + Σ наружного·k = номинал (D75) */
+  total: number;
+}
+
+const OUTDOOR_NAME: Readonly<Record<Outdoor['type'], string>> = { loggia: 'Лоджия', balcony: 'Балкон', terrace: 'Терраса', garden: 'Сад' };
+
+type ExplInput = Pick<PlanView, 'layoutId' | 'explication' | 'outdoor' | 'areaNominal'>;
+/** Строки экспликации по уровням или null (черновая геометрия) */
+export function explicationOf(plan: ExplInput): Explication | null {
+  const rows = plan.explication;
+  if (!rows?.length) return null;
+  const file = planFile(plan.layoutId);
+  // порядок derived.json = порядок помещений по уровням геометрии
+  const ids = file.levels.flatMap((g) => g.rooms.map((r) => ({ id: r.id, level: g.level })));
+  const same = ids.length === rows.length;
+  const levels = file.levels.map((g) => {
+    const marks = planMarkers(plan.layoutId, g.level);
+    return {
+      level: g.level,
+      rows: rows.flatMap((r, i) => {
+        const at = same ? ids[i] : undefined;
+        if (same ? at?.level !== g.level : g.level !== 1) return [];
+        const n = at ? marks.get(at.id) : undefined;
+        return [{ ...(n ? { n } : {}), name: r.name, area: r.area }];
+      }),
+    };
+  });
+  return {
+    levels: levels.filter((l) => l.rows.length),
+    outdoor: plan.outdoor.map((o) => ({ ...o, name: OUTDOOR_NAME[o.type] })),
+    total: plan.areaNominal,
+  };
+}
+
+/** Черновая геометрия (D110): площадей нет — только расшифровка номеров в кружках, по уровням */
+export function markerLegend(plan: Pick<PlanView, 'layoutId'>): { level: number; rows: { n: number; name: string }[] }[] {
+  return planFile(plan.layoutId)
+    .levels.map((g) => {
+      const marks = planMarkers(plan.layoutId, g.level);
+      const rows = g.rooms.flatMap((r) => {
+        const n = marks.get(r.id);
+        return n ? [{ n, name: r.name }] : [];
+      });
+      return { level: g.level, rows: rows.sort((a, b) => a.n - b.n) };
+    })
+    .filter((l) => l.rows.length);
+}

@@ -1,16 +1,40 @@
 ---
-// TODO(lot): заглушка PlanCard (§7.3 Г, 30 §30.9.2) — «1-комн. (евро-2) · 44 м²»; sale — «от {priceFrom} млн ₽ ·
-// {freeCount} свободно»; presale — «Цена со старта продаж от …»; soldout — «Нет в продаже». Тексты — 70.
+// PlanCard (§7.3 Г, 30 §30.9.2, 40 M7): миниатюра плана файлом /plans/{zhk}-{plan}.svg (8:7, contain) → заголовок
+// «1-комн. (евро-2) · 43,8 м²» — ссылка-растяжка на T07 → строка состояния: sale «от {priceFrom} млн ₽ · {freeCount}
+// свободно» ([data-price]), presale «Цена со старта продаж от …», soldout «Нет в продаже». ≤ 14 узлов; Dz — у контейнера.
+// tile — карточка сетки (T06, «Похожие»), row — строка 112 + текст (узкие колонки).
 import type { PlanCardProps } from '~/types/contracts';
 import { fromMln } from '~/lib/format';
+import { planThumbSize } from '~/lib/plan';
+import { typo } from '~/lib/catalog/status';
 
 type Props = PlanCardProps;
 const { plan, variant } = Astro.props;
+const { w, h } = planThumbSize(plan.layoutId);
+const free = `${plan.freeCount} свободно`; // текст §7.3 Г: «{freeCount} свободно»
 ---
 
-<article class:list={['plan-card', `plan-card--${variant}`, `zhk--${plan.zhk.id}`]}>
-  <h3>
-    <a href={plan.url}>{plan.titleShort}</a>
+<article class:list={['plan-card', `plan-card--${variant}`, `plan-card--${plan.state}`]}>
+  <div class="plan-card__fig">
+    <img src={plan.svg} width={w} height={h} alt="" loading="lazy" decoding="async" />
+  </div>
+  <h3 class="plan-card__title">
+    <a class="u-stretch" href={plan.url}>
+      {typo(plan.titleShort)}
+    </a>
   </h3>
-  {plan.state === 'soldout' ? <p>Нет в продаже</p> : plan.priceFrom !== null && <p data-price>{fromMln(plan.priceFrom)}</p>}
+  {plan.state === 'soldout' || plan.priceFrom === null ? (
+    <p class="plan-card__note">Нет в продаже</p>
+  ) : plan.state === 'presale' ? (
+    <p class="plan-card__note">
+      Цена со старта продаж <span data-price>{fromMln(plan.priceFrom)}</span>
+    </p>
+  ) : (
+    <p class="plan-card__note">
+      <span class="plan-card__price" data-price>
+        {fromMln(plan.priceFrom)}
+      </span>
+      <span class="plan-card__free"> · {free}</span>
+    </p>
+  )}
 </article>

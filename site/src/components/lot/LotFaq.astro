@@ -1,0 +1,61 @@
+---
+// B13 «Частые вопросы» на T06, T07 (20 §20.3, D89 п. 5): общие ответы qN без разметки FAQPage, `data-faq-ref`,
+// → /faq/. TODO(content): вопросы и ответы — из src/content/faq.yaml (08b §5, 70 §70.14.4); до него — их рабочие тексты.
+import Icon from '~/components/ui/Icon.astro';
+import { company } from '~/components/layout/chrome-data';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  refs: number[];
+  class?: string;
+}
+const { refs, class: cls } = Astro.props;
+const h = company.sales.bookingHours;
+const QA: Record<number, [string, string]> = {
+  3: [
+    'Можно забронировать квартиру?',
+    `Да, бесплатно. Бронь действует ${h} часа с момента, когда менеджер подтвердит её по телефону. Всё это время цена не меняется, а квартиру не продают другим. Бронь можно отменить в любой момент и один раз продлить.`,
+  ],
+  20: [
+    'Какая отделка?',
+    'Зависит от ЖК: без отделки, предчистовая или чистовая. В карточке квартиры указано, какая отделка входит в цену и какую можно заказать дополнительно. Образцы материалов — в офисе продаж.',
+  ],
+  22: [
+    'Можно изменить планировку до ввода?',
+    'В квартирах без отделки и с предчистовой можно не ставить часть перегородок, если это допускает проект. Мокрые зоны, вентиляцию и несущие стены переносить нельзя.',
+  ],
+  23: [
+    'Может измениться площадь?',
+    'Да, по обмерам после ввода дома. Тогда цену пересчитывают по цене квадратного метра из договора — в обе стороны. Если отклонение больше 5 %, вы вправе расторгнуть договор.',
+  ],
+};
+const faq = ifPublished(url.company('faq'));
+---
+
+<section class:list={['section', cls]} aria-labelledby="lot-faq-h">
+  <div class="container lot-faq">
+    <header class="lot-head">
+      <h2 id="lot-faq-h">Частые вопросы</h2>
+    </header>
+    <div class="lot-faq__list">
+      {refs
+        .filter((n) => QA[n])
+        .map((n) => (
+          <details class="fold" data-faq-ref={`q${n}`}>
+            <summary>
+              {tp(QA[n]?.[0])}
+              <Icon name="chevron-down" />
+            </summary>
+            <p>{tp(QA[n]?.[1])}</p>
+          </details>
+        ))}
+    </div>
+    {faq && (
+      <a class="btn btn--tertiary lot-faq__all" href={faq}>
+        Все вопросы и ответы
+      </a>
+    )}
+  </div>
+</section>

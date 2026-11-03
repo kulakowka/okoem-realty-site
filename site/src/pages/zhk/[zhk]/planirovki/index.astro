@@ -1,0 +1,141 @@
+---
+// T06 «Планировки ЖК» (SPEC §4.1, 20 §20.9): H1 · Dz + Dp · чипы комнат (:has(), без JS) · PlanCard (М × 2, Д × 4)
+// по комнатам и площади, soldout в конце, у ВЛ все presale; sale/built — [Прислать планировки и цены] (callback, prices)
+// · B19 из данных (≥ 120 слов, D94 п. 5) · B13 q20, q22, q23 · B14 на dark (presale — зал + waitlist).
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import type { GetStaticPaths } from 'astro';
+import Base from '~/layouts/Base.astro';
+// Критический CSS (первой строкой задаёт порядок @layer)
+import '~/styles/lot/critical/plans.css';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Chip from '~/components/ui/Chip.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import PlanCard from '~/components/lot/PlanCard.astro';
+import LotFaq from '~/components/lot/LotFaq.astro';
+import LotOffice from '~/components/lot/LotOffice.astro';
+import { zhkBySlug } from '~/components/layout/chrome-data';
+import { groupsOf, plansText, roomGroup, sortPlans, surfaceAt, surfaceClass, typeset } from '~/components/lot/plans';
+import { plansOf } from '~/lib/catalog/indexes';
+import { finishLabel } from '~/lib/catalog/load';
+import { area } from '~/lib/format';
+import { FORMS, plural } from '~/lib/plural';
+import { published } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { h1Text, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+import type { LeadContext } from '~/types/contracts';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T06')
+    .map((p) => ({ params: { zhk: p.path.split('/')[2] } }))) satisfies GetStaticPaths;
+
+const zhk = zhkBySlug(Astro.params.zhk ?? '');
+if (!zhk) throw new Error(`T06: нет ЖК ${Astro.params.zhk}`);
+const plans = sortPlans(plansOf(zhk.id));
+const groups = groupsOf(plans);
+const presale = zhk.saleState === 'presale';
+const ctx = { zhk: { name: zhk.name, developerName: zhk.developerName }, label: 'Планировки квартир' };
+const pm = meta('T06', ctx);
+const text = plansText({ ...zhk, finishLabel: finishLabel(zhk.finish) }, plans);
+const areas = plans.map((p) => p.areaNominal);
+const free = plans.reduce((s, p) => s + p.freeCount, 0);
+const summary = [
+  plural(plans.length, FORMS.layout),
+  `${area(Math.min(...areas)).replace(/ м²$/, '')}–${area(Math.max(...areas))}`,
+  presale ? 'цены со старта продаж' : `${plural(free, FORMS.apartment)} в продаже`,
+];
+const lead: LeadContext = { zhk: zhk.id };
+const prices: LeadContext = { zhk: zhk.id, topic: 'prices', label: `Планировки и цены «${zhk.name}»` };
+const crumbs = [
+  { label: 'Главная', href: url.home() },
+  { label: 'Жилые комплексы', href: url.zhkList() },
+  { label: `ЖК «${zhk.name}»`, href: zhk.url },
+  { label: 'Планировки' },
+];
+---
+
+<Base page="ui" barProfile={presale ? 'presale' : 'zhk'} leadForms={presale ? ['viewing'] : []} leadContext={lead}>
+  <Head
+    slot="head"
+    title={pm.title}
+    description={pm.description}
+    descOptional={pm.descOptional}
+    h1={h1Text(pm.h1)}
+    jsonld={graph('T06', { ...ctx, path: url.plans(zhk) })}
+  />
+  <section class="lot-hero lot-hero--plans container" slot="hero">
+    <Breadcrumbs items={crumbs} />
+    <div class="lot-hero__aside">
+      <h1>
+        <span class="main">{tp(pm.h1.main)}</span>
+        {pm.h1.rest && <span class="rest">{tp(pm.h1.rest)}</span>}
+      </h1>
+      <p class="lot-sum lot-sum--plans">{tp(summary.join(' · '))}</p>
+      <div class="lot-legal">
+        <Disclaimer kind="zhk" zhk={zhk.id} />
+        <Disclaimer kind="price" variant="short" />
+      </div>
+    </div>
+  </section>
+  <section class="lot-plans container" slot="hero" aria-labelledby="lot-plans-h">
+    <h2 class="vh" id="lot-plans-h">
+      Все планировки
+    </h2>
+    {groups.length > 1 && (
+      <fieldset class="lot-plans__filter">
+        <legend class="vh">Показать планировки</legend>
+        <div class="chips">
+          <Chip type="radio" name="lot-rooms" value="all" checked count={plans.length}>
+            Все
+          </Chip>
+          {groups.map((g) => (
+            <Chip type="radio" name="lot-rooms" value={g.group} count={g.count}>
+              {g.label}
+            </Chip>
+          ))}
+        </div>
+      </fieldset>
+    )}
+    <ul class="lot-plans__grid" role="list">
+      {plans.map((p) => (
+        <li class:list={['lot-plans__item', `lot-plans__item--${roomGroup(p)}`]}>
+          <PlanCard plan={p} variant="tile" />
+        </li>
+      ))}
+    </ul>
+    {!presale && (
+      <div class="lot-plans__cta">
+        <p>{tp('Пришлём планировки и цены в MAX или СМС — менеджер подберёт квартиры под ваш запрос.')}</p>
+        <button
+          class="btn btn--secondary"
+          type="button"
+          commandfor="lead"
+          command="show-modal"
+          value="callback"
+          data-place="zhk"
+          data-ctx={JSON.stringify(prices)}
+        >
+          Прислать планировки и цены
+        </button>
+      </div>
+    )}
+  </section>
+
+  <link rel="stylesheet" href={catalogCss} />
+
+  <section class:list={['section', 'lot-text', surfaceClass(surfaceAt(1))]} aria-labelledby="lot-text-h">
+    <div class="container lot-text__in">
+      <h2 id="lot-text-h">{tp(`Как устроены квартиры в ЖК «${zhk.name}»`)}</h2>
+      <div class="lot-text__body">
+        {text.map((para) => (
+          <p>{typeset(para, tp).map((part) => (typeof part === 'string' ? part : <span data-price>{part.price}</span>))}</p>
+        ))}
+      </div>
+    </div>
+  </section>
+  <LotFaq refs={[20, 22, 23]} class={surfaceClass(surfaceAt(2))} />
+  <LotOffice zhk={zhk} form={presale ? 'waitlist' : 'viewing'} context={lead} />
+</Base>
