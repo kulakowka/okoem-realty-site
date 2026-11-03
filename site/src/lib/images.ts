@@ -48,7 +48,7 @@ export interface ImgPreset {
 }
 
 const MOB = '(width < 37.5em)';
-const TAB = '(37.5em <= width < 64em)';
+const TAB = '(width >= 37.5em) and (width < 64em)'; // не диапазон: budget [preload] разбирает только and
 const DESK = '(width >= 64em)';
 export const SIZES_3 =
   '(min-width:100em) 459px, (min-width:80em) calc((100vw - 176px) / 3), (min-width:64em) calc((100vw - 128px) / 3), (min-width:37.5em) calc((100vw - 84px) / 2), calc(100vw - 32px)';
@@ -179,4 +179,13 @@ export async function render(id: string, preset: ImgPreset): Promise<Rendered> {
     preloads: sources.map((s) => ({ imagesrcset: s.srcset, imagesizes: preset.sizes, media: s.media })),
     placeholder: !!main.placeholder,
   };
+}
+
+/** JPEG ≈ 1440w кадра (без кропа) — для JSON-LD, sitemap и фидов: тот же getImage q75, что `src` у <Img> (90 §90.15.7) */
+export async function jpeg(id: string, width = 1440): Promise<string> {
+  const f = frameOf(id);
+  const meta = await file(f.src);
+  if (!meta) throw new Error(`[img] нет файла «${f.src}» для «${id}»`);
+  const out = await getImage({ src: meta, width: Math.min(width, meta.width), format: 'jpg', quality: 75 });
+  return out.src;
 }

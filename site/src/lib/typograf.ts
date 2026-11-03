@@ -56,6 +56,8 @@ const POSTCODE = new RegExp(
 const POSTCODE_START = new RegExp(`^([${SP}]*)(\\d{3})${NNBSP}(\\d{3})(?=,)`);
 /** Строка нулей-заглушек («0 000 000 000» после движка) — обратно «0000000000» */
 const ZEROS = new RegExp(`(?<![\\d${NNBSP}])0{1,3}(?:${NNBSP}000)+(?![\\d${NNBSP}])`, 'g');
+/** «Евро-4 108 м²»: движок склеивает «4 108» в число с разрядом — после «буква-цифра» разряда нет, пробел обычный (U+00A0) */
+const EURO_GROUP = new RegExp(`([${L}][-${NBHY}]\\d{1,2})${NNBSP}(?=\\d{3}(?!\\d))`, 'g');
 /** Номер документа из групп цифр через дефис («РНС 50-00-000001-2024»): движок группирует «000001» — снимаем */
 const DOC_NUMBER = new RegExp(`\\d[\\d${NNBSP}]*(?:-\\d[\\d${NNBSP}]*){2,}`, 'g');
 /** Телефон без пробелов «+74950000000»: движок группирует разряды — снимаем */
@@ -95,7 +97,8 @@ function post(s: string): string {
     .replace(PARTICLE, `$1${NBHY}$2`)
     .replace(KOE, `$1$2${NBHY}`)
     .replace(COMPOUND, compound)
-    .replace(DIGIT_DASH, (_, d: string, long?: string) => `${d}${WJ}–${long ? '' : WJ}`);
+    .replace(DIGIT_DASH, (_, d: string, long?: string) => `${d}${WJ}–${long ? '' : WJ}`)
+    .replace(EURO_GROUP, `$1${NBSP}`);
 }
 
 /** «40 %» → «40 %» (U+00A0): число и знак процента не разрываются на строки */
@@ -130,19 +133,31 @@ function postHtml(html: string): string {
 
 const cache = new Map<string, string>();
 
+/**
+ * Доменные имена («наш.дом.рф», «okoem.example») движок рвёт пробелом после точки — прячем их на время прогона
+ * в символы частной области (U+E000 + номер), потом возвращаем как есть
+ */
+const DOMAIN = /(?<![\p{L}\d.@/-])(?:[\p{L}\d][\p{L}\d-]*\.)+(?:рф|ru|com|org|net|example)(?![\p{L}\d])/gu;
+function guardDomains(text: string, run: (s: string) => string): string {
+  const found: string[] = [];
+  const masked = text.replace(DOMAIN, (m) => `\uE000${String.fromCharCode(0xe100 + found.push(m) - 1)}`);
+  if (!found.length) return run(text);
+  return run(masked).replace(/\uE000([\uE100-\uE1FF])/g, (_, c: string) => found[c.charCodeAt(0) - 0xe100] ?? '');
+}
+
 /** Типограф для простой строки (title, подписи из YAML/JSON). Идемпотентен, кешируется. */
 export function tp(text: string | undefined | null): string {
   if (!text) return '';
   const hit = cache.get(text);
   if (hit !== undefined) return hit;
-  const out = post(nbspPercent(engine.execute(text)));
+  const out = guardDomains(text, (s) => post(nbspPercent(engine.execute(s))));
   cache.set(text, out);
   return out;
 }
 
 /** Типограф для HTML: <script>, <style>, <code>, <pre> и атрибуты не трогает (safe tags typograf + postHtml) */
 export function tpHtml(html: string): string {
-  return postHtml(nbspPercent(engine.execute(html)));
+  return guardDomains(html, (s) => postHtml(nbspPercent(engine.execute(s))));
 }
 
 /** Обычный дефис и без word joiner — для атрибутов, meta и JSON-LD */
@@ -151,9 +166,10 @@ export const plainHyphens = (s: string) => s.replace(/‑/g, '-').replace(/⁠/g
 /** Строка для атрибутов (alt, title, aria-label): типограф, но обычный дефис и без U+2060 */
 export const tpAttr = (text: string | undefined | null) => plainHyphens(tp(text));
 
-/** Строка для мета-тегов и JSON-LD: типограф + схлопнутые пробелы, без разметки, обычный дефис, без U+2060 */
+/** Строка для мета-тегов, JSON-LD и фидов (50 §50.7, `[nbsp]`): типограф, без разметки, обычные пробелы и дефисы, без U+2060 */
 export function tpMeta(text: string): string {
   return plainHyphens(tp(text.replace(/<[^>]+>/g, '')))
-    .replace(/[ \t\n]+/g, ' ')
+    .replace(/\u00AD/g, '')
+    .replace(/[ \t\n\u00A0\u202F]+/g, ' ')
     .trim();
 }

@@ -13,6 +13,8 @@ export interface NavLink {
   narrow?: boolean;
   /** С какой ширины пункт — в верхнем уровне шапки (D116): «Акции» — 80em, «Стройка» — 100em */
   wide?: 80 | 100;
+  /** Колонка мега-меню (подпись над столбцом); без подписи — обзорная ссылка группы слева; #menu и футер — плоско */
+  sec?: string;
 }
 export interface NavGroup {
   key: 'proekty' | 'kvartiry' | 'pokupka' | 'o-kompanii';
@@ -53,33 +55,100 @@ export function groups(): NavGroup[] {
         ...published()
           .filter((p) => p.t === 'T16')
           .slice(0, 6)
-          .map((p) => ({ href: p.path, label: p.label })),
-        ...sale.map((z) => ({ href: url.catalog(z), label: `Квартиры в ЖК «${z.name}»` })),
-        ...ZHK.filter((z) => z.gates.chess).map((z) => ({ href: url.chess(z), label: `Шахматка «${z.name}»` })),
+          .map((p) => ({ href: p.path, label: p.label, sec: 'Подборки' })),
+        ...sale.map((z) => ({ href: url.catalog(z), label: `Квартиры в ЖК «${z.name}»`, sec: 'В жилом комплексе' })),
+        ...ZHK.filter((z) => z.gates.chess).map((z) => ({ href: url.chess(z), label: `Шахматка «${z.name}»`, sec: 'Шахматки' })),
       ]),
     },
     {
       key: 'pokupka',
       label: 'Покупка',
-      links: pub([{ href: url.kakKupit(), label: LABELS.T17 }, ...WAYS.map((w) => ({ href: url.way(w), label: WAY_LABELS[w] }))]),
+      links: pub([
+        { href: url.kakKupit(), label: LABELS.T17 },
+        ...WAYS.map((w) => ({ href: url.way(w), label: WAY_LABELS[w], sec: WAY_SEC[w] })),
+      ]),
     },
     {
       key: 'o-kompanii',
       label: 'О компании',
       links: pub([
         company('o-kompanii'),
-        { href: url.news(), label: LABELS.T21 },
-        { href: url.journal(), label: LABELS.T23 },
-        company('dokumenty'),
-        company('vladelcam'),
-        company('partneram'),
-        company('faq'),
-        company('kontakty'),
-        company('o-proekte', 'О проекте (демо)'),
-        { href: url.hodHub(), label: 'Стройка', narrow: true, wide: 100 },
-        { href: url.akcii(), label: LABELS.T19, narrow: true, wide: 80 },
+        { href: url.news(), label: LABELS.T21, sec: 'Новости и журнал' },
+        { href: url.journal(), label: LABELS.T23, sec: 'Новости и журнал' },
+        { ...company('dokumenty'), sec: 'Компания' },
+        { ...company('vladelcam'), sec: 'Компания' },
+        { ...company('partneram'), sec: 'Компания' },
+        { ...company('faq'), sec: 'Помощь' },
+        { ...company('kontakty'), sec: 'Помощь' },
+        { ...company('o-proekte', 'О проекте (демо)'), sec: 'Помощь' },
+        { href: url.hodHub(), label: 'Стройка', narrow: true, wide: 100, sec: 'Компания' },
+        { href: url.akcii(), label: LABELS.T19, narrow: true, wide: 80, sec: 'Новости и журнал' },
       ]),
     },
+  ];
+}
+
+/** Колонки «Покупки» в мега-меню: способы оплаты и сделка */
+const WAY_SEC: Record<(typeof WAYS)[number], string> = {
+  ipoteka: 'Способы оплаты',
+  'semeynaya-ipoteka': 'Способы оплаты',
+  rassrochka: 'Способы оплаты',
+  'trade-in': 'Способы оплаты',
+  eskrou: 'Сделка',
+  bronirovanie: 'Сделка',
+  distancionno: 'Сделка',
+};
+
+/** Порядок колонок мега-меню; прочие подписи — после, в порядке первого появления */
+const SEC_ORDER = ['Подборки', 'В жилом комплексе', 'Шахматки', 'Способы оплаты', 'Сделка', 'Компания', 'Новости и журнал', 'Помощь'];
+
+/** Колонки мега-меню по подписи `sec`; ссылки внутри колонки — в порядке groups() */
+export function columns(links: NavLink[]): { sec: string; links: NavLink[] }[] {
+  const by = new Map<string, NavLink[]>();
+  for (const l of links) by.set(l.sec ?? '', [...(by.get(l.sec ?? '') ?? []), l]);
+  const rank = (sec: string) => (SEC_ORDER.includes(sec) ? SEC_ORDER.indexOf(sec) : SEC_ORDER.length);
+  return [...by].map(([sec, links]) => ({ sec, links })).sort((a, b) => rank(a.sec) - rank(b.sec));
+}
+
+export interface FooterCol {
+  key: 'proekty' | 'kvartiry' | 'pokupka' | 'kompaniya';
+  title: string;
+  links: (NavLink & { note?: string })[];
+}
+/** Колонки футера (20 §20.2.8) после «Связи»: группы мега-меню + «Стройка» и «Акции» — каждая ссылка #menu есть здесь */
+export function footerColumns(): FooterCol[] {
+  const [proekty, kvartiry, pokupka, about] = groups();
+  return [
+    {
+      key: 'proekty',
+      title: 'Проекты',
+      links: [...zhkList().map((z) => ({ href: url.zhk(z), label: `ЖК «${z.name}»`, note: stage(z).text })), ...(proekty?.links ?? [])],
+    },
+    {
+      key: 'kvartiry',
+      title: 'Квартиры',
+      links: [
+        ...(kvartiry?.links ?? []),
+        ...(isPublished(url.kvartiry()) ? [{ href: `${url.kvartiry()}#podbor`, label: 'Подобрать квартиру' }] : []),
+      ],
+    },
+    { key: 'pokupka', title: 'Покупка', links: [...(pokupka?.links ?? []), ...topLinks().filter((l) => l.href === url.akcii())] },
+    {
+      key: 'kompaniya',
+      title: 'Компания',
+      links: [...(about?.links.filter((l) => !l.narrow) ?? []), ...topLinks().filter((l) => l.href === url.hodHub())],
+    },
+  ];
+}
+
+/** Все внутренние ссылки #menu (20 §20.2.4) — для проверки «каждая ссылка #menu есть в футере» (§6.3, link-graph) */
+export function menuHrefs(): string[] {
+  const [proekty, kvartiry, pokupka, about] = groups();
+  return [
+    ...zhkList().map((z) => url.zhk(z)),
+    ...(proekty?.links ?? []).map((l) => l.href),
+    ...[kvartiry, pokupka, about].flatMap((g) => g?.links.filter((l) => !l.narrow).map((l) => l.href) ?? []),
+    ...topLinks().map((l) => l.href),
   ];
 }
 

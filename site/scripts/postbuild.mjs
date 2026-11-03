@@ -8,11 +8,14 @@
 //  4. modulepreload статических зависимостей внешних точек входа (глубина цепочки ≤ 2).
 //  5. Неиспользуемые оригиналы кадров: Astro копирует в _astro/ каждый импортированный мастер и кроп, даже если страница
 //     кодировала из него только AVIF/JPEG; файл, на который не ссылается ни один текстовый файл dist, удаляем.
+//  6. <image:image> в sitemap.xml (50 §50.11): у T03, T13, T22, T23a — JPEG-кандидаты <img src> из <main> собранной
+//     страницы (≤ 10, порядок DOM): в карте ровно те кадры, что видит робот на странице (урок «Сажени», раунд 2).
 import { createHash } from 'node:crypto';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
+import { match } from '../src/lib/routes.ts';
 
 const sha = (s) => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
 export const brSize = (s) => brotliCompressSync(Buffer.from(s), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
@@ -42,6 +45,44 @@ async function removeOrphans(dist) {
   const dead = orphans(names, texts);
   await Promise.all(dead.map((n) => rm(join(astro, n))));
   return dead.length;
+}
+
+// ── 6. Картинки sitemap ──
+const IMG_T = new Set(['T03', 'T13', 'T22', 'T23a']);
+/** JPEG <img src> из <main> страницы, по порядку, без повторов */
+export const mainJpegs = (html) => {
+  const main = /<main\b[\s\S]*?<\/main>/.exec(html)?.[0] ?? '';
+  return [...new Set([...main.matchAll(/<img\b[^>]*?\ssrc="(\/_astro\/[^"]+\.jpe?g)"/g)].map((m) => m[1]))];
+};
+/**
+ * Дописывает <image:image> к <url> страниц T03, T13, T22, T23a; htmlOf(path) → HTML страницы или undefined.
+ * Уже стоящие картинки (PNG плана T07 — от эндпоинта) не трогаем; всего ≤ 10 на URL.
+ * @param {string} xml
+ * @param {(path: string) => string | undefined} htmlOf
+ */
+export function sitemapImages(xml, htmlOf) {
+  return xml.replace(/<url><loc>([^<]+)<\/loc>([\s\S]*?)<\/url>/g, (whole, loc, rest) => {
+    const path = new URL(loc).pathname;
+    if (!IMG_T.has(match(path)?.route.t ?? '')) return whole;
+    const html = htmlOf(path);
+    if (!html) return whole;
+    const have = (rest.match(/<image:image>/g) ?? []).length;
+    const origin = new URL(loc).origin;
+    const add = mainJpegs(html)
+      .slice(0, Math.max(0, 10 - have))
+      .map((src) => `<image:image><image:loc>${origin}${src}</image:loc></image:image>`);
+    return `<url><loc>${loc}</loc>${rest}${add.join('')}</url>`;
+  });
+}
+async function injectSitemapImages(dist) {
+  const file = join(dist, 'sitemap.xml');
+  const xml = await readFile(file, 'utf8').catch(() => undefined);
+  if (!xml) return 0;
+  const pages = new Map();
+  for await (const f of htmlFiles(dist)) pages.set(f, await readFile(f, 'utf8'));
+  const out = sitemapImages(xml, (path) => pages.get(join(dist, path, 'index.html')));
+  if (out !== xml) await writeFile(file, out);
+  return (out.match(/<image:image>/g) ?? []).length;
 }
 
 /** Статические импорты минифицированного чанка: import"./a.js", from"./a.js"; import("…") — динамический, не считаем */
@@ -222,9 +263,12 @@ export default function postbuild() {
           if (html !== orig) await writeFile(file, html);
           pages++;
         }
+        const images = await injectSitemapImages(dist);
         const dead = await removeOrphans(dist);
         for (const w of warns) logger.warn(`[boot-inline] ${w}`);
-        logger.info(`страниц ${pages}; L1 инлайн ${boot} Б br; CSP — хеши по странице; неиспользуемых оригиналов удалено ${dead}`);
+        logger.info(
+          `страниц ${pages}; L1 инлайн ${boot} Б br; CSP — хеши по странице; неиспользуемых оригиналов удалено ${dead}; картинок в sitemap ${images}`,
+        );
       },
     },
   };

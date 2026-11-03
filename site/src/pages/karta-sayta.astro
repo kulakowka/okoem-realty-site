@@ -1,0 +1,145 @@
+---
+// T27 /karta-sayta/ (20 §20.19, 50 §50.12): HTML-карта из routes.ts и published() — разделы → ЖК с подстраницами,
+// подборками по типам и планировками → подборки → покупка → акции → новости → компания и правовая. Только i, без лотов
+// и T09k, без цен и счётчиков. Указатель: заголовок группы слева, ссылки колонками справа (≥ 64em), мобайл — стопкой.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Badge from '~/components/ui/Badge.astro';
+import { stage } from '~/components/layout/nav';
+import { siteMap, type MapLink } from '~/lib/published';
+import { crumbs, meta } from '~/lib/seo';
+import { FORMS, plural, type PluralForms } from '~/lib/plural';
+import { tp } from '~/lib/typograf';
+
+const path = Astro.url.pathname;
+const m = meta('T27', { path });
+const map = siteMap(path);
+const PAGE: PluralForms = ['страница', 'страницы', 'страниц'];
+const FACET: PluralForms = ['подборка', 'подборки', 'подборок'];
+const WAY: PluralForms = ['способ', 'способа', 'способов'];
+const plans = map.zhk.reduce((s, z) => s + z.plans.length, 0);
+const facets = map.facets.length + map.zhk.reduce((s, z) => s + z.facets.length, 0);
+const dim = [
+  plural(map.total, PAGE),
+  plural(map.zhk.length, ['ЖК', 'ЖК', 'ЖК']),
+  plural(plans, FORMS.layout),
+  plural(facets, FACET),
+  `${plural(map.ways.length, WAY)} покупки`,
+];
+
+interface Group {
+  title: string;
+  note?: string;
+  links: MapLink[];
+}
+const groups: Group[] = [
+  { title: 'Подборки квартир', note: 'По всем жилым комплексам', links: map.facets },
+  { title: 'Покупка', note: 'Способы оплаты и сделка', links: map.ways },
+  { title: 'Акции', links: map.offers },
+  { title: 'Новости и журнал', links: map.media },
+  { title: 'Компания', note: 'О нас, контакты и правовая информация', links: map.company },
+].filter((g) => g.links.length);
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" {...m} />
+  <div class="site-hero site-hero--map container" slot="hero">
+    <Breadcrumbs items={crumbs(path)} />
+    <h1>
+      <span class="main">{tp(m.h1.main)}</span> <span class="rest">{tp(m.h1.rest)}</span>
+    </h1>
+    <p class="site-map__dim">{tp(dim.join(' · '))}</p>
+  </div>
+  <div class="site-map container">
+    <section class="site-map__group" aria-labelledby="map-sections">
+      <header class="site-map__head">
+        <h2 id="map-sections">{tp('Разделы')}</h2>
+      </header>
+      <ul class="site-map__links" role="list">
+        {map.sections.map((l) => (
+          <li>
+            <a href={l.path}>{tp(l.label)}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="site-map__group" aria-labelledby="map-zhk">
+      <header class="site-map__head">
+        <h2 id="map-zhk">{tp('Жилые комплексы')}</h2>
+        <p class="site-map__note">{tp('Разделы, квартиры по типам и планировки')}</p>
+      </header>
+      <div class="site-map__body">
+        {map.zhk.map((z) => {
+          const s = stage(z.zhk);
+          return (
+            <article class="site-map__zhk">
+              <header class="site-map__zhk-head">
+                <h3>
+                  <a href={z.overview.path}>{tp(z.overview.label)}</a>
+                </h3>
+                <p class="site-map__note">
+                  {tp(`${z.zhk.highway} · ${z.zhk.km} км`)}
+                  <Badge kind={s.kind} icon={s.icon} size="s">
+                    {tp(s.text)}
+                  </Badge>
+                </p>
+              </header>
+              <div class="site-map__cols">
+                <div>
+                  <h4 class="site-map__label">{tp('Разделы')}</h4>
+                  <ul class="site-map__links" role="list">
+                    {z.sections.map((l) => (
+                      <li>
+                        <a href={l.path}>{tp(l.label)}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                {z.facets.length > 0 && (
+                  <div>
+                    <h4 class="site-map__label">{tp('Квартиры по типам')}</h4>
+                    <ul class="site-map__links" role="list">
+                      {z.facets.map((l) => (
+                        <li>
+                          <a href={l.path}>{tp(l.label)}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div class="site-map__wide">
+                  <h4 class="site-map__label">{tp('Планировки')}</h4>
+                  <ul class="site-map__links site-map__links--plans" role="list">
+                    {z.plans.map((l) => (
+                      <li>
+                        <a href={l.path}>{tp(l.label)}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+
+    {groups.map((g, i) => (
+      <section class="site-map__group" aria-labelledby={`map-g${i}`}>
+        <header class="site-map__head">
+          <h2 id={`map-g${i}`}>{tp(g.title)}</h2>
+          {g.note && <p class="site-map__note">{tp(g.note)}</p>}
+        </header>
+        <ul class="site-map__links" role="list">
+          {g.links.map((l) => (
+            <li>
+              <a href={l.path}>{tp(l.label)}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</Base>

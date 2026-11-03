@@ -131,9 +131,24 @@
   :focus:not(:focus-visible) {
     outline: none;
   }
-  main:focus {
+  /* Программный фокус (цель skip-link, заголовок диалога с autofocus) — без кольца: элемент не интерактивный */
+  :is(main, [tabindex='-1']):focus {
     outline: none;
     box-shadow: none;
+  }
+
+  /* View Transitions M8 (40 §40.8.1): root-fade и шапка своей группой; только no-preference, 0 JS */
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+      navigation: auto;
+    }
+    ::view-transition-group(*) {
+      animation-duration: var(--dur-vt);
+      animation-timing-function: var(--ease-in-out);
+    }
+    .site-header {
+      view-transition-name: site-header;
+    }
   }
 
   .vh {
@@ -236,7 +251,9 @@
     --btn-bg: var(--night-text);
     --btn-fg: var(--ink-900);
   }
+  /* Tertiary — цвет текста своей поверхности: на .surface--dark — night-text (ревью complex: ink-900 на pine-900 = 1,05) */
   .btn--tertiary {
+    --btn-fg: var(--color-text);
     min-block-size: var(--control-tap-chip);
     padding: 0;
     text-decoration: underline 1px;
@@ -464,9 +481,12 @@
     inline-size: 100%;
     block-size: auto;
   }
+  /* Длинная метка («ИИ-изображение, не реальная съёмка») переносится в пределах кадра, а не выходит за него на 320 */
   .img .badge--ai {
     position: absolute;
     inset: auto auto var(--space-3) var(--space-3);
+    max-inline-size: calc(100% - 2 * var(--space-3));
+    white-space: normal;
   }
   .img--ph::after {
     content: 'плейсхолдер';
@@ -490,8 +510,29 @@
       --color-text-muted: CanvasText;
     }
     .btn,
-    .badge {
+    .badge,
+    .hdr__n,
+    .bar__n {
       border: 1px solid CanvasText;
+    }
+    /* box-shadow в forced-colors снят: индикаторы выбранного — рамкой и подчёркиванием, слои — рамкой (30 §30.5.2) */
+    .tabs__tab[aria-selected='true'] {
+      border-block-end: 2px solid Highlight;
+    }
+    .subnav__item[aria-current='page'],
+    .crumbs [aria-current] {
+      text-decoration: underline 2px;
+      text-underline-offset: 0.25em;
+    }
+    .chip:has(:checked),
+    .chip[aria-current] {
+      forced-color-adjust: none;
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
+    .badge--outline {
+      box-shadow: none;
     }
   }
 }
