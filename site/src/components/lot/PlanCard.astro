@@ -1,0 +1,16 @@
+---
+// TODO(lot): заглушка PlanCard (§7.3 Г, 30 §30.9.2) — «1-комн. (евро-2) · 44 м²»; sale — «от {priceFrom} млн ₽ ·
+// {freeCount} свободно»; presale — «Цена со старта продаж от …»; soldout — «Нет в продаже». Тексты — 70.
+import type { PlanCardProps } from '~/types/contracts';
+import { fromMln } from '~/lib/format';
+
+type Props = PlanCardProps;
+const { plan, variant } = Astro.props;
+---
+
+<article class:list={['plan-card', `plan-card--${variant}`, `zhk--${plan.zhk.id}`]}>
+  <h3>
+    <a href={plan.url}>{plan.titleShort}</a>
+  </h3>
+  {plan.state === 'soldout' ? <p>Нет в продаже</p> : plan.priceFrom !== null && <p data-price>{fromMln(plan.priceFrom)}</p>}
+</article>

@@ -1,0 +1,11 @@
+---
+// TODO(plans): заглушка <GenplanSvg> (§7.3 Г, 30 §30.14.2, D77): full — инлайн T10 (src/data/genplan/{zhk}.json),
+// preview и корпусные файлы /plans/genplan-{zhk}{-k{n}}.svg — <img loading="lazy" width height> + HTML-список.
+// До данных генплана — текстовая заглушка без SVG (инлайн-SVG ниже 1Э запрещён, [svg-inline]).
+import type { GenplanSvgProps } from '~/types/contracts';
+
+type Props = GenplanSvgProps;
+const { zhk, variant } = Astro.props;
+---
+
+<p class:list={['genplan', `genplan--${variant}`]}>Генплан ЖК ({zhk}) появится вместе с зоной plans.</p>

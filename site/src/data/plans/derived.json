@@ -1,0 +1,63 @@
+{
+  "L01": {"areaNominal": 34, "areaLiving": 23.44, "areaKitchen": null,
+    "rooms": [
+      {"id":"st","type":"studio","name":"Комната","area":23.44},
+      {"id":"ba","type":"bath","name":"Санузел","area":3},
+      {"id":"hl","type":"hall","name":"Прихожая","area":4.43},
+      {"id":"sto","type":"storage","name":"Кладовая","area":1.65}
+    ]},
+  "L03": {"areaNominal": 43.8, "areaLiving": 11.55, "areaKitchen": 16.8,
+    "rooms": [
+      {"id":"kg","type":"kitchenLiving","name":"Кухня-гостиная","area":16.8},
+      {"id":"br","type":"bedroom","name":"Спальня","area":11.55},
+      {"id":"ba","type":"bath","name":"Санузел","area":3.57},
+      {"id":"hl","type":"hall","name":"Прихожая","area":6.12},
+      {"id":"st","type":"storage","name":"Кладовая","area":1.7},
+      {"id":"wd","type":"wardrobe","name":"Гардеробная","area":2.04}
+    ]},
+  "L04": {"areaNominal": 48, "areaLiving": 13.2, "areaKitchen": 18.8,
+    "rooms": [
+      {"id":"br","type":"bedroom","name":"Спальня","area":13.2},
+      {"id":"kg","type":"kitchenLiving","name":"Кухня-гостиная","area":18.8},
+      {"id":"ba","type":"bath","name":"Санузел","area":3.5},
+      {"id":"hl","type":"hall","name":"Прихожая","area":7.96},
+      {"id":"sto","type":"storage","name":"Кладовая","area":2.36}
+    ]},
+  "L05": {"areaNominal": 62, "areaLiving": 24.94, "areaKitchen": 18.06,
+    "rooms": [
+      {"id":"br1","type":"bedroom","name":"Спальня","area":12.47},
+      {"id":"kg","type":"kitchenLiving","name":"Кухня-гостиная","area":18.06},
+      {"id":"br2","type":"bedroom","name":"Спальня","area":12.47},
+      {"id":"ba1","type":"bath","name":"Ванная","area":3.06},
+      {"id":"hl","type":"hall","name":"Прихожая","area":10.88},
+      {"id":"ba2","type":"bath","name":"Санузел","area":3.06}
+    ]},
+  "L23": {"areaNominal": 104, "areaLiving": 40.6, "areaKitchen": 25.42,
+    "rooms": [
+      {"id":"br1","type":"bedroom","name":"Спальня","area":13.53},
+      {"id":"kg","type":"kitchenLiving","name":"Кухня-гостиная","area":25.42},
+      {"id":"br2","type":"bedroom","name":"Спальня","area":13.33},
+      {"id":"br3","type":"bedroom","name":"Спальня","area":13.74},
+      {"id":"ba1","type":"bath","name":"Ванная","area":3.96},
+      {"id":"hl","type":"hall","name":"Прихожая","area":9},
+      {"id":"cor","type":"corridor","name":"Коридор","area":12.06},
+      {"id":"ba2","type":"bath","name":"Санузел","area":3.96}
+    ]},
+  "T01": {"areaNominal": 172, "areaLiving": 76.95, "areaKitchen": 22.5,
+    "rooms": [
+      {"id":"lv","type":"living","name":"Гостиная","area":28.35},
+      {"id":"stl","type":"stair","name":"Лестница","area":3},
+      {"id":"hlm","type":"hall","name":"Холл","area":10.2},
+      {"id":"ba1","type":"bath","name":"Санузел","area":6},
+      {"id":"tch","type":"technical","name":"Котельная","area":4.2},
+      {"id":"hl","type":"hall","name":"Прихожая","area":13.5},
+      {"id":"kt","type":"kitchen","name":"Кухня-столовая","area":22.5},
+      {"id":"mb","type":"master","name":"Мастер-спальня","area":22.05},
+      {"id":"wd","type":"wardrobe","name":"Гардеробная","area":5.95},
+      {"id":"cor2","type":"hall","name":"Холл","area":15},
+      {"id":"ba2","type":"bath","name":"Ванная","area":5.7},
+      {"id":"lau","type":"laundry","name":"Постирочная","area":9},
+      {"id":"br2","type":"bedroom","name":"Спальня","area":13.05},
+      {"id":"br3","type":"bedroom","name":"Спальня","area":13.5}
+    ]}
+}

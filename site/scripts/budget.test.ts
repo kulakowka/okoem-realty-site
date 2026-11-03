@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { checkPage, mediaMatches, OVER, PAGE_BUDGET, urlOf } from './budget.mjs';
+
+const css = new Map([
+  ['/_astro/site.a1.css', 6 * 1024],
+  ['/_astro/catalog.b2.css', 5 * 1024],
+  ['/_astro/buy.c3.css', 3 * 1024],
+]);
+const fonts = new Map([
+  ['/fonts/onest-400-600.x.woff2', 23 * 1024],
+  ['/fonts/ss4-48-400-cyr.y.woff2', 12 * 1024],
+]);
+const fontBudget = { onest: 24, ss4Cyr: 13.5, ss4Lat: 9 };
+
+/** Страница каркаса: L0 в <head>, L1 инлайн в конце <body>, site.css после hero */
+function page(o: { head?: string; main?: string; body?: string; html?: string; links?: string[] } = {}) {
+  const links = (o.links ?? ['site.a1']).map((n) => `<link rel="stylesheet" href="/_astro/${n}.css">`).join('');
+  return (
+    `<!doctype html><html lang="ru"${o.html ?? ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">` +
+    `<script>document.documentElement.classList.add('js')</script>` +
+    `<style>@font-face{src:url("/fonts/onest-400-600.x.woff2")}@font-face{src:url("/fonts/ss4-48-400-cyr.y.woff2")}</style>${o.head ?? ''}</head>` +
+    `<body><div class="demo-bar"><a class="skip-link" href="#main">к содержанию</a></div><header><svg class="icon"><use href="#i-x"/></svg></header>` +
+    `<main id="main"><h1>Заголовок</h1>${links}${o.main ?? ''}</main><footer><p>подвал</p></footer>${o.body ?? ''}` +
+    `<script type="module">import('/_astro/frame.js')</script></body></html>`
+  );
+}
+const check = (t: string, html: string) => checkPage({ url: '/x/', html, t, css, fonts, fontBudget });
+
+describe('budget: страница каркаса', () => {
+  it('чистая страница — без ошибок', () => {
+    const r = check('T02', page());
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+    expect(r.chrome).toBeGreaterThan(0);
+  });
+  it('[css-set]: catalog.css на T08 обязателен, buy.css — при #raschet', () => {
+    expect(check('T08', page()).errors).toEqual(['[css-set] нет catalog.css']);
+    expect(
+      check('T08', page({ links: ['site.a1', 'catalog.b2'], main: '<section id="raschet" data-ad="mortgage"></section>' })).errors,
+    ).toEqual(['[css-set] нет buy.css']);
+    expect(check('T02', page({ links: ['site.a1', 'buy.c3'] })).errors).toEqual(['[css-set] лишний buy.css']);
+    expect(check('T29', page({ links: ['site.a1', 'catalog.b2'] })).errors).toEqual([]);
+    expect(check('T02', page({ links: ['site.a1', 'other.d4'] })).errors).toEqual(['[css-set] посторонний CSS /_astro/other.d4.css']);
+  });
+  it('[preload]: ≤ 2 шрифтов на вьюпорт; media не пересекаются', () => {
+    const font = (m = '') => `<link rel="preload" as="font" href="/fonts/a.woff2"${m ? ` media="${m}"` : ''}>`;
+    expect(check('T02', page({ head: font() + font('(min-width: 64em)') })).errors).toEqual([]);
+    expect(check('T02', page({ head: font() + font() + font('(min-width: 64em)') })).errors[0]).toMatch(/^\[preload\] 1024px: шрифтов 3/);
+  });
+  it('[frame] и [boot-inline]: L1 файлом, второй скрипт в <head>', () => {
+    const ext = page().replace(
+      `<script type="module">import('/_astro/frame.js')</script>`,
+      '<script type="module" src="/_astro/Base.astro_astro_type_script_index_0_lang.X.js"></script>',
+    );
+    expect(check('T02', ext).errors).toEqual(['[boot-inline] L1 подключён файлом']);
+    expect(check('T02', page({ head: '<script>var b</script>' })).errors).toEqual(['[frame] в <head> больше одного скрипта (только L0)']);
+  });
+  it('[charset-1024]', () => {
+    const late = page().replace('<meta charset="utf-8">', `<meta name="x" content="${'x'.repeat(1100)}"><meta charset="utf-8">`);
+    expect(check('T02', late).errors).toEqual(['[charset-1024] <meta charset> не в первых 1024 байтах']);
+  });
+  it('[svg-inline]: иконка с <use>, спрайт ≤ 5 иконок, корни plan-* по шаблону', () => {
+    const plan = '<svg class="plan plan--inline" viewBox="0 0 10 10"><title>План</title><path d="M0 0"/><text>Кухня</text></svg>';
+    expect(check('T12', page({ main: plan })).errors).toEqual([]);
+    expect(check('T02', page({ main: plan })).errors).toEqual(['[svg-inline] корней plan-*: 1 > 0']);
+    // шкала HorizonMeter scale — исключение (D114); прочий инлайн-SVG — ошибка
+    expect(check('T02', page({ main: '<svg class="hm__bar"><rect/><rect/></svg>' })).errors).toEqual([]);
+    expect(check('T02', page({ main: '<svg class="chart"><rect/></svg>' })).errors).toEqual([
+      '[svg-inline] <svg class="chart"> — не иконка, не спрайт, не план',
+    ]);
+    const sprite = (n: number) =>
+      `<svg class="sprite">${Array.from({ length: n }, (_, i) => `<symbol id="i-${i}"></symbol>`).join('')}<symbol id="brand-wordmark"></symbol></svg>`;
+    expect(check('T02', page({ body: sprite(5) })).errors).toEqual([]);
+    expect(check('T02', page({ body: sprite(6) })).errors).toEqual(['[svg-inline] спрайт: 6 символов > 5']);
+  });
+  it('[chrome-dom]: каркас вне <main> ≤ 450, <template> не считается', () => {
+    const many = (n: number) => `<div data-nosnippet>${'<span></span>'.repeat(n)}</div>`;
+    expect(check('T02', page({ body: many(400) + `<template>${'<i></i>'.repeat(500)}</template>` })).errors).toEqual([]);
+    expect(check('T02', page({ body: many(450) })).errors[0]).toMatch(/^\[chrome-dom\] \d+ > 450$/);
+  });
+  it('[fuse]: data-before/after — среди дат <html>', () => {
+    const main =
+      '<span data-before="2026-11-14">скоро</span><span data-after="2026-11-14">открыты</span><span data-after="2027-01-01">x</span>';
+    expect(check('T02', page({ html: ' data-start="2026-11-14"', main })).errors).toEqual([
+      '[fuse] data-before/after=2027-01-01 нет в <html data-start/data-end>',
+    ]);
+  });
+  it('HTML и DOM: предупреждение на бюджете, ошибка при ≥ 15 % (D76)', () => {
+    const [, dom] = PAGE_BUDGET.T07;
+    const nodes = (n: number) => `<ul>${'<li></li>'.repeat(n)}</ul>`;
+    const base = check('T07', page()).dom;
+    expect(check('T07', page({ main: nodes(dom - base + 9) })).warnings).toEqual([`[dom] ${dom + 10} > ${dom}`]);
+    const over = Math.ceil(dom * OVER) - base + 10;
+    expect(check('T07', page({ main: nodes(over) })).errors[0]).toMatch(/^\[dom\] \d+ > 1200 \+ 15 %$/);
+  });
+  it('[fonts]: файл сверх порога tokens.json', () => {
+    const r = checkPage({
+      url: '/x/',
+      html: page(),
+      t: 'T02',
+      css,
+      fonts: new Map([...fonts, ['/fonts/ss4-48-400-cyr.y.woff2', 14 * 1024]]),
+      fontBudget,
+    });
+    expect(r.errors).toEqual(['[fonts] ss4-48-400-cyr.y.woff2 14.0 КБ > 13.5']);
+  });
+});
+
+describe('mediaMatches', () => {
+  it.each([
+    ['(min-width: 64em)', 1024, true],
+    ['(min-width: 64em)', 1023, false],
+    ['(width >= 37.5em)', 600, true],
+    ['(width < 64em)', 1024, false],
+    ['(max-width: 600px)', 600, true],
+    ['(min-width: 37.5em) and (width < 64em)', 768, true],
+    ['(width < 37.5em), (min-width: 80em)', 1440, true],
+    ['', 360, true],
+  ])('%s @ %d → %s', (m, w, ok) => expect(mediaMatches(m, w)).toBe(ok));
+});
+
+it('urlOf: файл dist → URL', () => {
+  expect(urlOf('/d', '/d/index.html')).toBe('/');
+  expect(urlOf('/d', '/d/zhk/tz/index.html')).toBe('/zhk/tz/');
+  expect(urlOf('/d', '/d/404.html')).toBe('/404.html');
+});

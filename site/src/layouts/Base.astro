@@ -1,0 +1,110 @@
+---
+// Каркас страницы (§7.3 Г, 60 §60.5, 20 §20.2.1). Слоты рендерятся до <head>: <Img priority> кладёт preload LCP в
+// Astro.locals. Порядок <head>: charset → viewport → CSP-meta (Astro) → L0 → слот head (<Head>) → preload → крит. CSS.
+// <body>: DemoBar (skip-link) → шапка → подменю ЖК → [data-nosnippet] (бар, cookie) → <main> (hero → site.css →
+// контент) → футер → #lead → #napisat → <template id="tpl-menu"> → L1. Мега-меню и футер — в DOM всегда (D77).
+// Слой бара — до <main> (спайк a): <link> в <main> останавливает парсер, и бар после футера появлялся бы только
+// с приходом site.css (T04 +0,3 с, T08 +0,5 с к FCP), а на T04, T08, T09 он нужен с первой отрисовки (SPEC §6.7).
+import '~/styles/reset.css';
+import '~/styles/tokens.css';
+import '~/styles/fonts.css';
+import '~/styles/base.css';
+import '~/styles/layout.css';
+import '~/styles/utilities.css';
+import siteCss from '~/styles/site.css?url';
+import catalogUrl from '~/.generated/catalog.json?url';
+import fonts from '~/assets/fonts/fonts.json';
+import { PUBLIC_YM_ID } from 'astro:env/client';
+import type { BaseProps } from '~/types/contracts';
+import { match } from '~/lib/routes';
+import { l0 } from '~/components/layout/l0';
+import { zhkBySlug } from '~/components/layout/chrome-data';
+import DemoBar from '~/components/layout/DemoBar.astro';
+import Header from '~/components/layout/Header.astro';
+import SubNav from '~/components/layout/SubNav.astro';
+import Footer from '~/components/layout/Footer.astro';
+import MobileMenu from '~/components/layout/MobileMenu.astro';
+import MobileBar from '~/components/layout/MobileBar.astro';
+import CookieBanner from '~/components/layout/CookieBanner.astro';
+import LeadDialog from '~/components/forms/LeadDialog.astro';
+import WriteSheet from '~/components/forms/WriteSheet.astro';
+
+type Props = BaseProps;
+const { page, barProfile, leadForms = [], leadContext, dates = {} } = Astro.props;
+
+const hero = await Astro.slots.render('hero');
+const content = await Astro.slots.render('default');
+const bar = await Astro.slots.render('bar');
+const head = await Astro.slots.render('head');
+
+const path = Astro.url.pathname;
+const t = match(path)?.route.t;
+const zhk = path.startsWith('/zhk/') ? zhkBySlug(path.split('/')[2] ?? '') : undefined;
+// D83: даты страницы + старт продаж ВЛ у бара presale (вариант Primary после старта); дата — не в обоих списках.
+// Даты ZhkView уже сдвинуты на эпоху (lib/legend.ts)
+const salesStart = (barProfile === 'presale' ? zhkBySlug('vysokiy-lug')?.salesStart : undefined) ?? undefined;
+const start = [...new Set([...(dates.start ?? []), ...(salesStart ? [salesStart] : [])])].sort();
+const end = [...new Set(dates.end ?? [])].filter((d) => !start.includes(d)).sort();
+// ◀ в слоте hero: SSR ставит cta-in-view (бар спрятан с первой отрисовки), кроме профиля lot; нет ◀ — hero-passed
+const heroCta = /\sdata-hero-cta[\s>=]/.test(hero);
+const over = page === 'show' && /\sdata-lcp[\s>=]/.test(hero);
+const quiz = /\sid="quiz"/.test(content);
+const consentVersion = PUBLIC_YM_ID ? 'cookies@1' : undefined; // TODO(content): версия из src/content/legal/cookies.md
+const L0 = l0({ json: catalogUrl, consentVersion }); // preload JSON при заходе с ?фильтрами (D107)
+const preload = Astro.locals.preload ?? [];
+---
+
+<!doctype html>
+<html
+  lang="ru"
+  class:list={[heroCta && barProfile !== 'lot' && 'cta-in-view', !heroCta && 'hero-passed']}
+  data-pd-ver="soglasie-pd@1"
+  data-ad-ver="soglasie-reklama@1"
+  data-start={start.join(' ') || undefined}
+  data-end={end.join(' ') || undefined}
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <script is:inline set:html={L0} />
+    <Fragment set:html={head} />
+    {preload.map((p) => (
+      <link
+        rel="preload"
+        as="image"
+        type="image/avif"
+        imagesrcset={p.imagesrcset}
+        imagesizes={p.imagesizes}
+        media={p.media}
+        fetchpriority="high"
+      />
+    ))}
+    <link rel="preload" href={fonts.onest} as="font" type="font/woff2" crossorigin />
+    {page === 'show' && <link rel="preload" href={fonts.ss4Cyr} as="font" type="font/woff2" crossorigin media="(min-width: 64em)" />}
+  </head>
+  <body class:list={[`page--${page}`, zhk && `zhk--${zhk.id}`, zhk && 'has-subnav']}>
+    <DemoBar />
+    <Header over={over} ctaFixed={t === 'T07' || t === 'T08' || t === 'T08t'} showroom={zhk?.id === 'vl'} quiz={quiz} />
+    {zhk && <SubNav zhk={zhk} path={path} />}
+    <div data-nosnippet>
+      <MobileBar profile={barProfile} path={path} salesStart={salesStart}>
+        <Fragment set:html={bar} />
+      </MobileBar>
+      {consentVersion && <CookieBanner version={consentVersion} />}
+    </div>
+    <main id="main" tabindex="-1">
+      <Fragment set:html={hero} />
+      <link rel="stylesheet" href={siteCss} />
+      <Fragment set:html={content} />
+    </main>
+    <Footer />
+    <LeadDialog forms={leadForms} context={leadContext} />
+    <WriteSheet />
+    <template id="tpl-menu">
+      <MobileMenu quiz={quiz} />
+    </template>
+    <script>
+      import '~/components/layout/boot';
+    </script>
+  </body>
+</html>

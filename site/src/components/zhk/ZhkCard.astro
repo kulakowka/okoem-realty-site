@@ -1,0 +1,40 @@
+---
+// TODO(complex): заглушка ZhkCard (§7.3 Г, 30 §30.9.1) — 5 вариантов: feature, grid, list, compact, menu. Кроме menu —
+// цена, счётчик, свой Dz, CTA «Выбрать квартиру» → T04 (у presale — «Планировки и цены»). Вариант menu — разметка
+// каркаса мега-меню (D89 п. 6): кадр 4:3 [320, 640], имя, «{шоссе} · {км} км», бейдж стадии; без цен и счётчиков.
+import type { ZhkCardProps } from '~/types/contracts';
+import { IMG } from '~/lib/images';
+import { fromMln } from '~/lib/format';
+import Badge from '../ui/Badge.astro';
+import Img from '../ui/Img.astro';
+import { stage } from '../layout/nav';
+
+type Props = ZhkCardProps;
+const { zhk, variant, hLevel = 3, priority = false } = Astro.props;
+const s = stage(zhk);
+const H = `h${hLevel}` as const;
+---
+
+{variant === 'menu' ? (
+  <a class:list={['zhk-card', 'zhk-card--menu', `zhk--${zhk.id}`]} href={zhk.url}>
+    <Img id={`${zhk.id}-EXT`} sizes={IMG.zhkMenu} />
+    <span class="zhk-card__name">ЖК «{zhk.name}»</span>
+    <span class="zhk-card__where">
+      {zhk.highway} · {zhk.km}&nbsp;км
+    </span>
+    <Badge kind={s.kind} icon={s.icon}>
+      {s.text}
+    </Badge>
+  </a>
+) : (
+  <article class:list={['zhk-card', `zhk-card--${variant}`, `zhk--${zhk.id}`]}>
+    <Img id={`${zhk.id}-EXT`} sizes={IMG.zhkCompact} priority={priority} />
+    <H>
+      <a href={zhk.url}>ЖК «{zhk.name}»</a>
+    </H>
+    <p>
+      {zhk.highway} · {zhk.km}&nbsp;км
+    </p>
+    {zhk.priceFrom !== null && <p data-price>{fromMln(zhk.priceFrom)}</p>}
+  </article>
+)}

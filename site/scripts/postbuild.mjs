@@ -1,0 +1,231 @@
+// Пост-обработка HTML после сборки (60 §60.6; порт lib/postbuild.mjs «Сажени» 🔧). Шаги по каждой странице:
+//  0. L1 boot инлайн: точка входа Base (<script type="module" src>) без статических импортов и ≤ 1,2 КБ br (D107) — в конец
+//     <body> текстом, «./x.js» → «/_astro/x.js»; иначе предупреждение [boot-inline] (внешний файл остаётся).
+//  1. Дефисы: U+2011 в h1–h6 и <a> → span.nowrap с обычным дефисом, длинные составные слова — span.hy; в <title>,
+//     JSON-LD и атрибутах — обычный дефис, U+2060 убираем.
+//  2. Предохранитель дат (D83): правило вне слоёв в первый инлайн-<style> по data-start/data-end этой <html>.
+//  3. CSP по странице: хеши только своих инлайн-скриптов (L0, L1, speculationrules) и <style>.
+//  4. modulepreload статических зависимостей внешних точек входа (глубина цепочки ≤ 2).
+//  5. Неиспользуемые оригиналы кадров: Astro копирует в _astro/ каждый импортированный мастер и кроп, даже если страница
+//     кодировала из него только AVIF/JPEG; файл, на который не ссылается ни один текстовый файл dist, удаляем.
+import { createHash } from 'node:crypto';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, constants } from 'node:zlib';
+
+const sha = (s) => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
+export const brSize = (s) => brotliCompressSync(Buffer.from(s), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
+export const BOOT_MAX = 1.2 * 1024; // D107: карта 14 островов import.meta.glob — 1 065 Б br
+
+async function* files(dir, re) {
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) yield* files(p, re);
+    else if (re.test(e.name)) yield p;
+  }
+}
+const htmlFiles = (dir) => files(dir, /\.html$/);
+
+// ── 5. Неиспользуемые оригиналы ──
+const RASTER = /\.(?:jpe?g|png|avif|webp)$/i;
+const TEXT = /\.(?:html|css|js|json|xml|txt|svg|webmanifest)$/i;
+/** Имена растров _astro/, на которые не ссылается ни один текстовый файл */
+export function orphans(names, texts) {
+  return names.filter((n) => !texts.some((t) => t.includes(n)));
+}
+async function removeOrphans(dist) {
+  const astro = join(dist, '_astro');
+  const names = (await readdir(astro).catch(() => [])).filter((n) => RASTER.test(n));
+  const texts = [];
+  for await (const f of files(dist, TEXT)) texts.push(await readFile(f, 'utf8'));
+  const dead = orphans(names, texts);
+  await Promise.all(dead.map((n) => rm(join(astro, n))));
+  return dead.length;
+}
+
+/** Статические импорты минифицированного чанка: import"./a.js", from"./a.js"; import("…") — динамический, не считаем */
+export const staticImportsOf = (code) => [...code.matchAll(/(?:\bimport|\bfrom)\s*["'](\.{1,2}\/[^"']+\.js)["']/g)].map((m) => m[1]);
+
+// ── 0. L1 boot ──
+const ENTRY = /<script type="module" src="\/_astro\/([^"]+\.js)"><\/script>/;
+/** Встраивает точку входа; read(file) → код чанка из dist/_astro. Возвращает { html, warn? } */
+export function inlineBoot(html, read) {
+  const m = ENTRY.exec(html);
+  if (!m) return { html };
+  const code = read(m[1]);
+  if (code === undefined) return { html, warn: `нет файла ${m[1]}` };
+  if (staticImportsOf(code).length) return { html, warn: `${m[1]}: статические импорты` };
+  const size = brSize(code);
+  if (size > BOOT_MAX) return { html, warn: `${m[1]}: ${size} Б br > ${BOOT_MAX}` };
+  const body = code
+    .replace(/(["'`])\.\/([^"'`]+\.js)\1/g, '$1/_astro/$2$1')
+    .replace(/<\/script/gi, '<\\/script')
+    .trim();
+  return { html: html.replace(m[0], () => `<script type="module">${body}</script>`), size };
+}
+
+// ── 1. Дефисы ──
+const plainHyphens = (s) => s.replace(/‑/g, '-').replace(/⁠/g, '');
+const ATTR_PLAIN = /(\s(?:content|alt|title|placeholder|aria-[\w-]+)=")([^"]*)"/g;
+const RAW_BLOCK = /<(script|style|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+const stash = (html) => {
+  const blocks = [];
+  const out = html.replace(RAW_BLOCK, (m) => `\u0000${blocks.push(m) - 1}\u0000`);
+  return { out, restore: (s) => s.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[+i]) };
+};
+const L = 'A-Za-zЀ-ӿ';
+const compoundRe = (max) =>
+  new RegExp(`(?<![${L}\\d@/._:#\\-‑])[${L}\\d]{1,${max}}(?:-[${L}\\d]{1,${max}}){1,2}(?![${L}\\d@/_\\-‑]|\\.[${L}\\d])`, 'g');
+const SHORT_COMPOUND = compoundRe(10);
+const ANY_COMPOUND = compoundRe(15);
+const isNumeric = (w) => /^[\d-]+$/.test(w);
+const wrapShort = (w) => (isNumeric(w) ? w : `<span class="nowrap">${w}</span>`);
+const wrapLong = (w) => (isNumeric(w) || w.length > 24 || !w.split('-').some((x) => x.length > 10) ? w : `<span class="hy">${w}</span>`);
+const restText = (t) => t.replace(/<span class="(?:nowrap|hy)">[^<]*<\/span>/g, '');
+
+export function fixHyphens(html) {
+  html = html
+    .replace(/(<script type="application\/ld\+json"[^>]*>)([\s\S]*?)(<\/script>)/g, (_, a, b, c) => a + plainHyphens(b) + c)
+    .replace(/(<title>)([\s\S]*?)(<\/title>)/g, (_, a, b, c) => a + plainHyphens(b) + c);
+  const { out, restore } = stash(html);
+  const parts = out.split(/(<!--[\s\S]*?-->|<[^>]+>)/);
+  let depth = 0; // открытые h1–h6 и a
+  let inBody = false;
+  let skip = 0; // svg (в <text> span недопустим), option, code, pre
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (i % 2 === 1) {
+      const m = /^<(\/?)([a-zA-Z][\w-]*)/.exec(p);
+      if (!m) continue;
+      const name = m[2].toLowerCase();
+      if (!m[1] && /[‑⁠]/.test(p)) parts[i] = p.replace(ATTR_PLAIN, (_, a, v) => `${a}${plainHyphens(v)}"`);
+      if (/^(h[1-6]|a)$/.test(name)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
+      if (name === 'body') inBody = !m[1];
+      if (/^(svg|option|code|pre)$/.test(name) && !p.endsWith('/>')) skip = Math.max(0, skip + (m[1] ? -1 : 1));
+      continue;
+    }
+    if (!p.trim() || skip) continue;
+    let t = p;
+    if (depth > 0) {
+      if (t.includes('-') && parts[i - 1] !== '<span class="nowrap">') t = t.replace(SHORT_COMPOUND, wrapShort);
+      if (t.includes('‑')) t = t.replace(/[^\s<>\u0000]*‑[^\s<>\u0000]*/g, (w) => `<span class="nowrap">${w.replace(/‑/g, '-')}</span>`);
+    }
+    if (inBody && t.includes('-') && parts[i - 1] !== '<span class="hy">') t = t.replace(ANY_COMPOUND, wrapLong);
+    // во flex-родителе span делил бы текст на анонимные элементы и съедал пробелы — весь текстовый узел в один <span>
+    if (t !== p && /\S/.test(restText(t))) {
+      const [, lead, body, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(t);
+      t = `${lead}<span${body.includes('class="hy"') ? ' class="hy-run"' : ''}>${body}</span>${trail}`;
+    }
+    parts[i] = t;
+  }
+  return restore(parts.join(''));
+}
+
+// ── 2. Предохранитель дат ──
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+/** CSS переключения версий: started-/ended- на <html> прячут «до», отсутствие класса — «после» */
+export function fuseRule(html) {
+  const tag = /<html\b[^>]*>/.exec(html)?.[0] ?? '';
+  const list = (k) => (new RegExp(`\\sdata-${k}="([^"]*)"`).exec(tag)?.[1] ?? '').split(' ').filter((x) => ISO.test(x));
+  const rule = (d, cls) => {
+    const c = `${cls}${d.replace(/-/g, '')}`;
+    return `html:not(.${c}) [data-after="${d}"],.${c} [data-before="${d}"]{display:none}`;
+  };
+  return [...list('start').map((d) => rule(d, 'started-')), ...list('end').map((d) => rule(d, 'ended-'))].join('');
+}
+export function injectFuse(html) {
+  const css = fuseRule(html);
+  if (!css) return html;
+  if (/<style\b[^>]*>/.test(html)) return html.replace(/(<style\b[^>]*>)/, (m) => m + css);
+  return html.replace('</head>', `<style>${css}</style></head>`);
+}
+
+// ── 3. CSP ──
+export function pageHashes(html) {
+  const scripts = new Set();
+  const styles = new Set();
+  for (const m of html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi)) {
+    const attrs = m[1] ?? '';
+    if (/\ssrc\s*=/.test(attrs)) continue;
+    const type = /\stype\s*=\s*"?([^"\s>]+)/i.exec(attrs)?.[1]?.toLowerCase();
+    if (type && /json$/.test(type) && type !== 'speculationrules') continue; // ld+json — data-блок
+    if (m[2].length) scripts.add(sha(m[2]));
+  }
+  for (const m of html.matchAll(/<style(\s[^>]*)?>([\s\S]*?)<\/style>/gi)) if (m[2].length) styles.add(sha(m[2]));
+  return { scripts: [...scripts], styles: [...styles] };
+}
+function rewriteDirective(csp, name, hashes) {
+  const re = new RegExp(`(^|;)\\s*${name}\\s+([^;]*)`);
+  const m = re.exec(csp);
+  const sources = (m?.[2] ?? "'self'").split(/\s+/).filter((t) => t && !/^'sha(256|384|512)-/.test(t));
+  const value = `${name} ${[...sources, ...hashes].join(' ')}`;
+  return m ? csp.replace(re, `${m[1]} ${value}`) : `${csp.replace(/;?\s*$/, '')}; ${value}`;
+}
+export function rewriteCsp(html) {
+  const meta = /<meta http-equiv="content-security-policy" content="([^"]*)"\s*\/?>/i.exec(html);
+  if (!meta) return html;
+  const { scripts, styles } = pageHashes(html);
+  let csp = rewriteDirective(meta[1], 'script-src', scripts);
+  csp = rewriteDirective(csp, 'style-src', styles);
+  return html.replace(meta[0], meta[0].replace(meta[1], csp));
+}
+
+// ── 4. modulepreload ──
+export async function addModulepreload(html, deps) {
+  const entries = [...html.matchAll(/<script type="module" src="\/_astro\/([^"]+\.js)"[^>]*><\/script>/g)].map((m) => m[1]);
+  if (!entries.length) return html;
+  const direct = new Set(entries);
+  const all = new Set();
+  const walk = async (f) => {
+    for (const dep of await deps(f)) {
+      if (direct.has(dep) || all.has(dep)) continue;
+      all.add(dep);
+      await walk(dep);
+    }
+  };
+  for (const e of entries) await walk(e);
+  const links = [...all].map((x) => `<link rel="modulepreload" href="/_astro/${x}">`).join('');
+  if (!links) return html;
+  const at = html.indexOf(`<script type="module" src="/_astro/${entries[0]}"`);
+  return html.slice(0, at) + links + html.slice(at);
+}
+
+export default function postbuild() {
+  return {
+    name: 'okoem:postbuild',
+    hooks: {
+      'astro:build:done': async ({ dir, logger }) => {
+        const dist = fileURLToPath(dir);
+        const astro = join(dist, '_astro');
+        const code = new Map();
+        const read = (f) => code.get(f);
+        for (const e of await readdir(astro).catch(() => [])) if (e.endsWith('.js')) code.set(e, await readFile(join(astro, e), 'utf8'));
+        const deps = async (f) => {
+          const base = f.slice(0, f.lastIndexOf('/') + 1);
+          return staticImportsOf(code.get(f) ?? '').map((u) => new URL(u, `http://x/${base}`).pathname.slice(1));
+        };
+        const warns = new Set();
+        let pages = 0;
+        let boot = 0;
+        for await (const file of htmlFiles(dist)) {
+          let html = await readFile(file, 'utf8');
+          const orig = html;
+          const b = inlineBoot(html, read);
+          html = b.html;
+          if (b.warn) warns.add(b.warn);
+          if (b.size) boot = b.size;
+          html = fixHyphens(html);
+          html = injectFuse(html);
+          html = rewriteCsp(html);
+          html = await addModulepreload(html, deps);
+          if (html !== orig) await writeFile(file, html);
+          pages++;
+        }
+        const dead = await removeOrphans(dist);
+        for (const w of warns) logger.warn(`[boot-inline] ${w}`);
+        logger.info(`страниц ${pages}; L1 инлайн ${boot} Б br; CSP — хеши по странице; неиспользуемых оригиналов удалено ${dead}`);
+      },
+    },
+  };
+}

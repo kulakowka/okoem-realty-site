@@ -1,0 +1,28 @@
+---
+// TODO(convert): заглушка каркаса с контрактом §7.3 Г — <dialog id="lead" closedby="closerequest"> + <template id="tpl-lead-{form}">
+// по Base.leadForms; `callback` — в DOM всегда (фолбэк раннего клика > 1 с, D46). Формы, поля, согласия, stub — 80, 70.
+import type { FormId, LeadContext } from '~/types/contracts';
+import { phoneText, telHref } from '~/lib/phone';
+import Dialog from '../ui/Dialog.astro';
+import Disclaimer from '../ui/Disclaimer.astro';
+import { company } from '../layout/chrome-data';
+
+interface Props {
+  forms?: FormId[];
+  context?: LeadContext;
+}
+const { forms = [] } = Astro.props;
+---
+
+<Dialog id="lead" closedby="closerequest" labelledby="lead-title">
+  <h2 id="lead-title">Перезвоним вам</h2>
+  <p>
+    Формы появятся вместе с зоной convert. Пока — позвоните: <a href={telHref(company.phone)}>{phoneText(company.phone)}</a>
+  </p>
+  <Disclaimer kind="demo" variant="form" />
+</Dialog>
+{forms
+  .filter((f) => f !== 'callback')
+  .map((f) => (
+    <template id={`tpl-lead-${f}`} />
+  ))}

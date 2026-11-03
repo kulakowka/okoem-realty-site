@@ -1,0 +1,497 @@
+/* База (критический CSS, 30 §30.4–30.7): типографика, ссылки, фокус, кнопки, вкладки, чипы, HorizonMeter line,
+   иконки, бейджи, оговорки, плейсхолдеры */
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: var(--lh-body);
+    color: var(--color-text);
+    background: var(--color-bg);
+    font-synthesis: none;
+    font-feature-settings: 'locl';
+    scrollbar-gutter: stable;
+    scroll-padding-top: calc(var(--header-h) + var(--subnav-h, 0px) + var(--sticky-extra, 0px) + 16px);
+    scroll-padding-bottom: calc(var(--dock-base, 0px) + 16px);
+  }
+  html:has(dialog[open]:modal) {
+    overflow: hidden;
+  }
+  body {
+    font-size: var(--fs-body);
+    overflow-x: clip;
+  }
+  ::selection {
+    background: var(--pine-50);
+    color: var(--ink-900);
+  }
+
+  /* Заголовки: .page--show — витрина SS4, .page--ui — данные Onest (30 §30.4.3) */
+  :where(h1, h2, h3, h4) {
+    font-weight: 400;
+    text-wrap: balance;
+    hyphens: manual;
+    overflow-wrap: break-word;
+    color: var(--color-text);
+  }
+  h1 {
+    font: 500 var(--fs-h1-ui)/var(--lh-h1-ui) var(--font-sans);
+  }
+  h2 {
+    font: 500 var(--fs-h4)/var(--lh-h4) var(--font-sans);
+  }
+  h3 {
+    font: 600 var(--fs-lead)/var(--lh-lead) var(--font-sans);
+  }
+  h4 {
+    font: 600 var(--fs-body)/var(--lh-body) var(--font-sans);
+  }
+  .page--show h1 {
+    font: 400 var(--fs-h1)/var(--lh-h1) var(--font-serif);
+    letter-spacing: -0.015em;
+  }
+  .page--show h2 {
+    font: 400 var(--fs-h2)/var(--lh-h2) var(--font-serif);
+    letter-spacing: -0.01em;
+  }
+  .page--show h3 {
+    font: 500 var(--fs-h4)/var(--lh-h4) var(--font-sans);
+  }
+  :is(h1, h2) .main {
+    display: block;
+  }
+  :is(h1, h2) .rest {
+    display: block;
+    margin-block-start: var(--space-3);
+    color: var(--color-text-2);
+    font: 500 var(--fs-body)/var(--lh-body) var(--font-sans);
+    letter-spacing: 0;
+  }
+  .page--show h1 .rest {
+    font: 500 var(--fs-h4)/var(--lh-h4) var(--font-sans);
+  }
+
+  p {
+    text-wrap: pretty;
+    hyphens: manual;
+  }
+  strong,
+  b {
+    font-weight: 600;
+  }
+  small {
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  /* Лид (30 §30.4.3); класс .lede — префикс lead у convert (D115) */
+  .lede {
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
+    color: var(--color-text-2);
+    max-inline-size: var(--measure);
+  }
+  .eyebrow {
+    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--zhk-fg);
+  }
+  .num,
+  time,
+  table {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  [data-price] {
+    white-space: nowrap;
+  }
+  del {
+    color: var(--stone-700);
+  }
+  a[href^='tel:'],
+  a[href^='mailto:'] {
+    white-space: nowrap;
+  }
+
+  a {
+    color: var(--color-link);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+
+  /* Фокус: белое кольцо 2 + ink 3 — ≥ 3:1 на любом фоне (30 §30.6) */
+  :focus-visible {
+    outline: 2px solid var(--chalk-0);
+    outline-offset: 0;
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+  main:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
+  .vh {
+    position: absolute !important;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .icon {
+    inline-size: 24px;
+    block-size: 24px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .icon--16 {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .icon--20 {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  .icon--40 {
+    inline-size: 40px;
+    block-size: 40px;
+  }
+
+  /* Кнопки (30 §30.7.1): L 56 · M 48 · S 40 с зоной 48; переход — <a class="btn">, действие — <button> */
+  .btn {
+    --btn-bg: transparent;
+    --btn-fg: var(--ink-900);
+    --btn-bd: transparent;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-m);
+    padding: 0 20px;
+    border: 1px solid var(--btn-bd);
+    border-radius: var(--r-control);
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+    font: 500 1rem/1.5rem var(--font-sans);
+    text-decoration: none;
+    white-space: nowrap;
+    vertical-align: middle; /* с иконкой и без — на одной линии (ревью дизайна P2-1) */
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  /* Иконка: L — 24, M — 20, S и стрелка Tertiary — 16 (30 §30.7.1) */
+  .btn .icon {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  .btn--l {
+    min-block-size: var(--control-l);
+    padding-inline: 28px;
+    font-size: 1.125rem;
+  }
+  .btn--l .icon {
+    inline-size: 24px;
+    block-size: 24px;
+  }
+  :is(.btn--s, .btn--tertiary) .icon {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .btn--s {
+    min-block-size: var(--control-s);
+    padding-inline: 16px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .btn--s::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .btn--primary {
+    --btn-bg: var(--color-primary);
+    --btn-fg: var(--color-on-primary);
+  }
+  .btn--secondary {
+    --btn-bg: var(--chalk-0);
+    --btn-bd: var(--ink-900);
+  }
+  .btn--on-dark {
+    --btn-bg: var(--night-text);
+    --btn-fg: var(--ink-900);
+  }
+  .btn--tertiary {
+    min-block-size: var(--control-tap-chip);
+    padding: 0;
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+  }
+  .btn--icon {
+    inline-size: var(--control-m);
+    padding: 0;
+  }
+  .btn--block {
+    display: flex;
+    inline-size: 100%;
+  }
+  @media (width < 37.5em) {
+    .btn--l:not(.btn--inline) {
+      display: flex;
+      inline-size: 100%;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn--primary:hover {
+      --btn-bg: var(--color-primary-hover);
+    }
+    .btn--secondary:hover {
+      --btn-bg: var(--chalk-100);
+    }
+    .btn--on-dark:hover {
+      --btn-bg: var(--chalk-0);
+    }
+    .btn--tertiary:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+  .btn--primary:active {
+    --btn-bg: var(--color-primary-active);
+  }
+  .btn--secondary:active {
+    --btn-bg: var(--chalk-200);
+  }
+  .btn:is([aria-disabled='true'], :disabled) {
+    --btn-bg: var(--chalk-200);
+    --btn-fg: var(--stone-700);
+    --btn-bd: transparent;
+    cursor: not-allowed;
+  }
+
+  /* 1Э (спайк a, фаза 0): вкладки, чипы и HorizonMeter line стоят в первом экране T01, T04–T08 — их стили
+     в критическом CSS, иначе до прихода site.css они рисуются без стилей и сдвигают раскладку */
+  /* Вкладки (APG, 30 §30.7.2): без JS — панели подряд; с JS — только .is-on */
+  .tabs__list {
+    display: flex;
+    gap: var(--space-4);
+    overflow-x: auto;
+    border-block-end: 1px solid var(--chalk-300);
+    scrollbar-width: none;
+  }
+  .tabs__tab {
+    min-block-size: var(--control-tap);
+    padding-inline: var(--space-1);
+    color: var(--stone-700);
+    font: 500 1rem/1.5rem var(--font-sans);
+    white-space: nowrap;
+  }
+  .tabs__tab[aria-selected='true'] {
+    color: var(--ink-900);
+    box-shadow: inset 0 -2px var(--pine-700);
+  }
+  .tabs__panel {
+    padding-block: var(--space-5);
+  }
+  html:not(.js) .tabs__list {
+    display: none;
+  }
+  .js .tabs__panel:not(.is-on) {
+    display: none;
+  }
+
+  /* Чипы (30 §30.7.2): 44, радиус 999; выбран — ink-900/chalk-0 + check */
+  .chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: var(--control-tap-chip);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-pill);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .chip .icon {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .chip__check {
+    display: none;
+  }
+  .chip:has(:checked),
+  .chip[aria-current] {
+    background: var(--ink-900);
+    border-color: var(--ink-900);
+    color: var(--chalk-0);
+  }
+  .chip:has(:checked) .chip__check {
+    display: block;
+  }
+  .chip:has(:focus-visible) {
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  .chip--zero {
+    border-color: var(--chalk-300);
+    color: var(--stone-700);
+  }
+  .chip__n {
+    color: var(--stone-700);
+  }
+  .chip:has(:checked) .chip__n {
+    color: inherit;
+  }
+  /* Ряд чипов держит ширину родителя и в гриде с justify-items: start (ревью P2-8): иначе max-content → overflow */
+  .chips {
+    display: flex;
+    gap: var(--space-2);
+    justify-self: stretch;
+    min-inline-size: 0;
+    max-inline-size: calc(100% + 12px);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 6px;
+    margin: -6px;
+    scrollbar-width: none;
+  }
+
+  /* HorizonMeter line (30 §30.11) */
+  .hm--line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--zhk-fg);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+  }
+  .hm--line .icon {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  /* Бейдж (30 §30.7.4): без opacity как статуса */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: 24px;
+    padding: 0 var(--space-2);
+    border-radius: var(--r-badge);
+    font: 500 var(--fs-xs)/1rem var(--font-sans);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    background: var(--chalk-100);
+    color: var(--ink-900);
+  }
+  .badge .icon {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .badge--ok {
+    background: var(--status-ok-bg);
+    color: var(--status-ok-fg);
+  }
+  .badge--warn {
+    background: var(--status-warn-bg);
+    color: var(--status-warn-fg);
+  }
+  .badge--brand {
+    background: var(--pine-700);
+    color: var(--chalk-0);
+  }
+  .badge--promo {
+    background: var(--copper-600);
+    color: var(--chalk-0);
+  }
+  .badge--outline {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--stone-600);
+    color: var(--stone-700);
+  }
+  .badge--ai {
+    background: var(--label-bg);
+    color: var(--ink-800);
+    padding: 2px 6px;
+    min-block-size: 20px;
+    letter-spacing: 0.08em;
+  }
+  .badge--s {
+    min-block-size: 20px;
+    padding: 0 var(--space-1);
+  }
+
+  /* Оговорки (30 §30.12): не сворачиваются; ≥ 14/20 */
+  .disclaimer {
+    max-inline-size: var(--measure); /* строка ≤ 70–75 знаков; бар и DemoBar — исключения (ревью P2-7) */
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    color: var(--color-text-muted);
+  }
+  .disclaimer :is(a) {
+    color: inherit;
+  }
+  .disclaimer--installment,
+  .disclaimer--offer {
+    color: var(--ink-800);
+  }
+
+  /* Кадр и весовой плейсхолдер (D95): фон бокса до загрузки — surface-alt */
+  .img {
+    position: relative;
+    display: block;
+    background: var(--color-surface-alt);
+  }
+  .img img {
+    inline-size: 100%;
+    block-size: auto;
+  }
+  .img .badge--ai {
+    position: absolute;
+    inset: auto auto var(--space-3) var(--space-3);
+  }
+  .img--ph::after {
+    content: 'плейсхолдер';
+    position: absolute;
+    inset: var(--space-2) var(--space-2) auto auto;
+    padding: 0 var(--space-1);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font-size: var(--fs-xs);
+  }
+
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline: 3px solid CanvasText;
+    }
+    /* тёмные поверхности: цвет текста — системный и в вычисленном стиле (иначе axe сравнивает night-text с Canvas) */
+    .surface--dark {
+      --night-text: CanvasText;
+      --night-muted: CanvasText;
+      --color-text: CanvasText;
+      --color-text-muted: CanvasText;
+    }
+    .btn,
+    .badge {
+      border: 1px solid CanvasText;
+    }
+  }
+}

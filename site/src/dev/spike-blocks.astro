@@ -1,0 +1,175 @@
+---
+// Блоки-заглушки спайков фазы 0 (60 §60.19): разметка шаблона ниже первого экрана с детерминированным текстом —
+// HTML и DOM страницы доводятся до целевых (T01 30 КБ · 1 400, T04 32 · 1 400, T08 28 · 1 400) числом секций.
+// Только для src/dev/spike-{t01,t04,t08}.astro (SPIKE=1). Текст — псевдослучайный из словаря: brotli сжимает его
+// как обычную русскую прозу, а не как повтор одной строки.
+import Img from '~/components/ui/Img.astro';
+import { IMG } from '~/lib/images';
+
+interface Props {
+  kind: 'show' | 'listing' | 'lot';
+  /** Секций-заглушек: подбирается под бюджет HTML шаблона */
+  sections: number;
+  /** Предложений в лиде секции: плотность текста — HTML растёт быстрее DOM */
+  prose?: number;
+  /** Строк выдачи (LotCard row) — только listing */
+  rows?: number;
+  seed?: string;
+}
+const { kind, sections, prose = 2, rows = 24, seed = kind } = Astro.props;
+
+const WORDS = (
+  'дом квартира корпус секция этаж вид окно двор парк лес река берег сосна холм поле тропа сквер терраса ' +
+  'кухня гостиная спальня санузел гардероб лоджия балкон потолок отделка фасад кирпич камень стекло дерево ' +
+  'лобби колясочная кладовая паркинг лифт подъезд вход школа сад детский спорт площадка набережная причал ' +
+  'утро вечер солнце свет тень ветер воздух тишина простор горизонт линия высота метр километр минута ' +
+  'шоссе станция электричка дорога поворот въезд шлагбаум охрана консьерж сервис управляющая компания ' +
+  'ипотека рассрочка бронь договор эскроу банк ключи сдача очередь квартал стройка монолит каркас кровля ' +
+  'светлый тихий зелёный высокий просторный удобный тёплый закрытый открытый собственный семейный новый ' +
+  'видно выходят смотрят ведут стоят растут тянутся открываются начинаются заканчиваются помогают остаются ' +
+  'рядом напротив вдоль через между около выше ниже дальше ближе всегда утром днём летом зимой осенью весной'
+).split(' ');
+const ZHK = [
+  ['tihiy-zaton', 'Тихий затон'],
+  ['olhovyy-yar', 'Ольховый яр'],
+  ['sosnovaya-gryada', 'Сосновая гряда'],
+  ['serebryanyy-luch', 'Серебряный луч'],
+  ['vysokiy-lug', 'Высокий луг'],
+] as const;
+
+/** mulberry32 от строки: одна и та же разметка на каждой сборке */
+function rng(s: string) {
+  let a = [...s].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0, 1779033703);
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const r = rng(seed);
+const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
+const words = (n: number) => Array.from({ length: n }, () => pick(WORDS)).join(' ');
+const sentence = (lo = 7, hi = 15) => {
+  const s = words(int(lo, hi));
+  return `${s[0]!.toUpperCase()}${s.slice(1)}.`;
+};
+const para = (n = int(2, 4)) => Array.from({ length: n }, () => sentence()).join(' ');
+const title = () => sentence(3, 6).slice(0, -1);
+const price = () => `${int(9, 48)} ${String(int(0, 999)).padStart(3, '0')} 000 ₽`;
+const area = () => `${int(28, 142)},${int(0, 9)} м²`;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+const lots = range(rows).map(() => {
+  const [slug, name] = pick(ZHK);
+  const k = int(1, 6);
+  const n = int(1, 240);
+  return {
+    href: `/zhk/${slug}/kvartira/k${k}-${n}/`,
+    head: `${int(1, 4)}-комн. · ${area()}`,
+    meta: `ЖК «${name}» · корпус ${k} · этаж ${int(2, 14)} из ${int(14, 17)}`,
+    price: price(),
+    ppm: `${int(255, 653)} тыс. ₽/м²`,
+    note: sentence(4, 7),
+  };
+});
+const blocks = range(sections).map((i) => ({
+  id: `spike-${i}`,
+  h2: title(),
+  lead: range(Math.ceil(prose / 4)).map((j) => para(Math.min(4, prose - 4 * j))),
+  cards: range(4).map(() => ({ zhk: pick(ZHK), h3: title(), text: para(1), facts: range(3).map(() => sentence(2, 4)) })),
+  faq: range(3).map(() => ({ q: `${title()}?`, a: para(2) })),
+}));
+const props = range(16).map(() => ({ dt: title(), dd: sentence(2, 5) }));
+const floors = range(8).map(() => ({ n: int(1, 240), floor: int(2, 17), price: price() }));
+---
+
+{kind === 'listing' && (
+  <section class="section container" aria-labelledby="spike-found">
+    <h2 id="spike-found">Найдено {rows * 13} квартир</h2>
+    <ul role="list">
+      {lots.map((l) => (
+        <li>
+          <article>
+            <h3>
+              <a href={l.href}>{l.head}</a>
+            </h3>
+            <p>{l.meta}</p>
+            <p>
+              <span data-price>{l.price}</span> · {l.ppm}
+            </p>
+            <p>{l.note}</p>
+            <button type="button" class="btn btn--tertiary">
+              <span class="vh">В избранное</span>♡
+            </button>
+          </article>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}
+{kind === 'lot' && (
+  <section class="section container" aria-labelledby="spike-props">
+    <h2 id="spike-props">Характеристики</h2>
+    <dl>
+      {props.map((p) => (
+        <div>
+          <dt>{p.dt}</dt>
+          <dd>{p.dd}</dd>
+        </div>
+      ))}
+    </dl>
+    <table>
+      <caption>Эта планировка на других этажах</caption>
+      <thead>
+        <tr>
+          <th scope="col">№</th>
+          <th scope="col">Этаж</th>
+          <th scope="col">Цена</th>
+        </tr>
+      </thead>
+      <tbody>
+        {floors.map((f) => (
+          <tr>
+            <td>
+              <a href={`/zhk/tihiy-zaton/kvartira/k4-${f.n}/`}>{f.n}</a>
+            </td>
+            <td>{f.floor}</td>
+            <td>{f.price}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+)}
+{blocks.map((b, i) => (
+  <section class="section container" aria-labelledby={b.id}>
+    <h2 id={b.id}>{b.h2}</h2>
+    {b.lead.map((p) => (
+      <p>{p}</p>
+    ))}
+    <ul role="list">
+      {b.cards.map((c) => (
+        <li>
+          {kind === 'show' && i === 0 && <Img id={`${c.zhk[0] === 'vysokiy-lug' ? 'vl' : 'tz'}-EXT`} sizes={IMG.cover} />}
+          <h3>
+            <a href={`/zhk/${c.zhk[0]}/`}>{c.h3}</a>
+          </h3>
+          <p>{c.text}</p>
+          <ul role="list">
+            {c.facts.map((f) => (
+              <li>{f}</li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+    {b.faq.map((f) => (
+      <details>
+        <summary>{f.q}</summary>
+        <p>{f.a}</p>
+      </details>
+    ))}
+  </section>
+))}

@@ -1,0 +1,41 @@
+---
+// <Tabs> (§7.3 Г, 30 §30.7.2; APG): SSR — все панели в DOM, без JS видны подряд; с JS — первая, остальное по клику.
+// Поведение — остров <tab-set data-load="intent"> ≤ 0,8 КБ (первый ввод грузит его через L1). Панель — именованный слот id.
+interface Props {
+  label: string;
+  items: { id: string; label: string }[];
+  /** Префикс id, если на странице несколько групп вкладок */
+  prefix?: string;
+}
+const { label, items, prefix = 'tab' } = Astro.props;
+const panels = await Promise.all(items.map((it) => Astro.slots.render(it.id)));
+---
+
+<tab-set class="tabs" data-load="intent">
+  <div class="tabs__list" role="tablist" aria-label={label}>
+    {items.map((it, i) => (
+      <button
+        class="tabs__tab"
+        type="button"
+        role="tab"
+        id={`${prefix}-${it.id}`}
+        aria-controls={`${prefix}-${it.id}-panel`}
+        aria-selected={i === 0 ? 'true' : 'false'}
+        tabindex={i === 0 ? 0 : -1}
+      >
+        {it.label}
+      </button>
+    ))}
+  </div>
+  {items.map((it, i) => (
+    <div
+      class:list={['tabs__panel', i === 0 && 'is-on']}
+      role="tabpanel"
+      id={`${prefix}-${it.id}-panel`}
+      aria-labelledby={`${prefix}-${it.id}`}
+      tabindex="0"
+    >
+      <Fragment set:html={panels[i]} />
+    </div>
+  ))}
+</tab-set>

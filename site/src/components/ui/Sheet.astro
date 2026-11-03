@@ -1,0 +1,38 @@
+---
+// <Sheet id closedby? labelledby> (§7.3 Г, 30 §30.7.3): < 37.5em — снизу до 92dvh, без ручки (drag — P1);
+// ≥ 37.5em — панель у inline-end 400 × 100dvh. Шапка 56 с ✕ 48; Primary L — слот footer, sticky внизу.
+import type { ClosedBy } from '~/types/contracts';
+import Icon from './Icon.astro';
+
+interface Props {
+  id: string;
+  closedby?: ClosedBy;
+  labelledby: string;
+}
+const { id, closedby = 'any', labelledby } = Astro.props;
+---
+
+<dialog class="sheet" id={id} closedby={closedby} aria-labelledby={labelledby}>
+  <div class="sheet__in">
+    <div class="sheet__head">
+      <slot name="title" />
+      <button
+        class="btn btn--icon"
+        type="button"
+        commandfor={id}
+        command={closedby === 'closerequest' ? 'request-close' : 'close'}
+        aria-label="Закрыть"
+      >
+        <Icon name="x" />
+      </button>
+    </div>
+    <div class="sheet__body">
+      <slot />
+    </div>
+    {Astro.slots.has('footer') && (
+      <div class="sheet__foot">
+        <slot name="footer" />
+      </div>
+    )}
+  </div>
+</dialog>

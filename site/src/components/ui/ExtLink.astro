@@ -1,0 +1,15 @@
+---
+// Внешняя ссылка (70 §70.2.2 п. 5): rel noopener, новая вкладка, «(откроется в новой вкладке)» для скринридера.
+// Текст — пропсом, разметка одной строкой: внутри <a> нет пробелов по краям, подчёркивание не тянется (ревью P2-18).
+// Файл — в .prettierignore: prettier переносит <a> по строкам, и Astro оставляет пробелы внутри ссылки.
+import Icon from './Icon.astro';
+
+interface Props {
+  href: string;
+  text: string;
+  icon?: string;
+}
+const { href, text, icon } = Astro.props;
+---
+
+<a href={href} rel="noopener" target="_blank">{text}{icon && <Icon name={icon} />}<span class="vh"> (откроется в новой вкладке)</span></a>

@@ -1,0 +1,18 @@
+/* Планы вне 1Э (вход catalog.css — 60 §60.7, подключает catalog): печать лота и планировки (D63, 30 §30.6) —
+   план 170 мм, мебель как на экране, размеры выключены, переключатели скрыты. Основные правила — critical/plan.css. */
+@layer components {
+  @media print {
+    .plan-box {
+      inline-size: 170mm;
+      aspect-ratio: auto;
+      padding: 0;
+      break-inside: avoid;
+    }
+    .plan-box :is(input[name='plan-furn'], input[name='plan-dims']) {
+      display: none;
+    }
+    .plan {
+      --plan-k: 0.45;
+    }
+  }
+}

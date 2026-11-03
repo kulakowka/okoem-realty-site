@@ -1,0 +1,54 @@
+---
+// Спайк t01 (60 §60.19, D99): главная T01 на настоящем Base. 1Э по 20 §20.5: кадр-LCP на всю ширину (heroHome,
+// priority), H1 SS4 (.page--show), ◀, Dz, чипы подборок; ниже — заглушки до HTML ≈ 30 КБ br и DOM ≈ 1 400.
+// Кадр — блоком вне grid .site-hero: в контейнере по содержимому (justify-items: start) <img> до загрузки 0 × 0.
+// Маршрут /_spike/t01/ — только при SPIKE=1 (astro.config), в ROUTES его нет. Замеры — scripts/qa/spike.mjs.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Button from '~/components/ui/Button.astro';
+import Chip from '~/components/ui/Chip.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Img from '~/components/ui/Img.astro';
+import { IMG } from '~/lib/images';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import Blocks from './spike-blocks.astro';
+
+const chips = [
+  ['studii', 'Студии'],
+  ['1-komnatnye', '1-комн.'],
+  ['2-komnatnye', '2-комн.'],
+  ['3-komnatnye', '3-комн.'],
+] as const;
+---
+
+<Base page="show" barProfile="home">
+  <Head
+    slot="head"
+    title="Спайк t01: главная | Окоём"
+    description="Спайк фазы 0: главная на настоящем каркасе — кадр первого экрана, заголовок антиквой, заглушки блоков до бюджета страницы."
+  />
+  <section slot="hero">
+    <Img id="vl-EXT" sizes={IMG.heroHome} priority />
+    <div class="site-hero container">
+      <h1>
+        <span class="main">{tp('Дом с горизонтом')}</span>
+        <span class="rest">{tp('Новостройки бизнес- и премиум-класса в Подмосковье')}</span>
+      </h1>
+      <Button href={url.kvartiry()} size="l" data-hero-cta>
+        Выбрать квартиру
+      </Button>
+      <Disclaimer kind="zhk" zhk="tz" />
+      <ul class="chips" role="list">
+        {chips.map(([facet, label]) => (
+          <li>
+            <Chip type="link" href={url.facet(facet)}>
+              {label}
+            </Chip>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+  <Blocks kind="show" sections={19} prose={17} />
+</Base>

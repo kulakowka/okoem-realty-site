@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+// Скриншот-матрица (SPEC §6.7; порт qa/shot.mjs «Сажени» 🔧): эталоны × ширины, полные страницы. usage:
+//   node scripts/qa/shot.mjs <base> <outdir> [--widths 360,390,1024,1440] [--viewport] [--selector css] [T01 T08:free /url …]
+//   · без аргументов — все эталоны templates.json; страница с 404 (pending) — пропуск;
+//   · --viewport — только первый экран; --selector — снимок элемента;
+//   · вывод: <outdir>/<key>@<w>.png + <outdir>/shots.json (вход qa/sheet.mjs).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { loadTemplates, selectTemplates } from './templates.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const argv = process.argv.slice(2);
+const opt = (name, def) => {
+  const i = argv.indexOf(name);
+  return i < 0 ? def : argv.splice(i, 2)[1];
+};
+const flag = (name) => {
+  const i = argv.indexOf(name);
+  return i >= 0 && !!argv.splice(i, 1);
+};
+const widths = opt('--widths', '360,390,1024,1440').split(',').map(Number);
+const selector = opt('--selector');
+const viewportOnly = flag('--viewport');
+const [base, out = 'dist-report/shots', ...rest] = argv;
+if (!base) {
+  console.error('usage: node scripts/qa/shot.mjs <base> <outdir> [--widths …] [--viewport] [--selector css] [T01 /url …]');
+  process.exit(2);
+}
+const all = loadTemplates();
+const items = rest.length
+  ? rest.flatMap((a) =>
+      a.startsWith('/') ? [all.find((e) => e.url === a) ?? { key: a.replace(/\//g, '_') || '_', url: a }] : selectTemplates(all, [a]),
+    )
+  : all;
+/** Высота окна: телефоны — 800/844, планшет и десктоп — 900 */
+const heightOf = (w) => (w < 390 ? 800 : w < 768 ? 844 : 900);
+
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const shots = [];
+try {
+  for (const w of widths) {
+    const mobile = w < 768;
+    const ctx = await browser.newContext({
+      viewport: { width: w, height: heightOf(w) },
+      locale: 'ru-RU',
+      timezoneId: 'Europe/Moscow',
+      ignoreHTTPSErrors: true,
+      deviceScaleFactor: 1,
+      isMobile: mobile,
+      hasTouch: mobile,
+    });
+    for (const it of items) {
+      const page = await ctx.newPage();
+      const res = await page.goto(base + it.url, { waitUntil: 'load' });
+      const status = res?.status() ?? 0;
+      if (status >= 400 && it.url !== '/404.html') {
+        shots.push({ key: it.key, url: it.url, w, status, file: null });
+        console.log(`– ${w} ${it.key} ${it.url}  ${status} — пропуск`);
+        await page.close();
+        continue;
+      }
+      // прогон до низа: lazy-картинки, content-visibility, reveal
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.body.scrollHeight; y += 600) {
+          scrollTo(0, y);
+          await new Promise((r) => setTimeout(r, 40));
+        }
+        scrollTo(0, 0);
+      });
+      await page.waitForTimeout(300);
+      const file = `${it.key.replace(/[:/]/g, '-')}@${w}.png`;
+      if (selector)
+        await page
+          .locator(selector)
+          .first()
+          .screenshot({ path: join(out, file) });
+      else await page.screenshot({ path: join(out, file), fullPage: !viewportOnly });
+      shots.push({ key: it.key, url: it.url, w, status, file });
+      console.log(`✓ ${w} ${it.key} ${it.url}  → ${file}`);
+      await page.close();
+    }
+    await ctx.close();
+  }
+} finally {
+  await browser.close();
+}
+writeFileSync(join(out, 'shots.json'), JSON.stringify({ base, widths, shots }, null, 2));
+console.log(`снимков: ${shots.filter((s) => s.file).length}, пропущено: ${shots.filter((s) => !s.file).length} → ${out}`);

@@ -1,0 +1,10 @@
+---
+// TODO(plans): заглушка <LocationScheme> (§7.3 Г, 30 §30.14.3, D64): инлайн — только T12 (variant full),
+// ниже 1Э — файл /plans/lokaciya-{zhk|portfolio}.svg через <img> + HTML-список POI.
+import type { LocationSchemeProps } from '~/types/contracts';
+
+type Props = LocationSchemeProps;
+const { zhk } = Astro.props;
+---
+
+<p class="location">Схема локации ({zhk}) появится вместе с зоной plans.</p>

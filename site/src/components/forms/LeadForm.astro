@@ -1,0 +1,19 @@
+---
+// TODO(convert): заглушка <LeadForm> (§7.3 Г, 80 §80.2): 12 конфигураций FormId, согласия D86 (consent_pd required,
+// consent_ad), LeadContext (поле plan, не layout), segments — только T01 B14; страница — mode="inline" + place="page",
+// диалог — mode="template" в общем #lead. Без JS — tel: и «Написать в MAX». Тексты — 70 §70.14.6.
+import type { LeadFormProps } from '~/types/contracts';
+import { phoneText, telHref } from '~/lib/phone';
+import { company } from '../layout/chrome-data';
+
+type Props = LeadFormProps;
+const { form, place, heading = 'Оставьте заявку', headingTag = 'h2', id } = Astro.props;
+const H = headingTag;
+---
+
+<section class:list={['form', `form--${form}`]} id={id} data-place={place}>
+  {heading && <H>{heading}</H>}
+  <p>
+    Формы появятся вместе с зоной convert. Пока — позвоните: <a href={telHref(company.phone)}>{phoneText(company.phone)}</a>
+  </p>
+</section>

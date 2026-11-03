@@ -1,0 +1,40 @@
+---
+// T29e 404.html (§4.1, 20 §20.22, 70 §70.14.6): без canonical, og:url и description; ◀ — каталог.
+// Пояснение — текст 70 §70.14.6 («Возможно, квартиру уже продали.») абзацем основного кегля: LCP-узел — H1 (D113).
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import { isPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+
+const links = [
+  { href: url.zhkList(), label: 'Жилые комплексы' },
+  { href: url.kakKupit(), label: 'Как купить' },
+  { href: url.company('kontakty'), label: 'Контакты' },
+  { href: url.company('karta-sayta'), label: 'Карта сайта' },
+].filter((l) => isPublished(l.href));
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" title="Страница не найдена | Окоём" />
+  <section class="site-hero container" slot="hero">
+    <h1>{tp('Страница не найдена')}</h1>
+    <p>{tp('Возможно, квартиру уже продали.')}</p>
+    <a class="btn btn--primary btn--l" href={url.kvartiry()} data-hero-cta>
+      Выбрать квартиру
+    </a>
+  </section>
+  <section class="section container site-list">
+    <h2>{tp('Разделы сайта')}</h2>
+    <ul role="list">
+      <li>
+        <a href="/">Главная</a>
+      </li>
+      {links.map((l) => (
+        <li>
+          <a href={l.href}>{l.label}</a>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Base>

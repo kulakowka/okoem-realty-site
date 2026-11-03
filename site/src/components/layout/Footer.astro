@@ -1,0 +1,143 @@
+---
+// Футер (20 §20.2.8, 70 §70.14.5, 30 §30.8, D81): pine-950; ≥ 64em — 5 колонок + юр. полоса во всю ширину;
+// < 64em — <details>, «Связь» первая и открыта. Ссылки — только опубликованное; ИНН и ОГРН нет (D32).
+// Юр. полоса: Dz Г → агент застройщиков → price full → render → demo footer → правовые ссылки.
+import { PUBLIC_YM_ID } from 'astro:env/client';
+import { hoursText } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
+import { COMPANY_LABELS, LABELS, LEGAL_LABELS, isPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { legend } from '~/lib/legend';
+import Disclaimer from '../ui/Disclaimer.astro';
+import Icon from '../ui/Icon.astro';
+import { SITE_DEMO, company } from './chrome-data';
+import { groups, stage, topLinks, zhkList } from './nav';
+
+const [proekty, kvartiry, pokupka, about] = groups();
+const year = legend().epoch.slice(0, 4);
+const offices = company.salesOffices.filter((o) => o.id !== 'office-main');
+const main = company.salesOffices.find((o) => o.id === 'office-main');
+const pub = (href: string, label: string) => (isPublished(href) ? { href, label } : undefined);
+const legal = [
+  pub(url.legal(), LABELS.T28),
+  pub(url.legalDoc('politika'), LEGAL_LABELS.politika),
+  pub(url.legalDoc('cookies'), LEGAL_LABELS.cookies),
+  pub(url.legalDoc('dostupnost'), LEGAL_LABELS.dostupnost),
+  pub(url.company('karta-sayta'), COMPANY_LABELS['karta-sayta']),
+  pub(url.company('o-proekte'), COMPANY_LABELS['o-proekte']),
+].filter(Boolean) as { href: string; label: string }[];
+const cols = [
+  {
+    key: 'proekty',
+    title: 'Проекты',
+    links: [
+      ...zhkList().map((z) => ({ href: url.zhk(z), label: `ЖК «${z.name}»`, note: stage(z).text })),
+      ...(proekty?.links.slice(1) ?? []),
+    ],
+  },
+  { key: 'kvartiry', title: 'Квартиры', links: kvartiry?.links ?? [] },
+  { key: 'pokupka', title: 'Покупка', links: [...(pokupka?.links ?? []), ...topLinks().filter((l) => l.href === url.akcii())] },
+  {
+    key: 'kompaniya',
+    title: 'Компания',
+    links: [...(about?.links.filter((l) => !l.narrow) ?? []), ...topLinks().filter((l) => l.href === url.hodHub())],
+  },
+];
+---
+
+<footer class="ftr surface--dark">
+  <div class="ftr__in container">
+    <a class="ftr__logo" href="/" aria-label="Окоём — на главную">
+      <svg class="logo" aria-hidden="true">
+        <use href="#brand-wordmark"></use>
+      </svg>
+    </a>
+    <div class="ftr__cols">
+      <details class="ftr__col" open>
+        <summary>
+          Связь
+          <Icon name="chevron-down" />
+        </summary>
+        <ul role="list">
+          <li>
+            <a class="num" href={telHref(company.phone)}>
+              {phoneText(company.phone)}
+            </a>
+          </li>
+          <li>
+            <a href={`mailto:${company.email.sales}`}>{company.email.sales}</a>
+          </li>
+          {main && <li>{tp(`${main.address}, ${hoursText(company.hours)}`)}</li>}
+          {offices.map((o) => (
+            <li>{tp(o.name)}</li>
+          ))}
+          <li>
+            <button class="ftr__btn" type="button" commandfor="lead" command="show-modal" value="viewing" data-place="footer">
+              Записаться на показ
+            </button>
+          </li>
+          <li>
+            <button class="ftr__btn" type="button" commandfor="napisat" command="show-modal" data-place="footer">
+              Написать или позвонить
+            </button>
+          </li>
+          <li>
+            <a href={company.channels.max.url}>MAX</a>
+          </li>
+          <li>
+            <a href={company.channels.vk.url}>ВКонтакте</a>
+          </li>
+          <li>
+            <a href={company.channels.telegram.url}>Новости в Telegram</a>
+          </li>
+        </ul>
+      </details>
+      {cols.map((c) => (
+        <details class="ftr__col">
+          <summary>
+            {c.title}
+            <Icon name="chevron-down" />
+          </summary>
+          <ul role="list">
+            {c.links.map((l) => (
+              <li>
+                <a href={l.href}>{l.label}</a>
+                {'note' in l && l.note && <span class="ftr__note">{l.note}</span>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </div>
+    <div class="ftr__legal">
+      <Disclaimer kind="zhk" variant="footer" />
+      <p class="disclaimer disclaimer--footer">
+        {tp(
+          `Сайт и офис продаж — ${company.legal.name} (агент застройщиков), ${company.legal.address}, ${hoursText(company.hours)}. Договоры заключают застройщики, указанные выше.`,
+        )}
+        {isPublished(url.company('o-kompanii')) && <a href={`${url.company('o-kompanii')}#rekvizity`}>Реквизиты →</a>}
+      </p>
+      <Disclaimer kind="price" variant="full" />
+      <Disclaimer kind="render" variant="footer" />
+      {SITE_DEMO && <Disclaimer kind="demo" variant="footer" />}
+      <ul class="ftr__links" role="list">
+        {legal.map((l) => (
+          <li>
+            <a href={l.href}>{l.label}</a>
+          </li>
+        ))}
+        {PUBLIC_YM_ID && (
+          <li>
+            <button class="ftr__btn ftr__cookie" type="button">
+              Настройки cookie
+            </button>
+          </li>
+        )}
+      </ul>
+      <p class="ftr__copy">
+        © 2011–{year} «Окоём»{SITE_DEMO && ' (демо)'}
+      </p>
+    </div>
+  </div>
+</footer>

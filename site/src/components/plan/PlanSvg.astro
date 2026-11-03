@@ -1,0 +1,15 @@
+---
+// <PlanSvg> (§7.3 Г, 30 §30.14.1, D77, D90): план на сборке из src/data/plans/{layout}.json. Инлайн — только 1Э
+// T07/T08 (≤ 4 КБ br, ≤ 120 узлов): классы plan-*, CSS — src/styles/plans/critical/plan.css; подписи — <text>
+// с названиями помещений, площади — в HTML-экспликации. Обёртка .plan-box и переключатели «Мебель», «Размеры»
+// (чекбоксы name="plan-furn", name="plan-dims") — у страницы (lot). north — угол розы: roseAngle() из lib/plan.
+// Нет точной геометрии — черновик scaffold (D110): корень с классом plan--draft, hasPlan() — только точная.
+import type { PlanSvgProps } from '~/types/contracts';
+import { planSvg } from '~/lib/plan';
+
+type Props = PlanSvgProps;
+const { layout, mode, mirrored = false, level = 1, north, title } = Astro.props;
+const svg = planSvg(layout, { mode, mirrored, level, ...(north !== undefined ? { north } : {}), ...(title ? { title } : {}) });
+---
+
+<Fragment set:html={svg} />

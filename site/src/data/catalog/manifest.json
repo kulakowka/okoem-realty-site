@@ -1,0 +1,125 @@
+{
+  "seed": 20261101,
+  "configSha256": "c29d1f91729758075d2aa66861ada6970450de82890be3d07c54c3437a75e22a",
+  "files": {
+    "sg.json": "c290c6e9390067557d1dcf8d9507612d22ae2e2141a8710fd7020d22978e07b7",
+    "sl.json": "616faa4579a7cfa895ef79dfdd45f44262baa136c0230c11f82377124a233d72",
+    "tz.json": "ad5ffb5492d753ca6edb854399ec2d18da8e70fc8f36a0391183d27e8458b304",
+    "oy.json": "7e5e02b80cdc74e76e84fe01782c9f06caa4257937ea12d59cce1024afa64a29",
+    "vl.json": "a6b6e023df94214c3905872ffce7280cbcb1de1e2a906ec9917ad156b2d49755"
+  },
+  "counts": {
+    "oy-1": {
+      "total": 300,
+      "free": 140,
+      "reserved": 9,
+      "closed": 10,
+      "sold": 141
+    },
+    "oy-1:commercial": {
+      "total": 6,
+      "free": 5,
+      "reserved": 0,
+      "closed": 0,
+      "sold": 1
+    },
+    "oy-2": {
+      "total": 340,
+      "free": 232,
+      "reserved": 10,
+      "closed": 48,
+      "sold": 50
+    },
+    "oy-2:commercial": {
+      "total": 6,
+      "free": 5,
+      "reserved": 0,
+      "closed": 0,
+      "sold": 1
+    },
+    "sg-1": {
+      "total": 216,
+      "free": 3,
+      "reserved": 1,
+      "closed": 0,
+      "sold": 212
+    },
+    "sg-2": {
+      "total": 212,
+      "free": 8,
+      "reserved": 2,
+      "closed": 0,
+      "sold": 202
+    },
+    "sg-2:th": {
+      "total": 36,
+      "free": 2,
+      "reserved": 1,
+      "closed": 0,
+      "sold": 33
+    },
+    "sl-1": {
+      "total": 72,
+      "free": 6,
+      "reserved": 2,
+      "closed": 0,
+      "sold": 64
+    },
+    "tz-1": {
+      "total": 298,
+      "free": 82,
+      "reserved": 9,
+      "closed": 15,
+      "sold": 192
+    },
+    "tz-1:commercial": {
+      "total": 8,
+      "free": 6,
+      "reserved": 0,
+      "closed": 0,
+      "sold": 2
+    },
+    "tz-2": {
+      "total": 314,
+      "free": 154,
+      "reserved": 9,
+      "closed": 31,
+      "sold": 120
+    },
+    "tz-2:commercial": {
+      "total": 6,
+      "free": 3,
+      "reserved": 0,
+      "closed": 0,
+      "sold": 3
+    },
+    "vl-1": {
+      "total": 90,
+      "free": 90,
+      "reserved": 0,
+      "closed": 0,
+      "sold": 0
+    },
+    "vl-1:th": {
+      "total": 12,
+      "free": 12,
+      "reserved": 0,
+      "closed": 0,
+      "sold": 0
+    },
+    "vl-2": {
+      "total": 58,
+      "free": 0,
+      "reserved": 0,
+      "closed": 58,
+      "sold": 0
+    },
+    "vl-2:th": {
+      "total": 10,
+      "free": 0,
+      "reserved": 0,
+      "closed": 10,
+      "sold": 0
+    }
+  }
+}

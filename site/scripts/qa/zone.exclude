@@ -1,0 +1,5 @@
+# Симлинки worktree зоны на main (60 §60.18): .gitignore «node_modules/» симлинк-файл не ловит.
+# Подключает zone.sh setup: git config --worktree core.excludesFile <этот файл>.
+/site/node_modules
+/site/src/assets/media
+/site/public/video

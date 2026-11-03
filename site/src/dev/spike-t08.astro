@@ -1,0 +1,93 @@
+---
+// Спайк t08 (60 §60.19, D99): лот T08 на настоящем Base (.page--ui, бар lot с ценой). 1Э по 20 §20.10.1: крошки,
+// H1 Onest (LCP), статус и «Вид», вкладки с инлайн-<PlanSvg> L03 (критический plan.css), цена, Dz, ◀; в слоте
+// по умолчанию первыми — <link> catalog.css и buy.css; заглушки до HTML ≈ 28 КБ br и DOM ≈ 1 400.
+// Маршрут /_spike/t08/ — только при SPIKE=1. Замеры — scripts/qa/spike.mjs.
+import '~/styles/plans/critical/plan.css';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Badge from '~/components/ui/Badge.astro';
+import Button from '~/components/ui/Button.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import HorizonMeter from '~/components/ui/HorizonMeter.astro';
+import Tabs from '~/components/ui/Tabs.astro';
+import PlanSvg from '~/components/plan/PlanSvg.astro';
+import type { HorizonView } from '~/components/ui/horizon';
+import { legend } from '~/lib/legend';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import Blocks from './spike-blocks.astro';
+
+// Заглушки входов зон (catalog.css ≈ 8, buy.css ≈ 5 КБ br) пишет spike.mjs в .cache/spike/ до сборки
+const standin = import.meta.glob<string>('/.cache/spike/*.css', { query: '?url', import: 'default', eager: true, exhaustive: true });
+const links = ['catalog', 'buy'].map((n) => standin[`/.cache/spike/${n}.css`]).filter(Boolean);
+const zhk = { slug: 'tihiy-zaton' };
+const view: HorizonView = {
+  side: 'water',
+  band: 'high',
+  horizonKm: 6.2,
+  openSectorDeg: 120,
+  sunHoursMarch: 8.6,
+  note: null,
+  asOf: legend().asOf(),
+};
+const price = '18 412 000 ₽';
+---
+
+<Base page="ui" barProfile="lot" leadForms={['viewing', 'lot']}>
+  <Head
+    slot="head"
+    title="Спайк t08: квартира | Окоём"
+    description="Спайк фазы 0: страница квартиры на настоящем каркасе — заголовок, вкладки с планом, цена и оговорка, заглушки блоков до бюджета."
+  />
+  <section class="site-hero container" slot="hero">
+    <Breadcrumbs
+      items={[
+        { label: 'Главная', href: url.home() },
+        { label: 'ЖК «Тихий затон»', href: url.zhk(zhk) },
+        { label: 'Квартиры', href: url.catalog(zhk) },
+        { label: 'Квартира № 118' },
+      ]}
+    />
+    <h1>
+      <span class="main">{tp('2-комнатная квартира 64,2 м²')}</span>
+      <span class="rest">{tp('ЖК «Тихий затон», корпус 4, этаж 7 из 12, № 118')}</span>
+    </h1>
+    <div>
+      <Badge kind="ok">Свободна</Badge>
+      <HorizonMeter view={view} variant="line" />
+    </div>
+    <Tabs
+      label="План, этаж и генплан"
+      items={[
+        { id: 'plan', label: 'План' },
+        { id: 'floor', label: 'Этаж' },
+        { id: 'genplan', label: 'Генплан' },
+      ]}
+    >
+      <div slot="plan" class="plan-view">
+        <div class="plan-box">
+          <PlanSvg layout="L03" mode="inline" />
+        </div>
+      </div>
+      <p slot="floor">Схема этажа, не в масштабе</p>
+      <p slot="genplan">Генплан ЖК</p>
+    </Tabs>
+    <p data-price>{price}</p>
+    <p>
+      287 тыс.&nbsp;₽/м² · <a href="#raschet">Рассчитать платёж ↓</a>
+    </p>
+    <Disclaimer kind="zhk" zhk="tz" />
+    <Button size="l" data-hero-cta>
+      Записаться на показ
+    </Button>
+  </section>
+  <span slot="bar" data-price>
+    {price}
+  </span>
+  {links.map((href) => (
+    <link rel="stylesheet" href={href} />
+  ))}
+  <Blocks kind="lot" sections={17} prose={10} />
+</Base>

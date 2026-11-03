@@ -1,0 +1,48 @@
+---
+// Мега-меню ≥ 64em (20 §20.2.3, 30 §30.8, D77, D89 п. 6): всегда в DOM (disclosure, hidden), без цен и счётчиков.
+// «Проекты» — 5 × <ZhkCard variant="menu"> (complex, §7.3 Г): кадр 4:3 [320, 640] lazy, имя, «{шоссе} · {км} км»,
+// бейдж стадии. Ссылки групп — колонками по группам (eyebrow), поток по колонкам, на 5-колоночной сетке карточек.
+import { url } from '~/lib/routes';
+import ZhkCard from '../zhk/ZhkCard.astro';
+import { groups, zhkList } from './nav';
+
+interface Props {
+  /** На T01, T15, T16 «Подобрать квартиру» открывает #quiz */
+  quiz: boolean;
+}
+const { quiz } = Astro.props;
+const zhk = zhkList();
+---
+
+{groups().map((g) => (
+  <div class="mega" id={`mega-${g.key}`} hidden>
+    <div class="mega__in container">
+      {g.key === 'proekty' && (
+        <ul class="mega__cards" role="list">
+          {zhk.map((z) => (
+            <li class="mega__card">
+              <ZhkCard zhk={z} variant="menu" />
+            </li>
+          ))}
+        </ul>
+      )}
+      <ul class="mega__links" role="list">
+        {g.links.map((l) => (
+          <li class:list={[l.narrow && 'mega__narrow', l.wide === 80 && 'mega__narrow--80']}>
+            <a href={l.href}>{l.label}</a>
+          </li>
+        ))}
+      </ul>
+      {g.key === 'kvartiry' &&
+        (quiz ? (
+          <button class="btn btn--secondary" type="button" commandfor="quiz" command="show-modal" data-quiz data-place="header">
+            Подобрать квартиру
+          </button>
+        ) : (
+          <a class="btn btn--secondary" href={`${url.kvartiry()}#podbor`}>
+            Подобрать квартиру
+          </a>
+        ))}
+    </div>
+  </div>
+))}

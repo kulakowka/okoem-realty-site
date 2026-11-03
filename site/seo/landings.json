@@ -1,0 +1,273 @@
+{
+  "v": 1,
+  "epoch": "2026-11-01",
+  "pages": [
+    {
+      "path": "/zhk/sosnovaya-gryada/kvartiry/2-komnatnye/",
+      "t": "T05",
+      "zhk": "sg",
+      "facet": "2-komnatnye",
+      "count": 5,
+      "share": 0.008,
+      "parentShare": 0.385
+    },
+    {
+      "path": "/zhk/sosnovaya-gryada/kvartiry/3-komnatnye/",
+      "t": "T05",
+      "zhk": "sg",
+      "facet": "3-komnatnye",
+      "count": 4,
+      "share": 0.006,
+      "parentShare": 0.308
+    },
+    {
+      "path": "/zhk/tihiy-zaton/kvartiry/studii/",
+      "t": "T05",
+      "zhk": "tz",
+      "facet": "studii",
+      "count": 14,
+      "share": 0.022,
+      "parentShare": 0.059
+    },
+    {
+      "path": "/zhk/tihiy-zaton/kvartiry/1-komnatnye/",
+      "t": "T05",
+      "zhk": "tz",
+      "facet": "1-komnatnye",
+      "count": 48,
+      "share": 0.077,
+      "parentShare": 0.203
+    },
+    {
+      "path": "/zhk/tihiy-zaton/kvartiry/2-komnatnye/",
+      "t": "T05",
+      "zhk": "tz",
+      "facet": "2-komnatnye",
+      "count": 110,
+      "share": 0.175,
+      "parentShare": 0.466
+    },
+    {
+      "path": "/zhk/tihiy-zaton/kvartiry/3-komnatnye/",
+      "t": "T05",
+      "zhk": "tz",
+      "facet": "3-komnatnye",
+      "count": 57,
+      "share": 0.091,
+      "parentShare": 0.242
+    },
+    {
+      "path": "/zhk/tihiy-zaton/kvartiry/4-komnatnye/",
+      "t": "T05",
+      "zhk": "tz",
+      "facet": "4-komnatnye",
+      "count": 7,
+      "share": 0.011,
+      "parentShare": 0.03
+    },
+    {
+      "path": "/zhk/tihiy-zaton/kvartiry/penthausy/",
+      "t": "T05",
+      "zhk": "tz",
+      "facet": "penthausy",
+      "count": 4,
+      "share": 0.006,
+      "parentShare": 0.017
+    },
+    {
+      "path": "/zhk/tihiy-zaton/kvartiry/s-terrasoy/",
+      "t": "T05",
+      "zhk": "tz",
+      "facet": "s-terrasoy",
+      "count": 32,
+      "share": 0.051,
+      "parentShare": 0.136
+    },
+    {
+      "path": "/zhk/tihiy-zaton/kvartiry/s-patio/",
+      "t": "T05",
+      "zhk": "tz",
+      "facet": "s-patio",
+      "count": 13,
+      "share": 0.021,
+      "parentShare": 0.055
+    },
+    {
+      "path": "/zhk/olhovyy-yar/kvartiry/studii/",
+      "t": "T05",
+      "zhk": "oy",
+      "facet": "studii",
+      "count": 38,
+      "share": 0.061,
+      "parentShare": 0.102
+    },
+    {
+      "path": "/zhk/olhovyy-yar/kvartiry/1-komnatnye/",
+      "t": "T05",
+      "zhk": "oy",
+      "facet": "1-komnatnye",
+      "count": 117,
+      "share": 0.187,
+      "parentShare": 0.315
+    },
+    {
+      "path": "/zhk/olhovyy-yar/kvartiry/2-komnatnye/",
+      "t": "T05",
+      "zhk": "oy",
+      "facet": "2-komnatnye",
+      "count": 113,
+      "share": 0.18,
+      "parentShare": 0.304
+    },
+    {
+      "path": "/zhk/olhovyy-yar/kvartiry/3-komnatnye/",
+      "t": "T05",
+      "zhk": "oy",
+      "facet": "3-komnatnye",
+      "count": 75,
+      "share": 0.12,
+      "parentShare": 0.202
+    },
+    {
+      "path": "/zhk/olhovyy-yar/kvartiry/4-komnatnye/",
+      "t": "T05",
+      "zhk": "oy",
+      "facet": "4-komnatnye",
+      "count": 29,
+      "share": 0.046,
+      "parentShare": 0.078
+    },
+    {
+      "path": "/zhk/olhovyy-yar/kvartiry/s-terrasoy/",
+      "t": "T05",
+      "zhk": "oy",
+      "facet": "s-terrasoy",
+      "count": 19,
+      "share": 0.03,
+      "parentShare": 0.051
+    },
+    {
+      "path": "/zhk/olhovyy-yar/kvartiry/s-patio/",
+      "t": "T05",
+      "zhk": "oy",
+      "facet": "s-patio",
+      "count": 7,
+      "share": 0.011,
+      "parentShare": 0.019
+    },
+    { "path": "/kvartiry/studii/", "t": "T16", "facet": "studii", "count": 52, "share": 0.083, "zhkShare": 0.731 },
+    { "path": "/kvartiry/1-komnatnye/", "t": "T16", "facet": "1-komnatnye", "count": 166, "share": 0.265, "zhkShare": 0.705 },
+    { "path": "/kvartiry/2-komnatnye/", "t": "T16", "facet": "2-komnatnye", "count": 229, "share": 0.365, "zhkShare": 0.493 },
+    { "path": "/kvartiry/3-komnatnye/", "t": "T16", "facet": "3-komnatnye", "count": 136, "share": 0.217, "zhkShare": 0.551 },
+    { "path": "/kvartiry/4-komnatnye/", "t": "T16", "facet": "4-komnatnye", "count": 42, "share": 0.067, "zhkShare": 0.69 },
+    { "path": "/kvartiry/s-terrasoy/", "t": "T16", "facet": "s-terrasoy", "count": 53, "share": 0.085, "zhkShare": 0.604 },
+    { "path": "/kvartiry/s-patio/", "t": "T16", "facet": "s-patio", "count": 22, "share": 0.035, "zhkShare": 0.591 },
+    { "path": "/kvartiry/gotovye/", "t": "T16", "facet": "gotovye", "count": 17, "share": 0.027, "zhkShare": 0.647 },
+    { "path": "/kvartiry/sdacha-2027/", "t": "T16", "facet": "sdacha-2027", "count": 376, "share": 0.6, "zhkShare": 0.628 },
+    {
+      "path": "/kvartiry/pod-semeynuyu-ipoteku/",
+      "t": "T16",
+      "facet": "pod-semeynuyu-ipoteku",
+      "count": 261,
+      "share": 0.416,
+      "zhkShare": 0.759
+    }
+  ],
+  "near": [
+    {
+      "path": "/zhk/sosnovaya-gryada/kvartiry/s-terrasoy/",
+      "t": "T05",
+      "zhk": "sg",
+      "facet": "s-terrasoy",
+      "count": 2,
+      "share": 0.003,
+      "parentShare": 0.154,
+      "fail": ["count"]
+    },
+    {
+      "path": "/zhk/sosnovaya-gryada/kvartiry/s-otdelkoy/",
+      "t": "T05",
+      "zhk": "sg",
+      "facet": "s-otdelkoy",
+      "count": 11,
+      "share": 0.018,
+      "parentShare": 0.846,
+      "fail": ["parentShare"]
+    },
+    {
+      "path": "/zhk/sosnovaya-gryada/taunhausy/",
+      "t": "T05t",
+      "zhk": "sg",
+      "facet": "taunhausy",
+      "count": 2,
+      "share": 0.003,
+      "parentShare": 0.154,
+      "fail": ["count"]
+    },
+    {
+      "path": "/zhk/starye-lipy/kvartiry/4-komnatnye/",
+      "t": "T05",
+      "zhk": "sl",
+      "facet": "4-komnatnye",
+      "count": 5,
+      "share": 0.008,
+      "parentShare": 0.833,
+      "fail": ["parentShare"]
+    },
+    {
+      "path": "/zhk/olhovyy-yar/kvartiry/s-otdelkoy/",
+      "t": "T05",
+      "zhk": "oy",
+      "facet": "s-otdelkoy",
+      "count": 372,
+      "share": 0.593,
+      "parentShare": 1,
+      "fail": ["parentShare"]
+    },
+    {
+      "path": "/kvartiry/penthausy/",
+      "t": "T16",
+      "facet": "penthausy",
+      "count": 4,
+      "share": 0.006,
+      "zhkShare": 1,
+      "fail": ["count", "zhks", "zhkShare"]
+    },
+    {
+      "path": "/kvartiry/s-otdelkoy/",
+      "t": "T16",
+      "facet": "s-otdelkoy",
+      "count": 383,
+      "share": 0.611,
+      "zhkShare": 0.971,
+      "fail": ["zhkShare"]
+    },
+    {
+      "path": "/kvartiry/sdacha-2028/",
+      "t": "T16",
+      "facet": "sdacha-2028",
+      "count": 232,
+      "share": 0.37,
+      "zhkShare": 1,
+      "fail": ["zhks", "zhkShare"]
+    },
+    {
+      "path": "/kvartiry/s-vysokimi-potolkami/",
+      "t": "T16",
+      "facet": "s-vysokimi-potolkami",
+      "count": 6,
+      "share": 0.01,
+      "zhkShare": 1,
+      "fail": ["zhks", "zhkShare"]
+    },
+    {
+      "path": "/taunhausy/",
+      "t": "T16",
+      "facet": "taunhausy",
+      "count": 2,
+      "share": 0.003,
+      "zhkShare": 1,
+      "fail": ["count", "zhks", "zhkShare"]
+    }
+  ]
+}

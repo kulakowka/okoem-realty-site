@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { BOOT_MAX, fixHyphens, fuseRule, injectFuse, inlineBoot, orphans, pageHashes, rewriteCsp, staticImportsOf } from './postbuild.mjs';
+import { stripPreloadHelper } from './no-preload-helper.mjs';
+
+const page = (head: string, body = '') =>
+  `<!doctype html><html lang="ru"${head}><head><meta http-equiv="content-security-policy" content="default-src 'self'; script-src 'self' 'sha256-old='; style-src 'self' 'sha256-old='"><style>a{}</style></head><body>${body}</body></html>`;
+
+describe('postbuild: L1 boot инлайн (шаг 0)', () => {
+  const html = '<body><p>x</p><script type="module" src="/_astro/Base.abc.js"></script></body>';
+  it('встраивает точку входа и переписывает пути динамических импортов', () => {
+    const r = inlineBoot(html, () => 'let f=()=>import(`./frame.x1.js`),g=()=>import("./tab-set.x2.js");');
+    expect(r.warn).toBeUndefined();
+    expect(r.html).toContain(
+      '<script type="module">let f=()=>import(`/_astro/frame.x1.js`),g=()=>import("/_astro/tab-set.x2.js");</script>',
+    );
+  });
+  it('статические импорты или > 0,8 КБ br — остаётся внешним с предупреждением', () => {
+    expect(inlineBoot(html, () => 'import"./a.js";').warn).toMatch(/статические/);
+    const big = Array.from({ length: 400 }, (_, i) => `v${i}=${Math.sin(i)}`).join(';');
+    const r = inlineBoot(html, () => big);
+    expect(r.warn).toMatch(String(Math.round(BOOT_MAX * 10) / 10));
+    expect(r.html).toBe(html);
+  });
+  it('staticImportsOf видит import и from, но не import()', () => {
+    expect(staticImportsOf('import"./a.js";export{x}from"./b.js";import("./c.js")')).toEqual(['./a.js', './b.js']);
+  });
+});
+
+describe('no-preload-helper', () => {
+  it('убирает регион хелпера, импорт, экспорт и обёртки вызовов', () => {
+    const code = [
+      '// \\0vite/preload-helper.js',
+      'var __vitePreload = function preload() {};',
+      '',
+      '// src/components/layout/boot.ts',
+      'var a = () => __vitePreload(() => import("./frame.!~{001}~.js"), __VITE_PRELOAD__);',
+      'export { __vitePreload as t };',
+      '',
+    ].join('\n');
+    const out = stripPreloadHelper(code) ?? '';
+    expect(out).not.toMatch(/__vitePreload|preload-helper|__VITE_PRELOAD__/);
+    expect(out).toContain('// src/components/layout/boot.ts\nvar a = () => import("./frame.!~{001}~.js");');
+    expect(
+      stripPreloadHelper(
+        'import { t as __vitePreload } from "./boot.js";\nconst m = () => __vitePreload(() => import("./motion.js"), __VITE_PRELOAD__);\n',
+      ),
+    ).toBe('const m = () => import("./motion.js");\n');
+    expect(stripPreloadHelper('let x = 1;')).toBeNull();
+  });
+});
+
+describe('postbuild: дефисы (шаг 1)', () => {
+  it('U+2011 в заголовке и ссылке — span.nowrap с обычным дефисом; в title и атрибутах — обычный дефис', () => {
+    const out = fixHyphens(
+      '<html><head><title>2\u2011комнатная</title></head><body><h1>2\u2011комнатная</h1><img alt="евро\u20112"></body></html>',
+    );
+    expect(out).toContain('<title>2-комнатная</title>');
+    expect(out).toContain('<h1><span class="nowrap">2-комнатная</span></h1>');
+    expect(out).toContain('alt="евро-2"');
+  });
+  it('скрипты и SVG не трогает', () => {
+    const src = '<body><script>a-b-c</script><svg><text>2-к</text></svg></body>';
+    expect(fixHyphens(src)).toBe(src);
+  });
+});
+
+describe('postbuild: предохранитель дат (шаг 2, D83)', () => {
+  it('правило по data-start и data-end своей <html>', () => {
+    const html = page(' data-start="2026-11-14" data-end="2026-12-15 2027-03-01"');
+    expect(fuseRule(html)).toBe(
+      'html:not(.started-20261114) [data-after="2026-11-14"],.started-20261114 [data-before="2026-11-14"]{display:none}' +
+        'html:not(.ended-20261215) [data-after="2026-12-15"],.ended-20261215 [data-before="2026-12-15"]{display:none}' +
+        'html:not(.ended-20270301) [data-after="2027-03-01"],.ended-20270301 [data-before="2027-03-01"]{display:none}',
+    );
+    expect(injectFuse(html)).toContain('<style>html:not(.started-20261114)');
+  });
+  it('без дат — без правила', () => {
+    expect(fuseRule(page(''))).toBe('');
+    expect(injectFuse(page(''))).toBe(page(''));
+  });
+});
+
+describe('postbuild: CSP по странице (шаг 3)', () => {
+  it('хеши только своих инлайн-скриптов и стилей; ld+json и src не считаются', () => {
+    const html = page(
+      '',
+      '<script>a()</script><script type="application/ld+json">{}</script><script type="speculationrules">{}</script><script src="/x.js"></script>',
+    );
+    const h = pageHashes(html);
+    expect(h.scripts).toHaveLength(2);
+    expect(h.styles).toHaveLength(1);
+    const csp = /content="([^"]*)"/.exec(rewriteCsp(html))?.[1] ?? '';
+    expect(csp).not.toContain('sha256-old=');
+    expect(csp.match(/'sha256-/g)).toHaveLength(3);
+    expect(csp).toContain("default-src 'self'");
+  });
+});
+
+describe('postbuild: неиспользуемые оригиналы (шаг 5)', () => {
+  it('удаляет только растры, на которые никто не ссылается', () => {
+    expect(orphans(['a.1.jpg', 'b.2.avif', 'c.3.jpg'], ['<img src="/_astro/a.1.jpg">', 'srcset="/_astro/b.2.avif 768w"'])).toEqual([
+      'c.3.jpg',
+    ]);
+  });
+});

@@ -1,0 +1,119 @@
+[
+  { "t": "T01", "url": "/", "variant": "main", "lcp": "img[data-lcp]", "pending": true },
+  { "t": "T02", "url": "/zhk/", "variant": "main", "lcp": "img[data-lcp]", "pending": true },
+  { "t": "T03", "url": "/zhk/tihiy-zaton/", "variant": "tz", "lcp": "img[data-lcp]", "pending": true },
+  { "t": "T03", "url": "/zhk/starye-lipy/", "variant": "sl", "lcp": "img[data-lcp]", "pending": true },
+  { "t": "T03", "url": "/zhk/vysokiy-lug/", "variant": "vl", "lcp": "img[data-lcp]", "pending": true },
+  {
+    "t": "T04",
+    "url": "/zhk/tihiy-zaton/kvartiry/",
+    "variant": "tz",
+    "lcp": "h1, [data-disclaimer]",
+    "states": ["filters-open"],
+    "pending": true
+  },
+  { "t": "T04", "url": "/zhk/starye-lipy/kvartiry/", "variant": "sl", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T05", "url": "/zhk/tihiy-zaton/kvartiry/2-komnatnye/", "variant": "tz-2k", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T06", "url": "/zhk/tihiy-zaton/planirovki/", "variant": "tz", "lcp": "h1, [data-disclaimer]", "pending": true },
+  {
+    "t": "T07",
+    "url": "/zhk/tihiy-zaton/planirovki/3e-72m/",
+    "variant": "sale",
+    "lcp": "h1, [data-price], [data-disclaimer]",
+    "pending": true
+  },
+  {
+    "t": "T07",
+    "url": "/zhk/vysokiy-lug/planirovki/3e-64m/",
+    "variant": "presale",
+    "lcp": "h1, [data-price], [data-disclaimer]",
+    "pending": true
+  },
+  {
+    "t": "T08",
+    "url": "/zhk/tihiy-zaton/kvartira/k4-118/",
+    "variant": "free",
+    "lcp": "h1, [data-price], [data-disclaimer]",
+    "states": ["tab-floor"],
+    "pending": true
+  },
+  {
+    "t": "T08",
+    "url": "/zhk/tihiy-zaton/kvartira/k4-22/",
+    "variant": "reserved",
+    "lcp": "h1, [data-price], [data-disclaimer]",
+    "pending": true
+  },
+  {
+    "t": "T08",
+    "url": "/zhk/starye-lipy/kvartira/k2-19/",
+    "variant": "sl-free",
+    "lcp": "h1, [data-price], [data-disclaimer]",
+    "pending": true
+  },
+  {
+    "t": "T08",
+    "url": "/zhk/starye-lipy/kvartira/k1-5/",
+    "variant": "sl-reserved",
+    "lcp": "h1, [data-price], [data-disclaimer]",
+    "pending": true
+  },
+  {
+    "t": "T08t",
+    "url": "/zhk/sosnovaya-gryada/taunhaus/t2-1/",
+    "variant": "free",
+    "lcp": "h1, [data-price], [data-disclaimer]",
+    "pending": true
+  },
+  {
+    "t": "T08t",
+    "url": "/zhk/sosnovaya-gryada/taunhaus/t3-1/",
+    "variant": "reserved",
+    "lcp": "h1, [data-price], [data-disclaimer]",
+    "pending": true
+  },
+  { "t": "T09", "url": "/zhk/tihiy-zaton/shahmatka/", "variant": "tz-k1", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T09k", "url": "/zhk/tihiy-zaton/shahmatka/k4/", "variant": "tz-k4", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T10", "url": "/zhk/tihiy-zaton/genplan/", "variant": "tz", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T11", "url": "/zhk/tihiy-zaton/hod-stroitelstva/", "variant": "tz", "lcp": "img[data-lcp]", "pending": true },
+  { "t": "T12", "url": "/zhk/tihiy-zaton/lokaciya/", "variant": "tz", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T13", "url": "/zhk/tihiy-zaton/galereya/", "variant": "tz", "lcp": "img[data-lcp]", "pending": true },
+  { "t": "T14", "url": "/zhk/tihiy-zaton/dokumenty/", "variant": "tz", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T15", "url": "/kvartiry/", "variant": "main", "lcp": "h1, [data-disclaimer]", "pending": true },
+  {
+    "t": "T15q",
+    "url": "/kvartiry/?zhk=tz&rooms=2",
+    "variant": "query",
+    "lcp": "h1, [data-disclaimer]",
+    "states": ["filters-open"],
+    "pending": true
+  },
+  { "t": "T16", "url": "/kvartiry/2-komnatnye/", "variant": "2k", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T17", "url": "/kak-kupit/", "variant": "main", "lcp": "h1", "pending": true },
+  { "t": "T18", "url": "/kak-kupit/semeynaya-ipoteka/", "variant": "semeynaya-ipoteka", "lcp": "h1", "pending": true },
+  { "t": "T18", "url": "/kak-kupit/rassrochka/", "variant": "rassrochka", "lcp": "h1", "pending": true },
+  { "t": "T19", "url": "/akcii/", "variant": "main", "lcp": "h1", "pending": true },
+  { "t": "T20", "url": "/akcii/tz-terrasy-5/", "variant": "tz-terrasy-5", "lcp": "h1", "pending": true },
+  { "t": "T21", "url": "/novosti/", "variant": "main", "lcp": "h1", "pending": true },
+  { "t": "T22", "url": "/novosti/skidka-na-kvartiry-s-terrasoy-tihiy-zaton/", "variant": "n6", "lcp": "img[data-lcp]", "pending": true },
+  { "t": "T23", "url": "/zhurnal/", "variant": "main", "lcp": "h1", "pending": true },
+  { "t": "T23a", "url": "/zhurnal/klassy-zhilya/", "variant": "g4", "lcp": "img[data-lcp]", "pending": true },
+  { "t": "T24", "url": "/hod-stroitelstva/", "variant": "main", "lcp": "h1", "pending": true },
+  { "t": "T25", "url": "/kommercheskaya-nedvizhimost/", "variant": "main", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T26", "url": "/parking-i-kladovye/", "variant": "main", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T27", "url": "/o-kompanii/", "variant": "o-kompanii", "lcp": "h1", "pending": true },
+  { "t": "T27", "url": "/o-proekte/", "variant": "o-proekte", "lcp": "h1", "pending": true },
+  { "t": "T27", "url": "/dokumenty/", "variant": "dokumenty", "lcp": "h1", "pending": true },
+  { "t": "T27", "url": "/kontakty/", "variant": "kontakty", "lcp": "h1", "pending": true },
+  { "t": "T27", "url": "/zapis-na-prosmotr/", "variant": "zapis-na-prosmotr", "lcp": "h1", "pending": true },
+  { "t": "T27", "url": "/partneram/", "variant": "partneram", "lcp": "h1", "pending": true },
+  { "t": "T27", "url": "/vladelcam/", "variant": "vladelcam", "lcp": "h1", "pending": true },
+  { "t": "T27", "url": "/faq/", "variant": "faq", "lcp": "h1", "pending": true },
+  { "t": "T27", "url": "/karta-sayta/", "variant": "karta-sayta", "lcp": "h1", "pending": true },
+  { "t": "T28", "url": "/pravovaya-informaciya/", "variant": "hub", "lcp": "h1", "pending": true },
+  { "t": "T28d", "url": "/pravovaya-informaciya/politika/", "variant": "politika", "lcp": "h1", "pending": true },
+  { "t": "T29", "url": "/izbrannoe/", "variant": "izbrannoe", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T29", "url": "/sravnenie/", "variant": "sravnenie", "lcp": "h1, [data-disclaimer]", "fixture": "cmp-2", "pending": true },
+  { "t": "T29", "url": "/spasibo/", "variant": "spasibo", "lcp": "h1", "pending": true },
+  { "t": "T29e", "url": "/404.html", "variant": "404", "lcp": "h1" }
+]

@@ -1,0 +1,12 @@
+---
+// Один <script type="application/ld+json"> с @graph (порт «Сажени» ✅). Data-блок: CSP его не трогает.
+// «<» экранируем — строка из данных не закроет </script>; U+2011 и U+2060 видимого текста — обычный дефис и без WJ.
+import type { Graph } from 'schema-dts';
+
+interface Props {
+  graph: Graph;
+}
+const json = JSON.stringify(Astro.props.graph).replace(/</g, '\\u003c').replace(/‑/g, '-').replace(/⁠/g, '');
+---
+
+<script is:inline type="application/ld+json" set:html={json} />

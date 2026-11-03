@@ -1,0 +1,29 @@
+---
+// Группа #menu (20 §20.2.4): <details>, состав = мега-меню без пунктов «при нехватке» (narrow) и «Контактов» —
+// они в #menu отдельными строками. Подпункты 16/24 400 с отступом 12 — тише заголовка группы (ревью дизайна P2-3).
+import { url } from '~/lib/routes';
+import Icon from '../ui/Icon.astro';
+import type { NavGroup } from './nav';
+
+interface Props {
+  group: NavGroup;
+}
+const { group } = Astro.props;
+const kontakty = url.company('kontakty');
+---
+
+<details class="menu__group">
+  <summary>
+    {group.label}
+    <Icon name="chevron-down" />
+  </summary>
+  <ul role="list">
+    {group.links
+      .filter((l) => !l.narrow && l.href !== kontakty)
+      .map((l) => (
+        <li>
+          <a href={l.href}>{l.label}</a>
+        </li>
+      ))}
+  </ul>
+</details>

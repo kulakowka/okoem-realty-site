@@ -1,0 +1,263 @@
+{
+  "$comment": "Владение файлами (SPEC §7.2, D78, 60 §60.18). Глобы picomatch от site/, «../» — от корня realty-site/, «!» — исключение внутри зоны. Каждой зоне также принадлежат ../docs/zones/<zone>.md и src/dev/<zone>.astro; тест x.test.* — владельцу x.*. css — префиксы классов ([css-owner], самый длинный префикс), templates — эталоны сдачи (t или t:variant из src/data/templates.json).",
+  "$generated": {
+    "$comment": "D108: генерируемые выходы цепочки plans → data → seo. Менять может любая зона, если prebuild воспроизводит их побайтно: plans/derive.mjs --check, catalog/check.mjs, catalog/landings.mjs --check (шаг build в verify --zone). Владелец файла — зона-генератор (own).",
+    "globs": ["src/data/plans/derived.json", "src/data/catalog/**", "seo/landings.json"],
+    "by": ["node scripts/plans/derive.mjs", "node scripts/catalog/generate.mjs", "node scripts/catalog/landings.mjs"]
+  },
+  "core": {
+    "port": 4401,
+    "own": [
+      "astro.config.mjs",
+      "hosting.config.mjs",
+      "hosting.test.ts",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      ".nvmrc",
+      ".prettierrc.json",
+      ".prettierignore",
+      ".env.example",
+      ".firebaserc",
+      "../.gitattributes",
+      "../.gitignore",
+      "src/env.d.ts",
+      "src/layouts/**",
+      "src/styles/{reset,tokens,base,layout,fonts,ui,site,utilities}.css",
+      "src/data/tokens.json",
+      "src/types/contracts.ts",
+      "src/components/{layout,ui,seo}/**",
+      "src/lib/{routes,query,published,format,typograf,plural,morph,seo,legend}.ts",
+      "src/lib/{images,phone,render-content}.ts",
+      "src/lib/heading-ids.mjs",
+      "src/lib/media.fixture.json",
+      "src/lib/schema/**",
+      "src/pages/{robots.txt,llms.txt,sitemap.xml}.ts",
+      "src/pages/404.astro",
+      "src/pages/karta-sayta{.astro,/**}",
+      "src/assets/fonts/**",
+      "src/dev/spike-*.astro",
+      "seo/{*.lock,lifecycle.json}",
+      "scripts/seo/**",
+      "scripts/{build-fonts.sh,postbuild.mjs,firebase-config.mjs,deploy-demo.sh}",
+      "scripts/{build-tokens,no-preload-helper,ph-stub}.mjs",
+      "public/fonts/**"
+    ],
+    "css": [
+      "site",
+      "page",
+      "hdr",
+      "subnav",
+      "mega",
+      "menu",
+      "ftr",
+      "bar",
+      "crumbs",
+      "btn",
+      "chip",
+      "dlg",
+      "sheet",
+      "tabs",
+      "toast",
+      "cookie",
+      "demo-bar",
+      "skip-link",
+      "disc",
+      "disclaimer",
+      "badge",
+      "hm",
+      "img",
+      "ph",
+      "icon",
+      "vh",
+      "u",
+      "container",
+      "grid",
+      "section",
+      "reveal",
+      "hz",
+      "mobile-bar",
+      "logo",
+      "sprite",
+      "num",
+      "nowrap",
+      "hy",
+      "eyebrow",
+      "chips",
+      "surface",
+      "has-subnav",
+      "lede",
+      "field",
+      "check",
+      "choice",
+      "seg",
+      "slider",
+      "fold",
+      "status",
+      "shead",
+      "data-table",
+      "pager",
+      "empty",
+      "skel"
+    ],
+    "templates": ["T27:karta-sayta", "T29e"]
+  },
+  "data": {
+    "port": 4402,
+    "own": [
+      "src/data/{projects.yaml,catalog.config.ts,company.ts,market.json,documents.json,offers.yaml}",
+      "src/data/catalog/**",
+      "src/.generated/**",
+      "src/types/catalog.ts",
+      "src/lib/catalog/{load,schema,indexes,status}.ts",
+      "src/lib/catalog/seo.test.ts",
+      "src/lib/pricing.ts",
+      "scripts/catalog/**",
+      "scripts/docs/**",
+      "src/pages/feeds/**",
+      "public/files/**",
+      "seo/landings.json"
+    ],
+    "css": [],
+    "templates": []
+  },
+  "plans": {
+    "port": 4403,
+    "own": [
+      "src/data/{plans,genplan,location}/**",
+      "src/lib/plan/**",
+      "src/components/{plan,genplan,location,floor}/**",
+      "src/pages/plans/**",
+      "scripts/plans/**",
+      "src/styles/plans/**"
+    ],
+    "css": ["plan"],
+    "templates": []
+  },
+  "catalog": {
+    "port": 4404,
+    "own": [
+      "src/components/{catalog,compare}/**",
+      "src/lib/catalog/{filter,facets,url-state,view}.ts",
+      "src/scripts/catalog/**",
+      "src/pages/{kvartiry,taunhausy}/**",
+      "src/pages/{kvartiry,taunhausy}.astro",
+      "src/pages/zhk/\\[zhk\\]/{kvartiry,taunhausy}/**",
+      "src/pages/zhk/\\[zhk\\]/{kvartiry,taunhausy}.astro",
+      "src/pages/{izbrannoe,sravnenie,kommercheskaya-nedvizhimost,parking-i-kladovye}/**",
+      "src/pages/{izbrannoe,sravnenie,kommercheskaya-nedvizhimost,parking-i-kladovye}.astro",
+      "src/styles/catalog/**"
+    ],
+    "css": ["lot-card", "cat", "flt", "cmp", "fav", "comm", "park"],
+    "templates": ["T04", "T05", "T15", "T15q", "T16", "T25", "T26", "T29:izbrannoe", "T29:sravnenie"]
+  },
+  "lot": {
+    "port": 4411,
+    "own": [
+      "src/components/{lot,chess}/**",
+      "src/pages/zhk/\\[zhk\\]/{planirovki,kvartira,taunhaus,shahmatka}/**",
+      "src/pages/zhk/\\[zhk\\]/{planirovki,shahmatka}.astro",
+      "src/pages/zhk/\\[zhk\\]/genplan{.astro,/**}",
+      "src/styles/lot/**"
+    ],
+    "css": ["lot", "plan-card", "viewer", "chess", "cell"],
+    "templates": ["T06", "T07", "T08", "T08t", "T09", "T09k", "T10"]
+  },
+  "complex": {
+    "port": 4405,
+    "own": [
+      "src/components/zhk/**",
+      "src/pages/index.astro",
+      "src/pages/zhk/index.astro",
+      "src/pages/zhk/\\[zhk\\]/{index.astro,{lokaciya,galereya,dokumenty}{.astro,/**}}",
+      "src/pages/zhk/\\[zhk\\]/hod-stroitelstva/**",
+      "src/pages/{hod-stroitelstva,dokumenty}/**",
+      "src/pages/{hod-stroitelstva,dokumenty}.astro",
+      "src/styles/zhk/**"
+    ],
+    "css": ["zhk", "hero", "pass", "build", "docs", "gal"],
+    "templates": ["T01", "T02", "T03", "T11", "T12", "T13", "T14", "T24", "T27:dokumenty"]
+  },
+  "buy": {
+    "port": 4406,
+    "own": [
+      "src/data/mortgage-programs.json",
+      "src/lib/{mortgage,psk,installment}.ts",
+      "src/components/buy/**",
+      "src/pages/{kak-kupit,akcii}/**",
+      "src/pages/{kak-kupit,akcii}.astro",
+      "src/styles/buy/**"
+    ],
+    "css": ["calc", "inst", "fam", "escrow", "offer", "way", "ad"],
+    "templates": ["T17", "T18", "T19", "T20"]
+  },
+  "convert": {
+    "port": 4407,
+    "own": [
+      "src/components/{forms,quiz}/**",
+      "src/lib/{lead,attr,metrika,match,mask,code,hours,storage}.ts",
+      "src/data/goals.ts",
+      "src/pages/{kontakty,zapis-na-prosmotr,partneram,spasibo}/**",
+      "src/pages/{kontakty,zapis-na-prosmotr,partneram,spasibo}.astro",
+      "src/styles/forms/**"
+    ],
+    "css": ["form", "fld", "quiz", "write", "contact", "lead"],
+    "templates": ["T27:kontakty", "T27:zapis-na-prosmotr", "T27:partneram", "T29:spasibo"]
+  },
+  "content": {
+    "port": 4408,
+    "own": [
+      "src/content/**",
+      "src/content.config.ts",
+      "src/pages/{novosti,zhurnal,o-kompanii,o-proekte,vladelcam,faq,pravovaya-informaciya}/**",
+      "src/pages/{novosti,zhurnal,o-kompanii,o-proekte,vladelcam,faq,pravovaya-informaciya}.astro",
+      "src/components/content/**",
+      "src/styles/content/**"
+    ],
+    "css": ["prose", "news", "guide", "faq", "legal", "about"],
+    "templates": ["T21", "T22", "T23", "T23a", "T27:o-kompanii", "T27:o-proekte", "T27:vladelcam", "T27:faq", "T28", "T28d"]
+  },
+  "media": {
+    "port": 4409,
+    "own": [
+      "../media/**",
+      "scripts/media/**",
+      "src/assets/media/**",
+      "src/data/media-manifest.json",
+      "public/{og,video}/**",
+      "public/{favicon*,apple-touch-icon*,icon-*,site.webmanifest}"
+    ],
+    "css": [],
+    "templates": []
+  },
+  "qa": {
+    "port": 4410,
+    "own": [
+      "scripts/{verify,budget,zone-guard,lint-styles}.mjs",
+      "scripts/zones.json",
+      "scripts/qa/**",
+      "!scripts/qa/{iptc,pdf,storage}-check.mjs",
+      "e2e/**",
+      "!e2e/{legal,seo}/**",
+      "src/data/templates.json",
+      "playwright.config.ts",
+      "vitest.config.ts",
+      ".htmlvalidate.json",
+      "htmlvalidate-elements.json",
+      ".stylelintrc.json"
+    ],
+    "css": [],
+    "templates": []
+  },
+  "qa-gates": {
+    "port": 4412,
+    "own": [
+      "scripts/{seo-assert,seo-lock,link-graph,uniqueness,lint-ads,lint-content,feeds-assert}.mjs",
+      "scripts/qa/{iptc,pdf,storage}-check.mjs",
+      "e2e/{legal,seo}/**",
+      "seo/fixtures/**"
+    ],
+    "css": [],
+    "templates": []
+  }
+}

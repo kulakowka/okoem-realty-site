@@ -1,0 +1,31 @@
+---
+// Cookie-баннер (D42, 70 §70.11, 30 §30.8): только при PUBLIC_YM_ID; в демо его нет. Сразу, в слоте бара (≤ 64),
+// стили — в критическом CSS (layout.css); кнопки равного веса. Решение помнит consent.v1; L0 ставит html.consent-set.
+// Остров <cookie-banner data-load="idle"> ≤ 0,85 КБ.
+interface Props {
+  /** cookies@{version} из src/content/legal/cookies.md — TODO(content) */
+  version: string;
+}
+const { version } = Astro.props;
+---
+
+<cookie-banner class="cookie" data-load="idle" version={version} role="region" aria-label="Файлы cookie">
+  <p class="cookie__text">
+    <span class="cookie__short">Cookie и Метрика.</span>
+    <span class="cookie__long">
+      Мы используем cookie: обязательные — чтобы сайт работал, аналитические — чтобы понимать, какие страницы полезны. Яндекс Метрику
+      включим, только если вы согласитесь.
+    </span>
+    <a href="/pravovaya-informaciya/cookies/">Подробнее</a>
+  </p>
+  <div class="cookie__actions">
+    <button class="btn btn--secondary" type="button" value="1">
+      <span class="cookie__short">Принять</span>
+      <span class="cookie__long">Принять все</span>
+    </button>
+    <button class="btn btn--secondary" type="button" value="0">
+      <span class="cookie__short">Отклонить</span>
+      <span class="cookie__long">Только обязательные</span>
+    </button>
+  </div>
+</cookie-banner>

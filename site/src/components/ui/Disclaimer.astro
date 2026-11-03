@@ -1,0 +1,58 @@
+---
+// <Disclaimer kind …> (§7.3 Г, 70 §70.2): корень p.disclaimer[data-disclaimer], у zhk — data-queues; не сворачивается.
+// Место — D89 п. 7: в той же section/dialog, что цена. zhk без zhk и queue — все очереди сайта (текст Г: выдача, футер).
+// mortgage, installment, offer — раскрытие buy (buy/disclosure.ts): многострочное — div.disclaimer, части .ad-head и
+// .ad-body (70 §70.2.2 п. 4). Внешняя ссылка — rel noopener, ↗ и «(откроется в новой вкладке)»; пробелов в <a> нет.
+import type { DisclaimerProps } from '~/types/contracts';
+import { legend } from '~/lib/legend';
+import { tp } from '~/lib/typograf';
+import { MARKET_FETCHED_AT } from '../layout/chrome-data';
+import { disclosureFor } from '../buy/disclosure';
+import { PUBLIC_DEMO_AUTHOR_URL } from 'astro:env/client';
+import { RENDER_TEXT, DEMO_FORM_TEXT, DEMO_OG_TEXT, demoFooterText, priceText, queuesFor, zhkText, type Part } from './disclaimer';
+import ExtLink from './ExtLink.astro';
+
+type Props = DisclaimerProps;
+const { kind, zhk, queue, asOf = legend().asOf(), variant, part, disclosure } = Astro.props;
+
+let parts: Part[] = [];
+let queues: string | undefined;
+const ad = kind === 'mortgage' || kind === 'installment' || kind === 'offer' ? (disclosure ?? disclosureFor(kind)) : undefined;
+if (kind === 'zhk') {
+  const qs = queuesFor({ zhk, queue });
+  queues = qs.map((q) => q.id).join(' ');
+  parts = zhkText(qs);
+} else if (kind === 'price') parts = [priceText(asOf, variant === 'short' ? 'short' : 'full')];
+else if (kind === 'render') parts = [RENDER_TEXT];
+else if (kind === 'demo' && variant === 'footer') parts = [demoFooterText(legend().epoch, MARKET_FETCHED_AT)];
+else if (kind === 'demo' && variant === 'form') parts = [DEMO_FORM_TEXT];
+else if (kind === 'demo' && variant === 'og') parts = [DEMO_OG_TEXT];
+const lines = ad ? (part === 'head' ? ad.head : part === 'body' ? ad.body : [...ad.head, ...ad.body]) : [];
+const author = PUBLIC_DEMO_AUTHOR_URL?.startsWith('https://') ? PUBLIC_DEMO_AUTHOR_URL : undefined;
+---
+
+{kind === 'demo' && variant === 'bar' ? (
+  <p class="disclaimer disclaimer--bar" data-disclaimer="demo">
+    <span class="disclaimer__clip">
+      Демо-проект<span class="disclaimer__long">{tp(': компания «Окоём», её ЖК, цены и документы вымышлены')}</span>
+      <span class="disclaimer__short"> · компания вымышленная</span> ·
+    </span>
+    <a href="/o-proekte/">О проекте</a>
+    {author && (
+      <span class="disclaimer__long">
+        {' · '}
+        <ExtLink href={author} text="Автор демо" icon="arrow-up-right" />
+      </span>
+    )}
+  </p>
+) : ad ? (
+  <div class:list={['disclaimer', `disclaimer--${kind}`, part && `ad-${part}`, variant && `disclaimer--${variant}`]} data-disclaimer={kind}>
+    {lines.map((l) => (
+      <p class={l.cls}>{l.text}</p>
+    ))}
+  </div>
+) : (
+  <p class:list={['disclaimer', `disclaimer--${kind}`, variant && `disclaimer--${variant}`]} data-disclaimer={kind} data-queues={queues}>
+    {parts.map((p) => (typeof p === 'string' ? p : <ExtLink href={p.href} text={p.text} />))}
+  </p>
+)}

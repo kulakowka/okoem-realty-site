@@ -1,0 +1,44 @@
+---
+// Спайк t04 (60 §60.19, D99): каталог ЖК T04 на настоящем Base (.page--ui, бар catalog). 1Э по 20 §20.8.1: крошки,
+// H1 Onest (LCP), счётчик, Dz; в слоте по умолчанию первым — <link> catalog.css; выдача 24 строк и заглушки до
+// HTML ≈ 32 КБ br и DOM ≈ 1 400. Маршрут /_spike/t04/ — только при SPIKE=1. Замеры — scripts/qa/spike.mjs.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Button from '~/components/ui/Button.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import Blocks from './spike-blocks.astro';
+
+// Заглушки входов зон (catalog.css ≈ 8 КБ br) пишет spike.mjs в .cache/spike/ до сборки; без них — без <link>
+const standin = import.meta.glob<string>('/.cache/spike/*.css', { query: '?url', import: 'default', eager: true, exhaustive: true });
+const catalogCss = standin['/.cache/spike/catalog.css'];
+const zhk = { slug: 'tihiy-zaton' };
+---
+
+<Base page="ui" barProfile="catalog">
+  <Head
+    slot="head"
+    title="Спайк t04: каталог ЖК | Окоём"
+    description="Спайк фазы 0: каталог жилого комплекса на настоящем каркасе — заголовок, счётчик, оговорка, выдача из 24 строк до бюджета."
+  />
+  <section class="site-hero container" slot="hero">
+    <Breadcrumbs
+      items={[{ label: 'Главная', href: url.home() }, { label: 'ЖК «Тихий затон»', href: url.zhk(zhk) }, { label: 'Квартиры' }]}
+    />
+    <h1>{tp('Квартиры в ЖК «Тихий затон»')}</h1>
+    <p>312 квартир в продаже</p>
+    <Disclaimer kind="zhk" zhk="tz" />
+  </section>
+  {catalogCss && <link rel="stylesheet" href={catalogCss} />}
+  <form class="container" method="get" action={url.catalog(zhk)} aria-label="Фильтры">
+    <Button variant="secondary" type="submit">
+      Комнаты
+    </Button>
+    <Button variant="secondary" type="submit">
+      Цена
+    </Button>
+  </form>
+  <Blocks kind="listing" sections={13} prose={38} />
+</Base>

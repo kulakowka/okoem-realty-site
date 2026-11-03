@@ -1,0 +1,56 @@
+---
+// Подменю ЖК (D88 п. 2, 20 §20.2.5, 30 §30.8): ≥ 64em — sticky полоса 56 под шапкой, только пункты, без CTA;
+// < 64em — полоса 48 (‹ · имя · «{Раздел} ▾» · ≡) при прокрутке ниже шапки (header.ts → .is-on). Без цен и счётчиков.
+import Icon from '../ui/Icon.astro';
+import type { ZhkView } from '~/types/catalog';
+import { subnav } from './nav';
+import { url } from '~/lib/routes';
+
+interface Props {
+  zhk: ZhkView;
+  path: string;
+}
+const { zhk, path } = Astro.props;
+const items = subnav(zhk, path);
+const current = items.find((i) => i.current) ?? items[0];
+const name = `ЖК «${zhk.name}»`;
+---
+
+<nav class="subnav" aria-label={`Разделы: ${name}`}>
+  <div class="subnav__bar container">
+    <a class="subnav__back" href={url.zhkList()} aria-label="Все проекты">
+      <Icon name="chevron-left" />
+    </a>
+    <p class="subnav__name">{name}</p>
+    <button class="subnav__toggle" type="button" popovertarget="subnav-list">
+      {current?.label}
+      <Icon name="chevron-down" />
+    </button>
+    <ul class="subnav__list" id="subnav-list" popover role="list">
+      {items.map((i) => (
+        <li>
+          {i.showroom ? (
+            <button
+              class="subnav__item"
+              type="button"
+              commandfor="lead"
+              command="show-modal"
+              value="viewing"
+              data-place="subnav"
+              data-ctx='{"format":"showroom"}'
+            >
+              {i.label}
+            </button>
+          ) : (
+            <a class="subnav__item" href={i.href} aria-current={i.current ? 'page' : undefined}>
+              {i.label}
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+    <button class="subnav__menu" type="button" commandfor="menu" command="show-modal" aria-label="Меню">
+      <Icon name="menu" />
+    </button>
+  </div>
+</nav>

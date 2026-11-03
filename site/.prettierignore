@@ -1,0 +1,12 @@
+dist*/
+.cache/
+.astro/
+node_modules/
+public/fonts/
+src/styles/tokens.css
+src/styles/fonts.css
+package-lock.json
+src/data/catalog/
+src/data/plans/*.json
+src/.generated/
+src/components/ui/ExtLink.astro
