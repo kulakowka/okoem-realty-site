@@ -1,0 +1,66 @@
+/* Витрина зоны media (/dev/media/, только astro dev; ревью r1 P2-8): листы кадров, кропы cover, ряды иконок на светлом
+   и тёмном фоне. Селекторы — по data-dev: у media нет префикса классов (zones.json css: []), классы каркаса — core */
+@layer components {
+  [data-dev='sheet'] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: var(--space-6) var(--gutter);
+  }
+  [data-dev='sheet'] > li,
+  [data-dev='crops'] > li {
+    display: grid;
+    gap: var(--space-2);
+    align-content: start;
+    min-inline-size: 0;
+  }
+  /* кропы одного кадра — в ряд; на 360 — столбиком, ширина кадра по месту */
+  [data-dev='crops'] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: var(--space-4) var(--gutter);
+  }
+  [data-dev='cap'] {
+    margin: 0;
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+    overflow-wrap: anywhere;
+  }
+  [data-dev='icons'] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); /* 16 + 20 + 24 + 40 в ряд, на 360 — 2 колонки */
+    gap: var(--space-2) var(--gutter);
+  }
+  [data-dev='icons'] > li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+  }
+  [data-dev='icons'] [data-dev='cap'] {
+    flex-basis: 100%;
+  }
+  /* размер меньше MIN_SIZE (icons.ts): место его не ставит — на витрине бледно */
+  [data-dev='icons'] [data-below-min] {
+    opacity: 0.35;
+  }
+  [data-dev='panel'] {
+    padding: var(--space-6) var(--space-2);
+  }
+  /* OG и фавиконы — простые <img> листа: OG по ширине ячейки, фавиконы 96 на светлом и тёмном */
+  [data-dev='sheet'] > li > img {
+    inline-size: 100%;
+    block-size: auto;
+  }
+  [data-dev='favicons'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
+  [data-dev='favicons'] > li {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+  }
+}

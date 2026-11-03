@@ -5,6 +5,7 @@ import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import {
   altPrefix,
+  boxOfRecord,
   cropsOf,
   masterId,
   masterSrc,
@@ -13,6 +14,8 @@ import {
   SKIP_KINDS,
   sortManifest,
   suffixOf,
+  volumeIssues,
+  type FactFrame,
   type ShotItem,
   type SiteManifest,
   type Zhk,
@@ -25,6 +28,10 @@ const slugs = Object.fromEntries(
   (parse(read('../../src/data/projects.yaml')) as { projects: { id: Zhk; slug: string }[] }).projects.map((p) => [p.id, p.slug]),
 ) as Record<Zhk, string>;
 const frames = Object.keys(site).filter((k) => !k.includes('~'));
+/** Паспорта кадров (media/manifest.json): объёмы и фокусы кропов */
+const passports = new Map(
+  (JSON.parse(read('../../../media/manifest.json')) as { frames: FactFrame[] }).frames.map((f) => [f.id, f] as const),
+);
 const FIELDS = ['ai', 'alt', 'caption', 'dominant', 'focus', 'h', 'horizonY', 'kind', 'placeholder', 'sha256', 'src', 'w', 'zhk'];
 
 describe('media-manifest.json', () => {
@@ -65,7 +72,24 @@ describe('media-manifest.json', () => {
       const keys = Object.keys(site).filter((k) => masterId(k) === id && k !== id);
       expect(keys.map(suffixOf).sort(), id).toEqual(cropsOf(s, r.w, r.h).sort());
       const recipes = Object.fromEntries(keys.map((k) => [suffixOf(k), recipeOf(site[k]!.src)]));
-      for (const [k, want] of recordsOf({ ...s, ...r, id, crops: s.crops }, r, recipes)) expect(site[k], k).toEqual(want);
+      const p = passports.get(id);
+      for (const [k, want] of recordsOf({ ...s, ...r, id, crops: s.crops, volumes: p?.volumes, cropFocus: p?.cropFocus }, r, recipes))
+        expect(site[k], k).toEqual(want);
+    }
+  });
+  it('объёмы паспорта: главный корпус — в каждом кропе целиком, у края — не обрубки (ревью r1 P1-1, P2-1)', () => {
+    const withVolumes = frames.filter((id) => passports.get(id)?.volumes);
+    expect(withVolumes.length).toBeGreaterThanOrEqual(10); // EXT и YARD × 5 ЖК
+    for (const id of withVolumes) {
+      const m = site[id]!;
+      for (const k of Object.keys(site).filter((x) => masterId(x) === id && x !== id)) {
+        const s = suffixOf(k)!;
+        if (s.startsWith('win-')) continue;
+        const b = boxOfRecord(m, s, site[k]!);
+        const main = passports.get(id)?.volumes?.main;
+        if (main) expect([b.x <= main[0] * m.w, b.x + b.w >= main[1] * m.w], `${k}: bbox главного объёма внутри`).toEqual([true, true]);
+        expect(volumeIssues(m.w, b, passports.get(id)!.volumes!), k).toEqual([]);
+      }
     }
   });
   it('cover-кадры: ~4x3, ~1x1 и 16:9-форма (D95 п. 3)', () => {

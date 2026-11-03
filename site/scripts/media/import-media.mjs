@@ -18,15 +18,18 @@ import sharp from 'sharp';
 import { parse } from 'yaml';
 import {
   blend,
+  boxOfRecord,
   budgetPlan,
   checkManifest,
-  cropBox,
   CROP_LADDER,
+  cropPlan,
   cropsOf,
   DENOISE,
   frameOf,
+  IPTC_AVIF_BYTES,
   isWhole,
   keyMask,
+  longOf,
   MASTER_LADDER,
   masterId,
   masterSrc,
@@ -50,8 +53,8 @@ const IMPORT_LOG = join(REPO, 'media/import-log.json');
 const IMPORT_V = 'v1';
 const LONG = 2560;
 const JPEG = { quality: 85, chromaSubsampling: '4:4:4', mozjpeg: true };
-/** Запас к пределу: IPTC в dist добавляет ≈ 0,5 КБ, параллельные сборки кодируют тем же sharp */
-const MARGIN = 0.96;
+/** Запас импорта к пределу (вес уже с IPTC): разброс энкодера между версиями sharp */
+const MARGIN = 0.98;
 
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -107,9 +110,9 @@ async function markIn(abs) {
   return xmp ? (/<dc:source>([^<]+)<\/dc:source>/.exec(xmp.toString())?.[1] ?? null) : null;
 }
 
-/** Рецепт шумоподавления (lib DENOISE) поверх конвейера sharp */
+/** Рецепт шумоподавления (lib DENOISE) поверх конвейера sharp; ступень размера (LONG) — без шумоподавления */
 const denoise = (img, recipe) => {
-  const d = DENOISE[recipe];
+  const d = DENOISE[recipe] ?? {};
   let out = img;
   if ('median' in d) out = out.median(d.median);
   if ('blur' in d) out = out.blur(d.blur);
@@ -132,10 +135,10 @@ async function composite(plateAbs, frameAbs, d) {
   return sharp(Buffer.from(blend(p, f, mask, w, h)), { raw: { width: w, height: h, channels: 3 } });
 }
 
-/** Экспорт мастера (90 §90.14): ≤ 2560 lanczos3 без апскейла, sRGB, JPEG q85 4:4:4, без EXIF, XMP с IPTC */
-const exportMaster = (img, mark) =>
+/** Экспорт мастера (90 §90.14): ≤ 2560 (ступень — меньше) lanczos3 без апскейла, sRGB, JPEG q85 4:4:4, без EXIF, XMP с IPTC */
+const exportMaster = (img, mark, long = LONG) =>
   img
-    .resize({ width: LONG, height: LONG, fit: 'inside', withoutEnlargement: true, kernel: 'lanczos3' })
+    .resize({ width: long, height: long, fit: 'inside', withoutEnlargement: true, kernel: 'lanczos3' })
     .toColourspace('srgb')
     .jpeg(JPEG)
     .withXmp(xmpPacket(mark))
@@ -148,29 +151,42 @@ const cutCrop = (master, b, mark, recipe = 'd0') =>
     .withXmp(xmpPacket(mark))
     .toBuffer();
 
-/** AVIF как у astro:assets (sharp, lanczos3, effort 4) на контрольной ширине, КБ */
+/**
+ * AVIF как у astro:assets (sharp, lanczos3, effort 4) на контрольной ширине (не больше источника), КБ — с IPTC,
+ * который iptc-dist.sh ставит в dist (90 §90.15.3: «бюджеты — после IPTC»)
+ */
 const avifKB = async (buf, width, q) =>
-  kb((await sharp(buf).resize({ width, withoutEnlargement: true }).avif({ quality: q }).toBuffer()).length);
+  kb((await sharp(buf).resize({ width, withoutEnlargement: true }).avif({ quality: q }).toBuffer()).length + IPTC_AVIF_BYTES);
+
+/** Кадр с `use ∋ cover` (обложки T22/T23, D95 п. 3) — по шот-листу */
+const coverIds = () =>
+  new Set(
+    readJson(SHOTLIST)
+      .filter((s) => s.use.includes('cover'))
+      .map((s) => s.id),
+  );
 
 /**
- * Веса мест кадра по budgetPlan: [{key, place, width, q, kb, limit, whole}]; whole — замер мастера (кроп = мастер);
- * recipes — рецепты кропов, only — замерить один суффикс
+ * Веса мест кадра по budgetPlan: [{key, place, width, q, kb, limit, whole, lab}]; whole — замер мастера (кроп = мастер),
+ * lab — ширина лаборатории (предупреждение); boxOf(suffix, W, H) — бокс кропа; recipes — рецепты кропов, only — один суффикс
  */
-async function weightsOf(master, f, recipes = {}, only = undefined) {
+async function weightsOf(master, f, { boxOf, cover = false, recipes = {}, only = undefined }) {
   const { width: W, height: H } = await sharp(master).metadata();
   const out = [];
-  for (const p of budgetPlan(f.kind, new Set(cropsOf(f, W, H)))) {
+  for (const p of budgetPlan(f.kind, new Set(cropsOf(f, W, H)), { cover })) {
     if (only !== undefined && p.suffix !== only) continue;
-    const b = p.suffix ? cropBox(W, H, p.suffix, f.focus) : null;
+    const b = p.suffix ? boxOf(p.suffix, W, H) : null;
     const whole = !b || isWhole(W, H, b);
     const buf = whole ? master : await cutCrop(master, b, 'measure', recipes[p.suffix]);
     const key = p.suffix ? `${f.id}~${p.suffix}` : f.id;
-    out.push({ key, place: p.place, width: p.width, q: p.q, kb: await avifKB(buf, p.width, p.q), limit: p.kb, whole });
+    const row = { key, place: p.place, width: p.width, q: p.q, kb: await avifKB(buf, p.width, p.q), limit: p.kb, whole };
+    out.push(p.lab ? { ...row, lab: true } : row);
   }
   return out;
 }
-const fits = (ws) => ws.every((w) => w.kb <= w.limit * MARGIN);
-const suffixesOver = (ws) => [...new Set(ws.filter((w) => !w.whole && w.kb > w.limit * MARGIN).map((w) => suffixOf(w.key)))];
+/** Влезает: обычные замеры с запасом; lab-замеры в отбор не входят */
+const fits = (ws) => ws.every((w) => w.lab || w.kb <= w.limit * MARGIN);
+const suffixesOver = (ws) => [...new Set(ws.filter((w) => !w.lab && !w.whole && w.kb > w.limit * MARGIN).map((w) => suffixOf(w.key)))];
 
 /** Рецепты кропов кадра из манифеста сайта (по имени файла) */
 const recipesFrom = (site, id) =>
@@ -194,20 +210,25 @@ async function importFrame(f, ctx) {
   const view = f.kind === 'view';
   // мастер: ступень, при которой влезают места самого мастера (у вида — все: плита общая для его кропов)
   const masterFits = (ws) => fits(view ? ws : ws.filter((w) => w.whole));
+  // бокс кропа — как у записи манифеста: cropFocus паспорта и правило объёмов (размеры — закодированного мастера)
+  const opts = (extra = {}) => ({ cover: ctx.covers.has(f.id), boxOf: (s, W, H) => cropPlan(f, W, H, s).box, ...extra });
   let buf;
   let level;
   let weights;
-  if (!ctx.force && prev?.startsWith(`${markOf(f.id, rawSha)} `)) {
+  // тот же исходник и версия на первой ступени: не перекодируем, пока места влезают; ступень выше — снова лестница
+  // с d0 (правила менялись; кодирование детерминировано — та же ступень даёт те же байты)
+  if (!ctx.force && prev === markOf(f.id, rawSha, 'd0')) {
     buf = readFileSync(abs);
-    level = prev.split(' ').pop();
-    weights = await weightsOf(buf, f);
-  } else {
+    level = 'd0';
+    weights = await weightsOf(buf, f, opts());
+  }
+  if (!buf || !masterFits(weights)) {
     const frameAbs = view ? join(ctx.raw, ctx.frames.get(frameOf(f.zhk))) : null;
-    for (const r of MASTER_LADDER) {
+    for (const r of MASTER_LADDER[view ? 'view' : 'photo']) {
       const img = frameAbs ? await composite(raw, frameAbs, r) : denoise(sharp(rawBuf).removeAlpha().toColourspace('srgb'), r);
-      buf = await exportMaster(img, markOf(f.id, rawSha, r));
+      buf = await exportMaster(img, markOf(f.id, rawSha, r), longOf(r));
       level = r;
-      weights = await weightsOf(buf, f);
+      weights = await weightsOf(buf, f, opts());
       if (masterFits(weights)) break;
     }
   }
@@ -216,10 +237,10 @@ async function importFrame(f, ctx) {
   for (const s of suffixesOver(weights)) {
     for (const r of CROP_LADDER) {
       recipes[s] = r;
-      if (fits(await weightsOf(buf, f, recipes, s))) break;
+      if (fits(await weightsOf(buf, f, opts({ recipes, only: s })))) break;
     }
   }
-  if (Object.keys(recipes).length) weights = await weightsOf(buf, f, recipes);
+  if (Object.keys(recipes).length) weights = await weightsOf(buf, f, opts({ recipes }));
   if (!fits(weights)) ctx.warnings.push(`[budget] ${f.id}: сверх предела и на ${level} ${JSON.stringify(recipes)}`);
   if (!existsSync(abs) || !readFileSync(abs).equals(buf)) atomic(abs, buf);
   const img = sharp(buf);
@@ -232,7 +253,7 @@ async function importFrame(f, ctx) {
 async function runImport(ids, force) {
   const fact = readJson(FACT);
   const frames = fact.frames.filter((f) => f.kind === 'frame' && f.status === 'approved').map((f) => [f.id, f.file]);
-  const ctx = { raw: rawRoot(), slugs: zhkSlugs(), force, frames: new Map(frames), warnings: [], log: [] };
+  const ctx = { raw: rawRoot(), slugs: zhkSlugs(), force, frames: new Map(frames), covers: coverIds(), warnings: [], log: [] };
   const all = fact.frames.filter((f) => f.status === 'approved' && !SKIP_KINDS.has(f.kind)).sort(byId);
   const unknown = ids.filter((id) => !all.some((f) => f.id === id));
   if (unknown.length) throw new Error(`[import] не приняты или неизвестны: ${unknown.join(', ')}`);
@@ -271,14 +292,20 @@ function masterBytes(site, id, cache) {
   return buf;
 }
 
-/** Кадр в виде записи факта — из манифеста сайта (кропы — по ключам `{id}~…`) */
-const frameFrom = (site, id) => ({
+/** Кадр в виде записи факта — из манифеста сайта (кропы — по ключам `{id}~…`) + паспорт (объёмы, cropFocus) */
+const frameFrom = (site, id, passport = {}) => ({
   ...site[id],
   id,
+  volumes: passport.volumes,
+  cropFocus: passport.cropFocus,
   crops: Object.keys(site)
     .filter((k) => k.startsWith(`${id}~`))
     .map(suffixOf),
 });
+/** Паспорта кадров `media/manifest.json`: объёмы и фокусы кропов по id */
+const passportsOf = (fact) => new Map(fact.frames.map((f) => [f.id, { volumes: f.volumes, cropFocus: f.cropFocus }]));
+/** Бокс кропа по записям манифеста сайта (сдвиг — из имени файла) */
+const recordBox = (site, id) => (s) => boxOfRecord(site[id], s, site[`${id}~${s}`]);
 
 export async function runCrops() {
   if (!existsSync(OUT)) return 0;
@@ -289,8 +316,9 @@ export async function runCrops() {
   );
   await pool(todo, 4, async ([key, r]) => {
     const m = site[masterId(key)];
-    const b = cropBox(m.w, m.h, suffixOf(key), m.focus);
-    if (b.w !== r.w || b.h !== r.h) throw new Error(`[crops] ${key}: бокс ${b.w}×${b.h} ≠ записи ${r.w}×${r.h} — переимпорт`);
+    const b = boxOfRecord(m, suffixOf(key), r);
+    if (b.w !== r.w || b.h !== r.h || b.x + b.w > m.w || b.y + b.h > m.h)
+      throw new Error(`[crops] ${key}: бокс ${b.x},${b.y} ${b.w}×${b.h} ≠ записи ${r.w}×${r.h} в мастере ${m.w}×${m.h} — переимпорт`);
     atomic(join(SITE, r.src), await cutCrop(masterBytes(site, masterId(key), cache), b, `okoem-crop ${key}`, recipeOf(r.src)));
   });
   if (todo.length) console.log(`[crops] кропов ${todo.length} → .cache/media-crops/`);
@@ -302,7 +330,16 @@ async function runCheck() {
   const fact = readJson(FACT);
   // V1 «rejected» после ретрая с решённым фолбэком (90 §90.11 п. 7) — не ошибка tier A
   const rejectedVideo = new Set(fact.video?.status === 'rejected' && fact.video.fallback ? [fact.video.id] : []);
-  const errors = checkManifest({ site, shots: readJson(SHOTLIST), spent: fact._meta.spent, ceiling: fact._meta.ceiling, rejectedVideo });
+  const passports = passportsOf(fact);
+  const volumes = Object.fromEntries([...passports].map(([id, p]) => [id, p.volumes]));
+  const errors = checkManifest({
+    site,
+    shots: readJson(SHOTLIST),
+    spent: fact._meta.spent,
+    ceiling: fact._meta.ceiling,
+    rejectedVideo,
+    volumes,
+  });
   if ((await serialize(site)) !== readFileSync(OUT, 'utf8')) errors.push('[order] media-manifest.json не в каноническом виде — --import');
   const cache = new Map();
   for (const id of Object.keys(site).filter((k) => !k.includes('~'))) {
@@ -311,7 +348,7 @@ async function runCheck() {
     } catch (e) {
       errors.push(e.message);
     }
-    for (const [k, want] of recordsOf(frameFrom(site, id), site[id], recipesFrom(site, id)))
+    for (const [k, want] of recordsOf(frameFrom(site, id, passports.get(id)), site[id], recipesFrom(site, id)))
       if (JSON.stringify(sortManifest({ k: want })) !== JSON.stringify(sortManifest({ k: site[k] })))
         errors.push(`[crop] ${k}: запись ≠ боксу и мастеру`);
   }
@@ -323,12 +360,24 @@ async function runCheck() {
 async function runBudget(jsonOut) {
   const site = readJson(OUT);
   const cache = new Map();
+  const covers = coverIds();
   const ids = Object.keys(site).filter((k) => !k.includes('~'));
-  const rows = (await pool(ids, 3, (id) => weightsOf(masterBytes(site, id, cache), frameFrom(site, id), recipesFrom(site, id)))).flat();
-  const over = rows.filter((r) => r.kb > r.limit);
+  const weigh = (id) =>
+    weightsOf(masterBytes(site, id, cache), frameFrom(site, id), {
+      boxOf: recordBox(site, id),
+      cover: covers.has(id),
+      recipes: recipesFrom(site, id),
+    });
+  const rows = (await pool(ids, 3, weigh)).flat().map(({ whole, ...r }) => r);
+  const [gate, lab] = [rows.filter((r) => !r.lab), rows.filter((r) => r.lab)];
+  const over = gate.filter((r) => r.kb > r.limit);
+  const labOver = lab.filter((r) => r.kb > r.limit);
   for (const r of over) console.error(`  ✗ ${r.key} ${r.place} ${r.width}w q${r.q}: ${r.kb} КБ > ${r.limit}`);
-  console.log(`[budget] замеров ${rows.length}, сверх предела ${over.length}; ближе всего к пределу:`);
-  for (const r of [...rows].sort((a, b) => b.kb / b.limit - a.kb / a.limit).slice(0, 6))
+  for (const r of labOver) console.warn(`  ⚠ ${r.key} ${r.place} ${r.width}w q${r.q}: ${r.kb} КБ > ${r.limit} (ширина LH 412 @1,75)`);
+  console.log(
+    `[budget] замеров ${gate.length} (с IPTC +${IPTC_AVIF_BYTES} Б), сверх предела ${over.length}; lab-замеров ${lab.length}, тяжелее предела ${labOver.length}; ближе всего:`,
+  );
+  for (const r of [...gate].sort((a, b) => b.kb / b.limit - a.kb / a.limit).slice(0, 6))
     console.log(`  · ${r.key} ${r.place} ${r.width}w: ${r.kb} / ${r.limit} КБ`);
   if (jsonOut) writeFileSync(jsonOut, `${JSON.stringify(rows, null, 2)}\n`);
   return over.length ? 1 : 0;
