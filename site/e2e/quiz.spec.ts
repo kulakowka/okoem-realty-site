@@ -36,7 +36,7 @@ const stepNo = async (q: Locator) => (await q.innerText()).match(/Шаг \d+ и�
  * «младше 7», 80 §80.10.2): в каждой — вариант по подписи (`prefer`: подстрока вопроса → подпись), иначе первый.
  * Одна группа — автопереход 250 мс (3.2.2), несколько — «Далее». Результат приходит асинхронно (подбор по JSON).
  */
-async function walk(page: Page, q: Locator, prefer: Record<string, RegExp> = {}) {
+async function walk(page: Page, q: Locator, prefer: Record<string, RegExp> = {}, how: 'pointer' | 'keyboard' = 'pointer') {
   let prev = '';
   for (let i = 0; i < 12; i++) {
     await expect.poll(async () => (await result(q).isVisible()) || (await stepNo(q)) !== prev, { timeout: 12_000 }).toBe(true);
@@ -61,14 +61,20 @@ async function walk(page: Page, q: Locator, prefer: Record<string, RegExp> = {})
     for (const g of groups) {
       const want = Object.entries(prefer).find(([k]) => g.q.includes(k))?.[1];
       const o = (want && g.opts.find((x) => want.test(x.text))) || g.opts[0];
-      await q
-        .locator('label')
-        .filter({ has: page.locator(`input[name="${o.name}"][value="${o.value}"]`) })
-        .click();
+      const input = q.locator(`input[name="${o.name}"][value="${o.value}"]`);
+      if (how === 'keyboard') {
+        await input.focus();
+        await page.keyboard.press('Space');
+      } else await q.locator('label').filter({ has: input }).click();
     }
     await page.waitForTimeout(350);
     const next = q.getByRole('button', { name: /^(Далее|Показать|Подобрать)/ }).first();
-    if ((await stepNo(q)) === prev && (await next.isVisible()) && (await next.isEnabled())) await next.click();
+    // с клавиатуры автоперехода нет — «Далее» Enter (convert: автопереход только от указателя, 3.2.2)
+    if ((await stepNo(q)) === prev && (await next.isVisible()) && (await next.isEnabled()))
+      if (how === 'keyboard') {
+        await next.focus();
+        await page.keyboard.press('Enter');
+      } else await next.click();
   }
   await expect(result(q)).toBeVisible({ timeout: 10_000 });
 }
@@ -87,6 +93,13 @@ test('до результата: ≥ 3 карточек с Dz, «Шаг N из M
   const st = await readLocal<{ v: number; done: boolean; answers: Record<string, unknown> }>(page, 'quiz.v1');
   expect(st).toMatchObject({ v: 1, done: true });
   expect(JSON.stringify(st), 'under7 только в памяти (D52)').not.toContain('under7');
+});
+
+test('с клавиатуры (80 §80.17 п. 6): Space на варианте, Enter на «Далее» — до подборки', async ({ page }) => {
+  const q = await openQuiz(page);
+  await walk(page, q, WIDE, 'keyboard');
+  await expect(q.getByText(/Подобрали \d+ квартир/)).toBeVisible();
+  expect(await q.locator(LOT_LINK).count()).toBeGreaterThanOrEqual(3);
 });
 
 test('VIP (пентхаус): приватный показ и блок «Высокий луг»', async ({ page }) => {

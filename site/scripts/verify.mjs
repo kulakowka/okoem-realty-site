@@ -520,17 +520,19 @@ if (!stop(1) && !stop(2) && !stop(3)) {
   const missingDist = () => (distOk ? null : { errors: [`[dist] нет ${relative(SITE, dist)}/index.html`] });
   await gate(4, 'html-validate', async () => {
     if (!distOk) return missingDist();
-    // сборка зоны лежит вне site/ (.builds/<zone>) — конфиг явно, иначе html-validate берёт умолчания
+    // сборка зоны лежит вне site/ (.builds/<zone>) — конфиг явно, иначе html-validate берёт умолчания; отчёт — в файл,
+    // не в stdout (на 840 страницах JSON обрезался бы — просьба media)
+    const f = join(REPORT, 'html-validate.json');
+    rmSync(f, { force: true });
     const r = await sh('html-validate', 'npx', [
       'html-validate',
       '--config',
       '.htmlvalidate.json',
       '-f',
-      'json',
+      `json=${f}`,
       `${relative(SITE, dist)}/**/*.html`,
     ]);
-    const json = r.out.slice(r.out.indexOf('['), r.out.lastIndexOf(']') + 1);
-    const res = json ? JSON.parse(json) : [];
+    const res = readJson(f) ?? [];
     const errors = res.flatMap((f) =>
       f.messages.map((m) => `[html-validate] ${relative(dist, resolve(SITE, f.filePath))}:${m.line}:${m.column} ${m.ruleId}: ${m.message}`),
     );

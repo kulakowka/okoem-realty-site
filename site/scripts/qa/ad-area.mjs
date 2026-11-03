@@ -148,7 +148,15 @@ if (import.meta.main) {
             const page = await ctx.newPage();
             await page.goto(base + it.url + st, { waitUntil: 'load' });
             if (fs) await page.addStyleTag({ content: `:root{--ad-warn-fs-${g}:${fs / 16}rem !important}` });
-            await page.waitForTimeout(st ? 600 : 200); // калькулятор читает hash (остров по intent — SSR-состояние)
+            // калькулятор читает hash в connectedCallback, а остров грузится по намерению: фокус на поле будит его
+            // (просьба buy) — иначе состояния `#prog=…` меряли бы тот же SSR
+            if (st)
+              await page
+                .locator('mortgage-calc input, installment-calc input')
+                .first()
+                .focus({ timeout: 2_000 })
+                .catch(() => {});
+            await page.waitForTimeout(st ? 800 : 200);
             for (const s of await page.evaluate(probeAd)) {
               const e = judgeAd(s, w).map((x) => `${x} · ${w} ${it.key}${st}${fs ? ` · ${fs}px` : ''}`);
               if (fs) fits[g][fs] = (fits[g][fs] ?? true) && !e.some((x) => x.includes('площади секции'));
