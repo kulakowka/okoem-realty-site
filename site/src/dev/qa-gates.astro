@@ -1,0 +1,182 @@
+---
+// Витрина зоны qa-gates (только `astro dev`, /dev/qa-gates/): гейты SEO и фидов по сборке зоны — сводка, сниппеты
+// страниц (title, description, H1, длины) и нарушения по кодам. Сборка — OUT_DIR, иначе .builds/qa-gates (zone.sh build).
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import SectionHeader from '~/components/ui/SectionHeader.astro';
+import { DESC, TITLE_MAX, graphemes, loadContext, loadSite, run as seoAssert } from '../../scripts/seo-assert.mjs';
+import { run as linkGraph } from '../../scripts/link-graph.mjs';
+import { run as uniqueness } from '../../scripts/uniqueness.mjs';
+import { feedExpect, run as feedsAssert } from '../../scripts/feeds-assert.mjs';
+import { checkLock, parseLock, LOCK } from '../../scripts/seo-lock.mjs';
+import { plural } from '~/lib/plural';
+
+const root = process.env.OKOEM_ROOT ?? join(process.cwd(), '..');
+const dist = process.env.OUT_DIR ?? join(root, '.builds', 'qa-gates');
+const ready = existsSync(join(dist, 'index.html'));
+const t0 = Date.now();
+const ctx = ready ? await loadContext({ dist, mode: 'open', zone: 'qa-gates' }) : null;
+const gates = ctx
+  ? [
+      { id: 'seo-assert', what: 'мета, canonical, режимы, robots, sitemap, JSON-LD, «одна правда»', ...seoAssert(ctx) },
+      { id: 'link-graph', what: 'ссылки, сироты, глубина, обязательные ссылки', ...linkGraph(ctx) },
+      { id: 'uniqueness', what: 'шинглы, объём текста, kw-stuff, тексты посадочных', ...uniqueness(ctx) },
+      {
+        id: 'feeds-assert',
+        what: 'YRL realty и YML «Квартиры в ЖК»',
+        ...feedsAssert(ctx, { exp: ctx.data ? feedExpect(ctx.data, ctx.landings) : null }),
+      },
+      {
+        id: 'seo-lock',
+        what: 'published-urls.lock на прибитой эпохе',
+        ...(existsSync(LOCK)
+          ? checkLock(parseLock(readFileSync(LOCK, 'utf8')), {
+              pubs: new Set(ctx.pubs?.keys() ?? []),
+              lifecycle: ctx.lifecycle,
+              epoch: ctx.epoch,
+            })
+          : { errors: [], warnings: ['[url-lock] seo/published-urls.lock: эпоха не прибита — lock пишет интегратор в фазе 2'] }),
+      },
+    ]
+  : [];
+const ms = Date.now() - t0;
+const site = ready ? loadSite(dist) : null;
+const pages = site?.pages ?? [];
+/** Коды правил с числом нарушений: «h1 · 2» */
+const byRule = (list: string[]) => {
+  const m = new Map<string, number>();
+  for (const e of list) {
+    const k = e.slice(1, e.indexOf(']'));
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return [...m].sort((a, b) => b[1] - a[1]);
+};
+const state = (g: { errors: string[]; warnings: string[] }) =>
+  g.errors.length
+    ? { cls: 'status status--err', text: 'красный' }
+    : g.warnings.length
+      ? { cls: 'status status--warn', text: 'ждёт зоны' }
+      : { cls: 'status status--ok', text: 'зелёный' };
+const LIMIT = 120;
+const rules = (list: string[]) =>
+  byRule(list)
+    .map(([k, n]) => `${k} ${n}`)
+    .join(' · ');
+---
+
+<Base page="ui" barProfile="default">
+  <Head
+    slot="head"
+    title="Витрина qa-gates | Окоём"
+    description="Витрина зоны qa-gates: гейты SEO и фидов по сборке зоны — сводка, сниппеты страниц с длинами title и description, нарушения по кодам правил."
+  />
+  <Fragment slot="hero">
+    <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: 'Витрины', href: '/dev/qa-gates/' }, { label: 'qa-gates' }]} />
+    <section class="site-hero container">
+      <h1>
+        <span class="main">Гейты SEO и фидов</span>{' '}
+        <span class="rest">по сборке зоны: seo-assert, link-graph, uniqueness, feeds-assert, seo-lock</span>
+      </h1>
+      <p class="lede">
+        {ready
+          ? `${plural(pages.length, ['страница', 'страницы', 'страниц'])} · ${site?.files.length ?? 0} файлов · режим open · прогон ${(ms / 1000).toFixed(1)} с`
+          : 'Сборки нет: bash site/scripts/qa/zone.sh build qa-gates'}
+      </p>
+    </section>
+  </Fragment>
+
+  <section class="section container">
+    <SectionHeader title="Гейты" lede="Ошибка — красный verify; предупреждение — шаблон или файл чужой зоны ещё не сдан (D112)." />
+    <p>
+      Сборка: <code>{dist.replace(root, '…')}</code>
+    </p>
+    <ul class="site-list" role="list">
+      {gates.map((g) => (
+        <li>
+          <h3>
+            <code>{g.id}</code>
+          </h3>
+          <p>{g.what}</p>
+          <p class={state(g).cls}>
+            {state(g).text}: ошибок {g.errors.length} · предупреждений {g.warnings.length}
+          </p>
+          {g.errors.length > 0 && <p>✗ {rules(g.errors)}</p>}
+          {g.warnings.length > 0 && <p>△ {rules(g.warnings)}</p>}
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="section container">
+    <SectionHeader title="Сниппеты страниц" lede={`Title ≤ ${TITLE_MAX} графем, description ${DESC.min}–${DESC.max}; шкала — длина.`} />
+    <ul class="site-list" role="list">
+      {pages.map((p) => (
+        <li>
+          <article>
+            <h3>{p.title || '— без title —'}</h3>
+            <p>
+              <code>{p.path}</code> · {p.t ?? 'вне ROUTES'} · {p.ix ?? '—'}
+            </p>
+            <p>{p.description ?? '— без description —'}</p>
+            <p>
+              <label>
+                title {graphemes(p.title)}
+                <meter min="0" max="80" low="30" high={TITLE_MAX} optimum="45" value={graphemes(p.title)} />
+              </label>
+              {p.description !== undefined && (
+                <label>
+                  {' '}
+                  · description {graphemes(p.description)}
+                  <meter min="0" max="200" low={DESC.min} high={DESC.max} optimum="140" value={graphemes(p.description)} />
+                </label>
+              )}
+            </p>
+            <p>H1: «{p.h1}»</p>
+          </article>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="section container">
+    <SectionHeader title="Нарушения" lede="Ошибки — списком; предупреждения (ждут сдачи зон) — свёрнуты и сгруппированы по правилу." />
+    {gates.map((g) => (
+      <article>
+        <h3>
+          <code>{g.id}</code>
+        </h3>
+        {g.errors.length ? (
+          <ul role="list">
+            {g.errors.slice(0, LIMIT).map((e) => (
+              <li>
+                <code>✗ {e}</code>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>Ошибок нет.</p>
+        )}
+        {byRule(g.warnings).map(([rule, n]) => (
+          <details class="fold">
+            <summary>
+              △ [{rule}] — {plural(n, ['предупреждение', 'предупреждения', 'предупреждений'])}
+            </summary>
+            <ul role="list">
+              {g.warnings
+                .filter((w) => w.startsWith(`[${rule}]`))
+                .slice(0, LIMIT)
+                .map((w) => (
+                  <li>
+                    <code>{w}</code>
+                  </li>
+                ))}
+            </ul>
+          </details>
+        ))}
+      </article>
+    ))}
+  </section>
+</Base>
