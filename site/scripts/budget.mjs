@@ -172,12 +172,15 @@ export function checkPage({ url, html, t, css, fonts, fontBudget }) {
   else if (!l1) errors.push('[boot-inline] нет инлайн-L1 в конце <body>');
   else if (br(Buffer.from(l1.text)) > JS_LAYERS.l1 * KB) errors.push(`[frame] L1 ${br(Buffer.from(l1.text))} Б > ${JS_LAYERS.l1 * KB}`);
 
-  // [svg-inline]: иконка с одним <use>, спрайт ≤ 5 символов-иконок, корни plan-* по шаблону (D77)
+  // [svg-inline]: иконка с одним <use>, спрайт ≤ 5 символов-иконок (brand-* — не иконки), корни plan-* по шаблону (D77),
+  // шкала HorizonMeter scale svg.hm__bar (D114)
   let planRoots = 0;
   for (const svg of findAll(root, (n) => n.tag === 'svg' && !n.inTemplate && !closest(n.parent, (p) => p.tag === 'svg'))) {
     const kids = svg.children.filter((c) => c.tag !== 'title');
     const symbols = kids.filter((c) => c.tag === 'symbol');
-    if (/(^|\s)plan(-|\s|$)/.test(svg.attrs.class ?? '')) planRoots++;
+    const cls = (svg.attrs.class ?? '').split(/\s+/);
+    if (cls.includes('hm__bar')) continue;
+    if (cls.some((c) => c === 'plan' || c.startsWith('plan-'))) planRoots++;
     else if (kids.length === 1 && kids[0].tag === 'use') continue;
     else if (symbols.length && symbols.length === kids.length) {
       const icons = symbols.filter((s) => !(s.attrs.id ?? '').startsWith('brand-'));

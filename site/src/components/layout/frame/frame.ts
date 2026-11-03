@@ -5,13 +5,14 @@ import { initMobilebar } from './mobilebar';
 import { initActions } from './actions';
 import { initGoals } from './goal';
 import { initTrackFocus } from './track-focus';
-// TODO(convert): import '../../forms/frame' — captureAttr, префилл, tel: и [data-msg], перехват submit (80 §80.2.3)
+import { initForms } from '../../forms/frame'; // convert: captureAttr, префилл, tel: и [data-msg], submit (80 §80.2.3)
 
 initHeader();
 initMobilebar();
 initActions();
 initGoals();
 initTrackFocus();
+initForms();
 if (document.querySelector('[data-reveal]') && matchMedia('(prefers-reduced-motion: no-preference)').matches)
   void import('../../ui/motion');
 // Постоянные слои: состояние до motion-ready — без перехода (40 §40.4 п. 4)

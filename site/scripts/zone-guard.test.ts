@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { checkDiff, fromRepo, loadZones, ownersOf, parseRaw, selfTest, ZONE_NAMES } from './zone-guard.mjs';
+import { checkDiff, fromRepo, loadGenerated, loadZones, ownersOf, parseRaw, selfTest, ZONE_NAMES } from './zone-guard.mjs';
 import { loadTemplates, selectTemplates } from './qa/templates.mjs';
 
 const zones = loadZones();
@@ -44,7 +44,8 @@ describe('ownersOf', () => {
     ['scripts/qa/iptc-check.mjs', 'qa-gates'],
     ['e2e/catalog.spec.ts', 'qa'],
     ['e2e/legal/consent.spec.ts', 'qa-gates'],
-    ['seo/landings.json', 'core'],
+    ['seo/landings.json', 'data'], // D108: владелец — генератор
+    ['seo/lifecycle.json', 'core'],
     ['seo/fixtures/yml-sample.xml', 'qa-gates'],
     ['src/dev/lot.astro', 'lot'],
     ['src/dev/spike-t01.astro', 'core'],
@@ -91,6 +92,24 @@ describe('checkDiff', () => {
     ]);
   });
   it('неизвестная зона — исключение', () => expect(() => checkDiff('nope', [], zones)).toThrow(/нет зоны/));
+  it('генерируемые выходы (D108): чужие можно менять, удалять — нет; прочие чужие — ошибка', () => {
+    const gen = loadGenerated();
+    const plans = parseRaw(
+      [
+        ':100644 100644 1111111 2222222 M\tsite/src/data/plans/derived.json',
+        ':100644 100644 1111111 2222222 M\tsite/src/data/catalog/tz.json',
+        ':100644 100644 1111111 2222222 M\tsite/seo/landings.json',
+        ':100644 000000 1111111 0000000 D\tsite/src/data/catalog/oy.json',
+        ':100644 100644 1111111 2222222 M\tsite/src/data/catalog.config.ts',
+      ].join('\n'),
+    );
+    const r = checkDiff('plans', plans, zones, gen);
+    expect(r.generated).toEqual(['site/src/data/catalog/tz.json', 'site/seo/landings.json']);
+    expect(r.errors).toEqual([
+      '[own] site/src/data/catalog/oy.json: владелец — data (статус D)',
+      '[own] site/src/data/catalog.config.ts: владелец — data (статус M)',
+    ]);
+  });
 });
 
 describe('selfTest', () => {

@@ -6,7 +6,7 @@
 //   [no-hex]     HEX, rgb(), hsl() в CSS и .astro вне файлов токенов;
 //   [media]      медиазапросы только 24.375 · 37.5 · 64 · 80 · 100em, (max-height: 30em), hover/pointer, reduced motion,
 //                forced-colors, print; остальное — container queries;
-//   [important]  !important — только в @media (prefers-reduced-motion: reduce);
+//   [important]  !important — только в @media (prefers-reduced-motion: reduce), @media print и сбросах [hidden], .vh (D115);
 //   [css-rule]   внешний @import, backdrop-filter, #id в селекторе;
 //   [css-import] CSS импортируют только pages/ и layouts/ (каркас и critical/); ?url — только site.css, catalog.css, buy.css;
 //   [css-owner]  класс в CSS зоны — с её префиксом (zones.json css, самый длинный префикс);
@@ -22,6 +22,8 @@ const TOKEN_FILES = new Set(['src/styles/tokens.css']);
 const BREAKPOINTS = new Set(['24.375', '37.5', '64', '80', '100']);
 /** Классы канона §7.3 Е без префикса зоны: <html>, состояния, разбиение H1 (D97) */
 const FREE_CLASS = /^(?:js|q|consent-set|cta-in-view|hero-passed|motion-ready|started-\d{8}|ended-\d{8}|is-[a-z0-9-]+|main|rest)$/;
+/** Под-темы ЖК (30 §30.3.1) — токены core, хотя префикс zhk у complex (D115) */
+const CORE_THEME = /^zhk--(?:sg|sl|tz|oy|vl)$/;
 const CORE_FRAME = /(?:^|\/)styles\/(?:reset|tokens|fonts|base|layout|utilities)\.css$/;
 const URL_CSS = /(?:^|\/)(?:styles\/site|catalog\/catalog|buy\/buy)\.css\?url$/;
 
@@ -90,10 +92,13 @@ export function lintCss(css, { tokens = false } = {}) {
   return { errors, classes };
 }
 
+/** !important разрешён (60 §60.7 п. 7, D115): reduced motion, печать, сбросы [hidden] и .vh */
+const importantOk = (stack) =>
+  stack.some((p) => /prefers-reduced-motion\s*:\s*reduce|^@media\s+print\b/.test(p)) || /^(?:\[hidden\]\S*|\.vh)$/.test(stack.at(-1) ?? '');
+
 function checkDecl(text, line, stack, errors, tokens) {
   if (!text.trim() || /^\s*@import\s/.test(text)) return;
-  if (/!important/.test(text) && !stack.some((p) => /prefers-reduced-motion\s*:\s*reduce/.test(p)))
-    errors.push(`[important] ${line}: ${text.trim().slice(0, 80)}`);
+  if (/!important/.test(text) && !importantOk(stack)) errors.push(`[important] ${line}: ${text.trim().slice(0, 80)}`);
   if (/(^|[\s;{])backdrop-filter\s*:/.test(text)) errors.push(`[css-rule] ${line}: backdrop-filter`);
   if (!tokens && hexIn(text)) errors.push(`[no-hex] ${line}: ${text.trim().slice(0, 80)}`);
 }
@@ -182,7 +187,7 @@ export function lintAll() {
       if (!owner || file.startsWith('src/dev/')) continue;
       const seen = new Set();
       for (const c of classes) {
-        if (FREE_CLASS.test(c.name) || seen.has(c.name)) continue;
+        if (FREE_CLASS.test(c.name) || seen.has(c.name) || (owner === 'core' && CORE_THEME.test(c.name))) continue;
         seen.add(c.name);
         const o = classOwner(c.name, zones);
         if (!o) add(file, [`[css-owner] ${c.line}: .${c.name} — без префикса зоны ${owner}`]);

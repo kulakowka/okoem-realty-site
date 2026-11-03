@@ -1,5 +1,10 @@
 {
   "$comment": "Владение файлами (SPEC §7.2, D78, 60 §60.18). Глобы picomatch от site/, «../» — от корня realty-site/, «!» — исключение внутри зоны. Каждой зоне также принадлежат ../docs/zones/<zone>.md и src/dev/<zone>.astro; тест x.test.* — владельцу x.*. css — префиксы классов ([css-owner], самый длинный префикс), templates — эталоны сдачи (t или t:variant из src/data/templates.json).",
+  "$generated": {
+    "$comment": "D108: генерируемые выходы цепочки plans → data → seo. Менять может любая зона, если prebuild воспроизводит их побайтно: plans/derive.mjs --check, catalog/check.mjs, catalog/landings.mjs --check (шаг build в verify --zone). Владелец файла — зона-генератор (own).",
+    "globs": ["src/data/plans/derived.json", "src/data/catalog/**", "seo/landings.json"],
+    "by": ["node scripts/plans/derive.mjs", "node scripts/catalog/generate.mjs", "node scripts/catalog/landings.mjs"]
+  },
   "core": {
     "port": 4401,
     "own": [
@@ -29,10 +34,10 @@
       "src/lib/schema/**",
       "src/pages/{robots.txt,llms.txt,sitemap.xml}.ts",
       "src/pages/404.astro",
-      "src/pages/karta-sayta/**",
+      "src/pages/karta-sayta{.astro,/**}",
       "src/assets/fonts/**",
       "src/dev/spike-*.astro",
-      "seo/*.{lock,json}",
+      "seo/{*.lock,lifecycle.json}",
       "scripts/seo/**",
       "scripts/{build-fonts.sh,postbuild.mjs,firebase-config.mjs,deploy-demo.sh}",
       "scripts/{build-tokens,no-preload-helper,ph-stub}.mjs",
@@ -70,7 +75,30 @@
       "grid",
       "section",
       "reveal",
-      "hz"
+      "hz",
+      "mobile-bar",
+      "logo",
+      "sprite",
+      "num",
+      "nowrap",
+      "hy",
+      "eyebrow",
+      "chips",
+      "surface",
+      "has-subnav",
+      "lede",
+      "field",
+      "check",
+      "choice",
+      "seg",
+      "slider",
+      "fold",
+      "status",
+      "shead",
+      "data-table",
+      "pager",
+      "empty",
+      "skel"
     ],
     "templates": ["T27:karta-sayta", "T29e"]
   },
@@ -87,7 +115,8 @@
       "scripts/catalog/**",
       "scripts/docs/**",
       "src/pages/feeds/**",
-      "public/files/**"
+      "public/files/**",
+      "seo/landings.json"
     ],
     "css": [],
     "templates": []
@@ -112,8 +141,11 @@
       "src/lib/catalog/{filter,facets,url-state,view}.ts",
       "src/scripts/catalog/**",
       "src/pages/{kvartiry,taunhausy}/**",
+      "src/pages/{kvartiry,taunhausy}.astro",
       "src/pages/zhk/\\[zhk\\]/{kvartiry,taunhausy}/**",
+      "src/pages/zhk/\\[zhk\\]/{kvartiry,taunhausy}.astro",
       "src/pages/{izbrannoe,sravnenie,kommercheskaya-nedvizhimost,parking-i-kladovye}/**",
+      "src/pages/{izbrannoe,sravnenie,kommercheskaya-nedvizhimost,parking-i-kladovye}.astro",
       "src/styles/catalog/**"
     ],
     "css": ["lot-card", "cat", "flt", "cmp", "fav", "comm", "park"],
@@ -124,11 +156,12 @@
     "own": [
       "src/components/{lot,chess}/**",
       "src/pages/zhk/\\[zhk\\]/{planirovki,kvartira,taunhaus,shahmatka}/**",
-      "src/pages/zhk/\\[zhk\\]/genplan.astro",
+      "src/pages/zhk/\\[zhk\\]/{planirovki,shahmatka}.astro",
+      "src/pages/zhk/\\[zhk\\]/genplan{.astro,/**}",
       "src/styles/lot/**"
     ],
     "css": ["lot", "plan-card", "viewer", "chess", "cell"],
-    "templates": ["T06", "T07", "T08", "T08t", "T09k", "T10"]
+    "templates": ["T06", "T07", "T08", "T08t", "T09", "T09k", "T10"]
   },
   "complex": {
     "port": 4405,
@@ -136,9 +169,10 @@
       "src/components/zhk/**",
       "src/pages/index.astro",
       "src/pages/zhk/index.astro",
-      "src/pages/zhk/\\[zhk\\]/{index,lokaciya,galereya,dokumenty}.astro",
+      "src/pages/zhk/\\[zhk\\]/{index.astro,{lokaciya,galereya,dokumenty}{.astro,/**}}",
       "src/pages/zhk/\\[zhk\\]/hod-stroitelstva/**",
       "src/pages/{hod-stroitelstva,dokumenty}/**",
+      "src/pages/{hod-stroitelstva,dokumenty}.astro",
       "src/styles/zhk/**"
     ],
     "css": ["zhk", "hero", "pass", "build", "docs", "gal"],
@@ -151,6 +185,7 @@
       "src/lib/{mortgage,psk,installment}.ts",
       "src/components/buy/**",
       "src/pages/{kak-kupit,akcii}/**",
+      "src/pages/{kak-kupit,akcii}.astro",
       "src/styles/buy/**"
     ],
     "css": ["calc", "inst", "fam", "escrow", "offer", "way", "ad"],
@@ -163,6 +198,7 @@
       "src/lib/{lead,attr,metrika,match,mask,code,hours,storage}.ts",
       "src/data/goals.ts",
       "src/pages/{kontakty,zapis-na-prosmotr,partneram,spasibo}/**",
+      "src/pages/{kontakty,zapis-na-prosmotr,partneram,spasibo}.astro",
       "src/styles/forms/**"
     ],
     "css": ["form", "fld", "quiz", "write", "contact", "lead"],
@@ -174,6 +210,7 @@
       "src/content/**",
       "src/content.config.ts",
       "src/pages/{novosti,zhurnal,o-kompanii,o-proekte,vladelcam,faq,pravovaya-informaciya}/**",
+      "src/pages/{novosti,zhurnal,o-kompanii,o-proekte,vladelcam,faq,pravovaya-informaciya}.astro",
       "src/components/content/**",
       "src/styles/content/**"
     ],

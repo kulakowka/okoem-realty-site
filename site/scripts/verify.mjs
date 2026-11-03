@@ -4,14 +4,16 @@
 //                           [--runs N] [--port P] [--keep-going] [--verbose]
 // Шаги: 1 env · 2 static · 3 build · 4 dist · 5 serve · 6 browser · 7 closed · 8 ym · 9 report.
 //   · полный (финал, D98): LH mobile и desktop × 3, медиана, все эталоны templates.json; overflow всех URL 320/360/390;
-//   · --zone z: эталоны зоны (zones.json), LH mobile × 1, desktop × 1 — только T01, T03, T07, T08, T13, T22; zone-guard z;
+//   · --zone z: эталоны зоны (zones.json) считаются сданными — их провалы LH и раскладки — ошибки, pending — только у чужих
+//     (D112); LH mobile × 1, desktop × 1 — только T01, T03, T07, T08, T13, T22, провал — повтор × 3 и медиана; zone-guard z;
 //   · --quick: шаги 1–3, budget, LH T01, T04, T08 mobile × 1;
 //   · --dist: без сборки, проверяется переданная сборка (шаги 7–8 — только без --dist); --mode — её режим;
 //   · id гейтов: env check lint lint-styles lint-content unit zone-guard contract build html-validate budget seo-assert
 //     url-lock lint-ads feeds-assert link-graph uniqueness iptc ad-area links overflow-360 layout e2e transfer inp lh lh:<T>
 //     shots lh-closed seo-mode lh-ym consent;
 //   · гейт без скрипта (зона не сдана) — «skip» с причиной; известные нарушения (scripts/qa/known.json) — предупреждения;
-//   · эталон pending (зона не сдала шаблон): страница есть — LH и раскладка как диагностика (предупреждения), нет — пропуск.
+//   · эталон pending (зона не сдала шаблон): страница есть — LH и раскладка как диагностика (предупреждения), нет — пропуск;
+//   · сборка — в OUT_DIR (умолчание dist-audit), порт — PORT или порт worktree (qa/port.mjs: зона — свой, main — 4400).
 // Падение гейта останавливает прогон после своего шага (кроме --keep-going); код выхода 1 — есть красные гейты.
 import { spawn, execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,6 +22,8 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { match } from '../src/lib/routes.ts';
 import { applyKnown, loadKnown } from './qa/known.mjs';
+import { contractIssues } from './qa/contract.mjs';
+import { portOf } from './qa/port.mjs';
 import { distFile, loadTemplates, selectTemplates } from './qa/templates.mjs';
 import { loadZones } from './zone-guard.mjs';
 
@@ -83,10 +87,10 @@ if (zone && !zones[zone]) throw new Error(`verify: нет зоны «${zone}»`)
 if (!['open', 'closed'].includes(mode)) throw new Error(`verify: --mode ${mode}`);
 const runsArg = opt('--runs');
 const runs = Number(runsArg ?? (quick || zone ? 1 : 3));
-const port = Number(opt('--port') ?? (zone ? zones[zone].port : 4400));
+const port = Number(opt('--port') ?? (zone ? zones[zone].port : portOf()));
 const full = !quick && !zone && !only.length;
 const kind = quick ? 'quick' : zone ? `zone ${zone}` : only.length ? `only ${only.join(',')}` : 'full';
-const dist = resolve(SITE, distArg ?? 'dist-audit');
+const dist = resolve(SITE, distArg ?? process.env.OUT_DIR ?? 'dist-audit');
 const base = `https://localhost:${port}`;
 
 const selected = (id) => {
@@ -165,7 +169,10 @@ async function gate(step, id, fn) {
 const stepFailed = (step) => results.some((r) => r.step === step && r.status === 'fail');
 
 // ── эталоны ──
-const templates = loadTemplates();
+// --zone z: свои эталоны зоны — сданные (ошибки, D112); pending остаётся только у чужих
+const ownKeys = zone ? new Set(zones[zone].templates) : new Set();
+const own = (e) => ownKeys.has(e.key) || ownKeys.has(e.t) || ownKeys.has(`${e.t}:${e.variant}`);
+const templates = loadTemplates().map((e) => (zone && own(e) ? { ...e, pending: false } : e));
 const exists = (e, d = dist) => existsSync(distFile(d, e.url));
 function pick(specs, d = dist) {
   const chosen = specs ? selectTemplates(templates, specs) : templates;
@@ -230,15 +237,14 @@ async function build(id, out, env) {
 }
 
 // ── LH ──
-/** Прогон qa/lh.mjs по эталонам; errors/warnings по вердикту, pending — диагностика */
+/** Прогон qa/lh.mjs по эталонам; errors/warnings по вердикту, pending — диагностика (свои эталоны зоны — сданы) */
+const pendingKey = new Map(templates.map((e) => [e.key, !!e.pending]));
 async function lighthouse(id, out, entries, { forms, cats, runsN = runs }) {
   const errors = [];
   const warnings = [];
   const dir = join(REPORT, 'lh', out);
   rmSync(join(dir, 'summary.jsonl'), { force: true });
-  for (const form of forms) {
-    const set = entries.filter((e) => form === 'mobile' || !zone || DESKTOP.has(e.t));
-    if (!set.length) continue;
+  const run = async (form, keys, n) => {
     const args = [
       'scripts/qa/lh.mjs',
       base,
@@ -246,24 +252,49 @@ async function lighthouse(id, out, entries, { forms, cats, runsN = runs }) {
       '--form',
       form,
       '--runs',
-      String(runsN),
+      String(n),
       ...(cats ? ['--cats', cats] : []),
-      ...set.map((e) => e.key),
+      ...keys,
     ];
     const r = await sh(id, process.execPath, args);
     if (r.code > 1) errors.push(`[lh] qa/lh.mjs → ${r.code}: ${tail(r.out, 2).join(' ⏎ ')}`);
+  };
+  const read = () =>
+    existsSync(join(dir, 'summary.jsonl'))
+      ? readFileSync(join(dir, 'summary.jsonl'), 'utf8')
+          .trim()
+          .split('\n')
+          .filter(Boolean)
+          .map((l) => JSON.parse(l))
+      : [];
+  for (const form of forms) {
+    const set = entries.filter((e) => form === 'mobile' || !zone || DESKTOP.has(e.t));
+    if (set.length)
+      await run(
+        form,
+        set.map((e) => e.key),
+        runsN,
+      );
   }
-  const rows = existsSync(join(dir, 'summary.jsonl'))
-    ? readFileSync(join(dir, 'summary.jsonl'), 'utf8')
-        .trim()
-        .split('\n')
-        .filter(Boolean)
-        .map((l) => JSON.parse(l))
-    : [];
+  // сдача зоны × 1 (D98): провал сданного эталона — повтор × 3 и медиана (10 параллельных сборок шатают TBT)
+  if (zone && runsN === 1)
+    for (const form of forms) {
+      const bad = [
+        ...new Set(
+          read()
+            .filter((r) => r.form === form && r.errors.length && !pendingKey.get(r.key))
+            .map((r) => r.key),
+        ),
+      ];
+      if (bad.length) await run(form, bad, 3);
+    }
+  const last = new Map(read().map((r) => [`${r.form}|${r.key}`, r])); // повтор перекрывает первый прогон
+  const rows = [...last.values()];
   for (const row of rows) {
-    lhRows.push({ ...row, mode: out });
+    const pending = pendingKey.get(row.key) ?? row.pending;
+    lhRows.push({ ...row, pending, mode: out });
     for (const e of row.errors)
-      (row.pending ? warnings : errors).push(`${e} · ${row.key} ${row.form}${row.pending ? ' (pending, диагностика)' : ''}`);
+      (pending ? warnings : errors).push(`${e} · ${row.key} ${row.form}${pending ? ' (pending, диагностика)' : ''}`);
   }
   if (!rows.length && entries.length) errors.push('[lh] нет результатов (см. dist-report/logs)');
   return { errors, warnings, note: `${rows.length} прогонов${runsN > 1 ? ` × ${runsN}` : ''}` };
@@ -360,7 +391,10 @@ await gate(2, 'zone-guard', async () => {
   }
   return { errors, note };
 });
-await gate(2, 'contract', () => ({ skip: 'зона qa, фаза 1 ([contract] по src и dist, §7.3)' }));
+await gate(2, 'contract', () => {
+  const errors = contractIssues(); // минимум по src (D124): data-*, commandfor, якоря, острова; по dist и пропсам — фаза 1
+  return { errors, note: 'src: data-*, commandfor, якоря <a>, острова §7.3 Ж' };
+});
 const stop = (step) => !keepGoing && stepFailed(step);
 
 /** Скрипт гейта другой зоны: код ≠ 0 → строки «✗ …» (или хвост вывода) */

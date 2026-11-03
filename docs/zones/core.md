@@ -56,18 +56,20 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 
 ## Заглушки и TODO для других зон
 
-| Зона | Что ждёт core | Где сейчас |
-|---|---|---|
-| data | `company.ts`, `projects.yaml`, `zhkFacts()`, `getQueueLegal()`, `market.json.fetchedAt`, `viewLine()`, `LotView['view']`, `landings.json` (T05/T16), лоты, планировки, акции для `published()`; `~/.generated/catalog.json?url` для L0 | `components/layout/chrome-data.ts` (фикстура с контрактными полями), `components/ui/horizon.ts`, `lib/published.ts` — `TODO(data)` |
-| media | `src/data/media-manifest.json`, мастера и кропы, `scripts/media/placeholders.mjs` (с бисекцией σ), спрайт `src/assets/media/icons.svg` (95), фавиконы и `site.webmanifest`, 10 OG | фикстура `lib/media.fixture.json` + `scripts/ph-stub.mjs` (шум σ 6 без бисекции: AVIF плейсхолдера весит 1–17 КБ, не «весовой»), временный спрайт `components/ui/stub/icons.svg` (Lucide ISC, Simple Icons CC0, MAX — условный знак), favicon — `brand/mark.svg` через `?url`; `og:image` указывает на ещё не существующие `/og/*.jpg` |
-| convert | `LeadDialog`, `WriteSheet`, `Quiz` (`#quiz`), `forms/frame.ts`, `lib/storage.ts`, `lib/metrika.ts` | заглушки с контрактом §7.3 Г в `components/forms/{LeadDialog,WriteSheet}.astro`; `frame/actions.ts` пишет `fav.v1`/`cmp.v1` сам (try/catch); Primary бара `home` и «Подобрать квартиру» ведут на `/kvartiry/#podbor` |
-| complex | `ZhkCard variant="menu"`, hero T01/T03 (`margin-block-start: calc(-1 * var(--header-h))`), главная | карточки мега-меню — разметка каркаса того же состава; `pages/index.astro` — временная |
-| content | версии `soglasie-pd`, `soglasie-reklama`, `cookies` из `src/content/legal/*.md` | `data-pd-ver="soglasie-pd@1"`, `data-ad-ver="soglasie-reklama@1"`, `cookies@1` в Base |
-| buy | `disclosure.ts` для `<Disclaimer kind="mortgage·installment·offer">` | `Disclaimer` падает с `TODO(buy)` на этих видах |
-| complex, convert, content | `src/styles/{zhk,forms,content}/index.css` | `@import` в `site.css` допишет core при сдаче файлов |
-| qa | `zones.json`, `zone-guard`, `verify.mjs`, `templates.json`, `vitest.config.ts`, `.htmlvalidate.json` + `htmlvalidate-elements.json` (`tab-set`, `cookie-banner[version]`, `commandfor`, `closedby`), stylelint | тесты идут без `vitest.config.ts`: модули с тестами импортируют относительно (`.ts`), без `~/` |
+С 03.11.2026 (правки по ревью фундамента, D121, D125) межзонные компоненты §7.3 Г и 14 островов лежат **по путям владельцев** с контрактными пропсами (`src/types/contracts.ts`) и меткой `TODO(<зона>)`: зона заполняет свой файл, файлы core не трогает.
 
-Острова других зон (12 из 14) core пока не заглушал (§60.19 шаг 6): L1 грузит только существующие `islands/*.ts`.
+| Зона | Заглушка в `main` | Что core уже подключил |
+|---|---|---|
+| data | — (фикстура каркаса удалена) | `chrome-data.ts` — адаптер над `lib/catalog` (`company`, `zhkView`, `getQueueLegal`/`queuesOf`, `market.fetchedAt`); `horizon.ts` — `LotView['view']`, `viewLine()`/`viewLineKind()`; `disclaimer.ts` — `QueueLegal`; `published()` — T05/T05t/T16 из `seo/landings.json`, T07, T08/T08t, T09k, T20; L0 — preload `~/.generated/catalog.json?url`; prebuild 60 §60.6 шаги 1–4 (D108) |
+| plans | `components/{genplan,floor,location}/*.astro` | `<PlanSvg>` с `PlanSvgProps`; входы `catalog.css` → `plans/index.css` |
+| catalog | `catalog/LotCard.astro`, `catalog/islands/{lot-filter,fav-list}.ts`, `styles/catalog/{catalog,index}.css` | вход `catalog.css` (`@import` catalog, lot, plans) |
+| lot | `lot/PlanCard.astro`, `lot/islands/{plan-viewer,genplan-map}.ts`, `chess/islands/chess-grid.ts`, `styles/lot/index.css` | — |
+| complex | `zhk/ZhkCard.astro` (вариант `menu` — разметка мега-меню), `zhk/islands/{hero-video,gallery-view}.ts`, `styles/zhk/index.css` | `MegaMenu` рисует `<ZhkCard variant="menu">`; вход `site.css` → `zhk/index.css` |
+| buy | `buy/{Raschet.astro,disclosure.ts}`, `buy/islands/{mortgage-calc,installment-calc,family-check}.ts`, `styles/buy/{buy,index}.css` | `<Disclaimer kind="mortgage·installment·offer">` рисует `Disclosure` (`disclosureFor()` или проп `disclosure`) |
+| convert | `forms/{LeadForm.astro,frame.ts}`, `quiz/Quiz.astro`, `forms/islands/lead-form.ts`, `quiz/islands/quiz-flow.ts`, `styles/forms/index.css`; `LeadDialog`, `WriteSheet` — как были | `frame.ts` зовёт `initForms()`; вход `site.css` → `forms/index.css` |
+| content | `styles/content/index.css` | вход `site.css` → `content/index.css`; версии согласий в Base — `TODO(content)` |
+| media | — | фикстура `lib/media.fixture.json` = весь шот-лист (91 кадр + 265 кропов, D118), `ph-stub.mjs` рисует их в `.cache/media-ph/`; во временном спрайте `horizon` площе, у леса — `trees` (ревью P2-14) — **просьба media:** то же в настоящем спрайте 95 иконок, проверить на 16 px при DPR 1 |
+| qa | — | `known.json` очищен: нарушения core исправлены (`[css-owner]`, `[important]`, `#id`, HEX `theme-color`, prettier) |
 
 ## Решения и отклонения
 
@@ -82,13 +84,9 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 
 ## Открытые вопросы к ядру
 
-1. **L1 ≤ 0,8 КБ br** при 14 островах: карта `import.meta.glob` растёт ≈ 25–30 Б br на остров; сейчас 815 Б при 2 островах. Предлагаю бюджет L1 1,2 КБ или карту островов, которую postbuild пишет компактно.
-2. **L0 ≤ 0,35 КБ br** с preload `catalog.<hash>.json` (data) вырастет до ≈ 0,45: нужен порог 0,45 или preload из L1.
-3. **`[svg-inline]`** запрещает инлайн-SVG кроме иконки с `<use>`, а 40 §40.6.3 требует шкалу `HorizonMeter scale` SVG-ом (трек + `rect data-reveal="draw"`). Внести `hm__bar` в исключения гейта.
-4. **Весовые плейсхолдеры (D95):** шум σ 6 AVIF почти не кодирует (1–17 КБ вместо ≈ 42 КБ на 768w) — бисекция σ в `placeholders.mjs` должна идти по AVIF, а не JPEG.
-5. **Viewport без `viewport-fit=cover`** (60 §60.22 В12) — оставлено по ядру; бар — `padding-block-end: max(4px, env(safe-area-inset-bottom))`.
+Закрыты 03.11.2026: 1, 2 → D107 (L0 ≤ 0,55, L1 ≤ 1,2, L2 ≤ 3,4); 3 → D114 (`svg.hm__bar`); 4 → D118; 5 → D117 (`viewport-fit=cover`). Новых нет.
 
-## Просьбы data → core (03.11.2026)
+## Просьбы data → core (03.11.2026) — выполнены (D108, D125)
 
 Фаза 0 data сдана (`docs/zones/data.md`). Файлы core data не правила; ниже — что поменять, чтобы фикстуры каркаса стали адаптерами реальных данных. Импорты — относительные с `.ts` (тесты идут без `vitest.config.ts`).
 
@@ -120,3 +118,13 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 - `<Img>` в контейнере «по содержимому» (grid `justify-items: start`, как у `.site-hero`; inline-flex) до загрузки кадра имеет бокс 0 × 0 — первая версия спайка t01 дала CLS 0,28 (mobile) и 0,16–0,46 (desktop) в каждом прогоне, где AVIF приходил после первой отрисовки. `.site-hero` — не для кадров; hero T01/T03 (complex) — кадр блоком на всю ширину. FOUC-проверка спайка теперь задерживает и AVIF (+2 с).
 - H1 главной на 360: `.rest` — 3 строки («Новостройки бизнес- / и премиум-класса / в Подмосковье»: типограф держит предлоги), 20 §20.5 ждёт 2 (+26 px; диагностика D98) → complex, content.
 - D40 подтверждён: preload SS4-cyr на мобайле (вариант `ss4all`) не меняет ни LCP, ни критические байты — SS4 и без preload скачивается до конца LCP-кадра (H1 в hero); экономии «−13 КБ» в LH нет, вреда тоже. Без preload Onest — CLS 0,023 на T04 desktop (> 0,01): preload Onest обязателен.
+
+## Правки по ревью фундамента (03.11.2026, интегратор)
+
+Итог по каждой находке — `docs/reviews/foundation-fixes.md`, решения — SPEC D107–D125. Для core главное:
+
+- **Бюджеты** (D107): L0 ≤ 0,55 КБ br (448 Б с preload JSON), L1 ≤ 1,2 (1 075 Б с 14 островами), L2 ≤ 3,4 (frame 2,0) — `JS_LAYERS`, `BOOT_MAX`.
+- **Каркас:** вордмарк в футере — `fill="currentColor"` на `<symbol>`; skip-link в фокусе — chalk-0 на ink-900 (`:where(.demo-bar) a`); `DemoBar` — многоточие у текста, ссылки вне клипа; бар — пороги container query по content-box (21.5em, хвост — 24em): 3 слота с 360; кнопки — иконки 20/24/16 и `vertical-align: middle`; навигационные списки без подчёркивания (2 px по hover и фокусу); юр. полоса ≤ 100ch, `.disclaimer` ≤ `--measure`; ссылки футера < 64em — цель 44; резерв бара — в футере; тост — рамка pine-800; cookie < 24.375em — кнопки уже; `наш.дом.рф` — без пробелов в `<a>` (`ExtLink.astro`, в `.prettierignore`); `HorizonMeter scale` — засечки только со шкалой; `#menu` — стадия строкой, порядок 20 §20.2.4, Telegram с иконкой, почта на колонке иконок, подпункты 16/24, номер — цель 48; мега-меню — поток по колонкам на сетке карточек, бейдж карточки по низу; шапка — D116; крошки внутри `.container` не отступают дважды; `.chips` держат ширину.
+- **Кит** (D115): `field check choice seg slider fold status shead data-table pager empty skel` в `ui.css`, `SectionHeader.astro`, витрина `/dev/core/` — все состояния 30 §30.20 п. 3 (`:autofill` и фокус — интерактивно).
+- **SEO:** `meta()` и `graph()` — сигнатуры D120 (заглушки той же формы), нормативные тексты — фаза 1.
+- **Не сделано (фаза 1 core):** нормативные `TITLES/DESCS/H1S` 50 §50.8 и `morph.ts`; схемы 50 §50.9; `/karta-sayta/`, robots, sitemap, `llms.txt`, OG-привязка.

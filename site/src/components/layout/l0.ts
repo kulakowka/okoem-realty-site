@@ -8,7 +8,7 @@ import { QUERY_RE } from '../../lib/query.ts';
 export const P = /^\/(?:zhk\/[a-z0-9-]+\/(?:kvartiry|shahmatka)|kvartiry|taunhausy)\//;
 
 export interface L0Options {
-  /** URL /_astro/catalog.<hash>.json — TODO(data): ~/.generated/catalog.json?url; пусто — без preload */
+  /** URL /_astro/catalog.<hash>.json (Base: ~/.generated/catalog.json?url, D107); пусто — без preload */
   json?: string;
   /** Версия cookie-документа `cookies@{version}`; только при PUBLIC_YM_ID */
   consentVersion?: string;

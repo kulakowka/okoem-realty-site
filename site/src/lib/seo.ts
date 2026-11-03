@@ -1,6 +1,6 @@
 // SEO-основа (50 §50.6–50.8, D33, D79, D101): режимы индексации, bot-meta, canonical, title и description по длине,
-// привязка OG. Полный meta() всех шаблонов и graph() — фаза 1 (D79). Режим и сайт передаёт вызывающий (Head.astro):
-// модуль без astro:env, его читают тесты и скрипты.
+// привязка OG, meta(t, ctx) — контракт D120 (страницы зон зовут его с первого дня; нормативные тексты 50 §50.8 —
+// фаза 1 core, D79). Режим и сайт передаёт вызывающий (Head.astro): модуль без astro:env, его читают тесты и скрипты.
 import type { IndexingMode, Ix } from './routes.ts';
 import { tpMeta } from './typograf.ts';
 
@@ -93,3 +93,45 @@ export const OG_ALT: Record<string, string> = {
   'razdel-novosti': 'Новости и журнал «Окоёма»',
   'razdel-o-kompanii': 'О компании «Окоём»',
 };
+
+// ── meta(t, ctx) — контракт D120 ──
+
+/** H1 (50 §50.8 п. 5): полный = main + ' ' + rest; страница рисует разбиение .main / .rest */
+export interface H1Parts {
+  main: string;
+  rest?: string;
+}
+/** Мета страницы = пропсы <Head>: варианты title по порядку, обязательная и необязательные части description, H1 */
+export interface PageMeta {
+  title: string[];
+  description: string;
+  descOptional: string[];
+  h1: H1Parts;
+}
+/** Контекст шаблона: подпись из published() и проекции data (сырые Lot/Project — нет) */
+export interface MetaCtx {
+  /** Подпись страницы (Pub.label) — для шаблонов без своих данных */
+  label?: string;
+  zhk?: { name: string; developerName?: string };
+  lot?: { titleShort: string; number: number; building: { n: number } };
+  plan?: { titleShort: string };
+  offer?: { title: string; seoTitle: string };
+}
+export const h1Text = (h: H1Parts) => (h.rest ? `${h.main} ${h.rest}` : h.main);
+
+/**
+ * Мета шаблона t. TODO(core): нормативные TITLES/DESCS/H1S 50 §50.8 и morph.ts (фаза 1, D79) — до них шаблонная
+ * заглушка той же формы: проходит fitTitle/fitDesc, но не [dup] и не [intent-kw].
+ */
+export function meta(t: string, ctx: MetaCtx = {}): PageMeta {
+  const zhk = ctx.zhk ? `ЖК «${ctx.zhk.name}»` : '';
+  const what = ctx.lot
+    ? `${ctx.lot.titleShort} № ${ctx.lot.number}, корп. ${ctx.lot.building.n}`
+    : (ctx.plan?.titleShort ?? ctx.offer?.title ?? ctx.label ?? BRAND);
+  const h1: H1Parts = zhk && !ctx.lot ? { main: what, rest: `в ${zhk}` } : { main: what };
+  // последний вариант ≤ 53 графем и ≠ H1 при любом what
+  const title = [...(zhk ? [`${what} — ${zhk}`] : []), `${what} — новостройки «${BRAND}»`, `${what.slice(0, 40)} — ${BRAND}`];
+  const description = `${zhk ? `${what}, ${zhk}` : what} — «${BRAND}», новостройки бизнес- и премиум-класса в Подмосковье.`;
+  const descOptional = [...(ctx.zhk?.developerName ? [`Застройщик — ${ctx.zhk.developerName}.`] : []), `Шаблон ${t}.`];
+  return { title, description, descOptional, h1 };
+}

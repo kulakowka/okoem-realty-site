@@ -41,6 +41,12 @@ describe('lcpMatches ([lcp-element], 60 §60.16 п. 10)', () => {
     expect(lcpMatches('h1', '<p class="disclaimer">', '1,HTML,1,BODY,2,MAIN,0,SECTION,3,P')).toBe(false);
     expect(lcpMatches('[data-price]', '<span class="main">', path)).toBe(false);
   });
+  it('список селекторов (D113): узел подходит под любой — H1 или Dz текстовых шаблонов mobile', () => {
+    const list = 'h1, [data-disclaimer]';
+    expect(lcpMatches(list, '<p class="disclaimer" data-disclaimer="zhk" data-queues="tz-1">')).toBe(true);
+    expect(lcpMatches(list, '<span class="main">', '1,HTML,1,BODY,2,MAIN,0,SECTION,1,H1,0,SPAN')).toBe(true);
+    expect(lcpMatches(list, '<p class="cookie">')).toBe(false);
+  });
   it('сложный селектор не поддержан', () => expect(() => lcpMatches('main > h1', '<h1>')).toThrow());
 });
 

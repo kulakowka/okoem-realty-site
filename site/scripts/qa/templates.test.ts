@@ -77,11 +77,12 @@ describe('checkTemplates по dist', () => {
     { t: 'T15q', url: '/kvartiry/?zhk=tz', variant: 'query', lcp: 'h1', pending: true },
     { t: 'T15', url: '/kvartiry/studii/', variant: 'bad', lcp: 'h2' },
     { t: 'T02', url: '/zhk/', variant: 'main', lcp: 'h1' },
+    { t: 'T04', url: '/zhk/tihiy-zaton/kvartiry/', variant: 'tz', lcp: 'h1, [data-disclaimer]', pending: true },
   ]);
   it('нет в dist, неверный t и lcp — ошибки; pending с файлом — предупреждение', () => {
     const r = checkTemplates(list, dist);
     expect(r.errors).toEqual([
-      '[templates] T15 /kvartiry/studii/: lcp «h2» вне img[data-lcp] · h1 · [data-price]',
+      '[templates] T15 /kvartiry/studii/: lcp «h2» вне img[data-lcp] · h1 · [data-price] · [data-disclaimer]',
       '[templates] T15 /kvartiry/studii/: match(url).t = T16',
       '[templates] T15 /kvartiry/studii/: нет в dist',
       '[templates] T02 /zhk/: нет в dist',

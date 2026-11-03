@@ -36,7 +36,9 @@ const h1 = { main: 'Дом с горизонтом', rest: 'Новостройк
       {zhkList().map((z) => (
         <li>
           <a href={url.zhk(z)}>ЖК «{z.name}»</a>
-          <Badge kind={stage(z).kind}>{stage(z).text}</Badge>
+          <Badge kind={stage(z).kind} icon={stage(z).icon}>
+            {stage(z).text}
+          </Badge>
         </li>
       ))}
     </ul>

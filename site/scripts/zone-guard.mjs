@@ -7,6 +7,8 @@
 // Пути в zones.json — от site/, «../» — от корня realty-site/; «!глоб» — исключение внутри зоны.
 // Тест x.test.* без своего глоба принадлежит владельцу x.*; ../docs/zones/<z>.md и src/dev/<z>.astro — зоне z.
 // Смена типа файла (симлинк вместо файла) и симлинки в диффе — ошибка: worktree зон держат медиа симлинками на main.
+// Генерируемые выходы `$generated` (D108: derived.json, catalog/**, seo/landings.json) может менять любая зона — их
+// побайтную воспроизводимость проверяет prebuild (derive --check, catalog/check, landings --check); в отчёте — [gen].
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +39,12 @@ export function loadZones(raw = JSON.parse(readFileSync(ZONES_FILE, 'utf8'))) {
     zones[name] = { ...z, test: (p) => yes(p) && !no(p) };
   }
   return zones;
+}
+
+/** `$generated` из zones.json → проверка пути (от site/) */
+export function loadGenerated(raw = JSON.parse(readFileSync(ZONES_FILE, 'utf8'))) {
+  const globs = raw.$generated?.globs ?? [];
+  return globs.length ? picomatch(globs, { dot: true }) : () => false;
 }
 
 /** Путь от корня репозитория → путь от site/ (как в zones.json) */
@@ -82,20 +90,23 @@ export function parseRaw(text) {
  * @param {string} zone
  * @param {DiffEntry[]} entries
  * @param {Record<string, Zone>} zones
- * @returns {{ errors: string[], files: string[] }}
+ * @param {(path: string) => boolean} [generated] — генерируемые выходы (D108): чужие можно, если воспроизводимы
+ * @returns {{ errors: string[], files: string[], generated: string[] }}
  */
-export function checkDiff(zone, entries, zones) {
+export function checkDiff(zone, entries, zones, generated = () => false) {
   if (!zones[zone]) throw new Error(`zone-guard: нет зоны «${zone}» (${Object.keys(zones).join(', ')})`);
   const errors = [];
+  const gen = [];
   for (const e of entries) {
     const p = fromRepo(e.path);
     const owners = ownersOf(p, zones);
     if (e.status === 'T') errors.push(`[type] ${e.path}: смена типа файла (${e.srcMode} → ${e.dstMode})`);
     else if (e.dstMode === '120000') errors.push(`[type] ${e.path}: симлинк в диффе`);
-    if (!owners.includes(zone))
-      errors.push(`[own] ${e.path}: ${owners.length ? `владелец — ${owners.join(', ')}` : 'владельца нет'} (статус ${e.status})`);
+    if (owners.includes(zone)) continue;
+    if (generated(p) && e.status !== 'D') gen.push(e.path);
+    else errors.push(`[own] ${e.path}: ${owners.length ? `владелец — ${owners.join(', ')}` : 'владельца нет'} (статус ${e.status})`);
   }
-  return { errors, files: entries.map((e) => e.path) };
+  return { errors, files: entries.map((e) => e.path), generated: gen };
 }
 
 /**
@@ -159,11 +170,12 @@ function main(argv) {
     console.log(`zone-guard --self-test: файлов ${out.files}, зон ${Object.keys(zones).length}`);
   } else if (zone) {
     const raw = git(['diff', '--raw', '--no-renames', '--no-abbrev', `${base}...${head}`]);
-    const res = checkDiff(zone, parseRaw(raw), zones);
+    const res = checkDiff(zone, parseRaw(raw), zones, loadGenerated());
     out = { mode: 'zone', zone, base, head, ...res, todo: todos(zone, head, res.files) };
     console.log(
       `zone-guard ${zone}: ${base}...${head} — файлов ${res.files.length}; меток TODO в своих ${out.todo.mine}; ждут зону ${out.todo.waiting}`,
     );
+    for (const g of res.generated) console.log(`  · [gen] ${g}: генерируемое (D108) — воспроизводимость проверит prebuild`);
   } else {
     console.error('usage: node scripts/zone-guard.mjs <zone> [--base main] [--head HEAD] | --self-test [--json file]');
     return 2;

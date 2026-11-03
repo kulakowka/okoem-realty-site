@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Worktree зоны (SPEC §7.1, 60 §60.18): одна команда — одна процедура для всех 12 зон.
+#   scripts/qa/zone.sh setup  <zone> [--from <ref>]  worktree .wt/<zone> на ветке zone/<zone> от contracts-v1 (или ref)
+#   scripts/qa/zone.sh build  <zone>                 сборка профиля zone (audit · open · 2026-11-01) → .builds/<zone>
+#   scripts/qa/zone.sh serve  <zone>                 h2.mjs на порту зоны (zones.json) ← .builds/<zone>
+#   scripts/qa/zone.sh dev    <zone>                 astro dev на порту зоны − 100
+#   scripts/qa/zone.sh accept <zone>                 сдача: verify --zone (check, unit, zone-guard, сборка, budget,
+#                                                    LH эталонов D98, overflow 320/360) → строка в docs/zones/<zone>.md
+# Изоляция: свои site/.cache/{astro,vite,br}, OUT_DIR и порт; общие с main только для чтения — node_modules, мастера
+# медиа и видео (симлинки, sparse-checkout их не кладёт), кропы и плейсхолдеры (имя от содержимого, запись атомарная).
+set -euo pipefail
+export PATH=/opt/homebrew/opt/node@24/bin:$PATH
+
+CMD=${1:-}
+Z=${2:-}
+[[ -n $CMD && -n $Z ]] || { sed -n '2,8p' "$0"; exit 2; }
+# корень main: общий .git всех worktree
+ROOT=$(cd "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)
+WT=$ROOT/.wt/$Z
+OUT=$ROOT/.builds/$Z
+node -e "const z=require('$ROOT/site/scripts/zones.json'); if(!z['$Z']||typeof z['$Z']!=='object') process.exit(1)" ||
+  { echo "zone.sh: нет зоны «$Z» в scripts/zones.json"; exit 2; }
+PORT=$(node -e "console.log(require('$ROOT/site/scripts/zones.json')['$Z'].port)")
+need_wt() { [[ -d $WT/site ]] || { echo "zone.sh: нет $WT — сначала setup"; exit 1; }; }
+
+case $CMD in
+  setup)
+    FROM=contracts-v1
+    [[ ${3:-} == --from && -n ${4:-} ]] && FROM=$4
+    [[ -e $WT ]] && { echo "zone.sh: $WT уже есть"; exit 1; }
+    git -C "$ROOT" rev-parse -q --verify "$FROM^{commit}" >/dev/null || { echo "zone.sh: нет $FROM (тег contracts-v1 ставит ядро)"; exit 1; }
+    [[ $(git -C "$ROOT" config --get extensions.worktreeConfig) == true ]] ||
+      { echo "zone.sh: git config extensions.worktreeConfig true (иначе sparse-checkout и excludesFile попадут в общий конфиг)"; exit 1; }
+    git lfs version >/dev/null 2>&1 || { echo "zone.sh: нет git-lfs (D95) — brew install git-lfs && git lfs install"; exit 1; }
+    GIT_LFS_SKIP_SMUDGE=1 git -C "$ROOT" worktree add "$WT" -b "zone/$Z" "$FROM"
+    if [[ $Z == media ]]; then
+      git -C "$WT" lfs pull
+    else
+      git -C "$WT" sparse-checkout set --no-cone '/*' '!/site/src/assets/media/' '!/site/public/video/'
+      mkdir -p "$ROOT/site/src/assets/media" "$ROOT/site/public/video"
+      ln -s "$ROOT/site/src/assets/media" "$WT/site/src/assets/media"
+      ln -s "$ROOT/site/public/video" "$WT/site/public/video"
+    fi
+    mkdir -p "$WT/site/.cache" "$ROOT/site/.cache/media-crops" "$ROOT/site/.cache/media-ph"
+    ln -s "$ROOT/site/.cache/media-crops" "$WT/site/.cache/media-crops"
+    ln -s "$ROOT/site/.cache/media-ph" "$WT/site/.cache/media-ph"
+    ln -s "$ROOT/site/node_modules" "$WT/site/node_modules"
+    [[ -d $ROOT/site/.cache/astro ]] && cp -cR "$ROOT/site/.cache/astro" "$WT/site/.cache/astro"
+    [[ -f $ROOT/site/scripts/qa/key.pem ]] && cp "$ROOT/site/scripts/qa/"{key,cert}.pem "$WT/site/scripts/qa/"
+    git -C "$WT" config --worktree core.excludesFile "$ROOT/site/scripts/qa/zone.exclude"
+    echo "zone.sh: $WT (zone/$Z от $FROM) · порт $PORT, astro dev $((PORT - 100)) · сборка → $OUT"
+    ;;
+  build)
+    need_wt
+    cd "$WT/site"
+    OKOEM_ROOT=$ROOT OUT_DIR=$OUT PUBLIC_SITE_ENV=audit INDEXING_MODE=open LEGEND_EPOCH=2026-11-01 PUBLIC_YM_ID= npm run build
+    ;;
+  serve)
+    need_wt
+    cd "$WT/site"
+    exec node scripts/qa/h2.mjs "$OUT" "$PORT" --mode open
+    ;;
+  dev)
+    need_wt
+    cd "$WT/site"
+    OKOEM_ROOT=$ROOT DEV_PORT=$((PORT - 100)) exec npm run dev
+    ;;
+  accept)
+    need_wt
+    cd "$WT/site"
+    set +e
+    OKOEM_ROOT=$ROOT OUT_DIR=$OUT node scripts/verify.mjs --zone "$Z" --port "$PORT"
+    CODE=$?
+    set -e
+    DOC=$WT/docs/zones/$Z.md
+    SHA=$(git -C "$WT" rev-parse --short HEAD)
+    [[ -f $DOC ]] || printf '# Зона %s\n' "$Z" >"$DOC"
+    printf '\n- accept %s · `%s` · verify --zone %s: %s (dist-report/verify.md)\n' "$(TZ=Europe/Moscow date '+%F %H:%M')" "$SHA" "$Z" \
+      "$([[ $CODE == 0 ]] && echo '✅ зелёный' || echo '❌ красный')" >>"$DOC"
+    exit $CODE
+    ;;
+  *)
+    sed -n '2,8p' "$0"
+    exit 2
+    ;;
+esac

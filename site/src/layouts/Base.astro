@@ -12,10 +12,10 @@ import '~/styles/base.css';
 import '~/styles/layout.css';
 import '~/styles/utilities.css';
 import siteCss from '~/styles/site.css?url';
+import catalogUrl from '~/.generated/catalog.json?url';
 import fonts from '~/assets/fonts/fonts.json';
 import { PUBLIC_YM_ID } from 'astro:env/client';
 import type { BaseProps } from '~/types/contracts';
-import { legend } from '~/lib/legend';
 import { match } from '~/lib/routes';
 import { l0 } from '~/components/layout/l0';
 import { zhkBySlug } from '~/components/layout/chrome-data';
@@ -40,17 +40,17 @@ const head = await Astro.slots.render('head');
 const path = Astro.url.pathname;
 const t = match(path)?.route.t;
 const zhk = path.startsWith('/zhk/') ? zhkBySlug(path.split('/')[2] ?? '') : undefined;
-const l = legend();
-// D83: даты страницы + старт продаж ВЛ у бара presale (вариант Primary после старта); дата — не в обоих списках
-const salesStart = barProfile === 'presale' ? zhkBySlug('vysokiy-lug')?.salesStart : undefined;
-const start = [...new Set([...(dates.start ?? []), ...(salesStart ? [l.d(salesStart)] : [])])].sort();
+// D83: даты страницы + старт продаж ВЛ у бара presale (вариант Primary после старта); дата — не в обоих списках.
+// Даты ZhkView уже сдвинуты на эпоху (lib/legend.ts)
+const salesStart = (barProfile === 'presale' ? zhkBySlug('vysokiy-lug')?.salesStart : undefined) ?? undefined;
+const start = [...new Set([...(dates.start ?? []), ...(salesStart ? [salesStart] : [])])].sort();
 const end = [...new Set(dates.end ?? [])].filter((d) => !start.includes(d)).sort();
 // ◀ в слоте hero: SSR ставит cta-in-view (бар спрятан с первой отрисовки), кроме профиля lot; нет ◀ — hero-passed
 const heroCta = /\sdata-hero-cta[\s>=]/.test(hero);
 const over = page === 'show' && /\sdata-lcp[\s>=]/.test(hero);
 const quiz = /\sid="quiz"/.test(content);
 const consentVersion = PUBLIC_YM_ID ? 'cookies@1' : undefined; // TODO(content): версия из src/content/legal/cookies.md
-const L0 = l0({ consentVersion }); // TODO(data): json — ~/.generated/catalog.json?url
+const L0 = l0({ json: catalogUrl, consentVersion }); // preload JSON при заходе с ?фильтрами (D107)
 const preload = Astro.locals.preload ?? [];
 ---
 
@@ -65,7 +65,7 @@ const preload = Astro.locals.preload ?? [];
 >
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <script is:inline set:html={L0} />
     <Fragment set:html={head} />
     {preload.map((p) => (
@@ -87,7 +87,7 @@ const preload = Astro.locals.preload ?? [];
     <Header over={over} ctaFixed={t === 'T07' || t === 'T08' || t === 'T08t'} showroom={zhk?.id === 'vl'} quiz={quiz} />
     {zhk && <SubNav zhk={zhk} path={path} />}
     <div data-nosnippet>
-      <MobileBar profile={barProfile} path={path} salesStart={salesStart && l.d(salesStart)}>
+      <MobileBar profile={barProfile} path={path} salesStart={salesStart}>
         <Fragment set:html={bar} />
       </MobileBar>
       {consentVersion && <CookieBanner version={consentVersion} />}

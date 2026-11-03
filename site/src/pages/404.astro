@@ -1,5 +1,6 @@
 ---
 // T29e 404.html (§4.1, 20 §20.22, 70 §70.14.6): без canonical, og:url и description; ◀ — каталог.
+// Пояснение — текст 70 §70.14.6 («Возможно, квартиру уже продали.») абзацем основного кегля: LCP-узел — H1 (D113).
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import { isPublished } from '~/lib/published';
@@ -18,7 +19,7 @@ const links = [
   <Head slot="head" title="Страница не найдена | Окоём" />
   <section class="site-hero container" slot="hero">
     <h1>{tp('Страница не найдена')}</h1>
-    <p class="lead">{tp('Возможно, квартиру уже продали. Посмотрите свободные в каталоге или начните с главной.')}</p>
+    <p>{tp('Возможно, квартиру уже продали.')}</p>
     <a class="btn btn--primary btn--l" href={url.kvartiry()} data-hero-cta>
       Выбрать квартиру
     </a>

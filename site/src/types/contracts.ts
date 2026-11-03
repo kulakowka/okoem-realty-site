@@ -1,6 +1,7 @@
 // Канон контрактов кодом (SPEC §7.3, D73): пропсы компонентов, формы, контекст заявки, профили бара, id, атрибуты,
 // CSS-переменные и острова. Изменение после тега contracts-v1 — только через ядро (contracts-v1.N).
 // Типы данных (Project, Lot, LotView, ZhkView, PlanView, QueueLegal…) — src/types/catalog.ts (data).
+import type { LotView, PlanView, ZhkView } from './catalog.ts';
 
 /** YYYY-MM-DD по Москве */
 export type ISODate = string;
@@ -106,9 +107,23 @@ export interface DisclaimerProps {
   queue?: string;
   asOf?: ISODate;
   variant?: DisclaimerVariant;
+  /** Часть раскрытия `mortgage`, `installment` (70 §70.4.2); без неё — обе подряд */
   part?: 'head' | 'body';
-  disclosure?: unknown; // buy/disclosure.ts (buy)
+  /** Раскрытие из buy/disclosure.ts; нет — раскрытие по умолчанию вида (buy) */
+  disclosure?: Disclosure;
   offer?: string; // id акции
+}
+
+/** Строка раскрытия: класс 70 (`ad-psk`, `ad-rates`, `ad-warn`…) и текст после tp() */
+export interface DisclosureLine {
+  cls?: `ad-${string}`;
+  text: string;
+}
+/** Раскрытие ипотеки, рассрочки или акции (buy/disclosure.ts, 70 §70.4–70.6): `head` от ввода не меняется */
+export interface Disclosure {
+  kind: 'mortgage' | 'installment' | 'offer';
+  head: DisclosureLine[];
+  body: DisclosureLine[];
 }
 
 export interface ImgProps {
@@ -142,7 +157,84 @@ export interface Crumb {
 }
 
 export type HorizonVariant = 'line' | 'scale' | 'block';
-// Паспорт вида `view` — тип data (src/types/catalog.ts, LotView['view'], 10 §10.12); строка — viewLine() (data)
+/** Паспорт вида — тип data (LotView['view'], 10 §10.12); строка — viewLine() (lib/catalog/status.ts) */
+export interface HorizonMeterProps {
+  view: LotView['view'];
+  variant: HorizonVariant;
+}
+
+// ── Компоненты зон (§7.3 Г): заглушки с этими пропсами лежат по путям владельцев с меткой TODO(<зона>) ──
+
+export type HLevel = 2 | 3 | 4;
+/** catalog · src/components/catalog/LotCard.astro */
+export interface LotCardProps {
+  lot: LotView;
+  variant: 'row' | 'tile' | 'compact';
+  showZhk?: boolean;
+  hLevel?: HLevel;
+}
+/** complex · src/components/zhk/ZhkCard.astro */
+export interface ZhkCardProps {
+  zhk: ZhkView;
+  variant: 'feature' | 'grid' | 'list' | 'compact' | 'menu';
+  hLevel?: HLevel;
+  priority?: boolean;
+}
+/** lot · src/components/lot/PlanCard.astro */
+export interface PlanCardProps {
+  plan: PlanView;
+  variant: 'tile' | 'row';
+}
+/** convert · src/components/forms/LeadForm.astro */
+export interface LeadFormProps {
+  form: FormId;
+  place: Place;
+  mode?: 'inline' | 'template';
+  context?: LeadContext;
+  /** Только T01 B14: радио над формой, без JS — три ссылки-якоря */
+  segments?: FormId[];
+  heading?: string | false;
+  headingTag?: 'h2' | 'h3';
+  id?: string;
+}
+export type RaschetProgram = 'market' | 'family' | 'combo' | 'installment';
+/** buy · src/components/buy/Raschet.astro */
+export interface RaschetProps {
+  price: number;
+  zhk: ZhkId;
+  queue: string;
+  lotId?: string;
+  programs?: RaschetProgram[];
+}
+export type PlanSvgMode = 'inline' | 'thumb' | 'png';
+/** plans · src/components/plan/PlanSvg.astro (D110): mode — режим рендера; north — угол розы «С», нет — без розы */
+export interface PlanSvgProps {
+  layout: string;
+  mode: PlanSvgMode;
+  mirrored?: boolean;
+  level?: number;
+  north?: number;
+  /** <title> плана; по умолчанию «План: 1-комнатная (евро-2)», без площадей (D90) */
+  title?: string;
+}
+/** plans · src/components/genplan/GenplanSvg.astro: full — инлайн T10, preview — <img> */
+export interface GenplanSvgProps {
+  zhk: ZhkId;
+  variant: 'full' | 'preview';
+}
+/** plans · src/components/floor/FloorScheme.astro: схема этажа лота, инлайн ≈ 50 узлов */
+export interface FloorSchemeProps {
+  /** Section.id (`tz-k4-s2`) */
+  section: string;
+  floor: number;
+  /** id лота для подсветки */
+  highlight?: string;
+}
+/** plans · src/components/location/LocationScheme.astro: инлайн — только T12, ниже 1Э — файл */
+export interface LocationSchemeProps {
+  zhk: ZhkId | 'portfolio';
+  variant: 'full' | 'portfolio';
+}
 
 // ── Id, якоря, атрибуты, классы (§7.3 Д, Е) ──
 
@@ -251,5 +343,5 @@ export const ISLANDS = {
 } as const satisfies Record<string, IslandSpec>;
 export type IslandTag = keyof typeof ISLANDS;
 
-/** Бюджеты слоёв JS, КБ brotli (D46, 60 §60.8.1) */
-export const JS_LAYERS = { l0: 0.35, l1: 0.8, l2: 4.0, cookie: 0.85, motion: 0.8 } as const;
+/** Бюджеты слоёв JS, КБ brotli (D46, 60 §60.8.1; D107: L0 с preload JSON, L1 с картой 14 островов). Каркас = 6,0 */
+export const JS_LAYERS = { l0: 0.55, l1: 1.2, l2: 3.4, cookie: 0.85, motion: 0.8 } as const;

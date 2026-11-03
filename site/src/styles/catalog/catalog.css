@@ -1,0 +1,5 @@
+/* catalog.css — вход <link> на T04–T10, T15, T16, T25, T26, T29 (D76, ≤ 8 КБ br, 60 §60.7). Владелец — catalog;
+   страницы подключают `~/styles/catalog/catalog.css?url` первым <link> слота по умолчанию. */
+@import './index.css';
+@import '../lot/index.css';
+@import '../plans/index.css';

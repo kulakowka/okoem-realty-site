@@ -2,12 +2,12 @@
 // Подменю ЖК (D88 п. 2, 20 §20.2.5, 30 §30.8): ≥ 64em — sticky полоса 56 под шапкой, только пункты, без CTA;
 // < 64em — полоса 48 (‹ · имя · «{Раздел} ▾» · ≡) при прокрутке ниже шапки (header.ts → .is-on). Без цен и счётчиков.
 import Icon from '../ui/Icon.astro';
-import type { ZhkChrome } from './chrome-data';
+import type { ZhkView } from '~/types/catalog';
 import { subnav } from './nav';
 import { url } from '~/lib/routes';
 
 interface Props {
-  zhk: ZhkChrome;
+  zhk: ZhkView;
   path: string;
 }
 const { zhk, path } = Astro.props;

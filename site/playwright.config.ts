@@ -1,9 +1,11 @@
 // Playwright (60 §60.15.5, SPEC §6.7): Chromium 360/412/1440 на Chrome stable (как LH и qa/*), WebKit iPhone 15 Pro и 1440.
 // Сервер — scripts/qa/h2.mjs (HTTP/2 + br + заголовки прода); BASE_URL — уже запущенный (verify, зона на своём порту).
 // WebKit: `npx playwright install webkit` (шаг env). Фолбэки диалогов (`forceFallbacks`) — фикстура e2e/fixtures.ts.
+// Порт — PORT или порт worktree (qa/port.mjs): reuseExistingServer не подхватит сервер чужой зоны на 4400.
 import { defineConfig, devices } from '@playwright/test';
+import { portOf } from './scripts/qa/port.mjs';
 
-const PORT = Number(process.env.PORT ?? 4400);
+const PORT = portOf();
 const BASE_URL = process.env.BASE_URL ?? `https://localhost:${PORT}`;
 const chrome = { channel: 'chrome' as const };
 

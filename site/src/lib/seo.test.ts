@@ -62,3 +62,18 @@ describe('seo: режимы (50 §50.6) и canonical', () => {
     expect(ogFile('T28d')).toBe('default');
   });
 });
+
+describe('seo: meta() — контракт D120 (заглушка до 50 §50.8)', () => {
+  it('форма PageMeta проходит fitTitle и fitDesc во всех режимах', async () => {
+    const { meta, h1Text } = await import('./seo.ts');
+    for (const ctx of [
+      { label: 'Как купить' },
+      { zhk: { name: 'Тихий затон', developerName: 'ООО «СЗ „Окоём Затон“»' }, label: 'Планировки' },
+    ]) {
+      const m = meta('T06', ctx);
+      expect(m.title.length).toBeGreaterThan(0);
+      for (const mode of ['closed', 'open', 'prod'] as const) expect(() => fitTitle(m.title, mode, h1Text(m.h1))).not.toThrow();
+      expect(graphemes(fitDesc(m.description, m.descOptional))).toBeGreaterThanOrEqual(120);
+    }
+  });
+});

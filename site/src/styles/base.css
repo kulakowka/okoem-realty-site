@@ -82,7 +82,8 @@
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
   }
-  .lead {
+  /* Лид (30 §30.4.3); класс .lede — префикс lead у convert (D115) */
+  .lede {
     font-size: var(--fs-lead);
     line-height: var(--lh-lead);
     color: var(--color-text-2);
@@ -189,14 +190,28 @@
     font: 500 1rem/1.5rem var(--font-sans);
     text-decoration: none;
     white-space: nowrap;
+    vertical-align: middle; /* с иконкой и без — на одной линии (ревью дизайна P2-1) */
     cursor: pointer;
     touch-action: manipulation;
     user-select: none;
+  }
+  /* Иконка: L — 24, M — 20, S и стрелка Tertiary — 16 (30 §30.7.1) */
+  .btn .icon {
+    inline-size: 20px;
+    block-size: 20px;
   }
   .btn--l {
     min-block-size: var(--control-l);
     padding-inline: 28px;
     font-size: 1.125rem;
+  }
+  .btn--l .icon {
+    inline-size: 24px;
+    block-size: 24px;
+  }
+  :is(.btn--s, .btn--tertiary) .icon {
+    inline-size: 16px;
+    block-size: 16px;
   }
   .btn--s {
     min-block-size: var(--control-s);
@@ -346,9 +361,13 @@
   .chip:has(:checked) .chip__n {
     color: inherit;
   }
+  /* Ряд чипов держит ширину родителя и в гриде с justify-items: start (ревью P2-8): иначе max-content → overflow */
   .chips {
     display: flex;
     gap: var(--space-2);
+    justify-self: stretch;
+    min-inline-size: 0;
+    max-inline-size: calc(100% + 12px);
     overflow-x: auto;
     scroll-snap-type: x proximity;
     padding: 6px;
@@ -422,6 +441,7 @@
 
   /* Оговорки (30 §30.12): не сворачиваются; ≥ 14/20 */
   .disclaimer {
+    max-inline-size: var(--measure); /* строка ≤ 70–75 знаков; бар и DemoBar — исключения (ревью P2-7) */
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
     color: var(--color-text-muted);
@@ -461,6 +481,13 @@
   @media (forced-colors: active) {
     :focus-visible {
       outline: 3px solid CanvasText;
+    }
+    /* тёмные поверхности: цвет текста — системный и в вычисленном стиле (иначе axe сравнивает night-text с Canvas) */
+    .surface--dark {
+      --night-text: CanvasText;
+      --night-muted: CanvasText;
+      --color-text: CanvasText;
+      --color-text-muted: CanvasText;
     }
     .btn,
     .badge {

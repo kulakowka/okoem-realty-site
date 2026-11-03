@@ -1,4 +1,6 @@
-/* site.css — вход <link> после слота hero на всех страницах (D76, ≤ 12 КБ br): UI каркаса + index.css зон.
-   TODO(complex, convert, content): строки @import "./zhk/index.css", "./forms/index.css", "./content/index.css" добавит core,
-   когда зоны сдадут файлы (60 §60.7). */
+/* site.css — вход <link> после слота hero на всех страницах (D76, ≤ 12 КБ br): UI каркаса + index.css зон (60 §60.7).
+   Файлы зон — у владельцев (complex, convert, content); пишут только в @layer components со своими префиксами. */
 @import './ui.css';
+@import './zhk/index.css';
+@import './forms/index.css';
+@import './content/index.css';

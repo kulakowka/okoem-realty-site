@@ -2,18 +2,16 @@
 // HTTP/2 + brotli + заголовки прода для локальных проверок (60 §60.16 п. 1, SPEC §3 п. 21; порт h2.mjs «Сажени» 🔧).
 // usage: node scripts/qa/h2.mjs <dist> <port> [--mode closed|open|prod]
 //   · TLS — scripts/qa/{key,cert}.pem (npm run qa:cert); заголовки — hosting({mode, local: true}) без HSTS;
-//   · br q11 с кешем .cache/br/{sha256}.br (сжатие в пуле libuv, повторный старт — без пересжатия);
+//   · br q11 с кешем .cache/br/{sha256}.br (qa/br-cache.mjs: сжатие в пуле libuv, одно обещание на файл, атомарная запись);
 //   · каталог без слэша → 301 на слэш; нет файла → 404 с 404.html; Range → 206; HEAD; dot-файлы → 404.
 import http2 from 'node:http2';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-import { brotliCompress, constants } from 'node:zlib';
 import picomatch from 'picomatch';
 import { hosting } from '../../hosting.config.mjs';
+import { brCache } from './br-cache.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const site = fileURLToPath(new URL('../..', import.meta.url));
@@ -62,25 +60,7 @@ const headersFor = (path) => {
   return h;
 };
 
-const brDir = join(site, '.cache', 'br');
-mkdirSync(brDir, { recursive: true });
-const br = promisify(brotliCompress);
-const mem = new Map();
-async function compressed(buf) {
-  const key = createHash('sha256').update(buf).digest('hex');
-  if (mem.has(key)) return mem.get(key);
-  const file = join(brDir, `${key}.br`);
-  let out;
-  if (existsSync(file)) out = await readFile(file);
-  else {
-    out = await br(buf, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: buf.length } });
-    const tmp = `${file}.${process.pid}.tmp`;
-    await writeFile(tmp, out);
-    await rename(tmp, file);
-  }
-  mem.set(key, out);
-  return out;
-}
+const compressed = brCache(join(site, '.cache', 'br'));
 
 /** Путь запроса → файл dist; null — 404 */
 function resolveFile(urlPath) {

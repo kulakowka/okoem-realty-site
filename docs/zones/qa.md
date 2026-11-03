@@ -80,18 +80,24 @@ Worktree во временной папке, ветка от `main`. Комми�
 
 ## Фаза 1 (не сделано)
 
-- `scripts/qa/zone.sh` (setup/build/serve/accept, 60 §60.18) и `zone.exclude`; `qa/transfer.mjs`, `qa/inp.mjs`, `qa/first-screen.mjs` (инварианты D98 п. 4, `[bar-fit]`, `[header-fit]`, отклонения 1Э > 24 px), `qa/contrast.mjs`, `qa/ad-area.mjs`, `qa/smoke.mjs`; гейт `[contract]`; порты `crumbs`, `cells`, `hyphen`, `glyphs`, `photocontrast`; конфиг stylelint; `e2e/**` (+ `fixtures.ts` с `forceFallbacks` и `cmp-2`, `scenarios.ts`); спайк d с data.
+- `qa/transfer.mjs`, `qa/inp.mjs`, `qa/first-screen.mjs` (инварианты D98 п. 4, `[bar-fit]`, `[header-fit]`, отклонения 1Э > 24 px), `qa/contrast.mjs`, `qa/ad-area.mjs`, `qa/smoke.mjs`; `[contract]` по `dist` и вариантам пропсов (по `src` — уже есть, D124); порты `crumbs`, `cells`, `hyphen`, `glyphs`, `photocontrast`; конфиг stylelint; `e2e/**` (+ `fixtures.ts` с `forceFallbacks` и `cmp-2`, `scenarios.ts`); спайк d с data.
 - Перед e2e: `npx playwright install webkit` (сейчас браузеры Playwright 1.64.1 не скачаны; Chromium-проекты идут на Chrome stable).
 
 ## Открытые вопросы к ядру
 
-1. **`templates.json`: поле `pending`** (п. 1) — внести в §7.3 А6.
-2. **Эталоны T08 «sl L30» и «ТХ T04»** — взяты предложения data (п. 3); нужен D.
-3. **`[css-owner]` и каркас core:** утвердить список префиксов core (сейчас 60 §60.18 не покрывает `mobile-bar`, `logo`, `num`, `surface`, `eyebrow`…) или переименование; `disc` против канонического `.disclaimer`; `.lead` (core) против префикса `lead` (convert); `.zhk--{id}` под-тем (core) против `zhk` (complex).
-4. **`!important` у `[hidden]` и `.vh`** — стандартный сброс; разрешить в 60 §60.7 п. 7 наравне с reduced motion?
-5. **`[svg-inline]`:** символы бренда в инлайн-спрайте (п. 7) и `hm__bar` (вопрос core № 3).
-6. **T09 в покрытии §6.1** — только ТЗ К4 (`T09k`, n); `shahmatka/` (корпус 1, i) эталоном не покрыт — добавить?
+Закрыты 03.11.2026: 1 → D112 (`pending` в §7.3 А6); 2 → D111; 3, 4 → D115; 5 → D114; 6 → D111 (эталон T09 ТЗ К1); `[lcp-element]` mobile (спайк a) → D113.
 
+## Правки по ревью фундамента (03.11.2026, интегратор)
+
+Итоги — `docs/reviews/foundation-fixes.md`. Сделано в файлах qa (просьбы — интегратором, зона их принимает как свои):
+
+- **`scripts/qa/zone.sh setup·build·serve·dev·accept <zone>`** + **`zone.exclude`** (60 §60.18, D124): worktree `.wt/<zone>` на `zone/<zone>` от `contracts-v1`, sparse-checkout без мастеров медиа и видео, симлинки `node_modules`, `src/assets/media`, `public/video`, `.cache/media-{crops,ph}` на `main`, копия `.cache/astro`, сертификаты, `core.excludesFile` в worktree-конфиге; `build` → `../.builds/<zone>` (профиль zone), `serve` — h2 на порту зоны, `dev` — порт − 100, `accept` — `verify --zone` + строка в `docs/zones/<zone>.md`. Требует `extensions.worktreeConfig = true` и git-lfs — включены в репозитории.
+- **Порт по worktree** — `scripts/qa/port.mjs` (`portOf()`): npm-скрипты (`serve`, `test:lh`, `test:links`, `lh`, `shot`, `dev`), `verify` без `--zone`, `playwright.config.ts`. В `main` — 4400.
+- **`h2.mjs`:** кеш brotli вынесен в `qa/br-cache.mjs` — одно обещание на файл до `await`, tmp `pid.счётчик`, тест 20 параллельных запросов и двух процессов на пустом `.cache/br`.
+- **`verify`:** `--zone z` — свои эталоны сданы (ошибки), повтор провала × 3 с медианой (D112); `OUT_DIR` — каталог сборки; шаг 2 `[contract]` — `scripts/qa/contract.mjs` (data-*, `commandfor`, якоря `<a>`, острова §7.3 Ж; тест).
+- **`templates.json`:** `lcp` — списки (D113), эталон T09 `/zhk/tihiy-zaton/shahmatka/` (D111); `lh-summary.lcpMatches` и `[templates]` понимают списки.
+- **`zones.json`:** `$generated` (D108), владелец `seo/landings.json` — data, префиксы core (D115), формы страниц `dir.astro` и `dir/index.astro` (D122), у lot — эталон T09; `zone-guard` пишет `[gen]`, `lint-styles` — исключения D115.
+- **`known.json`** пуст: нарушения core исправлены.
 ## Спайки фазы 0 (03.11.2026, тех-лид)
 
 Итоги и цифры — журнал SPEC, строка 1.2.

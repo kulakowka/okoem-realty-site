@@ -1,0 +1,27 @@
+---
+// TODO(buy): заглушка <Raschet> (§7.3 Г, D85, 70 §70.4–70.5) — две соседние секции section#raschet[data-ad="mortgage"]
+// и section#rassrochka[data-ad="installment"] (у built — только ипотека), вкладки снаружи, SSR-значения, полный Dm/Di;
+// H2 «Ипотека и рассрочка для этой квартиры»; на T03 не ставится. Чисел кредита в заглушке нет.
+import type { RaschetProps } from '~/types/contracts';
+import Disclaimer from '../ui/Disclaimer.astro';
+
+type Props = RaschetProps;
+const { programs = ['market', 'family', 'combo', 'installment'] } = Astro.props;
+---
+
+<h2>Ипотека и рассрочка для этой квартиры</h2>
+<section id="raschet" data-ad="mortgage" aria-labelledby="raschet-h">
+  <h3 id="raschet-h">Ипотека</h3>
+  <mortgage-calc data-load="intent">
+    <p>Калькулятор появится вместе с зоной buy.</p>
+  </mortgage-calc>
+  <Disclaimer kind="mortgage" part="body" />
+</section>
+{programs.includes('installment') && (
+  <section id="rassrochka" data-ad="installment" aria-labelledby="rassrochka-h">
+    <h3 id="rassrochka-h">Рассрочка</h3>
+    <installment-calc data-load="intent">
+      <p>Калькулятор появится вместе с зоной buy.</p>
+    </installment-calc>
+  </section>
+)}

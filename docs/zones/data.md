@@ -85,6 +85,19 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 
 ## Открытые вопросы к ядру
 
+Закрыты 03.11.2026: 1 → D111, 2 → D108, 3 → D109 (§7.3 А4).
+
+<details><summary>Было</summary>
+
 1. **Эталоны §6.1 «sl L30» и «ТХ T04»** не существуют как страницы по данным §2 (все L30 проданы, T04 — только ВЛ `presale`). Предлагаю: крупный лот СЛ — L27 (`sl-k1-5`), T08t — `sg-t2-1` (T02).
 2. **D75 и §7.2** (10 §10.30 в. 12): `derive.mjs` пишет `src/data/plans/derived.json` (глоб plans), генератор читает его — подтвердить вместо «блока в `catalog.config.ts`».
 3. **Клиентский JSON:** утвердить три добавки (п. 3) в §7.3 А4 или 10 §10.14.
+
+</details>
+
+## После ревью фундамента (03.11.2026, интегратор)
+
+- Просьбы data → core выполнены (D108, D125): prebuild с `catalog/check`, `client`, `landings --check`; `.prettierignore` (`src/data/catalog/`, `src/data/plans/*.json`, `src/.generated/`); каркас, оговорки, `HorizonMeter` и `published()` — на `lib/catalog`, фикстура удалена.
+- **`seo/landings.json` теперь файл data** (D108) и генерируемый выход `$generated`: plans, меняя геометрию, перегенерирует его вместе с `src/data/catalog/**`, prebuild сверяет побайтно.
+- **`badgesFor()` и `zhkStage()`** — добавлены интегратором в `lib/catalog/status.ts` по 30 §30.10 (с vitest): лот — «Бронь» → акция → отделка не по умолчанию (`ctx.baseFinish`) → терраса или сад, ЖК — стадия с иконкой → акция, не больше двух. Каркас (`nav.stage`) и `ZhkCard` берут стадию отсюда. Владелец — data: правьте как свои.
+- D3: минимумы ppm в данных (ОЯ 278,6, СЛ 634,1, ВЛ 447,8 тыс.) ≠ иллюстрации D3 — тексты «₽/м² от» — только из данных (D125).

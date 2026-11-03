@@ -1,50 +1,5 @@
 {
-  "env": {
-    "[env] git-lfs не установлен (60 §60.1, D95: мастера медиа и видео — LFS)": "core"
-  },
-  "lint": {
-    "[prettier] src/data/catalog/oy.json": "core",
-    "[prettier] src/data/catalog/sg.json": "core",
-    "[prettier] src/data/catalog/sl.json": "core",
-    "[prettier] src/data/catalog/tz.json": "core",
-    "[prettier] src/data/catalog/vl.json": "core",
-    "[prettier] src/data/plans/derived.json": "core",
-    "[prettier] src/data/plans/L01.json": "core",
-    "[prettier] src/data/plans/L03.json": "core",
-    "[prettier] src/data/plans/L04.json": "core",
-    "[prettier] src/data/plans/L05.json": "core",
-    "[prettier] src/data/plans/L23.json": "core",
-    "[prettier] src/data/plans/T01.json": "core"
-  },
-  "lint-styles": {
-    "[no-hex] src/components/seo/Head.astro: <meta name=\"theme-color\" content=\"#F6F4EE\" />": "core",
-    "[important] src/styles/base.css: position: absolute !important;": "core",
-    "[css-owner] src/styles/base.css: .lead — префикс «lead» зоны convert, файл зоны core": "core",
-    "[css-owner] src/styles/base.css: .eyebrow — без префикса зоны core": "core",
-    "[css-owner] src/styles/base.css: .num — без префикса зоны core": "core",
-    "[css-rule] src/styles/layout.css: #id в селекторе «html.cta-in-view .mobile-bar, html:has(dialog[open]:modal, #cell-preview:popover-open) .mobile-bar, html:has(:is(input:not([type]), input:is([type='text'], [type='tel'], [type='email'], [type='search'], [type='number']), textarea):focus) .mobile-bar»": "core",
-    "[css-owner] src/styles/layout.css: .sprite — без префикса зоны core": "core",
-    "[css-owner] src/styles/layout.css: .logo — без префикса зоны core": "core",
-    "[css-owner] src/styles/layout.css: .mobile-bar — без префикса зоны core": "core",
-    "[important] src/styles/reset.css: display: none !important;": "core",
-    "[css-owner] src/styles/tokens.css: .has-subnav — без префикса зоны core": "core",
-    "[css-owner] src/styles/tokens.css: .zhk--sl — префикс «zhk» зоны complex, файл зоны core": "core",
-    "[css-owner] src/styles/tokens.css: .zhk--tz — префикс «zhk» зоны complex, файл зоны core": "core",
-    "[css-owner] src/styles/tokens.css: .zhk--oy — префикс «zhk» зоны complex, файл зоны core": "core",
-    "[css-owner] src/styles/tokens.css: .zhk--vl — префикс «zhk» зоны complex, файл зоны core": "core",
-    "[css-owner] src/styles/tokens.css: .surface--alt — без префикса зоны core": "core",
-    "[css-owner] src/styles/tokens.css: .surface--tint — без префикса зоны core": "core",
-    "[css-owner] src/styles/tokens.css: .surface--dark — без префикса зоны core": "core",
-    "[css-rule] src/styles/ui.css: #id в селекторе «#napisat»": "core",
-    "[css-rule] src/styles/ui.css: #id в селекторе «html:has(#cell-preview:popover-open) .mobile-bar»": "core",
-    "[css-owner] src/styles/base.css: .chips — без префикса зоны core": "core",
-    "[css-owner] src/styles/ui.css: .surface--dark — без префикса зоны core": "core",
-    "[css-owner] src/styles/ui.css: .logo — без префикса зоны core": "core",
-    "[css-owner] src/styles/ui.css: .mobile-bar — без префикса зоны core": "core",
-    "[important] src/styles/utilities.css: display: none !important;": "core",
-    "[css-owner] src/styles/utilities.css: .nowrap — без префикса зоны core": "core",
-    "[css-owner] src/styles/utilities.css: .hy — без префикса зоны core": "core",
-    "[css-owner] src/styles/utilities.css: .hy-run — без префикса зоны core": "core",
-    "[css-owner] src/styles/utilities.css: .mobile-bar — без префикса зоны core": "core"
-  }
+  "env": {},
+  "lint": {},
+  "lint-styles": {}
 }

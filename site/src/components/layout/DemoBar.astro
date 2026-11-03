@@ -1,12 +1,13 @@
 ---
 // Демо-плашка (D80, 70 §70.15.1, 30 §30.8): body > .demo-bar:first-child, первый ребёнок — skip-link → #main.
 // 28 px (--demo-h), одна строка на 320 (≤ 48 знаков < 64em), CLS 0. Снимается с site.demo = false (§8 п. 1).
+// <aside> с подписью — текст плашки внутри ориентира (axe region).
 import Disclaimer from '../ui/Disclaimer.astro';
 ---
 
-<div class="demo-bar">
+<aside class="demo-bar" aria-label="Демо-проект">
   <a class="skip-link" href="#main">
     Перейти к содержанию
   </a>
   <Disclaimer kind="demo" variant="bar" />
-</div>
+</aside>

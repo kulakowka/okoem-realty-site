@@ -46,6 +46,9 @@ export function lcpNode(lhr) {
  * @param {string} [path] — `lcpNode().path`, «1,HTML,1,BODY,…,1,H1,0,SPAN»
  */
 export function lcpMatches(selector, snippet, path = '') {
+  // список «h1, [data-disclaimer]» (D113): узел подходит под любой из селекторов
+  const list = selector.split(',').map((x) => x.trim());
+  if (list.length > 1) return list.some((x) => lcpMatches(x, snippet, path));
   const m = /^([a-z][a-z0-9-]*)?((?:\[[a-z-]+\])*)$/.exec(selector);
   if (!m) throw new Error(`lcp: неподдержанный селектор «${selector}»`);
   if (m[1] && !m[2] && path.split(',').slice(0, -1).includes(m[1].toUpperCase())) return true;

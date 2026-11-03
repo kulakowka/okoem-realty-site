@@ -24,14 +24,13 @@ const standin = import.meta.glob<string>('/.cache/spike/*.css', { query: '?url',
 const links = ['catalog', 'buy'].map((n) => standin[`/.cache/spike/${n}.css`]).filter(Boolean);
 const zhk = { slug: 'tihiy-zaton' };
 const view: HorizonView = {
-  side: 'T',
+  side: 'water',
   band: 'high',
   horizonKm: 6.2,
   openSectorDeg: 120,
   sunHoursMarch: 8.6,
   note: null,
   asOf: legend().asOf(),
-  nature: 'water',
 };
 const price = '18 412 000 ₽';
 ---

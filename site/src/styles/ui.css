@@ -26,40 +26,20 @@
     padding: 0;
     list-style: none;
   }
-  .mega__card a {
+  .mega__card {
     display: grid;
-    gap: var(--space-1);
-    color: var(--ink-900);
-    text-decoration: none;
   }
-  .mega__card .img {
-    aspect-ratio: 4 / 3;
-    overflow: hidden;
-    margin-block-end: var(--space-2);
-  }
-  .mega__card .img img {
-    block-size: 100%;
-    object-fit: cover;
-  }
-  .mega__name {
-    font: 500 1rem/1.5rem var(--font-sans);
-  }
-  .mega__where {
-    color: var(--stone-700);
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-  }
-  .mega__card .badge {
-    justify-self: start;
-  }
+  /* Ссылки — поток по колонкам на той же 5-колоночной сетке, что карточки: группы не перемешиваются */
   .mega__links {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-    gap: 0 var(--space-6);
-    flex: 1;
+    columns: 5;
+    column-gap: var(--gutter);
+    flex: 1 1 100%;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .mega__links li {
+    break-inside: avoid;
   }
   .mega__links a {
     display: flex;
@@ -68,6 +48,11 @@
     color: var(--ink-900);
     font: 400 1rem/1.5rem var(--font-sans);
     text-decoration: none;
+  }
+  @media (width >= 80em) {
+    .mega__narrow--80 {
+      display: none;
+    }
   }
   @media (width >= 100em) {
     .mega__narrow {
@@ -172,7 +157,7 @@
       margin: 0 0 0 auto;
       border-radius: 0;
     }
-    #napisat {
+    [id='napisat'] {
       inset: auto 24px 24px auto;
       block-size: auto;
       margin: auto 0 0 auto;
@@ -197,6 +182,9 @@
     border-block-end: 1px solid var(--chalk-300);
   }
   .menu__phone {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-tap);
     color: var(--ink-900);
     font: 600 1.125rem/1.5rem var(--font-sans);
     text-decoration: none;
@@ -229,14 +217,23 @@
   .menu__group li a {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: 0 var(--space-2);
     flex-wrap: wrap;
     min-block-size: var(--control-tap);
+    padding-inline-start: var(--space-3);
     color: var(--ink-900);
+    font: 400 1rem/1.5rem var(--font-sans);
     text-decoration: none;
   }
-  .menu__zhk .badge {
-    font-size: 0.75rem;
+  /* Стадия ЖК — строкой 14/20 stone-700, не бейджем (30 §30.8) */
+  .menu__group li a.menu__zhk {
+    flex-direction: column;
+    align-items: start;
+    justify-content: center;
+  }
+  .menu__stage {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
   }
   .menu__channels a {
     display: flex;
@@ -246,11 +243,21 @@
     color: var(--ink-900);
     text-decoration: none;
   }
+  .menu__noicon {
+    padding-inline-start: calc(24px + var(--space-3)); /* колонка иконки MAX и ВК */
+  }
   .menu__tg a {
     display: flex;
     align-items: center;
+    gap: var(--space-3);
     min-block-size: var(--control-tap);
     color: var(--ink-900);
+    text-decoration: none;
+  }
+  .menu__tg .icon {
+    inline-size: 20px;
+    block-size: 20px;
+    margin-inline: 2px;
   }
   .menu__foot {
     padding: var(--space-3) var(--page-margin) max(var(--space-3), env(safe-area-inset-bottom));
@@ -310,6 +317,8 @@
   .ftr {
     --color-bg: var(--pine-950);
     padding-block: var(--space-9) var(--space-7);
+    /* < 64em резерв под бар — в футере, не светлой полосой body (ревью P2-10) */
+    padding-block-end: calc(var(--space-7) + var(--bar-h));
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
@@ -319,6 +328,28 @@
   }
   .ftr a {
     color: var(--night-text);
+  }
+  /* Колонки и ссылки полосы — навигация: без подчёркивания, 2 px по hover и фокусу; оговорки — подчёркнуты */
+  :is(.ftr__cols, .ftr__links) a {
+    text-decoration: none;
+  }
+  :is(.ftr__cols, .ftr__links) a:focus-visible {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.ftr__cols, .ftr__links) a:hover {
+      text-decoration: underline 2px;
+      text-underline-offset: 0.2em;
+    }
+  }
+  /* < 64em цель 44 — у самой ссылки (D102, ревью P2-9) */
+  @media (width < 64em) {
+    :is(.ftr__cols, .ftr__links) a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--control-tap-chip);
+    }
   }
   .ftr__logo {
     display: flex;
@@ -371,6 +402,9 @@
   .ftr__legal .disclaimer {
     color: var(--night-muted);
   }
+  .ftr__legal > * {
+    max-inline-size: 100ch; /* строка юр. полосы на 1280+ ≤ 100 знаков (ревью P2-7) */
+  }
   .ftr__links {
     display: flex;
     flex-wrap: wrap;
@@ -415,7 +449,7 @@
     max-inline-size: min(400px, 100% - 32px);
     margin: 0;
     padding: var(--space-3) var(--space-4);
-    border: 0;
+    border: 1px solid var(--pine-800); /* видна на тёмном футере и surface--dark (ревью P2-11) */
     border-radius: var(--r-card);
     background: var(--ink-900);
     color: var(--night-text);
@@ -500,7 +534,7 @@
         translate var(--dur-3) var(--ease-out),
         visibility var(--dur-3);
     }
-    html:has(#cell-preview:popover-open) .mobile-bar {
+    html:has([id='cell-preview']:popover-open) .mobile-bar {
       transition: none;
     }
 
@@ -605,6 +639,511 @@
       :is(.dlg, .sheet)[open] {
         opacity: 0;
       }
+    }
+  }
+}
+
+/* Кит полей, выбора и мелочей (30 §30.7.2, §30.7.5, ревью дизайна P1-5): поля 52, чекбокс и радио 24 в зоне 48,
+   радио-карточка, сегмент, ползунок (2 × range), <details> 56, строка статуса, SectionHeader с горизонтом,
+   .data-table, пагинация, «Пусто», скелетон. Ошибка — по :user-invalid и aria-invalid (до ввода не красим). */
+@layer components {
+  /* Колонка формы: поля, группы и строка статуса через 20, ширина — до 30rem */
+  .field-stack {
+    display: grid;
+    gap: var(--space-5);
+    max-inline-size: 30rem;
+  }
+  .field {
+    display: grid;
+    gap: var(--space-1);
+  }
+  fieldset.field {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  fieldset.field > legend {
+    padding: 0;
+    margin-block-end: var(--space-1);
+  }
+  .field__label {
+    font: 500 0.875rem/1.25rem var(--font-sans);
+    color: var(--ink-900);
+  }
+  .field__opt,
+  .field__hint {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .field__input {
+    inline-size: 100%;
+    min-block-size: var(--control-field);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-control);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font: 400 1rem/1.5rem var(--font-sans);
+  }
+  textarea.field__input {
+    min-block-size: 104px;
+    padding-block: var(--space-3);
+    resize: vertical;
+  }
+  select.field__input {
+    appearance: none;
+    padding-inline-end: 44px;
+  }
+  .field__select {
+    position: relative;
+  }
+  .field__select .icon {
+    position: absolute;
+    inset: 16px 12px auto auto;
+    inline-size: 20px;
+    block-size: 20px;
+    pointer-events: none;
+  }
+  .field__input:focus {
+    border: 2px solid var(--pine-700);
+    padding-inline: 15px;
+  }
+  .field__input:is(:user-invalid, [aria-invalid='true']) {
+    border: 2px solid var(--status-err-fg);
+    padding-inline: 15px;
+  }
+  .field__input:autofill {
+    box-shadow: inset 0 0 0 60px var(--chalk-0);
+    -webkit-text-fill-color: var(--ink-900);
+  }
+  .field__input:disabled {
+    border-color: var(--chalk-300);
+    background: var(--chalk-100);
+    color: var(--stone-700);
+  }
+  .field__err,
+  .field__ok {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .field__err {
+    color: var(--status-err-fg);
+  }
+  .field__ok {
+    color: var(--status-ok-fg);
+  }
+  .field__err .icon {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .field__ok .icon {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  /* ошибка видна, только когда поле невалидно после ввода или помечено формой */
+  .field:not(:has(:user-invalid, [aria-invalid='true'])) .field__err {
+    display: none;
+  }
+
+  /* Чекбокс и радио: 24 в зоне 48; ссылка согласия — вне <label> (D86) */
+  .check {
+    display: flex;
+    gap: var(--space-3);
+    align-items: start;
+    min-block-size: var(--control-tap);
+    padding-block: var(--space-3);
+    font: 400 1rem/1.5rem var(--font-sans);
+  }
+  .check input {
+    flex: none;
+    display: grid;
+    place-content: center;
+    inline-size: 24px;
+    block-size: 24px;
+    margin: 0;
+    appearance: none;
+    border: 2px solid var(--stone-600);
+    border-radius: var(--r-control);
+    background: var(--chalk-0);
+  }
+  .check input[type='radio'] {
+    border-radius: 50%;
+  }
+  .check input:checked {
+    border-color: var(--pine-700);
+    background: var(--pine-700);
+  }
+  .check input[type='checkbox']:checked::after {
+    content: '';
+    inline-size: 12px;
+    block-size: 7px;
+    border: solid var(--chalk-0);
+    border-width: 0 0 2px 2px;
+    translate: 0 -2px;
+    rotate: -45deg;
+  }
+  .check input[type='radio']:checked {
+    background: var(--chalk-0);
+  }
+  .check input[type='radio']:checked::after {
+    content: '';
+    inline-size: 12px;
+    block-size: 12px;
+    border-radius: 50%;
+    background: var(--pine-700);
+  }
+  .check input:disabled {
+    border-color: var(--chalk-300);
+    background: var(--chalk-100);
+  }
+  .check input:user-invalid {
+    border-color: var(--status-err-fg);
+  }
+
+  /* Радио-карточка (квиз), чип дня и слот: ≥ 56, рамка 1; выбрана — pine-50 + рамка 2 + check 20 */
+  .choice {
+    position: relative;
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    min-block-size: 56px;
+    padding: var(--space-4);
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    font: 500 1rem/1.5rem var(--font-sans);
+    cursor: pointer;
+  }
+  .choice input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  .choice .icon {
+    display: none;
+    inline-size: 20px;
+    block-size: 20px;
+    margin-inline-start: auto;
+    color: var(--pine-700);
+  }
+  .choice:has(:checked) {
+    padding: 15px;
+    border: 2px solid var(--pine-700);
+    background: var(--pine-50);
+  }
+  .choice:has(:checked) .icon {
+    display: block;
+  }
+  .choice:has(:focus-visible) {
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .choice:hover {
+      border-color: var(--ink-900);
+    }
+  }
+
+  /* Сегмент: 48, пункты равные; выбран — ink-900 / chalk-0 */
+  .seg {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    min-block-size: var(--control-m);
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-control);
+  }
+  .seg label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding-inline: var(--space-2);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+    cursor: pointer;
+  }
+  .seg label + label {
+    border-inline-start: 1px solid var(--stone-600);
+  }
+  .seg input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    margin: 0;
+  }
+  .seg label:has(:checked) {
+    background: var(--ink-900);
+    color: var(--chalk-0);
+  }
+  .seg label:has(:focus-visible) {
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
+    z-index: var(--z-raised);
+  }
+
+  /* Ползунок «от–до» (2.5.7): два range поверх одного трека + поля; зона 44, трек 4, бегунок 24 */
+  .slider {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .slider__track {
+    position: relative;
+    block-size: var(--control-tap-chip);
+  }
+  /* трек chalk-300 и диапазон pine-700: края диапазона — доли --from / --to (0…1), их ставит остров зоны */
+  .slider__track {
+    --from: 0;
+    --to: 1;
+  }
+  .slider__track::before,
+  .slider__track::after {
+    content: '';
+    position: absolute;
+    inset: 20px 12px auto;
+    block-size: 4px;
+    border-radius: 2px;
+    background: var(--chalk-300);
+  }
+  .slider__track::after {
+    inset-inline: calc(12px + (100% - 24px) * var(--from)) calc(12px + (100% - 24px) * (1 - var(--to)));
+    background: var(--pine-700);
+  }
+  .slider__track--demo {
+    --from: 0.05;
+    --to: 0.49;
+  }
+  .slider__track input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    margin: 0;
+    appearance: none;
+    background: none;
+    pointer-events: none;
+  }
+  .slider__track input::-webkit-slider-runnable-track {
+    block-size: var(--control-tap-chip);
+    background: none;
+  }
+  .slider__track input::-webkit-slider-thumb {
+    margin-block-start: 10px;
+    inline-size: 24px;
+    block-size: 24px;
+    appearance: none;
+    border: 2px solid var(--pine-700);
+    border-radius: 50%;
+    background: var(--chalk-0);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .slider__track input::-moz-range-thumb {
+    inline-size: 20px;
+    block-size: 20px;
+    border: 2px solid var(--pine-700);
+    border-radius: 50%;
+    background: var(--chalk-0);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .slider__fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+
+  /* <details>: summary ≥ 56, шеврон 20, открыт — 180° */
+  .fold > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: 56px;
+    font: 500 1rem/1.5rem var(--font-sans);
+    cursor: pointer;
+  }
+  .fold > summary .icon {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  .fold[open] > summary .icon {
+    rotate: 0.5turn;
+  }
+
+  /* Строка статуса формы (role="status"): ошибка отправки, stub, успех */
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--r-control);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .status .icon {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .status--err {
+    background: var(--status-err-bg);
+    color: var(--status-err-fg);
+  }
+  .status--warn {
+    background: var(--status-warn-bg);
+    color: var(--status-warn-fg);
+  }
+  .status--info {
+    background: var(--status-info-bg);
+    color: var(--status-info-fg);
+  }
+  .status--ok {
+    background: var(--status-ok-bg);
+    color: var(--status-ok-fg);
+  }
+  .status :is(p, span) {
+    margin: 0;
+  }
+  .status > :is(p, span) {
+    flex: 1 1 12rem; /* иконка — слева от текста, кнопка переносится под него */
+  }
+
+  /* SectionHeader (30 §30.7.5, §30.1 п. 1): горизонт 1 px stone-600 — только .page--show, над eyebrow во всю ширину */
+  .shead {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-end: var(--space-7);
+  }
+  .page--show .shead::before {
+    content: '';
+    block-size: 1px;
+    margin-block-end: var(--space-4);
+    background: var(--stone-600);
+  }
+  .shead :is(h2, p) {
+    margin: 0;
+  }
+  .shead__lede {
+    max-inline-size: var(--measure);
+    color: var(--color-text-2);
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
+  }
+  .shead__all {
+    justify-self: start;
+  }
+
+  /* Таблица данных: 14/20 tnum, строки ≥ 56; < 37.5em — регион со скроллом, первая колонка sticky */
+  .data-table {
+    overflow-x: auto;
+    max-inline-size: 100%;
+  }
+  .data-table table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .data-table caption {
+    caption-side: top;
+    padding-block-end: var(--space-3);
+    font: 500 1rem/1.5rem var(--font-sans);
+    text-align: start;
+  }
+  .data-table :is(th, td) {
+    block-size: 56px;
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--chalk-300);
+    text-align: start;
+  }
+  .data-table thead th {
+    color: var(--stone-700);
+    font-weight: 500;
+  }
+  .data-table .num,
+  .data-table [data-price] {
+    text-align: end;
+    white-space: nowrap;
+  }
+  @media (width < 37.5em) {
+    .data-table :is(th, td):first-child {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--color-bg);
+    }
+  }
+
+  /* Пагинация: 44 × 44, текущая ink-900 / chalk-0 + aria-current; мобайл — «‹ 2 из 8 ›» */
+  .pager {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pager a,
+  .pager span {
+    display: grid;
+    place-items: center;
+    min-inline-size: var(--control-tap-chip);
+    min-block-size: var(--control-tap-chip);
+    border-radius: var(--r-control);
+    color: var(--ink-900);
+    font: 500 1rem/1.5rem var(--font-sans);
+    text-decoration: none;
+  }
+  .pager [aria-current] {
+    background: var(--ink-900);
+    color: var(--chalk-0);
+  }
+  .pager__of {
+    display: none;
+  }
+  @media (width < 37.5em) {
+    .pager__n {
+      display: none;
+    }
+    .pager__of {
+      display: grid;
+    }
+  }
+
+  /* «Пусто»: search 40, чипы ослабления, [Сбросить]; скелетон — chalk-100, без shimmer */
+  .empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+    padding-block: var(--space-7);
+  }
+  .empty > .icon {
+    inline-size: 40px;
+    block-size: 40px;
+    color: var(--stone-700);
+  }
+  .skel {
+    border-radius: var(--r-card);
+    background: var(--chalk-100);
+  }
+  .skel--line {
+    block-size: 1.25rem;
+  }
+  @media (forced-colors: active) {
+    .check input:checked,
+    .seg label:has(:checked),
+    .pager [aria-current] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    .choice:has(:checked) {
+      border-color: Highlight;
     }
   }
 }

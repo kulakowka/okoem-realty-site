@@ -63,8 +63,10 @@ describe('budget: страница каркаса', () => {
     const plan = '<svg class="plan plan--inline" viewBox="0 0 10 10"><title>План</title><path d="M0 0"/><text>Кухня</text></svg>';
     expect(check('T12', page({ main: plan })).errors).toEqual([]);
     expect(check('T02', page({ main: plan })).errors).toEqual(['[svg-inline] корней plan-*: 1 > 0']);
-    expect(check('T02', page({ main: '<svg class="hm__bar"><rect/></svg>' })).errors).toEqual([
-      '[svg-inline] <svg class="hm__bar"> — не иконка, не спрайт, не план',
+    // шкала HorizonMeter scale — исключение (D114); прочий инлайн-SVG — ошибка
+    expect(check('T02', page({ main: '<svg class="hm__bar"><rect/><rect/></svg>' })).errors).toEqual([]);
+    expect(check('T02', page({ main: '<svg class="chart"><rect/></svg>' })).errors).toEqual([
+      '[svg-inline] <svg class="chart"> — не иконка, не спрайт, не план',
     ]);
     const sprite = (n: number) =>
       `<svg class="sprite">${Array.from({ length: n }, (_, i) => `<symbol id="i-${i}"></symbol>`).join('')}<symbol id="brand-wordmark"></symbol></svg>`;

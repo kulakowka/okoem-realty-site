@@ -1,0 +1,16 @@
+---
+// TODO(convert): заглушка Quiz (§7.3 Г, 80 §80.10, D77) — <dialog id="quiz" closedby="closerequest">, шаги —
+// <template id="tpl-quiz-step"> + quiz.config.ts, остров <quiz-flow>. Ставится на T01, T15, T16; кнопки
+// «Подобрать квартиру» каркаса открывают #quiz, если он есть в DOM (Base ищет id="quiz" в контенте).
+import Dialog from '../ui/Dialog.astro';
+---
+
+<Dialog id="quiz" closedby="closerequest" labelledby="quiz-title">
+  <h2 id="quiz-title">Подберём квартиру</h2>
+  <quiz-flow data-load="intent">
+    <p>
+      Квиз появится вместе с зоной convert. Пока — <a href="/kvartiry/">все квартиры</a>.
+    </p>
+  </quiz-flow>
+</Dialog>
+<template id="tpl-quiz-step"></template>

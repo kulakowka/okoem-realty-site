@@ -1,5 +1,5 @@
 // Пост-обработка HTML после сборки (60 §60.6; порт lib/postbuild.mjs «Сажени» 🔧). Шаги по каждой странице:
-//  0. L1 boot инлайн: точка входа Base (<script type="module" src>) без статических импортов и ≤ 0,8 КБ br — в конец
+//  0. L1 boot инлайн: точка входа Base (<script type="module" src>) без статических импортов и ≤ 1,2 КБ br (D107) — в конец
 //     <body> текстом, «./x.js» → «/_astro/x.js»; иначе предупреждение [boot-inline] (внешний файл остаётся).
 //  1. Дефисы: U+2011 в h1–h6 и <a> → span.nowrap с обычным дефисом, длинные составные слова — span.hy; в <title>,
 //     JSON-LD и атрибутах — обычный дефис, U+2060 убираем.
@@ -16,7 +16,7 @@ import { brotliCompressSync, constants } from 'node:zlib';
 
 const sha = (s) => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
 export const brSize = (s) => brotliCompressSync(Buffer.from(s), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
-export const BOOT_MAX = 0.8 * 1024;
+export const BOOT_MAX = 1.2 * 1024; // D107: карта 14 островов import.meta.glob — 1 065 Б br
 
 async function* files(dir, re) {
   for (const e of await readdir(dir, { withFileTypes: true })) {

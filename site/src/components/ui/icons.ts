@@ -31,6 +31,7 @@ const wordmark = (() => {
   return { viewBox: m[1] as string, body: (m[2] as string).trim() };
 })();
 
-/** Скрытый инлайн-спрайт шапки: 5 символов 1Э + вордмарк */
+/** Скрытый инлайн-спрайт шапки: 5 символов 1Э + вордмарк; fill корневого <svg> файла — на <symbol>, иначе пути
+ *  чёрные и в футере на pine-950 бренда не видно (ревью дизайна P1-1) */
 export const inlineSprite = () =>
-  `${INLINE.map((n) => SYMBOLS.get(n)).join('')}<symbol id="brand-wordmark" viewBox="${wordmark.viewBox}">${wordmark.body.replace(/ fill="currentColor"/, '')}</symbol>`;
+  `${INLINE.map((n) => SYMBOLS.get(n)).join('')}<symbol id="brand-wordmark" viewBox="${wordmark.viewBox}" fill="currentColor">${wordmark.body}</symbol>`;

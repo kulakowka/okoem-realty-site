@@ -1,6 +1,7 @@
 ---
 // Шапка (D88 п. 1, 20 §20.2.2, 30 §30.8): sticky; < 64em — 56: вордмарк · ☎ · ♡ · ≡; ≥ 64em — 72: вордмарк · меню ·
-// номер текстом · «Написать» (≥ 80em) · ♡ · ⇄ (≥ 80em) · CTA. 64–79.99em: «Стройка» и «Акции» — в «О компании ▾»,
+// номер текстом · «Написать» (≥ 100em, D116) · ♡ · ⇄ (≥ 80em) · CTA. 64–79.99em: «Стройка» и «Акции» — в «О компании ▾»
+// («Акции» — в верхнем уровне с 80em, «Стройка» — со 100em),
 // CTA видимо «Записаться». Над фото-hero T01/T03 прозрачная до html.hero-passed; CTA — Secondary, после ◀ — Primary
 // (T07, T08, T08t — всегда Secondary). Без цен и счётчиков «в продаже»; счётчик ♡ ⇄ — из хранилища (frame).
 import { phoneText, telHref } from '~/lib/phone';
@@ -40,7 +41,7 @@ const tel = telHref(company.phone);
           <>
             {i === 3 &&
               topLinks().map((l) => (
-                <li class="hdr__wide">
+                <li class:list={['hdr__wide', l.wide === 80 && 'hdr__wide--80']}>
                   <a class="hdr__item" href={l.href}>
                     {l.label}
                   </a>

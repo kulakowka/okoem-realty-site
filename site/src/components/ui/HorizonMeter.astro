@@ -1,16 +1,14 @@
 ---
 // <HorizonMeter view variant> (§7.3 Г, 30 §30.11, D66): line — строка карточек; scale — строка + сектор + шкала 240 × 8 и
 // оговорка; block — «Сколько видно из окон» (кадр и три полосы — у страницы, complex). Текст — только viewLine().
-// Шкала — SVG без inline style: ширина заполнения — атрибут, рисование — data-reveal="draw" (40 §40.6.3).
-import type { HorizonVariant } from '~/types/contracts';
+// Шкала — SVG без inline style: ширина заполнения — атрибут, рисование — data-reveal="draw" (40 §40.6.3); исключение
+// [svg-inline] — svg.hm__bar (D114). При horizonKm < 1 шкалы и засечек нет — только note.
+import type { HorizonMeterProps } from '~/types/contracts';
 import { dateText, km } from '~/lib/format';
 import Icon from './Icon.astro';
-import { assertView, fillWidth, viewLine, type HorizonView } from './horizon';
+import { assertView, fillWidth, viewLine } from './horizon';
 
-interface Props {
-  view: HorizonView;
-  variant: HorizonVariant;
-}
+type Props = HorizonMeterProps;
 const { view, variant } = Astro.props;
 assertView(view);
 const line = viewLine(view);
@@ -30,17 +28,19 @@ const caveat = `Оценка по рельефу на ${dateText(view.asOf)}, н
     {view.horizonKm < 1 ? (
       <p class="hm__note">{view.note}</p>
     ) : (
-      <svg class="hm__bar" viewBox="0 0 240 8" width="240" height="8" role="img" aria-label={scaleText}>
-        <rect class="hm__track" width="240" height="8" />
-        <rect class="hm__fill" width={fillWidth(view.horizonKm)} height="8" data-reveal="draw" />
-      </svg>
+      <>
+        <svg class="hm__bar" viewBox="0 0 240 8" width="240" height="8" role="img" aria-label={scaleText}>
+          <rect class="hm__track" width="240" height="8" />
+          <rect class="hm__fill" width={fillWidth(view.horizonKm)} height="8" data-reveal="draw" />
+        </svg>
+        <p class="hm__ticks num" aria-hidden="true">
+          <span>0</span>
+          <span>5</span>
+          <span>10</span>
+          <span>15</span>
+        </p>
+      </>
     )}
-    <p class="hm__ticks num" aria-hidden="true">
-      <span>0</span>
-      <span>5</span>
-      <span>10</span>
-      <span>15</span>
-    </p>
     <p class="hm__caveat">{caveat}</p>
   </div>
 )}

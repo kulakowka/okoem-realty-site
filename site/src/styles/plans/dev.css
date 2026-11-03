@@ -17,7 +17,7 @@
     align-items: start;
   }
   .plan-dev__mob {
-    inline-size: 328px;
+    inline-size: min(328px, 100%); /* резиновый на 320 (ревью дизайна P2-17) */
   }
   .plan-dev__desk {
     inline-size: min(755px, 100%);
@@ -30,6 +30,10 @@
   .plan-dev__table {
     border-collapse: collapse;
     font-size: var(--fs-sm);
+  }
+  .plan-dev__table caption {
+    caption-side: top;
+    text-align: start;
   }
   .plan-dev__table :is(td, th) {
     padding: var(--space-1) var(--space-3);

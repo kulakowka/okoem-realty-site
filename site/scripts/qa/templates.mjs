@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { match } from '../../src/lib/routes.ts';
 
 export const TEMPLATES_FILE = fileURLToPath(new URL('../../src/data/templates.json', import.meta.url));
-const LCP = ['img[data-lcp]', 'h1', '[data-price]'];
+/** Селекторы LCP-узла (D98 п. 3, D113): один или список через запятую */
+export const LCP = ['img[data-lcp]', 'h1', '[data-price]', '[data-disclaimer]'];
+const lcpOk = (v) => typeof v === 'string' && v.split(',').every((x) => LCP.includes(x.trim()));
 
 /** @typedef {{ t: string, url: string, variant: string, lcp: string, states?: string[], fixture?: string, pending?: boolean }} TemplateEntry */
 /** @typedef {TemplateEntry & { key: string }} Template */
@@ -67,7 +69,7 @@ export function checkTemplates(entries, dist) {
   for (const e of entries) {
     const at = `${e.key} ${e.url}`;
     if (!/^T\d{2}[a-z]?$/.test(e.t) || !e.url?.startsWith('/') || !e.variant) errors.push(`[templates] ${at}: схема записи`);
-    if (!LCP.includes(e.lcp)) errors.push(`[templates] ${at}: lcp «${e.lcp}» вне ${LCP.join(' · ')}`);
+    if (!lcpOk(e.lcp)) errors.push(`[templates] ${at}: lcp «${e.lcp}» вне ${LCP.join(' · ')}`);
     if (urls.has(e.url)) errors.push(`[templates] ${at}: URL повторяется`);
     urls.add(e.url);
     const t = templateOf(e.url);

@@ -15,7 +15,7 @@ export interface MediaFrame {
   caption?: string;
   ai: boolean;
   dominant?: string;
-  zhk?: string;
+  zhk?: string | null; // общие кадры G-* — null
   kind?: string;
   placeholder?: boolean;
   sha256?: string;

@@ -203,3 +203,42 @@ describe('lotSlots', () => {
     expect(s.keys).toBe('Дом сдан');
   });
 });
+
+describe('badgesFor (30 §30.10): ≤ 2, порядок и виды', async () => {
+  const { badgesFor, zhkStage } = await import('./status.ts');
+  const { quarterText } = await import('../format.ts');
+  const lot = (o: Partial<Parameters<typeof badgesFor>[0]['lot'] & object> = {}) => ({
+    status: 'free' as const,
+    promo: null,
+    finish: 'prefinish' as const,
+    outdoor: [] as { type: 'loggia' | 'balcony' | 'terrace' | 'garden'; area: number; k: 0 | 0.3 | 0.5 }[],
+    ...o,
+  });
+  it('ЖК: стадия с иконкой → акция', () => {
+    expect(badgesFor({ zhk: { saleState: 'built', salesStart: null, keysQuarter: null } }, { promoChip: '−5 % · до 30.11' })).toEqual([
+      { kind: 'ok', text: 'Сдан · ключи сразу', icon: 'key-round' },
+      { kind: 'promo', text: '−5 % · до 30.11' },
+    ]);
+    expect(zhkStage({ saleState: 'sale', salesStart: null, keysQuarter: '2027-Q3' })).toEqual({
+      kind: 'neutral',
+      text: `Строится · ${quarterText('2027-Q3')}`,
+      icon: 'hard-hat',
+    });
+    expect(zhkStage({ saleState: 'presale', salesStart: '2026-11-14', keysQuarter: null })?.kind).toBe('brand');
+    expect(zhkStage({ saleState: 'concept', salesStart: null, keysQuarter: null })).toBeNull();
+  });
+  it('лот: бронь — единственный warn; не больше двух; терраса раньше сада', () => {
+    const promo = { slug: 'tz-terrasy-5', chip: '−5 % · до 30.11', end: '2026-11-30' };
+    const terrace = [{ type: 'terrace' as const, area: 12, k: 0.3 as const }];
+    expect(badgesFor({ lot: lot({ status: 'reserved', promo, outdoor: terrace }) })).toEqual([
+      { kind: 'warn', text: 'Бронь', icon: 'lock' },
+      { kind: 'promo', text: '−5 % · до 30.11' },
+    ]);
+    expect(badgesFor({ lot: lot({ finish: 'final', outdoor: terrace }) }, { baseFinish: 'prefinish' }).map((b) => b.text)).toEqual([
+      'С отделкой',
+      'Терраса',
+    ]);
+    expect(badgesFor({ lot: lot({ finish: 'final' }) }, { baseFinish: 'final' })).toEqual([]);
+    expect(badgesFor({ lot: lot() }).every((b) => b.kind !== 'warn')).toBe(true);
+  });
+});

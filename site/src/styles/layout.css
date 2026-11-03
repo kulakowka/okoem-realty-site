@@ -1,35 +1,36 @@
 /* Каркас (критический CSS, 30 §30.5, §30.8, 40 §40.6.4): сетка, плашка, шапка, подменю ЖК, крошки, бар, cookie.
    Сдвиг sticky и fixed — только translate; переменные слоёв (§7.3 В) пишет core. */
 @layer layout {
+  /* Поля страницы не меньше выреза экрана: viewport-fit=cover (D117) — в альбомной ориентации iPhone */
   :root {
     --cols: 4;
-    --page-margin: 16px;
+    --page-margin: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
     --gutter: 12px;
     --container: min(100% - 2 * var(--page-margin), var(--container-max));
   }
   @media (width >= 24.375em) {
     :root {
-      --page-margin: 20px;
+      --page-margin: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
       --gutter: 16px;
     }
   }
   @media (width >= 37.5em) {
     :root {
       --cols: 8;
-      --page-margin: 32px;
+      --page-margin: max(32px, env(safe-area-inset-left), env(safe-area-inset-right));
       --gutter: 20px;
     }
   }
   @media (width >= 64em) {
     :root {
       --cols: 12;
-      --page-margin: 40px;
+      --page-margin: max(40px, env(safe-area-inset-left), env(safe-area-inset-right));
       --gutter: 24px;
     }
   }
   @media (width >= 80em) {
     :root {
-      --page-margin: 64px;
+      --page-margin: max(64px, env(safe-area-inset-left), env(safe-area-inset-right));
     }
   }
   @media (width >= 100em) {
@@ -49,11 +50,6 @@
   .section {
     padding-block: var(--section-y);
   }
-  @media (width < 64em) {
-    body {
-      padding-block-end: var(--bar-h);
-    }
-  }
 
   /* Демо-плашка (D80): 28, одна строка, первый ребёнок — skip-link */
   .demo-bar {
@@ -65,14 +61,22 @@
     background: var(--chalk-200);
     color: var(--ink-900);
   }
+  /* Многоточие — у текста, ссылки вне клипа: кольцо фокуса не режется (30 §30.6, 2.4.7) */
   .demo-bar .disclaimer {
-    overflow: hidden;
+    max-inline-size: none;
+    display: flex;
+    gap: 0.3em;
+    min-inline-size: 0;
     color: inherit;
     font: 500 0.75rem/1rem var(--font-sans);
     white-space: nowrap;
+  }
+  .disclaimer__clip {
+    overflow: hidden;
+    min-inline-size: 0;
     text-overflow: ellipsis;
   }
-  .demo-bar a {
+  :where(.demo-bar) a {
     color: inherit;
   }
   .demo-bar .icon {
@@ -206,7 +210,7 @@
       gap: var(--space-4);
     }
     .hdr__logo {
-      margin-inline-end: 0;
+      margin-inline-end: var(--space-4); /* + gap 16 = 32 до «Проекты» (ревью P2-4) */
     }
     .logo {
       block-size: 24px;
@@ -214,6 +218,9 @@
     .hdr__nav {
       display: block;
       margin-inline-end: auto;
+    }
+    .hdr__phone {
+      margin-inline-start: var(--space-4); /* утилиты — кластер ≥ 32 от меню */
     }
     .hdr__phone {
       display: block;
@@ -236,28 +243,31 @@
       --btn-bd: var(--color-primary);
     }
   }
-  /* ≥ 80em — полный состав; «Стройка» и «Акции» в верхнем уровне — с 100em, до того в «О компании ▾» ([header-fit] 1280) */
+  /* ≥ 80em (D116, [header-fit] 1280): меню 16/24 через 24, «Акции» в верхнем уровне, ⇄; «Стройка», «Написать»
+     и «… на показ» у CTA — со 100em */
   @media (width >= 80em) {
+    .hdr__menu {
+      gap: var(--space-6);
+    }
     .hdr__item {
       font-size: 1rem;
       line-height: 1.5rem;
     }
+    .hdr__cmp {
+      display: grid;
+    }
+    .hdr__wide--80 {
+      display: revert;
+    }
+  }
+  /* «Написать» — со 100em (D116): на 80–99.99em место отдано «Акциям»; «Написать» — в футере и на /kontakty/ */
+  @media (width >= 100em) {
+    .hdr__wide,
     .hdr__cta-tail {
       display: revert;
     }
     .hdr__write {
       display: inline-flex;
-    }
-    .hdr__cmp {
-      display: grid;
-    }
-  }
-  @media (width >= 100em) {
-    .hdr__menu {
-      gap: var(--space-6);
-    }
-    .hdr__wide {
-      display: revert;
     }
   }
 
@@ -404,8 +414,27 @@
     align-items: center;
     gap: var(--space-2) var(--space-3);
   }
+  /* Навигационные списки — без подчёркивания, 2 px по hover и фокусу; ссылки в тексте и оговорках — подчёркнуты */
+  :is(.site-list, .crumbs) a {
+    text-decoration: none;
+  }
+  :is(.site-list, .crumbs) a:focus-visible {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.site-list, .crumbs) a:hover {
+      text-decoration: underline 2px;
+      text-underline-offset: 0.2em;
+    }
+  }
 
-  /* Крошки (30 §30.7.5): одна строка со скроллом к концу */
+  /* Крошки (30 §30.7.5): одна строка со скроллом к концу; внутри другого контейнера свой .container не отступает
+     второй раз (ревью P2-8) */
+  :where(.container) .crumbs {
+    inline-size: auto;
+    margin-inline: 0;
+  }
   .crumbs ol {
     display: flex;
     gap: var(--space-2);
@@ -495,7 +524,8 @@
   .bar__tail {
     display: none;
   }
-  @container bar (width < 22.5em) {
+  /* Контейнер меряет content-box (вьюпорт − 16): 21.5em — 344 px при вьюпорте 360; 3 слота влезают с 360 (ревью P1-4) */
+  @container bar (width < 21.5em) {
     .bar--i3 .bar__row {
       --bar-icons: 2;
     }
@@ -506,7 +536,7 @@
       display: none;
     }
   }
-  @container bar (width >= 25em) {
+  @container bar (width >= 24em) {
     .bar__tail {
       display: inline;
     }
@@ -517,7 +547,7 @@
     }
   }
   html.cta-in-view .mobile-bar,
-  html:has(dialog[open]:modal, #cell-preview:popover-open) .mobile-bar,
+  html:has(dialog[open]:modal, [id='cell-preview']:popover-open) .mobile-bar,
   html:has(:is(input:not([type]), input:is([type='text'], [type='tel'], [type='email'], [type='search'], [type='number']), textarea):focus)
     .mobile-bar {
     translate: 0 calc(100% + env(safe-area-inset-bottom));
@@ -549,6 +579,12 @@
   }
   .cookie__actions .btn {
     padding-inline: var(--space-3);
+  }
+  @media (width < 24.375em) {
+    .cookie__actions .btn {
+      padding-inline: var(--space-2);
+      font-size: 0.875rem;
+    }
   }
   .cookie__long {
     display: none;

@@ -12,6 +12,7 @@ import HorizonMeter from '~/components/ui/HorizonMeter.astro';
 import Icon from '~/components/ui/Icon.astro';
 import Img from '~/components/ui/Img.astro';
 import Sheet from '~/components/ui/Sheet.astro';
+import SectionHeader from '~/components/ui/SectionHeader.astro';
 import Tabs from '~/components/ui/Tabs.astro';
 import type { HorizonView } from '~/components/ui/horizon';
 import { IMG } from '~/lib/images';
@@ -19,26 +20,24 @@ import { legend } from '~/lib/legend';
 
 const asOf = legend().asOf();
 const far: HorizonView = {
-  side: 'T',
+  side: 'valley',
   band: 'high',
   horizonKm: 12,
   openSectorDeg: 150,
   sunHoursMarch: 9.9,
   note: null,
   asOf,
-  nature: 'valley',
 };
 const near: HorizonView = {
-  side: 'B',
+  side: 'forest',
   band: 'low',
   horizonKm: 0.04,
   openSectorDeg: 45,
   sunHoursMarch: 5.4,
   note: 'Сосны в 40 метрах',
   asOf,
-  nature: 'forest',
 };
-const sun: HorizonView = { side: 'R', band: 'mid', horizonKm: 1.4, openSectorDeg: 70, sunHoursMarch: 8.3, note: null, asOf };
+const sun: HorizonView = { side: 'yard', band: 'mid', horizonKm: 1.4, openSectorDeg: 70, sunHoursMarch: 8.3, note: null, asOf };
 const start = legend().d('2026-11-14');
 ---
 
@@ -62,7 +61,7 @@ const start = legend().d('2026-11-14');
     <p>
       <Button>Записаться на показ</Button>
       <Button variant="secondary" icon="calendar-check">
-        Секундарная M
+        Вторичная M
       </Button>
       <Button variant="primary" size="l">
         Primary L
@@ -142,6 +141,230 @@ const start = legend().d('2026-11-14');
     <Disclaimer kind="price" variant="short" />
     <Disclaimer kind="render" />
     <Disclaimer kind="demo" variant="form" />
+    <h2>Поля и выбор (30 §30.7.2)</h2>
+    <form class="field-stack" action="/dev/core/" method="get" novalidate>
+      <div class="field">
+        <label class="field__label" for="k-name">
+          Имя
+        </label>
+        <input class="field__input" id="k-name" name="name" autocomplete="name" />
+      </div>
+      <div class="field">
+        <label class="field__label" for="k-tel">
+          Телефон
+        </label>
+        <input
+          class="field__input"
+          id="k-tel"
+          name="tel"
+          type="tel"
+          required
+          aria-invalid="true"
+          aria-describedby="k-tel-err"
+          value="+7 (9"
+        />
+        <p class="field__err" id="k-tel-err">
+          <Icon name="triangle-alert" />
+          Проверьте номер: нужно 10 цифр после +7
+        </p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="k-mail">
+          Почта <span class="field__opt">(необязательно)</span>
+        </label>
+        <input class="field__input" id="k-mail" name="mail" type="email" value="anna@example.ru" aria-describedby="k-mail-ok" />
+        <p class="field__ok" id="k-mail-ok">
+          <Icon name="circle-check" />
+          Проверено
+        </p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="k-zhk">
+          Жилой комплекс
+        </label>
+        <span class="field__select">
+          <select class="field__input" id="k-zhk" name="zhk">
+            <option>Тихий затон</option>
+            <option>Ольховый яр</option>
+          </select>
+          <Icon name="chevron-down" />
+        </span>
+        <p class="field__hint" id="k-zhk-hint">
+          Покажем квартиры этого ЖК
+        </p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="k-off">
+          Корпус
+        </label>
+        <input class="field__input" id="k-off" name="off" disabled value="Выберите ЖК" />
+      </div>
+      <div class="field">
+        <label class="field__label" for="k-msg">
+          Комментарий <span class="field__opt">(необязательно)</span>
+        </label>
+        <textarea class="field__input" id="k-msg" name="msg"></textarea>
+      </div>
+      <fieldset class="field">
+        <legend class="field__label">Согласия</legend>
+        <label class="check">
+          <input type="checkbox" name="pd" required /> Согласен на обработку персональных данных
+        </label>
+        <label class="check">
+          <input type="checkbox" name="ad" checked /> Согласен получать рекламу
+        </label>
+        <label class="check">
+          <input type="checkbox" name="x" disabled /> Недоступно
+        </label>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="field__label">Формат показа</legend>
+        <label class="check">
+          <input type="radio" name="fmt" checked /> Офис продаж
+        </label>
+        <label class="check">
+          <input type="radio" name="fmt" /> В ЖК
+        </label>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="field__label">Сколько комнат</legend>
+        <label class="choice">
+          <input type="radio" name="rooms" checked />
+          Две
+          <Icon name="check" />
+        </label>
+        <label class="choice">
+          <input type="radio" name="rooms" />
+          Три
+          <Icon name="check" />
+        </label>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="field__label">Срок</legend>
+        <div class="seg">
+          <label>
+            <input type="radio" name="term" />
+            10 лет
+          </label>
+          <label>
+            <input type="radio" name="term" checked />
+            20 лет
+          </label>
+          <label>
+            <input type="radio" name="term" />
+            30 лет
+          </label>
+        </div>
+      </fieldset>
+      <fieldset class="field slider">
+        <legend class="field__label">Цена, млн ₽</legend>
+        <div class="slider__track slider__track--demo">
+          <input type="range" min="9" max="72" value="12" aria-label="Цена от" aria-valuetext="12 млн ₽" />
+          <input type="range" min="9" max="72" value="40" aria-label="Цена до" aria-valuetext="40 млн ₽" />
+        </div>
+        <div class="slider__fields">
+          <input class="field__input" inputmode="decimal" value="12" aria-label="Цена от, млн ₽" />
+          <input class="field__input" inputmode="decimal" value="40" aria-label="Цена до, млн ₽" />
+        </div>
+      </fieldset>
+      <p class="status status--err" role="status">
+        <Icon name="triangle-alert" />
+        <span>Не отправилось. Позвоните +7 (495) 000-00-00 или напишите в MAX</span>
+        <button class="btn btn--secondary btn--s" type="button">
+          Повторить
+        </button>
+      </p>
+      <p class="status status--info" role="status">
+        <Icon name="info" />
+        <span>Это демо: заявка никуда не уйдёт.</span>
+      </p>
+      <p class="status status--warn" role="status">
+        <Icon name="triangle-alert" />
+        <span>Не получилось обновить список. Показаны квартиры на 1 ноября</span>
+      </p>
+    </form>
+    <details class="fold">
+      <summary>
+        Выбрать формат и время (необязательно)
+        <Icon name="chevron-down" />
+      </summary>
+      <p>Поля формы показа — 80, тексты — 70.</p>
+    </details>
+    <SectionHeader
+      eyebrow="Покупка"
+      title="Как купить квартиру"
+      lede="Ипотека, рассрочка, обмен — условия и расчёт в одном месте."
+      all={{ href: '/kak-kupit/', label: 'Все способы покупки' }}
+    />
+    <div class="data-table" role="region" tabindex="0" aria-labelledby="k-table">
+      <table>
+        <caption id="k-table">Эта планировка на других этажах</caption>
+        <thead>
+          <tr>
+            <th scope="col">№</th>
+            <th scope="col" class="num">
+              Цена
+            </th>
+            <th scope="col" class="num" aria-sort="ascending">
+              Этаж
+            </th>
+            <th scope="col">Статус</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>118</td>
+            <td class="num">18 412 000 ₽</td>
+            <td class="num">7</td>
+            <td>Свободна</td>
+          </tr>
+          <tr>
+            <td>124</td>
+            <td class="num">18 640 000 ₽</td>
+            <td class="num">8</td>
+            <td>
+              <Badge kind="warn" icon="lock">
+                Бронь
+              </Badge>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <nav aria-label="Страницы новостей">
+      <ul class="pager" role="list">
+        <li>
+          <a href="/dev/core/" aria-label="Предыдущая страница">
+            <Icon name="chevron-left" />
+          </a>
+        </li>
+        <li class="pager__n">
+          <a href="/dev/core/">1</a>
+        </li>
+        <li class="pager__n">
+          <span aria-current="page">2</span>
+        </li>
+        <li class="pager__n">
+          <a href="/dev/core/">3</a>
+        </li>
+        <li class="pager__of">
+          <span>2 из 8</span>
+        </li>
+        <li>
+          <a href="/dev/core/" aria-label="Следующая страница">
+            <Icon name="chevron-right" />
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <div class="empty">
+      <Icon name="search" />
+      <p>Под эти фильтры квартир нет</p>
+      <button class="btn btn--secondary" type="button">
+        Сбросить
+      </button>
+    </div>
+    <div class="skel skel--line" aria-hidden="true"></div>
     <h2>Предохранитель дат (D83)</h2>
     <p>
       <span data-before={start}>Старт продаж — скоро</span>

@@ -398,3 +398,51 @@ export function slotLotOfRow(c: ClientCatalog, i: number): SlotLot {
     promo: pm ? { slug: pm[0], chip: pm[1], end: pm[2] } : null,
   };
 }
+
+// ── Бейджи (30 §30.10, 30 §30.7.4): ≤ 2; <Badge> только рисует ──
+
+export type BadgeKindView = 'ok' | 'warn' | 'neutral' | 'brand' | 'promo';
+export interface BadgeView {
+  kind: BadgeKindView;
+  text: string;
+  icon?: string;
+  /** brand «Старт продаж»: дата для версий data-before / data-after (D83) */
+  date?: string;
+}
+type ZhkBadgeInput = { saleState: SaleState; salesStart: string | null; keysQuarter: string | null };
+type LotBadgeInput = Pick<LotView, 'status' | 'promo' | 'finish' | 'outdoor'>;
+
+/** Стадия ЖК: «Сдан · ключи сразу» ok + key-round · «Строится · {quarter}» neutral + hard-hat · «Старт продаж · {date}» brand */
+export function zhkStage(z: ZhkBadgeInput): BadgeView | null {
+  if (z.saleState === 'concept') return null;
+  if (z.saleState === 'built') return { kind: 'ok', text: 'Сдан · ключи сразу', icon: 'key-round' };
+  if (z.saleState === 'presale' && z.salesStart)
+    return { kind: 'brand', text: `Старт продаж · ${dayMonth(z.salesStart)}`, date: z.salesStart };
+  return { kind: 'neutral', text: z.keysQuarter ? `Строится · ${quarterText(z.keysQuarter)}` : 'Строится', icon: 'hard-hat' };
+}
+
+/**
+ * Бейджи карточки (30 §30.10). Лот: «Бронь» warn (только reserved) → акция → отделка не по умолчанию → терраса или сад.
+ * ЖК: стадия → акция. Не больше двух; «Осталось N», «Вид {km} км», «В вашем бюджете» — не в MVP.
+ */
+export function badgesFor(
+  e: { lot: LotBadgeInput; zhk?: never } | { zhk: ZhkBadgeInput; lot?: never },
+  ctx: { baseFinish?: LotView['finish']; promoChip?: string } = {},
+): BadgeView[] {
+  const out: BadgeView[] = [];
+  if (e.zhk) {
+    const s = zhkStage(e.zhk);
+    if (s) out.push(s);
+    if (ctx.promoChip) out.push({ kind: 'promo', text: ctx.promoChip });
+    return out.slice(0, 2);
+  }
+  const l = e.lot;
+  if (l.status === 'reserved') out.push({ kind: 'warn', text: 'Бронь', icon: 'lock' });
+  if (l.promo) out.push({ kind: 'promo', text: l.promo.chip });
+  if ((l.finish === 'final' || l.finish === 'design') && ctx.baseFinish && l.finish !== ctx.baseFinish)
+    out.push({ kind: 'neutral', text: 'С отделкой' });
+  const types = new Set(l.outdoor.map((o) => o.type));
+  if (types.has('terrace')) out.push({ kind: 'neutral', text: 'Терраса' });
+  else if (types.has('garden')) out.push({ kind: 'neutral', text: 'Сад' });
+  return out.slice(0, 2);
+}

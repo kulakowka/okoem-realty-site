@@ -1,15 +1,16 @@
 ---
 // #menu (20 §20.2.4, 30 §30.8, D77, D88 п. 5): <dialog> на весь экран, клонируется L1 из <template id="tpl-menu">.
-// Номер текстом → [Подобрать квартиру] Secondary L → группы <details> (состав = мега-меню) → «Написать в MAX»,
-// «Написать во ВКонтакте», «Электронная почта» → «Новости в Telegram» → sticky Primary L «Записаться на показ».
+// Номер текстом → [Подобрать квартиру] Secondary L → Проекты (ЖК со стадией строкой 14/20) → Квартиры → Покупка →
+// Стройка → Акции → Коммерческая → Паркинг и кладовые → О компании → Контакты (20 §20.2.4) → «Написать в MAX»,
+// «Написать во ВКонтакте», «Электронная почта» → «Новости в Telegram» (telegram 20) → sticky Primary L «Записаться на показ».
 // Каждая ссылка #menu есть в футере (link-graph). Без цен и счётчиков. В демо мессенджеры → /o-proekte/#messendzhery (D84).
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
-import Badge from '../ui/Badge.astro';
 import Icon from '../ui/Icon.astro';
 import { company } from './chrome-data';
 import { groups, stage, topLinks, zhkList } from './nav';
 import { isPublished } from '~/lib/published';
+import Group from './MenuGroup.astro';
 
 interface Props {
   quiz: boolean;
@@ -51,7 +52,7 @@ const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
         {zhkList().map((z) => (
           <li>
             <a class="menu__zhk" href={url.zhk(z)}>
-              ЖК «{z.name}»<Badge kind={stage(z).kind}>{stage(z).text}</Badge>
+              ЖК «{z.name}»<span class="menu__stage">{stage(z).text}</span>
             </a>
           </li>
         ))}
@@ -62,38 +63,22 @@ const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
         )}
       </ul>
     </details>
-    {[kvartiry, pokupka, about].map(
-      (g) =>
-        g && (
-          <details class="menu__group">
-            <summary>
-              {g.label}
-              <Icon name="chevron-down" />
-            </summary>
-            <ul role="list">
-              {g.links
-                .filter((l) => !l.narrow && l.href !== kontakty)
-                .map((l) => (
-                  <li>
-                    <a href={l.href}>{l.label}</a>
-                  </li>
-                ))}
-            </ul>
-          </details>
-        ),
-    )}
+    {[kvartiry, pokupka].map((g) => g && <Group group={g} />)}
     <ul class="menu__flat" role="list">
       {rest.map((l) => (
         <li>
           <a href={l.href}>{l.label}</a>
         </li>
       ))}
-      {isPublished(kontakty) && (
+    </ul>
+    {about && <Group group={about} />}
+    {isPublished(kontakty) && (
+      <ul class="menu__flat" role="list">
         <li>
           <a href={kontakty}>Контакты</a>
         </li>
-      )}
-    </ul>
+      </ul>
+    )}
     <ul class="menu__channels" role="list">
       <li>
         <a href={company.channels.max.url}>
@@ -108,11 +93,16 @@ const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
         </a>
       </li>
       <li>
-        <a href={`mailto:${company.email.sales}`}>Электронная почта</a>
+        <a class="menu__noicon" href={`mailto:${company.email.sales}`}>
+          Электронная почта
+        </a>
       </li>
     </ul>
     <p class="menu__tg">
-      <a href={company.channels.telegram.url}>Новости в Telegram</a>
+      <a href={company.channels.telegram.url}>
+        <Icon name="telegram" />
+        Новости в Telegram
+      </a>
     </p>
   </div>
   <div class="menu__foot">

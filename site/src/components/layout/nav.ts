@@ -1,16 +1,18 @@
 // Состав навигации (20 §20.2.2–20.2.8): мега-меню, #menu, футер, подменю ЖК, бар. Пункт есть, только если
 // страница опубликована (`published()`, D79): «нет опубликованной страницы — нет пункта». Без цен и счётчиков (D89 п. 6).
-import { COMPANY_LABELS, LABELS, WAY_LABELS, ZHK_SECTION_LABELS, isPublished } from '~/lib/published';
+import { COMPANY_LABELS, LABELS, WAY_LABELS, ZHK_SECTION_LABELS, isPublished, published } from '~/lib/published';
 import { WAYS, match, url, type CompanyPage } from '~/lib/routes';
-import { quarterText, dayMonth } from '~/lib/format';
-import { legend } from '~/lib/legend';
-import { ZHK, type ZhkChrome } from './chrome-data';
+import { zhkStage, type BadgeView } from '~/lib/catalog/status';
+import type { ZhkView } from '~/types/catalog';
+import { ZHK } from './chrome-data';
 
 export interface NavLink {
   href: string;
   label: string;
-  /** Только ≥ 64em и < 80em: «Акции» и «Стройка» уходят в «О компании ▾» (D88 п. 1) */
+  /** Пункт «при нехватке» (D88 п. 1): в «О компании ▾», пока шапке не хватает места */
   narrow?: boolean;
+  /** С какой ширины пункт — в верхнем уровне шапки (D116): «Акции» — 80em, «Стройка» — 100em */
+  wide?: 80 | 100;
 }
 export interface NavGroup {
   key: 'proekty' | 'kvartiry' | 'pokupka' | 'o-kompanii';
@@ -21,13 +23,11 @@ export interface NavGroup {
 const pub = (links: (NavLink | undefined | false)[]): NavLink[] => links.filter((l): l is NavLink => !!l && isPublished(l.href));
 const company = (s: CompanyPage, label = COMPANY_LABELS[s]): NavLink => ({ href: url.company(s), label });
 
-/** Бейдж стадии ЖК (30 §30.10): «Сдан · ключи сразу», «Строится · {quarter}», «Старт продаж · {date}» */
-export function stage(z: ZhkChrome): { kind: 'ok' | 'neutral' | 'brand'; text: string; date?: string } {
-  const l = legend();
-  if (z.saleState === 'built') return { kind: 'ok', text: 'Сдан · ключи сразу' };
-  if (z.saleState === 'presale' && z.salesStart)
-    return { kind: 'brand', text: `Старт продаж · ${dayMonth(l.d(z.salesStart))}`, date: l.d(z.salesStart) };
-  return { kind: 'neutral', text: z.keysQuarter ? `Строится · ${quarterText(l.q(z.keysQuarter))}` : 'Строится' };
+/** Стадия ЖК для бейджа и строки #menu — zhkStage() data (30 §30.10); даты ZhkView уже со сдвигом эпохи */
+export function stage(z: Pick<ZhkView, 'saleState' | 'salesStart' | 'keysQuarter'>): BadgeView {
+  const s = zhkStage(z);
+  if (!s) throw new Error('[nav] concept-ЖК в каркасе (D10)');
+  return s;
 }
 
 /** ЖК, у которых есть страница */
@@ -50,7 +50,10 @@ export function groups(): NavGroup[] {
       label: 'Квартиры',
       links: pub([
         { href: url.kvartiry(), label: 'Все квартиры' },
-        // TODO(data): T16 ≤ 6 — из site/seo/landings.json
+        ...published()
+          .filter((p) => p.t === 'T16')
+          .slice(0, 6)
+          .map((p) => ({ href: p.path, label: p.label })),
         ...sale.map((z) => ({ href: url.catalog(z), label: `Квартиры в ЖК «${z.name}»` })),
         ...ZHK.filter((z) => z.gates.chess).map((z) => ({ href: url.chess(z), label: `Шахматка «${z.name}»` })),
       ]),
@@ -73,18 +76,18 @@ export function groups(): NavGroup[] {
         company('faq'),
         company('kontakty'),
         company('o-proekte', 'О проекте (демо)'),
-        { href: url.hodHub(), label: 'Стройка', narrow: true },
-        { href: url.akcii(), label: LABELS.T19, narrow: true },
+        { href: url.hodHub(), label: 'Стройка', narrow: true, wide: 100 },
+        { href: url.akcii(), label: LABELS.T19, narrow: true, wide: 80 },
       ]),
     },
   ];
 }
 
-/** Пункты шапки без раскрытия (≥ 80em; 64–79.99em — в «О компании ▾») */
+/** Пункты шапки без раскрытия (D116): «Акции» — с 80em, «Стройка» — с 100em; уже — в «О компании ▾» */
 export const topLinks = (): NavLink[] =>
   pub([
-    { href: url.hodHub(), label: 'Стройка' },
-    { href: url.akcii(), label: LABELS.T19 },
+    { href: url.hodHub(), label: 'Стройка', wide: 100 },
+    { href: url.akcii(), label: LABELS.T19, wide: 80 },
   ]);
 
 export interface SubnavItem {
@@ -112,7 +115,7 @@ const SECTION_OF: Record<string, keyof typeof ZHK_SECTION_LABELS> = {
   T13: 'T13',
   T14: 'T14',
 };
-export function subnav(z: ZhkChrome, path: string): SubnavItem[] {
+export function subnav(z: ZhkView, path: string): SubnavItem[] {
   const cur = SECTION_OF[match(path)?.route.t ?? ''];
   const L = ZHK_SECTION_LABELS;
   const rows: [keyof typeof L, string][] = [
