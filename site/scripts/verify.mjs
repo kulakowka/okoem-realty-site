@@ -183,7 +183,11 @@ function pick(specs, d = dist) {
 }
 const zoneTemplates = () => (zone ? selectTemplates(templates, zones[zone].templates).map((e) => e.key) : null);
 const allDelivered = templates.every((e) => !e.pending); // интеграция: все шаблоны сданы
-const delivered = new Set(templates.filter((e) => !e.pending).map((e) => e.t));
+/** Сдан ли шаблон цели ссылки: эталон с этим URL — по нему; иначе шаблон сдан, когда сданы все его варианты (T27) */
+const awaited = (path, t) =>
+  templates.some((e) => e.url === path)
+    ? templates.some((e) => e.url === path && e.pending)
+    : templates.some((e) => e.t === t && e.pending);
 const pendingUrl = new Map(templates.map((e) => [e.url, !!e.pending]));
 
 // ── сервер h2.mjs ──
@@ -537,7 +541,7 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
         const t = match(path)?.route.t;
         const msg = `[links] ${l.status} ${path} ← ${l.parent ? new URL(l.parent).pathname : '—'}`;
         // цель — страница шаблона, который ещё не сдан: ждём; после интеграции (pending нет) — ошибка
-        if (t && !allDelivered && !delivered.has(t)) warnings.push(`${msg} (${t} ещё не сдан)`);
+        if (t && !allDelivered && awaited(path, t)) warnings.push(`${msg} (${t} ещё не сдан)`);
         else errors.push(msg);
       }
       return { errors, warnings, note: `ссылок ${j.links.length}, битых путей ${seen.size}` };

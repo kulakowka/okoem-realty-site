@@ -69,4 +69,17 @@
 
 ## Как проверено
 
-Сборки `audit · open · 2026-11-01` (2 страницы + 132 файла планов), `astro check`, vitest, `verify` (полный: LH mobile и desktop × 3, `closed`, `audit-ym`), Playwright-замеры шапки 1024/1280/1440/1600, бара 320/360/375/390, skip-link в фокусе, вордмарка; скриншоты `/` 1280 и 404 375. Числа — в журнале SPEC 1.3 и строке коммита.
+| Проверка | Итог |
+|---|---|
+| `npm run build` (`audit · open · 2026-11-01`) | ✅ 2 страницы + 132 файла `/plans/*`; L1 инлайн 1 074 Б br, L0 448 Б, frame 2,0 КБ, инлайн-CSS 6,0 КБ, `site.css` 2,3 КБ |
+| `astro check` · vitest | ✅ 193 файла, 0 / 0 / 0 · ✅ 520 тестов, 33 файла (новые: `contract`, `port`, `br-cache`, `badgesFor`, `meta()`, `[gen]`, `lcp`-списки, `hm__bar`) |
+| `verify` полный (LH mobile и desktop × 3) | ✅ зелёный, 178 с: красных 0; skip — гейты qa-gates и фазы 1 qa (честные: скриптов ещё нет); предупреждения — 47 ссылок на несданные шаблоны, `.venv` и stylelint (qa), `[lcp-element]` у временной главной T01 (pending, complex) |
+| Lighthouse 13.6 скелета | `/` mobile 100 · 100 · 100 · 100 (LCP 949 мс, CLS 0, крит. 57,7 КБ), desktop 100 × 4 (253 мс); `/404.html` 100 × 3 mobile и desktop, LCP-узел — `h1`; `closed` — SEO 100; `audit-ym` — 100 × 4 |
+| `verify --zone core` | ✗ одна ошибка — `[links] 404 /karta-sayta/`: свой эталон core (`T27:karta-sayta`) теперь «сдан» (D112), страница — фаза 1 core (D79). Так и задумано: зона не сдаётся, пока её шаблона нет |
+| `zone-guard --self-test` | ✅ 335 файлов, у каждого один владелец |
+| worktree зоны | ✅ ручной прогон шагов `zone.sh setup` в scratch-worktree: `git status` чист (симлинки — в `zone.exclude`), sparse-checkout и `excludesFile` — только в конфиге worktree, сборка с симлинком `node_modules` и `OUT_DIR` вне репозитория — зелёная. `.wt/` не трогали |
+| Замеры Playwright | `[header-fit]` 1024 — 944/944, 1280 — 1152/1152, 1440 — 1312/1312, 1600 — 1440/1440, кластеры ≥ 32; бар 320 — 2 слота, 360/375/390 — 3, переполнения нет; skip-link в фокусе `#fff` на `#191C18`; вордмарк футера — `night-text` |
+| axe `/dev/core/` (кит) | ✅ 0 нарушений при 390, 1440 и `forced-colors` |
+| Скриншоты | `/` 1280, `/404.html` 375, витрина кита 1440 — глазами |
+
+**Не закрыто (вне фундамента):** `realty-site/.venv` (предупреждение `env`: `build-fonts.sh` берёт Python из `furniture-site/.venv` через `PYTHON`); stylelint-конфиг, `first-screen.mjs` с `[bar-fit]` по числу слотов и e2e-контраст skip-link — qa, фаза 1; геометрии L13, L27, L31, T02 — plans, первая неделя фазы 1.
