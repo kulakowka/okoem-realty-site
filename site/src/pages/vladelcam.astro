@@ -1,0 +1,102 @@
+---
+// T27 /vladelcam/ (20 §20.19, 01 §5.9, D55, 70 §70.13): крошки → H1 «Владельцам квартир» с `.rest` (LCP-узел — h1)
+// → «Управляющая компания» (ЖК · тариф · состав: тариф — данные, состав — frontmatter `uk`; < 37.5em — карточками)
+// и «Отчёт жителям» → «Приёмка с инженером» → «Гарантия» (D55) и «Ремонт» → B13 q24, q25, q31, q32, q33 →
+// [Перезвоните мне] · номер. На /vladelcam/ ₽ без [data-price] — исключение [price-attr] (D105 п. 3).
+// Мета — meta('T27', {path, entry}); JSON-LD — graph('T27') core (WebPage).
+import Base from '~/layouts/Base.astro';
+import '~/styles/content/critical/text-hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import Head from '~/components/seo/Head.astro';
+import Button from '~/components/ui/Button.astro';
+import Icon from '~/components/ui/Icon.astro';
+import Prose from '~/components/content/Prose.astro';
+import Faq from '~/components/content/Faq.astro';
+import TextHero from '~/components/content/TextHero.astro';
+import { pageMeta, pageSections, ukTable } from '~/components/content/content';
+import { company } from '~/components/layout/chrome-data';
+import { getCatalog } from '~/lib/catalog/load';
+import { dateText, hoursText } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
+import { graph } from '~/lib/schema';
+import { meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+
+const path = Astro.url.pathname;
+const pm = await pageMeta('vladelcam');
+const s = await pageSections('vladelcam', ['uk', 'otchet', 'priemka', 'garantiya', 'remont'] as const);
+const uk = await ukTable();
+const ctx = { path, page: 'vladelcam', entry: pm.entry };
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" {...meta('T27', ctx)} jsonld={graph('T27', ctx)} />
+  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="about-hero" />
+
+  <div class="container about-owners">
+    <section class="about-owners__block" aria-labelledby="owners-uk-h">
+      <h2 id="owners-uk-h" class="about-owners__title">{tp('Управляющая компания «Окоём Сервис»')}</h2>
+      <div class="about-owners__uk">
+        <figure class="owners-uk">
+          <figcaption id="owners-uk-cap" class="owners-uk__cap">
+            {tp(`Тарифы «Окоём Сервис» по жилым комплексам, на ${dateText(getCatalog().asOf)}`)}
+          </figcaption>
+          <table class="owners-uk__table" role="table" aria-labelledby="owners-uk-cap">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">ЖК</th>
+                <th scope="col" role="columnheader">{tp('Плата за содержание')}</th>
+                <th scope="col" role="columnheader">Что входит</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {uk.map((r) => (
+                <tr role="row">
+                  <th scope="row" role="rowheader">
+                    <a href={r.href}>{tp(`«${r.name}»`)}</a>
+                  </th>
+                  <td class="owners-uk__tariff" role="cell">{tp(r.tariff)}</td>
+                  <td class="owners-uk__what" role="cell">{tp(r.services)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </figure>
+        <Prose html={s.uk.html} />
+      </div>
+    </section>
+    <section class="about-owners__block" aria-labelledby="owners-report-h">
+      <h2 id="owners-report-h" class="about-owners__title">Отчёт жителям</h2>
+      <Prose html={s.otchet.html} />
+    </section>
+    <section class="about-owners__block" aria-labelledby="owners-accept-h">
+      <h2 id="owners-accept-h" class="about-owners__title">Приёмка с инженером</h2>
+      <Prose html={s.priemka.html} class="about-owners__steps" />
+    </section>
+    <section class="about-owners__block" aria-labelledby="owners-warranty-h">
+      <h2 id="owners-warranty-h" class="about-owners__title">Гарантия</h2>
+      <Prose html={s.garantiya.html} />
+    </section>
+    <section class="about-owners__block" aria-labelledby="owners-repair-h">
+      <h2 id="owners-repair-h" class="about-owners__title">Ремонт после ключей</h2>
+      <Prose html={s.remont.html} />
+    </section>
+  </div>
+
+  <Faq refs={[24, 25, 31, 32, 33]} id="owners-faq" surface="alt" />
+
+  <section class="section about-cta about-cta--owners" aria-labelledby="about-cta-h">
+    <div class="container about-cta__inner">
+      <h2 id="about-cta-h" class="about-cta__title">{tp('Остались вопросы по дому?')}</h2>
+      <p class="about-cta__text">{tp(`Позвоните или оставьте номер — перезвоним ${hoursText(company.hours)} по Москве.`)}</p>
+      <div class="about-cta__actions">
+        <Button variant="primary" size="l" commandfor="lead" command="show-modal" value="callback" data-place="page">
+          Перезвоните мне
+        </Button>
+        <a class="btn btn--secondary btn--l" href={telHref(company.phone)}>
+          <Icon name="phone" />
+          {phoneText(company.phone)}
+        </a>
+      </div>
+    </div>
+  </section>
+</Base>

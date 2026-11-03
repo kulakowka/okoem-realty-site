@@ -1,0 +1,82 @@
+---
+// T22 /novosti/{slug}/ (20 §20.17, 50 §50.8–50.9, D105 п. 3): крошки → hero (рубрика, дата, H1, лид, обложка — LCP)
+// → текст (≤ 66ch, разделы H2) и «По теме» (ZhkCard compact, действие по рубрике, [Перезвоните мне]; ≥ 64em — справа)
+// → с акцией: Do и Dz в конце статьи → «Ещё новости» (3 NewsCard). Мета — meta('T22', {path, entry}) по frontmatter;
+// JSON-LD — graph('T22', {path, entry, images}) core: NewsArticle, author и publisher → #org, image [16:9, 4:3, 1:1].
+import type { GetStaticPaths } from 'astro';
+import Base from '~/layouts/Base.astro';
+import '~/styles/content/critical/article.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import SectionHeader from '~/components/ui/SectionHeader.astro';
+import Prose from '~/components/content/Prose.astro';
+import ArticleHero from '~/components/content/ArticleHero.astro';
+import NewsAside from '~/components/content/NewsAside.astro';
+import NewsCard from '~/components/content/NewsCard.astro';
+import { newsArticles, type Article } from '~/components/content/content';
+import { related } from '~/components/content/articles';
+import { coverJpegs } from '~/components/content/images';
+import { zhkView } from '~/lib/catalog/indexes';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { expand } from '~/lib/legend';
+import { crumbs, meta } from '~/lib/seo';
+import type { ZhkId } from '~/types/contracts';
+
+export const getStaticPaths = (async () => (await newsArticles()).map((a) => ({ params: { slug: a.slug }, props: { a } }))) satisfies GetStaticPaths;
+
+interface Props {
+  a: Article;
+}
+const { a } = Astro.props;
+const path = Astro.url.pathname;
+const all = await newsArticles();
+const more = related(a, all);
+const images = await coverJpegs(a.cover);
+const entry = { title: a.title, h1: a.h1, description: a.description, date: a.date, updatedDate: a.updatedDate };
+const ctx = { path, entry, images };
+// TODO(core): подпись Pub статьи — frontmatter title без раскрытия {{d}} (крошки, /karta-sayta/, BreadcrumbList)
+const trail = crumbs(path).map((c) => ({ ...c, label: expand(c.label) }));
+const zhks = a.projectIds.map((id) => zhkView(id as ZhkId));
+const start = a.newsKind === 'sales' ? zhks.find((z) => z.saleState === 'presale' && z.salesStart)?.salesStart : undefined;
+const offer = a.promoId;
+---
+
+<Base page="ui" barProfile="default" leadForms={start ? ['waitlist'] : []} dates={start ? { start: [start] } : {}}>
+  <Head slot="head" {...meta('T22', ctx)} jsonld={graph('T22', ctx)} />
+  <Fragment slot="hero">
+    <Breadcrumbs items={trail} />
+    <ArticleHero article={a} />
+  </Fragment>
+
+  <div class="news-art container">
+    <article class="news-art__body" data-kind="news" aria-labelledby="art-title">
+      <Prose html={a.body.html} class="news-art__prose" />
+      {offer && (
+        <footer class="news-art__legal">
+          <Disclaimer kind="offer" offer={offer} />
+          {zhks.map((z) => (
+            <Disclaimer kind="zhk" zhk={z.id} />
+          ))}
+        </footer>
+      )}
+    </article>
+    <NewsAside article={a} />
+  </div>
+
+  {more.length > 0 && (
+    <section class="section surface--alt news-more" aria-labelledby="news-more-h">
+      <div class="container">
+        <SectionHeader id="news-more-h" title="Ещё новости" all={{ href: url.news(), label: 'Все новости' }} />
+        <ul class="news-list news-list--block" role="list">
+          {more.map((m, i) => (
+            <li class="news-list__item">
+              <NewsCard article={m} lead={i === 0} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+</Base>

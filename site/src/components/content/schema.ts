@@ -2,6 +2,7 @@
 // читают content.config.ts (сборка) и тесты (файлы с диска) — расхождений между ними нет. Голый Node.
 import { z } from 'zod';
 import { TIP } from '../../lib/routes.ts';
+import { GuideItem, IDENTITY, NewsItem, withLegend } from '../../types/catalog.ts';
 import { ZHK_IDS } from '../../types/contracts.ts';
 
 /** Секции тела `src/content/zhk/{slug}.md` (D94 п. 3): маркеры `## concept` … `## service`, порядок свободный */
@@ -38,6 +39,8 @@ export const PageEntry = z
     h1Rest: text().optional(),
     description: text().min(107).max(147).refine(noDemoPrefix, 'префикс «Демо-проект.» ставит только fitDesc() (D33)').optional(),
     lead: text().max(320).optional(),
+    /** /vladelcam/: состав услуг УК по ЖК (тариф — из данных, `ukTariff`) */
+    uk: z.record(z.enum(ZHK_IDS), text().max(140)).optional(),
   })
   .strict()
   .refine((p) => !p.title || !p.h1 || p.title.replace(/ \| Окоём$/, '') !== [p.h1, p.h1Rest].filter(Boolean).join(' '), 'h1 ≠ title');
@@ -81,3 +84,25 @@ export const LegalEntry = z
   })
   .strict();
 export type LegalEntry = z.infer<typeof LegalEntry>;
+
+/**
+ * Frontmatter статьи по схеме data (§7.3 А1: NewsItem, GuideItem) **без сдвига легенды**: кеш content layer
+ * Astro переживает смену LEGEND_EPOCH (запись с тем же файлом не разбирается заново), поэтому коллекция хранит
+ * даты от anchor, а сдвигает их articles.ts при чтении — как published() core читает те же файлы.
+ */
+const anchored = <S extends z.ZodType>(schema: S) =>
+  z.unknown().transform((raw, ctx): z.output<S> => {
+    const r = withLegend(IDENTITY, () => schema.safeParse(raw));
+    if (r.success) return r.data;
+    for (const i of r.error.issues) ctx.addIssue({ code: 'custom', message: i.message, path: i.path });
+    return z.NEVER;
+  });
+export const NewsEntry = anchored(NewsItem);
+export const GuideEntry = anchored(GuideItem);
+export type NewsEntry = z.output<typeof NewsEntry>;
+export type GuideEntry = z.output<typeof GuideEntry>;
+/** Рубрика новости (20 §20.17: чипы «Все · Стройка · Продажи · Компания»; `news` — общее, в «Компании») */
+export const NEWS_KINDS = { construction: 'Стройка', sales: 'Продажи', company: 'Компания', news: 'Компания' } as const satisfies Record<
+  NewsItem['kind'],
+  string
+>;

@@ -1,0 +1,29 @@
+---
+// Коммерческие ссылки статьи (50 §50.13: у статьи ≥ 2; §7.3 А1 GuideItem.money): список «Квартиры и покупка» с
+// подписями-объектами (links.ts), только опубликованные цели.
+import Icon from '../ui/Icon.astro';
+import { tp } from '~/lib/typograf';
+import { moneyLink } from './links';
+
+interface Props {
+  money: string[];
+  title?: string;
+  id?: string;
+}
+const { money, title = 'Квартиры и покупка', id = 'guide-money-h' } = Astro.props;
+const links = [...new Map(money.map((p) => moneyLink(p)).map((l) => [l.href, l])).values()];
+---
+
+<nav class="guide-money" aria-labelledby={id}>
+  <h2 id={id} class="guide-money__title">{tp(title)}</h2>
+  <ul class="guide-money__list" role="list">
+    {links.map((l) => (
+      <li>
+        <a href={l.href}>
+          <span>{tp(l.label)}</span>
+          <Icon name="arrow-right" />
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>

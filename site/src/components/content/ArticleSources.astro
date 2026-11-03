@@ -1,0 +1,32 @@
+---
+// Источники статьи (50 §50.13: «источник у каждого числа»; §7.3 А1 GuideItem.sources): в тексте источник назван у
+// числа словами, здесь — полный список: документ, что из него взято, дата сверки, ссылка ↗. Даты: у гайда рынка
+// (market: true) — литералом, у прочих — дата легенды со сдвигом эпохи (D7).
+import type { Source } from '~/types/catalog';
+import { legend } from '~/lib/legend';
+import { dateText } from '~/lib/format';
+import { tp } from '~/lib/typograf';
+import ExtLink from '../ui/ExtLink.astro';
+
+interface Props {
+  sources: Source[];
+  market: boolean;
+}
+const { sources, market } = Astro.props;
+const l = legend();
+// Название документа — шифр, а не сумма: «СП 54.13330.2022» без разрядов типографа
+const code = (t: string) => tp(t).replace(/(\d)\u202f(?=\d)/g, '$1');
+const items = sources.map((s) => ({ ...s, title: code(s.title), date: dateText(market ? s.asOf : l.d(s.asOf)) }));
+---
+
+<section class="guide-src" aria-labelledby="guide-src-h">
+  <h2 id="guide-src-h" class="guide-src__title">Источники</h2>
+  <ol class="guide-src__list">
+    {items.map((s) => (
+      <li>
+        <p class="guide-src__name">{s.url ? <ExtLink href={s.url} text={s.title} icon="arrow-up-right" /> : s.title}</p>
+        <p class="guide-src__meta">{tp(`${s.method ? `${s.method[0]?.toUpperCase()}${s.method.slice(1)}. ` : ''}Сверено на ${s.date}.`)}</p>
+      </li>
+    ))}
+  </ol>
+</section>

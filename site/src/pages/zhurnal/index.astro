@@ -1,0 +1,33 @@
+---
+// T23 /zhurnal/ (20 §20.17, 50 §50.8–50.9): крошки → H1 «Журнал о покупке квартиры» → статьи (NewsCard: обложка,
+// дата, минуты чтения, заголовок, лид; первая — LCP). Коммерческие ссылки — в самих статьях (≥ 2 у каждой).
+// Мета — meta('T23') core; JSON-LD — graph('T23') с пунктами статей (CollectionPage + ItemList).
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import NewsCard from '~/components/content/NewsCard.astro';
+import TextHero from '~/components/content/TextHero.astro';
+import { guideArticles } from '~/components/content/content';
+import { graph } from '~/lib/schema';
+import { meta } from '~/lib/seo';
+
+const path = Astro.url.pathname;
+const items = await guideArticles();
+// пункты ItemList = видимые заголовки карточек ([jsonld-visible])
+const ctx = { path, items: items.map((a) => ({ url: a.url, name: a.title })) };
+const m = meta('T23', ctx);
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" {...m} jsonld={graph('T23', ctx)} />
+  <TextHero slot="hero" path={path} h1={m.h1.main} rest={m.h1.rest} />
+
+  <div class="news-journal container">
+    <ul class="news-list news-list--journal" role="list">
+      {items.map((a, i) => (
+        <li class="news-list__item">
+          <NewsCard article={a} lead={i === 0} priority={i === 0} hLevel={2} />
+        </li>
+      ))}
+    </ul>
+  </div>
+</Base>

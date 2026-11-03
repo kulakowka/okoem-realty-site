@@ -32,22 +32,24 @@ export interface ZhkText {
   landings: Partial<Record<LandingKey, LandingText>>;
 }
 
-const SECTION_RE = new RegExp(`^## (${ZHK_SECTIONS.join('|')})\\s*$`, 'gm');
-
-/** Тело `zhk/{slug}.md` → исходники пяти секций; лишний текст, повтор или пропуск — ошибка */
-export function splitSections(body: string, source: string): Record<ZhkSection, string> {
-  const marks = [...body.matchAll(SECTION_RE)];
+/**
+ * Тело с секциями-маркерами `## key` → исходники секций по ключам; текст до первой секции, повтор, пропуск и
+ * неизвестный ключ — ошибка. Тексты ЖК (D94 п. 3) и страниц компании T27 (pages/{id}.md).
+ */
+export function splitSections<K extends string>(body: string, source: string, keys: readonly K[] = ZHK_SECTIONS as unknown as K[]): Record<K, string> {
+  const marks = [...body.matchAll(/^## ([a-z][a-z0-9-]*)\s*$/gm)];
   const head = body.slice(0, marks[0]?.index ?? body.length).trim();
-  if (head) throw new Error(`[zhk] ${source}: текст до первой секции «## ${ZHK_SECTIONS[0]}»`);
-  const out: Partial<Record<ZhkSection, string>> = {};
+  if (head) throw new Error(`[sections] ${source}: текст до первой секции «## ${keys[0]}»`);
+  const out: Partial<Record<K, string>> = {};
   marks.forEach((m, i) => {
-    const key = m[1] as ZhkSection;
-    if (out[key] !== undefined) throw new Error(`[zhk] ${source}: секция ${key} дважды`);
+    const key = m[1] as K;
+    if (!keys.includes(key)) throw new Error(`[sections] ${source}: неизвестная секция ${key} (ждём ${keys.join(', ')})`);
+    if (out[key] !== undefined) throw new Error(`[sections] ${source}: секция ${key} дважды`);
     out[key] = body.slice((m.index ?? 0) + m[0].length, marks[i + 1]?.index ?? body.length).trim();
   });
-  const miss = ZHK_SECTIONS.filter((k) => !out[k]);
-  if (miss.length) throw new Error(`[zhk] ${source}: нет секций ${miss.join(', ')}`);
-  return out as Record<ZhkSection, string>;
+  const miss = keys.filter((k) => !out[k]);
+  if (miss.length) throw new Error(`[sections] ${source}: нет секций ${miss.join(', ')}`);
+  return out as Record<K, string>;
 }
 
 const landing = (r: Rendered): LandingText => ({ ...r, ...splitLead(r.html) });
@@ -60,7 +62,7 @@ export const renderLanding = (src: string, ref: LandingRef, source: string): Lan
 export function buildZhkText(entry: { data: ZhkEntry; body: string }, source: string): ZhkText {
   const { zhk } = entry.data;
   const dict: Dict = { ...companyTokens(), ...zhkTokens(zhk) };
-  const src = splitSections(entry.body, source);
+  const src = splitSections(entry.body, source, ZHK_SECTIONS);
   const sections = Object.fromEntries(ZHK_SECTIONS.map((k) => [k, renderMd(src[k], dict, `${source}#${k}`)])) as ZhkText['sections'];
   const faq = entry.data.faq.map((f, i) => ({
     id: `${zhk}-faq-${i + 1}`,
@@ -95,18 +97,8 @@ export function faqGroups(items: readonly FaqItem[]) {
   return FAQ_GROUPS.map((g) => ({ ...g, items: items.filter((i) => i.group === g.key) })).filter((g) => g.items.length > 0);
 }
 
-/**
- * Узел FAQPage (50 §50.9; D89 п. 5 — только /faq/ и T03): name и text = видимым вопросу и ответу (`[jsonld-visible]`).
- * `pageUrl` — абсолютный URL страницы; @id — `{url}#faq`.
- */
-export function faqPageNode(items: readonly Pick<FaqItem, 'q' | 'a'>[], pageUrl: string) {
-  return {
-    '@type': 'FAQPage' as const,
-    '@id': `${pageUrl}#faq`,
-    mainEntity: items.map((i) => ({
-      '@type': 'Question' as const,
-      name: tpMeta(i.q),
-      acceptedAnswer: { '@type': 'Answer' as const, text: tpMeta(i.a.text) },
-    })),
-  };
+/** Секции страницы компании T27 (`pages/{id}.md`, `## key`): HTML конвейера со словарём компании и ЖК (`dict`) */
+export function buildPageSections<K extends string>(body: string, keys: readonly K[], dict: Dict, source: string): Record<K, Rendered> {
+  const src = splitSections(body, source, keys);
+  return Object.fromEntries(keys.map((k) => [k, renderMd(src[k], dict, `${source}#${k}`)])) as Record<K, Rendered>;
 }

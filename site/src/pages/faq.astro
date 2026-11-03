@@ -3,47 +3,34 @@
 // hero только на критическом .site-hero: site.css приходит после него, своя геометрия hero дала бы сдвиг H1 (CLS) →
 // крупная цифра «ответов · тем» →
 // темы-якоря (#q{n} — первый вопрос темы, §7.3 Д) → 8 групп H2 с <details id="q{n}"> × 39 → «Не нашли ответ?» +
-// [Перезвоните мне] ◇ callback (80 §80.1). FAQPage — все 39 (D89 п. 5), мета — pages/faq.md. ≥ 64em — темы в липкой
-// колонке слева 4/12, ответы — 8/12.
+// [Перезвоните мне] ◇ callback (80 §80.1). Мета — meta('T27', {path, entry}) по pages/faq.md; FAQPage — graph('T27',
+// {faq}) core, все 39 = видимым <details> (D89 п. 5). ≥ 64em — темы в липкой колонке слева 4/12, ответы — 8/12.
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
-import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Icon from '~/components/ui/Icon.astro';
 import FaqItem from '~/components/content/FaqItem.astro';
+import TextHero from '~/components/content/TextHero.astro';
 import { faqItems, pageMeta } from '~/components/content/content';
-import { faqGroups, faqPageNode } from '~/components/content/texts';
+import { faqGroups } from '~/components/content/texts';
 import { company } from '~/components/layout/chrome-data';
 import { graph } from '~/lib/schema';
-import { canonical } from '~/lib/seo';
+import { meta } from '~/lib/seo';
 import { hoursText } from '~/lib/format';
 import { plural, pluralForm } from '~/lib/plural';
 import { phoneText, telHref } from '~/lib/phone';
-import { COMPANY_LABELS } from '~/lib/published';
 import { tp } from '~/lib/typograf';
-import { PUBLIC_SITE_URL } from 'astro:env/client';
 
 const path = Astro.url.pathname;
 const items = await faqItems();
 const groups = faqGroups(items);
-const meta = await pageMeta('faq');
-const h1 = [meta.h1, meta.h1Rest].filter(Boolean).join(' ');
-const site = PUBLIC_SITE_URL ?? Astro.site?.href ?? 'https://localhost';
-const base = graph('T27', { label: COMPANY_LABELS.faq, path });
-const jsonld = { ...base, '@graph': [...(base['@graph'] as object[]), faqPageNode(items, canonical(site, path))] } as typeof base;
+const pm = await pageMeta('faq');
+const ctx = { path, page: 'faq', entry: pm.entry, faq: items.map((i) => ({ q: i.q, a: i.a.text })) };
 const topics = plural(groups.length, ['тема', 'темы', 'тем']);
 ---
 
 <Base page="ui" barProfile="default">
-  <Head slot="head" title={meta.title} description={meta.description} h1={h1} jsonld={jsonld} />
-  <Fragment slot="hero">
-    <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: COMPANY_LABELS.faq }]} />
-    <section class="site-hero container">
-      <h1>
-        <span class="main">{tp(meta.h1)}</span>
-        {meta.h1Rest && <span class="rest">{tp(meta.h1Rest)}</span>}
-      </h1>
-    </section>
-  </Fragment>
+  <Head slot="head" {...meta('T27', ctx)} jsonld={graph('T27', ctx)} />
+  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} />
 
   <div class="container faq">
     <div class="faq__side">

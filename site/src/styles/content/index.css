@@ -1,9 +1,11 @@
 /* content (§7.2, 60 §60.7; вход site.css): тексты ЖК и посадочных (.prose — B04, B19), FAQ — блок B13 (.faq-block),
-   вопрос-аккордеон (.faq-item) и страница /faq/ (.faq; hero — критический .site-hero core), B18 «Проверьте нас сами» (.about-trust).
-   Префиксы зоны — prose, faq, about (zones.json). */
+   вопрос-аккордеон (.faq-item) и страница /faq/ (.faq; hero — критический .site-hero core), B18 «Проверьте нас сами»
+   (.about-trust), новости и журнал (.news-*, .guide-*; hero — critical/article.css), страницы компании (.about-*).
+   Префиксы зоны — prose, news, guide, faq, legal, about (zones.json); классы core — только в разметке. */
 @layer components {
   /* ── Текст: колонка ≤ 66ch, абзацы по --fs-body, подзаголовки H3 (H2 — у страницы) ── */
   .prose {
+    min-inline-size: 0; /* в гридах: таблица в регионе прокрутки не раздвигает колонку */
     max-inline-size: var(--measure);
     color: var(--color-text-2);
   }
@@ -32,6 +34,76 @@
     color: var(--color-text);
     font-size: var(--fs-lead);
     line-height: var(--lh-lead);
+  }
+  /* Статья: разделы H2 с якорем (оглавление) — с линией сверху, H3 внутри — кеглем текста; таблицы — в регионе */
+  .prose > h2 {
+    margin-block-start: var(--space-10);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border);
+    color: var(--color-text);
+    scroll-margin-block-start: calc(var(--header-h) + var(--space-5));
+  }
+  .prose > h2:first-child {
+    margin-block-start: 0;
+  }
+  .prose > h2 + h3 {
+    margin-block-start: var(--space-6);
+  }
+  .news-art__prose > h3 {
+    font: 600 var(--fs-body) / var(--lh-body) var(--font-sans);
+  }
+  .prose > h2 + * {
+    margin-block-start: var(--space-4);
+  }
+  .prose li > strong:first-child {
+    color: var(--color-text);
+  }
+  .prose__fig {
+    margin-inline: 0;
+  }
+  .prose__cap {
+    padding-block-end: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .prose__table {
+    overflow-x: auto;
+    max-inline-size: 100%;
+    border-block: 1px solid var(--color-border);
+  }
+  .prose__table:focus-visible {
+    outline-offset: 2px;
+  }
+  .prose__table table {
+    inline-size: 100%;
+    min-inline-size: 36rem;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .prose__table :is(th, td) {
+    padding: var(--space-3) var(--space-4) var(--space-3) 0;
+    border-block-start: 1px solid var(--color-border);
+    text-align: start;
+    vertical-align: top;
+  }
+  .prose__table thead th {
+    color: var(--color-text-muted);
+    font-weight: 500;
+  }
+  .prose__table tbody th {
+    color: var(--color-text);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  /* Мобайл: первый столбец (название) остаётся при прокрутке таблицы, как у .data-table core */
+  @media (width < 37.5em) {
+    .prose__table :is(tbody th, thead th:first-child) {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--color-bg);
+    }
   }
 
   /* ── Вопрос-аккордеон (30 §30.7.2: summary ≥ 56, шеврон 20, рамка-низ chalk-300; 40 §40.6.6 M25) ── */
@@ -373,6 +445,790 @@
   @media (width >= 64em) {
     .about-trust__list {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* ── Новости и журнал: NewsCard (30 §30.9.3, M6) — плитка 4:3; в ленте на мобайле — первая плиткой, прочие строкой ── */
+  .news-list {
+    display: grid;
+    gap: var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .news-card {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+  }
+  .news-card__media {
+    overflow: clip;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--r-card);
+  }
+  .news-card__media img {
+    block-size: 100%;
+    object-fit: cover;
+  }
+  .news-card__body {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .news-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin: 0;
+    color: var(--stone-700);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+  }
+  .news-card__title {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+    text-wrap: pretty;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+  .news-card__link {
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .news-card__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-raised);
+  }
+  .news-card__link:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .news-card:has(.news-card__link:focus-visible) {
+    outline: 2px solid var(--chalk-0);
+    outline-offset: 4px;
+    box-shadow: 0 0 0 7px var(--ink-900);
+    border-radius: var(--r-card);
+  }
+  .news-card__lead {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .news-card:hover .news-card__link {
+      color: var(--color-link);
+      text-decoration: underline 1px;
+      text-underline-offset: 0.2em;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .news-card__media img {
+      transition: scale var(--dur-6) var(--ease-out);
+    }
+    .news-card:hover .news-card__media img {
+      scale: 1.03;
+    }
+  }
+  /* Мобайл: в ленте и B16 — строка 96 × 72 + заголовок 16/22, лид скрыт; первая карточка — плиткой */
+  @media (width < 37.5em) {
+    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card {
+      grid-template-columns: 96px minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__media {
+      border-radius: var(--r-control);
+    }
+    /* Кадр строки < 160 px — метка «ИИ» (70 §70.15.3, D80): <Img> выбирает размер метки по ширине кадра, а не показа.
+       TODO(core): size s по `sizes` пресета — тогда это правило уходит */
+    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__media > span:last-child {
+      inset: auto auto var(--space-1) var(--space-1);
+      font-size: 0;
+    }
+    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__media > span:last-child::after {
+      content: 'ИИ';
+      font-size: var(--fs-xs);
+    }
+    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__title {
+      font-size: 1rem;
+      line-height: 1.375rem;
+    }
+    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__lead {
+      display: none;
+    }
+    :is(.news-list--feed, .news-list--block) > :not(:first-child) {
+      padding-block-start: var(--space-6);
+      border-block-start: 1px solid var(--color-border);
+    }
+  }
+  @media (width >= 37.5em) {
+    .news-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-9) var(--gutter);
+    }
+  }
+  @media (width >= 64em) {
+    .news-list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* Лента T21: чипы рубрик — радио + :has() без JS (как фильтр стадий T02) */
+  .news-feed {
+    display: grid;
+    gap: var(--space-7);
+    padding-block-end: var(--section-y);
+  }
+  .news-feed__filter {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .news-feed:has([value='construction']:checked) .news-list > :not(.news-list__item--construction),
+  .news-feed:has([value='sales']:checked) .news-list > :not(.news-list__item--sales),
+  .news-feed:has([value='company']:checked) .news-list > :not(.news-list__item--company) {
+    display: none;
+  }
+  .news-feed:has([name='rubrika']:not([value='all']):checked) .news-list > * {
+    padding-block-start: 0;
+    border: 0;
+  }
+  @media (width >= 64em) {
+    .news-sub__inner {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .news-sub__inner > * {
+      grid-column: 1 / span 8;
+    }
+  }
+  .news-journal {
+    display: grid;
+    gap: var(--space-10);
+    padding-block-end: var(--section-y);
+  }
+
+  /* ── Статья T22, T23a: текст 8/12 и колонка 3/12 справа (≥ 64em, липкая) ── */
+  .news-art {
+    display: grid;
+    gap: var(--space-9);
+    padding-block-end: var(--section-y);
+  }
+  .news-art__body {
+    display: grid;
+    align-content: start;
+    gap: var(--space-9);
+    min-inline-size: 0;
+  }
+  .news-art__prose {
+    font-size: var(--fs-body);
+  }
+  .news-art__legal {
+    display: grid;
+    gap: var(--space-3);
+    max-inline-size: var(--measure);
+    padding-block-start: var(--space-5);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .news-art__aside {
+    display: grid;
+    align-content: start;
+    gap: var(--space-8);
+  }
+  @media (width >= 64em) {
+    .news-art {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      align-items: start;
+    }
+    .news-art__body {
+      grid-column: 1 / span 8;
+    }
+    .news-art > :is(aside, .news-art__aside) {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
+      grid-column: 10 / -1;
+    }
+  }
+  .news-aside {
+    display: grid;
+    align-content: start;
+    gap: var(--space-5);
+  }
+  :is(.news-aside, .guide-toc, .guide-money) :is(.news-aside__title, .guide-toc__title, .guide-money__title) {
+    margin: 0;
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .news-aside__status {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border-inline-start: 3px solid var(--color-primary);
+    background: var(--color-surface-alt);
+  }
+  .news-aside__status p {
+    margin: 0;
+  }
+  .news-aside__zhk {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .news-aside__actions {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  /* ── Журнал: оглавление, коммерческие ссылки, источники, расчёт Г1, подходящие квартиры, призыв ── */
+  .guide-toc--m {
+    border-block: 1px solid var(--color-border);
+  }
+  .guide-toc__sum {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-block-size: 56px;
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+  }
+  .guide-toc__sum::-webkit-details-marker {
+    display: none;
+  }
+  .guide-toc__n {
+    color: var(--color-text-muted);
+  }
+  .guide-toc__list {
+    display: grid;
+    margin: 0;
+    padding: 0 0 var(--space-4);
+    list-style: none;
+  }
+  .guide-toc__list a {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: baseline;
+    min-block-size: var(--control-tap);
+    padding-block: var(--space-2);
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    text-decoration: none;
+  }
+  .guide-toc__i {
+    color: var(--color-text-muted);
+  }
+  .guide-toc--d {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .guide-toc__list a:hover {
+      color: var(--color-link);
+    }
+  }
+  @media (width >= 64em) {
+    .guide-toc--m {
+      display: none;
+    }
+    .guide-toc--d {
+      display: grid;
+      gap: var(--space-3);
+    }
+    .guide-toc--d .guide-toc__list {
+      border-block-start: 1px solid var(--color-border);
+    }
+    .guide-toc--d .guide-toc__list a {
+      min-block-size: 0;
+      border-block-end: 1px solid var(--color-border);
+    }
+  }
+  .guide-money {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .guide-money__list {
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--color-border);
+    list-style: none;
+  }
+  .guide-money__list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: 56px;
+    border-block-end: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .guide-money__list svg {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .guide-money__list a:hover {
+      color: var(--color-link);
+    }
+  }
+  .news-journal .guide-money {
+    max-inline-size: 40rem;
+  }
+  .guide-src {
+    display: grid;
+    gap: var(--space-4);
+    max-inline-size: var(--measure);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .guide-src__title {
+    margin: 0;
+  }
+  .guide-src__list {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding-inline-start: 1.5em;
+  }
+  .guide-src__list p {
+    margin: 0;
+  }
+  .guide-src__name {
+    font-weight: 500;
+  }
+  .guide-src__meta {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .guide-raschet {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--r-card);
+  }
+  .guide-raschet > * {
+    margin: 0;
+  }
+  .guide-lots {
+    padding-block: var(--section-y);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .guide-lots__list {
+    display: grid;
+    gap: var(--space-5) var(--gutter);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+  .guide-lots__legal {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: var(--measure);
+  }
+  @media (width >= 37.5em) {
+    .guide-lots__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  :is(.guide-cta__inner, .about-cta__inner) {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+  }
+  :is(.guide-cta__title, .guide-cta__text, .about-cta__title, .about-cta__text) {
+    max-inline-size: 36rem;
+    margin: 0;
+  }
+  :is(.guide-cta__actions, .about-cta__actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-block-start: var(--space-3);
+  }
+  /* Второе действие на тёмной полосе — ссылка-кнопка цветом текста поверхности (Primary — одна, 30 §30.7.1) */
+  .about-cta__alt {
+    min-block-size: var(--control-tap);
+    padding-inline: var(--space-4);
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .about-cta__alt:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+
+  /* ── «О компании» (.page--show): цифры, принципы, сданные дома, что строим, устройство, команда, реквизиты ── */
+  .about-facts {
+    padding-block: 0 var(--section-y);
+  }
+  .about-facts__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-7) var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .about-facts__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .about-facts__num {
+    margin: 0;
+    color: var(--color-text);
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    white-space: nowrap;
+  }
+  .about-facts__pre {
+    display: block;
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+  }
+  .about-facts__text,
+  .about-facts__note {
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .about-facts__note {
+    margin-block-start: var(--space-7);
+    color: var(--color-text-muted);
+  }
+  @media (width >= 64em) {
+    .about-facts__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .about-facts__num {
+      font-size: var(--fs-stat);
+      line-height: var(--lh-stat);
+    }
+  }
+  .about-values__list {
+    display: grid;
+    gap: var(--space-7) var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .about-values__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+  }
+  .about-values__n {
+    color: var(--zhk-fg);
+    font: 400 var(--fs-h3s) / 1 var(--font-serif);
+  }
+  @media (width >= 37.5em) {
+    .about-values__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64em) {
+    .about-values__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .about-built__table {
+    margin-block-end: var(--space-5);
+  }
+  .about-built__total {
+    margin: 0;
+    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  }
+  .about-now__list {
+    display: grid;
+    gap: var(--space-6) var(--gutter);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+  .about-now__legal {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: var(--measure);
+    margin-block-start: var(--space-5);
+  }
+  @media (width >= 37.5em) {
+    .about-now__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .about-how__grid,
+  .about-pair__grid,
+  .about-team__grid,
+  .about-req__grid {
+    display: grid;
+    gap: var(--space-8) var(--gutter);
+    align-items: start;
+  }
+  .about-how__devs {
+    display: grid;
+    margin: 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+  .about-how__dev {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-4);
+    border-block-end: 1px solid var(--color-border);
+  }
+  .about-how__dev :is(dt, dd) {
+    margin: 0;
+  }
+  .about-how__dev dt {
+    font-weight: 500;
+  }
+  .about-how__dev dd {
+    color: var(--color-text-2);
+  }
+  .about-how__contract {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .about-pair__title {
+    margin: 0 0 var(--space-3);
+  }
+  .about-team__title {
+    margin: 0 0 var(--space-5);
+  }
+  .about-team__img img {
+    border-radius: var(--r-card);
+  }
+  .about-req__list {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+  }
+  .about-req__list :is(dt, dd) {
+    margin: 0;
+  }
+  .about-req__list dt {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .about-req__devs {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    list-style: none;
+  }
+  @media (width >= 64em) {
+    .about-how__grid,
+    .about-team__grid,
+    .about-req__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .about-how__text,
+    .about-team__img,
+    .about-req__list {
+      grid-column: 1 / span 6;
+    }
+    .about-how__devs,
+    .about-team__text,
+    .about-req__devs {
+      grid-column: 8 / -1;
+    }
+    .about-team__text {
+      align-self: center;
+    }
+    .about-pair__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* ── «О проекте», «Владельцам»: блок — заголовок слева 3/12, текст справа (≥ 64em) ── */
+  .about-demo,
+  .about-owners {
+    display: grid;
+    gap: var(--space-9);
+    padding-block-end: var(--section-y);
+  }
+  :is(.about-demo__block, .about-owners__block) {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border);
+  }
+  :is(.about-demo__title, .about-owners__title) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .about-demo__title svg {
+    inline-size: 24px;
+    block-size: 24px;
+  }
+  /* «Что вымышлено» — короткие пункты 14/20 в сетке: первый экран без длинных абзацев (LCP — h1) */
+  .about-demo__list ul {
+    display: grid;
+    gap: var(--space-4) var(--gutter);
+    padding: 0;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    list-style: none;
+  }
+  .about-demo__list li {
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .about-demo__list li > strong:first-child {
+    display: block;
+  }
+  .about-demo__block--note {
+    padding: var(--space-6);
+    border: 0;
+    border-inline-start: 3px solid var(--color-primary);
+    background: var(--color-surface-alt);
+  }
+  .about-demo__author {
+    margin: 0;
+    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  }
+  .about-owners__steps ul {
+    counter-reset: step;
+    padding: 0;
+    list-style: none;
+  }
+  .about-owners__steps li {
+    position: relative;
+    padding-inline-start: 2.5rem;
+    counter-increment: step;
+  }
+  .about-owners__steps li::before {
+    content: counter(step, decimal-leading-zero);
+    position: absolute;
+    inset-inline-start: 0;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Тарифы УК (/vladelcam/): ≥ 37.5em — таблица, уже — карточками: ЖК и тариф строкой, состав ниже. Роли строк и
+     ячеек в разметке — семантика таблицы держится и при display: grid; шапка на мобайле — только для чтения с экрана */
+  .owners-uk {
+    margin: 0 0 var(--space-6);
+  }
+  .owners-uk__cap {
+    margin-block-end: var(--space-3);
+    color: var(--color-text-muted);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .owners-uk__table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .owners-uk__table :is(th, td) {
+    padding: var(--space-3) var(--space-4) var(--space-3) 0;
+    border-block-start: 1px solid var(--color-border);
+    text-align: start;
+    vertical-align: top;
+  }
+  .owners-uk__table thead th {
+    color: var(--color-text-muted);
+    font-weight: 500;
+  }
+  .owners-uk__table tbody th {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .owners-uk__tariff {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  @media (width < 37.5em) {
+    .owners-uk__table,
+    .owners-uk__table tbody {
+      display: block;
+    }
+    .owners-uk__table thead {
+      position: absolute;
+      overflow: hidden;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .owners-uk__table tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-1) var(--space-4);
+      padding-block: var(--space-3);
+      border-block-start: 1px solid var(--color-border);
+    }
+    .owners-uk__table tbody :is(th, td) {
+      padding: 0;
+      border: 0;
+    }
+    .owners-uk__what {
+      grid-column: 1 / -1;
+      color: var(--color-text-muted);
+    }
+  }
+  @media (width >= 37.5em) {
+    .about-demo__list ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64em) {
+    :is(.about-demo__block, .about-owners__block) {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      align-items: start;
+      column-gap: var(--gutter);
+    }
+    /* заголовок блока — у верха текста и с ним при прокрутке длинного блока (таблица УК) */
+    :is(.about-demo__block, .about-owners__block) > :first-child {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
+      grid-column: 1 / span 3;
+    }
+    :is(.about-demo__block, .about-owners__block) > :not(:first-child) {
+      grid-column: 4 / -1;
+    }
+    .about-demo__block--note {
+      padding: var(--space-8);
+    }
+    .about-demo__list ul {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 }

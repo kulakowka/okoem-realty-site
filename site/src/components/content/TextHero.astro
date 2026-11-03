@@ -1,0 +1,25 @@
+---
+// Текстовый hero страниц T27 (20 §20.19, D113): крошки core по реестру → H1 `.main` + `.rest` (подзаголовок кеглем
+// лида — LCP-узел h1). Геометрия — критический `.site-hero` core и `content/critical/text-hero.css`; пробел между
+// частями обязателен: видимый H1 = `entry.h1` из pageMeta() = JSON-LD `name` ([jsonld-visible]).
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import { crumbs } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  path: string;
+  h1: string;
+  rest?: string;
+  /** `about-hero` — `.rest` кеглем лида (text-hero.css); /faq/ — свой размер */
+  class?: string;
+}
+const { path, h1, rest, class: cls } = Astro.props;
+---
+
+<Breadcrumbs items={crumbs(path)} />
+<section class:list={['site-hero', 'container', cls]}>
+  <h1>
+    <span class="main">{tp(h1)}</span>{rest && ' '}{rest && <span class="rest">{tp(rest)}</span>}
+  </h1>
+  <slot />
+</section>

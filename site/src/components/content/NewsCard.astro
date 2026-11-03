@@ -1,0 +1,49 @@
+---
+// NewsCard (30 §30.9.3, 40 M6): обложка 4:3 `~4x3` → <time> → рубрика → заголовок-title (растяжка, ≤ 3 строк) → лид
+// (≤ 2 строк); ≤ 14 узлов. Вид задаёт контейнер: лента T21, журнал T23, B16 и «Ещё новости» — `.news-list` (≥ 64em —
+// 3 колонки, мобайл — первая карточка 4:3, остальные строкой 96 × 72). `lead` — первая карточка ленты: пресет
+// `IMG.cover` (мобайл — во всю колонку), `priority` — LCP ленты. У статьи журнала рубрики нет (весь T23 — «Журнал»):
+// после даты — минуты чтения текстом.
+import type { Article } from './articles';
+import { readingMinutes } from './articles';
+import Badge from '../ui/Badge.astro';
+import Img from '../ui/Img.astro';
+import { IMG } from '~/lib/images';
+import { dateText } from '~/lib/format';
+import { tp } from '~/lib/typograf';
+import { NEWS_TILE } from './images';
+
+interface Props {
+  article: Article;
+  /** Первая карточка ленты: на мобайле — 4:3 во всю колонку */
+  lead?: boolean;
+  priority?: boolean;
+  hLevel?: 2 | 3;
+}
+const { article: a, lead = false, priority = false, hLevel = 3 } = Astro.props;
+const H = `h${hLevel}` as const;
+const kind = a.newsKind ? `news-card--${a.newsKind === 'news' ? 'company' : a.newsKind}` : 'news-card--guide';
+const minutes = a.kind === 'guide' ? readingMinutes(a.body.words) : undefined;
+---
+
+<article class:list={['news-card', kind, lead && 'news-card--lead']}>
+  <Img id={a.cover} sizes={lead ? IMG.cover : NEWS_TILE} priority={priority} class="news-card__media" />
+  <div class="news-card__body">
+    <p class="news-card__meta">
+      {minutes ? (
+        <span>
+          <time datetime={a.date}>{dateText(a.date)}</time> · {minutes}&nbsp;мин чтения
+        </span>
+      ) : (
+        <>
+          <time datetime={a.date}>{dateText(a.date)}</time>
+          <Badge kind="outline" size="s">{tp(a.rubric)}</Badge>
+        </>
+      )}
+    </p>
+    <H class="news-card__title">
+      <a class="news-card__link" href={a.url}>{a.title}</a>
+    </H>
+    <p class="news-card__lead">{a.lead}</p>
+  </div>
+</article>

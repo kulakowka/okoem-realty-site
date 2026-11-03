@@ -1,0 +1,68 @@
+---
+// T27 /o-proekte/ (20 §20.19, 70 §70.14.3 — финал, D84, D80, D95 п. 7): крошки → H1 «Это демо-сайт» с `.rest`
+// (LCP-узел — h1, D113: в 1Э — короткие пункты, не длинный абзац) → «Что вымышлено» → «Даты легенды и рынка» →
+// «Кто обрабатывает данные» → «Мессенджеры» #messendzhery (сюда ведут каналы MAX и ВК при site.demo, D84) →
+// «Напишите автору демо ↗» (PUBLIC_DEMO_AUTHOR_URL). Тексты — pages/o-proekte.md; мета — meta('T27', {path, entry}),
+// JSON-LD — graph('T27') core (AboutPage).
+import { PUBLIC_DEMO_AUTHOR_URL } from 'astro:env/client';
+import Base from '~/layouts/Base.astro';
+import '~/styles/content/critical/text-hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import Head from '~/components/seo/Head.astro';
+import ExtLink from '~/components/ui/ExtLink.astro';
+import Icon from '~/components/ui/Icon.astro';
+import Prose from '~/components/content/Prose.astro';
+import TextHero from '~/components/content/TextHero.astro';
+import { pageMeta, pageSections } from '~/components/content/content';
+import { graph } from '~/lib/schema';
+import { meta } from '~/lib/seo';
+
+const path = Astro.url.pathname;
+const pm = await pageMeta('o-proekte');
+const s = await pageSections('o-proekte', ['zachem', 'vymysel', 'daty', 'dannye', 'messendzhery'] as const);
+const author = PUBLIC_DEMO_AUTHOR_URL?.startsWith('https://') ? PUBLIC_DEMO_AUTHOR_URL : undefined;
+const ctx = { path, page: 'o-proekte', entry: pm.entry };
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" {...meta('T27', ctx)} jsonld={graph('T27', ctx)} />
+  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="about-hero" />
+
+  <div class="container about-demo">
+    <section class="about-demo__block about-demo__block--list" aria-labelledby="demo-fake-h">
+      <h2 id="demo-fake-h" class="about-demo__title">Что вымышлено</h2>
+      <Prose html={s.vymysel.html} class="about-demo__list" />
+    </section>
+
+    <section class="about-demo__block" aria-labelledby="demo-why-h">
+      <h2 id="demo-why-h" class="about-demo__title">Зачем этот сайт</h2>
+      <Prose html={s.zachem.html} />
+    </section>
+
+    <section class="about-demo__block" aria-labelledby="demo-dates-h">
+      <h2 id="demo-dates-h" class="about-demo__title">Даты легенды и рынка</h2>
+      <Prose html={s.daty.html} />
+    </section>
+
+    <section class="about-demo__block" aria-labelledby="demo-data-h">
+      <h2 id="demo-data-h" class="about-demo__title">Данные посетителей</h2>
+      <Prose html={s.dannye.html} />
+    </section>
+
+    <section class="about-demo__block about-demo__block--note" id="messendzhery" aria-labelledby="demo-msg-h">
+      <h2 id="demo-msg-h" class="about-demo__title">
+        <Icon name="message-circle" />
+        Мессенджеры
+      </h2>
+      <Prose html={s.messendzhery.html} />
+    </section>
+
+    {author && (
+      <section class="about-demo__block about-demo__block--author" aria-labelledby="demo-author-h">
+        <h2 id="demo-author-h" class="about-demo__title">Нашли ошибку или совпадение?</h2>
+        <p class="about-demo__author">
+          <ExtLink href={author} text="Напишите автору демо" icon="arrow-up-right" />
+        </p>
+      </section>
+    )}
+  </div>
+</Base>

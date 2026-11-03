@@ -7,7 +7,7 @@ import { build, match, route, url, type CompanyPage, type LegalDoc, type Tip, ty
 import { tpHtml } from '../../lib/typograf.ts';
 import { getCatalog } from '../../lib/catalog/load.ts';
 import { ANCHORS } from '../../types/contracts.ts';
-import { htmlText, mdToHtml } from './md.ts';
+import { htmlText, mdToHtml, type MdHeading } from './md.ts';
 import { fill, type Dict } from './tokens.ts';
 
 const zhkRef = (id: string | undefined, source: string) => {
@@ -36,6 +36,11 @@ const REFS: Record<string, (a: string | undefined, b: string | undefined, source
   kakKupit: () => url.kakKupit(),
   way: (a) => url.way(a as Way),
   akcii: () => url.akcii(),
+  offer: (a) => url.offer(a ?? ''),
+  newsList: () => url.news(),
+  news: (a) => url.newsItem(a ?? ''),
+  journal: () => url.journal(),
+  article: (a) => url.article(a ?? ''),
   hodHub: () => url.hodHub(),
   commercial: () => url.commercial(),
   parking: () => url.parking(),
@@ -80,16 +85,25 @@ export interface Rendered {
   /** Видимый текст (слова, уникальность, [kw-stuff]) */
   text: string;
   words: number;
+  /** Разделы «## » статьи: якорь и текст заголовка после токенов и типографа (оглавление) */
+  headings: { id: string; text: string }[];
 }
 
 /** Слова видимого текста: последовательности букв и цифр (как считают [words] и uniqueness) */
 export const wordsOf = (text: string) => text.match(/[\p{L}\d]+(?:[-\u2011][\p{L}\d]+)*/gu) ?? [];
 
-/** Текст Markdown-подмножества → HTML с токенами и типографом */
-export function renderMd(src: string, dict: Dict, source: string): Rendered {
-  const html = tpHtml(fill(mdToHtml(expand(src), { source, link: (ref) => resolveRef(ref, source) }), dict, source));
+/** Текст Markdown-подмножества → HTML с токенами и типографом; `sections` — разделы «## » статьи */
+export function renderMd(src: string, dict: Dict, source: string, o: { sections?: boolean } = {}): Rendered {
+  const marks: MdHeading[] = [];
+  const md = mdToHtml(expand(src), { source, link: (ref) => resolveRef(ref, source), sections: o.sections }, marks);
+  const html = tpHtml(fill(md, dict, source));
   const text = htmlText(html);
-  return { html, text, words: wordsOf(text).length };
+  // заголовки — из готового HTML: те же токены и типограф, что видит читатель
+  const headings = marks.map((m) => {
+    const inner = new RegExp(`<h2 id="${m.id}">([\\s\\S]*?)</h2>`).exec(html)?.[1] ?? '';
+    return { id: m.id, text: htmlText(inner) };
+  });
+  return { html, text, words: wordsOf(text).length, headings };
 }
 
 /** Первый абзац и остальное (B19: «первый абзац — лид», 20 §20.3) */

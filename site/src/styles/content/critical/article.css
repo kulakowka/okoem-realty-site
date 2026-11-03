@@ -1,0 +1,66 @@
+/* Hero новости и статьи — критический CSS (инлайн; 20 §20.17, 30 §30.9.4): site.css приходит после hero, поэтому
+   геометрия hero (рубрика, H1, лид, обложка 16:9 — LCP) задана здесь, до первой отрисовки, и потом не меняется (CLS 0).
+   < 37.5em — обложка во всю ширину экрана, шире — по контейнеру со скруглением; ≥ 64em — текст на 9/12, лид — 7/12. */
+@layer components {
+  .news-hero {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-5) var(--space-8);
+  }
+  .news-hero__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin: 0;
+    color: var(--color-text-muted);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .news-hero__title {
+    margin: 0;
+    max-inline-size: 24em;
+  }
+  .news-hero__lead {
+    margin: 0;
+  }
+  .news-hero__cover {
+    margin: var(--space-3) calc(-1 * var(--page-margin)) 0;
+  }
+  .news-hero__img img {
+    display: block;
+  }
+  .news-hero__caption {
+    margin: var(--space-2) var(--page-margin) 0;
+    color: var(--color-text-muted);
+    font: 400 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+  }
+  @media (width >= 37.5em) {
+    .news-hero__cover {
+      margin-inline: 0;
+    }
+    .news-hero__img {
+      overflow: clip;
+      border-radius: var(--r-card);
+    }
+    .news-hero__caption {
+      margin-inline: 0;
+    }
+  }
+  @media (width >= 64em) {
+    .news-hero {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      padding-block: var(--space-8) var(--space-10);
+    }
+    .news-hero > * {
+      grid-column: 1 / span 9;
+    }
+    .news-hero__lead {
+      grid-column: 1 / span 7;
+    }
+    .news-hero__cover {
+      grid-column: 1 / -1;
+      margin-block-start: var(--space-6);
+    }
+  }
+}

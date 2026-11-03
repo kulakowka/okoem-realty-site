@@ -1,9 +1,20 @@
 // Словари токенов текстов (70 §70.18, D96, D100): компания, ЖК, набор лотов посадочной. Значения — только из
 // проекций data (companyFacts, zhkFacts, zhkView, queuesOf, lotsOf → lotView); ВЛ — только vl-1 (D82).
 // Голый Node (тесты): относительные импорты с .ts, без алиасов и astro:*.
-import { area as areaText, areaRange, formatNumber, hoursText, km, NDASH, quarterText, rub } from '../../lib/format.ts';
+import { area as areaText, areaRange, dateText, formatNumber, hoursText, km, monthText, NDASH, quarterText, rub } from '../../lib/format.ts';
 import { getCatalog } from '../../lib/catalog/load.ts';
-import { companyFacts, familyLimitPrice, lotView, lotsOf, parking, queuesOf, zhkFacts, zhkView } from '../../lib/catalog/indexes.ts';
+import {
+  companyFacts,
+  constructionOf,
+  poiOf,
+  familyLimitPrice,
+  lotView,
+  lotsOf,
+  parking,
+  queuesOf,
+  zhkFacts,
+  zhkView,
+} from '../../lib/catalog/indexes.ts';
 import type { LotView, ProjectId } from '../../types/catalog.ts';
 import { n, t, type Dict, type Token } from './tokens.ts';
 
@@ -21,6 +32,8 @@ export function listText(items: readonly (string | number)[]): string {
   return xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} и ${xs.at(-1)}`;
 }
 const ordinalQueue = (k: number) => `${k}-я`;
+/** Класс ЖК словом (SPEC §2.2): бизнес · бизнес+ · премиум */
+const CLASS_TEXT = { business: 'бизнес', business_plus: 'бизнес+', premium: 'премиум' } as const;
 
 // ── Компания ──
 // Имена — как у legalTokens() data (10 §10.26: `company.sales.bookingHours`, `company.warranty.lawMin.1`, `facts.keys.onTime`):
@@ -61,9 +74,25 @@ export function companyTokens(): Dict {
     'facts.buildingM2Floor': n(f.buildingM2Floor),
     'facts.buildingUnits': n(f.buildingUnits),
     'facts.floorsMax': n(f.floorsMax),
+    'facts.ceilingsMin': t(`${formatNumber(f.ceilingsMin)}\u00a0м`),
     'facts.landHa': n(f.landHa),
     'facts.team': n(f.team),
+    'facts.natureWalk': n(natureWalk(cat)),
+    // дата среза данных = эпоха легенды (D7); имя — как {asOf} у legalTokens() data
+    asOf: t(dateText(cat.asOf)),
+    'market.fetchedAt': t(dateText(cat.market.fetchedAt)),
   };
+}
+
+/** Порог «до воды, леса или луга — до N минут пешком» (70 §70.14.2 п. 2): у каждого ЖК есть такая точка с walkMin ≤ N */
+export const NATURE_WALK_MAX = 5;
+function natureWalk(cat = getCatalog()): number {
+  for (const p of cat.projects) {
+    const near = poiOf(p.id, cat).filter((x) => (x.kind === 'water' || x.kind === 'park') && x.walkMin !== undefined);
+    if (!near.some((x) => (x.walkMin as number) <= NATURE_WALK_MAX))
+      throw new Error(`[dict] у ЖК ${p.id} нет воды, леса или луга в ${NATURE_WALK_MAX} минутах — утверждение «Что для нас важно» п. 3 не доказано`);
+  }
+  return NATURE_WALK_MAX;
 }
 
 // ── ЖК ──
@@ -77,6 +106,11 @@ function classOf(id: ProjectId) {
   if (!p) throw new Error(`[dict] нет ЖК ${id}`);
   return { spec: p.classSpec as Readonly<Record<string, string | number>>, uk: p.ukTariff as readonly [number, number] };
 }
+/** Тариф УК строкой «65–75 ₽/м² в месяц» (без [data-price] — так его пропускают [price-attr] и lint-ads) */
+export const ukMonthText = (id: ProjectId) => {
+  const { uk } = classOf(id);
+  return `${span(uk[0], uk[1])}\u00a0₽/м² в месяц`;
+};
 const SPEC_KEYS = [
   'ceilings',
   'windows',
@@ -125,6 +159,8 @@ export function zhkTokens(id: ProjectId): Dict {
     'zhk.queues': n(v.queues.length),
     'zhk.parking': n(parking(id, cat).count),
     'zhk.uk': t(span(uk[0], uk[1])),
+    'zhk.ukMonth': t(ukMonthText(id)),
+    'zhk.class': t(CLASS_TEXT[v.class]),
   };
   v.usp.forEach((u, i) => (out[`zhk.usp.${i}`] = t(u)));
   for (const k of SPEC_KEYS) {
@@ -138,17 +174,60 @@ export function zhkTokens(id: ProjectId): Dict {
     out['zhk.builtFrom'] = year(Math.min(...built));
     out['zhk.builtTo'] = year(Math.max(...built));
   }
-  // очереди: {zhk.q1.ready}, {zhk.q1.keys}, {zhk.q1.built}, {zhk.q1.houses} — «1, 2 и 3»
+  if (v.salesStart) out['zhk.salesStart'] = t(dateText(v.salesStart));
+  const proj = cat.projects.find((x) => x.id === id);
+  for (const u of proj?.finish.upgrades ?? []) out[`zhk.upgrade.${u.id}`] = priceToken(u.ppmAdd);
+  // очереди: {zhk.q1.ready}, {zhk.q1.keys}, {zhk.q1.built}, {zhk.q1.houses} — «1, 2 и 3»; документы очереди —
+  // {zhk.q1.rns} «50-00-000003-2026», {zhk.q1.rnsDate}, {zhk.q1.declDate}, {zhk.q1.zosDate}, {zhk.q1.rve}…
   for (const q of queuesOf(id, cat)) {
     const p = `zhk.q${q.n}`;
     out[`${p}.ready`] = t(quarterText(q.readyQuarter));
     if (q.keysByDdu) out[`${p}.keys`] = t(quarterText(q.keysByDdu));
-    if (q.rve) out[`${p}.built`] = year(Number(q.rve.date.slice(0, 4)));
+    if (q.rve) {
+      out[`${p}.built`] = year(Number(q.rve.date.slice(0, 4)));
+      out[`${p}.rve`] = t(q.rve.number);
+      out[`${p}.rveDate`] = t(dateText(q.rve.date));
+    }
+    if (q.rns) {
+      out[`${p}.rns`] = t(q.rns.number);
+      out[`${p}.rnsDate`] = t(dateText(q.rns.date));
+    }
+    if (q.declaration) out[`${p}.declDate`] = t(dateText(q.declaration.date));
+    if (q.zos) out[`${p}.zosDate`] = t(dateText(q.zos.date));
+    out[`${p}.developer`] = t(q.developerName);
+    const units = cat.lots.filter((l) => l.phaseId === q.id && (l.kind === 'apartment' || l.kind === 'townhouse'));
+    out[`${p}.units`] = n(units.filter((l) => l.kind === 'apartment').length);
+    const th = units.filter((l) => l.kind === 'townhouse').length;
+    if (th) out[`${p}.townhouses`] = n(th);
     const houses = cat.buildings.filter((b) => b.phaseId === q.id && b.kind === 'house').map((b) => b.n);
     if (houses.length) {
       out[`${p}.houses`] = t(listText(houses));
       out[`${p}.housesN`] = n(houses.length);
     }
+  }
+  Object.assign(out, buildTokens(id, cat));
+  return out;
+}
+
+/** Цена в тексте — только в [data-price] (D105): доплата за отделку за м² и пороги */
+const priceToken = (v: number): Token => ({ text: rub(v), n: v, html: `<span data-price="${v}">${rub(v)}</span>` });
+
+/**
+ * Ход строительства — последний отчёт ЖК (10 §10.21, D95 п. 6): {zhk.build.date}, {zhk.build.month},
+ * {zhk.build.k1.pct} «74 %», {zhk.build.k4.floors} — этажей каркаса; {zhk.k4.floors} — этажность корпуса.
+ * Проценты — только из progress (D47), в текстах — токены.
+ */
+function buildTokens(id: ProjectId, cat = getCatalog()): Record<string, Token> {
+  const out: Record<string, Token> = {};
+  const site = new Set(queuesOf(id, cat).map((q) => q.id)); // без concept (D82)
+  for (const b of cat.buildings.filter((x) => site.has(x.phaseId) && x.kind === 'house')) out[`zhk.k${b.n}.floors`] = n(b.floors);
+  const last = constructionOf(id, cat)[0];
+  if (!last) return out;
+  out['zhk.build.date'] = t(dateText(last.date));
+  out['zhk.build.month'] = t(monthText(last.month));
+  for (const p of last.progress) {
+    out[`zhk.build.k${p.building.n}.pct`] = { text: `${p.pct}\u00a0%`, n: p.pct };
+    if (p.floorsDone !== null) out[`zhk.build.k${p.building.n}.floors`] = n(p.floorsDone);
   }
   return out;
 }
@@ -233,6 +312,48 @@ export function lotsTokens(lots: readonly LotView[], o: { facet?: string } = {})
     out.cap = { text: rub(cap), html: `<span data-price="${cap}">${formatNumber(cap / 1e6)}\u00a0млн\u00a0₽</span>` };
   }
   return out;
+}
+
+// ── Статья: новость T22, гайд T23a ──
+
+/** ЖК статьи под своим префиксом: `{tz.name}`, `{sg.q2.rveDate}`; у статьи об одном ЖК — ещё `{zhk.*}` */
+function scoped(id: ProjectId): Record<string, Token> {
+  return Object.fromEntries(Object.entries(zhkTokens(id)).map(([k, v]) => [`${id}${k.slice(3)}`, v]));
+}
+
+/**
+ * Акция статьи (D54, 70 §70.6): `{offer.title}`, `{offer.discount}` «5 %», `{offer.start}`, `{offer.end}`; свободные
+ * квартиры акции — `{offer.lots.area}`, `{offer.lots.terrace}`… (у акции до старта продаж набора нет)
+ */
+function offerTokens(promoId: string): Record<string, Token> {
+  const cat = getCatalog();
+  const o = cat.offers.find((x) => x.id === promoId);
+  if (!o) throw new Error(`[dict] нет акции ${promoId}`);
+  const d = o.discount.type === 'percent' ? `${formatNumber(o.discount.value)}\u00a0%` : rub(o.discount.value);
+  const lots = o.appliesTo.projectIds
+    .flatMap((p) => lotsOf({ projectId: p }, cat))
+    .filter((u) => u.promoIds?.includes(o.id))
+    .map((u) => lotView(u, cat));
+  return {
+    'offer.title': t(o.title),
+    'offer.discount': t(d),
+    'offer.start': t(dateText(o.start)),
+    'offer.end': t(dateText(o.end)),
+    ...(lots.length ? setTokens('offer.lots', lots) : {}),
+  };
+}
+
+/** ЖК под своими префиксами: `{tz.name}`, `{sl.ukMonth}` — страницы о нескольких ЖК (владельцам, статьи) */
+export const scopedZhkTokens = (ids: readonly ProjectId[]): Dict => Object.assign({}, ...ids.map(scoped));
+
+/** Словарь статьи: компания (с датой среза `{asOf}`) + ЖК статьи + акция */
+export function articleTokens(a: { projectIds: readonly ProjectId[]; promoId?: string }): Dict {
+  return {
+    ...companyTokens(),
+    ...(a.projectIds.length === 1 ? zhkTokens(a.projectIds[0] as ProjectId) : {}),
+    ...Object.assign({}, ...a.projectIds.map(scoped)),
+    ...(a.promoId ? offerTokens(a.promoId) : {}),
+  };
 }
 
 /** Словарь посадочной: компания + ЖК (T05, T05t) + её лоты */

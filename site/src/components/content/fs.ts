@@ -5,7 +5,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import type { z } from 'zod';
-import { FaqEntry, PageEntry, ZhkEntry } from './schema.ts';
+import { FaqEntry, GuideEntry, NewsEntry, PageEntry, ZhkEntry } from './schema.ts';
 
 const here = fileURLToPath(new URL('../../content/', import.meta.url));
 /** src/content/ — от модуля, в бандле — от cwd site/ */
@@ -46,6 +46,8 @@ export function readMd<S extends z.ZodType>(dir: string, schema: S): FsEntry<z.o
 
 export const zhkEntries = () => readMd('zhk', ZhkEntry);
 export const pageEntries = () => readMd('pages', PageEntry);
+export const newsEntries = () => readMd('news', NewsEntry);
+export const guideEntries = () => readMd('guides', GuideEntry);
 
 /** faq.yaml: массив записей с id */
 export function faqEntries(): FaqEntry[] {

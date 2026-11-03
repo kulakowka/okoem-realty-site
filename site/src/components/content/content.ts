@@ -5,11 +5,15 @@ import { getCollection, getEntry } from 'astro:content';
 import { zhkView } from '~/lib/catalog/indexes';
 import type { ZhkId } from '~/types/contracts';
 import { companyTokens, type LandingRef } from './dict';
+import { buildArticle, publishedArticles, type Article } from './articles';
+import { ukRows } from './company';
 import { renderMd, splitLead } from './render';
+import { expand } from '~/lib/legend';
 import type { Dict } from './tokens';
 import {
   CATALOG_PAGE_ID,
   buildFaq,
+  buildPageSections,
   buildZhkText,
   facetPageId,
   faqNumber,
@@ -19,7 +23,7 @@ import {
   type ZhkText,
 } from './texts';
 
-export type { FaqItem, LandingRef, LandingText, ZhkText };
+export type { Article, FaqItem, LandingRef, LandingText, ZhkText };
 
 /** Файл текста ЖК — по слагу из данных: `zhk/{slug}.md` (D94 п. 3) */
 const slugOf = (id: ZhkId) => zhkView(id).slug;
@@ -75,17 +79,46 @@ export async function faqItems(ns?: readonly number[]): Promise<FaqItem[]> {
   });
 }
 
-/** Мета и лид страницы T27/T28 из pages/{id}.md (50 §50.8); лид — через токены (компания + `extra`) и типограф */
+/**
+ * Мета и лид страницы T27/T28 из pages/{id}.md (50 §50.8): даты и годы легенды {{d}} {{y}} раскрываются (как у meta()
+ * core); лид — через токены (компания + `extra`) и типограф. `entry` — для `meta(t, {path, entry})` и `graph()` core:
+ * H1 в нём — видимый целиком (`.main` + `.rest`), иначе JSON-LD `name` ≠ H1 ([jsonld-visible], 50 §50.9 п. 2).
+ */
 export async function pageMeta(id: string, extra: Dict = {}) {
   const e = await getEntry('pages', id);
   if (!e) throw new Error(`[content] нет src/content/pages/${id}.md`);
   const { title, h1, h1Rest, description, lead } = e.data;
   if (!title || !h1 || !description) throw new Error(`[content] pages/${id}.md: нужны title, h1 и description`);
+  const m = { title: expand(title), h1: expand(h1), h1Rest: h1Rest ? expand(h1Rest) : undefined, description: expand(description) };
   return {
-    title,
-    h1,
-    h1Rest,
-    description,
+    ...m,
+    entry: { title: m.title, h1: m.h1Rest ? `${m.h1} ${m.h1Rest}` : m.h1, description: m.description },
     lead: lead ? renderMd(lead, { ...companyTokens(), ...extra }, `pages/${id}.md#lead`) : undefined,
   };
 }
+
+/** Секции тела pages/{id}.md (`## key`) — тексты блоков страниц компании; словарь — компания + `extra` */
+export async function pageSections<K extends string>(id: string, keys: readonly K[], extra: Dict = {}) {
+  const e = await getEntry('pages', id);
+  if (!e?.body) throw new Error(`[content] нет тела src/content/pages/${id}.md`);
+  return buildPageSections(e.body, keys, { ...companyTokens(), ...extra }, `pages/${id}.md`);
+}
+
+/** /vladelcam/: тарифы «Окоём Сервис» — состав услуг из frontmatter `uk`, тариф из данных */
+export async function ukTable() {
+  const e = await getEntry('pages', 'vladelcam');
+  return ukRows(e?.data.uk ?? {});
+}
+
+let newsAll: Promise<Article[]> | undefined;
+let guidesAll: Promise<Article[]> | undefined;
+/** Новости T22 (опубликованные, свежие первыми) — лента T21, страницы, B16; один рендер на сборку */
+export const newsArticles = () =>
+  (newsAll ??= getCollection('news').then((es) =>
+    publishedArticles(es.map((e) => buildArticle('news', { data: e.data, body: e.body ?? '' }, `news/${e.id}.md`))),
+  ));
+/** Статьи журнала T23a (опубликованные, свежие первыми) */
+export const guideArticles = () =>
+  (guidesAll ??= getCollection('guides').then((es) =>
+    publishedArticles(es.map((e) => buildArticle('guide', { data: e.data, body: e.body ?? '' }, `guides/${e.id}.md`))),
+  ));

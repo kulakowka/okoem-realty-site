@@ -1,0 +1,48 @@
+---
+// Hero новости и статьи (20 §20.17, 30 §30.9.4): рубрика и дата → H1 → лид → обложка 16:9 (LCP, priority).
+// Стили — критический content/critical/article.css (site.css приходит после hero: своя геометрия из site.css дала бы
+// сдвиг). Мобайл — обложка во всю ширину экрана, ≥ 37.5em — во всю ширину контейнера. Подпись кадра стройки —
+// «ИИ-изображение, не реальная съёмка» (70 §70.15.3), прочих — «Визуализация · ИИ» (метку ставит <Img>).
+import Img from '../ui/Img.astro';
+import Badge from '../ui/Badge.astro';
+import { dateText } from '~/lib/format';
+import { tp } from '~/lib/typograf';
+import type { Article } from './articles';
+import { readingMinutes } from './articles';
+import { ARTICLE_COVER } from './images';
+
+interface Props {
+  article: Article;
+}
+const { article: a } = Astro.props;
+const photo = a.newsKind === 'construction';
+const updated = a.updatedDate && a.updatedDate !== a.date ? a.updatedDate : undefined;
+const byline = a.kind === 'guide' ? 'Редакция «Окоёма»' : undefined;
+---
+
+<section class="news-hero container">
+  <p class="news-hero__meta">
+    <Badge kind="outline" size="s">{tp(a.rubric)}</Badge>
+    <span>
+      <time datetime={a.date}>{dateText(a.date)}</time>
+      {byline && <span class="nowrap"> · {tp(byline)}</span>}
+      {updated && (
+        <span>
+          {' · обновлено '}
+          <time datetime={updated}>{dateText(updated)}</time>
+        </span>
+      )}
+      <span class="nowrap"> · {readingMinutes(a.body.words)}&nbsp;мин чтения</span>
+    </span>
+  </p>
+  <h1 id="art-title" class="news-hero__title">{a.h1}</h1>
+  <p class="news-hero__lead lede">{a.lead}</p>
+  <figure class="news-hero__cover">
+    <Img id={a.cover} sizes={ARTICLE_COVER} priority aiLabel={photo ? 'photo' : 'render'} class="news-hero__img" />
+    {photo && (
+      <figcaption class="news-hero__caption">
+        {tp('В демо кадры стройки созданы нейросетью. В рабочем проекте здесь — фото с площадки.')}
+      </figcaption>
+    )}
+  </figure>
+</section>

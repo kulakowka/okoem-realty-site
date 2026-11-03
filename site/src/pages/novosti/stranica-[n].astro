@@ -1,0 +1,17 @@
+---
+// T21p /novosti/stranica-{n}/ — страницы ленты сверх первой, при > 12 новостей (§4.1, NEWS_PAGE); 6 новостей MVP —
+// ни одной страницы (getStaticPaths пуст), шаблон готов.
+import type { GetStaticPaths } from 'astro';
+import NewsPage from '~/components/content/NewsPage.astro';
+import { newsArticles } from '~/components/content/content';
+import { newsPages } from '~/components/content/articles';
+
+export const getStaticPaths = (async () => {
+  const pages = newsPages(await newsArticles());
+  return Array.from({ length: pages - 1 }, (_, i) => ({ params: { n: String(i + 2) }, props: { page: i + 2 } }));
+}) satisfies GetStaticPaths;
+
+const { page } = Astro.props;
+---
+
+<NewsPage page={page} />

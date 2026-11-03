@@ -1,0 +1,32 @@
+// Кадры новостей и статей (30 §30.9.3–30.9.4, 90 §90.15.3, §90.15.7): пресеты мест зоны content и JPEG обложки для
+// Article.image. Значения — из таблиц модулей без изменений; IMG core (lib/images.ts) их пока не содержит.
+// TODO(core): перенести NEWS_TILE и ARTICLE_COVER в IMG (просьба — .builds/inbox/core.md), тогда здесь — реэкспорт.
+import { SIZES_3, render, type ImgPreset } from '~/lib/images';
+
+/**
+ * Карточка ленты T21 и B16 (30 §30.9.3): < 37.5em — строка 96 × 72 (первая карточка ленты — `IMG.cover`), шире —
+ * плитка 4:3 по SIZES_3. Один источник `~4x3`: ширину выбирает `sizes`.
+ */
+export const NEWS_TILE = {
+  name: 'newsTile',
+  sizes: SIZES_3.replace(/calc\(100vw - 32px\)$/, '96px'),
+  sources: [{ crop: '4x3', widths: [240, 360, 540, 720, 1080] }],
+} as const satisfies ImgPreset;
+
+/**
+ * Обложка T22, T23a — LCP (90 §90.15.3): 16:9-форма, [540, 720, 1080, 1440]; < 37.5em — во всю ширину экрана, шире —
+ * во всю ширину контейнера (поля 32 · 40 · 64, контейнер ≤ 1440)
+ */
+export const ARTICLE_COVER = {
+  name: 'articleCover',
+  sizes: '(min-width:96em) 1440px, (min-width:80em) calc(100vw - 128px), (min-width:64em) calc(100vw - 80px), (min-width:37.5em) calc(100vw - 64px), 100vw',
+  q: 45,
+  sources: [{ crop: '16x9', widths: [540, 720, 1080, 1440] }],
+} as const satisfies ImgPreset;
+
+/** JPEG для Article.image (90 §90.15.7): [16:9, ~4x3, ~1x1] — тот же getImage, что `src` у <Img> */
+export async function coverJpegs(id: string): Promise<string[]> {
+  const one = (crop: string, w: number) => render(id, { name: `jpeg-${crop}`, sizes: '100vw', sources: [{ crop, widths: [w] }] });
+  const out = await Promise.all([render(id, ARTICLE_COVER), one('4x3', 1440), one('1x1', 1200)]);
+  return out.map((r) => r.img.src);
+}

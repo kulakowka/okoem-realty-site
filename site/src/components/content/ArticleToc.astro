@@ -1,0 +1,46 @@
+---
+// Оглавление статьи (20 §20.17: при ≥ 4 разделах «## »): мобайл — <details> перед текстом, ≥ 64em — липкий список
+// в боковой колонке (variant). Якоря разделов — `#razdel-{n}` (md.ts), локальные для страницы, как #q{n} на /faq/.
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  headings: { id: string; text: string }[];
+  variant: 'mobile' | 'desktop';
+}
+const { headings, variant } = Astro.props;
+const list = headings.map((h, i) => ({ ...h, n: i + 1 }));
+const id = `toc-${variant}`;
+---
+
+{headings.length >= 4 && (variant === 'mobile' ? (
+  <details class="guide-toc guide-toc--m">
+    <summary class="guide-toc__sum">
+      <span>Содержание</span>
+      <span class="guide-toc__n num">{headings.length}</span>
+    </summary>
+    <ol class="guide-toc__list" role="list">
+      {list.map((h) => (
+        <li>
+          <a href={`#${h.id}`}>
+            <span class="guide-toc__i num" aria-hidden="true">{String(h.n).padStart(2, '0')}</span>
+            {tp(h.text)}
+          </a>
+        </li>
+      ))}
+    </ol>
+  </details>
+) : (
+  <nav class="guide-toc guide-toc--d" aria-labelledby={id}>
+    <h2 id={id} class="guide-toc__title">Содержание</h2>
+    <ol class="guide-toc__list" role="list">
+      {list.map((h) => (
+        <li>
+          <a href={`#${h.id}`}>
+            <span class="guide-toc__i num" aria-hidden="true">{String(h.n).padStart(2, '0')}</span>
+            {tp(h.text)}
+          </a>
+        </li>
+      ))}
+    </ol>
+  </nav>
+))}

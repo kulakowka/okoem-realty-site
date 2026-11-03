@@ -1,0 +1,74 @@
+---
+// Лента новостей T21 и T21p (20 §20.17): чипы рубрик «Все · Стройка · Продажи · Компания» — радио + :has() без JS
+// (как фильтр стадий T02), карточки NewsCard; первая карточка первой страницы — LCP ленты (`priority`). Пустая рубрика
+// — чип выключен (`chip--zero`). Пагинация «stranica-{n}/» — при > 12 новостей (NEWS_PAGE), ссылки — url.news(n).
+import Chip from '../ui/Chip.astro';
+import Icon from '../ui/Icon.astro';
+import NewsCard from './NewsCard.astro';
+import { NEWS_KINDS } from './schema';
+import type { Article } from './articles';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  items: Article[];
+  /** Номер страницы ленты и всего страниц */
+  page?: number;
+  pages?: number;
+}
+const { items, page = 1, pages = 1 } = Astro.props;
+const kinds = (['construction', 'sales', 'company'] as const).map((k) => ({
+  k,
+  label: NEWS_KINDS[k],
+  n: items.filter((a) => (a.newsKind === 'news' ? 'company' : a.newsKind) === k).length,
+}));
+---
+
+<div class="news-feed container">
+  <fieldset class="news-feed__filter">
+    <legend class="vh">Рубрика</legend>
+    <div class="chips">
+      <Chip type="radio" name="rubrika" value="all" checked count={items.length}>Все</Chip>
+      {kinds.map((r) => (
+        <Chip type="radio" name="rubrika" value={r.k} count={r.n} disabled={r.n === 0}>
+          {tp(r.label)}
+        </Chip>
+      ))}
+    </div>
+  </fieldset>
+  <ul class="news-list news-list--feed" role="list">
+    {items.map((a, i) => (
+      <li class:list={['news-list__item', `news-list__item--${a.newsKind === 'news' ? 'company' : a.newsKind}`]}>
+        <NewsCard article={a} lead={i === 0} priority={page === 1 && i === 0} hLevel={2} />
+      </li>
+    ))}
+  </ul>
+  {pages > 1 && (
+    <nav class="news-feed__pager" aria-label="Страницы новостей">
+      <ul class="pager" role="list">
+        {page > 1 && (
+          <li>
+            <a href={url.news(page - 1)} aria-label="Предыдущая страница">
+              <Icon name="chevron-left" />
+            </a>
+          </li>
+        )}
+        {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+          <li class="pager__n">{n === page ? <span aria-current="page">{n}</span> : <a href={url.news(n)}>{n}</a>}</li>
+        ))}
+        <li class="pager__of">
+          <span>
+            {page} из {pages}
+          </span>
+        </li>
+        {page < pages && (
+          <li>
+            <a href={url.news(page + 1)} aria-label="Следующая страница">
+              <Icon name="chevron-right" />
+            </a>
+          </li>
+        )}
+      </ul>
+    </nav>
+  )}
+</div>

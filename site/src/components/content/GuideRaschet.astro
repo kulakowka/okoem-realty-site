@@ -1,0 +1,31 @@
+---
+// TODO(buy): заглушка блока расчёта Г1 (D85 п. 6, 70 §70.4.9) с сигнатурой buy — после слияния buy здесь
+// `<MortgageSection price level={2} heading="Расчёт ипотеки" prog="family" />` (src/components/buy/MortgageSection.astro,
+// section#raschet[data-ad="mortgage"] с <mortgage-calc> и полным Dm) и buy.css на странице. Чисел кредита в заглушке нет.
+import Disclaimer from '../ui/Disclaimer.astro';
+import Button from '../ui/Button.astro';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  /** Цена квартиры по умолчанию для расчёта */
+  price: number;
+  level?: 2 | 3;
+  heading?: string;
+  prog?: 'market' | 'family';
+}
+const { heading = 'Расчёт ипотеки', prog = 'family' } = Astro.props; // price — для MortgageSection buy
+const way = ifPublished(url.way(prog === 'family' ? 'semeynaya-ipoteka' : 'ipoteka'));
+---
+
+<section id="raschet" class="guide-raschet" data-ad="mortgage" aria-labelledby="raschet-h">
+  <h2 id="raschet-h">{tp(heading)}</h2>
+  <p>{tp('Ставку, лимит и платёж для вашей семьи посчитает калькулятор программы — он появится здесь вместе с расчётами банка-партнёра.')}</p>
+  {way && (
+    <Button href={`${way}#raschet`} variant="secondary" arrow>
+      Рассчитать платёж
+    </Button>
+  )}
+  <Disclaimer kind="mortgage" part="body" />
+</section>
