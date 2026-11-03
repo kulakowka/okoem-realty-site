@@ -1,0 +1,513 @@
+{
+  "outline": {
+    "w": 14600,
+    "d": 13650
+  },
+  "solve": false,
+  "levels": [
+    {
+      "tree": {
+        "dir": "rows",
+        "items": [
+          {
+            "id": "T",
+            "dir": "cols",
+            "size": 4250,
+            "items": [
+              {
+                "id": "lv",
+                "type": "living",
+                "name": "Гостиная",
+                "size": 9400
+              },
+              {
+                "id": "kt",
+                "type": "kitchen",
+                "name": "Кухня-столовая"
+              }
+            ]
+          },
+          {
+            "id": "M",
+            "dir": "cols",
+            "size": 4450,
+            "items": [
+              {
+                "id": "hl",
+                "type": "hall",
+                "name": "Холл",
+                "size": 3000
+              },
+              {
+                "id": "mid",
+                "dir": "rows",
+                "size": 7200,
+                "items": [
+                  {
+                    "id": "wet",
+                    "dir": "cols",
+                    "size": 2800,
+                    "items": [
+                      {
+                        "id": "wc",
+                        "type": "wc",
+                        "name": "Гостевой санузел",
+                        "size": 1400
+                      },
+                      {
+                        "id": "ba2",
+                        "type": "bath",
+                        "name": "Ванная",
+                        "size": 2700
+                      },
+                      {
+                        "id": "lau",
+                        "type": "laundry",
+                        "name": "Постирочная",
+                        "size": 1600
+                      },
+                      {
+                        "id": "sto",
+                        "type": "storage",
+                        "name": "Кладовая"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "cor",
+                    "type": "corridor",
+                    "name": "Коридор"
+                  }
+                ]
+              },
+              {
+                "id": "mz",
+                "dir": "cols",
+                "items": [
+                  {
+                    "id": "wd",
+                    "type": "wardrobe",
+                    "name": "Гардеробная",
+                    "size": 1600
+                  },
+                  {
+                    "id": "ba1",
+                    "type": "bath",
+                    "name": "Санузел"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "B",
+            "dir": "cols",
+            "items": [
+              {
+                "id": "br2",
+                "type": "bedroom",
+                "name": "Спальня",
+                "size": 3000
+              },
+              {
+                "id": "br3",
+                "type": "bedroom",
+                "name": "Спальня",
+                "size": 3000
+              },
+              {
+                "id": "br4",
+                "type": "bedroom",
+                "name": "Спальня",
+                "size": 3000
+              },
+              {
+                "id": "mb",
+                "type": "master",
+                "name": "Мастер-спальня"
+              }
+            ]
+          }
+        ]
+      },
+      "entry": {
+        "room": "hl",
+        "side": "L",
+        "pos": 0.6
+      },
+      "outdoor": [
+        {
+          "side": "T",
+          "host": "lv",
+          "inset": 100,
+          "w": 5000,
+          "offset": 2100
+        }
+      ],
+      "doors": [
+        {
+          "room": "lv",
+          "from": "hl",
+          "type": "doorway",
+          "w": 1400,
+          "pos": 0.6
+        },
+        {
+          "room": "kt",
+          "from": "lv",
+          "type": "slide",
+          "w": 1400,
+          "pos": 0.75
+        },
+        {
+          "room": "sto",
+          "from": "kt",
+          "w": 700,
+          "pos": 0.5,
+          "hinge": "start",
+          "into": "sto"
+        },
+        {
+          "room": "wc",
+          "from": "hl",
+          "w": 700,
+          "pos": 0.35,
+          "hinge": "start",
+          "into": "hl"
+        },
+        {
+          "room": "cor",
+          "from": "hl",
+          "type": "doorway",
+          "w": 1100,
+          "pos": 0.5
+        },
+        {
+          "room": "ba2",
+          "from": "cor",
+          "w": 700,
+          "pos": 0.1,
+          "hinge": "start",
+          "into": "ba2"
+        },
+        {
+          "room": "lau",
+          "from": "cor",
+          "w": 700,
+          "pos": 0.2,
+          "hinge": "start",
+          "into": "lau"
+        },
+        {
+          "room": "br2",
+          "from": "hl",
+          "w": 800,
+          "pos": 0.9,
+          "hinge": "end"
+        },
+        {
+          "room": "br3",
+          "from": "cor",
+          "w": 800,
+          "pos": 0.1,
+          "hinge": "start"
+        },
+        {
+          "room": "br4",
+          "from": "cor",
+          "w": 800,
+          "pos": 0.1,
+          "hinge": "start"
+        },
+        {
+          "room": "mb",
+          "from": "cor",
+          "w": 800,
+          "pos": 0.5,
+          "hinge": "start"
+        },
+        {
+          "room": "wd",
+          "from": "mb",
+          "w": 700,
+          "pos": 0.2,
+          "hinge": "start",
+          "into": "wd"
+        },
+        {
+          "room": "ba1",
+          "from": "mb",
+          "w": 700,
+          "pos": 0.2,
+          "hinge": "start",
+          "into": "ba1"
+        }
+      ],
+      "windows": [
+        {
+          "room": "lv",
+          "side": "T",
+          "type": "panoramic",
+          "w": 2400,
+          "pos": 0.08
+        },
+        {
+          "room": "lv",
+          "side": "T",
+          "type": "panoramic",
+          "w": 2400,
+          "pos": 0.8
+        },
+        {
+          "room": "lv",
+          "side": "T",
+          "type": "balconyDoor",
+          "w": 900,
+          "pos": 0.5
+        },
+        {
+          "room": "kt",
+          "side": "T",
+          "w": 1800,
+          "pos": 0.4
+        },
+        {
+          "room": "kt",
+          "side": "R",
+          "w": 1500,
+          "pos": 0.4
+        },
+        {
+          "room": "br2",
+          "side": "B",
+          "w": 1500
+        },
+        {
+          "room": "br3",
+          "side": "B",
+          "w": 1500
+        },
+        {
+          "room": "br4",
+          "side": "B",
+          "w": 1500
+        },
+        {
+          "room": "mb",
+          "side": "B",
+          "w": 1800,
+          "pos": 0.45
+        },
+        {
+          "room": "mb",
+          "side": "R",
+          "w": 1500,
+          "pos": 0.5
+        },
+        {
+          "room": "ba1",
+          "side": "R",
+          "w": 900,
+          "pos": 0.5
+        }
+      ],
+      "furniture": [
+        {
+          "sym": "tv",
+          "room": "lv",
+          "wall": "L",
+          "pos": 0.5
+        },
+        {
+          "sym": "sofaL",
+          "room": "lv",
+          "wall": null,
+          "r": 90,
+          "dx": -1300,
+          "dy": 150
+        },
+        {
+          "sym": "armchair",
+          "room": "lv",
+          "wall": null,
+          "dx": -3300,
+          "dy": -1300
+        },
+        {
+          "sym": "table",
+          "room": "lv",
+          "wall": null,
+          "r": 90,
+          "dx": 2300,
+          "dy": -200
+        },
+        {
+          "sym": "kitchen3",
+          "room": "kt",
+          "wall": "B",
+          "at": 2300
+        },
+        {
+          "sym": "fridge",
+          "room": "kt",
+          "wall": "B",
+          "at": 4200
+        },
+        {
+          "sym": "island",
+          "room": "kt",
+          "wall": null,
+          "dx": 300,
+          "dy": -200
+        },
+        {
+          "sym": "wc",
+          "room": "wc",
+          "wall": "B",
+          "pos": 0.5
+        },
+        {
+          "sym": "sink",
+          "room": "wc",
+          "wall": "R",
+          "pos": 0.3
+        },
+        {
+          "sym": "wardrobe18",
+          "room": "hl",
+          "wall": "L",
+          "pos": 0
+        },
+        {
+          "sym": "bath",
+          "room": "ba2",
+          "wall": "T",
+          "pos": 1
+        },
+        {
+          "sym": "wc",
+          "room": "ba2",
+          "wall": "R",
+          "pos": 0.75
+        },
+        {
+          "sym": "sink",
+          "room": "ba2",
+          "wall": "L",
+          "pos": 0.55
+        },
+        {
+          "sym": "washer",
+          "room": "lau",
+          "wall": "T",
+          "pos": 0.2
+        },
+        {
+          "sym": "washer",
+          "room": "lau",
+          "wall": "T",
+          "pos": 0.8
+        },
+        {
+          "sym": "shelf",
+          "room": "lau",
+          "wall": "R",
+          "pos": 0.6
+        },
+        {
+          "sym": "shelf",
+          "room": "sto",
+          "wall": "L",
+          "pos": 0.7
+        },
+        {
+          "sym": "bed2",
+          "room": "br2",
+          "wall": "L",
+          "pos": 0.45
+        },
+        {
+          "sym": "wardrobe18",
+          "room": "br2",
+          "wall": "T",
+          "pos": 0
+        },
+        {
+          "sym": "bed2",
+          "room": "br3",
+          "wall": "R",
+          "pos": 0.5
+        },
+        {
+          "sym": "wardrobe18",
+          "room": "br3",
+          "wall": "T",
+          "pos": 1
+        },
+        {
+          "sym": "bed2",
+          "room": "br4",
+          "wall": "R",
+          "pos": 0.5
+        },
+        {
+          "sym": "wardrobe18",
+          "room": "br4",
+          "wall": "T",
+          "pos": 1
+        },
+        {
+          "sym": "bed18",
+          "room": "mb",
+          "wall": "L",
+          "pos": 0.6
+        },
+        {
+          "sym": "armchair",
+          "room": "mb",
+          "wall": null,
+          "dx": 1400,
+          "dy": 800
+        },
+        {
+          "sym": "wardrobe24",
+          "room": "wd",
+          "wall": "L",
+          "pos": 0.55
+        },
+        {
+          "sym": "shelf",
+          "room": "wd",
+          "wall": "R",
+          "pos": 0.7,
+          "r": 90
+        },
+        {
+          "sym": "bath",
+          "room": "ba1",
+          "wall": "L",
+          "pos": 0.3,
+          "r": 270
+        },
+        {
+          "sym": "shower",
+          "room": "ba1",
+          "wall": "R",
+          "pos": 0
+        },
+        {
+          "sym": "sink",
+          "room": "ba1",
+          "wall": "R",
+          "pos": 0.62
+        },
+        {
+          "sym": "wc",
+          "room": "ba1",
+          "wall": "R",
+          "pos": 0.88
+        }
+      ]
+    }
+  ]
+}
