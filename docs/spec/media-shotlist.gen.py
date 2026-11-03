@@ -1,27 +1,28 @@
 # -*- coding: utf-8 -*-
-"""Генератор docs/spec/media-shotlist.json для «Окоём» (модуль 90-media).
-Собирает полные промпты из блоков §90.8, считает кредиты, пишет JSON и сводную таблицу для md."""
-import json, sys, math
+"""Генератор docs/spec/media-shotlist.json для «Окоём» (модуль 90-media v1.1, ядро SPEC 1.1).
+Собирает полные промпты, считает кредиты, проверяет инварианты §90.8.1, пишет JSON и сводку для md.
+Запуск:  python3 -I media-shotlist.gen.py <out.json> <out.md> [--passports media/passports] [--check]
+  --passports  читать этажность, construction[].progress и views.horizonKm из media/passports/{zhk}.json
+               (их пишет scripts/media/passport.mjs из projects.yaml); без ключа — снимок 10-data на 01.11.2026.
+  --check      ничего не писать; exit 1, если собранный JSON не совпадает с <out.json> байт в байт."""
+import json, sys, os
 from collections import OrderedDict
 
-OUT_JSON = sys.argv[1]
-OUT_MD = sys.argv[2]
+CHECK = "--check" in sys.argv
+PASSPORTS = sys.argv[sys.argv.index("--passports") + 1] if "--passports" in sys.argv else None
+ARGS = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] != "--passports"]
+OUT_JSON, OUT_MD = ARGS[0], ARGS[1]
 
 # ---------- цены (Higgsfield get_cost 01.11.2026, отчёт 05 §5) ----------
 CR = {
     "nano_banana_pro": 2.0,       # 2k, рефы цену не меняют
     "3d_jutsu_angles": 2.5,       # 2k
-    "gpt_image_2_5": 2.75,        # edit, quality high, 2k
     "kling3_0": 8.75,             # pro, 5 s, sound off
-    "image_decompose": 2.0,
-    "video_deflicker": 2.0,       # 5 s
     "local:sharp": 0.0,
     "3d_jutsu_scene": 0.0,        # bpy-операции; цена не публикуется — мерить balance
 }
 
 SUN_AM = {"az": 89, "alt": 12, "at": "08-25T07:00"}
-SUN_DUSK = {"az": 297, "alt": -5, "at": "08-25T20:15"}
-SUN_SET = {"az": 284, "alt": 3, "at": "08-25T19:15"}
 
 def rel(sun_az, cam_az):
     return ((sun_az - cam_az + 540) % 360) - 180
@@ -51,7 +52,59 @@ def bearing_word(az):
              "west", "west-north-west", "north-west", "north-north-west"]
     return names[int((az % 360) / 22.5 + 0.5) % 16]
 
-# ---------- блоки промптов (§90.8) ----------
+# ---------- данные: снимок 10-data на 01.11.2026 (с --passports — из media/passports) ----------
+# Этажность корпусов в кадре (SPEC §2.2 В). id корпусов — как в projects.yaml.
+FLOORS = {"tz": {"k1": 9, "k2": 8, "k3": 9, "k4": 9, "k5": 8, "k6": 7},
+          "oy": {"k1": 9, "k2": 7, "k3": 6, "k4": 9, "k5": 8, "k6": 6}}
+# views.horizonKm по полосам (10 §10.4.2): порядок low, [mid,] high, [roof].
+HORIZON = {
+ "vl": {"valley": [8, 12, 14], "meadow": [0.4, 1.2, 14], "yard": [0.05, 0.06]},
+ "tz": {"water": [1.4, 4, 7], "forest": [0.06, 0.8, 2.5], "yard": [0.05, 0.05, 0.06], "street": [0.1, 0.3, 0.8]},
+ "oy": {"ravine": [0.06, 1.5, 3], "park": [0.05, 0.6, 1.2], "yard": [0.05, 0.05, 0.06], "street": [0.1, 0.3, 0.6]},
+ "sl": {"park": [0.03, 1.8], "yard": [0.04, 0.04]},
+ "sg": {"forest": [0.04, 0.6], "yard": [0.05, 0.05]},
+}
+BANDS = {"vl": ["low", "high", "roof"], "tz": ["low", "mid", "high"], "oy": ["low", "mid", "high"],
+         "sl": ["low", "high"], "sg": ["low", "high"]}
+# construction[].progress (10 §10.21): 4 месяца, от раннего к последнему.
+def _p(stage, pct, fd=None):
+    return {"stage": stage, "pct": pct, "floorsDone": fd}
+def _tz(st13, p13, p46):
+    return {**{k: _p(st13, p13) for k in ("k1", "k2", "k3")},
+            "k4": _p("frame", p46, 9), "k5": _p("frame", p46, 8), "k6": _p("frame", p46, 7)}
+def _oy(p13, p46, fd46):
+    return {"k1": _p("roof", p13, 9), "k2": _p("roof", p13, 7), "k3": _p("roof", p13, 6),
+            **{k: _p("frame", p46, fd) for k, fd in zip(("k4", "k5", "k6"), fd46)}}
+CONSTR = {
+ "tz": [{"date": "2026-07-25", "progress": _tz("facade", 62, 38)},
+        {"date": "2026-08-25", "progress": _tz("facade", 66, 43)},
+        {"date": "2026-09-25", "progress": _tz("engineering", 70, 48)},
+        {"date": "2026-10-25", "progress": _tz("engineering", 74, 53)}],
+ "oy": [{"date": "2026-07-25", "progress": _oy(41, 12, (1, 1, 1))},
+        {"date": "2026-08-25", "progress": _oy(46, 16, (2, 2, 1))},
+        {"date": "2026-09-25", "progress": _oy(51, 21, (2, 2, 2))},
+        {"date": "2026-10-25", "progress": _oy(56, 26, (3, 3, 2))}],
+}
+if PASSPORTS:
+    for z in ("vl", "tz", "oy", "sl", "sg"):
+        with open(os.path.join(PASSPORTS, f"{z}.json"), encoding="utf-8") as f:
+            pp = json.load(f)
+        HORIZON[z] = {k: v for k, v in pp["horizonKm"].items() if k in HORIZON[z]}
+        if z in CONSTR:
+            FLOORS[z] = {b.split("-")[-1]: n for b, n in pp["floors"].items()}
+            ups = sorted(pp["construction"], key=lambda u: u["date"])[-4:]
+            CONSTR[z] = [{"date": u["date"], "progress": {p["buildingId"].split("-")[-1]: _p(p["stage"], p["pct"], p.get("floorsDone"))
+                                                         for p in u["progress"]}} for u in ups]
+
+def km_of(z, side, band):
+    arr = HORIZON[z][side]
+    i = BANDS[z].index(band)
+    return arr[i] if i < len(arr) else arr[BANDS[z].index("high")]
+
+def dist(km):
+    return f"{int(round(km * 1000))} m" if km < 1 else f"{km:g} km"
+
+# ---------- блоки промптов (§90.7) ----------
 STYLE_EXT = ("Editorial architectural photography for a premium residential developer, one photographer, "
              "full-frame camera, tilt-shift lens: perfectly vertical lines, natural perspective. True material texture, "
              "believable scale, physically correct soft shadows, natural dynamic range. Moscow region context: Scots pines, "
@@ -120,13 +173,23 @@ ARCH = {
 NAME = {"vl": "«Высокий луг»", "tz": "«Тихий затон»", "oy": "«Ольховый яр»", "sl": "«Старые липы»", "sg": "«Сосновая гряда»"}
 FRAME = {"vl": "G-FRAME-premium", "sl": "G-FRAME-premium", "tz": "G-FRAME-business", "oy": "G-FRAME-business", "sg": "G-FRAME-business"}
 
-EXT_CROPS = ["21:9", "3:2", "4:3", "4:5", "5:3", "1.15:1", "1.91:1"]
+# Кропы — суффиксы id манифеста `{id}~{suffix}` (§90.15.3).
+EXT_CROPS = ["21x9", "3x2", "4x3", "4x5", "5x3", "m115", "og", "1x1"]
+CROP = {"21:9": "21x9", "3:2": "3x2", "4:3": "4x3", "4:5": "4x5", "5:3": "5x3", "1.15:1": "m115", "1.91:1": "og",
+        "win:3:2": "win-3x2", "win:21:9": "win-21x9", "win:4:5": "win-4x5"}
+SUFFIXES = {"21x9", "3x2", "4x3", "4x5", "5x3", "m115", "og", "1x1", "16x9", "win-3x2", "win-21x9", "win-4x5"}
+# Обложки Article.image (D95 п. 3): 16x9, 4x3, 1x1 по focus.
+COVER = {"vl-EXT", "tz-EXT", "oy-EXT", "sl-EXT", "sg-EXT", "vl-YARD", "tz-YARD", "oy-YARD", "sl-YARD", "sg-YARD",
+         "vl-AER", "tz-INT1", "oy-INT1"} | {f"{z}-BUILD-{m}" for z in ("tz", "oy") for m in (1, 2, 3, 4)}
+ALT_PREFIX = {"view": "ИИ-иллюстрация вида ", "build": "ИИ-изображение: "}   # прочие с ai: true — «ИИ-визуализация: » (D80)
+NOT_PUBLISHED = {"scene", "board", "frame", "video"}
+GALLERY = ["ext", "aer", "yard", "lobby", "amen", "th", "roof", "det", "int", "fin", "view"]
 
 shots = []
 def add(**kw):
     kw.setdefault("negative", "")
     kw.setdefault("alt", "")
-    kw.setdefault("caption", "")
+    kw.setdefault("caption", None)
     kw.setdefault("focus", [0.5, 0.5])
     kw.setdefault("horizonY", None)
     kw.setdefault("camera", None)
@@ -135,10 +198,21 @@ def add(**kw):
     kw.setdefault("notes", "")
     kw.setdefault("refs", [])
     kw.setdefault("count", 1)
-    kw["mvp"] = kw["priority"] == "P1"
+    if kw["caption"] == "":
+        kw["caption"] = None
+    assert kw["tier"] in ("A", "B", "C"), kw["id"]
+    kw["mvp"] = kw["tier"] == "A"
     kw["credits"] = round(CR[kw["model"]] * kw.pop("count"), 2)
-    order = ["id", "zhk", "kind", "priority", "mvp", "use", "ratio", "model", "refs", "prompt", "negative",
-             "credits", "alt", "caption", "focus", "horizonY", "camera", "sun", "crops", "notes"]
+    u = kw["use"]
+    kw["use"] = list(u) if isinstance(u, (list, tuple)) else [x.strip() for x in u.split(";") if x.strip()]
+    crops = [CROP.get(c, c) for c in kw["crops"]]
+    if kw["id"] in COVER:
+        kw["use"].append("cover")
+        need = ["4x3", "1x1"] + (["16x9"] if kw["ratio"] != "16:9" else [])
+        crops += [c for c in need if c not in crops]
+    kw["crops"] = crops
+    order = ["id", "zhk", "kind", "ratio", "model", "refs", "prompt", "negative", "tier", "mvp", "credits", "alt",
+             "caption", "focus", "horizonY", "camera", "sun", "use", "crops", "notes"]
     shots.append(OrderedDict((k, kw[k]) for k in order))
 
 def cam(az, h, lens, pitch=0, dist=None):
@@ -147,21 +221,24 @@ def cam(az, h, lens, pitch=0, dist=None):
         c["dist"] = dist
     return c
 
+D82 = ("Визуализация 1-й очереди. Дома 2-й очереди показаны условно: проект на стадии проектирования, "
+       "продажи не ведутся")
+
 # ======================= 0. Сцена и борды (0 кр.) =======================
-add(id="vl-SCENE", zhk="vl", kind="scene", priority="P1", ratio="16:9", model="3d_jutsu_scene",
+add(id="vl-SCENE", zhk="vl", kind="scene", tier="A", ratio="16:9", model="3d_jutsu_scene",
     use="Геометрия для vl-EXT (референс массинга) и ракурсов generate_angles; не публикуется",
-    prompt=("Blender scene of the vl site per §90.7: terrain with the 38 m bank, five 4-storey houses 54x20 m, six rooftop "
+    prompt=("Blender scene of the vl site per §90.6: terrain with the 38 m bank, five 4-storey houses 54x20 m, six rooftop "
             "pavilions (Д1 x2, Д2–Д5 x1), five townhouse rows (4,4,4,5,5 units), orchard proxies, river plane, far bank "
             "forest, ridge at 12 km; Sun 89°/12°; cameras CAM_EXT, CAM_AER, CAM_YARD, CAM_TH, CAM_ROOF, "
             "CAM_VIEW_{valley,meadow,yard}_{low,high}, CAM_VIEW_valley_roof; EEVEE renders 1920x1080 / 1920x1280."),
-    notes="Цена bpy-операций не публикуется: balance до/после первой операции; > 0,5 кр. за операцию — стоп и вопрос Антону. Тайм-бокс 2 итерации правок (§90.7).")
+    notes="Цена bpy-операций не публикуется: balance до/после первой операции; > 0,5 кр. за операцию — стоп и вопрос Антону. Тайм-бокс 2 итерации правок (§90.6).")
 
 for z, mats in [("vl", "limestone facade, oak lamella with bronze frame, glazing with reflection, terrace planting"),
                 ("tz", "sand brick with lintel, graphite frame with glazing, larch decking of the embankment, birch and pine"),
                 ("oy", "light clay brick, dark umber brick with AC screen, graphite frame with glazing, alder foliage"),
                 ("sl", "lime plaster with rustication, bronze-toned frame with black railing, gravel, lime foliage"),
                 ("sg", "clinker brick with headers, dark-bronze frame with glazing, pine bark, moss and blueberry")]:
-    add(id=f"{z}-BOARD", zhk=z, kind="board", priority="P1", ratio="1:1", model="local:sharp", refs=[f"{z}-EXT"],
+    add(id=f"{z}-BOARD", zhk=z, kind="board", tier="A", ratio="1:1", model="local:sharp", refs=[f"{z}-EXT"],
         use="Референс 2 во все производные NB Pro этого ЖК; не публикуется",
         prompt=f"Board 1024x1024: four 512x512 patches cut from the approved {z}-EXT master: {mats}.",
         notes="tools.mjs board; координаты патчей — в media/boards/" + z + "-BOARD.json. 0 кр.")
@@ -179,17 +256,20 @@ vl_ext_prompt = " ".join([
     "on the grass, green apples in the orchard behind the houses, clean empty sky.",
     "The frame must work as the first and last frame of a locked-off video where only nature moves.",
     ARCH["vl"], STYLE_EXT])
-add(id="vl-EXT", zhk="vl", kind="ext", priority="P1", ratio="16:9", model="nano_banana_pro", count=3,
+add(id="vl-EXT", zhk="vl", kind="ext", tier="A", ratio="16:9", model="nano_banana_pro", count=3,
     refs=["vl-SCENE/CAM_EXT"],
-    use="Стиль-якорь сайта. T01 hero (≥64em 16:9, 600–1023 3:2, <600 1,15) + постер V1; T03 vl hero (21:9 / 3:2 / 1,15); ZhkCard (T01 б.2 флагман 5:3, T02 4:3, T03 б.14 4:5); мега-меню 4:3; OG ЖК vl; T20 vl-pervye-20; T13 vl",
-    prompt=vl_ext_prompt, negative=NEG_EXT,
-    alt="Визуализация: клубные дома ЖК «Высокий луг» на высоком берегу Москвы-реки, утро",
+    use=["Стиль-якорь сайта", "T01 hero: ≥ 64em мастер 16:9, 37.5–64em 3x2, < 37.5em m115; постер V1",
+         "T03 vl hero: 21x9 / 3x2 / m115", "ZhkCard feature (T01), list (T02), compact, menu", "OG zhk-vysokiy-lug и default",
+         "T20 vl-pervye-20 (OfferCard)", "ApartmentComplex.image, фиды", "T13 vl"],
+    prompt=vl_ext_prompt, negative=NEG_EXT, caption=D82,
+    alt="ИИ-визуализация: клубные дома ЖК «Высокий луг» на высоком берегу Москвы-реки, утро",
     focus=[0.68, 0.55], horizonY=0.62, camera=cam(320, 1.6, 24, 0, 45), sun=SUN_AM, crops=EXT_CROPS,
-    notes="count=3 (3 варианта одним запросом), выбрать 1 по §90.15; рендер CAM_EXT загрузить media_import_url → media_id. Цель цвета для всех кадров.")
+    notes="count=3 (3 варианта одним запросом), выбор — §90.14; рендер CAM_EXT загрузить media_import_url → media_id. Цель цвета для всех кадров. Д4 на кадре — vl-2: подпись D82, перегенерации нет.")
 
-add(id="vl-AER", zhk="vl", kind="aer", priority="P1", ratio="16:9", model="3d_jutsu_angles",
+add(id="vl-AER", zhk="vl", kind="aer", tier="A", ratio="16:9", model="3d_jutsu_angles",
     refs=["vl-SCENE/CAM_AER", "vl-EXT"],
-    use="T03 vl б.4 «Концепция» и б.5 «Генплан» (иллюстрация), T12 vl лид-кадр, T27 /o-kompanii/ (фолбэк G-MAKET), T13",
+    use=["T03 vl B04 «Концепция», B05 «Генплан» (рендер `concept` vl-2, D10)", "T27 /o-kompanii/ — фолбэк G-MAKET",
+         "ApartmentComplex.image", "GalleryStrip, T13 vl"], caption=D82,
     prompt=" ".join([REF_SCENE,
         "Aerial photograph from a drone 130 m above the plateau, 45 degrees down, 35mm, looking north-west (bearing 320°).",
         "Layout from the render: five 4-storey houses along the edge of the high bank, six glazed rooftop pavilions (two on "
@@ -197,13 +277,13 @@ add(id="vl-AER", zhk="vl", kind="aer", priority="P1", ratio="16:9", model="3d_ju
         "meadow sloping down to the Moskva river along the bottom of the frame, the river bend in the lower-right corner.",
         "Late-August morning sun from the east, 12 degrees high, behind the camera's right shoulder; long soft shadows "
         "fall to the left and away from the camera. Light haze.", ARCH["vl"]]),
-    negative=NEG_EXT, alt="Визуализация: квартал ЖК «Высокий луг» с высоты, берег Москвы-реки и яблоневый сад",
+    negative=NEG_EXT, alt="ИИ-визуализация: квартал ЖК «Высокий луг» с высоты, берег Москвы-реки и яблоневый сад",
     focus=[0.5, 0.5], camera=cam(320, 168, 35, -45, 130), sun=SUN_AM, crops=["3:2", "4:5", "21:9"],
-    notes="referenceMediaId = загруженный финальный vl-EXT. ≤ 1 ретрая. Полигоны генплана из матрицы CAM_AER — P1 следующей итерации.")
+    notes="referenceMediaId = загруженный финальный vl-EXT. ≤ 1 ретрая. Полигоны генплана из матрицы CAM_AER — P1 ядра (§90.16).")
 
-add(id="vl-YARD", zhk="vl", kind="yard", priority="P1", ratio="3:2", model="3d_jutsu_angles",
+add(id="vl-YARD", zhk="vl", kind="yard", tier="A", ratio="3:2", model="3d_jutsu_angles",
     refs=["vl-SCENE/CAM_YARD", "vl-EXT"],
-    use="T03 vl б.6 «Двор и холл», T13",
+    use=["T03 vl B04 «Двор и холлы»", "ApartmentComplex.image, фиды", "GalleryStrip, T13 vl"],
     prompt=" ".join([REF_SCENE,
         "Eye-level photograph in the garden between the houses and the townhouse rows, camera 1.6 m, 24mm tilt-shift, "
         "looking west-south-west (bearing 240°) along a gravel path through the apple orchard: the limestone house on the "
@@ -211,13 +291,13 @@ add(id="vl-YARD", zhk="vl", kind="yard", priority="P1", ratio="3:2", model="3d_j
         "an open view of the sky at the end.",
         sun_phrase(240), "Dew on the grass, green apples. Two or three small distant figures seen from behind, under 5% of "
         "the frame height, are allowed.", ARCH["vl"]]),
-    negative=NEG_EXT, alt="Визуализация: сад и прогулочная дорожка во дворе ЖК «Высокий луг», утро",
+    negative=NEG_EXT, alt="ИИ-визуализация: сад и прогулочная дорожка во дворе ЖК «Высокий луг», утро",
     focus=[0.5, 0.55], camera=cam(240, 1.6, 24), sun=SUN_AM, crops=["4:5", "21:9"],
     notes="≤ 1 ретрая.")
 
-add(id="vl-LOBBY", zhk="vl", kind="lobby", priority="P1", ratio="3:2", model="nano_banana_pro",
+add(id="vl-LOBBY", zhk="vl", kind="lobby", tier="A", ratio="3:2", model="nano_banana_pro",
     refs=["vl-EXT", "vl-BOARD"],
-    use="T03 vl б.6 «Двор и холл», T13",
+    use=["T03 vl B04 «Двор и холлы»", "GalleryStrip, T13 vl"],
     prompt=" ".join([
         "Interior photograph of the entrance hall of a club house, camera 1.2 m, 24mm tilt-shift, slight three-quarter view. "
         "A double-height hall with a honed light limestone floor, oiled-oak wall panelling, slim bronze details, a long oak "
@@ -226,13 +306,14 @@ add(id="vl-LOBBY", zhk="vl", kind="lobby", priority="P1", ratio="3:2", model="na
         "Late-August morning, 7 a.m.: low sun enters from the left through the glazing and draws long soft stripes across the floor.",
         "Match only the photographic style, light and grading of reference 1; reference 2 shows the building's materials.",
         STYLE_INT]),
-    negative=NEG_INT, alt="Визуализация: входной холл клубного дома ЖК «Высокий луг» с видом на долину",
+    negative=NEG_INT, alt="ИИ-визуализация: входной холл клубного дома ЖК «Высокий луг» с видом на долину",
     focus=[0.5, 0.5], camera=cam(150, 1.2, 24), sun=SUN_AM, crops=["4:5"],
     caption="")
 
-add(id="vl-INT1", zhk="vl", kind="int", priority="P1", ratio="3:2", model="nano_banana_pro",
+add(id="vl-INT1", zhk="vl", kind="int", tier="A", ratio="3:2", model="nano_banana_pro",
     refs=["vl-BOARD"],
-    use="Стиль-якорь интерьеров. T03 vl б.9 «Отделка» (дизайн-проект), T07 vl (presale) иллюстрация, T13",
+    use=["Стиль-якорь интерьеров", "T03 vl B04 «Отделка» (дизайн-проект)", "T07 vl presale — иллюстрация",
+         "GalleryStrip, T13 vl"],
     prompt=" ".join([
         "Interior photograph of the kitchen-living room of a three-bedroom apartment on the 4th floor of a club house, "
         "3.6 m ceilings, camera 1.2 m, 24mm tilt-shift, slight three-quarter view towards the window wall. A full-height "
@@ -243,97 +324,92 @@ add(id="vl-INT1", zhk="vl", kind="int", priority="P1", ratio="3:2", model="nano_
         "Late-August morning, 7 a.m.: low sun from the left side of the window draws long soft stripes of light across the "
         "floor. The room reads calm and spacious; the right third of the frame is quiet wall and window.",
         "Reference 1 shows the building's materials and window frames.", STYLE_INT]),
-    negative=NEG_INT, alt="Визуализация: кухня-гостиная с террасой и видом на долину Москвы-реки, ЖК «Высокий луг»",
+    negative=NEG_INT, alt="ИИ-визуализация: кухня-гостиная с террасой и видом на долину Москвы-реки, ЖК «Высокий луг»",
     caption="Дизайн-проект за доплату. Мебель и декор не входят в стоимость",
     focus=[0.45, 0.5], camera=cam(150, 1.2, 24), sun=SUN_AM, crops=["4:5", "21:9"],
     notes="Якорь стиля интерьеров для tz/oy/sl/sg-INT1.")
 
-# виды vl — generate_angles
+# виды vl — generate_angles; расстояние {d} — из views.horizonKm (10 §10.4.2)
 VL_VIEWS = [
  ("valley", "low", 150, 43.2, "2nd floor", "the crowns of the terrace planting and the meadow slope in the lower foreground, "
   "the river bend 38 m below partly hidden by trees, the forested far bank, water meadows beyond and a low ridge on the "
-  "horizon about 8 km away", 8, "P1"),
+  "horizon about {d} away", "A"),
  ("valley", "high", 150, 50.4, "4th floor", "the meadow slope and the orchard edge in the lower foreground, the full river "
-  "bend 38 m below, the forested far bank, fields and copses, a low ridge on the horizon exactly 12 km away", 12, "P1"),
+  "bend 38 m below, the forested far bank, fields and copses, a low ridge on the horizon exactly {d} away", "A"),
  ("valley", "roof", 150, 54.0, "rooftop pavilion terrace", "a thin strip of terrace planting at the very bottom edge, the "
-  "whole river bend, the far bank, the farmland beyond and a hazy ridge about 14 km away under a wide open sky", 14, "P1"),
+  "whole river bend, the far bank, the farmland beyond and a hazy ridge about {d} away under a wide open sky", "A"),
  ("meadow", "low", 60, 5.2, "2nd floor", "a gravel path and a low hedge in the foreground, the open 9-hectare meadow with "
-  "late-summer grasses before mowing, a forest edge about 0.6 km away; the bank edge falls away on the right", 0.6, "P2"),
+  "late-summer grasses before mowing, a forest edge about {d} away; the bank edge falls away on the right", "B"),
  ("meadow", "high", 60, 12.4, "4th floor", "the open 9-hectare meadow seen from above, the edge of the high bank falling to "
-  "the river on the right, a forest edge about 0.9 km away", 0.9, "P2"),
+  "the river on the right, a forest edge about {d} away", "B"),
  ("yard", "low", 330, 5.2, "2nd floor", "the apple orchard at eye level, gravel paths, the front gardens and facades of "
-  "the three-storey townhouses about 45 m away", 0.05, "P2"),
- ("yard", "high", 330, 12.4, "4th floor", "over the orchard crowns to the green roofs of the townhouse rows, fields behind "
-  "them and a forest line about 1 km away", 1.0, "P2"),
+  "the three-storey townhouses about {d} away", "B"),
+ ("yard", "high", 330, 12.4, "4th floor", "over the orchard crowns to the planted roofs and facades of the townhouse rows "
+  "about {d} away", "B"),
 ]
 SIDE_RU = {"valley": "на долину", "meadow": "на луг", "yard": "во двор", "water": "на воду", "forest": "на лес",
            "street": "на улицу", "ravine": "на овраг", "park": "на парк"}
 BAND_RU = {"low": "нижних этажей", "mid": "средних этажей", "high": "верхних этажей", "roof": "дома на крыше"}
-def view_caption(band):
-    return f"Иллюстрация вида с {BAND_RU[band]}. Фактический вид может отличаться"
+MAIN = {"vl": "valley", "tz": "water", "oy": "ravine", "sl": "park", "sg": "forest"}
+CAP_BAND = {"low": "с нижних этажей", "mid": "со средних этажей", "high": "с верхних этажей", "roof": "из дома на крыше"}
+def view_caption(band):   # текст — 01 §5.6, владелец формулировки — 70-legal (D97)
+    return f"Иллюстрация вида {CAP_BAND[band]}. Фактический вид может отличаться"
+def view_use(z, side, band):
+    u = [(f"T07 vl presale: блок «Вид» планировок стороны {side}, полоса {band}" if z == "vl" else
+          f"T08 вкладка «Вид» лотов {z}: сторона {side}, полоса {band} (D65)")]
+    if side == MAIN[z] and band == "high":
+        u.append(f"T03 {z} B02 «Сколько видно из окон» (#gorizont)")
+        if z == "vl":
+            u.append("T01 «Сколько видно из окон» (D89 п. 1)")
+    u.append(f"GalleryStrip, T13 {z}")
+    return u
+VIEW_CROPS = ["win-3x2", "win-21x9", "win-4x5"]
 
-for side, band, az, h, fl, lay, km, prio in VL_VIEWS:
+for side, band, az, h, fl, lay, tier in VL_VIEWS:
+    km = km_of("vl", side, band)
     hh = f"{h} m above the river" if side == "valley" else f"{h} m above the ground"
-    add(id=f"vl-VIEW-{side}-{band}", zhk="vl", kind="view", priority=prio, ratio="16:9", model="3d_jutsu_angles",
-        refs=[f"vl-SCENE/CAM_VIEW_{side}_{band}", "vl-EXT"],
-        use=f"T07 vl (presale) блок «Вид» планировок стороны {side}, полоса {band}; T08 — со старта продаж (композит с G-FRAME-premium); "
-            + ("T03 vl блок «Горизонт», " if (side, band) == ("valley", "high") else "")
-            + "T13 vl",
+    add(id=f"vl-VIEW-{side}-{band}", zhk="vl", kind="view", tier=tier, ratio="16:9", model="3d_jutsu_angles",
+        refs=[f"vl-SCENE/CAM_VIEW_{side}_{band}", "vl-EXT"], use=view_use("vl", side, band),
         prompt=" ".join([REF_SCENE,
             f"View photograph from the {fl}, eye height {hh}, looking {bearing_word(az)} (bearing {az}°), 35mm, level "
             f"horizon in the upper third, nothing of the building, window or railing in view.",
-            f"Layout from the render: {lay}.", sun_phrase(az),
+            f"Layout from the render: {lay.format(d=dist(km))}.", sun_phrase(az),
             "Keep the palette and white balance of the photograph. " + STYLE_EXT]),
         negative=NEG_VIEW,
-        alt=f"Иллюстрация вида {SIDE_RU[side]} из квартир {BAND_RU[band]} ЖК «Высокий луг»",
+        alt=f"ИИ-иллюстрация вида {SIDE_RU[side]} из квартир {BAND_RU[band]} ЖК «Высокий луг»",
         caption=view_caption(band), focus=[0.5, 0.45], horizonY=0.33,
-        camera=cam(az, h, 35, -5.5), sun=SUN_AM, crops=["win:3:2", "win:21:9"],
-        notes=f"horizonKm ≈ {km} (сверить с медианой view.horizonKm 10-data по стороне/полосе; расхождение > 30 % — правка текста до генерации). ≤ 1 ретрая.")
+        camera=cam(az, h, 35, -5.5), sun=SUN_AM, crops=VIEW_CROPS,
+        notes=f"horizonKm {km:g} — views.horizonKm 10 §10.4.2 (в тексте — из паспорта). Композит с G-FRAME-premium при импорте. ≤ 1 ретрая.")
 
-add(id="V1", zhk="vl", kind="video", priority="P1", ratio="16:9", model="kling3_0", refs=["vl-EXT"],
-    use="T01 hero-видео ≥ 64em, после ввода, 3 цикла → кроссфейд в <picture> (40-motion)",
+add(id="V1", zhk="vl", kind="video", tier="A", ratio="16:9", model="kling3_0", refs=["vl-EXT"],
+    use=["T01 hero-видео ≥ 64em, только по клику ▶ (PUBLIC_HERO_VIDEO=click), 3 цикла → кроссфейд в <picture> (D39)"],
     prompt=("Locked-off camera on a tripod, no camera movement, zoom or rotation. Only nature moves: meadow grass and apple "
             "trees sway gently in a light breeze, thin morning haze drifts slowly over the river, soft clouds drift to the "
             "right. The houses are perfectly rigid and unchanged. No new objects. The last frame is identical to the first. "
             "Photorealistic, calm, 24 fps."),
-    negative="", focus=[0.68, 0.55], horizonY=0.62, camera=cam(320, 1.6, 24, 0, 45), sun=SUN_AM,
-    notes="mode=pro, duration=5, sound=off, aspect_ratio=16:9; medias: start_image = end_image = финальный vl-EXT (после ретуши, грейда и шума 1 %). Генерировать последним в P1, при balance ≥ 2×8,75+10. ≤ 1 ретрая; «замерший» ролик → только start_image + петля xfade.")
-add(id="V1-MASK", zhk="vl", kind="mask", priority="P1", ratio="16:9", model="image_decompose", refs=["vl-EXT"],
-    use="Маска «жёстких» зон (фасады, стекло, кровли, павильоны, дорожки) для композита V1",
-    prompt="mode=granular on the final vl-EXT; union of the building, pavilion, terrace and path layers → binary mask.",
-    notes="Сначала маска движения по дисперсии кадров (0 кр., §90.12); decompose — только если маска движения не даёт SSIM фасада ≥ 0,995. Кредиты заложены.")
+    negative="", caption=D82, focus=[0.68, 0.55], horizonY=0.62, camera=cam(320, 1.6, 24, 0, 45), sun=SUN_AM,
+    notes="mode=pro, duration=5, sound=off, aspect_ratio=16:9; start_image = end_image = финальный vl-EXT (после ретуши, грейда и шума 1 %). Последним в tier A, при balance ≥ 2 × 8,75 + 10. Без композита (P1, D39): обрезка → av1-1080 + h264-1080 → QA §90.11. ≤ 1 ретрая, затем фолбэк «без видео».")
 
-# vl P2
-add(id="vl-DUSK", zhk="vl", kind="dusk", priority="P2", ratio="16:9", model="gpt_image_2_5", refs=["vl-EXT"],
-    use="T01 переключатель «День · Вечер» (≥ 600 px; показывается, только если кадр принят), T13 vl",
-    prompt=("Edit this photograph. Keep the camera, composition and every edge of every building, window, terrace, pavilion "
-            "and tree exactly where they are. Change only the time of day to blue hour, 20 minutes after sunset: the sun is "
-            "5 degrees below the horizon in the west-north-west, in front of the camera and to the left behind the houses; "
-            "the sky turns deep clear blue with a faint warm glow low on the left; the facades are lit only by the soft sky; "
-            "warm 2700 K light glows in about 40% of the windows and in two of the rooftop pavilions; small warm lights "
-            "along the gravel paths; the meadow and the orchard fall into dusk."),
-    negative=NEG_EDIT, alt="Визуализация: клубные дома ЖК «Высокий луг» вечером, свет в окнах",
-    focus=[0.68, 0.55], horizonY=0.62, camera=cam(320, 1.6, 24, 0, 45), sun=SUN_DUSK, crops=["3:2"],
-    notes="quality=high, resolution=2k. Гейт: Canny-diff контуров с vl-EXT ≤ 4 px на 1600w, иначе переключатель не выводим.")
-add(id="vl-TH", zhk="vl", kind="th", priority="P2", ratio="3:2", model="3d_jutsu_angles",
-    refs=["vl-SCENE/CAM_TH", "vl-EXT"], use="T07 vl планировки ТХ (presale), T03 vl б.8 «Архитектура», T13",
+# vl — tier B
+add(id="vl-TH", zhk="vl", kind="th", tier="B", ratio="3:2", model="3d_jutsu_angles",
+    refs=["vl-SCENE/CAM_TH", "vl-EXT"], use=["T07 vl presale: планировки ТХ", "T03 vl B04 «Архитектура»", "GalleryStrip, T13 vl"],
     prompt=" ".join([REF_SCENE,
         "Eye-level photograph from the apple orchard towards a row of four three-storey townhouses, 20 m away, camera "
         "1.6 m, 24mm tilt-shift, looking north-north-west (bearing 330°): limestone and oak facades, private front gardens "
         "behind low hedges, individual entrances, planted roof terraces.", sun_phrase(330), ARCH["vl"]]),
-    negative=NEG_EXT, alt="Визуализация: таунхаусы у яблоневого сада, ЖК «Высокий луг»",
+    negative=NEG_EXT, alt="ИИ-визуализация: таунхаусы у яблоневого сада, ЖК «Высокий луг»",
     focus=[0.5, 0.55], camera=cam(330, 1.6, 24), sun=SUN_AM, crops=["4:5"], notes="≤ 1 ретрая.")
-add(id="vl-ROOF", zhk="vl", kind="roof", priority="P2", ratio="3:2", model="3d_jutsu_angles",
-    refs=["vl-SCENE/CAM_ROOF", "vl-EXT"], use="T07 vl планировки домов на крыше (presale), T03 vl б.8 «Архитектура», T13",
+add(id="vl-ROOF", zhk="vl", kind="roof", tier="B", ratio="3:2", model="3d_jutsu_angles",
+    refs=["vl-SCENE/CAM_ROOF", "vl-EXT"], use=["T07 vl presale: планировки домов на крыше", "T03 vl B04 «Архитектура»", "GalleryStrip, T13 vl"],
     prompt=" ".join([REF_SCENE,
         "Photograph on the planted roof terrace of the first house, camera 1.6 m above the roof, 24mm tilt-shift, looking "
         "east-south-east (bearing 120°): the single-storey glazed rooftop pavilion with bronze frames on the left, oak "
         "decking, low planting of grasses and lavender along the parapet, an outdoor table, and beyond the parapet the "
         "Moskva river valley in morning haze.", sun_phrase(120), ARCH["vl"]]),
-    negative=NEG_EXT, alt="Визуализация: терраса дома на крыше с видом на долину, ЖК «Высокий луг»",
+    negative=NEG_EXT, alt="ИИ-визуализация: терраса дома на крыше с видом на долину, ЖК «Высокий луг»",
     focus=[0.45, 0.5], camera=cam(120, 53, 24), sun=SUN_AM, crops=["4:5"], notes="≤ 1 ретрая.")
-add(id="vl-INT2", zhk="vl", kind="int", priority="P2", ratio="3:2", model="nano_banana_pro", refs=["vl-INT1", "vl-BOARD"],
-    use="T03 vl б.9 «Отделка», T13",
+add(id="vl-INT2", zhk="vl", kind="int", tier="B", ratio="3:2", model="nano_banana_pro", refs=["vl-INT1", "vl-BOARD"],
+    use=["T03 vl B04 «Отделка»", "GalleryStrip, T13 vl"],
     prompt=" ".join([
         "Interior photograph of the master bedroom of the same apartment, 3.6 m ceiling, camera 1.2 m, 24mm tilt-shift: a "
         "low oak bed with linen bedding faces a full-height glazed wall onto the planted terrace and the valley in morning "
@@ -341,49 +417,35 @@ add(id="vl-INT2", zhk="vl", kind="int", priority="P2", ratio="3:2", model="nano_
         "The right third of the frame is calm wall.",
         "Reference 1 is the approved interior of the same apartment: keep its materials, light and grading; reference 2 "
         "shows the building's window frames.", STYLE_INT]),
-    negative=NEG_INT, alt="Визуализация: спальня с видом на долину, ЖК «Высокий луг»",
+    negative=NEG_INT, alt="ИИ-визуализация: спальня с видом на долину, ЖК «Высокий луг»",
     caption="Дизайн-проект за доплату. Мебель и декор не входят в стоимость",
     focus=[0.45, 0.5], camera=cam(150, 1.2, 24), sun=SUN_AM, crops=["4:5"])
 
-def fin(z, fid, txt, alt, cap, prio="P2"):
-    add(id=f"{z}-FIN-{fid}", zhk=z, kind="fin", priority=prio, ratio="3:2", model="nano_banana_pro", refs=[f"{z}-INT1"],
-        use=f"T03 {z} б.9 «Отделка»: вариант «{cap.split(':')[0]}»",
+def fin(z, fid, txt, alt, cap, tier="B"):
+    add(id=f"{z}-FIN-{fid}", zhk=z, kind="fin", tier=tier, ratio="3:2", model="nano_banana_pro", refs=[f"{z}-INT1"],
+        use=[f"T03 {z} B04 «Отделка»: вариант «{cap.split(':')[0]}»", f"GalleryStrip, T13 {z}"],
         prompt=("Same photograph, same camera, composition and morning light. " + txt + " Change nothing else."),
         negative=NEG_EDIT, alt=alt, caption=cap, focus=[0.45, 0.5], camera=cam(150, 1.2, 24), sun=SUN_AM, crops=["4:5"],
         notes=f"Edit от {z}-INT1 (не от другого FIN). Наложение 50 % с INT1: контуры окон и стен совпадают.")
 
 fin("vl", "pre", "Show this room with the pre-finish handed over by the developer: plastered and primed white walls and "
     "ceiling, a levelled screed floor, installed windows and terrace doors, no kitchen, no furniture, no light fittings.",
-    "Визуализация: кухня-гостиная в предчистовой отделке, ЖК «Высокий луг»", "Предчистовая отделка: входит в стоимость")
+    "ИИ-визуализация: кухня-гостиная в предчистовой отделке, ЖК «Высокий луг»", "Предчистовая отделка: входит в стоимость")
 fin("vl", "final", "Show this room with the standard finish: smooth white painted walls and ceiling, light oak engineered "
     "floor in straight planks, white skirting, simple recessed ceiling lights, installed windows and terrace doors; no "
-    "kitchen, no furniture.", "Визуализация: кухня-гостиная в чистовой отделке, ЖК «Высокий луг»",
+    "kitchen, no furniture.", "ИИ-визуализация: кухня-гостиная в чистовой отделке, ЖК «Высокий луг»",
     "Чистовая отделка: за доплату")
-add(id="vl-DET", zhk="vl", kind="det", priority="P2", ratio="4:5", model="nano_banana_pro", refs=["vl-EXT", "vl-BOARD"],
-    use="T03 vl б.8 «Архитектура», T13",
+add(id="vl-DET", zhk="vl", kind="det", tier="B", ratio="4:5", model="nano_banana_pro", refs=["vl-EXT", "vl-BOARD"],
+    use=["T03 vl B04 «Архитектура»", "GalleryStrip, T13 vl"],
     prompt=" ".join([
         "Close architectural detail photograph of the facade, camera 1.6 m, 50mm, looking straight up the corner of a "
         "house: honed limestone panels, a vertical oiled-oak lamella, a slim bronze-anodised window frame, the edge of a "
         "deep planted terrace with grasses spilling over.",
         "Late-August morning sun from the right at a low angle rakes across the limestone and reveals its texture.",
         REF_SAME, STYLE_EXT]),
-    negative=NEG_EXT, alt="Визуализация: фрагмент фасада из известняка и дуба, ЖК «Высокий луг»",
-    focus=[0.5, 0.5], camera=cam(320, 1.6, 50, 10), sun=SUN_AM)
-
-# vl P3
-add(id="vl-SUNSET", zhk="vl", kind="sunset", priority="P3", ratio="16:9", model="gpt_image_2_5", refs=["vl-EXT"],
-    use="T13 vl (галерея)",
-    prompt=("Edit this photograph. Keep the camera, composition and all geometry exactly. Change only the light to sunset: "
-            "the sun sits 3 degrees high just beyond the left edge of the frame in the west; the facades facing the camera "
-            "are in soft shadow with warm rim light on their left edges and on the rooftop pavilions; long warm light "
-            "crosses the meadow from the left; clear sky with a warm gradient near the left horizon. Do not light the "
-            "facades frontally."),
-    negative=NEG_EDIT, alt="Визуализация: клубные дома ЖК «Высокий луг» на закате",
-    focus=[0.68, 0.55], horizonY=0.62, camera=cam(320, 1.6, 24, 0, 45), sun=SUN_SET, crops=["3:2"],
-    notes="quality=high, resolution=2k. Только если пул ретраев позволяет (§90.13).")
-add(id="V1-DEFLICKER", zhk="vl", kind="video", priority="P3", ratio="16:9", model="video_deflicker", refs=["V1"],
-    use="Страховка V1: мерцание по кромке маски", prompt="input_video = v1-comp.mp4 (5 s)",
-    notes="Только если гейт SSIM природы < 0,90 или видно мерцание кромки после растушёвки 8 px.")
+    negative=NEG_EXT, alt="ИИ-визуализация: фрагмент фасада из известняка и дуба, ЖК «Высокий луг»",
+    focus=[0.5, 0.5], camera=cam(320, 1.6, 50, 10), sun=SUN_AM, crops=["3x2"],
+    notes="Мастер 4:5; 3x2 — для сетки T13 на десктопе.")
 
 # ======================= 2. tz, oy, sl, sg — мастера и производные =======================
 EXT_DEF = {
@@ -393,31 +455,34 @@ EXT_DEF = {
           "three buildings along the embankment and, behind them, the back row of three, all six readable; the stone "
           "embankment, the timber pier with small moored sailing boats on the right, birch and pine groups between the buildings."),
     extra="Thin morning mist on the water, a mirror-calm surface, clean empty sky.",
-    alt="Визуализация: корпуса ЖК «Тихий затон» на берегу Пестовского водохранилища, утро", subjz="buildings"),
+    alt="ИИ-визуализация: корпуса ЖК «Тихий затон» на берегу Пестовского водохранилища, утро", subjz="buildings"),
  "oy": dict(camaz=340, h=15, dist=180, horizonY=0.45, calm="alder treetops",
     subj=("Low drone photograph from the far side of the forested ravine, 15 m above its edge and 180 m from the buildings, "
           "24mm tilt-shift, looking north-north-west (bearing 340°). The quarter stands on the opposite edge of the ravine: "
           "the front row of three buildings fully visible and one building of the back row behind them; the alder-filled "
           "ravine with a small stream in the foreground, a footpath and a timber footbridge going down into the ravine."),
     extra="Light mist in the ravine, clean empty sky.",
-    alt="Визуализация: корпуса ЖК «Ольховый яр» у лесного оврага, утро", subjz="buildings"),
+    alt="ИИ-визуализация: корпуса ЖК «Ольховый яр» у лесного оврага, утро", subjz="buildings"),
  "sl": dict(camaz=315, h=1.6, dist=60, horizonY=0.6, calm="gravel alley and lawn",
     subj=("Eye-level architectural photograph from the old lime-tree alley, 60 m from the main building, camera 1.6 m, 24mm "
           "tilt-shift, looking north-west (bearing 315°), slight three-quarter view. The 6-storey neoclassical building fills "
           "the right part of the frame, the 5-storey second building partly visible behind it; the garden pavilion is out of frame."),
     extra="Dew, light haze, long soft shadows of the lime trunks across the gravel, clean empty sky.",
-    alt="Визуализация: клубный дом ЖК «Старые липы» в липовом парке, утро", subjz="buildings"),
+    alt="ИИ-визуализация: клубный дом ЖК «Старые липы» в липовом парке, утро", subjz="buildings"),
  "sg": dict(camaz=320, h=1.6, dist=40, horizonY=0.6, calm="forest floor of moss and blueberry",
     subj=("Eye-level architectural photograph inside the pine forest, 40 m from a group of three club houses (two of 4 "
           "storeys and one of 5 storeys), camera 1.6 m, 24mm tilt-shift, looking north-west (bearing 320°). Tall straight "
           "Scots pine trunks frame the houses; the timber-edged forest trail enters from the lower left."),
     extra="Warm light streams between the trunks; light haze between the pines.",
-    alt="Визуализация: клубные дома ЖК «Сосновая гряда» в сосновом бору, утро", subjz="houses"),
+    alt="ИИ-визуализация: клубные дома ЖК «Сосновая гряда» в сосновом бору, утро", subjz="houses"),
 }
-USE_EXT = ("T03 {z} hero (21:9 / 3:2 / 1,15); ZhkCard (T01 б.2 4:5, T02 4:3, T03 б.14 4:5); мега-меню 4:3; OG ЖК {z}; "
-           "T08 блок «О ЖК» 3:2; {extra}T13 {z}")
-USE_EXTRA = {"tz": "T20 tz-terrasy-5 (фолбэк — tz-INT1); ", "oy": "T20 oy-parking-30 (фолбэк для G-PARK); ",
-             "sl": "T03 б.11 «Фото готового ЖК»; ", "sg": "T03 б.11 «Фото готового ЖК»; T27 /vladeltsam/ (фолбэк G-KEYS); "}
+def use_ext(z):
+    u = [f"T03 {z} hero: 21x9 / 3x2 / m115", "ZhkCard grid (T01), list (T02), compact, menu",
+         f"OG zhk-{SLUG[z]}", "ApartmentComplex.image, фиды"]
+    u += {"tz": [], "oy": ["T20 oy-parking-30 — фолбэк G-PARK"], "sl": ["B09 «Фото готового ЖК»"],
+          "sg": ["B09 «Фото готового ЖК»"]}[z]
+    return u + [f"T13 {z}"]
+SLUG = {"vl": "vysokiy-lug", "tz": "tihiy-zaton", "oy": "olhovyy-yar", "sl": "starye-lipy", "sg": "sosnovaya-gryada"}
 
 AER_LAYOUT = {
  "tz": "The whole quarter is visible: two rows of three buildings along the reservoir shore, the car-free green courtyards "
@@ -441,15 +506,15 @@ YARD_DESC = {
  "sg": "On the forest path between the club houses: tall pines, moss and blueberry, the start of the timber-edged trail, a "
        "clinker house on the left among the trunks.",
 }
-YARD_ALT = {"tz": "Визуализация: двор без машин в ЖК «Тихий затон», выход к воде",
-            "oy": "Визуализация: двор без машин с детской площадкой, ЖК «Ольховый яр»",
-            "sl": "Визуализация: липовая аллея в парке ЖК «Старые липы»",
-            "sg": "Визуализация: тропа между клубными домами в бору, ЖК «Сосновая гряда»"}
+YARD_ALT = {"tz": "ИИ-визуализация: двор без машин в ЖК «Тихий затон», выход к воде",
+            "oy": "ИИ-визуализация: двор без машин с детской площадкой, ЖК «Ольховый яр»",
+            "sl": "ИИ-визуализация: липовая аллея в парке ЖК «Старые липы»",
+            "sg": "ИИ-визуализация: тропа между клубными домами в бору, ЖК «Сосновая гряда»"}
 
 for z in ["tz", "oy", "sl", "sg"]:
     d = EXT_DEF[z]
-    add(id=f"{z}-EXT", zhk=z, kind="ext", priority="P1", ratio="16:9", model="nano_banana_pro", refs=["vl-EXT"],
-        use=USE_EXT.format(z=z, extra=USE_EXTRA[z]),
+    add(id=f"{z}-EXT", zhk=z, kind="ext", tier="A", ratio="16:9", model="nano_banana_pro", refs=["vl-EXT"],
+        use=use_ext(z),
         prompt=" ".join([d["subj"],
             zones(d["subjz"], d["calm"], "bright hazy sky seen above the pine crowns" if z == "sg" else "bright, evenly lit hazy sky"),
             "Late August, 7 a.m.: low sun from the east, 12 degrees high, behind the camera's right shoulder, raking across the "
@@ -458,17 +523,20 @@ for z in ["tz", "oy", "sl", "sg"]:
         negative=NEG_EXT, alt=d["alt"], focus=[0.68, 0.55], horizonY=d["horizonY"],
         camera=cam(d["camaz"], d["h"], 24, -3 if d["h"] > 10 else 0, d["dist"]), sun=SUN_AM, crops=EXT_CROPS,
         notes="Реф vl-EXT — только стиль. Протёк массинг/материалы vl → повтор без рефа (STYLE_EXT держит грейд).")
-    add(id=f"{z}-AER", zhk=z, kind="aer", priority="P1", ratio="16:9", model="nano_banana_pro", refs=[f"{z}-EXT", f"{z}-BOARD"],
-        use=f"T03 {z} б.4 «Концепция» и б.5 «Генплан» (иллюстрация), T12 {z} лид-кадр, T13; источник плит видов (реф)",
+    add(id=f"{z}-AER", zhk=z, kind="aer", tier="A", ratio="16:9", model="nano_banana_pro", refs=[f"{z}-EXT", f"{z}-BOARD"],
+        use=[f"T03 {z} B04 «Концепция»", "ApartmentComplex.image",
+             f"GalleryStrip, T13 {z}", "реф плит вида high"],
         prompt=" ".join([
             f"Aerial photograph from a drone 130 m above the ground, 45 degrees down, 35mm, looking {bearing_word(d['camaz'])} "
             f"(bearing {d['camaz']}°).", AER_LAYOUT[z],
             "Late-August morning sun from the east, 12 degrees high, behind the camera's right shoulder; long soft shadows "
             "fall to the left and away from the camera. Light haze.", REF_SAME, ARCH[z], STYLE_EXT]),
-        negative=NEG_EXT, alt=f"Визуализация: квартал ЖК {NAME[z]} с высоты",
+        negative=NEG_EXT, alt=f"ИИ-визуализация: квартал ЖК {NAME[z]} с высоты",
         camera=cam(d["camaz"], 130, 35, -45, 130), sun=SUN_AM, crops=["3:2", "4:5", "21:9"])
-    add(id=f"{z}-YARD", zhk=z, kind="yard", priority="P1", ratio="3:2", model="nano_banana_pro", refs=[f"{z}-EXT", f"{z}-BOARD"],
-        use=f"T03 {z} б.6 «Двор и холл»" + (", б.11 «Фото готового ЖК»" if z in ("sl", "sg") else "") + ", T13",
+    add(id=f"{z}-YARD", zhk=z, kind="yard", tier="A", ratio="3:2", model="nano_banana_pro", refs=[f"{z}-EXT", f"{z}-BOARD"],
+        use=[f"T03 {z} B04 «Двор и холлы»", "ApartmentComplex.image, фиды"]
+            + (["B09 «Фото готового ЖК»"] if z in ("sl", "sg") else [])
+            + (["T27 /vladelcam/ — фолбэк G-KEYS"] if z == "sg" else []) + [f"GalleryStrip, T13 {z}"],
         prompt=" ".join([
             "Eye-level photograph, camera 1.6 m, 24mm tilt-shift, looking west-south-west (bearing 240°). " + YARD_DESC[z],
             "Late-August morning, 7 a.m.: the sun from the east is low behind the camera's left shoulder; it lights the upper "
@@ -481,20 +549,21 @@ LOBBY = {
  "tz": ("tz-LOBBY", "lobby", "Interior photograph of the entrance hall with a reception desk, camera 1.2 m, 24mm tilt-shift: "
         "a light terrazzo floor, walls of the same sand brick as the facade, a warm larch slatted ceiling, an oak reception "
         "desk with nobody at it, armchairs, and glass doors at the far end onto the green courtyard. Morning daylight "
-        "through the glass doors from the left.", "Визуализация: входной холл с ресепшеном, ЖК «Тихий затон»"),
+        "through the glass doors from the left.", "ИИ-визуализация: входной холл со стойкой консьержа, ЖК «Тихий затон»"),
  "oy": ("oy-LOBBY", "lobby", "Interior photograph of a bright entrance vestibule, camera 1.2 m, 24mm tilt-shift: a light "
         "terrazzo floor, walls of light clay brick and white plaster, an oak bench, a row of plain oak-fronted mailboxes "
         "without any numbers, a glazed door to the courtyard and a separate door to a stroller room. Soft morning daylight "
-        "from the glazing.", "Визуализация: вестибюль подъезда, ЖК «Ольховый яр»"),
+        "from the glazing.", "ИИ-визуализация: вестибюль подъезда, ЖК «Ольховый яр»"),
  "sl": ("sl-POOL", "amen", "Interior photograph of the swimming pool inside the classical garden pavilion, camera 1.2 m, "
         "24mm tilt-shift: a calm 20 m pool lined with pale stone, a light limestone surround, tall arched windows with thin "
         "bronze-toned frames along the left wall opening onto the lime park, a coffered white ceiling, two teak loungers, "
         "nobody in the water. Low morning sun enters through the arched windows and draws long patterns on the stone and the water.",
-        "Визуализация: бассейн во флигеле в парке, ЖК «Старые липы»"),
+        "ИИ-визуализация: бассейн во флигеле в парке, ЖК «Старые липы»"),
 }
 for z, (sid, kind, txt, alt) in LOBBY.items():
-    add(id=sid, zhk=z, kind=kind, priority="P1", ratio="3:2", model="nano_banana_pro", refs=["vl-LOBBY", f"{z}-BOARD"],
-        use=f"T03 {z} б.6 «Двор и холл»" + (" (сервис: бассейн)" if z == "sl" else "") + ", T13",
+    add(id=sid, zhk=z, kind=kind, tier="A", ratio="3:2", model="nano_banana_pro", refs=["vl-LOBBY", f"{z}-BOARD"],
+        use=[f"T03 {z} B04 «Двор и холлы»" + (", «Сервис» (бассейн)" if z == "sl" else "")]
+            + (["B09 «Фото готового ЖК»"] if z == "sl" else []) + [f"GalleryStrip, T13 {z}"],
         prompt=" ".join([txt, "Match only the photographic style, light and grading of reference 1; reference 2 shows this "
                          "building's materials.", STYLE_INT]),
         negative=NEG_INT, alt=alt, focus=[0.5, 0.5], camera=cam(240, 1.2, 24), sun=SUN_AM, crops=["4:5"])
@@ -506,36 +575,36 @@ INT1 = {
         "Finish option: light oak engineered floor, smooth white walls, a simple handleless light-grey kitchen with a quartz "
         "worktop, a compact dining table, a grey sofa, minimal styling. Low morning sun from the left of the windows lays "
         "soft light patches on the floor.",
-        "Визуализация: кухня-гостиная с угловой террасой и видом на водохранилище, ЖК «Тихий затон»",
+        "ИИ-визуализация: кухня-гостиная с угловой террасой и видом на водохранилище, ЖК «Тихий затон»",
         "Чистовая отделка за доплату. Мебель и декор не входят в стоимость",
-        "T03 tz б.9 «Отделка» (чистовая), T20 tz-terrasy-5 обложка 3:2, T13"),
+        ["T03 tz B04 «Отделка» (чистовая)", "T20 tz-terrasy-5 (OfferCard)", "GalleryStrip, T13 tz"]),
  "oy": (160, "Interior photograph of the kitchen-living room of a compact two-room apartment with a combined kitchen-living "
         "room, on the 5th floor, 2.95 m ceilings, camera 1.2 m, 24mm tilt-shift. Two 2.1 m-high windows in graphite frames "
         "and a French balcony look into the tops of alder trees in the forested ravine. Finish included in the price: light "
         "oak-look laminate floor, warm white walls, a white kitchen with a wood-look worktop, simple ceiling lights; light "
         "staging: a small dining table, two chairs, a sofa. Soft morning daylight from the left of the windows.",
-        "Визуализация: кухня-гостиная с видом на лесной овраг, ЖК «Ольховый яр»",
+        "ИИ-визуализация: кухня-гостиная с видом на лесной овраг, ЖК «Ольховый яр»",
         "Чистовая отделка входит в стоимость. Мебель и декор не входят",
-        "T03 oy б.9 «Отделка» (чистовая в цене), T13"),
+        ["T03 oy B04 «Отделка» (чистовая в цене)", "GalleryStrip, T13 oy"]),
  "sl": (135, "Interior photograph of the living room of a three-bedroom apartment on the 5th floor of a neoclassical club "
         "house, 3.4 m ceilings with a fine plaster cornice, camera 1.2 m, 24mm tilt-shift. Three tall 2.8 m windows with "
         "thin bronze-toned frames and French balconies look into the crowns of old lime trees. Design project: wide oak "
         "parquet in a herringbone pattern, warm white walls with simple panel mouldings, a limestone fireplace, linen sofas, "
         "a brass floor lamp, oak bookcases with a few plain books without titles. Morning light from the left of the windows.",
-        "Визуализация: гостиная с камином и видом на липовый парк, ЖК «Старые липы»",
+        "ИИ-визуализация: гостиная с камином и видом на липовый парк, ЖК «Старые липы»",
         "Дизайн-проект за доплату. Мебель и декор не входят в стоимость",
-        "T03 sl б.9 «Отделка» (дизайн-проект), T13"),
+        ["T03 sl B04 «Отделка» (дизайн-проект)", "GalleryStrip, T13 sl"]),
  "sg": (110, "Interior photograph of the kitchen-living room of a club house apartment on the 3rd floor, 3.0 m ceilings, "
         "camera 1.2 m, 24mm tilt-shift. A wide 2.4 m-high window in dark-bronze frames looks straight into the trunks and "
         "crowns of tall Scots pines. Finish included in the price: oak engineered floor, warm white walls, an oak-and-white "
         "kitchen with a stone worktop; light staging: a round oak table, four chairs, a linen sofa. Morning sun from the left "
         "streams between the pine trunks and lays soft stripes on the floor.",
-        "Визуализация: кухня-гостиная с видом на сосны, ЖК «Сосновая гряда»",
+        "ИИ-визуализация: кухня-гостиная с видом на сосны, ЖК «Сосновая гряда»",
         "Чистовая отделка входит в стоимость. Мебель и декор не входят",
-        "T03 sg б.9 «Отделка» (чистовая в цене), T13"),
+        ["T03 sg B04 «Отделка» (чистовая в цене)", "GalleryStrip, T13 sg"]),
 }
 for z, (waz, txt, alt, cap, use) in INT1.items():
-    add(id=f"{z}-INT1", zhk=z, kind="int", priority="P1", ratio="3:2", model="nano_banana_pro", refs=["vl-INT1", f"{z}-BOARD"],
+    add(id=f"{z}-INT1", zhk=z, kind="int", tier="A", ratio="3:2", model="nano_banana_pro", refs=["vl-INT1", f"{z}-BOARD"],
         use=use, prompt=" ".join([txt, REF_INT, STYLE_INT]), negative=NEG_INT, alt=alt, caption=cap,
         focus=[0.45, 0.5], camera=cam(waz, 1.2, 24), sun=SUN_AM, crops=["4:5", "21:9"])
 
@@ -546,118 +615,109 @@ INT2 = {
  "sg": "a bedroom of the same apartment: an oak bed with linen bedding, a wide window onto the pine trunks, a wool rug",
 }
 for z, txt in INT2.items():
-    add(id=f"{z}-INT2", zhk=z, kind="int", priority="P3", ratio="3:2", model="nano_banana_pro", refs=[f"{z}-INT1", f"{z}-BOARD"],
-        use=f"T03 {z} б.9 «Отделка», T13",
+    add(id=f"{z}-INT2", zhk=z, kind="int", tier="C", ratio="3:2", model="nano_banana_pro", refs=[f"{z}-INT1", f"{z}-BOARD"],
+        use=[f"T03 {z} B04 «Отделка»", f"GalleryStrip, T13 {z}"],
         prompt=" ".join([f"Interior photograph of {txt}; camera 1.2 m, 24mm tilt-shift, soft morning daylight from the left.",
                          "Reference 1 is the approved interior of the same apartment: keep its finish, materials, light and grading.",
                          STYLE_INT]),
-        negative=NEG_INT, alt=f"Визуализация: спальня, ЖК {NAME[z]}", caption="Мебель и декор не входят в стоимость",
+        negative=NEG_INT, alt=f"ИИ-визуализация: спальня, ЖК {NAME[z]}", caption="Мебель и декор не входят в стоимость",
         focus=[0.45, 0.5], camera=cam(INT1[z][0], 1.2, 24), sun=SUN_AM, crops=["4:5"],
-        notes="Только если пул ретраев позволяет (§90.13).")
+        notes="Только если остаток пула позволяет (§90.12).")
 
-add(id="sg-TH", zhk="sg", kind="th", priority="P1", ratio="3:2", model="nano_banana_pro", refs=["sg-EXT", "sg-BOARD"],
-    use="T08t (3 лота ТХ sg), T07 sg планировки ТХ, T03 sg б.8 «Архитектура», T13",
+add(id="sg-TH", zhk="sg", kind="th", tier="A", ratio="3:2", model="nano_banana_pro", refs=["sg-EXT", "sg-BOARD"],
+    use=["T08t (лоты ТХ sg)", "T07 sg планировки ТХ", "T03 sg B04 «Архитектура»", "B09 «Фото готового ЖК»",
+         "GalleryStrip, T13 sg"],
     prompt=" ".join([
         "Eye-level photograph of a row of six three-storey clinker townhouses at the edge of the pine forest, 25 m away, "
         "camera 1.6 m, 24mm tilt-shift, looking north-west (bearing 320°): individual entrances with small porches, private "
         "front gardens behind low stone walls, flat roofs with green edges, tall pines behind the row.",
         sun_phrase(320), REF_SAME, ARCH["sg"], STYLE_EXT]),
-    negative=NEG_EXT, alt="Визуализация: ряд таунхаусов у соснового бора, ЖК «Сосновая гряда»",
+    negative=NEG_EXT, alt="ИИ-визуализация: ряд таунхаусов у соснового бора, ЖК «Сосновая гряда»",
     focus=[0.5, 0.55], camera=cam(320, 1.6, 24), sun=SUN_AM, crops=["4:5"])
 
-add(id="tz-PIER", zhk="tz", kind="amen", priority="P2", ratio="3:2", model="nano_banana_pro", refs=["tz-EXT", "tz-BOARD"],
-    use="T03 tz б.4 «Концепция» (набережная 900 м, пирс на 24 лодки), T13",
+add(id="tz-PIER", zhk="tz", kind="amen", tier="B", ratio="3:2", model="nano_banana_pro", refs=["tz-EXT", "tz-BOARD"],
+    use=["T03 tz B04 «Концепция» (набережная 900 м, пирс на 24 лодки)", "GalleryStrip, T13 tz"],
     prompt=" ".join([
         "Eye-level photograph from the embankment promenade, camera 1.6 m, 24mm tilt-shift, looking north-north-east "
         "(bearing 20°) along the timber pier with small moored sailing boats, larch decking and simple steel bollards; the "
         "stone-and-larch embankment curves away, the sand-brick buildings stand softly behind birches on the left.",
         sun_phrase(20), "Thin morning mist on the water. Two or three small distant figures seen from behind, under 5% of the "
         "frame height, are allowed.", REF_SAME, ARCH["tz"], STYLE_EXT]),
-    negative=NEG_EXT, alt="Визуализация: набережная и пирс для лодок, ЖК «Тихий затон»",
+    negative=NEG_EXT, alt="ИИ-визуализация: набережная и пирс для лодок, ЖК «Тихий затон»",
     focus=[0.5, 0.55], camera=cam(20, 1.6, 24), sun=SUN_AM, crops=["4:5", "21:9"])
 
 fin("tz", "pre", "Show this room with the pre-finish handed over by the developer: plastered and primed white walls and "
     "ceiling, a levelled screed floor, installed windows and the terrace door, no kitchen, no furniture, no light fittings.",
-    "Визуализация: кухня-гостиная в предчистовой отделке, ЖК «Тихий затон»", "Предчистовая отделка: входит в стоимость")
+    "ИИ-визуализация: кухня-гостиная в предчистовой отделке, ЖК «Тихий затон»", "Предчистовая отделка: входит в стоимость")
 fin("sl", "shell", "Show this room in shell condition as handed over without finish: bare concrete walls and ceiling, a rough "
     "concrete floor, installed windows and French balconies, no cornice, no mouldings, no fireplace, no furniture.",
-    "Визуализация: квартира без отделки, ЖК «Старые липы»", "Без отделки: так квартира передаётся")
+    "ИИ-визуализация: квартира без отделки, ЖК «Старые липы»", "Без отделки: так квартира передаётся")
 
-for z in ["sl", "sg"]:
-    add(id=f"{z}-RR", zhk=z, kind="rr", priority="P2", ratio="16:9", model="nano_banana_pro", refs=[f"{z}-EXT"],
-        use=f"T03 {z} б.11 «Фото готового ЖК»: слайдер M22 «Визуализация до строительства ↔ сейчас» (пара с {z}-EXT)",
-        prompt=("Same photograph, same camera and composition. Turn it into the pre-construction marketing visualisation of "
-                "the same project: young 3 m trees with thin crowns, freshly laid lawn, spotless new facades, idealised even "
-                "light. Do not change the architecture, the camera or the horizon."),
-        negative=NEG_EDIT, alt=f"Визуализация до начала строительства, ЖК {NAME[z]}",
-        caption="В демо оба кадра созданы ИИ. В реальном проекте — фото сданного дома",
-        focus=[0.68, 0.55], horizonY=EXT_DEF[z]["horizonY"], camera=cam(EXT_DEF[z]["camaz"], EXT_DEF[z]["h"], 24),
-        sun=SUN_AM, crops=["3:2"], notes="Edit от EXT. Наложение 50 %: контуры зданий совпадают (≤ 4 px на 1600w).")
-
-# ---------- виды tz, oy, sl, sg ----------
+# ---------- виды tz, oy, sl, sg; {d} — из views.horizonKm ----------
 FLOORH = {"tz": 3.45, "oy": 3.3, "sl": 3.7, "sg": 3.45}
 BAND_FLOOR = {"tz": {"low": 2, "mid": 5, "high": 8}, "oy": {"low": 2, "mid": 5, "high": 8},
               "sl": {"low": 2, "high": 5}, "sg": {"low": 2, "high": 4}}
 ORD = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "5th", 6: "6th", 7: "7th", 8: "8th", 9: "9th"}
 VIEWS = {
- "tz": [("water", 120, "P1", {
-          "high": ("the embankment promenade and the pier at the bottom of the frame, the whole reservoir with small wooded "
-                   "islands, the far shore and low hills about 7 km away", 7),
-          "mid": ("over the embankment trees: a bay, the open reservoir and a wooded shore about 4 km away", 4),
-          "low": ("between birch trunks on the embankment: a calm bay of the reservoir and its opposite wooded shore about "
-                  "1.4 km away", 1.4)}),
-        ("forest", 210, "P2", {
-          "high": ("over the canopy of a mixed birch-and-pine forest to a distant tree line about 1.5 km away", 1.5),
-          "mid": ("the forest edge across a lawn, tops of birches at eye level, deeper forest about 200 m", 0.2),
-          "low": ("a lawn and a mixed birch-and-pine forest edge about 80 m away", 0.08)}),
-        ("yard", 300, "P2", {
-          "high": ("the car-free courtyard far below: lawns, a playground, paths; the roofs of the opposite row and the "
-                   "forest beyond", 0.07),
-          "mid": ("the courtyard from above: lawns, birch groups, a playground; the sand-brick facade of the opposite "
-                  "building about 50 m away", 0.06),
-          "low": ("the courtyard at tree level: young birches, a playground with timber equipment, paths; the opposite "
-                  "building about 50 m away", 0.05)}),
-        ("street", 30, "P2", {
-          "high": ("over a quiet residential street to fields and a tree line about 1.5 km away", 1.5),
-          "mid": ("the street from above: young lime trees, a wide pavement, a low commercial building opposite, fields "
-                  "beyond about 0.5 km", 0.5),
-          "low": ("a quiet tree-lined residential street with a wide pavement and young lime trees, ground-floor shop "
-                  "windows opposite without any signage, a few distant generic cars without badges", 0.03)})],
- "oy": [("ravine", 160, "P1", {
-          "high": ("over the alder canopy filling the 14-hectare ravine to the opposite slope, fields and a distant forest "
-                   "line about 3 km away", 3),
-          "mid": ("into the ravine at the level of the first alder crowns: the stream glinting below and the opposite "
-                  "forested slope about 1.5 km away", 1.5),
-          "low": ("the edge of the ravine about 60 m away: alder trunks and undergrowth, the slope dropping away", 0.06)}),
-        ("park", 250, "P2", {
-          "high": ("over a small public park to low suburban roofs and a tree line about 1 km away", 1.0),
-          "mid": ("the park from above: young maples, paths, a playground; a school building with a sports ground about "
-                  "400 m away", 0.4),
-          "low": ("a small public park with young maples, paths and a playground about 100 m away", 0.1)}),
-        ("yard", 340, "P2", {
-          "high": ("the car-free courtyard far below with a playground and a sports court; the roofs of the opposite row", 0.07),
-          "mid": ("the courtyard from above: playground, sports court, young trees; the two-tone brick facade opposite "
-                  "about 50 m away", 0.06),
-          "low": ("the courtyard at tree level: playground, benches, young alders; the opposite building about 50 m away", 0.05)}),
-        ("street", 70, "P2", {
-          "high": ("over the street to a tree line about 1.2 km away", 1.2),
-          "mid": ("the street from above: young trees, a wide pavement, shops on the ground floor opposite; fields "
-                  "beyond about 0.4 km", 0.4),
-          "low": ("a quiet street with young trees and a wide pavement, ground-floor shop windows opposite without any "
-                  "signage, a few distant generic cars without badges", 0.03)})],
- "sl": [("park", 135, "P1", {
-          "high": ("into and over the crowns of old lime trees: alleys and lawns of the 6-hectare park, meadows and a "
-                   "distant tree line about 1.8 km away", 1.8),
-          "low": ("the trunks of old lime trees of the alley about 30 m away, gravel, clipped hedges", 0.03)}),
-        ("yard", 315, "P2", {
-          "high": ("the inner garden court from above: gravel, lawn, topiary; the second building about 40 m away", 0.06),
-          "low": ("the inner garden court at eye level: gravel, lawn, topiary, the second building about 40 m away", 0.04)})],
- "sg": [("forest", 110, "P1", {
-          "high": ("into the pine crowns at mid-height: straight trunks receding into the forest, glimpses about 600 m deep", 0.6),
-          "low": ("Scots pine trunks about 40 m away, a moss and blueberry floor, the timber-edged trail", 0.04)}),
-        ("yard", 290, "P2", {
-          "high": ("over the path to the green-edged roofs of neighbouring clinker houses between pine crowns", 0.05),
-          "low": ("between the club houses: a path, pines and the neighbouring clinker house about 40 m away", 0.04)})],
+ "tz": [("water", 120, "A", {
+          "high": "the embankment promenade and the pier at the bottom of the frame, the whole reservoir with small wooded "
+                  "islands, the far shore and low hills about {d} away",
+          "mid": "over the embankment trees: a bay, the open reservoir and a wooded shore about {d} away",
+          "low": "between birch trunks on the embankment: a calm bay of the reservoir and its opposite wooded shore about "
+                 "{d} away"}),
+        ("forest", 210, "B", {
+          "high": "over the canopy of a mixed birch-and-pine forest to a distant tree line about {d} away",
+          "mid": "over the first birch crowns: a forest clearing and deeper mixed forest about {d} away",
+          "low": "a lawn and a mixed birch-and-pine forest edge about {d} away"}),
+        ("yard", 300, "B", {
+          "high": "the car-free courtyard far below: lawns, a playground, paths; the sand-brick facade and roof of the "
+                  "opposite building about {d} away",
+          "mid": "the courtyard from above: lawns, birch groups, a playground; the sand-brick facade of the opposite "
+                 "building about {d} away",
+          "low": "the courtyard at tree level: young birches, a playground with timber equipment, paths; the opposite "
+                 "building about {d} away"}),
+        ("street", 30, "B", {
+          "high": "over a quiet residential street to fields and a tree line about {d} away",
+          "mid": "the street from above: young lime trees, a wide pavement, a low commercial building opposite and fields "
+                 "beyond about {d} away",
+          "low": "a quiet tree-lined residential street with a wide pavement and young lime trees, ground-floor shop "
+                 "windows without any signage in a low building about {d} away, a few distant generic cars without badges"})],
+ "oy": [("ravine", 160, "A", {
+          "high": "over the alder canopy filling the 14-hectare ravine to the opposite slope, fields and a distant forest "
+                  "line about {d} away",
+          "mid": "into the ravine at the level of the first alder crowns: the stream glinting below and the opposite "
+                 "forested slope about {d} away",
+          "low": "the edge of the ravine about {d} away: alder trunks and undergrowth, the slope dropping away"}),
+        ("park", 250, "B", {
+          "high": "over a small public park to low suburban roofs and a tree line about {d} away",
+          "mid": "the park from above: young maples, paths, a playground; a school building with a sports ground about "
+                 "{d} away",
+          "low": "a small public park with young maples, paths and a playground about {d} away"}),
+        ("yard", 340, "B", {
+          "high": "the car-free courtyard far below with a playground and a sports court; the two-tone brick facade "
+                  "opposite about {d} away",
+          "mid": "the courtyard from above: playground, sports court, young trees; the two-tone brick facade opposite "
+                 "about {d} away",
+          "low": "the courtyard at tree level: playground, benches, young alders; the opposite building about {d} away"}),
+        ("street", 70, "B", {
+          "high": "over the street to a tree line about {d} away",
+          "mid": "the street from above: young trees, a wide pavement, shops on the ground floor opposite; fields "
+                 "beyond about {d} away",
+          "low": "a quiet street with young trees and a wide pavement, ground-floor shop windows without any signage in "
+                 "a building about {d} away, a few distant generic cars without badges"})],
+ "sl": [("park", 135, "A", {
+          "high": "into and over the crowns of old lime trees: alleys and lawns of the 6-hectare park, meadows and a "
+                  "distant tree line about {d} away",
+          "low": "the trunks of old lime trees of the alley about {d} away, gravel, clipped hedges"}),
+        ("yard", 315, "B", {
+          "high": "the inner garden court from above: gravel, lawn, topiary; the second building about {d} away",
+          "low": "the inner garden court at eye level: gravel, lawn, topiary, the second building about {d} away"})],
+ "sg": [("forest", 110, "A", {
+          "high": "into the pine crowns at mid-height: straight trunks receding into the forest, glimpses about {d} deep",
+          "low": "Scots pine trunks about {d} away, a moss and blueberry floor, the timber-edged trail"}),
+        ("yard", 290, "B", {
+          "high": "over the path to the green-edged roofs of neighbouring clinker houses between pine crowns about {d} away",
+          "low": "between the club houses: a path, pines and the neighbouring clinker house about {d} away"})],
 }
 LANDSCAPE = {
  "tz": "Landscape: a wide calm reservoir, wooded shores of birch and pine, morning mist on the water.",
@@ -666,17 +726,14 @@ LANDSCAPE = {
  "sg": "Landscape: a tall Scots pine forest, straight trunks, a moss floor, sunlight between the trunks.",
 }
 for z, sides in VIEWS.items():
-    for side, az, prio, bands in sides:
+    for side, az, tier, bands in sides:
         order = ["high", "mid", "low"] if "mid" in bands else ["high", "low"]
         for band in order:
-            lay, km = bands[band]
+            km = km_of(z, side, band)
+            lay = bands[band].format(d=dist(km))
             fl = BAND_FLOOR[z][band]
             h = round((fl - 1) * FLOORH[z] + 1.6, 1)
             sid = f"{z}-VIEW-{side}-{band}"
-            use = f"T08 вкладка «Вид» лотов {z} стороны {side}, полоса {band} (композит с {FRAME[z]})"
-            if prio == "P1" and band == "high":
-                use += f"; T03 {z} блок «Горизонт»"
-            use += f"; T13 {z}"
             if band == "high":
                 prompt = " ".join([
                     f"View photograph from an apartment window on the {ORD[fl]} floor, eye height {h} m above the ground, "
@@ -692,81 +749,90 @@ for z, sides in VIEWS.items():
                     f"In view: {lay}.", "Keep the landscape, buildings, colours and light consistent with the reference; "
                     "nothing of the building, window or railing in view; level horizon in the upper third.", STYLE_EXT])
                 refs = [f"{z}-VIEW-{side}-high"]
-            add(id=sid, zhk=z, kind="view", priority=prio, ratio="16:9", model="nano_banana_pro", refs=refs, use=use,
-                prompt=prompt, negative=NEG_VIEW,
-                alt=f"Иллюстрация вида {SIDE_RU[side]} из квартир {BAND_RU[band]} ЖК {NAME[z]}",
+            add(id=sid, zhk=z, kind="view", tier=tier, ratio="16:9", model="nano_banana_pro", refs=refs,
+                use=view_use(z, side, band), prompt=prompt, negative=NEG_VIEW,
+                alt=f"ИИ-иллюстрация вида {SIDE_RU[side]} из квартир {BAND_RU[band]} ЖК {NAME[z]}",
                 caption=view_caption(band), focus=[0.5, 0.45], horizonY=0.33, camera=cam(az, h, 35, -5.5), sun=SUN_AM,
-                crops=["win:3:2", "win:21:9"],
-                notes=(f"horizonKm ≈ {km} (сверить с 10-data). " +
+                crops=VIEW_CROPS,
+                notes=(f"horizonKm {km:g} — views.horizonKm 10 §10.4.2. Композит с {FRAME[z]} при импорте. " +
                        ("Верхняя полоса: NB Pro по AER." if band == "high" else f"Edit от {z}-VIEW-{side}-high напрямую (не цепочкой mid → low).")))
 
-# ---------- стройка tz, oy ----------
+# ---------- стройка tz, oy (D47, D95): стадии и проценты — только construction[].progress ----------
 BLD = {
- "tz": {"front": [("K1", 9, 85, 5), ("K2", 8, 80, 5), ("K3", 9, 75, 5)],
-        "back": [("K4", 9, 55, 7), ("K5", 8, 50, 7), ("K6", 7, 45, 7)], "hidden": [],
+ "tz": {"front": ["k1", "k2", "k3"], "back": ["k4", "k5", "k6"], "hidden": [],
         "site": "the embankment promenade is unfinished, with stacked larch boards and a temporary fence along the water",
         "camaz": 330, "h": 15, "dist": 220},
- "oy": {"front": [("K1", 9, 55, 6), ("K2", 7, 55, 6), ("K3", 6, 60, 6)],
-        "back": [("K4", 9, 20, 5)], "hidden": [("K5", 8, 15, 5), ("K6", 6, 10, 5)],
+ "oy": {"front": ["k1", "k2", "k3"], "back": ["k4"], "hidden": ["k5", "k6"],
         "site": "the path into the ravine is fenced off; the forest of the ravine is untouched",
         "camaz": 340, "h": 15, "dist": 180},
 }
+STAGE_RU = {"pit": "котлован", "frame": "каркас", "roof": "кровля", "facade": "фасад", "engineering": "инженерия",
+            "finishing": "отделка", "landscaping": "благоустройство"}
 def art(n):
     return "an" if n in (8, 11, 18) else "a"
 
 def stage(p, n):
-    if p < 10:
+    """Фраза кадра = функция stage и floorsDone записи progress (10 §10.21). pct в кадр не идёт."""
+    s, fd = p["stage"], p["floorsDone"]
+    if s == "pit":
         return "an excavated pit with a concrete foundation slab and rebar starter bars"
-    if p < 50:
-        k = max(1, min(n, round(n * (p - 10) / 40)))
-        if k >= n:
+    if s == "frame":
+        if fd is None or fd >= n:
             return f"a bare monolithic concrete frame topped out at {n} storeys, no facade yet"
-        return f"a bare monolithic concrete frame at {k} of {n} storeys with formwork on top"
-    if p < 65:
-        m = round(n * (p - 50) / 15)
-        f = (f"brick facade laid on the lower {m} storeys and unglazed window openings above" if m >= 1
-             else "no facade brickwork yet and unglazed openings")
-        return f"a concrete frame topped out at {n} storeys with {f}, green safety mesh on the scaffolding"
-    if p < 80:
-        return (f"{art(n)} {n}-storey building with a finished brick facade, windows being glazed and scaffolding with green "
-                "safety mesh over the top two storeys")
-    if p < 95:
-        return f"a finished {n}-storey building with complete facade and glazing, scaffolding removed"
-    return f"a completed {n}-storey building"
+        return f"a bare monolithic concrete frame at {fd} of {n} storeys with formwork on top"
+    if s == "roof":
+        return (f"a concrete frame topped out at {n} storeys with roofing works on top, no facade brickwork yet and "
+                "unglazed window openings")
+    if s == "facade":
+        return (f"{art(n)} {n}-storey building with the brick facade being laid on the upper storeys, windows being glazed "
+                "and scaffolding with green safety mesh over the top two storeys")
+    if s == "engineering":
+        return f"{art(n)} {n}-storey building with a finished brick facade and glazing, scaffolding removed"
+    if s == "finishing":
+        return f"a finished {n}-storey building with complete facade and glazing, entrance canopies being installed"
+    if s == "landscaping":
+        return f"a completed {n}-storey building, the ground around it being landscaped"
+    raise ValueError(s)
+
 def cranes(ps):
-    c = sum(1 for p in ps if p < 65)
+    c = sum(1 for p in ps if p["stage"] in ("pit", "frame", "roof"))
     return 0 if c == 0 else (1 if c <= 2 else 2)
 
 for z, b in BLD.items():
+    ups = CONSTR[z]
+    assert len(ups) == 4, (z, len(ups))
+    n = FLOORS[z]
     for m in [4, 3, 2, 1]:
-        back = 4 - m
-        fr = [stage(p - inc * back, n) for _, n, p, inc in b["front"]]
-        bk = [stage(p - inc * back, n) for _, n, p, inc in b["back"]]
-        allb = b["front"] + b["back"] + b["hidden"]
-        ps = [p - inc * back for _, n, p, inc in allb]
-        c = cranes(ps)
+        upd = ups[m - 1]
+        pr = upd["progress"]
+        fr = [stage(pr[k], n[k]) for k in b["front"]]
+        bk = [stage(pr[k], n[k]) for k in b["back"]]
+        c = cranes([pr[k] for k in b["front"] + b["back"] + b["hidden"]])
         crane = ("no tower cranes" if c == 0 else ("one tower crane with a plain boom" if c == 1
                  else "two tower cranes with plain booms"))
-        pct = ", ".join(f"{k} {p - inc * back}%" for k, n, p, inc in allb)
         backtxt = ("The back row — " + "; ".join(bk) + ".") if len(bk) > 1 else ("Behind them, the visible back-row building — " + bk[0] + ".")
-        ref2 = ("" if m == 4 else f" Reference 2 shows the same site one month later: keep crane, site cabin and fence "
-                f"positions consistent with it; every building must be slightly less complete than in reference 2.")
+        ref2 = ("" if m == 4 else " Reference 2 shows the same site one month later: keep crane, site cabin and fence "
+                "positions consistent with it; every building must be slightly less complete than in reference 2.")
         prompt = (f"Same photograph, same camera, composition, sky and morning light. Show the construction site: the front "
                   f"row, from left to right — {fr[0]}; {fr[1]}; {fr[2]}. {backtxt} {crane[0].upper() + crane[1:]}; "
                   f"a row of white site cabins near the site road; a neat site fence; bare soil and gravel site roads "
                   f"instead of lawns and paths; {b['site']}. Keep the late-summer trees outside the site, the "
                   f"{'water' if z == 'tz' else 'ravine'} and the sky unchanged." + ref2)
-        add(id=f"{z}-BUILD-{m}", zhk=z, kind="build", priority="P1" if m == 4 else "P2", ratio="16:9",
+        pct = ", ".join(f"{k} {STAGE_RU[pr[k]['stage']]} {pr[k]['pct']} %" +
+                        (f" ({pr[k]['floorsDone']}/{n[k]} эт.)" if pr[k]["floorsDone"] is not None else "")
+                        for k in b["front"] + b["back"] + b["hidden"])
+        use = [f"T11 {z}: месяц {upd['date'][:7]} (ConstructionUpdate.media)"]
+        if m == 4:
+            use += [f"T03 {z} B08 «Ход строительства»", "T01 B08 «Ход строительства»", "T24"]
+        add(id=f"{z}-BUILD-{m}", zhk=z, kind="build", tier="A" if m == 4 else "B", ratio="16:9",
             model="nano_banana_pro", refs=[f"{z}-EXT"] + ([] if m == 4 else [f"{z}-BUILD-{m + 1}"]),
-            use=(f"T11 {z} месяц {m} из 4 (1 = самый ранний)" + ("; T03 {z} б.11 «Стройка», T01 б.6 «Стройка», T24 хаб".format(z=z) if m == 4 else "")),
-            prompt=prompt, negative=NEG_EDIT,
+            use=use, prompt=prompt, negative=NEG_EDIT,
             alt=f"ИИ-изображение: ход строительства ЖК {NAME[z]}",
-            caption="ИИ-изображение, не реальная съёмка",
             focus=[0.6, 0.55], horizonY=EXT_DEF[z]["horizonY"], camera=cam(b["camaz"], b["h"], 24, -3, b["dist"]),
-            sun=SUN_AM, crops=["3:2"],
-            notes=(f"Готовность по корпусам (умолчание, сверить с ConstructionUpdate 10-data, при расхождении — пересобрать "
-                   f"фразы по §90.11): {pct}. Edit от {z}-EXT" + ("" if m == 4 else f", реф 2 — {z}-BUILD-{m + 1}") +
-                   ". alt дополняется стадией и датой из данных (зона complex)."))
+            sun=SUN_AM, crops=["3x2"],
+            notes=(f"Источник — construction[{upd['date']}].progress (10 §10.21): {pct}. Стадии — stage(progress), "
+                   f"проценты в кадр не идут. Edit от {z}-EXT" + ("" if m == 4 else f", реф 2 — {z}-BUILD-{m + 1}") +
+                   ". alt дополняет complex: стадия и месяц из данных; метка — aiLabel=photo."))
 
 # ======================= 3. Общие (G-*) =======================
 FRAME_TXT = {
@@ -776,8 +842,8 @@ FRAME_TXT = {
               "Interior edge of a bright living room"),
 }
 for k, (frm, sill, cur, room) in FRAME_TXT.items():
-    add(id=f"G-FRAME-{k}", zhk=None, kind="frame", priority="P1", ratio="16:9", model="nano_banana_pro", refs=[],
-        use=("Рама для композита «Вид из окна»: " + ("vl, sl" if k == "premium" else "tz, oy, sg") + "; не публикуется отдельно"),
+    add(id=f"G-FRAME-{k}", zhk=None, kind="frame", tier="A", ratio="16:9", model="nano_banana_pro", refs=[],
+        use=["Рама композита «Вид из окна»: " + ("vl, sl" if k == "premium" else "tz, oy, sg"), "не публикуется"],
         prompt=(f"{room} at window height, camera 1.4 m, 35mm, straight verticals, looking straight at a floor-to-ceiling "
                 f"window. {frm[0].upper() + frm[1:]} runs vertically at the right edge, occupying 8–12% of the frame width, and "
                 f"horizontally at the top between 12% and 17% of the frame height; {sill} crosses the bottom between 84% and "
@@ -785,10 +851,10 @@ for k, (frm, sill, cur, room) in FRAME_TXT.items():
                 f"Soft morning daylight lights the frame and the sill. Everything seen through the glass — the whole area "
                 f"inside the frame — is flat, uniform chroma green (#00FF00) without reflections, gradients or shadows."),
         negative=NEG_FRAME, alt="", focus=[0.58, 0.5], camera=cam(None, 1.4, 35), sun=SUN_AM,
-        notes="Ключ #00FF00 → альфа, despill в import-media. Поля рамы держат кропы 21:9 (полоса 11,6–88,4 %) и 3:2 (фокус x 0,58).")
+        notes="Ключ #00FF00 → альфа, despill в import-media. Поля рамы держат кропы win-21x9 (полоса 11,6–88,4 %), win-3x2 (фокус x 0,58) и win-4x5 (по правому краю).")
 
-add(id="G-OFFICE", zhk=None, kind="gen", priority="P1", ratio="3:2", model="nano_banana_pro", refs=["vl-LOBBY"],
-    use="T27 /kontakty/, /zapis-na-prosmotr/, /partneram/; T01 б.8 и T03 б.13 «Офис и запись»",
+add(id="G-OFFICE", zhk=None, kind="gen", tier="A", ratio="3:2", model="nano_banana_pro", refs=["vl-LOBBY"],
+    use=["T27 /kontakty/, /zapis-na-prosmotr/, /partneram/", "B14 «Офис и запись» (T01, T03, T06, T10, T12): карточка офиса"],
     prompt=" ".join([
         "Interior photograph of the Moscow sales office of a residential developer, camera 1.2 m, 24mm tilt-shift: a calm "
         "gallery-like room with a large white architectural model of a riverside quarter on a low oak plinth, without any "
@@ -796,79 +862,99 @@ add(id="G-OFFICE", zhk=None, kind="gen", priority="P1", ratio="3:2", model="nano
         "floor-to-ceiling window onto a quiet boulevard with lime trees. Soft morning daylight from the window on the left. "
         "No people, no screens, no signage.",
         "Match only the photographic style, light and grading of reference 1.", STYLE_INT]),
-    negative=NEG_INT, alt="Визуализация: офис продаж «Окоём» с макетом квартала",
+    negative=NEG_INT, alt="ИИ-визуализация: офис продаж «Окоём» с макетом квартала",
     focus=[0.5, 0.5], camera=cam(None, 1.2, 24), sun=SUN_AM, crops=["4:5", "21:9"])
 
-GEN_P2 = [
- ("G-MAKET", "T27 /o-kompanii/ лид-кадр, T01 б.5 «Архитектура и подход»",
+GEN_B = [
+ ("G-MAKET", "T27 /o-kompanii/ лид-кадр",
   "Close photograph of the hands and forearms of an architect adjusting a white cardboard model of four-storey houses on "
   "a layered contour terrain model, on an oak table; tracing paper with abstract pencil lines (no readable text), a pencil "
   "and a plain scale ruler without numbers; only the hands and forearms are visible, no faces, natural relaxed fingers. "
   "Soft morning daylight from the left, 50mm, shallow depth of field.",
-  "Визуализация: руки архитектора и макет квартала", ["vl-LOBBY"], NEG_INT.replace("No people. ", "No faces. ")),
- ("G-PARK", "T26 /parking-i-kladovye/, T20 oy-parking-30 обложка",
+  "ИИ-визуализация: руки архитектора и макет квартала", ["vl-LOBBY"], NEG_INT.replace("No people. ", "No faces. ")),
+ ("G-PARK", "T26 /parking-i-kladovye/; T20 oy-parking-30 (OfferCard)",
   "Photograph of a clean, newly finished underground car park of a residential building, camera 1.4 m, 24mm tilt-shift: "
   "a light grey epoxy floor with painted white parking bay lines without numbers, white columns, linear LED lighting, "
   "two wall-mounted electric-vehicle chargers without any logos, wide driving aisle, no cars. Even, calm light.",
-  "Визуализация: подземный паркинг жилого дома", ["vl-LOBBY"], NEG_INT),
+  "ИИ-визуализация: подземный паркинг жилого дома", ["vl-LOBBY"], NEG_INT),
  ("G-STOR", "T26 /parking-i-kladovye/ (кладовые)",
   "Photograph of a clean corridor with storage rooms in the basement of a residential building, camera 1.4 m, 24mm "
   "tilt-shift: a row of identical light grey steel doors without numbers or plates, a light grey floor, linear LED "
   "lighting, one door open showing an empty storage room with simple shelving. Even, calm light.",
-  "Визуализация: коридор с кладовыми в подземном этаже", ["vl-LOBBY"], NEG_INT),
+  "ИИ-визуализация: коридор с кладовыми в подземном этаже", ["vl-LOBBY"], NEG_INT),
  ("G-COM", "T25 /kommercheskaya-nedvizhimost/ лид-кадр",
   "Eye-level photograph of a ground-floor commercial unit in a sand-brick residential building, camera 1.6 m, 24mm "
   "tilt-shift: a tall glazed shopfront with graphite frames, an empty bright white-box interior visible through the "
   "glass, a wide paved pavement with young lime trees, no signage, no people. Late-August morning sun from behind the "
   "camera's right shoulder.",
-  "Визуализация: коммерческое помещение на первом этаже жилого дома", ["tz-EXT", "tz-BOARD"], NEG_EXT),
+  "ИИ-визуализация: коммерческое помещение на первом этаже жилого дома", ["tz-EXT", "tz-BOARD"], NEG_EXT),
 ]
-for sid, use, txt, alt, refs, neg in GEN_P2:
-    add(id=sid, zhk=None, kind="gen", priority="P2", ratio="3:2", model="nano_banana_pro", refs=refs, use=use,
+for sid, use, txt, alt, refs, neg in GEN_B:
+    add(id=sid, zhk=None, kind="gen", tier="B", ratio="3:2", model="nano_banana_pro", refs=refs, use=use,
         prompt=" ".join([txt, "Match only the photographic style, light and grading of reference 1." if len(refs) == 1
                          else "Reference 1 shows the building's facade; reference 2 its materials.",
                          STYLE_INT if sid != "G-COM" else STYLE_EXT]),
         negative=neg, alt=alt, focus=[0.5, 0.5], camera=cam(None, 1.4, 24 if sid != "G-MAKET" else 50), sun=SUN_AM if sid in ("G-MAKET", "G-COM") else None,
         crops=["4:5"])
-add(id="G-KEYS", zhk=None, kind="gen", priority="P3", ratio="3:2", model="nano_banana_pro", refs=["vl-INT1"],
-    use="T27 /vladeltsam/ лид-кадр (фолбэк sg-YARD)",
+add(id="G-KEYS", zhk=None, kind="gen", tier="C", ratio="3:2", model="nano_banana_pro", refs=["vl-INT1"],
+    use=["T27 /vladelcam/ лид-кадр (фолбэк sg-YARD)"],
     prompt=" ".join(["Close photograph of a hand holding a set of new apartment keys with a plain leather tag without any "
                      "text above an oak table, a soft window light from the left, 50mm, shallow depth of field; only the "
                      "hand is visible.", "Match only the photographic style, light and grading of reference 1.", STYLE_INT]),
-    negative=NEG_INT.replace("No people. ", "No faces. "), alt="Визуализация: ключи от новой квартиры",
+    negative=NEG_INT.replace("No people. ", "No faces. "), alt="ИИ-визуализация: ключи от новой квартиры",
     focus=[0.5, 0.5], camera=cam(None, 1.2, 50), sun=SUN_AM, crops=["4:5"], notes="Только если пул позволяет.")
 
-# ---------- проверки ----------
+# ---------- проверки (их же выполняет passport.mjs --lint, §90.8.1) ----------
 ids = [s["id"] for s in shots]
 assert len(ids) == len(set(ids)), "dup ids"
 idset = set(ids)
 for s in shots:
     for r in s["refs"]:
-        base = r.split("/")[0]
-        assert base in idset, (s["id"], r)
-P = {"P1": 0, "P2": 0, "P3": 0}
+        assert r.split("/")[0] in idset, (s["id"], r)
+    assert set(s["crops"]) <= SUFFIXES, (s["id"], s["crops"])
+    if s["kind"] not in NOT_PUBLISHED:
+        pre = ALT_PREFIX.get(s["kind"], "ИИ-визуализация: ")
+        assert s["alt"].startswith(pre) and len(s["alt"]) <= 125, (s["id"], s["alt"])
+    if "cover" in s["use"]:
+        need = {"4x3", "1x1"} | ({"16x9"} if s["ratio"] != "16:9" else set())
+        assert need <= set(s["crops"]), (s["id"], s["crops"])
+    if s["kind"] in GALLERY:
+        f45 = s["ratio"] == "4:5" or bool({"4x5", "win-4x5"} & set(s["crops"]))
+        f32 = s["ratio"] == "3:2" or bool({"3x2", "win-3x2"} & set(s["crops"]))
+        assert f45 and f32, (s["id"], "gallery forms")
+assert {s["id"] for s in shots if "cover" in s["use"]} == COVER
+for z in ("tz", "oy"):   # этажность в ARCH = паспорт
+    f = FLOORS[z]
+    assert f"{f['k1']}, {f['k2']} and {f['k3']} storeys" in ARCH[z], z
+    assert f"{f['k4']}, {f['k5']} and {f['k6']} storeys" in ARCH[z], z
+T = {"A": 0, "B": 0, "C": 0}
 for s in shots:
-    P[s["priority"]] += s["credits"]
-total = sum(P.values())
+    T[s["tier"]] += s["credits"]
+total = sum(T.values())
 mvp = sum(s["credits"] for s in shots if s["mvp"])
 assert mvp <= 200 and total <= 290, (mvp, total)
 views = [s for s in shots if s["kind"] == "view"]
 assert len(views) == 39, len(views)
-assert sum(1 for s in views if s["priority"] == "P1") == 13
+assert sum(1 for s in views if s["tier"] == "A") == 13
 
+out = json.dumps(shots, ensure_ascii=False, indent=1) + "\n"
+if CHECK:
+    with open(OUT_JSON, encoding="utf-8") as f:
+        same = f.read() == out
+    print("media-shotlist.json: " + ("совпадает с данными" if same else "расходится с данными — пересобрать до генерации"))
+    sys.exit(0 if same else 1)
 with open(OUT_JSON, "w", encoding="utf-8") as f:
-    json.dump(shots, f, ensure_ascii=False, indent=1)
-    f.write("\n")
+    f.write(out)
 
 # ---------- сводка для md ----------
 lines = []
-lines.append(f"P1 {P['P1']} | P2 {P['P2']} | P3 {P['P3']} | total {total} | mvp {mvp} | n={len(shots)}")
-cnt = {}
+lines.append(f"A {T['A']} | B {T['B']} | C {T['C']} | total {total} | mvp {mvp} | n={len(shots)}")
+cnt, npos = {}, {}
 for s in shots:
-    cnt.setdefault(s["priority"], 0)
-    if s["model"] not in ("local:sharp", "3d_jutsu_scene") and s["kind"] not in ("video", "mask"):
-        cnt[s["priority"]] += 1
-lines.append(f"stills per prio {cnt}")
+    npos[s["tier"]] = npos.get(s["tier"], 0) + 1
+    if s["model"] not in ("local:sharp", "3d_jutsu_scene") and s["kind"] != "video":
+        cnt[s["tier"]] = cnt.get(s["tier"], 0) + 1
+lines.append(f"positions per tier {npos}; stills per tier {cnt}")
 bymodel = {}
 for s in shots:
     bymodel.setdefault(s["model"], [0, 0])
@@ -877,16 +963,17 @@ for s in shots:
 lines.append(f"by model {bymodel}")
 byz = {}
 for s in shots:
-    k = (s["zhk"] or "G", s["priority"])
+    k = (s["zhk"] or "G", s["tier"])
     byz[k] = byz.get(k, 0) + s["credits"]
 lines.append(f"by zhk {sorted(byz.items())}")
+lines.append(f"cover {sorted(COVER)}")
 lines.append("")
 for s in shots:
     refs = ", ".join(s["refs"]) if s["refs"] else "—"
-    model = {"nano_banana_pro": "NB Pro", "3d_jutsu_angles": "angles", "gpt_image_2_5": "gpt edit", "kling3_0": "Kling pro",
-             "image_decompose": "decompose", "video_deflicker": "deflicker", "local:sharp": "sharp", "3d_jutsu_scene": "bpy"}[s["model"]]
+    model = {"nano_banana_pro": "NB Pro", "3d_jutsu_angles": "angles", "kling3_0": "Kling pro",
+             "local:sharp": "sharp", "3d_jutsu_scene": "bpy"}[s["model"]]
     cr = ("%g" % s["credits"]).replace(".", ",")
-    lines.append(f"| `{s['id']}` | {s['priority']} | {s['ratio']} | {model} | {refs} | {cr} | {s['use']} |")
+    lines.append(f"| `{s['id']}` | {s['tier']} | {s['ratio']} | {model} | {refs} | {cr} | {'; '.join(s['use'])} |")
 with open(OUT_MD, "w", encoding="utf-8") as f:
     f.write("\n".join(lines) + "\n")
 print("\n".join(lines[:5]))

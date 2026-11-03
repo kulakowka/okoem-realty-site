@@ -1,96 +1,64 @@
 # 60-tech — техника, производительность, тесты, хостинг
 
-> **Модуль SPEC «Окоём», v1.0, 01.11.2026.** Детализирует ядро §3, §6, §7 и не меняет его. «Почему» — 07-tech, 05 §2/§4/§9, 03 §6.4/§13, 04 §4/§9/§13. Вопросы к ядру — §60.22.
-> Без пометки — **MVP**, иначе **P1**/**P2**. Пути — от `realty-site/site/`. «Сажень» — `/Users/ak/sources/experiments/furniture-site/site`. Размеры — **brotli q11**. Соседи: 10-data, 20-pages, 30-design, 40-motion, 50-seo (маршруты, мета, фиды), 70-legal (тексты дисклеймеров), 80-conversion (формы, цели), 90-media. Здесь только механика.
+> **Модуль SPEC «Окоём», v1.1, 01.11.2026** (приведён к ядру 1.1). Детализирует ядро §3, §6, §7, не меняя его. Имена, пропсы, id, атрибуты, пути — **только ядро §7.3** (D73), здесь — механика. Таблица слоёв JS §60.8.1 нормативна (D46). «Почему» — 07-tech, 05 §2/§4/§9, 03 §6.4/§13, 04 §4/§9. Вопросы — §60.22, журнал ревью — §60.23.
+> Без пометки — **MVP**, иначе P1/P2 (срез — ядро §1.2 В). Пути — от `realty-site/site/`. «Сажень» — `/Users/ak/sources/experiments/furniture-site/site`. Размеры — brotli q11, КБ. Соседи: 40 (движение, V1), 50 (`routes.ts`, мета, фиды), 70 (тексты), 80 (формы, цели), 90 (медиа).
 
 ---
 
 ## §60.1 Стек и версии
 
-Версии точные (без `^`), `package-lock.json` в git, установка — `npm ci`. Зависимости добавляет только core по просьбе зоны. В worktree `npm install` запрещён.
+Версии точные, `package-lock.json` в git, установка — `npm ci`. Зависимости добавляет только core по просьбе зоны; в worktree `npm install` запрещён.
 
 | Пакет | Версия | Зачем |
 |---|---|---|
-| Node | **24.21.0** (`.nvmrc`, `engines >=24.21 <25`) | Astro 7 требует ≥ 22.23.4, системный node — 22.23.1 → `export PATH=/opt/homebrew/opt/node@24/bin:$PATH` |
+| Node | **24.21.0** (`.nvmrc`, `engines >=24.21 <25`) | Astro 7 ≥ 22.23.4, системный — 22.23.1 → `PATH=/opt/homebrew/opt/node@24/bin:$PATH`; типы у `.ts` снимает сам |
 | astro · @astrojs/check · @astrojs/markdown-satteri | 7.4.4 · 0.9.12 · 0.4.6 | static; check; Markdown (remark не работает) |
-| typescript | 6.0.3 | check принимает ^5‖^6 |
-| sharp · lightningcss | 0.35.5 · 1.33.0 | картинки, OG · CSS |
-| zod · yaml · typograf | 4.6.7 · 2.9.1 · 7.8.0 | схемы (не в клиенте), YAML, типограф |
-| schema-dts · opentype.js · @resvg/resvg-js | 2.1.0 · 2.0.0 · последняя 2.x на фазу 0 | JSON-LD · пути глифов · PNG планов |
-| @capsizecss/unpack · web-vitals | 4.0.1 · 6.2.3 | фолбэки шрифтов · INP |
-| vitest | 5.0.5 | юнит |
-| @playwright/test · @axe-core/playwright | 1.64.1 · 4.14.0 | e2e, axe, qa; `npx playwright install chromium webkit firefox` |
-| lighthouse · chrome-launcher | 13.6.0 · 1.2.2 | LH на Google Chrome stable |
+| typescript · sharp · lightningcss | 6.0.3 · 0.35.5 · 1.33.0 | check принимает ^5‖^6 |
+| zod · yaml · typograf · schema-dts | 4.6.7 · 2.9.1 · 7.8.0 · 2.1.0 | только сборка |
+| @resvg/resvg-js · fontkit · picomatch | последние 2.x · 2.x · 4.x на фазу 0 | PNG планов и OG с TTF (D77) · метрики подписей (D75) · глобы `zones.json`, `FILES` |
+| @capsizecss/unpack · web-vitals · vitest | 4.0.1 · 6.2.3 · 5.0.5 | фолбэки шрифтов · INP · юнит |
+| @playwright/test · @axe-core/playwright | 1.64.1 · 4.14.0 | `npx playwright install chromium webkit` |
+| lighthouse · chrome-launcher | 13.6.0 · 1.2.2 | на Google Chrome stable |
 | html-validate · linkinator · stylelint (+config-standard) · prettier (+plugin-astro) | 11.17.0 · 8.1.0 · 17.16.0 (40.0.0) · 3.9.10 (1.1.2) | |
 | firebase-tools | 15.34.2 | только `npx -y firebase-tools@15.34.2` |
 
-Системно (проверяет `verify`, шаг env): exiftool 13.55, ffmpeg 7.1.1 (`libsvtav1`, `libx264`; media), `pdftotext`, `realty-site/.venv` (fonttools, brotli, opencv-python-headless), Chrome stable, Xcode 26.2 + iOS Simulator 18.2/26.2.
+Системно (шаг `env`): exiftool 13.55, ffmpeg 7.1.1 (`libsvtav1`, `libx264`, `ffprobe`), `pdftotext`, **git-lfs 3.x**, `realty-site/.venv` (fonttools, brotli, opencv-python-headless), Chrome stable, Xcode 26.2 + iOS Simulator 18.2/26.2.
 
-**Не берём:** UI-фреймворки, `@astrojs/sitemap`, `@lhci/cli`, `serve`, pa11y, GSAP, Lenis, CDN. **Запрещено:** ядро §3.24 + sink'и `[no-sink]` (§60.15.4), `unload`, `no-store` на HTML, `Date.now()`/`Math.random()` в сборке вне `lib/legend.ts`.
+**Не берём:** UI-фреймворки, `@astrojs/sitemap`, `@lhci/cli`, `serve`, pa11y, GSAP, Lenis, CDN, opentype.js. **Запрещено:** ядро §3 п. 24, `[no-sink]`, `unload`, `no-store` на HTML, `Date.now()`/`Math.random()` в сборке вне `lib/legend.ts`. В браузере «сегодня» знают только L0 (D83) и успех `waitlist` (80).
 
 ---
 
 ## §60.2 Репозиторий
 
-`git init -b main` в `realty-site/`. Ветки зон — `zone/<zone>`, worktree — `.wt/<zone>/`.
+`git init -b main` в `realty-site/`, `git lfs install`, `git config extensions.worktreeConfig true`. Ветки — `zone/<zone>`, worktree — `.wt/<zone>/`. Владение глобов — ядро §7.2; ниже — что добавляет модуль.
 
 ```
-realty-site/  .gitignore · docs/{spec,research,reviews,zones/<zone>.md} · media/raw (вне git) · media/work/*.json [media]
-              .venv/ .wt/ .builds/<zone>/ .cache/{pdf,og}/ (вне git)
-site/
-  package.json .nvmrc tsconfig.json .env.example astro.config.mjs hosting.config.mjs .firebaserc [core]
-  firebase.json (генерируется, вне git)
-  playwright.config.ts vitest.config.ts .htmlvalidate.json htmlvalidate-elements.json .stylelintrc.json .prettierrc.json  [qa]
-  public/fonts/*.<sha8>.woff2 [core] · video/v1-*.<sha8>.mp4 [media] · favicon* icon-* site.webmanifest [media]
-         og/** [media] · files/dokumenty/**.pdf [data] (генерируются, вне git)
-  scripts/ build-fonts.sh build-tokens.mjs postbuild.mjs firebase-config.mjs deploy-demo.sh [core]
-           catalog/{generate,check}.mjs docs/make-pdf.mjs [data]
-           media/{import-media,placeholders,make-og,build-icons,passport}.mjs media/{encode-video,iptc-dist}.sh  [media]
-           verify budget seo-assert link-graph uniqueness lint-ads lint-content lint-styles feeds-assert zone-guard (.mjs) zones.json  [qa]
-           qa/{h2,lh,inp,transfer,overflow,first-screen,h1-lines,hyphen,crumbs,cells,photocontrast,contrast,shot,sheet,smoke}.mjs
-           qa/templates-route.ts qa/zone.sh qa/cert.sh [qa]
-  e2e/*.spec.ts e2e/{fixtures,scenarios}.ts [qa]
-  src/ env.d.ts [core] · content.config.ts [content] · types/catalog.ts [data] · lib/** data/** pages/** (ядро §7.2)
-       assets/media/{zhk}/{id}[.{ratio}].jpg [media] · assets/media-ph/ (вне git) · assets/icons/ [media] · assets/brand/ [core]
-       layouts/{Base,Page,Article,Legal}.astro [core] · components/<dir>/** (+ islands/*.ts) · dev/<zone>.astro (только dev)
-       styles/ reset tokens fonts base layout ui site utilities (.css) [core] · {catalog,zhk,buy,forms,content}/{index.css,critical/*.css} [зоны]
+realty-site/ .gitattributes .gitignore · .venv .wt .builds media/raw (вне git)
+site/  hosting.config.mjs hosting.test.ts firebase.json (генерируется) · .cache/{astro,vite,br,pdf,og,media-crops,media-ph} (вне git)
+       seo/{published-urls.lock,lifecycle.json,landings.json,epoch.lock} · seo/fixtures/ [qa-gates]
+       scripts/{postbuild,firebase-config}.mjs deploy-demo.sh · catalog/client.mjs · plans/{scaffold,derive}.mjs · media/encode-video.mjs
+               {verify,budget,zone-guard,lint-styles}.mjs zones.json qa/{h2,lh,inp,transfer,smoke,first-screen,ad-area,…}.mjs qa/{zone,cert}.sh qa/zone.exclude
+       src/ types/contracts.ts · .generated/ (вне git) · assets/fonts/*.ttf · assets/media/{zhkSlug}/{zhkSlug}-{slug}.jpg (LFS)
+            dev/<zone>.astro dev/spike-{t01,t04,t08}.astro · styles/<зона>/{index.css,critical/*.css}; входы styles/site.css, catalog/catalog.css, buy/buy.css
+       public/video/*.mp4 (LFS) · public/{og,files}/ (генерируются, вне git)
 ```
 
-`.gitignore`: `node_modules/`, `site/dist/`, `site/dist-*/`, `site/.astro/`, `site/firebase.json`, `site/public/{og,files}/`, `site/src/assets/media-ph/`, `site/scripts/qa/*.pem`, `site/test-results/`, `site/playwright-report/`, `media/raw/`, `.venv/`, `.wt/`, `.builds/`, `.cache/`, `.env*`, `!.env.example`, `.DS_Store`.
+**`.gitignore`:** `node_modules/`, `site/dist*/`, `site/.astro/`, `site/.cache/`, `site/src/.generated/`, `site/firebase.json`, `site/public/{og,files}/`, `site/scripts/qa/*.pem`, `site/{test-results,playwright-report}/`, `media/raw/`, `.venv/`, `.wt/`, `.builds/`, `.env*`, `!.env.example`, `.DS_Store`. **`.gitattributes`:** `site/src/assets/media/**/*.jpg`, `site/public/video/*.mp4` — `filter=lfs diff=lfs merge=lfs -text` (D95).
 
-**Соглашения.** `~/*` → `src/*` (`astro/tsconfigs/strict`). Файлы для голого Node (`catalog.config.ts`, импорты `scripts/**`) — TS только со стираемым синтаксисом, без алиасов. Тест — рядом с кодом. Генерируемое начинается с `/* generated by <script> */`; в git — `data/catalog/**`, `styles/{tokens,fonts}.css`, манифест, `assets/media/**`, `public/{fonts,video}`, фавиконы.
+**Соглашения.** `~/*` → `src/*` (`astro/tsconfigs/strict` + `erasableSyntaxOnly`, `allowImportingTsExtensions`). **Голый Node** — `catalog.config.ts`, `lib/routes.ts`, `lib/query.ts` и их импорты (их читают `scripts/**` и `hosting.config.mjs`): стираемый синтаксис, относительные импорты с `.ts`, без алиасов. Тест — рядом с кодом. Генерируемое начинается с `/* generated by <script> */`.
 
 ---
 
 ## §60.3 Что берём из «Сажени»
 
-✅ как есть · 🔧 адаптировать · ❌ не брать. Везде абсолютный `createRequire('/Users/ak/…/furniture-site/…')` → `createRequire(import.meta.url)`, `sazhen` → `okoem`.
+Вердикты ✅/🔧/❌ и деление «берём / пишем» — D103 и ядро §3 п. 23; здесь — куда. Везде `createRequire('/Users/ak/…/furniture-site/…')` → `createRequire(import.meta.url)`, `sazhen` → `okoem`.
 
-| «Сажень» | Вердикт → куда [зона] · что меняем |
-|---|---|
-| `tsconfig.json`, `.prettierrc.json`, `.prettierignore`, `src/styles/reset.css`, `lib/{typograf,plural,phone,heading-ids,render-content}.ts`, `ui/{Icon,Toast}.astro`, `seo/JsonLd.astro`, `scripts/{toast,track-focus}.ts` | ✅ [core]. Типограф: + U+2011 в «2‑комнатная», «евро‑2», «К‑2» (03 §13); `reset.css` — + строка слоёв §60.7 |
-| `form/{mask,code,storage}.ts` | ✅ → `src/lib/` [convert]; ключи 03 §12 |
-| `astro.config.mjs` | 🔧 [core] §60.5: `inlineStylesheets: 'always'`, env-схема §60.4, `cacheDir`/`outDir` из env, `modulePreload: false`, без интеграции OG |
-| `.stylelintrc.json`, `.htmlvalidate.json`, `htmlvalidate-elements.json`, `playwright.config.ts`, `vitest.config.ts` | 🔧 [qa]: `selector-max-id: 0`, `declaration-no-important`; теги §60.8.2; проекты §60.15.5; `test.env` с `LEGEND_EPOCH=2026-11-01`, `TZ=Europe/Moscow` |
-| `src/lib/postbuild.mjs` | 🔧 → `scripts/postbuild.mjs` [core]: + инлайн boot (§60.6); остальные шаги как есть, sitemap-картинки — только `open`/`prod` |
-| `qa/h2.mjs`, `qa/lh.mjs` | 🔧 [qa]: §60.16 (заголовки из `hosting.config.mjs`, `Range` → 206 — без него WebKit не играет mp4; lock, критические байты) |
-| `qa/{overflow,shot,sheet,crumbs,cells,hyphen,h1-lines}.mjs` | 🔧 [qa]: URL — обход HTML в `OUT_DIR`; `hyphen` = гейт `[breaks]`; `h1-lines` — SS4 и фолбэки 04 §4.2 |
-| `docs/reviews/lh/round-2/scripts/{photocontrast,axe-states,kbd,cls2,dlg}.mjs` | 🔧 [qa] → `qa/photocontrast.mjs` (05 §9.7), идеи — в `e2e/` |
-| `budget`, `seo-assert`, `link-graph`, `uniqueness`, `lint-content` | 🔧 [qa]: раннер оставить, правила — §60.14, 50-seo, 70-legal |
-| `build-fonts.sh`, `glyphs.mjs` | 🔧 [core] §60.10 |
-| `placeholders`, `import-media`, `make-og`, `build-icons`, `encode-video`, `iptc-dist` | 🔧 → `scripts/media/` [media] §60.9; IPTC и для AVIF, без exiftool — `exit 1` |
-| `deploy-demo.sh` | 🔧 [core] §60.17 |
-| `lib/{format,images,seo,schema}.ts` | 🔧 [core]: «18,4 млн ₽», «IV кв. 2027» через `legend.ts`; пресеты §60.9; bot-meta — 50-seo |
-| `form/{adapters,boot,enhance,hours}.ts` | 🔧 [convert] → `lib/lead.ts` (zod 09 §4.6), `components/forms/{submit.ts,islands/lead-form.ts}`, `lib/hours.ts` (10:00–21:00 МСК) |
-| `consent.ts`, `metrika.ts` | 🔧 → `components/layout/islands/cookie-banner.ts` [core], `lib/metrika.ts` [convert] §60.13 |
-| `header.ts`, `menu-fallback.ts`, `layout/sheet.ts`, `motion.ts` | 🔧 [core] → `layout/frame/header.ts`, `ui/{dialog-fallback,motion}.ts`, `ui/islands/sheet-drag.ts`; layout — в rAF |
-| `lightbox.ts`, `before-after.ts` | 🔧 → `components/zhk/islands/{gallery-view,before-after}.ts` [complex] |
-| `ui/{Img,IconSprite,DemoBadge,Button,Logo}`, `seo/Head`, `CookieBanner`, `layout/*`, `layouts/*`, `styles/{base,layout,utilities}.css` | 🔧 [core]: API ядра §7.3, порядок §60.5, `StickyCta` → `MobileBar`, без курсива |
-| `forms/{LeadForm,ConsentField,PhoneField,TextField,Honeypot,FormStatus,FormSubmit,ChipGroup}.astro` | 🔧 [convert]: конфигурации — 80-conversion |
-| `e2e/*.spec.ts`, `src/dev/*` | 🔧 [qa] основа спек · витрины `/dev/<zone>/` |
-| Остальное: `lighthouse.mjs`, `qa/seo.mjs`, `gates-report`, `new-case`, `build-brand.py`, `firebase.json`, pa11y, `lib/{calc,gates,published,italic-font}`, `scripts/{vt,filter,calculator,quiz,lines}`, `form/{utm,files,quiz-state,result,range,sizes}`, `Carousel`, `tokens.css`, `fonts.css`, `data/*`, `content/**` | ❌ дубли, мебель, курсив, автокарусель, генерируемое; `utm.ts` → `lib/attr.ts` (09 §7.2) |
-
-Пишем заново (§60.22, п. 1): `match.ts`, `qa/{inp,transfer,smoke,first-screen,contrast}`, `verify`, `zone-guard`, `lint-ads`, `lint-styles`, `feeds-assert`.
+- ✅ [core]: `tsconfig`, `.prettierrc`, `reset.css` (+ строка слоёв), `lib/{typograf,plural,phone,heading-ids,render-content}.ts` (типограф + U+2011 в «2‑комнатная», «евро‑2»), `ui/{Icon,Toast}`, `seo/JsonLd`, `scripts/{toast,track-focus}.ts`. ✅ [convert]: `form/{mask,code,storage}.ts` → `src/lib/`.
+- 🔧 [core]: `astro.config`, `lib/postbuild.mjs` → `scripts/`, `lib/{published,format,images,seo,schema}.ts`, `build-fonts.sh`, `deploy-demo.sh`, `ui/{Img,IconSprite→внешний спрайт,DemoBadge→DemoBar,Button,Logo}`, `seo/Head`, `CookieBanner`, `layout/*` (`StickyCta` → `MobileBar`), `layouts/*`, `styles/{base,layout,utilities}`, `scripts/{header,menu-fallback,motion,consent}.ts` → `layout/frame/header.ts`, `ui/{dialog-fallback,motion}.ts`, `layout/islands/cookie-banner.ts`.
+- 🔧 [convert]: `form/{adapters,boot,enhance,hours,lead}.ts`, `forms/*.astro`, `metrika.ts`, UX `quiz.ts` и `form/{quiz-state,result}.ts` → `lib/{lead,hours,metrika}.ts`, `components/forms/{submit,frame}.ts`, `lead-form`, `quiz-flow`. [complex]: `lightbox.ts` → `zhk/islands/gallery-view.ts`. [media]: `placeholders`, `import-media`, `make-og`, `build-icons`, `iptc-dist.sh`, `encode-video.sh` → `.mjs`.
+- 🔧 [qa]: `qa/{h2,lh,overflow,shot,sheet,crumbs,cells,hyphen,h1-lines}`, `budget`, `glyphs`, `docs/reviews/lh/round-2/scripts/photocontrast.mjs`, конфиги, `e2e/*`, `src/dev/*`; [qa-gates]: `seo-assert`, `link-graph`, `uniqueness`, `lint-content`.
+- ❌: `lighthouse.mjs`, `qa/seo.mjs`, `gates-report`, `new-case`, `build-brand.py`, `firebase.json`, pa11y, `lib/{calc,gates,italic-font}`, `scripts/{vt,before-after,filter,calculator,lines}`, `layout/{sheet.ts,FloatingWrite}`, `form/{utm,files,range,sizes}`, `Carousel`, `tokens.css`, `fonts.css`, `data/*`, `content/**`.
+- **Пишем заново:** `lib/{match,attr}.ts`, `qa/{inp,transfer,smoke,first-screen,contrast,ad-area}.mjs`, `verify`, `zone-guard`, `lint-ads`, `lint-styles`, `feeds-assert`, `seo-lock`.
 
 ---
 
@@ -98,25 +66,25 @@ site/
 
 | Переменная | Значения · умолчание | Эффект |
 |---|---|---|
-| `PUBLIC_SITE_ENV` (client) | `dev·audit·demo·prod` · `dev` | профиль; `prod` ⇔ `INDEXING_MODE=prod` |
-| `PUBLIC_SITE_URL` (client) | `dev`/`audit` — `https://localhost`; `demo` — `https://okoem.demo.antonkulakov.com` | `site`, canonical, OG, `@id`; у `demo`/`prod` обязателен |
-| `INDEXING_MODE` (server) | `closed·open·prod` · `closed` | матрица 06 §3.7 (50-seo), заголовки §60.11 |
-| `LEGEND_EPOCH` (server) | `YYYY-MM-DD` · пусто = без сдвига | `verify`, зоны — `2026-11-01`; демо — сегодня по МСК (§60.22, п. 6) |
-| `PUBLIC_FORM_PROVIDER` · `_ENDPOINT` (client) | `stub·endpoint·mailto` · `stub`; https-URL | §60.12; `endpoint` без https — ошибка сборки |
-| `PUBLIC_YM_ID` (client) | пусто · `test` · цифры | §60.13 |
-| `PUBLIC_HERO_VIDEO` (client) | `click·auto` · `click` | `auto` — после Blaze (D72) |
-| `PUBLIC_FEEDS` (server) | `true` | строить фиды |
-| `PUBLIC_DEMO_AUTHOR_URL`, `PUBLIC_YANDEX_VERIFICATION`, `PUBLIC_GOOGLE_VERIFICATION` (client) | строка | ссылка в демо-плашке (её включает `site.demo`); `<meta>` верификации |
+| `PUBLIC_SITE_ENV` | `dev·audit·demo·prod` · `dev` | профиль; `prod` ⇔ `INDEXING_MODE=prod` |
+| `PUBLIC_SITE_URL` | `dev`/`audit` — `https://localhost`; `demo` — `https://okoem.demo.antonkulakov.com` | обязателен у `demo`/`prod`; в `open` — только основной домен (D101) |
+| `INDEXING_MODE` (server) | `closed·open·prod` · `closed` | матрица 06 §3.7, заголовки §60.11 |
+| `LEGEND_EPOCH` (server) | `YYYY-MM-DD` · пусто = без сдвига | `verify`, зоны, тесты — 2026-11-01; `demo` в `closed` — сегодня МСК; `open`/`prod` — = `seo/epoch.lock` (D7) |
+| `PUBLIC_FORM_PROVIDER` · `_ENDPOINT` | `stub·endpoint·mailto` · `stub`; https | §60.12 |
+| `PUBLIC_YM_ID` | пусто · `test` · цифры | `test` — только `audit-ym`, цифры — только `prod`, в `demo` — пусто (D42, D84) |
+| `PUBLIC_HERO_VIDEO` | `click` | `auto` — P1 (D39) |
+| `PUBLIC_DEMO_AUTHOR_URL` | https | **обязателен в `demo`**: `DemoBar`, абзац «кто обрабатывает данные» (70 §70.12.1), «напишите автору демо» (D84) |
+| `PUBLIC_{YANDEX,GOOGLE}_VERIFICATION` | строка | `<meta>` (`open`/`prod`) |
 
-Служебные: `OUT_DIR` (`dist`), `ASTRO_CACHE_DIR`, `VITE_CACHE_DIR`, `LH_LOCK`, `PORT`, `OKOEM_DEPLOY_APPROVED`. `--outDir` через `npm run build --` не годится: npm приклеит его к последней команде цепочки.
+`PUBLIC_FEEDS` нет (D92). Служебные: `OUT_DIR` (`dist`), `ASTRO_CACHE_DIR`, `VITE_CACHE_DIR`, `LH_LOCK`, `PORT`, `SPIKE`, `OKOEM_ROOT` (корень `realty-site/` в worktree), `OKOEM_DEPLOY_APPROVED`. `--outDir` через `npm run build --` не годится: npm приклеит его к последней команде.
 
-| Профиль | ENV · MODE · EPOCH · YM | `OUT_DIR` | Для чего |
-|---|---|---|---|
-| dev | dev · closed · — · — | — | `npm run dev`, витрины |
-| audit / audit-closed / audit-ym | audit · open / closed / open · 2026-11-01 · — / — / `test` | `dist-audit` / `dist-closed` / `dist-ym` | `verify` §60.15 |
-| zone | audit · open · 2026-11-01 · — | `../../../.builds/<zone>` | сдача зоны |
-| demo | demo · closed · сегодня МСК · — | `dist` | Firebase |
-| prod (P2) | prod · prod · — · цифры | `dist` | ядро §8 |
+| Профиль | ENV · MODE · EPOCH · YM | `OUT_DIR` |
+|---|---|---|
+| dev | dev · closed · — · — | — |
+| audit / audit-closed / audit-ym | audit · open / closed / open · 2026-11-01 · — / — / `test` | `dist-audit` / `dist-closed` / `dist-ym` |
+| zone | audit · open · 2026-11-01 · — | `../../../.builds/<zone>` |
+| demo / demo `--open` (D32) | demo · closed / open · сегодня МСК / `epoch.lock` · — | `dist` |
+| prod (P2) | prod · prod · — (ядро §8 п. 2) · цифры | `dist` |
 
 ---
 
@@ -124,29 +92,36 @@ site/
 
 ```js
 import { defineConfig, envField as f } from 'astro/config';
+import { existsSync, readFileSync } from 'node:fs';
 import { satteri } from '@astrojs/markdown-satteri';
 import { headingTextNormalize } from './src/lib/heading-ids.mjs';
 import postbuild from './scripts/postbuild.mjs';
-import { cspSources } from './hosting.config.mjs';
-const E = process.env, ENV = E.PUBLIC_SITE_ENV ?? 'dev', MODE = E.INDEXING_MODE ?? 'closed';
+import { cspSources, DOMAIN } from './hosting.config.mjs';
+const E = process.env, ENV = E.PUBLIC_SITE_ENV ?? 'dev', MODE = E.INDEXING_MODE ?? 'closed', YM = E.PUBLIC_YM_ID ?? '';
 const SITE = E.PUBLIC_SITE_URL ?? (['dev', 'audit'].includes(ENV) ? 'https://localhost' : undefined);
-if (!SITE) throw new Error('PUBLIC_SITE_URL обязателен');
-if ((ENV === 'prod') !== (MODE === 'prod')) throw new Error('prod-режим только в prod');
-if (E.PUBLIC_FORM_PROVIDER === 'endpoint' && !E.PUBLIC_FORM_ENDPOINT?.startsWith('https://')) throw new Error('endpoint без https');
-const ym = /^\d+$/.test(E.PUBLIC_YM_ID ?? '') && ['demo', 'prod'].includes(ENV);
-const s = cspSources({ ym, form: E.PUBLIC_FORM_ENDPOINT });
+const LOCK = existsSync('./seo/epoch.lock') ? readFileSync('./seo/epoch.lock', 'utf8').trim() : '';
+const no = (m) => { throw new Error(`[env] ${m}`); };
+if (!SITE) no('PUBLIC_SITE_URL');
+if ((ENV === 'prod') !== (MODE === 'prod')) no('prod-режим только в prod');
+if (YM && !(YM === 'test' ? ENV === 'audit' : /^\d+$/.test(YM) && ENV === 'prod')) no('PUBLIC_YM_ID');              // D42, D84
+if (ENV === 'demo' && !E.PUBLIC_DEMO_AUTHOR_URL?.startsWith('https://')) no('PUBLIC_DEMO_AUTHOR_URL');             // D84
+if (MODE === 'open' && ENV !== 'audit' && new URL(SITE).host !== DOMAIN) no('open — только основной домен');     // D101
+if (MODE !== 'closed' && ENV !== 'audit' && LOCK && E.LEGEND_EPOCH !== LOCK) no('эпоха — из seo/epoch.lock');     // D7
+if (E.PUBLIC_FORM_PROVIDER === 'endpoint' && !E.PUBLIC_FORM_ENDPOINT?.startsWith('https://')) no('endpoint без https');
+const s = cspSources({ ym: /^\d+$/.test(YM), form: E.PUBLIC_FORM_ENDPOINT });
 const d = (n, ...v) => [n, ...v.flat()].filter(Boolean).join(' ');
-const inject = (name, cond, rs) => ({ name, hooks: { 'astro:config:setup': ({ command, injectRoute }) =>
-  cond(command) && rs.forEach(([pattern, entrypoint]) => injectRoute({ pattern, entrypoint })) } });
-const pub = (o) => ({ access: 'public', ...o });
+const inject = (name, on, rs) => ({ name, hooks: { 'astro:config:setup': ({ command, injectRoute }) =>
+  on(command) && rs.forEach(([pattern, entrypoint]) => injectRoute({ pattern, entrypoint })) } });
+const en = (context, values, def) => f.enum({ access: 'public', context, values, default: def });
+const str = (context) => f.string({ access: 'public', context, optional: true });
 export default defineConfig({
   site: SITE, output: 'static', trailingSlash: 'always',
-  outDir: E.OUT_DIR ?? './dist', cacheDir: E.ASTRO_CACHE_DIR ?? './node_modules/.astro',
-  build: { format: 'directory', inlineStylesheets: 'always', assets: '_astro', concurrency: 2 }, // concurrency — спайк d
+  outDir: E.OUT_DIR ?? './dist', cacheDir: E.ASTRO_CACHE_DIR ?? './.cache/astro',
+  build: { format: 'directory', inlineStylesheets: 'always', assets: '_astro', concurrency: 2 },   // concurrency — спайк d
   compressHTML: true, prefetch: false, devToolbar: { enabled: false },
   integrations: [
-    inject('okoem:dev', (c) => c === 'dev', ['core','catalog','plans','complex','buy','convert','content'].map((z) => [`/dev/${z}/`, `./src/dev/${z}.astro`])),
-    inject('okoem:qa', () => ENV === 'audit', [['/_qa/templates.json', './scripts/qa/templates-route.ts']]),
+    inject('okoem:dev', (c) => c === 'dev', ['core','plans','catalog','lot','complex','buy','convert','content'].map((z) => [`/dev/${z}/`, `./src/dev/${z}.astro`])),
+    inject('okoem:spike', () => E.SPIKE === '1', ['t01','t04','t08'].map((t) => [`/_spike/${t}/`, `./src/dev/spike-${t}.astro`])),
     postbuild(),
   ],
   markdown: { syntaxHighlight: false, processor: satteri({ mdastPlugins: [headingTextNormalize] }) },
@@ -157,111 +132,118 @@ export default defineConfig({
     "worker-src 'none'", "object-src 'none'", "base-uri 'self'"],
     scriptDirective: { resources: ["'self'", ...s.script] } } },
   env: { schema: {
-    PUBLIC_SITE_ENV: f.enum(pub({ context: 'client', values: ['dev','audit','demo','prod'], default: 'dev' })),
-    INDEXING_MODE: f.enum(pub({ context: 'server', values: ['closed','open','prod'], default: 'closed' })),
-    PUBLIC_FORM_PROVIDER: f.enum(pub({ context: 'client', values: ['stub','endpoint','mailto'], default: 'stub' })),
-    PUBLIC_HERO_VIDEO: f.enum(pub({ context: 'client', values: ['click','auto'], default: 'click' })),
-    PUBLIC_FEEDS: f.boolean(pub({ context: 'server', default: true })),
-    LEGEND_EPOCH: f.string(pub({ context: 'server', optional: true })),
-    ...Object.fromEntries(['PUBLIC_SITE_URL','PUBLIC_FORM_ENDPOINT','PUBLIC_YM_ID','PUBLIC_DEMO_AUTHOR_URL',
-      'PUBLIC_YANDEX_VERIFICATION','PUBLIC_GOOGLE_VERIFICATION'].map((k) => [k, f.string(pub({ context: 'client', optional: true }))])),
-  } },
+    PUBLIC_SITE_ENV: en('client', ['dev','audit','demo','prod'], 'dev'), INDEXING_MODE: en('server', ['closed','open','prod'], 'closed'),
+    PUBLIC_FORM_PROVIDER: en('client', ['stub','endpoint','mailto'], 'stub'), PUBLIC_HERO_VIDEO: en('client', ['click'], 'click'),
+    LEGEND_EPOCH: str('server'), ...Object.fromEntries(['PUBLIC_SITE_URL','PUBLIC_FORM_ENDPOINT','PUBLIC_YM_ID','PUBLIC_DEMO_AUTHOR_URL',
+      'PUBLIC_YANDEX_VERIFICATION','PUBLIC_GOOGLE_VERIFICATION'].map((k) => [k, str('client')])) } },
   vite: {
-    cacheDir: E.VITE_CACHE_DIR ?? 'node_modules/.vite',
+    cacheDir: E.VITE_CACHE_DIR ?? './.cache/vite',
+    server: { fs: { allow: ['.', E.OKOEM_ROOT ?? '..'] } },                 // медиа worktree — симлинк на main (§60.18)
     css: { transformer: 'lightningcss', lightningcss: { targets: { chrome: 123 << 16, edge: 123 << 16, firefox: 125 << 16,
       safari: (17 << 16) | (4 << 8), ios_saf: (17 << 16) | (4 << 8) } } },
-    build: { cssMinify: 'lightningcss', modulePreload: false, // без preload-helper — boot инлайнится
-      assetsInlineLimit: (file) => (/\.(css|json|woff2)$/.test(file) ? false : undefined) },
+    build: { cssMinify: 'lightningcss', modulePreload: false,
+      assetsInlineLimit: (file) => (/\.(css|json|woff2|svg)$/.test(file) ? false : undefined) },
   },
 });
 ```
 
-**`Base.astro`** (слоты `head`, `hero`, `bar`; пропсы `seo`, `zhk` → `<html data-zhk>`, `fonts`, `json`). Слоты рендерятся до `<head>`, чтобы `<Img priority>` успел положить preload в `Astro.locals.preload`. Порядок:
-- `<head>`: `<meta charset>` первым (`[charset-1024]`) → viewport `width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content` → `Head` (CSP-meta, title, description, canonical, bot-meta, preload шрифтов и LCP, `theme-color #F6F4EE`, иконки, OG, верификация, JSON-LD, speculation rules) → L0 → слот `head`;
-- `<body>`: `DemoBadge` первым → skip-link → `Header` → `<main id="main" tabindex="-1">` (слот `hero` + `<link rel="stylesheet" href={siteCss}>` + остальное) → `Footer`, `MobileMenu` → `<div data-nosnippet>` (слот `bar`, `MobileBar`, `CookieBanner`) → `<script>import '~/components/layout/boot'</script>`.
-
-Свой 1Э кладут в слот `hero` и шаблоны без фото: каталог, лот, шахматка, способ покупки.
+**`Base.astro`** (сигнатура §7.3 Г). Слоты рендерятся до `<head>`, чтобы `<Img priority>` положил preload в `Astro.locals.preload`. Порядок:
+- `<html lang="ru" data-pd-ver data-ad-ver data-start? data-end?>` (даты — §60.8.2);
+- `<head>`: `<meta charset>` первым (`[charset-1024]`) → viewport §7.3 Г → CSP-meta → **L0** (единственный скрипт в `<head>`) → слот `head` (`<Head>` 50: title … JSON-LD; preload Onest, SS4-cyr с `media="(min-width: 64em)"` при `page="show"`, LCP; speculation rules) → критический CSS;
+- `<body>`: `DemoBar` (первый ребёнок — skip-link) → шапка (5 инлайн-символов, мега-меню, подменю ЖК) → `<main id="main" tabindex="-1">` (слот `hero` → `<link>` `site.css` → слот по умолчанию, где страница первым ставит `<link>` `catalog.css`/`buy.css`) → футер → `LeadDialog` (`#lead` с `callback`, `tpl-lead-{form}` по `leadForms`) → `WriteSheet` (`#napisat`) → `<template id="tpl-menu">` → `<div data-nosnippet>` (слот `bar`, `MobileBar`, `CookieBanner` при YM) → **L1**.
 
 ---
 
 ## §60.6 Конвейер сборки
 
-`npm run build` = `prebuild` (1–5) → `astro build` (6, 7) → `iptc-dist` (8).
+`npm run build` = `prebuild` (1–7) → `astro build` (8, 9) → `iptc-dist` (10).
 
-| # | Шаг [владелец] | Что делает · кеш |
+| # | Шаг [владелец] | Что · кеш |
 |---|---|---|
 | 1 | `build-tokens.mjs --check` [core] | `tokens.json` ↔ `styles/tokens.css` |
-| 2 | `catalog/check.mjs` [data] | sha256 повторной генерации = `src/data/catalog/**` |
-| 3 | `media/placeholders.mjs` [media] | id без кадра → JPEG доминантного цвета в `assets/media-ph/` |
-| 4 | `docs/make-pdf.mjs --cached` [data] | ≈ 30 PDF-образцов, `page.pdf()` A4 ≤ 150 КБ · `.cache/pdf` |
-| 5 | `media/make-og.mjs --cached` [media] | 57 OG → `public/og/` · `.cache/og` |
-| 6 | `astro build` | ≈ 840 HTML, `getImage`, `/plans/*.{svg,png}`, фиды, robots, sitemap, `catalog.<hash>.json` · `ASTRO_CACHE_DIR/assets` |
-| 7 | postbuild [core] | шаги 0–5 ниже, у каждого vitest на фикстуре |
-| 8 | `media/iptc-dist.sh` [media] | `trainedAlgorithmicMedia` в `_astro/*.{jpg,avif}` |
+| 2 | `plans/derive.mjs --check` [plans] | площади геометрий = блок `catalog.config.ts` (D75) |
+| 3 | `catalog/check.mjs` [data] | sha256 повторной генерации = `src/data/catalog/**` |
+| 4 | `catalog/client.mjs` [data] | `src/.generated/catalog.json` v3 (D18) |
+| 5 | `media/import-media.mjs --crops`, `media/placeholders.mjs` [media] | → `.cache/media-crops/{sha8 мастера}-{suffix}.jpg`, `.cache/media-ph/{id}.jpg`; имя от содержимого, запись tmp + rename |
+| 6 | `docs/make-pdf.mjs --cached` [data] | ≈ 29 PDF, один шаблон (D63), ≤ 150 КБ · `.cache/pdf` |
+| 7 | `media/make-og.mjs --cached` [media] | 10 OG (D62) · `.cache/og` |
+| 8 | `astro build` | ≈ 840 HTML, `getImage`, `/plans/*.{svg,png}`, 2 фида, robots, sitemap и `llms.txt` (`open`/`prod`), `catalog.<hash>.json`, `icons.<hash>.svg` |
+| 9 | postbuild [core] | шаги 0–4, у каждого vitest на фикстуре |
+| 10 | `media/iptc-dist.sh` [media] | `trainedAlgorithmicMedia` в `_astro/*.{jpg,avif}`, `exiftool -api Compact=NoPadding,NoIndent` |
 
-**postbuild:**
-0. **Инлайн boot.** Точку входа `Base.astro_astro_type_script_index_0_lang.*.js` без статических импортов и ≤ 2 048 Б вставить инлайн-`<script type="module">`, пути `"./x.js"` → `"/_astro/x.js"`. Иначе оставить внешней, предупреждение `[boot-inline]`.
-1. Дефисы («Сажень»).
-2. Спрайт иконок ниже 1Э («Сажень»).
-3. `<image:image>` JPEG 1440w в sitemap 50-seo (только `open`/`prod`).
-4. CSP-хеши своих инлайн-скриптов (кроме `ld+json`; `speculationrules` хешируем) и `<style>`.
-5. modulepreload статических зависимостей оставшихся внешних точек входа.
+**postbuild:** 0) точку входа `Base.astro_astro_type_script_index_0_lang.*.js` без статических импортов и ≤ 0,8 КБ — инлайн `<script type="module">`, `"./x.js"` → `"/_astro/x.js"`, иначе `[boot-inline]`; 1) дефисы («Сажень»); 2) CSS предохранителя (§60.8.2); 3) CSP-хеши своих инлайн-скриптов (L0, L1, `speculationrules`) и `<style>`; 4) `modulepreload` зависимостей внешних точек входа.
 
-Цели (спайк d): холодная сборка ≤ 6 мин, с кешем ≤ 90 с, RSS ≤ 4 ГБ. Детерминизм: после сборки `git diff --exit-code src/data/catalog src/styles/{tokens,fonts}.css`. Клиентский JSON: `import catalogUrl from '~/data/catalog/catalog.json?url'` → `/_astro/catalog.<hash>.json`. Устаревший хеш после деплоя: `fetch` упал → `form.requestSubmit()` (SSR-путь). Хранить прошлые версии — P1.
+**Цели** (спайк d): холодная ≤ 6 мин, с кешем ≤ 90 с, RSS ≤ 4 ГБ. `lib/plan` мемоизирует SVG по `(layoutId, mirrored, mode, level)`. После сборки — `git diff --exit-code src/data/catalog src/styles/{tokens,fonts}.css`. JSON — `import catalogUrl from '~/.generated/catalog.json?url'`; 404 после деплоя → один `location.replace` (флаг в `sessionStorage`), прошлые версии — P1 (D18).
 
 ---
 
 ## §60.7 CSS
 
-Первая строка `reset.css` — `@layer reset, tokens, base, layout, components, utilities;`. Зоны пишут только в `components`, утилиты — только core.
+Первая строка `reset.css` — `@layer reset, tokens, base, layout, components, utilities;`. Зоны пишут только в `components`. **Три файла** (D76):
 
-| Канал | Состав | Подключение | Бюджет |
+| Канал | Состав | Где | Бюджет |
 |---|---|---|---|
-| Критический (инлайн) | каркас (`reset`, `tokens`, `fonts`, `base` — типографика, кнопки, фокус, `.vh`, `.ph-*`; `layout` — сетка, шапка, демо-плашка, бар, крошки) + `<zone>/critical/<шаблон>.css` для слота `hero` | `import` в `Base.astro` и frontmatter `src/pages/**` | ≤ 9 |
-| `site.css` | `ui.css` (диалоги, шторки, вкладки, чипы, футер, тост, cookie, меню) + `@import` `{catalog,zhk,buy,forms,content}/index.css` | `?url`, `<link>` после слота `hero` (спайк a) | ≤ 14 |
-| Печать | `catalog/print.css` | `<link media="print">` на T07, T08, T29 | ≤ 2 |
+| Критический (инлайн) | `reset`, `tokens`, `fonts`, `base` (типографика, кнопки, фокус, `.vh`, `.ph-*`, строка cookie, VT root-fade ≈ 0,25), `layout` (сетка, шапка, плашка, бар, крошки) + `<zone>/critical/<шаблон>.css` | все | ≤ 9 |
+| `site.css` | `ui.css` (диалоги, шторки, вкладки, чипы, футер, тост, меню) + `{zhk,forms,content}/index.css` | все, `<link>` после слота `hero` | ≤ 12 |
+| `catalog.css` | `{catalog,lot,plans}/index.css` + `@media print` лота, планировки, избранного | T04–T10, T15, T16, T25, T26, T29 | ≤ 8 |
+| `buy.css` | `buy/index.css`: калькуляторы, `.ad-*`, рассрочка, эскроу, акции | T17–T20 и страницы с `#raschet` или блоком расчёта (T08, T08t, Г1) | ≤ 5 |
 
-Критические файлы: `zhk/critical/hero.css` (T01–T03), `catalog/critical/{listing,lot,chess}.css` (T04/T05/T15/T16 · T07/T08 · T09), `buy/critical/way.css` (T18), `content/critical/page.css` (прочие).
+На странице ≤ 25. **Фолбэк спайка a** — схема «Сажени»: `inlineStylesheets: 'auto'`, `<link>` в `<head>`. **Критические:** `zhk/critical/hero.css` (T01–T03, T11–T14, T24), `catalog/critical/listing.css` (T04, T05, T15, T16, T25, T26, T29), `lot/critical/{plan,lot,chess,genplan}.css` (T06–T07 · T08 · T09 · T10), `plans/critical/{plan,genplan,location}.css` (инлайн-SVG 1Э), `buy/critical/way.css` (T17–T20), `content/critical/page.css` (прочие).
 
-**Правила.**
-1. Компоненты CSS не импортируют; `<style>` в `.astro` запрещён (кроме `<style>` в SVG `lib/plan` — так план одинаков инлайн, в `<img>` и PNG). Блок из 1Э и ниже сгиба (`lot-card.css`) подключают оба канала через `@import`.
-2. `.block__el--mod`, состояния `.is-*`/`[aria-*]`/`[data-state]`, без ID; блоки зоны — с её префиксов (`[css-owner]`).
-3. Медиазапросы в `em`: 22.5, 25, 37.5, 64, 80, 100; `(max-height: 30em)` — без бара. Карточки и шахматка — container queries. Медиа — `aspect-ratio`, экран — `svh`/`dvh`.
-4. Fixed и sticky двигаются только `transform`; `position: fixed` — только в CSS core. Переменные `--demo-h`, `--header-h`, `--bar-h`, `--cookie-h`, `--dock-base` пишет core (`frame/*`), `scroll-padding` от них. Под-тема — `html[data-zhk]` → `--zhk-tint`, `--zhk-fg`, `--zhk-line`.
-5. Плейсхолдер — `.ph-{token}` (12 нейтральных токенов). На T01 и T03 ниже сгиба — `.section--cv{content-visibility:auto;contain-intrinsic-size:auto 800px}`, кроме LCP и секций с якорями.
-6. Движение — только в `prefers-reduced-motion: no-preference` (каталог — 40-motion); `:hover` — в `(hover:hover) and (pointer:fine)`; есть `forced-colors`. Nesting, `:has()`, `@starting-style`; `view()` и `@view-transition` — в `@supports`.
-7. Запрещено: `style=`, `!important` (кроме сброса reduced motion), внешний `@import`, `backdrop-filter`, `opacity` у текста и статусов, CSS-фон у LCP, статический `will-change`.
+**Правила.** 1) Компоненты CSS не импортируют; `<style>` в `.astro` запрещён и в SVG (D77): инлайн — классы `plan-*`, файлы — атрибуты. 2) `.block__el--mod`, состояния `.is-*`/`[aria-*]`/`[data-state]`, без ID, префиксы зоны (`[css-owner]`, самый длинный префикс). 3) Медиазапросы в `em`: 24.375, 37.5, 64, 80, 100 (список `lint-styles` — 30 §30.2); `(max-height: 30em)` — без бара; бар (22.5, 25), полоса фильтров, карточки и шахматка — container queries. 4) Fixed двигается только `transform`, `position: fixed` — только в CSS core, шапка — `sticky`; переменные §7.3 В пишет core. 5) T01, T03 ниже сгиба — `.section--cv{content-visibility:auto;contain-intrinsic-size:auto 800px}`, кроме LCP и якорей. 6) Движение — в `no-preference` (D102), `:hover` — в `(hover:hover) and (pointer:fine)`, `view()`/`@view-transition` — в `@supports`. 7) Запрещено: `style=`, `!important` (кроме сброса reduced motion), внешний `@import`, `backdrop-filter`, `opacity` у текста и статусов, CSS-фон у LCP, статический `will-change`.
 
 ---
 
 ## §60.8 JS
 
-### §60.8.1 Слои
+### §60.8.1 Слои (нормативная таблица, D46)
 
 | Слой | Где | Когда | Бюджет |
 |---|---|---|---|
-| L0 | `<script is:inline>` в `<head>` | синхронно | ≤ 0,25 |
-| L1 boot | `components/layout/boot.ts`, инлайн (postbuild 0) | после парсинга | ≤ 0,7 |
-| L2 frame | `components/layout/frame/index.ts` | `load` + idle (timeout 2 с) или первый ввод | ≤ 4,1 |
-| L3 старт | острова `data-load` = `idle` или `visible` | после `load` + idle / rootMargin 200 px | §60.14 |
-| L4 намерение | `data-load="intent"` (умолчание), `"query"` | первый `pointerdown`, `focusin`, `touchstart` или `keydown` в острове; `query` — сразу при `html.q` | §60.14 |
+| **L0** | `<script is:inline>` в `<head>` | синхронно | ≤ 0,35 |
+| **L1 boot** | `components/layout/boot.ts`, инлайн в конце `<body>` | после парсинга | ≤ 0,8 |
+| **L2 frame** | `components/layout/frame/frame.ts`: `header` 1,0 · `mobilebar` 0,8 · `actions`/`toast`/`goal`/`track-focus` 1,4 · `components/forms/frame.ts` [convert] 0,8 | `load` + idle (timeout 2 с) или первый ввод | ≤ 4,0 |
+| **cookie** | `components/layout/islands/cookie-banner.ts` | idle, только при `PUBLIC_YM_ID` | ≤ 0,85 |
+| **L3 старт** | `ui/motion.ts` ≤ 0,8 (frame импортирует при `[data-reveal]`, `[data-frames]`); `hero-video` ≤ 0,9; острова `idle`/`visible` | с L2 · idle · IO 200 px | «старт» шаблона |
+| **L4 намерение** | острова `intent` (умолчание), `query` | первый ввод в острове; `query` — сразу при `html.q` | §60.14 |
 
-**Каркас** (ядро §6.1 «≤ 6») = L0 + L1 + L2 + `cookie-banner` ≤ 0,9 (только при `PUBLIC_YM_ID`). До `load` работают только L0 и L1.
+**Каркас** = 0,35 + 0,8 + 4,0 + 0,85 = **6,0** (ядро §6.1). `budget.mjs [frame]`: L0, L1 — br инлайн-текста; L2 и cookie — br по графу статических импортов чанков `frame.*.js`, `cookie-banner.*.js`. До `load` работают только L0 и L1. 40 и 80 своих долей каркаса не заводят. VT-JS — P1.
 
-**L0** (≈ 200 Б): ставит `html.js`. При `PUBLIC_YM_ID` — `html.consent-set`, если в `consent.v1` действующее решение. Если есть `data-json` и в `location.search` ключ из `QUERY_KEYS` (регулярку собирает Base из `lib/query.ts`) — `html.q` и `<link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="high" href={json}>`.
+**L0** [core]. Константы сборки подставляет Base; текст одинаков на всех страницах (один хеш CSP):
 
-**L1 boot** — единственная точка входа Astro, только dynamic `import()`:
+```js
+// Q — регулярка QUERY_KEYS; P — пути T04, T05, T09, T15, T16; J — URL catalog.<hash>.json; CV — версия cookie-документа
+(() => { const h = document.documentElement, c = h.classList, t = new Date(Date.now() + 108e5).toISOString().slice(0, 10); // МСК
+  c.add('js');
+  for (const [k, p, f] of [['start', 'started-', (x) => x <= t], ['end', 'ended-', (x) => x < t]])
+    for (const x of (h.dataset[k] || '').split(' ')) if (x && f(x)) c.add(p + x.replaceAll('-', ''));
+  if (Q.test(location.search) && P.test(location.pathname)) { c.add('q');
+    const l = document.createElement('link'); Object.assign(l, { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: J });
+    l.fetchPriority = 'high'; document.head.append(l); }
+  /* только при PUBLIC_YM_ID */ try { const v = JSON.parse(localStorage.getItem('consent.v1'));
+    if (v?.v === CV && Date.now() - Date.parse(v.ts) < 31536e6) c.add('consent-set'); } catch {}
+})();
+```
+
+**L1 boot** [core] — единственная точка входа Astro, только dynamic `import()`:
+
 ```ts
 const mods = import.meta.glob('/src/components/**/islands/*.ts'), by: Record<string, () => Promise<unknown>> = {};
 for (const p in mods) by[p.slice(p.lastIndexOf('/') + 1, -3)] = mods[p];
 const on = new Set<string>(), up = (n: string) => { if (!on.has(n) && by[n]) { on.add(n); by[n](); } };
-let fr = false; const frame = () => { if (!fr) { fr = true; import('./frame/index'); } };
-const isl = (t: EventTarget | null) => (t instanceof Element ? t.closest<HTMLElement>('[data-load]') : null);
+let fr: Promise<unknown> | undefined; const frame = () => (fr ??= import('./frame/frame'));
+const wait: Record<string, () => Promise<unknown>> = { lead: frame, quiz: () => (up('quiz-flow'), customElements.whenDefined('quiz-flow')) };
+const ok = new Set<string>(), isl = (t: EventTarget | null) => (t instanceof Element ? t.closest<HTMLElement>('[data-load]') : null);
 for (const ev of ['pointerdown', 'focusin', 'touchstart', 'keydown'])
   addEventListener(ev, (e) => { frame(); const el = isl(e.target); if (el) up(el.localName); }, { capture: true, passive: true });
-addEventListener('click', (e) => { const t = e.target as HTMLElement, el = isl(t);   // клик до define — в очередь
-  if (!el || customElements.get(el.localName) || t.closest('a[href]')) return;
-  e.preventDefault(); e.stopImmediatePropagation(); up(el.localName); customElements.whenDefined(el.localName).then(() => t.click());
+addEventListener('click', (e) => {
+  const t = e.target as Element, b = t.closest?.<HTMLElement>('[commandfor]'), id = b?.getAttribute('commandfor') ?? '';
+  if (id === 'menu' && !document.getElementById('menu'))                                   // #menu из <template> (D77)
+    document.body.append((document.getElementById('tpl-menu') as HTMLTemplateElement).content.cloneNode(true));
+  if (b && wait[id] && !ok.has(id)) { e.preventDefault(); e.stopImmediatePropagation();     // ранний клик #lead/#quiz (D46);
+    Promise.race([wait[id](), new Promise((r) => setTimeout(r, 1000))]).then(() => { ok.add(id); b.click(); }); return; } // > 1 с — нативно
+  const el = isl(t); if (!el || customElements.get(el.localName) || t.closest('a[href]')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); up(el.localName); customElements.whenDefined(el.localName).then(() => (t as HTMLElement).click());
 }, true);
 if (!('command' in HTMLButtonElement.prototype) || !('closedBy' in HTMLDialogElement.prototype)) import('../ui/dialog-fallback');
 if (document.documentElement.classList.contains('q')) document.querySelectorAll('[data-load="query"]').forEach((el) => up(el.localName));
@@ -273,202 +255,170 @@ const start = () => (window.requestIdleCallback ?? ((f: () => void) => setTimeou
 document.readyState === 'complete' ? start() : addEventListener('load', start, { once: true });
 ```
 
-**L2 frame** [core]: `header.ts` (прячется по скроллу через `transform`, `hero-passed` по IO на `[data-hero-cta]`, hover-intent 150/300 мс); `mobilebar.ts` (слоты 03 §3.1, `--dock-base`, скрыт при клавиатуре, `dialog[open]`, фокусе в поле); `actions.ts` (`[data-act="fav|cmp|share|copy|print"]`, счётчики ♡ ⇄, `pageshow.persisted`); `[data-goal]` → `goal()`; toast; track-focus. Если на странице есть `.reveal`, `[data-count]` или `.hm` — `import('../ui/motion')` (≤ 1,5, L3).
+**L2 frame** [core]: `header.ts` (< 64em прячется по скроллу `transform`, подменю ЖК D88, hover-intent 150/300 мс); `mobilebar.ts` (профили §1.2 А, `--dock-base`, скрыт при клавиатуре и `dialog[open]`, IO на `[data-hero-cta]` ведёт `html.cta-in-view`); `actions.ts` (`[data-act]`, ♡ ⇄, `pageshow.persisted`); `[data-goal]` → `goal()`; toast; track-focus; `forms/frame.ts` (80). При `[data-reveal]`/`[data-frames]` — `import('../../ui/motion')`, он же ставит `html.motion-ready` (40 §40.6.2). Без JS контент видим целиком.
 
-**Диалоги:** `<dialog>` + `commandfor` + `closedby="any"`, `padding:0`, контент во внутренней обёртке. `dialog-fallback.ts` (≤ 0,5) — только без поддержки: делегированный click → `preventDefault()` → идемпотентно `showModal()` или `close()`; клик по фону → `close()`. ☎ — Popover API. Навигация всегда в DOM.
+**Диалоги:** `<dialog>` + `commandfor` + `closedby` (`#lead`, `#quiz` — `closerequest`, прочие — `any`), `padding:0`, контент во внутренней обёртке. `dialog-fallback.ts` (≤ 0,5) — только без поддержки: делегированный click → `showModal()`/`close()`, клик по фону → `close()`. ☎ — Popover API. В DOM всегда мега-меню и футер; ссылки `#menu` есть в футере (`link-graph`); ожидание > 1 с открывает `#lead` нативно — в нём всегда есть `callback`.
 
-### §60.8.2 Острова — custom elements
+### §60.8.2 Предохранитель дат (D83) [core]
 
-1. Тег = имя файла `components/<dir>/islands/<tag>.ts`, описан в `htmlvalidate-elements.json`, без Shadow DOM. Внутри — полная SSR-разметка, рабочая без JS.
-2. Модуль только вызывает `customElements.define`. `connectedCallback` читает текущее состояние из DOM: ввод до загрузки не теряется. Подписки — через `AbortController`. Атрибуты: `data-load`, `data-media`, `data-json`, конфиг — в `data-*`.
-3. Рендер — клон `<template>` + `[data-slot]` + `textContent`, ≤ 24 узлов за кадр, между пачками `yieldToMain()` (`ui/yield.ts`). Layout читаем только в rAF или `ResizeObserver`.
-4. Состояние — в URL (`url-state.ts`), hash (калькулятор), `history.state` («Ещё 24»), хранилищах 03 §12 (try/catch). Сеть — только `catalog.<hash>.json` и `submitLead`.
+1. Страница передаёт Base `dates={{start, end}}` (`salesStart` vl-1, `start`/`end` своих акций) → `<html data-start="2026-11-14" data-end="2026-12-15 2027-03-01">` (ISO через пробел, дата — не в обоих списках).
+2. L0 ставит `started-{yyyymmdd}` при `start ≤ сегодня` и `ended-{yyyymmdd}` при `end < сегодня` (в день `end` акция идёт), «сегодня» — МСК.
+3. В SSR оба варианта: `<span data-before="2026-11-14">…</span><span data-after="2026-11-14">…</span>`; только «до» (кнопка `waitlist`, «Начнётся …») — один `data-before`, только «после» (`callback`) — один `data-after`.
+4. postbuild (шаг 2) пишет правило **вне слоёв** в первый инлайн-`<style>` до хешей: `html:not(.started-20261114) [data-after="2026-11-14"],.started-20261114 [data-before="2026-11-14"]{display:none}` (для `end` — `ended-`). Переключение до первой отрисовки, CLS 0; в `astro dev` видны оба варианта.
+5. Покрывает `salesStart` vl-1 (чип, `waitlist`, бар `presale`, T03 и T07 `presale`, Н5) и акции (T19, T20, чипы, B15). Тексты — 70 §70.6.4: после старта ВЛ — «Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж» + `callback`, лист ожидания скрыт; акция — «Действует до {end:text}», после конца скрыта. Успех `waitlist` строит клиент по `Date.now()` (80). `<title>`, мета, JSON-LD, фиды, OG не переключаются — формулировки там выбирают 50 и 70.
+6. Гейты: `[fuse]` (`budget.mjs`) — каждое `data-before`/`data-after` есть в датах своей `<html>`; `e2e/legal/dates.spec.ts` [qa-gates] — `page.clock` = старт + 1 с и epoch + 20 дней на T01, T03 `vl`, T07 `presale`, T19, T20: прошедших дат «в будущем» нет, `waitlist` скрыт, CLS 0.
 
-| Тег [зона] | `data-load` | Шаблоны | br |
-|---|---|---|---|
-| `lot-filter` [catalog] | `idle`; `query` | T04, T05, T15, T16 | оболочка ≤ 3 + движок `import('./engine')` (фильтр, фасеты, рендер, «Ещё 24») ≤ 5 |
-| `chess-grid` · `genplan-map` · `plan-viewer` · `fav-list` [catalog] | intent · intent · intent · idle | T09 · T10 · T07, T08 · T29 | ≤ 3 · ≤ 1,5 · ≤ 2 (pinch 1–4×) · ≤ 3 |
-| `tab-set` · `sheet-drag` · `cookie-banner` [core] | intent · intent · idle | T03, T08 · шторки · все при `PUBLIC_YM_ID` | ≤ 0,8 · ≤ 1 · ≤ 0,9 |
-| `mortgage-calc` · `installment-calc` · `family-check` [buy] | intent | T18, T03, T08 `#raschet` | ≤ 3,4 · ≤ 2,5 · ≤ 1,5 |
-| `lead-form` · `quiz-flow` [convert] | intent | все формы · T01, T15 | ≤ 4 · ≤ 5 + JSON |
-| `hero-video` [complex] | `idle`, `data-media="(min-width: 64em)"` | T01 | ≤ 0,8 |
-| `gallery-view` · `before-after` [complex] | intent | T13, T03 | ≤ 1,5 · ≤ 0,6 |
+### §60.8.3 Острова — custom elements
 
-Новый остров — только под функцию ядра §5, через запись в `docs/zones/<zone>.md`.
+Тег = имя файла `components/<dir>/islands/<tag>.ts`, описан в `htmlvalidate-elements.json`, без Shadow DOM, внутри — полная SSR-разметка. Модуль только вызывает `customElements.define`; `connectedCallback` читает состояние из DOM (ввод до загрузки не теряется); подписки — `AbortController`. Рендер — клон `<template>` + `[data-slot]` + `textContent`, ≤ 24 узлов за кадр, между пачками `yieldToMain()`; layout — только в rAF или `ResizeObserver`. Состояние — URL (`url-state.ts`), hash, `history.state`, `lib/storage.ts`; сеть — только `catalog.<hash>.json` и `submitLead`.
 
-**Speculation Rules** (статично в `Head`): `{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/izbrannoe/*","/sravnenie/*","/spasibo/*","/files/*","/feeds/*","/plans/*","/*\\?*"]}}]},"eagerness":"moderate"}]}`; `prerender` запрещён. **bfcache:** без `unload`/`beforeunload`. **VT:** только CSS (40-motion), `pageswap`/`pagereveal` — P1.
+14 островов, `data-load`, бюджеты — §7.3 Ж. Папки `islands/`: `catalog` — `lot-filter` (движок `import('./engine')`), `fav-list`; `chess` — `chess-grid`; `lot` — `plan-viewer`, `genplan-map`; `ui` — `tab-set`; `layout` — `cookie-banner`; `buy` — `mortgage-calc`, `installment-calc`, `family-check`; `forms` — `lead-form`; `quiz` — `quiz-flow`; `zhk` — `hero-video`, `gallery-view`. Новый остров — только через ядро.
 
-Бюджеты JS по шаблонам — §60.14. zod, typograf, schema-dts, opentype в `_astro/*.js` — ошибка `[client-deps]`.
+**Заход с `?` (T15q).** В SSR видимы крошки, H1, счётчик (`min-inline-size: 12ch`, `tnum`), Dz со строками всех очередей пресета, полоса фильтров. Прячется только выдача: `html.q .cat-results:not([data-state="ready"]){visibility:hidden}`, `html.q .cat-results{min-block-size:…}` (24 карточки); движок после рендера ставит `data-state="ready"`, `html.q` снимает первый ввод (сдвиг — в `hadRecentInput`). При n < 24 место занимает «Ослабить фильтр» + `QuizCard` (20). Аварийный показ: `html.q .cat-results{animation:q-show 0s 2.5s forwards}`, `@keyframes q-show{to{visibility:visible}}`. `lcp: "h1"`.
+
+**Speculation Rules** (в `Head`): `{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/izbrannoe/*","/sravnenie/*","/spasibo/*","/files/*","/feeds/*","/plans/*","/og/*","/video/*","/*\\?*"]}}]},"eagerness":"moderate"}]}`; `prerender` запрещён. bfcache — без `unload`/`beforeunload`. VT — только CSS. zod, typograf, schema-dts, resvg, fontkit в `_astro/*.js` — `[client-deps]`.
 
 ---
 
 ## §60.9 Изображения, планы, OG, видео
 
-**Конвейер:** шот-лист → Higgsfield (90-media) → `media/raw/` → `import-media.mjs` → мастер `assets/media/{zhk}/{id}.jpg` (JPEG q90 4:4:4 sRGB, ≤ 2560, hero главной ≤ 3840) + кропы `{id}.{ratio}.jpg` по `focus` (`1x15 3x2 4x3 4x5 5x3 16x9 16x10 21x9`; sharp режет по процентам только так) + `media-manifest.json` → `<Img>` → `getImage` → AVIF + JPEG → postbuild → `iptc-dist`.
+**Конвейер:** шот-лист → Higgsfield (90) → `media/raw/` → `import-media.mjs` → мастер `src/assets/media/{zhkSlug}/{zhkSlug}-{slug}.jpg` (q85 4:4:4 sRGB, ≤ 2560, LFS, без апскейла) + манифест → prebuild → `<Img>` → `getImage` → AVIF + JPEG → `iptc-dist`.
 
-**Манифест** (ядро §7.3.7 + `ratios`): `"tz-EXT": {"src": "tz/tz-EXT", "w": 2752, "h": 1536, "ratios": ["1x15","16x9","21x9"], "focus": [0.62, 0.48], "horizonY": 0.64, "alt": "…", "caption": "…", "ai": true, "dominant": "#D9D3C4"}`; рабочие поля 05 §9.9 — в `media/work/`. `lib/images.ts` ищет id в `assets/media/`, затем в `assets/media-ph/`: LCP и CLS проверяются до кадров.
+**`lib/images.ts`** [core] разрешает id манифеста (§7.3 А5): `placeholder: true` → `.cache/media-ph/{id}.jpg`, кроп `{id}~{suffix}` → `.cache/media-crops/…`, иначе мастер; `import.meta.glob(['/src/assets/media/**/*.jpg', '/.cache/media-{crops,ph}/*.jpg'], { import: 'default', exhaustive: true })` (`exhaustive` — для скрытой `.cache`). Нет id или суффикса — `[img-crop]`. **Весовые плейсхолдеры** (D95): градиент в `dominant` + шум σ 6 (seed = id), σ — бисекцией до бюджета пресета ± 10 % (hero 768w ≈ 42, 1920w ≈ 140); метка — только в `dev`/`audit`.
 
-**`<Img id preset sizes? priority? eager? alt? caption?>`** → `<picture data-p>`: `<source type="image/avif" media srcset sizes width height>` на каждую пропорцию + `<img src="{JPEG 1440w}" width height alt loading decoding>`. У `<img>` только `src`. `alt` и `caption` — из манифеста. При `ai: true` — `<figure>` с «Визуализация · ИИ» (70-legal).
+**`<Img id sizes priority? aiLabel?>`** (§7.3 Г): `sizes` — пресет `lib/images.ts` (`IMG.heroHome`, `IMG.zhkCard(n)` …: кроп на брейкпоинт, ширины, q, строка `sizes` по `gridSizes(n)`); `id` — кадр (суффиксы даст пресет) или кроп целиком. Выход — `<picture>` (атрибутов вне §7.3 Е нет): `<source type="image/avif" media srcset sizes width height>` на брейкпоинт + `<img src="{JPEG}" width height alt loading decoding>`; `alt`, `caption` — из манифеста; `ai: true` → `<Badge kind="ai">` (D80).
 
-| Пресет | < 37.5em · 37.5–64em · ≥ 64em | AVIF widths | q | Бюджет |
-|---|---|---|---|---|
-| `heroHome` | 1x15 · 3x2 · 16x9 | [640, 768, 1080] · [960, 1280, 1536] · [1280, 1600, 1920, 2560, 2880] | 45 | 768w ≤ 45, 1920w ≤ 150 |
-| `heroZhk` | 1x15 · 3x2 · 21x9 | то же, десктоп до 2560 | 45 | то же |
-| `zhkCard` | 4x5/3x2 · 16x9/4x5 · 4x5 (флагман 5x3) | [360, 540, 640, 720, 1080] | 50 | 540w ≤ 40 |
-| `zhkThumb` | 4x3 | [320, 480, 640] | 50 | 320w ≤ 12 |
-| `interior` · `gallery` | 4x5 · 3x2 · 3x2/21x9 | [640, 768, 1080, 1440, 1920 / 2048] | 45 | 1440w ≤ 160 |
-| `view` · `construction` · `news` | 3x2·16x9·21x9 · 16x9 · 16x10 | [640…1440] · [540, 768, 1080] · [360, 540, 768, 1080] | 50 | 1440w ≤ 90 · 1080w ≤ 60 · 768w ≤ 45 |
+| Пресет | Место (строка 90 §90.15.3) |
+|---|---|
+| `heroHome` · `heroZhk` | Hero T01 · T03 |
+| `zhkCard(n)` | `ZhkCard feature`, `grid`, `list`, `compact` |
+| `zhkMenu` | `ZhkCard menu` |
+| `interior` · `gallery` | B04, `G-*` · `GalleryStrip`, сетка и лайтбокс T13 |
+| `view` | вид на лоте, «Сколько видно из окон» (D65) |
+| `construction` · `cover` | стройка B08, T11 · `NewsCard`, `OfferCard`, обложка T22, T23 |
 
-JPEG — q75, 1440w, без WebP. `sizes` — `gridSizes(n)` «Сажени» по сетке 03 §14. 768w обязательна (LH mobile рисует 721 px). Перебор бюджета → q −3 (до 42), проверка `[img]`.
+**Один источник значений:** кадр на брейкпоинт и `sizes` — 30 §30.9.1, §30.9.4; `widths`, AVIF q (50, LCP — 45), бюджеты и загрузка — 90 §90.15.3; `lib/images.ts` переносит их без изменений. Суффиксы — поле `crops` шот-листа (90). JPEG — q75, ширина ближайшая к 1440, без WebP. 768w обязательна (LH mobile рисует 721 px). Перебор → q −3 (до 42). `[img]` меряет файлы после `iptc-dist`, допуск 0.
 
-**LCP.** Один `priority` на страницу, второй — ошибка сборки. `priority` = `loading="eager" fetchpriority="high"` + `<link rel="preload" as="image" type="image/avif" imagesrcset imagesizes media fetchpriority="high">` на каждую пропорцию; `media` не пересекаются. У LCP нет `lazy`, CSS-фона, `content-visibility`, reveal. Соседи в 1Э — `eager`, остальное — `lazy` + `decoding="async"`.
+**LCP.** Один `priority` на страницу (второй — ошибка сборки): `loading="eager" fetchpriority="high" data-lcp` + `<link rel="preload" as="image" type="image/avif" imagesrcset imagesizes media fetchpriority="high">` на брейкпоинт, `media` не пересекаются. У LCP нет `lazy`, CSS-фона, `content-visibility`, reveal. Соседи в 1Э — `eager`, прочее — `lazy` + `decoding="async"`.
 
-**Планы** [plans]: SVG из `lib/plan` (целые координаты, стены одним `path`, цифры путями глифов, свой `<style>`). На T07/T08 — инлайн в 1Э (`role="img"`, экспликация), ≤ 6 КБ; в карточках — `<img src="/plans/{layout}.svg" loading="lazy">`; PNG 2000 px (`pages/plans/[layout].png.ts`, resvg) — для YRL и `image:image`. Генплан, этаж, `LocationScheme` — так же.
+**Планы** [plans]: SVG из `lib/plan` (целые координаты, стены одним `path`, `<text>` Onest, без площадей — D90). Инлайн — только план 1Э T07/T08 (≤ 4 КБ, ≤ 120 узлов), генплан T10, локация T12, схема этажа лота (≈ 50 узлов). Ниже 1Э — `<img src="/plans/….svg" loading="lazy" width height>` + HTML-список: миниатюры, `LocationScheme` на T01 и `/kontakty/`, превью генплана, вкладка «Генплан» (`genplan-{zhk}-k{n}.svg`). SVG в `<img>` не видит шрифтов страницы: `font-family="Onest, 'Helvetica Neue', Arial, sans-serif"`, запас ширины подписей ≥ 15 %. PNG 2000 px и **OG** (10 × 1200 × 630, JPEG q82 ≤ 120 КБ, D62) — resvg с `fontFiles` из `src/assets/fonts/*.ttf`, `loadSystemFonts: false`. Фавиконы — 04 §9.
 
-**OG** — 57 × 1200 × 630, JPEG q82 ≤ 120 КБ, текст путями глифов (04 §9) → `public/og/{zhk|plan|section}/{key}.jpg`. **Фавиконы** — набор 04 §9 в корне `public/`.
-
-**Видео V1** (главная, ≥ 64em, D39). `encode-video.sh`, параметры 05 §4, имена с хешем → `media-manifest.json.video.v1`:
-
-| Файл `public/video/` | `codecs` | Бюджет |
-|---|---|---|
-| `v1-1440.av1` · `v1-1080.av1` · `v1-720.av1` `.<sha8>.mp4` | `av01.0.12M.08` · `.08M` · `.05M` | ≤ 1,3 · ≤ 0,9 · ≤ 0,5 МБ |
-| `v1-1080.h264` · `v1-720.h264` `.<sha8>.mp4` | `avc1.640028` · `avc1.64001F` | ≤ 1,5 · ≤ 0,9 МБ |
-
-Разметка [complex]: `<hero-video data-load="idle" data-media="(min-width: 64em)" data-mode="click|auto" data-src='{…}'>` = `<picture>` LCP + `<video muted playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1">` без `src` и `poster` + кнопка паузы 44 × 44.
-
-Логика (≤ 0,8 КБ), по 05 §4:
-- **Допуск:** ≥ 64em, `no-preference`, без `saveData`, не 2g/3g, hero виден ≥ 60 %.
-- **Старт:** `auto` — `pointermove` после `decode()` и `load` или ввод + 600 мс; `click` — кнопка «▶ Видео».
-- **Файл:** AV1 при `canPlayType(av01.0.08M.08) === 'probably'`; по `innerWidth × DPR`: ≥ 2400 → 1440, ≥ 1600 → 1080, иначе 720.
-- **Цикл:** кроссфейд 600 мс; на 3-м цикле — обратно в `<picture>`.
-- **Пауза** — вне вьюпорта и при `visibilitychange`; цель `video_play`.
+**Видео V1** (D39) — `scripts/media/encode-video.mjs`, запись `V1` в манифесте: `public/video/v1.{sha8}.av1-1080.mp4` ≤ 0,9 МБ, если `canPlayType('video/mp4; codecs="av01.0.08M.08"') === 'probably'`, иначе `v1.{sha8}.h264-1080.mp4` (`avc1.640028`) ≤ 1,5 МБ. Только главная, ≥ 64em, по клику ▶, не при `reduce`, `saveData`, 2g/3g; 3 цикла → кроссфейд в `<picture>`; автомат — 40 §40.9. Хостинг: `immutable`, `Range` → 206, `media-src 'self'`. QA — `ffprobe` + шов SSIM ≥ 0,98, ΔE00 ≤ 2; `e2e/video`: < 64em и без клика — 0 запросов к `/video/`.
 
 ---
 
 ## §60.10 Шрифты
 
-| `/fonts/…` | Состав | Размер | Preload |
+| `/fonts/…` | Состав | Бюджет (`tokens.json`, D40) | Preload |
 |---|---|---|---|
-| `onest-400-600.<sha8>.woff2` | Onest VF wght 400–600; Latin, кириллица, ₽ № ≈ ≤ ≥ − × ², U+00A0/202F/2010/2011 | ≤ 23,5 | везде |
-| `ss4-48-400-cyr.<sha8>.woff2` | Source Serif 4, opsz 48 / 400, `unicode-range` 04 §4.1 | ≤ 13,1 | T01–T03 |
-| `ss4-48-400-lat.<sha8>.woff2` | U+0041–007E, 2018–2019 | ≤ 8,5 | нет |
+| `onest-400-600.<sha8>.woff2` | Onest VF wght 400–600; Latin, кириллица, ₽ № ≈ ≤ ≥ − × ², U+00A0/202F/2010/2011 | ≤ 24,0 | везде |
+| `ss4-48-400-cyr.<sha8>.woff2` | Source Serif 4, opsz 48 / 400, `unicode-range` 04 §4.1 | ≤ 13,5 | `media="(min-width: 64em)"`, только `.page--show` |
+| `ss4-48-400-lat.<sha8>.woff2` | U+0041–007E, 2018–2019 | ≤ 9,0 | нет |
 
-`build-fonts.sh` [core]: google/fonts по `FONTS_COMMIT` во временную папку → `fontTools.varLib.instancer` (Onest `wght=400:600`, SS4 `opsz=48 wght=400`) → `fontTools.subset --flavor=woff2 --no-hinting --desubroutinize`, фичи `kern,calt,tnum,lnum,case,locl,ccmp,mark,mkmk`, правка cmap U+2010/2011 → `public/fonts/` + OFL + `src/styles/fonts.css`.
-
-`fonts.css`: `@font-face` вне слоёв, `swap`; фолбэки с `size-adjust` (SS4 — 04 §4.2, Onest — Arial 102,9 %, Roboto 102 %); `font-synthesis: none`, курсива нет. Preload — проп `fonts` у `Base` (`as="font" type="font/woff2" crossorigin`). Гейты: ≤ 70 на страницу, `glyphs.mjs`, `h1-lines` с заблокированным SS4 на 360/390/412. Окончательно — спайк b и тест антиквы.
+`build-fonts.sh` [core]: google/fonts по `FONTS_COMMIT` → `fontTools.varLib.instancer` → `fontTools.subset --flavor=woff2 --no-hinting --desubroutinize`, фичи `kern,calt,tnum,lnum,case,locl,ccmp,mark,mkmk`, правка cmap U+2010/2011 → `public/fonts/` + OFL + `src/styles/fonts.css`; тем же прогоном — статические TTF `src/assets/fonts/{onest-500,onest-600,ss4-48-400}.ttf` для resvg. `fonts.css`: `@font-face` вне слоёв, `swap`, фолбэки с `size-adjust` (SS4 — 04 §4.2, Onest — Arial 102,9 %, Roboto 102 %), `font-synthesis: none`. На мобайле H1 рисуется `SS4 Fallback` и меняется по `swap`. Гейты: ≤ 70 на страницу; ≤ 2 шрифтовых preload + 1 LCP на вьюпорт; `glyphs.mjs`; `h1-lines` с заблокированным SS4 на 360/390/412. Окончательно — спайк b и тест антиквы.
 
 ---
 
 ## §60.11 CSP и заголовки
 
-**Meta-CSP** — директивы в `astro.config.mjs` (§60.5), хеши по странице — postbuild, добавки по флагам — `cspSources()` ниже: Метрика (только реальный ID), origin формы; P1 — `frame-src https://yandex.ru` для карты в prod. `data:` и `blob:` нет нигде. **Заголовок CSP** — `frame-ancestors`, `object-src`, `base-uri`, `upgrade-insecure-requests` + Trusted Types `'none'`, если нет Метрики и спайк f прошёл.
+**Meta-CSP** — директивы §60.5, хеши — postbuild, добавки — `cspSources()`: Метрика (`prod`), origin формы; P1 — `frame-src https://yandex.ru`. `data:` и `blob:` нет. **Заголовок CSP** — `frame-ancestors`, `object-src`, `base-uri`, `upgrade-insecure-requests`; Trusted Types — P1.
 
-**`hosting.config.mjs`** — единственный источник для `firebase-config.mjs` → `firebase.json`, `qa/h2.mjs` и `qa/smoke.mjs`:
+**`hosting.config.mjs`** [core] — единственный источник `firebase.json` (`firebase-config.mjs`), `qa/h2.mjs`, `qa/smoke.mjs`. Заголовки файлов — из **`FILES`** (`lib/routes.ts`, D92), руками — только HTML-правило.
 
 ```js
-import lifecycle from './src/data/lifecycle.json' with { type: 'json' };
-export const PROJECT = 'antonkulakov', SITE_ID = 'okoem-demo', TT = true;           // TT — итог спайка f
-const IMM = 'public, max-age=31536000, immutable', DAY = 'public, max-age=86400';
-const cc = (v) => ({ key: 'Cache-Control', value: v }), NI = { key: 'X-Robots-Tag', value: 'noindex' };
-const o = (u) => (u ? new URL(u).origin : '');
+import { FILES } from './src/lib/routes.ts';
+import lifecycle from './seo/lifecycle.json' with { type: 'json' };   // {v: 1, below: [], redirects: []}
+export const PROJECT = 'antonkulakov', SITE_ID = 'okoem-demo', DOMAIN = 'okoem.demo.antonkulakov.com';
+const CC = { imm: 'public, max-age=31536000, immutable', day: 'public, max-age=86400', hour: 'public, max-age=3600' };
+const kv = (key, value) => ({ key, value }), o = (u) => (u ? new URL(u).origin : '');
 export const cspSources = ({ ym = false, form = '' } = {}) => {
   const Y = ym ? ['https://mc.yandex.ru', 'https://mc.yandex.com'] : [];
   return { script: ym ? ['https://mc.yandex.ru', 'https://yastatic.net'] : [], img: Y, connect: [o(form), ...Y].filter(Boolean),
            formAction: [o(form)].filter(Boolean), frame: ym ? ['https://mc.yandex.ru'] : [] };
 };
-export function hosting({ mode = 'closed', ym = false, publicDir = 'dist' } = {}) {
-  const csp = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests"
-    + (TT && !ym ? "; require-trusted-types-for 'script'; trusted-types 'none'" : '');
-  const sec = [['Strict-Transport-Security', 'max-age=31536000; includeSubDomains'], ['Content-Security-Policy', csp],
-    ['X-Content-Type-Options', 'nosniff'], ['Referrer-Policy', 'strict-origin-when-cross-origin'],
-    ['Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'],
-    ['Cross-Origin-Opener-Policy', 'same-origin'], ['X-Frame-Options', 'DENY']].map(([key, value]) => ({ key, value }));
-  return { site: SITE_ID, public: publicDir, cleanUrls: false, trailingSlash: true,
-    headers: [
-      { source: '**', headers: sec },
-      { regex: '^(?:.*/|.*\\.html)$', headers: [cc('public, max-age=0, must-revalidate')] },
-      { source: '/_astro/**', headers: [cc(IMM)] },
-      { source: '/_astro/catalog.*.json', headers: [NI] },
-      { source: '/@(fonts|video)/**', headers: [cc(IMM)] },
-      { source: '/@(og|files)/**', headers: [cc(DAY), NI] },
-      { source: '/plans/**', headers: [cc(DAY), ...(mode === 'closed' ? [NI] : [])] },
-      { source: '/feeds/**', headers: [cc('public, max-age=3600'), { key: 'Content-Type', value: 'application/xml; charset=utf-8' }, NI] },
-      { source: '/llms.txt', headers: [{ key: 'Content-Type', value: 'text/plain; charset=utf-8' }] },
-      { source: '/*.@(ico|png|svg|webmanifest|txt|xml)', headers: [cc(DAY)] },               // только корень
-      ...(mode === 'closed' ? [{ source: '/_astro/*.@(avif|jpg|jpeg|png|svg)', headers: [NI] }] : []),
-    ],
+export function hosting({ mode = 'closed', local = false, publicDir = 'dist' } = {}) {
+  const sec = [...(local ? [] : [kv('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')]),   // h2.mjs — без HSTS
+    kv('Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests"),
+    kv('X-Content-Type-Options', 'nosniff'), kv('Referrer-Policy', 'strict-origin-when-cross-origin'),
+    kv('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'),
+    kv('Cross-Origin-Opener-Policy', 'same-origin'), kv('X-Frame-Options', 'DENY')];
+  const headers = [{ source: '**', headers: sec }, { regex: '^(?:.*/|.*\\.html)$', headers: [kv('Cache-Control', 'public, max-age=0, must-revalidate')] }];
+  for (const f of FILES) {
+    if (f.modes && !f.modes.includes(mode)) continue;
+    const h = [...(f.cache ? [kv('Cache-Control', CC[f.cache])] : []), ...(f.type ? [kv('Content-Type', f.type)] : []),
+      ...(f.ix === 'a' || (f.ix === 'o' && mode === 'closed') ? [kv('X-Robots-Tag', 'noindex')] : [])];
+    if (h.length) headers.push({ source: f.p, headers: h });
+  }
+  return { site: SITE_ID, public: publicDir, cleanUrls: false, trailingSlash: true, ignore: ['firebase.json', '**/.*'], headers,
     redirects: lifecycle.redirects.map((r) => ({ source: r.from, destination: r.to, type: 301 })) };
 }
 ```
 
-`Permissions-Policy` — ровно этот список (`browsing-topics` даёт ошибку в консоли). На HTML `X-Robots-Tag` нет — там bot-meta 50-seo. `lifecycle.json` в MVP = `{"redirects": []}`, правила пишет 50-seo (06 §3.6).
+**`FILES` — контракт заголовков** (строки и код — 50 §50.1). Поля: `p` — глоб Firebase (picomatch, extglob); `ix`: `a` — noindex всегда, `o` — только в `closed`, `f` — без заголовка; `modes?`, `cache?`, `type?`:
+
+| `p` | `ix` | `cache` | `type` · режимы |
+|---|---|---|---|
+| `/robots.txt` · `/sitemap.xml` | f | hour | sitemap — `open`, `prod` |
+| `/llms.txt` | f | hour | `text/plain; charset=utf-8` · `open`, `prod` |
+| `/feeds/*.xml` | a | hour | `application/xml; charset=utf-8` |
+| `/plans/**` · `/video/*.mp4` | o | day · imm | — |
+| `/files/**` · `/og/*.jpg` | a | day | — |
+| `/fonts/*.woff2` · `/_astro/**` | f | imm | — |
+| `/_astro/catalog.*.json` · `/_astro/*.@(jpg\|jpeg\|png\|avif\|svg)` | a · o | — | — |
+| `/@(favicon.ico\|favicon.svg\|apple-touch-icon.png\|icon-*.png\|site.webmanifest)` | f | day | — |
+
+`cache` у пути задаёт ровно одна строка. `/feeds/img/` нет (D92): PNG планов — `/plans/**`. На HTML `X-Robots-Tag` нет (bot-meta — 50). `Permissions-Policy` — ровно этот список (`browsing-topics` даёт ошибку в консоли). `seo/lifecycle.json` в MVP = `{"v": 1, "below": [], "redirects": []}`, правила — 50.
+
+**`hosting.test.ts`** [core]: в каждом режиме у каждого файла `dist-audit` — ровно один `Cache-Control`, ≤ 1 `Content-Type`, `X-Robots-Tag` строго по `ix`; каждый файл матчится на `FILES` или `ROUTES`; при `local: true` HSTS нет.
 
 ---
 
 ## §60.12 Формы-адаптер
 
-Поля, 12 конфигураций и тексты — 80-conversion, согласия — 70-legal. Транспорт — `components/forms/submit.ts` [convert]; из `lib/lead.ts` клиент берёт только `type`:
+Поля, 12 конфигураций, тексты — 80, согласия — 70 (D86). Транспорт — `components/forms/submit.ts` [convert], из `lib/lead.ts` клиент берёт только `type`:
 
 ```ts
 export async function submitLead(p: LeadPayload): Promise<{ ok: true; code: string; via: 'stub' | 'endpoint' | 'mailto' }
   | { ok: false; reason: 'network' | 'timeout' | 'server' | 'invalid' }>;
 ```
 
-| Провайдер | Поведение | Сеть |
-|---|---|---|
-| `stub` (демо) | 600 мс → `{ok, code}`; в `leads.v1` — `{form, code, ts, lotId?}` без ПДн | 0 (`e2e/forms`) |
-| `endpoint` | POST JSON, `credentials: 'omit'`, `keepalive`, `AbortSignal.timeout(10000)`; при сбое сети — один повтор через 1,5 с | origin из CSP |
-| `mailto` | `location.href = 'mailto:' + company.email + '?subject=…&body=…'` → экран «Откройте почту» | 0 |
-
-- **Без JS** `action` и `method="post"` есть только у `endpoint`. Иначе форма `.js-only` (`html:not(.js) .js-only{display:none}`) и рядом статичный блок `tel:` + MAX. GET с ПДн запрещён; Firebase на POST отвечает 405.
-- **Функция** (P1, Yandex Cloud): `OPTIONS` → 204 (точный origin, `POST`, `Content-Type`, `Max-Age: 7200`); тело ≤ 32 КБ, zod `lib/lead.ts`; ответ `{ok, code}`.
-- **Код** — `lib/code.ts`, тот же в диплинке MAX. **Антиспам:** honeypot, `fillMs < 3000` → `suspect`; SmartCaptcha — P1. **Атрибуция** (`lib/attr.ts`) — только в теле заявки.
+`stub` (демо): 400 мс → `{ok, code}` (код — `lib/code.ts`, на экране не показываем), событие `lead:stub` `{code, payload}` для e2e, 0 запросов. `endpoint`: POST JSON, `credentials: 'omit'`, `keepalive`, `AbortSignal.timeout(10000)`, при сбое сети один повтор через 1,5 с; функция (Yandex Cloud) и SmartCaptcha — P1. `mailto`: `mailto:{company.email.sales}?subject=…&body=…` → «Откройте почту». Без JS `action`/`method="post"` — только у `endpoint`, иначе форма помечена `data-nojs-off` (80), рядом `tel:` и «Написать в MAX» (в демо — `/o-proekte/#messendzhery`, D84). GET с ПДн запрещён, Firebase на POST отвечает 405. Антиспам: honeypot, `fillMs < 3000` → `suspect`. Атрибуция `lib/attr.ts` (D87) — только в теле заявки.
 
 ---
 
 ## §60.13 Метрика по согласию
 
-| `PUBLIC_YM_ID` | Что в сборке | Сеть |
-|---|---|---|
-| пусто (демо) | нет баннера, `cookie-banner`, `metrika.ts`, доменов в CSP | 0 |
-| `test` (`audit-ym`) | баннер сразу, строкой ≤ 64 в слоте бара (D42); «Принять» → `window.ym` с очередью `ym.a`, **без `tag.js`** | 0 сторонних |
-| цифры (`demo` по решению Антона, `prod`) | полная Метрика | `mc.yandex.*` после «Принять» |
+| `PUBLIC_YM_ID` | Профиль | В сборке | Сеть |
+|---|---|---|---|
+| пусто | dev, audit, audit-closed, zone, **demo** | нет баннера, `cookie-banner`, `metrika.ts`, доменов в CSP | 0 |
+| `test` | audit-ym | баннер строкой ≤ 64 в слоте бара, стили в критическом CSS, текст ≤ 2 строк 14/20 (D42); «Принять» → `window.ym` с очередью `ym.a`, без `tag.js` | 0 |
+| цифры | prod | Метрика после «Принять» | `mc.yandex.*` |
 
-- **Согласие** (`cookie-banner.ts` [core]): `consent.v1 = {v, analytics, ts}`; `v` — версия из `data-consent-ver`; новая версия или 12 мес. → показать снова; «Настройки cookie» в футере. Решение → событие `consent`; при `analytics` → `import('~/lib/metrika')`.
-- **Метрика** (`lib/metrika.ts` [convert]): первым — `ym(ID,'init',{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:false,ecommerce:'dataLayer'})`. `tag.js` — по первому вводу или через 3 с после `load` + idle; в prerender — после `prerenderingchange`. Событие `goal` → `reachGoal`; e-commerce — 09 §8.3.
-- **Цели** — `src/data/goals.ts` (80-conversion): `GoalName` и `goal(name, params)` = событие `goal`. Без согласия его никто не слушает. `[goal-name]` проверяет `data-goal`.
-- **Отзыв** → удалить `_ym*` и перезагрузить; «Отклонить» → 0 запросов к `mc.yandex.*`. GA4, GTM, Вебвизор не ставим.
+`consent.v1 = {v, analytics, ts}`, `v` — версия cookie-документа (frontmatter `src/content/legal/cookies.md`); новая версия или 12 мес. → показать снова; решение → событие `consent`, при `analytics` → `import('~/lib/metrika')`. `lib/metrika.ts` [convert]: `init` с `webvisor:false`, без e-commerce (P1), `tag.js` — по первому вводу или через 3 с после `load` + idle; `goal` → `reachGoal`; отзыв → удалить `_ym*` и перезагрузить. Спека — `e2e/legal/consent.spec.ts` [qa-gates] по 70 §70.11.
 
 ---
 
 ## §60.14 Бюджеты по шаблонам
 
-Шаблон страницы — `ROUTES[*].t` (50-seo проставляет T-номер каждому маршруту). Нарушение — ошибка CI. **JS «старт»** — всё без ввода до network idle (3 с после `load`), инлайн — по br текста. **«Намерение»** — прирост за один сценарий `e2e/scenarios.ts`. JSON — отдельно, `query`-острова — намерение (§60.22, п. 4).
+Шаблон — `match(path).t`. **Ошибка CI** (D76): LH 4 × 100, CLS, INP/LoAF, JS «старт» и «намерение», критический путь, вес LCP, шрифты, CSS, каркас. **HTML и DOM — предупреждение на бюджете, ошибка при превышении ≥ 15 %**, топ-10 — в `verify.md`. «Старт» — JS без ввода до network idle (3 с после `load`); «намерение» — максимум одного сценария, сумма ≤ 30; JSON — отдельно; заход с `?` — намерение (D46).
 
-| Шаблон | HTML | DOM | JS старт (состав) / намерение (сценарии) | LCP-ресурс mob / desk |
+| Шаблон | HTML · DOM | JS старт | Намерение: сценарии | LCP mob / desk |
 |---|---|---|---|---|
-| T01, T03 | ≤ 32 | ≤ 1 400 | ≤ 9 (каркас + motion + `hero-video`) / ≤ 15 (`quiz`, `calc`, `gallery`, `form`) | ≤ 45 / ≤ 150 |
-| T04, T15 · T05, T16 | ≤ 32 · ≤ 36 | ≤ 1 400 | ≤ 11 (+ `lot-filter`) / ≤ 8 + JSON ≤ 16 (`filter-open` → `chip-2k` → `show-n` → `more-24`) | H1 или карточка |
-| T09 | ≤ 40 | ≤ 1 500 | ≤ 9 / ≤ 4 + JSON при фильтре (`chess-cell`) | H1 |
-| T07, T08, T08t | ≤ 25 | ≤ 1 200 | ≤ 9 / ≤ 6 (`plan-zoom`, `calc`, `form`) | план или H1 |
-| T18 · прочие | ≤ 25 | ≤ 1 000 | ≤ 6 / ≤ 6 (`calc-slider`, `form`) | H1 · ≤ 45 / ≤ 150 |
-| Любая | | | **≤ 15** / сумма сценариев **≤ 30** | |
+| T01, T03 | 30 · 1 400 | ≤ 9 = каркас + `motion` + `hero-video` (T01) | ≤ 15: `quiz`, `gallery`, `form` | AVIF 768w ≤ 42 / 1920w ≤ 150 |
+| T04, T15 / T05, T16 | 32 / 36 · 1 400 | ≤ 11 (+ оболочка `lot-filter`) | ≤ 8 + JSON ≤ 16: `filter-open` → `chip-2k` → `show-n` → `more-24` | H1 или карточка |
+| T09 | 40 · 1 500 | ≤ 9 | ≤ 7 + JSON: `chess-cell`, `chess-filter` | H1 |
+| T07 / T08, T08t | 25 · 1 200 / 28 · 1 400 | ≤ 9 | ≤ 6: `plan-open`, `plan-zoom`, `calc`, `form` | план или H1 |
+| T18 · прочие | 25 · 1 000 | ≤ 6 | ≤ 6: `calc-slider`, `form` | H1 · ≤ 42 / ≤ 150 |
+| Любая | | ≤ 15 | сумма ≤ 30 | |
 
-**На каждой странице:**
-- CSS: инлайн ≤ 9; `site.css` ≤ 14; `print.css` ≤ 2.
-- Шрифты ≤ 70 (T01–T03 — Onest + SS4-cyr 36,6). Не больше 2 шрифтовых preload + 1 LCP на вьюпорт.
-- DOM: глубина ≤ 32. `<meta charset>` — в первых 1 024 Б. Boot — инлайн, ≤ 0,7.
-- 0 сторонних запросов. CLS ≤ 0,01 при загрузке и при скролле до футера.
-- Критические байты: mobile ≤ 130, desktop ≤ 300.
-- Первый визит до футера: mobile ≤ 0,9 МБ, desktop ≤ 1,5 МБ (без видео).
-- JSON ≤ 16; план ≤ 6; V1 — §60.9.
+**На каждой странице:** инлайн-CSS ≤ 9; `site.css` ≤ 12, `catalog.css` ≤ 8, `buy.css` ≤ 5, сумма ≤ 25; `[css-set]` — набор `<link>` по §60.7 (+ `buy.css` при `#raschet`/`section[data-ad="mortgage"]`); шрифты ≤ 70; глубина DOM ≤ 32; `[chrome-dom]` ≤ 450 (`.demo-bar`, шапка с мега-меню и подменю, футер, `[data-nosnippet]`, `#lead`, `#napisat`; `<template>` не считается); `[svg-inline]` — инлайн-`<svg>` только иконка с одним `<use>`, спрайт 5 символов и корни `plan-*` по шаблону (T07 — 1, T08/T08t — 2, T10 — 1, T12 — 1); 0 сторонних запросов; CLS ≤ 0,01 при загрузке и скролле до футера; **критические байты** mobile ≤ 130 (T01/T03 ≈ 108 = HTML 30 + `site.css` 12 + Onest 24 + LCP 42), desktop ≤ 300; первый визит до футера mobile ≤ 0,9 МБ, desktop ≤ 1,5 МБ без видео; JSON ≤ 16.
 
-Ориентир mobile T01: HTML 32 + `site.css` 14 + Onest 23,5 + SS4 13,1 + LCP 45 = 127,6.
+**На чём держатся T01/T03 и T08** (D77, D90): внешний спрайт + 5 инлайн-символов; `#menu`, формы кроме `callback`, шаги квиза — из `<template>`; инлайн-SVG ниже 1Э нет; T08 — `leadForms={['viewing','lot']}`, похожие — 4 `LotCard compact`, «на других этажах» — `<table>` ≤ 8 строк, «Генплан» — файл, `callback` — в `#napisat`.
 
 | Скрипт | Меряет |
 |---|---|
-| `budget.mjs` (статично) | HTML, инлайн-CSS, размеры файлов, `[preload]`, `[charset-1024]`, `[boot-inline]`, `[client-deps]`, `[img]` (по `data-p`), `[no-style]` |
-| `qa/transfer.mjs` (Playwright на `h2.mjs`, 412 × 823 DPR 1,75 и 1440 × 900, холодный кеш) | DOM через 3 с после `load`, JS старт и по сценариям, трафик до футера (скролл 400 px / 100 мс, Σ `transferSize`), шрифты, сторонние хосты, CLS |
+| `budget.mjs` (статично) | HTML, инлайн-CSS, CSS и `[css-set]`, шрифты, `[preload]`, `[charset-1024]`, `[boot-inline]`, `[frame]`, `[client-deps]`, `[img]`, `[svg-inline]`, `[chrome-dom]`, `[fuse]`, `[templates]` |
+| `qa/transfer.mjs` (h2, 412 × 823 DPR 1,75 и 1440 × 900, холодный кеш) | DOM через 3 с после `load`, JS старт и по сценариям, трафик до футера (скролл 400 px / 100 мс), шрифты, сторонние хосты, CLS |
 | `qa/lh.mjs` | §60.16 |
 
 ---
@@ -477,230 +427,226 @@ export async function submitLead(p: LeadPayload): Promise<{ ok: true; code: stri
 
 ### §60.15.1 npm-скрипты
 
-`dev` (`astro dev --port ${DEV_PORT:-4321}`), `prebuild` (§60.6, 1–5), `build`, `catalog`, `tokens`, `fonts`, `media:{import,video,icons,og}`, `check`, `lint` (prettier, stylelint, `lint-styles`, `lint-content --src`), `test:unit` (vitest), `test:html`, `test:seo` (`seo-assert`, `uniqueness`, `link-graph`), `test:legal` (`lint-ads`, `lint-content --dist`), `test:feeds` (`--profile=realty`, `--profile=direct`), `test:budget` (`budget`, `glyphs`), `test:e2e`, `test:lh`, `test:inp`, `test:transfer`, `test:layout` (`qa/{overflow,first-screen,h1-lines,hyphen,crumbs,photocontrast}`), `qa:shots`, `verify`, `verify:quick`, `deploy:{preview,demo}` — каждый вызывает одноимённые скрипты §60.2. Нетривиальные:
+Каждый скрипт вызывает одноимённый файл §60.2: `dev`, `prebuild`, `build`, `check`, `lint` (prettier, stylelint, `lint-styles`, `lint-content --src`), `test:{unit,html,seo,legal,feeds,budget,e2e,lh,inp,transfer,layout,links}`, `qa:{shots,cert}`, `verify`, `verify:quick`, `deploy:{preview,demo}`. Нетривиальные:
 
 ```json
 { "serve": "node scripts/qa/h2.mjs ${OUT_DIR:-dist} ${PORT:-4400} --mode ${INDEXING_MODE:-closed}",
-  "test:links": "NODE_TLS_REJECT_UNAUTHORIZED=0 linkinator https://localhost:${PORT:-4400}/ --recurse --skip \"^(?!https://localhost)\"",
-  "qa:cert": "bash scripts/qa/cert.sh" }
+  "test:links": "NODE_TLS_REJECT_UNAUTHORIZED=0 linkinator https://localhost:${PORT:-4400}/ --recurse --skip \"^(?!https://localhost)\"" }
 ```
 
-`qa:cert` создаёт `scripts/qa/{key,cert}.pem` (SAN `localhost`, `127.0.0.1`). Браузерные скрипты берут `BASE_URL` и URL из `/_qa/templates.json`; `_qa/` исключён из html-validate и проверки ссылок.
+`qa:cert` — `scripts/qa/{key,cert}.pem` (SAN `localhost`, `127.0.0.1`). Эталоны — `templates.json`, все URL — обходом HTML в `OUT_DIR`.
 
 ### §60.15.2 `scripts/verify.mjs`
 
-Флаги: `--quick`, `--keep-going` (иначе стоп на первой ошибке), `--zone <z>`, `--skip lh,inp`, `--runs N` (3). Сервер — `h2.mjs` на 4400, LH и INP — под lock.
+Флаги: `--quick`, `--keep-going`, `--zone <z>`, `--skip <ids>`, `--only <ids>`, `--runs N` (3), `--dist <dir>` (без сборки), `--mode closed|open`. Id: `html-validate`, `budget`, `seo-assert`, `url-lock`, `lint-ads`, `lint-content`, `feeds-assert`, `link-graph`, `uniqueness`, `iptc`, `contract`, `overflow-360`, `layout`, `links`, `e2e`, `transfer`, `inp`, `lh`, `lh:<T>` (mobile × 1), `shots`. Сервер — `h2.mjs` на 4400, LH и INP — под lock.
 
-1. **env** — версии §60.1, `.pem`, lock свободен.
-2. **static** — `check`, `lint`, `test:unit`, `zone-guard --self-test`.
+1. **env** — версии §60.1, git-lfs, `.pem`, lock свободен.
+2. **static** — `check`, `lint`, `test:unit` (`hosting.test`, `seo.test` — 670 лотов), `zone-guard --self-test`, `[contract]` по `src`.
 3. **build** — `audit` → `dist-audit`; время; `git diff --exit-code` генерируемого.
-4. **dist** — `test:{html,budget,seo,legal,feeds}`, `iptc-dist --check`.
-5. **serve.**
-6. **browser** — `test:{links,layout,e2e,transfer,inp,lh}` (LH: mobile + desktop, медиана 3) и `qa:shots` (артефакт).
-7. **closed** — `dist-closed` → LH SEO T01, T03, T08 + `seo-assert --only mode`.
-8. **ym** — `dist-ym` → LH T01, T08 + `e2e/consent`.
-9. **report** — `dist-report/verify.{json,md}`: коммит, env, шаги `{id, status, ms, errors[]}`, LH, бюджеты.
+4. **dist** — `test:{html,budget,seo,legal,feeds}`, `iptc-check`, `ad-area --check`, `[contract]` по `dist`; `[url-lock]` — только на прибитой эпохе (= `epoch.lock`, D79).
+5. **serve.** 6. **browser** — `test:{links,layout,e2e,transfer,inp,lh}` (прогоны D98) и `qa:shots` (360, 390, 1024, 1440).
+7. **closed** — `dist-closed` → LH SEO T01, T03, T08 + `seo-assert --only mode`. 8. **ym** — `dist-ym` → LH T01, T08 + `e2e/legal/consent`.
+9. **report** — `dist-report/verify.{json,md}`: коммит, env, шаги `{id, status, ms, errors[], warnings[]}`, LH, бюджеты, топ-10 HTML и DOM, отклонения 1Э > 24 px (D98).
 
-`--quick` = шаги 1–3, `test:budget` и LH T01, T04, T08 mobile ×1.
+`--quick` = шаги 1–3, `test:budget`, LH T01, T04, T08 mobile × 1.
 
-### §60.15.3 `src/data/templates.json`
+### §60.15.3 `src/data/templates.json` (D98, §7.3 А6)
 
 ```json
-{ "T08":  { "zone": "catalog", "route": "lot", "pick": { "zhk": "tz", "kind": "flat", "status": "free", "order": "id" }, "budget": "T08",
-            "intent": ["plan-zoom", "calc", "form"], "variants": ["closed", "ym"] },
-  "T15q": { "zone": "catalog", "route": "catalog", "query": { "zhk": "tz", "rooms": "2" }, "budget": "T15", "inp": ["filter-open", "chip-2k"] },
-  "T29-404": { "zone": "core", "path": "/net-takoy-stranicy/", "status": 404, "categories": ["performance", "accessibility", "best-practices"] } }
+[{ "t": "T01", "url": "/", "variant": "main", "lcp": "img[data-lcp]" },
+ { "t": "T08", "url": "/zhk/tihiy-zaton/kvartira/k4-118/", "variant": "free", "lcp": "h1", "states": ["tab-floor"] },
+ { "t": "T15q", "url": "/kvartiry/?zhk=tz&rooms=2", "variant": "query", "lcp": "h1", "states": ["filters-open"] },
+ { "t": "T29", "url": "/sravnenie/", "variant": "sravnenie", "lcp": "h1", "fixture": "cmp-2" }]
 ```
 
-- **Поля:** `zone`, `route` (из `ROUTES`), `args` (шахматка — `{"zhk": "tz", "korpus": 4}`), `pick` (первый подходящий по данным), `query`, `path`, `status`, `budget`, `forms`, `categories`, `variants`, `intent`, `inp`, `axe`.
-- **Состав:** 38 URL ядра §6.1.
-- **Выдача:** `scripts/qa/templates-route.ts` в профиле `audit` отдаёт `/_qa/templates.json` = `{templates, pages: [{url, t}]}`.
-- **Сценарии** — `e2e/scenarios.ts`, по одному определению: `filter-open`, `chip-2k`, `show-n`, `more-24`, `chess-cell`, `calc-slider`, `calc`, `plan-zoom`, `form`, `menu`, `write`, `quiz`, `gallery`.
+Покрытие — минимум ядра §6.1, эталоны зоны — `zones.json`. URL лотов qa выбирает в фазе 0 по сгенерированному каталогу; дат в слагах нет (D7), URL от эпохи не меняются. `[templates]`: `url` есть в `dist`, `match(url).t` = `t`. `fixture` — из `e2e/fixtures.ts`. Сценарии `e2e/scenarios.ts`: `filter-open`, `chip-2k`, `show-n`, `more-24`, `chess-cell`, `chess-filter`, `calc-slider`, `calc`, `plan-open`, `plan-zoom`, `form`, `menu`, `write`, `quiz`, `gallery`.
 
 ### §60.15.4 Гейты ядра §6 → скрипты (шаг verify)
 
-- **§6.1:** `qa/lh` (6–8; 4 × 100, критические байты, `[no-console]`), `qa/inp` (6), `budget` (4), `qa/transfer` (6), `e2e/video` (6).
-- **§6.2:** `e2e/{a11y,keyboard,layers}` (6), `qa/contrast` по `tokens.json` (2), `qa/photocontrast` (6).
-- **§6.3:** html-validate (4), linkinator (6), link-graph (4); check, stylelint, `lint-styles`, vitest (2).
-- **§6.4:** `seo-assert` (4, 7) — H1, title, description, canonical, JSON-LD, `[route-contract]`, `[url-lock]`, `[redirect-chain]`, `[clean-param-sync]`, `[mode]`, `[price-sync]`, `[count-sync]`, `[facet-min]`, `[goal-name]`, `[link-text]`; `uniqueness`, `feeds-assert` (4).
-- **§6.5:** `lint-ads` с PDF через `pdftotext`, `[legal-zhk]`, `[concept]`, `[presale]` (4); `e2e/{disclosure,forms}` (6); `lint-content` (2, 4); `iptc-dist --check` (4).
-- **§6.6–6.7:** vitest (2); `test:layout`, `e2e/*` (6).
+- **§6.1:** `qa/lh` (6–8; 4 × 100, критические байты, `[lcp-element]`, `[no-console]`), `qa/inp` (6), `budget` (4), `qa/transfer` (6), `e2e/video` (6).
+- **§6.2:** `e2e/{a11y,keyboard,layers}` (6), `qa/contrast` (2), `qa/photocontrast` (6).
+- **§6.3:** html-validate (4), linkinator (6), link-graph (4), `[contract]` (2, 4), check, stylelint, `lint-styles`, vitest (2).
+- **§6.4:** `seo-assert` (4, 7; правила — 50), `uniqueness`, `feeds-assert` (4).
+- **§6.5:** `lint-ads` (с `pdftotext`; 4), `lint-content` (2, 4), `e2e/legal/{disclosure,forms,dates,consent}` (6, 8), `ad-area --check`, `iptc-check` (4); правила — 70.
+- **§6.6:** vitest (2). **§6.7:** `test:layout` (`first-screen` с `[bar-fit]`, `[header-fit]`; `[breaks]`), `e2e/*`, `qa:shots` (6). **§6.8:** `import-media --check` (sha256, плейсхолдеров 0 перед ревью) (4).
 
-`[link-text]` — текст ссылки без `aria-label` не может быть «подробнее», «здесь», «тут», «далее», «ссылка», «читать далее» (страховка аудита LH `link-text`).
-
-`lint-styles`:
-- `[no-style]` — `<style>` и `style=` в `.astro`;
-- `[css-import]` — CSS импортируют только `pages/` и `layouts/`, только `critical/` и каркас; `?url` — только `site.css`;
-- `[css-owner]`;
-- `[no-sink]` — `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, `on…=` в `src/`.
+`lint-styles`: `[no-style]` (`<style>`, `style=` в `.astro`, без исключений); `[css-import]` (CSS импортируют только `pages/` и `layouts/`, только `critical/` и каркас; `?url` — только `site.css`, `catalog.css`, `buy.css`); `[css-owner]`; `[no-sink]` (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, `on…=` в `src/`).
 
 ### §60.15.5 Vitest, Playwright, руками
 
-**Vitest** — список ядра §6.3 плюс `postbuild`, `hosting.config` (core), `lead`, `mask`, `code`, `hours`, `attr`, `match` (convert), `offers` (data). Тест — у владельца кода.
+**Vitest** — список ядра §6.3 + `postbuild` (с предохранителем), `hosting`, `boot` (ранний клик, `#menu`) [core]; `lead`, `mask`, `code`, `hours`, `attr`, `match` [convert]; `offers` [data].
 
-**Playwright** (`baseURL: BASE_URL`, `locale: 'ru-RU'`, `timezoneId: 'Europe/Moscow'`, `ignoreHTTPSErrors`). Проекты: `chromium-360` и `chromium-412` (mobile, touch), `chromium-1440`, `webkit-iphone` (`devices['iPhone 15 Pro']`), `webkit-1440`, `firefox-1440` (только `motion`).
-- **`forceFallbacks`** (WebKit) удаляет `HTMLButtonElement.prototype.command`, `commandForElement` и `HTMLDialogElement.prototype.closedBy`.
-- **`noConsole`** (все) роняет тест на `console.error`, `pageerror`, `requestfailed`, ответ ≥ 400 и `securitypolicyviolation`.
-- **Спеки** — на пункты ядра §6.2 и §6.7: `catalog`, `chess`, `lot` (`emulateMedia print`, pinch через CDP touch), `fav`, `calc`, `disclosure`, `quiz`, `forms`, `consent`, `dialogs`, `layers`, `keyboard`, `video` (подмена `navigator.connection`), `nojs` (`javaScriptEnabled: false`), `motion`, `a11y` (axe `wcag2a/aa`, `wcag21a/aa`, `wcag22aa`, `best-practice`).
+**Playwright** (`locale: 'ru-RU'`, `timezoneId: 'Europe/Moscow'`, `ignoreHTTPSErrors`). Проекты: `chromium-360`, `chromium-412` (touch), `chromium-1440`, `webkit-iphone` (`iPhone 15 Pro`), `webkit-1440`; Firefox — руками (проект — P1). `forceFallbacks` (WebKit) удаляет `command`, `commandForElement`, `closedBy`. `noConsole` роняет тест на `console.error`, `pageerror`, `requestfailed`, ответ ≥ 400, `securitypolicyviolation` (кроме теста ошибки JSON). Спеки [qa]: `catalog`, `chess`, `lot` (печать, pinch через CDP), `fav`, `calc`, `quiz`, `dialogs` (ранний клик), `layers`, `keyboard`, `video`, `nojs`, `motion`, `a11y` (axe `wcag2a/aa`, `wcag21a/aa`, `wcag22aa`, `best-practice`); [qa-gates] — `e2e/legal/*`, `e2e/seo/*`.
 
-**Руками перед ревью** (iOS Simulator 18.2 и 26.2):
-1. `xcrun simctl boot "iPhone 15 Pro"`;
-2. `xcrun simctl keychain booted add-root-cert scripts/qa/cert.pem`;
-3. открыть `https://localhost:4400/`;
-4. пройти чек-лист 03 §13, итог — в `docs/reviews/round-N-ios.md`.
+**Руками перед ревью** (iOS Simulator 18.2 и 26.2): `xcrun simctl boot "iPhone 15 Pro"` → `xcrun simctl keychain booted add-root-cert scripts/qa/cert.pem` → `https://localhost:4400/` → чек-лист 03 §13 → `docs/reviews/round-N-ios.md`.
 
 ---
 
 ## §60.16 Lighthouse-методика
 
-1. **Только h2 + br** (на HTTP/1.1 «Сажень» теряла 0,7 с LCP, 07 §9). `qa/h2.mjs <dir> <port> --mode` — `node:http2` + TLS, предсжатие br q11 при старте, `hosting({mode})`, 301 на слэш, 404, `Range` → 206, `HEAD`.
-2. **LH 13.6.0**, `chrome-launcher`, Chrome stable, `--headless=new --no-sandbox --ignore-certificate-errors`. Mobile — конфиг по умолчанию (simulate, 150 мс, 1,6 Мбит/с, CPU ×4); desktop — `desktop-config.js`. Троттлинг не меняем; версию Chrome пишем в отчёт.
-3. **Один Chrome за раз** — lock `${TMPDIR}/okoem-lh.lock` (PID). Финал — когда зоны не собирают; перед серией — прогрев.
-4. **Прогоны:** зона — 1 (при провале повтор); финал — 3, медиана по Performance, при равенстве — по LCP.
-5. **Порог:** каждая категория ≥ 0,995 в медиане (у 404 без SEO); CLS ≤ 0,01. Цели, не гейт: mobile LCP ≤ 1,45 с, FCP ≤ 1,07 с, TBT ≤ 30 мс; desktop LCP ≤ 0,55 с.
-6. **Критические байты:** Σ `transferSize` из `network-requests`, где `networkEndTime` ≤ `metrics.observedLargestContentfulPaint`, без картинок `Low`/`VeryLow`.
+1. **Только h2 + br** (07 §9). `qa/h2.mjs <dir> <port> --mode`: `node:http2` + TLS, заголовки `hosting({mode, local: true})` (без HSTS — Chrome закрепил бы его на все порты `localhost`), br q11 из `.cache/br/{sha256}.br` (4 потока, повторный старт ≤ 10 с), 301 на слэш, 404 с `404.html`, `Range` → 206, `HEAD`, dot-файлы — 404.
+2. **LH 13.6.0**, `chrome-launcher`, Chrome stable, `--headless=new --no-sandbox --ignore-certificate-errors`. Mobile — по умолчанию (simulate, 150 мс, 1,6 Мбит/с, CPU × 4), desktop — `desktop-config.js`; троттлинг не меняем.
+3. **Один Chrome за раз** — lock `${TMPDIR}/okoem-lh.lock`; перед серией — прогрев.
+4. **Прогоны** (D98): зона — mobile × 1, desktop × 1 для T01, T03, T07, T08, T13, T22; финал — оба × 3, медиана по Performance, при равенстве — по LCP.
+5. **Порог:** каждая категория ≥ 0,995 в медиане (404 — без SEO); CLS ≤ 0,01. Цели: mobile LCP ≤ 1,45 с, FCP ≤ 1,07 с, TBT ≤ 30 мс; desktop LCP ≤ 0,55 с.
+6. **Критические байты:** Σ `transferSize`, где `networkEndTime` ≤ `observedLargestContentfulPaint`, без картинок `Low`/`VeryLow`.
 7. **`[no-console]`:** пусты `errors-in-console` и `inspector-issues`.
-8. **Хост:** в `audit` — `PUBLIC_SITE_URL=https://localhost`, canonical на домене страницы (иначе падает аудит `canonical`).
+8. **Хост:** в `audit` canonical — на домене страницы (`https://localhost`).
 9. **Варианты:** `closed` — T01, T03, T08, только SEO; `ym` — T01, T08.
-10. **Вывод:** `dist-report/lh/{open,closed,ym}/{mobile,desktop}/{T}.json` + `summary.jsonl` (баллы, FCP, LCP, TBT, CLS, SI, `critical`, `lcpElement`, `fails`, `runs`).
-11. **Живой LH** после деплоя — ≤ 2 прогонов на шаблон, mobile.
+10. **`[lcp-element]`:** узел `largest-contentful-paint-element` = селектор `templates.json.lcp` (ловит позднюю строку cookie и поздний узел T15q).
+11. **Вывод:** `dist-report/lh/{open,closed,ym}/{mobile,desktop}/{T}.json` + `summary.jsonl` (баллы, метрики, `critical`, `lcpElement`, `lcpOk`, `fails`, `runs`).
+12. **Живой LH** после деплоя — ≤ 2 прогонов на шаблон, mobile.
 
-**INP** (`qa/inp.mjs`): Chromium 412 × 823 touch; CDP `Emulation.setCPUThrottlingRate {rate: 4}`; IIFE `web-vitals` attribution через `addInitScript` (`bypassCSP` только здесь); `onINP({reportAllChanges: true})` + `long-animation-frame`. Сценарии: `filter-open`, `chip-2k`, `show-n`, `more-24` (T15), `chess-cell` (T09), `calc-slider` (T18 `semeynaya-ipoteka`). Медиана 3: INP ≤ 100 мс, `blockingDuration` ≤ 50 мс.
+**INP** (`qa/inp.mjs`): Chromium 412 × 823 touch, CPU × 4 (CDP), `web-vitals` attribution через `addInitScript` (`bypassCSP` только здесь), `onINP({reportAllChanges: true})` + `long-animation-frame`. Сценарии: `filter-open`, `chip-2k`, `show-n`, `more-24` (T15), `chess-cell` (T09), `calc-slider` (T18), `plan-open` (T08). Медиана 3: INP ≤ 100 мс, LoAF ≤ 50 мс — в сценариях и на прокрутке до футера T01, T03, T15.
 
 ---
 
 ## §60.17 Firebase Hosting и деплой
 
-- **Где:** проект `antonkulakov` (тариф Spark), сайт `okoem-demo`, домен `okoem.demo.antonkulakov.com` (запасной — `okoem-demo.web.app`). h2, h3 и br q11 Firebase отдаёт сам.
-- **Когда:** любое действие с Firebase — создание сайта, preview, деплой, домен — **только после явного «ок» Антона в чате**. Без `OKOEM_DEPLOY_APPROVED=yes` `deploy-demo.sh` завершается с ошибкой.
+- **Где:** проект `antonkulakov` (Spark), сайт `okoem-demo`, домен `okoem.demo.antonkulakov.com`. Зеркала (`*.web.app`, `*.firebaseapp.com`, preview) — canonical и `@id` на основной домен (D101).
+- **Когда:** любое действие с Firebase — **только после явного «ок» Антона в чате**; без `OKOEM_DEPLOY_APPROVED=yes` скрипт падает.
 
-**Первый запуск (после «ок»):** `firebase hosting:sites:create okoem-demo --project antonkulakov` → домен через REST API Hosting v1beta1 `sites.customDomains.create` (в CLI команды нет) → Антон ставит в Squarespace `CNAME okoem.demo → okoem-demo.web.app`, SSL выпускается сам.
+**Первый запуск (после «ок»):** `firebase hosting:sites:create okoem-demo --project antonkulakov` → домен через REST API Hosting v1beta1 `sites.customDomains.create` → Антон ставит в Squarespace `CNAME okoem.demo → okoem-demo.web.app`.
 
 ```bash
 #!/usr/bin/env bash
-# scripts/deploy-demo.sh [--preview] — только после «ок» Антона (BRIEF, ядро §6.9)
+# scripts/deploy-demo.sh [--preview] [--open] — только после «ок» Антона (ядро §6.9, D72)
 set -euo pipefail
 [[ "${OKOEM_DEPLOY_APPROVED:-}" == "yes" ]] || { echo "Нет «ок» Антона"; exit 1; }
+[[ -z "${PUBLIC_YM_ID:-}" ]] || { echo "В demo PUBLIC_YM_ID пуст (D42, D84)"; exit 1; }
 cd "$(dirname "$0")/.."; export PATH=/opt/homebrew/opt/node@24/bin:$PATH
-export PUBLIC_SITE_ENV=demo PUBLIC_SITE_URL=https://okoem.demo.antonkulakov.com INDEXING_MODE=closed OUT_DIR=dist \
-  LEGEND_EPOCH="$(TZ=Europe/Moscow date +%F)" PUBLIC_FORM_PROVIDER=stub PUBLIC_HERO_VIDEO="${PUBLIC_HERO_VIDEO:-click}" \
-  PUBLIC_DEMO_AUTHOR_URL=https://antonkulakov.com/
-npm ci && npm run build && node scripts/firebase-config.mjs --mode closed --public dist --out firebase.json
+PREVIEW=0; MODE=closed; for a in "$@"; do [[ $a == --preview ]] && PREVIEW=1; [[ $a == --open ]] && MODE=open; done
+(( PREVIEW )) && MODE=closed                                                         # preview — всегда closed
+EPOCH="$(TZ=Europe/Moscow date +%F)"; GATES=html-validate,budget,seo-assert,lint-ads,lint-content,feeds-assert,link-graph,overflow-360
+[[ $MODE == open ]] && { EPOCH="$(cat seo/epoch.lock)"; GATES="$GATES,url-lock"; }
+export PUBLIC_SITE_ENV=demo PUBLIC_SITE_URL=https://okoem.demo.antonkulakov.com INDEXING_MODE=$MODE OUT_DIR=dist \
+  LEGEND_EPOCH="$EPOCH" PUBLIC_FORM_PROVIDER=stub PUBLIC_HERO_VIDEO=click PUBLIC_YM_ID= PUBLIC_DEMO_AUTHOR_URL=https://antonkulakov.com/
+npm ci && npm run build
+node scripts/verify.mjs --dist dist --mode "$MODE" --only "$GATES,lh:T01,lh:T08"         # красный — загрузки нет
+node scripts/firebase-config.mjs --mode "$MODE" --public dist --out firebase.json
 FB="npx -y firebase-tools@15.34.2"
-if [[ "${1:-}" == "--preview" ]]; then
+if (( PREVIEW )); then
   URL=$($FB hosting:channel:deploy rc --expires 7d --project antonkulakov --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(Object.values(JSON.parse(s).result)[0].url))')
 else $FB deploy --only hosting --project antonkulakov; URL=https://okoem.demo.antonkulakov.com; fi
-node scripts/qa/smoke.mjs "$URL" --mode closed
+node scripts/qa/smoke.mjs "$URL" --mode "$MODE"
 ```
 
-**`qa/smoke.mjs <url> --mode`** (`redirect: 'manual'`, эталон — `hosting({mode})`): `/` 200 + заголовки; `/zhk` → 301 `/zhk/`; чужой URL → 404 с `404.html`; `_astro/*.{js,avif}` — `immutable`; mp4 с `Range` → 206; фиды, PDF, OG, `catalog.<hash>.json` — `noindex`; `robots.txt` по режиму, `sitemap-index.xml` в `closed` → 404; фавиконы — 200.
+Lock при деплое не пишется: `seo-lock --write` — на прибитой эпохе в фазе 2 (D79).
 
-**Spark** (07 §15): 360 МБ в сутки на весь проект ≈ 400 мобильных визитов. До публичного показа Антон включает Blaze и алерт $5; до этого — `HERO_VIDEO=click`, гейт трафика, живой LH ≤ 2 прогонов, preview ≤ 7 дней, предупреждение в каждом запросе на деплой. Прод (P2) — Yandex Cloud CDN с тем же `hosting.config.mjs`.
+**`qa/smoke.mjs <url> --mode`** сверяет живой хост с `hosting({mode})` (с HSTS): `/zhk` → 301 `/zhk/`; чужой URL → 404; `Range` mp4 → 206; `Content-Type` и `X-Robots-Tag` по строкам `FILES` (`/feeds/*.xml`, `/plans/*.png`, PDF, OG, JSON); `robots.txt` по режиму, `/sitemap.xml` в `closed` → 404; фавиконы 200; на preview и `*.web.app` canonical — основной домен.
+
+**Spark** (07 §15): 360 МБ в сутки ≈ 400 мобильных визитов. До публичного показа — Blaze и алерт $5 (D72); до этого — видео по клику, живой LH ≤ 2 прогонов, preview ≤ 7 дней, предупреждение в каждом запросе на деплой. Переход в `open` — главное зеркало в Вебмастере. Между деплоями демо держит предохранитель §60.8.2; еженедельная пересборка — P1. Прод (P2) — Yandex Cloud CDN с тем же `hosting.config.mjs`.
 
 ---
 
 ## §60.18 Зоны и worktree
 
-Владение — ядро §7.2; ниже дополнения (§60.22, п. 2), префиксы CSS и эталоны сдачи. Порты: h2 4401–4410, `astro dev` — на 100 меньше, `main` — 4400. Каждой зоне принадлежат ещё `docs/zones/<zone>.md` и витрина `src/dev/<zone>.astro` (у зон из §60.5).
+Владение — ядро §7.2 (12 зон, D78). Порты: `main` — 4400, зоны — 4401–4412, `astro dev` — порт − 100. Зоне принадлежат ещё `docs/zones/<zone>.md` и `src/dev/<zone>.astro`. Core сверх глобов ядра владеет `hosting.test.ts`, `src/assets/fonts/`, `src/dev/spike-*.astro`, `env.d.ts`, `.env.example`, `.firebaserc`.
 
-| Зона | Сверх глобов ядра | Префиксы CSS | Эталоны сдачи |
-|---|---|---|---|
-| core | `styles/{fonts,ui,site,utilities}.css`, `assets/brand/`, `data/{lifecycle.json,published-urls.lock}`, `build-tokens.mjs`, `env.d.ts`, `.env.example`, `.firebaserc`, `../.gitignore` | `site hdr ftr bar menu mega crumbs btn chip dlg sheet tabs toast cookie demo disc hm img ph icon skip-link vh u container grid section reveal hz` | T27 `karta-sayta`, T29 404 |
-| data · plans | — | plans: `plan gp floor loc` | vitest, `feeds-assert` |
-| catalog | — | `lot cat flt chess cmp fav viewer comm park` | T04–T10, T15, T15q, T16, T25, T26, T29 |
-| complex | — | `zhk hero pass build docs gal` | T01–T03, T11–T14, T24, T27 `dokumenty` |
-| buy | — | `calc inst fam escrow offer way` | T17–T20 |
-| convert | — | `form fld quiz write contact` | T27 `kontakty`, `zapis-na-prosmotr`, `partneram`; `spasibo` |
-| content | `content.config.ts` | `prose news guide faq legal about` | T21–T23, T27 `o-kompanii`, `faq`; T28 |
-| media | `assets/icons/`, `media/work/` | — | `[img]`, QA 90-media |
+| Зона | Префиксы CSS | Эталоны сдачи |
+|---|---|---|
+| core | `site hdr subnav mega menu ftr bar crumbs btn chip dlg sheet tabs toast cookie demo-bar skip-link disc badge hm img ph icon vh u container grid section reveal hz` | T27 `karta-sayta`, T29 404 |
+| data · plans | — · `plan` | vitest, `feeds-assert` · `plan`, `plan-target` |
+| catalog | `lot-card cat flt cmp fav comm park` | T04, T05, T15, T15q, T16, T25, T26, T29 |
+| lot | `lot plan-card viewer chess cell` | T06–T10 |
+| complex | `zhk hero pass build docs gal` | T01–T03, T11–T14, T24, T27 `dokumenty` |
+| buy | `calc inst fam escrow offer way ad` | T17–T20 |
+| convert | `form fld quiz write contact lead` | T27 `kontakty`, `zapis-na-prosmotr`, `partneram`; `spasibo` |
+| content | `prose news guide faq legal about` | T21–T23, T27 `o-kompanii`, `o-proekte`, `vladelcam`, `faq`; T28 |
+| media · qa · qa-gates | — | `[img]` · `verify --quick` · гейты §6.3–6.5 |
 
-`scripts/zones.json`: `{"catalog": {"port": 4404, "own": ["src/components/{catalog,lot,chess,compare}/**", …], "css": [...], "templates": [...]}}` — глобы picomatch от `site/`.
+`scripts/zones.json`: `{"lot": {"port": 4411, "own": ["src/components/{lot,chess}/**", …], "css": ["lot", "plan-card", …], "templates": ["T06", …]}}` — глобы picomatch от `site/`.
 
-**`scripts/qa/zone.sh <cmd> <zone>`** (из `realty-site/`):
-- `setup` — `git worktree add .wt/$Z -b zone/$Z contracts-v1`; `ln -s "$ROOT/site/node_modules" .wt/$Z/site/node_modules` (только чтение); `cp -cR site/node_modules/.astro .wt/$Z/.cache/astro`.
-- `build` — `ASTRO_CACHE_DIR=../.cache/astro VITE_CACHE_DIR=../.cache/vite OUT_DIR=../../../.builds/$Z` + профиль `zone` + `npm run build`.
-- `serve` — `h2.mjs ../../../.builds/$Z $PORT --mode open`.
-- `accept` — `check`, `test:unit`, `zone-guard`, `budget` и LH эталонов зоны (×1, обе формы), overflow 320/360, CLS → `docs/zones/$Z.md`.
+**`scripts/qa/zone.sh <cmd> <zone>`** (из `realty-site/`, `ROOT=$PWD`):
 
-**Изоляция.**
-1. Свои кеши, `OUT_DIR` и порт: общий `.astro` в «Сажени» давал гонки.
-2. Чужой файл не правим: просьба в `docs/zones/<zone>.md` + заглушка с сигнатурой контракта и `// TODO(<владелец>)`.
-3. Зависимости, env и переменные каркаса меняет только core в `main` (тег `contracts-v1.N`); зоны забирают через `git merge main`.
-4. `zone-guard <zone>`: `git diff --name-only main...HEAD` ⊂ глобы зоны ∪ `docs/zones/<zone>.md`. Запуск при сдаче и перед merge; печатает число `TODO(`.
+```bash
+setup:  GIT_LFS_SKIP_SMUDGE=1 git worktree add .wt/$Z -b zone/$Z contracts-v1
+        if [[ $Z == media ]]; then git -C .wt/$Z lfs pull
+        else git -C .wt/$Z sparse-checkout set --no-cone '/*' '!/site/src/assets/media/' '!/site/public/video/'
+             ln -s "$ROOT/site/src/assets/media" .wt/$Z/site/src/assets/media; ln -s "$ROOT/site/public/video" .wt/$Z/site/public/video; fi
+        mkdir -p .wt/$Z/site/.cache && ln -s "$ROOT/site/.cache/media-crops" .wt/$Z/site/.cache/media-crops
+        ln -s "$ROOT/site/node_modules" .wt/$Z/site/node_modules && cp -cR "$ROOT/site/.cache/astro" .wt/$Z/site/.cache/astro
+        git -C .wt/$Z config --worktree core.excludesFile "$ROOT/site/scripts/qa/zone.exclude"      # симлинки вне git status
+build:  cd .wt/$Z/site && OKOEM_ROOT=$ROOT OUT_DIR=../../../.builds/$Z <профиль zone> npm run build
+serve:  node scripts/qa/h2.mjs ../../../.builds/$Z $PORT --mode open
+accept: check, test:unit, zone-guard, budget, LH эталонов (D98), overflow 320/360, CLS → docs/zones/$Z.md
+```
+
+**Изоляция.** 1) Свои `site/.cache/{astro,vite,br}`, `OUT_DIR` и порт (общий `.astro` в «Сажени» давал гонки). Общие — только кропы: имя от содержимого, запись атомарная, недостающий кроп допишет prebuild любой зоны; мастера пишет только media. 2) Чужой файл не правим: просьба в `docs/zones/<zone>.md` + заглушка с сигнатурой §7.3 и `// TODO(<владелец>)`. 3) Зависимости, env, переменные каркаса меняет только core в `main` (тег `contracts-v1.N`); зоны забирают `git merge main`. 4) `zone-guard <zone>`: `git diff --name-only main...HEAD` ⊂ глобы зоны ∪ `docs/zones/<zone>.md`; смена типа файла (симлинк) — ошибка; печатает число `TODO(`. 5) Медиа — партиями: интегратор вливает `zone/media` в `main`; мастера зоны видят сразу (симлинк), манифест — после `git merge main`, до того — плейсхолдеры.
 
 ---
 
 ## §60.19 Фаза 0, спайки, порядок
 
-**Фаза 0** (последовательно в `main`; ядро §7.4):
+**Фаза 0** — ядро §7.4 (core → data → plans, в `main`). Готово по шагам: 1) [core] репо с LFS и `extensions.worktreeConfig`; 2) [core] пустой сайт отдаётся `h2.mjs`, `hosting.test` зелёный; 3) [core, qa] перенос §60.3, `grep -r furniture-site site/{src,scripts}` = 0; 4) [core] `types/contracts.ts`, Base, L0–L2, `<Img>` с пресетами, спрайт, шрифты — собираются 404 и `/dev/core/`; 5) [data, plans] каталог, `client.mjs`, `seo.test.ts`, `scaffold` + 6 геометрий, `seo/landings.json`; 6) [core] заглушки §7.3 и 14 островов с `TODO(<зона>)` — `astro check` 0; 7) [qa] `zones.json`, `zone-guard`, `zone.sh`, `verify` (1–5, `--quick`, `--dist`, `--only`), `templates.json` — `verify:quick` зелёный; 8) спайки → журнал SPEC → тег `contracts-v1` (D99). Заморозка `projects.yaml` запускает media, тег не ждём.
 
-1. [core] `git init -b main`, `.gitignore`, коммит `docs/`.
-2. [core] `site/`: `package.json` §60.1, `npm ci`, `tsconfig`, `astro.config`, `hosting.config`, `.env.example`, `qa:cert`. Готово: пустой сайт отдаётся `h2.mjs`.
-3. [core, qa] Перенос §60.3. Готово: vitest зелёный, `grep -r furniture-site site/{src,scripts}` = 0.
-4. [core] Черновик `tokens.json`, шрифты, `Base`, `Head`, скелеты шапки, футера, бара и меню, boot, frame, `dialog-fallback`, `<Img>`, `<Icon>`, заглушка `<Disclaimer>`; `routes.ts`, `query.ts`, `legend.ts`. Готово: собираются 404 и `/dev/core/`.
-5. [data] `projects.yaml` по ядру §2, `catalog.config.ts`, генератор, zod, загрузчик, `catalog.json` v3, L03. Готово: `catalog/check` стабилен.
-6. [core] Заглушки контрактов с `TODO(<зона>)`: `LeadForm`, `LotCard`, `ZhkCard`, `#raschet`, `PlanSvg`, `GenplanSvg`, `FloorScheme`, `LocationScheme`, `metrika.ts`, `goals.ts`, острова §60.8.2. Готово: `astro check` 0.
-7. [qa] `zones.json`, `zone-guard`, `zone.sh`, `verify` (шаги 1–5, `--quick`), `templates.json` с маршрутом, фикстуры, конфиги. Готово: `verify:quick` зелёный.
-8. Спайки (ниже) с записью итогов в журнал SPEC → тег `contracts-v1`: `projects.yaml` заморожен, стартует media.
+**Спайки фазы 0** — на `src/dev/spike-{t01,t04,t08}.astro` (`/_spike/{t}/` при `SPIKE=1`): настоящие Base, шрифты, канал CSS, весовые плейсхолдеры, блоки-заглушки до целевых HTML (30 · 32 · 28) и DOM (1 400). В `ROUTES` их нет.
 
 | Спайк | Что меряем | Принимаем, если | Иначе |
 |---|---|---|---|
-| a CSS | `site.css?url` после `hero` или в `<head>`; минификация Vite; html-validate и `<link>` в `<main>` | T01, T04 mobile × 5: LH 100 5/5, CLS 0, без FOUC, ≤ 130 | `<head>`; не помогло — к ядру |
-| b шрифты | preload оба / Onest / нет; T01, T04 | LH 100, LCP +≤ 100 мс, `h1-lines` | 04 §4.1 |
-| c шахматка | ТЗ К4 (146) и 400 ячеек | DOM ≤ 1 500, HTML ≤ 40, TBT ≤ 30 | к ядру |
-| d сборка | 1 958 лотов, `concurrency` 1/2/4 | ≤ 6 мин / ≤ 90 с, RSS ≤ 4 ГБ | урезать widths |
-| f TT | `h2.mjs` + TT на всех эталонах | консоль пуста, BP 100 | `TT = false` |
-| h HTML T01 | 30 и 40 КБ × 5; инлайн boot | LH 100 5/5 при ≤ 32 | boot внешний (+1 запрос) |
-| k редиректы | 2 000 правил на preview | 301 < 50 мс, LH 100 | только после «ок» Антона |
-| crawl · антиква | `closed` на T01, T03, T08 · тест 04 §4.1 | LH SEO 100 · выбор 30-design | 50-seo · — |
+| a CSS | три файла `?url` после `hero` или в `<head>`; минификация и `@import` Vite; html-validate с `<link>` в `<main>` | t01, t04, t08 mobile × 5: LH 100 5/5, CLS 0, без FOUC, ≤ 130 | схема «Сажени»; не помогло — к ядру |
+| b шрифты | preload Onest / Onest + SS4 ≥ 64em / без; t01, t04 | LH 100, LCP +≤ 100 мс, `h1-lines` | 04 §4.1 |
+| `is-crawlable` | bot-meta `closed` на t01, t08 (`<head>` T03 = T01) | LH SEO 100 | D32 (А)/(Б) — выбирает Антон |
+| антиква | тест 04 §4.1 | выбор 30-design | — |
 
-**Дальше:**
-- **0′** — media импортирует кадры партиями всю итерацию.
-- **1** — зоны: `zone.sh setup` → работа → `accept`. Сдача = ядро §7.4 + `budget` + `lint-styles` + `docs/zones/<zone>.md`.
-- **2** — в `main` (порт 4400) через `git merge --no-ff`: core → data → plans → catalog → complex → buy → convert → content → media → qa. Перед merge — `zone-guard`, после — `verify:quick`. В конце: `TODO(` = 0, полный `verify` (≈ 1,5 ч), тег `rc-1`.
-- **3** — ревью: `verify.md`, `shots/`, `round-N-ios.md`.
-- Деплой — §60.17.
+**Первая неделя фазы 1** (реальные шаблоны; итог меняет бюджеты, не контракты):
+
+| Спайк [зона] | Что меряем | Принимаем, если | Иначе |
+|---|---|---|---|
+| c [lot] | T09 ТЗ К4 (146) | DOM ≤ 1 500, HTML ≤ 40, TBT ≤ 30, INP ≤ 100 | бюджет — к ядру |
+| d [data + qa] | 1 958 лотов, `concurrency` 1/2/4 | ≤ 6 мин / ≤ 90 с, RSS ≤ 4 ГБ | AVIF `effort: 3` для ≥ 1600 (обёртка `src/lib/image-service.mjs`) → `concurrency` → меньше ширин |
+| h [complex + core] | реальная T01 × 5 | LH 100 5/5, HTML ≤ 30, ≤ 130 | урезать блоки (20); L1 внешним |
+| T08 реальный [lot] | `tz-k4`, `sl` L30, ТХ T04 | HTML ≤ 28, DOM ≤ 1 400, LH 100 | состав D90 п. 3 — к ядру |
+
+Спайк k убран, f — P1 (D99).
+
+**Дальше:** 0′ — media партиями всю итерацию; 1 — зоны (`zone.sh setup` → работа → `accept`; сдача = ядро §7.4 + `budget` + `lint-styles`); 2 — `git merge --no-ff` в `main`: core → data → plans → catalog → lot → complex → buy → convert → content → media → qa-gates → qa, перед merge `zone-guard`, после `verify:quick`; в конце `TODO(` = 0, полный `verify` (≈ 1,5 ч), `seo-lock --write` на прибитой эпохе, тег `rc-1`; 3 — ревью (`verify.md`, `shots/`, `round-N-ios.md`). Деплой — §60.17.
 
 ---
 
 ## §60.20 MVP / P1 / P2
 
-| | Что |
-|---|---|
-| **MVP** | всё в §60.1–§60.19; Метрика в демо выключена, формы — `stub`, TT — по итогу спайка f |
-| **P1** | `status.json` (D19); морф VT; прошлые версии `catalog.<hash>.json`; IndexNow (`open`/`prod`); iframe карты (prod); SmartCaptcha и функция `endpoint`; RUM и Top.Mail.Ru; пересборка демо раз в неделю (после «ок»); `HERO_VIDEO=auto` после Blaze; V2; PDF подборки |
-| **P2** | Yandex Cloud CDN + `yc-config.mjs`; cron в 00:05 МСК и вебхук цены; Profitbase; фиды ЦИАН, Авито, Домклик; `campaign-feed`; коллтрекинг |
-| **Никогда** | Service Worker, SPA-роутер, `prerender`, сторонние скрипты до согласия, Google Fonts, CDN |
+**MVP** — §60.1–§60.19; в демо Метрики нет, формы `stub`, видео по клику. **P1** — срез ядра §1.2 В в части техники: `status.json`, VT-морф, прошлые версии JSON, IndexNow, YRL `direct`, iframe карты, SmartCaptcha и функция `endpoint`, e-commerce и мультитач, Trusted Types, Playwright Firefox, V1 1440/720 и `auto`, drag шторки, OG планировок, еженедельная пересборка демо, RUM. **P2** — Yandex Cloud CDN, cron и вебхук цены, Profitbase, фиды ЦИАН/Авито/Домклик, коллтрекинг, `before-after`. **Никогда** — Service Worker, SPA-роутер, `prerender`, сторонние скрипты до согласия, Google Fonts, CDN библиотек.
 
 ---
 
 ## §60.21 Критерии готовности модуля
 
-На `main` после интеграции:
-1. Пути §60.2 существуют, у каждого один владелец, `zone-guard --self-test` зелёный.
-2. `npm run verify` (шаги 1–9) зелёный, `dist-report/verify.{json,md}` есть, каждый гейт ядра §6 запускается по §60.15.4.
-3. LH 4 × 100 (медиана 3, mobile и desktop) на 38 эталонах + `closed`/`ym`; критические байты, INP, CLS в норме.
-4. Бюджеты §60.14 — 0 ошибок на ≈ 840 страницах.
-5. Сборка ≤ 6 мин холодная, ≤ 90 с с кешем; повторная генерация и сборка не меняют git.
-6. Итоги спайков a, b, c, d, f, h (k — при «ок») — в журнале SPEC.
-7. `firebase.json`, `h2.mjs`, `smoke.mjs` — из одного `hosting.config.mjs`; смоук против `h2.mjs` проходит; без `OKOEM_DEPLOY_APPROVED` деплой не стартует.
-8. Нет `TODO(`, `furniture-site`, sink'ов, `style=`, сторонних запросов, ошибок консоли.
-9. Демо-сборка — без Метрики, баннера, `mc.yandex` в CSP и видео без клика.
+На `main` после интеграции: 1) пути §60.2 есть, у каждого один владелец, `zone-guard --self-test` зелёный; 2) `npm run verify` (1–9) зелёный, отчёт есть, каждый гейт §6 запускается по §60.15.4; 3) LH 4 × 100 (D98) на всех эталонах + `closed`/`ym`, критические байты, INP, LoAF, CLS, `[lcp-element]` в норме; 4) бюджеты §60.14 — 0 ошибок на ≈ 840 страницах; 5) сборка ≤ 6 мин / ≤ 90 с, повторная не меняет git; 6) итоги всех спайков §60.19 — в журнале SPEC; 7) `firebase.json`, `h2.mjs`, `smoke.mjs` — из `hosting.config.mjs` и `FILES`, `hosting.test` зелёный, деплой — только с `OKOEM_DEPLOY_APPROVED` и гейтами D72; 8) нет `TODO(`, `furniture-site`, sink'ов, `style=`, `<style>` в `.astro`, сторонних запросов, ошибок консоли; 9) демо без Метрики, баннера, `mc.yandex` в CSP и видео без клика, e2e дат (+1 с, +20 дней) зелёный.
 
 ---
 
 ## §60.22 Вопросы к ядру
 
-До ответа модуль идёт по указанному решению.
+Вопросы v1.0 закрыты ядром 1.1 и внесены: 1 → D103, 2 и 3 → D78, 4 → D46, 5 → D42, 6 → D7, 7 → D73/D77, 8 → D76, 9 → D40, 10 → D95, 11 → D74.
 
-1. **§3.23.** `match.ts` в «Сажени» нет (там `quiz-state.ts`/`result.ts`), convert пишет его по 09 §5; `photocontrast.mjs` лежит в `docs/reviews/lh/round-2/scripts/`; QA-скрипты из §60.3 «Пишем заново» — новые. Предлагаю в §3.23 разделить «берём» и «пишем».
-2. **Глобы без владельца в §7.2** распределены в §60.18 — подтвердить.
-3. **Порт интеграции 4400:** 07 §16 давал 4410, но ядро отдало 4410 зоне qa.
-4. **Бюджеты JS §6.1:** JSON не входит в JS; «намерение» — максимум на сценарий, ≤ 30 — их сумма; заход с `?` — намерение, иначе T15 не влезет в «старт ≤ 11»; T09 «≤ 4» — без JSON.
-5. **`PUBLIC_YM_ID=test` (D42)** — баннер и очередь `ym.a` без `tag.js` и доменов в CSP; настоящий ID — только `demo`/`prod`.
-6. **`LEGEND_EPOCH`:** D7 говорит «= дата сборки», §8.2 — «не задан → реальные даты». Принято: пусто = без сдвига; `verify` — 2026-11-01, `deploy-demo` — сегодня по МСК. Между деплоями демо стареет (акция ВЛ — 44 дня), истёкшее прячет `data-end`. Еженедельная пересборка — P1, каждый раз после «ок».
-7. **`<style>` в `.astro`** запрещён целиком (строже §3.13) — для механической проверки; исключение — SVG планов.
-8. **`site.css` ≤ 14 КБ на весь сайт** — риск; не влезет — ядру решать про `catalog.css` для шаблонов каталога.
-9. **«≤ 2 шрифта + 1 LCP preload»** считаем на вьюпорт: у hero три preload с непересекающимися `media`.
-10. **Манифест §7.3.7:** + `ratios[]` и `video.v1`, поля ядра не меняются.
-11. **IndexNow** (07 §12): в MVP (`closed`) нет, P1 — только `open`/`prod`.
+**12. Viewport без `viewport-fit=cover`** (§7.3 Г). Без `cover` iOS отдаёт `env(safe-area-inset-bottom) = 0`, и при свёрнутой панели Safari нижний бар (D53) частично уходит под индикатор «домой». «Сажень» ставила `cover` + `calc(var(--bar-h) + env(safe-area-inset-bottom))`. Предлагаю добавить `viewport-fit=cover` в строку §7.3 Г. До ответа — строка ядра; у бара `padding-block-end: max(4px, env(safe-area-inset-bottom))`.
+
+---
+
+## §60.23 Журнал ревью
+
+Ревью 1.0 — `docs/reviews/spec-review-*.md`. ✅ принято · ◐ частично · ❌ отклонено.
+
+| № | Находка | | Где · почему |
+|---|---|---|---|
+| 1, 20 | P1 бизнес 12, право P1-10: даты стареют | ◐ / ✅ | §60.8.2 по D83: классы в L0, оба варианта в SSR, CSS со сборки, e2e +1 с и +20 дней (+ T20). Текст после старта — D83 (право), а не «Старт продаж — скоро» |
+| 2 | P1 DU-26: `motion.ts` | ✅ | §60.8.1: при `[data-reveal]`, `[data-frames]`, ≤ 0,8, грузит L2; `[data-count]` убран |
+| 3 | P1 SEO P1-11: заголовки фидов | ✅ | §60.11: заголовки из `FILES`; `/feeds/*.xml` — XML + noindex; `/feeds/img/` нет (D92); `/plans/**`, `/video/**` — noindex в `closed`; `hosting.test.ts`; smoke — `Content-Type` PNG |
+| 4 | P1 SEO P1-17: lock и деплой | ◐ | Путь `site/seo/`, схема `{v:1, below, redirects}`, гейты D72 ✅. ❌ `seo-lock --write` после деплоя: lock — только на прибитой эпохе (D79), демо в `closed` собирается на «сегодня»; в `open` эпоха = `epoch.lock`, `[url-lock]` — в гейтах |
+| 5 | P2 SEO P2-12: зеркала | ✅ | §60.5, §60.17: `open` — только основной домен, preview — `closed`, smoke сверяет canonical зеркал |
+| 6 | P0 тех P0-4: T01/T03 | ✅ | §60.10, §60.14: SS4 ≥ 64em, `[svg-inline]`, внешний спрайт, `<template>`; HTML ≤ 30, LCP ≤ 42, путь ≈ 108; спайк h — фаза 1 |
+| 7 | P0 тех P0-5: T08 | ✅ | §60.9, §60.14: «Генплан» — `genplan-{zhk}-k{n}.svg` (имя §7.3 З), `callback` — `#napisat` (канон, не `#write`); HTML ≤ 28, DOM ≤ 1 400; «T08 реальный» — фаза 1 |
+| 8 | P1 тех P1-8: каркас JS | ◐ | Одна таблица ✅; числа — D46 (0,35 / 0,8 / 4,0 / 0,85): ядро добавило в L0 предохранитель, в L1 — ранний клик |
+| 9 | P1 тех P1-9: CSS | ◐ | Три файла ✅; сумма ≤ 25, не 22 (D76: T08 грузит все три); печать — в `catalog.css` |
+| 10 | P1 тех P1-12: спайки | ✅ | §60.19; для фазы 0 — страницы `/_spike/*` (шаблонов ещё нет) |
+| 11 | P1 тех P1-19: гейты демо | ✅ | §60.17: `verify --dist --only` + LH T01, T08 до загрузки |
+| 12 | P1 тех P1-20: плейсхолдеры | ✅ | §60.9; признак — `placeholder: true` (§7.3 А5), не `ph` |
+| 13 | P1 тех P1-21: LCP-элемент | ✅ | §60.16 п. 10, §60.13 |
+| 14 | P1 тех P1-23: медиа в git | ◐ | По D95: мастера — LFS, кропы — кеш; worktree — LFS без smudge + sparse-checkout + симлинки (§60.18); кропы атомарны, дописывать может любая зона |
+| 15–17 | P2 тех P2-24…26 | ✅ | §60.16 п. 1 (без HSTS, кеш br), §60.6 шаг 10 (exiftool без паддинга, `[img]` допуск 0) |
+| 18 | P2 тех P2-33: сборка | ◐ | Мемо `lib/plan`, общий кеш `getImage` ✅; `effort` по ширине — рычаг спайка d (своя обёртка sharp, без провала не пишем) |
+| 19 | P1 право P1-9: демо и ПДн | ✅ | §60.4, §60.5, §60.17: YM в `demo` пуст (ошибка и `exit 1`), «по решению Антона» убрано, `PUBLIC_DEMO_AUTHOR_URL` обязателен; тексты — 70 §70.12.1 |
+| — | Тех P1-6, P2-34 (→ 60) | ✅ | T15q — §60.8.3 через `data-state` и `html.q`; шапка `sticky`, в `<head>` только L0, `PUBLIC_FEEDS` убрана |
+
+**Сверх ревью (к 1.1):** V1 — 2 файла, `encode-video.mjs` (D39); 10 OG, TTF вместо путей глифов (D62, D77); один шаблон PDF (D63); `DemoBar`, `Badge kind=ai` (D80); 14 островов; 12 зон (D78); `templates.json` с URL, без `/_qa/templates.json` (D98); без Firefox, скриншоты — 4 ширины; `src/.generated/` (D18); `data-nojs-off` вместо `.js-only`; `sizes` у `<Img>` — пресет `lib/images.ts`.
