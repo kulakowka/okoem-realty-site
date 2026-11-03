@@ -3,6 +3,157 @@
 > Легенда, каталог, генератор, zod-контракт данных, загрузчик, индексы и проекции, цены, клиентский JSON, посадочные, фиды, токены юр. текстов.
 > Ядро — `docs/spec/SPEC.md` §2, §3 п. 3–4, §6.6, §7.2–7.3 А; модуль — `docs/spec/10-data.md`. Пути — от `site/`. Порт зоны — 4402.
 
+## Ревью r3 — правки (04.11.2026)
+
+Отчёты: `docs/reviews/zone-data-r3-{spec,adversary}.md`. Находок 11: 2 P1 и 9 P2, P0 нет. Сделаны все 11. Решения ядра ждут три буквы спецификации: D93 (старт акции), 10 §10.5 (шаблоны ТЗ), 10 §10.24 (POI зала). Код по ним в зоне уже готов или вопрос задан с вариантами.
+
+| № | Находка | Итог |
+|---|---|---|
+| 1 P1 | ветка отстаёт от `main` на 5 коммитов media, красные build и accept | ✅ `git merge main` (`5777f0c`) без конфликтов, prebuild `import-media --crops` чист, icons 96 → 95. Попутно — причина «178 удалённых файлов» в worktree: при слиянии слетели биты skip-worktree у `src/assets/media/**` (симлинк на main). Вернул их и поставил `sparse.expectFilesOutsideOfPatterns=true` в конфиг worktree, как у catalog. Синк data → main (`finishUpgrades`, `minsToMkad.method`, `azimuthDeg`, `accreditation`, `promoChips`, `yrlDates` и правки r3) — за агентом синхронизации |
+| 2 P2 | вопросы qa-gates r1 и plans r1 без ответа | ✅ qa-gates: у ТХ `floors-total` = уровни дома (`LotView.levels`; у блока `floors` — максимум уровней, `block()`), проверку для ТХ можно вернуть. plans: схема верна, разбор и варианты — у ядра (п. 7) |
+| 3 P2 | три метки «ждёт data» в чужих ветках | ✅ `Company.salesOffices[].geo?: {lat, lng}` (`.strict()`, диапазоны; в демо пусто). POI зала убран (п. 7). «CRM» — по букве 10 §10.23 до решения ядра: data готова одной строкой, content попросил перевести метку на ядро |
+| 4 P2 | проекция не отдаёт засчитанную площадь наружного | ✅ `LotView.outdoor[]` и `PlanView.outdoor[]` — `OutdoorRow` с `part = outdoorPart(o)`. Тест: Σ `explication` + Σ `part` = `area` у всех лотов с геометрией (в сотых, точно). У T07 номинал геометрии сходится в пределах D75: ± 0,01 у 9 фикстур, ± 0,1 у прочих. `LotBadgeInput` берёт из наружного только `type` (подходит и сырой лот) |
+| 5 P2 | prod-ветка фидов не защищена | ✅ `checkYrl(xml, { prod })`: в prod (`feedProd()`: `INDEXING_MODE=prod`, не демо) `yandex-building-id`/`yandex-house-id` = «0» или не `[1-9]\d*` — ошибка сборки. Координаты оффера ЖК YML — в список §8 (ящик core): в данных нет `Project.geo` |
+| 6 P2 | дата цен дважды в описании YML у 12 из 26 | ✅ `feedTailDated()` (indexes): у строящихся дата — только в концовке D92, факты без «на {asOf}»; у сданных (СЛ) — в фактах. Тест: у 26 из 26 офферов дата ровно один раз; снапшот `tz-2-komnatnye` обновлён (одна строка) |
+| 7 P1 | 5 просьб ящика без ответа; запись r2 «новое — только buy» неверна | ✅ ответы в 6 ящиков (core, content, complex, plans, qa-gates, lot). **POI:** `vl-showroom` (`kind: shop`) удалён: зал — офис продаж (`office-vl`, `showroom: true`), у ВЛ 5 POI. Тест — «у ВЛ 5, демонстрационного зала среди POI нет»; plans попросил пин `office-vl` на схеме района ВЛ. **Шаблоны ТЗ:** на 54 этажах `L06TR` и `L14TB` вместе, это 54 лота TR (9 со страницей: 7 свободных и 2 в брони), вид по фасаду R. Генератором проверил варианты. (А) `L06TR` → `L06BL` на том же `pos`: у 54 лотов вид «двор/улица», ppm −2,4 % в среднем (до −3,9 %), иначе всего 77 лотов из 626 (статусы), номера и стояки те же. (Б) перестановка `pos`: иначе 216 лотов. (В) оставить букву как допущение. Предложил ядру (А), таблицу 10 §10.5 до решения не трогаю |
+| 8 P2 | `landings.json` прибит к ANCHOR, гейта нет | ✅ `landings.mjs`: эпоха файла — эпоха публикации (`seo/epoch.lock`, иначе ANCHOR), `--epoch` — пересчёт для re-anchor. `--check` в prebuild сверяет пути `landingsDrift(файл, эпоха сборки)`: при расхождении exit 1 «нужен re-anchor» со списком −/+. Тест `scripts/catalog/landings.test.ts`: Δ 45 — чисто, Δ 46 — `− sdacha-2027` (82 лота одного ЖК: `zhks`, `zhkShare`), +365 — `− sdacha-2027 + sdacha-2028`, CLI — коды выхода и текст. В core — следствие для `deploy-demo --closed` с 17.12.2026 и ошибка `epoch.mjs` (до и после читают один `landings.json`, 301 для `sdacha-*` не появятся) |
+| 9 P2 | 8 неэквивалентных мутаций живы, 3 края без теста | ✅ **20 из 20 убиты:** 8 из ревью и 12 по правкам r3. По ревью: потолок `>=`, `lay.ceiling ??`, `similar` ±25 %, квиз P25, YML `<company>`, аккредитация > asOf, `LEGEND_TOKEN_RE`, `round` → `floor`. По правкам: `yrlDates` без salesStart и lock, `updatedAtOf` `<`, старт акции, 30 → 31 день, дата YML ×2 и ×0, JPEG ≥ 1, prod-ID, `part` сырой, drift ×2. Ожидания — своим расчётом: потолок — из `LAYOUTS`/`BUILDINGS` (таблица фида больше не берёт `v.ceiling`), `similar()` — у всех лотов со страницей, квиз — ещё и на ровной сетке цен (на данных демо P20 и P25 округляются в один миллион), `finishOptions` — у всех лотов и на половине рубля, 30 дней — края −30/−31, `{{x 2026}}`, `{{Y …}}`, `{{dd …}}`, `{{d 14.11.2026}}` |
+| 10 P2 | `updatedAt` не видит старт акции | ✅ `updatedAtOf(statusDate, [шаги цены очереди, старт идущей акции лота], asOf)`. У 34 лотов `tz-terrasy-5` получилось 2026-11-01 = эпоха (было 2026-10-04 у 30). `lastmod` и `last-update-date` следуют сами, `[lastmod]` (≤ эпохи, = эпохе при источнике с этой датой) соблюдён. Тест: края функции и все лоты своим расчётом на двух эпохах. Букву D93 попросил дописать у ядра |
+| 11 P2 | мёртвый `TOKEN_LIKE_RE`; нет минимума 2 JPEG в YRL | ✅ `TOKEN_LIKE_RE` удалён (не используется ни в одной зоне). `checkYrl`: после плана 2–4 JPEG (`YRL_JPEG`), план — `.png`, кадры — `.jpe?g`; кадр не из манифеста теперь роняет сборку, а не только `feeds-assert` |
+
+### Проверки (r3)
+
+| Проверка | Итог |
+|---|---|
+| `astro check` · `prettier` | ✅ 0 ошибок (340 файлов) · чисто |
+| `vitest` data (`src/lib/catalog`, `pricing`, `scripts/catalog`, `src/pages/feeds`, `scripts/docs`) + `scripts/media/icons.test.ts` | ✅ 18 файлов, 361 + 1 пропуск (было 17 файлов, 348 + 1) |
+| Мутации | ✅ 20 из 20 убиты (скрипт — правка, прогон своих тестов, откат) |
+| `catalog/check` · `landings --check` | ✅ каталог перегенерирован (`manifest.json`: новый `configSha256` из-за `projects.yaml`, лоты те же) · 27 + 10, эпоха 2026-11-01 |
+| Сборка (`slot.sh … build data`) | ✅ prebuild чист (`import-media --crops`, `landings --check` «эпоха 2026-11-01, сборка 2026-11-01»). YRL — 627 офферов, у каждого план и 3 JPEG; у 33 офферов `last-update-date` = дата фида (30 из них — старт акции). YML — 26 описаний, дата цен в каждом ровно один раз |
+| `feeds-assert --zone data` | ✅ 653 оффера, 0 ошибок (653 предупреждения — T05/T07/T08 не сданы) |
+| `zone-guard data` | ✅ `1922aec`: 33 файла, TODO 0 |
+| `accept data` (`1922aec`) | ❌ только чужие гейты `main`, те же, что в r2; файлов data в ошибках нет. `seo-assert` 20 и `link-graph` 9 — T27 content/convert «в published(), нет в dist». `lint-content` 4 — «трейд-ин» в `/404.html` и `/llms.txt` (core), латиница в `scripts/media/og.config.mjs` (media). `iptc` 38 — XMP кадров media. Зелёные: check 0 (340 файлов), unit 1 916 из 1 919, zone-guard, contract, build, html-validate, url-lock, lint-ads, feeds-assert 0 ошибок, pdf-check 0 ошибок, media |
+| `verify --zone data --keep-going --skip unit,build` | ✅ по зоне: overflow-360, transfer, inp, glyphs, photocontrast, LH mobile/desktop 100 × 4 (LCP 942/252 мс, TBT 0, CLS 0). Красные — те же 4 чужих; e2e — 13 известных (`dialogs.spec`, `known.json`) |
+
+### Входящие (r3)
+
+`.builds/inbox/data.md` прочитан целиком, заново с r1. Правка к записи r2: новыми были не только просьба buy, но и вопросы qa-gates r1 (`floors-total` у ТХ), plans r1 (шаблоны ТЗ), core r1 (`geo` офиса), content (роль «CRM»), complex r1 (POI зала) и core r2 perf (`lotSlots` → `lotPath`). Ответы — в ящиках, сводка — п. 2, 3 и 7. `lotPath()` пока есть только в `zone/core`: `status.ts` переведу после синка core → main. Для `url.offer` в `promoHref` спросил у core лёгкий путь.
+
+### Как запускать (r3)
+
+```bash
+node scripts/catalog/landings.mjs --check                        # prebuild: файл воспроизводим + пути на эпохе сборки
+LEGEND_EPOCH=2026-12-17 node scripts/catalog/landings.mjs --check # → exit 1 «нужен re-anchor»: − /kvartiry/sdacha-2027/
+node scripts/catalog/landings.mjs --epoch 2027-11-01             # пересчёт для re-anchor (D7), до записи epoch.lock
+```
+
+## Ревью r2 — правки (04.11.2026)
+
+Отчёты: `docs/reviews/zone-data-r2-{spec,adversary}.md` — 13 находок (3 P1, 10 P2; P0 нет). Сделано 12, № 7 (P1) — в зоне сделано всё, остальное — поправка D93 у ядра (с аргументом ниже).
+
+| № | Находка | Итог |
+|---|---|---|
+| 1 P1 | ветка отстаёт от `main` на 26 коммитов, конфликт снапшота | ✅ `git merge main` (`f5a597a`), снапшот — версия зоны (маска `living-space`/`kitchen-space`). На слитом дереве: `catalog/check` 6 файлов ✅, `landings --check` 27 + 10 ✅, каталог на 43 геометриях |
+| 2 P2 | гейт `docView().size` и `outdoorPart` без тестов | ✅ `docView(doc, cat, files?)` — манифест параметром: та же эпоха и файл → «75 КБ»; другая эпоха, чужой `file`, нет записи, нет манифеста → `null`. `outdoorPart`: сетка 0,50–60,00 м² × k 0,3/0,5/1 = десятичное «половина вверх» (17 853 точки); пример в комментарии был неверный (4,03 × 0,5 = 201,5 ровно) — теперь 2,01 × 0,5 → 1,01 (без поправки 1,00) |
+| 3 P2 | просьба buy r1: дата аккредитации | ✅ `Declaration.accreditation: {bankId, date}[]` (`projects.yaml`, легенда) → `QueueLegal.accreditation: {bankId, name, date}[]` (имя — `creditors` `mortgage-programs.json`; у dkp `[]`); инвариант: банк — кредитор, дата — от декларации до asOf. Ответ — ящик buy; ратификация — ящик core |
+| 4 P2 | `locality-name` = округ у СГ, СЛ, ТЗ (255 офферов) | ✅ `Project.feed.locality` (СГ «Павловская Слобода», СЛ «Жуковка», ТЗ «Пестово»; ОЯ/ВЛ — из `locality`), `locality` карточек не тронут; «г. о.» в `locality-name` — ошибка сборки фида. Тест: 627 офферов, ни одного округа. Топонимы — на ратификацию core |
+| 5 P2 | нет предстартового чипа «−3 % · с {start:date}» | ✅ `promoChips(o) → {before, after, start, end}` (`status.ts`, без zod) и `chipOffers()` (`end ≥ asOf`: идущие и будущие). Тест на 3 акции: «с 14.11.2026 → до 15.12.2026», «с 01.11.2026 → до 01.03.2027», «с 01.11.2026 → до 31.03.2027»; витрина — раздел «Акции — пара чипов». Как выводить — ящик complex |
+| 6 P2 | «этажи 1», «этажи 2» у строк-планировок | ✅ один этаж — «2-й этаж», диапазон — «этажи 1–2»; тест по всем строкам СГ/СЛ |
+| 7 P1 | даты YRL против D93 и `feeds-assert` при lock | ◐ в зоне: одна формула `yrlDates()` (`status.ts`, реэкспорт из `indexes.ts`, как `feedBuildingState`) — для фида и для гейта; тесты: lock = эпоха у всех 627 → creation = last-update = дата фида, самопроверка чиста; сетка входов → `creation ≤ last-update ≤ generation`, T10:00 у прошлых дней. **Букву D93 не беру:** при lock на эпоху она даёт создание позже и обновления (626), и даты фида (627) — фид противоречит сам себе. Поправка D93 с формулой — ящик core; `feeds-assert` → `yrlDates()` — ящик qa-gates |
+| 8 P1 | `invariants()` и `legendSync()` без отрицательных тестов | ✅ `schema.test.ts`: таблица «порча копии → ошибка» — 25 правил инвариантов (дубли, даты, priceOld, акции, pricing, коридор, бюджет, стояк, экспликация, ввод, РВЭ, concept, ДДУ, рассрочка, РНС→ЗОС, стройка, процент, 7 дней, аккредитация ×2). `legendSync(cat, ref?)`: подмена каждого из 136 чисел эталона SPEC §2 — расхождение у всех; порча данных (продан лот, статус очереди, документ) |
+| 9 P2 | 4 из 8 мутаций фидов живы, кадры чужого ЖК | ✅ JPEG YRL и `picture` ЖК — `/_astro/{zk}-…` своего ЖК; факты описания у 627 (этаж из этажности, участок в сотках, корпус, ЖК, вид, отделка); порог 19/20/21 (null / 20 / 21); двойной счёт — ошибка `ymlCoverage` |
+| 10 P2 | самопроверка `spec.ts`: 12 из 12 удалённых правил не ловятся | ✅ `spec.test.ts` — 86 тестов: значение не по формату на каждое правило `YRL_OFFER` (28), обязательные (23) и необязательные (6), повтор, картинки, rooms/studio, корень; YML — магазин, категории, сеты, 7 обязательных ×0/×2, оффер, param; покрытие ключей `YRL_OFFER` и `YML_VALUES` сверяется по именам |
+| 11 P2 | ход стройки отчёта считается дважды | ✅ `reportProgress(doc)` — одна проекция для сводки T14 и таблицы PDF (квартал, конец квартала, месяц ≤ конца, строки); `progressAt()` без месяца ≤ даты → `null` (было — поздний месяц); «Этажей возведено» у корпусов после каркаса — этажность (корпуса 1–3 ТЗ — 9/8/9 вместо «—»; PDF глазами, стр. 2) |
+| 12 P2 | опечатки токенов уходят в текст | ✅ `fillTokens()`: после подстановки любая `{`/`}` вне `{{d\|m\|q\|y …}}` — ошибка (`strayBraces()`); 11 форм в тесте, вкл. 6 из ревью; скан текстов `legal-tokens.test` — по значениям YAML/JSON и телу .md, значения сборки content `{{verified}}` разрешены (тексты ветки content — 10 файлов, 0 находок) |
+| 13 P2 | «в Апрелевке — … в Апрелевке» | ✅ оффер ЖК — «ЖК «{name}» {place.text}.» (как core в `lib/seo.ts`); тест у 4 ЖК |
+
+**Мутации:** 38 из 38 убиты — все из ревью (docView ×2, `+1e-7`, `invariants → []`, `legendSync → []`, 4 правила инвариантов, кадры ×2, участок ×10, порог `>`, `ymlCoverage >=`, 12 правил `spec.ts`, «таблица PDF на asOf», запасной месяц `progressAt`) и по правкам r2 (этажность, `strayBraces`, `yrlDates`, `promoChips`, `chipOffers`, аккредитация, место, «этажи N», locality).
+
+### Проверки (r2)
+
+| Проверка | Итог |
+|---|---|
+| `astro check` · `prettier` | ✅ 0 ошибок · чисто |
+| `vitest` data (`src/lib/catalog`, `pricing`, `scripts/catalog`, `src/pages/feeds`, `scripts/docs`) | ✅ 16 файлов, 328 + 1 пропуск (было 196 + 1); весь `vitest run` — 74 файла, 1 850 + 2 пропуска |
+| `catalog/check` · `landings --check` · `make-pdf --check` | ✅ 6 файлов (manifest — новый `configSha256` из-за `projects.yaml`, лоты те же) · 27 + 10 · 29 PDF = HTML |
+| Сборка (`slot.sh … build data`) | ✅ фиды: `locality-name` 372/236/13/6, «2-й этаж», «ЖК … у лесного оврага в Апрелевке.»; `feeds-assert` — 0 ошибок (653 предупр. — T05/T07/T08 не сданы) |
+| Глазами | PDF `tz-report` стр. 2 (pdftoppm) — этажность корпусов 1–3; `/dev/data/` 360 и 1440 — столбец «Аккредитация», раздел «Акции — пара чипов», без горизонтального скролла страницы |
+| `zone-guard data` | ✅ `dd9d049`: 28 файлов, TODO 0 |
+| `accept data` (`dd9d049`) | ❌ только чужие гейты `main`, файлов data в ошибках нет: `seo-assert` 20 и `link-graph` 9 — T27 content/convert «в published(), нет в dist» (`deliveredFn()` qa-gates считает T27 сданным по любому варианту; уже в ящиках qa-gates и qa от convert, media, core), `lint-content` 4 — «трейд-ин» в `/404.html` и `/llms.txt` (core), латиница в `scripts/media/og.config.mjs` (media), `iptc` 38 — XMP кадров media. Зелёные: check 0 (337 файлов), unit 1 850/1 852, zone-guard, build, html-validate, contract, feeds-assert 0 ошибок, pdf-check 0 ошибок |
+| `verify --zone data --keep-going --skip unit,build` | ✅ по зоне: overflow-360, transfer, inp, glyphs, LH mobile/desktop 100 × 4 (LCP 928/245 мс, TBT 0, CLS 0); красные — те же 4 чужих |
+
+### Входящие (r2)
+
+`.builds/inbox/data.md` прочитан целиком. Новое с r1 — только просьба buy r1 (аккредитация) — сделано (п. 3), ответ в ящике buy. Остальное закрыто в r1 или ждёт ядро: `lotPath()` в `routes.ts` (catalog), «Время в пути» (complex), D66, D32 для PDF, форма даты Dz, PDF в `prebuild`. Мелочь complex «Многоквартирные жилые дома: Корпуса» — закрыта в r1 (`housesKind()`).
+
+### Как запускать (r2)
+
+```bash
+npx vitest run src/pages/feeds/_lib/spec.test.ts src/lib/catalog/schema.test.ts   # таблицы «поломка → ошибка»
+```
+
+## Ревью r1 — правки (03.11.2026)
+
+Отчёты: `docs/reviews/zone-data-r1-{spec,adversary}.md` — 23 находки (5 P1, 18 P2; P0 нет). Сделано 21, отклонена 1 (№ 9, с аргументом), 1 — ратификация у ядра (№ 6).
+
+| № | Находка | Итог |
+|---|---|---|
+| 1 P1 | `DocView` отдаёт ИНН/ОГРН | ✅ `docRows()` (HTML: T14, `/dokumenty/`, DocCard) — только имя юрлица; `pdfRows()` — первая страница PDF с нулями «(демо)» (юр. документ D32; вопрос границы — в ящике core). Тест: в `docView().{title,line,issuer,summary,rows}` нет `ИНН|ОГРН|0{10}` у 29 из 29; в PDF — у 27 сторон, ключи строк PDF = HTML |
+| 2 P1 | экспликация Σ ≠ area у 60 лотов (27 страниц) | ✅ остаток последней комнаты — от Σ `outdoorPart()` = round2(area·k) с поправкой половины вверх (4,03 × 0,5 → 2,02, а не двоичное 2,01); инвариант `schema.ts` — тем же правилом, допуск 0,001. Тест — по всем 608 лотам с экспликацией в целых сотых |
+| 3 P1 | снапшот YRL держит площади геометрии plans | ✅ снапшот `tz-k4-118` — структура и теги, `living-space`/`kitchen-space` замаскированы; числа = `lotView()` у всех 627 офферов (таблица ожиданий) |
+| 13 P1 | отчёт застройщика датирован раньше конца квартала (66 из 365 эпох) | ✅ `reportQuarter(doc)` — квартал перед кварталом `doc.date`, `docTitle()` подставляет его вместо `{{q}}` (DocView, PDF, Title). Тесты: сетка Δ 0…364 (`quarterEnd(q) < date ≤ quarterEnd(q+1)`), эпоха 2026-12-17 → «за III кв. 2026 … от 15.12.2026», квартал `documents.json` = reportQuarter на якоре |
+| 14 P1 | тесты фидов — формат без значений (15 из 21 мутации живы) | ✅ таблица ожиданий: 26 полей YRL у каждого из 627 офферов своим расчётом (building-state, built-year, ready-quarter, rooms/studio, renovation, этажи, площади, district/locality, даты), YML — все param у ЖК, групп и планировок (Число комнат, студия 0, Отделка, Класс, max этажей, Этажи с уровнями); прямые тесты `feedBuildingState()` на границах кварталов, `creation-date` с `firstSeen`, эпоха +15 (РВЭ 2023 при квартале 2022), порог типа 3/2, тип без T05, `forbiddenInYml`. **Мутации: 31 из 31 убита** (21 ревью + 10 по правкам r1) |
+| 4 P2 | `promoChip` «1 марта» | ✅ `{end:date}`/`{start:date}` = «01.03.2027» (70 §70.6.2, §70.0); клиентский JSON — тот же текст |
+| 5 P2 | `viewLine()` «Меньше 1 ч…» не по D66 | ✅ возвращена ветка D66 буквально («0 ч солнца в марте»); предложение строки — в ящике core |
+| 6 P2 | контракт расширен после тега | ⏳ не правка зоны: просьба contracts-v1.N в ящике core — `Company.service.warrantyVisitDays`, `ZhkView.classSpec`/`ukTariff`/`finishUpgrades`/`minsToMkad.method`, `LotView.building.azimuthDeg` (все — аддитивные проекции данных) |
+| 7 P2 | `roomsH1()` дублирует H1 core | ✅ удалён: H1 группы — `facetForms(tip, { euro }).h1` (`lib/morph.ts`) |
+| 8 P2 | `locality-name` = округ | ✅ `<district>` = `seo.okrug`, `<locality-name>` = населённый пункт из `Project.locality` (ОЯ — «Апрелевка», у СГ/СЛ/ТЗ пункта в данных нет — `locality`) |
+| 9 P2 | концовка `built` без «года» и № РВЭ | ❌ отклонено: D92 и 10 §10.25 дают «Дом введён в эксплуатацию {date}.» буквально, а дата уже одной формы с Dz сайта (`disclaimer.ts` — `dateText`, «20 декабря 2022»). «года» + «разрешение № …» удлиняют концовки на 186 байт: `llmsTxt()` (≤ 4 096 байт) теряет пояснения, `seo.test.ts` core красный (4 087 Б). Расхождение 70 §70.0 (`{x:text}` с «года») и Dz — вопрос в ящике core |
+| 10 P2 | «дома: Корпуса», блоки ТХ в многоквартирных | ✅ `housesKind()`: «Многоквартирные жилые дома (корпуса 1–6), ЖК …»; ВЛ — «… (дома 1–3) и блокированные жилые дома (блоки Т1–Т3), …»; эталон теста обновлён |
+| 11 P2 | отчёт за III кв. считает договоры на asOf | ✅ договоры — `sold` со `statusDate ≤ quarterEnd`, свободно — без продаж, брони и снятия к той дате; подпись «Договоры и свободные квартиры — на 30 сентября 2026 года.»; тест сверяет таблицу и наличие октябрьских продаж |
+| 12, 15 P2 | даты и Creator PDF с машины, sha меняется | ✅ `stampPdf()` после `page.pdf()`: CreationDate/ModDate = эпоха 00:00 МСК, Creator «Okoem make-pdf» (та же длина — xref цел), id структуры `node…` → ранги (счётчик DOM Chrome рос между рендерами). Тест: два рендера → один sha256; `--force` — манифест тот же, 29 из 29 |
+| 16 P2 | `last-update-date` > `generation-date` | ✅ `offerDate()`: день эпохи — время фида 00:05; `last-update` = max(`updatedAt`, `creation`); тест: `creation ≤ last-update ≤ generation` у всех 627 |
+| 17 P2 | опечатки токенов уходят в текст | ✅ `TOKEN_LIKE_RE`: `fillTokens()` бросает на `{asof}`, `{x:Q}`, `{x:q2}`, `{x.y}}`; `legal-tokens.test.ts` ищет остаток в текстах (формы content `{key\|a,b,c}` — только три кириллические формы, комментарии YAML — нет) |
+| 18 P2 | ТХ-планировки «Этажи 1» | ✅ «Этажи» — от нижнего этажа до верхнего + уровни − 1 (ТХ — «1–3», двухуровневые — с верхним уровнем); описание ТХ — «3 уровня» |
+| 19 P2 | две функции building-state | ✅ одна — `feedBuildingState(state, readyQuarter?, asOf?)` в `status.ts` (реэкспорт из `indexes.ts` для feeds-assert, просьба qa-gates) |
+| 20 P2 | манифест PDF не сверяется; тест пишет в `public/` | ✅ `make-pdf.mjs --check` / `checkPdfs()`: версия, эпоха, `html` (sha256 исходного HTML) и sha файла; `docView().size` — только из манифеста той же эпохи. `make-pdf.test.ts` — во временный каталог (кеш общий); `--check` в verify — просьба core |
+| 21 P2 | основание отчёта «ст. 19» | ✅ «Отчёт составлен по статье 23 Федерального закона № 214-ФЗ…» (ст. 19 — декларация) |
+| 22 P2 | «13 в продаже», РВЭ «Квартиры и таунхаусы» | ✅ `unitsText()`: «11 квартир и 2 таунхауса в продаже»; подписи РВЭ и столбцы «Квартир и ТХ» — по составу очереди |
+| 23 P2 | распроданный ЖК роняет YML, лоты пропадают молча | ✅ `feedProjects()` — только ЖК со свободными; `ymlCoverage()` в эндпоинте: Σ «Число объявлений» ≠ свободных ЖК → ошибка сборки со списком неопубликованных T07; тесты: СГ распродан, T07 не опубликованы |
+
+Попутно: обход «наш.дом.рф» в `scripts/docs/html.ts` снят (tp() core его больше не режет); `firstSeen()` подключён в эндпоинт фидов (D93); заголовки столбцов «Квартир и ТХ» в образцах — по составу очередей. По ящику — `LotView.building.azimuthDeg` (lot), `ZhkView.finishUpgrades` и `minsToMkad.method` (complex).
+
+### Проверки (r1)
+
+| Проверка | Итог |
+|---|---|
+| `astro check` · `prettier` | ✅ 0 ошибок (271 файл) · чисто |
+| `vitest` data (`src/lib/catalog`, `pricing`, `scripts/catalog`, `src/pages/feeds`, `scripts/docs`) | ✅ 14 файлов, 196 + 1 пропуск; весь `vitest run` — 59 файлов, 830 + 1 пропуск |
+| Мутации (`feeds.ts`, `spec.ts`, `status.ts`, `indexes.ts`, `load.ts`, `sample.ts`) | ✅ 31 из 31 убита (было 6 из 21) |
+| PDF | ✅ 29 PDF, Σ 2,05 МБ, max 126,9 КБ; `--force` — тот же манифест (29 из 29 sha); `--check` чист; глазами — РНС ВЛ, отчёт ТЗ стр. 1 и 3, РВЭ СГ стр. 2 (pdftoppm) |
+| `zone-guard data` | ✅ 21 файл, TODO 0 |
+| `accept data` (`d2fa206`) | ❌ только чужие гейты main: `lint` — 3 дубля селекторов core (`layout.css:415`, `ui.css:439, 458`; уже в ящике core от buy и catalog), из-за него прогон стоит на шаге 2 |
+| `verify --zone data --keep-going` (тот же коммит) | ✅ всё зоны: check, unit 830/831, zone-guard, build (фиды: `checkYrl`/`checkYml`/`ymlCoverage` — 0), html-validate, feeds-assert 0 ошибок (653 предупр. — T05/T07/T08 не сданы), overflow-360, transfer, inp, LH mobile/desktop 100 × 4 (LCP 929/248 мс, TBT 0, CLS 0); ❌ чужие — `lint` (core) и `e2e [redirect-chain]` (`/KARTA-SAYTA/` = 200 на APFS — `h2.mjs`, уже в ящике qa) |
+| Глазами | витрина `/dev/data/` «Документы-образцы» на 360 и 1440 — сводки без ИНН, горизонтального скролла нет |
+
+### Входящие (r1)
+
+`.builds/inbox/data.md` прочитан целиком; в зоне data сделано всё, кроме того, что ждёт ядро:
+
+- **plans — снапшот `tz-k4-118`:** сделано (п. 3 выше) — площади жилая/кухня не в снапшоте; ответ — в ящике plans.
+- **lot — азимут для розы плана:** `LotView.building.azimuthDeg` (= `Building.azimuthDeg ?? Project.views.azimuthDeg`); угол — `roseAngle()` plans у lot.
+- **complex — поля ZhkView:** `finishUpgrades`, `minsToMkad.method` — есть (`classSpec` — этап 2). 8 точек «Времени в пути» — новые данные `projects.yaml`, ждут D ядра (вопрос в core).
+- **qa-gates — чип акции:** «−5 % · до 01.03.2027» (п. 4); `feeds-assert` — просьба брать `feedBuildingState()` (п. 19).
+- **catalog — «0 ч солнца»:** по ревью — D66 буквально; предложение «Меньше 1 ч…» — в core. `lotSlots()` через `lotPath()` — ждёт `lotPath()` в `routes.ts` (core).
+- **core — `firstSeen()`:** подключён в `_lib/endpoint.ts`; `seo.test.ts` data удалён ещё на этапе 2.
+- **content, buy:** закрыто на этапе 2 (`classSpec`, `ukTariff`, `company.service`, исключение `pages/kvartiry/**`, `familyLimitPrice()`).
+
+### Как запускать (r1)
+
+```bash
+node scripts/docs/make-pdf.mjs --check     # без Chrome: манифест той же эпохи, HTML не менялся, файлы = sha256; иначе exit 1
+```
+
 ## Фаза 1 · этап 2 — PDF-образцы и входящие (03.11.2026)
 
 | Проверка | Итог |
@@ -231,3 +382,9 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 - accept 2026-11-03 19:22 · `b84c124` · verify --zone data: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-03 19:35 · `788017d` · verify --zone data: ✅ зелёный (dist-report/verify.md)
+
+- accept 2026-11-03 21:55 · `d2fa206` · verify --zone data: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-03 23:34 · `dd9d049` · verify --zone data: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-04 00:52 · `1922aec` · verify --zone data: ❌ красный (dist-report/verify.md)
