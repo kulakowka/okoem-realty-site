@@ -42,7 +42,7 @@
   }
   @media (width >= 64em) {
     .contact-h1 .rest {
-      max-inline-size: 42ch;
+      max-inline-size: 56ch; /* две строки: кнопка записи — в первом экране 1366 × 657 */
       font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
     }
   }
@@ -392,7 +392,7 @@
       inset-block-start: calc(var(--header-h) + var(--space-6));
       align-self: start;
       grid-column: 1 / span 7;
-      padding: var(--space-6) var(--space-8) var(--space-7);
+      padding: var(--space-5) var(--space-8) var(--space-7);
     }
     .contact-zapis__side {
       grid-column: 9 / span 4;
@@ -424,9 +424,9 @@
     .contact-steps__list {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    /* форма записи ближе к H1: кнопка в первом экране и на 1366 × 657 */
+    /* форма записи ближе к H1: кнопка в первом экране и на 1366 × 657 (first-screen [cta], низ ≤ 641) */
     .contact-hero {
-      padding-block: var(--space-8) var(--space-5);
+      padding-block: var(--space-7) var(--space-3);
     }
   }
 }

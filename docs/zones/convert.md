@@ -70,6 +70,8 @@
 
 **Бюджеты после правок** (сборка зоны, brotli q11): L2 frame 3,08 + общий `code` 0,17 = 3,25 (≤ 3,4); `open` 1,46 (на первом указателе, клавише, прокрутке); `lead-form` 3,84 + `code` = 4,0 (было 5,65); сценарий `form` ≈ 5,3 (было 6,43); вторая ступень `send` 3,49 + `hours` 0,68; `quiz-flow` 4,96 (без `storage`-чанка, было 4,85 = 4,26 + 0,59); `result` 5,59 (было 6,82; грузится с шага бюджета); `links` 0,27 (после копии номера); `attr` 0,68 (было 0,72).
 
+**Проверки r1** (`verify --zone convert`; красные чужие гейты — отдельно): check 0/0/0 (387 файлов) · unit 1896/1900 (зона — 1225 в `src/{components,lib}`) · zone-guard ✅ · contract src/dist ✅ · build 7 страниц · html-validate ✅ · budget 0 ошибок (HTML T27 19,4–20,1, каркас 427, инлайн-CSS 7,9, `site.css` 7,9) · overflow-360 ✅ (и 320/360/768/1024/1440 × 4 страницы — 0) · transfer ✅ (сценарий `form` 5,32 КБ, старт 5,43) · **LH mobile 4 × 100** (LCP 926–930 мс, h1 `.rest`/h1, CLS 0, TBT 0) · first-screen ✅ (кнопка записи 579–635 при 1366 × 657, диалог показа 490–546 при 360 × 640 и 375 × 553). Красные — чужие: `seo-assert` (`[route-contract]` 15 несданных страниц и `[mode]` по слову «ИНН» в подписи поля — в qa-gates уже по номеру), `link-graph` (ссылки на несданные страницы), `lint-content` (`/404.html`, `llms.txt` — core; `og.config.mjs` — media), `iptc` (кадры media), `layout` — только `[hyphen]` номера разрешений в `<Disclaimer>` core, `e2e` — `[forms-consent]` на `/kontakty/` и `/partneram/` (спека: ждёт поле «Имя» у `callback` 45 с, у `partner` не заполняет агентство и ИНН — просьба qa).
+
 | № | P | Итог |
 |---|---|---|
 | 1 | P0 | ✅ `.rest` `/partneram/` без «%» и ставок — текст core: «Фиксация клиента на 30 дней, после показа — на 90. Комиссия — своя у каждого ЖК»; «до 5 %» — в «Фиксации», таблице и сводке B14 |
@@ -107,11 +109,11 @@
 | 35 | P2 | ✅ «Шаг N из M»: 3а — номером «Как покупать», M без 3а (тест) |
 | 36 | P2 | ✅ почта — текстом без иконки (отступ колонки), «Отправить близким» — `share-2`, hover строк `#napisat` — chalk-100 во всю ширину |
 | 37 | P2 | ◐ дни 4 + 3 при < 24.375em, зона «Текст согласия» — `-4px -4px -8px` (не на текст своего согласия); `padding-block: 12px` у label согласия — нет: +48 px съели бы первый экран диалога (D98 п. 4, кнопка 490–546 при 375 × 553) |
-| 38 | P2 | ✅ `.rest` ≤ measure (с 64em — 42ch), имя офиса — SS4, часы — строкой с иконкой, eyebrow на `.page--ui` убран, кегли — `--fs-*`; «бульвар, 12» — `tp()` core |
+| 38 | P2 | ✅ `.rest` ≤ measure (с 64em — 56ch), имя офиса — SS4, часы — строкой с иконкой, eyebrow на `.page--ui` убран, кегли — `--fs-*`; «бульвар, 12» — `tp()` core |
 | 39 | P2 | ✅ B17 — «Для кого квартира?» чипами (тап → квиз на шаге 2), VIP — SS4 в H2 результата и в «Скоро» |
 | 40 | P0 | ◐ `result` — с шага бюджета (открытие квиза = остров 4,96 ≤ 6, T15/T16 ≤ 8), без `routes` (−1,2 КБ). Общие чанки с движком catalog — после `no-preload-helper` core в `main` (сейчас в `main` старый плагин: чанк `import()` с зависимостями ломает frame). Весь квиз > 6 — D у core (просьба) |
 | 41 | P0 | ✅ сценарий `form`: остров без `hours` и `storage` (часы — на отправке, хранилища — тем же форматом JSON без чанка), отправка — `send.ts`; `open` — на первом указателе: open 1,46 + остров 3,84 ≈ 5,3 ≤ 6 |
-| 42 | P0 | ✅ `/zapis-na-prosmotr/` desktop: «Что взять с собой», «Можно показ по видео» — секцией под формой (вне первого экрана), `.rest` с 64em — кегль лида в 42ch (две строки) |
+| 42 | P0 | ✅ `/zapis-na-prosmotr/` desktop: «Что взять с собой», «Можно показ по видео» — секцией под формой (вне первого экрана), `.rest` с 64em — кегль лида в 56ch (две строки), hero 32/12 — кнопка в первом экране 1366 × 657 |
 | 43 | P1 | ⏸ D: вторая ступень `send` 3,49 + `hours` 0,68 по первому вводу; открытие — 4,0. Тексты ошибок — в `send.ts`, коды стран — `Intl.DisplayNames` в острове |
 | 44 | P1 | ✅ `open.ts` грузится на первом признаке присутствия (`pointermove`, `pointerdown`, `keydown`, `scroll`) и при `userActivation.hasBeenActive` — к нажатию он есть, `showModal` без сети; «старт» не растёт (в замере старта ввода нет) |
 | 45 | P2 | ◐ `attr` — только `captureAttr` (`attrForLead` → `payload.attrOf`, тест — с `mergeAttr`): 0,72 → 0,68. ≤ 0,4 — только сменой формата `attr.v1` (80 §80.13) — просьба core |
@@ -204,3 +206,5 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/z
 - accept 2026-11-03 22:17 · `c887b93` · verify --zone convert: ❌ красный (dist-report/verify.md) — единственный красный гейт `lint`: 3 дубля селекторов core (`layout.css:415` `.subnav__list`, `ui.css:439` `.ftr__in`, `ui.css:458` `.ftr__idea`; в `main` так же), файлы зоны — 0; check 313, unit 1523/1524, zone-guard, contract — ✅; дальше verify не идёт — прогон `--skip lint,seo-assert,link-graph` (таблица этапа 2): build, html-validate, budget, overflow, transfer, LH 4 × 100 ✅, красные `layout` (`[hyphen]` `<Disclaimer>` core) и `e2e` (регистр пути, `h2.mjs` qa) — чужие
 
 - accept 2026-11-04 00:48 · `1a51dc9` · verify --zone convert: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-04 01:07 · `37b6593` · verify --zone convert: ❌ красный (dist-report/verify.md)
