@@ -167,6 +167,17 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 4. **Таунхаус T02:** три уровня одного контура (D75), лестница 1 000 × 3 000 у стены L, проём на 2–3 уровнях над ней; на верхних уровнях — холл 12,6 м² и гардеробные (площадь уровня задана контуром, жилая — целью).
 5. **Названия:** «Ванная» — с ванной, «Санузел» — с душем; у T02, L21, L27, L17 — «Холл» (тип `hall`) для просторной средней зоны.
 
+### Проверки этапа
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 0 ошибок, 0 предупреждений, 0 подсказок (194 файла) |
+| `vitest run` | ✅ зоны 412/412 (`src/lib/plan`); весь проект 802/803 — красный только `scripts/qa/spike-lib.test.ts` (qa) по таймауту 5 с под нагрузкой, отдельно зелёный |
+| `zone-guard plans` | ✅ чисто: 55 файлов, `src/data/catalog/**` — `[gen]` |
+| сборка зоны (`slot.sh … zone.sh build plans`) | ✅ prebuild (derive/scaffold/catalog/landings `--check`) + 2 страницы + 132 файла `/plans/*` |
+| `accept` | ❌ красный не по зоне: `lint-styles` EISDIR на симлинке `src/assets/media` (qa, уже в `.builds/inbox/qa.md` от complex и core) и тот же таймаут `spike-lib`; свои CSS и витрину проверил функциями `lintCss`/`lintAstroTemplate`/`lintSinks` — 0 |
+| Lighthouse mobile | ✅ 100 / 100 / 100 / 100 на `/_spike/t08/` (сборка `SPIKE=1`, h2 :4403): T08 с инлайн-`<PlanSvg>` и `plan.css` этапа · LCP 988 мс · TBT 0 · CLS 0 · крит. 58,9 КБ. Своих эталонов у plans нет (`templates: []`), T07/T08 эталонов (L13, L27, L31, T02) — у lot, `pending` |
+
 ### Входящие
 
 `.builds/inbox/plans.md` на начало этапа — пусто.
@@ -177,3 +188,5 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 |---|---|
 | lot | Классы подписей: `plan-label--alt` и `plan-mark--alt` заменены на `plan-v-*` (CSS — в `plan.css`, страницам ничего делать не нужно). `planMarkers()` — номера всех кружков (видимых при любом k): номер в экспликации может стоять у помещения, у которого в широком боксе строка. L13, L27, L31, T02 — точные, `isDraft()` для них `false` |
 | qa | `scripts/qa/spike-lib.test.ts` › `standinCss` под нагрузкой (load avg 27) не укладывается в 5 с vitest — отдельно проходит; предлагаю `{ timeout: 20_000 }` (в `.builds/inbox/qa.md`) |
+
+- accept 2026-11-03 18:57 · `cdb40cb` · verify --zone plans: ❌ красный (dist-report/verify.md)
