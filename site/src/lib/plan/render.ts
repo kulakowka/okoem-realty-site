@@ -2,13 +2,14 @@
 //   inline — инлайн 1Э T07/T08: классы plan-* (CSS — src/styles/plans/**), подписи <text> Onest, мебель и размеры
 //            слоями (переключатели — :has() у .plan-box), роза при известной ориентации;
 //   thumb  — файл /plans/{zhk}-{plan}{-m}.svg для <img>: только атрибуты, стены, окна, двери и заливки, толщины под
-//            бокс 240, без текста, мебели, размеров и розы;
+//            бокс 240 (натуральный размер — вдвое меньше, THUMB.natural), без текста, мебели, размеров и розы;
 //   png    — исходник PNG 2000 px (resvg): атрибуты, фон chalk-0, поле 80, названия 32 px Onest 500, линии × 2,5.
 // Координаты — целые в единицах 10 мм; стены, окна, полотна дверей, дуги, мебель — по одному path (§60.9).
 import type { PlanFile, PlanGeometry } from '../../types/catalog.ts';
-import { bbox, rectH, rectW, type Rect, type XY } from './geometry.ts';
+import { bbox, inflate, rectH, rectW, type Rect, type XY } from './geometry.ts';
+import { measure } from './fonts.ts';
 import { color } from './files.ts';
-import { layoutLabels, textBox, type LabelLayout } from './labels.ts';
+import { layoutLabels, showClass, textBox, type LabelLayout } from './labels.ts';
 import { PNG, THUMB, dimNormal, drawingRect, fit, inlineFs, inlineRect, LABEL_PX } from './scale.ts';
 import { doorSide, wallLoops, wallSpan } from './walls.ts';
 import { placePrims, type Prim } from './symbols.ts';
@@ -352,9 +353,13 @@ function levelParts(src: PlanGeometry, o: RenderOptions & { id: string; scale: n
     ? ''
     : ` font-family="Onest" font-weight="500" font-size="${fsU}" fill="${color('ink-800')}" text-anchor="middle"`;
   let labels = '';
+  const vis = (show: number) => {
+    const c = showClass(show);
+    return c ? ` ${c}` : '';
+  };
   for (const l of lab.labels) {
     const attrs = inline
-      ? ` class="plan-label plan-label--${kindOf.get(l.room)}${l.alt ? ' plan-label--alt' : ''}"`
+      ? ` class="plan-label plan-label--${kindOf.get(l.room)}${vis(l.show)}"`
       : l.fs
         ? textAttrs.replace(`font-size="${fsU}"`, `font-size="${n2(l.fs / U)}"`)
         : textAttrs;
@@ -373,43 +378,90 @@ function levelParts(src: PlanGeometry, o: RenderOptions & { id: string; scale: n
     const num = inline
       ? `<text x="${u(m.x)}" y="${u(m.base)}">${m.n}</text>`
       : `<text x="${u(m.x)}" y="${u(m.base)}" font-family="Onest" font-weight="600" font-size="${fsU}" fill="${color('ink-800')}" text-anchor="middle">${m.n}</text>`;
-    labels += inline ? `<g class="plan-mark${m.alt ? ' plan-mark--alt' : ''}">${circle}${num}</g>` : circle + num;
+    labels += inline ? `<g class="plan-mark${vis(m.show)}">${circle}${num}</g>` : circle + num;
   }
   body += inline ? `<g class="plan-labels" font-size="${fsU}">${labels}</g>` : labels;
 
   // роза
   let rect = o.rect;
   if (inline && o.north !== undefined) {
-    const spot = roseSpot(g, o.rect, o.scale);
+    const spot = roseSpot(g, o.rect, o.scale, o.north);
     rect = spot.view;
     body += rose(spot.cx, spot.cy, o.scale, o.north);
   }
   return { defs, body, rect };
 }
 
-/** Место розы «С» 24 px: свободный угол габарита (справа сверху → слева сверху → слева снизу), иначе — поле справа */
-export function roseSpot(g: PlanGeometry, view: Rect, scale: number): { cx: number; cy: number; view: Rect } {
-  const s = 28 / scale;
-  const shapes = [g.outline, ...(g.outdoor ?? []).map((o) => o.poly)].map((p) => bbox(p));
+/**
+ * Роза (30 §30.14.1, ревью фундамента P2-16): игла 24 px — северная половина залита, южная контуром — и «С» над
+ * остриём, буква не поворачивается. Размеры — px при --plan-k 1, от центра поворота.
+ */
+export const ROSE = { half: 12, w: 3.5, gap: 2, fs: 10, margin: 2 } as const;
+const turn = (deg: number) => {
+  const a = (Math.round(deg) * Math.PI) / 180;
+  return ([x, y]: readonly [number, number]): [number, number] => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+};
+/** Центр буквы «С» (px от центра иглы) и её полугабарит */
+function roseLetter(north: number): { at: [number, number]; hw: number; hh: number } {
+  const m = measure('С', ROSE.fs, 600);
+  return { at: turn(north)([0, -(ROSE.half + ROSE.gap + m.cap / 2)]), hw: m.w / 2, hh: m.cap / 2 };
+}
+/** Габарит розы при угле north, px от центра иглы (с полем) */
+export function roseBox(north: number): Rect {
+  const r = turn(north);
+  const pts = (
+    [
+      [0, -ROSE.half],
+      [ROSE.w, 0],
+      [0, ROSE.half],
+      [-ROSE.w, 0],
+    ] as const
+  ).map((p) => r(p));
+  const l = roseLetter(north);
+  pts.push([l.at[0] - l.hw, l.at[1] - l.hh], [l.at[0] + l.hw, l.at[1] + l.hh]);
+  return inflate(
+    {
+      x0: Math.min(...pts.map((p) => p[0])),
+      x1: Math.max(...pts.map((p) => p[0])),
+      y0: Math.min(...pts.map((p) => p[1])),
+      y1: Math.max(...pts.map((p) => p[1])),
+    },
+    ROSE.margin,
+  );
+}
+
+/** Место розы: свободный угол габарита (справа сверху → слева сверху → слева снизу), иначе — поле справа */
+export function roseSpot(g: PlanGeometry, view: Rect, scale: number, north = 0): { cx: number; cy: number; view: Rect } {
+  const rb = roseBox(north);
+  const [w, h] = [rectW(rb) / scale, rectH(rb) / scale];
+  const dims = (g.dims ?? []).map((d) => {
+    const [nx, ny] = dimNormal(d.a, d.b);
+    return bbox([d.a, d.b, ...[d.a, d.b].map(([x, y]) => [x + nx * 800, y + ny * 800] as XY)]);
+  });
+  const shapes = [g.outline, ...(g.outdoor ?? []).map((o) => o.poly)].map((p) => bbox(p)).concat(dims);
   const corners: Rect[] = [
-    { x0: view.x1 - s, x1: view.x1, y0: view.y0, y1: view.y0 + s },
-    { x0: view.x0, x1: view.x0 + s, y0: view.y0, y1: view.y0 + s },
-    { x0: view.x0, x1: view.x0 + s, y0: view.y1 - s, y1: view.y1 },
+    { x0: view.x1 - w, x1: view.x1, y0: view.y0, y1: view.y0 + h },
+    { x0: view.x0, x1: view.x0 + w, y0: view.y0, y1: view.y0 + h },
+    { x0: view.x0, x1: view.x0 + w, y0: view.y1 - h, y1: view.y1 },
   ];
+  const at = (c: Rect) => ({ cx: c.x0 - rb.x0 / scale, cy: c.y0 - rb.y0 / scale });
   const free = corners.find((c) => !shapes.some((b) => b.x0 < c.x1 && c.x0 < b.x1 && b.y0 < c.y1 && c.y0 < b.y1));
-  if (free) return { cx: (free.x0 + free.x1) / 2, cy: (free.y0 + free.y1) / 2, view };
-  return { cx: view.x1 + s / 2, cy: view.y0 + s / 2, view: { ...view, x1: view.x1 + s } };
+  if (free) return { ...at(free), view };
+  const side = { x0: view.x1, x1: view.x1 + w, y0: view.y0, y1: view.y0 + h };
+  return { ...at(side), view: { ...view, x1: side.x1, y1: Math.max(view.y1, side.y1) } };
 }
 
 function rose(cx: number, cy: number, scale: number, north: number): string {
-  const r = 11 / scale;
-  const fs = 10 / scale;
-  const t = textBox('С', fs, cx, cy, 600);
-  const tip = r + 5 / scale;
+  const p = (x: number, y: number) => `${u(cx + x / scale)} ${u(cy + y / scale)}`;
+  const { half, w } = ROSE;
+  const tr = ` transform="rotate(${Math.round(north)} ${u(cx)} ${u(cy)})"`;
+  const l = roseLetter(north);
+  const fs = ROSE.fs / scale;
+  const t = textBox('С', fs, cx + l.at[0] / scale, cy + l.at[1] / scale, 600);
   return (
-    `<g class="plan-rose"><circle cx="${u(cx)}" cy="${u(cy)}" r="${u(r)}"/>` +
-    `<path d="M${u(cx)} ${u(cy - tip)}L${u(cx + 3.5 / scale)} ${u(cy - r + 1 / scale)}H${u(cx - 3.5 / scale)}Z" transform="rotate(${Math.round(north)} ${u(cx)} ${u(cy)})"/>` +
-    `<text x="${u(cx)}" y="${u(t.base)}" font-size="${n2(fs / U)}">С</text></g>`
+    `<g class="plan-rose"><path class="plan-rose-s" d="M${p(0, -half)}L${p(w, 0)}L${p(0, half)}L${p(-w, 0)}Z"${tr}/>` +
+    `<path d="M${p(0, -half)}L${p(w, 0)}L${p(-w, 0)}Z"${tr}/>` +
+    `<text x="${u(cx + l.at[0] / scale)}" y="${u(t.base)}" font-size="${n2(fs / U)}">С</text></g>`
   );
 }
 
@@ -448,8 +500,8 @@ function renderLevel(file: PlanFile, o: RenderOptions): string {
     const rect = drawingRect(g);
     const k = fit(rect, THUMB.w, THUMB.h); // px на мм
     const p = levelParts(g, { ...o, id, scale: k, fs: LABEL_PX / k, rect: mirrorRect(rect, g, !!o.mirrored) });
-    const w = Math.round(rectW(rect) * k);
-    const h = Math.round(rectH(rect) * k);
+    const w = Math.round(rectW(rect) * k * THUMB.natural);
+    const h = Math.round(rectH(rect) * k * THUMB.natural);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb(p.rect)}" width="${w}" height="${h}">${p.defs ? `<defs>${p.defs}</defs>` : ''}${p.body}</svg>`;
   }
   // inline
@@ -508,7 +560,7 @@ function renderPngSvg(file: PlanFile, o: RenderOptions): string {
   );
 }
 
-/** Пиксельный размер миниатюры (для <img width height>) */
+/** Пиксельный размер миниатюры в боксе 240 × 210 (для <img width height>; натуральный у файла — × THUMB.natural) */
 export function thumbSize(file: PlanFile, level = 1): { w: number; h: number } {
   const r = drawingRect(levelOf(file, level));
   const k = fit(r, THUMB.w, THUMB.h);

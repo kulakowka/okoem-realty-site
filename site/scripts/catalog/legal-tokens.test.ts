@@ -13,12 +13,17 @@ const SITE = fileURLToPath(new URL('../../', import.meta.url));
 const cat = loadCatalog(legendAt(ANCHOR));
 const sp = (s: string) => s.replace(/[  ]/g, ' ');
 
-/** Файлы под проверкой (70 §70.18); каталогов content ещё может не быть — тогда только disclaimer.ts */
+/**
+ * Файлы под проверкой (70 §70.18); каталогов content ещё может не быть — тогда только disclaimer.ts.
+ * `pages/kvartiry/**` — тексты посадочных со словарём посадочной (`lots.*`, `zhk.*`, `{n|а,б,в}`): их разрешимость
+ * проверяет content (`components/content/content.test.ts`, `landingTokens()`), не legalTokens().
+ */
+const LANDING_TEXTS = join(SITE, 'src/content/pages/kvartiry');
 function sources(): string[] {
   const walk = (dir: string): string[] =>
     existsSync(dir) ? readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)])) : [];
   const legal = walk(join(SITE, 'src/content/legal')).filter((f) => f.endsWith('.md'));
-  const pages = walk(join(SITE, 'src/content/pages')).filter((f) => /\.(md|mdx|ya?ml|json)$/.test(f));
+  const pages = walk(join(SITE, 'src/content/pages')).filter((f) => /\.(md|mdx|ya?ml|json)$/.test(f) && !f.startsWith(LANDING_TEXTS));
   return [...legal, ...pages, join(SITE, 'src/components/ui/disclaimer.ts')].filter(existsSync);
 }
 
