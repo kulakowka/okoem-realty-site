@@ -1,0 +1,133 @@
+---
+// Витрина зоны media (только `astro dev`, /dev/media/): все кадры манифеста через <Img> по ЖК и кропы мест 90 §90.15.3,
+// 95 иконок спрайта на 16 / 20 / 24 / 40, фавиконы и 10 OG — глазами проверить мастера, фокусы, рамы видов, метку ИИ,
+// читаемость иконок на 16 px (ревью P2-14). Классы — каркаса core (у media своего CSS нет).
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Img from '~/components/ui/Img.astro';
+import { IMG, manifest, type ImgPreset } from '~/lib/images';
+import Icon from '~/components/ui/Icon.astro';
+import { ZHK } from '~/components/layout/chrome-data';
+import { ICON_GROUPS } from '../../scripts/media/icons.ts';
+import { RAZDEL } from '../../scripts/media/og.config.mjs';
+
+/** Лист кадров: мастер целиком, 240/480w */
+const THUMB: ImgPreset = {
+  name: 'devThumb',
+  sizes: '(min-width:64em) 8vw, (min-width:37.5em) 12vw, 25vw',
+  sources: [{ widths: [240, 480] }],
+};
+const frames = Object.keys(manifest).filter((k) => !k.includes('~'));
+const groups = [
+  ...ZHK.map((z) => ({ key: z.id, title: `ЖК «${z.name}»`, ids: frames.filter((id) => manifest[id]?.zhk === z.id) })),
+  { key: 'G', title: 'Общие кадры', ids: frames.filter((id) => !manifest[id]?.zhk) },
+];
+const crops = Object.keys(manifest).length - frames.length;
+const ICON_TITLE: Record<keyof typeof ICON_GROUPS, string> = {
+  ui: 'UI',
+  actions: 'Действия',
+  buy: 'Покупка',
+  flat: 'Квартира',
+  place: 'Место',
+  brand: 'Бренды',
+  own: 'Свои',
+};
+/** 10 файлов D62 (make-og.mjs → public/og/) */
+const OG = [...ZHK.map((z) => `zhk-${z.slug}`), 'default', ...Object.keys(RAZDEL)];
+const FAVICONS = ['favicon.svg', 'favicon-120.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-maskable-512.png'];
+/** Места 90 §90.15.3 на кадрах ТЗ: пресет — id */
+const places: { title: string; id: string; preset: ImgPreset }[] = [
+  { title: 'Hero T03 (m115 · 3x2 · 21x9)', id: 'tz-EXT', preset: IMG.heroZhk },
+  { title: 'ZhkCard feature (4x5 · мастер · 5x3)', id: 'tz-EXT', preset: IMG.zhkFeature },
+  { title: 'Вид на лоте (win-3x2 · win-21x9)', id: 'tz-VIEW-water-high', preset: IMG.view },
+  { title: 'Отделка B04 (4x5 · мастер)', id: 'tz-INT1', preset: IMG.interior },
+  { title: 'Стройка B08 (мастер)', id: 'tz-BUILD-4', preset: IMG.construction },
+  { title: 'Лента T03 (4x5 · 3x2)', id: 'sl-YARD', preset: IMG.gallery },
+];
+---
+
+<Base page="ui" barProfile="default">
+  <Head
+    slot="head"
+    title="Витрина media | Окоём"
+    description="Витрина зоны media: все кадры манифеста по жилым комплексам, кропы мест, рамы видов из окна и метки ИИ для проверки глазами."
+  />
+  <Fragment slot="hero">
+    <section class="site-hero container">
+      <h1>
+        <span class="main">Витрина media</span>
+        <span class="rest">
+          {frames.length} кадров и {crops} кропов манифеста
+        </span>
+      </h1>
+      <Img id="vl-EXT" sizes={IMG.heroHome} priority />
+    </section>
+  </Fragment>
+  <section class="section container">
+    <h2>Места кадров</h2>
+    {places.map((p) => (
+      <section class="section">
+        <h3>{p.title}</h3>
+        <Img id={p.id} sizes={p.preset} />
+      </section>
+    ))}
+  </section>
+  <section class="section container" id="icons">
+    <h2>Иконки · 95 (16 · 20 · 24 · 40)</h2>
+    {Object.entries(ICON_GROUPS).map(([g, names]) => (
+      <section class="section">
+        <h3>
+          {ICON_TITLE[g as keyof typeof ICON_GROUPS]} · {names.length}
+        </h3>
+        <ul role="list" class="grid">
+          {names.map((n) => (
+            <li>
+              <Icon name={n} class="icon--16" />
+              <Icon name={n} class="icon--20" />
+              <Icon name={n} />
+              <Icon name={n} class="icon--40" />
+              <p class="eyebrow">{n}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </section>
+  <section class="section container" id="favicons">
+    <h2>Фавиконы</h2>
+    <ul role="list" class="grid">
+      {FAVICONS.map((f) => (
+        <li>
+          <img src={`/${f}`} width="96" height="96" alt="" loading="lazy" />
+          <p class="eyebrow">{f}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+  <section class="section container" id="og">
+    <h2>OG · {OG.length}</h2>
+    <ul role="list" class="grid">
+      {OG.map((n) => (
+        <li>
+          <img src={`/og/${n}.jpg`} width="1200" height="630" alt="" loading="lazy" />
+          <p class="eyebrow">{n}.jpg</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+  {groups.map((g) => (
+    <section class="section container" id={`g-${g.key}`}>
+      <h2>
+        {g.title} · {g.ids.length}
+      </h2>
+      <ul role="list" class="grid">
+        {g.ids.map((id) => (
+          <li>
+            <Img id={id} sizes={THUMB} />
+            <p class="eyebrow">{id.replace(/-/g, '-\u200b')}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</Base>

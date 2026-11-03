@@ -1,0 +1,1079 @@
+{
+ "_meta": {
+  "group": "G",
+  "phase": "M3 (tier A) + M5 (tier B) + M6 (tier C), zhk = null (90 §90.13)",
+  "date": "2026-11-03",
+  "zone": "media",
+  "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+  "items": [
+   "G-FRAME-premium",
+   "G-FRAME-business",
+   "G-OFFICE",
+   "G-MAKET",
+   "G-PARK",
+   "G-STOR",
+   "G-COM",
+   "G-KEYS"
+  ],
+  "budget_group": {
+   "plan": 6,
+   "pool_40pct": 2.4,
+   "cap": 8.4
+  },
+  "balance_baseline_D49": 441.11,
+  "balance_at_group_start": 427.36,
+  "price_check": {
+   "at": "2026-11-03T08:42Z",
+   "model": "nano_banana_pro",
+   "params": "2k, 16:9, count 1, get_cost",
+   "credits": 2,
+   "table_90_4": 2,
+   "ok": true
+  },
+  "notes": "Баланс общий для параллельных групп; spent группы — сумма credits её заданий. Сервер в jobs_wait называет модель nano_banana_2 — это внутреннее имя задания nano_banana_pro (цена 2 кр. = таблица §90.4). Сырые файлы — media/raw/ (вне git).",
+  "tier_bc": {
+   "at": "2026-11-03T10:39Z",
+   "items_B": [
+    "G-MAKET",
+    "G-PARK",
+    "G-STOR",
+    "G-COM"
+   ],
+   "items_C": [
+    "G-KEYS"
+   ],
+   "budget": {
+    "plan_B": 8,
+    "plan_C": 2,
+    "cap_total_D49": 290,
+    "stop_rule": "(441,11 − balance) ≥ 270 → урезание §90.12, стоп 285; C только при факте с начала < 230"
+   },
+   "balance_checks": [
+    {
+     "at": "10:38Z",
+     "credits": 284.36,
+     "spent_vs_baseline": 156.75,
+     "before": "пакет 1 (B×4 + C×1): < 230 → C разрешён"
+    },
+    {
+     "at": "10:43Z",
+     "credits": 248.36,
+     "spent_vs_baseline": 192.75,
+     "before": "ретрай G-MAKET (429, не принят сервером, 0 заданий)"
+    },
+    {
+     "at": "10:45Z",
+     "credits": 234.36,
+     "spent_vs_baseline": 206.75,
+     "before": "ретрай G-MAKET (повтор)"
+    },
+    {
+     "at": "10:55Z",
+     "credits": 220.36,
+     "spent_vs_baseline": 220.75,
+     "after": "все задания группы завершены"
+    }
+   ],
+   "price_check": {
+    "model": "nano_banana_pro",
+    "params": "2k, 3:2, 1 image_reference, get_cost",
+    "credits": 2,
+    "table_90_4": 2,
+    "ok": true
+   },
+   "refs": {
+    "vl-LOBBY": "job b81a0728 (неизменённый результат; финал принят в manifest-vl.json)",
+    "tz-EXT": "media deca29ab (sha c14bbaea = финал media/raw/tz-EXT.png)",
+    "tz-BOARD": "media a90e9635 (sha b30b51e7 = media/raw/tz-BOARD.png)",
+    "vl-INT1": "media 12b1bedc (sha 6fc92ffc = финал media/raw/vl-INT1.png)"
+   },
+   "notes": "Баланс общий с параллельными группами: между проверками он падал и на их задания. spent группы за B/C — 12 кр. (6 заданий × 2). use_unlim: false во всех заданиях."
+  }
+ },
+ "jobs": [
+  {
+   "job_id": "b404dd49-1d8e-4a84-8db7-75881242da0c",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:43:02Z",
+   "id": "G-FRAME-premium",
+   "attempt": "first (промпт шот-листа + \\n\\n + negative, без рефов, 2k 16:9)",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084256_b404dd49-1d8e-4a84-8db7-75881242da0c.png",
+   "file": "media/raw/G-FRAME-premium.orig.png",
+   "status": "selected-base",
+   "reason": "материалы и свет хорошие (бронза, дубовый подоконник, лён, ровный ключ), текста нет; поля не по §90.9: верха нет (зелень до края), справа импост + вторая створка с зеленью, низ стекла 78,4 % → локальная перекомпоновка 0 кр."
+  },
+  {
+   "job_id": "f7b766c3-a8ba-4eda-ba60-e7a6b67b0aa9",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:43:02Z",
+   "id": "G-FRAME-business",
+   "attempt": "first (промпт шот-листа + \\n\\n + negative, без рефов, 2k 16:9)",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084256_f7b766c3-a8ba-4eda-ba60-e7a6b67b0aa9.png",
+   "file": "media/raw/G-FRAME-business.orig.png",
+   "status": "selected-base",
+   "reason": "графит, светлый камень, лён, ключ почти чистый #00FF00; поля не по §90.9: над фрамугой (9,6–18,2 %) зелёная верхняя створка с ручкой, справа импост + вторая створка, штора 11,3 %, низ стекла 82 % → локальная перекомпоновка 0 кр."
+  },
+  {
+   "job_id": "1b2e0d6a-ff51-4ce2-90a5-df665695ccf7",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:06:49Z",
+   "id": "G-OFFICE",
+   "attempt": "first (промпт шот-листа + \\n\\n + negative; medias: image_references = job b81a0728 — vl-LOBBY, verdict approved в manifest-vl.json; 2k 3:2)",
+   "refs": [
+    "b81a0728-c922-4393-94ac-ff68d962a7ed"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_090649_1b2e0d6a-ff51-4ce2-90a5-df665695ccf7.png",
+   "file": "media/raw/G-OFFICE.orig.png",
+   "status": "selected-base",
+   "reason": "композиция, свет слева, материалы (известняк, дуб, лён) и стиль vl-LOBBY — ок, людей и экранов нет; дефекты < 3 %: 3 башни ≈ 20 эт. в макете (не бренд 4–9 эт.) и плашка-псевдоярлык на цоколе макета → локальная ретушь 0 кр."
+  },
+  {
+   "job_id": "773a4cd4-acac-4c38-bbd5-f52d45275546",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:39:42Z",
+   "id": "G-MAKET",
+   "attempt": "first (промпт шот-листа + \\n\\n + negative, 2k 3:2; image_references = job b81a0728 — vl-LOBBY)",
+   "refs": [
+    "b81a0728-c922-4393-94ac-ff68d962a7ed"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_103942_773a4cd4-acac-4c38-bbd5-f52d45275546.png",
+   "file": "media/raw/candidates/G-MAKET-a.orig.png",
+   "status": "rejected",
+   "reason": "диптих: левая половина — руки и макет, правая — другая фотография (интерьер квартиры); макет — домики со скатными кровлями; кроп в 3:2 невозможен"
+  },
+  {
+   "job_id": "e1e1aa01-2041-4092-9df9-36b4b2bdc70c",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:39:42Z",
+   "id": "G-PARK",
+   "attempt": "first (промпт шот-листа + \\n\\n + negative, 2k 3:2; image_references = job b81a0728 — vl-LOBBY)",
+   "refs": [
+    "b81a0728-c922-4393-94ac-ff68d962a7ed"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_103942_e1e1aa01-2041-4092-9df9-36b4b2bdc70c.png",
+   "file": "media/raw/G-PARK.orig.png",
+   "status": "selected-base",
+   "reason": "чистый паркинг без машин и номеров, колонны вертикальны; на боку зарядных станций — 2 наклейки с псевдотекстом и 2 значка на лицевой панели → клон 0 кр."
+  },
+  {
+   "job_id": "f21d2a87-1756-4762-9afe-3352c95c1c41",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:39:42Z",
+   "id": "G-STOR",
+   "attempt": "first (промпт шот-листа + \\n\\n + negative, 2k 3:2; image_references = job b81a0728 — vl-LOBBY)",
+   "refs": [
+    "b81a0728-c922-4393-94ac-ff68d962a7ed"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_103942_f21d2a87-1756-4762-9afe-3352c95c1c41.png",
+   "file": "media/raw/G-STOR.orig.png",
+   "status": "selected-base",
+   "reason": "ряд одинаковых серых дверей без номеров, одна открыта — пустая кладовая со стеллажом; на верхней кромке открытой створки — металлическая табличка с гравировкой → лечащий клон 0 кр."
+  },
+  {
+   "job_id": "ccc41f92-c9e2-4131-9a79-9fbaf1808d9e",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:39:42Z",
+   "id": "G-COM",
+   "attempt": "first (промпт шот-листа + \\n\\n + negative, 2k 3:2; image_references = media deca29ab — tz-EXT, media a90e9635 — tz-BOARD)",
+   "refs": [
+    "deca29ab-51ae-4023-bc35-91138ce203f1",
+    "a90e9635-811e-4330-beae-275d3116dad7"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_103942_ccc41f92-c9e2-4131-9a79-9fbaf1808d9e.png",
+   "file": "media/raw/G-COM.orig.png",
+   "status": "selected-base",
+   "reason": "песочный кирпич и графитовые рамы tz, пустой white-box за стеклом, молодые липы, сосны, вывесок, людей и машин нет; ретушь не нужна"
+  },
+  {
+   "job_id": "999e2411-7de0-4d0c-8ce0-71d6bb1d000e",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:39:42Z",
+   "id": "G-KEYS",
+   "attempt": "first (промпт шот-листа + \\n\\n + negative, 2k 3:2; image_references = media 12b1bedc — vl-INT1)",
+   "refs": [
+    "12b1bedc-17aa-424e-850c-48b9dd744777"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_103942_999e2411-7de0-4d0c-8ce0-71d6bb1d000e.png",
+   "file": "media/raw/G-KEYS.orig.png",
+   "status": "selected-base",
+   "reason": "рука ладонью вверх, анатомия цела (большой палец прижимает кольцо, 4 пальца), бирка гладкая, текста нет, свет слева; дуб насыщенный → грейд"
+  },
+  {
+   "job_id": null,
+   "model": "nano_banana_pro",
+   "credits": 0,
+   "at": "2026-11-03T10:43Z",
+   "id": "G-MAKET",
+   "attempt": "retry 1 — отказ сервера 429 rate_limit_reached, submitted 0/1 (задание не создано, кредиты не списаны)",
+   "result": null,
+   "status": "failed-submit"
+  },
+  {
+   "job_id": "d036dd6a-6543-4b50-bf60-2e414192fb48",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:45:29Z",
+   "id": "G-MAKET",
+   "attempt": "retry 1 (промпт шот-листа + «One single continuous photograph… not a diptych», макет «a row of flat-roofed four-storey houses with roof terraces», фон — размытая студия из известняка и дуба; negative + «No diptych, no split-screen, no second photograph, no pitched roofs on the model»; реф job b81a0728)",
+   "refs": [
+    "b81a0728-c922-4393-94ac-ff68d962a7ed"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104529_d036dd6a-6543-4b50-bf60-2e414192fb48.png",
+   "file": "media/raw/G-MAKET.orig.png",
+   "status": "selected-base",
+   "reason": "один кадр; макет — ряд 4-этажных домов с плоской кровлей и домами на крыше (близко к vl), рельеф слоями, свет из окна слева; дефекты: торс в рубашке в правой трети (бриф — только руки и предплечья) и линейка с псевдоцифрами → кроп 3:2 0 кр."
+  }
+ ],
+ "frames": [
+  {
+   "id": "G-FRAME-premium",
+   "status": "approved",
+   "job_id": "b404dd49-1d8e-4a84-8db7-75881242da0c",
+   "file": "media/raw/G-FRAME-premium.png",
+   "orig": "media/raw/G-FRAME-premium.orig.png",
+   "sha256": "17cff4973f422b90162941d7930391d422e0c26d4d05a6f38e0ad1f172844ac1",
+   "w": 2752,
+   "h": 1536,
+   "focus": [
+    0.58,
+    0.5
+   ],
+   "horizonY": null,
+   "use": [
+    "рама композита «Вид из окна»: vl, sl",
+    "не публикуется"
+   ],
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/frame-rebuild.mjs premium",
+     "credits": 0,
+     "what": "кроп x 16…2488 (край шторы; вторая створка — до её штапика); разделимая кусочно-линейная раскладка по осям: штора 1:1, стекло ×1,12 по x и ×0,93 по y, правая вертикаль ×1,15, низ (брус, подоконник, плинтус, пол) 334 → 215 px; верх 0–13,4 %: оголовок рамы — зеркало нижнего бруса той же рамы (штапик к стеклу), над ним гладкая стена (тёплый нейтральный, градиент, тень примыкания, шум σ 2), штора поверх по прямой кромке; ключ k ≥ 0,98 → ровно #00FF00",
+     "file": "media/raw/work/G-FRAME-premium.rebuilt.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.01,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 200–300 % по раме, шторе, подоконнику, полу",
+      "found": 0,
+      "pass": true
+     },
+     "4_frame_integrity": {
+      "pass": true,
+      "note": "профили прямые, стыки оголовка с импостом и шторой чистые, швов раскладки не видно; на правом краю — фрагмент второй створки с диагональю угла (деталь рамы)"
+     },
+     "7_grade": "n/a (§90.14: «все, кроме рам»)",
+     "12_frame_zones": {
+      "tool": "tools/frame-zones.mjs (= zones --frame, ключ k = smoothstep(40,100,G−max(R,B)) как в import-media)",
+      "fields": {
+       "curtainLeftPct": 7.4,
+       "frameRightPct": 8.6,
+       "transomTopPct": 13.4,
+       "sillPct": 86.1
+      },
+      "ranges": {
+       "curtainLeftPct": [
+        6,
+        9
+       ],
+       "frameRightPct": [
+        8,
+        12
+       ],
+       "transomTopPct": [
+        12,
+        17
+       ],
+       "sillPct": [
+        84,
+        88
+       ]
+      },
+      "key": {
+       "glassBox": [
+        205,
+        206,
+        2515,
+        1322
+       ],
+       "meanRGB": [
+        0,
+        255,
+        0
+       ],
+       "sdRGB": [
+        0,
+        0,
+        0
+       ],
+       "softPct": 0,
+       "holesPct": 0,
+       "innerMullions": 0
+      },
+      "spillOutsideKeyPct": 0.4,
+      "orig": {
+       "curtainLeftPct": 8.1,
+       "frameRightPct": 0,
+       "transomTopPct": 0,
+       "sillPct": 78.4,
+       "pass": false
+      },
+      "pass": true
+     },
+     "composite_test": {
+      "pass": true,
+      "note": "пробный композит по §90.9 (k, despill, растушёвка) с vl-EXT как плитой + кропы win-21x9, win-3x2, win-4x5: зелёной каймы нет, в 21:9 рама — тонкие полосы сверху/снизу; файлы — scratchpad, не артефакт"
+     }
+    },
+    "verdict": "accepted",
+    "notes": "Поля §90.9 достигнуты геометрической перекомпоновкой (0 кр.) вместо перегенерации: модель держит материалы, но игнорирует проценты, а пул группы — 2,4 кр. (1 задание) и нужен офису. Добавленный верх (13,4 % высоты) — отклонение от правила «> 3 % — перегенерация»; рамы не публикуются, в кропах win-* виден только штапик/край оголовка."
+   },
+   "retries": 0
+  },
+  {
+   "id": "G-FRAME-business",
+   "status": "approved",
+   "job_id": "f7b766c3-a8ba-4eda-ba60-e7a6b67b0aa9",
+   "file": "media/raw/G-FRAME-business.png",
+   "orig": "media/raw/G-FRAME-business.orig.png",
+   "sha256": "835da5ca5cfb64e9926d4087291f455f6f929bf43256be375beef8e1fad6e3aa",
+   "w": 2752,
+   "h": 1536,
+   "focus": [
+    0.58,
+    0.5
+   ],
+   "horizonY": null,
+   "use": [
+    "рама композита «Вид из окна»: tz, oy, sg",
+    "не публикуется"
+   ],
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/frame-rebuild.mjs business",
+     "credits": 0,
+     "what": "кроп x 105…2611 (лишняя штора; вторая створка — до штапика), верх с row 154: верхняя створка с ручкой убрана, своя фрамуга стала оголовком (1:1); кусочно-линейная раскладка: стекло ×1,11 по x, ×1,12 по y, правая вертикаль ×1,05, низ 279 → 215 px; над оголовком 0–6,25 % — гладкая светлая стена, на импосте справа оголовок продолжен плоской частью профиля; штора поверх по прямой кромке, despill кромки; ключ k ≥ 0,98 → ровно #00FF00",
+     "file": "media/raw/work/G-FRAME-business.rebuilt.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.01,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 200–300 %",
+      "found": 0,
+      "pass": true,
+      "note": "ручка створки (была в верхних 5 %) вырезана кропом"
+     },
+     "4_frame_integrity": {
+      "pass": true,
+      "note": "профили прямые, Т-стык оголовка и импоста чистый; на правом краю — угол второй створки (деталь рамы)"
+     },
+     "7_grade": "n/a (§90.14: «все, кроме рам»)",
+     "12_frame_zones": {
+      "tool": "tools/frame-zones.mjs",
+      "fields": {
+       "curtainLeftPct": 7.5,
+       "frameRightPct": 8.5,
+       "transomTopPct": 14.5,
+       "sillPct": 86.1
+      },
+      "ranges": {
+       "curtainLeftPct": [
+        6,
+        9
+       ],
+       "frameRightPct": [
+        8,
+        12
+       ],
+       "transomTopPct": [
+        12,
+        17
+       ],
+       "sillPct": [
+        84,
+        88
+       ]
+      },
+      "key": {
+       "glassBox": [
+        206,
+        223,
+        2516,
+        1321
+       ],
+       "meanRGB": [
+        0,
+        255,
+        0
+       ],
+       "sdRGB": [
+        0,
+        0,
+        0
+       ],
+       "softPct": 0,
+       "holesPct": 0,
+       "innerMullions": 0
+      },
+      "spillOutsideKeyPct": 0.4,
+      "orig": {
+       "curtainLeftPct": 11.3,
+       "frameRightPct": 0,
+       "transomTopPct": 0,
+       "sillPct": 82.0,
+       "pass": false
+      },
+      "pass": true
+     },
+     "composite_test": {
+      "pass": true,
+      "note": "пробный композит с vl-EXT + win-21x9 / 3x2 / 4x5: кромки чистые"
+     }
+    },
+    "verdict": "accepted",
+    "notes": "Как у premium: поля приведены перекомпоновкой 0 кр.; синтезирована только полоса стены 6,25 % над своей фрамугой."
+   },
+   "retries": 0
+  },
+  {
+   "id": "G-OFFICE",
+   "status": "approved",
+   "job_id": "1b2e0d6a-ff51-4ce2-90a5-df665695ccf7",
+   "file": "media/raw/G-OFFICE.png",
+   "orig": "media/raw/G-OFFICE.orig.png",
+   "sha256": "23e376f41062cedd09ebc18dee34f0b44fd35c92a949f6542004f8d7d970ca80",
+   "w": 2528,
+   "h": 1696,
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "horizonY": null,
+   "alt": "ИИ-визуализация: офис продаж «Окоём» с макетом квартала",
+   "caption": null,
+   "crops": [
+    "4x5",
+    "21x9"
+   ],
+   "use": [
+    "T27 /kontakty/, /zapis-na-prosmotr/, /partneram/",
+    "B14 «Офис и запись» (T01, T03, T06, T10, T12): карточка офиса"
+   ],
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/bg-fill.cjs 1139,912,1337,971 3 rim",
+     "credits": 0,
+     "what": "3 башни макета срезаны до кровель соседних корпусов (y 972): фон стены — интерполяция по строкам между образцами слева/справа + шум σ 0,86, блик кромки кровли; площадь 0,28 %",
+     "file": "media/raw/work/G-OFFICE.fill.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/clone-patch.cjs 1637,1174,22,11 -40,0 4",
+     "credits": 0,
+     "what": "серая плашка-«ярлык» на торце белого цоколя макета (псевдотекст) убрана клоном",
+     "file": "media/raw/work/G-OFFICE.retouched.png"
+    },
+    {
+     "step": 3,
+     "tool": "tools/grade-neutral.mjs --to vl-EXT",
+     "credits": 0,
+     "what": "грейд по нейтралям: каналы [0,97; 1,005; 1,03] (предел ±3 %), без гаммы по L* p50",
+     "file": "media/raw/work/G-OFFICE.graded.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.11,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 200–500 %: образцы фасадов на полках, макет и цоколь, улица за окном, потолок",
+      "found": 1,
+      "fixed": 1,
+      "pass": true,
+      "note": "образцы — чистые плиты; дорожная разметка за окном — линия, не знак"
+     },
+     "4_windows_reflections": {
+      "pass": true,
+      "note": "в остеклении — бульвар с липами и каменный простенок соседнего крыла снаружи, «второго дома» в стекле нет; машин и людей нет"
+     },
+     "brand_model": {
+      "pass": true,
+      "note": "после ретуши макет — средне-/малоэтажная застройка у реки, без башен; подписей и ярлыков нет"
+     },
+     "light": {
+      "pass": true,
+      "note": "утреннее солнце из окна слева, тени вправо — как в промпте и у vl-LOBBY"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check",
+      "to_vl_EXT": {
+       "db": 4.24,
+       "da": 1.47,
+       "dLp50": -2.39,
+       "pass": false
+      },
+      "to_vl_INT1": {
+       "db": 2.24,
+       "dLp50": 10.07
+      },
+      "to_vl_LOBBY": {
+       "db": -0.76,
+       "dLp50": 7.96
+      },
+      "note": "|Δb*| к vl-EXT 4,24 > 4 на 0,24 при правке каналов на пределе ±3 %; ΔL* p50 −2,39 в норме. Причина — реф шот-листа vl-LOBBY (сам 5,0 к vl-EXT, принят группой vl по vl-INT1): офис к нему −0,76, к vl-INT1 2,24. Ретрай не лечит (тот же реф задаёт грейд) — принят с отклонением, решение за ядром"
+     },
+     "13_budget_preview": {
+      "avif_q50_KB": {
+       "master@1440": 34.5,
+       "master@2528": 70.7,
+       "4x5@540": 6.7,
+       "4x5@1080": 15.8,
+       "21x9@1440": 29.5,
+       "21x9@2528": 61.0
+      },
+      "limit": "B04/G-*: 1440w ≤ 160",
+      "pass": true
+     },
+     "crops_visual": {
+      "pass": true,
+      "note": "4x5 по focus 0,5 — макет по центру, полки справа; 21x9 — окно, макет, полки"
+     }
+    },
+    "verdict": "accepted",
+    "notes": "Принят с одним отклонением п. 7 (Δb* 4,24 к vl-EXT). Если ядро держит порог строго — ретрай 2 кр. помещается в остаток пула группы (2,4 из cap 8,4), но тот же реф vl-LOBBY вероятно даст тот же тёплый баланс."
+   },
+   "retries": 0
+  },
+  {
+   "id": "G-MAKET",
+   "tier": "B",
+   "status": "approved",
+   "job_id": "d036dd6a-6543-4b50-bf60-2e414192fb48",
+   "file": "media/raw/G-MAKET.png",
+   "orig": "media/raw/G-MAKET.orig.png",
+   "sha256": "fdacf365916a3b5896f12a69a8a00a48abf0d5e666bc5a89107e810d73979e83",
+   "w": 1662,
+   "h": 1108,
+   "focus": [
+    0.52,
+    0.5
+   ],
+   "horizonY": null,
+   "alt": "ИИ-визуализация: руки архитектора и макет квартала",
+   "caption": null,
+   "crops": [
+    "4x5"
+   ],
+   "use": [
+    "T27 /o-kompanii/ лид-кадр"
+   ],
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "sharp extract 30,290,1662,1108 (3:2)",
+     "credits": 0,
+     "what": "кроп 3:2 из 2528×1696: убраны торс и рубашка в правой трети (в кадре остались кисти и предплечье с закатанным рукавом), линейка с псевдоцифрами и карандаш у правого нижнего края; макет и рельеф целиком",
+     "file": "media/raw/work/G-MAKET.crop.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/grade-neutral.mjs --to vl-INT1",
+     "credits": 0,
+     "what": "каналы [0,97; 1,009; 1,03], без гаммы",
+     "file": "media/raw/work/G-MAKET.graded.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "pass": true,
+      "note": "50 мм, вертикали шкафа и окна ровные на глаз; кадр — деталь, не архитектура"
+     },
+     "3_pseudotext": {
+      "method": "зум 100–200 %: калька, линейка, макет, фон",
+      "found": 1,
+      "fixed": 1,
+      "pass": true,
+      "note": "линейка с цифрами вне кропа; на кальке — абстрактные линии; на макете — только проёмы"
+     },
+     "people": {
+      "pass": true,
+      "note": "лиц нет; кисти и предплечья (разрешено §90.2 п. 6 для G-MAKET); пальцы естественные, 5 на правой руке, левая — кончики за макетом"
+     },
+     "brand_model": {
+      "pass": true,
+      "note": "4 эт. + дома на крыше с террасами — как vl; башен нет"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check",
+      "to_vl_INT1": {
+       "db": 1.05,
+       "dLp50": 16.48
+      },
+      "to_vl_LOBBY": {
+       "db": -1.95,
+       "dLp50": 14.37
+      },
+      "pass": true,
+      "note": "|Δb*| в норме; ΔL* p50 — содержание (белый макет и светлая калька), гамму не трогали, как у G-OFFICE"
+     },
+     "13_budget_preview": {
+      "avif_q50_KB": {
+       "master@1440": 26.7,
+       "master@1662": 32.5,
+       "4x5@540": 11.9,
+       "4x5@886": 24.2
+      },
+      "limit": "G-*: 1440w ≤ 160",
+      "pass": true
+     },
+     "crops_visual": {
+      "pass": true,
+      "note": "4x5 по focus 0,52 — макет и рука"
+     }
+    },
+    "verdict": "accepted",
+    "notes": "Мастер 1662×1108 (меньше плана 2528×1696): кроп вместо 2-го ретрая. Для пресета G-* [540…1440] хватает."
+   },
+   "retries": 1
+  },
+  {
+   "id": "G-PARK",
+   "tier": "B",
+   "status": "approved",
+   "job_id": "e1e1aa01-2041-4092-9df9-36b4b2bdc70c",
+   "file": "media/raw/G-PARK.png",
+   "orig": "media/raw/G-PARK.orig.png",
+   "sha256": "59a6d5c10b105734e2b65d3b89c4cb85ebbc0a7ca29592eb4acbbee0da8c54da",
+   "w": 2528,
+   "h": 1696,
+   "focus": [
+    0.28,
+    0.5
+   ],
+   "horizonY": null,
+   "alt": "ИИ-визуализация: подземный паркинг жилого дома",
+   "caption": null,
+   "crops": [
+    "4x5"
+   ],
+   "use": [
+    "T26 /parking-i-kladovye/",
+    "T20 oy-parking-30 (OfferCard)"
+   ],
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/clone-patch.cjs 125,854,17,32 0,-42 4; 450,846,14,26 0,-38 4; 170,830,12,14 22,0 3; 483,826,12,13 12,0 3",
+     "credits": 0,
+     "what": "наклейки с псевдотекстом на боку двух зарядных станций и значки на их лицевых панелях",
+     "file": "media/raw/work/G-PARK.retouched.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/grade-neutral.mjs --to vl-INT1",
+     "credits": 0,
+     "what": "каналы [0,97; 1,02; 1,03] — R и B на пределе ±3 %",
+     "file": "media/raw/work/G-PARK.graded.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.03,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 100–300 %: зарядные станции, разметка, потолок, дальняя стена",
+      "found": 4,
+      "fixed": 4,
+      "pass": true,
+      "note": "номеров мест и стрелок нет; решётка вентиляции — без знаков"
+     },
+     "cars_people": {
+      "pass": true,
+      "note": "машин и людей нет"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check",
+      "to_vl_INT1": {
+       "db": 4.42,
+       "da": 1.73,
+       "dLp50": 16.01,
+       "pass": false
+      },
+      "to_vl_LOBBY": {
+       "db": 1.43,
+       "dLp50": 13.89
+      },
+      "note": "|Δb*| 4,42 > 4 к vl-INT1 при правке каналов на пределе ±3 % (до правки 4,05 — после неё в нейтрали попало больше светлых тёплых пикселей); к рефу шот-листа vl-LOBBY — 1,43. ΔL* p50 — содержание (белый паркинг). Ретрай не лечит: тот же реф задаёт тёплый баланс; визуально — тёплый нейтральный, как серия"
+     },
+     "13_budget_preview": {
+      "avif_q50_KB": {
+       "master@1440": 10.1,
+       "master@2528": 20.4,
+       "4x5@540": 3.4,
+       "4x5@1080": 7.2
+      },
+      "limit": "G-*: 1440w ≤ 160",
+      "pass": true
+     },
+     "crops_visual": {
+      "pass": true,
+      "note": "4x5 по focus 0,28 (x 30…1387) — обе зарядные станции целиком, колонны, проезд"
+     }
+    },
+    "verdict": "accepted",
+    "notes": "Принят с отклонением п. 7 (Δb* 4,42 к vl-INT1), как G-OFFICE (4,24); решение — за ядром. Альтернатива — ретрай 2 кр. с «neutral white LED light»."
+   },
+   "retries": 0
+  },
+  {
+   "id": "G-STOR",
+   "tier": "B",
+   "status": "approved",
+   "job_id": "f21d2a87-1756-4762-9afe-3352c95c1c41",
+   "file": "media/raw/G-STOR.png",
+   "orig": "media/raw/G-STOR.orig.png",
+   "sha256": "d1d0ec69a3af43887e3a5bf56c5c4f513791933cf50e08de2895af45a0593141",
+   "w": 2528,
+   "h": 1696,
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "horizonY": null,
+   "alt": "ИИ-визуализация: коридор с кладовыми в подземном этаже",
+   "caption": null,
+   "crops": [
+    "4x5"
+   ],
+   "use": [
+    "T26 /parking-i-kladovye/ (кладовые)"
+   ],
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/heal.cjs 1160,440,56,24 -80,-14 3",
+     "credits": 0,
+     "what": "металлическая табличка с гравировкой на верхней кромке открытой створки (0,03 %); клон вдоль кромки + поправка яркости по кольцу (простой clone-patch оставлял светлый прямоугольник)",
+     "file": "media/raw/work/G-STOR.retouched.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/grade-neutral.mjs --to vl-INT1",
+     "credits": 0,
+     "what": "каналы [0,97; 1,018; 1,03]",
+     "file": "media/raw/work/G-STOR.graded.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 100–300 %: двери, петли, ручки, потолок",
+      "found": 1,
+      "fixed": 1,
+      "pass": true,
+      "note": "номеров и табличек на дверях нет; на потолке — датчик дыма без знаков"
+     },
+     "geometry": {
+      "pass": true,
+      "note": "двустворчатая дверь: левая створка закрыта, правая открыта на 90° к камере; стеллаж в кладовой пустой; перспектива коридора в одну точку"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check",
+      "to_vl_INT1": {
+       "db": 4.0,
+       "da": 1.18,
+       "dLp50": 9.84
+      },
+      "to_vl_LOBBY": {
+       "db": 1.0,
+       "dLp50": 7.72
+      },
+      "pass": true,
+      "note": "|Δb*| = 4,00 — на границе нормы; ΔL* p50 — содержание (светлый бетон и стены)"
+     },
+     "13_budget_preview": {
+      "avif_q50_KB": {
+       "master@1440": 11.3,
+       "master@2528": 20.8,
+       "4x5@540": 5.5,
+       "4x5@1080": 11.6
+      },
+      "limit": "G-*: 1440w ≤ 160",
+      "pass": true
+     },
+     "crops_visual": {
+      "pass": true,
+      "note": "4x5 по центру — открытая кладовая и ряд дверей"
+     }
+    },
+    "verdict": "accepted"
+   },
+   "retries": 0
+  },
+  {
+   "id": "G-COM",
+   "tier": "B",
+   "status": "approved",
+   "job_id": "ccc41f92-c9e2-4131-9a79-9fbaf1808d9e",
+   "file": "media/raw/G-COM.png",
+   "orig": "media/raw/G-COM.orig.png",
+   "sha256": "57e41edf400a47dc7093fd400e7b6449bea38dacde2e2cac3911c3ddcadd950e",
+   "w": 2528,
+   "h": 1696,
+   "focus": [
+    0.45,
+    0.5
+   ],
+   "horizonY": null,
+   "alt": "ИИ-визуализация: коммерческое помещение на первом этаже жилого дома",
+   "caption": null,
+   "crops": [
+    "4x5"
+   ],
+   "use": [
+    "T25 /kommercheskaya-nedvizhimost/ лид-кадр"
+   ],
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools.mjs grade --to vl-EXT",
+     "credits": 0,
+     "what": "каналы [0,97; 1,015; 1,03], гамма 0,86 (ΔL* p50 −4,28 → 0,04)",
+     "file": "media/raw/work/G-COM.graded.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.03,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 100–200 %: витрины, ламели, двери, фонари, дальний конец улицы",
+      "found": 0,
+      "pass": true
+     },
+     "4_windows_reflections": {
+      "pass": true,
+      "note": "в стекле — кроны и белый интерьер, «второго дома» нет; французские балконы целы"
+     },
+     "materials": {
+      "pass": true,
+      "note": "песочный кирпич и графитовые рамы — как tz-EXT; утилитарные ламели над витриной; протечки vl нет"
+     },
+     "light": {
+      "pass": true,
+      "note": "низкое утреннее солнце справа сзади, пирсы освещены справа, мягкие тени"
+     },
+     "people_cars_signage": {
+      "pass": true,
+      "note": "людей, машин, вывесок нет"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check",
+      "to_vl_EXT": {
+       "db": 2.17,
+       "da": 0.82,
+       "dLp50": 0.04,
+       "pass": true
+      }
+     },
+     "13_budget_preview": {
+      "avif_q50_KB": {
+       "master@1440": 121.3,
+       "master@2528": 318.7,
+       "4x5@540": 32.8,
+       "4x5@1080": 104.3
+      },
+      "limit": "G-*: 1440w ≤ 160",
+      "pass": true,
+      "note": "листва — самый тяжёлый кадр группы, запас 1440w — 39 КБ"
+     },
+     "crops_visual": {
+      "pass": true,
+      "note": "4x5 по focus 0,45 — витрина, вход и липа"
+     }
+    },
+    "verdict": "accepted"
+   },
+   "retries": 0
+  },
+  {
+   "id": "G-KEYS",
+   "tier": "C",
+   "status": "approved",
+   "job_id": "999e2411-7de0-4d0c-8ce0-71d6bb1d000e",
+   "file": "media/raw/G-KEYS.png",
+   "orig": "media/raw/G-KEYS.orig.png",
+   "sha256": "2be70382e00c580abd7fa72a6e28a34ef29e299b9c19d06fa2c53247dcde5552",
+   "w": 2528,
+   "h": 1696,
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "horizonY": null,
+   "alt": "ИИ-визуализация: ключи от новой квартиры",
+   "caption": null,
+   "crops": [
+    "4x5"
+   ],
+   "use": [
+    "T27 /vladelcam/ лид-кадр (фолбэк sg-YARD)"
+   ],
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/grade-neutral.mjs --to vl-INT1 --sat -0.08",
+     "credits": 0,
+     "what": "каналы [0,97; 0,991; 1,03], насыщенность −8 % (оранжевый дуб — к домашнему грейду §90.2 п. 4)",
+     "file": "media/raw/work/G-KEYS.graded.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.22,
+      "pass": true,
+      "note": "кадр-деталь без вертикалей архитектуры"
+     },
+     "3_pseudotext": {
+      "method": "зум 100–200 %: бирка, головки ключей, кольцо",
+      "found": 0,
+      "pass": true
+     },
+     "hand": {
+      "pass": true,
+      "note": "левая рука ладонью вверх: большой палец прижимает кольцо к указательному, средний и безымянный видны, мизинец за биркой; лица нет"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check",
+      "to_vl_INT1": {
+       "db": 3.38,
+       "da": 1.05,
+       "dLp50": -0.09,
+       "pass": true
+      }
+     },
+     "13_budget_preview": {
+      "avif_q50_KB": {
+       "master@1440": 27.6,
+       "master@2528": 63.2,
+       "4x5@540": 10.8,
+       "4x5@1080": 32.6
+      },
+      "limit": "G-*: 1440w ≤ 160",
+      "pass": true
+     },
+     "crops_visual": {
+      "pass": true,
+      "note": "4x5 по центру — рука и ключи"
+     }
+    },
+    "verdict": "accepted"
+   },
+   "retries": 0
+  }
+ ],
+ "tools": {
+  "added": [
+   "media/tools/frame-zones.mjs — QA рамы (= tools.mjs zones --frame, в общий tools.mjs не вносил: параллельные группы)",
+   "media/tools/frame-rebuild.mjs — разовая перекомпоновка рам G-FRAME-*",
+   "media/tools/bg-fill.cjs — заливка гладким фоном по строкам (срез башен макета G-OFFICE)",
+   "media/tools/grade-neutral.mjs — грейд интерьера по нейтралям (каналы ±3 %, без гаммы), математика = tools.mjs grade",
+   "media/tools/heal.cjs — клон с поправкой яркости по кольцу (лечащая кисть, 0 кр.): табличка двери G-STOR"
+  ]
+ },
+ "deviations": [
+  "G-FRAME-*: поля §90.9 сделаны локальной перекомпоновкой (0 кр.), а не перегенерацией; у premium верх 13,4 % (оголовок + стена) синтезирован из материалов того же кадра — больше 3 % площади.",
+  "zones --frame реализован отдельным файлом frame-zones.mjs, не командой общего tools.mjs.",
+  "G-OFFICE: грейд «по нейтралям» без гаммы; |Δb*| к vl-EXT 4,24 (> 4 на 0,24) — принят с отклонением, см. frames[G-OFFICE].qa.checks.7_grade.",
+  "G-OFFICE: башни макета (≈ 20 эт.) срезаны локально как несоответствие бренду 4–9 эт. — в промпте шот-листа этажность макета не задана; стоит дописать в генератор («low-rise 4–9 storey houses»).",
+  "G-PARK: |Δb*| к vl-INT1 4,42 (> 4) при каналах на пределе ±3 %; к рефу vl-LOBBY 1,43 — принят с отклонением, как G-OFFICE.",
+  "G-PARK, G-STOR, G-MAKET: ΔL* p50 к vl-INT1 10–16 — светлота задана содержанием (белые паркинг, коридор, макет); гамму не трогали (grade-neutral), как у G-OFFICE.",
+  "G-MAKET: мастер 1662×1108 — кроп 3:2 из ретрая 1 вместо 2-го ретрая (торс и линейка с цифрами вне кадра). Генератору: в промпт G-MAKET — «single photograph, not a diptych», «no ruler», «the person's body outside the frame».",
+  "G-KEYS (tier C) отправлен в одном пакете с B: перед пакетом факт с начала 156,75 < 230 и ниже порога 270."
+ ],
+ "summary": {
+  "spent_group": 18,
+  "jobs": 9,
+  "retries": 1,
+  "retouch_credits": 0,
+  "cap": 8.4,
+  "balance_after": 220.36,
+  "spent_vs_baseline_all_groups": 220.75,
+  "accepted": [
+   "G-FRAME-premium",
+   "G-FRAME-business",
+   "G-OFFICE",
+   "G-MAKET",
+   "G-PARK",
+   "G-STOR",
+   "G-COM",
+   "G-KEYS"
+  ],
+  "rejected": [],
+  "tier_bc": {
+   "spent": 12,
+   "jobs": 6,
+   "failed_submits": 1,
+   "retries": 1,
+   "accepted_B": [
+    "G-MAKET",
+    "G-PARK",
+    "G-STOR",
+    "G-COM"
+   ],
+   "accepted_C": [
+    "G-KEYS"
+   ],
+   "rejected": [],
+   "cut_by_90_12": []
+  }
+ },
+ "rejected_candidates": [
+  {
+   "id": "G-MAKET",
+   "job_id": "773a4cd4-acac-4c38-bbd5-f52d45275546",
+   "file": "media/raw/candidates/G-MAKET-a.orig.png",
+   "reason": "диптих (две фотографии в одном кадре), макет со скатными кровлями"
+  }
+ ]
+}

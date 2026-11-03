@@ -156,12 +156,12 @@ const CATEGORY: Readonly<Record<(typeof ROOM_TIPS)[number], number>> = {
   '3-komnatnye': 13,
   '4-komnatnye': 14,
 };
-const ROOMS_PARAM: Readonly<Record<(typeof ROOM_TIPS)[number], string>> = {
-  studii: 'студия',
-  '1-komnatnye': '1',
-  '2-komnatnye': '2',
-  '3-komnatnye': '3',
-  '4-komnatnye': '4 и больше',
+const ROOMS_PARAM: Readonly<Record<(typeof ROOM_TIPS)[number], number>> = {
+  studii: 0,
+  '1-komnatnye': 1,
+  '2-komnatnye': 2,
+  '3-komnatnye': 3,
+  '4-komnatnye': 4,
 };
 /** H1 комнатного T05 (50 §50.8, FACET.h1 с евро-хвостом D21) */
 export function roomsH1(tip: (typeof ROOM_TIPS)[number], euro: boolean): string {
@@ -173,10 +173,13 @@ export function roomsH1(tip: (typeof ROOM_TIPS)[number], euro: boolean): string 
 /** Порог строк-групп: у ЖК < 20 свободных — только строки-планировки (D92) */
 export const GROUP_MIN_FREE = 20;
 const CLASS: Readonly<Record<Project['class'], string>> = { business: 'Бизнес', business_plus: 'Бизнес', premium: 'Премиум' };
-/** Конверсия оффера — звонок в отдел продаж (значение сверяет yml-sample.xml qa-gates) */
-const CONVERSION = 'Звонок';
-const MARKET = 'Новостройка';
-const param = (name: string, value: string | number, unit?: string) => x('param', { name, unit }, plainText(String(value)));
+/** Значения param — по справке Вебмастера (`seo/fixtures/yml-sample.xml`): конверсия — число, тип — «Продажа» */
+const CONVERSION = 1;
+const OFFER_TYPE = 'Продажа';
+const MARKET = 'Первичный';
+/** Отделка YML — только «Черновая · Чистовая · Под ключ»: предчистовой в справке нет, не завышаем — «Черновая» */
+const YML_FINISH: Readonly<Record<FinishId, string>> = { none: 'Черновая', prefinish: 'Черновая', final: 'Чистовая', design: 'Под ключ' };
+const param = (name: string, value: string | number) => x('param', { name }, plainText(String(value)));
 const range = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
 const mlnText = (n: number) => plainText(fromMln(n));
 /** «1 ноября 2026» — дата цен (asOf) простым текстом */
@@ -201,13 +204,13 @@ function ymlZhkOffer(p: Project, ctx: FeedCtx): XNode {
     pics.map((src) => x('picture', null, abs(ctx, src))),
     x('description', null, clip(`${facts} ${feedDescription(p.id, { demo: ctx.demo }, ctx.cat)}`)),
     param('Конверсия', CONVERSION),
-    param('Тип предложения', 'Жилой комплекс'),
+    param('Тип предложения', OFFER_TYPE),
     param('Рынок жилья', MARKET),
     param('Класс жилья', CLASS[p.class]),
     param('Адрес', `Московская область, ${p.seo.okrug}, ${p.address}`),
-    param('Число этажей', range(Math.min(...floors), Math.max(...floors))),
+    param('Число этажей', Math.max(...floors)),
     param('Сайт застройщика', `${ctx.site}/`),
-    param('Отделка', finishLabel(p.finish.base).replace(' отделка', '')),
+    param('Отделка', YML_FINISH[p.finish.base]),
   );
 }
 
@@ -233,10 +236,10 @@ function ymlGroup(p: Project, tip: (typeof ROOM_TIPS)[number], set: Unit[], ctx:
     x('picture', null, abs(ctx, `/plans/${p.id}-${cheapest.planSlug}.png`)),
     x('description', null, clip(`${facts} ${feedDescription(p.id, { demo: ctx.demo }, ctx.cat)}`)),
     param('Конверсия', CONVERSION),
-    param('Тип предложения', 'Квартира'),
+    param('Тип предложения', OFFER_TYPE),
     param('Рынок жилья', MARKET),
     param('Число комнат', ROOMS_PARAM[tip]),
-    param('Площадь', num(s.Smin ?? 0), 'м²'),
+    param('Площадь', num(s.Smin ?? 0)),
     param('Число объявлений', s.count),
   );
 }
@@ -260,10 +263,10 @@ function ymlPlan(p: Project, fpId: string, ctx: FeedCtx): XNode {
     x('picture', null, abs(ctx, v.png)),
     x('description', null, clip(`${facts} ${feedDescription(p.id, { demo: ctx.demo }, ctx.cat)}`)),
     param('Конверсия', CONVERSION),
-    param('Тип предложения', th ? 'Таунхаус' : 'Квартира'),
+    param('Тип предложения', OFFER_TYPE),
     param('Рынок жилья', MARKET),
-    param('Площадь', num(v.areaNominal), 'м²'),
-    param('Число комнат', v.studio || v.roomsLegal === null ? 'студия' : v.roomsLegal),
+    param('Площадь', num(v.areaNominal)),
+    param('Число комнат', v.studio || v.roomsLegal === null ? 0 : v.roomsLegal),
     param('Этажи', floors),
     param('Число объявлений', v.freeCount),
   );

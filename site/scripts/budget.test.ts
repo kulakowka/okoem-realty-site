@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPage, mediaMatches, OVER, PAGE_BUDGET, urlOf } from './budget.mjs';
+import { checkPage, LAYER_ORDER, layerOrder, mediaMatches, OVER, PAGE_BUDGET, urlOf } from './budget.mjs';
 
 const css = new Map([
   ['/_astro/site.a1.css', 6 * 1024],
@@ -63,6 +63,13 @@ describe('budget: страница каркаса', () => {
     const plan = '<svg class="plan plan--inline" viewBox="0 0 10 10"><title>План</title><path d="M0 0"/><text>Кухня</text></svg>';
     expect(check('T12', page({ main: plan })).errors).toEqual([]);
     expect(check('T02', page({ main: plan })).errors).toEqual(['[svg-inline] корней plan-*: 1 > 0']);
+    // уровни и «Зеркально» одного плана — один корень (T07 ТХ: 3 уровня × 2 стороны), чужой план — второй
+    const lvl = (id: string) => `<svg class="plan" aria-labelledby="plan-${id}-t"><title id="plan-${id}-t">П</title><path d="M0 0"/></svg>`;
+    const th = ['t02-1', 't02-1m', 't02-2', 't02-2m', 't02-3', 't02-3m'].map(lvl).join('');
+    const svgErr = (html: string) => check('T07', page({ main: html })).errors.filter((e) => e.startsWith('[svg-inline]'));
+    expect(svgErr(th)).toEqual([]);
+    expect(svgErr(th + lvl('l04-1'))).toEqual(['[svg-inline] корней plan-*: 2 > 1']);
+    expect(svgErr(plan + plan)).toEqual(['[svg-inline] корней plan-*: 2 > 1']);
     // шкала HorizonMeter scale — исключение (D114); прочий инлайн-SVG — ошибка
     expect(check('T02', page({ main: '<svg class="hm__bar"><rect/><rect/></svg>' })).errors).toEqual([]);
     expect(check('T02', page({ main: '<svg class="chart"><rect/></svg>' })).errors).toEqual([
@@ -72,6 +79,26 @@ describe('budget: страница каркаса', () => {
       `<svg class="sprite">${Array.from({ length: n }, (_, i) => `<symbol id="i-${i}"></symbol>`).join('')}<symbol id="brand-wordmark"></symbol></svg>`;
     expect(check('T02', page({ body: sprite(5) })).errors).toEqual([]);
     expect(check('T02', page({ body: sprite(6) })).errors).toEqual(['[svg-inline] спрайт: 6 символов > 5']);
+  });
+  it('[layer-order]: фактический порядок слоёв ⊂ reset.css, оператор порядка не обязателен', () => {
+    expect(LAYER_ORDER).toEqual(['reset', 'tokens', 'base', 'layout', 'components', 'utilities']);
+    expect(layerOrder(['@layer reset, tokens, base, layout, components, utilities;@layer components{.a{}}'])).toEqual([]);
+    // минификатор убрал оператор — блоки идут по порядку
+    expect(layerOrder(['@layer reset{*{}}@layer tokens{:root{}}', '@layer layout{}@layer components.card{}'])).toEqual([]);
+    // критический CSS зоны до Base: components первым слоем (просьба complex)
+    expect(layerOrder(['@layer components{.hero{}}', '@layer reset, tokens, base, layout, components, utilities;'])).toEqual([
+      '[layer-order] components → reset → tokens → base → layout → utilities ≠ reset → tokens → base → layout → components → utilities',
+    ]);
+    // внешний CSS добавил пропущенный слой позже — тоже нарушение
+    expect(layerOrder(['@layer reset{}@layer components{}', '/* @layer x{} */@layer layout{}'])[0]).toMatch(
+      /^\[layer-order\] reset → components → layout/,
+    );
+    expect(layerOrder(['@layer reset{}@layer zhk{}'])).toEqual([
+      '[layer-order] слой «zhk» вне reset, tokens, base, layout, components, utilities',
+    ]);
+    expect(check('T02', page({ head: '<style>@layer components{.x{}}@layer reset{}</style>' })).errors).toContain(
+      '[layer-order] components → reset ≠ reset → tokens → base → layout → components → utilities',
+    );
   });
   it('[chrome-dom]: каркас вне <main> ≤ 450, <template> не считается', () => {
     const many = (n: number) => `<div data-nosnippet>${'<span></span>'.repeat(n)}</div>`;

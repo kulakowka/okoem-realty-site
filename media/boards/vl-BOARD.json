@@ -1,0 +1,43 @@
+{
+ "id": "vl-BOARD",
+ "source": "vl-EXT.png",
+ "sourceSize": [
+  2752,
+  1536
+ ],
+ "size": [
+  1024,
+  1024
+ ],
+ "patches": [
+  {
+   "cell": 0,
+   "x": 2400,
+   "y": 650,
+   "s": 256,
+   "label": "limestone facade"
+  },
+  {
+   "cell": 1,
+   "x": 2040,
+   "y": 790,
+   "s": 256,
+   "label": "oak lamellas + bronze frames"
+  },
+  {
+   "cell": 2,
+   "x": 2170,
+   "y": 850,
+   "s": 256,
+   "label": "glazing with reflection"
+  },
+  {
+   "cell": 3,
+   "x": 1880,
+   "y": 380,
+   "s": 256,
+   "label": "terrace planting"
+  }
+ ],
+ "file": "/Users/ak/sources/experiments/realty-site/media/raw/vl-BOARD.png"
+}

@@ -3,15 +3,17 @@
 // usage: node scripts/qa/h2.mjs <dist> <port> [--mode closed|open|prod]   (port 0 — свободный, печатается фактический)
 //   · TLS — scripts/qa/{key,cert}.pem (npm run qa:cert); заголовки — hosting({mode, local: true}) без HSTS;
 //   · br q11 с кешем .cache/br/{sha256}.br (qa/br-cache.mjs: сжатие в пуле libuv, одно обещание на файл, атомарная запись);
-//   · каталог без слэша → 301 на слэш; нет файла → 404 с 404.html; Range → 206; HEAD; dot-файлы → 404.
+//   · каталог без слэша → 301 на слэш; нет файла или другой регистр → 404 с 404.html (qa/h2-resolve.mjs); Range → 206;
+//     HEAD; dot-файлы → 404.
 import http2 from 'node:http2';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import picomatch from 'picomatch';
 import { hosting } from '../../hosting.config.mjs';
 import { brCache } from './br-cache.mjs';
+import { resolveFile } from './h2-resolve.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const site = fileURLToPath(new URL('../..', import.meta.url));
@@ -62,24 +64,11 @@ const headersFor = (path) => {
 
 const compressed = brCache(join(site, '.cache', 'br'));
 
-/** Путь запроса → файл dist; null — 404 */
-function resolveFile(urlPath) {
-  if (urlPath.split('/').some((s) => s.startsWith('.'))) return { status: 404 };
-  const p = normalize(join(dist, urlPath));
-  if (!p.startsWith(dist)) return { status: 404 };
-  if (existsSync(p) && statSync(p).isDirectory()) {
-    if (!urlPath.endsWith('/')) return { status: 301, location: `${urlPath}/` };
-    const idx = join(p, 'index.html');
-    return existsSync(idx) ? { status: 200, file: idx } : { status: 404 };
-  }
-  return existsSync(p) ? { status: 200, file: p } : { status: 404 };
-}
-
 /** Ответ на запрос: { status, headers, body? } — общий для HTTP/2 и HTTP/1.1 (linkinator, curl) */
 async function handle(method, raw, reqHeaders) {
   const [pathPart = '/', query] = raw.split('?');
   const urlPath = decodeURIComponent(pathPart);
-  const r = resolveFile(urlPath);
+  const r = resolveFile(dist, urlPath);
   if (r.status === 301) return { status: 301, headers: { location: r.location + (query ? `?${query}` : ''), ...headersFor(urlPath) } };
   const file = r.status === 200 ? r.file : join(dist, '404.html');
   const servedPath = r.status === 200 ? urlPath : '/404.html';

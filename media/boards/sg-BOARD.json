@@ -1,0 +1,43 @@
+{
+ "id": "sg-BOARD",
+ "source": "sg-EXT.png",
+ "sourceSize": [
+  2752,
+  1536
+ ],
+ "size": [
+  1024,
+  1024
+ ],
+ "patches": [
+  {
+   "cell": 0,
+   "x": 2150,
+   "y": 600,
+   "s": 256,
+   "label": "clinker brick facade"
+  },
+  {
+   "cell": 1,
+   "x": 1850,
+   "y": 620,
+   "s": 200,
+   "label": "dark-bronze frames with glazing"
+  },
+  {
+   "cell": 2,
+   "x": 2590,
+   "y": 820,
+   "s": 160,
+   "label": "pine and birch bark"
+  },
+  {
+   "cell": 3,
+   "x": 200,
+   "y": 1250,
+   "s": 256,
+   "label": "moss and blueberry"
+  }
+ ],
+ "file": "/Users/ak/sources/experiments/realty-site/media/raw/sg-BOARD.png"
+}

@@ -1,0 +1,1754 @@
+{
+ "_meta": {
+  "phase": "M2 + M4 (tier A) · M5 (tier B) — 90 §90.13, группа vl",
+  "date": "2026-11-03",
+  "zone": "media",
+  "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+  "anchor": {
+   "id": "vl-EXT",
+   "media_id": "23c8eb66-7115-40c5-84e6-9d545202596c",
+   "job_id": "875bfc6c-e663-4913-994d-4beb650a0fc7",
+   "board_media_id": "1fac6d70-36cc-4137-aff0-52bf9c1a3e52"
+  },
+  "raw_dir": "media/raw/ (вне git)",
+  "tools": [
+   "media/tools/tools.mjs (grid, grade, overlay, grain)",
+   "media/tools/clone-patch.cjs",
+   "media/tools/vl-qa.mjs (новый: labels, check, wb, horizon, dodge)",
+   "media/tools/color-match.cjs, paste-poly.cjs, tools.mjs mask/patch (ретушь vl-AER r3)",
+   "media/tools/poly-fill.cjs (новый: заливка многоугольника цветом образца — обложка книги vl-INT2)"
+  ],
+  "committed": false,
+  "updated": "2026-11-03T11:00Z — tier B группы vl (10 позиций, все приняты); tier C у vl в шот-листе нет"
+ },
+ "budget": {
+  "group_plan": 25.25,
+  "group_plan_note": "AER 2,5 + YARD 2,5 + LOBBY 2 + INT1 2 + VIEW×3 7,5 + V1 8,75",
+  "group_cap": 35.35,
+  "group_cap_note": "план + 40 % пул ретраев",
+  "spent_group": 51.0,
+  "spent_group_breakdown": {
+   "first_attempts": 14.5,
+   "retries": 10.5,
+   "retouch_inpaint": 2,
+   "video": 0
+  },
+  "price_check": "transactions: Nano Banana Pro −2, 3D Jutsu Angles −2,5 (= §90.4); kling3_0 pro 5 c get_cost 8,75 (= §90.4), std — 7,5 (только справка, не отправлялось); переделка vl-AER: get_cost NB Pro 2k 16:9 = 2, NB 2.1 inpaint 2k = 2 (= §90.4); transactions: −2, −2, −2",
+  "balance_before_group": 427.36,
+  "balance_after_group": 360.36,
+  "spent_vs_baseline_all_groups": 80.75,
+  "balance_note": "Баланс общий для параллельных групп (tz, oy, sl, sg, G-*) — разница баланса ≠ траты vl; траты vl посчитаны по заданиям и сверены с transactions. Порог 250 от 441,11 не достигнут ни перед одним пакетом (макс. 72,75 перед V1).",
+  "balance_checks": [
+   {
+    "before": "пакет 1 (LOBBY, INT1) + AER angles",
+    "balance": 427.36,
+    "spent_vs_baseline": 13.75
+   },
+   {
+    "before": "пакет 2 (YARD, VIEW-high)",
+    "balance": 396.86,
+    "spent_vs_baseline": 44.25
+   },
+   {
+    "before": "AER retry 1 (angles)",
+    "balance": 390.86,
+    "spent_vs_baseline": 50.25
+   },
+   {
+    "before": "пакет 3 (AER r2, YARD r1, VIEW-low, VIEW-roof)",
+    "balance": 384.36,
+    "spent_vs_baseline": 56.75
+   },
+   {
+    "before": "V1",
+    "balance": 368.36,
+    "spent_vs_baseline": 72.75
+   },
+   {
+    "after": "группа vl",
+    "balance": 360.36,
+    "spent_vs_baseline": 80.75
+   },
+   {
+    "before": "vl-AER r3 (NB Pro)",
+    "balance": 304.36,
+    "spent_vs_baseline": 136.75
+   },
+   {
+    "before": "vl-AER r4 (NB Pro, правка)",
+    "balance": 290.36,
+    "spent_vs_baseline": 150.75
+   },
+   {
+    "before": "vl-AER inpaint (NB 2.1)",
+    "balance": 286.36,
+    "spent_vs_baseline": 154.75
+   },
+   {
+    "after": "переделка vl-AER",
+    "balance": 284.36,
+    "spent_vs_baseline": 156.75
+   }
+  ],
+  "rework_vl_AER": {
+   "credits": 6,
+   "jobs": [
+    "d83bc03b",
+    "204d2196",
+    "3b197188"
+   ],
+   "note": "стоп-порог задания (441,11 − balance ≥ 270) не достигнут; глобальный факт 156,75 ≥ 150 — порог §90.12 «B не начинаем, доклад» (решает оркестратор)"
+  },
+  "tier_B": {
+   "plan": 23.0,
+   "plan_note": "шот-лист: VIEW meadow/yard ×4, TH, ROOF — 3d_jutsu_angles по 2,5; INT2, FIN-pre, FIN-final, DET — NB Pro по 2",
+   "spent": 24.0,
+   "spent_breakdown": {
+    "first_attempts": 20.0,
+    "retries": 4.0,
+    "retouch_inpaint": 0,
+    "submission_failed_429": 0
+   },
+   "jobs": 12,
+   "price_check": "get_cost NB Pro 2k 16:9 + 1 реф = 2 (= §90.4); transactions: 12 × «Nano Banana Pro −2»; 5 отказов 429 при подаче — задания не созданы, 0 кр.",
+   "model_note": "ракурсы angles не использовались: рендеры CAM_TH/ROOF/VIEW_meadow/yard не делались (рендеры камер 3D Jutsu — отдельное согласование §90.4; сцена и камеры признаны непригодными в tier A) → NB Pro с рефами принятых якорей, −0,5 кр. на позицию против плана",
+   "threshold": "порог задания: (441,11 − balance) ≥ 270 → урезание §90.12, стоп 285; ни перед одним пакетом не достигнут (макс. 254,75)",
+   "balance_checks": [
+    {
+     "before": "B пакет 1 (meadow-high, yard-high, TH, ROOF, INT2, DET)",
+     "balance": 266.36,
+     "spent_vs_baseline": 174.75
+    },
+    {
+     "before": "B пакет 2 (FIN-pre, FIN-final) — 429, не создано",
+     "balance": 254.36,
+     "spent_vs_baseline": 186.75
+    },
+    {
+     "before": "B пакет 3 (FIN-pre, yard-high r1, meadow-high, DET r1; FIN-final — 429)",
+     "balance": 230.36,
+     "spent_vs_baseline": 210.75
+    },
+    {
+     "before": "FIN-final",
+     "balance": 220.36,
+     "spent_vs_baseline": 220.75
+    },
+    {
+     "before": "yard-low (429, не создано)",
+     "balance": 206.36,
+     "spent_vs_baseline": 234.75
+    },
+    {
+     "before": "yard-low",
+     "balance": 186.36,
+     "spent_vs_baseline": 254.75
+    },
+    {
+     "after": "tier B группы vl",
+     "balance": 180.36,
+     "spent_vs_baseline": 260.75
+    }
+   ],
+   "tier_C": "у vl позиций tier C нет (шот-лист: C — tz/oy/sl/sg-INT2, G-KEYS); к тому же факт ≥ 230 — C не начинали",
+   "balance_note": "баланс общий с параллельными группами: из 86 кр. падения баланса за время работы (266,36 → 180,36) на vl приходится 24"
+  },
+  "spent_group_note": "27 (tier A и переделка vl-AER) + 24 (tier B)"
+ },
+ "decisions": [
+  "Ракурсы: 3D Jutsu angles проверены на vl-AER (единственная камера с пригодным рендером, CAM_AER_r01). Геометрия и материалы совпали, но тени домов дважды легли по склону на камеру (физически против солнца 89°/12°), лимит ракурса ≤ 1 ретрая исчерпан → фолбэк §90.6: NB Pro с рефами [рендер CAM_AER media a84a58a4, vl-EXT] (REF_SCENE), принят.",
+  "CAM_YARD и CAM_VIEW_valley_* отрендерены бесплатно (vl-render-02a/02b), но как геометрический реф непригодны: CAM_YARD стоит внутри рядов сада (кроны-прокси закрывают кадр), у CAM_VIEW_* низ кадра — стекло и плита террасы, долина — плоские полосы. Правка камер = новый раунд сцены сверх тайм-бокса → vl-YARD и виды сделаны NB Pro с рефом vl-EXT (+ vl-BOARD для YARD), как в задании (фолбэк).",
+  "Виды: vl-VIEW-valley-high — мастер NB Pro с рефом vl-EXT; low и roof — правки от high (одна база, без цепочек, шаблон «Same view direction… eye height {h} m» из генератора).",
+  "V1 не сгенерирован: kling3_0 mode pro отклонён сервисом «Requires plus plan or higher» (кредиты не списаны). Смена режима/модели — решение Антона (§90.4 п. 1, §90.11 п. 7).",
+  "vl-AER переделан по QA tier A: NB Pro r3 с рефами [vl-EXT, прежний vl-AER как схема] даёт реку, склон, сад «не питомник», лес, небо; правка r4 не справилась со счётом (ДнК, ряды ТХ) → кровля Д1 из r4 + inpaint лишних рядов ТХ по маске; грейд не понадобился (трава = луг vl-EXT).",
+  "Tier B vl: все 10 позиций — NB Pro 2k с рефами принятых якорей (§90.5): виды — vl-EXT (палитра) / vl-YARD (ТХ) / vl-BOARD; TH — vl-EXT + vl-YARD + vl-BOARD; ROOF — vl-EXT + vl-BOARD + vl-VIEW-valley-high (долина); INT2 — финальный vl-INT1 (media ccd5d1f4, загружен группой sg) + vl-BOARD; FIN-* — правки финального vl-INT1; DET — vl-EXT + vl-BOARD.",
+  "Виды meadow: первый кадр (ff601736) по факту снят с ≈ 5 м и с опушкой ≈ 400 м — это полоса low, а не high → назначен vl-VIEW-meadow-low (кроп под горизонт); vl-VIEW-meadow-high — правка от него «камера выше, 12,4 м». Пара — от одной базы, без цепочек, но база — low (отклонение от «каждая от high»).",
+  "Виды yard: первый high (b37fa3c8) — камера ≈ 20 м, горизонт 0,17 → правка «камера 12,4 м, наклон −5,5°» (37304c4d, принят); low — правка от неизменённого 37304c4d."
+ ],
+ "scene": {
+  "jutsu_project_id": "fdaa052b-9a59-4945-93b6-a07a855ca565",
+  "revision": 1,
+  "operations": [
+   {
+    "id": "vl-render-02a",
+    "kind": "query",
+    "credits": 0,
+    "renders": {
+     "CAM_YARD_r02.png": "38f3a4aa162c84380e6d366870a75ad0",
+     "CAM_VIEW_valley_high_r02.png": "2ee17d3d516e2c606f8ee07a0dcc5cfa"
+    },
+    "files": [
+     "media/raw/scene/CAM_YARD_r02.png",
+     "media/raw/scene/CAM_VIEW_valley_high_r02.png"
+    ],
+    "verdict": "непригодны как реф (см. decisions)"
+   },
+   {
+    "id": "vl-render-02b",
+    "kind": "query",
+    "credits": 0,
+    "renders": {
+     "CAM_VIEW_valley_low_r02.png": "2c08c6eadd29f7487e79fda1ebde257f",
+     "CAM_VIEW_valley_roof_r02.png": "eca6a0da9c25498267d751d5f6678fa0"
+    },
+    "verdict": "не скачивались — та же камера, что high (только высота)"
+   }
+  ],
+  "angles_generations": [
+   {
+    "generation_id": "603f9b37-7a6b-4c5a-8134-7e82f02eaaa0",
+    "operationId": "vl-render-01",
+    "artifactId": "b54d9994ac4aa5bcf11d0e88fdb07f82",
+    "referenceMediaId": "23c8eb66-7115-40c5-84e6-9d545202596c"
+   },
+   {
+    "generation_id": "80e2a3fa-f163-474b-8b41-f2a318d77733",
+    "operationId": "vl-render-01",
+    "artifactId": "b54d9994ac4aa5bcf11d0e88fdb07f82",
+    "referenceMediaId": "23c8eb66-7115-40c5-84e6-9d545202596c"
+   }
+  ]
+ },
+ "uploads": [
+  {
+   "media_id": "a84a58a4-5c43-4877-a03e-5818d096bda9",
+   "source": "scene artifact b54d9994… (CAM_AER_r01.png) через media_import_url",
+   "role": "REF_SCENE для vl-AER r2"
+  },
+  {
+   "media_id": "210d3f39-b057-40ca-ba75-f4fab1fde5f9",
+   "file": "media/raw/work/vl-EXT.V1in.png",
+   "role": "вход V1: финальный vl-EXT + зерно σ 1 % (tools.mjs grain), start_image = end_image",
+   "source_sha256_vl_EXT": "956ffe2e62d03c714f67668175ad76c9739a1b49249cf131d7862e4760e8b115"
+  },
+  {
+   "media_id": "f719464f-a7e6-4caa-a883-d680c15a287a",
+   "file": "media/raw/work/vl-AER.s2.png",
+   "role": "вход inpaint vl-AER: r3 + кровля Д1 из r4 + горизонт без домиков"
+  },
+  {
+   "media_id": "89d8bde9-7394-4b54-8065-266c3eb5be74",
+   "file": "media/raw/work/vl-AER.mask.png",
+   "role": "маска inpaint vl-AER (3 прямоугольника, 1,96 %, растушёвка 8)"
+  },
+  {
+   "media_id": "ccd5d1f4-b1c6-4b2c-b1e6-7e4287ded80f",
+   "file": "media/raw/vl-INT1.png",
+   "role": "финальный vl-INT1 (sha256 6fc92ffc… = frames.vl-INT1) — загружен группой sg (manifest-sg.json); здесь — реф INT2 и база правок FIN-*",
+   "uploaded_by": "группа sg"
+  }
+ ],
+ "jobs": [
+  {
+   "job_id": "b81a0728-c922-4393-94ac-ff68d962a7ed",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:44:04Z",
+   "id": "vl-LOBBY",
+   "attempt": "first",
+   "refs": [
+    "23c8eb66 (vl-EXT)",
+    "1fac6d70 (vl-BOARD)"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084404_b81a0728-c922-4393-94ac-ff68d962a7ed.png",
+   "status": "accepted"
+  },
+  {
+   "job_id": "f9868534-3896-4e92-96d6-d0a77479370e",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:44:04Z",
+   "id": "vl-INT1",
+   "attempt": "first",
+   "refs": [
+    "1fac6d70 (vl-BOARD)"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084404_f9868534-3896-4e92-96d6-d0a77479370e.png",
+   "status": "accepted (ретушь клоном 0 кр.)"
+  },
+  {
+   "job_id": "c29668f4-d14d-41c2-a90e-17f8ab1f1207",
+   "model": "3d_jutsu_angles",
+   "credits": 2.5,
+   "at": "2026-11-03T08:44:28Z",
+   "id": "vl-AER",
+   "attempt": "first (generation 603f9b37, requestId = generationId)",
+   "refs": [
+    "scene CAM_AER_r01",
+    "23c8eb66 (vl-EXT)"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084428_c29668f4-d14d-41c2-a90e-17f8ab1f1207.png",
+   "file": "media/raw/candidates/vl-AER-a.png",
+   "status": "rejected",
+   "reason": "QA 5: длинные тени домов клиньями по склону на камеру при освещённых фасадах — против солнца 89° (тени должны идти на 269°, влево-от камеры); геометрия, этажность, ДнК — ок"
+  },
+  {
+   "job_id": "dea9dd79-b2d7-4acf-9746-11514ce9d071",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:49:39Z",
+   "id": "vl-YARD",
+   "attempt": "first",
+   "refs": [
+    "23c8eb66 (vl-EXT)",
+    "1fac6d70 (vl-BOARD)"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084939_dea9dd79-b2d7-4acf-9746-11514ce9d071.png",
+   "file": "media/raw/candidates/vl-YARD-a.png",
+   "status": "rejected",
+   "reason": "контровое солнце в кадре в конце дорожки (вечерний вид; при 240° солнце 89° за спиной); ряд ТХ справа читается как 3 эт. + надстройка"
+  },
+  {
+   "job_id": "e02757a7-d581-4171-a6a7-b3f4a0b22c40",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:49:39Z",
+   "id": "vl-VIEW-valley-high",
+   "attempt": "first",
+   "refs": [
+    "23c8eb66 (vl-EXT)"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084939_e02757a7-d581-4171-a6a7-b3f4a0b22c40.png",
+   "file": "media/raw/vl-VIEW-valley-high.orig.png",
+   "status": "accepted (кроп 0 кр.: горизонт 0,29 → 0,32)"
+  },
+  {
+   "job_id": "933f399e-1d39-4747-a946-59c77cd595e1",
+   "model": "3d_jutsu_angles",
+   "credits": 2.5,
+   "at": "2026-11-03T08:52:09Z",
+   "id": "vl-AER",
+   "attempt": "retry 1 (generation 80e2a3fa; промпт: направление теней, луг без теней)",
+   "refs": [
+    "scene CAM_AER_r01",
+    "23c8eb66 (vl-EXT)"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_085209_933f399e-1d39-4747-a946-59c77cd595e1.png",
+   "file": "media/raw/candidates/vl-AER-r1.png",
+   "status": "rejected",
+   "reason": "та же ошибка мягче: тень дома по верху склона на камеру (≈ 8–10 % кадра > 3 % — не ретушь); локальное осветление (vl-qa dodge, 0 кр.) дало ореолы — отброшено; лимит ракурса исчерпан → фолбэк NB Pro"
+  },
+  {
+   "job_id": "b3ba8c56-aa50-4beb-b089-fd26790fe78f",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:01:09Z",
+   "id": "vl-AER",
+   "attempt": "retry 2 — фолбэк §90.6: NB Pro, REF_SCENE",
+   "refs": [
+    "a84a58a4 (рендер CAM_AER)",
+    "23c8eb66 (vl-EXT)"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_090109_b3ba8c56-aa50-4beb-b089-fd26790fe78f.png",
+   "file": "media/raw/vl-AER.orig.png",
+   "status": "accepted"
+  },
+  {
+   "job_id": "9a2d84b5-2cf4-4764-a809-1dd6c1193ddd",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:01:08Z",
+   "id": "vl-YARD",
+   "attempt": "retry 1 (промпт: солнце за левым плечом вне кадра, ТХ 3 эт. без надстройки)",
+   "refs": [
+    "23c8eb66 (vl-EXT)",
+    "1fac6d70 (vl-BOARD)"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_090108_9a2d84b5-2cf4-4764-a809-1dd6c1193ddd.png",
+   "file": "media/raw/vl-YARD.orig.png",
+   "status": "accepted"
+  },
+  {
+   "job_id": "bea47b2c-f47c-47e8-8c5b-0c95e5f044b8",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:01:09Z",
+   "id": "vl-VIEW-valley-low",
+   "attempt": "first (правка от vl-VIEW-valley-high)",
+   "refs": [
+    "e02757a7 (vl-VIEW-valley-high, неизменённый результат)"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_090109_bea47b2c-f47c-47e8-8c5b-0c95e5f044b8.png",
+   "file": "media/raw/vl-VIEW-valley-low.orig.png",
+   "status": "accepted (кроп 0 кр., сдвиг 17 px для совмещения гряды с high)"
+  },
+  {
+   "job_id": "5b3063cb-cdaa-4ef1-b2ea-cd23ce3e6299",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:01:10Z",
+   "id": "vl-VIEW-valley-roof",
+   "attempt": "first (правка от vl-VIEW-valley-high)",
+   "refs": [
+    "e02757a7 (vl-VIEW-valley-high, неизменённый результат)"
+   ],
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_090110_5b3063cb-cdaa-4ef1-b2ea-cd23ce3e6299.png",
+   "file": "media/raw/vl-VIEW-valley-roof.orig.png",
+   "status": "accepted (кроп 0 кр. убрал перила у нижнего края)"
+  },
+  {
+   "job_id": null,
+   "model": "kling3_0",
+   "credits": 0,
+   "at": "2026-11-03T09:10Z",
+   "id": "V1",
+   "attempt": "first (get_cost 8,75 — ок)",
+   "params": {
+    "mode": "pro",
+    "duration": 5,
+    "sound": "off",
+    "aspect_ratio": "16:9",
+    "start_image": "210d3f39",
+    "end_image": "210d3f39",
+    "use_unlim": false
+   },
+   "result": null,
+   "status": "refused",
+   "reason": "сервис: «Error starting generation: Requires plus plan or higher» (тариф starter); задание не создано, баланс не изменился (368,36 до и после)"
+  },
+  {
+   "job_id": "d83bc03b-51a8-4e23-8366-c6190e27f3e7",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:58:13Z",
+   "id": "vl-AER",
+   "attempt": "retry 3 — исключение к лимиту (QA tier A, п. 7): NB Pro, новый ракурс с дальнего берега",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9",
+    "count": 1,
+    "use_unlim": false,
+    "get_cost": "2 (= §90.4)"
+   },
+   "refs": [
+    "23c8eb66 (vl-EXT, финал)",
+    "b3ba8c56 (прежний vl-AER r2, неизменённый результат — схема генплана)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-AER.r3.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_095813_d83bc03b-51a8-4e23-8366-c6190e27f3e7.png",
+   "file": "media/raw/vl-AER.orig.png",
+   "status": "accepted как база (после ретуши)",
+   "reason": "река в тумане, склон, 5 домов, неровный сад с тропинками, лес, дымка и небо 12 % — бриф выполнен; passport_check: у Д1 1 ДнК вместо 2, рядов ТХ 8 вместо 5; машина на опушке слева, домики на горизонте слева"
+  },
+  {
+   "job_id": "204d2196-6421-4a72-8f2b-557e3bd364e0",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:01:47Z",
+   "id": "vl-AER",
+   "attempt": "retry 4 — исключение (вторая из ≤ 2 попыток): правка от r3 (d83bc03b) — 2 ДнК на Д1, 5 рядов ТХ, убрать домики на горизонте",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9",
+    "count": 1,
+    "use_unlim": false
+   },
+   "refs": [
+    "d83bc03b (r3, неизменённый результат)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-AER.r4.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_100147_204d2196-6421-4a72-8f2b-557e3bd364e0.png",
+   "file": "media/raw/candidates/vl-AER-r4.png",
+   "status": "rejected (донор)",
+   "reason": "2 ДнК на Д1 построены верно, но лишний второй ДнК появился и на Д2; ряды ТХ не тронуты (8). Геометрия совмещена с r3 (разность — только кровли Д1, Д2) → кровля Д1 взята донором в r3 (paste-poly 0,92 % после color-match)"
+  },
+  {
+   "job_id": "3b197188-72ed-444d-8e7d-ed1c1bcc1a31",
+   "model": "nano_banana_2_1",
+   "credits": 2,
+   "at": "2026-11-03T10:09:39Z",
+   "id": "vl-AER",
+   "attempt": "ретушь inpaint (пул), seed 3303, маска 1,96 %: ряды ТХ 4, 7, 8 слева",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9",
+    "is_inpaint": true,
+    "seed": 3303,
+    "use_unlim": false,
+    "get_cost": "2 (= §90.4)"
+   },
+   "refs": [
+    "f719464f (work/vl-AER.s2.png)",
+    "mask:89d8bde9 (work/vl-AER.mask.png)"
+   ],
+   "prompt": "Remove the three townhouse blocks and the lamp posts inside the masked areas; keep everything else unchanged; continue the surrounding mown lawn, scattered apple-tree crowns and the hazy forest edge texture in the same soft morning backlight and haze. + NEG_EDIT",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_100939_3b197188-72ed-444d-8e7d-ed1c1bcc1a31.png",
+   "file": "media/raw/work/vl-AER.inpaint1.png",
+   "status": "accepted (только по маске)",
+   "reason": "модель переписала весь кадр (убрала и незамаскированный ряд 6) → color-match к s2 + tools.mjs patch только по маске; в маске — сад, газон и опушка без швов"
+  },
+  {
+   "job_id": "ff601736-fa78-4dd3-babe-8a5df391458f",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:42:25Z",
+   "id": "vl-VIEW-meadow-low",
+   "tier": "B",
+   "attempt": "first (подан как meadow-high r0; переназначен в low)",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "23c8eb66 (vl-EXT)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-VIEW-meadow-high.r0.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104225_ff601736-fa78-4dd3-babe-8a5df391458f.png",
+   "file": "media/raw/vl-VIEW-meadow-low.orig.png",
+   "status": "accepted как low (кроп + wb)",
+   "reason": "камера по факту ≈ 5 м, опушка ≈ 400 м — совпадает с полосой low (horizonKm 0,4), а не high (1,2)"
+  },
+  {
+   "job_id": "b37fa3c8-1c62-4fcf-bf3d-bef738aea670",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:42:26Z",
+   "id": "vl-VIEW-yard-high",
+   "tier": "B",
+   "attempt": "first",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "23c8eb66 (vl-EXT)",
+    "9a2d84b5 (vl-YARD, неизменённый)",
+    "1fac6d70 (vl-BOARD)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-VIEW-yard-high.r0.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104226_b37fa3c8-1c62-4fcf-bf3d-bef738aea670.png",
+   "file": "media/raw/candidates/vl-VIEW-yard-high-r0.png",
+   "status": "rejected (база правки r1)",
+   "reason": "камера ≈ 20 м (кровли ТХ далеко под горизонтом), горизонт 0,17 при норме 0,30–0,36 (QA 11); ТХ 3 эт., материалы — ок"
+  },
+  {
+   "job_id": "2a8587cb-8b68-4766-bc8d-7f91d4b4d101",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:42:25Z",
+   "id": "vl-TH",
+   "tier": "B",
+   "attempt": "first",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "3:2",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "23c8eb66 (vl-EXT)",
+    "9a2d84b5 (vl-YARD, неизменённый)",
+    "1fac6d70 (vl-BOARD)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-TH.r0.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104225_2a8587cb-8b68-4766-bc8d-7f91d4b4d101.png",
+   "file": "media/raw/vl-TH.orig.png",
+   "status": "accepted (грейд)"
+  },
+  {
+   "job_id": "f8caa6a1-b64e-442a-b5fb-80c9da5ccc9b",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:42:25Z",
+   "id": "vl-ROOF",
+   "tier": "B",
+   "attempt": "first",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "3:2",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "23c8eb66 (vl-EXT)",
+    "1fac6d70 (vl-BOARD)",
+    "e02757a7 (vl-VIEW-valley-high, неизменённый)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-ROOF.r0.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104225_f8caa6a1-b64e-442a-b5fb-80c9da5ccc9b.png",
+   "file": "media/raw/vl-ROOF.orig.png",
+   "status": "accepted (ретушь клоном 0 кр.)"
+  },
+  {
+   "job_id": "d97ebc40-ca10-43fe-8df0-3e5f64e0431f",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:42:25Z",
+   "id": "vl-INT2",
+   "tier": "B",
+   "attempt": "first",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "3:2",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "ccd5d1f4 (финальный vl-INT1)",
+    "1fac6d70 (vl-BOARD)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-INT2.r0.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104225_d97ebc40-ca10-43fe-8df0-3e5f64e0431f.png",
+   "file": "media/raw/vl-INT2.orig.png",
+   "status": "accepted (ретушь 0 кр. + грейд)"
+  },
+  {
+   "job_id": "1918567d-a27f-442b-a79b-041173c1de7e",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:42:25Z",
+   "id": "vl-DET",
+   "tier": "B",
+   "attempt": "first",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "4:5",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "23c8eb66 (vl-EXT)",
+    "1fac6d70 (vl-BOARD)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-DET.r0.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104225_1918567d-a27f-442b-a79b-041173c1de7e.png",
+   "file": "media/raw/candidates/vl-DET-r0.png",
+   "status": "rejected",
+   "reason": "искажённая геометрия кровли ДнК: два пересекающихся карниза с клином (≈ x 900–1580, y 250–640, ≈ 6 % > 3 % — не ретушь)"
+  },
+  {
+   "job_id": "880d6265-fdab-4cfa-a221-31e61cccb3e7",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:48:32Z",
+   "id": "vl-FIN-pre",
+   "tier": "B",
+   "attempt": "first (после 429 в 10:44Z)",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "3:2",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "ccd5d1f4 (финальный vl-INT1)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-FIN-pre.r0.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104832_880d6265-fdab-4cfa-a221-31e61cccb3e7.png",
+   "file": "media/raw/vl-FIN-pre.orig.png",
+   "status": "accepted"
+  },
+  {
+   "job_id": "37304c4d-9e3e-40d0-bc82-e161018be852",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:48:33Z",
+   "id": "vl-VIEW-yard-high",
+   "tier": "B",
+   "attempt": "retry 1 — правка от r0 (b37fa3c8): камера 12,4 м, наклон −5,5°",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "b37fa3c8 (r0, неизменённый)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-VIEW-yard-high.r1.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104833_37304c4d-9e3e-40d0-bc82-e161018be852.png",
+   "file": "media/raw/vl-VIEW-yard-high.orig.png",
+   "status": "accepted (ретушь 0 кр. + грейд)"
+  },
+  {
+   "job_id": "68e29bd7-d745-4145-90f1-f328151bb009",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:48:33Z",
+   "id": "vl-VIEW-meadow-high",
+   "tier": "B",
+   "attempt": "first для high — правка от ff601736: камера выше, 12,4 м",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "ff601736 (база пары, неизменённый)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-VIEW-meadow-high.r1.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104833_68e29bd7-d745-4145-90f1-f328151bb009.png",
+   "file": "media/raw/vl-VIEW-meadow-high.orig.png",
+   "status": "accepted (wb)"
+  },
+  {
+   "job_id": "2e0736ba-bff7-45a4-9218-7c43e917b7b3",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:48:33Z",
+   "id": "vl-DET",
+   "tier": "B",
+   "attempt": "retry 1: кровля и ДнК вне кадра (не выполнено, но геометрия чистая)",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "4:5",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "23c8eb66 (vl-EXT)",
+    "1fac6d70 (vl-BOARD)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-DET.r1.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104833_2e0736ba-bff7-45a4-9218-7c43e917b7b3.png",
+   "file": "media/raw/vl-DET.orig.png",
+   "status": "accepted (грейд)"
+  },
+  {
+   "job_id": "7135dd92-f986-4899-8f32-e3f88c1fa269",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:52:21Z",
+   "id": "vl-FIN-final",
+   "tier": "B",
+   "attempt": "first (после двух 429)",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "3:2",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "ccd5d1f4 (финальный vl-INT1)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-FIN-final.r0.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105221_7135dd92-f986-4899-8f32-e3f88c1fa269.png",
+   "file": "media/raw/vl-FIN-final.orig.png",
+   "status": "accepted"
+  },
+  {
+   "job_id": "a5d741db-760a-4971-9241-7ab66b555db9",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:57:45Z",
+   "id": "vl-VIEW-yard-low",
+   "tier": "B",
+   "attempt": "first (правка от high, после двух 429)",
+   "params": {
+    "resolution": "2k",
+    "aspect_ratio": "16:9",
+    "count": 1,
+    "use_unlim": false,
+    "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1"
+   },
+   "refs": [
+    "37304c4d (vl-VIEW-yard-high, неизменённый)"
+   ],
+   "prompt_file": "media/prompts/vl/vl-VIEW-yard-low.r0.prompt.txt",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105745_a5d741db-760a-4971-9241-7ab66b555db9.png",
+   "file": "media/raw/vl-VIEW-yard-low.orig.png",
+   "status": "accepted (кроп + грейд)"
+  },
+  {
+   "job_id": null,
+   "model": "nano_banana_pro",
+   "credits": 0,
+   "at": "2026-11-03T10:44Z (≈)",
+   "id": "vl-FIN-pre",
+   "tier": "B",
+   "attempt": "подача",
+   "result": null,
+   "status": "submission_failed",
+   "reason": "429 rate_limit_reached — задание не создано, баланс не изменился; повтор после исхода"
+  },
+  {
+   "job_id": null,
+   "model": "nano_banana_pro",
+   "credits": 0,
+   "at": "2026-11-03T10:44Z (≈)",
+   "id": "vl-FIN-final",
+   "tier": "B",
+   "attempt": "подача",
+   "result": null,
+   "status": "submission_failed",
+   "reason": "429 rate_limit_reached — задание не создано, баланс не изменился; повтор после исхода"
+  },
+  {
+   "job_id": null,
+   "model": "nano_banana_pro",
+   "credits": 0,
+   "at": "2026-11-03T10:48Z (≈)",
+   "id": "vl-FIN-final",
+   "tier": "B",
+   "attempt": "подача",
+   "result": null,
+   "status": "submission_failed",
+   "reason": "429 rate_limit_reached — задание не создано, баланс не изменился; повтор после исхода"
+  },
+  {
+   "job_id": null,
+   "model": "nano_banana_pro",
+   "credits": 0,
+   "at": "2026-11-03T10:55Z (≈)",
+   "id": "vl-VIEW-yard-low",
+   "tier": "B",
+   "attempt": "подача",
+   "result": null,
+   "status": "submission_failed",
+   "reason": "429 rate_limit_reached — задание не создано, баланс не изменился; повтор после исхода"
+  },
+  {
+   "job_id": null,
+   "model": "nano_banana_pro",
+   "credits": 0,
+   "at": "2026-11-03T10:56Z (≈)",
+   "id": "vl-VIEW-yard-low",
+   "tier": "B",
+   "attempt": "подача",
+   "result": null,
+   "status": "submission_failed",
+   "reason": "429 rate_limit_reached — задание не создано, баланс не изменился; повтор после исхода"
+  }
+ ],
+ "frames": [
+  {
+   "id": "vl-AER",
+   "job_id": "d83bc03b-51a8-4e23-8366-c6190e27f3e7",
+   "model": "nano_banana_pro (исключение к лимиту ретраев) + ретушь",
+   "file": "media/raw/vl-AER.png",
+   "orig": "media/raw/vl-AER.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "dd8910f35081ab4b12be629362f89dc490f5ed30c8c994a58403346724d527db",
+   "orig_sha256": "3e221b374bc6abcd161a3ad6e5d8f6e7b9310dcbfc9cd0f4ca35de765ded5acd",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.12,
+   "camera_fact": {
+    "az": 330,
+    "h": 130,
+    "over": "дальний (юго-восточный) берег, ≈ 350 м до домов",
+    "lens": "24 мм экв.",
+    "pitch": "≈ −20°",
+    "note": "с 35 мм и −25…−30° горизонт в кадр не входит (верхний край −11…−14°); для неба 8–12 % взяты 24 мм и ≈ −20°. Солнце 89°: rel +119 → за правым плечом"
+   },
+   "retries": 4,
+   "post": [
+    "s1: кровля Д1 с двумя ДнК — из r4 (color-match.cjs по 6 неизменённым областям → paste-poly.cjs, 0,92 %, растушёвка 3)",
+    "s2: домики на дальнем горизонте слева — clone-patch.cjs 140,164,390,24 (+520, 0)",
+    "s3: ряды ТХ 4, 7, 8 (из 8) и 2 фонаря — NB 2.1 inpaint (2 кр.), вклейка только по маске (tools.mjs patch, 1,96 %)",
+    "s4: белая машина на опушке слева (x 125–160, y 470–480) — clone-patch.cjs 116,463,52,24 (0, −28)",
+    "грейд не менялся: Δb* 0,96 к vl-EXT, трава C* 30,7 / h 100° против луга vl-EXT C* 32 / h 99–101°"
+   ],
+   "qa": {
+    "checks": {
+     "1_passport_check": "ok — 5 домов в ряд на бровке, все целиком в кадре; каждый 4 эт. (сосчитано на 100 %) + ДнК; у Д1 (левый) 2 ДнК, у Д2–Д5 по 1; ламели через пролёт, стеклянные ограждения, зелёные кровли, сады за изгородями; за садом 5 рядов ТХ по 3 эт. (Т1–Т3 слева, разрыв, Т4–Т5 — как в паспорте); машин нет; число секций в рядах (4, 4, 4, 5, 5) на этом масштабе не читается",
+     "2_verticals": "n/a для AER (замер −0,39°, pass)",
+     "3_pseudotext": "0 (кровли, фонари, горизонт — без знаков)",
+     "4_rails_windows": "ok",
+     "5_shadows": "ok визуально: солнце за правым плечом, мягкая контровая дымка, тени изгородей влево; резких теней на камеру нет (tools shadow не реализован)",
+     "7_grade": {
+      "db": 0.96,
+      "da": -0.06,
+      "dLp50": -7.41,
+      "pass_db": true,
+      "note": "ΔL* p50 несопоставим по содержанию (неба 12 % против ≈ 30 % в vl-EXT); гамму не трогали"
+     },
+     "horizon": "дальняя линия дымки y 0,119, наклон −0,19° (vl-qa horizon)",
+     "13_budget_preview": "AVIF q50 1440w 89 КБ, 1920w 152 КБ; q42 1440w 58 КБ — в пределах 1440w ≤ 120 обложки T22/T23"
+    },
+    "verdict": "approved",
+    "remarks": [
+     "Ракурс фронтальный, 5 домов строем — читается как генплан, для B04 «Концепция» и обложки Н1 это плюс; для GalleryStrip 4x5 — кроп по Д3",
+     "Склон к реке читается ниже 38 м (как и в vl-EXT): между склоном и рекой — широкая пойма. Совпадает с якорем, поэтому не правили",
+     "Отражения облаков в реке при ясном небе — читаются как туман над водой"
+    ],
+    "notes": "Сравнение: прежний r2 (NB Pro + рендер CAM_AER, 45° вниз) — без реки, горизонта и неба, сад сеткой; r3 — бриф AD выполнен, ошибки паспорта исправлены ретушью; r4 (правка) — отклонён, использован как донор кровли Д1. Подпись D82 (vl-2 в кадре) — уже в caption."
+   }
+  },
+  {
+   "id": "vl-YARD",
+   "job_id": "9a2d84b5-2cf4-4764-a809-1dd6c1193ddd",
+   "model": "nano_banana_pro (фолбэк angles)",
+   "file": "media/raw/vl-YARD.png",
+   "orig": "media/raw/vl-YARD.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "27f4a8b96c1b00eaebd86cbede3b28ab7ebe9c3a1d2dd74e66ce794400d83bb9",
+   "focus": [
+    0.5,
+    0.6
+   ],
+   "horizonY": null,
+   "retries": 1,
+   "post": [
+    "tools.mjs grade --to vl-EXT: каналы 1,03 / 1,00 / 0,97, гамма 0,87"
+   ],
+   "qa": {
+    "checks": {
+     "1_passport": "ok — слева дом 4 эт. с одним стеклянным ДнК, справа ряд ТХ 3 эт. (2 эт. + остеклённый верхний с отступом), плоские зелёные кровли; машин нет",
+     "2_verticals": {
+      "tiltDeg": 0.0,
+      "pass": true
+     },
+     "3_pseudotext": "0 (калитка, столбик-светильник — без знаков)",
+     "4_rails_windows": "ok; в стёклах — небо и кроны, «второго дома» нет",
+     "5_shadows": "ok визуально: солнце за левым плечом вне кадра, торец дальнего дома к камере освещён, его боковой фасад в тени, фасады ТХ освещены, тени деревьев вперёд-вправо",
+     "people": "3 далёкие фигуры ≈ 3,5 % высоты кадра, лица не читаются",
+     "7_grade": {
+      "db": -0.95,
+      "dLp50": 0.1,
+      "pass": true
+     }
+    },
+    "verdict": "approved",
+    "notes": "Деревья вдоль дорожки — без явных яблок (в промпте «green apples») — допустимо. AVIF q50 1440w 119 КБ."
+   }
+  },
+  {
+   "id": "vl-LOBBY",
+   "job_id": "b81a0728-c922-4393-94ac-ff68d962a7ed",
+   "model": "nano_banana_pro",
+   "file": "media/raw/vl-LOBBY.png",
+   "orig": "media/raw/vl-LOBBY.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "7695af133271a1fc78ed017b6117a970ad1b6f5fe26b78bd291f6aa6e76e777c",
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "post": [
+    "tools.mjs grade --to vl-INT1: каналы 0,97 / 1,00 / 1,03, гамма 1,15"
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": 0.01,
+      "pass": true
+     },
+     "3_pseudotext": "0 (стойка консьержа, скамья, дверная ручка — без знаков)",
+     "4_rails_windows": "ok; в левом остеклении — каменный простенок и кроны снаружи, не отражение «второго дома»",
+     "light": "солнце слева через остекление, полосы по полу — по промпту",
+     "people": "нет",
+     "7_grade": {
+      "to": "vl-INT1",
+      "db": 3.0,
+      "dLp50": 2.11,
+      "pass": true
+     }
+    },
+    "verdict": "approved",
+    "notes": "Двусветный холл: известняк, дубовые панели, бронзовые профили, вид на террасу и долину в дымке. AVIF q50 1440w 29 КБ."
+   }
+  },
+  {
+   "id": "vl-INT1",
+   "job_id": "f9868534-3896-4e92-96d6-d0a77479370e",
+   "model": "nano_banana_pro",
+   "file": "media/raw/vl-INT1.png",
+   "orig": "media/raw/vl-INT1.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "6fc92ffc4b0acf8976256078046fc2414310474e1c9b841407ab393cb8a281ea",
+   "focus": [
+    0.45,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "retouch": [
+    {
+     "tool": "clone-patch.cjs 1836,716,122,30 0,-32",
+     "credits": 0,
+     "what": "силуэты многоэтажек на горизонте за окном (≈ 0,1 % кадра; «реальные ориентиры», вне паспорта долины)"
+    },
+    {
+     "tool": "clone-patch.cjs 1952,732,22,16 0,-22",
+     "credits": 0,
+     "what": "остаток силуэта у рамы"
+    },
+    {
+     "tool": "clone-patch.cjs 942,774,26,11 -32,0",
+     "credits": 0,
+     "what": "светящийся дисплей духового шкафа (потенциальные цифры)"
+    },
+    {
+     "tool": "clone-patch.cjs 1454,1365,9,19 10,0",
+     "credits": 0,
+     "what": "ярлык на подлокотнике дивана"
+    }
+   ],
+   "post": [
+    "vl-qa wb к нейтралям vl-EXT: каналы 0,97 / 0,99 / 1,03, гамма 1 — якорь интерьеров"
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": -0.06,
+      "pass": true
+     },
+     "3_pseudotext": "0 после ретуши (дисплей, ярлык убраны)",
+     "4_rails_windows": "ok; в стекле — отражение стульев (интерьер), «второго дома» нет",
+     "landmarks": "многоэтажки на горизонте убраны клоном",
+     "people": "нет",
+     "7_grade": {
+      "to": "vl-EXT",
+      "db": 2.0,
+      "dLp50": -12.46,
+      "pass_db": true,
+      "note": "якорь интерьеров (цель grade для LOBBY и {z}-INT1); ΔL* к экстерьеру несопоставим"
+     }
+    },
+    "verdict": "approved",
+    "notes": "Ёлка/шеврон дуба, остров из известняка, дубовые фасады, льняной диван, стол на 6, ваза; правая треть — спокойная стена и окно. Свет полосами слева — по промпту. AVIF q50 1440w 33 КБ."
+   }
+  },
+  {
+   "id": "vl-VIEW-valley-high",
+   "job_id": "e02757a7-d581-4171-a6a7-b3f4a0b22c40",
+   "model": "nano_banana_pro (фолбэк angles)",
+   "file": "media/raw/vl-VIEW-valley-high.png",
+   "orig": "media/raw/vl-VIEW-valley-high.orig.png",
+   "w": 2453,
+   "h": 1380,
+   "sha256": "ff46f313bf34edb9abcdc097196c1db6b1e96e745be2e9a2fd7a7a1476a4d671",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.32,
+   "retries": 0,
+   "post": [
+    "кроп из 2752×1536: x 299…2752, y 0…1380 (16:9; горизонт 0,29 → 0,32, срезан ореол солнца у левого края)",
+    "vl-qa wb к vl-EXT: 0,97 / 0,98 / 1,03, гамма 1"
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": 0.13,
+      "pass": true
+     },
+     "3_pseudotext": "0; построек и ориентиров в долине нет (зум 200 %)",
+     "frame_rails": "нет — ни здания, ни рам, ни перил",
+     "10_banding": {
+      "avif_q45_768w_KB": 10.3,
+      "avif_q45_1920w_KB": 47.0,
+      "visible_steps": false,
+      "pass": true
+     },
+     "11_horizon": {
+      "tool": "vl-qa horizon",
+      "horizonY": 0.3215,
+      "tiltDeg": -0.36,
+      "pass": true
+     },
+     "7_grade": {
+      "db": 2.49,
+      "dLp50": -9.03,
+      "pass_db": true,
+      "note": "ΔL* p50 несопоставим (лес и вода против фасадов и неба EXT)"
+     },
+     "light": "солнце спереди-слева вне кадра, контровая дымка, тени к камере и вправо — по §90.3"
+    },
+    "verdict": "approved",
+    "notes": "Излучина реки 38 м ниже, лесистый берег, поля и перелески, гряда на горизонте. Остаточный светлый край неба слева при композите закрывает штора G-FRAME-premium (6–9 % ширины). Мастер 2453 px: srcset [1920, 2560] — не шире источника."
+   }
+  },
+  {
+   "id": "vl-VIEW-valley-low",
+   "job_id": "bea47b2c-f47c-47e8-8c5b-0c95e5f044b8",
+   "model": "nano_banana_pro (правка high)",
+   "file": "media/raw/vl-VIEW-valley-low.png",
+   "orig": "media/raw/vl-VIEW-valley-low.orig.png",
+   "w": 2453,
+   "h": 1380,
+   "sha256": "2a1248c97fe39acf9ae58e394be9b197228b46257ea5fa4fc2a703b6e7278986",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.32,
+   "retries": 0,
+   "post": [
+    "кроп x 299…2752, y 17…1397 (сдвиг 17 px — гряда совмещена с high)",
+    "vl-qa wb к vl-EXT: 0,97 / 0,99 / 1,03, гамма 1"
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": -0.09,
+      "pass": true
+     },
+     "3_pseudotext": "0",
+     "frame_rails": "нет",
+     "8_overlay_vs_high": {
+      "ridge_line": "совпадает (≤ 3 px на 1600w после сдвига)",
+      "top42_edgeP95px": 11.33,
+      "note": "p95 полосы набирают кроны и дымка левого склона — изменены намеренно (нижняя полоса: кроны выше, река частично закрыта)"
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 12.2,
+      "avif_q45_1920w_KB": 60.8,
+      "visible_steps": false,
+      "pass": true
+     },
+     "11_horizon": {
+      "horizonY": 0.323,
+      "tiltDeg": 0.06,
+      "pass": true
+     },
+     "7_grade": {
+      "db": 2.09,
+      "dLp50": -11.74,
+      "pass_db": true
+     }
+    },
+    "verdict": "approved",
+    "notes": "Тот же пейзаж, что high: кроны сосен и берёз выше, излучина частично за деревьями. Строгий порог overlay ≤ 4 px по всей полосе не выполнен по сути правки — принято по линии гряды (замечание)."
+   }
+  },
+  {
+   "id": "vl-VIEW-valley-roof",
+   "job_id": "5b3063cb-cdaa-4ef1-b2ea-cd23ce3e6299",
+   "model": "nano_banana_pro (правка high)",
+   "file": "media/raw/vl-VIEW-valley-roof.png",
+   "orig": "media/raw/vl-VIEW-valley-roof.orig.png",
+   "w": 2453,
+   "h": 1380,
+   "sha256": "2df4b07528bad11490a7719aa69862b19fb0ed0a85fb73171afc162012064322",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.32,
+   "retries": 0,
+   "post": [
+    "кроп x 299…2752, y 0…1380 — тот же, что у high; срезал металлические перила у нижнего края (y 1386–1425 исходника)",
+    "vl-qa wb к vl-EXT: 0,97 / 0,99 / 1,03, гамма 1"
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": -0.05,
+      "pass": true
+     },
+     "3_pseudotext": "0",
+     "frame_rails": "нет после кропа (в исходнике — поручень у нижнего края)",
+     "8_overlay_vs_high": {
+      "top42_edgeP95px": 3.33,
+      "full_edgeP95px": 3.67,
+      "pass": true
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 9.4,
+      "avif_q45_1920w_KB": 36.3,
+      "visible_steps": false,
+      "pass": true
+     },
+     "11_horizon": {
+      "horizonY": 0.3215,
+      "tiltDeg": -0.31,
+      "pass": true
+     },
+     "7_grade": {
+      "db": 2.35,
+      "dLp50": -7.05,
+      "pass_db": true
+     }
+    },
+    "verdict": "approved",
+    "notes": "Почти совпадает с high (камера выше на 3,6 м — физически верно). Полоски посадок террасы у нижнего края после кропа нет."
+   }
+  },
+  {
+   "id": "V1",
+   "job_id": null,
+   "model": "kling3_0",
+   "file": null,
+   "w": null,
+   "h": null,
+   "retries": 0,
+   "input": {
+    "media_id": "210d3f39-b057-40ca-ba75-f4fab1fde5f9",
+    "file": "media/raw/work/vl-EXT.V1in.png",
+    "grain_sigma": 0.01
+   },
+   "qa": {
+    "checks": {
+     "loop_frames_0_60_119": "не проверялось — видео не создано",
+     "ffmpeg": "есть (/opt/homebrew/bin/ffmpeg, ffprobe)"
+    },
+    "verdict": "blocked",
+    "notes": "kling3_0 pro: «Requires plus plan or higher» на starter; 0 кр. Варианты для Антона: 1) тариф Plus и повтор как есть (8,75); 2) kling3_0 std — get_cost 7,5, доступность на starter не проверена; 3) A/B minimax_h3 (§90.11 п. 7, ≈ 10); 4) hero без видео (фолбэк §90.15.6). До решения записи V1 в манифесте сайта нет."
+   }
+  },
+  {
+   "id": "vl-TH",
+   "tier": "B",
+   "job_id": "2a8587cb-8b68-4766-bc8d-7f91d4b4d101",
+   "model": "nano_banana_pro (фолбэк angles)",
+   "file": "media/raw/vl-TH.png",
+   "orig": "media/raw/vl-TH.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "4de1ae5eba8fb9c2b5802c3c65dc7aaf7048ec9281aaa6608e111b9a5821171e",
+   "orig_sha256": "bf116476bb30cf14d98cd97f6d21db09c4d5a95689f47db33a07fcc9fdeb3a79",
+   "focus": [
+    0.62,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "post": [
+    "tools.mjs grade --to vl-EXT: каналы 1,01 / 1,00 / 0,99, гамма 0,85"
+   ],
+   "qa": {
+    "checks": {
+     "1_passport": "ok — ряд ТХ: 4 секции в кадре (4 входа с дубовыми дверями, 3 калитки; ряд уходит за правый край), каждая ровно 3 эт.: 2 эт. известняка с дубовыми ламелями + остеклённый верхний с отступом за озеленённой террасой; плоская зелёная кровля; палисадники за стриженой изгородью; машин нет",
+     "2_verticals": {
+      "tiltDeg": -0.03,
+      "pass": true
+     },
+     "3_pseudotext": "0 (у дверей — тёмные кнопочные панели без знаков; настенный светильник слева)",
+     "4_rails_windows": "ok; в стёклах — кроны и небо, «второго дома» нет",
+     "5_shadows": "визуально: низкое тёплое солнце, дымка слева, мягкие тени яблонь на газоне; резких теней на камеру нет (tools shadow не реализован)",
+     "people": "нет",
+     "7_grade": {
+      "db": -0.49,
+      "da": -0.15,
+      "dLp50": -0.94,
+      "pass": true
+     },
+     "13_budget_preview": "AVIF q50 1440w 142 КБ (B04 ≤ 160), 540w 21 КБ (GalleryStrip ≤ 40)"
+    },
+    "verdict": "approved",
+    "notes": "Сильный кадр: старые яблони слева, ряд ТХ справа, гравийная дорожка к калиткам. Нижний этаж частично за изгородью — читается верно. Для 4x5 — кроп по ряду (focus x 0,62)."
+   }
+  },
+  {
+   "id": "vl-ROOF",
+   "tier": "B",
+   "job_id": "f8caa6a1-b64e-442a-b5fb-80c9da5ccc9b",
+   "model": "nano_banana_pro (фолбэк angles)",
+   "file": "media/raw/vl-ROOF.png",
+   "orig": "media/raw/vl-ROOF.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "614b5d531f1001f3a3da0d14622c9b5de324ef487872509a890916333f44d528",
+   "orig_sha256": "e65d83d1d7c27cd5e6f250eb3376f5ee5f7ec2221f3d2ddc6676b48df03e0f25",
+   "focus": [
+    0.45,
+    0.55
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "retouch": [
+    {
+     "tool": "clone-patch.cjs 0,650,132,75 0,100 6 → 128,650,78,240 −118,0 6 → 204,650,20,240 0,330 3",
+     "credits": 0,
+     "what": "отражение «второго дома» (каменные пояса и окна) в левой стеклянной панели ДнК, x 0–224, y 650–890, ≈ 0,8 % кадра; заменено занавесью за стеклом"
+    }
+   ],
+   "post": [
+    "грейд не менялся: Δb* 2,33, ΔL* p50 1,31 к vl-EXT — в норме"
+   ],
+   "qa": {
+    "checks": {
+     "1_passport": "ok — один стеклянный ДнК в бронзовых рамах с тонкой плитой кровли, терраса из дуба, злаки и лаванда вдоль парапета, стеклянное ограждение; других домов в кадре нет; долина с излучиной — как в vl-VIEW-valley-*",
+     "2_verticals": {
+      "tiltDeg": 0.03,
+      "pass": true
+     },
+     "3_pseudotext": "0 (стол пуст, подушек с узором нет)",
+     "4_rails_windows": "ok после ретуши: в стекле ДнК — небо, долина, занавесь и стол на террасе; «второго дома» нет",
+     "5_shadows": "визуально: солнце спереди-слева вне кадра (rel −31°), контровая дымка над долиной, тени мебели и злаков к камере — по брифу",
+     "people": "нет",
+     "7_grade": {
+      "db": 2.33,
+      "da": -0.6,
+      "dLp50": 1.31,
+      "pass": true
+     },
+     "13_budget_preview": "AVIF q50 1440w 59 КБ, 540w 11 КБ"
+    },
+    "verdict": "approved",
+    "notes": "Лучший кадр группы B: ДнК слева, терраса, долина в дымке справа. Шов клона в левой панели на 100 % едва заметен (y ≈ 890), на 1440w не виден."
+   }
+  },
+  {
+   "id": "vl-INT2",
+   "tier": "B",
+   "job_id": "d97ebc40-ca10-43fe-8df0-3e5f64e0431f",
+   "model": "nano_banana_pro",
+   "file": "media/raw/vl-INT2.png",
+   "orig": "media/raw/vl-INT2.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "e611ee200fc92f9bc6b0264fb3b3f74d3966d15878f1f72f8c8e6a777678385e",
+   "orig_sha256": "9e14f60e62ff35fdf68cfbb0b890a3bc2062113f006525dcc293ce1385d7528f",
+   "focus": [
+    0.55,
+    0.55
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "retouch": [
+    {
+     "tool": "poly-fill.cjs \"2022,1261;2186,1260;2186,1289;2068,1290\" 2060,1278,40,8 1.5 0.3",
+     "credits": 0,
+     "what": "псевдотекст на обложке книги на прикроватной полке (≈ 0,1 % кадра) — обложка залита ровным цветом ткани"
+    }
+   ],
+   "post": [
+    "tools.mjs grade --to vl-INT1: каналы 0,97 / 1,01 / 1,03, гамма 1,15"
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": -0.02,
+      "pass": true
+     },
+     "3_pseudotext": "0 после ретуши (книга без надписей, на лампе и полке знаков нет)",
+     "4_rails_windows": "ok; за стеклом — терраса с посадками, лесистые склоны долины, вода; построек нет; в стекле — отражение кровати (интерьер), «второго дома» нет",
+     "light": "низкое солнце слева через остекление, полосы по шкафу и полу — по промпту",
+     "consistency": "та же квартира, что vl-INT1: ёлка дуба, дубовые фасады, известняк, бронзовые профили",
+     "people": "нет",
+     "7_grade": {
+      "to": "vl-INT1",
+      "db": 0.45,
+      "da": 0.53,
+      "dLp50": 1.13,
+      "pass": true
+     },
+     "13_budget_preview": "AVIF q50 1440w 47 КБ"
+    },
+    "verdict": "approved",
+    "notes": "Спальня: шкаф-стена из дуба слева, кровать на ковре, полка из известняка, правая треть — спокойная стена. Подпись «Дизайн-проект за доплату. Мебель и декор не входят в стоимость» — из шот-листа."
+   }
+  },
+  {
+   "id": "vl-DET",
+   "tier": "B",
+   "job_id": "2e0736ba-bff7-45a4-9218-7c43e917b7b3",
+   "model": "nano_banana_pro",
+   "file": "media/raw/vl-DET.png",
+   "orig": "media/raw/vl-DET.orig.png",
+   "w": 1856,
+   "h": 2304,
+   "sha256": "183909425b22797fbbce968861f4eea5410e7811976470422930d3ae560be4d1",
+   "orig_sha256": "d54bb452bec7cb3cf82982ab9e5c00463d187b876da3d7f755a2ff3d422d90c8",
+   "focus": [
+    0.55,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 1,
+   "post": [
+    "tools.mjs grade --to vl-EXT: каналы 0,98 / 1,01 / 1,01, гамма 1,15"
+   ],
+   "qa": {
+    "checks": {
+     "1_passport": "ok — угол дома: известняк с видимой фактурой и тонкими швами, экран дубовых ламелей, бронзовые рамы в пол, глубокая терраса со стеклянным ограждением и злаками; сверху — остеклённый ДнК с отступом за террасой, ровный карниз (как у vl-EXT)",
+     "2_verticals": {
+      "tiltDeg": 0.03,
+      "pass": true
+     },
+     "3_pseudotext": "0 (номеров, табличек нет)",
+     "4_rails_windows": "ok; в стёклах — кроны и небо",
+     "5_shadows": "визуально: солнце справа, скользящий свет по известняку, тени ламелей влево",
+     "people": "нет",
+     "7_grade": {
+      "db": 0.16,
+      "da": 0.08,
+      "dLp50": 1.82,
+      "pass": true
+     },
+     "13_budget_preview": "AVIF q50 1440w 66 КБ, 540w 14 КБ"
+    },
+    "verdict": "approved",
+    "notes": "r0 отклонён: искажённая геометрия кровли ДнК (два карниза с клином, ≈ 6 %). В r1 просьба «кровля и ДнК вне кадра» не выполнена, но геометрия чистая и совпадает с якорем — принят. Кроп 3x2 для T13 — по углу (focus y 0,5)."
+   }
+  },
+  {
+   "id": "vl-FIN-pre",
+   "tier": "B",
+   "job_id": "880d6265-fdab-4cfa-a221-31e61cccb3e7",
+   "model": "nano_banana_pro (правка vl-INT1)",
+   "file": "media/raw/vl-FIN-pre.png",
+   "orig": "media/raw/vl-FIN-pre.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "321f4b18ff713e5ab2aca0b8ce6f5955e919e21acc3d20db7a15320f24050b6c",
+   "orig_sha256": "321f4b18ff713e5ab2aca0b8ce6f5955e919e21acc3d20db7a15320f24050b6c",
+   "focus": [
+    0.45,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "post": [
+    "без пост-обработки (Δb* 0,72 к vl-INT1)"
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": -0.04,
+      "pass": true
+     },
+     "3_pseudotext": "0",
+     "4_rails_windows": "ok; окна, двери на террасу, терраса и долина — как в vl-INT1",
+     "8_overlay_vs_INT1": {
+      "full_edgeP95px": 93,
+      "ceiling_y0_480_edgeP95px": 1,
+      "windows_right_wall_edgeP95px": 22,
+      "note": "полный p95 набирают убранные кухня, диван, стол и стулья — изменены по брифу; потолок совпадает (1 px), рамы окон и простенки на наложении совпадают визуально, p95 зоны окон — от убранной мебели и листвы на террасе",
+      "pass": "по конструкциям"
+     },
+     "brief": "стены и потолок под покраску, серая стяжка, окна и двери на террасу; кухни, мебели, штор нет",
+     "7_grade": {
+      "to": "vl-INT1",
+      "db": 0.72,
+      "dLp50": 7.76,
+      "pass_db": true,
+      "note": "ΔL* p50 несопоставим: пустая светлая комната против мебели и дубовой кухни"
+     },
+     "13_budget_preview": "AVIF q50 1440w 18 КБ"
+    },
+    "verdict": "approved",
+    "remarks": [
+     "На потолке остались отверстия под точечные светильники и щелевой диффузор слева — мелко, читаются как закладные; «без светильников» выполнено"
+    ],
+    "notes": "Подпись «Предчистовая отделка: входит в стоимость» — из шот-листа."
+   }
+  },
+  {
+   "id": "vl-FIN-final",
+   "tier": "B",
+   "job_id": "7135dd92-f986-4899-8f32-e3f88c1fa269",
+   "model": "nano_banana_pro (правка vl-INT1)",
+   "file": "media/raw/vl-FIN-final.png",
+   "orig": "media/raw/vl-FIN-final.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "297defb1a8f9fda491292077ea35eb0a8967ddc1da4e20ec04c0f1e4966b26a3",
+   "orig_sha256": "297defb1a8f9fda491292077ea35eb0a8967ddc1da4e20ec04c0f1e4966b26a3",
+   "focus": [
+    0.45,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "post": [
+    "без пост-обработки (Δb* 1,03 к vl-INT1)"
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": -0.03,
+      "pass": true
+     },
+     "3_pseudotext": "0",
+     "4_rails_windows": "ok; окна, двери на террасу, терраса и долина — как в vl-INT1",
+     "8_overlay_vs_INT1": {
+      "full_edgeP95px": 86.0,
+      "ceiling_y0_480_edgeP95px": 20.33,
+      "windows_right_wall_edgeP95px": 26,
+      "vs_FIN_pre_windows_edgeP95px": 6.33,
+      "note": "потолок: убрана ниша карниза штор и переставлены точечные светильники (по брифу «recessed lights»); рамы окон и простенки совпадают визуально; p95 зоны окон — от убранной мебели",
+      "pass": "по конструкциям"
+     },
+     "brief": "белые стены и потолок, инженерная доска светлого дуба прямыми планками, белый плинтус, встроенные светильники; кухни, мебели, штор нет",
+     "7_grade": {
+      "to": "vl-INT1",
+      "db": 1.03,
+      "dLp50": 15.63,
+      "pass_db": true,
+      "note": "ΔL* p50 несопоставим: пустая белая комната со светлым полом"
+     },
+     "13_budget_preview": "AVIF q50 1440w 20 КБ"
+    },
+    "verdict": "approved",
+    "notes": "Пара FIN-pre / FIN-final — одна камера и свет (наложение окон 6 px). Подпись «Чистовая отделка: за доплату» — из шот-листа."
+   }
+  },
+  {
+   "id": "vl-VIEW-meadow-high",
+   "tier": "B",
+   "job_id": "68e29bd7-d745-4145-90f1-f328151bb009",
+   "model": "nano_banana_pro (фолбэк angles; правка от базы пары ff601736)",
+   "file": "media/raw/vl-VIEW-meadow-high.png",
+   "orig": "media/raw/vl-VIEW-meadow-high.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "8591524e772b5dcc617feb7166fea6f4afea6554a02488b6e9d38ba049f43583",
+   "orig_sha256": "43977a90ae71980a9878aa2fa4ca17059671731b25e7ee4588765d72b4997f0d",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.33,
+   "retries": 0,
+   "post": [
+    "vl-qa wb к vl-EXT: 0,97 / 1,01 / 1,03, гамма 1",
+    "без кропа: импорт уменьшит до 2560 (lanczos3)"
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": -0.16,
+      "pass": true,
+      "note": "стволы дубов и берёз"
+     },
+     "3_pseudotext": "0; построек, дорог, ЛЭП нет",
+     "frame_rails": "нет — ни здания, ни рам, ни перил",
+     "10_banding": {
+      "avif_q45_768w_KB": 22,
+      "avif_q45_1920w_KB": 140,
+      "visible_steps": false,
+      "pass": true
+     },
+     "11_horizon": {
+      "measure": "край луга у опушки (edge-line по столбцам, сетка 1600w)",
+      "horizonY": 0.323,
+      "tiltDeg": "≈ 0,5 по опушке (опушка уходит в перспективу; vl-qa horizon по верху крон даёт 0,24 и 1,2° — не горизонт)",
+      "pass": true
+     },
+     "light": "солнце спереди-справа вне кадра (rel +29°), дымка справа, длинные тени деревьев к камере и влево — по §90.3",
+     "7_grade": {
+      "db": 3.14,
+      "da": 0.68,
+      "dLp50": -1.66,
+      "pass": true
+     },
+     "13_budget_preview": "AVIF q50 1440w 101 КБ > 90 (вид на лоте) → q42 64 КБ; проверит budget.mjs после композита с G-FRAME-premium"
+    },
+    "verdict": "approved",
+    "notes": "Луг 9 га с тропой и одиночными дубами, опушка на горизонте, справа за бровкой — долина и блик реки (с 12,4 м видно, с 5,2 м — нет). Отличие от low умеренное (камера выше на 7 м) — как valley-roof против high."
+   }
+  },
+  {
+   "id": "vl-VIEW-meadow-low",
+   "tier": "B",
+   "job_id": "ff601736-fa78-4dd3-babe-8a5df391458f",
+   "model": "nano_banana_pro (фолбэк angles; база пары)",
+   "file": "media/raw/vl-VIEW-meadow-low.png",
+   "orig": "media/raw/vl-VIEW-meadow-low.orig.png",
+   "w": 2261,
+   "h": 1272,
+   "sha256": "84473619e7ed00b3ceb387e26272325291b7db64064ed9fe157eb5db6d50dc18",
+   "orig_sha256": "71bfe150d9f1e18e6f53637493f09c2d959e77e1794236d4651bbee7c2bde548",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.34,
+   "retries": 0,
+   "post": [
+    "кроп из 2752×1536: x 245…2506, y 264…1536 (16:9; край луга 0,47 → 0,36, истинный горизонт ≈ 0,34)",
+    "vl-qa wb к vl-EXT: 0,97 / 1,00 / 1,03, гамма 1"
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": -0.04,
+      "pass": true
+     },
+     "3_pseudotext": "0; построек нет",
+     "frame_rails": "нет",
+     "10_banding": {
+      "avif_q45_768w_KB": 27,
+      "avif_q45_1920w_KB": 210,
+      "visible_steps": false,
+      "pass": true
+     },
+     "11_horizon": {
+      "measure": "край луга у опушки после кропа",
+      "forest_base_Y": 0.36,
+      "horizonY": 0.34,
+      "tiltDeg": "≈ 0,5–0,6 по опушке (не по горизонту)",
+      "pass": true
+     },
+     "light": "как у high: солнце спереди-справа вне кадра, дымка справа, тени к камере и влево",
+     "7_grade": {
+      "db": 3.23,
+      "da": 0.72,
+      "dLp50": -0.17,
+      "pass": true
+     },
+     "13_budget_preview": "AVIF q50 1440w 146 КБ, q42 100 КБ > 90 — риск: трава по всему кадру; после композита рама закроет ≈ 30 % площади ровным цветом; иначе — grain 0 и переимпорт (§90.15.3)"
+    },
+    "verdict": "approved",
+    "remarks": [
+     "Мастер 2261 px (кроп ради горизонта) — для лота [540…1440] достаточно"
+    ],
+    "notes": "Опушка ≈ 400 м = horizonKm 0,4; крупные цветы тысячелистника и пижмы на переднем плане, тропа к дубам."
+   }
+  },
+  {
+   "id": "vl-VIEW-yard-high",
+   "tier": "B",
+   "job_id": "37304c4d-9e3e-40d0-bc82-e161018be852",
+   "model": "nano_banana_pro (фолбэк angles; правка r0)",
+   "file": "media/raw/vl-VIEW-yard-high.png",
+   "orig": "media/raw/vl-VIEW-yard-high.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "087f94d3e48a1f26f3eb8d85176e411cc32c646318164c9fefeb688995a41779",
+   "orig_sha256": "98a06d2625b4fdd50163e4dcc342816e947505444ad84cdfba3cd68e90e1d491",
+   "focus": [
+    0.45,
+    0.5
+   ],
+   "horizonY": 0.335,
+   "retries": 1,
+   "retouch": [
+    {
+     "tool": "clone-patch.cjs 944,998,16,20 0,−26 3",
+     "credits": 0,
+     "what": "цифра «4» на двери ТХ (номер дома, QA 3)"
+    }
+   ],
+   "post": [
+    "tools.mjs grade --to vl-EXT: каналы 0,98 / 1,01 / 1,01, гамма 0,85"
+   ],
+   "qa": {
+    "checks": {
+     "1_passport": "ok — ряды ТХ ровно 3 эт. (2 эт. известняка с ламелями + остеклённый верхний с отступом), плоские зелёные кровли чуть ниже глаза, палисадники за изгородями, калитки; за ними — второй ряд ТХ и кроны; машин и парковок нет",
+     "2_verticals": {
+      "tiltDeg": -0.09,
+      "pass": true
+     },
+     "3_pseudotext": "0 после ретуши (номер на двери убран; у второй двери — светильник и урна без знаков)",
+     "frame_rails": "нет",
+     "10_banding": {
+      "avif_q45_768w_KB": 24,
+      "avif_q45_1920w_KB": 146,
+      "visible_steps": false,
+      "pass": true
+     },
+     "11_horizon": {
+      "measure": "линия дальнего леса в дымке",
+      "horizonY": 0.335,
+      "tilt": "≈ 0",
+      "pass": true
+     },
+     "people": "нет (на патио — столик и стулья)",
+     "7_grade": {
+      "db": 1.19,
+      "da": -0.45,
+      "dLp50": -2.43,
+      "pass": true
+     },
+     "13_budget_preview": "AVIF q50 1440w 101 КБ > 90 → q42 72 КБ"
+    },
+    "verdict": "approved",
+    "notes": "r0 отклонён: камера ≈ 20 м, горизонт 0,17. r1 — тот же двор, камера 12,4 м: кровли ТХ сразу под горизонтом, сад сверху."
+   }
+  },
+  {
+   "id": "vl-VIEW-yard-low",
+   "tier": "B",
+   "job_id": "a5d741db-760a-4971-9241-7ab66b555db9",
+   "model": "nano_banana_pro (фолбэк angles; правка high)",
+   "file": "media/raw/vl-VIEW-yard-low.png",
+   "orig": "media/raw/vl-VIEW-yard-low.orig.png",
+   "w": 2560,
+   "h": 1440,
+   "sha256": "a68aa30661ce7fc99b91595c41f6c123419a124901a0f5748569356e316c8cec",
+   "orig_sha256": "5e6c3f75023afbde4c5c524a955b3660ffb1cc8d29a4820b52fd713061759c98",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.35,
+   "retries": 0,
+   "post": [
+    "кроп из 2752×1536: x 96…2656, y 96…1536 (дальний лес 0,39 → 0,35)",
+    "tools.mjs grade --to vl-EXT: каналы 0,98 / 1,01 / 1,01, гамма 0,85 (предел)"
+   ],
+   "qa": {
+    "checks": {
+     "1_passport": "ok — те же ряды ТХ, ровно 3 эт.; верхние остеклённые этажи и кровли выше горизонта, на фоне неба; лес за ними закрыт",
+     "2_verticals": {
+      "tiltDeg": 0.01,
+      "pass": true
+     },
+     "3_pseudotext": "0 (двери без номеров — проверено на 100 %)",
+     "frame_rails": "нет",
+     "8_overlay_vs_high": {
+      "edgeP95px": 19,
+      "note": "камера ниже на 7,2 м — контуры смещены намеренно; тот же двор, ряды, дорожки"
+     },
+     "10_banding": "небо ровное, AVIF q50 1440w 93 КБ без ступеней",
+     "11_horizon": {
+      "measure": "верх дальнего леса справа",
+      "horizonY": 0.35,
+      "pass": true
+     },
+     "7_grade": {
+      "db": 1.57,
+      "da": -0.63,
+      "dLp50": -5.99,
+      "pass_db": true,
+      "note": "ΔL* p50 по содержанию (больше крон, как у valley-low −11,7); гамма упёрлась в предел ±3 %"
+     },
+     "13_budget_preview": "AVIF q50 1440w 93 КБ → q42 65 КБ"
+    },
+    "verdict": "approved",
+    "notes": "Кроны яблонь на уровне глаза, ТХ за ними на 50 м — с 2-го этажа."
+   }
+  }
+ ],
+ "rejected_candidates": [
+  "media/raw/candidates/vl-AER-a.png",
+  "media/raw/candidates/vl-AER-r1.png",
+  "media/raw/candidates/vl-YARD-a.png",
+  "media/raw/work/vl-AER.dodge.png (неудачная локальная ретушь)",
+  "media/raw/candidates/vl-AER-r2.wb.png (прежний принятый vl-AER: NB Pro + REF_SCENE, wb; отклонён QA tier A — без реки, горизонта и неба)",
+  "media/raw/candidates/vl-AER-r2.orig.png (= candidates/vl-AER-r2.png, его orig)",
+  "media/raw/candidates/vl-AER-r4.png (правка r3: лишний ДнК на Д2, ряды ТХ не тронуты; донор кровли Д1)",
+  "media/raw/candidates/manifest-vl.before-AER-r3.json (копия манифеста до переделки)",
+  "media/raw/candidates/vl-VIEW-yard-high-r0.png (камера ≈ 20 м, горизонт 0,17; база правки r1)",
+  "media/raw/candidates/vl-DET-r0.png (искажённая кровля ДнК, ≈ 6 %)",
+  "media/raw/candidates/manifest-vl.before-tierB.json (копия манифеста до tier B)"
+ ],
+ "deviations": [
+  "vl-AER: 2 ретрая (angles a, angles r1, затем NB Pro r2 как фолбэк §90.6) — сверх нормы ракурса «≤ 1 ретрая», в пределах общей нормы ≤ 2 на позицию.",
+  "vl-YARD и 3 вида — NB Pro вместо 3d_jutsu_angles (рендеры камер непригодны, тайм-бокс сцены исчерпан); экономия 2 кр. против плана.",
+  "Промпты производных изменены вручную против шот-листа: убраны фразы про рендер (для NB Pro без рендера), в AER — видимое число домов и направление теней, в YARD r1 — солнце вне кадра и этажность ТХ; правки высот видов — по шаблону генератора. media-shotlist.gen.py не правился.",
+  "Виды обрезаны до 2453×1380 (из 2752×1536) ради горизонта 0,30–0,36 и удаления перил/ореола — мастер уже 2560.",
+  "Грейд-норма ΔL* p50 ≤ 3 не применима к кадрам с другим содержанием (AER без неба, виды, INT1 к EXT): гамму не подгоняли, проверяли Δb* (все ≤ 3,1) и глазами; YARD и LOBBY прошли полную норму.",
+  "Новый инструмент media/tools/vl-qa.mjs (labels, check, wb, horizon, dodge); tools.mjs не менялся. shadow, seam, zones --frame по-прежнему не реализованы.",
+  "V1 не сгенерирован — ограничение тарифа (см. frames.V1).",
+  "vl-AER: 4 ретрая (a, r1 — angles; r2, r3, r4 — NB Pro) при норме ≤ 2 на позицию (ракурс ≤ 1): r3 и r4 — исключение по заданию оркестратора после QA tier A (п. 7), ≤ 2 попыток; плюс 1 inpaint NB 2.1 из пула (2 кр.).",
+  "vl-AER: ракурс не CAM_AER (320°, 168 м над плато, −45°, 35 мм), а с дальнего берега: 330°, 130 м, ≈ −20°, 24 мм экв. — иначе река, горизонт и небо в кадр не входят (QA tier A). Матрица CAM_AER к кадру больше не относится (полигоны генплана P1 — от рендера).",
+  "vl-AER: число ДнК и рядов ТХ приведено к паспорту ретушью (донор r4 0,92 %, inpaint 1,96 %, клоны < 0,3 %), суммарно ≈ 3,2 % площади — чуть выше порога 3 % для ретуши; перегенерация невозможна (попытки исчерпаны).",
+  "Tier B: все позиции angles (VIEW meadow/yard ×4, TH, ROOF) — NB Pro с рефами вместо 3d_jutsu_angles: камеры сцены не рендерились (рендер камер — отдельное согласование §90.4; в tier A сцена признана непригодной). Факт 24 кр. против плана 23 (+1: 2 ретрая по 2 кр. при экономии 0,5 × 6).",
+  "vl-VIEW-meadow: база пары — low (первый кадр по факту снят с ≈ 5 м), high — правка от неё «камера выше»; §90.9 предписывает «каждая от high». Одна база, без цепочек.",
+  "Промпты tier B написаны вручную по блокам шот-листа (STYLE_EXT, NEG_*, ARCH vl, sun_phrase): убраны фразы про рендер сцены, добавлены роли рефов и запреты (номера, отражения, постройки за окном); тексты — media/prompts/vl/*.prompt.txt. media-shotlist.gen.py не правился.",
+  "Горизонт видов meadow/yard меряли по краю луга у опушки / линии дальнего леса, а не vl-qa horizon (тот ловит верх крон). Кропы meadow-low (2261 px) и yard-low (2560 px) — ради horizonY 0,30–0,36.",
+  "Грейд-норма ΔL* p50 ≤ 3 не выполнена у vl-VIEW-yard-low (−6,0, гамма на пределе) и FIN-* (+7,8 / +15,6) — разница по содержанию; Δb* у всех ≤ 3,3.",
+  "Бюджет вида 1440w ≤ 90: на голых плитах q50 — 93–146 КБ, q42 — 64–100 КБ (meadow-low 100 > 90). Окончательно — budget.mjs после композита с рамой."
+ ]
+}
