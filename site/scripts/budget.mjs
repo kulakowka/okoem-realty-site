@@ -59,17 +59,29 @@ export const urlOf = (dist, file) =>
     .replace(/\\/g, '/')
     .replace(/(^|\/)index\.html$/, '$1')}`;
 
-/** Простые медиазапросы ширины в em/px: подходит ли под ширину окна (неизвестное — подходит) */
+/**
+ * Медиазапросы ширины в em/px: подходит ли под ширину окна (неизвестное — подходит). Формы: (min-width: X),
+ * (max-width: X), (width >= X), (X <= width), диапазон (A <= width < B) — пресеты lib/images.ts
+ */
 export function mediaMatches(media, width) {
   if (!media) return true;
+  const px = (/** @type {string} */ v, /** @type {string} */ u) => Number(v) * (u === 'em' ? 16 : 1);
+  const cmp = (/** @type {number} */ a, /** @type {string} */ op, /** @type {number} */ b) =>
+    op === '<' ? a < b : op === '<=' ? a <= b : op === '>' ? a > b : a >= b;
+  const flip = { '<': '>', '<=': '>=', '>': '<', '>=': '<=' };
+  const NUM = '([\\d.]+)(em|px)';
   return media.split(',').some((q) =>
-    [...q.matchAll(/\(\s*(min-width|max-width|width\s*(?:>=|<=|<|>))\s*:?\s*([\d.]+)(em|px)\s*\)/g)].every(([, f, v, u]) => {
-      const px = Number(v) * (u === 'em' ? 16 : 1);
-      const op = f.replace(/\s/g, '');
-      if (op === 'min-width' || op === 'width>=') return width >= px;
-      if (op === 'max-width' || op === 'width<=') return width <= px;
-      if (op === 'width<') return width < px;
-      return width > px;
+    [...q.matchAll(/\(([^()]*\bwidth\b[^()]*)\)/g)].every(([, inner]) => {
+      const s = inner.replace(/\s+/g, ' ').trim();
+      let m = /^(min|max)-width: ?([\d.]+)(em|px)$/.exec(s);
+      if (m) return m[1] === 'min' ? width >= px(m[2], m[3]) : width <= px(m[2], m[3]);
+      m = new RegExp(`^${NUM} ?(<=|<|>=|>) ?width ?(<=|<|>=|>) ?${NUM}$`).exec(s);
+      if (m) return cmp(px(m[1], m[2]), m[3], width) && cmp(width, m[4], px(m[5], m[6]));
+      m = new RegExp(`^width ?(<=|<|>=|>) ?${NUM}$`).exec(s);
+      if (m) return cmp(width, m[1], px(m[2], m[3]));
+      m = new RegExp(`^${NUM} ?(<=|<|>=|>) ?width$`).exec(s);
+      if (m) return cmp(width, flip[/** @type {keyof typeof flip} */ (m[3])], px(m[1], m[2]));
+      return true;
     }),
   );
 }

@@ -1,0 +1,71 @@
+import { execFile } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { describe, expect, it } from 'vitest';
+import { groupOf, judgeAd, pagesWithAd, PHRASES } from './ad-area.mjs';
+import { page } from './fixture-dist.ts';
+
+const run = promisify(execFile);
+const warn = (h: number, extra = {}) => ({
+  w: 328,
+  h,
+  inner: 328,
+  padTop: 6,
+  padBottom: 6,
+  textH: h * 0.8,
+  minH: 'auto',
+  text: PHRASES[0],
+  ...extra,
+});
+const sec = (h: number, warns: ReturnType<typeof warn>[]) => ({ kind: 'mortgage', w: 360, h, warns, text: PHRASES.join(' ') });
+
+describe('ad-area: правило 5 % (70 §70.4.6)', () => {
+  it('группы токена: s < 37.5em ≤ m < 64em ≤ l', () => expect([360, 390, 768, 1280, 1440].map(groupOf)).toEqual(['s', 's', 'm', 'l', 'l']));
+  it('секция 1 000 px, полосы по 60 px — 5,8 %: без ошибок', () => expect(judgeAd(sec(1000, [warn(60), warn(60)]), 360)).toEqual([]));
+  it('мелкая полоса, узкая, с полями, с min-block-size, высокая секция — ошибки', () => {
+    const e = judgeAd(sec(1500, [warn(40), warn(80, { w: 300, padTop: 16, textH: 40, minH: '80px' })]), 360);
+    expect(e).toEqual([
+      '[ad-area] mortgage: секция 1500 px > 1400 на 360',
+      expect.stringMatching(/^\[ad-area\] mortgage \.ad-warn 1 «Изучите.*»: 2\.4 % площади секции < 5 %$/),
+      expect.stringMatching(/^\[ad-area\] mortgage \.ad-warn 2 .*: 4\.4 % площади секции < 5 %$/),
+      expect.stringMatching(/ширина 300 < 328 \(во всю ширину\)$/),
+      expect.stringMatching(/padding-block 16 > 12$/),
+      expect.stringMatching(/текст 50 % высоты полосы < 70 %$/),
+      expect.stringMatching(/min-block-size 80px \(полосу заполняет текст\)$/),
+    ]);
+  });
+  it('у mortgage обе фразы и две полосы', () => {
+    const s = { ...sec(1000, [warn(60)]), text: PHRASES[0] };
+    expect(judgeAd(s, 390)).toEqual([
+      `[ad-area] mortgage: нет фразы «${PHRASES[1]}» (70 §70.4.6)`,
+      '[ad-area] mortgage: полос .ad-warn 1 < 2',
+    ]);
+  });
+});
+
+describe('ad-area: CLI --dist на нарочно сломанной секции', () => {
+  const css = `<style>body{margin:0;font:16px/24px sans-serif}section{padding:16px}.ad-warn{margin:0;padding:6px 0;font:600 12px/16px sans-serif}</style>`;
+  const raschet = (fill: string) =>
+    page(`${css}<main><section id="raschet" data-ad="mortgage"><p style="height:${fill}">Полная стоимость кредита …</p>
+      <p class="ad-warn">${PHRASES[0]}</p><p class="ad-warn">${PHRASES[1]}</p></section></main>`);
+  it('страница без [data-ad] не проверяется; мелкие полосы — код 1', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-ad-'));
+    try {
+      for (const [p, html] of Object.entries({ '': page('<main><h1>Главная</h1></main>'), 'kak-kupit/ipoteka/': raschet('900px') })) {
+        mkdirSync(join(dir, p), { recursive: true });
+        writeFileSync(join(dir, p, 'index.html'), html);
+      }
+      writeFileSync(join(dir, '404.html'), page('<h1>404</h1>'));
+      expect(pagesWithAd(dir)).toEqual(['/kak-kupit/ipoteka/']);
+      const r = await run(process.execPath, ['scripts/qa/ad-area.mjs', '--dist', dir]).catch((e) => e);
+      expect(r.code).toBe(1);
+      expect(r.stdout).toMatch(
+        /✗ \[ad-area\] mortgage \.ad-warn 1 «Изучите все условия кредита[^»]*»: [0-4]\.\d % площади секции < 5 % · 360 \/kak-kupit\/ipoteka\//,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
+});

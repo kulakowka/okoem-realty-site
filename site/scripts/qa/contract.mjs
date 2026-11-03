@@ -1,17 +1,24 @@
 #!/usr/bin/env node
-// Гейт [contract] по src (SPEC §6.3, §7.3, D73; минимум до фазы 1 — D124): атрибуты data-*, цели commandfor,
-// якоря <a href="#…"> и острова — только из канона src/types/contracts.ts. По dist и вариантам пропсов — фаза 1 (qa).
-//   node scripts/qa/contract.mjs [--json file]   код 1 — есть нарушения, строки «✗ …»
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+// Гейт [contract] (SPEC §6.3, §7.3, D73, D124): канон contracts.ts по src (шаг 2) и по dist (шаг 4).
+//   · src: атрибуты data-*, цели commandfor, якоря <a href="#…">, острова (тег = файл, папка, define);
+//   · dist: data-* и их значения (Е), острова в HTML и data-load (Ж), цели commandfor и popovertarget есть на странице
+//     (или <template id="tpl-{id}">), closedby диалогов (Д), классы <html> (Е), варианты пропсов в классах компонентов
+//     (Г: zhk-card--, lot-card--, plan-card--, hm--, badge--, disclaimer--, zhk--{id}), пути /plans/, /og/, /video/,
+//     спрайт иконок (З), #cell-preview — <section popover="manual">.
+//   node scripts/qa/contract.mjs [--dist dir] [--json file]   код 1 — есть нарушения, строки «✗ …»
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ANCHORS, DATA_ATTRS, DIALOG_IDS, ISLANDS } from '../../src/types/contracts.ts';
+import { ANCHORS, CLOSEDBY, DATA_ATTRS, DIALOG_IDS, HTML_CLASSES, ISLANDS, ZHK_IDS } from '../../src/types/contracts.ts';
+import { findAll, parseHtml } from './html-tree.mjs';
 
 const SITE = fileURLToPath(new URL('../..', import.meta.url));
 /** Стандартные атрибуты вне канона: data-nosnippet — директива поисковиков (слой бара и cookie, 60 §60.5) */
 const EXTERNAL = new Set(['nosnippet']);
 /** Локальные якоря страниц (§7.3 Д): #spisok (T09), #q{n} (/faq/), #k{n}, #k{n}-e{m} (T10) */
 const LOCAL_ANCHOR = /^(?:spisok|q\d+|k\d+|k\d+-e\d+)$/;
+/** Состояние в hash (SPEC §4.1 «Без своего URL»): калькулятор `#prog=family&children=2`, генплан — не якорь §7.3 Д */
+const HASH_STATE = /^[a-z]+=[^&]*(?:&[a-z]+=[^&]*)*$/;
 const KNOWN_ANCHORS = new Set([...DIALOG_IDS, ...ANCHORS]);
 const DATA = new Set([...DATA_ATTRS, ...EXTERNAL]);
 
@@ -30,18 +37,23 @@ const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
  * @param {string} src
  * @returns {string[]}
  */
+/** Значения class / class:list — пробелами той же длины (строки не сдвигаются): класс кита `data-table` (D115) — не атрибут */
+export const stripClassValues = (/** @type {string} */ src) =>
+  src.replace(/\bclass(?::list)?=(?:"[^"]*"|'[^']*'|\{[^}]*\})/g, (m) => m.replace(/[^\n]/g, ' '));
+
 export function checkFile(file, src) {
   const out = [];
-  const code = stripComments(src);
+  const code = stripClassValues(stripComments(src));
   const at = (i) => `${file}:${code.slice(0, i).split('\n').length}`;
-  for (const m of code.matchAll(/(?<![\w-])data-([a-z][a-z0-9-]*)(?=[\s=>"'`}/]|$)/g))
+  for (const m of code.matchAll(/(?<![\w.-])data-([a-z][a-z0-9-]*)(?=[\s=>"'`}/\]]|$)/g))
     if (!DATA.has(m[1])) out.push(`[contract] ${at(m.index)}: data-${m[1]} вне §7.3 Е`);
   for (const m of code.matchAll(/\.dataset\.([a-zA-Z]+)/g))
     if (!DATA.has(kebab(m[1]))) out.push(`[contract] ${at(m.index)}: dataset.${m[1]} (data-${kebab(m[1])}) вне §7.3 Е`);
   for (const m of code.matchAll(/\scommandfor="([^"{]+)"/g))
     if (!DIALOG_IDS.includes(m[1])) out.push(`[contract] ${at(m.index)}: commandfor="${m[1]}" — не диалог §7.3 Д`);
   for (const m of code.matchAll(/<a\b[^>]*?\shref="#([^"{]+)"/g))
-    if (!KNOWN_ANCHORS.has(m[1]) && !LOCAL_ANCHOR.test(m[1])) out.push(`[contract] ${at(m.index)}: якорь #${m[1]} вне §7.3 Д`);
+    if (!KNOWN_ANCHORS.has(m[1]) && !LOCAL_ANCHOR.test(m[1]) && !HASH_STATE.test(m[1]))
+      out.push(`[contract] ${at(m.index)}: якорь #${m[1]} вне §7.3 Д`);
   const island = /^src\/components\/([^/]+)\/islands\/([a-z][a-z0-9-]*)\.ts$/.exec(file);
   if (island) {
     const [, dir, tag] = island;
@@ -72,11 +84,130 @@ export function contractIssues(root = SITE) {
   return out;
 }
 
+// ── dist ──
+/** Значения атрибутов §7.3 Е и типов contracts.ts */
+const VALUES = {
+  ad: ['mortgage', 'installment', 'offer'],
+  'queue-status': ['concept', 'presale', 'sale', 'built'],
+  disclaimer: ['zhk', 'mortgage', 'installment', 'offer', 'price', 'render', 'demo'],
+  intent: ['book', 'ask', 'notify'],
+  act: ['fav', 'cmp', 'share', 'copy', 'print'],
+  reveal: ['up', 'up-1', 'up-2', 'up-3', 'frame', 'draw'],
+  load: ['idle', 'visible', 'intent', 'query'],
+  kind: ['article'],
+  state: ['ready'],
+  store: ['0'],
+};
+/** Атрибуты только на <html> (§7.3 Г, Е) */
+const HTML_ONLY = new Set(['pd-ver', 'ad-ver', 'store']);
+/** Варианты пропсов в классах компонентов (§7.3 Г): префикс → допустимые модификаторы */
+const VARIANTS = {
+  'zhk-card': ['feature', 'grid', 'list', 'compact', 'menu'],
+  'lot-card': ['row', 'tile', 'compact'],
+  'plan-card': ['tile', 'row'],
+  hm: ['line', 'scale', 'block'],
+  badge: ['ok', 'warn', 'brand', 'promo', 'outline', 'ai', 's'],
+  disclaimer: [...VALUES.disclaimer, 'full', 'short', 'bar', 'footer', 'form', 'pdf', 'og'],
+  zhk: [...ZHK_IDS],
+};
+/** Файлы §7.3 З и §4.1 «Файлы и эндпоинты» */
+const PATHS = [
+  [
+    /^\/plans\//,
+    /^\/plans\/(?:[a-z]{2}-[\w-]+?(?:-m)?\.(?:svg|png)|genplan-[a-z]{2}(?:-k\d+)?\.svg|lokaciya-(?:[a-z]{2}|portfolio)\.svg)$/,
+  ],
+  [/^\/og\//, /^\/og\/(?:zhk-[a-z-]+|razdel-[a-z-]+|default)\.jpg$/],
+  [/^\/video\//, /^\/video\/v1\.[0-9a-f]{8}\.(?:av1|h264)-1080\.mp4$/],
+];
+const HTML_CLASS = new Set([...HTML_CLASSES]);
+const isHtmlClass = (/** @type {string} */ c) => HTML_CLASS.has(c) || /^(?:started|ended)-\d{8}$/.test(c);
+
+/**
+ * Нарушения канона в одной странице сборки
+ * @param {string} url
+ * @param {string} html
+ * @returns {string[]}
+ */
+export function checkHtml(url, html) {
+  const out = [];
+  const root = parseHtml(html);
+  const all = findAll(root, () => true);
+  const ids = new Set(all.map((n) => n.attrs.id).filter(Boolean));
+  const at = (/** @type {import('./html-tree.mjs').Node} */ n) => `${url} <${n.tag}${n.attrs.id ? `#${n.attrs.id}` : ''}>`;
+  for (const n of all) {
+    for (const [name, value] of Object.entries(n.attrs)) {
+      if (!name.startsWith('data-')) continue;
+      const a = name.slice(5);
+      if (!DATA.has(a)) out.push(`[contract] ${at(n)}: data-${a} вне §7.3 Е`);
+      else if (VALUES[a] && !value.split(/\s+/).every((v) => VALUES[a].includes(v)))
+        out.push(`[contract] ${at(n)}: data-${a}="${value}" — не из ${VALUES[a].join('·')}`);
+      if (HTML_ONLY.has(a) && n.tag !== 'html') out.push(`[contract] ${at(n)}: data-${a} — только на <html>`);
+    }
+    if (n.tag.includes('-')) {
+      const spec = ISLANDS[n.tag];
+      if (!spec) out.push(`[contract] ${at(n)}: custom element <${n.tag}> вне островов §7.3 Ж`);
+      else if (!n.inTemplate && !spec.load.some((l) => l === n.attrs['data-load']))
+        out.push(`[contract] ${at(n)}: data-load="${n.attrs['data-load'] ?? ''}" — у <${n.tag}> ${spec.load.join('·')}`);
+    } else if ('data-load' in n.attrs) out.push(`[contract] ${at(n)}: data-load не на острове`);
+    for (const attr of ['commandfor', 'popovertarget']) {
+      const id = n.attrs[attr];
+      if (id && !ids.has(id) && !ids.has(`tpl-${id}`))
+        out.push(`[contract] ${at(n)}: ${attr}="${id}" — нет #${id} и <template id="tpl-${id}">`);
+    }
+    if (n.tag === 'dialog' && DIALOG_IDS.includes(n.attrs.id)) {
+      const want = CLOSEDBY[n.attrs.id] ?? 'any';
+      if (n.attrs.closedby !== want) out.push(`[contract] ${at(n)}: closedby="${n.attrs.closedby ?? ''}" ≠ ${want} (§7.3 Д)`);
+    }
+    if (n.attrs.id === 'cell-preview' && !(n.tag === 'section' && n.attrs.popover === 'manual'))
+      out.push(`[contract] ${at(n)}: #cell-preview — <section popover="manual"> (§7.3 Д)`);
+    if (n.tag === 'html')
+      for (const c of (n.attrs.class ?? '').split(/\s+/).filter(Boolean))
+        if (!isHtmlClass(c)) out.push(`[contract] ${url} <html>: класс ${c} вне §7.3 Е`);
+    for (const c of (n.attrs.class ?? '').split(/\s+/)) {
+      const m = /^([a-z]+(?:-[a-z]+)?)--([\w-]+)$/.exec(c);
+      if (m && VARIANTS[m[1]] && !VARIANTS[m[1]].includes(m[2]))
+        out.push(`[contract] ${at(n)}: .${c} — вариант вне ${VARIANTS[m[1]].join('·')}`);
+    }
+    for (const attr of ['src', 'href', 'srcset', 'poster', 'content']) {
+      const v = n.attrs[attr];
+      if (!v) continue;
+      for (const raw of attr === 'srcset' ? v.split(',').map((x) => x.trim().split(/\s+/)[0]) : [v]) {
+        const path = raw.replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0];
+        for (const [scope, re] of PATHS) if (scope.test(path) && !re.test(path)) out.push(`[contract] ${at(n)}: ${path} — путь вне §7.3 З`);
+      }
+    }
+    if (n.tag === 'use') {
+      const href = n.attrs.href ?? '';
+      if (!/^(?:\/_astro\/icons\.[\w-]+\.svg)?#(?:i|brand)-[a-z0-9-]+$/.test(href))
+        out.push(`[contract] ${at(n)}: <use href="${href}"> — не спрайт иконок §7.3 З`);
+    }
+  }
+  if (!all.some((n) => n.tag === 'main' && n.attrs.id === 'main'))
+    out.push(`[contract] ${url}: нет <main id="main"> (цель skip-link, §7.3 Д)`);
+  return out;
+}
+
+/** Все нарушения сборки: HTML-страницы и имена файлов /plans/, /og/, /video/ */
+export function distIssues(/** @type {string} */ dist) {
+  const files = readdirSync(dist, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile())
+    .map((e) => `/${relative(dist, join(e.parentPath, e.name)).replace(/\\/g, '/')}`);
+  const out = [];
+  for (const f of files) {
+    for (const [scope, re] of PATHS) if (scope.test(f) && !re.test(f)) out.push(`[contract] файл ${f} — имя вне §7.3 З`);
+    if (f.endsWith('.html')) out.push(...checkHtml(f.replace(/(^|\/)index\.html$/, '$1'), readFileSync(join(dist, f), 'utf8')));
+  }
+  return out;
+}
+
 if (import.meta.main) {
   const argv = process.argv.slice(2);
-  const issues = contractIssues();
+  const di = argv.indexOf('--dist');
+  const dist = di >= 0 ? resolve(SITE, argv[di + 1]) : null;
+  if (dist && !existsSync(join(dist, 'index.html'))) throw new Error(`contract: нет ${dist}/index.html`);
+  const issues = dist ? distIssues(dist) : contractIssues();
   for (const e of issues) console.log(`✗ ${e}`);
-  console.log(issues.length ? `[contract] нарушений: ${issues.length}` : '[contract] ✓ канон §7.3 соблюдён');
+  console.log(issues.length ? `[contract] нарушений: ${issues.length}` : `[contract] ✓ канон §7.3 соблюдён (${dist ? 'dist' : 'src'})`);
   const ji = argv.indexOf('--json');
   if (ji >= 0) writeFileSync(argv[ji + 1], JSON.stringify({ errors: issues }, null, 2));
   process.exit(issues.length ? 1 : 0);
