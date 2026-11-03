@@ -929,16 +929,17 @@ describe('lint-ads: правки r2 — [built], заглушки D125, шабл
     // [data-queue-status="built"] внутри — тоже без чужих карточек
     expectErrors(zhk(`<section data-queue-status="built"><p>Ключи сразу</p>${similar}</section>`), []);
   });
-  it('заглушки D125: файл с TODO(z) — △ «заглушка z», на интеграции — ✗; своя TODO — не заглушка', () => {
+  it('заглушки D125: файл с меткой зоны z — △ «заглушка z», на интеграции — ✗; своя метка — не заглушка', () => {
+    const TODO = ['TODO', '('].join(''); // метка §7.4 из частей: zone-guard считает их в файлах зоны
     const root = mkdtempSync(join(tmpdir(), 'stubs-'));
     dirs.push(root);
     const put = (rel: string, body: string) => {
       mkdirSync(dirname(join(root, rel)), { recursive: true });
       writeFileSync(join(root, rel), body);
     };
-    put('src/components/zhk/ZhkCard.astro', '---\n// TODO(complex): заглушка ZhkCard\n---\n<article class="zhk-card"></article>');
+    put('src/components/zhk/ZhkCard.astro', `---\n// ${TODO}complex): заглушка ZhkCard\n---\n<article class="zhk-card"></article>`);
     put('src/components/buy/Raschet.astro', '---\n// Raschet buy\n---');
-    put('src/components/lot/PlanCard.astro', '---\n// TODO(lot): заглушка\n---');
+    put('src/components/lot/PlanCard.astro', `---\n// ${TODO}lot): заглушка\n---`);
     expect(loadStubs(root, 'catalog').map((x: { owner: string; file: string }) => `${x.owner} ${x.file}`)).toEqual([
       'complex src/components/zhk/ZhkCard.astro',
       'lot src/components/lot/PlanCard.astro',

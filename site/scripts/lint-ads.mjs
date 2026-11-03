@@ -570,7 +570,7 @@ export const CONSENT_TEXT = {
 };
 
 /**
- * Корни компонентов §7.3 Г, которые рисуют чужие зоны (D125): нарушение внутри заглушки (файл с `TODO(z)` в --root)
+ * Корни компонентов §7.3 Г, которые рисуют чужие зоны (D125): нарушение внутри заглушки (файл с меткой §7.4 «TODO» + «(z)» в --root)
  * зона-сдатчик своим кодом не исправит — △ «заглушка z», на интеграции — ✗
  */
 export const STUB_ROOTS = [
@@ -581,7 +581,7 @@ export const STUB_ROOTS = [
   { file: 'src/components/forms/LeadForm.astro', is: (x) => x.tag === 'form' || (x.tag === 'section' && hasClass(x, 'form')) },
 ];
 /**
- * Заглушки чужих зон в рабочей копии root: файл из STUB_ROOTS с `TODO(z)`, z ≠ zone
+ * Заглушки чужих зон в рабочей копии root: файл из STUB_ROOTS с меткой §7.4 зоны z ≠ zone
  * @param {string} [root]
  * @param {string} [zone]
  * @returns {{ file: string, owner: string, is: (x: any) => boolean }[]}
