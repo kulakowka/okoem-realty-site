@@ -1,0 +1,46 @@
+---
+// TODO(convert): заглушка B14 «Офис и запись» (20 §20.3, D89 п. 4, 80 §80.1) до блока convert: карточка офиса 5/12
+// (адрес, часы, → /kontakty/#marshrut) + <LeadForm mode="inline"> 7/12, М — стопкой; якорь #zayavka. T01 — сегменты
+// viewing · callback · mortgage, H2 «Записаться на показ или консультацию»; T02 — viewing на dark.
+import type { FormId } from '~/types/contracts';
+import { hoursText } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { company } from '../../layout/chrome-data';
+import LeadForm from '../../forms/LeadForm.astro';
+import Icon from '../../ui/Icon.astro';
+import SectionHeader from '../../ui/SectionHeader.astro';
+
+interface Props {
+  title: string;
+  form: FormId;
+  segments?: FormId[];
+  surface?: 'alt' | 'dark';
+}
+const { title, form, segments, surface = 'alt' } = Astro.props;
+const office = company.salesOffices.find((o) => o.id === 'office-main') ?? company.salesOffices[0]!;
+---
+
+<section class:list={['zhk-office', 'section', `surface--${surface}`]} id="zayavka" aria-labelledby="zhk-office-h">
+  <div class="container zhk-office__grid">
+    <div class="zhk-office__card">
+      <SectionHeader id="zhk-office-h" eyebrow="Офис" title={title} />
+      <p class="zhk-office__name">{tp(office.name)}</p>
+      <p class="zhk-office__addr">{tp(office.address)}</p>
+      <p class="zhk-office__hours">{tp(`Работаем ${hoursText(company.hours)}`)}</p>
+      <p>
+        <a class="zhk-office__tel num" href={telHref(company.phone)}>
+          {phoneText(company.phone)}
+        </a>
+      </p>
+      <a class="btn btn--tertiary" href={`${url.company('kontakty')}#marshrut`}>
+        Как добраться
+        <Icon name="arrow-right" />
+      </a>
+    </div>
+    <div class="zhk-office__form">
+      <LeadForm form={form} place="final" mode="inline" segments={segments} heading={false} />
+    </div>
+  </div>
+</section>

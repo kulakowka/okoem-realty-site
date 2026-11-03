@@ -1,0 +1,47 @@
+---
+// «Где мы строим» (20 §20.5 блок 4 = T02 блок 4, D64): схема портфеля файлом <img> (LocationScheme portfolio, plans)
+// + список «ЖК · {шоссе} · {км} км · утром {a} мин» и «Открыть в Яндекс Картах ↗» на направление; подпись демо.
+import { tp } from '~/lib/typograf';
+import LocationScheme from '../location/LocationScheme.astro';
+import ExtLink from '../ui/ExtLink.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { geoRows } from './data';
+
+interface Props {
+  surface?: 'base' | 'alt';
+}
+const { surface = 'base' } = Astro.props;
+const rows = geoRows();
+---
+
+<section class:list={['zhk-geo', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby="zhk-geo-h">
+  <div class="container zhk-geo__grid">
+    <div class="zhk-geo__text">
+      <SectionHeader
+        id="zhk-geo-h"
+        eyebrow="Место"
+        title="Где мы строим"
+        lede="Пять кварталов на западе, севере и юго-западе от Москвы — у воды, леса и реки."
+      />
+      <ol class="zhk-geo__list" role="list">
+        {rows.map((r) => (
+          <li class:list={['zhk-geo__row', `zhk--${r.zhk.id}`]}>
+            <a class="zhk-geo__name" href={r.zhk.url}>
+              ЖК «{r.zhk.name}»
+            </a>
+            <span class="zhk-geo__where num">{tp(`${r.where} · утром ${r.am} мин`)}</span>
+            <span class="zhk-geo__maps">
+              <ExtLink href={r.maps} text="Открыть в Яндекс Картах" icon="external-link" />
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p class="zhk-geo__note">
+        {tp('Район на карте · демо, точного адреса нет. Время в пути до МКАД — оценка по Яндекс Картам, утром в будни.')}
+      </p>
+    </div>
+    <div class="zhk-geo__map">
+      <LocationScheme zhk="portfolio" variant="portfolio" />
+    </div>
+  </div>
+</section>

@@ -1,0 +1,29 @@
+---
+// «Подборки квартир» (20 §20.5 блок 5): ≤ 6 плиток-ссылок на опубликованные T16, без чисел; М 2 × 3, Д 3 × 2.
+import { tp } from '~/lib/typograf';
+import Icon from '../ui/Icon.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { tiles } from './data';
+import { url } from '~/lib/routes';
+
+const list = tiles();
+---
+
+{list.length > 0 && (
+  <section class="zhk-sets section surface--alt" aria-labelledby="zhk-sets-h">
+    <div class="container">
+      <SectionHeader id="zhk-sets-h" eyebrow="Подборки" title="Подборки квартир" all={{ href: url.kvartiry(), label: 'Все квартиры' }} />
+      <ul class="zhk-sets__grid" role="list">
+        {list.map((t) => (
+          <li>
+            <a class="zhk-sets__tile" href={t.href}>
+              <span class="zhk-sets__label">{tp(t.label)}</span>
+              {t.note && <span class="zhk-sets__note">{tp(t.note)}</span>}
+              <Icon name="arrow-right" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+)}

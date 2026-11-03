@@ -1,0 +1,91 @@
+---
+// T02 блок 3 «Сравнение проектов» (20 §20.6, 30 §30.7.5): класс · направление и км · этажность · потолки ·
+// отделка · стадия · квартир · от, млн ₽ · ₽/м² от (ВЛ — «со старта продаж»); ЖК — первая колонка (sticky), цена —
+// вторая; Dz строкой на каждый ЖК + Dp. < 37.5em — region со скроллом. Вид — как кит .data-table core (D115);
+// TODO(qa): гейт [contract] читает класс кита как атрибут data-* — до правки таблица со своими классами.
+import type { ZhkView } from '~/types/catalog';
+import { mln, ppmText } from '~/lib/format';
+import { finishLabel } from '~/lib/catalog/load';
+import { zhkFacts } from '~/lib/catalog/indexes';
+import { tp } from '~/lib/typograf';
+import Disclaimer from '../ui/Disclaimer.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { stage } from '../layout/nav';
+import { CLASS_LABEL, cardModel } from './data';
+
+interface Props {
+  list: readonly ZhkView[];
+}
+const { list } = Astro.props;
+const rows = list.map((z) => {
+  const f = zhkFacts(z.id);
+  const ceil = f.ceiling[0] === f.ceiling[1] ? `${f.ceiling[0]}` : `${f.ceiling[0]}–${f.ceiling[1]}`;
+  return {
+    z,
+    queues: cardModel(z).queues,
+    presale: z.saleState === 'presale',
+    cells: [
+      CLASS_LABEL[z.class],
+      `${z.highway}, ${z.km} км`,
+      f.floors[0] === f.floors[1] ? `${f.floors[0]}` : `${f.floors[0]}–${f.floors[1]}`,
+      `${ceil.replace(/\./g, ',')} м`,
+      finishLabel(z.finish),
+      stage(z).text,
+      f.townhouses ? `${f.units} + ${f.townhouses} ТХ` : `${f.units}`,
+    ],
+  };
+});
+const HEAD = ['Класс', 'Направление', 'Этажей', 'Потолки', 'Отделка', 'Стадия', 'Квартир'];
+---
+
+<section class="zhk-cmp section surface--alt" aria-labelledby="zhk-cmp-h">
+  <div class="container">
+    <SectionHeader id="zhk-cmp-h" eyebrow="Сравнение" title="Сравнение проектов" />
+    <section class="zhk-cmp__wrap" tabindex="0" aria-label="Таблица сравнения проектов">
+      <table class="zhk-cmp__table">
+        <thead>
+          <tr>
+            <th scope="col">Жилой комплекс</th>
+            <th scope="col">От, млн ₽</th>
+            <th scope="col">От, тыс. ₽/м²</th>
+            {HEAD.map((h) => (
+              <th scope="col">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr class={`zhk--${r.z.id}`}>
+              <th scope="row">
+                <a href={r.z.url}>ЖК «{r.z.name}»</a>
+              </th>
+              <td>
+                {r.z.priceFrom !== null && (
+                  <span data-price={r.z.priceFrom} data-queue={r.queues}>
+                    {r.presale ? tp(`со старта ${mln(r.z.priceFrom)}`) : mln(r.z.priceFrom)}
+                  </span>
+                )}
+              </td>
+              <td>
+                {r.z.ppmFrom !== null && (
+                  <span data-price={r.z.ppmFrom} data-queue={r.queues}>
+                    {tp(ppmText(r.z.ppmFrom).replace(/\s*тыс\.\s*₽\/м²$/u, ''))}
+                  </span>
+                )}
+              </td>
+              {r.cells.map((c) => (
+                <td>{tp(c)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+    <div class="zhk-cmp__legal">
+      {list.map((z) => (
+        <Disclaimer kind="zhk" zhk={z.id} />
+      ))}
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </div>
+</section>

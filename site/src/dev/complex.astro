@@ -1,0 +1,73 @@
+---
+// Витрина зоны complex (только astro dev, /dev/complex/): ZhkCard × 5 вариантов по всем ЖК (presale · sale · built),
+// «Паспорт» каждого ЖК, «Горизонт» на tint (T03) и на dark (T01), стройка ТЗ и ОЯ.
+import Base from '~/layouts/Base.astro';
+import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import Head from '~/components/seo/Head.astro';
+import SectionHeader from '~/components/ui/SectionHeader.astro';
+import ZhkCard from '~/components/zhk/ZhkCard.astro';
+import Passport from '~/components/zhk/Passport.astro';
+import HorizonBlock from '~/components/zhk/HorizonBlock.astro';
+import BuildBlock from '~/components/zhk/BuildBlock.astro';
+import { portfolio } from '~/components/zhk/data';
+
+const list = portfolio();
+const tz = list.find((z) => z.id === 'tz') ?? list[0]!;
+---
+
+<Base page="show" barProfile="default">
+  <Head
+    slot="head"
+    title="Витрина complex: карточки и блоки ЖК | Окоём"
+    description="Витрина зоны complex: карточки ЖК в пяти вариантах, паспорт, горизонт и стройка на данных каталога."
+  />
+  <section class="section container">
+    <SectionHeader title="ZhkCard · feature + grid (T01)" />
+    <ul class="zhk-pf__grid" role="list">
+      <li class="zhk-pf__feature">
+        <ZhkCard zhk={list[0]!} variant="feature" />
+      </li>
+      {list.slice(1).map((z) => (
+        <li>
+          <ZhkCard zhk={z} variant="grid" />
+        </li>
+      ))}
+    </ul>
+  </section>
+  <section class="section container">
+    <SectionHeader title="ZhkCard · list (T02)" />
+    <ul class="zhk-list" role="list">
+      {list.map((z) => (
+        <li>
+          <ZhkCard zhk={z} variant="list" />
+        </li>
+      ))}
+    </ul>
+  </section>
+  <section class="section container">
+    <SectionHeader title="ZhkCard · compact (B12, T08, T15, T22)" />
+    <ul class="zhk-pf__grid" role="list">
+      {list.map((z) => (
+        <li>
+          <ZhkCard zhk={z} variant="compact" hLevel={3} />
+        </li>
+      ))}
+    </ul>
+  </section>
+  <section class="section container">
+    <SectionHeader title="ZhkCard · menu (мега-меню)" />
+    <ul class="zhk-pf__grid" role="list">
+      {list.map((z) => (
+        <li>
+          <ZhkCard zhk={z} variant="menu" />
+        </li>
+      ))}
+    </ul>
+  </section>
+  {list.map((z) => (
+    <Passport zhk={z} />
+  ))}
+  <HorizonBlock zhk={tz} surface="tint" id="gorizont" />
+  <HorizonBlock zhk={list.find((z) => z.id === 'sg') ?? tz} surface="tint" />
+  <BuildBlock zhk={['tz', 'oy']} />
+</Base>

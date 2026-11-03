@@ -1,47 +1,167 @@
 ---
-// TODO(complex): временная главная каркаса (фаза 0 core) — проверка Base, шапки, бара, футера, шрифтов и LH.
-// T01 со всеми блоками 20 §20.5 делает complex; файл принадлежит ему (§7.2).
+// T01 Главная (20 §20.5, §1.2 Б, D89): hero «Высокий луг» → 5 ЖК «1 + 4» → «Сколько видно из окон» (dark) → «Где мы
+// строим» → подборки → квиз → «Как купить» → доверие → стройка ТЗ и ОЯ → новости → FAQ → «Офис и запись». ◀ [Выбрать
+// квартиру] → T15, Secondary [Подобрать квартиру] (#quiz), бар home. Лотов на главной нет. Hero — критический CSS.
 import Base from '~/layouts/Base.astro';
+import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import Head from '~/components/seo/Head.astro';
+import Button from '~/components/ui/Button.astro';
+import Chip from '~/components/ui/Chip.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
-import Img from '~/components/ui/Img.astro';
-import { IMG } from '~/lib/images';
+import Icon from '~/components/ui/Icon.astro';
+import SectionHeader from '~/components/ui/SectionHeader.astro';
+import Quiz from '~/components/quiz/Quiz.astro';
+import Hero from '~/components/zhk/Hero.astro';
+import ZhkCard from '~/components/zhk/ZhkCard.astro';
+import HorizonBlock from '~/components/zhk/HorizonBlock.astro';
+import GeoBlock from '~/components/zhk/GeoBlock.astro';
+import Collections from '~/components/zhk/Collections.astro';
+import BuildBlock from '~/components/zhk/BuildBlock.astro';
+import QuizBlock from '~/components/zhk/stub/QuizBlock.astro';
+import BuyBlock from '~/components/zhk/stub/BuyBlock.astro';
+import TrustBlock from '~/components/zhk/stub/TrustBlock.astro';
+import NewsBlock from '~/components/zhk/stub/NewsBlock.astro';
+import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
+import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import { heroChips, offerEnds, portfolio, salesStarts } from '~/components/zhk/data';
+import { homeMeta } from '~/components/zhk/meta';
+import { manifest } from '~/lib/images';
+import { dayMonth } from '~/lib/format';
 import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
 import { tp } from '~/lib/typograf';
-import { stage, zhkList } from '~/components/layout/nav';
-import Badge from '~/components/ui/Badge.astro';
 
-const h1 = { main: 'Дом с горизонтом', rest: 'Новостройки бизнес- и премиум-класса в Подмосковье' };
+const list = portfolio();
+const [first, ...rest] = list;
+if (!first || first.saleState !== 'presale') throw new Error('[T01] первым в портфеле ждём presale-ЖК (20 §20.5)');
+const m = homeMeta();
+const chips = heroChips();
+const caption = manifest[`${first.id}-EXT`]?.caption; // подпись D82 под кадром ВЛ
+const start = first.salesStart ?? undefined;
+const sale = list.filter((z) => z.saleState === 'sale' || z.saleState === 'built');
+const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн ₽ — ключ price=-N (50 §50.2)
 ---
 
-<Base page="show" barProfile="home">
+<Base page="show" barProfile="home" leadForms={['mortgage']} dates={{ start: salesStarts(), end: offerEnds() }}>
   <Head
     slot="head"
-    title={['Новостройки в Подмосковье от застройщика | Окоём']}
-    h1={`${h1.main} ${h1.rest}`}
-    description="Пять жилых комплексов у леса и воды в Подмосковье: квартиры и таунхаусы бизнес- и премиум-класса, планировки, генпланы и ход строительства."
+    title={m.title}
+    description={m.description}
+    descOptional={m.descOptional}
+    h1={`${m.h1.main} ${m.h1.rest}`}
+    jsonld={graph('T01')}
   />
-  <section class="site-hero container" slot="hero">
-    <h1>
-      <span class="main">{tp(h1.main)}</span> <span class="rest">{tp(h1.rest)}</span>
+  <Hero
+    slot="hero"
+    frame={`${first.id}-EXT`}
+    variant="home"
+    video
+    badge={
+      start
+        ? {
+            href: first.url,
+            before: `«${first.name}» · старт продаж ${dayMonth(start)}`,
+            after: `«${first.name}» · продажи открыты`,
+            date: start,
+          }
+        : undefined
+    }
+  >
+    <h1 class="hero__h1">
+      <span class="main">{tp(m.h1.main)}</span> <span class="rest">{tp(m.h1.rest)}</span>
     </h1>
-    <a class="btn btn--primary btn--l" href={url.kvartiry()} data-hero-cta>
-      Выбрать квартиру
-    </a>
-    <Disclaimer kind="zhk" />
-  </section>
-  <section class="section container site-list">
-    <h2>{tp('Жилые комплексы')}</h2>
-    <ul role="list">
-      {zhkList().map((z) => (
-        <li>
-          <a href={url.zhk(z)}>ЖК «{z.name}»</a>
-          <Badge kind={stage(z).kind} icon={stage(z).icon}>
-            {stage(z).text}
-          </Badge>
+    <div class="hero__ctas">
+      <Button href={url.kvartiry()} size="l" data-hero-cta>
+        Выбрать квартиру
+      </Button>
+      <Button variant="secondary" class="hero__quiz" commandfor="quiz" command="show-modal" data-quiz>
+        Подобрать квартиру
+      </Button>
+    </div>
+    <Disclaimer kind="zhk" zhk={first.id} />
+    {chips.length > 0 && (
+      <ul class="chips hero__chips" role="list" aria-label="Квартиры по числу комнат">
+        {chips.map((c) => (
+          <li>
+            <Chip type="link" href={c.href}>
+              {c.label}
+            </Chip>
+          </li>
+        ))}
+      </ul>
+    )}
+    {caption && <p class="hero__caption">{tp(caption)}</p>}
+    <form slot="dock" class="hero__dock" action={url.kvartiry()} method="get" aria-label="Поиск квартир">
+      <div class="hero__dock-in container">
+        <label class="hero__field">
+          <span class="vh">Проект</span>
+          <select name="zhk">
+            <option value="">Все проекты</option>
+            {sale.map((z) => (
+              <option value={z.id}>ЖК «{z.name}»</option>
+            ))}
+          </select>
+          <Icon name="chevron-down" />
+        </label>
+        <label class="hero__field">
+          <span class="vh">Комнаты</span>
+          <select name="rooms">
+            <option value="">Любые комнаты</option>
+            <option value="0">Студия</option>
+            <option value="1">1 комната</option>
+            <option value="2">2 комнаты</option>
+            <option value="3">3 комнаты</option>
+            <option value="4">4 и больше</option>
+          </select>
+          <Icon name="chevron-down" />
+        </label>
+        <label class="hero__field">
+          <span class="vh">Цена до, млн ₽</span>
+          <select name="price">
+            <option value="">Цена — любая</option>
+            {DOCK_PRICES.map((n) => (
+              <option value={`-${n}`}>до {n} млн</option>
+            ))}
+          </select>
+          <Icon name="chevron-down" />
+        </label>
+        <button type="submit" class="btn btn--secondary hero__go">
+          Показать квартиры
+        </button>
+      </div>
+    </form>
+  </Hero>
+
+  <section class="zhk-pf section zhk-sec--lg" aria-labelledby="zhk-pf-h">
+    <div class="container">
+      <SectionHeader
+        id="zhk-pf-h"
+        eyebrow="Проекты"
+        title="Жилые комплексы"
+        lede="У воды, леса и реки — от бизнес-класса до клубных домов на высоком берегу."
+        all={{ href: url.zhkList(), label: 'Все жилые комплексы' }}
+      />
+      <ul class="zhk-pf__grid" role="list">
+        <li class="zhk-pf__feature">
+          <ZhkCard zhk={first} variant="feature" />
         </li>
-      ))}
-    </ul>
-    <Img id="vl-EXT" sizes={IMG.interior} />
+        {rest.map((z) => (
+          <li>
+            <ZhkCard zhk={z} variant="grid" />
+          </li>
+        ))}
+      </ul>
+    </div>
   </section>
+  <HorizonBlock zhk={first} surface="dark" link />
+  <GeoBlock />
+  <Collections />
+  <QuizBlock />
+  <BuyBlock />
+  <TrustBlock />
+  <BuildBlock zhk={['tz', 'oy']} />
+  <NewsBlock />
+  <FaqBlock refs={[1, 3, 9, 14, 29, 37]} />
+  <OfficeBlock title="Записаться на показ или консультацию" form="viewing" segments={['viewing', 'callback', 'mortgage']} />
+  <Quiz />
 </Base>

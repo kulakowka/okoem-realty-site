@@ -1,0 +1,54 @@
+---
+// TODO(buy): заглушка B07 «Как купить» + B15 «Особые условия» (20 §20.3, 70 §70.14.1, D50, D85 п. 4) до блоков buy:
+// способы покупки без чисел → T18, «Рассчитать платёж» → /kak-kupit/ipoteka/#raschet; акции — названиями без цифр → T20
+// (OfferCard с [data-ad="offer"] и Do — buy). Калькулятора на T01 нет.
+import { activeOffers } from '~/lib/catalog/indexes';
+import { WAY_LABELS } from '~/lib/published';
+import { WAYS, url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import Icon from '../../ui/Icon.astro';
+import SectionHeader from '../../ui/SectionHeader.astro';
+
+const offers = activeOffers().slice(0, 3);
+---
+
+<section class="zhk-buy section" aria-labelledby="zhk-buy-h">
+  <div class="container">
+    <SectionHeader
+      id="zhk-buy-h"
+      eyebrow="Покупка"
+      title="Как купить"
+      lede="Пять способов оплаты, одна цена. В строящихся домах до ввода деньги хранит банк."
+      all={{ href: url.kakKupit(), label: 'Все способы покупки' }}
+    />
+    <ul class="zhk-buy__ways" role="list">
+      {WAYS.map((w) => (
+        <li>
+          <a class="zhk-buy__way" href={url.way(w)}>
+            {tp(WAY_LABELS[w])}
+            <Icon name="arrow-right" />
+          </a>
+        </li>
+      ))}
+    </ul>
+    <a class="btn btn--tertiary" href={`${url.way('ipoteka')}#raschet`}>
+      Рассчитать платёж
+      <Icon name="arrow-right" />
+    </a>
+    {offers.length > 0 && (
+      <div class="zhk-buy__offers">
+        <h3>Особые условия</h3>
+        <ul class="zhk-buy__ways" role="list">
+          {offers.map((o) => (
+            <li>
+              <a class="zhk-buy__way" href={url.offer(o.id)} data-end={o.end} data-before={o.end}>
+                {tp(o.title)}
+                <Icon name="arrow-right" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+  </div>
+</section>

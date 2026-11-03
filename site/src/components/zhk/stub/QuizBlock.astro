@@ -1,0 +1,20 @@
+---
+// TODO(convert): заглушка B17 «Квиз» (20 §20.3, 80 §80.1; тексты 70 §70.14.6) до блока convert — подпись и
+// [Подобрать квартиру] → #quiz (data-quiz). Диалог #quiz — Quiz (convert) на странице.
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  surface?: 'tint' | 'alt' | 'base';
+}
+const { surface = 'tint' } = Astro.props;
+---
+
+<section class:list={['zhk-quiz', 'section', surface !== 'base' && `surface--${surface}`]} aria-labelledby="zhk-quiz-h">
+  <div class="container zhk-quiz__in">
+    <h2 id="zhk-quiz-h">{tp('Не знаете, с чего начать?')}</h2>
+    <p class="zhk-quiz__text">{tp('Ответьте на несколько вопросов — подборка появится сразу, без телефона')}</p>
+    <button type="button" class="btn btn--primary btn--l" commandfor="quiz" command="show-modal" data-quiz>
+      Подобрать квартиру
+    </button>
+  </div>
+</section>

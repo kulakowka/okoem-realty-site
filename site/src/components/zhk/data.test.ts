@@ -1,0 +1,190 @@
+// Данные витрин complex: порядок портфеля, паспорт вида по полосам, факты карточки, стройка, подборки, «Паспорт».
+import { describe, expect, test } from 'vitest';
+import { NBSP } from '~/lib/format';
+import { zhkView } from '~/lib/catalog/indexes';
+import {
+  bandLine,
+  cardModel,
+  floorsLabel,
+  heroChips,
+  horizonOf,
+  lastBuild,
+  mapsHref,
+  natureFact,
+  offerEnds,
+  passportOf,
+  portfolio,
+  portfolioOrder,
+  salesStarts,
+  tiles,
+  zhkHorizon,
+  type HorizonView,
+} from './data';
+import { focusY, videoOf } from './media';
+
+const nb = (s: string) => s.replaceAll(NBSP, ' ');
+const view = (side: HorizonView['side'], band: HorizonView['band'], horizonKm: number, note: string | null = null): HorizonView => ({
+  side,
+  band,
+  horizonKm,
+  openSectorDeg: 90,
+  sunHoursMarch: 8,
+  note,
+  asOf: '2026-11-01',
+});
+
+describe('portfolioOrder', () => {
+  test('presale → sale (класс ↓) → built (новее первым): vl, tz, oy, sl, sg', () => {
+    expect(portfolio().map((z) => z.id)).toEqual(['vl', 'tz', 'oy', 'sl', 'sg']);
+  });
+  test('сданные — по дате ввода, при равенстве — по id', () => {
+    const list = [
+      { id: 'sg', saleState: 'built', class: 'business_plus' },
+      { id: 'sl', saleState: 'built', class: 'premium' },
+    ] as const;
+    expect(portfolioOrder(list, (id) => (id === 'sg' ? '2027-01-01' : '2025-01-01')).map((z) => z.id)).toEqual(['sg', 'sl']);
+    expect(portfolioOrder(list, () => '').map((z) => z.id)).toEqual(['sg', 'sl']);
+  });
+});
+
+describe('паспорт вида ЖК', () => {
+  test('главная сторона — природная с наибольшим горизонтом high, полосы по порядку', () => {
+    const h = horizonOf([
+      { floor: 1, view: view('meadow', 'low', 0.4, 'Луг в 400 метрах') },
+      { floor: 4, view: view('meadow', 'high', 1.2) },
+      { floor: 2, view: view('valley', 'low', 8) },
+      { floor: 1, view: view('valley', 'low', 8) },
+      { floor: 3, view: view('valley', 'high', 12) },
+      { floor: 4, view: view('valley', 'high', 12) },
+      { floor: 5, view: view('valley', 'roof', 14) },
+      { floor: 4, view: view('yard', 'high', 0.06, 'Окна во двор') },
+    ]);
+    expect(h.side).toBe('valley');
+    expect(h.main.horizonKm).toBe(12);
+    expect(h.bands.map((b) => [b.band, nb(b.floors), b.view.horizonKm])).toEqual([
+      ['low', '1–2 эт.', 8],
+      ['high', '3–4 эт.', 12],
+      ['roof', 'крыша', 14],
+    ]);
+  });
+  test('без природной стороны — ошибка', () => {
+    expect(() => horizonOf([{ floor: 1, view: view('yard', 'low', 0.05, 'Окна во двор') }])).toThrow();
+  });
+  test('ВЛ по данным: долина 8 · 12 · 14 км (D48), строки полос', () => {
+    const h = zhkHorizon('vl');
+    expect(h.side).toBe('valley');
+    expect(h.bands.map((b) => nb(bandLine(b)))).toEqual(['1–2 эт. · 8 км', '3–4 эт. · 12 км', 'крыша · 14 км']);
+  });
+  test('СГ: лес ближе 1 км — строка note', () => {
+    const h = zhkHorizon('sg');
+    expect(h.side).toBe('forest');
+    expect(h.main.horizonKm).toBeLessThan(1);
+    expect(nb(bandLine(h.bands[0]!))).toBe('1–2 эт. · Сосны в 40 метрах');
+  });
+  test('floorsLabel', () => {
+    expect(nb(floorsLabel('low', [1, 3, 2]))).toBe('1–3 эт.');
+    expect(nb(floorsLabel('high', [4]))).toBe('4 эт.');
+    expect(floorsLabel('roof', [5])).toBe('крыша');
+  });
+});
+
+describe('cardModel', () => {
+  test('presale: цена со старта, квартиры и ТХ со старта, CTA «Планировки и цены» → T06', () => {
+    const z = zhkView('vl');
+    const m = cardModel(z);
+    expect(m.queues).toBe('vl-1');
+    expect(m.queuesLine).toBe('1-я очередь'); // vl-2 в concept — вне строки (D82)
+    expect(nb(m.facts[0]!.text)).toMatch(/^Цена со старта продаж от \d+,\d млн ₽$/);
+    expect(m.facts[0]!.price).toBe(z.priceFrom);
+    expect({ ...m.facts[1], text: nb(m.facts[1]!.text) }).toEqual({ text: '90 квартир и 12 таунхаусов со старта продаж', count: 102 });
+    expect(m.cta).toEqual({ label: 'Планировки и цены', href: '/zhk/vysokiy-lug/planirovki/' });
+  });
+  test('sale: площади · от … · N в продаже, CTA → T04, очереди блока', () => {
+    const z = zhkView('tz');
+    const m = cardModel(z);
+    expect(m.queues).toBe('tz-1 tz-2');
+    expect(m.facts.map((f) => nb(f.text))).toEqual([
+      expect.stringMatching(/^\d+,\d–\d+,\d м²$/),
+      expect.stringMatching(/^от \d+,\d млн ₽$/),
+      `${z.counts.free} в продаже`,
+    ]);
+    expect(m.facts[2]!.count).toBe(z.counts.free);
+    expect(m.cta.href).toBe('/zhk/tihiy-zaton/kvartiry/');
+  });
+  test('built с одной очередью — без строки очередей', () => {
+    expect(cardModel(zhkView('sl')).queuesLine).toBeUndefined();
+  });
+});
+
+describe('стройка', () => {
+  test('последний месяц ТЗ: 6 корпусов, «каркас 9/9», проценты — из progress', () => {
+    const b = lastBuild('tz')!;
+    expect(b.media).toMatch(/^tz-BUILD-\d$/);
+    expect(b.rows).toHaveLength(6);
+    expect(b.rows.find((r) => r.short === 'К4')?.stage).toBe('каркас 9/9');
+    for (const r of b.rows) expect(r.pct).toBeGreaterThan(0);
+  });
+  test('у сданных стройки нет', () => {
+    expect(lastBuild('sg')).toBeNull();
+  });
+});
+
+describe('подборки и ссылки', () => {
+  test('чипы hero — опубликованные T16 по комнатам', () => {
+    expect(heroChips().map((c) => c.href)).toEqual([
+      '/kvartiry/studii/',
+      '/kvartiry/1-komnatnye/',
+      '/kvartiry/2-komnatnye/',
+      '/kvartiry/3-komnatnye/',
+    ]);
+  });
+  test('плитки — ≤ 6 опубликованных T16 без чисел в подписи', () => {
+    const t = tiles();
+    expect(t.length).toBeGreaterThanOrEqual(4);
+    expect(t.length).toBeLessThanOrEqual(6);
+    for (const x of t) {
+      expect(x.href).toMatch(/^\/kvartiry\/[a-z0-9-]+\/$/);
+      expect(x.note ?? '').not.toMatch(/\d/);
+    }
+  });
+  test('Яндекс Карты — направление, не точка (D64)', () => {
+    expect(mapsHref({ highway: 'Дмитровское шоссе', km: 26 })).toBe(
+      `https://yandex.ru/maps/?text=${encodeURIComponent('Дмитровское шоссе, 26 км')}`,
+    );
+  });
+  test('даты предохранителя: старт продаж ВЛ и концы идущих акций', () => {
+    expect(salesStarts()).toEqual([zhkView('vl').salesStart]);
+    for (const d of offerEnds()) expect(d).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('«Паспорт»', () => {
+  test('природный факт из «Фишки»', () => {
+    expect(natureFact('Набережная 900 м')).toEqual({ value: `900${NBSP}м`, label: 'набережная' });
+    expect(natureFact('Лесной овраг 14 га с ручьём')).toEqual({ value: `14${NBSP}га`, label: 'лесной овраг с ручьём' });
+  });
+  test('ТЗ: 6 корпусов, квартир по данным, ввод — квартал по декларации; ВЛ — только vl-1', () => {
+    const tz = passportOf(zhkView('tz'));
+    expect(tz.facts).toHaveLength(6);
+    expect(tz.facts[0]).toEqual({ value: '6', label: 'корпусов' });
+    expect(nb(tz.rows[2]!.dd)).toMatch(/^I{1,3}V? кв\. 20\d{2} по проектной декларации$/);
+    const vl = passportOf(zhkView('vl'));
+    expect(vl.facts[2]).toEqual({ value: '90 + 12', label: 'квартир и таунхаусов' });
+    expect(passportOf(zhkView('sg')).rows[2]!.dd).toMatch(/^Сдан в 20\d{2}$/);
+  });
+});
+
+describe('media', () => {
+  test('focusY — шаг 25 %', () => {
+    expect(focusY('68% 55%')).toBe(50);
+    expect(focusY('50% 10%')).toBe(0);
+    expect(focusY('50% 90%')).toBe(100);
+    expect(focusY(undefined)).toBe(50);
+  });
+  test('videoOf — только запись kind video с двумя файлами', () => {
+    expect(videoOf({})).toBeUndefined();
+    expect(videoOf({ V1: { kind: 'video', poster: 'vl-EXT', w: 1920, h: 1080, av1: '/video/a.mp4' } })).toBeUndefined();
+    const v = { kind: 'video', poster: 'vl-EXT', w: 1920, h: 1080, av1: '/video/a.mp4', h264: '/video/b.mp4' };
+    expect(videoOf({ V1: v })).toEqual(v);
+  });
+});

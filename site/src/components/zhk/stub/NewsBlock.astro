@@ -1,0 +1,59 @@
+---
+// TODO(content): заглушка B16 «Новости» (20 §20.3, 30 §30.9.3) до NewsCard и коллекции news (content): 3 карточки
+// из фактов данных (стройка, старт продаж, акция) → T21; обложка 4:3 ~4x3, ≥ 64em — 3 колонки.
+import { activeOffers } from '~/lib/catalog/indexes';
+import { getCatalog } from '~/lib/catalog/load';
+import { IMG } from '~/lib/images';
+import { dateText, dayMonth, monthText } from '~/lib/format';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { zhkById } from '../../layout/chrome-data';
+import Img from '../../ui/Img.astro';
+import SectionHeader from '../../ui/SectionHeader.astro';
+import { lastBuild, portfolio } from '../data';
+
+interface Props {
+  surface?: 'base' | 'alt';
+}
+const { surface = 'alt' } = Astro.props;
+const vl = portfolio().find((z) => z.saleState === 'presale');
+const tz = lastBuild('tz');
+const offer = activeOffers()[0];
+const oz = offer ? zhkById(offer.appliesTo.projectIds[0]!) : undefined;
+const cards = [
+  tz && {
+    cover: tz.media,
+    date: tz.date,
+    kind: 'Стройка',
+    title: `«${zhkById(tz.zhk)?.name}»: стройка за ${monthText(tz.date.slice(0, 7))}`,
+  },
+  vl?.salesStart && {
+    cover: `${vl.id}-EXT`,
+    date: getCatalog().asOf,
+    kind: 'Старт продаж',
+    title: `«${vl.name}»: продажи 1-й очереди с ${dayMonth(vl.salesStart)}`,
+  },
+  offer && oz && { cover: `${oz.id}-EXT`, date: offer.start, kind: 'Акция', title: offer.title },
+].filter((x): x is { cover: string; date: string; kind: string; title: string } => !!x);
+---
+
+<section class:list={['zhk-news', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby="zhk-news-h">
+  <div class="container">
+    <SectionHeader id="zhk-news-h" eyebrow="Новости" title="Новости" all={{ href: url.news(), label: 'Все новости' }} />
+    <ul class="zhk-news__grid" role="list">
+      {cards.map((c) => (
+        <li>
+          <article class="zhk-news__card">
+            <Img id={c.cover} sizes={IMG.cover} class="zhk-news__media" />
+            <p class="zhk-news__meta">
+              <time datetime={c.date}>{dateText(c.date)}</time> · {c.kind}
+            </p>
+            <h3 class="zhk-news__title">
+              <a href={url.news()}>{tp(c.title)}</a>
+            </h3>
+          </article>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

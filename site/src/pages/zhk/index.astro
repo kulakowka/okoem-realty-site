@@ -1,0 +1,99 @@
+---
+// T02 Портфель (20 §20.6, §1.2 Б): текстовый hero (крошки → H1 → «{n} квартир в продаже» → ◀ [Выбрать квартиру] → T15
+// → Dz всех очередей + Dp; длинная Dz «Г» — под ◀, чтобы ◀ была в 1Э 360 × 640) → чипы стадий (радио + :has(), 0 JS)
+// и 5 × ZhkCard list в порядке T01 → «Сравнение проектов» → «Где мы строим» → FAQ q2, q29, q38 → «Офис и запись»
+// (viewing, dark). Бар zhk; кадры и ширины карточек — как T01.
+import Base from '~/layouts/Base.astro';
+import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Button from '~/components/ui/Button.astro';
+import Chip from '~/components/ui/Chip.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import ZhkCard from '~/components/zhk/ZhkCard.astro';
+import Compare from '~/components/zhk/Compare.astro';
+import GeoBlock from '~/components/zhk/GeoBlock.astro';
+import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
+import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import { offerEnds, portfolio } from '~/components/zhk/data';
+import { portfolioMeta } from '~/components/zhk/meta';
+import { FORMS, plural } from '~/lib/plural';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { tp } from '~/lib/typograf';
+
+const list = portfolio();
+const m = portfolioMeta();
+const sale = list.filter((z) => z.saleState === 'sale' || z.saleState === 'built');
+const free = sale.reduce((s, z) => s + z.counts.free, 0);
+const queues = sale.flatMap((z) => z.queues).join(' ');
+const STAGES = [
+  ['all', 'Все'],
+  ['sale', 'В продаже'],
+  ['built', 'Сданы'],
+  ['presale', 'Скоро'],
+] as const;
+const states = new Set(list.map((z) => z.saleState));
+---
+
+<Base page="show" barProfile="zhk" leadForms={['viewing']} dates={{ end: offerEnds() }}>
+  <Head
+    slot="head"
+    title={m.title}
+    description={m.description}
+    descOptional={m.descOptional}
+    h1={`${m.h1.main} ${m.h1.rest}`}
+    jsonld={graph('T02')}
+  />
+  <section slot="hero" class="hero hero--text">
+    <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Жилые комплексы' }]} />
+    <div class="hero__wrap container">
+      <div class="hero__plate">
+        <h1 class="hero__h1">
+          <span class="main">{tp(m.h1.main)}</span> <span class="rest">{tp(m.h1.rest)}</span>
+        </h1>
+        <p class="hero__lede num">
+          <span data-count={free} data-queue={queues}>
+            {tp(`${plural(free, FORMS.apartment)} в продаже`)}
+          </span>
+        </p>
+        <div class="hero__ctas">
+          <Button href={url.kvartiry()} size="l" data-hero-cta>
+            Выбрать квартиру
+          </Button>
+        </div>
+        <Disclaimer kind="zhk" />
+        <Disclaimer kind="price" variant="short" />
+      </div>
+    </div>
+  </section>
+
+  <section class="zhk-pf section" aria-labelledby="zhk-list-h">
+    <div class="container">
+      <h2 class="vh" id="zhk-list-h">
+        Жилые комплексы по стадиям
+      </h2>
+      <fieldset class="zhk-filter">
+        <legend class="vh">Показать</legend>
+        <div class="chips">
+          {STAGES.filter(([v]) => v === 'all' || states.has(v)).map(([v, label]) => (
+            <Chip type="radio" name="stage" value={v} checked={v === 'all'}>
+              {label}
+            </Chip>
+          ))}
+        </div>
+      </fieldset>
+      <ul class="zhk-list" role="list">
+        {list.map((z, i) => (
+          <li class={`zhk-list__item--${z.saleState}`}>
+            <ZhkCard zhk={z} variant="list" hLevel={3} priority={i === 0} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+  <Compare list={list} />
+  <GeoBlock />
+  <FaqBlock refs={[2, 29, 38]} surface="alt" />
+  <OfficeBlock title="Запись на показ" form="viewing" surface="dark" />
+</Base>
