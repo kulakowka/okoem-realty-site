@@ -405,3 +405,5 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 | lot | состояние блока/дома «забронирован» в HTML-списке T10 как на схеме; новое о розе, плане и генплане (`.builds/inbox/lot.md`) |
 | complex | T12 21:9 — север и линейка у краёв, файлы карт крупнее (`.builds/inbox/complex.md`) |
 | qa | WebKit-проверка подписей — `webkit.test.ts` у plans (`.builds/inbox/qa.md`) |
+
+- accept 2026-11-04 00:30 · `532a64e` · verify --zone plans: ❌ красный (dist-report/verify.md)

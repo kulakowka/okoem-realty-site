@@ -358,7 +358,8 @@ function levelParts(
         `<pattern id="${o.id}-h" patternUnits="userSpaceOnUse" width="${s}" height="${s}" patternTransform="rotate(45)">` +
         `<rect width="${s}" height="${s}"${inline ? ' class="plan-hatch-bg"' : ` fill="${color('chalk-0')}"`}/>` +
         `<path d="M0 0V${s}" stroke-width="${hw}"${inline ? ' class="plan-hatch"' : ` stroke="${color('chalk-300')}"`}/></pattern>`;
-      body += `<path${inline ? ' class="plan-out"' : ''} d="${fills}" fill="url(#${o.id}-h)"/>`;
+      // plan-r--out — область наружного для подписей plan-label--out (e2e qa: центр подписи в path.plan-r--{вид})
+      body += `<path${inline ? ' class="plan-out plan-r--out"' : ''} d="${fills}" fill="url(#${o.id}-h)"/>`;
     }
     const lines = outdoorLineD(g, view.cut, 5 / o.scale);
     body += `<path${inline ? ' class="plan-out-l"' : ''} d="${lines}"${attr('fill', 'none')}${attr('stroke', color('stone-600'))}${attr('stroke-width', n2(sw.out / U))}/>`;

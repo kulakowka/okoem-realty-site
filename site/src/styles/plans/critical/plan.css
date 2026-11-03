@@ -131,12 +131,6 @@
     font-weight: 500;
     text-anchor: middle;
   }
-  .plan-label,
-  .plan-dims text {
-    transform-box: view-box;
-    transform-origin: 0 0;
-    transform: scale(var(--plan-k));
-  }
   .plan-mark,
   .plan-rose {
     transform-box: fill-box;
@@ -145,6 +139,9 @@
   }
   .plan-label,
   .plan-dims text {
+    transform-box: view-box;
+    transform-origin: 0 0;
+    transform: scale(var(--plan-k));
     fill: var(--ink-800);
     paint-order: stroke;
     stroke-width: 3px;
