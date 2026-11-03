@@ -140,6 +140,12 @@ export interface Palette {
 export const WORDMARK_H = 40;
 export const wordmarkBox = (aspect: number): Box => ({ x: SAFE.x0, y: 69 - WORDMARK_H / 2, w: round(WORDMARK_H * aspect), h: WORDMARK_H });
 
+/**
+ * Линии в масштабе 1200 (ревью r1 P2-6): превью мессенджера ≈ 480 px режет всё в 2,5 раза — 1,5 px таяли до 0,6.
+ * Горизонт 2 px и кольцо 3 px при 70 % дают в превью 0,8–1,2 px — как штрих вордмарка (30 §30.16.3 писал 1,5)
+ */
+export const OG_LINE = { rule: 2, ring: 3, ringOpacity: 0.7 } as const;
+
 const TEXT_X = SAFE.x0;
 const PLATE_W = 520;
 const PLATE_TEXT_MAX = 480 - TEXT_X;
@@ -180,12 +186,12 @@ export function layoutZhk(o: ZhkOg, fonts: Fonts, c: Palette, wordmarkAspect: nu
     plate: { x: 0, y: 0, w: PLATE_W, h: OG_H, fill: c.paper },
     wordmark: { ...wordmarkBox(wordmarkAspect), fill: c.brand },
     lines,
-    rules: [{ x0: TEXT_X, x1: 480, y: 430, stroke: c.rule, width: 1.5 }],
+    rules: [{ x0: TEXT_X, x1: 480, y: 430, stroke: c.rule, width: OG_LINE.rule }],
     rings: [],
   };
 }
 
-/** razdel-*: pine-950 во весь кадр, горизонт pine-300 во всю ширину на y 430 и знак «О» тонким кольцом справа */
+/** razdel-*: pine-950 во весь кадр, горизонт pine-300 во всю ширину на y 430 и знак «О» кольцом справа */
 export function layoutRazdel(name: string, title: string, note: string, fonts: Fonts, c: Palette, wordmarkAspect: number): OgLayout {
   const serif: Style = { font: fonts.serif, size: 64, lead: 68, fill: c.nightText };
   const ring = { r: 150, cx: 950 };
@@ -199,8 +205,8 @@ export function layoutRazdel(name: string, title: string, note: string, fonts: F
     plate: { x: 0, y: 0, w: OG_W, h: OG_H, fill: c.night },
     wordmark: { ...wordmarkBox(wordmarkAspect), fill: c.nightText },
     lines,
-    rules: [{ x0: 0, x1: OG_W, y: 430, stroke: c.nightRule, width: 1.5 }],
-    rings: [{ cx: ring.cx, cy, r: ring.r, stroke: c.nightRule, width: 1.5, opacity: 0.55 }],
+    rules: [{ x0: 0, x1: OG_W, y: 430, stroke: c.nightRule, width: OG_LINE.rule }],
+    rings: [{ cx: ring.cx, cy, r: ring.r, stroke: c.nightRule, width: OG_LINE.ring, opacity: OG_LINE.ringOpacity }],
   };
 }
 

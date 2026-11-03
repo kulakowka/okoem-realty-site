@@ -4,7 +4,22 @@ import { join } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { faviconSvg, hintSmall, icoOf, markIcon, parseMark, webmanifest } from './brand.ts';
-import { ICON_GROUPS, ICONS, INLINE, INLINE_MAX, SPRITE_MAX_BR, buildSprite, parseIcon, sourceOf, symbolOf, symbolsOf } from './icons.ts';
+import {
+  ALIAS,
+  BRAND_FIELD,
+  ICON_GROUPS,
+  ICONS,
+  INLINE,
+  INLINE_MAX,
+  MIN_SIZE,
+  SPRITE_MAX_BR,
+  buildSprite,
+  parseIcon,
+  sourceOf,
+  symbolOf,
+  symbolsOf,
+  viewBoxOf,
+} from './icons.ts';
 
 const SITE = join(import.meta.dirname, '..', '..');
 const DIR = join(SITE, 'src/assets/media/icons');
@@ -26,8 +41,8 @@ describe('набор 30 §30.15', () => {
   it('иконки вьюера плана (просьба lot) и 5 символов 1Э — в наборе', () => {
     for (const n of ['maximize-2', 'zoom-in', 'zoom-out', ...INLINE]) expect(ICONS).toContain(n);
   });
-  it('файлы — ровно набор; Lucide — копия lucide-static 1.66.0 как есть', () => {
-    expect([...files.keys()].sort()).toEqual([...ICONS].sort());
+  it('файлы — ровно набор без псевдонимов; Lucide — копия lucide-static 1.66.0 как есть', () => {
+    expect([...files.keys()].sort()).toEqual(ICONS.filter((n) => !ALIAS[n]).sort());
     for (const n of ICONS.filter((i) => sourceOf(i) === 'lucide'))
       expect(files.get(n), n).toBe(readFileSync(join(SITE, 'node_modules/lucide-static/icons', `${n}.svg`), 'utf8'));
   });
@@ -67,6 +82,18 @@ describe('parseIcon / symbolOf', () => {
     const brand = symbolOf('b', parseIcon('<svg viewBox="0 0 24 24" fill="currentColor"><path d="M0 0h24v24H0z"/></svg>'));
     expect(brand).toBe('<symbol id="i-b" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M0 0h24v24H0z"/></symbol>');
   });
+  it('точка Lucide (нулевой отрезок h.01) → залитый круг r 0,9 без штриха и vector-effect (ревью r1 P2-4)', () => {
+    const icon = parseIcon('<svg viewBox="0 0 24 24" fill="none"><path d="M12 8h.01" /><path d="M3 19 v.01"/><path d="M8 5h13"/></svg>');
+    expect(icon.shapes.map((x) => x.tag)).toEqual(['circle', 'circle', 'path']);
+    const sym = symbolOf('i', icon);
+    expect(sym).toContain('<circle cx="12" cy="8" r=".9" fill="currentColor" stroke="none"/>');
+    expect(sym.match(/vector-effect/g)).toHaveLength(1);
+  });
+  it('поле бренда: viewBox по центру сетки 24 (20 ед. — 2–22 как у Lucide)', () => {
+    expect(viewBoxOf('0 0 24 24')).toBe('0 0 24 24');
+    expect(viewBoxOf('0 0 24 24', 20)).toBe('-2.4 -2.4 28.8 28.8');
+    expect(viewBoxOf('0 0 24 24', 24)).toBe('0 0 24 24');
+  });
   it('не сетка 24, группы и пустые файлы — ошибка [icon-set]', () => {
     expect(() => parseIcon('<svg viewBox="0 0 32 32"><path d="M0 0"/></svg>', 'a')).toThrow(/сетка 24/);
     expect(() => parseIcon('<svg viewBox="0 0 24 24"><g><path d="M0 0"/></g></svg>', 'a')).toThrow(/<g>/);
@@ -89,6 +116,18 @@ describe('спрайт src/assets/media/icons.svg', () => {
     expect([...symbols.keys()]).toEqual(ICONS);
     expect(brotliCompressSync(sprite).length).toBeLessThanOrEqual(SPRITE_MAX_BR);
     expect(INLINE.reduce((s, n) => s + (symbols.get(n)?.length ?? 0), 0)).toBeLessThanOrEqual(INLINE_MAX);
+  });
+  it('ревью r1: точек h.01 нет; бренды в поле 20 / 19; max — облачко Lucide; свои 16-px знаки упрощены', () => {
+    const symbols = symbolsOf(sprite);
+    expect(sprite).not.toMatch(/h\.01|v\.01/);
+    expect(symbols.get('info')).toContain('r=".9" fill="currentColor" stroke="none"');
+    expect(BRAND_FIELD).toEqual({ telegram: 20, vk: 19 });
+    expect(symbols.get('telegram')).toContain('viewBox="-2.4 -2.4 28.8 28.8"');
+    expect(symbols.get('max')?.replace('i-max', 'i-message-circle')).toBe(symbols.get('message-circle'));
+    expect(symbols.get('mcd')).toContain('<path d="M2 12h20"');
+    expect(symbols.get('mcd')?.match(/r="1.75" fill="currentColor"/g)).toHaveLength(3);
+    expect(symbols.get('facade-select')?.match(/<rect/g)).toHaveLength(4);
+    expect(MIN_SIZE).toEqual({ 'trade-in': 20, storage: 20 });
   });
   it('horizon (ревью P2-14): кольцо знака, рассечённое горизонтом, без засечки-«зонта»', () => {
     expect(symbolsOf(sprite).get('horizon')).toContain('<circle cx="12" cy="11" r="7"');
