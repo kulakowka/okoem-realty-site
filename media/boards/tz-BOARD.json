@@ -1,0 +1,43 @@
+{
+ "id": "tz-BOARD",
+ "source": "tz-EXT.png",
+ "sourceSize": [
+  2752,
+  1536
+ ],
+ "size": [
+  1024,
+  1024
+ ],
+ "patches": [
+  {
+   "cell": 0,
+   "x": 1860,
+   "y": 590,
+   "s": 180,
+   "label": "sand brick + precast lintels"
+  },
+  {
+   "cell": 1,
+   "x": 2020,
+   "y": 540,
+   "s": 150,
+   "label": "graphite frames + glazing + loggia"
+  },
+  {
+   "cell": 2,
+   "x": 1560,
+   "y": 900,
+   "s": 170,
+   "label": "embankment: stone revetment + promenade + hedge"
+  },
+  {
+   "cell": 3,
+   "x": 2556,
+   "y": 490,
+   "s": 190,
+   "label": "Scots pine + birch"
+  }
+ ],
+ "file": "/Users/ak/sources/experiments/realty-site/media/raw/tz-BOARD.png"
+}

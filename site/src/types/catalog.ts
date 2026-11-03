@@ -5,6 +5,22 @@
 import { z } from 'zod';
 import { ANCHOR, legend, type Legend } from '../lib/legend.ts';
 import { match } from '../lib/routes.ts';
+import {
+  BANDS,
+  BUILD_STATES,
+  FEATURES,
+  FINISH_IDS,
+  FORMATS,
+  K_LAYOUTS,
+  LOT_STATUSES,
+  NATURE_IDS,
+  PROJECT_IDS,
+  RUMBS,
+  SALE_STATES,
+  SIDES,
+  STAGES,
+  VIEW_IDS,
+} from '../lib/catalog/status.ts';
 import type { ISODate, SaleState, ZhkId } from './contracts.ts';
 
 export type { ISODate, SaleState, ZhkId };
@@ -58,53 +74,25 @@ export type LegendDate = z.output<ReturnType<typeof legendDate>>;
 export type LegendQuarter = z.output<ReturnType<typeof legendQuarter>>;
 export type Quarter = `${number}-Q${1 | 2 | 3 | 4}`;
 
-// ── Словари (порядок = биты клиентского JSON, 10 §10.2, §10.14) ──
+// ── Словари (порядок = биты клиентского JSON, 10 §10.2, §10.14): живут в lib/catalog/status.ts без zod — клиент
+//    импортирует их оттуда ([client-deps]); здесь реэкспорт для схем и серверного кода ──
 
-export const PROJECT_IDS = ['sg', 'sl', 'tz', 'oy', 'vl'] as const satisfies readonly ZhkId[];
-export const VIEW_IDS = ['water', 'valley', 'forest', 'ravine', 'park', 'meadow', 'yard', 'street'] as const;
-export const NATURE_IDS = ['water', 'valley', 'forest', 'ravine', 'park', 'meadow'] as const;
-export const FEATURES = [
-  'terrace',
-  'garden',
-  'twoLevel',
-  'penthouse',
-  'fireplace',
-  'masterBedroom',
-  'walkInCloset',
-  'laundry',
-  'twoBaths',
-  'guestWc',
-  'study',
-  'cornerGlazing',
-  'windowsTwoSides',
-  'highCeiling',
-  'kitchenSeparate',
-  'privateEntrance',
-  'storageIncluded',
-] as const;
-export const FINISH_IDS = ['none', 'prefinish', 'final', 'design'] as const;
-export const SIDES = ['T', 'R', 'B', 'L'] as const;
-export const BANDS = ['low', 'mid', 'high', 'roof'] as const;
-export const RUMBS = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'] as const;
-export const K_LAYOUTS = [
-  'std',
-  'corner',
-  'through',
-  'garden',
-  'terrace',
-  'ph',
-  'ph2',
-  'villa',
-  'roof',
-  'roofCorner',
-  'th',
-  'thEnd',
-] as const;
-export const LOT_STATUSES = ['free', 'reserved', 'sold', 'closed'] as const;
-export const SALE_STATES = ['concept', 'presale', 'sale', 'built'] as const satisfies readonly SaleState[];
-export const BUILD_STATES = ['unfinished', 'constructed', 'commissioned'] as const;
-export const FORMATS = ['flat', 'penthouse', 'roofHouse', 'cityVilla', 'townhouse'] as const;
-export const STAGES = ['pit', 'frame', 'roof', 'facade', 'engineering', 'finishing', 'landscaping'] as const;
+export {
+  BANDS,
+  BUILD_STATES,
+  FEATURES,
+  FINISH_IDS,
+  FORMATS,
+  K_LAYOUTS,
+  LOT_STATUSES,
+  NATURE_IDS,
+  PROJECT_IDS,
+  RUMBS,
+  SALE_STATES,
+  SIDES,
+  STAGES,
+  VIEW_IDS,
+};
 
 const ProjectId = z.enum(PROJECT_IDS);
 const ViewId = z.enum(VIEW_IDS);
@@ -539,6 +527,26 @@ export const DocumentItem = z
 export const Documents = z.array(DocumentItem);
 export type DocumentItem = z.infer<typeof DocumentItem>;
 
+/** Манифест `scripts/docs/make-pdf.mjs` (prebuild) → `src/.generated/documents.json`: собранные PDF, их размер и страницы */
+export const DocFiles = z
+  .object({
+    version: z.literal(1),
+    epoch: isoDate(),
+    files: z.record(
+      id(),
+      z
+        .object({
+          file: z.string().regex(/^\/files\/dokumenty\/[a-z]+\/[a-z0-9-]+\.pdf$/),
+          bytes: z.number().int().positive(),
+          pages: z.number().int().positive(),
+          sha256: z.string().regex(/^[0-9a-f]{64}$/),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type DocFiles = z.infer<typeof DocFiles>;
+
 // ── market.json (не сдвигается, 10 §10.16) и mortgage-programs.json (buy, схема — 10 §10.17) ──
 
 export const Market = z
@@ -659,6 +667,8 @@ export const Company = z
       .object({ commissionPct: z.record(ProjectId, pair(z.number())), fixDays: z.literal(30), fixAfterViewingDays: z.literal(90) })
       .strict(),
     sales: z.object({ vipThreshold: z.literal(80_000_000), bookingHours: z.literal(72), bookingExtendHours: z.literal(72) }).strict(),
+    /** Сервис УК (01 §5.9, 20 §20.19 «Гарантийный выезд — за 3 рабочих дня») */
+    service: z.object({ warrantyVisitDays: z.literal(3) }).strict(),
     processors: z.array(z.object({ role: text(), name: text(), address: text() }).strict()).min(1),
     team: z.number().int().positive(),
     landHa: z.number().positive(),
@@ -933,6 +943,10 @@ export interface ZhkView {
   gates: { chess: boolean; hod: boolean };
   seo: Project['seo'];
   developerName: string;
+  /** «Класс в цифрах» (01 §5.4) — токены `zhk.spec.*` у content; без ₽ (D105) */
+  classSpec: Project['classSpec'];
+  /** Тариф управляющей компании, ₽/м² в месяц: [от, до] — токен `zhk.uk` */
+  ukTariff: [number, number];
 }
 
 export interface PlanView {
@@ -1037,6 +1051,39 @@ export interface ConstructionView {
   text: string;
   progress: { building: { id: string; n: number; name: string }; stage: Stage; pct: number; floorsDone: number | null }[];
   media: string[];
+}
+
+/** Строка таблицы полей образца: первая страница PDF и HTML-сводка T14 (`brief` — 3–5 строк сводки) */
+export interface DocRow {
+  k: string;
+  v: string;
+  brief?: true;
+}
+
+/** Документ-образец (T14, `/dokumenty/`, блок 8 лота; 70 §70.14): строка DocCard, сводка и файл — одна правда с PDF */
+export interface DocView {
+  id: string;
+  type: DocumentItem['type'];
+  /** null — документ компании */
+  zhk: ZhkRefView | null;
+  phaseIds: string[];
+  /** Токены легенды раскрыты: «Отчёт застройщика за III кв. 2026» */
+  title: string;
+  number: string;
+  date: string;
+  issuer: string;
+  /** «Разрешение на строительство № 50-00-000001-2024 от 18.03.2024» (70 §70.14) */
+  line: string;
+  /** HTML-сводка 3–5 строк = строки `brief` первой страницы PDF */
+  summary: DocRow[];
+  rows: DocRow[];
+  file: string;
+  pages: number;
+  /** «84 КБ» — из манифеста make-pdf; без prebuild (astro dev) — null */
+  size: string | null;
+  bytes: number | null;
+  eisgsUrl: string;
+  demo: true;
 }
 
 export interface QueueLegal {

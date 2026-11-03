@@ -1,0 +1,9 @@
+{
+  "name": "okoem-media-tools",
+  "private": true,
+  "type": "module",
+  "description": "Инструменты зоны media (90 §90.14): board, grade, zones, overlay, grid, mask, patch, preview — sharp, без сети",
+  "dependencies": {
+    "sharp": "0.34.3"
+  }
+}
