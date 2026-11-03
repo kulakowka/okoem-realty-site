@@ -9,6 +9,8 @@ import {
   AI_BOTS,
   CODES,
   Report,
+  STUDIO_ROOMS,
+  loadData,
   checkRobots,
   schemaIssues,
   INN_RE,
@@ -718,6 +720,26 @@ describe('seo-assert: функции', () => {
 });
 
 describe('seo-assert: контекст репозитория', () => {
+  it('loadData.roomsOf: numberOfRooms лота — roomsLegal, у студии — STUDIO_ROOMS', async () => {
+    const data = await loadData();
+    const { cat, idx } = data as unknown as {
+      cat: { lots: { id: string; kind: string; studio?: boolean; roomsLegal: number | null }[] };
+      idx: unknown;
+    };
+    const studio = cat.lots.find((l) => l.kind === 'apartment' && l.studio);
+    const two = cat.lots.find((l) => l.kind === 'apartment' && !l.studio && l.roomsLegal === 2);
+    expect(idx).toBeTruthy();
+    expect(data.roomsOf({ ctx: { lot: studio!.id } })).toBe(STUDIO_ROOMS);
+    expect(STUDIO_ROOMS).toBe(1);
+    expect(data.roomsOf({ ctx: { lot: two!.id } })).toBe(2);
+    expect(data.roomsOf({ ctx: {} })).toBeUndefined();
+  });
+  it('deliveredFn: своя страница без записи шаблона — сдана, даже если у зоны нет записей этого шаблона', () => {
+    const zones = loadZones();
+    const t = [{ t: 'T27', url: '/kontakty/', variant: 'kontakty', lcp: 'h1', pending: true, key: 'T27:kontakty' }];
+    const d = deliveredFn(t, { zone: 'lot', zones, ownerOf: pageOwnerFn(zones) });
+    expect([d('T08', '/zhk/tihiy-zaton/kvartira/k4-22/'), d('T03', '/zhk/tihiy-zaton/')]).toEqual([true, false]);
+  });
   it('loadContext: published(), landings.json, эталоны', async () => {
     const ctx = await loadContext({ dist: 'dist-audit', data: false });
     expect(ctx.pubs?.size).toBeGreaterThan(800);
@@ -1136,19 +1158,22 @@ describe('seo-assert: подправила сайта', () => {
         lifecycle: { v: 1, below: [], redirects: [{ from: '/zhk/', to: '/' }] },
       }).errors,
     ).toContain(`[canonical-target] ${L}: цель /zhk/ — источник 301`);
-    const n = gate(
-      (f) => (
-        lot(f),
-        (f[ZHK] = String(f[ZHK]).replace(
-          '<meta name="robots" content="max-image-preview:large">',
-          '<meta name="yandex" content="noindex, follow"><meta name="googlebot" content="noindex, follow"><meta name="bingbot" content="noindex, follow">',
-        ))
-      ),
+    const izb = gate(
+      (f) => {
+        lot(f);
+        edit(
+          f,
+          'zhk/tihiy-zaton/kvartira/k1-1/index.html',
+          `rel="canonical" href="${SITE}/zhk/"`,
+          `rel="canonical" href="${SITE}/izbrannoe/"`,
+        );
+        f['izbrannoe/index.html'] = page({ path: '/izbrannoe/', ix: 'n', title: 'Избранные квартиры | Окоём · демо', h1: 'Избранное' });
+      },
       {
-        pubs: new Map([...pubs].map(([k, v]) => [k, k === '/zhk/' ? { ...v, ix: 'n' } : v])),
+        pubs: new Map([...pubs, ['/izbrannoe/', { path: '/izbrannoe/', t: 'T29', ix: 'n', canonical: '/izbrannoe/', label: '', ctx: {} }]]),
       },
     );
-    expect(n.errors.some((e) => e.startsWith(`[canonical-target] ${L}: цель /zhk/ не индексируемая`))).toBe(false); // ix страницы — из routes.ts
+    expect(izb.errors).toContain(`[canonical-target] ${L}: цель /izbrannoe/ не индексируемая (n)`);
   });
   it('[og] файл не из 10 D62; [jsonld-id] @id не «site/…#…», заглушка без url', () => {
     expect(
@@ -1301,7 +1326,7 @@ describe('seo-assert: подправила сайта', () => {
     ).toContain('[facet-min] /zhk/tihiy-zaton/kvartiry/studii/: посадочной нет в landings.json');
     const row = { path: '/kvartiry/s-terrasoy/', t: 'T16' as const, facet: 's-terrasoy', count: 4, share: 0.9, zhkShare: 0.9 };
     const pubs = goodPubs().set(row.path, { path: row.path, t: 'T16', ix: 'i', canonical: row.path, label: '', ctx: {} });
-    const facet = (s: object, r = row) =>
+    const facet = (s: object) =>
       ({ zhks: [], statsFor: () => null, zhk: () => null, roomsOf: () => undefined, facetStats: () => s }) as never;
     const fm = (s: object, r: object = row) =>
       gate(undefined, { pubs, landings: [r as never], data: facet(s) }).errors.filter((e) => e.startsWith('[facet-min]'));

@@ -2,7 +2,8 @@
 // Мутационный прогон тестов гейтов qa-gates (ревью r1, P1-6): мутант «снять подправило» — guard `if (…)` перед вызовом
 // отчёта (add, E, r.add, r.warn, note, out.push) → `if (false)`; плюс ручные мутанты границ (seo/fixtures/mutants.json).
 // Каждый мутант: правка файла → vitest тестов гейта (--bail 1) → откат. Живой мутант = подправило без теста. usage:
-//   node seo/fixtures/mutate.mjs [--only lint-ads,seo-assert] [--max-alive N] [--json f] [--list] [--in-place]
+//   node seo/fixtures/mutate.mjs [--only lint-ads,seo-assert] [--from прошлый.json] [--max-alive N] [--json f] [--list]
+//                                [--in-place]
 // Выход: 0 — живых ≤ N (по умолчанию 0), 1 — больше. Мутанты правят копию site/ во временном каталоге (node_modules —
 // симлинк): рабочая копия не трогается; --in-place — правка на месте с откатом в finally и по SIGINT/SIGTERM.
 // В verify — шагом полного прогона (просьба qa), не в --quick.
@@ -106,6 +107,12 @@ function main(argv) {
     }
   }
   for (const m of manual()) if (!only.length || only.includes(m.gate)) list.push({ ...m, line: null, tests: GATES[m.gate].tests });
+  // --from f.json — только живые мутанты прошлого прогона (проверка новых тестов без полного круга)
+  const from = opt('--from');
+  if (from) {
+    const ids = new Set(JSON.parse(readFileSync(from, 'utf8')).alive.map((a) => `${a.id}|${a.from}`));
+    list.splice(0, list.length, ...list.filter((m) => ids.has(`${m.id}|${m.from}`)));
+  }
   if (argv.includes('--list')) {
     for (const m of list) console.log(`${m.id}: ${m.from} → ${m.to}`);
     return 0;

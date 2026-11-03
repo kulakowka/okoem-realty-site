@@ -9,11 +9,11 @@
 | Проверка | Итог |
 |---|---|
 | `astro check` | ✅ 0 / 0 / 0 |
-| vitest своих файлов | ✅ @@TESTS@@ |
-| мутационный прогон `seo/fixtures/mutate.mjs` | @@MUT@@ |
+| vitest своих файлов | ✅ 423 (seo-assert 104, lint-ads 171, feeds-assert 67, lint-content 49, link-graph 15, uniqueness 9, seo-lock 8; было 187); весь проект — 1 813 ✓ |
+| мутационный прогон `seo/fixtures/mutate.mjs` | ✅ 415 мутантов (по guard на каждое подправило + 16 ручных границ): первый круг 237 убито / 178 живы → после тестов 412 / 3 (99,3 %; круг на копии site/ + `--from` живых). Живы: `storage-check` main() без реестра (CLI), `pdf-check` без poppler и `[review]` по тексту PDF (нет фикстуры) |
 | e2e `e2e/legal/**` на `.builds/buy` (T18 × 2 эталона + матрица 10 состояний) | работают: ловят известное buy (CTA 500 > 400, полосы 3,x %, высота 2 340 / 1 041), ПСК = `pskRange()` совпадает; на `.builds/lot` с `QA_DELIVERED=T07,T08,T08t` эталоны без блока — ✗ (заглушка Raschet) |
-| zone-guard qa-gates | @@GUARD@@ |
-| accept | @@ACCEPT@@ |
+| zone-guard qa-gates | ✅ 30 файлов, TODO 0 |
+| accept (`slot.sh … zone.sh accept`) | ❌ только чужим: шаг 2 `lint` — 3 новых stylelint `no-duplicate-selectors` в `src/styles/{layout,ui}.css` (core, main) — verify стоит на шаге 2. Диагностика `verify --zone qa-gates --keep-going`: свои гейты ✓/△ (seo-assert, link-graph, uniqueness, lint-ads, url-lock, html-validate, budget, contract, overflow-360, layout, transfer, inp, glyphs, photocontrast, LH △ — `[lcp-element]` временной главной); ✗ чужие: `lint-content` [d37] «трейд-ин» в 404 и llms.txt (core), `feeds-assert` `tz-k1-14` (data, исправлено в их ветке); `iptc` 38 → △ после правки «iptc-dist не в postbuild (core)»; `e2e` `http.spec` регистр на APFS → пропуск с пометкой (h2.mjs, qa). Просьбы — inbox core, qa |
 
 Прогон всех гейтов по сборкам зон с `--zone z --root .wt/z/site` (их же код `published()` и каталога), ✗: core — lint-ads 10 (метка «ИИ» на большой карточке меню); catalog — lint-ads 41, uniqueness 3; lot — seo-assert 1 340 (`[canonical]` лота на себя), link-graph 7 (PDF data нет в сборке lot), lint-ads 2 876 (заглушки ZhkCard и Raschet); complex — lint-ads 7, uniqueness 6; buy — lint-ads 10, seo 8 (фавиконы не влиты); content — seo 2 (латиница в мете T28d), lint-ads 17, lint-content 5 (`{{d …}}` в JSON-LD); convert, data, media, plans, main — по 0–2 (общие: «трейд-ин» core, `tz-k1-14` data). Ложные классы ревью (P0 pending, 754 на T07/T08, 574 бара, `[mode]` ИНН, `[ad-meta]` FAQ, `[text]` VL) — 0. Нарушения переданы владельцам (inbox: core, lot, complex, content, buy, media, data, qa).
 
@@ -248,3 +248,5 @@ BASE_URL=https://localhost:4412 OUT_DIR=../.builds/qa-gates npx playwright test 
 - accept 2026-11-03 19:43 · `53fa5ac` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-03 19:58 · `35f04f7` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-03 23:14 · `c564946` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)

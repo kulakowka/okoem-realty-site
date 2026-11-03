@@ -223,6 +223,7 @@ describe('pdf-check: правила без файлов', () => {
   });
   it('pdfString: escape \\n и перенос строки литерала', () => {
     expect(pdfString('(a\\nb)')).toBe('a\nb');
+    expect(pdfString('(a\\qb)')).toBe('aqb');
     expect(pdfString('(a\\\nb)')).toBe('ab');
   });
 });

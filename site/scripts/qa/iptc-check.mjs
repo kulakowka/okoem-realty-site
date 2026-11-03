@@ -183,8 +183,19 @@ export function run(ctx, only = []) {
   const r = new Report(only);
   const site = ctx.siteDir ?? SITE_DIR;
   const { frames, file } = loadManifest(site);
-  const delivered = ctx.delivered ?? ['scripts/media/iptc-dist.sh', 'scripts/media/iptc-dist.mjs'].some((f) => existsSync(join(site, f)));
-  const wait = delivered ? null : 'media ещё не сдала iptc-dist';
+  // сдано: скрипт media есть и шаг postbuild (core) его зовёт — иначе метку в dist никто не ставит
+  const script = ['scripts/media/iptc-dist.sh', 'scripts/media/iptc-dist.mjs'].some((f) => existsSync(join(site, f)));
+  const wired = ['scripts/postbuild.mjs', 'package.json'].some(
+    (f) => existsSync(join(site, f)) && readFileSync(join(site, f), 'utf8').includes('iptc-dist'),
+  );
+  const wait =
+    ctx.delivered === true
+      ? null
+      : ctx.delivered === false || !script
+        ? 'media ещё не сдала iptc-dist'
+        : !wired
+          ? 'core ещё не подключила iptc-dist в postbuild'
+          : null;
   let ai = 0;
   let tagged = 0;
   for (const e of expectations(walkDist(ctx.dist), frames)) {

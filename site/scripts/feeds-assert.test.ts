@@ -468,3 +468,184 @@ describe('feeds-assert: подправила YML', () => {
     expect(gate(root).errors).toContain(`[xml] ${Y}: корень ≠ <yml_catalog>`);
   });
 });
+
+describe('feeds-assert: подправила строк YML и сверки YRL с данными', () => {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const inYml = (f: Files, id: string, from: string | RegExp, to: string) =>
+    edit(f, YML, new RegExp(`(<offer id="${esc(id)}">[\\s\\S]*?)${typeof from === 'string' ? esc(from) : from.source}`), `$1${to}`);
+  const Y = (id: string) => `/feeds/yml-realty.xml#${id}`;
+  const grp = () => exp.yml.find((x) => x.kind === 'group') as Exp['yml'][number];
+  const plan = () => exp.yml.find((x) => x.kind === 'plan') as Exp['yml'][number];
+  it.each<[string, () => string, (f: Files, id: string) => void, (id: string) => string]>([
+    [
+      'нет <currencyId>',
+      () => 'zhk-tz',
+      (f, id) => inYml(f, id, '<currencyId>RUR</currencyId>', ''),
+      (id) => `[yml] ${Y(id)}: нет <currencyId>`,
+    ],
+    [
+      'currencyId ≠ RUR',
+      () => 'zhk-tz',
+      (f, id) => inYml(f, id, '<currencyId>RUR</currencyId>', '<currencyId>USD</currencyId>'),
+      (id) => `[yml] ${Y(id)}: currencyId ≠ RUR`,
+    ],
+    [
+      'price без from',
+      () => 'zhk-tz',
+      (f, id) => inYml(f, id, '<price from="true">', '<price>'),
+      (id) => `[yml] ${Y(id)}: price без from="true"`,
+    ],
+    [
+      'param пустой',
+      () => 'zhk-tz',
+      (f, id) => inYml(f, id, /<param name="Сайт застройщика">[^<]*<\/param>/, '<param name="Сайт застройщика"></param>'),
+      (id) => `[yml] ${Y(id)}: param «Сайт застройщика» = «» — не по справке (^https:\\/\\/\\S+$)`,
+    ],
+    [
+      'нет Конверсии',
+      () => 'zhk-tz',
+      (f, id) => inYml(f, id, '<param name="Конверсия">1</param>', ''),
+      (id) => `[yml] ${Y(id)}: нет param «Конверсия»`,
+    ],
+    [
+      'координаты вне prod',
+      () => 'zhk-tz',
+      (f, id) => inYml(f, id, '<param name="Конверсия">1</param>', '<param name="Конверсия">1</param><param name="Широта">55.1</param>'),
+      (id) => `[feed-geo] ${Y(id)}: координаты вне prod`,
+    ],
+    [
+      'оффер ЖК: categoryId',
+      () => 'zhk-tz',
+      (f, id) => inYml(f, id, '<categoryId>101</categoryId>', '<categoryId>1</categoryId>'),
+      (id) => `[yml] ${Y(id)}: оффер ЖК: categoryId ≠ 101`,
+    ],
+    [
+      'оффер ЖК без param',
+      () => 'zhk-tz',
+      (f, id) => inYml(f, id, /<param name="Отделка">[^<]*<\/param>/, ''),
+      (id) => `[yml] ${Y(id)}: оффер ЖК без param «Отделка»`,
+    ],
+    [
+      'picture ЖК не JPEG',
+      () => 'zhk-tz',
+      (f, id) => inYml(f, id, '/_astro/tz-4.jpg', '/_astro/tz-4.png'),
+      (id) => `[yml] ${Y(id)}: picture не JPEG: https://localhost/_astro/tz-4.png`,
+    ],
+    ['строка без set-ids', () => grp().id, (f, id) => inYml(f, id, /<set-ids>[^<]*<\/set-ids>/, ''), (id) => `[yml] ${Y(id)}: нет set-ids`],
+    [
+      'строка без param группы',
+      () => grp().id,
+      (f, id) => inYml(f, id, /<param name="Площадь">[^<]*<\/param>/, ''),
+      (id) => `[yml] ${Y(id)}: нет param «Площадь»`,
+    ],
+    [
+      'не в сете своего ЖК',
+      () => grp().id,
+      (f, id) => inYml(f, id, /<set-ids>[^<]*<\/set-ids>/, '<set-ids>zhk</set-ids>'),
+      (id) => `[yml] ${Y(id)}: не в сете своего ЖК ${grp().zhk}`,
+    ],
+    [
+      'set-ids: нет сета',
+      () => grp().id,
+      (f, id) => inYml(f, id, /<set-ids>([^<]*)<\/set-ids>/, `<set-ids>${grp().zhk},nope</set-ids>`),
+      (id) => `[yml] ${Y(id)}: set-ids: нет сета nope`,
+    ],
+    [
+      'picture > 10',
+      () => plan().id,
+      (f, id) =>
+        inYml(
+          f,
+          id,
+          '<picture>',
+          `${Array.from({ length: 10 }, (_, i) => `<picture>https://localhost/_astro/sg-${(i % 4) + 1}.jpg?x=${i}</picture>`).join('')}<picture>`,
+        ),
+      (id) => `[yml] ${Y(id)}: picture 11 > 10`,
+    ],
+    [
+      'picture не на сайте',
+      () => plan().id,
+      (f, id) => inYml(f, id, /<picture>[^<]*<\/picture>/, '<picture>https://example.ru/a.png</picture>'),
+      (id) => `[feed-url] ${Y(id)}: picture не на https://localhost`,
+    ],
+    [
+      'picture нет в dist',
+      () => plan().id,
+      (f, id) => inYml(f, id, /<picture>[^<]*<\/picture>/, '<picture>https://localhost/_astro/none.jpg</picture>'),
+      (id) => `[feed-url] ${Y(id)}: picture нет в dist: /_astro/none.jpg`,
+    ],
+    [
+      'picture ≠ план',
+      () => plan().id,
+      (f, id) => inYml(f, id, /<picture>[^<]*<\/picture>/, '<picture>https://localhost/_astro/sg-1.jpg</picture>'),
+      (id) => `[yml] ${Y(id)}: picture /_astro/sg-1.jpg ≠ план ${plan().png} (D92)`,
+    ],
+    [
+      'categoryId ≠ данным',
+      () => plan().id,
+      (f, id) => inYml(f, id, /<categoryId>\d+<\/categoryId>/, `<categoryId>${plan().category === '10' ? '11' : '10'}</categoryId>`),
+      (id) => `[yml] ${Y(id)}: categoryId ${plan().category === '10' ? '11' : '10'} ≠ ${plan().category}`,
+    ],
+  ])('[yml] %s', (_, idOf, mut, msg) => {
+    const id = idOf();
+    expect(gate((f) => mut(f, id)).errors).toContain(msg(id));
+  });
+  it('[yml] нет id и повтор id; сет без name; строка вне ожидаемых', () => {
+    const [a, b] = exp.yml;
+    expect(gate((f) => edit(f, YML, `<offer id="${b!.id}">`, `<offer id="${a!.id}">`)).errors).toContain(`[yml] ${Y(a!.id)}: повтор id`);
+    expect(
+      gate((f) => edit(f, YML, `<offer id="${a!.id}">`, '<offer>')).errors.some((e) =>
+        /^\[yml\] \/feeds\/yml-realty\.xml#строка \d+: нет id$/.test(e),
+      ),
+    ).toBe(true);
+    expect(gate((f) => edit(f, YML, /(<set id="tz">)<name>[^<]*<\/name>/, '$1')).errors).toContain(
+      '[yml] /feeds/yml-realty.xml: сет tz без name/url',
+    );
+    expect(gate((f) => edit(f, YML, `<offer id="${a!.id}">`, '<offer id="x-row">')).errors).toContain(
+      `[yml] ${Y('x-row')}: строки нет в ожидаемых (D92: ЖК, группы комнатных T05, планировки)`,
+    );
+  });
+  it('[yrl] сверка с данными: category, deal-status, план лота', () => {
+    const l = exp.lots.find((x) => x.kind === 'apartment' && x.dealStatus === '214ФЗ') as Exp['lots'][number];
+    const other = exp.lots.find((x) => x.png !== l.png) as Exp['lots'][number];
+    const inOffer = (f: Files, from: string, to: string) =>
+      edit(f, YRL, new RegExp(`(<offer internal-id="${l.id}">[\\s\\S]*?)${esc(from)}`), `$1${to}`);
+    const at = `/feeds/yrl-realty.xml#${l.id}`;
+    expect(gate((f) => inOffer(f, '<category>квартира</category>', '<category>таунхаус</category>')).errors).toContain(
+      `[yrl] ${at}: category таунхаус ≠ квартира`,
+    );
+    expect(
+      gate((f) => inOffer(f, '<deal-status>214ФЗ</deal-status>', '<deal-status>продажа от застройщика</deal-status>')).errors,
+    ).toContain(`[yrl] ${at}: deal-status ≠ 214ФЗ`);
+    expect(
+      gate((f) => inOffer(f, `<image tag="plan">https://localhost${l.png}`, `<image tag="plan">https://localhost${other.png}`)).errors,
+    ).toContain(`[yrl] ${at}: план https://localhost${other.png} ≠ ${l.png}`);
+  });
+});
+
+describe('feeds-assert: остаток мутантов (r1)', () => {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const inYml = (f: Files, id: string, from: RegExp, to: string) =>
+    edit(f, YML, new RegExp(`(<offer id="${esc(id)}">[\\s\\S]*?)${from.source}`), `$1${to}`);
+  it('[yml] пустой param без словаря; признаковая T05; строка не T05/T07; url ≠ данным; лишний файл фидов', () => {
+    const Y = (id: string) => `/feeds/yml-realty.xml#${id}`;
+    const grp = exp.yml.find((x) => x.kind === 'group') as Exp['yml'][number];
+    const plans = exp.yml.filter((x) => x.kind === 'plan');
+    expect(gate((f) => inYml(f, 'zhk-tz', /<param name="Адрес">[^<]*<\/param>/, '<param name="Адрес"></param>')).errors).toContain(
+      `[yml] ${Y('zhk-tz')}: param «Адрес» пустой`,
+    );
+    const t05 = '/zhk/tihiy-zaton/kvartiry/s-terrasoy/';
+    expect(gate((f) => inYml(f, grp.id, /<url>[^<]*<\/url>/, `<url>https://localhost${t05}</url>`)).errors).toContain(
+      `[yml] ${Y(grp.id)}: признаковая T05 в YML: s-terrasoy`,
+    );
+    expect(
+      gate((f) => inYml(f, plans[0]!.id, /<url>[^<]*<\/url>/, '<url>https://localhost/zhk/sosnovaya-gryada/planirovki/</url>')).errors,
+    ).toContain(`[yml] ${Y(plans[0]!.id)}: строка не T05 и не T07: /zhk/sosnovaya-gryada/planirovki/`);
+    expect(gate((f) => inYml(f, plans[0]!.id, /<url>[^<]*<\/url>/, `<url>https://localhost${plans[1]!.url}</url>`)).errors).toContain(
+      `[yml] ${Y(plans[0]!.id)}: url https://localhost${plans[1]!.url} ≠ https://localhost${plans[0]!.url}`,
+    );
+    expect(gate((f) => (f['feeds/yrl-direct.xml'] = '<realty-feed/>')).errors).toContain(
+      '[xml] /feeds/yrl-direct.xml: лишний файл фидов (MVP — 2, D92)',
+    );
+  });
+});

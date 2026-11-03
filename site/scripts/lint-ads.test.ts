@@ -972,6 +972,13 @@ describe('iptc-check', () => {
     ]);
     expect([ok.ai, ok.tagged]).toEqual([2, 1]);
     expect(ok.warnings).toEqual(['[iptc-manifest] /_astro/unknown.Zz_1.jpg: кадра нет в src/data/media-manifest.json']);
+    mkdirSync(join(siteDir, 'scripts/media'), { recursive: true });
+    writeFileSync(join(siteDir, 'scripts/media/iptc-dist.sh'), '#!/bin/sh');
+    expect(
+      runIptc({ dist, siteDir }).warnings.filter((w: string) => w.endsWith('(core ещё не подключила iptc-dist в postbuild)')),
+    ).toHaveLength(2);
+    writeFileSync(join(siteDir, 'package.json'), '{"scripts":{"postbuild":"bash scripts/media/iptc-dist.sh"}}');
+    expect(runIptc({ dist, siteDir }).errors).toHaveLength(2);
     const wait = runIptc({ dist, siteDir, delivered: false });
     expect(wait.errors).toEqual([]);
     expect(wait.warnings).toHaveLength(3);
