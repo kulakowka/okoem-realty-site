@@ -1,5 +1,6 @@
 // Модель страницы планировки T07 (20 §20.9, D86 п. 2, D90): сводка, свободные квартиры, корпуса со шахматкой,
 // расчёт, похожие — из проекций data (planView, lotView, zhkView). Сырые Lot и Project страница не читает.
+// Похожие — свои (plans.ts: добор до 4 ближайшими, таунхаусы с таунхаусами), не similarPlans() data: у него нет добора.
 import { lotView, lotsOf, planView, plansOf, zhkView } from '../../lib/catalog/indexes.ts';
 import { ifPublished } from '../../lib/published.ts';
 import { url } from '../../lib/routes.ts';
@@ -48,13 +49,11 @@ export function planPage(fpId: string): PlanPage {
   const free = lots.filter((v) => v.inSale);
   // presale — «цена со старта продаж»: свободные будущей продажи (как planView.priceFrom)
   const priced = plan.state === 'presale' ? all.filter((v) => v.status === 'free') : free;
-  const prices = priced.map((v) => v.price);
-  const floorsOf = all.flatMap((v) => [v.floor, v.floorTo ?? v.floor]);
   const shown = lots.slice(0, LOTS_MAX);
-  const korpusa = [...new Set(lots.map((v) => v.building.n))].sort((a, b) => a - b);
+  // путь дальше — шахматки корпусов со свободными (planView.buildings), только опубликованные (D44)
   const chess =
     lots.length > shown.length
-      ? korpusa.flatMap((n) => {
+      ? plan.buildings.flatMap(({ n }) => {
           const href = ifPublished(url.chess(zhk, n));
           return href ? [{ n, href }] : [];
         })
@@ -68,9 +67,10 @@ export function planPage(fpId: string): PlanPage {
     shown,
     chess,
     free: free.length,
-    price: prices.length ? { min: Math.min(...prices), max: Math.max(...prices) } : null,
-    floors: floorsOf.length ? { from: Math.min(...floorsOf), to: Math.max(...floorsOf) } : null,
-    queues: [...new Set(all.map((v) => v.queue.id))].sort(),
+    // «одна правда» (50 §50.8): цена, этажи и очереди — те же поля planView, что у меты и фидов
+    price: plan.priceFrom !== null && plan.priceTo !== null ? { min: plan.priceFrom, max: plan.priceTo } : null,
+    floors: plan.floors && { from: plan.floors[0], to: plan.floors[1] },
+    queues: plan.queues,
     raschet:
       plan.state !== 'soldout' && cheapest
         ? { price: cheapest.price, queue: cheapest.queue.id, built: cheapest.queue.saleState === 'built' }

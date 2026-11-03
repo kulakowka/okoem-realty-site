@@ -19,6 +19,8 @@ describe('planPage (T07, 20 §20.9)', () => {
     expect(free.map((v) => v.price)).toEqual([...free.map((v) => v.price)].sort((a, b) => a - b));
     expect(m.lots.slice(free.length).every((v) => v.status === 'reserved')).toBe(true);
     expect(m.price?.min).toBe(m.plan.priceFrom);
+    expect(m.price?.min).toBe(Math.min(...free.map((v) => v.price)));
+    expect(m.price?.max).toBe(Math.max(...free.map((v) => v.price)));
     expect(m.shown.length).toBe(Math.min(LOTS_MAX, m.lots.length));
     expect(m.raschet?.price).toBe(m.price?.min);
   });
