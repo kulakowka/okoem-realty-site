@@ -19,6 +19,7 @@
 | Сборка зоны | ✅ `zone.sh build media` (audit · open): 2 страницы, 22 кодирования из настоящих кадров (главная + `ZhkCard menu` в мега-меню) |
 | Глазами | ✅ главная 360 и 1440 (сборка зоны): `vl-EXT` мастером и `~4x5` с фокусом; витрина `/dev/media/` 360 и 1440: hero `~m115`/`~21x9`, `feature`, вид `~win-*`, отделка, стройка, лента; все 82 кадра — 94 `<img>`, битых 0 |
 | Lighthouse mobile `/` | ✅ 100 / 100 / 100 / 100, LCP 998 мс, TBT 0, CLS 0, критические 57,7 КБ (`[lcp-element]` — Dz: временная главная core без hero, T01 — pending у complex) |
+| `zone.sh accept media` | ◐ красный только `html-validate` без `--config` (дефект verify, qa п. 5); с конфигом — 0 ошибок; check, unit 583/583, zone-guard, contract, build — зелёные |
 | `vitest` · `astro check` | ✅ media — 63 теста (`lib.test.ts` 56, `manifest.test.ts` 7), весь проект 583 (один чужой `spike-lib` падает по таймауту 5 с при load ≈ 23 и проходит отдельно) · 0 / 0 / 0 |
 
 ## Как запускать
@@ -76,3 +77,5 @@ npx vitest run scripts/media
 ## Этап 2 (не сделано)
 
 OG × 10 (`make-og.mjs`, `~og` уже есть у 5 EXT), спрайт 95 иконок (`build-icons.mjs`), фавиконы и `site.webmanifest`, `iptc-dist.sh` в postbuild (core), `encode-video.mjs` и запись `V1` — после решения Антона, раздел «Медиа» в `docs/REPORT.md`.
+
+- accept 2026-11-03 19:05 · `92695aa` · verify --zone media: ❌ красный (dist-report/verify.md) — единственный красный гейт `html-validate`: verify зовёт его без `--config`, а сборка зоны в `.builds/media` вне `site/` (qa, `inbox/qa.md` п. 5); с `--config .htmlvalidate.json` — 0 ошибок. Зелёные: check 0/0/0, unit 583/583, zone-guard, contract, build, lint-styles; budget — предупреждение «снять pending T01» (T01 — complex)
