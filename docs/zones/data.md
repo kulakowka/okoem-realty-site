@@ -12,7 +12,8 @@
 | `astro check` · `tsc --noEmit` · `prettier` | ✅ 0 · 0 · чисто |
 | Сборка зоны (`slot.sh … zone.sh build data`) | ✅ 29 PDF в `.builds/data/files/dokumenty/**`; `h2.mjs`: `application/pdf`, `X-Robots-Tag: noindex`, `max-age=86400` (FILES `/files/**`) |
 | Глазами | все 98 страниц листами (pdftoppm), крупно — декларация, РНС, ДДУ, ДКП, отчёт, РВЭ, акты, бронь; витрина `/dev/data/` раздел «Документы» на 360 и 1440 — без горизонтального скролла |
-| Lighthouse | — эталонов LH у data нет (`zones.json` → `templates: []`); PDF — не страницы |
+| Lighthouse | эталонов LH у data нет (`zones.json` → `templates: []`), PDF — не страницы; в accept на собранных `/` (T01 pending) и `/404.html` — mobile 100/100/100/100, LCP 928 мс, TBT 0, CLS 0 |
+| `accept data` | ✅ `788017d`: 0 красных (check 0, unit 746/747, lint-styles, zone-guard, build, feeds-assert 0 ошибок, overflow-360, transfer, inp, LH); первый прогон `b84c124` красный — `lint-styles` падал на висячем симлинке `src/assets/media` до слияния правки qa из `main` |
 | `feeds-assert --zone data` (qa-gates) | ✅ YML: 88 ошибок значений `param` → 0; YRL — 0; предупреждения — только страницы несданных шаблонов |
 | `zone-guard data` | ✅ после коммита |
 
@@ -228,3 +229,5 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 - D3: минимумы ppm в данных (ОЯ 278,6, СЛ 634,1, ВЛ 447,8 тыс.) ≠ иллюстрации D3 — тексты «₽/м² от» — только из данных (D125).
 
 - accept 2026-11-03 19:22 · `b84c124` · verify --zone data: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-03 19:35 · `788017d` · verify --zone data: ✅ зелёный (dist-report/verify.md)
