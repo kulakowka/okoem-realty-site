@@ -40,11 +40,8 @@ export function loadAssets(site: string): Assets {
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** Домен ЕИСЖС типограф режет как сокращение («наш. дом.рф») — прячем словом-заглушкой на время tp() */
-const DOMAIN_RF = /наш\.дом\.рф/g;
-const HOLD = 'нашдомрфзаглушка';
-/** Типограф + экранирование: неразрывные пробелы, «ёлочки», U+2011 в «214-ФЗ» */
-const t = (s: string) => esc(tp(s.replace(DOMAIN_RF, HOLD)).replaceAll(HOLD, 'наш.дом.рф'));
+/** Типограф + экранирование: неразрывные пробелы, «ёлочки», U+2011 в «214-ФЗ»; домены («наш.дом.рф») tp() не рвёт */
+const t = (s: string) => esc(tp(s));
 
 function block(b: Block): string {
   switch (b.t) {

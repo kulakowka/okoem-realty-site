@@ -166,6 +166,8 @@ export const Declaration = z
     zos: z.object({ date: legendDate() }).strict(),
     land: z.object({ kind: z.enum(['own', 'lease']), date: legendDate() }).strict(),
     escrowBank: Bank.optional(), // нет → company.bank
+    /** Аккредитация домов банками-кредиторами (T18 «{bank} — дом аккредитован {date}», 20 §20.15, 70 §70.4.1) */
+    accreditation: z.array(z.object({ bankId: id(), date: legendDate() }).strict()).default([]),
   })
   .strict();
 
@@ -274,7 +276,15 @@ export const Project = z
       })
       .strict(),
     seo: z.object({ place: z.object({ prep: text(20), text: text(60) }).strict(), okrug: text() }).strict(),
-    feed: z.object({ yandexBuildingId: z.string() }).strict(), // демо '0'
+    // демо '0'; locality — населённый пункт YRL `locality-name`, если в `locality` его нет (СГ, СЛ, ТЗ: там только округ)
+    feed: z
+      .object({
+        yandexBuildingId: z.string(),
+        locality: text()
+          .refine((s) => !/г\. ?о\./.test(s))
+          .optional(),
+      })
+      .strict(),
     developerId: id(),
     salesOfficeId: id(),
     phases: z.array(Phase).min(1),
@@ -337,6 +347,8 @@ export const Layout = z
   })
   .strict();
 export type Outdoor = z.infer<typeof Outdoor>;
+/** Строка наружного в проекции: `part` — засчитанная площадь area·k до сотых (`outdoorPart()`, D90): Σ explication + Σ part = area */
+export type OutdoorRow = Outdoor & { part: number };
 export type Layout = z.infer<typeof Layout>;
 
 const ViewOverride = z.union([ViewId, z.tuple([ViewId, z.number().int(), ViewId])]); // [ниже, с этажа N, выше]
@@ -527,10 +539,13 @@ export const DocumentItem = z
 export const Documents = z.array(DocumentItem);
 export type DocumentItem = z.infer<typeof DocumentItem>;
 
-/** Манифест `scripts/docs/make-pdf.mjs` (prebuild) → `src/.generated/documents.json`: собранные PDF, их размер и страницы */
+/**
+ * Манифест `scripts/docs/make-pdf.mjs` (prebuild) → `src/.generated/documents.json`: собранные PDF, их размер и
+ * страницы; `epoch` и `html` (sha256 исходного HTML с версией рендера) сверяет `make-pdf.mjs --check`
+ */
 export const DocFiles = z
   .object({
-    version: z.literal(1),
+    version: z.literal(2),
     epoch: isoDate(),
     files: z.record(
       id(),
@@ -540,6 +555,7 @@ export const DocFiles = z
           bytes: z.number().int().positive(),
           pages: z.number().int().positive(),
           sha256: z.string().regex(/^[0-9a-f]{64}$/),
+          html: z.string().regex(/^[0-9a-f]{64}$/),
         })
         .strict(),
     ),
@@ -675,7 +691,18 @@ export const Company = z
     salesOffices: z
       .array(
         z
-          .object({ id: id(), name: text(), address: text(), projectIds: z.array(ProjectId).min(1), showroom: z.literal(true).optional() })
+          .object({
+            id: id(),
+            name: text(),
+            address: text(),
+            projectIds: z.array(ProjectId).min(1),
+            showroom: z.literal(true).optional(),
+            /** Координаты офиса — только prod (`RealEstateAgent#office` geo, 50 §50.6, §50.9 п. 4); в демо нет (D64) */
+            geo: z
+              .object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+              .strict()
+              .optional(),
+          })
           .strict(),
       )
       .min(1),
@@ -846,7 +873,8 @@ export interface LotView {
   url: string;
   zhk: ZhkRefView;
   queue: { id: string; n: number; saleState: SaleState };
-  building: { id: string; n: number; name: string; floors: number; kind: 'house' | 'townhouseBlock' };
+  /** `azimuthDeg` — азимут фасада T корпуса (Building ?? Project.views), для розы плана `roseAngle()` (10 §10.7) */
+  building: { id: string; n: number; name: string; floors: number; kind: 'house' | 'townhouseBlock'; azimuthDeg: number };
   section: number | null; // номер секции; у ТХ — null
   sectionId: string | null; // `tz-k4-s1`; у ТХ — null
   /** Стояк — колонка шахматки (20 §20.11); у ТХ — null */
@@ -881,7 +909,7 @@ export interface LotView {
   format: Format;
   kLayout: KLayout;
   features: Feature[];
-  outdoor: Outdoor[];
+  outdoor: OutdoorRow[];
   bathrooms: number;
   ceiling: number;
   finish: FinishId;
@@ -898,7 +926,7 @@ export interface LotView {
     svg: string;
     png: string;
   };
-  /** Экспликация лота: Σ комнат + Σ outdoor·k = area точно (D90 п. 2); без геометрии plans — null */
+  /** Экспликация лота: Σ комнат + Σ outdoor[].part = area точно (D90 п. 2); без геометрии plans — null */
   explication: { name: string; area: number }[] | null;
   views: ViewId[];
   orientation: Rumb[];
@@ -924,9 +952,12 @@ export interface ZhkView {
   address: string;
   highway: string;
   km: number;
-  minsToMkad: { am: number; pm: number };
+  /** `method` — источник «Времени в пути» (20 §20.3 B06): «Яндекс Карты, вт–чт, медиана 4 недель…» */
+  minsToMkad: { am: number; pm: number; method: string };
   usp: string[];
   finish: FinishId;
+  /** Отделка опцией (FAQ «Какая отделка», B04): id по порядку `Project.finish.upgrades` */
+  finishUpgrades: FinishId[];
   ceiling: [number, number];
   /** Очереди на сайте (без concept, D82) */
   queues: string[];
@@ -967,7 +998,7 @@ export interface PlanView {
   format: Format;
   kLayout: KLayout;
   features: Feature[];
-  outdoor: Outdoor[];
+  outdoor: OutdoorRow[];
   bathrooms: number;
   state: 'sale' | 'presale' | 'soldout';
   /** «от» — минимум свободных; presale — цена со старта продаж */
@@ -1102,6 +1133,8 @@ export interface QueueLegal {
   rve?: { number: string; date: string };
   contract: 'ddu' | 'dkp';
   escrowBank: { name: string; license: string } | null;
+  /** Аккредитация дома банком-кредитором (T18, 20 §20.15): имя — из `mortgage-programs.json`; у dkp — [] */
+  accreditation: { bankId: string; name: string; date: string }[];
 }
 
 /** «Факты о ЖК» (50 §50.13, D82): только очереди не concept */

@@ -16,7 +16,10 @@ export const DESCRIPTION_MAX = 1000;
 // ── YRL ──
 
 /** Дети <offer>: обязательность и проверка значения (null — только наличие). Порядок — как в образце 06 §6 */
-const YRL_OFFER: Record<string, { req: boolean | 'apartment' | 'townhouse' | 'unfinished'; ok?: (n: XNode) => boolean; many?: true }> = {
+export const YRL_OFFER: Record<
+  string,
+  { req: boolean | 'apartment' | 'townhouse' | 'unfinished'; ok?: (n: XNode) => boolean; many?: true }
+> = {
   type: { req: true, ok: (n) => text(n) === 'продажа' },
   'property-type': { req: true, ok: (n) => text(n) === 'жилая' },
   category: { req: true, ok: (n) => ['квартира', 'таунхаус'].includes(text(n) ?? '') },
@@ -55,8 +58,14 @@ const YRL_OFFER: Record<string, { req: boolean | 'apartment' | 'townhouse' | 'un
   'ready-quarter': { req: 'unfinished', ok: (n) => /^[1-4]$/.test(text(n) ?? '') },
 };
 
-/** Ошибки структуры YRL; `coords: false` — координат быть не должно (вне prod, 50 §50.6) */
-export function checkYrl(xml: string, o: { coords?: boolean } = {}): string[] {
+/** Кадры ЖК после плана: 2–4 JPEG 1440w (50 §50.10) */
+export const YRL_JPEG = { min: 2, max: 4 } as const;
+
+/**
+ * Ошибки структуры YRL. `coords: false` — координат быть не должно (вне prod, 50 §50.6); `prod: true` — ID Яндекса
+ * ненулевые (10 §10.25: демо `'0'`, в prod ненулевой `yandex-house-id` обязателен; так же `yandex-building-id`)
+ */
+export function checkYrl(xml: string, o: { coords?: boolean; prod?: boolean } = {}): string[] {
   const e: string[] = [];
   let root: XNode;
   try {
@@ -99,7 +108,15 @@ export function checkYrl(xml: string, o: { coords?: boolean } = {}): string[] {
     const images = kids(of, 'image');
     if (images[0]?.attrs.tag !== 'plan') e.push(`${at}: первым — <image tag="plan">`);
     if (images.filter((i) => i.attrs.tag === 'plan').length > 1) e.push(`${at}: план — один`);
-    if (images.length > 5) e.push(`${at}: картинок ${images.length} > 1 + 4`);
+    const jpegs = images.filter((i) => i.attrs.tag !== 'plan');
+    if (jpegs.length < YRL_JPEG.min || jpegs.length > YRL_JPEG.max)
+      e.push(`${at}: кадров ЖК после плана ${jpegs.length}, нужно ${YRL_JPEG.min}–${YRL_JPEG.max}`);
+    if (images[0]?.attrs.tag === 'plan' && !/\.png$/.test(text(images[0]) ?? '')) e.push(`${at}: план — не PNG`);
+    if (jpegs.some((i) => !/\.jpe?g$/i.test(text(i) ?? ''))) e.push(`${at}: кадр ЖК — не JPEG`);
+    if (o.prod)
+      for (const tag of ['yandex-building-id', 'yandex-house-id'])
+        if (!/^[1-9]\d*$/.test(text(child(of, tag)) ?? ''))
+          e.push(`${at}: <${tag}> = «${text(child(of, tag)) ?? ''}» — в prod нужен ID Яндекса`);
     const loc = child(of, 'location');
     if (!o.coords && loc && (child(loc, 'latitude') || child(loc, 'longitude'))) e.push(`${at}: координаты вне prod`);
   }

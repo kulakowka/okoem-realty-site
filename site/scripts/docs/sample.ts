@@ -2,21 +2,21 @@
 // по `type`, разделы на следующих страницах, колонтитул «Образец · демо…» на каждой. Чистая функция: документ и
 // каталог → страницы из блоков; вёрстку делает html.ts, PDF — make-pdf.mjs. Страниц ровно `doc.pages`.
 // Тексты проходят lint-ads и lint-content (70 §70.8–70.9): без чисел кредита, «!», латиницы, капса и слов запрет-листа.
-import { area as fmtArea, dateShort, dateText, formatNumber, NDASH, NBSP } from '../../src/lib/format.ts';
-import { expand } from '../../src/lib/legend.ts';
+import { area as fmtArea, dateShort, formatNumber, NDASH, NBSP } from '../../src/lib/format.ts';
 import { FORMS, plural } from '../../src/lib/plural.ts';
 import {
   andList,
+  dateLong,
   docCtx,
   docPage,
-  docRows,
+  docTitle,
   fillTokens,
   housesText,
   legalTokens,
   notLater,
   parking,
-  progressAt,
-  reportQuarter,
+  pdfRows,
+  reportProgress,
   storage,
   type DocCtx,
 } from '../../src/lib/catalog/indexes.ts';
@@ -100,20 +100,23 @@ interface Src extends DocCtx {
   expertise: DocumentItem | undefined;
 }
 
+/** Заголовок колонки по составу очередей: «Квартир и ТХ» — только если таунхаусы в них есть */
+const unitsHead = (s: Src) => (s.units.some((u) => u.kind === 'townhouse') ? 'Квартир и ТХ' : 'Квартир');
+
 /** Таблица корпусов: Корпус · Очередь · Этажей · Секций · Квартир · Ввод */
 function housesTable(s: Src, o: { built?: boolean } = {}): Block {
   const byQueue = new Map(s.queues.map((q) => [q.id, q]));
   const area = (b: BuildingView) => sum(s.units.filter((u) => u.buildingId === b.id).map((u) => u.area));
+  const units = unitsHead(s);
   if (o.built)
     return {
       t: 'table',
-      head: ['Дом', 'Этажей', 'Квартир и ТХ', 'Площадь квартир'],
+      head: ['Дом', 'Этажей', units, 'Площадь квартир'],
       rows: s.houses.map((b) => [b.name, n(b.floors), n(b.counts.total), fmtArea(Math.round(area(b)))]),
       foot: ['Итого', '', n(sum(s.houses.map((b) => b.counts.total))), fmtArea(Math.round(sum(s.houses.map(area))))],
       num: [1, 2, 3],
     };
   const kind = s.houses[0]?.name.split(' ')[0] ?? 'Корпус';
-  const units = s.houses.some((b) => b.kind === 'townhouseBlock') ? 'Квартир и ТХ' : 'Квартир';
   return {
     t: 'table',
     head: [kind, 'Очередь', 'Этажей', 'Секций', units, 'Ввод по декларации'],
@@ -493,21 +496,28 @@ function sections(s: Src): SamplePage[] {
         },
       ];
     case 'report': {
-      const quarter = reportQuarter(doc, s.cat);
-      const pr = p && quarter ? progressAt(p.id, quarterEndIso(quarter), s.cat) : null;
+      // одна проекция со сводкой T14 (docRows): квартал, его конец и ход стройки на конец квартала
+      const r = reportProgress(doc, s.cat);
+      if (!r) throw new Error(`[docs] ${doc.id}: отчёт без ЖК или квартала`);
+      const { end } = r;
+      // на конец отчётного квартала: договор — продан не позже `end`; свободно — не продан, не в брони и не снят
+      // с продажи к `end` (статус, поставленный после конца квартала, тогда ещё не действовал)
+      const by = (u: Src['units'][number], st: string) => u.status === st && u.statusDate <= end;
       const byQueue = qs.map((q) => {
         const us = s.units.filter((u) => u.phaseId === q.id);
-        return [`${q.n}-я`, n(us.length), n(us.filter((u) => u.status === 'sold').length), n(us.filter((u) => u.status === 'free').length)];
+        const sold = us.filter((u) => by(u, 'sold')).length;
+        const held = us.filter((u) => by(u, 'reserved') || by(u, 'closed')).length;
+        return [`${q.n}-я`, n(us.length), n(sold), n(us.length - sold - held)];
       });
       return [
         {
           h: 'Ход строительства',
-          blocks: pr
+          blocks: r.date
             ? [
                 {
                   t: 'table',
                   head: ['Корпус', 'Этап', 'Готовность', 'Этажей возведено'],
-                  rows: pr.progress.map((x) => [
+                  rows: r.rows.map((x) => [
                     x.building.name,
                     q1(STAGE_TEXT[x.stage]),
                     `${n(x.pct)}${NBSP}%`,
@@ -515,14 +525,15 @@ function sections(s: Src): SamplePage[] {
                   ]),
                   num: [2, 3],
                 },
-                note(`По данным застройщика на ${dateText(pr.date)} года.`),
+                note(`По данным застройщика на ${dateLong(r.date)}.`),
               ]
-            : [P('Сведений о ходе строительства нет.')],
+            : [P('Сведений о ходе строительства на конец отчётного квартала нет.')],
         },
         {
           h: 'Договоры и квартиры',
           blocks: [
-            { t: 'table', head: ['Очередь', 'Квартир и ТХ', 'Заключено договоров', 'Свободно'], rows: byQueue, num: [1, 2, 3] },
+            { t: 'table', head: ['Очередь', unitsHead(s), 'Заключено договоров', 'Свободно'], rows: byQueue, num: [1, 2, 3] },
+            note(`Договоры и свободные квартиры — на ${dateLong(end)}.`),
             P(
               `Средства участников размещены на счетах эскроу в уполномоченном банке — ${s.bank} — и до ввода дома застройщику не перечисляются.`,
             ),
@@ -673,10 +684,6 @@ function sections(s: Src): SamplePage[] {
       ];
   }
 }
-const quarterEndIso = (q: string) => {
-  const [y, k] = q.split('-Q').map(Number) as [number, number];
-  return `${y}-${String(k * 3).padStart(2, '0')}-${k === 1 || k === 4 ? 31 : 30}`;
-};
 
 /** Вводный абзац первой страницы: основание документа */
 const LEAD: Readonly<Record<DocumentItem['type'], string>> = {
@@ -690,7 +697,7 @@ const LEAD: Readonly<Record<DocumentItem['type'], string>> = {
     'Договор заключается по Федеральному закону № 214-ФЗ. Условия конкретного договора — в документах, которые выдаёт менеджер.',
   'dkp-sample':
     'Договор заключается по Гражданскому кодексу Российской Федерации. Дом введён в эксплуатацию, квартира передаётся после оплаты.',
-  report: 'Отчёт составлен по статье 19 Федерального закона № 214-ФЗ и публикуется в ЕИСЖС на наш.дом.рф.',
+  report: 'Отчёт составлен по статье 23 Федерального закона № 214-ФЗ и публикуется в ЕИСЖС на наш.дом.рф.',
   rve: 'Разрешение выдано по статье 55 Градостроительного кодекса Российской Федерации.',
   'uk-contract': 'Договор заключается по статье 162 Жилищного кодекса Российской Федерации.',
   acceptance: 'Акт составляют при осмотре квартиры до подписания передаточного акта.',
@@ -701,8 +708,8 @@ const LEAD: Readonly<Record<DocumentItem['type'], string>> = {
 /** Образец документа: страницы = doc.pages, иначе ошибка (тест и make-pdf сверяют с PDF) */
 export function sampleOf(doc: DocumentItem, cat: Catalog, o: { site: string }): Sample {
   const s = src(doc, cat);
-  const title = expand(doc.title, cat.legend);
-  const pages: SamplePage[] = [{ blocks: [rows(docRows(doc, cat)), P(LEAD[doc.type])] }, ...sections(s)];
+  const title = docTitle(doc, cat);
+  const pages: SamplePage[] = [{ blocks: [rows(pdfRows(doc, cat)), P(LEAD[doc.type])] }, ...sections(s)];
   if (pages.length !== doc.pages) throw new Error(`[docs] ${doc.id}: страниц ${pages.length}, в documents.json — ${doc.pages}`);
   const date = dateShort(doc.date);
   return {
