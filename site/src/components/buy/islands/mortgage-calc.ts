@@ -3,14 +3,14 @@
 // с hash: поля, которые тронули до загрузки острова, не трогаем; если пользователь не в калькуляторе, а секция на
 // экране, — применяем на первом касании (смена программы меняет высоту раскрытия: сдвиг — в окне ввода, CLS 0).
 // FamilyCheck ставит поля сам и шлёт input. head и body раскрытия меняются только сменой программы — из <template>.
-import { calcMortgage, type Prog } from '~/lib/mortgage';
-import { calcView, type CalcConfig } from '../calc-view';
+import type { Prog } from '~/lib/mortgage';
+import { calcView, type CalcIsland } from '../calc-view';
 import { readHash, writeHash, type CalcHash } from '../hash';
 import { num } from '../fmt';
 
 class MortgageCalc extends HTMLElement {
   #ac?: AbortController;
-  #cfg!: CalcConfig;
+  #cfg!: CalcIsland;
   #price = 0;
   #prog = '';
   #timer = 0;
@@ -24,14 +24,14 @@ class MortgageCalc extends HTMLElement {
   connectedCallback() {
     this.#ac = new AbortController();
     const o = { signal: this.#ac.signal };
-    this.#cfg = JSON.parse(this.dataset.json!) as CalcConfig;
+    this.#cfg = JSON.parse(this.dataset.json!) as CalcIsland;
     for (const el of this.querySelectorAll<HTMLElement>('[data-slot]')) this.#s.set(el.dataset.slot!, el);
-    // раскрытие в DOM — от программы SSR (defaultChecked), даже если радио переключили до загрузки
+    // раскрытие в DOM — от программы SSR (cfg.prog), даже если радио переключили до загрузки
     const sec = this.closest('[data-ad]')!;
-    this.#prog = [...this.#all('[name$="prog"]')].find((el) => el.defaultChecked)?.value ?? this.#el('prog')!.value;
+    this.#prog = this.#cfg.prog;
     this.#ad.set(this.#prog, [...sec.querySelectorAll(':scope > .ad-head, :scope > .ad-body')]);
     for (const t of sec.querySelectorAll<HTMLTemplateElement>(':scope > template')) this.#ad.set(t.dataset.slot!, [...t.content.children]);
-    this.#price = this.#num(this.#el('price')?.value) || this.#num(this.querySelector('.calc__fix .num')?.textContent);
+    this.#price = this.#cfg.price;
     this.addEventListener('input', () => this.#update(), o);
     this.addEventListener(
       'change',
@@ -43,14 +43,11 @@ class MortgageCalc extends HTMLElement {
       o,
     );
     const h = readHash(location.hash);
+    if (Object.keys(h).length) this.#h = h;
+    for (const ev of ['pointerdown', 'keydown']) this.addEventListener(ev, () => this.#hash(), { ...o, capture: true });
     const r = sec.getBoundingClientRect();
-    if (!Object.keys(h).length) this.#update(false);
-    else if (this.contains(document.activeElement) || r.bottom < 0 || r.top > innerHeight) this.#hash(h);
-    else {
-      this.#h = h;
-      this.#update(false);
-      for (const ev of ['pointerdown', 'keydown']) this.addEventListener(ev, () => this.#h && this.#hash(this.#h), { ...o, capture: true });
-    }
+    if (this.#h && (this.contains(document.activeElement) || r.bottom < 0 || r.top > innerHeight)) this.#hash();
+    else this.#update(false);
   }
 
   disconnectedCallback() {
@@ -71,15 +68,18 @@ class MortgageCalc extends HTMLElement {
     return Number(s?.replace(/\D/g, '')) || 0;
   }
 
-  /** hash → поля: тронутое пользователем (не по умолчанию SSR) — мимо, неверное — мимо */
-  #hash(h: CalcHash) {
+  /** отложенный hash → поля (значения проверил readHash): тронутое пользователем (не по умолчанию SSR) — мимо */
+  #hash() {
+    const h = this.#h;
+    if (!h) return;
     this.#h = undefined;
     for (const [k, v] of Object.entries(h)) {
       const g = [...this.#all(`[name$="${k}"]`)];
       if (g.some((el) => el.checked !== el.defaultChecked || el.value !== el.defaultValue)) continue;
-      const radio = g.find((el) => el.type === 'radio' && el.value === String(v));
-      if (radio) radio.checked = true;
-      else if (g[0]?.type === 'range') g[0].value = String(v); // браузер сам приводит к [min; max]
+      for (const el of g)
+        if (el.type === 'range')
+          el.value = `${v}`; // браузер сам приводит к [min; max]
+        else el.checked = el.value === `${v}`;
     }
     this.#update(false);
   }
@@ -96,7 +96,7 @@ class MortgageCalc extends HTMLElement {
       children: +(this.#val('children') ?? 1),
       insurance: this.#el('ins')!.checked,
     };
-    const v = calcView(this.#cfg, x, calcMortgage(this.#cfg.t, x));
+    const v = calcView(this.#cfg, x);
     const slot = (k: string) => this.#s.get(k);
 
     // программа: дети и раскрытие (head, body) — только при смене

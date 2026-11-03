@@ -1,6 +1,6 @@
 // Тексты результата <mortgage-calc> (70 §70.4.5) — один модуль для SSR и острова: значения по умолчанию в HTML
 // совпадают с первым расчётом JS (CLS 0). Плоская карта data-slot → текст; без typograf (`[client-deps]`).
-import { budgetMln, calcMortgage, type MortgageInput, type MortgageResult, type MortgageTerms } from '~/lib/mortgage';
+import { budgetMln, calcMortgage, type MortgageInput, type MortgageResult, type MortgageTerms, type Prog } from '~/lib/mortgage';
 import { pskOfPart } from '~/lib/psk';
 import { NB, num, pctS, plural, rubS, yearsS } from './fmt';
 
@@ -11,6 +11,12 @@ export interface CalcConfig {
   creditor: string;
   /** «кв. 118, корп. 4» или «квартира» */
   label: string;
+}
+
+/** data-json острова: условия + цена и программа SSR (раскрытие в DOM — этой программы) */
+export interface CalcIsland extends CalcConfig {
+  price: number;
+  prog: Prog;
 }
 
 /** Слоты договора i: h{i} подпись ПСК, psk{i}, pre{i} сумма договора, pay{i} платёж, then{i} «затем …», cr{i} кредитор */

@@ -21,11 +21,13 @@ const { crumbs, h1, lede, cta } = Astro.props;
 const text = h1Text(h1);
 /** короткий H1 (≤ 28 знаков: T17, T19, рассрочка, обмен, бронь) — кеглем крупнее: площадь H1 > лида и абзацев 1Э */
 const short = text.length <= 28;
+/** короткий со словом ≥ 11 знаков — < 390 шагом ниже (на 320 слово шире колонки) */
+const wide = short && Math.max(...text.split(/\s+/).map((w) => w.length)) >= 11;
 const foot = Astro.slots.has('default') || !!cta;
 ---
 
 <Breadcrumbs items={crumbs} />
-<section class:list={['way-hero', 'container', short && 'way-hero--short']} aria-labelledby="way-h1">
+<section class:list={['way-hero', 'container', short && 'way-hero--short', wide && 'way-hero--wide']} aria-labelledby="way-h1">
   <h1 id="way-h1">{tp(text)}</h1>
   {lede ? <p class="way-hero__lede">{tp(lede)}</p> : <slot name="lede" />}
   {foot && (

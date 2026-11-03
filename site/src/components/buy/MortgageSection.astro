@@ -8,7 +8,7 @@ import Disclaimer from '../ui/Disclaimer.astro';
 import { calcMortgage, type MortgageInput, type Prog } from '~/lib/mortgage';
 import { mortgageDisclosure } from './disclosure';
 import { creditorOf, mortgageTerms } from './programs';
-import { calcView, type CalcConfig } from './calc-view';
+import { calcView, type CalcConfig, type CalcIsland } from './calc-view';
 import { rubS } from './fmt';
 import { url } from '~/lib/routes';
 
@@ -82,7 +82,7 @@ const ranges = [
   </H>
   <Disclaimer kind="mortgage" part="head" disclosure={d} />
   <p class="calc__nojs">Расчёт работает с JavaScript — ниже пример для значений по умолчанию.</p>
-  <mortgage-calc class="calc__grid" data-load="intent" data-json={JSON.stringify(cfg)}>
+  <mortgage-calc class="calc__grid" data-load="intent" data-json={JSON.stringify({ ...cfg, price, prog } satisfies CalcIsland)}>
     <div class="calc__in">
       {progs.length === 1 && <input type="hidden" name={`${uid}prog`} value={prog} />}
       {progs.length > 1 && (

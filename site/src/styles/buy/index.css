@@ -271,8 +271,12 @@
     flex-wrap: wrap;
     gap: var(--space-3);
   }
+  /* кнопки — во всю ширину; длинная подпись («Покажу квартиры до 11,7 млн ₽») переносится, а не распирает колонку (320) */
   .calc__act > * {
     flex: 1 1 100%;
+    min-inline-size: 0;
+    white-space: normal;
+    text-align: center;
   }
   /* без JS поля не считают: пометка над полями, пример — значения SSR */
   .calc__nojs {
@@ -904,11 +908,11 @@
     margin: 0;
   }
 
-  /* Статья эскроу (D67): разделы H3, абзацы ≤ 38em, источники 14/20 */
+  /* Статья эскроу (D67): разделы H3, абзацы ≤ 34em (≈ 62 знака), источники 14/20 */
   .way-article {
     display: grid;
     gap: var(--space-7);
-    max-inline-size: 38em;
+    max-inline-size: 34em;
   }
   .way-article__sec,
   .way-article__src {
