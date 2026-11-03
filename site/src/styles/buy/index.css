@@ -277,6 +277,7 @@
     min-inline-size: 0;
     white-space: normal;
     text-align: center;
+    font-weight: 400; /* D85 п. 1: «до 11,7 млн ₽» в части результата — не жирнее .ad-psk-calc (400) */
   }
   /* без JS поля не считают: пометка над полями, пример — значения SSR */
   .calc__nojs {
@@ -756,7 +757,7 @@
     border-block-start: 2px solid var(--pine-700);
   }
 
-  /* Карточки способов оплаты: без чисел; карточка — ссылка (растяжка); ≥ 37.5em — 2 колонки, ≥ 64em — 3 или 4 */
+  /* Карточки способов оплаты: без чисел; карточка — ссылка целиком; ≥ 37.5em — 2 колонки, ≥ 64em — 3 или 4 */
   .way-cards {
     display: grid;
     gap: var(--gutter);
@@ -768,6 +769,9 @@
   .way-card {
     position: relative;
     display: grid;
+    block-size: 100%;
+    color: var(--color-text);
+    text-decoration: none;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-2) var(--space-3);
     padding: var(--space-4) var(--space-4) var(--space-5);
@@ -781,25 +785,6 @@
   .way-card__t {
     margin: 0;
     font: 500 1.25rem/1.625rem var(--font-sans);
-  }
-  .way-card__t a {
-    color: inherit;
-    text-decoration: none;
-  }
-  .way-card__t a::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-  }
-  /* фокус — кольцом всей карточки, как на сайте (белое 2 + ink 3, 30 §30.6): у ссылки-растяжки своего нет */
-  .way-card__t a:focus-visible {
-    outline: none;
-    box-shadow: none;
-  }
-  .way-card:has(a:focus-visible) {
-    outline: 2px solid var(--chalk-0);
-    box-shadow: 0 0 0 5px var(--ink-900);
   }
   .way-card__p {
     grid-column: 1 / -1;
@@ -1015,9 +1000,16 @@
     }
   }
 
+  /* печать (70 §70.15.5): [data-ad] скрыт, вместо него — строка с адресом расчёта */
+  .way-print {
+    display: none;
+  }
   @media print {
     [data-ad] {
       display: none !important;
+    }
+    .way-print {
+      display: block;
     }
   }
 }

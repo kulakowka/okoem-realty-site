@@ -86,8 +86,9 @@ const ended = `Акция завершена ${dateLong(o.end)}.`;
             {state === 'soon' && (
               <span data-before={o.start}>{tp(`Акция начнётся ${dateLong(o.start)} и продлится до ${dateLong(o.end)}`)}</span>
             )}
-            <span data-after={state === 'soon' ? o.start : undefined} data-before={o.end}>
-              {tp(`Действует до ${dateLong(o.end)}`)}
+            {/* вложенно, не двумя атрибутами на одном узле: предохранитель (e2e [fuse]) проверяет каждый data-* узла */}
+            <span data-after={state === 'soon' ? o.start : undefined}>
+              <span data-before={o.end}>{tp(`Действует до ${dateLong(o.end)}`)}</span>
             </span>
             <span data-after={o.end}>{tp(ended)}</span>
           </>

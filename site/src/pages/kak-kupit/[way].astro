@@ -28,6 +28,7 @@ import { isPublished } from '~/lib/published';
 import { url, WAYS, type Way } from '~/lib/routes';
 import { crumbs, meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
+import { PUBLIC_SITE_URL } from 'astro:env/client';
 import buyCss from '~/styles/buy/buy.css?url';
 import '~/styles/buy/critical/hero.css';
 
@@ -42,6 +43,8 @@ const m = meta('T18', { path });
 const cat = getCatalog();
 // цена примера: ипотека — «от» ЖК «Тихий затон», рассрочка — «от» очереди по умолчанию (её же срок и застройщик в head)
 const credit = way === 'ipoteka' || way === 'semeynaya-ipoteka';
+/** адрес для печатной строки вместо [data-ad] (70 §70.15.5) — как canonical у Head */
+const site = (PUBLIC_SITE_URL ?? Astro.site?.href ?? '').replace(/\/$/, '');
 const price = credit
   ? zhkView('tz').priceFrom
   : way === 'rassrochka'
@@ -94,6 +97,7 @@ const first = (i: number) => i === 0 && 'way-first';
           ) : (
             <InstallmentSection id="raschet" price={price} level={2} heading="Расчёт рассрочки" />
           )}
+          <p class="way-print">{`${credit ? 'Расчёт ипотеки' : 'Расчёт рассрочки'} — на странице ${site}${path}#raschet`}</p>
         </div>
       </div>
     ) : b.kind === 'escrow' ? (
