@@ -239,6 +239,7 @@ npx vitest run src/lib/plan                         # 714 тестов зоны
 | `vitest run` | ✅ зоны 714/714 (`src/lib/plan`; +51: состав 43 без черновиков, `plan--draft` по уровням и зеркалам, лестницы многоуровневых, натуральный размер миниатюр); весь проект 1252/1255 (1 skip): красные не по зоне — `scripts/qa/spike-lib.test.ts` (qa, таймаут под нагрузкой, известно) и `feeds.test.ts` › снапшот YRL `tz-k4-118` (data: жилая/кухня L13 из геометрии этапа 1 — просьба в `.builds/inbox/data.md`) |
 | `zone-guard plans` | ✅ чисто |
 | сборка зоны (`slot.sh … zone.sh build plans`) | ✅ prebuild (derive/scaffold/catalog/landings `--check`) + 132 файла `/plans/*`; `plan--draft` в `.builds/plans` — 0 |
+| `accept` | ❌ красный не по зоне: единственный красный гейт — unit › `feeds.test.ts` снапшот YRL `tz-k4-118` (data, площади L13 из геометрии; просьба в `.builds/inbox/data.md`); check, lint-styles, contrast, zone-guard, contract — зелёные; `spike-lib` (qa) после слияния main — зелёный. Шаги сборки verify после красного static не идут — сборку и LH проверил отдельно (выше) |
 | Lighthouse mobile | ✅ 100 / 100 / 100 / 100 ×3 (медиана): `/_spike/t08/` (L03) — LCP 930 мс · TBT 0 · CLS 0 · крит. 58,9 КБ; вариант того же HTML с самым тяжёлым инлайн-планом этапа L29/1 (подменён только `svg.plan` в выходном каталоге зоны, исходники не трогал) — LCP 958 мс · TBT 0 · CLS 0 · крит. 59,9 КБ. Своих эталонов у plans нет (`templates: []`) |
 
 ### Входящие
@@ -255,3 +256,5 @@ npx vitest run src/lib/plan                         # 714 тестов зоны
 | lot, catalog | Все 43 планировки точные: `isDraft()` — `false`, `svg.plan--draft` больше не встречается; файлы `/plans/*.svg` — натуральный размер ½ бокса, `<img width height>` — по-прежнему `planThumbSize()` |
 | data | `TODO(plans)` об экспликации в `types/catalog.ts` и `lib/catalog/load.ts` можно снять: `derived.json` есть у всех 43 |
 | data | Снапшот `feeds.test.ts` › YRL `tz-k4-118`: `living-space`/`kitchen-space` теперь из геометрии (27.64 / 21.84) — обновить при интеграции или проверять равенством `lot.areaLiving`/`areaKitchen` (`.builds/inbox/data.md`) |
+
+- accept 2026-11-03 19:55 · `bdd0f35` · verify --zone plans: ❌ красный (dist-report/verify.md)
