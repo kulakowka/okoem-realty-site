@@ -2,7 +2,8 @@
 //   < 64em без подменю: вниз > 4 px при y ≥ 200 → .is-hidden; вверх, y < 200, фокус в шапке, диалог, поповер — снять.
 //   /zhk/** < 64em: y > --header-h → шапка .is-hidden и .subnav.is-on; обратно — y ≤ --header-h. ≥ 64em шапка не прячется.
 //   IO на [data-hero-cta]: доля ≥ 0,99 → html.cta-in-view (бар спрятан); ушёл вверх → html.hero-passed (CTA шапки — Primary).
-//   Мега-меню: disclosure aria-expanded, hover-intent 150/300 мс при (hover: hover), Esc и уход фокуса закрывают.
+//   Мега-меню: disclosure aria-expanded, панель — в <li> за кнопкой; hover-intent 150/300 мс при (hover: hover);
+//   Esc, уход фокуса из шапки и фокус на другом пункте закрывают.
 import { syncDock } from './mobilebar';
 
 const root = document.documentElement;
@@ -107,6 +108,10 @@ function initMega(header: HTMLElement) {
       set(open, false);
       open.focus();
     }
+  });
+  // панель — в <li> за своей кнопкой: Tab с раскрытой кнопки идёт в панель; фокус на другом пункте шапки её закрывает
+  header.addEventListener('focusin', (e) => {
+    for (const b of triggers) if (b.ariaExpanded === 'true' && !b.parentElement?.contains(e.target as Node)) set(b, false);
   });
   header.addEventListener('focusout', (e) => {
     if (!header.contains(e.relatedTarget as Node | null)) closeAll();

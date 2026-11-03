@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BAR_PROFILES } from '~/types/contracts';
-import { SMALL_REMAINDER, barModel, barTargets } from './bar';
+import { SMALL_REMAINDER, barForms, barModel, barTargets, hasInlineForm, pageLeadForms } from './bar';
 
 const phone = '+7 (495) 000-00-00';
 const zhk = (free: number, saleState: 'sale' | 'built' | 'presale' = 'sale') => ({
@@ -65,5 +65,25 @@ describe('barModel (20 §20.2.7, §1.2 А)', () => {
     const m = barModel({ profile: 'presale', phone, zhk: { ...zhk(0, 'presale'), slug: 'vysokiy-lug' } });
     expect(m.slots[0]).toMatchObject({ label: 'Планы', href: '/zhk/vysokiy-lug/planirovki/' });
     expect(m.after?.form).toBe('callback');
+  });
+});
+
+describe('pageLeadForms (80 §80.1, ревью r2): форма Primary бара есть на странице', () => {
+  it('бар mortgage, tradein, remote, waitlist, lot — шаблон добавляется, если нет inline-формы того же типа', () => {
+    const buy = barModel({ profile: 'buy', phone, way: 'ipoteka' });
+    expect(barForms(buy)).toEqual(['mortgage']);
+    expect(pageLeadForms([], buy, '<p>…</p>')).toEqual(['mortgage']);
+    expect(pageLeadForms(['viewing'], buy, '<lead-form id="zayavka" class="lead lead--mortgage">')).toEqual(['viewing']);
+    const trade = barModel({ profile: 'zhk', phone, t: 'T18', way: 'trade-in' });
+    expect(pageLeadForms([], trade, '')).toEqual(['tradein']);
+    const presale = barModel({ profile: 'presale', phone, zhk: zhk(0, 'presale') });
+    expect(pageLeadForms([], presale, '')).toEqual(['waitlist']); // callback — в DOM всегда
+    const reserved = barModel({ profile: 'lot', phone, lotStatus: 'reserved' });
+    expect(pageLeadForms(['viewing', 'lot'], reserved, '')).toEqual(['viewing', 'lot']);
+  });
+  it('inline-форма — по классу lead--{form}, не по подстроке', () => {
+    expect(hasInlineForm('<lead-form class="lead lead--viewing">', 'viewing')).toBe(true);
+    expect(hasInlineForm('<lead-form class="lead lead--viewing-x">', 'viewing')).toBe(false);
+    expect(hasInlineForm('<div class="lead--viewing">', 'viewing')).toBe(false);
   });
 });

@@ -591,7 +591,9 @@ const t14: Builder = (c) => {
     return page(
       [`Документы ${Z(z)}: разрешение на ввод и договор`, `Документы ${Z(z)}: разрешение на ввод`],
       { main: `Документы ${Z(z)}` },
-      req(`Документы ${Z(z)}: разрешение на ввод в эксплуатацию, образец договора купли-продажи и акт приёма-передачи квартиры.`),
+      req(
+        `Документы ${Z(z)}: разрешения на ввод в эксплуатацию и образец договора купли-продажи по каждой очереди, первоисточник — наш.дом.рф.`,
+      ),
       ['Образцы документов — демо.'],
     );
   return page(
@@ -1152,6 +1154,10 @@ export function llmsTxt(site: string, mode: IndexingMode, o: { feedDescription: 
   const fits = (m: Map<string, string>) => Buffer.byteLength(render(m), 'utf8') <= LLMS_MAX;
   const on = new Map<string, string>();
   if (!fits(on)) throw new Error(`[llms] обязательная часть llms.txt > ${LLMS_MAX} байт`);
-  for (const [k, note] of optional) if (fits(new Map([...on, [k, note]]))) on.set(k, note);
+  // по порядку важности без перескока (ревью r2): не влезло — дальше не добираем, иначе короткая строка вытесняет важную
+  for (const [k, note] of optional) {
+    if (!fits(new Map([...on, [k, note]]))) break;
+    on.set(k, note);
+  }
   return render(on);
 }

@@ -20,7 +20,7 @@ import {
   titleBudget,
 } from './seo.ts';
 import { published, type Pub } from './published.ts';
-import { ROUTES } from './routes.ts';
+import { ROUTES, WAYS, url } from './routes.ts';
 import { cleanParam } from './query.ts';
 import { feedDescription } from './catalog/indexes.ts';
 import { zhkBySlug } from '../components/layout/chrome-data.ts';
@@ -341,6 +341,9 @@ describe('файлы индексации (50 §50.11)', () => {
     for (const s of [txt, local]) {
       const ways = subs(s, /\]\([^)]+(\/kak-kupit\/[a-z-]+\/)\)$/gm);
       expect(ways).toEqual(pages.filter((p) => p.t === 'T18' && ways.includes(p.path)).map((p) => p.path));
+      // без перескока (ревью r2): строки T18 — префикс порядка WAYS, короткая «Рассрочка» не вытесняет «Семейную»
+      const all = WAYS.map((w) => url.way(w)).filter((p) => pages.some((x) => x.path === p));
+      expect(ways).toEqual(all.slice(0, ways.length));
       for (const f of subs(s, /\]\([^)]+(\/kvartiry\/[a-z0-9-]+\/)\)$/gm)) expect(pages.find((p) => p.path === f)?.t).toBe('T16');
     }
     expect(txt).not.toMatch(/%|\/мес|ставк|взнос|[  ‑]/);

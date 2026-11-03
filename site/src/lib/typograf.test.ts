@@ -223,3 +223,29 @@ describe('typograf: недвижимость (30 §30.4.3)', () => {
     expect(tp('Москва, Ольшаный бульвар, 1234')).not.toContain(`,${NB}1234`);
   });
 });
+
+describe('typograf: ревью r2 — метки движка и кавычки в HTML', () => {
+  it('20 000 тегов: метки safeTags не уходят в текст («tf10 000»)', () => {
+    const p = '<p>На 3 этаже <b>№ 12</b> и <a href="/x/">ссылка</a> 3</p>';
+    const once = tpHtml(p);
+    for (let i = 0; i < 6_000; i++) expect(tpHtml(p)).toBe(once); // 18 000 меток в одном процессе
+    expect(once).not.toMatch(/tf\d/);
+    // один вызов: 5 000 блоков (20 000 тегов) и 12 000 инлайн-тегов в одном блоке
+    const blocks = tpHtml(Array.from({ length: 5_000 }, (_, i) => `<p>${i} <b>x</b></p>`).join(''));
+    const inline = tpHtml(`<p>${Array.from({ length: 6_000 }, (_, i) => `<i>${i}</i>`).join(' и ')}</p>`);
+    for (const out of [blocks, inline]) expect(out).not.toMatch(/tf\d|/);
+    expect(blocks.match(/<b>x<\/b>/g)).toHaveLength(5_000);
+    expect(inline.match(/<i>\d+<\/i>/g)).toHaveLength(6_000);
+  });
+  it('вложенные кавычки у конца элемента верны, состояние не течёт в соседний узел', () => {
+    const [a, b, c] = ['ООО «ГК „Окоём“»', 'ООО «СЗ „Окоём Затон“»', 'тема «Персональные данные»'];
+    expect(tp(a)).toMatch(/„Окоём“»$/);
+    expect(tpHtml(`<td>${a}</td><td>${b}</td><p>${c}</p>`)).toBe(`<td>${tp(a)}</td><td>${tp(b)}</td><p>${tp(c)}</p>`);
+  });
+  it('пробелы у блочных тегов и инлайн-разметка внутри блока сохраняются', () => {
+    expect(tpHtml('<ul>\n  <li>Цена от 70000 ₽ <b>в «Окоём»</b></li>\n</ul>')).toBe(
+      `<ul>\n  <li>Цена от${NB}70${NN}000${NB}₽ <b>в${NB}«Окоём»</b></li>\n</ul>`,
+    );
+    expect(tpHtml('<pre>"a" - b</pre><p>"a" - b</p>')).toBe(`<pre>"a" - b</pre><p>«a»${NB}— b</p>`);
+  });
+});

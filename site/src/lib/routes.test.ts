@@ -141,10 +141,51 @@ describe('routes: url.*', () => {
     expect(url.legalDoc('cookies')).toBe('/pravovaya-informaciya/cookies/');
     expect(url.service('izbrannoe')).toBe('/izbrannoe/');
   });
-  it('неверные параметры — ошибка, а не битая ссылка', () => {
-    expect(() => url.zhk({ slug: 'Тихий' })).toThrow();
-    expect(() => url.facet('sdacha-1999')).toThrow();
-    expect(() => url.plan({ zhk: 'tihiy-zaton', slug: '44m' })).toThrow();
+  it('шаблонные строки = build(route(T).p) по всем словарям (без ROUTES в клиенте, ревью r2 perf п. 4)', () => {
+    const zs = ['tihiy-zaton', 'olhovyy-yar', 'vysokiy-lug', 'starye-lipy', 'sosnovaya-gryada'];
+    const eq = (got: string, t: string, params: Record<string, string | number> = {}) =>
+      expect(got, `${t} ${JSON.stringify(params)}`).toBe(build(route(t).p, params));
+    for (const zhk of zs) {
+      const r = { slug: zhk };
+      for (const [f, t] of [
+        [url.zhk, 'T03'],
+        [url.catalog, 'T04'],
+        [url.townhouses, 'T05t'],
+        [url.plans, 'T06'],
+        [url.chess, 'T09'],
+        [url.genplan, 'T10'],
+        [url.hod, 'T11'],
+        [url.location, 'T12'],
+        [url.gallery, 'T13'],
+        [url.docs, 'T14'],
+      ] as const)
+        eq(f(r), t, { zhk });
+      for (const tip of TIP) eq(url.tip(r, tip), 'T05', { zhk, tip });
+      for (const k2 of [2, 4, 12]) eq(url.chess(r, k2), 'T09k', { zhk, k2 });
+      for (const plan of ['studiya-24m', '2e-44m', 'taunhaus-284m-2']) eq(url.plan({ zhk, slug: plan }), 'T07', { zhk, plan });
+    }
+    for (const facet of [...KV_FACET.filter((f) => !f.includes('{')), 'sdacha-2027']) eq(url.facet(facet), 'T16', { facet });
+    for (const way of WAYS) eq(url.way(way), 'T18', { way });
+    for (const s of COMPANY) eq(url.company(s), 'T27', { s });
+    for (const doc of LEGAL) eq(url.legalDoc(doc), 'T28d', { doc });
+    for (const s of SERVICE) eq(url.service(s), 'T29', { s });
+    for (const n of [2, 10]) eq(url.news(n), 'T21p', { n });
+    for (const [got, t] of [
+      [url.zhkList(), 'T02'],
+      [url.kvartiry(), 'T15'],
+      [url.kakKupit(), 'T17'],
+      [url.akcii(), 'T19'],
+      [url.news(), 'T21'],
+      [url.journal(), 'T23'],
+      [url.hodHub(), 'T24'],
+      [url.commercial(), 'T25'],
+      [url.parking(), 'T26'],
+      [url.legal(), 'T28'],
+    ] as const)
+      eq(got, t);
+    eq(url.offer('osen-5'), 'T20', { slug: 'osen-5' });
+    eq(url.newsItem('pirs'), 'T22', { slug: 'pirs' });
+    eq(url.article('etazh'), 'T23a', { slug: 'etazh' });
   });
   it('каждый построенный путь матчится на свой шаблон', () => {
     const cases: [string, string][] = [

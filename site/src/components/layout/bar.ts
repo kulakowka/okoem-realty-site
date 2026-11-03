@@ -129,3 +129,20 @@ export function barTargets(m: BarModel): { anchors: string[]; dialogs: string[] 
   ];
   return { anchors: [...new Set(anchors)], dialogs: [...new Set(dialogs)] };
 }
+
+/** Формы #lead, которые открывает Primary бара (и его вариант после старта продаж) */
+export const barForms = (m: BarModel): FormId[] => [...new Set([m.primary.form, m.after?.form].filter((f): f is FormId => !!f))];
+
+/** На странице есть inline-форма этого типа: <lead-form class="… lead--{form}"> (convert, 80 §80.1) */
+export const hasInlineForm = (html: string, form: FormId) =>
+  new RegExp(`<lead-form\\b[^>]*\\bclass="(?:[^"]*\\s)?lead--${form}[\\s"]`).test(html);
+
+/**
+ * Шаблоны #lead страницы (§7.3 Г `Base.leadForms`, 80 §80.1): свои формы страницы + формы Primary бара, если на
+ * странице нет inline-формы того же типа. `callback` — в DOM всегда, шаблона ему не нужно. Без этого бар `mortgage`,
+ * `tradein`, `remote`, `waitlist`, `lot` молча открывал бы «Перезвоним вам» (ревью r2)
+ */
+export function pageLeadForms(leadForms: readonly FormId[], bar: BarModel, html: string): FormId[] {
+  const extra = barForms(bar).filter((f) => f !== 'callback' && !hasInlineForm(html, f));
+  return [...new Set([...leadForms, ...extra])];
+}

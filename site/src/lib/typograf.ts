@@ -11,7 +11,8 @@
 //     составные слова (2–3 части, каждая ≤ 10 знаков); числа, даты, URL и e-mail не трогаем; длинные слова
 //     postbuild оборачивает в span.hy. В H1–H6, ссылках, <title>, meta, JSON-LD и атрибутах U+2011 убирает
 //     scripts/postbuild.mjs (обычный дефис + span.nowrap), tpAttr / tpMeta отдают обычный дефис и без U+2060.
-// В HTML-режиме пост-обработка идёт только по текстовым узлам: теги, атрибуты, <script>, <style>, <code>, <pre> — как есть.
+// В HTML-режиме пост-обработка идёт только по текстовым узлам: теги, атрибуты, <script>, <style>, <code>, <pre> — как есть;
+// движок — по блокам (p, li, td, h1…), каждый прогон с обнулённым счётчиком меток (кавычки не текут между узлами).
 import Typograf from 'typograf';
 
 const engine = new Typograf({
@@ -163,14 +164,71 @@ export function tp(text: string | undefined | null): string {
   if (!text) return '';
   const hit = cache.get(text);
   if (hit !== undefined) return hit;
-  const out = guardDomains(text, (s) => post(nbspPercent(engine.execute(s))));
+  const out = guardDomains(text, (s) => post(nbspPercent(run(s))));
   cache.set(text, out);
+  return out;
+}
+
+/**
+ * Прогон движка. Счётчик меток safeTags у экземпляра общий и сам не сбрасывается: с 10 000-й метки правило
+ * digitGrouping режет «tf10000» на «tf10 000», метка не восстанавливается и уходит в текст. Метки уникальны
+ * только внутри вызова — обнуляем перед каждым.
+ */
+const safeTags = (engine as unknown as { safeTags: { counter: number } }).safeTags;
+function run(text: string): string {
+  safeTags.counter = 0;
+  return engine.execute(text);
+}
+
+/** Блочные теги — границы прогонов tpHtml: кавычки и прочее состояние движка не переходят из узла в узел */
+const BLOCK_TAG =
+  /^<\/?(?:p|li|ul|ol|dl|dt|dd|td|th|tr|thead|tbody|tfoot|table|caption|h[1-6]|div|section|article|aside|header|footer|nav|figure|figcaption|blockquote|details|summary|br|hr)\b/i;
+/** Мимо движка целиком: комментарии, script, style, pre, textarea (инлайн code/kbd/samp прячет сам движок) */
+const OPAQUE = /(<!--[\s\S]*?-->|<(script|style|pre|textarea)\b[^>]*>[\s\S]*?<\/\2\s*>)/i;
+
+/** Меток на прогон с запасом до 10 000 (длинный блок режется по инлайн-тегу) */
+const MAX_TAGS = 4_000;
+
+/** Движок по блокам: кусок между блочными тегами (с инлайн-разметкой внутри) — отдельный прогон, пробелы по краям — как были */
+function runBlocks(html: string): string {
+  let out = '';
+  let buf = '';
+  let tags = 0;
+  const flush = () => {
+    tags = 0;
+    if (buf.trim()) {
+      const lead = /^\s*/.exec(buf)?.[0] ?? '';
+      const tail = /\s*$/.exec(buf)?.[0] ?? '';
+      out += lead + run(buf.slice(lead.length, buf.length - tail.length)) + tail;
+    } else out += buf;
+    buf = '';
+  };
+  for (const [i, chunk] of html.split(OPAQUE).entries()) {
+    // split с двумя группами: [текст, opaque, имя тега, текст, …]
+    if (i % 3 === 2) continue;
+    if (i % 3 === 1) {
+      flush();
+      out += chunk;
+      continue;
+    }
+    for (const [j, part] of chunk.split(/(<[^>]+>)/).entries()) {
+      if (j % 2 === 0) buf += part;
+      else if (BLOCK_TAG.test(part)) {
+        flush();
+        out += part;
+      } else {
+        if (++tags > MAX_TAGS) flush();
+        buf += part;
+      }
+    }
+  }
+  flush();
   return out;
 }
 
 /** Типограф для HTML: <script>, <style>, <code>, <pre> и атрибуты не трогает (safe tags typograf + postHtml) */
 export function tpHtml(html: string): string {
-  return guardDomains(html, (s) => postHtml(nbspPercent(engine.execute(s))));
+  return guardDomains(html, (s) => postHtml(nbspPercent(runBlocks(s))));
 }
 
 /** Обычный дефис и без word joiner — для атрибутов, meta и JSON-LD */

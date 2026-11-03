@@ -1,7 +1,8 @@
 ---
 // Cookie-баннер (D42, 70 §70.11, 30 §30.8): только при PUBLIC_YM_ID; в демо его нет. Сразу, в слоте бара (≤ 64),
 // стили — в критическом CSS (layout.css); кнопки равного веса. Решение помнит consent.v1; L0 ставит html.consent-set.
-// Остров <cookie-banner data-load="idle"> ≤ 0,85 КБ.
+// Остров <cookie-banner data-load="idle"> ≤ 0,85 КБ. ≥ 64em текст 70 §70.11 — тремя блоками ≤ 2 строк: ни один не крупнее
+// H1 (LCP-узел — h1, D113; одним абзацем 326 × 100 обгонял H1 карты сайта, ревью r2 perf п. 3).
 interface Props {
   /** cookies@{version} из src/content/legal/cookies.md — TODO(content) */
   version: string;
@@ -12,16 +13,14 @@ const { version } = Astro.props;
 <cookie-banner class="cookie" data-load="idle" version={version} role="region" aria-label="Файлы cookie">
   <p class="cookie__text">
     <span class="cookie__short">Cookie и Метрика.</span>
-    <span class="cookie__long">
-      Мы используем cookie: обязательные — чтобы сайт работал, аналитические — чтобы понимать, какие страницы полезны. Яндекс Метрику
-      включим, только если вы согласитесь.
-    </span>
+    <span class="cookie__long cookie__line">Мы используем cookie: обязательные — чтобы сайт работал,</span>
+    <span class="cookie__long cookie__line">аналитические — чтобы понимать, какие страницы полезны.</span>
+    <span class="cookie__long">Яндекс Метрику включим, только если вы согласитесь.</span>
     <a href="/pravovaya-informaciya/cookies/">Подробнее</a>
   </p>
   <div class="cookie__actions">
     <button class="btn btn--secondary" type="button" value="1">
-      <span class="cookie__short">Принять</span>
-      <span class="cookie__long">Принять все</span>
+      Принять<span class="cookie__long">{' все'}</span>
     </button>
     <button class="btn btn--secondary" type="button" value="0">
       <span class="cookie__short">Отклонить</span>

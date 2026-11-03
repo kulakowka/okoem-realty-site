@@ -262,7 +262,7 @@
     }
     .hdr__cta {
       display: inline-flex;
-      gap: 0.28em; /* «Записаться» и хвост «на показ» — два flex-элемента: пробел — зазором */
+      gap: 0; /* пробел — в тексте хвоста (pre), не зазор .btn */
     }
     .hdr__call,
     .hdr__burger,
@@ -299,8 +299,21 @@
     .hdr__cta-tail {
       display: revert;
     }
+    /* хвост « на показ» — flex-элемент кнопки: пробел в DOM, pre не даёт его схлопнуть — видимое имя
+       «Записаться на показ» = aria-label (axe label-content-name-mismatch, ревью r2), без лишней обёртки */
+    .hdr__cta-tail {
+      white-space: pre;
+    }
+    /* Tertiary в шапке — как пункты меню: в покое без линии, 2 px по hover (иначе «Написать» = пункт под курсором) */
     .hdr__write {
       display: inline-flex;
+      text-decoration: underline 2px transparent;
+      text-underline-offset: 0.35em;
+    }
+  }
+  @media (width >= 100em) and (hover: hover) and (pointer: fine) {
+    .hdr__write:hover {
+      text-decoration-color: currentColor;
     }
   }
 
@@ -456,38 +469,6 @@
   .site-hero .disclaimer {
     max-inline-size: var(--measure);
   }
-  .site-list {
-    display: grid;
-    gap: var(--space-5);
-  }
-  .site-list ul {
-    display: grid;
-    gap: var(--space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .site-list li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-  }
-  /* Навигационные списки — без подчёркивания, 2 px по hover и фокусу; ссылки в тексте и оговорках — подчёркнуты */
-  :is(.site-list, .crumbs) a {
-    text-decoration: none;
-  }
-  :is(.site-list, .crumbs) a:focus-visible {
-    text-decoration: underline 2px;
-    text-underline-offset: 0.2em;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :is(.site-list, .crumbs) a:hover {
-      text-decoration: underline 2px;
-      text-underline-offset: 0.2em;
-    }
-  }
-
   /* Крошки (30 §30.7.5): одна строка со скроллом к концу; внутри другого контейнера свой .container не отступает
      второй раз (ревью P2-8) */
   :where(.container) .crumbs {
@@ -542,11 +523,23 @@
     margin-inline-end: var(--space-2);
     color: var(--stone-600);
   }
+  /* крошки — навигация: без подчёркивания, 2 px по hover и фокусу (ссылки в тексте и оговорках — подчёркнуты) */
   .crumbs a {
     display: flex;
     align-items: center;
     min-block-size: var(--control-tap-chip);
     color: var(--ink-900);
+    text-decoration: none;
+  }
+  .crumbs a:focus-visible {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .crumbs a:hover {
+      text-decoration: underline 2px;
+      text-underline-offset: 0.2em;
+    }
   }
   .crumbs [aria-current] {
     color: var(--stone-700);
@@ -672,7 +665,12 @@
     gap: var(--space-1);
   }
   .cookie__actions .btn {
+    gap: 0;
     padding-inline: var(--space-3);
+  }
+  /* « все» у «Принять» — flex-элемент кнопки: pre сохраняет пробел из DOM (без обёртки, каркас ≤ 450 узлов) */
+  .cookie__actions .cookie__long {
+    white-space: pre;
   }
   @media (width < 24.375em) {
     .cookie__actions .btn {
@@ -710,15 +708,20 @@
       border: 1px solid var(--chalk-300);
       border-radius: var(--r-card);
     }
+    /* 14/18 и три блока текста 70 §70.11: ни один не крупнее H1 карты сайта на 1350 (LCP-узел — h1, D113) */
     .cookie__text {
       font-size: 0.875rem;
-      line-height: 1.25rem;
+      line-height: 1.125rem;
+      text-wrap: balance; /* блоки — по две ровные строки, без висящего «сайт работал,» */
     }
     .cookie__actions {
       grid-template-columns: 1fr; /* «Принять все» и «Только обязательные» — равные (D42): в столбик по ширине карточки */
     }
     .cookie__long {
       display: inline;
+    }
+    .cookie__long.cookie__line {
+      display: block;
     }
     .cookie__short {
       display: none;

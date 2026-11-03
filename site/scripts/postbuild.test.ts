@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BOOT_MAX,
+  fixAnimationTimeline,
   fixHyphens,
   fuseRule,
   LAYER_ORDER,
@@ -189,5 +190,29 @@ describe('postbuild: картинки sitemap (шаг 6, 50 §50.11)', () => {
     expect(out.split('\n')[1]?.match(/<image:image>/g)).toHaveLength(10);
     expect(out).toContain(`<url><loc>${S}/kvartiry/</loc></url>`);
     expect(out.split('\n')[3]?.match(/<image:image>/g)).toHaveLength(1);
+  });
+});
+
+describe('postbuild: scroll-driven анимации (шаг 8, ревью complex r1 design)', () => {
+  it('шорткат с scroll()/view() — обратно в animation + animation-timeline', () => {
+    expect(fixAnimationTimeline('.h{animation:linear both hero-out scroll(root);animation-range:0 100vh}')).toBe(
+      '.h{animation:linear both hero-out;animation-timeline:scroll(root);animation-range:0 100vh}',
+    );
+    expect(fixAnimationTimeline('.c ol{mask-image:x;animation:linear both crumbs-fade scroll(self inline)}')).toBe(
+      '.c ol{mask-image:x;animation:linear both crumbs-fade;animation-timeline:scroll(self inline)}',
+    );
+    // несколько анимаций: timeline по порядку, без своей — auto; запятые внутри функций не режут
+    expect(fixAnimationTimeline('.r{animation:a 1s cubic-bezier(.2,0,0,1),b linear view(block 10px)}')).toBe(
+      '.r{animation:a 1s cubic-bezier(.2,0,0,1),b linear;animation-timeline:auto,view(block 10px)}',
+    );
+  });
+  it('без timeline и не-свойство animation — как есть', () => {
+    for (const css of [
+      '.a{animation:1s x}',
+      '.a{-webkit-animation:x scroll(root)}',
+      '@keyframes scroll{to{opacity:1}}',
+      '.a{animation-name:x}',
+    ])
+      expect(fixAnimationTimeline(css)).toBe(css);
   });
 });

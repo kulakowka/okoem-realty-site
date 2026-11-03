@@ -110,7 +110,11 @@
     display: grid;
     gap: var(--space-2);
   }
+  /* имя ЖК — цель ≥ 44 (D102: строка 22 px была < 24) */
   .site-map__zhk h3 a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-tap-chip);
     color: var(--color-text);
     text-decoration: none;
   }
@@ -123,12 +127,12 @@
       color: var(--color-link);
     }
   }
+  /* подпись колонки — 600 14/20 одной строкой, без капса (30 §30.4.3, D105): колонки не съезжают на 320 */
   .site-map__label {
     margin-block-end: var(--space-2);
-    color: var(--color-text-muted);
-    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    color: var(--color-text);
+    font: 600 var(--fs-sm)/1.25rem var(--font-sans);
+    white-space: nowrap;
   }
   .site-map__cols {
     display: grid;
@@ -140,6 +144,19 @@
   }
   .site-map__cols .site-map__links--plans {
     columns: 2;
+  }
+  /* планировка «Евродвушка 43,8 м²» — одной строкой; < 24.375em — одной колонкой (на 320 две рвали 26 ссылок) */
+  .site-map__links--plans a {
+    white-space: nowrap;
+  }
+  @media (width < 24.375em) {
+    .site-map__cols .site-map__links--plans {
+      columns: 1;
+    }
+  }
+  /* длинные строки (акции, новости) переносятся — между пунктами зазор, список не читается абзацем */
+  .site-map__links--long li + li {
+    margin-block-start: var(--space-2);
   }
   .site-map__wide {
     grid-column: 1 / -1;

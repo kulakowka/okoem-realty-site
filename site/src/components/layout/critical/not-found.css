@@ -1,7 +1,7 @@
-/* 404 (20 §20.22, 30 §30.1 п. 1, §30.3.2): критический CSS только этой страницы — инлайн, не в site.css (ревью core r1
-   perf п. 1). Метка → H1 → лид → ◀; ≥ 64em справа по сетке 7/5 — офис, часы и номер. Ниже — одна линия горизонта
-   во всю ширину контейнера (stone-600) и указатель 4 разделов: < 64em — строки через волосяную линию, ≥ 64em — колонки
-   без своих линий; стрелка +4 по hover (M25). */
+/* 404 (20 §20.22, 30 §30.3.2): критический CSS только этой страницы — инлайн, не в site.css (ревью core r1 perf п. 1).
+   Метка → H1 → лид → ◀; ≥ 64em справа по сетке 7/5 — офис, часы и номер. Ниже — рамка chalk-300 (горизонт stone-600 —
+   только hero .page--show и бренд, 30 §30.1 п. 1; капс — только eyebrow .page--show, §30.4.3) и указатель 4 разделов:
+   < 37.5em — строки через волосяную линию, 37.5–64em — 2 × 2, ≥ 64em — 4 колонки; стрелка +4 по hover (M25). */
 @layer layout {
   /* .site-hero.site-hero--404: инлайн страницы может встать раньше layout.css каркаса — модификатор сильнее базы */
   .site-hero.site-hero--404 {
@@ -10,9 +10,7 @@
   }
   .site-hero__eyebrow {
     color: var(--color-text-muted);
-    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 500 var(--fs-sm)/var(--lh-sm) var(--font-sans);
     font-variant-numeric: tabular-nums lining-nums;
   }
   /* H1 — заявление страницы: < 64em 36 px в 2 строки, ≥ 64em до 56 — LCP-узел (D113) крупнее подписей разделов */
@@ -78,13 +76,10 @@
     display: grid;
     gap: var(--space-6);
     padding-block: var(--space-7) var(--section-y);
-    border-block-start: 1px solid var(--color-border-strong); /* горизонт — один, во всю ширину контейнера */
+    border-block-start: 1px solid var(--color-border);
   }
   .site-dest__title {
-    color: var(--color-text-muted);
-    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 500 var(--fs-h4)/var(--lh-h4) var(--font-sans);
   }
   .site-dest__list {
     display: grid;
@@ -136,6 +131,16 @@
     align-items: center;
     min-block-size: var(--control-tap-chip);
     color: var(--ink-900);
+  }
+  /* 37.5–64em — 2 × 2: строка 704 px разносила стрелку и подпись на 640 px (ревью r2) */
+  @media (width >= 37.5em) and (width < 64em) {
+    .site-dest__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .site-dest__list > li:nth-child(2) {
+      border: 0;
+    }
   }
   @media (width >= 64em) {
     .site-dest {

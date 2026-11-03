@@ -480,6 +480,32 @@
   .img img {
     inline-size: 100%;
     block-size: auto;
+    object-position: var(--fx, 50%) var(--fy, 50%);
+  }
+  /* фокус кадра для cover (30 §30.9.4): focus манифеста шагом 25 %, центр — без класса */
+  .img--fx-0 {
+    --fx: 0%;
+  }
+  .img--fx-25 {
+    --fx: 25%;
+  }
+  .img--fx-75 {
+    --fx: 75%;
+  }
+  .img--fx-100 {
+    --fx: 100%;
+  }
+  .fy-0 {
+    --fy: 0%;
+  }
+  .fy-25 {
+    --fy: 25%;
+  }
+  .fy-75 {
+    --fy: 75%;
+  }
+  .fy-100 {
+    --fy: 100%;
   }
   /* Длинная метка («ИИ-изображение, не реальная съёмка») переносится в пределах кадра, а не выходит за него на 320 */
   .img .badge--ai {
@@ -487,15 +513,6 @@
     inset: auto auto var(--space-3) var(--space-3);
     max-inline-size: calc(100% - 2 * var(--space-3));
     white-space: normal;
-  }
-  .img--ph::after {
-    content: 'плейсхолдер';
-    position: absolute;
-    inset: var(--space-2) var(--space-2) auto auto;
-    padding: 0 var(--space-1);
-    background: var(--chalk-0);
-    color: var(--ink-900);
-    font-size: var(--fs-xs);
   }
 
   @media (forced-colors: active) {
@@ -508,6 +525,7 @@
       --night-muted: CanvasText;
       --color-text: CanvasText;
       --color-text-muted: CanvasText;
+      --color-link: LinkText;
     }
     .btn,
     .badge,

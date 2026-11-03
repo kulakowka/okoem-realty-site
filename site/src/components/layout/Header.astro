@@ -56,6 +56,7 @@ const Cta = cta.tag;
               <button class="hdr__item hdr__item--more" type="button" aria-expanded="false" aria-controls={`mega-${g.key}`}>
                 {g.label}
               </button>
+              <MegaMenu group={g} quiz={quiz} />
             </li>
           </>
         ))}
@@ -83,9 +84,8 @@ const Cta = cta.tag;
       {...cta.attrs}
       aria-label={showroom ? 'Записаться в демонстрационный зал' : 'Записаться на показ'}
     >
-      Записаться<span class="hdr__cta-tail">{showroom ? 'в демонстрационный зал' : 'на показ'}</span>
+      Записаться<span class="hdr__cta-tail">{showroom ? ' в демонстрационный зал' : ' на показ'}</span>
     </Cta>
     <button class="hdr__icon hdr__burger" type="button" commandfor="menu" command="show-modal" aria-label="Меню"></button>
   </div>
-  <MegaMenu quiz={quiz} />
 </header>

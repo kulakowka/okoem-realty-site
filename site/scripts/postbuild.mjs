@@ -15,6 +15,9 @@
 //  6. <image:image> в sitemap.xml (50 §50.11): у T03, T13, T22, T23a — JPEG-кандидаты <img src> из <main> собранной
 //     страницы (≤ 10, порядок DOM): в карте ровно те кадры, что видит робот на странице (урок «Сажени», раунд 2).
 //  7. IPTC DigitalSourceType у кадров ИИ и OG (90 §90.15.4): scripts/media/iptc-dist.sh (media), нужен exiftool.
+//  8. Scroll-driven анимации (40 §40.5): lightningcss сворачивает `animation` + `animation-timeline` в шорткат
+//     «animation:… scroll(…)», а в шорткате timeline — reset-only: Chrome отбрасывает всю декларацию (M3 hero, маска
+//     крошек; ревью complex r1 design). В _astro/*.css и инлайн-<style> — обратно в шорткат + longhand.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -250,6 +253,31 @@ export async function addModulepreload(html, deps) {
   return html.slice(0, at) + links + html.slice(at);
 }
 
+/** Запятые верхнего уровня (внутри cubic-bezier(), linear(), steps() не режем) */
+const splitTop = (v) => {
+  const out = [''];
+  let depth = 0;
+  for (const ch of v) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (ch === ',' && !depth) out.push('');
+    else out[out.length - 1] += ch;
+  }
+  return out;
+};
+const TIMELINE = /\b(?:scroll|view)\([^()]*\)/;
+/** Шаг 8: `animation:linear both x scroll(root)` → `animation:linear both x;animation-timeline:scroll(root)` */
+export function fixAnimationTimeline(css) {
+  return css.replace(/([{;\s])animation:([^;{}]*)(?=[;}])/g, (m, pre, value) => {
+    if (!TIMELINE.test(value)) return m;
+    const parts = splitTop(value);
+    const timelines = parts.map((p) => TIMELINE.exec(p)?.[0] ?? 'auto');
+    const rest = parts.map((p) => p.replace(TIMELINE, '').replace(/\s+/g, ' ').trim());
+    return `${pre}animation:${rest.join(',')};animation-timeline:${timelines.join(',')}`;
+  });
+}
+const fixStyles = (html) => html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/g, (_, a, css, b) => a + fixAnimationTimeline(css) + b);
+
 export default function postbuild() {
   return {
     name: 'okoem:postbuild',
@@ -282,6 +310,7 @@ export default function postbuild() {
           html = injectLayerOrder(html);
           html = fixHyphens(html);
           html = injectFuse(html);
+          html = fixStyles(html);
           html = rewriteCsp(html);
           html = await addModulepreload(html, deps);
           if (html !== orig) await writeFile(file, html);
@@ -290,6 +319,12 @@ export default function postbuild() {
         // встроенная на всех страницах точка входа L1 больше никому не нужна (ни одна страница не ссылается)
         const gone = [...inlined].filter((e) => !kept.has(e));
         await Promise.all(gone.map((e) => rm(join(astro, e), { force: true })));
+        for (const e of await readdir(astro).catch(() => []))
+          if (e.endsWith('.css')) {
+            const css = await readFile(join(astro, e), 'utf8');
+            const fixed = fixAnimationTimeline(css);
+            if (fixed !== css) await writeFile(join(astro, e), fixed);
+          }
         const images = await injectSitemapImages(dist);
         const dead = await removeOrphans(dist);
         for (const w of warns) logger.warn(`[boot-inline] ${w}`);

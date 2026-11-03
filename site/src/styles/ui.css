@@ -57,18 +57,18 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--gutter);
   }
-  /* подпись колонки — aria-label списка (alt "" — читалка не повторяет её вторым узлом) */
+  /* подпись колонки — aria-label списка (alt "" — читалка не повторяет её вторым узлом); 600 14/20 без капса, линия
+     chalk-300: капс — только eyebrow, бейджи и метка ИИ, горизонт — только hero и бренд (30 §30.1 п. 1, §30.4.3, D105) */
   .mega__links::before {
     content: attr(aria-label) / '';
     display: block;
     padding-block: var(--space-3) var(--space-2);
-    border-block-start: 1px solid var(--stone-600);
-    color: var(--stone-700);
-    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    border-block-start: 1px solid var(--chalk-300);
+    color: var(--ink-900);
+    font: 600 var(--fs-sm)/1.25rem var(--font-sans);
   }
   .mega__links,
+  .mega__cards,
   .mega__more {
     margin: 0;
     padding: 0;
@@ -87,41 +87,47 @@
     text-decoration: underline 2px;
     text-underline-offset: 0.25em;
   }
-  /* «Проекты»: 5 карточек на всю ширину, под ними — строка ссылок над линией горизонта */
-  .mega__cards {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: var(--gutter);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  /* «Проекты»: 64–79.99em — сетка 3 × 2 (ячейки ≈ 299, как лоты 30 §30.5.1), шестая — ссылки столбцом; ≥ 80em —
+     5 карточек в ряд и строка ссылок под ними. Бейдж стадии — 24, nowrap (30 §30.7.4) */
+  .mega--proekty {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  /* колонка minmax(0, 1fr): карточка не шире ячейки на 64–79.99em (170–185 px), бейдж стадии — с многоточием */
+  .mega__cards {
+    display: contents;
+  }
   .mega__card {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-inline-size: 0;
   }
-  /* бейдж стадии в узкой карточке (64–79.99em) переносится, а не режется: «Строится · III кв. 2027» читается целиком */
-  .mega__card .badge {
-    max-inline-size: 100%;
-    padding-block: 2px;
-    white-space: normal;
-  }
-  .mega__card .badge .icon {
-    align-self: start;
-    margin-block-start: 0;
-  }
   .mega__more {
     display: flex;
-    flex-wrap: wrap;
-    grid-column: 1 / -1;
-    gap: 0 var(--space-7);
+    flex-direction: column;
+    align-self: start;
     padding-block-start: var(--space-3);
-    border-block-start: 1px solid var(--stone-600);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  /* 64–79.99em: два ряда в окне 1024 × 768 без прокрутки панели — бокс кадра 3:2 (кадр 4:3 — cover по фокусу) */
+  @media (width < 80em) {
+    .mega .mega__card .img {
+      aspect-ratio: 3 / 2;
+    }
   }
   @media (width >= 80em) {
+    .mega--proekty {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .mega__cards {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
+    .mega__more {
+      flex-flow: row wrap;
+      grid-column: 1 / -1;
+      gap: 0 var(--space-7);
+    }
     .mega__narrow--80 {
       display: none;
     }
@@ -464,22 +470,22 @@
     color: var(--night-text);
   }
   /* Колонки и ссылки полосы — навигация: без подчёркивания, 2 px по hover и фокусу; оговорки — подчёркнуты */
-  :is(.ftr__cols, .ftr__links) a {
+  :is(.ftr__cols, .ftr__links) a:not(.btn) {
     text-decoration: none;
   }
-  :is(.ftr__cols, .ftr__links) a:focus-visible {
+  :is(.ftr__cols, .ftr__links) a:not(.btn):focus-visible {
     text-decoration: underline 2px;
     text-underline-offset: 0.2em;
   }
   @media (hover: hover) and (pointer: fine) {
-    :is(.ftr__cols, .ftr__links) a:hover {
+    :is(.ftr__cols, .ftr__links) a:not(.btn):hover {
       text-decoration: underline 2px;
       text-underline-offset: 0.2em;
     }
   }
-  /* < 64em цель 44 — у самой ссылки (D102, ревью P2-9) */
+  /* < 64em цель 44 — у самой ссылки (D102, ревью P2-9); кнопка CTA — 48 своим .btn (ревью r2) */
   @media (width < 64em) {
-    :is(.ftr__cols, .ftr__links) a {
+    :is(.ftr__cols, .ftr__links) a:not(.btn) {
       display: inline-flex;
       align-items: center;
       min-block-size: var(--control-tap-chip);
@@ -497,12 +503,12 @@
   .ftr__logo .logo {
     block-size: 32px;
   }
+  /* подпись у вордмарка — обычным регистром (капс — только eyebrow, бейджи, метка ИИ: 30 §30.4.3, D105), одной строкой на 320 */
   .ftr__idea {
-    padding-block-end: var(--space-2);
+    padding-block-end: var(--space-1);
     color: var(--night-muted);
-    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 500 var(--fs-sm)/1.25rem var(--font-sans);
+    white-space: nowrap;
   }
   .ftr__cols ul {
     display: grid;
@@ -720,13 +726,17 @@
       flex-direction: column;
     }
   }
-  /* 64–79.99em: «Связь» строкой — номер и почта · адрес и павильоны · CTA · мессенджеры */
+  /* 64–79.99em: «Связь» строкой — номер и почта · адрес и павильоны · CTA · мессенджеры; трек павильонов шире
+     (≥ 330 на 1024): «Павильон продаж «Тихий затон»» — одной строкой, ряд не растёт до 5 строк (ревью r2) */
   @media (width >= 64em) and (width < 80em) {
     .ftr__col--contact .ftr__contact {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.6fr);
       column-gap: var(--gutter);
       align-items: start;
+    }
+    .ftr__col--contact .ftr__offices li {
+      white-space: nowrap;
     }
     .ftr__col--contact .ftr__tel {
       grid-area: 1 / 1;
@@ -1087,12 +1097,64 @@
     .toast {
       border: 1px solid transparent;
     }
+    /* шапка: transparent у подчёркивания становится CanvasText — в покое без линии, hover и открытая группа — с линией
+       (не в критическом CSS: до site.css шапка в forced-colors просто подчёркнута, бюджет инлайна лотов — 9 КБ) */
+    :is(.hdr__item, .hdr__write) {
+      text-decoration-line: none;
+    }
+    :is(.hdr__item, .hdr__write):is(:hover, [aria-expanded='true']) {
+      text-decoration-line: underline;
+    }
+    /* кнопка на тёмной поверхности (футер, B14 — ниже 1Э): фон night-text стал CanvasText — системная пара кнопки
+       (ревью catalog r1, было 1,22:1) */
+    .btn--on-dark {
+      forced-color-adjust: none;
+      border: 1px solid ButtonText;
+      background: ButtonFace;
+      color: ButtonText;
+    }
+  }
+  /* метка весового плейсхолдера (только dev и audit, D95) — не в критическом CSS: на prod её нет */
+  .img--ph::after {
+    content: 'плейсхолдер';
+    position: absolute;
+    inset: var(--space-2) var(--space-2) auto auto;
+    padding: 0 var(--space-1);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font-size: var(--fs-xs);
+  }
+  /* не в критическом CSS: плитки ленты и прочие места `auto` стоят ниже <link> site.css (D76) */
+  /* Метка по ширине кадра (пресет small: 'auto'): полная в разметке (её читают гейты), кадр < 160 px — «ИИ» 12/16
+     (70 §70.15.3; порог — AI_SMALL в lib/images.ts) */
+  .img--ai-auto {
+    container-type: inline-size;
+  }
+  @container (width < 160px) {
+    .img--ai-auto .badge--ai {
+      inset: auto auto var(--space-2) var(--space-2);
+      padding-inline: var(--space-1);
+      font-size: 0;
+    }
+    .img--ai-auto .badge--ai::after {
+      content: 'ИИ';
+      font-size: var(--fs-xs);
+    }
+  }
+}
+
+/* Секции ниже 1Э T01/T03 (60 §60.7 п. 5, 40 §40.1): кроме LCP и якорей — ставит зона страницы */
+@layer components {
+  .section--cv {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 800px;
   }
 }
 
 /* Кит полей, выбора и мелочей (30 §30.7.2, §30.7.5, ревью дизайна P1-5): поля 52, чекбокс и радио 24 в зоне 48,
-   радио-карточка, сегмент, ползунок (2 × range), <details> 56, строка статуса, SectionHeader с горизонтом,
-   .data-table, пагинация, «Пусто», скелетон. Ошибка — по :user-invalid и aria-invalid (до ввода не красим). */
+   радио-карточка, сегмент, <details> 56, строка статуса, SectionHeader с горизонтом, «Пусто», скелетон. Ошибка —
+   по :user-invalid и aria-invalid (до ввода не красим). Ползунок, .data-table и пагинация — партиалы
+   components/ui/kit/ (подключает страница или вход зоны, не каждая страница сайта: site.css ≤ 12 КБ br, D76). */
 @layer components {
   /* Колонка формы: поля, группы и строка статуса через 20, ширина — до 30rem */
   .field-stack {
@@ -1142,12 +1204,14 @@
     appearance: none;
     padding-inline-end: 44px;
   }
+  /* обёртка — блок: в строчном контексте (<span> в <label>) шеврон считался от строки, а не от поля (ревью catalog r1) */
   .field__select {
     position: relative;
+    display: block;
   }
   .field__select .icon {
     position: absolute;
-    inset: 16px 12px auto auto;
+    inset: calc(50% - 10px) 12px auto auto; /* по центру поля 44, 52 и 56 */
     inline-size: 20px;
     block-size: 20px;
     pointer-events: none;
@@ -1334,74 +1398,6 @@
     z-index: var(--z-raised);
   }
 
-  /* Ползунок «от–до» (2.5.7): два range поверх одного трека + поля; зона 44, трек 4, бегунок 24 */
-  .slider {
-    display: grid;
-    gap: var(--space-2);
-  }
-  /* трек chalk-300 и диапазон pine-700: края диапазона — доли --from / --to (0…1), их ставит остров зоны */
-  .slider__track {
-    --from: 0;
-    --to: 1;
-    position: relative;
-    block-size: var(--control-tap-chip);
-  }
-  .slider__track::before,
-  .slider__track::after {
-    content: '';
-    position: absolute;
-    inset: 20px 12px auto;
-    block-size: 4px;
-    border-radius: 2px;
-    background: var(--chalk-300);
-  }
-  .slider__track::after {
-    inset-inline: calc(12px + (100% - 24px) * var(--from)) calc(12px + (100% - 24px) * (1 - var(--to)));
-    background: var(--pine-700);
-  }
-  .slider__track--demo {
-    --from: 0.05;
-    --to: 0.49;
-  }
-  .slider__track input {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    margin: 0;
-    appearance: none;
-    background: none;
-    pointer-events: none;
-  }
-  .slider__track input::-webkit-slider-runnable-track {
-    block-size: var(--control-tap-chip);
-    background: none;
-  }
-  .slider__track input::-webkit-slider-thumb {
-    margin-block-start: 10px;
-    inline-size: 24px;
-    block-size: 24px;
-    appearance: none;
-    border: 2px solid var(--pine-700);
-    border-radius: 50%;
-    background: var(--chalk-0);
-    pointer-events: auto;
-    cursor: pointer;
-  }
-  .slider__track input::-moz-range-thumb {
-    inline-size: 20px;
-    block-size: 20px;
-    border: 2px solid var(--pine-700);
-    border-radius: 50%;
-    background: var(--chalk-0);
-    pointer-events: auto;
-    cursor: pointer;
-  }
-  .slider__fields {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-3);
-  }
-
   /* <details>: summary ≥ 56, шеврон 20, открыт — 180° */
   .fold > summary {
     display: flex;
@@ -1481,83 +1477,6 @@
   }
   .shead__all {
     justify-self: start;
-  }
-
-  /* Таблица данных: 14/20 tnum, строки ≥ 56; < 37.5em — регион со скроллом, первая колонка sticky */
-  .data-table {
-    overflow-x: auto;
-    max-inline-size: 100%;
-  }
-  .data-table table {
-    inline-size: 100%;
-    border-collapse: collapse;
-    font: 400 0.875rem/1.25rem var(--font-sans);
-    font-variant-numeric: tabular-nums;
-  }
-  .data-table caption {
-    caption-side: top;
-    padding-block-end: var(--space-3);
-    font: 500 1rem/1.5rem var(--font-sans);
-    text-align: start;
-  }
-  .data-table :is(th, td) {
-    block-size: 56px;
-    padding: var(--space-2) var(--space-3);
-    border-block-end: 1px solid var(--chalk-300);
-    text-align: start;
-  }
-  .data-table thead th {
-    color: var(--stone-700);
-    font-weight: 500;
-  }
-  .data-table .num,
-  .data-table [data-price] {
-    text-align: end;
-    white-space: nowrap;
-  }
-  @media (width < 37.5em) {
-    .data-table :is(th, td):first-child {
-      position: sticky;
-      inset-inline-start: 0;
-      background: var(--color-bg);
-    }
-  }
-
-  /* Пагинация: 44 × 44, текущая ink-900 / chalk-0 + aria-current; мобайл — «‹ 2 из 8 ›» */
-  .pager {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    align-items: center;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .pager a,
-  .pager span {
-    display: grid;
-    place-items: center;
-    min-inline-size: var(--control-tap-chip);
-    min-block-size: var(--control-tap-chip);
-    border-radius: var(--r-control);
-    color: var(--ink-900);
-    font: 500 1rem/1.5rem var(--font-sans);
-    text-decoration: none;
-  }
-  .pager [aria-current] {
-    background: var(--ink-900);
-    color: var(--chalk-0);
-  }
-  .pager__of {
-    display: none;
-  }
-  @media (width < 37.5em) {
-    .pager__n {
-      display: none;
-    }
-    .pager__of {
-      display: grid;
-    }
   }
 
   /* «Пусто»: search 40, чипы ослабления, [Сбросить]; скелетон — chalk-100, без shimmer */

@@ -256,45 +256,48 @@ export interface PlanRef {
   slug: string;
 }
 
-/**
- * URL лота T08 / T08t без таблицы маршрутов: клиентские чанки выдачи (lotSlots() data, LotCard) импортируют только
- * её — без ROUTES, compile и словарей (≈ 2,1 КБ br). Равенство с build(route('T08' | 'T08t')) — routes.test.ts.
- */
+/** URL лота T08 / T08t (клиентские чанки выдачи — lotSlots() data, LotCard — импортируют только его) */
 export const lotPath = (l: LotRef): string =>
   l.kind === 'townhouse' ? `/zhk/${l.zhk}/taunhaus/t${l.korpus}-${l.number}/` : `/zhk/${l.zhk}/kvartira/k${l.korpus}-${l.number}/`;
 
-const z = (zhk: ZhkRef) => ({ zhk: zhk.slug });
+const zp = (zhk: ZhkRef, rest = '') => `/zhk/${zhk.slug}/${rest}`;
+
+/**
+ * Конструкторы URL — шаблонными строками, без ROUTES, compile() и build(): объект `url` в клиентском чанке ≈ 0,4 КБ br
+ * вместо 2,1 (ревью r2, perf п. 4). Равенство с build(route(T).p, …) и match() → T по каждому конструктору и всем
+ * значениям словарей — routes.test.ts; параметры проверяют типы (Tip, Way, CompanyPage, LegalDoc, ServicePage).
+ */
 export const url = {
   home: () => '/',
-  zhkList: () => build(route('T02').p),
-  zhk: (zhk: ZhkRef) => build(route('T03').p, z(zhk)),
-  catalog: (zhk: ZhkRef) => build(route('T04').p, z(zhk)),
-  tip: (zhk: ZhkRef, tip: Tip) => build(route('T05').p, { ...z(zhk), tip }),
-  townhouses: (zhk: ZhkRef) => build(route('T05t').p, z(zhk)),
-  plans: (zhk: ZhkRef) => build(route('T06').p, z(zhk)),
-  plan: (fp: PlanRef) => build(route('T07').p, { zhk: fp.zhk, plan: fp.slug }),
+  zhkList: () => '/zhk/',
+  zhk: (zhk: ZhkRef) => zp(zhk),
+  catalog: (zhk: ZhkRef) => zp(zhk, 'kvartiry/'),
+  tip: (zhk: ZhkRef, tip: Tip) => zp(zhk, `kvartiry/${tip}/`),
+  townhouses: (zhk: ZhkRef) => zp(zhk, 'taunhausy/'),
+  plans: (zhk: ZhkRef) => zp(zhk, 'planirovki/'),
+  plan: (fp: PlanRef) => `/zhk/${fp.zhk}/planirovki/${fp.slug}/`,
   lot: lotPath,
-  chess: (zhk: ZhkRef, k = 1) => (k === 1 ? build(route('T09').p, z(zhk)) : build(route('T09k').p, { ...z(zhk), k2: k })),
-  genplan: (zhk: ZhkRef) => build(route('T10').p, z(zhk)),
-  hod: (zhk: ZhkRef) => build(route('T11').p, z(zhk)),
-  location: (zhk: ZhkRef) => build(route('T12').p, z(zhk)),
-  gallery: (zhk: ZhkRef) => build(route('T13').p, z(zhk)),
-  docs: (zhk: ZhkRef) => build(route('T14').p, z(zhk)),
-  kvartiry: () => build(route('T15').p),
-  facet: (facet: string) => (facet === 'taunhausy' ? '/taunhausy/' : build(route('T16').p, { facet })),
-  kakKupit: () => build(route('T17').p),
-  way: (way: Way) => build(route('T18').p, { way }),
-  akcii: () => build(route('T19').p),
-  offer: (slug: string) => build(route('T20').p, { slug }),
-  news: (n = 1) => (n === 1 ? build(route('T21').p) : build(route('T21p').p, { n })),
-  newsItem: (slug: string) => build(route('T22').p, { slug }),
-  journal: () => build(route('T23').p),
-  article: (slug: string) => build(route('T23a').p, { slug }),
-  hodHub: () => build(route('T24').p),
-  commercial: () => build(route('T25').p),
-  parking: () => build(route('T26').p),
-  company: (s: CompanyPage) => build(route('T27').p, { s }),
-  legal: () => build(route('T28').p),
-  legalDoc: (doc: LegalDoc) => build(route('T28d').p, { doc }),
-  service: (s: ServicePage) => build(route('T29').p, { s }),
+  chess: (zhk: ZhkRef, k = 1) => zp(zhk, k === 1 ? 'shahmatka/' : `shahmatka/k${k}/`),
+  genplan: (zhk: ZhkRef) => zp(zhk, 'genplan/'),
+  hod: (zhk: ZhkRef) => zp(zhk, 'hod-stroitelstva/'),
+  location: (zhk: ZhkRef) => zp(zhk, 'lokaciya/'),
+  gallery: (zhk: ZhkRef) => zp(zhk, 'galereya/'),
+  docs: (zhk: ZhkRef) => zp(zhk, 'dokumenty/'),
+  kvartiry: () => '/kvartiry/',
+  facet: (facet: string) => (facet === 'taunhausy' ? '/taunhausy/' : `/kvartiry/${facet}/`),
+  kakKupit: () => '/kak-kupit/',
+  way: (way: Way) => `/kak-kupit/${way}/`,
+  akcii: () => '/akcii/',
+  offer: (slug: string) => `/akcii/${slug}/`,
+  news: (n = 1) => (n === 1 ? '/novosti/' : `/novosti/stranica-${n}/`),
+  newsItem: (slug: string) => `/novosti/${slug}/`,
+  journal: () => '/zhurnal/',
+  article: (slug: string) => `/zhurnal/${slug}/`,
+  hodHub: () => '/hod-stroitelstva/',
+  commercial: () => '/kommercheskaya-nedvizhimost/',
+  parking: () => '/parking-i-kladovye/',
+  company: (s: CompanyPage) => `/${s}/`,
+  legal: () => '/pravovaya-informaciya/',
+  legalDoc: (doc: LegalDoc) => `/pravovaya-informaciya/${doc}/`,
+  service: (s: ServicePage) => `/${s}/`,
 } as const;

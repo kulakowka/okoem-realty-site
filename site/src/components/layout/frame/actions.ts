@@ -1,8 +1,9 @@
 // [data-act] (§7.3 Е): fav · cmp · share · copy · print; счётчики ♡ ⇄ в шапке и баре; pageshow.persisted — пересчёт.
 // Формат хранилища — 80 §80.12: `{v:1, items:[{id, t, …}]}`, новые первыми, ≤ 50 / 4; старый массив id читается;
 // запись шлёт `store:change` (его слушают <fav-list> и <lot-filter>), чужая вкладка — `storage`.
+// Тост — динамическим импортом по первому сообщению (L2 core ≤ 2,6 КБ br, D107). [data-carry] — фильтр в query ссылки.
 // TODO(convert): перейти на fav / cmp / onStore из lib/storage.ts (снимок цены и подписи — favSnapshot catalog).
-import { toast } from './toast';
+const toast = (...a: Parameters<typeof import('./toast').toast>) => void import('./toast').then((m) => m.toast(...a));
 
 const KEYS = { fav: 'fav.v1', cmp: 'cmp.v1' } as const;
 const LIMIT = { fav: 50, cmp: 4 } as const;
@@ -70,7 +71,23 @@ function toggle(k: Kind, id: string, b: HTMLElement) {
   if (k === 'fav' && href) toast('Добавлено в избранное', { href, label: 'Открыть' });
 }
 
+/**
+ * [data-carry] (20 §20.0 п. 5, §20.8.3, 50 §50.2 п. 1): SSR-ссылка — на чистый путь (`[param-href]`), фильтр
+ * `{"korpus":"4"}` дописывается в query в момент перехода — L0 ставит html.q, выдача рисует его с первой отрисовки.
+ * href меняется до действия по умолчанию: работает и обычный клик, и в новой вкладке (Ctrl/⌘, средняя кнопка)
+ */
+function carry(e: Event) {
+  const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[data-carry]');
+  if (!a || a.search) return;
+  try {
+    const q = Object.entries(JSON.parse(a.dataset.carry ?? '') as Record<string, unknown>).map(([k, v]) => [k, String(v)]);
+    a.search = new URLSearchParams(q).toString().replace(/%2C/g, ',');
+  } catch {}
+}
+
 export function initActions() {
+  document.addEventListener('click', carry, true);
+  document.addEventListener('auxclick', carry, true);
   document.addEventListener('click', (e) => {
     const b = (e.target as Element).closest?.<HTMLElement>('[data-act]');
     if (!b) return;

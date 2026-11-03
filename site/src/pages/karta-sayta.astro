@@ -35,12 +35,14 @@ interface Group {
   title: string;
   note?: string;
   links: MapLink[];
+  /** Строки в 2–3 строки (заголовки акций и статей) — с зазором между пунктами */
+  long?: boolean;
 }
 const groups: Group[] = [
   { title: 'Подборки квартир', note: 'По всем жилым комплексам', links: map.facets },
   { title: 'Покупка', note: 'Способы оплаты и сделка', links: map.ways },
-  { title: 'Акции', links: map.offers },
-  { title: 'Новости и журнал', links: map.media },
+  { title: 'Акции', links: map.offers, long: true },
+  { title: 'Новости и журнал', links: map.media, long: true },
   { title: 'Компания', note: 'О нас, контакты и правовая информация', links: map.company },
 ].filter((g) => g.links.length);
 ---
@@ -106,7 +108,7 @@ const groups: Group[] = [
                 </div>
                 {z.facets.length > 0 && (
                   <div>
-                    <h4 class="site-map__label">{tp('Квартиры по типам')}</h4>
+                    <h4 class="site-map__label">{tp('Типы квартир')}</h4>
                     <ul class="site-map__links" role="list">
                       {z.facets.map((l) => (
                         <li>
@@ -139,7 +141,7 @@ const groups: Group[] = [
           <h2 id={`map-g${i}`}>{tp(g.title)}</h2>
           {g.note && <p class="site-map__note">{tp(g.note)}</p>}
         </div>
-        <ul class="site-map__links" role="list">
+        <ul class:list={['site-map__links', g.long && 'site-map__links--long']} role="list">
           {g.links.map((l) => (
             <li>
               <a href={l.path}>{tp(l.label)}</a>

@@ -45,8 +45,9 @@ export interface ImgPreset {
   sizes: string;
   /** AVIF-качество: 50, у LCP — 45 */
   q?: number;
-  /** Место уже 160 px хотя бы на одной ширине — метка ИИ `size="s"` «ИИ» (§7.3 Г); иначе — по `sizes` в px */
-  small?: boolean;
+  /** Метка ИИ (§7.3 Г, 70 §70.15.3 «кадр < 160 px — «ИИ»»): `true` — место всегда < 160; `'auto'` — переходит
+   *  через 160 по ширинам окна (метку выбирает CSS по ширине кадра); без флага — по px-слотам `sizes` */
+  small?: boolean | 'auto';
 }
 
 const MOB = '(width < 37.5em)';
@@ -102,8 +103,12 @@ export const IMG = {
     sources: [{ crop: '3x2', widths: [360, 540, 720, 1080, 1440] }],
   },
   zhkCompact: { name: 'zhkCompact', sizes: SIZES_3, sources: [{ crop: '3x2', widths: [360, 540, 720] }] },
-  // карточка мега-меню 170–243 px на 1024–1599: полная метка «Визуализация · ИИ» (≈ 160) не влезает в одну строку
-  zhkMenu: { name: 'zhkMenu', sizes: '(min-width:100em) 269px, 18vw', small: true, sources: [{ crop: '4x3', widths: [320, 640] }] },
+  // карточка мега-меню: 64–79.99em — сетка 3 × 2 (≈ 299 px на 1024), ≥ 80em — 5 в ряд (211–269): метка ИИ полная
+  zhkMenu: {
+    name: 'zhkMenu',
+    sizes: '(min-width:100em) 269px, (min-width:80em) 18vw, calc((100vw - 128px) / 3)',
+    sources: [{ crop: '4x3', widths: [320, 640] }],
+  },
   interior: {
     name: 'interior',
     sizes: '(min-width:64em) 58vw, 100vw',
@@ -131,12 +136,6 @@ export const IMG = {
   },
   cover: { name: 'cover', sizes: SIZES_3, sources: [{ crop: '4x3', widths: [360, 540, 720, 1080] }] },
   coverRow: { name: 'coverRow', sizes: '96px', small: true, sources: [{ crop: '4x3', widths: [240, 360] }] },
-  /** Карточка ленты T21 и B16 (30 §30.9.3, content): < 37.5em — строка 96 × 72, шире — плитка 4:3 по SIZES_3 */
-  newsTile: {
-    name: 'newsTile',
-    sizes: SIZES_3.replace(/calc\(100vw - 32px\)$/, '96px'),
-    sources: [{ crop: '4x3', widths: [240, 360, 540, 720, 1080] }],
-  },
 } as const satisfies Record<string, ImgPreset>;
 
 /**
@@ -169,6 +168,8 @@ export interface Rendered {
   frame: MediaFrame;
   sources: { media?: string; srcset: string; width: number; height: number }[];
   img: { src: string; width: number; height: number };
+  /** Фокус кадра самого широкого источника (его координаты): там бокс cover чаще всего уже пропорции кадра */
+  focus: readonly [number, number];
   preloads: Preload[];
   placeholder: boolean;
 }
@@ -181,11 +182,30 @@ export function frameOf(id: string, crop?: string): MediaFrame {
   return f;
 }
 
-/** Метка ИИ — короткая «ИИ» (§7.3 Г «< 160 px — size="s"»): флаг пресета или любой px-слот `sizes` < 160 (у плитки
- *  ленты 96 px на мобайле — тоже «ИИ» на всех ширинах: одна разметка, метка не вылезает за кадр нигде) */
-export function isSmall(preset: Pick<ImgPreset, 'sizes' | 'small'>): boolean {
-  if (preset.small) return true;
-  return [...preset.sizes.matchAll(/(?:^|[\s,])(\d+(?:\.\d+)?)px(?:\s*(?:,|$))/g)].some((m) => Number(m[1]) < 160);
+/** Порог короткой метки ИИ, px (70 §70.15.3) — тот же в CSS (`@container` у `.img--ai-auto`, base.css) */
+export const AI_SMALL = 160;
+
+/**
+ * Размер метки ИИ по месту вывода (§7.3 Г): `s` — «ИИ» на всех ширинах (место всегда < 160 px), `m` — полная,
+ * `auto` — полная в разметке, «ИИ» по `@container` кадра < 160 px (плитка ленты 96 px на мобайле и шире на планшете,
+ * карточка мега-меню). Без флага пресета — по слотам `sizes`: все в px и < 160 — `s`, часть — `auto`
+ */
+export function aiBadgeSize(preset: Pick<ImgPreset, 'sizes' | 'small'>): 's' | 'm' | 'auto' {
+  if (preset.small === true) return 's';
+  if (preset.small === 'auto') return 'auto';
+  const slots = preset.sizes.split(',').map((x) => /(?:^|\s)(\d+(?:\.\d+)?)px\s*$/.exec(x.trim())?.[1]);
+  const tiny = slots.filter((px) => px !== undefined && Number(px) < AI_SMALL).length;
+  return tiny === 0 ? 'm' : tiny === slots.length ? 's' : 'auto';
+}
+
+/**
+ * Фокус кадра для `object-fit: cover` (30 §30.9.4, ревью media r2 design): `.img--fx-*` (префикс fx не наш) и `.fy-*`
+ * по `focus` манифеста шагом
+ * 25 % (CSS — base.css, `object-position: var(--fx) var(--fy)`); центр (50) класса не даёт
+ */
+export function focusClass([x, y]: readonly [number, number]): string[] {
+  const q = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 4) * 25;
+  return [q(x) !== 50 && `img--fx-${q(x)}`, q(y) !== 50 && `fy-${q(y)}`].filter((c): c is string => !!c);
 }
 
 /** Ширины srcset: ≤ ширины источника — больше прижимаются к ней (без повторов), порядок сохраняется */
@@ -215,6 +235,7 @@ export async function render(id: string, preset: ImgPreset): Promise<Rendered> {
     frame: main,
     sources,
     img: { src: jpeg.src, width: jpegFrom.frame.w, height: jpegFrom.frame.h },
+    focus: jpegFrom.frame.focus,
     preloads: sources.map((s) => ({ imagesrcset: s.srcset, imagesizes: preset.sizes, media: s.media })),
     placeholder: !!main.placeholder,
   };

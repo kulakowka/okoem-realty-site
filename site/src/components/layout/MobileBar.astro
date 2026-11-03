@@ -3,38 +3,16 @@
 // подпись ≤ 8 знаков; Primary — короткая barLabel, aria-label начинается с видимого (2.5.3). Порядок «Звонок → Написать»
 // везде. < 22.5em — минус первый слот (container query). Профиль `lot`: цена — слот страницы, иконка одна (Звонок).
 // Состав — barModel() (bar.ts): малый остаток catalog и /izbrannoe/ — «Записаться», бронь лота — «Сообщить».
-import type { BarProfile } from '~/types/contracts';
-import { match } from '~/lib/routes';
-import { pubOf } from '~/lib/published';
-import { lotView } from '~/lib/catalog/indexes';
 import Icon from '../ui/Icon.astro';
-import { company, zhkBySlug } from './chrome-data';
-import { barModel, type BarPrimary } from './bar';
-import type { ViewingTo } from './cta';
+import type { BarModel, BarPrimary } from './bar';
 
 interface Props {
-  profile: BarProfile;
-  path: string;
+  /** pageBar() — Base считает модель один раз: по ней же добирает шаблоны #lead */
+  bar: BarModel;
   /** Дата старта продаж ВЛ (D83): после неё Primary профиля presale — callback */
   salesStart?: string;
-  /** На странице есть <Quiz>: Primary `home` открывает #quiz */
-  quiz?: boolean;
-  viewing?: ViewingTo;
 }
-const { profile, path, salesStart, quiz, viewing } = Astro.props;
-const m = match(path);
-const zhk = m?.params.zhk ? zhkBySlug(m.params.zhk) : undefined;
-const lotId = profile === 'lot' ? pubOf(path)?.ctx.lot : undefined;
-const bar = barModel({
-  profile,
-  t: m?.route.t,
-  way: m?.route.t === 'T18' ? m.params.way : undefined,
-  zhk,
-  phone: company.phone,
-  quiz,
-  lotStatus: lotId ? lotView(lotId).status : undefined,
-  viewing,
-});
+const { bar, salesStart } = Astro.props;
 const { slots, primary, after } = bar;
 const cta = (p: BarPrimary, extra?: Record<string, string>) => ({
   class: 'btn btn--primary bar__cta',

@@ -1,7 +1,8 @@
 ---
 // Футер (20 §20.2.8, 70 §70.14.5, 30 §30.8, D81): pine-950; ≥ 64em — 5 колонок + юр. полоса во всю ширину;
 // < 64em — <details>, «Связь» первая и открыта. Ссылки — только опубликованное; ИНН и ОГРН нет (D32).
-// Юр. полоса: Dz Г → агент застройщиков → price full → render → demo footer → правовые ссылки.
+// Юр. полоса (70 §70.14.5): Dz Г → агент застройщиков → price full → render → demo footer → Правовая информация ·
+// Политика · Файлы cookie · Доступность · Карта сайта · [Настройки cookie] (при ID) · Новости в Telegram → © {founded}–{год}.
 // Каркас ≤ 450 узлов ([chrome-dom]): шевроны колонок — CSS, мессенджеры — текстом.
 import { PUBLIC_YM_ID } from 'astro:env/client';
 import { hoursLegal, hoursText } from '~/lib/format';
@@ -30,13 +31,11 @@ const legal = [
   pub(url.legalDoc('cookies'), LEGAL_LABELS.cookies),
   pub(url.legalDoc('dostupnost'), LEGAL_LABELS.dostupnost),
   pub(url.company('karta-sayta'), COMPANY_LABELS['karta-sayta']),
-  pub(url.company('o-proekte'), COMPANY_LABELS['o-proekte']),
 ].filter(Boolean) as { href: string; label: string }[];
 const cols = footerColumns();
 const channels = [
   { href: company.channels.max.url, label: 'MAX' },
   { href: company.channels.vk.url, label: 'ВКонтакте' },
-  { href: company.channels.telegram.url, label: 'Новости в Telegram' },
 ];
 ---
 
@@ -117,9 +116,12 @@ const channels = [
             </button>
           </li>
         )}
+        <li>
+          <a href={company.channels.telegram.url}>Новости в Telegram</a>
+        </li>
       </ul>
       <p class="ftr__copy">
-        © 2011–{year} «Окоём»{SITE_DEMO && ' (демо)'}
+        © {company.founded}–{year} «Окоём»{SITE_DEMO && ' (демо)'}
       </p>
     </div>
   </div>

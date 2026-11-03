@@ -22,6 +22,9 @@ import { match } from '~/lib/routes';
 import { l0 } from '~/components/layout/l0';
 import { SITE_DEMO, zhkBySlug } from '~/components/layout/chrome-data';
 import { viewingTo } from '~/components/layout/cta';
+import { pageLeadForms } from '~/components/layout/bar';
+import { pageBar } from '~/components/layout/bar-page';
+import { legalVer } from '~/components/layout/legal-ver';
 import { DEMO_PRINT_TEXT } from '~/components/ui/disclaimer';
 import DemoBar from '~/components/layout/DemoBar.astro';
 import Header from '~/components/layout/Header.astro';
@@ -54,11 +57,14 @@ const heroCta = /\sdata-hero-cta[\s>=]/.test(hero);
 const over = page === 'show' && /\sdata-lcp[\s>=]/.test(hero);
 const quiz = /\sid="quiz"/.test(content);
 const viewing = viewingTo({ path, leadForms, html: hero + content });
+const barModel = pageBar({ profile: barProfile, path, quiz, viewing });
+// шаблон формы Primary бара, если её нет ни в leadForms, ни inline (80 §80.1)
+const forms = pageLeadForms(leadForms, barModel, hero + content);
 // печать (70 §70.15.5): строка демо и адрес страницы — .u-print в [data-nosnippet], на экране скрыта
 const pageUrl = `${(PUBLIC_SITE_URL ?? Astro.site?.href ?? 'https://localhost').replace(/\/$/, '')}${path}`;
 const print = SITE_DEMO ? `${DEMO_PRINT_TEXT} · ${pageUrl}` : pageUrl;
 const subnavAfterHero = t === 'T03';
-const consentVersion = PUBLIC_YM_ID ? 'cookies@1' : undefined; // TODO(content): версия из src/content/legal/cookies.md
+const consentVersion = PUBLIC_YM_ID ? legalVer('cookies') : undefined;
 const L0 = l0({ json: catalogUrl, consentVersion }); // preload JSON при заходе с ?фильтрами (D107)
 const preload = Astro.locals.preload ?? [];
 ---
@@ -67,8 +73,8 @@ const preload = Astro.locals.preload ?? [];
 <html
   lang="ru"
   class:list={[heroCta && barProfile !== 'lot' && 'cta-in-view', !heroCta && 'hero-passed']}
-  data-pd-ver="soglasie-pd@1"
-  data-ad-ver="soglasie-reklama@1"
+  data-pd-ver={legalVer('soglasie-pd')}
+  data-ad-ver={legalVer('soglasie-reklama')}
   data-start={start.join(' ') || undefined}
   data-end={end.join(' ') || undefined}
 >
@@ -97,7 +103,7 @@ const preload = Astro.locals.preload ?? [];
     {zhk && !subnavAfterHero && <SubNav zhk={zhk} path={path} viewing={viewing} />}
     <div data-nosnippet>
       <p class="u-print">{print}</p>
-      <MobileBar profile={barProfile} path={path} salesStart={salesStart} quiz={quiz} viewing={viewing}>
+      <MobileBar bar={barModel} salesStart={salesStart}>
         <Fragment set:html={bar} />
       </MobileBar>
       {consentVersion && <CookieBanner version={consentVersion} />}
@@ -109,7 +115,7 @@ const preload = Astro.locals.preload ?? [];
       <Fragment set:html={content} />
     </main>
     <Footer viewing={viewing} />
-    <LeadDialog forms={leadForms} context={leadContext} />
+    <LeadDialog forms={forms} context={leadContext} />
     <WriteSheet />
     <template id="tpl-menu">
       <MobileMenu quiz={quiz} viewing={viewing} />

@@ -64,8 +64,9 @@ addEventListener(
 );
 if (!('command' in HTMLButtonElement.prototype) || !('closedBy' in HTMLDialogElement.prototype)) void import('../ui/dialog-fallback');
 document.querySelectorAll('.q [data-load="query"]').forEach((el) => up(el.localName));
-// #prog=… (заход с параметрами калькулятора) — остров пока не будим: применение hash сдвигает раскладку (CLS 0,19,
-// ревью buy r1 perf); включить вместе с правкой buy P1-1 и e2e на CLS: if (/^#prog=/.test(location.hash)) up('mortgage-calc')
+// #prog=… (заход с параметрами калькулятора): остров сразу — он не трогает тронутые до загрузки поля, а на экране без
+// ввода ждёт первого касания (CLS 0, ревью buy r1 perf P1-1 закрыт buy; e2e на CLS — qa)
+if (/^#prog=/.test(location.hash)) up('mortgage-calc');
 // крошки на мобайле — прокрутка к концу (30 §30.7.5): текущая страница в поле зрения с первой отрисовки
 document.querySelectorAll('.crumbs ol').forEach((o) => (o.scrollLeft = o.scrollWidth));
 const start = () =>
