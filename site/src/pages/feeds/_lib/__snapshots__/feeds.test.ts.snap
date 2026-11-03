@@ -11,11 +11,11 @@ exports[`YML «Квартиры в ЖК»: структура и данные > 
  <set-ids>tz</set-ids>
  <picture>https://okoem.example/plans/tz-3e-62m.png</picture>
  <description>2-комнатные квартиры и евротрёшки в ЖК «Тихий затон»: 110 в продаже, 61,8–76,2 м², 5 планировок, от 19,9 млн ₽ на 1 ноября 2026. Застройщик — ООО «СЗ „Окоём Затон“». Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на 1 ноября 2026, не оферта. Демо-проект: компания вымышленная.</description>
- <param name="Конверсия">Звонок</param>
- <param name="Тип предложения">Квартира</param>
- <param name="Рынок жилья">Новостройка</param>
+ <param name="Конверсия">1</param>
+ <param name="Тип предложения">Продажа</param>
+ <param name="Рынок жилья">Первичный</param>
  <param name="Число комнат">2</param>
- <param name="Площадь" unit="м²">61.8</param>
+ <param name="Площадь">61.8</param>
  <param name="Число объявлений">110</param>
 </offer>
 "
@@ -52,11 +52,11 @@ exports[`YRL realty: структура и данные > снапшот офф�
   <unit>кв. м</unit>
  </area>
  <living-space>
-  <value>27.24</value>
+  <value>27.64</value>
   <unit>кв. м</unit>
  </living-space>
  <kitchen-space>
-  <value>21.83</value>
+  <value>21.84</value>
   <unit>кв. м</unit>
  </kitchen-space>
  <image tag="plan">https://okoem.example/plans/tz-3e-72m.png</image>
