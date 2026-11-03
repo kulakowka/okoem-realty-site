@@ -1,6 +1,6 @@
 [
   { "t": "T01", "url": "/", "variant": "main", "lcp": "img[data-lcp]", "pending": true },
-  { "t": "T02", "url": "/zhk/", "variant": "main", "lcp": "img[data-lcp]", "pending": true },
+  { "t": "T02", "url": "/zhk/", "variant": "main", "lcp": "img[data-lcp], h1, [data-disclaimer]", "pending": true },
   { "t": "T03", "url": "/zhk/tihiy-zaton/", "variant": "tz", "lcp": "img[data-lcp]", "pending": true },
   { "t": "T03", "url": "/zhk/starye-lipy/", "variant": "sl", "lcp": "img[data-lcp]", "pending": true },
   { "t": "T03", "url": "/zhk/vysokiy-lug/", "variant": "vl", "lcp": "img[data-lcp]", "pending": true },

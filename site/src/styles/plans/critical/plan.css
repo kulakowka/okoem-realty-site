@@ -23,20 +23,30 @@
     block-size: calc(100% - 2 * var(--space-4));
     overflow: visible;
   }
+  /* варианты подписи по --plan-k (lib/plan/labels.ts, D110 п. 4): n — < 480, m — 480–719, w — ≥ 720 */
+  :is(.plan-v-m, .plan-v-mw, .plan-v-w) {
+    display: none;
+  }
   @container plan (min-width: 480px) {
     .plan {
       --plan-k: 0.62;
     }
-    .plan-mark--alt {
+    .plan-v-n {
       display: none;
     }
-    .plan-label.plan-label--alt {
+    :is(.plan-v-m, .plan-v-mw) {
       display: inline;
     }
   }
   @container plan (min-width: 720px) {
     .plan {
       --plan-k: 0.45;
+    }
+    :is(.plan-v-nm, .plan-v-m) {
+      display: none;
+    }
+    .plan-v-w {
+      display: inline;
     }
   }
 
@@ -64,7 +74,7 @@
   .plan-hatch {
     stroke: var(--chalk-300);
   }
-  :is(.plan-out, .plan-win, .plan-leaf, .plan-arc, .plan-furn, .plan-stair, .plan-dims path, .plan-mark circle, .plan-rose circle) {
+  :is(.plan-out, .plan-win, .plan-leaf, .plan-arc, .plan-furn, .plan-stair, .plan-dims path, .plan-mark circle, .plan-rose-s) {
     vector-effect: non-scaling-stroke;
   }
   .plan-out {
@@ -134,10 +144,6 @@
   .plan-label--hall {
     stroke: var(--plan-hall);
   }
-  /* строка вместо номера — только в широком контейнере (см. @container выше) */
-  .plan-label--alt {
-    display: none;
-  }
   .plan-mark circle {
     fill: var(--chalk-0);
     stroke: var(--ink-800);
@@ -164,13 +170,14 @@
   :is(.plan-box, .plan-view):has(input[name='plan-furn']:not(:checked)) .plan-furn {
     opacity: 0;
   }
-  .plan-rose circle {
-    fill: var(--chalk-0);
-    stroke: var(--stone-600);
-    stroke-width: 1px;
-  }
+  /* роза: игла, север залит, юг — контуром; «С» над остриём */
   .plan-rose :is(path, text) {
     fill: var(--ink-800);
+  }
+  .plan-rose .plan-rose-s {
+    fill: var(--chalk-0);
+    stroke: var(--ink-800);
+    stroke-width: 1px;
   }
   .plan-rose text {
     font-weight: 600;
@@ -191,8 +198,11 @@
     .plan-label {
       stroke: Canvas;
     }
-    :is(.plan-win, .plan-leaf, .plan-out, .plan-mark circle) {
+    :is(.plan-win, .plan-leaf, .plan-out, .plan-mark circle, .plan-rose-s) {
       stroke: CanvasText;
+    }
+    .plan-rose .plan-rose-s {
+      fill: Canvas;
     }
   }
 }

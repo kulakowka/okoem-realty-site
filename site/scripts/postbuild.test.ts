@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { BOOT_MAX, fixHyphens, fuseRule, injectFuse, inlineBoot, orphans, pageHashes, rewriteCsp, staticImportsOf } from './postbuild.mjs';
+import {
+  BOOT_MAX,
+  fixHyphens,
+  fuseRule,
+  injectFuse,
+  inlineBoot,
+  mainJpegs,
+  orphans,
+  pageHashes,
+  rewriteCsp,
+  sitemapImages,
+  staticImportsOf,
+} from './postbuild.mjs';
 import { stripPreloadHelper } from './no-preload-helper.mjs';
 
 const page = (head: string, body = '') =>
@@ -101,5 +113,37 @@ describe('postbuild: неиспользуемые оригиналы (шаг 5)'
     expect(orphans(['a.1.jpg', 'b.2.avif', 'c.3.jpg'], ['<img src="/_astro/a.1.jpg">', 'srcset="/_astro/b.2.avif 768w"'])).toEqual([
       'c.3.jpg',
     ]);
+  });
+});
+
+describe('postbuild: картинки sitemap (шаг 6, 50 §50.11)', () => {
+  const S = 'https://okoem.demo.antonkulakov.com';
+  const html = (imgs: string[]) =>
+    `<html><body><header><img src="/_astro/logo.jpg"></header><main>${imgs.map((i) => `<picture><img src="${i}" alt=""></picture>`).join('')}</main></body></html>`;
+  it('JPEG <img src> только из <main>, без повторов', () => {
+    expect(mainJpegs(html(['/_astro/a.jpg', '/_astro/b.jpeg', '/_astro/a.jpg', '/plans/x.png']))).toEqual([
+      '/_astro/a.jpg',
+      '/_astro/b.jpeg',
+    ]);
+  });
+  it('T03 и T13 получают кадры страницы (≤ 10), прочие и T07 с PNG — как были', () => {
+    const xml = [
+      `<url><loc>${S}/zhk/tihiy-zaton/</loc><lastmod>2026-11-01</lastmod></url>`,
+      `<url><loc>${S}/zhk/tihiy-zaton/galereya/</loc></url>`,
+      `<url><loc>${S}/kvartiry/</loc></url>`,
+      `<url><loc>${S}/zhk/tihiy-zaton/planirovki/2e-44m/</loc><image:image><image:loc>${S}/plans/tz-2e-44m.png</image:loc></image:image></url>`,
+    ].join('\n');
+    const pages: Record<string, string> = {
+      '/zhk/tihiy-zaton/': html(['/_astro/tz-EXT.jpg', '/_astro/tz-AER.jpg']),
+      '/zhk/tihiy-zaton/galereya/': html(Array.from({ length: 14 }, (_, i) => `/_astro/g${i}.jpg`)),
+      '/kvartiry/': html(['/_astro/k.jpg']),
+    };
+    const out = sitemapImages(xml, (p: string) => pages[p]);
+    expect(out).toContain(
+      `<url><loc>${S}/zhk/tihiy-zaton/</loc><lastmod>2026-11-01</lastmod><image:image><image:loc>${S}/_astro/tz-EXT.jpg</image:loc></image:image><image:image><image:loc>${S}/_astro/tz-AER.jpg</image:loc></image:image></url>`,
+    );
+    expect(out.split('\n')[1]?.match(/<image:image>/g)).toHaveLength(10);
+    expect(out).toContain(`<url><loc>${S}/kvartiry/</loc></url>`);
+    expect(out.split('\n')[3]?.match(/<image:image>/g)).toHaveLength(1);
   });
 });

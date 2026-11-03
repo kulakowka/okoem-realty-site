@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "astro dev --port ${DEV_PORT:-$(node scripts/qa/port.mjs --dev)}",
-    "prebuild": "node scripts/build-tokens.mjs --check && node scripts/plans/derive.mjs --check && node scripts/plans/scaffold.mjs --check && node scripts/catalog/check.mjs && node scripts/catalog/client.mjs && node scripts/catalog/landings.mjs --check && node scripts/ph-stub.mjs",
+    "prebuild": "node scripts/build-tokens.mjs --check && node scripts/plans/derive.mjs --check && node scripts/plans/scaffold.mjs --check && node scripts/catalog/check.mjs && node scripts/catalog/client.mjs && node scripts/catalog/landings.mjs --check && node scripts/media/placeholders.mjs && node scripts/media/import-media.mjs --crops",
     "build": "astro build",
     "check": "astro check",
     "tokens": "node scripts/build-tokens.mjs",
@@ -19,7 +19,7 @@
     "media:stub": "node scripts/ph-stub.mjs --write",
     "fonts": "bash scripts/build-fonts.sh",
     "test:unit": "vitest run",
-    "test:data": "vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog",
+    "test:data": "vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog src/pages/feeds",
     "test:plans": "vitest run src/lib/plan",
     "serve": "node scripts/qa/h2.mjs ${OUT_DIR:-dist} ${PORT:-$(node scripts/qa/port.mjs)} --mode ${INDEXING_MODE:-closed}",
     "test:lh": "node scripts/qa/lh.mjs https://localhost:${PORT:-$(node scripts/qa/port.mjs)} dist-report/lh/open",

@@ -119,6 +119,10 @@ describe('паспорт вида (10 §10.12)', () => {
     expect(v('yard', 0.05)).toBe('9,4 ч солнца в марте');
     expect(v('street', 0.8)).toBe('9,4 ч солнца в марте');
     expect(viewLineKind({ side: 'yard', horizonKm: 0.05, sunHoursMarch: 0 })).toBe('sun');
+    // меньше часа — без «0 ч» (ящик catalog): та же ветка и иконка
+    expect(sp(viewLine({ side: 'yard', horizonKm: 0.05, sunHoursMarch: 0 }))).toBe('Меньше 1 ч солнца в марте');
+    expect(sp(viewLine({ side: 'street', horizonKm: 0.3, sunHoursMarch: 0.6 }))).toBe('Меньше 1 ч солнца в марте');
+    expect(sp(viewLine({ side: 'street', horizonKm: 0.3, sunHoursMarch: 1 }))).toBe('1 ч солнца в марте');
   });
 });
 

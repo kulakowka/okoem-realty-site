@@ -47,7 +47,8 @@ case $CMD in
     ln -s "$ROOT/site/node_modules" "$WT/site/node_modules"
     [[ -d $ROOT/site/.cache/astro ]] && cp -cR "$ROOT/site/.cache/astro" "$WT/site/.cache/astro"
     [[ -f $ROOT/site/scripts/qa/key.pem ]] && cp "$ROOT/site/scripts/qa/"{key,cert}.pem "$WT/site/scripts/qa/"
-    git -C "$WT" config --worktree core.excludesFile "$ROOT/site/scripts/qa/zone.exclude"
+    # media держит настоящие мастера (LFS) и кропы — исключения симлинков ей не нужны (просьба content)
+    [[ $Z == media ]] || git -C "$WT" config --worktree core.excludesFile "$ROOT/site/scripts/qa/zone.exclude"
     echo "zone.sh: $WT (zone/$Z от $FROM) · порт $PORT, astro dev $((PORT - 100)) · сборка → $OUT"
     ;;
   build)
@@ -63,7 +64,9 @@ case $CMD in
   dev)
     need_wt
     cd "$WT/site"
-    OKOEM_ROOT=$ROOT DEV_PORT=$((PORT - 100)) exec npm run dev
+    # lock dev-сервера Astro 7 лежит в общем node_modules (симлинк на main): без --ignore-lock второй astro dev видит
+    # чужой сервер и выходит; останавливать — Ctrl-C своего процесса, не `astro dev stop` (гасит записанный в lock)
+    OKOEM_ROOT=$ROOT DEV_PORT=$((PORT - 100)) exec npm run dev -- --ignore-lock
     ;;
   accept)
     need_wt
