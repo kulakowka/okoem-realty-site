@@ -1,6 +1,8 @@
 /* lot (§7.2): планировки, лот, вьюер, шахматка, генплан-страница — часть catalog.css (<link> после hero, D76).
    Критическое 1Э — lot/critical/*.css у страниц. Здесь — PlanCard для чужих страниц, вьюер плана и блоки T06–T08. */
 @import './plan-card.css';
+@import './chess.css';
+@import './genplan.css';
 
 @layer components {
   /* ── Шапка блока, сетки карточек ── */

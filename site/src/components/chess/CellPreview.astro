@@ -1,0 +1,42 @@
+---
+// Превью ячейки `#cell-preview` (§7.3 Д, D91 п. 6, 30 §30.14.4, 40 §40.7.2): немодальная <section popover="manual"> в
+// слоте бара, только на касании — открывает <chess-grid>. SSR — первая свободная квартира страницы (валидная разметка
+// без JS); остров меняет слоты по `data-json` ячейки. ✕ — popovertarget (без JS), Esc и возврат фокуса — остров.
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import HorizonMeter from '~/components/ui/HorizonMeter.astro';
+import Icon from '~/components/ui/Icon.astro';
+import type { LotView } from '~/types/catalog';
+import { previewTitle } from './cell';
+import { cellData } from './chess';
+
+interface Props {
+  lot: LotView;
+}
+const { lot } = Astro.props;
+const d = cellData(lot);
+---
+
+<section class="cell-preview" id="cell-preview" popover="manual" aria-labelledby="cell-preview-h" data-queue={lot.queue.id}>
+  <img class="cell-preview__plan" src={`/plans/${d[6]}.svg`} width="96" height="96" alt="" loading="lazy" decoding="async" />
+  <div class="cell-preview__body">
+    <h2 class="cell-preview__h" id="cell-preview-h" tabindex="-1">
+      {previewTitle(d)}
+    </h2>
+    <p class="cell-preview__price num" data-price>
+      {d[5]}
+    </p>
+    <HorizonMeter view={lot.view} variant="line" />
+    <a class="btn btn--primary cell-preview__go" href={lot.url}>
+      Открыть квартиру
+    </a>
+    <Disclaimer kind="zhk" zhk={lot.zhk.id} queue={lot.queue.id} />
+  </div>
+  <div class="cell-preview__acts">
+    <button class="btn btn--icon" type="button" data-act="fav" data-lot={lot.id} aria-pressed="false" aria-label="В избранное">
+      <Icon name="heart" />
+    </button>
+    <button class="btn btn--icon" type="button" popovertarget="cell-preview" popovertargetaction="hide" aria-label="Закрыть превью">
+      <Icon name="x" />
+    </button>
+  </div>
+</section>

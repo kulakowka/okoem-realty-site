@@ -1,0 +1,20 @@
+---
+// T09 «Шахматка» корпуса 1 `/zhk/{zhk}/shahmatka/` (SPEC §4.1, D44: tz, oy — sale, midrise, > 24 в продаже; i) из
+// published() (D79); разметка — ChessPage.
+import type { GetStaticPaths } from 'astro';
+// Критический CSS 1Э (первой строкой задаёт порядок @layer)
+import '~/styles/lot/critical/chess.css';
+import ChessPage from '~/components/chess/ChessPage.astro';
+import { zhkBySlug } from '~/components/layout/chrome-data';
+import { published } from '~/lib/published';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T09')
+    .map((p) => ({ params: { zhk: p.path.split('/')[2] } }))) satisfies GetStaticPaths;
+
+const zhk = zhkBySlug(Astro.params.zhk ?? '');
+if (!zhk) throw new Error(`T09: нет ЖК ${Astro.params.zhk}`);
+---
+
+<ChessPage zhk={zhk.id} korpus={1} />

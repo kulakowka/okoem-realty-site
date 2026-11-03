@@ -1,0 +1,90 @@
+/* T10 ниже 1Э (20 §20.12, 40 §40.7.4, D29): раскрытия `#k{n}` — :target, 0 JS; этажи `#k{n}-e{m}` — списки квартир.
+   Вход панели по hash — opacity + 8px за --dur-2, выход мгновенный. Часть catalog.css (lot/index.css). */
+@layer components {
+  .lot-gp-k,
+  .lot-gp-e {
+    display: none;
+  }
+  .lot-gp-k:is(:target, :has(:target)),
+  .lot-gp-e:target {
+    display: block;
+  }
+  .lot-gp-k h2 {
+    margin-block-end: var(--space-5);
+  }
+  .lot-gp-k__floors,
+  .lot-gp-k__plans,
+  .lot-gp-e__list {
+    display: grid;
+    margin: 0 0 var(--space-5);
+    padding: 0;
+    list-style: none;
+  }
+  .lot-gp-k__floors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .lot-gp-k__floor {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 48px;
+    padding-inline: var(--space-4);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-control);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font: 500 var(--fs-sm)/var(--lh-sm) var(--font-sans);
+    text-decoration: none;
+  }
+  .lot-gp-k__plans {
+    gap: var(--space-3);
+  }
+  .lot-gp-e h3 {
+    margin-block-end: var(--space-3);
+    font: 600 var(--fs-h4)/var(--lh-h4) var(--font-sans);
+  }
+  .lot-gp-e__list {
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .lot-gp-e__a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    min-block-size: 56px;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--chalk-300);
+    color: var(--ink-900);
+    font: 400 var(--fs-sm)/var(--lh-sm) var(--font-sans);
+    text-decoration: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lot-gp-k__floor:hover {
+      border-color: var(--ink-900);
+    }
+    .lot-gp-e__a:hover {
+      color: var(--pine-700);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lot-gp-k:is(:target, :has(:target)) {
+      transition:
+        opacity var(--dur-2) var(--ease-out),
+        translate var(--dur-2) var(--ease-out);
+    }
+    @starting-style {
+      .lot-gp-k:is(:target, :has(:target)) {
+        opacity: 0;
+        translate: 0 8px;
+      }
+    }
+  }
+  @media (min-width: 64em) {
+    .lot-gp-k__plans {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
+  }
+}

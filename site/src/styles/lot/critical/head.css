@@ -1,5 +1,8 @@
 /* Hero планировок T06, T07 (20 §20.1 «Ui», §20.9; 30 §30.4.3): крошки → H1 .main/.rest → сводка → Dz + Dp → ◀.
    Общая часть критических lot/critical/{plan,plans}.css — hero стоит в 1Э и рисуется до прихода site.css. */
+/* Порядок слоёв — и здесь: общий с другими страницами файл Vite выносит в отдельный чанк, а он встаёт в инлайн-CSS
+   первым, раньше чанка Base ([layer-order] budget) */
+@layer reset, tokens, base, layout, components, utilities;
 @layer components {
   .lot-hero {
     padding-block: var(--space-2) var(--space-8);

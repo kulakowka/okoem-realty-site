@@ -1,0 +1,23 @@
+---
+// T09k «Шахматка корпуса» `/zhk/{zhk}/shahmatka/k{n}/` (SPEC §4.1, D44: n ≥ 2 и ≥ 1 свободной; noindex, follow) из
+// published() (D79); разметка — ChessPage.
+import type { GetStaticPaths } from 'astro';
+// Критический CSS 1Э (первой строкой задаёт порядок @layer)
+import '~/styles/lot/critical/chess.css';
+import ChessPage from '~/components/chess/ChessPage.astro';
+import { zhkBySlug } from '~/components/layout/chrome-data';
+import { published } from '~/lib/published';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T09k')
+    .map((p) => {
+      const [, , zhk, , k] = p.path.split('/');
+      return { params: { zhk, k }, props: { korpus: Number(p.ctx.korpus) } };
+    })) satisfies GetStaticPaths;
+
+const zhk = zhkBySlug(Astro.params.zhk ?? '');
+if (!zhk) throw new Error(`T09k: нет ЖК ${Astro.params.zhk}`);
+---
+
+<ChessPage zhk={zhk.id} korpus={Astro.props.korpus} />

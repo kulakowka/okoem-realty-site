@@ -1,0 +1,392 @@
+/* T09 1Э (20 §20.11, 30 §30.3.3, §30.14.4, 40 §40.7.2, D43): крошки → H1 → Dz → корпуса → тулбар → легенда → таблицы
+   секций. Всё в первом экране — критическое; превью, список и «О корпусе» — lot/index.css (catalog.css).
+   Классы статусов ячеек c--* — канон 30 §30.3.3 без префикса зоны: в селекторах — [class~=…] (просьба qa: префикс c). */
+/* Порядок слоёв — первой строкой (см. lot/critical/plans.css) */
+@layer reset, tokens, base, layout, components, utilities;
+@import './head.css';
+
+@layer components {
+  .chess-hero {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    padding-block: var(--space-2) var(--space-2);
+  }
+  .chess-hero h1 .rest {
+    margin-block-start: var(--space-1);
+  }
+
+  /* Корпуса: чипы-ссылки 48 × ≥ 52; текущий — заливка ink-900; продан — без ссылки, пунктир (D44) */
+  .chess-houses {
+    justify-self: stretch;
+    min-inline-size: 0;
+    margin-block-start: var(--space-1);
+  }
+  .chess-houses__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .chess-houses__a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 48px;
+    min-inline-size: 52px;
+    padding-inline: var(--space-3);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-control);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font: 500 0.9375rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .chess-houses__a[aria-current='page'] {
+    border-color: var(--ink-900);
+    background: var(--ink-900);
+    color: var(--chalk-0);
+  }
+  .chess-houses__a--sold {
+    border-style: dashed;
+    border-color: var(--stone-600);
+    background: transparent;
+    color: var(--stone-700);
+  }
+
+  /* Остров: тулбар 48, легенда 14/20, таблицы секций */
+  .chess {
+    display: block;
+    padding-block: var(--space-2) var(--section-y);
+  }
+  .chess-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    min-block-size: 48px;
+  }
+  .chess-tools__cell {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  .chess-tools__sel {
+    block-size: 40px;
+    padding: 0 var(--space-7) 0 var(--space-3);
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-control);
+    background:
+      linear-gradient(45deg, transparent 50%, var(--ink-900) 0) calc(100% - 17px) 50% / 6px 6px no-repeat,
+      linear-gradient(-45deg, transparent 50%, var(--ink-900) 0) calc(100% - 12px) 50% / 6px 6px no-repeat,
+      var(--chalk-0);
+    background-position-y: calc(50% - 2px);
+    color: var(--ink-900);
+    font: 500 0.9375rem/1.25rem var(--font-sans);
+    appearance: none;
+  }
+  /* Фильтр catalog: < 64em — по кнопке «Фильтры», ≥ 64em — строкой под тулбаром; без JS скрыт (D91 п. 1) */
+  .chess-flt {
+    display: none;
+    margin-block-start: var(--space-3);
+  }
+  .chess-flt.is-open {
+    display: block;
+  }
+  .chess-tools__n:empty {
+    display: none;
+  }
+  html:not(.js) .chess-tools__flt {
+    display: none;
+  }
+
+  .chess-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--ink-800);
+  }
+  .chess-legend__i {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .chess-legend__i::before {
+    content: '';
+    position: relative;
+    inline-size: 16px;
+    block-size: 16px;
+    border: 1px solid var(--pine-700);
+    border-radius: 2px;
+    background: var(--pine-50);
+  }
+  .chess-legend__i--reserved::before {
+    border-color: var(--stone-600);
+    background: var(--hatch), var(--status-warn-bg);
+  }
+  .chess-legend__i--sold::before {
+    border-color: transparent;
+    background:
+      linear-gradient(45deg, transparent calc(50% - 0.75px), var(--stone-600) 0 calc(50% + 0.75px), transparent 0) 50% / 10px 10px no-repeat,
+      linear-gradient(-45deg, transparent calc(50% - 0.75px), var(--stone-600) 0 calc(50% + 0.75px), transparent 0) 50% / 10px 10px
+        no-repeat,
+      var(--sold-100);
+  }
+  .chess-legend__i--closed::before {
+    border: 1px dashed var(--stone-600);
+    background: var(--chalk-50);
+  }
+  .chess-legend__i--match::before {
+    border-width: 2px;
+    background: transparent;
+  }
+  .chess-legend__i--match {
+    display: none;
+  }
+  .chess:has([class~='c--match']) .chess-legend__i--match {
+    display: inline-flex;
+  }
+
+  /* Таблицы: < 64em ширина ячейки min(48, (W − 32 − 3n)/n) — table-layout fixed по ширине, ≥ 64em — 56 (n ≥ 8 — 48) */
+  .chess__secs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    margin-block-start: var(--space-4);
+  }
+  .chess-t {
+    --n: 6;
+    table-layout: fixed;
+    inline-size: 100%;
+    min-inline-size: calc(38px + var(--n) * 35px);
+    max-inline-size: calc(38px + var(--n) * 51px);
+    border-collapse: separate;
+    border-spacing: 3px;
+    margin-inline: -3px;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .chess-t--n3 {
+    --n: 3;
+  }
+  .chess-t--n4 {
+    --n: 4;
+  }
+  .chess-t--n5 {
+    --n: 5;
+  }
+  .chess-t--n7 {
+    --n: 7;
+  }
+  .chess-t--n8 {
+    --n: 8;
+  }
+  .chess-t--n9 {
+    --n: 9;
+  }
+  .chess-t__cap {
+    caption-side: top;
+    padding: 0 3px var(--space-2);
+    text-align: start;
+    font: 600 1rem/1.5rem var(--font-sans);
+    color: var(--ink-900);
+  }
+  .chess-t th {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: var(--z-raised);
+    inline-size: 32px;
+    padding: 0;
+    background: var(--chalk-50);
+    color: var(--stone-700);
+    font: 600 0.8125rem/1rem var(--font-sans);
+    text-align: center;
+  }
+  .chess-t td {
+    position: relative;
+    box-sizing: border-box;
+    block-size: 44px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    color: var(--ink-900);
+    font: 400 0.75rem/1rem var(--font-sans);
+    text-align: center;
+    forced-color-adjust: none;
+  }
+  .chess-t td > a {
+    position: relative;
+    z-index: var(--z-raised);
+    display: block;
+    padding-block: 5px;
+    color: inherit;
+    text-decoration: none;
+    white-space: pre-line;
+    overflow-wrap: normal;
+  }
+  .chess-t td > a::first-line {
+    font-weight: 600;
+  }
+
+  /* Статусы (30 §30.3.3): штриховка — только у брони; opacity не используем */
+  .chess-t [class~='c--free'] {
+    border-color: var(--pine-700);
+    background: var(--pine-50);
+  }
+  .chess-t [class~='c--reserved'] {
+    border-color: var(--stone-600);
+    background: var(--status-warn-bg);
+  }
+  .chess-t [class~='c--reserved']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--hatch);
+  }
+  /* замок 12 у брони: дужка и корпус */
+  .chess-t [class~='c--reserved'] > a::before,
+  .chess-t [class~='c--reserved'] > a::after {
+    content: '';
+    position: absolute;
+    inset-inline-end: 3px;
+    color: var(--ink-800);
+  }
+  .chess-t [class~='c--reserved'] > a::before {
+    inset-block-start: 2px;
+    inset-inline-end: 4px;
+    inline-size: 6px;
+    block-size: 5px;
+    border: 1.5px solid currentColor;
+    border-block-end: 0;
+    border-radius: 3px 3px 0 0;
+  }
+  .chess-t [class~='c--reserved'] > a::after {
+    inset-block-start: 6px;
+    inline-size: 8px;
+    block-size: 6px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+  .chess-t [class~='c--sold'] {
+    background: var(--sold-100);
+  }
+  .chess-t [class~='c--sold']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    inline-size: 12px;
+    block-size: 12px;
+    background:
+      linear-gradient(45deg, transparent calc(50% - 0.75px), var(--stone-600) 0 calc(50% + 0.75px), transparent 0),
+      linear-gradient(-45deg, transparent calc(50% - 0.75px), var(--stone-600) 0 calc(50% + 0.75px), transparent 0);
+  }
+  .chess-t [class~='c--closed'] {
+    border-style: dashed;
+    border-color: var(--stone-600);
+    background: var(--chalk-50);
+  }
+  /* Фильтр: подходит — рамка 2 pine-700; не подходит — --cell-muted, рамка chalk-300, stone-700, без штриховки */
+  .chess-t [class~='c--match'] {
+    border-color: var(--pine-700);
+    box-shadow: inset 0 0 0 1px var(--pine-700);
+  }
+  .chess-t [class~='c--miss'] {
+    border-color: var(--chalk-300);
+    background: var(--cell-muted);
+    color: var(--stone-700);
+  }
+  .chess-t [class~='c--miss']::before {
+    content: none;
+  }
+  .chess-t [class~='c--miss'] span::after {
+    content: ', не подходит под фильтр';
+  }
+  /* Ячейка открытого превью — кольцо 2 */
+  .chess-t td.is-cur {
+    outline: 2px solid var(--ink-900);
+    outline-offset: 1px;
+  }
+
+  /* Скролл секции — только если ячейка уже 32 (n ≥ 8 на 320): тени краёв фоном local, без JS */
+  .chess-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    background:
+      linear-gradient(to right, var(--chalk-50) 30%, transparent) 0 0 / 24px 100% no-repeat local,
+      linear-gradient(to left, var(--chalk-50) 30%, transparent) 100% 0 / 24px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, color-mix(in sRGB, var(--pine-950) 12%, transparent), transparent) 0 0 / 8px 100% no-repeat
+        scroll,
+      radial-gradient(farthest-side at 100% 50%, color-mix(in sRGB, var(--pine-950) 12%, transparent), transparent) 100% 0 / 8px 100%
+        no-repeat scroll;
+  }
+  .chess-scroll .chess-t {
+    margin-inline: 0;
+  }
+  .chess__legal {
+    margin-block-start: var(--space-4);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .chess-t [class~='c--free']:hover {
+      border-color: var(--pine-700);
+      background: var(--pine-700);
+      color: var(--chalk-0);
+    }
+    .chess-t [class~='c--reserved']:hover {
+      box-shadow: inset 0 0 0 1px var(--pine-700);
+      border-color: var(--pine-700);
+    }
+    .chess-houses__a:not([aria-current]):hover {
+      border-color: var(--ink-900);
+    }
+  }
+  .chess-t [class~='c--free']:has(> a:focus-visible) {
+    background: var(--pine-700);
+    color: var(--chalk-0);
+  }
+
+  @media (min-width: 64em) {
+    .chess-hero {
+      padding-block-start: var(--space-4);
+    }
+    .chess-flt {
+      display: block;
+    }
+    .chess-tools__flt {
+      display: none;
+    }
+    .chess__secs {
+      flex-flow: row wrap;
+      align-items: flex-start;
+      gap: var(--space-6);
+    }
+    .chess-t {
+      --w: 56px;
+      inline-size: calc(38px + var(--n) * (var(--w) + 3px));
+      min-inline-size: 0;
+      max-inline-size: none;
+    }
+    .chess-t--n8,
+    .chess-t--n9 {
+      --w: 48px;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .chess-t td.is-cur {
+      outline: 3px solid Highlight;
+    }
+  }
+}

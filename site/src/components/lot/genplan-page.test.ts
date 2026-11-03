@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { buildingsOf, zhkView } from '../../lib/catalog/indexes.ts';
+import { published } from '../../lib/published.ts';
+import { genplanPage, shortName } from './genplan-page.ts';
+import { wordCount } from './plans.ts';
+
+const pages = published().filter((p) => p.t === 'T10');
+const ids = pages.map((p) => String(p.ctx.zhk));
+
+describe('genplanPage (T10, 20 §20.12)', () => {
+  it('5 страниц — все ЖК не concept; режим: шахматка tz, oy · этажи sg, sl · presale vl', () => {
+    expect(ids.sort()).toEqual(['oy', 'sg', 'sl', 'tz', 'vl']);
+    expect(Object.fromEntries(ids.map((z) => [z, genplanPage(z as 'tz').mode]))).toEqual({
+      oy: 'chess',
+      sg: 'floors',
+      sl: 'floors',
+      tz: 'chess',
+      vl: 'presale',
+    });
+  });
+
+  it('строка = корпус генплана: ссылка — шахматка корпуса или #k{n}; продан и блок ТХ — без ссылки', () => {
+    for (const z of ids) {
+      const m = genplanPage(z as 'tz');
+      const bs = buildingsOf(m.zhk.id);
+      expect(m.rows.map((r) => r.id)).toEqual(bs.map((b) => b.id));
+      for (const r of m.rows) {
+        const b = bs.find((x) => x.id === r.id);
+        if (r.kind === 'townhouseBlock' || r.state === 'sold') expect(r.href).toBeNull();
+        else expect(r.href).toBe(m.mode === 'chess' ? b?.chess : `#k${r.n}`);
+        expect(r.text.startsWith(r.short)).toBe(true);
+        if (r.state === 'presale') expect(r.text).not.toMatch(/свобод|продан|₽/);
+      }
+    }
+  });
+
+  it('раскрытия: sg, sl — этажи `k{n}-e{m}` со свободными; vl — планировки дома; tz, oy — нет', () => {
+    const sg = genplanPage('sg');
+    const free = sg.panels.flatMap((p) => p.floors.flatMap((f) => f.lots)).length;
+    const houses = buildingsOf('sg').filter((b) => b.kind === 'house');
+    expect(free).toBe(houses.reduce((s, b) => s + b.counts.free, 0));
+    expect(sg.panels.map((p) => p.id)).toEqual(houses.filter((b) => b.counts.free > 0).map((b) => `k${b.n}`));
+    for (const p of sg.panels) for (const f of p.floors) expect(f.id).toMatch(new RegExp(`^${p.id}-e\\d+$`));
+    const vl = genplanPage('vl');
+    expect(vl.panels.length).toBe(3);
+    expect(vl.panels.every((p) => p.plans.length > 0 && p.plans.every((x) => x.state === 'presale'))).toBe(true);
+    expect(vl.concept).toBe(true);
+    expect(genplanPage('tz').panels).toEqual([]);
+  });
+
+  it('сводка и счётчик — «одна правда» с ZhkView; ТХ сг — строками на лоты', () => {
+    for (const z of ids) expect(genplanPage(z as 'tz').free).toBe(zhkView(z as 'tz').counts.free);
+    const th = genplanPage('sg').rows.filter((r) => r.kind === 'townhouseBlock');
+    expect(th.flatMap((r) => r.units).every((u) => /^\/zhk\/sosnovaya-gryada\/taunhaus\/t\d+-\d+\/$/.test(u.href))).toBe(true);
+    expect(genplanPage('sg').summary).toMatch(/^14\sдомов · 6\sблоков таунхаусов$/u);
+  });
+
+  it('текст из данных ≥ 120 слов (D94 п. 5); у presale — без цен', () => {
+    for (const z of ids) {
+      const m = genplanPage(z as 'tz');
+      expect(wordCount(m.text)).toBeGreaterThanOrEqual(120);
+      if (m.mode === 'presale') expect(m.text.flat().some((x) => typeof x !== 'string')).toBe(false);
+    }
+  });
+
+  it('shortName — как подписи генплана plans', () => {
+    expect(shortName('Корпус 4', 4)).toBe('К4');
+    expect(shortName('Дом 3', 3)).toBe('Д3');
+    expect(shortName('Блок Т2', 2)).toBe('Т2');
+  });
+});

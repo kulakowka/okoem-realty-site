@@ -1,0 +1,117 @@
+/* T10 1Э (20 §20.12, 30 §30.14.2, 40 §40.7.4): крошки → H1 → сводка → Dz → схема <GenplanSvg full> (CSS plans) и
+   список корпусов — HTML-дубль схемы. Раскрытия `#k{n}` и текст — lot/genplan.css (catalog.css). */
+/* Порядок слоёв — первой строкой (см. lot/critical/plans.css) */
+@layer reset, tokens, base, layout, components, utilities;
+@import './head.css';
+
+@layer components {
+  .lot-gp-hero {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    padding-block: var(--space-2) var(--space-5);
+  }
+  .lot-gp-hero h1 .rest {
+    margin-block-start: var(--space-1);
+  }
+  .lot-gp-hero__sum {
+    font: 500 var(--fs-body)/var(--lh-body) var(--font-sans);
+    color: var(--color-text-2);
+  }
+
+  .lot-gp {
+    display: grid;
+    gap: var(--space-7);
+    padding-block-end: var(--section-y);
+  }
+  .lot-gp__map {
+    min-inline-size: 0;
+  }
+  .lot-gp__side {
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .lot-gp__h {
+    font: 600 var(--fs-h4)/var(--lh-h4) var(--font-sans);
+  }
+  .lot-gp__list,
+  .lot-gp__units {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lot-gp__list {
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .lot-gp__row {
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  /* Строка 48: «К2 · 9 этажей · 22 свободно» ↔ «от 15,1 млн ₽»; продан — серым без ссылки; concept — пунктир */
+  .lot-gp__a,
+  .lot-gp__unit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    min-block-size: 48px;
+    padding: var(--space-2) var(--space-2);
+    color: var(--ink-900);
+    font: 500 var(--fs-sm)/var(--lh-sm) var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+    text-decoration: none;
+  }
+  .lot-gp__a--off {
+    color: var(--stone-700);
+    font-weight: 400;
+  }
+  .lot-gp__row--concept {
+    margin-block: var(--space-2);
+    border: 1px dashed var(--stone-600);
+    border-radius: var(--r-control);
+  }
+  .lot-gp__unit {
+    min-block-size: 44px;
+    padding-inline-start: var(--space-5);
+    font-weight: 400;
+  }
+  .lot-gp__p {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .lot-gp__a.is-active,
+  .lot-gp__unit.is-active,
+  .lot-gp__a:is(a):focus-visible {
+    background: var(--pine-50);
+    box-shadow: inset 2px 0 0 var(--pine-700);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lot-gp__a:is(a):hover,
+    .lot-gp__unit:hover {
+      background: var(--pine-50);
+      box-shadow: inset 2px 0 0 var(--pine-700);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lot-gp__a,
+    .lot-gp__unit {
+      transition:
+        background-color var(--dur-2) var(--ease-out),
+        box-shadow var(--dur-2) var(--ease-out);
+    }
+  }
+
+  @media (min-width: 64em) {
+    .lot-gp-hero {
+      padding-block-start: var(--space-4);
+    }
+    .lot-gp {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      align-items: start;
+      gap: var(--gutter);
+    }
+  }
+}

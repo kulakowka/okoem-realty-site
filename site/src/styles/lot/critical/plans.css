@@ -55,8 +55,7 @@
   @media (min-width: 64em) {
     .lot-hero--plans .lot-hero__aside {
       grid-template-columns: repeat(12, minmax(0, 1fr));
-      column-gap: var(--gutter);
-      row-gap: var(--space-3);
+      gap: var(--space-3) var(--gutter);
       align-items: end;
       margin-block-start: var(--space-3);
     }

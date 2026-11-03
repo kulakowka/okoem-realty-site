@@ -23,6 +23,7 @@ import LotAbout from './LotAbout.astro';
 import LotFinish from './LotFinish.astro';
 import LotFaq from './LotFaq.astro';
 import LotPrintCalc from './LotPrintCalc.astro';
+import { hasGenplanFile } from './optional';
 import { hasIcon } from '~/components/ui/icons';
 import { LOT_FAQ, lotPage } from './lot-page';
 import { surfaceAt, surfaceClass } from './plans';
@@ -37,8 +38,8 @@ import { tp } from '~/lib/typograf';
 interface Props {
   id: string;
 }
-// TODO(plans): hasGenplan — файлы генплана корпусов /plans/genplan-{zhk}-k{n}.svg (до них — подпись корпуса)
-const m = lotPage(Astro.props.id, { hasFrame: (f) => f in manifest });
+// файлы генплана корпусов /plans/genplan-{zhk}-k{n}.svg — lib/plan/genplan (plans, optional.ts); до них — подпись корпуса
+const m = lotPage(Astro.props.id, { hasFrame: (f) => f in manifest, hasGenplan: hasGenplanFile });
 const { lot, zhk, plan, th } = m;
 const t = th ? 'T08t' : 'T08';
 // title, description, H1 и крошки — SEO-слой core по пути страницы (D79, D120); JSON-LD ставит Head — graph(t, {path})
