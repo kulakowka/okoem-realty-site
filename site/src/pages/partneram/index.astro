@@ -9,13 +9,13 @@ import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import LeadFinal from '~/components/forms/LeadFinal.astro';
+import { t27Meta } from '~/components/forms/page-meta';
 import Badge from '~/components/ui/Badge.astro';
 import { company, ZHK } from '~/components/layout/chrome-data';
 import { stage } from '~/components/layout/nav';
 import { formatNumber } from '~/lib/format';
 import { plural, FORMS } from '~/lib/plural';
 import { url } from '~/lib/routes';
-import { meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
 
 const { commissionPct, fixDays, fixAfterViewingDays } = company.partner;
@@ -32,18 +32,15 @@ const stages = (z: (typeof ZHK)[number]) => {
   ];
 };
 const starts = [...new Set(ZHK.flatMap((z) => (stage(z).date ? [stage(z).date!] : [])))];
-const m = meta('T27', { path: Astro.url.pathname });
-// TODO(core): .rest — в companyMeta (просьба в inbox core); до него — та же строка здесь
-const h1 = {
-  main: m.h1.main,
-  rest:
-    m.h1.rest ??
-    `Фиксация клиента на ${plural(fixDays, FORMS.day)}, после показа — на ${fixAfterViewingDays}. Комиссия до ${maxPct} % от цены договора — по ставке каждого ЖК`,
-};
+const { m, h1, jsonld } = t27Meta(
+  Astro.url.pathname,
+  `Фиксация клиента на ${plural(fixDays, FORMS.day)}, после показа — на ${fixAfterViewingDays}. Комиссия до ${maxPct} % от цены договора — по ставке каждого ЖК`,
+  Astro.site,
+);
 const steps = [
   [
     'Зафиксируйте клиента',
-    'Заявка с названием агентства, ИНН, именем и телефоном клиента. Менеджер проверит, нет ли клиента в базе, и подтвердит фиксацию по телефону.',
+    'Заявка с реквизитами агентства, именем и телефоном клиента. Менеджер проверит, нет ли клиента в базе, и подтвердит фиксацию по телефону.',
   ],
   [
     'Покажите квартиру',
@@ -55,7 +52,7 @@ const steps = [
 ---
 
 <Base page="ui" barProfile="default" dates={{ start: starts }}>
-  <Head slot="head" {...m} h1={h1} />
+  <Head slot="head" {...m} h1={h1} jsonld={jsonld} />
   <section class="site-hero container" slot="hero">
     <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Агентам и брокерам' }]} />
     <h1>

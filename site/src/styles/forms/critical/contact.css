@@ -41,9 +41,6 @@
   .contact-zapis__side {
     max-inline-size: var(--measure);
   }
-  .contact-zapis__lede {
-    color: var(--color-text-2);
-  }
   .contact-zapis__side > h2:not(:first-child) {
     margin-block-start: var(--space-5);
   }
@@ -222,12 +219,16 @@
       grid-template-columns: repeat(12, minmax(0, 1fr));
       column-gap: var(--gutter);
     }
+    /* карточка формы ближе к H1 (низ hero core — 48): кнопка в первом экране и на 1366 × 657 */
+    .contact-zapis {
+      margin-block-start: calc(-1 * var(--space-6));
+    }
     .contact-zapis__form {
       position: sticky;
       inset-block-start: calc(var(--header-h) + var(--space-6));
       align-self: start;
       grid-column: 1 / span 7;
-      padding: var(--space-8);
+      padding: var(--space-6) var(--space-8) var(--space-7);
     }
     .contact-zapis__side {
       grid-column: 9 / span 4;

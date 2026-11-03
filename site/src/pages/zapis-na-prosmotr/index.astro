@@ -1,34 +1,34 @@
 ---
 // T27 /zapis-na-prosmotr/ (§4.1, 20 §20.19, 80 §80.7, D86 п. 3): главная конверсия — запись на показ. Hero — крошки
 // и H1 из meta('T27'): .main «Запись на показ» + .rest в 3–4 строки на 360–412 (только критический CSS). LCP — h1:
-// .rest крупнее подписи согласий первого экрана (лида в hero нет). Форма `viewing` (inline, place="page", #zayavka) —
-// сразу под hero: её стили — в site.css, в слоте hero она рисовалась бы без них. Кнопка формы — ◀ (data-hero-cta,
-// бар прячется). Сбоку — офисы продаж (company.salesOffices), «Что взять с собой», видео. Бар — default.
+// .rest крупнее подписи согласий первого экрана (лида в hero нет). Форма `viewing` (inline, place="page", #zayavka,
+// без своего H2 — его роль у H1; кнопка в первом экране и на 1366 × 657) — сразу под hero: её стили — в site.css,
+// в слоте hero она рисовалась бы без них. Кнопка формы — ◀ (data-hero-cta, бар прячется). Сбоку — офисы продаж
+// (company.salesOffices), «Что взять с собой», видео. Бар — default.
 import '~/styles/forms/critical/contact.css';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import LeadForm from '~/components/forms/LeadForm.astro';
+import { t27Meta } from '~/components/forms/page-meta';
 import Icon from '~/components/ui/Icon.astro';
 import { company } from '~/components/layout/chrome-data';
 import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
-import { meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
 
-const m = meta('T27', { path: Astro.url.pathname });
-// TODO(core): .rest — в companyMeta (просьба в inbox core); до него — та же строка здесь
-const h1 = {
-  main: m.h1.main,
-  rest: m.h1.rest ?? 'В офисе продаж, павильоне ЖК или онлайн по видео. Нужны только имя и телефон — менеджер перезвонит и согласует время',
-};
+const { m, h1, jsonld } = t27Meta(
+  Astro.url.pathname,
+  'В офисе продаж, павильоне ЖК или онлайн по видео. Нужны только имя и телефон — менеджер перезвонит и согласует время',
+  Astro.site,
+);
 const hours = `${hoursText(company.hours)} по Москве`;
 const offices = company.salesOffices;
 ---
 
 <Base page="ui" barProfile="default">
-  <Head slot="head" {...m} h1={h1} />
+  <Head slot="head" {...m} h1={h1} jsonld={jsonld} />
   <section class="site-hero container" slot="hero">
     <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Запись на показ' }]} />
     <h1>
@@ -37,12 +37,9 @@ const offices = company.salesOffices;
   </section>
   <section class="contact-zapis container" aria-label="Запись и офисы">
     <div class="contact-zapis__form">
-      <LeadForm form="viewing" mode="inline" place="page" id="zayavka" heading="Записаться на показ" />
+      <LeadForm form="viewing" mode="inline" place="page" id="zayavka" heading={false} />
     </div>
     <aside class="contact-zapis__side" aria-labelledby="zapis-where">
-      <p class="contact-zapis__lede">
-        {tp('Формат и день можно выбрать сразу — в «Выбрать формат и время» под кнопкой — или обсудить с менеджером в звонке.')}
-      </p>
       <h2 id="zapis-where">Где показываем</h2>
       <ul class="contact-offices" role="list">
         {offices.map((o) => (

@@ -10,6 +10,7 @@ import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import LeadFinal from '~/components/forms/LeadFinal.astro';
+import { t27Meta } from '~/components/forms/page-meta';
 import LocationScheme from '~/components/location/LocationScheme.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
 import Icon from '~/components/ui/Icon.astro';
@@ -18,13 +19,14 @@ import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { isPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
-import { meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
 import type { ZhkId } from '~/types/contracts';
 
-const m = meta('T27', { path: Astro.url.pathname });
-// TODO(core): .rest — в companyMeta (просьба в inbox core); до него — та же строка здесь
-const h1 = { main: m.h1.main, rest: m.h1.rest ?? 'Офис продаж в Москве, павильоны в жилых комплексах и демонстрационный зал' };
+const { m, h1, jsonld } = t27Meta(
+  Astro.url.pathname,
+  'Офис продаж в Москве, павильоны в жилых комплексах и демонстрационный зал',
+  Astro.site,
+);
 const hours = `${hoursText(company.hours)} по Москве`;
 const Hours = hours[0]?.toUpperCase() + hours.slice(1);
 const main = company.salesOffices.find((o) => o.id === 'office-main')!;
@@ -34,7 +36,7 @@ const rekvizity = `${url.company('o-kompanii')}#rekvizity`;
 ---
 
 <Base page="ui" barProfile="kontakty" leadForms={['viewing']}>
-  <Head slot="head" {...m} h1={h1} />
+  <Head slot="head" {...m} h1={h1} jsonld={jsonld} />
   <section class="site-hero container" slot="hero">
     <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Контакты' }]} />
     <h1>
