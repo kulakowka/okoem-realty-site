@@ -2,6 +2,63 @@
 
 > Выборщик (каталог, посадочные, подборки), карточка лота, фильтр и его движок; дальше — избранное, сравнение, коммерция, паркинг. Ядро — `docs/spec/SPEC.md` §7.2–7.3 (D18, D21, D46, D85, D89, D91, D94, D113, D121); модули 20 §20.8, 30 §30.9–30.10, 40 §40.7.1, 60 §60.8.3. Пути — от `site/`. Порт — 4404, `astro dev` — 4304.
 
+## Этап 2 (03.11.2026): избранное, сравнение, коммерция, паркинг
+
+| Проверка | Итог |
+| --- | --- |
+| `astro check` · `vitest` (catalog, compare, lib/catalog) | ✅ 0 ошибок · 149 тестов (новые: `store`, `shared`, `page` — «одна правда» HeroUi = `pageCtx(path).stats` по всем T04/T05/T15/T16, `compare/rows`) |
+| `zone-guard catalog` · prettier · stylelint · lint-styles | ✅ чисто (58 файлов, TODO 12, ждут зону 0) |
+| Сборка зоны | ✅ 39 страниц: + T25, T26, T29 × 2 (T05t и `/taunhausy/` — 0, пороги D94; правило — тест и витрина) |
+| Lighthouse 13.6 mobile (`qa/lh.mjs`) | ✅ 100/100/100/100: T25 (LCP 0,93 с, крит. 53,3 КБ), T26 (0,92 · 55,2), T29:izbrannoe (0,92 · 64,2), T29:sravnenie (0,93 · 54,0); с фикстурами `cmp-2` и `fav-2` (localStorage через CDP, `disableStorageReset`) — тоже 100 × 4, CLS 0 (у `fav-2` был `heading-order` 98 — карточки T29 стали h2); verify `--keep-going` — LH 10 эталонов зоны ✅ |
+| lint-ads (qa-gates) по `.builds/catalog` | 729 → 40: `[price-attr]` ₽/м² и `[offers]` чип акции — 0; осталось 40 `[legal-zhk]` у чужих карточек (36 `PlanCard` lot, 4 `ZhkCard` complex) |
+| seo-assert по сборке зоны | ✅ 0 ошибок на страницах зоны (`[count-sync]`/`[price-sync]` T15: «627 в продаже: 625 квартир и 2 таунхауса») |
+| JS T29 | оболочка `fav-list` 0,17 КБ br; старт пустого T29 — 4,1 КБ br (каркас 2,35 + `fav`/`compare` 0,2 + `store` 0,7 + `shared` 0,7), вид списка (`fav-view` 1,7 / `compare-view` 2,5 + `data` 4,8 + карточки) — только при отметках |
+| INP (CPU × 4, медиана 3) | `more-24` T15 — 48 мс (был таймаут: ранний клик терялся), `filter-open` — INP 64–72 мс ✅, LoAF 56–64 > 50 (скриптов > 5 мс в кадре нет — шаги отрисовки открытия `Sheet`; load avg 60–110) |
+| Глазами 360 · 768 · 1440 | T25, T26, T29 (пусто, `cmp-2`, `cmp-4`, `fav-2`, проданная в избранном, `?ids=`), T04 `filters-open`, HeroUi T15; сценарии ♡ ⇄ → T29, «Только различия», ✕, «Сохранить себе», чип акции, «Показать» = submit — Playwright, консоль чистая |
+| **`zone.sh accept catalog`** (`36fa084`) | ❌ красный на шаге 4 — гейты чужих зон в `main`: `seo-assert`/`link-graph` (T27, `/spasibo/` не собраны — content, convert), `lint-ads` 40 (`PlanCard` lot, `ZhkCard` complex), `lint-content` (404, `llms.txt` core; `og.config` media), `iptc` 54 (media), `html-validate` (`popover` без значения в `SubNav` core + разбор JSON отчёта), `uniqueness` 8 (B19 из данных до текстов content: `sg` 2k/3k, T16 1k ↔ семейная, 3k ↔ с террасой 0,59) |
+| verify `--zone catalog --keep-going` (диагностика шагов 5–6) | LH mobile 10 эталонов зоны — 100/100/100/100 (LCP 0,92–0,93 с, CLS 0, TBT 0; крит. 55,9–81,7 КБ; T29:sravnenie — с `cmp-2`); overflow 320/360 ✅; glyphs ✅; e2e зоны: `catalog.spec`, `nojs`, `a11y` зелёные, красные — `fav.spec` × 5 (`actions.ts` core пишет массив id вместо `{v:1}`) и `legal/print` `/izbrannoe/` (`.demo-bar` и строка демо печати — core); `layout` — 64 `[hyphen]` в Dz (номера разрешений, core); `transfer` — `[js-intent]` 14,0 КБ > 8 (известно с этапа 1: `routes.ts` 2,5 + `url-state` 3,8 + `data` 4,8; просьбы core, data) и `chip-2k` на T05 (пресет «2» уже выбран — сценарий qa); `inp` — LoAF `filter-open` 50 мс (порог 50) |
+
+### Что сделано
+
+- **♡ ⇄ и хранилище** — `components/catalog/store.ts`: сигнатура `lib/storage.ts` convert (`StoredList`, `fav` ≤ 50, `cmp` ≤ 4, `{v:1, items:[{id, t, p?, l?, fp?}]}`, новые первыми, `add → 'added'|'exists'|'full'`, `onStore`, `store:change`, нет хранилища — память вкладки и `data-store="0"`); читает и массив id `actions.ts` core и пишет тем видом, что нашёл (иначе ♡ выдачи затёр бы снимки, а ✕ на T29 — счётчики шапки). Имя кнопок — «Добавить в избранное: кв. 118» / «Сравнить: таунхаус 5» (SSR и клон).
+- **`<fav-list>`** (`islands/fav-list.ts`, 0,17 КБ): `mode` → `fav.ts` / `compare.ts` — старт `t29()` (`shared.ts`): счётчики вкладок «Квартиры {n} · Сравнение {m}», «Пусто», «нет хранилища» (тексты 70 §70.14.6), пополнение в другой вкладке; вид списка грузится `import()` только при отметках:
+  - `fav-view.ts` — карточки `LotCard tile` из `catalog.json` (клон `tpl-lot-tile`, `cards.ts` — общий с выдачей) + «Свободна/Забронирована» и чип «Сравнить»; нет в JSON — строка снимка «{l} — больше не продаётся» → T07 планировки (`fp`) + ✕ (фокус — на соседний ✕); [Сравнить выбранные] → `/sravnenie/`; «Отправить близким» — Web Share, иначе копия `/izbrannoe/?ids=tz/k4-118,…` (≤ 20); `?ids=` — плашка «Подборка по ссылке» + [Сохранить себе]; 🖨; [Записаться на показ этих квартир] — `#lead viewing`, `data-ctx {favorites}`. Снятое ♡ не убирает карточку до ✕/перезахода.
+  - `compare-view.ts` + `compare/rows.ts` (чистые функции, тест): `<table>` — шапка (план 96, «2-комн. (евро-3) · 72,1 м²», цена `[data-price][data-queue]`, ✕, `th[data-lot]`), 17 строк 20 §20.21 (экспликация, санузлы, потолок, открытые — дополнения страницы, их нет в JSON); «Только различия» (переключатель 44 × 24) прячет одинаковые и выделяет pine-50 + 600; ≥ 64em — sticky-шапка (`--sticky-extra`), 37.5–64em — прокрутка вбок с липким признаком (область в Tab, только если прокручивается), < 37.5em — две колонки с `<select>` («№ 118 · 72 м²»), признак строкой над значениями (роли таблицы — у элементов); ширина таблицы по числу квартир.
+- **T29** `pages/{izbrannoe,sravnenie}/index.astro`: Text hero (`TextHero`: крошки → H1 → вкладки → Dz всех очередей + Dp; LCP — h1/Dz), бар `catalog` / `default`.
+- **T25** `CommercialTable.astro`: сводка по ЖК («9 помещений · 72,8–135,2 м²», «от 29,1 млн ₽ с НДС», `[data-count]`/`[data-price]` с очередями), таблица 19 строк по ЖК → цене (№ и назначение · «Цена с НДС, ₽» · м² · ₽/м² · потолок · вход · мокрая точка · кВт · статус · [Обсудить] → `#zayavka`, `data-ctx {unit, zhk}`); < 37.5em — прокрутка с липкой первой колонкой и подписью ЖК; Dz ЖК + Dp; B14 `commercial`.
+- **T26** `ParkingList.astro`: карточка ЖК — «{free} из {count} в продаже», «{от}–{до} ₽ с НДС», кладовые «{free} в продаже · 3–7 м²», «от … ₽ с НДС», чип `oy-parking-30` (ссылка на правила, `data-end`), [Получить список] → `#zayavka`; ВЛ — «Со старта продаж: 128 машино‑мест и 72 кладовые»; B14 `parking`.
+- **T05t** — правило: путь `url.townhouses`, мета `T05t`, «3 таунхауса в продаже», «Найдено 3 таунхауса» (SSR и движок); страниц 0 (D94), проверка — `page.test.ts` и витрина `/dev/catalog/`.
+- **T04 `filters-open`**: шторка открывается первой видимой `[commandfor="filters"]`; «Показать {n}» — `type="submit" form="cat-form"` (+ `command="close"`, пока форма не вставлена), скрытый submit убран; первое открытие — без второго прохода `writeForm`/`facets`.
+- **Выдача, правки этапа 2:** мета и крошки — `meta(t, { path })`, `crumbs(path)`, JSON-LD — `graph()` из `Head` (core); HeroUi — `heroFacts()` = `pageCtx(path).stats` (T15: «627 в продаже: 625 квартир и 2 таунхауса», разделитель «·» не начинает строку); ₽/м² — `[data-price][data-queue]`; чип акции — `<a class="badge badge--promo" href="/akcii/{slug}/" data-end>` над растяжкой, страницы передают `dates.end`; ранние клики кнопок выдачи до движка придерживает оболочка и повторяет после `start()`; карточки ниже 1Э — `content-visibility: auto`; H2 сравнения ЖК T16 — без фразы H1 (`[kw-stuff]`); B14 — `FinalBlock.astro`.
+
+### Как запускать (этап 2)
+
+```bash
+export PATH=/opt/homebrew/opt/node@24/bin:$PATH
+cd /Users/ak/sources/experiments/realty-site/.wt/catalog
+bash ../../.builds/slot.sh bash site/scripts/qa/zone.sh build catalog
+bash site/scripts/qa/zone.sh serve catalog &                       # https://localhost:4404
+cd site
+node scripts/qa/lh.mjs https://localhost:4404 dist-report/lh --form mobile T25 T26 T29:izbrannoe T29:sravnenie
+node scripts/qa/shot.mjs https://localhost:4404 dist-report/shots --widths 360,1440 T25 T26 T29:izbrannoe T29:sravnenie
+node scripts/qa/inp.mjs https://localhost:4404 filter-open more-24 --runs 3
+npx vitest run src/components/catalog src/components/compare src/lib/catalog
+bash ../../../.builds/slot.sh bash scripts/qa/zone.sh accept catalog   # из .wt/catalog: bash … site/scripts/qa/zone.sh accept catalog
+```
+
+### Заглушки и TODO (этап 2)
+
+- `TODO(convert)` `store.ts` — тело → реэкспорт `lib/storage.ts` (+ поле `fp`); `FinalBlock.astro` → `LeadFinal`.
+- `TODO(core)` `shared.ts`, `fav-view.ts` — `actions.ts` пишет мимо `store:change` (синхронизация после его клика); `CatalogPage.astro` — бар малого остатка.
+- `TODO(content)` T25 `<Faq refs={[35]} />`, T26 `<Faq refs={[34]} />`; B19 — `landingText()`, когда `components/content` в `main`.
+
+### Просьбы этапа 2 (`.builds/inbox/*.md`)
+
+- **core:** `actions.ts` — запись `{v:1, items}` через `lib/storage.ts`/`store.ts` + `favSnapshot()`, событие `store:change`, счётчики `count()`; тосты 20 §20.21; правило `.ended-{d} [data-end="{d}"]` в критическом CSS (D83); дубли селекторов `layout.css`/`ui.css` (lint `main`); Dz — номера разрешений рвутся на дефисе (`[hyphen]` × 64 на T04–T26).
+- **lot:** `PlanCard` — `data-queue` у цены (`[legal-zhk]` × 36 на T05).
+- **qa:** `chip-2k` — `name="rooms[]"` (уже `[name^="rooms"]`) и на T05 пресетный чип уже выбран; снять `pending` у T25, T26, T29 × 2; `known.json` для дублей core (внесено); печать `/izbrannoe/` — каркас core; h2.mjs на нечувствительной к регистру ФС (`/IZBRANNOE/` → 200, `seo/http` `[redirect-chain]`).
+- **convert:** `fp` в `FavItem`, B14 T25/T26/T29 через `LeadFinal`. **content:** B13 T25/T26. **qa-gates:** итог lint-ads (729 → 40).
+
 ## Этап 1 (03.11.2026): карточка, движок фильтров, выдача
 
 | Проверка                                               | Итог                                                                                                                                                                                                                                                                                         |
@@ -71,10 +128,18 @@ bash scripts/qa/zone.sh dev catalog                                      # ви�
 ### Входящие
 
 - **от data: T25, T26 и предикаты** — принято для этапа 2 (`premisesOf()`, `parking({ phaseId })`); `facetMatch(facet, cat?)` выборщик не зовёт: пресеты — `presetOf()` по клиентскому JSON, равенство `landings.json` держит `filter.test.ts` (порог семейной — `catalog.json fam`).
-- **от core: meta()/graph() боевые (ветка zone/core)** — принято; страницы уже зовут `meta(t, ctx)`/`graph(t, ctx)` и рисуют `h1.main`/`h1.rest`; на `meta(t, { path })`, `crumbs(path)` и `pageCtx(path).stats` для «от X»/«N в продаже» перейду после merge ветки core в `main`.
+- **от core: meta()/graph() боевые (ветка zone/core)** — сделано в этапе 2: все страницы зоны — `meta(t, { path })`, `crumbs(path)`, JSON-LD — `graph()` из `Head`; «N в продаже · от X» HeroUi — `pageCtx(path).stats` (`heroFacts()`, тест по всем страницам выборщика).
+- **от content: тексты B19 и B13 через API** — принято; `landingText()`/`<Prose>`/`<Faq>` ещё не в `main` — B19 пока из данных (`texts.ts`), B13 — `TODO(content)`; H2 B19 с фразой H1 — один (`[kw-stuff]`: H2 сравнения ЖК T16 без неё). `pod-semeynuyu-ipoteku`: Dz — в hero рядом с лидом.
+- **от qa: хуки сценариев выдачи** — `filter-open`, `show-n` (теперь `button[type="submit"]` шторки), `more-24` (ранний клик больше не теряется) совпадают; `chip-2k` — имена `rooms[]` (просьба поправить селектор). INP: `more-24` 48 мс, `filter-open` 64–72 мс (LoAF 56–64 — открытие `Sheet`).
+- **от convert: хранилище, B14, «Пусто»** — `store.ts` повторяет сигнатуру `lib/storage.ts` (+ `fp`, просьба); «Пусто» — `[value="callback"][data-place="empty"]`, `data-ctx {label: "Подбор: …"}` пишет движок; B14 — `FinalBlock` до `LeadFinal` в `main`.
+- **от qa-gates: юр.-гейты (728 ошибок)** — `[price-attr]` (₽/м² → `[data-price][data-queue]`) и `[offers]` (чип акции — ссылка с `data-end`) закрыты; `[legal-zhk]` сводок зоны — 0, осталось 40 у `PlanCard` (lot) и `ZhkCard` (complex).
 
 ## Вход от ядра (фаза 0)
 
 - Заглушки §7.3 Г и острова — заменены (LotCard, `lot-filter`); `fav-list` — этап 2.
 - CSS: вход `styles/catalog/catalog.css` (`@import` catalog, lot, plans) — первым `<link>` слота по умолчанию; свои правила — `styles/catalog/index.css`, критические — `critical/listing.css`.
 - Движок `lot-filter` — вне `islands/` (D121); `[lcp-element]` — `h1, [data-disclaimer]` (D113); ленты — `.u-track` (D119); кит полей — core (D115).
+
+- accept 2026-11-03 21:17 · `906997b` · verify --zone catalog: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-03 22:34 · `36fa084` · verify --zone catalog: ❌ красный (dist-report/verify.md)
