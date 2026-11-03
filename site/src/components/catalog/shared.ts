@@ -43,8 +43,24 @@ export function tabs(doc: Document = document) {
 }
 
 /**
- * Старт движка T29: счётчики вкладок и их подписки; списку нечего показать — fav--empty или fav--nostore, и run()
- * — когда список пополнят в другой вкладке. Возвращает true, если показывать сразу.
+ * Старт <fav-list> T29 (§7.3 Ж): счётчики вкладок, «Пусто» и «нет хранилища» — без catalog.json и карточек; вид
+ * списка (fav-view.ts, compare-view.ts: JSON, LotCard, таблица) грузится, только когда показывать есть что — у пустого
+ * избранного JS старта — каркас и оболочка (бюджет 6 КБ br), а не 9 КБ выдачи.
+ */
+export function t29(
+  root: HTMLElement,
+  list: StoredList<{ id: string }>,
+  key: 'fav.v1' | 'cmp.v1',
+  has: boolean,
+  view: () => Promise<{ mount(root: HTMLElement): void }>,
+): void {
+  const run = () => void view().then((m) => m.mount(root));
+  if (boot(root, list, key, has, run)) run();
+}
+
+/**
+ * Счётчики вкладок и их подписки; списку нечего показать — fav--empty или fav--nostore, и run() — когда список
+ * пополнят в другой вкладке. Возвращает true, если показывать сразу.
  */
 export function boot(
   root: HTMLElement,

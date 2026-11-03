@@ -256,6 +256,17 @@
   .cat-results__li {
     min-inline-size: 0;
   }
+  /* ниже 1Э — content-visibility (20 §20.8.4): стиль и раскладка невидимых карточек не считаются (открытие шторки,
+     «Показать ещё 24»); размер-заглушка — строка 148 / плитка 480, после первого показа — настоящий (auto) */
+  .cat-results__li:nth-child(n + 5) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 148px;
+  }
+  @container cards (width >= 33.5em) {
+    .cat-results__li:nth-child(n + 5) {
+      contain-intrinsic-size: auto 480px;
+    }
+  }
   @container cards (width < 33.5em) {
     .cat-results .lot-card--tile {
       grid-template-columns: 112px minmax(0, 1fr);
