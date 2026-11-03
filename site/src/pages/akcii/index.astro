@@ -1,7 +1,7 @@
 ---
-// T19 «Акции» (20 §20.16, 70 §70.6, D54, D83; всегда 200): hero-обложка на первый экран (H1 — LCP-узел, карточки с
-// кадрами 4:3 — ниже) с правилами акций → OfferCard: идут → скоро → завершены ≤ 30 дней → «Как получить скидку» →
-// B14 subscribe. Пусто — «Сейчас акций нет. Напишем, когда появятся». ≥ 100 слов вне карточек (50 §50.13). Бар default.
+// T19 «Акции» (20 §20.16, 70 §70.6, D54, D83; всегда 200): hero (H1 — LCP-узел; правила акций под лидом) → OfferCard:
+// идут → скоро → завершены ≤ 30 дней → «Как получить скидку» (пока есть акции) → B14 subscribe. Пусто — «Сейчас акций
+// нет. Напишем, когда появятся» + [Подписаться] → #zayavka. ≥ 100 слов вне карточек (50 §50.13). Бар default, ◀ нет.
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Hero from '~/components/buy/Hero.astro';
@@ -29,8 +29,8 @@ const m = meta('T19', { path });
 <Base page="ui" barProfile="default" dates={dates}>
   <Head slot="head" {...m} />
   <Fragment slot="hero">
-    <Hero crumbs={crumbs(path)} h1={m.h1} lede={OFFERS_LEDE} cover>
-      <ul class="way-rules">
+    <Hero crumbs={crumbs(path)} h1={m.h1} lede={OFFERS_LEDE}>
+      <ul class="way-rules" slot="after">
         {OFFER_RULES.map((r) => (
           <li class="way-rules__item">
             <p class="way-rules__t">{tp(r.t)}</p>
@@ -41,26 +41,29 @@ const m = meta('T19', { path });
     </Hero>
   </Fragment>
   <link rel="stylesheet" href={buyCss} />
-  <section class="section surface--alt" aria-labelledby="offers-live">
+  <section class="section way-first surface--alt" aria-labelledby="offers-live">
     <div class="container way-sec way-sec--wide">
       <SecHead id="offers-live" title="Предложения застройщиков" />
       {live.length > 0 && (
-        <div class="offer-grid">
+        <div class:list={['offer-grid', `offer-grid--n${Math.min(live.length, 3)}`]}>
           {live.map((o) => (
             <OfferCard offer={o} />
           ))}
         </div>
       )}
-      <p class="offer-empty" data-after={live.length ? lastEnd : undefined}>
-        {tp('Сейчас акций нет. Напишем, когда появятся.')}
-      </p>
+      <div class="offer-empty" data-after={live.length ? lastEnd : undefined}>
+        <p class="offer-empty__t">{tp('Сейчас акций нет. Напишем, когда появятся.')}</p>
+        <a class="btn btn--secondary" href="#zayavka" data-place="akcii">
+          Подписаться
+        </a>
+      </div>
     </div>
   </section>
   {ended.length > 0 && (
     <section class="section" aria-labelledby="offers-ended">
       <div class="container way-sec way-sec--wide">
         <SecHead id="offers-ended" title="Завершённые акции" />
-        <div class="offer-grid offer-grid--ended">
+        <div class:list={['offer-grid', 'offer-grid--ended', `offer-grid--n${Math.min(ended.length, 3)}`]}>
           {ended.map((o) => (
             <OfferCard offer={o} />
           ))}
@@ -68,7 +71,13 @@ const m = meta('T19', { path });
       </div>
     </section>
   )}
-  <section class:list={['section', ended.length > 0 && 'surface--alt']} aria-labelledby="offers-how">
+  {/* «Как получить скидку» — пока есть идущие или будущие акции (после последней — пусто, D83) */}
+  <section
+    class:list={['section', ended.length > 0 && 'surface--alt']}
+    aria-labelledby="offers-how"
+    data-before={live.length ? lastEnd : undefined}
+    hidden={!live.length}
+  >
     <div class="container way-sec way-sec--wide">
       <SecHead id="offers-how" title="Как получить скидку" />
       <Steps steps={OFFER_STEPS} variant="row" />

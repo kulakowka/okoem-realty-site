@@ -1,14 +1,13 @@
 // Тексты и состав «Как купить» (20 §20.15; тексты — 70 §70.14.1 = 08b §2 + правки; CTA и бар — SPEC §1.2 А, Б).
 // Вне #raschet чисел кредита нет (D12, D85): ни ставок, ни платежей, ни взноса и срока; цена одна при любом способе
 // оплаты (D11). Числа компании — токены company.ts и market.json; даты легенды — через legend().
-// title, H1, description — meta.ts (50 §50.8).
+// title, H1, description — meta.ts (50 §50.8). Абзацы первого блока — по 1–2 фразы: в 1Э 360–412 они мельче H1 (LCP).
 import type { BarProfile, FormId, LeadContext } from '~/types/contracts';
 import { getCatalog } from '~/lib/catalog/load';
-import { formatNumber } from '~/lib/format';
+import { dateShort, formatNumber } from '~/lib/format';
 import { FORMS, pluralForm } from '~/lib/plural';
 import { legend } from '~/lib/legend';
 import { url, type Way } from '~/lib/routes';
-import { dateLong } from './disclosure';
 
 export interface Step {
   t: string;
@@ -28,7 +27,17 @@ export interface Source {
 /** Блок страницы после hero — <section> с H2 (20 §20.0) */
 export type WayBlock =
   | { kind: 'text'; h: string; p: string[]; sub?: Sub[]; aside?: 'family-check' }
-  | { kind: 'steps'; h: string; lede?: string; steps: Step[]; note?: string; variant?: 'row' | 'terms' }
+  | {
+      kind: 'steps';
+      h: string;
+      lede?: string;
+      steps: Step[];
+      note?: string;
+      /** плашка демо под заголовком (бронь: «Это демо: бронь не оформляется.», 70 §70.13) */
+      demo?: string;
+      /** row — до 5 шагов с линией горизонта; table — шаги сделки строками «этап — что происходит»; terms — пункты */
+      variant?: 'row' | 'table' | 'terms';
+    }
   | { kind: 'list'; h: string; lede?: string; items: string[]; note?: string }
   | { kind: 'banks'; h: string; lede: string }
   | { kind: 'raschet' }
@@ -55,9 +64,9 @@ const hours = (n: number) => `${n} ${pluralForm(n, FORMS.hour)}`;
 const booking = () => hours(company().sales.bookingHours);
 const asvMln = () => `${formatNumber(getCatalog().market.reference.asvLimit / 1e6)} млн ₽`;
 
-/** Редакция условий брони (08b §2.9: version 1, updatedDate — дата легенды) */
-export const BOOKING_REVISION = { version: 1, updatedDate: '2026-11-01' } as const;
-export const revisionText = () => `Редакция ${BOOKING_REVISION.version} от ${dateLong(legend().d(BOOKING_REVISION.updatedDate))}`;
+/** Редакция условий брони (08b §2.9: version 1, updatedDate — дата легенды); «Редакция {version} от {updatedDate:date}» */
+export const BOOKING_VERSION = 1;
+export const revisionText = () => `Редакция ${BOOKING_VERSION} от ${dateShort(legend().epoch)}`;
 
 const DEAL_STEPS = (): Step[] => [
   { t: 'Бронь', p: `Бесплатная бронь — ${booking()} после звонка менеджера.` },
@@ -243,7 +252,8 @@ export const WAY_TEXT = (): Record<Way, WayText> => ({
         h: 'Как устроена ипотека',
         p: [
           'Вы выбираете квартиру и бронируете её бесплатно. Ипотечный отдел отправляет заявку в банки, которые аккредитовали дом.',
-          'После одобрения банк проверяет квартиру и договор. Вы подписываете ДДУ и кредитный договор. Росреестр регистрирует ДДУ и залог. Ваш взнос и деньги банка поступают на эскроу-счёт.',
+          'После одобрения банк проверяет квартиру и договор. Вы подписываете ДДУ и кредитный договор.',
+          'Росреестр регистрирует ДДУ и залог. Ваш взнос и деньги банка поступают на эскроу-счёт.',
           'Ставка, полная стоимость кредита и платёж зависят от программы, взноса, срока и страхования. Посчитайте их в калькуляторе.',
         ],
       },
@@ -256,6 +266,7 @@ export const WAY_TEXT = (): Record<Way, WayText> => ({
       {
         kind: 'steps',
         h: 'Как проходит сделка',
+        variant: 'table',
         steps: [
           { t: 'Выбор и бронь', p: `Выберите квартиру и запросите бесплатную бронь — ${booking()} после звонка менеджера.` },
           { t: 'Заявка в банки', p: 'Ипотечный отдел отправит заявку в банки, которые аккредитовали дом. Решение принимает банк.' },
@@ -289,7 +300,8 @@ export const WAY_TEXT = (): Record<Way, WayText> => ({
         kind: 'text',
         h: 'Кто может получить',
         p: [
-          'Гражданин России, у которого есть ребёнок младше 7 лет на дату кредитного договора или ребёнок с инвалидностью. Остальные дети — любого возраста. Супруг или супруга — созаёмщик: это условие программы.',
+          'Гражданин России, у которого есть ребёнок младше 7 лет на дату кредитного договора или ребёнок с инвалидностью.',
+          'Остальные дети — любого возраста. Супруг или супруга — созаёмщик: это условие программы.',
         ],
         sub: [
           {
@@ -414,7 +426,7 @@ export const WAY_TEXT = (): Record<Way, WayText> => ({
             link: { text: 'Политике', href: url.legalDoc('politika') },
           },
         ],
-        note: 'Это демо: бронь не оформляется.',
+        demo: 'Это демо: бронь не оформляется.',
       },
     ],
     faq: [3, 4],

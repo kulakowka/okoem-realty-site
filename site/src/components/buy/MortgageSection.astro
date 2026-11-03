@@ -10,6 +10,7 @@ import { mortgageDisclosure } from './disclosure';
 import { creditorOf, mortgageTerms } from './programs';
 import { calcView, type CalcConfig } from './calc-view';
 import { rubS } from './fmt';
+import { url } from '~/lib/routes';
 
 interface Props {
   /** цена по умолчанию (T18) или цена лота */
@@ -73,13 +74,6 @@ const ranges = [
   { name: 'down', label: 'Первый взнос', min: t.minDownPct, max: DOWN_MAX, value: downPct },
   { name: 'term', label: 'Срок кредита', min: t.minTermYears, max: t.maxTermYears, value: termYears },
 ];
-const dl = [
-  ['loan', 'Кредит'],
-  ['down', 'Взнос'],
-  ['over', 'Переплата'],
-  ['inc', 'Нужный доход'],
-  ['ins', 'Страховка в 1-й мес.'],
-] as const;
 ---
 
 <section id="raschet" class="calc" data-ad="mortgage" aria-labelledby="raschet-h">
@@ -87,6 +81,7 @@ const dl = [
     {heading}
   </H>
   <Disclaimer kind="mortgage" part="head" disclosure={d} />
+  <p class="calc__nojs">Расчёт работает с JavaScript — ниже пример для значений по умолчанию.</p>
   <mortgage-calc class="calc__grid" data-load="intent" data-json={JSON.stringify(cfg)}>
     <div class="calc__in">
       {progs.length === 1 && <input type="hidden" name={`${uid}prog`} value={prog} />}
@@ -192,16 +187,6 @@ const dl = [
         <p class="calc__issue calc__opt" data-slot="issue" hidden={!s.issue}>
           {s.issue}
         </p>
-        <dl class="calc__dl" data-slot="dl" hidden={!parts}>
-          {dl.map(([k, label]) => (
-            <div>
-              <dt>{label}</dt>
-              <dd class="num" data-slot={k}>
-                {s[k]}
-              </dd>
-            </div>
-          ))}
-        </dl>
         <p class="calc__ex" data-slot="ex">
           {s.ex}
         </p>
@@ -212,7 +197,7 @@ const dl = [
           {budgetLink && (
             <a
               class="btn btn--secondary calc__opt"
-              href="/kvartiry/"
+              href={url.kvartiry()}
               data-slot="budget"
               data-carry={JSON.stringify({ price: `-${budget}` })}
               hidden={!budget}
@@ -221,7 +206,7 @@ const dl = [
             </a>
           )}
           {zayavka && (
-            <a class="btn btn--primary" href="#zayavka" data-place="kak-kupit" data-ctx={JSON.stringify(ctx)}>
+            <a class="btn btn--secondary" href="#zayavka" data-place="kak-kupit" data-ctx={JSON.stringify(ctx)}>
               Подобрать программу
             </a>
           )}

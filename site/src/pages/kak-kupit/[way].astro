@@ -20,6 +20,7 @@ import Faq from '~/components/buy/stub/Faq.astro';
 import LeadFinal from '~/components/buy/stub/LeadFinal.astro';
 import { WAY_TEXT, revisionText, type WayBlock } from '~/components/buy/ways';
 import { PROGRAMS, familyLimitMln, familyLots, partnerBanks } from '~/components/buy/programs';
+import { defaultQueue, installmentQueues, queuePriceFrom } from '~/components/buy/installment-terms';
 import { dateLong } from '~/components/buy/disclosure';
 import { getCatalog } from '~/lib/catalog/load';
 import { zhkView } from '~/lib/catalog/indexes';
@@ -39,8 +40,14 @@ const w = WAY_TEXT()[way];
 const path = Astro.url.pathname;
 const m = meta('T18', { path });
 const cat = getCatalog();
-// цена примера калькуляторов — «от» ЖК «Тихий затон» на дату легенды (из данных)
-const price = zhkView('tz').priceFrom ?? 15_000_000;
+// цена примера: ипотека — «от» ЖК «Тихий затон», рассрочка — «от» очереди по умолчанию (её же срок и застройщик в head)
+const credit = way === 'ipoteka' || way === 'semeynaya-ipoteka';
+const price = credit
+  ? zhkView('tz').priceFrom
+  : way === 'rassrochka'
+    ? queuePriceFrom(installmentQueues()[defaultQueue(installmentQueues())]!.id)
+    : 0;
+if (price === null) throw new Error('T18: у ЖК «Тихий затон» нет квартир в продаже — цены примера нет');
 const note = w.note && `Условия на ${dateLong(w.note === 'programs' ? PROGRAMS.asOf : cat.asOf)}`;
 const href = { raschet: '#raschet', zayavka: '#zayavka', catalog: url.kvartiry() }[w.cta.to];
 const ctx = w.cta.to === 'zayavka' && w.final.context ? JSON.stringify(w.final.context) : undefined;
@@ -57,8 +64,10 @@ const t16 = url.facet('pod-semeynuyu-ipoteku');
 const lotsMore = isPublished(t16)
   ? { href: t16, label: 'Все квартиры под семейную ипотеку' }
   : { href: url.kvartiry(), label: 'Все квартиры' };
-const lotZhk = [...new Set(lots.map((l) => l.zhk.id))];
-const credit = way === 'ipoteka' || way === 'semeynaya-ipoteka';
+// «до X млн ₽» — цена ([price-attr], D105 п. 3): очереди показанных квартир, Dz «Г» выдачи покрывает их одной строкой
+const lotQueues = [...new Set(lots.map((l) => l.queue.id))].join(' ');
+/** первый блок после hero — с --section-y-lg (30 §30.3.2) */
+const first = (i: number) => i === 0 && 'way-first';
 ---
 
 <Base page="ui" barProfile={w.bar}>
@@ -71,7 +80,7 @@ const credit = way === 'ipoteka' || way === 'semeynaya-ipoteka';
   <link rel="stylesheet" href={buyCss} />
   {blocks.map(({ b, s }, i) =>
     b.kind === 'raschet' ? (
-      <div class="section surface--tint">
+      <div class:list={['section', 'surface--tint', first(i)]}>
         <div class="container">
           {credit ? (
             <MortgageSection
@@ -88,7 +97,7 @@ const credit = way === 'ipoteka' || way === 'semeynaya-ipoteka';
         </div>
       </div>
     ) : b.kind === 'escrow' ? (
-      <div class:list={['section', s === 'alt' && 'surface--alt']}>
+      <div class:list={['section', s === 'alt' && 'surface--alt', first(i)]}>
         <div class="container">
           <EscrowSteps />
         </div>
@@ -96,22 +105,25 @@ const credit = way === 'ipoteka' || way === 'semeynaya-ipoteka';
     ) : b.kind === 'lots' ? (
       <>
         {/* TODO(core): LotCard без catalog.css — D76 [css-set] не даёт его T18 (просьба в inbox/core.md) */}
-        <section class:list={['section', s === 'alt' && 'surface--alt']} aria-labelledby="way-lots">
+        <section class:list={['section', s === 'alt' && 'surface--alt', first(i)]} aria-labelledby="way-lots">
           <div class="container way-sec way-sec--wide way-lots">
-            <SecHead
-              id="way-lots"
-              title={`Квартиры до ${familyLimitMln(cat)} млн ₽`}
-              lede="Цена — не выше лимита программы при двух детях и минимальном взносе. Ставка и лимит зависят от числа детей — посчитайте в калькуляторе выше."
-            />
+            <div class="way-sec__head">
+              <h2 class="way-sec__h" id="way-lots">
+                Квартиры до{' '}
+                <span data-price data-queue={lotQueues}>
+                  {tp(`${familyLimitMln(cat)} млн ₽`)}
+                </span>
+              </h2>
+              {/* D85 п. 5: условия кредита словами вне [data-ad] — только эта формула */}
+              <p class="way-sec__lede">{tp('Ставка и лимит зависят от числа детей — посчитайте в калькуляторе выше.')}</p>
+            </div>
             <div class="way-lots__grid">
               {lots.map((l) => (
                 <LotCard lot={l} variant="compact" showZhk />
               ))}
             </div>
             <div class="way-dz">
-              {lotZhk.map((z) => (
-                <Disclaimer kind="zhk" zhk={z} />
-              ))}
+              <Disclaimer kind="zhk" />
               <Disclaimer kind="price" />
             </div>
             <a class="btn btn--secondary way-lots__more" href={lotsMore.href}>
@@ -122,23 +134,35 @@ const credit = way === 'ipoteka' || way === 'semeynaya-ipoteka';
         </section>
       </>
     ) : (
-      <section class:list={['section', s === 'alt' && 'surface--alt']} aria-labelledby={`way-b${i}`}>
+      <section class:list={['section', s === 'alt' && 'surface--alt', first(i)]} aria-labelledby={`way-b${i}`}>
         <div
           class:list={[
             'container',
             'way-sec',
-            b.kind === 'steps' && b.variant !== 'terms' && 'way-sec--wide',
+            b.kind === 'steps' && b.variant !== 'terms' && b.variant !== 'table' && 'way-sec--wide',
             b.kind === 'text' && b.aside && 'way-sec--aside',
           ]}
         >
           <SecHead id={`way-b${i}`} title={b.h} lede={'lede' in b ? b.lede : undefined}>
             {b.kind === 'steps' && b.variant === 'terms' && <p class="way-sec__meta">{tp(revisionText())}</p>}
+            {b.kind === 'steps' && b.demo && <p class="way-demo">{tp(b.demo)}</p>}
             {b.kind === 'text' && b.aside && <WayProse p={b.p} sub={b.sub} />}
+            {b.kind === 'article' && (
+              <nav class="way-toc" aria-label="Разделы статьи">
+                <ol>
+                  {b.sections.map((x, k) => (
+                    <li>
+                      <a href={`#razdel-${k + 1}`}>{tp(x.h)}</a>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )}
           </SecHead>
           <div class="way-sec__body">
             {b.kind === 'text' && !b.aside && <WayProse p={b.p} sub={b.sub} />}
-            {b.kind === 'text' && b.aside === 'family-check' && <FamilyCheck />}
-            {b.kind === 'steps' && <Steps steps={b.steps} variant={b.variant ?? (b.steps.length <= 5 ? 'row' : 'grid')} />}
+            {b.kind === 'text' && b.aside === 'family-check' && <FamilyCheck zayavka />}
+            {b.kind === 'steps' && <Steps steps={b.steps} variant={b.variant ?? (b.steps.length <= 5 ? 'row' : 'table')} />}
             {b.kind === 'list' && (
               <ul class="way-list">
                 {b.items.map((x) => (
@@ -172,16 +196,16 @@ const credit = way === 'ipoteka' || way === 'semeynaya-ipoteka';
             )}
             {b.kind === 'article' && (
               <div class="way-article">
-                {b.sections.map((x) => (
-                  <section class="way-article__sec">
-                    <h3>{tp(x.h)}</h3>
+                {b.sections.map((x, k) => (
+                  <section class="way-article__sec" id={`razdel-${k + 1}`} aria-labelledby={`razdel-${k + 1}-h`}>
+                    <h3 id={`razdel-${k + 1}-h`}>{tp(x.h)}</h3>
                     {x.p.map((p) => (
                       <p>{tp(p)}</p>
                     ))}
                   </section>
                 ))}
-                <section class="way-article__src">
-                  <h3>Источники</h3>
+                <section class="way-article__src" aria-labelledby="razdel-src-h">
+                  <h3 id="razdel-src-h">Источники</h3>
                   <ul>
                     {b.sources.map((x) => (
                       <li>

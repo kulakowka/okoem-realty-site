@@ -84,6 +84,7 @@ class InstallmentCalc extends HTMLElement {
       const el = this.querySelector(`[data-slot="${s}"]`);
       if (el) el.textContent = t;
     };
+    text('ready', `Ввод — ${q.ready}`);
     text('down-v', v.downV);
     text('months-v', monthsS(x.months));
     // заливка трека — <progress> под ползунком (inline style запрещён)

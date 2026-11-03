@@ -1,49 +1,69 @@
 /* Hero T17–T20 (20 §20.1 «Text», §20.15–20.16, D85 п. 2): без чисел кредита. Критический CSS — импорт страницы, инлайн
-   в <head>: buy.css приходит после hero, и H1 из него менял бы размер после первой отрисовки (CLS). */
+   в <head>: buy.css приходит после hero, и H1 из него менял бы размер после первой отрисовки (CLS).
+   Мобайл — компактный, по координатам 1Э М 20 §20.15: H1 → лид → строка-оговорка через 8, ◀ через 16; первый блок
+   начинается в первом экране. ≥ 64em — асимметрия 7/5 (30 §30.1 п. 3): H1 слева, лид и ◀ — справа у низа H1. */
 @layer components {
   .way-hero {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-4);
-    padding-block: var(--space-5) var(--space-8);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: var(--space-2);
+    padding-block: var(--space-2) var(--space-8);
   }
-  /* H1 — крупный гротеск, LCP-узел шаблона (templates.json: h1); ширина — в em: ch зависит от шрифта и при подмене
-     фолбэка сдвигал бы строки (CLS) */
+  /* H1 — LCP-узел шаблона (templates.json: h1, D113): гротеск по шкале 30 §30.4.2 — < 64em --fs-h1, короткий
+     (≤ 28 знаков) — --fs-display; ≥ 64em — --fs-h2. Площадь H1 в 1Э 360–1440 больше лида и абзацев первого блока
+     (замер Chrome LCP); --fs-h1-ui (24) в 2 строки уступал им всем. Ширина — в em: ch зависит от шрифта (CLS) */
   .way-hero h1 {
-    max-inline-size: 14em;
+    max-inline-size: 17em;
     margin: 0;
-    font: 500 clamp(2.125rem, 1.4rem + 3.4vw, 3.75rem) / 1.08 var(--font-sans);
+    font: 500 var(--fs-h1) / var(--lh-h1) var(--font-sans);
     letter-spacing: -0.02em;
   }
-  /* T17: H1 раздела 48→80 — площадь «Как купить / квартиру» больше лида в 3 строки на 360–412 (LCP — h1) */
-  .way-hero--hub h1 {
-    font-size: clamp(3rem, 2rem + 4.4vw, 5rem);
+  .way-hero--short h1 {
+    max-inline-size: 10em;
+    font-size: var(--fs-display);
+    line-height: var(--lh-display);
   }
   .way-hero p {
     margin: 0;
   }
   .way-hero__lede {
-    max-inline-size: 22em;
-    font-size: var(--fs-body);
+    max-inline-size: 30em;
+    color: var(--color-text-2);
+    font: 400 var(--fs-body) / 1.5 var(--font-sans);
   }
-  /* низ hero: строка-оговорка (дата условий, срок акции) и ◀ */
+  /* низ: строка-оговорка (дата условий, срок акции) и ◀ */
   .way-hero__foot {
-    position: relative;
     display: grid;
     justify-items: start;
     gap: var(--space-4);
-    margin-block-start: var(--space-2);
+    inline-size: 100%;
   }
   .way-hero__note {
     font: 400 0.875rem/1.25rem var(--font-sans);
     color: var(--stone-700);
   }
-  /* правила акций T19 — по линии горизонта */
+  /* ◀ на узком экране — во всю колонку, длинная подпись переносится, а не вылезает за поле (320) */
+  @media (width < 37.5em) {
+    .way-hero__foot {
+      margin-block-start: var(--space-2);
+    }
+    .way-hero__foot > [data-hero-cta] {
+      justify-self: stretch;
+      max-inline-size: 100%;
+      white-space: normal;
+      text-align: center;
+    }
+  }
+  /* первый блок после hero — с --section-y-lg (30 §30.3.2); здесь, а не в buy.css: геометрия 1Э с первой отрисовки */
+  .way-first {
+    padding-block-start: var(--section-y-lg);
+  }
+  /* правила акций T19 — под лидом: три коротких пункта, 14/20 */
   .way-rules {
     display: grid;
     gap: var(--space-4);
-    margin: 0;
+    margin: var(--space-5) 0 0;
     padding: 0;
     list-style: none;
   }
@@ -51,62 +71,47 @@
     font: 500 1rem/1.5rem var(--font-sans);
   }
   .way-rules__p {
+    max-inline-size: 26em;
     font: 400 0.875rem/1.25rem var(--font-sans);
     color: var(--stone-700);
   }
+  @media (width >= 37.5em) {
+    .way-hero {
+      padding-block: var(--space-4) var(--space-9);
+    }
+    .way-hero__foot {
+      margin-block-start: var(--space-3);
+    }
+  }
   @media (width >= 64em) {
-    .way-hero__lede {
-      max-inline-size: 30em;
+    /* лид и низ — у нижней строки H1: строка 1 тянется (1fr), низ — строка 2 */
+    .way-hero {
+      grid-template: minmax(0, 1fr) auto / minmax(0, 7fr) minmax(0, 5fr);
+      gap: var(--space-4) var(--gutter);
+      align-items: end;
+      padding-block: var(--space-6) var(--space-10);
+    }
+    .way-hero h1,
+    .way-hero--short h1 {
+      grid-row: span 2;
+      align-self: start;
+      max-inline-size: 14em;
+      font-size: var(--fs-h2);
+      line-height: var(--lh-h2);
+      letter-spacing: -0.015em;
+    }
+    .way-hero__lede,
+    .way-hero__foot {
+      grid-column: 2;
+    }
+    .way-hero__foot {
+      margin-block-start: 0;
     }
     .way-rules {
+      grid-column: 1 / -1;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--gutter);
+      margin-block-start: var(--space-7);
     }
-  }
-  /* мобайл (и cover — везде): hero на первый экран, низ прижат к линии горизонта — переносы H1 при подмене шрифта
-     его не двигают, блоки ниже не попадают в первый экран и не перебивают LCP */
-  @media (width < 37.5em) {
-    .way-hero {
-      min-block-size: calc(100svh - var(--demo-h) - var(--header-h) - 2.75rem);
-    }
-  }
-  .way-hero--cover {
-    min-block-size: calc(100svh - var(--demo-h) - var(--header-h) - 2.75rem);
-  }
-  @media (width < 37.5em) {
-    .way-hero__foot {
-      align-self: stretch;
-      margin-block-start: auto;
-      padding-block-start: var(--space-4);
-      border-block-start: 1px solid var(--color-horizon); /* линия горизонта (30 §30.1) */
-    }
-  }
-  .way-hero--cover > .way-hero__foot {
-    align-self: stretch;
-    margin-block-start: auto;
-    padding-block-start: var(--space-5);
-    border-block-start: 1px solid var(--color-horizon);
-  }
-  /* «Дом с горизонтом»: солнце садится на линию горизонта — полукруг CSS над низом hero там, где hero растянут на
-     первый экран; не картинка (не кандидат LCP), не анимируется (0 анимаций в 1Э) */
-  @media (width < 37.5em) {
-    .way-hero__foot::before {
-      content: '';
-      position: absolute;
-      inset: auto 0 calc(100% + 1px) auto;
-      inline-size: 10rem;
-      aspect-ratio: 2;
-      border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-      background: linear-gradient(var(--cedar-100) 15%, var(--straw-300));
-    }
-  }
-  .way-hero--cover > .way-hero__foot::before {
-    content: '';
-    position: absolute;
-    inset: auto 0 calc(100% + 1px) auto;
-    inline-size: clamp(7.5rem, 4rem + 18vw, 22rem);
-    aspect-ratio: 2;
-    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-    background: linear-gradient(var(--cedar-100) 15%, var(--straw-300));
   }
 }

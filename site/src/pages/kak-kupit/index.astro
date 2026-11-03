@@ -1,6 +1,6 @@
 ---
 // T17 «Как купить» (20 §20.15; тексты — 70 §70.14.1 = 08b §2.0, мета — 50 §50.8): hero без чисел, ◀ [Подобрать способ
-// покупки] → #zayavka (mortgage, purchase: unknown) → 1 «ДДУ и эскроу» + 5 шагов → 2 «Способы оплаты» (8 карточек
+// покупки] → #zayavka (mortgage, purchase: unknown) → 1 «ДДУ и эскроу»: 5 шагов + текст → 2 «Способы оплаты» (8 карточек
 // без чисел) → 3 эскроу → 4 B15 «Особые условия» → 5 B13 → 6 B14 mortgage «Подберём способ покупки». Бар default,
 // Primary «Подобрать» (SPEC §1.2 А, Б). Фон: alt / base по очереди, B14 — tint.
 import Base from '~/layouts/Base.astro';
@@ -34,17 +34,18 @@ const ctx = JSON.stringify(hub.final.context);
 <Base page="ui" barProfile="default" dates={offerDates(offers, cat.asOf)}>
   <Head slot="head" {...m} />
   <Fragment slot="hero">
-    <Hero hub crumbs={crumbs(path)} h1={m.h1} lede={hub.lede} cta={{ label: 'Подобрать способ покупки', href: '#zayavka', ctx }} />
+    <Hero crumbs={crumbs(path)} h1={m.h1} lede={hub.lede} cta={{ label: 'Подобрать способ покупки', href: '#zayavka', ctx }} />
   </Fragment>
   <link rel="stylesheet" href={buyCss} />
-  <section class="section surface--alt" aria-labelledby="hub-ddu">
+  <section class="section way-first surface--alt" aria-labelledby="hub-ddu">
     <div class="container way-sec">
       <SecHead id="hub-ddu" title={hub.ddu.h} />
+      {/* сначала шаги сделки, потом пояснение ДДУ и эскроу: в 1Э — короткие строки шагов, H1 остаётся LCP-узлом */}
       <div class="way-sec__body">
-        <WayProse p={hub.ddu.p} />
         <h3 class="way-sec__sub">{tp(hub.ddu.stepsH)}</h3>
-        <Steps steps={hub.ddu.steps} variant="grid" hLevel={4} />
+        <Steps steps={hub.ddu.steps} variant="table" hLevel={4} />
         <p class="way-sec__note">{tp(hub.ddu.note)}</p>
+        <WayProse p={hub.ddu.p} />
       </div>
     </div>
   </section>

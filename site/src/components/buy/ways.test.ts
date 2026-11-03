@@ -12,7 +12,8 @@ const texts = (w: WayText) =>
     w.cta.label,
     ...w.blocks.flatMap((b: WayBlock) => {
       if (b.kind === 'text') return [b.h, ...b.p, ...(b.sub ?? []).flatMap((s) => [s.h, ...s.p])];
-      if (b.kind === 'steps') return [b.h, b.lede ?? '', b.note ?? '', ...b.steps.flatMap((s) => [s.t, s.p, s.link?.text ?? ''])];
+      if (b.kind === 'steps')
+        return [b.h, b.lede ?? '', b.note ?? '', b.demo ?? '', ...b.steps.flatMap((s) => [s.t, s.p, s.link?.text ?? ''])];
       if (b.kind === 'list') return [b.h, b.lede ?? '', b.note ?? '', ...b.items];
       if (b.kind === 'banks') return [b.h, b.lede];
       if (b.kind === 'article') return [b.h, ...b.sections.flatMap((s) => [s.h, ...s.p])];
@@ -62,8 +63,8 @@ describe('T18 × 7 по 20 §20.15 и SPEC §1.2 Б', () => {
     expect(steps('trade-in').steps).toHaveLength(4);
     expect(steps('distancionno').steps).toHaveLength(5);
     expect(steps('bronirovanie').steps).toHaveLength(10);
-    expect(steps('bronirovanie').note).toBe('Это демо: бронь не оформляется.');
-    expect(revisionText().replace(/\s/g, ' ')).toBe('Редакция 1 от 1 ноября 2026 года');
+    expect(steps('bronirovanie').demo).toBe('Это демо: бронь не оформляется.');
+    expect(revisionText()).toBe('Редакция 1 от 01.11.2026');
   });
   it('бронь — часы из company.sales (72), без задатка; п. 10 ведёт в Политику без новой вкладки', () => {
     const b = T.bronirovanie;

@@ -6,7 +6,7 @@ import Disclaimer from '../ui/Disclaimer.astro';
 import Icon from '../ui/Icon.astro';
 import { schedule, type Step } from '~/lib/installment';
 import { installmentDisclosure } from './disclosure';
-import { installmentQueue, installmentQueues } from './installment-terms';
+import { defaultQueue, installmentQueue, installmentQueues } from './installment-terms';
 import { instView, type InstConfig } from './inst-view';
 import { monthsS, rubS } from './fmt';
 
@@ -24,27 +24,30 @@ interface Props {
 }
 
 const { id = 'rassrochka', price, fixed = false, label = 'квартира', queue, step = 1, level = 3, heading = 'Рассрочка' } = Astro.props;
+// очередь без рассрочки (built, presale, срок < 3 мес.) — секции нет: <Raschet> лота решает сам
 const q = queue ? [installmentQueue(queue)].filter((x) => x !== null) : installmentQueues();
 const cfg: InstConfig = { q, label };
-// по умолчанию — очередь с самым долгим сроком (самый мягкий график), порядок списка — как в данных
-const sel = q.reduce((b, x, i) => (x.max > q[b]!.max ? i : b), 0);
+const sel = defaultQueue(q);
 const q0 = q[sel];
-const downPct = q0?.downMin ?? 30;
-const months = Math.min(Astro.props.months ?? q0?.max ?? 0, q0?.max ?? 0);
-const s = q0 ? schedule({ price, downPct, months, step, start: q0.start }) : null;
-const v = s ? instView(cfg, { price, downPct, months, step, qi: sel }, s) : null;
-const d = q0 ? installmentDisclosure(q0.id) : null;
+const view = (x: NonNullable<typeof q0>) => {
+  const downPct = x.downMin;
+  const months = Math.min(Astro.props.months ?? x.max, x.max);
+  const s = schedule({ price, downPct, months, step, start: x.start });
+  return { downPct, months, v: instView(cfg, { price, downPct, months, step, qi: sel }, s), d: installmentDisclosure(x.id) };
+};
+const r = q0 ? view(q0) : undefined;
 const H = `h${level}` as 'h2' | 'h3';
 const DOWN_MAX = 90;
 const MIN = 3;
 ---
 
-{q0 && v && d && (
+{q0 && r && (
   <section id={id} class="calc calc--inst" data-ad="installment" aria-labelledby={`${id}-h`}>
     <H id={`${id}-h`} class="calc__h">
       {heading}
     </H>
-    <Disclaimer kind="installment" part="head" disclosure={d} />
+    <Disclaimer kind="installment" part="head" disclosure={r.d} />
+    <p class="calc__nojs">Расчёт работает с JavaScript — ниже пример для значений по умолчанию.</p>
     <installment-calc class="calc__grid" data-load="intent" data-json={JSON.stringify(cfg)}>
       <div class="calc__in">
         {q.length > 1 && (
@@ -53,15 +56,18 @@ const MIN = 3;
               Жилой комплекс
             </label>
             <div class="field__select">
-              <select class="field__input" id="i-q" name="q">
+              <select class="field__input" id="i-q" name="q" aria-describedby="i-q-hint">
                 {q.map((x, i) => (
                   <option value={i} selected={i === sel}>
-                    {`${x.label} · ввод ${x.ready}`}
+                    {x.label}
                   </option>
                 ))}
               </select>
               <Icon name="chevron-down" />
             </div>
+            <p class="field__hint" id="i-q-hint" data-slot="ready">
+              {`Ввод — ${q0.ready}`}
+            </p>
           </div>
         )}
         {fixed ? (
@@ -90,12 +96,12 @@ const MIN = 3;
               Первый взнос
             </label>
             <output class="calc-range__val num" for="i-down" data-slot="down-v">
-              {v.downV}
+              {r.v.downV}
             </output>
           </div>
           <div class="calc-range__track">
-            <progress max={DOWN_MAX - q0.downMin} value={downPct - q0.downMin} aria-hidden="true" />
-            <input id="i-down" type="range" name="down" min={q0.downMin} max={DOWN_MAX} step="1" value={downPct} />
+            <progress max={DOWN_MAX - q0.downMin} value={r.downPct - q0.downMin} aria-hidden="true" />
+            <input id="i-down" type="range" name="down" min={q0.downMin} max={DOWN_MAX} step="1" value={r.downPct} />
           </div>
         </div>
         <div class="field calc-range">
@@ -104,12 +110,12 @@ const MIN = 3;
               Срок рассрочки
             </label>
             <output class="calc-range__val num" for="i-months" data-slot="months-v">
-              {monthsS(months)}
+              {monthsS(r.months)}
             </output>
           </div>
           <div class="calc-range__track">
-            <progress max={Math.max(q0.max - MIN, 1)} value={months - MIN} aria-hidden="true" />
-            <input id="i-months" type="range" name="months" min={MIN} max={q0.max} step="1" value={months} />
+            <progress max={Math.max(q0.max - MIN, 1)} value={r.months - MIN} aria-hidden="true" />
+            <input id="i-months" type="range" name="months" min={MIN} max={q0.max} step="1" value={r.months} />
           </div>
         </div>
         <fieldset class="field">
@@ -129,37 +135,37 @@ const MIN = 3;
       <div class="calc__side calc__res">
         <p class="calc__pay calc__pay--inst">
           <span class="calc__big num" data-slot="pay">
-            {v.pay}
+            {r.v.pay}
           </span>
           <span class="calc__then" data-slot="per">
-            {v.per}
+            {r.v.per}
           </span>
         </p>
         <dl class="calc__dl num">
           <div>
             <dt>Первый взнос</dt>
-            <dd data-slot="down">{v.down}</dd>
+            <dd data-slot="down">{r.v.down}</dd>
           </div>
           <div>
             <dt>Остаток</dt>
-            <dd data-slot="rest">{v.rest}</dd>
+            <dd data-slot="rest">{r.v.rest}</dd>
           </div>
           <div>
             <dt>Последний платёж</dt>
-            <dd data-slot="last">{v.last}</dd>
+            <dd data-slot="last">{r.v.last}</dd>
           </div>
           <div>
             <dt>Не позднее</dt>
-            <dd data-slot="date">{v.date}</dd>
+            <dd data-slot="date">{r.v.date}</dd>
           </div>
         </dl>
         <p class="calc__ex" data-slot="ex">
-          {v.ex}
+          {r.v.ex}
         </p>
         <p class="vh" aria-live="polite" data-slot="live" />
       </div>
     </installment-calc>
-    <Disclaimer kind="installment" part="body" disclosure={d} />
+    <Disclaimer kind="installment" part="body" disclosure={r.d} />
     {q.map(
       (x, i) =>
         i !== sel && (

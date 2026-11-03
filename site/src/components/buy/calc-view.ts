@@ -59,11 +59,6 @@ export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = ca
         : `Кредит — от ${rubS(c.t.minLoan)}, первый взнос — от ${pctS(c.t.minDownPct)}.`;
   s.sum = two ? `Итого — ${month(r.pay)}` : '';
   s['sum-then'] = two && r.payAfter ? `первые ${yearsS(sy)}, затем ${month(r.payAfter)}` : '';
-  s.loan = rubS(r.loan);
-  s.down = rubS(r.down);
-  s.over = rubS(r.overpay);
-  s.inc = rubS(r.income);
-  s.ins = x.insurance ? rubS(r.insurance) : 'нет';
   s['down-v'] = `${pctS(x.downPct)} · ${rubS(r.down)}`;
   s['term-v'] = yearsS(x.termYears);
   const kids =

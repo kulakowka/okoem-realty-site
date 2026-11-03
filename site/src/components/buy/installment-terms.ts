@@ -1,13 +1,14 @@
 // Условия рассрочки очередей (10 §10.18.6, D50): только sale, `installment` в projects.yaml, срок ≥ 3 мес. до квартала
 // ввода. Только сборка: острову уходит InstQueue[] в data-json. Даты — после lib/legend.ts (сдвинутые).
 import { getCatalog } from '~/lib/catalog/load';
+import { lotsOf } from '~/lib/catalog/indexes';
 import { quarterText } from '~/lib/format';
 import { maxMonths, MIN_MONTHS } from '~/lib/installment';
 
 /** Очередь в калькуляторе рассрочки */
 export interface InstQueue {
   id: string;
-  /** «Тихий затон, 1-я очередь» */
+  /** «Тихий затон · 1-я очередь» — подпись в выборе ЖК (узкий <select>: без «ввода», он — подсказкой под полем) */
   label: string;
   /** дата взноса: max(asOf, salesStart) */
   start: string;
@@ -29,7 +30,7 @@ export function installmentQueue(id: string, cat = getCatalog()): InstQueue | nu
   const several = cat.phases.filter((p) => p.projectId === ph.projectId && p.saleState !== 'concept').length > 1;
   return {
     id,
-    label: `${zhk?.name ?? ph.projectId}${several ? `, ${ph.n}-я очередь` : ''}`,
+    label: `${zhk?.name ?? ph.projectId}${several ? ` · ${ph.n}-я очередь` : ''}`,
     start,
     max,
     downMin: ph.installment.downMinPct,
@@ -40,3 +41,13 @@ export function installmentQueue(id: string, cat = getCatalog()): InstQueue | nu
 /** Все очереди с рассрочкой — порядок данных */
 export const installmentQueues = (cat = getCatalog()) =>
   cat.phases.map((p) => installmentQueue(p.id, cat)).filter((q): q is InstQueue => q !== null);
+
+/** Очередь по умолчанию — с самым долгим сроком (самый мягкий график); при равенстве — первая в порядке данных */
+export const defaultQueue = (q: readonly InstQueue[]) => q.reduce((b, x, i) => (x.max > q[b]!.max ? i : b), 0);
+
+/** «От» очереди — цена примера T18 rassrochka: самая дешёвая квартира в продаже (одна цена при любой оплате, D11) */
+export function queuePriceFrom(id: string, cat = getCatalog()): number {
+  const prices = lotsOf({ phaseId: id, kind: 'apartment' }, cat).map((u) => u.price);
+  if (!prices.length) throw new Error(`installment: в очереди ${id} нет квартир в продаже — цены примера нет`);
+  return Math.min(...prices);
+}

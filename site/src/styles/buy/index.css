@@ -2,6 +2,8 @@
    эскроу, акции, страницы «Как купить». Вход — buy.css (≤ 5 КБ br, D76). В [data-ad] нет order, grid-area, *-reverse:
    порядок на экране = порядку в DOM (ядро §6.5). Кегли .ad-psk* — токены --ad-psk, --ad-result; цифр крупнее и
    жирнее в своей части нет (D85 п. 1): поля и сводка — 400–500 ≤ 16 px, результат — 400 ≤ --ad-result. */
+@import './steps.css';
+
 @layer components {
   /* Секция расчёта: chalk-0, рамка chalk-300, радиус 8, поля 16 / 24 */
   .calc {
@@ -56,6 +58,7 @@
   /* Поля → результат; ≥ 64em — 7 / 5, результат липкий (30 §30.13.3) */
   .calc__grid {
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* колонка не шире секции: сегменты и поля на 320 */
     gap: var(--space-6);
   }
   .calc__in {
@@ -145,8 +148,10 @@
     border-radius: 50%;
     background: var(--chalk-0);
   }
+  /* кольцо — только у бегунка: рамку base.css (outline + box-shadow) с трека снимаем целиком */
   .calc-range__track input:focus-visible {
     outline: none;
+    box-shadow: none;
   }
   .calc-range__track input:focus-visible::-webkit-slider-thumb {
     box-shadow:
@@ -237,7 +242,7 @@
     block-size: 16px;
     margin-block-start: 2px;
   }
-  /* сводка: мобайл — строки «подпись … значение», как чек; ≥ 37.5em — ячейки в 3 колонки (высота секции, 70 §70.4.6) */
+  /* график рассрочки: мобайл — строки «подпись … значение», как чек; ≥ 37.5em — ячейки в 2 колонки */
   .calc__dl {
     display: grid;
     gap: var(--space-2);
@@ -269,6 +274,15 @@
   .calc__act > * {
     flex: 1 1 100%;
   }
+  /* без JS поля не считают: пометка над полями, пример — значения SSR */
+  .calc__nojs {
+    margin: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  html.js .calc__nojs {
+    display: none;
+  }
 
   /* <Raschet> лота: H2 и вкладки снаружи секций */
   .calc-box {
@@ -294,7 +308,7 @@
       font-size: var(--ad-warn-fs-m);
     }
     .calc__dl {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--space-3) var(--space-4);
     }
     .calc__dl > div {
@@ -310,7 +324,8 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--space-4) var(--space-5);
     }
-    .calc__in > :is(fieldset, .calc__fix, .calc__q) {
+    .calc__in > fieldset,
+    .calc__in > :is(.calc__fix, .calc__q) {
       grid-column: 1 / -1;
     }
     .calc__ins {
@@ -326,6 +341,13 @@
     .calc__side {
       position: sticky;
       inset-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
+    }
+    /* высота секции ≤ 900 (70 §70.4.6): программа и дети — в один ряд, строки head — во всю ширину секции */
+    mortgage-calc > .calc__in > fieldset {
+      grid-column: auto;
+    }
+    .ad-head p {
+      max-inline-size: none;
     }
     /* условия — в две колонки (высота секции ≤ 900, 70 §70.4.6); полосы — во всю ширину */
     .ad-body {
@@ -349,7 +371,6 @@
   .fam {
     display: grid;
     gap: var(--space-5);
-    max-inline-size: 40rem;
     padding: var(--space-5) var(--space-4);
     border: 1px solid var(--chalk-300);
     border-radius: var(--r-card);
@@ -394,8 +415,9 @@
     display: grid;
     gap: var(--space-2);
   }
+  /* число детей — 5 плиток в ряд: «5+» читается «5 и более» (aria-label) */
   .fam__opts--row {
-    grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
   .fam__opts--row label {
     justify-content: center;
@@ -429,7 +451,13 @@
     gap: var(--space-3) var(--space-4);
     align-items: center;
   }
-  html:not(.js) :is(.fam__nav, .fam__top) {
+  /* без JS проверка не работает: вопросы скрыты, вместо них — строка со ссылкой на заявку */
+  .fam__nojs {
+    margin: 0;
+    font: 400 1rem/1.5rem var(--font-sans);
+  }
+  html.js .fam__nojs,
+  html:not(.js) :is(.fam__q, .fam__nav, .fam__top) {
     display: none;
   }
   html.js .fam__q:not(.is-on),
@@ -442,90 +470,23 @@
     }
   }
 
-  /* Шаги (30 §30.13.3): номер SS4 --fs-h3s pine-700, заголовок 16/24 500, текст 14/20. row — ≥ 64em в ряд по линии
-     горизонта; grid — столбец с разделителями (узкая колонка); terms — то же в 2 колонки ≥ 64em (условия брони) */
-  .way-steps {
-    display: grid;
-    gap: var(--space-6);
-    margin: var(--space-7) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .way-sec__body > .way-steps,
-  .way-sec__sub + .way-steps {
-    margin-block-start: 0;
-  }
-  .way-steps__item {
-    display: grid;
-    grid-template-columns: 3.5rem minmax(0, 1fr);
-    align-content: start;
-    gap: var(--space-1) var(--space-3);
-  }
-  .way-steps__n {
-    grid-row: span 2;
-    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
-    color: var(--pine-700);
-  }
-  .way-steps__t {
-    margin: 0;
-    font: 500 1rem/1.5rem var(--font-sans);
-  }
-  .way-steps__p {
-    margin: 0;
-    font: 400 0.875rem/1.25rem var(--font-sans);
-    color: var(--color-text-2);
-  }
-  .way-steps:is(.way-steps--grid, .way-steps--terms) {
-    gap: 0;
-  }
-  :is(.way-steps--grid, .way-steps--terms) .way-steps__item {
-    padding-block: var(--space-4);
-    border-block-start: 1px solid var(--color-border);
-  }
-  :is(.way-steps--grid, .way-steps--terms) .way-steps__n {
-    font-size: 1.5rem;
-    line-height: 1.75rem;
-  }
-  @media (width >= 64em) {
-    .way-steps--row {
-      grid-template-columns: repeat(var(--steps, 5), minmax(0, 1fr));
-      gap: var(--gutter);
-    }
-    .way-steps--n3 {
-      --steps: 3;
-    }
-    .way-steps--n4 {
-      --steps: 4;
-    }
-    .way-steps--row .way-steps__item {
-      position: relative;
-      grid-template-columns: none;
-    }
-    .way-steps--row .way-steps__n {
-      grid-row: auto;
-      margin-block-end: var(--space-3);
-    }
-    .way-steps--row .way-steps__item:not(:last-child)::after {
-      content: '';
-      position: absolute;
-      inset: calc(var(--fs-h3s) * var(--lh-h3s) / 2) calc(var(--space-3) - var(--gutter)) auto 3.75rem;
-      border-block-start: 1px solid var(--color-horizon);
-    }
-    .way-steps--terms {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: var(--gutter);
-    }
-  }
-
   /* Карточка акции (30 §30.9.3): кадр 4:3 → чип → заголовок 500 20/26 → срок → Do + Dz → «Условия акции» */
+  /* колонка — не шире карточки (minmax 0): чип и Do с неразрывными пробелами переносятся, а не режутся overflow */
   .offer {
     position: relative;
     display: grid;
-    align-content: start;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     overflow: hidden;
     border: 1px solid var(--chalk-300);
     border-radius: var(--r-card);
     background: var(--chalk-0);
+    transition:
+      border-color var(--dur-2) var(--ease-out),
+      background-color var(--dur-2) var(--ease-out);
+  }
+  .offer__img {
+    overflow: hidden;
   }
   .offer__img > * {
     aspect-ratio: 4 / 3;
@@ -533,11 +494,19 @@
   .offer__img img {
     block-size: 100%;
     object-fit: cover;
+    transition: scale var(--dur-4) var(--ease-out);
   }
+  /* тело — столбцом, «Условия акции» прижата к низу: в ряду карточек ссылки на одной линии */
   .offer__body {
-    display: grid;
+    display: flex;
+    flex-direction: column;
+    align-items: start;
     gap: var(--space-3);
+    min-inline-size: 0;
     padding: var(--space-4) var(--space-4) var(--space-5);
+  }
+  .offer__chips * {
+    white-space: normal;
   }
   .offer__chips,
   .offer__t,
@@ -560,13 +529,40 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+  /* 3 карточки в 2 колонки (37.5–64em): первая — во всю ширину, кадр и текст рядом — без сироты с пустой половиной */
+  @media (width >= 37.5em) and (width < 64em) {
+    .offer-grid--n3 > .offer:first-child {
+      grid-column: 1 / -1;
+      grid-template: none / repeat(2, minmax(0, 1fr));
+    }
+    .offer-grid--n3 > .offer:first-child .offer__img > * {
+      block-size: 100%;
+    }
+  }
   @media (width >= 64em) {
     .offer-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   .offer__more {
-    justify-self: start;
+    margin-block-start: auto;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .offer:hover {
+      border-color: var(--color-primary);
+      background: var(--chalk-50);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .offer:hover .offer__img img {
+      scale: 1.03;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .offer,
+    .offer__img img {
+      transition: none;
+    }
   }
   .offer__more::after {
     content: '';
@@ -574,6 +570,11 @@
     inset: 0;
   }
   .offer-empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+  }
+  .offer-empty__t {
     margin: 0;
     font-size: var(--fs-lead);
     line-height: var(--lh-lead);
@@ -637,15 +638,8 @@
   .way-sec__h,
   .way-sec__lede,
   .way-sec__meta,
-  .way-sec__note,
-  .escrow__h {
+  .way-sec__note {
     margin: 0;
-  }
-  /* H2 блоков — гротеск 24→36: hero buy 40→60, и H2 UI-кита (--fs-h4) рядом с ним терялся */
-  .way-sec__h,
-  h2.escrow__h {
-    font: 500 clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem) / 1.15 var(--font-sans);
-    letter-spacing: -0.01em;
   }
   .way-sec__all {
     justify-self: start;
@@ -664,7 +658,40 @@
   }
   .way-sec__sub {
     margin: var(--space-4) 0 0;
-    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  /* плашка демо под «Редакция …» (бронь, 70 §70.13): видна сразу, а не мелким текстом в конце */
+  .way-demo {
+    justify-self: start;
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--r-control);
+    background: var(--status-warn-bg);
+    color: var(--status-warn-fg);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+  }
+  /* оглавление статьи эскроу: якоря разделов; ≥ 64em — в липкой колонке заголовка */
+  .way-toc ol {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding-inline-start: 1.25em;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .way-toc li::marker {
+    color: var(--stone-700);
+    font-variant-numeric: tabular-nums;
+  }
+  /* кадр ЖК на T20 между условиями и участниками (ниже 1Э, lazy) */
+  .way-frame {
+    padding-block-start: var(--section-y);
+  }
+  .way-frame > * {
+    overflow: hidden;
+    border-radius: var(--r-card);
+  }
+  /* T17: текст ДДУ и эскроу — после шагов и строки о сроках, отдельным абзацем блока */
+  .way-sec__note + .way-prose {
+    margin-block-start: var(--space-5);
   }
   .way-prose {
     display: grid;
@@ -676,7 +703,12 @@
   }
   .way-prose h3 {
     margin-block-start: var(--space-3);
-    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  @media (width >= 37.5em) and (width < 64em) {
+    .way-toc ol {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
   }
   @media (width >= 64em) {
     .way-sec {
@@ -738,7 +770,9 @@
     border: 1px solid var(--color-border);
     border-radius: var(--r-card);
     background: var(--color-surface);
-    transition: border-color var(--dur-2) var(--ease-out);
+    transition:
+      border-color var(--dur-2) var(--ease-out),
+      background-color var(--dur-2) var(--ease-out);
   }
   .way-card__t {
     margin: 0;
@@ -754,12 +788,14 @@
     inset: 0;
     border-radius: inherit;
   }
+  /* фокус — кольцом всей карточки, как на сайте (белое 2 + ink 3, 30 §30.6): у ссылки-растяжки своего нет */
   .way-card__t a:focus-visible {
     outline: none;
+    box-shadow: none;
   }
   .way-card:has(a:focus-visible) {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
   }
   .way-card__p {
     grid-column: 1 / -1;
@@ -776,6 +812,7 @@
   @media (hover: hover) and (pointer: fine) {
     .way-card:hover {
       border-color: var(--color-primary);
+      background: var(--pine-50);
     }
     .way-card:hover .way-card__arrow {
       translate: var(--space-1) 0;
@@ -881,9 +918,6 @@
   .way-article :is(h3, p, ul) {
     margin: 0;
   }
-  .way-article h3 {
-    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
-  }
   .way-article__src {
     padding-block-start: var(--space-5);
     border-block-start: 1px solid var(--color-horizon);
@@ -949,6 +983,32 @@
   }
   .way-final > * {
     max-inline-size: 48rem;
+  }
+
+  /* forced-colors: фоны трека, заливки и сегментов прогресса система снимает — трек рамкой, заливка и шаги «Highlight» */
+  @media (forced-colors: active) {
+    .calc-range__track progress {
+      border: 1px solid CanvasText;
+      forced-color-adjust: none;
+      background: Canvas;
+    }
+    .calc-range__track progress::-webkit-progress-bar {
+      background: Canvas;
+    }
+    .calc-range__track progress::-webkit-progress-value {
+      background: Highlight;
+    }
+    .calc-range__track progress::-moz-progress-bar {
+      background: Highlight;
+    }
+    .fam__bar li {
+      border: 1px solid CanvasText;
+    }
+    .fam__bar .is-on {
+      forced-color-adjust: none;
+      border-color: Highlight;
+      background: Highlight;
+    }
   }
 
   @media print {

@@ -1,8 +1,8 @@
 ---
-// Hero «Text» страниц buy (20 §20.1, §20.15–20.16; D85 п. 2): крошки → H1 (LCP-узел, templates.json) → лид → низ:
-// строка-оговорка (дата условий, срок акции) и ◀ [data-hero-cta]. Чисел кредита нет. Мобайл — hero на первый экран,
-// низ прижат к линии горизонта: подмена шрифта не двигает ◀, блоки ниже не попадают в 1Э и не перебивают LCP.
-// cover — то же на любой ширине (T19: карточки с кадрами 4:3 ниже первого экрана). Стили — critical/hero.css страницы.
+// Hero «Text» страниц buy (20 §20.1, §20.15–20.16; D85 п. 2): крошки → H1 (LCP-узел, templates.json) → лид → строка-
+// оговорка (дата условий; слот) → ◀ [data-hero-cta] (T17, T18; на T19, T20 ◀ нет — 20 §20.2.1). Чисел кредита нет.
+// Компактный — по координатам 1Э М 20 §20.15: первый блок начинается в первом экране. Слот lede — свой узел (статус
+// акции T20 с вариантами D83), after — блок под hero во всю ширину (правила акций T19). Стили — critical/hero.css.
 import type { Crumb } from '~/types/contracts';
 import Breadcrumbs from '../layout/Breadcrumbs.astro';
 import { h1Text, type H1Parts } from '~/lib/seo';
@@ -16,18 +16,18 @@ interface Props {
   lede?: string;
   /** ◀ hero (§1.2 Б): ссылка-якорь или страница; ctx — data-ctx заявки (#zayavka), carry — фильтр выдачи */
   cta?: { label: string; href: string; ctx?: string; carry?: string };
-  cover?: boolean;
-  /** T17 — H1 раздела крупнее (короткий H1 должен остаться LCP-узлом рядом с лидом в 2–3 строки) */
-  hub?: boolean;
 }
-const { crumbs, h1, lede, cta, cover = false, hub = false } = Astro.props;
+const { crumbs, h1, lede, cta } = Astro.props;
+const text = h1Text(h1);
+/** короткий H1 (≤ 28 знаков: T17, T19, рассрочка, обмен, бронь) — кеглем крупнее: площадь H1 > лида и абзацев 1Э */
+const short = text.length <= 28;
 const foot = Astro.slots.has('default') || !!cta;
 ---
 
 <Breadcrumbs items={crumbs} />
-<section class:list={['way-hero', 'container', cover && 'way-hero--cover', hub && 'way-hero--hub']} aria-labelledby="way-h1">
-  <h1 id="way-h1">{tp(h1Text(h1))}</h1>
-  {lede && <p class="lede way-hero__lede">{tp(lede)}</p>}
+<section class:list={['way-hero', 'container', short && 'way-hero--short']} aria-labelledby="way-h1">
+  <h1 id="way-h1">{tp(text)}</h1>
+  {lede ? <p class="way-hero__lede">{tp(lede)}</p> : <slot name="lede" />}
   {foot && (
     <div class="way-hero__foot">
       <slot />
@@ -38,4 +38,5 @@ const foot = Astro.slots.has('default') || !!cta;
       )}
     </div>
   )}
+  <slot name="after" />
 </section>

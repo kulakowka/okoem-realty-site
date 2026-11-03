@@ -1,26 +1,13 @@
-// Тексты результата калькуляторов (70 §70.4.5, §70.5) на эталонах 10 §10.18.5; fmt = lib/format
+// Тексты результата калькуляторов (70 §70.4.5, §70.5) на эталонах 10 §10.18.5; набор чисел — fmt.test.ts
 import { describe, expect, it } from 'vitest';
-import { formatNumber } from '~/lib/format';
 import { budget, calcMortgage } from '~/lib/mortgage';
 import { calcView, type CalcConfig } from './calc-view';
 import { instView } from './inst-view';
-import { num, rubS, yearsS } from './fmt';
 import { TERMS } from './terms.fixture';
 
 const N = ' ';
 const G = (s: string) => s.replace(/ /g, ' '); // разряды
 const cfg: CalcConfig = { t: TERMS, creditor: 'АО «Банк-партнёр» (демо), лицензия № 0000', label: 'кв. 214, корп. 2' };
-
-describe('fmt = lib/format', () => {
-  it('num, rubS, yearsS', () => {
-    for (const v of [0, 7, 1250000, -15, 18.74, 4.5]) expect(num(v)).toBe(formatNumber(v));
-    expect(num(4.5, 3)).toBe(formatNumber(4.5, { decimals: 3 }));
-    expect(rubS(17_766_810.4)).toBe(`${G('17 766 810')}${N}₽`);
-    expect([1, 3, 5, 11, 21, 30].map(yearsS)).toEqual(
-      ['1 год', '3 года', '5 лет', '11 лет', '21 год', '30 лет'].map((s) => s.replace(' ', N)),
-    );
-  });
-});
 
 describe('calcView', () => {
   it('№ 19 комбо: два договора, ПСК частей, итог двумя периодами', () => {

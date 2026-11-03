@@ -1,18 +1,22 @@
-// <family-check> (§7.3 Ж, intent, ≤ 1,5 КБ br; 80 §80.11, 40 §40.7.6): шаги по одному, автопереход через 250 мс после
-// выбора указателем (с клавиатуры — «Далее»), фокус — на вопрос; результат — клон <template data-slot="r-…">.
-// [Рассчитать…] ставит поля и hash калькулятора и переводит фокус в #raschet — фокус грузит <mortgage-calc> (L1).
-const ORDER = ['under7', 'children', 'pref', 'spouse'] as const;
+// <family-check> (§7.3 Ж, intent, ≤ 1,5 КБ br; 80 §80.11, 40 §40.7.6): шаги по одному, автопереход через 250 мс только
+// после выбора указателем (с клавиатуры — «Далее», WCAG 3.2.2), фокус — на вопрос; результат — клон
+// <template data-slot="r-…">, итог — famVerdict() (family.ts). [Рассчитать…] ставит поля и hash калькулятора и переводит
+// фокус в #raschet — фокус грузит <mortgage-calc> (L1).
+import { FAM_ORDER, famVerdict, type FamAnswers, type FamQ } from '../family';
 
 class FamilyCheck extends HTMLElement {
   #ac?: AbortController;
   #i = 0;
-  #t0 = 0;
+  /** последний ввод после загрузки: клавиатура (true) или указатель; до загрузки не знаем */
+  #kb?: boolean;
   #timer = 0;
 
   connectedCallback() {
     this.#ac = new AbortController();
-    this.#t0 = performance.now();
-    this.addEventListener('click', (e) => this.#click(e), { signal: this.#ac.signal });
+    const o = { signal: this.#ac.signal };
+    this.addEventListener('click', (e) => this.#click(e), o);
+    this.addEventListener('pointerdown', () => (this.#kb = false), o);
+    this.addEventListener('keydown', () => (this.#kb = true), o);
   }
 
   disconnectedCallback() {
@@ -23,16 +27,19 @@ class FamilyCheck extends HTMLElement {
   #slot<T extends HTMLElement>(s: string) {
     return this.querySelector<T>(`[data-slot="${s}"]`);
   }
-  #answer(name: (typeof ORDER)[number]) {
-    return this.querySelector<HTMLInputElement>(`[name="fam-${name}"]:checked`)?.value;
+  #answers(): FamAnswers {
+    const a: FamAnswers = {};
+    for (const q of FAM_ORDER) a[q] = this.querySelector<HTMLInputElement>(`[name="fam-${q}"]:checked`)?.value;
+    return a;
   }
 
   #click(e: MouseEvent) {
     const t = e.target as HTMLElement;
     if (t instanceof HTMLInputElement) {
       clearTimeout(this.#timer);
-      // первый клик L1 повторяет программно (detail 0) — он тоже от указателя
-      if (e.detail > 0 || performance.now() - this.#t0 < 1000) this.#timer = window.setTimeout(() => this.#go(1), 250);
+      // клик L1 до загрузки повторяется программно (detail 0): указатель ли это — по кольцу фокуса (стрелки дают
+      // :focus-visible, касание и мышь — нет)
+      if (e.detail > 0 || !(this.#kb ?? t.matches(':focus-visible'))) this.#timer = window.setTimeout(() => this.#go(1), 250);
       return;
     }
     const s = t.closest<HTMLElement>('[data-slot]')?.dataset.slot;
@@ -43,10 +50,10 @@ class FamilyCheck extends HTMLElement {
       // поля калькулятора — сразу в DOM (остров калькулятора прочтёт их при загрузке), hash — для ссылки
       e.preventDefault();
       const set: [string, string][] =
-        this.#verdict() === 'fit'
+        famVerdict(this.#answers(), this.#i) === 'fit'
           ? [
               ['prog', 'family'],
-              ['children', this.#answer('children') ?? '1'],
+              ['children', this.#answers().children ?? '1'],
             ]
           : [['prog', 'market']];
       location.hash = set.map((p) => p.join('=')).join('&');
@@ -63,35 +70,25 @@ class FamilyCheck extends HTMLElement {
     }
   }
 
-  /** Итог по ответам до текущего шага: null — спрашиваем дальше */
-  #verdict() {
-    const i = this.#i;
-    if (this.#answer('under7') === 'no') return 'no-child';
-    if (i >= 2 && this.#answer('pref') === 'yes') return 'pref';
-    if (i < 3) return null;
-    return this.#answer('spouse') === 'no' ? 'spouse' : 'fit';
-  }
-
   #go(d: 1 | -1) {
     const steps = [...this.querySelectorAll<HTMLElement>('.fam__q')];
-    if (d > 0 && !this.#answer(ORDER[this.#i]!)) {
+    const a = this.#answers();
+    if (d > 0 && !a[FAM_ORDER[this.#i] as FamQ]) {
       steps[this.#i]?.querySelector('input')?.focus();
       return;
     }
-    const v = d > 0 ? this.#verdict() : null;
+    const v = d > 0 ? famVerdict(a, this.#i) : null;
     if (v) return this.#result(v);
     this.#show(Math.min(Math.max(this.#i + d, 0), steps.length - 1));
   }
 
-  #show(i: number, focus = true) {
+  #show(i: number) {
     this.#i = i;
     this.querySelectorAll('.fam__q').forEach((el, k) => el.classList.toggle('is-on', k === i));
     this.querySelectorAll('.fam__bar li').forEach((el, k) => el.classList.toggle('is-on', k <= i));
-    const step = this.#slot('step');
-    if (step) step.textContent = `Шаг ${i + 1} из ${ORDER.length}`;
-    const back = this.#slot('back');
-    if (back) back.hidden = i === 0;
-    if (focus) this.querySelector<HTMLElement>('.fam__q.is-on legend')?.focus({ preventScroll: true });
+    this.#slot('step')!.textContent = `Шаг ${i + 1} из ${FAM_ORDER.length}`;
+    this.#slot('back')!.hidden = i === 0;
+    this.querySelector<HTMLElement>('.fam__q.is-on legend')?.focus({ preventScroll: true });
   }
 
   #result(v: string) {

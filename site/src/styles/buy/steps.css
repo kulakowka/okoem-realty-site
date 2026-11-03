@@ -1,0 +1,114 @@
+/* Шаги и «Как работает эскроу-счёт» (30 §30.13.3) — отдельно от калькуляторов: EscrowSteps стоит и на T14 (complex),
+   где buy.css нет (D76 [css-set]). Сейчас — через buy.css (index.css); TODO(core): @import в site.css, тогда строку
+   импорта из index.css убрать (просьба в inbox/core.md). */
+@layer components {
+  .escrow__h {
+    margin: 0;
+  }
+  /* Шаги (30 §30.13.3): номер SS4 --fs-h3s pine-700, заголовок 16/24 500, текст 14/20.
+     row — мобайл столбцом, номера соединяет вертикальная линия горизонта; ≥ 64em — в ряд по горизонтали (соединитель
+     EscrowSteps, 30 §30.1 п. 1). table — шаги сделки строками: мелкий номер · этап · что происходит. terms — пункты
+     условий с разделителями, ≥ 64em в 2 колонки */
+  .way-steps {
+    display: grid;
+    gap: var(--space-6);
+    margin: var(--space-7) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .way-sec__body > .way-steps,
+  .way-sec__sub + .way-steps {
+    margin-block-start: 0;
+  }
+  .way-steps__item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-1) var(--space-3);
+  }
+  .way-steps__n {
+    grid-row: span 2;
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    color: var(--pine-700);
+  }
+  .way-steps__t {
+    margin: 0;
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .way-steps__p {
+    margin: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-2);
+  }
+  /* row, мобайл: линия от номера к следующему номеру */
+  .way-steps--row .way-steps__item:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset: calc(var(--fs-h3s) * var(--lh-h3s) + var(--space-2)) auto calc(var(--space-2) - var(--space-6)) 1.125rem;
+    border-inline-start: 1px solid var(--color-horizon);
+  }
+  .way-steps:is(.way-steps--table, .way-steps--terms) {
+    gap: 0;
+  }
+  :is(.way-steps--table, .way-steps--terms) .way-steps__item {
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .way-steps--terms .way-steps__n {
+    font-size: 1.5rem;
+    line-height: 1.75rem;
+  }
+  /* table: номер — подписью 14/20 рядом с этапом, а не крупной антиквой (не второй список «01–05» рядом с эскроу) */
+  .way-steps--table .way-steps__item {
+    grid-template-columns: 2rem minmax(0, 1fr);
+  }
+  .way-steps--table .way-steps__n {
+    grid-row: auto;
+    font: 500 0.875rem/1.5rem var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--stone-700);
+  }
+  .way-steps--table .way-steps__p {
+    grid-column: 2;
+  }
+  @media (width >= 37.5em) {
+    .way-steps--table .way-steps__item {
+      grid-template-columns: 2rem minmax(0, 11rem) minmax(0, 1fr);
+      column-gap: var(--space-5);
+    }
+    .way-steps--table .way-steps__p {
+      grid-column: 3;
+      font-size: 1rem;
+      line-height: 1.5rem;
+    }
+  }
+  @media (width >= 64em) {
+    .way-steps--row {
+      grid-template-columns: repeat(var(--steps, 5), minmax(0, 1fr));
+      gap: var(--gutter);
+    }
+    .way-steps--n3 {
+      --steps: 3;
+    }
+    .way-steps--n4 {
+      --steps: 4;
+    }
+    .way-steps--row .way-steps__item {
+      grid-template-columns: none;
+    }
+    .way-steps--row .way-steps__n {
+      grid-row: auto;
+      margin-block-end: var(--space-3);
+    }
+    .way-steps--row .way-steps__item:not(:last-child)::after {
+      inset: calc(var(--fs-h3s) * var(--lh-h3s) / 2) calc(var(--space-3) - var(--gutter)) auto 3.75rem;
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--color-horizon);
+    }
+    .way-steps--terms {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+  }
+}
