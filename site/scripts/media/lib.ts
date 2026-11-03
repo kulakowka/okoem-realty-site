@@ -66,6 +66,66 @@ export function focusInCrop([fx, fy]: Focus, W: number, H: number, b: Box): Focu
 /** Пропорция кадра совпадает с суффиксом — кроп не режется, `src` = мастер */
 export const isWhole = (W: number, H: number, b: Box) => b.x === 0 && b.y === 0 && b.w === W && b.h === H;
 
+// ── Объёмы кадра и сдвиг кропа (ревью media r1 P1-1, P2-1) ──
+
+/** Видимая часть корпуса по x, доли мастера: [x0, x1] */
+export type Span = readonly [number, number];
+/**
+ * Объёмы из паспорта кадра (`media/manifest.json` → `volumes`): `main` — главный корпус, в кропе целиком с полем;
+ * `near` — ближние корпуса: в кропе целиком, вне кропа или видны не меньше доли его ширины (дальние в дымке не входят)
+ */
+export interface Volumes {
+  main?: Span;
+  near?: readonly Span[];
+}
+/**
+ * Поле у главного объёма (доля ширины кропа); обрубок у края кропа — не меньше `sliver` ширины кропа. Кулиса — корпус
+ * у края мастера: годна и тогда, когда в кропе осталось ≥ `wingKeep` её ширины (симметричная рамка двора 4:3)
+ */
+export const VOLUME_RULE = { mainPad: 0.025, sliver: 0.15, wingKeep: 0.5 } as const;
+const AT_EDGE = 0.002;
+/** Допуск замера края корпуса по паспорту (±0,003): край кропа ставится не ближе 0,004 мастера к стене соседа */
+const EDGE_PAD = 0.004;
+
+/** Нарушения правила объёмов для бокса кропа; пусто — кроп годен */
+export function volumeIssues(W: number, b: Box, v: Volumes): string[] {
+  const [l, r, cw] = [b.x / W, (b.x + b.w) / W, b.w / W];
+  const share = (x: number) => `${Math.round((x / cw) * 100)} %`;
+  const out: string[] = [];
+  if (v.main) {
+    const pad = VOLUME_RULE.mainPad * cw;
+    if (v.main[0] - l < pad - 1e-9 || r - v.main[1] < pad - 1e-9)
+      out.push(`главный объём ${v.main.join('–')} не целиком в ${l.toFixed(3)}–${r.toFixed(3)}`);
+  }
+  for (const s of v.near ?? []) {
+    const seen = Math.min(s[1] + EDGE_PAD, r) - Math.max(s[0] - EDGE_PAD, l);
+    if (seen <= 0 || (s[0] >= l - 1e-9 && s[1] <= r + 1e-9) || seen >= VOLUME_RULE.sliver * cw) continue;
+    const wing = s[0] <= AT_EDGE || s[1] >= 1 - AT_EDGE;
+    if (wing && seen >= VOLUME_RULE.wingKeep * (s[1] - s[0])) continue;
+    const raw = Math.max(0, Math.min(s[1], r) - Math.max(s[0], l));
+    out.push(`обрубок ${s.join('–')}: ${share(raw)} ширины < ${VOLUME_RULE.sliver * 100} %`);
+  }
+  return out;
+}
+
+/**
+ * Бокс кропа с учётом объёмов: бокс по фокусу, если правило выполнено; иначе ближайший к нему годный сдвиг (px).
+ * Годного нет или бокс во всю ширину мастера — бокс по фокусу (`--check` покажет нарушение). `win-*` не двигаются.
+ */
+export function fitBox(W: number, H: number, suffix: Suffix, focus: Focus, v?: Volumes): Box {
+  const b = cropBox(W, H, suffix, focus);
+  if (!v || suffix.startsWith('win-') || b.w === W || !volumeIssues(W, b, v).length) return b;
+  for (let d = 1; d <= W - b.w; d++)
+    for (const x of [b.x - d, b.x + d]) if (x >= 0 && x <= W - b.w && !volumeIssues(W, { ...b, x }, v).length) return { ...b, x };
+  return b;
+}
+
+/** Сдвиг бокса против бокса по фокусу мастера — в имени кропа (`.x{X}y{Y}`): `--crops` режет по одной записи */
+export function originOf(src: string): { x: number; y: number } | null {
+  const m = /\.x(\d+)y(\d+)\.[0-9a-f]{8}\.jpg$/.exec(src);
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
+}
+
 // ── Имена мастеров (90 §90.15.1) ──
 
 const SLUG: Record<string, string> = {
@@ -144,7 +204,18 @@ export const DENOISE = {
   m5s: { median: 5, blur: 0.6 },
 } as const satisfies Record<string, { median?: number; blur?: number }>;
 export type Recipe = keyof typeof DENOISE;
-export const MASTER_LADDER: readonly Recipe[] = ['d0', 'm3', 'm3s', 'm5', 'm5s'];
+/**
+ * Ступень мастера: рецепт шумоподавления или длинная сторона меньше 2560 (90 §90.14: «≤ 2560»). Фото (не вид) сначала
+ * уменьшаем, потом шумим: лайтбокс T13 смотрят 1 : 1 — median 3 и blur 0,6 стирают кирпич и листву (ревью r1 perf
+ * P1-1, сравнение `sg-TH` 100 % в docs/zones/media.md), а мастер 2304 при 2560-px экране тянется лишь ×1,1
+ */
+export const LONG = { s2432: 2432, s2304: 2304 } as const;
+export type Level = Recipe | keyof typeof LONG;
+export const MASTER_LADDER: Readonly<Record<'view' | 'photo', readonly Level[]>> = {
+  view: ['d0', 'm3', 'm3s', 'm5', 'm5s'],
+  photo: ['d0', 's2432', 's2304', 'm3', 'm5'],
+};
+export const longOf = (level: string): number => LONG[level as keyof typeof LONG] ?? 2560;
 export const CROP_LADDER: readonly Recipe[] = ['m3', 'm3b8', 'm5'];
 const isRecipe = (s: string): s is Recipe => s in DENOISE;
 
@@ -154,10 +225,11 @@ const sha8 = (s: string) => createHash('sha256').update(s).digest('hex').slice(0
 
 /**
  * Кроп в общем кеше worktree (60 §60.6 п. 5: имя от содержимого, плоская папка — glob `lib/images`):
- * `.cache/media-crops/{имя мастера}-{suffix}[.{рецепт}].{h8}.jpg`, h8 — от sha256 мастера, бокса, рецепта и кодека.
- * Имя — единственный носитель рецепта: `--crops` воспроизводит файл по одной записи манифеста.
+ * `.cache/media-crops/{имя мастера}-{suffix}[.{рецепт}][.x{X}y{Y}].{h8}.jpg`, h8 — от sha256 мастера, бокса, рецепта
+ * и кодека; `.x…y…` — только у бокса, сдвинутого с фокуса мастера (`fitBox`, `cropFocus`). Имя — единственный
+ * носитель рецепта и сдвига: `--crops` воспроизводит файл по одной записи манифеста.
  */
-export function cropSrc(master: string, suffix: Suffix, sha256: string, b: Box, recipe?: Recipe): string {
+export function cropSrc(master: string, suffix: Suffix, sha256: string, b: Box, recipe?: Recipe, shifted = false): string {
   const name =
     master
       .split('/')
@@ -165,13 +237,19 @@ export function cropSrc(master: string, suffix: Suffix, sha256: string, b: Box, 
       ?.replace(/(?:\.[0-9a-f]{8})?\.jpg$/, '') ?? ''; // у плейсхолдера — без его хеша
   const r = recipe && recipe !== 'd0' ? recipe : '';
   const h8 = sha8(`${sha256}|${suffix}|${b.x},${b.y},${b.w},${b.h}|${r}|${CROP_CODEC}`);
-  return `.cache/media-crops/${name}-${suffix}${r ? `.${r}` : ''}.${h8}.jpg`;
+  return `.cache/media-crops/${name}-${suffix}${r ? `.${r}` : ''}${shifted ? `.x${b.x}y${b.y}` : ''}.${h8}.jpg`;
 }
 
 /** Рецепт кропа из его `src` (нет — d0) */
 export function recipeOf(src: string): Recipe {
-  const r = /\.([a-z0-9]+)\.[0-9a-f]{8}\.jpg$/.exec(src)?.[1];
+  const r = /\.([a-z][a-z0-9]*)(?:\.x\d+y\d+)?\.[0-9a-f]{8}\.jpg$/.exec(src)?.[1];
   return r && isRecipe(r) ? r : 'd0';
+}
+
+/** Бокс кропа `{id}~{suffix}` по записям манифеста: сдвиг из имени или бокс по фокусу мастера */
+export function boxOfRecord(master: Pick<SiteRecord, 'w' | 'h' | 'focus'>, suffix: Suffix, crop: Pick<SiteRecord, 'w' | 'h' | 'src'>): Box {
+  const o = originOf(crop.src);
+  return o ? { ...o, w: crop.w, h: crop.h } : cropBox(master.w, master.h, suffix, master.focus);
 }
 
 // ── Рама вида (90 §90.9) ──
@@ -244,6 +322,10 @@ export interface FactFrame {
   horizonY: number | null;
   crops: string[];
   use?: string[];
+  /** Паспорт: объёмы для правила кропов (ревью media r1 P1-1) */
+  volumes?: Volumes;
+  /** Паспорт: фокус кропа поверх фокуса мастера (арт-дирекция; правило объёмов всё равно действует) */
+  cropFocus?: Partial<Record<Suffix, Focus>>;
 }
 
 /** Мастер после экспорта: размеры, sha256 файла (у плейсхолдера — null), доминанта */
@@ -278,9 +360,24 @@ export function cropsOf(f: Pick<FactFrame, 'id' | 'crops'>, W: number, H: number
   return SUFFIXES.filter((s) => set.has(s));
 }
 
+/** Фокус и бокс кропа кадра: `cropFocus` паспорта или фокус мастера, затем правило объёмов (`fitBox`) */
+export function cropPlan(
+  f: Pick<FactFrame, 'focus' | 'volumes' | 'cropFocus'>,
+  W: number,
+  H: number,
+  s: Suffix,
+): { box: Box; focus: Focus; shifted: boolean } {
+  const master: Focus = [round3(f.focus[0]), round3(f.focus[1])];
+  const own = f.cropFocus?.[s];
+  const focus: Focus = own ? [round3(own[0]), round3(own[1])] : master;
+  const box = fitBox(W, H, s, focus, f.volumes);
+  const plain = cropBox(W, H, s, master);
+  return { box, focus, shifted: box.x !== plain.x || box.y !== plain.y };
+}
+
 /** Записи кадра и его кропов `{id}~{suffix}`: кроп — свои src, w, h, focus; остальное — от мастера; recipes — рецепты кропов */
 export function recordsOf(
-  f: Pick<FactFrame, 'id' | 'crops' | 'alt' | 'caption' | 'focus' | 'horizonY' | 'kind' | 'zhk'>,
+  f: Pick<FactFrame, 'id' | 'crops' | 'alt' | 'caption' | 'focus' | 'horizonY' | 'kind' | 'zhk' | 'volumes' | 'cropFocus'>,
   m: Master,
   recipes: Partial<Record<Suffix, Recipe>> = {},
 ): [string, SiteRecord][] {
@@ -301,9 +398,9 @@ export function recordsOf(
   };
   const out: [string, SiteRecord][] = [[f.id, base]];
   for (const s of cropsOf(f, m.w, m.h)) {
-    const b = cropBox(m.w, m.h, s, base.focus);
-    const src = isWhole(m.w, m.h, b) ? m.src : cropSrc(m.src, s, m.sha256 ?? m.src, b, recipes[s]);
-    out.push([`${f.id}~${s}`, { ...base, focus: focusInCrop(base.focus, m.w, m.h, b), h: b.h, src, w: b.w }]);
+    const { box: b, focus, shifted } = cropPlan(f, m.w, m.h, s);
+    const src = isWhole(m.w, m.h, b) ? m.src : cropSrc(m.src, s, m.sha256 ?? m.src, b, recipes[s], shifted);
+    out.push([`${f.id}~${s}`, { ...base, focus: focusInCrop(focus, m.w, m.h, b), h: b.h, src, w: b.w }]);
   }
   return out;
 }
@@ -353,10 +450,12 @@ export interface CheckInput {
   ceiling: number;
   /** Видео, отклонённые после ретрая, с фолбэком 90 §90.11 п. 7 («hero без видео»): записи нет — гейт зелёный */
   rejectedVideo?: ReadonlySet<string>;
+  /** Объёмы кадров из паспорта — правило кропов `[crop-volume]` */
+  volumes?: Readonly<Record<string, Volumes | undefined>>;
 }
 
 /** Ошибки манифеста сайта; пустой массив — гейт зелёный */
-export function checkManifest({ site, shots, spent, ceiling, rejectedVideo = new Set() }: CheckInput): string[] {
+export function checkManifest({ site, shots, spent, ceiling, rejectedVideo = new Set(), volumes = {} }: CheckInput): string[] {
   const errors: string[] = [];
   const shot = new Map(shots.map((s) => [s.id, s]));
   for (const s of shots) {
@@ -378,7 +477,12 @@ export function checkManifest({ site, shots, spent, ceiling, rejectedVideo = new
     if (!r.alt) errors.push(`[alt] ${key}: пустой alt`);
     else if (!r.alt.startsWith(altPrefix(r.kind))) errors.push(`[ai-alt] ${key}: alt без префикса «${altPrefix(r.kind).trim()}» (D80)`);
     if (r.alt.length > 125) errors.push(`[alt] ${key}: alt ${r.alt.length} > 125 знаков`);
-    if (key.includes('~') && !suffixOf(key)) errors.push(`[crop] ${key}: суффикс вне 90 §90.15.3`);
+    const suffix = suffixOf(key);
+    if (key.includes('~') && !suffix) errors.push(`[crop] ${key}: суффикс вне 90 §90.15.3`);
+    const v = volumes[id];
+    const m = site[id];
+    if (v && suffix && m && !suffix.startsWith('win-'))
+      for (const e of volumeIssues(m.w, boxOfRecord(m, suffix, r), v)) errors.push(`[crop-volume] ${key}: ${e}`);
   }
   for (const s of shots) {
     if (!site[s.id] || !s.use.includes('cover')) continue;
@@ -390,54 +494,87 @@ export function checkManifest({ site, shots, spent, ceiling, rejectedVideo = new
 
 // ── Бюджеты картинок (90 §90.15.3, §90.17 п. 6) ──
 
-/** Правило: кроп (null — мастер; `form32` — 3:2-форма), контрольная ширина, качество AVIF, предел КБ */
+/**
+ * Правило места: каждый кандидат пресета (кроп; null — мастер) на контрольной ширине места — самый тяжёлый вариант
+ * должен влезть в предел. `presets` — пресеты `IMG` (lib/images.ts, core): набор кропов места сверяет
+ * budget-presets.test.ts; `[]` — места нет в пресетах core (лайтбокс и сетка T13, лента видов — `gallery.ts` complex;
+ * обложка T22/T23, OfferCard). `lab` — ширина, которую берёт лаборатория (LH mobile 412 @1,75 по `sizes` места),
+ * если она больше контрольной: замер — предупреждение, не ошибка. `cover` — только кадры с `use ∋ cover`.
+ */
 export interface BudgetRule {
   place: string;
+  presets: readonly string[];
   kinds: readonly string[] | '*';
-  crop: Suffix | null | 'form32';
+  crop: Suffix | null;
   width: number;
   q: number;
   kb: number;
+  lab?: number;
+  cover?: true;
 }
 const B04 = ['aer', 'yard', 'lobby', 'amen', 'int', 'fin', 'th', 'roof', 'det', 'gen'];
 const GALLERY = ['ext', 'aer', 'yard', 'lobby', 'amen', 'th', 'roof', 'det', 'int', 'fin'];
+const HERO = ['heroHome', 'heroZhk'];
 export const BUDGET: readonly BudgetRule[] = [
-  { place: 'hero mob', kinds: ['ext'], crop: 'm115', width: 768, q: 45, kb: 42 },
-  { place: 'hero T01 desk', kinds: ['ext'], crop: null, width: 1920, q: 45, kb: 150 },
-  { place: 'hero T03 desk', kinds: ['ext'], crop: '21x9', width: 1920, q: 45, kb: 150 },
-  { place: 'ZhkCard feature', kinds: ['ext'], crop: '5x3', width: 1080, q: 50, kb: 90 },
-  { place: 'ZhkCard grid', kinds: ['ext'], crop: '4x5', width: 540, q: 50, kb: 40 },
-  { place: 'ZhkCard list', kinds: ['ext'], crop: '3x2', width: 540, q: 50, kb: 40 },
-  { place: 'ZhkCard menu', kinds: ['ext'], crop: '4x3', width: 320, q: 50, kb: 12 },
-  { place: 'B04 / G', kinds: B04, crop: null, width: 1440, q: 50, kb: 160 },
-  { place: 'вид desk', kinds: ['view'], crop: 'win-21x9', width: 1440, q: 50, kb: 90 },
-  { place: 'вид mob', kinds: ['view'], crop: 'win-3x2', width: 1080, q: 50, kb: 90 },
-  { place: 'лента вид', kinds: ['view'], crop: 'win-4x5', width: 540, q: 50, kb: 40 },
-  { place: 'стройка', kinds: ['build'], crop: null, width: 1440, q: 50, kb: 60 },
-  { place: 'лента 4:5', kinds: GALLERY, crop: '4x5', width: 540, q: 50, kb: 40 },
-  { place: 'сетка T13 3:2', kinds: GALLERY, crop: 'form32', width: 540, q: 50, kb: 40 },
-  { place: 'обложка 4:3', kinds: '*', crop: '4x3', width: 540, q: 50, kb: 45 },
+  { place: 'hero mob', presets: HERO, kinds: ['ext'], crop: 'm115', width: 768, q: 45, kb: 42 },
+  { place: 'hero tab', presets: HERO, kinds: ['ext'], crop: '3x2', width: 768, q: 45, kb: 42 },
+  { place: 'hero T01 desk', presets: ['heroHome'], kinds: ['ext'], crop: null, width: 1920, q: 45, kb: 150 },
+  { place: 'hero T03 desk', presets: ['heroZhk'], kinds: ['ext'], crop: '21x9', width: 1920, q: 45, kb: 150 },
+  { place: 'ZhkCard feature mob', presets: ['zhkFeature'], kinds: ['ext'], crop: '4x5', width: 1080, q: 50, kb: 90 },
+  { place: 'ZhkCard feature tab', presets: ['zhkFeature'], kinds: ['ext'], crop: null, width: 1080, q: 50, kb: 90 },
+  { place: 'ZhkCard feature desk', presets: ['zhkFeature'], kinds: ['ext'], crop: '5x3', width: 1080, q: 50, kb: 90 },
+  { place: 'ZhkCard grid mob', presets: ['zhkGrid'], kinds: ['ext'], crop: '3x2', width: 540, q: 50, kb: 40, lab: 720 },
+  { place: 'ZhkCard grid', presets: ['zhkGrid'], kinds: ['ext'], crop: '4x5', width: 540, q: 50, kb: 40 },
+  { place: 'ZhkCard list · compact', presets: ['zhkList', 'zhkCompact'], kinds: ['ext'], crop: '3x2', width: 540, q: 50, kb: 40, lab: 720 },
+  { place: 'ZhkCard menu', presets: ['zhkMenu'], kinds: ['ext'], crop: '4x3', width: 320, q: 50, kb: 12 },
+  { place: 'B04 / G mob', presets: ['interior'], kinds: B04, crop: '4x5', width: 1080, q: 50, kb: 160 },
+  { place: 'B04 / G', presets: ['interior'], kinds: B04, crop: null, width: 1440, q: 50, kb: 160 },
+  { place: 'вид mob', presets: ['view'], kinds: ['view'], crop: 'win-3x2', width: 1080, q: 50, kb: 90 },
+  { place: 'вид', presets: ['view'], kinds: ['view'], crop: 'win-21x9', width: 1440, q: 50, kb: 90 },
+  { place: 'стройка', presets: ['construction'], kinds: ['build'], crop: null, width: 1440, q: 50, kb: 60 },
+  { place: 'лента · сетка T13 4:5', presets: ['gallery'], kinds: GALLERY, crop: '4x5', width: 540, q: 50, kb: 40, lab: 720 },
+  { place: 'лента · сетка T13 3:2', presets: ['gallery'], kinds: GALLERY, crop: '3x2', width: 540, q: 50, kb: 40 },
+  { place: 'лента вид 4:5', presets: [], kinds: ['view'], crop: 'win-4x5', width: 540, q: 50, kb: 40, lab: 720 },
+  { place: 'лента вид 3:2', presets: [], kinds: ['view'], crop: 'win-3x2', width: 540, q: 50, kb: 40 },
+  // мастер [1440, 2560], ширина не больше источника (sharp не увеличивает). q42 — ступень пресета места (90 §90.15.3
+  // «превышение → q42»): при q50 7 мастеров из 69 тяжелее 260 (sg-TH 450, sl-YARD 436 …); LIGHTBOX — complex
+  { place: 'лайтбокс T13', presets: [], kinds: [...GALLERY, 'view'], crop: null, width: 2560, q: 42, kb: 260 },
+  { place: 'NewsCard 4:3', presets: ['cover'], kinds: '*', crop: '4x3', width: 540, q: 50, kb: 45, lab: 720 },
+  { place: 'OfferCard 3:2-форма', presets: [], kinds: '*', crop: '3x2', width: 540, q: 50, kb: 45 },
+  { place: 'строка 96 × 72', presets: ['coverRow'], kinds: '*', crop: '4x3', width: 240, q: 50, kb: 12 },
+  { place: 'обложка T22/T23', presets: [], kinds: '*', cover: true, crop: '16x9', width: 1440, q: 50, kb: 120 },
+  { place: 'обложка T22/T23 LCP', presets: [], kinds: '*', cover: true, crop: '16x9', width: 768, q: 45, kb: 42 },
 ];
 
-/** Замер: правило и кроп (null — мастер); одинаковые (кроп, ширина, q) — один раз, предел — строжайший */
+/** AVIF с IPTC в dist (iptc-dist.sh, 90 §90.15.3 «бюджеты — после IPTC»): +517 Б на файл, замер ревью r1 */
+export const IPTC_AVIF_BYTES = 517;
+
+/** Замер: кроп (null — мастер), ширина, q, предел; lab — предупреждение (ширина лаборатории), не ошибка */
 export interface BudgetProbe {
   suffix: Suffix | null;
   width: number;
   q: number;
   kb: number;
   place: string;
+  lab?: true;
 }
 
-/** Замеры кадра вида `kind` с кропами `crops` (правило без своего кропа у кадра — не применяется) */
-export function budgetPlan(kind: string, crops: ReadonlySet<Suffix>): BudgetProbe[] {
+/**
+ * Замеры кадра вида `kind` с кропами `crops` (правило без своего кропа у кадра — не применяется): одинаковые
+ * (кроп, ширина, q) — один раз, предел — строжайший; lab-замер не дублирует обычный той же ширины
+ */
+export function budgetPlan(kind: string, crops: ReadonlySet<Suffix>, { cover = false } = {}): BudgetProbe[] {
   const out = new Map<string, BudgetProbe>();
-  for (const r of BUDGET) {
-    if (r.kinds !== '*' && !r.kinds.includes(kind)) continue;
-    const suffix = r.crop === 'form32' ? '3x2' : r.crop;
-    if (suffix && !crops.has(suffix)) continue;
-    const key = `${suffix ?? ''}@${r.width}q${r.q}`;
+  const put = (p: BudgetProbe) => {
+    const key = `${p.suffix ?? ''}@${p.width}q${p.q}`;
     const prev = out.get(key);
-    if (!prev || r.kb < prev.kb) out.set(key, { suffix, width: r.width, q: r.q, kb: r.kb, place: r.place });
+    if (!prev || (prev.lab && !p.lab) || (!!prev.lab === !!p.lab && p.kb < prev.kb)) out.set(key, p);
+  };
+  for (const r of BUDGET) {
+    if ((r.kinds !== '*' && !r.kinds.includes(kind)) || (r.cover && !cover)) continue;
+    if (r.crop && !crops.has(r.crop)) continue;
+    put({ suffix: r.crop, width: r.width, q: r.q, kb: r.kb, place: r.place });
+    if (r.lab && r.lab > r.width) put({ suffix: r.crop, width: r.lab, q: r.q, kb: r.kb, place: `${r.place} · lab`, lab: true });
   }
   return [...out.values()];
 }
