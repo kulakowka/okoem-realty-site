@@ -119,15 +119,27 @@ export const baseTitle = (t) =>
 
 // ═════════ лексика рекламы 70 §70.8 (lint-ads, seo-assert [ad-meta], pdf-check): нормализация и регулярки ═════════
 
-/** 70 §70.8: NFC; U+2060, U+00AD — прочь; U+00A0, U+202F (и прочие пробелы типографа) — пробел; U+2011 — дефис */
+/**
+ * 70 §70.8: NFC; U+2060, U+00AD — прочь; U+00A0, U+202F (и прочие пробелы типографа) — пробел; U+2011 — дефис. Плюс
+ * совместимые формы, которыми обходят AD_RE: полная ширина (６％, U+FF01–FF5E) → ASCII, ﹪ и ٪ → %, U+3000 — пробел.
+ * Не NFKC целиком: он превратил бы «м²» в «м2» и «№» в «No».
+ */
 export const normalize = (s) =>
   String(s ?? '')
     .normalize('NFC')
+    .replace(/[\uff01-\uff5e]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[\ufe6a\u066a]/g, '%')
     .replace(/[\u2060\u00ad\u200b\ufeff]/g, '')
-    .replace(/[\u00a0\u202f\u2009\u2007\u2002\u2003\u2008]/g, ' ')
+    .replace(/[\u00a0\u202f\u2009\u2007\u2002\u2003\u2008\u3000]/g, ' ')
     .replace(/[\u2010\u2011]/g, '-')
     .replace(/[ \t\r\n]+/g, ' ')
     .trim();
+/** Латинские двойники кириллицы (гомоглифы): «oт» с латинской o */
+const HOMO = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', k: 'к', m: 'м', t: 'т', h: 'н', b: 'в', A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', K: 'К', M: 'М', O: 'О', P: 'Р', T: 'Т', X: 'Х', Y: 'У' }; // prettier-ignore
+/** Слово из двух алфавитов (кириллица + латиница) — гомоглиф или опечатка раскладки */
+export const MIXED_WORD = /(?<!\p{L})(?=\p{L}*\p{Script=Cyrillic})(?=\p{L}*\p{Script=Latin})\p{L}+/gu;
+/** Латиница в словах из двух алфавитов → кириллица: AD_RE видит «oт 6 %» как «от 6 %» */
+export const foldHomoglyphs = (s) => String(s).replace(MIXED_WORD, (w) => w.replace(/[A-Za-z]/g, (c) => HOMO[c] ?? c));
 
 // \w и \b не используем — в JS они ASCII (08 §2.11); LB (в 70 — B) — левая граница (D105 п. 4), RB — правая
 export const LB = String.raw`(?<![\p{L}\d])`;
@@ -178,8 +190,8 @@ export function hits(s, re) {
   return [...s.matchAll(g)].map((x) => ({ m: x[0], at: x.index }));
 }
 /** AD_RE после белого списка */
-export const adHits = (s) => hits(AD_WHITELIST.reduce(blank, normalize(s)), AD_RE);
-export const oneHits = (s) => ONE_PRICE_RE.flatMap((re) => hits(normalize(s), re));
+export const adHits = (s) => hits(AD_WHITELIST.reduce(blank, foldHomoglyphs(normalize(s))), AD_RE);
+export const oneHits = (s) => ONE_PRICE_RE.flatMap((re) => hits(foldHomoglyphs(normalize(s)), re));
 /** Строка вокруг совпадения — для сообщения */
 export const around = (s, at, len, pad = 28) =>
   `«${at > pad ? '…' : ''}${s.slice(Math.max(0, at - pad), at + len + pad).trim()}${at + len + pad < s.length ? '…' : ''}»`;
@@ -736,6 +748,10 @@ export function baseContext(o = {}) {
     delivered: o.delivered ?? (() => true),
     /** Интеграция: все шаблоны сданы — [orphan], [depth] становятся ошибками */
     integrated: o.integrated ?? true,
+    /** Зона, чья сборка проверяется (--zone), и владелец файла по zones.json: файл чужой зоны до интеграции — △ */
+    zone: o.zone ?? null,
+    /** @type {((rel: string) => string | null) | null} */
+    ownerOfFile: o.ownerOfFile ?? null,
     /** Сданы ли файлы чужих зон: robots, sitemap, llms (core), feeds (data), og, favicon (media), content */
     ready: { robots: true, sitemap: true, llms: true, feeds: true, og: true, favicon: true, content: true, ...o.ready },
     /** Ожидания из данных (data): null — без сверки «одной правды» */
@@ -765,6 +781,21 @@ export function siteDemo(arg, root = SITE_DIR) {
   return m ? m[1] === 'true' : true;
 }
 
+/** Интеграция (все шаблоны сданы, кроме своих зоны zone) по templates.json и zones.json рабочей копии root */
+export function isIntegrated(root = SITE_DIR, zone = undefined) {
+  const json = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
+  const own = zone ? (loadZones(json('scripts/zones.json'))[zone]?.templates ?? []) : [];
+  return loadTemplates(json('src/data/templates.json')).every((e) => !e.pending || own.includes(e.key) || own.includes(e.t));
+}
+
+/** Эпоха сборки (D7) одна для всех гейтов: LEGEND_EPOCH → seo/epoch.lock рабочей копии root → 2026-11-01 */
+export function epochOf(root = SITE_DIR) {
+  const env = process.env.LEGEND_EPOCH?.trim();
+  if (env) return env;
+  const f = join(root, 'seo/epoch.lock');
+  return (existsSync(f) && /\d{4}-\d{2}-\d{2}/.exec(readFileSync(f, 'utf8'))?.[0]) || EPOCH_DEFAULT;
+}
+
 /** Реальный контекст: published(), lifecycle, landings, templates.json, данные data — из рабочей копии o.root */
 export async function loadContext(o = {}) {
   const root = o.root ?? SITE_DIR;
@@ -774,20 +805,20 @@ export async function loadContext(o = {}) {
   const { published } = await importFrom(root, 'src/lib/published.ts');
   const pubs = new Map(published().map((p) => [p.path, p]));
   const zones = loadZones(json('scripts/zones.json'));
-  const epochLock = has('seo/epoch.lock') ? /\d{4}-\d{2}-\d{2}/.exec(readFileSync(join(root, 'seo/epoch.lock'), 'utf8'))?.[0] : undefined;
   const data = o.data === false ? null : await loadData(root);
   const templates = loadTemplates(json('src/data/templates.json'));
-  const own = o.zone ? (zones[o.zone]?.templates ?? []) : [];
   const delivered = deliveredFn(templates, { zone: o.zone, zones, ownerOf: pageOwnerFn(zones) });
+  const zoneNames = Object.keys(zones);
   return baseContext({
     ...o,
     demo: o.demo ?? siteDemo(undefined, root),
-    epoch: process.env.LEGEND_EPOCH?.trim() || epochLock || EPOCH_DEFAULT,
+    epoch: epochOf(root),
     pubs,
     lifecycle: json('seo/lifecycle.json'),
     landings: json('seo/landings.json').pages,
     delivered,
-    integrated: templates.every((e) => !e.pending || own.includes(e.key) || own.includes(e.t)),
+    integrated: isIntegrated(root, o.zone),
+    ownerOfFile: (rel) => zoneNames.find((n) => zones[n].test(rel)) ?? null,
     ready: {
       robots: has('src/pages/robots.txt.ts'),
       sitemap: has('src/pages/sitemap.xml.ts'),
@@ -800,6 +831,105 @@ export async function loadContext(o = {}) {
     data,
     zhkSlugs: [...pubs.values()].filter((p) => p.t === 'T03').map((p) => p.path.split('/')[2]),
   });
+}
+
+/** Дата frontmatter Markdown content (date, updatedDate) со сдвигом легенды на эпоху (D7: даты хранятся от ANCHOR) */
+function mdDates(file, shift) {
+  if (!existsSync(file)) return {};
+  const m = /^---\n([\s\S]*?)\n---/.exec(readFileSync(file, 'utf8'));
+  const get = (k) => {
+    const v = m ? new RegExp(`^${k}:\\s*['"]?(\\d{4}-\\d{2}-\\d{2})`, 'm').exec(m[1])?.[1] : undefined;
+    return v ? shift(v) : undefined;
+  };
+  return { date: get('date'), updatedDate: get('updatedDate') };
+}
+/**
+ * lastmod по 50 §50.11 (D93) — своя копия правила по данным data и текстам content: максимум дат источников, будущие —
+ * до эпохи; без даты сборки и asOf. ЖК (T03) — updatedAt лотов со страницами, ConstructionUpdate, документы, updatedDate
+ * текста; T04, T05, T05t, T07, T15, T16 — updatedAt лотов выдачи + updatedDate текста; T11, T24 — стройка; T18 — asOf
+ * программ; T19, T20 — start акций; T22, T23a — updatedDate ?? date; прочие — updatedDate текста; нет — null
+ */
+export function lastmodRule({ idx, cat, root, epoch }) {
+  const ANCHOR = '2026-11-01';
+  const delta = Math.round((Date.parse(`${epoch}T00:00:00Z`) - Date.parse(`${ANCHOR}T00:00:00Z`)) / 864e5);
+  const shift = (iso) => new Date(Date.parse(`${iso}T00:00:00Z`) + delta * 864e5).toISOString().slice(0, 10);
+  const content = (rel) => mdDates(join(root, 'src/content', rel), shift);
+  const max = (list, src) => {
+    const xs = list
+      .filter(Boolean)
+      .map((d) => String(d).slice(0, 10))
+      .map((d) => (d > epoch ? epoch : d));
+    return xs.length ? { date: xs.reduce((a, b) => (b > a ? b : a)), src } : null;
+  };
+  const upd = (set) => set.map((u) => u.updatedAt);
+  const zhkOf = (slug) => cat.projects.find((p) => p.slug === slug);
+  const build = (id) => cat.projects.filter((p) => !id || p.id === id).flatMap((p) => (p.construction ?? []).map((c) => c.date));
+  const mortgage = join(root, 'src/data/mortgage-programs.json');
+  const offers = idx.publishedOffers?.(cat) ?? [];
+  return (pub) => {
+    if (!pub) return null;
+    const seg = pub.path.split('/').filter(Boolean);
+    const z = seg[0] === 'zhk' && seg[1] ? zhkOf(seg[1]) : null;
+    const zt = z ? content(`zhk/${z.slug}.md`).updatedDate : undefined;
+    switch (pub.t) {
+      case 'T03':
+        return z
+          ? max(
+              [
+                ...upd(idx.lotsOf({ projectId: z.id, scope: 'pages' }, cat)),
+                ...build(z.id),
+                ...cat.documents.filter((d) => d.projectId === z.id).map((d) => d.date),
+                zt,
+              ],
+              'лоты, стройка, документы, текст ЖК',
+            )
+          : null;
+      case 'T04':
+        return z ? max([...upd(idx.lotsOf({ projectId: z.id }, cat)), zt], 'лоты выдачи ЖК') : null;
+      case 'T05':
+        return z ? max([...upd(idx.lotsOf({ projectId: z.id, facet: pub.ctx?.facet ?? seg[3] }, cat)), zt], 'лоты выдачи типа') : null;
+      case 'T05t':
+        return z ? max([...upd(idx.lotsOf({ projectId: z.id, kind: 'townhouse' }, cat)), zt], 'таунхаусы ЖК') : null;
+      case 'T07': {
+        const id = pub.ctx?.plan;
+        return id
+          ? max(upd(idx.lotsOf({ floorPlanId: id, scope: 'all' }, cat).filter((u) => u.saleState !== 'concept')), 'лоты планировки')
+          : null;
+      }
+      case 'T15':
+        return max([...upd(idx.lotsOf({}, cat)), content('pages/kvartiry/index.md').updatedDate], 'лоты в продаже');
+      case 'T16': {
+        const f = pub.ctx?.facet ?? seg[1];
+        const file = /^sdacha-\d{4}$/.test(f) ? 'sdacha' : f;
+        return max([...upd(idx.lotsOf({ facet: f }, cat)), content(`pages/kvartiry/${file}.md`).updatedDate], 'лоты подборки');
+      }
+      case 'T11':
+        return z ? max(build(z.id), 'стройка ЖК') : null;
+      case 'T24':
+        return max(build(), 'стройка');
+      case 'T18':
+        return existsSync(mortgage) ? max([JSON.parse(readFileSync(mortgage, 'utf8')).asOf], 'asOf программ') : null;
+      case 'T19':
+        return max(
+          offers.map((o) => o.start),
+          'start акций',
+        );
+      case 'T20':
+        return max([offers.find((o) => o.id === (pub.ctx?.offer ?? seg[1]))?.start], 'start акции');
+      case 'T22': {
+        const d = content(`news/${seg[1]}.md`);
+        return max([d.updatedDate ?? d.date], 'updatedDate ?? date');
+      }
+      case 'T23a': {
+        const d = content(`guides/${seg[1]}.md`);
+        return max([d.updatedDate ?? d.date], 'updatedDate ?? date');
+      }
+      default: {
+        const d = content(`pages/${seg.join('/') || 'index'}.md`);
+        return max([d.updatedDate], 'updatedDate текста');
+      }
+    }
+  };
 }
 
 /** Ожидания из данных data (§7.3 А2): сводки выдачи, состояние ЖК, комнаты, концовки фидов */
@@ -847,6 +977,8 @@ export async function loadData(root = SITE_DIR) {
       const set = idx.lotsOf({ projectId: z.id, facet: row.t === 'T05t' ? 'taunhausy' : row.facet }, cat);
       return { count: set.length, parentShare: parent.length ? set.length / parent.length : 0, zhks: 1, buildings: 0 };
     },
+    /** lastmod страницы своей копией правила 50 §50.11 (D93) — не published() core: {date, src} или null */
+    lastmodOf: lastmodRule({ idx, cat, root, epoch: epochOf(root) }),
     /** numberOfRooms лота или планировки по пути страницы (published().ctx): roomsLegal, студия — STUDIO_ROOMS (D21) */
     roomsOf(pub) {
       const v = pub?.ctx?.lot ? idx.lotView(String(pub.ctx.lot), cat) : pub?.ctx?.plan ? idx.planView(String(pub.ctx.plan), cat) : null;
@@ -1238,9 +1370,11 @@ export function checkPage(p, ctx, r) {
       if (!c.startsWith(`${ctx.site}/`) || !/^https:\/\//.test(c) || /[?#]/.test(c) || !(c.endsWith('/') || /\.[a-z0-9]+$/i.test(c)))
         E('canonical', `не абсолютный https на ${ctx.site} со слэшем без query: ${c}`);
       if (p.ix === 'c') {
-        if (c === own) E('canonical', 'у c canonical на себя');
+        // одна поломка — одна ошибка: есть цель в published() — сверка с ней, нет — хотя бы не на себя
         const want = ctx.pubs?.get(u)?.canonical;
-        if (want && c !== ctx.site + want) E('canonical', `canonical ${c} ≠ published().canonical ${want}`);
+        if (want) {
+          if (c !== ctx.site + want) E('canonical', `canonical ${c} ≠ published().canonical ${want}`);
+        } else if (c === own) E('canonical', 'у c canonical на себя');
       } else if (c !== own) E('canonical', `не self: ${c}`);
     }
     if (p.meta('og:url') !== own) E('og', `og:url ${p.meta('og:url') ?? '—'} ≠ ${own}`);
@@ -1260,6 +1394,32 @@ export function checkPage(p, ctx, r) {
   }
   const ogt = p.meta('og:title');
   if (p.t === 'T20' ? !(ogt && norm(p.title).startsWith(norm(ogt))) : norm(ogt) !== base) E('og', `og:title «${ogt ?? '—'}» ≠ «${base}»`);
+  // og:type, og:locale, og:site_name, twitter:card, article:*_time (50 §50.7)
+  const article = p.t === 'T22' || p.t === 'T23a';
+  for (const [k, want] of [
+    ['og:type', article ? 'article' : 'website'],
+    ['og:locale', 'ru_RU'],
+    ['og:site_name', BRAND],
+    ['twitter:card', 'summary_large_image'],
+  ])
+    if (p.meta(k) !== want) E('og', `${k} «${p.meta(k) ?? '—'}» ≠ «${want}»`);
+  const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+  const pt = p.meta('article:published_time');
+  const mt = p.meta('article:modified_time');
+  if (article) {
+    if (!pt) E('og', 'статья без article:published_time');
+    for (const [k, v] of [
+      ['article:published_time', pt],
+      ['article:modified_time', mt],
+    ])
+      if (v && !ISO_TIME.test(v)) E('og', `${k} «${v}» не ISO 8601 со смещением`);
+    if (pt && mt && mt < pt) E('og', `article:modified_time ${mt} раньше published_time ${pt}`);
+    if (pt && mt && ISO_TIME.test(pt) && ISO_TIME.test(mt) && mt.slice(0, 10) > ctx.epoch)
+      E('og', `article:modified_time ${mt} позже эпохи ${ctx.epoch}`);
+  } else {
+    const extra = findAll(p.head, (n) => n.tag === 'meta' && /^article:/.test(n.attrs.property ?? '')).map((n) => n.attrs.property);
+    if (extra.length) E('og', `${[...new Set(extra)].join(', ')} вне статьи (T22, T23a)`);
+  }
   // [mode] bot-meta, robots, verification, ИНН, prod-поля
   const want = botMetaWant(p.ix, ctx.mode);
   for (const b of BOTS) if (p.meta(b) !== want.bots) E('mode', `<meta name="${b}"> «${p.meta(b) ?? '—'}» ≠ «${want.bots ?? '—'}»`);
@@ -1293,11 +1453,11 @@ export function checkPage(p, ctx, r) {
   ];
   for (const [where, s] of strict) {
     const hit = adMetaHit(s);
-    if (hit) E('ad-meta', `${where}: условия кредита /${hit}/ — «${norm(s).slice(0, 80)}»`);
+    if (hit) E('ad-meta', `${where}: «%», ₽/мес, ставка, взнос или срок в мете (50 §50.8 п. 3) /${hit}/ — «${norm(s).slice(0, 80)}»`);
   }
   for (const [where, s] of wide) {
     const [hit] = adHits(s);
-    if (hit) E('ad-meta', `${where}: условия кредита «${hit.m}» (AD_RE) — «${norm(s).slice(0, 80)}»`);
+    if (hit) E('ad-meta', `${where}: «${hit.m}» — AD_RE в мете (70 §70.8, 50 §50.14) — «${norm(s).slice(0, 80)}»`);
   }
   if (p.t === 'T19' || p.t === 'T20')
     for (const [where, s] of [...strict.filter(([w]) => w !== 'og:image:alt'), ...wide.filter(([w]) => !w.startsWith('JSON'))])
@@ -1768,10 +1928,13 @@ export function checkSitemap(site, ctx, r) {
     if (lastmod) {
       if (!/^\d{4}-\d{2}-\d{2}/.test(lastmod)) r.add('lastmod', path, `lastmod «${lastmod}» не ISO`);
       if (lastmod.slice(0, 10) > ctx.epoch) r.add('lastmod', path, `lastmod ${lastmod} позже эпохи ${ctx.epoch}`);
-      if (pub && pub.lastmod === undefined) r.add('lastmod', path, `lastmod ${lastmod} без даты источника (D93)`);
-      if (pub?.lastmod && lastmod.slice(0, 10) !== pub.lastmod.slice(0, 10))
-        r.add('lastmod', path, `lastmod ${lastmod} ≠ published().lastmod ${pub.lastmod}`);
-    } else if (pub?.lastmod) r.add('lastmod', path, `нет lastmod (published() ${pub.lastmod})`);
+    }
+    // своя копия правила D93 по данным (не published() core); без данных (тесты) — published()
+    const own = ctx.data?.lastmodOf ? ctx.data.lastmodOf(pub) : pub?.lastmod ? { date: pub.lastmod, src: 'published()' } : null;
+    if (lastmod) {
+      if (pub && !own) r.add('lastmod', path, `lastmod ${lastmod} без даты источника (D93)`);
+      if (own && lastmod.slice(0, 10) !== own.date) r.add('lastmod', path, `lastmod ${lastmod} ≠ ${own.date} по D93 (${own.src})`);
+    } else if (own) r.add('lastmod', path, `нет lastmod (по D93 ${own.date}, ${own.src})`);
     const imgs = xkids(u, 'image:image');
     if (imgs.length > 10) r.add('imgloc', path, `<image:image> ${imgs.length} > 10`);
     for (const im of imgs) {
@@ -1826,6 +1989,14 @@ export function gateOptions(args) {
   const mode = String(args.mode ?? process.env.INDEXING_MODE ?? 'open');
   if (!['open', 'closed', 'prod'].includes(mode)) throw new Error(`--mode ${mode}`);
   const root = args.root ? resolve(String(args.root)) : SITE_DIR;
+  // --zone с опечаткой превратил бы ✗ в △ (чужая зона — pending): только зоны zones.json, иначе exit 2
+  if (args.zone !== undefined) {
+    const zones = loadZones(JSON.parse(readFileSync(join(root, 'scripts/zones.json'), 'utf8')));
+    if (args.zone === true || !Object.hasOwn(zones, String(args.zone))) {
+      console.log(`✗ --zone «${args.zone === true ? '' : args.zone}»: нет в scripts/zones.json (есть: ${Object.keys(zones).join(' ')})`);
+      process.exit(2);
+    }
+  }
   return {
     dist,
     mode,

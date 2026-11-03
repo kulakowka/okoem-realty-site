@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { goodFiles, goodPubs, page, prose, writeSite } from '../seo/fixtures/mini-site.mjs';
 import { baseContext, parsePage } from './seo-assert.mjs';
-import { facetTextWords, mainText, phraseCount, run } from './uniqueness.mjs';
+import { SHINGLE, facetTextWords, handwrittenWords, mainText, phraseCount, run, shingles } from './uniqueness.mjs';
 
 type Files = Record<string, string | Buffer>;
 type Opts = Parameters<typeof baseContext>[0];
@@ -35,8 +35,8 @@ describe('uniqueness', () => {
   it('[text] два ЖК с одним текстом — ниже 0,8; разные тексты проходят', () => {
     const same = gate((f) => (f['zhk/kopiya/index.html'] = zhk('kopiya', 1)));
     expect(same.errors.filter((e) => e.startsWith('[text]'))).toEqual([
-      '[text] /zhk/kopiya/: ЖК: уникальность против /zhk/tihiy-zaton/ 0.00 < 0.8',
-      '[text] /zhk/tihiy-zaton/: ЖК: уникальность против /zhk/kopiya/ 0.01 < 0.8',
+      '[text] /zhk/kopiya/: ЖК: копия /zhk/tihiy-zaton/ — сырой текст совпал на 100 % (уникальность 0.00)',
+      '[text] /zhk/tihiy-zaton/: ЖК: копия /zhk/kopiya/ — сырой текст совпал на 99 % (уникальность 0.01)',
     ]);
     const diff = gate((f) => (f['zhk/drugoy/index.html'] = zhk('drugoy', 2)));
     expect(diff.errors).toEqual([]);
@@ -97,6 +97,7 @@ describe('uniqueness', () => {
     const slugOf = (id: string) => (id === 'tz' ? 'tihiy-zaton' : undefined);
     const r = gate(undefined, { landings }, { contentDir: dir, slugOf });
     expect(r.errors).toEqual([
+      '[words] /zhk/tihiy-zaton/: рукописных 1 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13)',
       '[facet-text] /zhk/tihiy-zaton/kvartiry/3-komnatnye/: текст 20 слов < 80',
       '[facet-text] /kvartiry/penthausy/: нет текста (pages/kvartiry/penthausy.md)',
     ]);
@@ -146,8 +147,117 @@ describe('uniqueness: ревью r1', () => {
       f['zhk/vysokiy-lug/planirovki/3e-82m/index.html'] = plan('vysokiy-lug', '3e-82m', 30, prose(120, 99));
     });
     expect(copy.errors.filter((e) => e.startsWith('[text]'))).toEqual([
-      '[text] /zhk/vysokiy-lug/planirovki/3e-64m/: планировки: уникальность против /zhk/vysokiy-lug/planirovki/3e-82m/ 0.02 < 0.4',
-      '[text] /zhk/vysokiy-lug/planirovki/3e-82m/: планировки: уникальность против /zhk/vysokiy-lug/planirovki/3e-64m/ 0.02 < 0.4',
+      '[text] /zhk/vysokiy-lug/planirovki/3e-64m/: планировки: копия /zhk/vysokiy-lug/planirovki/3e-82m/ — сырой текст совпал на 99 % (уникальность 0.01)',
+      '[text] /zhk/vysokiy-lug/planirovki/3e-82m/: планировки: копия /zhk/vysokiy-lug/planirovki/3e-64m/ — сырой текст совпал на 99 % (уникальность 0.01)',
     ]);
+  });
+});
+
+describe('uniqueness: ревью r2 — массовые дубли, шаблон подгруппы, рукописные минимумы', () => {
+  const SLUGS = Array.from({ length: 13 }, (_, i) => `${(i % 5) + 2}e-${40 + i}m`);
+  const plan = (zhk: string, slug: string, body: string) =>
+    page({
+      path: `/zhk/${zhk}/planirovki/${slug}/`,
+      title: `Планировка ${slug} · демо`,
+      h1: `Планировка ${slug} ${zhk}`,
+      main: `<p>${body}</p>`,
+    });
+  /** 13 T07 «Тихого затона» (copies — одинаковых) + 4 T07 «Ольхового яра» */
+  const site = (copies: number) => (f: Files) => {
+    SLUGS.forEach(
+      (s, i) => (f[`zhk/tihiy-zaton/planirovki/${s}/index.html`] = plan('tihiy-zaton', s, prose(150, i < copies ? 500 : 600 + i))),
+    );
+    ['2e-50m', '3e-70m', '4e-90m', '5e-110m'].forEach(
+      (s, i) => (f[`zhk/olhovyy-yar/planirovki/${s}/index.html`] = plan('olhovyy-yar', s, prose(150, 700 + i))),
+    );
+  };
+  const copiesFlagged = (copies: number) =>
+    new Set(
+      gate(site(copies))
+        .errors.filter((e) => /планировки: копия/.test(e))
+        .map((e) => e.split(':')[0]),
+    ).size;
+  it.each([13, 10, 4])('%i из 13 одинаковых T07 — каждая копия ✗ (фильтр шаблона дубль не прячет)', (n) => {
+    expect(copiesFlagged(n)).toBe(n);
+  });
+  it('разные T07 — чисто; минимум отчёта у копий — их сырая уникальность, не 1,00 пустого множества', () => {
+    expect(gate(site(0)).errors.filter((e) => e.startsWith('[text]'))).toEqual([]);
+    expect(gate(site(13)).min.u).toBeLessThan(0.1);
+  });
+  it('шаблон подгруппы — только шингл, общий с T07 другого ЖК; своих шинглов < 30 % — △', () => {
+    const shared = prose(120, 900); // блок на всех T07 обоих ЖК — шаблон
+    const r = gate((f) => {
+      ['2e-50m', '3e-70m', '4e-90m', '5e-110m'].forEach((s, i) => {
+        f[`zhk/tihiy-zaton/planirovki/${s}/index.html`] = plan('tihiy-zaton', s, `${prose(30, 800 + i)} ${shared}`);
+        f[`zhk/olhovyy-yar/planirovki/${s}/index.html`] = plan('olhovyy-yar', s, `${prose(140, 850 + i)} ${shared}`);
+      });
+    });
+    expect(r.errors.filter((e) => e.startsWith('[text]'))).toEqual([]);
+    expect(r.warnings.filter((w) => w.startsWith('[text]')).map((w) => w.replace(/\d+ %/, 'N %'))).toEqual(
+      ['2e-50m', '3e-70m', '4e-90m', '5e-110m'].map(
+        (s) => `[text] /zhk/tihiy-zaton/planirovki/${s}/: планировки: своих шинглов N % < 30 % — текст почти весь из блоков шаблона`,
+      ),
+    );
+  });
+  it('[words] рукописные: T03 ≥ 500 (zhk/{slug}.md), T15 ≥ 150 (pages/kvartiry/index.md); файл чужой зоны до интеграции — △', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-hw-'));
+    dirs.push(dir);
+    writeSite(
+      {
+        'zhk/tihiy-zaton.md': `---\ntitle: x\nfaq: [a]\n---\n<!-- черновик -->\n${prose(480, 1)} {{d 2026-11-14}}\n`,
+        'pages/kvartiry/index.md': `---\ntitle: x\n---\n${prose(160, 2)}\n`,
+      },
+      dir,
+    );
+    expect(handwrittenWords(join(dir, 'zhk/tihiy-zaton.md'))).toBe(481);
+    const r = gate(undefined, {}, { contentDir: dir });
+    expect(r.errors.filter((e) => e.includes('рукописн'))).toEqual([
+      '[words] /zhk/tihiy-zaton/: рукописных 481 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13)',
+    ]);
+    const owner = (rel: string) => (rel.startsWith('src/content/') ? 'content' : null);
+    const early = gate(undefined, { integrated: false, zone: 'complex', ownerOfFile: owner }, { contentDir: dir });
+    expect(early.errors.filter((e) => e.includes('рукописн'))).toEqual([]);
+    expect(early.warnings.filter((e) => e.includes('рукописн'))).toEqual([
+      '[words] /zhk/tihiy-zaton/: рукописных 481 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13) (content ещё не сдала src/content/zhk/tihiy-zaton.md)',
+    ]);
+    // своя зона (content) — ✗ и до интеграции
+    expect(
+      gate(undefined, { integrated: false, zone: 'content', ownerOfFile: owner }, { contentDir: dir }).errors.filter((e) =>
+        e.includes('рукописн'),
+      ),
+    ).toHaveLength(1);
+    writeSite({ 'zhk/tihiy-zaton.md': `---\ntitle: x\n---\n${prose(520, 1)}\n` }, dir);
+    expect(gate(undefined, {}, { contentDir: dir }).errors.filter((e) => e.includes('рукописн'))).toEqual([]);
+  });
+});
+
+describe('uniqueness: границы 50 §50.13 (мутанты r2)', () => {
+  it('шингл — 5 слов: из 5 слов — один, из 6 — два', () => {
+    expect(shingles('раз два три четыре пять').size).toBe(1);
+    expect(shingles('раз два три четыре пять шесть').size).toBe(2);
+    expect(SHINGLE).toBe(5);
+  });
+  it('[words] T16 ≥ 400: 400 — можно, 399 — нет', () => {
+    const t16 = (n: number) =>
+      gate((f) => {
+        f['kvartiry/studii/index.html'] = page({
+          path: '/kvartiry/studii/',
+          title: 'Студии · демо',
+          h1: 'Студии',
+          main: `<p>${prose(n - 1, 4)}</p>`,
+        });
+      }).errors.filter((e) => e.startsWith('[words] /kvartiry/studii/'));
+    expect(t16(400)).toEqual([]);
+    expect(t16(399)).toEqual(['[words] /kvartiry/studii/: слов 399 < 400']);
+  });
+  it('[words] рукописные T03: 500 — можно, 499 — нет', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-hw500-'));
+    dirs.push(dir);
+    const hw = (n: number) => {
+      writeSite({ 'zhk/tihiy-zaton.md': `---\ntitle: x\n---\n${prose(n, 1)}\n` }, dir);
+      return gate(undefined, {}, { contentDir: dir }).errors.filter((e) => e.includes('рукописн'));
+    };
+    expect(hw(500)).toEqual([]);
+    expect(hw(499)).toEqual(['[words] /zhk/tihiy-zaton/: рукописных 499 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13)']);
   });
 });

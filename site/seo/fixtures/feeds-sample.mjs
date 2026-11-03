@@ -25,9 +25,14 @@ export function yrlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
         el('last-update-date', `${l.updatedAt.slice(0, 10)}T${l.updatedAt.slice(0, 10) === epoch ? '00:05' : '10:00'}:00+03:00`),
         el(
           'location',
-          el('country', 'Россия') + el('region', 'Московская область') + el('locality-name', 'Городской округ') + el('address', 'Адрес ЖК'),
+          el('country', 'Россия') +
+            el('region', 'Московская область') +
+            (l.district ? el('district', x(l.district)) : '') +
+            el('locality-name', 'Населённый пункт') +
+            el('address', 'Адрес ЖК'),
         ),
-        el('sales-agent', el('phone', '+74950000000') + el('category', 'застройщик') + el('organization', 'ООО «СЗ»')),
+        // продавец — застройщик очереди (50 §50.10)
+        el('sales-agent', el('phone', '+74950000000') + el('category', 'застройщик') + el('organization', x(l.organization ?? 'ООО «СЗ»'))),
         el('deal-status', l.dealStatus),
         el('price', el('value', l.price) + el('currency', 'RUB')),
         el('area', el('value', l.area) + el('unit', 'кв. м')),
@@ -44,9 +49,15 @@ export function yrlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
         el('building-state', l.buildingState),
         el('built-year', l.builtYear ?? year) + (l.buildingState === 'hand-over' ? '' : el('ready-quarter', q)),
         el('image', `${site}${l.png}`, ' tag="plan"'),
-        el('image', `${site}/_astro/${l.zhk}-1.jpg`),
-        el('image', `${site}/_astro/${l.zhk}-2.jpg`),
-        el('description', x(`Квартира в ЖК. ${l.description}`)), // концовка — feedDescription() обычными пробелами
+        el('image', `${site}/_astro/${l.slug}-1.jpg`), // кадры своего ЖК: /_astro/{slug ЖК}-…
+        el('image', `${site}/_astro/${l.slug}-2.jpg`),
+        // факты лота (площадь, этаж, ЖК) + концовка feedDescription() обычными пробелами
+        el(
+          'description',
+          x(
+            `Квартира в ЖК. ${String(l.area).replace('.', ',')} м², ${l.kind === 'townhouse' ? '' : `${l.floor}-й этаж, `}ЖК «${l.zhkName}». ${l.description}`,
+          ),
+        ),
       ].join(''),
       ` internal-id="${l.id}"`,
     );
@@ -67,7 +78,16 @@ export function ymlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
   ].join('');
   const offers = exp.yml.map((w) => {
     const common = [
-      el('name', x(w.kind === 'zhk' ? 'ЖК' : `Строка ${w.id}`)),
+      el(
+        'name',
+        x(
+          w.kind === 'zhk'
+            ? 'ЖК'
+            : w.kind === 'group'
+              ? `${w.id} в ЖК «${w.zhkName}»`
+              : `Планировка, ${w.areaNominal} м² в ЖК «${w.zhkName}»`,
+        ),
+      ),
       el('url', `${site}${w.url}`),
       el('price', w.price, ' from="true"'),
       el('currencyId', 'RUR'),
@@ -82,22 +102,25 @@ export function ymlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
           ...common,
           el('categoryId', '101'),
           el('set-ids', 'zhk'),
-          ...[1, 2, 3, 4].map((i) => el('picture', `${site}/_astro/${w.zhk}-${i}.jpg`)),
+          ...[1, 2, 3, 4].map((i) => el('picture', `${site}/_astro/${w.slug}-${i}.jpg`)),
           ...tail,
           ...[['Рынок жилья', 'Первичный'], ['Класс жилья', w.params['Класс жилья']], ['Адрес', `Московская область, ${[...w.address].reverse().join(', ')}`], ['Число этажей', w.params['Число этажей']], ['Сайт застройщика', `${site}/`], ['Отделка', w.params.Отделка]].map(([n, v]) => param(n, v)), // prettier-ignore
         ].join(''),
         ` id="${w.id}"`,
       );
+    const lo = w.floors ? Math.min(...w.floors) : 0;
+    const hi = w.floors ? Math.max(...w.floors) : 0;
+    const floors = w.townhouse ? (w.levels > 1 ? `1–${w.levels}` : '1') : lo === hi ? String(lo) : `${lo}–${hi}`;
     const rows =
       w.kind === 'group'
         ? [
-            ['Число комнат', '2'],
-            ['Площадь', '40'],
+            ['Число комнат', String(w.rooms)],
+            ['Площадь', String(w.areaMin)],
           ]
         : [
-            ['Площадь', '40'],
-            ['Число комнат', '2'],
-            ['Этажи', '2–9'],
+            ['Площадь', String(w.areaNominal)],
+            ['Число комнат', String(w.rooms)],
+            ['Этажи', floors],
           ];
     return el(
       'offer',
@@ -122,8 +145,15 @@ export function feedFiles(exp, { site = 'https://localhost' } = {}) {
   const files = { 'feeds/yrl-realty.xml': yrlXml(exp, { site }), 'feeds/yml-realty.xml': ymlXml(exp, { site }) };
   const pagesOf = [...exp.lots.map((l) => l.url), ...exp.yml.map((w) => w.url)];
   for (const u of pagesOf) files[`${u.slice(1)}index.html`] = HTML;
+  // T05 строки-группы: name оффера = H1 страницы «{h1} в {Z}» (50 §50.10)
+  for (const w of exp.yml.filter((r) => r.kind === 'group'))
+    files[`${w.url.slice(1)}index.html`] = HTML.replace(
+      '<h1>x</h1>',
+      `<h1><span class="main">${w.id}</span> <span class="rest">в ЖК «${x(w.zhkName)}»</span></h1>`,
+    );
   const plan = png(2000, 1400);
   for (const p of new Set([...exp.lots.map((l) => l.png), ...exp.yml.map((w) => w.png).filter(Boolean)])) files[p.slice(1)] = plan;
-  for (const z of exp.zhks) for (const i of [1, 2, 3, 4]) files[`_astro/${z.id}-${i}.jpg`] = jpeg(1440, 960);
+  const shot = jpeg(1440, 960);
+  for (const z of exp.zhks) for (const i of [1, 2, 3, 4]) files[`_astro/${z.slug}-${i}.jpg`] = shot;
   return files;
 }

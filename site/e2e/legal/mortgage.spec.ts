@@ -1,12 +1,15 @@
 // [ad-disclosure] (SPEC §6.5, 70 §70.4.8, D85): раскрытие ипотеки на эталонах 70 §70.4.8 (без лимита) и прочих страницах
 // с [data-ad="mortgage"] (до 6) при 360, 390, 768, 1280, 1440 и в матрице состояний: дети 1/5, взнос 20/50 %, срок 3/30,
-// без страхования, рыночная программа, комбо (кредит сверх лимита семейной), выше maxLoan — 360 и 1440. Проверки: один
-// блок; первая цифра — в .ad-psk; кегль и насыщенность .ad-psk ≥ узлов с цифрой вне результата, .ad-psk-calc ≥ узлов
-// результата и раньше платежа; .ad-psk = pskRange() (контракт data, 70 §70.4.3) и не меняется от ввода; кредитор, дата;
+// без страхования, рыночная программа, комбо (кредит сверх лимита семейной; у программы без комбинаций — «Лимит
+// программы — …»), выше maxLoan, ошибка ввода и «комбо + ошибка» (худшее, 70 §70.4.6) — 360 и 1440. Проверки: один
+// блок; первая цифра — в .ad-psk; кегль и насыщенность .ad-psk ≥ узлов с цифрой вне результата (и подписей полей:
+// label, legend — 70 §70.4.2 «поля»), .ad-psk-calc ≥ узлов результата и раньше платежа; .ad-psk = pskRange() (контракт
+// data, 70 §70.4.3) и не меняется от ввода; кредитор, дата; пересчёт — ждём, пока замер не перестанет меняться;
 // .ad-warn × 2: каждая во всю ширину секции, ≥ 5 % площади, padding-block ≤ 12, строки ≥ 70 % высоты, без min-block-size;
 // высота худшего состояния ≤ 1 400 (360) и ≤ 900 (1440); нет order, grid-area, *-reverse; вне [data-ad] нет AD_RE.
 // Сданный эталон без блока — ✗; pending — skip. Один проект (chromium-1440) — ширины перебираем.
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test } from '../fixtures.ts';
+import type { Locator, Page } from '@playwright/test';
 import { pskRange } from '../../scripts/catalog/calc/ref.ts';
 import { adHits } from '../../scripts/lint-ads.mjs';
 import { getCatalog } from '../../src/lib/catalog/load.ts';
@@ -27,7 +30,13 @@ const PSK_TEXT = {
 };
 
 /** Состояние калькулятора: имя и ввод; ввод сначала проверяет, что поле есть (toHaveCount ≥ 1) */
-type State = { name: string; prog?: 'family' | 'market'; apply: (sec: Locator) => Promise<void> };
+type State = {
+  name: string;
+  prog?: 'family' | 'market';
+  apply: (sec: Locator) => Promise<void>;
+  /** что должно быть видно после ввода: ошибка ввода (.calc__issue) или комбо — два договора либо «Лимит программы» */
+  expect?: 'issue' | 'combo';
+};
 const need = async (l: Locator, what: string) => {
   expect(await l.count(), `поле ${what} есть в калькуляторе`).toBeGreaterThan(0);
   return l.first();
@@ -67,16 +76,32 @@ const STATES: State[] = [
   },
   {
     name: 'комбо: кредит сверх лимита',
+    expect: 'combo',
     apply: async (sec) => (await radio('children', '1')(sec), await range('down', 20)(sec), await price(25_000_000)(sec)),
   },
-  { name: 'выше maxLoan', apply: async (sec) => (await range('down', 20)(sec), await price(45_000_000)(sec)) },
+  { name: 'выше maxLoan', expect: 'issue', apply: async (sec) => (await range('down', 20)(sec), await price(45_000_000)(sec)) },
+  // ошибка ввода (70 §70.4.5): кредит ниже минимума — одна строка вместо договоров
+  {
+    name: 'ошибка: кредит ниже минимума',
+    expect: 'issue',
+    apply: async (sec) => (await range('down', 90)(sec), await price(1_000_000)(sec)),
+  },
+  // комбо + ошибка — худшее состояние 70 §70.4.6: сверх лимита на остаток ниже минимального кредита
+  {
+    name: 'комбо + ошибка',
+    expect: 'issue',
+    apply: async (sec) => (await radio('children', '1')(sec), await range('down', 20)(sec), await price(15_125_000)(sec)),
+  },
   { name: 'рыночная', prog: 'market', apply: radio('prog', 'market') },
 ];
+/** Ошибки ввода calc-view (70 §70.4.5): выше maxLoan, лимит без комбо, минимум кредита или взноса */
+const ISSUE = /^(?:Семейная — при кредите до |Лимит программы — |Кредит — от )/u;
 
 /** Замер блока в браузере: части, кегли, площади, полосы, запрещённый CSS */
 function measure() {
   const sec = document.querySelector<HTMLElement>('[data-ad="mortgage"]')!;
-  const live = (el: Element) => !el.closest('template') && (el as HTMLElement).offsetParent !== null;
+  // виден: не в шаблоне, есть боксы (offsetParent у position: fixed — null, поэтому не он), не visibility: hidden
+  const live = (el: Element) => !el.closest('template') && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const font = (el: Element) => {
     const s = getComputedStyle(el);
     return { size: parseFloat(s.fontSize), weight: Number(s.fontWeight) };
@@ -85,8 +110,8 @@ function measure() {
   const w = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
     const el = n.parentElement!;
-    if (/\d/.test(n.textContent ?? '') && live(el) && !el.closest('.vh') && !el.closest('label, legend, .field__label'))
-      digits.push({ el, text: (n.textContent ?? '').trim() });
+    // подписи полей (label, legend) — тоже «поля» 70 §70.4.2: их цифры не крупнее .ad-psk
+    if (/\d/.test(n.textContent ?? '') && live(el) && !el.closest('.vh')) digits.push({ el, text: (n.textContent ?? '').trim() });
   }
   for (const i of sec.querySelectorAll('input:not([type=hidden]):not([type=range]):not([type=radio]):not([type=checkbox])'))
     if (/\d/.test((i as HTMLInputElement).value) && live(i)) digits.push({ el: i, text: (i as HTMLInputElement).value });
@@ -103,8 +128,10 @@ function measure() {
       size: 0,
       weight: 0,
     });
-  const inRes = digits.filter((d) => res?.contains(d.el) && !d.el.closest('.ad-psk-calc'));
-  const outRes = digits.filter((d) => !res?.contains(d.el) && !d.el.closest('.ad-psk'));
+  // поля (подписи, legend, ввод) — часть «head + поля + body» с .ad-psk, даже если вёрстка положила их рядом с результатом
+  const field = (el: Element) => !!el.closest('.calc__in, label, legend, fieldset');
+  const inRes = digits.filter((d) => res?.contains(d.el) && !field(d.el) && !d.el.closest('.ad-psk-calc'));
+  const outRes = digits.filter((d) => (!res?.contains(d.el) || field(d.el)) && !d.el.closest('.ad-psk'));
   const pay = inRes.find((d) => /₽\s?\/\s?мес/u.test(d.text));
   const box = sec.getBoundingClientRect();
   const ss = getComputedStyle(sec);
@@ -168,6 +195,11 @@ function measure() {
     height: box.height,
     text: sec.textContent ?? '',
     banned,
+    issue: [...sec.querySelectorAll('[data-slot="issue"], .calc__issue')]
+      .filter(live)
+      .map((x) => (x.textContent ?? '').replace(/\s+/g, ' ').trim())
+      .join(' '),
+    contracts: [...sec.querySelectorAll('.calc__k')].filter(live).length,
   };
 }
 type M = ReturnType<typeof measure>;
@@ -204,6 +236,23 @@ function checkM(m: M, at: string, prog: 'family' | 'market' | null) {
     expect.soft(['auto', '0px'].includes(x.minH), `${w}: min-block-size ${x.minH} (70 §70.4.6)`).toBe(true);
   }
   expect.soft(m.banned, `${at}: order, grid-area, *-reverse в [data-ad]: ${m.banned.slice(0, 3).join('; ')}`).toEqual([]);
+}
+
+/** Замер после пересчёта: остров считает по вводу с паузой — ждём два одинаковых замера подряд (≤ 5 с), без sleep */
+async function settled(page: Page): Promise<M> {
+  let prev = '';
+  let m = await page.evaluate(measure);
+  await expect
+    .poll(
+      async () => {
+        prev = JSON.stringify([m.text, m.height, m.issue]);
+        m = await page.evaluate(measure);
+        return JSON.stringify([m.text, m.height, m.issue]) === prev;
+      },
+      { message: 'калькулятор пересчитал ввод', timeout: 5000, intervals: [150, 250, 400] },
+    )
+    .toBe(true);
+  return m;
 }
 
 /** Программа по умолчанию (отмеченный prog) — для сверки ПСК */
@@ -251,10 +300,15 @@ test.describe('[ad-disclosure] раскрытие ипотеки', () => {
           if (st.name === 'рыночная' && !(await sec.locator('input[name="prog"][value="market"]').count())) continue; // одна программа
           if (st.name !== 'рыночная' && prog0 === 'market' && /дети|комбо/.test(st.name)) continue; // у рыночной детей нет
           await st.apply(sec);
-          await page.waitForTimeout(250);
-          const m = await page.evaluate(measure);
+          const m = await settled(page);
           const at = `${url} @${w} · ${st.name}`;
           checkM(m, at, st.prog ?? prog0);
+          if (st.expect === 'issue') expect.soft(m.issue, `${at}: нет строки ошибки ввода (70 §70.4.5)`).toMatch(ISSUE);
+          // комбо: два договора; у программы без комбинаций (combos: []) — «Лимит программы — …» с суммой взноса
+          if (st.expect === 'combo' && m.contracts < 2)
+            expect
+              .soft(m.issue, `${at}: ни двух договоров, ни «Лимит программы — …» (combos: [])`)
+              .toMatch(/^Лимит программы — .+увеличьте взнос до /u);
           if (!st.prog) expect.soft(m.psk?.text, `${at}: .ad-psk менялся от ввода (70 §70.4.3)`).toBe(psk0);
           if (m.height > worst.h) worst = { h: m.height, state: st.name };
         }

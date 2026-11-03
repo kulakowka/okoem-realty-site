@@ -15,7 +15,10 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadTemplates } from './templates.mjs';
-import { Report, SITE_DIR, cliArgs, distMissing, finish, gateOptions, pathOf, walkDist } from '../seo-assert.mjs';
+import { Report, SITE_DIR, cliArgs, distMissing, finish, gateOptions, onlyGuard, pathOf, walkDist } from '../seo-assert.mjs';
+
+/** Коды storage-check (--only сверяется с ними: опечатка — exit 2, а не ✓ при 0 проверок) */
+export const CODES = ['storage-registry', 'storage-cookie'];
 
 const AREA = { localStorage: 'local', sessionStorage: 'session' };
 /**
@@ -151,27 +154,47 @@ export async function probe(base, urls) {
 }
 
 /** CLI: без top-level await */
-async function main() {
-  const args = cliArgs(process.argv.slice(2));
-  const o = gateOptions(args);
-  if (distMissing('storage-check', o.dist)) return 1;
-  const r = new Report(o.only);
-  const files = walkDist(o.dist);
+/** Инлайн-скрипты HTML (без src и без JSON: ld+json, importmap, data-json) */
+export function inlineScripts(html) {
+  const out = [];
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const attrs = m[1];
+    if (/\bsrc\s*=/.test(attrs) || /type\s*=\s*["']?(?:application\/(?:ld\+)?json|importmap|speculationrules)/i.test(attrs)) continue;
+    if (m[2].trim()) out.push(m[2]);
+  }
+  return out;
+}
+
+/**
+ * Гейт: ключи хранилищ в JS сборки (бандлы и инлайн-скрипты) против реестра STORAGE; base — живой зонд (Proxy на
+ * Storage, сценарии), без него ключ-переменная — ✗ «нужен --base». Витрина зовёт статику, CLI — и зонд
+ * @param {{ dist: string, root?: string, base?: string, urls?: string[] }} ctx
+ */
+export async function run(ctx, only = []) {
+  const root = ctx.root ?? SITE_DIR;
+  const r = new Report(only);
+  const files = walkDist(ctx.dist);
   const seen = [];
   const dynamic = [];
   let cookies = 0;
-  for (const f of files.filter((x) => /^_astro\/.+\.js$/.test(x))) {
-    const s = scanJs(readFileSync(join(o.dist, f), 'utf8'), `/${f}`);
+  // JS сборки: бандлы _astro/*.js и инлайн-<script> страниц (L0, острова без бандла)
+  const sources = [
+    ...files.filter((x) => /^_astro\/.+\.js$/.test(x)).map((f) => [`/${f}`, readFileSync(join(ctx.dist, f), 'utf8')]),
+    ...files
+      .filter((x) => x.endsWith('.html'))
+      .flatMap((f) => inlineScripts(readFileSync(join(ctx.dist, f), 'utf8')).map((js, i) => [`${pathOf(f)} <script> ${i + 1}`, js])),
+  ];
+  for (const [file, src] of sources) {
+    const s = scanJs(src, file);
     seen.push(...s.sets);
     dynamic.push(...s.dynamic);
     cookies += s.cookies.length;
     for (const c of s.cookies)
       r.warn('storage-cookie', c.file, 'document.cookie = … — проверить: только удаление _ym* при отзыве согласия');
   }
-  if (args.base) {
-    const templates = loadTemplates(JSON.parse(readFileSync(join(o.root, 'src/data/templates.json'), 'utf8')));
-    const urls = args.urls ? String(args.urls).split(',') : probeUrls(files, templates);
-    const live = await probe(String(args.base), urls);
+  if (ctx.base) {
+    const templates = loadTemplates(JSON.parse(readFileSync(join(root, 'src/data/templates.json'), 'utf8')));
+    const live = await probe(ctx.base, ctx.urls ?? probeUrls(files, templates));
     for (const c of live.filter((x) => x.area === 'cookie'))
       r.add('storage-cookie', c.file, `JS ставит cookie «${c.key}» (согласие — consent.v1 в localStorage)`);
     seen.push(...live.filter((x) => x.area !== 'cookie'));
@@ -182,7 +205,7 @@ async function main() {
         file,
         `ключ-переменная (${[...new Set(list.map((d) => d.expr))].slice(0, 3).join(', ')}) — статически не читается, нужен --base`,
       );
-  const registry = await loadRegistry(o.root);
+  const registry = await loadRegistry(root);
   if (!registry)
     r.warn(
       'storage-registry',
@@ -190,8 +213,24 @@ async function main() {
       `convert ещё не сдала реестр STORAGE; ключей в JS: ${[...new Set(seen.map((s) => s.key))].join(', ') || '—'}`,
     );
   else compare(seen, registry, r);
-  const keys = [...new Set(seen.map((s) => s.key))];
-  return finish('storage-check', { errors: r.errors, warnings: r.warnings }, args, `ключей ${keys.length}, cookie-записей ${cookies}`);
+  return { errors: r.errors, warnings: r.warnings, keys: [...new Set(seen.map((s) => s.key))].length, cookies };
+}
+
+async function main() {
+  const args = cliArgs(process.argv.slice(2));
+  const o = gateOptions(args);
+  onlyGuard('storage-check', o.only, CODES);
+  if (distMissing('storage-check', o.dist)) return 1;
+  const res = await run(
+    {
+      dist: o.dist,
+      root: o.root,
+      base: args.base ? String(args.base) : undefined,
+      urls: args.urls ? String(args.urls).split(',') : undefined,
+    },
+    o.only,
+  );
+  return finish('storage-check', res, args, `ключей ${res.keys}, cookie-записей ${res.cookies}`);
 }
 
 if (import.meta.main) main().then((code) => process.exit(code));

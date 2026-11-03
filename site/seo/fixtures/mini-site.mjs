@@ -44,7 +44,8 @@ const a = (href, text) => `<a href="${href}">${text}</a>`;
 /**
  * Страница сайта: каркас (шапка, футер, #menu в <template>), мета по режиму open
  * @param {{ path: string, ix?: 'i'|'c'|'n', title: string, description?: string, h1: string, h1rest?: string,
- *   canonical?: string | null, ogImage?: string, ld?: object[] | null, main?: string, footer?: string, menu?: string, head?: string }} o
+ *   canonical?: string | null, ogImage?: string, ld?: object[] | null, main?: string, footer?: string, menu?: string, head?: string,
+ *   article?: boolean, published?: string }} o — article: статья (og:type article, article:published_time); по умолчанию — по пути
  */
 export function page(o) {
   const is404 = o.path === '/404.html';
@@ -52,6 +53,8 @@ export function page(o) {
   const ix = o.ix ?? (is404 ? 'n' : 'i');
   const base = o.title.replace(/ · демо$/, '').replace(/ \| Окоём$/, '');
   const h1 = o.h1rest ? `<span class="main">${o.h1}</span> <span class="rest">${o.h1rest}</span>` : o.h1;
+  // статья (T22 новость, T23a журнал) — og:type article и article:published_time (50 §50.7)
+  const article = o.article ?? /^\/(?:novosti|zhurnal)\/[^/]+\/$/.test(o.path);
   const head = [
     '<meta charset="utf-8">',
     `<title>${esc(o.title)}</title>`,
@@ -59,7 +62,10 @@ export function page(o) {
     !is404 && o.canonical !== null && `<link rel="canonical" href="${o.canonical ?? own}">`,
     ix === 'i' && '<meta name="robots" content="max-image-preview:large">',
     ...(ix === 'n' ? BOTS.map((b) => `<meta name="${b}" content="noindex, follow">`) : []),
-    '<meta property="og:type" content="website">',
+    `<meta property="og:type" content="${article ? 'article' : 'website'}">`,
+    '<meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="Окоём">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    article && `<meta property="article:published_time" content="${o.published ?? '2026-10-28'}T00:00:00+03:00">`,
     !is404 && `<meta property="og:url" content="${own}">`,
     `<meta property="og:title" content="${esc(base)}">`,
     o.description !== undefined && `<meta property="og:description" content="${esc(o.description)}">`,

@@ -11,7 +11,10 @@
 //  [orphan]      у страницы ≥ 1 входящей SSR-ссылки с другой страницы (кроме /, /spasibo/, /404.html)
 //  [depth]       клики от / по SSR-ссылкам без JS (без <template>): T03 ≤ 1, T05 и T09 ≤ 2, лот ≤ 4, прочие ≤ 3
 //  [money-links] у новости и статьи ≥ 2 коммерческих ссылок в <main> (T03–T07, T15, T16, T18)
-//  [must-link]   обязательные ссылки шаблонов (таблица 50 §50.12): каркас, T01, T03–T10, T15–T18
+//  [must-link]   обязательные ссылки шаблонов (таблица 50 §50.12): каркас (с T27), T01, T03–T10 (T04 сданного ЖК — все
+//                лоты; T07 — 1–24 лота планировки и 4 похожих T07; T08 — таблица «на других этажах» 1–8 лотов планировки
+//                (D90); T09/T09k — лоты корпуса (проданные — <span>: страниц у них нет, ссылка — [href]); T10 —
+//                корпуса), T15–T18
 //  [karta]       /karta-sayta/ = все i из published(), кроме T21p; без лотов и T09k
 // [orphan] и [depth] — ошибки после интеграции (все шаблоны сданы), до неё — предупреждения: ссылающихся шаблонов нет.
 import { existsSync } from 'node:fs';
@@ -21,6 +24,7 @@ import {
   Report,
   baseContext,
   cliArgs,
+  closest,
   distMissing,
   finish,
   gateOptions,
@@ -43,12 +47,16 @@ const tOf = (path) => (path === '/404.html' ? 'T29e' : (match(path)?.route.t ?? 
 /** Коды link-graph (--only сверяется с ними) */
 export const CODES = ['href', 'param-href', 'link-text', 'menu-footer', 'orphan', 'depth', 'money-links', 'must-link', 'karta'];
 
-/** Внутренние ссылки страницы на страницы (не файлы): Set путей; areas — фильтр областей; withTemplate — и из <template> */
-export function pageLinks(p, site, { areas, withTemplate = false } = {}) {
+/**
+ * Внутренние ссылки страницы на страницы (не файлы): Set путей; areas — фильтр областей; withTemplate — и из <template>;
+ * within — только ссылки внутри узла (таблица «на других этажах»)
+ */
+export function pageLinks(p, site, { areas, withTemplate = false, within = null } = {}) {
   const out = new Set();
   for (const a of p.anchors) {
     if (a.template && !withTemplate) continue;
     if (areas && !areas.has(a.area)) continue;
+    if (within && !closest(a.node, within)) continue;
     const ip = internalPath(a.href, p.path, site);
     if (ip && !/\.[a-z0-9]+$/i.test(ip)) out.add(ip);
   }
@@ -71,13 +79,26 @@ export function depths(pages, site) {
   return d;
 }
 
-/** Обязательные цели шаблона (50 §50.12) по published(): [{what, paths, min?}] */
-export function mustLinks(p, pubs) {
+/** Корпус лота по пути T08 (`/zhk/{z}/kvartira/k{n}-…`) или null */
+const korpusOf = (path) => {
+  const m = /\/kvartira\/k(\d+)-/.exec(path);
+  return m ? Number(m[1]) : null;
+};
+
+/**
+ * Обязательные цели шаблона (50 §50.12) по published(): [{what, paths, min?}]
+ * @param {any} p — страница
+ * @param {Map<string, any> | null} pubs
+ * @param {{ builtZhk?: (slug: string) => boolean }} [o] — сданный ЖК (у T04 — все лоты, а не 24)
+ */
+export function mustLinks(p, pubs, o = {}) {
   if (!pubs) return [];
   const list = [...pubs.values()];
   const of = (t, pred = () => true) => list.filter((x) => x.t === t && pred(x)).map((x) => x.path);
   const z = p.params.zhk;
   const inZhk = (x) => !!z && x.path.startsWith(`/zhk/${z}/`);
+  /** лоты планировки: T08/T08t, чей canonical — эта планировка */
+  const lotsOfPlan = (plan) => list.filter((x) => (x.t === 'T08' || x.t === 'T08t') && x.canonical === plan).map((x) => x.path);
   const all = (what, paths) => ({ what, paths, min: paths.length });
   const some = (what, paths, n) => ({ what, paths, min: Math.min(n, paths.length) });
   const rules = [];
@@ -96,10 +117,13 @@ export function mustLinks(p, pubs) {
         ),
       );
       break;
-    case 'T04':
+    case 'T04': {
       rules.push(all('T05 ЖК', [...of('T05', inZhk), ...of('T05t', inZhk)]), all('T06', of('T06', inZhk)), all('T09', of('T09', inZhk)));
-      rules.push(all('T10', of('T10', inZhk)), some('24 лота', [...of('T08', inZhk), ...of('T08t', inZhk)], 24));
+      const lots = [...of('T08', inZhk), ...of('T08t', inZhk)];
+      // СГ, СЛ (сданные) — все лоты, прочие — 24 (50 §50.12)
+      rules.push(all('T10', of('T10', inZhk)), o.builtZhk?.(z) ? all('все лоты сданного ЖК', lots) : some('24 лота', lots, 24));
       break;
+    }
     case 'T05':
     case 'T05t': {
       const facet = p.params.tip ?? 'taunhausy';
@@ -115,22 +139,51 @@ export function mustLinks(p, pubs) {
     case 'T06':
       rules.push(all('все T07', of('T07', inZhk)));
       break;
-    case 'T07':
+    case 'T07': {
       rules.push(all('T06', of('T06', inZhk)), all('T09', of('T09', inZhk)));
+      const lots = lotsOfPlan(p.path);
+      rules.push({ what: 'свободные лоты планировки (≤ 24)', paths: lots, min: Math.min(1, lots.length), max: 24 });
+      // похожие — того же рода: таунхаус к таунхаусам, квартира к квартирам (пул меньше 4 — все из пула)
+      const th = (x) => /\/planirovki\/taunhaus-/.test(x);
+      rules.push(
+        some(
+          '4 похожих T07',
+          of('T07', (x) => x.path !== p.path && th(x.path) === th(p.path)),
+          4,
+        ),
+      );
       break;
+    }
     case 'T08':
     case 'T08t': {
       const plan = pubs.get(p.path)?.canonical;
       rules.push(all('T03', of('T03', inZhk)), all('T14', of('T14', inZhk)), all('T10', of('T10', inZhk)), all('T09', of('T09', inZhk)));
-      if (plan && plan !== p.path) rules.push(all('планировка', [plan]));
+      if (plan && plan !== p.path) {
+        rules.push(all('планировка', [plan]));
+        // «Эта планировка на других этажах» — <table> ≤ 8 строк (D90 п. 3); похожие B20 — вне таблицы
+        const lots = lotsOfPlan(plan).filter((x) => x !== p.path);
+        rules.push({
+          what: '«на других этажах» (D90)',
+          paths: lots,
+          min: Math.min(1, lots.length),
+          max: 8,
+          within: (x) => x.tag === 'table',
+        });
+      }
       break;
     }
     case 'T09':
-    case 'T09k':
+    case 'T09k': {
       rules.push(all('T10', of('T10', inZhk)), all('T03', of('T03', inZhk)));
+      // свободные и забронированные (страницы T08 есть только у них) — ссылками; проданные — <span> ([href] на 404)
+      const own = pubs.get(p.path)?.ctx?.korpus;
+      const split = new Set(list.filter((x) => x.t === 'T09k' && inZhk(x)).map((x) => Number(x.ctx?.korpus)));
+      const lots = of('T08', inZhk).filter((x) => (p.t === 'T09k' ? korpusOf(x) === Number(own) : !split.has(korpusOf(x) ?? -1)));
+      rules.push(all(p.t === 'T09k' ? `лоты корпуса ${own}` : 'лоты корпусов шахматки', lots));
       break;
+    }
     case 'T10':
-      rules.push(all('T09', of('T09', inZhk)));
+      rules.push(all('T09', of('T09', inZhk)), all('корпуса → T09k', of('T09k', inZhk)));
       break;
     case 'T15':
       rules.push(all('все T16', of('T16')), all('T04 каждого ЖК', of('T04')));
@@ -176,6 +229,8 @@ export function chromeLinks(pubs) {
     { what: '7 × T18', paths: of('T18') },
     { what: 'T19', paths: of('T19') },
     { what: 'T24–T26', paths: [...of('T24'), ...of('T25'), ...of('T26')] },
+    // T27: «Связь» и «О компании ▾» футера (20 §20.2.8); запись на показ — кнопка диалога #lead, не ссылка каркаса
+    { what: 'T27', paths: of('T27').filter((x) => x !== '/zapis-na-prosmotr/' && x !== '/karta-sayta/') },
     { what: 'T28', paths: of('T28') },
     { what: 'карта сайта', paths: one('/karta-sayta/') },
   ].filter((x) => x.paths.length);
@@ -265,6 +320,7 @@ export function run(ctx, only = []) {
 
   // [must-link]: каркас и шаблоны
   const chrome = chromeLinks(ctx.pubs);
+  const builtZhk = (slug) => ctx.data?.zhk(slug)?.saleState === 'built';
   for (const p of pages) {
     const pend = pendP(p.path);
     const all = pageLinks(p, ctx.site, { withTemplate: true });
@@ -278,10 +334,12 @@ export function run(ctx, only = []) {
       const t16 = [...ch].filter((x) => tOf(x) === 'T16').length;
       if (t16 > 6) r.add('must-link', p.path, `в каркасе T16: ${t16} > 6`, pend);
     }
-    for (const rule of mustLinks(p, ctx.pubs)) {
-      const have = rule.paths.filter((x) => all.has(x)).length;
+    for (const rule of mustLinks(p, ctx.pubs, { builtZhk })) {
+      const set = rule.within ? pageLinks(p, ctx.site, { withTemplate: true, within: rule.within }) : all;
+      const have = rule.paths.filter((x) => set.has(x)).length;
+      if (rule.max !== undefined && have > rule.max) r.add('must-link', p.path, `${rule.what}: ${have} > ${rule.max}`, pend);
       if (have < rule.min) {
-        const miss = rule.paths.filter((x) => !all.has(x));
+        const miss = rule.paths.filter((x) => !set.has(x));
         r.add(
           'must-link',
           p.path,
@@ -326,7 +384,7 @@ async function main() {
   const o = gateOptions(args);
   onlyGuard('link-graph', o.only, CODES);
   if (distMissing('link-graph', o.dist) || !existsSync(join(o.dist))) return 1;
-  const ctx = await loadContext({ ...o, data: false });
+  const ctx = await loadContext(o); // данные — состояние ЖК (сданный — все лоты на T04)
   const res = run(ctx, o.only);
   return finish('link-graph', res, args, `${res.pages} страниц, глубина ≤ ${res.maxDepth}`);
 }

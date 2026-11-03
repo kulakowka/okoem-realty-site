@@ -23,6 +23,7 @@ export function legalFixture() {
       q('tz-2', 'tz', 2, 'sale', 'ООО «СЗ „Окоём Затон“»', 'Тихий затон'),
       q('sg-1', 'sg', 1, 'built', 'ООО «СЗ „Окоём Гряда“»', 'Сосновая гряда', { number: '50-00-000101-2022', date: '2022-12-20' }),
       q('vl-1', 'vl', 1, 'presale', 'ООО «СЗ „Окоём Луг“»', 'Высокий луг'),
+      q('oy-1', 'oy', 1, 'sale', 'ООО «СЗ „Окоём Яр“»', 'Ольховый яр'),
     ].map((x) => [x.id, x]),
   );
   return {
@@ -38,6 +39,7 @@ export function legalFixture() {
       ['tz', 2],
       ['sg', 1],
       ['vl', 2],
+      ['oy', 1],
     ]),
     lotQueue: new Map([
       ['tz-k4-118', 'tz-2'],
@@ -86,7 +88,7 @@ export function legalFixture() {
       },
     ],
     agent: AGENT,
-    developers: ['ООО «СЗ „Окоём Затон“»', 'ООО «СЗ „Окоём Гряда“»', 'ООО «СЗ „Окоём Луг“»'],
+    developers: ['ООО «СЗ „Окоём Затон“»', 'ООО «СЗ „Окоём Гряда“»', 'ООО «СЗ „Окоём Луг“»', 'ООО «СЗ „Окоём Яр“»'],
     reference: [10_000_000, 2_000_000, 3_000_000, 728_921.9, 500_000],
     manifest: {
       file: 'fixture',
@@ -97,6 +99,8 @@ export function legalFixture() {
         'okoem-team': { ai: false, alt: 'Команда', kind: 'photo' },
       },
     },
+    /** заглушки чужих зон (D125): loadStubs() рабочей копии; в фикстуре — нет */
+    stubs: [],
     root: undefined,
   };
 }
@@ -120,7 +124,7 @@ export function form(id = 'viewing', o = {}) {
 <a href="/pravovaya-informaciya/soglasie-pd/" target="_blank" rel="noopener">Текст согласия ↗</a></div>
 <div class="consent"><label><input type="checkbox" name="consent_ad"${adReq}> Даю согласие получать рекламу и предложения по телефону, в СМС, письмах и мессенджере</label>
 <a href="/pravovaya-informaciya/soglasie-reklama/" target="_blank" rel="noopener">Текст согласия ↗</a></div>
-${id === 'partner' ? '<label><input type="checkbox" name="clientConsent" required> Клиент разрешил передать его имя и телефон для фиксации</label>' : ''}
+${id === 'partner' ? `<label><input type="checkbox" name="clientConsent" required> Клиент разрешил передать его имя и телефон ${AGENT} для фиксации</label>` : ''}
 <button type="submit">Записаться на показ</button>
 <p>Как мы обрабатываем данные — в <a href="/pravovaya-informaciya/politika/" target="_blank" rel="noopener">Политике</a></p>
 <p class="disclaimer" data-disclaimer="demo">Это демо: заявка никуда не уйдёт.</p>

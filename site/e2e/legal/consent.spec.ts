@@ -3,7 +3,8 @@
 // заявка viewing — ['reachGoal', 'lead_viewing', …], запросов по-прежнему 0 (тестовый ID без tag.js); «Настройки cookie»
 // → «Отклонить» после согласия — _ym* удалены, Метрики после перезагрузки нет. Без ID баннера нет.
 // Проекты chromium-360 (короткий текст) и chromium-1440 (длинный).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '../fixtures.ts';
+import type { Page } from '@playwright/test';
 import { distPages } from './legal-ctx.ts';
 
 const index = distPages().find((p) => p.path === '/');
@@ -11,6 +12,8 @@ const withBanner = !!index && /<cookie-banner\b/.test(index.html);
 /** Страница с кнопкой формы показа (viewing) — для цели lead_viewing */
 const viewing = distPages().find((p) => /commandfor="lead"[^>]*command="show-modal"[^>]*value="viewing"/.test(p.html))?.path ?? null;
 const YM = /mc\.yandex\.|yastatic\.net/;
+/** Кнопка «Настройки cookie» (футер, при PUBLIC_YM_ID): роль и подпись, а не класс */
+const cookieSettings = (page: Page) => page.getByRole('button', { name: /^Настройки cookie$/i });
 
 async function track(page: Page) {
   const hits: string[] = [];
@@ -34,7 +37,8 @@ test.describe('[consent] cookie и Метрика', () => {
     await page.goto('/', { waitUntil: 'load' });
     await page.waitForTimeout(3500); // tag.js грузится через 3 с после load — ждём дольше
     expect(await page.locator('cookie-banner').count()).toBe(0);
-    expect(await page.locator('.ftr__cookie').count(), '«Настройки cookie» без ID').toBe(0);
+    // по роли и тексту (20 §20.2.8 «[Настройки cookie]»), не по классу вёрстки — переименование не сделает проверку пустой
+    expect(await cookieSettings(page).count(), '«Настройки cookie» без ID').toBe(0);
     expect(await ymState(page)).toEqual({ ym: 'undefined', a: [], cookies: 0 });
     expect(hits).toEqual([]);
   });
@@ -75,7 +79,7 @@ test.describe('[consent] cookie и Метрика', () => {
       document.cookie = '_ym_d=1; path=/';
     });
     expect((await ymState(page)).cookies, 'cookie _ym* поставлены').toBe(2);
-    const settings = page.locator('.ftr__cookie');
+    const settings = cookieSettings(page);
     await expect(settings, '«Настройки cookie» в футере').toHaveCount(1);
     await settings.scrollIntoViewIfNeeded();
     await settings.click();

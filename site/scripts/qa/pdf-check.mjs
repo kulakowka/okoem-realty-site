@@ -25,10 +25,13 @@ import {
   headersFor,
   normalize,
   oneHits,
+  onlyGuard,
   walkDist,
 } from '../seo-assert.mjs';
 
 export const PDF_MAX = 150 * 1024;
+/** Коды pdf-check; плюс [ad], [one-price] и правила lint-content по тексту страниц */
+export const PDF_CODES = ['pdf-size', 'pdf-footer', 'pdf-meta', 'pdf-noindex', 'pdf-docs', 'pdf-tools'];
 export const FOOTER = 'Образец · демо. Документ вымышлен: номера, даты и реквизиты — заглушки.';
 export const FOOTER_EISGS = 'Действующие документы — на наш.дом.рф.';
 
@@ -188,6 +191,12 @@ export async function run(ctx, only = []) {
   const files = walkDist(ctx.dist).filter((f) => f.endsWith('.pdf'));
   const docs = loadDocuments(root);
   const delivered = existsSync(join(root, 'scripts/docs/make-pdf.mjs'));
+  // [pdf-docs] — без poppler тоже: файл есть или нет
+  for (const d of docs)
+    if (!files.includes(d.file.replace(/^\//, ''))) {
+      if (delivered) r.add('pdf-docs', d.file, 'documents.json: файла нет в сборке');
+      else r.warn('pdf-docs', d.file, 'data ещё не сдала PDF (scripts/docs/make-pdf.mjs)');
+    }
   if (!hasPdfTools()) {
     if (files.length) r.add('pdf-tools', '/', 'нет pdftotext/pdfinfo (brew install poppler) — PDF не проверены');
     return { pdfs: files.length, errors: r.errors, warnings: r.warnings };
@@ -218,11 +227,6 @@ export async function run(ctx, only = []) {
         else r.add(h.rule, path, `стр. ${k + 1}: ${h.msg}`);
     });
   }
-  for (const d of docs)
-    if (!files.includes(d.file.replace(/^\//, ''))) {
-      if (delivered) r.add('pdf-docs', d.file, 'documents.json: файла нет в сборке');
-      else r.warn('pdf-docs', d.file, 'data ещё не сдала PDF (scripts/docs/make-pdf.mjs)');
-    }
   return { pdfs: files.length, errors: r.errors, warnings: r.warnings };
 }
 
@@ -230,6 +234,8 @@ export async function run(ctx, only = []) {
 async function main() {
   const args = cliArgs(process.argv.slice(2));
   const o = gateOptions(args);
+  const { CODES } = await import('../lint-content.mjs');
+  onlyGuard('pdf-check', o.only, [...PDF_CODES, 'ad', 'one-price', ...CODES]);
   if (distMissing('pdf-check', o.dist)) return 1;
   const res = await run({ dist: o.dist, mode: o.mode, root: o.root }, o.only);
   return finish('pdf-check', res, args, `PDF ${res.pdfs}`);

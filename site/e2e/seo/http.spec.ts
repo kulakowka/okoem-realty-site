@@ -1,12 +1,13 @@
 // HTTP под h2.mjs (заголовки прода из hosting.config.mjs): настоящий 404, слэш одним 301, регистр — 404, 301 из
 // lifecycle.json одним шагом на 200 ([redirect-chain]), X-Robots-Tag по FILES и режиму ([asset-noindex]), типы файлов.
 // Один проект (chromium-1440): ответы сервера от браузера не зависят.
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures.ts';
 import picomatch from 'picomatch';
 import { FILES } from '../../src/lib/routes.ts';
 import { DIST, SITE_DIR, distFiles } from './meta-ctx.ts';
+// регистр: h2.mjs (qa, h2-resolve.mjs) сверяет путь побуквенно и на ФС без учёта регистра (APFS) — как Firebase
 
 const MODE = process.env.INDEXING_MODE ?? 'open';
 const files = distFiles();
@@ -34,14 +35,8 @@ test('[redirect-chain] каталог без слэша — один 301 на с
   expect(res.status()).toBe(301);
   expect(new URL(res.headers().location ?? '', 'https://x').pathname).toBe(path);
   expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(200);
-  // ФС без учёта регистра (APFS по умолчанию): h2.mjs найдёт /KARTA-SAYTA/index.html — Firebase так не делает.
-  // Тогда регистр сервером не проверить: пометка в отчёте и просьба qa (h2.mjs — сверка регистра пути)
-  const caseless = existsSync(join(DIST, `${path.toUpperCase().slice(1)}index.html`));
-  if (caseless)
-    test
-      .info()
-      .annotations.push({ type: 'skip-case', description: `ФС без учёта регистра: ${path.toUpperCase()} не проверен (h2.mjs, qa)` });
-  else expect((await request.get(path.toUpperCase(), { maxRedirects: 0 })).status()).toBe(404);
+  // ответ сервера, а не ФС: иной регистр — 404 и на APFS (50 §50.14)
+  expect((await request.get(path.toUpperCase(), { maxRedirects: 0 })).status(), `${path.toUpperCase()}`).toBe(404);
 });
 
 test('[redirect-chain] 301 из lifecycle.json — одним шагом на 200', async ({ request }) => {

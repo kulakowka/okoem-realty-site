@@ -3,7 +3,9 @@
 // отчёта (add, E, r.add, r.warn, note, out.push) → `if (false)`; плюс ручные мутанты границ (seo/fixtures/mutants.json).
 // Каждый мутант: правка файла → vitest тестов гейта (--bail 1) → откат. Живой мутант = подправило без теста. usage:
 //   node seo/fixtures/mutate.mjs [--only lint-ads,seo-assert] [--from прошлый.json] [--max-alive N] [--json f] [--list]
-//                                [--in-place]
+//                                [--in-place] [--manual] [--since <git-rev>]
+//   --manual — только ручные мутанты (границы чисел и регулярок); --since — guard-мутанты только на строках, изменённых
+//   после rev (git diff), плюс все ручные. Общая библиотека seo-assert.mjs мутируется против тестов всех гейтов.
 // Выход: 0 — живых ≤ N (по умолчанию 0), 1 — больше. Мутанты правят копию site/ во временном каталоге (node_modules —
 // симлинк): рабочая копия не трогается; --in-place — правка на месте с откатом в finally и по SIGINT/SIGTERM.
 // В verify — шагом полного прогона (просьба qa), не в --quick.
@@ -23,9 +25,11 @@ function sandbox() {
   symlinkSync(join(HOME, 'node_modules'), join(dir, 'node_modules'));
   return dir;
 }
+/** Тесты всех гейтов: seo-assert.mjs — общая библиотека (AD_RE, normalize, areaOf, deliveredFn), её мутант убивает любой */
+const ALL_TESTS = ['scripts/seo-assert.test.ts', 'scripts/lint-ads.test.ts', 'scripts/lint-content.test.ts', 'scripts/link-graph.test.ts', 'scripts/uniqueness.test.ts', 'scripts/feeds-assert.test.ts']; // prettier-ignore
 /** Гейт → его исходники и тесты */
 export const GATES = {
-  'seo-assert': { files: ['scripts/seo-assert.mjs'], tests: ['scripts/seo-assert.test.ts'] },
+  'seo-assert': { files: ['scripts/seo-assert.mjs'], tests: ALL_TESTS },
   'link-graph': { files: ['scripts/link-graph.mjs'], tests: ['scripts/link-graph.test.ts'] },
   uniqueness: { files: ['scripts/uniqueness.mjs'], tests: ['scripts/uniqueness.test.ts'] },
   'feeds-assert': { files: ['scripts/feeds-assert.mjs'], tests: ['scripts/feeds-assert.test.ts'] },
@@ -80,6 +84,18 @@ export function guards(src) {
   return out;
 }
 
+/** Номера строк (с 1) файла, изменённые после rev: новые и правленые по git diff -U0 */
+export function changedLines(file, rev) {
+  const r = spawnSync('git', ['diff', '-U0', rev, '--', file], { cwd: HOME, encoding: 'utf8' });
+  const out = new Set();
+  for (const m of (r.stdout ?? '').matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const start = Number(m[1]);
+    const n = m[2] === undefined ? 1 : Number(m[2]);
+    for (let i = 0; i < n; i++) out.add(start + i);
+  }
+  return out;
+}
+
 /** Ручные мутанты (границы, ⊇ → ∃, область): seo/fixtures/mutants.json — [{id, file, from, to, gate}] */
 function manual() {
   try {
@@ -98,12 +114,16 @@ function main(argv) {
   const maxAlive = Number(opt('--max-alive') ?? 0);
   const json = opt('--json');
   const list = [];
+  const since = opt('--since');
   for (const [gate, g] of Object.entries(GATES)) {
     if (only.length && !only.includes(gate)) continue;
+    if (argv.includes('--manual')) continue;
     for (const file of g.files) {
       const src = readFileSync(join(SITE, file), 'utf8');
+      const changed = since ? changedLines(file, since) : null;
       for (const m of guards(src))
-        list.push({ id: `${gate} ${file}:${m.line + 1}`, gate, file, line: m.line, from: m.from, to: m.to, tests: g.tests });
+        if (!changed || changed.has(m.line + 1))
+          list.push({ id: `${gate} ${file}:${m.line + 1}`, gate, file, line: m.line, from: m.from, to: m.to, tests: g.tests });
     }
   }
   for (const m of manual()) if (!only.length || only.includes(m.gate)) list.push({ ...m, line: null, tests: GATES[m.gate].tests });
@@ -172,7 +192,12 @@ function main(argv) {
   }
   const alive = res.filter((r) => r.res === 'жив');
   for (const [g, e] of by) console.log(`${g}: убито ${e.killed} из ${e.killed + e.alive}`);
-  console.log(`итого: убито ${res.length - alive.length} из ${res.length}, живы ${alive.length}`);
+  const killed = res.filter((r) => r.res === 'убит').length;
+  const skipped = res.filter((r) => r.res.startsWith('пропуск'));
+  for (const r of skipped) console.log(`ПРОПУСК ${r.id}: ${r.res}`);
+  console.log(
+    `итого: убито ${killed} из ${killed + alive.length}, живы ${alive.length}${skipped.length ? `, пропущено ${skipped.length}` : ''}`,
+  );
   if (json) writeFileSync(json, JSON.stringify({ by: Object.fromEntries(by), alive, total: res.length }, null, 1));
   return alive.length > maxAlive ? 1 : 0;
 }

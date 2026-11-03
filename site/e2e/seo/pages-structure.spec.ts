@@ -1,6 +1,6 @@
 // Структура эталонов в браузере (50 §50.14): один видимый H1 ненулевого размера, весь текст H1 видим (.rest не спрятан)
 // и равен meta().h1 (полный: main + rest). Эталон pending (D112) — диагностика: аннотация вместо провала.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures.ts';
 import { match } from '../../src/lib/routes.ts';
 import { expectedH1, referencePages } from './meta-ctx.ts';
 

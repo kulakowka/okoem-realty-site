@@ -15,9 +15,11 @@
 //  [feed-desc]   описание кончается feedDescription() побуквенно (ч. 7 ст. 28), ≤ 1000 знаков, без условий кредита
 //  [feed-geo]    вне prod координат нет (D32)
 //  [price-sync]  цены = данные: YRL — цена лота, YML — минимум свободных выдачи; оффер ЖК = минимум ЖК = минимум YRL;
-//                значения = данные: YRL — площади, этажность, потолок, ЖК, год сдачи, building-state (50 §50.10, с прошедшим
-//                readyQuarter); YML — Класс жилья, Отделка (без завышения), Число этажей, Адрес; «N в продаже» и «от X»
-//                в описании — lotStats()
+//                значения = данные: YRL — площади (lotView: кухня и жилая из экспликации), этажность, потолок, ЖК, год
+//                сдачи, building-state (50 §50.10, с прошедшим readyQuarter), факты тела описания (площадь, этаж, ЖК);
+//                YML — Класс жилья, Отделка (без завышения), Число этажей, Адрес; строки — Число комнат (roomsLegal,
+//                студия 0), Площадь (группа — минимум, планировка — номинал), Этажи, name; «N в продаже» и «от X» — lotStats()
+//  [yrl]/[yml]   sales-agent/organization = developerName очереди, district = округ ЖК; кадры — /_astro/{slug ЖК}-… своего ЖК
 //  [count-sync]  офферов YRL = свободных квартир и ТХ sale/built; «Число объявлений» = свободных выдачи
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,6 +28,7 @@ import {
   SITE_DIR,
   adMetaHit,
   cliArgs,
+  decode,
   distMissing,
   finish,
   gateOptions,
@@ -149,9 +152,12 @@ export function sampleParams(file = SAMPLE) {
  *   buildingName: string, readyQuarter: string, roomsLegal: number | null, studio: boolean, plot: number | null, png: string,
  *   updatedAt: string, buildingState: string, dealStatus: string, salesStart?: string, yandexBuildingId?: string,
  *   yandexHouseId?: string, description: string, builtYear: string | null, zhkName?: string, floorsTotal?: number,
- *   ceiling?: number, living: number | null, kitchen: number | null }} FeedLot
- * @typedef {{ id: string, kind: 'zhk' | 'group' | 'plan', zhk: string, url: string, price: number, count: number,
- *   category?: string, png?: string, params?: Record<string, string | null>, address?: string[] }} YmlRow
+ *   ceiling?: number, living: number | null, kitchen: number | null, organization: string | null, district: string | null,
+ *   slug: string }} FeedLot
+ * @typedef {{ id: string, kind: 'zhk' | 'group' | 'plan', zhk: string, slug: string, zhkName: string, url: string,
+ *   price: number, count: number, category?: string, png?: string, params?: Record<string, string | null>,
+ *   address?: string[], rooms?: number, areaMin?: number | null, areaNominal?: number, townhouse?: boolean, levels?: number,
+ *   floors?: number[] }} YmlRow
  * @typedef {{ lots: FeedLot[], yml: YmlRow[], zhks: { id: string, slug: string, name: string, saleState: string }[],
  *   descZhk: (id: string) => string }} FeedExpect
  */
@@ -188,8 +194,12 @@ export function feedExpect(data, landings) {
       zhkName: project?.name,
       floorsTotal: v.floors ?? building?.floors,
       ceiling: v.ceiling ?? building?.ceiling,
-      living: u.areaLiving ?? null,
-      kitchen: u.areaKitchen ?? null,
+      // площади — из lotView (экспликация лота), не сырые поля Unit: у части лотов кухня только в экспликации
+      living: v.areaLiving ?? null,
+      kitchen: v.areaKitchen ?? null,
+      organization: idx.getQueueLegal?.(u.phaseId, cat)?.developerName ?? null,
+      district: project?.seo?.okrug ?? null,
+      slug: v.zhk.slug ?? project?.slug,
       dealStatus: phase?.contract === 'dkp' ? 'продажа от застройщика' : '214ФЗ',
       salesStart: phase?.salesStart,
       yandexBuildingId: project?.feed?.yandexBuildingId,
@@ -209,6 +219,8 @@ export function feedExpect(data, landings) {
       id: `zhk-${z.id}`,
       kind: 'zhk',
       zhk: z.id,
+      slug: z.slug,
+      zhkName: z.name,
       url: `/zhk/${z.slug}/`,
       price: stats.min,
       count: stats.count,
@@ -230,11 +242,16 @@ export function feedExpect(data, landings) {
           id: `${z.id}-${tip}`,
           kind: 'group',
           zhk: z.id,
+          slug: z.slug,
+          zhkName: z.name,
           url: `/zhk/${z.slug}/kvartiry/${tip}/`,
           price: s.min,
           count: s.count,
           category: TIP_CATEGORY[tip],
           png,
+          // «Число комнат» — целое, студия — 0 (yml-sample.xml); «Площадь» — минимальная выдачи
+          rooms: tip === 'studii' ? 0 : Number(tip[0]),
+          areaMin: s.Smin,
         });
       }
     const tipOf = (l) => (l.kind === 'townhouse' ? null : l.studio ? 'studii' : `${Math.min(4, l.roomsLegal ?? 1)}-komnatnye`);
@@ -243,18 +260,28 @@ export function feedExpect(data, landings) {
       const v = idx.lotView(u, cat);
       const tip = tipOf(v);
       if (free.length >= GROUP_MIN && (tip === null || t05.has(tip))) continue;
+      const pv = plans.has(v.plan.floorPlanId) ? null : idx.planView(v.plan.floorPlanId, cat);
       const row = plans.get(v.plan.floorPlanId) ?? {
         id: v.plan.floorPlanId,
         kind: 'plan',
         zhk: z.id,
+        slug: z.slug,
+        zhkName: z.name,
         url: v.plan.url,
         price: Infinity,
         count: 0,
         category: categoryOf(v),
         png: `/plans/${v.plan.floorPlanId}.png`,
+        // SPEC §6.4: rooms = roomsLegal (студия — 0); площадь — номинал планировки (середина диапазона лотов)
+        rooms: pv?.studio ? 0 : (pv?.roomsLegal ?? v.roomsLegal),
+        areaNominal: pv && Array.isArray(pv.area) ? Math.round((pv.area[0] + pv.area[1]) / 2) : Math.round(v.area),
+        townhouse: v.kind === 'townhouse',
+        levels: v.levels ?? 1,
+        floors: [],
       };
       row.price = Math.min(row.price, v.price);
       row.count++;
+      row.floors.push(v.floor);
       plans.set(v.plan.floorPlanId, row);
     }
     yml.push(...plans.values());
@@ -377,6 +404,26 @@ function checkYrl(xml, ctx, r, site, exp) {
       const kitchen = xtext(kid('kitchen-space/value'));
       if (kitchen && lot.kitchen != null && Number(kitchen) !== lot.kitchen)
         r.add('price-sync', here, `kitchen-space ${kitchen} ≠ ${lot.kitchen}`);
+      const org = xtext(kid('sales-agent/organization'));
+      if (lot.organization && org && org !== lot.organization)
+        r.add('yrl', here, `sales-agent/organization «${org}» ≠ застройщик очереди «${lot.organization}» (50 §50.10)`);
+      const district = xtext(kid('location/district'));
+      if (lot.district && district && district !== lot.district) r.add('yrl', here, `district «${district}» ≠ округ ЖК «${lot.district}»`);
+      if (lot.kind === 'apartment' && lot.kitchen != null && !kitchen)
+        r.add('yrl', here, `нет kitchen-space (по экспликации ${lot.kitchen})`);
+      // кадры — своего ЖК: /_astro/{slug ЖК}-… (кропы media называются по слагу ЖК)
+      for (const im of images.slice(1)) {
+        const file = (internalPath(xtext(im), '/', ctx.site) ?? '').split('/').pop() ?? '';
+        if (lot.slug && !file.startsWith(`${lot.slug}-`)) r.add('yrl', here, `кадр чужого ЖК: ${file} (ждём /_astro/${lot.slug}-…)`);
+      }
+      // тело описания — факты лота: площадь, этаж, ЖК (концовку сверяет [feed-desc])
+      const body = desc.replace(lot.description ?? '', '');
+      const facts = [
+        `${String(lot.area).replace('.', ',')} м²`,
+        `ЖК «${lot.zhkName}»`,
+        ...(lot.kind === 'apartment' ? [`${lot.floor}-й этаж`] : []),
+      ];
+      for (const f of facts) if (lot.zhkName && !body.includes(f)) r.add('price-sync', here, `описание без «${f}» (данные лота)`);
       if (lot.zhkName && xtext(kid('building-name')) !== lot.zhkName)
         r.add('yrl', here, `building-name «${xtext(kid('building-name'))}» ≠ ЖК «${lot.zhkName}»`);
       if (
@@ -423,6 +470,18 @@ function checkYrl(xml, ctx, r, site, exp) {
       );
   }
   return minBy;
+}
+
+/** H1 страницы dist (текст без тегов, пробелы типографа — обычные) или null — страницы нет */
+export function pageH1(dist, path) {
+  const f = join(dist, path.replace(/^\//, ''), 'index.html');
+  if (!existsSync(f)) return null;
+  const m = /<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(readFileSync(f, 'utf8'));
+  return m
+    ? plain(decode(m[1].replace(/<[^>]+>/g, '')))
+        .replace(/\s+/g, ' ')
+        .trim()
+    : null;
 }
 
 /** /plans/** — у plans; без сборки планов — предупреждение */
@@ -515,6 +574,11 @@ function checkYml(xml, ctx, r, site, exp, names, yrlMin) {
     const own = zhkSet.get(path);
     if (isZhk) {
       if (own && setIds.includes(own)) r.add('yml', here, 'оффер ЖК в своём сете');
+      const slug = /^\/zhk\/([^/]+)\/$/.exec(path)?.[1];
+      for (const pc of xkids(o, 'picture')) {
+        const file = (internalPath(xtext(pc), '/', ctx.site) ?? '').split('/').pop() ?? '';
+        if (slug && !file.startsWith(`${slug}-`)) r.add('yml', here, `picture чужого ЖК: ${file} (ждём /_astro/${slug}-…)`);
+      }
       if (xtext(xkid(o, 'categoryId')) !== '101') r.add('yml', here, 'оффер ЖК: categoryId ≠ 101');
       for (const n of YML_ZHK_PARAMS) if (!params.has(n)) r.add('yml', here, `оффер ЖК без param «${n}»`);
       const pics = xkids(o, 'picture');
@@ -566,6 +630,34 @@ function checkYml(xml, ctx, r, site, exp, names, yrlMin) {
         const a = params.get('Адрес') ?? '';
         const miss = w.address.filter((x) => !a.includes(x));
         if (miss.length) r.add('price-sync', here, `param «Адрес» без «${miss.join('», «')}» (адрес ЖК по данным)`);
+      }
+      // строки-группы и планировки: Число комнат (roomsLegal, студия 0), Площадь, Этажи, name — по данным (SPEC §6.4)
+      if (w.rooms !== undefined && params.has('Число комнат') && params.get('Число комнат') !== String(w.rooms))
+        r.add('price-sync', here, `param «Число комнат» = «${params.get('Число комнат')}» ≠ roomsLegal ${w.rooms}`);
+      const area = Number(params.get('Площадь'));
+      if (w.areaMin != null && params.has('Площадь') && Math.abs(area - w.areaMin) > 0.051)
+        r.add('price-sync', here, `param «Площадь» = «${params.get('Площадь')}» ≠ минимум выдачи ${w.areaMin}`);
+      if (w.areaNominal != null && params.has('Площадь') && area !== w.areaNominal)
+        r.add('price-sync', here, `param «Площадь» = «${params.get('Площадь')}» ≠ номинал планировки ${w.areaNominal}`);
+      if (w.floors && params.has('Этажи')) {
+        const lo = Math.min(...w.floors);
+        const hi = Math.max(...w.floors);
+        const want = w.townhouse ? (w.levels > 1 ? `1–${w.levels}` : '1') : lo === hi ? String(lo) : `${lo}–${hi}`;
+        if (params.get('Этажи') !== want)
+          r.add(
+            'price-sync',
+            here,
+            `param «Этажи» = «${params.get('Этажи')}» ≠ ${want} (${w.townhouse ? 'уровни ТХ' : 'этажи свободных'})`,
+          );
+      }
+      const name = xtext(xkid(o, 'name'));
+      if (w.kind !== 'zhk' && w.zhkName && !name.endsWith(` в ЖК «${w.zhkName}»`))
+        r.add('yml', here, `name «${name}» не кончается «в ЖК «${w.zhkName}»»`);
+      if (w.areaNominal != null && !new RegExp(`(?<![\\d,])${w.areaNominal} м²`).test(name.replace(/\u00a0/g, ' ')))
+        r.add('price-sync', here, `name «${name}» без «${w.areaNominal} м²»`);
+      if (w.kind === 'group') {
+        const h1 = pageH1(ctx.dist, w.url);
+        if (h1 && name !== h1) r.add('yml', here, `name «${name}» ≠ H1 страницы T05 «${h1}» (50 §50.10 «{h1} в {Z}»)`);
       }
       const ds = descStats(xtext(xkid(o, 'description')));
       if (ds?.count != null && ds.count !== w.count) r.add('count-sync', here, `описание: ${ds.count} в продаже ≠ ${w.count} (lotStats)`);

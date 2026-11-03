@@ -8,11 +8,15 @@
 //   node scripts/qa/iptc-check.mjs [--dist dist-audit] [--root <site/>] [--json f] [--quiet]   — --root: манифест и
 //     iptc-dist другой рабочей копии (прогон по сборкам зон)
 // Правила: [iptc] нет метки у кадра ИИ · [iptc-extra] метка у плана или не-ИИ кадра · [iptc-manifest] файл кадра вне
-//   манифеста (предупреждение). До iptc-dist media нарушения — предупреждения «media ещё не сдала iptc-dist».
+//   манифеста (до интеграции — предупреждение, после — ошибка). До iptc-dist media нарушения — предупреждения «media ещё не
+//   сдала iptc-dist».
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { frameOfSrc, loadManifest } from '../lint-ads.mjs';
-import { Report, SITE_DIR, cliArgs, distMissing, finish, gateOptions, walkDist } from '../seo-assert.mjs';
+import { Report, SITE_DIR, cliArgs, distMissing, finish, gateOptions, isIntegrated, onlyGuard, walkDist } from '../seo-assert.mjs';
+
+/** Коды iptc-check (--only сверяется с ними) */
+export const CODES = ['iptc', 'iptc-extra', 'iptc-manifest'];
 
 export const AI_SOURCE = 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia';
 const DST = /DigitalSourceType(?:\s*=\s*["']([^"']*)["']|\s*>\s*([^<]*?)\s*<|[^>]*?rdf:resource\s*=\s*["']([^"']*)["'])/;
@@ -214,7 +218,14 @@ export function run(ctx, only = []) {
           wait,
         );
     } else if (e.want === false && has) r.add('iptc-extra', `/${e.file}`, 'метка ИИ у плана или кадра без ai (70 §70.15.3)', wait);
-    else if (e.want === null && !e.file.startsWith('og/')) r.warn('iptc-manifest', `/${e.file}`, `кадра нет в ${file ?? 'манифесте'}`);
+    else if (e.want === null && !e.file.startsWith('og/'))
+      // вне манифеста — ИИ ли кадр, не узнать: до интеграции △ (кроп ещё не внесли), на интеграции — ✗
+      r.add(
+        'iptc-manifest',
+        `/${e.file}`,
+        `кадра нет в ${file ?? 'манифесте'} — метку ИИ не проверить`,
+        ctx.integrated ? null : 'до интеграции',
+      );
   }
   return { ai, tagged, errors: r.errors, warnings: r.warnings };
 }
@@ -223,8 +234,9 @@ export function run(ctx, only = []) {
 async function main() {
   const args = cliArgs(process.argv.slice(2));
   const o = gateOptions(args);
+  onlyGuard('iptc-check', o.only, CODES);
   if (distMissing('iptc-check', o.dist)) return 1;
-  const res = run({ dist: o.dist, siteDir: o.root }, o.only);
+  const res = run({ dist: o.dist, siteDir: o.root, integrated: isIntegrated(o.root, o.zone) }, o.only);
   return finish('iptc-check', res, args, `кадров ИИ ${res.ai}, с меткой ${res.tagged}`);
 }
 

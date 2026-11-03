@@ -1,7 +1,7 @@
 // [installment] (70 §70.5, D11, D50, D104): блок рассрочки — лицо, взнос, график, срок, разница с ценой, пример, дата;
 // одна .ad-head и одна .ad-body; эскроу; без order, grid-area, *-reverse. Эталоны (T07 sale, T08 tz-k4, T18 rassrochka) —
 // без лимита: сданный без блока — ✗, pending — skip; прочие страницы с блоком — до 6. Один проект — chromium-1440, 360 и 1440.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures.ts';
 import { etalons, pagesFor, requireEtalon } from './legal-ctx.ts';
 
 const HAS = (h: string) => /data-ad="installment"/.test(h);

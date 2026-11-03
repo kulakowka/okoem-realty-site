@@ -4,9 +4,14 @@
 // Правила:
 //  [text]       шинглы по 5 слов, уникальность A против B = 1 − |A ∩ B| / |A|: ЖК (T03) ≥ 0,8; ЖК × тип и T05t ≥ 0,6
 //               (группа ЖК и родитель T04); подборки T16 ≥ 0,6 (группа и T15); планировки T07 ≥ 0,4; статьи T23a ≥ 0,8.
-//               Шингл с > половины страниц сайта или с ≥ 75 % группы (блоки шаблона) в сравнение не идёт; лоты не проверяются
+//               Шингл с > половины страниц сайта или с ≥ 75 % группы (блоки шаблона) в сравнение не идёт; у T07 шаблон
+//               подгруппы ЖК — только шингл, который есть и у T07 другого ЖК. Копия: сырые шинглы (до фильтра) совпали
+//               на ≥ 90 % — ✗ при любом числе копий (фильтр шаблона съел бы массовый дубль). Своих шинглов после фильтра
+//               < 30 % — △ (текст почти весь из блоков шаблона). Лоты не проверяются
 //  [words]      слова <main> без nav, form, dialog, template, крошек, шахматки и карточек — по таблице 50 §50.13;
-//               D94 п. 5 (шаблоны из данных) — предупреждение, остальное — ошибка; выше максимума — предупреждение
+//               D94 п. 5 (шаблоны из данных) — предупреждение, остальное — ошибка; выше максимума — предупреждение.
+//               Рукописные (тело Markdown content): T03 ≥ 500 — src/content/zhk/{slug}.md, T15 ≥ 150 —
+//               src/content/pages/kvartiry/index.md; файл чужой зоны до интеграции — △
 //  [kw-stuff]   полный H1 — ≤ 2 раз в тексте выдачи (B19: T04, T05, T05t, T15, T16) и ≤ 1 в H2 (D94 п. 6)
 //  [facet-text] у каждой строки landings.json (pages ∪ near) есть текст: landings.{tip} в src/content/zhk/{slug}.md (≥ 80 слов)
 //               или src/content/pages/kvartiry/{facet}.md (≥ 150; sdacha-{yyyy} — sdacha.md)
@@ -32,7 +37,16 @@ import {
   words,
 } from './seo-assert.mjs';
 
-const SHINGLE = 5;
+export const SHINGLE = 5;
+/** Копия: сырая уникальность пары ниже — дубль, а не шаблон (реальные пары сайта — от 0,20) */
+export const COPY_MAX = 0.1;
+/** Доля своих шинглов после фильтра шаблона: ниже — △ «текст из блоков шаблона» */
+export const OWN_MIN = 0.3;
+/** Рукописные слова 50 §50.13: шаблон → [мин, файл content по пути страницы] */
+export const HANDWRITTEN = {
+  T03: [500, (path) => `zhk/${path.split('/')[2]}.md`],
+  T15: [150, () => 'pages/kvartiry/index.md'],
+};
 /** Пороги уникальности (06 §3.4) */
 export const GROUPS = [
   { name: 'ЖК', ts: ['T03'], min: 0.8 },
@@ -103,6 +117,18 @@ export function phraseCount(text, phrase) {
   return n;
 }
 
+/** Тело Markdown без frontmatter, комментариев и разметки: число слов (токен {{…}} — одно слово); null — файла нет */
+export function handwrittenWords(file) {
+  if (!existsSync(file)) return null;
+  const src = readFileSync(file, 'utf8');
+  const body = (/^---\n[\s\S]*?\n---\n?([\s\S]*)$/.exec(src)?.[1] ?? src)
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/\{\{[^}]*\}\}/g, ' токен ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\]\([^)]*\)/g, ' ');
+  return words(body).length;
+}
+
 /** Текст посадочной из content (D94 п. 3): число слов или null — файла/ключа нет */
 export function facetTextWords(row, slugOf, dir = join(SITE_DIR, 'src/content')) {
   const fm = (file) => {
@@ -138,6 +164,20 @@ export function run(ctx, only = [], o = {}) {
       if (n < min && soft) r.warn('words', p.path, `слов ${n} < ${min} (D94 п. 5)`);
       else if (n < min) r.add('words', p.path, `слов ${n} < ${min}`, pend(p));
       if (max && n > max) r.warn('words', p.path, `слов ${n} > ${max}`);
+    }
+    const hw = HANDWRITTEN[p.t ?? ''];
+    if (hw && o.contentDir) {
+      const [need, fileOf] = hw;
+      const rel = `src/content/${fileOf(p.path)}`;
+      const n = handwrittenWords(join(o.contentDir, fileOf(p.path)));
+      // файл чужой зоны (content) до интеграции — △: зона страницы его не правит (D112)
+      const owner = ctx.ownerOfFile?.(rel) ?? null;
+      const wait =
+        pend(p) ??
+        (!ctx.ready.content ? 'content ещё не сдала тексты' : null) ??
+        (!ctx.integrated && owner && owner !== ctx.zone ? `${owner} ещё не сдала ${rel}` : null);
+      if (n === null) r.add('words', p.path, `нет рукописного текста ${rel} (≥ ${need} слов, 50 §50.13)`, wait);
+      else if (n < need) r.add('words', p.path, `рукописных ${n} < ${need} (${rel}, 50 §50.13)`, wait);
     }
     if (['T04', 'T05', 'T05t', 'T15', 'T16'].includes(p.t ?? '') && p.h1) {
       const body = textOf(
@@ -178,18 +218,48 @@ export function run(ctx, only = [], o = {}) {
         for (const x of sets.get(p.path) ?? []) e.freq.set(x, (e.freq.get(x) ?? 0) + 1);
         sub.set(k, e);
       }
+      // подгруппы (ЖК у T07), где встречается шингл: шаблон подгруппы — только общий с T07 другого ЖК
+      const subsOf = new Map();
+      if (g.sub) for (const p of all) for (const x of sets.get(p.path) ?? []) subsOf.set(x, (subsOf.get(x) ?? new Set()).add(subOf(p)));
       const tpl = (p, x) => {
         const e = g.sub ? sub.get(subOf(p)) : null;
-        return (freq.get(x) ?? 0) > limit || (gfreq.get(x) ?? 0) >= gl || (!!e && (e.freq.get(x) ?? 0) >= share(e.n));
+        return (
+          (freq.get(x) ?? 0) > limit ||
+          (gfreq.get(x) ?? 0) >= gl ||
+          (!!e && (e.freq.get(x) ?? 0) >= share(e.n) && (subsOf.get(x)?.size ?? 0) > 1)
+        );
       };
       const clean = new Map(all.map((p) => [p.path, new Set([...(sets.get(p.path) ?? [])].filter((x) => !tpl(p, x)))]));
-      for (const a of list)
+      for (const a of list) {
+        const raw = sets.get(a.path) ?? new Set();
+        const own = raw.size ? (clean.get(a.path)?.size ?? 0) / raw.size : 1;
+        if (own < OWN_MIN)
+          r.warn(
+            'text',
+            a.path,
+            `${g.name}: своих шинглов ${Math.round(own * 100)} % < ${OWN_MIN * 100} % — текст почти весь из блоков шаблона`,
+          );
         for (const b of all) {
           if (a === b) continue;
-          const u = uniq(clean.get(a.path), clean.get(b.path));
+          // копия: сырые шинглы до фильтра шаблона — ловит и 10 из 13 одинаковых страниц
+          const rawU = uniq(raw, sets.get(b.path) ?? new Set());
+          if (raw.size && rawU < COPY_MAX) {
+            report.push({ a: a.path, b: b.path, u: rawU });
+            r.add(
+              'text',
+              a.path,
+              `${g.name}: копия ${b.path} — сырой текст совпал на ${Math.round((1 - rawU) * 100)} % (уникальность ${rawU.toFixed(2)})`,
+              pend(a),
+            );
+            continue;
+          }
+          const ca = clean.get(a.path) ?? new Set();
+          if (!ca.size) continue; // своих шинглов нет: копия — выше, иначе текст — сплошь шаблон (△ выше, [words])
+          const u = uniq(ca, clean.get(b.path) ?? new Set());
           report.push({ a: a.path, b: b.path, u });
           if (u < g.min) r.add('text', a.path, `${g.name}: уникальность против ${b.path} ${u.toFixed(2)} < ${g.min}`, pend(a));
         }
+      }
     }
   }
 

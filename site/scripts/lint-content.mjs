@@ -16,9 +16,11 @@ import { dirname, join, relative, resolve } from 'node:path';
 import picomatch from 'picomatch';
 import { attrSegments, B, E, PRICE_RE, around, fileSegments, hits, ldSegments, normalize, textSegments } from './lint-ads.mjs';
 import {
+  MIXED_WORD,
   Report,
   SITE_DIR,
   cliArgs,
+  epochOf,
   distMissing,
   finish,
   gateOptions,
@@ -89,10 +91,10 @@ export function tokenHits(s, { tpl = false } = {}) {
   const t = tpl ? String(s).replace(ISLAND_TOKEN, (m) => ' '.repeat(m.length)) : String(s);
   return hits(t, TOKEN_LEFT);
 }
-/** Заглушка межзонного компонента (D125): «… появится вместе с зоной X» — предупреждение [stub], текст не линтуется */
+/** Заглушка межзонного компонента (D125): «… появится вместе с зоной X» — предупреждение [stub] */
 export const STUB_RE = /появ(?:и|я)тся вместе с зоной ([a-z-]+)/u;
-/** Предложение-метка заглушки целиком: «Калькулятор появится вместе с зоной buy.» */
-const STUB_SENTENCE = /[^.!?]*появ(?:и|я)тся вместе с зоной [a-z-]+[.!?]?/gu;
+/** Фраза-метка заглушки — только она (имя зоны латиницей); прочие слова предложения линтуются: «Лучшие … появятся …» — [ban] */
+export const STUB_PHRASE = /появ(?:и|я)тся вместе с зоной [a-z-]+/gu;
 const CAPS_OK = new Set(['ЕИСЖС', 'ЕГРЮЛ', 'СНИЛС', 'ОКТМО']);
 /** {x:text} — «1 ноября 2026 года» (70, обозначения): дата словами без «года» — предупреждение */
 const DATE_TEXT = /(?<!\d)\d{1,2} (?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря) 20\d{2}(?! г)/gu;
@@ -126,6 +128,9 @@ export function contentHits(s, o = {}) {
     if (!o.code) {
       const rest = LATIN_OK.reduce((x, r) => x.replace(r, (m) => ' '.repeat(m.length)), t);
       for (const h of hits(rest, /[A-Za-z]{2,}/gu)) out.push({ rule: 'latin', msg: `латиница «${h.m}» (168-ФЗ, 53-ФЗ): ${ctxOf(h)}` });
+      // гомоглиф: «oт 6 %» с латинской o — одно слово из двух алфавитов (обход AD_RE и словарей)
+      for (const h of hits(rest, MIXED_WORD))
+        out.push({ rule: 'latin', msg: `слово из двух алфавитов «${h.m}» — латиница внутри кириллицы: ${ctxOf(h)}` });
     }
     for (const h of hits(t, /\p{Lu}{5,}/gu))
       if (!CAPS_OK.has(h.m)) out.push({ rule: 'caps', msg: `капс «${h.m}» — только CSS text-transform` });
@@ -142,7 +147,7 @@ export function contentHits(s, o = {}) {
 
 /** Правила страницы: полная область — весь текст; узкая — без <code>/<kbd> для [latin] */
 export function checkPage(p, ctx, r, review) {
-  const pend = pendingOf(ctx, p.t);
+  const pend = pendingOf(ctx, p.t, p.path);
   const seen = new Set();
   const put = (h, where) => {
     const msg = `${h.msg}${where ? ` (${where})` : ''}`;
@@ -157,7 +162,7 @@ export function checkPage(p, ctx, r, review) {
     // заглушка D125: фразу-метку убираем, остаток сегмента линтуем как обычно
     const stub = STUB_RE.exec(s.text);
     if (stub) stubs.add(stub[1]);
-    const text = stub ? s.text.replace(STUB_SENTENCE, ' ') : s.text;
+    const text = stub ? s.text.replace(STUB_PHRASE, ' ') : s.text;
     for (const h of contentHits(text, { full: true, narrow: true, guide: s.guide, code: s.code, tpl: s.tpl })) put(h);
   }
   for (const z of stubs)
@@ -343,7 +348,7 @@ export function checkLegendSync(idx, cat, r) {
 }
 
 /** Данные data для src-правил (рабочая копия root): акции, одна цена, гарантии, legendSync() */
-export async function checkData(r, root = SITE_DIR, epoch = process.env.LEGEND_EPOCH?.trim() || '2026-11-01') {
+export async function checkData(r, root = SITE_DIR, epoch = epochOf(root)) {
   const idx = await importFrom(root, 'src/lib/catalog/indexes.ts');
   const { getCatalog } = await importFrom(root, 'src/lib/catalog/load.ts');
   const cat = getCatalog();

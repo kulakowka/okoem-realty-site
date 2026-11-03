@@ -178,7 +178,7 @@ describe('feeds-assert: YML', () => {
   it('[yml] оффер ЖК в своём сете, < 4 picture; строка пропала', () => {
     const r = gate((f) => {
       edit(f, YML, /(<offer id="zhk-tz">[\s\S]*?)<set-ids>zhk<\/set-ids>/, '$1<set-ids>zhk,tz</set-ids>');
-      edit(f, YML, '<picture>https://localhost/_astro/tz-4.jpg</picture>', '');
+      edit(f, YML, '<picture>https://localhost/_astro/tihiy-zaton-4.jpg</picture>', '');
       edit(f, YML, /<offer id="sg-[^"]+">[\s\S]*?<\/offer>/, '');
     });
     expect(r.errors.filter((e) => e.startsWith('[yml]'))).toHaveLength(3);
@@ -233,7 +233,7 @@ describe('feeds-assert: значения = данные (мутанты ревь
   });
   it('[yrl] картинки: JPEG 2–4, PNG плана ≥ 1200 px; [feed-desc] ≤ 1 000 знаков и без U+00A0', () => {
     const l = apt();
-    expect(gate((f) => inOffer(f, l.id, `<image>https://localhost/_astro/${l.zhk}-2.jpg</image>`, '')).errors).toEqual([
+    expect(gate((f) => inOffer(f, l.id, `<image>https://localhost/_astro/${l.slug}-2.jpg</image>`, '')).errors).toEqual([
       `[yrl] ${at(l.id)}: JPEG ЖК 1 (2–4)`,
     ]);
     expect(gate((f) => (f[l.png.slice(1)] = png(800, 600))).errors.filter((e) => e.startsWith(`[yrl] ${at(l.id)}`))).toEqual([
@@ -338,7 +338,11 @@ describe('feeds-assert: подправила YRL', () => {
       (l: Lot) => [`<image tag="plan">https://localhost${l.png}`, '<image tag="plan">https://localhost/_astro/plan.png'],
       'план не /plans/{zhk}-{plan}{-m}.png: /_astro/plan.png',
     ],
-    ['картинка ЖК не JPEG', (l: Lot) => [`/_astro/${l.zhk}-1.jpg`, `/_astro/${l.zhk}-1.webp`], (l) => `не JPEG: /_astro/${l.zhk}-1.webp`],
+    [
+      'картинка ЖК не JPEG',
+      (l: Lot) => [`/_astro/${l.slug}-1.jpg`, `/_astro/${l.slug}-1.webp`],
+      (l) => `не JPEG: /_astro/${l.slug}-1.webp`,
+    ],
     [
       'url ≠ данным',
       (l: Lot) => [
@@ -528,8 +532,8 @@ describe('feeds-assert: подправила строк YML и сверки YRL 
     [
       'picture ЖК не JPEG',
       () => 'zhk-tz',
-      (f, id) => inYml(f, id, '/_astro/tz-4.jpg', '/_astro/tz-4.png'),
-      (id) => `[yml] ${Y(id)}: picture не JPEG: https://localhost/_astro/tz-4.png`,
+      (f, id) => inYml(f, id, '/_astro/tihiy-zaton-4.jpg', '/_astro/tihiy-zaton-4.png'),
+      (id) => `[yml] ${Y(id)}: picture не JPEG: https://localhost/_astro/tihiy-zaton-4.png`,
     ],
     ['строка без set-ids', () => grp().id, (f, id) => inYml(f, id, /<set-ids>[^<]*<\/set-ids>/, ''), (id) => `[yml] ${Y(id)}: нет set-ids`],
     [
@@ -558,7 +562,7 @@ describe('feeds-assert: подправила строк YML и сверки YRL 
           f,
           id,
           '<picture>',
-          `${Array.from({ length: 10 }, (_, i) => `<picture>https://localhost/_astro/sg-${(i % 4) + 1}.jpg?x=${i}</picture>`).join('')}<picture>`,
+          `${Array.from({ length: 10 }, (_, i) => `<picture>https://localhost/_astro/sosnovaya-gryada-${(i % 4) + 1}.jpg?x=${i}</picture>`).join('')}<picture>`,
         ),
       (id) => `[yml] ${Y(id)}: picture 11 > 10`,
     ],
@@ -577,8 +581,8 @@ describe('feeds-assert: подправила строк YML и сверки YRL 
     [
       'picture ≠ план',
       () => plan().id,
-      (f, id) => inYml(f, id, /<picture>[^<]*<\/picture>/, '<picture>https://localhost/_astro/sg-1.jpg</picture>'),
-      (id) => `[yml] ${Y(id)}: picture /_astro/sg-1.jpg ≠ план ${plan().png} (D92)`,
+      (f, id) => inYml(f, id, /<picture>[^<]*<\/picture>/, '<picture>https://localhost/_astro/sosnovaya-gryada-1.jpg</picture>'),
+      (id) => `[yml] ${Y(id)}: picture /_astro/sosnovaya-gryada-1.jpg ≠ план ${plan().png} (D92)`,
     ],
     [
       'categoryId ≠ данным',
@@ -647,5 +651,116 @@ describe('feeds-assert: остаток мутантов (r1)', () => {
     expect(gate((f) => (f['feeds/yrl-direct.xml'] = '<realty-feed/>')).errors).toContain(
       '[xml] /feeds/yrl-direct.xml: лишний файл фидов (MVP — 2, D92)',
     );
+  });
+});
+
+describe('feeds-assert: ревью r2 — значения строк YML, продавец, округ, кадры своего ЖК, тело описания', () => {
+  const at = (id: string) => `/feeds/yrl-realty.xml#${id}`;
+  const inOffer = (f: Files, id: string, from: string | RegExp, to: string) =>
+    edit(
+      f,
+      YRL,
+      new RegExp(
+        `(<offer internal-id="${id}">[\\s\\S]*?)${typeof from === 'string' ? from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : from.source}`,
+      ),
+      `$1${to}`,
+    );
+  const inYml = (f: Files, id: string, from: string, to: string) =>
+    edit(f, YML, new RegExp(`(<offer id="${id}">[\\s\\S]*?)${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), `$1${to}`);
+  const one = (mut: (f: Files) => void) => gate(mut).errors;
+  it('YRL: organization чужого СЗ, district чужого округа, кадр чужого ЖК, нет kitchen-space при экспликации', () => {
+    const l = exp.lots.find((x) => x.kind === 'apartment' && x.kitchen != null && x.district)!;
+    expect(one((f) => inOffer(f, l.id, `<organization>${l.organization}`, '<organization>ООО «СЗ „Чужой“»'))).toEqual([
+      `[yrl] ${at(l.id)}: sales-agent/organization «ООО «СЗ „Чужой“»» ≠ застройщик очереди «${l.organization}» (50 §50.10)`,
+    ]);
+    expect(one((f) => inOffer(f, l.id, `<district>${l.district}`, '<district>городской округ Чужой'))).toEqual([
+      `[yrl] ${at(l.id)}: district «городской округ Чужой» ≠ округ ЖК «${l.district}»`,
+    ]);
+    const other = exp.zhks.find((z) => z.slug !== l.slug)!.slug;
+    expect(one((f) => inOffer(f, l.id, `/_astro/${l.slug}-2.jpg`, `/_astro/${other}-2.jpg`)).filter((e) => e.includes('чужого'))).toEqual([
+      `[yrl] ${at(l.id)}: кадр чужого ЖК: ${other}-2.jpg (ждём /_astro/${l.slug}-…)`,
+    ]);
+    expect(one((f) => inOffer(f, l.id, /<kitchen-space>[\s\S]*?<\/kitchen-space>/, ''))).toEqual([
+      `[yrl] ${at(l.id)}: нет kitchen-space (по экспликации ${l.kitchen})`,
+    ]);
+  });
+  it('YRL: тело описания — площадь, этаж, ЖК лота', () => {
+    const l = exp.lots.find((x) => x.kind === 'apartment')!;
+    const area = `${String(l.area).replace('.', ',')} м²`;
+    expect(one((f) => inOffer(f, l.id, area, '99,9 м²'))).toEqual([`[price-sync] ${at(l.id)}: описание без «${area}» (данные лота)`]);
+    expect(one((f) => inOffer(f, l.id, `${l.floor}-й этаж`, `${l.floor + 1}-й этаж`))).toEqual([
+      `[price-sync] ${at(l.id)}: описание без «${l.floor}-й этаж» (данные лота)`,
+    ]);
+  });
+  it('YML строки-группы: Число комнат, Площадь (минимум), name = H1 T05', () => {
+    const g = exp.yml.find((x) => x.kind === 'group' && x.rooms === 2)!;
+    const Y = `/feeds/yml-realty.xml#${g.id}`;
+    expect(one((f) => inYml(f, g.id, '<param name="Число комнат">2', '<param name="Число комнат">3'))).toEqual([
+      `[price-sync] ${Y}: param «Число комнат» = «3» ≠ roomsLegal 2`,
+    ]);
+    expect(one((f) => inYml(f, g.id, `<param name="Площадь">${g.areaMin}`, '<param name="Площадь">99.9'))).toEqual([
+      `[price-sync] ${Y}: param «Площадь» = «99.9» ≠ минимум выдачи ${g.areaMin}`,
+    ]);
+    const h1 = `${g.id} в ЖК «${g.zhkName}»`;
+    expect(one((f) => inYml(f, g.id, `<name>${h1.replace(/«|»/g, (c) => c)}`, `<name>Другие квартиры в ЖК «${g.zhkName}»`))).toEqual([
+      `[yml] ${Y}: name «Другие квартиры в ЖК «${g.zhkName}»» ≠ H1 страницы T05 «${h1}» (50 §50.10 «{h1} в {Z}»)`,
+    ]);
+  });
+  it('YML строки-планировки: Число комнат, Площадь (номинал), Этажи, name с площадью', () => {
+    const w = exp.yml.find((x) => x.kind === 'plan' && !x.townhouse && (x.floors?.length ?? 0) > 0)!;
+    const Y = `/feeds/yml-realty.xml#${w.id}`;
+    expect(one((f) => inYml(f, w.id, `<param name="Число комнат">${w.rooms}`, `<param name="Число комнат">${w.rooms! + 1}`))).toEqual([
+      `[price-sync] ${Y}: param «Число комнат» = «${w.rooms! + 1}» ≠ roomsLegal ${w.rooms}`,
+    ]);
+    expect(one((f) => inYml(f, w.id, `<param name="Площадь">${w.areaNominal}`, `<param name="Площадь">${w.areaNominal! + 2}`))).toEqual([
+      `[price-sync] ${Y}: param «Площадь» = «${w.areaNominal! + 2}» ≠ номинал планировки ${w.areaNominal}`,
+    ]);
+    expect(one((f) => inYml(f, w.id, '<param name="Этажи">', '<param name="Этажи">9')).some((e) => e.includes('param «Этажи»'))).toBe(true);
+    expect(one((f) => inYml(f, w.id, `${w.areaNominal} м² в ЖК`, `${w.areaNominal! + 2} м² в ЖК`))).toEqual([
+      `[price-sync] ${Y}: name «Планировка, ${w.areaNominal! + 2} м² в ЖК «${w.zhkName}»» без «${w.areaNominal} м²»`,
+    ]);
+    const th = exp.yml.find((x) => x.kind === 'plan' && x.townhouse)!;
+    expect(one((f) => inYml(f, th.id, `<param name="Этажи">1–${th.levels}`, '<param name="Этажи">1'))).toEqual([
+      `[price-sync] /feeds/yml-realty.xml#${th.id}: param «Этажи» = «1» ≠ 1–${th.levels} (уровни ТХ)`,
+    ]);
+  });
+  it('YML оффер ЖК: picture чужого ЖК', () => {
+    expect(
+      one((f) => inYml(f, 'zhk-tz', '/_astro/tihiy-zaton-3.jpg', '/_astro/olhovyy-yar-3.jpg')).filter((e) => e.includes('чужого')),
+    ).toEqual(['[yml] /feeds/yml-realty.xml#zhk-tz: picture чужого ЖК: olhovyy-yar-3.jpg (ждём /_astro/tihiy-zaton-…)']);
+  });
+});
+
+describe('feeds-assert: границы чисел спецификации (мутанты r2)', () => {
+  const at = (id: string) => `/feeds/yrl-realty.xml#${id}`;
+  const inOffer = (f: Files, id: string, from: RegExp, to: string) =>
+    edit(f, YRL, new RegExp(`(<offer internal-id="${id}">[\\s\\S]*?)${from.source}`), `$1${to}`);
+  const l = () => exp.lots.find((x) => x.kind === 'apartment')!;
+  it('телефон: +7 и ровно 10 цифр', () => {
+    expect(gate((f) => inOffer(f, l().id, /<phone>\+74950000000<\/phone>/, '<phone>+7495000000</phone>')).errors).toEqual([
+      `[yrl] ${at(l().id)}: sales-agent/phone «+7495000000» — не +7 и 10 цифр`,
+    ]);
+  });
+  it('JPEG ЖК 2–4: 4 — можно, 5 — нет', () => {
+    const add = (n: number) => (f: Files) =>
+      inOffer(
+        f,
+        l().id,
+        /<description>/,
+        `${Array.from({ length: n }, (_, i) => `<image>https://localhost/_astro/${l().slug}-${(i % 4) + 1}.jpg</image>`).join('')}<description>`,
+      );
+    expect(gate(add(2)).errors).toEqual([]);
+    expect(gate(add(3)).errors).toEqual([`[yrl] ${at(l().id)}: JPEG ЖК 5 (2–4)`]);
+  });
+  it('PNG плана ≥ 1 200 px: 1 200 — можно, 1 199 — нет', () => {
+    const at1 = (w: number) =>
+      gate((f) => (f[l().png.slice(1)] = png(w, 900))).errors.filter((e) => e.startsWith(`[yrl] ${at(l().id)}: PNG`));
+    expect(at1(1200)).toEqual([]);
+    expect(at1(1199)).toEqual([`[yrl] ${at(l().id)}: PNG плана 1199 px < 1200`]);
+  });
+  it('creation-date — ровно T10:00:00+03:00 (D93), не «любое T10»', () => {
+    expect(gate((f) => inOffer(f, l().id, /T10:00:00\+03:00<\/creation-date>/, 'T10:30:00+03:00</creation-date>')).errors).toEqual([
+      `[yrl] ${at(l().id)}: creation-date не T10:00:00+03:00 (D93)`,
+    ]);
   });
 });

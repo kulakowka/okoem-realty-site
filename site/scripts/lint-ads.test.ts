@@ -1,9 +1,11 @@
 // lint-ads: эталоны 70 §70.8 (ловит / не трогает), образцовая страница чиста; одна поломка — ровно одно подправило, и
 // тест сверяет текст сообщения, а не только код (мутант, снявший одно подправило, тест роняет).
 // Здесь же qa/iptc-check и qa/storage-check: scripts/qa/** по глобам — зона qa (просьба исключить их тесты — inbox/qa.md).
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DZ_SG, DZ_TZ, form, imgAi, legalFixture, page, raschet, t20Main, zhkMain } from '../seo/fixtures/legal-page.mjs';
@@ -16,7 +18,9 @@ import {
   formIdOf,
   frameOfSrc,
   hiddenBy,
+  hiddenForNow,
   isLeadForm,
+  loadStubs,
   normalize,
   oneHits,
   run,
@@ -28,7 +32,7 @@ import {
 import { jpeg } from '../seo/fixtures/mini-site.mjs';
 import { AI_SOURCE, digitalSourceType, expectations, run as runIptc, xmpOf } from './qa/iptc-check.mjs';
 import { pdfLang, pdfString } from './qa/pdf-check.mjs';
-import { compare, probeUrls, scanJs } from './qa/storage-check.mjs';
+import { compare, inlineScripts, probeUrls, scanJs } from './qa/storage-check.mjs';
 import { Report, baseContext, find, findAll, parseHtml, parsePage } from './seo-assert.mjs';
 
 type Pub = { path: string; t: string; ix: string; canonical: string; ctx: Record<string, string> };
@@ -79,6 +83,10 @@ describe('lint-ads: AD_RE (70 §70.8)', () => {
     'ставки — 4–12 %',
     'сумма кредита до 18 млн ₽',
     'лимит семейной ипотеки 12 млн ₽',
+    'Ипотека oт 6 %', // латинская o — гомоглиф (r2)
+    'Ставка от 6％', // полная ширина
+    'ставка от ６ %',
+    'ПCК 6,3 %', // латинская C
   ];
   const clean = [
     'от 19,5 млн ₽',
@@ -140,7 +148,7 @@ describe('lint-ads: сегменты, видимость, формы', () => {
   });
   it('hiddenBy: template, [hidden], aria-hidden, inert, display:none, закрытый details; summary и open — видны', () => {
     const doc = parseHtml(
-      '<template><p id="a">x</p></template><div hidden><p id="b">x</p></div><div aria-hidden="true"><p id="c">x</p></div><div inert><p id="d">x</p></div><div style="display: none"><p id="e">x</p></div><details><summary id="s">x</summary><p id="f">x</p></details><details open><p id="g">x</p></details><div data-after="2026-11-14" hidden><p id="h">x</p></div>',
+      '<template><p id="a">x</p></template><div hidden><p id="b">x</p></div><div aria-hidden="true"><p id="c">x</p></div><div inert><p id="d">x</p></div><div style="display: none"><p id="e">x</p></div><details><summary id="s">x</summary><p id="f">x</p></details><details open><p id="g">x</p></details><div data-before="2026-11-14"><p id="h">x</p></div>',
     );
     const by = (id: string) => hiddenBy(find(doc, (n: { attrs: Record<string, string> }) => n.attrs.id === id));
     expect(['a', 'b', 'c', 'd', 'e', 's', 'f', 'g', 'h'].map(by)).toEqual([
@@ -154,6 +162,36 @@ describe('lint-ads: сегменты, видимость, формы', () => {
       null,
       null,
     ]);
+  });
+  it('hiddenBy (r2): .vh, закрытый dialog, noscript, visibility, popover; предохранитель дат — на эпоху сборки', () => {
+    const doc = parseHtml(
+      '<p class="vh" id="vh">x</p><dialog id="m"><p id="dl">x</p></dialog><dialog open><p id="do">x</p></dialog><noscript><p id="ns">x</p></noscript>' +
+        '<div style="visibility: hidden"><p id="vis">x</p></div><div popover><p id="pop">x</p></div>' +
+        '<span data-after="2026-11-14"><p id="af">x</p></span><span data-after="2026-11-01"><p id="af0">x</p></span>' +
+        '<span data-before="2026-11-01"><p id="bf0">x</p></span><span data-before="2026-11-14" hidden><p id="bfh">x</p></span>',
+    );
+    const node = (id: string) => find(doc, (n: { attrs: Record<string, string> }) => n.attrs.id === id);
+    const by = (id: string, epoch = '2026-11-01') => hiddenBy(node(id), { epoch });
+    expect(['vh', 'dl', 'do', 'ns', 'vis', 'pop', 'af', 'af0', 'bf0', 'bfh'].map((id) => by(id))).toEqual([
+      '.vh',
+      'закрытый <dialog>',
+      null,
+      '<noscript>',
+      'visibility:hidden',
+      '[popover]',
+      'data-after 2026-11-14 позже эпохи 2026-11-01',
+      null,
+      'data-before 2026-11-01 не позже эпохи 2026-11-01',
+      '[hidden]',
+    ]);
+    // после старта продаж — наоборот
+    expect([by('af', '2026-11-14'), by('bfh', '2026-11-13')]).toEqual([null, '[hidden]']);
+    // until: общий скрытый контейнер (диалог) не прячет одно от другого
+    expect(hiddenBy(node('dl'), { until: node('m') })).toBeNull();
+    expect(
+      hiddenForNow('закрытый <dialog>') && hiddenForNow('<template>') && hiddenForNow('data-after 2026-11-14 позже эпохи 2026-11-01'),
+    ).toBe(true);
+    expect(hiddenForNow('.vh') || hiddenForNow('[hidden]') || hiddenForNow(null)).toBe(false);
   });
   it('id формы: input[name=lead] → tpl-lead-{form} → lead--{form}', () => {
     const f = (html: string) => formIdOf(findAll(parseHtml(html), (n: { tag: string }) => n.tag === 'form')[0]);
@@ -251,6 +289,14 @@ describe('lint-ads: [ad] и [one-price]', () => {
     ['текст', '<p>Ежемесячный платёж — небольшой</p>', [ad('Ежемесячный плат')]],
     ['разметка цены не режет текст', '<p>Всего <span data-price data-queue="tz-1 tz-2">45 000 ₽</span>/мес</p>', [ad('₽/мес')]],
     ['.vh не режет текст', '<p>Ипотека от<span class="vh"> 6 %</span></p>', [ad('от 6 %')]],
+    // строчные элементы HTML — пробел, не граница сегмента (r2)
+    ['<br> не режет текст', '<p>Ипотека: ставка от<br>6 %</p>', [ad('от 6 %')]],
+    ['<wbr> не режет текст', '<p>Ставка от 6<wbr> %</p>', [ad('от 6 %')]],
+    ['<svg> не режет текст', '<p>ПСК <svg class="ic"><use href="#i"></use></svg> 6,3 %</p>', [ad('ПСК 6')]],
+    ['<img> не режет текст', '<p>Ипотека под <img src="/i.png" alt=""> 6 %</p>', [ad('под 6 %')]],
+    ['<button> не режет текст', '<p>Ипотека под <button type="button" aria-label="Справка"></button> 6 %</p>', [ad('под 6 %')]],
+    ['<input> не режет текст', '<p>Взнос <input name="x"> от 20 %</p>', [ad('Взнос от 2')]],
+    ['<ins>/<del> не режут текст', '<p>Ставка от <ins>6 %</ins> <del>8 %</del></p>', [ad('от 6 %')]],
     ['alt', '<img src="/x.png" alt="ипотека под 6 %">', [/^\[ad\] .*«под 6 %» вне \[data-ad\] \(img\[alt\]\)/]],
     [
       'value кнопки',
@@ -523,6 +569,9 @@ describe('lint-ads: [price-attr]', () => {
       [/^\[price-attr\] .*: «19 450 000 ₽» вне \[data-price\] и \[data-ad\]: «Квартира за 19 450 000 ₽ у воды»$/],
     ],
     ['константа закона', '<p>Вклады застрахованы до 10 млн ₽</p>', []],
+    ['<br> не режет цену', '<p>Квартира от 12 000 000<br>₽</p>', [/«12 000 000 ₽» вне \[data-price\]/]],
+    ['<svg> не режет цену', '<p>Квартира 12 000 000 <svg class="ic"></svg>₽</p>', [/«12 000 000 ₽» вне \[data-price\]/]],
+    ['<img> не режет цену', '<p>Квартира 12 000 000<img src="/r.svg" alt="">₽</p>', [/«12 000 000 ₽» вне \[data-price\]/]],
     ['тыс. ₽ — умножение на 1 000 (market.reference)', '<p>Субсидия 500 тыс. ₽</p>', []],
     ['тыс. ₽ не из справочника', '<p>Субсидия 501 тыс. ₽</p>', [/«501 тыс\. ₽» вне \[data-price\]/]],
     [
@@ -654,8 +703,27 @@ describe('lint-ads: [forms-consent]', () => {
     ['ПДн отмечен', form('viewing', { pdChecked: true }), [F('viewing: consent_pd отмечен по умолчанию')]],
     [
       'ссылка в label',
-      form('viewing').replace('Даю согласие на обработку персональных данных</label>', 'Даю согласие <a href="/x/">ПДн</a></label>'),
+      form('viewing').replace('персональных данных</label>', 'персональных <a href="/x/">данных</a></label>'),
       [F('viewing: ссылка внутри <label> consent_pd')],
+    ],
+    [
+      'подпись согласия не по D86',
+      form('viewing').replace('Даю согласие на обработку персональных данных', 'Согласен с обработкой данных'),
+      [
+        F(
+          'viewing: подпись consent_pd «Согласен с обработкой данных» ≠ «Даю согласие на обработку персональных данных» (70 §70.10.3, D86)',
+        ),
+      ],
+    ],
+    [
+      'подпись рекламы без каналов',
+      form('viewing').replace(' по телефону, в СМС, письмах и мессенджере', ''),
+      [/^\[forms-consent\] .*: форма viewing: подпись consent_ad «Даю согласие получать рекламу и предложения» ≠ /],
+    ],
+    [
+      'clientConsent без имени агента',
+      form('partner').replace(/ ООО «ГК „Окоём“» для фиксации/, ' для фиксации'),
+      [/: форма partner: подпись clientConsent «Клиент разрешил передать его имя и телефон для фиксации» ≠ /],
     ],
     ['waitlist по канону', form('waitlist'), []],
     [
@@ -706,7 +774,7 @@ describe('lint-ads: [forms-consent]', () => {
     ],
     [
       'форма с ПДн без согласий',
-      '<form><label>Телефон <input type="tel" name="tel"></label><button>Отправить</button></form>',
+      '<form method="post"><label>Телефон <input type="tel" name="tel"></label><button>Отправить</button></form>',
       [
         F('?: согласия — (нужны ровно consent_pd и consent_ad)'),
         F('?: нет ссылки /pravovaya-informaciya/soglasie-pd/ (текст согласия на ПДн)'),
@@ -828,6 +896,263 @@ describe('lint-ads: [ai-badge], [ai-alt]', () => {
   it('og:image:alt кадра ИИ — «ИИ-»', () => {
     expectErrors(lint(page({ main: zhkMain() }).replace('ИИ-визуализация: ЖК «Тихий затон»', 'ЖК «Тихий затон»')).errors, [
       '[ai-alt] /zhk/tihiy-zaton/: og:image:alt кадра ИИ не с «ИИ-»: «ЖК «Тихий затон»»',
+    ]);
+  });
+});
+
+describe('lint-ads: правки r2 — [built], заглушки D125, шаблоны, T20, Tab, кадры, формы', () => {
+  const dirs: string[] = [];
+  afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+  const SG = '/zhk/sosnovaya-gryada/kvartira/k2-25/';
+  const dzOf = (ids: string, text: string) =>
+    `<p class="disclaimer disclaimer--zhk lot-legal" data-disclaimer="zhk" data-queues="${ids}">${text.replace('наш.дом.рф', `<a href="${NASH}" rel="noopener" target="_blank">наш.дом.рф</a>`)}</p>`;
+  const NASH = 'https://xn--80az8a.xn--d1aqf.xn--p1ai/';
+  const L = legalFixture();
+  const dzSimilar = dzOf(
+    'tz-1 oy-1',
+    zhkTextExpected([L.queues.get('tz-1'), L.queues.get('oy-1')] as never, { phasesOf: (id: string) => L.projectPhases.get(id) ?? 1 }),
+  );
+  const sgLot = (similar: string) =>
+    page({
+      main: `<section><h1>Квартира № 25</h1><p><span data-price data-queue="sg-1">19 450 000 ₽</span></p>${DZ_SG}<h2>Планировка</h2></section>${similar}`,
+    });
+  const similar = `<section class="similar"><h2>Похожие квартиры</h2>
+<article class="lot-card" data-lot="tz-k1-2" data-queue="tz-1"><p data-price>19 450 000 ₽</p><p>Ввод — IV кв. 2027, оплата через эскроу</p></article>
+<article class="lot-card" data-lot="oy-k1-3" data-queue="oy-1"><p data-price>21 000 000 ₽</p></article>${dzSimilar}</section>`;
+  it('[built]: сданный лот с похожими ТЗ и ОЯ — Dz «Б» и карточки строящихся вне блока built (0 ✗)', () => {
+    expect(dzSimilar).toContain('Проектные декларации');
+    expectErrors(lint(sgLot(similar), SG).errors, []);
+    // свой текст сданного дома по-прежнему проверяется
+    expectErrors(lint(sgLot(`<section><h2>Оплата</h2><p>Расчёты через эскроу</p></section>${similar}`), SG).errors, [
+      `[built] ${SG}: «эскроу» в блоке сданного дома`,
+    ]);
+    // [data-queue-status="built"] внутри — тоже без чужих карточек
+    expectErrors(zhk(`<section data-queue-status="built"><p>Ключи сразу</p>${similar}</section>`), []);
+  });
+  it('заглушки D125: файл с TODO(z) — △ «заглушка z», на интеграции — ✗; своя TODO — не заглушка', () => {
+    const root = mkdtempSync(join(tmpdir(), 'stubs-'));
+    dirs.push(root);
+    const put = (rel: string, body: string) => {
+      mkdirSync(dirname(join(root, rel)), { recursive: true });
+      writeFileSync(join(root, rel), body);
+    };
+    put('src/components/zhk/ZhkCard.astro', '---\n// TODO(complex): заглушка ZhkCard\n---\n<article class="zhk-card"></article>');
+    put('src/components/buy/Raschet.astro', '---\n// Raschet buy\n---');
+    put('src/components/lot/PlanCard.astro', '---\n// TODO(lot): заглушка\n---');
+    expect(loadStubs(root, 'catalog').map((x: { owner: string; file: string }) => `${x.owner} ${x.file}`)).toEqual([
+      'complex src/components/zhk/ZhkCard.astro',
+      'lot src/components/lot/PlanCard.astro',
+    ]);
+    expect(loadStubs(root, 'complex').map((x: { owner: string }) => x.owner)).toEqual(['lot']);
+    const html = page({
+      main: zhkMain('<section><article class="zhk-card zhk-card--grid"><p data-price>от 11,8 млн ₽</p></article></section>'),
+    });
+    const legal = { ...legalFixture(), stubs: loadStubs(root, 'catalog') };
+    const r = new Report();
+    checkPage(parsePage(html, P), { ...ctx({ integrated: false }), legal }, r);
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([
+      '[legal-zhk] /zhk/tihiy-zaton/: [data-price] без data-queue: «от 11,8 млн ₽» (заглушка complex (D125, zhk/ZhkCard.astro))',
+    ]);
+    const r2 = new Report();
+    checkPage(parsePage(html, P), { ...ctx({ integrated: true }), legal }, r2);
+    expect(r2.errors).toEqual(['[legal-zhk] /zhk/tihiy-zaton/: [data-price] без data-queue: «от 11,8 млн ₽»']);
+    // нарушение вне заглушки — ✗ и до интеграции
+    const r3 = new Report();
+    checkPage(
+      parsePage(page({ main: zhkMain('<section><p data-price>от 11,8 млн ₽</p></section>') }), P),
+      { ...ctx({ integrated: false }), legal },
+      r3,
+    );
+    expect(r3.errors).toEqual(['[legal-zhk] /zhk/tihiy-zaton/: [data-price] без data-queue: «от 11,8 млн ₽»']);
+  });
+  it('[legal-zhk]: цена в <template> без очереди — △ (очередь клона — e2e); вне шаблона — ✗', () => {
+    const r = lint(page({ main: zhkMain('<template id="tpl-cmp-h"><p data-price></p></template>') }));
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([
+      '[legal-zhk] /zhk/tihiy-zaton/: [data-price] без data-queue: «» (<template id="tpl-cmp-h">: очередь клона — e2e после наполнения)',
+    ]);
+  });
+  it('[legal-zhk]: Dz в .vh, закрытом диалоге или с датой старта в будущем цену не покрывает; общий диалог — покрывает', () => {
+    const price = '<p><span data-price data-queue="tz-1 tz-2">от 11,8 млн ₽</span></p>';
+    const no = /нет видимой Dz с этими очередями в своей <section>/;
+    for (const dz of [
+      DZ_TZ.replace('class="disclaimer', 'class="vh disclaimer'),
+      `<dialog>${DZ_TZ}</dialog>`,
+      `<noscript>${DZ_TZ}</noscript>`,
+      `<span data-after="2026-11-14">${DZ_TZ}</span>`,
+      `<span data-before="2026-11-14" hidden>${DZ_TZ}</span>`,
+      `<div style="visibility:hidden">${DZ_TZ}</div>`,
+    ]) {
+      const errs = zhk(`<section>${price}${dz}</section>`);
+      expect(
+        errs.some((e) => no.test(e)),
+        `${dz.slice(0, 60)}\n${errs.join('\n')}`,
+      ).toBe(true);
+    }
+    // сама Dz в диалоге или с датой — не «скрыта»: покажется вместе со своим контейнером
+    expectErrors(zhk(`<dialog id="lead"><section>${price}${DZ_TZ}</section></dialog>`), []);
+    expectErrors(zhk(`<section><span data-after="2026-11-14">${price}${DZ_TZ}</span></section>`), []);
+    expectErrors(zhk(`<section>${price}<span data-before="2026-11-14">${DZ_TZ}</span></section>`), []);
+  });
+  it('[offers] T20: акции нет в publishedOffers — ✗; «Акция начнётся …» строчными — принят', () => {
+    expectErrors(lint(page({ title: 'Скидка | Окоём · демо', main: '<h1>Скидка</h1>' }), '/akcii/net-takoy/').errors, [
+      '[offers] /akcii/net-takoy/: акции «net-takoy» нет в publishedOffers() — страница T20 без правил в данных',
+    ]);
+    const base = t20Main({
+      h1: 'Скидка на первые квартиры «Высокого луга»',
+      term: 'Акция начнётся 14 ноября 2026 года. Действует до 15 декабря 2026 года',
+      dl: '<dt>Размер</dt><dd>3 % от цены</dd><dt>Срок</dt><dd>с 14 ноября 2026 по 15 декабря 2026</dd><dt>Организатор</dt><dd>ООО «СЗ „Окоём Луг“»</dd>',
+    }).replace(
+      'Скидка 5 % от цены квартиры с террасой в ЖК «Тихий затон» при подписании ДДУ в срок акции.',
+      'Скидка 3 % от цены на 20 квартир 1-й очереди ЖК «Высокий луг» из списка акции.',
+    );
+    expectErrors(lint(page({ title: 'Скидка на первые квартиры | Окоём · демо', main: base }), '/akcii/vl-pervye-20/').errors, []);
+    // «перенача­тся» и прочие слова с «начнётся» внутри — не старт
+    expectErrors(
+      lint(
+        page({ title: 'Скидка на первые квартиры | Окоём · демо', main: base.replace('Акция начнётся', 'Акция неначнётся') }),
+        '/akcii/vl-pervye-20/',
+      ).errors,
+      ['[offers] /akcii/vl-pervye-20/: акция ещё не началась: нет «Начнётся 14 ноября 2026» (70 §70.6.4)'],
+    );
+  });
+  it('[demo-first]: tabindex > 0 где угодно — ✗ (порядок Tab, не DOM); 0 и −1 — можно', () => {
+    const html = page({
+      main: zhkMain(),
+      footer: '<a href="/karta-sayta/" tabindex="1">Карта</a><span tabindex="0">x</span><span tabindex="-1">y</span>',
+    });
+    expectErrors(lint(html).errors, ['[demo-first] /zhk/tihiy-zaton/: tabindex="1" у <a> — Tab придёт сюда раньше skip-link']);
+  });
+  it('[ai-badge]: растр /_astro/ вне манифеста — △ до интеграции, ✗ на интеграции; чужие пути — не кадры', () => {
+    const img = '<section><img src="/_astro/neizvestnyy-kadr.Abc_9.jpg" alt="Кадр"><img src="/plans/tz-2e.png" alt="План"></section>';
+    const before = lint(page({ main: zhkMain(img) }), P, { integrated: false });
+    expect(before.errors).toEqual([]);
+    expect(before.warnings).toEqual([
+      '[ai-badge] /zhk/tihiy-zaton/: кадр neizvestnyy-kadr.Abc_9.jpg вне манифеста fixture: метку ИИ не проверить (кадр вне манифеста до интеграции)',
+    ]);
+    expect(lint(page({ main: zhkMain(img) })).errors).toEqual([
+      '[ai-badge] /zhk/tihiy-zaton/: кадр neizvestnyy-kadr.Abc_9.jpg вне манифеста fixture: метку ИИ не проверить',
+    ]);
+  });
+  it('формы: ПДн по name, inputmode и подписи; поле ПДн вне <form>; [forms-no-pii-url] — method и action', () => {
+    const f = (html: string) => isLeadForm(findAll(parseHtml(html), (n: { tag: string }) => n.tag === 'form')[0]);
+    expect(f('<form><input name="contact"></form>')).toBe(true);
+    expect(f('<form><input name="phone_number"></form>')).toBe(true);
+    expect(f('<form><input name="x" inputmode="tel"></form>')).toBe(true);
+    expect(f('<form><label for="q1">Телефон</label><input id="q1" name="q"></form>')).toBe(true);
+    expect(f('<form><label>Ваше имя <input name="q"></label></form>')).toBe(true);
+    expect(f('<form><label>Площадь <input name="q"></label><input type="checkbox" name="phone"></form>')).toBe(false);
+    expectErrors(zhk('<section><div class="lead"><label>Телефон <input name="q"></label><button>Позвонить</button></div></section>'), [
+      '[forms-consent] /zhk/tihiy-zaton/: поле ПДн <input name="q"> вне <form> — согласия D86 не проверить',
+    ]);
+    const N = (m: string) => `[forms-no-pii-url] /zhk/tihiy-zaton/: форма viewing: ${m}`;
+    expectErrors(zhk(form('viewing').replace(' method="post"', '')), [N('method="— (get)" — поля ПДн уйдут в URL')]);
+    expectErrors(zhk(form('viewing').replace('method="post"', 'method="GET"')), [N('method="GET" — поля ПДн уйдут в URL')]);
+    expectErrors(zhk(form('viewing').replace('action="/spasibo/"', 'action="/spasibo/?src=lot"')), [
+      N('action «/spasibo/?src=lot» с query или hash'),
+    ]);
+    expectErrors(zhk(form('viewing').replace('<button type="submit">', '<button type="submit" formmethod="get">')), [
+      N('кнопка formmethod="get"'),
+    ]);
+  });
+  it('run: сборка без PDF при записях documents.json — [pdf-docs] ✗ (verify не зовёт pdf-check отдельно)', async () => {
+    const dist = mkdtempSync(join(tmpdir(), 'lint-ads-nopdf-'));
+    const root = mkdtempSync(join(tmpdir(), 'lint-ads-docs-'));
+    dirs.push(dist, root);
+    writeFileSync(join(dist, 'index.html'), page({ main: zhkMain() }));
+    mkdirSync(join(root, 'src/data'), { recursive: true });
+    mkdirSync(join(root, 'scripts/docs'), { recursive: true });
+    writeFileSync(
+      join(root, 'src/data/documents.json'),
+      JSON.stringify([{ file: '/files/dokumenty/tz/tz-rns-1.pdf', projectId: 'tz', issuer: 'x' }]),
+    );
+    writeFileSync(join(root, 'scripts/docs/make-pdf.mjs'), '');
+    const c = ctx({ dist });
+    const res = await run({ ...c, dist, legal: { ...c.legal, root } }, ['pdf-docs']);
+    expect(res.errors).toEqual(['[pdf-docs] /files/dokumenty/tz/tz-rns-1.pdf: documents.json: файла нет в сборке']);
+  });
+});
+
+describe('lint-ads: границы чисел и регулярок спецификации (мутанты r2)', () => {
+  const b = (t: string) => `<span class="badge badge--ai" aria-hidden="true">${t}</span>`;
+  const small = (sizes: string) => imgAi(undefined, b('ИИ')).replace('srcset=', `sizes="${sizes}" srcset=`);
+  const BIG = /«ИИ» — только у кадра < 160 px/;
+  it('«ИИ» — только у кадра < 160 px: 159 — можно, 160 — нет; vw — от 1 920 (10vw = 192 px)', () => {
+    expectErrors(zhk(small('159px')), []);
+    expectErrors(zhk(small('160px')), [BIG]);
+    expectErrors(zhk(small('8vw')), []); // 153,6 px
+    expectErrors(zhk(small('10vw')), [BIG]); // 192 px; от 1 440 было бы 144
+  });
+  it('«Цена со старта продаж от X» — тоже «от X» ЖК: все продаваемые очереди', () => {
+    expectErrors(
+      zhk('<article class="zhk-card"><p><span data-price data-queue="tz-1">Цена со старта продаж от 11,8 млн ₽</span></p></article>'),
+      [/ЖК tihiy-zaton: в data-queue нет tz-2 \(все продаваемые очереди\)/],
+    );
+  });
+  it('юр.-страницы без [price-attr]: /pravovaya-informaciya/** и /vladelcam/', () => {
+    for (const path of ['/vladelcam/', '/pravovaya-informaciya/oferta/'])
+      expectErrors(
+        lint(page({ main: '<p>Гарантийный ремонт до 19 450 000 ₽</p>' }), path).errors.filter((e) => e.startsWith('[price-attr]')),
+        [],
+      );
+    expectErrors(
+      lint(page({ main: '<p>Гарантийный ремонт до 19 450 000 ₽</p>' }), '/vladeltsam/').errors.filter((e) => e.startsWith('[price-attr]')),
+      [/«19 450 000 ₽» вне \[data-price\]/],
+    );
+  });
+  it('[demo-links]: ВКонтакте vk.com — тоже мессенджер D84; шаринг vk.com/share.php и t.me/share/url — можно', () => {
+    const D = (u: string) => `[demo-links] /zhk/tihiy-zaton/: ${u}: в демо мессенджеры → /o-proekte/#messendzhery`;
+    expectErrors(zhk('<p><a href="https://vk.com/okoem">ВКонтакте</a></p>'), [D('https://vk.com/okoem')]);
+    expectErrors(
+      zhk('<p><a href="https://vk.com/share.php?url=x">Поделиться</a><a href="https://t.me/share/url?url=x">Telegram</a></p>'),
+      [],
+    );
+  });
+  it('Dz «А»: «(n-я очередь)» — только если у ЖК есть очередь вне блока (у ОЯ одна — без)', () => {
+    const L = legalFixture();
+    const phasesOf = (id: string) => L.projectPhases.get(id) ?? 1;
+    expect(zhkTextExpected([L.queues.get('oy-1')] as never, { phasesOf })).toBe(
+      'Застройщик — ООО «СЗ „Окоём Яр“». Проектная декларация — на наш.дом.рф ↗ (демо: юрлица вымышлены).',
+    );
+    expect(zhkTextExpected([L.queues.get('tz-1')] as never, { phasesOf })).toMatch(/^Застройщик \(1-я очередь\) — /);
+  });
+  it('[ad] в value кнопок submit, button и reset', () => {
+    for (const type of ['submit', 'button', 'reset'])
+      expectErrors(zhk(`<form role="search"><input type="${type}" value="Ставка от 6 %"></form>`), [
+        /«от 6 %» вне \[data-ad\] \(input\[value\]\)/,
+      ]);
+  });
+  it('[offers] data-end: = эпохе — ещё действует, на день раньше — истекла', () => {
+    expectErrors(zhk('<p data-end="2026-11-01">Акция до 1 ноября</p>'), []);
+    expectErrors(zhk('<p data-end="2026-10-31">Акция до 31 октября</p>'), [
+      '[offers] /zhk/tihiy-zaton/: data-end 2026-10-31 < 2026-11-01: истёкшая акция вне T20',
+    ]);
+  });
+  it('[concept] год любого десятилетия 20xx и квартал', () => {
+    const c = (t: string) => zhk(`<section data-queue-status="concept"><p>${t}</p></section>`);
+    expectErrors(c('Старт в 2031'), [/в concept-блоке год/]);
+    expectErrors(c('Старт в IV кв.'), [/в concept-блоке квартал/]);
+    expectErrors(c('Вторая очередь — позже'), []);
+  });
+  it('[ad-dom]: первая цифра расчёта — в .ad-psk, не в .ad-body; data-ad вне канона', () => {
+    const body =
+      '<div class="disclaimer ad-body"><p>Кредитор 1 — АО «Банк-партнёр» (демо).</p><p class="ad-warn">Изучите все условия кредита (займа): они приведены в этом блоке.</p><p class="ad-warn">Оценивайте свои финансовые возможности и риски.</p></div>';
+    const R = '/kak-kupit/ipoteka/';
+    const bodyFirst = raschet({ head: '', body: '' }).replace(
+      '<h3>Ипотека</h3>',
+      `<h3>Ипотека</h3>${body}<div class="disclaimer ad-head"><p class="ad-psk">Полная стоимость кредита — 4,500–13,366 % годовых.</p></div>`,
+    );
+    expect(lint(page({ main: bodyFirst }), R).errors.filter((e) => e.startsWith('[ad-dom]'))).toEqual([
+      `[ad-dom] ${R}: первая цифра в [data-ad="mortgage"] — не в .ad-psk: «Кредитор 1 — АО «Банк-партнёр» (демо).»`,
+    ]);
+    expect(zhk('<section data-ad="promo"><p>x</p></section>').filter((e) => e.startsWith('[ad-dom]'))).toEqual([
+      '[ad-dom] /zhk/tihiy-zaton/: [data-ad="promo"] вне канона (mortgage·installment·offer)',
+    ]);
+  });
+  it('[forms-consent] «Вы принимаете Политику» — без регистра и с переносами', () => {
+    expectErrors(zhk(`<section>${form('viewing').replace('Как мы обрабатываем данные — в', 'вы  принимаете\nполитику, см.')}</section>`), [
+      '[forms-consent] /zhk/tihiy-zaton/: форма viewing: «Вы принимаете Политику» — нельзя',
     ]);
   });
 });
@@ -971,7 +1296,13 @@ describe('iptc-check', () => {
       '[iptc-extra] /plans/tz-2e-48m.png: метка ИИ у плана или кадра без ai (70 §70.15.3)',
     ]);
     expect([ok.ai, ok.tagged]).toEqual([2, 1]);
-    expect(ok.warnings).toEqual(['[iptc-manifest] /_astro/unknown.Zz_1.jpg: кадра нет в src/data/media-manifest.json']);
+    expect(ok.warnings).toEqual([
+      '[iptc-manifest] /_astro/unknown.Zz_1.jpg: кадра нет в src/data/media-manifest.json — метку ИИ не проверить (до интеграции)',
+    ]);
+    // на интеграции кадр вне манифеста — ошибка (r2)
+    expect(runIptc({ dist, siteDir, delivered: true, integrated: true }).errors).toContain(
+      '[iptc-manifest] /_astro/unknown.Zz_1.jpg: кадра нет в src/data/media-manifest.json — метку ИИ не проверить',
+    );
     mkdirSync(join(siteDir, 'scripts/media'), { recursive: true });
     writeFileSync(join(siteDir, 'scripts/media/iptc-dist.sh'), '#!/bin/sh');
     expect(
@@ -1023,6 +1354,13 @@ const REG = [
 ];
 
 describe('storage-check', () => {
+  it('инлайн-<script> страниц тоже читаются; JSON-LD, importmap и внешние — нет (r2)', () => {
+    const html =
+      '<script>localStorage.setItem("fav.v1","[]")</script><script type="application/ld+json">{"a":1}</script><script src="/x.js"></script><script type="module">sessionStorage.setItem("form:draft","1")</script>';
+    const js = inlineScripts(html);
+    expect(js).toHaveLength(2);
+    expect(js.flatMap((x: string) => scanJs(x, '/').sets.map((k: { key: string }) => k.key))).toEqual(['fav.v1', 'form:draft']);
+  });
   it('scanJs: setItem литералом, свойством и скобками; ключ-переменная и шаблон с ${…}; cookie', () => {
     const js = `localStorage.setItem("fav.v1",x);sessionStorage?.setItem('form:draft',y);s.setItem(\`cmp.v1\`,z);s.setItem(\`k\${i}\`,1);s.setItem(k,v);localStorage.quiz=1;sessionStorage['msg:code']=2;localStorage[key]=3;a==localStorage.x;document.cookie="_ym_uid=; max-age=0";a==document.cookie`;
     const r = scanJs(js, '/_astro/a.js');
@@ -1062,5 +1400,25 @@ describe('storage-check', () => {
       { key: 'T03', t: 'T03', url: '/zhk/tihiy-zaton/', variant: 'tz', lcp: 'h1' },
     ];
     expect(probeUrls(files, t, 3)).toEqual(['/kvartiry/', '/kvartiry/?zhk=tz', '/a/']);
+  });
+});
+
+describe('флаги гейтов (r2): опечатка — exit 2, а не ✓ при нуле проверок', () => {
+  const SITE = fileURLToPath(new URL('..', import.meta.url));
+  const cli = (script: string, args: string[]) =>
+    spawnSync(process.execPath, [script, '--dist', 'dist-nope', ...args], { cwd: SITE, encoding: 'utf8' });
+  it.each([
+    'scripts/qa/iptc-check.mjs',
+    'scripts/qa/pdf-check.mjs',
+    'scripts/qa/storage-check.mjs',
+    'scripts/lint-ads.mjs',
+    'scripts/lint-content.mjs',
+  ])('%s: --only опечатка и --zone опечатка — exit 2', (script) => {
+    const only = cli(script, ['--only', 'iptc-manifst,storage-registy,pdf-dcs,forms-consnt,latn']);
+    expect(only.status, only.stdout).toBe(2);
+    expect(only.stdout).toMatch(/--only: неизвестные коды/);
+    const zone = cli(script, ['--zone', 'convrt']);
+    expect(zone.status, zone.stdout).toBe(2);
+    expect(zone.stdout).toMatch(/--zone «convrt»/);
   });
 });
