@@ -119,7 +119,7 @@
 | 45 | P2 | ◐ `attr` — только `captureAttr` (`attrForLead` → `payload.attrOf`, тест — с `mergeAttr`): 0,72 → 0,68. ≤ 0,4 — только сменой формата `attr.v1` (80 §80.13) — просьба core |
 | 46 | P2 | ✅ `#tpl-lead-err` — только прототип строки ошибки: тексты — в `send.ts`, `<select>` — в острове (`PHONE_CODES` + `Intl.DisplayNames`) |
 | 47 | P2 | ⏸ `quiz.css` в `site.css` (≈ 1,0 КБ br): канала «страницы с квизом» нет, компоненты CSS не импортируют (60 §60.7) — просьба core (catalog.css + T01) |
-| 48 | P2 | ✅ `/kontakty/`: `.rest` с 64em — кегль лида в 42ch, абзацы «Как добраться» — ≤ 44ch |
+| 48 | P2 | ✅ `/kontakty/`: `.rest` с 64em — кегль лида в 56ch, абзацы «Как добраться» — ≤ 44ch |
 | 49 | P2 | ✅ «Сейчас на связи» — после кадра открытия (`rAF` + задача) |
 
 **Inbox этапа r1:** complex (spec r1) — `LeadFinal` presale после старта и D9 ✅ (ответ в inbox complex); core (design r1) — колонка иконок `#napisat` ✅, номер в тексте ошибки — `.nowrap` ✅; core — H1 T27 и правило 80 §80.1 — фолбэк `.rest` записи короче, остальное у core; lot — `notify` и HTML шаблонов (inbox lot).
@@ -205,6 +205,8 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/z
 
 - accept 2026-11-03 22:17 · `c887b93` · verify --zone convert: ❌ красный (dist-report/verify.md) — единственный красный гейт `lint`: 3 дубля селекторов core (`layout.css:415` `.subnav__list`, `ui.css:439` `.ftr__in`, `ui.css:458` `.ftr__idea`; в `main` так же), файлы зоны — 0; check 313, unit 1523/1524, zone-guard, contract — ✅; дальше verify не идёт — прогон `--skip lint,seo-assert,link-graph` (таблица этапа 2): build, html-validate, budget, overflow, transfer, LH 4 × 100 ✅, красные `layout` (`[hyphen]` `<Disclaimer>` core) и `e2e` (регистр пути, `h2.mjs` qa) — чужие
 
-- accept 2026-11-04 00:48 · `1a51dc9` · verify --zone convert: ❌ красный (dist-report/verify.md)
+- accept 2026-11-04 00:48 · `1a51dc9` · verify --zone convert: ❌ красный (dist-report/verify.md) — красные только чужие (`seo-assert`, `lint-content`, `link-graph`, `iptc`); прогон `--skip` их: LH `[lcp-element]` записи и CLS 0,04 «Спасибо» — свои, исправлены в `37b6593`
 
-- accept 2026-11-04 01:07 · `37b6593` · verify --zone convert: ❌ красный (dist-report/verify.md)
+- accept 2026-11-04 01:07 · `37b6593` · verify --zone convert: ❌ красный (dist-report/verify.md) — те же чужие; `--skip`: first-screen `[cta]` записи на 1366 × 657 (655 > 641) — свой, исправлен в `0a38ebd`
+
+- accept 2026-11-04 01:33 · `0a38ebd` · verify --zone convert: ❌ красный (dist-report/verify.md) — красные гейты только чужие: `seo-assert` (15 `[route-contract]` несданных страниц + `[mode]` по слову «ИНН», в qa-gates уже по номеру), `lint-content` (`/404.html`, `llms.txt`, `og.config.mjs`), `link-graph` (ссылки на несданные страницы), `iptc` (кадры media); check, unit 1896/1900, zone-guard, contract src/dist, build, html-validate, url-lock, lint-ads — ✅. Прогон `--skip seo-assert,lint-content,link-graph,iptc` на этом же коде: budget 0 ошибок, overflow ✅, transfer ✅ (form 5,32), **LH 4 × 100** (LCP 926–930, CLS 0), first-screen ✅; красные `layout` — только `[hyphen]` `<Disclaimer>` core, `e2e` — `[forms-consent]` `/kontakty/`, `/partneram/` (спека, просьба qa)
