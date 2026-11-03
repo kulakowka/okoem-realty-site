@@ -253,14 +253,23 @@ export function start(root: LotFilter) {
     list.dataset.state = 'ready';
     document.documentElement.classList.remove('q');
   };
-  // строка ошибки — и в шторке (20 §20.8.4): своя короткая, только при сбое (DOM T05 без запаса, 1 400 §6.1)
-  const lock = (on: boolean) => {
+  // строка ошибки — и в шторке (20 §20.8.4): своя короткая, только пока шторка открыта при сбое (DOM T05 без запаса,
+  // 1 400 §6.1; закрытая шторка не держит вторую кнопку «Повторить» раньше видимой)
+  let failed = false;
+  const sheetError = () => {
     const copy = sheet.querySelector('.flt-error');
-    if (on && !copy) {
+    if (failed && sheet.open && !copy) {
       const x = (root.querySelector('.flt-head ~ .flt-error') as HTMLElement).cloneNode(true) as HTMLElement;
       (x.querySelector('p') as HTMLElement).textContent = 'Нет связи — счётчики фильтров не обновились.';
+      x.hidden = false;
       sheet.querySelector('.flt-sheet__body')?.prepend(x);
-    } else if (!on) copy?.remove();
+    } else if ((!failed || !sheet.open) && copy) copy.remove();
+  };
+  sheet.addEventListener('toggle', sheetError);
+  sheet.addEventListener('close', sheetError);
+  const lock = (on: boolean) => {
+    failed = on;
+    sheetError();
     for (const x of root.querySelectorAll<HTMLElement>('.flt-error')) x.hidden = !on;
     for (const b of root.querySelectorAll('.flt-bar__btn'))
       on ? b.setAttribute('aria-disabled', 'true') : b.removeAttribute('aria-disabled');
