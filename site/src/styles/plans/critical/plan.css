@@ -1,0 +1,198 @@
+/* Инлайн-план 1Э T07/T08 (30 §30.14.1, D77): классы plan-* из lib/plan/render.ts, цвета — токены. Подписи 12 px
+   при боксе 328 (кегль — атрибутом группы в единицах плана), --plan-k по контейнеру .plan-box; тонкие линии —
+   non-scaling-stroke. Слои «Мебель» (вкл.) и «Размеры» (выкл.) — чекбоксы name="plan-furn" / "plan-dims" внутри
+   .plan-box или общей обёртки .plan-view (:has(), 0 JS — 40 §40.7.3). */
+@layer components {
+  .plan-box {
+    container: plan / inline-size;
+    position: relative;
+    aspect-ratio: 328 / 224;
+    padding: var(--space-4);
+    background: var(--chalk-0);
+  }
+  .plan-box--4x3 {
+    aspect-ratio: 4 / 3;
+  }
+  /* план вписан в бокс (contain): абсолютно, иначе высоту задал бы собственный viewBox и бокс вырос бы */
+  .plan {
+    --plan-k: 1;
+    position: absolute;
+    inset: var(--space-4);
+    display: block;
+    inline-size: calc(100% - 2 * var(--space-4));
+    block-size: calc(100% - 2 * var(--space-4));
+    overflow: visible;
+  }
+  @container plan (min-width: 480px) {
+    .plan {
+      --plan-k: 0.62;
+    }
+    .plan-mark--alt {
+      display: none;
+    }
+    .plan-label.plan-label--alt {
+      display: inline;
+    }
+  }
+  @container plan (min-width: 720px) {
+    .plan {
+      --plan-k: 0.45;
+    }
+  }
+
+  .plan-r--room {
+    fill: var(--plan-room);
+  }
+  .plan-r--kitchen {
+    fill: var(--plan-kitchen);
+  }
+  .plan-r--wet {
+    fill: var(--plan-wet);
+  }
+  .plan-r--store {
+    fill: var(--plan-store);
+  }
+  .plan-r--hall {
+    fill: var(--plan-hall);
+  }
+  .plan-wall {
+    fill: var(--ink-800);
+  }
+  .plan-hatch-bg {
+    fill: var(--chalk-0);
+  }
+  .plan-hatch {
+    stroke: var(--chalk-300);
+  }
+  :is(.plan-out, .plan-win, .plan-leaf, .plan-arc, .plan-furn, .plan-stair, .plan-dims path, .plan-mark circle, .plan-rose circle) {
+    vector-effect: non-scaling-stroke;
+  }
+  .plan-out {
+    stroke: var(--stone-600);
+    stroke-width: 1px;
+  }
+  :is(.plan-win, .plan-leaf, .plan-arc, .plan-furn, .plan-stair, .plan-dims path) {
+    fill: none;
+  }
+  .plan-win {
+    stroke: var(--stone-700);
+    stroke-width: 1px;
+  }
+  .plan-leaf {
+    stroke: var(--ink-800);
+    stroke-width: 1.5px;
+  }
+  .plan-arc {
+    stroke: var(--stone-500);
+    stroke-width: 0.75px;
+  }
+  .plan-furn {
+    stroke: var(--stone-500);
+    stroke-width: 1px;
+  }
+  .plan-stair {
+    stroke: var(--stone-600);
+    stroke-width: 1px;
+  }
+
+  /* подписи: масштаб вокруг центра строки, подложка цвета помещения — читаемость поверх мебели */
+  .plan-labels,
+  .plan-dims,
+  .plan-rose {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    text-anchor: middle;
+  }
+  .plan-label,
+  .plan-mark,
+  .plan-rose,
+  .plan-dims text {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(var(--plan-k));
+  }
+  .plan-label,
+  .plan-dims text {
+    fill: var(--ink-800);
+    paint-order: stroke;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .plan-label--room {
+    stroke: var(--plan-room);
+  }
+  .plan-label--kitchen {
+    stroke: var(--plan-kitchen);
+  }
+  .plan-label--wet {
+    stroke: var(--plan-wet);
+  }
+  .plan-label--store {
+    stroke: var(--plan-store);
+  }
+  .plan-label--hall {
+    stroke: var(--plan-hall);
+  }
+  /* строка вместо номера — только в широком контейнере (см. @container выше) */
+  .plan-label--alt {
+    display: none;
+  }
+  .plan-mark circle {
+    fill: var(--chalk-0);
+    stroke: var(--ink-800);
+    stroke-width: 1px;
+  }
+  .plan-mark text {
+    fill: var(--ink-800);
+    font-weight: 600;
+  }
+  .plan-dims {
+    opacity: 0;
+  }
+  .plan-dims path {
+    stroke: var(--stone-600);
+    stroke-width: 0.75px;
+  }
+  .plan-dims text {
+    fill: var(--stone-700);
+    stroke: var(--chalk-0);
+  }
+  :is(.plan-box, .plan-view):has(input[name='plan-dims']:checked) .plan-dims {
+    opacity: 1;
+  }
+  :is(.plan-box, .plan-view):has(input[name='plan-furn']:not(:checked)) .plan-furn {
+    opacity: 0;
+  }
+  .plan-rose circle {
+    fill: var(--chalk-0);
+    stroke: var(--stone-600);
+    stroke-width: 1px;
+  }
+  .plan-rose :is(path, text) {
+    fill: var(--ink-800);
+  }
+  .plan-rose text {
+    font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.plan-furn, .plan-dims) {
+      transition: opacity var(--dur-2) var(--ease-out);
+    }
+  }
+  @media (forced-colors: active) {
+    .plan-wall,
+    .plan-rose :is(path, text),
+    .plan-label,
+    .plan-mark text {
+      fill: CanvasText;
+    }
+    .plan-label {
+      stroke: Canvas;
+    }
+    :is(.plan-win, .plan-leaf, .plan-out, .plan-mark circle) {
+      stroke: CanvasText;
+    }
+  }
+}

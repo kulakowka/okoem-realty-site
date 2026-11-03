@@ -1,0 +1,45 @@
+{
+  "outline": { "w": 6750, "d": 5850 },
+  "solve": false,
+  "levels": [
+    {
+      "tree": {
+        "dir": "rows",
+        "items": [
+          { "id": "F", "dir": "cols", "size": 3750, "items": [{ "id": "st", "type": "studio", "name": "Комната" }] },
+          {
+            "id": "B",
+            "dir": "cols",
+            "items": [
+              { "id": "ba", "type": "bath", "name": "Санузел", "size": 2000 },
+              { "id": "hl", "type": "hall", "name": "Прихожая" },
+              { "id": "sto", "type": "storage", "name": "Кладовая", "size": 1100 }
+            ]
+          }
+        ]
+      },
+      "entry": { "room": "hl", "side": "B", "pos": 0.55 },
+      "outdoor": [{ "side": "T", "host": "st", "inset": 0, "w": 2500, "offset": 3350 }],
+      "doors": [
+        { "room": "st", "from": "hl", "w": 800, "pos": 0.5, "hinge": "start" },
+        { "room": "ba", "from": "hl", "w": 700, "pos": 0, "hinge": "start", "into": "hl" },
+        { "room": "sto", "from": "hl", "w": 700, "pos": 0.5, "hinge": "start", "into": "hl" }
+      ],
+      "windows": [
+        { "room": "st", "side": "T", "type": "panoramic", "w": 2400, "pos": 0.15 },
+        { "room": "st", "side": "T", "type": "balconyDoor", "w": 900, "pos": 0.8 }
+      ],
+      "furniture": [
+        { "sym": "kitchen", "room": "st", "wall": "R", "pos": 1 },
+        { "sym": "fridge", "room": "st", "wall": "R", "at": 1000 },
+        { "sym": "sofa", "room": "st", "wall": "L", "pos": 0.55 },
+        { "sym": "table2", "room": "st", "wall": null, "r": 90, "dx": 900, "dy": 300 },
+        { "sym": "shower", "room": "ba", "wall": "L", "pos": 1 },
+        { "sym": "wc", "room": "ba", "wall": "B", "pos": 0.75 },
+        { "sym": "sink", "room": "ba", "wall": "T", "pos": 0.85 },
+        { "sym": "washer", "room": "sto", "wall": "B", "pos": 0.5 },
+        { "sym": "shelf", "room": "sto", "wall": "R", "pos": 0 }
+      ]
+    }
+  ]
+}
