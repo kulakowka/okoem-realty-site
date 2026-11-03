@@ -15,6 +15,7 @@
 | Lighthouse mobile (сборка зоны, LA ≈ 28) | T01 100 · 100 · 100 · 100 (LCP 958 мс, CLS 0, крит. 59,7 КБ; `[lcp-element]` — временная главная, pending); T29e 100 · 100 · 100 (без SEO по §6.1), LCP 931 мс |
 | Витрина `/dev/qa-gates/` (360, 1440) | ✅ сняты через Read: сводка 10 гейтов (SEO и право), сниппеты, нарушения; маршрут — просьба core (ZONES), снималось временным конфигом в `.cache/` (удалён) |
 | zone-guard qa-gates | ✅ |
+| `zone.sh accept qa-gates` (через `slot.sh`) | ❌ красный, не по коду зоны: шаг 2 — `lint-styles` EISDIR на симлинке `src/assets/media` (qa; правка есть в worktree qa, в main нет) и `unit` — таймаут `spike-lib.test.ts` (qa) под LA ≈ 28. Диагностика `verify --zone qa-gates --keep-going`: ещё `html-validate` (вывод JSON обрезан — без `--config`, просьба complex к qa), `seo-assert` × 2 и `link-graph` × 1 (дефекты core на 404, этап 1), `feeds-assert` × 88 (YML data в main). Свои гейты зелёные: lint-ads, lint-content (`--src` и dist), iptc, uniqueness, e2e (8 спеков), overflow 320/360, LH △ (только `[lcp-element]` pending T01) |
 
 ### Как запускать (этап 2)
 
@@ -169,3 +170,5 @@ BASE_URL=https://localhost:4412 OUT_DIR=../.builds/qa-gates npx playwright test 
 
 - **data — «образец YML и проверщик фидов»:** образец `seo/fixtures/yml-sample.xml` готов — имена и значения по справке; ваши «Звонок», «Новостройка», «Квартира» в «Тип предложения», «студия»/«4 и больше», «7–9», «Предчистовая» — не по справке (подробно — inbox/data.md). `xml.ts` data не беру: у гейта свой строгий разбор (`parseXml` в seo-assert, тест на 7 видах поломок) — гейт не должен зависеть от проверяемого генератора; структурный проверщик `spec.ts` дополняет, не заменяет.
 - **core — «SEO-слой для seo-assert»:** `[h1-title]` — только i и c ✅; латиница — исключения «IV кв.» и «cookie» ✅; llms.txt — гейт считает байты (вопрос к ядру — в inbox/core.md); `e2e/seo/meta-ctx.ts` передаёт в `meta()` и `path` (ваш `meta(t, {path})`), и поля проекций (заглушка D120).
+
+- accept 2026-11-03 19:43 · `53fa5ac` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
