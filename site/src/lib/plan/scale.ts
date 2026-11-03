@@ -4,7 +4,12 @@ import type { PlanGeometry } from '../../types/catalog.ts';
 import { bbox, union, type Rect } from './geometry.ts';
 
 export const BOX = { w: 328, h: 224, pad: 16 } as const;
-export const THUMB = { w: 240, h: 210 } as const;
+/**
+ * Бокс миниатюры 240 × 210 (вид и толщины — под него); натуральный размер файла — вдвое меньше: вектор при
+ * увеличении CSS не мылится, а LCP считает площадь картинки не больше натуральной — план в плитке выдачи не
+ * перебивает H1 (просьба catalog, D113). <img width height> — по thumbSize() (бокс), не по натуральному.
+ */
+export const THUMB = { w: 240, h: 210, natural: 0.5 } as const;
 export const PNG = { max: 2000, pad: 80, label: 32, line: 2.5 } as const;
 export const LABEL_PX = 12;
 /** --plan-k по контейнеру (30 §30.14.1): < 480 → 1, 480–719 → .62, ≥ 720 → .45 */

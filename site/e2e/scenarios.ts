@@ -80,8 +80,8 @@ export const SCENARIOS: readonly Scenario[] = [
     inp: 'T15',
     pre: ['filter-open'],
     async act(page) {
-      await (await need(page, '#filters label:has([name="rooms"][value="2"])')).click();
-      return waitFor(page, '#filters [name="rooms"][value="2"]:checked');
+      await (await need(page, '#filters label:has([name^="rooms"][value="2"])')).click();
+      return waitFor(page, '#filters [name^="rooms"][value="2"]:checked');
     },
   },
   {
@@ -90,7 +90,8 @@ export const SCENARIOS: readonly Scenario[] = [
     inp: 'T15',
     pre: ['filter-open', 'chip-2k'],
     async act(page) {
-      await (await need(page, '#filters button[type="submit"]')).click();
+      // «Показать {n}» — команда закрытия без aria-label (✕ — с подписью «Закрыть»); D91 п. 2
+      await (await need(page, '#filters button[command="close"]:not([aria-label]), #filters button[type="submit"]:not(.vh)')).click();
       return waitFor(page, '#filters:not([open])');
     },
   },
@@ -117,7 +118,7 @@ export const SCENARIOS: readonly Scenario[] = [
     id: 'chess-filter',
     on: ['T09', 'T09k'],
     async act(page) {
-      await (await need(page, 'lot-filter[mode="chess"] label:has([name="rooms"][value="2"])')).click();
+      await (await need(page, 'lot-filter[mode="chess"] label:has([name^="rooms"][value="2"])')).click();
       return waitFor(page, 'main td.c--match');
     },
   },
@@ -134,7 +135,7 @@ export const SCENARIOS: readonly Scenario[] = [
     on: LOTS,
     pre: ['plan-open'],
     async act(page) {
-      await (await need(page, '#plan-viewer button[aria-label^="Приблизить"]')).click();
+      await (await need(page, '#plan-viewer button:is([value="in"], [aria-label^="Увеличить"])')).click();
       return async () => {};
     },
   },
@@ -159,7 +160,8 @@ export const SCENARIOS: readonly Scenario[] = [
     id: 'gallery',
     on: ['T03', 'T13'],
     async act(page) {
-      await (await need(page, 'gallery-view a')).click();
+      // кадр T13 — `<button>` (30 §30.13.3), на T03 острова нет (ссылки на T13)
+      await (await need(page, 'gallery-view :is(button, a)')).click();
       return waitFor(page, 'gallery-view dialog[open]');
     },
   },
