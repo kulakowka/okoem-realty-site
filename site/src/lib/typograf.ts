@@ -169,6 +169,7 @@ export const tpAttr = (text: string | undefined | null) => plainHyphens(tp(text)
 /** Строка для мета-тегов, JSON-LD и фидов (50 §50.7, `[nbsp]`): типограф, без разметки, обычные пробелы и дефисы, без U+2060 */
 export function tpMeta(text: string): string {
   return plainHyphens(tp(text.replace(/<[^>]+>/g, '')))
+    .replace(/\u00AD/g, '')
     .replace(/[ \t\n\u00A0\u202F]+/g, ' ')
     .trim();
 }

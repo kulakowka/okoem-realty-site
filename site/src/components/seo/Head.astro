@@ -48,7 +48,12 @@ const href = is404 ? undefined : canonical(site, path);
 const robots = robotsMeta(ix, mode);
 const zhk = m?.params.zhk ? zhkBySlug(m.params.zhk) : undefined;
 const og = ogImage(t, zhk);
-const ogTitle = tpMeta(ogTitleProp ?? fullTitle.replace(/ · демо$/, '').replace(/ \| Окоём$/, ''));
+// og:title = title без « · демо», затем без « | Окоём» (50 §50.7); пробелы — после tpMeta (U+00A0 → пробел)
+const ogTitle = ogTitleProp
+  ? tpMeta(ogTitleProp)
+  : tpMeta(fullTitle)
+      .replace(/ · демо$/, '')
+      .replace(/ \| Окоём$/, '');
 const ld = jsonld === false ? undefined : (jsonld ?? graph(t, { path, site, mode }));
 const verify = mode !== 'closed';
 const SPECULATION = JSON.stringify({

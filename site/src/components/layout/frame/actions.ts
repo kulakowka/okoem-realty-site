@@ -37,7 +37,16 @@ function counts() {
   });
 }
 
-function toggle(k: Kind, id: string) {
+/** M24 (40 §40.7.5): pop — от клика, не от состояния (восстановленные из хранилища ♡ не «прыгают») */
+const pop = (els: Iterable<Element>) => {
+  if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+  for (const el of els) {
+    el.classList.add('is-pop');
+    el.addEventListener('animationend', () => el.classList.remove('is-pop'), { once: true });
+  }
+};
+
+function toggle(k: Kind, id: string, b: HTMLElement) {
   const ids = read(k);
   const i = ids.indexOf(id);
   if (i >= 0) ids.splice(i, 1);
@@ -45,6 +54,7 @@ function toggle(k: Kind, id: string) {
   else ids.push(id);
   write(k, ids);
   counts();
+  if (i < 0) pop([b, ...document.querySelectorAll(`.hdr__n--${k}, .bar__n--${k}`)]);
 }
 
 export function initActions() {
@@ -52,7 +62,7 @@ export function initActions() {
     const b = (e.target as Element).closest?.<HTMLElement>('[data-act]');
     if (!b) return;
     const act = b.dataset.act;
-    if ((act === 'fav' || act === 'cmp') && b.dataset.lot) toggle(act, b.dataset.lot);
+    if ((act === 'fav' || act === 'cmp') && b.dataset.lot) toggle(act, b.dataset.lot, b);
     else if (act === 'print') print();
     else if (act === 'copy' || act === 'share') {
       const url = location.href.split('#')[0] ?? location.href;

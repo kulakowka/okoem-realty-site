@@ -48,7 +48,7 @@ export interface ImgPreset {
 }
 
 const MOB = '(width < 37.5em)';
-const TAB = '(37.5em <= width < 64em)';
+const TAB = '(width >= 37.5em) and (width < 64em)'; // не диапазон: budget [preload] разбирает только and
 const DESK = '(width >= 64em)';
 export const SIZES_3 =
   '(min-width:100em) 459px, (min-width:80em) calc((100vw - 176px) / 3), (min-width:64em) calc((100vw - 128px) / 3), (min-width:37.5em) calc((100vw - 84px) / 2), calc(100vw - 32px)';

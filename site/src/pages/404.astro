@@ -1,43 +1,70 @@
 ---
-// T29e 404.html (§4.1, 20 §20.22, 70 §70.14.6): без canonical, og:url и description; ◀ — каталог.
-// Пояснение — текст 70 §70.14.6 («Возможно, квартиру уже продали.») абзацем основного кегля: LCP-узел — H1 (D113).
+// T29e 404.html (§4.1, 20 §20.22, 70 §70.14.6): без canonical, og:url и description. Порядок 20 §20.22: H1 →
+// «Возможно, квартиру уже продали» → ◀ [Выбрать квартиру] → номер → Проекты · Квартиры · Как купить · Контакты.
+// LCP-узел — H1 (D113): метка «Ошибка 404» — мелкая строка над ним, кадров нет. Разделы — указатель над линией
+// горизонта (4 строки, ≥ 64em — 4 колонки); ссылки — только опубликованное.
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { company } from '~/components/layout/chrome-data';
 import { isPublished } from '~/lib/published';
+import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
 import { meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
 
 const m = meta('T29e');
 
-const links = [
-  { href: url.zhkList(), label: 'Жилые комплексы' },
-  { href: url.kakKupit(), label: 'Как купить' },
-  { href: url.company('kontakty'), label: 'Контакты' },
+const dest = [
+  { href: url.zhkList(), label: 'Проекты', note: 'Жилые комплексы у воды и леса в Подмосковье' },
+  { href: url.kvartiry(), label: 'Квартиры', note: 'Подбор по комнатам, площади и сроку сдачи' },
+  { href: url.kakKupit(), label: 'Как купить', note: 'Ипотека, рассрочка, трейд-ин и бронь' },
+  { href: url.company('kontakty'), label: 'Контакты', note: 'Офис продаж, павильоны и часы работы' },
+].filter((l) => isPublished(l.href));
+const more = [
+  { href: '/', label: 'Главная' },
   { href: url.company('karta-sayta'), label: 'Карта сайта' },
 ].filter((l) => isPublished(l.href));
 ---
 
 <Base page="ui" barProfile="default">
   <Head slot="head" {...m} />
-  <section class="site-hero container" slot="hero">
+  <section class="site-hero site-hero--404 container" slot="hero">
+    <p class="site-hero__eyebrow">Ошибка 404</p>
     <h1>{tp(m.h1.main)}</h1>
-    <p>{tp('Возможно, квартиру уже продали.')}</p>
-    <a class="btn btn--primary btn--l" href={url.kvartiry()} data-hero-cta>
-      Выбрать квартиру
-    </a>
+    <p class="lede">{tp('Возможно, квартиру уже продали.')}</p>
+    <div class="site-hero__cta">
+      <a class="btn btn--primary btn--l" href={url.kvartiry()} data-hero-cta>
+        Выбрать квартиру
+      </a>
+      <a class="site-hero__tel num" href={telHref(company.phone)}>
+        {phoneText(company.phone)}
+      </a>
+    </div>
   </section>
-  <section class="section container site-list">
-    <h2>{tp('Разделы сайта')}</h2>
-    <ul role="list">
-      <li>
-        <a href="/">Главная</a>
-      </li>
-      {links.map((l) => (
+  <section class="section container site-dest" aria-labelledby="dest-title">
+    <h2 class="site-dest__title" id="dest-title">
+      {tp('Разделы сайта')}
+    </h2>
+    <ul class="site-dest__list" role="list">
+      {dest.map((d) => (
         <li>
-          <a href={l.href}>{l.label}</a>
+          <a class="site-dest__item" href={d.href}>
+            <span class="site-dest__name">{d.label}</span>
+            <span class="site-dest__note">{tp(d.note)}</span>
+            <Icon name="arrow-right" />
+          </a>
         </li>
       ))}
     </ul>
+    {more.length > 0 && (
+      <ul class="site-dest__more" role="list">
+        {more.map((l) => (
+          <li>
+            <a href={l.href}>{l.label}</a>
+          </li>
+        ))}
+      </ul>
+    )}
   </section>
 </Base>

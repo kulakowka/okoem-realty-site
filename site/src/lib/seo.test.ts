@@ -227,6 +227,19 @@ describe('meta(): все страницы published() (50 §50.8, D90, D97)', ()
     expect(sp(m.h1.main)).toBe('Продажи «Высокого луга» начинаются 14 ноября 2026');
     expect(m).toMatchObject({ ogType: 'article', published: '2026-10-30', modified: '2026-10-30' });
   });
+  it('часть проекции (форма contracts-v1: zhk {name, developerName}, lot {titleShort, number, building {n}}) — поверх pageCtx', () => {
+    for (const p of published()
+      .filter((x) => ['T03', 'T07', 'T08'].includes(x.t))
+      .slice(0, 40)) {
+      const full = meta(p.t, { path: p.path });
+      const z = zhkBySlug(p.path.split('/')[2] ?? '');
+      const part = meta(p.t, { path: p.path, label: p.label, ...(z ? { zhk: { name: z.name, developerName: z.developerName } } : {}) });
+      expect(h1Text(part.h1), p.path).toBe(h1Text(full.h1));
+      expect(part.title).toEqual(full.title);
+    }
+    const lot = published().find((x) => x.t === 'T08');
+    if (lot) expect(() => meta('T08', { path: lot.path, lot: { building: { n: 99 } } })).not.toThrow();
+  });
 });
 
 describe('crumbs() = BreadcrumbList (50 §50.12)', () => {
@@ -286,13 +299,19 @@ describe('файлы индексации (50 §50.11)', () => {
     expect(xml.match(/<image:image>/g)).toHaveLength(10);
     expect(xml).not.toMatch(/changefreq|priority/);
   });
-  it('llms.txt: демо-строка, 5 ЖК с концовкой feedDescription, только опубликованное, ≤ 4 КБ текста, без ставок', () => {
+  it('llms.txt: демо-строка, 5 ЖК с концовкой feedDescription, только опубликованное, ≤ 4 096 байт, без ставок', () => {
     const txt = llmsTxt(site, 'open', { feedDescription: (z) => feedDescription(z, { demo: true }) });
     expect(txt.startsWith('# Окоём\n\n> Демо-проект: компания, ЖК и цены вымышлены.\n')).toBe(true);
     expect(txt.match(/^- \[ЖК «/gm)).toHaveLength(5);
     expect(txt).toContain('Проектная декларация — на наш.дом.рф.');
     expect(txt).toMatch(/\[ЖК «Высокий луг»\]\([^)]+\): .*старт продаж 14 ноября 2026/);
-    expect([...txt].length).toBeLessThanOrEqual(4096);
+    expect(Buffer.byteLength(txt, 'utf8')).toBeLessThanOrEqual(4096); // ≤ 4 КБ — байты (гейт [llms] qa-gates), домен демо
+    const local = llmsTxt('https://localhost', 'open', { feedDescription: (z) => feedDescription(z, { demo: true }) });
+    expect(local).toMatch(/\]\([^)]+\/kvartiry\/\): все в продаже; подборки по комнатам и сроку сдачи\n/);
+    expect(txt).toMatch(/\]\([^)]+\/kak-kupit\/\): ипотека, семейная ипотека, рассрочка, трейд-ин, эскроу, бронь, сделка дистанционно\n/);
+    // пояснения — только если влезают: на localhost (короче демо на 18 знаков) — все пять
+    expect(local).toMatch(/\]\([^)]+\/o-proekte\/\): что в демо вымышлено\n$/);
+    expect(Buffer.byteLength(local, 'utf8')).toBeLessThanOrEqual(4096);
     expect(txt).not.toMatch(/%|\/мес|ставк|взнос|[  ‑]/);
     for (const [, href] of txt.matchAll(/\]\(([^)]+)\)/g))
       expect(

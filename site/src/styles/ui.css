@@ -2,26 +2,97 @@
    reveal и переходы постоянных слоёв (40 §40.6); вкладки, чипы и HorizonMeter line — в критическом base.css (спайк a).
    Всё — в @layer components; движение — только в no-preference. */
 @layer components {
-  /* Мега-меню ≥ 64em (30 §30.8): chalk-50, рамка-верх, тень, без цен и счётчиков */
+  /* Мега-меню ≥ 64em (30 §30.8): chalk-50, рамка-верх, тень, padding-block 32, без цен и счётчиков. Сетка 12:
+     слева (3) — название группы, обзорная ссылка и CTA; справа (9) — колонки с подписью над линией горизонта */
   .mega {
     position: absolute;
     inset: 100% 0 auto;
-    padding-block: var(--space-7);
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--space-6) var(--gutter);
+    align-items: start;
+    max-block-size: calc(100dvh - var(--header-h));
+    overflow-y: auto;
+    /* панель сама держит поля контейнера (≤ 1440 по центру): без обёртки .container */
+    padding: var(--space-7) max(var(--page-margin), (100% - var(--container-max)) / 2) var(--space-8);
     background: var(--chalk-50);
     border-block-start: 1px solid var(--chalk-300);
     box-shadow: var(--shadow-1);
+    overscroll-behavior: contain;
   }
-  .mega__in {
+  /* левая колонка (3, ≥ 80em — 4): название, обзорная ссылка, CTA; колонки ссылок — справа на всю высоту */
+  .mega > :is(.mega__title, .mega__overview, .mega__cta) {
+    grid-column: 1 / span 3;
+    justify-self: start;
+  }
+  .mega:has(.mega__cols) {
+    grid-template-rows: auto auto auto 1fr;
+    row-gap: var(--space-4);
+  }
+  .mega__title {
+    color: var(--ink-900);
+    font: 500 var(--fs-h4)/var(--lh-h4) var(--font-sans);
+  }
+  /* стрелка — вне потока: подчёркивание ссылки её не задевает */
+  :is(.mega__overview, .mega__more a) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-tap-chip);
+    padding-inline-end: 1.5em;
+    color: var(--ink-900);
+    font: 500 1rem/1.5rem var(--font-sans);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.25em;
+  }
+  :is(.mega__overview, .mega__more a)::after {
+    content: '→' / '';
+    position: absolute;
+    inset-inline-end: 0;
+  }
+  .mega__cols {
+    display: grid;
+    grid-column: 4 / -1;
+    grid-row: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gutter);
+  }
+  /* подпись колонки — aria-label списка (alt "" — читалка не повторяет её вторым узлом) */
+  .mega__links::before {
+    content: attr(aria-label) / '';
+    display: block;
+    padding-block: var(--space-3) var(--space-2);
+    border-block-start: 1px solid var(--stone-600);
+    color: var(--stone-700);
+    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .mega__links,
+  .mega__more {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mega__links a {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-6) var(--space-8);
-    align-items: start;
+    align-items: center;
+    min-block-size: var(--control-tap-chip);
+    padding-block: var(--space-1);
+    color: var(--ink-900);
+    font: 400 1rem/1.5rem var(--font-sans);
+    text-decoration: none;
   }
+  .mega__links a:focus-visible {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.25em;
+  }
+  /* «Проекты»: 5 карточек на всю ширину, под ними — строка ссылок над линией горизонта */
   .mega__cards {
     display: grid;
+    grid-column: 1 / -1;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--gutter);
-    inline-size: 100%;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -29,29 +100,23 @@
   .mega__card {
     display: grid;
   }
-  /* Ссылки — поток по колонкам на той же 5-колоночной сетке, что карточки: группы не перемешиваются */
-  .mega__links {
-    columns: 5;
-    column-gap: var(--gutter);
-    flex: 1 1 100%;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .mega__links li {
-    break-inside: avoid;
-  }
-  .mega__links a {
+  .mega__more {
     display: flex;
-    align-items: center;
-    min-block-size: var(--control-tap-chip);
-    color: var(--ink-900);
-    font: 400 1rem/1.5rem var(--font-sans);
-    text-decoration: none;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 0 var(--space-7);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--stone-600);
   }
   @media (width >= 80em) {
     .mega__narrow--80 {
       display: none;
+    }
+    .mega__cols {
+      grid-column: 5 / -1;
+    }
+    .mega > :is(.mega__title, .mega__overview, .mega__cta) {
+      grid-column: 1 / span 4;
     }
   }
   @media (width >= 100em) {
@@ -60,9 +125,12 @@
     }
   }
   @media (hover: hover) and (pointer: fine) {
-    .mega a:hover {
-      text-decoration: underline 1px;
-      text-underline-offset: 0.2em;
+    .mega__links a:hover {
+      text-decoration: underline 2px;
+      text-underline-offset: 0.25em;
+    }
+    :is(.mega__overview, .mega__more a):hover {
+      text-decoration-thickness: 2px;
     }
   }
 
@@ -192,9 +260,23 @@
   .menu__body {
     display: grid;
     align-content: start;
-    gap: var(--space-4);
     overflow-y: auto;
-    padding: var(--space-4) var(--page-margin);
+    padding: var(--space-4) var(--page-margin) var(--space-6);
+    overscroll-behavior: contain;
+  }
+  .menu__body > .btn {
+    margin-block-end: var(--space-3);
+  }
+  /* Указатель: строки верхнего уровня разделены волосяной линией, подпункты — без линий */
+  .menu__group,
+  .menu__flat > li {
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  .menu__group[open] > ul {
+    padding-block-end: var(--space-3);
+  }
+  .menu__channels {
+    margin-block-start: var(--space-5);
   }
   .menu ul {
     margin: 0;
@@ -230,6 +312,7 @@
     flex-direction: column;
     align-items: start;
     justify-content: center;
+    padding-block: var(--space-1);
   }
   .menu__stage {
     color: var(--stone-700);
@@ -313,10 +396,11 @@
     fill: var(--pine-300);
   }
 
-  /* Футер (30 §30.8): pine-950; < 64em — <details>, «Связь» открыта; ≥ 64em — 5 колонок */
+  /* Футер (30 §30.8, 20 §20.2.8): pine-950; < 64em — <details> 56, «Связь» первая и открыта; ≥ 64em — вордмарк и
+     «Дом с горизонтом» над линией горизонта, 5 колонок (связь шире), юр. полоса во всю ширину */
   .ftr {
     --color-bg: var(--pine-950);
-    padding-block: var(--space-9) var(--space-7);
+    padding-block: var(--space-8) var(--space-7);
     /* < 64em резерв под бар — в футере, не светлой полосой body (ревью P2-10) */
     padding-block-end: calc(var(--space-7) + var(--bar-h));
     font-size: 0.875rem;
@@ -324,7 +408,7 @@
   }
   .ftr__in {
     display: grid;
-    gap: var(--space-7);
+    gap: var(--space-6);
   }
   .ftr a {
     color: var(--night-text);
@@ -351,12 +435,31 @@
       min-block-size: var(--control-tap-chip);
     }
   }
+  /* первая строка: вордмарк и «Дом с горизонтом» (без обёртки), остальное — во всю ширину */
+  .ftr__in {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+  }
+  .ftr__in > :not(.ftr__logo, .ftr__idea) {
+    grid-column: 1 / -1;
+  }
+  .ftr__idea {
+    padding-block-end: var(--space-2);
+  }
   .ftr__logo {
     display: flex;
+    align-items: center;
+    min-block-size: var(--control-tap-chip);
     color: var(--night-text);
   }
   .ftr__logo .logo {
     block-size: 32px;
+  }
+  .ftr__idea {
+    color: var(--night-muted);
+    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
   .ftr__cols ul {
     display: grid;
@@ -365,11 +468,12 @@
     list-style: none;
   }
   .ftr__cols li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 var(--space-2);
+    display: grid;
+    align-content: center;
     min-block-size: var(--control-tap-chip);
+  }
+  .ftr__cols li > a {
+    justify-self: start;
   }
   .ftr__cols summary {
     display: flex;
@@ -380,23 +484,102 @@
     font-weight: 600;
     border-block-end: 1px solid var(--pine-800);
   }
-  .ftr__col[open] summary .icon {
-    rotate: 0.5turn;
+  .ftr__col:first-child summary {
+    border-block-start: 1px solid var(--pine-800);
+  }
+  .ftr__cols summary::after {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    margin-inline-end: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    rotate: 45deg;
+    translate: 0 -3px;
+  }
+  .ftr__col[open] summary::after {
+    rotate: -135deg;
+    translate: 0 2px;
   }
   .ftr__note {
+    margin-block-start: -8px; /* стадия — под именем ЖК, в нижнем поле его зоны 44 */
+    padding-block-end: var(--space-2);
+    color: var(--night-muted);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+  }
+  /* «Связь»: номер крупно, адрес и павильоны — текстом без зоны 44, CTA on-dark, мессенджеры строкой */
+  .ftr__contact {
+    display: grid;
+    justify-items: start;
+    padding-block: var(--space-2) var(--space-5);
+  }
+  .ftr__tel {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-tap-chip);
+    font: 600 1.125rem/1.5rem var(--font-sans);
+    text-decoration: none;
+  }
+  .ftr__mail {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-tap-chip);
+    text-decoration: none;
+  }
+  .ftr__addr,
+  .ftr__offices {
     color: var(--night-muted);
   }
+  .ftr__addr {
+    margin-block: var(--space-2) var(--space-1);
+  }
+  .ftr__cols .ftr__offices {
+    gap: var(--space-1);
+    padding: 0;
+  }
+  .ftr__cols .ftr__offices li {
+    display: block;
+    min-block-size: 0;
+  }
+  .ftr__cta {
+    margin-block: var(--space-5) var(--space-2);
+    white-space: normal;
+    text-align: center;
+  }
+  .ftr__cta + .ftr__btn {
+    margin-block-end: var(--space-2);
+  }
+  .ftr__channels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+  }
+  .ftr__cols .ftr__channels {
+    display: flex;
+    padding: 0;
+  }
+  .ftr__channels a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-tap-chip);
+  }
   .ftr__btn {
+    min-block-size: var(--control-tap-chip);
     color: var(--night-text);
     text-decoration: underline 1px;
     text-underline-offset: 0.2em;
-    min-block-size: var(--control-tap-chip);
   }
+  @media (hover: hover) and (pointer: fine) {
+    .ftr__btn:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+  /* < 64em линию над юр. полосой даёт последняя колонка-<details>; ≥ 64em — своя */
   .ftr__legal {
     display: grid;
     gap: var(--space-3);
-    padding-block-start: var(--space-5);
-    border-block-start: 1px solid var(--pine-800);
     color: var(--night-muted);
   }
   .ftr__legal .disclaimer {
@@ -418,27 +601,75 @@
     align-items: center;
     min-block-size: var(--control-tap-chip);
   }
+  .ftr__copy {
+    color: var(--night-muted);
+  }
   @media (width >= 64em) {
+    .ftr {
+      padding-block-start: var(--space-10);
+    }
+    .ftr__in {
+      gap: var(--space-8);
+    }
     .ftr__cols {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
       gap: var(--gutter);
+      padding-block-start: var(--space-7);
+      border-block-start: 1px solid var(--pine-800);
     }
-    .ftr__cols summary {
+    .ftr__cols summary,
+    .ftr__col:first-child summary {
       min-block-size: auto;
-      margin-block-end: var(--space-3);
+      margin-block-end: var(--space-4);
       border: 0;
+      color: var(--night-muted);
+      font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
       pointer-events: none;
     }
-    .ftr__cols summary .icon {
+    .ftr__cols summary::after {
       display: none;
     }
     .ftr__col::details-content {
       content-visibility: visible;
       block-size: auto;
     }
+    .ftr__cols ul {
+      padding: 0;
+    }
     .ftr__cols li {
       min-block-size: 32px;
+    }
+    .ftr__legal {
+      padding-block-start: var(--space-6);
+      border-block-start: 1px solid var(--pine-800);
+    }
+    .ftr__cols li:has(.ftr__note) {
+      padding-block: var(--space-1);
+    }
+    .ftr__cols li:has(.ftr__note) > a {
+      min-block-size: 0;
+    }
+    .ftr__note {
+      margin: 0;
+      padding: 0;
+    }
+    .ftr__contact {
+      padding: 0;
+    }
+    .ftr__tel {
+      min-block-size: 32px;
+      font-size: 1.25rem;
+      line-height: 1.75rem;
+    }
+    .ftr__mail,
+    .ftr__channels a {
+      min-block-size: 32px;
+    }
+    .ftr__channels {
+      flex-direction: column;
     }
   }
 
@@ -584,16 +815,80 @@
         opacity: 0;
       }
     }
+    /* Мега-меню и тост (40 §40.6.5): вход --dur-2 out, выход --dur-1 in; display — allow-discrete */
+    .mega {
+      transition:
+        opacity var(--dur-1) var(--ease-in),
+        translate var(--dur-1) var(--ease-in),
+        display var(--dur-1) allow-discrete;
+    }
+    .mega[hidden] {
+      opacity: 0;
+      translate: 0 -8px;
+    }
     .mega:not([hidden]) {
-      animation: mega-in var(--dur-2) var(--ease-out);
+      transition-duration: var(--dur-2);
+      transition-timing-function: var(--ease-out);
+    }
+    .toast {
+      transition:
+        opacity var(--dur-1) var(--ease-in),
+        translate var(--dur-1) var(--ease-in),
+        overlay var(--dur-1) allow-discrete,
+        display var(--dur-1) allow-discrete;
+    }
+    .toast:not(:popover-open) {
+      opacity: 0;
+      translate: -50% 8px;
     }
     .toast:popover-open {
-      animation: mega-in var(--dur-2) var(--ease-out);
+      transition-duration: var(--dur-2);
+      transition-timing-function: var(--ease-out);
     }
-    @keyframes mega-in {
-      from {
+    @starting-style {
+      .mega:not([hidden]) {
         opacity: 0;
         translate: 0 -8px;
+      }
+      .toast:popover-open {
+        opacity: 0;
+        translate: -50% 8px;
+      }
+    }
+    @media (width >= 64em) {
+      .toast:not(:popover-open) {
+        translate: 0 8px;
+      }
+      @starting-style {
+        .toast:popover-open {
+          translate: 0 8px;
+        }
+      }
+    }
+    /* ♡ ⇄ и бейдж счётчика (40 §40.7.5): pop ставит обработчик клика (.is-pop), снимается по animationend */
+    .is-pop .icon,
+    .is-pop:is(.badge, .hdr__n, .bar__n) {
+      animation: m-pop var(--dur-3) var(--ease-pop);
+    }
+    @keyframes m-pop {
+      from {
+        scale: 0.6;
+      }
+    }
+    /* Аккордеон M25 (40 §40.6.6): высота — где есть ::details-content; футер ≥ 64em раскрыт всегда */
+    @supports selector(::details-content) {
+      details {
+        interpolate-size: allow-keywords;
+      }
+      details::details-content {
+        block-size: 0;
+        overflow: clip;
+        transition:
+          block-size var(--dur-3) var(--ease-in-out),
+          content-visibility var(--dur-3) allow-discrete;
+      }
+      details[open]::details-content {
+        block-size: auto;
       }
     }
 
@@ -616,29 +911,78 @@
         text-decoration-thickness var(--dur-2) var(--ease-out),
         color var(--dur-2) var(--ease-out);
     }
-    :is(.menu__group, .ftr__col) summary .icon {
+    :is(.menu__group, .fold) summary .icon {
       transition: rotate var(--dur-2) var(--ease-out);
+    }
+    :is(.hdr__item--more, .ftr__cols summary)::after {
+      transition:
+        rotate var(--dur-2) var(--ease-out),
+        translate var(--dur-2) var(--ease-out);
+    }
+    :is(.mega__overview, .mega__more a)::after {
+      transition: translate var(--dur-2) var(--ease-out);
+    }
+  }
+  /* Поповер «{Раздел} ▾» подменю ЖК < 64em (M17): вход --dur-2 out, выход --dur-1 in */
+  @media (prefers-reduced-motion: no-preference) and (width < 64em) {
+    .subnav__list {
+      transition:
+        opacity var(--dur-1) var(--ease-in),
+        translate var(--dur-1) var(--ease-in),
+        overlay var(--dur-1) allow-discrete,
+        display var(--dur-1) allow-discrete;
+    }
+    .subnav__list:not(:popover-open) {
+      opacity: 0;
+      translate: 0 -8px;
+    }
+    .subnav__list:popover-open {
+      transition-duration: var(--dur-2);
+      transition-timing-function: var(--ease-out);
+    }
+    @starting-style {
+      .subnav__list:popover-open {
+        opacity: 0;
+        translate: 0 -8px;
+      }
     }
   }
   @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
-    .btn:hover .btn__arrow {
+    .btn:hover .btn__arrow,
+    :is(.mega__overview, .mega__more a):hover::after {
       translate: 4px 0;
     }
   }
+  /* reduce (40 §40.3, §40.6.5): только fade 150 мс linear, без сдвига */
   @media (prefers-reduced-motion: reduce) {
-    :is(.dlg, .sheet, .toast) {
+    :is(.dlg, .sheet, .toast, .mega) {
       transition:
         opacity 150ms linear,
         overlay 150ms allow-discrete,
         display 150ms allow-discrete;
     }
-    :is(.dlg, .sheet):not([open]) {
+    :is(.dlg, .sheet):not([open]),
+    .toast:not(:popover-open),
+    .mega[hidden] {
       opacity: 0;
     }
     @starting-style {
-      :is(.dlg, .sheet)[open] {
+      :is(.dlg, .sheet)[open],
+      .toast:popover-open,
+      .mega:not([hidden]) {
         opacity: 0;
       }
+    }
+  }
+}
+
+@layer components {
+  @media (forced-colors: active) {
+    .mega,
+    .dlg,
+    .sheet,
+    .toast {
+      border: 1px solid transparent;
     }
   }
 }
@@ -1133,6 +1477,102 @@
   }
   .skel--line {
     block-size: 1.25rem;
+  }
+  /* Указатель разделов 404: строки над линией горизонта; ≥ 64em — 4 колонки; стрелка +4 по hover (M25) */
+  .site-dest {
+    display: grid;
+    gap: var(--space-5);
+    padding-block-start: 0;
+  }
+  .site-dest__title {
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .site-dest__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    border-block-end: 1px solid var(--color-border);
+    list-style: none;
+  }
+  .site-dest__item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-1) var(--space-4);
+    align-items: center;
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--color-border-strong);
+    color: var(--ink-900);
+    text-decoration: none;
+  }
+  .site-dest__name {
+    font: 500 var(--fs-lead)/var(--lh-lead) var(--font-sans);
+  }
+  .site-dest__note {
+    grid-column: 1;
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .site-dest__item .icon {
+    grid-area: 1 / 2 / span 2;
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--color-primary);
+  }
+  .site-dest__item:focus-visible .site-dest__name {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
+  }
+  .site-dest__more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .site-dest__more a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-tap-chip);
+    color: var(--ink-900);
+  }
+  @media (width >= 64em) {
+    .site-dest__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--gutter);
+      border: 0;
+    }
+    .site-dest__item {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto 1fr;
+      block-size: 100%;
+      padding-block: var(--space-5) var(--space-6);
+    }
+    .site-dest__item .icon {
+      grid-area: auto;
+      align-self: end;
+      margin-block-start: var(--space-5);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .site-dest__item:hover .site-dest__name {
+      text-decoration: underline 2px;
+      text-underline-offset: 0.2em;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .site-dest__item .icon {
+      transition: translate var(--dur-2) var(--ease-out);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    .site-dest__item:hover .icon {
+      translate: 4px 0;
+    }
   }
   /* Карта сайта /karta-sayta/ (20 §20.19): указатель — заголовок группы слева (sticky), ссылки колонками справа;
      мобайл — стопкой, планировки в две колонки. Без цен и счётчиков (D89 п. 6) */

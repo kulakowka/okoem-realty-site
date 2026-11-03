@@ -3,7 +3,7 @@
 // 50 §50.8 (TITLES/DESCS/H1S — здесь, T22, T23a, T27, T28 — frontmatter content поверх значений по умолчанию).
 // Числа — из проекций data через pageCtx() (lib/published.ts), ВЛ — vl-1 (D82). Режим и сайт передаёт вызывающий
 // (Head.astro): модуль без astro:env, его читают тесты и скрипты гейтов.
-import type { IndexingMode, Ix } from './routes.ts';
+import { WAYS, url, type IndexingMode, type Ix } from './routes.ts';
 import type { Crumb } from '../types/contracts.ts';
 import { tpMeta } from './typograf.ts';
 import { area, areaRange, dateText, formatNumber, hoursText, mln, quarterText, rub } from './format.ts';
@@ -155,8 +155,24 @@ export interface PageMeta {
   published?: string;
   modified?: string;
 }
-/** Контекст meta() и graph(): подпись из published() и проекции data (D120) */
-export type MetaCtx = PageCtx;
+/** Часть проекции: вызывающий может передать только нужные поля (форма contracts-v1, D120) */
+type Loose<T> = { [K in keyof T]?: T[K] extends readonly unknown[] ? T[K] : T[K] extends object ? Loose<T[K]> : T[K] };
+type Projections = 'zhk' | 'lot' | 'plan' | 'offer';
+/**
+ * Контекст meta() (D120): подпись из published(), проекции data — целиком или частью ({name, developerName} у ЖК,
+ * как в заглушке contracts-v1); с `path` недостающее достаётся по пути страницы (pageCtx), переданное — поверх.
+ */
+export type MetaCtx = Omit<PageCtx, Projections> & { [K in Projections]?: Loose<NonNullable<PageCtx[K]>> };
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+/** Слияние проекции пути и переданной части (вложенные объекты — тоже, массивы — заменой) */
+function overlay<T>(base: T | undefined, part: unknown): T | undefined {
+  if (part === undefined) return base;
+  if (!isObj(base) || !isObj(part)) return part as T;
+  const out: Record<string, unknown> = { ...base };
+  for (const [k, v] of Object.entries(part)) out[k] = overlay(base[k], v);
+  return out as T;
+}
 export const h1Text = (h: H1Parts) => (h.rest ? `${h.main} ${h.rest}` : h.main);
 
 /** Ключ интента в каждом варианте title (и в полном H1 у T01, T02, T04–T09, T15, T16) — `[intent-kw]` (50 §50.8 п. 2) */
@@ -912,7 +928,16 @@ const BUILDERS: Readonly<Record<string, Builder>> = {
 export function meta(t: string, ctx: MetaCtx = {}): PageMeta {
   const build = BUILDERS[t];
   if (!build) throw new Error(`[meta] нет шаблона ${t}`);
-  const c = ctx.path ? { ...pageCtx(ctx.path), ...ctx, t } : { ...ctx, t };
+  const base: PageCtx = ctx.path ? pageCtx(ctx.path) : {};
+  const c: PageCtx = {
+    ...base,
+    ...(ctx as PageCtx),
+    t,
+    zhk: overlay(base.zhk, ctx.zhk),
+    lot: overlay(base.lot, ctx.lot),
+    plan: overlay(base.plan, ctx.plan),
+    offer: overlay(base.offer, ctx.offer),
+  };
   return build(c);
 }
 
@@ -1007,6 +1032,19 @@ export const CLASS_LABEL: Readonly<Record<ZhkView['class'], string>> = {
   business_plus: 'бизнес-класс',
   premium: 'премиум-класс',
 };
+/** Потолок llms.txt (50 §50.11 «≤ 4 КБ»; гейт [llms] считает байты UTF-8) */
+export const LLMS_MAX = 4096;
+/** Способы покупки словами для строки T17 в llms.txt */
+const WAY_SHORT: Record<Way, string> = {
+  ipoteka: 'ипотека',
+  'semeynaya-ipoteka': 'семейная ипотека',
+  rassrochka: 'рассрочка',
+  'trade-in': 'трейд-ин',
+  eskrou: 'эскроу',
+  bronirovanie: 'бронь',
+  distancionno: 'сделка дистанционно',
+};
+
 /** Строка без неразрывных символов (llms.txt — text/plain) */
 const plain = (s: string) => tpMeta(s);
 
@@ -1036,33 +1074,46 @@ export function llmsTxt(site: string, mode: IndexingMode, o: { feedDescription: 
       `${cap(z.seo.okrug)}, ${z.km} км от МКАД; ${CLASS_LABEL[z.class]}; ${homes} ${floors} этажей; ${sale}; ${when}. ${o.feedDescription(z.id)}`,
     );
   };
-  const facets = published().filter((p) => p.t === 'T16');
-  const lines = [
-    `# ${BRAND}`,
-    '',
-    mode === 'prod' && !SITE_DEMO
-      ? `> ${plain(company.idea)}: квартиры и таунхаусы бизнес- и премиум-класса у воды и леса в Подмосковье.`
-      : '> Демо-проект: компания, ЖК и цены вымышлены.',
-    '',
-    '## Жилые комплексы',
-    ...ZHK.map(zhkLine),
-    '',
-    '## Квартиры',
-    link('Квартиры в новостройках Подмосковья', '/kvartiry/', 'все квартиры и таунхаусы в продаже'),
-    ...facets.map((p) => link(p.label, p.path)),
-    '',
-    '## Покупка',
-    link('Как купить квартиру', '/kak-kupit/', 'способы оплаты, бронь и сделка'),
-    ...published()
-      .filter((p) => p.t === 'T18')
-      .map((p) => link(p.label, p.path)),
-    link('Акции', '/akcii/'),
-    '',
-    '## Компания',
-    link('О компании', '/o-kompanii/', 'сданные дома, гарантии, агент и застройщики'),
-    link('Контакты', '/kontakty/', `${company.phone}, ${hoursText(company.hours)}`),
-    link('Вопросы и ответы', '/faq/'),
-    link('О проекте', '/o-proekte/', 'что в демо вымышлено'),
-  ].filter((l): l is string => l !== null);
-  return `${lines.join('\n')}\n`;
+  // ≤ 4 КБ — байты UTF-8 (гейт [llms]): ЖК — всегда; подборки и способы покупки — словами в строке T15 и T17;
+  // пояснения необязательны: берутся по порядку важности, если влезают (домен демо длиннее localhost на 18 знаков)
+  const has = (t: 'T16' | 'T18') => published().some((p) => p.t === t);
+  const ways = WAYS.filter((w) => pubOf(url.way(w))).map((w) => WAY_SHORT[w]);
+  const optional: [key: string, note: string][] = [
+    ['kak-kupit', ways.length ? ways.join(', ') : 'способы оплаты, бронь и сделка'],
+    ['kvartiry', has('T16') ? 'все в продаже; подборки по комнатам и сроку сдачи' : 'все квартиры и таунхаусы в продаже'],
+    ['kontakty', `${company.phone}, ${hoursText(company.hours)}`],
+    ['o-kompanii', 'сданные дома, гарантии, агент и застройщики'],
+    ['o-proekte', 'что в демо вымышлено'],
+  ];
+  const render = (notes: Map<string, string>) =>
+    [
+      `# ${BRAND}`,
+      '',
+      mode === 'prod' && !SITE_DEMO
+        ? `> ${plain(company.idea)}: квартиры и таунхаусы бизнес- и премиум-класса у воды и леса в Подмосковье.`
+        : '> Демо-проект: компания, ЖК и цены вымышлены.',
+      '',
+      '## Жилые комплексы',
+      ...ZHK.map(zhkLine),
+      '',
+      '## Квартиры',
+      link('Квартиры в новостройках Подмосковья', '/kvartiry/', notes.get('kvartiry')),
+      '',
+      '## Покупка',
+      link('Как купить квартиру', '/kak-kupit/', notes.get('kak-kupit')),
+      link('Акции', '/akcii/'),
+      '',
+      '## Компания',
+      link('О компании', '/o-kompanii/', notes.get('o-kompanii')),
+      link('Контакты', '/kontakty/', notes.get('kontakty')),
+      link('Вопросы и ответы', '/faq/'),
+      link('О проекте', '/o-proekte/', notes.get('o-proekte')),
+    ]
+      .filter((l): l is string => l !== null)
+      .join('\n') + '\n';
+  const fits = (m: Map<string, string>) => Buffer.byteLength(render(m), 'utf8') <= LLMS_MAX;
+  const notes = new Map<string, string>();
+  if (!fits(notes)) throw new Error(`[llms] обязательная часть llms.txt > ${LLMS_MAX} байт`);
+  for (const [k, note] of optional) if (fits(new Map([...notes, [k, note]]))) notes.set(k, note);
+  return render(notes);
 }

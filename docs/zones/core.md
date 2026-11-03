@@ -3,6 +3,62 @@
 > Каркас Astro, токены, шрифты, слои JS, каркас страницы, UI-компоненты §7.3 Г, маршруты и SEO-основа. Ядро — `docs/spec/SPEC.md` §3, §6, §7; модули 30, 40, 50, 60, 70.
 > Пути — от `site/`. Порт зоны — 4401, `astro dev` — 4300 (`DEV_PORT`).
 
+## Фаза 1 · этап 2 — входящие зон и полировка каркаса (03.11.2026)
+
+### Готовность
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 0 ошибок, 0 предупреждений (с `e2e/seo/meta-ctx.ts` qa-gates — см. `MetaCtx` ниже) |
+| `vitest run` | ✅ 730 тестов, 49 файлов; новые — `nav.test.ts` 5 (#menu ⊆ футер, колонки мега-меню), `seo` +2 (llms ≤ 4 096 байт, часть проекции в `meta()`), `typograf` +1 (`[nbsp]`) |
+| `zone-guard core` | ✅ чисто (29 файлов) |
+| Сборка зоны | ✅ 3 страницы; `budget` ✅ — каркас 423 узла (≤ 450), HTML 404 15,7 КБ br, инлайн-CSS 6,7, `site.css` 5,2; L1 1 087 Б br |
+| LH 13.6 | ✅ `/404.html` mobile 100/100/100 (LCP 928 мс) · desktop (LCP 253); `/karta-sayta/` mobile 100 × 4 (LCP 943) · desktop 100 × 4 (LCP 251) |
+| Overflow | ✅ 0 на 320–1600 (`/`, `/404.html`, `/karta-sayta/`; на стенде `/zhk/tihiy-zaton/` — тоже 0) |
+| html-validate (`-c .htmlvalidate.json`) | ✅ 0 |
+| Глазами | ✅ 360 и 1440 (+ 320, 1024, 1280, 1600): шапка, 4 мега-меню, `#menu`, подменю ЖК (стенд вне git), футер, бар, cookie (`audit` + `PUBLIC_YM_ID=test`), 404, крошки; фокус Tab; `forced-colors` |
+
+### Что сделано
+
+- **Мега-меню** (20 §20.2.3, 30 §30.8): сетка 12 — слева название группы, обзорная ссылка «→» и CTA («Подобрать квартиру» у «Квартир»), справа колонки с подписью над линией горизонта (`NavLink.sec`, `columns()`: Подборки · В жилом комплексе · Шахматки; Способы оплаты · Сделка; Компания · Новости и журнал · Помощь); «Проекты» — 5 карточек и строка ссылок под линией; панель — сама контейнер; выход `--dur-1` (`display` allow-discrete), `reduce` — fade 150 мс.
+- **`#menu`:** фокус при открытии — на скрытый заголовок (`autofocus`, `tabindex=-1`; кольцо не загорается на номере), указатель с волосяными линиями, ЖК со стадией с полями.
+- **Футер:** `footerColumns()` и `menuHrefs()` в `nav.ts` (тест: каждая ссылка `#menu` есть в футере); «Все проекты» `/zhk/` (`[menu-footer]` qa-gates), «Подобрать квартиру» в «Квартирах» (20 §20.2.8); «Связь» — номер 600 18/24, адрес и павильоны текстом без зоны 44, CTA `on-dark`, мессенджеры строкой; вордмарк + «Дом с горизонтом» над линией; ≥ 64em — колонки 1,4fr + 4 × 1fr, подписи 12/16 uppercase; на 360 — 1 736 px (было 1 861 у complex), 320 — 1 837.
+- **404** (20 §20.22): «Ошибка 404» → H1 → лид → ◀ и номер в строку → указатель 4 разделов (Проекты · Квартиры · Как купить · Контакты) над линией горизонта, ≥ 64em — 4 колонки, стрелка +4 по hover; Главная · Карта сайта.
+- **Подменю ЖК:** полоса без обёртки, ‹ ▾ ≡ — псевдоэлементами, у полосы ≥ 64em нет скругления (срезало полосу текущего), hover — полоса `chalk-300`; поповер < 64em — вход/выход M17.
+- **Каркас ≤ 450 узлов** (`[chrome-dom]` был 487 после полировки): шевроны, стрелки, ≡ — CSS; подписи колонок — `aria-label` + `::before` (`content: attr() / ""`); мега-меню, подменю и бренд футера без обёрток → 423 (на `/zhk/**` 447). Просьбы convert (`#napisat` в `<template>`) и complex (`ZhkCard menu` легче) — для запаса.
+- **Движение (40):** VT M8 в `base.css` (root-fade + `site-header`, только `no-preference`); аккордеон M25 через `::details-content`; M24 pop ♡ ⇄ и бейджа счётчика (`actions.ts`, от клика); тост и мега-меню — вход/выход по таблице 40 §40.6.5; `reduce` — fade 150 мс для `.mega`, `.toast`; печать 40 §40.3 (без движения, reveal видно, футер — тёмным на белом без навигации).
+- **a11y:** `forced-colors` — выбранная вкладка, текущий пункт подменю и крошка, чип, счётчики, слои без тени (`border: transparent`); `[tabindex=-1]:focus` без кольца; вордмарк футера — зона 44; cookie ≥ 64em — кнопки в столбик (равные, D42); крошки не распирают hero зон (`contain: inline-size`) и прокручиваются к концу в L1.
+- **SEO:** `llms.txt` ≤ 4 096 байт (`LLMS_MAX`, гейт `[llms]`): 5 ЖК — всегда, подборки и способы покупки — словами в строках T15/T17, пояснения — по важности, если влезают (домен демо — 4 067 байт: способы покупки и часы контактов; localhost — 4 062, все пять); `tpMeta()` снимает U+00AD; og:title — после `tpMeta`; `MetaCtx` снова принимает часть проекции (форма contracts-v1: `zhk {name, developerName}`), она ложится поверх `pageCtx(path)` — `astro check` по `e2e/seo/meta-ctx.ts` 4 → 0.
+- **Попутно:** `lib/images.ts` — медиа планшета `(width >= 37.5em) and (width < 64em)` (budget `[preload]` не разбирал диапазон); `ZONES` + `qa-gates`.
+
+### Как запускать (этап 2)
+
+```bash
+export PATH=/opt/homebrew/opt/node@24/bin:$PATH
+cd /Users/ak/sources/experiments/realty-site/.wt/core
+bash ../../.builds/slot.sh bash site/scripts/qa/zone.sh build core && bash site/scripts/qa/zone.sh serve core &
+cd site && npx vitest run src/components/layout src/lib/seo.test.ts src/lib/typograf.test.ts
+node scripts/budget.mjs --dist ../../../.builds/core                     # [chrome-dom] 423
+node scripts/qa/lh.mjs https://localhost:4401 dist-report/lh --form both --runs 1 T27:karta-sayta T29e
+# cookie: OUT_DIR=<tmp> PUBLIC_SITE_ENV=audit INDEXING_MODE=open LEGEND_EPOCH=2026-11-01 PUBLIC_YM_ID=test npm run build
+```
+
+### Заглушки и TODO
+
+- Без изменений этапа 1: `TODO(media)` (OG и фавиконы), `TODO(content)` (версия cookies в Base), `TODO(convert)` (#quiz в баре `home`, `lib/storage.ts` в `actions.ts`).
+- Не сделано: U+221A «√» в Onest — пересборка шрифтов скачивает исходники google/fonts и меняет хеши всем зонам → интеграция; `.fy-*` — ждёт префикс `fy` в `zones.json` (qa); кеш postbuild по sha (data, спайк d) — по желанию, не брал.
+
+### Просьбы (`.builds/inbox/`)
+
+- **convert** — тело `#napisat` в `<template>` (−≈ 20 узлов каркаса). **complex** — `ZhkCard menu` ≤ 9 узлов; ответы на «мелочи» 3–5. **qa** — `[chrome-dom]` 447 на `/zhk/**`, префикс `fy`, `lint-styles` EISDIR, `pending` `T27:karta-sayta`.
+
+### Входящие (ответы)
+
+- **qa-gates · og:title 404** — в сборке уже «Страница не найдена» (снят U+00A0 в этапе 1); порядок снятия теперь после `tpMeta` — не зависит от пробелов.
+- **qa-gates · `[nbsp]`** — ✅ + U+00AD, тест. **qa-gates · футер без /zhk/** — ✅ «Все проекты» + тест `nav.test.ts`. **qa-gates · ZONES** — ✅ `qa-gates`.
+- **qa-gates · llms.txt 4 КБ** — ✅ ≤ 4 096 байт (домен демо), D не нужно. **qa-gates · lock** — `parseLock()` пропускает `#`-строки (тест этапа 1), читалка — `firstSeen(path)`.
+- **complex · мелочи 3–5** — ответ в их ящике; **data · postbuild быстрее** — не брал (24–32 с, рендер отдельно); **data · lock** — `firstSeen()` из `lib/published.ts`.
+
 ## Фаза 1 · этап 1 — SEO-слой и карта сайта (03.11.2026)
 
 ### Готовность
