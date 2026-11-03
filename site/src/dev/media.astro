@@ -1,0 +1,168 @@
+---
+// Витрина зоны media (только `astro dev`, /dev/media/): места кадров 90 §90.15.3, кропы cover-кадров (правило объёмов),
+// листы всех кадров по ЖК, 95 иконок на 16 / 20 / 24 / 40 на светлом и тёмном, фавиконы и 10 OG — проверка глазами.
+// Сетка листов — от 15rem (ревью r1 P2-8: миниатюры 63–87 px и вылет меток); стили — src/assets/media/dev.css.
+import '~/assets/media/dev.css';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Img from '~/components/ui/Img.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { ZHK } from '~/components/layout/chrome-data';
+import { IMG, manifest, type ImgPreset } from '~/lib/images';
+import { plural, type PluralForms } from '~/lib/plural';
+import { ICON_GROUPS, MIN_SIZE, type IconName } from '../../scripts/media/icons.ts';
+import { RAZDEL } from '../../scripts/media/og.config.mjs';
+
+const FRAME: PluralForms = ['кадр', 'кадра', 'кадров'];
+const CROP: PluralForms = ['кроп', 'кропа', 'кропов'];
+/** Слот ячейки листа: auto-fill от 15rem в контейнере 1312 — 4–5 колонок, на 360 — одна */
+const CELL = '(min-width:80em) 300px, (min-width:37.5em) 33vw, calc(100vw - 32px)';
+const sheet = (crop?: string): ImgPreset => ({ name: 'devSheet', sizes: CELL, sources: [{ crop, widths: [240, 480, 720] }] });
+
+const frames = Object.keys(manifest).filter((k) => !k.includes('~'));
+const crops = Object.keys(manifest).length - frames.length;
+const groups = [
+  ...ZHK.map((z) => ({ key: z.id, title: `ЖК «${z.name}»`, ids: frames.filter((id) => manifest[id]?.zhk === z.id) })),
+  { key: 'G', title: 'Общие кадры', ids: frames.filter((id) => !manifest[id]?.zhk) },
+];
+/** Кропы мест с правилом объёмов (ревью r1 P1-1, P2-1): фасады и дворы, у ЖК — 4:5, 1:1, 4:3 и hero m115 */
+const COVER = ['4x5', '1x1', 'm115', '4x3'];
+const coverIds = ZHK.flatMap((z) => [`${z.id}-EXT`, `${z.id}-YARD`]).filter((id) => manifest[id]);
+const ICON_TITLE: Record<keyof typeof ICON_GROUPS, string> = {
+  ui: 'UI',
+  actions: 'Действия',
+  buy: 'Покупка',
+  flat: 'Квартира',
+  place: 'Место',
+  brand: 'Бренды',
+  own: 'Свои',
+};
+const SIZES = [16, 20, 24, 40] as const;
+const sizeClass = (s: (typeof SIZES)[number]) => (s === 24 ? undefined : `icon--${s}`);
+const belowMin = (n: IconName, s: number) => s < (MIN_SIZE[n] ?? 0);
+/** 10 файлов D62 (make-og.mjs → public/og/) */
+const OG = [...ZHK.map((z) => `zhk-${z.slug}`), 'default', ...Object.keys(RAZDEL)];
+const FAVICONS = ['favicon.svg', 'favicon-120.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-maskable-512.png'];
+/** Места 90 §90.15.3 на кадрах ТЗ: пресет — id */
+const places: { title: string; id: string; preset: ImgPreset }[] = [
+  { title: 'Hero T03 (m115 · 3x2 · 21x9)', id: 'tz-EXT', preset: IMG.heroZhk },
+  { title: 'ZhkCard feature (4x5 · мастер · 5x3)', id: 'vl-EXT', preset: IMG.zhkFeature },
+  { title: 'Вид на лоте (win-3x2 · win-21x9)', id: 'tz-VIEW-water-high', preset: IMG.view },
+  { title: 'Отделка B04 (4x5 · мастер)', id: 'tz-INT1', preset: IMG.interior },
+  { title: 'Стройка B08 (мастер)', id: 'tz-BUILD-4', preset: IMG.construction },
+  { title: 'Лента T03 (4x5 · 3x2)', id: 'sl-YARD', preset: IMG.gallery },
+];
+---
+
+<Base page="ui" barProfile="default">
+  <Head
+    slot="head"
+    title="Витрина media | Окоём"
+    description="Витрина зоны media: все кадры манифеста по жилым комплексам, кропы мест, рамы видов из окна и метки ИИ для проверки глазами."
+  />
+  <Fragment slot="hero">
+    <section class="site-hero container">
+      <h1>
+        <span class="main">Витрина media</span>
+        <span class="rest">
+          {plural(frames.length, FRAME)} и {plural(crops, CROP)} манифеста
+        </span>
+      </h1>
+      <Img id="vl-EXT" sizes={IMG.heroHome} priority />
+    </section>
+  </Fragment>
+  <section class="section container">
+    <h2>Места кадров</h2>
+    {places.map((p) => (
+      <section class="section">
+        <h3>{p.title}</h3>
+        <Img id={p.id} sizes={p.preset} />
+      </section>
+    ))}
+  </section>
+  <section class="section container" id="crops">
+    <h2>Кропы фасадов и дворов · правило объёмов</h2>
+    <p class="lede">Главный корпус — целиком в каждом кропе, у края — корпус не меньше 15 % ширины или ничего.</p>
+    {coverIds.map((id) => (
+      <section class="section">
+        <h3>{id}</h3>
+        <ul role="list" data-dev="crops">
+          {COVER.filter((c) => manifest[`${id}~${c}`]).map((c) => (
+            <li>
+              <Img id={id} sizes={sheet(c)} />
+              <p data-dev="cap">~{c}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </section>
+  <section class="section container" id="icons">
+    <h2>Иконки · 95 (16 · 20 · 24 · 40)</h2>
+    <p class="lede">Бледно — размер меньше наименьшего для знака: место его не ставит.</p>
+    {Object.entries(ICON_GROUPS).map(([g, names]) => (
+      <section class="section">
+        <h3>
+          {ICON_TITLE[g as keyof typeof ICON_GROUPS]} · {names.length}
+        </h3>
+        {[false, true].map((dark) => (
+          <div class:list={[dark && 'surface--dark']} data-dev="panel">
+            <ul role="list" data-dev="icons">
+              {names.map((n) => (
+                <li>
+                  {SIZES.map((s) => (
+                    <span data-below-min={belowMin(n, s) ? '' : undefined}>
+                      <Icon name={n} class={sizeClass(s)} />
+                    </span>
+                  ))}
+                  <p data-dev="cap">{n}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+    ))}
+  </section>
+  <section class="section container" id="favicons">
+    <h2>Фавиконы</h2>
+    {[false, true].map((dark) => (
+      <div class:list={[dark && 'surface--dark']} data-dev="panel">
+        <ul role="list" data-dev="favicons">
+          {FAVICONS.map((f) => (
+            <li>
+              <img src={`/${f}`} width="96" height="96" alt="" loading="lazy" />
+              <p data-dev="cap">{f}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </section>
+  <section class="section container" id="og">
+    <h2>OG · {OG.length}</h2>
+    <ul role="list" data-dev="sheet">
+      {OG.map((n) => (
+        <li>
+          <img src={`/og/${n}.jpg`} width="1200" height="630" alt="" loading="lazy" />
+          <p data-dev="cap">{n}.jpg</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+  {groups.map((g) => (
+    <section class="section container" id={`g-${g.key}`}>
+      <h2>
+        {g.title} · {plural(g.ids.length, FRAME)}
+      </h2>
+      <ul role="list" data-dev="sheet">
+        {g.ids.map((id) => (
+          <li>
+            <Img id={id} sizes={sheet()} />
+            <p data-dev="cap">{id}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</Base>

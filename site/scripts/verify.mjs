@@ -10,7 +10,8 @@
 //   · --dist: без сборки, проверяется переданная сборка (шаги 7–8 — только без --dist); --mode — её режим;
 //   · id гейтов: env check lint lint-styles lint-content contrast unit zone-guard contract build html-validate budget
 //     seo-assert url-lock lint-ads feeds-assert link-graph uniqueness iptc media ad-area links overflow-360 layout e2e transfer
-//     inp glyphs photocontrast lh lh:<T> shots lh-closed seo-mode lh-ym consent (contract — шаг 2 по src и шаг 4 по dist;
+//     inp glyphs photocontrast lh lh:<T> shots lh-closed seo-mode lh-ym ym-diag consent pdf-check storage-check (contract —
+//     шаг 2 по src и шаг 4 по dist;
 //     layout — first-screen, [bar-fit], [header-fit], crumbs, cells, hyphen; в полном — ещё overflow 768–1600 и h1-lines);
 //   · гейт без скрипта (зона не сдана) — «skip» с причиной; известные нарушения (scripts/qa/known.json) — предупреждения;
 //   · эталон pending (зона не сдала шаблон): страница есть — LH и раскладка как диагностика (предупреждения), нет — пропуск;
@@ -22,6 +23,7 @@ import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { match } from '../src/lib/routes.ts';
+import { summarizeE2E } from './qa/e2e-report.mjs';
 import { applyKnown, loadKnown } from './qa/known.mjs';
 import { contractIssues, distIssues } from './qa/contract.mjs';
 import { portOf } from './qa/port.mjs';
@@ -481,11 +483,12 @@ function stepGates(step) {
       'link-graph',
       'uniqueness',
       'iptc',
+      'pdf-check',
       'media',
       'ad-area',
       'contract',
     ],
-    6: ['links', 'overflow-360', 'layout', 'e2e', 'transfer', 'inp', 'glyphs', 'photocontrast', 'lh', 'shots'],
+    6: ['links', 'overflow-360', 'layout', 'e2e', 'storage-check', 'transfer', 'inp', 'glyphs', 'photocontrast', 'lh', 'shots'],
   }[step];
 }
 if (!stop(1) && !stop(2) && needsBuild)
@@ -564,6 +567,7 @@ if (!stop(1) && !stop(2) && !stop(3)) {
   await gatesScript('link-graph', 'scripts/link-graph.mjs');
   await gatesScript('uniqueness', 'scripts/uniqueness.mjs');
   await gatesScript('iptc', 'scripts/qa/iptc-check.mjs');
+  await gatesScript('pdf-check', 'scripts/qa/pdf-check.mjs', ['--mode', mode]);
   // §6.8: позиции tier A приняты, sha256, плейсхолдеров 0 перед ревью (60 §60.15.4; бюджеты кадров — scripts/media/lib.ts)
   await gate(4, 'media', () =>
     has('scripts/media/import-media.mjs')
@@ -681,8 +685,31 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
         ? readdirSync(join(SITE, 'e2e'), { recursive: true }).filter((f) => /\.spec\.ts$/.test(f))
         : [];
       if (!specs.length) return { skip: 'спеков e2e ещё нет (qa, qa-gates — фаза 1)' };
-      const r = await sh('e2e', 'npx', ['playwright', 'test'], { env: { BASE_URL: base, OUT_DIR: dist } }); // e2e/seo/http сверяет файлы сборки
-      return { errors: r.code ? [`[e2e] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`] : [], note: `${specs.length} спеков` };
+      // e2e/seo/http сверяет файлы сборки (OUT_DIR); отчёт JSON → ключи тестов для храповика (qa/e2e-report.mjs)
+      const f = join(REPORT, 'e2e.json');
+      rmSync(f, { force: true });
+      const r = await sh('e2e', 'npx', ['playwright', 'test', '--reporter=line,json'], {
+        env: { BASE_URL: base, OUT_DIR: dist, PLAYWRIGHT_JSON_OUTPUT_FILE: f },
+      });
+      if (!existsSync(f)) return { errors: [`[e2e] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`] };
+      const { errors, warnings, stats } = summarizeE2E(JSON.parse(readFileSync(f, 'utf8')));
+      if (r.code && !errors.length) errors.push(`[e2e] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`);
+      return {
+        errors,
+        warnings,
+        note: `${specs.length} спеков: ✓ ${stats.passed} · ✗ ${stats.failed} · ~ ${stats.flaky} · skip ${stats.skipped}`,
+      };
+    });
+    // 70 §70.10.6: реестр хранилищ — зонд в Chromium (статика видит только литеральные ключи; ревью qa-gates r1)
+    await gate(6, 'storage-check', async () => {
+      if (!has('scripts/qa/storage-check.mjs')) return NOT_YET('qa-gates', 'scripts/qa/storage-check.mjs');
+      const urls = pick(null).map((e) => e.url);
+      if (!urls.length) return { skip: 'нет эталонов в dist' };
+      return runScript(
+        'storage-check',
+        ['scripts/qa/storage-check.mjs', '--dist', relative(SITE, dist), '--base', base, '--urls', urls.join(',')],
+        { zoneArg: true },
+      );
     });
     await gate(6, 'transfer', async () => {
       // 60 §60.14: DOM после load, JS старт и намерение (e2e/scenarios.ts), трафик до футера, шрифты, сторонние, CLS
@@ -795,11 +822,53 @@ await gate(7, 'seo-mode', async () => {
 });
 if (full || only.includes('lh-ym'))
   await variant(8, 'lh-ym', 'dist-ym', { PUBLIC_YM_ID: 'test' }, 'open', YM, { forms: ['mobile'], runsN: 1 });
-await gate(8, 'consent', () =>
-  has('e2e/legal/consent.spec.ts')
-    ? { skip: 'e2e/legal/consent — запуск после сдачи qa-gates' }
-    : NOT_YET('qa-gates', 'e2e/legal/consent.spec.ts'),
-);
+// диагностика сборки с Метрикой (ревью core r1 perf): строка cookie в [data-nosnippet] + 14 узлов каркаса, на desktop
+// LCP-узлом может стать p.cookie__text — [chrome-dom] по dist-ym и LH desktop × 1 (T08 СЛ, 404) идут предупреждениями
+await gate(8, 'ym-diag', async () => {
+  if (!(full || only.includes('ym-diag')) || distArg) return { skip: 'только в полном прогоне и --only ym-diag (сборка dist-ym)' };
+  const d = join(SITE, 'dist-ym');
+  if (!existsSync(join(d, 'index.html'))) {
+    const b = await build('ym-diag', 'dist-ym', { PUBLIC_YM_ID: 'test' });
+    if (b.errors.length) return b;
+  }
+  const f = join(REPORT, 'budget-ym.json');
+  await sh('ym-diag', process.execPath, ['scripts/budget.mjs', '--dist', 'dist-ym', '--json', f]);
+  const warnings = (readJson(f)?.errors ?? []).filter((e) => e.startsWith('[chrome-dom]')).map((e) => `ym: ${e}`);
+  const set = pick(['T08:sl-free', 'T29e'], d);
+  if (set.length) {
+    await serve(d, 'open');
+    try {
+      const r = await lighthouse('ym-diag', 'ym-desktop', set, { forms: ['desktop'], runsN: 1 });
+      warnings.push(...(r.errors ?? []).map((e) => `ym desktop: ${e}`), ...(r.warnings ?? []));
+    } finally {
+      await stopServer();
+    }
+  }
+  return { warnings, note: `диагностика: chrome-dom dist-ym, LH desktop × 1 — ${set.map((e) => e.key).join(', ') || 'нет эталонов'}` };
+});
+// 70 §70.11 (D42): cookie и Метрика по сборке с PUBLIC_YM_ID=test — спек сам видит баннер в сборке (qa-gates)
+await gate(8, 'consent', async () => {
+  if (!has('e2e/legal/consent.spec.ts')) return NOT_YET('qa-gates', 'e2e/legal/consent.spec.ts');
+  if (!(full || only.includes('consent')) || distArg) return { skip: 'только в полном прогоне и --only consent (сборка dist-ym)' };
+  const d = join(SITE, 'dist-ym');
+  if (!existsSync(join(d, 'index.html'))) {
+    const b = await build('consent', 'dist-ym', { PUBLIC_YM_ID: 'test' });
+    if (b.errors.length) return b;
+  }
+  await serve(d, 'open');
+  try {
+    const f = join(REPORT, 'e2e-consent.json');
+    rmSync(f, { force: true });
+    const r = await sh('consent', 'npx', ['playwright', 'test', 'e2e/legal/consent.spec.ts', '--reporter=line,json'], {
+      env: { BASE_URL: base, OUT_DIR: 'dist-ym', PLAYWRIGHT_JSON_OUTPUT_FILE: f },
+    });
+    if (!existsSync(f)) return { errors: [`[consent] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`] };
+    const { errors, warnings, stats } = summarizeE2E(JSON.parse(readFileSync(f, 'utf8')));
+    return { errors, warnings, note: `✓ ${stats.passed} · ✗ ${stats.failed} · skip ${stats.skipped}` };
+  } finally {
+    await stopServer();
+  }
+});
 
 // ═════════ 9. report ═════════
 const commit = (() => {

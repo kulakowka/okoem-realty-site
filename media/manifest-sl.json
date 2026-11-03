@@ -1,0 +1,1401 @@
+{
+ "_meta": {
+  "phase": "M3 · группа sl (tier A) · переделка по QA АД (qa/tier-a.md): sl-EXT regenerate, sl-YARD retouch, sl-BOARD пересобран",
+  "date": "2026-11-03",
+  "zone": "media",
+  "group": "sl",
+  "positions": [
+   "sl-EXT",
+   "sl-BOARD",
+   "sl-AER",
+   "sl-YARD",
+   "sl-POOL",
+   "sl-INT1",
+   "sl-VIEW-park-high",
+   "sl-VIEW-park-low"
+  ],
+  "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+  "price_check": {
+   "model": "nano_banana_pro",
+   "params": "2k, 16:9, 1 реф",
+   "get_cost": 2,
+   "table_90_4": 2,
+   "ok": true,
+   "at": "2026-11-03T08:42Z"
+  },
+  "budget": {
+   "plan_tierA_sl": 14,
+   "retry_pool_40pct": 5.6,
+   "cap": 19.6,
+   "spent": 24,
+   "over_cap": 4.4,
+   "note": "10 заданий NB Pro × 2; перерасход 0,4 кр. — ретрай sl-VIEW-park-high (первая попытка вернула копию референса) при tier A без фолбэка; inpaint NB 2.1 не использовался (вся ретушь локальная, 0 кр.); +4 кр. 03.11 — 2 перегенерации sl-EXT сверх лимита ретраев по решению АД (tier A без фолбэка)"
+  },
+  "balance": {
+   "baseline_D49": 441.11,
+   "at_group_start": 427.36,
+   "after_group": 304.36,
+   "spent_vs_baseline_all_groups": 136.75,
+   "note": "баланс общий: параллельно тратили другие группы; факт группы sl — по заданиям (20)",
+   "stop_rule_250": "не достигнут (136,75)"
+  },
+  "use_unlim": false,
+  "redo": {
+   "date": "2026-11-03",
+   "source": "media/qa/tier-a.md (sl-EXT — regenerate сверх лимита 2/2, исключение §90.12 — задание оркестратора по D106; sl-YARD — retouch)",
+   "balance_before": 302.36,
+   "balance_after": 284.36,
+   "spent_vs_baseline_after": 156.75,
+   "stop_rule_270": "не достигнут (156,75)",
+   "group_spent": 4,
+   "jobs": 2,
+   "model": "nano_banana_pro (2k, 16:9, 2 рефа) — цена 2 кр. проверена get_cost 08:42Z этого дня, новых моделей нет",
+   "note": "баланс общий (другие группы тратили параллельно: 302,36 → 284,36 = 18 кр., из них sl — 4); use_unlim не использовался; inpaint NB 2.1 не использовался (вся ретушь локальная, 0 кр.)"
+  },
+  "tierB": {
+   "phase": "M5 · группа sl · tier B (+ решение по tier C)",
+   "date": "2026-11-03",
+   "positions_B": [
+    "sl-FIN-shell",
+    "sl-VIEW-yard-high",
+    "sl-VIEW-yard-low"
+   ],
+   "positions_C": [
+    "sl-INT2"
+   ],
+   "C_decision": "не делали: факт с начального баланса на момент решения 244,75 → 258,75 ≥ 230 (условие задания: C только при факте < 230; §90.12 «остаток пула < цены C + 10 → C нет»). sl-INT2 — фолбэк §90.15.6: «Отделка» — только INT1 с подписью варианта",
+   "price_check": {
+    "model": "nano_banana_pro",
+    "params": "2k, 3:2, 1 реф (edit sl-INT1)",
+    "get_cost": 2,
+    "table_90_4": 2,
+    "ok": true,
+    "at": "2026-11-03T10:40Z",
+    "note": "новых моделей нет; 16:9 — проверено 08:42Z"
+   },
+   "balance_log": [
+    {
+     "at": "10:40Z",
+     "before": "пакет 1 (sl-FIN-shell, sl-VIEW-yard-high)",
+     "balance": 284.36,
+     "spent_vs_baseline": 156.75
+    },
+    {
+     "at": "10:55Z",
+     "before": "пакет 2 (sl-VIEW-yard-low a)",
+     "balance": 196.36,
+     "spent_vs_baseline": 244.75
+    },
+    {
+     "at": "10:58Z",
+     "before": "пакет 3 (sl-VIEW-yard-low r1)",
+     "balance": 182.36,
+     "spent_vs_baseline": 258.75
+    },
+    {
+     "at": "11:00Z",
+     "after": "всё",
+     "balance": 180.36,
+     "spent_vs_baseline": 260.75
+    },
+    {
+     "at": "11:05Z",
+     "final_check": true,
+     "balance": 168.36,
+     "spent_vs_baseline": 272.75,
+     "note": "≥ 270 — порог урезания §90.12 перейдён общим расходом других групп уже после последнего задания sl; новых заданий sl после него не было"
+    }
+   ],
+   "stop_rule_270": "на момент заданий sl не достигнут (последнее — при 258,75); на финальной проверке 272,75 (расход других групп) — sl больше ничего не генерирует",
+   "group_spent": 8,
+   "plan_B_sl": 6,
+   "retry_pool_40pct": 2.4,
+   "cap": 8.4,
+   "jobs": 4,
+   "note": "баланс общий: другие группы параллельно потратили 284,36 → 180,36 = 104 кр., из них sl — 8; use_unlim не использовался; NB 2.1 inpaint не использовался (ретушь локальная, 0 кр.)"
+  }
+ },
+ "uploads": [
+  {
+   "media_id": "6ec5e671-f17e-40e7-8ce9-30266e5aef8b",
+   "file": "media/raw/sl-EXT.png",
+   "role": "финальный sl-EXT — реф 1 производных sl",
+   "superseded": "03.11: кадр заменён (sl-EXT r4, борд пересобран); этот media_id — старый sl-EXT r2 / его борд. Новые файлы не загружались (производных sl не генерировали); при ретрае производных — media_upload заново"
+  },
+  {
+   "media_id": "05bc762c-e140-422b-8652-5d1e1f6f262e",
+   "file": "media/raw/sl-BOARD.png",
+   "role": "борд sl — реф 2 производных",
+   "superseded": "03.11: кадр заменён (sl-EXT r4, борд пересобран); этот media_id — старый sl-EXT r2 / его борд. Новые файлы не загружались (производных sl не генерировали); при ретрае производных — media_upload заново"
+  },
+  {
+   "media_id": "7da125c5-bb4f-4a96-9fde-fc155ba48694",
+   "file": "media/raw/sl-AER.png",
+   "role": "финальный sl-AER — реф плиты вида high"
+  },
+  {
+   "media_id": "b89e8ed2-ae77-4eb3-8233-59ffc4f914e2",
+   "file": "media/raw/sl-VIEW-park-high.png",
+   "role": "финальный sl-VIEW-park-high — база правки low"
+  },
+  {
+   "media_id": "a791a98b-c642-419b-b25e-2c9af8345dcd",
+   "file": "media/raw/vl-INT1.png",
+   "sha256": "6fc92ffc4b0acf8976256078046fc2414310474e1c9b841407ab393cb8a281ea",
+   "role": "финальный vl-INT1 (approved в manifest-vl) — реф стиля sl-INT1"
+  },
+  {
+   "media_id": "84c53f06-5b91-4b78-bca6-f9a7cc2f643d",
+   "file": "media/raw/vl-LOBBY.png",
+   "sha256": "7695af133271a1fc78ed017b6117a970ad1b6f5fe26b78bd291f6aa6e76e777c",
+   "role": "финальный vl-LOBBY (approved в manifest-vl) — реф стиля sl-POOL"
+  },
+  {
+   "media_id": "4c0469cc-881f-4f9a-8a56-927143151104",
+   "file": "media/raw/sl-VIEW-yard-high.png",
+   "sha256": "2e7eef1907efc8cf8b47085e3bd225c2787d8bfb8611828ba48dc7d81921f4c7",
+   "role": "финальный sl-VIEW-yard-high (плита) — база правки sl-VIEW-yard-low"
+  }
+ ],
+ "jobs": [
+  {
+   "job_id": "68f09790-bbba-4042-9778-1eee862256aa",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:43:00Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084300_68f09790-bbba-4042-9778-1eee862256aa.png",
+   "id": "sl-EXT",
+   "attempt": "first (промпт шот-листа, реф vl-EXT media 23c8eb66)",
+   "file": "media/raw/candidates/sl-EXT-a.png",
+   "status": "rejected",
+   "reason": "зоны: К1 вплотную, кровля срезана, верх 22 % L* p5 18,5; нижний левый RMS 17,3 (аллея, стволы, тени); этажность: К2 6–7 эт. вместо 5"
+  },
+  {
+   "job_id": "0ab7a796-73e3-499c-a466-728076002c4a",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:44:54Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084454_0ab7a796-73e3-499c-a466-728076002c4a.png",
+   "id": "sl-EXT",
+   "attempt": "retry 1 (промпт изменён вручную: строгие зоны, 90 м по газону, без стволов на переднем плане)",
+   "file": "media/raw/candidates/sl-EXT-r1.png",
+   "status": "rejected",
+   "reason": "К1 5 эт. вместо 6 (цоколь + 3 + отступ); тёмная живая изгородь в нижнем левом секторе (RMS 25,8); К1 уходит за правый край, кровля на 7 % от верха"
+  },
+  {
+   "job_id": "bb390b09-ff18-434a-96c3-247e5cac20bd",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:47:48Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084748_bb390b09-ff18-434a-96c3-247e5cac20bd.png",
+   "id": "sl-EXT",
+   "attempt": "retry 2 (промпт: 110 м, этажность по рядам явно, весь низ — газон)",
+   "file": "media/raw/candidates/sl-EXT-r2.png",
+   "status": "superseded",
+   "reason": "лучшая композиция (оба дома целиком, небо сверху), К2 5 эт. верно; К1 снова 5 эт. → вставка этажа локально; третий дом у правого края → убран; нижний левый RMS 19,6 (тень на газоне) → выравнивание. 03.11 отклонён АД (qa/tier-a.md: голый газон без парка, QA 6); финал после ретуши — media/raw/candidates/sl-EXT-r2.retouched.png"
+  },
+  {
+   "job_id": "18c08882-5e2c-4100-9407-723230798a61",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:11:23Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_091123_18c08882-5e2c-4100-9407-723230798a61.png",
+   "id": "sl-AER",
+   "attempt": "first (промпт шот-листа, рефы [sl-EXT 6ec5e671, sl-BOARD 05bc762c])",
+   "file": "media/raw/sl-AER.orig.png",
+   "status": "accepted",
+   "reason": "паспорт ок; открытый бассейн у флигеля (0,4 %) и сидящая фигура у двери — локальная ретушь"
+  },
+  {
+   "job_id": "df794206-0d39-4899-b98b-cb8ed6e2ca0d",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:11:25Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_091125_df794206-0d39-4899-b98b-cb8ed6e2ca0d.png",
+   "id": "sl-YARD",
+   "attempt": "first (промпт шот-листа, рефы [sl-EXT, sl-BOARD])",
+   "file": "media/raw/sl-YARD.orig.png",
+   "status": "accepted",
+   "reason": "сплющенный 3-й этаж К1, «второй дом» в стекле двух окон, открытый бассейн у флигеля — локальная ретушь (0 кр.)"
+  },
+  {
+   "job_id": "c4111983-dbc6-4eeb-8b94-9161738e34d5",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:27:27Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_092727_c4111983-dbc6-4eeb-8b94-9161738e34d5.png",
+   "id": "sl-POOL",
+   "attempt": "first (промпт шот-листа, рефы [vl-LOBBY финал a791…→84c53f06, sl-BOARD])",
+   "file": "media/raw/sl-POOL.orig.png",
+   "status": "accepted",
+   "reason": "без дефектов; только грейд к vl-INT1"
+  },
+  {
+   "job_id": "e498deae-98c3-4a4e-a3df-a16aaf365496",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:27:26Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_092726_e498deae-98c3-4a4e-a3df-a16aaf365496.png",
+   "id": "sl-INT1",
+   "attempt": "first (промпт шот-листа, рефы [vl-INT1 финал a791a98b, sl-BOARD])",
+   "file": "media/raw/sl-INT1.orig.png",
+   "status": "accepted",
+   "reason": "без дефектов (книги без надписей); только грейд к vl-INT1"
+  },
+  {
+   "job_id": "2ed1da06-d70d-415d-b284-e7ad587f33e1",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:27:27Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_092727_2ed1da06-d70d-415d-b284-e7ad587f33e1.png",
+   "id": "sl-VIEW-park-high",
+   "attempt": "first (промпт шот-листа, реф [sl-AER финал 7da125c5])",
+   "file": "media/raw/candidates/sl-VIEW-park-high-a.png",
+   "status": "rejected",
+   "reason": "модель вернула копию референса (аэро с домами) вместо вида из окна"
+  },
+  {
+   "job_id": "3cc84735-6712-4bf5-a84d-c402842a0c5e",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:30:36Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_093036_3cc84735-6712-4bf5-a84d-c402842a0c5e.png",
+   "id": "sl-VIEW-park-high",
+   "attempt": "retry 1 (промпт изменён вручную: «не аэро, не копировать композицию реф», без домов)",
+   "file": "media/raw/sl-VIEW-park-high.orig.png",
+   "status": "accepted",
+   "reason": "вид ок; горизонт 0,15 → «подъём объектива» небом 278 px (0 кр.) → 0,33"
+  },
+  {
+   "job_id": "725068e1-5d93-424d-8925-1ee63a2ec575",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:33:45Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_093345_725068e1-5d93-424d-8925-1ee63a2ec575.png",
+   "id": "sl-VIEW-park-low",
+   "attempt": "first, правка от sl-VIEW-park-high (промпт шот-листа, реф [VIEW-high финал b89e8ed2])",
+   "file": "media/raw/sl-VIEW-park-low.orig.png",
+   "status": "accepted",
+   "reason": "липовая аллея, стволы, гравий, изгороди; горизонт 0,55 → кроп 1920×1080 → 0,36"
+  },
+  {
+   "job_id": "ac9e2584-00aa-4db4-8a56-74fd472416d3",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:58:47Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_095847_ac9e2584-00aa-4db4-8a56-74fd472416d3.png",
+   "id": "sl-EXT",
+   "attempt": "retry 3 (сверх лимита, промпт АД: аллея партера sl-AER, 70 м, двойной ряд стриженых лип справа) — refs [vl-EXT media 23c8eb66 — стиль, sl-AER media 7da125c5 — те же дома и партер]",
+   "prompt_file": "media/prompts/sl/sl-EXT.r3.prompt.txt",
+   "file": "media/raw/candidates/sl-EXT-r3.png",
+   "status": "rejected",
+   "reason": "К1 5 эт. (цоколь + 3 + аттик) вместо 6; третий дом со скатной кровлей слева за липами; камера ≈ 35 м — кровля К1 на 8 % от верха, места на вставку этажа нет; нижний левый RMS 25,1 (тёмные бордюры самшита); верх 22 % p5 71,2"
+  },
+  {
+   "job_id": "3ff797a7-e262-44c6-83b0-aaeb31958526",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:05:09Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_100509_3ff797a7-e262-44c6-83b0-aaeb31958526.png",
+   "id": "sl-EXT",
+   "attempt": "retry 4 (сверх лимита; r3 + 110 м, доли кадра для К1, «count the storeys», открытый газон слева внизу, «no other houses») — те же рефы",
+   "prompt_file": "media/prompts/sl/sl-EXT.r4.prompt.txt",
+   "file": "media/raw/sl-EXT.orig.png",
+   "status": "selected-base",
+   "reason": "лучшая композиция: липовая аллея из стриженых лип справа, газонный партер, изгороди, флигель с арочными окнами у правого края (паспорт); К2 5 эт. верно; К1 снова 5 эт. → вставка этажа локально; кроны ближних лип в верхних 22 % (p5 45,9) → подстрижка; нижний левый RMS 20,2 → газон и дымка"
+  },
+  {
+   "job_id": "b10d00b7-460b-41f9-8bb9-096541cceb1e",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:40:37Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104037_b10d00b7-460b-41f9-8bb9-096541cceb1e.png",
+   "id": "sl-FIN-shell",
+   "attempt": "first (промпт шот-листа без изменений, реф sl-INT1 = job e498deae — неизменённый результат, sl-INT1 правился только грейдом)",
+   "prompt_file": "media/prompts/sl/sl-FIN-shell.a.prompt.txt",
+   "file": "media/raw/sl-FIN-shell.orig.png",
+   "status": "accepted",
+   "reason": "окна, французские балконы, проёмы совпадают с sl-INT1 (сдвиг 0 px); монолит без отделки, без надписей; только грейд"
+  },
+  {
+   "job_id": "d185ab10-9fb3-4f0a-ab80-a105447d01b6",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:40:37Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104037_d185ab10-9fb3-4f0a-ab80-a105447d01b6.png",
+   "id": "sl-VIEW-yard-high",
+   "attempt": "first (промпт шот-листа + поправка по опыту 4 групп: «не аэро», реф — только архитектура и цвет, не камера; явная этажность дома напротив), реф sl-AER media 7da125c5",
+   "prompt_file": "media/prompts/sl/sl-VIEW-yard-high.a.prompt.txt",
+   "file": "media/raw/sl-VIEW-yard-high.orig.png",
+   "status": "accepted",
+   "reason": "вид во двор: партер с гравием, самшит, тисовые конусы, липы парка справа, дом напротив — цоколь + 4 + отступающий = К1 (6 эт.); у левого края угол третьего дома и табличка на углу → локальная ретушь; горизонт 0,376 → 0,35 сдвигом"
+  },
+  {
+   "job_id": "44a433eb-4d98-4130-9df6-e860450e98ac",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:56:14Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105614_44a433eb-4d98-4130-9df6-e860450e98ac.png",
+   "id": "sl-VIEW-yard-low",
+   "attempt": "first, правка от sl-VIEW-yard-high (промпт шот-листа + фраза о срезанных верхних этажах и наклоне −5,5°), реф media 4c0469cc",
+   "prompt_file": "media/prompts/sl/sl-VIEW-yard-low.a.prompt.txt",
+   "file": "media/raw/sl-VIEW-yard-low.orig.png",
+   "status": "accepted",
+   "reason": "после r1 выбран как база: тот же двор и дом, камера ≈ 3–4 м; горизонт 0,50 (камера без наклона) → «опускание объектива» 230 px (0 кр.) → 0,345; дальний павильон в парке → клон"
+  },
+  {
+   "job_id": "a3a2b94e-fbe2-4c8a-b806-0414a034d2c1",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:58:52Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105852_a3a2b94e-fbe2-4c8a-b806-0414a034d2c1.png",
+   "id": "sl-VIEW-yard-low",
+   "attempt": "retry 1 (промпт изменён вручную: «выше стоящего человека, смотрим чуть вниз на кроны самшита», горизонт на трети), тот же реф",
+   "prompt_file": "media/prompts/sl/sl-VIEW-yard-low.r1.prompt.txt",
+   "file": "media/raw/candidates/sl-VIEW-yard-low-r1.png",
+   "status": "rejected",
+   "reason": "камера снова высоко (≈ уровень 5-го этажа дома напротив) и круто вниз: горизонт ≈ 0,05, двор как у high — дубль верхней полосы; исправить сдвигом нельзя (здание и кроны до верхнего края). Ретрай 2 не тратили: попытка a исправима локально"
+  }
+ ],
+ "frames": [
+  {
+   "id": "sl-EXT",
+   "job_id": "3ff797a7-e262-44c6-83b0-aaeb31958526",
+   "file": "media/raw/sl-EXT.png",
+   "orig": "media/raw/sl-EXT.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "media_id": null,
+   "sha256": "a853295b15e5b574e83db3609e81e880140af294ed16c30d2f14722cc7862bb8",
+   "focus": [
+    0.56,
+    0.42
+   ],
+   "horizonY": 0.72,
+   "crops_check": "превью кропов по cropBox (мастер 2560×1429): 21x9 — верх кропа y 52, кровля К1 ≈ 144 (8 % от верха кропа); og — y 0–1340, кровля и газон в кадре; m115/4x5/1x1 — К1 целиком",
+   "camera_fact": {
+    "az": "≈ 300–320 (по сходу аллеи и фасадов); свет — контровой спереди-слева (ореол в левом верхнем углу, торец К1 в тени, тени стволов к камере вправо), как у прежнего sl-EXT и vl-EXT; в шот-листе — за правым плечом",
+    "h": 1.6,
+    "lens": 24,
+    "dist": "≈ 60–70 м до К1 (по масштабу этажа)"
+   },
+   "retries": 4,
+   "retries_note": "2/2 по §90.12 (r1, r2 — 03.11 утро) + 2 по исключению для tier A без фолбэка (r3, r4 — переделка по qa/tier-a.md)",
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/storey-insert-persp-fol.cjs + storey-persp.sl-EXT-r4.json",
+     "credits": 0,
+     "what": "К1: цоколь + 3 + аттик = 5 эт. → вставлен 4-й типовой этаж: фасад y4 = 597 − 0,1266(x − 1120), шаг 121–147 (замер по 6 колонкам окон), торец — сход VP ≈ (2168, 983); карниз, аттик, кровля подняты; небо — маской заливки (skyFlood), без «светлого прямоугольника»; свесы карниза слева/справа — overhang со средним небом + шум",
+     "file": "media/raw/work/sl-EXT.storey.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/side-bay-fill.cjs + side-bay-fill.sl-EXT-r4.json",
+     "credits": 0,
+     "what": "торец К1 x 1816–1907: нижняя часть вставленного этажа (источник закрыт кроной липы перед торцом) — из первого простенка у угла по перспективе торца (u = 1/s − 1, тот же Yc), 4081 px",
+     "file": "media/raw/work/sl-EXT.storey2.png"
+    },
+    {
+     "step": 3,
+     "tool": "tools/col-interp.cjs 1889,1906 586,676 578,586 678,694",
+     "credits": 0,
+     "what": "концевая пилястра торца — гладкая вертикальная интерполяция (без шва карниза)",
+     "file": "media/raw/work/sl-EXT.storey3.png"
+    },
+    {
+     "step": 4,
+     "tool": "tools/sky-fill.cjs + sky-fill.sl-EXT.json",
+     "credits": 0,
+     "what": "ближние кроны правого ряда лип (x ≥ 2440) уходили за верхний край → подстрижены до y ≈ 350–372 (≈ 23–24 % от верха; следующая липа ряда — 385, перспектива ряда сохранена), выше — синтез неба (полином + шум σ 1,75)",
+     "file": "media/raw/work/sl-EXT.sky.png"
+    },
+    {
+     "step": 5,
+     "tool": "tools/lawn-even.cjs 74 0.95 1140 1260 14 3 → tools/xblend.cjs 1500,1900",
+     "credits": 0,
+     "what": "газон переднего плана слева от аллеи: низкочастотная яркость к L* 74 (роса в контровом свете), полосы покоса мягче; растушёвка по x 1500–1900 — аллея и правый газон не тронуты",
+     "file": "media/raw/work/sl-EXT.lawn.png"
+    },
+    {
+     "step": 6,
+     "tool": "tools/calm-ll.cjs + calm-ll.sl-EXT.haze.json (α 0,26); + calm-ll.sl-EXT.mist.json (α 0,24)",
+     "credits": 0,
+     "what": "воздушная дымка на дальнем плане слева от К1 (К2, лес, изгородь у К2; край — по левой кромке К1) и низкий утренний туман над партером на линии изгородей",
+     "file": "media/raw/work/sl-EXT.retouched.png"
+    },
+    {
+     "step": 7,
+     "tool": "tools/clone-patch.cjs 878,1438,116,34 160,6 6; 1030,1508,28,24 -70,0 4",
+     "credits": 0,
+     "what": "тёмная проплешина и опавший лист на газоне переднего плана",
+     "file": "media/raw/work/sl-EXT.final.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "без доп. грейда: исходник NB Pro уже в стиле vl-EXT (реф 1); grade --to vl-EXT --gamma 1 дал каналы 1,022/1,003/0,976 без улучшения Δb* — не применён"
+    ],
+    "after": {
+     "db": -1.29,
+     "da": 0.09,
+     "dLp50": 13.66
+    },
+    "grain": "нет (как vl-EXT)"
+   },
+   "qa": {
+    "checks": {
+     "1_passport": {
+      "pass": true,
+      "note": "К1 (ближний, в центре) 6 эт. = цоколь с рустом + 4 типовых + отступающий аттик с террасами; К2 (слева, дальше) 5 эт. = цоколь + 3 + аттик; флигель с арочными окнами у правого края за липами (как на sl-AER справа от К1); третьего дома нет; машин нет; штукатурка #EDE6DA, бронзовые рамы, французские балконы, пилястры, карниз. Сверено с sl-AER и sl-YARD (контакт-лист): те же дома, флигель, гравийные аллеи, изгороди"
+     },
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.07,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 100–300 % по фасадам, аттику, флигелю, аллее, кромке кроны",
+      "found": 0,
+      "pass": true,
+      "note": "на аттике — настенные бра и вазоны, у входа К2 — фонарь на столбе: не текст"
+     },
+     "4_rails_windows_reflections": {
+      "pass": true,
+      "note": "стык вставки на фасаде на 100 % не виден; на торце (x 1816–1907) у балконов 3-го и 4-го простенков ступеньки ≤ 3 px на 300 %; в стекле — небо и шторы, второго дома нет"
+     },
+     "5_shadows": {
+      "pass": true,
+      "method": "визуально (shadow не реализован)",
+      "note": "свет спереди-слева, контровой; согласован внутри кадра; отклонение от промпта (за правым плечом) — как у прежнего sl-EXT и vl-EXT"
+     },
+     "6_zones": {
+      "tool": "tools.mjs zones",
+      "top22_Lp5": 83.14,
+      "lowerLeft_Lrms": 11.79,
+      "pass": true,
+      "note": "до ретуши r4: 45,9 / 20,15; кровля К1 после вставки этажа ≈ 10 % от верха, но верх 22 % проходит (небо светлое, кроны подстрижены)"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": -1.29,
+      "da": 0.09,
+      "dLp50": 13.66,
+      "pass": false,
+      "note": "Δb* в норме; ΔL* p50 — по содержанию (high-key: небо, белая штукатурка, газон в росе), как у прежнего sl-EXT (12,57)"
+     },
+     "8_overlay": "n/a (не правка)",
+     "10_banding": {
+      "avif_q45_768w_KB": 20.6,
+      "avif_q45_1920w_KB": 128.8,
+      "visible_steps": false,
+      "pass": true,
+      "note": "растяжка ×2,2 — блоки AVIF как у vl-EXT, ступеней нет"
+     },
+     "13_budget_preview": {
+      "hero_768w_le_42": true,
+      "hero_1920w_le_150": true
+     },
+     "14_photocontrast": "не запускался (qa, после импорта)"
+    },
+    "verdict": "approved-with-deviations",
+    "notes": "Кадр на приёмку АД. Отклонения: ΔL* p50 по содержанию; свет контровой спереди-слева (как у всех EXT группы); К1 крупнее брифа (кровля ≈ 10 % от верха вместо 26–30 %, горизонт 0,72 вместо 0,60) — геометрия генерации, зоны QA 6 при этом проходят; К2 частично в левых 40 %. Вставка этажа — локальная ретушь: новая полоса этажа К1 ≈ 2,8 % площади (фасад + торец), выше — сдвиг без синтеза"
+   }
+  },
+  {
+   "id": "sl-BOARD",
+   "job_id": null,
+   "file": "media/raw/sl-BOARD.png",
+   "w": 1024,
+   "h": 1024,
+   "media_id": null,
+   "sha256": "8063dee04a0739709668fc8e0b274f5048c4233d3e7bc451dba653fa052537aa",
+   "coords": "media/boards/sl-BOARD.json",
+   "credits": 0,
+   "retries": 0,
+   "qa": {
+    "checks": {
+     "patches": [
+      "цоколь с рустом, пояс и пилястры К1 (1200,880,256)",
+      "бронзовые рамы + чёрные французские балконы (1440,450,256)",
+      "гравий аллеи (2100,1270,256)",
+      "стриженые кроны лип (1790,780,256)"
+     ],
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     }
+    },
+    "verdict": "approved",
+    "notes": "tools.mjs board sl; в новом sl-EXT есть гравий — набор патчей как в шот-листе (штукатурка, рама с балконом, гравий, листва липы)"
+   },
+   "rebuilt": "2026-11-03 из нового sl-EXT (r4); прежний — media/raw/candidates/sl-BOARD.prev.png"
+  },
+  {
+   "id": "sl-AER",
+   "job_id": "18c08882-5e2c-4100-9407-723230798a61",
+   "file": "media/raw/sl-AER.png",
+   "orig": "media/raw/sl-AER.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "media_id": "7da125c5-bb4f-4a96-9fde-fc155ba48694",
+   "sha256": "3f2d9f57b521421482f3e1e1e8a420df820450059e24b7310cf5f3367954aa03",
+   "focus": [
+    0.6,
+    0.45
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/key-clone.cjs 2060,1110,330,150 -640,20 20 5 3 2",
+     "credits": 0,
+     "what": "открытый бассейн у флигеля (вне паспорта: бассейн — внутри флигеля) → газонный партер из освещённого газона того же кадра, 0,39 %",
+     "file": "media/raw/work/sl-AER.pool.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/clone-patch.cjs 2156,1074,54,52 -62,0 4",
+     "credits": 0,
+     "what": "сидящая фигура у двери флигеля",
+     "file": "media/raw/work/sl-AER.retouched.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "grade --style --lift 0.03 (остальное 0)",
+     "grade --to vl-EXT --gamma 1: каналы 0,97 / 1,005 / 1,03"
+    ],
+    "after": {
+     "Lp5": 21.1,
+     "Lp50": 57.1,
+     "neutral_b": 2.31
+    }
+   },
+   "qa": {
+    "checks": {
+     "1_passport": {
+      "pass": true,
+      "note": "К1 6 эт. (цоколь + 4 + отступающий с террасами), К2 5 эт. (цоколь + 3 + отступающий) — обе грани; одноэтажный флигель с арочными окнами и бассейном внутри; гравийные аллеи, стриженые изгороди, липы; машин нет; ворота с пилонами у въезда, на кровлях небольшие блоки вентиляции"
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "method": "зум 200 % (ворота, кровли, флигель)"
+     },
+     "4_rails_windows": {
+      "pass": true
+     },
+     "5_shadows": {
+      "pass": true,
+      "method": "визуально",
+      "note": "свет справа-сзади, тени влево и от камеры"
+     },
+     "7_grade": {
+      "db": 2.3,
+      "da": 0.23,
+      "dLp50": -10.4,
+      "pass": false,
+      "note": "Δb* в норме; ΔL* p50 — по содержанию (кроны), как у vl-AER (−12,7)"
+     },
+     "people": "2 далёкие фигуры < 1 % высоты, без лиц"
+    },
+    "verdict": "approved-with-deviations",
+    "notes": "единственное отклонение — ΔL* p50 по содержанию"
+   }
+  },
+  {
+   "id": "sl-YARD",
+   "job_id": "df794206-0d39-4899-b98b-cb8ed6e2ca0d",
+   "file": "media/raw/sl-YARD.png",
+   "orig": "media/raw/sl-YARD.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "020fc66e4250f619281994fc5016131665563b2073e74743b19c51432db4790e",
+   "focus": [
+    0.5,
+    0.55
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/floor-replace-persp.cjs + floor-replace.sl-YARD.json",
+     "credits": 0,
+     "what": "К1: 3-й типовой этаж сплющен (шаг 118 вместо 172 на фасаде, 93–122 вместо 129–168 на торце, окна ниже) → копия нормального этажа, верх здания поднят на Δ 36–54 px",
+     "file": "media/raw/work/sl-YARD.floor.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/clone-patch.cjs 2159,518,76,128 200,0 2 ; 2159,690,76,128 200,0 2",
+     "credits": 0,
+     "what": "«второй дом» в стекле левого окна 2-го и 3-го рядов → стекло с отражением неба из соседнего окна",
+     "file": "media/raw/work/sl-YARD.glass.png"
+    },
+    {
+     "step": 3,
+     "tool": "tools/band-paste.cjs + band-paste.sl-YARD.json; tools/key-clone.cjs 0,1290,450,200 260,0 12 4 2 2",
+     "credits": 0,
+     "what": "открытый бассейн перед флигелем (вне паспорта) → стриженая изгородь до бортика (освещённый верх изгороди справа), 1,28 %; остатки воды в просветах — клон",
+     "file": "media/raw/work/sl-YARD.retouched.png"
+    },
+    {
+     "step": 4,
+     "tool": "tools/endface-blank.cjs + endface-blank.sl-YARD.json",
+     "credits": 0,
+     "what": "торец К1 (x 1755–1972, ≈ 1 % кадра): 4 колонки окон в сильном ракурсе читались как ≈ 7 рядов. Оставлен простенок у угла (x 1909–1933: 4 окна с французскими балконами = 4 типовых этажа, по поясам фасада в перспективе VP (1270, 1110)), простенки B, C, D заглушены гладкой штукатуркой (гармоническое заполнение между пилястрами + зерно σ 0,56; листва кроны слева сохранена); цоколь с 4 проёмами не тронут",
+     "file": "media/raw/work/sl-YARD.endface.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "grade --style --sat -0.04 --lift 0.035 (тени изгородей были «в ноль», L* p5 5,6)",
+     "grade --to vl-EXT: каналы 0,97 / 1,006 / 1,03, γ 0,85"
+    ],
+    "after": {
+     "Lp5": 16.5,
+     "Lp50": 60.1,
+     "neutral_b": 2.11
+    }
+   },
+   "qa": {
+    "checks": {
+     "1_passport": {
+      "pass": true,
+      "note": "после ретуши К1 6 эт. (цоколь + 4 равных + отступающий); торец К1 — одно окно на этаж (4) у угла, этажи совпадают с главным фасадом; К2 за кроной — цоколь + 3 видимых; флигель одноэтажный с арочными окнами, бассейн внутри; машин нет"
+     },
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.03,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "4_rails_windows_reflections": {
+      "pass": true,
+      "note": "после ретуши «второго дома» в стекле нет"
+     },
+     "5_shadows": {
+      "pass": true,
+      "method": "визуально",
+      "note": "верхние этажи в солнце, земля в светлой тени, тени вперёд-вправо"
+     },
+     "7_grade": {
+      "db": 2.11,
+      "da": 0.2,
+      "dLp50": -7.45,
+      "pass": false,
+      "note": "Δb* в норме; ΔL* p50 — по содержанию (кроны и изгороди)"
+     },
+     "people": "2 далёкие фигуры со спины, ≈ 3,7 % высоты — в норме §90.2 п. 6",
+     "13_budget_preview": {
+      "avif_1440w_q50_KB": 212.7,
+      "avif_1440w_q42_KB": 155.7,
+      "limit_B04_1440w": 160,
+      "note": "проходит только на q42 (пресет места) — проверит budget.mjs"
+     },
+     "8_overlay_vs_prev": {
+      "tool": "tools.mjs overlay candidates/sl-YARD.prev.png sl-YARD.png",
+      "edgeP95px": 1,
+      "pass": true,
+      "note": "изменён только торец"
+     }
+    },
+    "verdict": "approved-with-deviations",
+    "notes": "отклонение — ΔL* p50 по содержанию и бюджет 1440w только на q42; 03.11 — торец К1 перестроен по замечанию АД (одно окно на этаж)"
+   },
+   "prev": "media/raw/candidates/sl-YARD.prev.png (до перестройки торца)"
+  },
+  {
+   "id": "sl-POOL",
+   "job_id": "c4111983-dbc6-4eeb-8b94-9161738e34d5",
+   "file": "media/raw/sl-POOL.png",
+   "orig": "media/raw/sl-POOL.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "5111fe50f3414b2ae95787657d7726f84e7eb557ddd8945a4ecc203e661966b8",
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "grade": {
+    "steps": [
+     "grade --to vl-INT1: каналы 0,97 / 1,001 / 1,03, γ 1,15"
+    ],
+    "after": {
+     "Lp5": 33.7,
+     "Lp50": 57.1,
+     "neutral_b": 3.95
+    }
+   },
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": 0.0,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "4_windows_reflections": {
+      "pass": true,
+      "note": "за арочными окнами газон и кроны, зданий нет"
+     },
+     "7_grade": {
+      "to": "vl-INT1",
+      "db": 1.94,
+      "da": 0.28,
+      "dLp50": 2.06,
+      "pass": true
+     },
+     "people": "нет",
+     "content": "бассейн ≈ 20 м в светлом камне, арочные окна с бронзовыми рамами слева, кессонный белый потолок, 3 тиковых лежака (в промпте 2) — допустимо"
+    },
+    "verdict": "approved",
+    "notes": ""
+   }
+  },
+  {
+   "id": "sl-INT1",
+   "job_id": "e498deae-98c3-4a4e-a3df-a16aaf365496",
+   "file": "media/raw/sl-INT1.png",
+   "orig": "media/raw/sl-INT1.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "5eab43b88dfff884678c567400532778cdd603216177ba87dd51899383ca21f8",
+   "focus": [
+    0.45,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "grade": {
+    "steps": [
+     "grade --to vl-INT1: каналы 0,97 / 1,012 / 1,03, γ 1,15 → ΔL* 3,3",
+     "повтор grade --to vl-INT1: 0,984 / 1,004 / 1,014, γ 1,10"
+    ],
+    "after": {
+     "Lp5": 17.1,
+     "Lp50": 55.1,
+     "meanChroma": 13.3,
+     "neutral_a": 1.09,
+     "neutral_b": 1.95
+    }
+   },
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": -0.03,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "книги на полках без надписей (зум 200 %)"
+     },
+     "4_windows_reflections": {
+      "pass": true,
+      "note": "три окна 2,8 м с бронзовыми рамами и французскими балконами, за ними кроны лип; зданий в стекле нет"
+     },
+     "7_grade": {
+      "to": "vl-INT1",
+      "db": -0.06,
+      "da": 0.31,
+      "dLp50": 0.09,
+      "pass": true
+     },
+     "content": "ёлочка из дуба, панели-молдинги, карниз, камин из известняка, льняные диваны, латунный торшер, дубовые стеллажи (левый светлее правого — по свету)"
+    },
+    "verdict": "approved",
+    "notes": "caption шот-листа: «Дизайн-проект за доплату. Мебель и декор не входят в стоимость»"
+   }
+  },
+  {
+   "id": "sl-VIEW-park-high",
+   "job_id": "3cc84735-6712-4bf5-a84d-c402842a0c5e",
+   "file": "media/raw/sl-VIEW-park-high.png",
+   "orig": "media/raw/sl-VIEW-park-high.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "media_id": "b89e8ed2-ae77-4eb3-8233-59ffc4f914e2",
+   "sha256": "5817642f0becee8235eb173e2f0380cfda14d92686b37680619d161c22da1164",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.33,
+   "retries": 1,
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/sky-rise-cols.cjs 278 40 6 24",
+     "credits": 0,
+     "what": "«подъём объектива»: кадр сдвинут вниз на 278 px (низ — подножия лип у дорожки — обрезан), сверху ровное небо по столбцам верхних 40 строк + шум σ 1,8; горизонт 0,15 → 0,33. Вертикали не меняются",
+     "file": "media/raw/work/sl-VIEW-park-high.shift.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "grade --to vl-EXT: каналы 0,97 / 0,991 / 1,03, γ 0,96"
+    ],
+    "after": {
+     "Lp5": 13.2,
+     "Lp50": 67.2,
+     "neutral_b": 2.4
+    }
+   },
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": 0.11,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "7_grade": {
+      "db": 2.39,
+      "da": 0.42,
+      "dLp50": -0.34,
+      "pass": true
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 15.6,
+      "avif_q45_1920w_KB": 91.3,
+      "visible_steps": false,
+      "pass": true
+     },
+     "11_horizon": {
+      "horizonY": 0.33,
+      "level": true,
+      "pass": true
+     },
+     "frame_rails_buildings_in_view": "нет",
+     "light": "солнце спереди-слева за кадром, контровая дымка, тени к камере и вправо — как в промпте",
+     "13_budget_preview": {
+      "avif_1440w_q50_KB": 65.4,
+      "limit_view_1440w": 90,
+      "pass": true
+     },
+     "content": "кроны лип, аллеи и газоны парка, луга и далёкая опушка в дымке (≈ 1,8 км). Высота точки на вид больше 16,4 м (взгляд поверх крон) — иллюстрация, подпись «Фактический вид может отличаться»"
+    },
+    "verdict": "approved",
+    "notes": "первая попытка (2ed1da06) — копия референса sl-AER, отклонена"
+   }
+  },
+  {
+   "id": "sl-VIEW-park-low",
+   "job_id": "725068e1-5d93-424d-8925-1ee63a2ec575",
+   "file": "media/raw/sl-VIEW-park-low.png",
+   "orig": "media/raw/sl-VIEW-park-low.orig.png",
+   "w": 1920,
+   "h": 1080,
+   "sha256": "41de25268e05aa3accbf8b87923ecca184c83989b498c55a4f38416b7d7d4fbe",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.36,
+   "retries": 0,
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "sharp extract 416,456,1920,1080",
+     "credits": 0,
+     "what": "кроп по центру аллеи: горизонт 0,55 → 0,36 (верх крон обрезан). Мастер 1920 px (< 2560, без апскейла) — для вида на лоте [540…1440] хватает",
+     "file": "media/raw/work/sl-VIEW-park-low.crop.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "grade --to vl-EXT (γ 0,85) ×2",
+     "grade --to vl-EXT --gamma 1 (только каналы): итог Δb* 3,93"
+    ],
+    "after": {
+     "Lp5": 23.2,
+     "Lp50": 48.5,
+     "neutral_b": 3.93
+    }
+   },
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tiltDeg": -0.06,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "7_grade": {
+      "db": 3.93,
+      "da": -0.3,
+      "dLp50": -19.05,
+      "pass": false,
+      "note": "Δb* в норме (на границе); ΔL* p50 — по содержанию (стволы, тень изгородей)"
+     },
+     "8_overlay": {
+      "edgeP95px": 276,
+      "pass": false,
+      "note": "неприменимо по смыслу: правка от high меняет высоту камеры (16,4 → 5,3 м), геометрия совпасть не может"
+     },
+     "11_horizon": {
+      "horizonY": 0.36,
+      "level": true,
+      "pass": true
+     },
+     "frame_rails_buildings_in_view": "нет",
+     "13_budget_preview": {
+      "avif_1440w_q50_KB": 156.9,
+      "avif_1440w_q42_KB": 107.1,
+      "limit_view_1440w": 90,
+      "pass": false,
+      "note": "фактура гравия и коры; композит с рамой закроет ≈ 25 % кадра — окончательно budget.mjs; при превышении — grain 0 / q42"
+     },
+     "content": "стволы старых лип аллеи, гравий, стриженые изгороди, утренняя контровая дымка; точка выглядит ниже 5,3 м (≈ уровень глаз) — иллюстрация"
+    },
+    "verdict": "approved-with-deviations",
+    "notes": "отклонения: ΔL* p50 по содержанию, overlay неприменим, бюджет 1440w под вопросом, мастер 1920 px"
+   }
+  },
+  {
+   "id": "sl-FIN-shell",
+   "job_id": "b10d00b7-460b-41f9-8bb9-096541cceb1e",
+   "file": "media/raw/sl-FIN-shell.png",
+   "orig": "media/raw/sl-FIN-shell.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "media_id": null,
+   "sha256": "1aaa4d501dbfa9ccc252754c522971b4a30e875c21e7768e7ca688ab9ccbe850",
+   "sha256_orig": "33ca7faf0ebd0d558348613daec90c7f1c38c985155a4a1edf7daeac5036c99e",
+   "focus": [
+    0.45,
+    0.5
+   ],
+   "horizonY": null,
+   "retries": 0,
+   "grade": {
+    "steps": [
+     "grade --to vl-INT1: каналы 0,97 / 1,008 / 1,03, γ 1,01"
+    ],
+    "after": {
+     "db": 2.5,
+     "da": 0.28,
+     "dLp50": 0.07
+    }
+   },
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.01,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "method": "кропы 100 % стен, пола, откосов: раковины и стяжные отверстия опалубки, маркировок и надписей нет"
+     },
+     "4_windows_reflections": {
+      "pass": true,
+      "note": "три окна с бронзовыми рамами и французскими балконами целы; за стеклом те же кроны лип, что в sl-INT1; зданий в стекле нет"
+     },
+     "7_grade": {
+      "to": "vl-INT1",
+      "db": 2.5,
+      "da": 0.28,
+      "dLp50": 0.07,
+      "pass": true,
+      "vs_sl-INT1": {
+       "db": 2.55,
+       "dLp50": -0.02
+      }
+     },
+     "8_overlay": {
+      "tool": "tools.mjs overlay sl-INT1.orig sl-FIN-shell",
+      "edgeP95px_full": 56.33,
+      "zone_windows": {
+       "box_1600w": [
+        40,
+        180,
+        870,
+        450
+       ],
+       "edgeP95px": 7,
+       "best_shift_px": [
+        0,
+        0
+       ],
+       "corr": 0.805
+      },
+      "pass": true,
+      "note": "p95 по всему кадру — убранная мебель, стеллажи, молдинги и фактура бетона (контуры есть только в одном кадре); по зоне окон контуры рам совпадают, лучший сдвиг 0 px (граница ≤ 4 px)"
+     },
+     "13_budget_preview": {
+      "avif_768w_q50_KB": 12.8,
+      "avif_1440w_q50_KB": 41.9,
+      "limit_interior_1440w": 160,
+      "pass": true
+     },
+     "people": "нет",
+     "content": "монолит: стены и потолок с рисунком щитов опалубки, черновой бетонный пол, окна и французские балконы установлены; карниза, молдингов, камина, встроенных стеллажей и мебели нет; утреннее солнце пятнами на правой стене"
+    },
+    "verdict": "approved",
+    "notes": "caption шот-листа «Без отделки: так квартира передаётся». Замечание: в полу у окон остались решётки внутрипольных конвекторов из sl-INT1 (инженерия, не отделка) — оставлены"
+   }
+  },
+  {
+   "id": "sl-VIEW-yard-high",
+   "job_id": "d185ab10-9fb3-4f0a-ab80-a105447d01b6",
+   "file": "media/raw/sl-VIEW-yard-high.png",
+   "orig": "media/raw/sl-VIEW-yard-high.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "media_id": "4c0469cc-881f-4f9a-8a56-927143151104",
+   "sha256": "2e7eef1907efc8cf8b47085e3bd225c2787d8bfb8611828ba48dc7d81921f4c7",
+   "sha256_orig": "392e2a5f3a3c83ea9aa4b4303595d4b68e67cf57c977ec339e3daec55c8dbfb7",
+   "focus": [
+    0.4,
+    0.5
+   ],
+   "horizonY": 0.35,
+   "retries": 0,
+   "camera_fact": {
+    "az": "≈ 315 (вид во двор)",
+    "h": "≈ 13–16 м (линия горизонта — 4-й/5-й этаж дома напротив)",
+    "lens": "≈ 35",
+    "note": "дом напротив сгенерирован 6-этажным (цоколь + 4 + отступающий) — это К1 по паспорту; читается как вид из 5-го этажа К2 на К1 через двор (в промпте — «5 storeys», модель взяла К1 с рефа)"
+   },
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/view-fall.cjs + view-fall.sl-VIEW-yard-high.json",
+     "credits": 0,
+     "what": "угол третьего дома у левого края (вне паспорта; виден полосой x 200–268 между шторой и стеклом рамы): выступ карниза — небом (вертикальная интерполяция + шум σ 1,2), тело x 150–262 — растяжением просвета между домами (деревья, пилон ворот, газон; без повторов и шва); «опускание объектива» на 40 px: горизонт 0,376 → 0,350, нижние 40 строк — отражение (под подоконником рамы)",
+     "file": "media/raw/work/sl-VIEW-yard-high.fall.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools.mjs grade --to vl-EXT (γ 0,85) → tools/green-olive.cjs 0.3 3 10",
+     "credits": 0,
+     "what": "грейд к vl-EXT; газон «гольф-поля» (тон 115°) → оливковый тон серии (108°, как sl-YARD/sl-AER/vl-EXT)",
+     "file": "media/raw/work/sl-VIEW-yard-high.olive.png"
+    },
+    {
+     "step": 3,
+     "tool": "tools/clone-patch.cjs 286,850,20,14 22,0 3",
+     "credits": 0,
+     "what": "табличка (псевдономер) на углу цоколя дома напротив",
+     "file": "media/raw/work/sl-VIEW-yard-high.plq.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "grade --to vl-EXT: каналы 0,97 / 1,005 / 1,03, γ 0,85",
+     "green-olive k 0,3"
+    ],
+    "after": {
+     "db": 3.03,
+     "da": 0.61,
+     "dLp50": -14.9,
+     "green_hue": 108.1,
+     "green_C": 31.4
+    }
+   },
+   "qa": {
+    "checks": {
+     "1_passport": {
+      "pass": true,
+      "note": "в кадре один дом квартала — 6 эт. (цоколь + 4 + отступающий с террасой) = К1; неоклассика, тёплая белая штукатурка, бронзовые рамы, чёрные французские балконы; третий дом у левого края убран; машин нет; ворота с пилонами у въезда — как на sl-AER"
+     },
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.08,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 1,
+      "fixed": true,
+      "pass": true,
+      "method": "зум 200 %: аттик, кровля, вход, ворота; табличка на углу цоколя — убрана клоном"
+     },
+     "4_rails_windows_reflections": {
+      "pass": true,
+      "note": "окна со шторами, балконы целы, отражений «второго дома» нет"
+     },
+     "7_grade": {
+      "db": 3.03,
+      "da": 0.61,
+      "dLp50": -14.9,
+      "pass": false,
+      "note": "Δb* в норме; ΔL* p50 — по содержанию (18 % кадра — газон и кроны, двор в тени своего дома), гамма упёрлась в 0,85; как у sl-VIEW-park-low"
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 21.6,
+      "avif_q45_1920w_KB": 100.4,
+      "sky_row_max_jump": 0.26,
+      "visible_steps": false,
+      "pass": true
+     },
+     "11_horizon": {
+      "method": "сход граней дома напротив (карниз + низ фасада, МНК по 6 точкам), VP (2868; 537)",
+      "horizonY": 0.35,
+      "level": true,
+      "pass": true
+     },
+     "frame_rails_buildings_in_view": "своего дома, рам и перил нет",
+     "light": "солнце за правым плечом: верхние этажи дома напротив и кроны в тёплом свете, двор в мягкой тени, тени влево и от камеры — как в промпте",
+     "13_budget_preview": {
+      "composite_sim": "media/raw/qa/sl-VIEW-yard-high.comp-preview.jpg (G-FRAME-premium, формула §90.9)",
+      "avif_1440w_q50_KB_composite": 63.7,
+      "avif_win21x9_1440w_q50_KB": 63.2,
+      "avif_1440w_q50_KB_plate": 76.9,
+      "limit_view_1440w": 90,
+      "pass": true
+     },
+     "people": "нет",
+     "content": "внутренний двор: гравийные дорожки, газонный партер с бордюрами самшита, шары и конусы тиса; справа старые липы парка; К1 под углом слева; на композите аттик под верхней перекладиной рамы"
+    },
+    "verdict": "approved-with-deviations",
+    "notes": "отклонения: ΔL* p50 по содержанию; дом напротив — К1 (6 эт.), а не «5 storeys» промпта; у левого края плиты остаётся часть третьего дома x < 150 — целиком под шторой рамы (на мастере-композите не видна)"
+   }
+  },
+  {
+   "id": "sl-VIEW-yard-low",
+   "job_id": "44a433eb-4d98-4130-9df6-e860450e98ac",
+   "file": "media/raw/sl-VIEW-yard-low.png",
+   "orig": "media/raw/sl-VIEW-yard-low.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "media_id": null,
+   "sha256": "cdde0567bcbc3099f7e4fe9d172b2fb8e769e5398f7cf69373af87f72c904a10",
+   "sha256_orig": "70156307e32206848c0ac1229a5c1ef201ead85895ad83d495ff51ded5cb6164",
+   "focus": [
+    0.5,
+    0.55
+   ],
+   "horizonY": 0.345,
+   "retries": 1,
+   "camera_fact": {
+    "az": "≈ 315",
+    "h": "≈ 3–4 м (горизонт у верха цоколя дома напротив; по брифу 5,3 м)",
+    "lens": "≈ 35",
+    "pitch": "≈ 0° в генерации → эквивалент −5,5° сдвигом"
+   },
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/view-fall.cjs + view-fall.sl-VIEW-yard-low.json",
+     "credits": 0,
+     "what": "«опускание объектива» на 230 px: горизонт (ноль наклона поясов фасада, y ≈ 760) 0,50 → 0,345; верх (кроны, 4-й этаж) срезан; нижние 230 строк — отражение: 209 из них под подоконником рамы, видимые 21 — газон и гравий у подоконника",
+     "file": "media/raw/work/sl-VIEW-yard-low.fall.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools.mjs grade --to vl-EXT (γ 0,85) → tools/green-olive.cjs 0.3 3 10",
+     "credits": 0,
+     "what": "грейд к vl-EXT, зелень к тону серии (110,7° → 107,1°)",
+     "file": "media/raw/work/sl-VIEW-yard-low.olive.png"
+    },
+    {
+     "step": 3,
+     "tool": "tools/clone-patch.cjs 1902,532,68,44 0,-46 6",
+     "credits": 0,
+     "what": "дальний павильон со скатной кровлей в парке (≈ 70 × 40 px, читался как постройка/машина) → подлесок",
+     "file": "media/raw/work/sl-VIEW-yard-low.retouched.png"
+    }
+   ],
+   "grade": {
+    "steps": [
+     "grade --to vl-EXT: каналы 0,97 / ≈1,0 / 1,03, γ 0,85",
+     "green-olive k 0,3"
+    ],
+    "after": {
+     "db": 3.14,
+     "da": -0.31,
+     "dLp50": -16.95,
+     "green_hue": 107.1,
+     "green_C": 30.7
+    }
+   },
+   "qa": {
+    "checks": {
+     "1_passport": {
+      "pass": true,
+      "note": "тот же дом (К1), что у high: цоколь + 2 этажа в кадре, выше срезано краем — этажность не противоречит; машин нет"
+     },
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.09,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "method": "зум 200 %: фасад, окна, дальний парк"
+     },
+     "4_rails_windows_reflections": {
+      "pass": true
+     },
+     "7_grade": {
+      "db": 3.14,
+      "da": -0.31,
+      "dLp50": -16.95,
+      "pass": false,
+      "note": "Δb* в норме; ΔL* p50 — по содержанию (газон, тис, тень двора)"
+     },
+     "8_overlay": {
+      "edgeP95px": 86,
+      "pass": false,
+      "note": "неприменимо по смыслу: правка меняет высоту камеры (как у sl-VIEW-park-low)"
+     },
+     "10_banding": {
+      "pass": true,
+      "note": "неба в кадре почти нет (узкий клин справа вверху, под перекладиной рамы)"
+     },
+     "11_horizon": {
+      "method": "ноль наклона поясов фасада (0,35 → 0,03 по этажам; цоколь 0,033) после сдвига",
+      "horizonY": 0.345,
+      "level": true,
+      "pass": true
+     },
+     "frame_rails_buildings_in_view": "своего дома, рам и перил нет",
+     "13_budget_preview": {
+      "composite_sim": "media/raw/qa/sl-VIEW-yard-low.comp-preview.jpg",
+      "avif_1440w_q50_KB_composite": 64.7,
+      "avif_win21x9_1440w_q50_KB": 64.8,
+      "avif_1440w_q50_KB_plate": 93.2,
+      "limit_view_1440w": 90,
+      "pass": true,
+      "note": "мастер — композит; плита без рамы 93 КБ"
+     },
+     "people": "нет",
+     "content": "двор с уровня 2-го этажа: тисовые конусы, шары самшита, стриженые изгороди, гравий, газон; слева цоколь и два этажа К1, справа липы парка"
+    },
+    "verdict": "approved-with-deviations",
+    "notes": "отклонения: ΔL* p50 по содержанию; overlay неприменим; точка съёмки ниже брифа (≈ 3–4 м против 5,3), наклон доведён сдвигом; 21 строка отражения у подоконника. Ретрай 1/2 (r1 — дубль high) отклонён"
+   }
+  }
+ ],
+ "summary": {
+  "accepted": [
+   "sl-EXT",
+   "sl-BOARD",
+   "sl-AER",
+   "sl-YARD",
+   "sl-POOL",
+   "sl-INT1",
+   "sl-VIEW-park-high",
+   "sl-VIEW-park-low",
+   "sl-FIN-shell",
+   "sl-VIEW-yard-high",
+   "sl-VIEW-yard-low"
+  ],
+  "approved_clean": [
+   "sl-BOARD",
+   "sl-POOL",
+   "sl-INT1",
+   "sl-VIEW-park-high",
+   "sl-FIN-shell"
+  ],
+  "approved_with_deviations": [
+   "sl-EXT",
+   "sl-AER",
+   "sl-YARD",
+   "sl-VIEW-park-low",
+   "sl-VIEW-yard-high",
+   "sl-VIEW-yard-low"
+  ],
+  "rejected_positions": [],
+  "rejected_candidates": [
+   "sl-EXT a (68f09790)",
+   "sl-EXT r1 (0ab7a796)",
+   "sl-VIEW-park-high a (2ed1da06)",
+   "sl-EXT r3 (ac9e2584)",
+   "sl-EXT r2 (bb390b09, прежний финал — отклонён АД)",
+   "sl-VIEW-yard-low r1 (a3a2b94e)"
+  ],
+  "redo_2026_11_03": {
+   "sl-EXT": "перегенерирован (r4, 3ff797a7) + локальная ретушь, QA 6 пройден, на приёмку АД",
+   "sl-YARD": "торец К1 перестроен (0 кр.)",
+   "sl-BOARD": "пересобран из нового sl-EXT (0 кр.)"
+  },
+  "tierB_2026_11_03": {
+   "accepted": [
+    "sl-FIN-shell",
+    "sl-VIEW-yard-high",
+    "sl-VIEW-yard-low"
+   ],
+   "rejected_positions": [],
+   "credits": 8,
+   "jobs": 4,
+   "retries": {
+    "sl-FIN-shell": 0,
+    "sl-VIEW-yard-high": 0,
+    "sl-VIEW-yard-low": 1
+   }
+  },
+  "tierC_2026_11_03": {
+   "skipped": [
+    "sl-INT2"
+   ],
+   "reason": "факт с начального баланса ≥ 230 (244,75 на момент решения, 260,75 в конце) — по условию задания C не делаем; фолбэк §90.15.6"
+  }
+ },
+ "tools": {
+  "new": [
+   "edge-fill.cjs",
+   "storey-insert-persp.cjs + storey-persp.sl-EXT.json",
+   "lawn-even.cjs",
+   "key-clone.cjs",
+   "floor-replace-persp.cjs + floor-replace.sl-YARD.json",
+   "band-paste.cjs + band-paste.sl-YARD.json",
+   "sky-rise-cols.cjs",
+   "storey-insert-persp-fol.cjs + storey-persp.sl-EXT-r4.json (вариант storey-insert-persp: keepFol, skyFlood, overhang со средним небом)",
+   "side-bay-fill.cjs + side-bay-fill.sl-EXT-r4.json",
+   "col-interp.cjs",
+   "xblend.cjs",
+   "endface-blank.cjs + endface-blank.sl-YARD.json",
+   "sky-fill.sl-EXT.json, calm-ll.sl-EXT.haze.json, calm-ll.sl-EXT.mist.json (конфиги к инструментам других групп)",
+   "view-fall.cjs + view-fall.sl-VIEW-yard-high.json, view-fall.sl-VIEW-yard-low.json (сдвиг кадра под горизонт 1/3, полосы skyV / mirror / copy / stretch у края плиты)",
+   "green-olive.cjs (зелень к оливковому тону серии, L* и b* не меняются)"
+  ],
+  "changed": [
+   "tools.mjs grade: опция --gamma g (фиксированная гамма; --gamma 1 — только каналы)"
+  ],
+  "note": "sky-extend.cjs, созданный группой sl, перезаписан другой группой (своя версия с МНК-поверхностью); версия sl сохранена как sky-rise-cols.cjs, вывод воспроизводится побайтно"
+ },
+ "deviations": [
+  "sl-EXT (прежний r2): ракурс и свет — фактически az ≈ 140°, солнце спереди-слева; в шот-листе 315°, за правым плечом (как у vl-EXT: свет согласован с 89°/12° через фактический ракурс).",
+  "sl-EXT, sl-AER, sl-YARD, sl-VIEW-park-low: ΔL* p50 к vl-EXT вне ±3 — по содержанию кадра (high-key фасад / кроны / стволы), Δb* везде ≤ 4. Норма §90.5 п. 5 для разных сюжетов недостижима без порчи тона; гамма ограничена ±15 %.",
+  "Промпты retry 1–2 sl-EXT и retry 1 sl-VIEW-park-high изменены вручную (зоны, этажность, «не аэро»); генератор media-shotlist.gen.py не правился.",
+  "sl-AER, sl-YARD: открытый бассейн у флигеля (не продаётся, в паспорте бассейн внутри флигеля) закрыт ретушью — честность 90 §90.2 п. 8.",
+  "sl-YARD: сплющенный этаж К1 и отражение «второго дома» исправлены локально.",
+  "sl-VIEW-park-high: горизонт выведен на 0,33 сдвигом кадра с дорисовкой ровного неба (278 px); sl-VIEW-park-low — кроп 1920×1080 (мастер меньше 2560).",
+  "Бюджет группы превышен на 0,4 кр. (20 из 19,6).",
+  "Не реализованы shadow, seam, zones --frame (как в сетапе); бюджет и photocontrast — после import-media.",
+  "Ничего не закоммичено.",
+  "sl-EXT переделан 03.11 сверх лимита ретраев (§90.12: ≤ 2): r3, r4 — 4 кр., по решению АД (qa/tier-a.md, tier A без фолбэка); бюджет группы 24 из 19,6.",
+  "sl-EXT r4: К1 сгенерирован 5-этажным → 6-й этаж вставлен локально (фасад + торец; новая полоса ≈ 2,8 % площади, выше — сдвиг); NB 2.1 inpaint не пробовали.",
+  "sl-EXT r4: К1 крупнее брифа АД (кровля ≈ 10 % от верха вместо 26–30 %, горизонт 0,72 вместо 0,60); QA 6 после ретуши проходит (83,1 / 11,8): подстрижены кроны ближних лип, газон выровнен, дымка/туман на дальнем плане слева.",
+  "sl-EXT r4: свет — контровой спереди-слева (в промпте — за правым плечом), как у прежнего sl-EXT и vl-EXT.",
+  "sl-EXT r4: флигель с арочными окнами виден у правого края (в промпте — вне кадра); паспорту соответствует.",
+  "sl-EXT: новые sl-EXT и sl-BOARD в Higgsfield не загружены (media_id старых 6ec5e671 / 05bc762c устарели); при ретрае производных sl — media_upload заново.",
+  "sl-YARD: торец К1 — оставлена одна колонка окон у угла, три простенка заглушены (вариант АД «одно окно на этаж»).",
+  "tier B 03.11: sl-VIEW-yard-high — первая попытка с промптом шот-листа + поправкой «не аэро, реф только для архитектуры и цвета» (в 4 группах первая попытка VIEW-high по рефу AER возвращала аэро); генератор media-shotlist.gen.py не правился, промпты — media/prompts/sl/*.prompt.txt.",
+  "sl-VIEW-yard-high: дом напротив 6-этажный (= К1), хотя промпт просил 5 (К2); паспорту соответствует как вид из К2 на К1. На лотах К1 стороны yard (вид на 5-этажный К2) — расхождение в этажности дома напротив; подпись «Фактический вид может отличаться».",
+  "sl-VIEW-yard-high: горизонт 0,376 → 0,350 и sl-VIEW-yard-low 0,50 → 0,345 — сдвигом кадра вверх; нижние строки (40 / 230) — отражение, под подоконником G-FRAME-premium (у low видимые 21 строка у подоконника).",
+  "sl-VIEW-yard-low: точка съёмки ≈ 3–4 м против 5,3 м брифа; ретрай 1 ушёл в обратную сторону (дубль high) — второй ретрай не тратили.",
+  "sl-VIEW-yard-high/low: ΔL* p50 к vl-EXT −14,9 / −17 — по содержанию (газон и кроны), Δb* ≤ 3,2; зелень сведена к тону серии green-olive.",
+  "sl-FIN-shell: внутрипольные конвекторы sl-INT1 остались в черновом полу (инженерия, не отделка).",
+  "tier C sl-INT2 не делали: факт ≥ 230 (условие задания). Ничего не закоммичено; новые sl-FIN-shell и sl-VIEW-yard-low в Higgsfield не загружались (производных от них нет)."
+ ]
+}
