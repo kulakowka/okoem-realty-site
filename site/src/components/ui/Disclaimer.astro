@@ -1,0 +1,59 @@
+---
+// <Disclaimer kind …> (§7.3 Г, 70 §70.2): корень p.disclaimer[data-disclaimer], у zhk — data-queues; не сворачивается.
+// Место — D89 п. 7: в той же section/dialog, что цена. zhk без zhk и queue — все очереди сайта (текст Г: выдача, футер).
+// Внешняя ссылка — rel noopener, ↗ и «(откроется в новой вкладке)».
+import type { DisclaimerProps } from '~/types/contracts';
+import { legend } from '~/lib/legend';
+import { tp } from '~/lib/typograf';
+import { MARKET_FETCHED_AT } from '../layout/chrome-data';
+import { PUBLIC_DEMO_AUTHOR_URL } from 'astro:env/client';
+import { RENDER_TEXT, DEMO_FORM_TEXT, DEMO_OG_TEXT, demoFooterText, priceText, queuesFor, zhkText, type Part } from './disclaimer';
+import Icon from './Icon.astro';
+
+type Props = DisclaimerProps;
+const { kind, zhk, queue, asOf = legend().asOf(), variant } = Astro.props;
+
+let parts: Part[] = [];
+let queues: string | undefined;
+if (kind === 'zhk') {
+  const qs = queuesFor({ zhk, queue });
+  queues = qs.map((q) => q.id).join(' ');
+  parts = zhkText(qs);
+} else if (kind === 'price') parts = [priceText(asOf, variant === 'short' ? 'short' : 'full')];
+else if (kind === 'render') parts = [RENDER_TEXT];
+else if (kind === 'demo' && variant === 'footer') parts = [demoFooterText(legend().epoch, MARKET_FETCHED_AT)];
+else if (kind === 'demo' && variant === 'form') parts = [DEMO_FORM_TEXT];
+else if (kind === 'demo' && variant === 'og') parts = [DEMO_OG_TEXT];
+else if (kind !== 'demo') throw new Error(`[disclaimer] kind=${kind}: TODO(buy) — раскрытие из buy/disclosure.ts (70 §70.4–70.6)`);
+const author = PUBLIC_DEMO_AUTHOR_URL?.startsWith('https://') ? PUBLIC_DEMO_AUTHOR_URL : undefined;
+---
+
+{kind === 'demo' && variant === 'bar' ? (
+  <p class="disclaimer disclaimer--bar" data-disclaimer="demo">
+    Демо-проект<span class="disclaimer__long">{tp(': компания «Окоём», её ЖК, цены и документы вымышлены')}</span>
+    <span class="disclaimer__short"> · компания вымышленная</span> · <a href="/o-proekte/">О проекте</a>
+    {author && (
+      <span class="disclaimer__long">
+        {' '}
+        ·{' '}
+        <a href={author} rel="noopener" target="_blank">
+          Автор демо <Icon name="arrow-up-right" />
+          <span class="vh"> (откроется в новой вкладке)</span>
+        </a>
+      </span>
+    )}
+  </p>
+) : (
+  <p class:list={['disclaimer', `disclaimer--${kind}`, variant && `disclaimer--${variant}`]} data-disclaimer={kind} data-queues={queues}>
+    {parts.map((p) =>
+      typeof p === 'string' ? (
+        p
+      ) : (
+        <a href={p.href} rel="noopener" target="_blank">
+          {p.text}
+          <span class="vh"> (откроется в новой вкладке)</span>
+        </a>
+      ),
+    )}
+  </p>
+)}

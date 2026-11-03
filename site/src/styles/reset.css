@@ -1,0 +1,76 @@
+@layer reset, tokens, base, layout, components, utilities;
+/* Сброс (порт «Сажени»): слой reset — самый слабый, порядок слоёв задаёт первая строка (60 §60.7) */
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  * {
+    margin: 0;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    hanging-punctuation: first allow-end last;
+  }
+  body {
+    min-block-size: 100svh;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  img,
+  picture,
+  video,
+  canvas,
+  svg {
+    display: block;
+    max-inline-size: 100%;
+  }
+  img,
+  video {
+    block-size: auto;
+  }
+  input,
+  button,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+  }
+  button {
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  :where(ul, ol)[role='list'] {
+    list-style: none;
+    padding: 0;
+  }
+  table {
+    border-collapse: collapse;
+  }
+  textarea {
+    resize: vertical;
+  }
+  dialog {
+    padding: 0;
+    border: 0;
+    max-inline-size: none;
+    max-block-size: none;
+    color: inherit;
+  }
+  summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  [hidden]:not([hidden='until-found']) {
+    display: none !important;
+  }
+}

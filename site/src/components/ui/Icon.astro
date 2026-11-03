@@ -1,0 +1,15 @@
+---
+// <Icon name> (§7.3 Г, 30 §30.15): <svg aria-hidden> + один <use> на внешний спрайт; 5 символов 1Э — на инлайн.
+// Размер — CSS места (16 / 20 / 24 / 40). Смысл — в видимом тексте или aria-label кнопки.
+import { iconHref } from './icons';
+
+interface Props {
+  name: string;
+  class?: string;
+}
+const { name, class: cls } = Astro.props;
+---
+
+<svg class:list={['icon', cls]} aria-hidden="true">
+  <use href={iconHref(name)}></use>
+</svg>

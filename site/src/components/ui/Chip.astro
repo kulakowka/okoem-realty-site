@@ -1,0 +1,25 @@
+---
+// <Chip> (30 §30.7.2): чекбокс/радио + :has(:checked) или чип-ссылка (aria-current). 44, радиус 999.
+// Счётчик « · 41» — текстом (не [data-count]: счётчик фильтра — не «в продаже»). Ссылка — без query ([param-href]).
+import Icon from './Icon.astro';
+
+type Props =
+  | { type: 'checkbox' | 'radio'; name: string; value: string; checked?: boolean; disabled?: boolean; count?: number; icon?: string }
+  | { type: 'link'; href: string; current?: boolean; icon?: string };
+const p = Astro.props;
+---
+
+{p.type === 'link' ? (
+  <a class="chip" href={p.href} aria-current={p.current ? 'page' : undefined}>
+    {p.icon && <Icon name={p.icon} />}
+    <slot />
+  </a>
+) : (
+  <label class:list={['chip', p.disabled && 'chip--zero']}>
+    <input class="vh" type={p.type} name={p.name} value={p.value} checked={p.checked} aria-disabled={p.disabled ? 'true' : undefined} />
+    {p.icon && <Icon name={p.icon} />}
+    <Icon name="check" class="chip__check" />
+    <slot />
+    {p.count !== undefined && <span class="chip__n"> · {p.count}</span>}
+  </label>
+)}

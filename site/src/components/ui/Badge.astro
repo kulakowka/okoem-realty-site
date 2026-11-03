@@ -1,0 +1,21 @@
+---
+// <Badge kind icon? size?> (§7.3 Г, 30 §30.7.4): виды ok · warn (только «Бронь») · neutral · brand · promo · outline · ai.
+// Статус — цветом и текстом, без opacity. `ai` ставит <Img> (D80): aria-hidden, раскрытие — в alt.
+import type { BadgeKind } from '~/types/contracts';
+import Icon from './Icon.astro';
+
+interface Props {
+  kind: BadgeKind;
+  icon?: string;
+  size?: 's' | 'm';
+}
+const { kind, icon, size = 'm' } = Astro.props;
+---
+
+<span
+  class:list={['badge', kind !== 'neutral' && `badge--${kind}`, size === 's' && 'badge--s']}
+  aria-hidden={kind === 'ai' ? 'true' : undefined}
+>
+  {icon && <Icon name={icon} />}
+  <slot />
+</span>

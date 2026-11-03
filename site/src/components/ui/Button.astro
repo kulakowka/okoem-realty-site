@@ -1,0 +1,43 @@
+---
+// Кнопка (30 §30.7.1): переход — <a class="btn">, действие — <button>. Варианты primary · secondary · tertiary · on-dark,
+// размеры L 56 · M 48 · S 40 (зона 48). Одна Primary на экран. Остальные атрибуты (commandfor, data-*) — насквозь.
+import type { HTMLAttributes } from 'astro/types';
+import Icon from './Icon.astro';
+
+type Props = Omit<HTMLAttributes<'button'>, 'type'> &
+  Omit<HTMLAttributes<'a'>, 'type'> & {
+    variant?: 'primary' | 'secondary' | 'tertiary' | 'on-dark';
+    size?: 'l' | 'm' | 's';
+    href?: string;
+    type?: 'button' | 'submit';
+    icon?: string;
+    arrow?: boolean;
+    block?: boolean;
+  };
+const {
+  variant = 'primary',
+  size = 'm',
+  href,
+  type = 'button',
+  icon,
+  arrow = variant === 'tertiary',
+  block = false,
+  class: cls,
+  ...rest
+} = Astro.props;
+const classes = ['btn', `btn--${variant}`, variant !== 'tertiary' && size !== 'm' && `btn--${size}`, block && 'btn--block', cls];
+---
+
+{href ? (
+  <a class:list={classes} href={href} {...rest}>
+    {icon && <Icon name={icon} />}
+    <slot />
+    {arrow && <Icon name="arrow-right" class="btn__arrow" />}
+  </a>
+) : (
+  <button class:list={classes} type={type} {...rest}>
+    {icon && <Icon name={icon} />}
+    <slot />
+    {arrow && <Icon name="arrow-right" class="btn__arrow" />}
+  </button>
+)}

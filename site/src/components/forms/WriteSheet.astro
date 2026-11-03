@@ -1,0 +1,44 @@
+---
+// TODO(convert): заглушка каркаса с контрактом §7.3 Г — <dialog id="napisat">: < 37.5em — шторка, ≥ 37.5em — панель 400
+// справа снизу; H2 «Написать или позвонить»; строки 56: Позвонить {phone} → MAX → ВКонтакте → почта → [Перезвоните мне] → часы.
+import { hoursText } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
+import Sheet from '../ui/Sheet.astro';
+import Icon from '../ui/Icon.astro';
+import { company } from '../layout/chrome-data';
+---
+
+<Sheet id="napisat" labelledby="napisat-title">
+  <h2 slot="title" id="napisat-title">
+    Написать или позвонить
+  </h2>
+  <ul class="write" role="list">
+    <li>
+      <a href={telHref(company.phone)}>
+        <Icon name="phone" />
+        Позвонить {phoneText(company.phone)}
+      </a>
+    </li>
+    <li>
+      <a href={company.channels.max.url}>
+        <Icon name="max" />
+        Написать в MAX
+      </a>
+    </li>
+    <li>
+      <a href={company.channels.vk.url}>
+        <Icon name="vk" />
+        Написать во ВКонтакте
+      </a>
+    </li>
+    <li>
+      <a href={`mailto:${company.email.sales}`}>Написать на почту</a>
+    </li>
+    <li>
+      <button type="button" commandfor="lead" command="show-modal" value="callback" data-place="napisat">
+        Перезвоните мне
+      </button>
+    </li>
+  </ul>
+  <p class="disclaimer">Звонки и сообщения — {hoursText(company.hours)}</p>
+</Sheet>

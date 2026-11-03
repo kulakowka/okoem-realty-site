@@ -1,0 +1,25 @@
+---
+// <Breadcrumbs items> (§7.3 Г, 30 §30.7.5, 20 §20.2.6): по цепочке canonical, видимые = BreadcrumbList (схема — фаза 1, D79).
+// Мобайл — одна строка со скроллом к концу; последняя — aria-current="page", без ссылки; на главной крошек нет.
+import type { Crumb } from '~/types/contracts';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  items: Crumb[];
+}
+const { items } = Astro.props;
+---
+
+<nav class="crumbs container" aria-label="Навигация по разделам">
+  <ol role="list">
+    {items.map((c, i) =>
+      c.href && i < items.length - 1 ? (
+        <li>
+          <a href={c.href}>{tp(c.label)}</a>
+        </li>
+      ) : (
+        <li aria-current="page">{tp(c.label)}</li>
+      ),
+    )}
+  </ol>
+</nav>

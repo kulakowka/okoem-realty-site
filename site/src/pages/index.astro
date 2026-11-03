@@ -1,0 +1,45 @@
+---
+// TODO(complex): временная главная каркаса (фаза 0 core) — проверка Base, шапки, бара, футера, шрифтов и LH.
+// T01 со всеми блоками 20 §20.5 делает complex; файл принадлежит ему (§7.2).
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Img from '~/components/ui/Img.astro';
+import { IMG } from '~/lib/images';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { stage, zhkList } from '~/components/layout/nav';
+import Badge from '~/components/ui/Badge.astro';
+
+const h1 = { main: 'Дом с горизонтом', rest: 'Новостройки бизнес- и премиум-класса в Подмосковье' };
+---
+
+<Base page="show" barProfile="home">
+  <Head
+    slot="head"
+    title={['Новостройки в Подмосковье от застройщика | Окоём']}
+    h1={`${h1.main} ${h1.rest}`}
+    description="Пять жилых комплексов у леса и воды в Подмосковье: квартиры и таунхаусы бизнес- и премиум-класса, планировки, генпланы и ход строительства."
+  />
+  <section class="site-hero container" slot="hero">
+    <h1>
+      <span class="main">{tp(h1.main)}</span> <span class="rest">{tp(h1.rest)}</span>
+    </h1>
+    <a class="btn btn--primary btn--l" href={url.kvartiry()} data-hero-cta>
+      Выбрать квартиру
+    </a>
+    <Disclaimer kind="zhk" />
+  </section>
+  <section class="section container site-list">
+    <h2>{tp('Жилые комплексы')}</h2>
+    <ul role="list">
+      {zhkList().map((z) => (
+        <li>
+          <a href={url.zhk(z)}>ЖК «{z.name}»</a>
+          <Badge kind={stage(z).kind}>{stage(z).text}</Badge>
+        </li>
+      ))}
+    </ul>
+    <Img id="vl-EXT" sizes={IMG.interior} />
+  </section>
+</Base>

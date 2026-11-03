@@ -1,0 +1,52 @@
+---
+// <Img id sizes priority? aiLabel?> (§7.3 Г, 60 §60.9, D80, D95): <picture> с width/height на каждом <source>;
+// AVIF на брейкпоинт + JPEG ≈ 1440w в src. priority — LCP: eager, fetchpriority, data-lcp и preload в Astro.locals
+// (Base рендерит слоты до <head>). Один priority на страницу. ai → <Badge kind="ai"> (aria-hidden; раскрытие — в alt).
+// До прихода кадра — весовой плейсхолдер того же размера (метка видна только в dev и audit).
+import { PUBLIC_SITE_ENV } from 'astro:env/client';
+import { render, type ImgPreset } from '~/lib/images';
+import { tpAttr } from '~/lib/typograf';
+import Badge from './Badge.astro';
+
+interface Props {
+  id: string;
+  sizes: ImgPreset;
+  priority?: boolean;
+  aiLabel?: 'render' | 'photo';
+  /** Видимые на старте соседи LCP (1Э) — eager без fetchpriority */
+  eager?: boolean;
+  class?: string;
+}
+const { id, sizes: preset, priority = false, aiLabel = 'render', eager = false, class: cls } = Astro.props;
+const r = await render(id, preset);
+if (priority) {
+  if (Astro.locals.preload?.length) throw new Error(`[img] второй priority на странице: ${id}`);
+  Astro.locals.preload = r.preloads;
+}
+const small = Math.min(...r.sources.map((s) => s.width)) < 160;
+const label = aiLabel === 'photo' ? 'ИИ-изображение, не реальная съёмка' : 'Визуализация · ИИ';
+const showPh = r.placeholder && (PUBLIC_SITE_ENV === 'dev' || PUBLIC_SITE_ENV === 'audit');
+---
+
+<span class:list={['img', showPh && 'img--ph', cls]}>
+  <picture>
+    {r.sources.map((s) => (
+      <source type="image/avif" media={s.media} srcset={s.srcset} sizes={preset.sizes} width={s.width} height={s.height} />
+    ))}
+    <img
+      src={r.img.src}
+      width={r.img.width}
+      height={r.img.height}
+      alt={tpAttr(r.frame.alt)}
+      loading={priority || eager ? 'eager' : 'lazy'}
+      decoding={priority ? undefined : 'async'}
+      fetchpriority={priority ? 'high' : undefined}
+      data-lcp={priority ? '' : undefined}
+    />
+  </picture>
+  {r.frame.ai && (
+    <Badge kind="ai" size={small ? 's' : 'm'}>
+      {small ? 'ИИ' : label}
+    </Badge>
+  )}
+</span>

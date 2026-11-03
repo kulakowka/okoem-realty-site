@@ -1,0 +1,49 @@
+/* Утилиты (слой utilities — сильнее компонентов). Страховка reduced motion — 40 §40.3, печать — D63 */
+@layer utilities {
+  .nowrap {
+    white-space: nowrap;
+  }
+  /* длинное составное слово (ставит postbuild): целиком на новую строку, по дефису — только если шире колонки */
+  .hy {
+    display: inline-block;
+  }
+  .hy,
+  .hy-run {
+    text-decoration: inherit;
+  }
+  .u-stretch::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-raised);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+  @media print {
+    body {
+      background: var(--chalk-0);
+      font-size: 10pt;
+      line-height: 14pt;
+    }
+    .site-header,
+    .subnav,
+    .mobile-bar,
+    .cookie,
+    .mega,
+    dialog,
+    .btn,
+    [data-ad] {
+      display: none !important;
+    }
+    .demo-bar {
+      display: block;
+      block-size: auto;
+    }
+  }
+}

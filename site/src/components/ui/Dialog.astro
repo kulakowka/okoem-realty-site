@@ -1,0 +1,29 @@
+---
+// <Dialog id closedby? labelledby> (§7.3 Г, 30 §30.7.3): <dialog> + Invoker Commands; padding 0, контент — во внутренней
+// обёртке (условие фолбэка closedby). #lead, #quiz — closerequest, прочие — any (§7.3 Д). Без поддержки — ui/dialog-fallback.ts.
+import type { ClosedBy } from '~/types/contracts';
+import Icon from './Icon.astro';
+
+interface Props {
+  id: string;
+  closedby?: ClosedBy;
+  labelledby: string;
+  wide?: boolean;
+}
+const { id, closedby = 'any', labelledby, wide = false } = Astro.props;
+---
+
+<dialog class:list={['dlg', wide && 'dlg--wide']} id={id} closedby={closedby} aria-labelledby={labelledby}>
+  <div class="dlg__in">
+    <button
+      class="btn btn--icon dlg__x"
+      type="button"
+      commandfor={id}
+      command={closedby === 'closerequest' ? 'request-close' : 'close'}
+      aria-label="Закрыть"
+    >
+      <Icon name="x" />
+    </button>
+    <slot />
+  </div>
+</dialog>
