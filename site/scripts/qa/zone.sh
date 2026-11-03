@@ -37,6 +37,9 @@ case $CMD in
       git -C "$WT" lfs pull
     else
       git -C "$WT" sparse-checkout set --no-cone '/*' '!/site/src/assets/media/' '!/site/public/video/'
+      # пути вне шаблона видны через симлинк на main: без этого git снимает skip-worktree, status показывает их
+      # удалёнными (beyond a symbolic link), и merge с авто-stash падает (после merge media в main)
+      git -C "$WT" config --worktree sparse.expectFilesOutsideOfPatterns true
       mkdir -p "$ROOT/site/src/assets/media" "$ROOT/site/public/video"
       ln -s "$ROOT/site/src/assets/media" "$WT/site/src/assets/media"
       ln -s "$ROOT/site/public/video" "$WT/site/public/video"
