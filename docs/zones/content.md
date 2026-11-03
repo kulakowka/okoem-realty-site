@@ -3,6 +3,21 @@
 > Тексты ЖК и посадочных, FAQ, юр. документы, новости, гайды, страницы компании (SPEC §7.2; модули 50 §50.13, 70, 20 §20.17–20.20).
 > Пути — от `site/`. Порт — 4408, `astro dev` — 4308. Владение — `scripts/zones.json` → `content.own`.
 
+## Готовность — этап 2 «Новости, журнал, компания» (03.11.2026)
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 0 ошибок, 0 предупреждений (312 файлов) |
+| vitest зоны (`src/components/content`) | ✅ 68 тестов (+23): коллекции новостей и статей, лента и пагинация, «Ещё новости», источники и ≥ 2 коммерческие ссылки, оглавление, «Подходящие квартиры», B13 статей, цены с очередями и Dz, язык и даты, таблицы с подписью, «Сданные дома», застройщики, тарифы УК, FAQPage через `graph()` core |
+| vitest всего сайта | ⚠️ 3 файла красные — чужие, ждут зоны: `lib/seo.test.ts`, `lib/schema/index.test.ts` (core: `meta('T22', {path})` без `entry`, просьба 1 в `inbox/core.md`), `scripts/catalog/legal-tokens.test.ts` (data: только `pages/kvartiry/**`, просьба этапа 1) |
+| `zone-guard content` | ✅ чисто (79 файлов, TODO своих 10, ждут зону 2) |
+| Сборка зоны | ✅ 18 страниц: `/novosti/` + 6 новостей, `/zhurnal/` + 3 статьи, `/o-kompanii/`, `/o-proekte/`, `/vladelcam/`, `/faq/` |
+| Скриншоты 360 и 1440 | ✅ все страницы этапа (с кадрами media и на плейсхолдерах фикстуры) |
+| html-validate · budget · lint-styles · prettier | ✅ 0 ошибок на 15 страницах этапа · HTML 16,7–22,4 КБ br, DOM 508–860 · 0 · 0 |
+| Гейты qa-gates на сборке зоны (их скрипты из `.wt/qa-gates`, только чтение) | `lint-ads`: свои 0, чужие 19 — `[data-price]` без `data-queue` в заглушках `ZhkCard compact` (complex) и `LotCard compact` (catalog) из main; `lint-content`: 1 — «IP» на /o-proekte/ (вопрос ядру), прочее — 404 и llms.txt core |
+| Lighthouse 13.6 mobile × 1 (сборка зоны, плейсхолдеры фикстуры, load avg 75–120) | ✅ 100/100/100/100 у всех 8: T21, T22, T23, T23a, T27:o-kompanii, o-proekte, vladelcam, faq · LCP 924–1 054 мс · TBT 0 · CLS 0 · крит. 56–73 КБ. `[lcp-element]`: ✅ T22, T23a (`img[data-lcp]`), T27 × 4 (`h1`); ❌ T21, T23 — LCP первая `NewsCard` 4:3 (30 §30.9.3), в `templates.json` — `h1` (просьба qa: `img[data-lcp]`, D113) |
+| Lighthouse desktop T22 | 100 × 4, LCP 248 мс; `[lcp-element]` — `h1`: обложка-плейсхолдер низкой энтропии не кандидат LCP (как у complex на T03); с кадрами media — `img[data-lcp]` |
+
 ## Готовность — этап 1 «Тексты ЖК, посадочных и FAQ» (03.11.2026)
 
 | Проверка | Итог |
@@ -28,8 +43,8 @@ npx astro check && npx vitest run src/components/content
 cd .. && bash site/scripts/qa/zone.sh dev content           # витрина http://localhost:4308/dev/content/, /faq/
 bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts/qa/zone.sh build content
 bash site/scripts/qa/zone.sh serve content                   # h2 https://localhost:4408
-cd site && node scripts/qa/lh.mjs https://localhost:4408 dist-report/lh --form mobile T27:faq
-node scripts/qa/shot.mjs https://localhost:4408 dist-report/shots --widths 360,1440 /faq/
+cd site && node scripts/qa/lh.mjs https://localhost:4408 dist-report/lh --form mobile T21 T22 T23 T23a T27:o-kompanii T27:o-proekte T27:vladelcam T27:faq
+node scripts/qa/shot.mjs https://localhost:4408 dist-report/shots --widths 360,1440 /novosti/ /zhurnal/ /o-kompanii/ /o-proekte/ /vladelcam/ /faq/
 node scripts/zone-guard.mjs content
 ```
 
@@ -46,19 +61,31 @@ node scripts/zone-guard.mjs content
 - `render.ts` — `renderMd(src, dict, source)`: даты легенды `{{d}} {{m}} {{q}}` (`lib/legend.ts`, D7) → Markdown-подмножество (`md.ts`: абзацы, `- `, `### `, `**`, ссылки) → токены (`tokens.ts`) → `tpHtml` один раз. Ссылки в текстах — **ключами** `[текст](@tip:tz:studii)`, `@catalog:sg`, `@facet:s-terrasoy`, `@way:eskrou#raschet`, `@company:o-kompanii#sdannye`, `@faq:16`… — URL строит `url.*` (руками не собираем, `grep /zhk/` в текстах пуст); неопубликованная цель — ближайший опубликованный родитель по ROUTES (T05 у порога → T04, T16 → T15), якоря — только §7.3 Д.
 - `tokens.ts` — `{key}`, `{key:lc}`, `{key|форма,формы,форм}` (число + plural); HTML-значение — только цена в `[data-price]` (D105). Неизвестный ключ — ошибка сборки.
 - `dict.ts` — словари из проекций data: `companyTokens()` (имена как у `legalTokens()` data, 10 §10.26), `zhkTokens(id)` (`zhkView`, `zhkFacts`, `queuesOf`: `zhk.q1.ready`, `zhk.q2.houses`…), `landingTokens(row)` (`lotsOf` → `lotView`: `lots.area`, `lots.floor`, `lots.kitchen`, `lots.terrace`, `lots.horizon`…, по ЖК — `lots.{zhk}.*`; `{year}` у `sdacha-*`, `{cap}` у семейной).
-- `texts.ts` — чистые сборщики (`buildZhkText`, `renderLanding`, `buildFaq`, `faqGroups`, `faqPageNode`); `content.ts` — то же через `astro:content` для страниц; `fs.ts` — записи с диска для тестов.
+- `texts.ts` — чистые сборщики (`buildZhkText`, `renderLanding`, `buildFaq`, `faqGroups`, `buildPageSections`); `content.ts` — то же через `astro:content` для страниц; `fs.ts` — записи с диска для тестов.
 
 **Компоненты:** `Prose.astro` (текст ≤ 66ch, `lead` — первый абзац крупнее), `FaqItem.astro` (`<details>` 30 §30.7.2 + аккордеон M25 через `::details-content`), `Faq.astro` — B13, `TrustBlock.astro` — B18 «Проверьте нас сами» (по просьбе complex).
 **Страница** `src/pages/faq.astro` — T27 /faq/: крошки → H1 с `.rest` (LCP-узел — h1, D113: лида нет, иначе LCP — абзац; hero — только критический `.site-hero` core, своя геометрия hero из `site.css` давала CLS 0,011 при позднем CSS) → цифра «39 ответов · 8 тем» антиквой (строка фиксированной высоты — смена шрифта не сдвигает) и темы-чипы (≥ 64em — липкая колонка 3/12) → 8 групп H2 → `<details id="q{n}">` × 39 → «Не нашли ответ?» + [Перезвоните мне] ◇ `callback`, номер, «Написать». Чип темы ведёт на `#q{первый}` (якоря тем вне §7.3 Д нельзя), `scroll-margin` первого вопроса оставляет H2 темы на экране; `:target` — полоса слева. FAQPage — 39 вопросов = видимым.
-**CSS** — `src/styles/content/index.css` (префиксы `prose`, `faq`, `about`; слой `components`).
+**CSS** — `src/styles/content/index.css` (префиксы `prose`, `faq`, `about`, `news`, `guide`; слой `components`), критический — `styles/content/critical/{article,text-hero}.css`.
 **Витрина** — `src/dev/content.astro`: все тексты ЖК и 37 посадочных с числом слов, B13, B18.
+
+### Этап 2 — новости, журнал, страницы компании
+
+**Коллекции** `news`, `guides` (`content.config.ts`): frontmatter — схемы data `NewsItem`/`GuideItem` (§7.3 А1), в коллекции даты от anchor (`schema.ts` → `anchored()`: кеш content layer переживает смену `LEGEND_EPOCH`), сдвиг — при чтении в `articles.ts`; те же файлы читает `published()` core. Тексты: 6 новостей Н1–Н6 (50 §50.13; обложки 90 §90.15 — `vl-AER`, `sg-YARD`, `tz-BUILD-4`, `oy-BUILD-4`, `vl-EXT`, `tz-INT1`), 3 статьи Г1 (семейная ипотека, `market: true`), Г4 (классы), Г5 (отделка) — 7 мин чтения, ≥ 5 разделов, источники, 4–9 коммерческих ссылок. Страницы компании — `pages/{o-kompanii,o-proekte,vladelcam}.md`: мета + секции `## key` (`buildPageSections`), числа — токены (`{asOf}`, `{facts.*}`, `{company.warranty.*}`), состав услуг УК — frontmatter `uk`.
+
+**Модули** `components/content/`: `articles.ts` — запись → `Article` (мета `tpMeta(expand())`, тело `renderMd(…, {sections})` с оглавлением `headings`, рубрика, минуты чтения 180 сл/мин), `publishedArticles` (дата ≤ asOf, свежие первыми), `newsPage`/`newsPages` (по `NEWS_PAGE` core), `related` (общий ЖК → рубрика → свежие), `GUIDE_FAQ` (B13 статей); `links.ts` — `moneyLink` (подпись с объектом, цель — опубликованная или родитель), `suitableLots` (3 свободные по цене снизу из выдачи первой ссылки, разные ЖК); `company.ts` — `deliveredRows` (9 очередей #sdannye), `developers` (D81), `ukRows` (тарифы УК: данные + `uk`); `images.ts` — `NEWS_TILE`, `articleCover(id)` (16:9 «мастер или `~16x9`»), `coverJpegs` для `Article.image`.
+
+**Право на страницах статей:** цены в текстах — токены `[data-price][data-queue]` (очереди ЖК; `priced` статьи) → Dz этих ЖК в конце статьи (D105 п. 3); у T22 — Do акции; «По теме» — Dz карточек ЖК сразу после них и Dp (D89 п. 7); Г1 — `buy.css` на странице и Dm `.ad-head` + `.ad-body` в `#raschet`. Таблицы текстов — `div[role=group]` с фокусом (не `section`: lint-ads считает его карточкой).
+
+**Компоненты:** `TextHero` (крошки `crumbs(path)` + H1 `.main` `.rest`), `NewsPage`/`NewsList`/`NewsCard` (T21/T21p: чипы рубрик — радио + `:has()` без JS, ≥ 64em 3 колонки, мобайл — первая 4:3, прочие строкой 96 × 72; у статьи журнала — «дата · N мин чтения» без бейджа), `ArticleHero` (рубрика · дата · «Редакция «Окоёма»» · минуты → H1 → лид → обложка-LCP, критический `critical/article.css`), `NewsAside` («По теме»: `ZhkCard compact`, CTA по рубрике, [Перезвоните мне]), `ArticleToc` (≥ 4 H2: мобайл — `<details>`, ≥ 64em — липкая колонка), `ArticleSources`, `MoneyLinks`, `SuitableLots` (3 `LotCard compact` + Dz + Dp), `GuideRaschet` (заглушка buy), `NewsBlock` — B16 для complex.
+
+**Страницы:** `/novosti/` (T21: H1 → чипы → 6 карточек → B14 `subscribe`), `/novosti/stranica-{n}/` (T21p, при > 12), `/novosti/{slug}/` (T22: крошки → hero → текст ≤ 66ch и «По теме» справа ≥ 64em → у акции Do + Dz в конце → «Ещё новости»), `/zhurnal/` (T23), `/zhurnal/{slug}/` (T23a: hero → оглавление → текст → расчёт Г1 → источники → «Подходящие квартиры» → B13 → «Подобрать квартиру» `/kvartiry/#podbor` · [Перезвоните мне]), `/o-kompanii/` (`.page--show`: факты `companyFacts()` → «Что для нас важно» → «Сданные дома» #sdannye → «Что строим сейчас» `ZhkCard compact` × 3 + vl-2 + Dz → устройство и СЗ → «Документы и гарантии» → «Кто строит» (роли без имён, D56) → «Реквизиты» #rekvizity → CTA), `/o-proekte/` (что вымышлено → зачем → даты легенды и рынка → данные посетителей → #messendzhery → автор демо при `PUBLIC_DEMO_AUTHOR_URL`), `/vladelcam/` (УК: тарифы из данных, < 37.5em — карточками с ролями таблицы; отчёт, приёмка, гарантия D55, ремонт → B13 q24, q25, q31–q33 → CTA). Все — `meta(t, {path, entry})`, `graph(t, ctx)`, `crumbs(path)` core; /faq/ переведён туда же (FAQPage — `graph('T27', {faq})`).
 
 ## API для зон
 
 | Кто | Что | Как |
 |---|---|---|
-| complex (T03) | секции B04, свои вопросы | `zhkText(id)` → `sections.{concept…service}.html`, `faq` → `<Prose>`, `<Faq items>`; FAQPage — `faqPageNode()` или `graph('T03', {faq})` |
-| complex (T01, T02) | B13, B18 | `<Faq refs={[…]} surface>`, `<TrustBlock surface>` |
+| complex (T03) | секции B04, свои вопросы | `zhkText(id)` → `sections.{concept…service}.html`, `faq` → `<Prose>`, `<Faq items>`; FAQPage — `graph('T03', {faq})` core |
+| complex (T01, T02, T03) | B13, B16, B18 | `<Faq refs={[…]} surface>`, `<NewsBlock surface zhk? eyebrow?>`, `<TrustBlock surface>` |
 | catalog (T04/T05/T15/T16) | B19, B13 | `landingText({t, zhk, facet})`, `catalogText()` → `{html, lead, body}`; `<Faq refs={[3, 12, 20, 23]}>` |
 | buy, convert, lot | B13 | `<Faq refs={[1, 14, 15, 17, 39]}>` (T17) и др. по 20 |
 
@@ -67,6 +94,10 @@ node scripts/zone-guard.mjs content
 - `dict.ts` · `classOf()` — `TODO(data)`: `classSpec` и `ukTariff` читаются из `getCatalog().projects`, ждут `ZhkView.classSpec`, `ZhkView.ukTariff`.
 - `dict.ts` · `SERVICE` — `TODO(data)`: `company.service.warrantyVisitDays` (3 рабочих дня, 01 §5.9) — константа до поля в `company.ts`.
 - Порог семейной ипотеки `{cap}` — `familyLimitPrice()` data (там `TODO(buy)` — из `mortgage-programs.json`).
+- `GuideRaschet.astro` — `TODO(buy)`: блок расчёта Г1 с сигнатурой `MortgageSection` (`section#raschet[data-ad="mortgage"]`, без чисел кредита, Dm `part="body"`).
+- `images.ts` — `TODO(core)`: `NEWS_TILE`, `articleCover()` — в `IMG` core.
+- `pages/{novosti,zhurnal}/[slug].astro` — `TODO(core)`: подписи крошек раскрывают `{{d}}` сами (подпись `Pub` статьи — сырой `title`).
+- Чужие заглушки на моих страницах: `LotCard` (catalog, «Подходящие квартиры»), `LeadForm` (convert, B14 и CTA) — заменятся слиянием зон.
 
 ## Просьбы (`.builds/inbox/`)
 
@@ -75,6 +106,10 @@ node scripts/zone-guard.mjs content
 - **catalog:** тексты B19 — через `landingText()`, не из frontmatter; Dz у лида `pod-semeynuyu-ipoteku`; B13 по 20 §20.8.1.
 - **core:** FAQPage /faq/ сейчас — `faqPageNode()` поверх `graph()`, после слияния — `meta('T27', {entry})` и `graph('T27', {faq})`; `lib/render-content.ts` не нужен.
 - **qa:** `lint-styles.mjs` падает в worktree на симлинке `src/assets/media` (EISDIR); T27:faq — снять `pending`.
+- **core (этап 2):** 1) `pageCtx(path)` для T22/T23a — `entry` из `newsItems()`/`guideItems()` (иначе `seo.test.ts`, `schema/index.test.ts` красные при новостях в content); 2) подпись `Pub` статьи — `expand(title)` (сейчас `{{d …}}` в BreadcrumbList и /karta-sayta/); 3) `NEWS_TILE` и обложка статьи — в `IMG`; 4) `PageEntry.h1Rest` не нужен; 5) «IP» в списке `[latin]` 70 §70.9 (текст 70 §70.14.3 — «IP-адрес»).
+- **data (этап 2):** legal-tokens — остались только `pages/kvartiry/**`; `classSpec`, `ukTariff`, `company.service` — в силе.
+- **qa (этап 2):** `templates.json` — `lcp: "img[data-lcp]"` у T21 и T23 (первая `NewsCard` 4:3 — элемент 1Э, D113); снять `pending` у T21, T22, T23, T23a, T27:o-kompanii, o-proekte, vladelcam.
+- **complex:** B16 — `NewsBlock.astro` готов. **buy:** Г1 ждёт `MortgageSection` в main. **convert:** `/o-proekte/#messendzhery` готов. **qa-gates:** «IP» в `LATIN_OK` после решения ядра.
 
 ## Входящие
 
@@ -84,6 +119,12 @@ node scripts/zone-guard.mjs content
 - **catalog → B19:** формат D94 п. 3 соблюдён, но читать — через `landingText()` (токены и ссылки-ключи раскрывает конвейер); B13 — `Faq.astro`.
 - **lot → B13 на T06, T07:** `<Faq refs={[20, 22, 23]} />` и `<Faq refs={[3, 22, 23]} />` — ответ в `.builds/inbox/lot.md`, `LotFaq.astro` можно удалить.
 - **buy → блок расчёта в Г1:** принято на этап 2 (гайды): `<MortgageSection price level={2} heading="Расчёт ипотеки" prog="family" />` в конце статьи + `buy.css`, в тексте — правила без чисел (70 §70.4.9).
+- **(этап 2) complex → B16:** готов — `NewsBlock {surface?, zhk?, eyebrow?, id?}` (ответ в `inbox/complex.md`).
+- **(этап 2) core → published() и meta()/graph() из frontmatter:** новости и статьи — `src/content/{news,guides}/*.md` по вашей читалке, страницы передают `entry` (`meta(t, {path, entry})`, `graph(t, {path, entry, images})`); обложка `[16:9, ~4x3, ~1x1]` — `coverJpegs()`. Найдено два бага — просьбы 1–2 в `inbox/core.md`.
+- **(этап 2) ревью core r1 → T27 мимо meta()/graph():** исправлено на всех T27 зоны без `h1Rest` в `PageEntry` — в `entry.h1` видимый H1 целиком, JSON-LD `name` = H1 (проверено по сборке), крошки — `crumbs(path)`.
+- **(этап 2) buy → Г1:** заглушка `GuideRaschet` с вашей сигнатурой, `#raschet[data-ad="mortgage"]` в конце статьи; замена — после слияния buy.
+- **(этап 2) convert → #messendzhery:** якорь-секция на `/o-proekte/`; ссылки форм на документы и версии согласий — этап 3 (T28).
+- **(этап 2) оркестратор → прерванный запуск:** работа продолжена, не переписана; ветка пересобрана на main (см. решения, п. 9).
 
 ## Решения и отклонения
 
@@ -92,3 +133,8 @@ node scripts/zone-guard.mjs content
 3. **Без цен, счётчиков «в продаже», акций и дат старта** в рукописных текстах: иначе блоку нужен Dz ([legal-zhk]), а дата устаревает без предохранителя D83. Исключение — порог `{cap}` в лиде семейной подборки по 20 §20.8.1.
 4. **H1 /faq/ с подзаголовком `.rest`** вместо лида — LCP-узел должен быть h1 (templates.json, D113), а абзац лида на mobile крупнее `.main`.
 5. **`/taunhausy/`** — текст `pages/kvartiry/taunhausy.md` (ключ — facet, как `url.facet('taunhausy')`); **T05t** — `landings.taunhausy` в `zhk/sosnovaya-gryada.md`.
+6. **Тарифы УК /vladelcam/ — из данных, не токенами в .md:** `ukRows()` (тариф `ukTariff`, состав — frontmatter `uk`), порядок — по тарифу снизу. Так `legal-tokens.test.ts` data не видит в `pages/` чужих имён, а на 360 таблица — карточками (роли `row`/`cell` сохраняют семантику при `display: grid`).
+7. **/o-kompanii/ — 6 горизонтов (M27):** «Документы» и «Гарантии» — одна шапка с H3 в колонках, «Кто строит» — H2 без `SectionHeader`; шапки — во всю ширину контейнера. Разделители блоков и фактов — `chalk-300` (`--color-border`), горизонт `stone-600` — только у `SectionHeader` (30 §30.1 п. 1).
+8. **T23 без блока коммерческих ссылок:** 20 §20.17 для списка — только H1 и статьи; ≥ 2 ссылки — в каждой статье (`MoneyLinks` в колонке, тест).
+9. **Ветка `zone/content` пересобрана на `main`:** в ней был merge `7ce9095` «Sync zone/media into main», который main откатил (reset) — `zone-guard` видел 264 файла media как наши, а слияние content протащило бы media в main. Теперь `main` + 3 своих коммита (`cherry-pick` этапов 1–2, деревья своих файлов те же; старая вершина — `48f2fb2`). Без манифеста media сборка идёт на фикстуре плейсхолдеров: обложка — `articleCover()` «мастер или `~16x9`» (в фикстуре `~16x9` только у 3:2). Симлинк `src/assets/media` → `.wt/media/…` (мастера media для просмотра глазами).
+10. **«IP-адрес» на /o-проекте/** — по финальному тексту 70 §70.14.3; в списке `[latin]` его нет — вопрос ядру (тест зоны «IP» пропускает).

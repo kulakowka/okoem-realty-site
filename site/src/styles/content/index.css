@@ -372,8 +372,7 @@
       grid-column: 1 / span 3;
     }
     .faq__topics {
-      flex-direction: column;
-      flex-wrap: nowrap;
+      flex-flow: column nowrap;
       gap: 0;
     }
     .faq__topic {
@@ -654,10 +653,12 @@
     .news-art__body {
       grid-column: 1 / span 8;
     }
+    /* колонка 4/12: кнопка «Ход строительства «…»» (nowrap) и Dz карточки помещаются без переполнения */
     .news-art > :is(aside, .news-art__aside) {
       position: sticky;
       inset-block-start: calc(var(--header-h) + var(--space-6));
-      grid-column: 10 / -1;
+      grid-column: 9 / -1;
+      min-inline-size: 0;
     }
   }
   .news-aside {
@@ -688,6 +689,10 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .news-aside__legal {
+    display: grid;
+    gap: var(--space-2);
   }
   .news-aside__actions {
     display: grid;
@@ -1143,44 +1148,44 @@
   }
   /* Тарифы УК (/vladelcam/): ≥ 37.5em — таблица, уже — карточками: ЖК и тариф строкой, состав ниже. Роли строк и
      ячеек в разметке — семантика таблицы держится и при display: grid; шапка на мобайле — только для чтения с экрана */
-  .owners-uk {
+  .about-uk {
     margin: 0 0 var(--space-6);
   }
-  .owners-uk__cap {
+  .about-uk__cap {
     margin-block-end: var(--space-3);
     color: var(--color-text-muted);
     font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
-  .owners-uk__table {
+  .about-uk__table {
     inline-size: 100%;
     border-collapse: collapse;
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
   }
-  .owners-uk__table :is(th, td) {
+  .about-uk__table :is(th, td) {
     padding: var(--space-3) var(--space-4) var(--space-3) 0;
     border-block-start: 1px solid var(--color-border);
     text-align: start;
     vertical-align: top;
   }
-  .owners-uk__table thead th {
+  .about-uk__table thead th {
     color: var(--color-text-muted);
     font-weight: 500;
   }
-  .owners-uk__table tbody th {
+  .about-uk__table tbody th {
     font-weight: 500;
     white-space: nowrap;
   }
-  .owners-uk__tariff {
+  .about-uk__tariff {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   @media (width < 37.5em) {
-    .owners-uk__table,
-    .owners-uk__table tbody {
+    .about-uk__table,
+    .about-uk__table tbody {
       display: block;
     }
-    .owners-uk__table thead {
+    .about-uk__table thead {
       position: absolute;
       overflow: hidden;
       inline-size: 1px;
@@ -1188,18 +1193,18 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    .owners-uk__table tbody tr {
+    .about-uk__table tbody tr {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       gap: var(--space-1) var(--space-4);
       padding-block: var(--space-3);
       border-block-start: 1px solid var(--color-border);
     }
-    .owners-uk__table tbody :is(th, td) {
+    .about-uk__table tbody :is(th, td) {
       padding: 0;
       border: 0;
     }
-    .owners-uk__what {
+    .about-uk__what {
       grid-column: 1 / -1;
       color: var(--color-text-muted);
     }

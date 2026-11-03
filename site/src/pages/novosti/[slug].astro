@@ -24,7 +24,8 @@ import { expand } from '~/lib/legend';
 import { crumbs, meta } from '~/lib/seo';
 import type { ZhkId } from '~/types/contracts';
 
-export const getStaticPaths = (async () => (await newsArticles()).map((a) => ({ params: { slug: a.slug }, props: { a } }))) satisfies GetStaticPaths;
+export const getStaticPaths = (async () =>
+  (await newsArticles()).map((a) => ({ params: { slug: a.slug }, props: { a } }))) satisfies GetStaticPaths;
 
 interface Props {
   a: Article;
@@ -53,13 +54,14 @@ const offer = a.promoId;
   <div class="news-art container">
     <article class="news-art__body" data-kind="news" aria-labelledby="art-title">
       <Prose html={a.body.html} class="news-art__prose" />
-      {offer && (
-        <footer class="news-art__legal">
-          <Disclaimer kind="offer" offer={offer} />
-          {zhks.map((z) => (
-            <Disclaimer kind="zhk" zhk={z.id} />
+      {/* div, не footer: футер страницы — один, в нём Dz «Г» и подпись агента (lint-ads [demo-first], [agent]) */}
+      {(offer || a.priced.length > 0) && (
+        <div class="news-art__legal">
+          {offer && <Disclaimer kind="offer" offer={offer} />}
+          {[...new Set([...zhks.map((z) => z.id), ...a.priced])].map((z) => (
+            <Disclaimer kind="zhk" zhk={z as ZhkId} />
           ))}
-        </footer>
+        </div>
       )}
     </article>
     <NewsAside article={a} />

@@ -11,6 +11,7 @@ import '~/styles/content/critical/article.css'; // после Base: порядо
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Button from '~/components/ui/Button.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
 import Prose from '~/components/content/Prose.astro';
 import Faq from '~/components/content/Faq.astro';
 import ArticleHero from '~/components/content/ArticleHero.astro';
@@ -29,8 +30,10 @@ import { graph } from '~/lib/schema';
 import { expand } from '~/lib/legend';
 import { crumbs, meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
+import buyCss from '~/styles/buy/buy.css?url'; // блок расчёта #raschet — CSS buy (D76, [css-set])
 
-export const getStaticPaths = (async () => (await guideArticles()).map((a) => ({ params: { slug: a.slug }, props: { a } }))) satisfies GetStaticPaths;
+export const getStaticPaths = (async () =>
+  (await guideArticles()).map((a) => ({ params: { slug: a.slug }, props: { a } }))) satisfies GetStaticPaths;
 
 interface Props {
   a: Article;
@@ -44,7 +47,9 @@ const ctx = { path, entry, images };
 const trail = crumbs(path).map((c) => ({ ...c, label: expand(c.label) }));
 // Г1 — условия кредита только в блоке расчёта в конце статьи (D85 п. 6): цена по умолчанию — медиана подборки
 const mortgage = a.money.some((p) => p.includes('ipoteka'));
-const prices = suitableLots(a.money, 9).map((l) => l.price).sort((x, y) => x - y);
+const prices = suitableLots(a.money, 9)
+  .map((l) => l.price)
+  .sort((x, y) => x - y);
 const price = prices[Math.floor(prices.length / 2)] ?? 0;
 const podbor = ifPublished(url.kvartiry());
 ---
@@ -56,12 +61,21 @@ const podbor = ifPublished(url.kvartiry());
     <ArticleHero article={a} />
   </Fragment>
 
+  {mortgage && price > 0 && <link rel="stylesheet" href={buyCss} />}
   <div class="news-art news-art--guide container">
     <ArticleToc headings={a.body.headings} variant="mobile" />
     <article class="news-art__body" data-kind="guide" aria-labelledby="art-title">
       <Prose html={a.body.html} class="news-art__prose" />
       {mortgage && price > 0 && <GuideRaschet price={price} level={2} heading="Расчёт ипотеки" prog="family" />}
       <ArticleSources sources={a.sources} market={a.market} />
+      {a.priced.length > 0 && (
+        <div class="news-art__legal">
+          {a.priced.map((z) => (
+            <Disclaimer kind="zhk" zhk={z} />
+          ))}
+          <Disclaimer kind="price" variant="short" />
+        </div>
+      )}
     </article>
     <aside class="news-art__aside" aria-label="Навигация по статье">
       <ArticleToc headings={a.body.headings} variant="desktop" />
@@ -77,8 +91,12 @@ const podbor = ifPublished(url.kvartiry());
 
   <section class="section guide-cta" aria-labelledby="guide-cta-h">
     <div class="container guide-cta__inner">
-      <h2 id="guide-cta-h" class="guide-cta__title">{tp('Подберём квартиру под ваши условия')}</h2>
-      <p class="guide-cta__text">{tp('Расскажите, сколько комнат нужно и как планируете платить, — менеджер пришлёт подходящие планировки.')}</p>
+      <h2 id="guide-cta-h" class="guide-cta__title">
+        {tp('Подберём квартиру под ваши условия')}
+      </h2>
+      <p class="guide-cta__text">
+        {tp('Расскажите, сколько комнат нужно и как планируете платить, — менеджер пришлёт подходящие планировки.')}
+      </p>
       <div class="guide-cta__actions">
         {podbor && (
           <Button href={`${podbor}#podbor`} variant="primary" size="l">

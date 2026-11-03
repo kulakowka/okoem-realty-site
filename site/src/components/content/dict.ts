@@ -1,7 +1,18 @@
 // Словари токенов текстов (70 §70.18, D96, D100): компания, ЖК, набор лотов посадочной. Значения — только из
 // проекций data (companyFacts, zhkFacts, zhkView, queuesOf, lotsOf → lotView); ВЛ — только vl-1 (D82).
 // Голый Node (тесты): относительные импорты с .ts, без алиасов и astro:*.
-import { area as areaText, areaRange, dateText, formatNumber, hoursText, km, monthText, NDASH, quarterText, rub } from '../../lib/format.ts';
+import {
+  area as areaText,
+  areaRange,
+  dateText,
+  formatNumber,
+  hoursText,
+  km,
+  monthText,
+  NDASH,
+  quarterText,
+  rub,
+} from '../../lib/format.ts';
 import { getCatalog } from '../../lib/catalog/load.ts';
 import {
   companyFacts,
@@ -90,7 +101,9 @@ function natureWalk(cat = getCatalog()): number {
   for (const p of cat.projects) {
     const near = poiOf(p.id, cat).filter((x) => (x.kind === 'water' || x.kind === 'park') && x.walkMin !== undefined);
     if (!near.some((x) => (x.walkMin as number) <= NATURE_WALK_MAX))
-      throw new Error(`[dict] у ЖК ${p.id} нет воды, леса или луга в ${NATURE_WALK_MAX} минутах — утверждение «Что для нас важно» п. 3 не доказано`);
+      throw new Error(
+        `[dict] у ЖК ${p.id} нет воды, леса или луга в ${NATURE_WALK_MAX} минутах — утверждение «Что для нас важно» п. 3 не доказано`,
+      );
   }
   return NATURE_WALK_MAX;
 }
@@ -176,7 +189,8 @@ export function zhkTokens(id: ProjectId): Dict {
   }
   if (v.salesStart) out['zhk.salesStart'] = t(dateText(v.salesStart));
   const proj = cat.projects.find((x) => x.id === id);
-  for (const u of proj?.finish.upgrades ?? []) out[`zhk.upgrade.${u.id}`] = priceToken(u.ppmAdd);
+  const qids = queuesOf(id, cat).map((q) => q.id);
+  for (const u of proj?.finish.upgrades ?? []) out[`zhk.upgrade.${u.id}`] = priceToken(u.ppmAdd, qids);
   // очереди: {zhk.q1.ready}, {zhk.q1.keys}, {zhk.q1.built}, {zhk.q1.houses} — «1, 2 и 3»; документы очереди —
   // {zhk.q1.rns} «50-00-000003-2026», {zhk.q1.rnsDate}, {zhk.q1.declDate}, {zhk.q1.zosDate}, {zhk.q1.rve}…
   for (const q of queuesOf(id, cat)) {
@@ -209,8 +223,15 @@ export function zhkTokens(id: ProjectId): Dict {
   return out;
 }
 
-/** Цена в тексте — только в [data-price] (D105): доплата за отделку за м² и пороги */
-const priceToken = (v: number): Token => ({ text: rub(v), n: v, html: `<span data-price="${v}">${rub(v)}</span>` });
+/**
+ * Цена в тексте — только в [data-price] (D105) с очередями `data-queue` (70 §70.3.6: Dz этих очередей — на странице):
+ * доплата за отделку за м², пороги
+ */
+const priceToken = (v: number, queues: readonly string[], text = rub(v)): Token => ({
+  text: rub(v),
+  n: v,
+  html: `<span data-price="${v}" data-queue="${queues.join(' ')}">${text}</span>`,
+});
 
 /**
  * Ход строительства — последний отчёт ЖК (10 §10.21, D95 п. 6): {zhk.build.date}, {zhk.build.month},
@@ -309,7 +330,7 @@ export function lotsTokens(lots: readonly LotView[], o: { facet?: string } = {})
   if (sdacha) out.year = year(Number(sdacha));
   if (o.facet === 'pod-semeynuyu-ipoteku') {
     const cap = familyLimitPrice();
-    out.cap = { text: rub(cap), html: `<span data-price="${cap}">${formatNumber(cap / 1e6)}\u00a0млн\u00a0₽</span>` };
+    out.cap = priceToken(cap, uniq(lots.map((l) => l.queue.id)), `${formatNumber(cap / 1e6)}\u00a0млн\u00a0₽`);
   }
   return out;
 }

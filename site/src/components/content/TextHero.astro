@@ -19,7 +19,9 @@ const { path, h1, rest, class: cls } = Astro.props;
 <Breadcrumbs items={crumbs(path)} />
 <section class:list={['site-hero', 'container', cls]}>
   <h1>
-    <span class="main">{tp(h1)}</span>{rest && ' '}{rest && <span class="rest">{tp(rest)}</span>}
+    <span class="main">{tp(h1)}</span>
+    {rest && ' '}
+    {rest && <span class="rest">{tp(rest)}</span>}
   </h1>
   <slot />
 </section>

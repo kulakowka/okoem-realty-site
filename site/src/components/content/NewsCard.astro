@@ -37,12 +37,16 @@ const minutes = a.kind === 'guide' ? readingMinutes(a.body.words) : undefined;
       ) : (
         <>
           <time datetime={a.date}>{dateText(a.date)}</time>
-          <Badge kind="outline" size="s">{tp(a.rubric)}</Badge>
+          <Badge kind="outline" size="s">
+            {tp(a.rubric)}
+          </Badge>
         </>
       )}
     </p>
     <H class="news-card__title">
-      <a class="news-card__link" href={a.url}>{a.title}</a>
+      <a class="news-card__link" href={a.url}>
+        {a.title}
+      </a>
     </H>
     <p class="news-card__lead">{a.lead}</p>
   </div>

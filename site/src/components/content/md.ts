@@ -46,9 +46,10 @@ const cells = (line: string) =>
     .map((c) => c.trim());
 
 /**
- * Таблица «| a | b |» + строка «|---|---|» + строки; «: Подпись» после таблицы — подпись над регионом прокрутки
- * (видна целиком, не уезжает с таблицей) и имя региона и таблицы. Регион — с фокусом (axe scrollable-region-focusable),
- * первый столбец — заголовок строки. `n` — номер таблицы в тексте (id подписи).
+ * Таблица «| a | b |» + строка «|---|---|» + строки; «: Подпись» после таблицы (последней строкой или отдельным блоком
+ * через пустую строку) — подпись над областью прокрутки (видна целиком, не уезжает с таблицей), имя области и таблицы.
+ * Область — `div[role=group]` с фокусом (axe scrollable-region-focusable), не `section`: его lint-ads считает
+ * карточкой, и цене в таблице понадобилась бы своя Dz. Первый столбец — заголовок строки; `n` — номер таблицы (id подписи).
  */
 function table(lines: string[], o: MdOptions, n: number): string {
   const caption = lines.at(-1)?.startsWith(': ') ? (lines.pop() as string).slice(2) : undefined;
@@ -57,8 +58,7 @@ function table(lines: string[], o: MdOptions, n: number): string {
   if (!head || !sep || !/^\|(?:\s*:?-{3,}:?\s*\|)+$/.test(sep)) throw new Error(`[md] ${o.source}: таблица — шапка, «|---|», строки`);
   const cols = cells(head).length;
   if (!rows.length) throw new Error(`[md] ${o.source}: таблица без строк`);
-  for (const r of rows)
-    if (cells(r).length !== cols) throw new Error(`[md] ${o.source}: в строке «${r.slice(0, 40)}» не ${cols} ячеек`);
+  for (const r of rows) if (cells(r).length !== cols) throw new Error(`[md] ${o.source}: в строке «${r.slice(0, 40)}» не ${cols} ячеек`);
   const th = cells(head)
     .map((c) => `<th scope="col">${inline(c, o)}</th>`)
     .join('');
@@ -71,7 +71,7 @@ function table(lines: string[], o: MdOptions, n: number): string {
     )
     .join('');
   const id = `tablica-${n}`;
-  return `<figure class="prose__fig"><figcaption id="${id}" class="prose__cap">${inline(caption, o)}</figcaption><div class="prose__table" role="region" tabindex="0" aria-labelledby="${id}"><table aria-labelledby="${id}"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div></figure>`;
+  return `<figure class="prose__fig"><figcaption id="${id}" class="prose__cap">${inline(caption, o)}</figcaption><div class="prose__table" role="group" tabindex="0" aria-labelledby="${id}"><table aria-labelledby="${id}"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div></figure>`;
 }
 
 /** Markdown-подмножество → HTML. Пустые строки делят блоки, переносы внутри абзаца — пробел */
@@ -85,7 +85,14 @@ export function mdToHtml(src: string, o: MdOptions, headings: MdHeading[] = []):
         .map((l) => l.trim())
         .filter(Boolean),
     )
-    .filter((lines) => lines.length > 0);
+    .filter((lines) => lines.length > 0)
+    // подпись «: …» отдельным блоком сразу после таблицы (так её оставляет prettier) — к таблице
+    .reduce<string[][]>((out, lines) => {
+      const prev = out.at(-1);
+      if (prev?.[0]?.startsWith('|') && lines.length === 1 && lines[0]?.startsWith(': ')) prev.push(lines[0]);
+      else out.push(lines);
+      return out;
+    }, []);
   let tables = 0;
   return blocks
     .map((lines) => {

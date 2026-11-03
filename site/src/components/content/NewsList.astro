@@ -28,7 +28,9 @@ const kinds = (['construction', 'sales', 'company'] as const).map((k) => ({
   <fieldset class="news-feed__filter">
     <legend class="vh">Рубрика</legend>
     <div class="chips">
-      <Chip type="radio" name="rubrika" value="all" checked count={items.length}>Все</Chip>
+      <Chip type="radio" name="rubrika" value="all" checked count={items.length}>
+        Все
+      </Chip>
       {kinds.map((r) => (
         <Chip type="radio" name="rubrika" value={r.k} count={r.n} disabled={r.n === 0}>
           {tp(r.label)}

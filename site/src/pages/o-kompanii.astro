@@ -1,6 +1,7 @@
 ---
 // T27 /o-kompanii/ (20 §20.19, 70 §70.14.2, D81, D55, D56, D100, D32), `.page--show`: крошки → H1 «О компании «Окоём»»
-// с `.rest` (LCP-узел — h1, D113) → факты companyFacts() крупными цифрами → «Что для нас важно» (5 принципов) →
+// с `.rest` (LCP-узел — h1, D113: пояснение под цифрами — в одну строку, иначе абзац крупнее .rest) → факты
+// companyFacts() крупными цифрами → «Что для нас важно» (5 принципов) →
 // «Сданные дома» #sdannye (9 очередей) → «Что строим сейчас» (ZhkCard compact × 3 + фраза vl-2 + Dz) → «Как устроена
 // компания» (агент и застройщики) → «Раскрытие информации» и «Гарантии» → «Команда» (роли без имён) → «Реквизиты»
 // #rekvizity (ИНН и ОГРН нулями — только здесь и в юр. документах) → [Записаться на показ] · [Перезвоните мне].
@@ -37,7 +38,7 @@ const principles = (['vid', 'vysota', 'priroda', 'sroki', 'eskrou'] as const).ma
 const f = companyFacts();
 const n = (v: number) => formatNumber(v, { group4: false });
 const facts: { pre?: string; num: string; text: string }[] = [
-  { num: n(f.handedOver), text: 'столько квартир и таунхаусов передано владельцам' },
+  { num: n(f.handedOver), text: 'квартир и таунхаусов передано владельцам по актам, без броней' },
   { num: `${f.keys.onTime} из ${f.keys.total}`, text: 'очередей — ключи переданы не позже срока по договору' },
   { pre: 'более', num: n(f.deliveredM2Floor), text: 'квадратных метров в сданных домах' },
   { pre: 'около', num: n(f.buildingM2Floor), text: 'квадратных метров строится в трёх жилых комплексах' },
@@ -67,8 +68,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
         ))}
       </ul>
       <p class="about-facts__note">
-        {tp('Сдано и передано — по разрешениям на ввод и актам передачи, без броней. Сроки по каждой очереди —')}{' '}
-        <a href="#sdannye">{tp('в таблице сданных домов')}</a>.
+        {tp('Сроки по каждой очереди —')} <a href="#sdannye">{tp('в таблице сданных домов')}</a>.
       </p>
     </div>
   </section>
@@ -79,7 +79,9 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
       <ol class="about-values__list" role="list">
         {principles.map((html, i) => (
           <li class="about-values__item" data-reveal="up">
-            <span class="about-values__n num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+            <span class="about-values__n num" aria-hidden="true">
+              {String(i + 1).padStart(2, '0')}
+            </span>
             <Prose html={html} class="about-values__text" />
           </li>
         ))}
@@ -93,11 +95,13 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
         id="about-built-h"
         eyebrow="История"
         title="Сданные дома"
-        lede={`${f.keys.onTime} из ${f.keys.total} очередей — ключи не позже срока по договору. Номера разрешений на ввод можно проверить на наш.дом.рф.`}
+        lede={`${f.keys.onTime} из ${f.keys.total} очередей — ключи не позже срока по договору. Сдано — по разрешениям на ввод, их номера можно проверить на наш.дом.рф.`}
       />
-      <div class="data-table about-built__table" role="region" tabindex="0" aria-labelledby="about-built-cap">
+      <div class="data-table about-built__table" role="group" tabindex="0" aria-labelledby="about-built-cap">
         <table>
-          <caption id="about-built-cap" class="vh">Сданные очереди: разрешения на ввод и сроки передачи ключей</caption>
+          <caption id="about-built-cap" class="vh">
+            Сданные очереди: разрешения на ввод и сроки передачи ключей
+          </caption>
           <thead>
             <tr>
               <th scope="col">Дом или очередь</th>
@@ -126,15 +130,18 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
           </tbody>
         </table>
       </div>
-      <p class="about-built__total">
-        {tp(`Квартир и таунхаусов передано владельцам: ${n(f.handedOver)}.`)}
-      </p>
+      <p class="about-built__total">{tp(`Квартир и таунхаусов передано владельцам: ${n(f.handedOver)}.`)}</p>
     </div>
   </section>
 
   <section class="section about-now surface--alt" aria-labelledby="about-now-h">
     <div class="container">
-      <SectionHeader id="about-now-h" eyebrow="Сейчас" title="Что строим сейчас" all={{ href: url.zhkList(), label: 'Все жилые комплексы' }} />
+      <SectionHeader
+        id="about-now-h"
+        eyebrow="Сейчас"
+        title="Что строим сейчас"
+        all={{ href: url.zhkList(), label: 'Все жилые комплексы' }}
+      />
       <ul class="about-now__list" role="list">
         {zhks.map((z) => (
           <li>
@@ -177,11 +184,15 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
       <SectionHeader id="about-pair-h" eyebrow="Обязательства" title="Документы и гарантии" />
       <div class="about-pair__grid">
         <section aria-labelledby="about-open-h">
-          <h3 id="about-open-h" class="about-pair__title">{tp('Раскрытие информации')}</h3>
+          <h3 id="about-open-h" class="about-pair__title">
+            {tp('Раскрытие информации')}
+          </h3>
           <Prose html={s.raskrytie.html} />
         </section>
         <section aria-labelledby="about-warranty-h">
-          <h3 id="about-warranty-h" class="about-pair__title">{tp('Гарантии по договору')}</h3>
+          <h3 id="about-warranty-h" class="about-pair__title">
+            {tp('Гарантии по договору')}
+          </h3>
           <Prose html={s.garantii.html} />
         </section>
       </div>
@@ -192,7 +203,9 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
     <div class="container about-team__grid">
       <Img id="G-MAKET" sizes={IMG.interior} class="about-team__img" />
       <div class="about-team__text">
-        <h2 id="about-team-h" class="about-team__title">{tp('Кто строит')}</h2>
+        <h2 id="about-team-h" class="about-team__title">
+          {tp('Кто строит')}
+        </h2>
         <Prose html={s.komanda.html} />
       </div>
     </div>
@@ -220,7 +233,8 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
           <div>
             <dt>Телефон · почта</dt>
             <dd>
-              <a href={telHref(company.phone)}>{phoneText(company.phone)}</a> · <a href={`mailto:${company.email.sales}`}>{company.email.sales}</a>
+              <a href={telHref(company.phone)}>{phoneText(company.phone)}</a> ·{' '}
+              <a href={`mailto:${company.email.sales}`}>{company.email.sales}</a>
             </dd>
           </div>
           <div>
@@ -239,8 +253,12 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
 
   <section class="section about-cta surface--dark" aria-labelledby="about-cta-h">
     <div class="container about-cta__inner">
-      <h2 id="about-cta-h" class="about-cta__title">{tp('Посмотрите дома вживую')}</h2>
-      <p class="about-cta__text">{tp('Покажем квартиры в сданных домах и стройку в павильонах продаж. Показ — по записи, в удобный день.')}</p>
+      <h2 id="about-cta-h" class="about-cta__title">
+        {tp('Посмотрите дома вживую')}
+      </h2>
+      <p class="about-cta__text">
+        {tp('Покажем квартиры в сданных домах и стройку в павильонах продаж. Показ — по записи, в удобный день.')}
+      </p>
       <div class="about-cta__actions">
         <Button variant="on-dark" size="l" commandfor="lead" command="show-modal" value="viewing" data-place="page">
           Записаться на показ

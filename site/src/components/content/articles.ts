@@ -39,6 +39,19 @@ export interface Article {
   sources: Source[];
   money: string[];
   market: boolean;
+  /** ЖК цен в тексте (`[data-price][data-queue]`): их Dz — в конце статьи (70 §70.3.6, D105 п. 3) */
+  priced: ProjectId[];
+}
+
+/** ЖК очередей из `data-queue` цен HTML — порядок первого появления */
+export function pricedZhk(html: string, cat = getCatalog()): ProjectId[] {
+  const queues = [...html.matchAll(/data-queue="([^"]+)"/g)].flatMap((m) => (m[1] as string).split(' '));
+  const ids = queues.map((q) => {
+    const p = cat.phases.find((x) => x.id === q);
+    if (!p) throw new Error(`[content] data-queue «${q}» — нет такой очереди`);
+    return p.projectId;
+  });
+  return [...new Set(ids)];
 }
 
 const isGuide = (d: Item): d is GuideItem => 'money' in d;
@@ -49,7 +62,8 @@ export function buildArticle(kind: ArticleKind, e: { data: Item; body: string },
   const d = e.data;
   const l = legend();
   const guide = isGuide(d) ? d : undefined;
-  if ((kind === 'guide') !== !!guide) throw new Error(`[content] ${source}: ${kind === 'guide' ? 'статье нужны sources и money' : 'у новости нет money'}`);
+  if ((kind === 'guide') !== !!guide)
+    throw new Error(`[content] ${source}: ${kind === 'guide' ? 'статье нужны sources и money' : 'у новости нет money'}`);
   const body = renderMd(e.body, articleTokens(d), source, { sections: true });
   return {
     kind,
@@ -71,14 +85,13 @@ export function buildArticle(kind: ArticleKind, e: { data: Item; body: string },
     sources: guide ? [...guide.sources] : [],
     money: guide ? [...guide.money] : [],
     market: !!guide?.market,
+    priced: pricedZhk(body.html),
   };
 }
 
 /** Опубликованные (дата ≤ asOf), свежие первыми; при равной дате — по слагу */
 export function publishedArticles(all: readonly Article[], asOf = getCatalog().asOf): Article[] {
-  return all
-    .filter((a) => a.date <= asOf)
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.slug < b.slug ? -1 : 1));
+  return all.filter((a) => a.date <= asOf).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.slug < b.slug ? -1 : 1));
 }
 
 /** Страница n ленты (1 — /novosti/); по NEWS_PAGE core (> 12 — T21p `stranica-{n}/`, §4.1) */

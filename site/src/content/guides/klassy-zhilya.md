@@ -133,13 +133,14 @@ money:
 
 ## Класс в цифрах: пять жилых комплексов
 
-| ЖК | Класс | Потолки | Квартир на этаже | Стены, дБ | Перекрытия, дБ | Вентиляция |
-|---|---|---|---|---|---|---|
-| «Ольховый яр» | {oy.class} | {oy.spec.ceilings} | {oy.spec.unitsPerFloor} | {oy.spec.rw} | {oy.spec.lnw} | {oy.spec.ventilation} |
-| «Тихий затон» | {tz.class} | {tz.spec.ceilings} | {tz.spec.unitsPerFloor} | {tz.spec.rw} | {tz.spec.lnw} | {tz.spec.ventilation} |
-| «Сосновая гряда» | {sg.class} | {sg.spec.ceilings} | {sg.spec.unitsPerFloor} | {sg.spec.rw} | {sg.spec.lnw} | {sg.spec.ventilation} |
-| «Старые липы» | {sl.class} | {sl.spec.ceilings} | {sl.spec.unitsPerFloor} | {sl.spec.rw} | {sl.spec.lnw} | {sl.spec.ventilation} |
-| «Высокий луг» | {vl.class} | {vl.spec.ceilings} | {vl.spec.unitsPerFloor} | {vl.spec.rw} | {vl.spec.lnw} | {vl.spec.ventilation} |
+| ЖК               | Класс      | Потолки            | Квартир на этаже        | Стены, дБ    | Перекрытия, дБ | Вентиляция            |
+| ---------------- | ---------- | ------------------ | ----------------------- | ------------ | -------------- | --------------------- |
+| «Ольховый яр»    | {oy.class} | {oy.spec.ceilings} | {oy.spec.unitsPerFloor} | {oy.spec.rw} | {oy.spec.lnw}  | {oy.spec.ventilation} |
+| «Тихий затон»    | {tz.class} | {tz.spec.ceilings} | {tz.spec.unitsPerFloor} | {tz.spec.rw} | {tz.spec.lnw}  | {tz.spec.ventilation} |
+| «Сосновая гряда» | {sg.class} | {sg.spec.ceilings} | {sg.spec.unitsPerFloor} | {sg.spec.rw} | {sg.spec.lnw}  | {sg.spec.ventilation} |
+| «Старые липы»    | {sl.class} | {sl.spec.ceilings} | {sl.spec.unitsPerFloor} | {sl.spec.rw} | {sl.spec.lnw}  | {sl.spec.ventilation} |
+| «Высокий луг»    | {vl.class} | {vl.spec.ceilings} | {vl.spec.unitsPerFloor} | {vl.spec.rw} | {vl.spec.lnw}  | {vl.spec.ventilation} |
+
 : Класс в цифрах по проектной документации очередей, на {asOf}
 
 Числа — из проектной документации каждой очереди. У «Высокого луга» — только первая очередь.

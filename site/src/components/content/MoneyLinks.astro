@@ -15,7 +15,9 @@ const links = [...new Map(money.map((p) => moneyLink(p)).map((l) => [l.href, l])
 ---
 
 <nav class="guide-money" aria-labelledby={id}>
-  <h2 id={id} class="guide-money__title">{tp(title)}</h2>
+  <h2 id={id} class="guide-money__title">
+    {tp(title)}
+  </h2>
   <ul class="guide-money__list" role="list">
     {links.map((l) => (
       <li>

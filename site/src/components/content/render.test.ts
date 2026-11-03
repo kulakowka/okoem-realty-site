@@ -24,6 +24,15 @@ describe('mdToHtml', () => {
     expect(() => md('[незакрытая ссылка')).toThrow(/незакрытая/);
     expect(() => md('### Раз\nдва')).toThrow(/отдельным блоком/);
   });
+  it('таблица: подпись последней строкой или отдельным блоком; область прокрутки — group с именем и фокусом', () => {
+    const tail = md('| ЖК | Тариф |\n|---|---|\n| Яр | 65 |\n: Тарифы');
+    const block = md('| ЖК    | Тариф |\n| ----- | ----- |\n| Яр    | 65    |\n\n: Тарифы\n\nТекст.');
+    expect(block).toBe(`${tail}<p>Текст.</p>`);
+    expect(tail).toContain('<div class="prose__table" role="group" tabindex="0" aria-labelledby="tablica-1">');
+    expect(tail).toContain('<th scope="row">Яр</th><td>65</td>');
+    expect(() => md('| a | b |\n|---|---|\n| 1 | 2 |')).toThrow(/нет подписи/);
+    expect(() => md('| a | b |\n|---|---|\n| 1 |\n: П')).toThrow(/не 2 ячеек/);
+  });
   it('htmlText — видимый текст без тегов и word joiner', () => {
     expect(htmlText('<p>6\u2060–\u20609 этажей</p><ul><li>а&amp;б</li></ul>')).toBe('6–9 этажей а&б');
   });

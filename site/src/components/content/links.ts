@@ -39,18 +39,22 @@ export function moneyLink(path: string, source = 'money'): { href: string; label
  * тип, T04/T03 → ЖК, T02 → весь каталог); 3 свободные квартиры — по цене снизу, разные ЖК и планировки.
  */
 export function suitableLots(money: readonly string[], k = 3): LotView[] {
-  const scope = money
-    .map((p) => match(p))
-    .find((m) => m && ['T16', 'T05', 'T04', 'T03', 'T02'].includes(m.route.t));
+  const scope = money.map((p) => match(p)).find((m) => m && ['T16', 'T05', 'T04', 'T03', 'T02'].includes(m.route.t));
   if (!scope) return [];
   const cat = getCatalog();
   const projectId = cat.projects.find((p) => p.slug === scope.params.zhk)?.id as ProjectId | undefined;
   const facet = scope.route.t === 'T16' ? scope.params.facet : scope.route.t === 'T05' ? scope.params.tip : undefined;
-  const set = lotsOf({ ...(projectId ? { projectId } : {}), ...(facet ? { facet } : {}) }).sort((a, b) => a.price - b.price || (a.id < b.id ? -1 : 1));
+  const set = lotsOf({ ...(projectId ? { projectId } : {}), ...(facet ? { facet } : {}) }).sort(
+    (a, b) => a.price - b.price || (a.id < b.id ? -1 : 1),
+  );
   const out: typeof set = [];
   const seen = new Set<string>();
   // сначала разные ЖК, затем разные планировки, затем — по цене
-  for (const pass of [(u: (typeof set)[number]) => !out.some((o) => o.projectId === u.projectId), (u: (typeof set)[number]) => !seen.has(u.floorPlanId), () => true])
+  for (const pass of [
+    (u: (typeof set)[number]) => !out.some((o) => o.projectId === u.projectId),
+    (u: (typeof set)[number]) => !seen.has(u.floorPlanId),
+    () => true,
+  ])
     for (const u of set) {
       if (out.length >= k) break;
       if (!out.includes(u) && pass(u)) {

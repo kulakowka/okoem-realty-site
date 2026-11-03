@@ -33,19 +33,27 @@ const ctx = { path, page: 'vladelcam', entry: pm.entry };
   <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="about-hero" />
 
   <div class="container about-owners">
-    <section class="about-owners__block" aria-labelledby="owners-uk-h">
-      <h2 id="owners-uk-h" class="about-owners__title">{tp('Управляющая компания «Окоём Сервис»')}</h2>
+    <section class="about-owners__block" aria-labelledby="about-uk-h">
+      <h2 id="about-uk-h" class="about-owners__title">
+        {tp('Управляющая компания «Окоём Сервис»')}
+      </h2>
       <div class="about-owners__uk">
-        <figure class="owners-uk">
-          <figcaption id="owners-uk-cap" class="owners-uk__cap">
+        <figure class="about-uk">
+          <figcaption id="about-uk-cap" class="about-uk__cap">
             {tp(`Тарифы «Окоём Сервис» по жилым комплексам, на ${dateText(getCatalog().asOf)}`)}
           </figcaption>
-          <table class="owners-uk__table" role="table" aria-labelledby="owners-uk-cap">
+          <table class="about-uk__table" role="table" aria-labelledby="about-uk-cap">
             <thead role="rowgroup">
               <tr role="row">
-                <th scope="col" role="columnheader">ЖК</th>
-                <th scope="col" role="columnheader">{tp('Плата за содержание')}</th>
-                <th scope="col" role="columnheader">Что входит</th>
+                <th scope="col" role="columnheader">
+                  ЖК
+                </th>
+                <th scope="col" role="columnheader">
+                  {tp('Плата за содержание')}
+                </th>
+                <th scope="col" role="columnheader">
+                  Что входит
+                </th>
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -54,8 +62,12 @@ const ctx = { path, page: 'vladelcam', entry: pm.entry };
                   <th scope="row" role="rowheader">
                     <a href={r.href}>{tp(`«${r.name}»`)}</a>
                   </th>
-                  <td class="owners-uk__tariff" role="cell">{tp(r.tariff)}</td>
-                  <td class="owners-uk__what" role="cell">{tp(r.services)}</td>
+                  <td class="about-uk__tariff" role="cell">
+                    {tp(r.tariff)}
+                  </td>
+                  <td class="about-uk__what" role="cell">
+                    {tp(r.services)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -65,19 +77,27 @@ const ctx = { path, page: 'vladelcam', entry: pm.entry };
       </div>
     </section>
     <section class="about-owners__block" aria-labelledby="owners-report-h">
-      <h2 id="owners-report-h" class="about-owners__title">Отчёт жителям</h2>
+      <h2 id="owners-report-h" class="about-owners__title">
+        Отчёт жителям
+      </h2>
       <Prose html={s.otchet.html} />
     </section>
     <section class="about-owners__block" aria-labelledby="owners-accept-h">
-      <h2 id="owners-accept-h" class="about-owners__title">Приёмка с инженером</h2>
+      <h2 id="owners-accept-h" class="about-owners__title">
+        Приёмка с инженером
+      </h2>
       <Prose html={s.priemka.html} class="about-owners__steps" />
     </section>
     <section class="about-owners__block" aria-labelledby="owners-warranty-h">
-      <h2 id="owners-warranty-h" class="about-owners__title">Гарантия</h2>
+      <h2 id="owners-warranty-h" class="about-owners__title">
+        Гарантия
+      </h2>
       <Prose html={s.garantiya.html} />
     </section>
     <section class="about-owners__block" aria-labelledby="owners-repair-h">
-      <h2 id="owners-repair-h" class="about-owners__title">Ремонт после ключей</h2>
+      <h2 id="owners-repair-h" class="about-owners__title">
+        Ремонт после ключей
+      </h2>
       <Prose html={s.remont.html} />
     </section>
   </div>
@@ -86,7 +106,9 @@ const ctx = { path, page: 'vladelcam', entry: pm.entry };
 
   <section class="section about-cta about-cta--owners" aria-labelledby="about-cta-h">
     <div class="container about-cta__inner">
-      <h2 id="about-cta-h" class="about-cta__title">{tp('Остались вопросы по дому?')}</h2>
+      <h2 id="about-cta-h" class="about-cta__title">
+        {tp('Остались вопросы по дому?')}
+      </h2>
       <p class="about-cta__text">{tp(`Позвоните или оставьте номер — перезвоним ${hoursText(company.hours)} по Москве.`)}</p>
       <div class="about-cta__actions">
         <Button variant="primary" size="l" commandfor="lead" command="show-modal" value="callback" data-place="page">

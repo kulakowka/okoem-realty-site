@@ -9,7 +9,7 @@ import { dateText } from '~/lib/format';
 import { tp } from '~/lib/typograf';
 import type { Article } from './articles';
 import { readingMinutes } from './articles';
-import { ARTICLE_COVER } from './images';
+import { articleCover } from './images';
 
 interface Props {
   article: Article;
@@ -22,7 +22,9 @@ const byline = a.kind === 'guide' ? 'Редакция «Окоёма»' : undefi
 
 <section class="news-hero container">
   <p class="news-hero__meta">
-    <Badge kind="outline" size="s">{tp(a.rubric)}</Badge>
+    <Badge kind="outline" size="s">
+      {tp(a.rubric)}
+    </Badge>
     <span>
       <time datetime={a.date}>{dateText(a.date)}</time>
       {byline && <span class="nowrap"> · {tp(byline)}</span>}
@@ -35,10 +37,12 @@ const byline = a.kind === 'guide' ? 'Редакция «Окоёма»' : undefi
       <span class="nowrap"> · {readingMinutes(a.body.words)}&nbsp;мин чтения</span>
     </span>
   </p>
-  <h1 id="art-title" class="news-hero__title">{a.h1}</h1>
+  <h1 id="art-title" class="news-hero__title">
+    {a.h1}
+  </h1>
   <p class="news-hero__lead lede">{a.lead}</p>
   <figure class="news-hero__cover">
-    <Img id={a.cover} sizes={ARTICLE_COVER} priority aiLabel={photo ? 'photo' : 'render'} class="news-hero__img" />
+    <Img id={a.cover} sizes={articleCover(a.cover)} priority aiLabel={photo ? 'photo' : 'render'} class="news-hero__img" />
     {photo && (
       <figcaption class="news-hero__caption">
         {tp('В демо кадры стройки созданы нейросетью. В рабочем проекте здесь — фото с площадки.')}

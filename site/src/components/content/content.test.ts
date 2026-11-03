@@ -13,7 +13,17 @@ import { FAQ_GROUPS, ZHK_SECTIONS } from './schema.ts';
 import { renderMd, type Rendered } from './render.ts';
 import { companyTokens } from './dict.ts';
 import { tokenKeys } from './tokens.ts';
-import { GUIDE_FAQ, buildArticle, newsPage, newsPages, publishedArticles, readingMinutes, related, type Article } from './articles.ts';
+import {
+  GUIDE_FAQ,
+  buildArticle,
+  newsPage,
+  newsPages,
+  pricedZhk,
+  publishedArticles,
+  readingMinutes,
+  related,
+  type Article,
+} from './articles.ts';
 import { moneyLink, suitableLots } from './links.ts';
 import { deliveredRows, developers, ukRows } from './company.ts';
 import { newsItems } from '../../lib/published.ts';
@@ -126,7 +136,8 @@ function lint(where: string, text: string, o: { dates?: boolean; guide?: boolean
   expect(t, `${where}: «Окоём» с «ё»`).not.toMatch(/Окоем/);
   if (o.dates !== false) sourceDates(where, t);
 }
-const DATE_RE = /\d{1,2}\s(?:январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр)|\d{2}\.\d{2}\.20\d{2}|20\d{2}-Q\d/iu;
+const DATE_RE =
+  /\d{1,2}\s(?:январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр)|\d{2}\.\d{2}\.20\d{2}|20\d{2}-Q\d/iu;
 /** Даты легенды — только {{d}} и токены (D7) */
 const sourceDates = (where: string, src: string) => expect(src.match(DATE_RE)?.[0], `${where}: даты легенды литералами`).toBeUndefined();
 
@@ -249,9 +260,9 @@ describe('язык и право (70 §70.8–70.9, ядро §2.3)', () => {
   });
   it('цена в тексте — только в [data-price] (D105): порог семейной ипотеки', () => {
     const fam = texts.find((x) => x.r.facet === 'pod-semeynuyu-ipoteku');
-    expect(fam?.text.html).toMatch(/<span data-price="\d+">[^<]*млн\s₽<\/span>/);
+    expect(fam?.text.html).toMatch(/<span data-price="\d+" data-queue="[a-z]{2}-\d(?: [a-z]{2}-\d)*">[^<]*млн\s₽<\/span>/);
     for (const { r, text } of texts) {
-      const outside = text.html.replace(/<span data-price="\d+">[^<]*<\/span>/g, '');
+      const outside = text.html.replace(/<span data-price="\d+" data-queue="[^"]+">[^<]*<\/span>/g, '');
       expect(norm(outside), r.path).not.toMatch(/\d\s?(?:млн\s)?₽/);
     }
   });
@@ -365,7 +376,11 @@ describe('новости и статьи: коллекции (50 §50.13, §7.3 
       expect(more).toHaveLength(3);
       expect(more.map((b) => b.slug)).not.toContain(a.slug);
       const shared = news.some((b) => b !== a && b.projectIds.some((p) => a.projectIds.includes(p)));
-      if (shared) expect(more[0]?.projectIds.some((p) => a.projectIds.includes(p)), a.slug).toBe(true);
+      if (shared)
+        expect(
+          more[0]?.projectIds.some((p) => a.projectIds.includes(p)),
+          a.slug,
+        ).toBe(true);
     }
   });
   it('рубрики — 4 чипа 20 §20.17, у каждой рубрики есть новость', () => {
@@ -417,8 +432,22 @@ describe('журнал T23a (20 §20.17, D85 п. 6)', () => {
     for (const g of guides) {
       const refs = GUIDE_FAQ[g.slug] ?? [];
       expect(refs.length, g.slug).toBeGreaterThanOrEqual(3);
-      for (const n of refs) expect(faq.some((i) => i.n === n), `${g.slug}: q${n}`).toBe(true);
+      for (const n of refs)
+        expect(
+          faq.some((i) => i.n === n),
+          `${g.slug}: q${n}`,
+        ).toBe(true);
     }
+  });
+  it('цены в тексте — [data-price] с очередями ЖК (70 §70.3.6): по ним — Dz в конце статьи', () => {
+    for (const a of [...news, ...guides]) {
+      const prices = [...a.body.html.matchAll(/<span data-price="\d+"( data-queue="[^"]+")?>/g)];
+      for (const m of prices) expect(m[1], a.slug).toBeTruthy();
+      if (prices.length) expect(a.priced.length, a.slug).toBeGreaterThan(0);
+    }
+    expect(guides.find((g) => g.slug.startsWith('otdelka'))?.priced.length).toBeGreaterThanOrEqual(2);
+    expect(pricedZhk('<span data-price="1" data-queue="tz-1 tz-2">1 ₽</span><span data-queue="vl-1">')).toEqual(['tz', 'vl']);
+    expect(() => pricedZhk('<span data-queue="xx-9">')).toThrow(/нет такой очереди/);
   });
   it('блок расчёта только у статьи об ипотеке; в тексте условия кредита без чисел (70 §70.4.9)', () => {
     const mortgage = guides.filter((g) => g.money.some((p) => p.includes('ipoteka')));

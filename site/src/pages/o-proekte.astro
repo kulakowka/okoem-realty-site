@@ -29,22 +29,30 @@ const ctx = { path, page: 'o-proekte', entry: pm.entry };
 
   <div class="container about-demo">
     <section class="about-demo__block about-demo__block--list" aria-labelledby="demo-fake-h">
-      <h2 id="demo-fake-h" class="about-demo__title">Что вымышлено</h2>
+      <h2 id="demo-fake-h" class="about-demo__title">
+        Что вымышлено
+      </h2>
       <Prose html={s.vymysel.html} class="about-demo__list" />
     </section>
 
     <section class="about-demo__block" aria-labelledby="demo-why-h">
-      <h2 id="demo-why-h" class="about-demo__title">Зачем этот сайт</h2>
+      <h2 id="demo-why-h" class="about-demo__title">
+        Зачем этот сайт
+      </h2>
       <Prose html={s.zachem.html} />
     </section>
 
     <section class="about-demo__block" aria-labelledby="demo-dates-h">
-      <h2 id="demo-dates-h" class="about-demo__title">Даты легенды и рынка</h2>
+      <h2 id="demo-dates-h" class="about-demo__title">
+        Даты легенды и рынка
+      </h2>
       <Prose html={s.daty.html} />
     </section>
 
     <section class="about-demo__block" aria-labelledby="demo-data-h">
-      <h2 id="demo-data-h" class="about-demo__title">Данные посетителей</h2>
+      <h2 id="demo-data-h" class="about-demo__title">
+        Данные посетителей
+      </h2>
       <Prose html={s.dannye.html} />
     </section>
 
@@ -58,7 +66,9 @@ const ctx = { path, page: 'o-proekte', entry: pm.entry };
 
     {author && (
       <section class="about-demo__block about-demo__block--author" aria-labelledby="demo-author-h">
-        <h2 id="demo-author-h" class="about-demo__title">Нашли ошибку или совпадение?</h2>
+        <h2 id="demo-author-h" class="about-demo__title">
+          Нашли ошибку или совпадение?
+        </h2>
         <p class="about-demo__author">
           <ExtLink href={author} text="Напишите автору демо" icon="arrow-up-right" />
         </p>
