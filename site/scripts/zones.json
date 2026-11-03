@@ -238,6 +238,7 @@
       "scripts/zones.json",
       "scripts/qa/**",
       "!scripts/qa/{iptc,pdf,storage}-check.mjs",
+      "!scripts/qa/{iptc,pdf,storage}-check.test.ts",
       "e2e/**",
       "!e2e/{legal,seo}/**",
       "src/data/templates.json",
@@ -254,7 +255,7 @@
     "port": 4412,
     "own": [
       "scripts/{seo-assert,seo-lock,link-graph,uniqueness,lint-ads,lint-content,feeds-assert}.mjs",
-      "scripts/qa/{iptc,pdf,storage}-check.mjs",
+      "scripts/qa/{iptc,pdf,storage}-check.{mjs,test.ts}",
       "e2e/{legal,seo}/**",
       "seo/fixtures/**"
     ],
