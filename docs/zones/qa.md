@@ -282,3 +282,5 @@ Worktree во временной папке, ветка от `main`. Комми�
 - **`known.json`**: ключ `.chips` — `ui.css` → `base.css` (правило переехало в критический CSS, нарушение то же).
 
 **Открытый вопрос к ядру — `[lcp-element]` на T04/T08 mobile.** LCP-узел — Dz `p.disclaimer` (372 × 60, больше H1 в одну строку 24 px), в той же отрисовке, что H1 (FCP = LCP: t04 961, t08 1052 мс). С `lcp: 'h1'` гейт красный на T04, T08 mobile (ожидаемо и на T05, T15, T16; desktop — `h1`). Предложение: значение `lcp: 'hero'` (узел — потомок слота hero, не cookie и не поздний узел выдачи) или `[data-disclaimer]` для mobile. До решения — `templates.json` не трогаю.
+
+- accept 2026-11-03 22:24 · `f293303` · verify --zone qa: ❌ красный (dist-report/verify.md)
