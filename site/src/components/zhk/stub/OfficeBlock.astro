@@ -1,8 +1,10 @@
 ---
 // TODO(convert): заглушка B14 «Офис и запись» (20 §20.3, D89 п. 4, 80 §80.1) до блока convert: карточка офиса 5/12
 // (адрес, часы, → /kontakty/#marshrut) + <LeadForm mode="inline"> 7/12, М — стопкой; якорь #zayavka. T01 — сегменты
-// viewing · callback · mortgage, H2 «Записаться на показ или консультацию»; T02 — viewing на dark.
-import type { FormId } from '~/types/contracts';
+// viewing · callback · mortgage; T02 — viewing на dark; T03, T12, T13 — офис ЖК (павильон ТЗ, ОЯ · центральный офис
+// СГ, СЛ · демонстрационный зал ВЛ с [Записаться в демонстрационный зал] ◇ viewing showroom) + viewing или waitlist.
+import type { ZhkView } from '~/types/catalog';
+import type { FormId, LeadContext } from '~/types/contracts';
 import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
@@ -17,30 +19,56 @@ interface Props {
   form: FormId;
   segments?: FormId[];
   surface?: 'alt' | 'dark';
+  /** Офис ЖК вместо центрального и контекст формы */
+  zhk?: ZhkView;
+  /** Eyebrow — только .page--show (30 §30.7.5); на .page--ui — false */
+  eyebrow?: false;
 }
-const { title, form, segments, surface = 'alt' } = Astro.props;
-const office = company.salesOffices.find((o) => o.id === 'office-main') ?? company.salesOffices[0]!;
+const { title, form, segments, surface = 'alt', zhk, eyebrow: showEyebrow } = Astro.props;
+const officeId = zhk?.office.id ?? 'office-main';
+const office = company.salesOffices.find((o) => o.id === officeId) ?? company.salesOffices[0]!;
+const showroom = zhk?.office.kind === 'showroom';
+const context: LeadContext | undefined = zhk ? { zhk: zhk.id } : undefined;
+const eyebrow = showroom ? 'Демонстрационный зал' : zhk?.office.kind === 'pavilion' ? 'Павильон продаж' : 'Офис';
 ---
 
 <section class:list={['zhk-office', 'section', `surface--${surface}`]} id="zayavka" aria-labelledby="zhk-office-h">
   <div class="container zhk-office__grid">
     <div class="zhk-office__card">
-      <SectionHeader id="zhk-office-h" eyebrow="Офис" title={title} />
+      <SectionHeader id="zhk-office-h" eyebrow={showEyebrow === false ? undefined : eyebrow} title={title} />
       <p class="zhk-office__name">{tp(office.name)}</p>
       <p class="zhk-office__addr">{tp(office.address)}</p>
       <p class="zhk-office__hours">{tp(`Работаем ${hoursText(company.hours)}`)}</p>
+      {showroom && (
+        <p class="zhk-office__note">{tp('Покажем макет, материалы и вид с участка. Квартиры начнём бронировать со старта продаж.')}</p>
+      )}
       <p>
         <a class="zhk-office__tel num" href={telHref(company.phone)}>
           {phoneText(company.phone)}
         </a>
       </p>
-      <a class="btn btn--tertiary" href={`${url.company('kontakty')}#marshrut`}>
-        Как добраться
-        <Icon name="arrow-right" />
-      </a>
+      <div class="zhk-office__acts">
+        {showroom && (
+          <button
+            class="btn btn--on-dark"
+            type="button"
+            commandfor="lead"
+            command="show-modal"
+            value="viewing"
+            data-place="zhk"
+            data-ctx={JSON.stringify({ ...context, format: 'showroom' })}
+          >
+            Записаться в демонстрационный зал
+          </button>
+        )}
+        <a class="btn btn--tertiary" href={`${url.company('kontakty')}#marshrut`}>
+          Как добраться
+          <Icon name="arrow-right" />
+        </a>
+      </div>
     </div>
     <div class="zhk-office__form">
-      <LeadForm form={form} place="final" mode="inline" segments={segments} heading={false} />
+      <LeadForm form={form} place="final" mode="inline" segments={segments} context={context} heading={false} />
     </div>
   </div>
 </section>

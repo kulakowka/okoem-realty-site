@@ -1,0 +1,81 @@
+---
+// B10 «Документы» (20 §20.3, 30 §30.9.3, 70 §70.14.5): 4 карточки документа очередей сайта (ВЛ — vl-1, D82) —
+// «{title} № … от …», «PDF · {size} · {pages} стр.», «Образец · демо», «На наш.дом.рф ↗» → T14 и «Проектные декларации —
+// на наш.дом.рф ↗». PDF — ссылкой, только если файл собран (public/files, data); до него — без скачивания.
+import { existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ZhkView } from '~/types/catalog';
+import { formatNumber, NBSP } from '~/lib/format';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { hasIcon } from '../ui/icons';
+import ExtLink from '../ui/ExtLink.astro';
+import Icon from '../ui/Icon.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { docRows } from './overview';
+
+interface Props {
+  zhk: ZhkView;
+  surface: 'base' | 'alt';
+}
+const { zhk, surface } = Astro.props;
+const docs = docRows(zhk);
+const pub = join(process.env.OKOEM_SITE_DIR ?? process.cwd(), 'public');
+const pdf = (file: string) => {
+  const p = join(pub, file);
+  if (!existsSync(p)) return undefined;
+  const mb = statSync(p).size / 2 ** 20;
+  return mb >= 1 ? `${formatNumber(Math.round(mb * 10) / 10)}${NBSP}МБ` : `${Math.max(1, Math.round(mb * 1024))}${NBSP}КБ`;
+};
+const all = ifPublished(url.docs(zhk));
+const built = zhk.saleState === 'built';
+const ICON = hasIcon('file-check') ? 'file-check' : 'layers'; // TODO(media): file-check и download — в спрайте 95
+const hid = `zhk-docs-${zhk.id}`;
+---
+
+{docs.length > 0 && (
+  <section class:list={['docs', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+    <div class="container">
+      <SectionHeader
+        id={hid}
+        eyebrow="Проверка"
+        title="Документы"
+        lede={
+          built
+            ? 'Разрешение на ввод и образец договора купли-продажи.'
+            : 'Разрешение на строительство, проектная декларация и права на землю.'
+        }
+        all={all ? { href: all, label: `Все документы «${zhk.name}»` } : undefined}
+      />
+    </div>
+    <ul class="zhk-snap zhk-snap--4" role="list">
+      {docs.map((d) => {
+        const size = pdf(d.file);
+        return (
+          <li class="docs__card">
+            <Icon name={ICON} />
+            <h3 class="docs__title">{tp(d.title)}</h3>
+            <p class="docs__meta num">{tp(d.meta)}</p>
+            <p class="docs__meta num">{tp(size ? `PDF · ${size} · ${d.pages} стр.` : `${d.pages} стр.`)}</p>
+            <p class="docs__tag">Образец · демо</p>
+            {size && (
+              <a class="docs__pdf" href={d.file} download>
+                {tp(`Скачать PDF (${size})`)}
+              </a>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+    {!built && (
+      <p class="container docs__src">
+        <ExtLink
+          href={docs[0]?.external ?? 'https://xn--80az8a.xn--d1aqf.xn--p1ai/'}
+          text="Проектные декларации — на наш.дом.рф"
+          icon="external-link"
+        />
+      </p>
+    )}
+  </section>
+)}

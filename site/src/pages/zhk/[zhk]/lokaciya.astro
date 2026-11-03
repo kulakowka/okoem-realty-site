@@ -1,0 +1,156 @@
+---
+// T12 «Локация» (20 §20.14, D64, 50 §50.13: ≥ 200 слов из данных): Text hero — крошки → H1 → адрес → Dz;
+// 1 схема LocationScheme full инлайн (plans) + «Открыть в Яндекс Картах ↗» на направление, подпись «Район на карте ·
+// демо, точного адреса нет» · 2 «Время в пути» (МКАД утром/вечером, на машине) · 3 «Транспорт» · 4 «Рядом» (POI пешком
+// с источником) · 5 B13 q27 · 6 B14 на dark. Фоны — base / alt по очереди. Бар zhk.
+import type { GetStaticPaths } from 'astro';
+import Base from '~/layouts/Base.astro';
+import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import LocationScheme from '~/components/location/LocationScheme.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import ExtLink from '~/components/ui/ExtLink.astro';
+import SectionHeader from '~/components/ui/SectionHeader.astro';
+import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
+import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import { zhkBySlug } from '~/components/layout/chrome-data';
+import { locationOf, poiTag } from '~/components/zhk/location';
+import { poiSource } from '~/components/zhk/overview';
+import { NBSP } from '~/lib/format';
+import { published } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { crumbs, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+import type { LeadContext } from '~/types/contracts';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T12')
+    .map((p) => ({ params: { zhk: p.path.split('/')[2] } }))) satisfies GetStaticPaths;
+
+const z = zhkBySlug(Astro.params.zhk ?? '');
+if (!z) throw new Error(`[T12] нет ЖК ${Astro.params.zhk}`);
+const path = url.location(z);
+const m = meta('T12', { path });
+const loc = locationOf(z);
+const presale = z.saleState === 'presale';
+const ctx: LeadContext = { zhk: z.id };
+const { intro, road, nature, daily, transport, note } = loc.text;
+---
+
+<Base page="ui" barProfile="zhk" leadForms={presale ? ['viewing'] : []} leadContext={ctx}>
+  <Head slot="head" {...m} jsonld={graph('T12', { path })} />
+  <section slot="hero" class="hero hero--text">
+    <Breadcrumbs items={crumbs(path)} />
+    <div class="hero__wrap container">
+      <div class="hero__plate">
+        <h1 class="hero__h1">
+          <span class="main">{tp(m.h1.main)}</span>
+        </h1>
+        <p class="hero__lede num">{tp(loc.address)}</p>
+        <Disclaimer kind="zhk" zhk={z.id} />
+      </div>
+    </div>
+  </section>
+
+  <section class="zhk-loc section" aria-labelledby="zhk-loc-map">
+    <div class="container">
+      <SectionHeader id="zhk-loc-map" title="Район на карте" />
+      <div class="zhk-map zhk-map--wide">
+        <LocationScheme zhk={z.id} variant="full" />
+      </div>
+      <p class="zhk-loc__maps">
+        <ExtLink href={loc.maps} text="Открыть в Яндекс Картах" icon="external-link" />
+        <span class="zhk-note">{tp('Район на карте · демо, точного адреса нет.')}</span>
+      </p>
+    </div>
+  </section>
+
+  <section class="zhk-loc section surface--alt" aria-labelledby="zhk-loc-road">
+    <div class="container zhk-split">
+      <div>
+        <SectionHeader id="zhk-loc-road" title="Время в пути" />
+        <p>{tp(intro)}</p>
+        <div class="zhk-loc__road">
+          <p class="zhk-stat">
+            <span class="zhk-stat__v num">{loc.road.am}</span>
+            <span>{tp('мин до МКАД утром')}</span>
+          </p>
+          <p class="zhk-stat">
+            <span class="zhk-stat__v num">{loc.road.pm}</span>
+            <span>{tp('мин обратно вечером')}</span>
+          </p>
+        </div>
+        <p class="zhk-note">{tp(road)}</p>
+      </div>
+      <ul class="zhk-rows" role="list">
+        <li>
+          <span>{tp(`МКАД · ${z.highway}`)}</span>
+          <span class="num">{tp(`${z.km}${NBSP}км`)}</span>
+        </li>
+        {loc.drive.map((r) => (
+          <li>
+            <span>{tp(r.name)}</span>
+            <span class="num">{tp(r.time)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="zhk-loc section" aria-labelledby="zhk-loc-tr">
+    <div class="container zhk-split">
+      <div>
+        <SectionHeader id="zhk-loc-tr" title="Транспорт" />
+        {transport && <p>{tp(transport)}</p>}
+      </div>
+      <ul class="zhk-rows" role="list">
+        <li>
+          <span>{tp(`На машине — ${z.highway}`)}</span>
+          <span class="num">{tp(`${z.km}${NBSP}км до МКАД`)}</span>
+        </li>
+        {loc.transport.map((r) => (
+          <li>
+            <span>{tp(r.name)}</span>
+            <span class="num">{tp(r.time)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="zhk-loc section surface--alt" aria-labelledby="zhk-loc-near">
+    <div class="container zhk-split">
+      <div>
+        <SectionHeader id="zhk-loc-near" title="Рядом" />
+        {nature && <p>{tp(nature)}</p>}
+        {daily && <p>{tp(daily)}</p>}
+      </div>
+      <div>
+        <ul class="zhk-rows" role="list">
+          {loc.walk.map((r) => (
+            <li>
+              <span>
+                {poiTag(r) && <span class="zhk-loc__kind">{tp(poiTag(r) ?? '')}</span>}
+                {tp(r.name)}
+              </span>
+              <span class="num">{tp(r.time)}</span>
+            </li>
+          ))}
+        </ul>
+        <p class="zhk-note">{tp(`Источник: ${poiSource(z.id)}. ${note}`)}</p>
+      </div>
+    </div>
+  </section>
+
+  <FaqBlock refs={[27]} eyebrow={false} />
+  <OfficeBlock
+    title={presale ? 'Узнать о старте продаж первым' : 'Запись на показ'}
+    form={presale ? 'waitlist' : 'viewing'}
+    surface="dark"
+    zhk={z}
+    eyebrow={false}
+  />
+</Base>

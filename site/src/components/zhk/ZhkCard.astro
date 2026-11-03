@@ -3,7 +3,7 @@
 // ссылка целиком). Кроме menu: кадр {zhk}-EXT (стадия → акция ↗, метка ИИ ↙) → H3 — растяжка на T03 → слоган →
 // где → HorizonMeter line → очереди → факты ([data-price], [data-count] с data-queue) → CTA (z 1) → Dz + Dp short.
 // compact — без слогана, вида и очередей, CTA Tertiary. menu — кадр 4:3, имя, «{шоссе} · {км} км», стадия; без цен,
-// счётчиков и Dz. Reveal кадра (M2) — только витринные feature · grid · list и не у LCP-кадра.
+// счётчиков и Dz, бейдж без иконки (каркас ≤ 450 узлов: 9 узлов на карточку). Reveal кадра (M2) — только витринные feature · grid · list и не у LCP-кадра.
 import type { ZhkCardProps } from '~/types/contracts';
 import { IMG } from '~/lib/images';
 import { activeOffers } from '~/lib/catalog/indexes';
@@ -36,9 +36,7 @@ const offer = variant === 'menu' ? undefined : activeOffers().find((o) => o.appl
     <Img id={`${zhk.id}-EXT`} sizes={IMG.zhkMenu} />
     <span class="zhk-card__name">{name}</span>
     <span class="zhk-card__where">{whereLine(zhk)}</span>
-    <Badge kind={s.kind} icon={s.icon}>
-      {s.text}
-    </Badge>
+    <Badge kind={s.kind}>{s.text}</Badge>
   </a>
 ) : (
   m && (

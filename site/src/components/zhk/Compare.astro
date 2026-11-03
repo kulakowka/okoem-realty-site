@@ -1,7 +1,7 @@
 ---
 // T02 блок 3 «Сравнение проектов» (20 §20.6, 30 §30.7.5): класс · направление и км · этажность · потолки ·
 // отделка · стадия · квартир · от, млн ₽ · ₽/м² от (ВЛ — «со старта продаж»); ЖК — первая колонка (sticky), цена —
-// вторая; Dz строкой на каждый ЖК + Dp. < 37.5em — region со скроллом. Вид — как кит .data-table core (D115);
+// вторая; Dz строкой на каждый ЖК + Dp в той же <section> ([legal-zhk]). < 37.5em — figure со скроллом и фокусом (не section: [legal-zhk] ищет Dz в ближайшей section). Вид — как кит .data-table core (D115);
 // TODO(qa): гейт [contract] читает класс кита как атрибут data-* — до правки таблица со своими классами.
 import type { ZhkView } from '~/types/catalog';
 import { mln, ppmText } from '~/lib/format';
@@ -41,7 +41,7 @@ const HEAD = ['Класс', 'Направление', 'Этажей', 'Пото�
 <section class="zhk-cmp section surface--alt" aria-labelledby="zhk-cmp-h">
   <div class="container">
     <SectionHeader id="zhk-cmp-h" eyebrow="Сравнение" title="Сравнение проектов" />
-    <section class="zhk-cmp__wrap" tabindex="0" aria-label="Таблица сравнения проектов">
+    <figure class="zhk-cmp__wrap" tabindex="0" aria-label="Таблица сравнения проектов">
       <table class="zhk-cmp__table">
         <thead>
           <tr>
@@ -80,7 +80,7 @@ const HEAD = ['Класс', 'Направление', 'Этажей', 'Пото�
           ))}
         </tbody>
       </table>
-    </section>
+    </figure>
     <div class="zhk-cmp__legal">
       {list.map((z) => (
         <Disclaimer kind="zhk" zhk={z.id} />

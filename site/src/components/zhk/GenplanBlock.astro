@@ -1,0 +1,58 @@
+---
+// B05 «Генплан» (20 §20.3, D10, D82, 70 §70.3.5): GenplanSvg preview файлом (plans) + HTML-список корпусов → T10 и
+// шахматки корпусов; ВЛ — вложенная section[data-queue-status=concept]: H3 «2-я очередь», фраза D10, [Подписаться на
+// новости «Окоёма»] ◇ subscribe — без цифр, дат, Dz и waitlist ([concept]).
+import type { ZhkView } from '~/types/catalog';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import GenplanSvg from '../genplan/GenplanSvg.astro';
+import Icon from '../ui/Icon.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { houseRows, housesText } from './overview';
+
+interface Props {
+  zhk: ZhkView;
+  surface: 'base' | 'alt';
+}
+const { zhk, surface } = Astro.props;
+const rows = houseRows(zhk);
+const hid = `zhk-gp-${zhk.id}`;
+---
+
+<section class:list={['zhk-gp', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+  <div class="container zhk-split zhk-split--wide">
+    <div class="zhk-map">
+      <GenplanSvg zhk={zhk.id} variant="preview" />
+    </div>
+    <div class="zhk-gp__list">
+      <SectionHeader id={hid} eyebrow="Квартал" title="Генплан" lede={`${housesText(zhk)}, двор и благоустройство — на одной схеме.`} />
+      <ol class="zhk-rows" role="list">
+        {rows.map((r) => (
+          <li>
+            {r.chess ? (
+              <a href={r.chess} aria-label={`${r.name} — шахматка`}>
+                {tp(r.name)}
+              </a>
+            ) : (
+              <span>{tp(r.name)}</span>
+            )}
+            <span class="num">{tp(r.line)}</span>
+          </li>
+        ))}
+      </ol>
+      <a class="btn btn--tertiary" href={url.genplan(zhk)}>
+        {tp(`Генплан «${zhk.name}»`)}
+        <Icon name="arrow-right" />
+      </a>
+      {zhk.conceptQueues.length > 0 && (
+        <section class="zhk-gp__concept" data-queue-status="concept" aria-labelledby={`${hid}-c`}>
+          <h3 id={`${hid}-c`}>2-я очередь</h3>
+          <p>{tp('Проект на стадии проектирования. Продажи не ведутся.')}</p>
+          <button class="btn btn--secondary" type="button" commandfor="lead" command="show-modal" value="subscribe" data-place="zhk">
+            Подписаться на новости «Окоёма»
+          </button>
+        </section>
+      )}
+    </div>
+  </div>
+</section>

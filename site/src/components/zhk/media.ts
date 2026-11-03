@@ -3,10 +3,14 @@
 
 export type FocusStep = 0 | 25 | 50 | 75 | 100;
 
-/** «68% 55%» → 50: вертикаль фокуса шагом 25 % (30 §30.9.4); нет фокуса — 50 */
-export function focusY(focus?: string): FocusStep {
-  const y = Number(/^\s*[\d.]+%\s+([\d.]+)%\s*$/.exec(focus ?? '')?.[1] ?? 50);
-  return (Math.min(4, Math.max(0, Math.round(y / 25))) * 25) as FocusStep;
+/** Фокус манифеста: доли `[x, y]` media (90 §90.15.2) или строка `«68% 55%»` фикстуры core */
+export type Focus = string | readonly [number, number];
+/** Вертикаль фокуса шагом 25 % (30 §30.9.4): `[0.68, 0.55]` · «68% 55%» → 50; нет или не разобрать — 50 */
+export function focusY(focus?: Focus): FocusStep {
+  const y = Array.isArray(focus)
+    ? Number(focus[1]) * 100
+    : Number(/^\s*[\d.]+%\s+([\d.]+)%\s*$/.exec(typeof focus === 'string' ? focus : '')?.[1] ?? 50);
+  return (Math.min(4, Math.max(0, Math.round((Number.isFinite(y) ? y : 50) / 25))) * 25) as FocusStep;
 }
 
 /** Запись V1 манифеста (§7.3 А5): kind video, постер, размеры, два файла */

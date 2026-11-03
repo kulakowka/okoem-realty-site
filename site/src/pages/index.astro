@@ -24,17 +24,19 @@ import NewsBlock from '~/components/zhk/stub/NewsBlock.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { heroChips, offerEnds, portfolio, salesStarts } from '~/components/zhk/data';
-import { homeMeta } from '~/components/zhk/meta';
 import { manifest } from '~/lib/images';
 import { dayMonth } from '~/lib/format';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
+import { meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
 
 const list = portfolio();
 const [first, ...rest] = list;
 if (!first || first.saleState !== 'presale') throw new Error('[T01] первым в портфеле ждём presale-ЖК (20 §20.5)');
-const m = homeMeta();
+const path = url.home();
+const m = meta('T01', { path });
+const h1Rest = m.h1.rest ?? '';
 const chips = heroChips();
 const caption = manifest[`${first.id}-EXT`]?.caption; // подпись D82 под кадром ВЛ
 const start = first.salesStart ?? undefined;
@@ -43,14 +45,7 @@ const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн 
 ---
 
 <Base page="show" barProfile="home" leadForms={['mortgage']} dates={{ start: salesStarts(), end: offerEnds() }}>
-  <Head
-    slot="head"
-    title={m.title}
-    description={m.description}
-    descOptional={m.descOptional}
-    h1={`${m.h1.main} ${m.h1.rest}`}
-    jsonld={graph('T01')}
-  />
+  <Head slot="head" {...m} jsonld={graph('T01', { path })} />
   <Hero
     slot="hero"
     frame={`${first.id}-EXT`}
@@ -68,7 +63,7 @@ const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн 
     }
   >
     <h1 class="hero__h1">
-      <span class="main">{tp(m.h1.main)}</span> <span class="rest">{tp(m.h1.rest)}</span>
+      <span class="main">{tp(m.h1.main)}</span> <span class="rest">{tp(h1Rest)}</span>
     </h1>
     <div class="hero__ctas">
       <Button href={url.kvartiry()} size="l" data-hero-cta>

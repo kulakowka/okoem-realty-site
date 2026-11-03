@@ -1,0 +1,19 @@
+---
+// Текст с ценами (D105, [price-attr]): строки — через typograf с краевыми пробелами (движок их срезает), цены —
+// <span data-price data-queue> (70 §70.3.6) через set:text — без пробелов внутри (рядом бывает U+00A0).
+import { tp } from '~/lib/typograf';
+import type { Part } from './overview';
+
+interface Props {
+  parts: readonly Part[];
+  /** Очереди блока — data-queue цены (Dz в той же секции) */
+  queue: string;
+}
+const { parts, queue } = Astro.props;
+const keep = (s: string) => {
+  const [, a = '', body = '', b = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(s) ?? [];
+  return `${a}${body ? tp(body) : ''}${b}`;
+};
+---
+
+{parts.map((p) => (typeof p === 'string' ? keep(p) : <span data-price={p.price} data-queue={queue} set:text={p.text} />))}

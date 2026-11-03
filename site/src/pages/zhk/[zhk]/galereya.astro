@@ -1,0 +1,130 @@
+---
+// T13 «Галерея» (20 §20.14, 30 §30.13.3, 40 §40.7.7, 90 §90.15.6, D82, D89 п. 8): Text hero — крошки → H1 → Dz → лид;
+// чипы рубрик (радио + :has(), 0 JS) → сетка: М × 2 (4:5), 37.5–64em × 2 и ≥ 64em × 3 (3:2); кадр — <button> с меткой
+// ИИ и подписью (ВЛ — D82 у vl-EXT и vl-AER), первый — LCP; Dr render под сеткой. Лайтбокс — остров
+// <gallery-view> (intent): <dialog> pine-950 из <template>, мастер 1440/2560 по клику. built — B09; B14 на dark.
+import type { GetStaticPaths } from 'astro';
+import Base from '~/layouts/Base.astro';
+import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Chip from '~/components/ui/Chip.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Icon from '~/components/ui/Icon.astro';
+import Img from '~/components/ui/Img.astro';
+import PhotoBlock from '~/components/zhk/PhotoBlock.astro';
+import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import { zhkBySlug } from '~/components/layout/chrome-data';
+import { LIGHTBOX, galleryFrames, galleryText, gridPreset, rubricsOf } from '~/components/zhk/gallery';
+import { manifest } from '~/lib/images';
+import { published } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { crumbs, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+import type { LeadContext } from '~/types/contracts';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T13')
+    .map((p) => ({ params: { zhk: p.path.split('/')[2] } }))) satisfies GetStaticPaths;
+
+const z = zhkBySlug(Astro.params.zhk ?? '');
+if (!z) throw new Error(`[T13] нет ЖК ${Astro.params.zhk}`);
+const path = url.gallery(z);
+const m = meta('T13', { path });
+const presale = z.saleState === 'presale';
+const frames = galleryFrames(manifest, z.id);
+const rubrics = rubricsOf(frames);
+const text = galleryText(z, frames);
+const ctx: LeadContext = { zhk: z.id };
+const name = `ЖК «${z.name}»`;
+---
+
+<Base page="ui" barProfile="zhk" leadForms={presale ? ['viewing'] : []} leadContext={ctx}>
+  <Head slot="head" {...m} jsonld={graph('T13', { path })} />
+  <section slot="hero" class="hero hero--text">
+    <Breadcrumbs items={crumbs(path)} />
+    <div class="hero__wrap container">
+      <div class="hero__plate">
+        <h1 class="hero__h1">
+          <span class="main">{tp(m.h1.main)}</span>
+        </h1>
+        <Disclaimer kind="zhk" zhk={z.id} />
+        <p class="hero__lede">{tp(text.lead)}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="gal section" aria-labelledby="gal-h">
+    <gallery-view class="gal__in container" data-load="intent">
+      <h2 class="vh" id="gal-h">
+        {tp(`Изображения ${name}`)}
+      </h2>
+      {rubrics.length > 1 && (
+        <fieldset class="gal__filter">
+          <legend class="vh">Показать</legend>
+          <div class="chips">
+            <Chip type="radio" name="gal" value="all" checked count={frames.length}>
+              Все
+            </Chip>
+            {rubrics.map((r) => (
+              <Chip type="radio" name="gal" value={r.id} count={r.count}>
+                {r.label}
+              </Chip>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <ul class="gal__grid" role="list">
+        {frames.map((f, i) => (
+          <li class:list={['gal__item', `gal__item--${f.rubric}`]} id={f.id}>
+            <button class="gal__btn" type="button" aria-haspopup="dialog">
+              <Img id={f.id} sizes={gridPreset(manifest, f.id, i === 0 ? 45 : undefined, i === 0)} priority={i === 0} />
+            </button>
+            {f.caption && <p class="gal__cap">{tp(f.caption)}</p>}
+          </li>
+        ))}
+      </ul>
+      <p class="zhk-note">{tp(text.body)}</p>
+      <Disclaimer kind="render" />
+      <template>
+        <dialog class="dlg dlg--full gal__dlg" closedby="any" aria-labelledby="gal-dlg-h">
+          <div class="gal__bar">
+            <h2 class="gal__title" id="gal-dlg-h">
+              {tp(`Галерея ${name}`)}
+            </h2>
+            <p class="gal__count num" aria-live="polite" />
+            <form method="dialog">
+              <button class="gal__x" type="submit" aria-label="Закрыть">
+                <Icon name="x" />
+              </button>
+            </form>
+          </div>
+          <ul class="gal__track" role="list" tabindex="0" aria-label="Изображения">
+            {frames.map((f) => (
+              <li class:list={['gal__slide', `gal__slide--${f.rubric}`]}>
+                <Img id={f.id} sizes={LIGHTBOX} />
+                {f.caption && <p class="gal__slide-cap">{tp(f.caption)}</p>}
+              </li>
+            ))}
+          </ul>
+          <button class="gal__nav gal__nav--prev" type="button" aria-label="Предыдущее изображение">
+            <Icon name="chevron-left" />
+          </button>
+          <button class="gal__nav gal__nav--next" type="button" aria-label="Следующее изображение">
+            <Icon name="chevron-right" />
+          </button>
+        </dialog>
+      </template>
+    </gallery-view>
+  </section>
+  {z.saleState === 'built' && <PhotoBlock zhk={z} surface="alt" />}
+  <OfficeBlock
+    title={presale ? 'Узнать о старте продаж первым' : 'Запись на показ'}
+    form={presale ? 'waitlist' : 'viewing'}
+    surface="dark"
+    zhk={z}
+    eyebrow={false}
+  />
+</Base>

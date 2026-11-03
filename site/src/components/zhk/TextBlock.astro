@@ -1,0 +1,53 @@
+---
+// B04 «Текст» (20 §20.3, §20.7): секция content/zhk 80–200 слов + 1–2 кадра; ≥ 64em — текст 5/12 + кадр 7/12,
+// сторона чередуется (flip); < 37.5em — кадр ~4x5 сверху (интерьер, двор), шире — 3:2 / ~21x9 (IMG.interior). Слот —
+// «Класс в цифрах» (Архитектура). Подпись кадра — caption манифеста (мебель, отделка, D82).
+import { IMG, manifest } from '~/lib/images';
+import { tp } from '~/lib/typograf';
+import Img from '../ui/Img.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import type { ImgPreset } from '~/lib/images';
+import { cropFor } from './gallery';
+
+interface Props {
+  id: string;
+  eyebrow: string;
+  title: string;
+  html: string;
+  frames: string[];
+  surface: 'base' | 'alt';
+  flip?: boolean;
+  hLevel?: 2 | 3;
+}
+const { id, eyebrow, title, html, frames, surface, flip = false, hLevel = 2 } = Astro.props;
+const hid = `${id}-h`;
+// Пресет B04 (30 §30.9.4): < 37.5em ~4x5, шире — мастер 3:2 или ~3x2 (виды 16:9 — их кроп)
+const preset = (f: string): ImgPreset => ({
+  ...IMG.interior,
+  sizes: '(min-width:64em) 58vw, (min-width:37.5em) 100vw, 64vw',
+  sources: [
+    { media: '(width < 37.5em)', crop: cropFor(manifest, f, '4x5'), widths: [540, 720, 1080] },
+    { media: '(min-width: 37.5em)', crop: cropFor(manifest, f, '3x2'), widths: [720, 1080, 1440] },
+  ],
+});
+const shown = frames.filter((f) => manifest[f]).slice(0, 2);
+const caption = shown.map((f) => manifest[f]?.caption).find(Boolean);
+---
+
+<section class:list={['zhk-txt', 'section', surface === 'alt' && 'surface--alt', flip && 'zhk-txt--flip']} id={id} aria-labelledby={hid}>
+  <div class:list={['container', 'zhk-split', flip && 'zhk-split--wide']}>
+    <div class="zhk-txt__body">
+      <SectionHeader id={hid} eyebrow={eyebrow} title={title} hLevel={hLevel} />
+      <div class="zhk-txt__prose" set:html={html} />
+      <slot />
+    </div>
+    {shown.length > 0 && (
+      <figure class:list={['zhk-txt__media', shown.length > 1 && 'zhk-txt__media--2']} data-reveal="frame">
+        {shown.map((f) => (
+          <Img id={f} sizes={preset(f)} />
+        ))}
+        {caption && <figcaption>{tp(caption)}</figcaption>}
+      </figure>
+    )}
+  </div>
+</section>

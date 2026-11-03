@@ -1,0 +1,40 @@
+---
+// B09 «Фото готового ЖК» (20 §20.3, 30 §30.13.2, 90 §90.15.6; built — sl, sg): {z}-EXT, {z}-YARD и sl-POOL / sg-TH —
+// 3 кадра 3:2 в ряд, мобайл — snap-ряд 85 %; метка «ИИ-изображение, не реальная съёмка» (aiLabel photo). Пар «рендер и
+// реальность» нет (P2). Нет кадра в манифесте — его нет и в ряду.
+import type { ZhkView } from '~/types/catalog';
+import { manifest, type ImgPreset } from '~/lib/images';
+import { tp } from '~/lib/typograf';
+import Img from '../ui/Img.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { cropFor } from './gallery';
+
+interface Props {
+  zhk: ZhkView;
+  surface: 'base' | 'alt';
+}
+const { zhk, surface } = Astro.props;
+const ids = [`${zhk.id}-EXT`, `${zhk.id}-YARD`, zhk.id === 'sl' ? 'sl-POOL' : `${zhk.id}-TH`].filter((id) => manifest[id]);
+const preset = (id: string): ImgPreset => ({
+  name: 'photo',
+  sizes: '(min-width:64em) calc((100vw - 176px) / 3), 85vw',
+  sources: [{ crop: cropFor(manifest, id, '3x2'), widths: [360, 540, 720, 1080] }],
+});
+const hid = `zhk-photo-${zhk.id}`;
+---
+
+{ids.length > 0 && (
+  <section class:list={['zhk-photo', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+    <div class="container">
+      <SectionHeader id={hid} eyebrow="Готовый квартал" title="Фото готового ЖК" />
+    </div>
+    <ul class="zhk-snap zhk-snap--3" role="list">
+      {ids.map((id) => (
+        <li>
+          <Img id={id} sizes={preset(id)} aiLabel="photo" />
+        </li>
+      ))}
+    </ul>
+    <p class="container zhk-note">{tp('В демо кадры созданы нейросетью. В настоящем проекте здесь — фото готового квартала.')}</p>
+  </section>
+)}

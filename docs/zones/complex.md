@@ -1,7 +1,20 @@
 # Зона complex — фаза 1
 
 > Главная, портфель, ЖК, локация, галерея, документы, стройка (SPEC §7.2). Порт — 4405, `astro dev` — 4305. Ядро — SPEC §6, §7.3; модули 20 (§20.3–20.7), 30 (§30.9.1, §30.13), 40 (§40.4–40.6, §40.9), 50 §50.8, 70.
-> Этап 1 из 3 (03.11.2026): **ZhkCard × 5, T01, T02, спайк h.** Дальше: этап 2 — T03 × 3 варианта, `GalleryStrip`; этап 3 — T11–T14, T24, `/dokumenty/`, `<gallery-view>`.
+> Этап 1 из 3 (03.11.2026): **ZhkCard × 5, T01, T02, спайк h.** Этап 2 из 3 (03.11.2026): **T03 × 3 варианта (sale, built, presale), T12, T13 + `<gallery-view>`, `GalleryStrip`.** Дальше: этап 3 — T11, T14, T24, `/dokumenty/`.
+
+## Сделано (этап 2)
+
+| Что | Файлы | Итог |
+|---|---|---|
+| T03 `/zhk/{zhk}/` × 5 | `pages/zhk/[zhk]/index.astro`, `overview.ts` (модель), `Apartments`, `TextBlock`, `ZhkSection`, `GenplanBlock`, `GalleryStrip`, `Minutes`, `PhotoBlock`, `DocsBlock`, `Others`, `Parts`, `stub/OffersBlock` | 19 блоков 20 §20.7 по порядку; фоны — `surfaces()` (выпавший блок — base/alt заново, tint B01/B02 и dark B14 на месте); hero по стадии: бейдж «Ввод — {q}» / «Сдан · ключи сразу» / «Старт продаж {d}» → «Продажи открыты» (D83), чип акции, «{округ} · у воды · {km} км от МКАД», факты с `[data-price]`/`[data-count]`, Dz + Dp short, ◀ по §1.2 Б (presale — `waitlist`, после старта — `callback`), подпись D82 у ВЛ |
+| B03 · B05 · B06 · B10 · B12 · B15 | те же | B03: лид цифрами, строки типов → T05 (нет посадочной — T04), «Все N», шахматка, генплан, [Прислать планировки и цены] ◇ callback; presale — 6 `PlanCard`. B05: корпуса → шахматки, одинаковые подряд — диапазоном (СГ 20 строк → 3: «Дома 1–8 · 4 этажа · сдан в 2022 · 3 в продаже»), ВЛ — `section[data-queue-status=concept]` vl-2. B06: «35 мин до МКАД утром» + POI. B10: 4 документа очередей сайта. B12: 3 × `ZhkCard compact`. B15: идут → скоро |
+| B13 FAQ ЖК | `overview.ts` (`zhkFaq`), `stub/FaqBlock` | 6 вопросов 50 §50.13 (сдача, цены, отделка, МКАД, школы и сады, как купить) + ≤ 2 своих content; видимый текст = `FAQPage` (`graph('T03', {faq})`), цены — `[data-price]` + Dz в секции |
+| T12 `/zhk/{zhk}/lokaciya/` × 5 | `pages/zhk/[zhk]/lokaciya.astro`, `location.ts` | Text hero (крошки core → H1 → адрес → Dz) · «Район на карте» (схема во всю ширину, 4:3 / 21:9, «Открыть в Яндекс Картах ↗» + «демо, точного адреса нет», D64) · «Время в пути» · «Транспорт» · «Рядом» (POI с источником) · B13 q27 · B14 dark; ≥ 200 слов шаблоном из данных |
+| T13 `/zhk/{zhk}/galereya/` × 5 | `pages/zhk/[zhk]/galereya.astro`, `gallery.ts` | Text hero + лид → чипы рубрик (радио + `:has()`, 0 JS) → сетка: < 37.5em × 2 (4:5), шире × 2 / × 3 (3:2), первый кадр — LCP на 2 колонки ≥ 37.5em; кадр — `<button>` + метка ИИ + `caption`; Dr `render` под сеткой; `built` — B09; B14 dark |
+| `<gallery-view>` | `islands/gallery-view.ts` | 758 Б br (≤ 1,5 КБ), `intent`: клон `<dialog>` из `<template>` внутрь острова, `showModal`, лента мастеров 1440/2560 (snap, без автопрокрутки), ‹ › 48, ← →, «3 / 20» (IO, порог 0,6), рубрика чипов → только её кадры, Esc / backdrop (`closedby="any"`), фокус возвращается на кнопку кадра; smooth — только `no-preference` |
+| `ZhkSection` (B04 для чужих страниц) | `ZhkSection.astro` | `<ZhkSection zhk section="concept·yard·architecture·finish·service" hLevel? surface? flip? id?>` — текст секции + кадры 90 §90.8.2 + «Класс в цифрах»; T03 зовёт его 5 раз, lot — на T07 «Отделка» |
+| Входящие этапа 1–2 | `media.ts`, `ZhkCard`, `Compare`, `data.ts`, `index.css` | `focusY` — и `[x, y]` media, и строка фикстуры; `ZhkCard menu` — 9 узлов (бейдж без иконки, было 11); таблица T02 — `figure` в `section` с Dz ([legal-zhk] × 10); стройка — проекция `constructionOf` + `buildingsOf`; stylelint зоны — 0; мета T01–T03, T12, T13 — `meta(t, {path})` + `graph(t, {path, images, faq})` core, `components/zhk/meta.ts` удалён, крошки — `crumbs(path)` core |
 
 ## Сделано (этап 1)
 
@@ -45,14 +58,30 @@ bash site/scripts/qa/zone.sh serve complex &                              # http
 bash site/scripts/qa/zone.sh dev complex                                  # astro dev :4305, витрина /dev/complex/
 cd site && export PATH=/opt/homebrew/opt/node@24/bin:$PATH
 npx astro check && npx vitest run src/components/zhk
-node scripts/qa/shot.mjs https://localhost:4405 <out> --widths 360,1440 / /zhk/
-node scripts/qa/overflow.mjs https://localhost:4405 /,/zhk/ 320,360,390,768,1024,1280,1440,1600
+npx stylelint "src/styles/zhk/**/*.css"
+node scripts/qa/shot.mjs https://localhost:4405 <out> --widths 360,1440 / /zhk/ /zhk/tihiy-zaton/ /zhk/sosnovaya-gryada/ /zhk/vysokiy-lug/ /zhk/tihiy-zaton/lokaciya/ /zhk/tihiy-zaton/galereya/
+node scripts/qa/overflow.mjs https://localhost:4405 /,/zhk/,/zhk/tihiy-zaton/,/zhk/vysokiy-lug/lokaciya/,/zhk/starye-lipy/galereya/ 320,360,390,768,1024,1280,1440,1600
+node scripts/qa/first-screen.mjs https://localhost:4405 /zhk/tihiy-zaton/ /zhk/sosnovaya-gryada/ /zhk/vysokiy-lug/ /zhk/tihiy-zaton/lokaciya/ /zhk/tihiy-zaton/galereya/
 WIDTHS="360 390 412 1440" node scripts/qa/h1-lines.mjs https://localhost:4405 / /zhk/
-node scripts/qa/lh.mjs https://localhost:4405 <out> --form both T01 T02
+node scripts/qa/lh.mjs https://localhost:4405 <out> --form mobile T01 T02 T03:tz T03:sl T03:vl T12 T13
+node scripts/qa/lh.mjs https://localhost:4405 <out> --form desktop T01 T03:tz T13   # [lcp-element] — только с весовым кадром (ниже)
+npx html-validate --config .htmlvalidate.json ../../../.builds/complex/zhk/*/{,lokaciya/,galereya/}index.html
 node scripts/zone-guard.mjs complex
 ```
 
-## Проверено (03.11.2026)
+## Проверено — этап 2 (03.11.2026, нагрузка машины 40–130)
+
+- `astro check` — 0 / 0 / 0; vitest — 843 из 843 (+1 skip), 60 файлов, зоны — 53 (`data.test.ts` 20 + `overview.test.ts` 33); `zone-guard complex` — чисто; `stylelint src/styles/zhk/**` — 0; `lint-styles` по файлам зоны — 0 (`[css-owner]`: классы core `.btn`, `.img`, `.num` убраны из селекторов зоны, `[no-hex]` — `color-mix` от `--pine-950`); prettier — чисто.
+- Сборка зоны — ✅ 19 страниц (`/`, `/zhk/`, 5 × T03, 5 × T12, 5 × T13, `/karta-sayta/`, 404); `<gallery-view>` — 758 Б br.
+- html-validate (`.htmlvalidate.json`) по 17 страницам зоны — 0 своих; чужое — `popover` без значения у подменю ЖК (core, просьба).
+- Горизонтальный скролл — 0 из 104 (13 страниц × 320, 360, 390, 768, 1024, 1280, 1440, 1600).
+- `first-screen` (11 вьюпортов + 1024, 1280 × 800; 7 страниц, 91 проверка) — 0 ошибок после фикса `[cta]` (◀ СГ на 390 × 664 и ТЗ на 320 × 568); предупреждения — `[dialog]` (convert не влит) и `[lcp]` на лёгких плейсхолдерах.
+- LH mobile (обычная сборка, плейсхолдеры): T03:tz 100 × 4 (LCP 1 201), T03:sl 100 × 4 (1 051), T03:vl 100 × 4 (1 051), T12 100 × 4 (950), T13 100 × 4 (1 051); TBT 0, CLS 0, крит. 61–73 КБ. Desktop T03:tz и T13 — 100 × 4 (LCP 250 / 285), но `[lcp-element]` ✗: H1 и второй кадр — у кадра-плейсхолдера низкая энтропия, он не кандидат (как в спайке h) — WEIGHTED.
+- Лайтбокс (Playwright, 412 × 823): клик по 3-му кадру → `gallery-view dialog[open]`, «3 / 20» → → «4 / 20» → ‹ «3 / 20», Esc закрывает, фокус — на кнопке кадра; рубрика «Квартиры» → «1 / 3»; консоль пустая.
+- Глазами (360 и 1440 через Read): T03 tz, vl, sg — hero (бейдж стадии, чип акции, факты, Dz), паспорт, квартиры и планировки, горизонт, B04 × 5, генплан (СГ — диапазоны), галерея-лента, время в пути, как купить, акции, стройка / фото, документы, другие проекты, FAQ, офис; T12 — схема во всю ширину, дорога, транспорт, рядом; T13 — чипы, сетка 2 / 3 колонки, LCP на 2 колонки, лайтбокс. Найдено и исправлено: ◀ вне 1Э у сданных ЖК (длинный Dz), 20 строк корпусов СГ, абзац-LCP на T12, дубль метки POI («Школа · Школа»), eyebrow на `.page--ui`, двойной пробел у цены после U+00A0 (`set:text`).
+- Длина на 360: T03 tz 17 128, vl 15 973, sg 15 444 px при нормативе ≤ 12 000 (20 §20.7) — просьба core (D), см. «Просьбы».
+
+## Проверено — этап 1 (03.11.2026)
 
 - `astro check` — 0 / 0 / 0; vitest — 540 из 540, 34 файла (под нагрузкой машины 20+ `scripts/qa/spike-lib.test.ts` qa ловит таймаут 5 с — с `--testTimeout 30000` зелёный); `zone-guard complex` — чисто; lint-styles по файлам зоны (`lintCss`, `classOwner`, `lintAstroTemplate`, `lintSinks`, `lintCssImports`) — 0 (сам `lint-styles.mjs` в worktree падает, просьба qa); html-validate с `.htmlvalidate.json` — 0 на `/`, `/zhk/`.
 - `verify --zone complex --skip lint-styles --keep-going` (226 с): ✅ check, unit, zone-guard, contract, build, serve, overflow-360; ❌ только внешнее — `html-validate` (конфиг не находится вне `site/`), `budget [preload]` (разбор `(37.5em <= width < 64em)`), `links` (свои T03, T11, T24, `/dokumenty/` — этапы 2–3), `lh [lcp-element]` (T02 — `templates.json`, T01 desktop — лёгкий плейсхолдер). Просьбы — qa. Официальный `zone.sh accept` красный на шаге 2 из-за `lint-styles` (EISDIR).
@@ -63,21 +92,25 @@ node scripts/zone-guard.mjs complex
 
 ## Заглушки (`TODO(<зона>)`)
 
+Готовые блоки соседей (content B13/B18 и `zhkText`, buy `Offers`, convert `LeadFinal`/`QuizBlock`) лежат в их ветках, в `main` их нет — до влития зовём свои заглушки с той же формой пропсов; замена — одна строка импорта на страницу.
+
 | Где | Чего ждём | Зона |
 |---|---|---|
-| `components/zhk/meta.ts` | нормативные `meta('T01'·'T02')` 50 §50.8 (сейчас тексты таблицы здесь) | core |
-| `components/zhk/stub/QuizBlock.astro`, `OfficeBlock.astro` | B17 «Квиз», B14 «Офис и запись» (`LeadForm` — заглушка convert) | convert |
-| `components/zhk/stub/BuyBlock.astro` | B07 «Как купить» + B15 `OfferCard` | buy |
-| `components/zhk/stub/FaqBlock.astro`, `NewsBlock.astro`, `TrustBlock.astro` | B13, B16 (`NewsCard`, 3 последних T22), B18 | content |
+| `components/zhk/stub/content.ts` (`zhkText`) | тексты B04 `src/content/zhk/*.md` (секции 82–119 слов, ≤ 2 своих вопроса) — `~/components/content/content`; до них абзацы из данных | content |
+| `components/zhk/stub/FaqBlock.astro`, `NewsBlock.astro`, `TrustBlock.astro` | B13 `Faq` (T03 — `items` 6 шаблонов + `t.faq`, FAQPage ставит страница), B16, B18 | content |
+| `components/zhk/stub/QuizBlock.astro`, `OfficeBlock.astro` | B17 `QuizBlock`, B14 `LeadFinal` (T03 sale/built — `viewing` на dark, ВЛ — `waitlist`) | convert |
+| `components/zhk/stub/BuyBlock.astro`, `OffersBlock.astro` | B07 `BuyBlock {zhk?}` (этап 2 buy), B15 `Offers {zhk, limit: 3}` | buy |
+| `<LocationScheme>` в `GeoBlock`, `Minutes`, T12; `<GenplanSvg preview>` в `GenplanBlock` | файлы `/plans/lokaciya-{zhk·portfolio}.svg`, `/plans/genplan-{zhk}.svg`; инлайн `full` на T12 | plans |
+| `overview.ts` (`classRows`, `finishAnswer`, `roadMethod`), `stub/content.ts` | поля `classSpec`, `finishUpgrades`, `minsToMkad.method` в `ZhkView` (сейчас сырой `Project`, `TODO(data)`); 8 точек «Времени в пути» | data |
+| `DocsBlock` | `docView()` (размер PDF, `line`) — в `main` ещё нет; размер — по файлу `public/files` | data |
 | `components/zhk/Compare.astro` | гейт `[contract]` ловит класс `data-table` — таблица на своих классах | qa |
-| `<LocationScheme portfolio>` в `GeoBlock` | файл `/plans/lokaciya-portfolio.svg` (заглушка plans рисует текст) | plans |
-| `graph('T01'·'T02')` | JSON-LD (пустой `@graph` core) | core |
 
 ## Просьбы (`.builds/inbox/*.md`, 03.11.2026)
 
 - **core:** `meta()`/`graph()` T01, T02; D на `.rest` T01 16/24 < 37.5em (спайк h); tertiary на `.surface--dark`; перенос `badge--ai`; U+221A в Onest; `.fy-*`; длина T01 на 360 (футер 1 861 px); ловушка порядка `@layer`.
 - **qa:** `templates.json` T02 `lcp` → `img[data-lcp], h1, [data-disclaimer]`; `[contract]` и класс `data-table`; `lint-styles` в worktree (симлинк `src/assets/media` → `EISDIR`); гейт порядка `@layer`.
 - **convert:** блоки B14, B17. **buy:** B07 + B15. **content:** B13, B16, B18. **plans:** `LocationScheme portfolio` файлом.
+- **Этап 2 → core:** проп `line` у `SectionHeader` (линия горизонта ≤ 6 на странице — на T03 их 17); метка ИИ < 160 px по ширине отрисовки (контейнерный запрос; на T13 360 плитка 156 px); `popover="auto"` у подменю ЖК (html-validate); D на длину T03 на 360 (15,4–17,1 тыс. px при ≤ 12 000). **→ data:** `classSpec`, `finishUpgrades`, `minsToMkad.method` в `ZhkView`, 8 точек «Времени в пути». **→ plans:** `LocationScheme full` — инлайн на T12, файлом в B06; `GenplanSvg preview`. **→ qa:** снять `pending` T03 × 3, T12, T13; хук `gallery` — `gallery-view .gal__btn` → `gallery-view dialog[open]` (на T03 острова нет); `known.json` lint complex. **→ lot:** `ZhkSection` для T07 «Отделка».
 
 ## Решения и отклонения
 
@@ -86,11 +119,35 @@ node scripts/zone-guard.mjs complex
 3. **Бейдж-ссылка ВЛ** — справа под шапкой на кадре (и на 360, и на 1440): у нижнего края кадра 360 рядом с меткой ИИ ↙ не помещается (≈ 290 + 150 px).
 4. **Факты карточки** — площади своей строкой, «от … · N в продаже» второй; разделитель — текстовый узел (перенос между фактами), не `::before`.
 5. **«Паспорт вида» ЖК** — из лотов сайта (`lotView`), главная сторона — природная с наибольшим горизонтом полосы high; у СГ, СЛ < 2 км — «Окна на лес/парк», B02 — «Что за окном» и `note` при < 1 км.
-6. **Стройка B08** — адаптер читает `ConstructionUpdate` каталога (`getCatalog().projects[].construction`) в `data.ts`: проекции стройки у data нет; подписи стадий (`STAGE_LABEL`) — здесь.
+6. **Стройка B08** — проекция `constructionOf()` + этажность из `buildingsOf()` (корпуса без concept); подписи стадий (`STAGE_LABEL`) — здесь до `STAGE_TEXT` data в `main`.
 7. **Док-поиск** — `<select>` без числа в кнопке; «Цена до» — «до 20 млн» без «₽» в опции (`[price-attr]`), ключ `price=-N`; пустые поля уходят пустыми — разбор `?` у catalog.
 8. **Блоки соседей** на T01/T02 — заглушки с данными (`companyFacts()`, `activeOffers()`, `WAYS`, стройка), чтобы спайк h мерил страницу в полный рост; заменяю на компоненты владельцев по их ответу.
+9. **Hero T03 < 37.5em: ◀ над Dz** (визуально, `order`; в DOM Dz — под H1, D89 п. 7): у сданных ЖК Dz с двумя разрешениями — 5 строк, и ◀ уходил из 1Э на 390 × 664 и 320 × 568 (`[cta]` first-screen). ≥ 37.5em — порядок 20 §20.7 (Dz + Dp, затем ◀ L + M).
+10. **Фоны T03** — `surfaces(present)`: B15 без акций и B08/B09 у presale выпадают, base/alt чередуются заново, tint (B01, B02) и dark (B14) на месте; две `alt` подряд не бывает (тест на всех стадиях).
+11. **B05 у СГ** — одинаковые подряд корпуса без шахматки одной строкой-диапазоном со суммой «в продаже» (20 строк → 3); корпус с опубликованной шахматкой — всегда своей строкой-ссылкой.
+12. **T12** — схема во всю ширину (4:3 / 21:9) без абзаца рядом: длинный абзац «Района на карте» становился LCP на 402+ и 1440 (`templates.json` — `h1, [data-disclaimer]`); текст дороги — в «Времени в пути». Метка вида POI («Школа», «Детский сад») не дублирует имя.
+13. **`<gallery-view>`** — диалог клонируется внутрь острова (верхний слой), а не в `body`: клики и ← → всплывают к одному обработчику, хук qa `gallery-view dialog[open]` совпадает. Без JS кнопки кадров ничего не делают — кадры и подписи видны в сетке.
+14. **Eyebrow** — только `.page--show`: заглушки B13/B14 на T12, T13 (`.page--ui`) без него (`eyebrow={false}`).
 
 ## Входящие
 
 `.builds/inbox/complex.md` на старте этапа 1 — нет файла (просьб нет).
+
+**Этап 2** (03.11.2026, 13 блоков):
+
+| От | Что | Ответ |
+|---|---|---|
+| data | `constructionOf`, `documentsOf`, `poiOf`, `buildingsOf`, `companyFacts().ceilingsMin` | ✅ стройка B08 — `constructionOf` + `buildingsOf`; B05, B10, B13, T12 — `buildingsOf`, `documentsOf`, `poiOf`; `ceilingsMin` complex не нужен (паспорт — `zhkFacts().ceiling` по ЖК) |
+| core | `meta()`/`graph()` боевые T01–T03 | ✅ T01, T02, T03, T12, T13 — `meta(t, {path})`, `<Head {...m} jsonld={graph(t, {path, images, faq})}>`; T03 — `images` 1–3 JPEG `jpeg(EXT·AER·YARD)`, `faq` = видимым `<details>`; `components/zhk/meta.ts` удалён; крошки — `crumbs(path)` |
+| media | `focus` — `[x, y]`; кадров без записи | ✅ `focusY(string · [x, y])` + тест; кадры без записи не рисуются (`manifest[id]` до `<Img>` в B04, B09, B21, T13, стройке) |
+| content | B13, B18, `zhkText` готовы в `zone/content` | ⏳ в `main` нет — заглушки той же формы (`stub/content.ts` = `ZhkText`); переключу после влития (T03 — `<Faq items={[...six, ...t.faq]} refs={[]} />`, `<Prose>`) |
+| buy | B15 `Offers`, B07 — этап 2 buy | ⏳ в `main` нет — `stub/OffersBlock` (≤ 3, идут → скоро, `data-before/after`), `stub/BuyBlock` |
+| lot | общий B04 «Отделка» для T07? | ✅ `ZhkSection {zhk, section, hLevel?, surface?, flip?, id?}` — ответ в `.builds/inbox/lot.md` |
+| qa | stylelint `place-self`; хуки `gallery`, `quiz`; `photocontrast` | ✅ stylelint зоны — 0 (ещё 4 дубля селекторов); `gallery` — ответ в `qa.md` (`.gal__btn` на T13, на T03 острова нет); `photocontrast` — кадры media не влиты, меряю после |
+| convert | B14 `LeadFinal`, B17 `QuizBlock` | ⏳ в `main` нет — заглушки `OfficeBlock`, `QuizBlock` |
+| data | `docView()`, `STAGE_TEXT` | ⏳ в `main` нет; сводку `summary` (с ИНН) не выводим — ревью data r1 |
+| qa-gates | `[latin] undefined` × 5 на T03 | ✅ «в 7–9 этажей» (`pluralForm`) |
+| qa-gates | `[legal-zhk]` × 10 T02 | ✅ скролл-обёртка таблицы — `figure`, Dz всех ЖК в той же `section` |
+| core | `ZhkCard menu` ≤ 9 узлов | ✅ 11 → 9 (бейдж стадии без `<svg><use>`) |
+| оркестратор | прерванный этап | ✅ продолжено из рабочей копии, ничего не переписано с нуля |
 

@@ -1,16 +1,27 @@
 ---
-// TODO(content): заглушка B13 «Частые вопросы» (20 §20.3, D89 п. 5, 70 §70.14.4) до блока content (faq.yaml): ответы qN
-// без FAQPage-разметки (она — только /faq/ и T03), data-faq-ref="q{n}" + → /faq/. Тексты — черновик 08b §5.
+// TODO(content): заглушка B13 «Частые вопросы» (20 §20.3, D89 п. 5, 70 §70.14.4) до блока content (Faq.astro): общие
+// ответы qN без FAQPage-разметки, data-faq-ref="q{n}" + → /faq/; свои вопросы страницы `items` (T03: 6 шаблонов complex,
+// их FAQPage ставит страница) — первыми, цены в [data-price] и Dz в секции. Тексты qN — черновик 08b §5.
+import type { ZhkView } from '~/types/catalog';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
+import Disclaimer from '../../ui/Disclaimer.astro';
 import Icon from '../../ui/Icon.astro';
 import SectionHeader from '../../ui/SectionHeader.astro';
+import Parts from '../Parts.astro';
+import type { FaqQa } from '../overview';
 
 interface Props {
-  refs: number[];
+  refs?: number[];
+  items?: FaqQa[];
+  /** Dz в секции, если в ответах есть цена (T03) */
+  zhk?: ZhkView;
   surface?: 'base' | 'alt';
+  more?: string;
+  /** Eyebrow — только .page--show (30 §30.7.5); на .page--ui — false */
+  eyebrow?: string | false;
 }
-const { refs, surface = 'base' } = Astro.props;
+const { refs = [], items = [], zhk, surface = 'base', more = 'Все вопросы и ответы', eyebrow = 'Вопросы' } = Astro.props;
 const FAQ: Record<number, [string, string]> = {
   1: [
     'Как купить квартиру в строящемся доме?',
@@ -40,24 +51,36 @@ const FAQ: Record<number, [string, string]> = {
     'Что будет с деньгами, если застройщик обанкротится?',
     'Деньги на эскроу-счёте застройщику не принадлежат: они ваши и хранятся в банке. Если стройку не завершат и ДДУ расторгнут, банк вернёт деньги вам, при ипотеке — сначала погасит кредит.',
   ],
+  27: [
+    'Есть ли рядом школы и детские сады?',
+    'Расстояния до школ, садов, магазинов и станций — на странице «Локация» каждого жилого комплекса, с источником и датой оценки. Новые сады и школы называем, только если они есть в проектной декларации. Свободные места в муниципальных школах уточняйте в управлении образования.',
+  ],
   38: [
     'Как проверить застройщика?',
     'На наш.дом.рф — декларация, разрешения, фото стройки и отчётность по каждой очереди. Сравните сроки по декларации с датами ввода прошлых очередей — они в разделе «О компании».',
   ],
 };
-const items = refs.flatMap((n) => (FAQ[n] ? [{ n, q: FAQ[n][0], a: FAQ[n][1] }] : []));
+const common = refs.flatMap((n) => (FAQ[n] ? [{ n, q: FAQ[n][0], a: FAQ[n][1] }] : []));
+const queue = zhk?.queues.join(' ') ?? '';
+const priced = items.some((i) => i.a.some((p) => typeof p !== 'string'));
 ---
 
 <section class:list={['zhk-faq', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby="zhk-faq-h">
   <div class="container zhk-faq__grid">
-    <SectionHeader
-      id="zhk-faq-h"
-      eyebrow="Вопросы"
-      title="Частые вопросы"
-      all={{ href: url.company('faq'), label: 'Все вопросы и ответы' }}
-    />
+    <SectionHeader id="zhk-faq-h" eyebrow={eyebrow || undefined} title="Частые вопросы" all={{ href: url.company('faq'), label: more }} />
     <div class="zhk-faq__list">
       {items.map((x) => (
+        <details class="fold">
+          <summary>
+            {tp(x.q)}
+            <Icon name="chevron-down" />
+          </summary>
+          <p>
+            <Parts parts={x.a} queue={queue} />
+          </p>
+        </details>
+      ))}
+      {common.map((x) => (
         <details class="fold" data-faq-ref={`q${x.n}`}>
           <summary>
             {tp(x.q)}
@@ -66,6 +89,12 @@ const items = refs.flatMap((n) => (FAQ[n] ? [{ n, q: FAQ[n][0], a: FAQ[n][1] }] 
           <p>{tp(x.a)}</p>
         </details>
       ))}
+      {priced && zhk && (
+        <div class="zhk-faq__legal">
+          <Disclaimer kind="zhk" zhk={zhk.id} />
+          <Disclaimer kind="price" variant="short" />
+        </div>
+      )}
     </div>
   </div>
 </section>

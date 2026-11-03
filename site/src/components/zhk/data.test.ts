@@ -180,6 +180,11 @@ describe('media', () => {
     expect(focusY('50% 10%')).toBe(0);
     expect(focusY('50% 90%')).toBe(100);
     expect(focusY(undefined)).toBe(50);
+    // формат media (90 §90.15.2): доли [x, y]
+    expect(focusY([0.68, 0.55])).toBe(50);
+    expect(focusY([0.5, 0.12])).toBe(0);
+    expect(focusY([0.5, 0.9])).toBe(100);
+    expect(focusY([0.5, Number.NaN])).toBe(50);
   });
   test('videoOf — только запись kind video с двумя файлами', () => {
     expect(videoOf({})).toBeUndefined();

@@ -1,0 +1,232 @@
+---
+// T03 «Обзор ЖК» (20 §20.7, §1.2 Б, 80 §80.1, D82, D83, D89): hero-кадр 21:9 → паспорт (tint) → квартиры или
+// планировки → горизонт (tint, #gorizont) → концепция → генплан (ВЛ — vl-2 в concept) → двор и холлы → галерея →
+// время в пути → архитектура · отделка · сервис → как купить → акции → стройка (sale) / фото (built) → документы →
+// другие проекты → FAQ ЖК (FAQPage) → офис и запись (dark). Фоны — surfaces(): выпавший блок не ломает чередование.
+// sale/built: ◀ [Выбрать квартиру] → T04, [Записаться на показ] ◇ viewing; presale: ◀ [Сообщить о старте продаж]
+// ◇ waitlist (после старта — [Перезвоните мне] ◇ callback, D83), [Планировки и цены] → T06. Бар zhk · presale.
+import type { GetStaticPaths } from 'astro';
+import Base from '~/layouts/Base.astro';
+import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import Head from '~/components/seo/Head.astro';
+import Badge from '~/components/ui/Badge.astro';
+import Button from '~/components/ui/Button.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Hero from '~/components/zhk/Hero.astro';
+import Passport from '~/components/zhk/Passport.astro';
+import Apartments from '~/components/zhk/Apartments.astro';
+import HorizonBlock from '~/components/zhk/HorizonBlock.astro';
+import ZhkSection from '~/components/zhk/ZhkSection.astro';
+import GenplanBlock from '~/components/zhk/GenplanBlock.astro';
+import GalleryStrip from '~/components/zhk/GalleryStrip.astro';
+import Minutes from '~/components/zhk/Minutes.astro';
+import BuildBlock from '~/components/zhk/BuildBlock.astro';
+import PhotoBlock from '~/components/zhk/PhotoBlock.astro';
+import DocsBlock from '~/components/zhk/DocsBlock.astro';
+import Others from '~/components/zhk/Others.astro';
+import Parts from '~/components/zhk/Parts.astro';
+import BuyBlock from '~/components/zhk/stub/BuyBlock.astro';
+import OffersBlock from '~/components/zhk/stub/OffersBlock.astro';
+import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
+import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import { zhkText } from '~/components/zhk/stub/content';
+import { zhkBySlug } from '~/components/layout/chrome-data';
+import { lastBuild } from '~/components/zhk/data';
+import { stripFrames, galleryFrames } from '~/components/zhk/gallery';
+import { docRows, heroFacts, heroStage, offersOf, partsText, surfaces, whereHero, zhkFaq, type T03Block } from '~/components/zhk/overview';
+import { activeOffers, zhkFacts } from '~/lib/catalog/indexes';
+import { getCatalog } from '~/lib/catalog/load';
+import { promoChip } from '~/lib/catalog/status';
+import { jpeg, manifest } from '~/lib/images';
+import { published } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+import type { LeadContext } from '~/types/contracts';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T03')
+    .map((p) => ({ params: { zhk: p.path.split('/')[2] } }))) satisfies GetStaticPaths;
+
+const z = zhkBySlug(Astro.params.zhk ?? '');
+if (!z) throw new Error(`[T03] нет ЖК ${Astro.params.zhk}`);
+const path = url.zhk(z);
+const m = meta('T03', { path });
+const presale = z.saleState === 'presale';
+const built = z.saleState === 'built';
+const asOf = getCatalog().asOf;
+const queues = z.queues.join(' ');
+const ctx: LeadContext = { zhk: z.id };
+const text = await zhkText(z.id);
+const has = (id: string) => !!manifest[id];
+
+// Hero
+const stage = heroStage(z);
+const builtYear = zhkFacts(z.id).builtDates.toSorted().at(-1)?.slice(0, 4);
+const facts = heroFacts(z, builtYear);
+const promo = activeOffers().find((o) => o.appliesTo.projectIds.includes(z.id));
+const caption = z.conceptQueues.length ? manifest[`${z.id}-EXT`]?.caption : undefined; // подпись D82 (ВЛ)
+
+// Блоки и фоны
+const strip = stripFrames(galleryFrames(manifest, z.id), z.id);
+const offers = offersOf(z);
+const build = z.saleState === 'sale' && lastBuild(z.id) !== null;
+const present = new Set<T03Block>([
+  'B01',
+  'B03',
+  'B02',
+  'concept',
+  'B05',
+  'yard',
+  'B06',
+  'architecture',
+  'finish',
+  'service',
+  'B07',
+  'B12',
+  'B13',
+  'B14',
+  ...(strip.length ? (['B21'] as const) : []),
+  ...(offers.length ? (['B15'] as const) : []),
+  ...(build || built ? (['B08'] as const) : []),
+  ...(docRows(z).length ? (['B10'] as const) : []),
+]);
+const bg = surfaces(present);
+const s = (id: T03Block) => (bg.get(id) === 'alt' ? 'alt' : 'base');
+
+// FAQ ЖК: 6 шаблонов + ≤ 2 своих (content), видимый текст = FAQPage
+const faq = [...zhkFaq(z), ...text.faq.slice(0, 2).map((f) => ({ q: f.q, a: [f.a.text] }))];
+// JSON-LD: 1–3 JPEG 1440w (EXT, AER, YARD) тем же getImage, что у <Img>; FAQPage = видимым <details>
+const images = await Promise.all(
+  ['EXT', 'AER', 'YARD']
+    .map((k) => `${z.id}-${k}`)
+    .filter(has)
+    .map((id) => jpeg(id)),
+);
+const schemaCtx = { path, images, faq: faq.map((f) => ({ q: f.q, a: partsText(f.a) })) };
+
+// Даты предохранителя D83: старт продаж, старты и концы акций
+const starts = [...(presale && z.salesStart ? [z.salesStart] : []), ...offers.filter((o) => o.start > asOf).map((o) => o.start)];
+const ends = [...offers.map((o) => o.end), ...(promo ? [promo.end] : [])];
+---
+
+<Base
+  page="show"
+  barProfile={presale ? 'presale' : 'zhk'}
+  leadForms={presale ? ['viewing', 'subscribe'] : []}
+  leadContext={ctx}
+  dates={{ start: starts, end: ends }}
+>
+  <Head slot="head" {...m} jsonld={graph('T03', schemaCtx)} />
+  <Hero slot="hero" frame={`${z.id}-EXT`} variant="zhk">
+    <p class="hero__stage">
+      {stage.after && stage.date ? (
+        <>
+          <span data-before={stage.date}>
+            <Badge kind={stage.kind}>{stage.text}</Badge>
+          </span>
+          <span data-after={stage.date}>
+            <Badge kind="ok">{stage.after}</Badge>
+          </span>
+        </>
+      ) : (
+        <Badge kind={stage.kind} icon={stage.icon}>
+          {stage.text}
+        </Badge>
+      )}
+      {promo && (
+        <a class="hero__promo" href={url.offer(promo.id)} data-before={promo.end}>
+          {promoChip(promo.chip, promo)}
+        </a>
+      )}
+    </p>
+    <h1 class="hero__h1">
+      <span class="main">{tp(m.h1.main)}</span>
+    </h1>
+    <p class="hero__where">{tp(whereHero(z))}</p>
+    {(facts.parts.length > 0 || facts.count !== undefined) && (
+      <p class="hero__facts num">
+        <Parts parts={facts.parts} queue={queues} />
+        {facts.count !== undefined && (
+          <span data-count={facts.count} data-queue={queues}>
+            {tp(`${facts.count} в продаже`)}
+          </span>
+        )}
+      </p>
+    )}
+    <div class="hero__legal">
+      <Disclaimer kind="zhk" zhk={z.id} />
+      <Disclaimer kind="price" variant="short" />
+    </div>
+    <div class="hero__ctas">
+      {presale ? (
+        <>
+          <span class="hero__cta" data-hero-cta>
+            <Button
+              size="l"
+              commandfor="lead"
+              command="show-modal"
+              value="waitlist"
+              data-place="hero"
+              data-before={z.salesStart ?? undefined}
+            >
+              Сообщить о старте продаж
+            </Button>
+            {z.salesStart && (
+              <Button size="l" commandfor="lead" command="show-modal" value="callback" data-place="hero" data-after={z.salesStart}>
+                Перезвоните мне
+              </Button>
+            )}
+          </span>
+          <Button variant="secondary" href={url.plans(z)}>
+            Планировки и цены
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button href={url.catalog(z)} size="l" data-hero-cta>
+            Выбрать квартиру
+          </Button>
+          <Button
+            variant="secondary"
+            commandfor="lead"
+            command="show-modal"
+            value="viewing"
+            data-place="hero"
+            data-ctx={JSON.stringify(ctx)}
+          >
+            Записаться на показ
+          </Button>
+        </>
+      )}
+    </div>
+    {caption && <p class="hero__caption">{tp(caption)}</p>}
+  </Hero>
+
+  <Passport zhk={z} />
+  <Apartments zhk={z} surface={s('B03')} />
+  <HorizonBlock zhk={z} surface="tint" id="gorizont" />
+  <ZhkSection zhk={z.id} section="concept" surface={s('concept')} />
+  <GenplanBlock zhk={z} surface={s('B05')} />
+  <ZhkSection zhk={z.id} section="yard" surface={s('yard')} flip />
+  {strip.length > 0 && <GalleryStrip zhk={z} surface={s('B21')} />}
+  <Minutes zhk={z} surface={s('B06')} />
+  <ZhkSection zhk={z.id} section="architecture" surface={s('architecture')} />
+  <ZhkSection zhk={z.id} section="finish" surface={s('finish')} flip />
+  <ZhkSection zhk={z.id} section="service" surface={s('service')} />
+  <BuyBlock zhk={z} surface={s('B07')} />
+  <OffersBlock zhk={z} surface={s('B15')} />
+  {build && <BuildBlock zhk={[z.id]} surface={s('B08')} />}
+  {built && <PhotoBlock zhk={z} surface={s('B08')} />}
+  <DocsBlock zhk={z} surface={s('B10')} />
+  <Others zhk={z} surface={s('B12')} />
+  <FaqBlock items={faq} zhk={z} surface={s('B13')} more="Ещё вопросы о покупке" />
+  <OfficeBlock
+    title={presale ? 'Узнать о старте продаж первым' : 'Запись на показ'}
+    form={presale ? 'waitlist' : 'viewing'}
+    surface="dark"
+    zhk={z}
+  />
+</Base>

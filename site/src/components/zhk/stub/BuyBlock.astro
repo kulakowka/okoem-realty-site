@@ -1,7 +1,10 @@
 ---
-// TODO(buy): заглушка B07 «Как купить» + B15 «Особые условия» (20 §20.3, 70 §70.14.1, D50, D85 п. 4) до блоков buy:
-// способы покупки без чисел → T18, «Рассчитать платёж» → /kak-kupit/ipoteka/#raschet; акции — названиями без цифр → T20
-// (OfferCard с [data-ad="offer"] и Do — buy). Калькулятора на T01 нет.
+// TODO(buy): заглушка B07 «Как купить» + B15 «Особые условия» (20 §20.3, 70 §70.3.1, §70.14.1, D50, D85 п. 4) до блоков
+// buy: способы покупки без чисел → T18, «Рассчитать платёж» → /kak-kupit/ipoteka/#raschet; калькулятора нет. Способы —
+// по стадии ЖК: built — без эскроу и рассрочки («Условия рассрочки по ДКП — у менеджера»), presale — без брони и
+// рассрочки. T01 — способы всех очередей и акции здесь же; T03 — акции отдельным блоком (OffersBlock).
+import type { ZhkView } from '~/types/catalog';
+import type { Way } from '~/lib/routes';
 import { activeOffers } from '~/lib/catalog/indexes';
 import { WAY_LABELS } from '~/lib/published';
 import { WAYS, url } from '~/lib/routes';
@@ -9,20 +12,31 @@ import { tp } from '~/lib/typograf';
 import Icon from '../../ui/Icon.astro';
 import SectionHeader from '../../ui/SectionHeader.astro';
 
-const offers = activeOffers().slice(0, 3);
+interface Props {
+  zhk?: ZhkView;
+  surface?: 'base' | 'alt';
+}
+const { zhk, surface = 'base' } = Astro.props;
+const SKIP: Partial<Record<ZhkView['saleState'], readonly Way[]>> = {
+  built: ['eskrou', 'rassrochka'],
+  presale: ['rassrochka', 'bronirovanie'],
+};
+const ways = WAYS.filter((w) => !(zhk && SKIP[zhk.saleState]?.includes(w)));
+const built = zhk?.saleState === 'built';
+const offers = zhk ? [] : activeOffers().slice(0, 3);
+const lede = built
+  ? 'Дом сдан: договор купли-продажи, ключи — после сделки. Цена одна при любом способе оплаты.'
+  : zhk
+    ? 'Цена одна при любом способе оплаты. До ввода дома деньги хранит банк на эскроу-счёте.'
+    : 'Пять способов оплаты, одна цена. В строящихся домах до ввода деньги хранит банк.';
+const hid = zhk ? `zhk-buy-${zhk.id}` : 'zhk-buy-h';
 ---
 
-<section class="zhk-buy section" aria-labelledby="zhk-buy-h">
+<section class:list={['zhk-buy', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
   <div class="container">
-    <SectionHeader
-      id="zhk-buy-h"
-      eyebrow="Покупка"
-      title="Как купить"
-      lede="Пять способов оплаты, одна цена. В строящихся домах до ввода деньги хранит банк."
-      all={{ href: url.kakKupit(), label: 'Все способы покупки' }}
-    />
+    <SectionHeader id={hid} eyebrow="Покупка" title="Как купить" lede={lede} all={{ href: url.kakKupit(), label: 'Все способы покупки' }} />
     <ul class="zhk-buy__ways" role="list">
-      {WAYS.map((w) => (
+      {ways.map((w) => (
         <li>
           <a class="zhk-buy__way" href={url.way(w)}>
             {tp(WAY_LABELS[w])}
@@ -31,6 +45,7 @@ const offers = activeOffers().slice(0, 3);
         </li>
       ))}
     </ul>
+    {built && <p class="zhk-buy__note">{tp('Условия рассрочки по ДКП — у менеджера.')}</p>}
     <a class="btn btn--tertiary" href={`${url.way('ipoteka')}#raschet`}>
       Рассчитать платёж
       <Icon name="arrow-right" />

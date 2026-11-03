@@ -27,7 +27,10 @@ const W = 240;
 ---
 
 {items.length > 0 && (
-  <section class:list={['build', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby="build-h">
+  <section
+    class:list={['build', 'section', surface === 'alt' && 'surface--alt', items.length === 1 && 'build--one']}
+    aria-labelledby="build-h"
+  >
     <div class="container">
       <SectionHeader id="build-h" eyebrow="Стройка" title="Ход строительства" all={{ href: url.hodHub(), label: 'Вся стройка' }} />
       <div class="build__grid">

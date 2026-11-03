@@ -1,12 +1,12 @@
 // Данные витрин complex (T01, T02, T03) — адаптер над проекциями lib/catalog (data, §7.3 А2) и published() (core):
 // порядок портфеля, паспорт вида ЖК по полосам, факты карточки, стройка, «Где мы строим», подборки. Компоненты zhk/**
 // читают только отсюда и из каркаса (chrome-data); сырые Lot/Project — нет. ВЛ на сайте — vl-1 (D82).
-import { finishLabel, getCatalog } from '~/lib/catalog/load';
-import { activeOffers, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
+import { finishLabel } from '~/lib/catalog/load';
+import { activeOffers, buildingsOf, constructionOf, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
 import { isNature } from '~/lib/catalog/status';
 import { areaRange, fromMln, km, NBSP, quarterText } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
-import { facetLabel, published } from '~/lib/published';
+import { facetLabel, published, type Pub } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { ZHK } from '../layout/chrome-data';
 import type { Band, LotView, ProjectId, SaleState, ViewId, ZhkView } from '~/types/catalog';
@@ -202,18 +202,16 @@ export interface BuildMonth {
   rows: BuildRow[];
 }
 
-/** Последний ConstructionUpdate ЖК с корпусами очередей не concept; нет — null */
+/** Последний месяц стройки ЖК (проекция data constructionOf, D47): корпуса очередей сайта (без concept); нет — null */
 export function lastBuild(zhk: ProjectId): BuildMonth | null {
-  const cat = getCatalog();
-  const p = cat.projects.find((x) => x.id === zhk);
-  const last = p?.construction.toSorted((a, b) => a.date.localeCompare(b.date)).at(-1);
+  const last = constructionOf(zhk)[0];
   if (!last) return null;
-  const site = new Set(cat.phases.filter((ph) => ph.projectId === zhk && ph.saleState !== 'concept').map((ph) => ph.id));
+  const floors = new Map(buildingsOf(zhk).map((b) => [b.id, b.floors]));
   const rows = last.progress.flatMap((x): BuildRow[] => {
-    const b = cat.buildings.find((y) => y.id === x.buildingId);
-    if (!b || !site.has(b.phaseId)) return [];
-    const floors = x.stage === 'frame' && x.floorsDone !== undefined ? ` ${x.floorsDone}/${b.floors}` : '';
-    return [{ short: `К${b.n}`, name: b.name, pct: x.pct, stage: `${STAGE_LABEL[x.stage]}${floors}` }];
+    const total = floors.get(x.building.id);
+    if (total === undefined) return [];
+    const done = x.stage === 'frame' && x.floorsDone !== null ? ` ${x.floorsDone}/${total}` : '';
+    return [{ short: `К${x.building.n}`, name: x.building.name, pct: x.pct, stage: `${STAGE_LABEL[x.stage]}${done}` }];
   });
   const media = last.media[0];
   if (!media) throw new Error(`[zhk] у ${last.id} нет кадра`);
@@ -261,7 +259,7 @@ export interface FacetLink {
   note?: string;
 }
 const t16 = () => published().filter((p) => p.t === 'T16');
-const facetOf = (p: { ctx: Record<string, unknown> }) => String(p.ctx.facet);
+const facetOf = (p: Pick<Pub, 'ctx'>) => String(p.ctx.facet);
 
 export const heroChips = (): FacetLink[] =>
   HERO_FACETS.flatMap((f) => {
