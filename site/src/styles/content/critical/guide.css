@@ -1,0 +1,157 @@
+/* Статья журнала T23a — критический CSS (инлайн; 20 §20.17): оглавление, коммерческие ссылки, источники, расчёт Г1,
+   «Подходящие квартиры». Только для T23a — вне site.css (бюджет 12 КБ br, ревью core r1 perf). */
+@layer components {
+  /* ── Журнал: оглавление, коммерческие ссылки, источники, расчёт Г1, подходящие квартиры, призыв ── */
+  .guide-toc--m {
+    border-block: 1px solid var(--color-border);
+  }
+  .guide-toc__sum {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-block-size: 56px;
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+  }
+  .guide-toc__sum::-webkit-details-marker {
+    display: none;
+  }
+  .guide-toc__n {
+    color: var(--color-text-muted);
+  }
+  .guide-toc__list {
+    display: grid;
+    margin: 0;
+    padding: 0 0 var(--space-4);
+    list-style: none;
+  }
+  .guide-toc__list a {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: baseline;
+    min-block-size: var(--control-tap);
+    padding-block: var(--space-2);
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    text-decoration: none;
+  }
+  .guide-toc__i {
+    color: var(--color-text-muted);
+  }
+  .guide-toc--d {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .guide-toc__list a:hover {
+      color: var(--color-link);
+    }
+  }
+  @media (width >= 64em) {
+    .guide-toc--m {
+      display: none;
+    }
+    .guide-toc--d {
+      display: grid;
+      gap: var(--space-3);
+    }
+    .guide-toc--d .guide-toc__list {
+      border-block-start: 1px solid var(--color-border);
+    }
+    .guide-toc--d .guide-toc__list a {
+      min-block-size: 0;
+      border-block-end: 1px solid var(--color-border);
+    }
+  }
+  .guide-money {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .guide-money__list {
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--color-border);
+    list-style: none;
+  }
+  .guide-money__list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: 56px;
+    border-block-end: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .guide-money__list svg {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .guide-money__list a:hover {
+      color: var(--color-link);
+    }
+  }
+  .guide-src {
+    display: grid;
+    gap: var(--space-4);
+    max-inline-size: var(--measure);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .guide-src__title {
+    margin: 0;
+  }
+  .guide-src__list {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding-inline-start: 1.5em;
+  }
+  .guide-src__list p {
+    margin: 0;
+  }
+  .guide-src__name {
+    font-weight: 500;
+  }
+  .guide-src__meta {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .guide-raschet {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--r-card);
+  }
+  .guide-raschet > * {
+    margin: 0;
+  }
+  .guide-lots {
+    padding-block: var(--section-y);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .guide-lots__list {
+    display: grid;
+    gap: var(--space-5) var(--gutter);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+  .guide-lots__legal {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: var(--measure);
+  }
+  @media (width >= 37.5em) {
+    .guide-lots__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}

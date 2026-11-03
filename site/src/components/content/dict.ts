@@ -50,12 +50,6 @@ const CLASS_TEXT = { business: 'бизнес', business_plus: 'бизнес+', p
 // Имена — как у legalTokens() data (10 §10.26: `company.sales.bookingHours`, `company.warranty.lawMin.1`, `facts.keys.onTime`):
 // FAQ, страницы компании и юр. тексты говорят одним словарём.
 
-/**
- * Сервисные обещания УК (01 §5.9, 20 §20.19): гарантийный выезд за 3 рабочих дня, отчёт раз в квартал.
- * TODO(data): поля `company.service` в company.ts (просьба — .builds/inbox/data.md).
- */
-const SERVICE = { warrantyVisitDays: 3 } as const;
-
 export function companyTokens(): Dict {
   const cat = getCatalog();
   const c = cat.company;
@@ -77,7 +71,7 @@ export function companyTokens(): Dict {
     'company.warranty.equipmentYears': n(c.warranty.equipmentYears),
     'company.warranty.finishYears': n(c.warranty.finishYears),
     ...Object.fromEntries(c.warranty.lawMin.map((v, i) => [`company.warranty.lawMin.${i + 1}`, n(v)])),
-    'company.service.warrantyVisitDays': n(SERVICE.warrantyVisitDays),
+    'company.service.warrantyVisitDays': n(c.service.warrantyVisitDays),
     'facts.handedOver': n(f.handedOver),
     'facts.keys.onTime': n(f.keys.onTime),
     'facts.keys.total': n(f.keys.total),
@@ -110,19 +104,10 @@ function natureWalk(cat = getCatalog()): number {
 
 // ── ЖК ──
 
-/**
- * «Класс в цифрах» (01 §5.4) и тариф УК: в ZhkView их пока нет — читаем легенду ЖК из каталога.
- * TODO(data): `ZhkView.classSpec`, `ZhkView.ukTariff` (просьба — .builds/inbox/data.md), затем — из zhkView().
- */
-function classOf(id: ProjectId) {
-  const p = getCatalog().projects.find((x) => x.id === id);
-  if (!p) throw new Error(`[dict] нет ЖК ${id}`);
-  return { spec: p.classSpec as Readonly<Record<string, string | number>>, uk: p.ukTariff as readonly [number, number] };
-}
-/** Тариф УК строкой «65–75 ₽/м² в месяц» (без [data-price] — так его пропускают [price-attr] и lint-ads) */
-export const ukMonthText = (id: ProjectId) => {
-  const { uk } = classOf(id);
-  return `${span(uk[0], uk[1])}\u00a0₽/м² в месяц`;
+/** Тариф УК строкой «65–75 ₽/м² в месяц» (`ZhkView.ukTariff`; без [data-price] — так его пропускают [price-attr] и lint-ads) */
+export const ukMonthText = (id: ProjectId, cat = getCatalog()) => {
+  const [a, b] = zhkView(id, cat).ukTariff;
+  return `${span(a, b)}\u00a0₽/м² в месяц`;
 };
 const SPEC_KEYS = [
   'ceilings',
@@ -144,7 +129,7 @@ export function zhkTokens(id: ProjectId): Dict {
   const cat = getCatalog();
   const v = zhkView(id, cat);
   const f = zhkFacts(id, cat);
-  const { spec, uk } = classOf(id);
+  const { classSpec: spec, ukTariff: uk } = v;
   const out: Record<string, Token> = {
     'zhk.name': t(v.name),
     'zhk.Z': t(`ЖК «${v.name}»`),

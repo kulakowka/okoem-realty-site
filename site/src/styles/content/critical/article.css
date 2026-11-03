@@ -63,4 +63,86 @@
       margin-block-start: var(--space-6);
     }
   }
+
+  /* ── Статья T22, T23a: текст 8/12 и колонка 3/12 справа (≥ 64em, липкая) ── */
+  .news-art {
+    display: grid;
+    gap: var(--space-9);
+    padding-block-end: var(--section-y);
+  }
+  .news-art__body {
+    display: grid;
+    align-content: start;
+    gap: var(--space-9);
+    min-inline-size: 0;
+  }
+  .news-art__prose {
+    font-size: var(--fs-body);
+  }
+  .news-art__legal {
+    display: grid;
+    gap: var(--space-3);
+    max-inline-size: var(--measure);
+    padding-block-start: var(--space-5);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .news-art__aside {
+    display: grid;
+    align-content: start;
+    gap: var(--space-8);
+  }
+  @media (width >= 64em) {
+    .news-art {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      align-items: start;
+    }
+    .news-art__body {
+      grid-column: 1 / span 8;
+    }
+    /* колонка 4/12: кнопка «Ход строительства «…»» (nowrap) и Dz карточки помещаются без переполнения */
+    .news-art > :is(aside, .news-art__aside) {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
+      grid-column: 9 / -1;
+      min-inline-size: 0;
+    }
+  }
+  .news-aside {
+    display: grid;
+    align-content: start;
+    gap: var(--space-5);
+  }
+  :is(.news-aside, .guide-toc, .guide-money) :is(.news-aside__title, .guide-toc__title, .guide-money__title) {
+    margin: 0;
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .news-aside__status {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border-inline-start: 3px solid var(--color-primary);
+    background: var(--color-surface-alt);
+  }
+  .news-aside__status p {
+    margin: 0;
+  }
+  .news-aside__zhk {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .news-aside__legal {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .news-aside__actions {
+    display: grid;
+    gap: var(--space-3);
+  }
 }

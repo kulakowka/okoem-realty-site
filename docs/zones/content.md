@@ -9,7 +9,7 @@
 |---|---|
 | `astro check` | ✅ 0 ошибок, 0 предупреждений (312 файлов) |
 | vitest зоны (`src/components/content`) | ✅ 68 тестов (+23): коллекции новостей и статей, лента и пагинация, «Ещё новости», источники и ≥ 2 коммерческие ссылки, оглавление, «Подходящие квартиры», B13 статей, цены с очередями и Dz, язык и даты, таблицы с подписью, «Сданные дома», застройщики, тарифы УК, FAQPage через `graph()` core |
-| vitest всего сайта | ⚠️ 3 файла красные — чужие, ждут зоны: `lib/seo.test.ts`, `lib/schema/index.test.ts` (core: `meta('T22', {path})` без `entry`, просьба 1 в `inbox/core.md`), `scripts/catalog/legal-tokens.test.ts` (data: только `pages/kvartiry/**`, просьба этапа 1) |
+| vitest всего сайта (после merge main 03.11 22:37) | ⚠️ 1520 зелёных, 2 файла красные — core: `lib/seo.test.ts`, `lib/schema/index.test.ts` (`meta('T22', {path})` без `entry` при новостях в content — просьба 1 в `inbox/core.md`); `legal-tokens.test.ts` data — ✅ |
 | `zone-guard content` | ✅ чисто (79 файлов, TODO своих 10, ждут зону 2) |
 | Сборка зоны | ✅ 18 страниц: `/novosti/` + 6 новостей, `/zhurnal/` + 3 статьи, `/o-kompanii/`, `/o-proekte/`, `/vladelcam/`, `/faq/` |
 | Скриншоты 360 и 1440 | ✅ все страницы этапа (с кадрами media и на плейсхолдерах фикстуры) |
@@ -65,7 +65,7 @@ node scripts/zone-guard.mjs content
 
 **Компоненты:** `Prose.astro` (текст ≤ 66ch, `lead` — первый абзац крупнее), `FaqItem.astro` (`<details>` 30 §30.7.2 + аккордеон M25 через `::details-content`), `Faq.astro` — B13, `TrustBlock.astro` — B18 «Проверьте нас сами» (по просьбе complex).
 **Страница** `src/pages/faq.astro` — T27 /faq/: крошки → H1 с `.rest` (LCP-узел — h1, D113: лида нет, иначе LCP — абзац; hero — только критический `.site-hero` core, своя геометрия hero из `site.css` давала CLS 0,011 при позднем CSS) → цифра «39 ответов · 8 тем» антиквой (строка фиксированной высоты — смена шрифта не сдвигает) и темы-чипы (≥ 64em — липкая колонка 3/12) → 8 групп H2 → `<details id="q{n}">` × 39 → «Не нашли ответ?» + [Перезвоните мне] ◇ `callback`, номер, «Написать». Чип темы ведёт на `#q{первый}` (якоря тем вне §7.3 Д нельзя), `scroll-margin` первого вопроса оставляет H2 темы на экране; `:target` — полоса слева. FAQPage — 39 вопросов = видимым.
-**CSS** — `src/styles/content/index.css` (префиксы `prose`, `faq`, `about`, `news`, `guide`; слой `components`), критический — `styles/content/critical/{article,text-hero}.css`.
+**CSS** — `src/styles/content/index.css` (префиксы `prose`, `faq`, `about`, `news`, `guide`; слой `components`), страничный — инлайном из `styles/content/critical/`: `article` (T22, T23a), `guide` (T23a), `faq`, `company` (/o-kompanii/), `about` (/o-proekte/, /vladelcam/); в `site.css` — только общее (≈ 1,9 КБ br вместо 3,5 после этапа 2).
 **Витрина** — `src/dev/content.astro`: все тексты ЖК и 37 посадочных с числом слов, B13, B18.
 
 ### Этап 2 — новости, журнал, страницы компании
@@ -91,8 +91,7 @@ node scripts/zone-guard.mjs content
 
 ## Заглушки и TODO (в своих файлах)
 
-- `dict.ts` · `classOf()` — `TODO(data)`: `classSpec` и `ukTariff` читаются из `getCatalog().projects`, ждут `ZhkView.classSpec`, `ZhkView.ukTariff`.
-- `dict.ts` · `SERVICE` — `TODO(data)`: `company.service.warrantyVisitDays` (3 рабочих дня, 01 §5.9) — константа до поля в `company.ts`.
+- ~~`dict.ts` · `classOf()`, `SERVICE` — `TODO(data)`~~: сняты на этапе 2 — `ZhkView.classSpec`, `ZhkView.ukTariff`, `company.service` data.
 - Порог семейной ипотеки `{cap}` — `familyLimitPrice()` data (там `TODO(buy)` — из `mortgage-programs.json`).
 - `GuideRaschet.astro` — `TODO(buy)`: блок расчёта Г1 с сигнатурой `MortgageSection` (`section#raschet[data-ad="mortgage"]`, без чисел кредита, Dm `part="body"`).
 - `images.ts` — `TODO(core)`: `NEWS_TILE`, `articleCover()` — в `IMG` core.
@@ -107,7 +106,7 @@ node scripts/zone-guard.mjs content
 - **core:** FAQPage /faq/ сейчас — `faqPageNode()` поверх `graph()`, после слияния — `meta('T27', {entry})` и `graph('T27', {faq})`; `lib/render-content.ts` не нужен.
 - **qa:** `lint-styles.mjs` падает в worktree на симлинке `src/assets/media` (EISDIR); T27:faq — снять `pending`.
 - **core (этап 2):** 1) `pageCtx(path)` для T22/T23a — `entry` из `newsItems()`/`guideItems()` (иначе `seo.test.ts`, `schema/index.test.ts` красные при новостях в content); 2) подпись `Pub` статьи — `expand(title)` (сейчас `{{d …}}` в BreadcrumbList и /karta-sayta/); 3) `NEWS_TILE` и обложка статьи — в `IMG`; 4) `PageEntry.h1Rest` не нужен; 5) «IP» в списке `[latin]` 70 §70.9 (текст 70 §70.14.3 — «IP-адрес»).
-- **data (этап 2):** legal-tokens — остались только `pages/kvartiry/**`; `classSpec`, `ukTariff`, `company.service` — в силе.
+- **data (этап 2):** закрыто слиянием data в main — legal-tokens зелёный, `ZhkView.classSpec`/`ukTariff`, `company.service` используются.
 - **qa (этап 2):** `templates.json` — `lcp: "img[data-lcp]"` у T21 и T23 (первая `NewsCard` 4:3 — элемент 1Э, D113); снять `pending` у T21, T22, T23, T23a, T27:o-kompanii, o-proekte, vladelcam.
 - **complex:** B16 — `NewsBlock.astro` готов. **buy:** Г1 ждёт `MortgageSection` в main. **convert:** `/o-proekte/#messendzhery` готов. **qa-gates:** «IP» в `LATIN_OK` после решения ядра.
 
@@ -124,6 +123,9 @@ node scripts/zone-guard.mjs content
 - **(этап 2) ревью core r1 → T27 мимо meta()/graph():** исправлено на всех T27 зоны без `h1Rest` в `PageEntry` — в `entry.h1` видимый H1 целиком, JSON-LD `name` = H1 (проверено по сборке), крошки — `crumbs(path)`.
 - **(этап 2) buy → Г1:** заглушка `GuideRaschet` с вашей сигнатурой, `#raschet[data-ad="mortgage"]` в конце статьи; замена — после слияния buy.
 - **(этап 2) convert → #messendzhery:** якорь-секция на `/o-proekte/`; ссылки форм на документы и версии согласий — этап 3 (T28).
+- **(этап 2) catalog → B13 на T25, T26:** `components/content/Faq.astro` — `<Faq refs={[35]} />` и `<Faq refs={[34]} />`, `surface="alt"`; придёт в main со слиянием content.
+- **(этап 2) ревью qa-gates r1 → Г1 без раскрытия:** исправлено — в `#raschet` Dm `.ad-head` под H2 и `.ad-body` в конце, заглушка — `TODO(buy)` (D125), `buy.css` на странице; `lint-ads [ad-dom]` — 0.
+- **(этап 2) ревью core r1 (perf) → доля content в `site.css`:** страничное вынесено в инлайн `critical/{article,guide,faq,company,about}.css`; в `site.css` content — ≈ 1,9 КБ br (было 3,5 после этапа 2 и 2,5 у ревью), `site.css` сборки зоны — 6,4 КБ br; инлайн страниц — 6,7–7,4 КБ br (≤ 9).
 - **(этап 2) оркестратор → прерванный запуск:** работа продолжена, не переписана; ветка пересобрана на main (см. решения, п. 9).
 
 ## Решения и отклонения
@@ -136,5 +138,5 @@ node scripts/zone-guard.mjs content
 6. **Тарифы УК /vladelcam/ — из данных, не токенами в .md:** `ukRows()` (тариф `ukTariff`, состав — frontmatter `uk`), порядок — по тарифу снизу. Так `legal-tokens.test.ts` data не видит в `pages/` чужих имён, а на 360 таблица — карточками (роли `row`/`cell` сохраняют семантику при `display: grid`).
 7. **/o-kompanii/ — 6 горизонтов (M27):** «Документы» и «Гарантии» — одна шапка с H3 в колонках, «Кто строит» — H2 без `SectionHeader`; шапки — во всю ширину контейнера. Разделители блоков и фактов — `chalk-300` (`--color-border`), горизонт `stone-600` — только у `SectionHeader` (30 §30.1 п. 1).
 8. **T23 без блока коммерческих ссылок:** 20 §20.17 для списка — только H1 и статьи; ≥ 2 ссылки — в каждой статье (`MoneyLinks` в колонке, тест).
-9. **Ветка `zone/content` пересобрана на `main`:** в ней был merge `7ce9095` «Sync zone/media into main», который main откатил (reset) — `zone-guard` видел 264 файла media как наши, а слияние content протащило бы media в main. Теперь `main` + 3 своих коммита (`cherry-pick` этапов 1–2, деревья своих файлов те же; старая вершина — `48f2fb2`). Без манифеста media сборка идёт на фикстуре плейсхолдеров: обложка — `articleCover()` «мастер или `~16x9`» (в фикстуре `~16x9` только у 3:2). Симлинк `src/assets/media` → `.wt/media/…` (мастера media для просмотра глазами).
+9. **Ветка `zone/content` пересобрана на `main`:** в ней был merge `7ce9095` «Sync zone/media into main», который main тогда откатил (reset) — `zone-guard` видел 264 файла media как наши, а слияние content протащило бы media в main. Ветка — `main` + свои коммиты (`cherry-pick` этапов 1–2, деревья своих файлов те же; старая вершина — `48f2fb2`), затем merge main с media (22:37). Обложка статьи — `articleCover()` «мастер или `~16x9`»: собирается и на фикстуре плейсхолдеров, и на манифесте media. Симлинк `site/src/assets/media` — снова стандартный (`$ROOT/site/src/assets/media`). Оговорка для каркаса: после влития media у worktree зон `git status` показывает 179 ` D` (файлы media за симлинком — git снимает skip-worktree у «присутствующих» путей), а `git merge` со stash спотыкается «beyond a symbolic link»; обход — снять симлинк на время merge.
 10. **«IP-адрес» на /o-проекте/** — по финальному тексту 70 §70.14.3; в списке `[latin]` его нет — вопрос ядру (тест зоны «IP» пропускает).

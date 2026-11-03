@@ -9,6 +9,7 @@
 // горизонта. Тексты — pages/o-kompanii.md (секции `## key`), числа — токены; мета — meta('T27', {path, entry}),
 // JSON-LD — graph('T27') core (AboutPage, полный #org).
 import Base from '~/layouts/Base.astro';
+import '~/styles/content/critical/company.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import Head from '~/components/seo/Head.astro';
 import SectionHeader from '~/components/ui/SectionHeader.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';

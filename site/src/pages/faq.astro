@@ -6,6 +6,7 @@
 // [Перезвоните мне] ◇ callback (80 §80.1). Мета — meta('T27', {path, entry}) по pages/faq.md; FAQPage — graph('T27',
 // {faq}) core, все 39 = видимым <details> (D89 п. 5). ≥ 64em — темы в липкой колонке слева 4/12, ответы — 8/12.
 import Base from '~/layouts/Base.astro';
+import '~/styles/content/critical/faq.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import Head from '~/components/seo/Head.astro';
 import Icon from '~/components/ui/Icon.astro';
 import FaqItem from '~/components/content/FaqItem.astro';

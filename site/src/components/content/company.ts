@@ -93,13 +93,13 @@ export interface UkRow {
  * тарифу снизу. Состав нужен каждому ЖК — пропуск ошибкой сборки.
  */
 export function ukRows(services: Partial<Record<ZhkId, string>>, cat = getCatalog()): UkRow[] {
-  const from = (id: ZhkId) => cat.projects.find((x) => x.id === id)?.ukTariff[0] ?? 0;
+  const from = (id: ZhkId) => zhkView(id, cat).ukTariff[0];
   return [...(ZHK_IDS as readonly ZhkId[])]
     .sort((a, b) => from(a) - from(b) || ZHK_IDS.indexOf(a) - ZHK_IDS.indexOf(b))
     .map((id) => {
       const text = services[id];
       if (!text) throw new Error(`[content] pages/vladelcam.md: нет состава услуг УК для ${id} (uk.${id})`);
       const z = zhkView(id, cat);
-      return { id, name: z.name, href: publishedOrParent(z.url, 'vladelcam').path, tariff: ukMonthText(id), services: text };
+      return { id, name: z.name, href: publishedOrParent(z.url, 'vladelcam').path, tariff: ukMonthText(id, cat), services: text };
     });
 }

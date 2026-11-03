@@ -1,0 +1,194 @@
+/* /o-kompanii/ — CSS страницы (инлайн; 20 §20.19, 70 §70.14.2): цифры, принципы, сданные дома, что строим, устройство,
+   команда, реквизиты. Вне site.css (бюджет 12 КБ br, ревью core r1 perf). */
+@layer components {
+  /* ── «О компании» (.page--show): цифры, принципы, сданные дома, что строим, устройство, команда, реквизиты ── */
+  .about-facts {
+    padding-block: 0 var(--section-y);
+  }
+  .about-facts__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-7) var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .about-facts__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .about-facts__num {
+    margin: 0;
+    color: var(--color-text);
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    white-space: nowrap;
+  }
+  .about-facts__pre {
+    display: block;
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+  }
+  .about-facts__text,
+  .about-facts__note {
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .about-facts__note {
+    margin-block-start: var(--space-7);
+    color: var(--color-text-muted);
+  }
+  @media (width >= 64em) {
+    .about-facts__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .about-facts__num {
+      font-size: var(--fs-stat);
+      line-height: var(--lh-stat);
+    }
+  }
+  .about-values__list {
+    display: grid;
+    gap: var(--space-7) var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .about-values__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+  }
+  .about-values__n {
+    color: var(--zhk-fg);
+    font: 400 var(--fs-h3s) / 1 var(--font-serif);
+  }
+  @media (width >= 37.5em) {
+    .about-values__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64em) {
+    .about-values__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .about-built__table {
+    margin-block-end: var(--space-5);
+  }
+  .about-built__total {
+    margin: 0;
+    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  }
+  .about-now__list {
+    display: grid;
+    gap: var(--space-6) var(--gutter);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+  .about-now__legal {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: var(--measure);
+    margin-block-start: var(--space-5);
+  }
+  @media (width >= 37.5em) {
+    .about-now__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .about-how__grid,
+  .about-pair__grid,
+  .about-team__grid,
+  .about-req__grid {
+    display: grid;
+    gap: var(--space-8) var(--gutter);
+    align-items: start;
+  }
+  .about-how__devs {
+    display: grid;
+    margin: 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+  .about-how__dev {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-4);
+    border-block-end: 1px solid var(--color-border);
+  }
+  .about-how__dev :is(dt, dd) {
+    margin: 0;
+  }
+  .about-how__dev dt {
+    font-weight: 500;
+  }
+  .about-how__dev dd {
+    color: var(--color-text-2);
+  }
+  .about-how__contract {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .about-pair__title {
+    margin: 0 0 var(--space-3);
+  }
+  .about-team__title {
+    margin: 0 0 var(--space-5);
+  }
+  .about-team__img img {
+    border-radius: var(--r-card);
+  }
+  .about-req__list {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+  }
+  .about-req__list :is(dt, dd) {
+    margin: 0;
+  }
+  .about-req__list dt {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .about-req__devs {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    list-style: none;
+  }
+  @media (width >= 64em) {
+    .about-how__grid,
+    .about-team__grid,
+    .about-req__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .about-how__text,
+    .about-team__img,
+    .about-req__list {
+      grid-column: 1 / span 6;
+    }
+    .about-how__devs,
+    .about-team__text,
+    .about-req__devs {
+      grid-column: 8 / -1;
+    }
+    .about-team__text {
+      align-self: center;
+    }
+    .about-pair__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
