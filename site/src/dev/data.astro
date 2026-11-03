@@ -1,0 +1,268 @@
+---
+// Витрина зоны data (только `astro dev`, /dev/data/): проекции §7.3 А2 на эпохе сборки — ЖК, корпуса, планировки,
+// очереди, факты, фиды, токены юр. текстов и эталоны калькуляторов. Цифры — только из lib/catalog, литералов нет.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Badge from '~/components/ui/Badge.astro';
+import SectionHeader from '~/components/ui/SectionHeader.astro';
+import { areaRange, dateText, formatNumber, mln, quarterText, rub } from '~/lib/format';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import {
+  buildingLine,
+  buildingsOf,
+  companyFacts,
+  constructionOf,
+  fillTokens,
+  legalTokens,
+  lotsOf,
+  mortgagePrograms,
+  plansOf,
+  premisesOf,
+  queuesOf,
+  zhkView,
+} from '~/lib/catalog/indexes';
+import { getCatalog } from '~/lib/catalog/load';
+import { zhkStage } from '~/lib/catalog/status';
+import { PROJECT_IDS } from '~/types/catalog';
+import { BY_PRICE, RATES } from '../../scripts/catalog/calc/etalons';
+import { mortgage, pskRange } from '../../scripts/catalog/calc/ref';
+
+const cat = getCatalog();
+const zhks = PROJECT_IDS.map((id) => zhkView(id));
+const facts = companyFacts();
+const tz = plansOf('tz');
+const houses = buildingsOf('tz');
+const queues = PROJECT_IDS.flatMap((z) => queuesOf(z));
+const saleRows = lotsOf({});
+const premises = premisesOf();
+const months = constructionOf();
+const mp = mortgagePrograms();
+const psk = (['market', 'family'] as const).map((id) => ({ id, range: pskRange(id, mp, RATES) }));
+const etalons = BY_PRICE.slice(0, 4).map((e) => ({ e, r: mortgage(e, mp, RATES) }));
+const tokens = legalTokens({ queue: 'tz-1', program: 'family' });
+const sample = [
+  '{company.legal.name}',
+  '{company.hours}',
+  '{queue.developerName}',
+  '{queue.rns.number} от {queue.rns.date:date}',
+  '{queue.readyQuarter}',
+  '{warranty.structureYears} / {warranty.equipmentYears} / {warranty.finishYears} (закон — {warranty.lawMin})',
+  '{facts.keys.onTime} из {facts.keys.total}, до {facts.floorsMax} этажей, потолки от {facts.ceilingsMin} м',
+  '{program.subsidyYears} лет, взнос от {program.minDownPct} %',
+];
+const STATE = { concept: 'Проектируется', presale: 'Предпродажа', sale: 'В продаже', built: 'Сдан' } as const;
+const PLAN_STATE = { sale: 'В продаже', presale: 'Со старта продаж', soldout: 'Нет в продаже' } as const;
+const asOf = dateText(cat.asOf);
+---
+
+<Base page="ui" barProfile="catalog">
+  <Head
+    slot="head"
+    title="Витрина data | Окоём"
+    description="Витрина зоны data: проекции каталога — ЖК, корпуса, планировки, очереди, факты компании, фиды, токены юридических текстов и эталоны калькуляторов."
+  />
+  <Fragment slot="hero">
+    <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: 'Витрины', href: '/dev/data/' }, { label: 'Data' }]} />
+    <section class="site-hero container">
+      <h1>
+        <span class="main">Витрина data</span>
+        <span class="rest">{tp(`Проекции каталога на ${asOf}`)}</span>
+      </h1>
+      <p>
+        {tp(
+          `${saleRows.length} лотов в продаже, ${formatNumber(cat.lots.length)} в данных, ${cat.floorPlans.length} планировок, ${queues.length} очередей на сайте.`,
+        )}
+      </p>
+    </section>
+  </Fragment>
+
+  <section class="section container site-list">
+    <SectionHeader title="Жилые комплексы — ZhkView" lede="Счётчики и диапазоны — по очередям без concept (D82)" />
+    <div class="data-table" role="region" aria-label="Жилые комплексы" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">ЖК</th>
+            <th scope="col">Стадия</th>
+            <th scope="col" class="num">
+              В продаже
+            </th>
+            <th scope="col" class="num">
+              Бронь
+            </th>
+            <th scope="col" class="num">
+              Цена от
+            </th>
+            <th scope="col">Площади</th>
+            <th scope="col">Шахматка</th>
+          </tr>
+        </thead>
+        <tbody>
+          {zhks.map((z) => {
+            const s = zhkStage(z);
+            return (
+              <tr>
+                <th scope="row">
+                  <a href={url.zhk(z)}>{tp(`«${z.name}»`)}</a>
+                </th>
+                <td>
+                  {s ? (
+                    <Badge kind={s.kind} icon={s.icon}>
+                      {tp(s.text)}
+                    </Badge>
+                  ) : (
+                    STATE[z.saleState]
+                  )}
+                </td>
+                <td class="num">{z.counts.free}</td>
+                <td class="num">{z.counts.reserved}</td>
+                <td data-price>{z.priceFrom ? tp(`${mln(z.priceFrom)} млн ₽`) : '—'}</td>
+                <td>{tp(areaRange(z.area[0], z.area[1]))}</td>
+                <td>{z.gates.chess ? 'да' : '—'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section container site-list">
+    <SectionHeader title="Факты компании — companyFacts" lede="Единственный источник чисел «О компании» и главной (D100)" />
+    <ul>
+      <li>{tp(`Сдано — более ${formatNumber(facts.deliveredM2Floor)} м² (${formatNumber(facts.deliveredM2)})`)}</li>
+      <li>{tp(`Ключи по ${facts.keys.onTime} из ${facts.keys.total} очередей — не позже срока по договору`)}</li>
+      <li>{tp(`Передано ${formatNumber(facts.handedOver, { group4: false })} квартир и таунхаусов`)}</li>
+      <li>
+        {tp(
+          `Строится ≈ ${formatNumber(facts.buildingM2Floor)} м², ${formatNumber(facts.buildingUnits, { group4: false })} квартир и таунхаусов`,
+        )}
+      </li>
+      <li>{tp(`До ${facts.floorsMax} этажей, потолки от ${formatNumber(facts.ceilingsMin)} м, с ${facts.founded} года`)}</li>
+    </ul>
+  </section>
+
+  <section class="section container site-list">
+    <SectionHeader title="Корпуса «Тихого затона» — BuildingView" lede="Строка «О корпусе» T09 (50 §50.13), счётчики по секциям" />
+    <ul>
+      {houses.map((b) => (
+        <li>{b.chess ? <a href={b.chess}>{tp(buildingLine(b))}</a> : tp(buildingLine(b))}</li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="section container site-list">
+    <SectionHeader title="Планировки «Тихого затона» — PlanView" lede="«от — до», этажи и корпуса — по свободным лотам" />
+    <div class="data-table" role="region" aria-label="Планировки" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Планировка</th>
+            <th scope="col">Состояние</th>
+            <th scope="col" class="num">
+              Свободно
+            </th>
+            <th scope="col" class="num">
+              От
+            </th>
+            <th scope="col" class="num">
+              До
+            </th>
+            <th scope="col">Этажи</th>
+            <th scope="col">Корпуса</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tz.map((p) => (
+            <tr>
+              <th scope="row">
+                <a href={p.url}>{tp(p.titleShort)}</a>
+              </th>
+              <td>{PLAN_STATE[p.state]}</td>
+              <td class="num">{p.freeCount}</td>
+              <td data-price>{p.priceFrom ? tp(`${mln(p.priceFrom)} млн ₽`) : '—'}</td>
+              <td data-price>{p.priceTo ? tp(`${mln(p.priceTo)} млн ₽`) : '—'}</td>
+              <td>{p.floors ? tp(p.floors[0] === p.floors[1] ? `${p.floors[0]}` : `${p.floors[0]}–${p.floors[1]}`) : '—'}</td>
+              <td>{p.buildings.map((b) => `К${b.n}`).join(', ') || '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section container site-list">
+    <SectionHeader title="Очереди — QueueLegal" lede="Поля ч. 7 ст. 28 у ДДУ, разрешение на ввод у ДКП; concept — нет" />
+    <div class="data-table" role="region" aria-label="Очереди" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Очередь</th>
+            <th scope="col">Застройщик</th>
+            <th scope="col">Договор</th>
+            <th scope="col">Документ</th>
+            <th scope="col">Ввод</th>
+          </tr>
+        </thead>
+        <tbody>
+          {queues.map((q) => (
+            <tr>
+              <th scope="row">{tp(`«${q.commercialName}», ${q.n}-я`)}</th>
+              <td>{tp(q.developerName)}</td>
+              <td>{q.contract === 'ddu' ? 'ДДУ' : 'ДКП'}</td>
+              <td>{tp(q.rns ? `РНС № ${q.rns.number}` : `РВЭ № ${q.rve?.number ?? '—'}`)}</td>
+              <td>{tp(q.rve ? dateText(q.rve.date) : quarterText(q.readyQuarter))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section container site-list">
+    <SectionHeader title="Фиды" lede="Строим всегда, не отправляем (D92); структура проверяется при сборке" />
+    <ul>
+      <li>
+        <a href="/feeds/yrl-realty.xml">YRL «Недвижимость»</a>
+        {tp(` — ${saleRows.length} офферов: свободные квартиры и таунхаусы очередей sale и built`)}
+      </li>
+      <li>
+        <a href="/feeds/yml-realty.xml">YML «Квартиры в ЖК»</a>
+        {tp(' — ЖК, строки по комнатным посадочным, строки-планировки у ЖК меньше 20 свободных')}
+      </li>
+      <li>{tp(`Коммерция T25: ${premises.length} помещений в продаже, цены с НДС; ход строительства: ${months.length} месяцев`)}</li>
+    </ul>
+  </section>
+
+  <section class="section container site-list">
+    <SectionHeader title="Токены юридических текстов — legalTokens" lede="Очередь «Тихий затон», 1-я; программа — семейная" />
+    <ul>
+      {sample.map((s) => (
+        <li>
+          <code>{s}</code> <span>{tp(fillTokens(s, tokens))}</span>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="section container site-list">
+    <SectionHeader title="Калькуляторы — эталонная реализация" lede="Боевые формулы — зона buy; таблица эталонов 10 §10.18.5 общая" />
+    <ul>
+      {psk.map((p) => (
+        <li>
+          {tp(
+            `ПСК ${p.id === 'family' ? 'семейной' : 'рыночной'}: ${formatNumber(p.range[0], { decimals: 3 })}–${formatNumber(p.range[1], { decimals: 3 })} % годовых`,
+          )}
+        </li>
+      ))}
+      {etalons.map(({ e, r }) => (
+        <li>
+          {tp(`№ ${e.n}: цена ${rub(e.price)}, взнос ${e.downPct} % → `)}
+          {'error' in r ? r.error : tp(`${rub(r.payment)} в месяц${r.paymentAfter ? `, с 16-го года ${rub(r.paymentAfter)}` : ''}`)}
+        </li>
+      ))}
+    </ul>
+  </section>
+</Base>
