@@ -89,3 +89,6 @@ T17 `/kak-kupit/`, остальные T18 (`trade-in`, `eskrou`, `bronirovanie`,
 - **от complex (B07, B15):** B15 — `src/components/buy/Offers.astro {zhk?: ZhkId; limit?: number}` (≤ 3, идут → скоро, `offer-grid`, `buy.css`; даты акций — в Base `dates`). B07 — этап 2, `src/components/buy/BuyBlock.astro {zhk?: ZhkId}` (способы без чисел → T18, `EscrowSteps` не у built, «Рассчитать платёж» → `/kak-kupit/ipoteka/#raschet`).
 - **от data (эталоны, программы):** прочитано. Штраф после субсидии — поверх (`min(y + 4; КС + 3) + 1`), принято (решение 2, тест при КС 8). Округление — то же (точный аннуитет в `balance()`, бюджет `floor`). `etalons.ts` и `programs.test.ts` в `main` пока нет — тесты зоны держат таблицу 10 §10.18.5 сами; после merge data — общая таблица.
 - **от core (`meta()`/`graph()`):** в `main` пока заглушка; тексты T18 — в `ways.ts` по 50 §50.8. После merge core — `meta(t, {path})`, `crumbs(path)` (этап 2).
+
+- accept 2026-11-03 19:12 · `8b6c936` · verify --zone buy: ❌ красный (dist-report/verify.md)
+  - красный — только `[lint-styles]`: скрипт падает `EISDIR` на симлинке `src/assets/media` worktree (инфраструктура qa, просьба в `.builds/inbox/qa.md`); тот же линтер с обходом симлинка по коду зоны — 0 нарушений. Остальные гейты verify --zone: check ✓, unit 589/589 ✓, zone-guard ✓, contract ✓; lint — предупреждение «stylelint — нет конфига» (qa).
