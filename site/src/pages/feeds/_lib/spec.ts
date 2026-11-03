@@ -115,6 +115,22 @@ export const YML_PARAMS = {
   plan: ['Конверсия', 'Тип предложения', 'Рынок жилья', 'Площадь', 'Число комнат', 'Этажи', 'Число объявлений'],
 } as const;
 const PARAM_NAMES = new Set<string>(Object.values(YML_PARAMS).flat());
+const YML_NUM = /^\d+(?:\.\d+)?$/;
+const YML_INT = /^\d+$/;
+const FINISH_ONE = '(?:Черновая|Чистовая|Под ключ)';
+/** Значения param по справке Вебмастера (`seo/fixtures/yml-sample.xml`, комментарий образца); «Этажи» — свой диапазон */
+export const YML_VALUES: Readonly<Record<string, RegExp>> = {
+  Конверсия: YML_NUM,
+  'Тип предложения': /^Продажа$/,
+  'Рынок жилья': /^(?:Первичный|Вторичный)$/,
+  'Класс жилья': /^(?:Эконом|Комфорт\+?|Бизнес|Премиум|Элитный)(?:, ?(?:Эконом|Комфорт\+?|Бизнес|Премиум|Элитный))*$/,
+  'Число этажей': YML_INT,
+  Отделка: new RegExp(`^${FINISH_ONE}(?:, ?${FINISH_ONE})*$`),
+  'Число комнат': YML_INT,
+  Площадь: YML_NUM,
+  'Число объявлений': YML_INT,
+  Этажи: /^\d+(?:–\d+)?$/,
+};
 /** Категории (50 §50.10): 101 ЖК; 1 Квартира → 10–14 Студия · 1 · 2 · 3 · 4+; 2 Таунхаус */
 export const YML_CATEGORIES = [
   { id: 1, name: 'Квартира' },
@@ -187,6 +203,9 @@ export function checkYml(xml: string, o: { forbid?: (url: string) => boolean } =
     for (const p of kids(of, 'param')) {
       if (!PARAM_NAMES.has(p.attrs.name ?? '')) e.push(`${at}: param «${p.attrs.name}» вне YML_PARAMS`);
       if (!text(p)) e.push(`${at}: пустой param «${p.attrs.name}»`);
+      const re = YML_VALUES[p.attrs.name ?? ''];
+      if (re && !re.test(text(p) ?? '')) e.push(`${at}: param «${p.attrs.name}» = «${text(p)}» — не по справке`);
+      if (p.attrs.unit !== undefined) e.push(`${at}: param «${p.attrs.name}» с unit — не нужен`);
     }
     for (const sid of (text(child(of, 'set-ids')) ?? '').split(',').filter(Boolean)) {
       if (!sets.has(sid)) e.push(`${at}: set-ids «${sid}» вне <sets>`);

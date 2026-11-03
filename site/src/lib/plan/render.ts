@@ -2,7 +2,7 @@
 //   inline — инлайн 1Э T07/T08: классы plan-* (CSS — src/styles/plans/**), подписи <text> Onest, мебель и размеры
 //            слоями (переключатели — :has() у .plan-box), роза при известной ориентации;
 //   thumb  — файл /plans/{zhk}-{plan}{-m}.svg для <img>: только атрибуты, стены, окна, двери и заливки, толщины под
-//            бокс 240, без текста, мебели, размеров и розы;
+//            бокс 240 (натуральный размер — вдвое меньше, THUMB.natural), без текста, мебели, размеров и розы;
 //   png    — исходник PNG 2000 px (resvg): атрибуты, фон chalk-0, поле 80, названия 32 px Onest 500, линии × 2,5.
 // Координаты — целые в единицах 10 мм; стены, окна, полотна дверей, дуги, мебель — по одному path (§60.9).
 import type { PlanFile, PlanGeometry } from '../../types/catalog.ts';
@@ -500,8 +500,8 @@ function renderLevel(file: PlanFile, o: RenderOptions): string {
     const rect = drawingRect(g);
     const k = fit(rect, THUMB.w, THUMB.h); // px на мм
     const p = levelParts(g, { ...o, id, scale: k, fs: LABEL_PX / k, rect: mirrorRect(rect, g, !!o.mirrored) });
-    const w = Math.round(rectW(rect) * k);
-    const h = Math.round(rectH(rect) * k);
+    const w = Math.round(rectW(rect) * k * THUMB.natural);
+    const h = Math.round(rectH(rect) * k * THUMB.natural);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb(p.rect)}" width="${w}" height="${h}">${p.defs ? `<defs>${p.defs}</defs>` : ''}${p.body}</svg>`;
   }
   // inline
@@ -560,7 +560,7 @@ function renderPngSvg(file: PlanFile, o: RenderOptions): string {
   );
 }
 
-/** Пиксельный размер миниатюры (для <img width height>) */
+/** Пиксельный размер миниатюры в боксе 240 × 210 (для <img width height>; натуральный у файла — × THUMB.natural) */
 export function thumbSize(file: PlanFile, level = 1): { w: number; h: number } {
   const r = drawingRect(levelOf(file, level));
   const k = fit(r, THUMB.w, THUMB.h);

@@ -55,6 +55,10 @@ describe('миниатюра /plans/*.svg (30 §30.14.1)', () => {
     expect(renderPlan(bare, { mode: 'thumb' })).toBe(svg);
     const { w, h } = thumbSize(plan(id));
     expect(Math.max(w / 240, h / 210)).toBeCloseTo(1, 1);
+    // натуральный размер файла — половина бокса: LCP плитки выдачи не больше ≈ 120 × 105 (просьба catalog)
+    const [, nw, nh] = svg.match(/width="(\d+)" height="(\d+)"/) as RegExpMatchArray;
+    expect(Math.abs(Number(nw) - w / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(Number(nh) - h / 2)).toBeLessThanOrEqual(1);
     expect(br(svg)).toBeLessThanOrEqual(2048);
   });
 });

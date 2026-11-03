@@ -3,6 +3,65 @@
 > Легенда, каталог, генератор, zod-контракт данных, загрузчик, индексы и проекции, цены, клиентский JSON, посадочные, фиды, токены юр. текстов.
 > Ядро — `docs/spec/SPEC.md` §2, §3 п. 3–4, §6.6, §7.2–7.3 А; модуль — `docs/spec/10-data.md`. Пути — от `site/`. Порт зоны — 4402.
 
+## Фаза 1 · этап 2 — PDF-образцы и входящие (03.11.2026)
+
+| Проверка | Итог |
+|---|---|
+| `make-pdf.mjs` | ✅ 29 PDF, 98 страниц (= `doc.pages` у каждого), 42–127 КБ (max `oy-declaration` 126,9 КБ ≤ 150), Σ 2,05 МБ; холодный прогон 3–5 с, из кеша ≈ 0,3 с без Chrome |
+| `vitest` data (`src/lib/catalog`, `pricing`, `scripts/catalog`, `scripts/docs`, `src/pages/feeds`) | ✅ 14 файлов, 173 теста + 1 пропуск (нет `mortgage-programs.json`); новые — `scripts/docs/sample.test.ts` (16), `make-pdf.test.ts` (5); `seo.test.ts` удалён (просьба core); сверка `param` с `yml-sample.xml` теперь идёт. Весь `vitest run` — 54 файла, 746 ✅ |
+| `astro check` · `tsc --noEmit` · `prettier` | ✅ 0 · 0 · чисто |
+| Сборка зоны (`slot.sh … zone.sh build data`) | ✅ 29 PDF в `.builds/data/files/dokumenty/**`; `h2.mjs`: `application/pdf`, `X-Robots-Tag: noindex`, `max-age=86400` (FILES `/files/**`) |
+| Глазами | все 98 страниц листами (pdftoppm), крупно — декларация, РНС, ДДУ, ДКП, отчёт, РВЭ, акты, бронь; витрина `/dev/data/` раздел «Документы» на 360 и 1440 — без горизонтального скролла |
+| Lighthouse | эталонов LH у data нет (`zones.json` → `templates: []`), PDF — не страницы; в accept на собранных `/` (T01 pending) и `/404.html` — mobile 100/100/100/100, LCP 928 мс, TBT 0, CLS 0 |
+| `accept data` | ✅ `788017d`: 0 красных (check 0, unit 746/747, lint-styles, zone-guard, build, feeds-assert 0 ошибок, overflow-360, transfer, inp, LH); первый прогон `b84c124` красный — `lint-styles` падал на висячем симлинке `src/assets/media` до слияния правки qa из `main` |
+| `feeds-assert --zone data` (qa-gates) | ✅ YML: 88 ошибок значений `param` → 0; YRL — 0; предупреждения — только страницы несданных шаблонов |
+| `zone-guard data` | ✅ после коммита |
+
+### Сделано
+
+- **`scripts/docs/`** (10 §10.20, D63, 70 §70.15.4):
+  - `sample.ts` — один шаблон «Образец документа»: страница 1 — шапка (`issuer`, `title` с раскрытыми `{{q}}`, № и дата), таблица полей `docRows()` и основание документа; дальше разделы по `type` (ТЭП и корпуса, квартирография по `roomsLegal`, эскроу и гарантии D55 через `legalTokens()`, ход стройки `progressAt()` + `STAGE_TEXT`, договоры по очередям, условия брони из `company.sales`, бланки актов). Все числа — из каталога; страниц ровно `doc.pages`, иначе ошибка. `footerText()` — колонтитул 70 §70.15.4 обычным регистром, у документов компании без наш.дом.рф; `{url}` — страница документа (T14 или `/dokumenty/`), origin — `PUBLIC_SITE_URL` или `DOMAIN`.
+  - `html.ts` — A4, страница = секция фиксированной высоты: бегущая строка с вордмарком и «Образец · демо», колонтитул и «стр. N из M» на каждой, содержание на первой (≥ 3 стр.), акцент ЖК из `tokens.json`. Текст — SS4, метаданные — Onest 500/600: только **статические TTF** (вариативный woff2 Chrome встраивает Type 3 — поток на глиф, ×2,5 к размеру, 160 КБ на 3 страницы). Декор (`.top`, линейка, номер страницы) — `aria-hidden`, в структуру тегов не идёт.
+  - `pdf.ts` + `make-pdf.mjs` — Chrome `page.pdf()` (tagged → `Lang=ru`, `Title` = «{title} № {number} от {date} · Образец · демо»), проверка шрифтов и переполнения страниц до печати, страниц и ≤ 150 КБ после; кеш `.cache/pdf/<sha256(версия + HTML)>.pdf`; раскладка в `public/files/dokumenty/**` (лишние удаляются), манифест `src/.generated/documents.json` (`DocFiles`).
+  - `lexicon.ts` — AD_RE + белый список 70 §70.8 и правила 70 §70.9 дословно (предпроверка до гейтов qa-gates); 0 нарушений и по тексту образцов, и по `pdftotext`.
+- **Проекции** (`indexes.ts`, типы `DocRow`, `DocView`, `DocFiles`): `docRows(doc)` — таблица полей (одна для PDF и HTML-сводки T14, `brief` — 3–5 строк), `docView()`/`docViews()` — DocCard: `line`, `summary`, `size` («75 КБ», из манифеста; без prebuild — `null`), `docPage()`, `docFiles()`, `fileSize()`, `docCtx()`, `housesText()` («дома 1–3 и блоки Т1–Т3»), `queuesText()`, `andList()`, `notLater()` («не позднее II квартала 2027 года»), `landUse()` (ВРИ по этажности), `progressAt()`, `reportQuarter()`. `status.ts` — `STAGE_TEXT`.
+- **Витрина** `/dev/data/` — раздел «Документы-образцы — docView»: строка DocCard, размер и страницы, сводка.
+- **По ящику** (ответы — ниже, «Входящие»): YML-значения по справке, `ZhkView.classSpec`/`ukTariff`, `company.service`, словари без zod в `status.ts`, `viewLine()` без «0 ч», исключение `pages/kvartiry/**` из `legal-tokens.test.ts`, `seo.test.ts` удалён.
+
+### Как запускать (этап 2)
+
+```bash
+export PATH=/opt/homebrew/opt/node@24/bin:$PATH
+cd site
+node scripts/docs/make-pdf.mjs [--force]                 # → public/files/dokumenty/** + src/.generated/documents.json
+npx vitest run scripts/docs                              # образцы, лексика, 29 PDF через poppler (нет poppler — пропуск)
+pdftoppm -r 80 -png public/files/dokumenty/tz/tz-declaration.pdf /tmp/decl   # глазами
+```
+
+### Заглушки и границы
+
+- Меток TODO в файлах data — 0. До шага в prebuild (просьба core) PDF попадают в сборку, только если `make-pdf.mjs` запущен вручную; `docView().size` без манифеста — `null`.
+- `lotSlots()` — пока `url.lot()` (таблица ROUTES в клиенте), ждёт `lotPath()` core; `creation-date` YRL — ждёт `firstSeen()` в `main`.
+- Обход `tp()` для «наш.дом.рф» — в `html.ts` (просьба core); `№` и единицы — узкий неразрывный пробел типографа, как на сайте.
+- В SS4 нет «³» — в бланке акта «куб. м»; тест `make-pdf.test.ts` ловит системный фолбэк шрифта (Times) в `pdffonts`.
+- Тегированный PDF — ≈ 25 % размера (структура таблиц); запас до 150 КБ у самой тяжёлой декларации — 23 КБ.
+
+### Просьбы (в `.builds/inbox/`)
+
+core — `make-pdf.mjs` в `prebuild`, `scripts/docs` в `test:data`, `tp()` режет «наш.дом.рф»; complex — `docView()`/`docViews()` для DocCard, T14 и `/dokumenty/`, `STAGE_TEXT` для T11; qa-gates — где PDF и манифест, что уже проверено, `lexicon.ts` как основа для PDF в `lint-ads`/`lint-content`.
+
+### Входящие
+
+`.builds/inbox/data.md` появился в 20:06 (на начало этапа его не было); всё в зоне data сделано:
+
+- **core — `seo.test.ts` → `meta()` или удалить:** удалён (`src/lib/catalog/seo.test.ts`): в `main` `meta()` ещё заглушка, нормативные формулы T08/T08t — в `lib/seo.ts` ветки core, проверки 670 лотов — в её `src/lib/seo.test.ts`; две копии формул 50 §50.8 — лишние (D79). Ответы core (`ZONES` + `data`, `test:data`, `tpMeta`, домены в `tp()`, `firstSeen()`) — приняты; обход «наш.дом.рф» в `scripts/docs/html.ts` безвреден и уйдёт после слияния core; `firstSeen()` подключу в `_lib/endpoint.ts`, когда `lib/published.ts` с ним будет в `main`.
+- **qa-gates — значения `param` YML:** `Конверсия` = 1, `Тип предложения` = «Продажа» (у всех офферов), `Рынок жилья` = «Первичный», `Число комнат` — целое, студия 0, «4+» → 4, `Число этажей` у оффера ЖК — максимум, `Отделка` — «Черновая · Чистовая · Под ключ» (предчистовой в справке нет — «Черновая», не завышаем), `Площадь` без `unit`. Самопроверка `checkYml()` теперь сверяет и значения (`YML_VALUES` в `_lib/spec.ts`), мутации — в `feeds.test.ts`. Структура (сеты, id, картинки) уже совпадала: ошибок не было. `feeds-assert --zone data` — 0 ошибок.
+- **catalog — словари без zod:** `PROJECT_IDS`, `VIEW_IDS`, `NATURE_IDS`, `FEATURES`, `FINISH_IDS` и остальные словари §10.2 живут в `lib/catalog/status.ts` (клиентобезопасный, без zod), `types/catalog.ts` реэкспортирует — копии в `lib/catalog/view.ts` можно заменить импортом из `status.ts` (отдельного `src/types/dict.ts` нет: вне `data.own`).
+- **catalog — «0 ч солнца в марте»:** `viewLine()` при `sunHoursMarch < 1` — «Меньше 1 ч солнца в марте»: та же ветка D66 и та же иконка `sun` (`ViewLineKind` не меняется — `horizon.ts` core и `card.ts` catalog не ломаются). Строка стороны («Окна во двор») — четвёртая ветка D66, решение ядра; нужна — пишите core.
+- **catalog — `lotSlots()` через `lotPath()`:** жду `lotPath()` в `routes.ts` (просьба catalog → core); как появится — одна строка в `status.ts`.
+- **content — `ZhkView.classSpec` и `ukTariff`:** поля есть (`classSpec` = `Project.classSpec` 01 §5.4, `ukTariff: [от, до]` ₽/м² в месяц). **`company.service.warrantyVisitDays: 3`** — в `company.ts` и схеме `Company`; токен `{company.service.warrantyVisitDays}` разрешается `legalTokens()`. **`legal-tokens.test.ts`** не обходит `src/content/pages/kvartiry/**` (словарь посадочной — `landingTokens()` content).
+- **buy — `familyLimitPrice()`:** сделано в этапе 1 — `mortgagePrograms()` читает `src/data/mortgage-programs.json`, без файла — `MORTGAGE_REF`; метка заглушки buy снята.
+
 ## Фаза 1 · этап 1 — проекции, фиды, спайк d (03.11.2026)
 
 | Проверка | Итог |
@@ -148,7 +207,7 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 
 ### Не сделано в фазе 0 (фаза 1 по 10 §10.29)
 
-Фиды, `legalTokens()` и `legal-tokens.test.ts`, тесты `programs`/`mortgage`/`psk`/`installment`, спайк d — ✅ этап 1 фазы 1 (выше). Осталось: PDF-образцы `scripts/docs/make-pdf.mjs` → `public/files/**` (этап 2), пересборка каталога на `derived.json` всех 43 планировок (по мере plans).
+Фиды, `legalTokens()` и `legal-tokens.test.ts`, тесты `programs`/`mortgage`/`psk`/`installment`, спайк d — ✅ этап 1 фазы 1; PDF-образцы `scripts/docs/make-pdf.mjs` → `public/files/**` — ✅ этап 2 (выше). Осталось: пересборка каталога на `derived.json` всех 43 планировок (по мере plans).
 
 ### Открытые вопросы к ядру
 
@@ -168,3 +227,7 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 - **`seo/landings.json` теперь файл data** (D108) и генерируемый выход `$generated`: plans, меняя геометрию, перегенерирует его вместе с `src/data/catalog/**`, prebuild сверяет побайтно.
 - **`badgesFor()` и `zhkStage()`** — добавлены интегратором в `lib/catalog/status.ts` по 30 §30.10 (с vitest): лот — «Бронь» → акция → отделка не по умолчанию (`ctx.baseFinish`) → терраса или сад, ЖК — стадия с иконкой → акция, не больше двух. Каркас (`nav.stage`) и `ZhkCard` берут стадию отсюда. Владелец — data: правьте как свои.
 - D3: минимумы ppm в данных (ОЯ 278,6, СЛ 634,1, ВЛ 447,8 тыс.) ≠ иллюстрации D3 — тексты «₽/м² от» — только из данных (D125).
+
+- accept 2026-11-03 19:22 · `b84c124` · verify --zone data: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-03 19:35 · `788017d` · verify --zone data: ✅ зелёный (dist-report/verify.md)

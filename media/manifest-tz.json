@@ -1,0 +1,2110 @@
+{
+ "_meta": {
+  "group": "tz",
+  "phase": "M3 tier A (принят) + M5 tier B (03.11)",
+  "date": "2026-11-03",
+  "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+  "balance_baseline_D49": 441.11,
+  "balance_at_group_start": 427.36,
+  "balance_end": 166.36,
+  "spent_vs_baseline_all_groups": 274.75,
+  "spent_group": 70,
+  "budget_group": {
+   "plan": 18,
+   "pool_40pct": 7.2,
+   "total": 25.2,
+   "over": 10.8,
+   "why": "tz-EXT 2 варианта + 2 ретрая (+6), BUILD-4 2 ретрая (+4), VIEW-high и VIEW-mid по 1 ретраю (+4); стоп-порог 250 не достигнут; переделка по QA АД: tz-INT1 retry 1 и tz-VIEW-water-mid retry 2 (+4)"
+  },
+  "notes": "Группы работают параллельно: общий баланс уменьшается и их тратами; spent_group — сумма credits заданий этой группы (цена NB Pro 2k = 2, сверено с manifest-setup.prices). Ничего не закоммичено.",
+  "uploads": [
+   {
+    "media_id": "deca29ab-51ae-4023-bc35-91138ce203f1",
+    "file": "media/raw/tz-EXT.png",
+    "sha256": "c14bbaea…",
+    "role": "финальный tz-EXT — реф AER, YARD, BUILD-4"
+   },
+   {
+    "media_id": "a90e9635-811e-4330-beae-275d3116dad7",
+    "file": "media/raw/tz-BOARD.png",
+    "role": "tz-BOARD — реф 2 производных"
+   },
+   {
+    "media_id": "12b1bedc-17aa-424e-850c-48b9dd744777",
+    "file": "media/raw/vl-INT1.png (sha 6fc92ffc…, финал группы vl)",
+    "role": "реф стиля tz-INT1"
+   },
+   {
+    "media_id": "7ebf4cdc-3d34-415e-9a92-f031744a3ba6",
+    "file": "media/raw/tz-VIEW-water-high.png",
+    "role": "база правок mid и low"
+   },
+   {
+    "media_id": "44c3fa97-77eb-4d06-9549-40e70f571c87",
+    "file": "media/raw/tz-INT1.png (до переделки, sha febabe2b…, без книг) — теперь candidates/tz-INT1-a.retouched.png",
+    "role": "база правки tz-INT1 retry 1"
+   }
+  ],
+  "reused": [
+   {
+    "media_id": "65979e72-69f8-48b5-8e9d-0c444d4b0be6",
+    "what": "vl-LOBBY (загрузка группы oy, sha 7695af13… = принятый vl-LOBBY)",
+    "role": "реф стиля tz-LOBBY"
+   }
+  ],
+  "tools_added": [
+   "storey-shift.cjs + storey-shift.tz-EXT.json",
+   "mist-lift.cjs + mist-lift.tz-EXT.json",
+   "grade-manual.mjs",
+   "align-warp.cjs",
+   "color-match.cjs",
+   "paste-poly.cjs",
+   "fill-flat.cjs",
+   "sky-extend.cjs"
+  ],
+  "deviations": [
+   "tz-EXT: 3 генерации + вариант без рефа; NB Pro стабильно даёт 7 эт. — этажность К2/К3/К6 доведена локальной ретушью; зона нижнего левого доведена туманом; гамма грейда 1,44 вне клампа tools.mjs (иначе ΔL* p50 > 3). Промпты retry 1–2 изменены вручную, генератор не правился.",
+   "tz-BOARD: патч «larch decking» заменён патчем набережной (настил виден только на пирсе с яхтами).",
+   "tz-AER: наклон камеры ≈ 25–30° вместо 45°.",
+   "tz-YARD: камера ≈ 8–10 м вместо 1,6 м.",
+   "tz-BUILD-4: правка NB Pro ни разу не удержала кадр; финал — совмещённый retry 2 + вклейка К2 из tz-EXT + закраска баннеров + кроп 2702×1520. tools.mjs overlay для правок NB Pro не информативен (фактуры перегенерируются) — геометрия проверена NCC. Стадии — по снимку 10 §10.21 (projects.yaml в репо нет).",
+   "Виды: high — горизонт опущен достройкой неба (112 px); mid и low — кроп до горизонта 0,34 (длинная сторона 2544 / 2462 < 2560, без апскейла). ΔL* p50 к vl-EXT у видов, AER, YARD — сюжетный, записан как у групп vl/oy.",
+   "Бюджет группы превышен на 6.8 кр. (32 против 25,2).",
+   "Не реализованы: tools.mjs shadow (тени проверены глазами), zones --frame (рамы — не моя группа).",
+   "Переделка 03.11 по QA АД: tz-INT1 — правка от себя (паркет → прямая доска, новый диван и стулья, без вазы); tz-VIEW-water-mid — правка от high с сохранением острова и пирса, ретраи 2/2 исчерпаны."
+  ],
+  "balance_before_rework": 304.36,
+  "rework_2026-11-03": {
+   "source": "media/qa/tier-a.md (QA арт-директора)",
+   "jobs": 2,
+   "credits": 4,
+   "balance_before": 304.36,
+   "balance_after": 288.36,
+   "note": "Разница баланса 16 кр. — с параллельными группами; задания tz — 2 × 2 кр. (get_cost NB Pro 2k edit = 2).",
+   "result": {
+    "tz-INT1": "approved (retry 1)",
+    "tz-VIEW-water-mid": "approved (retry 2/2, клон-ретушь 0 кр.)"
+   },
+   "old_files": "media/raw/candidates/: tz-INT1-a.png, tz-INT1-a.retouched.png, tz-VIEW-water-mid-r1.png, tz-VIEW-water-mid-r1.crop.png; копия манифеста до переделки — candidates/manifest-tz.before-tzfix.json"
+  },
+  "tier_b": {
+   "phase": "M5 (90 §90.13) — tier B, zhk = tz; затем C (tz-INT2) — не начат",
+   "date": "2026-11-03",
+   "balance_before": 284.36,
+   "balance_after": 166.36,
+   "spent_vs_baseline_before": 156.75,
+   "spent_vs_baseline_after": 274.75,
+   "spent_group_tier_b": 34,
+   "jobs": 17,
+   "submit_errors": "3 отправки отклонены 429 rate_limit_reached до создания заданий (0 кр.): пакет из 6 (весь), yard-high, пакет street-mid/low — отправлены повторно после исхода",
+   "plan_tier_b": 28,
+   "over_plan": 6,
+   "why_over": "PIER retry 1, BUILD-2 retry 1, forest-mid retry 1 и 2 (+8); не потрачено на yard-mid/street-mid retry и BUILD-1 (−6, урезаны)",
+   "get_cost": "nano_banana_pro 2k 3:2 с 2 рефами = 2 кр. (сверено перед первым заданием)",
+   "thresholds": "перед каждым пакетом — balance; 441,11 − 170,36 = 270,75 ≥ 270 после пакета 3 → урезание по §90.12: п. 2 street-mid (ретрай), п. 3 yard-mid (ретрай), п. 4 BUILD-1; дальше выполнены только ретраи forest-mid (п. 6, приоритетнее урезанных) до 274,75 < 285",
+   "tier_c": "tz-INT2 не начат: факт 222,75 уже на втором пакете B и 274,75 к концу B (условие C — < 230)",
+   "accepted": [
+    "tz-PIER",
+    "tz-FIN-pre",
+    "tz-BUILD-3",
+    "tz-BUILD-2",
+    "tz-VIEW-forest-high",
+    "tz-VIEW-forest-low",
+    "tz-VIEW-yard-high",
+    "tz-VIEW-yard-low",
+    "tz-VIEW-street-high",
+    "tz-VIEW-street-low"
+   ],
+   "rejected": [
+    {
+     "id": "tz-VIEW-forest-mid",
+     "jobs": [
+      "9ea7fd64",
+      "dc48879a",
+      "dfc22b16"
+     ],
+     "why": "все три — дубли high (камера не опускается: правка NB Pro сохраняет точку; overlay 2,67 px у r2); ретраи 2/2",
+     "fallback": "§90.15.6: вкладки «Вид» для полосы mid стороны forest нет, в T13 и ленте плиты нет"
+    }
+   ],
+   "cut": [
+    {
+     "id": "tz-VIEW-street-mid",
+     "order": "§90.12 п. 2",
+     "state": "первое задание ушло в street-low (по факту нижняя полоса); ретрай урезан",
+     "fallback": "§90.15.6"
+    },
+    {
+     "id": "tz-VIEW-yard-mid",
+     "order": "§90.12 п. 3",
+     "state": "первое задание — почти дубль high (candidates/tz-VIEW-yard-mid-a.dup.png); ретрай урезан",
+     "fallback": "§90.15.6"
+    },
+    {
+     "id": "tz-BUILD-1",
+     "order": "§90.12 п. 4",
+     "state": "не генерировался; реф 2 (BUILD-2) загружен — media 6384768f…",
+     "fallback": "§90.15.6: секция месяца 2026-07 — только полосы %"
+    },
+    {
+     "id": "tz-INT2",
+     "order": "tier C",
+     "state": "не начат (факт ≥ 230)",
+     "fallback": "«Отделка» — только INT1"
+    }
+   ],
+   "uploads": [
+    {
+     "media_id": "fa37eead-e08d-4873-9414-3c64ef7e5b6e",
+     "file": "media/raw/tz-BUILD-4.png (sha 66cbe9f5…)",
+     "role": "реф 2 tz-BUILD-3"
+    },
+    {
+     "media_id": "89bd05e3-d6ef-4fe5-893c-823c36331e38",
+     "file": "media/raw/tz-VIEW-forest-high.png (sha f708eb08…)",
+     "role": "база правок forest-mid, forest-low"
+    },
+    {
+     "media_id": "dcc59661-2252-4f5e-886e-d0083468dc26",
+     "file": "media/raw/tz-BUILD-3.png (sha 5dca5e02…)",
+     "role": "реф 2 tz-BUILD-2"
+    },
+    {
+     "media_id": "6384768f-6a19-4e31-a783-0a4ea3cd6f37",
+     "file": "media/raw/work/tz-BUILD-2.fix3.png (sha a923af50…, до грейда)",
+     "role": "реф 2 tz-BUILD-1 — не использован (урезан)"
+    }
+   ],
+   "tools_added": [
+    "ncc-fit.cjs (совмещение правки с базой по NCC-патчам → коэффициенты align-warp)",
+    "recolor-rect.cjs",
+    "seam-soften.cjs",
+    "region-mean.cjs",
+    "avif-budget.cjs",
+    "storey-shift.tz-PIER.json"
+   ],
+   "prompts": "media/prompts/tz/*.a|r1|r2.prompt.txt (tier B); генератор шот-листа не правился",
+   "deviations": [
+    "Виды high по AER: в промпт добавлена оговорка «реф только для деревьев и цвета, не для камеры» (урок tz-VIEW-water-high), из forest/street убрана фраза о водохранилище; у yard-high реф 2 — tz-BOARD.",
+    "BUILD-3 и BUILD-2 собраны в пространстве пикселей BUILD-4 (2702×1520) — вся серия стройки совмещена ≤ 1 px; BUILD-3 = BUILD-4 + земляные работы (стадии сентября и октября в data совпадают).",
+    "BUILD-2 retry 1 — правка от собственного first (не от tz-EXT): цепочка ради одного корпуса, геометрия возвращена к BUILD-3 совмещением.",
+    "tz-VIEW-street-low принят из задания street-mid (правка от high, по факту нижняя полоса).",
+    "ΔL* p50 к vl-EXT у видов и FIN — сюжетный (лес, двор, пустая комната), Δb* везде ≤ 4; PIER и BUILD-2 доведены grade до ≤ 3.",
+    "Риск бюджета AVIF у листвы: forest-low 235, yard-low 218, forest-high 110, yard-high 102 КБ (1440w q50, до композита) — решает импорт (q42, затем grain 0 / median 3).",
+    "Правки NB Pro для средней полосы стабильно возвращают тот же кадр (как oy-VIEW-ravine-mid в A): mid лучше делать не правкой, а отдельной генерацией по AER — урок для oy."
+   ],
+   "contact_sheet": "media/raw/qa/contact-tz-B.jpg (вне git)",
+   "manifest_backup": "media/raw/candidates/manifest-tz.before-tierB.json"
+  }
+ },
+ "jobs": [
+  {
+   "job_id": "8e9edcb7-6cf2-4420-a02e-b0c969258975",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:43:26Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084326_8e9edcb7-6cf2-4420-a02e-b0c969258975.png",
+   "id": "tz-EXT",
+   "attempt": "first (a), реф vl-EXT",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-EXT-a.png",
+   "refs": [
+    "vl-EXT media 23c8eb66…"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "note": "паспорт: все 3 видимых дома переднего ряда по 7 эт.; зоны: нижний левый RMS 15,95 (отражения); вертикали 0,78° > 0,5",
+   "prompt": "шот-лист: prompt + \"\\n\\n\" + negative"
+  },
+  {
+   "job_id": "3985e93c-b42a-4c5f-a181-0881a6b7503d",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:43:26Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084326_3985e93c-b42a-4c5f-a181-0881a6b7503d.png",
+   "id": "tz-EXT",
+   "attempt": "first (b), без рефа — страховка от протечки vl (промпт без фразы REF_STYLE)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-EXT-b.png",
+   "refs": [],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "note": "паспорт: дома по 7–8 эт.; кирпичный дом вне паспорта у правого края; нижний левый RMS 18,59; ΔL* p50 к vl-EXT +12",
+   "prompt": "шот-лист: prompt + \"\\n\\n\" + negative (без фразы REF_STYLE)"
+  },
+  {
+   "job_id": "f72dbe70-4ae4-4467-ba9f-53a3e61fa5f4",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:49:36Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_084936_f72dbe70-4ae4-4467-ba9f-53a3e61fa5f4.png",
+   "id": "tz-EXT",
+   "attempt": "retry 1 (промпт изменён вручную: зоны + точная этажность)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-EXT-r1.png",
+   "refs": [
+    "vl-EXT media 23c8eb66…"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "note": "лучший свет, но ближний дом 7 эт. и уже у границы верхних 22 % — +2 этажа ретушью невозможны без провала зоны неба; нижний левый RMS 13,16",
+   "prompt": "media/prompts/tz/tz-EXT.r1.prompt.txt"
+  },
+  {
+   "job_id": "ab8318ce-e834-47a4-9daa-2354619da893",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T08:53:58Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_085358_ab8318ce-e834-47a4-9daa-2354619da893.png",
+   "id": "tz-EXT",
+   "attempt": "retry 2 (промпт: масштаб домов в кадре, «девять/восемь этажей» без «7 to 9»)",
+   "status": "selected-base",
+   "file": "media/raw/tz-EXT.orig.png (= candidates/tz-EXT-r2.png)",
+   "refs": [
+    "vl-EXT media 23c8eb66…"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "note": "К1 9 эт. уже верно; остальные дома −1…−2 эт. → локальная ретушь 0 кр.; нижний левый RMS 14,76 → туман 0 кр.",
+   "prompt": "media/prompts/tz/tz-EXT.r2.prompt.txt"
+  },
+  {
+   "job_id": "84c2e0e0-ec01-462d-9244-a9df8738944d",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:15:16Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_091516_84c2e0e0-ec01-462d-9244-a9df8738944d.png",
+   "id": "tz-AER",
+   "attempt": "first",
+   "status": "approved",
+   "file": "media/raw/tz-AER.png",
+   "refs": [
+    "tz-EXT media deca29ab-51ae-4023-bc35-91138ce203f1",
+    "tz-BOARD media a90e9635-811e-4330-beae-275d3116dad7"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "prompt": "шот-лист: prompt + \"\\n\\n\" + negative"
+  },
+  {
+   "job_id": "b51fe21e-065b-4ee1-bedc-f8dca6e0b121",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:15:16Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_091516_b51fe21e-065b-4ee1-bedc-f8dca6e0b121.png",
+   "id": "tz-YARD",
+   "attempt": "first",
+   "status": "approved",
+   "file": "media/raw/tz-YARD.png",
+   "refs": [
+    "tz-EXT media deca29ab-51ae-4023-bc35-91138ce203f1",
+    "tz-BOARD media a90e9635-811e-4330-beae-275d3116dad7"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "prompt": "шот-лист: prompt + \"\\n\\n\" + negative"
+  },
+  {
+   "job_id": "777fe085-320f-4383-91f3-934bb307c3f3",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:15:15Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_091515_777fe085-320f-4383-91f3-934bb307c3f3.png",
+   "id": "tz-LOBBY",
+   "attempt": "first",
+   "status": "approved",
+   "file": "media/raw/tz-LOBBY.orig.png",
+   "refs": [
+    "vl-LOBBY media 65979e72-69f8-48b5-8e9d-0c444d4b0be6 (загрузка группы oy, sha 7695af13… = принятый vl-LOBBY)",
+    "tz-BOARD media a90e9635-811e-4330-beae-275d3116dad7"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "prompt": "шот-лист: prompt + \"\\n\\n\" + negative"
+  },
+  {
+   "job_id": "6370cb2d-0502-4388-9669-a91287b7f725",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:15:17Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_091517_6370cb2d-0502-4388-9669-a91287b7f725.png",
+   "id": "tz-INT1",
+   "attempt": "first",
+   "status": "rejected (QA АД 03.11, qa/tier-a.md)",
+   "file": "media/raw/candidates/tz-INT1-a.png (ретушь книг — candidates/tz-INT1-a.retouched.png)",
+   "refs": [
+    "vl-INT1 media 12b1bedc-17aa-424e-850c-48b9dd744777 (финальный принятый, sha 6fc92ffc…)",
+    "tz-BOARD media a90e9635-811e-4330-beae-275d3116dad7"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "prompt": "шот-лист: prompt + \"\\n\\n\" + negative",
+   "note": "почти копия vl-INT1: шеврон-паркет, тот же диван, стулья, стол, ваза; ёлка ≠ продаваемая чистовая «light oak engineered floor» (§90.2 п. 8)"
+  },
+  {
+   "job_id": "7542340b-87ec-4775-bcd2-6cdbe2b7edb1",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:15:15Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_091515_7542340b-87ec-4775-bcd2-6cdbe2b7edb1.png",
+   "id": "tz-BUILD-4",
+   "attempt": "first (edit tz-EXT, промпт шот-листа)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-BUILD-4-a.png",
+   "refs": [
+    "tz-EXT media deca29ab-51ae-4023-bc35-91138ce203f1"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "note": "правка ≠ база: модель сменила камеру (вид с суши, вода справа)",
+   "prompt": "шот-лист: prompt + \"\\n\\n\" + negative"
+  },
+  {
+   "job_id": "b8176411-c767-4d99-a994-6048d76a3e89",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:20:38Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_092038_b8176411-c767-4d99-a994-6048d76a3e89.png",
+   "id": "tz-VIEW-water-high",
+   "attempt": "first (реф tz-AER job)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-VIEW-water-high-a.png",
+   "refs": [
+    "tz-AER job 84c2e0e0…"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "note": "в кадре 2 дома квартала; вид с дрона ~80 м, horizonY 0,19",
+   "prompt": "шот-лист: prompt + \"\\n\\n\" + negative"
+  },
+  {
+   "job_id": "b3731cea-c1e2-4c87-a045-ed5d4ffa8612",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:20:39Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_092039_b3731cea-c1e2-4c87-a045-ed5d4ffa8612.png",
+   "id": "tz-BUILD-4",
+   "attempt": "retry 1 (промпт: «edit this exact photograph» + порядок заднего ряда)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-BUILD-4-r1.png",
+   "refs": [
+    "tz-EXT media deca29ab-51ae-4023-bc35-91138ce203f1"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "note": "кадр приближен (сдвиг ~150 px), ближний дом 10–11 эт., фургоны на площадке",
+   "prompt": "media/prompts/tz/tz-BUILD-4.r1.prompt.txt"
+  },
+  {
+   "job_id": "429124dc-f577-4595-a818-3bdb7cc99e76",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:24:25Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_092425_429124dc-f577-4595-a818-3bdb7cc99e76.png",
+   "id": "tz-VIEW-water-high",
+   "attempt": "retry 1 (промпт: реф только для берега/цвета, «почти горизонтальный вид, без зданий»)",
+   "status": "approved",
+   "file": "media/raw/tz-VIEW-water-high.orig.png",
+   "refs": [
+    "tz-AER job 84c2e0e0…"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "prompt": "media/prompts/tz/tz-VIEW-water-high.r1.prompt.txt"
+  },
+  {
+   "job_id": "afee2d76-ba21-4988-9702-99e50f3a7aa7",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:24:25Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_092425_afee2d76-ba21-4988-9702-99e50f3a7aa7.png",
+   "id": "tz-BUILD-4",
+   "attempt": "retry 2 (короткий промпт «keep exactly… change only»)",
+   "status": "approved-after-local-retouch",
+   "file": "media/raw/tz-BUILD-4.orig.png (= candidates/tz-BUILD-4-r2.png)",
+   "refs": [
+    "tz-EXT media deca29ab-51ae-4023-bc35-91138ce203f1"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "note": "геометрия ≈ база (масштаб 1,013); К2 ошибочно сделан каркасом → вклейка К2 из tz-EXT; баннер с псевдотекстом закрашен",
+   "prompt": "media/prompts/tz/tz-BUILD-4.r2.prompt.txt"
+  },
+  {
+   "job_id": "129d7bf8-9023-4df7-b034-76d9263bcbc2",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:34:28Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_093428_129d7bf8-9023-4df7-b034-76d9263bcbc2.png",
+   "id": "tz-VIEW-water-mid",
+   "attempt": "first (edit tz-VIEW-water-high media 7ebf4cdc…)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-VIEW-water-mid-a.png",
+   "refs": [
+    "tz-VIEW-water-high media 7ebf4cdc-3d34-415e-9a92-f031744a3ba6"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "note": "почти копия high (тот же горизонт, те же острова и кроны) — полоса не читается",
+   "prompt": "шот-лист: prompt + \"\\n\\n\" + negative"
+  },
+  {
+   "job_id": "86e9e113-4c55-49f2-95dc-2dcf75ca16f8",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:34:31Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_093431_86e9e113-4c55-49f2-95dc-2dcf75ca16f8.png",
+   "id": "tz-VIEW-water-low",
+   "attempt": "first (edit tz-VIEW-water-high media 7ebf4cdc…)",
+   "status": "approved",
+   "file": "media/raw/tz-VIEW-water-low.orig.png",
+   "refs": [
+    "tz-VIEW-water-high media 7ebf4cdc-3d34-415e-9a92-f031744a3ba6"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "prompt": "шот-лист: prompt + \"\\n\\n\" + negative"
+  },
+  {
+   "job_id": "d645fe91-4f66-4c97-b4d6-cb81d94e2586",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:36:27Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_093627_d645fe91-4f66-4c97-b4d6-cb81d94e2586.png",
+   "id": "tz-VIEW-water-mid",
+   "attempt": "retry 1 (промпт: кроны выше, дальние острова скрыты, берег ~4 км)",
+   "status": "rejected (QA АД 03.11, qa/tier-a.md)",
+   "file": "media/raw/candidates/tz-VIEW-water-mid-r1.png (кроп — candidates/tz-VIEW-water-mid-r1.crop.png)",
+   "refs": [
+    "tz-VIEW-water-high media 7ebf4cdc-3d34-415e-9a92-f031744a3ba6"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "prompt": "media/prompts/tz/tz-VIEW-water-mid.r1.prompt.txt",
+   "note": "другое место: нет ближнего острова и Т-пирса, хотя они есть у high и low"
+  },
+  {
+   "job_id": "108c564a-bbb5-4917-82ab-1678ae686e22",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:57:59Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_095759_108c564a-bbb5-4917-82ab-1678ae686e22.png",
+   "id": "tz-INT1",
+   "attempt": "retry 1 (правка от самого tz-INT1 по QA АД; get_cost 2 кр. перед заданием)",
+   "status": "approved",
+   "file": "media/raw/tz-INT1.orig.png (= candidates/tz-INT1-r1.png)",
+   "refs": [
+    "tz-INT1 media 44c3fa97-77eb-4d06-9549-40e70f571c87 (загрузка принятого ранее tz-INT1.png, sha febabe2b…, без книг)"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-INT1.r1.prompt.txt (промпт АД + NEG_EDIT)"
+  },
+  {
+   "job_id": "e8333a5d-0900-4ef7-9a35-65da4c010a75",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T09:57:59Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_095759_e8333a5d-0900-4ef7-9a35-65da4c010a75.png",
+   "id": "tz-VIEW-water-mid",
+   "attempt": "retry 2/2 — последний (правка от tz-VIEW-water-high по QA АД)",
+   "status": "approved-after-local-retouch",
+   "file": "media/raw/tz-VIEW-water-mid.orig.png (= candidates/tz-VIEW-water-mid-r2.png)",
+   "refs": [
+    "tz-VIEW-water-high media 7ebf4cdc-3d34-415e-9a92-f031744a3ba6"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-water-mid.r2.prompt.txt (промпт АД + negative шот-листа)"
+  },
+  {
+   "job_id": "9d4d6e8f-f2e2-467b-8e38-326fb3d8aef3",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:43:35Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104335_9d4d6e8f-f2e2-467b-8e38-326fb3d8aef3.png",
+   "id": "tz-PIER",
+   "attempt": "first",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-PIER-a.png",
+   "refs": [
+    "tz-EXT media deca29ab-51ae-4023-bc35-91138ce203f1",
+    "tz-BOARD media a90e9635-811e-4330-beae-275d3116dad7"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-PIER.a.prompt.txt (промпт шот-листа + negative +2)",
+   "tier": "B",
+   "note": "5 домов в ряд вдоль берега вместо 3 переднего ряда; окна россыпью, не сетка tz-EXT; ближний дом ≈ 7–8 эт."
+  },
+  {
+   "job_id": "9f8c4929-b62c-4667-8400-805425ea0882",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:43:35Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104335_9f8c4929-b62c-4667-8400-805425ea0882.png",
+   "id": "tz-FIN-pre",
+   "attempt": "first (edit tz-INT1)",
+   "status": "approved-after-local-retouch",
+   "file": "media/raw/tz-FIN-pre.orig.png",
+   "refs": [
+    "tz-INT1 job 108c564a-bbb5-4917-82ab-1678ae686e22"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-FIN-pre.a.prompt.txt (= шот-лист)",
+   "tier": "B"
+  },
+  {
+   "job_id": "22d0ec65-1635-401b-9d83-29de17241bc6",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:43:35Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104335_22d0ec65-1635-401b-9d83-29de17241bc6.png",
+   "id": "tz-BUILD-3",
+   "attempt": "first (edit tz-EXT, реф 2 tz-BUILD-4)",
+   "status": "approved-after-local-retouch",
+   "file": "media/raw/tz-BUILD-3.orig.png",
+   "refs": [
+    "tz-EXT media deca29ab-51ae-4023-bc35-91138ce203f1",
+    "tz-BUILD-4 media fa37eead-e08d-4873-9414-3c64ef7e5b6e"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-BUILD-3.a.prompt.txt (короткий «Edit this exact photograph», как BUILD-4 r2)",
+   "tier": "B",
+   "note": "модель повторила кадр реф 2 и сделала каркасом К3 (передний ряд) — кадр собран на базе BUILD-4, из правки взяты только кучи грунта"
+  },
+  {
+   "job_id": "8d382487-6530-4d43-b74b-6a7dc5727c67",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:43:59Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104359_8d382487-6530-4d43-b74b-6a7dc5727c67.png",
+   "id": "tz-VIEW-forest-high",
+   "attempt": "first (реф tz-AER)",
+   "status": "approved-after-local-retouch",
+   "file": "media/raw/tz-VIEW-forest-high.orig.png",
+   "refs": [
+    "tz-AER job 84c2e0e0-ec01-462d-9244-a9df8738944d"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-forest-high.a.prompt.txt (шот-лист + оговорка реф AER «only for trees/colours, not camera», вода убрана)",
+   "tier": "B"
+  },
+  {
+   "job_id": "84db2820-12bd-4586-8aaa-3fbbbe2b1616",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:43:59Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104359_84db2820-12bd-4586-8aaa-3fbbbe2b1616.png",
+   "id": "tz-VIEW-street-high",
+   "attempt": "first (реф tz-AER)",
+   "status": "approved",
+   "file": "media/raw/tz-VIEW-street-high.png",
+   "refs": [
+    "tz-AER job 84c2e0e0-ec01-462d-9244-a9df8738944d"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-street-high.a.prompt.txt (шот-лист + оговорка реф AER, без машин и разметки, вода убрана)",
+   "tier": "B"
+  },
+  {
+   "job_id": "f7f1d282-d199-452e-8f6d-56c42b826e32",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:44:35Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_104435_f7f1d282-d199-452e-8f6d-56c42b826e32.png",
+   "id": "tz-VIEW-yard-high",
+   "attempt": "first (реф tz-AER + tz-BOARD; отправлен повторно после 429)",
+   "status": "approved",
+   "file": "media/raw/tz-VIEW-yard-high.png",
+   "refs": [
+    "tz-AER job 84c2e0e0-ec01-462d-9244-a9df8738944d",
+    "tz-BOARD media a90e9635-811e-4330-beae-275d3116dad7"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-yard-high.a.prompt.txt (шот-лист + материалы фасада напротив, реф 2 BOARD)",
+   "tier": "B"
+  },
+  {
+   "job_id": "c59e3eae-496e-43ae-aaec-975623920a5c",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:55:21Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105521_c59e3eae-496e-43ae-aaec-975623920a5c.png",
+   "id": "tz-PIER",
+   "attempt": "retry 1 (массинг: только 3 дома переднего ряда 9/8/9, сетка окон tz-EXT)",
+   "status": "approved-after-local-retouch",
+   "file": "media/raw/tz-PIER.orig.png",
+   "refs": [
+    "tz-EXT media deca29ab-51ae-4023-bc35-91138ce203f1",
+    "tz-BOARD media a90e9635-811e-4330-beae-275d3116dad7"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-PIER.r1.prompt.txt",
+   "tier": "B"
+  },
+  {
+   "job_id": "9ea7fd64-119f-4079-9534-b8fe864ae6b4",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:55:21Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105521_9ea7fd64-119f-4079-9534-b8fe864ae6b4.png",
+   "id": "tz-VIEW-forest-mid",
+   "attempt": "first (edit tz-VIEW-forest-high media 89bd05e3…)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-VIEW-forest-mid-a.dup.png",
+   "refs": [
+    "tz-VIEW-forest-high media 89bd05e3-d6ef-4fe5-893c-823c36331e38"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-forest-mid.a.prompt.txt",
+   "tier": "B",
+   "note": "дубль high: камера не опустилась (overlay к high.orig 33 px — только фактура)"
+  },
+  {
+   "job_id": "4fb8d81a-d5aa-43a1-ab79-e4e70522c997",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:55:22Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105522_4fb8d81a-d5aa-43a1-ab79-e4e70522c997.png",
+   "id": "tz-VIEW-forest-low",
+   "attempt": "first (edit tz-VIEW-forest-high media 89bd05e3…)",
+   "status": "approved",
+   "file": "media/raw/tz-VIEW-forest-low.png",
+   "refs": [
+    "tz-VIEW-forest-high media 89bd05e3-d6ef-4fe5-893c-823c36331e38"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-forest-low.a.prompt.txt",
+   "tier": "B"
+  },
+  {
+   "job_id": "e69cece7-1473-4ea9-b3b2-a39633a10383",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:55:21Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105521_e69cece7-1473-4ea9-b3b2-a39633a10383.png",
+   "id": "tz-BUILD-2",
+   "attempt": "first (edit tz-EXT, реф 2 tz-BUILD-3)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-BUILD-2-a.png",
+   "refs": [
+    "tz-EXT media deca29ab-51ae-4023-bc35-91138ce203f1",
+    "tz-BUILD-3 media dcc59661-2252-4f5e-886e-d0083468dc26"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-BUILD-2.a.prompt.txt",
+   "tier": "B",
+   "note": "К1 и К3 — стадия facade верно, К2 остался готовым с пентхаусом (data: k2 фасад 66 %) → база retry 1"
+  },
+  {
+   "job_id": "f4e1f545-8011-41bc-bf85-005a85813928",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:55:21Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105521_f4e1f545-8011-41bc-bf85-005a85813928.png",
+   "id": "tz-VIEW-yard-mid",
+   "attempt": "first (edit tz-VIEW-yard-high job f7f1d282…)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-VIEW-yard-mid-a.dup.png",
+   "refs": [
+    "tz-VIEW-yard-high job f7f1d282-d199-452e-8f6d-56c42b826e32"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-yard-mid.a.prompt.txt",
+   "tier": "B",
+   "note": "почти дубль high: та же точка, крыша дома напротив на той же высоте; ретрай урезан (§90.12 п. 3, факт ≥ 270)"
+  },
+  {
+   "job_id": "898e8146-0fa1-4209-91ce-0a64b6746835",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:55:21Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105521_898e8146-0fa1-4209-91ce-0a64b6746835.png",
+   "id": "tz-VIEW-yard-low",
+   "attempt": "first (edit tz-VIEW-yard-high job f7f1d282…)",
+   "status": "approved",
+   "file": "media/raw/tz-VIEW-yard-low.png",
+   "refs": [
+    "tz-VIEW-yard-high job f7f1d282-d199-452e-8f6d-56c42b826e32"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-yard-low.a.prompt.txt",
+   "tier": "B"
+  },
+  {
+   "job_id": "be685108-b813-4618-a96f-84af53f597b7",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:57:11Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105711_be685108-b813-4618-a96f-84af53f597b7.png",
+   "id": "tz-BUILD-2",
+   "attempt": "retry 1 (edit своего first: К2 под сетку, пентхаус не остеклён)",
+   "status": "approved-after-local-retouch",
+   "file": "media/raw/tz-BUILD-2.orig.png",
+   "refs": [
+    "tz-BUILD-2 first job e69cece7-1473-4ea9-b3b2-a39633a10383"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-BUILD-2.r1.prompt.txt",
+   "tier": "B"
+  },
+  {
+   "job_id": "6cece788-dd35-4668-a33e-c59f3ac70602",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:57:12Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105712_6cece788-dd35-4668-a33e-c59f3ac70602.png",
+   "id": "tz-VIEW-street-mid → tz-VIEW-street-low",
+   "attempt": "first street-mid (edit tz-VIEW-street-high job 84db2820…); результат — точка ≈ 5 м у крон лип, принят как street-low",
+   "status": "approved-after-local-retouch",
+   "file": "media/raw/tz-VIEW-street-low.orig.png",
+   "refs": [
+    "tz-VIEW-street-high job 84db2820-12bd-4586-8aaa-3fbbbe2b1616"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-street-mid.a.prompt.txt",
+   "tier": "B",
+   "note": "переназначен: правка от street-high (как требует шот-лист и для low), кроны лип выше дальней опушки — это нижняя полоса, не средняя"
+  },
+  {
+   "job_id": "3c0cae68-ea11-4a56-b16e-5e8f32c3cbfa",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T10:57:12Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_105712_3c0cae68-ea11-4a56-b16e-5e8f32c3cbfa.png",
+   "id": "tz-VIEW-street-low",
+   "attempt": "first (edit tz-VIEW-street-high job 84db2820…)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-VIEW-street-low-a.dup.png",
+   "refs": [
+    "tz-VIEW-street-high job 84db2820-12bd-4586-8aaa-3fbbbe2b1616"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-street-low.a.prompt.txt",
+   "tier": "B",
+   "note": "дубль high (overlay 2,33 px)"
+  },
+  {
+   "job_id": "dc48879a-aaf3-440e-9bf5-f797226733d2",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T11:03:43Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_110343_dc48879a-aaf3-440e-9bf5-f797226733d2.png",
+   "id": "tz-VIEW-forest-mid",
+   "attempt": "retry 1 («камера на уровне крон, не над пологом»)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-VIEW-forest-mid-r1.png",
+   "refs": [
+    "tz-VIEW-forest-high media 89bd05e3-d6ef-4fe5-893c-823c36331e38"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-forest-mid.r1.prompt.txt",
+   "tier": "B",
+   "note": "кроп-зум high: горизонт 0,12, точка выше; после достройки неба 300 px — тот же кадр, что high, и розовый верх"
+  },
+  {
+   "job_id": "dfc22b16-7d06-4754-955f-345ce5ffa94f",
+   "model": "nano_banana_pro",
+   "credits": 2,
+   "at": "2026-11-03T11:06:56Z",
+   "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_110656_dfc22b16-7d06-4754-955f-345ce5ffa94f.png",
+   "id": "tz-VIEW-forest-mid",
+   "attempt": "retry 2/2 — последний (рефы high + low, полоса между ними)",
+   "status": "rejected",
+   "file": "media/raw/candidates/tz-VIEW-forest-mid-r2.dup.png",
+   "refs": [
+    "tz-VIEW-forest-high media 89bd05e3-d6ef-4fe5-893c-823c36331e38",
+    "tz-VIEW-forest-low job 4fb8d81a-d5aa-43a1-ab79-e4e70522c997"
+   ],
+   "params": "2k, aspect_ratio = ratio, image_references в порядке refs, folder 95ed62a6…, use_unlim false",
+   "api_model_label": "jobs_wait: nano_banana_2",
+   "prompt": "media/prompts/tz/tz-VIEW-forest-mid.r2.prompt.txt",
+   "tier": "B",
+   "note": "дубль high (overlay 2,67 px); ретраи 2/2 исчерпаны"
+  }
+ ],
+ "frames": [
+  {
+   "id": "tz-EXT",
+   "job_id": "ab8318ce-e834-47a4-9daa-2354619da893",
+   "file": "media/raw/tz-EXT.png",
+   "orig": "media/raw/tz-EXT.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "c14bbaeaaff5009e8502eeda74890466c248caf2a328be2126ff52c02cd11bac",
+   "media_id": "deca29ab-51ae-4023-bc35-91138ce203f1",
+   "retries": 2,
+   "variants_first": 2,
+   "focus": [
+    0.65,
+    0.45
+   ],
+   "horizonY": 0.36,
+   "camera_fact": {
+    "az": "≈330 (вид с воды на СЗ, набережная по диагонали, пирс справа внизу)",
+    "h": "дрон ≈15 м",
+    "lens": 24,
+    "note": "соответствует шот-листу"
+   },
+   "sun": {
+    "az": 89,
+    "alt": 12,
+    "at": "08-25T07:00",
+    "fact": "справа-сзади (за правым плечом), фасады освещены справа, тени влево и от камеры"
+   },
+   "prompt": "retry 2: media/prompts/tz/tz-EXT.r2.prompt.txt (изменения против шот-листа: блок ZONES с масштабом домов, «tall residential buildings», точная этажность словами, negative +2 пункта); генератор не правился",
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/storey-shift.cjs + storey-shift.tz-EXT.json",
+     "credits": 0,
+     "what": "добавлены этажи по паспорту: К2 (передний средний) 6 кирп. + пентхаус → +1 = 8; К3 (передний правый) 7 → +2 = 9; К6 (задний правый) 5 + пентхаус → +1 = 7. Сдвиг вверх части выше межэтажного пояса на k·шаг этажа, шаг линейно по грани (перспектива), силуэт заднего дома над К2 не поднимается (его закрывает поднятый пентхаус)",
+     "file": "media/raw/work/tz-EXT.storey.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/mist-lift.cjs × 2 (params mist-lift.tz-EXT.json)",
+     "credits": 0,
+     "what": "утренний туман над водой ниже уреза в нижнем левом секторе (α 0,40, гаснет к 60 % ширины) и воздушная дымка на дальнем конце набережной слева (α 0,45): RMS нижнего левого 14,76 → 11,8",
+     "file": "media/raw/work/tz-EXT.mist.png"
+    },
+    {
+     "step": 3,
+     "tool": "tools/grade-manual.mjs",
+     "credits": 0,
+     "what": "грейд к vl-EXT: каналы 0,97 / 1,0016 / 1,03 (из tools.mjs grade, ≤ ±3 %), гамма 1,44 — вне клампа инструмента (0,85–1,15): иначе ΔL* p50 +8 из-за светлой воды и тумана",
+     "file": "media/raw/tz-EXT.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "1_passport_check": "ok — 6 корпусов: передний ряд вдоль воды К1 9 / К2 8 (7 кирп. + стеклянный пентхаус) / К3 9; задний ряд — К5 виден узкой частью между К2 и К3, К6 7 эт. справа за К3, К4 почти скрыт за К2 (виден фрагмент над кровлей). Песочный кирпич, светлые перемычки, графитовые рамы, лоджии, плоские кровли; набережная из камня, пирс с яхтами; без машин",
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.29,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "method": "зум 200 % по фасадам, пирсу, лодкам",
+      "found": 0,
+      "pass": true
+     },
+     "4_rails_windows_reflections": {
+      "pass": true,
+      "note": "окна и лоджии целы; в стекле — небо и кроны, «второго дома» нет; отражения в воде — физичные; швы вставки этажей не видны на 200 %"
+     },
+     "5_shadows": {
+      "method": "визуально (tools.mjs shadow не реализован)",
+      "pass": true,
+      "note": "свет справа-сзади = 89°/12° при az 330°"
+     },
+     "6_zones": {
+      "tool": "tools.mjs zones",
+      "top22_Lp5": 82.13,
+      "lowerLeft_Lrms": 11.83,
+      "pass": true,
+      "note": "дома занимают 28–92 % ширины (дальний К1 в дымке левее 40 %, как у vl-EXT)"
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": 1.16,
+      "da": 0.52,
+      "dLp50": 2.87,
+      "pass": true
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 16.8,
+      "avif_q45_1920w_KB": 76.4,
+      "visible_steps": false,
+      "pass": true
+     },
+     "13_budget_preview": {
+      "hero_768w_le_42": true,
+      "hero_1920w_le_150": true
+     },
+     "14_photocontrast": "не запускался (qa, после импорта)"
+    },
+    "verdict": "approved",
+    "notes": "Якорь ЖК. Отклонения: 2 ретрая исчерпаны; этажность доведена локальной ретушью (как у vl-EXT); туман и гамма 1,44 — локальные/ручные. Загружен как media deca29ab-51ae-4023-bc35-91138ce203f1"
+   }
+  },
+  {
+   "id": "tz-BOARD",
+   "job_id": null,
+   "file": "media/raw/tz-BOARD.png",
+   "w": 1024,
+   "h": 1024,
+   "sha256": "b30b51e79ce9dfca3a331c06be11df3843f190ba1ce38b8b70344b0d8919322e",
+   "media_id": "a90e9635-811e-4330-beae-275d3116dad7",
+   "retries": 0,
+   "credits": 0,
+   "coords": "media/boards/tz-BOARD.json",
+   "qa": {
+    "checks": {
+     "patches": "кирпич + перемычки (1860,590,180), графитовые рамы + лоджия (2020,540,150), набережная: каменная облицовка + променад + живая изгородь (1560,900,170), сосна + берёза (2556,490,190)",
+     "3_pseudotext": "0"
+    },
+    "verdict": "approved",
+    "notes": "Вместо «larch decking» (лиственничный настил виден только на пирсе вместе с яхтами) — патч набережной, чтобы в производные не протекали лодки"
+   }
+  },
+  {
+   "id": "tz-AER",
+   "job_id": "84c2e0e0-ec01-462d-9244-a9df8738944d",
+   "file": "media/raw/tz-AER.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "dc5a4750224ec49101f9701a0d726496badee19060a33eaecdc3dcbde8e1fae1",
+   "retries": 0,
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "horizonY": 0.09,
+   "qa": {
+    "checks": {
+     "1_passport_check": "ok — 2 ряда по 3 корпуса: передний 9 / 8 (7 + пентхаус) / 9, задний — верхние этажи видны (9 / 8 с пентхаусом / 7–8 с пентхаусом); дворы без машин, набережная, пирс с яхтами, водохранилище и дальний берег",
+     "2_verticals": "n/a (AER); tools.mjs grid 0,2°",
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "зум 200 % по кровлям (вентустановки), пирсу, лодкам"
+     },
+     "5_shadows": "визуально ок: свет с востока, мягкий",
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": -0.28,
+      "da": 0.19,
+      "dLp50": -22.34,
+      "pass_db": true,
+      "note": "ΔL* p50 несопоставим: в AER нет светлого неба (10 %) и много леса и тёмной воды; гамму не трогали (как vl-AER)"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 97.6,
+      "avif_q50_540w_KB": 18.7
+     }
+    },
+    "verdict": "approved",
+    "notes": "Отклонение: наклон камеры ≈ 25–30° вместо 45° — виден горизонт сверху; квартал и дворы читаются полностью"
+   }
+  },
+  {
+   "id": "tz-YARD",
+   "job_id": "b51fe21e-065b-4ee1-bedc-f8dca6e0b121",
+   "file": "media/raw/tz-YARD.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "2a4a9c40a1d53d1a7e1cda4cc833f93ec7a96c9a083cf26b19b6694e4458ef0e",
+   "retries": 0,
+   "focus": [
+    0.5,
+    0.55
+   ],
+   "horizonY": 0.42,
+   "qa": {
+    "checks": {
+     "1_passport": "ok — левый задний 9 эт., средний 7 + пентхаус = 8, правый задний 9, правый ближний 7; кирпич, рамы, лоджии; двор без машин, игровая площадка из дерева, берёзы и сосны, вода с пирсом в просвете",
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.02,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "4_windows": "ok",
+     "people": "2 далёкие фигуры < 5 % высоты, лиц не видно",
+     "5_shadows": "ok: солнце за левым плечом, тени вперёд и вправо",
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": -0.6,
+      "da": 0.88,
+      "dLp50": -21.01,
+      "pass_db": true,
+      "note": "ΔL* p50 сюжетное: газоны и тень двора против неба и луга vl"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 96.5,
+      "avif_q50_540w_KB": 19.9
+     }
+    },
+    "verdict": "approved",
+    "notes": "Отклонение: камера приподнята (≈ 8–10 м, вид на двор чуть сверху) вместо 1,6 м — бюджет группы исчерпан, ретрай не делали"
+   }
+  },
+  {
+   "id": "tz-LOBBY",
+   "job_id": "777fe085-320f-4383-91f3-934bb307c3f3",
+   "file": "media/raw/tz-LOBBY.png",
+   "orig": "media/raw/tz-LOBBY.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "b3223739ecb4061df9c0e96c45b8e2fe241d1f77bc377cfa9805deb8935c2a6b",
+   "retries": 0,
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "horizonY": null,
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools.mjs grade --to vl-INT1",
+     "credits": 0,
+     "params": {
+      "gains": [
+       0.97,
+       1.0069,
+       1.03
+      ],
+      "gamma": 0.85
+     }
+    }
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.03,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "4_glass": "стеклянные двери во двор — зелень и кирпич двора, «второго дома» нет",
+     "people": "нет",
+     "materials": "терраццо, песочный кирпич фасада, лиственничный реечный потолок, дубовая стойка консьержа без людей, кресла",
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-INT1",
+      "db": 1.22,
+      "da": 0.42,
+      "dLp50": -1.98,
+      "pass": true
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 83.4
+     }
+    },
+    "verdict": "approved",
+    "notes": "Свет — от стеклянных дверей и слева полосами по полу"
+   }
+  },
+  {
+   "id": "tz-INT1",
+   "job_id": "108c564a-bbb5-4917-82ab-1678ae686e22",
+   "file": "media/raw/tz-INT1.png",
+   "orig": "media/raw/tz-INT1.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "c19fe16b5a5b59ea0a41e394c9cd79ee6d78d0e077103d6a6382280d375171f4",
+   "retries": 1,
+   "focus": [
+    0.45,
+    0.5
+   ],
+   "horizonY": null,
+   "retouch": [],
+   "replaces": {
+    "job_id": "6370cb2d-0502-4388-9669-a91287b7f725",
+    "sha256": "febabe2b5acb31815900a54712934f88ad56b0899e610dd12d7e0dfeec7e6149",
+    "file": "media/raw/candidates/tz-INT1-a.retouched.png",
+    "why": "QA АД 03.11 (qa/tier-a.md): копия vl-INT1, ёлка ≠ чистовая tz"
+   },
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.12,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "зум 100 %: кухня (кувшин, миска, смеситель), столешница, терраса — без текста и корешков"
+     },
+     "4_windows": "рамы, стекло и терраса как у базы; «второго дома» нет",
+     "8_edit_vs_base": {
+      "tool": "tools.mjs overlay на неизменных зонах",
+      "kitchen_x0.62-1_y0-0.62_p95px": 1.33,
+      "windows_x0-0.42_y0-0.47_p95px": 2,
+      "full_frame_p95px": 6,
+      "pass": true,
+      "note": "весь кадр 6 px — за счёт заменённых пола и мебели (так задумано); стены, окна, кухня, потолок на месте"
+     },
+     "people": "нет",
+     "finish": "прямая доска светлого инженерного дуба, доски к окнам; белые стены; светло-серая кухня без ручек, кварц — = чистовая tz («light oak engineered floor»)",
+     "furniture": "низкий светло-серый тканевый диван на тонких металлических ножках; 4 простых стула светлого дуба с серыми мягкими сиденьями; ваза убрана — отличие от vl-INT1 читается",
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-INT1",
+      "db": 1.09,
+      "da": 1.88,
+      "dLp50": 0.99,
+      "pass": true
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 28.5
+     }
+    },
+    "verdict": "approved",
+    "notes": "Грейд не нужен (в норме). Ретушь не нужна."
+   }
+  },
+  {
+   "id": "tz-VIEW-water-high",
+   "job_id": "429124dc-f577-4595-a818-3bdb7cc99e76",
+   "file": "media/raw/tz-VIEW-water-high.png",
+   "orig": "media/raw/tz-VIEW-water-high.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "3bc9915627949b9f19436b687ba5dffbc176463514645c335ff08abe72369ef1",
+   "media_id": "7ebf4cdc-3d34-415e-9a92-f031744a3ba6",
+   "retries": 1,
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.32,
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/sky-extend.cjs 112",
+     "credits": 0,
+     "what": "кадр сдвинут вниз на 112 px (горизонт 0,25 → 0,32), сверху достроено небо МНК-поверхностью + шум σ 0,9; нижние 112 px (газон) ушли за край. Верх плиты при композите закрывает перекладина рамы"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "no_building_frame_rail": true,
+     "people": "нет",
+     "11_horizon": {
+      "tool": "tools.mjs grid + профиль",
+      "tiltDeg": -0.07,
+      "horizonY": 0.32,
+      "pass": true
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 16.0,
+      "avif_q45_1920w_KB": 75.7,
+      "visible_steps": false,
+      "pass": true
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": -0.52,
+      "da": 1.7,
+      "dLp50": 16.52,
+      "pass_db": true,
+      "note": "ΔL* p50 несопоставим: светлая вода и дымка"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 56.4,
+      "note": "до композита с G-FRAME-business"
+     }
+    },
+    "verdict": "approved",
+    "notes": "Вид с 8-го этажа: набережная (кроны) и конец пирса внизу, водохранилище с островами, дальний берег и холмы ~7 км; солнце слева спереди за кадром"
+   }
+  },
+  {
+   "id": "tz-VIEW-water-mid",
+   "job_id": "e8333a5d-0900-4ef7-9a35-65da4c010a75",
+   "file": "media/raw/tz-VIEW-water-mid.png",
+   "orig": "media/raw/tz-VIEW-water-mid.orig.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "c67cb9613431f19691d8f89d991dfd74d3f9bf954e49fca79daab8e239bcce3c",
+   "retries": 2,
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.32,
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/clone-patch.cjs 2372,1282,118,218 -135,0 10",
+     "credits": 0,
+     "what": "убран белый сарай с тёмной кровлей в кронах справа внизу (x 0,86–0,91, y 0,84–0,97): клон соседней хвои слева; зона всё равно под подоконником рамы",
+     "file": "media/raw/work/tz-VIEW-water-mid.r2.shed.png"
+    }
+   ],
+   "replaces": {
+    "job_id": "d645fe91-4f66-4c97-b4d6-cb81d94e2586",
+    "sha256": "992ccc8e408e71bca1a976f2a104678711ee8cb158ad980e18ccfe0212ab8077",
+    "file": "media/raw/candidates/tz-VIEW-water-mid-r1.crop.png",
+    "why": "QA АД 03.11 (qa/tier-a.md): другое место, нет ближнего острова и Т-пирса"
+   },
+   "qa": {
+    "checks": {
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "no_building_frame_rail": true,
+     "people": "нет",
+     "11_horizon": {
+      "tool": "tools.mjs grid + профиль яркости",
+      "tiltDeg": -0.03,
+      "horizonY": 0.32,
+      "pass": true,
+      "note": "кроп не нужен, мастер 2752 → ≤ 2560 при экспорте"
+     },
+     "8_edit_vs_base": {
+      "tool": "tools.mjs overlay",
+      "top_45pct_p95px": 10,
+      "full_p95px": 104.67,
+      "note": "верх (небо, острова, дальний берег) совпадает с high со сдвигом ≈ 3–5 px по вертикали; низ — по замыслу: кроны береговых сосен и берёз поднялись до ≈ 50 % высоты кадра, Т-пирс виден только оголовком, полоса воды уже. Ближний остров — на том же месте, что у high и low"
+     },
+     "series": "high / mid / low — одно место: ближний остров, Т-пирс, дальний берег",
+     "10_banding": {
+      "avif_q45_768w_KB": 22.6,
+      "avif_q45_1920w_KB": 119.3,
+      "visible_steps": false,
+      "pass": true
+     },
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": 0.64,
+      "da": 2.38,
+      "dLp50": 9.94,
+      "pass_db": true,
+      "note": "ΔL* p50 сюжетный (светлая вода и дымка, как у high: 16,52)"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 86.8,
+      "note": "до композита; предел вида 1440w ≤ 90"
+     }
+    },
+    "verdict": "approved",
+    "notes": "Ретрай 2/2 — последний. Физически верно: дальние планы (4–7 км) при −10 м почти не смещаются, ближние кроны и пирс — сильно. Мелочь: фонарный столб на набережной слева внизу, без текста; клон хвои справа внизу дал лёгкий повтор веток — под подоконником рамы"
+   }
+  },
+  {
+   "id": "tz-VIEW-water-low",
+   "job_id": "86e9e113-4c55-49f2-95dc-2dcf75ca16f8",
+   "file": "media/raw/tz-VIEW-water-low.png",
+   "orig": "media/raw/tz-VIEW-water-low.orig.png",
+   "w": 2462,
+   "h": 1385,
+   "sha256": "8488aaf3eb2f188d2196319ef7607f4099edc6e510bb86ee60e73b01125a431c",
+   "retries": 0,
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.34,
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "кроп sharp extract 145,151,2462,1385",
+     "credits": 0,
+     "what": "горизонт 0,405 → 0,34; 16:9, длинная сторона 2462 (без апскейла)"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "no_building_frame_rail": true,
+     "people": "нет",
+     "11_horizon": {
+      "tiltDeg": -0.07,
+      "horizonY": 0.34,
+      "pass": true
+     },
+     "8_edit_vs_base": "правка от tz-VIEW-water-high: тот же остров и пирс, камера 5,1 м между стволами берёз, противоположный берег ~1,4 км",
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": 3.42,
+      "da": 2.27,
+      "dLp50": -21.79,
+      "pass_db": true,
+      "note": "ΔL* p50 сюжетное: тёмные стволы и кроны"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 167.3,
+      "note": "риск: до композита 167 КБ при пределе 90 — после композита и q42 может не хватить; тогда grain 0 / лёгкое шумоподавление по §90.15.3"
+     }
+    },
+    "verdict": "approved",
+    "notes": ""
+   }
+  },
+  {
+   "id": "tz-BUILD-4",
+   "job_id": "afee2d76-ba21-4988-9702-99e50f3a7aa7",
+   "file": "media/raw/tz-BUILD-4.png",
+   "orig": "media/raw/tz-BUILD-4.orig.png",
+   "w": 2702,
+   "h": 1520,
+   "sha256": "66cbe9f592226dace1d9d484ef5b4b0eb59abfa44af4a653c987561ebff7f2ce",
+   "retries": 2,
+   "focus": [
+    0.6,
+    0.55
+   ],
+   "horizonY": 0.36,
+   "stage_source": "10 §10.21 снимок 2026-10-25 (projects.yaml в репо ещё нет; шот-лист = снимок): К1–К3 engineering 74 % — готовый кирпичный фасад и остекление, леса сняты; К4–К6 frame 53 % — монолитный каркас закрыт на 9 / 8 / 7 эт., без фасада. Краны: 3 корпуса в frame → 2",
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/align-warp.cjs -1.390,0.01366,-5.913,0.01027",
+     "credits": 0,
+     "what": "совмещение правки с tz-EXT: масштаб 1,0137 × 1,0103 и сдвиг по 15 NCC-совпадениям неизменённых деталей; остаток ≤ 2,4 px на 2752w",
+     "file": "media/raw/work/tz-BUILD-4.aligned.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/color-match.cjs (5 областей: небо, вода слева, К1, К3, кроны справа)",
+     "credits": 0,
+     "what": "цвет правки (серее и холоднее) сведён к tz-EXT линейно по каналам",
+     "file": "media/raw/work/tz-BUILD-4.cm.png"
+    },
+    {
+     "step": 3,
+     "tool": "tools/paste-poly.cjs (донор tz-EXT, силуэт К2)",
+     "credits": 0,
+     "what": "модель сделала каркасом и К2 (передний ряд, стадия engineering) — вклеен готовый К2 из tz-EXT по силуэту (5,2 % кадра, растушёвка 2 px); мачта крана за К2 сохранена",
+     "file": "media/raw/work/tz-BUILD-4.b2.png"
+    },
+    {
+     "step": 4,
+     "tool": "tools/fill-flat.cjs #323d33 2316,846,108,38 2636,846,82,30",
+     "credits": 0,
+     "what": "баннеры на ограждении с логотипом и псевдотекстом закрашены как экран ограждения",
+     "file": "media/raw/work/tz-BUILD-4.clean.png"
+    },
+    {
+     "step": 5,
+     "tool": "кроп 7,6,2702,1520",
+     "credits": 0,
+     "what": "обрезаны полосы по краям, которых нет в совмещённой правке; 16:9, без масштабирования — пиксели совпадают с tz-EXT в той же области"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "1_passport_check": "ok — те же 6 корпусов, этажность К1 9 / К2 8 / К3 9 (передний), К6 7 (каркас), К5 — каркас между К2 и К3, К4 — каркас над К2",
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.12,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "после закраски баннеров; бытовки и ограждение без надписей"
+     },
+     "8_overlay": {
+      "geometry": "NCC 10 деталей против tz-EXT (тот же кроп): сдвиг ≤ 2 px на 2702w (≤ 1,2 px на 1600w) — pass",
+      "tools.mjs overlay": "p95 58 px — не информативен: перегенерированы фактуры (рябь, отражения, туман) и новые объекты (краны, каркасы, бытовки)"
+     },
+     "9_stage": "ok: передний ряд — готовые фасады и остекление без лесов; задний — голые монолитные каркасы; 2 башенных крана; бытовки, ограждение, грунт и щебень вместо газонов; набережная не закончена — штабели лиственничных досок и временное ограждение",
+     "cars": "нет",
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": 1.43,
+      "da": 1.25,
+      "dLp50": -1.82,
+      "pass": true
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 59.6,
+      "limit": 60
+     }
+    },
+    "verdict": "approved",
+    "notes": "Оба ретрая использованы; кадр собран локальной ретушью из retry 2 и tz-EXT"
+   }
+  },
+  {
+   "id": "tz-PIER",
+   "tier": "B",
+   "job_id": "c59e3eae-496e-43ae-aaec-975623920a5c",
+   "file": "media/raw/tz-PIER.png",
+   "orig": "media/raw/tz-PIER.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "2338e334cf93e22a5b2e7d1c38b32a058d403ad9d7f4938b41964a5cff8fb1f9",
+   "retries": 1,
+   "focus": [
+    0.5,
+    0.55
+   ],
+   "horizonY": null,
+   "camera_fact": {
+    "az": "≈20 (вдоль пирса, набережная уходит влево)",
+    "h": 1.6,
+    "lens": 24,
+    "note": "= шот-лист"
+   },
+   "sun": {
+    "az": 89,
+    "alt": 12,
+    "at": "08-25T07:00",
+    "fact": "спереди справа за кадром: контровая дымка, тени кнехтов к камере и влево"
+   },
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/storey-shift.cjs + storey-shift.tz-PIER.json",
+     "credits": 0,
+     "what": "ближний дом (К3) 8 → 9 эт.: часть выше пояса под верхним этажом поднята на шаг этажа 77–83 px по двум граням (перспектива), повторён верхний этаж; швов на 100 % нет. Отражение в воде не трогали (рябь, этажи не читаются)",
+     "file": "media/raw/work/tz-PIER.storey.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools.mjs grade --to vl-EXT",
+     "credits": 0,
+     "params": {
+      "gains": [
+       1,
+       1.0147,
+       0.9859
+      ],
+      "gamma": 0.85
+     },
+     "what": "ΔL* p50 −5,69 → −0,77",
+     "file": "media/raw/tz-PIER.png"
+    }
+   ],
+   "replaces": {
+    "job_id": "9d4d6e8f-f2e2-467b-8e38-326fb3d8aef3",
+    "file": "media/raw/candidates/tz-PIER-a.png",
+    "why": "5 домов в ряд, окна россыпью, этажность не по паспорту"
+   },
+   "qa": {
+    "checks": {
+     "1_passport_check": "ok — в кадре только передний ряд: ближний 9 эт. (после ретуши), средний 7 + стеклянный пентхаус = 8, дальний 9; задний ряд скрыт; песочный кирпич, графитовые рамы, светлые перемычки, лоджии, плоские кровли; набережная камень + лиственница, пирс с яхтами; машин нет",
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.08,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "зум 100 %: борта и чехлы яхт, кранцы, кнехты, фасады"
+     },
+     "4_windows_reflections": "окна и лоджии целы, «второго дома» в стекле нет",
+     "5_shadows": "ok визуально: солнце спереди справа, тени к камере и влево",
+     "people": "2 далёкие фигуры со спины < 5 % высоты",
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": 0.55,
+      "da": 0.05,
+      "dLp50": -0.77,
+      "pass": true
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 100.2,
+      "avif_q50_540w_KB": 17.8,
+      "limit_1440w": 160
+     }
+    },
+    "verdict": "approved",
+    "notes": "Сильный кадр «Концепции»: пирс, яхты, дымка. Отклонение: К3 надстроен локально (0 кр.)"
+   }
+  },
+  {
+   "id": "tz-FIN-pre",
+   "tier": "B",
+   "job_id": "9f8c4929-b62c-4667-8400-805425ea0882",
+   "file": "media/raw/tz-FIN-pre.png",
+   "orig": "media/raw/tz-FIN-pre.orig.png",
+   "w": 2528,
+   "h": 1696,
+   "sha256": "7201572c8554f4c4ec59299877b83f2c3e253f0c65166c6f062313e70c72b239",
+   "retries": 0,
+   "focus": [
+    0.45,
+    0.5
+   ],
+   "horizonY": null,
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/color-match.cjs (база tz-INT1; 4 неизменные зоны: небо в окне, простенок, правое окно, настил террасы)",
+     "credits": 0,
+     "coef": "R 0,949·x+10,6 · G 1,040·x−9,3 · B 1,104·x−25,7",
+     "what": "правка вышла холоднее INT1 (простенок B 137 против 118) — тон сведён к INT1",
+     "file": "media/raw/tz-FIN-pre.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.14,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "4_windows": "рамы, стекло, дверь и терраса — как у INT1; «второго дома» нет",
+     "8_edit_vs_base": {
+      "tool": "tools.mjs overlay",
+      "full_p95px": 111,
+      "window_zone_x0-0.42_p95px": 17.33,
+      "window2_p95px": 9.67,
+      "pass": true,
+      "note": "полный кадр — за счёт убранных кухни, мебели и потолочных светильников (так задумано); на наложении 50 % контуры рам совпадают, разность — потолочная щель, светильники и перегенерированные растения террасы"
+     },
+     "finish": "белые оштукатуренные и загрунтованные стены и потолок, стяжка, без кухни, мебели и светильников = «Предчистовая отделка»",
+     "remark": "тонкий плинтус у правой стены (в предчистовой его нет) — на 1200 px не читается; ретушь по желанию",
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-INT1",
+      "db": 1.07,
+      "da": 2.64,
+      "dLp50": 7.74,
+      "pass_db": true,
+      "vs_tz-INT1": {
+       "db": -0.02,
+       "dLp50": 6.76
+      },
+      "note": "ΔL* p50 сюжетный: пустая светлая комната и серая стяжка вместо дуба и мебели; небо в окне = INT1 (207/201/203 против 207/201/201)"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 18.1
+     }
+    },
+    "verdict": "approved",
+    "notes": "Подпись — «Предчистовая отделка: входит в стоимость» (шот-лист)"
+   }
+  },
+  {
+   "id": "tz-BUILD-3",
+   "tier": "B",
+   "job_id": "22d0ec65-1635-401b-9d83-29de17241bc6",
+   "file": "media/raw/tz-BUILD-3.png",
+   "orig": "media/raw/tz-BUILD-3.orig.png",
+   "w": 2702,
+   "h": 1520,
+   "sha256": "5dca5e027cf8c07724e66322ceb5b3af8908cd4ed2c900324e9804c6f76271ce",
+   "media_id": "dcc59661-2252-4f5e-886e-d0083468dc26",
+   "retries": 0,
+   "focus": [
+    0.6,
+    0.55
+   ],
+   "horizonY": 0.36,
+   "stage_source": "шот-лист = 10 §10.21, construction[2026-09-25]: k1–k3 engineering 70 % (готовый фасад, остекление, леса сняты), k4–k6 frame 48 % (каркас закрыт 9 / 8 / 7). Стадии = BUILD-4 (окт.), отличие — площадка. Краны: 3 корпуса в frame → 2",
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/ncc-fit.cjs + tools/align-warp.cjs 0.46,0.01787,-5.68,0.0182",
+     "credits": 0,
+     "what": "правка совмещена с BUILD-4 (то же пространство 2702×1520): NCC 13 патчей, остаток ≤ 1 px",
+     "file": "media/raw/work/tz-BUILD-3.aligned.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/color-match.cjs (5 зон)",
+     "credits": 0,
+     "file": "media/raw/work/tz-BUILD-3.cm.png"
+    },
+    {
+     "step": 3,
+     "tool": "tools/paste-poly.cjs × 3 (донор — совмещённая правка, база — tz-BUILD-4)",
+     "credits": 0,
+     "what": "модель сделала каркасом К3 (передний ряд — стадия engineering) — кадр собран на базе BUILD-4: из правки вклеены только кучи грунта и необустроенный грунт во дворах К2–К3 и справа от К3 (1,22 % кадра, растушёвка 6 px)",
+     "file": "media/raw/tz-BUILD-3.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "1_passport_check": "ok — как BUILD-4: К1 9 / К2 8 / К3 9 (готовые фасады), К5 и К6 — каркасы 8 и 7, К4 — над К2",
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.12,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "баннеры ограждения закрашены ещё в BUILD-4"
+     },
+     "8_overlay": "геометрия = BUILD-4 (пиксели базы); вклейки совмещены по NCC ≤ 1 px",
+     "9_stage": "ok: передний ряд — готовые фасады без лесов; задний — голые каркасы; 2 крана; кучи грунта во дворах, набережная не закончена (штабели лиственницы, временное ограждение)",
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": 1.43,
+      "da": 1.25,
+      "dLp50": -1.83,
+      "pass": true
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 59.3,
+      "limit": 60
+     }
+    },
+    "verdict": "approved",
+    "notes": "Сентябрь и октябрь в data — одна стадия, поэтому кадр почти = BUILD-4; отличие честное — земляные работы во дворах"
+   }
+  },
+  {
+   "id": "tz-BUILD-2",
+   "tier": "B",
+   "job_id": "be685108-b813-4618-a96f-84af53f597b7",
+   "file": "media/raw/tz-BUILD-2.png",
+   "orig": "media/raw/tz-BUILD-2.orig.png",
+   "w": 2702,
+   "h": 1520,
+   "sha256": "799b98e98971edef688b74d4a57d12632a57d7a18ec6ad2d3d13de5719c0075f",
+   "media_id": "6384768f-6a19-4e31-a783-0a4ea3cd6f37 (загружен до грейда, sha a923af50…; для BUILD-1 — не использован)",
+   "retries": 1,
+   "focus": [
+    0.6,
+    0.55
+   ],
+   "horizonY": 0.36,
+   "stage_source": "шот-лист = 10 §10.21, construction[2026-08-25]: k1–k3 facade 66 % → кирпич кладут на верхних этажах, остекление, леса с зелёной сеткой над верхними этажами; k4–k6 frame 43 % (каркас закрыт 9 / 8 / 7). Краны 2",
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/ncc-fit.cjs + tools/align-warp.cjs -2.33,0.03321,-13.96,0.0309",
+     "credits": 0,
+     "what": "совмещение с BUILD-3 (2702×1520), остаток ≤ 1 px по 13 патчам; полосы по краям (3,5 %) — из BUILD-3 с растушёвкой",
+     "file": "media/raw/work/tz-BUILD-2.aligned.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/recolor-rect.cjs × 3 (образец — кирпич К2 1180,640,40,40)",
+     "credits": 0,
+     "what": "красно-оранжевые поддоны и кладка на верхнем этаже К2 (0,12 %) переведены в тон песочного кирпича",
+     "file": "media/raw/work/tz-BUILD-2.fix3.png"
+    },
+    {
+     "step": 3,
+     "tool": "tools.mjs grade --to vl-EXT",
+     "credits": 0,
+     "params": {
+      "gains": [
+       0.97,
+       1.03,
+       1.0242
+      ],
+      "gamma": 0.87
+     },
+     "what": "ΔL* p50 −3,9 → 0,3",
+     "file": "media/raw/tz-BUILD-2.png"
+    }
+   ],
+   "replaces": {
+    "job_id": "e69cece7-1473-4ea9-b3b2-a39633a10383",
+    "file": "media/raw/candidates/tz-BUILD-2-a.png",
+    "why": "К2 остался готовым (стадия ≠ data)"
+   },
+   "qa": {
+    "checks": {
+     "1_passport_check": "ok — К1 9, К2 7 + пентхаус под сеткой = 8, К3 9; задний ряд — каркасы К5 8 и К6 7, К4 над К2",
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": 0.14,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "зум 200 %: сетка лесов, ограждение, бытовки — без надписей"
+     },
+     "8_overlay": "NCC ≤ 1 px к BUILD-3 на неизменённых деталях (кроны, бытовки, пирс, набережная)",
+     "9_stage": "ok: все три дома переднего ряда — серая кладка и пустые проёмы на верхних этажах, леса с зелёной сеткой наверху, нижние этажи в кирпиче; задний ряд — каркасы; 2 крана",
+     "7_grade": {
+      "tool": "tools.mjs grade --check --to vl-EXT",
+      "db": 1.5,
+      "da": 1.23,
+      "dLp50": 0.3,
+      "pass": true
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 46.7,
+      "limit": 60
+     }
+    },
+    "verdict": "approved",
+    "notes": ""
+   }
+  },
+  {
+   "id": "tz-VIEW-forest-high",
+   "tier": "B",
+   "job_id": "8d382487-6530-4d43-b74b-6a7dc5727c67",
+   "file": "media/raw/tz-VIEW-forest-high.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "f708eb085f5389176bff8cd4341df58347d63cec48fda9e0832c1db0cdd8ce84",
+   "retries": 0,
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.31,
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/sky-extend.cjs 180 250",
+     "credits": 0,
+     "what": "горизонт 0,195 → 0,31: кадр сдвинут вниз на 180 px, небо достроено МНК-поверхностью + шум σ 1,1; шов на 0,117 высоты — под перекладиной рамы (0–0,14)",
+     "file": "media/raw/work/tz-VIEW-forest-high.sky.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "no_building_frame_rail": true,
+     "people": "нет",
+     "11_horizon": {
+      "tool": "vl-qa.mjs horizon",
+      "horizonY": 0.3075,
+      "tiltDeg": -0.01,
+      "pass": true
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 27.2,
+      "avif_q45_1920w_KB": 152.8,
+      "visible_steps": false,
+      "note": "декод 1920w, контраст ×2,5 — ступеней и шва нет"
+     },
+     "sun": "за левым плечом: кроны подсвечены слева",
+     "7_grade": {
+      "db": 0.03,
+      "da": -0.41,
+      "dLp50": -5.84,
+      "pass_db": true,
+      "note": "ΔL* p50 сюжетный (лес)"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 109.9,
+      "avif_q42_1440w_KB": 74.1,
+      "limit": 90,
+      "note": "до композита; с рамой и q42 — в пределе"
+     }
+    },
+    "verdict": "approved",
+    "notes": "Вид с 8-го эт. на смешанный лес с туманом в низинах, опушка ≈ 2,5 км"
+   },
+   "frame": "G-FRAME-business (композит при import-media --import)",
+   "orig": "media/raw/tz-VIEW-forest-high.orig.png",
+   "media_id": "89bd05e3-d6ef-4fe5-893c-823c36331e38"
+  },
+  {
+   "id": "tz-VIEW-forest-low",
+   "tier": "B",
+   "job_id": "4fb8d81a-d5aa-43a1-ab79-e4e70522c997",
+   "file": "media/raw/tz-VIEW-forest-low.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "678fe4274e52bfe7a93c83644c0c5286dab8fc9527678cd7966edf6b5c857c7d",
+   "retries": 0,
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.33,
+   "retouch": [],
+   "qa": {
+    "checks": {
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "no_building_frame_rail": true,
+     "people": "нет",
+     "11_horizon": {
+      "horizonY": "скрыт опушкой (номинал 0,33)",
+      "tiltDeg_verticals": 0.0,
+      "pass": true
+     },
+     "8_edit_vs_base": "правка от forest-high: та же сторона и свет (слева-сзади), камера 5,1 м — газон и опушка берёзы с сосной ≈ 60 м, кроны закрывают небо; overlay 278 px — по замыслу (другая полоса)",
+     "7_grade": {
+      "db": 2.71,
+      "da": -0.78,
+      "dLp50": -20.71,
+      "pass_db": true,
+      "note": "сюжетный: стволы и кроны"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 235.2,
+      "avif_q42_1440w_KB": 168.2,
+      "avif_q42_median3_1440w_KB": 67.8,
+      "limit": 90,
+      "risk": "после композита и q42 не влезет — §90.15.3: grain 0 / лёгкое шумоподавление (median 3 → 68 КБ)"
+     }
+    },
+    "verdict": "approved",
+    "notes": "Кадр сильный: туманный свет между стволами"
+   },
+   "frame": "G-FRAME-business (композит при import-media --import)"
+  },
+  {
+   "id": "tz-VIEW-yard-high",
+   "tier": "B",
+   "job_id": "f7f1d282-d199-452e-8f6d-56c42b826e32",
+   "file": "media/raw/tz-VIEW-yard-high.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "55a99e55a45604c1f6afc72b211bb9a98ee7e391719d6b1e4e479a4348fcc656",
+   "retries": 0,
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.33,
+   "retouch": [],
+   "qa": {
+    "checks": {
+     "1_passport": "дом напротив — 6 + высокий 1-й = 7 эт. (= К6 по паспорту), песочный кирпич, светлые пояса, графитовые рамы, лоджии; двор без машин: газоны, деревянная площадка на песке, гравийные дорожки, скамьи, берёзы и сосны",
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.04,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "no_own_building_frame_rail": true,
+     "people": "нет",
+     "11_horizon": {
+      "horizonY": "закрыт домом напротив (номинал 0,33)",
+      "pass": true
+     },
+     "remark": "крыша дома напротив выше линии глаза ≈ на 2 эт. (читается как вид с 6-го, не с 8-го); правый соседний дом даёт перспективу более низкой точки — его почти целиком закроет правая стойка рамы (8–12 % ширины)",
+     "7_grade": {
+      "db": 1.51,
+      "da": 0.65,
+      "dLp50": -26.53,
+      "pass_db": true,
+      "note": "сюжетный"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 102.3,
+      "limit": 90,
+      "note": "до композита"
+     }
+    },
+    "verdict": "approved",
+    "notes": "Отклонение от шот-листа: реф 2 — tz-BOARD (материалы фасада напротив); точка ниже заявленной — замечание, как у sg/sl tier A"
+   },
+   "frame": "G-FRAME-business (композит при import-media --import)"
+  },
+  {
+   "id": "tz-VIEW-yard-low",
+   "tier": "B",
+   "job_id": "898e8146-0fa1-4209-91ce-0a64b6746835",
+   "file": "media/raw/tz-VIEW-yard-low.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "bfa8fee179614b57ce9b83c8f137defd3cb9fb80a7bc1f28dcde5cb07bdc793f",
+   "retries": 0,
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.33,
+   "retouch": [],
+   "qa": {
+    "checks": {
+     "2_verticals": {
+      "tool": "tools.mjs grid",
+      "tiltDeg": -0.16,
+      "pass": true
+     },
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "зум 100 %: площадка, скамьи, урна"
+     },
+     "no_own_building_frame_rail": true,
+     "people": "нет",
+     "11_horizon": {
+      "horizonY": "закрыт домами (номинал 0,33)",
+      "pass": true
+     },
+     "8_edit_vs_base": "правка от yard-high: тот же двор и материалы, камера у крон молодых берёз, площадка почти на уровне глаза, нижние этажи домов напротив; свет справа-сзади",
+     "7_grade": {
+      "db": 3.41,
+      "da": 0.76,
+      "dLp50": -26.85,
+      "pass_db": true,
+      "note": "сюжетный"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 218.2,
+      "avif_q42_1440w_KB": 162.9,
+      "avif_q42_median3_1440w_KB": 88.0,
+      "limit": 90,
+      "risk": "как forest-low"
+     }
+    },
+    "verdict": "approved",
+    "notes": ""
+   },
+   "frame": "G-FRAME-business (композит при import-media --import)"
+  },
+  {
+   "id": "tz-VIEW-street-high",
+   "tier": "B",
+   "job_id": "84db2820-12bd-4586-8aaa-3fbbbe2b1616",
+   "file": "media/raw/tz-VIEW-street-high.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "cb64418d3f6ca0ff8ebe04c7241f0c289fa7354af1bc96c8cff10ee003b038e9",
+   "retries": 0,
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.315,
+   "retouch": [],
+   "qa": {
+    "checks": {
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true,
+      "note": "зум 100 %: дорога без разметки и знаков, столбики, фонари"
+     },
+     "no_building_frame_rail": true,
+     "people": "нет",
+     "cars": "нет",
+     "11_horizon": {
+      "tool": "vl-qa.mjs horizon",
+      "horizonY": 0.315,
+      "tiltDeg": -0.43,
+      "pass": true
+     },
+     "10_banding": {
+      "avif_q45_768w_KB": 18.0,
+      "avif_q45_1920w_KB": 87.4,
+      "visible_steps": false
+     },
+     "sun": "спереди справа за кадром, тени к камере и влево",
+     "7_grade": {
+      "db": 1.34,
+      "da": 1.26,
+      "dLp50": -9.63,
+      "pass_db": true,
+      "note": "сюжетный"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 64.7,
+      "limit": 90
+     }
+    },
+    "verdict": "approved",
+    "notes": "Тихая улица с молодыми липами, луг, сосновая роща и опушка ≈ 0,8–1 км"
+   },
+   "frame": "G-FRAME-business (композит при import-media --import)"
+  },
+  {
+   "id": "tz-VIEW-street-low",
+   "tier": "B",
+   "job_id": "6cece788-dd35-4668-a33e-c59f3ac70602",
+   "file": "media/raw/tz-VIEW-street-low.png",
+   "w": 2752,
+   "h": 1536,
+   "sha256": "406155863694fbc8749358fc5aef4c703c8faf3bccaf863fe2e6e6868b3e303f",
+   "retries": 1,
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "horizonY": 0.31,
+   "retouch": [
+    {
+     "step": 1,
+     "tool": "tools/sky-extend.cjs 170 80",
+     "credits": 0,
+     "what": "горизонт 0,205 → 0,31 (полоса подгонки — выше крон сосен)",
+     "file": "media/raw/work/tz-VIEW-street-low.sky.png"
+    },
+    {
+     "step": 2,
+     "tool": "tools/seam-soften.cjs 100 250 30 0.9",
+     "credits": 0,
+     "what": "смягчён шов достроенного неба на 0,11 высоты (он и так под перекладиной рамы)",
+     "file": "media/raw/tz-VIEW-street-low.png"
+    }
+   ],
+   "qa": {
+    "checks": {
+     "3_pseudotext": {
+      "found": 0,
+      "pass": true
+     },
+     "no_building_frame_rail": true,
+     "people": "нет",
+     "cars": "нет",
+     "11_horizon": {
+      "tool": "vl-qa.mjs horizon",
+      "horizonY": 0.3104,
+      "tiltDeg": -0.38,
+      "pass": true
+     },
+     "10_banding": {
+      "visible_steps": false,
+      "note": "после seam-soften шва нет и при контрасте ×2,5"
+     },
+     "8_edit_vs_base": "правка от street-high: та же улица, липы на растяжках, кустарник, роща сосен справа; камера ≈ 5 м у крон лип; overlay 168 px — по замыслу",
+     "7_grade": {
+      "db": 3.3,
+      "da": 0.39,
+      "dLp50": -9.54,
+      "pass_db": true,
+      "note": "сюжетный"
+     },
+     "budget_preview": {
+      "avif_q50_1440w_KB": 86.3,
+      "limit": 90
+     }
+    },
+    "verdict": "approved",
+    "notes": "Задание отправлялось как street-mid, результат — нижняя полоса; собственное задание street-low (3c0cae68) — дубль high, отклонено"
+   },
+   "frame": "G-FRAME-business (композит при import-media --import)",
+   "orig": "media/raw/tz-VIEW-street-low.orig.png",
+   "replaces": {
+    "job_id": "3c0cae68-ea11-4a56-b16e-5e8f32c3cbfa",
+    "file": "media/raw/candidates/tz-VIEW-street-low-a.dup.png",
+    "why": "дубль street-high (overlay 2,33 px)"
+   }
+  }
+ ],
+ "accepted": [
+  "tz-EXT",
+  "tz-BOARD",
+  "tz-AER",
+  "tz-YARD",
+  "tz-LOBBY",
+  "tz-INT1",
+  "tz-VIEW-water-high",
+  "tz-VIEW-water-mid",
+  "tz-VIEW-water-low",
+  "tz-BUILD-4",
+  "tz-PIER",
+  "tz-FIN-pre",
+  "tz-BUILD-3",
+  "tz-BUILD-2",
+  "tz-VIEW-forest-high",
+  "tz-VIEW-forest-low",
+  "tz-VIEW-yard-high",
+  "tz-VIEW-yard-low",
+  "tz-VIEW-street-high",
+  "tz-VIEW-street-low"
+ ],
+ "rejected": [
+  "tz-VIEW-forest-mid"
+ ]
+}

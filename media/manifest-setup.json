@@ -1,0 +1,136 @@
+{
+ "_meta": {
+  "phase": "M0–M1 (90 §90.13)",
+  "date": "2026-11-03",
+  "zone": "media",
+  "notes": "Сетап зоны: проект Higgsfield, цены, инструменты, сцена vl (3D Jutsu), цель цвета vl-EXT, борд vl-BOARD. Сырые файлы — media/raw/ (вне git)."
+ },
+ "higgsfield": {
+  "workspace_id": "367bdbec-5139-4e97-9179-e1b4cec0077a",
+  "project": "Окоём — медиа",
+  "project_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+  "folder_id": "95ed62a6-ac13-40ad-8c77-c230e8f2b2f1",
+  "idempotency_key": "okoem-media-2026-11",
+  "plan": "starter",
+  "use_unlim": false
+ },
+ "balances": {
+  "baseline_D49": 441.11,
+  "at_session_start": 439.36,
+  "before_session_note": "1,75 кр. списаны до старта зоны (не этой сессией; источник не установлен) — учитываем в факте от базы 441,11",
+  "after_scene_ops": 439.36,
+  "after_vl_EXT_x3_and_retry1_2": 429.36,
+  "final": 427.36,
+  "spent_this_session": 12.0,
+  "spent_vs_baseline": 13.75,
+  "ceiling_fact": 290,
+  "floor_balance": 151.11
+ },
+ "prices": {
+  "checked_at": "2026-11-03T07:55Z",
+  "method": "get_cost: true (без отправки задания)",
+  "nano_banana_pro": { "params": "2k, 16:9, count 1", "credits": 2, "table_90_4": 2, "ok": true, "count3": 6 },
+  "kling3_0": { "params": "pro, 5 s, sound off, 16:9", "credits": 8.75, "table_90_4": 8.75, "ok": true },
+  "3d_jutsu_angles": { "params": "2k, 16:9", "credits": 2.5, "table_90_4": 2.5, "ok": true },
+  "nano_banana_2_1": { "params": "2k, 16:9, is_inpaint, seed", "credits": 2, "table_90_4": 2, "ok": true },
+  "scene_builder_3d_ops": { "credits": 0, "method": "balance до/после блокаута и 3 query-рендеров: 439,36 → 439,36", "ok": true }
+ },
+ "scene": {
+  "id": "vl-SCENE",
+  "jutsu_project_id": "fdaa052b-9a59-4945-93b6-a07a855ca565",
+  "url": "https://higgsfield.ai/3d-jutsu/fdaa052b-9a59-4945-93b6-a07a855ca565",
+  "revision": 1,
+  "script": "media/scene/vl/blockout-01.py",
+  "cameras": "media/scene/vl/cameras.json",
+  "operations": [
+   { "id": "vl-inspect-00", "kind": "query", "credits": 0 },
+   { "id": "vl-blockout-01", "kind": "mutation", "revisionAfter": 1, "credits": 0, "objects": 75, "contents": "рельеф (плато 38, луг, склон, вода, лес-прокси 18–22 м, равнина, гряда 80 м в 12 км), Д1–Д5 54×20×14,4 + парапет, 6 ДнК (Д1 — 2), террасы 3 м, ламели, 5 рядов ТХ 4/4/4/5/5, сад 342 кроны, Sun 89°/12°, 13 камер" },
+   { "id": "vl-render-00-test", "kind": "query", "credits": 0, "renders": ["CAM_EXT_r00.png (98,7 c)", "CAM_EXT_B_r00.png (58,9 c)"] },
+   { "id": "vl-render-01", "kind": "query", "credits": 0, "renders": ["CAM_EXT_C_r01.png (31 c)", "CAM_AER_r01.png (36 c)"], "artifacts": { "CAM_EXT_C": "e70ef2656470d50eb6607aba7da900b5", "CAM_AER": "b54d9994ac4aa5bcf11d0e88fdb07f82" } }
+  ],
+  "renders_dir": "media/raw/scene/",
+  "timebox": "≈ 17 мин, 2 раунда рендеров камер EXT (0 правок геометрии)",
+  "result": {
+   "geometry": "ok: состав = паспорт (5 домов × 4 эт., ДнК 2/1/1/1/1, ТХ 4/4/4/5/5, берег 38 м)",
+   "CAM_AER": "пригоден как геометрический реф (Д2–Д4 с ДнК, сад, ряды ТХ)",
+   "CAM_EXT": "непригоден: из точки §90.6 (склон, 45 м, 24 мм, 320°) в кадр входит ≈ 65 м линии бровки — 1–1,5 дома, низ домов срезан бровкой. Перебор азимута 300–325° и 2 альтернативных точек (CAM_EXT_B — с запада вдоль бровки, CAM_EXT_C — с луга между Д3/Д4 на 254°) даёт один доминирующий дом и перекрытие остальных; '3 дома целиком в правых 60 %' при шаге домов 78 м и 24 мм достижимо только с t ≥ 210 м (с воды), где дома < 8 % высоты кадра"
+  },
+  "decision": "ФОЛБЭК (тайм-бокс §90.6 / задание M0–M1): vl-EXT — nano_banana_pro без рендера (промпт шот-листа без фразы про Reference 1). Производные vl-* — nano_banana_pro с рефами [vl-EXT media 23c8eb66-7115-40c5-84e6-9d545202596c, vl-BOARD media 1fac6d70-36cc-4137-aff0-52bf9c1a3e52] по 90 §90.5–6 (REF_SAME). Рендер CAM_AER_r01 можно добавить как REF_SCENE для vl-AER, если он не спорит с фасадом vl-EXT — решение при M2; generate_angles для vl не используем, пока M2 не докажет совместимость"
+ },
+ "jobs": [
+  { "job_id": "db52cb44-830e-4c1f-ac5d-00d6af1f3585", "model": "nano_banana_pro", "credits": 2, "at": "2026-11-03T08:10:04Z", "id": "vl-EXT", "attempt": "first ×3 (a)", "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_081004_db52cb44-830e-4c1f-ac5d-00d6af1f3585.png", "file": "media/raw/candidates/vl-EXT-a.png", "status": "rejected", "reason": "паспорт: по 2 ДнК на каждом доме, дома-кубы; зоны: нижний левый RMS 14,9 (дорожка)" },
+  { "job_id": "ce17e0a5-89ff-4b2d-90b8-d8cee9d88b3f", "model": "nano_banana_pro", "credits": 2, "at": "2026-11-03T08:10:06Z", "id": "vl-EXT", "attempt": "first ×3 (b)", "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_081006_ce17e0a5-89ff-4b2d-90b8-d8cee9d88b3f.png", "file": "media/raw/candidates/vl-EXT-b.png", "status": "rejected", "reason": "паспорт ок (4 эт., ДнК 2/1/1), но зоны: дома с 15 % ширины, в нижнем левом секторе дом и сад — RMS 16,8; под текстом hero не работает" },
+  { "job_id": "1885a40c-21f4-46c6-9eb5-06a970cdd1d6", "model": "nano_banana_pro", "credits": 2, "at": "2026-11-03T08:10:04Z", "id": "vl-EXT", "attempt": "first ×3 (c)", "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_081004_1885a40c-21f4-46c6-9eb5-06a970cdd1d6.png", "file": "media/raw/candidates/vl-EXT-c.png", "status": "rejected", "reason": "3 этажа; ДнК ближнего дома режется краем и входит в верхние 22 % (L* p5 37); солнце спереди-слева" },
+  { "job_id": "6565af68-c8e8-4c8d-a6ba-9a688eca81ac", "model": "nano_banana_pro", "credits": 2, "at": "2026-11-03T08:13:12Z", "id": "vl-EXT", "attempt": "retry 1 (текст, уточнены зоны/паспорт)", "prompt_file": null, "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_081312_6565af68-c8e8-4c8d-a6ba-9a688eca81ac.png", "file": "media/raw/candidates/vl-EXT-r1.png", "status": "rejected", "reason": "композиция и свет — лучшие; 3 этажа + аттик; нижний левый RMS 13,1 (полосы покоса); стремянка у дома" },
+  { "job_id": "875bfc6c-e663-4913-994d-4beb650a0fc7", "model": "nano_banana_pro", "credits": 2, "at": "2026-11-03T08:14:56Z", "id": "vl-EXT", "attempt": "retry 2 (правка retry 1: этаж, луг, стремянка)", "refs": ["6565af68-c8e8-4c8d-a6ba-9a688eca81ac"], "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_081456_875bfc6c-e663-4913-994d-4beb650a0fc7.png", "file": "media/raw/vl-EXT.orig.png", "status": "selected-base", "reason": "луг выровнен (RMS 11,5), стремянка убрана; этаж не добавлен (3 эт. + аттик) → локальная ретушь" },
+  { "job_id": "1cb17ef6-df81-47bf-ae13-8fee3778f672", "model": "nano_banana_2_1", "credits": 2, "at": "2026-11-03T08:17:54Z", "id": "vl-EXT", "attempt": "ретушь (inpaint, seed 2611, маска 3,6 %: аттики двух ближних домов)", "refs": ["875bfc6c-e663-4913-994d-4beb650a0fc7", "mask:cfc91e0f-fca7-4b0c-81cb-b46ec6861d3c"], "result": "https://d8j0ntlcm91z4.cloudfront.net/user_3IEYMKu8EI1FmRJMNiwI5tsAeNc/hf_20261103_081754_1cb17ef6-df81-47bf-ae13-8fee3778f672.png", "file": "media/raw/work/vl-EXT.inpaint1.png", "status": "rejected", "reason": "модель оставила аттик без изменений — этаж не построен" }
+ ],
+ "uploads": [
+  { "media_id": "cfc91e0f-fca7-4b0c-81cb-b46ec6861d3c", "file": "media/raw/work/vl-EXT.mask.png", "role": "маска inpaint" },
+  { "media_id": "23c8eb66-7115-40c5-84e6-9d545202596c", "file": "media/raw/vl-EXT.png", "role": "финальный vl-EXT — реф производных и V1 (до зерна)" },
+  { "media_id": "1fac6d70-36cc-4137-aff0-52bf9c1a3e52", "file": "media/raw/vl-BOARD.png", "role": "борд vl — реф 2 производных" }
+ ],
+ "retries": { "vl-EXT": { "used": 2, "limit": 2, "retouch_pool_used": 2 } },
+ "frames": {
+  "vl-EXT": {
+   "status": "approved",
+   "job_id": "875bfc6c-e663-4913-994d-4beb650a0fc7",
+   "media_id": "23c8eb66-7115-40c5-84e6-9d545202596c",
+   "file": "media/raw/vl-EXT.png",
+   "orig": "media/raw/vl-EXT.orig.png",
+   "sha256": "956ffe2e62d03c714f67668175ad76c9739a1b49249cf131d7862e4760e8b115",
+   "w": 2752, "h": 1536,
+   "focus": [0.68, 0.46],
+   "horizonY": 0.48,
+   "camera_fact": { "az": "≈245 (вдоль бровки на ЮЗ, долина слева) — вывод по композиции, не по рендеру", "h": 1.6, "lens": 24 },
+   "sun": { "az": 89, "alt": 12, "at": "08-25T07:00", "fact": "за левым плечом камеры, тени от камеры вправо — согласовано с 89°/12° при az ≈ 245°" },
+   "prompt": "шот-лист vl-EXT без фразы про Reference 1 (фолбэк) → retry 1: блок зон/паспорта уточнён (дома 2–4 ряда, по 4 эт. и 1 ДнК, левые 40 % — луг к долине, верх 22 % — небо, без солнца в кадре) → retry 2: правка-инструкция к retry 1",
+   "retouch": [
+    { "step": 1, "tool": "nano_banana_2_1 inpaint", "credits": 2, "result": "без эффекта, отброшено" },
+    { "step": 2, "tool": "tools/storey-insert.cjs + storey-segs.vl-EXT.json", "credits": 0, "what": "вставка 4-го этажа во все 4 видимых дома: копия верхнего этажа по столбцам фасада, аттик → парапет (35 % высоты), терраса и ДнК подняты; углы Д по линиям фасада, небо не тронуто", "file": "media/raw/work/vl-EXT.storey.png" },
+    { "step": 3, "tool": "tools/clone-patch.cjs 2678,664,74,84 0,-80", "credits": 0, "what": "убран кирпичный дом с красной крышей за деревьями у правого края (вне паспорта)", "file": "media/raw/work/vl-EXT.retouched.png" },
+    { "step": 4, "tool": "tools/clone-patch.cjs 2450,1174,18,18 -34,0", "credits": 0, "what": "белая точка (мусор) на откосе" }
+   ],
+   "grade": { "tool": "tools.mjs grade --style", "params": { "temp": 0.06, "sat": -0.08, "lift": 0.015, "s": 0.04, "grain": 0 }, "note": "≈ 5200 K тёплый нейтральный, −8 % насыщенности, приподнятые тени, мягкая S-кривая. Зерно в мастер не вшито: σ 1 % добавляется только к входу V1 (§90.11 п. 1), чтобы не раздувать AVIF", "after": { "neutral_a": 0.36, "neutral_b": -0.01, "Lp5": 25.6, "Lp50": 67.3, "meanChroma": 16.3 } },
+   "qa": {
+    "1_passport_check": "ok — в кадре 4 дома (3 целиком + 1 частично) по 4 эт. и по 1 ДнК, ламели через пролёт, бронзовые рамы, известняк, территория без машин; ТХ за домами не видны. Камера смотрит на ЮЗ — ближние дома Д5/Д4 (vl-2): подпись D82 уже в caption",
+    "2_verticals": { "tool": "tools.mjs grid", "tiltDeg": 0.04, "pass": true },
+    "3_pseudotext": { "method": "зум 200 % по фасадам, ДнК, изгородям, долине, краям", "found": 0, "pass": true },
+    "4_rails_windows_reflections": { "pass": true, "note": "стеклянные ограждения и рамы целы; в стекле — шторы и кроны, «второго дома» нет; соседний кирпичный дом у правого края убран клоном" },
+    "5_shadows": { "pass": true, "method": "визуально (tools.mjs shadow не реализован)", "note": "свет из-за левого плеча при az ≈ 245° = солнце 89°/12°; в промпте было 'right shoulder, 320°' — недостижимо по геометрии генплана (см. scene.result)" },
+    "6_zones": { "tool": "tools.mjs zones", "top22_Lp5": 81.99, "lowerLeft_Lrms": 11.65, "pass": true, "note": "дома занимают 27–96 % ширины (дальние 2 дома — в дымке левее 40 %)" },
+    "7_grade": { "note": "кадр — сама цель цвета; grade --check сам к себе Δb* 0, ΔL* 0" },
+    "8_overlay": "n/a (не правка базы)",
+    "10_banding": { "avif_q45_768w_KB": 20.2, "avif_q45_1920w_KB": 94.2, "visible_steps": false, "pass": true },
+    "13_budget_preview": { "hero_768w_le_42": true, "hero_1920w_le_150": true, "note": "окончательно — budget.mjs после import-media" },
+    "14_photocontrast": "не запускался (qa, после импорта)"
+   },
+   "candidates": "media/raw/candidates/ (a, b, c, r1, r2)"
+  },
+  "vl-BOARD": {
+   "status": "approved",
+   "job_id": null,
+   "media_id": "1fac6d70-36cc-4137-aff0-52bf9c1a3e52",
+   "file": "media/raw/vl-BOARD.png",
+   "sha256": "54620899ce67d77b2cb286933ab1aa9e7b1b1fcefe6d4479502a0f3e3f1726d8",
+   "coords": "media/boards/vl-BOARD.json",
+   "credits": 0,
+   "patches": ["известняк торца с окнами (2400,650,256)", "дубовые ламели + бронзовые рамы (2040,790,256)", "остекление с отражениями, изгородь (2170,850,256)", "ДнК и озеленённая терраса, парапет (1880,380,256)"],
+   "qa": "4 патча 512² из финального vl-EXT, без текста"
+  }
+ },
+ "tools": {
+  "dir": "media/tools/",
+  "node": "/opt/homebrew/opt/node@24/bin (sharp 0.34.3)",
+  "tools.mjs": ["preview", "board", "grade [--check|--style]", "zones", "overlay", "grid", "mask", "patch", "grain"],
+  "one_off": ["storey-measure.cjs", "storey-insert.cjs", "storey-segs.vl-EXT.json", "clone-patch.cjs"],
+  "not_implemented": ["shadow", "seam", "zones --frame"]
+ },
+ "deviations": [
+  "vl-EXT сделан без рендера CAM_EXT (фолбэк): камера §90.6 геометрически не даёт 3 дома в правых 60 %.",
+  "Фактический ракурс vl-EXT — вдоль бровки на ЮЗ (≈ 245°), солнце за левым плечом; в шот-листе — 320°, правое плечо. Свет согласован с 89°/12°.",
+  "Промпт retry 1 изменён против шот-листа (уточнены зоны и этажность); генератор media-shotlist.gen.py не правился — правку блока ZONES/SUBJECT для vl-EXT стоит внести в генератор, если кадр будут пересобирать.",
+  "Маска inpaint 3,6 % > 3 % (2 дефекта 2,8 % + 0,8 %); inpaint не сработал, этаж добавлен локальной ретушью 0 кр.",
+  "Ретраев vl-EXT использовано 2 из 2; ретушь из пула — 2 кр."
+ ]
+}

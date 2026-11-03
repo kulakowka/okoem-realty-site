@@ -1,0 +1,43 @@
+{
+ "id": "sl-BOARD",
+ "source": "sl-EXT.png",
+ "sourceSize": [
+  2752,
+  1536
+ ],
+ "size": [
+  1024,
+  1024
+ ],
+ "patches": [
+  {
+   "cell": 0,
+   "x": 1200,
+   "y": 880,
+   "s": 256,
+   "label": "lime plaster with rustication and pilasters"
+  },
+  {
+   "cell": 1,
+   "x": 1440,
+   "y": 450,
+   "s": 256,
+   "label": "bronze-toned frames with black French balconies"
+  },
+  {
+   "cell": 2,
+   "x": 2100,
+   "y": 1270,
+   "s": 256,
+   "label": "gravel alley"
+  },
+  {
+   "cell": 3,
+   "x": 1790,
+   "y": 780,
+   "s": 256,
+   "label": "clipped lime crowns"
+  }
+ ],
+ "file": "/Users/ak/sources/experiments/realty-site/media/raw/sl-BOARD.png"
+}
