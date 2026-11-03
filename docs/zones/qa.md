@@ -1,6 +1,94 @@
-# Зона qa — фаза 0
+# Зона qa
 
 > Гейты §6 одним прогоном (`verify`), владение файлами (`zones.json`, `zone-guard`), эталоны (`templates.json`), LH, раскладка, бюджеты, скриншоты. Ядро — `docs/spec/SPEC.md` §6, §7.2; модуль — `docs/spec/60-tech.md` §60.14–60.16, §60.18–60.19. Пути — от `site/`. Порт зоны — 4410.
+
+## Фаза 1 · этап 1 — гейты (03.11.2026)
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 222 файла, 0 ошибок, 0 предупреждений, 0 подсказок |
+| vitest | ✅ 42 файла, 580 тестов (новые — 9 файлов, 51 тест + 7 в `contract`, `budget`: каждый гейт — чистые функции + CLI на нарочно сломанной сборке-фикстуре через `h2.mjs`) |
+| `zone-guard qa` · `--self-test` | ✅ · ✅ 335 файлов, 12 зон |
+| Сборка зоны (`slot.sh … zone.sh build qa`) | ✅ 2 страницы (T01-скелет core, T29e), 4,8 с |
+| `verify --dist .builds/qa --only lint,lint-styles,contrast,contract,html-validate,budget,ad-area,media,layout,transfer,inp,glyphs,photocontrast` | ✅ зелёный за 127 с: известных 6 (3 stylelint, 3 `[hyphen]` — core, complex), `media`/`ad-area` — пропуск (нет страниц и скрипта), INP — 9 из 10 сценариев «шаблон не сдан» |
+| Lighthouse mobile (у qa своих эталонов нет — `templates: []`; проверка `lh.mjs` после выноса lock) | T01 100 × 4, LCP 957 мс, крит. 57,7 КБ (`[lcp-element]` — Dz, T01 pending); T29e 100 × 3, LCP 923 мс |
+| Глазами (`npm run shot`, 360 и 1440) | T01, T29e — без изменений страниц; на 360 в футере видно то, что ловит `[hyphen]`: «№ 50-00-\|000103-2025» |
+| Спайк d (1 958 лотов, `qa/spike-d.mjs`) | ✅ `concurrency` 1 / 2 / 4: холодная 78 / 71 / 70 с, с кешем 48 / 39 / 49 с, RSS ≤ 1,10 ГБ (≤ 6 мин / ≤ 90 с / ≤ 4 ГБ); load average 23–26; совпадает с data (73 / 72 / 96, 45 / 39–43 / 73 с) |
+
+### Сделано
+
+- **`qa/first-screen.mjs`** + `first-screen-lib.mjs` (`probe()` в странице, `judge*()` в Node) + `first-screen.coords.json`. 11 окон 03 §4 (+ 1024 × 768 для `[header-fit]`, 1280 × 800 — координаты каталога), `no-preference`, замер через 1 с после load. Ошибки: `[cta]` ◀ целиком в окне (низ ≤ vh − 16) или бар с CTA; без ◀ — бар или CTA шапки; `[h1]` верх выше середины, один H1; `[price]` T08/T08t — в 1Э или в баре; `[lcp]` LCP-узел в 1Э (не по `templates.json.lcp` — предупреждение, гейт — LH); `[dz]` D89 п. 7 на `/zhk/{zhk}/**` (лот — после цены в том же блоке, прочие — под H1); `[motion-1e]` анимации DocumentTimeline на целях в окне, `.reveal-on`, `/video/`; `[overflow]`; `[bar-fit]` 320/360/390/412 (дети бара `scrollWidth ≤ clientWidth`, без многоточия — меряется и у спрятанного `cta-in-view` бара); `[header-fit]` 1024, 1280 (ряд без переполнения, перекрытий и переносов, высота ≤ `--header-h`) и номер `.hdr__phone` на 1280, 1440; `[dialog]` кнопка формы `viewing` в `#lead` на 360 × 640 и 375 × 553 (нет формы — предупреждение). Координаты 20 §20.5–20.15 > 24 px — `diag` → `verify.md` «Первый экран».
+- **`qa/transfer.mjs`** + `transfer-lib.mjs`: 412 × 823 DPR 1,75 и 1440 × 900, новый контекст на замер, кеш выключен (CDP). Старт — внешний JS по проводу + br инлайн-скриптов до тишины сети (3 с после load, 0 в полёте 500 мс); DOM — в этот момент; прокрутка 400 px / 100 мс до футера; `[js-start]` (60 §60.14, ≤ 15), `[json]` ≤ 16, `[fonts]` ≤ 70, `[traffic]` 0,9 / 1,5 МБ без видео, `[third-party]`, `[cls]` по окнам сессии, `[dom]` (бюджет `budget.mjs`, ошибка ≥ +15 %), `[js-intent]` по сценариям эталона (mobile), сумма ≤ 30.
+- **`qa/inp.mjs`** + `inp-lib.mjs`: Chrome 412 × 823 touch, CPU × 4, медиана 3; окно — от `act()` сценария до +1 с, INP — Event Timing по `interactionId`, LoAF — кадры, пересекающие взаимодействия окна (кадры проверок Playwright перед кликом не считаются), прокрутка `scroll:T01|T03:tz|T15` — все кадры. web-vitals attribution — отдельным прогоном у провала (подпись `pointer html>body>main>button [0/306/54]`): его наблюдатели под CPU × 4 сами удлиняли кадр (тривиальный клик 56 → 128 мс). Под lock LH (`qa/lock.mjs`, вынесен из `lh.mjs`).
+- **`e2e/scenarios.ts`**: 15 сценариев 60 §60.15.3, `act()` → `ready()` (ожидания Playwright опрашивают страницу в rAF — после окна замера), `pre`, `ScenarioSkip` (нет элемента — шаблон не сдан), `scenariosFor(key, t)`, `play()`. Хуки — только контракт §7.3 и классы 30 (просьбы зонам — inbox).
+- **`qa/contrast.mjs`** (шаг 2): `[tokens-css]` — каждая переменная tokens.json в tokens.css, кегли — значение clamp на 360 = min и на 1440 = max (±0,05 px, 30 §30.4.2), под-темы `.zhk--{id}`, `--ad-warn-fs-*`, `--ad-psk`; `[contrast]` — 26 пар `contrast[]` + 10 производных (`--zhk-fg` на тинте, chalk-50, chalk-200), ближе всего к порогу cedar-600/chalk-200 4,60; `[var]` — `var(--x)` без объявления и запасного значения в CSS/.astro/TS (`setProperty` — объявление).
+- **`[contract]` по dist** (`contract.mjs --dist`, шаг 4): data-* и значения (Е), только на `<html>` — `data-pd-ver`, `data-ad-ver`, `data-store`; custom elements ⊂ острова Ж и их `data-load`; цели `commandfor`/`popovertarget` есть (или `tpl-{id}`); `closedby` диалогов Д; классы `<html>`; варианты `zhk-card--`, `lot-card--`, `plan-card--`, `hm--`, `badge--`, `disclaimer--`, `zhk--`; пути и имена файлов `/plans/`, `/og/`, `/video/`; `<use>` — спрайт; `#cell-preview` — `<section popover="manual">`; `<main id="main">`.
+- **`qa/ad-area.mjs`**: `--dist` (h2.mjs на свободном порту) или `<base>`; 360/390/768/1280/1440 × SSR, `#prog=combo`, `#prog=combo&down=0`; правило 5 % 70 §70.4.6 полностью (ширина, padding ≤ 12, текст ≥ 70 %, без `min-block-size`, высота секции, обе фразы); `--write` — подбор `ad.warnFs` {18, 20, 24} по группам s/m/l в tokens.json + `npm run tokens` (коммит — core).
+- **`qa/smoke.mjs <url> --mode [--local]`** (60 §60.17, D101): 301 `/zhk`, 404, Range видео, заголовки по `hosting({mode})` и `FILES` (тот же разбор, что h2.mjs), robots/Sitemap по режиму, sitemap и llms в closed — 404, фавиконы из `<link>`, canonical зеркал. Локально по h2.mjs — `--local` (без HSTS).
+- **Порты «Сажени»** (через общий `qa/cli.mjs` → `eachPage()`): `crumbs` (320 × 256, 844 × 390: крошка под sticky-шапкой и подменю, фокус не перекрыт, 2.4.11), `cells` (360/390: ячейка < 60 знаков выше 4 строк, ячейки шахматки `c--*` — вне), `hyphen` (360/390/1440: перенос сразу после «-»), `glyphs` (unicode-range ⊆ cmap через fontkit, BASIC и U+2011, курсив; `<text>` планов ⊂ Onest; og.config.mjs; видимый текст: SS4-узлы ⊂ SS4, Onest-узлы ⊂ Onest, U+2060 и прочие \p{Cf} — не глифы), `photocontrast` (текст на видимом `<img>`, p5 ≥ 4,5 / 3).
+- **`.stylelintrc.json`**: standard без правил оформления (prettier) и без `no-descending-specificity` (с BEM сравнивает разные элементы), BEM-паттерн классов, запреты 30 §30.18 (backdrop-filter, mix-blend-mode, will-change, blur, анимация геометрии, `transition: all`, 100vw в ширинах, vh в высотах). В `verify` — гейт `lint` (ключ храповика без «at line N»).
+- **`verify.mjs`**: новые гейты `contrast` (2), `contract` по dist, `media` (4, `import-media --check` после сдачи media), `ad-area --dist` (4), `layout` (first-screen + crumbs + cells + hyphen; полный — ещё overflow 768–1600 и h1-lines; `--zone` — на своих эталонах), `transfer`, `inp`, `glyphs`, `photocontrast` (6); `qaJson()` читает `--json` гейтов, `QA_DELIVERED` снимает pending у эталонов зоны (D112); `verify.md` — раздел координат 1Э; `runScript` берёт и «△» в предупреждения.
+- **Инфраструктура:** `qa/serve.mjs` (`serveDist()`, порт 0), `h2.mjs` печатает фактический порт, `qa/cli.mjs` (аргументы, цели, Chrome, контексты, `eachPage`, `delivered`), `qa/fixture-dist.ts` (сборка-фикстура для тестов), `qa/lock.mjs`.
+- **Спайк d** — `qa/spike-d.mjs`: стенд — копия сайта в `.cache/spike-d` (вне git), страница на каждый из 1 958 лотов (Base, инлайн-`PlanSvg` лота, `<Img>` «Вид» по паспорту у лотов с плитой, Dz, блоки spike до ≈ 29,6 КБ br), `build.concurrency` из env, `/usr/bin/time -l`. Итог выше: `concurrency: 2` оставить, фолбэки 60 §60.19 не нужны; риск — настоящие мастера media (кодирование), резерв — postbuild (вывод data).
+
+### Как запускать (этап 1)
+
+```bash
+export PATH=/opt/homebrew/opt/node@24/bin:$PATH
+cd site                                    # сервер зоны: bash scripts/qa/zone.sh serve qa (в фоне), порт 4410
+B=https://localhost:4410
+node scripts/qa/first-screen.mjs $B T01 /404.html [--viewports 360x640,1440x900] [--json f]
+node scripts/qa/transfer.mjs $B T15 [--form mobile] [--no-intent]
+node scripts/qa/inp.mjs $B more-24 chip-2k scroll:T01 [--url /moya-stranica/] [--runs 3]   # под lock LH
+node scripts/qa/contrast.mjs               # статично
+node scripts/qa/contract.mjs --dist ../../../.builds/qa   # без --dist — по src
+node scripts/qa/ad-area.mjs --dist ../../../.builds/qa [--write]
+node scripts/qa/smoke.mjs $B --mode open --local          # после деплоя: <url> --mode closed|open
+node scripts/qa/{crumbs,cells,hyphen,photocontrast}.mjs $B [T… /url …]
+node scripts/qa/glyphs.mjs --dist ../../../.builds/qa $B T01
+npx stylelint "src/**/*.css"
+bash ../../../.builds/slot.sh node scripts/qa/spike-d.mjs [--concurrency 1,2,4] [--lots N]
+node scripts/verify.mjs --dist ../../../.builds/qa --only layout,transfer,inp,glyphs,photocontrast,contract,contrast
+```
+
+### Решения и отклонения этапа
+
+1. **`ad-area --check` на шаге 4** — гейт сам поднимает `h2.mjs` на свободном порту (`--dist`): правило 5 % — геометрия, без браузера не проверить; ключ `--check` 60 §60.15.2 = режим без `--write`.
+2. **web-vitals в INP — только подпись провала** (см. «Сделано»): значение INP и LoAF — из Event Timing/LoAF своих наблюдателей; иначе гейт мерил бы web-vitals.
+3. **Под нагрузкой машины** (load 25–30) пустой клик при CPU × 4 — 40–90 мс, LoAF 50–80: INP-гейт на общей машине шумит, тест «хорошего» примера сравнивает с плохим, а не с порогом. Финальный INP — в фазе 2 на спокойной машине, медиана 3.
+4. **`hadRecentInput`** под CDP-эмуляцией касаний бывает `true` без ввода — `transfer` считает все сдвиги (ввода в замере нет).
+5. **Ячейки шахматки** (`c--*`) — вне `cells`: у них своя сетка (30 §30.3.3); их проверит e2e chess.
+6. **Новые id гейтов** сверх 60 §60.15.2: `contrast`, `glyphs`, `photocontrast`, `media` (у §60.15.4 они есть, в списке id — нет).
+
+### Заглушки и чего ждут гейты
+
+- Хуков сценариев на страницах ещё нет — INP и намерения «пропуск» (просьбы: catalog, lot, buy, convert, complex — inbox).
+- `[dialog]` формы показа — предупреждение до convert; `ad-area` — пропуск до T18 buy; `media` — до `scripts/media/import-media.mjs`; `glyphs` OG — до `scripts/media/og.config.mjs`.
+- `e2e/**` спеки (`fixtures.ts` с `forceFallbacks`, `cmp-2`; catalog, chess, lot, fav, calc, quiz, dialogs, layers, keyboard, video, nojs, motion, a11y) — этап 2.
+
+### Входящие (ответы на `.builds/inbox/qa.md`)
+
+| От | Просьба | Ответ |
+|---|---|---|
+| complex, catalog, lot | `[contract]` ловит класс кита `data-table` | ✅ значения `class`/`class:list` вне поиска, `.data-table` в селекторах — тоже; тест |
+| complex, core, qa-gates, content, buy, lot | `lint-styles` EISDIR на симлинке `src/assets/media` | ✅ `walk()` пропускает симлинки |
+| core, plans, qa-gates, lot | таймаут `spike-lib.test.ts` под нагрузкой | ✅ `testTimeout`/`hookTimeout` 30 с в `vitest.config.ts` + 30 с у теста |
+| complex | T02 `lcp` | ✅ `img[data-lcp], h1, [data-disclaimer]` |
+| complex | `html-validate` в `verify --zone` без конфига | ✅ `--config .htmlvalidate.json` |
+| complex | `budget [preload]` не понимает `(37.5em <= width < 64em)` | ✅ `mediaMatches()` — диапазоны и обратная запись; тесты |
+| complex | гейт порядка `@layer` инлайн-CSS | принято в план этапа 2 (`budget` `[layer-order]`) |
+| complex | `links` в `--zone` на несобранные свои страницы | без изменений (ожидаемо) |
+| core | префикс `fy` | ✅ `zones.json` → `core.css` |
+| core, catalog, content, buy, lot | снять `pending` (T27:karta-sayta, T04, T05, T15, T15q, T16, T27:faq, T18 ×2, T06, T07 ×2) | при merge зон в `main` (D112): до этого в `main` этих страниц нет — `[templates]` «нет в dist» |
+| lot | T06 `lcp` + `img[data-lcp]` | после решения ядра по `PlanCardProps.priority?` |
+| buy | `#prog=…` — не якорь | ✅ hash-состояние `k=v(&k=v)*` вне `[contract]` |
+| qa-gates | `△` → предупреждения, `--zone` гейтам, `seo-mode`, `url-lock --dist`, `OUT_DIR` e2e, known.json 404 | ✅ всё: `runScript(…, {zoneArg})`, шаг 7 `seo-assert --dist dist-closed --mode closed --only mode,robots,clean-param-sync,sitemap,llms` (полный и `--only seo-mode`), три записи core в `known.json` |
+| qa-gates | `astro dev` lock в общем `node_modules` | ✅ `zone.sh dev` → `npm run dev -- --ignore-lock`; `astro dev stop` не звать |
+| content | `zone.exclude` у media | ✅ `zone.sh setup media` — без `core.excludesFile` (уже созданному `.wt/media`: `git config --worktree --unset core.excludesFile`) |
+| media | бюджеты кадров `scripts/media/lib.ts`, `import-media --check` | ✅ гейт `media` (шаг 4) после merge media; `[img]` в `budget` — этап 2 по `budgetPlan()` |
+| data | спайк d | ✅ повторён `qa/spike-d.mjs` — совпадает (выше) |
+
+# Фаза 0
 
 ## Готовность (03.11.2026)
 
@@ -78,10 +166,11 @@ Worktree во временной папке, ветка от `main`. Комми�
 | все | Сдали шаблон — запишите сюда «сдано: T…» (qa снимет `pending`); другой URL или `lcp` эталона — просьбой сюда | `src/data/templates.json` |
 | media | `/og/*.jpg` пока нет (ссылаются Head на всех страницах) — проверит `[og]` qa-gates | — |
 
-## Фаза 1 (не сделано)
+## Фаза 1 · этап 2 (не сделано)
 
-- `qa/transfer.mjs`, `qa/inp.mjs`, `qa/first-screen.mjs` (инварианты D98 п. 4, `[bar-fit]`, `[header-fit]`, отклонения 1Э > 24 px), `qa/contrast.mjs`, `qa/ad-area.mjs`, `qa/smoke.mjs`; `[contract]` по `dist` и вариантам пропсов (по `src` — уже есть, D124); порты `crumbs`, `cells`, `hyphen`, `glyphs`, `photocontrast`; конфиг stylelint; `e2e/**` (+ `fixtures.ts` с `forceFallbacks` и `cmp-2`, `scenarios.ts`); спайк d с data.
-- Перед e2e: `npx playwright install webkit` (сейчас браузеры Playwright 1.64.1 не скачаны; Chromium-проекты идут на Chrome stable).
+- `e2e/**` (+ `fixtures.ts` с `forceFallbacks` и `cmp-2`): спеки 60 §60.15.5 на сценариях `e2e/scenarios.ts`; перед WebKit — `npx playwright install webkit`.
+- `budget`: `[img]` по `scripts/media/lib.ts` (после media), `[layer-order]` (просьба complex).
+- Снятие `pending` по сдачам зон (при merge в `main`).
 
 ## Открытые вопросы к ядру
 

@@ -1,0 +1,54 @@
+{
+  "$comment": "stylelint (SPEC §6.3, 60 §60.15.1; зона qa). Стандарт без правил оформления (их держит prettier), BEM-имена классов, запреты 30 §30.18, которых нет в lint-styles. no-descending-specificity выключено: с BEM сравнивает разные элементы (.menu__tg a и .menu__group li a) и шумит. Генерируемые tokens.css и fonts.css — вне проверки (их сверяет qa/contrast.mjs).",
+  "extends": ["stylelint-config-standard"],
+  "ignoreFiles": ["src/styles/tokens.css", "src/styles/fonts.css", "dist*/**", ".cache/**", "node_modules/**"],
+  "rules": {
+    "at-rule-empty-line-before": null,
+    "comment-empty-line-before": null,
+    "declaration-empty-line-before": null,
+    "rule-empty-line-before": null,
+    "declaration-block-single-line-max-declarations": null,
+    "media-feature-range-notation": null,
+    "import-notation": "string",
+    "alpha-value-notation": "number",
+    "color-hex-length": null,
+    "value-keyword-case": [
+      "lower",
+      {
+        "camelCaseSvgKeywords": true,
+        "ignoreKeywords": ["optimizeLegibility"]
+      }
+    ],
+    "property-no-vendor-prefix": [
+      true,
+      {
+        "ignoreProperties": ["text-size-adjust", "-webkit-text-size-adjust"]
+      }
+    ],
+    "selector-class-pattern": [
+      "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:__[a-z0-9]+(?:-[a-z0-9]+)*)?(?:--[a-z0-9]+(?:-[a-z0-9]+)*)?$",
+      {
+        "message": "Класс — BEM в kebab-case: блок, блок__элемент, блок--модификатор (60 §60.18)"
+      }
+    ],
+    "property-disallowed-list": [
+      ["backdrop-filter", "-webkit-backdrop-filter", "mix-blend-mode", "will-change"],
+      {
+        "message": "Запрещено 30 §30.18: backdrop-filter, mix-blend-mode, статический will-change"
+      }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "filter": ["/blur\\(/"],
+        "transition": ["/^all\\b/", "/(^|[\\s,])(top|left|right|bottom|width|height|margin|inset)\\b/"],
+        "transition-property": ["all", "/\\b(top|left|right|bottom|width|height|margin|inset)\\b/"],
+        "/^(width|min-width|max-width|inline-size|min-inline-size|max-inline-size)$/": ["/\\b100vw\\b/"],
+        "/^(height|min-height|max-height|block-size|min-block-size|max-block-size)$/": ["/\\d(\\.\\d+)?vh\\b/"]
+      },
+      {
+        "message": "Запрещено 30 §30.18: blur, анимация геометрии, transition: all, 100vw в ширинах, vh в высотах (→ svh/dvh)"
+      }
+    ],
+    "no-descending-specificity": null
+  }
+}
