@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Образец YML «Квартиры в ЖК» (50 §50.10, D92): имена и значения param — по справке Яндекс Вебмастера
+  «Недвижимость» (https://yandex.ru/support/webmaster/search-appearance/realty.html, сверено 03.11.2026).
+  Норма для feeds-assert: имя любого param в /feeds/yml-realty.xml — из этого файла; структура — как ниже.
+  Значения — вымышленные (демо «Окоём»), цифры — пример, не данные каталога.
+  · Обязательны у каждого оффера: name, url, price, currencyId (RUR), categoryId, picture (≤ 10),
+    param «Конверсия» и «Тип предложения».
+  · Оффер ЖК: url = T03, categoryId 101, ≥ 4 picture JPEG 1440w, не в сете своего ЖК; координаты (Широта, Долгота) —
+    только в prod (D32).
+  · Строка-группа (ЖК ≥ 20 свободных): url = T05 комнатного tip, categoryId 10–14, price from="true", Число комнат,
+    Площадь (минимальная), Число объявлений (его наличие делает оффер подборкой); picture — PNG плана самого дешёвого лота.
+  · Строка-планировка (ЖК < 20 свободных или тип без T05): url = T07, Площадь, Число комнат, Этажи, Число объявлений.
+  · Значения: Конверсия — число; Тип предложения — Продажа; Рынок жилья — Первичный · Вторичный; Класс жилья — Эконом,
+    Комфорт, Комфорт+, Бизнес, Премиум, Элитный (через запятую); Отделка — Черновая, Чистовая, Под ключ; Площадь — число
+    в м² (атрибут unit не нужен); Число комнат — целое, студия — 0; Широта и Долгота — дробные (только prod).
+  · «Этажи» — своё имя (диапазон «{a}–{b}», 50 §50.10): Вебмастер принимает свои param, но может их не показать.
+-->
+<yml_catalog date="2026-11-01T00:05:00+03:00">
+  <shop>
+    <name>Окоём</name>
+    <company>ООО «ГК «Окоём»»</company>
+    <url>https://localhost/</url>
+    <currencies>
+      <currency id="RUR" rate="1"/>
+    </currencies>
+    <categories>
+      <category id="1">Квартира</category>
+      <category id="10" parentId="1">Студия</category>
+      <category id="11" parentId="1">1-комнатная</category>
+      <category id="12" parentId="1">2-комнатная</category>
+      <category id="13" parentId="1">3-комнатная</category>
+      <category id="14" parentId="1">4-комнатная и более</category>
+      <category id="2">Таунхаус</category>
+      <category id="101">Жилой комплекс</category>
+    </categories>
+    <sets>
+      <set id="zhk">
+        <name>Жилые комплексы «Окоёма»</name>
+        <url>https://localhost/zhk/</url>
+      </set>
+      <set id="tz">
+        <name>ЖК «Тихий затон»</name>
+        <url>https://localhost/zhk/tihiy-zaton/</url>
+      </set>
+      <set id="sl">
+        <name>ЖК «Старые липы»</name>
+        <url>https://localhost/zhk/starye-lipy/</url>
+      </set>
+    </sets>
+    <offers>
+      <offer id="zhk-tz">
+        <name>ЖК «Тихий затон»</name>
+        <url>https://localhost/zhk/tihiy-zaton/</url>
+        <price from="true">11800000</price>
+        <currencyId>RUR</currencyId>
+        <categoryId>101</categoryId>
+        <set-ids>zhk</set-ids>
+        <picture>https://localhost/_astro/tz-EXT.hash.jpg</picture>
+        <picture>https://localhost/_astro/tz-YARD.hash.jpg</picture>
+        <picture>https://localhost/_astro/tz-LOBBY.hash.jpg</picture>
+        <picture>https://localhost/_astro/tz-SHORE.hash.jpg</picture>
+        <description>Бизнес-класс у Пестовского водохранилища: 6 корпусов, 7–9 этажей. Застройщик — ООО «СЗ «Окоём Затон»». Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на 1 ноября 2026, не оферта. Демо-проект: компания вымышленная.</description>
+        <param name="Конверсия">1</param>
+        <param name="Тип предложения">Продажа</param>
+        <param name="Рынок жилья">Первичный</param>
+        <param name="Класс жилья">Бизнес</param>
+        <param name="Адрес">Мытищинский городской округ, Дмитровское шоссе, 26 км</param>
+        <param name="Число этажей">9</param>
+        <param name="Сайт застройщика">https://localhost/</param>
+        <param name="Отделка">Чистовая</param>
+        <param name="Широта">56.0712</param>
+        <param name="Долгота">37.5831</param>
+      </offer>
+      <offer id="tz-2-komnatnye">
+        <name>2-комнатные квартиры в ЖК «Тихий затон»</name>
+        <url>https://localhost/zhk/tihiy-zaton/kvartiry/2-komnatnye/</url>
+        <price from="true">19452300</price>
+        <currencyId>RUR</currencyId>
+        <categoryId>12</categoryId>
+        <set-ids>tz</set-ids>
+        <picture>https://localhost/plans/tz-3e-72m.png</picture>
+        <description>2-комнатные и евро-3 от 58 м². Застройщик — ООО «СЗ «Окоём Затон»». Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на 1 ноября 2026, не оферта. Демо-проект: компания вымышленная.</description>
+        <param name="Конверсия">1</param>
+        <param name="Тип предложения">Продажа</param>
+        <param name="Число комнат">2</param>
+        <param name="Площадь">58.4</param>
+        <param name="Число объявлений">110</param>
+      </offer>
+      <offer id="sl-3e-82m">
+        <name>Евротрёшка 82 м² в ЖК «Старые липы»</name>
+        <url>https://localhost/zhk/starye-lipy/planirovki/3e-82m/</url>
+        <price from="true">41200000</price>
+        <currencyId>RUR</currencyId>
+        <categoryId>12</categoryId>
+        <set-ids>sl</set-ids>
+        <picture>https://localhost/plans/sl-3e-82m.png</picture>
+        <description>Евротрёшка с окнами в липовый парк. Продавец — ООО «СЗ «Окоём Липы»». Дом введён в эксплуатацию 20 июня 2025 года. Демо-проект: компания вымышленная.</description>
+        <param name="Конверсия">1</param>
+        <param name="Тип предложения">Продажа</param>
+        <param name="Площадь">82.1</param>
+        <param name="Число комнат">2</param>
+        <param name="Этажи">2–5</param>
+        <param name="Число объявлений">3</param>
+        <!-- имена из справки, которые фид «Окоёма» не пишет, — тоже разрешены -->
+        <param name="Этаж">3</param>
+        <param name="Год постройки">2025</param>
+        <param name="Свободная планировка">false</param>
+        <param name="Дата публикации">2026-11-01</param>
+        <param name="Проверено в ЕГРН">false</param>
+        <param name="Размещено агентом">false</param>
+        <param name="Расстояние до метро" unit="Транспортом">40</param>
+        <param name="Тип парковки">Подземная</param>
+        <param name="Ремонт">Дизайнерский</param>
+        <param name="Минимальная ипотека">0</param>
+        <param name="Сайт объекта">https://localhost/zhk/starye-lipy/</param>
+        <param name="Телефон объекта">+7 495 000-00-00</param>
+        <param name="Посуточно">false</param>
+        <param name="С земельным участком">false</param>
+        <param name="Площадь участка" unit="сотки">0</param>
+        <param name="Число отзывов">0</param>
+        <param name="Ссылка на отзывы">https://localhost/</param>
+        <param name="Название риелтора">Окоём</param>
+        <param name="Телефон риелтора">+7 495 000-00-00</param>
+        <param name="Логотип риелтора">https://localhost/icon-512.png</param>
+        <param name="Включая коммунальные услуги">false</param>
+        <param name="Динамическое ценообразование">false</param>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>

@@ -98,7 +98,8 @@
       "data-table",
       "pager",
       "empty",
-      "skel"
+      "skel",
+      "fy"
     ],
     "templates": ["T27:karta-sayta", "T29e"]
   },
