@@ -15,6 +15,12 @@
     text-transform: uppercase;
     font-variant-numeric: tabular-nums lining-nums;
   }
+  /* H1 — заявление страницы: < 64em 36 px в 2 строки, ≥ 64em до 56 — LCP-узел (D113) крупнее подписей разделов */
+  .site-hero--404 h1 {
+    font-size: max(2.25rem, var(--fs-h2));
+    line-height: var(--lh-h2);
+    letter-spacing: -0.01em;
+  }
   .site-hero--404 .lede {
     margin-block-end: var(--space-2);
   }

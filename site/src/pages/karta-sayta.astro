@@ -5,7 +5,6 @@
 // CSS страницы — критический инлайн (critical/site-map.css), не в site.css. Шапки групп — <div>, не <header>: ссылки
 // на обзоры ЖК в <header> гейт [link-graph] считает каркасом, а не телом карты (ревью complex).
 import '~/components/layout/critical/site-map.css';
-import { NBSP } from '~/lib/format';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
@@ -53,7 +52,11 @@ const groups: Group[] = [
     <h1>
       <span class="main">{tp(m.h1.main)}</span> <span class="rest">{tp(m.h1.rest)}</span>
     </h1>
-    <p class="site-map__dim">{tp(dim.join(`${NBSP}· `))}</p>
+    <ul class="site-map__dim" role="list">
+      {dim.map((d) => (
+        <li>{tp(d)}</li>
+      ))}
+    </ul>
   </div>
   <div class="site-map container">
     <section class="site-map__group" aria-labelledby="map-sections">

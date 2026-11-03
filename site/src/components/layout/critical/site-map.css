@@ -10,12 +10,25 @@
   .site-hero--map h1 {
     margin-block-start: var(--space-4);
   }
+  /* Размерная строка — пунктами (nowrap, «·» — ::after): строка не начинается с «·», а каждый пункт — свой
+     маленький блок, и LCP остаётся за H1 (D113: одним абзацем строка 14/20 в 2 строки больше .rest на 412) */
   .site-map__dim {
+    display: flex;
+    flex-wrap: wrap;
     margin: 0;
+    padding: 0;
     color: var(--stone-700);
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
     font-variant-numeric: tabular-nums lining-nums;
+    list-style: none;
+  }
+  .site-map__dim li {
+    white-space: nowrap;
+  }
+  .site-map__dim li:not(:last-child)::after {
+    content: '·' / '';
+    margin-inline: 0.4em; /* «·» — в конце строки при переносе, не в начале следующей */
   }
 }
 @layer components {
