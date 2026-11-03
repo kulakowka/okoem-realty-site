@@ -27,6 +27,9 @@ const frame = `${zhk.id}-VIEW-${h.side}-high`;
 const caption = manifest[`${frame}~win-21x9`]?.caption ?? manifest[frame]?.caption;
 const title = far ? 'Сколько видно из окон' : 'Что за окном';
 const hid = `${id ?? `hz-${zhk.id}`}-h`;
+// √ нет в Onest (просьба core, отложено до пересборки шрифтов): корень — системным шрифтом, остальное — Onest
+const ROOT = '√';
+const FORMULA = [tp('Дальность горизонта ≈ 3,57·'), ROOT, tp('h км, где h — высота глаз над землёй в метрах')];
 ---
 
 <section class:list={['zhk-hz', 'section', `surface--${surface}`, `zhk--${zhk.id}`]} id={id} aria-labelledby={hid}>
@@ -51,7 +54,7 @@ const hid = `${id ?? `hz-${zhk.id}`}-h`;
           ))}
         </ul>
       )}
-      {far && <p class="zhk-hz__formula">{tp('Дальность горизонта ≈ 3,57·√h км, где h — высота глаз над землёй в метрах')}</p>}
+      {far && <p class="zhk-hz__formula">{FORMULA.map((x) => (x === ROOT ? <span class="zhk-hz__root">{ROOT}</span> : x))}</p>}
       {link && (
         <a class="btn btn--tertiary zhk-hz__link" href={`${zhk.url}#gorizont`}>
           {tp(`Вид в «${namePrep(zhk.id)}»`)}

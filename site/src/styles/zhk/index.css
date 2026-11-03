@@ -325,6 +325,9 @@
     font-size: var(--fs-xs);
     line-height: var(--lh-xs);
   }
+  .zhk-hz__root {
+    font-family: 'Cambria Math', 'STIX Two Math', 'Segoe UI Symbol', system-ui, sans-serif;
+  }
   .zhk-hz__link {
     order: 4;
     margin-block-start: var(--space-5);

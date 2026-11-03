@@ -218,10 +218,26 @@
       block-size: max(640px, 88svh);
       border: 0;
     }
+    /* ЖК: кадр не ниже 21:9 и тянется за плитой — на низких окнах (1280 × 720) бейдж стадии не уходит под подменю */
     .hero--zhk .hero__media {
+      align-self: stretch;
       block-size: auto;
-      aspect-ratio: 21 / 9;
+      min-block-size: calc(100vw * 9 / 21);
       border: 0;
+    }
+    /* hero уходит под шапку на её высоту (подменю — в потоке): плита начинается не выше низа подменю */
+    .hero--zhk .hero__wrap {
+      padding-block-start: var(--header-h);
+    }
+    /* Прозрачная шапка T01 над кадром: светлая дымка неба под навигацией (photocontrast p5 ≥ 4,5 при любом кадре) */
+    .hero--home .hero__media::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      z-index: 1;
+      block-size: calc(var(--header-h) + var(--space-12));
+      background: linear-gradient(color-mix(in oklab, var(--chalk-50) 80%, transparent) 55%, transparent);
+      pointer-events: none;
     }
     .hero__wrap {
       align-self: end;
