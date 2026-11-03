@@ -1,0 +1,177 @@
+#!/usr/bin/env node
+// Правило 5 % для полос-предупреждений ипотеки (70 §70.4.6, D85 п. 3, 30 §30.18). usage:
+//   node scripts/qa/ad-area.mjs (--dist <dir> | <base>) [T18 /url …] [--write] [--json file]
+//   · страницы — эталоны/URL или (по умолчанию) все HTML сборки с section[data-ad="mortgage|installment"];
+//   · ширины 360, 390, 768, 1280, 1440; состояния — SSR и худшие по hash калькулятора (комбо, комбо + ошибка взноса);
+//   · проверка (CI): каждая .ad-warn — во всю ширину секции, площадь ≥ 5 % секции, padding-block ≤ 12, текст ≥ 70 % высоты
+//     полосы, без min-block-size; секция ≤ 1 400 px на 360 и ≤ 900 на 1440; у mortgage — обе фразы 70; ad.warnFs ∈ {18, 20, 24};
+//   · --write (вне CI): наименьший кегль {18, 20, 24} по группам s · m · l (< 37.5em · 37.5–64em · ≥ 64em), при котором
+//     обе полосы ≥ 5 % во всех состояниях → src/data/tokens.json (ad.warnFs) и npm run tokens; коммит — через core.
+// --dist поднимает h2.mjs на свободном порту. Нет страниц с [data-ad] — пропуск (код 0). Код 1 — есть ошибки.
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { args, context, launch, line, targets, writeReport } from './cli.mjs';
+import { serveDist } from './serve.mjs';
+
+const SITE = fileURLToPath(new URL('../..', import.meta.url));
+const TOKENS = join(SITE, 'src/data/tokens.json');
+export const WIDTHS = [360, 390, 768, 1280, 1440];
+export const SIZES = [18, 20, 24];
+export const SHARE = 0.05;
+export const PAD_MAX = 12;
+export const FILL = 0.7;
+export const HEIGHT_MAX = { 360: 1400, 1440: 900 };
+/** Худшие состояния калькулятора (hash, SPEC §4.1): программа комбо, комбо с ошибкой взноса */
+export const STATES = ['', '#prog=combo', '#prog=combo&down=0'];
+export const PHRASES = ['Изучите все условия кредита (займа)', 'Оценивайте свои финансовые возможности и риски'];
+/** Группа брейкпоинта токена --ad-warn-fs-{s|m|l} */
+export const groupOf = (/** @type {number} */ w) => (w < 600 ? 's' : w < 1024 ? 'm' : 'l');
+
+/**
+ * Замер секций [data-ad] в странице (сериализуется Playwright)
+ * @returns {{ kind: string, w: number, h: number, warns: { w: number, h: number, inner: number, padTop: number, padBottom: number, textH: number, minH: string, text: string }[], text: string }[]}
+ * inner — ширина содержимого секции (полоса «во всю ширину»)
+ */
+export function probeAd() {
+  const range = document.createRange();
+  return [...document.querySelectorAll('section[data-ad]')].map((sec) => {
+    const cs = getComputedStyle(sec);
+    const r = sec.getBoundingClientRect();
+    const inner =
+      r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+    const warns = [...sec.querySelectorAll('.ad-warn')].map((el) => {
+      const ws = getComputedStyle(el);
+      const b = el.getBoundingClientRect();
+      range.selectNodeContents(el);
+      const rects = [...range.getClientRects()].filter((x) => x.width > 1 && x.height > 1);
+      const textH = rects.length ? Math.max(...rects.map((x) => x.bottom)) - Math.min(...rects.map((x) => x.top)) : 0;
+      return {
+        w: b.width,
+        h: b.height,
+        inner,
+        padTop: parseFloat(ws.paddingTop),
+        padBottom: parseFloat(ws.paddingBottom),
+        textH,
+        minH: ws.minHeight,
+        text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      };
+    });
+    return {
+      kind: /** @type {HTMLElement} */ (sec).dataset.ad ?? '',
+      w: r.width,
+      h: r.height,
+      warns,
+      text: (sec.textContent ?? '').replace(/\s+/g, ' '),
+    };
+  });
+}
+
+/**
+ * Вердикт по замеру секции на ширине w
+ * @param {ReturnType<typeof probeAd>[number]} s
+ * @param {number} w
+ */
+export function judgeAd(s, w) {
+  const errors = [];
+  const A = s.w * s.h;
+  if (s.kind === 'mortgage')
+    for (const p of PHRASES) if (!s.text.includes(p)) errors.push(`[ad-area] mortgage: нет фразы «${p}» (70 §70.4.6)`);
+  if (s.kind === 'mortgage' && s.warns.length < 2) errors.push(`[ad-area] mortgage: полос .ad-warn ${s.warns.length} < 2`);
+  const max = HEIGHT_MAX[/** @type {360 | 1440} */ (w)];
+  if (max && s.h > max) errors.push(`[ad-area] ${s.kind}: секция ${Math.round(s.h)} px > ${max} на ${w}`);
+  for (const [i, x] of s.warns.entries()) {
+    const at = `${s.kind} .ad-warn ${i + 1} «${x.text.slice(0, 32)}»`;
+    const share = (x.w * x.h) / A;
+    if (share < SHARE) errors.push(`[ad-area] ${at}: ${(share * 100).toFixed(1)} % площади секции < 5 %`);
+    if (x.w < x.inner - 1) errors.push(`[ad-area] ${at}: ширина ${Math.round(x.w)} < ${Math.round(x.inner)} (во всю ширину)`);
+    if (Math.max(x.padTop, x.padBottom) > PAD_MAX)
+      errors.push(`[ad-area] ${at}: padding-block ${Math.max(x.padTop, x.padBottom)} > ${PAD_MAX}`);
+    if (x.h && x.textH / x.h < FILL) errors.push(`[ad-area] ${at}: текст ${Math.round((x.textH / x.h) * 100)} % высоты полосы < 70 %`);
+    if (!/^(auto|0px)$/.test(x.minH)) errors.push(`[ad-area] ${at}: min-block-size ${x.minH} (полосу заполняет текст)`);
+  }
+  return errors;
+}
+
+/** Страницы сборки с section[data-ad] */
+export function pagesWithAd(/** @type {string} */ dist) {
+  return readdirSync(dist, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile() && e.name.endsWith('.html'))
+    .map((e) => join(e.parentPath, e.name))
+    .filter((f) => /<section\b[^>]*\sdata-ad="(?:mortgage|installment)"/.test(readFileSync(f, 'utf8')))
+    .map(
+      (f) =>
+        `/${relative(dist, f)
+          .replace(/\\/g, '/')
+          .replace(/(^|\/)index\.html$/, '$1')}`,
+    );
+}
+
+if (import.meta.main) {
+  const a = args();
+  const json = a.opt('--json');
+  const distArg = a.opt('--dist');
+  const write = a.flag('--write');
+  const T = JSON.parse(readFileSync(TOKENS, 'utf8'));
+  const errors = [];
+  for (const [k, v] of Object.entries(T.ad.warnFs))
+    if (!SIZES.includes(/** @type {number} */ (v))) errors.push(`[ad-area] tokens.json ad.warnFs.${k} = ${v} — не из ${SIZES.join(' · ')}`);
+  const server = distArg ? await serveDist(resolve(SITE, distArg)) : null;
+  const base = server?.base ?? a.rest.shift();
+  if (!base) {
+    console.error('usage: node scripts/qa/ad-area.mjs (--dist <dir> | <base>) [T18 /url …] [--write] [--json file]');
+    process.exit(2);
+  }
+  const rest = a.rest;
+  // targets([]) — все эталоны; здесь пустой список страниц с [data-ad] — пустой обход
+  const found = distArg && !rest.length ? pagesWithAd(resolve(SITE, distArg)) : [];
+  const items = rest.length ? targets(rest) : found.length ? targets(found) : [];
+  if (!items.length) {
+    line('ok', 'ad-area: страниц с section[data-ad] нет — пропуск');
+    await server?.stop();
+    for (const e of errors) line('fail', e);
+    writeReport(json, { errors, warnings: [], skip: 'нет страниц с [data-ad]' });
+    process.exit(errors.length ? 1 : 0);
+  }
+  const sizes = write ? SIZES : [null];
+  /** @type {Record<string, Record<number, boolean>>} — группа → кегль → обе полосы ≥ 5 % везде */
+  const fits = { s: {}, m: {}, l: {} };
+  const browser = await launch();
+  try {
+    for (const w of WIDTHS) {
+      const ctx = await context(browser, w, 900);
+      const g = groupOf(w);
+      for (const fs of sizes) {
+        for (const it of items)
+          for (const st of STATES) {
+            const page = await ctx.newPage();
+            await page.goto(base + it.url + st, { waitUntil: 'load' });
+            if (fs) await page.addStyleTag({ content: `:root{--ad-warn-fs-${g}:${fs / 16}rem !important}` });
+            await page.waitForTimeout(st ? 600 : 200); // калькулятор читает hash (остров по intent — SSR-состояние)
+            for (const s of await page.evaluate(probeAd)) {
+              const e = judgeAd(s, w).map((x) => `${x} · ${w} ${it.key}${st}${fs ? ` · ${fs}px` : ''}`);
+              if (fs) fits[g][fs] = (fits[g][fs] ?? true) && !e.some((x) => x.includes('площади секции'));
+              else errors.push(...e);
+            }
+            await page.close();
+          }
+      }
+      await ctx.close();
+    }
+  } finally {
+    await browser.close();
+    await server?.stop();
+  }
+  if (write) {
+    const pick = Object.fromEntries(Object.entries(fits).map(([g, f]) => [g, SIZES.find((x) => f[x] !== false) ?? SIZES.at(-1)]));
+    T.ad.warnFs = pick;
+    writeFileSync(TOKENS, `${JSON.stringify(T, null, 2)}\n`);
+    execFileSync(process.execPath, [join(SITE, 'scripts/build-tokens.mjs')], { stdio: 'inherit' });
+    line('ok', `ad-area --write: ad.warnFs = ${JSON.stringify(pick)} → tokens.json, tokens.css (коммит — просьбой к core)`);
+  }
+  for (const e of errors) line('fail', e);
+  if (!errors.length) line('ok', `ad-area: страниц ${items.length} × ${WIDTHS.length} ширин × ${STATES.length} состояния — полосы ≥ 5 %`);
+  writeReport(json, { errors, warnings: [] });
+  process.exit(errors.length ? 1 : 0);
+}
