@@ -3,6 +3,104 @@
 > Каркас Astro, токены, шрифты, слои JS, каркас страницы, UI-компоненты §7.3 Г, маршруты и SEO-основа. Ядро — `docs/spec/SPEC.md` §3, §6, §7; модули 30, 40, 50, 60, 70.
 > Пути — от `site/`. Порт зоны — 4401, `astro dev` — 4300 (`DEV_PORT`).
 
+## Фаза 1 · ревью r1 — правки (04.11.2026)
+
+Отчёты — `docs/reviews/zone-core-r1-{spec,design,perf}.md` (в `main`, вне git). Коммиты правок — `641b6d5`, `5c0214f` (LCP-узел).
+
+### Готовность
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 0 / 0 / 0 (314 файлов) |
+| `vitest run` | ✅ 1 529 тестов, 70 файлов (1 skip); новые — `bar.test.ts` 6 (профили бара, `#…`, малый остаток, бронь, `#quiz`, 80 §80.1), `images.test.ts` 3, `postbuild` +5 (формы `__vitePreload`, слои, размер L1), `routes` +1 (`lotPath`), `seo` +2 (title frontmatter 54–60, `h1Rest`), `published` +3 (T21p, 301-цель canonical, T16 меню), `legend` +1 (сетка Δ 0…365), `typograf` +3, `format` +1, `schema` +1 |
+| `zone-guard core` | ✅ чисто (62 файла, TODO 3) |
+| stylelint `src/styles` + `critical/` | ✅ 0 (дубли слиты) · `lint-styles` ✅ 0 |
+| Сборка зоны | ✅ 3 страницы; L1 **1 166 Б br** (меряется после замены путей, точка входа из `dist` удалена) · каркас **414** узлов (было 423) · инлайн-CSS база **6,7 КБ** (/), 404 — 7,1, карта — 7,0 · `site.css` **5,2 КБ** br (−0,03; `.site-map*`, `.site-dest*` ушли в критический CSS своих страниц, печать пришла из инлайна) · HTML 404 15,8 / карта 17,1 КБ br · frame 2,31 КБ br |
+| Браузер (Chrome, frame загружен) | ✅ Enter и Space на `[commandfor=lead]` — диалог с первого раза (1440, 390); `#napisat` с бара → Esc и ✕ → фокус на `button.bar__slot` |
+| Overflow | ✅ 0 из 18 (`/`, `/404.html`, `/karta-sayta/` × 320–1440) |
+| LH 13.6 (verify `--keep-going`) | ✅ `/karta-sayta/` mobile 100 × 4, LCP 929 мс, LCP-узел `span.rest` · `/404.html` 100 × 3, LCP 924, узел `h1`; TBT 0, CLS 0, крит. 54 / 53 КБ. Размерная строка карты одним абзацем 14/20 была крупнее `.rest` (13,8 тыс. px² против 10,1) — теперь пунктами `<li>`; H1 404 — `max(2.25rem, --fs-h2)` (17 тыс. px² против 12,4 у подписи раздела) |
+| `accept core` | ❌ только `seo-assert` (20) и `link-graph` (8): «в published(), нет в dist» и `[href]` на чужие T27 (`/o-kompanii/`, `/kontakty/`, `/faq/`…) — `deliveredFn()` qa считает T27 сданным целиком после снятия `pending` у `karta-sayta`; просьба qa — pending по варианту (`url`). С `--keep-going`: check, unit 1 530/1 531, zone-guard, contract, build, html-validate, budget, url-lock, media, overflow, layout (4 предупр. `[dialog]` — по 80 §80.1 ссылка, qa), e2e 46 ✓, transfer, glyphs, LH — ✅ |
+| Глазами | ✅ 404 (360, 768, 1024, 1440), карта сайта (320, 360, 1440), мега-меню «Проекты» 1024/1100/1280, `#menu` 390/768, бар 768, `#napisat` 768/1440, футер 1024/1440, hover шапки, печать |
+
+### По находкам
+
+| № | Находка | Итог |
+|---|---|---|
+| 1 | P0 canonical лота | ✅ `Head`: `canonical(site, pubOf(path)?.canonical ?? path)`, `og:url` — свой; `applyLifecycle()` переводит canonical c с источника 301 на цель; тест |
+| 2 | P1 title frontmatter в open | ✅ `fitTitle(…, {entry})`: первый вариант frontmatter — лимит 60, « · демо» только если итог ≤ 60; `PageMeta.titleEntry`; тест 53/54/60 графем |
+| 3 | P1 `PageEntry` без `.rest` | ✅ `h1Rest?` → `h1 {main, rest}` в `meta()`/`graph()`; тест |
+| 4 | P1 `<Img>` `size="s"` | ✅ по месту вывода: `ImgPreset.small` (`zhkMenu`, `coverRow`, `newsTile`) или px-слот `sizes` < 160 (`isSmall`); тест |
+| 5 | P1 клик по svg в острове | ✅ повтор на `closest('button,a,label')`, у SVG без `click()` — no-op |
+| 6 | P1 no-preload-helper | ✅ разбор скобок: `__VITE_PRELOAD__`, `__vite__mapDeps([…])`, `[]`, `void 0`; фабрика `import(x)`, `.then(…)`, `async` → `import("x")` или `(фабрика)()`; объявление mapDeps снимается; незнакомая форма — `null`; 2 теста |
+| 7 | P1 `popover` без значения | ✅ `popover="auto"` |
+| 8 | P1 бар catalog → `#filters` | ✅ `bar.ts` `barModel()`: «Фильтры» только при > 24 в продаже и не T29, иначе «Записаться»; `barTargets()` и тест «якоря бара — только свои» |
+| 9 | P1 `[d37]` | ✅ 404 и llms.txt — «обмен квартиры (трейд-ин)» |
+| 10 | P2 make-pdf в prebuild | ✅ `prebuild` после `catalog/client.mjs` (29 PDF, кеш), `scripts/docs` в `test:data` |
+| 11 | P2 `indexable()` и T21p | ✅ `isIndexable()`: i с группой sitemap (у T21p её нет); тест на страницах ленты |
+| 12 | P2 llms.txt | ◐ «по 4 этажа» / «7–9 этажей», D37; строки T18 и T16 добираются по важности, пока ≤ 4 096 байт — на домене демо не влезает ни одна (ЖК с `feedDescription()` — 3,6 КБ). Вопрос ядру |
+| 13 | P2 T16 в меню по алфавиту | ✅ `topFacets(6)`: студии и 1–3-комнатные + самые большие по объёму (сдача 2027, семейная), вывод — KV_FACET; тест |
+| 14 | P2 «года» в 70 | ✅ `dateLegal()` — Dz В/Г, `price`, демо-футер, `HorizonMeter`; `hoursLegal()` — «… по Москве» в футере и на 404; мета — `dateText()` |
+| 15 | P2 prod: `sameAs`, `geo` | ✅ `sameAs()` — внешние https-каналы (в демо пусто), `geo()` у `#office` — по `salesOffices[].geo` (просьба data, `TODO(data)`) |
+| 16 | P2 печать | ✅ `.demo-bar` скрыта, строка «Демо-проект: компания и цены вымышлены · {URL}» — `.u-print` в `[data-nosnippet]` |
+| 17 | P2 `.sheet__in` | ✅ явная высота (92dvh · 100dvh · `#napisat` 100dvh − 48), шапка sticky |
+| 18 | P2 номера разрешений | ✅ `tp()`: номер из 4+ групп — U+2011; мета — обычный дефис |
+| 19 | P2 L1 | ✅ `query` будится как `idle`; `ZONES` + `media`; `url.lot` = `lotPath` (91 Б br против 2 116); `@__PURE__` в `routes.ts`, `query.ts` (`parse`+`normalize` 974 Б вместо 1 307); порядок `@layer` — postbuild шаг 0b. ✗ `#prog=` — **не включён** по ревью buy r1 perf (CLS 0,19), строка — комментарием |
+| 20 | P2 входящие | ✅ разобраны — «Входящие (ответы)» ниже |
+| 21 | P0 Enter/Space на `#lead` | ✅ повтор клика `setTimeout`; проверено в браузере |
+| 22 | P1 фокус с бара | ✅ `visibility var(--bar-vis, 0s)`: появляется сразу, прячется с задержкой; страховка `initFocusReturn()` во frame; проверено. CSS 40 §40.6.4 — правка спецификации, вопрос ядру |
+| 23 | P1 мега-меню 64–79.99em | ✅ `.mega__card` `minmax(0, 1fr)`, бейдж переносится; метка ИИ «ИИ»; снимки 1024/1100/1280 |
+| 24 | P2 hover шапки | ✅ подчёркивание 2 px (offset .35em) по hover и у `aria-expanded`, `--dur-2` в no-preference |
+| 25 | P2 имена ЖК рвутся | ✅ `tp()`: U+00A0 внутри «…»/„…“ из 1–2 слов ≤ 24 знаков; подписи меню, футера и `#menu` — через `tp()` |
+| 26 | P2 размерная строка карты | ✅ обычный регистр `--fs-sm` stone-700; пункты `<li>` nowrap, «·» — `::after` (не начинает строку; LCP — `.rest`) |
+| 27 | P2 `#menu` 37.5–64em | ✅ панель 480 у inline-end, кнопки по содержимому |
+| 28 | P2 бар на планшете | ✅ `@container bar (width >= 37.5em)` — ряд ≤ 30rem по центру |
+| 29 | P2 футер ≥ 64em | ✅ подписи 600 14/20 night-text (30 §30.8); 64–79.99em — «Связь» строкой, 4 колонки (`Квартиры` 1.25fr); ≥ 80em — 5 равных |
+| 30 | P2 404 | ✅ одна линия горизонта во всю ширину, колонки без линий, `--section-y`, ≥ 64em справа «Офис · часы · номер» (7/5) |
+| 31 | P2 цели < 24 | ✅ ссылки `.disclaimer` (DemoBar, «наш.дом.рф») — зона `::before` −4/−2; ссылки карты сайта < 64em — 40 px |
+| 32 | P2 cookie фокус | ✅ перед скрытием — фокус на `#main` |
+| 33 | P2 `<Sheet>` ≥ 37.5em | ✅ поля 24 |
+| 34 | P2 шапка 1440 (D116) | ✗ вопрос ядру: порог 100em — D116; `@container` шапки — после решения |
+| 35 | P2 «Евро-4 86 м²» | ✗ вопрос ядру: формат 50 §50.12 `{short} {S}` |
+| 36 | P1 `site.css` > 12 | ◐ `.site-map*`, `.site-dest*` — критический CSS своих страниц (`components/layout/critical/`): −0,5 КБ br на всех страницах; доли зон и гейт — вопрос ядру и qa |
+| 37 | P1 `url.lot()` | ✅ см. 19; `lotSlots()` переводит data (просьба) |
+| 38 | P2 инлайн-CSS | ◐ печать — в `site.css` (−177 Б инлайна), иконки 1Э без ≡ и ▶ (каркас −9 узлов); `.subnav`/`.cookie` в инлайне остаются — они в 1Э своих страниц; бюджет базы — D ядра, гейт — qa |
+| 39 | P2 LCP cookie на desktop с Метрикой | ✗ вопрос ядру: текст 70 нормативен, площадь ≈ 19–30 тыс. px² при любом кегле; время LCP = FCP. Варианты — D для `ym` в `templates.json.lcp` или короткая форма на desktop |
+| 40 | P2 `[chrome-dom]` и span дефисов | ✗ не сейчас: U+2011/U+2060 вместо `span.nowrap` в `<a>` и H1 меняет `textContent` для `[h1-title]`, `[jsonld-visible]` гейтов qa-gates — предложено им; каркас 414 (запас 36) |
+| 41 | P2 вордмарк 3,4 КБ | ✅ 1 945 Б raw / 874 br (было 3 375 / 1 332): координаты ×1/4, относительные команды (`wordmark.py --compact`) |
+| 42 | P2 `:has()` при открытии диалога | ✗ отклонено пока: блокировка прокрутки и скрытие бара должны работать и до L2 (диалоги открывает нативный `command`); INP 56–80 ≤ 100 — в бюджете |
+| 43 | P2 `BOOT_MAX` | ✅ меряет текст после замены путей; точка входа удаляется из `dist` |
+
+### Входящие (ответы, этап «ревью r1»)
+
+- **catalog:** бар малого остатка ✅, `url.lot` ✅ (`lotPath`), `query` по idle ✅, `@layer` ✅ (postbuild), `popover` ✅, `.sheet__in` ✅, ♡ ⇄ в формате 80 §80.12 ✅ (до `lib/storage.ts` — локально), тексты 20 §20.21 ✅, `[data-end]` в предохранителе ✅. **lot:** canonical ✅, бар брони ✅, `<tab-set>` ✅, клик по иконке ✅, `@layer` ✅, иконки вьюера (спрайт media) ✅; ранний тап шахматки — ✗ бюджет L1, предложение `data-load` в их ящике; `PlanCardProps.priority?` — вопрос ядру.
+- **convert:** no-preload-helper ✅, `tpl-napisat` ✅, `#quiz` в баре ✅, H1 T27 ✅, правило 80 §80.1 ✅, `actions.ts` — формат до `lib/storage.ts`; `callback` шаблоном — D ядра; `island:load` — не нужен. Ревью convert r1: «бульвар, 12» — U+00A0 перед коротким числом ✅, цель «наш.дом.рф» ✅.
+- **media:** prebuild (кропы, OG) ✅, `MediaFrame` ✅, метка ИИ ✅, `ZONES` ✅, JPEG ≤ источника ✅, ширины к источнику ✅, фавиконы ✅, спрайт ✅, IPTC ✅, `play` не инлайн ✅; ратификация 30 §30.16 — ядру; `[icon-size]` — не делал (размер задаёт CSS).
+- **complex:** `SectionHeader line` ✅, метка ИИ < 160 ✅, `popover` ✅, подменю под hero T03 ✅, карта сайта без T03 в `[link-graph]` ✅ (`<header>` → `<div>`), PDF ✅; `<Img altSuffix?>`, длина T03 — ядру.
+- **content:** `entry` T22/T23a в `pageCtx` ✅, `expand()` подписей ✅, пресеты `newsTile`/`articleCover` ✅, комментарий `heading-ids` ✅; «IP» в `[latin]` — ядру.
+- **buy:** `#prog=` — отложен по их ревью perf; крошки на мобайле ✅ (маска по прокрутке); `[hyphen]` ✅; `[css-set]`, D85, `[data-hide-bar]`, `DisclosureLine.href?` — ядру; фокус-кольцо — ответ в ящике.
+- **data:** make-pdf ✅, `scripts/docs` в `test:data` ✅, `legend.q()` ✅, `lotPath` — просьба им; ратификация, D66, D32, D93 — ядру.
+- **qa / qa-gates:** `[hyphen]` ✅, дубли stylelint ✅, Enter/Space ✅, возврат фокуса ✅, 80 §80.1 на 404 ✅, `[d37]` ✅, `iptc` ✅, печать ✅, «года» ✅, «наш.дом.рф ↗» ✅; `[latin]` «JavaScript», D89 п. 6 и бар, сверка Dz, `numberOfRooms` студии — ядру. **plans:** `genplan --check` — когда скрипт придёт в `main`.
+
+### Вопросы к ядру (новые)
+
+1. llms.txt: состав 50 §50.11 (строки T16, T18) против «≤ 4 КБ» — на домене демо ЖК с `feedDescription()` занимают 3,6 КБ.
+2. D116: порог полной шапки — `@container` шапки (≈ 1 312 px) вместо 100em (п. 34).
+3. 50 §50.12: подпись планировки «Евро-4 · 86 м²» вместо «Евро-4 86 м²» (п. 35).
+4. 40 §40.6.4: CSS скрытия бара — `visibility` с задержкой только при уходе (п. 22).
+5. D для долей `site.css` по зонам и бюджета базы инлайна core (п. 36, 38).
+6. LCP cookie на desktop с Метрикой (п. 39); бюджет L1 для повтора тапа шахматки (lot); `<Img altSuffix?>` (complex); `PlanCardProps.priority?` (lot); `[data-hide-bar]`, `DisclosureLine.href?`, `[css-set]` LotCard на T18/T20 (buy).
+
+### Как запускать (ревью r1)
+
+```bash
+export PATH=/opt/homebrew/opt/node@24/bin:$PATH
+cd /Users/ak/sources/experiments/realty-site/.wt/core
+bash ../../.builds/slot.sh bash site/scripts/qa/zone.sh build core && bash site/scripts/qa/zone.sh serve core &
+cd site && node .cache/core-qa/interact.mjs https://localhost:4401      # Enter/Space на #lead, фокус с бара (вне git)
+node .cache/core-qa/states.mjs https://localhost:4401 <out>             # мега-меню, #menu, шторки, бар, футер, печать
+python3 -I src/components/ui/brand/wordmark.py --compact <svg>          # сжатие вордмарка
+```
+
 ## Фаза 1 · этап 2 — входящие зон и полировка каркаса (03.11.2026)
 
 ### Готовность
@@ -282,3 +380,7 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 - accept 2026-11-03 18:50 · `fabe4e0` · verify --zone core: ❌ красный (dist-report/verify.md) — `lint-styles` EISDIR на симлинке медиа worktree (qa); прочее — см. «Фаза 1 · этап 1»
 
 - accept 2026-11-03 19:41 · `bbf2c51` · verify --zone core: ❌ красный (dist-report/verify.md) — `lint-styles` ENOENT на висячем симлинке `src/assets/media` worktree (qa), `unit` — таймаут `spike-lib.test.ts` под load ≈ 18 (отдельно зелёный); с `--skip lint-styles`: check, unit 730/731, zone-guard, contract, build, budget, seo-assert, link-graph, uniqueness — ✅, красные только чужие `html-validate` (JSON обрезан без `-c`, qa; с конфигом — 0) и `feeds-assert` (88 `[yml]` param по справке — data ↔ qa-gates); LH и overflow — вручную ✅ (раздел «Фаза 1 · этап 2»)
+
+- accept 2026-11-03 23:06 · `641b6d5` · verify --zone core: ❌ красный (dist-report/verify.md) — `seo-assert`, `link-graph` по чужим T27 (pending по шаблону, qa); с `--keep-going` ещё `lh` `[lcp-element]` (исправлено в `5c0214f`)
+
+- accept 2026-11-03 23:34 · `5c0214f` · verify --zone core: ❌ красный (dist-report/verify.md) — только `seo-assert` (20) и `link-graph` (8): T27 других зон нет в `dist`, а `deliveredFn()` qa считает T27 сданным по `karta-sayta` (просьба qa); `--keep-going` — остальное ✅, LH 100
