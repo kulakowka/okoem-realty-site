@@ -52,11 +52,11 @@ exports[`YRL realty: структура и данные > снапшот офф�
   <unit>кв. м</unit>
  </area>
  <living-space>
-  <value>27.24</value>
+  <value>27.64</value>
   <unit>кв. м</unit>
  </living-space>
  <kitchen-space>
-  <value>21.83</value>
+  <value>21.84</value>
   <unit>кв. м</unit>
  </kitchen-space>
  <image tag="plan">https://okoem.example/plans/tz-3e-72m.png</image>
