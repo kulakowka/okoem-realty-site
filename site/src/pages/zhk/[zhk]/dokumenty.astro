@@ -6,7 +6,8 @@
 // [data-queue-status=built] (без эскроу и декларации, гейт [built]). Фоны — base / alt по очереди. Бар zhk.
 import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
-import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/text.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/docs.css';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
@@ -18,7 +19,7 @@ import EscrowSteps from '~/components/zhk/stub/EscrowSteps.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { zhkBySlug } from '~/components/layout/chrome-data';
-import { docGroups, escrowBank, zhkDocs } from '~/components/zhk/docs';
+import { docGroups, eisgsHref, escrowBank } from '~/components/zhk/docs';
 import { published } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
@@ -38,14 +39,20 @@ const m = meta('T14', { path });
 const presale = z.saleState === 'presale';
 const groups = docGroups(z);
 const bank = escrowBank(z);
-const ext = zhkDocs(z)[0]?.eisgsUrl ?? 'https://xn--80az8a.xn--d1aqf.xn--p1ai/';
+const ext = eisgsHref([z]);
 const ctx: LeadContext = { zhk: z.id };
 // фоны после hero: группы, эскроу, concept — alt / base по очереди; B13 — следующий; B14 — dark (20 §20.0)
 const blocks = groups.length + (bank ? 1 : 0) + (z.conceptQueues.length ? 1 : 0);
 const surf = (i: number) => (i % 2 === 1 ? 'surface--alt' : undefined);
 ---
 
-<Base page="ui" barProfile="zhk" leadForms={presale ? ['viewing'] : []} leadContext={ctx}>
+<Base
+  page="ui"
+  barProfile="zhk"
+  leadForms={presale ? ['viewing'] : []}
+  leadContext={ctx}
+  dates={{ start: presale && z.salesStart ? [z.salesStart] : [] }}
+>
   <Head slot="head" {...m} jsonld={graph('T14', { path })} />
   <section slot="hero" class="hero hero--text">
     <Breadcrumbs items={crumbs(path)} />

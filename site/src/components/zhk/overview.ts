@@ -8,7 +8,7 @@ import { FORMS, plural } from '~/lib/plural';
 import { facetLabel, ifPublished } from '~/lib/published';
 import { url, type Tip } from '~/lib/routes';
 import type { Poi, ProjectId, Promo, ViewId, ZhkView } from '~/types/catalog';
-import { portfolio, zhkHorizon } from './data';
+import { portfolio, SEP, zhkHorizon } from './data';
 
 /** Текст с ценами: строки — как есть, `{price}` — `<span data-price>` (D105, [price-attr]) */
 export type Part = string | { price: number; text: string };
@@ -69,7 +69,7 @@ const NATURE_NEAR: Partial<Record<ViewId, string>> = {
   valley: 'у реки',
 };
 export const whereHero = (z: ZhkView) =>
-  [z.locality, NATURE_NEAR[zhkHorizon(z.id).side], `${z.km}${NBSP}км от МКАД`].filter(Boolean).join(' · ');
+  [z.locality, NATURE_NEAR[zhkHorizon(z.id).side], `${z.km}${NBSP}км от МКАД`].filter(Boolean).join(SEP);
 
 export interface HeroFacts {
   parts: Part[];
@@ -83,13 +83,63 @@ export function heroFacts(z: ZhkView, builtYear?: string): HeroFacts {
   return { parts: [...head, ...(z.priceFrom === null ? [] : [money(z.priceFrom), ' · '])], count: z.counts.free };
 }
 
-/** Бейдж стадии hero: sale — «Ввод — {quarter}», built — «Сдан · ключи сразу», presale — «Старт продаж {date}» */
+/** Бейдж стадии hero: sale — «Ввод — {quarter}», built — «Сдан · ключи сразу», presale — «Старт продаж {date}»,
+ *  после старта — «Продажи 1-й очереди открыты» (70 §70.6.4 п. 2: открыта только vl-1, D82) */
 export function heroStage(z: ZhkView): { kind: 'neutral' | 'ok' | 'brand'; icon?: string; text: string; after?: string; date?: string } {
   if (z.saleState === 'built') return { kind: 'ok', icon: 'key-round', text: 'Сдан · ключи сразу' };
   if (z.saleState === 'presale' && z.salesStart)
-    return { kind: 'brand', text: `Старт продаж ${dayMonth(z.salesStart)}`, after: 'Продажи открыты', date: z.salesStart };
+    return { kind: 'brand', text: `Старт продаж ${dayMonth(z.salesStart)}`, after: SALES_OPEN_SHORT, date: z.salesStart };
   return { kind: 'neutral', icon: 'hard-hat', text: z.readyQuarter ? `Ввод — ${quarterText(z.readyQuarter)}` : 'Строится' };
 }
+
+// ── presale до и после старта продаж (D83, 70 §70.3.5, §70.6.4 п. 2): в SSR — обе версии, data-before / data-after ──
+
+/** Текст после старта продаж — дословно 70 §70.6.4 п. 2 (+ [Перезвоните мне]) */
+export const SALES_OPEN = 'Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж';
+/** Бейдж и чип — первая часть той же фразы */
+export const SALES_OPEN_SHORT = 'Продажи 1-й очереди открыты';
+
+export interface Versions {
+  before: string;
+  after: string;
+  /** Дата переключения — salesStart (L0: started-{yyyymmdd}) */
+  date: string;
+}
+export interface PresaleCopy {
+  /** Лид B03 «Планировки» */
+  plans: Versions;
+  /** Подпись демонстрационного зала B14 (D9: со {salesStart}) */
+  showroom: Versions;
+  /** H2 B14: до — лист ожидания, после — офис продаж и [Перезвоните мне] */
+  final: Versions;
+}
+/** Тексты presale с датой старта; без даты — null (до- и после-версий нет, текст нейтральный) */
+export function presaleCopy(z: Pick<ZhkView, 'saleState' | 'salesStart'>): PresaleCopy | null {
+  if (z.saleState !== 'presale' || !z.salesStart) return null;
+  const date = z.salesStart;
+  const on = dateText(date);
+  const v = (before: string, after: string): Versions => ({ before, after, date });
+  return {
+    plans: v(
+      `Цены со старта продаж. Квартиры начнём бронировать со старта — ${on}: оставьте номер, и мы сообщим первыми.`,
+      `${SALES_OPEN}.`,
+    ),
+    showroom: v(
+      `Покажем макет, материалы и вид с участка. Квартиры начнём бронировать со старта продаж — ${on}.`,
+      `Покажем макет, материалы и вид с участка. ${SALES_OPEN}.`,
+    ),
+    final: v('Узнать о старте продаж первым', SALES_OPEN),
+  };
+}
+
+/** Свободные лоты словами: таунхаусы — не «квартиры» (СГ: «11 квартир и 2 таунхауса»; 70 §70.7) */
+export function lotsWhat(total: number, townhouses: number): string {
+  const flats = total - townhouses;
+  if (!townhouses) return plural(total, FORMS.apartment);
+  return flats ? `${plural(flats, FORMS.apartment)} и${NBSP}${plural(townhouses, FORMS.townhouse)}` : plural(townhouses, FORMS.townhouse);
+}
+/** «11 квартир и 2 таунхауса» в продаже у ЖК (counts.free включает ТХ) */
+export const freeWhat = (z: Pick<ZhkView, 'counts'>) => lotsWhat(z.counts.free, z.counts.freeTownhouses);
 
 // ── B03 «Квартиры в продаже» (sale/built): по типам → T05 (нет посадочной — T04) ──
 
@@ -146,12 +196,10 @@ export function aptLead(z: ZhkView): Part[] {
   const s = lotStats(lotsOf({ projectId: z.id }));
   if (!s.count || s.min === null || s.Smin === null || s.Smax === null)
     return ['Сейчас свободных квартир нет — перезвоним, когда появятся.'];
-  const flats = s.count - z.counts.freeTownhouses;
-  const what = z.counts.freeTownhouses
-    ? `${plural(flats, FORMS.apartment)} и ${plural(z.counts.freeTownhouses, FORMS.townhouse)}`
-    : plural(flats, FORMS.apartment);
+  const what = lotsWhat(s.count, z.counts.freeTownhouses);
   const area = (n: number) => String(n).replace('.', ',');
-  return [`${what} в продаже `, money(s.min), ` — площадью ${area(s.Smin)}–${area(s.Smax)}${NBSP}м². Цены на ${dateText(s.asOf)}.`];
+  // тире — к цене (U+00A0): «— площадью» не начинает строку
+  return [`${what} в продаже `, money(s.min), `${NBSP}— площадью ${area(s.Smin)}–${area(s.Smax)}${NBSP}м². Цены на ${dateText(s.asOf)}.`];
 }
 
 /** B03 presale: 6 планировок по возрастанию цены → T06 */
@@ -171,32 +219,44 @@ export interface HouseRow {
 const HOUSE_FORMS = ['дом', 'дома', 'домов'] as const;
 /** Голова диапазона: «Корпуса», «Дома», «Блоки» (по первому слову имени «Корпус 4», «Дом 1», «Блок Т2») */
 const MANY: Record<string, string> = { Корпус: 'Корпуса', Дом: 'Дома', Блок: 'Блоки' };
+type Building = ReturnType<typeof buildingsOf>[number];
+/** Срок строки: «сдан в 2022» (диапазон — «сданы»), иначе «ввод IV кв. 2028» */
+const readyOf = (b: Building, many: boolean) =>
+  b.builtDate ? `${many ? 'сданы' : 'сдан'} в ${b.builtDate.slice(0, 4)}` : `ввод ${quarterText(b.readyQuarter)}`;
 /**
  * Строки списка генплана: корпус с шахматкой — своей строкой; подряд идущие корпуса без шахматки с одной этажностью,
- * числом ТХ и сроком — одной строкой-диапазоном («Дома 1–8 · 4 этажа · сдан в 2022 · 3 в продаже»; у СГ 20 строк → 3)
+ * видом и сроком — одной строкой-диапазоном («Дома 1–8 · 4 этажа · сданы в 2022 · 3 в продаже»; у СГ 20 строк → 3).
+ * Число ТХ и «в продаже» у диапазона — суммой по группе (не число одного блока)
  */
 export function houseRows(z: ZhkView): HouseRow[] {
   const sale = isSale(z);
-  const groups: { bs: ReturnType<typeof buildingsOf>; key: string; chess: string | null }[] = [];
+  const groups: { bs: Building[]; key: string; chess: string | null }[] = [];
   for (const b of buildingsOf(z.id)) {
-    const ready = b.builtDate ? `сдан в ${b.builtDate.slice(0, 4)}` : `ввод ${quarterText(b.readyQuarter)}`;
-    const key = [plural(b.floors, FORMS.floor), b.kind === 'townhouseBlock' ? plural(b.counts.total, FORMS.townhouse) : undefined, ready]
-      .filter(Boolean)
-      .join(' · ');
+    const key = [b.floors, b.kind, readyOf(b, false)].join('|');
     const chess = b.chess && ifPublished(b.chess) ? b.chess : null;
     const last = groups.at(-1);
     const word = b.name.split(' ')[0] ?? '';
     if (last && !chess && !last.chess && last.key === key && last.bs[0]?.name.startsWith(`${word} `)) last.bs.push(b);
     else groups.push({ bs: [b], key, chess });
   }
-  return groups.map(({ bs, key, chess }) => {
+  return groups.map(({ bs, chess }) => {
     const [first] = bs;
     const end = bs.at(-1);
     if (!first || !end) throw new Error('[zhk] пустая группа корпусов');
+    const many = bs.length > 1;
     const [word = '', num = ''] = first.name.split(' ');
-    const name = bs.length > 1 ? `${MANY[word] ?? word} ${num}–${end.name.split(' ')[1] ?? ''}` : first.name;
-    const free = bs.reduce((n, b) => n + b.counts.free, 0);
-    return { name, line: sale && free ? `${key} · ${free}${NBSP}в${NBSP}продаже` : key, chess };
+    const name = many ? `${MANY[word] ?? word} ${num}–${end.name.split(' ')[1] ?? ''}` : first.name;
+    const sum = (f: (b: Building) => number) => bs.reduce((n, b) => n + f(b), 0);
+    const th =
+      first.kind === 'townhouseBlock'
+        ? plural(
+            sum((b) => b.counts.total),
+            FORMS.townhouse,
+          )
+        : undefined;
+    const line = [plural(first.floors, FORMS.floor), th, readyOf(first, many)].filter(Boolean).join(SEP);
+    const free = sum((b) => b.counts.free);
+    return { name, line: sale && free ? `${line}${SEP}${free}${NBSP}в${NBSP}продаже` : line, chess };
   });
 }
 /** «6 корпусов» / «3 дома и 3 блока таунхаусов» — подпись генплана */
@@ -243,8 +303,8 @@ export const poiSource = (zhk: ProjectId) => {
   const s = poiOf(zhk)[0]?.source;
   return s ? `${s.title}, ${s.method}, ${dateText(s.asOf)}` : '';
 };
-/** Метод замера дороги (Project.minsToMkad.method — проекции нет, просьба data) */
-// TODO(data): minsToMkad.method в ZhkView (§7.3 А2 — сырой Project компонентам нельзя; просьба в .builds/inbox/data.md)
+/** Метод замера дороги: ZhkView.minsToMkad.method есть в zone/data (r1) — до синхронизации data → main читаем Project */
+// TODO(data): z.minsToMkad.method после влития zone/data в main (§7.3 А2; ревью data r3)
 export const roadMethod = (zhk: ProjectId) => getCatalog().projects.find((p) => p.id === zhk)?.minsToMkad.method ?? '';
 
 // ── B12 «Другие проекты»: 2–3 ЖК, сначала того же класса (50 §50.12) ──
@@ -291,10 +351,11 @@ function readyAnswer(z: ZhkView): string {
 }
 
 function finishAnswer(z: ZhkView): string {
-  const ups = getCatalog().projects.find((p) => p.id === z.id)?.finish.upgrades ?? []; // TODO(data): finishUpgrades в ZhkView
+  // TODO(data): z.finishUpgrades (FinishId[]) после влития zone/data в main (ревью data r3) — до него Project
+  const ups = (getCatalog().projects.find((p) => p.id === z.id)?.finish.upgrades ?? []).map((u) => u.id);
   const base = finishLabel(z.finish).toLowerCase();
   const opt = ups.length
-    ? ` За доплату — ${ups.map((u) => finishLabel(u.id).toLowerCase()).join(' или ')}: стоимость указана в карточке квартиры.`
+    ? ` За доплату — ${ups.map((u) => finishLabel(u).toLowerCase()).join(' или ')}: стоимость указана в карточке квартиры.`
     : '';
   return `Квартиры передаются ${z.finish === 'none' ? 'без отделки' : `с отделкой: ${base}`}.${opt} Образцы — в ${
     z.office.kind === 'showroom' ? 'демонстрационном зале' : z.office.kind === 'pavilion' ? 'павильоне продаж' : 'офисе продаж'
@@ -302,17 +363,16 @@ function finishAnswer(z: ZhkView): string {
 }
 
 function priceAnswer(z: ZhkView): Part[] {
-  if (z.saleState === 'presale')
+  // FAQ попадает и в FAQPage (JSON-LD без версий до/после): presale — без будущего времени, дата — фактом (D83)
+  if (z.saleState === 'presale') {
+    const start = z.salesStart ? `Бронь — со старта продаж, ${dateText(z.salesStart)}.` : 'Бронь — со старта продаж.';
     return z.priceFrom === null
-      ? ['Цены объявим со старта продаж.']
-      : [
-          `Цены со старта продаж — `,
-          money(z.priceFrom),
-          ` на ${dateText(asOf())}. Квартиры начнём бронировать со старта продаж${z.salesStart ? ` — ${dateText(z.salesStart)}` : ''}. Цена одна при любом способе оплаты.`,
-        ];
+      ? [`Цены — со старта продаж. ${start}`]
+      : [`Цены со старта продаж — `, money(z.priceFrom), ` на ${dateText(asOf())}. ${start} Цена одна при любом способе оплаты.`];
+  }
   if (z.priceFrom === null || z.priceTo === null) return ['Сейчас свободных квартир нет. Перезвоним, когда появятся.'];
   return [
-    `${plural(z.counts.free, FORMS.apartment)} в продаже на ${dateText(asOf())}: `,
+    `${freeWhat(z)} в продаже на ${dateText(asOf())}: `,
     money(z.priceFrom),
     ' до ',
     { price: z.priceTo, text: `${mln(z.priceTo)}${NBSP}млн${NBSP}₽` },
@@ -324,7 +384,7 @@ function buyAnswer(z: ZhkView): string {
   if (z.saleState === 'built')
     return 'По договору купли-продажи: полной оплатой, в ипотеку или с обменом вашей квартиры. Бронь бесплатная, ключи — после сделки.';
   if (z.saleState === 'presale')
-    return `Бронировать квартиры начнём со старта продаж${z.salesStart ? ` — ${dateText(z.salesStart)}` : ''}. Сейчас можно записаться в демонстрационный зал и оставить номер: сообщим о старте первыми. Покупка — по ДДУ с оплатой через эскроу-счёт.`;
+    return `Бронь — со старта продаж${z.salesStart ? `, ${dateText(z.salesStart)}` : ''}; покупка — по ДДУ с оплатой через эскроу-счёт. В демонстрационном зале — макет, материалы и вид с участка: запишитесь на показ.`;
   return 'По договору участия в долевом строительстве, оплата — через эскроу-счёт в банке. Способы — полная оплата, ипотека, рассрочка от застройщика и обмен квартиры; их можно сочетать. Бронь бесплатная.';
 }
 
@@ -356,10 +416,10 @@ export function zhkFaq(z: ZhkView): FaqQa[] {
   ];
 }
 
-// ── B04 «Архитектура»: «Класс в цифрах» (01 §5.4) — Project.classSpec (проекции нет, просьба data) ──
+// ── B04 «Архитектура»: «Класс в цифрах» (01 §5.4) — ZhkView.classSpec ──
 
-export function classRows(zhk: ProjectId): { dt: string; dd: string }[] {
-  const s = getCatalog().projects.find((p) => p.id === zhk)?.classSpec; // TODO(data): classSpec в ZhkView
+export function classRows(z: Pick<ZhkView, 'classSpec'>): { dt: string; dd: string }[] {
+  const s = z.classSpec;
   if (!s) return [];
   const row = (dt: string, v: unknown, unit = '') => (v === undefined || v === '' ? [] : [{ dt, dd: `${String(v)}${unit}` }]);
   return [

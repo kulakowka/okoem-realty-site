@@ -4,11 +4,14 @@
 // по очередям «К1 · 72 % · каркас 9/9», «по данным застройщика на {date}» · 2–5 месяцы, новые сверху: кадр 16:9
 // (последнего — в блоке 1), ConstructionUpdate.text, «корпус · этап · %» · 6 «Фото стройки — на наш.дом.рф ↗» ·
 // 7 B14 subscribe на dark. Кадры — `aiLabel="photo"` («ИИ-изображение, не реальная съёмка»); полосы — M22 `draw`.
+// Под hero — чипы-якоря месяцев 44 px (30 §30.13.2).
 import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
-import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/text.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/build.css';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Chip from '~/components/ui/Chip.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
 import ExtLink from '~/components/ui/ExtLink.astro';
 import Img from '~/components/ui/Img.astro';
@@ -16,8 +19,8 @@ import SectionHeader from '~/components/ui/SectionHeader.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { zhkBySlug } from '~/components/layout/chrome-data';
 import { groupRows, monthsOf, pctRange, queuesBuild, readyLine } from '~/components/zhk/construction';
-import { zhkDocs } from '~/components/zhk/docs';
-import { BUILD_WIDE } from '~/components/zhk/presets';
+import { eisgsHref } from '~/components/zhk/docs';
+import { BUILD_LCP, BUILD_WIDE } from '~/components/zhk/presets';
 import { dateText, pct } from '~/lib/format';
 import { manifest } from '~/lib/images';
 import { published } from '~/lib/published';
@@ -40,7 +43,7 @@ const months = monthsOf(z.id, (id) => !!manifest[id]);
 const now = months[0];
 if (!now) throw new Error(`[T11] у ${z.id} нет месяцев стройки`);
 const queues = queuesBuild(z.id, now);
-const ext = zhkDocs(z)[0]?.eisgsUrl ?? 'https://xn--80az8a.xn--d1aqf.xn--p1ai/';
+const ext = eisgsHref([z]);
 const ctx: LeadContext = { zhk: z.id };
 const W = 240;
 const upper1 = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -62,6 +65,15 @@ const surf = (i: number) => (i % 2 === 0 ? 'surface--alt' : undefined);
           <span>{tp(upper1(readyLine(queues)))}</span>
         </p>
         <Disclaimer kind="zhk" zhk={z.id} />
+        <nav class="build-nav" aria-label="Месяцы стройки">
+          <div class="chips">
+            {months.map((mo) => (
+              <Chip type="link" href={`#hod-${mo.month}`}>
+                {mo.title.split(' ')[0]}
+              </Chip>
+            ))}
+          </div>
+        </nav>
       </div>
     </div>
   </section>
@@ -74,7 +86,7 @@ const surf = (i: number) => (i % 2 === 0 ? 'surface--alt' : undefined);
       </header>
       {now.media && (
         <figure class="build-now__cover">
-          <Img id={now.media} sizes={BUILD_WIDE} aiLabel="photo" priority class="build__media" />
+          <Img id={now.media} sizes={BUILD_LCP} aiLabel="photo" priority class="build__media" />
           <figcaption class="zhk-note">{tp(`Стройка · ${now.title.toLowerCase()}`)}</figcaption>
         </figure>
       )}

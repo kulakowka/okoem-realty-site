@@ -5,13 +5,17 @@ export type FocusStep = 0 | 25 | 50 | 75 | 100;
 
 /** Фокус манифеста: доли `[x, y]` media (90 §90.15.2) или строка `«68% 55%»` фикстуры core */
 export type Focus = string | readonly [number, number];
-/** Вертикаль фокуса шагом 25 % (30 §30.9.4): `[0.68, 0.55]` · «68% 55%» → 50; нет или не разобрать — 50 */
-export function focusY(focus?: Focus): FocusStep {
-  const y = Array.isArray(focus)
-    ? Number(focus[1]) * 100
-    : Number(/^\s*[\d.]+%\s+([\d.]+)%\s*$/.exec(typeof focus === 'string' ? focus : '')?.[1] ?? 50);
-  return (Math.min(4, Math.max(0, Math.round((Number.isFinite(y) ? y : 50) / 25))) * 25) as FocusStep;
+/** Координата фокуса (0 — x, 1 — y) шагом 25 %: `[0.68, 0.55]` · «68% 55%»; нет или не разобрать — 50 */
+function focusStep(focus: Focus | undefined, axis: 0 | 1): FocusStep {
+  const v = Array.isArray(focus)
+    ? Number(focus[axis]) * 100
+    : Number(/^\s*([\d.]+)%\s+([\d.]+)%\s*$/.exec(typeof focus === 'string' ? focus : '')?.[axis + 1] ?? 50);
+  return (Math.min(4, Math.max(0, Math.round((Number.isFinite(v) ? v : 50) / 25))) * 25) as FocusStep;
 }
+/** Вертикаль фокуса шагом 25 % (30 §30.9.4): `[0.68, 0.55]` · «68% 55%» → 50 */
+export const focusY = (focus?: Focus): FocusStep => focusStep(focus, 1);
+/** Горизонталь фокуса шагом 25 %: hero ≥ 64em, где бокс не совпадает с пропорцией кропа (ревью media r2) */
+export const focusX = (focus?: Focus): FocusStep => focusStep(focus, 0);
 
 /** Запись V1 манифеста (§7.3 А5): kind video, постер, размеры, два файла */
 export interface VideoRecord {

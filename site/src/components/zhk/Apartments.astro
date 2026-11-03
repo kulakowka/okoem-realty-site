@@ -4,7 +4,6 @@
 // цены] ◇ callback {topic: prices, label}. presale — H2 «Планировки», 6 PlanCard → T06. Dz + Dp short в секции.
 import type { ZhkView } from '~/types/catalog';
 import { fromMln } from '~/lib/format';
-import { FORMS, plural } from '~/lib/plural';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
@@ -13,7 +12,7 @@ import PlanCard from '../lot/PlanCard.astro';
 import Disclaimer from '../ui/Disclaimer.astro';
 import Icon from '../ui/Icon.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
-import { aptLead, aptRows, featureLinks, presalePlans } from './overview';
+import { aptLead, aptRows, featureLinks, freeWhat, presaleCopy, presalePlans } from './overview';
 import Parts from './Parts.astro';
 
 interface Props {
@@ -26,11 +25,12 @@ const q = zhk.queues.join(' ');
 const hid = `zhk-apt-${zhk.id}`;
 const rows = presale ? [] : aptRows(zhk);
 const plans = presale ? presalePlans(zhk) : [];
+const copy = presaleCopy(zhk); // лид до и после старта продаж (D83)
 const links = presale
   ? []
   : [
       ...featureLinks(zhk),
-      { href: url.catalog(zhk), label: `Все ${plural(zhk.counts.free, FORMS.apartment)} в продаже` },
+      { href: url.catalog(zhk), label: `Все ${freeWhat(zhk)} в продаже` },
       ...(zhk.gates.chess && ifPublished(url.chess(zhk)) ? [{ href: url.chess(zhk), label: 'Шахматка' }] : []),
       { href: url.genplan(zhk), label: 'Генплан' },
     ];
@@ -41,13 +41,17 @@ const prices: LeadContext = { zhk: zhk.id, topic: 'prices', label: `Планир
   <div class="container">
     {presale ? (
       <>
-        <SectionHeader
-          id={hid}
-          eyebrow="Квартиры"
-          title="Планировки"
-          lede="Цены со старта продаж. Квартиры начнём бронировать со старта — оставьте номер, и мы сообщим первыми."
-          all={{ href: url.plans(zhk), label: 'Все планировки' }}
-        />
+        <SectionHeader id={hid} eyebrow="Квартиры" title="Планировки" all={{ href: url.plans(zhk), label: 'Все планировки' }} />
+        <p class="zhk-apt__lead">
+          {copy ? (
+            <>
+              <span data-before={copy.plans.date}>{tp(copy.plans.before)}</span>
+              <span data-after={copy.plans.date}>{tp(copy.plans.after)}</span>
+            </>
+          ) : (
+            tp('Цены — со старта продаж.')
+          )}
+        </p>
         <ul class="zhk-apt__plans" role="list">
           {plans.map((p) => (
             <li>

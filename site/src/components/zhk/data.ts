@@ -137,7 +137,7 @@ const nth = (n: string) => `${n.split('-').at(-1)}-я очередь`;
 /** Факты, CTA и очереди карточки; числа — только ZhkView (ВЛ = vl-1) */
 export function cardModel(z: ZhkView): CardModel {
   const queues = z.queues.join(' ');
-  const queuesLine = z.queues.length > 1 || z.conceptQueues.length ? z.queues.map(nth).join(' · ') : undefined;
+  const queuesLine = z.queues.length > 1 || z.conceptQueues.length ? z.queues.map(nth).join(SEP) : undefined;
   if (z.saleState === 'presale') {
     const { units, townhouses } = z.counts;
     const total = units + townhouses;
@@ -160,19 +160,37 @@ export function cardModel(z: ZhkView): CardModel {
   return { queues, queuesLine, facts, cta: { label: 'Выбрать квартиру', href: url.catalog(z) } };
 }
 
-/** Имя ЖК в предложном падеже: «Вид в «Высоком луге»» (20 §20.5 блок 3) */
-const NAME_PREP: Record<ProjectId, string> = {
-  sg: 'Сосновой гряде',
-  sl: 'Старых липах',
-  tz: 'Тихом затоне',
-  oy: 'Ольховом яре',
-  vl: 'Высоком луге',
-};
-export const namePrep = (id: ProjectId) => NAME_PREP[id];
+/** Окончания предложного падежа: прилагательное («Высокий» → «Высоком»), затем существительное («луг» → «луге») */
+const PREP_ADJ: readonly [RegExp, string][] = [
+  [/[ыи]й$/u, 'ом'],
+  [/ая$/u, 'ой'],
+  [/яя$/u, 'ей'],
+  [/[ыи]е$/u, 'ых'],
+];
+const PREP_NOUN: readonly [RegExp, string][] = [
+  [/[ая]$/u, 'е'],
+  [/[ыи]$/u, 'ах'],
+  [/([бвгджзклмнпрстфхцчшщ])$/u, '$1е'],
+];
+/**
+ * Имя ЖК в предложном падеже из данных — «Вид в «Высоком луге»» (20 §20.5 блок 3): «прилагательное + существительное»
+ * (так названы все ЖК портфеля, 01 §2); другой шаблон — ошибка сборки, не молчаливая ошибка в тексте
+ */
+export function namePrep(name: string): string {
+  const [adj, noun, ...more] = name.split(' ');
+  const swap = (w: string, rules: readonly [RegExp, string][]) => {
+    const r = rules.find(([re]) => re.test(w));
+    if (!r) throw new Error(`[zhk] нет правила предложного падежа для «${w}» в «${name}»`);
+    return w.replace(r[0], r[1]);
+  };
+  if (!adj || !noun || more.length) throw new Error(`[zhk] имя ЖК «${name}» — не «прилагательное существительное»`);
+  return `${swap(adj, PREP_ADJ)} ${swap(noun, PREP_NOUN)}`;
+}
 
 /** Слоган карточки — первая «Фишка» ЖК (§2.2) */
 export const slogan = (z: Pick<ZhkView, 'usp'>) => z.usp[0] ?? '';
-/** «Дмитровское шоссе · 26 км» */
+/** Разделитель «·» строк фактов: неразрывно со следующим словом — «·» не повисает в конце строки (ревью r1, 320–390) */
+export const SEP = ` ·${NBSP}`;
 /** «Рублёво-Успенское шоссе · 14 км» — «· 14 км» неразрывно (ревью core r1: на 1024–1280 рвалось перед расстоянием) */
 export const whereLine = (z: Pick<ZhkView, 'highway' | 'km'>) => `${z.highway} ·${NBSP}${z.km}${NBSP}км`;
 

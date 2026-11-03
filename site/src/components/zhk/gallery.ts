@@ -91,20 +91,40 @@ export const stripPreset = (m: Manifest, id: string): ImgPreset => ({
     { media: DESK, crop: cropFor(m, id, '3x2'), widths: [360, 540, 720] },
   ],
 });
-/** Сетка T13 (20 §20.14, 30 §30.13.3): М × 2 — 4:5; 37.5–64em × 2 и ≥ 64em × 3 — 3:2; первый кадр (LCP) ≥ 37.5em — на 2 колонки */
-export const gridPreset = (m: Manifest, id: string, q?: number, wide = false): ImgPreset => ({
+/** Ширина плитки сетки T13 в колонках: ≥ 64em (3 колонки) и 37.5–64em (2 колонки) */
+export interface GridSpan {
+  desk: 1 | 2 | 3;
+  tab: 1 | 2;
+}
+const DESK_SIZES = {
+  1: '(min-width:100em) 448px, (min-width:64em) calc((100vw - 144px) / 3)',
+  2: '(min-width:100em) 920px, (min-width:64em) calc((100vw - 144px) * 2 / 3)',
+  3: '(min-width:100em) 1392px, (min-width:64em) calc(100vw - 128px)',
+} as const;
+const TAB_SIZES = { 1: '(min-width:37.5em) calc((100vw - 84px) / 2)', 2: '(min-width:37.5em) calc(100vw - 64px)' } as const;
+/** Сетка T13 (20 §20.14, 30 §30.13.3): М × 2 — 4:5; 37.5–64em × 2 и ≥ 64em × 3 — 3:2; первый кадр (LCP) — крупный */
+export const gridPreset = (m: Manifest, id: string, q?: number, span: GridSpan = { desk: 1, tab: 1 }): ImgPreset => ({
   name: 'galleryGrid',
-  sizes: wide
-    ? '(min-width:100em) 920px, (min-width:64em) calc((100vw - 144px) * 2 / 3), (min-width:37.5em) calc(100vw - 64px), calc(50vw - 24px)'
-    : '(min-width:100em) 448px, (min-width:64em) calc((100vw - 144px) / 3), (min-width:37.5em) calc((100vw - 84px) / 2), calc(50vw - 24px)',
+  sizes: `${DESK_SIZES[span.desk]}, ${TAB_SIZES[span.tab]}, calc(50vw - 24px)`,
   q,
   sources: [
     { media: MOB, crop: cropFor(m, id, '4x5'), widths: [180, 360, 540] },
-    { media: '(min-width: 37.5em)', crop: cropFor(m, id, '3x2'), widths: wide ? [720, 1080, 1440] : [360, 540, 720, 1080] },
+    { media: '(min-width: 37.5em)', crop: cropFor(m, id, '3x2'), widths: span.desk > 1 ? [720, 1080, 1440] : [360, 540, 720, 1080] },
   ],
 });
-/** Лайтбокс (90 §90.15.3): мастер [1440, 2560], по клику */
-export const LIGHTBOX: ImgPreset = { name: 'lightbox', sizes: '100vw', sources: [{ widths: [1440, 2560] }] };
+/**
+ * Колонки кадра i из n в сетке T13 — без дыры в последнем ряду. ≥ 64em: первый — 2 × 2 (4 ячейки); при n ≡ 1 (mod 3)
+ * последний один в ряду — на всю строку панорамой 3 : 1, при n ≡ 2 — на 2 колонки. 37.5–64em: первый — на 2 колонки,
+ * при чётном n последний тоже
+ */
+export function gridSpan(i: number, n: number): GridSpan {
+  if (i === 0) return { desk: 2, tab: 2 };
+  if (i < n - 1) return { desk: 1, tab: 1 };
+  return { desk: n % 3 === 1 ? 3 : n % 3 === 2 ? 2 : 1, tab: n % 2 === 0 ? 2 : 1 };
+}
+
+/** Лайтбокс (90 §90.15.3): мастер [1440, 2560], по клику; q42 — 2560w ≤ 260 КБ у всех мастеров (просьба media r1) */
+export const LIGHTBOX: ImgPreset = { name: 'lightbox', sizes: '100vw', q: 42, sources: [{ widths: [1440, 2560] }] };
 
 /**
  * Текст T13 (50 §50.13: ≥ 80 слов шаблоном из данных): лид hero — число и рубрики (одна фраза: LCP — первый кадр, не

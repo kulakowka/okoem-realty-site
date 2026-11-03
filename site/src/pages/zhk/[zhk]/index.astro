@@ -123,7 +123,7 @@ const ends = [...new Set([...offers.map((o) => o.end), ...(promo ? [promo.end] :
   dates={{ start: starts, end: ends }}
 >
   <Head slot="head" {...m} jsonld={graph('T03', schemaCtx)} />
-  <Hero slot="hero" frame={`${z.id}-EXT`} variant="zhk">
+  <Hero slot="hero" frame={`${z.id}-EXT`} variant="zhk" stage={z.saleState}>
     <p class="hero__stage">
       {stage.after && stage.date ? (
         <>

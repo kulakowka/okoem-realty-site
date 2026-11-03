@@ -7,7 +7,7 @@ import { url } from '~/lib/routes';
 import ExtLink from '../ui/ExtLink.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
 import DocCard from './DocCard.astro';
-import { keyDocs, zhkDocs } from './docs';
+import { eisgsHref, keyDocs } from './docs';
 
 interface Props {
   zhk: ZhkView;
@@ -15,7 +15,7 @@ interface Props {
 }
 const { zhk, surface } = Astro.props;
 const docs = keyDocs(zhk);
-const ext = zhkDocs(zhk)[0]?.eisgsUrl ?? 'https://xn--80az8a.xn--d1aqf.xn--p1ai/';
+const ext = eisgsHref([zhk]);
 const all = ifPublished(url.docs(zhk));
 const built = zhk.saleState === 'built';
 const hid = `zhk-docs-${zhk.id}`;
@@ -36,7 +36,8 @@ const hid = `zhk-docs-${zhk.id}`;
         all={all ? { href: all, label: `Все документы «${zhk.name}»` } : undefined}
       />
     </div>
-    <ul class="zhk-snap zhk-snap--4" role="list">
+    {/* M1 — у ряда целиком (snap-ряд < 64em: карточки за правым краем окно не пересекают) */}
+    <ul class="zhk-snap zhk-snap--4" role="list" data-reveal="up">
       {docs.map((d) => (
         <DocCard doc={d} />
       ))}

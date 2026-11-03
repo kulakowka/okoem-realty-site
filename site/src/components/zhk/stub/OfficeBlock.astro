@@ -3,7 +3,9 @@
 // (адрес, часы, → /kontakty/#marshrut) + <LeadForm mode="inline"> 7/12, М — стопкой; якорь #zayavka. T01 — сегменты
 // viewing · callback · mortgage; T02 — viewing на dark; T03, T12, T13 — офис ЖК (павильон ТЗ, ОЯ · центральный офис
 // СГ, СЛ · демонстрационный зал ВЛ с [Записаться в демонстрационный зал] ◇ viewing showroom) + viewing или waitlist;
-// прочие формы (T11, T24 — subscribe) — одна форма 8/12 без карточки офиса, как у LeadFinal convert.
+// прочие формы (T11, T24 — subscribe) — одна форма 8/12 без карточки офиса, как у LeadFinal convert. presale с датой
+// старта (D83, 70 §70.6.4 п. 2): до — H2 листа ожидания и waitlist, после — «Продажи 1-й очереди открыты — узнайте о
+// квартирах в офисе продаж» + [Перезвоните мне]; в SSR обе версии (data-before / data-after).
 import type { ZhkView } from '~/types/catalog';
 import type { FormId, LeadContext } from '~/types/contracts';
 import { hoursText } from '~/lib/format';
@@ -14,6 +16,7 @@ import { company } from '../../layout/chrome-data';
 import LeadForm from '../../forms/LeadForm.astro';
 import Icon from '../../ui/Icon.astro';
 import SectionHeader from '../../ui/SectionHeader.astro';
+import { presaleCopy } from '../overview';
 
 interface Props {
   title: string;
@@ -33,6 +36,9 @@ const context: LeadContext | undefined = zhk ? { zhk: zhk.id } : undefined;
 const eyebrow = showroom ? 'Демонстрационный зал' : zhk?.office.kind === 'pavilion' ? 'Павильон продаж' : 'Офис';
 const withOffice = form === 'viewing' || form === 'waitlist' || !!segments?.length;
 const lede = form === 'subscribe' ? 'Старты продаж, ход строительства, акции. Отписаться — в любом письме.' : undefined;
+const copy = zhk ? presaleCopy(zhk) : null;
+const pair = form === 'waitlist' ? copy : null; // B14 presale: до и после старта
+const head = showEyebrow === false ? undefined : eyebrow;
 ---
 
 <section class:list={['zhk-office', 'section', `surface--${surface}`]} id="zayavka" aria-labelledby="zhk-office-h">
@@ -50,13 +56,29 @@ const lede = form === 'subscribe' ? 'Старты продаж, ход стро�
   {withOffice && (
     <div class="container zhk-office__grid">
       <div class="zhk-office__card">
-        <SectionHeader id="zhk-office-h" eyebrow={showEyebrow === false ? undefined : eyebrow} title={title} />
+        {pair ? (
+          <header class="shead">
+            {head && <p class="eyebrow">{head}</p>}
+            <h2 id="zhk-office-h">
+              <span data-before={pair.final.date}>{tp(pair.final.before)}</span>
+              <span data-after={pair.final.date}>{tp(pair.final.after)}</span>
+            </h2>
+          </header>
+        ) : (
+          <SectionHeader id="zhk-office-h" eyebrow={head} title={title} />
+        )}
         <p class="zhk-office__name">{tp(office.name)}</p>
         <p class="zhk-office__addr">{tp(office.address)}</p>
         <p class="zhk-office__hours">{tp(`Работаем ${hoursText(company.hours)}`)}</p>
-        {showroom && (
-          <p class="zhk-office__note">{tp('Покажем макет, материалы и вид с участка. Квартиры начнём бронировать со старта продаж.')}</p>
-        )}
+        {showroom &&
+          (copy ? (
+            <p class="zhk-office__note">
+              <span data-before={copy.showroom.date}>{tp(copy.showroom.before)}</span>
+              <span data-after={copy.showroom.date}>{tp(copy.showroom.after)}</span>
+            </p>
+          ) : (
+            <p class="zhk-office__note">{tp('Покажем макет, материалы и вид с участка.')}</p>
+          ))}
         <p>
           <a class="zhk-office__tel num" href={telHref(company.phone)}>
             {phoneText(company.phone)}
@@ -82,9 +104,30 @@ const lede = form === 'subscribe' ? 'Старты продаж, ход стро�
           </a>
         </div>
       </div>
-      <div class="zhk-office__form">
-        <LeadForm form={form} place="final" mode="inline" segments={segments} context={context} heading={false} />
-      </div>
+      {pair ? (
+        <>
+          <div class="zhk-office__form" data-before={pair.final.date}>
+            <LeadForm form={form} place="final" mode="inline" segments={segments} context={context} heading={false} />
+          </div>
+          <div class="zhk-office__acts" data-after={pair.final.date}>
+            <button
+              class="btn btn--primary btn--l"
+              type="button"
+              commandfor="lead"
+              command="show-modal"
+              value="callback"
+              data-place="final"
+              data-ctx={JSON.stringify(context)}
+            >
+              Перезвоните мне
+            </button>
+          </div>
+        </>
+      ) : (
+        <div class="zhk-office__form">
+          <LeadForm form={form} place="final" mode="inline" segments={segments} context={context} heading={false} />
+        </div>
+      )}
     </div>
   )}
 </section>

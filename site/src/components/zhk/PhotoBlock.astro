@@ -1,13 +1,16 @@
 ---
 // B09 «Фото готового ЖК» (20 §20.3, 30 §30.13.2, 90 §90.15.6; built — sl, sg): {z}-EXT, {z}-YARD и sl-POOL / sg-TH —
 // 3 кадра 3:2 в ряд, мобайл — snap-ряд 85 %; метка «ИИ-изображение, не реальная съёмка» (aiLabel photo). Пар «рендер и
-// реальность» нет (P2). Нет кадра в манифесте — его нет и в ряду.
+// реальность» нет (P2). Нет кадра в манифесте — его нет и в ряду. Кадр — ссылка на T13 с якорем (как B21): у
+// прокручиваемой ленты есть фокусируемое (axe scrollable-region-focusable); кадра нет в галерее — лента сама в Tab.
 import type { ZhkView } from '~/types/catalog';
 import { manifest, type ImgPreset } from '~/lib/images';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import Img from '../ui/Img.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
-import { cropFor } from './gallery';
+import { cropFor, galleryFrames } from './gallery';
 
 interface Props {
   zhk: ZhkView;
@@ -21,6 +24,10 @@ const preset = (id: string): ImgPreset => ({
   sources: [{ crop: cropFor(manifest, id, '3x2'), widths: [360, 540, 720, 1080] }],
 });
 const hid = `zhk-photo-${zhk.id}`;
+const gallery = ifPublished(url.gallery(zhk));
+const inGallery = new Set(galleryFrames(manifest, zhk.id).map((f) => f.id));
+const href = (id: string) => (gallery && inGallery.has(id) ? `${gallery}#${id}` : undefined);
+const linked = ids.every((id) => href(id));
 ---
 
 {ids.length > 0 && (
@@ -28,12 +35,27 @@ const hid = `zhk-photo-${zhk.id}`;
     <div class="container">
       <SectionHeader id={hid} eyebrow="Готовый квартал" title="Фото готового ЖК" />
     </div>
-    <ul class="zhk-snap zhk-snap--3" role="list">
-      {ids.map((id) => (
-        <li>
-          <Img id={id} sizes={preset(id)} aiLabel="photo" />
-        </li>
-      ))}
+    <ul
+      class="zhk-snap zhk-snap--3"
+      role="list"
+      aria-label={linked ? undefined : 'Фото готового ЖК'}
+      tabindex={linked ? undefined : 0}
+      data-reveal="up"
+    >
+      {ids.map((id) => {
+        const to = href(id);
+        return (
+          <li>
+            {to ? (
+              <a href={to}>
+                <Img id={id} sizes={preset(id)} aiLabel="photo" />
+              </a>
+            ) : (
+              <Img id={id} sizes={preset(id)} aiLabel="photo" />
+            )}
+          </li>
+        );
+      })}
     </ul>
     <p class="container zhk-note">{tp('В демо кадры созданы нейросетью. В настоящем проекте здесь — фото готового квартала.')}</p>
   </section>

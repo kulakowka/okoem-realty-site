@@ -1,12 +1,14 @@
 ---
 // B21 GalleryStrip (D89 п. 2, 20 §20.3, 30 §30.13.3, 40 §40.7.7, 90 §90.15.6): 6 кадров T13 без {z}-EXT, без острова;
 // < 64em — scroll-snap ряд 4:5 шириной 85 %, ≥ 64em — 4 × 3:2 (5–6-й скрыты, lazy их не грузит); кадр — ссылка на T13
-// с якорем id; «Все {n} изображений» → T13; Dr render под лентой. Reveal — только у ленты целиком.
+// с якорем id; «Все {n} изображений» → T13; Dr render под лентой. Reveal — только у ленты целиком. Кадр дома или
+// аэросъёмки с подписью манифеста (ВЛ: vl-AER — «Визуализация 1-й очереди…», D82) — подпись под лентой, как в B04.
 import type { ZhkView } from '~/types/catalog';
 import { manifest } from '~/lib/images';
 import { FORMS, plural } from '~/lib/plural';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
 import Disclaimer from '../ui/Disclaimer.astro';
 import Img from '../ui/Img.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
@@ -21,6 +23,7 @@ const all = galleryFrames(manifest, zhk.id);
 const frames = stripFrames(all, zhk.id);
 const gallery = ifPublished(url.gallery(zhk));
 const hid = `gal-strip-${zhk.id}`;
+const caption = frames.find((f) => (f.kind === 'ext' || f.kind === 'aer') && f.caption)?.caption;
 ---
 
 {frames.length > 0 && (
@@ -47,6 +50,7 @@ const hid = `gal-strip-${zhk.id}`;
       ))}
     </ul>
     <div class="container">
+      {caption && <p class="zhk-note">{tp(caption)}</p>}
       <Disclaimer kind="render" />
     </div>
   </section>

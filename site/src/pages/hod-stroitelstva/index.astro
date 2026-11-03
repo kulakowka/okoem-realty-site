@@ -4,7 +4,8 @@
 // 2 ВЛ — «Ввод — {quarter} по декларации», без фото, vl-2 — фраза D10 в [data-queue-status=concept] · 3 «Сданы» — СГ,
 // СЛ → T13 · 4 «План и факт ввода» → /o-kompanii/#sdannye · 5 B14 subscribe на dark. ≥ 100 слов из данных.
 import Base from '~/layouts/Base.astro';
-import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/text.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/build.css';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Icon from '~/components/ui/Icon.astro';
@@ -39,7 +40,7 @@ const href = (r: (typeof rows)[number]) =>
 const STATE = { building: 'Строится', presale: 'Готовится к стройке', built: 'Сдан' } as const;
 const keys = companyFacts().keys;
 const sdannye = ifPublished(url.company('o-kompanii'));
-const lede = `В стройке — ${plural(building.length, FORMS.complex)}. Готовность корпусов обновляем раз в месяц по данным застройщика.`;
+const lede = `В стройке — ${plural(building.length, FORMS.complex)}. Готовность обновляем раз в месяц.`; // ≤ 2 строк: LCP — H1
 ---
 
 <Base page="ui" barProfile="zhk" leadForms={['viewing']}>

@@ -20,7 +20,8 @@ const hid = `zhk-oth-${zhk.id}`;
     <div class="container">
       <SectionHeader id={hid} eyebrow="Проекты" title="Другие проекты" all={{ href: url.zhkList(), label: 'Все жилые комплексы' }} />
     </div>
-    <ul class="zhk-snap zhk-snap--3" role="list">
+    {/* M1 — у ряда целиком: в snap-ряду < 64em карточки за правым краем не пересекают окно, каскад по li их не раскрыл бы */}
+    <ul class="zhk-snap zhk-snap--3" role="list" data-reveal="up">
       {list.map((z) => (
         <li>
           <ZhkCard zhk={z} variant="compact" />

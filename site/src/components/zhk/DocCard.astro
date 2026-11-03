@@ -1,7 +1,8 @@
 ---
 // DocCard (внутренний complex, 20 §20.3 B10, §20.14; 30 §30.9.3; 70 §70.14.5): «{title}» → «№ … от …» → «PDF · {size} ·
 // {pages} стр.» · «Образец · демо» → [Скачать PDF ({size})] · «На наш.дом.рф ↗». tile — B10 (лента T03), full — T14
-// (+ HTML-сводка 3–5 строк = первая страница PDF), row — `/dokumenty/` (строка списка, без сводки).
+// (+ HTML-сводка 3–5 строк = первая страница PDF), row — `/dokumenty/` (строка списка, без сводки). «Скачать PDF» —
+// главное действие: Secondary S (40, зона 48), не строка 25 px.
 import { tp } from '~/lib/typograf';
 import { hasIcon } from '../ui/icons';
 import ExtLink from '../ui/ExtLink.astro';
@@ -39,7 +40,7 @@ const ICON = hasIcon('file-check') ? 'file-check' : 'layers'; // TODO(media): fi
   {(doc.pdf || (variant !== 'tile' && doc.ext)) && (
     <p class="docs__acts">
       {doc.pdf && (
-        <a class="docs__pdf" href={doc.pdf.href} download>
+        <a class="btn btn--secondary btn--s docs__pdf" href={doc.pdf.href} download>
           {tp(`Скачать PDF (${doc.pdf.size})`)}
         </a>
       )}

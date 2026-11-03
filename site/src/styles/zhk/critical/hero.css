@@ -1,11 +1,13 @@
-/* Hero complex — критический CSS (инлайн; 60 §60.7, 30 §30.13.1, 40 §40.9.1, D38): T01, T03 — кадр; T02, T11–T14,
-   T24 — текстовый hero. Кадр — блоком на всю ширину: высота задана до загрузки (CLS 0). < 64em — кадр с горизонтом по
-   низу, текст под кадром; ≥ 64em — плита chalk-50 на 6/12 (ЖК — 5/12) по низу кадра, горизонт — верх плиты от левого
-   края вьюпорта. В 1Э ничего не движется (40 §40.4); M3 — только scroll-driven и ≥ 64em. */
+/* Hero с кадром — критический CSS T01 и T03 (инлайн; 60 §60.7, 30 §30.13.1, 40 §40.9.1, D38). Кадр — блоком на всю
+   ширину: высота задана до загрузки (CLS 0). < 64em — кадр с горизонтом по низу, текст под кадром; ≥ 64em — плита
+   chalk-50 по низу кадра (T01 — 6/12, ЖК — 5/12; до 80em шире: H1 и кнопки не ломаются), горизонт — верх плиты от
+   левого края вьюпорта. Скримов нет (30 §30.1 п. 2): контраст шапки — кадром media. В 1Э ничего не движется (40 §40.4);
+   M3 — только scroll-driven и ≥ 64em. Текстовый hero (T02, T11–T14, T24, /dokumenty/) — text.css. */
+@import './hero-base.css';
+
 @layer components {
-  .hero {
-    position: relative;
-    overflow: clip;
+  .hero--home,
+  .hero--zhk {
     margin-block-start: calc(-1 * var(--header-h)); /* кадр уходит под прозрачную шапку */
   }
   .hero__media {
@@ -21,33 +23,44 @@
     display: block;
     block-size: 100%;
   }
+  /* фокус кадра (манифест media): вертикаль — всегда, горизонталь — ≥ 64em, где бокс шире или уже кропа */
   .hero__img img,
   .hero__video {
     inline-size: 100%;
     block-size: 100%;
     object-fit: cover;
+    object-position: 50% var(--fy, 50%);
   }
-  .hero__img--fy0 img,
-  .hero__video.hero__img--fy0 {
-    object-position: 50% 0;
+  .hero__img--fy0 {
+    --fy: 0%;
   }
-  .hero__img--fy25 img,
-  .hero__video.hero__img--fy25 {
-    object-position: 50% 25%;
+  .hero__img--fy25 {
+    --fy: 25%;
   }
-  .hero__img--fy75 img,
-  .hero__video.hero__img--fy75 {
-    object-position: 50% 75%;
+  .hero__img--fy75 {
+    --fy: 75%;
   }
-  .hero__img--fy100 img,
-  .hero__video.hero__img--fy100 {
-    object-position: 50% 100%;
+  .hero__img--fy100 {
+    --fy: 100%;
+  }
+  .hero__img--fx0 {
+    --fx: 0%;
+  }
+  .hero__img--fx25 {
+    --fx: 25%;
+  }
+  .hero__img--fx75 {
+    --fx: 75%;
+  }
+  .hero__img--fx100 {
+    --fx: 100%;
   }
   .hero__video,
   .hero__vbtn {
     display: none;
   }
-  /* Бейдж-ссылка ВЛ: под шапкой справа — у нижнего края кадра 360 рядом с меткой ИИ не помещается */
+  /* Бейдж-ссылка ВЛ: под шапкой справа — у нижнего края кадра 360 рядом с меткой ИИ не помещается; после старта продаж
+     текст длиннее — переносится, а не вылезает за кадр на 320 */
   .hero__badge {
     position: absolute;
     inset: calc(var(--header-h) + var(--space-2)) var(--page-margin) auto auto;
@@ -55,14 +68,15 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
+    max-inline-size: calc(100% - 2 * var(--page-margin));
     min-block-size: 32px;
-    padding: 0 var(--space-2) 0 var(--space-3);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
     border-radius: var(--r-pill);
     background: var(--pine-700);
     color: var(--chalk-0);
     font: 500 0.8125rem/1rem var(--font-sans);
     text-decoration: none;
-    white-space: nowrap;
+    text-wrap: balance;
   }
   .hero__badge::before {
     content: '';
@@ -70,36 +84,22 @@
     inset: -8px 0; /* зона касания 48 */
   }
   .hero__badge svg {
+    flex: none;
     inline-size: 16px;
     block-size: 16px;
   }
-  .hero__plate {
-    padding-block: var(--space-4) var(--space-7);
-  }
-  .hero__h1 {
-    margin: 0;
-  }
-  .hero__h1 .rest {
-    margin-block-start: var(--space-1);
-  }
   /* Спайк h: .rest T01 (73 знака) на 328 px — 4 строки при 20/26 и 2 при 16/24 (20 §20.5: 355–407 — две строки) */
+  .hero__h1 .rest {
+    text-wrap: pretty;
+  }
   @media (width < 37.5em) {
     .hero--home .hero__h1 .rest {
       font-size: var(--fs-body);
       line-height: 1.5rem;
     }
   }
-  .hero__ctas {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin-block-start: var(--space-5);
-  }
   .hero__quiz {
     display: none;
-  }
-  .hero__plate [data-disclaimer] {
-    margin-block-start: var(--space-2);
   }
   .hero__chips {
     margin-block-start: var(--space-2);
@@ -155,89 +155,56 @@
     margin-block-start: var(--space-2);
     font: 500 1rem/1.25rem var(--font-sans);
   }
-  .hero__cta {
-    display: flex;
-    flex: 1 1 100%;
-  }
-  /* T03 < 37.5em: ◀ сразу за фактами, Dz + Dp — под кнопками (в DOM — под H1, D89 п. 7): у сданных ЖК Dz с двумя
-     разрешениями — 5 строк, и ◀ уходил из 1Э на 390 × 664 и 320 × 568 ([cta] first-screen) */
+  /* Сданный ЖК < 37.5em: ◀ сразу за фактами, Dz + Dp — под кнопками. Dz с двумя разрешениями — 5 строк, ◀ уходил из 1Э
+     на 390 × 664 и 320 × 568 ([cta] first-screen). В Dz сданного ссылок нет — порядок фокуса совпадает с видимым */
   @media (width < 37.5em) {
-    .hero--zhk .hero__plate {
+    .hero--built .hero__plate {
       display: flex;
       flex-direction: column;
     }
-    .hero--zhk .hero__ctas {
+    .hero--built .hero__ctas {
       order: 1;
     }
-    .hero--zhk .hero__legal {
+    .hero--built .hero__legal {
       order: 2;
       margin-block-start: var(--space-4);
     }
-    .hero--zhk .hero__caption {
+    .hero--built .hero__caption {
       order: 3;
     }
   }
 
-  /* Текстовый hero (T02, T11–T14, T24): крошки → H1 → лид и счётчик → Dz → действие; шапка непрозрачная */
-  .hero--text {
-    margin-block-start: 0;
-    padding-block: var(--space-5) 0;
-  }
-  .hero--text .hero__plate {
-    padding-block-end: 0;
-  }
-  .hero--text .hero__ctas {
-    margin-block: var(--space-5);
-  }
-  .hero__lede {
-    max-inline-size: 45rem;
-    margin-block-start: var(--space-5);
-    color: var(--color-text-2);
-    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
-  }
-
-  @media (width >= 37.5em) {
-    .hero__ctas > :is(a, button) {
-      inline-size: auto;
-    }
-    .hero__cta {
-      flex: none;
-    }
-  }
-
   @media (width >= 64em) {
-    .hero:not(.hero--text) {
+    .hero--home,
+    .hero--zhk {
       display: grid;
       grid-template-columns: 100%;
+    }
+    /* ЖК ≥ 64em: подменю в потоке между шапкой и кадром — hero под шапку не уходит (иначе 16 px кадра над подменю);
+       до переноса подменю под hero у core (просьба этапа 2) */
+    .hero--zhk {
+      margin-block-start: 0;
     }
     .hero__media,
     .hero__wrap {
       grid-area: 1 / 1;
     }
-    .hero--home .hero__media {
-      block-size: max(640px, 88svh);
-      border: 0;
+    .hero__img img,
+    .hero__video {
+      object-position: var(--fx, 50%) var(--fy, 50%);
     }
-    /* ЖК: кадр не ниже 21:9 и тянется за плитой — на низких окнах (1280 × 720) бейдж стадии не уходит под подменю */
+    /* Кадр тянется за плитой (не ниже max(640px, 88svh) · 21:9): на низких окнах плита не уходит под шапку */
+    .hero--home .hero__media,
     .hero--zhk .hero__media {
       align-self: stretch;
       block-size: auto;
-      min-block-size: calc(100vw * 9 / 21);
       border: 0;
     }
-    /* hero уходит под шапку на её высоту (подменю — в потоке): плита начинается не выше низа подменю */
-    .hero--zhk .hero__wrap {
-      padding-block-start: var(--header-h);
+    .hero--home .hero__media {
+      min-block-size: max(640px, 88svh);
     }
-    /* Прозрачная шапка T01 над кадром: светлая дымка неба под навигацией (photocontrast p5 ≥ 4,5 при любом кадре) */
-    .hero--home .hero__media::after {
-      content: '';
-      position: absolute;
-      inset: 0 0 auto;
-      z-index: 1;
-      block-size: calc(var(--header-h) + var(--space-12));
-      background: linear-gradient(color-mix(in oklab, var(--chalk-50) 80%, transparent) 55%, transparent);
-      pointer-events: none;
+    .hero--zhk .hero__media {
+      min-block-size: calc(100vw * 9 / 21);
     }
     .hero__wrap {
       align-self: end;
@@ -245,20 +212,30 @@
       grid-template-columns: repeat(12, minmax(0, 1fr));
       column-gap: var(--gutter);
     }
-    .hero--text .hero__wrap {
-      display: block;
+    .hero--home .hero__wrap {
+      padding-block-start: calc(var(--header-h) + var(--space-9));
     }
-    .hero:not(.hero--text) .hero__plate {
+    .hero--zhk .hero__wrap {
+      padding-block-start: var(--space-9);
+    }
+    .hero__plate {
       position: relative;
-      grid-column: 1 / 7;
-      padding: var(--space-9);
+      z-index: 2;
+      grid-column: 1 / 8;
+      padding: var(--space-8);
       background: var(--chalk-50);
     }
+    /* ЖК: 6/12 до 80em, 5/12 шире; H1 — по ширине плиты (самое длинное слово «ЖК «Ольховый» не рвётся) */
     .hero--zhk .hero__plate {
-      grid-column: 1 / 6;
+      grid-column: 1 / 7;
+      container-type: inline-size;
+    }
+    .hero--zhk .hero__h1 .main {
+      font-size: min(var(--fs-h1), 14.5cqi);
+      overflow-wrap: normal;
     }
     /* Горизонт: верх плиты от левого края вьюпорта (30 §30.1 п. 1); hero — overflow: clip */
-    .hero:not(.hero--text) .hero__plate::before {
+    .hero__plate::before {
       content: '';
       position: absolute;
       inset: 0 0 auto auto;
@@ -266,20 +243,16 @@
       block-size: 1px;
       background: var(--color-horizon);
     }
-    .hero__h1 .rest {
-      margin-block-start: var(--space-2);
-    }
-    .hero__ctas {
-      margin-block-start: var(--space-6);
+    /* T01 64–80em: .rest 20/28, ◀ L и M в ряд (плита 7/12) */
+    .hero--home .hero__h1 .rest {
+      font-size: 1.25rem;
+      line-height: 1.75rem;
     }
     .hero__quiz {
       display: inline-flex;
     }
     .hero__chips {
       display: none;
-    }
-    .hero__plate [data-disclaimer] {
-      margin-block-start: var(--space-3);
     }
     .hero__caption {
       margin-block-start: var(--space-1);
@@ -289,7 +262,7 @@
     }
     .hero__stage {
       position: static;
-      flex-direction: row;
+      flex-flow: row wrap; /* чип акции переносится, а не вылезает за плиту 5/12 (1280, ревью media r2) */
       align-items: center;
       margin-block-end: var(--space-4);
     }
@@ -378,140 +351,36 @@
       }
     }
   }
-
-  /* Text hero стройки и документов (T11, T14, T24, /dokumenty/): строка «Обновлено …», «Первоисточник — наш.дом.рф» */
-  .build-meta {
-    margin-block-start: var(--space-4);
-    font-weight: 500;
-  }
-  .build-meta span {
-    display: block;
-  }
-  .build-meta span + span {
-    margin-block-start: var(--space-1);
-    color: var(--color-text-2);
-    font-weight: 400;
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .docs-src {
-    margin-block-start: var(--space-4);
-    color: var(--color-text-2);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .docs-src p {
-    max-inline-size: 36rem;
-  }
-  .docs-src p + p {
-    margin-block-start: var(--space-1);
-  }
-  :is(.docs-src, .build-src) svg {
-    display: inline-block;
-    inline-size: 14px;
-    block-size: 14px;
-    margin-inline-start: 2px;
-    vertical-align: -0.1em;
-  }
-  /* Хаб раздела (T24, /dokumenty/): H1 крупным гротеском — LCP-узел h1 на 360–412 (templates.json), под ним лид и
-     табло ЖК; кегль H1 — 40→80, площадь больше любого абзаца 1Э */
-  .hero--hub {
-    padding-block-end: var(--space-9);
-    border-block-end: 1px solid var(--color-horizon);
-  }
-  .hero--hub .hero__h1 {
-    max-inline-size: 12em;
-    font: 500 clamp(2.5rem, 1.6rem + 3.9vw, 5rem) / 1.04 var(--font-sans);
-    letter-spacing: -0.025em;
-  }
-  /* лид хаба — подписью 14/20: строки уже и ниже H1 по площади (LCP — h1) */
-  .build-lede {
-    max-inline-size: min(17.5rem, 100%);
-    margin-block-start: var(--space-5);
-    color: var(--color-text-2);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .build-board {
-    margin: var(--space-8) 0 0;
-    padding: 0;
-    list-style: none;
-    border-block-start: 1px solid var(--color-border);
-  }
-  .build-board__row {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0 var(--space-4);
-    padding-block: var(--space-3);
-    border-block-end: 1px solid var(--color-border);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .build-board__name {
-    color: var(--color-text);
-    font: 500 var(--fs-body) / 1.5rem var(--font-sans);
-    text-decoration: none;
-  }
-  .build-board__name::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
-  .build-board__state {
-    color: var(--color-text-muted);
-    text-align: end;
-  }
-  .build-board__line {
-    grid-column: 1 / -1;
-    color: var(--color-text-2);
-  }
-  .build-board__sub {
-    grid-column: 1 / -1;
-    color: var(--color-text-muted);
-  }
-  .build-board__row--building .build-board__state {
-    color: var(--zhk-fg);
-  }
-  .docs-nav {
-    margin-block-start: var(--space-6);
-  }
-  @media (width >= 64em) {
-    .hero--hub {
-      padding-block-end: var(--space-10);
+  @media (width >= 80em) {
+    .hero__plate {
+      grid-column: 1 / 7;
+      padding: var(--space-9);
     }
-    .build-lede {
-      max-inline-size: 30rem;
+    .hero--zhk .hero__plate {
+      grid-column: 1 / 6;
     }
-    .build-board__row {
-      grid-template-columns: 16rem 10rem minmax(0, 1fr) minmax(0, 1.4fr);
-      align-items: baseline;
-      padding-block: var(--space-4);
-    }
-    .build-board__state {
-      text-align: start;
-    }
-    .build-board__line,
-    .build-board__sub {
-      grid-column: auto;
-    }
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .build-board__row:hover .build-board__name {
-      color: var(--color-link);
+    .hero--home .hero__h1 .rest {
+      font-size: var(--fs-h4);
+      line-height: var(--lh-h4);
     }
   }
 
-  /* M3 (40 §40.5): уход hero T01, T03 — scroll-driven, ≥ 64em; плиту не прозрачим — на ней текст */
+  /* M3 (40 §40.5): уход hero T01, T03 — scroll-driven, ≥ 64em; плиту не прозрачим — на ней текст. Шорткат animation и
+     animation-timeline — в разных @supports: lightningcss сливает их в «animation: … scroll(root)», а timeline в шорткате
+     невалиден — браузер отбрасывал декларацию (hero.test.ts) */
   @supports (animation-timeline: scroll()) {
     @media (width >= 64em) and (prefers-reduced-motion: no-preference) {
-      .hero:not(.hero--text) .hero__media {
+      .hero__media {
         animation: hero-out linear both;
-        animation-timeline: scroll(root);
-        animation-range: 0 100vh;
       }
-      .hero:not(.hero--text) .hero__plate {
+      .hero__plate {
         animation: hero-plate-out linear both;
+      }
+    }
+  }
+  @supports (animation-range: 0 100vh) {
+    @media (width >= 64em) and (prefers-reduced-motion: no-preference) {
+      :is(.hero__media, .hero__plate) {
         animation-timeline: scroll(root);
         animation-range: 0 100vh;
       }

@@ -9,6 +9,7 @@ import {
   heroChips,
   horizonOf,
   mapsHref,
+  namePrep,
   natureFact,
   offerEnds,
   passportOf,
@@ -19,7 +20,7 @@ import {
   zhkHorizon,
   type HorizonView,
 } from './data';
-import { focusY, videoOf } from './media';
+import { focusX, focusY, videoOf } from './media';
 
 const nb = (s: string) => s.replaceAll(NBSP, ' ');
 const view = (side: HorizonView['side'], band: HorizonView['band'], horizonKm: number, note: string | null = null): HorizonView => ({
@@ -172,10 +173,33 @@ describe('media', () => {
     expect(focusY([0.5, 0.9])).toBe(100);
     expect(focusY([0.5, Number.NaN])).toBe(50);
   });
+  test('focusX — горизонталь тем же шагом', () => {
+    expect(focusX('68% 55%')).toBe(75);
+    expect(focusX([0.12, 0.5])).toBe(0);
+    expect(focusX([0.9, 0.5])).toBe(100);
+    expect(focusX(undefined)).toBe(50);
+  });
   test('videoOf — только запись kind video с двумя файлами', () => {
     expect(videoOf({})).toBeUndefined();
     expect(videoOf({ V1: { kind: 'video', poster: 'vl-EXT', w: 1920, h: 1080, av1: '/video/a.mp4' } })).toBeUndefined();
     const v = { kind: 'video', poster: 'vl-EXT', w: 1920, h: 1080, av1: '/video/a.mp4', h264: '/video/b.mp4' };
     expect(videoOf({ V1: v })).toEqual(v);
+  });
+});
+
+describe('namePrep — предложный падеж имени ЖК из данных (20 §20.5 блок 3)', () => {
+  test('все ЖК портфеля', () => {
+    const got = Object.fromEntries(portfolio().map((z) => [z.name, namePrep(z.name)]));
+    expect(got).toEqual({
+      'Высокий луг': 'Высоком луге',
+      'Тихий затон': 'Тихом затоне',
+      'Ольховый яр': 'Ольховом яре',
+      'Старые липы': 'Старых липах',
+      'Сосновая гряда': 'Сосновой гряде',
+    });
+  });
+  test('не «прилагательное существительное» — ошибка сборки, а не неверный падеж', () => {
+    expect(() => namePrep('Окоём')).toThrow(/namePrep|прилагательное/u);
+    expect(() => namePrep('Синь мысь')).toThrow(/правила/u);
   });
 });

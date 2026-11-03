@@ -4,10 +4,11 @@
 // по низу и текст под кадром; ≥ 64em — кадр max(640px, 88svh) (ЖК — 21:9) и плита chalk-50 на 6/12 (ЖК — 5/12) с
 // горизонтом от левого края вьюпорта. Видео V1 (только T01, ≥ 64em, по клику) — остров <hero-video>, если в манифесте
 // есть запись V1; иначе — тот же бокс <div> с <picture>. Стили — zhk/critical/hero.css (инлайн).
+import type { ZhkView } from '~/types/catalog';
 import { IMG, manifest } from '~/lib/images';
 import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
-import { focusY, videoOf } from './media';
+import { focusX, focusY, videoOf } from './media';
 
 interface Props {
   /** Кадр манифеста: `vl-EXT` */
@@ -17,16 +18,20 @@ interface Props {
   video?: boolean;
   /** Бейдж-ссылка ↘ на кадре: до и после даты (D83) */
   badge?: { href: string; before: string; after?: string; date?: string };
+  /** Стадия ЖК (T03): `built` — ◀ над Dz < 37.5em (hero.css) */
+  stage?: ZhkView['saleState'];
 }
-const { frame, variant, video = false, badge } = Astro.props;
+const { frame, variant, video = false, badge, stage } = Astro.props;
 const preset = variant === 'home' ? IMG.heroHome : IMG.heroZhk;
-const fy = `hero__img--fy${focusY(manifest[frame]?.focus)}`;
+const focus = manifest[frame]?.focus;
+// фокус кадра классами (inline style запрещён): 50 % — по умолчанию, класса нет
+const fy = [`hero__img--fy${focusY(focus)}`, `hero__img--fx${focusX(focus)}`].filter((c) => !c.endsWith('50')).join(' ');
 const v1 = video ? videoOf(manifest) : undefined;
 const Media = v1 ? 'hero-video' : 'div';
 const mediaAttrs = v1 ? { 'data-load': 'idle', 'data-media': '(min-width: 64em)' } : {};
 ---
 
-<section class:list={['hero', `hero--${variant}`]}>
+<section class:list={['hero', `hero--${variant}`, stage && `hero--${stage}`]}>
   <Media class="hero__media" {...mediaAttrs}>
     <Img id={frame} sizes={preset} priority class={`hero__img ${fy}`} />
     {v1 && (

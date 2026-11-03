@@ -43,7 +43,7 @@ describe('группы «корпус · этап · %»', () => {
       row(4, 'каркас 8/9', 43),
       row(5, 'каркас 7/8', 43),
     ]);
-    expect(g.map(groupLine)).toEqual([
+    expect(g.map(groupLine).map((x) => x.replaceAll(` ·${NBSP}`, ' · '))).toEqual([
       `Корпуса 1–3 · фасад · 66${NBSP}%`,
       `Корпус 4 · каркас 8/9 · 43${NBSP}%`,
       `Корпус 5 · каркас 7/8 · 43${NBSP}%`,
@@ -57,7 +57,7 @@ describe('группы «корпус · этап · %»', () => {
 describe('очереди и ввод', () => {
   test('ТЗ: две очереди по 3 корпуса, срок ввода — квартал декларации', () => {
     const qs = queuesBuild('tz', lastBuild('tz', all)!);
-    expect(qs.map((q) => q.title)).toEqual(['1-я очередь · корпуса 1–3', '2-я очередь · корпуса 4–6']);
+    expect(qs.map((q) => q.title.replaceAll(NBSP, ' '))).toEqual(['1-я очередь · корпуса 1–3', '2-я очередь · корпуса 4–6']);
     expect(qs.every((q) => /^(I|II|III|IV) кв\. 20\d{2}$/u.test(q.ready.replaceAll(NBSP, ' ')))).toBe(true);
     expect(readyLine(qs)).toMatch(/^ввод по декларации: 1-я очередь — .+, 2-я — .+$/u);
     expect(readyLine(qs.slice(0, 1))).toMatch(/^ввод по декларации — /u);
@@ -72,6 +72,6 @@ describe('табло T24', () => {
   test('строятся — готовность и ввод, ВЛ — ввод по декларации, сданные — годы ввода', () => {
     expect(hubRow(zhkView('tz'), all)).toMatchObject({ state: 'building', line: expect.stringMatching(/^готовность \d/u) });
     expect(hubRow(zhkView('vl'), all)).toMatchObject({ state: 'presale', line: expect.stringMatching(/^ввод — .+ по декларации$/u) });
-    expect(hubRow(zhkView('sg'), all)).toMatchObject({ state: 'built', line: expect.stringMatching(/^сдан в 20\d{2} и 20\d{2}$/u) });
+    expect(hubRow(zhkView('sg'), all)).toMatchObject({ state: 'built', line: expect.stringMatching(/^ввод — 20\d{2} и 20\d{2}$/u) });
   });
 });

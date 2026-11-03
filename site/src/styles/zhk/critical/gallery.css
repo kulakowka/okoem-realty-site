@@ -1,0 +1,213 @@
+/* «Галерея» T13 — страничный CSS (инлайн после text.css; 20 §20.14, 30 §30.13.3): чипы рубрик (:has()), сетка
+   М × 2 · 4:5, Д × 3 · 3:2 (первый кадр — LCP, крупный), лайтбокс <gallery-view> — <dialog> pine-950, ‹ › 48, счётчик
+   «3 / 20» под кадром рядом с подписью. В site.css не входит (доля complex, ревью r1 perf P1-1). */
+@layer components {
+  .gal__in {
+    display: block;
+  }
+  .gal__filter {
+    min-inline-size: 0; /* fieldset — min-content: ряд чипов выдавливал страницу */
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    border: 0;
+  }
+  .gal__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+    gap: var(--space-5) var(--gutter);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+  .gal:has([value='dom']:checked) .gal__item:not(.gal__item--dom),
+  .gal:has([value='servis']:checked) .gal__item:not(.gal__item--servis),
+  .gal:has([value='kvartiry']:checked) .gal__item:not(.gal__item--kvartiry),
+  .gal:has([value='vid']:checked) .gal__item:not(.gal__item--vid) {
+    display: none;
+  }
+  .gal__btn {
+    display: block;
+    inline-size: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+  }
+  .gal__btn > span,
+  .gal__btn picture {
+    display: block;
+    overflow: clip;
+  }
+  /* плитки одной формы: мастер 3:2 (2528 × 1696) и кроп ~3x2 расходятся на доли процента */
+  .gal__btn img {
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+  }
+  .gal__cap {
+    margin-block-start: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+  }
+
+  /* Лайтбокс: полоса (название · ✕) → лента кадров; под кадром — подпись и счётчик */
+  .gal__dlg {
+    --color-bg: var(--pine-950);
+    --color-text: var(--night-text);
+    padding: 0;
+    overflow: hidden;
+  }
+  .gal__dlg[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .gal__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--page-margin);
+  }
+  .gal__dlg .gal__title {
+    flex: 1;
+    overflow: hidden;
+    padding: 0;
+    font: 500 1rem/1.5rem var(--font-sans);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .gal__count {
+    justify-self: center;
+    padding-block: 0 var(--space-4);
+    color: var(--night-muted);
+    font-size: var(--fs-sm);
+  }
+  .gal__x,
+  .gal__nav {
+    display: grid;
+    place-items: center;
+    inline-size: 48px;
+    block-size: 48px;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: color-mix(in sRGB, var(--pine-950) 64%, transparent);
+    color: var(--night-text);
+    cursor: pointer;
+  }
+  .gal__track {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    overflow-x: auto;
+    list-style: none;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  /* кадр по размеру: ширина ленты или высота экрана минус полоса, подпись и счётчик — метка ИИ остаётся на кадре */
+  .gal__slide {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    flex: 0 0 100%;
+    gap: var(--space-3);
+    padding: 0 var(--space-4) var(--space-2);
+    scroll-snap-align: start;
+  }
+  .gal__slide[hidden] {
+    display: none;
+  }
+  .gal__slide > :is(span, picture),
+  .gal__slide picture {
+    display: block;
+    max-inline-size: 100%;
+  }
+  .gal__slide img {
+    display: block;
+    inline-size: auto;
+    max-inline-size: 100%;
+    block-size: auto;
+    max-block-size: calc(100dvh - 180px);
+  }
+  .gal__slide-cap {
+    color: var(--night-text);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    text-align: center;
+    max-inline-size: var(--measure);
+  }
+  .gal__nav {
+    position: absolute;
+    inset-block-start: 50%;
+    translate: 0 -50%;
+  }
+  .gal__nav--prev {
+    inset-inline-start: var(--space-3);
+  }
+  .gal__nav--next {
+    inset-inline-end: var(--space-3);
+  }
+  @media (width < 64em) {
+    .gal__nav {
+      inset-block: auto var(--space-3);
+      translate: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .gal__btn img {
+      transition: scale var(--dur-4) var(--ease-out);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .gal__btn:hover img {
+      scale: 1.03;
+    }
+    :is(.gal__x, .gal__nav):hover {
+      background: var(--pine-800);
+    }
+  }
+  @media (width >= 37.5em) {
+    .gal__btn img {
+      aspect-ratio: 3 / 2;
+    }
+    /* первый кадр — крупный: LCP однозначен (у равных плиток кандидат перебивает соседний кадр на доли процента) */
+    .gal__item:first-child,
+    .gal__item--t2 {
+      grid-column: span 2;
+    }
+  }
+  @media (width >= 64em) {
+    .gal__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    /* первый — 2 × 2; последний ряд добирает gridSpan(): --d2 — 2 колонки, --d3 — строка панорамой (дыры нет) */
+    .gal__item:first-child {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      grid-auto-rows: auto;
+      grid-row: span 2;
+    }
+    .gal__item:first-child :is(.gal__btn, .gal__btn > span, picture) {
+      block-size: 100%;
+    }
+    .gal__item:first-child img {
+      block-size: 100%;
+      aspect-ratio: auto;
+    }
+    .gal__item--t2 {
+      grid-column: auto;
+    }
+    .gal__item--d2 {
+      grid-column: span 2;
+    }
+    .gal__item--d3 {
+      grid-column: 1 / -1;
+    }
+    .gal__item--d3 img {
+      aspect-ratio: 3 / 1;
+    }
+    .gal__slide {
+      padding-inline: 88px;
+    }
+  }
+}

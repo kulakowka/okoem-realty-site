@@ -1,7 +1,8 @@
 ---
 // B06 «Время в пути» (20 §20.3, 30 §30.13.2, D64): «35» SS4 --fs-stat + «мин до МКАД утром» → «вечером — 50» →
 // точки POI на машине и пешком → источник 12/16; рядом — LocationScheme файлом в боксе 4:3 (≥ 64em: схема 7/12 +
-// «Минуты» 5/12); → T12. 8 точек «утром / вечером» ждут данных (просьба data) — до них МКАД + POI.
+// «Минуты» 5/12); → T12. 8 точек «утром / вечером» ждут данных (просьба data) — до них МКАД + POI. В DOM шапка — первой
+// (< 64em схема под текстом, не до H2), ≥ 64em схема слева — order в .zhk-split--wide.
 import type { ZhkView } from '~/types/catalog';
 import { NBSP } from '~/lib/format';
 import { ifPublished } from '~/lib/published';
@@ -27,9 +28,6 @@ const hid = `zhk-min-${zhk.id}`;
 
 <section class:list={['zhk-min', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
   <div class="container zhk-split zhk-split--wide">
-    <div class="zhk-map">
-      <LocationScheme zhk={zhk.id} variant="full" />
-    </div>
     <div>
       <SectionHeader id={hid} eyebrow="Дорога" title="Время в пути" />
       <p class="zhk-stat">
@@ -52,6 +50,9 @@ const hid = `zhk-min-${zhk.id}`;
           <Icon name="arrow-right" />
         </a>
       )}
+    </div>
+    <div class="zhk-map">
+      <LocationScheme zhk={zhk.id} variant="full" />
     </div>
   </div>
 </section>

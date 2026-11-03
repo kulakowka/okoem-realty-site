@@ -5,6 +5,7 @@ import { andList, buildingsOf, constructionOf, housesText, queuesOf, queuesText,
 import { STAGE_TEXT } from '~/lib/catalog/status';
 import { monthText, NBSP, NDASH, pct, quarterText } from '~/lib/format';
 import type { ConstructionView, ProjectId, ZhkView } from '~/types/catalog';
+import { SEP } from './data';
 
 /** Есть ли кадр в манифесте media (страница передаёт `(id) => id in manifest`) */
 export type HasFrame = (id: string) => boolean;
@@ -83,7 +84,7 @@ export function groupRows(rows: readonly BuildRow[]): BuildGroup[] {
   }
   return out.map((g) => ({ houses: upper1(housesText(g.names.map((name) => ({ name })))), stage: g.stage, pct: g.pct }));
 }
-export const groupLine = (g: BuildGroup) => `${g.houses} · ${g.stage} · ${pct(g.pct)}`;
+export const groupLine = (g: BuildGroup) => [g.houses, g.stage, pct(g.pct)].join(SEP);
 
 /** Готовность по очередям (T11 блок 1): корпуса очереди и срок ввода по декларации */
 export function queuesBuild(zhk: ProjectId, month: BuildMonth): QueueBuild[] {
@@ -92,7 +93,7 @@ export function queuesBuild(zhk: ProjectId, month: BuildMonth): QueueBuild[] {
     const rows = month.rows.filter((r) => r.queue === q.id);
     if (!rows.length) return [];
     const hs = housesText(houses.filter((b) => b.queue.id === q.id));
-    return [{ id: q.id, n: q.n, title: `${queuesText([q.n])} · ${hs}`, ready: quarterText(q.readyQuarter), rows }];
+    return [{ id: q.id, n: q.n, title: [queuesText([q.n]), hs].join(SEP), ready: quarterText(q.readyQuarter), rows }];
   });
 }
 
@@ -131,7 +132,8 @@ export const builtYears = (zhk: ProjectId) =>
   ]);
 
 export function hubRow(z: ZhkView, has: HasFrame): HubRow {
-  if (z.saleState === 'built') return { zhk: z, state: 'built', line: `сдан в ${builtYears(z.id)}` };
+  // «Сдан» — в колонке стадии; строка — только год ввода (без «Сдан · сдан в …»)
+  if (z.saleState === 'built') return { zhk: z, state: 'built', line: `ввод — ${builtYears(z.id)}` };
   const last = lastBuild(z.id, has);
   if (!last || z.saleState === 'presale') {
     const q = z.readyQuarter ? quarterText(z.readyQuarter) : '';

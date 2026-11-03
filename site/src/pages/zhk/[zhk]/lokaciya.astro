@@ -5,7 +5,9 @@
 // с источником) · 5 B13 q27 · 6 B14 на dark. Фоны — base / alt по очереди. Бар zhk.
 import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
-import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/text.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/plans/critical/location.css'; // схема LocationScheme full инлайн (просьба plans)
+import '~/styles/zhk/critical/lokaciya.css';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import LocationScheme from '~/components/location/LocationScheme.astro';
@@ -40,7 +42,13 @@ const ctx: LeadContext = { zhk: z.id };
 const { intro, road, nature, daily, transport, note } = loc.text;
 ---
 
-<Base page="ui" barProfile="zhk" leadForms={presale ? ['viewing'] : []} leadContext={ctx}>
+<Base
+  page="ui"
+  barProfile="zhk"
+  leadForms={presale ? ['viewing'] : []}
+  leadContext={ctx}
+  dates={{ start: presale && z.salesStart ? [z.salesStart] : [] }}
+>
   <Head slot="head" {...m} jsonld={graph('T12', { path })} />
   <section slot="hero" class="hero hero--text">
     <Breadcrumbs items={crumbs(path)} />
@@ -105,6 +113,11 @@ const { intro, road, nature, daily, transport, note } = loc.text;
       <div>
         <SectionHeader id="zhk-loc-tr" title="Транспорт" />
         {transport && <p>{tp(transport)}</p>}
+        {loc.transport.length === 0 && (
+          <p class="zhk-loc__maps">
+            <ExtLink href={loc.maps} text="Маршрут в Яндекс Картах" icon="external-link" />
+          </p>
+        )}
       </div>
       <ul class="zhk-rows" role="list">
         <li>

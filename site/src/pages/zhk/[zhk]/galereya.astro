@@ -5,7 +5,8 @@
 // <gallery-view> (intent): <dialog> pine-950 из <template>, мастер 1440/2560 по клику. built — B09; B14 на dark.
 import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
-import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/text.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/gallery.css';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Chip from '~/components/ui/Chip.astro';
@@ -15,7 +16,7 @@ import Img from '~/components/ui/Img.astro';
 import PhotoBlock from '~/components/zhk/PhotoBlock.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { zhkBySlug } from '~/components/layout/chrome-data';
-import { LIGHTBOX, galleryFrames, galleryText, gridPreset, rubricsOf } from '~/components/zhk/gallery';
+import { LIGHTBOX, galleryFrames, galleryText, gridPreset, gridSpan, rubricsOf } from '~/components/zhk/gallery';
 import { manifest } from '~/lib/images';
 import { published } from '~/lib/published';
 import { url } from '~/lib/routes';
@@ -39,9 +40,16 @@ const rubrics = rubricsOf(frames);
 const text = galleryText(z, frames);
 const ctx: LeadContext = { zhk: z.id };
 const name = `ЖК «${z.name}»`;
+const span = (i: number) => gridSpan(i, frames.length); // последний кадр — без дыры в ряду
 ---
 
-<Base page="ui" barProfile="zhk" leadForms={presale ? ['viewing'] : []} leadContext={ctx}>
+<Base
+  page="ui"
+  barProfile="zhk"
+  leadForms={presale ? ['viewing'] : []}
+  leadContext={ctx}
+  dates={{ start: presale && z.salesStart ? [z.salesStart] : [] }}
+>
   <Head slot="head" {...m} jsonld={graph('T13', { path })} />
   <section slot="hero" class="hero hero--text">
     <Breadcrumbs items={crumbs(path)} />
@@ -78,9 +86,22 @@ const name = `ЖК «${z.name}»`;
       )}
       <ul class="gal__grid" role="list">
         {frames.map((f, i) => (
-          <li class:list={['gal__item', `gal__item--${f.rubric}`]} id={f.id}>
+          <li
+            class:list={[
+              'gal__item',
+              `gal__item--${f.rubric}`,
+              i > 0 && span(i).desk > 1 && `gal__item--d${span(i).desk}`,
+              i > 0 && span(i).tab > 1 && 'gal__item--t2',
+            ]}
+            id={f.id}
+          >
             <button class="gal__btn" type="button" aria-haspopup="dialog">
-              <Img id={f.id} sizes={gridPreset(manifest, f.id, i === 0 ? 45 : undefined, i === 0)} priority={i === 0} />
+              <Img
+                id={f.id}
+                sizes={gridPreset(manifest, f.id, i === 0 ? 45 : undefined, span(i))}
+                priority={i === 0}
+                eager={i > 0 && i < 4}
+              />
             </button>
             {f.caption && <p class="gal__cap">{tp(f.caption)}</p>}
           </li>
@@ -94,7 +115,6 @@ const name = `ЖК «${z.name}»`;
             <h2 class="gal__title" id="gal-dlg-h">
               {tp(`Галерея ${name}`)}
             </h2>
-            <p class="gal__count num" aria-live="polite" />
             <form method="dialog">
               <button class="gal__x" type="submit" aria-label="Закрыть">
                 <Icon name="x" />
@@ -109,6 +129,7 @@ const name = `ЖК «${z.name}»`;
               </li>
             ))}
           </ul>
+          <p class="gal__count num" aria-live="polite" />
           <button class="gal__nav gal__nav--prev" type="button" aria-label="Предыдущее изображение">
             <Icon name="chevron-left" />
           </button>

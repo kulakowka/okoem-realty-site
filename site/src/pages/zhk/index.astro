@@ -4,7 +4,7 @@
 // и 5 × ZhkCard list в порядке T01 → «Сравнение проектов» → «Где мы строим» → FAQ q2, q29, q38 → «Офис и запись»
 // (viewing, dark). Бар zhk; кадры и ширины карточек — как T01.
 import Base from '~/layouts/Base.astro';
-import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/text.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Button from '~/components/ui/Button.astro';
@@ -16,7 +16,7 @@ import GeoBlock from '~/components/zhk/GeoBlock.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { offerEnds, portfolio } from '~/components/zhk/data';
-import { FORMS, plural } from '~/lib/plural';
+import { lotsWhat } from '~/components/zhk/overview';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { crumbs, meta } from '~/lib/seo';
@@ -28,6 +28,9 @@ const m = meta('T02', { path });
 const h1Rest = m.h1.rest ?? '';
 const sale = list.filter((z) => z.saleState === 'sale' || z.saleState === 'built');
 const free = sale.reduce((s, z) => s + z.counts.free, 0);
+const freeTh = sale.reduce((s, z) => s + z.counts.freeTownhouses, 0);
+// [data-count] — первым числом всего (seo-assert [count-sync]); таунхаусы — не «квартиры» (СГ)
+const freeLine = freeTh ? `${free} в продаже: ${lotsWhat(free, freeTh)}` : `${lotsWhat(free, 0)} в продаже`;
 const queues = sale.flatMap((z) => z.queues).join(' ');
 const STAGES = [
   ['all', 'Все'],
@@ -49,7 +52,7 @@ const states = new Set(list.map((z) => z.saleState));
         </h1>
         <p class="hero__lede num">
           <span data-count={free} data-queue={queues}>
-            {tp(`${plural(free, FORMS.apartment)} в продаже`)}
+            {tp(freeLine)}
           </span>
         </p>
         <div class="hero__ctas">
@@ -81,7 +84,7 @@ const states = new Set(list.map((z) => z.saleState));
       <ul class="zhk-list" role="list">
         {list.map((z, i) => (
           <li class={`zhk-list__item--${z.saleState}`}>
-            <ZhkCard zhk={z} variant="list" hLevel={3} priority={i === 0} />
+            <ZhkCard zhk={z} variant="list" hLevel={3} eager={i === 0} />
           </li>
         ))}
       </ul>

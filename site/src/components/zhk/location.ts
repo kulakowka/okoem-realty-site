@@ -4,7 +4,7 @@
 import { NBSP } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
 import type { ZhkView } from '~/types/catalog';
-import { mapsHref } from './data';
+import { mapsHref, SEP } from './data';
 import { poiRows, roadMethod, type PoiRow } from './overview';
 
 export interface LocationModel {
@@ -44,19 +44,20 @@ export function locationOf(z: ZhkView): LocationModel {
     intro: `«${z.name}» стоит ${place}: ${z.highway}, ${z.km}${NBSP}км от МКАД. Утром в будни дорога до МКАД занимает около ${minutes(am)}, вечером обратно — около ${minutes(pm)}. Это оценка по Яндекс Картам, а не гарантия: в праздники и в дождь время другое.`,
     road: `Как считаем: ${roadMethod(z.id).replace(/\s*\(оценка\)$/, '')}. От квартала до МКАД — ${z.km}${NBSP}км по направлению ${z.highway}; дальше время зависит от района Москвы и пробок — его удобнее проверить в Яндекс Картах по своему маршруту.`,
     nature: nature.length
-      ? `Природа — в шаге от дома: ${nature.map((r) => `${lc(r.name)} — ${r.time}`).join(', ')}. Окна многих квартир выходят на эту сторону, дальность вида — в паспорте каждой квартиры.`
+      ? `Природа — в шаге от дома: ${nature.map((r) => `${lc(r.name)} — ${r.time}`).join(', ')}. Что видно из окон и как далеко — в паспорте вида каждой квартиры.`
       : '',
     daily: daily.length ? `Пешком — ${daily.map((r) => `${lc(r.name)} (${r.time})`).join(', ')}.${daySpan}` : daySpan.trim(),
+    // только данные POI: имя и время; вид транспорта и маршрут до Москвы не додумываем (70 §70.16)
     transport: transport.length
-      ? `${transport.map((r) => `${r.name} — ${r.time}`).join('; ')}, оттуда — электричкой до Москвы. Расписание и пересадки удобнее смотреть в Яндекс Картах: ссылка открывает направление, а не точку — в демо-проекте точного адреса нет.`
-      : 'Точного адреса в демо-проекте нет: ссылка на Яндекс Карты открывает направление и километр шоссе.',
+      ? `${transport.map((r) => `${r.name} — ${r.time}`).join('; ')}. Расписание и пересадки удобнее смотреть в Яндекс Картах: ссылка открывает направление, а не точку — в демо-проекте точного адреса нет.`
+      : 'Остановки и станции для демо-адреса не указаны: маршрут на общественном транспорте постройте в Яндекс Картах — ссылка открывает направление и километр шоссе.',
     note: `${z.saleState === 'built' ? '' : 'Новые школы и детские сады называем, только если они есть в проектной декларации; '}свободные места в муниципальных школах уточняйте в управлении образования.`.replace(
       /^./,
       (c) => c.toUpperCase(),
     ),
   };
   return {
-    address: `${z.highway}, ${z.km}${NBSP}км · ${z.locality}`,
+    address: `${z.highway}, ${z.km}${NBSP}км${SEP}${z.locality}`,
     maps: mapsHref(z),
     road: { am, pm, method: roadMethod(z.id) },
     drive,

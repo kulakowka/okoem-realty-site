@@ -14,8 +14,8 @@ const list = tiles();
     <div class="container">
       <SectionHeader id="zhk-sets-h" eyebrow="Подборки" title="Подборки квартир" all={{ href: url.kvartiry(), label: 'Все квартиры' }} />
       <ul class="zhk-sets__grid" role="list">
-        {list.map((t) => (
-          <li>
+        {list.map((t, i) => (
+          <li data-reveal={(['up', 'up-1', 'up-2'] as const)[i % 3]}>
             <a class="zhk-sets__tile" href={t.href}>
               <span class="zhk-sets__label">{tp(t.label)}</span>
               {t.note && <span class="zhk-sets__note">{tp(t.note)}</span>}

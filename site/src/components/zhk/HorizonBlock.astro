@@ -4,7 +4,7 @@
 // кадр {zhk}-VIEW-{side}-high (< 37.5em — ~win-3x2 сверху, иначе ~win-21x9) с меткой ИИ и подписью. T01 — по vl на
 // dark со ссылкой на T03#gorizont; T03 — на tint, id «gorizont». У ЖК с горизонтом < 1 км — H2 «Что за окном».
 import type { ZhkView } from '~/types/catalog';
-import { IMG, manifest } from '~/lib/images';
+import { manifest } from '~/lib/images';
 import { tp } from '~/lib/typograf';
 import HorizonMeter from '../ui/HorizonMeter.astro';
 import Icon from '../ui/Icon.astro';
@@ -12,6 +12,7 @@ import Img from '../ui/Img.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
 import { fillWidth } from '../ui/horizon';
 import { bandLine, namePrep, zhkHorizon } from './data';
+import { VIEW } from './presets';
 
 interface Props {
   zhk: ZhkView;
@@ -32,10 +33,10 @@ const ROOT = '√';
 const FORMULA = [tp('Дальность горизонта ≈ 3,57·'), ROOT, tp('h км, где h — высота глаз над землёй в метрах')];
 ---
 
-<section class:list={['zhk-hz', 'section', `surface--${surface}`, `zhk--${zhk.id}`]} id={id} aria-labelledby={hid}>
+<section class:list={['zhk-hz', `zhk-hz--${surface}`, 'section', `surface--${surface}`, `zhk--${zhk.id}`]} id={id} aria-labelledby={hid}>
   <div class="container zhk-hz__grid">
     <figure class="zhk-hz__frame" data-reveal="frame">
-      <Img id={frame} sizes={IMG.view} />
+      <Img id={frame} sizes={VIEW} />
       {caption && <figcaption class="zhk-hz__caption">{tp(caption)}</figcaption>}
     </figure>
     <div class="zhk-hz__meter">
@@ -57,7 +58,7 @@ const FORMULA = [tp('Дальность горизонта ≈ 3,57·'), ROOT, t
       {far && <p class="zhk-hz__formula">{FORMULA.map((x) => (x === ROOT ? <span class="zhk-hz__root">{ROOT}</span> : x))}</p>}
       {link && (
         <a class="btn btn--tertiary zhk-hz__link" href={`${zhk.url}#gorizont`}>
-          {tp(`Вид в «${namePrep(zhk.id)}»`)}
+          {tp(`Вид в «${namePrep(zhk.name)}»`)}
           <Icon name="arrow-right" />
         </a>
       )}

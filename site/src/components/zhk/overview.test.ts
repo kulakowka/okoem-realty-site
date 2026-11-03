@@ -2,17 +2,32 @@
 // другие проекты, акции, FAQ ЖК, кадры галереи и формы кадров, локация.
 import { describe, expect, test } from 'vitest';
 import fixture from '~/lib/media.fixture.json';
-import type { MediaFrame } from '~/lib/images';
-import { NBSP } from '~/lib/format';
+import { manifest, type MediaFrame } from '~/lib/images';
+import { dateText as dateTextOf, NBSP } from '~/lib/format';
 import { published } from '~/lib/published';
 import { zhkView } from '~/lib/catalog/indexes';
 import { galleryCount } from '../layout/chrome-data';
-import { cropFor, galleryFrames, galleryText, gridPreset, rubricsOf, stripFrames, stripPreset, type Manifest } from './gallery';
+import {
+  LIGHTBOX,
+  cropFor,
+  galleryFrames,
+  galleryText,
+  gridPreset,
+  gridSpan,
+  rubricsOf,
+  stripFrames,
+  stripPreset,
+  type Manifest,
+} from './gallery';
 import { locationOf, poiTag } from './location';
 import {
   T03_BLOCKS,
+  SALES_OPEN,
   aptLead,
   aptRows,
+  freeWhat,
+  lotsWhat,
+  presaleCopy,
   featureLinks,
   classRows,
   heroFacts,
@@ -71,7 +86,7 @@ describe('hero T03 по стадии', () => {
     const f = heroFacts(vl);
     expect(nb(partsText(f.parts))).toMatch(/^Цена со старта продаж от /);
     expect(f.count).toBeUndefined();
-    expect(heroStage(vl)).toMatchObject({ kind: 'brand', date: vl.salesStart, after: 'Продажи открыты' });
+    expect(heroStage(vl)).toMatchObject({ kind: 'brand', date: vl.salesStart, after: 'Продажи 1-й очереди открыты' });
   });
   test('локация: «{locality} · {природа} · {km} км от МКАД»', () => {
     expect(nb(whereHero(tz))).toBe('Мытищинский г. о. · у воды · 26 км от МКАД');
@@ -117,8 +132,11 @@ describe('B05, B10, B12, B15', () => {
   test('корпуса без шахматки с одной этажностью и сроком — диапазоном, «в продаже» — суммой (СГ: 20 → 3)', () => {
     const rows = houseRows(sg).map((r) => ({ ...r, line: nb(r.line) }));
     expect(rows.map((r) => r.name)).toEqual(['Дома 1–8', 'Дома 9–14', 'Блоки Т1–Т6']);
-    expect(rows[0]?.line).toMatch(/^4 этажа · сдан в 2022 · \d+ в продаже$/);
-    expect(rows[2]?.line).toMatch(/^3 этажа · 6 таунхаусов · сдан в 2024/);
+    expect(rows[0]?.line).toMatch(/^4 этажа · сданы в 2022 · \d+ в продаже$/);
+    // число ТХ диапазона — суммой по блокам, не числом одного блока (ревью r1: «6 таунхаусов» при 36)
+    const th = rows[2]?.line.match(/(\d+) таунхаус/)?.[1];
+    expect(Number(th)).toBe(sg.counts.townhouses);
+    expect(rows[2]?.line).toMatch(/^3 этажа · \d+ таунхаусов · сданы в 2024/);
     const free = rows.reduce((n, r) => n + Number(/(\d+) в продаже$/.exec(r.line)?.[1] ?? 0), 0);
     expect(free).toBe(sg.counts.free);
   });
@@ -167,14 +185,14 @@ describe('B04: кадры и «Класс в цифрах»', () => {
     expect(textFrames('sg', has).service).toEqual([]);
   });
   test('«Класс в цифрах» — 6 строк из classSpec', () => {
-    expect(classRows('tz').map((r) => r.dt)).toHaveLength(6);
+    expect(classRows(tz).map((r) => r.dt)).toHaveLength(6);
   });
 });
 
 describe('галерея T13 и GalleryStrip', () => {
   const frames = galleryFrames(m, 'tz');
   test('кадры = гейт galleryCount; порядок kind; виды — сторона, полоса снизу вверх', () => {
-    expect(frames).toHaveLength(galleryCount('tz'));
+    expect(galleryFrames(manifest, 'tz')).toHaveLength(galleryCount('tz'));
     expect(frames[0]?.id).toBe('tz-EXT');
     expect(frames.some((f) => f.id.includes('BUILD') || f.id.includes('~'))).toBe(false);
     const water = frames.filter((f) => f.id.startsWith('tz-VIEW-water')).map((f) => f.id.split('-').at(-1));
@@ -231,5 +249,58 @@ describe('локация T12', () => {
     const text = Object.values(l.text).join(' ');
     expect(words(text)).toBeGreaterThanOrEqual(150);
     expect(nb(l.text.intro)).toContain(`около ${z.minsToMkad.am} минут`);
+  });
+});
+
+describe('presale до и после старта (D83, 70 §70.6.4 п. 2)', () => {
+  const FUTURE = /начн[её]м|сообщим|объявим|откро[ею]тся/iu;
+  test('FAQ и FAQPage (без версий): без будущего времени, дата старта — фактом', () => {
+    const text = zhkFaq(vl)
+      .map((x) => partsText(x.a))
+      .join(' ');
+    expect(text).not.toMatch(FUTURE);
+    expect(nb(text)).toContain(`Бронь — со старта продаж, ${nb(dateTextOf(vl.salesStart!))}`);
+  });
+  test('пары: до — с датой старта, после — дословно 70 §70.6.4 п. 2 и без будущего времени', () => {
+    const c = presaleCopy(vl)!;
+    expect(SALES_OPEN).toBe('Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж');
+    for (const v of [c.plans, c.showroom, c.final]) {
+      expect(v.date).toBe(vl.salesStart);
+      expect(v.after).toContain(SALES_OPEN);
+      expect(v.after).not.toMatch(FUTURE);
+    }
+    expect(nb(c.showroom.before)).toContain(nb(dateTextOf(vl.salesStart!))); // D9: подпись зала со {salesStart}
+    expect(presaleCopy(tz)).toBeNull();
+  });
+});
+
+describe('счётчики: таунхаусы — не «квартиры» (СГ)', () => {
+  test('lotsWhat и freeWhat', () => {
+    expect(nb(lotsWhat(13, 2))).toBe('11 квартир и 2 таунхауса');
+    expect(nb(lotsWhat(236, 0))).toBe('236 квартир');
+    expect(nb(lotsWhat(2, 2))).toBe('2 таунхауса');
+    expect(nb(freeWhat(sg))).toBe(nb(lotsWhat(sg.counts.free, sg.counts.freeTownhouses)));
+  });
+  test('СГ: FAQ и лид B03 называют квартиры и таунхаусы раздельно', () => {
+    const flats = sg.counts.free - sg.counts.freeTownhouses;
+    expect(sg.counts.freeTownhouses).toBeGreaterThan(0);
+    expect(nb(partsText(zhkFaq(sg)[1]!.a))).toMatch(new RegExp(`^${flats} квартир\\S* и ${sg.counts.freeTownhouses} таунхаус`, 'u'));
+    expect(nb(partsText(aptLead(sg)))).toMatch(new RegExp(`^${flats} квартир\\S* и ${sg.counts.freeTownhouses} таунхаус`, 'u'));
+  });
+  test('лид B03: «— площадью» привязано к цене (U+00A0), не начинает строку', () => {
+    expect(partsText(aptLead(tz))).toContain(`${NBSP}— площадью`);
+  });
+});
+
+describe('сетка T13 без дыр и лайтбокс', () => {
+  /** занятые ячейки ≥ 64em (3 колонки; первый 2 × 2) и 37.5–64em (2 колонки; первый на 2) */
+  const cells = (n: number, k: 'desk' | 'tab') =>
+    Array.from({ length: n }, (_, i) => (k === 'desk' && i === 0 ? 4 : gridSpan(i, n)[k])).reduce((a, b) => a + b, 0);
+  test.each([10, 15, 16, 18, 19, 20])('%i кадров — последний ряд полон на 3 и 2 колонках', (n) => {
+    expect(cells(n, 'desk') % 3).toBe(0);
+    expect(cells(n, 'tab') % 2).toBe(0);
+  });
+  test('LIGHTBOX — q42 (90 §90.15.3, просьба media r1)', () => {
+    expect(LIGHTBOX.q).toBe(42);
   });
 });

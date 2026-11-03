@@ -6,6 +6,7 @@ import { andList, buildingsOf, docViews, housesText, queuesOf, queuesText } from
 import { NBSP, quarterText } from '~/lib/format';
 import type { DocRow, DocView, DocumentItem, QueueLegal, ZhkView } from '~/types/catalog';
 import { builtYears } from './construction';
+import { SEP } from './data';
 
 export interface DocCardModel {
   id: string;
@@ -40,7 +41,7 @@ export function docCard(d: DocView): DocCardModel {
     type: d.type,
     title: d.title,
     no: docNo(d),
-    meta: d.size ? `PDF · ${d.size} · ${pages}` : pages,
+    meta: d.size ? ['PDF', d.size, pages].join(SEP) : pages,
     pdf: d.size ? { href: d.file, size: d.size } : null,
     ext: d.zhk ? d.eisgsUrl : null,
     summary: d.summary.filter((r) => !REQUISITES.test(r.v)),
@@ -74,6 +75,21 @@ export const keyDocs = (z: Pick<ZhkView, 'id' | 'queues'>, n = 4): DocCardModel[
     .filter((d) => d.type !== 'report')
     .slice(0, n)
     .map(docCard);
+
+/**
+ * наш.дом.рф (70 §70.3.3): ссылка проектной декларации очереди сайта (`getQueueLegal().declaration.url`); у сданных
+ * деклараций нет — карточка документа ЕИСЖС. Нет ни того, ни другого — ошибка сборки (литерала URL в коде нет)
+ */
+export function eisgsHref(zs: readonly Pick<ZhkView, 'id' | 'queues'>[]): string {
+  for (const z of zs) {
+    const site = new Set(z.queues);
+    const d = queuesOf(z.id).find((q) => site.has(q.id) && q.declaration)?.declaration;
+    if (d) return d.url;
+  }
+  const doc = zs.flatMap((z) => zhkDocs(z)).find((d) => d.eisgsUrl)?.eisgsUrl;
+  if (!doc) throw new Error('[docs] нет ссылки на наш.дом.рф: ни декларации, ни документа ЕИСЖС');
+  return doc;
+}
 
 // ── T14 и `/dokumenty/`: группы по очередям ──
 
@@ -124,7 +140,7 @@ export function docGroups(z: Pick<ZhkView, 'id' | 'queues'>): DocGroup[] {
     const hs = housesText(houses.filter((b) => ids.includes(b.queue.id)));
     const title = shared
       ? `Общие для ${g.queues.length === 2 ? 'обеих' : 'всех'} очередей`
-      : `${queuesText(ns)} · ${hs} · ${stageText(g.queues, z)}`;
+      : [queuesText(ns), hs, stageText(g.queues, z)].join(SEP);
     const s = g.queues[0]!.saleState;
     return { id: key, title, status: s, queues: ids, docs: g.docs.toSorted(byOrder).map(docCard) };
   });

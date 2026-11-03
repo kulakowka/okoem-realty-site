@@ -2,9 +2,10 @@
    и блоки-заглушки соседей на T01/T02 — вход site.css (<link> после hero). Hero — zhk/critical/hero.css (инлайн).
    Только @layer components и префиксы зоны (zhk, hero, pass, build, docs, gal); классы core — только в разметке. */
 @layer components {
-  /* ── Ритм секций (30 §30.3.2): первая после hero и после dark — --section-y-lg ── */
-  .zhk-sec--lg,
-  .zhk-hz + section {
+  /* ── Ритм секций (30 §30.3.2): первая после hero с кадром и после dark — --section-y-lg (в <main> между hero и
+     контентом — <link> site.css каркаса) ── */
+  :is(.hero--home, .hero--zhk) + link + section,
+  .zhk-hz--dark + section {
     padding-block-start: var(--section-y-lg);
   }
 
@@ -58,6 +59,9 @@
     content: '';
     position: absolute;
     inset: -12px -4px; /* зона касания ≥ 44 */
+  }
+  .zhk-card__body {
+    min-inline-size: 0;
   }
   .zhk-card__name {
     margin: var(--space-4) 0 0;
@@ -241,8 +245,25 @@
     container-type: inline-size;
   }
   @media (width >= 37.5em) {
+    /* ряды карточки (кадр · текст · CTA · Dz) — subgrid ряда сетки: CTA и Dz соседей на одной высоте; между рядами
+       карточек — поле li, не row-gap (он лёг бы и между рядами внутри карточки) */
     .zhk-pf__grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: 0;
+      margin-block-end: calc(-1 * var(--space-9));
+    }
+    .zhk-pf__grid > li {
+      display: grid;
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+      padding-block-end: var(--space-9);
+    }
+    .zhk-pf__grid .zhk-card {
+      grid-row: 1 / -1;
+      grid-template-rows: subgrid;
+    }
+    .zhk-pf__grid .zhk-card__cta {
+      align-self: start;
     }
     .zhk-pf__feature {
       grid-column: 1 / -1;
@@ -407,8 +428,9 @@
     margin: 0;
   }
   @media (width >= 64em) {
+    /* 64–80em — 3 × 2 («3,0–3,2 м» не упирается в разделитель), шире — 6 × 2/12 */
     .pass__facts {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .pass__fact {
       padding: 0 var(--space-4);
@@ -422,6 +444,11 @@
     .pass__rows div {
       grid-template-columns: 1fr;
       gap: var(--space-1);
+    }
+  }
+  @media (width >= 80em) {
+    .pass__facts {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
     }
   }
 
@@ -666,6 +693,22 @@
     line-height: 1.25rem;
     max-inline-size: var(--measure);
   }
+  /* < 64em два ЖК — snap-рядом шириной 85 % (T01: −0,6 тыс. px на 360); фокус — ссылки имён ЖК */
+  @media (width < 64em) {
+    .build__grid:has(> :nth-child(2)) {
+      grid-auto-flow: column;
+      grid-auto-columns: min(85%, 26rem);
+      margin-inline: calc(-1 * var(--page-margin));
+      padding-inline: var(--page-margin);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--page-margin);
+      scrollbar-width: none;
+    }
+    .build__grid > * {
+      scroll-snap-align: start;
+    }
+  }
   @media (width >= 64em) {
     .build__grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -674,11 +717,15 @@
 
   /* ── T02 «Сравнение проектов» (вид кита .data-table, 30 §30.7.5): ЖК — первая колонка (sticky < 37.5em), цена —
      вторая; 14/20 tnum, строки ≥ 56, низ — chalk-300 ── */
+  /* без поля у скроллера: sticky-колонка прилегает к краю (в поле 6 px из-под неё были видны ячейки); кольцо фокуса
+     региона — внутрь */
   .zhk-cmp__wrap {
     overflow-x: auto;
     max-inline-size: 100%;
-    padding: 6px; /* кольцо фокуса региона не режется */
-    margin: -6px;
+    margin: 0;
+  }
+  .zhk-cmp__wrap:focus-visible {
+    outline-offset: -3px;
   }
   .zhk-cmp__table {
     inline-size: 100%;
@@ -711,7 +758,8 @@
       position: sticky;
       inset-inline-start: 0;
       z-index: 1;
-      background: var(--color-bg);
+      background: var(--color-surface-alt);
+      box-shadow: inset -1px 0 var(--chalk-300); /* край колонки — подсказка скролла */
     }
   }
   .zhk-cmp__legal {
@@ -1076,6 +1124,19 @@
   .zhk-apt__ask p {
     max-inline-size: 44ch;
   }
+  @media (width < 37.5em) {
+    .zhk-apt__ask {
+      gap: var(--space-3);
+      padding: var(--space-4) 0 0;
+      border-block-start: 1px solid var(--color-border);
+      border-radius: 0;
+      background: none;
+    }
+    .zhk-apt__ask p {
+      font-size: var(--fs-sm);
+      line-height: var(--lh-sm);
+    }
+  }
   .zhk-apt__plans {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1102,11 +1163,7 @@
   .zhk-txt__media {
     display: grid;
     gap: var(--gutter);
-    inline-size: 64%;
-    margin: 0 0 0 auto;
-  }
-  .zhk-txt--flip .zhk-txt__media {
-    margin-inline: 0 auto;
+    margin: 0;
   }
   .zhk-txt__media figcaption {
     color: var(--color-text-muted);
@@ -1133,6 +1190,30 @@
   .zhk-txt__spec dd {
     margin: 0;
     font-weight: 500;
+  }
+
+  /* B05: строка корпуса с шахматкой — ссылка-растяжка; < 37.5em — 2 колонки (имя над строкой) */
+  .zhk-gp .zhk-rows li {
+    position: relative;
+  }
+  .zhk-gp .zhk-rows a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  @media (width < 37.5em) {
+    .zhk-gp .zhk-rows {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .zhk-gp .zhk-rows li {
+      flex-direction: column;
+      justify-content: start;
+    }
+    .zhk-gp .zhk-rows li:nth-child(2) {
+      border-block-start: 1px solid var(--color-border);
+    }
   }
 
   /* B05: вложенная очередь concept — рамка, без цифр */
@@ -1175,6 +1256,13 @@
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
   }
+  .docs__src svg {
+    display: inline-block;
+    inline-size: 16px;
+    block-size: 16px;
+    margin-inline-start: var(--space-1);
+    vertical-align: -0.15em;
+  }
   .docs__tag {
     justify-self: start;
     padding: 0 var(--space-2);
@@ -1216,216 +1304,9 @@
     margin-block-start: var(--space-5);
   }
 
-  /* T12: два числа дороги в ряд, вид точки над именем */
-  .zhk-loc__road {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--space-8);
-  }
-  .zhk-loc__kind {
-    display: block;
-    color: var(--color-text-muted);
-    font: 500 var(--fs-xs) / 1rem var(--font-sans);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .zhk-loc__maps {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2) var(--space-6);
-    margin-block: var(--space-5) 0;
-  }
-  .zhk-loc__maps .zhk-note {
-    margin: 0;
-  }
-  /* T12: схема во всю ширину контейнера — < 64em 4:3, шире 21:9 */
-  .zhk-map--wide {
-    margin-block-start: var(--space-6);
-  }
-  :is(.zhk-loc__maps, .docs__src) svg {
-    display: inline-block;
-    inline-size: 16px;
-    block-size: 16px;
-    margin-inline-start: var(--space-1);
-    vertical-align: -0.15em;
-  }
-
-  /* T13: чипы рубрик (:has), сетка 2 · 2 · 3, кадр — кнопка; лайтбокс — <dialog> pine-950, snap-лента */
-  .gal__in {
-    display: block;
-  }
-  .gal__filter {
-    min-inline-size: 0; /* fieldset — min-content: ряд чипов выдавливал страницу */
-    margin: 0 0 var(--space-6);
-    padding: 0;
-    border: 0;
-  }
-  .gal__grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-5) var(--gutter);
-    margin: 0 0 var(--space-6);
-    padding: 0;
-    list-style: none;
-  }
-  .gal:has([value='dom']:checked) .gal__item:not(.gal__item--dom),
-  .gal:has([value='servis']:checked) .gal__item:not(.gal__item--servis),
-  .gal:has([value='kvartiry']:checked) .gal__item:not(.gal__item--kvartiry),
-  .gal:has([value='vid']:checked) .gal__item:not(.gal__item--vid) {
-    display: none;
-  }
-  .gal__btn {
-    display: block;
-    inline-size: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: zoom-in;
-  }
-  .gal__btn > span,
-  .gal__btn picture {
-    display: block;
-    overflow: clip;
-  }
-  /* плитки одной формы: мастер 3:2 (2528 × 1696) и кроп ~3x2 расходятся на доли процента — LCP-кадр первый */
-  .gal__btn img {
-    aspect-ratio: 4 / 5;
-    object-fit: cover;
-  }
-  .gal__cap {
-    margin-block-start: var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--fs-xs);
-    line-height: var(--lh-xs);
-  }
-  .gal__dlg {
-    --color-bg: var(--pine-950);
-    --color-text: var(--night-text);
-    padding: 0;
-    overflow: hidden;
-  }
-  .gal__dlg[open] {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .gal__bar {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--page-margin);
-  }
-  .gal__dlg .gal__title {
-    flex: 1;
-    overflow: hidden;
-    padding: 0;
-    font: 500 1rem/1.5rem var(--font-sans);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .gal__count {
-    color: var(--night-muted);
-    font-size: var(--fs-sm);
-  }
-  .gal__x,
-  .gal__nav {
-    display: grid;
-    place-items: center;
-    inline-size: 48px;
-    block-size: 48px;
-    border: 0;
-    border-radius: var(--r-pill);
-    background: color-mix(in sRGB, var(--pine-950) 64%, transparent);
-    color: var(--night-text);
-    cursor: pointer;
-  }
-  .gal__track {
-    display: flex;
-    margin: 0;
-    padding: 0;
-    overflow-x: auto;
-    list-style: none;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    overscroll-behavior-x: contain;
-  }
-  /* кадр по размеру: ширина ленты или высота экрана минус полоса и подпись — метка ИИ остаётся на кадре */
-  .gal__slide {
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    flex: 0 0 100%;
-    gap: var(--space-3);
-    padding: 0 var(--space-4) var(--space-5);
-    scroll-snap-align: start;
-  }
-  .gal__slide[hidden] {
-    display: none;
-  }
-  .gal__slide > :is(span, picture),
-  .gal__slide picture {
-    display: block;
-    max-inline-size: 100%;
-  }
-  .gal__slide img {
-    display: block;
-    inline-size: auto;
-    max-inline-size: 100%;
-    block-size: auto;
-    max-block-size: calc(100dvh - 156px);
-  }
-  .gal__slide-cap {
-    color: var(--night-text);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-    text-align: center;
-    max-inline-size: var(--measure);
-  }
-  .gal__nav {
-    position: absolute;
-    inset-block-start: 50%;
-    translate: 0 -50%;
-  }
-  .gal__nav--prev {
-    inset-inline-start: var(--space-3);
-  }
-  .gal__nav--next {
-    inset-inline-end: var(--space-3);
-  }
-  @media (width < 64em) {
-    .gal__nav {
-      inset-block: auto var(--space-4);
-      translate: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .gal__btn img {
-      transition: scale var(--dur-4) var(--ease-out);
-    }
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .gal__btn:hover img {
-      scale: 1.03;
-    }
-    :is(.gal__x, .gal__nav):hover {
-      background: var(--pine-800);
-    }
-  }
   @media (width >= 37.5em) {
-    .gal__btn img {
-      aspect-ratio: 3 / 2;
-    }
-    /* первый кадр — крупный: LCP однозначен (у равных плиток кандидат перебивает соседний кадр на доли процента) */
-    .gal__item:first-child {
-      grid-column: span 2;
-    }
     .zhk-apt__plans {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .zhk-txt__media {
-      inline-size: auto;
-      margin: 0;
     }
     .zhk-txt__media--2 {
       grid-template-columns: 3fr 2fr;
@@ -1447,26 +1328,21 @@
       align-items: center;
       gap: var(--gutter);
     }
-    .zhk-split > :first-child {
+    .zhk-split:not(.zhk-split--wide) > :first-child {
       padding-inline-end: var(--space-8);
     }
     .zhk-split--wide {
       grid-template-columns: 7fr 5fr;
     }
-    .zhk-split--wide > :first-child {
-      padding-inline-end: 0;
-    }
-    .zhk-split--wide > :last-child {
-      padding-inline-start: var(--space-8);
-    }
-    .zhk-txt--flip .zhk-txt__media {
+    /* --wide: кадр или схема — слева (order: DOM текст первым у B04 flip и B06), текст справа с полем к кадру */
+    .zhk-split--wide > :is(.zhk-map, .zhk-txt__media) {
       order: -1;
+    }
+    .zhk-split--wide > :not(.zhk-map, .zhk-txt__media) {
+      padding-inline: var(--space-8) 0;
     }
     .zhk-txt__spec {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .zhk-map--wide {
-      aspect-ratio: 21 / 9;
     }
     .zhk-snap {
       display: grid;
@@ -1499,9 +1375,6 @@
     .zhk-apt__plans {
       grid-template-columns: repeat(6, minmax(0, 1fr));
     }
-    .gal__grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
     .build--one .build__grid {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -1516,264 +1389,20 @@
     .build--one .build__item > :not(.build__media) {
       padding-inline-start: var(--space-8);
     }
-    .gal__slide {
-      padding-inline: 88px;
-    }
-    .gal__item:first-child {
-      display: grid;
-      grid-template-rows: minmax(0, 1fr);
-      grid-auto-rows: auto;
-      grid-row: span 2;
-    }
-    .gal__item:first-child :is(.gal__btn, .gal__btn > span, picture) {
-      block-size: 100%;
-    }
-    .gal__item:first-child img {
-      block-size: 100%;
-      aspect-ratio: auto;
-    }
   }
 }
 
-/* ── T11, T24 «Ход строительства», T14 и /dokumenty/ «Документы» (20 §20.13–20.14, 30 §30.9.3, §30.13.2) ── */
+/* DocCard: действия («Скачать PDF», «На наш.дом.рф ↗») — B10 на T03; T14 и /dokumenty/ — zhk/critical/docs.css */
 @layer components {
-  /* T11 блок 1: кадр последнего месяца 7/12 + полосы по очередям 5/12; мобайл — заголовок → кадр → полосы */
-  .build-now__grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-  }
-  .build-now__cover {
-    margin: 0;
-  }
-  .build-now__cover .zhk-note {
-    margin-block-end: 0;
-  }
-  .build-now__queues {
-    display: grid;
-    gap: var(--space-8);
-  }
-  .build-now__head .zhk-note {
-    margin-block-end: 0;
-  }
-  .build-now__qhead {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0 var(--space-4);
-  }
-  .build-now__qh {
-    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
-  }
-  .build-now__pct {
-    color: var(--zhk-fg);
-    font: 500 var(--fs-h3s) / var(--lh-h3s) var(--font-sans);
-    letter-spacing: -0.01em;
-  }
-  .build-now__ready {
-    color: var(--color-text-muted);
-    font-size: var(--fs-sm);
-  }
-  .build-now__rows {
-    display: grid;
-    gap: var(--space-4);
-    margin: var(--space-5) 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  /* строка корпуса: «Корпус 1 · этап» слева, процент справа, полоса во всю ширину */
-  .build-now__row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
-  }
-  .build-now__k {
-    font-weight: 500;
-  }
-  .build-now__st {
-    color: var(--color-text-muted);
-  }
-  .build-now__v {
-    font-weight: 500;
-  }
-  .build-now__row .build__bar {
-    grid-column: 1 / -1;
-  }
-
-  /* T11 месяцы: заголовок и текст 5/12, кадр 7/12; месяц без кадра — текст справа от заголовка */
-  .build-month__grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
-  }
-  .build-month__head h2 {
-    font: 500 var(--fs-h3s) / var(--lh-h3s) var(--font-sans);
-    letter-spacing: -0.01em;
-  }
-  .build-month__head .zhk-note {
-    margin-block-end: 0;
-  }
-  .build-month__media {
-    margin: 0;
-  }
-  .build-month__body > p {
-    max-inline-size: var(--measure);
-  }
-  .build-month__rows {
-    margin: var(--space-5) 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .build-month__rows li {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-4);
-    padding-block: var(--space-2);
-    border-block-end: 1px solid var(--color-border);
-  }
-  .build-month__rows li > :last-child {
-    flex: none;
-    font-weight: 500;
-  }
-  .build-month__rows li:first-child {
-    border-block-start: 1px solid var(--color-border);
-  }
-  .build-src {
-    max-inline-size: var(--measure);
-  }
-  .build-src p {
-    margin-block-start: var(--space-4);
-  }
-  .build-plan__grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .build-plan__grid .zhk-stat {
-    margin-block-start: 0;
-  }
-
-  /* T24: ВЛ без фото, сданные — карточки-ссылки на T13 */
-  .build-soon__line {
-    margin-block: var(--space-2) var(--space-4);
-    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
-  }
-  .build-soon__more {
-    margin-block-start: var(--space-5);
-  }
-  .build-soon__concept,
-  .docs-concept__box,
-  .docs-zhk .docs-concept {
-    display: grid;
-    justify-items: start;
-    gap: var(--space-3);
-    padding: var(--space-6);
-    border: 1px dashed var(--color-border-strong);
-    border-radius: var(--r-card);
-  }
-  .build-soon__concept h3,
-  .docs-concept :is(h2, h3) {
-    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
-  }
-  .build-done__list {
-    display: grid;
-    gap: var(--gutter);
-    margin: var(--space-6) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .build-done__item {
-    position: relative;
-    display: grid;
-    gap: var(--space-2);
-    padding: var(--space-6);
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-card);
-    background: var(--chalk-0);
-  }
-  .build-done__item h3 {
-    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
-  }
-  .build-done__item a {
-    color: inherit;
-    text-decoration: none;
-  }
-  .build-done__item a::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-  }
-  .build-done__item p {
-    color: var(--color-text-muted);
-  }
-  .build-done__go {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-block-start: var(--space-3);
-    color: var(--color-link);
-    font-weight: 500;
-  }
-  .build-done__go svg {
-    inline-size: 20px;
-    block-size: 20px;
-  }
-
-  /* T14: карточка с номером, файлом и сводкой первой страницы PDF; /dokumenty/ — строки списка */
-  .docs__list {
-    display: grid;
-    gap: var(--gutter);
-    margin: var(--space-6) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .docs__no {
-    color: var(--color-text-2);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .docs__meta .docs__tag {
-    display: inline-block;
-    margin-inline-start: var(--space-2);
-    color: var(--color-text);
-  }
-  .docs__sum {
-    display: grid;
-    margin: var(--space-3) 0 0;
-    border-block-start: 1px solid var(--color-border);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .docs__sum div {
-    display: grid;
-    gap: var(--space-1);
-    padding-block: var(--space-2);
-    border-block-end: 1px solid var(--color-border);
-  }
-  .docs__sum dt {
-    color: var(--color-text-muted);
-  }
-  .docs-zhk__more {
-    margin-block-start: var(--space-6);
-    white-space: normal;
-  }
-  .docs__sum dd {
-    margin: 0;
-  }
   .docs__acts {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2) var(--space-5);
-    margin-block-start: var(--space-2);
+    margin-block-start: var(--space-3);
     font-weight: 500;
   }
-  .docs__acts a {
+  .docs__acts a:not(.docs__pdf) {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
@@ -1783,168 +1412,5 @@
   .docs__acts svg {
     inline-size: 16px;
     block-size: 16px;
-  }
-  .docs__list--rows {
-    gap: 0;
-    border-block-start: 1px solid var(--color-border);
-  }
-  .docs__card--row {
-    padding: var(--space-4) 0;
-    border: 0;
-    border-block-end: 1px solid var(--color-border);
-    border-radius: 0;
-    background: none;
-  }
-  .docs-zhk__group {
-    margin-block-start: var(--space-8);
-  }
-  .docs-zhk__h {
-    font: 500 var(--fs-body) / 1.5rem var(--font-sans);
-  }
-  .docs-zhk__group .docs__list {
-    margin-block-start: var(--space-3);
-  }
-
-  /* Эскроу (заглушка EscrowSteps buy): «01…05», мобайл — столбец, ≥ 64em — в ряд */
-  .docs-escrow__list {
-    display: grid;
-    gap: var(--space-6);
-    margin: var(--space-7) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .docs-escrow__list li {
-    display: grid;
-    gap: var(--space-2);
-    align-content: start;
-  }
-  .docs-escrow__n {
-    color: var(--pine-700);
-    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
-  }
-  .docs-escrow__t {
-    font: 500 var(--fs-body) / 1.5rem var(--font-sans);
-  }
-  .docs-escrow__list p {
-    color: var(--color-text-2);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-
-  /* /dokumenty/: гарантии крупными цифрами, финал [Перезвоните мне] на dark */
-  .docs-warranty__list {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--gutter);
-    margin: 0 0 var(--space-6);
-    padding: 0;
-    list-style: none;
-  }
-  .docs-warranty__list li {
-    display: grid;
-    align-content: start;
-    gap: var(--space-1);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .docs-warranty__v {
-    color: var(--zhk-fg);
-    font: 400 var(--fs-stat) / var(--lh-stat) var(--font-serif);
-  }
-  .docs-warranty p {
-    max-inline-size: var(--measure);
-  }
-  .docs-warranty p + p {
-    margin-block-start: var(--space-3);
-  }
-  .docs-cta__in {
-    display: grid;
-    justify-items: start;
-    gap: var(--space-4);
-  }
-  .docs-cta__in p {
-    color: var(--night-muted);
-    max-inline-size: 36rem;
-  }
-
-  @media (width >= 24.375em) {
-    /* сводка документа: поле 2/5 и значение 3/5 */
-    .docs__sum div {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-      gap: var(--space-3);
-    }
-  }
-  @media (width >= 37.5em) {
-    .build-done__list {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (width >= 64em) {
-    .build-now__grid {
-      grid-template-columns: 7fr 5fr;
-      grid-template-areas: 'cover head' 'cover queues';
-      align-items: start;
-      gap: var(--space-6) var(--gutter);
-    }
-    .build-now__head {
-      grid-area: head;
-      padding-inline-start: var(--space-7);
-    }
-    .build-now__cover {
-      grid-area: cover;
-    }
-    .build-now__queues {
-      grid-area: queues;
-      padding-inline-start: var(--space-7);
-    }
-    .build-plan__grid {
-      grid-template-columns: 5fr 7fr;
-      column-gap: var(--gutter);
-    }
-    .build-month__grid {
-      grid-template-columns: 5fr 7fr;
-      gap: var(--space-5) var(--gutter);
-      align-items: start;
-    }
-    .build-month__head {
-      grid-area: 1 / 1;
-    }
-    .build-month__media {
-      grid-area: 1 / 2 / 3;
-    }
-    .build-month__body {
-      grid-area: 2 / 1;
-      padding-inline-end: var(--space-7);
-    }
-    .build-month--text .build-month__body {
-      grid-area: 1 / 2;
-    }
-    .docs__list:not(.docs__list--rows) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    /* группа из одного документа: заголовок 5/12 слева, карточка 7/12 справа */
-    .docs--one .docs__in {
-      display: grid;
-      grid-template-columns: 5fr 7fr;
-      align-items: start;
-      column-gap: var(--gutter);
-    }
-    .docs--one .docs__list {
-      grid-template-columns: minmax(0, 1fr);
-      margin-block-start: 0;
-    }
-    .docs__card--row {
-      grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr) auto;
-      align-items: baseline;
-      column-gap: var(--gutter);
-    }
-    .docs__card--row .docs__acts {
-      margin: 0;
-      justify-content: end;
-    }
-    .docs-escrow__list {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: var(--gutter);
-    }
   }
 }

@@ -24,8 +24,9 @@ import NewsBlock from '~/components/zhk/stub/NewsBlock.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { heroChips, offerEnds, portfolio, salesStarts } from '~/components/zhk/data';
+import { SALES_OPEN_SHORT } from '~/components/zhk/overview';
 import { manifest } from '~/lib/images';
-import { dayMonth } from '~/lib/format';
+import { dayMonth, NBSP } from '~/lib/format';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
@@ -36,11 +37,14 @@ const [first, ...rest] = list;
 if (!first || first.saleState !== 'presale') throw new Error('[T01] первым в портфеле ждём presale-ЖК (20 §20.5)');
 const path = url.home();
 const m = meta('T01', { path });
-const h1Rest = m.h1.rest ?? '';
+// «бизнес- и премиум-класса» — неразрывно: U+00A0 после висячего дефиса, «и» к слову справа привязывает tp() (ревью r1:
+// .rest рвался на «бизнес-» / «и премиум-класса» на 320 и 768); текст H1 = meta().h1 (пробелы — нормализуются)
+const h1Rest = (m.h1.rest ?? '').replace(/(\p{L}-) (и|или) /gu, `$1${NBSP}$2 `);
 const chips = heroChips();
 const caption = manifest[`${first.id}-EXT`]?.caption; // подпись D82 под кадром ВЛ
 const start = first.salesStart ?? undefined;
 const sale = list.filter((z) => z.saleState === 'sale' || z.saleState === 'built');
+const UP = ['up', 'up-1', 'up-2', 'up-3'] as const; // M1: 4 карточки grid каскадом (40 §40.5)
 const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн ₽ — ключ price=-N (50 §50.2)
 ---
 
@@ -56,7 +60,7 @@ const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн 
         ? {
             href: first.url,
             before: `«${first.name}» · старт продаж ${dayMonth(start)}`,
-            after: `«${first.name}» · продажи открыты`,
+            after: `«${first.name}» · ${SALES_OPEN_SHORT.toLowerCase()}`,
             date: start,
           }
         : undefined
@@ -127,7 +131,7 @@ const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн 
     </form>
   </Hero>
 
-  <section class="zhk-pf section zhk-sec--lg" aria-labelledby="zhk-pf-h">
+  <section class="zhk-pf section" aria-labelledby="zhk-pf-h">
     <div class="container">
       <SectionHeader
         id="zhk-pf-h"
@@ -140,8 +144,8 @@ const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн 
         <li class="zhk-pf__feature">
           <ZhkCard zhk={first} variant="feature" />
         </li>
-        {rest.map((z) => (
-          <li>
+        {rest.map((z, i) => (
+          <li data-reveal={UP[i]}>
             <ZhkCard zhk={z} variant="grid" />
           </li>
         ))}
