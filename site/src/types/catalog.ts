@@ -527,10 +527,13 @@ export const DocumentItem = z
 export const Documents = z.array(DocumentItem);
 export type DocumentItem = z.infer<typeof DocumentItem>;
 
-/** Манифест `scripts/docs/make-pdf.mjs` (prebuild) → `src/.generated/documents.json`: собранные PDF, их размер и страницы */
+/**
+ * Манифест `scripts/docs/make-pdf.mjs` (prebuild) → `src/.generated/documents.json`: собранные PDF, их размер и
+ * страницы; `epoch` и `html` (sha256 исходного HTML с версией рендера) сверяет `make-pdf.mjs --check`
+ */
 export const DocFiles = z
   .object({
-    version: z.literal(1),
+    version: z.literal(2),
     epoch: isoDate(),
     files: z.record(
       id(),
@@ -540,6 +543,7 @@ export const DocFiles = z
           bytes: z.number().int().positive(),
           pages: z.number().int().positive(),
           sha256: z.string().regex(/^[0-9a-f]{64}$/),
+          html: z.string().regex(/^[0-9a-f]{64}$/),
         })
         .strict(),
     ),
@@ -846,7 +850,8 @@ export interface LotView {
   url: string;
   zhk: ZhkRefView;
   queue: { id: string; n: number; saleState: SaleState };
-  building: { id: string; n: number; name: string; floors: number; kind: 'house' | 'townhouseBlock' };
+  /** `azimuthDeg` — азимут фасада T корпуса (Building ?? Project.views), для розы плана `roseAngle()` (10 §10.7) */
+  building: { id: string; n: number; name: string; floors: number; kind: 'house' | 'townhouseBlock'; azimuthDeg: number };
   section: number | null; // номер секции; у ТХ — null
   sectionId: string | null; // `tz-k4-s1`; у ТХ — null
   /** Стояк — колонка шахматки (20 §20.11); у ТХ — null */
@@ -924,9 +929,12 @@ export interface ZhkView {
   address: string;
   highway: string;
   km: number;
-  minsToMkad: { am: number; pm: number };
+  /** `method` — источник «Времени в пути» (20 §20.3 B06): «Яндекс Карты, вт–чт, медиана 4 недель…» */
+  minsToMkad: { am: number; pm: number; method: string };
   usp: string[];
   finish: FinishId;
+  /** Отделка опцией (FAQ «Какая отделка», B04): id по порядку `Project.finish.upgrades` */
+  finishUpgrades: FinishId[];
   ceiling: [number, number];
   /** Очереди на сайте (без concept, D82) */
   queues: string[];

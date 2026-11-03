@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ANCHOR, legendAt } from '../../src/lib/legend.ts';
 import { loadCatalog } from '../../src/lib/catalog/load.ts';
-import { TOKEN_RE, fillTokens, legalTokens, queuesOf, tokenText, type LegalTokens } from '../../src/lib/catalog/indexes.ts';
+import { TOKEN_LIKE_RE, TOKEN_RE, fillTokens, legalTokens, queuesOf, tokenText, type LegalTokens } from '../../src/lib/catalog/indexes.ts';
 import { PROJECT_IDS } from '../../src/types/catalog.ts';
 
 const SITE = fileURLToPath(new URL('../../', import.meta.url));
@@ -33,6 +33,17 @@ const scopes: LegalTokens[] = [
   ...PROJECT_IDS.flatMap((z) => queuesOf(z, cat).map((q) => legalTokens({ queue: q.id }, cat))),
   ...(['market', 'family'] as const).map((program) => legalTokens({ program }, cat)),
 ];
+/** Формы числа в грамматике content (`components/content/tokens.ts`): `{key|год,года,лет}` — словарь content */
+const PLURAL_RE = /(?<![{$])\{([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)*)\|([^{}|]+)\}/g;
+const FORMS3 = /^[а-яё]+(?: [а-яё]+)*(?:,[а-яё]+(?: [а-яё]+)*){2}$/u;
+/** Комментарии YAML (файлы .yaml и фронтматтер .md) — не текст страницы */
+function textOf(f: string): string {
+  const src = readFileSync(f, 'utf8');
+  const strip = (s: string) => s.replace(/^\s*#.*$/gm, '');
+  if (/\.ya?ml$/.test(f)) return strip(src);
+  const fm = /^---\n[\s\S]*?\n---\n/.exec(src)?.[0] ?? '';
+  return strip(fm) + src.slice(fm.length);
+}
 const resolves = (name: string, fmt?: string) =>
   scopes.some((t) => {
     const v = t.get(name);
@@ -56,6 +67,33 @@ describe('legal-tokens (70 §70.18)', () => {
         if (!ok) bad.push(`${f.slice(SITE.length)}: {${name}${fmt ? `:${fmt}` : ''}}`);
       }
     expect(bad).toEqual([]);
+  });
+
+  it('опечатки в токенах ловятся: всё похожее на {…} — токен 70 или формы content, иначе ошибка', () => {
+    const typos = (text: string) => {
+      const bad: string[] = [];
+      const rest = text.replace(TOKEN_RE, '').replace(PLURAL_RE, (all, name: string, forms: string) => {
+        const tok = scopes.map((t) => t.get(name)).find(Boolean);
+        if (!FORMS3.test(forms) || (tok && tok.kind !== 'number')) bad.push(all);
+        return '';
+      });
+      return [...bad, ...(rest.match(TOKEN_LIKE_RE) ?? [])];
+    };
+    const found = sources()
+      .filter((f) => !f.endsWith('.ts')) // disclaimer.ts — код: фигурные скобки там не токены
+      .flatMap((f) => typos(textOf(f)).map((t) => `${f.slice(SITE.length)}: ${t}`));
+    expect(found).toEqual([]);
+    // мутации ревью r1: каждая опечатка видна
+    expect(typos('{asof} · {company.phone:Q} · {company.phone:q2} · {company.legal.nam}} · {company.phone|x}')).toEqual([
+      '{company.phone|x}',
+      '{asof}',
+      '{company.phone:Q}',
+      '{company.phone:q2}',
+      '{company.legal.nam}}',
+    ]);
+    expect(typos('{company.warranty.finishYears|год,года,лет} {{d 2026-11-14}} ${x} {not a token}')).toEqual([]);
+    expect(() => fillTokens('Звоните {company.phon}}', legalTokens({}, cat))).toThrow(/не токен/);
+    expect(() => fillTokens('на {asof}', legalTokens({}, cat))).toThrow(/не токен/);
   });
 
   it('таблица 10 §10.26: имена в данных', () => {

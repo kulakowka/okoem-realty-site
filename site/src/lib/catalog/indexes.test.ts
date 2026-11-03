@@ -33,6 +33,7 @@ import {
   zhkView,
 } from './indexes.ts';
 import { viewLine } from './status.ts';
+import { outdoorPart } from '../pricing.ts';
 
 const cat = loadCatalog(legendAt(ANCHOR));
 const sp = (s: string) => s.replace(/[  ]/g, ' ');
@@ -182,13 +183,13 @@ describe('проекции §7.3 А2', () => {
     });
     expect([v.keysByDdu, v.readyQuarter, v.queue.saleState]).toEqual(['2028-Q1', '2027-Q4', 'sale']);
   });
-  it('LotView под акцией: priceOld, чип «−5 % · до 1 марта»', () => {
+  it('LotView под акцией: priceOld, чип «−5 % · до 01.03.2027» (70 §70.6.2, {end:date})', () => {
     const l = cat.lots.find((x) => x.promoIds.length);
     const v = lotView(l?.id ?? '', cat);
     expect(v.priceOld).toBeGreaterThan(v.price);
     expect(v.promo && { ...v.promo, chip: sp(v.promo.chip) }).toEqual({
       slug: 'tz-terrasy-5',
-      chip: '−5 % · до 1 марта',
+      chip: '−5 % · до 01.03.2027',
       end: '2027-03-01',
     });
   });
@@ -216,7 +217,7 @@ describe('проекции §7.3 А2', () => {
     });
     expect(() => getQueueLegal('vl-2', cat)).toThrow();
   });
-  it('feedDescription (D92): строящиеся, сданные, демо', () => {
+  it('feedDescription (D92): строящиеся, сданные (дата — как в Dz сайта), демо', () => {
     const tz = lotView('tz-k4-118', cat);
     expect(sp(feedDescription('oy', {}, cat))).toBe(
       'Застройщик — ООО «СЗ „Окоём Яр“». Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на 1 ноября 2026, не оферта. Демо-проект: компания вымышленная.',
@@ -224,8 +225,8 @@ describe('проекции §7.3 А2', () => {
     expect(sp(feedDescription('sl', { demo: false }, cat))).toBe(
       'Продавец — ООО «СЗ „Окоём Липы“». Дом введён в эксплуатацию 20 ноября 2025.',
     );
-    expect(feedDescription('sg', {}, cat)).toMatch(
-      /^Продавец — .+ Дома введены в эксплуатацию: 1-я очередь — .+; 2-я очередь — .+\. Демо-проект/,
+    expect(sp(feedDescription('sg', {}, cat))).toBe(
+      'Продавец — ООО «СЗ „Окоём Гряда“». Дома введены в эксплуатацию: 1-я очередь — 20 декабря 2022; 2-я очередь — 10 сентября 2024. Демо-проект: компания вымышленная.',
     );
     expect(tz.queue.id).toBe('tz-2');
   });
@@ -262,11 +263,20 @@ describe('проекции фазы 1 (20 §20.4, §20.9–20.12, 50 §50.13): �
     expect([v.sectionId, v.pos, v.section]).toEqual(['tz-k4-s3', 5, 3]);
     const th = lotView('sg-t2-1', cat);
     expect([th.sectionId, th.pos, th.section]).toEqual([null, null, null]);
-    const withEx = cat.lots.filter(isUnit).find((u) => u.explication);
-    expect(withEx).toBeDefined();
-    const ex = lotView(withEx!.id, cat).explication!;
-    const out = withEx!.outdoor.reduce((s, o) => s + o.area * o.k, 0);
-    expect(Math.round((ex.reduce((s, r) => s + r.area, 0) + out) * 100) / 100).toBe(withEx!.area);
+    // все лоты с геометрией: Σ строк таблицы T08 (комнаты + наружное до сотых) = area до копейки площади
+    const withEx = cat.lots.filter(isUnit).filter((u) => u.explication);
+    expect(withEx.length).toBeGreaterThan(0);
+    const cents = (x: number) => Math.round(x * 100);
+    const bad = withEx.flatMap((u) => {
+      const v = lotView(u.id, cat);
+      const rows = [...v.explication!.map((r) => r.area), ...v.outdoor.map(outdoorPart)];
+      expect(rows.every((a) => cents(a) === a * 100 || Math.abs(cents(a) - a * 100) < 1e-6)).toBe(true); // до сотых
+      return rows.reduce((s, a) => s + cents(a), 0) === cents(v.area) ? [] : [`${u.id}: ${rows.join(' + ')} ≠ ${v.area}`];
+    });
+    expect(bad).toEqual([]);
+    // лоджия 4,03 × 0,5 — строка 2,02 (половина вверх), а не двоичное 2,01
+    expect(outdoorPart({ area: 4.03, k: 0.5 })).toBe(2.02);
+    expect(outdoorPart({ area: 12.5, k: 0.3 })).toBe(3.75);
   });
   it('PlanView: «от — до», этажи, площади, очереди, корпуса со свободными; presale — старт продаж', () => {
     expect(planView('tz-3e-72m', cat)).toMatchObject({

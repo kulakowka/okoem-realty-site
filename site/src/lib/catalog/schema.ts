@@ -1,6 +1,6 @@
 // Инварианты каталога (10 §10.10–10.11, §10.21, SPEC §6.6) — load.ts падает на любой ошибке — и эталон легенды
 // SPEC §2 для [legend-sync] (сверяет indexes.ts:legendSync, гейт — qa-gates). Схемы файлов — src/types/catalog.ts.
-import { ppmBaseOf } from '../pricing.ts';
+import { outdoorPart, ppmBaseOf } from '../pricing.ts';
 import type { Catalog, Unit } from './load.ts';
 import type { MortgageProgramsInput, ProjectId } from '../../types/catalog.ts';
 
@@ -87,11 +87,11 @@ export function invariants(cat: Catalog): string[] {
     }
   }
 
-  // экспликация лота: Σ комнат + Σ outdoor·k = area (D90)
+  // экспликация лота: Σ комнат + Σ строк наружного (outdoorPart, до сотых) = area (D90, SPEC §6.6)
   for (const l of units)
     if (l.explication) {
-      const sum = l.explication.reduce((s, r) => s + r.area, 0) + l.outdoor.reduce((s, o) => s + o.area * o.k, 0);
-      if (Math.abs(sum - l.area) > 0.005) e.push(`${l.id}: экспликация ${sum.toFixed(2)} ≠ ${l.area}`);
+      const sum = l.explication.reduce((s, r) => s + r.area, 0) + l.outdoor.reduce((s, o) => s + outdoorPart(o), 0);
+      if (Math.abs(sum - l.area) > 0.001) e.push(`${l.id}: экспликация ${sum.toFixed(2)} ≠ ${l.area}`);
     }
 
   // статусы и гейты очередей (10 §10.11)

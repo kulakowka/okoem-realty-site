@@ -34,6 +34,11 @@ export const K_LAYOUT: Readonly<Record<KLayout, number>> = {
 export const round100 = (x: number) => Math.round(x / 100) * 100;
 export const round1 = (x: number) => Math.round(x * 10) / 10;
 export const round2 = (x: number) => Math.round(x * 100) / 100;
+/**
+ * Наружное помещение в общей площади (D90, SPEC §6.6): area·k до сотых, половина — вверх (4,03 × 0,5 = 2,015 → 2,02;
+ * без поправки двоичная дробь даёт 2,01). Эту строку видит покупатель в экспликации T08 — от неё считается остаток.
+ */
+export const outdoorPart = (o: { area: number; k: number }) => Math.round(o.area * o.k * 100 + 1e-7) / 100;
 export const eff = (k: number, lambda: number) => 1 + lambda * (k - 1);
 
 /** Этаж: 1 — 0,97; 2 — 0,985; ≥ 3 — 1 + 0,006·(эт − 3), верхний — ещё +0,03. ТХ и ДнК — 1 (их не передают) */

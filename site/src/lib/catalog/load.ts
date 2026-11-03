@@ -9,7 +9,7 @@ import { parse } from 'yaml';
 import { legend, type Legend } from '../legend.ts';
 import { BUILDINGS, FLOOR_TEMPLATES, HIGH_CEILING_M, LAYOUTS } from '../../data/catalog.config.ts';
 import { company as companyRaw } from '../../data/company.ts';
-import { VAT_COMMERCIAL, finishOptions, priceExVat, round2 } from '../pricing.ts';
+import { VAT_COMMERCIAL, finishOptions, outdoorPart, priceExVat, round2 } from '../pricing.ts';
 import { hasPage, inSale, placement, planSlug, saleState } from './status.ts';
 import { invariants } from './schema.ts';
 import {
@@ -303,12 +303,13 @@ function build(l: Legend): Catalog {
 }
 
 /**
- * Экспликация (D90 п. 2): комнаты номинала × k, k = (area − Σout·k)/(areaNominal − Σout·k), round2; последняя комната
- * добирает остаток, чтобы Σ комнат + Σ outdoor·k = area точно. Без геометрии plans (derived.json) — null
+ * Экспликация (D90 п. 2): комнаты номинала × k, k = (area − Σout)/(areaNominal − Σout), round2; последняя комната
+ * добирает остаток, чтобы Σ комнат + Σ строк наружного = area точно. Σout — сумма уже округлённых строк
+ * `outdoorPart()` (их и видит покупатель), не сырое Σ area·k. Без геометрии plans (derived.json) — null
  */
 export function explication(rooms: readonly { name: string; area: number }[] | undefined, lay: Layout, area: number) {
   if (!rooms?.length) return null;
-  const outK = lay.outdoor.reduce((s, o) => s + o.area * o.k, 0);
+  const outK = lay.outdoor.reduce((s, o) => s + outdoorPart(o), 0);
   const k = (area - outK) / (lay.areaNominal - outK);
   const out = rooms.map((r) => ({ name: r.name, area: round2(r.area * k) }));
   const last = out[out.length - 1];
