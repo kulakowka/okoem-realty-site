@@ -13,6 +13,7 @@
 | T27 `/dokumenty/` | `pages/dokumenty.astro` | хаб: H1 «Документы застройщика» 40→80 (LCP — h1) → «Первоисточник…» → чипы-якоря ЖК, «Типовые договоры», «Гарантии» · по ЖК (порядок портфеля) H2 → очереди H3 → DocCard row (строка: документ · номер · файл · действия) → «Документы «…» со сводкой →» T14 · «Типовые договоры» — 4 образца компании · «Гарантии» (D55: ДДУ с минимумом закона, ДКП — без него; числа `company.warranty`) · B13 q2, q38 · [Перезвоните мне] на dark |
 | B10, B08, B05 | `DocsBlock.astro`, `BuildBlock.astro`, `ConceptNote.astro`, `GenplanBlock.astro` | B10 — `keyDocs()` + DocCard tile (модель `docView()` data, свой `docRows` удалён); B08 — `lastBuild(zhk, has)`, этап строкой под «К1 · 74 %», пропсы `title`, `id`, `hub`, кадр — только при записи манифеста; концепт-очередь — общий `ConceptNote` (B05, T14, T24) |
 | Модели и тесты | `construction.ts`, `docs.ts`, `presets.ts`; `construction.test.ts` (9), `docs.test.ts` (9) | стройка: месяцы из `constructionOf()`, `STAGE_TEXT` data, этажи каркаса, группы корпусов, очереди и ввод, табло; документы: «№ … от …» = хвост `line`, сводка без ИНН, группы (каждый документ — ровно в одной), [built]-тексты, банк эскроу, B10, образцы компании |
+| Доводка T01–T03 по гейтам verify | `critical/hero.css`, `HorizonBlock.astro`, `Apartments.astro`, `overview.ts` (`featureLinks`), `pages/zhk/[zhk]/index.astro` | T03 ≥ 64em: кадр не ниже 21:9 тянется за плитой, плита — от низа подменю (бейдж стадии на 1280 × 720 был под подменю; ◀ в 1Э на 1366 × 657 — y 584–640); T01: светлая дымка под прозрачной шапкой (photocontrast 3,73 → ✅); B02 «√» — системным шрифтом (glyphs); `[fuse]`: концы всех акций портфеля в `Base dates` T03; `[must-link]`: B03 ведёт на T05 «с террасой», «с патио» |
 
 
 ## Сделано (этап 2)
@@ -78,8 +79,25 @@ WIDTHS="360 390 412 1440" node scripts/qa/h1-lines.mjs https://localhost:4405 / 
 node scripts/qa/lh.mjs https://localhost:4405 <out> --form mobile T01 T02 T03:tz T03:sl T03:vl T12 T13
 node scripts/qa/lh.mjs https://localhost:4405 <out> --form desktop T01 T03:tz T13   # [lcp-element] — только с весовым кадром (ниже)
 npx html-validate --config .htmlvalidate.json ../../../.builds/complex/zhk/*/{,lokaciya/,galereya/}index.html
+node scripts/qa/lh.mjs https://localhost:4405 <out> --form mobile T11 T14 T24 T27:dokumenty
+node scripts/qa/overflow.mjs https://localhost:4405 /zhk/tihiy-zaton/hod-stroitelstva/,/hod-stroitelstva/,/zhk/sosnovaya-gryada/dokumenty/,/dokumenty/ 320,360,390,1440
+node scripts/docs/make-pdf.mjs                                          # PDF-образцы в public/files (gitignore) — до сборки
 node scripts/zone-guard.mjs complex
 ```
+
+## Проверено — этап 3 (03.11.2026, нагрузка машины 40–110)
+
+- `astro check` — 0 / 0 / 0; vitest — 1461 из 1462 (+1 skip), 64 файла, зоны — 69 (`construction.test.ts` 9, `docs.test.ts` 9, `overview.test.ts` 33, `data.test.ts` 18); `zone-guard complex` — чисто; stylelint и `lint-styles` по файлам зоны — 0; prettier — чисто.
+- Сборка зоны — ✅ 28 страниц (+ 2 × T11, 5 × T14, T24, `/dokumenty/`); PDF-образцы — `make-pdf.mjs` локально (29 PDF, Σ 2,1 МБ, max 127 КБ), в `main` без prebuild карточки показывают «{pages} стр.» без ссылки.
+- **LH mobile (обычная сборка, плейсхолдеры), эталоны этапа — 100 × 4:** T11 `tz` LCP 1 051 мс (`img[data-lcp]`, крит. 61,6 КБ) · T14 `tz` 926 (`[data-disclaimer]`, 58,0) · T24 927 (`h1`, 70,0) · T27 `dokumenty` 928 (`h1`, 70,4); TBT 0, CLS 0, `[lcp-element]` ✓ у всех.
+- LCP-узлы (Playwright, 412 × 823 и 360 × 640): T11 — кадр месяца 77 / 42 тыс. px² (ОЯ на 360 — сначала Dz, затем кадр); T24 — H1 19,4 / 25,3; `/dokumenty/` — H1 24,7 / 23,0; T14 — Dz (ТЗ 19,1, СГ 29,0).
+- html-validate (`.htmlvalidate.json`) по 23 страницам зоны — 0 своих (id групп `tz-1_tz-2`, было «+»); чужое — `popover` без значения у подменю ЖК (core).
+- Горизонтальный скролл 320/360 — 0 на T11, T14, T24, `/dokumenty/` (было 365 px на `/dokumenty/` из-за `nowrap`-ссылки в `SectionHeader all` — ссылка «Документы «…» со сводкой» перенесена вниз секции с переносом).
+- Глазами (360 и 1440 через Read): T11 ТЗ — hero (2 строки мета), блок 1 (кадр 7/12 + очереди с крупным «74 %», полосы «Корпус 1 · инженерные системы · 74 %»), 4 месяца (без кадра — текст справа от заголовка), наш.дом.рф, B14; T24 — H1 80 px, табло, B08 × 2, ВЛ + vl-2, «Сданы», «9 из 9», B14; T14 ТЗ, СГ, ВЛ — группы, DocCard со сводкой (≥ 24.375em поле 2/5 · значение 3/5), одиночная группа 5/12 + 7/12, эскроу, concept; `/dokumenty/` — чипы, строки документов, типовые договоры, гарантии, B13, CTA; T03 ТЗ и T01 — B08 и B10 после перехода на `docView()`. Найдено и исправлено: «Первоисточник — наш.дом.рф ↗ : …» (пробел перед двоеточием и иконка 24 px блоком), тёмный лид на dark в B14 subscribe, лид хаба крупнее H1 (LCP), «К1 · 74 % · инженерные системы» в 2 строки рваными — этап своей строкой.
+
+- **`zone.sh accept complex`** (`d703066`) — ❌ на шаге 2 только из-за `lint`: stylelint-дубли core `.subnav__list` (`layout.css:415`), `.ftr__in`, `.ftr__idea` (`ui.css:439, 458`) из `main` — не в `known.json`; без `--keep-going` дальше шаг 2 verify не идёт. Своих ошибок шага 2 нет: check 0, unit 1461/1462, zone-guard, contract, contrast, lint-styles — ✅.
+- **`verify --zone complex --keep-going`** (1 190 с, `0078ef5`, затем доводка `d703066` и перепроверка `--only build,glyphs,photocontrast,overflow-360,budget` — ✅): ✅ check, unit, zone-guard, contract, build (28 стр.), budget (12 предупр.; `[fuse]` T03 исправлен), url-lock, serve, overflow-360, transfer (11 эталонов), inp, glyphs (после «√» системным шрифтом), photocontrast (после дымки T01 и плиты T03: 16 окон, 200 участков, 0). **LH mobile × 11 эталонов зоны — 100 × 4:** T01 1 201 мс, T02 938, T03 tz/sl/vl 1 200–1 203, T11 1 051, T12 926, T13 1 051, T14 928, T24 928, T27:dokumenty 928; CLS 0, TBT 0. Desktop T01, T03 × 3, T13 — 100 × 4, CLS 0, но `[lcp-element]` ✗: плейсхолдеры низкой энтропии не кандидаты LCP (как в спайке h и на этапе 2; с весовым кадром — ✅, этап 2).
+- **Красное не из зоны:** `lint` (core, выше); `html-validate` — падает разбором JSON (qa; локально — только `popover` core); `seo-assert` 18 и `link-graph` 7 — страницы T27 content/convert (`/o-kompanii/`, `/faq/`, …) нет в `main`, а `deliveredFn` считает весь T27 сданным из-за `T27:dokumenty` (qa) + `[karta]` без T03 (core); `uniqueness` 7 — T03 без текстов content (`[words]` СГ 788, СЛ 721, ВЛ 786 < 900; ТЗ/ОЯ — ≥ 900 после ссылок на T05; `[text]` 0,73–0,80 < 0,8); `layout` 48 — `[hyphen]` номеров разрешений в Dz core; `e2e` 1 — `[redirect-chain]` регистр на APFS (`h2.mjs`, qa). Просьбы — в ящиках qa, core, content.
 
 ## Проверено — этап 2 (03.11.2026, нагрузка машины 40–130)
 
@@ -114,7 +132,9 @@ node scripts/zone-guard.mjs complex
 | `components/zhk/stub/BuyBlock.astro`, `OffersBlock.astro` | B07 `BuyBlock {zhk?}` (этап 2 buy), B15 `Offers {zhk, limit: 3}` | buy |
 | `<LocationScheme>` в `GeoBlock`, `Minutes`, T12; `<GenplanSvg preview>` в `GenplanBlock` | файлы `/plans/lokaciya-{zhk·portfolio}.svg`, `/plans/genplan-{zhk}.svg`; инлайн `full` на T12 | plans |
 | `overview.ts` (`classRows`, `finishAnswer`, `roadMethod`), `stub/content.ts` | поля `classSpec`, `finishUpgrades`, `minsToMkad.method` в `ZhkView` (сейчас сырой `Project`, `TODO(data)`); 8 точек «Времени в пути» | data |
-| `DocsBlock` | `docView()` (размер PDF, `line`) — в `main` ещё нет; размер — по файлу `public/files` | data |
+| `components/zhk/stub/EscrowSteps.astro` | `EscrowSteps {bank?, hLevel?, heading?, id?}` на T14 (стили — не в `buy.css`, просьба) | buy |
+| `components/zhk/stub/OfficeBlock.astro` (`subscribe`, одна форма) | B14 `LeadFinal form="subscribe"` на T11, T24 | convert |
+| `components/zhk/stub/FaqBlock.astro` (T14, `/dokumenty/` — q2, q38) | `<Faq refs={[2, 38]} />` | content |
 | `components/zhk/Compare.astro` | гейт `[contract]` ловит класс `data-table` — таблица на своих классах | qa |
 
 ## Просьбы (`.builds/inbox/*.md`, 03.11.2026)
@@ -123,6 +143,8 @@ node scripts/zone-guard.mjs complex
 - **qa:** `templates.json` T02 `lcp` → `img[data-lcp], h1, [data-disclaimer]`; `[contract]` и класс `data-table`; `lint-styles` в worktree (симлинк `src/assets/media` → `EISDIR`); гейт порядка `@layer`.
 - **convert:** блоки B14, B17. **buy:** B07 + B15. **content:** B13, B16, B18. **plans:** `LocationScheme portfolio` файлом.
 - **Этап 2 → core:** проп `line` у `SectionHeader` (линия горизонта ≤ 6 на странице — на T03 их 17); метка ИИ < 160 px по ширине отрисовки (контейнерный запрос; на T13 360 плитка 156 px); `popover="auto"` у подменю ЖК (html-validate); подменю на T03 ≥ 64em — под hero (сейчас над кадром); D на длину T03 на 360 (15,4–17,1 тыс. px при ≤ 12 000). **→ data:** `classSpec`, `finishUpgrades`, `minsToMkad.method` в `ZhkView`, 8 точек «Времени в пути». **→ plans:** `LocationScheme full` — инлайн на T12, файлом в B06; `GenplanSvg preview`. **→ qa:** снять `pending` T03 × 3, T12, T13; хук `gallery` — `gallery-view .gal__btn` → `gallery-view dialog[open]` (на T03 острова нет); `known.json` lint complex. **→ lot:** `ZhkSection` для T07 «Отделка».
+
+- **Этап 3 → qa:** снять `pending` T11, T14, T24, T27:dokumenty (LCP-узлы — как в `templates.json`); `deliveredFn` в `seo-assert` считает сданными все T27, раз один вариант мой (`[route-contract]`, `[sitemap]`, `[llms]`, `[link-graph] [href]` по `/o-kompanii/` и др.); `html-validate` в verify падает разбором JSON. **→ core:** stylelint-дубли `.subnav__list`, `.ftr__in`, `.ftr__idea` (красный `lint` у всех зон); `/karta-sayta/` без T03; `popover`; `altSuffix` у `<Img>` для кадров стройки; `make-pdf.mjs` в prebuild (+1 к data); пресеты стройки по месту (`presets.ts`). **→ buy:** стили `EscrowSteps` в `site.css`. **→ data:** сводка без ИНН (фильтр в зоне), заглавная «Корпуса» после двоеточия в `rns`. **→ content:** T03 `[words]` < 900 и `[text]` < 0,8 до `zhkText()`.
 
 ## Решения и отклонения
 
@@ -140,6 +162,12 @@ node scripts/zone-guard.mjs complex
 12. **T12** — схема во всю ширину (4:3 / 21:9) без абзаца рядом: длинный абзац «Района на карте» становился LCP на 402+ и 1440 (`templates.json` — `h1, [data-disclaimer]`); текст дороги — в «Времени в пути». Метка вида POI («Школа», «Детский сад») не дублирует имя.
 13. **`<gallery-view>`** — диалог клонируется внутрь острова (верхний слой), а не в `body`: клики и ← → всплывают к одному обработчику, хук qa `gallery-view dialog[open]` совпадает. Без JS кнопки кадров ничего не делают — кадры и подписи видны в сетке.
 14. **Eyebrow** — только `.page--show`: заглушки B13/B14 на T12, T13 (`.page--ui`) без него (`eyebrow={false}`).
+
+15. **T11: кадр последнего месяца — в блоке 1** «Готовность корпусов» (`templates.json` — `img[data-lcp]`: текстовый hero без кадра давал LCP = Dz), секция этого месяца — без повтора кадра; кадра нет в манифесте (`tz-BUILD-1` у media) — месяц только с текстом и процентами. Метки — только `photo` («ИИ-изображение, не реальная съёмка», гейт `[ai-badge]` T11/T24); «Визуализация · ИИ» на стройке не ставим.
+16. **Хабы T24 и `/dokumenty/` — крупный H1** 40→80 Onest (`.hero--hub`, как у buy на T17): `templates.json` — `lcp: h1`, а H1 `.page--ui` 24 px уступал по площади любому абзацу и кадру 1Э; лид — 14/20 ≤ 17,5rem, табло и чипы — мелкие узлы. Низ hero — линия горизонта (30 §30.1 п. 1).
+17. **Группы документов T14** — по набору очередей документа (ТЗ, ОЯ — одна группа двух очередей; СГ — по очереди + «Общие для обеих очередей»); стадия словами: «строятся», «ввод — IV кв. 2028» (presale, без дат старта — D83 не нужен), «сдана в 2022». Сданные группы — `[data-queue-status=built]`, в них нет «эскроу», «проектной декларации», «срока ввода».
+18. **Сводка DocCard** — `docView().summary` без строк с ИНН/ОГРН (ревью data r1, D32): ИНН — только `#rekvizity` и сами PDF.
+19. **T03 → все T05 ЖК** (`[must-link]`): к строкам комнатности B03 добавлены ссылки-кнопки «Квартиры с террасой», «Квартиры с патио» (опубликованные T05 по признакам, без чисел). Даты `[fuse]` на T03 — концы всех акций портфеля (чипы `ZhkCard compact` в «Других проектах»).
 
 ## Входящие
 
@@ -163,3 +191,20 @@ node scripts/zone-guard.mjs complex
 | core | `ZhkCard menu` ≤ 9 узлов | ✅ 11 → 9 (бейдж стадии без `<svg><use>`) |
 | оркестратор | прерванный этап | ✅ продолжено из рабочей копии, ничего не переписано с нуля |
 
+
+
+**Этап 3** (03.11.2026):
+
+| От | Что | Ответ |
+|---|---|---|
+| data | `docView()`, `STAGE_TEXT` | ✅ B10, T14, `/dokumenty/` — `docViews()` (`line`, `size`, `pages`, `summary`); B08, T11, T24 — `STAGE_TEXT` |
+| ревью data r1 | ИНН в `summary` | ✅ строки с ИНН/ОГРН не выводим (тест по 29 документам) |
+| ревью core r1 (design) | `ZhkCard menu` шире ячейки на 64–79.99em, «· N км» рвётся | ✅ `.zhk-card--menu` — `grid-template-columns: minmax(0, 1fr)`; `whereLine` — «·␣14␣км» на U+00A0 |
+| ревью media r1 (perf) | `sizes` стройки 1080w при 372 css | ✅ B08, T11 — `presets.ts` (`calc(100vw - 32px)`, 1/2 и 7/12 на десктопе); прочие места (`~win-3x2`, `INT1`, `FIN-pre`, `coverRow` в заглушке новостей) — после влития манифеста media, вместе с `[img-crop]` |
+| content | B16 `NewsBlock` готов | ⏳ в `main` нет — заглушка `stub/NewsBlock` (той же формы) |
+| convert | B17 `QuizBlock` и `#quiz` готовы | ⏳ в `main` нет — заглушка `stub/QuizBlock` |
+| media | `tz-BUILD-1` без записи | ✅ месяц без кадра — секция с текстом и процентами (`monthsOf(zhk, has)`) |
+
+- accept 2026-11-03 22:22 · `0078ef5` · verify --zone complex: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-03 22:58 · `d703066` · verify --zone complex: ❌ красный (dist-report/verify.md)
