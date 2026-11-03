@@ -1,4 +1,4 @@
-// Данные витрин complex: порядок портфеля, паспорт вида по полосам, факты карточки, стройка, подборки, «Паспорт».
+// Данные витрин complex: порядок портфеля, паспорт вида по полосам, факты карточки, подборки, «Паспорт».
 import { describe, expect, test } from 'vitest';
 import { NBSP } from '~/lib/format';
 import { zhkView } from '~/lib/catalog/indexes';
@@ -8,7 +8,6 @@ import {
   floorsLabel,
   heroChips,
   horizonOf,
-  lastBuild,
   mapsHref,
   natureFact,
   offerEnds,
@@ -113,19 +112,6 @@ describe('cardModel', () => {
   });
   test('built с одной очередью — без строки очередей', () => {
     expect(cardModel(zhkView('sl')).queuesLine).toBeUndefined();
-  });
-});
-
-describe('стройка', () => {
-  test('последний месяц ТЗ: 6 корпусов, «каркас 9/9», проценты — из progress', () => {
-    const b = lastBuild('tz')!;
-    expect(b.media).toMatch(/^tz-BUILD-\d$/);
-    expect(b.rows).toHaveLength(6);
-    expect(b.rows.find((r) => r.short === 'К4')?.stage).toBe('каркас 9/9');
-    for (const r of b.rows) expect(r.pct).toBeGreaterThan(0);
-  });
-  test('у сданных стройки нет', () => {
-    expect(lastBuild('sg')).toBeNull();
   });
 });
 

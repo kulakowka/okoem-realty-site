@@ -31,9 +31,11 @@ import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { zhkText } from '~/components/zhk/stub/content';
 import { zhkBySlug } from '~/components/layout/chrome-data';
-import { lastBuild } from '~/components/zhk/data';
+import { lastBuild } from '~/components/zhk/construction';
+import { offerEnds } from '~/components/zhk/data';
+import { keyDocs } from '~/components/zhk/docs';
 import { stripFrames, galleryFrames } from '~/components/zhk/gallery';
-import { docRows, heroFacts, heroStage, offersOf, partsText, surfaces, whereHero, zhkFaq, type T03Block } from '~/components/zhk/overview';
+import { heroFacts, heroStage, offersOf, partsText, surfaces, whereHero, zhkFaq, type T03Block } from '~/components/zhk/overview';
 import { activeOffers, zhkFacts } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
 import { promoChip } from '~/lib/catalog/status';
@@ -72,7 +74,7 @@ const caption = z.conceptQueues.length ? manifest[`${z.id}-EXT`]?.caption : unde
 // Блоки и фоны
 const strip = stripFrames(galleryFrames(manifest, z.id), z.id);
 const offers = offersOf(z);
-const build = z.saleState === 'sale' && lastBuild(z.id) !== null;
+const build = z.saleState === 'sale' && lastBuild(z.id, has) !== null;
 const present = new Set<T03Block>([
   'B01',
   'B03',
@@ -91,7 +93,7 @@ const present = new Set<T03Block>([
   ...(strip.length ? (['B21'] as const) : []),
   ...(offers.length ? (['B15'] as const) : []),
   ...(build || built ? (['B08'] as const) : []),
-  ...(docRows(z).length ? (['B10'] as const) : []),
+  ...(keyDocs(z).length ? (['B10'] as const) : []),
 ]);
 const bg = surfaces(present);
 const s = (id: T03Block) => (bg.get(id) === 'alt' ? 'alt' : 'base');
@@ -109,7 +111,8 @@ const schemaCtx = { path, images, faq: faq.map((f) => ({ q: f.q, a: partsText(f.
 
 // Даты предохранителя D83: старт продаж, старты и концы акций
 const starts = [...(presale && z.salesStart ? [z.salesStart] : []), ...offers.filter((o) => o.start > asOf).map((o) => o.start)];
-const ends = [...offers.map((o) => o.end), ...(promo ? [promo.end] : [])];
+// концы акций: свои, чип hero и чипы ZhkCard compact в «Других проектах» (postbuild [fuse] — все data-before/after)
+const ends = [...new Set([...offers.map((o) => o.end), ...(promo ? [promo.end] : []), ...offerEnds()])].sort();
 ---
 
 <Base

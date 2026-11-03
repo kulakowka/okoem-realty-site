@@ -1,0 +1,18 @@
+---
+// «Первоисточник — наш.дом.рф ↗…» над списком документов (70 §70.14.5): T14 и `/dokumenty/`, две короткие строки —
+// не крупнее H1 и Dz (LCP-узел 1Э, templates.json). Ссылка — внутри фразы, без пробела перед двоеточием.
+import { tp } from '~/lib/typograf';
+import ExtLink from '../ui/ExtLink.astro';
+
+interface Props {
+  href: string;
+}
+const { href } = Astro.props;
+// одним выражением map, как в Disclaimer: переносы prettier между узлами дали бы пробел перед «:»
+const parts = [tp('Первоисточник —'), ' ', { href }, tp(': там те же документы, фото стройки и отчётность.')] as const;
+---
+
+<div class="docs-src">
+  <p>{parts.map((x) => (typeof x === 'string' ? x : <ExtLink href={x.href} text="наш.дом.рф" icon="external-link" />))}</p>
+  <p>{tp('Если версии расходятся, верна та, что на наш.дом.рф.')}</p>
+</div>

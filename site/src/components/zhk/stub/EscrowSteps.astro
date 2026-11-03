@@ -1,0 +1,46 @@
+---
+// TODO(buy): заглушка EscrowSteps (§7.3 Г, 30 §30.13.3) до блока buy `components/buy/EscrowSteps.astro` с той же
+// сигнатурой {bank?, hLevel?, heading?, id?}: «01…05» + заголовок + текст; ≥ 64em — в ряд, мобайл — столбец. Корень —
+// section, страница кладёт его в div.section. Не для built (ДКП без эскроу, 20 §20.14). Тексты шагов — 08 §1.4 [юрист].
+import { getCatalog } from '~/lib/catalog/load';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  /** банк — эскроу-агент; по умолчанию — банк компании */
+  bank?: string;
+  hLevel?: 2 | 3;
+  heading?: string;
+  id?: string;
+}
+const { bank = getCatalog().company.bank.name, hLevel = 2, heading = 'Как работает эскроу-счёт', id = 'escrow-h' } = Astro.props;
+const H = `h${hLevel}` as 'h2' | 'h3';
+const S = hLevel === 2 ? 'h3' : 'h4';
+const STEPS = [
+  { t: 'Подписываем ДДУ', p: 'В офисе или электронной подписью. Договор регистрирует Росреестр.' },
+  {
+    t: 'Вы платите на эскроу-счёт',
+    p: 'Всю цену — и при полной оплате, и в ипотеку, и в рассрочку. Деньги ваши, застройщику они не поступают.',
+  },
+  { t: 'Пока дом строится, деньги хранит банк', p: `Эскроу-агент — ${bank}: он указан в проектной декларации и в ДДУ.` },
+  {
+    t: 'Дом введён — банк раскрывает счёт',
+    p: 'Застройщик получит деньги после того, как передаст банку разрешение на ввод дома в эксплуатацию.',
+  },
+  { t: 'ДДУ расторгнут — деньги вернутся', p: 'Банк вернёт их вам, а при ипотеке сначала погасит кредит.' },
+];
+---
+
+<section class="docs-escrow" aria-labelledby={id}>
+  <H id={id}>{tp(heading)}</H>
+  <ol class="docs-escrow__list" role="list">
+    {STEPS.map((s, i) => (
+      <li>
+        <span class="docs-escrow__n num" aria-hidden="true">
+          {String(i + 1).padStart(2, '0')}
+        </span>
+        <S class="docs-escrow__t">{tp(s.t)}</S>
+        <p>{tp(s.p)}</p>
+      </li>
+    ))}
+  </ol>
+</section>

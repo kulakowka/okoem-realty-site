@@ -6,6 +6,7 @@ import type { ZhkView } from '~/types/catalog';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import GenplanSvg from '../genplan/GenplanSvg.astro';
+import ConceptNote from './ConceptNote.astro';
 import Icon from '../ui/Icon.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
 import { houseRows, housesText } from './overview';
@@ -44,15 +45,7 @@ const hid = `zhk-gp-${zhk.id}`;
         {tp(`Генплан «${zhk.name}»`)}
         <Icon name="arrow-right" />
       </a>
-      {zhk.conceptQueues.length > 0 && (
-        <section class="zhk-gp__concept" data-queue-status="concept" aria-labelledby={`${hid}-c`}>
-          <h3 id={`${hid}-c`}>2-я очередь</h3>
-          <p>{tp('Проект на стадии проектирования. Продажи не ведутся.')}</p>
-          <button class="btn btn--secondary" type="button" commandfor="lead" command="show-modal" value="subscribe" data-place="zhk">
-            Подписаться на новости «Окоёма»
-          </button>
-        </section>
-      )}
+      <ConceptNote zhk={zhk} id={`${hid}-c`} subscribe class="zhk-gp__concept" />
     </div>
   </div>
 </section>

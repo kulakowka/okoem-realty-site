@@ -1,0 +1,49 @@
+---
+// DocCard (внутренний complex, 20 §20.3 B10, §20.14; 30 §30.9.3; 70 §70.14.5): «{title}» → «№ … от …» → «PDF · {size} ·
+// {pages} стр.» · «Образец · демо» → [Скачать PDF ({size})] · «На наш.дом.рф ↗». tile — B10 (лента T03), full — T14
+// (+ HTML-сводка 3–5 строк = первая страница PDF), row — `/dokumenty/` (строка списка, без сводки).
+import { tp } from '~/lib/typograf';
+import { hasIcon } from '../ui/icons';
+import ExtLink from '../ui/ExtLink.astro';
+import Icon from '../ui/Icon.astro';
+import type { DocCardModel } from './docs';
+
+interface Props {
+  doc: DocCardModel;
+  variant?: 'tile' | 'full' | 'row';
+  hLevel?: 3 | 4;
+}
+const { doc, variant = 'tile', hLevel = 3 } = Astro.props;
+const H = `h${hLevel}` as 'h3' | 'h4';
+const ICON = hasIcon('file-check') ? 'file-check' : 'layers'; // TODO(media): file-check — в спрайте 95
+---
+
+<li class:list={['docs__card', `docs__card--${variant}`]}>
+  {variant !== 'row' && <Icon name={ICON} />}
+  <H class="docs__title">{tp(doc.title)}</H>
+  <p class="docs__no num">{tp(doc.no)}</p>
+  <p class="docs__meta num">
+    {tp(doc.meta)}
+    <span class="docs__tag">Образец · демо</span>
+  </p>
+  {variant === 'full' && doc.summary.length > 0 && (
+    <dl class="docs__sum">
+      {doc.summary.map((r) => (
+        <div>
+          <dt>{tp(r.k)}</dt>
+          <dd>{tp(r.v)}</dd>
+        </div>
+      ))}
+    </dl>
+  )}
+  {(doc.pdf || (variant !== 'tile' && doc.ext)) && (
+    <p class="docs__acts">
+      {doc.pdf && (
+        <a class="docs__pdf" href={doc.pdf.href} download>
+          {tp(`Скачать PDF (${doc.pdf.size})`)}
+        </a>
+      )}
+      {variant !== 'tile' && doc.ext && <ExtLink href={doc.ext} text="На наш.дом.рф" icon="external-link" />}
+    </p>
+  )}
+</li>

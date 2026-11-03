@@ -1,8 +1,8 @@
 // Данные витрин complex (T01, T02, T03) — адаптер над проекциями lib/catalog (data, §7.3 А2) и published() (core):
-// порядок портфеля, паспорт вида ЖК по полосам, факты карточки, стройка, «Где мы строим», подборки. Компоненты zhk/**
+// порядок портфеля, паспорт вида ЖК по полосам, факты карточки, «Где мы строим», подборки (стройка — construction.ts). Компоненты zhk/**
 // читают только отсюда и из каркаса (chrome-data); сырые Lot/Project — нет. ВЛ на сайте — vl-1 (D82).
 import { finishLabel } from '~/lib/catalog/load';
-import { activeOffers, buildingsOf, constructionOf, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
+import { activeOffers, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
 import { isNature } from '~/lib/catalog/status';
 import { areaRange, fromMln, km, NBSP, quarterText } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
@@ -173,50 +173,8 @@ export const namePrep = (id: ProjectId) => NAME_PREP[id];
 /** Слоган карточки — первая «Фишка» ЖК (§2.2) */
 export const slogan = (z: Pick<ZhkView, 'usp'>) => z.usp[0] ?? '';
 /** «Дмитровское шоссе · 26 км» */
-export const whereLine = (z: Pick<ZhkView, 'highway' | 'km'>) => `${z.highway} · ${z.km}${NBSP}км`;
-
-// ── Стройка (B08, D47, D95 п. 6): последний месяц, проценты — только progress ──
-
-export const STAGE_LABEL = {
-  pit: 'котлован',
-  frame: 'каркас',
-  roof: 'кровля',
-  facade: 'фасад',
-  engineering: 'инженерия',
-  finishing: 'отделка',
-  landscaping: 'благоустройство',
-} as const;
-
-export interface BuildRow {
-  /** «К1» */
-  short: string;
-  name: string;
-  pct: number;
-  /** «каркас 9/9», «фасад» */
-  stage: string;
-}
-export interface BuildMonth {
-  zhk: ProjectId;
-  date: string;
-  media: string;
-  rows: BuildRow[];
-}
-
-/** Последний месяц стройки ЖК (проекция data constructionOf, D47): корпуса очередей сайта (без concept); нет — null */
-export function lastBuild(zhk: ProjectId): BuildMonth | null {
-  const last = constructionOf(zhk)[0];
-  if (!last) return null;
-  const floors = new Map(buildingsOf(zhk).map((b) => [b.id, b.floors]));
-  const rows = last.progress.flatMap((x): BuildRow[] => {
-    const total = floors.get(x.building.id);
-    if (total === undefined) return [];
-    const done = x.stage === 'frame' && x.floorsDone !== null ? ` ${x.floorsDone}/${total}` : '';
-    return [{ short: `К${x.building.n}`, name: x.building.name, pct: x.pct, stage: `${STAGE_LABEL[x.stage]}${done}` }];
-  });
-  const media = last.media[0];
-  if (!media) throw new Error(`[zhk] у ${last.id} нет кадра`);
-  return { zhk, date: last.date, media, rows };
-}
+/** «Рублёво-Успенское шоссе · 14 км» — «· 14 км» неразрывно (ревью core r1: на 1024–1280 рвалось перед расстоянием) */
+export const whereLine = (z: Pick<ZhkView, 'highway' | 'km'>) => `${z.highway} ·${NBSP}${z.km}${NBSP}км`;
 
 // ── «Где мы строим» (T01 блок 4, T02 блок 4; D64) ──
 

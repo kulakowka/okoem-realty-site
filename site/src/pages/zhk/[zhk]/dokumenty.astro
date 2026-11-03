@@ -1,0 +1,105 @@
+---
+// T14 «Документы ЖК» (20 §20.14, 70 §70.14.5, §70.15.4, D63, D82, D10): Text hero — крошки → H1 → «Первоисточник —
+// наш.дом.рф ↗…» → Dz; по очередям (ВЛ — vl-1) H2 «1-я очередь · корпуса 1–3 · {стадия}» → DocCard full (номер и
+// дата, «PDF · {size} · {pages} стр.», «Образец · демо», «На наш.дом.рф ↗» + HTML-сводка первой страницы PDF) ·
+// EscrowSteps (не built) · concept — фраза D10 · B13 q2, q38 · B14 на dark. Сданные очереди —
+// [data-queue-status=built] (без эскроу и декларации, гейт [built]). Фоны — base / alt по очереди. Бар zhk.
+import type { GetStaticPaths } from 'astro';
+import Base from '~/layouts/Base.astro';
+import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import SectionHeader from '~/components/ui/SectionHeader.astro';
+import ConceptNote from '~/components/zhk/ConceptNote.astro';
+import DocCard from '~/components/zhk/DocCard.astro';
+import DocsSource from '~/components/zhk/DocsSource.astro';
+import EscrowSteps from '~/components/zhk/stub/EscrowSteps.astro';
+import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
+import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import { zhkBySlug } from '~/components/layout/chrome-data';
+import { docGroups, escrowBank, zhkDocs } from '~/components/zhk/docs';
+import { published } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { crumbs, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+import type { LeadContext } from '~/types/contracts';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T14')
+    .map((p) => ({ params: { zhk: p.path.split('/')[2] } }))) satisfies GetStaticPaths;
+
+const z = zhkBySlug(Astro.params.zhk ?? '');
+if (!z) throw new Error(`[T14] нет ЖК ${Astro.params.zhk}`);
+const path = url.docs(z);
+const m = meta('T14', { path });
+const presale = z.saleState === 'presale';
+const groups = docGroups(z);
+const bank = escrowBank(z);
+const ext = zhkDocs(z)[0]?.eisgsUrl ?? 'https://xn--80az8a.xn--d1aqf.xn--p1ai/';
+const ctx: LeadContext = { zhk: z.id };
+// фоны после hero: группы, эскроу, concept — alt / base по очереди; B13 — следующий; B14 — dark (20 §20.0)
+const blocks = groups.length + (bank ? 1 : 0) + (z.conceptQueues.length ? 1 : 0);
+const surf = (i: number) => (i % 2 === 1 ? 'surface--alt' : undefined);
+---
+
+<Base page="ui" barProfile="zhk" leadForms={presale ? ['viewing'] : []} leadContext={ctx}>
+  <Head slot="head" {...m} jsonld={graph('T14', { path })} />
+  <section slot="hero" class="hero hero--text">
+    <Breadcrumbs items={crumbs(path)} />
+    <div class="hero__wrap container">
+      <div class="hero__plate">
+        <h1 class="hero__h1">
+          <span class="main">{tp(m.h1.main)}</span>
+        </h1>
+        <DocsSource href={ext} />
+        <Disclaimer kind="zhk" zhk={z.id} />
+      </div>
+    </div>
+  </section>
+
+  {groups.map((g, i) => (
+    <section
+      class:list={['docs', 'section', surf(i), g.docs.length === 1 && 'docs--one']}
+      data-queue-status={g.status === 'built' ? 'built' : undefined}
+      aria-labelledby={`docs-${g.id}`}
+    >
+      <div class="container docs__in">
+        <SectionHeader id={`docs-${g.id}`} title={g.title} />
+        <ul class="docs__list" role="list">
+          {g.docs.map((d) => (
+            <DocCard doc={d} variant="full" />
+          ))}
+        </ul>
+      </div>
+    </section>
+  ))}
+
+  {bank && (
+    <div class:list={['section', surf(groups.length)]}>
+      <div class="container">
+        <EscrowSteps bank={bank} />
+      </div>
+    </div>
+  )}
+
+  <ConceptNote
+    zhk={z}
+    id="docs-concept"
+    hLevel={2}
+    wrap
+    box="docs-concept__box"
+    class={['section', 'docs-concept', surf(blocks - 1)].filter(Boolean).join(' ')}
+  />
+
+  <FaqBlock refs={[2, 38]} eyebrow={false} surface={blocks % 2 === 1 ? 'alt' : 'base'} />
+  <OfficeBlock
+    title={presale ? 'Узнать о старте продаж первым' : 'Запись на показ'}
+    form={presale ? 'waitlist' : 'viewing'}
+    surface="dark"
+    zhk={z}
+    eyebrow={false}
+  />
+</Base>

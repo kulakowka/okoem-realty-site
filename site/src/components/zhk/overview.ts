@@ -2,13 +2,12 @@
 // (B03), генплан (B05), «Время в пути» (B06), документы (B10), «Другие проекты» (B12), FAQ ЖК (B13, 6 шаблонов), акции
 // (B15). Только проекции data (lib/catalog) и published() core; ВЛ — vl-1 (D82). Тексты — 70, числа — данные.
 import { finishLabel, getCatalog } from '~/lib/catalog/load';
-import { buildingsOf, documentsOf, getQueueLegal, lotStats, lotsOf, plansOf, poiOf, publishedOffers } from '~/lib/catalog/indexes';
+import { buildingsOf, getQueueLegal, lotStats, lotsOf, plansOf, poiOf, publishedOffers } from '~/lib/catalog/indexes';
 import { dateText, dayMonth, fromMln, mln, NBSP, quarterText } from '~/lib/format';
-import { expand } from '~/lib/legend';
 import { FORMS, plural } from '~/lib/plural';
 import { facetLabel, ifPublished } from '~/lib/published';
 import { url, type Tip } from '~/lib/routes';
-import type { DocumentItem, Poi, ProjectId, Promo, ViewId, ZhkView } from '~/types/catalog';
+import type { Poi, ProjectId, Promo, ViewId, ZhkView } from '~/types/catalog';
 import { portfolio, zhkHorizon } from './data';
 
 /** Текст с ценами: строки — как есть, `{price}` — `<span data-price>` (D105, [price-attr]) */
@@ -133,6 +132,15 @@ export function aptRows(z: ZhkView): AptRow[] {
   return rows;
 }
 
+/** Посадочные T05 по признакам (терраса, патио, отделка, два уровня) — ссылками B03: T03 ведёт на все T05 ЖК
+ *  (link-graph [must-link]); только опубликованные, без чисел (Dz не нужен) */
+const FEATURE_TIPS: readonly Tip[] = ['s-terrasoy', 's-patio', 's-otdelkoy', 'dvuhurovnevye'];
+export const featureLinks = (z: Pick<ZhkView, 'slug'>): { href: string; label: string }[] =>
+  FEATURE_TIPS.flatMap((tip) => {
+    const href = ifPublished(url.tip(z, tip));
+    return href ? [{ href, label: facetLabel(tip) }] : [];
+  });
+
 /** Лид B03 цифрами (50 §50.13 «Квартиры в ЖК», без ипотеки): «236 квартир от … — 35,8–186,2 м²» */
 export function aptLead(z: ZhkView): Part[] {
   const s = lotStats(lotsOf({ projectId: z.id }));
@@ -238,34 +246,6 @@ export const poiSource = (zhk: ProjectId) => {
 /** Метод замера дороги (Project.minsToMkad.method — проекции нет, просьба data) */
 // TODO(data): minsToMkad.method в ZhkView (§7.3 А2 — сырой Project компонентам нельзя; просьба в .builds/inbox/data.md)
 export const roadMethod = (zhk: ProjectId) => getCatalog().projects.find((p) => p.id === zhk)?.minsToMkad.method ?? '';
-
-// ── B10 «Документы»: 4 главных документа очередей сайта (ВЛ — vl-1) ──
-
-const DOC_ORDER: readonly DocumentItem['type'][] = ['rns', 'declaration', 'zos', 'rve', 'land', 'expertise', 'ddu-sample', 'dkp-sample'];
-export interface DocRow {
-  id: string;
-  title: string;
-  /** «№ 50-00-000001-2024 от 18 марта 2024» */
-  meta: string;
-  pages: number;
-  file: string;
-  external: string;
-}
-export function docRows(z: ZhkView, n = 4): DocRow[] {
-  const site = new Set(z.queues);
-  return documentsOf({ projectId: z.id })
-    .filter((d) => d.phaseIds.some((p) => site.has(p)) && DOC_ORDER.includes(d.type))
-    .toSorted((a, b) => DOC_ORDER.indexOf(a.type) - DOC_ORDER.indexOf(b.type))
-    .slice(0, n)
-    .map((d) => ({
-      id: d.id,
-      title: expand(d.title),
-      meta: `№${NBSP}${d.number} от ${dateText(d.date)}`,
-      pages: d.pages,
-      file: d.file,
-      external: d.eisgsUrl,
-    }));
-}
 
 // ── B12 «Другие проекты»: 2–3 ЖК, сначала того же класса (50 §50.12) ──
 

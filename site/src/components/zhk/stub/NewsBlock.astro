@@ -3,25 +3,26 @@
 // из фактов данных (стройка, старт продаж, акция) → T21; обложка 4:3 ~4x3, ≥ 64em — 3 колонки.
 import { activeOffers } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
-import { IMG } from '~/lib/images';
+import { IMG, manifest } from '~/lib/images';
 import { dateText, dayMonth, monthText } from '~/lib/format';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import { zhkById } from '../../layout/chrome-data';
 import Img from '../../ui/Img.astro';
 import SectionHeader from '../../ui/SectionHeader.astro';
-import { lastBuild, portfolio } from '../data';
+import { lastBuild } from '../construction';
+import { portfolio } from '../data';
 
 interface Props {
   surface?: 'base' | 'alt';
 }
 const { surface = 'alt' } = Astro.props;
 const vl = portfolio().find((z) => z.saleState === 'presale');
-const tz = lastBuild('tz');
+const tz = lastBuild('tz', (id) => !!manifest[id]);
 const offer = activeOffers()[0];
 const oz = offer ? zhkById(offer.appliesTo.projectIds[0]!) : undefined;
 const cards = [
-  tz && {
+  tz?.media && {
     cover: tz.media,
     date: tz.date,
     kind: 'Стройка',

@@ -198,8 +198,10 @@
   }
 
   /* menu (D89 п. 6): кадр 4:3, имя, где, стадия — без цен, счётчиков и Dz */
+  /* колонка minmax(0, 1fr): nowrap-бейдж не распирает ячейку мега-меню на 64–79.99em (ревью core r1, P1-3) */
   .zhk-card--menu {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto 1fr auto;
     gap: var(--space-1);
     block-size: 100%;
@@ -638,6 +640,11 @@
   .build__bar {
     inline-size: 100%;
     block-size: 8px;
+  }
+  /* этап — своей строкой: «инженерные системы» в колонке 360 не рвёт «К1 · 74 %» */
+  .build__st {
+    display: block;
+    color: var(--color-text-muted);
   }
   .build__track {
     fill: var(--chalk-200);
@@ -1521,6 +1528,420 @@
     .gal__item:first-child img {
       block-size: 100%;
       aspect-ratio: auto;
+    }
+  }
+}
+
+/* ── T11, T24 «Ход строительства», T14 и /dokumenty/ «Документы» (20 §20.13–20.14, 30 §30.9.3, §30.13.2) ── */
+@layer components {
+  /* T11 блок 1: кадр последнего месяца 7/12 + полосы по очередям 5/12; мобайл — заголовок → кадр → полосы */
+  .build-now__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .build-now__cover {
+    margin: 0;
+  }
+  .build-now__cover .zhk-note {
+    margin-block-end: 0;
+  }
+  .build-now__queues {
+    display: grid;
+    gap: var(--space-8);
+  }
+  .build-now__head .zhk-note {
+    margin-block-end: 0;
+  }
+  .build-now__qhead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--space-4);
+  }
+  .build-now__qh {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .build-now__pct {
+    color: var(--zhk-fg);
+    font: 500 var(--fs-h3s) / var(--lh-h3s) var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+  .build-now__ready {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+  }
+  .build-now__rows {
+    display: grid;
+    gap: var(--space-4);
+    margin: var(--space-5) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  /* строка корпуса: «Корпус 1 · этап» слева, процент справа, полоса во всю ширину */
+  .build-now__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+  .build-now__k {
+    font-weight: 500;
+  }
+  .build-now__st {
+    color: var(--color-text-muted);
+  }
+  .build-now__v {
+    font-weight: 500;
+  }
+  .build-now__row .build__bar {
+    grid-column: 1 / -1;
+  }
+
+  /* T11 месяцы: заголовок и текст 5/12, кадр 7/12; месяц без кадра — текст справа от заголовка */
+  .build-month__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+  .build-month__head h2 {
+    font: 500 var(--fs-h3s) / var(--lh-h3s) var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+  .build-month__head .zhk-note {
+    margin-block-end: 0;
+  }
+  .build-month__media {
+    margin: 0;
+  }
+  .build-month__body > p {
+    max-inline-size: var(--measure);
+  }
+  .build-month__rows {
+    margin: var(--space-5) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .build-month__rows li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+  }
+  .build-month__rows li > :last-child {
+    flex: none;
+    font-weight: 500;
+  }
+  .build-month__rows li:first-child {
+    border-block-start: 1px solid var(--color-border);
+  }
+  .build-src {
+    max-inline-size: var(--measure);
+  }
+  .build-src p {
+    margin-block-start: var(--space-4);
+  }
+  .build-plan__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .build-plan__grid .zhk-stat {
+    margin-block-start: 0;
+  }
+
+  /* T24: ВЛ без фото, сданные — карточки-ссылки на T13 */
+  .build-soon__line {
+    margin-block: var(--space-2) var(--space-4);
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .build-soon__more {
+    margin-block-start: var(--space-5);
+  }
+  .build-soon__concept,
+  .docs-concept__box,
+  .docs-zhk .docs-concept {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    padding: var(--space-6);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--r-card);
+  }
+  .build-soon__concept h3,
+  .docs-concept :is(h2, h3) {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .build-done__list {
+    display: grid;
+    gap: var(--gutter);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .build-done__item {
+    position: relative;
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .build-done__item h3 {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .build-done__item a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .build-done__item a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .build-done__item p {
+    color: var(--color-text-muted);
+  }
+  .build-done__go {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block-start: var(--space-3);
+    color: var(--color-link);
+    font-weight: 500;
+  }
+  .build-done__go svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+
+  /* T14: карточка с номером, файлом и сводкой первой страницы PDF; /dokumenty/ — строки списка */
+  .docs__list {
+    display: grid;
+    gap: var(--gutter);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .docs__no {
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .docs__meta .docs__tag {
+    display: inline-block;
+    margin-inline-start: var(--space-2);
+    color: var(--color-text);
+  }
+  .docs__sum {
+    display: grid;
+    margin: var(--space-3) 0 0;
+    border-block-start: 1px solid var(--color-border);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .docs__sum div {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+  }
+  .docs__sum dt {
+    color: var(--color-text-muted);
+  }
+  .docs-zhk__more {
+    margin-block-start: var(--space-6);
+    white-space: normal;
+  }
+  .docs__sum dd {
+    margin: 0;
+  }
+  .docs__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin-block-start: var(--space-2);
+    font-weight: 500;
+  }
+  .docs__acts a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: var(--control-tap-min);
+    color: var(--color-link);
+  }
+  .docs__acts svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .docs__list--rows {
+    gap: 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+  .docs__card--row {
+    padding: var(--space-4) 0;
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
+    background: none;
+  }
+  .docs-zhk__group {
+    margin-block-start: var(--space-8);
+  }
+  .docs-zhk__h {
+    font: 500 var(--fs-body) / 1.5rem var(--font-sans);
+  }
+  .docs-zhk__group .docs__list {
+    margin-block-start: var(--space-3);
+  }
+
+  /* Эскроу (заглушка EscrowSteps buy): «01…05», мобайл — столбец, ≥ 64em — в ряд */
+  .docs-escrow__list {
+    display: grid;
+    gap: var(--space-6);
+    margin: var(--space-7) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .docs-escrow__list li {
+    display: grid;
+    gap: var(--space-2);
+    align-content: start;
+  }
+  .docs-escrow__n {
+    color: var(--pine-700);
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+  }
+  .docs-escrow__t {
+    font: 500 var(--fs-body) / 1.5rem var(--font-sans);
+  }
+  .docs-escrow__list p {
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+
+  /* /dokumenty/: гарантии крупными цифрами, финал [Перезвоните мне] на dark */
+  .docs-warranty__list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gutter);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+  .docs-warranty__list li {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .docs-warranty__v {
+    color: var(--zhk-fg);
+    font: 400 var(--fs-stat) / var(--lh-stat) var(--font-serif);
+  }
+  .docs-warranty p {
+    max-inline-size: var(--measure);
+  }
+  .docs-warranty p + p {
+    margin-block-start: var(--space-3);
+  }
+  .docs-cta__in {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+  }
+  .docs-cta__in p {
+    color: var(--night-muted);
+    max-inline-size: 36rem;
+  }
+
+  @media (width >= 24.375em) {
+    /* сводка документа: поле 2/5 и значение 3/5 */
+    .docs__sum div {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      gap: var(--space-3);
+    }
+  }
+  @media (width >= 37.5em) {
+    .build-done__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64em) {
+    .build-now__grid {
+      grid-template-columns: 7fr 5fr;
+      grid-template-areas: 'cover head' 'cover queues';
+      align-items: start;
+      gap: var(--space-6) var(--gutter);
+    }
+    .build-now__head {
+      grid-area: head;
+      padding-inline-start: var(--space-7);
+    }
+    .build-now__cover {
+      grid-area: cover;
+    }
+    .build-now__queues {
+      grid-area: queues;
+      padding-inline-start: var(--space-7);
+    }
+    .build-plan__grid {
+      grid-template-columns: 5fr 7fr;
+      column-gap: var(--gutter);
+    }
+    .build-month__grid {
+      grid-template-columns: 5fr 7fr;
+      gap: var(--space-5) var(--gutter);
+      align-items: start;
+    }
+    .build-month__head {
+      grid-area: 1 / 1;
+    }
+    .build-month__media {
+      grid-area: 1 / 2 / 3;
+    }
+    .build-month__body {
+      grid-area: 2 / 1;
+      padding-inline-end: var(--space-7);
+    }
+    .build-month--text .build-month__body {
+      grid-area: 1 / 2;
+    }
+    .docs__list:not(.docs__list--rows) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* группа из одного документа: заголовок 5/12 слева, карточка 7/12 справа */
+    .docs--one .docs__in {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      align-items: start;
+      column-gap: var(--gutter);
+    }
+    .docs--one .docs__list {
+      grid-template-columns: minmax(0, 1fr);
+      margin-block-start: 0;
+    }
+    .docs__card--row {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr) auto;
+      align-items: baseline;
+      column-gap: var(--gutter);
+    }
+    .docs__card--row .docs__acts {
+      margin: 0;
+      justify-content: end;
+    }
+    .docs-escrow__list {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--gutter);
     }
   }
 }

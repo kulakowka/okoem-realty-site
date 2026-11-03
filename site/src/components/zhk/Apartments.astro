@@ -13,7 +13,7 @@ import PlanCard from '../lot/PlanCard.astro';
 import Disclaimer from '../ui/Disclaimer.astro';
 import Icon from '../ui/Icon.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
-import { aptLead, aptRows, presalePlans } from './overview';
+import { aptLead, aptRows, featureLinks, presalePlans } from './overview';
 import Parts from './Parts.astro';
 
 interface Props {
@@ -29,6 +29,7 @@ const plans = presale ? presalePlans(zhk) : [];
 const links = presale
   ? []
   : [
+      ...featureLinks(zhk),
       { href: url.catalog(zhk), label: `Все ${plural(zhk.counts.free, FORMS.apartment)} в продаже` },
       ...(zhk.gates.chess && ifPublished(url.chess(zhk)) ? [{ href: url.chess(zhk), label: 'Шахматка' }] : []),
       { href: url.genplan(zhk), label: 'Генплан' },

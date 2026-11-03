@@ -1,0 +1,142 @@
+---
+// T24 «Ход строительства» — хаб (20 §20.13, D47, D82, D100): Text hero раздела — крошки → H1 (крупный: LCP — h1,
+// templates.json) → лид → табло ЖК (строка на ЖК в порядке портфеля → T11 · T03 · T13); 1 «Строятся» — B08 × ТЗ, ОЯ ·
+// 2 ВЛ — «Ввод — {quarter} по декларации», без фото, vl-2 — фраза D10 в [data-queue-status=concept] · 3 «Сданы» — СГ,
+// СЛ → T13 · 4 «План и факт ввода» → /o-kompanii/#sdannye · 5 B14 subscribe на dark. ≥ 100 слов из данных.
+import Base from '~/layouts/Base.astro';
+import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Icon from '~/components/ui/Icon.astro';
+import SectionHeader from '~/components/ui/SectionHeader.astro';
+import BuildBlock from '~/components/zhk/BuildBlock.astro';
+import ConceptNote from '~/components/zhk/ConceptNote.astro';
+import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import { builtYears, hubRow } from '~/components/zhk/construction';
+import { portfolio } from '~/components/zhk/data';
+import { companyFacts } from '~/lib/catalog/indexes';
+import { FORMS, plural } from '~/lib/plural';
+import { manifest } from '~/lib/images';
+import { ifPublished, isPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { crumbs, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+
+const path = url.hodHub();
+const m = meta('T24', { path });
+const has = (id: string) => !!manifest[id];
+// табло: строятся → готовятся → сданы, внутри — порядок портфеля
+const ORDER = { building: 0, presale: 1, built: 2 } as const;
+const rows = portfolio()
+  .map((z) => hubRow(z, has))
+  .toSorted((a, b) => ORDER[a.state] - ORDER[b.state]);
+const building = rows.filter((r) => r.state === 'building');
+const soon = rows.filter((r) => r.state === 'presale');
+const built = rows.filter((r) => r.state === 'built');
+const href = (r: (typeof rows)[number]) =>
+  ifPublished(r.state === 'building' ? url.hod(r.zhk) : r.state === 'built' ? url.gallery(r.zhk) : url.zhk(r.zhk)) ?? url.zhk(r.zhk);
+const STATE = { building: 'Строится', presale: 'Готовится к стройке', built: 'Сдан' } as const;
+const keys = companyFacts().keys;
+const sdannye = ifPublished(url.company('o-kompanii'));
+const lede = `В стройке — ${plural(building.length, FORMS.complex)}. Готовность корпусов обновляем раз в месяц по данным застройщика.`;
+---
+
+<Base page="ui" barProfile="zhk" leadForms={['viewing']}>
+  <Head slot="head" {...m} jsonld={graph('T24', { path })} />
+  <section slot="hero" class="hero hero--text hero--hub">
+    <Breadcrumbs items={crumbs(path)} />
+    <div class="hero__wrap container">
+      <div class="hero__plate">
+        <h1 class="hero__h1">
+          <span class="main">{tp(m.h1.main)}</span>
+        </h1>
+        <p class="build-lede">{tp(lede)}</p>
+        <ul class="build-board" role="list">
+          {rows.map((r) => (
+            <li class:list={['build-board__row', `build-board__row--${r.state}`]}>
+              <a class="build-board__name" href={href(r)}>
+                {tp(`«${r.zhk.name}»`)}
+              </a>
+              <span class="build-board__state">{tp(STATE[r.state])}</span>
+              <span class="build-board__line num">{tp(r.line)}</span>
+              {r.sub && <span class="build-board__sub num">{tp(r.sub)}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <BuildBlock zhk={building.map((r) => r.zhk.id)} title="Строятся" id="hod-building" hub={false} />
+
+  {soon.map((r) => (
+    <section class="build-soon section surface--alt" aria-labelledby={`hod-${r.zhk.id}`}>
+      <div class="container zhk-split">
+        <div>
+          <SectionHeader id={`hod-${r.zhk.id}`} title={`ЖК «${r.zhk.name}»`} />
+          <p class="build-soon__line num">{tp(`${r.line[0]?.toUpperCase()}${r.line.slice(1)}.`)}</p>
+          <p>{tp('Фото стройки и готовность корпусов появятся здесь с первым ежемесячным отчётом застройщика.')}</p>
+          <a class="btn btn--tertiary build-soon__more" href={url.zhk(r.zhk)}>
+            {tp(`О проекте «${r.zhk.name}»`)}
+            <Icon name="arrow-right" />
+          </a>
+        </div>
+        <ConceptNote zhk={r.zhk} id={`hod-${r.zhk.id}-c`} class="build-soon__concept" />
+      </div>
+    </section>
+  ))}
+
+  {built.length > 0 && (
+    <section class="build-done section" aria-labelledby="hod-built">
+      <div class="container">
+        <SectionHeader
+          id="hod-built"
+          title="Сданы"
+          lede="Дома введены в эксплуатацию — квартиры продаём по договору купли-продажи, ключи сразу."
+        />
+        <ul class="build-done__list" role="list">
+          {built.map((r) => (
+            <li class="build-done__item">
+              <h3>
+                <a href={href(r)}>{tp(`ЖК «${r.zhk.name}»`)}</a>
+              </h3>
+              <p class="num">{tp(`Сдан в ${builtYears(r.zhk.id)}`)}</p>
+              {isPublished(url.gallery(r.zhk)) && (
+                <span class="build-done__go">
+                  Фото готового ЖК
+                  <Icon name="arrow-right" />
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <section class="build-plan section surface--alt" aria-labelledby="hod-plan">
+    <div class="container build-plan__grid">
+      <SectionHeader id="hod-plan" title="План и факт ввода" />
+      <div>
+        <p class="zhk-stat">
+          <span class="zhk-stat__v num">{tp(`${keys.onTime} из ${keys.total}`)}</span>
+          <span>{tp('очередей')}</span>
+        </p>
+        <p>
+          {tp(
+            `Ключи по ${keys.onTime} из ${keys.total} очередей переданы не позже срока по договору. Срок ввода каждой строящейся очереди указан в проектной декларации, срок передачи квартиры — в договоре участия.`,
+          )}
+        </p>
+        {sdannye && (
+          <a class="btn btn--tertiary" href={`${sdannye}#sdannye`}>
+            Сданные дома: план и факт
+            <Icon name="arrow-right" />
+          </a>
+        )}
+      </div>
+    </div>
+  </section>
+
+  <OfficeBlock title="Новости «Окоёма»" form="subscribe" surface="dark" eyebrow={false} />
+</Base>

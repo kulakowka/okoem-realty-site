@@ -363,6 +363,129 @@
     }
   }
 
+  /* Text hero стройки и документов (T11, T14, T24, /dokumenty/): строка «Обновлено …», «Первоисточник — наш.дом.рф» */
+  .build-meta {
+    margin-block-start: var(--space-4);
+    font-weight: 500;
+  }
+  .build-meta span {
+    display: block;
+  }
+  .build-meta span + span {
+    margin-block-start: var(--space-1);
+    color: var(--color-text-2);
+    font-weight: 400;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .docs-src {
+    margin-block-start: var(--space-4);
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .docs-src p {
+    max-inline-size: 36rem;
+  }
+  .docs-src p + p {
+    margin-block-start: var(--space-1);
+  }
+  :is(.docs-src, .build-src) svg {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-start: 2px;
+    vertical-align: -0.1em;
+  }
+  /* Хаб раздела (T24, /dokumenty/): H1 крупным гротеском — LCP-узел h1 на 360–412 (templates.json), под ним лид и
+     табло ЖК; кегль H1 — 40→80, площадь больше любого абзаца 1Э */
+  .hero--hub {
+    padding-block-end: var(--space-9);
+    border-block-end: 1px solid var(--color-horizon);
+  }
+  .hero--hub .hero__h1 {
+    max-inline-size: 12em;
+    font: 500 clamp(2.5rem, 1.6rem + 3.9vw, 5rem) / 1.04 var(--font-sans);
+    letter-spacing: -0.025em;
+  }
+  /* лид хаба — подписью 14/20: строки уже и ниже H1 по площади (LCP — h1) */
+  .build-lede {
+    max-inline-size: min(17.5rem, 100%);
+    margin-block-start: var(--space-5);
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .build-board {
+    margin: var(--space-8) 0 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--color-border);
+  }
+  .build-board__row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-4);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .build-board__name {
+    color: var(--color-text);
+    font: 500 var(--fs-body) / 1.5rem var(--font-sans);
+    text-decoration: none;
+  }
+  .build-board__name::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .build-board__state {
+    color: var(--color-text-muted);
+    text-align: end;
+  }
+  .build-board__line {
+    grid-column: 1 / -1;
+    color: var(--color-text-2);
+  }
+  .build-board__sub {
+    grid-column: 1 / -1;
+    color: var(--color-text-muted);
+  }
+  .build-board__row--building .build-board__state {
+    color: var(--zhk-fg);
+  }
+  .docs-nav {
+    margin-block-start: var(--space-6);
+  }
+  @media (width >= 64em) {
+    .hero--hub {
+      padding-block-end: var(--space-10);
+    }
+    .build-lede {
+      max-inline-size: 30rem;
+    }
+    .build-board__row {
+      grid-template-columns: 16rem 10rem minmax(0, 1fr) minmax(0, 1.4fr);
+      align-items: baseline;
+      padding-block: var(--space-4);
+    }
+    .build-board__state {
+      text-align: start;
+    }
+    .build-board__line,
+    .build-board__sub {
+      grid-column: auto;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .build-board__row:hover .build-board__name {
+      color: var(--color-link);
+    }
+  }
+
   /* M3 (40 §40.5): уход hero T01, T03 — scroll-driven, ≥ 64em; плиту не прозрачим — на ней текст */
   @supports (animation-timeline: scroll()) {
     @media (width >= 64em) and (prefers-reduced-motion: no-preference) {

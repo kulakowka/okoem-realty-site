@@ -13,8 +13,8 @@ import {
   T03_BLOCKS,
   aptLead,
   aptRows,
+  featureLinks,
   classRows,
-  docRows,
   heroFacts,
   heroStage,
   houseRows,
@@ -86,6 +86,11 @@ describe('B03 «Квартиры в продаже»', () => {
     expect(Math.min(...rows.map((r) => r.min))).toBe(tz.priceFrom);
     for (const r of rows) expect(r.href === tz.url.replace(/\/$/, '/kvartiry/') || isPub(r.href)).toBe(true);
   });
+  test('посадочные T05 по признакам — только опубликованные (T03 ведёт на все T05 ЖК)', () => {
+    expect(featureLinks(tz).map((l) => l.href)).toEqual(['/zhk/tihiy-zaton/kvartiry/s-terrasoy/', '/zhk/tihiy-zaton/kvartiry/s-patio/']);
+    for (const l of featureLinks(tz)) expect(isPub(l.href)).toBe(true);
+    expect(featureLinks(sl)).toEqual([]);
+  });
   test('СГ — таунхаусы строкой', () => {
     expect(aptRows(sg).at(-1)).toMatchObject({ label: 'Таунхаусы' });
     expect(nb(aptRows(sg).at(-1)!.countText)).toMatch(/таунхаус/);
@@ -116,12 +121,6 @@ describe('B05, B10, B12, B15', () => {
     expect(rows[2]?.line).toMatch(/^3 этажа · 6 таунхаусов · сдан в 2024/);
     const free = rows.reduce((n, r) => n + Number(/(\d+) в продаже$/.exec(r.line)?.[1] ?? 0), 0);
     expect(free).toBe(sg.counts.free);
-  });
-  test('документы: 4 главных по порядку; сданный — разрешение на ввод; токены раскрыты', () => {
-    expect(docRows(tz).map((d) => d.id)).toEqual(['tz-rns', 'tz-declaration', 'tz-zos', 'tz-land']);
-    expect(docRows(sl).map((d) => d.id)).toEqual(['sl-rve-1', 'sl-dkp-sample']);
-    expect(docRows(vl).every((d) => d.id.startsWith('vl-'))).toBe(true);
-    expect(docRows(tz, 9).every((d) => !/\{/.test(d.title + d.meta))).toBe(true);
   });
   test('другие проекты: без своего, сначала того же класса', () => {
     const o = othersOf(vl);

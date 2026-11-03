@@ -1,7 +1,8 @@
 ---
 // Витрина зоны complex (только astro dev, /dev/complex/): ZhkCard × 5 вариантов по всем ЖК (presale · sale · built),
 // «Паспорт» каждого ЖК, «Горизонт» на tint (T03) и на dark (T01), стройка ТЗ и ОЯ; блоки T03 по стадиям — «Квартиры в
-// продаже» (sale, built + ТХ СГ) и «Планировки» (presale), GalleryStrip, генплан с vl-2 concept, документы, фото B09; ZhkSection (B04 для T07 lot).
+// продаже» (sale, built + ТХ СГ) и «Планировки» (presale), GalleryStrip, генплан с vl-2 concept, документы, фото B09; ZhkSection (B04 для T07 lot);
+// этап 3 — DocCard tile · full · row (T14, /dokumenty/), заглушка EscrowSteps buy.
 import Base from '~/layouts/Base.astro';
 import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import Head from '~/components/seo/Head.astro';
@@ -16,11 +17,15 @@ import GenplanBlock from '~/components/zhk/GenplanBlock.astro';
 import DocsBlock from '~/components/zhk/DocsBlock.astro';
 import PhotoBlock from '~/components/zhk/PhotoBlock.astro';
 import ZhkSection from '~/components/zhk/ZhkSection.astro';
+import DocCard from '~/components/zhk/DocCard.astro';
+import EscrowSteps from '~/components/zhk/stub/EscrowSteps.astro';
 import { portfolio } from '~/components/zhk/data';
+import { companyDocs, docGroups } from '~/components/zhk/docs';
 
 const list = portfolio();
 const tz = list.find((z) => z.id === 'tz') ?? list[0]!;
 const by = (id: string) => list.find((z) => z.id === id) ?? tz;
+const tzDocs = docGroups(tz)[0]?.docs ?? [];
 ---
 
 <Base page="show" barProfile="default">
@@ -89,4 +94,23 @@ const by = (id: string) => list.find((z) => z.id === id) ?? tz;
   <PhotoBlock zhk={by('sg')} surface="alt" />
   <ZhkSection zhk="oy" section="finish" />
   <ZhkSection zhk="vl" section="architecture" surface="alt" flip />
+  <section class="section container">
+    <SectionHeader title="DocCard · full (T14)" />
+    <ul class="docs__list" role="list">
+      {tzDocs.slice(0, 4).map((d) => (
+        <DocCard doc={d} variant="full" />
+      ))}
+    </ul>
+    <SectionHeader title="DocCard · row (/dokumenty/)" />
+    <ul class="docs__list docs__list--rows" role="list">
+      {companyDocs().map((d) => (
+        <DocCard doc={d} variant="row" />
+      ))}
+    </ul>
+  </section>
+  <div class="section surface--alt">
+    <div class="container">
+      <EscrowSteps heading="EscrowSteps (заглушка buy, T14)" id="dev-escrow" />
+    </div>
+  </div>
 </Base>
