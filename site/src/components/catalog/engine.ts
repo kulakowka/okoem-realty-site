@@ -363,9 +363,11 @@ export function start(root: HTMLElement) {
     if (isOpen) return;
     isOpen = true;
     focusOn = (root as HTMLElement & { want?: string }).want ?? ''; // группа кнопки ловит оболочка (lot-filter.ts)
-    ensureForm();
-    writeForm();
-    facets();
+    // первое открытие: ensureForm() уже записал форму и фасеты — второй проход удлинил бы кадр (LoAF)
+    if (form) {
+      writeForm();
+      facets();
+    } else ensureForm();
     if (!pushed) {
       history.pushState({ ...(history.state as object), sheet: 1 }, '', location.href);
       pushed = true;

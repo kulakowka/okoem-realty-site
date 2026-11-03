@@ -57,7 +57,7 @@ const ctx = (name: string, id: string) => JSON.stringify({ zhk: id, label: `Ма
                 <span data-count data-queue={c.queues}>
                   {c.p.count}
                 </span>{' '}
-                {pluralForm(c.p.count, PLACES)} и {c.s.count} {pluralForm(c.s.count, ROOMS)}
+                {tp(`${pluralForm(c.p.count, PLACES)} и ${c.s.count} ${pluralForm(c.s.count, ROOMS)}`)}
               </p>
             ) : (
               <dl class="park__dl">

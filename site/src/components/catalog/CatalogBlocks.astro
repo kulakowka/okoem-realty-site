@@ -169,7 +169,8 @@ for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' 
   <section class:list={['cat-sec', 'section', bg.compare]} aria-labelledby="sravnenie-zhk">
     <div class="container">
       <h2 class="cat-sec__h" id="sravnenie-zhk">
-        {tp(`${typeLabel}: сравнение жилых комплексов`)}
+        {/* без фразы H1 подборки: она уже в H2 текста B19 ([kw-stuff] ≤ 1 в H2, D94 п. 6) */}
+        Сравнение жилых комплексов
       </h2>
       <div class="cat-table" tabindex="0">
         <table>

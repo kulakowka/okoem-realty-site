@@ -1260,6 +1260,7 @@
   .comm__zk,
   .park__zk > article {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--space-2);
     block-size: 100%;
@@ -1356,13 +1357,17 @@
     font: 600 var(--fs-price) / var(--lh-price) var(--font-sans);
   }
   .park__p {
+    white-space: normal;
     font: 500 1rem/1.5rem var(--font-sans);
   }
   .park__soon {
     font: 400 1rem/1.5rem var(--font-sans);
   }
+  /* чип акции переносится (320: «−30 % на машино-место · до 31 марта» шире карточки) */
   .park__offer {
     justify-self: start;
+    padding-block: var(--space-2);
+    white-space: normal;
     border-color: var(--copper-600);
     color: var(--copper-600);
   }
