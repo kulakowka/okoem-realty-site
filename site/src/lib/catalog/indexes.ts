@@ -18,6 +18,7 @@ import {
   type Premises,
   type Unit,
 } from './load.ts';
+import { outdoorPart } from '../pricing.ts';
 import { LEGEND, MORTGAGE_REF, priceSub } from './schema.ts';
 import { STAGES, isPublicState, projectSaleState, promoChip, unitTitle } from './status.ts';
 import { DocFiles, MortgagePrograms } from '../../types/catalog.ts';
@@ -33,6 +34,8 @@ import type {
   Layout,
   LotStats,
   LotView,
+  Outdoor,
+  OutdoorRow,
   PlanView,
   Poi,
   PremisesView,
@@ -323,12 +326,17 @@ export const dateLong = (iso: string) => tokenText({ kind: 'date', value: iso },
 export function feedDescription(target: Unit | ProjectId, o: { demo?: boolean } = {}, cat: Catalog = getCatalog()): string {
   return plainText(feedTail(target, o.demo ?? true, cat));
 }
+const tailQueues = (target: Unit | ProjectId, cat: Catalog) =>
+  typeof target === 'string' ? queuesOf(target, cat) : [getQueueLegal(target.phaseId, cat)];
+/** Концовка feedDescription() с датой цен «Цена на {asOf}» — у строящихся; у сданных (все очереди built) — без даты */
+export const feedTailDated = (target: Unit | ProjectId, cat: Catalog = getCatalog()) =>
+  !tailQueues(target, cat).every((q) => q.saleState === 'built');
 function feedTail(target: Unit | ProjectId, demoOn: boolean, cat: Catalog): string {
-  const queues = typeof target === 'string' ? queuesOf(target, cat) : [getQueueLegal(target.phaseId, cat)];
+  const queues = tailQueues(target, cat);
   const built = queues.filter((q) => q.saleState === 'built');
   const demo = demoOn ? ' Демо-проект: компания вымышленная.' : '';
   const first = need(queues[0], 'очередей');
-  if (built.length && built.length === queues.length) {
+  if (!feedTailDated(target, cat)) {
     const date = (q: QueueLegal) => dateText(need(q.rve, `РВЭ ${q.id}`).date);
     const when =
       built.length === 1
@@ -477,6 +485,9 @@ export function zhkView(zhk: ProjectId, cat: Catalog = getCatalog()): ZhkView {
   };
 }
 
+/** Наружное проекции: `part` — засчитанная строка экспликации (D90), потребитель её не пересчитывает (10 §10.26) */
+const outdoorRows = (xs: readonly Outdoor[]): OutdoorRow[] => xs.map((o) => ({ ...o, part: outdoorPart(o) }));
+
 /** LotView (квартира или ТХ) для страниц, карточек и фидов */
 export function lotView(lotOrId: Unit | string, cat: Catalog = getCatalog()): LotView {
   const l = typeof lotOrId === 'string' ? byId(cat).lot.get(lotOrId) : lotOrId;
@@ -524,7 +535,7 @@ export function lotView(lotOrId: Unit | string, cat: Catalog = getCatalog()): Lo
     format: l.format,
     kLayout: l.kLayout,
     features: l.features,
-    outdoor: l.outdoor,
+    outdoor: outdoorRows(l.outdoor),
     bathrooms: l.bathrooms,
     ceiling: l.ceiling,
     finish: l.finish,
@@ -583,7 +594,7 @@ export function planView(fpId: string, cat: Catalog = getCatalog()): PlanView {
     format: lay.format,
     kLayout: lay.kLayout,
     features: lay.features,
-    outdoor: lay.outdoor,
+    outdoor: outdoorRows(lay.outdoor),
     bathrooms: lay.bathrooms,
     state: presale ? 'presale' : free.length ? 'sale' : 'soldout',
     priceFrom: priced.length ? Math.min(...priced.map((u) => u.price)) : null,
@@ -1373,11 +1384,6 @@ export function tokenText(t: Token, fmt?: string): string {
   }
 }
 
-/**
- * Похоже на токен, но не по грамматике TOKEN_RE: `{asof}`, `{x:Q}`, `{x:q2}`, `{x.y}}`, `{x|y}`. Узкая форма для текстов
- * с кодом; в юр. тексте строже — strayBraces()
- */
-export const TOKEN_LIKE_RE = /(?<![{$])\{[A-Za-z][^{}\s]*\}{1,2}/g;
 /** Токен легенды `{{d 2026-11-14}}`, `{{m 2026-10}}`, `{{q 2027-Q2}}`, `{{y 2026}}` (D7) — раскрывает expand() */
 export const LEGEND_TOKEN_RE = /\{\{[dmqy] [0-9Q-]+\}\}/g;
 /**

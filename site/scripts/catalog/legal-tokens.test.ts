@@ -123,9 +123,15 @@ describe('legal-tokens (70 §70.18)', () => {
       '${company.phone}',
       '{not a token}',
       '{{d 2026-11-14}',
+      '{{x 2026}}', // не токен легенды: буква вне d · m · q · y
+      '{{Y 2026}}',
+      '{{d 14.11.2026}}',
     ];
     for (const f of forms) expect(() => fillTokens(`Звоните ${f} ежедневно`, t), f).toThrow(/не токен по грамматике|нет токена/);
     expect(strayBraces('Тел. {{company.phone}}, {{d 2026-11-14}} и {x')).toEqual(['{{company.phone}},', '{x']);
+    // токены легенды D7 — четыре формы и больше никаких
+    expect(strayBraces('{{d 2026-11-14}} {{m 2026-10}} {{q 2027-Q2}} {{y 2026}}')).toEqual([]);
+    expect(strayBraces('с {{x 2026}} и {{dd 2026-11-14}}')).toEqual(['{{x', '2026}}', '{{dd', '2026-11-14}}']);
     expect(sp(fillTokens('Звоните {company.phone} с {{d 2026-11-14}}', t))).toMatch(/^Звоните \+7 .* с \{\{d 2026-11-14\}\}$/);
   });
 

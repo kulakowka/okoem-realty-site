@@ -135,10 +135,19 @@ describe('spec.ts YRL: каждое правило ловит свою поло�
     expect(kids(child(parse(serialize(jpegTwice)), 'offer')!, 'image')).toHaveLength(5);
     expect(yrlErrors(jpegTwice)).toEqual([]);
   });
-  it('картинки: план первым и один, всего ≤ 1 + 4', () => {
+  it('картинки: план PNG первым и один, затем 2–4 JPEG ЖК (50 §50.10)', () => {
     const jpeg = x('image', null, `${SITE}/_astro/tz-INT1.jpg`);
     const six = inOffer(base, A, 'image', (n) => [n, jpeg, jpeg]); // план + 2 новых + 3 ЖК = 6
-    expect(yrlErrors(six)).toContainEqual(`offer ${A}: картинок 6 > 1 + 4`);
+    expect(yrlErrors(six)).toContainEqual(`offer ${A}: кадров ЖК после плана 5, нужно 2–4`);
+    // кадры, которых нет в манифесте media, эндпоинт отбрасывает молча — один кадр ловит сборка, не только feeds-assert
+    const one = edit(base, offerId(A), (o) => ({ ...o, children: o.children.filter((c) => typeof c === 'string' || c.name !== 'image') }));
+    const plan = kids(pick(A), 'image')[0]!;
+    const withOne = edit(one, offerId(A), (o) => ({ ...o, children: [...o.children, plan, jpeg] }));
+    expect(yrlErrors(withOne)).toContainEqual(`offer ${A}: кадров ЖК после плана 1, нужно 2–4`);
+    expect(yrlErrors(edit(one, offerId(A), (o) => ({ ...o, children: [...o.children, plan, jpeg, jpeg] })))).toEqual([]);
+    expect(yrlErrors(inOffer(base, A, 'image', setText(`${SITE}/plans/tz-x.svg`)))).toContainEqual(`offer ${A}: план — не PNG`);
+    const webp = edit(base, offerId(A), (o) => edit(o, (n) => n.name === 'image' && !n.attrs.tag, setText(`${SITE}/_astro/tz.webp`)));
+    expect(yrlErrors(webp)).toContainEqual(`offer ${A}: кадр ЖК — не JPEG`);
     const plans = inOffer(base, A, 'image', (n) => [n, n]);
     expect(yrlErrors(plans)).toContainEqual(`offer ${A}: план — один`);
     expect(yrlErrors(inOffer(base, A, 'image', (n) => ({ ...n, attrs: {} })))).toContainEqual(`offer ${A}: первым — <image tag="plan">`);
@@ -147,6 +156,25 @@ describe('spec.ts YRL: каждое правило ловит свою поло�
     expect(yrlErrors(inOffer(base, A, 'rooms', drop))).toContainEqual(`offer ${A}: нужен ровно один из <rooms>, <studio>`);
     expect(yrlErrors(inOffer(base, S, 'studio', (n) => [n, x('rooms', null, 1)]))).toContainEqual(
       `offer ${S}: нужен ровно один из <rooms>, <studio>`,
+    );
+  });
+  it('prod: ID Яндекса ненулевые (10 §10.25) — демо «0» в prod ошибка, вне prod нет', () => {
+    const ids = (v: string) =>
+      edit(
+        edit(base, offerId(A), (o) => edit(o, tag('yandex-building-id'), setText(v))),
+        offerId(A),
+        (o) => edit(o, tag('yandex-house-id'), setText(v)),
+      );
+    expect(yrlErrors(base)).toEqual([]);
+    expect(checkYrl(serialize(base), { prod: true })).toEqual(
+      [A, T, S].flatMap((id) => [
+        `offer ${id}: <yandex-building-id> = «0» — в prod нужен ID Яндекса`,
+        `offer ${id}: <yandex-house-id> = «0» — в prod нужен ID Яндекса`,
+      ]),
+    );
+    expect(checkYrl(serialize(ids('2051337')), { prod: true }).filter((e) => e.startsWith(`offer ${A}:`))).toEqual([]);
+    expect(checkYrl(serialize(ids('012')), { prod: true })).toContainEqual(
+      `offer ${A}: <yandex-house-id> = «012» — в prod нужен ID Яндекса`,
     );
   });
   it('корень, xmlns, дата фида, internal-id, лишний тег, координаты', () => {

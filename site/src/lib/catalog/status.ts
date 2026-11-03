@@ -549,7 +549,8 @@ export interface BadgeView {
   date?: string;
 }
 type ZhkBadgeInput = { saleState: SaleState; salesStart: string | null; keysQuarter: string | null };
-type LotBadgeInput = Pick<LotView, 'status' | 'promo' | 'finish' | 'outdoor'>;
+/** Бейджам из наружного нужен только вид: подходит и LotView (с `part`), и сырой лот */
+type LotBadgeInput = Pick<LotView, 'status' | 'promo' | 'finish'> & { outdoor: readonly Pick<LotView['outdoor'][number], 'type'>[] };
 
 /** Стадия ЖК: «Сдан · ключи сразу» ok + key-round · «Строится · {quarter}» neutral + hard-hat · «Старт продаж · {date}» brand */
 export function zhkStage(z: ZhkBadgeInput): BadgeView | null {

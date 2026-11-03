@@ -36,5 +36,7 @@ export function feedResponse(xml: string, errors: string[], name: string): Respo
   return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8' } });
 }
 
+/** Рабочий prod (не демо): координаты разрешены (50 §50.6), ID Яндекса обязаны быть ненулевыми (10 §10.25) */
+export const feedProd = () => INDEXING_MODE === 'prod' && !SITE_DEMO;
 /** Координаты — только prod (50 §50.6) */
-export const coordsAllowed = () => INDEXING_MODE === 'prod' && !SITE_DEMO;
+export const coordsAllowed = feedProd;

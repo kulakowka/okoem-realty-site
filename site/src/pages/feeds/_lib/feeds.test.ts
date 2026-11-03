@@ -5,6 +5,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { BUILDINGS, LAYOUTS } from '../../../data/catalog.config.ts';
+import { dateText } from '../../../lib/format.ts';
 import { ANCHOR, legendAt } from '../../../lib/legend.ts';
 import { feedDescription, lotStats, lotView, lotsOf, planView, quarterEnd, zhkView } from '../../../lib/catalog/indexes.ts';
 import { finishLabel, loadCatalog, type Catalog } from '../../../lib/catalog/load.ts';
@@ -98,7 +100,8 @@ function yrlExpect(c: Catalog, id: string, fs?: FeedCtx['firstSeen']) {
     studio: v.studio ? 'да' : undefined,
     floor: apt ? String(v.floor) : undefined,
     'floors-total': String(apt ? v.floors : v.levels),
-    'ceiling-height': String(v.ceiling),
+    // потолок — из конфигурации (10 §10.5: планировка ПХ/ДнК важнее корпуса), не из lotView — иначе тавтология
+    'ceiling-height': String(LAYOUTS[v.plan.layoutId]?.ceiling ?? BUILDINGS.find((b) => b.id === v.building.id)!.ceiling),
     'building-name': p.name,
     'building-section': v.building.name,
     'building-state': state,
@@ -283,6 +286,11 @@ describe('YRL realty: структура и данные', () => {
       lastUpdate: '2026-10-31T10:00:00+03:00',
       generation: '2026-11-01T00:05:00+03:00',
     });
+    // без salesStart и lock (профиль profitbase) создание — statusDate, обновление — updatedAt
+    expect(yrlDates({ asOf, statusDate: '2026-09-01', updatedAt: '2026-10-04' })).toMatchObject({
+      creation: '2026-09-01T10:00:00+03:00',
+      lastUpdate: '2026-10-04T10:00:00+03:00',
+    });
     const max = yrlDates({ asOf, statusDate: '2026-01-01', updatedAt: '2026-10-04', salesStart: '2024-03-01', firstSeen: '2026-10-20' });
     expect([max.creation, max.lastUpdate]).toEqual(['2026-10-20T10:00:00+03:00', '2026-10-20T10:00:00+03:00']);
   });
@@ -310,6 +318,20 @@ describe('YML «Квартиры в ЖК»: структура и данные',
     expect(checkYml(ymlXml, { forbid: forbiddenInYml(SITE) })).toEqual([]);
     expect(ymlCoverage(ymlXml, ctx)).toEqual([]);
     expect(offersYml.some((o) => forbiddenInYml(SITE)(t(o, 'url')!))).toBe(false);
+  });
+  it('магазин: name — бренд, company — юрлицо (справка YML), url сайта', () => {
+    expect([t(shop, 'name'), t(shop, 'company'), t(shop, 'url')]).toEqual([cat.company.brand, cat.company.legal.name, `${SITE}/`]);
+    expect(cat.company.legal.name).not.toBe(cat.company.brand);
+  });
+  it('дата цен в описании — ровно один раз: у строящихся в концовке D92, у сданных — в фактах (ревью data r3)', () => {
+    const date = dateText(cat.asOf).replace(/[\u00a0\u202f]/g, ' ');
+    const times = (s: string) => s.split(date).length - 1;
+    expect(offersYml.filter((o) => times(t(o, 'description')!) !== 1).map((o) => o.attrs.id)).toEqual([]);
+    // концовка с датой — у ЖК, где не все очереди сданы; факты тогда без «на {asOf}»
+    const dated = offersYml.filter((o) => t(o, 'description')!.includes(`Цена на ${date}, не оферта.`));
+    expect(dated.length).toBeGreaterThan(0);
+    expect(dated.every((o) => !t(o, 'description')!.includes(`₽ на ${date}`))).toBe(true);
+    expect(offersYml.length - dated.length).toBeGreaterThan(0); // сданные (СЛ): дата — в фактах
   });
   it('сеты: zhk + ЖК sale/built (СГ, СЛ, ТЗ, ОЯ); ВЛ (presale) и concept — нет', () => {
     expect(kids(child(shop, 'sets')!, 'set').map((s) => s.attrs.id)).toEqual(['zhk', 'sg', 'sl', 'tz', 'oy']);

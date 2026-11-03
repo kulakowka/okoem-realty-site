@@ -133,6 +133,11 @@ const INVARIANTS: [rule: string, broken: () => Catalog, error: RegExp][] = [
     () => accredit({ bankId: 'demo-bank', date: '2024-01-01' }),
     /^tz-decl: аккредитация 2024-01-01 вне «декларация … asOf»$/,
   ],
+  [
+    'аккредитация позже asOf',
+    () => accredit({ bankId: 'demo-bank', date: plus(cat.asOf, 1) }),
+    /^tz-decl: аккредитация 2026-11-02 вне «декларация … asOf»$/,
+  ],
 ];
 
 describe('invariants(): каждое правило ловит свою поломку', () => {

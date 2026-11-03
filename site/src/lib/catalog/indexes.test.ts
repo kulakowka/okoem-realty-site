@@ -27,6 +27,7 @@ import {
   poiOf,
   premisesOf,
   publishedOffers,
+  quizBuckets,
   sameLayoutOtherFloors,
   similar,
   similarPlans,
@@ -163,8 +164,57 @@ describe('цены и счётчики — одна правда', () => {
     expect(o.length).toBeLessThanOrEqual(8);
     expect(o.every((x) => x.floorPlanId === l.floorPlanId && x.id !== l.id)).toBe(true);
   });
-  it('акции: T20 — при end ≥ asOf − 30', () => {
+  it('похожие (T08 блок 6): своим расчётом у всех лотов со страницей — ± 15 % площади, ± 20 % цены, ближе по цене', () => {
+    const pages = cat.lots.filter(isUnit).filter((u) => u.hasPage);
+    const want = (me: (typeof pages)[number]) =>
+      pages
+        .filter((u) => u.projectId === me.projectId && u.id !== me.id)
+        .filter((u) => Math.abs(u.area / me.area - 1) <= 0.15 && Math.abs(u.price / me.price - 1) <= 0.2)
+        .sort((a, b) => Math.abs(a.price - me.price) - Math.abs(b.price - me.price) || (a.id < b.id ? -1 : 1))
+        .slice(0, 8)
+        .map((u) => u.id);
+    const bad = pages
+      .filter(
+        (me) =>
+          similar(me, 8, cat)
+            .map((u) => u.id)
+            .join() !== want(me).join(),
+      )
+      .map((u) => u.id);
+    expect(bad).toEqual([]);
+    // проба: есть лоты, у которых кандидат за порогом площади (15–25 %) прошёл бы по цене — порог не формальность
+    const edge = pages.some((me) =>
+      pages.some(
+        (u) =>
+          u.projectId === me.projectId &&
+          Math.abs(u.area / me.area - 1) > 0.15 &&
+          Math.abs(u.area / me.area - 1) <= 0.25 &&
+          Math.abs(u.price / me.price - 1) <= 0.2,
+      ),
+    );
+    expect(edge).toBe(true);
+  });
+  it('квиз (80): границы цен — P20, P40, P60, P80 свободных, до 20 млн — шаг 1 млн, дальше 5 млн', () => {
+    const prices = lotsOf({}, cat)
+      .map((u) => u.price)
+      .sort((a, b) => a - b);
+    const at = (p: number) => prices[Math.floor(p * prices.length)]!;
+    const step = (v: number) => (v < 20e6 ? Math.round(v / 1e6) * 1e6 : Math.round(v / 5e6) * 5e6);
+    const { edges, vipFrom } = quizBuckets(cat);
+    expect(edges).toEqual([...new Set([0.2, 0.4, 0.6, 0.8].map((p) => step(at(p))))]);
+    expect(edges).toEqual([...edges].sort((a, b) => a - b));
+    expect(vipFrom).toBe(80_000_000);
+    // на данных демо P20 и P25 округляются в один миллион — проба на ровной сетке цен 5…25 млн, где они различимы
+    let i = 0;
+    const flat = { ...cat, lots: cat.lots.map((l) => (isUnit(l) && l.inSale ? { ...l, price: 5e6 + 32_000 * i++ } : l)) };
+    expect(i).toBe(627);
+    expect(quizBuckets(flat).edges).toEqual([9e6, 13e6, 17e6, 20e6]); // P20 9,0 · P40 13,0 · P60 17,03 · P80 21,03 → 20 (шаг 5 млн); P25 дал бы 10
+  });
+  it('акции: T20 — при end ≥ asOf − 30 (край: −30 дней — да, −31 — нет)', () => {
     expect(publishedOffers(cat).map((o) => o.id)).toEqual(['vl-pervye-20', 'tz-terrasy-5', 'oy-parking-30']);
+    const o = cat.offers[0]!;
+    const ended = (end: string) => publishedOffers({ ...cat, offers: [{ ...o, end: end as typeof o.end }] }).length;
+    expect([ended('2026-10-02'), ended('2026-10-01')]).toEqual([1, 0]); // asOf 2026-11-01 − 30 = 2026-10-02
   });
 });
 
@@ -299,7 +349,9 @@ describe('проекции фазы 1 (20 §20.4, §20.9–20.12, 50 §50.13): �
     const cents = (x: number) => Math.round(x * 100);
     const bad = withEx.flatMap((u) => {
       const v = lotView(u.id, cat);
-      const rows = [...v.explication!.map((r) => r.area), ...v.outdoor.map(outdoorPart)];
+      // строка наружного — `part` проекции (потребитель не пересчитывает), = outdoorPart() сырых area и k
+      expect(v.outdoor.map((o) => o.part)).toEqual(u.outdoor.map(outdoorPart));
+      const rows = [...v.explication!.map((r) => r.area), ...v.outdoor.map((o) => o.part)];
       expect(rows.every((a) => cents(a) === a * 100 || Math.abs(cents(a) - a * 100) < 1e-6)).toBe(true); // до сотых
       return rows.reduce((s, a) => s + cents(a), 0) === cents(v.area) ? [] : [`${u.id}: ${rows.join(' + ')} ≠ ${v.area}`];
     });
@@ -307,6 +359,20 @@ describe('проекции фазы 1 (20 §20.4, §20.9–20.12, 50 §50.13): �
     // лоджия 2,01 × 0,5 — строка 1,01 (половина вверх), а не двоичное 1,00; сетка — pricing.test.ts
     expect(outdoorPart({ area: 2.01, k: 0.5 })).toBe(1.01);
     expect(outdoorPart({ area: 12.5, k: 0.3 })).toBe(3.75);
+    // у лотов без наружного — пустой список, у ТХ — сад со своим k
+    expect(lotView('sg-t2-1', cat).outdoor.every((o) => o.part === outdoorPart(o))).toBe(true);
+  });
+  it('PlanView: наружное с `part`; T07 — номинал геометрии (D90 п. 2): Σ + Σ part = areaNominal ± 0,01 у фикстур, ± 0,1 у прочих (D75)', () => {
+    const FIXTURES = new Set(['L03', 'L05', 'L13', 'L24', 'L30', 'L31', 'L37', 'L39', 'T04']);
+    const bad = cat.floorPlans.flatMap((fp) => {
+      const v = planView(fp.id, cat);
+      if (v.outdoor.some((o) => o.part !== outdoorPart(o))) return [`${fp.id}: part ≠ outdoorPart`];
+      if (!v.explication) return [];
+      const sum = v.explication.reduce((s, r) => s + r.area, 0) + v.outdoor.reduce((s, o) => s + o.part, 0);
+      const tol = FIXTURES.has(fp.layoutId) ? 0.01 : 0.1;
+      return Math.abs(sum - v.areaNominal) <= tol + 1e-9 ? [] : [`${fp.id}: Σ ${sum.toFixed(2)} ≠ ${v.areaNominal} ± ${tol}`];
+    });
+    expect(bad).toEqual([]);
   });
   it('PlanView: «от — до», этажи, площади, очереди, корпуса со свободными; presale — старт продаж', () => {
     expect(planView('tz-3e-72m', cat)).toMatchObject({

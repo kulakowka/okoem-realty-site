@@ -6,7 +6,18 @@ import { dateText, fromMln } from '../../../lib/format.ts';
 import { facetForms } from '../../../lib/morph.ts';
 import { FORMS, pluralForm, type PluralForms } from '../../../lib/plural.ts';
 import { url, type Tip } from '../../../lib/routes.ts';
-import { byId, feedDescription, lotStats, lotView, lotsOf, plainText, planView, plansOf, zhkView } from '../../../lib/catalog/indexes.ts';
+import {
+  byId,
+  feedDescription,
+  feedTailDated,
+  lotStats,
+  lotView,
+  lotsOf,
+  plainText,
+  planView,
+  plansOf,
+  zhkView,
+} from '../../../lib/catalog/indexes.ts';
 import { finishLabel, type Catalog, type Unit } from '../../../lib/catalog/load.ts';
 import { feedBuildingState, feedStamp, viewLine, yrlDates } from '../../../lib/catalog/status.ts';
 import { PROJECT_IDS, type FinishId, type Project, type ProjectId } from '../../../types/catalog.ts';
@@ -195,8 +206,11 @@ const LEVELS: PluralForms = ['уровень', 'уровня', 'уровней']
 const param = (name: string, value: string | number) => x('param', { name }, plainText(String(value)));
 const range = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
 const mlnText = (n: number) => plainText(fromMln(n));
-/** «1 ноября 2026» — дата цен (asOf) простым текстом, та же форма, что в концовке feedDescription() и Dz */
-const asOfText = (cat: Catalog) => plainText(dateText(cat.asOf));
+/**
+ * « на 1 ноября 2026» после цены «от» в фактах описания — только если концовки с датой нет: у строящихся дату цен
+ * даёт концовка D92 «Цена на {asOf}, не оферта.», у сданных её нет (ревью data r3: дата дважды у 12 из 26)
+ */
+const priceAsOf = (p: Project, cat: Catalog) => (feedTailDated(p.id, cat) ? '' : ` на ${plainText(dateText(cat.asOf))}`);
 
 function ymlZhkOffer(p: Project, ctx: FeedCtx): XNode {
   const z = zhkView(p.id, ctx.cat);
@@ -206,7 +220,7 @@ function ymlZhkOffer(p: Project, ctx: FeedCtx): XNode {
   const free = unitsText(lotsOf({ projectId: p.id }, ctx.cat));
   const priceFrom = need(z.priceFrom, `цены «от» ЖК ${p.id}`);
   // место — одно из seo.place (как у core в lib/seo.ts): prep и text вместе повторяют город («в Апрелевке — … в Апрелевке»)
-  const facts = `ЖК «${p.name}» ${p.seo.place.text}. ${free} в продаже ${mlnText(priceFrom)} на ${asOfText(ctx.cat)}.`;
+  const facts = `ЖК «${p.name}» ${p.seo.place.text}. ${free} в продаже ${mlnText(priceFrom)}${priceAsOf(p, ctx.cat)}.`;
   return x(
     'offer',
     { id: `zhk-${p.id}` },
@@ -236,7 +250,7 @@ function ymlGroup(p: Project, tip: (typeof ROOM_TIPS)[number], set: Unit[], ctx:
   const h1 = facetForms(tip, { euro: set.some((u) => u.euro) }).h1;
   const area = `${num(s.Smin ?? 0)}–${num(s.Smax ?? 0)}`.replace(/\./g, ',');
   const plans = `${s.plans} ${pluralForm(s.plans, FORMS.layout)}`;
-  const facts = `${h1} в ЖК «${p.name}»: ${unitsText(set)} в продаже, ${area} м², ${plans}, ${mlnText(s.min ?? 0)} на ${asOfText(ctx.cat)}.`;
+  const facts = `${h1} в ЖК «${p.name}»: ${unitsText(set)} в продаже, ${area} м², ${plans}, ${mlnText(s.min ?? 0)}${priceAsOf(p, ctx.cat)}.`;
   return x(
     'offer',
     { id: `${p.id}-${tip}` },
@@ -266,7 +280,7 @@ function ymlPlan(p: Project, fpId: string, ctx: FeedCtx): XNode {
   // «Этажи» — этажи, которые занимают свободные лоты: нижний этаж — верхний этаж + уровни − 1 (ТХ в 3 уровня — «1–3»)
   const floors = range(Math.min(...free.map((u) => u.floor)), Math.max(...free.map((u) => u.floor + u.levels - 1)));
   const where = th ? `${v.levels} ${pluralForm(v.levels, LEVELS)}` : floors.includes('–') ? `этажи ${floors}` : `${floors}-й этаж`;
-  const facts = `${name}: ${unitsText(free)} в продаже, ${where}, ${mlnText(v.priceFrom ?? 0)} на ${asOfText(ctx.cat)}.`;
+  const facts = `${name}: ${unitsText(free)} в продаже, ${where}, ${mlnText(v.priceFrom ?? 0)}${priceAsOf(p, ctx.cat)}.`;
   return x(
     'offer',
     { id: v.id },

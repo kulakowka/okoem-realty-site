@@ -73,7 +73,7 @@ export interface LotDerived {
   areaBasis: 'project' | 'actual'; // ДДУ — по проекту, ДКП — фактическая
   vatRate: number;
   priceExVat: number;
-  updatedAt: string; // D93: max(statusDate, последний priceSteps.date ≤ asOf)
+  updatedAt: string; // D93: max(statusDate, шаг цены очереди и старт идущей акции ≤ asOf) — updatedAtOf()
   readyQuarter: string; // ввод очереди (сдвинутый)
 }
 /** Производные квартиры и ТХ от планировки и корпуса */
@@ -231,8 +231,12 @@ function build(l: Legend): Catalog {
   const lots: CatalogLot[] = raw.map((x) => {
     const ph = phaseById.get(x.phaseId) ?? fail(`очереди ${x.phaseId}`);
     const p = projectById.get(ph.projectId) ?? fail(ph.projectId);
-    const steps = ph.priceSteps.map((s) => s.date).filter((d) => d <= asOf);
-    const updatedAt = [x.statusDate, ...steps].reduce((a, b) => (b > a ? b : a));
+    // старт идущей акции лота меняет цену так же, как шаг очереди (ревью data r3; уточнение D93 — у ядра)
+    const promoStarts = x.promoIds.flatMap((id) => {
+      const o = offers.find((of) => of.id === id);
+      return o && o.start <= asOf && asOf <= o.end ? [o.start] : [];
+    });
+    const updatedAt = updatedAtOf(x.statusDate, [...ph.priceSteps.map((s) => s.date), ...promoStarts], asOf);
     const common: LotDerived = {
       projectId: p.id,
       saleState: ph.saleState,
@@ -300,6 +304,14 @@ function build(l: Legend): Catalog {
     documents,
     derived,
   };
+}
+
+/**
+ * D93: дата последнего изменения лота — максимум `statusDate` и дат смены цены ≤ asOf (шаги цены очереди, старт
+ * идущей акции лота); будущие даты не в счёт. → `lastmod` T08 и `last-update-date` YRL
+ */
+export function updatedAtOf(statusDate: string, priceChanges: readonly string[], asOf: string): string {
+  return priceChanges.reduce((a, d) => (d <= asOf && d > a ? d : a), statusDate);
 }
 
 /**

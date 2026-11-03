@@ -631,10 +631,10 @@ projects:
         installment: null
         parking: { count: 94, free: 0 }
         storage: { count: 0, free: 0 }
+    # демонстрационный зал (10 §10.24) — не POI: это офис продаж (company.salesOffices office-vl), не бытовая инфраструктура
     poi:
       - { id: vl-river, kind: water, name: Берег Москвы-реки, walkMin: 3, xy: [450, 230], source: *poi }
       - { id: vl-meadow, kind: park, name: Луг, walkMin: 0, xy: [380, 330], source: *poi }
-      - { id: vl-showroom, kind: shop, name: Демонстрационный зал, walkMin: 2, xy: [560, 390], source: *poi }
       - { id: vl-school, kind: school, name: Школа, driveMin: 12, xy: [720, 470], source: *poi }
       - { id: vl-kindergarten, kind: kindergarten, name: Детский сад, driveMin: 10, xy: [680, 520], source: *poi }
       - { id: vl-center, kind: shop, name: Центр Звенигорода, driveMin: 10, xy: [820, 590], source: *poi }
