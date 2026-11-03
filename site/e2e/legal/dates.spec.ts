@@ -1,0 +1,78 @@
+// Предохранитель дат (D83, 70 §70.6.4, 60 §60.8 п. 6): `Date` = старт продаж vl-1 + 1 с и эпоха + 20 дней на T01,
+// T03 `vl`, T07 `presale`, T19, T20 (и прочих страницах с data-before/data-after) — прошедших дат «в будущем» нет:
+// [data-before="d"] при d ≤ сегодня (МСК) скрыт, [data-after="d"] — показан; истёкшие [data-end] скрыты (кроме T20);
+// html несёт started-/ended-; CLS ≤ 0,01. До даты — наоборот. Один проект — chromium-1440.
+import { expect, test } from '@playwright/test';
+import { getCatalog } from '../../src/lib/catalog/load.ts';
+import { distPages, etalonsIn } from './legal-ctx.ts';
+
+const EPOCH = process.env.LEGEND_EPOCH || '2026-11-01';
+const salesStart = getCatalog().phases.find((p) => p.saleState === 'presale')?.salesStart ?? null;
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00+03:00`) + n * 864e5).toISOString().slice(0, 10);
+/** Моменты проверки: эпоха (всё «до»), старт продаж + 1 с, эпоха + 20 дней */
+const MOMENTS = [
+  { name: `эпоха ${EPOCH}`, at: `${EPOCH}T12:00:00+03:00` },
+  ...(salesStart ? [{ name: `старт продаж ${salesStart} + 1 с`, at: `${salesStart}T00:00:01+03:00` }] : []),
+  { name: `эпоха + 20 дней`, at: `${addDays(EPOCH, 20)}T12:00:00+03:00` },
+];
+const urls = [
+  ...etalonsIn(['T01', 'T03:vl', 'T07:presale', 'T19', 'T20']).map((e) => e.url),
+  ...distPages()
+    .filter((p) => /data-(?:before|after)="/.test(p.html))
+    .map((p) => p.path),
+];
+const pages = [...new Set(urls)].slice(0, 8);
+
+/** Состояние предохранителя на странице для «сегодня» (МСК) */
+function fuse(today: string) {
+  const shown = (el: Element) => getComputedStyle(el).display !== 'none';
+  const list = (el: Element, a: string) => (el.getAttribute(a) ?? '').split(/\s+/).filter(Boolean);
+  const bad: string[] = [];
+  const cls = document.documentElement.classList;
+  for (const el of document.querySelectorAll('[data-before]')) {
+    if (el.closest('template')) continue;
+    const d = list(el, 'data-before')[0]!;
+    if (d <= today && shown(el)) bad.push(`[data-before="${d}"] виден после даты: «${(el.textContent ?? '').trim().slice(0, 50)}»`);
+    if (d > today && !shown(el)) bad.push(`[data-before="${d}"] скрыт до даты`);
+  }
+  for (const el of document.querySelectorAll('[data-after]')) {
+    if (el.closest('template')) continue;
+    const d = list(el, 'data-after')[0]!;
+    if (d <= today && !shown(el)) bad.push(`[data-after="${d}"] скрыт после даты`);
+    if (d > today && shown(el)) bad.push(`[data-after="${d}"] виден до даты: «${(el.textContent ?? '').trim().slice(0, 50)}»`);
+  }
+  for (const d of (document.documentElement.dataset.start ?? '').split(' ').filter(Boolean))
+    if (d <= today && !cls.contains(`started-${d.replace(/-/g, '')}`)) bad.push(`нет html.started-${d}`);
+  return bad;
+}
+
+test.describe('[fuse] даты в будущем не прошли', () => {
+  test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium-1440', 'один проект'));
+  test.skip(!pages.length, 'в сборке нет страниц с датами (T01, T03 vl, T07 presale, T19, T20 ещё не сданы)');
+
+  for (const url of pages)
+    for (const m of MOMENTS)
+      test(`${url} · ${m.name}`, async ({ page }) => {
+        await page.clock.setFixedTime(new Date(m.at));
+        await page.addInitScript(() => {
+          (window as unknown as { __cls: number }).__cls = 0;
+          new PerformanceObserver((l) => {
+            for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
+              if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
+          }).observe({ type: 'layout-shift', buffered: true });
+        });
+        await page.goto(url, { waitUntil: 'load' });
+        const today = new Date(Date.parse(m.at) + 3 * 3600e3).toISOString().slice(0, 10);
+        const ended = url.startsWith('/akcii/') && url !== '/akcii/';
+        expect(await page.evaluate(fuse, today), `${url} @ ${today}`).toEqual([]);
+        if (!ended)
+          for (const el of await page.locator('[data-end]').all()) {
+            const ends = ((await el.getAttribute('data-end')) ?? '').split(/\s+/).filter(Boolean);
+            if (ends.length && ends.every((d) => d < today))
+              expect.soft(await el.isVisible(), `[data-end="${ends.join(' ')}"] истекла, но видна`).toBe(false);
+          }
+        await page.mouse.wheel(0, 20000);
+        await page.waitForTimeout(300);
+        expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), `${url}: CLS`).toBeLessThanOrEqual(0.01);
+      });
+});
