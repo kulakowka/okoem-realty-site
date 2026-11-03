@@ -16,7 +16,7 @@
 | html-validate · budget · lint-styles · prettier | ✅ 0 ошибок на 15 страницах этапа · HTML 16,7–22,4 КБ br, DOM 508–860 · 0 · 0 |
 | Гейты qa-gates на сборке зоны (их скрипты из `.wt/qa-gates`, только чтение) | `lint-ads`: свои 0, чужие 19 — `[data-price]` без `data-queue` в заглушках `ZhkCard compact` (complex) и `LotCard compact` (catalog) из main; `lint-content`: 1 — «IP» на /o-proekte/ (вопрос ядру), прочее — 404 и llms.txt core |
 | Lighthouse 13.6 mobile × 1 (сборка зоны после merge main — кадры media; load avg 110–140) | ✅ 100/100/100/100 у всех 8: T21, T22, T23, T23a, T27:o-kompanii, o-proekte, vladelcam, faq · LCP 928–1 203 мс · TBT 0 · CLS 0 · крит. 55–88 КБ. `[lcp-element]`: ✅ T22, T23a (`img[data-lcp]`), T27 × 4 (`h1`); ❌ T21, T23 — LCP первая `NewsCard` 4:3 (30 §30.9.3), в `templates.json` — `h1` (просьба qa: `img[data-lcp]`, D113). На фикстуре плейсхолдеров до merge — те же баллы |
-| Lighthouse desktop T22 | 100 × 4, LCP 248 мс; `[lcp-element]` — `h1`: обложка-плейсхолдер низкой энтропии не кандидат LCP (как у complex на T03); с кадрами media — `img[data-lcp]` |
+| Lighthouse desktop T22 | ✅ 100 × 4 · LCP 281 мс · `[lcp-element]` = `img[data-lcp]` (на кадрах media; на фикстуре плейсхолдеров обложка низкой энтропии — не кандидат, LCP — `h1`) |
 
 ## Готовность — этап 1 «Тексты ЖК, посадочных и FAQ» (03.11.2026)
 
