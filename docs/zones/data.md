@@ -3,6 +3,50 @@
 > Легенда, каталог, генератор, zod-контракт данных, загрузчик, индексы и проекции, цены, клиентский JSON, посадочные, фиды, токены юр. текстов.
 > Ядро — `docs/spec/SPEC.md` §2, §3 п. 3–4, §6.6, §7.2–7.3 А; модуль — `docs/spec/10-data.md`. Пути — от `site/`. Порт зоны — 4402.
 
+## Ревью r3 — правки (04.11.2026)
+
+Отчёты: `docs/reviews/zone-data-r3-{spec,adversary}.md`. Находок 11: 2 P1 и 9 P2, P0 нет. Сделаны все 11. Решения ядра ждут три буквы спецификации: D93 (старт акции), 10 §10.5 (шаблоны ТЗ), 10 §10.24 (POI зала). Код по ним в зоне уже готов или вопрос задан с вариантами.
+
+| № | Находка | Итог |
+|---|---|---|
+| 1 P1 | ветка отстаёт от `main` на 5 коммитов media, красные build и accept | ✅ `git merge main` (`5777f0c`) без конфликтов, prebuild `import-media --crops` чист, icons 96 → 95. Попутно — причина «178 удалённых файлов» в worktree: при слиянии слетели биты skip-worktree у `src/assets/media/**` (симлинк на main). Вернул их и поставил `sparse.expectFilesOutsideOfPatterns=true` в конфиг worktree, как у catalog. Синк data → main (`finishUpgrades`, `minsToMkad.method`, `azimuthDeg`, `accreditation`, `promoChips`, `yrlDates` и правки r3) — за агентом синхронизации |
+| 2 P2 | вопросы qa-gates r1 и plans r1 без ответа | ✅ qa-gates: у ТХ `floors-total` = уровни дома (`LotView.levels`; у блока `floors` — максимум уровней, `block()`), проверку для ТХ можно вернуть. plans: схема верна, разбор и варианты — у ядра (п. 7) |
+| 3 P2 | три метки «ждёт data» в чужих ветках | ✅ `Company.salesOffices[].geo?: {lat, lng}` (`.strict()`, диапазоны; в демо пусто). POI зала убран (п. 7). «CRM» — по букве 10 §10.23 до решения ядра: data готова одной строкой, content попросил перевести метку на ядро |
+| 4 P2 | проекция не отдаёт засчитанную площадь наружного | ✅ `LotView.outdoor[]` и `PlanView.outdoor[]` — `OutdoorRow` с `part = outdoorPart(o)`. Тест: Σ `explication` + Σ `part` = `area` у всех лотов с геометрией (в сотых, точно). У T07 номинал геометрии сходится в пределах D75: ± 0,01 у 9 фикстур, ± 0,1 у прочих. `LotBadgeInput` берёт из наружного только `type` (подходит и сырой лот) |
+| 5 P2 | prod-ветка фидов не защищена | ✅ `checkYrl(xml, { prod })`: в prod (`feedProd()`: `INDEXING_MODE=prod`, не демо) `yandex-building-id`/`yandex-house-id` = «0» или не `[1-9]\d*` — ошибка сборки. Координаты оффера ЖК YML — в список §8 (ящик core): в данных нет `Project.geo` |
+| 6 P2 | дата цен дважды в описании YML у 12 из 26 | ✅ `feedTailDated()` (indexes): у строящихся дата — только в концовке D92, факты без «на {asOf}»; у сданных (СЛ) — в фактах. Тест: у 26 из 26 офферов дата ровно один раз; снапшот `tz-2-komnatnye` обновлён (одна строка) |
+| 7 P1 | 5 просьб ящика без ответа; запись r2 «новое — только buy» неверна | ✅ ответы в 6 ящиков (core, content, complex, plans, qa-gates, lot). **POI:** `vl-showroom` (`kind: shop`) удалён: зал — офис продаж (`office-vl`, `showroom: true`), у ВЛ 5 POI. Тест — «у ВЛ 5, демонстрационного зала среди POI нет»; plans попросил пин `office-vl` на схеме района ВЛ. **Шаблоны ТЗ:** на 54 этажах `L06TR` и `L14TB` вместе, это 54 лота TR (9 со страницей: 7 свободных и 2 в брони), вид по фасаду R. Генератором проверил варианты. (А) `L06TR` → `L06BL` на том же `pos`: у 54 лотов вид «двор/улица», ppm −2,4 % в среднем (до −3,9 %), иначе всего 77 лотов из 626 (статусы), номера и стояки те же. (Б) перестановка `pos`: иначе 216 лотов. (В) оставить букву как допущение. Предложил ядру (А), таблицу 10 §10.5 до решения не трогаю |
+| 8 P2 | `landings.json` прибит к ANCHOR, гейта нет | ✅ `landings.mjs`: эпоха файла — эпоха публикации (`seo/epoch.lock`, иначе ANCHOR), `--epoch` — пересчёт для re-anchor. `--check` в prebuild сверяет пути `landingsDrift(файл, эпоха сборки)`: при расхождении exit 1 «нужен re-anchor» со списком −/+. Тест `scripts/catalog/landings.test.ts`: Δ 45 — чисто, Δ 46 — `− sdacha-2027` (82 лота одного ЖК: `zhks`, `zhkShare`), +365 — `− sdacha-2027 + sdacha-2028`, CLI — коды выхода и текст. В core — следствие для `deploy-demo --closed` с 17.12.2026 и ошибка `epoch.mjs` (до и после читают один `landings.json`, 301 для `sdacha-*` не появятся) |
+| 9 P2 | 8 неэквивалентных мутаций живы, 3 края без теста | ✅ **20 из 20 убиты:** 8 из ревью и 12 по правкам r3. По ревью: потолок `>=`, `lay.ceiling ??`, `similar` ±25 %, квиз P25, YML `<company>`, аккредитация > asOf, `LEGEND_TOKEN_RE`, `round` → `floor`. По правкам: `yrlDates` без salesStart и lock, `updatedAtOf` `<`, старт акции, 30 → 31 день, дата YML ×2 и ×0, JPEG ≥ 1, prod-ID, `part` сырой, drift ×2. Ожидания — своим расчётом: потолок — из `LAYOUTS`/`BUILDINGS` (таблица фида больше не берёт `v.ceiling`), `similar()` — у всех лотов со страницей, квиз — ещё и на ровной сетке цен (на данных демо P20 и P25 округляются в один миллион), `finishOptions` — у всех лотов и на половине рубля, 30 дней — края −30/−31, `{{x 2026}}`, `{{Y …}}`, `{{dd …}}`, `{{d 14.11.2026}}` |
+| 10 P2 | `updatedAt` не видит старт акции | ✅ `updatedAtOf(statusDate, [шаги цены очереди, старт идущей акции лота], asOf)`. У 34 лотов `tz-terrasy-5` получилось 2026-11-01 = эпоха (было 2026-10-04 у 30). `lastmod` и `last-update-date` следуют сами, `[lastmod]` (≤ эпохи, = эпохе при источнике с этой датой) соблюдён. Тест: края функции и все лоты своим расчётом на двух эпохах. Букву D93 попросил дописать у ядра |
+| 11 P2 | мёртвый `TOKEN_LIKE_RE`; нет минимума 2 JPEG в YRL | ✅ `TOKEN_LIKE_RE` удалён (не используется ни в одной зоне). `checkYrl`: после плана 2–4 JPEG (`YRL_JPEG`), план — `.png`, кадры — `.jpe?g`; кадр не из манифеста теперь роняет сборку, а не только `feeds-assert` |
+
+### Проверки (r3)
+
+| Проверка | Итог |
+|---|---|
+| `astro check` · `prettier` | ✅ 0 ошибок (340 файлов) · чисто |
+| `vitest` data (`src/lib/catalog`, `pricing`, `scripts/catalog`, `src/pages/feeds`, `scripts/docs`) + `scripts/media/icons.test.ts` | ✅ 18 файлов, 361 + 1 пропуск (было 17 файлов, 348 + 1) |
+| Мутации | ✅ 20 из 20 убиты (скрипт — правка, прогон своих тестов, откат) |
+| `catalog/check` · `landings --check` | ✅ каталог перегенерирован (`manifest.json`: новый `configSha256` из-за `projects.yaml`, лоты те же) · 27 + 10, эпоха 2026-11-01 |
+| Сборка (`slot.sh … build data`) | ✅ prebuild чист (`import-media --crops`, `landings --check` «эпоха 2026-11-01, сборка 2026-11-01»). YRL — 627 офферов, у каждого план и 3 JPEG; у 33 офферов `last-update-date` = дата фида (30 из них — старт акции). YML — 26 описаний, дата цен в каждом ровно один раз |
+| `feeds-assert --zone data` | ✅ 653 оффера, 0 ошибок (653 предупреждения — T05/T07/T08 не сданы) |
+| `zone-guard data` | ✅ `1922aec`: 33 файла, TODO 0 |
+| `accept data` (`1922aec`) | ❌ только чужие гейты `main`, те же, что в r2; файлов data в ошибках нет. `seo-assert` 20 и `link-graph` 9 — T27 content/convert «в published(), нет в dist». `lint-content` 4 — «трейд-ин» в `/404.html` и `/llms.txt` (core), латиница в `scripts/media/og.config.mjs` (media). `iptc` 38 — XMP кадров media. Зелёные: check 0 (340 файлов), unit 1 916 из 1 919, zone-guard, contract, build, html-validate, url-lock, lint-ads, feeds-assert 0 ошибок, pdf-check 0 ошибок, media |
+| `verify --zone data --keep-going --skip unit,build` | ✅ по зоне: overflow-360, transfer, inp, glyphs, photocontrast, LH mobile/desktop 100 × 4 (LCP 942/252 мс, TBT 0, CLS 0). Красные — те же 4 чужих; e2e — 13 известных (`dialogs.spec`, `known.json`) |
+
+### Входящие (r3)
+
+`.builds/inbox/data.md` прочитан целиком, заново с r1. Правка к записи r2: новыми были не только просьба buy, но и вопросы qa-gates r1 (`floors-total` у ТХ), plans r1 (шаблоны ТЗ), core r1 (`geo` офиса), content (роль «CRM»), complex r1 (POI зала) и core r2 perf (`lotSlots` → `lotPath`). Ответы — в ящиках, сводка — п. 2, 3 и 7. `lotPath()` пока есть только в `zone/core`: `status.ts` переведу после синка core → main. Для `url.offer` в `promoHref` спросил у core лёгкий путь.
+
+### Как запускать (r3)
+
+```bash
+node scripts/catalog/landings.mjs --check                        # prebuild: файл воспроизводим + пути на эпохе сборки
+LEGEND_EPOCH=2026-12-17 node scripts/catalog/landings.mjs --check # → exit 1 «нужен re-anchor»: − /kvartiry/sdacha-2027/
+node scripts/catalog/landings.mjs --epoch 2027-11-01             # пересчёт для re-anchor (D7), до записи epoch.lock
+```
+
 ## Ревью r2 — правки (04.11.2026)
 
 Отчёты: `docs/reviews/zone-data-r2-{spec,adversary}.md` — 13 находок (3 P1, 10 P2; P0 нет). Сделано 12, № 7 (P1) — в зоне сделано всё, остальное — поправка D93 у ядра (с аргументом ниже).
@@ -342,3 +386,5 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 - accept 2026-11-03 21:55 · `d2fa206` · verify --zone data: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-03 23:34 · `dd9d049` · verify --zone data: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-04 00:52 · `1922aec` · verify --zone data: ❌ красный (dist-report/verify.md)
