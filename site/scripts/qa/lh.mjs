@@ -7,11 +7,11 @@
 //   · порог (п. 5–7): категории ≥ 0,995 (404 — без SEO), CLS ≤ 0,01, критические байты mobile ≤ 130 / desktop ≤ 300 КБ,
 //     LCP-узел = templates.json.lcp, пустые errors-in-console и inspector-issues;
 //   · вывод (п. 11): <outdir>/<form>/<key>.json (медианный прогон) + строка в <outdir>/summary.jsonl. Провал — код 1.
-import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { CATS, median, summarize, verdict } from './lh-summary.mjs';
+import { acquireLock, releaseLock } from './lock.mjs';
 import { loadTemplates, selectTemplates } from './templates.mjs';
 
 const require = createRequire(import.meta.url);
@@ -41,47 +41,8 @@ const items = (rest.length ? rest : ['/']).flatMap((a) => {
   return [e ?? { key: a.replace(/\//g, '_') || '_', url: a }];
 });
 
-// ── lock: один Chrome за раз (п. 3) ──
-const LOCK = process.env.LH_LOCK ?? join(tmpdir(), 'okoem-lh.lock');
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return e.code === 'EPERM';
-  }
-};
-async function acquire() {
-  const started = Date.now();
-  for (;;) {
-    try {
-      const fd = openSync(LOCK, 'wx');
-      writeSync(fd, String(process.pid));
-      closeSync(fd);
-      return;
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-      const pid = Number(readFileSync(LOCK, 'utf8').trim());
-      if (!pid || !alive(pid)) {
-        try {
-          unlinkSync(LOCK);
-        } catch {}
-        continue;
-      }
-      if (Date.now() - started > 30 * 60_000) throw new Error(`lh: lock ${LOCK} занят дольше 30 мин (PID ${pid})`);
-      await new Promise((r) => setTimeout(r, 2000));
-    }
-  }
-}
-const release = () => {
-  try {
-    if (Number(readFileSync(LOCK, 'utf8').trim()) === process.pid) unlinkSync(LOCK);
-  } catch {}
-};
-process.on('exit', release);
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => (release(), process.exit(130)));
-
-await acquire();
+// один Chrome за раз (п. 3) — qa/lock.mjs
+await acquireLock();
 mkdirSync(out, { recursive: true });
 const chrome = await chromeLauncher.launch({ chromeFlags: ['--headless=new', '--no-sandbox', '--ignore-certificate-errors'] });
 let failed = 0;
@@ -130,6 +91,6 @@ try {
     }
 } finally {
   await chrome.kill();
-  release();
+  releaseLock();
 }
 process.exit(failed ? 1 : 0);

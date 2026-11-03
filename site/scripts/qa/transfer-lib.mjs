@@ -1,0 +1,138 @@
+// Трафик страницы (SPEC §6.1, D46, D76, 60 §60.14): бюджеты по шаблону, сводка запросов CDP, вердикт — чистые функции.
+// Замер — qa/transfer.mjs (412 × 823 DPR 1,75 и 1440 × 900, холодный кеш): старт — JS без ввода до тишины сети
+// (3 с после load), намерение — прирост JS одного сценария e2e/scenarios.ts, трафик — прокрутка до футера.
+import { DEFAULT_BUDGET, OVER, PAGE_BUDGET } from '../budget.mjs';
+
+const KB = 1024;
+/** JS «старт» и «по намерению», КБ br (60 §60.14); прочие шаблоны — 6 / 6 */
+export const JS_BUDGET = {
+  T01: [9, 15],
+  T03: [9, 15],
+  T04: [11, 8],
+  T15: [11, 8],
+  T05: [11, 8],
+  T05t: [11, 8],
+  T16: [11, 8],
+  T09: [9, 7],
+  T09k: [9, 7],
+  T07: [9, 6],
+  T08: [9, 6],
+  T08t: [9, 6],
+};
+export const JS_DEFAULT = [6, 6];
+/** На любой странице: старт ≤ 15, сумма намерений ≤ 30; JSON ≤ 16; шрифты ≤ 70; CLS ≤ 0,01 */
+export const START_ANY = 15;
+export const INTENT_SUM = 30;
+export const JSON_MAX = 16;
+export const FONTS_MAX = 70;
+export const CLS_MAX = 0.01;
+/** Первый визит до футера без видео, КБ */
+export const TRAFFIC_MAX = { mobile: 0.9 * KB, desktop: 1.5 * KB };
+
+/** @param {string | null} t */
+export const jsBudget = (t) => (t && JS_BUDGET[/** @type {keyof typeof JS_BUDGET} */ (t)]) || JS_DEFAULT;
+/** @param {string | null} t */
+export const domBudget = (t) => (t && PAGE_BUDGET[/** @type {keyof typeof PAGE_BUDGET} */ (t)]?.[1]) || DEFAULT_BUDGET[1];
+
+/**
+ * @typedef {{ url: string, type: string, mime: string, bytes: number, phase: 'start' | 'scroll' | 'intent' }} Req
+ * bytes — encodedDataLength (по проводу, br), type — тип ресурса CDP (Script, Font, Fetch…)
+ */
+
+/** Тип запроса для сводки: js · json · font · img · css · html · video · other */
+export function kindOf(/** @type {Req} */ r) {
+  const path = new URL(r.url).pathname;
+  if (r.type === 'Script' || /\.m?js$/.test(path)) return 'js';
+  if (r.type === 'Font' || /\.woff2$/.test(path)) return 'font';
+  if (/\/video\//.test(path) || r.type === 'Media' || r.mime.startsWith('video/')) return 'video';
+  if (r.mime === 'application/json' || /\.json$/.test(path)) return 'json';
+  if (r.type === 'Image' || r.mime.startsWith('image/')) return 'img';
+  if (r.type === 'Stylesheet' || r.mime === 'text/css') return 'css';
+  if (r.type === 'Document') return 'html';
+  return 'other';
+}
+
+/**
+ * Сводка запросов страницы, КБ; сторонние хосты — всё, что не origin страницы (кроме data:/blob:)
+ * @param {Req[]} reqs
+ * @param {string} origin
+ * @param {number} inlineJs — br инлайн-скриптов (L0, L1), байт: входят в «старт» (D46: каркас ≤ 6)
+ */
+export function summarize(reqs, origin, inlineJs = 0) {
+  const sum = (/** @type {(r: Req) => boolean} */ f) => reqs.filter(f).reduce((s, r) => s + r.bytes, 0) / KB;
+  const third = [
+    ...new Set(reqs.filter((r) => /^https?:/.test(r.url) && new URL(r.url).origin !== origin).map((r) => new URL(r.url).host)),
+  ];
+  return {
+    startJs: sum((r) => r.phase === 'start' && kindOf(r) === 'js') + inlineJs / KB,
+    startJson: sum((r) => r.phase === 'start' && kindOf(r) === 'json'),
+    fonts: sum((r) => kindOf(r) === 'font'),
+    traffic: sum((r) => r.phase !== 'intent' && kindOf(r) !== 'video'),
+    third,
+    byKind: Object.fromEntries(
+      ['html', 'css', 'js', 'json', 'font', 'img', 'video', 'other'].map((k) => [
+        k,
+        +sum((r) => r.phase !== 'intent' && kindOf(r) === k).toFixed(1),
+      ]),
+    ),
+  };
+}
+
+/** Прирост сценария: JS и JSON фазы intent, КБ */
+export function intentOf(/** @type {Req[]} */ reqs) {
+  const s = (/** @type {string} */ k) => reqs.filter((r) => r.phase === 'intent' && kindOf(r) === k).reduce((a, r) => a + r.bytes, 0) / KB;
+  return { js: s('js'), json: s('json') };
+}
+
+/**
+ * Вердикт страницы × формы
+ * @param {{ t: string | null, form: 'mobile' | 'desktop', dom: number, cls: number, sum: ReturnType<typeof summarize>,
+ *           intents: { id: string, js: number, json: number }[] }} r
+ * @returns {{ errors: string[], warnings: string[] }}
+ */
+export function judge({ t, form, dom, cls, sum, intents }) {
+  const errors = [];
+  const warnings = [];
+  const [start, intent] = jsBudget(t);
+  const f = (/** @type {number} */ v) => v.toFixed(1);
+  if (sum.startJs > Math.min(start, START_ANY)) errors.push(`[js-start] ${f(sum.startJs)} КБ > ${Math.min(start, START_ANY)}`);
+  if (sum.startJson > JSON_MAX) errors.push(`[json] старт ${f(sum.startJson)} КБ > ${JSON_MAX}`);
+  if (sum.fonts > FONTS_MAX) errors.push(`[fonts] ${f(sum.fonts)} КБ > ${FONTS_MAX}`);
+  if (sum.traffic > TRAFFIC_MAX[form]) errors.push(`[traffic] до футера ${f(sum.traffic)} КБ > ${TRAFFIC_MAX[form]} (без видео)`);
+  for (const h of sum.third) errors.push(`[third-party] запрос на ${h}`);
+  if (cls > CLS_MAX) errors.push(`[cls] ${cls.toFixed(3)} > ${CLS_MAX} (загрузка и прокрутка до футера)`);
+  const db = domBudget(t);
+  if (form === 'mobile') {
+    if (dom >= db * OVER) errors.push(`[dom] ${dom} узлов ≥ ${Math.round(db * OVER)} (бюджет ${db} + 15 %)`);
+    else if (dom > db) warnings.push(`[dom] ${dom} узлов > ${db}`);
+  }
+  for (const i of intents) {
+    if (i.js > intent) errors.push(`[js-intent] ${i.id}: ${f(i.js)} КБ > ${intent}`);
+    if (i.json > JSON_MAX) errors.push(`[json] ${i.id}: ${f(i.json)} КБ > ${JSON_MAX}`);
+  }
+  const total = intents.reduce((s, i) => s + i.js, 0);
+  if (total > INTENT_SUM) errors.push(`[js-intent] сумма намерений ${f(total)} КБ > ${INTENT_SUM}`);
+  return { errors, warnings };
+}
+
+/**
+ * CLS по окнам сессии (web.dev: разрыв ≥ 1 с или окно > 5 с — новое окно), максимум окна
+ * @param {{ value: number, time: number, input: boolean }[]} shifts — time, мс
+ */
+export function clsOf(shifts) {
+  let best = 0;
+  let cur = 0;
+  let first = 0;
+  let prev = -Infinity;
+  for (const s of shifts) {
+    if (s.input) continue;
+    if (s.time - prev >= 1000 || s.time - first > 5000) {
+      cur = 0;
+      first = s.time;
+    }
+    cur += s.value;
+    prev = s.time;
+    best = Math.max(best, cur);
+  }
+  return best;
+}
