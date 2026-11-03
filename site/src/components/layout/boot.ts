@@ -58,6 +58,8 @@ addEventListener(
 );
 if (!('command' in HTMLButtonElement.prototype) || !('closedBy' in HTMLDialogElement.prototype)) void import('../ui/dialog-fallback');
 document.querySelectorAll('.q [data-load="query"]').forEach((el) => up(el.localName));
+// крошки на мобайле — прокрутка к концу (30 §30.7.5): текущая страница в поле зрения с первой отрисовки
+document.querySelectorAll('.crumbs ol').forEach((o) => (o.scrollLeft = o.scrollWidth));
 const start = () =>
   (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(
     () => {

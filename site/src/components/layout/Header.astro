@@ -48,9 +48,8 @@ const tel = telHref(company.phone);
                 </li>
               ))}
             <li>
-              <button class="hdr__item" type="button" aria-expanded="false" aria-controls={`mega-${g.key}`}>
+              <button class="hdr__item hdr__item--more" type="button" aria-expanded="false" aria-controls={`mega-${g.key}`}>
                 {g.label}
-                <Icon name="chevron-down" />
               </button>
             </li>
           </>
@@ -84,13 +83,9 @@ const tel = telHref(company.phone);
       data-ctx={showroom ? '{"format":"showroom"}' : undefined}
       aria-label={showroom ? 'Записаться в демонстрационный зал' : 'Записаться на показ'}
     >
-      <span>
-        Записаться<span class="hdr__cta-tail">{showroom ? ' в демонстрационный зал' : ' на показ'}</span>
-      </span>
+      Записаться<span class="hdr__cta-tail">{showroom ? 'в демонстрационный зал' : 'на показ'}</span>
     </button>
-    <button class="hdr__icon hdr__burger" type="button" commandfor="menu" command="show-modal" aria-label="Меню">
-      <Icon name="menu" />
-    </button>
+    <button class="hdr__icon hdr__burger" type="button" commandfor="menu" command="show-modal" aria-label="Меню"></button>
   </div>
   <MegaMenu quiz={quiz} />
 </header>

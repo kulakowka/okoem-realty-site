@@ -128,6 +128,8 @@ describe('YML «Квартиры в ЖК»: структура и данные',
       ]);
       expect(kids(o, 'picture').length).toBeGreaterThanOrEqual(4);
       expect(Object.keys(params(o))).toEqual([...YML_PARAMS.zhk]);
+      expect(params(o)).toMatchObject({ Конверсия: '1', 'Тип предложения': 'Продажа', 'Рынок жилья': 'Первичный' });
+      expect(params(o)['Число этажей']).toMatch(/^\d+$/);
       expect(t(o, 'description')!.endsWith(feedDescription(z.id, {}, cat))).toBe(true);
     }
   });
@@ -215,6 +217,16 @@ describe('самопроверка ловит нарушения формата'
     );
     expect(checkYml(mutate(ymlXml, '<param name="Отделка">', '<param name="Ипотека">'))).toContainEqual(
       expect.stringMatching(/вне YML_PARAMS/),
+    );
+    // значения по справке Вебмастера (yml-sample.xml): конверсия — число, отделка — из трёх, площадь без unit
+    expect(checkYml(mutate(ymlXml, '<param name="Конверсия">1<', '<param name="Конверсия">Звонок<'))).toContainEqual(
+      expect.stringMatching(/«Конверсия» = «Звонок» — не по справке/),
+    );
+    expect(checkYml(mutate(ymlXml, '<param name="Отделка">Черновая<', '<param name="Отделка">Предчистовая<'))).toContainEqual(
+      expect.stringMatching(/«Отделка» = «Предчистовая»/),
+    );
+    expect(checkYml(mutate(ymlXml, '<param name="Площадь">', '<param name="Площадь" unit="м²">'))).toContainEqual(
+      expect.stringMatching(/с unit — не нужен/),
     );
     const lot = mutate(
       ymlXml,

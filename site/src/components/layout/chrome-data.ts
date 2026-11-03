@@ -36,6 +36,7 @@ export const GALLERY_MIN = 6;
 interface ManifestFrame {
   zhk?: string | null;
   kind?: string;
+  alt?: string;
 }
 let frames: Record<string, ManifestFrame> | undefined;
 function manifest(): Record<string, ManifestFrame> {
@@ -45,8 +46,14 @@ function manifest(): Record<string, ManifestFrame> {
   frames = JSON.parse(readFileSync(file, 'utf8')) as Record<string, ManifestFrame>;
   return frames;
 }
-/** Кадры галереи ЖК: мастера (без кропов `~`) с zhk и видом галереи */
-export function galleryCount(zhk: ProjectId): number {
-  const kinds = new Set<string>(GALLERY_KINDS);
-  return Object.entries(manifest()).filter(([id, f]) => !id.includes('~') && f.zhk === zhk && kinds.has(f.kind ?? '')).length;
+/** Кадры галереи ЖК: мастера (без кропов `~`) с zhk и видом галереи, в порядке T13 */
+export function galleryFrames(zhk: ProjectId): string[] {
+  const order = new Map<string, number>(GALLERY_KINDS.map((k, i) => [k, i]));
+  return Object.entries(manifest())
+    .filter(([id, f]) => !id.includes('~') && f.zhk === zhk && order.has(f.kind ?? ''))
+    .sort(([a, x], [b, y]) => (order.get(x.kind ?? '') ?? 0) - (order.get(y.kind ?? '') ?? 0) || (a < b ? -1 : 1))
+    .map(([id]) => id);
 }
+export const galleryCount = (zhk: ProjectId): number => galleryFrames(zhk).length;
+/** alt кадра манифеста («ИИ-визуализация: …», D80) — og:image:alt (90 §90.15.6) */
+export const frameAlt = (id: string): string | undefined => manifest()[id]?.alt;
