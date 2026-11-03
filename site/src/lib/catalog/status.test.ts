@@ -1,6 +1,7 @@
 // Статусы, паспорт вида и строка вида (10 §10.11–10.12, D48, D66), названия и слаги (D20, D21), слоты карточки.
 import { describe, expect, it } from 'vitest';
 import {
+  afterQuarter,
   bandOf,
   feedBuildingState,
   hasPage,
@@ -10,6 +11,7 @@ import {
   noteOf,
   placement,
   planSlug,
+  promoChip,
   projectSaleState,
   rumb,
   saleState,
@@ -47,6 +49,28 @@ describe('статусы очередей (10 §10.11)', () => {
     expect(inSale({ status: 'reserved' }, 'sale')).toBe(false);
     expect(inSale({ status: 'free' }, 'sale')).toBe(true);
     expect(feedBuildingState('commissioned')).toBe('hand-over');
+  });
+  it('feedBuildingState (50 §50.10): стадия и граница квартала ввода', () => {
+    expect(feedBuildingState('unfinished')).toBe('unfinished');
+    expect(feedBuildingState('constructed')).toBe('built');
+    expect(feedBuildingState('commissioned', '2030-Q4', '2026-11-01')).toBe('hand-over');
+    // квартал ввода идёт — ещё строится; со следующего дня после квартала — hand-over
+    expect(feedBuildingState('unfinished', '2026-Q4', '2026-12-31')).toBe('unfinished');
+    expect(feedBuildingState('unfinished', '2026-Q4', '2027-01-01')).toBe('hand-over');
+    expect(feedBuildingState('unfinished', '2027-Q2', '2027-06-30')).toBe('unfinished');
+    expect(feedBuildingState('constructed', '2027-Q2', '2027-07-01')).toBe('hand-over');
+    expect(feedBuildingState('constructed', '2027-Q3', '2027-07-01')).toBe('built');
+    expect(['2026-Q1', '2026-Q2', '2026-Q3', '2026-Q4'].map(afterQuarter)).toEqual([
+      '2026-04-01',
+      '2026-07-01',
+      '2026-10-01',
+      '2027-01-01',
+    ]);
+  });
+  it('promoChip (70 §70.6.2): {end:date} и {start:date} — «01.03.2027»', () => {
+    const p = { start: '2026-11-01', end: '2027-03-01' };
+    expect(sp(promoChip('−5 % · до {end:date}', p))).toBe('−5 % · до 01.03.2027');
+    expect(sp(promoChip('−3 % · с {start:date}', p))).toBe('−3 % · с 01.11.2026');
   });
 });
 
@@ -119,9 +143,9 @@ describe('паспорт вида (10 §10.12)', () => {
     expect(v('yard', 0.05)).toBe('9,4 ч солнца в марте');
     expect(v('street', 0.8)).toBe('9,4 ч солнца в марте');
     expect(viewLineKind({ side: 'yard', horizonKm: 0.05, sunHoursMarch: 0 })).toBe('sun');
-    // меньше часа — без «0 ч» (ящик catalog): та же ветка и иконка
-    expect(sp(viewLine({ side: 'yard', horizonKm: 0.05, sunHoursMarch: 0 }))).toBe('Меньше 1 ч солнца в марте');
-    expect(sp(viewLine({ side: 'street', horizonKm: 0.3, sunHoursMarch: 0.6 }))).toBe('Меньше 1 ч солнца в марте');
+    // D66 буквально: «{h} ч солнца в марте» и при h < 1 (другая строка — только решением ядра)
+    expect(sp(viewLine({ side: 'yard', horizonKm: 0.05, sunHoursMarch: 0 }))).toBe('0 ч солнца в марте');
+    expect(sp(viewLine({ side: 'street', horizonKm: 0.3, sunHoursMarch: 0.6 }))).toBe('0,6 ч солнца в марте');
     expect(sp(viewLine({ side: 'street', horizonKm: 0.3, sunHoursMarch: 1 }))).toBe('1 ч солнца в марте');
   });
 });
