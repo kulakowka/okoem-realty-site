@@ -19,6 +19,7 @@ import {
   Documents,
   FEATURES,
   Market,
+  MortgagePrograms,
   Offers,
   PROJECT_IDS,
   Root,
@@ -109,6 +110,8 @@ export interface Catalog {
   asOf: string;
   company: Company;
   market: Market;
+  /** mortgage-programs.json (buy, не сдвигается); нет файла — null, расчёты берут эталон MORTGAGE_REF (schema.ts) */
+  mortgage: MortgagePrograms | null;
   early: EarlyQueue[];
   developers: Developer[];
   declarations: Declaration[];
@@ -159,6 +162,8 @@ function build(l: Legend): Catalog {
   const offers = Offers.parse(parse(file('offers.yaml')));
   const documents = Documents.parse(JSON.parse(file('documents.json'))).map((d) => ({ ...d, number: year(d.number, d.date) }));
   const market = Market.parse(JSON.parse(file('market.json')));
+  const mortgageRaw = optional('mortgage-programs.json');
+  const mortgage = mortgageRaw ? MortgagePrograms.parse(JSON.parse(mortgageRaw)) : null;
   const company = Company.parse(companyRaw);
   const derivedRaw = optional('plans/derived.json');
   const derived = derivedRaw ? Derived.parse(JSON.parse(derivedRaw)) : null;
@@ -279,6 +284,7 @@ function build(l: Legend): Catalog {
     asOf,
     company,
     market,
+    mortgage,
     early,
     developers: root.developers,
     declarations,
@@ -298,7 +304,7 @@ function build(l: Legend): Catalog {
 
 /**
  * Экспликация (D90 п. 2): комнаты номинала × k, k = (area − Σout·k)/(areaNominal − Σout·k), round2; последняя комната
- * добирает остаток, чтобы Σ комнат + Σ outdoor·k = area точно. Без derived.json — null (TODO(plans): L03 + архетипы)
+ * добирает остаток, чтобы Σ комнат + Σ outdoor·k = area точно. Без геометрии plans (derived.json) — null
  */
 export function explication(rooms: readonly { name: string; area: number }[] | undefined, lay: Layout, area: number) {
   if (!rooms?.length) return null;
