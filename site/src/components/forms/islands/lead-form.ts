@@ -338,7 +338,8 @@ class LeadForm extends HTMLElement {
     if (!s.started) {
       s.started = true;
       emit('goal', { name: 'form_start', params: { form: lead(f)[0], place: f.dataset.place || 'page' } });
-      void texts(); // вторая ступень — заранее: к blur и отправке тексты и сборка уже здесь
+      void texts(); // вторая ступень и часы — заранее: при отправке stub не делает ни одного запроса (80 §80.18)
+      void clock();
     }
     if (x instanceof HTMLInputElement && x.type === 'tel') applyMask(x, (e as InputEvent).inputType, intl.has(x));
     s.dirty.add(x);

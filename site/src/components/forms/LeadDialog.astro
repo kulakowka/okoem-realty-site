@@ -3,12 +3,11 @@
 // диалоге: открытый без JS или до frame (ранний клик > 1 с, D46) диалог показывает «Перезвоним вам» с номером и часами,
 // frame подставляет форму. В DOM каркаса форма не помещается: [chrome-dom] ≤ 450 (каркас core — 402 узла). Прочие
 // формы страницы — <template id="tpl-lead-{form}"> по Base.leadForms; шаблон нужен, только если на странице нет
-// inline-формы той же `form` (frame клонирует её). Формы нет вовсе — показ ведёт на /zapis-na-prosmotr/ (data-json
-// слота, 80 §80.1). #tpl-lead-err — прототип строки ошибки поля; тексты и коды стран — в чанке payload и острове.
+// inline-формы той же `form` (frame клонирует её); формы нет вовсе — «Перезвоним вам» с чипом намерения (open.ts).
+// #tpl-lead-err — прототип строки ошибки поля; тексты — в чанке send.ts, коды стран — в острове.
 import type { FormId, LeadContext } from '~/types/contracts';
 import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
-import { url } from '~/lib/routes';
 import { company } from '../layout/chrome-data';
 import Dialog from '../ui/Dialog.astro';
 import Icon from '../ui/Icon.astro';
@@ -22,7 +21,7 @@ const { forms = [], context } = Astro.props;
 ---
 
 <Dialog id="lead" closedby="closerequest" labelledby="lead-h">
-  <div class="lead-slot" data-json={JSON.stringify({ zapis: url.company('zapis-na-prosmotr') })}>
+  <div class="lead-slot">
     <h2 id="lead-h">Перезвоним вам</h2>
     <p>
       Позвоните <a href={telHref(company.phone)}>{phoneText(company.phone)}</a> — {hoursText(company.hours)} по Москве.

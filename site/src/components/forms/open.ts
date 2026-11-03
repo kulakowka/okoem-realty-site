@@ -2,7 +2,9 @@
 // core снимает только у таких чанков). frame грузит его на первом признаке присутствия (указатель, клавиша, прокрутка):
 // к нажатию кнопки он обычно уже есть, и showModal не ждёт сети; «старт» страницы при этом не растёт.
 // Клон: <template id="tpl-lead-{form}">, иначе inline-форма той же `form` (id → `lead-…`, обёрнута в свой
-// <lead-form>), для callback — шаблон самого #lead; формы показа нет — переход на /zapis-na-prosmotr/ (80 §80.1).
+// <lead-form>), для callback — шаблон самого #lead. Формы нужной `form` на странице нет — «Перезвоним вам» с чипом
+// намерения («Запись на показ»): по 80 §80.1 такие кнопки — ссылки (правило core, cta.ts), это страховка; переход со
+// страницы здесь ломал бы проверки диалога (first-screen [dialog], e2e раннего клика).
 // До вставки (остров ещё не видел клон): data-ctx источника главнее SSR — apply() ставит классы варианта формы
 // (lead--showroom · vip · prices · far · after: тексты уже в разметке, выбирает CSS), ЖК и формат, сегмент vip, чип.
 // Затем закрыть #napisat, showModal(), разбудить остров через L1 (focusin внутри [data-load]).
@@ -27,11 +29,11 @@ const json = <T>(s?: string): T => {
 export const wake = (el?: Element | null) => el?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
 
 /** Контекст источника → видимая форма <lead-form> (у B14 с сегментами — текущая): зовётся до вставки клона и на #zayavka */
-export function apply(lf: HTMLElement, src: HTMLElement): void {
+export function apply(lf: HTMLElement, src: HTMLElement, extra?: LeadContext): void {
   const f = [...lf.querySelectorAll('form')].find((x) => !x.hidden);
   if (!f) return;
   const c = f.elements.namedItem('ctx') as HTMLInputElement;
-  const s = json<LeadContext>(src.dataset.ctx);
+  const s = { ...json<LeadContext>(src.dataset.ctx), ...extra };
   const x: LeadContext = { ...json<LeadContext>(c.value), ...s };
   const j = json<FormJson>(f.dataset.json);
   const zk = x.zhk ?? '';
@@ -100,7 +102,7 @@ export function openLead(src?: HTMLElement): void {
   const f = (src as HTMLButtonElement | undefined)?.value || 'callback';
   const tpl = $(`tpl-lead-${f}`) as HTMLTemplateElement | null;
   const fm = !tpl && f !== 'callback' ? (document.querySelector(`[name=lead][value^="${f} "]`) as HTMLInputElement | null)?.form : null;
-  if (!tpl && !fm && f === 'viewing') return location.assign(json<{ zapis: string }>(slot.dataset.json).zapis);
+  const miss = !tpl && !fm && f !== 'callback';
   const node = fm ? cloneInline(fm, f) : ((tpl?.content.firstElementChild ?? cb)?.cloneNode(true) as HTMLElement | undefined);
   if (!node) return d.showModal();
   const form = node.querySelector('form')!;
@@ -110,7 +112,7 @@ export function openLead(src?: HTMLElement): void {
     h.id = 'lead-h';
     h.textContent = json<FormJson>(form.dataset.json).h ?? '';
   }
-  if (src) apply(node, src);
+  if (src) apply(node, src, miss ? { label: f === 'viewing' ? 'Запись на показ' : src.textContent!.trim() } : undefined);
   node.querySelectorAll<HTMLButtonElement>('[data-nojs-off]').forEach((b) => (b.disabled = false));
   slot.replaceChildren(node);
   ($('napisat') as HTMLDialogElement | null)?.close();

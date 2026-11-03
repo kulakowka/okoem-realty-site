@@ -350,7 +350,9 @@
     block-size: 40px;
     color: var(--status-ok-fg);
   }
+  /* 8ch — перенос «Заявка / принята» одинаковый в SS4 и в запасном шрифте: без сдвига при подмене (CLS) */
   .contact-thanks__h1 {
+    max-inline-size: 8ch;
     margin: 0;
     font: 400 min(var(--fs-display), 5rem) / var(--lh-display) var(--font-serif);
     letter-spacing: -0.015em;
