@@ -303,3 +303,29 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 | `zone-guard plans` | ✅ чисто |
 | Бюджеты | генплан инлайн 41–165 узлов, 0,76–2,44 КБ br (≈ 7 КБ, 30 §30.14); файлы генплана ≤ 2,15 КБ br; локация инлайн 56–57 узлов, 1,29–1,44 КБ br, файлы 1,16–1,83 КБ br (≤ 8); схема этажа 7–59 узлов (эталон `tz-k4-118` — 39), ≤ 0,78 КБ br; блок ТХ ≤ 30; CSS br: `genplan.css` 1,1 + `map.css` 0,8, `location.css` 1,1, `plan.css` 2,2 КБ (с комментариями) |
 | Глазами | PNG всех 42 файлов (`--preview`) и витрина Chrome 360 и 1440: генпланы (пины без наложений на 360, плашки ≥ 600), схемы этажей и блоков (боксы 328 × 224 и 755 × 566), локации 4:3 и 21:9 (подписи без наложений), портфель; внешний `<use>` миниатюры — Chrome и WebKit |
+
+### Входящие
+
+| От | Что | Ответ |
+|---|---|---|
+| complex | `/plans/lokaciya-portfolio.svg` и `<LocationScheme zhk="portfolio" variant="portfolio">` — `<img loading="lazy">` (T01, T02) | ✅ файл: МКАД, шоссе, ж/д, вода, леса, пины ЖК 1–5 цветами ЖК и офис продаж; компонент — `<img width="800" height="600" loading="lazy" decoding="async" alt>`, alt называет ЖК по номерам |
+| complex | T12 — `LocationScheme full` инлайн, T03 B06 — тот же `full` файлом; B05 — `GenplanSvg preview` | ✅ инлайн — только при `Astro.url.pathname` = T12, иначе `<img>`; превью генплана — `<img src="/plans/genplan-{zhk}.svg">`; просьба импортировать `location.css` — в `.builds/inbox/complex.md` |
+| catalog | миниатюры как символ: `<symbol id="plan">` + `<use>` (LCP плитки) | ✅ id `plan` (`THUMB_SYMBOL`); штриховка в миниатюре — линиями: во внешнем `<use>` WebKit `<pattern>` не рисует; проверено Chrome и WebKit, Firefox — нет бинаря |
+| синхронизация | откат слияния: красный снапшот YRL `tz-k4-118` (data) | ✅ закрыто integration fix `c05c471` в main (снапшот обновлён), main влит — `vitest` весь зелёный |
+| lot | `<FloorScheme>` для T08; id блока ТХ в `section`; `hasGenplanFile` и размеры файла корпуса; роза | ✅ боевой `<FloorScheme>`, id блока в `section` принят; `hasGenplanFile(path)`, `genplanSize(zhk)`, `genplanAlt(zhk, id)` — `~/lib/plan/genplan`; роза — за data (азимут корпуса) |
+
+### Просьбы другим зонам (этап 3)
+
+| Зона | Что |
+|---|---|
+| lot | T08: снять `TODO(plans)` в `LotMedia.astro`, `hasGenplan` → `hasGenplanFile`; T10 `genplan.astro`: `import '~/styles/plans/critical/genplan.css'`, `<GenplanSvg variant="full">`, подсветка для `<genplan-map>` — класс `is-active` у `a.plan-gp-a` (`.builds/inbox/lot.md`) |
+| complex | T12: `import '~/styles/plans/critical/location.css'`; у бокса `.zhk-map--wide` — заданный размер (`aspect-ratio`), обёртка схемы — контейнер `size`; номера пинов портфеля в списке GeoBlock — `locationPins('portfolio')` (необязательно) (`.builds/inbox/complex.md`) |
+| catalog | `LotCard`: `<svg viewBox="0 0 {w} {h}" aria-hidden="true"><use href="/plans/….svg#plan"/></svg>`, `w`/`h` — `planThumbSize()` (`.builds/inbox/catalog.md`) |
+| core | `prebuild`: `node scripts/plans/genplan.mjs --check`; скрипт `plans:genplan` (`.builds/inbox/core.md`) |
+| data | по-прежнему: метки `TODO(plans)` об экспликации в `types/catalog.ts`, `lib/catalog/load.ts` можно снять |
+
+### Заглушки зоны
+
+Нет: `<GenplanSvg>`, `<FloorScheme>`, `<LocationScheme>` — боевые, `TODO(plans)` в файлах зоны — 0.
+
+- accept 2026-11-03 22:17 · `38ca080` · verify --zone plans: ❌ красный (dist-report/verify.md)

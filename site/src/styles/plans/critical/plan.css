@@ -304,11 +304,6 @@
   .plan-fl-x {
     transform: scale(var(--plan-k));
   }
-  .plan-fl-lift {
-    transform-box: fill-box;
-    transform-origin: center;
-    transform: scale(var(--plan-k));
-  }
   @container plan-fl (min-width: 480px) {
     .plan-fl-d {
       display: inline;
@@ -328,6 +323,9 @@
   }
   .plan-fl-lift {
     stroke: var(--stone-700);
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(var(--plan-k));
   }
   .plan-fl-lock {
     stroke: var(--ink-900);
