@@ -1,0 +1,112 @@
+---
+// T27 /faq/ (20 §20.19, 70 §70.14.4, 50 §50.8–50.9): Text-hero (крошки → H1 с подзаголовком .rest — LCP-узел, D113)
+// с крупной цифрой «ответов · тем» →
+// темы-якоря (#q{n} — первый вопрос темы, §7.3 Д) → 8 групп H2 с <details id="q{n}"> × 39 → «Не нашли ответ?» +
+// [Перезвоните мне] ◇ callback (80 §80.1). FAQPage — все 39 (D89 п. 5), мета — pages/faq.md. ≥ 64em — темы в липкой
+// колонке слева 4/12, ответы — 8/12.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Icon from '~/components/ui/Icon.astro';
+import FaqItem from '~/components/content/FaqItem.astro';
+import { faqItems, pageMeta } from '~/components/content/content';
+import { faqGroups, faqPageNode } from '~/components/content/texts';
+import { company } from '~/components/layout/chrome-data';
+import { graph } from '~/lib/schema';
+import { canonical } from '~/lib/seo';
+import { hoursText } from '~/lib/format';
+import { plural, pluralForm } from '~/lib/plural';
+import { phoneText, telHref } from '~/lib/phone';
+import { COMPANY_LABELS } from '~/lib/published';
+import { tp } from '~/lib/typograf';
+import { PUBLIC_SITE_URL } from 'astro:env/client';
+
+const path = Astro.url.pathname;
+const items = await faqItems();
+const groups = faqGroups(items);
+const meta = await pageMeta('faq');
+const h1 = [meta.h1, meta.h1Rest].filter(Boolean).join(' ');
+const site = PUBLIC_SITE_URL ?? Astro.site?.href ?? 'https://localhost';
+const base = graph('T27', { label: COMPANY_LABELS.faq, path });
+const jsonld = { ...base, '@graph': [...(base['@graph'] as object[]), faqPageNode(items, canonical(site, path))] } as typeof base;
+const topics = plural(groups.length, ['тема', 'темы', 'тем']);
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" title={meta.title} description={meta.description} h1={h1} jsonld={jsonld} />
+  <Fragment slot="hero">
+    <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: COMPANY_LABELS.faq }]} />
+    <section class="container faq-hero">
+      <h1 class="faq-hero__title">
+        <span class="main">{tp(meta.h1)}</span>
+        {meta.h1Rest && <span class="rest">{tp(meta.h1Rest)}</span>}
+      </h1>
+      <p class="faq-hero__stat" aria-hidden="true">
+        <span class="faq-hero__num num">{items.length}</span>
+        <span class="faq-hero__cap">{tp(`${pluralForm(items.length, ['ответ', 'ответа', 'ответов'])} · ${topics}`)}</span>
+      </p>
+    </section>
+  </Fragment>
+
+  <div class="container faq">
+    <nav class="faq__nav" aria-labelledby="faq-topics">
+      <h2 id="faq-topics" class="faq__nav-title">
+        Темы
+      </h2>
+      <ul class="faq__topics" role="list">
+        {groups.map((g) => (
+          <li>
+            <a class="faq__topic" href={`#${g.items[0]?.id}`}>
+              <span>{tp(g.title)}</span>
+              <span class="faq__count num">
+                {g.items.length}
+                <span class="vh"> {pluralForm(g.items.length, ['вопрос', 'вопроса', 'вопросов'])}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <div class="faq__groups">
+      {groups.map((g) => (
+        <section class="faq__group" aria-labelledby={`faq-${g.key}`}>
+          <header class="faq__head">
+            <h2 id={`faq-${g.key}`} class="faq__title">
+              {tp(g.title)}
+            </h2>
+            <p class="faq__lead">{tp(g.lead)}</p>
+          </header>
+          <div class="faq__list">
+            {g.items.map((i) => (
+              <FaqItem id={i.id} q={i.q} html={i.a.html} />
+            ))}
+          </div>
+        </section>
+      ))}
+
+      <aside class="faq__ask surface--alt" aria-labelledby="faq-ask">
+        <h2 id="faq-ask" class="faq__ask-title">
+          {tp('Не нашли ответ?')}
+        </h2>
+        <p class="faq__ask-text">
+          {tp('Спросите менеджера — ответим по телефону, в мессенджере или перезвоним, когда вам удобно. Частый вопрос добавим сюда.')}
+        </p>
+        <div class="faq__ask-actions">
+          <button class="btn btn--primary btn--l" type="button" commandfor="lead" command="show-modal" value="callback" data-place="faq">
+            Перезвоните мне
+          </button>
+          <a class="btn btn--secondary btn--l" href={telHref(company.phone)}>
+            <Icon name="phone" />
+            {phoneText(company.phone)}
+          </a>
+          <button class="btn btn--tertiary" type="button" commandfor="napisat" command="show-modal" data-place="faq">
+            <Icon name="message-circle" />
+            Написать
+          </button>
+        </div>
+        <p class="faq__ask-hours">{tp(`${hoursText(company.hours)} по Москве`)}</p>
+      </aside>
+    </div>
+  </div>
+</Base>

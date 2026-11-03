@@ -1,0 +1,54 @@
+---
+// B13 «Частые вопросы» (20 §20.3, D89 п. 5): общие ответы faq.yaml по номерам `refs` — без FAQPage, с data-faq-ref;
+// свои вопросы страницы `items` (T03: 6 шаблонов complex + до 2 из zhk/{slug}.md — их FAQPage ставит T03 через
+// faqPageNode()). Внизу — ссылка на /faq/, если он опубликован. Фон блока — `surface` (столбец «Фон» 20).
+import { isPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { faqItems } from './content';
+import FaqItem from './FaqItem.astro';
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  /** Номера общих вопросов faq.yaml: `[3, 12, 20, 23]` */
+  refs?: number[];
+  /** Свои вопросы страницы: вопрос и HTML ответа (render.ts) */
+  items?: { q: string; a: { html: string } }[];
+  /** H2 блока */
+  title?: string;
+  /** id H2 — для aria-labelledby */
+  id?: string;
+  surface?: 'base' | 'alt';
+  /** Ссылка «Все вопросы и ответы о покупке» → /faq/ */
+  more?: boolean;
+}
+const { refs = [], items = [], title = 'Частые вопросы', id = 'faq-block', surface = 'alt', more = true } = Astro.props;
+const common = await faqItems(refs);
+const list: { q: string; html: string; ref?: string }[] = [
+  ...items.map((i) => ({ q: i.q, html: i.a.html })),
+  ...common.map((i) => ({ q: i.q, html: i.a.html, ref: i.id })),
+];
+const faqUrl = url.company('faq');
+const showMore = more && isPublished(faqUrl);
+---
+
+{list.length > 0 && (
+  <section class:list={['section', 'faq-block', surface === 'alt' && 'surface--alt']} aria-labelledby={id}>
+    <div class="container faq-block__inner">
+      <h2 id={id} class="faq-block__title">
+        {tp(title)}
+      </h2>
+      <div class="faq-block__list">
+        {list.map((i) => (
+          <FaqItem q={i.q} html={i.html} ref={i.ref} />
+        ))}
+      </div>
+      {showMore && (
+        <a class="faq-block__more" href={faqUrl}>
+          {tp('Все вопросы и ответы о покупке')}
+          <Icon name="arrow-right" />
+        </a>
+      )}
+    </div>
+  </section>
+)}

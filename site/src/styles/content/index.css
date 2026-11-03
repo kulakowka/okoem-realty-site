@@ -1,2 +1,402 @@
-/* content (§7.2, 60 §60.7): тексты, новости, журнал, FAQ, юр. документы — вход site.css.
-   TODO(content): стили зоны. */
+/* content (§7.2, 60 §60.7; вход site.css): тексты ЖК и посадочных (.prose — B04, B19), FAQ — блок B13 (.faq-block),
+   вопрос-аккордеон (.faq-item) и страница /faq/ (.faq-hero, .faq), B18 «Проверьте нас сами» (.about-trust).
+   Префиксы зоны — prose, faq, about (zones.json). */
+@layer components {
+  /* ── Текст: колонка ≤ 66ch, абзацы по --fs-body, подзаголовки H3 (H2 — у страницы) ── */
+  .prose {
+    max-inline-size: var(--measure);
+    color: var(--color-text-2);
+  }
+  .prose > * {
+    margin-block: 0;
+  }
+  .prose > * + * {
+    margin-block-start: var(--space-4);
+  }
+  .prose > h3 {
+    margin-block-start: var(--space-8);
+    color: var(--color-text);
+  }
+  .prose > h3 + * {
+    margin-block-start: var(--space-3);
+  }
+  .prose ul {
+    display: grid;
+    gap: var(--space-2);
+    padding-inline-start: 1.25em;
+  }
+  .prose strong {
+    color: var(--color-text);
+  }
+  .prose--lead > p:first-child {
+    color: var(--color-text);
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
+  }
+
+  /* ── Вопрос-аккордеон (30 §30.7.2: summary ≥ 56, шеврон 20, рамка-низ chalk-300; 40 §40.6.6 M25) ── */
+  .faq-item {
+    border-block-end: 1px solid var(--color-border);
+    scroll-margin-block-start: var(--space-4);
+  }
+  .faq-item__q {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20px;
+    align-items: center;
+    gap: var(--space-4);
+    min-block-size: 56px;
+    padding-block: var(--space-3);
+    cursor: pointer;
+    list-style: none;
+  }
+  .faq-item__q::-webkit-details-marker {
+    display: none;
+  }
+  .faq-item__title {
+    margin: 0;
+    color: var(--color-text);
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+    text-wrap: pretty;
+  }
+  .faq-item__icon {
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--stone-700);
+  }
+  .faq-item[open] .faq-item__icon {
+    rotate: 0.5turn;
+  }
+  .faq-item__a {
+    max-inline-size: var(--measure);
+    padding-block-end: var(--space-5);
+    color: var(--color-text-2);
+  }
+  .faq-item__a > * {
+    margin-block: 0;
+  }
+  .faq-item__a > * + * {
+    margin-block-start: var(--space-3);
+  }
+  /* Переход по якорю #q{n}: вопрос отмечен полосой слева — видно, о каком речь, пока он закрыт */
+  .faq-item:target {
+    box-shadow: inset 3px 0 var(--color-primary);
+    padding-inline-start: var(--space-4);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .faq-item__q:hover .faq-item__title {
+      color: var(--color-link);
+    }
+    .faq-item__q:hover .faq-item__icon {
+      color: var(--color-text);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .faq-item__icon {
+      transition: rotate var(--dur-2) var(--ease-in-out);
+    }
+    .faq-item__title {
+      transition: color var(--dur-2) var(--ease-out);
+    }
+    @supports selector(::details-content) {
+      .faq-item {
+        interpolate-size: allow-keywords;
+      }
+      /* clip без clip-margin обрезал бы кольцо фокуса ссылок в ответе (30 §30.6) */
+      .faq-item::details-content {
+        block-size: 0;
+        overflow: clip;
+        overflow-clip-margin: 6px;
+        transition:
+          block-size var(--dur-3) var(--ease-in-out),
+          content-visibility var(--dur-3) allow-discrete;
+      }
+      .faq-item[open]::details-content {
+        block-size: auto;
+      }
+    }
+  }
+  @media (forced-colors: active) {
+    .faq-item:target {
+      outline: 2px solid CanvasText;
+      box-shadow: none;
+    }
+  }
+
+  /* ── B13 на страницах зон: H2 → список вопросов → «Все вопросы и ответы о покупке» ── */
+  .faq-block__inner {
+    display: grid;
+    gap: var(--space-6);
+  }
+  .faq-block__title {
+    margin: 0;
+  }
+  .faq-block__list {
+    max-inline-size: 52rem;
+    border-block-start: 1px solid var(--color-border);
+  }
+  .faq-block__more {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: start;
+    min-block-size: var(--control-tap);
+    font-weight: 500;
+  }
+  .faq-block__more svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  @media (width >= 64em) {
+    .faq-block__inner {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      align-items: start;
+    }
+    .faq-block__title {
+      grid-column: 1 / span 4;
+    }
+    .faq-block__list,
+    .faq-block__more {
+      grid-column: 5 / -1;
+    }
+  }
+
+  /* ── /faq/: hero ── */
+  .faq-hero {
+    display: grid;
+    gap: var(--space-6);
+    padding-block: var(--space-5) var(--space-8);
+  }
+  .faq-hero__title {
+    margin: 0;
+    max-inline-size: 34rem;
+  }
+  /* Крупная цифра — антиква как «крупные цифры» (30 §30.1 п. 4); высота строки фиксирована: смена шрифта не сдвигает */
+  .faq-hero__stat {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    margin: 0;
+  }
+  .faq-hero__num {
+    block-size: 1em;
+    font: 400 var(--fs-stat) / 1 var(--font-serif);
+    letter-spacing: -0.02em;
+    color: var(--color-text);
+  }
+  .faq-hero__cap {
+    color: var(--color-text-muted);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  @media (width >= 64em) {
+    .faq-hero {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      align-items: end;
+      padding-block: var(--space-7) var(--space-10);
+    }
+    .faq-hero__title {
+      grid-column: 1 / span 8;
+    }
+    .faq-hero__stat {
+      grid-column: 10 / -1;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-2);
+      justify-self: end;
+    }
+  }
+
+  /* ── /faq/: темы, группы, «Не нашли ответ?» ── */
+  .faq {
+    display: grid;
+    gap: var(--space-8);
+    padding-block-end: var(--section-y);
+  }
+  .faq__nav-title {
+    margin: 0 0 var(--space-3);
+    color: var(--color-text-muted);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .faq__topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .faq__topic {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-tap-chip);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-pill);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font: 500 0.875rem / 1.25rem var(--font-sans);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .faq__count {
+    color: var(--color-text-muted);
+  }
+  .faq__groups {
+    display: grid;
+    gap: var(--space-9);
+    min-inline-size: 0;
+  }
+  .faq__group {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .faq__head {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .faq__title,
+  .faq__lead {
+    margin: 0;
+  }
+  .faq__lead {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .faq__list {
+    border-block-start: 1px solid var(--color-border);
+  }
+  /* Первый вопрос темы — цель чипа: при переходе над ним остаются H2 и лид темы */
+  .faq__list > .faq-item:first-child {
+    scroll-margin-block-start: 6.5rem;
+  }
+  .faq__ask {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-6) var(--space-5);
+    border-radius: var(--r-card);
+  }
+  .faq__ask-title,
+  .faq__ask-text,
+  .faq__ask-hours {
+    margin: 0;
+  }
+  .faq__ask-text {
+    max-inline-size: 34rem;
+    color: var(--color-text-2);
+  }
+  .faq__ask-actions {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .faq__ask-hours {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .faq__topic:hover {
+      border-color: var(--ink-900);
+    }
+  }
+  @media (width >= 37.5em) {
+    .faq__ask {
+      padding: var(--space-8);
+    }
+    .faq__ask-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+  }
+  @media (width >= 64em) {
+    .faq {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      align-items: start;
+    }
+    /* Темы — липкий список слева: под шапкой, без собственной прокрутки (8 строк × 44 помещаются в 768) */
+    .faq__nav {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
+      grid-column: 1 / span 3;
+    }
+    .faq__topics {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      gap: 0;
+    }
+    .faq__topic {
+      justify-content: space-between;
+      inline-size: 100%;
+      min-block-size: 48px;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      font-size: 1rem;
+      line-height: 1.5rem;
+    }
+    .faq__groups {
+      grid-column: 5 / -1;
+    }
+    .faq__list,
+    .faq__ask {
+      max-inline-size: 48rem;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (width >= 64em) {
+    .faq__topic:hover {
+      color: var(--color-link);
+    }
+  }
+
+  /* ── B18 «Проверьте нас сами» (20 §20.3): 4 факта — крупная цифра антиквой, подпись, ссылка на доказательство ── */
+  .about-trust__list {
+    display: grid;
+    gap: var(--space-7) var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .about-trust__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+  }
+  .about-trust__num {
+    margin: 0;
+    color: var(--color-text);
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    white-space: nowrap;
+  }
+  .about-trust__text {
+    max-inline-size: 22rem;
+    margin: 0;
+    color: var(--color-text-2);
+  }
+  .about-trust__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: start;
+    min-block-size: var(--control-tap-chip);
+    font-weight: 500;
+  }
+  .about-trust__link svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  @media (width >= 37.5em) {
+    .about-trust__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64em) {
+    .about-trust__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+}

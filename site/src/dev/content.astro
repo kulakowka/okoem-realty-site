@@ -1,0 +1,82 @@
+---
+// Витрина зоны content (только `astro dev`, /dev/content/): тексты ЖК (B04 × 5 секций + свои вопросы), тексты всех
+// посадочных seo/landings.json (pages ∪ near) и T15, блоки B13 и B18 — так, как их получат complex и catalog.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Faq from '~/components/content/Faq.astro';
+import Prose from '~/components/content/Prose.astro';
+import TrustBlock from '~/components/content/TrustBlock.astro';
+import { catalogText, landingText, zhkText } from '~/components/content/content';
+import type { ZhkSection } from '~/components/content/schema';
+import { ZHK_IDS } from '~/types/contracts';
+import landings from '../../seo/landings.json';
+
+const TITLES: Record<ZhkSection, string> = {
+  concept: 'Концепция',
+  yard: 'Двор и холлы',
+  architecture: 'Архитектура',
+  finish: 'Отделка',
+  service: 'Сервис',
+};
+const zhk = await Promise.all(ZHK_IDS.map((id) => zhkText(id)));
+type Row = { path: string; t: 'T05' | 'T05t' | 'T16'; zhk?: (typeof ZHK_IDS)[number]; facet: string };
+const rows = [...landings.pages.map((r) => ({ ...r, near: false })), ...landings.near.map((r) => ({ ...r, near: true }))] as (Row & {
+  near: boolean;
+})[];
+const texts = await Promise.all(rows.map(async (r) => ({ ...r, text: await landingText(r) })));
+const t15 = await catalogText();
+---
+
+<Base page="ui" barProfile="default">
+  <Head
+    slot="head"
+    title="Витрина content | Окоём"
+    description="Витрина зоны content: тексты жилых комплексов, посадочных страниц и блок частых вопросов в том виде, в каком их получают страницы."
+  />
+  <Fragment slot="hero">
+    <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: 'Витрины', href: '/dev/content/' }, { label: 'Content' }]} />
+    <section class="site-hero container">
+      <h1>
+        <span class="main">Витрина content</span>
+        <span class="rest">Тексты ЖК, посадочных и FAQ — как их получают complex и catalog</span>
+      </h1>
+    </section>
+  </Fragment>
+
+  {zhk.map((z) => (
+    <section class:list={['section', 'container', `zhk--${z.zhk}`]} aria-labelledby={`zhk-${z.zhk}`}>
+      <h2 id={`zhk-${z.zhk}`}>
+        {z.zhk}: {Object.values(z.sections).reduce((s, r) => s + r.words, 0)} слов в секциях
+      </h2>
+      {(Object.keys(TITLES) as ZhkSection[]).map((k) => (
+        <article class="site-list">
+          <h3>
+            {TITLES[k]} · {z.sections[k].words}
+          </h3>
+          <Prose html={z.sections[k].html} />
+        </article>
+      ))}
+      <Faq items={z.faq} refs={[]} title="Свои вопросы ЖК" id={`faq-${z.zhk}`} surface="base" more={false} />
+    </section>
+  ))}
+
+  <section class="section container" aria-labelledby="landings">
+    <h2 id="landings">Посадочные: {texts.length} текстов</h2>
+    {texts.map((r) => (
+      <article class="site-list">
+        <h3>
+          {r.t} {r.path} · {r.text.words} слов{r.near ? ' · у порога' : ''}
+        </h3>
+        <Prose html={r.text.html} lead />
+      </article>
+    ))}
+    <article class="site-list">
+      <h3>T15 /kvartiry/ · {t15.words} слов</h3>
+      <Prose html={t15.html} lead />
+    </article>
+  </section>
+
+  <Faq refs={[3, 12, 20, 23]} />
+  <TrustBlock surface="tint" />
+</Base>
