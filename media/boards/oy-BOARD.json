@@ -1,0 +1,43 @@
+{
+ "id": "oy-BOARD",
+ "source": "oy-EXT.png",
+ "sourceSize": [
+  2752,
+  1536
+ ],
+ "size": [
+  1024,
+  1024
+ ],
+ "patches": [
+  {
+   "cell": 0,
+   "x": 1760,
+   "y": 560,
+   "s": 256,
+   "label": "light clay brick facade with dark lattice AC screens and French balconies"
+  },
+  {
+   "cell": 1,
+   "x": 1800,
+   "y": 785,
+   "s": 190,
+   "label": "dark umber brick plinth with graphite frames"
+  },
+  {
+   "cell": 2,
+   "x": 2000,
+   "y": 300,
+   "s": 190,
+   "label": "dark umber recessed top floor with glazing and parapet"
+  },
+  {
+   "cell": 3,
+   "x": 2420,
+   "y": 1250,
+   "s": 256,
+   "label": "alder foliage"
+  }
+ ],
+ "file": "/Users/ak/sources/experiments/realty-site/media/raw/oy-BOARD.png"
+}
