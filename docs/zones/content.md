@@ -192,3 +192,6 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 16. **Не в этапе:** «Условия бронирования» `/kak-kupit/bronirovanie/` и правила акций T20 — страницы buy (20 §20.16, 70 §70.13); хаб на них ссылается.
 
 - accept 2026-11-03 23:16 · `df74b27` · verify --zone content: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-04 00:10 · `40e06c8` · verify --zone content: ❌ красный (dist-report/verify.md)
+  (красный только `unit`: core `lib/seo.test.ts`, `lib/schema/index.test.ts` — `[desc-all]` у T22/T23a без `entry`; исправлено в ветке core `641b6d5`, после синхронизации core → повтор accept. Остальные гейты — прогон `--keep-going` выше: LH 10 эталонов зоны ✅)
