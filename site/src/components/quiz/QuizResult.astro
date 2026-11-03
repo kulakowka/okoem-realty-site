@@ -1,0 +1,107 @@
+---
+// Результат квиза (80 §80.10.4, 70 §70.14.6, D52, D83): <template id="tpl-quiz-result"> — остров клонирует и заполняет
+// (прототипы с текстом-заглушкой — валидная разметка; план — <span>, остров ставит на его место <img>).
+// H2 «Подобрали {n} из {N}», ответы + [Изменить], ослабление чипами, ≤ 6 карточек (слоты lotSlots(), бейджи совпадений
+// ≤ 3, без платежей), Dz ЖК результата (остров убирает строки прочих ЖК) и `price` `full`. Действия: не VIP —
+// [Прислать подборку] (#lead → tpl-lead-quiz) и [Записаться на показ этих квартир]; VIP — [Приватный показ…] первым и
+// блок «Скоро: «Высокий луг»» (зал и старт продаж, Dz vl-1; после старта — cfg.vlStart — остров его убирает). «Сохранить в избранное»,
+// «Отправить близким» (/izbrannoe/?ids=…), [Ещё {N − 6} в каталоге]. Пусто — [Перезвоните мне] (callback, label).
+// Кнопки заявки (.quiz-res__acts) остров переносит в низ диалога — они видны без прокрутки списка.
+import { dateText } from '~/lib/format';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { ZHK, zhkById } from '../layout/chrome-data';
+import Disclaimer from '../ui/Disclaimer.astro';
+import Icon from '../ui/Icon.astro';
+import { QT } from './quiz.config';
+
+const vl = zhkById('vl');
+const onSale = ZHK.filter((z) => z.saleState === 'sale' || z.saleState === 'built');
+const lead = { commandfor: 'lead', command: 'show-modal', 'data-place': 'quiz' } as const;
+---
+
+<template id="tpl-quiz-result">
+  <section class="quiz-res" aria-labelledby="quiz-res-h">
+    <h2 class="quiz-res__h" id="quiz-res-h" tabindex="-1">
+      Подборка квартир
+    </h2>
+    <p class="quiz-res__ans">
+      <span></span>
+      <button class="btn btn--tertiary quiz-res__edit" type="button">
+        Изменить ответы
+      </button>
+    </p>
+    <div class="quiz-res__relax" hidden>
+      <p>Точных совпадений нет — показываем близкие</p>
+      <p class="quiz-res__chips"></p>
+    </div>
+    <p class="quiz-res__note" hidden></p>
+    <ol class="quiz-res__list" role="list">
+      <li class="quiz-card">
+        <span class="quiz-card__plan" data-slot="plan"></span>
+        <h3 class="quiz-card__h">
+          <a class="quiz-card__a" data-slot="href">
+            <span data-slot="titleShort">Квартира</span>
+          </a>
+        </h3>
+        <p class="quiz-card__price num" data-slot="price"></p>
+        <p class="quiz-card__place" data-slot="placeRow"></p>
+        <p class="quiz-card__keys" data-slot="keys"></p>
+        <p class="quiz-card__hits">
+          <span class="badge"></span>
+        </p>
+      </li>
+    </ol>
+    <div class="quiz-res__dz">
+      {onSale.map((z) => (
+        <Disclaimer kind="zhk" zhk={z.id} />
+      ))}
+      <Disclaimer kind="price" />
+    </div>
+    <p class="quiz-res__more">
+      <button class="btn btn--tertiary quiz-res__fav" type="button">
+        <Icon name="heart" />
+        Сохранить в избранное
+      </button>
+      <button class="btn btn--tertiary quiz-res__share" type="button">
+        <Icon name="arrow-up-right" />
+        Отправить близким
+      </button>
+      <a class="btn btn--tertiary quiz-res__cat" href={url.kvartiry()}>
+        Открыть каталог
+      </a>
+    </p>
+    <p class="quiz-res__status" role="status"></p>
+    <div class="quiz-res__acts">
+      <button class="btn btn--primary quiz-res__vip" type="button" value="viewing" {...lead}>
+        Приватный показ с персональным менеджером
+      </button>
+      <button class="btn btn--primary quiz-res__send" type="button" value="quiz" {...lead}>
+        Прислать подборку
+      </button>
+      <button class="btn btn--secondary quiz-res__show" type="button" value="viewing" {...lead}>
+        Записаться на показ этих квартир
+      </button>
+      <button class="btn btn--secondary quiz-res__call" type="button" value="callback" {...lead}>
+        Перезвоните мне
+      </button>
+    </div>
+    {vl?.salesStart && (
+      <div class="quiz-res__vl zhk--vl">
+        <p class="quiz-res__vl-h">{tp(`Скоро: «${vl.name}», старт продаж — ${dateText(vl.salesStart)}`)}</p>
+        <p class="quiz-res__vl-acts">
+          <button class="btn btn--secondary" type="button" value="viewing" data-ctx='{"zhk":"vl","format":"showroom"}' {...lead}>
+            Записаться в демонстрационный зал
+          </button>
+          <a class="btn btn--tertiary" href={`${url.zhk(vl)}#zayavka`}>
+            Сообщить о старте продаж
+          </a>
+        </p>
+        <Disclaimer kind="zhk" zhk="vl" />
+      </div>
+    )}
+    <button class="btn btn--tertiary quiz-res__restart" type="button">
+      {QT.restart}
+    </button>
+  </section>
+</template>

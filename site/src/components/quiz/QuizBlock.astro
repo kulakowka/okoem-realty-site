@@ -3,6 +3,7 @@
 // На странице с <Quiz> (T01, T15, T16) кнопка открывает #quiz (data-quiz); без него — ссылка /kvartiry/#podbor.
 // Фон — столбец «Фон» 20 (`surface`).
 import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
 import Icon from '../ui/Icon.astro';
 
 interface Props {
@@ -16,16 +17,16 @@ const { quiz = true, surface = 'base' } = Astro.props;
 <section class:list={['quiz-block', surface !== 'base' && `surface--${surface}`]} aria-labelledby="quiz-block-h" data-place="quiz">
   <div class="container quiz-block__in">
     <div class="quiz-block__text">
-      <h2 id="quiz-block-h">Не знаете, с чего начать?</h2>
-      <p>Ответьте на несколько вопросов — подборка появится сразу, без телефона</p>
+      <h2 id="quiz-block-h">{tp('Не знаете, с чего начать?')}</h2>
+      <p>{tp('Ответьте на несколько вопросов — подборка появится сразу, без телефона')}</p>
     </div>
     {quiz ? (
-      <button class="btn btn--secondary btn--l" type="button" commandfor="quiz" command="show-modal" data-quiz>
+      <button class="btn btn--primary btn--l" type="button" commandfor="quiz" command="show-modal" data-quiz>
         <Icon name="sliders-horizontal" />
         Подобрать квартиру
       </button>
     ) : (
-      <a class="btn btn--secondary btn--l" href={`${url.kvartiry()}#podbor`}>
+      <a class="btn btn--primary btn--l" href={`${url.kvartiry()}#podbor`}>
         <Icon name="sliders-horizontal" />
         Подобрать квартиру
       </a>

@@ -1,0 +1,140 @@
+---
+// T27 /partneram/ (§4.1, 20 §20.19, 80 §80.1, D57, D81): агентам и брокерам. Hero — крошки, H1 и ◀ [Зафиксировать
+// клиента] → #zayavka (только критический CSS). H1 meta('T27'): .main «Агентам и брокерам» + .rest — суть условий
+// (однострочный H1 проигрывает LCP любому абзацу первого экрана; LCP — h1, templates.json). Дальше — фиксация (company.partner),
+// комиссия по ЖК (% от цены договора, D57; стадия — бейдж каркаса), «Как работаем» — 4 шага, B14 `partner`.
+// Бар — default; Primary «Фиксация» → #zayavka (D97) — TODO(core) в MobileBar.
+import '~/styles/forms/critical/contact.css';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
+import Badge from '~/components/ui/Badge.astro';
+import { company, ZHK } from '~/components/layout/chrome-data';
+import { stage } from '~/components/layout/nav';
+import { formatNumber } from '~/lib/format';
+import { plural, FORMS } from '~/lib/plural';
+import { url } from '~/lib/routes';
+import { meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+
+const { commissionPct, fixDays, fixAfterViewingDays } = company.partner;
+const fee = ZHK.map((z) => ({ z, pct: commissionPct[z.id] })).filter((x) => x.pct);
+const maxPct = Math.max(...fee.map((x) => x.pct![1]));
+const pct = ([a, b]: readonly [number, number]) => `${formatNumber(a)}–${formatNumber(b)} %`;
+// Стадия ЖК: у presale — две версии бейджа по старту продаж (D83: data-before / data-after + <html data-start>)
+const stages = (z: (typeof ZHK)[number]) => {
+  const s = stage(z);
+  if (!s.date) return [{ ...s, before: undefined, after: undefined }];
+  return [
+    { ...s, before: s.date, after: undefined },
+    { ...stage({ ...z, saleState: 'sale' }), before: undefined, after: s.date },
+  ];
+};
+const starts = [...new Set(ZHK.flatMap((z) => (stage(z).date ? [stage(z).date!] : [])))];
+const m = meta('T27', { path: Astro.url.pathname });
+// TODO(core): .rest — в companyMeta (просьба в inbox core); до него — та же строка здесь
+const h1 = {
+  main: m.h1.main,
+  rest:
+    m.h1.rest ??
+    `Фиксация клиента на ${plural(fixDays, FORMS.day)}, после показа — на ${fixAfterViewingDays}. Комиссия до ${maxPct} % от цены договора — по ставке каждого ЖК`,
+};
+const steps = [
+  [
+    'Зафиксируйте клиента',
+    'Заявка с названием агентства, ИНН, именем и телефоном клиента. Менеджер проверит, нет ли клиента в базе, и подтвердит фиксацию по телефону.',
+  ],
+  [
+    'Покажите квартиру',
+    `В офисе продаж, павильоне ЖК или онлайн по видео. После показа фиксация продлевается до ${plural(fixAfterViewingDays, FORMS.day)}.`,
+  ],
+  ['Клиент заключает договор', 'Договор подписывает застройщик очереди, деньги клиента хранятся на эскроу-счёте до ввода дома.'],
+  ['Получите вознаграждение', 'По договору с агентством: процент от цены договора клиента — по ставке ЖК из таблицы выше.'],
+] as const;
+---
+
+<Base page="ui" barProfile="default" dates={{ start: starts }}>
+  <Head slot="head" {...m} h1={h1} />
+  <section class="site-hero container" slot="hero">
+    <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Агентам и брокерам' }]} />
+    <h1>
+      <span class="main">{tp(h1.main)}</span> <span class="rest">{tp(h1.rest)}</span>
+    </h1>
+    <a class="btn btn--primary btn--l" href="#zayavka" data-hero-cta data-place="partneram">
+      Зафиксировать клиента
+    </a>
+  </section>
+
+  <section class="contact-terms container" aria-labelledby="partneram-fix">
+    <div class="contact-terms__fix">
+      <h2 id="partneram-fix">Фиксация</h2>
+      <dl class="contact-terms__facts">
+        <div>
+          <dt>{plural(fixDays, FORMS.day)}</dt>
+          <dd>с подтверждения заявки</dd>
+        </div>
+        <div>
+          <dt>{plural(fixAfterViewingDays, FORMS.day)}</dt>
+          <dd>после показа клиенту</dd>
+        </div>
+        <div>
+          <dt>до {maxPct} %</dt>
+          <dd>от цены договора</dd>
+        </div>
+      </dl>
+    </div>
+    <div class="contact-terms__fee">
+      <h2>Комиссия</h2>
+      <section class="data-table" aria-label="Комиссия по жилым комплексам" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Жилой комплекс</th>
+              <th scope="col" class="num">
+                Ставка
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {fee.map(({ z, pct: p }) => (
+              <tr>
+                <th scope="row">
+                  <div class="contact-fee__zhk">
+                    <a href={url.zhk(z)}>«{z.name}»</a>
+                    {stages(z).map((b) => (
+                      <span data-before={b.before} data-after={b.after}>
+                        <Badge kind={b.kind} icon={b.icon}>
+                          {b.text}
+                        </Badge>
+                      </span>
+                    ))}
+                  </div>
+                </th>
+                <td class="num contact-fee__pct">{pct(p!)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <p class="contact-terms__note">{tp('Ставка и порядок выплаты — в агентском договоре.')}</p>
+    </div>
+  </section>
+
+  <section class="contact-steps container" aria-labelledby="partneram-how">
+    <h2 id="partneram-how">Как работаем</h2>
+    <ol class="contact-steps__list" role="list">
+      {steps.map(([h, t], i) => (
+        <li>
+          <span class="contact-steps__n" aria-hidden="true">
+            {String(i + 1).padStart(2, '0')}
+          </span>
+          <h3>{tp(h)}</h3>
+          <p>{tp(t)}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <LeadFinal form="partner" place="partneram" heading="Фиксация клиента" surface="alt" />
+</Base>

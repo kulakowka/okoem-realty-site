@@ -1,15 +1,14 @@
 ---
 // WriteSheet (§7.3 Г, 80 §80.9, 70 §70.10.5, D34, D84): <dialog id="napisat" closedby="any"> — < 37.5em шторка,
-// ≥ 37.5em панель 400 у правого нижнего угла (ui.css). Строки 56: Позвонить → MAX → ВКонтакте → почта → [Перезвоните
-// мне] → часы и «Сейчас на связи» (строку пишет frame форм при открытии; часы для клиента — data-json этой строки). В демо мессенджеры → /o-proekte/#messendzhery
-// в той же вкладке, без кода; в проде — data-msg (frame дописывает код). В DOM каждой страницы, ≤ 30 узлов.
+// ≥ 37.5em панель 400 у правого нижнего угла (ui.css). Строки 56 (WriteList) — в <template id="tpl-napisat">: каркас
+// ≤ 450 узлов (60 §60.14), клон — при первом открытии (frame форм на click, до нативного command; L1 — просьба core);
+// без JS — копия в <noscript>. Часы и «Сейчас на связи» — в DOM (строку пишет frame при открытии; часы для клиента —
+// data-json строки, их читает и остров формы). В демо мессенджеры → /o-proekte/#messendzhery, в проде — data-msg.
 import { hoursText } from '~/lib/format';
-import { phoneText, telHref } from '~/lib/phone';
 import Sheet from '../ui/Sheet.astro';
-import Icon from '../ui/Icon.astro';
-import { company, SITE_DEMO } from '../layout/chrome-data';
+import WriteList from './WriteList.astro';
+import { company } from '../layout/chrome-data';
 
-const ext = SITE_DEMO ? {} : { target: '_blank', rel: 'noopener' };
 const hours = `${hoursText(company.hours)} по Москве`;
 ---
 
@@ -17,37 +16,12 @@ const hours = `${hoursText(company.hours)} по Москве`;
   <h2 slot="title" id="napisat-title">
     Написать или позвонить
   </h2>
-  <ul class="write" role="list" data-place="napisat">
-    <li>
-      <a href={telHref(company.phone)}>
-        <Icon name="phone" />
-        {`Позвонить ${phoneText(company.phone)}`}
-      </a>
-    </li>
-    <li>
-      <a href={company.channels.max.url} data-msg={SITE_DEMO ? undefined : 'max'} {...ext}>
-        <Icon name="max" />
-        Написать в MAX
-      </a>
-    </li>
-    <li>
-      <a href={company.channels.vk.url} data-msg={SITE_DEMO ? undefined : 'vk'} {...ext}>
-        <Icon name="vk" />
-        Написать во ВКонтакте
-      </a>
-    </li>
-    <li>
-      <a href={`mailto:${company.email.sales}`}>
-        <Icon name="message-circle" />
-        Написать на почту
-      </a>
-    </li>
-    <li>
-      <button class="write__cb" type="button" commandfor="lead" command="show-modal" value="callback">
-        Перезвоните мне
-      </button>
-    </li>
-  </ul>
+  <noscript>
+    <WriteList />
+  </noscript>
+  <template id="tpl-napisat">
+    <WriteList />
+  </template>
   <p class="write__hours">
     {hours[0]?.toUpperCase() + hours.slice(1)}
     <span class="write__air" data-json={JSON.stringify({ from: company.hours.from, to: company.hours.to, off: company.hours.off })}></span>

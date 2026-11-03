@@ -1,12 +1,14 @@
 ---
 // Витрина зоны convert (только `astro dev`, /dev/convert/): 12 форм inline, диалоги #lead по кнопкам с data-ctx,
-// бронь и «Сообщить», показ с лотом и VIP, B14 «Офис и запись» (офис, зал, сегменты), «Написать».
+// бронь и «Сообщить», показ с лотом и VIP, B14 «Офис и запись» (офис, зал, сегменты), «Написать», квиз #quiz
+// (B17, кнопка с контекстом ЖК как у QuizCard, #podbor в адресе открывает его при заходе).
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Button from '~/components/ui/Button.astro';
 import LeadForm from '~/components/forms/LeadForm.astro';
 import LeadFinal from '~/components/forms/LeadFinal.astro';
 import QuizBlock from '~/components/quiz/QuizBlock.astro';
+import Quiz from '~/components/quiz/Quiz.astro';
 import type { FormId, LeadContext } from '~/types/contracts';
 import { FORM_IDS } from '~/types/contracts';
 import { lotsOf } from '~/lib/catalog/indexes';
@@ -43,6 +45,15 @@ const salesStart = zhkById('vl')?.salesStart ?? undefined;
   <section class="site-hero container" slot="hero">
     <h1>Витрина convert</h1>
     <p class="lede">Формы, диалог #lead, бронь, «Написать». В dev обе версии дат D83 видны сразу (postbuild их не прячет).</p>
+  </section>
+  <QuizBlock surface="tint" />
+  <section class="container dev-convert" data-place="catalog">
+    <h2>Квиз #quiz</h2>
+    <p>
+      <Button variant="secondary" commandfor="quiz" command="show-modal" data-quiz data-ctx={JSON.stringify({ zhk: 'tz' })}>
+        Подобрать в «Тихом затоне» (как QuizCard)
+      </Button>
+    </p>
   </section>
   <section class="container dev-convert" data-place="lot">
     <h2>Диалоги #lead</h2>
@@ -103,5 +114,5 @@ const salesStart = zhkById('vl')?.salesStart ?? undefined;
     </div>
   </section>
   <LeadFinal form="viewing" zhk="tz" surface="dark" />
-  <QuizBlock surface="tint" quiz={false} />
+  <Quiz />
 </Base>

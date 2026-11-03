@@ -112,6 +112,8 @@ export interface FavItem {
   p?: number;
   /** «Кв. 118, корп. 4 · Тихий затон» — для проданных */
   l?: string;
+  /** Планировка `{zhk}-{slug}` (dict.fp): у проданной строка T29 ведёт на T07 (20 §20.21) */
+  fp?: string;
 }
 export interface CmpItem {
   id: string;

@@ -3,7 +3,7 @@
 // карточка офиса 5/12 (имя, адрес, часы, номер, → /kontakty/#marshrut; ЖК presale — демонстрационный зал и [Записаться
 // в демонстрационный зал]) + <LeadForm mode="inline" id="zayavka" place="final"> 7/12; прочие формы — одна форма 8/12.
 // Фон — столбец «Фон» 20 (`surface`); на `dark` форма — светлая карточка (поля кита — на светлом).
-import type { FormId, LeadContext, ZhkId } from '~/types/contracts';
+import type { FormId, LeadContext, Place, ZhkId } from '~/types/contracts';
 import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
@@ -21,8 +21,10 @@ interface Props {
   heading?: string;
   segments?: FormId[];
   surface?: 'base' | 'alt' | 'tint' | 'dark';
+  /** Место формы в заявке и целях (страницы зоны — kontakty, partneram) */
+  place?: Place;
 }
-const { form, zhk, office: officeId, context = {}, heading, segments, surface = 'base' } = Astro.props;
+const { form, zhk, office: officeId, context = {}, heading, segments, surface = 'base', place = 'final' } = Astro.props;
 const z = zhk ? zhkById(zhk) : undefined;
 const office = company.salesOffices.find((o) => o.id === (officeId ?? z?.office.id ?? 'office-main')) ?? company.salesOffices[0]!;
 const withOffice = form === 'viewing' || form === 'waitlist' || !!segments?.length;
@@ -74,7 +76,7 @@ const ctx: LeadContext = { ...context, ...(zhk ? { zhk } : {}) };
       </div>
     )}
     <div class="lead-final__form">
-      <LeadForm form={form} place="final" mode="inline" id="zayavka" context={ctx} heading={heading} segments={segments} />
+      <LeadForm form={form} place={place} mode="inline" id="zayavka" context={ctx} heading={heading} segments={segments} />
     </div>
   </div>
 </section>

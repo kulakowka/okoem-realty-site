@@ -3,7 +3,8 @@
 // (P1) — 303 сюда. noindex (T29 n). Без кода заявки и ПДн; демо — текст «это демо», прод — часы звонка (сроков не
 // обещаем). «Продолжить в MAX» — только при site.demo = false. С JS успех показывает сама форма.
 // LCP — h1: прочий текст первого экрана короче H1 (оговорка демо 14/20, строки «Что дальше» — по строке 14/20).
-// TODO(core): title и description — meta('T29') после влития SEO-слоя (H1 «Заявка принята» — 50 §50.8).
+// Title, description и H1 «Заявка принята» — meta('T29') (50 §50.8).
+import '~/styles/forms/critical/contact.css';
 import Base from '~/layouts/Base.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
 import Head from '~/components/seo/Head.astro';
@@ -12,21 +13,17 @@ import { company, SITE_DEMO } from '~/components/layout/chrome-data';
 import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
+import { meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
 
-const H1 = 'Заявка принята';
+const m = meta('T29', { path: Astro.url.pathname });
 const hours = `${hoursText(company.hours)} по Москве`;
 ---
 
 <Base page="ui" barProfile="default">
-  <Head
-    slot="head"
-    title={['Заявка принята: что дальше | Окоём', 'Заявка принята — Окоём']}
-    description="Заявка на сайте «Окоёма» принята. Менеджер позвонит в рабочее время, а пока можно выбрать квартиру или посмотреть, как добраться до офиса."
-    h1={H1}
-  />
+  <Head slot="head" {...m} />
   <section class="site-hero container" slot="hero">
-    <h1>{H1}</h1>
+    <h1>{tp(m.h1.main)}</h1>
     {SITE_DEMO ? <Disclaimer kind="demo" variant="form" /> : <p class="disclaimer">{tp(`Менеджер позвонит ${hours}.`)}</p>}
     <a class="btn btn--primary btn--l" href={url.kvartiry()} data-hero-cta>
       Выбрать квартиру

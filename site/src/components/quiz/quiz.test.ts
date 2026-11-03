@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import catalogJson from '../../.generated/catalog.json';
+import { company } from '../../data/company';
+import { lotsOf } from '../../lib/catalog/indexes';
+import { lotSlots, slotLotOfRow } from '../../lib/catalog/status';
+import { match, quizTokens } from '../../lib/match';
+import { normalize, parse } from '../../lib/query';
+import { leadSchema } from '../../lib/lead';
+import { leadRules } from '../forms/forms.config';
+import type { QuizAnswers } from '../../lib/storage';
+import type { ClientCatalog } from '../../types/catalog';
+import {
+  answered,
+  apply,
+  budgetText,
+  budgetValue,
+  catalogQuery,
+  parseBudget,
+  stepsFor,
+  summary,
+  valuesOf,
+  type QuizData,
+} from './quiz.config';
+import { quizData, quizLots } from './lots';
+
+const cat = catalogJson as unknown as ClientCatalog;
+const VIP = company.sales.vipThreshold;
+const LOTS = quizLots(cat);
+const DATA: QuizData = quizData(LOTS, VIP);
+const ids = (a: QuizAnswers) => stepsFor(a, DATA).map((s) => s.id);
+
+describe('quizLots — строки catalog.json → MatchLot', () => {
+  it('одна строка — один лот, id и статус = выдача catalog (страница есть)', () => {
+    expect(LOTS).toHaveLength(cat.rows.length);
+    const pages = new Map(lotsOf({ scope: 'pages' } as never).map((u) => [u.id, u]));
+    for (const l of LOTS) {
+      const u = pages.get(l.id);
+      expect(u, l.id).toBeDefined();
+      expect(l.free).toBe(u!.status === 'free');
+      expect(l.price).toBe(u!.price);
+      expect(l.plan.startsWith(`${l.zhk}-`)).toBe(true);
+    }
+  });
+  it('у строящихся — квартал ввода, у сданных — null; признаки и виды из словарей', () => {
+    for (const l of LOTS) {
+      expect(l.built ? l.ready : l.ready?.match(/^\d{4}-Q[1-4]$/)?.[0]).toBe(l.built ? null : l.ready);
+      for (const v of l.views) expect(cat.dict.vw).toContain(v);
+      for (const f of l.features) expect(cat.dict.ft).toContain(f);
+    }
+  });
+  it('слоты карточки по индексу строки — тот же лот (lotSlots ↔ id)', () => {
+    for (const l of LOTS.slice(0, 40)) {
+      const s = slotLotOfRow(cat, l.i);
+      expect(l.id.endsWith(`-${s.number}`)).toBe(true);
+      expect(lotSlots(s).price.replace(/\D/g, '')).toBe(String(l.price));
+    }
+  });
+});
+
+describe('quizData — варианты из каталога', () => {
+  it('5–9 корзин бюджета, последняя открыта; годы — по возрастанию, без сданных', () => {
+    expect(DATA.buckets.length).toBeGreaterThanOrEqual(5);
+    expect(DATA.buckets.length).toBeLessThanOrEqual(9);
+    expect(DATA.buckets[0]![0]).toBe(0);
+    expect(DATA.buckets.at(-1)![1]).toBeNull();
+    expect(DATA.years).toEqual([...DATA.years].sort());
+    expect(DATA.years.length).toBeGreaterThan(0);
+  });
+});
+
+describe('stepsFor — порядок и варианты шагов (80 §80.10.2)', () => {
+  it('6 шагов, 3а «Дети» — только при семейной ипотеке', () => {
+    expect(ids({})).toEqual(['who', 'bed', 'pay', 'budget', 'ready', 'want']);
+    expect(ids({ pay: 'family' })).toEqual(['who', 'bed', 'pay', 'family', 'budget', 'ready', 'want']);
+    expect(ids({ bed: 'premium', pay: 'family' })).not.toContain('family');
+  });
+  it('у премиального формата — свои способы покупки', () => {
+    const pay = (a: QuizAnswers) => stepsFor(a, DATA)[2]!.opts.map((o) => o.v);
+    expect(pay({})).toEqual(['mortgage', 'family', 'installment', 'cash', 'tradein', 'unknown']);
+    expect(pay({ bed: 'premium' })).toEqual(['cash', 'tradein', 'manager']);
+  });
+  it('бюджет — корзины каталога, срок — «сдан», годы, «не важно»; «Что важно» — до трёх, необязателен', () => {
+    const s = stepsFor({}, DATA);
+    const budget = s.find((x) => x.id === 'budget')!;
+    expect(budget.opts).toHaveLength(DATA.buckets.length);
+    expect(budget.opts.map((o) => parseBudget(o.v))).toEqual(DATA.buckets);
+    expect(s.find((x) => x.id === 'ready')!.opts.map((o) => o.v)).toEqual(['built', ...DATA.years.map(String), 'any']);
+    const want = s.at(-1)!;
+    expect([want.max, want.optional]).toEqual([3, true]);
+  });
+  it('тексты без числа вопросов (DU-38)', () => {
+    for (const st of stepsFor({ pay: 'family' }, DATA)) expect(`${st.q} ${st.hint ?? ''}`).not.toMatch(/\d+ (?:вопрос|шаг)/);
+  });
+});
+
+describe('apply · answered · valuesOf', () => {
+  const step = (id: string, a: QuizAnswers = {}) => stepsFor(a, DATA).find((s) => s.id === id)!;
+  it('смена спален на премиальный формат сбрасывает несовместимый способ покупки', () => {
+    expect(apply(step('bed'), { pay: 'mortgage' }, 'bed', ['premium']).pay).toBeUndefined();
+    expect(apply(step('bed'), { pay: 'cash' }, 'bed', ['premium']).pay).toBe('cash');
+  });
+  it('не семейная ипотека — без числа детей; флажки — не больше трёх', () => {
+    expect(apply(step('pay'), { pay: 'family', kids: 2 }, 'pay', ['cash'])).toEqual({ pay: 'cash' });
+    expect(apply(step('want'), {}, 'want', ['view', 'high', 'school', 'finish']).want).toEqual(['view', 'high', 'school']);
+  });
+  it('шаг «Дети» ответил только с under7; бюджет — корзиной', () => {
+    const fam = step('family', { pay: 'family' });
+    const a = apply(fam, { pay: 'family' }, 'kids', ['3']);
+    expect(a.kids).toBe(3);
+    expect(answered(fam, a)).toBe(false);
+    expect(answered(fam, a, false)).toBe(true);
+    expect(valuesOf(fam, a, true)).toEqual(['3', '1']);
+    const b = DATA.buckets[1]!;
+    const ab = apply(step('budget'), {}, 'budget', [budgetValue(b)]);
+    expect(ab.budget).toEqual(b);
+    expect(valuesOf(step('budget'), ab)).toEqual([budgetValue(b)]);
+    expect(answered(step('want'), {})).toBe(true);
+  });
+});
+
+describe('подписи и ссылка в каталог', () => {
+  it('корзины: «до», «от», диапазон — неразрывные пробелы и тире без переноса (U+2060)', () => {
+    const nb = (x: string) => x.replace(/ /g, '\u00a0').replace('–', '\u2060–\u2060');
+    expect(budgetText([0, 15e6])).toBe(nb('до 15 млн ₽'));
+    expect(budgetText([15e6, 19e6])).toBe(nb('15–19 млн ₽'));
+    expect(budgetText([80e6, null])).toBe(nb('от 80 млн ₽'));
+    expect(budgetText([14.5e6, 18e6])).toBe(nb('14,5–18 млн ₽'));
+  });
+  it('ответы строкой; «не знаю» и «не важно» не показываем', () => {
+    const a: QuizAnswers = { who: 'couple', bed: 'any', pay: 'cash', budget: [15e6, 19e6], ready: 'any', want: ['view'] };
+    expect(summary(a)).toEqual(['Для себя или пары', 'Без кредита', budgetText([15e6, 19e6]), 'Вид на лес или воду']);
+    expect(summary({ bed: 'premium', ready: '2027' })).toEqual(['Пентхаус или таунхаус', 'Сдача в\u00a02027']);
+  });
+  it('query каталога проходит грамматику lib/query.ts без потерь', () => {
+    const cases: [QuizAnswers, string | undefined, string][] = [
+      [{ bed: '2', budget: [15e6, 19e6], ready: '2027' }, undefined, 'bedrooms=2&price=15-19&ready=2027'],
+      [{ bed: 'any', budget: [0, 14e6], ready: 'built' }, 'tz', 'zhk=tz&price=-14&ready=built'],
+      [{ bed: 'premium', budget: [80e6, null], ready: 'any' }, undefined, 'price=80-'],
+    ];
+    for (const [a, z, q] of cases) {
+      const s = normalize(catalogQuery(a, z));
+      expect(s).toBe(q);
+      expect(normalize(parse(s))).toBe(s);
+    }
+  });
+});
+
+describe('заявка «Прислать подборку» из результата', () => {
+  it('quiz + quizLots подборки проходят схему формы quiz (без under7 и детей)', () => {
+    const a: QuizAnswers = { who: 'family', bed: '2', pay: 'family', kids: 3, budget: [...DATA.buckets[1]!], ready: 'any', want: ['view'] };
+    const zhk = Object.fromEntries(['sg', 'sl', 'tz', 'oy'].map((z) => [z, { premium: false, parking: true, school: true }]));
+    const r = match({ answers: a, lots: LOTS, zhk, vipFrom: VIP });
+    expect(r.lots.length).toBeGreaterThanOrEqual(3);
+    const quiz = quizTokens(a);
+    expect(quiz.join(' ')).not.toMatch(/under7|kids/);
+    const schema = leadSchema(leadRules());
+    const base = {
+      kind: 'lead',
+      v: 1,
+      form: 'quiz',
+      segment: 'retail',
+      place: 'quiz',
+      code: 'K4F2Q7',
+      page: '/kvartiry/',
+      lotStatusChecked: false,
+      attr: {},
+      consent: { pd: true, ad: false, pdDoc: 'soglasie-pd@1', ts: '2026-11-03T12:00:00+03:00' },
+      hp: '',
+      fillMs: 4000,
+      phone: '+79990000000',
+      phoneCountry: 'RU',
+    };
+    const ok = schema.safeParse({ ...base, quiz, quizLots: r.lots.map((l) => l.id) });
+    expect(ok.success, JSON.stringify(ok.error?.issues)).toBe(true);
+  });
+});

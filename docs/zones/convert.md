@@ -5,19 +5,35 @@
 
 ## Этап 1 из 2 «Формы и каналы» (03.11.2026)
 
-| Проверка | Итог |
-|---|---|
-| `astro check` | ✅ 0 / 0 / 0 (225 файлов) |
-| `vitest run` | ✅ 42 файла, 636 тестов (зоны — 9 файлов, 116: lead × 12 форм, payload, hours, mask, attr, storage, match 30 сценариев, goals, forms.config, code 10 000) |
-| сборка зоны (`zone.sh build convert`, audit · open) | ✅ 4 страницы, postbuild без предупреждений |
-| `budget.mjs` | ✅ 0 ошибок: L2 frame 2,56 КБ br (core 2,0 + forms ≈ 0,56; ≤ 3,4), остров `lead-form` 5,22 (≤ 6) + по намерению `open` 0,64 (первый command) и `payload` 1,75 (первый ввод), `attr` 0,72 (idle); каркас 441 узел (≤ 450); CSS зоны 2,23 КБ br (≤ 2,5), `site.css` 5,5 |
-| html-validate (`.htmlvalidate.json`) | ✅ 0 на `/`, `/zapis-na-prosmotr/`, `/spasibo/` |
-| Lighthouse 13.6 mobile (h2.mjs, load ≈ 13–27) | ✅ `/zapis-na-prosmotr/` 100/100/100/100 · LCP 0,93 с (h1) · TBT 0 · CLS 0 · крит. 51,7 КБ; `/spasibo/` 100/100/100/100 · LCP 0,94 с (h1) · CLS 0 |
-| axe (wcag2a/aa, 21, 22aa, best-practice) | ✅ 0 на 390 и 1440: страница записи, ошибки + `<details>`, `#napisat`, `#lead` callback, `#lead` с ошибками |
-| overflow | ✅ 0 на 320, 360, 390, 1024, 1440 (`/zapis-na-prosmotr/`, `/spasibo/`) |
-| first-screen диалога показа с чипом лота | ✅ кнопка 490–546 при 375 × 553 и 360 × 640 |
-| Сборка в браузере (Chrome) | ✅ консоль пуста; `lead:stub` {code, payload}; при отправке 0 запросов (чанк отправки — с первым вводом); префилл строкой; Esc закрывает `#lead`, фон — нет |
-| `zone-guard convert` | ✅ чисто |
+| Проверка                                            | Итог                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `astro check`                                       | ✅ 0 / 0 / 0 (225 файлов)                                                                                                                                                                                                                                             |
+| `vitest run`                                        | ✅ 42 файла, 636 тестов (зоны — 9 файлов, 116: lead × 12 форм, payload, hours, mask, attr, storage, match 30 сценариев, goals, forms.config, code 10 000)                                                                                                             |
+| сборка зоны (`zone.sh build convert`, audit · open) | ✅ 4 страницы, postbuild без предупреждений                                                                                                                                                                                                                           |
+| `budget.mjs`                                        | ✅ 0 ошибок: L2 frame 2,56 КБ br (core 2,0 + forms ≈ 0,56; ≤ 3,4), остров `lead-form` 5,22 (≤ 6) + по намерению `open` 0,64 (первый command) и `payload` 1,75 (первый ввод), `attr` 0,72 (idle); каркас 441 узел (≤ 450); CSS зоны 2,23 КБ br (≤ 2,5), `site.css` 5,5 |
+| html-validate (`.htmlvalidate.json`)                | ✅ 0 на `/`, `/zapis-na-prosmotr/`, `/spasibo/`                                                                                                                                                                                                                       |
+| Lighthouse 13.6 mobile (h2.mjs, load ≈ 13–27)       | ✅ `/zapis-na-prosmotr/` 100/100/100/100 · LCP 0,93 с (h1) · TBT 0 · CLS 0 · крит. 51,7 КБ; `/spasibo/` 100/100/100/100 · LCP 0,94 с (h1) · CLS 0                                                                                                                     |
+| axe (wcag2a/aa, 21, 22aa, best-practice)            | ✅ 0 на 390 и 1440: страница записи, ошибки + `<details>`, `#napisat`, `#lead` callback, `#lead` с ошибками                                                                                                                                                           |
+| overflow                                            | ✅ 0 на 320, 360, 390, 1024, 1440 (`/zapis-na-prosmotr/`, `/spasibo/`)                                                                                                                                                                                                |
+| first-screen диалога показа с чипом лота            | ✅ кнопка 490–546 при 375 × 553 и 360 × 640                                                                                                                                                                                                                           |
+| Сборка в браузере (Chrome)                          | ✅ консоль пуста; `lead:stub` {code, payload}; при отправке 0 запросов (чанк отправки — с первым вводом); префилл строкой; Esc закрывает `#lead`, фон — нет                                                                                                           |
+| `zone-guard convert`                                | ✅ чисто                                                                                                                                                                                                                                                              |
+
+## Этап 2 из 2 «Квиз и страницы» (03.11.2026)
+
+| Проверка                                 | Итог                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `astro check`                            | ✅ 0 / 0 / 0 (305 файлов)                                                                                                                                                                                                                                                                                  |
+| `vitest run`                             | ✅ 68 файлов, 921 тест (зона — 131: + `quiz.test.ts` 15 — `quizLots` ↔ выдача, корзины 5–9, порядок шагов и 3а, `apply`/`valuesOf`, подписи без переноса, query ↔ `lib/query.ts`, заявка `quiz` проходит zod)                                                                                              |
+| сборка зоны (audit · open)               | ✅ 7 страниц, postbuild без предупреждений                                                                                                                                                                                                                                                                 |
+| `budget.mjs`                             | ✅ 0 ошибок: каркас **429** (было 441: `#napisat` в `<template>`); frame 2,72 КБ br; `quiz-flow` 4,87 (≤ 6) + чанк `result` 6,61 (с `catalog.json`, по требованию); `lead-form` 5,65; доля форм в `site.css` 2,14 КБ br (≤ 2,5; `contact-*` — инлайн 0,8 на своих 4 страницах)                             |
+| html-validate                            | ✅ 0 на `/`, `/kontakty/`, `/partneram/`, `/zapis-na-prosmotr/`, `/spasibo/`, `/404.html` (шаблоны квиза — с заглушками-текстом)                                                                                                                                                                           |
+| Lighthouse 13.6 mobile (load 75–139)     | ✅ 100/100/100/100 все четыре: `/kontakty/` LCP 0,92 · `/partneram/` 0,93 · `/zapis-na-prosmotr/` 0,93 · `/spasibo/` 0,92; TBT 0, CLS 0, LCP-узел — h1, крит. 55–68 КБ                                                                                                                                     |
+| axe (wcag2a/aa, 21, 22aa, best-practice) | ✅ 0: квиз шаг 1, шаг 3а, результат, ошибка JSON (390, 360); `#napisat`                                                                                                                                                                                                                                    |
+| overflow                                 | ✅ 0 из 20 (4 страницы × 320, 360, 390, 1024, 1440)                                                                                                                                                                                                                                                        |
+| Глазами (360 и 1440)                     | ✅ 4 страницы; квиз — шаги, 3а с «Нет», результат обычный/VIP (блок ВЛ), «Прислать подборку» поверх, ошибка JSON                                                                                                                                                                                           |
+| Поведение квиза (Chrome, сборка)         | ✅ `#podbor` при заходе открывает, фокус на `<legend>`; стрелки — без автоперехода, «Далее» Enter; Esc и «Назад» браузера закрывают и снимают `#podbor`; после перезагрузки — «Продолжить с шага N»; `prog` family+under7 → `{family, children}`; JSON `abort` → «Не получилось подобрать.»; консоль пуста |
+| `zone-guard convert`                     | ✅ чисто                                                                                                                                                                                                                                                                                                   |
 
 ## Что сделано
 
@@ -33,6 +49,20 @@
 - **lib:** `lead.ts` (zod `LeadPayload`, `leadSchema(rules)` — обязательность по 12 формам, `showroom` только ЖК с залом, `waitlist` только `presale`, `adDoc ⟺ ad`, ≤ 32 КБ; `PLACES` = `Place`) · `code.ts` (crypto, 31 символ) · `hours.ts` (МСК = UTC+3, `whenText`, `onAirText`, `slotsOf`, `slotDate`, Intl для дат) · `mask.ts` (RU/KZ, 12 кодов + `ZZ`, 8–15 цифр, курсор) · `attr.ts` (first/last, 10 каналов, TTL 90 дней, без импортов) · `storage.ts` (`STORAGE` реестр, ls/ss с памятью и `data-store="0"`, `fav`/`cmp` `{v:1, items}`, `readQuiz`, `onStore`) · `metrika.ts` (`loadMetrika(ID)`, слушает `goal`/`param`) · `match.ts` (корзины, отбор, оценка 0,35/0,25/0,15/0,15/0,10, ≤ 2 на планировку, разбавление ЖК, ослабление, VIP, `quizProgram`, `quizTokens`) · `data/goals.ts` (20 целей, параметры, `leadGoal`).
 - **Страницы:** `/zapis-na-prosmotr/` (T27: H1 одним блоком, форма `viewing` inline `#zayavka` на светлой карточке 7/12, сбоку — как проходит показ, офисы, «Что взять с собой», видео) · `/spasibo/` (T29, noindex: H1, демо-оговорка, [Выбрать квартиру], «Что дальше»). Витрина — `/dev/convert/` (12 форм, notify, VIP, showroom, диалоги, B14, B17).
 
+### Этап 2
+
+- **Квиз** (80 §80.10, 70 §70.14.6, D52, D91 п. 3): `quiz/Quiz.astro` — `<dialog id="quiz" closedby="closerequest">` (< 64em — 100dvh, ≥ 64em — 720 × ≤ 760), шапка «Подбор квартиры» + «Шаг N из M» + `<progress>` (визуально — сегменты 4 px), тело с прокруткой, низ «Назад · Далее»; без JS — подпись и [Выбрать квартиру]; `tpl-quiz-step`, `tpl-quiz-result` (`QuizResult.astro`), `tpl-lead-quiz` (форма `quiz` для общего `#lead`). Варианты бюджета и годы сдачи — SSR из того же `catalog.<hash>.json` (`lots.ts`: `quizLots()` строки → `MatchLot`, `quizData()` → `quizBuckets()`), признаки ЖК (`premium`, паркинг, школа ≤ 18 мин пешком) и порог VIP — `data-json`.
+  - `quiz.config.ts` — шаги (3а «Дети» при `pay=family`, у `premium` свои способы покупки), `apply`/`answered`/`valuesOf`, `summary()`, `catalogQuery()` (ключи в порядке `lib/query.ts`), тексты `QT`.
+  - `islands/quiz-flow.ts` (4,87 КБ br): автопереход 250 мс только от указателя, «до трёх» блокирует прочие флажки, `quiz.v1` после каждого выбора и шага (`under7` — только в памяти), «Продолжить с шага N» / готовый результат, `#podbor` — `pushState`, `popstate` закрывает; цели `quiz_start {place}`, `param quiz_step {n, id}`, `quiz_result_view {count, vip, relaxed}`; место — `data-place` кнопки, ЖК контекста — `data-ctx {zhk}` (QuizCard).
+  - `result.ts` (чанк по требованию вместе с JSON, 8 с таймаут): `match()` + карточки слотами `lotSlots()` catalog (план, «2-комн. (евро-3) · 61,8 м²», цена, ЖК · этаж, ключи, ≤ 3 бейджа совпадений `wantHits()`), Dz только ЖК результата + `price`; не VIP — [Прислать подборку] `{quizLots, quiz}` + [Записаться на показ этих квартир] `{quizLots}`; VIP — [Приватный показ…] первым + блок «Скоро: «Высокий луг»» (до `salesStart`); 0 — [Перезвоните мне] `{label}`; «Сохранить в избранное» (`fav` со снимком `{p, l, fp}`), «Отправить близким» (`/izbrannoe/?ids=`, share/копия), [Ещё N в каталоге] с query. Кнопки заявки — в низ диалога.
+  - `match.ts`: дженерик `match<L>()` (лоты острова с индексом строки), `wantHits()` — ключи бейджей.
+  - B17 `QuizBlock` — CTA Primary, тексты через `tp()`. `frame.ts` будит `<quiz-flow>` при `#podbor` в адресе.
+- **T27 `/kontakty/`**: H1 `meta('T27')` «Контакты» + `.rest`, ◀ номер `tel:`; карточка офиса (часы, имя, адрес, телефон, почта, MAX, ВК, [Написать или позвонить] → `#napisat`; ≥ 64em — sticky) + «Как добраться» `#marshrut` (`LocationScheme portfolio`, «На машине», «На метро и такси»); павильоны ТЗ, ОЯ и зал ВЛ на подложке ЖК (зал — [Записаться в демонстрационный зал] `{zhk:'vl', format:'showroom'}`); Dz застройщиков + строка агента (D81) + «Реквизиты →» при публикации; B14 `callback` «Перезвоним вам». Бар — `kontakty`; JSON-LD — `graph('T27')` (ContactPage, RealEstateAgent).
+- **T27 `/partneram/`**: H1 «Агентам и брокерам» + `.rest` (30 дней / 90 после показа / до 5 %), ◀ [Зафиксировать клиента] → `#zayavka`; «Фиксация» (3 факта serif), «Комиссия» — таблица по ЖК со стадией-бейджем (у `presale` — две версии D83), «Как работаем» 4 шага; B14 `partner`.
+- **`/zapis-na-prosmotr/`, `/spasibo/`** — на `meta()` core; запись — H1 `.main` + `.rest` (3–4 строки на 360–412, LCP), форма ≥ 64em sticky.
+- **`#napisat`**: строки (`WriteList.astro`) — в `<template id="tpl-napisat">` (каркас −12 → 429) + копия в `<noscript>`; клон — frame на `click` в capture-фазе (до нативного command) и при `#napisat[open]` до загрузки frame. Часы и «Сейчас на связи» — в DOM (их читает и остров формы).
+- **`LeadFinal`**: проп `place` (страницы зоны — `kontakty`, `partneram`). **`storage.ts`**: `FavItem.fp` — планировка для проданных (просьба catalog).
+
 ## Как запускать
 
 ```bash
@@ -44,9 +74,13 @@ bash site/scripts/qa/zone.sh dev convert                                 # http:
 cd site
 npx vitest run src/lib/{lead,hours,mask,attr,storage,match,code}.test.ts src/data/goals.test.ts src/components/forms
 node scripts/budget.mjs --dist ../../../.builds/convert
-node scripts/qa/lh.mjs https://localhost:4407 dist-report/lh --form mobile /zapis-na-prosmotr/ /spasibo/
-node scripts/qa/shot.mjs https://localhost:4407 dist-report/shots --widths 360,1440 /zapis-na-prosmotr/ /spasibo/
+npx vitest run src/components/quiz src/lib/match.test.ts
+node scripts/qa/lh.mjs https://localhost:4407 dist-report/lh --form mobile --runs 1 T27:kontakty T27:partneram T27:zapis-na-prosmotr T29:spasibo
+node scripts/qa/shot.mjs https://localhost:4407 dist-report/shots --widths 360,1440 /kontakty/ /partneram/ /zapis-na-prosmotr/ /spasibo/
+bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/zone.sh accept convert
 ```
+
+Квиз в сборке зоны: своих страниц с `<Quiz>` у зоны нет (только T01, T15, T16 — complex, catalog); для проверки — `<QuizBlock /><Quiz />` в `pages/index.astro` локально (не коммитить) или `/dev/convert/` в `astro dev`.
 
 ## Решения и отклонения
 
@@ -54,24 +88,31 @@ node scripts/qa/shot.mjs https://localhost:4407 dist-report/shots --widths 360,1
 2. **import() только без зависимостей.** `no-preload-helper` core снимает `__vitePreload` лишь в форме `(() => import(x), __VITE_PRELOAD__)`; при `__vite__mapDeps([…])` или `.then` внутри обёртки чанк остаётся с `import {t} from boot`, а boot экспорт теряет — frame падает с SyntaxError. Поэтому: остров будит L1 (`focusin` на `<lead-form>`), чанки `open`, `attr`, `hours`, `metrika`, `payload` — без статических импортов, вызов через функцию-шлюз. Просьба core — плагин.
 3. **Остров ≤ 6 КБ:** тексты ошибок и коды стран — SSR (`#tpl-lead-err`), даты — Intl, сборка заявки и транспорт — чанк `payload` (1,75 КБ, грузится на первом вводе: при отправке 0 запросов). Сценарий «ввод → отправка» целиком — 5,22 + 1,75.
 4. **`attr.ts` и `payload.attrOf()`** — одно правило TTL дважды (frame не тянет остров, остров — attr-чанк); тест `attr.test.ts` сверяет.
-5. **LCP — h1:** на `/zapis-na-prosmotr/` H1 «Запись на показ квартиры — в офисе продаж, ЖК или по видео» одним блоком (с H1-split и лидом LCP-узлом были `p.lede`, затем подпись согласия); на `/spasibo/` текст первого экрана — 14/20 короткими строками.
-6. **`fav.v1`** — формат 80 §80.12 `{v:1, items:[{id, t, p?, l?}]}` (20 §20.21 даёт `{id, t, title, zhk, plan}` — по ядру модуль конверсии владелец хранилища).
+5. **LCP — h1:** у T27 зоны H1 = `meta().h1.main` + `.rest` длиной 2–4 строки на 360–412 (`.rest` — блок в H1, Chrome считает LCP-узлом `span` внутри h1 — `lcpMatches`): короткий `.main` («Контакты») проиграл бы абзацу или подписи согласия первого экрана. `.rest` пока задаёт страница (`m.h1.rest ?? …`, просьба core — в `companyMeta`). На `/partneram/` лид «Фиксации» убран — повторял `.rest` и спорил за LCP; на `/spasibo/` текст первого экрана — 14/20 короткими строками.
+6. **`fav.v1`** — формат 80 §80.12 `{v:1, items:[{id, t, p?, l?, fp?}]}` (`fp` — планировка для строки проданной T29, просьба catalog; 20 §20.21 даёт `{id, t, title, zhk, plan}` — по ядру модуль конверсии владелец хранилища).
 7. **Цели** — DOM-события `goal`/`param` (как `goal()` core): Метрика (`loadMetrika(ID)`) слушает их после согласия; остров не импортирует ни frame, ни metrika.
 8. **Сводка ошибок** — строка статуса над кнопкой (`.lead__status`), поля — `aria-invalid` + `.field__err`; ссылки сводки ведут фокус на поле.
 9. Мелочь lightningcss: `grid-row: 1; grid-column: 1` сворачивается и теряет колонку — «другая страна» в строке лейбла сделана `position: absolute`.
+10. **CSS страниц зоны — `forms/critical/contact.css`** (60 §60.7 `<zone>/critical/<шаблон>.css`, импорт в 4 `pages/`, инлайн +0,8 КБ → 7,5 ≤ 9): в `site.css` доля форм с ним была 2,76 КБ br при норме 2,5 (80 §80.0); первой строкой — порядок `@layer` (инлайн страницы встаёт раньше `reset.css`, иначе `components` слабее `reset`).
+11. **Квиз: остров + чанк.** Шаги, хранилище и навигация — в острове (4,87); подбор, слоты карточки catalog и `catalog.json` — чанк `result.ts`, грузится сразу при определении острова (к результату готов). У чанка нет общих с островом модулей (тексты и ответы — аргументами) — иначе `__vite__mapDeps`.
+12. **Повторное открытие в той же вкладке** — тот же экран (шаг или результат); «Продолжить с шага N» — после перезагрузки (из `quiz.v1`). `quiz.v1` пишется и на переходе шага — иначе «Продолжить» показывал бы шаг последнего ответа.
+13. **Шаблоны квиза валидны** (html-validate смотрит и `<template>`): прототипы с текстом-заглушкой, план — `<span>` (остров ставит `<img>` — без `src=""`).
+14. **Таблица комиссии — `<section class="data-table" aria-label tabindex="0">`** вместо `div role="region"` (`prefer-native-element`).
 
 ## Заглушки и TODO
 
-- `TODO(core)` в `pages/{zapis-na-prosmotr,spasibo}/index.astro`: title/description/H1 — `meta('T27'|'T29', {path})` после влития SEO-слоя core (сейчас — по 50 §50.8 руками; H1 записи должен остаться ≥ 2 строк — LCP).
-- Квиз (`Quiz`, `quiz-flow`, `QuizResult`, `quiz.config.ts`), `/kontakty/`, `/partneram/` — этап 2 (`TODO(convert)` в заглушках core-путей остаются).
-- `match.ts` получает `MatchLot[]` — раскладка строк `catalog.<hash>.json` (`decode()` catalog) — в острове квиза, этап 2.
-- Прод-тексты успеха (`{code}`, `{when}`) готовы, проверены только тестами (в демо не показываются, D86 п. 4).
+- `TODO(core)` в `pages/{kontakty,partneram,zapis-na-prosmotr}/index.astro`: `.rest` H1 — в `companyMeta` (`m.h1.rest ?? …` уйдёт сам; строки — в просьбе). До этого e2e `pages-structure` «H1 = meta().h1» на этих эталонах разошёлся бы (сейчас они `pending` — диагностика).
+- `TODO(core)` в `/partneram/`: Primary бара «Фиксация» → `#zayavka` (D97, `MobileBar`).
+- `TODO(convert)` у соседей закрываются: `MobileBar` (core) — `#quiz` готов; `actions.ts` (core) → `lib/storage.ts`; `zhk/stub/QuizBlock` (complex); `catalog/store.ts`, `FinalBlock` (catalog) — см. «Входящие».
+- `LocationScheme portfolio` на `/kontakty/` — заглушка plans («Схема локации появится вместе с зоной plans»).
+- Прод-тексты успеха (`{code}`, `{when}`) готовы, проверены только тестами (в демо не показываются, D86 п. 4). E2E квиза (80 §80.17 п. 6) — у qa (хуки ниже).
 
 ## Просьбы (`.builds/inbox/`)
 
-- **core:** плагин `no-preload-helper` (mapDeps и `.then`); D на `callback` шаблоном; `frame/actions.ts` → `fav`/`cmp` из `lib/storage.ts`; API загрузки острова из frame (сейчас — `focusin`); `<html data-pd-ver data-ad-ver>` — из frontmatter content.
-- **qa:** `lint-styles` падает EISDIR на симлинке `src/assets/media` в worktree; снять `pending` у T27 `zapis-na-prosmotr`, T29 `spasibo`; e2e — чанк отправки грузится на первом вводе.
-- **complex, catalog, lot, buy:** API B14/B17, `#lead`, `data-ctx`, даты D83 для `waitlist`/`showroom`, ключи хранилища, `param('family_check')`.
+- **core** (этап 1): плагин `no-preload-helper` (mapDeps и `.then`); D на `callback` шаблоном; `frame/actions.ts` → `fav`/`cmp` из `lib/storage.ts`; API загрузки острова из frame (сейчас — `focusin`); `<html data-pd-ver data-ad-ver>` — из frontmatter content.
+- **core** (этап 2): `.rest` в `companyMeta` для `kontakty`, `zapis-na-prosmotr`, `partneram`; строка в L1 — клон `tpl-napisat` на месте шаблона; `MobileBar` `home` — `#quiz` на T01.
+- **qa:** снять `pending` у T27 `kontakty`, `zapis-na-prosmotr`, `partneram`, T29 `spasibo` (сданы: LH 100 × 4); e2e квиза — селекторы и сценарий 6; чанк отправки грузится на первом вводе.
+- **complex:** B17 — `~/components/quiz/QuizBlock.astro` вместо заглушки, `<Quiz />` на T01. **catalog:** `FavItem.fp`, B14 T25/T26/T29 через `LeadFinal`.
 
 ## Входящие (ответы)
 
@@ -80,5 +121,10 @@ node scripts/qa/shot.mjs https://localhost:4407 dist-report/shots --widths 360,1
 - **buy:** `family_check` — параметр, не цель: `param('family_check', {result})` из `~/lib/metrika` (событие `param`). `#zayavka` с `data-ctx {purchase, calc}` — frame сливает в форму на клике (менять атрибут до клика — достаточно); `callback` с `data-ctx {purchase:'installment', lotId}` — ок. `data-carry` → `?price=` — catalog (`carry`).
 - **qa — first-screen [dialog]:** кнопка отправки диалога показа — единственная `button[type=submit]` формы; при 375 × 553 с чипом лота — 490–546. Сценарий `form`: `[commandfor="lead"][value="viewing"]` → `#lead[open] form` — так и есть; остров грузится через L1 сразу после открытия.
 - **core — meta()/graph():** перейду на `meta()` после влития (страницы зоны — T27, T29); для T27 `zapis-na-prosmotr` H1 нужен ≥ 2 строк при 360–412, иначе LCP-узлом станет подпись согласия первого экрана.
+- **core — `#napisat` в `<template>`** ✅ `<template id="tpl-napisat">` внутри `.sheet__body` (+ копия в `<noscript>`), диалог и заголовок — в DOM; каркас 441 → 429. Клон сейчас делает frame форм (capture `click` по `[commandfor="napisat"]` и `#napisat[open]` при старте). В L1 — одна строка (идемпотентно с frame): `const t = document.getElementById('tpl-napisat'); t?.replaceWith(t.content.cloneNode(true))` на клике `commandfor="napisat"` (не `body.append` — диалог уже в DOM).
+- **core — meta()/graph()** ✅ все 4 страницы зоны: `<Head {...meta(t, {path})} />`, JSON-LD по умолчанию; H1 из `m.h1` (+ `.rest`, см. просьбу).
+- **catalog — `FavItem.fp`** ✅ `fp?: string` (`{zhk}-{slug}` из `dict.fp`); квиз пишет снимок `{id, t, p, l, fp}`. **B14 T25/T26/T29:** `<LeadFinal form="commercial"|"parking" surface="tint" />` (без `zhk` — центральный офис; `form` не `viewing` и без `segments` — одна форма 8/12 без карточки офиса; `data-ctx {unit, zhk}` / `{zhk, label}` у ссылки `#zayavka` сливается на клике). T29: [Записаться на показ этих квартир] `commandfor="lead" command="show-modal" value="viewing" data-place="izbrannoe|sravnenie" data-ctx='{"favorites":[…]}'` — так и работает (страница — `leadForms` с `viewing`).
+- **catalog — квиз на T15, T16:** `<Quiz />` без пропсов; кнопки — `commandfor="quiz" command="show-modal" data-place="catalog|empty"` (место берётся с кнопки или ближайшего `[data-place]`), ЖК контекста — `data-ctx='{"zhk":"tz"}'` на кнопке.
+- **оркестратор — прерванный этап** ✅ продолжил из рабочей копии (16 путей), `main` влит (core этапа 2).
 
 - accept 2026-11-03 19:19 · `39cce88` · verify --zone convert: ❌ красный (dist-report/verify.md) — единственный красный гейт `lint-styles`: EISDIR на симлинке `src/assets/media` в worktree (скрипт qa, просьба в inbox qa); правила модуля по файлам зоны — 0; check, unit 636, zone-guard, contract — зелёные; до сборки, budget и LH verify не дошёл — они прогнаны вручную (таблица выше)

@@ -1,6 +1,7 @@
 // Часть frame L2 зоны convert (§7.3 Ж, ≤ 0,8 КБ br, 80 §80.2.2–80.2.3, §80.9): command у #lead и ссылки #zayavka →
 // open.ts (по требованию; загрузка начинается уже на pointerdown по кнопке), submit до острова (ждём его → requestSubmit()), кнопки без JS снимаем
-// с disabled, tel: (копия на десктопе) и почта — цели, «Сейчас на связи» в #napisat, attr (idle) и Метрика (согласие).
+// с disabled, tel: (копия на десктопе) и почта — цели, #napisat — строки из <template> и «Сейчас на связи», attr (idle)
+// и Метрика (согласие), #podbor — будим квиз.
 // Остров lead-form грузит L1 (boot) по намерению; frame будит его тем же focusin, если в сессии есть контакт или
 // черновик (префилл, 3.3.7). import() — только чанков без зависимостей и через функцию-«шлюз» (без `.then` в том же
 // выражении): иначе Vite оставляет __vitePreload с __vite__mapDeps, а плагин core (no-preload-helper) его не снимает.
@@ -13,11 +14,22 @@ const hours = () => import('~/lib/hours');
 const attr = () => import('~/lib/attr');
 const metrika = () => import('~/lib/metrika');
 
+/** Строки #napisat из <template id="tpl-napisat"> на место шаблона (один раз; L1 может сделать это раньше) */
+const fillWrite = () => {
+  const t = document.getElementById('tpl-napisat') as HTMLTemplateElement | null;
+  t?.replaceWith(t.content.cloneNode(true));
+};
+
 /** Открыть #lead с формой источника (value кнопки, умолчание — callback) */
 export const openLead = (src?: HTMLElement) => void open().then((m) => m.openLead(src));
 
 export function initForms(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-nojs-off]').forEach((b) => (b.disabled = false));
+  if ((document.getElementById('napisat') as HTMLDialogElement | null)?.open) fillWrite(); // открыли до frame
+  // #podbor при заходе или по ссылке на странице с квизом (80 §80.10.1): будим <quiz-flow> через L1 — он откроет #quiz
+  const podbor = () => location.hash === '#podbor' && document.querySelector('quiz-flow')?.dispatchEvent(new FocusEvent('focusin'));
+  podbor();
+  addEventListener('hashchange', podbor);
   addEventListener('pointerdown', (e) => (e.target as Element).closest?.('[commandfor="lead"]') && void open(), {
     capture: true,
     passive: true,
@@ -32,13 +44,15 @@ export function initForms(): void {
         e.stopPropagation();
         return openLead(b);
       }
-      if (t.closest?.('[commandfor="napisat"]'))
+      if (t.closest?.('[commandfor="napisat"]')) {
+        fillWrite(); // capture-фаза: до нативного command — шторка открывается уже со строками
         void hours().then((h) => {
           const s = document.querySelector<HTMLElement>('.write__air')!;
           const hs = JSON.parse(s.dataset.json!);
           s.textContent = h.onAirText(Date.now(), hs);
           s.classList.toggle('write__air--on', h.inHours(Date.now(), hs));
         });
+      }
       const a = t.closest?.<HTMLAnchorElement>('a[href]');
       if (!a) return;
       const place = a.closest<HTMLElement>('[data-place]')?.dataset.place ?? 'page';

@@ -29,17 +29,17 @@ export interface ZhkInfo {
   /** Школа ≤ 1 500 м */
   school: boolean;
 }
-export interface MatchInput {
+export interface MatchInput<L extends MatchLot = MatchLot> {
   answers: QuizAnswers;
-  lots: readonly MatchLot[];
+  lots: readonly L[];
   zhk: Readonly<Record<string, ZhkInfo>>;
   /** ЖК контекста (QuizCard с одним ЖК) */
   context?: string;
   vipFrom: number;
 }
 export type Relax = 'budget' | 'ready' | 'bed' | 'want';
-export interface MatchResult {
-  lots: MatchLot[];
+export interface MatchResult<L extends MatchLot = MatchLot> {
+  lots: L[];
   /** Всего подходящих (до среза 6) */
   count: number;
   vip: boolean;
@@ -95,20 +95,27 @@ function bedScore(l: MatchLot, a: QuizAnswers, tol: number): number {
   return d === 0 ? 1 : d <= tol ? 0.4 : 0;
 }
 
-/** Совпавшие «Что важно» / выбранные; ничего не выбрано — 1 */
-function wantScore(l: MatchLot, want: readonly string[], z: ZhkInfo | undefined): number {
-  if (!want.length) return 1;
-  const has: Record<string, () => boolean> = {
-    view: () => l.views.includes('water') || l.views.includes('forest'),
-    terrace: () => l.features.includes('terrace') || l.features.includes('garden'),
-    high: () => l.floor >= Math.ceil((2 / 3) * l.floors),
-    master: () => l.features.includes('masterBedroom'),
-    finish: () => l.finish === 'final' || l.finish === 'design',
-    parking: () => !!z?.parking,
-    school: () => !!z?.school,
-  };
-  return want.filter((w) => has[w]?.()).length / want.length;
+/** Совпадения «Что важно» лота: ключи бейджей (вид — water/forest, терраса — terrace/garden, прочие — как в ответе) */
+export function wantHits(l: MatchLot, want: readonly string[], z: ZhkInfo | undefined): string[] {
+  const out: string[] = [];
+  for (const w of want) {
+    if (w === 'view') out.push(...['water', 'forest'].filter((v) => l.views.includes(v)).slice(0, 1));
+    else if (w === 'terrace') out.push(...['terrace', 'garden'].filter((f) => l.features.includes(f)).slice(0, 1));
+    else if (
+      (w === 'high' && l.floor >= Math.ceil((2 / 3) * l.floors)) ||
+      (w === 'master' && l.features.includes('masterBedroom')) ||
+      (w === 'finish' && (l.finish === 'final' || l.finish === 'design')) ||
+      (w === 'parking' && z?.parking) ||
+      (w === 'school' && z?.school)
+    )
+      out.push(w);
+  }
+  return out;
 }
+
+/** Совпавшие «Что важно» / выбранные; ничего не выбрано — 1 */
+const wantScore = (l: MatchLot, want: readonly string[], z: ZhkInfo | undefined) =>
+  want.length ? wantHits(l, want, z).length / want.length : 1;
 
 function budgetScore(price: number, [min, max]: [number, number | null], k: number): number {
   if (max === null) return price >= min ? 1 : 0.6;
@@ -124,7 +131,7 @@ export const isVip = (i: Pick<MatchInput, 'answers' | 'vipFrom' | 'zhk' | 'conte
 const STEPS: Relax[] = ['budget', 'ready', 'bed', 'want'];
 
 /** Подбор: ≤ 6 лотов, ослабление при < 3 (бюджет × 1,1 → срок + 2 кв. → спальни ± 2 → без «Что важно») */
-export function match(i: MatchInput): MatchResult {
+export function match<L extends MatchLot>(i: MatchInput<L>): MatchResult<L> {
   const vip = isVip(i);
   const budget = i.answers.budget ?? [0, null];
   const run = (relaxed: Relax[]) => {
@@ -132,7 +139,7 @@ export function match(i: MatchInput): MatchResult {
     const k = r.has('budget') ? 1.21 : 1.1;
     const tol = r.has('bed') ? 2 : 1;
     const want = r.has('want') ? [] : (i.answers.want ?? []);
-    const scored: { l: MatchLot; s: number }[] = [];
+    const scored: { l: L; s: number }[] = [];
     for (const l of i.lots) {
       if (!l.free) continue;
       const B = budgetScore(l.price, budget, k);
