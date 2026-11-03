@@ -1,0 +1,115 @@
+---
+// T18 «Способ покупки» (20 §20.15, тексты — 70 §70.14.1). Ипотечные: hero без чисел кредита → текст → (семейная —
+// FamilyCheck) → #raschet[data-ad="mortgage"] → блоки после; рассрочка — #raschet[data-ad="installment"] по всем ЖК
+// с рассрочкой. Один [data-ad] на странице (D85). Этап 1 — три способа с калькуляторами; остальные — этап 2.
+// TODO(buy): этап 2 — LotCard compact до {X} млн + Dz + → T16, B13 FAQ, B14 LeadForm (#zayavka), прочие способы.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import MortgageSection from '~/components/buy/MortgageSection.astro';
+import InstallmentSection from '~/components/buy/InstallmentSection.astro';
+import FamilyCheck from '~/components/buy/FamilyCheck.astro';
+import EscrowSteps from '~/components/buy/EscrowSteps.astro';
+import { WAY_TEXT, type WayBlock } from '~/components/buy/ways';
+import { PROGRAMS } from '~/components/buy/programs';
+import { dateLong } from '~/components/buy/disclosure';
+import { zhkView } from '~/lib/catalog/indexes';
+import { url, type Way } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { legend } from '~/lib/legend';
+import buyCss from '~/styles/buy/buy.css?url';
+import '~/styles/buy/critical/hero.css';
+
+export function getStaticPaths() {
+  return (Object.keys(WAY_TEXT) as Way[]).map((way) => ({ params: { way } }));
+}
+
+const way = Astro.params.way as Way;
+const w = WAY_TEXT[way]!;
+const credit = way !== 'rassrochka';
+// цена примера — «от» ЖК «Тихий затон» на дату легенды (из данных)
+const price = zhkView('tz').priceFrom ?? 15_000_000;
+const asOf = credit ? PROGRAMS.asOf : legend().asOf();
+---
+
+<Base page="ui" barProfile="buy">
+  <Head slot="head" title={w.title} h1={w.h1} description={w.description} />
+  <Fragment slot="hero">
+    <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: 'Как купить', href: url.kakKupit() }, { label: w.h1 }]} />
+    <section class="way-hero container">
+      <h1>{tp(w.h1)}</h1>
+      <p class="lede way-hero__lede">{tp(w.lede)}</p>
+      <p class="way-hero__asof">{tp(`Условия на ${dateLong(asOf)}`)}</p>
+      <a class="btn btn--primary btn--l" href="#raschet" data-hero-cta>
+        {w.cta}
+      </a>
+    </section>
+  </Fragment>
+  <link rel="stylesheet" href={buyCss} />
+  {way === 'semeynaya-ipoteka' ? (
+    <section class="section surface--alt">
+      <div class="container way-split">
+        <div class="way-text">
+          {w.before.map((b: WayBlock) => (
+            <>
+              <h2>{tp(b.h)}</h2>
+              {b.p.map((p) => (
+                <p>{tp(p)}</p>
+              ))}
+            </>
+          ))}
+        </div>
+        <FamilyCheck />
+      </div>
+    </section>
+  ) : (
+    <section class="section surface--alt">
+      <div class="container way-text">
+        {w.before.map((b: WayBlock) => (
+          <>
+            <h2>{tp(b.h)}</h2>
+            {b.p.map((p) => (
+              <p>{tp(p)}</p>
+            ))}
+          </>
+        ))}
+      </div>
+    </section>
+  )}
+  <div class="section surface--tint">
+    <div class="container">
+      {credit ? (
+        <MortgageSection
+          price={price}
+          level={2}
+          heading="Расчёт ипотеки"
+          prog={way === 'semeynaya-ipoteka' ? 'family' : 'market'}
+          budgetLink
+        />
+      ) : (
+        <InstallmentSection id="raschet" price={price} level={2} heading="Расчёт рассрочки" />
+      )}
+    </div>
+  </div>
+  {w.after.length > 0 && (
+    <section class="section">
+      <div class="container way-text">
+        {w.after.map((b) => (
+          <>
+            <h2>{tp(b.h)}</h2>
+            {b.p.map((p) => (
+              <p>{tp(p)}</p>
+            ))}
+          </>
+        ))}
+      </div>
+    </section>
+  )}
+  {way === 'ipoteka' && (
+    <div class="section surface--alt">
+      <div class="container">
+        <EscrowSteps />
+      </div>
+    </div>
+  )}
+</Base>

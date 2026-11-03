@@ -1,0 +1,239 @@
+---
+// Расчёт ипотеки — section#raschet[data-ad="mortgage"] (70 §70.4.2, D85): заголовок без чисел → head (.ad-psk → .ad-rates)
+// → <mortgage-calc> (поля → результат .calc__res: .ad-psk-calc раньше платежа) → body (условия → кредитор → дата →
+// .ad-warn × 2). SSR — значения по умолчанию (CLS 0); раскрытие другой программы — в <template data-slot>: остров меняет
+// head и body только сменой программы. Один на странице: T18 ipoteka, semeynaya-ipoteka, Г1 (content), <Raschet> лота.
+import type { LeadContext } from '~/types/contracts';
+import Disclaimer from '../ui/Disclaimer.astro';
+import { calcMortgage, type MortgageInput, type Prog } from '~/lib/mortgage';
+import { mortgageDisclosure } from './disclosure';
+import { creditorOf, mortgageTerms } from './programs';
+import { calcView, type CalcConfig } from './calc-view';
+import { rubS } from './fmt';
+
+interface Props {
+  /** цена по умолчанию (T18) или цена лота */
+  price: number;
+  /** цена лота — без поля ввода */
+  fixed?: boolean;
+  /** подпись примера: «кв. 118, корп. 4»; по умолчанию «квартира» */
+  label?: string;
+  /** вкладки программ; combo — остаток сверх лимита семейной рыночным договором */
+  programs?: ('market' | 'family' | 'combo')[];
+  prog?: Prog;
+  children?: number;
+  downPct?: number;
+  termYears?: number;
+  /** заголовок секции: в <Raschet> — h3 «Ипотека», на T18 — h2 «Расчёт ипотеки» */
+  level?: 2 | 3;
+  heading?: string;
+  /** «Покажу квартиры до X млн ₽» → /kvartiry/ (data-carry) */
+  budgetLink?: boolean;
+  /** [Подобрать программу] → #zayavka с контекстом расчёта (на странице есть B14) */
+  zayavka?: boolean;
+  /** префикс имён и id полей — только витрина с несколькими калькуляторами */
+  uid?: string;
+}
+
+const {
+  price,
+  fixed = false,
+  label = 'квартира',
+  programs = ['market', 'family', 'combo'],
+  children = 1,
+  downPct: down0,
+  termYears = 30,
+  level = 3,
+  heading = 'Ипотека',
+  budgetLink = false,
+  zayavka = false,
+  uid = '',
+} = Astro.props;
+
+const base = mortgageTerms();
+const t = { ...base, combo: base.combo && programs.includes('combo') };
+const progs = (['market', 'family'] as const).filter((p) => programs.includes(p) || (p === 'family' && programs.includes('combo')));
+const prog: Prog = Astro.props.prog && progs.includes(Astro.props.prog) ? Astro.props.prog : (progs.at(-1) ?? 'market');
+const downPct = Math.max(down0 ?? t.minDownPct, t.minDownPct);
+const cr = creditorOf(prog);
+const cfg: CalcConfig = { t, creditor: `${cr.name}, лицензия ${cr.license}`, label };
+const x: MortgageInput = { price, downPct, termYears, prog, children, insurance: true };
+const r = calcMortgage(t, x);
+const { s, parts, budget } = calcView(cfg, x, r);
+const d = mortgageDisclosure(prog, t);
+const alt = progs.filter((p) => p !== prog).map((p) => ({ p, d: mortgageDisclosure(p, t) }));
+const kidsMax = t.family?.tiers.length ?? 5;
+const H = `h${level}` as 'h2' | 'h3';
+const ctx: LeadContext = {
+  purchase: prog === 'family' ? 'family' : 'mortgage',
+  calc: { program: parts > 1 ? 'combo' : prog, downPct, ...(prog === 'family' ? { kids: children } : {}) },
+};
+const DOWN_MAX = 90;
+const ranges = [
+  { name: 'down', label: 'Первый взнос', min: t.minDownPct, max: DOWN_MAX, value: downPct },
+  { name: 'term', label: 'Срок кредита', min: t.minTermYears, max: t.maxTermYears, value: termYears },
+];
+const dl = [
+  ['loan', 'Кредит'],
+  ['down', 'Взнос'],
+  ['over', 'Переплата'],
+  ['inc', 'Нужный доход'],
+  ['ins', 'Страхование, 1-й месяц'],
+] as const;
+---
+
+<section id="raschet" class="calc" data-ad="mortgage" aria-labelledby="raschet-h">
+  <H id="raschet-h" class="calc__h">
+    {heading}
+  </H>
+  <Disclaimer kind="mortgage" part="head" disclosure={d} />
+  <mortgage-calc class="calc__grid" data-load="intent" data-json={JSON.stringify(cfg)}>
+    <div class="calc__in">
+      {progs.length === 1 && <input type="hidden" name={`${uid}prog`} value={prog} />}
+      {progs.length > 1 && (
+        <fieldset class="field">
+          <legend class="field__label">Программа</legend>
+          <div class="seg">
+            {progs.map((p) => (
+              <label>
+                <input type="radio" name={`${uid}prog`} value={p} checked={p === prog} />
+                {p === 'family' ? 'Семейная' : 'Рыночная'}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {progs.includes('family') && (
+        <fieldset class="field calc__kids" hidden={prog !== 'family'}>
+          <legend class="field__label">Детей в семье</legend>
+          <div class="seg">
+            {Array.from({ length: kidsMax }, (_, i) => (
+              <label>
+                <input
+                  type="radio"
+                  name={`${uid}children`}
+                  value={i + 1}
+                  checked={i + 1 === children}
+                  aria-label={i + 1 === kidsMax ? `${kidsMax} и более` : undefined}
+                />
+                {i + 1 === kidsMax ? `${kidsMax}+` : i + 1}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {fixed ? (
+        <p class="calc__fix">
+          Стоимость квартиры <span class="num">{rubS(price)}</span>
+        </p>
+      ) : (
+        <div class="field">
+          <label class="field__label" for={`${uid}m-price`}>
+            Стоимость квартиры, ₽
+          </label>
+          <input
+            class="field__input num"
+            type="text"
+            id={`${uid}m-price`}
+            name={`${uid}price`}
+            inputmode="numeric"
+            autocomplete="off"
+            value={rubS(price).slice(0, -2)}
+          />
+        </div>
+      )}
+      {ranges.map((g) => (
+        <div class="field calc-range">
+          <div class="calc-range__head">
+            <label class="field__label" for={`${uid}m-${g.name}`}>
+              {g.label}
+            </label>
+            <output class="calc-range__val num" for={`${uid}m-${g.name}`} data-slot={`${g.name}-v`}>
+              {s[`${g.name}-v`]}
+            </output>
+          </div>
+          <div class="calc-range__track">
+            <progress max={g.max - g.min} value={g.value - g.min} aria-hidden="true" />
+            <input id={`${uid}m-${g.name}`} type="range" name={`${uid}${g.name}`} min={g.min} max={g.max} step="1" value={g.value} />
+          </div>
+        </div>
+      ))}
+      <label class="check calc__ins">
+        <input type="checkbox" name={`${uid}ins`} checked />
+        Страхование жизни
+      </label>
+    </div>
+    <div class="calc__side">
+      <div class="calc__res">
+        {[0, 1].map((i) => (
+          <div class="calc__k" data-slot={`k${i}`} hidden={parts <= i}>
+            <p class="ad-psk-calc">
+              <span class="calc__lbl" data-slot={`h${i}`}>
+                {s[`h${i}`]}
+              </span>
+              <span class="vh"> — </span>
+              <span data-slot={`psk${i}`}>{s[`psk${i}`]}</span>
+            </p>
+            <!-- prettier-ignore -->
+            <p class="calc__pay"><span class="calc__pre calc__opt" data-slot={`pre${i}`} hidden={!s[`pre${i}`]}>{s[`pre${i}`]}</span><span class="calc__big" data-slot={`pay${i}`}>{s[`pay${i}`]}</span><span class="calc__then calc__opt" data-slot={`then${i}`} hidden={!s[`then${i}`]}>{s[`then${i}`]}</span></p>
+            <p class="calc__cr calc__opt" data-slot={`cr${i}`} hidden={!s[`cr${i}`]}>
+              {s[`cr${i}`]}
+            </p>
+          </div>
+        ))}
+        <p class="calc__sum" data-slot="k2" hidden={parts < 2}>
+          <span class="calc__big" data-slot="sum">
+            {s.sum}
+          </span>
+          <span class="calc__then calc__opt" data-slot="sum-then" hidden={!s['sum-then']}>
+            {s['sum-then']}
+          </span>
+        </p>
+        <p class="calc__issue calc__opt" data-slot="issue" hidden={!s.issue}>
+          {s.issue}
+        </p>
+        <dl class="calc__dl" data-slot="dl" hidden={!parts}>
+          {dl.map(([k, label]) => (
+            <div>
+              <dt>{label}</dt>
+              <dd class="num" data-slot={k}>
+                {s[k]}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p class="calc__ex" data-slot="ex">
+          {s.ex}
+        </p>
+        <p class="vh" aria-live="polite" data-slot="live"></p>
+      </div>
+      {(budgetLink || zayavka) && (
+        <div class="calc__act">
+          {budgetLink && (
+            <a
+              class="btn btn--secondary calc__opt"
+              href="/kvartiry/"
+              data-slot="budget"
+              data-carry={JSON.stringify({ price: `-${budget}` })}
+              hidden={!budget}
+            >
+              {s.budget}
+            </a>
+          )}
+          {zayavka && (
+            <a class="btn btn--primary" href="#zayavka" data-place="kak-kupit" data-ctx={JSON.stringify(ctx)}>
+              Подобрать программу
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  </mortgage-calc>
+  <Disclaimer kind="mortgage" part="body" disclosure={d} />
+  {alt.map((a) => (
+    <template data-slot={a.p}>
+      <Disclaimer kind="mortgage" part="head" disclosure={a.d} />
+      <Disclaimer kind="mortgage" part="body" disclosure={a.d} />
+    </template>
+  ))}
+</section>

@@ -1,0 +1,80 @@
+// Тексты результата <mortgage-calc> (70 §70.4.5) — один модуль для SSR и острова: значения по умолчанию в HTML
+// совпадают с первым расчётом JS (CLS 0). Плоская карта data-slot → текст; без typograf (`[client-deps]`).
+import { budgetMln, calcMortgage, type MortgageInput, type MortgageResult, type MortgageTerms } from '~/lib/mortgage';
+import { pskOfPart } from '~/lib/psk';
+import { NB, num, pctS, plural, rubS, yearsS } from './fmt';
+
+/** Конфиг острова (data-json): условия, кредитор, подпись примера */
+export interface CalcConfig {
+  t: MortgageTerms;
+  /** «АО «Банк-партнёр» (демо), лицензия № 0000» */
+  creditor: string;
+  /** «кв. 118, корп. 4» или «квартира» */
+  label: string;
+}
+
+/** Слоты договора i: h{i} подпись ПСК, psk{i}, pre{i} сумма договора, pay{i} платёж, then{i} «затем …», cr{i} кредитор */
+export type CalcSlots = Record<string, string>;
+
+export interface CalcView {
+  /** data-slot → текст; пустой у .calc__opt — элемент скрыт */
+  s: CalcSlots;
+  /** договоров: 0 — ошибка ввода (issue), 1, 2 — комбо */
+  parts: number;
+  /** «до X» млн для фильтра price=-X; 0 — кнопки нет */
+  budget: number;
+  /** озвучка aria-live (после паузы ввода) */
+  live: string;
+}
+
+const month = (v: number) => `${rubS(v)}/мес`;
+
+/** Тексты по расчёту r (для SSR и острова) */
+export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = calcMortgage(c.t, x)): CalcView {
+  const two = r.parts.length > 1;
+  const sy = (c.t.family?.subsidyMonths ?? 180) / 12;
+  const max = c.t.family?.tiers.length ?? 5;
+  const s: CalcSlots = {};
+  r.parts.forEach((p, i) => {
+    s[`h${i}`] =
+      `${two ? `Договор ${i + 1}, «${p.prog === 'family' ? 'Семейная' : 'Рыночная'} ипотека»: полная` : 'Полная'} стоимость кредита этого расчёта`;
+    s[`psk${i}`] = `${num(pskOfPart(c.t, p, r.n, x.insurance), 3)}${NB}% годовых`; // перенос перед «годовых» — узкие экраны
+    s[`pre${i}`] = two ? `${rubS(p.loan)} — ` : '';
+    s[`pay${i}`] = month(p.pay);
+    s[`then${i}`] = !p.after
+      ? ''
+      : two
+        ? `, с${NB}${sy + 1}-го года — ${month(p.after.pay)}`
+        : `первые ${yearsS(sy)}, затем ${month(p.after.pay)}`;
+    s[`cr${i}`] = two ? `Кредитор — ${c.creditor}` : '';
+  });
+  const e = r.issue;
+  // ошибки ввода (70 §70.4.5): выше maxLoan, сверх лимита без комбо; ниже минимума кредита или взноса — одной строкой
+  s.issue = !e
+    ? ''
+    : e.kind === 'max-loan'
+      ? `Семейная — при кредите до ${rubS(e.maxLoan)}. Увеличьте взнос до ${rubS(e.down)}.`
+      : e.kind === 'limit'
+        ? `Лимит программы — ${rubS(e.limit)}. Чтобы взять весь кредит по программе, увеличьте взнос до ${rubS(e.down)}.`
+        : `Кредит — от ${rubS(c.t.minLoan)}, первый взнос — от ${pctS(c.t.minDownPct)}.`;
+  s.sum = two ? `Итого — ${month(r.pay)}` : '';
+  s['sum-then'] = two && r.payAfter ? `первые ${yearsS(sy)}, затем ${month(r.payAfter)}` : '';
+  s.loan = rubS(r.loan);
+  s.down = rubS(r.down);
+  s.over = rubS(r.overpay);
+  s.inc = rubS(r.income);
+  s.ins = x.insurance ? rubS(r.insurance) : 'нет';
+  s['down-v'] = `${pctS(x.downPct)} · ${rubS(r.down)}`;
+  s['term-v'] = yearsS(x.termYears);
+  const kids =
+    x.prog !== 'family'
+      ? ''
+      : x.children >= max
+        ? `, ${max}${NB}и более детей`
+        : `, ${x.children}${NB}${plural(x.children, 'ребёнок', 'ребёнка', 'детей')}`;
+  s.ex = `Пример: ${c.label}, ${rubS(x.price)}; взнос ${pctS(x.downPct)} — ${rubS(r.down)}, кредит ${rubS(r.loan)} на ${yearsS(x.termYears)}${kids}, ${x.insurance ? 'со страхованием жизни' : 'без страхования'}.`;
+  // «до X»: budget() от платежа этого расчёта возвращает его же цену с точностью до округления платежа (10 §10.18.4)
+  const b = e ? 0 : budgetMln(x.price);
+  s.budget = b ? `Покажу квартиры до ${num(b)}${NB}млн${NB}₽` : '';
+  return { s, parts: r.parts.length, budget: b, live: s.issue || (two ? `${s.sum} ${s['sum-then']}` : `${s.pay0} ${s.then0}`) };
+}

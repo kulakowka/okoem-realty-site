@@ -1,0 +1,40 @@
+---
+// «Как работает эскроу» (30 §30.13.3, 08 §1.4 [юрист]): 01…05 — SS4 --fs-h3s pine-700, заголовок 16/24 500, текст 14/20;
+// ≥ 64em — в ряд, номера соединяет линия горизонта; мобайл — столбец. Не для built (ДКП без эскроу, 20 B07, T14).
+// Где: T17, T18 eskrou, T03 B07 (complex), T14 (complex). Банк — escrowBank очереди или company.bank.
+import { tp } from '~/lib/typograf';
+import { getCatalog } from '~/lib/catalog/load';
+
+interface Props {
+  /** банк-эскроу-агент; по умолчанию — банк компании */
+  bank?: string;
+  hLevel?: 2 | 3;
+  heading?: string;
+}
+const { bank = getCatalog().company.bank.name, hLevel = 2, heading = 'Как работает эскроу-счёт' } = Astro.props;
+const H = `h${hLevel}` as 'h2' | 'h3';
+const STEPS: [string, string][] = [
+  ['Подписываем ДДУ', 'В офисе или электронной подписью. Договор регистрирует Росреестр.'],
+  ['Вы платите на эскроу-счёт', 'Всю цену — и при полной оплате, и в ипотеку, и в рассрочку. Деньги ваши, застройщику они не поступают.'],
+  ['Пока дом строится, деньги хранит банк', `Эскроу-агент — ${bank}: он указан в проектной декларации и в ДДУ.`],
+  ['Дом введён — банк раскрывает счёт', 'Застройщик получит деньги после того, как передаст банку разрешение на ввод дома в эксплуатацию.'],
+  ['ДДУ расторгнут — деньги вернутся', 'Банк вернёт их вам, а при ипотеке сначала погасит кредит.'],
+];
+---
+
+<section class="escrow" aria-labelledby="escrow-h">
+  <H id="escrow-h" class="escrow__h">
+    {heading}
+  </H>
+  <ol class="escrow__list">
+    {STEPS.map(([title, text], i) => (
+      <li class="escrow__step">
+        <span class="escrow__n num" aria-hidden="true">
+          {String(i + 1).padStart(2, '0')}
+        </span>
+        <h3 class="escrow__t">{tp(title)}</h3>
+        <p class="escrow__p">{tp(text)}</p>
+      </li>
+    ))}
+  </ol>
+</section>

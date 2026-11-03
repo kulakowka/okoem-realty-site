@@ -1,0 +1,51 @@
+/* Hero T17, T18 (20 §20.15, D85 п. 2): без чисел кредита. Критический CSS — импорт страницы, инлайн в <head>:
+   buy.css приходит после hero, и H1 из него менял бы размер после первой отрисовки (CLS). */
+@layer components {
+  .way-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+    padding-block: var(--space-5) var(--space-8);
+  }
+  /* H1 — крупный гротеск, LCP-узел шаблона (templates.json: h1); ширина — в em: ch зависит от шрифта и при подмене
+     фолбэка сдвигал бы строки (CLS) */
+  .way-hero h1 {
+    max-inline-size: 14em;
+    margin: 0;
+    font: 500 clamp(2.5rem, 1.9rem + 2.4vw, 3.75rem) / 1.08 var(--font-sans);
+    letter-spacing: -0.02em;
+  }
+  .way-hero > p {
+    margin: 0;
+  }
+  .way-hero > .way-hero__asof {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  .way-hero__lede {
+    max-inline-size: 22em;
+    font-size: var(--fs-body);
+  }
+  .way-hero > a {
+    margin-block-start: var(--space-2);
+  }
+  @media (width >= 64em) {
+    .way-hero__lede {
+      max-inline-size: 30em;
+    }
+  }
+  /* мобайл: первый экран — только hero; «Условия на …» и ◀ прижаты к низу — переносы H1 при подмене шрифта
+     их не двигают, текст ниже не попадает в первый экран и не перебивает LCP */
+  @media (width < 37.5em) {
+    .way-hero {
+      min-block-size: calc(100svh - var(--demo-h) - var(--header-h) - 2.75rem);
+    }
+    .way-hero > .way-hero__asof {
+      align-self: stretch;
+      margin-block-start: auto;
+      padding-block-start: var(--space-4);
+      border-block-start: 1px solid var(--color-horizon); /* линия горизонта (30 §30.1) */
+    }
+  }
+}

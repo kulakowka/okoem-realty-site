@@ -1,0 +1,76 @@
+---
+// Карточка акции (30 §30.9.3, 70 §70.6.3, D54, D83): кадр ЖК 4:3 → чип promo → заголовок 500 20/26 без чисел →
+// условия ≤ 3 строк → Do (offer) + Dz → «Условия акции». Корень — section[data-ad="offer"][data-end]: L0 прячет
+// истёкшую (ended-{d}); до старта — «Начнётся …» и чип «с …» (data-before / data-after), после — «Действует до …».
+// Где: T19 (buy), «Акция» на лоте (lot), B15 (complex). Страница передаёт Base dates {start: [start], end: [end]}.
+import type { Promo } from '~/types/catalog';
+import type { HLevel } from '~/types/contracts';
+import Img from '../ui/Img.astro';
+import Badge from '../ui/Badge.astro';
+import Disclaimer from '../ui/Disclaimer.astro';
+import Icon from '../ui/Icon.astro';
+import { IMG } from '~/lib/images';
+import { url } from '~/lib/routes';
+import { dateShort } from '~/lib/format';
+import { tp } from '~/lib/typograf';
+import { legend } from '~/lib/legend';
+import { dateLong, offerDisclosure } from './disclosure';
+
+interface Props {
+  offer: Promo;
+  hLevel?: HLevel;
+}
+const { offer: o, hLevel = 3 } = Astro.props;
+const H = `h${hLevel}` as 'h2' | 'h3' | 'h4';
+const zhk = o.appliesTo.projectIds[0]!;
+const asOf = legend().asOf();
+const ended = o.end < asOf;
+const soon = o.start > asOf;
+// чип: «−5 % · до 01.03.2027»; до старта — «−3 % · с 14.11.2026» (D83, 70 §70.6.4)
+const chipAfter = tp(o.chip.replace('{end:date}', dateShort(o.end)));
+const chipBefore = tp(o.chip.replace(/до \{end:date\}/, `с ${dateShort(o.start)}`));
+const id = `offer-${o.id}`;
+---
+
+<section class="offer" data-ad="offer" data-end={o.end} aria-labelledby={id}>
+  <div class="offer__img">
+    <Img id={`${zhk}-EXT`} sizes={IMG.cover} />
+  </div>
+  <div class="offer__body">
+    <p class="offer__chips">
+      {soon ? (
+        <>
+          <span data-before={o.start}>
+            <Badge kind="promo">{chipBefore}</Badge>
+          </span>
+          <span data-after={o.start}>
+            <Badge kind="promo">{chipAfter}</Badge>
+          </span>
+        </>
+      ) : (
+        <Badge kind="promo">{chipAfter}</Badge>
+      )}
+    </p>
+    <H class="offer__t" id={id}>
+      {tp(o.title)}
+    </H>
+    <p class="offer__when">
+      {ended ? (
+        tp(`Акция завершилась ${dateLong(o.end)}`)
+      ) : soon ? (
+        <>
+          <span data-before={o.start}>{tp(`Начнётся ${dateLong(o.start)}`)}</span>
+          <span data-after={o.start}>{tp(`Действует до ${dateLong(o.end)}`)}</span>
+        </>
+      ) : (
+        tp(`Действует до ${dateLong(o.end)}`)
+      )}
+    </p>
+    <Disclaimer kind="offer" disclosure={offerDisclosure(o)} />
+    <Disclaimer kind="zhk" zhk={zhk} />
+    <a class="btn btn--tertiary offer__more" href={url.offer(o.id)}>
+      Условия акции
+      <Icon name="arrow-right" class="btn__arrow" />
+    </a>
+  </div>
+</section>

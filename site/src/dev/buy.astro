@@ -1,0 +1,72 @@
+---
+// Витрина зоны buy (только `astro dev`, /dev/buy/): <Raschet> лота sale и built, расчёт ипотеки в состояниях
+// (семейная, комбо, рынок, ошибка), рассрочка по ЖК, FamilyCheck, EscrowSteps, OfferCard. Правило «один [data-ad]
+// на странице» здесь сознательно нарушено — это витрина; страницы зоны — /kak-kupit/{ipoteka,semeynaya-ipoteka,rassrochka}/.
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Raschet from '~/components/buy/Raschet.astro';
+import MortgageSection from '~/components/buy/MortgageSection.astro';
+import InstallmentSection from '~/components/buy/InstallmentSection.astro';
+import FamilyCheck from '~/components/buy/FamilyCheck.astro';
+import EscrowSteps from '~/components/buy/EscrowSteps.astro';
+import OfferCard from '~/components/buy/OfferCard.astro';
+import { lotView, publishedOffers } from '~/lib/catalog/indexes';
+import buyCss from '~/styles/buy/buy.css?url';
+import '~/styles/buy/critical/hero.css';
+
+const tz = lotView('tz-k4-118');
+const sl = lotView('sl-k2-19');
+const offers = publishedOffers();
+---
+
+<Base page="ui" barProfile="default" dates={{ start: offers.map((o) => o.start), end: offers.map((o) => o.end) }}>
+  <Head
+    slot="head"
+    title="Витрина buy | Окоём"
+    description="Витрина зоны buy: калькуляторы ипотеки и рассрочки, раскрытие условий кредита, проверка семейной ипотеки, эскроу и акции."
+  />
+  <section class="way-hero container" slot="hero">
+    <h1>Витрина buy</h1>
+    <p class="lede">Расчёты, раскрытие условий кредита, эскроу и акции</p>
+  </section>
+  <link rel="stylesheet" href={buyCss} />
+  <section class="section container">
+    <h2>{`<Raschet> лота sale: ${tz.title}`}</h2>
+    <Raschet price={tz.price} zhk="tz" queue={tz.queue.id} lotId={tz.id} />
+  </section>
+  <section class="section container surface--alt">
+    <h2>{`<Raschet> лота built: ${sl.title}`}</h2>
+    <Raschet price={sl.price} zhk="sl" queue={sl.queue.id} lotId={sl.id} />
+  </section>
+  <section class="section container">
+    <h2>Комбо: 19 450 000 ₽, взнос 20 %, 1 ребёнок</h2>
+    <MortgageSection uid="c-" price={19_450_000} level={3} heading="Ипотека: комбо" budgetLink />
+  </section>
+  <section class="section container">
+    <h2>Без комбо: лимит программы</h2>
+    <MortgageSection uid="f-" price={19_450_000} programs={['family']} level={3} heading="Ипотека: только семейная" />
+  </section>
+  <section class="section container">
+    <h2>Рынок, ошибка: кредит меньше минимума</h2>
+    <MortgageSection uid="r-" price={1_200_000} downPct={80} programs={['market']} level={3} heading="Ипотека: рынок" />
+  </section>
+  <section class="section container">
+    <h2>Рассрочка по ЖК</h2>
+    <InstallmentSection id="raschet" price={25_000_000} months={18} step={3} level={3} heading="Рассрочка: выбор ЖК" />
+  </section>
+  <section class="section container">
+    <h2>Подходит ли семейная</h2>
+    <FamilyCheck zayavka />
+  </section>
+  <section class="section container surface--alt">
+    <EscrowSteps />
+  </section>
+  <section class="section container">
+    <h2>Акции</h2>
+    <div class="offer-grid">
+      {offers.map((o) => (
+        <OfferCard offer={o} />
+      ))}
+    </div>
+  </section>
+</Base>

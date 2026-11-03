@@ -1,0 +1,133 @@
+---
+// «Подходит ли семейная» (D52, 80 §80.11, тексты — 70 §70.4.7): 4 вопроса без формы и без чисел кредита, вне [data-ad].
+// <family-check data-load="intent">: шаг за шагом, автопереход после выбора указателем (40 §40.7.6), результат —
+// из <template data-slot>. fit → #prog=family&children={N} и фокус в калькулятор #raschet; not_fit → рыночная, заявка.
+// Без JS — все вопросы подряд, результата нет (решает менеджер, B14).
+import Icon from '../ui/Icon.astro';
+import { writeHash } from './hash';
+
+interface Props {
+  /** на странице есть форма #zayavka (B14) — кнопка [Подобрать программу] */
+  zayavka?: boolean;
+}
+const { zayavka = false } = Astro.props;
+
+const Q = [
+  {
+    name: 'under7',
+    q: 'Есть ребёнок младше 7 лет или ребёнок с инвалидностью?',
+    a: [
+      ['yes', 'Да'],
+      ['no', 'Нет'],
+    ],
+  },
+  {
+    name: 'children',
+    q: 'Сколько детей в семье?',
+    a: [
+      ['1', '1'],
+      ['2', '2'],
+      ['3', '3'],
+      ['4', '4'],
+      ['5', '5 и более'],
+    ],
+  },
+  {
+    name: 'pref',
+    q: 'Есть действующая льготная ипотека?',
+    a: [
+      ['no', 'Нет'],
+      ['yes', 'Да'],
+    ],
+  },
+  {
+    name: 'spouse',
+    q: 'Оба супруга готовы стать созаёмщиками?',
+    a: [
+      ['yes', 'Да'],
+      ['no', 'Нет'],
+      ['single', 'Не состою в браке'],
+    ],
+  },
+] as const;
+
+const market = writeHash({ prog: 'market', down: 20, term: 30 }).replace(/&.*$/, '');
+const pick = { href: '#zayavka', 'data-place': 'kak-kupit', 'data-ctx': JSON.stringify({ purchase: 'family' }) };
+const R = {
+  'no-child': 'Семейная ипотека не подойдёт: нужен ребёнок младше 7 лет или ребёнок с инвалидностью.',
+  pref: 'Семейная ипотека — одна на семью. Если она уже есть, новую не дадут.',
+  spouse: 'Супруг должен стать созаёмщиком, кроме супруга без гражданства России. Обсудите это с менеджером.',
+  fit: 'Похоже, вы подходите под программу. Ставка и лимит зависят от числа детей — их и полную стоимость кредита покажет калькулятор ниже. Окончательно решает банк.',
+} as const;
+---
+
+<family-check class="fam" data-load="intent">
+  <div class="fam__top">
+    <ol class="fam__bar" aria-hidden="true">
+      {Q.map((_, i) => (
+        <li class:list={[i === 0 && 'is-on']} />
+      ))}
+    </ol>
+    <p class="fam__step" data-slot="step">
+      Шаг 1 из {Q.length}
+    </p>
+  </div>
+  {Q.map((x, i) => (
+    <fieldset class:list={['fam__q', i === 0 && 'is-on']} data-slot={x.name}>
+      <legend class="fam__legend" tabindex="-1">
+        {x.q}
+      </legend>
+      <div class:list={['fam__opts', x.a.length > 3 && 'fam__opts--row']}>
+        {x.a.map(([value, label]) => (
+          <label class="choice">
+            <input type="radio" name={`fam-${x.name}`} value={value} />
+            {label}
+            <Icon name="check" />
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  ))}
+  <div class="fam__nav">
+    <button class="btn btn--tertiary" type="button" data-slot="back" hidden>
+      Назад
+    </button>
+    <button class="btn btn--primary" type="button" data-slot="next">
+      Далее
+    </button>
+  </div>
+  <div class="fam__res" data-slot="res" hidden></div>
+  {(Object.keys(R) as (keyof typeof R)[]).map((k) => (
+    <template data-slot={`r-${k}`}>
+      <p class="fam__verdict" tabindex="-1">
+        {R[k]}
+      </p>
+      <div class="fam__act">
+        {k === 'fit' ? (
+          <a class="btn btn--primary" href="#raschet" data-slot="calc">
+            Рассчитать платёж
+          </a>
+        ) : (
+          k !== 'spouse' && (
+            <a class="btn btn--primary" href={market} data-slot="calc">
+              Рассчитать по рыночной программе
+            </a>
+          )
+        )}
+        {k !== 'fit' && zayavka && (
+          <a class:list={['btn', k === 'spouse' ? 'btn--primary' : 'btn--secondary']} {...pick}>
+            Подобрать программу
+          </a>
+        )}
+        {k !== 'fit' && (
+          <a class="btn btn--tertiary" href="/kak-kupit/">
+            Другие способы покупки
+          </a>
+        )}
+        <button class="btn btn--tertiary" type="button" data-slot="again">
+          Пройти заново
+        </button>
+      </div>
+    </template>
+  ))}
+</family-check>

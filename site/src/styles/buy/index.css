@@ -1,2 +1,552 @@
-/* buy (§7.2): калькуляторы, .ad-*, рассрочка, эскроу, акции — вход buy.css.
-   TODO(buy): стили зоны. */
+/* buy (§7.2, 30 §30.12–30.13.3, 40 §40.7.6): калькуляторы ипотеки и рассрочки, раскрытие .ad-*, «Подходит ли семейная»,
+   эскроу, акции, страницы «Как купить». Вход — buy.css (≤ 5 КБ br, D76). В [data-ad] нет order, grid-area, *-reverse:
+   порядок на экране = порядку в DOM (ядро §6.5). Кегли .ad-psk* — токены --ad-psk, --ad-result; цифр крупнее и
+   жирнее в своей части нет (D85 п. 1): поля и сводка — 400–500 ≤ 16 px, результат — 400 ≤ --ad-result. */
+@layer components {
+  /* Секция расчёта: chalk-0, рамка chalk-300, радиус 8, поля 16 / 24 */
+  .calc {
+    --calc-pad: var(--space-4);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding: var(--calc-pad);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .calc__h {
+    margin: 0;
+  }
+  .ad-head,
+  .ad-body {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: none;
+  }
+  :is(.ad-head, .ad-body) p {
+    margin: 0;
+    max-inline-size: var(--measure);
+  }
+  .ad-psk {
+    font: var(--ad-psk);
+    color: var(--ink-900);
+  }
+  .ad-rates,
+  .ad-who {
+    font: 500 1rem/1.5rem var(--font-sans);
+    color: var(--ink-800);
+  }
+  .ad-title {
+    font-weight: 600;
+    color: var(--ink-900);
+  }
+  /* Полосы ч. 2.1 и 3.1 (70 §70.4.6): во всю ширину секции, текст — ≥ 70 % высоты, кегль — --ad-warn-fs-{s|m|l} */
+  .ad-body .ad-warn {
+    max-inline-size: none;
+    margin-inline: calc(-1 * var(--calc-pad));
+    padding: var(--space-1) max(var(--calc-pad), 100% - 16em) var(--space-1) var(--calc-pad);
+    background: var(--chalk-200);
+    color: var(--ink-900);
+    font: 600 var(--ad-warn-fs-s) / 1.33 var(--font-sans);
+  }
+  .ad-body :not(.ad-warn) + .ad-warn {
+    margin-block-start: var(--space-3);
+  }
+
+  /* Поля → результат; ≥ 64em — 7 / 5, результат липкий (30 §30.13.3) */
+  .calc__grid {
+    display: grid;
+    gap: var(--space-6);
+  }
+  .calc__in {
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+  }
+  .calc__ins {
+    padding-block: var(--space-1);
+  }
+  .calc__fix {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin: 0;
+    padding-block-end: var(--space-3);
+    border-block-end: 1px solid var(--chalk-300);
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+
+  /* Ползунок: зона 44, трек 4 chalk-300, заливка pine-700 — <progress> под range (без inline style), бегунок 24 + рамка 2 */
+  .calc-range__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+  }
+  .calc-range__val {
+    font: 400 1rem/1.5rem var(--font-sans);
+    color: var(--ink-900);
+  }
+  .calc-range__track {
+    position: relative;
+    block-size: var(--control-tap-chip);
+  }
+  .calc-range__track progress {
+    position: absolute;
+    inset: 20px 12px auto;
+    inline-size: calc(100% - 24px);
+    block-size: 4px;
+    appearance: none;
+    border: 0;
+    border-radius: 2px;
+    background: var(--chalk-300);
+    color: var(--pine-700);
+  }
+  .calc-range__track progress::-webkit-progress-bar {
+    border-radius: 2px;
+    background: var(--chalk-300);
+  }
+  .calc-range__track progress::-webkit-progress-value {
+    border-radius: 2px;
+    background: var(--pine-700);
+  }
+  .calc-range__track progress::-moz-progress-bar {
+    border-radius: 2px;
+    background: var(--pine-700);
+  }
+  .calc-range__track input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    margin: 0;
+    appearance: none;
+    background: none;
+    cursor: pointer;
+  }
+  .calc-range__track input::-webkit-slider-runnable-track {
+    block-size: var(--control-tap-chip);
+    background: none;
+  }
+  .calc-range__track input::-webkit-slider-thumb {
+    margin-block-start: 10px;
+    inline-size: 24px;
+    block-size: 24px;
+    appearance: none;
+    border: 2px solid var(--pine-700);
+    border-radius: 50%;
+    background: var(--chalk-0);
+  }
+  .calc-range__track input::-moz-range-thumb {
+    inline-size: 20px;
+    block-size: 20px;
+    border: 2px solid var(--pine-700);
+    border-radius: 50%;
+    background: var(--chalk-0);
+  }
+  .calc-range__track input:focus-visible {
+    outline: none;
+  }
+  .calc-range__track input:focus-visible::-webkit-slider-thumb {
+    box-shadow:
+      0 0 0 2px var(--chalk-0),
+      0 0 0 5px var(--ink-900);
+  }
+  .calc-range__track input:focus-visible::-moz-range-thumb {
+    box-shadow:
+      0 0 0 2px var(--chalk-0),
+      0 0 0 5px var(--ink-900);
+  }
+
+  /* Результат: .ad-psk-calc раньше платежа, оба — --ad-result 400; подписи и сводка — 400 ≤ 16 px */
+  .calc__side {
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+  }
+  .calc__res {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    border-radius: var(--r-card);
+    background: var(--chalk-50);
+  }
+  .calc__k {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .calc__k + .calc__k,
+  .calc__sum {
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  :is(.ad-psk-calc, .calc__pay, .calc__cr, .calc__sum, .calc__ex) {
+    margin: 0;
+  }
+  .ad-psk-calc,
+  .calc__big {
+    font: var(--ad-result);
+    color: var(--ink-900);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .calc__lbl {
+    display: block;
+    margin-block-end: var(--space-1);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  .calc__big {
+    display: block;
+  }
+  .calc__pre,
+  .calc__then {
+    font: 400 1rem/1.5rem var(--font-sans);
+    color: var(--ink-800);
+  }
+  .calc__pay--inst .calc__big {
+    display: inline;
+  }
+  /* комбо (два договора): платёж договора — строкой «L ₽ — P ₽/мес, с 16-го года — P′», крупно — ПСК и «Итого» */
+  .calc__res:has([data-slot='k1']:not([hidden])) .calc__k .calc__big {
+    display: inline;
+    font: 400 1rem/1.5rem var(--font-sans);
+  }
+  .calc__sum .calc__then {
+    display: block;
+  }
+  .calc__cr,
+  .calc__ex {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  .calc__issue {
+    display: flex;
+    gap: var(--space-2);
+    align-items: start;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--r-control);
+    background: var(--status-warn-bg);
+    color: var(--status-warn-fg);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .calc__issue svg {
+    flex: none;
+    inline-size: 16px;
+    block-size: 16px;
+    margin-block-start: 2px;
+  }
+  /* сводка — строки «подпись … значение», как чек */
+  .calc__dl {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .calc__dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+  }
+  .calc__dl dt {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  .calc__dl dd {
+    margin: 0 0 0 auto;
+    font: 400 1rem/1.5rem var(--font-sans);
+    color: var(--ink-900);
+  }
+  .calc__act {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  /* <Raschet> лота: H2 и вкладки снаружи секций */
+  .calc-box {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .calc-box__h {
+    margin: 0;
+  }
+  .calc-box__note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+  }
+
+  @media (width >= 37.5em) {
+    .calc {
+      --calc-pad: var(--space-6);
+    }
+    .ad-body .ad-warn {
+      font-size: var(--ad-warn-fs-m);
+    }
+    .calc__in {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-4) var(--space-5);
+    }
+    .calc__in > :is(fieldset, .calc__fix, .calc__q) {
+      grid-column: 1 / -1;
+    }
+    .calc__ins {
+      align-self: end;
+    }
+  }
+  @media (width >= 64em) {
+    .ad-body .ad-warn {
+      font-size: var(--ad-warn-fs-l);
+    }
+    .calc__grid {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: var(--gutter);
+      align-items: start;
+    }
+    .calc__side {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
+    }
+    /* условия — в две колонки (высота секции ≤ 900, 70 §70.4.6); полосы — во всю ширину */
+    .ad-body {
+      display: block;
+      columns: 2;
+      column-gap: var(--gutter);
+    }
+    .ad-body p {
+      break-inside: avoid;
+      margin-block-end: var(--space-2);
+    }
+    .ad-body .ad-warn {
+      column-span: all;
+    }
+  }
+
+  /* «Подходит ли семейная» (30 §30.13.3): прогресс 4 px сегментами, вопрос --fs-h4, радио-карточки; без JS — все вопросы */
+  .fam {
+    display: grid;
+    gap: var(--space-5);
+    max-inline-size: 40rem;
+    padding: var(--space-5) var(--space-4);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .fam__bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fam__bar li {
+    block-size: 4px;
+    border-radius: 2px;
+    background: var(--chalk-200);
+  }
+  .fam__bar .is-on {
+    background: var(--pine-700);
+  }
+  .fam__step {
+    margin: var(--space-2) 0 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  .fam__q {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .fam__legend {
+    margin-block-end: var(--space-4);
+    padding: 0;
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .fam__legend:focus {
+    outline: none;
+  }
+  .fam__opts {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .fam__opts--row {
+    grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+  }
+  .fam__opts--row label {
+    justify-content: center;
+    text-align: center;
+  }
+  .fam__opts--row svg {
+    display: none;
+  }
+  .fam__nav {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .fam__nav [data-slot='next'] {
+    margin-inline-start: auto;
+  }
+  .fam__verdict {
+    margin: 0;
+    font: 500 1.25rem/1.75rem var(--font-sans);
+  }
+  .fam__verdict:focus {
+    outline: none;
+  }
+  .fam__res {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .fam__act {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    align-items: center;
+  }
+  html:not(.js) :is(.fam__nav, .fam__top) {
+    display: none;
+  }
+  html.js .fam__q:not(.is-on),
+  .fam.is-done :is(.fam__q, .fam__nav, .fam__top) {
+    display: none;
+  }
+  @media (width >= 37.5em) {
+    .fam {
+      padding: var(--space-7);
+    }
+  }
+
+  /* Эскроу (30 §30.13.3): 01…05 SS4 pine-700; ≥ 64em — в ряд, номера соединяет линия горизонта */
+  .escrow__h {
+    margin: 0;
+  }
+  .escrow__list {
+    display: grid;
+    gap: var(--space-6);
+    margin: var(--space-7) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .escrow__step {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: var(--space-1) var(--space-3);
+  }
+  .escrow__n {
+    grid-row: span 2;
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    color: var(--pine-700);
+  }
+  .escrow__t {
+    margin: 0;
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .escrow__p {
+    margin: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--ink-800);
+  }
+  @media (width >= 64em) {
+    .escrow__list {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
+    .escrow__step {
+      position: relative;
+      grid-template-columns: none;
+      align-content: start;
+    }
+    .escrow__n {
+      grid-row: auto;
+      margin-block-end: var(--space-3);
+    }
+    .escrow__step:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      inset: calc(var(--fs-h3s) * var(--lh-h3s) / 2) calc(var(--space-3) - var(--gutter)) auto 3.75rem;
+      border-block-start: 1px solid var(--color-horizon);
+    }
+  }
+
+  /* Карточка акции (30 §30.9.3): кадр 4:3 → чип → заголовок 500 20/26 → срок → Do + Dz → «Условия акции» */
+  .offer {
+    position: relative;
+    display: grid;
+    align-content: start;
+    overflow: hidden;
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .offer__img > * {
+    aspect-ratio: 4 / 3;
+  }
+  .offer__img img {
+    block-size: 100%;
+    object-fit: cover;
+  }
+  .offer__body {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-4) var(--space-5);
+  }
+  .offer__chips,
+  .offer__t,
+  .offer__when {
+    margin: 0;
+  }
+  .offer__t {
+    font: 500 1.25rem/1.625rem var(--font-sans);
+  }
+  .offer__when {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--ink-800);
+  }
+  .offer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    gap: var(--gutter);
+  }
+  .offer__more::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Страницы «Как купить»: блоки после hero — base / alt, #raschet — tint (20 §20.15); hero — critical/hero.css */
+  .way-text {
+    display: grid;
+    gap: var(--space-4);
+    max-inline-size: var(--measure);
+  }
+  .way-text :is(h2, p) {
+    margin: 0;
+  }
+  .way-split {
+    display: grid;
+    gap: var(--space-7);
+  }
+  @media (width >= 64em) {
+    .way-split {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: var(--gutter);
+      align-items: start;
+    }
+  }
+
+  @media print {
+    [data-ad] {
+      display: none !important;
+    }
+  }
+}

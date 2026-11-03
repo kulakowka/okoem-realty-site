@@ -1,0 +1,85 @@
+{
+  "v": 1,
+  "asOf": "2026-11-01",
+  "creditors": [{ "id": "demo-bank", "name": "АО «Банк-партнёр» (демо)", "license": "№ 0000", "conditionsUrl": null }],
+  "insurance": { "lifePctYear": 0.5, "refusalPenaltyPp": 1 },
+  "programs": [
+    {
+      "id": "market",
+      "status": "active",
+      "title": "Рыночная ипотека",
+      "creditorId": "demo-bank",
+      "rate": "market",
+      "minDownPct": 20,
+      "minTermYears": 3,
+      "maxTermYears": 30,
+      "minLoan": 300000,
+      "feesRub": 0,
+      "eligibility": { "region": "Москва и МО" },
+      "source": {
+        "title": "ДОМ.РФ. Обзор ставок на 28.10.2026",
+        "url": "https://xn--h1alcedd.xn--d1aqf.xn--p1ai/news/obzor-stavok-po-ipoteke-v-bankakh-na-28-oktyabrya-2026-goda/",
+        "asOf": "2026-10-28"
+      }
+    },
+    {
+      "id": "family",
+      "status": "active",
+      "title": "Семейная ипотека",
+      "creditorId": "demo-bank",
+      "rates": [
+        { "children": 1, "rate": 12, "limit": 12000000 },
+        { "children": 2, "rate": 10, "limit": 15000000 },
+        { "children": 3, "rate": 8, "limit": 18000000 },
+        { "children": 4, "rate": 6, "limit": 18000000 },
+        { "children": 5, "rate": 4, "limit": 18000000 }
+      ],
+      "rateDown50": 6,
+      "subsidyMonths": 180,
+      "rateAfter": { "plusPp": 4, "keyPlusPp": 3 },
+      "minDownPct": 20,
+      "minTermYears": 3,
+      "maxTermYears": 30,
+      "minLoan": 300000,
+      "maxLoan": 30000000,
+      "feesRub": 0,
+      "eligibility": { "childUnder7OrDisabled": true, "onePerFamily": true, "region": "Москва и МО" },
+      "source": {
+        "title": "ДОМ.РФ. Что изменится в семейной ипотеке с 1 октября 2026 года",
+        "url": "https://xn--h1alcedd.xn--d1aqf.xn--p1ai/news/chto-izmenitsya-v-semeynoy-ipoteke-s-1-oktyabrya-2026-goda/",
+        "asOf": "2026-10-01",
+        "method": "Решение Минфина России № 25-67381-01850-Р от 22.09.2026"
+      }
+    },
+    {
+      "id": "it",
+      "status": "draft",
+      "title": "IT-ипотека",
+      "creditorId": "demo-bank",
+      "rate": 6,
+      "prefLimit": 9000000,
+      "minDownPct": 20,
+      "minTermYears": 3,
+      "maxTermYears": 30,
+      "minLoan": 300000,
+      "maxLoan": 18000000,
+      "feesRub": 0,
+      "eligibility": { "ageMin": 18, "ageMax": 50, "incomeMinRub": 150000, "region": "Москва и МО" },
+      "source": { "title": "Минцифры России. Льготная ипотека для IT-специалистов", "asOf": "2026-10-01" }
+    },
+    {
+      "id": "military",
+      "status": "draft",
+      "title": "Военная ипотека",
+      "creditorId": "demo-bank",
+      "minDownPct": 20,
+      "minTermYears": 3,
+      "maxTermYears": 30,
+      "minLoan": 300000,
+      "feesRub": 0,
+      "eligibility": { "region": "Москва и МО" },
+      "source": { "title": "Росвоенипотека. Условия программы (не проверено)", "asOf": "2026-10-01" }
+    }
+  ],
+  "combos": [{ "id": "family+market", "structure": "two-contracts", "parts": ["family", "market"] }]
+}
