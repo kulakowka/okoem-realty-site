@@ -1,9 +1,76 @@
-# Зона data — фаза 0
+# Зона data
 
-> Легенда, каталог, генератор, zod-контракт данных, загрузчик, индексы и проекции, цены, клиентский JSON, посадочные.
+> Легенда, каталог, генератор, zod-контракт данных, загрузчик, индексы и проекции, цены, клиентский JSON, посадочные, фиды, токены юр. текстов.
 > Ядро — `docs/spec/SPEC.md` §2, §3 п. 3–4, §6.6, §7.2–7.3 А; модуль — `docs/spec/10-data.md`. Пути — от `site/`. Порт зоны — 4402.
 
-## Готовность (03.11.2026)
+## Фаза 1 · этап 1 — проекции, фиды, спайк d (03.11.2026)
+
+| Проверка | Итог |
+|---|---|
+| `vitest` (data: `src/lib/catalog`, `pricing`, `scripts/catalog/**`, `src/pages/feeds`) | ✅ 13 файлов, 155 тестов + 2 пропуска по условию (нет `mortgage-programs.json`, нет `seo/fixtures/yml-sample.xml`); весь `vitest run` — 586 ✅, `qa/spike-lib.test.ts` один раз упал по таймауту 5 с при load 29, отдельно — ✅ |
+| `astro check` · `tsc --noEmit` | ✅ 0 · 0 |
+| Сборка зоны (`zone.sh build data` через `slot.sh`) | ✅ фиды в `.builds/data/feeds/`: YRL 627 офферов (1,56 МБ), YML 26 офферов (36,8 КБ); самопроверка `checkYrl`/`checkYml` по собранным файлам — 0 ошибок; 61 картинка фидов есть в сборке |
+| Эталоны калькуляторов 10 §10.18.5 | ✅ все 20 (вкл. P1 IT № 6, 16) на эталонной реализации `scripts/catalog/calc/ref.ts`: платежи до 1 ₽, ПСК 4,500–13,366 · 19,240–19,740 · 6,500–7,000, бюджет № 20, рассрочка № 11 и сроки tz-1 4 · tz-2 10 · oy-1 10 · oy-2 19 |
+| Спайк d (1 958 лотов) | ✅ цели 60 §6 — с запасом: холодная 72–96 с (≤ 6 мин), с кешем 39–73 с (≤ 90 с), RSS ≤ 1,0 ГБ (≤ 4) — ниже |
+| `zone-guard data` | ✅ после коммита |
+| Глазами | витрина `/dev/data/` на 360 и 1440 (скриншоты `qa/shot`), фиды в браузере — XML разбирается; горизонтального скролла на 360 нет, таблицы — регионы со скроллом |
+| Lighthouse | — у data нет эталонов LH (`zones.json` → `templates: []`, 60 §60.18: «data — vitest, feeds-assert»); витрина — только `astro dev` |
+
+### Сделано
+
+- **Проекции до конца** (`lib/catalog/indexes.ts`, типы — `types/catalog.ts`): `LotView` + `sectionId`, `pos` (стояк шахматки), `explication` (Σ = area, D90); `PlanView` + `priceTo`, `floors`, `area`, `queues`, `buildings` (корпуса со свободными), `salesStart`; `similarPlans(fp, 4)`; **`BuildingView`** — `buildingView(id)`, `buildingsOf(zhk)` (без concept), `buildingLine()` — строка T09 50 §50.13 («Корпус 4: 9 этажей, 3 секции, 68 из 146 в продаже, ввод IV кв. 2027, отделка предчистовая»), шахматка по гейту D44, `/plans/genplan-{zhk}-k{n}.svg`; **`PremisesView`** — `premisesOf()` (T25, 19 из 26, НДС 22 %); **`ConstructionView`** — `constructionOf(zhk?)` (T11, T24: 8 месяцев); `documentsOf({projectId, phaseId, types})`; `poiOf(zhk)`; `parking`/`storage` по ЖК или `{phaseId}` (блок 7 лота); `companyFacts().ceilingsMin` (70 §70.14.2, 2,9 м).
+- **`familyLimitPrice()`** без заглушки: `mortgagePrograms()` — `mortgage-programs.json` (buy), без файла — эталон `MORTGAGE_REF` (`schema.ts`, 10 §10.17); `load.ts` читает файл в `cat.mortgage`. метка TODO buy снята.
+- **`legalTokens(scope?)`**, `fillTokens()`, `tokenText()`, `TOKEN_RE` (10 §10.26, 70 §70.18): `company.*` (без офисов), `warranty.*`, `facts.*`, `market.*`, `mortgagePrograms.*`, `asOf`; с областью — `queue.*` (QueueLegal; `contract` → ДДУ/ДКП, `land.kind` → собственность/аренда) и `program.*`, `creditor.*` (только active). Форматы: дата — `text` «18 марта 2024 года» (умолч.) · `date` «18.03.2024» · `iso`; квартал — `q` «II квартал 2027 года» (умолч.) · `qs` «II кв. 2027»; числа — без разрядов до 4 знаков; списки — «3, 3 и 1». Не трогает `{{d …}}` и `${…}`. **`scripts/catalog/legal-tokens.test.ts`**: каждый `{token}` из `src/content/legal/*.md`, `src/content/pages/**`, `components/ui/disclaimer.ts` разрешается хотя бы в одной области (сейчас токенов в них нет — тест зелёный и ждёт content), имена таблицы 10 §10.26, форматы, ошибки.
+- **`feedDescription()`** — простой текст (`plainText()`: без U+00A0, U+202F, U+2011, U+2060, 50 §50.7), побуквенно = концовка фидов.
+- **Фиды** `src/pages/feeds/`: `yrl-realty.xml.ts`, `yml-realty.xml.ts`; `_lib/feeds.ts` — чистые `yrl(ctx)`, `yml(ctx)`; `_lib/xml.ts` — сборка XML и строгий разбор без зависимостей; `_lib/spec.ts` — **самопроверка структуры** по спецификациям форматов (YRL: корень и xmlns, обязательные теги по категории и стадии, значения-перечисления, план первым, ≤ 1 + 4 картинок, без координат вне prod; YML: shop, валюта, категории и родители, сеты, обязательные поля оффера, `categoryId`/`set-ids` из списков, повтор url и picture в сете, имена `param` = `YML_PARAMS`, запрещённые URL); `_lib/endpoint.ts` — кадры ЖК JPEG 1440w через `render()` core (`{zhk}-EXT, AER, YARD, INT1`), `isPublished()`; **ошибка структуры роняет build**.
+  - YRL: 627 офферов = `lotsOf()`, `internal-id` = lot.id, `rooms` = `roomsLegal` / `studio`, `category` квартира · таунхаус (+ `lot-area` в сотках), `deal-status` 214ФЗ · продажа от застройщика, `building-state` по 50 §50.10 (constructed → built, commissioned или прошедший квартал → hand-over), `built-year`/`ready-quarter`, `renovation` по 02 §11, `creation-date` = max(`salesStart`, lock) T10:00 МСК, `last-update-date` = `updatedAt`, `yandex-*-id` = '0', описание = факты + `feedDescription(lot)` ≤ 1 000.
+  - YML: сеты `zhk` + `sg, sl, tz, oy`; офферы ЖК (`zhk-{id}`, T03, `price from` = lowPrice, 4 кадра, 8 параметров ЖК); строки-группы у ТЗ и ОЯ (по 5 комнатных T05 из `landings.json`, `price from` = `lotStats().min`, «Число объявлений» = count, картинка — план самого дешёвого лота); строки-планировки у СГ и СЛ (< 20 свободных, T07, ТХ — категория 2). Σ «Число объявлений» = 627.
+  - `feeds.test.ts`: структура, «одна правда» с проекциями, суффикс ч. 7, запреты, мутации ловятся проверщиком, эпоха + 92, снапшоты оффера `tz-k4-118` и строки `tz-2-komnatnye`.
+- **Калькуляторы — эталонная реализация** `scripts/catalog/calc/`: `ref.ts` (формулы 10 §10.18 дословно: `annuity`, `balance`, `pv`, `parts`, `mortgage`/`byLoan`, `psk`, `pskRange`, `budget`, `maxMonths`, `schedule`), `etalons.ts` (таблица 10 §10.18.5 — общая для ref и боевой реализации buy), тесты `mortgage`, `psk`, `installment`, `programs`. Боевые `lib/{mortgage,psk,installment}.ts` — buy.
+- **Витрина** `src/dev/data.astro`: ZhkView, факты, корпуса ТЗ, планировки ТЗ, QueueLegal, фиды, токены, ПСК и эталоны. Маршрут `/dev/data/` появится, когда core добавит `data` в `ZONES` `astro.config.mjs` (просьба в ящике core); проверено локальной обёрткой конфига вне git.
+
+### Спайк d — 1 958 лотов (с qa, 60 §60.19)
+
+Временная страница на каждый лот (не в git): T08-подобная разметка на настоящих `Base`, `Head`, инлайн-`PlanSvg` лота (с зеркалом), `HorizonMeter`, Dz очереди, кадр вида `{zhk}-VIEW-{side}-{band}` (`IMG.view`, 288 файлов), блоки `spike-blocks` до HTML ≈ 29,6 КБ br. Сборка — 1 960 страниц, плейсхолдеры медиа, `concurrency` через обёртку конфига (`SPIKE_CONC`), `/usr/bin/time -l`, через `slot.sh`; машина общая — load average 11 → 38 за серию.
+
+| `concurrency` | холодная (без `.cache/astro`, `.cache/vite`) | с кешем | RSS макс. | load |
+|---|---|---|---|---|
+| 1 | 73 с | 45 с | 0,90 ГБ | 14 · 20 |
+| **2** (как в конфиге) | **72 с** | **39–43 с** | 0,94–1,01 ГБ | 11 · 19–35 |
+| 4 | 96 с | 73 с | 0,83–0,85 ГБ | 20 · 38 |
+
+Фазы (по логу): бандл Vite ≈ 10 с · рендер 1 960 страниц 10–15 с · картинки — холодная 32–49 с, с кешем 0,1 с · **postbuild core 24–32 с** (≈ 55 % сборки с кешем). **Итог:** цели (≤ 6 мин / ≤ 90 с / ≤ 4 ГБ) выполняются с запасом ×5 / ×2 / ×4; `concurrency: 2` оставить — 4 не быстрее (рендер упирается не в параллелизм, на общей машине хуже); фолбэки 60 §60.19 (AVIF `effort: 3`, меньше ширин) не нужны. Риски: настоящие мастера media тяжелее плейсхолдеров — холодная вырастет на кодирование (оценка ≤ 3–4 мин); главный резерв — postbuild (хеши CSP и дефисы по 1 960 файлам) — предложено core. Правка `astro.config.mjs` не нужна.
+
+### Как запускать (этап 1)
+
+```bash
+export PATH=/opt/homebrew/opt/node@24/bin:$PATH
+cd site
+npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog src/pages/feeds   # всё data
+npx vitest run scripts/catalog/calc                     # эталоны калькуляторов 10 §10.18.5
+npx vitest run src/pages/feeds                          # фиды: структура, одна правда, снапшоты
+cd .. && bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts/qa/zone.sh build data   # → .builds/data/feeds/*.xml
+```
+
+### Заглушки и границы
+
+- Заглушек data у потребителей нет; меток TODO в файлах data — 0.
+- `creation-date` YRL: `firstSeen(path)` из `seo/published-urls.lock` (D93) — параметр `FeedCtx`, эндпоинт пока не передаёт (lock ещё нет, формат — у core/qa-gates); сейчас = `salesStart` очереди.
+- Имена и значения `param` YML — `YML_PARAMS` в `_lib/spec.ts` по 50 §50.10; значения «Конверсия» = «Звонок», «Тип предложения», «Рынок жилья» = «Новостройка» — до образца `seo/fixtures/yml-sample.xml` (qa-gates) не сверены; тест включится сам, когда файл появится.
+- Имя строки-группы YML — формула H1 T05 50 §50.8 (`roomsH1()` в `_lib/feeds.ts`), пока `meta()` core — заглушка.
+- Без страховки после 180-го месяца в `ref.ts` штраф + 1 п. п. — поверх `min(y + 4, КС + 3)` (при КС 14 оба прочтения дают 17 % и эталон 13,366 %); подтвердить buy.
+- `render()` для кадров фидов кодирует и AVIF 1440w (4 × 4 файла, не используются) — `images.ts` не отдаёт JPEG отдельно; цена — доли секунды.
+
+### Просьбы (в `.builds/inbox/`)
+
+core — `data` в `ZONES` (`/dev/data/`), `src/pages/feeds` в `test:data`, `tpMeta()` оставляет U+00A0 (50 §50.7), postbuild — резерв скорости (спайк d), формат lock для `firstSeen`; buy — эталоны и `MORTGAGE_REF`, прочтение штрафа; qa-gates — `yml-sample.xml`, `checkYrl`/`checkYml` для `feeds-assert`; qa — итог спайка d; lot, complex, catalog, content — новые проекции и токены.
+
+### Входящие
+
+`.builds/inbox/data.md` на начало этапа (03.11.2026, 18:46) — пуст.
+
+
+## Фаза 0 — готовность (03.11.2026)
 
 | Проверка | Итог |
 |---|---|
@@ -22,7 +89,7 @@
 | Шахматка (по данным) | 12 страниц (2 i + 10 n: у всех корпусов n ≥ 2 есть свободные), 1 252 ячейки |
 | `vitest run` · `astro check` · `tsc` · `npm run build` | ✅ 257 тестов (из них data — 86) · 0 ошибок · 0 · сборка `dev` и `audit/open` с `LEGEND_EPOCH=2027-02-01` |
 
-## Как запускать
+### Как запускать
 
 ```bash
 export PATH=/opt/homebrew/opt/node@24/bin:$PATH
@@ -36,7 +103,7 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 
 После правки `projects.yaml`, `offers.yaml`, `catalog.config.ts` или `plans/derived.json` — `generate.mjs`, затем `landings.mjs`.
 
-## Что сделано
+### Что сделано
 
 - **Данные** (`src/data/`): `projects.yaml` — легенда §2 (5 ЖК, 9 очередей, `early.queues[]` — 6 ранних очередей с РВЭ и ключами, D100; СЗ и ГК, 3 декларации, `classSpec` 01 §5.4, `pricing` §10.9, `views` и `near`, `seo {place, okrug}`, `feed`, паркинг и кладовые, POI по 6, стройка ТЗ и ОЯ × 4 месяца — **единственный источник процентов и стадий**, D47, D95); `catalog.config.ts` — 43 планировки, 21 шаблон этажей, 44 корпуса и блока ТХ, коммерция, цели квартирографии; `company.ts` (D96); `market.json` (10 §10.16); `documents.json` (29 образцов, 10 §10.20); `offers.yaml` (3 акции, тексты 70 §70.6.2).
 - **Контракт** `src/types/catalog.ts`: zod `.strict()` §7.3 А1 (Project, Phase, Building, Section, Lot — квартира, ТХ, коммерция, Layout, FloorPlan, PlanGeometry, Promo, DocumentItem, ConstructionUpdate, NewsItem, GuideItem, Poi, GenplanFile, LocationFile, Market, MortgagePrograms, Company), даты легенды брендированы и сдвигаются при разборе (`withLegend`), типы проекций §7.3 А2 (LotView, ZhkView, PlanView, QueueLegal, ZhkFacts, CompanyFacts, LotStats) и клиентского JSON v3.
@@ -44,7 +111,7 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 - **lib**: `pricing.ts` (§10.9), `catalog/status.ts` (чистые, безопасны для клиента: статусы, `placement`, паспорт вида, `viewLine`, названия D21, слаги D20, `lotSlots`), `catalog/load.ts` (`getCatalog()`, сдвиг, производные лота, FloorPlan, экспликация), `catalog/schema.ts` (`invariants()`, эталон `LEGEND` §2), `catalog/indexes.ts` (`byId`, `lotsOf`, `lotStats`, `fromLabel`, `similar`, `sameLayoutOtherFloors`, `quizBuckets`, `parking`, `storage`, `commercial`, `activeOffers`, `publishedOffers`, `getQueueLegal`, `queuesOf`, `feedDescription`, `companyFacts`, `zhkFacts`, `zhkView`, `lotView`, `planView`, `plansOf`, `landings`, `legendSync`, `familyLimitPrice`).
 - **Тесты**: `pricing`, `status` (в т. ч. `view` и `viewLine` на всех сторонах), `load` (схемы файлов, инварианты, `[legend-sync]`, эпоха + 92), `indexes` (посадочные — снимок §10.8, 50 слагов, проекции, факты), `seo` (670 лотов), `generate` (sha256, ёмкость, штуки §10.6, статусы, порядок ключей, удаление корпуса), `client` (670 строк, поля = LotView, слоты = SSR).
 
-## Решения и отклонения (в рамках 10-data, ядро не меняют)
+### Решения и отклонения (в рамках 10-data, ядро не меняют)
 
 1. **Порядок ключей лота** в `catalog/*.json` — `id, kind`, затем база и свои поля (как `LotBase` 10 §10.13); `priceOld` — сразу за `price`. Тест сверяет порядок со схемой.
 2. **Студия:** `areaKitchen: null` (кухня в общей комнате), в 10 — `M2`. Фиды — без `kitchen-space` у студии.
@@ -64,13 +131,13 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 16. **Пути к данным:** скрипты — от `import.meta.url`; `load.ts` — от `import.meta.url`, а в бандле Astro (там он указывает на чанк) — от cwd `site/` (`OKOEM_SITE_DIR`), как `seo/epoch.lock` в `lib/legend.ts`. Проверено сборкой с временной страницей.
 17. **`seo.test.ts`** до `meta()` core (D79, фаза 1) держит формулы T08/T08t 50 §50.8 и `TYPE` `morph.ts` у себя; проверки не меняются при переходе на `meta()`.
 
-## Заглушки и просьбы другим зонам
+### Заглушки и просьбы другим зонам
 
 | Зона | Что | Где сейчас |
 |---|---|---|
 | core | правки `package.json`, `.prettierignore`, адаптеры фикстур (`chrome-data.ts`, `horizon.ts`, `published.ts`), L0 preload — **список в `docs/zones/core.md` → «Просьбы data → core»**; владелец `seo/landings.json` — core (пишет `scripts/catalog/landings.mjs`, по 10 §10.1 — `scripts/seo/landings.mjs`: может обернуть или перенести) | — |
 | plans | `src/data/plans/derived.json` по схеме `Derived` (`src/types/catalog.ts`); после него — `generate.mjs` + `landings.mjs`: меняются площади и цены, не штуки; появляется экспликация (D90). Геометрия читает `catalog.config.ts`: `LAYOUTS` (`win`, `kLayout`, `outdoor`, `target`), `FLOOR_TEMPLATES`, `BUILDINGS`; зеркало и поворот лота — `placement()` в `status.ts` | генератор берёт номинал и цели |
-| buy | `src/data/mortgage-programs.json` (схема `MortgagePrograms` в `types/catalog.ts`, значения — 10 §10.17); тогда `familyLimitPrice()` считать из `family.rates[children=2].limit / (1 − minDownPct/100)` | `indexes.ts`: константа 18 750 000, `// TODO(buy)` |
+| buy | `src/data/mortgage-programs.json` (схема `MortgagePrograms` в `types/catalog.ts`, значения — 10 §10.17) | ✅ фаза 1: `familyLimitPrice()` и токены берут файл, без него — `MORTGAGE_REF`; `programs.test.ts` сверяет |
 | catalog | `lib/catalog/view.ts` — реэкспорт `lotSlots`, `slotLotOf`, `slotLotOfRow` из `status.ts`; три добавки JSON v3 (п. 3); предикаты посадочных — `TIP_MATCH`, `facetMatch` (`indexes.ts`), фильтр клиента — те же правила по колонкам; JSON — `~/.generated/catalog.json?url` | — |
 | lot | планировки — `planView()`, `plansOf()`; лот — `lotView()`, `similar()`, `sameLayoutOtherFloors()`; шахматка — корпуса n ≥ 2 со свободными (сейчас все 10) | — |
 | complex | `zhkView()`, `zhkFacts()` (ВЛ = vl-1), `companyFacts()`, `construction[]` в `projects.yaml`, `documents.json`, `getQueueLegal()`/`queuesOf()`; гейт галереи (≥ 6 кадров) — по манифесту media, в `ZhkView` его нет | — |
@@ -79,11 +146,11 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 | qa | `zones.json` для data: кроме глобов §7.2 — тесты `src/lib/catalog/*.test.ts`, `src/lib/pricing.test.ts`; эталоны T08 из каталога: free — `tz-k4-118` (L13, `/zhk/tihiy-zaton/kvartira/k4-118/`), reserved — `tz-k4-22`; **«sl L30» и «ТХ T04» из §6.1 страниц не имеют** (L30 продан, T04 — ВЛ `presale`): крупный лот СЛ — `sl-k1-5` (L27, бронь) или `sl-k2-19` (L27, свободна), T08t — `sg-t2-1` (T02, свободен) и `sg-t3-1` (T02, бронь) | — |
 | qa-gates | `[legend-sync]` — `legendSync()` (`indexes.ts`), эталон — `LEGEND` (`schema.ts`); `[concept-totals]` — `zhkFacts('vl')`, `zhkView('vl')`; фиды сверяют концовку с `feedDescription()` | — |
 
-## Не сделано в фазе 0 (фаза 1 по 10 §10.29)
+### Не сделано в фазе 0 (фаза 1 по 10 §10.29)
 
-Фиды `src/pages/feeds/**`, PDF-образцы `scripts/docs/make-pdf.mjs` → `public/files/**`, `legalTokens()` и `legal-tokens.test.ts`, тест `programs`/`mortgage`/`psk`/`installment` (боевые — buy), спайк d (1 958 лотов в сборке, с qa).
+Фиды, `legalTokens()` и `legal-tokens.test.ts`, тесты `programs`/`mortgage`/`psk`/`installment`, спайк d — ✅ этап 1 фазы 1 (выше). Осталось: PDF-образцы `scripts/docs/make-pdf.mjs` → `public/files/**` (этап 2), пересборка каталога на `derived.json` всех 43 планировок (по мере plans).
 
-## Открытые вопросы к ядру
+### Открытые вопросы к ядру
 
 Закрыты 03.11.2026: 1 → D111, 2 → D108, 3 → D109 (§7.3 А4).
 
@@ -95,7 +162,7 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 
 </details>
 
-## После ревью фундамента (03.11.2026, интегратор)
+### После ревью фундамента (03.11.2026, интегратор)
 
 - Просьбы data → core выполнены (D108, D125): prebuild с `catalog/check`, `client`, `landings --check`; `.prettierignore` (`src/data/catalog/`, `src/data/plans/*.json`, `src/.generated/`); каркас, оговорки, `HorizonMeter` и `published()` — на `lib/catalog`, фикстура удалена.
 - **`seo/landings.json` теперь файл data** (D108) и генерируемый выход `$generated`: plans, меняя геометрию, перегенерирует его вместе с `src/data/catalog/**`, prebuild сверяет побайтно.
