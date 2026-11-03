@@ -2,7 +2,7 @@
 // SPEC §2 для [legend-sync] (сверяет indexes.ts:legendSync, гейт — qa-gates). Схемы файлов — src/types/catalog.ts.
 import { ppmBaseOf } from '../pricing.ts';
 import type { Catalog, Unit } from './load.ts';
-import type { ProjectId } from '../../types/catalog.ts';
+import type { MortgageProgramsInput, ProjectId } from '../../types/catalog.ts';
 
 const quarterOf = (iso: string) => `${iso.slice(0, 4)}-Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}`;
 const DAY = 86_400_000;
@@ -175,3 +175,75 @@ export const LEGEND = {
   floorPlans: { oy: 11, tz: 13, sg: 9, sl: 6, vl: 11 } as Record<ProjectId, number>,
   documents: 29,
 } as const;
+
+/**
+ * Эталон mortgage-programs.json (10 §10.17, значения на 01.11.2026): файл ведёт buy, тест programs сверяет его с
+ * эталоном. Пока файла нет, familyLimitPrice() и токены program.* берут значения отсюда — расхождение ловит тот же тест.
+ */
+const DEMO_SOURCE = { title: 'Условия банка-партнёра (демо)', asOf: '2026-11-01', method: 'легенда демо-проекта' };
+export const MORTGAGE_REF = {
+  v: 1,
+  asOf: '2026-11-01',
+  creditors: [{ id: 'demo-bank', name: 'АО «Банк-партнёр» (демо)', license: '№ 0000', conditionsUrl: null }],
+  insurance: { lifePctYear: 0.5, refusalPenaltyPp: 1 },
+  programs: [
+    {
+      id: 'market',
+      status: 'active',
+      title: 'Рыночная ипотека',
+      creditorId: 'demo-bank',
+      rate: 'market',
+      minDownPct: 20,
+      minTermYears: 3,
+      maxTermYears: 30,
+      minLoan: 300000,
+      feesRub: 0,
+      eligibility: { region: 'Москва и МО' },
+      source: DEMO_SOURCE,
+    },
+    {
+      id: 'family',
+      status: 'active',
+      title: 'Семейная ипотека',
+      creditorId: 'demo-bank',
+      rates: [
+        { children: 1, rate: 12, limit: 12_000_000 },
+        { children: 2, rate: 10, limit: 15_000_000 },
+        { children: 3, rate: 8, limit: 18_000_000 },
+        { children: 4, rate: 6, limit: 18_000_000 },
+        { children: 5, rate: 4, limit: 18_000_000 },
+      ],
+      rateDown50: 6,
+      subsidyMonths: 180,
+      rateAfter: { plusPp: 4, keyPlusPp: 3 },
+      minDownPct: 20,
+      minTermYears: 3,
+      maxTermYears: 30,
+      minLoan: 300000,
+      maxLoan: 30_000_000,
+      feesRub: 0,
+      eligibility: { childUnder7OrDisabled: true, onePerFamily: true, region: 'Москва и МО' },
+      source: DEMO_SOURCE,
+    },
+    {
+      id: 'it',
+      status: 'draft', // P1 (D50)
+      title: 'IT-ипотека',
+      creditorId: 'demo-bank',
+      rate: 6,
+      prefLimit: 9_000_000,
+      minDownPct: 20,
+      minTermYears: 3,
+      maxTermYears: 30,
+      minLoan: 300000,
+      maxLoan: 18_000_000,
+      feesRub: 0,
+      eligibility: { ageMin: 18, ageMax: 50, incomeMinRub: 150000, region: 'Москва и МО' },
+      source: DEMO_SOURCE,
+    },
+  ],
+  combos: [
+    { id: 'family+market', structure: 'two-contracts', parts: ['family', 'market'] },
+    { id: 'it+market', structure: 'two-contracts', parts: ['it', 'market'] }, // P1
+  ],
+} as const satisfies MortgageProgramsInput;
