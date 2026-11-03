@@ -1,8 +1,9 @@
 // Рендер плана в SVG на сборке (SPEC §3 п. 10, D77, D90; вид — 30 §30.14.1). Три режима:
 //   inline — инлайн 1Э T07/T08: классы plan-* (CSS — src/styles/plans/**), подписи <text> Onest, мебель и размеры
 //            слоями (переключатели — :has() у .plan-box), роза при известной ориентации;
-//   thumb  — файл /plans/{zhk}-{plan}{-m}.svg для <img>: только атрибуты, стены, окна, двери и заливки, толщины под
-//            бокс 240 (натуральный размер — вдвое меньше, THUMB.natural), без текста, мебели, размеров и розы;
+//   thumb  — файл /plans/{zhk}-{plan}{-m}.svg для <img> и <use href="…#plan">: только атрибуты, рисунок — <symbol
+//            id="plan">; стены, окна, двери и заливки, толщины под бокс 240 (натуральный размер — вдвое меньше,
+//            THUMB.natural), без текста, мебели, размеров и розы;
 //   png    — исходник PNG 2000 px (resvg): атрибуты, фон chalk-0, поле 80, названия 32 px Onest 500, линии × 2,5.
 // Координаты — целые в единицах 10 мм; стены, окна, полотна дверей, дуги, мебель — по одному path (§60.9).
 import type { PlanFile, PlanGeometry } from '../../types/catalog.ts';
@@ -288,8 +289,22 @@ function levelParts(src: PlanGeometry, o: RenderOptions & { id: string; scale: n
   let defs = '';
   let body = '';
 
-  // наружное: штриховка 45°
-  if (g.outdoor?.length) {
+  // наружное: штриховка 45°; в миниатюре — линиями, не <pattern>: внешний <use href="…#plan"> в Safari узор не рисует
+  if (g.outdoor?.length && o.mode === 'thumb') {
+    const step = sw.hatchStep * Math.SQRT2; // мм между линиями по горизонтали
+    for (const od of g.outdoor) {
+      const b = inflate(bbox(od.poly), -sw.out / 2); // линии — внутри контура
+      let d = '';
+      for (let c = b.x0 - (b.y1 - b.y0) + step / 2; c < b.x1; c += step) {
+        // отрезок y = x − c внутри прямоугольника наружного (у всех наружных — 4 вершины, оси)
+        const xa = Math.max(b.x0, c + b.y0);
+        const xb = Math.min(b.x1, c + b.y1);
+        if (xb - xa > 1) d += `M${u(xa)} ${u(xa - c)}L${u(xb)} ${u(xb - c)}`;
+      }
+      body += `<path d="${polyD(od.poly)}" fill="${color('chalk-0')}" stroke="${color('stone-600')}" stroke-width="${n2(sw.out / U)}"/>`;
+      if (d) body += `<path d="${d}" fill="none" stroke="${color('chalk-300')}" stroke-width="${n2(sw.hatch / U)}"/>`;
+    }
+  } else if (g.outdoor?.length) {
     const s = Math.max(1, u(sw.hatchStep));
     const hw = n2(sw.hatch / U);
     defs +=
@@ -490,6 +505,9 @@ function levelOf(file: PlanFile, level = 1): PlanGeometry {
   return g;
 }
 
+/** id символа рисунка в файле миниатюры: внешний <use href="/plans/{file}.svg#plan"> (catalog) */
+export const THUMB_SYMBOL = 'plan';
+
 /** Префикс id инлайн-плана: уникален для планировки, уровня и зеркала (два плана на странице не конфликтуют) */
 export const planDomId = (layoutId: string, level = 1, mirrored = false) => `plan-${layoutId.toLowerCase()}-${level}${mirrored ? 'm' : ''}`;
 
@@ -502,7 +520,14 @@ function renderLevel(file: PlanFile, o: RenderOptions): string {
     const p = levelParts(g, { ...o, id, scale: k, fs: LABEL_PX / k, rect: mirrorRect(rect, g, !!o.mirrored) });
     const w = Math.round(rectW(rect) * k * THUMB.natural);
     const h = Math.round(rectH(rect) * k * THUMB.natural);
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb(p.rect)}" width="${w}" height="${h}">${p.defs ? `<defs>${p.defs}</defs>` : ''}${p.body}</svg>`;
+    // рисунок — символ #plan (просьба catalog): файл как <img> рисуется как прежде, карточка ставит
+    // <svg><use href="/plans/….svg#plan"/></svg> — фигуры без текста LCP-кандидатом не бывают (D113)
+    const [x0, y0] = [u(p.rect.x0), u(p.rect.y0)];
+    return (
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb(p.rect)}" width="${w}" height="${h}">` +
+      `<symbol id="${THUMB_SYMBOL}" viewBox="${vb(p.rect)}">${p.defs ? `<defs>${p.defs}</defs>` : ''}${p.body}</symbol>` +
+      `<use href="#${THUMB_SYMBOL}" x="${x0}" y="${y0}" width="${u(p.rect.x1) - x0}" height="${u(p.rect.y1) - y0}"/></svg>`
+    );
   }
   // inline
   const fs = inlineFs(g);
