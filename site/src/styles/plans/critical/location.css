@@ -1,0 +1,127 @@
+/* Локация T12 инлайн (`<LocationScheme variant="full">`, 30 §30.14.3, D64): классы plan-loc-* из lib/plan/location.ts.
+   МКАД — 2 ink-800, шоссе — 1,5 ink-800, ж/д — пунктир 1,5 stone-600, вода sky-100, лес moss-100; ЖК — пин
+   --zhk-tint с рамкой 2 --zhk-fg (обёртка несёт zhk--{id}); POI — круг chalk-0, рамка 1 ink-800, иконка 16.
+   Импорт — у страницы T12 (critical, 60 §60.7). */
+/* порядок слоёв каркаса (reset.css) — первой строкой: файл может оказаться на странице раньше Base */
+@layer reset, tokens, base, layout, components, utilities;
+@import './map.css';
+
+@layer components {
+  /* бокс шире 4:3 (T12 ≥ 64em — 21:9): схема вписана по высоте, природа за viewBox видна по сторонам, масштаб пинов —
+     по высоте. Контейнер size — родителю нужен заданный размер (.zhk-map: aspect-ratio) */
+  .plan-map--loc {
+    container-type: size;
+    overflow: clip;
+  }
+  .plan-map--loc > svg {
+    overflow: visible;
+  }
+  @container plan-map (min-aspect-ratio: 4/3) and (min-height: 270px) {
+    .plan-map--loc > svg {
+      --map-s: 2.4;
+    }
+  }
+  @container plan-map (min-aspect-ratio: 4/3) and (min-height: 360px) {
+    .plan-map--loc > svg {
+      --map-s: 1.85;
+    }
+  }
+  @container plan-map (min-aspect-ratio: 4/3) and (min-height: 450px) {
+    .plan-map--loc > svg {
+      --map-s: 1.43;
+    }
+  }
+  @container plan-map (min-aspect-ratio: 4/3) and (min-height: 600px) {
+    .plan-map--loc > svg {
+      --map-s: 1.1;
+    }
+  }
+  @container plan-map (min-aspect-ratio: 4/3) and (min-height: 768px) {
+    .plan-map--loc > svg {
+      --map-s: 0.9;
+    }
+  }
+  .plan-loc-bg {
+    fill: var(--chalk-50);
+  }
+  .plan-loc-forest {
+    fill: var(--moss-100);
+  }
+  .plan-loc-water {
+    fill: var(--sky-100);
+    stroke: var(--water-300);
+    stroke-width: 1px;
+  }
+  :is(.plan-loc-water, .plan-loc-rail, .plan-loc-road, .plan-loc-mkad) {
+    vector-effect: non-scaling-stroke;
+  }
+  :is(.plan-loc-rail, .plan-loc-road, .plan-loc-mkad) {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .plan-loc-rail {
+    stroke: var(--stone-600);
+    stroke-width: 1.5px;
+    stroke-dasharray: 6 4;
+    stroke-linecap: butt;
+  }
+  .plan-loc-road {
+    stroke: var(--ink-800);
+    stroke-width: 1.5px;
+  }
+  .plan-loc-mkad {
+    stroke: var(--ink-800);
+    stroke-width: 2px;
+  }
+  .plan-loc-zhk circle {
+    fill: var(--zhk-tint);
+    stroke: var(--zhk-fg);
+    stroke-width: 2px;
+  }
+  .plan-loc-zhk .plan-loc-dot {
+    fill: var(--zhk-fg);
+    stroke: none;
+  }
+  .plan-loc-poi circle {
+    fill: var(--chalk-0);
+    stroke: var(--ink-800);
+    stroke-width: 1px;
+  }
+  .plan-loc-poi path {
+    fill: none;
+    stroke: var(--ink-800);
+    stroke-width: 1.5px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .plan-m .plan-loc-lab {
+    font-weight: 500;
+    text-anchor: start;
+  }
+  .plan-m .plan-loc-lab--e {
+    text-anchor: end;
+  }
+  .plan-m .plan-loc-lab--m {
+    text-anchor: middle;
+  }
+  .plan-loc-zhk .plan-loc-lab {
+    fill: var(--zhk-fg);
+    font-weight: 600;
+  }
+  .plan-loc-lab,
+  .plan-loc-names {
+    display: none;
+  }
+  @container plan-map (min-width: 600px) {
+    .plan-loc-lab,
+    .plan-loc-names {
+      display: inline;
+    }
+  }
+  @media (forced-colors: active) {
+    :is(.plan-loc-road, .plan-loc-mkad, .plan-loc-poi circle, .plan-loc-poi path, .plan-loc-zhk circle) {
+      stroke: CanvasText;
+    }
+  }
+}

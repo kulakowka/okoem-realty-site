@@ -7,7 +7,7 @@ import type { PlanFile } from '../../types/catalog.ts';
 import { FONT_FILES } from './fonts.ts';
 import { planIds, readPlan } from './files.ts';
 import { renderPng } from './png.ts';
-import { inlineLabels, mirrorGeometry, renderPlan, roseAngle, thumbSize } from './render.ts';
+import { THUMB_SYMBOL, inlineLabels, mirrorGeometry, renderPlan, roseAngle, thumbSize } from './render.ts';
 
 const ids = planIds();
 const plan = (id: string) => readPlan(id) as PlanFile;
@@ -48,7 +48,16 @@ describe('миниатюра /plans/*.svg (30 §30.14.1)', () => {
   it.each(ids)('%s: атрибуты, без текста, мебели, классов и внешних ссылок; размер под бокс 240', (id) => {
     const svg = renderPlan(plan(id), { mode: 'thumb' });
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="[-\d ]+" width="\d+" height="\d+">/);
-    expect(svg).not.toMatch(/class=|<text|<style|href=/);
+    expect(svg).not.toMatch(/class=|<text|<style/);
+    // рисунок — символ #plan, ссылка — только на него (внешний <use href="/plans/….svg#plan"> у catalog)
+    expect([...svg.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual([`#${THUMB_SYMBOL}`]);
+    expect(svg).toMatch(
+      new RegExp(
+        `<symbol id="${THUMB_SYMBOL}" viewBox="([-\\d ]+)">.*</symbol><use href="#${THUMB_SYMBOL}" x="-?\\d+" y="-?\\d+" width="\\d+" height="\\d+"/></svg>$`,
+      ),
+    );
+    const vb = svg.match(/viewBox="([-\d ]+)"/g) as RegExpMatchArray;
+    expect(vb[0]).toBe(vb[1]); // символ и корень — одна система координат
     // мебели нет: файл тот же, что у геометрии без мебели
     const bare = structuredClone(plan(id));
     bare.levels.forEach((g) => (g.furniture = []));
