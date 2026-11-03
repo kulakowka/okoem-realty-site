@@ -16,6 +16,7 @@
 | LH 13.6 | ✅ `/404.html` mobile 100/100/100 (LCP 928 мс) · desktop (LCP 253); `/karta-sayta/` mobile 100 × 4 (LCP 943) · desktop 100 × 4 (LCP 251) |
 | Overflow | ✅ 0 на 320–1600 (`/`, `/404.html`, `/karta-sayta/`; на стенде `/zhk/tihiy-zaton/` — тоже 0) |
 | html-validate (`-c .htmlvalidate.json`) | ✅ 0 |
+| `accept core` | ❌ только чужие гейты: `lint-styles` (симлинк медиа, qa), `html-validate` (JSON без конфига, qa), `feeds-assert` (param YML, data ↔ qa-gates), флак `spike-lib` под нагрузкой — строка accept в конце файла |
 | Глазами | ✅ 360 и 1440 (+ 320, 1024, 1280, 1600): шапка, 4 мега-меню, `#menu`, подменю ЖК (стенд вне git), футер, бар, cookie (`audit` + `PUBLIC_YM_ID=test`), 404, крошки; фокус Tab; `forced-colors` |
 
 ### Что сделано
@@ -279,3 +280,5 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 - **Фаза 1, этап 1 (сделано — раздел выше):** нормативные `TITLES/DESCS/H1S` 50 §50.8 и `morph.ts`; схемы 50 §50.9; `/karta-sayta/`, robots, sitemap, `llms.txt`, OG-привязка.
 
 - accept 2026-11-03 18:50 · `fabe4e0` · verify --zone core: ❌ красный (dist-report/verify.md) — `lint-styles` EISDIR на симлинке медиа worktree (qa); прочее — см. «Фаза 1 · этап 1»
+
+- accept 2026-11-03 19:41 · `bbf2c51` · verify --zone core: ❌ красный (dist-report/verify.md) — `lint-styles` ENOENT на висячем симлинке `src/assets/media` worktree (qa), `unit` — таймаут `spike-lib.test.ts` под load ≈ 18 (отдельно зелёный); с `--skip lint-styles`: check, unit 730/731, zone-guard, contract, build, budget, seo-assert, link-graph, uniqueness — ✅, красные только чужие `html-validate` (JSON обрезан без `-c`, qa; с конфигом — 0) и `feeds-assert` (88 `[yml]` param по справке — data ↔ qa-gates); LH и overflow — вручную ✅ (раздел «Фаза 1 · этап 2»)
