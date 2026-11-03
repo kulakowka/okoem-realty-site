@@ -1,12 +1,14 @@
 ---
-// TODO(plans): заглушка <FloorScheme> (§7.3 Г, 30 §30.14.2): схема этажа секции на лоте, инлайн ≈ 50 узлов,
-// подсветка лота highlight; шаблоны этажей — catalog.config.ts (data), рендер — lib/plan.
+// <FloorScheme> (§7.3 Г, 30 §30.14.2, §30.3.3, D65): инлайн-схема на лоте ≈ 50 узлов (lib/plan/floor.ts).
+// section — Section.id (`tz-k4-s2`): этаж floor, позиции по шаблону секции, статусы, свободные и бронь — <a> на лот;
+// у ТХ — id блока (`sg-t2`, floor не нужен): дома и участки блока («Участок», 20 §20.10.2). highlight — текущий лот
+// (pine-700, aria-current). Вписана в бокс панели; CSS — styles/plans/critical/plan.css; подпись «схема, не в
+// масштабе» — у страницы.
 import type { FloorSchemeProps } from '~/types/contracts';
+import { floorSvg } from '~/lib/plan/floor';
 
 type Props = FloorSchemeProps;
-const { section, floor } = Astro.props;
+const { section, floor, highlight } = Astro.props;
 ---
 
-<p class="floor">
-  Схема {floor}-го этажа ({section}) появится вместе с зоной plans.
-</p>
+<Fragment set:html={floorSvg(section, floor, highlight)} />

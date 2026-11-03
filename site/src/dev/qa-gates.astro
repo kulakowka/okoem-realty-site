@@ -1,6 +1,7 @@
 ---
-// Витрина зоны qa-gates (только `astro dev`, /dev/qa-gates/): гейты SEO и фидов по сборке зоны — сводка, сниппеты
-// страниц (title, description, H1, длины) и нарушения по кодам. Сборка — OUT_DIR, иначе .builds/qa-gates (zone.sh build).
+// Витрина зоны qa-gates (только `astro dev`, /dev/qa-gates/): гейты SEO, фидов и права по сборке зоны — сводка,
+// сниппеты страниц (title, description, H1, длины) и нарушения по кодам. Сборка — OUT_DIR, иначе .builds/qa-gates.
+// Юр.-гейты (этап 2): lint-ads, lint-content, iptc-check, pdf-check, storage-check — те же функции, что CLI.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Base from '~/layouts/Base.astro';
@@ -12,6 +13,10 @@ import { run as linkGraph } from '../../scripts/link-graph.mjs';
 import { run as uniqueness } from '../../scripts/uniqueness.mjs';
 import { feedExpect, run as feedsAssert } from '../../scripts/feeds-assert.mjs';
 import { checkLock, parseLock, LOCK } from '../../scripts/seo-lock.mjs';
+import { loadLegal, run as lintAds } from '../../scripts/lint-ads.mjs';
+import { run as lintContent } from '../../scripts/lint-content.mjs';
+import { run as iptcCheck } from '../../scripts/qa/iptc-check.mjs';
+import { run as pdfCheck } from '../../scripts/qa/pdf-check.mjs';
 import { plural } from '~/lib/plural';
 
 const root = process.env.OKOEM_ROOT ?? join(process.cwd(), '..');
@@ -19,6 +24,7 @@ const dist = process.env.OUT_DIR ?? join(root, '.builds', 'qa-gates');
 const ready = existsSync(join(dist, 'index.html'));
 const t0 = Date.now();
 const ctx = ready ? await loadContext({ dist, mode: 'open', zone: 'qa-gates' }) : null;
+const legalCtx = ctx ? { ...ctx, legal: await loadLegal() } : null;
 const gates = ctx
   ? [
       { id: 'seo-assert', what: 'мета, canonical, режимы, robots, sitemap, JSON-LD, «одна правда»', ...seoAssert(ctx) },
@@ -39,6 +45,20 @@ const gates = ctx
               epoch: ctx.epoch,
             })
           : { errors: [], warnings: ['[url-lock] seo/published-urls.lock: эпоха не прибита — lock пишет интегратор в фазе 2'] }),
+      },
+      {
+        id: 'lint-ads',
+        what: 'реклама кредита вне [data-ad], Dz у цен, акции, concept и presale, согласия, демо и ИИ',
+        legal: true,
+        ...(await lintAds(legalCtx)),
+      },
+      { id: 'lint-content', what: 'запрет-лист, словарь D37, латиница, капс, «!», «ё»', legal: true, ...(await lintContent(ctx)) },
+      { id: 'iptc-check', what: 'XMP trainedAlgorithmicMedia у кадров ИИ и OG', legal: true, ...iptcCheck({ dist }) },
+      {
+        id: 'pdf-check',
+        what: 'PDF-образцы: колонтитул, Title, Lang, размер, оба линтера',
+        legal: true,
+        ...(await pdfCheck({ dist, mode: 'open' })),
       },
     ]
   : [];
@@ -71,14 +91,13 @@ const rules = (list: string[]) =>
   <Head
     slot="head"
     title="Витрина qa-gates | Окоём"
-    description="Витрина зоны qa-gates: гейты SEO и фидов по сборке зоны — сводка, сниппеты страниц с длинами title и description, нарушения по кодам правил."
+    description="Витрина зоны qa-gates: гейты SEO, фидов и права по сборке зоны — сводка, сниппеты страниц с длинами title и description, нарушения по кодам."
   />
   <Fragment slot="hero">
     <Breadcrumbs items={[{ label: 'Главная', href: '/' }, { label: 'Витрины', href: '/dev/qa-gates/' }, { label: 'qa-gates' }]} />
     <section class="site-hero container">
       <h1>
-        <span class="main">Гейты SEO и фидов</span>{' '}
-        <span class="rest">по сборке зоны: seo-assert, link-graph, uniqueness, feeds-assert, seo-lock</span>
+        <span class="main">Гейты SEO, фидов и права</span> <span class="rest">по сборке зоны: SEO и фиды §6.3–6.4, юридические §6.5</span>
       </h1>
       <p class="lede">
         {ready
@@ -99,7 +118,9 @@ const rules = (list: string[]) =>
           <h3>
             <code>{g.id}</code>
           </h3>
-          <p>{g.what}</p>
+          <p>
+            {'legal' in g ? 'SPEC §6.5 · 70-legal' : 'SPEC §6.3–6.4 · 50-seo'} — {g.what}
+          </p>
           <p class={state(g).cls}>
             {state(g).text}: ошибок {g.errors.length} · предупреждений {g.warnings.length}
           </p>

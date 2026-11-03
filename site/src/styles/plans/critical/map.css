@@ -1,0 +1,96 @@
+/* Схемы-карты 1Э (генплан T10, локация T12; 30 §30.14): обёртка .plan-map — контейнер, SVG вписан (meet). Пины,
+   подписи, север и линейка — группы .plan-m в px: --map-s — единиц viewBox (ширина 1000) на px по ширине контейнера.
+   < 600 px — только пины, ≥ 600 — подписи. Импортируют critical/genplan.css и critical/location.css. */
+@layer components {
+  .plan-map {
+    container: plan-map / inline-size;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+  .plan-map > svg {
+    --map-s: 3.4;
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    font-family: var(--font-sans);
+  }
+  @container plan-map (min-width: 360px) {
+    .plan-map > svg {
+      --map-s: 2.4;
+    }
+  }
+  @container plan-map (min-width: 480px) {
+    .plan-map > svg {
+      --map-s: 1.85;
+    }
+  }
+  @container plan-map (min-width: 600px) {
+    .plan-map > svg {
+      --map-s: 1.43;
+    }
+  }
+  @container plan-map (min-width: 800px) {
+    .plan-map > svg {
+      --map-s: 1.1;
+    }
+  }
+  @container plan-map (min-width: 1024px) {
+    .plan-map > svg {
+      --map-s: 0.9;
+    }
+  }
+  .plan-m {
+    transform: scale(var(--map-s));
+  }
+  .plan-map a {
+    text-decoration: none;
+  }
+  .plan-m text {
+    fill: var(--ink-800);
+    font-size: 13px;
+    font-weight: 600;
+    text-anchor: middle;
+  }
+  .plan-m :is(circle, path, rect) {
+    vector-effect: non-scaling-stroke;
+  }
+  /* подписи поверх карты — с подложкой фона */
+  :is(
+    .plan-gp-names text,
+    .plan-loc-lab,
+    .plan-loc-names text,
+    .plan-gp-bar text,
+    .plan-loc-bar text,
+    .plan-gp-ns text,
+    .plan-loc-ns text
+  ) {
+    paint-order: stroke;
+    stroke: var(--chalk-50);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+  :is(.plan-gp-names, .plan-loc-names) text {
+    fill: var(--stone-700);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+  /* север и линейка */
+  :is(.plan-gp-ns, .plan-loc-ns) path {
+    fill: var(--ink-800);
+  }
+  :is(.plan-gp-bar, .plan-loc-bar) > path {
+    fill: none;
+    stroke: var(--ink-800);
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+  }
+  @media (forced-colors: active) {
+    .plan-map text,
+    :is(.plan-gp-ns, .plan-loc-ns) path {
+      fill: CanvasText;
+    }
+    :is(.plan-gp-bar, .plan-loc-bar) > path {
+      stroke: CanvasText;
+    }
+  }
+}
