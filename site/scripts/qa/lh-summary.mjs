@@ -1,0 +1,111 @@
+// Разбор отчёта Lighthouse 13 (60 §60.16 пп. 5–7, 10): баллы, метрики, критические байты, [lcp-element], [no-console].
+// Чистые функции — их зовут qa/lh.mjs и тесты.
+
+/** @typedef {any} Lhr — отчёт Lighthouse (lhr) */
+/** @typedef {ReturnType<typeof summarize>} Summary */
+
+export const CATS = ['performance', 'accessibility', 'best-practices', 'seo'];
+export const PASS = 0.995; // балл категории в медиане (п. 5)
+export const CLS_MAX = 0.01;
+/** Критические байты, КБ (SPEC §6.1): mobile ≤ 130, desktop ≤ 300 */
+export const CRITICAL_KB = { mobile: 130, desktop: 300 };
+
+/**
+ * Критические байты (п. 6): Σ transferSize запросов, закончившихся до LCP, без картинок с приоритетом Low/VeryLow.
+ * Время запросов — от начала первого запроса, LCP — от начала навигации (разница — доли мс).
+ * @param {Lhr} lhr
+ * @returns {number | null}
+ */
+export function criticalBytes(lhr) {
+  const lcp = lhr.audits.metrics?.details?.items?.[0]?.observedLargestContentfulPaint;
+  const reqs = lhr.audits['network-requests']?.details?.items ?? [];
+  if (!Number.isFinite(lcp)) return null;
+  return reqs
+    .filter((r) => Number.isFinite(r.networkEndTime) && r.networkEndTime <= lcp)
+    .filter((r) => !(r.resourceType === 'Image' && ['Low', 'VeryLow'].includes(r.priority)))
+    .reduce((s, r) => s + (r.transferSize ?? 0), 0);
+}
+
+/**
+ * Узел LCP из lcp-breakdown-insight (LH 13)
+ * @param {Lhr} lhr
+ * @returns {{ selector: string, snippet: string } | null}
+ */
+export function lcpNode(lhr) {
+  const items = lhr.audits['lcp-breakdown-insight']?.details?.items ?? [];
+  const node = items.find((x) => x.type === 'node');
+  return node ? { selector: node.selector ?? node.path ?? '', snippet: node.snippet ?? '' } : null;
+}
+
+/**
+ * Совпадает ли узел LCP с селектором templates.json: `img[data-lcp]` · `h1` · `[data-price]` (§7.3 А6).
+ * LH отдаёт снимок открывающего тега (`<h1 class="…">`) — сверяем тег и атрибуты по нему.
+ * @param {string} selector
+ * @param {string} snippet
+ */
+export function lcpMatches(selector, snippet) {
+  const m = /^([a-z][a-z0-9-]*)?((?:\[[a-z-]+\])*)$/.exec(selector);
+  if (!m) throw new Error(`lcp: неподдержанный селектор «${selector}»`);
+  const open = /^<([a-z][a-z0-9-]*)([^>]*)>?/i.exec(snippet.trim());
+  if (!open) return false;
+  const [, tag, attrs] = open;
+  if (m[1] && tag.toLowerCase() !== m[1]) return false;
+  const need = [...m[2].matchAll(/\[([a-z-]+)\]/g)].map((x) => x[1]);
+  return need.every((a) => new RegExp(`(?:^|\\s)${a}(?:[\\s=]|$)`).test(attrs));
+}
+
+/**
+ * Сводка прогона: баллы, метрики, LCP-узел, критические байты, консоль, провалившиеся аудиты
+ * @param {Lhr} lhr
+ * @returns {{ scores: Record<string, number>, fcp: number, lcp: number, tbt: number, cls: number | null, critical: number | null,
+ *   lcpElement: string | null, console: number, fails: string[] }}
+ */
+export function summarize(lhr) {
+  const a = lhr.audits;
+  const n = (id) => Math.round(a[id]?.numericValue ?? NaN);
+  const node = lcpNode(lhr);
+  const consoleItems = [...(a['errors-in-console']?.details?.items ?? []), ...(a['inspector-issues']?.details?.items ?? [])];
+  return {
+    scores: Object.fromEntries(CATS.filter((k) => lhr.categories[k]).map((k) => [k, lhr.categories[k].score ?? 0])),
+    fcp: n('first-contentful-paint'),
+    lcp: n('largest-contentful-paint'),
+    tbt: n('total-blocking-time'),
+    cls: a['cumulative-layout-shift']?.numericValue == null ? null : +a['cumulative-layout-shift'].numericValue.toFixed(3),
+    critical: criticalBytes(lhr),
+    lcpElement: node?.snippet || node?.selector || null,
+    console: consoleItems.length,
+    fails: Object.values(a)
+      .filter((x) => x.score !== null && x.score < 0.9 && !['informative', 'manual', 'notApplicable'].includes(x.scoreDisplayMode))
+      .map((x) => `${x.id}(${x.score})`),
+  };
+}
+
+/**
+ * Медиана серии (п. 4): по Performance, при равенстве — по LCP (хуже — правее)
+ * @template {{ s: { scores: Record<string, number>, lcp: number } }} R
+ * @param {R[]} runs
+ * @returns {R | undefined}
+ */
+export function median(runs) {
+  const sorted = [...runs].sort((x, y) => (y.s.scores.performance ?? 0) - (x.s.scores.performance ?? 0) || x.s.lcp - y.s.lcp);
+  return sorted[Math.floor((sorted.length - 1) / 2)];
+}
+
+/**
+ * Вердикт по сводке: список ошибок (пусто — зелёный)
+ * @param {Summary} s
+ * @param {{ form: 'mobile' | 'desktop', cats: string[], lcp?: string }} o
+ * @returns {string[]}
+ */
+export function verdict(s, { form, cats, lcp }) {
+  const errors = [];
+  for (const k of cats) if ((s.scores[k] ?? 0) < PASS) errors.push(`[lh] ${k} ${Math.round((s.scores[k] ?? 0) * 100)}`);
+  if (cats.includes('performance')) {
+    if (s.cls == null || s.cls > CLS_MAX) errors.push(`[cls] ${s.cls}`);
+    if (s.critical != null && s.critical > CRITICAL_KB[form] * 1024)
+      errors.push(`[critical] ${(s.critical / 1024).toFixed(1)} КБ > ${CRITICAL_KB[form]}`);
+    if (lcp && !(s.lcpElement && lcpMatches(lcp, s.lcpElement))) errors.push(`[lcp-element] ${s.lcpElement ?? '—'} ≠ ${lcp}`);
+  }
+  if (s.console) errors.push(`[no-console] ${s.console}`);
+  return errors;
+}

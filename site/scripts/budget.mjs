@@ -1,0 +1,290 @@
+#!/usr/bin/env node
+// Статические бюджеты страниц dist (SPEC §6.1, D76, D46, D77, 60 §60.14; порт budget.mjs «Сажени» 🔧). usage:
+//   node scripts/budget.mjs [--dist dist-audit] [--json file]
+// Ошибка CI: инлайн-CSS, CSS и [css-set], шрифты, [preload], [charset-1024], [boot-inline], [frame], [client-deps],
+// [svg-inline], [chrome-dom], [depth], [fuse], [templates]. HTML и DOM — предупреждение на бюджете, ошибка при ≥ 15 %
+// сверху (D76); DOM здесь — статично по HTML (без <template>), после load — qa/transfer.mjs. [img] — после media.
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, constants } from 'node:zlib';
+import { match } from '../src/lib/routes.ts';
+import { JS_LAYERS } from '../src/types/contracts.ts';
+import { closest, domCount, domDepth, findAll, parseHtml } from './qa/html-tree.mjs';
+import { checkTemplates, loadTemplates } from './qa/templates.mjs';
+
+const SITE = fileURLToPath(new URL('..', import.meta.url));
+const KB = 1024;
+export const br = (buf) => brotliCompressSync(buf, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
+
+/** HTML (КБ br) и DOM по шаблонам — SPEC §6.1, 60 §60.14 */
+export const PAGE_BUDGET = {
+  T01: [30, 1400],
+  T03: [30, 1400],
+  T04: [32, 1400],
+  T15: [32, 1400],
+  T05: [36, 1400],
+  T05t: [36, 1400],
+  T16: [36, 1400],
+  T09: [40, 1500],
+  T09k: [40, 1500],
+  T07: [25, 1200],
+  T08: [28, 1400],
+  T08t: [28, 1400],
+  T18: [25, 1000],
+};
+export const DEFAULT_BUDGET = [25, 1000];
+export const OVER = 1.15; // ошибка при превышении бюджета HTML и DOM на ≥ 15 % (D76)
+export const CSS_BUDGET = { site: 12, catalog: 8, buy: 5, total: 25, inline: 9 };
+export const FONTS_TOTAL = 70;
+export const DEPTH_MAX = 32;
+export const CHROME_MAX = 450;
+/** Шаблоны с catalog.css (60 §60.7); T29 — разрешён, не обязателен (избранное и сравнение — да, «Спасибо» — нет) */
+const CATALOG = new Set(['T04', 'T05', 'T05t', 'T06', 'T07', 'T08', 'T08t', 'T09', 'T09k', 'T10', 'T15', 'T16', 'T25', 'T26']);
+const BUY = new Set(['T17', 'T18', 'T19', 'T20']);
+/** Корни инлайн-плана по шаблону (`[svg-inline]`, 60 §60.14) */
+const PLAN_ROOTS = { T07: 1, T08: 2, T08t: 2, T10: 1, T12: 1 };
+const ICON_SYMBOLS = 5; // ☎ ♡ ≡ ✕ ▶ (D77); символы бренда (`brand-*`) — не иконки
+/** Ширины проверки preload на вьюпорт, px */
+const VIEWPORTS = [320, 360, 412, 768, 1024, 1280, 1440, 1600];
+/** Сборочные библиотеки в клиентском JS (`[client-deps]`, 60 §60.8.3) */
+const CLIENT_DEPS = { zod: /\bZodError\b|\$ZodType\b/, typograf: /\bTypograf\b/, resvg: /resvg/i, fontkit: /\bfontkit\b/ };
+
+const walkFiles = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkFiles(join(dir, e.name)) : [join(dir, e.name)]));
+
+/** Файл dist → URL: a/index.html → /a/, 404.html → /404.html */
+export const urlOf = (dist, file) =>
+  `/${relative(dist, file)
+    .replace(/\\/g, '/')
+    .replace(/(^|\/)index\.html$/, '$1')}`;
+
+/** Простые медиазапросы ширины в em/px: подходит ли под ширину окна (неизвестное — подходит) */
+export function mediaMatches(media, width) {
+  if (!media) return true;
+  return media.split(',').some((q) =>
+    [...q.matchAll(/\(\s*(min-width|max-width|width\s*(?:>=|<=|<|>))\s*:?\s*([\d.]+)(em|px)\s*\)/g)].every(([, f, v, u]) => {
+      const px = Number(v) * (u === 'em' ? 16 : 1);
+      const op = f.replace(/\s/g, '');
+      if (op === 'min-width' || op === 'width>=') return width >= px;
+      if (op === 'max-width' || op === 'width<=') return width <= px;
+      if (op === 'width<') return width < px;
+      return width > px;
+    }),
+  );
+}
+
+/** Статический граф импортов чанка `_astro` → br всех файлов графа (байт) */
+export function chunkGraph(astroDir, entry, sizes = new Map()) {
+  const seen = new Set();
+  const visit = (name) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const src = readFileSync(join(astroDir, name), 'utf8');
+    for (const m of src.matchAll(/\b(?:import|export)\s*(?:[\w$*{}\s,]+?\s*from\s*)?["']\.\/([^"']+\.js)["']/g)) visit(m[1]);
+  };
+  visit(entry);
+  let total = 0;
+  for (const n of seen) {
+    if (!sizes.has(n)) sizes.set(n, br(readFileSync(join(astroDir, n))));
+    total += sizes.get(n);
+  }
+  return { files: [...seen], br: total };
+}
+
+/** Проверка одной страницы: { url, t, html, dom, … , errors[], warnings[] } */
+export function checkPage({ url, html, t, css, fonts, fontBudget }) {
+  const errors = [];
+  const warnings = [];
+  const root = parseHtml(html);
+  const htmlBr = br(Buffer.from(html));
+  const dom = domCount(root);
+  const depth = domDepth(root);
+  const [hb, db] = PAGE_BUDGET[t] ?? DEFAULT_BUDGET;
+  const limit = (name, value, budget, unit) => {
+    if (value > budget * OVER) errors.push(`[${name}] ${value}${unit} > ${budget}${unit} + 15 %`);
+    else if (value > budget) warnings.push(`[${name}] ${value}${unit} > ${budget}${unit}`);
+  };
+  limit('html', +(htmlBr / KB).toFixed(1), hb, ' КБ');
+  limit('dom', dom, db, '');
+  if (depth > DEPTH_MAX) errors.push(`[depth] ${depth} > ${DEPTH_MAX}`);
+
+  // [charset-1024]
+  const cs = html.search(/<meta\s+charset/i);
+  if (cs < 0 || Buffer.byteLength(html.slice(0, cs)) > 1024) errors.push('[charset-1024] <meta charset> не в первых 1024 байтах');
+
+  // инлайн-CSS и три файла (D76) + [css-set]
+  const styles = findAll(root, (n) => n.tag === 'style' && !n.inTemplate);
+  const inlineBr = br(Buffer.from(styles.map((s) => s.text).join('')));
+  if (inlineBr > CSS_BUDGET.inline * KB) errors.push(`[css-inline] ${(inlineBr / KB).toFixed(1)} КБ > ${CSS_BUDGET.inline}`);
+  const links = findAll(root, (n) => n.tag === 'link' && n.attrs.rel === 'stylesheet' && !n.inTemplate).map((n) => n.attrs.href);
+  const set = new Set();
+  let cssTotal = 0;
+  for (const href of links) {
+    const name = /\/_astro\/(site|catalog|buy)\.[\w-]+\.css$/.exec(href)?.[1];
+    if (!name) {
+      errors.push(`[css-set] посторонний CSS ${href}`);
+      continue;
+    }
+    set.add(name);
+    const size = css.get(href) ?? 0;
+    cssTotal += size;
+    if (size > CSS_BUDGET[name] * KB) errors.push(`[css] ${name}.css ${(size / KB).toFixed(1)} КБ > ${CSS_BUDGET[name]}`);
+  }
+  if (cssTotal > CSS_BUDGET.total * KB) errors.push(`[css] на странице ${(cssTotal / KB).toFixed(1)} КБ > ${CSS_BUDGET.total}`);
+  const raschet = findAll(root, (n) => n.attrs.id === 'raschet' || (n.tag === 'section' && n.attrs['data-ad'] === 'mortgage')).length > 0;
+  const need = { site: true, catalog: CATALOG.has(t), buy: BUY.has(t) || raschet };
+  for (const k of ['site', 'catalog', 'buy']) {
+    if (need[k] && !set.has(k)) errors.push(`[css-set] нет ${k}.css`);
+    if (!need[k] && set.has(k) && !(k === 'catalog' && t === 'T29')) errors.push(`[css-set] лишний ${k}.css`);
+  }
+
+  // шрифты: файлы @font-face инлайн-CSS ≤ 70 КБ, пороги файлов — tokens.json (D40)
+  const faces = [...new Set(styles.flatMap((s) => [...s.text.matchAll(/url\(["']?(\/fonts\/[^"')]+\.woff2)/g)].map((m) => m[1])))];
+  const fontSum = faces.reduce((s, f) => s + (fonts.get(f) ?? 0), 0);
+  if (fontSum > FONTS_TOTAL * KB) errors.push(`[fonts] ${(fontSum / KB).toFixed(1)} КБ > ${FONTS_TOTAL}`);
+  for (const f of faces) {
+    const key = /onest/.test(f) ? 'onest' : /ss4-.*-cyr/.test(f) ? 'ss4Cyr' : /ss4-.*-lat/.test(f) ? 'ss4Lat' : null;
+    const size = fonts.get(f);
+    if (size === undefined) errors.push(`[fonts] нет файла ${f}`);
+    else if (key && size > fontBudget[key] * KB) errors.push(`[fonts] ${basename(f)} ${(size / KB).toFixed(1)} КБ > ${fontBudget[key]}`);
+  }
+
+  // [preload]: ≤ 2 шрифтовых + 1 LCP на вьюпорт (D40)
+  const pre = findAll(root, (n) => n.tag === 'link' && n.attrs.rel === 'preload' && !n.inTemplate);
+  for (const w of VIEWPORTS) {
+    const f = pre.filter((n) => n.attrs.as === 'font' && mediaMatches(n.attrs.media, w)).length;
+    const i = pre.filter((n) => n.attrs.as === 'image' && mediaMatches(n.attrs.media, w)).length;
+    if (f > 2 || i > 1) errors.push(`[preload] ${w}px: шрифтов ${f}, картинок ${i}`);
+  }
+
+  // слои JS: L0 — первый инлайн-скрипт <head>, L1 — инлайн module в конце <body> (D46, 60 §60.8.1)
+  const scripts = findAll(root, (n) => n.tag === 'script' && !n.inTemplate);
+  const head = findAll(root, (n) => n.tag === 'head')[0];
+  const inline = (n) => !n.attrs.src && !['speculationrules', 'application/ld+json'].includes(n.attrs.type);
+  const l0 = scripts.find((n) => inline(n) && closest(n, (p) => p === head));
+  const l1 = scripts.filter((n) => inline(n) && n.attrs.type === 'module' && !closest(n, (p) => p === head)).at(-1);
+  if (!l0) errors.push('[frame] нет L0 в <head>');
+  else if (br(Buffer.from(l0.text)) > JS_LAYERS.l0 * KB) errors.push(`[frame] L0 ${br(Buffer.from(l0.text))} Б > ${JS_LAYERS.l0 * KB}`);
+  if (findAll(head ?? root, (n) => n.tag === 'script' && inline(n)).length > 1)
+    errors.push('[frame] в <head> больше одного скрипта (только L0)');
+  if (scripts.some((n) => /Base\.astro_astro_type_script/.test(n.attrs.src ?? ''))) errors.push('[boot-inline] L1 подключён файлом');
+  else if (!l1) errors.push('[boot-inline] нет инлайн-L1 в конце <body>');
+  else if (br(Buffer.from(l1.text)) > JS_LAYERS.l1 * KB) errors.push(`[frame] L1 ${br(Buffer.from(l1.text))} Б > ${JS_LAYERS.l1 * KB}`);
+
+  // [svg-inline]: иконка с одним <use>, спрайт ≤ 5 символов-иконок, корни plan-* по шаблону (D77)
+  let planRoots = 0;
+  for (const svg of findAll(root, (n) => n.tag === 'svg' && !n.inTemplate && !closest(n.parent, (p) => p.tag === 'svg'))) {
+    const kids = svg.children.filter((c) => c.tag !== 'title');
+    const symbols = kids.filter((c) => c.tag === 'symbol');
+    if (/(^|\s)plan(-|\s|$)/.test(svg.attrs.class ?? '')) planRoots++;
+    else if (kids.length === 1 && kids[0].tag === 'use') continue;
+    else if (symbols.length && symbols.length === kids.length) {
+      const icons = symbols.filter((s) => !(s.attrs.id ?? '').startsWith('brand-'));
+      if (icons.length > ICON_SYMBOLS) errors.push(`[svg-inline] спрайт: ${icons.length} символов > ${ICON_SYMBOLS}`);
+    } else errors.push(`[svg-inline] <svg class="${svg.attrs.class ?? ''}"> — не иконка, не спрайт, не план`);
+  }
+  if (planRoots > (PLAN_ROOTS[t] ?? 0)) errors.push(`[svg-inline] корней plan-*: ${planRoots} > ${PLAN_ROOTS[t] ?? 0}`);
+
+  // [chrome-dom]: каркас = потомки <body> вне <main>, без <template> и <script> (60 §60.14)
+  const body = findAll(root, (n) => n.tag === 'body')[0];
+  let chrome = 0;
+  for (const c of body?.children ?? []) {
+    if (['main', 'template', 'script'].includes(c.tag)) continue;
+    chrome += 1 + domCount(c);
+  }
+  if (chrome > CHROME_MAX) errors.push(`[chrome-dom] ${chrome} > ${CHROME_MAX}`);
+
+  // [fuse]: каждое data-before/data-after — среди дат <html data-start/data-end> (D83, 60 §60.8.2)
+  const htmlEl = findAll(root, (n) => n.tag === 'html')[0];
+  const dates = new Set(`${htmlEl?.attrs['data-start'] ?? ''} ${htmlEl?.attrs['data-end'] ?? ''}`.split(' ').filter(Boolean));
+  for (const n of findAll(root, (x) => x.attrs['data-before'] !== undefined || x.attrs['data-after'] !== undefined))
+    for (const d of [n.attrs['data-before'], n.attrs['data-after']].filter(Boolean))
+      if (!dates.has(d)) errors.push(`[fuse] data-before/after=${d} нет в <html data-start/data-end>`);
+
+  return { url, t, html: htmlBr, dom, depth, chrome, css: cssTotal, inlineCss: inlineBr, fonts: fontSum, errors, warnings };
+}
+
+/** Проверки по всему _astro: [frame] L2 и cookie, острова, [client-deps] */
+export function checkAssets(astroDir, islands) {
+  const errors = [];
+  const files = existsSync(astroDir) ? readdirSync(astroDir) : [];
+  const sizes = new Map();
+  const js = files.filter((f) => f.endsWith('.js'));
+  const graph = (prefix, budget, label) => {
+    const entry = js.find((f) => f.startsWith(`${prefix}.`));
+    if (!entry) return null;
+    const g = chunkGraph(astroDir, entry, sizes);
+    if (g.br > budget * KB) errors.push(`[frame] ${label} ${(g.br / KB).toFixed(2)} КБ > ${budget}`);
+    return { entry, br: g.br, files: g.files };
+  };
+  const layers = {
+    frame: graph('frame', JS_LAYERS.l2, 'L2 frame'),
+    cookie: graph('cookie-banner', JS_LAYERS.cookie, 'cookie-banner'),
+    motion: graph('motion', JS_LAYERS.motion, 'motion'),
+  };
+  for (const [tag, spec] of Object.entries(islands)) if (tag !== 'cookie-banner') layers[tag] = graph(tag, spec.br, `остров ${tag}`);
+  for (const f of js) {
+    const src = readFileSync(join(astroDir, f), 'utf8');
+    for (const [dep, re] of Object.entries(CLIENT_DEPS)) if (re.test(src)) errors.push(`[client-deps] ${dep} в _astro/${f}`);
+  }
+  return { errors, layers: Object.fromEntries(Object.entries(layers).filter(([, v]) => v)) };
+}
+
+export async function runBudget(dist) {
+  const astroDir = join(dist, '_astro');
+  const { ISLANDS } = await import('../src/types/contracts.ts');
+  const tokens = JSON.parse(readFileSync(join(SITE, 'src/data/tokens.json'), 'utf8'));
+  const css = new Map();
+  const fonts = new Map();
+  for (const f of walkFiles(dist)) {
+    const u = urlOf(dist, f);
+    if (f.endsWith('.css')) css.set(u, br(readFileSync(f)));
+    if (f.endsWith('.woff2')) fonts.set(u, statSync(f).size);
+  }
+  const pages = walkFiles(dist)
+    .filter((f) => f.endsWith('.html'))
+    .sort()
+    .map((f) => {
+      const url = urlOf(dist, f);
+      const t = match(url)?.route.t ?? '—';
+      const r = checkPage({ url, html: readFileSync(f, 'utf8'), t, css, fonts, fontBudget: tokens.fonts.budget });
+      if (t === '—') r.errors.push(`[route] ${url} не матчится на ROUTES`);
+      return r;
+    });
+  const assets = checkAssets(astroDir, ISLANDS);
+  const tpl = checkTemplates(loadTemplates(), dist);
+  const top = (k) =>
+    [...pages]
+      .sort((a, b) => b[k] - a[k])
+      .slice(0, 10)
+      .map((p) => ({ url: p.url, t: p.t, [k]: p[k] }));
+  const errors = [...pages.flatMap((p) => p.errors.map((e) => `${e} · ${p.url}`)), ...assets.errors, ...tpl.errors];
+  const warnings = [...pages.flatMap((p) => p.warnings.map((e) => `${e} · ${p.url}`)), ...tpl.warnings];
+  return { dist, pages: pages.length, errors, warnings, layers: assets.layers, top: { html: top('html'), dom: top('dom') }, list: pages };
+}
+
+if (import.meta.main) {
+  const argv = process.argv.slice(2);
+  const opt = (n, d) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : d);
+  const dist = resolve(SITE, opt('--dist', process.env.DIST ?? 'dist'));
+  const json = opt('--json');
+  if (!existsSync(join(dist, 'index.html'))) {
+    console.error(`budget: нет ${dist}/index.html — сначала сборка`);
+    process.exit(2);
+  }
+  const r = await runBudget(dist);
+  for (const p of r.list) {
+    const mark = p.errors.length ? '✗' : p.warnings.length ? '△' : '✓';
+    console.log(
+      `${mark} ${p.url.padEnd(48)} ${p.t.padEnd(5)} HTML ${(p.html / KB).toFixed(1).padStart(5)} КБ · DOM ${String(p.dom).padStart(5)} · глуб. ${p.depth} · каркас ${p.chrome} · CSS ${(p.css / KB).toFixed(1)} + инлайн ${(p.inlineCss / KB).toFixed(1)} КБ`,
+    );
+    for (const e of [...p.errors, ...p.warnings]) console.log(`    ${e}`);
+  }
+  for (const [k, v] of Object.entries(r.layers)) console.log(`  JS ${k}: ${(v.br / KB).toFixed(2)} КБ br (${v.files.join(', ')})`);
+  for (const e of r.errors.filter((x) => !x.includes(' · /'))) console.log(`✗ ${e}`);
+  for (const w of r.warnings.filter((x) => !x.includes(' · /'))) console.log(`△ ${w}`);
+  console.log(`\n${r.pages} страниц · ошибок ${r.errors.length} · предупреждений ${r.warnings.length}`);
+  if (json) writeFileSync(json, JSON.stringify(r, null, 2));
+  process.exit(r.errors.length ? 1 : 0);
+}

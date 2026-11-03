@@ -10,8 +10,9 @@
 //      --shots сохраняет такой скриншот.
 //   3. --words: слова в h1–h3, разорванные между строками без дефиса (overflow-wrap: break-word в узкой колонке,
 //      #4). Запускать на 768, 820, 1024.
-// Плюс ошибки консоли, pageerror и ответы ≥ 400.
-import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+// Плюс ошибки консоли, pageerror и ответы ≥ 400 (в вывод; гейт — [no-console] e2e и LH).
+// --json <file> — итог для verify: {checked, failed, bad: [{w, url, problems[], errs[]}]}.
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -26,6 +27,7 @@ const flag = (name) => {
 };
 const words = !!flag('--words');
 const shots = flag('--shots');
+const json = flag('--json');
 const [base, list, widthsArg = '360', h = '800'] = args;
 if (!base || !list) {
   console.error('usage: node overflow.mjs <base> <urls.txt | /path/> <widths> [height] [--words] [--shots <dir>]');
@@ -38,6 +40,7 @@ if (shots && typeof shots === 'string') mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 let failed = 0;
 let checked = 0;
+const report = [];
 for (const w of widths) {
   const ctx = await browser.newContext({
     viewport: { width: w, height: +h },
@@ -138,6 +141,7 @@ for (const w of widths) {
     if (wide) parts.push(`FULL-PAGE ${contentW} > ${res.vw}`);
     if (res.out.length) parts.push(`OVERFLOW ${res.out.join(' | ')}${res.more ? ` (+${res.more})` : ''}`);
     if (res.broken.length) parts.push(`WORDS ${res.broken.join(' | ')}`);
+    if (bad || errs.length) report.push({ w, url: u, problems: parts, errs: [...new Set(errs)] });
     console.log(
       `${bad ? '✗' : '✓'} ${w} ${u}${parts.length ? ' ' + parts.join(' ; ') : ''}${errs.length ? '\n   ' + [...new Set(errs)].join('\n   ') : ''}`,
     );
@@ -147,4 +151,5 @@ for (const w of widths) {
 }
 await browser.close();
 console.log(`итого: ${failed} из ${checked} с нарушениями${words ? ' (вкл. --words)' : ''}`);
+if (typeof json === 'string') writeFileSync(json, JSON.stringify({ checked, failed, bad: report }, null, 2));
 process.exit(failed ? 1 : 0);

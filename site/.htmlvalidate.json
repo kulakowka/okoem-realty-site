@@ -1,0 +1,14 @@
+{
+  "extends": ["html-validate:recommended", "html-validate:a11y"],
+  "elements": ["html5", "./htmlvalidate-elements.json"],
+  "rules": {
+    "no-inline-style": "error",
+    "long-title": ["error", { "maxlength": 70 }],
+    "no-trailing-whitespace": "off",
+    "attribute-boolean-style": "off",
+    "attribute-empty-style": "off",
+    "void-style": "off",
+    "no-redundant-role": "off",
+    "tel-non-breaking": "off"
+  }
+}

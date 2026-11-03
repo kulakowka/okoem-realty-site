@@ -1,0 +1,102 @@
+{
+  "lot-filter": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "fav-list": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "chess-grid": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "plan-viewer": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "genplan-map": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "tab-set": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "cookie-banner": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "mortgage-calc": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "installment-calc": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "family-check": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "lead-form": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "quiz-flow": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "hero-video": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "gallery-view": {
+    "flow": true,
+    "phrasing": false,
+    "permittedContent": ["@flow"]
+  },
+  "button": {
+    "attributes": {
+      "commandfor": {},
+      "command": {
+        "enum": ["show-modal", "close", "request-close", "toggle-popover", "show-popover", "hide-popover", "/--.+/"]
+      },
+      "popovertarget": {},
+      "popovertargetaction": {
+        "enum": ["toggle", "show", "hide"]
+      }
+    }
+  },
+  "dialog": {
+    "attributes": {
+      "closedby": {
+        "enum": ["any", "closerequest", "none"]
+      }
+    }
+  },
+  "*": {
+    "attributes": {
+      "popover": {
+        "enum": ["", "auto", "manual", "hint"]
+      },
+      "fetchpriority": {
+        "enum": ["high", "low", "auto"]
+      },
+      "blocking": {}
+    }
+  }
+}
