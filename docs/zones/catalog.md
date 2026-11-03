@@ -227,3 +227,5 @@ bash scripts/qa/zone.sh dev catalog                                      # ви�
 - accept 2026-11-03 21:17 · `906997b` · verify --zone catalog: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-03 22:34 · `36fa084` · verify --zone catalog: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-04 01:42 · `82308e6` · verify --zone catalog: ❌ красный (dist-report/verify.md)

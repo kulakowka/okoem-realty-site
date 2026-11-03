@@ -4,7 +4,7 @@
 // aria-disabled (фокусируется). В группе — ИЛИ, между — И. Легенда группы — цель фокуса кнопки полосы (D91 п. 2).
 // Чип — метка + vh-чекбокс + счётчик (галочка — CSS): 3 узла вместо 5 у core <Chip> — бюджет DOM 1 400 (§6.1).
 // Группа флажков — имя `{ключ}[]` (одно имя на группу, html-validate form-dup-name); submit — «Показать» низа шторки
-// (`form=`, Enter в поле). `data-g` — группа поповера ≥ 64em (desk.ts). Сортировка в шторке — только при узкой
+// (`form=`, Enter в поле). Группу поповера ≥ 64em desk.ts узнаёт по id легенды `{id}-{ключ}`. Сортировка в шторке — только при узкой
 // полосе (< 24.5em: «Найдено» занимает ряд целиком, 20 §20.8.1).
 import { SORTS, SORT_LABELS } from '~/lib/catalog/filter';
 import type { CatalogModel } from './page';
@@ -95,7 +95,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
 ---
 
 <form class="flt-form" id={id} role="search" method="get" action={m.path} aria-label="Фильтры квартир" novalidate>
-  <fieldset class="flt-g flt-g--sort" data-g="sort">
+  <fieldset class="flt-g flt-g--sort">
     <legend class="flt-g__lg" id={`${id}-sort`} tabindex="-1">
       Сортировка
     </legend>
@@ -111,7 +111,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
     </span>
   </fieldset>
   {groups.map((g) => (
-    <fieldset class="flt-g" data-g={g.key}>
+    <fieldset class="flt-g">
       <legend class="flt-g__lg" id={`${id}-${g.key}`} tabindex="-1">
         {g.title}
       </legend>
@@ -140,7 +140,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
     </fieldset>
   ))}
   {[price, area].map((r) => (
-    <fieldset class="flt-g" data-g={r.name}>
+    <fieldset class="flt-g">
       <legend class="flt-g__lg" id={`${id}-${r.name}`} tabindex="-1">
         {r.title}, {r.unit}
       </legend>
@@ -178,7 +178,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
       </p>
     </fieldset>
   ))}
-  <fieldset class="flt-g" data-g="floor">
+  <fieldset class="flt-g">
     <legend class="flt-g__lg" id={`${id}-floor`} tabindex="-1">
       Этаж
     </legend>
@@ -226,7 +226,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
     </div>
   </fieldset>
   {tail.map((g) => (
-    <fieldset class="flt-g" data-g={g.key}>
+    <fieldset class="flt-g">
       <legend class="flt-g__lg" id={`${id}-${g.key}`} tabindex="-1">
         {g.title}
       </legend>
@@ -273,7 +273,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
     </fieldset>
   ))}
   {o.reserved && (
-    <fieldset class="flt-g" data-g="reserved">
+    <fieldset class="flt-g">
       <legend class="flt-g__lg" id={`${id}-reserved`} tabindex="-1">
         Бронь
       </legend>

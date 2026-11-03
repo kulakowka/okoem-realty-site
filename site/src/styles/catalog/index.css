@@ -310,7 +310,7 @@
   .flt {
     position: relative;
   }
-  .flt-sheet[data-pop] {
+  .flt-sheet.flt-sheet--pop {
     position: absolute;
     z-index: var(--z-popover);
     inset: auto;
@@ -323,13 +323,13 @@
     box-shadow: var(--shadow-1);
     translate: none;
   }
-  .flt-sheet[data-pop] :is(.flt-sheet__head, .flt-sheet__foot, .flt-nojs, .flt-error) {
+  .flt-sheet.flt-sheet--pop :is(.flt-sheet__head, .flt-sheet__foot, .flt-nojs, .flt-error) {
     display: none;
   }
-  .flt-sheet[data-pop] .flt-sheet__body {
+  .flt-sheet.flt-sheet--pop .flt-sheet__body {
     padding: var(--space-5);
   }
-  .flt-sheet[data-pop] .flt-form {
+  .flt-sheet.flt-sheet--pop .flt-form {
     gap: 0;
   }
 

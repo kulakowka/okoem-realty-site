@@ -19,17 +19,19 @@ export function start(c: Ctx) {
   let from: HTMLElement | null = null;
   let timer = 0;
   let pushed = false; // запись поповера в истории: «назад» закрывает его, как шторку (D91 п. 2)
+  let pop = ''; // группа открытого поповера (класс шторки — flt-sheet--pop)
 
   // ── Поповер группы ──
   const groups = () => sheet.querySelectorAll<HTMLFieldSetElement>('.flt-g');
+  const keyOf = (f: HTMLFieldSetElement) => f.querySelector('legend')?.id.replace('cat-form-', '') ?? '';
   function close() {
-    if (!sheet.dataset.pop) return;
+    if (!pop) return;
     sheet.close();
   }
   // смена группы при открытом поповере — на месте (та же запись истории): close → back() и новый pushState
   // гонялись бы с асинхронным «назад»
   root.pop = (group, btn) => {
-    if (sheet.open && sheet.dataset.pop === group) return void sheet.close();
+    if (sheet.open && pop === group) return void sheet.close();
     loadSheet().then(
       (m) => {
         c.form ??= m.bind(c);
@@ -39,9 +41,10 @@ export function start(c: Ctx) {
           history.pushState({ ...(history.state as object), sheet: 1 }, '', location.href);
           pushed = true;
         }
-        for (const f of groups()) f.hidden = f.dataset.g !== group;
+        for (const f of groups()) f.hidden = keyOf(f) !== group;
         from?.setAttribute('aria-expanded', 'false');
-        sheet.dataset.pop = group;
+        pop = group;
+        sheet.classList.add('flt-sheet--pop');
         from = btn;
         btn.setAttribute('aria-expanded', 'true');
         // под кнопкой, в пределах острова (позиционирован, 30 §30.7.3 поповер): правый край — не дальше контейнера
@@ -57,17 +60,18 @@ export function start(c: Ctx) {
     );
   };
   addEventListener('popstate', () => {
-    if (!pushed || !sheet.dataset.pop) return;
+    if (!pushed || !pop) return;
     pushed = false;
     sheet.close();
   });
   sheet.addEventListener('close', () => {
-    if (!sheet.dataset.pop) return;
+    if (!pop) return;
     if (pushed) {
       pushed = false;
       history.back(); // запись поповера; URL выдачи вернёт popstate движка
     }
-    delete sheet.dataset.pop;
+    pop = '';
+    sheet.classList.remove('flt-sheet--pop');
     sheet.style.insetBlockStart = sheet.style.insetInlineStart = '';
     for (const f of groups()) f.hidden = false;
     from?.setAttribute('aria-expanded', 'false');
@@ -76,15 +80,15 @@ export function start(c: Ctx) {
   });
   // «Поповеры Д применяют сразу» (20 §20.8.2): ввод — состояние уже в c.s (sheet.ts), выдача — через 300 мс
   sheet.addEventListener('input', () => {
-    if (!sheet.dataset.pop) return;
+    if (!pop) return;
     clearTimeout(timer);
     timer = window.setTimeout(() => void c.apply(), 300);
   });
-  sheet.addEventListener('change', () => sheet.dataset.pop && (clearTimeout(timer), void c.apply()));
+  sheet.addEventListener('change', () => pop && (clearTimeout(timer), void c.apply()));
   addEventListener('keydown', (e) => e.key === 'Escape' && close());
   document.addEventListener('pointerdown', (e) => {
     const t = e.target as Node;
-    if (sheet.dataset.pop && !sheet.contains(t) && !(t as Element).closest?.('.flt-bar__g')) close();
+    if (pop && !sheet.contains(t) && !(t as Element).closest?.('.flt-bar__g')) close();
   });
   // ширина экрана упала ниже 64em — поповер закрыть (шторка — снизу)
   matchMedia('(width >= 64em)').addEventListener('change', close);
