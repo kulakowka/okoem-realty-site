@@ -7,6 +7,7 @@ import type { PlanFile, PlanGeometry } from '../../types/catalog.ts';
 import { checkPlan, dev, planAreas } from './check.ts';
 import { deriveAll, serializeDerived } from './derive.ts';
 import { DERIVED_FILE, overrideIds, planIds, readOverride, readPlan } from './files.ts';
+import { isDraft, planSvg } from './index.ts';
 import { scaffold } from './scaffold.ts';
 import { serializePlan } from './serialize.ts';
 
@@ -16,9 +17,14 @@ const clone = (f: PlanFile): PlanFile => structuredClone(f);
 const level1 = (f: PlanFile) => f.levels[0] as PlanGeometry;
 
 describe('plans: состав (D75, D110)', () => {
-  it('фаза 0 (L03 + 5 архетипов) и эталоны lot первыми в фазе 1 (D111): L13, L27, L31, T02', () => {
-    expect(ids).toEqual(expect.arrayContaining(['L01', 'L03', 'L04', 'L05', 'L23', 'T01', 'L13', 'L27', 'L31', 'T02']));
-    expect(ids.every((id) => id in LAYOUTS)).toBe(true);
+  it('точная геометрия у всех 43 планировок LAYOUTS — черновиков scaffold в рендере нет', () => {
+    expect([...ids].sort()).toEqual(Object.keys(LAYOUTS).sort());
+    expect(Object.keys(LAYOUTS).filter((id) => isDraft(id))).toEqual([]);
+  });
+  it.each(Object.keys(LAYOUTS))('%s: инлайн без plan--draft (и зеркальный, и по уровням)', (id) => {
+    const levels = LAYOUTS[id]?.levels ?? 1;
+    for (let level = 1; level <= levels; level++)
+      for (const mirrored of [false, true]) expect(planSvg(id, { mode: 'inline', level, mirrored })).not.toContain('plan--draft');
   });
   it('у каждой точной геометрии, кроме эталона L03, есть оверрайд (воспроизводимость scaffold --check)', () => {
     expect(ids.filter((id) => id !== 'L03' && !overrideIds().includes(id))).toEqual([]);
@@ -47,8 +53,30 @@ describe.each(ids)('%s', (id) => {
 });
 
 describe('фикстуры цен: Σ комнат + Σ наружного·k = areaNominal ± 0,01 (D75)', () => {
-  it.each(['L03', 'L05', 'L13', 'L24', 'L30', 'L31', 'L37', 'L39', 'T04'].filter((id) => ids.includes(id)))('%s', (id) => {
+  it.each(['L03', 'L05', 'L13', 'L24', 'L30', 'L31', 'L37', 'L39', 'T04'])('%s', (id) => {
     expect(Math.abs(planAreas(plan(id)).sum - (LAYOUTS[id]?.areaNominal ?? 0))).toBeLessThanOrEqual(0.01 + 1e-9);
+  });
+});
+
+describe('многоуровневые (D75): лестница 1 000 × 3 000 в одном месте на всех уровнях', () => {
+  const multi = ids.filter((id) => plan(id).levels.length > 1);
+  it('все 7 многоуровневых — точные: L30, L37, L39, T01–T04', () => {
+    expect(multi.sort()).toEqual(['L30', 'L37', 'L39', 'T01', 'T02', 'T03', 'T04']);
+  });
+  it.each(multi)('%s: марш на 1-м уровне — помещение «Лестница», выше — проём над ним', (id) => {
+    const [first, ...upper] = plan(id).levels as [PlanGeometry, ...PlanGeometry[]];
+    const stair = first.rooms.find((r) => r.type === 'stair');
+    expect(stair).toBeDefined();
+    const box = JSON.stringify(stair?.poly);
+    const [x0, y0] = stair?.poly[0] ?? [0, 0];
+    const [x1, y1] = stair?.poly[2] ?? [0, 0];
+    expect([Math.min(x1 - x0, y1 - y0), Math.max(x1 - x0, y1 - y0)]).toEqual([1000, 3000]);
+    expect(first.stairs?.map((s) => [JSON.stringify(s.poly), s.dir])).toEqual([[box, 'up']]);
+    for (const g of upper) {
+      expect(g.stairs?.map((s) => [JSON.stringify(s.poly), s.dir])).toEqual([[box, 'down']]);
+      // проём — не помещение: площади нет
+      expect(g.rooms.some((r) => JSON.stringify(r.poly) === box)).toBe(false);
+    }
   });
 });
 

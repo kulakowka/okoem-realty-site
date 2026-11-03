@@ -1,7 +1,7 @@
 ---
 // Витрина зоны plans (только astro dev, /dev/plans/): точные планировки инлайн в боксах 328 × 224 (--plan-k 1) и
 // 755 × 566 (0,45), переключатели «Мебель» и «Размеры», зеркальная, уровни ТХ, роза, экспликация с номерами,
-// миниатюры и PNG файлами, черновики scaffold остальных планировок (фаза 1, D110).
+// миниатюры и PNG файлами; черновики scaffold — только у планировок без точной геометрии (D110; с фазы 1 их нет).
 import '~/styles/plans/critical/plan.css';
 import '~/styles/plans/index.css';
 import '~/styles/plans/dev.css';
@@ -10,7 +10,7 @@ import Head from '~/components/seo/Head.astro';
 import Chip from '~/components/ui/Chip.astro';
 import PlanSvg from '~/components/plan/PlanSvg.astro';
 import { LAYOUTS } from '~/data/catalog.config';
-import { planFile, planMarkers, planTitle, readyLayouts, roseAngle } from '~/lib/plan';
+import { planFile, planMarkers, planThumbSize, planTitle, readyLayouts, roseAngle } from '~/lib/plan';
 import { planAreas, checkPlan } from '~/lib/plan/check';
 import { planFileRefs } from '~/lib/plan/files-catalog';
 import { renderPlan } from '~/lib/plan/render';
@@ -127,7 +127,13 @@ const drafts = Object.keys(LAYOUTS)
         <div class="plan-dev__row">
           {own.map((r) => (
             <a class="plan-dev__thumb" href={`/plans/${r.file}.png`}>
-              <img src={`/plans/${r.file}.svg`} alt={`Миниатюра ${r.file}`} loading="lazy" />
+              <img
+                src={`/plans/${r.file}.svg`}
+                alt={`Миниатюра ${r.file}`}
+                loading="lazy"
+                width={planThumbSize(id).w}
+                height={planThumbSize(id).h}
+              />
             </a>
           ))}
         </div>
@@ -141,17 +147,19 @@ const drafts = Object.keys(LAYOUTS)
       </article>
     ))}
   </section>
-  <section class="section container">
-    <h2>Черновики scaffold: {drafts.length} (фаза 1)</h2>
-    <div class="plan-dev__drafts">
-      {drafts.map((d) => (
-        <figure>
-          <Fragment set:html={d.svg} />
-          <figcaption>
-            {d.id} · {LAYOUTS[d.id]!.kLayout} · {d.issues ? `замечаний: ${d.issues}` : '✓'}
-          </figcaption>
-        </figure>
-      ))}
-    </div>
-  </section>
+  {drafts.length > 0 && (
+    <section class="section container">
+      <h2>Черновики scaffold: {drafts.length} (фаза 1)</h2>
+      <div class="plan-dev__drafts">
+        {drafts.map((d) => (
+          <figure>
+            <Fragment set:html={d.svg} />
+            <figcaption>
+              {d.id} · {LAYOUTS[d.id]!.kLayout} · {d.issues ? `замечаний: ${d.issues}` : '✓'}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  )}
 </Base>
