@@ -566,7 +566,7 @@
   .flt-error[hidden] {
     display: none;
   }
-  html:not(.js) :is(.flt-bar, .flt-sort, .cat-more__btn, .flt--chess) {
+  html:not(.js) :is(.flt-bar, .flt-sort, .cat-more__btn, .flt--chess, .flt-reset) {
     display: none;
   }
   /* Фильтр шахматки T09 (ChessFilter): строка групп над таблицей */

@@ -14,6 +14,7 @@
 | html-validate (`.htmlvalidate.json`) по страницам зоны | ✅ 0 своих; остаётся `popover` без значения в `SubNav` (core)                                                                                                                                                                                                                                |
 | `[contract]`, lint-styles по файлам зоны               | ✅ 0 (общий `lint-styles` в worktree падает на симлинке медиа — известно qa)                                                                                                                                                                                                                 |
 | `budget.mjs`                                           | HTML 16,8–20,5 КБ br (≤ 32/36), инлайн-CSS 6,3 (≤ 9), `catalog.css` 3,0 КБ br (≤ 8, вместе с lot и plans); DOM T04 1 048–1 263, T15 1 283, T16 1 178–1 428, T05 754–1 458 (> 1 400 — предупреждение у 3 T05 с террасой/патио); `[chrome-dom]` 469 > 450 на `/zhk/**` — каркас core (просьба) |
+| Lighthouse desktop (диагностика; у зоны не эталон D98) | 100/100/100/100 на T04:tz, T05, T15 (LCP 0,28–0,29 с), но `[lcp-element]` ✗ на T04/T05: LCP — `img.lot-card__plan` первой плитки (≈ 52 000 px² > H1 и Dz); у T15 Dz длиннее — LCP текст. Решение — план символом через внешний `<use>` (просьба plans, проверено в Chrome)                   |
 | JS                                                     | оболочка `lot-filter` 0,2 КБ br; намерение (движок 4,0 + общий чанк 8,1) — **12,3 КБ br при бюджете 8** (§7.3 Ж): 2,5 — таблица `routes.ts` через `lotSlots()` (просьбы core и data), остальное — query, фильтр, фасеты, слоты. JSON — 6,4 КБ br                                             |
 | Глазами 360 и 1440                                     | T04 tz/sl/sg, T05, T15, T16, шторка, «Пусто», T15q; контакт-лист — `npm run shot`                                                                                                                                                                                                            |
 
@@ -62,6 +63,7 @@ bash scripts/qa/zone.sh dev catalog                                      # ви�
 - **core:** бар `catalog` на малом остатке; L1 — будить `data-load="query"` и по idle; `lotPath()` без таблицы ROUTES (−2,5 КБ намерения); порядок `@layer` при критическом CSS страниц; `[chrome-dom]` 469 на `/zhk/**`, `popover` без значения в `SubNav`, высота `.sheet__in` ≥ 37.5em; `meta()` T04 одной частью.
 - **data:** `lotSlots()` через `lotPath()`; словари битов без zod; `viewLine()` «0 ч солнца в марте».
 - **qa:** `[contract]` ловит класс `data-table`; снять `pending` у T04, T05, T15, T15q, T16 после merge.
+- **plans:** миниатюры `/plans/*.svg` с `<symbol id="plan">` — карточка ставит `<svg><use href="…#plan"/></svg>`, план перестаёт быть LCP на desktop T04/T05.
 - **lot:** контракт `ChessFilter` (`td[data-lot]`, `c--match`/`c--miss`, `lot-filter:change`), `LotCard compact` для B20.
 - **content:** где catalog читает тексты B19 (T05, T15, T16), ссылки qN блока FAQ.
 - **convert:** B14, ключи `carry` и `catalog.reload` в реестр хранилищ, квиз и `callback` из «Пусто».
