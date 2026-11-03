@@ -1,0 +1,2986 @@
+[
+  {
+    "id": "G-COM",
+    "src": "src/assets/media/obshchee/okoem-kommercheskoe-pomeshchenie.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 880.2,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "G-COM",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 96.6,
+        "limit": 160
+      }
+    ]
+  },
+  {
+    "id": "G-KEYS",
+    "src": "src/assets/media/obshchee/okoem-klyuchi.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 478.4,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "G-KEYS",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 34.2,
+        "limit": 160
+      }
+    ]
+  },
+  {
+    "id": "G-MAKET",
+    "src": "src/assets/media/obshchee/okoem-maket.jpg",
+    "w": 1662,
+    "h": 1108,
+    "kb": 191.3,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "G-MAKET",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 33.3,
+        "limit": 160
+      }
+    ]
+  },
+  {
+    "id": "G-OFFICE",
+    "src": "src/assets/media/obshchee/okoem-ofis-prodazh.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 389.9,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "G-OFFICE",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 37.7,
+        "limit": 160
+      }
+    ]
+  },
+  {
+    "id": "G-PARK",
+    "src": "src/assets/media/obshchee/okoem-parking.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 198.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "G-PARK",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 16,
+        "limit": 160
+      }
+    ]
+  },
+  {
+    "id": "G-STOR",
+    "src": "src/assets/media/obshchee/okoem-kladovye.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 197.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "G-STOR",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 17.6,
+        "limit": 160
+      }
+    ]
+  },
+  {
+    "id": "oy-AER",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-aerosemka.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 834,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-AER",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 94.6,
+        "limit": 160
+      },
+      {
+        "key": "oy-AER~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 33.4,
+        "limit": 40
+      },
+      {
+        "key": "oy-AER~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 18.3,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-BUILD-1",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-hod-stroitelstva-1.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 465.8,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-BUILD-1",
+        "place": "стройка",
+        "width": 1440,
+        "q": 50,
+        "kb": 51,
+        "limit": 60
+      },
+      {
+        "key": "oy-BUILD-1~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 13.3,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "oy-BUILD-2",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-hod-stroitelstva-2.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 439.2,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-BUILD-2",
+        "place": "стройка",
+        "width": 1440,
+        "q": 50,
+        "kb": 47,
+        "limit": 60
+      },
+      {
+        "key": "oy-BUILD-2~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 12.3,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "oy-BUILD-3",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-hod-stroitelstva-3.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 481.2,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-BUILD-3",
+        "place": "стройка",
+        "width": 1440,
+        "q": 50,
+        "kb": 51.9,
+        "limit": 60
+      },
+      {
+        "key": "oy-BUILD-3~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 13.5,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "oy-BUILD-4",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-hod-stroitelstva-4.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 518.3,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-BUILD-4",
+        "place": "стройка",
+        "width": 1440,
+        "q": 50,
+        "kb": 57,
+        "limit": 60
+      },
+      {
+        "key": "oy-BUILD-4~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 14.6,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "oy-EXT",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-fasad.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 554.5,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-EXT~m115",
+        "place": "hero mob",
+        "width": 768,
+        "q": 45,
+        "kb": 25.1,
+        "limit": 42
+      },
+      {
+        "key": "oy-EXT",
+        "place": "hero T01 desk",
+        "width": 1920,
+        "q": 45,
+        "kb": 81.8,
+        "limit": 150
+      },
+      {
+        "key": "oy-EXT~21x9",
+        "place": "hero T03 desk",
+        "width": 1920,
+        "q": 45,
+        "kb": 67.9,
+        "limit": 150
+      },
+      {
+        "key": "oy-EXT~5x3",
+        "place": "ZhkCard feature",
+        "width": 1080,
+        "q": 50,
+        "kb": 37.4,
+        "limit": 90
+      },
+      {
+        "key": "oy-EXT~4x5",
+        "place": "ZhkCard grid",
+        "width": 540,
+        "q": 50,
+        "kb": 21.9,
+        "limit": 40
+      },
+      {
+        "key": "oy-EXT~3x2",
+        "place": "ZhkCard list",
+        "width": 540,
+        "q": 50,
+        "kb": 13.2,
+        "limit": 40
+      },
+      {
+        "key": "oy-EXT~4x3",
+        "place": "ZhkCard menu",
+        "width": 320,
+        "q": 50,
+        "kb": 6,
+        "limit": 12
+      },
+      {
+        "key": "oy-EXT~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 14.4,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "oy-INT1",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-kuhnya-gostinaya.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 507.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-INT1",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 47.3,
+        "limit": 160
+      },
+      {
+        "key": "oy-INT1~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 14.4,
+        "limit": 40
+      },
+      {
+        "key": "oy-INT1~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 9.3,
+        "limit": 40
+      },
+      {
+        "key": "oy-INT1~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 10.2,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "oy-LOBBY",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-holl.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 616.9,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-LOBBY",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 58.1,
+        "limit": 160
+      },
+      {
+        "key": "oy-LOBBY~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 17.6,
+        "limit": 40
+      },
+      {
+        "key": "oy-LOBBY~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 10,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-VIEW-park-high",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-vid-na-park-verhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 640.2,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-VIEW-park-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 61,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-park-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 44.1,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-park-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 18.9,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-VIEW-park-low",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-vid-na-park-nizhnie-etazhi.jpg",
+    "w": 2521,
+    "h": 1418,
+    "kb": 690.1,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-VIEW-park-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 72.3,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-park-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 51.7,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-park-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 21.8,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-VIEW-park-mid",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-vid-na-park-srednie-etazhi.jpg",
+    "w": 2221,
+    "h": 1249,
+    "kb": 560.5,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-VIEW-park-mid~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 75.2,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-park-mid~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 54,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-park-mid~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 24.6,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-VIEW-ravine-high",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-vid-na-ovrag-verhnie-etazhi.jpg",
+    "w": 2128,
+    "h": 1197,
+    "kb": 407.6,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-VIEW-ravine-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 54.6,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 40.3,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 21.8,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-VIEW-ravine-low",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-vid-na-ovrag-nizhnie-etazhi.jpg",
+    "w": 2400,
+    "h": 1350,
+    "kb": 551.1,
+    "level": "m3",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-VIEW-ravine-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 71,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 53,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 26.2,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-VIEW-ravine-mid",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-vid-na-ovrag-srednie-etazhi.jpg",
+    "w": 2240,
+    "h": 1260,
+    "kb": 443.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-VIEW-ravine-mid~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 53.6,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-mid~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 40.6,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-mid~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 22.7,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-VIEW-street-high",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-vid-na-ulicu-verhnie-etazhi.jpg",
+    "w": 2236,
+    "h": 1258,
+    "kb": 377.9,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-VIEW-street-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 43.3,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-street-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 30.6,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-street-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 9.9,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-VIEW-street-low",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-vid-na-ulicu-nizhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1440,
+    "kb": 611.4,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-VIEW-street-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 59,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-street-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 45.3,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-street-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 19.8,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-VIEW-yard-high",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-vid-vo-dvor-verhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 641.3,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-VIEW-yard-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 49.5,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-yard-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 36.7,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-yard-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 16.3,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-VIEW-yard-low",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-vid-vo-dvor-nizhnie-etazhi.jpg",
+    "w": 1792,
+    "h": 1008,
+    "kb": 307.2,
+    "level": "m3",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-VIEW-yard-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 60.7,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-yard-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 48.6,
+        "limit": 90
+      },
+      {
+        "key": "oy-VIEW-yard-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 22.3,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "oy-YARD",
+    "src": "src/assets/media/olhovyy-yar/olhovyy-yar-dvor.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 817.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "oy-YARD",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 83.1,
+        "limit": 160
+      },
+      {
+        "key": "oy-YARD~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 24.3,
+        "limit": 40
+      },
+      {
+        "key": "oy-YARD~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 15.3,
+        "limit": 40
+      },
+      {
+        "key": "oy-YARD~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 16.3,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "sg-AER",
+    "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-aerosemka.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 891.5,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sg-AER",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 102.5,
+        "limit": 160
+      },
+      {
+        "key": "sg-AER~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 32.4,
+        "limit": 40
+      },
+      {
+        "key": "sg-AER~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 19.3,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sg-EXT",
+    "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-fasad.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 704.3,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sg-EXT~m115",
+        "place": "hero mob",
+        "width": 768,
+        "q": 45,
+        "kb": 27.5,
+        "limit": 42
+      },
+      {
+        "key": "sg-EXT",
+        "place": "hero T01 desk",
+        "width": 1920,
+        "q": 45,
+        "kb": 107.2,
+        "limit": 150
+      },
+      {
+        "key": "sg-EXT~21x9",
+        "place": "hero T03 desk",
+        "width": 1920,
+        "q": 45,
+        "kb": 85.9,
+        "limit": 150
+      },
+      {
+        "key": "sg-EXT~5x3",
+        "place": "ZhkCard feature",
+        "width": 1080,
+        "q": 50,
+        "kb": 46.2,
+        "limit": 90
+      },
+      {
+        "key": "sg-EXT~4x5",
+        "place": "ZhkCard grid",
+        "width": 540,
+        "q": 50,
+        "kb": 24,
+        "limit": 40
+      },
+      {
+        "key": "sg-EXT~3x2",
+        "place": "ZhkCard list",
+        "width": 540,
+        "q": 50,
+        "kb": 14.2,
+        "limit": 40
+      },
+      {
+        "key": "sg-EXT~4x3",
+        "place": "ZhkCard menu",
+        "width": 320,
+        "q": 50,
+        "kb": 6.4,
+        "limit": 12
+      },
+      {
+        "key": "sg-EXT~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 16.3,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "sg-INT1",
+    "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-kuhnya-gostinaya.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 584.9,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sg-INT1",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 57.9,
+        "limit": 160
+      },
+      {
+        "key": "sg-INT1~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 21.7,
+        "limit": 40
+      },
+      {
+        "key": "sg-INT1~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 11,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sg-INT2",
+    "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-spalnya.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 459.1,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sg-INT2",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 47.1,
+        "limit": 160
+      },
+      {
+        "key": "sg-INT2~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 10.8,
+        "limit": 40
+      },
+      {
+        "key": "sg-INT2~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 8.6,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sg-TH",
+    "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-taunhausy.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 1304.9,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sg-TH",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 139.8,
+        "limit": 160
+      },
+      {
+        "key": "sg-TH~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 29.6,
+        "limit": 40
+      },
+      {
+        "key": "sg-TH~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 20,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sg-VIEW-forest-high",
+    "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-vid-na-les-verhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 532.6,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sg-VIEW-forest-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 47.7,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-forest-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 35.8,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-forest-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 17.7,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sg-VIEW-forest-low",
+    "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-vid-na-les-nizhnie-etazhi.jpg",
+    "w": 2359,
+    "h": 1327,
+    "kb": 577.5,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sg-VIEW-forest-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 58.2,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-forest-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 42.5,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-forest-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 21.6,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sg-VIEW-yard-high",
+    "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-vid-vo-dvor-verhnie-etazhi.jpg",
+    "w": 2233,
+    "h": 1256,
+    "kb": 693.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sg-VIEW-yard-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 79.1,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-yard-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 57.9,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-yard-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 25.2,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sg-VIEW-yard-low",
+    "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-vid-vo-dvor-nizhnie-etazhi.jpg",
+    "w": 1913,
+    "h": 1076,
+    "kb": 395.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sg-VIEW-yard-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 63.2,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-yard-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 47.2,
+        "limit": 90
+      },
+      {
+        "key": "sg-VIEW-yard-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 20.4,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sg-YARD",
+    "src": "src/assets/media/sosnovaya-gryada/sosnovaya-gryada-dvor.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 1097.3,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sg-YARD",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 121.6,
+        "limit": 160
+      },
+      {
+        "key": "sg-YARD~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 26.4,
+        "limit": 40
+      },
+      {
+        "key": "sg-YARD~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 17.5,
+        "limit": 40
+      },
+      {
+        "key": "sg-YARD~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 18.5,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "sl-AER",
+    "src": "src/assets/media/starye-lipy/starye-lipy-aerosemka.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 652.9,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sl-AER",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 75.1,
+        "limit": 160
+      },
+      {
+        "key": "sl-AER~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 23.5,
+        "limit": 40
+      },
+      {
+        "key": "sl-AER~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 15.9,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sl-EXT",
+    "src": "src/assets/media/starye-lipy/starye-lipy-fasad.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 654.5,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sl-EXT~m115",
+        "place": "hero mob",
+        "width": 768,
+        "q": 45,
+        "kb": 23.8,
+        "limit": 42
+      },
+      {
+        "key": "sl-EXT",
+        "place": "hero T01 desk",
+        "width": 1920,
+        "q": 45,
+        "kb": 93.7,
+        "limit": 150
+      },
+      {
+        "key": "sl-EXT~21x9",
+        "place": "hero T03 desk",
+        "width": 1920,
+        "q": 45,
+        "kb": 59.1,
+        "limit": 150
+      },
+      {
+        "key": "sl-EXT~5x3",
+        "place": "ZhkCard feature",
+        "width": 1080,
+        "q": 50,
+        "kb": 41,
+        "limit": 90
+      },
+      {
+        "key": "sl-EXT~4x5",
+        "place": "ZhkCard grid",
+        "width": 540,
+        "q": 50,
+        "kb": 22.5,
+        "limit": 40
+      },
+      {
+        "key": "sl-EXT~3x2",
+        "place": "ZhkCard list",
+        "width": 540,
+        "q": 50,
+        "kb": 13.5,
+        "limit": 40
+      },
+      {
+        "key": "sl-EXT~4x3",
+        "place": "ZhkCard menu",
+        "width": 320,
+        "q": 50,
+        "kb": 6,
+        "limit": 12
+      },
+      {
+        "key": "sl-EXT~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 14.5,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "sl-FIN-shell",
+    "src": "src/assets/media/starye-lipy/starye-lipy-bez-otdelki.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 560.1,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sl-FIN-shell",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 56.6,
+        "limit": 160
+      },
+      {
+        "key": "sl-FIN-shell~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 15.7,
+        "limit": 40
+      },
+      {
+        "key": "sl-FIN-shell~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 9.1,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sl-INT1",
+    "src": "src/assets/media/starye-lipy/starye-lipy-kuhnya-gostinaya.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 518.6,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sl-INT1",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 44.6,
+        "limit": 160
+      },
+      {
+        "key": "sl-INT1~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 13.1,
+        "limit": 40
+      },
+      {
+        "key": "sl-INT1~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 9,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sl-POOL",
+    "src": "src/assets/media/starye-lipy/starye-lipy-basseyn.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 431.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sl-POOL",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 35.3,
+        "limit": 160
+      },
+      {
+        "key": "sl-POOL~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 11,
+        "limit": 40
+      },
+      {
+        "key": "sl-POOL~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 8.8,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sl-VIEW-park-high",
+    "src": "src/assets/media/starye-lipy/starye-lipy-vid-na-park-verhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 515.6,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sl-VIEW-park-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 47,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-park-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 35.1,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-park-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 16.5,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sl-VIEW-park-low",
+    "src": "src/assets/media/starye-lipy/starye-lipy-vid-na-park-nizhnie-etazhi.jpg",
+    "w": 1920,
+    "h": 1080,
+    "kb": 417.6,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sl-VIEW-park-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 73.6,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-park-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 52.8,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-park-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 24.2,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sl-VIEW-yard-high",
+    "src": "src/assets/media/starye-lipy/starye-lipy-vid-vo-dvor-verhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 603.8,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sl-VIEW-yard-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 54.5,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-yard-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 39.7,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-yard-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 20.2,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sl-VIEW-yard-low",
+    "src": "src/assets/media/starye-lipy/starye-lipy-vid-vo-dvor-nizhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 609.3,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "sl-VIEW-yard-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 58.5,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-yard-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 42.5,
+        "limit": 90
+      },
+      {
+        "key": "sl-VIEW-yard-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 20.2,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "sl-YARD",
+    "src": "src/assets/media/starye-lipy/starye-lipy-dvor.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 1147,
+    "level": "d0",
+    "recipes": {
+      "4x5": "m3b8"
+    },
+    "weights": [
+      {
+        "key": "sl-YARD",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 145.8,
+        "limit": 160
+      },
+      {
+        "key": "sl-YARD~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 36.6,
+        "limit": 40
+      },
+      {
+        "key": "sl-YARD~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 21.1,
+        "limit": 40
+      },
+      {
+        "key": "sl-YARD~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 24.5,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "tz-AER",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-aerosemka.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 718.4,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-AER",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 75.8,
+        "limit": 160
+      },
+      {
+        "key": "tz-AER~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 25.8,
+        "limit": 40
+      },
+      {
+        "key": "tz-AER~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 16.2,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-BUILD-2",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-hod-stroitelstva-2.jpg",
+    "w": 2560,
+    "h": 1440,
+    "kb": 389.4,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-BUILD-2",
+        "place": "стройка",
+        "width": 1440,
+        "q": 50,
+        "kb": 47.2,
+        "limit": 60
+      },
+      {
+        "key": "tz-BUILD-2~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 14.9,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "tz-BUILD-3",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-hod-stroitelstva-3.jpg",
+    "w": 2560,
+    "h": 1440,
+    "kb": 505.4,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-BUILD-3",
+        "place": "стройка",
+        "width": 1440,
+        "q": 50,
+        "kb": 54.1,
+        "limit": 60
+      },
+      {
+        "key": "tz-BUILD-3~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 16.5,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "tz-BUILD-4",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-hod-stroitelstva-4.jpg",
+    "w": 2560,
+    "h": 1440,
+    "kb": 506.9,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-BUILD-4",
+        "place": "стройка",
+        "width": 1440,
+        "q": 50,
+        "kb": 54.3,
+        "limit": 60
+      },
+      {
+        "key": "tz-BUILD-4~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 16.6,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "tz-EXT",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-fasad.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 492.8,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-EXT~m115",
+        "place": "hero mob",
+        "width": 768,
+        "q": 45,
+        "kb": 25.5,
+        "limit": 42
+      },
+      {
+        "key": "tz-EXT",
+        "place": "hero T01 desk",
+        "width": 1920,
+        "q": 45,
+        "kb": 66,
+        "limit": 150
+      },
+      {
+        "key": "tz-EXT~21x9",
+        "place": "hero T03 desk",
+        "width": 1920,
+        "q": 45,
+        "kb": 60,
+        "limit": 150
+      },
+      {
+        "key": "tz-EXT~5x3",
+        "place": "ZhkCard feature",
+        "width": 1080,
+        "q": 50,
+        "kb": 33.4,
+        "limit": 90
+      },
+      {
+        "key": "tz-EXT~4x5",
+        "place": "ZhkCard grid",
+        "width": 540,
+        "q": 50,
+        "kb": 22.7,
+        "limit": 40
+      },
+      {
+        "key": "tz-EXT~3x2",
+        "place": "ZhkCard list",
+        "width": 540,
+        "q": 50,
+        "kb": 13,
+        "limit": 40
+      },
+      {
+        "key": "tz-EXT~4x3",
+        "place": "ZhkCard menu",
+        "width": 320,
+        "q": 50,
+        "kb": 6.5,
+        "limit": 12
+      },
+      {
+        "key": "tz-EXT~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 15,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "tz-FIN-pre",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-otdelka-predchistovaya.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 296.4,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-FIN-pre",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 25.8,
+        "limit": 160
+      },
+      {
+        "key": "tz-FIN-pre~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 9.1,
+        "limit": 40
+      },
+      {
+        "key": "tz-FIN-pre~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 5.8,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-INT1",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-kuhnya-gostinaya.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 348.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-INT1",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 34.3,
+        "limit": 160
+      },
+      {
+        "key": "tz-INT1~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 12.4,
+        "limit": 40
+      },
+      {
+        "key": "tz-INT1~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 7.9,
+        "limit": 40
+      },
+      {
+        "key": "tz-INT1~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 8.7,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "tz-LOBBY",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-holl.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 837.4,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-LOBBY",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 74.6,
+        "limit": 160
+      },
+      {
+        "key": "tz-LOBBY~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 17.8,
+        "limit": 40
+      },
+      {
+        "key": "tz-LOBBY~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 11.6,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-PIER",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-pirs.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 769.5,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-PIER",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 80,
+        "limit": 160
+      },
+      {
+        "key": "tz-PIER~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 19.9,
+        "limit": 40
+      },
+      {
+        "key": "tz-PIER~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 15.1,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-VIEW-forest-high",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-vid-na-les-verhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 650.8,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-VIEW-forest-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 61.5,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-forest-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 43.3,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-forest-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 18.3,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-VIEW-forest-low",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-vid-na-les-nizhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 700.5,
+    "level": "m3",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-VIEW-forest-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 74.9,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-forest-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 54.6,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-forest-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 23.2,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-VIEW-street-high",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-vid-na-ulicu-verhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 512.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-VIEW-street-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 45.7,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-street-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 33,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-street-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 14.8,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-VIEW-street-low",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-vid-na-ulicu-nizhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 614.2,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-VIEW-street-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 58.6,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-street-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 45.4,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-street-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 22.1,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-VIEW-water-high",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-vid-na-vodu-verhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 366.2,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-VIEW-water-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 30.7,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 23,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 10.2,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-VIEW-water-low",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-vid-na-vodu-nizhnie-etazhi.jpg",
+    "w": 2462,
+    "h": 1385,
+    "kb": 574.2,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-VIEW-water-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 68.4,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 48.9,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 28.2,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-VIEW-water-mid",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-vid-na-vodu-srednie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 497.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-VIEW-water-mid~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 47.1,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-mid~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 35.1,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-mid~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 15.9,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-VIEW-yard-high",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-vid-vo-dvor-verhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 725.2,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-VIEW-yard-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 65.7,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-yard-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 45.8,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-yard-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 20.8,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-VIEW-yard-low",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-vid-vo-dvor-nizhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 716.9,
+    "level": "m3",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-VIEW-yard-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 79.6,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-yard-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 61.4,
+        "limit": 90
+      },
+      {
+        "key": "tz-VIEW-yard-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 26,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "tz-YARD",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-dvor.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 788.1,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "tz-YARD",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 80.9,
+        "limit": 160
+      },
+      {
+        "key": "tz-YARD~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 22.9,
+        "limit": 40
+      },
+      {
+        "key": "tz-YARD~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 16.3,
+        "limit": 40
+      },
+      {
+        "key": "tz-YARD~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 17.2,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "vl-AER",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-aerosemka.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 703.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-AER",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 75.4,
+        "limit": 160
+      },
+      {
+        "key": "vl-AER~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 25.1,
+        "limit": 40
+      },
+      {
+        "key": "vl-AER~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 15.1,
+        "limit": 40
+      },
+      {
+        "key": "vl-AER~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 16.6,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "vl-DET",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-detal-fasada.jpg",
+    "w": 1856,
+    "h": 2304,
+    "kb": 528.2,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-DET",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 77.1,
+        "limit": 160
+      },
+      {
+        "key": "vl-DET~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 13.5,
+        "limit": 40
+      },
+      {
+        "key": "vl-DET~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 9.2,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-EXT",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-fasad.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 611.9,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-EXT~m115",
+        "place": "hero mob",
+        "width": 768,
+        "q": 45,
+        "kb": 27.9,
+        "limit": 42
+      },
+      {
+        "key": "vl-EXT",
+        "place": "hero T01 desk",
+        "width": 1920,
+        "q": 45,
+        "kb": 85.4,
+        "limit": 150
+      },
+      {
+        "key": "vl-EXT~21x9",
+        "place": "hero T03 desk",
+        "width": 1920,
+        "q": 45,
+        "kb": 61.1,
+        "limit": 150
+      },
+      {
+        "key": "vl-EXT~5x3",
+        "place": "ZhkCard feature",
+        "width": 1080,
+        "q": 50,
+        "kb": 42,
+        "limit": 90
+      },
+      {
+        "key": "vl-EXT~4x5",
+        "place": "ZhkCard grid",
+        "width": 540,
+        "q": 50,
+        "kb": 24.1,
+        "limit": 40
+      },
+      {
+        "key": "vl-EXT~3x2",
+        "place": "ZhkCard list",
+        "width": 540,
+        "q": 50,
+        "kb": 14.7,
+        "limit": 40
+      },
+      {
+        "key": "vl-EXT~4x3",
+        "place": "ZhkCard menu",
+        "width": 320,
+        "q": 50,
+        "kb": 6.8,
+        "limit": 12
+      },
+      {
+        "key": "vl-EXT~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 16.5,
+        "limit": 45
+      }
+    ]
+  },
+  {
+    "id": "vl-FIN-final",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-otdelka-chistovaya.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 297.8,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-FIN-final",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 27.8,
+        "limit": 160
+      },
+      {
+        "key": "vl-FIN-final~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 9.4,
+        "limit": 40
+      },
+      {
+        "key": "vl-FIN-final~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 6.3,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-FIN-pre",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-otdelka-predchistovaya.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 271.4,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-FIN-pre",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 23.1,
+        "limit": 160
+      },
+      {
+        "key": "vl-FIN-pre~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 8.2,
+        "limit": 40
+      },
+      {
+        "key": "vl-FIN-pre~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 6.1,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-INT1",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-kuhnya-gostinaya.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 429.2,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-INT1",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 37.9,
+        "limit": 160
+      },
+      {
+        "key": "vl-INT1~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 13.3,
+        "limit": 40
+      },
+      {
+        "key": "vl-INT1~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 8.4,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-INT2",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-spalnya.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 469,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-INT2",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 47.6,
+        "limit": 160
+      },
+      {
+        "key": "vl-INT2~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 16.1,
+        "limit": 40
+      },
+      {
+        "key": "vl-INT2~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 8.5,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-LOBBY",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-holl.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 458.1,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-LOBBY",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 36.2,
+        "limit": 160
+      },
+      {
+        "key": "vl-LOBBY~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 11.7,
+        "limit": 40
+      },
+      {
+        "key": "vl-LOBBY~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 8,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-ROOF",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-terrasa-doma-na-kryshe.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 529.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-ROOF",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 53.4,
+        "limit": 160
+      },
+      {
+        "key": "vl-ROOF~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 17.8,
+        "limit": 40
+      },
+      {
+        "key": "vl-ROOF~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 10,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-TH",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-taunhausy.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 925.9,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-TH",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 101.7,
+        "limit": 160
+      },
+      {
+        "key": "vl-TH~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 21.7,
+        "limit": 40
+      },
+      {
+        "key": "vl-TH~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 16.3,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-VIEW-meadow-high",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-vid-na-lug-verhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 627.8,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-VIEW-meadow-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 60.7,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-meadow-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 42.7,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-meadow-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 17.3,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-VIEW-meadow-low",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-vid-na-lug-nizhnie-etazhi.jpg",
+    "w": 2261,
+    "h": 1272,
+    "kb": 566.7,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-VIEW-meadow-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 73.9,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-meadow-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 51.2,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-meadow-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 21.2,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-VIEW-valley-high",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-vid-na-dolinu-verhnie-etazhi.jpg",
+    "w": 2453,
+    "h": 1380,
+    "kb": 385.6,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-VIEW-valley-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 33.7,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 24.5,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 11.4,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-VIEW-valley-low",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-vid-na-dolinu-nizhnie-etazhi.jpg",
+    "w": 2453,
+    "h": 1380,
+    "kb": 408.3,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-VIEW-valley-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 40.3,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 30.3,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 12.3,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-VIEW-valley-roof",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-vid-na-dolinu-iz-doma-na-kryshe.jpg",
+    "w": 2453,
+    "h": 1380,
+    "kb": 333.1,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-VIEW-valley-roof~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 29.9,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-roof~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 22.5,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-roof~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 10.6,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-VIEW-yard-high",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-vid-vo-dvor-verhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1429,
+    "kb": 608,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-VIEW-yard-high~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 56.2,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-yard-high~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 40.3,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-yard-high~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 18.3,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-VIEW-yard-low",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-vid-vo-dvor-nizhnie-etazhi.jpg",
+    "w": 2560,
+    "h": 1440,
+    "kb": 603.3,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-VIEW-yard-low~win-21x9",
+        "place": "вид desk",
+        "width": 1440,
+        "q": 50,
+        "kb": 59.4,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-yard-low~win-3x2",
+        "place": "вид mob",
+        "width": 1080,
+        "q": 50,
+        "kb": 42.8,
+        "limit": 90
+      },
+      {
+        "key": "vl-VIEW-yard-low~win-4x5",
+        "place": "лента вид",
+        "width": 540,
+        "q": 50,
+        "kb": 17.5,
+        "limit": 40
+      }
+    ]
+  },
+  {
+    "id": "vl-YARD",
+    "src": "src/assets/media/vysokiy-lug/vysokiy-lug-dvor.jpg",
+    "w": 2528,
+    "h": 1696,
+    "kb": 803.8,
+    "level": "d0",
+    "recipes": {},
+    "weights": [
+      {
+        "key": "vl-YARD",
+        "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 87.8,
+        "limit": 160
+      },
+      {
+        "key": "vl-YARD~4x5",
+        "place": "лента 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 23.1,
+        "limit": 40
+      },
+      {
+        "key": "vl-YARD~3x2",
+        "place": "сетка T13 3:2",
+        "width": 540,
+        "q": 50,
+        "kb": 14.2,
+        "limit": 40
+      },
+      {
+        "key": "vl-YARD~4x3",
+        "place": "обложка 4:3",
+        "width": 540,
+        "q": 50,
+        "kb": 15.5,
+        "limit": 45
+      }
+    ]
+  }
+]
