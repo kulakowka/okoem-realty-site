@@ -40,11 +40,16 @@ export function expectedH1(path: string, t: string): string | null {
   return h1Text(meta(pub.t, ctx).h1);
 }
 
-/** Файлы сборки (пути от корня через «/») */
-export const distFiles = () =>
-  readdirSync(DIST, { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile())
-    .map((e) => relative(DIST, join(e.parentPath, e.name)).split(sep).join('/'));
+/** Файлы сборки (пути от корня через «/»); сборки нет — пусто: `playwright test --list` без dist не падает (спеки — skip) */
+export function distFiles(): string[] {
+  try {
+    return readdirSync(DIST, { withFileTypes: true, recursive: true })
+      .filter((e) => e.isFile())
+      .map((e) => relative(DIST, join(e.parentPath, e.name)).split(sep).join('/'));
+  } catch {
+    return [];
+  }
+}
 
 /** Эталоны templates.json, чья страница есть в сборке; pending — только диагностика */
 export function referencePages() {
