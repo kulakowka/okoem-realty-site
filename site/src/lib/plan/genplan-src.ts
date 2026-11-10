@@ -6,7 +6,7 @@
 // рамкой. Координаты файла — целые единицы, ширина 1000. scripts/plans/genplan.mjs пишет src/data/genplan/{zk}.json.
 import type { Building, GenplanFile, ProjectId } from '../../types/catalog.ts';
 import { getCatalog, isUnit, type Catalog } from '../catalog/load.ts';
-import { boxOf, clipLine, clipPoly, rotate, roundPts, type Box, type XY } from './carto.ts';
+import { boxOf, clipLine, clipPoly, polyArea, rotate, roundPts, type Box, type XY } from './carto.ts';
 import { readPlan } from './files.ts';
 import { measure } from './fonts.ts';
 import { bbox } from './geometry.ts';
@@ -524,7 +524,20 @@ export function buildGenplan(spec: SiteSpec, cat: Catalog = getCatalog()): Genpl
     ...(spec.water ? { water: nature(spec.water) } : {}),
     ...(spec.green ? { green: nature(spec.green) } : {}),
     ...(spec.entrances ? { entrances: spec.entrances.map((p) => roundPts([toU(toMap(p))], false)[0] as XY) } : {}),
-    ...(spec.labels ? { labels: spec.labels.map((l) => ({ text: l.text, xy: labelInView(l.text, toU(toMap(l.at)), H, 50 * k) })) } : {}),
+    ...(spec.labels
+      ? {
+          labels: spec.labels.map((l) => ({
+            text: l.text,
+            xy: labelInView(
+              l.text,
+              toU(toMap(l.at)),
+              H,
+              50 * k,
+              placed.map((p) => p.poly.map(toU)),
+            ),
+          })),
+        }
+      : {}),
   };
   return file;
 }
@@ -532,18 +545,38 @@ export function buildGenplan(spec: SiteSpec, cat: Catalog = getCatalog()): Genpl
 /**
  * Подпись природы — в кадре (ревью plans r1 P2-6): строка 13 px Onest 500 на самой крупной ступени подписей
  * (контейнер 600 px) с полем 8 px не выходит за viewBox и не заходит на север (справа сверху) и линейку 50 м (слева
- * снизу, длина bar единиц); точка исходника, ушедшая за рамку, сдвигается внутрь
+ * снизу, длина bar единиц); точка исходника, ушедшая за рамку, сдвигается внутрь. На корпус не встаёт (ревью plans
+ * r2 P1-2: «Набережная» закрывала К1 ТЗ на 13 %): ближайшее свободное место по кольцам вокруг точки
  */
-export function labelInView(text: string, at: XY, h: number, bar: number): XY {
+export function labelInView(text: string, at: XY, h: number, bar: number, buildings: readonly (readonly XY[])[] = []): XY {
   const s = MAP_STEPS.find((x) => x.min === LABELS_FROM)?.s ?? 1;
   const hw = (measure(text, 13, 500).w / 2 + 8) * s;
   const hh = 18 * s;
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-  let [x, y] = [clamp(at[0], hw, W - hw), clamp(at[1], hh, h - hh / 2)];
-  // угол линейки: x0 30 … 30 + bar, подпись над ней — до 30 + 22 px снизу; угол севера — 60 px × 70 px
-  if (x - hw < 30 + bar + 8 * s && y > h - 30 - 30 * s) y = h - 30 - 30 * s;
-  if (x + hw > W - 40 * s && y - hh < 60 * s) y = 60 * s + hh;
-  return [Math.round(x), Math.round(y)];
+  const fit = ([px, py]: XY): XY => {
+    let [x, y] = [clamp(px, hw, W - hw), clamp(py, hh, h - hh / 2)];
+    // угол линейки: x0 30 … 30 + bar, подпись над ней — до 30 + 22 px снизу; угол севера — 60 px × 70 px
+    if (x - hw < 30 + bar + 8 * s && y > h - 30 - 30 * s) y = h - 30 - 30 * s;
+    if (x + hw > W - 40 * s && y - hh < 60 * s) y = 60 * s + hh;
+    return [x, y];
+  };
+  // блок строки: от верха прописных (y − 13·s) до низа выносных, как у <text> с базой y (genplan.ts, .plan-gp-names)
+  const hits = ([x, y]: XY) => {
+    const b: Box = { x0: x - hw, x1: x + hw, y0: y - 14 * s, y1: y + 6 * s };
+    return buildings.some((p) => polyArea(clipPoly(p, b)) > 0);
+  };
+  let best = fit(at);
+  if (hits(best))
+    search: for (let r = 6 * s; r <= 160 * s; r += 6 * s)
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * 2 * Math.PI;
+        const p = fit([at[0] + r * Math.cos(a), at[1] + r * Math.sin(a)]);
+        if (!hits(p)) {
+          best = p;
+          break search;
+        }
+      }
+  return [Math.round(best[0]), Math.round(best[1])];
 }
 
 export const GENPLAN_IDS = SITES.map((s) => s.zk);

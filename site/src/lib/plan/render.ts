@@ -11,7 +11,7 @@ import { bbox, inflate, rectH, rectW, type Rect, type XY } from './geometry.ts';
 import { measure } from './fonts.ts';
 import { color } from './files.ts';
 import { layoutLabels, OUTDOOR_NAME, showClass, textBox, type LabelLayout } from './labels.ts';
-import { PNG, THUMB, dimNormal, fit, LABEL_PX, outdoorSide, planFs, planInlineRect, planRect, viewLevel } from './scale.ts';
+import { PNG, THUMB, dimNormal, fit, fullLevel, LABEL_PX, outdoorSide, planFs, planInlineRect, planRect, viewLevel } from './scale.ts';
 import { doorSide, wallLoops, wallSpan } from './walls.ts';
 import { placePrims, type Prim } from './symbols.ts';
 
@@ -298,32 +298,29 @@ export function hatchD(b: Rect, step: number): string {
 }
 
 /**
- * Контур наружного: прямоугольник целиком; у обрезанного (OUT_CUT) — три стороны и линия обрыва по дальнему краю с
- * изломом «Z» посередине (размах zig, мм)
+ * Контур наружного: прямоугольник целиком; у обрезанного (OUT_CUT) — три стороны и линия обрыва во всю дальнюю
+ * кромку: зубцы внутрь на amp с шагом step, мм (ревью plans r2 P2-6: одиночный излом ≈ 6 px на 755 не читался)
  */
-function outdoorLineD(g: PlanGeometry, cut: readonly boolean[], zig: number): string {
+function outdoorLineD(g: PlanGeometry, cut: readonly boolean[], amp: number, step: number): string {
   return (g.outdoor ?? [])
     .map((od, i) => {
       if (!cut[i]) return polyD(od.poly);
       const b = bbox(od.poly);
       const side = outdoorSide(od.poly, g.outline);
-      // t — вдоль дальнего края, n — поперёк; обход: ближний край → дальний (с изломом) → ближний
+      // t — вдоль дальнего края, n — поперёк; обход: ближний край → дальний (зубцами) → ближний
       const h = side === 'T' || side === 'B';
       const far = side === 'T' ? b.y0 : side === 'B' ? b.y1 : side === 'L' ? b.x0 : b.x1;
       const near = side === 'T' ? b.y1 : side === 'B' ? b.y0 : side === 'L' ? b.x1 : b.x0;
+      const inward = Math.sign(near - far) * amp;
       const [t0, t1] = h ? [b.x0, b.x1] : [b.y0, b.y1];
       const P = (t: number, n: number): XY => (h ? [t, n] : [n, t]);
-      const m = (t0 + t1) / 2;
-      const pts: XY[] = [
-        P(t0, near),
-        P(t0, far),
-        P(m - zig, far),
-        P(m - zig / 2, far - zig),
-        P(m + zig / 2, far + zig),
-        P(m + zig, far),
-        P(t1, far),
-        P(t1, near),
-      ];
+      const teeth = Math.max(2, Math.round((t1 - t0) / step));
+      const pts: XY[] = [P(t0, near), P(t0, far)];
+      for (let k = 0; k < teeth; k++) {
+        const a = t0 + ((t1 - t0) * k) / teeth;
+        pts.push(P(a + (t1 - t0) / teeth / 2, far + inward), P(a + (t1 - t0) / teeth, far));
+      }
+      pts.push(P(t1, near));
       return `M${pts.map(([x, y]) => `${u(x)} ${u(y)}`).join('L')}`;
     })
     .join('');
@@ -335,7 +332,8 @@ function levelParts(
 ): LevelParts {
   const inline = o.mode === 'inline';
   const png = o.mode === 'png';
-  const view = viewLevel(src);
+  // PNG — наружное целиком: файл идёт в фиды и layoutImage без экспликации (ревью plans r2 P1-1)
+  const view = png ? fullLevel(src) : viewLevel(src);
   const g = mirrorGeometry(view.g, !!o.mirrored);
   const mxSrc = mirrorOf(src, !!o.mirrored);
   const sw = strokes(o.scale, png ? PNG.line : 1);
@@ -352,16 +350,21 @@ function levelParts(
       body += `<path d="${fills}" fill="${color('chalk-0')}"/>`;
       if (hatch) body += `<path d="${hatch}" fill="none" stroke="${color('chalk-300')}" stroke-width="${n2(sw.hatch / U)}"/>`;
     } else {
-      const s = Math.max(1, u(sw.hatchStep));
+      // шаг 6 px при боксе 328 (чётный — у мелкой сетки середина тоже целая); инлайн ≥ 480 px — вдвое мельче и тоньше
+      // (plan-hatch--f по container query): в боксе 755 шаг ≈ 7 px, а не 18,6 (ревью plans r2 P2-8)
+      const s = 2 * Math.max(1, Math.round(sw.hatchStep / U / 2));
       const hw = n2(sw.hatch / U);
       defs +=
         `<pattern id="${o.id}-h" patternUnits="userSpaceOnUse" width="${s}" height="${s}" patternTransform="rotate(45)">` +
         `<rect width="${s}" height="${s}"${inline ? ' class="plan-hatch-bg"' : ` fill="${color('chalk-0')}"`}/>` +
-        `<path d="M0 0V${s}" stroke-width="${hw}"${inline ? ' class="plan-hatch"' : ` stroke="${color('chalk-300')}"`}/></pattern>`;
+        `<path d="M0 0V${s}" stroke-width="${hw}"${inline ? ' class="plan-hatch"' : ` stroke="${color('chalk-300')}"`}/>` +
+        (inline ? `<path class="plan-hatch plan-hatch--f" d="M0 0V${s}M${s / 2} 0V${s}" stroke-width="${n2(sw.hatch / U / 2)}"/>` : '') +
+        `</pattern>`;
       // plan-r--out — область наружного для подписей plan-label--out (e2e qa: центр подписи в path.plan-r--{вид})
       body += `<path${inline ? ' class="plan-out plan-r--out"' : ''} d="${fills}" fill="url(#${o.id}-h)"/>`;
     }
-    const lines = outdoorLineD(g, view.cut, 5 / o.scale);
+    // зубец 3 × 9 px в своём боксе (инлайн — 328, в боксе 755 ≈ 7 × 21 px; миниатюра — 240)
+    const lines = outdoorLineD(g, view.cut, 3 / o.scale, 9 / o.scale);
     body += `<path${inline ? ' class="plan-out-l"' : ''} d="${lines}"${attr('fill', 'none')}${attr('stroke', color('stone-600'))}${attr('stroke-width', n2(sw.out / U))}/>`;
   }
   // помещения
@@ -435,9 +438,14 @@ function levelParts(
       const [ox, oy] = [u(l.origin[0]), u(l.origin[1])];
       const ys = l.bases.map((b) => u(b) - oy);
       const text = l.lines.length === 1 ? esc(l.text) : l.lines.map((line, i) => `<tspan x="0" y="${ys[i]}">${esc(line)}</tspan>`).join('');
+      const t = `<text class="plan-label plan-label--${kind}${vis(l.show)}" y="${ys[0]}">${text}</text>`;
+      // сдвинутая мебелью: группа стоит на месте без мебели, внутренний translate возвращает её к мебели; слой
+      // «Мебель» выключен — plan.css снимает его (ревью plans r2 P2-4)
+      const [fx, fy] = l.free ? [u(l.free[0]), u(l.free[1])] : [0, 0];
       labels +=
-        `<g transform="translate(${ox} ${oy})${l.rot ? ' rotate(-90)' : ''}">` +
-        `<text class="plan-label plan-label--${kind}${vis(l.show)}" y="${ys[0]}">${text}</text></g>`;
+        fx || fy
+          ? `<g transform="translate(${ox + fx} ${oy + fy})"><g class="plan-lf" transform="translate(${-fx} ${-fy})">${t}</g></g>`
+          : `<g transform="translate(${ox} ${oy})${l.rot ? ' rotate(-90)' : ''}">${t}</g>`;
       continue;
     }
     const attrs =
@@ -450,7 +458,21 @@ function levelParts(
         : l.lines.map((line, i) => `<tspan x="${x}" y="${u(l.bases[i] as number)}">${esc(line)}</tspan>`).join('');
     labels += `<text${attrs} x="${x}" y="${u(l.bases[0] as number)}"${rot}>${text}</text>`;
   }
+  // выноски номеров (ревью plans r2 P1-1): линия 1 px от круга в своё помещение — под кругами, путь на диапазон
+  if (inline) {
+    const leads = new Map<string, string>();
+    for (const m of lab.markers) if (m.lead) leads.set(vis(m.show), (leads.get(vis(m.show)) ?? '') + lineD(m.lead, [m.x, m.y]));
+    for (const [v, d] of leads) labels += `<path class="plan-lead${v}" d="${d}"/>`;
+  }
   for (const m of lab.markers) {
+    if (m.plain) {
+      // номер без круга — как подпись: группа в центре, масштаб <text> вокруг неё (WebKit), подложка цвета помещения
+      if (inline) {
+        const [ox, oy] = [u(m.x), u(m.y)];
+        labels += `<g transform="translate(${ox} ${oy})"><text class="plan-num plan-num--${kindOf.get(m.room) ?? 'hall'}${vis(m.show)}" y="${u(m.base) - oy}">${m.n}</text></g>`;
+      }
+      continue;
+    }
     const circle = inline
       ? `<circle cx="${u(m.x)}" cy="${u(m.y)}" r="${u(m.r)}"/>`
       : `<circle cx="${u(m.x)}" cy="${u(m.y)}" r="${u(m.r)}" fill="${color('chalk-0')}" stroke="${color('ink-800')}" stroke-width="${n2(sw.out / U)}"/>`;
@@ -459,7 +481,8 @@ function levelParts(
       : `<text x="${u(m.x)}" y="${u(m.base)}" font-family="Onest" font-weight="600" font-size="${fsU}" fill="${color('ink-800')}" text-anchor="middle">${m.n}</text>`;
     labels += inline ? `<g class="plan-mark${vis(m.show)}">${circle}${num}</g>` : circle + num;
   }
-  body += inline ? `<g class="plan-labels" font-size="${fsU}">${labels}</g>` : labels;
+  // кегль подписей и номеров — атрибутом корня svg (renderLevel): без обёртки-группы, узлов меньше (D77)
+  body += labels;
 
   // роза: место — по всем уровням лота (один viewBox у уровней)
   let rect = o.rect;
@@ -606,7 +629,7 @@ function renderLevel(file: PlanFile, o: RenderOptions): string {
   const p = levelParts(g, { ...o, id, scale, fs, rect, levels: file.levels });
   const title = o.title ?? 'План';
   return (
-    `<svg class="plan" viewBox="${vb(p.rect)}" role="img" aria-labelledby="${id}-t" focusable="false">` +
+    `<svg class="plan" viewBox="${vb(p.rect)}" font-size="${n2(fs / U)}" role="img" aria-labelledby="${id}-t" focusable="false">` +
     `<title id="${id}-t">${esc(title)}</title>${p.defs ? `<defs>${p.defs}</defs>` : ''}${p.body}</svg>`
   );
 }
@@ -618,10 +641,10 @@ function mirrorRect(r: Rect, g: PlanGeometry, on: boolean): Rect {
   return { x0: m(r.x1), x1: m(r.x0), y0: r.y0, y1: r.y1 };
 }
 
-/** Размер PNG и SVG для resvg: уровни рядом, подписи уровней сверху */
+/** Размер PNG и SVG для resvg: уровни рядом, подписи уровней сверху; наружное — без обрезки, один масштаб уровней */
 function renderPngSvg(file: PlanFile, o: RenderOptions): string {
   const levels = file.levels;
-  const rects = levels.map((l) => mirrorRect(planRect(levels), l, !!o.mirrored));
+  const rects = levels.map((l) => mirrorRect(planRect(levels, false), l, !!o.mirrored));
   const gapMm = levels.length > 1 ? 1500 : 0;
   const totalW = rects.reduce((s, r) => s + rectW(r), 0) + gapMm * (levels.length - 1);
   const totalH = Math.max(...rects.map((r) => rectH(r)));
