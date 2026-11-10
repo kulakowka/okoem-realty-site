@@ -12,6 +12,7 @@ import Icon from '~/components/ui/Icon.astro';
 import SectionHeader from '~/components/ui/SectionHeader.astro';
 import BuildBlock from '~/components/zhk/BuildBlock.astro';
 import ConceptNote from '~/components/zhk/ConceptNote.astro';
+import HubTitle from '~/components/zhk/HubTitle.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { builtYears, hubRow } from '~/components/zhk/construction';
 import { portfolio } from '~/components/zhk/data';
@@ -50,7 +51,7 @@ const lede = `В стройке — ${plural(building.length, FORMS.complex)}. �
     <div class="hero__wrap container">
       <div class="hero__plate">
         <h1 class="hero__h1">
-          <span class="main">{tp(m.h1.main)}</span>
+          <HubTitle text={m.h1.main} />
         </h1>
         <p class="build-lede">{tp(lede)}</p>
         <ul class="build-board" role="list">

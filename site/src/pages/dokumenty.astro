@@ -14,6 +14,7 @@ import SectionHeader from '~/components/ui/SectionHeader.astro';
 import ConceptNote from '~/components/zhk/ConceptNote.astro';
 import DocCard from '~/components/zhk/DocCard.astro';
 import DocsSource from '~/components/zhk/DocsSource.astro';
+import HubTitle from '~/components/zhk/HubTitle.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
 import { company } from '~/components/layout/chrome-data';
 import { portfolio } from '~/components/zhk/data';
@@ -49,7 +50,7 @@ const dkp = `${years(w.structureYears)} на дом, ${years(w.equipmentYears)} 
     <div class="hero__wrap container">
       <div class="hero__plate">
         <h1 class="hero__h1">
-          <span class="main">{tp(m.h1.main)}</span>
+          <HubTitle text={m.h1.main} />
         </h1>
         <DocsSource href={ext} />
         <nav class="docs-nav" aria-label="Разделы страницы">

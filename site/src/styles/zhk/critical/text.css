@@ -66,6 +66,10 @@
       font-size: var(--fs-display);
       line-height: var(--lh-display);
     }
+    /* первое слово — своей строкой: число строк H1 не зависит от подмены шрифта (CLS) */
+    .hub-h1__tail {
+      display: block;
+    }
   }
   .build-lede {
     max-inline-size: 36rem;

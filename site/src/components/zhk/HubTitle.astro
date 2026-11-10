@@ -1,0 +1,20 @@
+---
+// H1 хаба (T24, /dokumenty/): первое слово — своей строкой < 37.5em, иначе перенос зависел от шрифта: «Ход строительства»
+// на 390–412 запасным — одна строка, SS4 — две, и подмена шрифта сдвигала hero (LH CLS 0,038). Текст H1 = meta().h1
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  text: string;
+}
+const [head = '', ...tail] = tp(Astro.props.text).split(' ');
+---
+
+<span class="main">
+  {head}
+  {tail.length > 0 && (
+    <>
+      {' '}
+      <span class="hub-h1__tail">{tail.join(' ')}</span>
+    </>
+  )}
+</span>
