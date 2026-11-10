@@ -1,8 +1,11 @@
 // <family-check> (§7.3 Ж, intent, ≤ 1,5 КБ br; 80 §80.11, 40 §40.7.6): шаги по одному, автопереход через 250 мс только
 // после выбора указателем (с клавиатуры — «Далее», WCAG 3.2.2), фокус — на вопрос; результат — клон
-// <template data-slot="r-…">, итог — famVerdict() (family.ts). [Рассчитать…] ставит поля и hash калькулятора и переводит
-// фокус в #raschet — фокус грузит <mortgage-calc> (L1).
+// <template data-slot="r-…">, итог — famVerdict() (family.ts). С показом результата грузим <mortgage-calc> (намерение
+// L1: focusin в острове; 1,1 + 3,4 КБ ≤ 6): [Рассчитать…] меняет программу калькулятора в том же вводе — сдвиг смены
+// раскрытия family → market попадает в окно ввода (CLS 0). Остров ещё грузится — ждём его ≤ 1 с, потом поля, hash, фокус.
 import { FAM_ORDER, famVerdict, type FamAnswers, type FamQ } from '../family';
+
+const CALC = 'mortgage-calc';
 
 class FamilyCheck extends HTMLElement {
   #ac?: AbortController;
@@ -47,7 +50,6 @@ class FamilyCheck extends HTMLElement {
     else if (s === 'back') this.#go(-1);
     else if (s === 'again') this.#reset();
     else if (s === 'calc') {
-      // поля калькулятора — сразу в DOM (остров калькулятора прочтёт их при загрузке), hash — для ссылки
       e.preventDefault();
       const set: [string, string][] =
         famVerdict(this.#answers(), this.#i) === 'fit'
@@ -56,17 +58,22 @@ class FamilyCheck extends HTMLElement {
               ['children', this.#answers().children ?? '1'],
             ]
           : [['prog', 'market']];
-      location.hash = set.map((p) => p.join('=')).join('&');
-      const calc = document.querySelector('#raschet mortgage-calc');
-      for (const [n, v] of set) {
-        const el = calc?.querySelector<HTMLInputElement>(`[name="${n}"][value="${v}"]`);
-        if (el) el.checked = true;
-      }
-      calc?.dispatchEvent(new Event('input', { bubbles: true }));
-      document
-        .getElementById('raschet')
-        ?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      calc?.querySelector<HTMLElement>('input:checked')?.focus({ preventScroll: true }); // focusin грузит <mortgage-calc> (L1)
+      const go = () => {
+        // поля — в DOM и input острову (он отменит отложенный hash), hash — для ссылки
+        const calc = document.querySelector(`#raschet ${CALC}`);
+        for (const [n, v] of set) {
+          const el = calc?.querySelector<HTMLInputElement>(`[name="${n}"][value="${v}"]`);
+          if (el) el.checked = true;
+        }
+        calc?.dispatchEvent(new Event('input', { bubbles: true }));
+        location.hash = set.map((p) => p.join('=')).join('&');
+        document
+          .getElementById('raschet')
+          ?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        calc?.querySelector<HTMLElement>('input:checked')?.focus({ preventScroll: true });
+      };
+      if (customElements.get(CALC)) go();
+      else void Promise.race([customElements.whenDefined(CALC), new Promise((r) => setTimeout(r, 1000))]).then(go);
     }
   }
 
@@ -99,6 +106,8 @@ class FamilyCheck extends HTMLElement {
     res.hidden = false;
     this.classList.add('is-done');
     res.querySelector<HTMLElement>('[tabindex]')?.focus({ preventScroll: true });
+    // намерение: калькулятор нужен следующим шагом — L1 грузит остров по focusin внутри [data-load]
+    document.querySelector(`#raschet ${CALC}`)?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     // параметр визита (80 §80.14), не цель: событие `param` = param() из lib/metrika (convert), без импорта — тот же формат
     const result = v === 'fit' ? 'fit' : 'not_fit';
     document.dispatchEvent(new CustomEvent('param', { detail: { name: 'family_check', value: { result } } }));

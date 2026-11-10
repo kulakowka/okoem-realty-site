@@ -1,12 +1,16 @@
 // <mortgage-calc> (§7.3 Ж, intent, ≤ 3,4 КБ br; 70 §70.4.5, 40 §40.7.6): расчёт на вводе — мгновенно, без анимаций;
-// тексты — calc-view.ts (тот же модуль, что SSR) по data-slot. Состояние — в hash (replaceState через 400 мс). Заход
-// с hash: поля, которые тронули до загрузки острова, не трогаем; если пользователь не в калькуляторе, а секция на
-// экране, — применяем на первом касании (смена программы меняет высоту раскрытия: сдвиг — в окне ввода, CLS 0).
-// FamilyCheck ставит поля сам и шлёт input. head и body раскрытия меняются только сменой программы — из <template>.
+// тексты — calc-view.ts (тот же модуль, что SSR) по data-slot. Состояние — в hash (replaceState через 400 мс), там же —
+// параметр визита calc_change; «Покажу квартиры до X» — calc_to_catalog (80 §80.14). Заход с hash: тронутые до загрузки
+// поля не трогаем; секция на экране, а ввод не в калькуляторе — hash ждёт первого касания (pointerdown, keydown, focusin,
+// click: повтор клика L1 после загрузки — тоже касание), смена программы меняет высоту раскрытия только во вводе.
+// Любой ввод (и FamilyCheck: поля + input) отменяет отложенный hash. head и body раскрытия — из <template> по программе.
 import type { Prog } from '~/lib/mortgage';
-import { calcView, type CalcIsland } from '../calc-view';
+import { calcView, type CalcIsland, type CalcView } from '../calc-view';
 import { readHash, writeHash, type CalcHash } from '../hash';
 import { num } from '../fmt';
+
+/** Параметр визита (80 §80.14): событие `param`, как param() convert (lib/metrika) — без импорта */
+const param = (name: string, value: object) => document.dispatchEvent(new CustomEvent('param', { detail: { name, value } }));
 
 class MortgageCalc extends HTMLElement {
   #ac?: AbortController;
@@ -20,6 +24,8 @@ class MortgageCalc extends HTMLElement {
   #ad = new Map<string, Element[]>();
   /** data-slot → узел: ввод не ищет узлы заново */
   #s = new Map<string, HTMLElement>();
+  /** последний расчёт: программа и бюджет для calc_to_catalog */
+  #v?: CalcView;
 
   connectedCallback() {
     this.#ac = new AbortController();
@@ -32,21 +38,30 @@ class MortgageCalc extends HTMLElement {
     this.#ad.set(this.#prog, [...sec.querySelectorAll(':scope > .ad-head, :scope > .ad-body')]);
     for (const t of sec.querySelectorAll<HTMLTemplateElement>(':scope > template')) this.#ad.set(t.dataset.slot!, [...t.content.children]);
     this.#price = this.#cfg.price;
-    this.addEventListener('input', () => this.#update(), o);
+    this.addEventListener(
+      'input',
+      () => {
+        this.#h = undefined;
+        this.#update();
+      },
+      o,
+    );
+    // цена — разрядами после ввода (расчёт уже сделал input); пустая и вне 1–500 млн — последнее верное значение
     this.addEventListener(
       'change',
       (e) => {
         const f = this.#el('price');
         if (f && e.target === f) f.value = num(this.#price);
-        this.#update();
       },
       o,
     );
-    const h = readHash(location.hash);
-    if (Object.keys(h).length) this.#h = h;
-    for (const ev of ['pointerdown', 'keydown']) this.addEventListener(ev, () => this.#hash(), { ...o, capture: true });
+    this.#h = readHash(location.hash); // пустой — касание только пересчитает
+    for (const ev of ['pointerdown', 'keydown', 'focusin', 'click']) this.addEventListener(ev, () => this.#hash(), { ...o, capture: true });
+    this.#s
+      .get('budget')
+      ?.addEventListener('click', () => param('calc_to_catalog', { program: this.#v!.program, budget: this.#v!.budget }), o);
     const r = sec.getBoundingClientRect();
-    if (this.#h && (this.contains(document.activeElement) || r.bottom < 0 || r.top > innerHeight)) this.#hash();
+    if (this.contains(document.activeElement) || r.bottom < 0 || r.top > innerHeight) this.#hash();
     else this.#update(false);
   }
 
@@ -96,7 +111,7 @@ class MortgageCalc extends HTMLElement {
       children: +(this.#val('children') ?? 1),
       insurance: this.#el('ins')!.checked,
     };
-    const v = calcView(this.#cfg, x);
+    const v = (this.#v = calcView(this.#cfg, x));
     const slot = (k: string) => this.#s.get(k);
 
     // программа: дети и раскрытие (head, body) — только при смене
@@ -121,16 +136,14 @@ class MortgageCalc extends HTMLElement {
     const b = slot('budget');
     if (b) b.dataset.carry = JSON.stringify({ price: `-${v.budget}` });
     const z = this.querySelector<HTMLElement>('[data-ctx]');
-    if (z)
-      z.dataset.ctx = JSON.stringify({
-        purchase: x.prog === 'family' ? 'family' : 'mortgage',
-        calc: { program: v.parts > 1 ? 'combo' : x.prog, downPct: x.downPct, kids: x.prog === 'family' ? x.children : undefined },
-      });
-    // озвучка и hash — после паузы ввода (Safari ограничивает частоту replaceState)
+    if (z) z.dataset.ctx = v.ctx;
+    // озвучка, hash и calc_change — после паузы ввода (Safari ограничивает частоту replaceState); в параметре — только программа
     clearTimeout(this.#timer);
     this.#timer = window.setTimeout(() => {
       slot('live')!.textContent = v.live;
-      if (save) history.replaceState(null, '', writeHash({ prog: x.prog, children: x.children, down: x.downPct, term: x.termYears }));
+      if (!save) return;
+      history.replaceState(null, '', writeHash({ prog: x.prog, children: x.children, down: x.downPct, term: x.termYears }));
+      param('calc_change', { program: v.program });
     }, 400);
   }
 }

@@ -8,6 +8,7 @@
   /* Секция расчёта: chalk-0, рамка chalk-300, радиус 8, поля 16 / 24 */
   .calc {
     --calc-pad: var(--space-4);
+    container: calc / inline-size; /* раскладка расчёта — по ширине секции: T18, <Raschet> лота, Г1 в колонке статьи */
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
@@ -351,6 +352,9 @@
     mortgage-calc > .calc__in > fieldset {
       grid-column: auto;
     }
+    .calc {
+      gap: var(--space-4);
+    }
     .ad-head p {
       max-inline-size: none;
     }
@@ -364,11 +368,73 @@
       break-inside: avoid;
       margin-block-end: var(--space-2);
     }
+    .ad-body > :last-child {
+      margin-block-end: 0;
+    }
+    .ad-body .ad-title {
+      break-after: avoid;
+    }
     /* полосы — во всю ширину под колонками, текст — в две строки: секция ≤ 900, и каждая всё равно ≥ 5 % её площади */
     .ad-body .ad-warn {
       column-span: all;
       padding-inline-end: max(var(--calc-pad), 100% - 22em);
       font-size: var(--ad-warn-fs-l);
+    }
+  }
+
+  /* Секция от 56rem (T18 и лот ≥ 64em): поля и кнопки слева, результат справа. Float, не grid: в [data-ad] нет
+     grid-area и grid-row (порядок DOM — поля → результат → кнопки, §6.5), а кнопкам не нужно ждать низа результата —
+     в комбо он выше полей. От 72rem (окно ≈ 1330+) — 5 / 7: договоры комбо рядом (ПСК в строку), дети — по 45 px,
+     итог одной строкой, условия в 4 колонки — худшее состояние (два договора) ≤ 900 на 1440 (70 §70.4.6, D85 п. 3). */
+  @container calc (inline-size >= 56rem) {
+    mortgage-calc.calc__grid {
+      --calc-l: 7;
+      display: flow-root;
+    }
+    mortgage-calc > .calc__side {
+      display: contents;
+    }
+    mortgage-calc > .calc__in,
+    mortgage-calc .calc__act {
+      float: inline-start;
+      clear: inline-start;
+      inline-size: calc((100% - var(--gutter)) * var(--calc-l) / 12);
+    }
+    mortgage-calc .calc__act {
+      margin-block-start: var(--space-6);
+    }
+    /* обе кнопки не помещаются в ряд — каждая во всю колонку, а не лесенкой */
+    mortgage-calc .calc__act > * {
+      flex: 1 1 auto;
+    }
+    mortgage-calc .calc__res {
+      float: inline-end;
+      inline-size: calc((100% - var(--gutter)) * (12 - var(--calc-l)) / 12);
+    }
+  }
+  @container calc (inline-size >= 72rem) {
+    mortgage-calc.calc__grid {
+      --calc-l: 5;
+    }
+    .calc__res:has(> [data-slot='k1']:not([hidden])) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-6);
+    }
+    .calc__res > :not(.calc__k) {
+      grid-column: 1 / -1;
+    }
+    .calc__res .calc__k + .calc__k {
+      padding-block-start: 0;
+      border-block-start: 0;
+    }
+    .calc__sum :is(.calc__big, .calc__then) {
+      display: inline;
+    }
+    .calc__sum .calc__then {
+      white-space: nowrap;
+    }
+    [data-ad='mortgage'] > .ad-body {
+      columns: 4;
     }
   }
 

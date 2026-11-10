@@ -1,5 +1,6 @@
 // Тексты результата <mortgage-calc> (70 §70.4.5) — один модуль для SSR и острова: значения по умолчанию в HTML
 // совпадают с первым расчётом JS (CLS 0). Плоская карта data-slot → текст; без typograf (`[client-deps]`).
+import type { LeadContext } from '~/types/contracts';
 import { budgetMln, calcMortgage, type MortgageInput, type MortgageResult, type MortgageTerms, type Prog } from '~/lib/mortgage';
 import { pskOfPart } from '~/lib/psk';
 import { NB, num, pctS, plural, rubS, yearsS } from './fmt';
@@ -7,7 +8,7 @@ import { NB, num, pctS, plural, rubS, yearsS } from './fmt';
 /** Конфиг острова (data-json): условия, кредитор, подпись примера */
 export interface CalcConfig {
   t: MortgageTerms;
-  /** «АО «Банк-партнёр» (демо), лицензия № 0000» */
+  /** имя кредитора для строки договора комбо: «АО «Банк-партнёр» (демо)» (70 §70.4.5; лицензия — в body) */
   creditor: string;
   /** «кв. 118, корп. 4» или «квартира» */
   label: string;
@@ -31,6 +32,10 @@ export interface CalcView {
   budget: number;
   /** озвучка aria-live (после паузы ввода) */
   live: string;
+  /** программа расчёта: комбо — два договора (параметры визита calc_change, calc_to_catalog — 80 §80.14) */
+  program: Prog | 'combo';
+  /** data-ctx [Подобрать программу] → #zayavka (convert, LeadContext): дети — только у семейной */
+  ctx: string;
 }
 
 const month = (v: number) => `${rubS(v)}/мес`;
@@ -50,7 +55,7 @@ export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = ca
     s[`then${i}`] = !p.after
       ? ''
       : two
-        ? `, с${NB}${sy + 1}-го года — ${month(p.after.pay)}`
+        ? `, с${NB}${sy + 1}\u2011го${NB}года${NB}—${NB}${month(p.after.pay)}` // одной строкой; U+2011 — не «16-» / «го»
         : `первые ${yearsS(sy)}, затем ${month(p.after.pay)}`;
     s[`cr${i}`] = two ? `Кредитор — ${c.creditor}` : '';
   });
@@ -77,5 +82,18 @@ export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = ca
   // «до X»: budget() от платежа этого расчёта возвращает его же цену с точностью до округления платежа (10 §10.18.4)
   const b = e ? 0 : budgetMln(x.price);
   s.budget = b ? `Покажу квартиры до ${num(b)}${NB}млн${NB}₽` : '';
-  return { s, parts: r.parts.length, budget: b, live: s.issue || (two ? `${s.sum} ${s['sum-then']}` : `${s.pay0} ${s.then0}`) };
+  const program = two ? 'combo' : x.prog;
+  const fam = x.prog === 'family';
+  const ctx: LeadContext = {
+    purchase: fam ? 'family' : 'mortgage',
+    calc: { program, downPct: x.downPct, kids: fam ? x.children : undefined },
+  };
+  return {
+    s,
+    parts: r.parts.length,
+    budget: b,
+    live: s.issue || (two ? `${s.sum} ${s['sum-then']}` : `${s.pay0} ${s.then0}`),
+    program,
+    ctx: JSON.stringify(ctx),
+  };
 }

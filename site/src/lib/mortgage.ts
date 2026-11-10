@@ -68,6 +68,11 @@ export interface MortgageResult {
   /** Σ платежей частей: первые месяцы и после субсидии (null — один период) */
   pay: number;
   payAfter: number | null;
+  issue: Issue | null;
+}
+
+/** Итоги расчёта для эталонов 10 §10.18.5 (на экране их нет — 70 §70.4.5): отдельно, чтобы не тянуть их в остров */
+export interface MortgageTotals {
   /** Σ показанных платежей − кредит */
   overpay: number;
   /** «Нужный доход» = платёж × 2 */
@@ -76,7 +81,6 @@ export interface MortgageResult {
   insurance: number;
   /** «Всего в месяц» = платёж + страхование */
   total: number;
-  issue: Issue | null;
 }
 
 const mr = (y: number) => y / 1200;
@@ -147,7 +151,7 @@ export function partOf(prog: Prog, loan: number, rate: number, n: number, after?
 /** Сумма платежей договора за весь срок */
 const paid = (p: Part, n: number) => (p.after ? p.pay * p.after.months + p.after.pay * (n - p.after.months) : p.pay * n);
 
-/** Расчёт: взнос, кредит, договоры, итог, переплата, доход, страхование; ошибка ввода — issue и без договоров */
+/** Расчёт: взнос, кредит, договоры, итог; ошибка ввода — issue и без договоров */
 export function calcMortgage(t: MortgageTerms, x: MortgageInput): MortgageResult {
   const n = x.termYears * 12;
   const down = Math.round((x.price * x.downPct) / 100);
@@ -173,19 +177,17 @@ export function calcMortgage(t: MortgageTerms, x: MortgageInput): MortgageResult
 
   const pay = parts.reduce((s, p) => s + p.pay, 0);
   const payAfter = parts.some((p) => p.after) ? parts.reduce((s, p) => s + (p.after?.pay ?? p.pay), 0) : null;
-  const insurance = x.insurance && parts.length ? Math.round((loan * t.insurancePct) / 100 / 12) : 0;
+  return { n, down, loan, parts, pay, payAfter, issue };
+}
+
+/** Переплата, доход, страхование и «всего в месяц» по расчёту r */
+export function mortgageTotals(t: MortgageTerms, x: MortgageInput, r: MortgageResult = calcMortgage(t, x)): MortgageTotals {
+  const insurance = x.insurance && r.parts.length ? Math.round((r.loan * t.insurancePct) / 100 / 12) : 0;
   return {
-    n,
-    down,
-    loan,
-    parts,
-    pay,
-    payAfter,
-    overpay: parts.length ? parts.reduce((s, p) => s + paid(p, n), 0) - loan : 0,
-    income: pay * 2,
+    overpay: r.parts.length ? r.parts.reduce((s, p) => s + paid(p, r.n), 0) - r.loan : 0,
+    income: r.pay * 2,
     insurance,
-    total: pay + insurance,
-    issue,
+    total: r.pay + insurance,
   };
 }
 

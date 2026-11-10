@@ -129,9 +129,5 @@ export function offerLots(o: Promo, n = 8, cat: Catalog = getCatalog()) {
     .map((u) => lotView(u, cat));
 }
 
-/** Сколько квартир акции в продаже (подпись «Все {n}») */
-export const offerLotCount = (o: Promo, cat: Catalog = getCatalog()) =>
-  lotsOf({ projectId: o.appliesTo.projectIds[0]! }, cat).filter((u) => u.promoIds.includes(o.id)).length;
-
 /** Планировки presale ЖК акции — до n (ВЛ: «на T20 — планировки», 70 §70.6.2) */
 export const offerPlans = (o: Promo, n = 6, cat: Catalog = getCatalog()) => plansOf(o.appliesTo.projectIds[0]!, cat).slice(0, n);

@@ -3,8 +3,9 @@
 // H1 = title (без чисел) → строка статуса → section[data-ad="offer"][data-end] «Условия акции»: <dl> (размер первой
 // строкой, полный срок) → Do → Dz → кадр ЖК → «Кто участвует»: tz — 8 лотов + [Выбрать квартиру] (T05 s-terrasoy или
 // T04 + data-carry) + Dz; oy — паркинг; vl — планировки presale, [Сообщить о старте продаж] до salesStart, затем —
-// «Продажи открыты» + [Перезвоните мне] → «Другие акции» после end. ◀ в hero нет (20 §20.2.1). Состояния — D83 в SSR:
-// «Акция начнётся» / «Действует до» / «Акция завершена»; после конца лоты скрыты. Бар default.
+// «Продажи открыты» + [Перезвоните мне] → «Другие акции» после end. ◀ в hero нет (20 §20.2.1). Состояния — D83 в SSR,
+// тексты — 70 §70.6.3–§70.6.4, как у OfferCard: «Начнётся» / «Действует до» / «Акция завершилась»; после конца лоты
+// скрыты. Бар default: < 64em Primary экрана — у бара, CTA страницы — Secondary (.way-act, 20 §20.0 п. 1).
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
@@ -15,7 +16,7 @@ import Img from '~/components/ui/Img.astro';
 import Hero from '~/components/buy/Hero.astro';
 import SecHead from '~/components/buy/SecHead.astro';
 import { offerDisclosure, dateLong } from '~/components/buy/disclosure';
-import { offerLotCount, offerLots, offerPlans, offerRows, offerScope, offerState } from '~/components/buy/offers';
+import { offerLots, offerPlans, offerRows, offerScope, offerState } from '~/components/buy/offers';
 import type { Promo } from '~/types/catalog';
 import { getCatalog } from '~/lib/catalog/load';
 import { publishedOffers, zhkView } from '~/lib/catalog/indexes';
@@ -45,7 +46,6 @@ const live = state !== 'ended';
 
 // участники и действия блока «Какие квартиры участвуют»
 const lots = scope.kind === 'lots' && live ? offerLots(o, 8, cat) : [];
-const lotCount = scope.kind === 'lots' ? offerLotCount(o, cat) : 0;
 const plans = scope.kind === 'plans' && live ? offerPlans(o, 6, cat) : [];
 const t05 = url.tip(zhk, 's-terrasoy');
 const pick =
@@ -70,7 +70,14 @@ const call = {
   'data-place': 'akcii',
   'data-ctx': JSON.stringify({ label: o.title, zhk: zhk.id }),
 } as const;
-const ended = `Акция завершена ${dateLong(o.end)}.`;
+const ended = `Акция завершилась ${dateLong(o.end)}.`;
+/** кадр ЖК — в контейнере: sizes по его ширине, не 100vw (поля 16 → 64, предел 1440 — layout.css) */
+const frame = {
+  ...IMG.heroZhk,
+  name: 'wayFrame',
+  sizes:
+    '(min-width:98em) 1440px, (min-width:80em) calc(100vw - 128px), (min-width:64em) calc(100vw - 80px), (min-width:37.5em) calc(100vw - 64px), (min-width:24.375em) calc(100vw - 40px), calc(100vw - 32px)',
+};
 ---
 
 <Base page="ui" barProfile="default" dates={dates}>
@@ -83,9 +90,7 @@ const ended = `Акция завершена ${dateLong(o.end)}.`;
           tp(ended)
         ) : (
           <>
-            {state === 'soon' && (
-              <span data-before={o.start}>{tp(`Акция начнётся ${dateLong(o.start)} и продлится до ${dateLong(o.end)}`)}</span>
-            )}
+            {state === 'soon' && <span data-before={o.start}>{tp(`Начнётся ${dateLong(o.start)}`)}</span>}
             {/* вложенно, не двумя атрибутами на одном узле: предохранитель (e2e [fuse]) проверяет каждый data-* узла */}
             <span data-after={state === 'soon' ? o.start : undefined}>
               <span data-before={o.end}>{tp(`Действует до ${dateLong(o.end)}`)}</span>
@@ -115,7 +120,7 @@ const ended = `Акция завершена ${dateLong(o.end)}.`;
     </div>
   </section>
   <div class="way-frame container">
-    <Img id={`${zhk.id}-EXT`} sizes={IMG.heroZhk} />
+    <Img id={`${zhk.id}-EXT`} sizes={frame} />
   </div>
   {live && (
     <section class="section" aria-labelledby="offer-scope" data-before={o.end}>
@@ -165,13 +170,13 @@ const ended = `Акция завершена ${dateLong(o.end)}.`;
         )}
         <p class="offer-scope__act">
           {scope.kind === 'lots' && (
-            <a class="btn btn--primary" href={pick.href} data-carry={pick.carry}>
-              {lotCount > lots.length ? 'Все квартиры акции' : 'Выбрать квартиру'}
+            <a class="btn btn--primary way-act" href={pick.href} data-carry={pick.carry}>
+              Выбрать квартиру
             </a>
           )}
           {scope.kind === 'parking' && (
             <>
-              <a class="btn btn--primary" href={url.parking()}>
+              <a class="btn btn--primary way-act" href={url.parking()}>
                 Машино-места и кладовые
               </a>
               <a class="btn btn--secondary" href={url.catalog(zhk)}>
@@ -184,7 +189,7 @@ const ended = `Акция завершена ${dateLong(o.end)}.`;
               {/* до старта продаж ВЛ — лист ожидания и звонок; после — звонок главным действием (D83) */}
               {soonSales && (
                 <>
-                  <a class="btn btn--primary" href={`${url.zhk(zhk)}#zayavka`} data-before={soonSales}>
+                  <a class="btn btn--primary way-act" href={`${url.zhk(zhk)}#zayavka`} data-before={soonSales}>
                     Сообщить о старте продаж
                   </a>
                   <button class="btn btn--secondary" {...call} data-before={soonSales}>
@@ -192,7 +197,7 @@ const ended = `Акция завершена ${dateLong(o.end)}.`;
                   </button>
                 </>
               )}
-              <button class="btn btn--primary" {...call} data-after={soonSales ?? undefined}>
+              <button class="btn btn--primary way-act" {...call} data-after={soonSales ?? undefined}>
                 Перезвоните мне
               </button>
             </>
@@ -208,7 +213,7 @@ const ended = `Акция завершена ${dateLong(o.end)}.`;
   <section class="section" aria-labelledby="offer-more" data-after={live ? o.end : undefined}>
     <div class="container way-sec way-sec--wide">
       <SecHead id="offer-more" title="Другие акции" lede="Действующие предложения застройщиков — в разделе «Акции»." />
-      <a class="btn btn--primary offer-more__all" href={url.akcii()}>
+      <a class="btn btn--primary way-act" href={url.akcii()}>
         Все акции
         <Icon name="arrow-right" />
       </a>

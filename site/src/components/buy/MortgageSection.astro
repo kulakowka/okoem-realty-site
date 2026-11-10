@@ -3,7 +3,6 @@
 // → <mortgage-calc> (поля → результат .calc__res: .ad-psk-calc раньше платежа) → body (условия → кредитор → дата →
 // .ad-warn × 2). SSR — значения по умолчанию (CLS 0); раскрытие другой программы — в <template data-slot>: остров меняет
 // head и body только сменой программы. Один на странице: T18 ipoteka, semeynaya-ipoteka, Г1 (content), <Raschet> лота.
-import type { LeadContext } from '~/types/contracts';
 import Disclaimer from '../ui/Disclaimer.astro';
 import { calcMortgage, type MortgageInput, type Prog } from '~/lib/mortgage';
 import { mortgageDisclosure } from './disclosure';
@@ -57,18 +56,14 @@ const progs = (['market', 'family'] as const).filter((p) => programs.includes(p)
 const prog: Prog = Astro.props.prog && progs.includes(Astro.props.prog) ? Astro.props.prog : (progs.at(-1) ?? 'market');
 const downPct = Math.max(down0 ?? t.minDownPct, t.minDownPct);
 const cr = creditorOf(prog);
-const cfg: CalcConfig = { t, creditor: `${cr.name}, лицензия ${cr.license}`, label };
+const cfg: CalcConfig = { t, creditor: cr.name, label };
 const x: MortgageInput = { price, downPct, termYears, prog, children, insurance: true };
 const r = calcMortgage(t, x);
-const { s, parts, budget } = calcView(cfg, x, r);
+const { s, parts, budget, ctx } = calcView(cfg, x, r);
 const d = mortgageDisclosure(prog, t);
 const alt = progs.filter((p) => p !== prog).map((p) => ({ p, d: mortgageDisclosure(p, t) }));
 const kidsMax = t.family?.tiers.length ?? 5;
 const H = `h${level}` as 'h2' | 'h3';
-const ctx: LeadContext = {
-  purchase: prog === 'family' ? 'family' : 'mortgage',
-  calc: { program: parts > 1 ? 'combo' : prog, downPct, ...(prog === 'family' ? { kids: children } : {}) },
-};
 const DOWN_MAX = 90;
 const ranges = [
   { name: 'down', label: 'Первый взнос', min: t.minDownPct, max: DOWN_MAX, value: downPct },
@@ -206,7 +201,7 @@ const ranges = [
             </a>
           )}
           {zayavka && (
-            <a class="btn btn--secondary" href="#zayavka" data-place="kak-kupit" data-ctx={JSON.stringify(ctx)}>
+            <a class="btn btn--secondary" href="#zayavka" data-place="kak-kupit" data-ctx={ctx}>
               Подобрать программу
             </a>
           )}

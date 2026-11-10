@@ -7,7 +7,7 @@ import { TERMS } from './terms.fixture';
 
 const N = ' ';
 const G = (s: string) => s.replace(/ /g, ' '); // разряды
-const cfg: CalcConfig = { t: TERMS, creditor: 'АО «Банк-партнёр» (демо), лицензия № 0000', label: 'кв. 214, корп. 2' };
+const cfg: CalcConfig = { t: TERMS, creditor: 'АО «Банк-партнёр» (демо)', label: 'кв. 214, корп. 2' };
 
 describe('calcView', () => {
   it('№ 19 комбо: два договора, ПСК частей, итог двумя периодами', () => {
@@ -18,11 +18,20 @@ describe('calcView', () => {
     expect([s.pre0, s.pay0, s.then0]).toEqual([
       `${G('12 000 000')}${N}₽ — `,
       `${G('123 434')}${N}₽/мес`,
-      `, с${N}16-го года — ${G('151 051')}${N}₽/мес`,
+      `, с${N}16\u2011го${N}года${N}—${N}${G('151 051')}${N}₽/мес`, // строкой; U+2011 — не «16-» / «го»
     ]);
     expect([s.pre1, s.pay1, s.then1]).toEqual([`${G('3 560 000')}${N}₽ — `, `${G('55 806')}${N}₽/мес`, '']);
-    expect(s.cr1).toBe('Кредитор — АО «Банк-партнёр» (демо), лицензия № 0000');
+    expect(s.cr1).toBe('Кредитор — АО «Банк-партнёр» (демо)'); // 70 §70.4.5: имя; лицензия — в body
     expect([s.sum, s['sum-then']]).toEqual([`Итого — ${G('179 240')}${N}₽/мес`, `первые 15${N}лет, затем ${G('206 857')}${N}₽/мес`]);
+  });
+  it('программа и data-ctx заявки: комбо — по числу договоров, дети — только у семейной', () => {
+    const x = { price: 19_450_000, downPct: 20, termYears: 30, prog: 'family', children: 2, insurance: true } as const;
+    const combo = calcView(cfg, x);
+    expect(combo.program).toBe('combo');
+    expect(JSON.parse(combo.ctx)).toEqual({ purchase: 'family', calc: { program: 'combo', downPct: 20, kids: 2 } });
+    const m = calcView(cfg, { ...x, prog: 'market' });
+    expect(m.program).toBe('market');
+    expect(JSON.parse(m.ctx)).toEqual({ purchase: 'mortgage', calc: { program: 'market', downPct: 20 } });
   });
   it('один договор: «первые 15 лет, затем», пример без «Договор»', () => {
     const { s, parts } = calcView(cfg, { price: 19_450_000, downPct: 40, termYears: 30, prog: 'family', children: 1, insurance: true });

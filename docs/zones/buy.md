@@ -173,3 +173,7 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 - accept 2026-11-04 00:11 · `b5f402a` · verify --zone buy: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-04 00:50 · `7a988d7` · verify --zone buy: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-04 01:03 · `d5ea3fb` · verify --zone buy: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-10 11:25 · `f5e620d` · verify --zone buy: ❌ красный (dist-report/verify.md)

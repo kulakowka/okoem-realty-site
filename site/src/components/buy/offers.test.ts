@@ -1,12 +1,12 @@
 // Акции T19, T20 (20 §20.16, 70 §70.6, D54, D83): состояние, порядок, даты предохранителя, строки <dl>, участники
 import { describe, expect, it } from 'vitest';
 import { getCatalog } from '~/lib/catalog/load';
+import { lotsOf } from '~/lib/catalog/indexes';
 import {
   chipText,
   listedOffers,
   offersOf,
   offerDates,
-  offerLotCount,
   offerLots,
   offerPlans,
   offerRows,
@@ -105,7 +105,8 @@ describe('T20: участники', () => {
     const o = byId('tz-terrasy-5');
     expect(offerScope(o, cat)).toEqual({ kind: 'lots', zhk: 'tz' });
     const lots = offerLots(o, 8, cat);
-    expect(lots).toHaveLength(Math.min(8, offerLotCount(o, cat)));
+    const all = lotsOf({ projectId: 'tz' }, cat).filter((u) => u.promoIds.includes(o.id));
+    expect(lots).toHaveLength(Math.min(8, all.length));
     expect(lots.length).toBeGreaterThan(0);
     expect(lots.every((l) => l.promo?.slug === 'tz-terrasy-5' && l.outdoor.some((x) => x.type === 'terrace'))).toBe(true);
     expect(lots.map((l) => l.price)).toEqual([...lots.map((l) => l.price)].sort((a, b) => a - b));

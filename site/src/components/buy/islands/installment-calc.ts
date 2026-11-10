@@ -1,5 +1,6 @@
 // <installment-calc> (§7.3 Ж, intent, ≤ 2,5 КБ br; 70 §70.5): график рассрочки на вводе, тексты — inst-view.ts (как SSR).
-// Смена ЖК — новый предел срока и раскрытие очереди (head, body) из <template data-slot> секции.
+// Смена ЖК — новый предел срока и раскрытие очереди (head, body) из <template data-slot> секции. После паузы ввода —
+// озвучка и параметр визита calc_change (80 §80.14, событие `param`, как param() convert).
 import type { Step } from '~/lib/installment';
 import { instView, type InstConfig } from '../inst-view';
 import { monthsS, num } from '../fmt';
@@ -31,16 +32,16 @@ class InstallmentCalc extends HTMLElement {
     });
     this.#price = this.#num(this.#el('price')?.value) || this.#num(this.querySelector('.calc__fix .num')?.textContent);
     this.addEventListener('input', () => this.#update(), o);
+    // цена — разрядами после ввода (расчёт уже сделал input)
     this.addEventListener(
       'change',
       (e) => {
         const f = this.#el('price');
         if (f && e.target === f) f.value = num(this.#price);
-        this.#update();
       },
       o,
     );
-    this.#update();
+    this.#update(false);
   }
 
   disconnectedCallback() {
@@ -55,7 +56,7 @@ class InstallmentCalc extends HTMLElement {
     return this.querySelector<HTMLInputElement>(`[name="${name}"]`);
   }
 
-  #update() {
+  #update(save = true) {
     const qi = Number(this.querySelector<HTMLSelectElement>('[name="q"]')?.value ?? 0);
     const q = this.#cfg.q[qi]!;
     const down = this.#el('down')!;
@@ -95,7 +96,10 @@ class InstallmentCalc extends HTMLElement {
     }
     for (const s of ['pay', 'per', 'down', 'rest', 'last', 'date', 'ex'] as const) text(s, v[s]);
     clearTimeout(this.#timer);
-    this.#timer = window.setTimeout(() => text('live', `${v.pay} ${v.per}, последний платёж ${v.last} — не позднее ${v.date}`), 400);
+    this.#timer = window.setTimeout(() => {
+      text('live', `${v.pay} ${v.per}, последний платёж ${v.last} — не позднее ${v.date}`);
+      if (save) document.dispatchEvent(new CustomEvent('param', { detail: { name: 'calc_change', value: { program: 'installment' } } }));
+    }, 400);
   }
 }
 
