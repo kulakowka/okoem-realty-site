@@ -317,3 +317,7 @@ body ≈ 640, поля ≈ 420, результат комбо ≈ 640). Прос
 - accept 2026-11-10 13:37 · `586aaee` · verify --zone buy: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-10 15:13 · `80ba7ce` · verify --zone buy: ❌ красный (dist-report/verify.md)
+  - красный — только `ad-area` 15 (buy, P0 ревью r2 — ⏳ D ядра по D85 п. 3); после merge main прочие гейты шага 2–4 зелёные или известные. Шаги 5–6 отдельно (`verify --only … --keep-going`): e2e и LH — в «Готовности».
+
+- accept 2026-11-10 16:04 · `233b20f` · verify --zone buy: ❌ красный (dist-report/verify.md)
+  - красный — только `ad-area` 15 (те же: `semeynaya` 360/390 — высота и 5 %; ⏳ D ядра). check, unit 3 174 / 3 177, zone-guard, contract, build, budget, html-validate — ✓.
