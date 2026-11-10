@@ -18,8 +18,10 @@ interface Props {
   surface: 'base' | 'alt';
   /** M1 «up» у ленты — только на витринах (.page--show, 40 §40.6.3): T13 — без него ([motion-scope]) */
   reveal?: boolean;
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
 }
-const { zhk, surface, reveal = true } = Astro.props;
+const { zhk, surface, reveal = true, line = true } = Astro.props;
 const ids = [`${zhk.id}-EXT`, `${zhk.id}-YARD`, zhk.id === 'sl' ? 'sl-POOL' : `${zhk.id}-TH`].filter((id) => manifest[id]);
 const preset = (id: string) => photoPreset(manifest, id);
 const hid = `zhk-photo-${zhk.id}`;
@@ -32,7 +34,7 @@ const linked = ids.every((id) => href(id));
 {ids.length > 0 && (
   <section class:list={['zhk-photo', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
     <div class="container">
-      <SectionHeader id={hid} eyebrow="Готовый квартал" title="Фото готового ЖК" />
+      <SectionHeader id={hid} eyebrow="Готовый квартал" title="Фото готового ЖК" line={line} />
     </div>
     <ul
       class="zhk-snap zhk-snap--3 u-track"

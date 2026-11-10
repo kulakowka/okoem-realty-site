@@ -9,6 +9,11 @@ import { company } from '../../layout/chrome-data';
 import Icon from '../../ui/Icon.astro';
 import SectionHeader from '../../ui/SectionHeader.astro';
 
+interface Props {
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
+}
+const { line = true } = Astro.props;
 const f = companyFacts();
 const w = company.warranty;
 const facts = [
@@ -24,6 +29,7 @@ const facts = [
 <section class="zhk-trust section section--cv surface--alt" aria-labelledby="zhk-trust-h">
   <div class="container">
     <SectionHeader
+      line={line}
       id="zhk-trust-h"
       eyebrow="Доверие"
       title="Проверьте нас сами"

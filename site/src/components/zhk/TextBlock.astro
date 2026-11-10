@@ -24,8 +24,10 @@ interface Props {
   gallery?: { href: string; ids: ReadonlySet<string> };
   /** Карточка snap-ряда T03 < 37.5em */
   card?: boolean;
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
 }
-const { id, eyebrow, title, html, frames, surface, flip = false, hLevel = 2, gallery, card = false } = Astro.props;
+const { id, eyebrow, title, html, frames, surface, flip = false, hLevel = 2, gallery, card = false, line = true } = Astro.props;
 const hid = `${id}-h`;
 const shown = frames.filter((f) => manifest[f]).slice(0, 2);
 const preset = (f: string, i: number) => textPreset(manifest, f, shown.length > 1 ? 2 : 1, i === 0 ? 0 : 1, card);
@@ -42,7 +44,7 @@ const pair = frame.length > 1;
 <section class:list={['zhk-txt', 'section', surface === 'alt' && 'surface--alt', flip && 'zhk-txt--flip']} id={id} aria-labelledby={hid}>
   <div class:list={['container', 'zhk-split', flip && 'zhk-split--wide', !frame.length && 'zhk-split--solo']}>
     <div class="zhk-txt__body">
-      <SectionHeader id={hid} eyebrow={eyebrow} title={title} hLevel={hLevel} />
+      <SectionHeader id={hid} eyebrow={eyebrow} title={title} hLevel={hLevel} line={line} />
       <div class="zhk-txt__prose" set:html={html} />
       <slot />
     </div>

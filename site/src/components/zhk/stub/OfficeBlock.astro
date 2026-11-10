@@ -27,8 +27,10 @@ interface Props {
   zhk?: ZhkView;
   /** Eyebrow — только .page--show (30 §30.7.5); на .page--ui — false */
   eyebrow?: false;
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
 }
-const { title, form, segments, surface = 'alt', zhk, eyebrow: showEyebrow } = Astro.props;
+const { title, form, segments, surface = 'alt', zhk, eyebrow: showEyebrow, line = true } = Astro.props;
 const officeId = zhk?.office.id ?? 'office-main';
 const office = company.salesOffices.find((o) => o.id === officeId) ?? company.salesOffices[0]!;
 const showroom = zhk?.office.kind === 'showroom';
@@ -45,7 +47,7 @@ const head = showEyebrow === false ? undefined : eyebrow;
   {!withOffice && (
     <div class="container zhk-office__grid zhk-office__grid--one">
       <div class="zhk-office__card">
-        <SectionHeader id="zhk-office-h" title={title} />
+        <SectionHeader id="zhk-office-h" title={title} line={line} />
         {lede && <p class="zhk-office__note">{tp(lede)}</p>}
       </div>
       <div class="zhk-office__form">
@@ -57,7 +59,7 @@ const head = showEyebrow === false ? undefined : eyebrow;
     <div class="container zhk-office__grid">
       <div class="zhk-office__card">
         {pair ? (
-          <header class="shead">
+          <header class:list={['shead', !line && 'shead--flat']}>
             {head && <p class="eyebrow">{head}</p>}
             <h2 id="zhk-office-h">
               <span data-before={pair.final.date}>{tp(pair.final.before)}</span>
@@ -65,7 +67,7 @@ const head = showEyebrow === false ? undefined : eyebrow;
             </h2>
           </header>
         ) : (
-          <SectionHeader id="zhk-office-h" eyebrow={head} title={title} />
+          <SectionHeader id="zhk-office-h" eyebrow={head} title={title} line={line} />
         )}
         <p class="zhk-office__name">{tp(office.name)}</p>
         <p class="zhk-office__addr">{tp(office.address)}</p>

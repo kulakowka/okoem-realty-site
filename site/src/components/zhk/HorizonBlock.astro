@@ -20,8 +20,10 @@ interface Props {
   /** Ссылка «Вид в «{name}»» → T03#gorizont (T01) */
   link?: boolean;
   id?: string;
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
 }
-const { zhk, surface, link = false, id } = Astro.props;
+const { zhk, surface, link = false, id, line = true } = Astro.props;
 const h = zhkHorizon(zhk.id);
 const far = h.main.horizonKm >= 1;
 const frame = `${zhk.id}-VIEW-${h.side}-high`;
@@ -44,7 +46,7 @@ const FORMULA = [tp('Дальность горизонта ≈ 3,57·'), ROOT, t
       {caption && <figcaption class="zhk-hz__caption">{tp(caption)}</figcaption>}
     </figure>
     <div class="zhk-hz__meter">
-      <SectionHeader id={hid} eyebrow="Вид" title={title} />
+      <SectionHeader id={hid} eyebrow="Вид" title={title} line={line} />
       <HorizonMeter view={h.main} variant="block" />
       {far && (
         <ul class="zhk-hz__bands num" role="list">

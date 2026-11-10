@@ -20,8 +20,10 @@ interface Props {
   more?: string;
   /** Eyebrow — только .page--show (30 §30.7.5); на .page--ui — false */
   eyebrow?: string | false;
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
 }
-const { refs = [], items = [], zhk, surface = 'base', more = 'Все вопросы и ответы', eyebrow = 'Вопросы' } = Astro.props;
+const { refs = [], items = [], zhk, surface = 'base', more = 'Все вопросы и ответы', eyebrow = 'Вопросы', line = true } = Astro.props;
 const FAQ: Record<number, [string, string]> = {
   1: [
     'Как купить квартиру в строящемся доме?',
@@ -67,7 +69,13 @@ const priced = items.some((i) => i.a.some((p) => typeof p !== 'string'));
 
 <section class:list={['zhk-faq', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby="zhk-faq-h">
   <div class="container zhk-faq__grid">
-    <SectionHeader id="zhk-faq-h" eyebrow={eyebrow || undefined} title="Частые вопросы" all={{ href: url.company('faq'), label: more }} />
+    <SectionHeader
+      id="zhk-faq-h"
+      eyebrow={eyebrow || undefined}
+      title="Частые вопросы"
+      line={line}
+      all={{ href: url.company('faq'), label: more }}
+    />
     <div class="zhk-faq__list">
       {items.map((x) => (
         <details class="fold">

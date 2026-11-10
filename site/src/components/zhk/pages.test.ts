@@ -23,7 +23,14 @@ vi.mock('~/lib/images', async (load) => {
     });
     const main = m.frameOf(id.split('~')[0] ?? id);
     const preloads = sources.map((s) => ({ imagesrcset: s.srcset, imagesizes: preset.sizes, media: s.media }));
-    return { frame: main, sources, img: { src: `/_x/${id}.jpg`, width: main.w, height: main.h }, preloads, placeholder: false };
+    return {
+      frame: main,
+      sources,
+      img: { src: `/_x/${id}.jpg`, width: main.w, height: main.h },
+      focus: main.focus,
+      preloads,
+      placeholder: false,
+    };
   };
   return { ...m, render, jpeg: async (id: string) => `/_x/${id}.jpg` };
 });
@@ -104,6 +111,12 @@ describe('T03: срок ввода, шторки, клавиатура', () => {
       if (hero.includes('hero__offer')) expect(hero.indexOf('hero__offer'), zhk).toBeGreaterThan(hero.indexOf('hero__ctas'));
     }
   });
+  test('линия горизонта у заголовков секций ≤ 6 (30 §30.1 п. 1, M27)', () => {
+    for (const [zhk, html] of pages) {
+      const all = html.match(/<header class="shead[^"]*"/g) ?? [];
+      expect(all.filter((h) => !h.includes('shead--flat')).length, zhk).toBeLessThanOrEqual(6);
+    }
+  });
   test('M2 «frame» ≤ 6 на странице (40 §40.6.3, [motion-scope])', () => {
     for (const [zhk, html] of pages) expect(html.match(/data-reveal="frame"/g)?.length ?? 0, zhk).toBeLessThanOrEqual(6);
   });
@@ -129,14 +142,20 @@ describe('T13, T02, T01, T24', () => {
     expect(text(lede)).not.toMatch(/[а-яё][А-ЯЁ]/u);
     expect(html.indexOf('gal__hint')).toBeLessThan(html.indexOf('gal__grid'));
   });
-  test('T02: первая карточка — priority (eager, data-lcp, preload), шаблона viewing нет, чипы — в hero', async () => {
+  test('T02: первая карточка — priority (eager, data-lcp, preload), шаблон viewing — только без inline-формы, чипы — в hero', async () => {
     const html = await c.renderToString(T02);
     const first = /<article class="zhk-card zhk-card--list[\s\S]*?<\/article>/.exec(html)?.[0] ?? '';
     expect(first).toMatch(/<img[^>]+loading="eager"[^>]+fetchpriority="high"[^>]+data-lcp/);
     expect(first).not.toMatch(/data-reveal="frame"/);
     expect(html.match(/data-lcp/g)).toHaveLength(1);
-    expect(html).not.toContain('tpl-lead-viewing');
+    // шаблон формы показа — только без inline-формы viewing (20 §20.2.1; каркас ставит его сам, страница — leadForms [])
+    if (/<form[^>]*>[\s\S]*?name="lead"[^>]*value="viewing/.test(html)) expect(html).not.toContain('tpl-lead-viewing');
     expect(html.indexOf('name="stage"')).toBeLessThan(html.indexOf('class="zhk-pf'));
+  });
+  test('T01: линий горизонта ≤ 6', async () => {
+    const html = await c.renderToString(T01);
+    const all = html.match(/<header class="shead[^"]*"/g) ?? [];
+    expect(all.filter((h) => !h.includes('shead--flat')).length).toBeLessThanOrEqual(6);
   });
   test('T01: .rest после postbuild — «бизнес-» и обычный пробел (U+00A0 начинал строку на 320, ревью r2 design P2-5)', async () => {
     const h1 = /<h1[\s\S]*?<\/h1>/.exec(fixHyphens(await c.renderToString(T01)))?.[0] ?? '';

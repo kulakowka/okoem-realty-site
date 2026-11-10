@@ -3,6 +3,7 @@
 // планировки → горизонт (tint, #gorizont) → концепция → генплан (ВЛ — vl-2 в concept) → двор и холлы → галерея →
 // время в пути → архитектура · отделка · сервис → как купить → акции → стройка (sale) / фото (built) → документы →
 // другие проекты → FAQ ЖК (FAQPage) → офис и запись (dark). Фоны — surfaces(): выпавший блок не ломает чередование.
+// Линия горизонта (30 §30.1 п. 1, ≤ 6): «Паспорт», B03, «Концепция», «Галерея», «Как купить», «Другие проекты».
 // sale/built: ◀ [Выбрать квартиру] → T04, [Записаться на показ] ◇ viewing; presale: ◀ [Сообщить о старте продаж]
 // ◇ waitlist (после старта — [Перезвоните мне] ◇ callback, D83), [Планировки и цены] → T06. Бар zhk · presale.
 import type { GetStaticPaths } from 'astro';
@@ -230,30 +231,31 @@ const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
 
   <Passport zhk={z} />
   <Apartments zhk={z} surface={s('B03')} />
-  <HorizonBlock zhk={z} surface="tint" id="gorizont" />
+  <HorizonBlock zhk={z} surface="tint" id="gorizont" line={false} />
   <ZhkSection zhk={z.id} section="concept" surface={s('concept')} />
-  <GenplanBlock zhk={z} surface={s('B05')} />
-  <ZhkSection zhk={z.id} section="yard" surface={s('yard')} flip />
+  <GenplanBlock zhk={z} surface={s('B05')} line={false} />
+  <ZhkSection zhk={z.id} section="yard" surface={s('yard')} flip line={false} />
   {strip.length > 0 && <GalleryStrip zhk={z} surface={s('B21')} />}
-  <Minutes zhk={z} surface={s('B06')} />
+  <Minutes zhk={z} surface={s('B06')} line={false} />
   {/* < 37.5em — одна полоса snap-рядом из трёх карточек (длина на 360, t03.css; section с именем — region, в Tab:
       карточки без ссылок достижимы стрелками), шире — три секции по 20 §20.7 (display: contents — ряд не фокусируется) */}
   <section class="zhk-trio u-track" aria-label="Архитектура, отделка и сервис" tabindex="0">
-    <ZhkSection zhk={z.id} section="architecture" surface={s('architecture')} card />
-    <ZhkSection zhk={z.id} section="finish" surface={s('finish')} flip card />
-    <ZhkSection zhk={z.id} section="service" surface={s('service')} card />
+    <ZhkSection zhk={z.id} section="architecture" surface={s('architecture')} card line={false} />
+    <ZhkSection zhk={z.id} section="finish" surface={s('finish')} flip card line={false} />
+    <ZhkSection zhk={z.id} section="service" surface={s('service')} card line={false} />
   </section>
   <BuyBlock zhk={z} surface={s('B07')} />
-  <OffersBlock zhk={z} surface={s('B15')} />
-  {build && <BuildBlock zhk={[z.id]} surface={s('B08')} />}
-  {built && <PhotoBlock zhk={z} surface={s('B08')} />}
-  <DocsBlock zhk={z} surface={s('B10')} />
+  <OffersBlock zhk={z} surface={s('B15')} line={false} />
+  {build && <BuildBlock zhk={[z.id]} surface={s('B08')} line={false} />}
+  {built && <PhotoBlock zhk={z} surface={s('B08')} line={false} />}
+  <DocsBlock zhk={z} surface={s('B10')} line={false} />
   <Others zhk={z} surface={s('B12')} />
-  <FaqBlock items={faq} zhk={z} surface={s('B13')} more="Ещё вопросы о покупке" />
+  <FaqBlock items={faq} zhk={z} surface={s('B13')} more="Ещё вопросы о покупке" line={false} />
   <OfficeBlock
     title={presale ? 'Узнать о старте продаж первым' : 'Запись на показ'}
     form={presale ? 'waitlist' : 'viewing'}
     surface="dark"
     zhk={z}
+    line={false}
   />
 </Base>

@@ -15,8 +15,10 @@ import { houseRows, housesText } from './overview';
 interface Props {
   zhk: ZhkView;
   surface: 'base' | 'alt';
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
 }
-const { zhk, surface } = Astro.props;
+const { zhk, surface, line = true } = Astro.props;
 const rows = houseRows(zhk);
 const hid = `zhk-gp-${zhk.id}`;
 ---
@@ -27,7 +29,13 @@ const hid = `zhk-gp-${zhk.id}`;
       <GenplanSvg zhk={zhk.id} variant="preview" />
     </div>
     <div class="zhk-gp__list">
-      <SectionHeader id={hid} eyebrow="Квартал" title="Генплан" lede={`${housesText(zhk)}, двор и благоустройство — на одной схеме.`} />
+      <SectionHeader
+        id={hid}
+        eyebrow="Квартал"
+        title="Генплан"
+        line={line}
+        lede={`${housesText(zhk)}, двор и благоустройство — на одной схеме.`}
+      />
       <ol class="zhk-rows" role="list">
         {rows.map((r) => (
           <li>

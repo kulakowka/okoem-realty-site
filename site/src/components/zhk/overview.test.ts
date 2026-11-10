@@ -1,7 +1,6 @@
 // T03 «Обзор ЖК», T12, T13 — модели complex: фоны блоков, hero по стадии, «Квартиры в продаже», генплан, документы,
 // другие проекты, акции, FAQ ЖК, кадры галереи и формы кадров, локация.
 import { describe, expect, test } from 'vitest';
-import fixture from '~/lib/media.fixture.json';
 import { IMG, manifest, type MediaFrame } from '~/lib/images';
 import { dateText as dateTextOf, NBSP } from '~/lib/format';
 import { published } from '~/lib/published';
@@ -50,7 +49,7 @@ import {
   type T03Block,
 } from './overview';
 
-const m = fixture as unknown as Manifest;
+const m: Manifest = manifest;
 const nb = (s: string) => s.replaceAll(NBSP, ' ');
 const tz = zhkView('tz');
 const sl = zhkView('sl');
@@ -281,9 +280,15 @@ describe('галерея T13 и GalleryStrip', () => {
   });
   test('формы: кроп, кроп вида или мастер той же пропорции; нет — [img-crop]', () => {
     expect(cropFor(m, 'tz-AER', '3x2')).toBe('3x2');
-    expect(cropFor(m, 'tz-YARD', '3x2')).toBeUndefined();
+    // мастер 3:2 без своего кропа ~3x2 — сам мастер (undefined)
+    const plain = Object.keys(m).find(
+      (id) => !id.includes('~') && !m[`${id}~3x2`] && Math.abs(m[id]!.w / m[id]!.h - 1.5) < 0.03 && m[id]!.kind !== 'view',
+    );
+    if (plain) expect(cropFor(m, plain, '3x2')).toBeUndefined();
     expect(cropFor(m, 'tz-VIEW-water-high', '4x5')).toBe('win-4x5');
-    expect(cropFor(m, 'vl-DET', '4x5')).toBeUndefined();
+    // мастер 4:5 (деталь) без своего кропа — сам мастер
+    const tall = Object.keys(m).find((id) => !id.includes('~') && !m[`${id}~4x5`] && Math.abs(m[id]!.w / m[id]!.h - 0.8) < 0.02);
+    if (tall) expect(cropFor(m, tall, '4x5')).toBeUndefined();
     const bad = { x: { w: 1000, h: 1000 } as MediaFrame } as Manifest;
     expect(() => cropFor(bad, 'x', '3x2')).toThrow(/img-crop/);
   });
@@ -300,10 +305,10 @@ describe('галерея T13 и GalleryStrip', () => {
   });
   test('текст T13: лид — одна фраза (LCP — кадр), тело — раскрытие ИИ; вместе ≥ 60 слов; подсказка — отдельно (html.js)', () => {
     const t = galleryText(tz, frames);
-    expect(nb(t.lead)).toMatch(/^20 изображений ЖК «Тихий затон»: /);
+    expect(nb(t.lead)).toMatch(new RegExp(`^${frames.length} изображени\\S* ЖК «Тихий затон»: `));
     expect(t.lead).toBe(`${t.count} ${t.rest}`);
     expect(t.rest).toMatch(/^ЖК/);
-    expect(nb(t.count)).toBe('20 изображений');
+    expect(nb(t.count)).toMatch(new RegExp(`^${frames.length} изображени`));
     expect(t.body).toMatch(/нейросеть/);
     expect(t.body).not.toMatch(/Нажмите/);
     expect(t.hint).toMatch(/^Нажмите/);

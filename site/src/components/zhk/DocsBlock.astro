@@ -14,8 +14,10 @@ import { eisgsHref, keyDocs } from './docs';
 interface Props {
   zhk: ZhkView;
   surface: 'base' | 'alt';
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
 }
-const { zhk, surface } = Astro.props;
+const { zhk, surface, line = true } = Astro.props;
 const docs = keyDocs(zhk);
 const ext = eisgsHref([zhk]);
 const all = ifPublished(url.docs(zhk));
@@ -27,6 +29,7 @@ const hid = `zhk-docs-${zhk.id}`;
   <section class:list={['docs', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
     <div class="container">
       <SectionHeader
+        line={line}
         id={hid}
         eyebrow="Проверка"
         title="Документы"

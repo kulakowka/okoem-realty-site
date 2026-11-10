@@ -47,7 +47,7 @@ export function galleryFrames(m: Manifest, zhk: ProjectId): GalleryFrame[] {
       kind: f.kind as GalleryKind,
       rubric: rubricOf(f.kind as GalleryKind),
       alt: f.alt,
-      caption: f.caption,
+      caption: f.caption ?? undefined,
       ai: f.ai,
     }))
     .toSorted(

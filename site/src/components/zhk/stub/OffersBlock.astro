@@ -15,8 +15,10 @@ import { offersOf } from '../overview';
 interface Props {
   zhk: ZhkView;
   surface?: 'base' | 'alt';
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
 }
-const { zhk, surface = 'base' } = Astro.props;
+const { zhk, surface = 'base', line = true } = Astro.props;
 const offers = offersOf(zhk).slice(0, 3);
 const asOf = getCatalog().asOf;
 const hid = `zhk-offers-${zhk.id}`;
@@ -34,7 +36,7 @@ const last = offers
     data-before={last}
   >
     <div class="container">
-      <SectionHeader id={hid} eyebrow="Акции" title="Особые условия" all={{ href: url.akcii(), label: 'Все акции' }} />
+      <SectionHeader id={hid} eyebrow="Акции" title="Особые условия" line={line} all={{ href: url.akcii(), label: 'Все акции' }} />
       <ul class="zhk-buy__ways" role="list">
         {offers.map((o) => (
           <li data-before={o.end}>

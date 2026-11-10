@@ -15,8 +15,10 @@ import { portfolio, SEP } from '../data';
 
 interface Props {
   surface?: 'base' | 'alt';
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
 }
-const { surface = 'alt' } = Astro.props;
+const { surface = 'alt', line = true } = Astro.props;
 const vl = portfolio().find((z) => z.saleState === 'presale');
 const tz = lastBuild('tz', (id) => !!manifest[id]);
 const offer = activeOffers()[0];
@@ -40,7 +42,7 @@ const cards = [
 
 <section class:list={['zhk-news', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby="zhk-news-h">
   <div class="container">
-    <SectionHeader id="zhk-news-h" eyebrow="Новости" title="Новости" all={{ href: url.news(), label: 'Все новости' }} />
+    <SectionHeader id="zhk-news-h" eyebrow="Новости" title="Новости" line={line} all={{ href: url.news(), label: 'Все новости' }} />
     <ul class="zhk-news__grid" role="list">
       {cards.map((c) => (
         <li>

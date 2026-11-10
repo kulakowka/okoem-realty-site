@@ -2,6 +2,7 @@
 // T01 Главная (20 §20.5, §1.2 Б, D89): hero «Высокий луг» → 5 ЖК «1 + 4» → «Сколько видно из окон» (dark) → «Где мы
 // строим» → подборки → квиз → «Как купить» → доверие → стройка ТЗ и ОЯ → новости → FAQ → «Офис и запись». ◀ [Выбрать
 // квартиру] → T15, Secondary [Подобрать квартиру] (#quiz), бар home. Лотов на главной нет. Hero — критический CSS.
+// Линия горизонта (30 §30.1 п. 1, ≤ 6): ЖК, «Где мы строим», подборки, «Как купить», стройка, «Офис и запись».
 import Base from '~/layouts/Base.astro';
 import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import Head from '~/components/seo/Head.astro';
@@ -150,15 +151,15 @@ const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн 
       </ul>
     </div>
   </section>
-  <HorizonBlock zhk={first} surface="dark" link />
+  <HorizonBlock zhk={first} surface="dark" link line={false} />
   <GeoBlock />
   <Collections />
   <QuizBlock />
   <BuyBlock />
-  <TrustBlock />
+  <TrustBlock line={false} />
   <BuildBlock zhk={['tz', 'oy']} />
-  <NewsBlock />
-  <FaqBlock refs={[1, 3, 9, 14, 29, 37]} />
+  <NewsBlock line={false} />
+  <FaqBlock refs={[1, 3, 9, 14, 29, 37]} line={false} />
   <OfficeBlock title="Записаться на показ или консультацию" form="viewing" segments={['viewing', 'callback', 'mortgage']} />
   <Quiz />
 </Base>
