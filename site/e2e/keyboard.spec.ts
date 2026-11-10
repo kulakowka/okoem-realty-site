@@ -169,7 +169,7 @@ for (const w of [1024, 1440])
     await page.setViewportSize({ width: w, height: 900 });
     await visit(page, '/');
     const btns = page.locator('.hdr__item--more[aria-controls]');
-    if (!(await btns.count())) notDelivered(page.url(), '.hdr__item--more: нет кнопки мега-меню');
+    if (!(await btns.count())) notDelivered(page.url(), '.hdr__item--more: нет кнопки мега-меню', 'core'); // шапка — core, не T01
     const n = await btns.count();
     for (let i = 0; i < n; i++) {
       const btn = btns.nth(i);

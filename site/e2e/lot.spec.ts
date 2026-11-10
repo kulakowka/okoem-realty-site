@@ -2,6 +2,9 @@
 // плана — зум кнопкой и pinch двумя пальцами через CDP (Chromium touch), Esc закрывает; подписи инлайн-плана — каждая
 // внутри своего помещения в WebKit 1440 и 768 (ревью plans r1 design: при --plan-k < 1 подписи съезжали в чужие комнаты);
 // генпланы T10 всех ЖК: фигура ссылки дома не закрыта чужой ссылкой (плашкой) на 600 / 704 / 800 (ревью plans r2 design).
+// §6.2 (ревью qa r1 P2-5): план T07/T08/T08t — `svg.plan[role=img]` с непустым `<title>` по aria-labelledby и HTML-экспликация
+// (таблица с caption «Экспликация»: помещение · м²); генплан — дубль-список: каждая ссылка корпуса в SVG есть и HTML-ссылкой,
+// якорь `#k{n}` (sg, sl) ведёт на секцию корпуса со строками этажей.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -179,6 +182,77 @@ for (const url of GENPLANS)
         .catch(() => {});
       for (const m of await coveredLinks(page)) bad.push(`${w}: ${m}`);
     }
+    if (isPending(url)) {
+      for (const b of bad) info.annotations.push({ type: 'warning', description: `${url} pending: ${b}` });
+      return;
+    }
+    expect(bad, bad[0] ?? '').toEqual([]);
+  });
+
+/** §6.2: инлайн-план — role="img" + <title> + HTML-экспликация (D90: площади — в HTML, в SVG только названия) */
+const planA11y = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    const plans = [...document.querySelectorAll<SVGSVGElement>('main svg.plan')].filter((p) => !p.parentElement?.closest('svg'));
+    if (!plans.length) out.push('нет инлайн-плана svg.plan в main');
+    for (const p of plans) {
+      const at = p.getAttribute('aria-labelledby') ?? '';
+      if (p.getAttribute('role') !== 'img') out.push(`svg.plan ${at}: role="${p.getAttribute('role')}" вместо img`);
+      const title = p.querySelector(':scope > title');
+      if (!title?.textContent?.trim()) out.push(`svg.plan ${at}: нет непустого <title>`);
+      else if (!at.split(/\s+/).some((id) => document.getElementById(id) === title))
+        out.push(`svg.plan: aria-labelledby="${at}" не указывает на свой <title>`);
+    }
+    const expl = [...document.querySelectorAll<HTMLTableElement>('main table')].filter((t) =>
+      /Экспликац/i.test(t.caption?.textContent ?? ''),
+    );
+    if (!expl.length) out.push('нет HTML-экспликации (table с caption «Экспликация»)');
+    for (const t of expl) {
+      const rows = [...t.querySelectorAll('tbody tr')];
+      if (!rows.length) out.push('экспликация без строк');
+      for (const r of rows)
+        if (!r.querySelector('th')?.textContent?.trim() || !/\d\s*м²/.test(r.querySelector('td')?.textContent ?? ''))
+          out.push(`строка экспликации без «помещение · м²»: ${r.textContent?.replace(/\s+/g, ' ').trim().slice(0, 60)}`);
+    }
+    return out;
+  });
+
+eachTemplate(
+  '§6.2: план — role="img" + <title> + HTML-экспликация',
+  async ({ page, e, bad, info }) => {
+    only(info, 'chromium-1440');
+    await page.goto(e.url);
+    bad.push(...(await planA11y(page)));
+  },
+  { filter: (x) => ['T07', 'T08', 'T08t'].includes(x.t) },
+);
+
+/** §6.2: генплан — дубль-список. Ссылки SVG без HTML-двойника; якоря #k{n} без секции корпуса со строками */
+const genplanTwins = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    const svgLinks = [...document.querySelectorAll<SVGAElement>('main svg a[href]')];
+    const html = new Set(
+      [...document.querySelectorAll<HTMLAnchorElement>('main a[href]')].filter((a) => !a.closest('svg')).map((a) => a.getAttribute('href')),
+    );
+    if (!svgLinks.length) out.push('в генплане нет ссылок корпусов');
+    for (const a of svgLinks) {
+      const href = a.getAttribute('href')!;
+      if (!html.has(href)) out.push(`ссылка генплана ${href} — нет в HTML-списке`);
+      if (href.startsWith('#k')) {
+        const sec = document.getElementById(href.slice(1));
+        if (!sec) out.push(`${href}: нет секции корпуса`);
+        else if (!sec.querySelector('a[href^="#k"], li, tr')) out.push(`${href}: в секции корпуса нет строк этажей`);
+      }
+    }
+    return out;
+  });
+
+for (const url of GENPLANS)
+  test(`генплан ${url}: §6.2 дубль-список — ссылки корпусов SVG есть в HTML, #k{n} — секция корпуса`, async ({ page }, info) => {
+    only(info, 'chromium-1440');
+    await visit(page, url);
+    const bad = await genplanTwins(page);
     if (isPending(url)) {
       for (const b of bad) info.annotations.push({ type: 'warning', description: `${url} pending: ${b}` });
       return;

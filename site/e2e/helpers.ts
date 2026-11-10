@@ -27,12 +27,25 @@ export const TEMPLATES: readonly Template[] = delivered(loadTemplates());
 export const isPending = (url: string) => pendingAt(TEMPLATES, url.replace(/^https?:\/\/[^/]+/, ''));
 
 /**
- * Нечего проверять: pending — skip «шаблон не сдан», сдан — провал (D112; ревью qa r1 P0-1)
+ * Пропуск с основанием для qa/e2e-report (ревью qa r1 P2-14): отчёт пускает skip спека qa только с аннотацией `qa-skip`
+ * и сверяет её с текущей сдачей (`url:/путь` — ещё pending, `zone:z` — z ещё не сдана); текст причины — для людей
+ */
+export function qaSkip(basis: string, why: string): void {
+  test.info().annotations.push({ type: 'qa-skip', description: basis });
+  test.skip(true, why);
+}
+
+/**
+ * Нечего проверять: pending — skip «шаблон не сдан», сдан — провал (D112; ревью qa r1 P0-1).
+ * owner — зона-владелец элемента (шапка, бар, `#lead` — core): skip только пока не сдан он, а не шаблон страницы — иначе
+ * регресс каркаса на «/» (T01 complex pending) прятался в skip (ревью qa r1 P1-11)
  * @param url страница, на которой не нашлось нужного
  */
-export function notDelivered(url: string, why: string): never {
-  if (isPending(url)) test.skip(true, `${why} — шаблон не сдан`);
-  throw new Error(`${why} — у сданного шаблона (${url.replace(/^https?:\/\/[^/]+/, '')})`);
+export function notDelivered(url: string, why: string, owner?: string): never {
+  if (owner) return awaitZone(owner, `${why} (${url.replace(/^https?:\/\/[^/]+/, '')})`);
+  const path = url.replace(/^https?:\/\/[^/]+/, '');
+  if (isPending(url)) qaSkip(`url:${path}`, `${why} — шаблон не сдан`);
+  throw new Error(`${why} — у сданного шаблона (${path})`);
 }
 
 /** Зона сдала все свои эталоны (с учётом QA_DELIVERED): её острова на чужих страницах — уже не заглушки */
@@ -53,7 +66,7 @@ export { templateOf };
 
 /** Проекты спека: остальные — skip (машина общая, 5 проектов × спеки) */
 export function only(info: TestInfo, ...projects: string[]): void {
-  test.skip(!projects.includes(info.project.name), `спек — только ${projects.join(', ')}`);
+  if (!projects.includes(info.project.name)) qaSkip('project', `спек — только ${projects.join(', ')}`);
 }
 
 const present = new Map<string, Promise<boolean>>();
@@ -133,18 +146,31 @@ export async function visit(page: Page, keyOrUrl: string, o: { hash?: string; wa
 
 const pageOf = (p: Page | Locator): Page => ('page' in p && typeof p.page === 'function' ? p.page() : (p as Page));
 
-/** Первый видимый элемент по селектору; нет — skip у pending-шаблона, провал у сданного */
-export async function need(page: Page | Locator, selector: string, why = 'нет видимого элемента контракта'): Promise<Locator> {
+/** Чей элемент: `owner` — зона-владелец (каркас — core); без него — по шаблону страницы */
+export interface NeedOpts {
+  why?: string;
+  owner?: string;
+}
+const needOpts = (o: string | NeedOpts | undefined, why: string): NeedOpts =>
+  typeof o === 'string' ? { why: o } : { why: o?.why ?? why, owner: o?.owner };
+
+/**
+ * Первый видимый элемент по селектору; нет — skip, пока не сдан владелец (owner или шаблон страницы), иначе провал
+ * @param o причина или { why, owner }
+ */
+export async function need(page: Page | Locator, selector: string, o?: string | NeedOpts): Promise<Locator> {
+  const { why, owner } = needOpts(o, 'нет видимого элемента контракта');
   const all = page.locator(selector);
   const n = await all.count();
   for (let i = 0; i < n; i++) if (await all.nth(i).isVisible()) return all.nth(i);
-  return notDelivered(pageOf(page).url(), `${selector}: ${why}`);
+  return notDelivered(pageOf(page).url(), `${selector}: ${why}`, owner);
 }
 
-/** Элемент есть в DOM (видимый или нет); нет — skip у pending-шаблона, провал у сданного */
-export async function needAttached(page: Page, selector: string, why = 'нет элемента контракта'): Promise<Locator> {
+/** Элемент есть в DOM (видимый или нет); нет — skip, пока не сдан владелец (owner или шаблон), иначе провал */
+export async function needAttached(page: Page, selector: string, o?: string | NeedOpts): Promise<Locator> {
+  const { why, owner } = needOpts(o, 'нет элемента контракта');
   const el = page.locator(selector).first();
-  if (!(await el.count())) notDelivered(page.url(), `${selector}: ${why}`);
+  if (!(await el.count())) notDelivered(page.url(), `${selector}: ${why}`, owner);
   return el;
 }
 
@@ -203,12 +229,12 @@ export const hasDeep = (page: Page, selector: string) =>
 
 /** Ждёт работы другой зоны вне эталонов (файлы V1 у media): skip с причиной «ждёт: …» — белый список qa/e2e-report */
 export function waitsFor(cond: boolean, why: string): void {
-  test.skip(cond, `ждёт: ${why}`);
+  if (cond) qaSkip('waits', `ждёт: ${why}`);
 }
 
-/** Нет острова зоны на чужой странице: зона не сдана — skip (заглушка core), сдана — провал */
+/** Нет элемента зоны (остров на чужой странице, каркас core): зона не сдана — skip, сдана — провал */
 export function awaitZone(zone: string, why: string): never {
-  if (!zoneDelivered(zone)) test.skip(true, `${why} — ${zone} не сдан (заглушка core)`);
+  if (!zoneDelivered(zone)) qaSkip(`zone:${zone}`, `${why} — ${zone} не сдан${zone === 'core' ? '' : ' (заглушка core)'}`);
   throw new Error(`${why}, хотя ${zone} сдан`);
 }
 

@@ -213,8 +213,11 @@ eachTemplate(
             () => true,
             () => false,
           ))
-      )
+      ) {
+        // кнопка есть, а шторка не открылась — не тихий пропуск (ревью qa r1 P1-12): у сданного эталона — провал
+        bad.push(`#${d.id}: видимая кнопка команды есть, шторка не открылась за 3 с`);
         continue;
+      }
       await settle(page);
       await measure(`#${d.id}`, `#${d.id}`);
       await page.keyboard.press('Escape');

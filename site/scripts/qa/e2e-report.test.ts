@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstLine, summarizeE2E } from './e2e-report.mjs';
+import { firstLine, orphanKnown, skipIssue, summarizeE2E, testKeys } from './e2e-report.mjs';
 
 const t = (projectName: string, status: string, extra: Record<string, unknown> = {}) => ({
   projectName,
@@ -51,7 +51,15 @@ const report = {
             {
               projectName: 'chromium-412',
               status: 'skipped',
-              results: [{ status: 'skipped', annotations: [{ type: 'skip', description: 'T04:tz: нет — шаблон не сдан' }] }],
+              results: [
+                {
+                  status: 'skipped',
+                  annotations: [
+                    { type: 'qa-skip', description: 'url:/zhk/tihiy-zaton/kvartiry/' },
+                    { type: 'skip', description: 'T04:tz: нет — шаблон не сдан' },
+                  ],
+                },
+              ],
             },
           ],
         },
@@ -92,7 +100,10 @@ describe('qa/e2e-report: JSON Playwright → ошибки и предупреж�
                 {
                   projectName: 'webkit-1440',
                   status: 'skipped',
-                  annotations: [{ type: 'skip', description: 'спек — только chromium-412' }],
+                  annotations: [
+                    { type: 'qa-skip', description: 'project' },
+                    { type: 'skip', description: 'спек — только chromium-412' },
+                  ],
                   results: [],
                 },
               ],
@@ -114,41 +125,62 @@ describe('qa/e2e-report: JSON Playwright → ошибки и предупреж�
   });
 });
 
-describe('qa/e2e-report: строгость (ревью qa r2 P1-15, P2-26)', () => {
-  const skipped = (file: string, why?: string) => ({
-    suites: [
-      {
-        title: file,
-        file,
-        specs: [
-          {
-            title: 'тест',
-            file,
-            tests: [
-              {
-                projectName: 'chromium-412',
-                status: 'skipped',
-                results: [{ status: 'skipped', annotations: why ? [{ type: 'skip', description: why }] : [] }],
-              },
-            ],
-          },
-        ],
-      },
-    ],
+describe('qa/e2e-report: строгость (ревью qa r2 P1-15; r1 10.11 P1-10, P2-13, P2-14)', () => {
+  type Note = { type: string; description?: string };
+  type T = { status: string; results: { status: string; annotations?: Note[] }[]; annotations?: Note[] };
+  const one = (file: string, test: T, specFile = file) => ({
+    suites: [{ title: file, file, specs: [{ title: 'тест', file: specFile, tests: [{ projectName: 'chromium-412', ...test }] }] }],
   });
-  it('skip спека qa с причиной вне белого списка (и без причины) — ошибка; helpers.ts и qa-gates — нет', () => {
-    expect(summarizeE2E(skipped('layers.spec.ts', 'бара нет на этой ширине')).errors).toEqual([
-      '[e2e] skip вне белого списка helpers.ts: layers.spec.ts › тест [chromium-412]: бара нет на этой ширине',
+  const skipped = (file: string, notes: Note[]) => one(file, { status: 'skipped', results: [{ status: 'skipped', annotations: notes }] });
+  const why = (d: string) => ({ type: 'skip', description: d });
+  const sdk = { pending: (u: string) => u.startsWith('/zhk/'), zoneDone: (z: string) => z === 'core' };
+
+  it('skip спека qa без аннотации qa-skip — ошибка, даже с текстом «шаблон не сдан»; qa-gates — только сводкой', () => {
+    // опыт ревью: test.skip(true, '… — шаблон не сдан') в обход helpers.ts проходил по тексту причины
+    expect(summarizeE2E(skipped('layers.spec.ts', [why('бар пропал — шаблон не сдан')]), sdk).errors).toEqual([
+      '[e2e] skip не из helpers.ts (нет аннотации qa-skip): layers.spec.ts › тест [chromium-412]: бар пропал — шаблон не сдан',
     ]);
-    expect(summarizeE2E(skipped('nojs.spec.ts')).errors).toHaveLength(1);
-    for (const why of [
-      '/: нет — шаблон не сдан',
-      'сценарий form — convert не сдан (заглушка core)',
-      'спек — только chromium-1440',
-      'ждёт: V1 (media)',
-    ])
-      expect(summarizeE2E(skipped('a.spec.ts', why)).errors).toEqual([]);
-    expect(summarizeE2E(skipped('legal/forms.spec.ts', 'в сборке нет форм convert')).errors).toEqual([]);
+    expect(summarizeE2E(skipped('nojs.spec.ts', []), sdk).errors).toHaveLength(1);
+    expect(summarizeE2E(skipped('legal/forms.spec.ts', [why('в сборке нет форм convert')]), sdk).errors).toEqual([]);
+  });
+  it('qa-skip сверяется со сдачей: url — ещё pending, zone — ещё не сдана; project, waits, ym — законны', () => {
+    const q = (d: string) => summarizeE2E(skipped('a.spec.ts', [{ type: 'qa-skip', description: d }, why('x')]), sdk).errors;
+    expect(q('url:/zhk/tihiy-zaton/')).toEqual([]);
+    expect(q('url:/karta-sayta/')).toEqual(['[e2e] skip «шаблон не сдан», а /karta-sayta/ сдан: a.spec.ts › тест [chromium-412]: x']);
+    expect(q('zone:convert')).toEqual([]);
+    expect(q('zone:core')).toEqual(['[e2e] skip «core не сдан», а зона core сдана: a.spec.ts › тест [chromium-412]: x']);
+    for (const d of ['project', 'waits', 'ym']) expect(q(d)).toEqual([]);
+    expect(q('как-нибудь')).toEqual(['[e2e] qa-skip с неизвестным основанием «как-нибудь»: a.spec.ts › тест [chromium-412]: x']);
+    // без сведений о сдаче (старый вызов) — основание не сверяется
+    expect(skipIssue([{ type: 'qa-skip', description: 'url:/karta-sayta/' }], {})).toBeNull();
+  });
+  it('test.fail() и test.fixme() в спеке qa — ошибка (инверсия даёт «passed»); в qa-gates — нет', () => {
+    const fail = one('keyboard.spec.ts', { status: 'expected', annotations: [{ type: 'fail' }], results: [{ status: 'failed' }] });
+    expect(summarizeE2E(fail).errors).toEqual([
+      '[e2e] test.fail() в спеке qa: keyboard.spec.ts › тест [chromium-412] — инверсия прячет провал',
+    ]);
+    const fixme = skipped('keyboard.spec.ts', [{ type: 'fixme' }]);
+    expect(summarizeE2E(fixme).errors).toEqual([
+      '[e2e] test.fixme() в спеке qa: keyboard.spec.ts › тест [chromium-412] — инверсия прячет провал',
+    ]);
+    expect(summarizeE2E(one('seo/http.spec.ts', { status: 'expected', annotations: [{ type: 'fail' }], results: [] })).errors).toEqual([]);
+  });
+  it('ключ — спек корневого suite, а не место вызова test() (eachTemplate в helpers.ts); qa-gates определяются по нему же', () => {
+    const r = one('dialogs.spec.ts', { status: 'unexpected', results: [{ status: 'failed' }] }, 'helpers.ts');
+    expect(summarizeE2E(r).errors).toEqual(['[e2e] dialogs.spec.ts › тест [chromium-412]']);
+    expect([...testKeys(r)]).toEqual(['[e2e] dialogs.spec.ts › тест [chromium-412]']);
+    // skip qa-gates, объявленный в общем helpers.ts, — всё равно спек qa-gates
+    expect(summarizeE2E(skipped('legal/a.spec.ts', [why('нет форм')]), sdk).errors).toEqual([]);
+  });
+  it('orphanKnown: запись known.json без теста в отчёте — ошибка (ключ «helpers.ts › …» осиротел бы молча)', () => {
+    const r = one('dialogs.spec.ts', { status: 'expected', results: [{ status: 'passed' }] }, 'helpers.ts');
+    expect(
+      orphanKnown(r, {
+        '[e2e] dialogs.spec.ts › тест [chromium-412]': 'core',
+        '[e2e] нестабилен: dialogs.spec.ts › тест [chromium-412]': 'core',
+        '[e2e] helpers.ts › тест [chromium-412]': 'core',
+      }),
+    ).toEqual(['[e2e] known.json: нет такого теста — [e2e] helpers.ts › тест [chromium-412]']);
   });
   it('нестабильный: в зоне — предупреждение, в полном прогоне — ошибка', () => {
     expect(summarizeE2E(report).errors).not.toContain('[e2e] нестабилен: dialogs.spec.ts › заявка (#lead) › Esc и фокус [webkit-1440]');

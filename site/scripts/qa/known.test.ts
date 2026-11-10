@@ -1,8 +1,14 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
+import { orphanKnown, testKeys } from './e2e-report.mjs';
 import { applyKnown, entryOf, keyOf, knownCount, loadKnown } from './known.mjs';
+
+const run = promisify(execFile);
 
 describe('known.json (храповик)', () => {
   it('ключ без номеров строк и колонок, файлы _astro — по кадру без хешей', () => {
@@ -100,4 +106,20 @@ describe('known.json: схема и записи', () => {
     // и в самих спеках qa агрегированных тестов больше нет
     expect(titles.filter(({ f }) => !/^(?:legal|seo)\//.test(f))).toEqual([]);
   });
+  it('каждый ключ known.json e2e — существующий тест (playwright test --list; ревью qa r1 P2-13)', async () => {
+    // переименование или перенос в eachTemplate сиротил запись молча: она ничего не глушила и не всплывала в --zone
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-list-'));
+    const out = join(dir, 'list.json');
+    try {
+      await run('npx', ['playwright', 'test', '--list', '--reporter=json'], {
+        cwd: SITE,
+        env: { ...process.env, BASE_URL: 'https://localhost:1', PLAYWRIGHT_JSON_OUTPUT_FILE: out },
+      });
+      const report = JSON.parse(readFileSync(out, 'utf8'));
+      expect(testKeys(report).size).toBeGreaterThan(1000);
+      expect(orphanKnown(report, known.e2e ?? {})).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
 });

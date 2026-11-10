@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { adTargets, G1, groupOf, judgeAd, pagesWithAd, PHRASES, STATES } from './ad-area.mjs';
+import { adTargets, G1, groupOf, hasAdHtml, judgeAd, pagesWithAd, PHRASES, STATES } from './ad-area.mjs';
 import { loadTemplates } from './templates.mjs';
 import { page } from './fixture-dist.ts';
 
@@ -78,6 +78,12 @@ describe('ad-area: цели по умолчанию — эталоны с рас
     expect(t.at(-1)).toMatchObject({ key: 'Г1', url: G1, pending: true });
     expect(adTargets(loadTemplates().map((e) => ({ ...e, pending: false }))).at(-1)?.pending).toBe(false);
   });
+  it('плюс любой эталон, чья страница несёт section[data-ad] (ревью qa r1 P2-19): тизер расчёта на T03 — в целях', () => {
+    const t = adTargets(loadTemplates(), (e) => e.url === '/zhk/tihiy-zaton/');
+    expect(t.filter((x) => x.t === 'T03').map((x) => x.url)).toEqual(['/zhk/tihiy-zaton/']);
+    expect(hasAdHtml('<section class="s" data-ad="installment">')).toBe(true);
+    expect(hasAdHtml('<section data-adx="mortgage">')).toBe(false);
+  });
   it('сданный эталон без страницы и без section[data-ad] — ошибки; pending без страницы — пропуск', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'okoem-ad-'));
     try {
@@ -115,7 +121,10 @@ describe('ad-area: худшее состояние — вводом, преду�
         this.addEventListener('input', () => {
           const price = Number(this.querySelector('[name$="price"]').value.replace(/\\D/g, ''));
           const family = this.querySelector('[name$="prog"][value="family"]').checked;
-          document.querySelector('[data-slot="k1"]').hidden = !(${grow} && family && price > 15e6);
+          // кредит = цена × (1 − взнос): второй договор — сверх лимита семейной 12 млн; взнос влияет (ревью qa r1 P2-18:
+          // мутант «взнос = максимум» давал бы кредит 2,5 млн — один договор)
+          const down = Number(this.querySelector('[name$="down"]').value);
+          document.querySelector('[data-slot="k1"]').hidden = !(${grow} && family && price * (1 - down / 100) > 12e6);
         });
       } });</script>`);
   const withDist = async (html: string, fn: (dir: string) => Promise<void>) => {

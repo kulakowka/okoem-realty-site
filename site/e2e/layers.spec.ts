@@ -4,7 +4,7 @@
 // классам зон. Тест на эталон (ревью qa r2 P1-13): запись known.json не глушит другие эталоны.
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { TEMPLATES, eachTemplate, exists, isOpen, need, notDelivered, only, run, settle, urlOf, visit } from './helpers.ts';
+import { TEMPLATES, eachTemplate, exists, isOpen, need, notDelivered, only, qaSkip, run, settle, urlOf, visit } from './helpers.ts';
 
 const YM = process.env.QA_YM === '1';
 
@@ -31,7 +31,7 @@ async function barShown(page: Page) {
   await page.evaluate(() => scrollTo(0, 900));
   await page.waitForTimeout(300);
   const l = await bottomLayers(page);
-  if (!l.length) notDelivered(page.url(), 'нет бара на прокрутке (D88, 20 §20.2.7)');
+  if (!l.length) notDelivered(page.url(), 'нет бара на прокрутке (D88, 20 §20.2.7)', 'core'); // бар — каркас core
   return l;
 }
 
@@ -52,7 +52,7 @@ eachTemplate(
 test('dialog[open] прячет бар («Написать»)', async ({ page }) => {
   await visit(page, '/');
   await barShown(page);
-  await (await need(page, '[commandfor="napisat"][command="show-modal"]')).click();
+  await (await need(page, '[commandfor="napisat"][command="show-modal"]', { owner: 'core' })).click();
   await expect.poll(() => isOpen(page, 'napisat')).toBe(true);
   await expect.poll(() => bottomLayers(page), { message: 'бар скрыт под открытым диалогом (D88)' }).toEqual([]);
 });
@@ -93,7 +93,9 @@ test('T09: превью ячейки — в слоте бара, бар скры
 });
 
 test.describe('cookie в слоте бара (dist-ym)', () => {
-  test.beforeEach(() => test.skip(!YM, 'cookie — только по сборке dist-ym (verify шаг 8, QA_YM=1)'));
+  test.beforeEach(() => {
+    if (!YM) qaSkip('ym', 'cookie — только по сборке dist-ym (verify шаг 8, QA_YM=1)');
+  });
 
   for (const key of ['T29e', 'T27:karta-sayta', 'T01'])
     test(`${key}: до ответа — один слой cookie, после «Принять» — бар`, async ({ page }) => {

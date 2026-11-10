@@ -23,8 +23,9 @@ import {
 } from './helpers.ts';
 
 /** Открыть диалог кнопкой команды (с клавиатуры — WebKit не фокусирует кнопку по клику); вернуть кнопку */
+/** Кнопки команд `#lead`/`#napisat` — каркас core (шапка, бар): skip, только пока не сдан core, а не шаблон «/» */
 async function openBy(page: Page, selector: string, id: string, how: 'click' | 'key' = 'click') {
-  const btn = await need(page, selector);
+  const btn = await need(page, selector, { owner: 'core' });
   if (how === 'key') {
     await btn.focus();
     await page.keyboard.press('Enter');

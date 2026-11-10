@@ -75,7 +75,7 @@ describe('qa/contract: канон §7.3 по dist', () => {
       '[contract] /b/ <a>: .lot-card--big — вариант вне row·tile·compact',
       '[contract] /b/ <a>: .zhk--xx — вариант вне sg·sl·tz·oy·vl',
       '[contract] /b/ <img>: /plans/plan-tz.svg — путь вне §7.3 З',
-      '[contract] /b/ <use>: <use href="/sprite.svg#heart"> — не спрайт иконок и не символ плана §7.3 З',
+      '[contract] /b/ <use>: <use href="/sprite.svg#heart"> — не спрайт иконок и не символ плана /plans/…#plan (временно, до строки core в §7.3 З)',
       '[contract] /b/ <div#cell-preview>: #cell-preview — <section popover="manual"> (§7.3 Д)',
       '[contract] /b/: нет <main id="main"> (цель skip-link, §7.3 Д)',
     ]);

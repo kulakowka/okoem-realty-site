@@ -27,7 +27,8 @@ import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { match } from '../src/lib/routes.ts';
-import { summarizeE2E } from './qa/e2e-report.mjs';
+import { orphanKnown, summarizeE2E } from './qa/e2e-report.mjs';
+import { riskLots } from './qa/h1-lib.mjs';
 import { loadKnown } from './qa/known.mjs';
 import { contractIssues, distIssues } from './qa/contract.mjs';
 import { portOf } from './qa/port.mjs';
@@ -41,16 +42,19 @@ import {
   lhExpected,
   lhPartial,
   lhMissing,
+  mergedZones,
+  ownersOf as templateOwners,
   pickTemplates,
   scriptMarks,
   stampFresh,
   tail,
   templateIssues,
   todoIssues,
+  unitIssues,
   unknownIds,
   zoneUrls,
 } from './qa/verify-lib.mjs';
-import { loadZones } from './zone-guard.mjs';
+import { loadZones, ownersOf as fileOwners } from './zone-guard.mjs';
 
 const SITE = fileURLToPath(new URL('..', import.meta.url));
 const REPORT = join(SITE, 'dist-report');
@@ -284,8 +288,18 @@ const zoneTemplates = () => (zone ? selectTemplates(templates, zones[zone].templ
 const allDelivered = templates.every((e) => !e.pending); // интеграция: все шаблоны сданы
 const awaited = awaitedFn(templates);
 const pendingUrl = new Map(templates.map((e) => [e.url, !!e.pending]));
+/** Зоны, влитые в ветку сборки (коммиты «Sync zone/<z> into main»): [templates] «снять pending» — только у них */
+const merged = (() => {
+  try {
+    return mergedZones(execFileSync('git', ['log', '--format=%s', '--grep=^Sync zone/'], { cwd: SITE, encoding: 'utf8' }));
+  } catch {
+    return new Set();
+  }
+})();
 /** Сданные эталоны зоны для гейтов qa и Playwright (D112) */
 const deliveredEnv = zone ? { QA_DELIVERED: zones[zone].templates.join(',') } : {};
+/** Сдача прогона для qa/e2e-report: skip «шаблон не сдан» / «зона не сдана» сверяется с ней (ревью qa r1 P2-14) */
+const sdk = { pending: (url) => pendingAt(templates, url), zoneDone: (z) => zoneDone(z, templates) };
 
 // ── сервер h2.mjs ──
 let server = null;
@@ -430,7 +444,8 @@ async function lighthouse(id, out, entries, { forms, cats, runsN = runs }) {
   }
   // каждый ожидаемый эталон × форма — с замером: упавший на середине серии LH не даёт «зелёных» пропусков (P0-3)
   for (const m of lhMissing(expected, rows)) (pendingKey.get(m.split(' ')[3]) ? warnings : errors).push(m);
-  warnings.push(...lhPartial(rows));
+  // финал (D98: медиана × 3) по неполной серии — ошибка; × 1 у зоны — предупреждение (ревью qa r1 P2-20)
+  (full ? errors : warnings).push(...lhPartial(rows));
   return {
     errors,
     warnings,
@@ -526,13 +541,15 @@ await gate(2, 'unit', async () => {
   // CI=1: vitest allowOnly = false — `it.only` не гасит молча остальные тесты файла (ревью qa r2 P1-15)
   const r = await sh('unit', 'npx', ['vitest', 'run', '--allowOnly=false'], { env: { VITEST_JSON: f, CI: '1' } });
   const j = readJson(f);
-  if (!j) return { errors: [`[vitest] → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`] };
-  const errors = j.testResults.flatMap((t) =>
-    t.assertionResults.filter((a) => a.status === 'failed').map((a) => `[vitest] ${relative(SITE, t.name)} › ${a.fullName}`),
-  );
-  for (const t of j.testResults.filter((x) => x.status === 'failed' && !x.assertionResults.length))
-    errors.push(`[vitest] ${relative(SITE, t.name)}: ${(t.message ?? '').split('\n')[0]}`);
-  return { errors, note: `${j.numPassedTests} из ${j.numTotalTests} тестов, файлов ${j.testResults.length}` };
+  // код выхода, skip/todo и it.fails в файлах qa (ревью qa r1 P1-10): JSON vitest при необработанной ошибке — success
+  const errors = unitIssues(j, {
+    code: r.code,
+    out: r.out,
+    rel: (n) => relative(SITE, n),
+    mine: (rel) => fileOwners(rel, zones).includes('qa'),
+    read: (n) => (existsSync(n) ? readFileSync(n, 'utf8') : ''),
+  });
+  return { errors, note: j ? `${j.numPassedTests} из ${j.numTotalTests} тестов, файлов ${j.testResults.length}` : '' };
 });
 await gate(2, 'zone-guard', async () => {
   const errors = [];
@@ -651,7 +668,8 @@ if (!stop(1) && !stop(2) && !stop(3)) {
   // D112: сданный эталон (в --zone — свои зоны) без страницы в сборке — ошибка, а не «вне прогона» (ревью qa r1 P0-2)
   await gate(4, 'templates', () => {
     if (!distOk) return missingDist();
-    const { errors, warnings } = templateIssues(templates, (e) => exists(e), { zone, own });
+    const ownerMerged = (e) => templateOwners(zones, e).some((z) => merged.has(z));
+    const { errors, warnings } = templateIssues(templates, (e) => exists(e), { zone, own, ownerMerged });
     const present = templates.filter((e) => exists(e)).length;
     return {
       errors,
@@ -805,10 +823,11 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
       const f = join(REPORT, 'overflow.json');
       // §6.7: все URL на 320/360/390; --zone — URL маршрутов зоны (routes.ts × zones.json, ревью qa r2 P1-17) на 320/360,
       // массовый шаблон (T08 — 717 лотов) — выборкой; шторки #filters, #lead, #menu, #napisat — на URL эталонов
-      const zs = zone ? zoneUrls(urls, zone, zones, templates, templateOf) : null;
+      // + лоты риска (самые длинные H1, адрес, цена — ревью qa r1 P2-16); 390 и 412 ([bar-fit]) и в --zone (ревью catalog r1)
+      const zs = zone ? zoneUrls(urls, zone, zones, templates, templateOf, 60, riskLots(dist, 3)) : null;
       const scope = zs ? zs.urls : urls;
       if (!scope.length) return { skip: 'нет страниц зоны в dist' };
-      const widths = full || only.includes('overflow-360') ? '320,360,390' : '320,360';
+      const widths = '320,360,390,412';
       writeFileSync(join(REPORT, 'overflow-urls.txt'), `${scope.join('\n')}\n`);
       const r = await sh('overflow-360', process.execPath, [
         'scripts/qa/overflow.mjs',
@@ -827,6 +846,8 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
       const warnings = [];
       for (const b of bad)
         to(b).push(`[overflow] ${b.w} ${b.url}: ${b.problems.join('; ')}${pendingAt(templates, b.url) ? ' (pending, диагностика)' : ''}`);
+      // текст, срезанный предком overflow-x: hidden | clip (§6.2 «без потери контента») — предупреждение
+      for (const b of j.bad) for (const w of b.warns ?? []) warnings.push(`[overflow] ${b.w} ${b.url}: ${w}`);
       return {
         errors,
         warnings,
@@ -855,11 +876,13 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
           '--json',
           fo,
         ]);
-        for (const b of readJson(fo)?.bad.filter((x) => x.problems.length) ?? [])
-          to(b.url, `[overflow] ${b.w} ${b.url}: ${b.problems.join('; ')}`);
+        for (const b of readJson(fo)?.bad ?? []) {
+          if (b.problems.length) to(b.url, `[overflow] ${b.w} ${b.url}: ${b.problems.join('; ')}`);
+          for (const w of b.warns ?? []) warnings.push(`[overflow] ${b.w} ${b.url}: ${w}`);
+        }
         const fh = join(REPORT, 'h1-lines.json');
-        // + лоты с самым длинным H1 сборки (§6.7 «на лоте — по самым длинным nom», ревью qa r2 P2-4)
-        await sh('layout', process.execPath, ['scripts/qa/h1-lines.mjs', base, ...keys, '--dist', dist, '--longest', '2', '--json', fh]);
+        // + лоты по лоту на каждый nom (§6.7 «на лоте — по самым длинным nom», ревью qa r1 P2-4: `.main`, не весь H1)
+        await sh('layout', process.execPath, ['scripts/qa/h1-lines.mjs', base, ...keys, '--dist', dist, '--longest', '20', '--json', fh]);
         for (const b of readJson(fh)?.bad ?? []) to(b.url, `[h1-lines] ${b.w} ${b.key}: ${b.problems.join('; ')}`);
       }
       if (!full && !only.includes('layout')) {
@@ -909,7 +932,10 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
         env: { BASE_URL: base, OUT_DIR: dist, PLAYWRIGHT_JSON_OUTPUT_FILE: f, CI: '1', ...deliveredEnv },
       });
       if (!existsSync(f)) return { errors: [`[e2e] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`] };
-      const { errors, warnings, stats } = summarizeE2E(JSON.parse(readFileSync(f, 'utf8')), { strict: full });
+      const rep = JSON.parse(readFileSync(f, 'utf8'));
+      const { errors, warnings, stats } = summarizeE2E(rep, { strict: full, ...sdk });
+      // запись known.json без теста (переименован, eachTemplate) — сирота (ревью qa r1 P2-13)
+      errors.push(...orphanKnown(rep, known.e2e ?? {}));
       // ненулевой код без упавших тестов и ошибок прогона в отчёте — провал вне отчёта (ревью qa r1 P2-28)
       if (r.code && !stats.failed && !errors.length) errors.push(`[e2e] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`);
       return {
@@ -1044,7 +1070,16 @@ await gate(7, 'seo-mode', async () => {
   if (b.errors.length) return b;
   return runScript(
     'seo-mode',
-    ['scripts/seo-assert.mjs', '--dist', 'dist-closed', '--mode', 'closed', '--only', 'mode,robots,clean-param-sync,sitemap,llms'],
+    [
+      'scripts/seo-assert.mjs',
+      '--dist',
+      'dist-closed',
+      '--mode',
+      'closed',
+      '--only',
+      // 50 §50.14 «(обе)»: в closed другой title (fitTitle ≤ 60 без « · демо») — длина, ключ, ≠ H1, уникальность (ревью qa-gates r1)
+      'mode,robots,clean-param-sync,sitemap,llms,h1,len,desc-all,h1-title,intent-kw,nbsp,dup,question,asset-noindex,favicon',
+    ],
     { zoneArg: true },
   );
 });
@@ -1102,7 +1137,7 @@ await gate(8, 'consent', async () => {
       },
     );
     if (!existsSync(f)) return { errors: [`[consent] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`] };
-    const { errors, warnings, stats } = summarizeE2E(JSON.parse(readFileSync(f, 'utf8')), { strict: full });
+    const { errors, warnings, stats } = summarizeE2E(JSON.parse(readFileSync(f, 'utf8')), { strict: full, ...sdk });
     if (r.code && !stats.failed && !errors.length) errors.push(`[consent] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`);
     return { errors, warnings, note: `consent, cookie (axe, фокус), слои: ✓ ${stats.passed} · ✗ ${stats.failed} · skip ${stats.skipped}` };
   } finally {
@@ -1123,6 +1158,8 @@ const commit = (({ sha, branch, dirty }) => ({ sha, branch, dirty }))(gitState()
 const failed = results.filter((r) => r.status === 'fail');
 const report = {
   date: new Date().toISOString(),
+  // чей отчёт (ревью core r1 spec: параллельный accept одной зоны переписывал verify.md)
+  run: { pid: process.pid, started: new Date(started).toISOString() },
   commit,
   env: { node: process.versions.node, kind, mode, epoch: EPOCH, runs, port, dist: relative(SITE, dist) },
   ms: Date.now() - started,
@@ -1150,7 +1187,7 @@ function markdown(r) {
   const out = [
     `# verify — ${r.date.slice(0, 16).replace('T', ' ')} UTC`,
     '',
-    `Коммит \`${r.commit.sha}\` (${r.commit.branch}${r.commit.dirty ? ', есть незакоммиченное' : ''}) · ${r.env.kind} · ${r.env.mode} · эпоха ${r.env.epoch} · LH × ${r.env.runs} · ${sec(r.ms)}`,
+    `Коммит \`${r.commit.sha}\` (${r.commit.branch}${r.commit.dirty ? ', есть незакоммиченное' : ''}) · ${r.env.kind} · ${r.env.mode} · эпоха ${r.env.epoch} · LH × ${r.env.runs} · ${sec(r.ms)} · pid ${r.run.pid}, старт ${r.run.started.slice(11, 19)} UTC`,
     '',
     `**Итог: ${r.ok ? '✅ зелёный' : `❌ красных ${by('fail').length}`}** · с предупреждениями ${by('warn').length} · пропущено ${by('skip').length} · зелёных ${by('ok').length}`,
     '',

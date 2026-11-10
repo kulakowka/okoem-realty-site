@@ -191,11 +191,20 @@ export const SCENARIOS: readonly Scenario[] = [
   },
   {
     // намерение «форма» = открыть и начать ввод: чанк сборки заявки (payload) остров грузит на первом вводе (ревью
-    // convert r1 perf) — без ввода transfer его не видит; INP-эталона у сценария нет
+    // convert r1 perf) — без ввода transfer его не видит; INP-эталона у сценария нет. Страница с inline-формой в main
+    // (T27: запись на показ, контакты, партнёрам — 60 §60.14 «прочие ≤ 6: form») — ввод в неё, а не в #lead (ревью qa
+    // r1 P2-6): кнопка ◇ шапки есть и там, но форма страницы — своя
     id: 'form',
-    on: ['T01', 'T03', ...LOTS, 'T18'],
+    on: ['T01', 'T03', ...LOTS, 'T18', 'T27:zapis-na-prosmotr', 'T27:kontakty', 'T27:partneram'],
     owner: 'convert',
     async act(page) {
+      const inline = page.locator('main lead-form input[type="tel"]').filter({ visible: true }).first();
+      if (await inline.count()) {
+        await inline.scrollIntoViewIfNeeded();
+        await inline.click();
+        await page.keyboard.type('91');
+        return async () => {};
+      }
       await (await need(page, '[commandfor="lead"][value="viewing"]')).click();
       await opened(page, 'lead')();
       // диалог-заглушка каркаса без формы — convert ещё не сдан

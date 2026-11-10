@@ -6,13 +6,15 @@ import type { Page } from '@playwright/test';
 import { axe, verdict } from './axe.ts';
 import { expect, test } from './fixtures.ts';
 import { focusPick, focusProbe, sampleMain } from './focus.ts';
-import { TEMPLATES, only, requirePage } from './helpers.ts';
+import { TEMPLATES, only, qaSkip, requirePage } from './helpers.ts';
 
 const YM = process.env.QA_YM === '1';
 /** Эталоны каркаса core (есть в каждой сборке) и главная */
 const KEYS = ['T29e', 'T27:karta-sayta', 'T01'];
 
-test.beforeEach(() => test.skip(!YM, 'cookie — только по сборке dist-ym (verify шаг 8, QA_YM=1)'));
+test.beforeEach(() => {
+  if (!YM) qaSkip('ym', 'cookie — только по сборке dist-ym (verify шаг 8, QA_YM=1)');
+});
 
 /** Эталон и строка согласия на нём */
 async function withCookie(page: Page, key: string) {

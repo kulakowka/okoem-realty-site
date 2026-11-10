@@ -22,6 +22,19 @@ node -e "const z=require('$ROOT/site/scripts/zones.json'); if(!z['$Z']||typeof z
   { echo "zone.sh: нет зоны «$Z» в scripts/zones.json"; exit 2; }
 PORT=$(node -e "console.log(require('$ROOT/site/scripts/zones.json')['$Z'].port)")
 need_wt() { [[ -d $WT/site ]] || { echo "zone.sh: нет $WT — сначала setup"; exit 1; }; }
+# замок зоны для build/accept (ревью core r1 spec): два прогона одной зоны пишут в один OUT_DIR и dist-report —
+# второй ждёт первого; замок мёртвого процесса снимается
+zone_lock() {
+  local d=$ROOT/.builds/$Z.lock p
+  until mkdir "$d" 2>/dev/null; do
+    p=$(cat "$d/pid" 2>/dev/null)
+    if [[ -n $p ]] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$d"; continue; fi
+    echo "zone.sh: идёт другой прогон зоны $Z (pid ${p:-?}) — жду"
+    sleep 15
+  done
+  echo $$ >"$d/pid"
+  trap 'rm -rf "'"$d"'"' EXIT INT TERM
+}
 # мастера медиа — симлинком на main, а манифест и scripts/media — из ветки: отставшая ветка падала бы на prebuild
 # ложной подсказкой «LFS-указатель?» (ревью core r2 spec) — проверяем до сборки
 media_fresh() {
@@ -50,6 +63,8 @@ case $CMD in
       mkdir -p "$ROOT/site/src/assets/media" "$ROOT/site/public/video"
       ln -s "$ROOT/site/src/assets/media" "$WT/site/src/assets/media"
       ln -s "$ROOT/site/public/video" "$WT/site/public/video"
+      # и флаг skip-worktree явно (просьба оркестратора 10.11): иначе merge main после синка media даёт 179 «D»
+      git -C "$WT" ls-files -z -- site/src/assets/media site/public/video | git -C "$WT" update-index -z --skip-worktree --stdin
     fi
     mkdir -p "$WT/site/.cache" "$ROOT/site/.cache/media-crops" "$ROOT/site/.cache/media-ph"
     ln -s "$ROOT/site/.cache/media-crops" "$WT/site/.cache/media-crops"
@@ -64,6 +79,7 @@ case $CMD in
   build)
     need_wt
     media_fresh
+    zone_lock
     cd "$WT/site"
     OKOEM_ROOT=$ROOT OUT_DIR=$OUT PUBLIC_SITE_ENV=audit INDEXING_MODE=open LEGEND_EPOCH=2026-11-01 PUBLIC_YM_ID= npm run build
     ;;
@@ -82,6 +98,7 @@ case $CMD in
   accept)
     need_wt
     media_fresh
+    zone_lock
     cd "$WT/site"
     set +e
     OKOEM_ROOT=$ROOT OUT_DIR=$OUT node scripts/verify.mjs --zone "$Z" --port "$PORT"

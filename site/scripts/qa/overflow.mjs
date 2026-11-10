@@ -7,17 +7,20 @@
 //   1. Поэлементный скан: элемент выходит за вьюпорт (rect.right > vw + 1 или left < −1) и НЕ обрезан предком
 //      с overflow-x ≠ visible, который сам в вьюпорте. Раньше сравнивали только scrollWidth — при body { overflow-x: clip }
 //      он всегда равен ширине окна, и P0 #22 (HomeEstimate шире экрана) прошёл как «73/73 без переполнения».
-//      Печатаются внешние нарушители (у которых родитель в вьюпорте), до 6 на страницу.
+//      Печатаются внешние нарушители (у которых родитель в вьюпорте), до 6 на страницу. Текст, обрезанный предком
+//      с overflow-x: hidden | clip (не прокручивается — контент потерян, §6.2), — предупреждение [clip] (ревью qa r1 P1-12);
+//      auto | scroll (карусель) — норма.
 //   2. Full-page шире вьюпорта (Page.getLayoutMetrics → cssContentSize) и scrollWidth > innerWidth — провал;
 //      --shots сохраняет такой скриншот.
 //   3. --words [mid-word]: слова в h1–h3 и заголовках карточек (.news-card__title, .zhk-card__name, .lot-card__h),
 //      разорванные между строками без дефиса (overflow-wrap: break-word в узкой колонке; ревью complex r1 и content r1
-//      design — 1024 и 1280).
+//      design — 1024 и 1280). Вычисленный hyphens: auto — перенос браузера с дефисом, которого нет в тексте: не разрыв.
 //   4. --dialogs (только URL эталонов templates.json): открытые шторки #filters, #lead, #menu, #napisat — первой видимой
 //      кнопкой команды; `dialog[open]` в окне, scrollWidth ≤ clientWidth у него и у .sheet__body (ревью catalog r1 design).
+//      Кнопка есть, а шторка не открылась — нарушение (у pending verify делает его предупреждением).
 // Плюс ошибки консоли, pageerror и ответы ≥ 400 (в вывод; гейт — [no-console] e2e и LH).
 // --jobs — страниц параллельно (по умолчанию 4: машина общая). --json <file> — итог для verify:
-// {checked, failed, bad: [{w, url, problems[], errs[]}]}.
+// {checked, failed, bad: [{w, url, problems[], warns[], errs[]}]} — warns: [clip].
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { launch, seed } from './cli.mjs';
 import { loadTemplates } from './templates.mjs';
@@ -53,6 +56,17 @@ function scan(/** @type {boolean} */ checkWords) {
   const vw = document.documentElement.clientWidth;
   const inView = (r) => r.right <= vw + 1 && r.left >= -1;
   const out = [];
+  const clip = [];
+  const ownText = (/** @type {Element} */ el) =>
+    [...el.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && /\S/.test(c.textContent ?? ''));
+  const label = (/** @type {Element} */ el) => {
+    const cls = String(el.className?.baseVal ?? el.className ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .join('.');
+    return `${el.tagName.toLowerCase()}${cls ? '.' + cls : ''}`;
+  };
   for (const el of document.querySelectorAll('body *')) {
     const rc = el.getBoundingClientRect();
     if (rc.width === 0 || rc.height === 0 || inView(rc)) continue;
@@ -62,25 +76,25 @@ function scan(/** @type {boolean} */ checkWords) {
     const cs = getComputedStyle(el);
     if (cs.position === 'fixed' || cs.visibility === 'hidden' || cs.display === 'contents') continue;
     let a = el.parentElement;
-    let clipped = false;
+    let by = /** @type {Element | null} */ (null);
     while (a && a !== document.documentElement) {
       if (a !== document.body && getComputedStyle(a).overflowX !== 'visible' && inView(a.getBoundingClientRect())) {
-        clipped = true;
+        by = a;
         break;
       }
       a = a.parentElement;
     }
-    if (clipped) continue;
+    if (by) {
+      // карусель (auto, scroll) прокручивается; hidden и clip срезают текст без возможности его увидеть
+      if (/^(?:hidden|clip)$/.test(getComputedStyle(by).overflowX) && ownText(el))
+        clip.push(
+          `${label(el)} обрезан ${label(by)} (overflow-x: ${getComputedStyle(by).overflowX}) L${Math.round(rc.left)} R${Math.round(rc.right)}`,
+        );
+      continue;
+    }
     const par = el.parentElement;
     if (par && par !== document.body && !inView(par.getBoundingClientRect())) continue; // только внешний нарушитель
-    const cls = String(el.className?.baseVal ?? el.className ?? '')
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .join('.');
-    out.push(
-      `${el.tagName.toLowerCase()}${cls ? '.' + cls : ''} L${Math.round(rc.left)} R${Math.round(rc.right)} y${Math.round(rc.top + scrollY)}`,
-    );
+    out.push(`${label(el)} L${Math.round(rc.left)} R${Math.round(rc.right)} y${Math.round(rc.top + scrollY)}`);
   }
   const broken = [];
   if (checkWords) {
@@ -90,6 +104,8 @@ function scan(/** @type {boolean} */ checkWords) {
       const walker = document.createTreeWalker(hd, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const n = walker.currentNode;
+        // hyphens: auto — браузер переносит с дефисом, которого нет в тексте узла (ревью qa r1 P2-17)
+        if (n.parentElement && getComputedStyle(n.parentElement).hyphens === 'auto') continue;
         const t = n.textContent ?? '';
         for (const m of t.matchAll(/[^\s  ]+/g)) {
           if (m[0].length < 4) continue;
@@ -105,7 +121,7 @@ function scan(/** @type {boolean} */ checkWords) {
       }
     }
   }
-  return { vw, out: out.slice(0, 6), more: Math.max(0, out.length - 6), broken: [...new Set(broken)].slice(0, 6) };
+  return { vw, out: out.slice(0, 6), more: Math.max(0, out.length - 6), broken: [...new Set(broken)].slice(0, 6), clip: clip.slice(0, 6) };
 }
 
 /** Открытая шторка (в браузере): в окне, без горизонтального скролла у неё и тела */
@@ -187,7 +203,9 @@ async function check(/** @type {number} */ w, /** @type {string} */ u) {
           .catch(() => {});
         await page.waitForTimeout(400); // въезд шторки и вставка формы оболочкой
         const p = await page.evaluate(sheetProbe, id);
-        if (p) sheets.push(...p);
+        // кнопка есть, а шторка закрыта — не тихий пропуск (ревью qa r1 P1-12)
+        if (!p) sheets.push(`#${id}: видимая кнопка команды есть, шторка не открылась`);
+        else sheets.push(...p);
         await page.keyboard.press('Escape').catch(() => {});
         await page.waitForTimeout(150);
       }
@@ -199,14 +217,15 @@ async function check(/** @type {number} */ w, /** @type {string} */ u) {
     if (res.out.length) parts.push(`OVERFLOW ${res.out.join(' | ')}${res.more ? ` (+${res.more})` : ''}`);
     if (res.broken.length) parts.push(`[mid-word] ${res.broken.join(' | ')}`);
     if (sheets.length) parts.push(`SHEET ${sheets.join(' | ')}`);
-    if (bad || errs.length) report.push({ w, url: u, problems: parts, errs: [...new Set(errs)] });
+    const warns = res.clip.map((c) => `[clip] ${c}`);
+    if (bad || errs.length || warns.length) report.push({ w, url: u, problems: parts, warns, errs: [...new Set(errs)] });
     console.log(
-      `${bad ? '✗' : '✓'} ${w} ${u}${parts.length ? ' ' + parts.join(' ; ') : ''}${errs.length ? '\n   ' + [...new Set(errs)].join('\n   ') : ''}`,
+      `${bad ? '✗' : warns.length ? '△' : '✓'} ${w} ${u}${parts.length ? ' ' + parts.join(' ; ') : ''}${warns.length ? ' ' + warns.join(' ; ') : ''}${errs.length ? '\n   ' + [...new Set(errs)].join('\n   ') : ''}`,
     );
   } catch (e) {
     checked++;
     failed++;
-    report.push({ w, url: u, problems: [`ошибка замера: ${String(e).split('\n')[0]}`], errs: [] });
+    report.push({ w, url: u, problems: [`ошибка замера: ${String(e).split('\n')[0]}`], warns: [], errs: [] });
     console.log(`✗ ${w} ${u} ошибка замера: ${String(e).split('\n')[0]}`);
   } finally {
     await ctx.close();

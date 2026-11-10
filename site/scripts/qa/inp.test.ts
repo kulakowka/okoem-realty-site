@@ -75,6 +75,10 @@ describe('inp: окно сценария и вердикт', () => {
     const zones = Object.keys(JSON.parse(readFileSync(new URL('../zones.json', import.meta.url), 'utf8')));
     for (const s of SCENARIOS) expect(zones, s.id).toContain(s.owner);
     expect(scenariosFor('T08:free', 'T08').map((s) => s.id)).toEqual(['calc', 'plan-open', 'plan-zoom', 'form']);
+    // inline-форма T27 (60 §60.14 «прочие ≤ 6: form»; ревью qa r1 P2-6) — по варианту: у карты сайта формы нет
+    for (const k of ['T27:zapis-na-prosmotr', 'T27:kontakty', 'T27:partneram'])
+      expect(scenariosFor(k, 'T27').map((s) => s.id)).toContain('form');
+    expect(scenariosFor('T27:karta-sayta', 'T27').map((s) => s.id)).not.toContain('form');
   });
 });
 

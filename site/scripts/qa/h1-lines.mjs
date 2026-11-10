@@ -4,8 +4,8 @@
 //   node scripts/qa/h1-lines.mjs <base> [T01 T03:tz /url … | urls.txt]   — по умолчанию все эталоны, ширины 360 / 390 / 412
 //   WIDTHS="360 1440" MAX="360:4 1440:3" — плюс провал, если строк больше MAX
 //   FALLBACK="SS4 Fallback T" — какой фолбэк проверять (по умолчанию «SS4 Fallback» = Georgia)
-//   --dist <dir> --longest N — плюс N лотов (T08, T08t) с самым длинным H1 сборки (§6.7 «на лоте — по самым длинным
-//     nom»: H1 лота = TYPE.nom из lib/morph.ts + «№ …» — берём готовый текст страницы, а не повторяем сборку H1);
+//   --dist <dir> --longest N — плюс лоты (T08, T08t) «по самым длинным nom» (§6.7): по лоту на каждый TYPE.nom с самым
+//     длинным `h1 .main` (nom + «№ …»; `.rest` не в счёт), не больше N на шаблон — берём готовый текст страницы;
 //   --json <file> — итог для verify. Страница с 404 (pending) — пропуск.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

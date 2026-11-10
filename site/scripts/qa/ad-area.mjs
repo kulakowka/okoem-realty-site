@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Правило 5 % для полос-предупреждений ипотеки (70 §70.4.6, D85 п. 3, 30 §30.18). usage:
 //   node scripts/qa/ad-area.mjs (--dist <dir> | <base>) [T18 /url … | --all] [--write] [--json file]
-//   · страницы — эталоны/URL; по умолчанию — эталоны с расчётом (T07, T08, T08t, T18 из templates.json) и Г1 (§6.5,
-//     70 §70.4.8): сданный (QA_DELIVERED) без страницы или без section[data-ad] — ошибка, pending — пропуск;
+//   · страницы — эталоны/URL; по умолчанию — эталоны с расчётом (T07, T08, T08t, T18 из templates.json), Г1 (§6.5,
+//     70 §70.4.8) и любой эталон, чья страница в сборке несёт section[data-ad] (тизер расчёта на T03 и т. п.; ревью qa r1
+//     P2-19): сданный (QA_DELIVERED) из AD_T без страницы или без section[data-ad] — ошибка, pending — пропуск;
 //     --all — все HTML сборки с section[data-ad] (вне CI: 717 лотов × 5 ширин × 3 состояния — часы);
 //   · ширины 360, 390, 768, 1280, 1440; состояния — SSR и худшие вводом после фокуса (ревью buy r2: hash цену не задаёт,
 //     `down=0` вне грамматики): «Семейная», 1 ребёнок, минимальный взнос, цена 25 млн (два договора) и 60 млн (лимит
@@ -156,13 +157,17 @@ export function judgeAd(s, w) {
 /** Шаблоны с `<Raschet>`/блоком расчёта (70 §70.4.3, §70.4.8) и Г1 — гайд «Семейная ипотека» (D67) */
 export const AD_T = ['T07', 'T08', 'T08t', 'T18'];
 export const G1 = '/zhurnal/semeynaya-ipoteka-s-1-oktyabrya-2026/';
+/** HTML с блоком расчёта §6.5 */
+export const hasAdHtml = (/** @type {string} */ html) => /<section\b[^>]*\sdata-ad="(?:mortgage|installment)"/.test(html);
 
 /**
- * Цели правила 5 % по умолчанию: эталоны AD_T и Г1 (pending — пока не сдан T23a у content)
+ * Цели правила 5 % по умолчанию: эталоны AD_T, прочие эталоны с section[data-ad] на странице (hasAd) и Г1 (pending —
+ * пока не сдан T23a у content)
  * @param {ReturnType<typeof loadTemplates>} entries — с учётом сдачи (delivered)
+ * @param {(e: ReturnType<typeof loadTemplates>[number]) => boolean} [hasAd] — страница эталона в сборке несёт [data-ad]
  */
-export function adTargets(entries) {
-  const list = entries.filter((e) => AD_T.includes(e.t));
+export function adTargets(entries, hasAd = () => false) {
+  const list = entries.filter((e) => AD_T.includes(e.t) || (e.url !== G1 && hasAd(e)));
   const g1 = entries.filter((e) => e.t === 'T23a');
   return [...list, { key: 'Г1', url: G1, t: 'T23a', pending: !g1.length || g1.some((e) => e.pending) }];
 }
@@ -172,7 +177,7 @@ export function pagesWithAd(/** @type {string} */ dist) {
   return readdirSync(dist, { withFileTypes: true, recursive: true })
     .filter((e) => e.isFile() && e.name.endsWith('.html'))
     .map((e) => join(e.parentPath, e.name))
-    .filter((f) => /<section\b[^>]*\sdata-ad="(?:mortgage|installment)"/.test(readFileSync(f, 'utf8')))
+    .filter((f) => hasAdHtml(readFileSync(f, 'utf8')))
     .map(
       (f) =>
         `/${relative(dist, f)
@@ -205,8 +210,10 @@ if (import.meta.main) {
   else if (all && distArg) items = targets(pagesWithAd(resolve(SITE, distArg)));
   else if (distArg) {
     // эталоны с расчётом: нет страницы — pending пропуск, сданный — ошибка (ревью qa r1 P1-20)
-    for (const it of adTargets(delivered(loadTemplates()))) {
-      const has = existsSync(distFile(resolve(SITE, distArg), it.url));
+    const fileOf = (/** @type {{ url: string }} */ e) => distFile(resolve(SITE, distArg), e.url);
+    const hasAd = (/** @type {{ url: string }} */ e) => existsSync(fileOf(e)) && hasAdHtml(readFileSync(fileOf(e), 'utf8'));
+    for (const it of adTargets(delivered(loadTemplates()), hasAd)) {
+      const has = existsSync(fileOf(it));
       if (has) items.push(it);
       else if (!it.pending) errors.push(`[ad-area] ${it.key} ${it.url}: сдан, нет в dist`);
     }

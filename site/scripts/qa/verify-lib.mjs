@@ -28,23 +28,30 @@ export function pickTemplates(templates, specs, exists) {
 
 /**
  * Гейт [templates] verify: сданный эталон без страницы в dist — ошибка; у своих эталонов зоны — с пометкой зоны;
- * pending со страницей — предупреждение «снять pending» (зона влита в main, а её страницы — всё ещё диагностика;
- * ревью qa r2 P2-22)
+ * pending со страницей — предупреждение «снять pending» (ревью qa r2 P2-22), но только если зона-владелец шаблона уже
+ * влита (ownerMerged): каркас core «/» есть в каждой сборке, а T01 — complex, и без этого условия предупреждение ложно
+ * всегда (ревью qa r1 P2-15)
  * @param {Template[]} templates — с учётом сдачи зоны (pending снят у своих)
  * @param {(e: Template) => boolean} exists
- * @param {{ zone?: string, own?: (e: Template) => boolean }} [o]
+ * @param {{ zone?: string, own?: (e: Template) => boolean, ownerMerged?: (e: Template) => boolean }} [o]
  * @returns {{ errors: string[], warnings: string[] }}
  */
-export function templateIssues(templates, exists, { zone, own = () => false } = {}) {
+export function templateIssues(templates, exists, { zone, own = () => false, ownerMerged = () => false } = {}) {
   return {
     errors: templates
       .filter((e) => !e.pending && !exists(e))
       .map((e) => `[templates] ${e.key} ${e.url}: ${zone && own(e) ? `сдан зоной ${zone}` : 'сдан'}, нет в dist`),
     warnings: templates
-      .filter((e) => e.pending && exists(e))
-      .map((e) => `[templates] ${e.key} ${e.url}: страница есть — снять pending после сдачи зоны (D112)`),
+      .filter((e) => e.pending && exists(e) && ownerMerged(e))
+      .map((e) => `[templates] ${e.key} ${e.url}: зона-владелец влита, страница есть — снять pending (D112)`),
   };
 }
+
+/**
+ * Зоны, влитые в ветку сборки: коммиты синхронизации «Sync zone/<z> into main» в `git log --format=%s`
+ * @param {string} subjects
+ */
+export const mergedZones = (subjects) => new Set([...subjects.matchAll(/^Sync zone\/([a-z-]+) into main\b/gm)].map((m) => m[1]));
 
 /**
  * Неизвестные id в --only/--skip (ревью qa r2 P2-20): опечатка не должна снимать гейт молча; `lh:<эталон>` — эталон
@@ -78,16 +85,19 @@ export const ownersOf = (zones, e) =>
 /**
  * URL сборки, чей маршрут — зоны z (overflow в --zone, §6.7; ревью qa r2 P1-17): URL эталона — по его ключу; иначе
  * шаблон routes.ts, если им владеет ровно одна зона (T27, T29 — варианты разных зон: только их эталоны). Шаблон, у
- * которого страниц больше cap (T08 — 717 лотов), — равномерная выборка cap плюс эталоны; полный прогон мерит все URL.
+ * которого страниц больше cap (T08 — 717 лотов), — равномерная выборка cap плюс эталоны и risk — страницы риска
+ * раскладки (лоты с самым длинным H1, адресом и ценой, h1-lib riskLots; ревью qa r1 P2-16), если они маршруты зоны;
+ * полный прогон мерит все URL.
  * @param {readonly string[]} urls — все URL dist
  * @param {string} zone
  * @param {Record<string, { templates?: string[] }>} zones
  * @param {Template[]} templates
  * @param {(url: string) => string | null} templateOf — routes.ts
  * @param {number} [cap]
- * @returns {{ urls: string[], sampled: string[] }} sampled — «T08: 60 из 717»
+ * @param {readonly string[]} [risk]
+ * @returns {{ urls: string[], sampled: string[] }} sampled — «T08: 60 из 717 + риск 9»
  */
-export function zoneUrls(urls, zone, zones, templates, templateOf, cap = 60) {
+export function zoneUrls(urls, zone, zones, templates, templateOf, cap = 60, risk = []) {
   const byUrl = new Map(templates.map((e) => [e.url, e]));
   /** @type {Map<string, string[]>} шаблон → URL зоны */
   const byT = new Map();
@@ -112,7 +122,10 @@ export function zoneUrls(urls, zone, zones, templates, templateOf, cap = 60) {
     if (sorted.length <= cap) sorted.forEach((u) => out.add(u));
     else {
       for (let i = 0; i < cap; i++) out.add(sorted[Math.floor((i * sorted.length) / cap)]);
-      sampled.push(`${t}: ${cap} из ${sorted.length}`);
+      const mine = new Set(sorted);
+      const extra = risk.filter((u) => mine.has(u) && !out.has(u));
+      extra.forEach((u) => out.add(u));
+      sampled.push(`${t}: ${cap} из ${sorted.length}${extra.length ? ` + риск ${extra.length}` : ''}`);
     }
   }
   return { urls: [...out].sort(), sampled };
@@ -205,6 +218,34 @@ export function lhMissing(expected, rows) {
     .filter((x) => !got.has(`${x.form}|${x.key}`))
     .map((x) => `[lh] нет замера ${x.key} ${x.form} (сбой Lighthouse? dist-report/logs)`);
 }
+
+/**
+ * Гейт unit по JSON vitest и коду выхода (ревью qa r1 P1-10): упавшие тесты и файлы; код ≠ 0 без упавших в JSON
+ * (необработанная ошибка — vitest пишет success: true) — ошибка; в своих файлах зоны skip/todo и инверсия
+ * `it.fails` (в JSON — passed) — ошибки
+ * @param {{ testResults: { name: string, status?: string, message?: string, assertionResults: { status: string, fullName: string }[] }[] } | null} j
+ * @param {{ code?: number, out?: string, rel?: (f: string) => string, mine?: (rel: string) => boolean, read?: (f: string) => string }} [o]
+ */
+export function unitIssues(j, { code = 0, out = '', rel = (f) => f, mine = () => false, read = () => '' } = {}) {
+  if (!j) return [`[vitest] → ${code}: ${tail(out, 3).join(' ⏎ ')}`];
+  const errors = j.testResults.flatMap((t) =>
+    t.assertionResults.filter((a) => a.status === 'failed').map((a) => `[vitest] ${rel(t.name)} › ${a.fullName}`),
+  );
+  for (const t of j.testResults.filter((x) => x.status === 'failed' && !x.assertionResults.length))
+    errors.push(`[vitest] ${rel(t.name)}: ${(t.message ?? '').split('\n')[0]}`);
+  if (code && !errors.length)
+    errors.push(`[vitest] → ${code} без упавших тестов в JSON (необработанная ошибка?): ${tail(out, 3).join(' ⏎ ')}`);
+  for (const t of j.testResults.filter((x) => mine(rel(x.name)))) {
+    for (const a of t.assertionResults.filter((x) => SKIPPED.has(x.status)))
+      errors.push(`[vitest] ${a.status} в файле зоны: ${rel(t.name)} › ${a.fullName}`);
+    const inv = (read(t.name).match(INVERTED) ?? []).length;
+    if (inv) errors.push(`[vitest] инверсия .fails в файле зоны: ${rel(t.name)} × ${inv}`);
+  }
+  return errors;
+}
+const SKIPPED = new Set(['skipped', 'pending', 'todo', 'disabled']);
+/** `it.fails(…)`, `test.concurrent.fails(…)` — падающая проверка в JSON зелёная */
+const INVERTED = /\b(?:it|test)(?:\.\w+)*\.fails\b/g;
 
 /**
  * Медиана LH по неполной серии (ревью qa r2 P2-26): из × 3 упали 2 — «медиана» из одного прогона без пометки

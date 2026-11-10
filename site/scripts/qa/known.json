@@ -186,7 +186,11 @@
     }
   },
   "e2e": {
-    "[e2e] dialogs.spec.ts › правило «Записаться на показ» (80 §80.1): ◇ только при форме viewing на странице [chromium-1440]": {
+    "[e2e] dialogs.spec.ts › T27:karta-sayta: правило «Записаться на показ» (80 §80.1): ◇ только при форме viewing на странице [chromium-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] dialogs.spec.ts › T29e: правило «Записаться на показ» (80 §80.1): ◇ только при форме viewing на странице [chromium-1440]": {
       "zone": "core",
       "n": 1
     },
@@ -235,6 +239,26 @@
       "n": 1
     },
     "[e2e] dialogs.spec.ts › возврат фокуса с бара (360, no-preference) › #napisat с бара, закрыть ✕ → фокус на кнопке бара (2.4.3) [chromium-360]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] keyboard.spec.ts › мега-меню 1024: Enter на «Проекты» → Tab — в панель этой кнопки (2.4.3, ревью core r2 design) [chromium-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] keyboard.spec.ts › мега-меню 1024: Enter на «Проекты» → Tab — в панель этой кнопки (2.4.3, ревью core r2 design) [webkit-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] keyboard.spec.ts › мега-меню 1440: Enter на «Проекты» → Tab — в панель этой кнопки (2.4.3, ревью core r2 design) [chromium-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] keyboard.spec.ts › мега-меню 1440: Enter на «Проекты» → Tab — в панель этой кнопки (2.4.3, ревью core r2 design) [webkit-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] a11y.spec.ts › axe состояние «каркас на 1600 (≥ 100em)» (T29e) › 0 нарушений [chromium-1440]": {
       "zone": "core",
       "n": 1
     }

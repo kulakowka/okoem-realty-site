@@ -54,7 +54,7 @@ test('форма показа без JS: кнопка disabled, <noscript> с н
 
 test('#lead без JS: нативно, «Перезвоним вам» с номером', async ({ page }) => {
   await visit(page, '/');
-  await (await need(page, '[commandfor="lead"][command="show-modal"]')).click();
+  await (await need(page, '[commandfor="lead"][command="show-modal"]', { owner: 'core' })).click(); // кнопка каркаса core
   await expect(page.locator('#lead')).toHaveJSProperty('open', true);
   await expect(page.locator('#lead a[href^="tel:+7"]').first()).toBeVisible();
 });

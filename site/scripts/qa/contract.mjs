@@ -204,12 +204,17 @@ export function checkHtml(url, html, { leads = false } = {}) {
     }
     if (n.tag === 'use') {
       const href = n.attrs.href ?? '';
-      // спрайт иконок или символ плана `#plan` файла /plans/ (карточки 1Э — D98, ревью catalog r1; путь — §7.3 З «Планы»)
+      // спрайт иконок или символ плана `#plan` файла /plans/ (карточки 1Э — D98, ревью catalog r1; путь — §7.3 З «Планы»).
+      // ВРЕМЕННО (ревью qa r1 P2-7): символа `#plan` в каноне §7.3 З/Д ещё нет — просьба о строке contracts-v1.N у core
+      // (.builds/inbox/core.md «от qa-gates … п. 8», «от qa: символ плана в §7.3 З»); после строки в §7.3 — снять пометку,
+      // если core откажет — убрать ветку /plans/ и вернуть карточкам `<img>`
       if (
         !/^(?:\/_astro\/icons\.[\w-]+\.svg)?#(?:i|brand)-[a-z0-9-]+$/.test(href) &&
         !/^\/plans\/[a-z]{2}-[a-z0-9-]+\.svg#plan$/.test(href)
       )
-        out.push(`[contract] ${at(n)}: <use href="${href}"> — не спрайт иконок и не символ плана §7.3 З`);
+        out.push(
+          `[contract] ${at(n)}: <use href="${href}"> — не спрайт иконок и не символ плана /plans/…#plan (временно, до строки core в §7.3 З)`,
+        );
     }
   }
   if (!all.some((n) => n.tag === 'main' && n.attrs.id === 'main'))
