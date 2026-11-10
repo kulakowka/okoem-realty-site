@@ -6,7 +6,8 @@
 //   · один Chrome за раз — lock ${TMPDIR}/okoem-lh.lock (LH_LOCK), мёртвый PID снимается; перед серией — прогрев;
 //   · --runs N: медиана по Performance, при равенстве — по LCP (п. 4); в строке — runs n/N (часть прогонов упала);
 //     сбойный прогон (runtimeError, LCP не измерен, Performance 0 — lh-summary runFault) повторяется до 2 раз с причиной
-//     в логе и в медиану не идёт (ревью core r1 perf: 1 сбой из 29 давал ложный ✗ при × 1);
+//     в логе и в медиану не идёт (ревью core r1 perf: 1 сбой из 29 давал ложный ✗ при × 1); причины — `faults` строки
+//     summary.jsonl: verify показывает их и в полном прогоне валит повтор (ревью qa r2 P2-16);
 //   · порог (п. 5–7): категории ≥ 0,995 (404 — без SEO), CLS ≤ 0,01, критические байты mobile ≤ 130 / desktop ≤ 300 КБ,
 //     LCP-узел = templates.json.lcp, пустые errors-in-console и inspector-issues;
 //   · вывод (п. 11): <outdir>/<form>/<key>.json (медианный прогон) + строка в <outdir>/summary.jsonl. Провал — код 1;
@@ -60,6 +61,7 @@ const crashRow = (
   /** @type {{ key: string, url: string, pending?: boolean }} */ it,
   /** @type {string} */ form,
   /** @type {string} */ why,
+  /** @type {string[]} */ faults,
 ) => ({
   key: it.key,
   url: it.url,
@@ -69,6 +71,7 @@ const crashRow = (
   crash: why,
   errors: [`[lh] сбой Lighthouse: ${why}`],
   runs: [],
+  faults,
 });
 try {
   // прогрев: первый запуск Chrome и кеш br на сервере (сбой прогрева — не повод не мерить)
@@ -83,6 +86,8 @@ try {
       const fx = it.fixture && isFixture(it.fixture) ? FIXTURES[it.fixture].local : null;
       let why = '';
       let retries = 0;
+      /** @type {string[]} */
+      const faults = []; // сбойные прогоны (runFault) — в строку summary.jsonl
       for (let i = 0; i < runs; i++)
         try {
           if (fx) await seedStorage(chrome.port, base, fx);
@@ -100,6 +105,7 @@ try {
           if (!fault) done.push({ report: res.report, s });
           else {
             why = fault;
+            faults.push(fault);
             console.log(`△ ${form} ${it.key} прогон ${i + 1}: сбой LH — ${fault}${retries < 2 ? ', повтор' : ''}`);
             if (retries++ < 2) i--;
           }
@@ -113,7 +119,7 @@ try {
       if (!med) {
         failed++;
         crashed++;
-        appendFileSync(join(out, 'summary.jsonl'), `${JSON.stringify(crashRow(it, form, why || 'нет отчёта'))}\n`);
+        appendFileSync(join(out, 'summary.jsonl'), `${JSON.stringify(crashRow(it, form, why || 'нет отчёта', faults))}\n`);
         console.log(`✗ ${form.padEnd(7)} ${it.key} ${it.url}  сбой: ${why || 'нет отчёта'}`);
         continue;
       }
@@ -131,6 +137,7 @@ try {
         errors,
         runs: done.map((d) => ({ perf: d.s.scores.performance, lcp: d.s.lcp, cls: d.s.cls })),
         runsAsked: runs, // медиана по неполной серии (сбои LH) — видна в verify: runs n/N
+        faults,
       };
       appendFileSync(join(out, 'summary.jsonl'), `${JSON.stringify(line)}\n`);
       const sc = its.map((k) => `${k.slice(0, 4)} ${Math.round((med.s.scores[k] ?? 0) * 100)}`).join(' · ');

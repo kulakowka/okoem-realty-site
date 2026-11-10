@@ -1,15 +1,17 @@
-// Лот T08 (SPEC §6.7, 20 §20.10, 30 §30.16): печать (каркас скрыт, H1, цена, план с высотой > 0, Dz — на листе), вьюер
+// Лот T08 (SPEC §6.7, 20 §20.10, 30 §30.16): печать (каркас скрыт, H1, цена, план с высотой > 0, Dz — на листе, в main
+// нет opacity < 1 — 40 §40.12 п. 9), вьюер
 // плана — зум кнопкой и pinch двумя пальцами через CDP (Chromium touch), Esc закрывает; подписи инлайн-плана — каждая
 // внутри своего помещения в WebKit 1440 и 768 (ревью plans r1 design: при --plan-k < 1 подписи съезжали в чужие комнаты);
 // генпланы T10 всех ЖК: фигура ссылки дома не закрыта чужой ссылкой (плашкой) на 600 / 704 / 800 (ревью plans r2 design).
 // §6.2 (ревью qa r1 P2-5): план T07/T08/T08t — `svg.plan[role=img]` с непустым `<title>` по aria-labelledby и HTML-экспликация
 // (таблица с caption «Экспликация»: помещение · м²); генплан — дубль-список: каждая ссылка корпуса в SVG есть и HTML-ссылкой,
 // якорь `#k{n}` (sg, sl) ведёт на секцию корпуса со строками этажей.
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { DIST, eachTemplate, isOpen, isPending, need, only, requirePage, run, urlOf, visit } from './helpers.ts';
+import { PROJECTS, eachTemplate, isOpen, isPending, need, only, requirePage, run, visit } from './helpers.ts';
 
 /** План во вьюере — инлайн `svg.plan` (D77) или файл `/plans/` (иконки диалога — не план) */
 const PLAN = '#plan-viewer :is(svg.plan, img[src*="/plans/"])';
@@ -42,8 +44,14 @@ test('печать лота: каркас скрыт, H1, цена, план и 
       dz: vis('main [data-disclaimer]'),
       header: vis('body > header, header.hdr'),
       demo: vis('.demo-bar'),
+      // 40 §40.12 п. 9: в печати в main нет элементов с opacity < 1 (reveal, кадры, метка ИИ — всё видно)
+      faint: [...document.querySelectorAll('main *')]
+        .filter((el) => Number(getComputedStyle(el).opacity) < 1 && el.getBoundingClientRect().height > 0)
+        .map((el) => `${el.localName}${el.classList.length ? `.${[...el.classList].join('.')}` : ''} ${getComputedStyle(el).opacity}`)
+        .slice(0, 6),
     };
   });
+  expect(r.faint, 'печать: opacity < 1 в main (40 §40.12 п. 9)').toEqual([]);
   expect(r).toMatchObject({ h1: true, price: true, plan: true, dz: true });
   expect(r.planH, 'svg.plan в печати — высота > 0').toBeGreaterThan(0);
   expect(r.header, 'шапка не печатается').not.toBe(true);
@@ -123,15 +131,16 @@ for (const w of [1440, 768])
     { filter: (x) => ['T07', 'T08', 'T08t'].includes(x.t) },
   );
 
-/** Генпланы сборки (T10 всех ЖК): у эталона один ЖК, а перекрытие было на «Сосновой гряде» (ревью plans r2 design) */
+/**
+ * Генпланы T10 всех ЖК — по данным (projects.yaml + src/data/genplan/{id}.json), а не по каталогу сборки: пропажа
+ * страницы — провал requirePage, а не тихо исчезнувший тест, и набор ключей known.json один для любой сборки
+ * (ревью qa r2 P2-15). У эталона один ЖК, а перекрытие было на «Сосновой гряде» (ревью plans r2 design)
+ */
 const GENPLANS = (() => {
-  try {
-    return readdirSync(join(DIST, 'zhk'))
-      .filter((z) => existsSync(join(DIST, 'zhk', z, 'genplan', 'index.html')))
-      .map((z) => `/zhk/${z}/genplan/`);
-  } catch {
-    return [urlOf('T10')];
-  }
+  const dir = fileURLToPath(new URL('../src/data/genplan/', import.meta.url));
+  const out = PROJECTS.filter((p) => existsSync(join(dir, `${p.id}.json`))).map((p) => `/zhk/${p.slug}/genplan/`);
+  if (!out.length) throw new Error('lot.spec: в projects.yaml нет ЖК с генпланом (src/data/genplan/{id}.json)');
+  return out;
 })();
 
 /** Доля точек фигуры каждой ссылки генплана, где сверху чужая ссылка (сетка 6 px внутри заливки дома или участка) */

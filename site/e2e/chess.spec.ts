@@ -1,7 +1,8 @@
 // Шахматка T09 (SPEC §6.7, D91 п. 6–7, 20 §20.11, 30 §30.14.4, 40 §40.7.2): превью ячейки `#cell-preview` — только
 // касание ((pointer: coarse): chromium-412, webkit-iphone) — немодальное, фокус на заголовок, Esc — на ячейку, повторный
 // тап по той же ячейке — лот, по другой — новое содержимое превью; мышь и клавиатура (chromium-1440) — сразу на лот; фильтр `lot-filter[mode="chess"]` —
-// `c--match`/`c--miss`; дубль-список `#spisok` (§6.2). Без JS — e2e/nojs.
+// `c--match`/`c--miss`; статус не только цветом — подпись и рисунок у каждого статуса; дубль-список `#spisok` — каждая
+// свободная ячейка (§6.2). Без JS — e2e/nojs.
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { LOT_LINK, isOpen, need, needAttached, only, requirePage, run, visit } from './helpers.ts';
@@ -117,9 +118,76 @@ test.describe('фильтр и дубль-список', () => {
     expect(bad, 'ячейки без opacity (§6.2)').toEqual([]);
   });
 
-  test('дубль-список #spisok: ссылки на лоты', async ({ page }) => {
+  test('дубль-список #spisok: каждая свободная ячейка — ссылкой в списке (§6.2, 20 §20.11 п. 5)', async ({ page }) => {
     await visit(page, 'T09');
     const list = await needAttached(page, '#spisok', 'нет дубль-списка'); // может быть свёрнут
-    expect(await list.locator(LOT_LINK).count()).toBeGreaterThan(0);
+    const inList = new Set(await list.locator(LOT_LINK).evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).pathname)));
+    expect(inList.size, 'ссылки на лоты в #spisok').toBeGreaterThan(0);
+    // «Свободные квартиры корпуса» — список свободных: у каждой ячейки c--free есть HTML-двойник (как у генплана)
+    const cells = await page.locator(FREE).evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).pathname));
+    expect(cells.length, 'свободные ячейки').toBeGreaterThan(0);
+    expect(
+      cells.filter((h) => !inList.has(h)),
+      'свободные ячейки без строки в #spisok',
+    ).toEqual([]);
+  });
+
+  test('статус ячейки — не только цветом: подпись статуса у каждой и свой рисунок у каждого статуса (§6.2, 30 §30.3.3)', async ({
+    page,
+  }) => {
+    await visit(page, 'T09');
+    await need(page, 'main td[class*="c--"]', 'нет ячеек шахматки');
+    const cells = await page.locator('main td[class*="c--"]').evaluateAll((tds) =>
+      tds.flatMap((td) => {
+        const st = /\bc--(free|reserved|sold|closed)\b/.exec(td.className)?.[1];
+        if (!st) return [];
+        // подпись: текст ячейки (с .vh), aria-label или title ячейки и ссылки
+        const a = td.querySelector('a');
+        const label = [
+          td.textContent,
+          td.getAttribute('aria-label'),
+          td.getAttribute('title'),
+          a?.getAttribute('aria-label'),
+          a?.getAttribute('title'),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .replace(/\s+/g, ' ');
+        // рисунок без цвета: видимый текст, стиль рамки, псевдоэлементы с картинкой или рамкой (штриховка, замок, крест)
+        const pseudo = (el: Element | null, p: string) => {
+          if (!el) return '';
+          const cs = getComputedStyle(el, p);
+          if (cs.content === 'none' || cs.content === 'normal') return '';
+          return `${p}${cs.backgroundImage !== 'none' ? '+img' : ''}${cs.borderTopStyle !== 'none' ? '+border' : ''}`;
+        };
+        const vis = [...td.querySelectorAll('*'), td].some(
+          (el) => !el.closest('.vh') && [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim()),
+        );
+        const cs = getComputedStyle(td);
+        const sig = [
+          cs.borderTopStyle,
+          cs.backgroundImage !== 'none' ? 'img' : '',
+          vis ? 'text' : '',
+          pseudo(td, '::before'),
+          pseudo(td, '::after'),
+          pseudo(a, '::before'),
+          pseudo(a, '::after'),
+        ].join('|');
+        return [{ st, label, sig, html: td.outerHTML.slice(0, 80) }];
+      }),
+    );
+    const WORD: Record<string, RegExp> = { free: /свободн/i, reserved: /брон/i, sold: /продан/i, closed: /не в продаже|закрыт/i };
+    expect(
+      cells.filter((c) => !WORD[c.st].test(c.label)).map((c) => `${c.st}: ${c.html}`),
+      'ячейки без подписи статуса (текст, .vh, aria-label)',
+    ).toEqual([]);
+    // у разных статусов не совпадает ни один рисунок: различие не держится на одном цвете
+    const by = new Map<string, Set<string>>();
+    for (const c of cells) by.set(c.st, (by.get(c.st) ?? new Set()).add(c.sig));
+    const clash: string[] = [];
+    const sts = [...by.keys()];
+    for (const [i, a] of sts.entries())
+      for (const b of sts.slice(i + 1)) for (const sig of by.get(a)!) if (by.get(b)!.has(sig)) clash.push(`${a} = ${b}: ${sig}`);
+    expect(clash, 'статусы различаются только цветом').toEqual([]);
   });
 });

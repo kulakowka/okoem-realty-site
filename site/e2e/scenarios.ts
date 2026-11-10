@@ -65,11 +65,16 @@ const waitFor =
   () =>
     page.locator(selector).first().waitFor({ state, timeout: TIMEOUT });
 const opened = (page: Page, id: string) => waitFor(page, `#${id}:is([open], :popover-open)`);
-/** Кнопка команды диалога → диалог открыт */
+/**
+ * Кнопка команды диалога → диалог открыт. Кнопка — открывающая (не close/request-close); `whole` — только без `value`
+ * или с пустым: у `#filters` на ≥ 64em полоса держит кнопки групп (`value="zhk"` — поповер одной группы, D91 п. 4),
+ * а вся шторка — «Фильтры» бара или «Ещё» полосы (ревью qa r2 P1-1)
+ */
 const openDialog =
-  (id: string) =>
+  (id: string, { whole = false } = {}) =>
   async (page: Page): Promise<Ready> => {
-    await (await need(page, `[commandfor="${id}"]`)).click();
+    const open = `[commandfor="${id}"]:not([command="close"], [command="request-close"])`;
+    await (await need(page, whole ? `${open}:is(:not([value]), [value=""])` : open)).click();
     return opened(page, id);
   };
 /** Остров определён (`customElements.define` после import() по намерению) */
@@ -93,7 +98,7 @@ const CATALOG = ['T04', 'T05', 'T15', 'T16'] as const;
 const LOTS = ['T07', 'T08', 'T08t'] as const;
 
 export const SCENARIOS: readonly Scenario[] = [
-  { id: 'filter-open', on: CATALOG, inp: 'T15', owner: 'catalog', act: openDialog('filters') },
+  { id: 'filter-open', on: CATALOG, inp: 'T15', owner: 'catalog', act: openDialog('filters', { whole: true }) },
   {
     id: 'chip-2k',
     on: CATALOG,
@@ -199,9 +204,17 @@ export const SCENARIOS: readonly Scenario[] = [
     owner: 'convert',
     async act(page) {
       const inline = page.locator('main lead-form input[type="tel"]').filter({ visible: true }).first();
+      // ввод — после customElements.define('lead-form'): остров грузится по focusin, а «91» до define он не видит —
+      // form_start не уходит, вторая ступень (send) не грузится, transfer занижал намерение 7,5 → 3,9 КБ (ревью convert
+      // r2 perf)
+      const ready = () =>
+        defined(page, ['lead-form']).catch(() => {
+          throw new ScenarioSkip('lead-form не определился после фокуса');
+        });
       if (await inline.count()) {
         await inline.scrollIntoViewIfNeeded();
         await inline.click();
+        await ready();
         await page.keyboard.type('91');
         return async () => {};
       }
@@ -216,6 +229,7 @@ export const SCENARIOS: readonly Scenario[] = [
         throw new ScenarioSkip('в форме #lead нет поля телефона');
       });
       await tel.click();
+      await ready();
       await page.keyboard.type('91');
       return async () => {};
     },
@@ -225,10 +239,11 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'quiz', on: ['T01', 'T15', 'T16'], owner: 'convert', act: openDialog('quiz') },
   {
     id: 'gallery',
-    on: ['T03', 'T13'],
+    // только T13: на T03 острова <gallery-view> нет, кадры — ссылки на T13 (просьба complex r1 10.11)
+    on: ['T13'],
     owner: 'complex',
     async act(page) {
-      // кадр T13 — `<button>` (30 §30.13.3), на T03 острова нет (ссылки на T13)
+      // кадр T13 — `<button>` (30 §30.13.3)
       await (await need(page, 'gallery-view :is(button, a)')).click();
       return waitFor(page, 'gallery-view dialog[open]');
     },

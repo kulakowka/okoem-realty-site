@@ -415,9 +415,13 @@ export function frameShares(astroDir, files, brTotal) {
   return { forms: (brTotal * forms) / all, core: (brTotal * (all - forms)) / all };
 }
 
+/** Предупреждение: доли L2 по D107 не меряны (нет *.js.map) — verify в полном прогоне делает его ошибкой */
+export const FRAME_NO_MAP = "[frame] доли L2 по D107 не меряны: нет sourcemap (build.sourcemap 'hidden' в audit)";
+
 /** Проверки по всему _astro: [frame] L2 и cookie, [island] острова с import(), [client-deps] */
 export function checkAssets(astroDir, islands) {
   const errors = [];
+  const warnings = [];
   const files = existsSync(astroDir) ? readdirSync(astroDir) : [];
   const sizes = new Map();
   const js = files.filter((f) => f.endsWith('.js'));
@@ -435,9 +439,10 @@ export function checkAssets(astroDir, islands) {
     cookie: layer('cookie-banner', JS_LAYERS.cookie, 'cookie-banner'),
     motion: layer('motion', JS_LAYERS.motion, 'motion'),
   };
-  // доли L2 (D107): core ≤ 2,6, формы convert ≤ 0,8 — по sourcemap сборки (build.sourcemap 'hidden'); без карт — молча
-  // (склейка двух зелёных зон давала 3 510 Б > 3 482 — ревью core r1 perf)
+  // доли L2 (D107): core ≤ 2,6, формы convert ≤ 0,8 — по sourcemap сборки (build.sourcemap 'hidden' в audit); без карт —
+  // предупреждение (молча гейт был пустым — ревью core r2 perf; verify в полном прогоне делает его ошибкой)
   const shares = layers.frame ? frameShares(astroDir, layers.frame.files, layers.frame.br) : null;
+  if (layers.frame && !shares) warnings.push(FRAME_NO_MAP);
   if (shares) {
     if (shares.core > L2_SHARES.core * KB) errors.push(`[frame] L2 core ≈ ${(shares.core / KB).toFixed(2)} КБ > ${L2_SHARES.core} (D107)`);
     if (shares.forms > L2_SHARES.forms * KB)
@@ -462,8 +467,16 @@ export function checkAssets(astroDir, islands) {
   for (const f of js) {
     const src = readFileSync(join(astroDir, f), 'utf8');
     for (const [dep, re] of Object.entries(CLIENT_DEPS)) if (re.test(src)) errors.push(`[client-deps] ${dep} в _astro/${f}`);
+    // пустой чанк — след лишнего файла в islands/ (`fmt-inst.d.ts`, ревью buy r2 perf): запись в карте L1 без кода
+    if (
+      !src
+        .replace(/\/\/# sourceMappingURL=\S+/g, '')
+        .replace(/\bexport\s*\{\s*\};?/g, '')
+        .trim()
+    )
+      warnings.push(`[island] пустой чанк _astro/${f} (лишний файл в islands/? — D121)`);
   }
-  return { errors, layers: Object.fromEntries(Object.entries(layers).filter(([, v]) => v)) };
+  return { errors, warnings, layers: Object.fromEntries(Object.entries(layers).filter(([, v]) => v)) };
 }
 
 export async function runBudget(dist, { templates = true } = {}) {
@@ -502,7 +515,7 @@ export async function runBudget(dist, { templates = true } = {}) {
     ...checkVideo(join(dist, 'video')),
     ...tpl.errors,
   ];
-  const warnings = [...pages.flatMap((p) => p.warnings.map((e) => `${e} · ${p.url}`)), ...tpl.warnings];
+  const warnings = [...pages.flatMap((p) => p.warnings.map((e) => `${e} · ${p.url}`)), ...assets.warnings, ...tpl.warnings];
   return { dist, pages: pages.length, errors, warnings, layers: assets.layers, top: { html: top('html'), dom: top('dom') }, list: pages };
 }
 
