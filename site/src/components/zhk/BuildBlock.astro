@@ -13,6 +13,7 @@ import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
 import { lastBuild } from './construction';
+import { SEP } from './data';
 import { BUILD_HALF, BUILD_WIDE } from './presets';
 
 interface Props {
@@ -34,7 +35,10 @@ const W = 240;
 ---
 
 {items.length > 0 && (
-  <section class:list={['build', 'section', surface === 'alt' && 'surface--alt', items.length === 1 && 'build--one']} aria-labelledby={id}>
+  <section
+    class:list={['build', 'section', 'section--cv', surface === 'alt' && 'surface--alt', items.length === 1 && 'build--one']}
+    aria-labelledby={id}
+  >
     <div class="container">
       <SectionHeader
         id={id}
@@ -54,7 +58,7 @@ const W = 240;
               {b.rows.map((r) => (
                 <li class="build__row">
                   <span>
-                    {tp(`${r.short} · ${pct(r.pct)}`)}
+                    {tp(`${r.short}${SEP}${pct(r.pct)}`)}
                     <span class="build__st">{tp(r.stage)}</span>
                   </span>
                   <svg class="hm__bar build__bar" viewBox={`0 0 ${W} 8`} width={W} height="8" preserveAspectRatio="none" aria-hidden="true">

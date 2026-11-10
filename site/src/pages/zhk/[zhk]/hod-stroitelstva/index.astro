@@ -19,6 +19,7 @@ import SectionHeader from '~/components/ui/SectionHeader.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { zhkBySlug } from '~/components/layout/chrome-data';
 import { groupRows, monthsOf, pctRange, queuesBuild, readyLine } from '~/components/zhk/construction';
+import { SEP } from '~/components/zhk/data';
 import { eisgsHref } from '~/components/zhk/docs';
 import { BUILD_LCP, BUILD_WIDE } from '~/components/zhk/presets';
 import { dateText, pct } from '~/lib/format';
@@ -87,7 +88,7 @@ const surf = (i: number) => (i % 2 === 0 ? 'surface--alt' : undefined);
       {now.media && (
         <figure class="build-now__cover">
           <Img id={now.media} sizes={BUILD_LCP} aiLabel="photo" priority class="build__media" />
-          <figcaption class="zhk-note">{tp(`Стройка · ${now.title.toLowerCase()}`)}</figcaption>
+          <figcaption class="zhk-note">{tp(`Стройка${SEP}${now.title.toLowerCase()}`)}</figcaption>
         </figure>
       )}
       <div class="build-now__queues">
@@ -139,7 +140,7 @@ const surf = (i: number) => (i % 2 === 0 ? 'surface--alt' : undefined);
             <ul class="build-month__rows num" role="list">
               {groupRows(mo.rows).map((g) => (
                 <li>
-                  <span>{tp(`${g.houses} · ${g.stage}`)}</span>
+                  <span>{tp(`${g.houses}${SEP}${g.stage}`)}</span>
                   <span>{tp(pct(g.pct))}</span>
                 </li>
               ))}

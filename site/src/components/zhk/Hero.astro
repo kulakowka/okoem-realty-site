@@ -23,9 +23,19 @@ interface Props {
 }
 const { frame, variant, video = false, badge, stage } = Astro.props;
 const preset = variant === 'home' ? IMG.heroHome : IMG.heroZhk;
-const focus = manifest[frame]?.focus;
-// фокус кадра классами (inline style запрещён): 50 % — по умолчанию, класса нет
-const fy = [`hero__img--fy${focusY(focus)}`, `hero__img--fx${focusX(focus)}`].filter((c) => !c.endsWith('50')).join(' ');
+// фокус кадра классами (inline style запрещён), по записи кропа, который показывает брейкпоинт (просьба media r1):
+// < 37.5em ~m115 (fy), 37.5–64em ~3x2 вниз (ty: бокс 1,93–2,27 : 1 режет кровлю), ≥ 64em ~21x9 у ЖК, мастер у главной
+// (fx, dy); нет записи кропа — фокус мастера; 50 % — по умолчанию, класса нет
+const at = (crop?: string) => (crop && manifest[`${frame}~${crop}`]?.focus) || manifest[frame]?.focus;
+const desk = at(variant === 'zhk' ? '21x9' : undefined);
+const fy = [
+  `hero__img--fy${focusY(at('m115'))}`,
+  `hero__img--ty${focusY(at('3x2'), true)}`,
+  `hero__img--fx${focusX(desk)}`,
+  `hero__img--dy${focusY(desk)}`,
+]
+  .filter((c) => !c.endsWith('50'))
+  .join(' ');
 const v1 = video ? videoOf(manifest) : undefined;
 const Media = v1 ? 'hero-video' : 'div';
 const mediaAttrs = v1 ? { 'data-load': 'idle', 'data-media': '(min-width: 64em)' } : {};

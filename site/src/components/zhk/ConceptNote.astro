@@ -1,6 +1,6 @@
 ---
 // Очередь concept (D10, D82, 70 §70.3.5; ВЛ vl-2): section[data-queue-status=concept] — H «{n}-я очередь» и фраза D10,
-// на T03 (B05) — [Подписаться на новости «Окоёма»] ◇ subscribe. Без цифр, дат, Dz и waitlist (гейт [concept]).
+// на T03 (B05) — [Подписаться на новости] ◇ subscribe. Без цифр, дат, Dz и waitlist (гейт [concept]).
 // Где: B05 T03, T14, T24.
 import type { ZhkView } from '~/types/catalog';
 import { queuesText } from '~/lib/catalog/indexes';
@@ -38,7 +38,7 @@ const ns = zhk.conceptQueues.map((q) => Number(/-(\d+)$/.exec(q)?.[1])).filter(N
     )}
     {subscribe && (
       <button class="btn btn--secondary" type="button" commandfor="lead" command="show-modal" value="subscribe" data-place="zhk">
-        Подписаться на новости «Окоёма»
+        Подписаться на новости
       </button>
     )}
   </section>

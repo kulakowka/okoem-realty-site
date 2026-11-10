@@ -11,7 +11,8 @@ import { tp } from '~/lib/typograf';
 import LocationScheme from '../location/LocationScheme.astro';
 import Icon from '../ui/Icon.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
-import { poiRows } from './overview';
+import { SEP } from './data';
+import { poiRows, roadNote } from './overview';
 
 interface Props {
   zhk: ZhkView;
@@ -26,7 +27,7 @@ const loc = ifPublished(url.location(zhk));
 const hid = `zhk-min-${zhk.id}`;
 ---
 
-<section class:list={['zhk-min', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+<section class:list={['zhk-min', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
   <div class="container zhk-split zhk-split--wide">
     <div>
       <SectionHeader id={hid} eyebrow="Дорога" title="Время в пути" />
@@ -34,7 +35,7 @@ const hid = `zhk-min-${zhk.id}`;
         <span class="zhk-stat__v num">{zhk.minsToMkad.am}</span>
         <span>{tp('мин до МКАД утром')}</span>
       </p>
-      <p class="zhk-note num">{tp(`Вечером обратно — ${zhk.minsToMkad.pm}${NBSP}мин · ${zhk.highway}, ${zhk.km}${NBSP}км`)}</p>
+      <p class="zhk-note num">{tp(`Вечером обратно — ${zhk.minsToMkad.pm}${NBSP}мин${SEP}${zhk.highway}, ${zhk.km}${NBSP}км`)}</p>
       <ul class="zhk-rows" role="list">
         {rows.map((r) => (
           <li>
@@ -43,7 +44,7 @@ const hid = `zhk-min-${zhk.id}`;
           </li>
         ))}
       </ul>
-      <p class="zhk-note">{tp(`${zhk.minsToMkad.method}. Оценка, не гарантия.`)}</p>
+      <p class="zhk-note">{tp(`${roadNote(zhk)}.`)}</p>
       {loc && (
         <a class="btn btn--tertiary" href={loc}>
           {tp(`Локация «${zhk.name}»`)}

@@ -2,14 +2,14 @@
 // порядок портфеля, паспорт вида ЖК по полосам, факты карточки, «Где мы строим», подборки (стройка — construction.ts). Компоненты zhk/**
 // читают только отсюда и из каркаса (chrome-data); сырые Lot/Project — нет. ВЛ на сайте — vl-1 (D82).
 import { finishLabel, getCatalog } from '~/lib/catalog/load';
-import { activeOffers, chipOffers, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
+import { activeOffers, chipOffers, lotStats, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
 import { isNature, promoChip, promoChips } from '~/lib/catalog/status';
 import { areaRange, fromMln, km, NBSP, quarterText } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
 import { facetLabel, published, type Pub } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { ZHK } from '../layout/chrome-data';
-import type { Band, LotView, ProjectId, SaleState, ViewId, ZhkView } from '~/types/catalog';
+import type { Band, FinishId, LotView, ProjectId, SaleState, ViewId, ZhkView } from '~/types/catalog';
 
 export type HorizonView = LotView['view'];
 
@@ -61,7 +61,7 @@ export function floorsLabel(band: Band, floors: readonly number[]): string {
 }
 
 /** Строка полосы «1–2 эт. · 8 км»; при horizonKm < 1 — note («Сосны в 40 метрах») */
-export const bandLine = (b: HorizonBand) => `${b.floors} · ${b.view.horizonKm < 1 && b.view.note ? b.view.note : km(b.view.horizonKm)}`;
+export const bandLine = (b: HorizonBand) => `${b.floors}${SEP}${b.view.horizonKm < 1 && b.view.note ? b.view.note : km(b.view.horizonKm)}`;
 
 type ViewSample = Pick<LotView, 'floor' | 'view'>;
 
@@ -134,7 +134,16 @@ export interface CardModel {
 
 const nth = (n: string) => `${n.split('-').at(-1)}-я очередь`;
 
-/** Факты, CTA и очереди карточки; числа — только ZhkView (ВЛ = vl-1) */
+/**
+ * Площади того, что в продаже (50 §50.13 «одна правда»): свободные лоты, как B03 и «N в продаже» рядом, — не все лоты
+ * сайта (`ZhkView.area` с проданными); нет свободных — null
+ */
+export function saleArea(z: Pick<ZhkView, 'id'>): string | null {
+  const s = lotStats(lotsOf({ projectId: z.id }));
+  return s.Smin === null || s.Smax === null ? null : areaRange(s.Smin, s.Smax);
+}
+
+/** Факты, CTA и очереди карточки; числа — ZhkView (ВЛ = vl-1), площади — свободных лотов */
 export function cardModel(z: ZhkView): CardModel {
   const queues = z.queues.join(' ');
   const queuesLine = z.queues.length > 1 || z.conceptQueues.length ? z.queues.map(nth).join(SEP) : undefined;
@@ -154,7 +163,8 @@ export function cardModel(z: ZhkView): CardModel {
       cta: { label: 'Планировки и цены', href: url.plans(z) },
     };
   }
-  const facts: CardFact[] = [{ text: areaRange(z.area[0], z.area[1]) }];
+  const area = saleArea(z);
+  const facts: CardFact[] = area ? [{ text: area }] : [];
   if (z.priceFrom !== null) facts.push({ text: fromMln(z.priceFrom), price: z.priceFrom });
   facts.push({ text: `${z.counts.free}${NBSP}в${NBSP}продаже`, count: z.counts.free });
   return { queues, queuesLine, facts, cta: { label: 'Выбрать квартиру', href: url.catalog(z) } };
@@ -187,12 +197,28 @@ export function namePrep(name: string): string {
   return `${swap(adj, PREP_ADJ)} ${swap(noun, PREP_NOUN)}`;
 }
 
+/** «по Дмитровскому шоссе»: дательный падеж «{прилагательное}-ое шоссе» (так названы все шоссе портфеля); иное — ошибка сборки */
+export function byHighway(highway: string): string {
+  if (!/(?:ое|ее) шоссе$/u.test(highway)) throw new Error(`[zhk] нет правила дательного падежа для «${highway}»`);
+  return `по${NBSP}${highway.replace(/ое шоссе$/u, 'ому шоссе').replace(/ее шоссе$/u, 'ему шоссе')}`;
+}
+/** «с предчистовой отделкой» · «без отделки» — творительный падеж из finishLabel («Предчистовая отделка») */
+export function finishWith(f: FinishId): string {
+  if (f === 'none') return 'без отделки';
+  const m = /^(\S+)ая отделка$/u.exec(finishLabel(f));
+  if (!m) throw new Error(`[zhk] нет правила творительного падежа для «${finishLabel(f)}»`);
+  return `с${NBSP}${m[1]!.toLowerCase()}ой отделкой`;
+}
+
 /** Слоган карточки — первая «Фишка» ЖК (§2.2) */
 export const slogan = (z: Pick<ZhkView, 'usp'>) => z.usp[0] ?? '';
-/** Разделитель «·» строк фактов: неразрывно со следующим словом — «·» не повисает в конце строки (ревью r1, 320–390) */
-export const SEP = ` ·${NBSP}`;
-/** «Рублёво-Успенское шоссе · 14 км» — «· 14 км» неразрывно (ревью core r1: на 1024–1280 рвалось перед расстоянием) */
-export const whereLine = (z: Pick<ZhkView, 'highway' | 'km'>) => `${z.highway} ·${NBSP}${z.km}${NBSP}км`;
+/**
+ * Разделитель «·» строк фактов — по правилу тире: U+00A0 перед точкой, перенос после неё; строка не начинается с «·»
+ * (ревью r1 design 10.11: прежний « ·␣» давал 45 строк с «·» в начале на 360)
+ */
+export const SEP = `${NBSP}· `;
+/** «Рублёво-Успенское шоссе · 14 км»: «14 км» неразрывно, перенос — только после «·» */
+export const whereLine = (z: Pick<ZhkView, 'highway' | 'km'>) => `${z.highway}${SEP}${z.km}${NBSP}км`;
 
 // ── «Где мы строим» (T01 блок 4, T02 блок 4; D64) ──
 
@@ -305,6 +331,8 @@ const HOUSE = ['дом', 'дома', 'домов'] as const;
 const FLOOR = ['этаж', 'этажа', 'этажей'] as const;
 const range = ([a, b]: readonly [number, number], f: (n: number) => string = String) => (a === b ? f(a) : `${f(a)}–${f(b)}`);
 const dec = (n: number) => (Number.isInteger(n) ? `${n},0` : String(n).replace('.', ','));
+/** Потолки «3,0–3,2 м» — паспорт B01 и сравнение T02 одной функцией */
+export const ceilingText = (c: readonly [number, number]) => `${range(c, dec)}${NBSP}м`;
 const word = (n: number, forms: readonly [string, string, string]) => plural(n, forms).replace(/^\S+\s/, '');
 
 /** «Набережная 900 м» → {value «900 м», label «набережная»}: природный факт §2.2 «Фишка» */
@@ -327,7 +355,7 @@ export function passportOf(z: ZhkView): Passport {
       { value: String(f.buildings), label: word(f.buildings, houseForms) },
       { value: range(f.floors), label: word(f.floors[1], FLOOR) },
       { value: units, label: f.townhouses ? 'квартир и таунхаусов' : word(f.units, FORMS.apartment) },
-      { value: `${range(f.ceiling, dec)}${NBSP}м`, label: 'потолки' },
+      { value: ceilingText(f.ceiling), label: 'потолки' },
       nature,
       { value: `${f.kmFromMkad}${NBSP}км`, label: 'от МКАД' },
     ],

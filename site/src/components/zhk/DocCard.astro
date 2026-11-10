@@ -2,7 +2,8 @@
 // DocCard (внутренний complex, 20 §20.3 B10, §20.14; 30 §30.9.3; 70 §70.14.5): «{title}» → «№ … от …» → «PDF · {size} ·
 // {pages} стр.» · «Образец · демо» → [Скачать PDF ({size})] · «На наш.дом.рф ↗». tile — B10 (лента T03), full — T14
 // (+ HTML-сводка 3–5 строк = первая страница PDF), row — `/dokumenty/` (строка списка, без сводки). «Скачать PDF» —
-// главное действие: Secondary S (40, зона 48), не строка 25 px.
+// главное действие: Secondary S (40, зона 48), не строка 25 px. tile с `href` — заголовок-растяжка на документ T14
+// (`#{id}` у full): в snap-ленте B10 всегда есть фокусируемое (axe scrollable-region-focusable, ревью r1 P0), PDF — вторым.
 import { tp } from '~/lib/typograf';
 import { hasIcon } from '../ui/icons';
 import ExtLink from '../ui/ExtLink.astro';
@@ -13,15 +14,25 @@ interface Props {
   doc: DocCardModel;
   variant?: 'tile' | 'full' | 'row';
   hLevel?: 3 | 4;
+  /** tile: документ со сводкой на T14 */
+  href?: string;
 }
-const { doc, variant = 'tile', hLevel = 3 } = Astro.props;
+const { doc, variant = 'tile', hLevel = 3, href } = Astro.props;
 const H = `h${hLevel}` as 'h3' | 'h4';
 const ICON = hasIcon('file-check') ? 'file-check' : 'layers'; // TODO(media): file-check — в спрайте 95
 ---
 
-<li class:list={['docs__card', `docs__card--${variant}`]}>
+<li class:list={['docs__card', `docs__card--${variant}`]} id={variant === 'full' ? doc.id : undefined}>
   {variant !== 'row' && <Icon name={ICON} />}
-  <H class="docs__title">{tp(doc.title)}</H>
+  <H class="docs__title">
+    {href ? (
+      <a class="docs__link" href={href}>
+        {tp(doc.title)}
+      </a>
+    ) : (
+      tp(doc.title)
+    )}
+  </H>
   <p class="docs__no num">{tp(doc.no)}</p>
   <p class="docs__meta num">
     {tp(doc.meta)}

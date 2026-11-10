@@ -1,0 +1,33 @@
+---
+// Бейдж стадии ЖК (30 §30.10, `zhkStage()` data): «Старт продаж · {date}» brand — парой версий D83 (30 §30.7, 70 §70.6.4
+// п. 2): до старта — brand, со старта — «Продажи 1-й очереди открыты» ok. Пара — только если страница кладёт дату старта
+// в Base dates.start (`salesStarts()`, гейт [fuse]); иначе — одна версия.
+import type { BadgeView } from '~/lib/catalog/status';
+import Badge from '../ui/Badge.astro';
+import { SALES_OPEN_SHORT } from './overview';
+
+interface Props {
+  view: BadgeView;
+  /** Дата старта есть в Base dates страницы */
+  dated: boolean;
+  /** Иконка стадии (menu — без иконки: узлы каркаса) */
+  icon?: boolean;
+}
+const { view, dated, icon = true } = Astro.props;
+const pair = dated && view.kind === 'brand' && view.date;
+---
+
+{pair ? (
+  <>
+    <span data-before={view.date}>
+      <Badge kind="brand">{view.text}</Badge>
+    </span>
+    <span data-after={view.date}>
+      <Badge kind="ok">{SALES_OPEN_SHORT}</Badge>
+    </span>
+  </>
+) : (
+  <Badge kind={view.kind} icon={icon ? view.icon : undefined}>
+    {view.text}
+  </Badge>
+)}

@@ -4,8 +4,11 @@
 import type { ProjectId } from '~/types/catalog';
 import { zhkView } from '~/lib/catalog/indexes';
 import { manifest } from '~/lib/images';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import { zhkText, type ZhkSection } from './stub/content';
+import { galleryFrames } from './gallery';
 import { classRows, textFrames } from './overview';
 import TextBlock from './TextBlock.astro';
 
@@ -18,8 +21,10 @@ interface Props {
   hLevel?: 2 | 3;
   /** Якорь секции; по умолчанию — слаг секции */
   id?: string;
+  /** Карточка snap-ряда «Архитектура · Отделка · Сервис» T03 < 37.5em (TextBlock card) */
+  card?: boolean;
 }
-const { zhk, section, surface = 'base', flip = false, hLevel = 2, id } = Astro.props;
+const { zhk, section, surface = 'base', flip = false, hLevel = 2, id, card = false } = Astro.props;
 /** H2 и eyebrow секций (20 §20.7) и якоря */
 const HEAD: Record<ZhkSection, { title: string; eyebrow: string; id: string }> = {
   concept: { title: 'Концепция', eyebrow: 'Идея', id: 'koncepciya' },
@@ -31,7 +36,10 @@ const HEAD: Record<ZhkSection, { title: string; eyebrow: string; id: string }> =
 const head = HEAD[section];
 const text = await zhkText(zhk);
 const frames = textFrames(zhk, (f) => !!manifest[f])[section];
-const spec = section === 'architecture' ? classRows(zhkView(zhk)) : [];
+const z = zhkView(zhk);
+const spec = section === 'architecture' ? classRows(z) : [];
+const href = ifPublished(url.gallery(z));
+const gallery = href ? { href, ids: new Set(galleryFrames(manifest, zhk).map((f) => f.id)) } : undefined;
 ---
 
 <TextBlock
@@ -43,6 +51,8 @@ const spec = section === 'architecture' ? classRows(zhkView(zhk)) : [];
   surface={surface}
   flip={flip}
   hLevel={hLevel}
+  gallery={gallery}
+  card={card}
 >
   {spec.length > 0 && (
     <dl class="zhk-txt__spec">

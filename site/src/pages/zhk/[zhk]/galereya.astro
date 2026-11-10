@@ -59,7 +59,7 @@ const span = (i: number) => gridSpan(i, frames.length); // последний к
           <span class="main">{tp(m.h1.main)}</span>
         </h1>
         <Disclaimer kind="zhk" zhk={z.id} />
-        <p class="hero__lede">{tp(text.lead)}</p>
+        <p class="hero__lede">{[tp(text.count), <span class="gal__lede-rest">{tp(text.rest)}</span>]}</p>
       </div>
     </div>
   </section>
@@ -107,7 +107,9 @@ const span = (i: number) => gridSpan(i, frames.length); // последний к
           </li>
         ))}
       </ul>
-      <p class="zhk-note">{tp(text.body)}</p>
+      <p class="zhk-note">
+        {tp(text.body)} <span class="gal__hint">{tp(text.hint)}</span>
+      </p>
       <Disclaimer kind="render" />
       <template>
         <dialog class="dlg dlg--full gal__dlg" closedby="any" aria-labelledby="gal-dlg-h">

@@ -11,7 +11,8 @@ import { tp } from '~/lib/typograf';
 import Disclaimer from '../ui/Disclaimer.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
 import { stage } from '../layout/nav';
-import { CLASS_LABEL, cardModel } from './data';
+import { CLASS_LABEL, cardModel, ceilingText } from './data';
+import { SALES_OPEN_SHORT } from './overview';
 
 interface Props {
   list: readonly ZhkView[];
@@ -19,22 +20,22 @@ interface Props {
 const { list } = Astro.props;
 const rows = list.map((z) => {
   const f = zhkFacts(z.id);
-  const ceil = f.ceiling[0] === f.ceiling[1] ? `${f.ceiling[0]}` : `${f.ceiling[0]}–${f.ceiling[1]}`;
   return {
     z,
     queues: cardModel(z).queues,
     presale: z.saleState === 'presale',
+    stage: stage(z),
+    units: f.townhouses ? `${f.units} + ${f.townhouses} ТХ` : `${f.units}`,
     cells: [
       CLASS_LABEL[z.class],
       `${z.highway}, ${z.km} км`,
       f.floors[0] === f.floors[1] ? `${f.floors[0]}` : `${f.floors[0]}–${f.floors[1]}`,
-      `${ceil.replace(/\./g, ',')} м`,
+      ceilingText(f.ceiling),
       finishLabel(z.finish),
-      stage(z).text,
-      f.townhouses ? `${f.units} + ${f.townhouses} ТХ` : `${f.units}`,
     ],
   };
 });
+// Стадия — парой D83 у presale (T02 кладёт salesStarts() в Base dates)
 const HEAD = ['Класс', 'Направление', 'Этажей', 'Потолки', 'Отделка', 'Стадия', 'Квартир'];
 ---
 
@@ -76,6 +77,17 @@ const HEAD = ['Класс', 'Направление', 'Этажей', 'Пото�
               {r.cells.map((c) => (
                 <td>{tp(c)}</td>
               ))}
+              <td>
+                {r.stage.kind === 'brand' && r.stage.date ? (
+                  <>
+                    <span data-before={r.stage.date}>{tp(r.stage.text)}</span>
+                    <span data-after={r.stage.date}>{tp(SALES_OPEN_SHORT)}</span>
+                  </>
+                ) : (
+                  tp(r.stage.text)
+                )}
+              </td>
+              <td>{tp(r.units)}</td>
             </tr>
           ))}
         </tbody>

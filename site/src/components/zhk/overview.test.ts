@@ -6,6 +6,7 @@ import { manifest, type MediaFrame } from '~/lib/images';
 import { dateText as dateTextOf, NBSP } from '~/lib/format';
 import { published } from '~/lib/published';
 import { zhkView } from '~/lib/catalog/indexes';
+import { saleArea } from './data';
 import { galleryCount } from '../layout/chrome-data';
 import {
   LIGHTBOX,
@@ -17,6 +18,7 @@ import {
   rubricsOf,
   stripFrames,
   stripPreset,
+  wideCrop,
   type Manifest,
 } from './gallery';
 import { locationOf, poiTag } from './location';
@@ -35,7 +37,9 @@ import {
   houseRows,
   offersOf,
   othersOf,
+  pageFrames,
   partsText,
+  roadNote,
   presalePlans,
   surfaces,
   textFrames,
@@ -79,7 +83,7 @@ describe('hero T03 по стадии', () => {
     expect(nb(heroStage(tz).text)).toBe('Ввод — II кв. 2027');
   });
   test('built: «Сдан в {год} · ДКП · …»; бейдж «Сдан · ключи сразу»', () => {
-    expect(partsText(heroFacts(sl, '2025').parts)).toMatch(/^Сдан в 2025 · ДКП · /);
+    expect(nb(partsText(heroFacts(sl, '2025').parts))).toMatch(/^Сдан в 2025 · ДКП · /);
     expect(heroStage(sl)).toMatchObject({ kind: 'ok', text: 'Сдан · ключи сразу' });
   });
   test('presale: «Цена со старта продаж от …» без счётчика; бейдж до и после старта (D83)', () => {
@@ -114,6 +118,9 @@ describe('B03 «Квартиры в продаже»', () => {
     const lead = aptLead(tz);
     expect(prices(lead)).toEqual([tz.priceFrom]);
     expect(partsText(lead)).not.toMatch(/ипотек|₽\/мес|%/);
+  });
+  test('площади лида = площади ZhkCard (одна правда, одна функция формата)', () => {
+    for (const z of [tz, sl, sg]) expect(partsText(aptLead(z))).toContain(`площадью ${saleArea(z)}.`);
   });
   test('presale: 6 планировок по возрастанию цены', () => {
     const ps = presalePlans(vl);
@@ -167,12 +174,28 @@ describe('B13 FAQ ЖК (50 §50.13): 6 шаблонов', () => {
   test('цены — в [data-price]: от = priceFrom, до = priceTo', () => {
     expect(prices(zhkFaq(tz)[1]!.a)).toEqual([tz.priceFrom, tz.priceTo]);
   });
-  test('сданный — без эскроу, декларации и срока ввода ([built]); presale — «со старта»', () => {
-    const built = zhkFaq(sl)
-      .map((x) => partsText(x.a))
-      .join(' ');
-    expect(built).not.toMatch(/эскроу|проектн\S* деклар|срок ввода/i);
+  test('сданный — без эскроу, декларации, срока ввода ([built]) и рассрочки (D50); presale — «со старта»', () => {
+    for (const z of [sl, sg]) {
+      const built = zhkFaq(z)
+        .map((x) => partsText(x.a))
+        .join(' ');
+      expect(built).not.toMatch(/эскроу|проектн\S* деклар|срок ввода|рассрочк/i);
+    }
+    expect(partsText(zhkFaq(tz)[1]!.a)).toMatch(/рассрочк/);
     expect(partsText(zhkFaq(vl)[1]!.a)).toMatch(/со старта продаж/);
+  });
+  test('тексты шаблонов: шоссе в дательном, отделка творительным, дорога — с датой оценки (70 §70.7)', () => {
+    const all = (z: typeof tz) =>
+      nb(
+        zhkFaq(z)
+          .map((x) => partsText(x.a))
+          .join(' '),
+      );
+    expect(all(tz)).toContain('26 км по Дмитровскому шоссе');
+    expect(all(tz)).not.toMatch(/по направлению|отделкой: /);
+    expect(all(tz)).toContain('с предчистовой отделкой');
+    expect(all(tz)).toMatch(/по Яндекс Картам на \d+ \S+ 20\d\d, не гарантия/);
+    expect(nb(roadNote(tz))).toMatch(/^Яндекс Карты, .+ — оценка на \d+ \S+ 20\d\d, не гарантия$/);
   });
 });
 
@@ -198,11 +221,25 @@ describe('галерея T13 и GalleryStrip', () => {
     const water = frames.filter((f) => f.id.startsWith('tz-VIEW-water')).map((f) => f.id.split('-').at(-1));
     expect(water).toEqual(['low', 'mid', 'high']);
   });
-  test('рубрики покрывают все кадры; лента — 6 без EXT', () => {
+  test('рубрики покрывают все кадры; лента — 6 без EXT, кадры блоков страницы — в конце', () => {
     expect(rubricsOf(frames).reduce((s, r) => s + r.count, 0)).toBe(frames.length);
     const strip = stripFrames(frames, 'tz');
     expect(strip).toHaveLength(6);
     expect(strip.map((f) => f.id)).not.toContain('tz-EXT');
+    const used = pageFrames('tz', (id) => !!m[id]);
+    expect(used.has('tz-AER')).toBe(true);
+    const fresh = stripFrames(frames, 'tz', used);
+    const free = frames.filter((f) => f.id !== 'tz-EXT' && !used.has(f.id)).length;
+    expect(fresh.slice(0, Math.min(6, free)).some((f) => used.has(f.id))).toBe(false);
+  });
+  test('панорама 3 : 1 (desk 3) ≥ 64em — кроп 21:9, у видов ~win-21x9; плитки поменьше — 3:2', () => {
+    const view = frames.find((f) => f.kind === 'view' && wideCrop(m, f.id));
+    if (view) {
+      const p = gridPreset(m, view.id, undefined, { desk: 3, tab: 1 });
+      expect(p.sources.at(-1)).toMatchObject({ media: '(min-width: 64em)', crop: wideCrop(m, view.id) });
+      expect(wideCrop(m, view.id)).toMatch(/21x9$/);
+    }
+    expect(gridPreset(m, 'tz-AER', undefined, { desk: 2, tab: 2 }).sources.every((x) => x.crop !== '21x9')).toBe(true);
   });
   test('формы: кроп, кроп вида или мастер той же пропорции; нет — [img-crop]', () => {
     expect(cropFor(m, 'tz-AER', '3x2')).toBe('3x2');
@@ -223,11 +260,15 @@ describe('галерея T13 и GalleryStrip', () => {
     const media = [...gridPreset(m, 'tz-AER').sources, ...stripPreset(m, 'tz-AER').sources].map((s) => s.media ?? '');
     expect(media.join('')).not.toContain('>');
   });
-  test('текст T13: лид — одна фраза (LCP — кадр), тело — раскрытие ИИ; вместе ≥ 60 слов', () => {
+  test('текст T13: лид — одна фраза (LCP — кадр), тело — раскрытие ИИ; вместе ≥ 60 слов; подсказка — отдельно (html.js)', () => {
     const t = galleryText(tz, frames);
     expect(nb(t.lead)).toMatch(/^20 изображений ЖК «Тихий затон»: /);
+    expect(t.lead).toBe(`${t.count}${t.rest}`);
+    expect(nb(t.count)).toBe('20 изображений');
     expect(t.body).toMatch(/нейросеть/);
-    expect(words(`${t.lead} ${t.body}`)).toBeGreaterThanOrEqual(60);
+    expect(t.body).not.toMatch(/Нажмите/);
+    expect(t.hint).toMatch(/^Нажмите/);
+    expect(words(`${t.lead} ${t.body} ${t.hint}`)).toBeGreaterThanOrEqual(60);
   });
 });
 
@@ -243,6 +284,14 @@ describe('локация T12', () => {
     expect(poiTag({ kindLabel: 'Школа', name: 'Школа' })).toBeUndefined();
     expect(poiTag({ kindLabel: 'Детский сад', name: 'Детский сад в квартале' })).toBeUndefined();
     expect(poiTag({ kindLabel: 'Вода', name: 'Набережная у водохранилища' })).toBe('Вода');
+  });
+  test('«Пешком — …» без повтора «пешком»; офисы на схеме — HTML-строками', () => {
+    for (const z of [tz, sl, vl]) expect(locationOf(z).text.daily).not.toMatch(/\(\d+\S*мин\S*пешком\)/u);
+    expect(
+      locationOf(vl)
+        .offices.map((o) => o.name)
+        .join(),
+    ).toMatch(/зал/u);
   });
   test.each([tz, sl, vl])('$id: текст шаблоном из данных ≥ 150 слов (со списками — ≥ 200)', (z) => {
     const l = locationOf(z);

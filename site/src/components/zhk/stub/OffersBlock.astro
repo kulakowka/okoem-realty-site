@@ -1,7 +1,8 @@
 ---
 // TODO(buy): заглушка B15 «Особые условия» (20 §20.3, §20.7 блок 14, D54, D83) до OfferCard buy (кадр, promo,
 // [data-ad="offer"] и Do): ≤ 3 акции ЖК — идут, затем скоро; заголовок без чисел → T20; «Начнётся {start}» до старта и
-// «До {end}» после (data-before / data-after), карточка прячется после end. Пусто — блока нет.
+// «До {end}» после (data-before / data-after), карточка прячется после end. Пусто — блока нет: и в сборке, и после конца
+// последней акции — корень с data-end = data-before = max(end) (20 §20.3, 70 §70.6.4 п. 1; ревью r1 spec P2-3).
 import type { ZhkView } from '~/types/catalog';
 import { getCatalog } from '~/lib/catalog/load';
 import { dateText } from '~/lib/format';
@@ -19,10 +20,19 @@ const { zhk, surface = 'base' } = Astro.props;
 const offers = offersOf(zhk).slice(0, 3);
 const asOf = getCatalog().asOf;
 const hid = `zhk-offers-${zhk.id}`;
+const last = offers
+  .map((o) => o.end)
+  .toSorted()
+  .at(-1);
 ---
 
 {offers.length > 0 && (
-  <section class:list={['zhk-offers', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+  <section
+    class:list={['zhk-offers', 'section', 'section--cv', surface === 'alt' && 'surface--alt']}
+    aria-labelledby={hid}
+    data-end={last}
+    data-before={last}
+  >
     <div class="container">
       <SectionHeader id={hid} eyebrow="Акции" title="Особые условия" all={{ href: url.akcii(), label: 'Все акции' }} />
       <ul class="zhk-buy__ways" role="list">

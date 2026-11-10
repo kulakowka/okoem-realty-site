@@ -11,7 +11,7 @@ import { zhkById } from '../../layout/chrome-data';
 import Img from '../../ui/Img.astro';
 import SectionHeader from '../../ui/SectionHeader.astro';
 import { lastBuild } from '../construction';
-import { portfolio } from '../data';
+import { portfolio, SEP } from '../data';
 
 interface Props {
   surface?: 'base' | 'alt';
@@ -38,16 +38,23 @@ const cards = [
 ].filter((x): x is { cover: string; date: string; kind: string; title: string } => !!x);
 ---
 
-<section class:list={['zhk-news', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby="zhk-news-h">
+<section class:list={['zhk-news', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby="zhk-news-h">
   <div class="container">
     <SectionHeader id="zhk-news-h" eyebrow="Новости" title="Новости" all={{ href: url.news(), label: 'Все новости' }} />
     <ul class="zhk-news__grid" role="list">
       {cards.map((c) => (
         <li>
           <article class="zhk-news__card">
-            <Img id={c.cover} sizes={IMG.cover} class="zhk-news__media" />
+            {/* кадр стройки — «ИИ-изображение, не реальная съёмка» (70 §70.15.3, гейт [ai-badge]), как NewsCard content */}
+            <Img
+              id={c.cover}
+              sizes={IMG.cover}
+              aiLabel={manifest[c.cover]?.kind === 'build' ? 'photo' : 'render'}
+              class="zhk-news__media"
+            />
             <p class="zhk-news__meta">
-              <time datetime={c.date}>{dateText(c.date)}</time> · {c.kind}
+              {/* одним выражением: перенос prettier между узлами дал бы пробел перед «·» (U+00A0) */}
+              {[<time datetime={c.date}>{dateText(c.date)}</time>, `${SEP}${c.kind}`]}
             </p>
             <h3 class="zhk-news__title">
               <a href={url.news()}>{tp(c.title)}</a>

@@ -1,5 +1,5 @@
 // Кадры галереи (90 §90.15.6, 30 §30.13.3, 20 §20.14): порядок T13 по kind, рубрики чипов, ряд GalleryStrip T03
-// (первые 6 без {z}-EXT — он в hero), формы 4:5 и 3:2 по манифесту: кроп `~4x5`/`~win-4x5`, `~3x2`/`~win-3x2` или
+// (6 без {z}-EXT — он в hero, кадры блоков страницы — в конце), формы 4:5 и 3:2 по манифесту: кроп `~4x5`/`~win-4x5`, `~3x2`/`~win-3x2` или
 // мастер нужной пропорции. Чистые функции над манифестом (lib/images, §7.3 А5) — тестам не нужен astro:assets.
 import type { ImgPreset, MediaFrame } from '~/lib/images';
 import { GALLERY_KINDS } from '../layout/chrome-data';
@@ -60,13 +60,21 @@ export const rubricsOf = (frames: readonly GalleryFrame[]) =>
     return n ? [{ id: r.id, label: r.label, count: n }] : [];
   });
 
-/** GalleryStrip T03 (D89 п. 2): первые 6 по порядку T13 без {z}-EXT */
-export const stripFrames = (frames: readonly GalleryFrame[], zhk: ProjectId, n = 6) =>
-  frames.filter((f) => f.id !== `${zhk}-EXT`).slice(0, n);
+/**
+ * GalleryStrip T03 (D89 п. 2): 6 по порядку T13 без {z}-EXT; кадры, уже стоящие в блоках страницы (`used`: B04, B02), —
+ * в конец ряда (ревью media r1 design: у ВЛ 3 из 4 кадров ленты повторяли «Концепцию», «Двор», «Сервис»)
+ */
+export function stripFrames(frames: readonly GalleryFrame[], zhk: ProjectId, used: ReadonlySet<string> = new Set(), n = 6): GalleryFrame[] {
+  const rest = frames.filter((f) => f.id !== `${zhk}-EXT`);
+  return [...rest.filter((f) => !used.has(f.id)), ...rest.filter((f) => used.has(f.id))].slice(0, n);
+}
 
 // ── Формы кадра ──
 
 const near = (w: number, h: number, ratio: number) => Math.abs(w / h - ratio) / ratio <= 0.02;
+/** Кроп 21:9 (`~21x9`, у видов `~win-21x9`) — панорама T13; нет — null (берём 3:2) */
+export const wideCrop = (m: Manifest, id: string): string | null => ['21x9', 'win-21x9'].find((c) => m[`${id}~${c}`]) ?? null;
+
 /**
  * Кроп формы для кадра: `~{ratio}`, у видов — `~win-{ratio}`, иначе мастер той же пропорции (`undefined`);
  * нет ни того, ни другого — ошибка сборки `[img-crop]` (как у <Img>).
@@ -102,16 +110,29 @@ const DESK_SIZES = {
   3: '(min-width:100em) 1392px, (min-width:64em) calc(100vw - 128px)',
 } as const;
 const TAB_SIZES = { 1: '(min-width:37.5em) calc((100vw - 84px) / 2)', 2: '(min-width:37.5em) calc(100vw - 64px)' } as const;
-/** Сетка T13 (20 §20.14, 30 §30.13.3): М × 2 — 4:5; 37.5–64em × 2 и ≥ 64em × 3 — 3:2; первый кадр (LCP) — крупный */
-export const gridPreset = (m: Manifest, id: string, q?: number, span: GridSpan = { desk: 1, tab: 1 }): ImgPreset => ({
-  name: 'galleryGrid',
-  sizes: `${DESK_SIZES[span.desk]}, ${TAB_SIZES[span.tab]}, calc(50vw - 24px)`,
-  q,
-  sources: [
-    { media: MOB, crop: cropFor(m, id, '4x5'), widths: [180, 360, 540] },
-    { media: '(min-width: 37.5em)', crop: cropFor(m, id, '3x2'), widths: span.desk > 1 ? [720, 1080, 1440] : [360, 540, 720, 1080] },
-  ],
-});
+/**
+ * Сетка T13 (20 §20.14, 30 §30.13.3): М × 2 — 4:5; 37.5–64em × 2 и ≥ 64em × 3 — 3:2; первый кадр (LCP) — крупный.
+ * Панорама 3 : 1 (`desk: 3`) ≥ 64em — кроп 21:9 (у видов `~win-21x9`: рама окна целиком, ревью r1 design P2-10), а не
+ * 3:2 с половиной пикселей под `object-fit` (ревью r1 perf P2-4: −35…−40 % байт)
+ */
+export function gridPreset(m: Manifest, id: string, q?: number, span: GridSpan = { desk: 1, tab: 1 }): ImgPreset {
+  const wide = span.desk > 1 ? [720, 1080, 1440] : [360, 540, 720, 1080];
+  const pano = span.desk === 3 ? wideCrop(m, id) : null;
+  return {
+    name: 'galleryGrid',
+    sizes: `${DESK_SIZES[span.desk]}, ${TAB_SIZES[span.tab]}, calc(50vw - 24px)`,
+    q,
+    sources: [
+      { media: MOB, crop: cropFor(m, id, '4x5'), widths: [180, 360, 540] },
+      ...(pano === null
+        ? [{ media: '(min-width: 37.5em)', crop: cropFor(m, id, '3x2'), widths: wide }]
+        : [
+            { media: '(min-width: 37.5em) and (width < 64em)', crop: cropFor(m, id, '3x2'), widths: [360, 540, 720, 1080] },
+            { media: DESK, crop: pano, widths: wide },
+          ]),
+    ],
+  };
+}
 /**
  * Колонки кадра i из n в сетке T13 — без дыры в последнем ряду. ≥ 64em: первый — 2 × 2 (4 ячейки); при n ≡ 1 (mod 3)
  * последний один в ряду — на всю строку панорамой 3 : 1, при n ≡ 2 — на 2 колонки. 37.5–64em: первый — на 2 колонки,
@@ -130,15 +151,24 @@ export const LIGHTBOX: ImgPreset = { name: 'lightbox', sizes: '100vw', q: 42, so
  * Текст T13 (50 §50.13: ≥ 80 слов шаблоном из данных): лид hero — число и рубрики (одна фраза: LCP — первый кадр, не
  * абзац); тело под сеткой — раскрытие ИИ, вид из окон, как смотреть
  */
-export function galleryText(z: Pick<ZhkView, 'name'>, frames: readonly GalleryFrame[]): { lead: string; body: string } {
+export function galleryText(
+  z: Pick<ZhkView, 'name'>,
+  frames: readonly GalleryFrame[],
+): { count: string; rest: string; lead: string; body: string; hint: string } {
   const parts = rubricsOf(frames).map((r) => r.label.toLowerCase());
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} и ${parts.at(-1)}` : (parts[0] ?? '');
+  // лид: < 37.5em виден только count («16 изображений» — кадры выше в 1Э, рубрики и так в чипах), rest — шире
+  const count = plural(frames.length, FORMS.image).replace(/^./, (c) => c.toUpperCase());
+  const rest = ` ЖК «${z.name}»: ${list}.`;
   return {
-    lead: `${plural(frames.length, FORMS.image)} ЖК «${z.name}»: ${list}.`.replace(/^./, (c) => c.toUpperCase()),
+    count,
+    rest,
+    lead: `${count}${rest}`,
     body: [
       'Это визуализации проекта, их создала нейросеть по архитектурному проекту: облик фасадов, материалы и благоустройство в построенном доме могут отличаться.',
       'Вид из окон показан по сторонам дома и высоте этажей — у каждой квартиры свой, дальность горизонта указана в её паспорте вида.',
-      'Нажмите на изображение, чтобы открыть его крупно, и листайте стрелками, клавишами ← → или свайпом.',
     ].join(' '),
+    // только с JS (html.js): без острова кнопки кадров ничего не делают (20 §20.23)
+    hint: 'Нажмите на изображение, чтобы открыть его крупно, и листайте стрелками, клавишами ← → или свайпом.',
   };
 }

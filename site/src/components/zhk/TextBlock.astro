@@ -1,7 +1,9 @@
 ---
 // B04 «Текст» (20 §20.3, §20.7): секция content/zhk 80–200 слов + 1–2 кадра; ≥ 64em — текст 5/12 + кадр 7/12,
 // сторона чередуется (flip); < 37.5em — кадр ~4x5 сверху (интерьер, двор), шире — 3:2 / ~21x9 (IMG.interior). Слот —
-// «Класс в цифрах» (Архитектура). Подпись кадра — caption манифеста (мебель, отделка, D82).
+// «Класс в цифрах» (Архитектура). Подпись кадра — caption манифеста (мебель, отделка, D82). Кадр — ссылка на него в T13
+// (`gallery`, как B21/B09). `card` — секция карточкой snap-ряда «Архитектура · Отделка · Сервис» T03 < 37.5em: кадр 3:2
+// (короче 4:5 на 160 px), ширина карточки.
 import { IMG, manifest, type ImgPreset } from '~/lib/images';
 import { tp } from '~/lib/typograf';
 import Img from '../ui/Img.astro';
@@ -18,17 +20,28 @@ interface Props {
   surface: 'base' | 'alt';
   flip?: boolean;
   hLevel?: 2 | 3;
+  /** T13 ЖК и кадры в ней: кадр — ссылка `{href}#{id}` */
+  gallery?: { href: string; ids: ReadonlySet<string> };
+  /** Карточка snap-ряда T03 < 37.5em */
+  card?: boolean;
 }
-const { id, eyebrow, title, html, frames, surface, flip = false, hLevel = 2 } = Astro.props;
+const { id, eyebrow, title, html, frames, surface, flip = false, hLevel = 2, gallery, card = false } = Astro.props;
 const hid = `${id}-h`;
 const shown = frames.filter((f) => manifest[f]).slice(0, 2);
 // Пресет B04 (30 §30.9.4): < 37.5em ~4x5, шире — мастер 3:2 или ~3x2 (виды 16:9 — их кроп); sizes — по месту кадра
 const preset = (f: string, i: number): ImgPreset => ({
   ...IMG.interior,
-  sizes: textSizes(shown.length > 1 ? 2 : 1, i === 0 ? 0 : 1),
+  sizes: textSizes(shown.length > 1 ? 2 : 1, i === 0 ? 0 : 1, card),
   sources: [
-    { media: '(width < 37.5em)', crop: cropFor(manifest, f, '4x5'), widths: [540, 720, 1080] },
-    { media: '(min-width: 37.5em)', crop: cropFor(manifest, f, '3x2'), widths: [720, 1080, 1440] },
+    card
+      ? { media: '(width < 37.5em)', crop: cropFor(manifest, f, '3x2'), widths: [360, 540, 720] }
+      : { media: '(width < 37.5em)', crop: cropFor(manifest, f, '4x5'), widths: [540, 720, 1080] },
+    // пара: ряд с 540w (90 §90.15.3) — второй кадр 270–443 css брал 720w (ревью r1 perf P2-3)
+    {
+      media: '(min-width: 37.5em)',
+      crop: cropFor(manifest, f, '3x2'),
+      widths: shown.length > 1 ? [540, 720, 1080, 1440] : [720, 1080, 1440],
+    },
   ],
 });
 const caption = shown.map((f) => manifest[f]?.caption).find(Boolean);
@@ -43,9 +56,15 @@ const caption = shown.map((f) => manifest[f]?.caption).find(Boolean);
     </div>
     {shown.length > 0 && (
       <figure class:list={['zhk-txt__media', shown.length > 1 && 'zhk-txt__media--2']} data-reveal="frame">
-        {shown.map((f, i) => (
-          <Img id={f} sizes={preset(f, i)} />
-        ))}
+        {shown.map((f, i) =>
+          gallery?.ids.has(f) ? (
+            <a href={`${gallery.href}#${f}`}>
+              <Img id={f} sizes={preset(f, i)} />
+            </a>
+          ) : (
+            <Img id={f} sizes={preset(f, i)} />
+          ),
+        )}
         {caption && <figcaption>{tp(caption)}</figcaption>}
       </figure>
     )}

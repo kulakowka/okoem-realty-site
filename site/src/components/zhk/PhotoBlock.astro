@@ -31,7 +31,7 @@ const linked = ids.every((id) => href(id));
 ---
 
 {ids.length > 0 && (
-  <section class:list={['zhk-photo', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+  <section class:list={['zhk-photo', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
     <div class="container">
       <SectionHeader id={hid} eyebrow="Готовый квартал" title="Фото готового ЖК" />
     </div>

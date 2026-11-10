@@ -13,6 +13,7 @@ import Disclaimer from '../ui/Disclaimer.astro';
 import Img from '../ui/Img.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
 import { galleryFrames, stripFrames, stripPreset } from './gallery';
+import { pageFrames } from './overview';
 
 interface Props {
   zhk: ZhkView;
@@ -20,14 +21,18 @@ interface Props {
 }
 const { zhk, surface = 'base' } = Astro.props;
 const all = galleryFrames(manifest, zhk.id);
-const frames = stripFrames(all, zhk.id);
+const frames = stripFrames(
+  all,
+  zhk.id,
+  pageFrames(zhk.id, (id) => !!manifest[id]),
+);
 const gallery = ifPublished(url.gallery(zhk));
 const hid = `gal-strip-${zhk.id}`;
 const caption = frames.find((f) => (f.kind === 'ext' || f.kind === 'aer') && f.caption)?.caption;
 ---
 
 {frames.length > 0 && (
-  <section class:list={['gal-strip', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+  <section class:list={['gal-strip', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
     <div class="container">
       <SectionHeader
         id={hid}

@@ -65,7 +65,7 @@ const queue = zhk?.queues.join(' ') ?? '';
 const priced = items.some((i) => i.a.some((p) => typeof p !== 'string'));
 ---
 
-<section class:list={['zhk-faq', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby="zhk-faq-h">
+<section class:list={['zhk-faq', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby="zhk-faq-h">
   <div class="container zhk-faq__grid">
     <SectionHeader id="zhk-faq-h" eyebrow={eyebrow || undefined} title="Частые вопросы" all={{ href: url.company('faq'), label: more }} />
     <div class="zhk-faq__list">

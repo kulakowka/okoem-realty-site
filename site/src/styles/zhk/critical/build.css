@@ -235,6 +235,11 @@
     .build-board__sub {
       grid-column: auto;
     }
+    /* без строки готовности (ВЛ, СЛ, СГ) «ввод — …» — в своей 4-й колонке, как у ТЗ и ОЯ (ревью r1 design P2-9) */
+    .build-board__row:not(:has(.build-board__sub)) .build-board__line {
+      grid-column: 4;
+      color: var(--color-text-muted);
+    }
     .build-now__grid {
       grid-template-columns: 7fr 5fr;
       grid-template-areas: 'cover head' 'cover queues';

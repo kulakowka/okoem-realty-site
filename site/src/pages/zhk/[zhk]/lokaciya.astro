@@ -17,6 +17,7 @@ import SectionHeader from '~/components/ui/SectionHeader.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { zhkBySlug } from '~/components/layout/chrome-data';
+import { SEP } from '~/components/zhk/data';
 import { locationOf, poiTag } from '~/components/zhk/location';
 import { poiSource } from '~/components/zhk/overview';
 import { NBSP } from '~/lib/format';
@@ -73,6 +74,16 @@ const { intro, road, nature, daily, transport, note } = loc.text;
         <ExtLink href={loc.maps} text="Открыть в Яндекс Картах" icon="external-link" />
         <span class="zhk-note">{tp('Район на карте · демо, точного адреса нет.')}</span>
       </p>
+      {loc.offices.length > 0 && (
+        <ul class="zhk-rows" role="list" aria-label="Офисы продаж на схеме">
+          {loc.offices.map((o) => (
+            <li>
+              <span>{tp(o.name)}</span>
+              <span>{tp(o.address)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   </section>
 
@@ -95,7 +106,7 @@ const { intro, road, nature, daily, transport, note } = loc.text;
       </div>
       <ul class="zhk-rows" role="list">
         <li>
-          <span>{tp(`МКАД · ${z.highway}`)}</span>
+          <span>{tp(`МКАД${SEP}${z.highway}`)}</span>
           <span class="num">{tp(`${z.km}${NBSP}км`)}</span>
         </li>
         {loc.drive.map((r) => (

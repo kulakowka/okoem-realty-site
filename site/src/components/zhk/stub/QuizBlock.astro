@@ -9,7 +9,7 @@ interface Props {
 const { surface = 'tint' } = Astro.props;
 ---
 
-<section class:list={['zhk-quiz', 'section', surface !== 'base' && `surface--${surface}`]} aria-labelledby="zhk-quiz-h">
+<section class:list={['zhk-quiz', 'section', 'section--cv', surface !== 'base' && `surface--${surface}`]} aria-labelledby="zhk-quiz-h">
   <div class="container zhk-quiz__in">
     <h2 id="zhk-quiz-h">{tp('Не знаете, с чего начать?')}</h2>
     <p class="zhk-quiz__text">{tp('Ответьте на несколько вопросов — подборка появится сразу, без телефона')}</p>

@@ -33,7 +33,11 @@ const ROOT = '√';
 const FORMULA = [tp('Дальность горизонта ≈ 3,57·'), ROOT, tp('h км, где h — высота глаз над землёй в метрах')];
 ---
 
-<section class:list={['zhk-hz', `zhk-hz--${surface}`, 'section', `surface--${surface}`, `zhk--${zhk.id}`]} id={id} aria-labelledby={hid}>
+<section
+  class:list={['zhk-hz', `zhk-hz--${surface}`, 'section', !id && 'section--cv', `surface--${surface}`, `zhk--${zhk.id}`]}
+  id={id}
+  aria-labelledby={hid}
+>
   <div class="container zhk-hz__grid">
     <figure class="zhk-hz__frame" data-reveal="frame">
       <Img id={frame} sizes={VIEW} />

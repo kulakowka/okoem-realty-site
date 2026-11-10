@@ -37,9 +37,10 @@ const [first, ...rest] = list;
 if (!first || first.saleState !== 'presale') throw new Error('[T01] первым в портфеле ждём presale-ЖК (20 §20.5)');
 const path = url.home();
 const m = meta('T01', { path });
-// «бизнес- и премиум-класса» — неразрывно: U+00A0 после висячего дефиса, «и» к слову справа привязывает tp() (ревью r1:
-// .rest рвался на «бизнес-» / «и премиум-класса» на 320 и 768); текст H1 = meta().h1 (пробелы — нормализуются)
-const h1Rest = (m.h1.rest ?? '').replace(/(\p{L}-) (и|или) /gu, `$1${NBSP}$2 `);
+// «бизнес‑ и премиум-класса» — неразрывно: висячий дефис — U+2011 (по обычному браузер рвал строку, и U+00A0 после него
+// начинал вторую строку на 320 — ревью r1 design P2-8), за ним U+00A0, «и» к слову справа привязывает tp(); текст H1 =
+// meta().h1 (U+2011 и пробелы гейты нормализуют)
+const h1Rest = (m.h1.rest ?? '').replace(/(\p{L})- (и|или) /gu, `$1\u2011${NBSP}$2 `);
 const chips = heroChips();
 const caption = manifest[`${first.id}-EXT`]?.caption; // подпись D82 под кадром ВЛ
 const start = first.salesStart ?? undefined;

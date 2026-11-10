@@ -21,7 +21,7 @@ const rows = houseRows(zhk);
 const hid = `zhk-gp-${zhk.id}`;
 ---
 
-<section class:list={['zhk-gp', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+<section class:list={['zhk-gp', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
   <div class="container zhk-split zhk-split--wide">
     <div class="zhk-map">
       <GenplanSvg zhk={zhk.id} variant="preview" />

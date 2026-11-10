@@ -1,6 +1,7 @@
 ---
 // T02 Портфель (20 §20.6, §1.2 Б): текстовый hero (крошки → H1 → «{n} квартир в продаже» → ◀ [Выбрать квартиру] → T15
-// → Dz всех очередей + Dp; длинная Dz «Г» — под ◀, чтобы ◀ была в 1Э 360 × 640) → чипы стадий (радио + :has(), 0 JS)
+// → Dz всех очередей + Dp; длинная Dz «Г» — под ◀, чтобы ◀ была в 1Э 360 × 640; ≥ 64em — справа 5/12 от лида и ◀: первая
+// карточка поднимается в 1Э, ревью r1 design P2-25) → чипы стадий (радио + :has(), 0 JS)
 // и 5 × ZhkCard list в порядке T01 → «Сравнение проектов» → «Где мы строим» → FAQ q2, q29, q38 → «Офис и запись»
 // (viewing, dark). Бар zhk; кадры и ширины карточек — как T01.
 import Base from '~/layouts/Base.astro';
@@ -15,7 +16,7 @@ import Compare from '~/components/zhk/Compare.astro';
 import GeoBlock from '~/components/zhk/GeoBlock.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
-import { chipStarts, offerEnds, portfolio } from '~/components/zhk/data';
+import { chipStarts, offerEnds, portfolio, salesStarts } from '~/components/zhk/data';
 import { lotsWhat } from '~/components/zhk/overview';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
@@ -41,12 +42,12 @@ const STAGES = [
 const states = new Set(list.map((z) => z.saleState));
 ---
 
-<Base page="show" barProfile="zhk" leadForms={['viewing']} dates={{ start: chipStarts(), end: offerEnds() }}>
+<Base page="show" barProfile="zhk" leadForms={['viewing']} dates={{ start: [...salesStarts(), ...chipStarts()], end: offerEnds() }}>
   <Head slot="head" {...m} jsonld={graph('T02', { path })} />
   <section slot="hero" class="hero hero--text">
     <Breadcrumbs items={crumbs(path)} />
     <div class="hero__wrap container">
-      <div class="hero__plate">
+      <div class="hero__plate hero__plate--split">
         <h1 class="hero__h1">
           <span class="main">{tp(m.h1.main)}</span> <span class="rest">{tp(h1Rest)}</span>
         </h1>
@@ -60,8 +61,10 @@ const states = new Set(list.map((z) => z.saleState));
             Выбрать квартиру
           </Button>
         </div>
-        <Disclaimer kind="zhk" />
-        <Disclaimer kind="price" variant="short" />
+        <div class="hero__legal">
+          <Disclaimer kind="zhk" />
+          <Disclaimer kind="price" variant="short" />
+        </div>
       </div>
     </div>
   </section>
@@ -82,9 +85,9 @@ const states = new Set(list.map((z) => z.saleState));
         </div>
       </fieldset>
       <ul class="zhk-list" role="list">
-        {list.map((z, i) => (
+        {list.map((z) => (
           <li class={`zhk-list__item--${z.saleState}`}>
-            <ZhkCard zhk={z} variant="list" hLevel={3} eager={i === 0} />
+            <ZhkCard zhk={z} variant="list" hLevel={3} />
           </li>
         ))}
       </ul>

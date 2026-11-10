@@ -37,7 +37,7 @@ const links = presale
 const prices: LeadContext = { zhk: zhk.id, topic: 'prices', label: `Планировки и цены «${zhk.name}»` };
 ---
 
-<section class:list={['zhk-apt', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+<section class:list={['zhk-apt', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
   <div class="container">
     {presale ? (
       <>

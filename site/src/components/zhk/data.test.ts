@@ -4,9 +4,13 @@ import { NBSP } from '~/lib/format';
 import { chipOffers, zhkView } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
 import {
+  SEP,
   bandLine,
+  byHighway,
   cardModel,
+  ceilingText,
   chipStarts,
+  finishWith,
   floorsLabel,
   heroChips,
   horizonOf,
@@ -17,8 +21,10 @@ import {
   passportOf,
   portfolio,
   portfolioOrder,
+  saleArea,
   salesStarts,
   tiles,
+  whereLine,
   zhkChip,
   zhkHorizon,
   type HorizonView,
@@ -117,6 +123,36 @@ describe('cardModel', () => {
   test('built с одной очередью — без строки очередей', () => {
     expect(cardModel(zhkView('sl')).queuesLine).toBeUndefined();
   });
+  test('площади — свободных лотов (как B03 и «N в продаже»), не всех лотов сайта (50 §50.13, ревью r1 spec P1-2)', () => {
+    for (const id of ['tz', 'sl', 'sg', 'oy'] as const) {
+      const z = zhkView(id);
+      expect(cardModel(z).facts[0]!.text).toBe(saleArea(z));
+    }
+    // СЛ: проданные 318,1 м² в карточку не попадают
+    expect(nb(saleArea(zhkView('sl')) ?? '')).not.toMatch(/318/);
+  });
+});
+
+describe('типографика строк фактов', () => {
+  test('SEP — U+00A0 перед «·», перенос после: строка не начинается с «·» (ревью r1 design P1-12)', () => {
+    expect(SEP).toBe(`${NBSP}· `);
+    expect(whereLine(zhkView('sl'))).toBe(`Рублёво-Успенское шоссе${NBSP}· 14${NBSP}км`);
+    // по любому обычному пробелу строки фактов «·» не окажется в начале следующей строки
+    for (const z of portfolio()) for (const part of whereLine(z).split(' ').slice(1)) expect(part.startsWith('·')).toBe(false);
+  });
+  test('шоссе в дательном, отделка в творительном (ревью r1 spec P2-4)', () => {
+    expect(byHighway('Дмитровское шоссе')).toBe(`по${NBSP}Дмитровскому шоссе`);
+    expect(byHighway('Рублёво-Успенское шоссе')).toBe(`по${NBSP}Рублёво-Успенскому шоссе`);
+    for (const z of portfolio()) expect(byHighway(z.highway)).toMatch(/ому шоссе$/);
+    expect(() => byHighway('МКАД')).toThrow(/дательного/u);
+    expect(finishWith('prefinish')).toBe(`с${NBSP}предчистовой отделкой`);
+    expect(finishWith('final')).toBe(`с${NBSP}чистовой отделкой`);
+    expect(finishWith('none')).toBe('без отделки');
+  });
+  test('потолки — одним форматом (паспорт и T02)', () => {
+    expect(nb(ceilingText([3, 3.2]))).toBe('3,0–3,2 м');
+    expect(nb(ceilingText([3.15, 3.15]))).toBe('3,15 м');
+  });
 });
 
 describe('подборки и ссылки', () => {
@@ -206,6 +242,12 @@ describe('media', () => {
     expect(focusY([0.5, 0.12])).toBe(0);
     expect(focusY([0.5, 0.9])).toBe(100);
     expect(focusY([0.5, Number.NaN])).toBe(50);
+  });
+  test('focusY floor — вниз (hero 37.5–64em: кровля в боксе шире кропа)', () => {
+    expect(focusY([0.58, 0.45], true)).toBe(25);
+    expect(focusY([0.5, 0.5], true)).toBe(50);
+    expect(focusY([0.5, 0.24], true)).toBe(0);
+    expect(focusY(undefined, true)).toBe(50);
   });
   test('focusX — горизонталь тем же шагом', () => {
     expect(focusX('68% 55%')).toBe(75);

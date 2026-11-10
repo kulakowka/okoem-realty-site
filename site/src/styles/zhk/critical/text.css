@@ -66,10 +66,11 @@
       font-size: var(--fs-display);
       line-height: var(--lh-display);
     }
-    /* первое слово — своей строкой: число строк H1 не зависит от подмены шрифта (CLS) */
-    .hero__h1-tail {
-      display: block;
-    }
+  }
+  /* первое слово — своей строкой на всех ширинах: число строк и место хвоста H1 не зависят от подмены шрифта
+     (CLS 0; desktop /dokumenty/ — 0,0015 от сдвига хвоста в строке, ревью r1 perf P2-5) */
+  .hero__h1-tail {
+    display: block;
   }
   .build-lede {
     max-inline-size: 36rem;
@@ -84,6 +85,28 @@
   @media (width >= 64em) {
     .hero--hub {
       padding-block-end: var(--space-10);
+    }
+    /* T02: H1 во всю ширину, под ним лид и ◀ — 7/12, Dz + Dp — 5/12 справа (длинная Dz не толкает портфель из 1Э) */
+    .hero__plate--split {
+      display: grid;
+      grid-template: auto auto 1fr / minmax(0, 7fr) minmax(0, 5fr);
+      align-items: start;
+      column-gap: var(--gutter);
+    }
+    .hero__plate--split > * {
+      grid-column: 1;
+    }
+    .hero__plate--split > .hero__h1 {
+      grid-column: 1 / -1;
+    }
+    .hero__plate--split > .hero__legal {
+      grid-area: 2 / 2 / span 2;
+      margin-block-start: var(--space-2); /* + поле Dz 12 — вровень с лидом */
+      padding-inline-start: var(--space-8);
+    }
+    /* чипы-якоря /dokumenty/ — в две строки, а не обрезанной лентой без маски (ревью r1 design P2-26) */
+    .docs-nav > div {
+      flex-wrap: wrap;
     }
   }
 }

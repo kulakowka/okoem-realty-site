@@ -32,7 +32,7 @@ const lede = built
 const hid = zhk ? `zhk-buy-${zhk.id}` : 'zhk-buy-h';
 ---
 
-<section class:list={['zhk-buy', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+<section class:list={['zhk-buy', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
   <div class="container">
     <SectionHeader id={hid} eyebrow="Покупка" title="Как купить" lede={lede} all={{ href: url.kakKupit(), label: 'Все способы покупки' }} />
     <ul class="zhk-buy__ways" role="list">

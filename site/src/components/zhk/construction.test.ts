@@ -5,6 +5,7 @@ import { constructionOf, zhkView } from '~/lib/catalog/indexes';
 import { STAGE_TEXT } from '~/lib/catalog/status';
 import { NBSP } from '~/lib/format';
 import { groupLine, groupRows, hubRow, lastBuild, monthsOf, pctRange, queuesBuild, readyLine, type BuildRow } from './construction';
+import { SEP } from './data';
 
 const all = () => true;
 
@@ -43,7 +44,7 @@ describe('группы «корпус · этап · %»', () => {
       row(4, 'каркас 8/9', 43),
       row(5, 'каркас 7/8', 43),
     ]);
-    expect(g.map(groupLine).map((x) => x.replaceAll(` ·${NBSP}`, ' · '))).toEqual([
+    expect(g.map(groupLine).map((x) => x.replaceAll(SEP, ' · '))).toEqual([
       `Корпуса 1–3 · фасад · 66${NBSP}%`,
       `Корпус 4 · каркас 8/9 · 43${NBSP}%`,
       `Корпус 5 · каркас 7/8 · 43${NBSP}%`,

@@ -8,6 +8,7 @@
 import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
 import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/t03.css';
 import Head from '~/components/seo/Head.astro';
 import Badge from '~/components/ui/Badge.astro';
 import Button from '~/components/ui/Button.astro';
@@ -36,7 +37,17 @@ import { lastBuild } from '~/components/zhk/construction';
 import { chipStarts, offerEnds, zhkChip } from '~/components/zhk/data';
 import { keyDocs } from '~/components/zhk/docs';
 import { stripFrames, galleryFrames } from '~/components/zhk/gallery';
-import { heroFacts, heroStage, offersOf, partsText, surfaces, whereHero, zhkFaq, type T03Block } from '~/components/zhk/overview';
+import {
+  heroFacts,
+  heroStage,
+  offersOf,
+  pageFrames,
+  partsText,
+  surfaces,
+  whereHero,
+  zhkFaq,
+  type T03Block,
+} from '~/components/zhk/overview';
 import { zhkFacts } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
 import { jpeg, manifest } from '~/lib/images';
@@ -72,7 +83,7 @@ const promo = zhkChip(z.id);
 const caption = z.conceptQueues.length ? manifest[`${z.id}-EXT`]?.caption : undefined; // подпись D82 (ВЛ)
 
 // Блоки и фоны
-const strip = stripFrames(galleryFrames(manifest, z.id), z.id);
+const strip = stripFrames(galleryFrames(manifest, z.id), z.id, pageFrames(z.id, has));
 const offers = offersOf(z);
 const build = z.saleState === 'sale' && lastBuild(z.id, has) !== null;
 const present = new Set<T03Block>([
@@ -216,9 +227,12 @@ const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
   <ZhkSection zhk={z.id} section="yard" surface={s('yard')} flip />
   {strip.length > 0 && <GalleryStrip zhk={z} surface={s('B21')} />}
   <Minutes zhk={z} surface={s('B06')} />
-  <ZhkSection zhk={z.id} section="architecture" surface={s('architecture')} />
-  <ZhkSection zhk={z.id} section="finish" surface={s('finish')} flip />
-  <ZhkSection zhk={z.id} section="service" surface={s('service')} />
+  {/* < 37.5em — одна полоса snap-рядом из трёх карточек (длина на 360, t03.css), шире — три секции по 20 §20.7 */}
+  <div class="zhk-trio">
+    <ZhkSection zhk={z.id} section="architecture" surface={s('architecture')} card />
+    <ZhkSection zhk={z.id} section="finish" surface={s('finish')} flip card />
+    <ZhkSection zhk={z.id} section="service" surface={s('service')} card />
+  </div>
   <BuyBlock zhk={z} surface={s('B07')} />
   <OffersBlock zhk={z} surface={s('B15')} />
   {build && <BuildBlock zhk={[z.id]} surface={s('B08')} />}

@@ -8,6 +8,7 @@ import { FORMS, plural, pluralForm } from '~/lib/plural';
 import { tp } from '~/lib/typograf';
 import type { ProjectId } from '~/types/catalog';
 import { zhkById } from '../../layout/chrome-data';
+import { byHighway, finishWith } from '../data';
 
 export const ZHK_SECTIONS = ['concept', 'architecture', 'yard', 'finish', 'service'] as const;
 export type ZhkSection = (typeof ZHK_SECTIONS)[number];
@@ -50,7 +51,7 @@ export function zhkText(id: ProjectId): Promise<ZhkText> {
   const ups = p.finish.upgrades.map((u) => lc(finishLabel(u.id)));
   const sections: Record<ZhkSection, Rendered> = {
     concept: rendered([
-      `«${z.name}» — ${homes} в${NBSP}${floors} ${pluralForm(f.floors[1], FORMS.floor)} ${z.seo.place.text}, ${z.km}${NBSP}км по направлению ${z.highway}. ${
+      `«${z.name}» — ${homes} в${NBSP}${floors} ${pluralForm(f.floors[1], FORMS.floor)} ${z.seo.place.text}, ${z.km}${NBSP}км ${byHighway(z.highway)}. ${
         f.townhouses ? `${plural(f.units, FORMS.apartment)} и ${plural(f.townhouses, FORMS.townhouse)}` : plural(f.units, FORMS.apartment)
       } — от ${f.area[0] < 50 ? 'студий' : 'просторных квартир'} до ${f.penthouses ? 'пентхаусов с террасами' : 'квартир с собственным выходом на воздух'}.`,
       `Квартал собран вокруг природы: ${z.usp.map(lc).join(', ')}. ${
@@ -60,8 +61,9 @@ export function zhkText(id: ProjectId): Promise<ZhkText> {
       }`,
     ]),
     architecture: rendered([
+      // «8 квартир», «6–7 квартир», «до 3 квартир»: у строки (диапазон, «до N») — родительный множественного
       `Фасады — ${spec.facade}, окна высотой ${spec.windows}, потолки — ${spec.ceilings}. На этаже — ${spec.unitsPerFloor} ${
-        typeof spec.unitsPerFloor === 'number' ? 'квартир' : 'квартиры'
+        typeof spec.unitsPerFloor === 'number' ? pluralForm(spec.unitsPerFloor, FORMS.apartment) : 'квартир'
       }, в подъезде — ${plural(Number(spec.lifts), ['лифт', 'лифта', 'лифтов'])}.`,
       `Звукоизоляция по проекту — ${spec.rw}${NBSP}дБ между квартирами, вентиляция — ${spec.ventilation}, кондиционирование — ${spec.conditioning}.`,
     ]),
@@ -70,7 +72,7 @@ export function zhkText(id: ProjectId): Promise<ZhkText> {
       `В доме — ${spec.lobby}. До природы — пешком через двор.`,
     ]),
     finish: rendered([
-      `Квартиры передаются ${z.finish === 'none' ? 'без отделки — под ваш дизайн-проект' : `с отделкой: ${lc(finishLabel(z.finish))}`}.${
+      `Квартиры передаются ${z.finish === 'none' ? 'без отделки — под ваш дизайн-проект' : finishWith(z.finish)}.${
         ups.length ? ` За доплату — ${ups.join(' или ')}, по дополнительному соглашению.` : ''
       }`,
       `Образцы — в ${z.office.kind === 'showroom' ? 'демонстрационном зале' : z.office.kind === 'pavilion' ? 'павильоне продаж на территории квартала' : 'офисе продаж'}.`,

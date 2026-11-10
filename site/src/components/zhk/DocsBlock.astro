@@ -1,9 +1,11 @@
 ---
 // B10 «Документы» (20 §20.3, 30 §30.9.3, 70 §70.14.5): 4 DocCard tile очередей сайта (ВЛ — vl-1, D82) → T14 и
-// «Проектные декларации — на наш.дом.рф ↗» (не built). Данные — docView() data; PDF — ссылкой, только если файл собран.
+// «Проектные декларации — на наш.дом.рф ↗» (не built). Данные — docView() data; карточка — ссылка на документ T14
+// (`#{id}`), PDF — вторым действием, только если файл собран. Без T14 лента сама фокусируема (axe, как B09).
 import type { ZhkView } from '~/types/catalog';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
 import ExtLink from '../ui/ExtLink.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
 import DocCard from './DocCard.astro';
@@ -22,7 +24,7 @@ const hid = `zhk-docs-${zhk.id}`;
 ---
 
 {docs.length > 0 && (
-  <section class:list={['docs', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+  <section class:list={['docs', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
     <div class="container">
       <SectionHeader
         id={hid}
@@ -37,14 +39,17 @@ const hid = `zhk-docs-${zhk.id}`;
       />
     </div>
     {/* M1 — у ряда целиком (snap-ряд < 64em: карточки за правым краем окно не пересекают) */}
-    <ul class="zhk-snap zhk-snap--4" role="list" data-reveal="up">
+    <ul class="zhk-snap zhk-snap--4" role="list" data-reveal="up" tabindex={all ? undefined : 0} aria-label={all ? undefined : 'Документы'}>
       {docs.map((d) => (
-        <DocCard doc={d} />
+        <DocCard doc={d} href={all && `${all}#${d.id}`} />
       ))}
     </ul>
     {!built && (
       <p class="container docs__src">
-        <ExtLink href={ext} text="Проектные декларации — на наш.дом.рф" icon="external-link" />
+        {tp('Проектные декларации — на')}{' '}
+        <span class="nowrap">
+          <ExtLink href={ext} text="наш.дом.рф" icon="external-link" />
+        </span>
       </p>
     )}
   </section>

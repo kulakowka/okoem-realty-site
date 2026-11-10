@@ -26,6 +26,15 @@
   .gal:has([value='vid']:checked) .gal__item:not(.gal__item--vid) {
     display: none;
   }
+  /* без JS кнопки кадров ничего не делают — подсказки нет (20 §20.23); < 37.5em лид — число, рубрики в чипах */
+  html:not(.js) .gal__hint {
+    display: none;
+  }
+  @media (width < 37.5em) {
+    .gal__lede-rest {
+      display: none;
+    }
+  }
   .gal__btn {
     display: block;
     inline-size: 100%;

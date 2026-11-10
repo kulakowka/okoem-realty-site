@@ -23,13 +23,19 @@
     display: block;
     block-size: 100%;
   }
-  /* фокус кадра (манифест media): вертикаль — всегда, горизонталь — ≥ 64em, где бокс шире или уже кропа */
+  /* фокус кадра (манифест media, запись кропа брейкпоинта): вертикаль — fy < 37.5em, ty 37.5–64em, dy ≥ 64em;
+     горизонталь — ≥ 64em, где бокс шире или уже кропа */
   .hero__img img,
   .hero__video {
     inline-size: 100%;
     block-size: 100%;
     object-fit: cover;
     object-position: 50% var(--fy, 50%);
+  }
+  @media (width >= 37.5em) {
+    .hero__img img {
+      object-position: 50% var(--ty, 50%);
+    }
   }
   .hero__img--fy0 {
     --fy: 0%;
@@ -54,6 +60,30 @@
   }
   .hero__img--fx100 {
     --fx: 100%;
+  }
+  .hero__img--ty0 {
+    --ty: 0%;
+  }
+  .hero__img--ty25 {
+    --ty: 25%;
+  }
+  .hero__img--ty75 {
+    --ty: 75%;
+  }
+  .hero__img--ty100 {
+    --ty: 100%;
+  }
+  .hero__img--dy0 {
+    --dy: 0%;
+  }
+  .hero__img--dy25 {
+    --dy: 25%;
+  }
+  .hero__img--dy75 {
+    --dy: 75%;
+  }
+  .hero__img--dy100 {
+    --dy: 100%;
   }
   .hero__video,
   .hero__vbtn {
@@ -184,7 +214,7 @@
     }
     .hero__img img,
     .hero__video {
-      object-position: var(--fx, 50%) var(--fy, 50%);
+      object-position: var(--fx, 50%) var(--dy, 50%);
     }
     /* Кадр тянется за плитой (не ниже max(640px, 88svh) · 21:9): на низких окнах плита не уходит под шапку */
     .hero--home .hero__media,
