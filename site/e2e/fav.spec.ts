@@ -102,7 +102,7 @@ test('♡ на лоте T08: fav.v1 — цена лота, планировка 
   type Snap = { v?: number; items?: { id: string; p?: number; fp?: string }[] };
   await expect.poll(() => readLocal<Snap>(page, 'fav.v1')).toBeTruthy();
   const snap = (await readLocal<Snap>(page, 'fav.v1'))!;
-  // формат {v:1, items} пишет lib/storage.ts convert (80 §80.12; TODO(convert) в actions.ts каркаса): до сдачи convert ♡
+  // формат {v:1, items} пишет lib/storage.ts convert (80 §80.12; в actions.ts каркаса — метка заглушки convert): до сдачи convert ♡
   // каркаса пишет список id — skip по сдаче convert, после — провал
   if (!Array.isArray(snap.items)) awaitZone('convert', `fav.v1 = ${JSON.stringify(snap).slice(0, 60)} — не {v:1, items} (80 §80.12)`);
   const item = snap.items[0];
