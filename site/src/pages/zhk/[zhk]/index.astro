@@ -34,7 +34,7 @@ import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { zhkText } from '~/components/zhk/stub/content';
 import { zhkBySlug } from '~/components/layout/chrome-data';
 import { lastBuild } from '~/components/zhk/construction';
-import { chipStarts, offerEnds, zhkChip } from '~/components/zhk/data';
+import { chipStarts, offerEnds, salesStarts, zhkChip } from '~/components/zhk/data';
 import { keyDocs } from '~/components/zhk/docs';
 import { stripFrames, galleryFrames } from '~/components/zhk/gallery';
 import {
@@ -122,10 +122,14 @@ const schemaCtx = { path, images, faq: faq.map((f) => ({ q: f.q, a: partsText(f.
 
 // Даты предохранителя D83 (postbuild [fuse] — все data-before/after): старт продаж; старты и концы акций — свои (B15),
 // чип hero и чипы ZhkCard в «Других проектах» (chipStarts, offerEnds — по портфелю, с чипом hero)
+// старты продаж портфеля — и свой (hero, B03, B14), и бейдж «Старт продаж» парой в «Других проектах» (ZhkCard dated)
 const starts = [
-  ...(presale && z.salesStart ? [z.salesStart] : []),
-  ...offers.filter((o) => o.start > asOf).map((o) => o.start),
-  ...chipStarts(),
+  ...new Set([
+    ...salesStarts(),
+    ...(presale && z.salesStart ? [z.salesStart] : []),
+    ...offers.filter((o) => o.start > asOf).map((o) => o.start),
+    ...chipStarts(),
+  ]),
 ];
 const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
 ---
