@@ -5,7 +5,7 @@
 // Расчёт — заглушка чужой зоны (<Raschet> buy, D125): [data-ad] и строка «Расчёт ипотеки — …» до интеграции не сверяются.
 // Один проект — chromium-1440, emulateMedia print.
 import { expect, test } from '../fixtures.ts';
-import { etalons, isAd, pagesFor, requireEtalon, stubAt } from './legal-ctx.ts';
+import { etalons, isAd, onlyIn, pagesFor, requireEtalon, stubAt } from './legal-ctx.ts';
 
 const LOT = (h: string) => /data-lot=|data-price/.test(h);
 const LOT_PATH = /^\/zhk\/[^/]+\/(?:planirovki|kvartira|taunhaus)\/[^/]+\/$/; // прочие — только T07, T08, T08t
@@ -13,7 +13,7 @@ const FAV = 'T29:izbrannoe';
 const pages = pagesFor((h, path) => LOT_PATH.test(path) && /data-ad="mortgage"/.test(h), etalons(['T07', 'T08', 'T08t', FAV]), 3);
 
 test.describe('[print] печать лота, планировки, избранного', () => {
-  test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium-1440', 'один проект'));
+  test.beforeEach(({}, info) => onlyIn(info, 'chromium-1440'));
 
   for (const { url, etalon } of pages)
     test.describe(`${etalon ? `${etalon.key} ` : ''}${url}`, () => {

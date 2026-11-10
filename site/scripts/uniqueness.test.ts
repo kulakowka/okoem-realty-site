@@ -10,6 +10,7 @@ import {
   SHINGLE,
   handwrittenWords,
   mainText,
+  mdWords,
   phraseCount,
   run,
   shingles,
@@ -484,7 +485,7 @@ ${prose(120, 1)}
       before,
       { contentDir: content({}) },
     );
-    expect(codes(r.warnings, 'words')).toEqual([
+    expect(codes(r.warnings, 'words').sort()).toEqual([
       '[words] /kvartiry/studii/: слов 100 < 400 (нет текста pages/kvartiry/studii.md — ждёт content)',
       '[words] /zhk/tihiy-zaton/: нет рукописного текста src/content/zhk/tihiy-zaton.md (≥ 500 слов, 50 §50.13) (нет текста zhk/tihiy-zaton.md — ждёт content)',
       '[words] /zhk/tihiy-zaton/kvartiry/studii/: слов 104 < 250 (нет текста zhk/tihiy-zaton.md landings.studii — ждёт content)',
@@ -524,6 +525,55 @@ ${prose(120, 1)}
     const t = codes(r.errors, 'text');
     expect(t).toHaveLength(6); // 3 × 2 пары
     expect(t.every((e) => /уникальность против .* 0\.[3-7]\d < 0\.8$/.test(e))).toBe(true);
+  });
+  it('mdWords: токен данных — одно слово, с кириллицей в аргументах и {{…}} (ревью r3·10.11, мутант U8)', () => {
+    expect(mdWords('Квартиры {lots.plans|планировка,планировки,планировок} в продаже')).toBe(4);
+    expect(mdWords('от {lots.min|млн} до {lots.max|млн} млн ₽')).toBe(5); // «₽» — не слово
+    expect(mdWords('Площадь {lots.area} и {zhk.name}.')).toBe(4);
+    expect(mdWords('Сдача {{d 2027-09-30 q}} и {{verified}}')).toBe(4);
+    expect(mdWords('Сдача {{ d 2027-09-30 }} весной')).toBe(3); // {{…}} с пробелами — тоже один токен
+    // токен не пересекает строку и фигурные скобки: «{a} текст {b}» — два токена и слово между ними
+    expect(mdWords('{lots.count} квартир\nи {lots.min|млн}')).toBe(4);
+    expect(mdWords('{lots.count} и {lots.min}')).toBe(3);
+  });
+  it('рукописные T03/T15 — по файлу content для каждой страницы published(), и без страницы в сборке (ревью r3·10.11)', () => {
+    const pubs = goodPubs().set('/zhk/drugoy/', {
+      path: '/zhk/drugoy/',
+      t: 'T03',
+      ix: 'i',
+      canonical: '/zhk/drugoy/',
+      label: 'ЖК',
+      ctx: {},
+    });
+    const dir = content({
+      'zhk/tihiy-zaton.md': `---\ntitle: x\n---\n${prose(520, 1)}\n`,
+      'zhk/drugoy.md': `---\ntitle: x\n---\n${prose(470, 2)} {lots.plans|планировка,планировки,планировок}\n`,
+    });
+    const hw = (o: Opts) => {
+      const r = gate(undefined, { pubs, ...o }, { contentDir: dir });
+      return { e: codes(r.errors, 'words'), w: codes(r.warnings, 'words') };
+    };
+    const MSG = '[words] /zhk/drugoy/: рукописных 471 < 500 (src/content/zhk/drugoy.md, 50 §50.13)';
+    // зона content (своя) — ✗ в её accept, хотя T03 drugoy в сборке нет
+    expect(hw({ integrated: false, zone: 'content', ownerOfFile: owner })).toEqual({ e: [MSG], w: [] });
+    // чужая зона до интеграции — △ с причиной; интеграция — ✗
+    expect(hw({ integrated: false, zone: 'complex', ownerOfFile: owner }).w).toEqual([
+      `${MSG} (в zhk/drugoy.md 471 слов < 500 — ждёт content)`,
+    ]);
+    expect(hw({ integrated: true, zone: 'complex', ownerOfFile: owner }).e).toEqual([MSG]);
+    // несданный шаблон T03 тексту content не помеха: ✗ у content остаётся
+    expect(hw({ integrated: false, zone: 'content', ownerOfFile: owner, delivered: (t: string | null) => t !== 'T03' }).e).toEqual([MSG]);
+  });
+  it('шахматка по контракту: сетка <chess-grid>, таблица chess-t и строки списка лотов — не текст; «О корпусе» — текст', () => {
+    const p = parsePage(
+      '<html><body><main><section class="chess-hero"><h1>Шахматка корпуса</h1></section>' +
+        '<chess-grid><div class="chess-tools">Фильтр этажей</div><table class="chess-t"><tr><td>Кв. 1</td></tr></table></chess-grid>' +
+        '<section class="chess-list"><h2>Свободные</h2><ul><li class="chess-list__i"><a href="/l/">Кв. 2</a> · 64 м²</li></ul></section>' +
+        '<table class="chess-t chess-t--n6"><tr><td>Кв. 3</td></tr></table>' +
+        '<section class="chess-about"><p>Корпус один стоит у воды</p></section></main></body></html>',
+      '/zhk/tz/shahmatka/',
+    );
+    expect(mainText(p).replace(/\s+/g, ' ').trim()).toBe('Шахматка корпуса Свободные Корпус один стоит у воды');
   });
   it('handwrittenWords: адрес ссылки [текст](url) и комментарий — не слова', () => {
     const dir = mkdtempSync(join(tmpdir(), 'okoem-hwurl-'));

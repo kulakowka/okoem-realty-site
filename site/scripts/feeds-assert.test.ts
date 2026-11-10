@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { png, writeSite } from '../seo/fixtures/mini-site.mjs';
 import { feedFiles } from '../seo/fixtures/feeds-sample.mjs';
 import { SITE_DIR, baseContext, loadData } from './seo-assert.mjs';
-import { buildingStateOf, categoryOf, descStats, feedExpect, floorsRange, quarterEnd, run, sampleParams } from './feeds-assert.mjs';
+import { buildingStateOf, categoryOf, descStats, feedExpect, floorsRange, quarterEnd, run, sampleParams, sot } from './feeds-assert.mjs';
 
 type Files = Record<string, string | Buffer>;
 type Exp = ReturnType<typeof feedExpect>;
@@ -1035,5 +1035,14 @@ describe('feeds-assert: feedExpect — поля из lotView, а не из сы�
       expect(th.floorsTotal, th.id).toBe(data.idx.lotView(th.id, data.cat).levels);
     // населённый пункт — хвост locality, когда feed.locality нет
     expect(stub('apartment').lots[0]!.locality).toBe('Посёлок');
+  });
+});
+
+describe('feeds-assert: сотки участка — округление до сотых (ревью r3·10.11, мутант F4)', () => {
+  it('sot: м² → сотки с запятой, round, а не floor', () => {
+    expect(sot(308)).toBe('3,08');
+    expect(sot(308.6)).toBe('3,09'); // floor дал бы 3,08
+    expect(sot(312.4)).toBe('3,12');
+    expect(sot(1000)).toBe('10');
   });
 });

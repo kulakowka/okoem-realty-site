@@ -5,7 +5,7 @@
 // Проекты chromium-360 (короткий текст) и chromium-1440 (длинный).
 import { expect, test } from '../fixtures.ts';
 import type { Page } from '@playwright/test';
-import { distPages } from './legal-ctx.ts';
+import { distPages, onlyIn } from './legal-ctx.ts';
 
 const index = distPages().find((p) => p.path === '/');
 const withBanner = !!index && /<cookie-banner\b/.test(index.html);
@@ -34,7 +34,7 @@ const ymState = (page: Page) =>
   }));
 
 test.describe('[consent] cookie и Метрика', () => {
-  test.beforeEach(({}, info) => test.skip(!['chromium-360', 'chromium-1440'].includes(info.project.name), 'chromium-360 и chromium-1440'));
+  test.beforeEach(({}, info) => onlyIn(info, 'chromium-360', 'chromium-1440'));
   test.skip(!index, 'в сборке нет главной');
 
   test('без PUBLIC_YM_ID — нет баннера, Метрики, «Настроек cookie» и запросов', async ({ page }) => {

@@ -501,6 +501,64 @@ describe('link-graph: [must-link] по таблице 50 §50.12 (ревью r1�
   });
 });
 
+describe('link-graph: [must-link] — якорь и ожидание D в run() (ревью r3·10.11)', () => {
+  it('подборка «под семейную ипотеку» → /kak-kupit/semeynaya-ipoteka/#raschet: путь без якоря — ✗ (50 §50.12)', () => {
+    const SEM = '/kvartiry/pod-semeynuyu-ipoteku/';
+    const WAY = '/kak-kupit/semeynaya-ipoteka/';
+    const pubs = goodPubs().set(SEM, pub(SEM, 'T16')).set(WAY, pub(WAY, 'T18'));
+    const errs = (href: string) =>
+      gate(
+        (f) => {
+          f['kvartiry/pod-semeynuyu-ipoteku/index.html'] = page({
+            path: SEM,
+            title: 'Под семейную · демо',
+            h1: 'Квартиры под семейную ипотеку',
+            main: `<p><a href="${href}">посчитайте</a></p>`,
+          });
+          f['kak-kupit/semeynaya-ipoteka/index.html'] = page({
+            path: WAY,
+            title: 'Семейная · демо',
+            h1: 'Семейная ипотека',
+            main: `<p><a href="${SEM}">Квартиры</a></p>`,
+          });
+        },
+        { pubs },
+      ).errors.filter((e) => e.startsWith(`[must-link] ${SEM}: семейная`));
+    expect(errs(`${WAY}#raschet`)).toEqual([]);
+    expect(errs(WAY)).toEqual([`[must-link] ${SEM}: семейная ипотека #raschet: 0 из 1 (${WAY})`]);
+    expect(errs(`${WAY}#usloviya`)).toHaveLength(1);
+  });
+  it('правило с ожиданием D (T07 → «T05 типа») в run() — △, не ✗ (мутант G5)', () => {
+    const PLAN = '/zhk/tihiy-zaton/planirovki/3e-72m/';
+    const T05 = '/zhk/tihiy-zaton/kvartiry/2-komnatnye/';
+    const pubs = goodPubs({ lots: true }).set(T05, { ...pub(T05, 'T05'), ctx: { zhk: 'tz', facet: '2-komnatnye' } });
+    const r = gate(
+      (f) => {
+        f['zhk/tihiy-zaton/planirovki/3e-72m/index.html'] = page({
+          path: PLAN,
+          title: 'Планировка · демо',
+          h1: 'Планировка',
+          main: '<p><a href="/zhk/tihiy-zaton/">ЖК</a></p>',
+        });
+        f['zhk/tihiy-zaton/kvartiry/2-komnatnye/index.html'] = page({
+          path: T05,
+          title: '2-комнатные · демо',
+          h1: '2-комнатные',
+          main: `<p><a href="${PLAN}">План</a></p>`,
+        });
+        f['zhk/tihiy-zaton/index.html'] = String(f['zhk/tihiy-zaton/index.html']).replace(
+          '</main>',
+          `<p><a href="${T05}">2-комн.</a></p></main>`,
+        );
+      },
+      { pubs, data: { planTip: () => '2-komnatnye', zhk: () => null } as never },
+    );
+    const t05 = (xs: string[]) => xs.filter((e) => e.includes('T05 типа'));
+    expect(t05(r.errors)).toEqual([]);
+    expect(t05(r.warnings)).toEqual([`[must-link] ${PLAN}: T05 типа: 0 из 1 (${T05}) (${WAIT_T07_T05})`]);
+  });
+});
+
 describe('link-graph: «4 похожих» лота — вне таблицы «на других этажах» (ревью r1·10.11)', () => {
   it('ссылки только в таблице — ✗; блок «Похожие» вне таблицы — ✓', () => {
     const PLAN = '/zhk/tihiy-zaton/planirovki/3e-72m/';

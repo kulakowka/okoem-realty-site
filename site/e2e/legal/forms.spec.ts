@@ -1,17 +1,20 @@
 // [forms-consent] в браузере и stub (70 §70.10, D86, D84, D59): каждая форма заявки — признак isLeadForm lint-ads (поле
 // ПДн: контакт, name по частям, autocomplete, подпись, «+7 …»; поиск — только без ПДн) — на странице и в диалоге #lead
 // (callback, lot, quiz, waitlist, partner, viewing … — по кнопкам [commandfor="lead"][value]). Согласия не отмечены, ПДн
-// обязательно, без ПДн форма не уходит; с ПДн — событие `lead:stub` и ни одного запроса с данными (carriesData: не GET,
-// fetch/xhr/beacon/ws, чужой origin, переход с query; статика сборки — можно); payload.consent: pd, pdDoc = <html
-// data-pd-ver>, adDoc = data-ad-ver только при ad (при ad: false adDoc нет), ts — ISO с +03:00; ПДн в URL после отправки
-// нет (80 §80.17, 70 §70.10.5). Формы — все на странице, включая футер (подписка), на эталонах convert (kontakty,
-// zapis-na-prosmotr, partneram — сданный без формы ✗) и прочих страницах с формой до 4. Статическая часть (две галочки,
-// подписи D86, ссылки вне <label>, Политика, демо-строка, method=post) — lint-ads. Проекты chromium-360 и chromium-1440.
+// обязательно, без ПДн форма не уходит; с ПДн — событие `lead:stub`. Сеть слушается с goto до конца теста (ревью
+// r3·10.11): ни одного запроса с данными ни до согласия (ввод, отправка без галочки), ни после stub (carriesData: не GET,
+// маяк, канал, чужой origin, любой query, ПДн теста в адресе или заголовке; статика сборки — можно); payload.consent: pd,
+// pdDoc = <html data-pd-ver>, adDoc = data-ad-ver только при ad (при ad: false adDoc нет), ts — ISO с +03:00; ПДн в URL
+// после отправки нет (80 §80.17, 70 §70.10.5). Формы — все на странице, включая футер (подписку), на эталонах convert
+// (kontakty, zapis-na-prosmotr, partneram — сданный без формы ✗) и прочих страницах с формой до 4. Самопроверка — фикстура
+// с утечками (fetch на вводе до согласия, пиксель ?phone= и маяк после stub): все три ловятся. Статическая часть (две
+// галочки, подписи D86, ссылки вне <label>, Политика, демо-строка, method=post) — lint-ads. Проекты chromium-360 и 1440.
 import { expect, test } from '../fixtures.ts';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Request, WebSocket } from '@playwright/test';
 import { carriesData, isLeadForm } from '../../scripts/lint-ads.mjs';
 import { findAll, inTemplate, parseHtml } from '../../scripts/seo-assert.mjs';
-import { distPages, etalons, pagesFor, requireEtalon } from './legal-ctx.ts';
+import { distPages, etalons, onlyIn, pagesFor, requireEtalon } from './legal-ctx.ts';
+import { LEAK_URL, leakRoutes } from './leak-fixture.ts';
 
 type HNode = { tag: string; attrs: Record<string, string> };
 /** <form> разметки по порядку документа: живые (вне <template>) — как document.querySelectorAll('form'), или все */
@@ -49,6 +52,32 @@ function innOf(nine: string) {
   const sum = [...nine].reduce((acc, d, i) => acc + Number(d) * (w[i] ?? 0), 0);
   return `${nine}${(sum % 11) % 10}`;
 }
+/** Значения ПДн, которые вводит тест (и ИНН формы partner): их нет ни в адресе, ни в заголовках запросов */
+const PII_SENT = ['9000000000', 'test@example.ru', 'Тест', innOf('770000000')];
+
+/** Наблюдатель сети страницы: запросы с данными (carriesData) с goto до stop() — до согласия, после stub и в конце теста */
+type Net = { sent: string[]; stop: () => void };
+function watchNet(page: Page, origin: string): Net {
+  const sent: string[] = [];
+  const onRequest = (r: Request) => {
+    if (carriesData({ url: r.url(), method: r.method(), type: r.resourceType(), headers: r.headers() }, origin, PII_SENT))
+      sent.push(`${r.method()} ${r.resourceType()} ${r.url()}`);
+  };
+  const onSocket = (ws: WebSocket) => sent.push(`websocket ${ws.url()}`);
+  page.on('request', onRequest);
+  page.on('websocket', onSocket);
+  return {
+    sent,
+    stop: () => {
+      page.off('request', onRequest);
+      page.off('websocket', onSocket);
+    },
+  };
+}
+/** Сверка сети на шаге: запросов с данными нет (D84, 152-ФЗ: до согласия — тем более) */
+type NetCheck = (stage: string, sent: string[]) => void;
+const noData: NetCheck = (stage, sent) => expect(sent, `${stage} — запросы с данными (D84, 70 §70.10.1)`).toEqual([]);
+
 /** Заполнить обязательные поля формы: tel, email, ИНН, текст; select — первым значением */
 async function fillRequired(form: Locator) {
   for (const el of await form.locator('input[required], textarea[required], input[name="name"], input[type="tel"]').all()) {
@@ -65,10 +94,11 @@ async function fillRequired(form: Locator) {
 type Stub = { payload?: { consent?: Record<string, unknown>; partner?: Record<string, unknown> } };
 
 /**
- * Проверка формы: согласия, обязательность, stub без сети, payload согласий, URL без ПДн. withAd — отметить и рекламное
- * согласие (у subscribe и waitlist оно обязательно — всегда true)
+ * Проверка формы: согласия, обязательность, сеть без данных до согласия и после stub, payload согласий, URL без ПДн.
+ * withAd — отметить и рекламное согласие (у subscribe и waitlist оно обязательно — всегда true); net — наблюдатель с
+ * goto, check — сверка его списка на шаге (самопроверка фикстуры копит, а не падает)
  */
-async function checkForm(page: Page, form: Locator, at: string, withAd: boolean) {
+async function checkForm(page: Page, form: Locator, at: string, withAd: boolean, net: Net, check: NetCheck = noData) {
   const pd = form.locator('input[name="consent_pd"]');
   const ad = form.locator('input[name="consent_ad"]');
   await expect(pd, `${at}: consent_pd есть`).toHaveCount(1);
@@ -102,28 +132,18 @@ async function checkForm(page: Page, form: Locator, at: string, withAd: boolean)
   expect(await page.evaluate(() => (window as unknown as { __stub: unknown[] }).__stub.length), `${at}: без consent_pd заявка ушла`).toBe(
     0,
   );
+  // до согласия (ввод и отправка без галочки) данные не уходят никуда (152-ФЗ, ревью r3·10.11)
+  check(`${at}: до согласия`, [...net.sent]);
   // с согласием ПДн (и рекламы — во втором проходе) — успех без сети
   await pd.check({ force: true });
   if (adOn) await ad.check({ force: true });
   if (id === 'partner') await form.locator('input[name="clientConsent"]').check({ force: true });
-  // D84: заявка никуда не уходит — запросов с данными нет (не GET, fetch/xhr/beacon/ws, чужой origin, переход с query);
-  // статика той же сборки после «спасибо» (шрифт, картинка) — не передача (ревью r2·10.11)
-  const origin = new URL(page.url()).origin;
-  const sent: string[] = [];
-  const onRequest = (r: import('@playwright/test').Request) => {
-    if (carriesData({ url: r.url(), method: r.method(), type: r.resourceType() }, origin))
-      sent.push(`${r.method()} ${r.resourceType()} ${r.url()}`);
-  };
-  const onSocket = (ws: import('@playwright/test').WebSocket) => sent.push(`websocket ${ws.url()}`);
-  page.on('request', onRequest);
-  page.on('websocket', onSocket);
+  // D84: заявка никуда не уходит — сеть слушается с goto (наблюдатель теста); статика той же сборки после «спасибо»
+  // (шрифт, картинка) — не передача (ревью r2·10.11); отложенная отправка (маяк по таймеру) — ловится и в конце теста
   await submit.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __stub: unknown[] }).__stub.length), { timeout: 5000 }).toBe(1);
-  // отложенная отправка (sendBeacon по таймеру после «спасибо») — тоже передача: ждём два кадра и паузу stub
   await page.waitForTimeout(450);
-  page.off('request', onRequest);
-  page.off('websocket', onSocket);
-  expect(sent, `${at}: stub — запросы с данными (D84)`).toEqual([]);
+  check(`${at}: stub`, [...net.sent]);
   const stub = await page.evaluate(() => (window as unknown as { __stub: Stub[] }).__stub[0]);
   const ver = await page.evaluate(() => ({ pd: document.documentElement.dataset.pdVer, ad: document.documentElement.dataset.adVer }));
   const c = stub?.payload?.consent ?? {};
@@ -142,7 +162,7 @@ async function checkForm(page: Page, form: Locator, at: string, withAd: boolean)
 }
 
 test.describe('[forms-consent] формы в stub', () => {
-  test.beforeEach(({}, info) => test.skip(!['chromium-360', 'chromium-1440'].includes(info.project.name), 'chromium-360 и chromium-1440'));
+  test.beforeEach(({}, info) => onlyIn(info, 'chromium-360', 'chromium-1440'));
   test.skip(!inline.length && !dialogs.size, 'в сборке нет форм заявки и эталонов форм (LeadForm convert — заглушка D125)');
 
   /**
@@ -155,6 +175,21 @@ test.describe('[forms-consent] формы в stub', () => {
     for (const i of leadIdx(await page.content())) if (await all.nth(i).isVisible()) out.push(all.nth(i));
     return out;
   };
+
+  /** Наблюдатель с goto до конца теста: в конце — пауза отложенной отправки и та же сверка (ревью r3·10.11) */
+  let net: Net | null = null;
+  test.beforeEach(({ page, baseURL }) => {
+    net = watchNet(page, new URL(baseURL ?? 'https://localhost').origin);
+  });
+  test.afterEach(async ({ page }, info) => {
+    if (!net) return;
+    if (info.status === 'passed') {
+      await page.waitForTimeout(500);
+      noData('до конца теста', [...net.sent]);
+    }
+    net.stop();
+    net = null;
+  });
 
   for (const { url, etalon } of inline)
     for (const withAd of [false, true])
@@ -169,7 +204,7 @@ test.describe('[forms-consent] формы в stub', () => {
           const form = (await leadForms(page))[i];
           expect(form, `${url}: форма ${i + 1}/${n} после перезагрузки`).toBeDefined();
           await form!.scrollIntoViewIfNeeded();
-          await checkForm(page, form!, `${url} форма ${i + 1}/${n}`, withAd);
+          await checkForm(page, form!, `${url} форма ${i + 1}/${n}`, withAd, net!);
         }
       });
 
@@ -192,6 +227,26 @@ test.describe('[forms-consent] формы в stub', () => {
         form,
         `${url} #lead ${id}`,
         id !== 'viewing', // viewing — без рекламы (ad: false, adDoc нет), прочие — с ней
+        net!,
       );
     });
+});
+
+// самопроверка спека (ревью r3·10.11): фикстура с тремя утечками — fetch POST на вводе до согласия, пиксель
+// /px.gif?phone=… своего origin после stub и маяк по таймеру; каждая видна на своём шаге. От сборки не зависит
+test('[forms-consent] самопроверка: утечки фикстуры до согласия и после stub ловятся', async ({ page, baseURL }, info) => {
+  onlyIn(info, 'chromium-1440');
+  await leakRoutes(page);
+  const net = watchNet(page, new URL(baseURL ?? 'https://localhost').origin);
+  await page.goto(LEAK_URL, { waitUntil: 'load' });
+  const stages: Record<string, string[]> = {};
+  await checkForm(page, page.locator('form').first(), 'фикстура', false, net, (stage, sent) => (stages[stage] = sent));
+  net.stop();
+  expect(stages['фикстура: до согласия'], 'до согласия: черновик заявки fetch POST').toEqual([
+    expect.stringMatching(/^POST fetch https?:\/\/[^/]+\/api\/lead-draft$/),
+  ]);
+  expect((stages['фикстура: stub'] ?? []).slice(1), 'после stub: пиксель своего origin с query и маяк').toEqual([
+    expect.stringMatching(/^GET image https?:\/\/[^/]+\/px\.gif\?phone=/),
+    expect.stringMatching(/^POST ping https?:\/\/[^/]+\/beacon$/),
+  ]);
 });

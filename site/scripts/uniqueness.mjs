@@ -8,10 +8,11 @@
 //               подгруппы ЖК — только шингл, который есть и у T07 другого ЖК. Копия: сырые шинглы (до фильтра) совпали
 //               на ≥ 90 % — ✗ при любом числе копий (фильтр шаблона съел бы массовый дубль). Своих шинглов после фильтра
 //               < 30 % — △ (текст почти весь из блоков шаблона). Лоты не проверяются
-//  [words]      слова <main> без nav, form, dialog, template, крошек, шахматки и карточек — по таблице 50 §50.13;
+//  [words]      слова <main> без nav, form, dialog, template, крошек, сетки шахматки и карточек — по таблице 50 §50.13;
 //               D94 п. 5 (шаблоны из данных) — предупреждение, остальное — ошибка; выше максимума — предупреждение.
-//               Рукописные (тело Markdown content): T03 ≥ 500 — src/content/zhk/{slug}.md, T15 ≥ 150 —
-//               src/content/pages/kvartiry/index.md. Текст content страницы — textSource() (T03, T05, T05t, T15, T16):
+//               Рукописные (тело Markdown content, по исходнику: токен данных — одно слово): T03 ≥ 500 —
+//               src/content/zhk/{slug}.md, T15 ≥ 150 — src/content/pages/kvartiry/index.md — по файлу для каждой
+//               страницы published() (и без страницы в сборке). Текст content страницы — textSource() (T03, T05, T05t, T15, T16):
 //               [words] и [text] — △, пока его файла нет или в нём меньше слов, чем нужно, и файл чужой зоны до интеграции
 //               (D112, D125); текст есть и полон — ✗. Копия — △ только у несданного шаблона
 //  [kw-stuff]   полный H1 — ≤ 2 раз в тексте выдачи (B19: T04, T05, T05t, T15, T16) и ≤ 1 в H2 (D94 п. 6)
@@ -75,13 +76,17 @@ export const textFileOf = (/** @type {{ t: string | null, path: string }} */ p) 
 /** «zhk/tz.md landings.studii» — где текст, для сообщений */
 export const whereOf = (/** @type {{ file: string, key?: string }} */ src) => `${src.file}${src.key ? ` landings.${src.key}` : ''}`;
 
-/** Слова Markdown: без комментариев, разметки и ссылок; токен {{…}} — одно слово */
+/**
+ * Слова Markdown по исходнику (рукописные 50 §50.13): без комментариев, разметки и ссылок; токен данных — одно слово:
+ * `{{d …}}` и `{lots.plans|планировка,планировки,планировок}` с любыми аргументами, кириллица тоже (ревью r3·10.11:
+ * без флага u `\w` не брал кириллицу — токен с формами считался 3–5 словами). Буква счёта — вопрос D ядру (inbox core)
+ */
 export const mdWords = (/** @type {string} */ md) =>
   words(
     md
       .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/\{\{[^}]*\}\}/g, ' токен ')
-      .replace(/\{[a-z][\w.:|,]*\}/gi, ' токен ')
+      .replace(/\{\{[^{}\n]*\}\}/gu, ' токен ')
+      .replace(/\{[a-z][^{}\n]*\}/giu, ' токен ')
       .replace(/<[^>]+>/g, ' ')
       .replace(/\]\([^)]*\)/g, ' '),
   ).length;
@@ -135,6 +140,9 @@ export const WORDS = {
 };
 const WORDS_PATH = { '/kak-kupit/eskrou/': [600, 900] };
 const CARD = /^(?:lot|zhk|plan|offer|news)-card$/;
+/** Шахматка по контракту lot: сетка `<chess-grid>`, таблица `chess-t`, строка лота списка `chess-list__i` (как карточка);
+ * «О корпусе» (chess-about) и hero шахматки — текст (ревью lot r1: префикс `chess*` съедал их, T09 = 0 слов) */
+const CHESS = new Set(['chess-t', 'chess-list__i']);
 /** Не текст страницы: навигация, формы, диалоги; header и footer статьи (H1, концовка D105) — текст, каркас — вне main */
 const NOT_TEXT = new Set(['nav', 'form', 'dialog', 'template', 'aside']);
 
@@ -148,7 +156,8 @@ export function mainText(p, { details = true, legal = true } = {}) {
     NOT_TEXT.has(n.tag) ||
     (!details && n.tag === 'details') ||
     (!legal && n.attrs['data-disclaimer'] !== undefined) ||
-    (n.attrs.class ?? '').split(/\s+/).some((c) => CARD.test(c) || c === 'crumbs' || c.startsWith('chess')) ||
+    n.tag === 'chess-grid' ||
+    (n.attrs.class ?? '').split(/\s+/).some((c) => CARD.test(c) || c === 'crumbs' || CHESS.has(c)) ||
     n.attrs['data-lot'] !== undefined;
   return textOf(p.main, skip);
 }
@@ -222,14 +231,6 @@ export function run(ctx, only = [], o = {}) {
       if (n < min && soft) r.warn('words', p.path, `слов ${n} < ${min} (D94 п. 5)`);
       else if (n < min) r.add('words', p.path, `слов ${n} < ${min}`, textWait(p));
       if (max && n > max) r.warn('words', p.path, `слов ${n} > ${max}`);
-    }
-    // рукописные T03, T15 (50 §50.13); T05, T05t, T16 — [facet-text] по строкам landings
-    const hw = p.t === 'T03' || p.t === 'T15' ? textOfPage(p) : null;
-    if (hw) {
-      const rel = `src/content/${hw.src.file}`;
-      const wait = pend(p) ?? ownerWait(hw.src, hw.n);
-      if (hw.n === null) r.add('words', p.path, `нет рукописного текста ${rel} (≥ ${hw.src.need} слов, 50 §50.13)`, wait);
-      else if (hw.n < hw.src.need) r.add('words', p.path, `рукописных ${hw.n} < ${hw.src.need} (${rel}, 50 §50.13)`, wait);
     }
     if (['T04', 'T05', 'T05t', 'T15', 'T16'].includes(p.t ?? '') && p.h1) {
       const body = textOf(
@@ -314,6 +315,20 @@ export function run(ctx, only = [], o = {}) {
         }
       }
     }
+  }
+
+  // рукописные T03, T15 (50 §50.13) — по файлу content, как [facet-text] (ревью r3·10.11): страницы ЖК может не быть в
+  // сборке зоны content, а ✗ должен быть виден в её accept, а не только на интеграции; шаблон страницы тексту не помеха
+  const hwPages = new Map(idx.filter((p) => p.t === 'T03' || p.t === 'T15').map((p) => [p.path, p]));
+  for (const x of ctx.pubs?.values() ?? [])
+    if ((x.t === 'T03' || x.t === 'T15') && x.ix === 'i' && !hwPages.has(x.path)) hwPages.set(x.path, x);
+  for (const p of dir ? hwPages.values() : []) {
+    const hw = textOfPage(p);
+    if (!hw) continue;
+    const rel = `src/content/${hw.src.file}`;
+    const wait = ownerWait(hw.src, hw.n);
+    if (hw.n === null) r.add('words', p.path, `нет рукописного текста ${rel} (≥ ${hw.src.need} слов, 50 §50.13)`, wait);
+    else if (hw.n < hw.src.need) r.add('words', p.path, `рукописных ${hw.n} < ${hw.src.need} (${rel}, 50 §50.13)`, wait);
   }
 
   // [facet-text]: тот же textSource и та же причина ожидания, что у [words] и [text]

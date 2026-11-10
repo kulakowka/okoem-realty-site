@@ -934,8 +934,8 @@
     "id": "seo-assert r1·10.11: oneTruth: Dz price без asOf",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "if (bad) S('price-sync', `Dz price «${bad[0]}» ≠ asOf «${asOf}»`, dz);",
-    "to": "if (false) S('price-sync', `Dz price «${bad[0]}» ≠ asOf «${asOf}»`, dz);"
+    "from": "if (bad) S('price-sync', `Dz price «${bad.text}» ≠ asOf «${asOf}»`, dz);",
+    "to": "if (false) S('price-sync', `Dz price «${bad.text}» ≠ asOf «${asOf}»`, dz);"
   },
   {
     "id": "seo-assert r1·10.11: oneTruth: description без asOf",
@@ -969,7 +969,7 @@
     "id": "seo-assert r1·10.11: oneTruth: ZhkCard без data-count",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "    if (cnt && /^\\d+$/.test(cnt.attrs['data-count'] ?? '') && Number(cnt.attrs['data-count']) !== zs.count)",
+    "from": "    if (/^\\d+$/.test(n.attrs['data-count'] ?? '') && Number(n.attrs['data-count']) !== want.count)",
     "to": "    if (false)"
   },
   {
@@ -1235,7 +1235,7 @@
     "id": "seo-assert r1·10.11: «одна правда» не видит заглушек",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "const S = (rule, msg, node) => r.add(rule, u, msg, pend ?? (ctx.integrated ? null : stubOf(node, ctx.stubs)));",
+    "from": "const S = (rule, msg, node) => r.add(rule, u, msg, pend ?? (ctx.integrated ? null : stubOf(node, ctx.stubs, p.t)));",
     "to": "const S = (rule, msg, node) => r.add(rule, u, msg, pend);"
   },
   {
@@ -1354,7 +1354,7 @@
     "id": "seo-assert r2·10.11: Dz price без asOf — не ошибка",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "else if (!t.includes(asOf)) S('price-sync'",
+    "from": "else if (!dates.length) S('price-sync'",
     "to": "else if (false) S('price-sync'"
   },
   {
@@ -1410,36 +1410,36 @@
     "id": "seo-assert r2·10.11: description T08 не сверяется",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "if (v && x !== v.price && x !== v.old) E(",
-    "to": "if (false) E("
+    "from": "for (const x of rubsOf(t)) if (!ok(x))",
+    "to": "for (const x of rubsOf(t)) if (false)"
   },
   {
     "id": "seo-assert r2·10.11: портфель: первое число",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "if (countOf(t) !== total.count) S('count-sync'",
-    "to": "if (false) S('count-sync'"
+    "from": "else if (got !== want.count) S('count-sync'",
+    "to": "else if (false) S('count-sync'"
   },
   {
     "id": "seo-assert r2·10.11: портфель: пара",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "if (pair && num(pair[1]) + num(pair[3]) !== total.count)",
-    "to": "if (false)"
+    "from": "else if (pair && want.flats === undefined && pair.flats + pair.th !== want.count)",
+    "to": "else if (false)"
   },
   {
     "id": "seo-assert r2·10.11: сравнение ЖК: квартиры",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "if (cnt && countOf(textOf(cnt)) !== zs.count)",
-    "to": "if (false)"
+    "from": "if (cnt) countSync(cnt, zs, what, tr, 'квартир');",
+    "to": "if (false) countSync(cnt, zs, what, tr, 'квартир');"
   },
   {
     "id": "seo-assert r2·10.11: сравнение ЖК: data-price",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "if (price && /^\\d+$/.test(price.attrs['data-price'] ?? '') && Number(price.attrs['data-price']) !== zs.min)\n        S('price-sync', `«Сравнение ЖК»",
-    "to": "if (false)\n        S('price-sync', `«Сравнение ЖК»"
+    "from": "    if (/^\\d+$/.test(n.attrs['data-price'] ?? '') && Number(n.attrs['data-price']) !== min)",
+    "to": "    if (false)"
   },
   {
     "id": "seo-assert r2·10.11: description: в N ЖК",
@@ -1452,15 +1452,15 @@
     "id": "seo-assert r2·10.11: countFrom: без «до»",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "(от|до) (\\\\d+(?:,\\\\d+)?) млн ₽",
-    "to": "(от) (\\\\d+(?:,\\\\d+)?) млн ₽"
+    "from": "(от|до) (\\\\d+(?:,\\\\d+)?) млн (?:₽",
+    "to": "(от) (\\\\d+(?:,\\\\d+)?) млн (?:₽"
   },
   {
     "id": "seo-assert r2·10.11: countOf: «N квартир и M квартир» — пара",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "if (pair && pair[2] !== pair[4] && pair.index",
-    "to": "if (pair && pair.index"
+    "from": "if (!m || m[2] === m[4]) return null;",
+    "to": "if (!m) return null;"
   },
   {
     "id": "seo-assert r2·10.11: stubOfHtml: заглушка и на интеграции",
@@ -1550,8 +1550,8 @@
     "id": "lint-ads r2·10.11: «+7» в подсказке — не телефон",
     "gate": "lint-ads",
     "file": "scripts/lint-ads.mjs",
-    "from": "(PD_LABEL.test(normalize(t)) || PHONE_HINT.test(normalize(t)))",
-    "to": "PD_LABEL.test(normalize(t))"
+    "from": "(PD_LABEL.test(normalize(t)) || PHONE_HINT.test(normalize(t)) || HANDLE_HINT.test(normalize(t)))",
+    "to": "(PD_LABEL.test(normalize(t)) || HANDLE_HINT.test(normalize(t)))"
   },
   {
     "id": "lint-ads r2·10.11: мессенджеры — не ПДн",
@@ -1592,8 +1592,8 @@
     "id": "lint-ads r2·10.11: carriesData: переход с query",
     "gate": "lint-ads",
     "file": "scripts/lint-ads.mjs",
-    "from": "(req.type.toLowerCase() === 'document' && u.search !== '')",
-    "to": "false"
+    "from": "    u.search !== '' ||\n",
+    "to": ""
   },
   {
     "id": "lint-ads r2·10.11: carriesData: data: — сеть",
@@ -1650,5 +1650,467 @@
     "file": "scripts/feeds-assert.mjs",
     "from": "encoding=([\"'])[Uu][Tt][Ff]-8\\2",
     "to": "encoding=([\"'])UTF-8\\2"
+  },
+  {
+    "id": "seo-assert r3·10.11: S14 «Сравнение ЖК» T16 — весь ЖК, не фасет",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "const facet = p.t === 'T16' ?",
+    "to": "const facet = false ?"
+  },
+  {
+    "id": "seo-assert r3·10.11: S15 «Сравнение ЖК» — только ячейка cat-zk__n",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": " ?? cells.find((x) => /^\\d[\\d ]*$/.test(norm(textOf(x))))",
+    "to": ""
+  },
+  {
+    "id": "seo-assert r3·10.11: S9 старая цена — только <del>",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "x.tag === 'del' || x.tag === 's') ||",
+    "to": "x.tag === 'del') ||"
+  },
+  {
+    "id": "seo-assert r3·10.11: S7 description T08: старая цена — ✗",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "const ok = (x) => x === v.price || x === v.old;",
+    "to": "const ok = (x) => x === v.price;"
+  },
+  {
+    "id": "seo-assert r3·10.11: S2 countOf: пара не первым счётом",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (pair && (!first || pair.at <= first.index))",
+    "to": "if (pair)"
+  },
+  {
+    "id": "seo-assert r3·10.11: S16 PlanCard: «1 234 свободно» по хвосту",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "const free = new RegExp(`${NUM} свободн\\\\p{L}*`, 'u')",
+    "to": "const free = new RegExp(`(\\\\d+) свободн\\\\p{L}*`, 'u')"
+  },
+  {
+    "id": "seo-assert r3·10.11: Dz: дата не по формату — не ошибка",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "const bad = dates.find((x) => x.date !== asOf);",
+    "to": "const bad = dates.find((x) => x.date !== null && x.date !== asOf);"
+  },
+  {
+    "id": "seo-assert r3·10.11: Dz: «Цены 11 ноября» без «на» — не дата",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (!head[2] && !/^\\d/.test(tail)) continue;",
+    "to": "if (!head[2]) continue;"
+  },
+  {
+    "id": "seo-assert r3·10.11: Dz: дата без границы числа справа",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "\\\\d{4})(?![\\\\d])`, 'u');",
+    "to": "\\\\d{4})`, 'u');"
+  },
+  {
+    "id": "seo-assert r3·10.11: countOf: первое число, не при существительном",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "const first = new RegExp(COUNTED.source, 'u').exec(t);",
+    "to": "const first = new RegExp(NUM, 'u').exec(t);"
+  },
+  {
+    "id": "seo-assert r3·10.11: countOf: несколько чисел без существительного — первое",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "return nums.length === 1 ? num(nums[0][1]) : undefined;",
+    "to": "return nums.length ? num(nums[0][1]) : undefined;"
+  },
+  {
+    "id": "seo-assert r3·10.11: countFrom: без разделителей «, — по цене»",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "[,:]?(?: [—–-])?(?: по цен\\\\p{L}*)? (от|до)",
+    "to": " (от|до)"
+  },
+  {
+    "id": "seo-assert r3·10.11: countFrom: без «руб.»",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "млн (?:₽|руб\\\\.|рубл\\\\p{L}*)`,",
+    "to": "млн ₽`,"
+  },
+  {
+    "id": "seo-assert r3·10.11: description не разобрано — тишина",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "} else if (scope?.count && countFromMissed(p.description ?? ''))",
+    "to": "} else if (false)"
+  },
+  {
+    "id": "seo-assert r3·10.11: счётчик не разобран — тишина",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (got === undefined) W('count-sync'",
+    "to": "if (false) W('count-sync'"
+  },
+  {
+    "id": "seo-assert r3·10.11: пара — не по видам",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (pair && want.flats !== undefined && (pair.flats !== want.flats || pair.th !== want.th))",
+    "to": "if (false)"
+  },
+  {
+    "id": "seo-assert r3·10.11: T02 без сводки в hero — тишина",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (p.t === 'T02' && !inHero.length) S(",
+    "to": "if (false) S("
+  },
+  {
+    "id": "seo-assert r3·10.11: сводка — только по полному data-queue",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "for (const n of new Set([...inHero, ...all]))",
+    "to": "for (const n of new Set([...all]))"
+  },
+  {
+    "id": "seo-assert r3·10.11: T16 без «Сравнения ЖК» — тишина",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (p.t === 'T16' && !seen)",
+    "to": "if (false)"
+  },
+  {
+    "id": "seo-assert r3·10.11: «Сравнение ЖК» — только по классу",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "(p.t !== 'T02' && !lotRow(tr) && !!zhkOf(tr) && !!find(tr, (x) => x.attrs['data-price'] !== undefined))",
+    "to": "false"
+  },
+  {
+    "id": "seo-assert r3·10.11: «Сравнение ЖК» — строка лота тоже",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "(p.t !== 'T02' && !lotRow(tr) && ",
+    "to": "(p.t !== 'T02' && "
+  },
+  {
+    "id": "seo-assert r3·10.11: «Сравнение ЖК» без числа квартир — тишина",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "      else S('count-sync', `${what}: нет ячейки с числом квартир`, tr);\n",
+    "to": ""
+  },
+  {
+    "id": "seo-assert r3·10.11: карточка без data-lot — не сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (ids.size === 1) return { id: String([...ids][0]), head: false };",
+    "to": "if (false) return { id: String([...ids][0]), head: false };"
+  },
+  {
+    "id": "seo-assert r3·10.11: карточка с двумя лотами — первый",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (ids.size === 1) return",
+    "to": "if (ids.size >= 1) return"
+  },
+  {
+    "id": "seo-assert r3·10.11: факты T08: № не сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (no && v.number != null && no[1] !== String(v.number))",
+    "to": "if (false)"
+  },
+  {
+    "id": "seo-assert r3·10.11: факты T08: площадь — допуск 0,5",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "Math.abs(dec(area[1]) - v.area) > 0.051",
+    "to": "Math.abs(dec(area[1]) - v.area) > 0.5"
+  },
+  {
+    "id": "seo-assert r3·10.11: факты T08: этаж не сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (floor && v.floor != null && Number(floor[1]) !== v.floor)",
+    "to": "if (false)"
+  },
+  {
+    "id": "seo-assert r3·10.11: факты T08: этажность не сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (floor?.[2] && v.floors != null && Number(floor[2]) !== v.floors)",
+    "to": "if (false)"
+  },
+  {
+    "id": "seo-assert r3·10.11: факты T08: корпус не сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (k && v.korpus != null && Number(k[1]) !== v.korpus)",
+    "to": "if (false)"
+  },
+  {
+    "id": "seo-assert r3·10.11: факты T08: участок не сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (plot && v.plot != null && Math.abs(dec(plot[1]) - Math.round(v.plot / 10) / 10) > 1e-9)",
+    "to": "if (false)"
+  },
+  {
+    "id": "seo-assert r3·10.11: факты T08: «млн ₽» не сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (!near(v.price) && !near(v.old)) out.push(",
+    "to": "if (false) out.push("
+  },
+  {
+    "id": "seo-assert r3·10.11: факты T08: title не сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "        ['title', p.title ?? ''],\n",
+    "to": ""
+  },
+  {
+    "id": "seo-assert r3·10.11: ZhkCard presale не сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "(d.statsFor('T03', { zhk: slug }) ?? d.presaleOf?.(slug) ?? null)",
+    "to": "(d.statsFor('T03', { zhk: slug }) ?? null)"
+  },
+  {
+    "id": "seo-assert r3·10.11: заглушка: шаблон не учитывается",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "    if (s.ts && t && !s.ts.includes(t)) continue;\n",
+    "to": ""
+  },
+  {
+    "id": "seo-assert r3·10.11: заглушка for: владелец — по zones.json",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "const owner = s.for ?? Object.keys(zones)",
+    "to": "const owner = Object.keys(zones)"
+  },
+  {
+    "id": "seo-assert r3·10.11: заглушка for: своя зона — не заглушка",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (!owner || (!s.for && owner === zone)) continue;",
+    "to": "if (!owner || owner === zone) continue;"
+  },
+  {
+    "id": "lint-ads r3·10.11: L1 подсказка «8 …» — не телефон",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "(?:\\+7|8)[\\s(‐–-]*${PD}{3}",
+    "to": "\\+7[\\s(‐–-]*${PD}{3}"
+  },
+  {
+    "id": "lint-ads r3·10.11: подсказка — без групп 2-2 (цена «8 950 000» — телефон)",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "${PD}{3}[\\s‐–-]*${PD}{2}[\\s‐–-]*${PD}{2}(?![\\d₽])",
+    "to": "${PD}{3}"
+  },
+  {
+    "id": "lint-ads r3·10.11: голое «+7» — не телефон",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "|^\\s*\\+7[\\s(]*$`,",
+    "to": "`,"
+  },
+  {
+    "id": "lint-ads r3·10.11: «@ник» — не ПДн",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": " || HANDLE_HINT.test(normalize(t))))",
+    "to": "))"
+  },
+  {
+    "id": "lint-ads r3·10.11: «е-mail» кириллицей — не ПДн",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "|[eе]-?m[aа][iі]l|",
+    "to": "|e-?mail|"
+  },
+  {
+    "id": "lint-ads r3·10.11: «как с вами связаться» — не ПДн",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "|как (?:с )?вам(?:и)? (?:связаться|позвонить|написать)|",
+    "to": "|"
+  },
+  {
+    "id": "lint-ads r3·10.11: L11 без patronymic",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "'middlename', 'patronymic', 'fio'",
+    "to": "'middlename', 'fio'"
+  },
+  {
+    "id": "lint-ads r3·10.11: L14 без «вайбер»",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "|viber|вайбер\\p{L}*",
+    "to": "|viber"
+  },
+  {
+    "id": "lint-ads r3·10.11: L3 без impp",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "|email|impp)$/;",
+    "to": "|email)$/;"
+  },
+  {
+    "id": "lint-ads r3·10.11: L8 about: — сеть",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "const LOCAL_URL = /^(?:data|blob|about):/i;",
+    "to": "const LOCAL_URL = /^(?:data|blob):/i;"
+  },
+  {
+    "id": "lint-ads r3·10.11: ПДн в пути — не данные",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "    leaks(raw) ||\n",
+    "to": ""
+  },
+  {
+    "id": "lint-ads r3·10.11: ПДн в заголовке — не данные",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "    leaks(raw) ||\n    leaks(headers)\n",
+    "to": "    leaks(raw)\n"
+  },
+  {
+    "id": "lint-ads r3·10.11: номер с разделителями в пути — не данные",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "(/^\\d{10,}$/.test(v) && digits.includes(v))",
+    "to": "false"
+  },
+  {
+    "id": "lint-ads r3·10.11: GET fetch своего origin — данные",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "const DATA_TYPES = new Set(['ping',",
+    "to": "const DATA_TYPES = new Set(['fetch', 'ping',"
+  },
+  {
+    "id": "lint-ads r3·10.11: сводка портфеля — очереди не сверяются",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "if (what === '[data-count]' && PORTFOLIO_T.has(p.t ?? '') && !inZhkCard && inHero(p, e))",
+    "to": "if (false)"
+  },
+  {
+    "id": "lint-ads r3·10.11: сводка портфеля — любой счётчик T02",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "return !!sec && !!closest(e, (x) => x === sec);",
+    "to": "return true;"
+  },
+  {
+    "id": "lint-ads r3·10.11: счётчик ZhkCard — очереди не сверяются",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": " || (what === '[data-count]' && inZhkCard)) {",
+    "to": ") {"
+  },
+  {
+    "id": "uniqueness r3·10.11: U8 токены {x.y} — слова",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "      .replace(/\\{[a-z][^{}\\n]*\\}/giu, ' токен ')\n",
+    "to": ""
+  },
+  {
+    "id": "uniqueness r3·10.11: токен без кириллицы в аргументах",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "/\\{[a-z][^{}\\n]*\\}/giu",
+    "to": "/\\{[a-z][\\w.:|,]*\\}/gi"
+  },
+  {
+    "id": "uniqueness r3·10.11: {{…}} — не токен",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "      .replace(/\\{\\{[^{}\\n]*\\}\\}/gu, ' токен ')\n",
+    "to": ""
+  },
+  {
+    "id": "uniqueness r3·10.11: рукописные — только страницы сборки",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "for (const x of ctx.pubs?.values() ?? [])",
+    "to": "for (const x of [])"
+  },
+  {
+    "id": "uniqueness r3·10.11: рукописные ждут шаблон T03",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "    const wait = ownerWait(hw.src, hw.n);\n    if (hw.n === null) r.add('words', p.path, `нет рукописного",
+    "to": "    const wait = pend(p) ?? ownerWait(hw.src, hw.n);\n    if (hw.n === null) r.add('words', p.path, `нет рукописного"
+  },
+  {
+    "id": "uniqueness r3·10.11: <chess-grid> — текст",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "    n.tag === 'chess-grid' ||\n",
+    "to": ""
+  },
+  {
+    "id": "uniqueness r3·10.11: строка списка лотов шахматки — текст",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "const CHESS = new Set(['chess-t', 'chess-list__i']);",
+    "to": "const CHESS = new Set(['chess-t']);"
+  },
+  {
+    "id": "uniqueness r3·10.11: таблица chess-t вне сетки — текст",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "const CHESS = new Set(['chess-t', 'chess-list__i']);",
+    "to": "const CHESS = new Set(['chess-list__i']);"
+  },
+  {
+    "id": "link-graph r3·10.11: G5 правило ждёт D — ✗",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "const wait = pend ?? rule.wait ?? null;",
+    "to": "const wait = pend;"
+  },
+  {
+    "id": "link-graph r3·10.11: якорь не сверяется",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "    if (hash !== null && (a.href.includes('#') ? a.href.slice(a.href.indexOf('#')) : '') !== hash) continue;\n",
+    "to": ""
+  },
+  {
+    "id": "link-graph r3·10.11: правило без якоря #raschet",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "          hash: '#raschet',\n",
+    "to": ""
+  },
+  {
+    "id": "link-graph r3·10.11: run() не передаёт якорь",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "rule.within || rule.areas || rule.outside || rule.hash",
+    "to": "rule.within || rule.areas || rule.outside"
+  },
+  {
+    "id": "feeds-assert r3·10.11: F4 сотки — floor",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "String(Math.round((m2 / 100) * 100) / 100)",
+    "to": "String(Math.floor((m2 / 100) * 100) / 100)"
   }
 ]

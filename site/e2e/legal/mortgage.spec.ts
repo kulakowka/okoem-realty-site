@@ -2,21 +2,37 @@
 // с [data-ad="mortgage"] (до 6) при 360, 390, 768, 1280, 1440 и в матрице состояний: дети 1/5, взнос 20/50 %, срок 3/30,
 // без страхования, рыночная программа, комбо (кредит сверх лимита семейной; у программы без комбинаций — «Лимит
 // программы — …»), выше maxLoan, ошибка ввода и «комбо + ошибка» (худшее, 70 §70.4.6) — 360 и 1440, худшее — и на 390,
-// 768, 1280 (все 5 ширин × худшее, ревью r2·10.11). Проверки: один
+// 768, 1280 (все 5 ширин × худшее, ревью r2·10.11). Состояния семейной (дети, комбо, выше maxLoan, комбо + ошибка)
+// сначала включают её радио prog=family — и там, где по умолчанию рыночная (T18 ipoteka, дорогие лоты: ревью r3·10.11);
+// нет радио — пропуск состояния с причиной (аннотация warning). Кредит состояния — интервал по программам data (лимит
+// семейной на 1 ребёнка, maxLoan, minLoan): поле цены есть — цена под взнос; цена лота фиксирована — подбор взноса 20–90 %
+// (недостижимо — пропуск с причиной; худшее на промежуточных ширинах — тогда «комбо»). Проверки: один
 // блок; первая цифра — в .ad-psk; кегль и насыщенность .ad-psk ≥ узлов с цифрой вне результата (и подписей полей:
 // label, legend — 70 §70.4.2 «поля»), .ad-psk-calc ≥ узлов результата и раньше платежа; .ad-psk = pskRange() (контракт
-// data, 70 §70.4.3) и не меняется от ввода; кредитор, дата; пересчёт — ждём, пока замер не перестанет меняться;
-// .ad-warn × 2: каждая во всю ширину секции, ≥ 5 % площади, padding-block ≤ 12, строки ≥ 70 % высоты, без min-block-size;
-// высота худшего состояния ≤ 1 400 (360) и ≤ 900 (1440); нет order, grid-area, *-reverse; вне [data-ad] нет AD_RE.
-// Сданный эталон без блока — ✗; pending — skip; блок в заглушке чужой зоны (<Raschet> buy, D125) — skip до интеграции.
-// Один проект (chromium-1440) — ширины перебираем.
+// data, 70 §70.4.3) и не меняется от ввода в той же программе; кредитор, дата; пересчёт — ждём, пока замер не перестанет
+// меняться; .ad-warn × 2: каждая во всю ширину секции, ≥ 5 % площади, padding-block ≤ 12, строки ≥ 70 % высоты, без
+// min-block-size; высота худшего состояния ≤ 1 400 (360) и ≤ 900 (1440); нет order, grid-area, *-reverse; вне [data-ad]
+// нет AD_RE. Сданный эталон без блока — ✗; pending — skip; блок в заглушке чужой зоны (<Raschet> buy на лоте, Г1 —
+// content/GuideRaschet вместо buy/MortgageSection, D125) — skip до интеграции.
+// Один проект (chromium-1440, onlyIn) — ширины перебираем.
 import { expect, test } from '../fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
 import { pskRange } from '../../scripts/catalog/calc/ref.ts';
 import { adHits } from '../../scripts/lint-ads.mjs';
 import { getCatalog } from '../../src/lib/catalog/load.ts';
 import { mortgagePrograms } from '../../src/lib/catalog/indexes.ts';
-import { MORTGAGE_EXTRA, MORTGAGE_KEYS, WIDTHS, etalons, isAd, pagesFor, requireEtalon, stubAt, textOutsideAd } from './legal-ctx.ts';
+import {
+  MORTGAGE_EXTRA,
+  MORTGAGE_KEYS,
+  WIDTHS,
+  etalons,
+  isAd,
+  onlyIn,
+  pagesFor,
+  requireEtalon,
+  stubAt,
+  textOutsideAd,
+} from './legal-ctx.ts';
 
 const HAS = (h: string) => /data-ad="mortgage"/.test(h);
 const pages = pagesFor(HAS, etalons(MORTGAGE_KEYS, MORTGAGE_EXTRA));
@@ -31,11 +47,29 @@ const PSK_TEXT = {
   market: fmt(pskRange('market', mortgagePrograms(cat), rates)),
 };
 
-/** Состояние калькулятора: имя и ввод; ввод сначала проверяет, что поле есть (toHaveCount ≥ 1) */
+/** Программы data для интервалов кредита состояний: лимит семейной на 1 ребёнка, maxLoan семейной, minLoan */
+const PROGS = mortgagePrograms(cat).programs;
+const progData = (id: 'family' | 'market') => {
+  const x = PROGS.find((q) => q.id === id);
+  if (!x) throw new Error(`mortgage-programs: нет программы ${id}`);
+  return x;
+};
+const FAM = progData('family');
+const MKT = progData('market');
+const LIMIT1 = FAM.rates?.find((r) => r.children === 1)?.limit ?? NaN; // лимит семейной на 1 ребёнка (комбо — сверх него)
+const MAX_LOAN = FAM.maxLoan ?? NaN; // «Семейная — при кредите до …»
+const MIN_LOAN = Math.min(FAM.minLoan, MKT.minLoan); // ниже — ошибка любой программы
+if (![LIMIT1, MAX_LOAN].every(Number.isFinite)) throw new Error('mortgage-programs: у семейной нет лимита на 1 ребёнка или maxLoan');
+
+type Prog = 'family' | 'market';
+/** Причина пропуска состояния или null — ввод сделан */
+type Skip = string | null;
+/** Состояние калькулятора: имя, программа и ввод; ввод сначала проверяет, что поле есть (toHaveCount ≥ 1) */
 type State = {
   name: string;
-  prog?: 'family' | 'market';
-  apply: (sec: Locator) => Promise<void>;
+  /** программа состояния: включается радио prog до ввода; без prog — программа страницы по умолчанию */
+  prog?: Prog;
+  apply: (sec: Locator) => Promise<Skip | void>;
   /** что должно быть видно после ввода: ошибка ввода (.calc__issue) или комбо — два договора либо «Лимит программы» */
   expect?: 'issue' | 'combo';
 };
@@ -65,9 +99,56 @@ const price = (v: number) => async (sec: Locator) => {
   await f.fill(String(v));
   await f.dispatchEvent('change');
 };
+/** Программа калькулятора: отмеченное радио prog или скрытое поле одной программы */
+const progIn = (sec: Locator) =>
+  sec.evaluate(
+    (el) =>
+      (el.querySelector<HTMLInputElement>('input[name="prog"]:checked, input[type="hidden"][name="prog"]')?.value ?? null) as Prog | null,
+  );
+/** Включить программу: радио prog=… есть — выбрать; уже она (одна программа) — ничего; нет — причина пропуска */
+async function useProg(sec: Locator, prog: Prog): Promise<Skip> {
+  if ((await progIn(sec)) === prog) return null;
+  const r = sec.locator(`input[type="radio"][name="prog"][value="${prog}"]`);
+  if (!(await r.count())) return `в калькуляторе нет программы ${prog === 'family' ? 'семейной' : 'рыночной'} (радио prog=${prog})`;
+  await setBox(r.first(), true);
+  return null;
+}
+/**
+ * Кредит в интервале (lo, hi]: поле цены есть — взнос down и цена под середину интервала (выше hi = ∞ — 1,2 × lo); цена
+ * лота фиксирована (`mortgage-calc[data-json].price`) — взнос из диапазона ползунка, ближайший к середине; недостижимо —
+ * причина пропуска
+ */
+const loan =
+  (lo: number, hi: number, down: number) =>
+  async (sec: Locator): Promise<Skip> => {
+    const mid = Number.isFinite(hi) ? (lo + hi) / 2 : lo * 1.2;
+    if (await sec.locator('input[name="price"]').count()) {
+      await range('down', down)(sec);
+      await price(Math.round(mid / (1 - down / 100) / 1000) * 1000)(sec);
+      return null;
+    }
+    const fix = await sec.evaluate((el) => {
+      const json = el.querySelector('[data-json]')?.getAttribute('data-json');
+      const d = el.querySelector<HTMLInputElement>('input[type=range][name="down"]');
+      return { price: json ? Number((JSON.parse(json) as { price?: number }).price) : NaN, min: Number(d?.min), max: Number(d?.max) };
+    });
+    if (![fix.price, fix.min, fix.max].every(Number.isFinite)) return 'нет поля цены и цены расчёта (data-json) — кредит не задать';
+    const m = Math.min(10_000, (Number.isFinite(hi) ? hi - lo : lo) / 10); // запас от границ: округление взноса калькулятором
+    let best: { d: number; gap: number } | null = null;
+    for (let d = fix.min; d <= fix.max; d++) {
+      const l = fix.price * (1 - d / 100);
+      if (l > lo + m && l <= hi - m && (!best || Math.abs(l - mid) < best.gap)) best = { d, gap: Math.abs(l - mid) };
+    }
+    if (!best) {
+      const rub = (x: number) => (Number.isFinite(x) ? `${String(Math.round(x / 1e5) / 10).replace('.', ',')} млн` : '∞');
+      return `цена ${rub(fix.price)} ₽ фиксирована: взнос ${fix.min}–${fix.max} % не даёт кредит в (${rub(lo)}; ${rub(hi)}]`;
+    }
+    await range('down', best.d)(sec);
+    return null;
+  };
 const STATES: State[] = [
-  { name: 'дети 1', apply: radio('children', '1') },
-  { name: 'дети 5', apply: radio('children', '5') },
+  { name: 'дети 1', prog: 'family', apply: radio('children', '1') },
+  { name: 'дети 5', prog: 'family', apply: radio('children', '5') },
   { name: 'взнос 20 %', apply: range('down', 20) },
   { name: 'взнос 50 %', apply: range('down', 50) },
   { name: 'срок 3', apply: range('term', 3) },
@@ -76,28 +157,28 @@ const STATES: State[] = [
     name: 'без страхования',
     apply: async (sec) => setBox(await need(sec.locator('input[name="ins"]'), 'ins'), false),
   },
+  // комбо: кредит сверх лимита семейной на 1 ребёнка, остаток рыночной — не меньше её minLoan, всё — не выше maxLoan
   {
     name: 'комбо: кредит сверх лимита',
+    prog: 'family',
     expect: 'combo',
-    apply: async (sec) => (await radio('children', '1')(sec), await range('down', 20)(sec), await price(25_000_000)(sec)),
+    apply: async (sec) => (await radio('children', '1')(sec), loan(LIMIT1 + MKT.minLoan, MAX_LOAN, 20)(sec)),
   },
-  { name: 'выше maxLoan', expect: 'issue', apply: async (sec) => (await range('down', 20)(sec), await price(45_000_000)(sec)) },
-  // ошибка ввода (70 §70.4.5): кредит ниже минимума — одна строка вместо договоров
-  {
-    name: 'ошибка: кредит ниже минимума',
-    expect: 'issue',
-    apply: async (sec) => (await range('down', 90)(sec), await price(1_000_000)(sec)),
-  },
-  // комбо + ошибка — худшее состояние 70 §70.4.6: сверх лимита на остаток ниже минимального кредита
+  // выше maxLoan — только у семейной (у рыночной maxLoan нет: ревью r3·10.11)
+  { name: 'выше maxLoan', prog: 'family', expect: 'issue', apply: loan(MAX_LOAN, Infinity, 20) },
+  // ошибка ввода (70 §70.4.5): кредит ниже минимума — одна строка вместо договоров (любая программа)
+  { name: 'ошибка: кредит ниже минимума', expect: 'issue', apply: loan(0, MIN_LOAN, 90) },
+  // комбо + ошибка — худшее состояние 70 §70.4.6: сверх лимита на остаток ниже минимального кредита рыночной
   {
     name: 'комбо + ошибка',
+    prog: 'family',
     expect: 'issue',
-    apply: async (sec) => (await radio('children', '1')(sec), await range('down', 20)(sec), await price(15_125_000)(sec)),
+    apply: async (sec) => (await radio('children', '1')(sec), loan(LIMIT1, LIMIT1 + MKT.minLoan, 20)(sec)),
   },
-  { name: 'рыночная', prog: 'market', apply: radio('prog', 'market') },
+  { name: 'рыночная', prog: 'market', apply: async () => null },
 ];
-/** Худшее состояние 70 §70.4.6 — оно же на промежуточных ширинах 390, 768, 1280 */
-const WORST = 'комбо + ошибка';
+/** Худшее состояние 70 §70.4.6 — оно же на промежуточных ширинах 390, 768, 1280; недостижимо (цена лота) — «комбо» */
+const WORST = ['комбо + ошибка', 'комбо: кредит сверх лимита'];
 /** Ошибки ввода calc-view (70 §70.4.5): выше maxLoan, лимит без комбо, минимум кредита или взноса */
 const ISSUE = /^(?:Семейная — при кредите до |Лимит программы — |Кредит — от )/u;
 
@@ -259,16 +340,11 @@ async function settled(page: Page): Promise<M> {
   return m;
 }
 
-/** Программа по умолчанию (отмеченный prog) — для сверки ПСК */
-const progOf = (page: Page) =>
-  page.evaluate(
-    () =>
-      (document.querySelector<HTMLInputElement>('[data-ad="mortgage"] input[name="prog"]:checked')?.value ?? null) as
-        'family' | 'market' | null,
-  );
+/** Программа калькулятора страницы (отмеченный prog или скрытое поле) — для сверки ПСК */
+const progOf = (page: Page) => progIn(page.locator('[data-ad="mortgage"]'));
 
 test.describe('[ad-disclosure] раскрытие ипотеки', () => {
-  test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium-1440', 'ширины перебираются в одном проекте'));
+  test.beforeEach(({}, info) => onlyIn(info, 'chromium-1440'));
 
   for (const { url, etalon } of pages)
     test(`${etalon ? `${etalon.key} ` : ''}${url}`, async ({ page }) => {
@@ -290,36 +366,52 @@ test.describe('[ad-disclosure] раскрытие ипотеки', () => {
           )
           .toEqual([]);
       }
+      // пропуск состояния — предупреждение отчёта с причиной (одно на состояние страницы, не на ширину)
+      const skipped = new Map<string, string>();
+      const note = (st: string, reason: string) => {
+        if (skipped.has(st)) return;
+        skipped.set(st, reason);
+        test.info().annotations.push({ type: 'warning', description: `[ad-disclosure] ${url}: состояние «${st}» не измерено — ${reason}` });
+      };
+      /** Состояние на ширине: загрузка, программа, ввод, замер; причина пропуска — null */
+      const run = async (w: number, st: State): Promise<M | null> => {
+        await page.setViewportSize({ width: w, height: 900 });
+        await page.goto(url, { waitUntil: 'load' });
+        const sec = page.locator('[data-ad="mortgage"]');
+        const prog0 = await progOf(page);
+        const psk0 = (await sec.locator('.ad-psk').textContent())
+          ?.replace(/[⁠­]/g, '')
+          .replace(/[\s  ]+/g, ' ')
+          .trim();
+        const skip = (st.prog ? await useProg(sec, st.prog) : null) ?? ((await st.apply(sec)) || null);
+        if (skip) return (note(st.name, skip), null);
+        const m = await settled(page);
+        const at = `${url} @${w} · ${st.name}`;
+        const prog = await progOf(page);
+        if (st.prog) expect.soft(prog, `${at}: программа калькулятора после выбора`).toBe(st.prog);
+        checkM(m, at, prog);
+        if (st.expect === 'issue') expect.soft(m.issue, `${at}: нет строки ошибки ввода (70 §70.4.5)`).toMatch(ISSUE);
+        // комбо: два договора; у программы без комбинаций (combos: []) — «Лимит программы — …» с суммой взноса
+        if (st.expect === 'combo' && m.contracts < 2)
+          expect
+            .soft(m.issue, `${at}: ни двух договоров, ни «Лимит программы — …» (combos: [])`)
+            .toMatch(/^Лимит программы — .+увеличьте взнос до /u);
+        // ПСК от ввода не меняется (70 §70.4.3) — в той же программе; смена программы меняет блок (сверка — checkM)
+        if (prog === prog0) expect.soft(m.psk?.text, `${at}: .ad-psk менялся от ввода (70 §70.4.3)`).toBe(psk0);
+        return m;
+      };
       // матрица состояний 70 §70.4.8: все состояния и высота худшего — на 360 и 1440; на 390, 768, 1280 — худшее
-      // «комбо + ошибка» (70 §70.4.6): все проверки замера, ПСК от ввода не меняется
+      // «комбо + ошибка» (70 §70.4.6; недостижимо при цене лота — «комбо»): все проверки замера
       for (const w of WIDTHS) {
         const full = w === 360 || w === 1440;
         let worst = { h: 0, state: '' };
-        for (const st of STATES) {
-          if (!full && st.name !== WORST) continue;
-          await page.setViewportSize({ width: w, height: 900 });
-          await page.goto(url, { waitUntil: 'load' });
-          const sec = page.locator('[data-ad="mortgage"]');
-          const prog0 = await progOf(page);
-          const psk0 = (await sec.locator('.ad-psk').textContent())
-            ?.replace(/[\u2060\u00ad]/g, '')
-            .replace(/[\s\u00a0\u202f]+/g, ' ')
-            .trim();
-          if (st.name === 'рыночная' && !(await sec.locator('input[name="prog"][value="market"]').count())) continue; // одна программа
-          if (st.name !== 'рыночная' && prog0 === 'market' && /дети|комбо/.test(st.name)) continue; // у рыночной детей нет
-          await st.apply(sec);
-          const m = await settled(page);
-          const at = `${url} @${w} · ${st.name}`;
-          checkM(m, at, st.prog ?? prog0);
-          if (st.expect === 'issue') expect.soft(m.issue, `${at}: нет строки ошибки ввода (70 §70.4.5)`).toMatch(ISSUE);
-          // комбо: два договора; у программы без комбинаций (combos: []) — «Лимит программы — …» с суммой взноса
-          if (st.expect === 'combo' && m.contracts < 2)
-            expect
-              .soft(m.issue, `${at}: ни двух договоров, ни «Лимит программы — …» (combos: [])`)
-              .toMatch(/^Лимит программы — .+увеличьте взнос до /u);
-          if (!st.prog) expect.soft(m.psk?.text, `${at}: .ad-psk менялся от ввода (70 §70.4.3)`).toBe(psk0);
-          if (m.height > worst.h) worst = { h: m.height, state: st.name };
+        const list = full ? STATES : WORST.map((n) => STATES.find((x) => x.name === n)!);
+        for (const st of list) {
+          const m = await run(w, st);
+          if (m && m.height > worst.h) worst = { h: m.height, state: st.name };
+          if (!full && m) break; // промежуточная ширина: первое измеренное худшее
         }
+        expect.soft(worst.state, `${url} @${w}: ни одно худшее состояние (${WORST.join(', ')}) не измерено`).not.toBe('');
         if (!full) continue; // предел высоты 70 §70.4.6 — только 360 (≤ 1 400) и 1440 (≤ 900)
         const max = w === 360 ? 1400 : 900;
         expect

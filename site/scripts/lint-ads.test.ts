@@ -1458,9 +1458,13 @@ describe('lint-ads: ревью r1 (10.11) — корень LeadForm, владе�
     }
     return root;
   };
-  const withStubs = (html: string, root: string, zone: string, o: Record<string, unknown> = {}) => {
+  const withStubs = (html: string, root: string, zone: string, o: Record<string, unknown> = {}, path = P) => {
     const r = new Report();
-    checkPage(parsePage(html, P), { ...ctx({ integrated: false, ...o }), legal: { ...legalFixture(), stubs: loadStubs(root, zone) } }, r);
+    checkPage(
+      parsePage(html, path),
+      { ...ctx({ integrated: false, ...o }), legal: { ...legalFixture(), stubs: loadStubs(root, zone) } },
+      r,
+    );
     return r;
   };
   const leadStub = rootWith({
@@ -1500,11 +1504,23 @@ describe('lint-ads: ревью r1 (10.11) — корень LeadForm, владе�
     );
     expect(r.errors).toEqual(['[legal-zhk] /zhk/tihiy-zaton/: [data-price] без data-queue: «от 11,8 млн ₽»']);
   });
-  it('корень Raschet — section#raschet и section#rassrochka', () => {
+  it('корень Raschet — section#raschet и section#rassrochka; источник — по шаблону: <Raschet> на лоте, не на T03 (ревью r3·10.11)', () => {
     const root = rootWith({ 'src/components/buy/Raschet.astro': `---\n// ${TODO}buy): заглушка\n---` });
-    const r = withStubs(page({ main: zhkMain('<section id="rassrochka"><p>Ипотека от 6 % годовых</p></section>') }), root, 'lot');
-    expect(r.errors).toEqual([]);
-    expect(r.warnings).toEqual([expect.stringMatching(/\(заглушка buy \(D125, buy\/Raschet\.astro\)\)$/)]);
+    const html = page({ main: zhkMain('<section id="rassrochka"><p>Ипотека от 6 % годовых</p></section>') });
+    const lot = withStubs(html, root, 'lot', {}, '/zhk/tihiy-zaton/kvartira/k4-101/');
+    expect(lot.errors).toEqual([]);
+    expect(lot.warnings).toEqual([expect.stringMatching(/\(заглушка buy \(D125, buy\/Raschet\.astro\)\)$/)]);
+    // на T03 <Raschet> не стоит: такая секция — своя разметка страницы, ✗
+    expect(withStubs(html, root, 'lot').errors).toEqual(['[ad] /zhk/tihiy-zaton/: «от 6 %» вне [data-ad]: «Ипотека от 6 % годовых»']);
+  });
+  it('Г1: блок расчёта — content/GuideRaschet.astro с меткой buy — заглушка buy по факту (вместо buy/MortgageSection)', () => {
+    const root = rootWith({ 'src/components/content/GuideRaschet.astro': `---\n// ${TODO}buy): заглушка MortgageSection\n---` });
+    const G1 = '/zhurnal/semeynaya-ipoteka-s-1-oktyabrya-2026/';
+    const r = withStubs(page({ main: zhkMain('<section id="raschet"><p>Ипотека от 6 % годовых</p></section>') }), root, 'content', {}, G1);
+    expect(r.errors.filter((e) => e.startsWith('[ad]'))).toEqual([]);
+    expect(r.warnings).toEqual([
+      expect.stringMatching(/\(заглушка buy \(D125, content\/GuideRaschet\.astro вместо buy\/MortgageSection\.astro\)\)$/),
+    ]);
   });
   it('[forms-consent] порядок согласий по DOM — ПДн, реклама, клиент (70 §70.10.2)', () => {
     const swap = (html: string) => {
@@ -1594,7 +1610,7 @@ describe('lint-ads: ревью r1 (10.11) — корень LeadForm, владе�
       '[forms-no-pii-url] /zhk/tihiy-zaton/: форма ?: method="get" — поля ПДн уйдут в URL',
     ]);
   });
-  it('carriesData (D84, e2e forms): статика той же сборки — нет; fetch, xhr, beacon, не GET, чужой origin, переход с query — да', () => {
+  it('carriesData (D84, e2e forms): статика той же сборки — нет; beacon, не GET, чужой origin, query — да', () => {
     const O = 'https://localhost:4412';
     const req = (url: string, method: string, type: string) => carriesData({ url, method, type }, O);
     expect(req(`${O}/fonts/ss4-48-400-cyr.c9a1bbd2.woff2`, 'GET', 'font')).toBe(false);
@@ -1602,14 +1618,82 @@ describe('lint-ads: ревью r1 (10.11) — корень LeadForm, владе�
     expect(req(`${O}/_astro/index.css`, 'GET', 'stylesheet')).toBe(false);
     expect(req(`${O}/spasibo/`, 'GET', 'document')).toBe(false);
     expect(req('data:image/svg+xml,<svg/>', 'GET', 'image')).toBe(false);
-    expect(req(`${O}/api/lead`, 'GET', 'fetch')).toBe(true);
-    expect(req(`${O}/api/lead`, 'GET', 'xhr')).toBe(true);
+    // GET fetch/xhr своего origin без query и ПДн — не передача (JSON каталога при загрузке; ревью r3·10.11)
+    expect(req(`${O}/data/catalog.json`, 'GET', 'fetch')).toBe(false);
+    expect(req(`${O}/api/lead?x=1`, 'GET', 'fetch')).toBe(true);
+    expect(req(`${O}/api/lead`, 'POST', 'xhr')).toBe(true);
     expect(req(`${O}/api/lead`, 'POST', 'ping')).toBe(true); // sendBeacon
     expect(req(`${O}/spasibo/`, 'POST', 'document')).toBe(true);
     expect(req(`${O}/spasibo/?phone=9000000000`, 'GET', 'document')).toBe(true);
     expect(req('https://mc.yandex.ru/watch/1', 'GET', 'image')).toBe(true);
     expect(req('wss://localhost:4412/ws', 'GET', 'websocket')).toBe(true);
     expect(req(`${O}/events`, 'GET', 'eventsource')).toBe(true);
+  });
+  it('carriesData r3·10.11: любой query — данные (пиксель, скрипт своего origin); ПДн теста в пути — данные; about: — не сеть', () => {
+    const O = 'https://localhost:4412';
+    const PII = ['9000000000', 'test@example.ru', 'Тест'];
+    const req = (url: string, method = 'GET', type = 'image') => carriesData({ url, method, type }, O, PII);
+    expect(req(`${O}/px.gif?phone=%2B7%20(900)%20000-00-00`)).toBe(true);
+    expect(req(`${O}/x.js?name=x`, 'GET', 'script')).toBe(true);
+    expect(req(`${O}/_astro/a.css?v=1`, 'GET', 'stylesheet')).toBe(true); // у статики сборки query нет
+    expect(req(`${O}/p/9000000000.gif`)).toBe(true); // ПДн в пути
+    expect(req(`${O}/p/900-000-00-00.gif`)).toBe(true); // цифры номера с разделителями
+    expect(req(`${O}/u/test%40example.ru.png`)).toBe(true);
+    expect(req(`${O}/u/%D0%A2%D0%B5%D1%81%D1%82/`, 'GET', 'document')).toBe(true); // «Тест» в кодировке
+    expect(req(`${O}/_astro/tz-EXT.avif`)).toBe(false);
+    expect(req(`${O}/api/ping`, 'GET', 'other')).toBe(false); // без данных: путь без ПДн и без query
+    expect(req('about:blank', 'GET', 'document')).toBe(false); // L8
+    expect(carriesData({ url: `${O}/p/9000000000.gif`, method: 'GET', type: 'image' }, O)).toBe(false); // без списка ПДн — путь не сверяем
+    // ПДн в заголовке (cookie из JS, свой заголовок fetch) — передача
+    expect(
+      carriesData({ url: `${O}/x.png`, method: 'GET', type: 'image', headers: { cookie: 'lead=%2B7%20900%20000-00-00' } }, O, PII),
+    ).toBe(true);
+    expect(carriesData({ url: `${O}/x.png`, method: 'GET', type: 'image', headers: { accept: 'image/avif' } }, O, PII)).toBe(false);
+  });
+  it('признак ПДн r3·10.11: номер в подсказке — маска 3-3-2-2 или «+7»; цена — нет; е-mail кириллицей, «связаться», @ник', () => {
+    const f = (html: string) => isLeadForm(findAll(parseHtml(html), (n: { tag: string }) => n.tag === 'form')[0]);
+    const hint = (ph: string) => f(`<form><input name="q" placeholder="${ph}"></form>`);
+    for (const ph of ['+7 (999) 123-45-67', '+7 (___) ___-__-__', '8 916 123-45-67', '8 (916) 1234567', '+7', '+7 (', '+7 (9xx) xxx-xx-xx'])
+      expect(hint(ph), ph).toBe(true); // L1: «8 9xx» — номер с восьмёркой
+    for (const ph of ['8 950 000', '89000', '+7 000 ₽', '9,8', '11,8', 'от 8 000 000', '8 900 000 – 15 000 000', 'Этаж 8'])
+      expect(hint(ph), ph).toBe(false);
+    for (const ph of [
+      'Ваш е-mail',
+      'Ваш e-mаil',
+      'Ваш емейл',
+      'Как с вами связаться',
+      'Способ связи',
+      '@username',
+      '@ivan_p',
+      'Ник',
+      'Номер в вайбере',
+    ])
+      expect(hint(ph), ph).toBe(true); // L14 — «вайбер»
+    expect(f('<form><input name="patronymic"></form>')).toBe(true); // L11
+    expect(f('<form><input name="q" autocomplete="impp"></form>')).toBe(true); // L3
+    expect(f('<form><input name="q" placeholder="Техник"></form>')).toBe(false); // «ник» — словом
+  });
+  it('[legal-zhk] сводка портфеля T02 (hero) — все очереди в продаже; счётчик ZhkCard — все очереди ЖК (ревью r3·10.11)', () => {
+    const sum = (html: string) => lint(page({ main: html }), '/zhk/').errors.filter((e) => /сводка портфеля|все продаваемые/.test(e));
+    // zhkMain: hero со счётчиком «tz-1 tz-2» — на T02 это сводка портфеля, sg-1 и oy-1 в продаже
+    expect(sum(zhkMain())).toEqual([
+      '[legal-zhk] /zhk/: сводка портфеля «612 в продаже»: в data-queue нет sg-1, oy-1 (все очереди в продаже)',
+    ]);
+    expect(
+      sum(zhkMain().replace('<span data-count data-queue="tz-1 tz-2">', '<span data-count data-queue="tz-1 tz-2 sg-1 oy-1">')),
+    ).toEqual([]);
+    // на T03 тот же hero — счётчик ЖК, не портфель; на T02 счётчик ЖК ниже hero (вне карточки) — тоже не портфель
+    expect(lint(page({ main: zhkMain() })).errors.filter((e) => e.includes('сводка портфеля'))).toEqual([]);
+    const full = zhkMain().replace('<span data-count data-queue="tz-1 tz-2">', '<span data-count data-queue="tz-1 tz-2 sg-1 oy-1">');
+    expect(
+      sum(full.replace('</section>', '</section><section><h2>ТЗ</h2><p><span data-count data-queue="tz-1 tz-2">236 в продаже</span></p>')),
+    ).toEqual([]);
+    const card = (q: string) =>
+      `<article class="zhk-card"><a href="/zhk/tihiy-zaton/">ЖК «Тихий затон»</a><p><span data-count data-queue="${q}">236 в продаже</span></p>${DZ_TZ}</article>`;
+    expect(sum(`<h1>Жилые комплексы</h1>${card('tz-1')}`)).toEqual([
+      '[legal-zhk] /zhk/: «236 в продаже» ЖК tihiy-zaton: в data-queue нет tz-2 (все продаваемые очереди)',
+    ]);
+    expect(sum(`<h1>Жилые комплексы</h1>${card('tz-1 tz-2')}`)).toEqual([]);
   });
   it('[forms-no-pii-url]: method и formmethod — без регистра; action с # — ✗; звёздочка в конце подписи согласия снимается', () => {
     const N = (m: string) => `[forms-no-pii-url] /zhk/tihiy-zaton/: форма viewing: ${m}`;

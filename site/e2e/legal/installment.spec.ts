@@ -3,13 +3,13 @@
 // без лимита: сданный без блока — ✗, pending — skip; прочие страницы с блоком — до 6; блок в заглушке чужой зоны (D125) —
 // skip до интеграции. Один проект — chromium-1440, 360 и 1440.
 import { expect, test } from '../fixtures.ts';
-import { etalons, isAd, pagesFor, requireEtalon, stubAt } from './legal-ctx.ts';
+import { etalons, isAd, onlyIn, pagesFor, requireEtalon, stubAt } from './legal-ctx.ts';
 
 const HAS = (h: string) => /data-ad="installment"/.test(h);
 const pages = pagesFor(HAS, etalons(['T07:sale', 'T08:free', 'T18:rassrochka']));
 
 test.describe('[installment] рассрочка застройщика', () => {
-  test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium-1440', 'ширины перебираются в одном проекте'));
+  test.beforeEach(({}, info) => onlyIn(info, 'chromium-1440')); // ширины перебираются в одном проекте
 
   for (const { url, etalon } of pages)
     test(`${etalon ? `${etalon.key} ` : ''}${url}`, async ({ page }) => {

@@ -5,8 +5,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Page } from '@playwright/test';
-import { isIntegrated, loadStubs, stubOfHtml, zoneOfEnv } from '../../scripts/seo-assert.mjs';
+import type { Page, TestInfo } from '@playwright/test';
+import { only } from '../helpers.ts';
+import { isIntegrated, loadStubs, stubOfHtml, templateOfPath, zoneOfEnv } from '../../scripts/seo-assert.mjs';
 import { loadTemplates } from '../../scripts/qa/templates.mjs';
 
 export const SITE_DIR = fileURLToPath(new URL('../..', import.meta.url));
@@ -110,7 +111,9 @@ export const ROOT = resolve(process.env.QA_ROOT ?? SITE_DIR);
 let stubCtx: { stubs: ReturnType<typeof loadStubs>; integrated: boolean } | null = null;
 /**
  * Заглушка чужой зоны (D125) у узлов pred статической страницы url — причина skip («заглушка buy (D125, buy/Raschet.astro)»)
- * или null. Зона прогона — QA_ZONE или по QA_DELIVERED (zoneOfEnv); на интеграции и вне заглушки — проверка (ревью r2·10.11)
+ * или null. Источник — по шаблону страницы (templateOfPath, ревью r3·10.11): <Raschet> — T07/T08/T08t, Г1 —
+ * content/GuideRaschet.astro вместо buy/MortgageSection.astro. Зона прогона — QA_ZONE или по QA_DELIVERED (zoneOfEnv); на
+ * интеграции и вне заглушки — проверка (ревью r2·10.11)
  */
 export function stubAt(url: string, pred: (n: { tag: string; attrs: Record<string, string> }) => boolean): string | null {
   const html = htmlOf(url);
@@ -119,7 +122,7 @@ export function stubAt(url: string, pred: (n: { tag: string; attrs: Record<strin
     const zone = zoneOfEnv(process.env, ROOT) ?? undefined;
     stubCtx = { stubs: loadStubs(ROOT, zone), integrated: isIntegrated(ROOT, zone) };
   }
-  return stubOfHtml(html, pred, stubCtx.stubs, stubCtx.integrated);
+  return stubOfHtml(html, pred, stubCtx.stubs, stubCtx.integrated, templateOfPath(url));
 }
 /** Узел блока раскрытия [data-ad] (вид — mortgage, installment; без вида — любой) */
 export const isAd =
@@ -143,3 +146,14 @@ export const MORTGAGE_EXTRA = [
   { key: 'T18:ipoteka', t: 'T18', url: '/kak-kupit/ipoteka/' },
   { key: 'Г1', t: 'T23a', url: '/zhurnal/semeynaya-ipoteka-s-1-oktyabrya-2026/' },
 ];
+
+/**
+ * Спек только в проектах names — `only()` qa (аннотация qa-skip: project) и сверка имён с playwright.config: опечатка
+ * («chromium-1400») — ошибка, а не тихий пропуск во всех проектах (ревью qa r3·10.11)
+ */
+export function onlyIn(info: TestInfo, ...names: string[]): void {
+  const all = info.config.projects.map((p) => p.name);
+  const bad = names.filter((n) => !all.includes(n));
+  if (bad.length) throw new Error(`onlyIn: проекта ${bad.join(', ')} нет в playwright.config (${all.join(', ')})`);
+  only(info, ...names);
+}

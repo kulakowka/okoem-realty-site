@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
 import { getCatalog } from '../../src/lib/catalog/load.ts';
 import { publishedOffers } from '../../src/lib/catalog/indexes.ts';
 import { epochOf } from '../../scripts/seo-assert.mjs';
-import { etalons, pagesFor, requireEtalon } from './legal-ctx.ts';
+import { etalons, onlyIn, pagesFor, requireEtalon } from './legal-ctx.ts';
 
 const EPOCH = epochOf(); // одна эпоха гейтов: LEGEND_EPOCH → seo/epoch.lock → 2026-11-01
 const cat = getCatalog();
@@ -92,7 +92,7 @@ async function checkFuse(page: Page, url: string, at: string) {
 // Заголовки тестов не зависят от сборки (ревью qa r2): эталон — «{ключ} · {момент}», прочие страницы — один тест на
 // момент; URL — в тексте ошибки. Иначе запись known.json на сборке другой зоны становится сиротой (orphanKnown)
 test.describe('[fuse] даты в будущем не прошли', () => {
-  test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium-1440', 'один проект'));
+  test.beforeEach(({}, info) => onlyIn(info, 'chromium-1440'));
   for (const { url, etalon } of pages.filter((x) => x.etalon))
     for (const m of MOMENTS)
       test(`${etalon!.key} · ${m.name}`, async ({ page }) => {

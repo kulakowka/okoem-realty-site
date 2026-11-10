@@ -54,13 +54,15 @@ export const CODES = ['href', 'param-href', 'link-text', 'menu-footer', 'orphan'
  * Внутренние ссылки страницы на страницы (не файлы): Set путей; areas — фильтр областей; withTemplate — и из <template>;
  * within — только ссылки внутри узла (таблица «на других этажах»)
  */
-export function pageLinks(p, site, { areas, withTemplate = false, within = null, outside = null } = {}) {
+export function pageLinks(p, site, { areas, withTemplate = false, within = null, outside = null, hash = null } = {}) {
   const out = new Set();
   for (const a of p.anchors) {
     if (a.template && !withTemplate) continue;
     if (areas && !areas.has(a.area)) continue;
     if (within && !closest(a.node, within)) continue;
     if (outside && closest(a.node, outside)) continue;
+    // якорь ссылки (50 §50.12: «…/semeynaya-ipoteka/#raschet») — точное совпадение
+    if (hash !== null && (a.href.includes('#') ? a.href.slice(a.href.indexOf('#')) : '') !== hash) continue;
     const ip = internalPath(a.href, p.path, site);
     if (ip && !/\.[a-z0-9]+$/i.test(ip)) out.add(ip);
   }
@@ -335,13 +337,15 @@ export function mustLinks(p, pubs, o = {}) {
           of('T16', (x) => x.path !== p.path),
         ),
       );
+      // лид подборки → калькулятор семейной (20 §20.8.1, 50 §50.12): путь и якорь #raschet
       if (p.path === '/kvartiry/pod-semeynuyu-ipoteku/')
-        rules.push(
-          all(
-            'семейная ипотека',
+        rules.push({
+          ...all(
+            'семейная ипотека #raschet',
             ['/kak-kupit/semeynaya-ipoteka/'].filter((x) => pubs.has(x)),
           ),
-        );
+          hash: '#raschet',
+        });
       break;
     }
     case 'T17':
@@ -495,13 +499,10 @@ export function run(ctx, only = []) {
       if (t16 > 6) r.add('must-link', p.path, `в каркасе T16: ${t16} > 6`, pend);
     }
     for (const rule of mustLinks(p, ctx.pubs, { builtZhk, ...dataLinks })) {
-      const set = rule.within
-        ? pageLinks(p, ctx.site, { withTemplate: true, within: rule.within })
-        : rule.areas
-          ? pageLinks(p, ctx.site, { withTemplate: true, areas: rule.areas })
-          : rule.outside
-            ? pageLinks(p, ctx.site, { withTemplate: true, outside: rule.outside })
-            : all;
+      const set =
+        rule.within || rule.areas || rule.outside || rule.hash
+          ? pageLinks(p, ctx.site, { withTemplate: true, within: rule.within, areas: rule.areas, outside: rule.outside, hash: rule.hash })
+          : all;
       const have = rule.paths.filter((x) => set.has(x)).length;
       const wait = pend ?? rule.wait ?? null; // правило без буквы ядра — △
       if (rule.max !== undefined && have > rule.max) r.add('must-link', p.path, `${rule.what}: ${have} > ${rule.max}`, wait);

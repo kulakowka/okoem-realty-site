@@ -130,7 +130,9 @@ function main(argv) {
   // --grep 'a|b' — id содержит любую из подстрок; --tests f1,f2 — свои тесты вместо тестов гейта (быстрый прогон:
   // убит подмножеством — убит и полным набором; «жив» на подмножестве — перепроверить без --tests)
   const grep = opt('--grep');
-  if (grep) list.splice(0, list.length, ...list.filter((m) => grep.split('|').some((g) => m.id.includes(g))));
+  // разделитель — «|» или «\|» (как в grep -E и grep): 'a\|b' в одинарных кавычках оболочка не раскрывает (ревью r3·10.11)
+  const subs = grep ? grep.split(/\\?\|/).filter(Boolean) : [];
+  if (grep) list.splice(0, list.length, ...list.filter((m) => subs.some((g) => m.id.includes(g))));
   const tests = opt('--tests');
   if (tests) for (const m of list) m.tests = tests.split(',');
   // --from f.json — только живые мутанты прошлого прогона (проверка новых тестов без полного круга)

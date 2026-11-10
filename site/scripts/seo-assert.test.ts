@@ -44,7 +44,11 @@ import {
   priceMatches,
   priceOfText,
   countFrom,
+  countFromMissed,
   countOf,
+  lotFactIssues,
+  pairOf,
+  priceDates,
   ppmOfText,
   stubOfHtml,
   zoneOfEnv,
@@ -1665,7 +1669,7 @@ describe('seo-assert: «одна правда» §6.4 сверх сводки в
     ).toEqual([
       '[price-sync] /zhk/: ZhkCard tihiy-zaton: «от 11,9 млн ₽» ≠ минимум свободных 11767460',
       '[price-sync] /zhk/: ZhkCard tihiy-zaton: data-price=11767461 ≠ минимум свободных 11767460',
-      '[count-sync] /zhk/: ZhkCard tihiy-zaton: [data-count] «235 в продаже» ≠ в продаже 236',
+      '[count-sync] /zhk/: ZhkCard tihiy-zaton: счётчик «235 в продаже» ≠ в продаже 236',
       '[count-sync] /zhk/: ZhkCard tihiy-zaton: data-count=237 ≠ в продаже 236',
     ]);
     // «230 квартир и 6 таунхаусов в продаже» — сумма 236; presale-ЖК (statsFor — null) не сверяется
@@ -1709,8 +1713,22 @@ describe('seo-assert: «одна правда» §6.4 сверх сводки в
   // ── ревью r2·10.11: каждая цена лота, бар, Dz asOf положительно, счётчики, ZhkCard везде, сравнение ЖК, портфель ──
   const K2 = '/zhk/tihiy-zaton/kvartira/k4-102/';
   /** Лоты-заглушки: k4-101 — со старой ценой и опцией отделки; k4-102 — из таблицы «на других этажах» и B20 */
-  const LOTS: Record<string, { price: number; old: number | null; ppm: number; upgrades: number[] }> = {
-    'tz-k4-101': { price: 11_767_460, old: 12_000_000, ppm: 328_700, upgrades: [12_500_000] },
+  type Lot = { price: number; old: number | null; ppm: number; upgrades: number[] } & Partial<
+    Record<'number' | 'area' | 'floor' | 'floors' | 'korpus' | 'plot', number>
+  >;
+  const LOTS: Record<string, Lot> = {
+    // факты описания T08 (№, площадь, этаж из, корпус) — как в образце lotFiles()
+    'tz-k4-101': {
+      price: 11_767_460,
+      old: 12_000_000,
+      ppm: 328_700,
+      upgrades: [12_500_000],
+      number: 101,
+      area: 35.8,
+      floor: 1,
+      floors: 9,
+      korpus: 4,
+    },
     'tz-k4-102': { price: 11_900_000, old: null, ppm: 330_000, upgrades: [] },
   };
   const lotPubs = () =>
@@ -1772,7 +1790,7 @@ describe('seo-assert: «одна правда» §6.4 сверх сводки в
   });
   it('лот: суммы ₽ в description — цена лота (или старая)', () => {
     expect(lotSync({}, (f) => edit(f, LOT_HTML, /11 767 460 ₽ на 1 ноября/g, '11 767 470 ₽ на 1 ноября'))).toEqual([
-      `[price-sync] ${LOT}: description «11767470 ₽» ≠ price 11767460 (lotView)`,
+      `[price-sync] ${LOT}: description: «11767470 ₽» ≠ price 11767460 (lotView)`,
     ]);
   });
   it('hero T07 — первая цена вне карточек: карточка до hero не подменяет его', () => {
@@ -1784,8 +1802,25 @@ describe('seo-assert: «одна правда» §6.4 сверх сводки в
     const P = 'zhk/tihiy-zaton/planirovki/3e-72m/index.html';
     const dz = (v: string) => sync((f) => edit(f, P, '</main>', `<p class="disclaimer" data-disclaimer="price">${v}</p></main>`));
     expect(dz('Цены на 1&nbsp;ноября 2026, не оферта.')).toEqual([]);
-    for (const v of ['Цены на 01.11.2025, не оферта.', 'Цены на 1 ноября, не оферта.', 'Цены на ноябрь 2026.', 'Не оферта.'])
-      expect(dz(v), v).toEqual([`[price-sync] ${PLAN}: Dz price без даты цен «1 ноября 2026» (asOf): «${v}»`]);
+    // дата цен — сразу после «Цены [слово] [на]», с границей числа (ревью r3·10.11): не по формату — ✗ с фразой
+    for (const [v, at] of [
+      ['Цены на 01.11.2025, не оферта.', 'Цены на 01.11.2025'],
+      ['Цены на 1 ноября, не оферта.', 'Цены на 1 ноября'],
+      ['Цены на ноябрь 2026.', 'Цены на ноябрь 2026'],
+    ])
+      expect(dz(v), v).toEqual([`[price-sync] ${PLAN}: Dz price «${at}» ≠ asOf «1 ноября 2026»`]);
+    expect(dz('Не оферта.')).toEqual([`[price-sync] ${PLAN}: Dz price без даты цен «1 ноября 2026» (asOf): «Не оферта.»`]);
+    // дата вида той же Dz и «11 ноября» ⊃ «1 ноября» — не дата цен (ревью r3·10.11, мутант S3)
+    const VIEW = 'Вид из окон — оценка по рельефу на 1 ноября 2026, не гарантия.';
+    expect(dz(`Цены на 1 ноября 2026. ${VIEW}`)).toEqual([]);
+    expect(dz(`Цены на 01.11.2025. ${VIEW}`)).toEqual([`[price-sync] ${PLAN}: Dz price «Цены на 01.11.2025» ≠ asOf «1 ноября 2026»`]);
+    expect(dz(`Цены на ноябрь 2025. ${VIEW}`)).toEqual([`[price-sync] ${PLAN}: Dz price «Цены на ноябрь 2025» ≠ asOf «1 ноября 2026»`]);
+    expect(dz('Цены 11 ноября 2026, не оферта.')).toEqual([`[price-sync] ${PLAN}: Dz price «Цены 11 ноября 2026» ≠ asOf «1 ноября 2026»`]);
+    expect(dz(`${VIEW} Не оферта.`)).toEqual([
+      `[price-sync] ${PLAN}: Dz price без даты цен «1 ноября 2026» (asOf): «${`${VIEW} Не оферта.`.slice(0, 60)}»`,
+    ]);
+    // «цена может измениться» — не дата цен; дата цен рядом — проверяется
+    expect(dz('Цены на 1 ноября 2026, цена может измениться.')).toEqual([]);
     expect(dz('Цены актуальны на 1 ноября 2025.')).toEqual([
       `[price-sync] ${PLAN}: Dz price «Цены актуальны на 1 ноября 2025» ≠ asOf «1 ноября 2026»`,
     ]);
@@ -1829,7 +1864,7 @@ describe('seo-assert: «одна правда» §6.4 сверх сводки в
     };
     expect(sync((f) => edit(f, ZHK, '</main>', `${row()}</main>`), o)).toEqual([]);
     expect(sync((f) => edit(f, ZHK, '</main>', `${row('237', 'от 10,8 млн ₽', '11767461')}</main>`), o)).toEqual([
-      '[count-sync] /zhk/: «Сравнение ЖК» tihiy-zaton: квартир «237» ≠ 236',
+      '[count-sync] /zhk/: «Сравнение ЖК» tihiy-zaton: квартир «237» ≠ в продаже 236',
       '[price-sync] /zhk/: «Сравнение ЖК» tihiy-zaton: «от 10,8 млн ₽» ≠ минимум свободных 11767460',
       '[price-sync] /zhk/: «Сравнение ЖК» tihiy-zaton: data-price=11767461 ≠ минимум свободных 11767460',
     ]);
@@ -1840,15 +1875,166 @@ describe('seo-assert: «одна правда» §6.4 сверх сводки в
       statsFor: (t: string, p: { zhk?: string }) =>
         t === 'T15' ? { min: 9_800_000, count: 627 } : t === 'T03' && p.zhk === 'tihiy-zaton' ? { min: 11_767_460, count: 236 } : null,
     };
-    const cnt = (text: string, attr = '627', q = 'tz-1 tz-2') =>
-      sync((f) => edit(f, ZHK, '</main>', `<p><span data-count="${attr}" data-queue="${q}">${text}</span></p></main>`), o);
+    /** Сводка в hero (секция с H1, 20 §20.6) или ниже — счётчиком со всеми очередями */
+    const hero = (f: Files, html: string) => {
+      edit(f, ZHK, '<main id="main"><h1>', '<main id="main"><section class="hero"><h1>');
+      edit(f, ZHK, '</h1>', `</h1>${html}</section>`);
+    };
+    const span = (text: string, attr = '627', q = 'tz-1 tz-2') => `<p><span data-count="${attr}" data-queue="${q}">${text}</span></p>`;
+    const cnt = (text: string, attr = '627', q = 'tz-1 tz-2') => sync((f) => hero(f, span(text, attr, q)), o);
     expect(cnt('627 в продаже: 625 квартир и 2 таунхауса')).toEqual([]);
     expect(cnt('672 в продаже: 625 квартир и 3 таунхауса', '628')).toEqual([
-      '[count-sync] /zhk/: сводка портфеля «672 в продаже: 625 квартир и 3 таунхауса» ≠ в продаже 627',
-      '[count-sync] /zhk/: сводка портфеля «625 квартир и 3 таунхауса» ≠ в продаже 627',
-      '[count-sync] /zhk/: сводка портфеля data-count=628 ≠ в продаже 627',
+      '[count-sync] /zhk/: сводка портфеля: счётчик «672 в продаже: 625 квартир и 3 таунхауса» ≠ в продаже 627',
+      '[count-sync] /zhk/: сводка портфеля: «625 квартир и 3 таунхауса» ≠ в продаже 627',
+      '[count-sync] /zhk/: сводка портфеля: data-count=628 ≠ в продаже 627',
     ]);
-    expect(cnt('236 в продаже', '236', 'tz-1')).toEqual([]); // очереди одного ЖК — не портфель
+    // сводка hero — по hero, а не по полноте data-queue (ревью r3·10.11: без очереди 627 → 614 молчало)
+    expect(cnt('614 в продаже', '614', 'tz-1')).toEqual([
+      '[count-sync] /zhk/: сводка портфеля: счётчик «614 в продаже» ≠ в продаже 627',
+      '[count-sync] /zhk/: сводка портфеля: data-count=614 ≠ в продаже 627',
+    ]);
+    // вне hero: счётчик со всеми очередями — портфель, очереди одного ЖК — нет
+    const below = (html: string) =>
+      sync((f) => {
+        hero(f, span('627 в продаже'));
+        edit(f, ZHK, '</main>', `${html}</main>`);
+      }, o);
+    expect(below(span('236 в продаже', '236', 'tz-1'))).toEqual([]);
+    expect(below(span('600 в продаже', '601'))).toEqual([
+      '[count-sync] /zhk/: сводка портфеля: счётчик «600 в продаже» ≠ в продаже 627',
+      '[count-sync] /zhk/: сводка портфеля: data-count=601 ≠ в продаже 627',
+    ]);
+    // T02 без сводки в hero — ✗ (20 §20.6); пара — по видам, если данные их знают
+    expect(sync((f) => edit(f, ZHK, '</main>', `${span('627 в продаже')}</main>`), o)).toEqual([
+      '[count-sync] /zhk/: сводка портфеля «{n} квартир в продаже» в hero не найдена (20 §20.6)',
+    ]);
+    const kinds = { ...o, statsFor: (t: string) => (t === 'T15' ? { min: 9_800_000, count: 627, flats: 625, th: 2 } : null) };
+    expect(sync((f) => hero(f, span('627 в продаже: 624 квартиры и 3 таунхауса')), kinds)).toEqual([
+      '[count-sync] /zhk/: сводка портфеля: «624 квартиры и 3 таунхауса» ≠ 625 квартир и 2 таунхаусов',
+    ]);
+  });
+  // ── ревью r3·10.11: сверки «по разметке» не выключаются молча, границы каждой ветки (живые мутанты S2–S16) ──
+  it('лот: старая цена в <s> и в карточке без data-lot (по её ссылке на лот) — по lotView (S9)', () => {
+    const card = (html: string) => lotSync({}, (f) => edit(f, LOT_HTML, '</main>', `${html}</main>`));
+    // <s> — старая цена: первой в карточке она не «цена лота» (мутант «только <del>» её ловит как price)
+    expect(
+      card('<article class="lot-card" data-lot="tz-k4-101"><s data-price>12 000 000 ₽</s> <p data-price>11 767 460 ₽</p></article>'),
+    ).toEqual([]);
+    expect(card('<article class="lot-card" data-lot="tz-k4-101"><s data-price>12 100 000 ₽</s></article>')).toEqual([
+      `[price-sync] ${LOT}: лот tz-k4-101: «12 100 000 ₽» ≠ priceOld 12000000 (lotView)`,
+    ]);
+    // карточка без data-lot — лот по её ссылке (ревью r3·10.11: цена −400 ₽ молчала); две ссылки на разные лоты — не сверяем
+    expect(card(`<article class="lot-card"><a href="${K2}">Кв. 102</a><p data-price>11 899 600 ₽</p></article>`)).toEqual([
+      `[price-sync] ${LOT}: лот tz-k4-102: «11 899 600 ₽» ≠ price 11900000 (lotView)`,
+    ]);
+    expect(card(`<li><a href="${K2}">Кв. 102</a> <span data-price>11 900 000 ₽</span></li>`)).toEqual([]);
+    expect(card(`<li><a href="${K2}">102</a> <a href="${LOT}">101</a> <span data-price>1 ₽</span></li>`)).toEqual([]);
+  });
+  it('лот: факты description и title T08 — №, площадь, этаж из, корпус, «млн ₽» — по lotView; старая цена — можно (S7)', () => {
+    const desc = (from: string, to: string) => lotSync({}, (f) => edit(f, LOT_HTML, from, to));
+    expect(desc('35,8 м², 1-й этаж из 9, корпус 4', '35,8 м², 1-й этаж из 9, корпус 4')).toEqual([]);
+    expect(desc('Студия № 101, 35,8 м², 1-й этаж из 9, корпус 4', 'Студия № 102, 89,5 м², 4-й этаж из 7, корпус 2')).toEqual([
+      `[price-sync] ${LOT}: description: «№ 102» ≠ № 101 (lotView)`,
+      `[price-sync] ${LOT}: description: «89,5 м²» ≠ площадь 35.8 (lotView)`,
+      `[price-sync] ${LOT}: description: «4-й этаж» ≠ этаж 1 (lotView)`,
+      `[price-sync] ${LOT}: description: «этаж из 7» ≠ этажей 9 (lotView)`,
+      `[price-sync] ${LOT}: description: «корпус 2» ≠ корпус 4 (lotView)`,
+    ]);
+    expect(desc('11 767 460 ₽ на 1 ноября', '11,8 млн ₽ на 1 ноября')).toEqual([]);
+    expect(desc('11 767 460 ₽ на 1 ноября', '29,7 млн ₽ на 1 ноября')).toEqual([
+      `[price-sync] ${LOT}: description: «29,7 млн ₽» ≠ price 11767460 (lotView)`,
+    ]);
+    // старая цена в description — цена лота до скидки, не ошибка
+    expect(desc('11 767 460 ₽ на 1 ноября', '11 767 460 ₽ (было 12 000 000 ₽) на 1 ноября')).toEqual([]);
+    expect(desc('<title>Студия № 101, 35,8 м²', '<title>Студия № 101, 36,8 м²')).toEqual([
+      `[price-sync] ${LOT}: title: «36,8 м²» ≠ площадь 35.8 (lotView)`,
+    ]);
+  });
+  it('lotFactIssues: таунхаус — блок и участок; площадь с допуском округления', () => {
+    const th = { price: 50_000_000, old: null, ppm: 1, upgrades: [], number: 7, area: 182.24, korpus: 3, plot: 312 };
+    expect(lotFactIssues('Таунхаус № 7, 182,2 м², участок 3,1 сот., блок 3. 50 000 000 ₽', th)).toEqual([]);
+    expect(lotFactIssues('Таунхаус № 7, 182,3 м², участок 3,2 сот., блок 4. 50 000 001 ₽', th)).toEqual([
+      '«182,3 м²» ≠ площадь 182.24',
+      '«блок 4» ≠ корпус 3',
+      '«участок 3,2 сот.» ≠ 3.1',
+      '«50000001 ₽» ≠ price 50000000',
+    ]);
+  });
+  it('ZhkCard presale: квартиры и ТХ очередей — zhkView (ревью r3·10.11: «90 квартир и 21 таунхаус» вместо 102 молчало)', () => {
+    const o = {
+      statsFor: () => null,
+      presaleOf: (slug: string) => (slug === 'tihiy-zaton' ? { count: 102, flats: 90, th: 12, min: 28_569_640 } : null),
+    };
+    const card = (count: string, attr = '102') =>
+      sync((f) => edit(f, ZHK, '</main>', `${zhkCard('от 28,6 млн ₽', count, 'data-price="28569640"', `data-count="${attr}"`)}</main>`), o);
+    expect(card('90 квартир и 12 таунхаусов со старта продаж')).toEqual([]);
+    expect(card('90 квартир и 21 таунхаус со старта продаж', '111')).toEqual([
+      '[count-sync] /zhk/: ZhkCard tihiy-zaton: счётчик «90 квартир и 21 таунхаус со старта продаж» ≠ в продаже 102',
+      '[count-sync] /zhk/: ZhkCard tihiy-zaton: «90 квартир и 21 таунхаус» ≠ 90 квартир и 12 таунхаусов',
+      '[count-sync] /zhk/: ZhkCard tihiy-zaton: data-count=111 ≠ в продаже 102',
+    ]);
+  });
+  it('счётчик без существительного и с несколькими числами — △ «не разобран», не ✗ и не тишина', () => {
+    const all = sync((f) => edit(f, ZHK, '</main>', `${zhkCard(undefined, '45 · 2')}</main>`), {}, {}, true);
+    expect(all).toEqual(['△ [count-sync] /zhk/: ZhkCard tihiy-zaton: счётчик «45 · 2» не разобран']);
+    // «Корпус 2 · 236 в продаже» — число при существительном, не первое
+    expect(sync((f) => edit(f, ZHK, '</main>', `${zhkCard(undefined, 'Корпус 2 · 236 в продаже')}</main>`))).toEqual([]);
+  });
+  it('description: счёт и цена, которые countFrom не разобрал, — △ (ревью r3·10.11: «, от», «по цене от» молчали)', () => {
+    const T03 = 'zhk/tihiy-zaton/index.html';
+    const desc = (v: string) => sync((f) => edit(f, T03, '236 квартир от 11,8 млн ₽', v), {}, {}, true);
+    expect(desc('236 квартир, от 11,8 млн ₽')).toEqual([]);
+    expect(desc('236 квартир — от 11,8 млн руб.')).toEqual([]);
+    expect(desc('236 квартир по цене от 11,8 млн рублей')).toEqual([]);
+    expect(desc('235 квартир, по цене от 11,8 млн ₽')).toEqual([`[count-sync] ${Z}: description «235 …» ≠ в продаже 236`]);
+    expect(desc('236 квартир; цены начинаются с 11,8 млн ₽')[0]).toMatch(
+      /^△ \[count-sync\] \/zhk\/tihiy-zaton\/: description: счёт и цена не разобраны — «/,
+    );
+  });
+  /** T16 /kvartiry/1-komnatnye/ с «Сравнением ЖК»: ЖК × фасет — 48 от 14,4 млн; весь ЖК — 236 от 11,8 */
+  const T16 = 'kvartiry/1-komnatnye/index.html';
+  const t16 = (main: string) => (f: Files) => {
+    f[T16] = page({
+      path: '/kvartiry/1-komnatnye/',
+      title: '1-комнатные квартиры в новостройках · демо',
+      h1: '1-комнатные квартиры',
+      main,
+    });
+  };
+  const facetStats = {
+    zhkFacetStats: (slug: string, facet: string | null) =>
+      slug !== 'tihiy-zaton' ? null : facet === '1-komnatnye' ? { count: 48, min: 14_360_000 } : { count: 236, min: 11_767_460 },
+  };
+  const cmpRow = (n = '48', price = 'от 14,4 млн ₽', cls = 'cat-table__n', href = `${Z}kvartiry/1-komnatnye/`) =>
+    `<tr><th><a href="${href}">«Тихий затон»</a></th><td class="${cls}">${n}</td><td data-price>${price}</td></tr>`;
+  it('«Сравнение ЖК» T16: без класса — по строке ЖК; ячейка без cat-zk__n; ЖК × фасет страницы (S14, S15)', () => {
+    const cmp = (rows: string) => sync(t16(`<table>${rows}</table>`), facetStats);
+    expect(cmp(cmpRow())).toEqual([]);
+    expect(cmp(cmpRow('47', 'от 14,5 млн ₽'))).toEqual([
+      '[count-sync] /kvartiry/1-komnatnye/: «Сравнение ЖК» tihiy-zaton: квартир «47» ≠ в продаже 48',
+      '[price-sync] /kvartiry/1-komnatnye/: «Сравнение ЖК» tihiy-zaton: «от 14,5 млн ₽» ≠ минимум свободных 14360000',
+    ]);
+    // строка без числа и без цены — ✗ по каждой ячейке, а не тишина
+    expect(cmp(`<tr><th><a href="${Z}kvartiry/1-komnatnye/">ТЗ</a></th><td>—</td><td data-price>от 14,4 млн ₽</td></tr>`)).toEqual([
+      '[count-sync] /kvartiry/1-komnatnye/: «Сравнение ЖК» tihiy-zaton: нет ячейки с числом квартир',
+    ]);
+  });
+  it('«Сравнение ЖК» T16 обязательно (20 §20.8.1 блок 6): нет строк ЖК — ✗; строка лота со ссылкой на ЖК — не она', () => {
+    const NONE =
+      '[count-sync] /kvartiry/1-komnatnye/: «Сравнение ЖК» не распознано: нет строки ЖК со ссылкой, числом квартир и [data-price] (20 §20.8.1 блок 6)';
+    expect(sync(t16('<p>Текст.</p>'), facetStats)).toEqual([NONE]);
+    const lotRow = `<tr><td><a href="${LOT}">Студия № 101</a> · <a href="${Z}">ЖК</a></td><td>1</td><td data-price>11 767 460 ₽</td></tr>`;
+    expect(sync(t16(`<table>${lotRow}</table>`), facetStats)).toEqual([NONE]);
+    // с классом cat-table--zhk — и на T02 (там строк без класса не ищем: «Сравнение проектов» complex — другие столбцы)
+    expect(sync((f) => edit(f, ZHK, '</main>', `<table>${cmpRow('612', '11,8')}</table></main>`), facetStats)).toEqual([]);
+  });
+  it('PlanCard: «1 234 свободно» — число с разрядами целиком (S16)', () => {
+    const K = 'zhk/tihiy-zaton/kvartira/k4-101/index.html';
+    const o = { planStats: () => ({ state: 'sale', min: 11_767_460, count: 1234 }) };
+    const card = (free: string) =>
+      sync((f) => edit(f, K, '</main>', `${planCard(undefined, free)}</main>`), o).filter((e) => e.includes('PlanCard'));
+    expect(card('1 234 свободно')).toEqual([]);
+    expect(card('234 свободно')).toEqual([`[count-sync] ${LOT}: PlanCard tz-3e-72m: «234 свободно» ≠ freeCount 1234`]);
   });
 });
 
@@ -1878,6 +2064,18 @@ describe('seo-assert: границы правил r2 (живые мутанты 
     // лимит программы «до X»: сверяется счётчик и «в N ЖК», цена — нет
     expect(countFrom('261 квартира в 3 ЖК до 18,75 млн ₽')).toEqual({ count: 261, zhks: 3, dir: 'до', price: null, mln: '18,75' });
     expect(countFrom('старт продаж — 14 ноября 2026, цены от 28,6 млн ₽')).toBeNull();
+    // разделители и рубли словом (ревью r3·10.11)
+    for (const v of [
+      '236 квартир, от 11,8 млн ₽',
+      '236 квартир — от 11,8 млн ₽',
+      '236 квартир по цене от 11,8 млн ₽',
+      '236 квартир от 11,8 млн руб.',
+      '236 в продаже: от 11,8 млн рублей',
+    ])
+      expect(countFrom(v), v).toMatchObject({ count: 236, dir: 'от', mln: '11,8' });
+    expect(countFromMissed('236 квартир; цены с 11,8 млн ₽')).toBe(true);
+    expect(countFromMissed('236 квартир от 11,8 млн ₽')).toBe(false);
+    expect(countFromMissed('старт продаж — 14 ноября, цены от 28,6 млн ₽')).toBe(false); // счёта нет
   });
   it('countOf: первое число с разрядами; «N квартир и M таунхаусов» в любом порядке — сумма (ревью r2·10.11)', () => {
     expect(countOf('236 в продаже · 2 очереди')).toBe(236);
@@ -1888,6 +2086,34 @@ describe('seo-assert: границы правил r2 (живые мутанты 
     expect(countOf('2 таунхауса и 11 квартир')).toBe(13);
     expect(countOf('11 квартир и 2 квартиры')).toBe(11); // одно слово дважды — не пара
     expect(countOf('свободных нет')).toBeUndefined();
+    // число при существительном, а не первое число строки (ревью r3·10.11)
+    expect(countOf('Корпус 2 · 45 в продаже')).toBe(45);
+    expect(countOf('в 3 ЖК 261 квартира')).toBe(261);
+    expect(countOf('2026 год: 236 квартир')).toBe(236);
+    expect(countOf('4 свободно')).toBe(4);
+    expect(countOf('Очередь 2: 12 лотов')).toBe(12);
+    expect(countOf(' 627 ')).toBe(627); // одно число без существительного
+    expect(countOf('45 · 2')).toBeUndefined(); // несколько чисел без существительного — не разобрано
+    // пара — только если она первая из счётных выражений (S2)
+    expect(countOf('627 в продаже: 625 квартир и 3 таунхауса')).toBe(627); // пара 628 — не первая
+    expect(countOf('Корпус 1: 230 квартир и 6 таунхаусов')).toBe(236);
+  });
+  it('pairOf: виды по словам в любом порядке; одно слово дважды — null', () => {
+    expect(pairOf('90 квартир и 12 таунхаусов со старта')).toMatchObject({ flats: 90, th: 12, text: '90 квартир и 12 таунхаусов' });
+    expect(pairOf('12 таунхаусов и 90 квартир')).toMatchObject({ flats: 90, th: 12 });
+    expect(pairOf('11 квартир и 2 квартиры')).toBeNull();
+    expect(pairOf('236 в продаже')).toBeNull();
+  });
+  it('priceDates: дата сразу после «Цены [слово] [на]», граница числа; дата вида и «цена может …» — не она', () => {
+    expect(priceDates('Цены на 1 ноября 2026. Вид из окон — оценка по рельефу на 1 ноября 2026')).toEqual([
+      { date: '1 ноября 2026', text: 'Цены на 1 ноября 2026' },
+    ]);
+    expect(priceDates('Цены на 11 ноября 2026')).toEqual([{ date: '11 ноября 2026', text: 'Цены на 11 ноября 2026' }]);
+    expect(priceDates('Цены актуальны на 1 ноября 2025')).toEqual([{ date: '1 ноября 2025', text: 'Цены актуальны на 1 ноября 2025' }]);
+    expect(priceDates('Цены на 01.11.2025, не оферта')).toEqual([{ date: null, text: 'Цены на 01.11.2025' }]);
+    expect(priceDates('Цены на 1 ноября 20261')).toEqual([{ date: null, text: 'Цены на 1 ноября 20261' }]); // граница года
+    expect(priceDates('Цена может измениться. Ценность — в виде.')).toEqual([]);
+    expect(priceDates('Вид — на 1 ноября 2026')).toEqual([]);
   });
   it('[og] article:*_time: смещение обязательно; modified = published — можно; modified в день эпохи — можно, позже — нет', () => {
     const N = '/novosti/fasady/';
@@ -2000,6 +2226,25 @@ describe('seo-assert: заглушки D125 для e2e (ревью r2·10.11 P1-
     expect(stubOfHtml(html('<p>нет блока</p>'), AD, stubs)).toBeNull();
     // клон в <template> не в счёт
     expect(stubOfHtml(`${STUB}<template><aside data-ad="mortgage"></aside></template>`, AD, stubs)).not.toBeNull();
+  });
+  it('источник заглушки — по шаблону страницы (ревью r3·10.11): <Raschet> — T07/T08; Г1 — content/GuideRaschet вместо buy', () => {
+    const lotStub = loadStubs(rootWith(`---\n// ${TODO}buy): заглушка <Raschet>\n---`), 'content');
+    // section#raschet на Г1 (T23a) рисует не <Raschet>: эта запись к ней не относится
+    expect(stubOfHtml(STUB, AD, lotStub, false, 'T23a')).toBeNull();
+    expect(stubOfHtml(STUB, AD, lotStub, false, 'T08')).toBe('заглушка buy (D125, buy/Raschet.astro)');
+    const guide = (src: string, zone: string) => {
+      const root = writeSite({ 'src/components/content/GuideRaschet.astro': src });
+      dirs.push(root);
+      return loadStubs(root, zone);
+    };
+    const WHY = 'заглушка buy (D125, content/GuideRaschet.astro вместо buy/MortgageSection.astro)';
+    // файл content с меткой buy — заглушка buy при любой зоне прогона (content и buy его не исправят), на Г1 — по факту
+    expect(stubOfHtml(STUB, AD, guide(`---\n// ${TODO}buy): заглушка\n---`, 'content'), false, 'T23a')).toBe(WHY);
+    expect(stubOfHtml(STUB, AD, guide(`---\n// ${TODO}buy): заглушка\n---`, 'buy'), false, 'T23a')).toBe(WHY);
+    expect(stubOfHtml(STUB, AD, guide(`---\n// ${TODO}buy): заглушка\n---`, 'content'), false, 'T08')).toBeNull();
+    // без метки (buy влит: MortgageSection на месте) и на интеграции — проверка
+    expect(stubOfHtml(STUB, AD, guide('---\n// блок расчёта Г1\n---', 'content'), false, 'T23a')).toBeNull();
+    expect(stubOfHtml(STUB, AD, guide(`---\n// ${TODO}buy): заглушка\n---`, 'content'), true, 'T23a')).toBeNull();
   });
   it('zoneOfEnv: QA_ZONE; иначе зона, чьи эталоны — ровно QA_DELIVERED; без сдачи — null', () => {
     const zones = loadZones(JSON.parse(readFileSync(join(SITE_DIR_TEST, 'scripts/zones.json'), 'utf8'))) as Record<

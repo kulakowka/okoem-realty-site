@@ -5,7 +5,7 @@
 // r1·10.11 и r2·10.11; список — E2E_CLONES lint-ads, цена в прочем <template> там — ✗ на интеграции); сданный без страницы — ✗.
 // Один проект — chromium-1440.
 import { expect, test } from '../fixtures.ts';
-import { etalons, requireEtalon } from './legal-ctx.ts';
+import { etalons, onlyIn, requireEtalon } from './legal-ctx.ts';
 
 const ALL = 'main [data-price], main [data-count]';
 /**
@@ -55,7 +55,7 @@ function audit([sel, clonesOnly]: [string, boolean]) {
 }
 
 test.describe('[legal-zhk] клоны <template> после наполнения', () => {
-  test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium-1440', 'один проект'));
+  test.beforeEach(({}, info) => onlyIn(info, 'chromium-1440'));
 
   for (const c of CASES) {
     const etalon = etalons([c.key])[0];

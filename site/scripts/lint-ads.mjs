@@ -31,6 +31,7 @@ import {
   gateOptions,
   hasClass,
   hits,
+  inTemplate,
   importFrom,
   internalPath,
   loadContext,
@@ -509,6 +510,14 @@ const isDz = (n) => n.attrs['data-disclaimer'] === 'zhk';
 const LEGAL_FREE = picomatch(['/pravovaya-informaciya/**', '/vladelcam/'], { dot: true });
 const LOT_T = new Set(['T07', 'T08', 'T08t']);
 const SUMMARY_T = new Set(['T03', 'T04']); // «от X» ЖК вне карточек лотов и планировок
+/** Шаблоны со сводкой портфеля в hero: T01, T02 (20 §20.6) */
+const PORTFOLIO_T = new Set(['T01', 'T02']);
+/** Узел в hero страницы — секции (или header) с H1 <main> */
+const inHero = (p, e) => {
+  const h1 = p.main ? find(p.main, (n) => n.tag === 'h1' && !inTemplate(n)) : null;
+  const sec = h1 ? closest(h1, (x) => x.tag === 'section' || x.tag === 'header') : null;
+  return !!sec && !!closest(e, (x) => x === sec);
+};
 /** «от X» и «Цена со старта продаж от X» */
 const FROM_RE = /^(?:Цена со старта продаж\s+)?от\s+\d/u;
 const PHOTO = 'ИИ-изображение, не реальная съёмка';
@@ -541,9 +550,20 @@ export const pdName = (name) =>
  * мессенджеры («Номер WhatsApp», «Ник в Telegram»)
  */
 const PD_LABEL =
-  /(?<![\p{L}])(?:имя|фио|фамилия|отчество|телефон\p{L}*|ваш номер|номер (?:для связи|телефона|мобильного)|мобильн\p{L}*|e-?mail|почт\p{L}*|электронн\p{L}* почт\p{L}*|контакт\p{L}*|инн|как (?:к вам )?(?:вас )?(?:обращаться|зовут)|whats ?app|ватсап|вотсап|вацап|telegram|телеграм\p{L}*|viber|вайбер\p{L}*|мессенджер\p{L}*)(?![\p{L}])/iu;
-/** Номер телефона в подсказке: «+7 (999) …», «8 916 …» — поле телефона при любом type (number, text) */
-const PHONE_HINT = /(?:^|[^\d])\+7[\s(-]*\d|^\s*8[\s(-]*9\d\d/u;
+  /(?<![\p{L}])(?:имя|фио|фамилия|отчество|телефон\p{L}*|ваш номер|номер (?:для связи|телефона|мобильного)|мобильн\p{L}*|[eе]-?m[aа][iі]l|[eе]?-?мейл|имейл|почт\p{L}*|электронн\p{L}* почт\p{L}*|контакт\p{L}*|инн|как (?:к вам )?(?:вас )?(?:обращаться|зовут)|как (?:с )?вам(?:и)? (?:связаться|позвонить|написать)|связаться с вами|для связи|способ связи|ник(?:нейм)?\p{L}{0,2}|username|логин|whats ?app|ватсап|вотсап|вацап|telegram|телеграм\p{L}*|viber|вайбер\p{L}*|мессенджер\p{L}*)(?![\p{L}])/iu;
+/** Цифра номера или место маски («+7 (___) ___-__-__», «+7 (9xx) …») */
+const PD = String.raw`[\d_xXх•*]`;
+/**
+ * Номер телефона в подсказке (ревью r3·10.11): «+7» или «8» и 10 цифр или мест маски группами 3-3-2-2 («+7 (999) 123-45-67»,
+ * «8 916 123 45 67», «+7 (___) ___-__-__») или голое «+7» / «+7 (» — поле телефона при любом type; цена («8 950 000»,
+ * «89000», «+7 000 ₽») — не номер
+ */
+const PHONE_HINT = new RegExp(
+  String.raw`(?:^|[^\d\p{L}+])(?:\+7|8)[\s(‐–-]*${PD}{3}[\s)‐–-]*${PD}{3}[\s‐–-]*${PD}{2}[\s‐–-]*${PD}{2}(?![\d₽])|^\s*\+7[\s(]*$`,
+  'u',
+);
+/** Ник мессенджера в подсказке: «@username», «@ivan» — поле контакта */
+const HANDLE_HINT = /^\s*@[\p{L}\d_]/u;
 /**
  * Поле autocomplete с ПДн — любой токен (HTML: перед именем поля идут section-*, shipping/billing, home/work/mobile/fax —
  * они сами в список не входят: «section-x tel», «billing tel» — телефон)
@@ -598,7 +618,7 @@ export const isPdField = (x) => {
     x.attrs['aria-label'],
     x.attrs.placeholder,
   ];
-  return said.some((t) => !!t && (PD_LABEL.test(normalize(t)) || PHONE_HINT.test(normalize(t))));
+  return said.some((t) => !!t && (PD_LABEL.test(normalize(t)) || PHONE_HINT.test(normalize(t)) || HANDLE_HINT.test(normalize(t))));
 };
 /** Поиск: role=search у формы или поле type=search (регистр — любой) */
 const isSearch = (f) => f.attrs.role === 'search' || !!find(f, (x) => x.tag === 'input' && (x.attrs.type ?? '').toLowerCase() === 'search');
@@ -612,16 +632,20 @@ export const isLeadForm = (f) =>
     (!isSearch(f) && !!find(f, (x) => x.tag === 'input' && (x.attrs.name === 'lead' || /^consent_/.test(x.attrs.name ?? '')))));
 /** Запросы без данных — не сеть: data:, blob:, about: */
 const LOCAL_URL = /^(?:data|blob|about):/i;
-/** Типы запросов, которые несут данные сами по себе */
-const DATA_TYPES = new Set(['fetch', 'xhr', 'ping', 'beacon', 'eventsource', 'websocket']);
+/** Типы запросов, которые несут данные сами по себе: маяки и каналы (fetch и xhr — по методу, query и ПДн, как прочие) */
+const DATA_TYPES = new Set(['ping', 'beacon', 'eventsource', 'websocket']);
 /**
- * Запрос несёт данные (D84: демо-форма ничего не отправляет, 70 §70.10.1): метод ≠ GET; fetch, xhr, ping, beacon,
- * eventsource, websocket; другой origin; переход документа с query. Статика той же сборки (шрифт, картинка, CSS после
- * «спасибо») — не передача
- * @param {{ url: string, method: string, type: string }} req — Playwright: url(), method(), resourceType()
+ * Запрос несёт данные (D84: демо-форма ничего не отправляет, 70 §70.10.1): метод ≠ GET (тело); ping, beacon, eventsource,
+ * websocket; другой origin; любой query (у статики сборки его нет: пиксель `/px.gif?phone=…`, скрипт `/x.js?name=…` —
+ * передача, ревью r3·10.11); значение ПДн теста в адресе (в пути, в любом кодировании) или в заголовке (cookie из JS).
+ * GET своего origin без query и ПДн — шрифт, картинка, CSS после «спасибо», JSON каталога острова (fetch при загрузке:
+ * e2e слушает сеть с goto) — не передача
+ * @param {{ url: string, method: string, type: string, headers?: Record<string, string> }} req — Playwright: url(),
+ *   method(), resourceType(), headers()
  * @param {string} origin — origin страницы
+ * @param {string[]} [pii] — введённые тестом значения ПДн («9000000000», «test@example.ru»)
  */
-export function carriesData(req, origin) {
+export function carriesData(req, origin, pii = []) {
   if (LOCAL_URL.test(req.url)) return false;
   let u;
   try {
@@ -629,11 +653,30 @@ export function carriesData(req, origin) {
   } catch {
     return true;
   }
+  let raw = req.url;
+  try {
+    raw = decodeURIComponent(req.url);
+  } catch {
+    /* битая кодировка — сверяем как есть */
+  }
+  /** Значение ПДн в строке: как есть или цифрами номера (разделители и «+7» не прячут его) */
+  const leaks = (/** @type {string} */ s) => {
+    const digits = s.replace(/\D/g, '');
+    return pii.some((v) => !!v && (s.includes(v) || (/^\d{10,}$/.test(v) && digits.includes(v))));
+  };
+  let headers = '';
+  try {
+    headers = decodeURIComponent(Object.values(req.headers ?? {}).join('\n'));
+  } catch {
+    headers = Object.values(req.headers ?? {}).join('\n');
+  }
   return (
     req.method.toUpperCase() !== 'GET' ||
     DATA_TYPES.has(req.type.toLowerCase()) ||
     u.origin !== origin ||
-    (req.type.toLowerCase() === 'document' && u.search !== '')
+    u.search !== '' ||
+    leaks(raw) ||
+    leaks(headers)
   );
 }
 /** Порядок согласий в форме (70 §70.10.2): ПДн, реклама, клиент */
@@ -651,7 +694,7 @@ export function checkPage(p, ctx, r) {
   const L = ctx.legal;
   const stubs = ctx.integrated ? [] : (L?.stubs ?? []);
   /** node — где нарушение (внутри заглушки чужой зоны — △, D125); why — своя причина △ */
-  const add = (rule, msg, node = null, why = null) => r.add(rule, p.path, msg, pend ?? why ?? stubOf(node, stubs));
+  const add = (rule, msg, node = null, why = null) => r.add(rule, p.path, msg, pend ?? why ?? stubOf(node, stubs, p.t));
   const segs = textSegments(p.body);
   const ld = ldSegments(p.ld);
   if (r.on('ad') || r.on('one-price')) adRules(p, add, ld);
@@ -817,16 +860,28 @@ function legalZhk(p, ctx, add) {
       );
       continue;
     }
-    // «от X» ЖК — все продаваемые очереди ЖК (70 §70.3.6)
-    if (what === '[data-price]' && FROM_RE.test(textIn(e))) {
+    // «от X» ЖК и счётчик ZhkCard — все продаваемые очереди ЖК (70 §70.3.6)
+    const inZhkCard = !!closest(e, (x) => hasClass(x, 'zhk-card'));
+    if ((what === '[data-price]' && FROM_RE.test(textIn(e))) || (what === '[data-count]' && inZhkCard)) {
       const zhkLevel =
-        !!closest(e, (x) => hasClass(x, 'zhk-card')) ||
+        inZhkCard ||
         (SUMMARY_T.has(p.t ?? '') && !closest(e, (x) => has(x, 'data-lot') || hasClass(x, 'plan-card') || hasClass(x, 'lot-card')));
       const pid = L.queues.get(want[0])?.projectId;
       const z = zhkLevel && pid ? [...L.zhk.values()].find((x) => x.id === pid) : null;
       const miss = z ? z.queueIds.filter((q) => !want.includes(q)) : [];
       if (z && miss.length)
         add('legal-zhk', `«${textIn(e).slice(0, 30)}» ЖК ${z.slug}: в data-queue нет ${miss.join(', ')} (все продаваемые очереди)`, e);
+    }
+    // сводка портфеля T01/T02 — счётчик hero (секция с H1, 20 §20.6): все очереди в продаже (sale, built) — без одной
+    // Dz не покрывает её лоты, а сводка молча считает меньше (ревью r3·10.11)
+    if (what === '[data-count]' && PORTFOLIO_T.has(p.t ?? '') && !inZhkCard && inHero(p, e)) {
+      const miss = [...L.queues.values()].filter((q) => (q.saleState === 'sale' || q.saleState === 'built') && !want.includes(q.id));
+      if (miss.length)
+        add(
+          'legal-zhk',
+          `сводка портфеля «${textIn(e).slice(0, 30)}»: в data-queue нет ${miss.map((q) => q.id).join(', ')} (все очереди в продаже)`,
+          e,
+        );
     }
     const scope = area === 'bar' ? (p.main ?? p.body) : (closest(e.parent, isCard) ?? p.body);
     // Dz покрывает цену, если видна всякий раз, когда видна цена: скрытое выше их общего предка (шаблон, диалог) — общее
