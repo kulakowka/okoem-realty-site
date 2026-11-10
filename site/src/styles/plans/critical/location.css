@@ -107,6 +107,11 @@
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
+  /* истинное место точки у выноски (ревью plans r2 P2-5): без неё линия висела в пустоте */
+  :is(.plan-loc-poi, .plan-loc-zhk) .plan-loc-tip {
+    fill: var(--ink-800);
+    stroke: none;
+  }
   .plan-loc-water {
     fill: var(--sky-100);
     stroke: var(--water-300);

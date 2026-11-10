@@ -1,9 +1,10 @@
 // Раскладка пинов и подписей схем-карт (генплан T10, локация T12; ревью plans r1 P1-6, P2-8, P2-9). Метка —
 // прямоугольник w × h px с центром в at + s·off: at — единицы viewBox (ширина 1000), off — px внутри группы .plan-m,
 // s — --map-s ступени контейнера (MAP_STEPS = map.css). Метки ставятся по порядку: у каждой — кандидат с наименьшей
-// ценой на всех ступенях своего режима (пины — < 600 px, подписи — ≥ 600): пересечение с прежними метками и выход за
-// кадр — жёстко, наезд на чужие корпуса и препятствия — мягко, плюс собственная цена кандидата (предпочтение).
-import type { Box, XY } from './carto.ts';
+// ценой на всех ступенях своего режима (пины — < 600 px, подписи — ≥ 600): пересечение с прежними метками, выход за
+// кадр и наезд на фигуры чужих ссылок (ревью plans r2 P1-2: плашка «Т2» не закрывает дом Т3-1) — жёстко, наезд на
+// свою фигуру — средне (P2-6), на чужие корпуса и препятствия — мягко, плюс собственная цена кандидата.
+import { clipPoly, polyArea, type Box, type XY } from './carto.ts';
 
 /** Ступень масштаба: контейнер ≥ min px → s единиц viewBox на px; s = 1000 / min — кегль 13 не меньше 13 px */
 export interface MapStep {
@@ -48,6 +49,11 @@ export interface MarkSpec {
   cands: readonly Cand[];
   /** мягкие препятствия в единицах viewBox (чужие корпуса, линии) */
   avoid?: readonly Box[];
+  /** жёсткие препятствия — многоугольники (фигуры чужих ссылок: тап по ним не должен попадать в эту метку) */
+  block?: readonly (readonly XY[])[];
+  /** своя фигура: метка на ней прячет корпус — средняя цена (ownW, по умолчанию 200 — плашка; пину хватает 60) */
+  own?: readonly XY[];
+  ownW?: number;
 }
 export interface Placed {
   at: XY;
@@ -67,14 +73,57 @@ export const overlap = (a: Box, b: Box) =>
 const outside = (a: Box, v: Box) =>
   Math.max(0, v.x0 - a.x0) + Math.max(0, a.x1 - v.x1) + Math.max(0, v.y0 - a.y0) + Math.max(0, a.y1 - v.y1);
 
+/** Выноска метки на ступени s: отрезок at → at + s·lead, единицы viewBox */
+const leadSeg = (m: Placed, s: number): [XY, XY] | null => (m.lead ? [m.at, [m.at[0] + s * m.lead[0], m.at[1] + s * m.lead[1]]] : null);
+/** Точка в прямоугольнике: выноска из-под метки (POI под пином ЖК) обязана её пересечь — не штраф */
+const inside = ([x, y]: XY, b: Box) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+/** Отрезок a–b пересекает прямоугольник (Лианг — Барски) */
+export function segHitsBox([a, b]: readonly [XY, XY], r: Box): boolean {
+  let [t0, t1] = [0, 1];
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  for (const [p, q] of [
+    [-dx, a[0] - r.x0],
+    [dx, r.x1 - a[0]],
+    [-dy, a[1] - r.y0],
+    [dy, r.y1 - a[1]],
+  ] as const) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/** Площадь многоугольника внутри прямоугольника (b — его габарит, для быстрого отсева) */
+export function polyInBox(poly: readonly XY[], pb: Box, b: Box): number {
+  if (pb.x1 <= b.x0 || b.x1 <= pb.x0 || pb.y1 <= b.y0 || b.y1 <= pb.y0) return 0;
+  return polyArea(clipPoly(poly, b));
+}
+const boxOfPoly = (p: readonly XY[]): Box => ({
+  x0: Math.min(...p.map((q) => q[0])),
+  x1: Math.max(...p.map((q) => q[0])),
+  y0: Math.min(...p.map((q) => q[1])),
+  y1: Math.max(...p.map((q) => q[1])),
+});
+
 /**
  * Раскладка меток: жадно по порядку, затем до 6 проходов улучшения — каждая метка заново выбирает кандидата при всех
  * прочих на местах (координатный спуск). fixed — уже стоящие метки (подписи природы, север, линейка). Цена кандидата:
- * Σ по ступеням (перекрытие с метками / площадь × 1000 + выход за кадр / √площади × 1000 + наезд на препятствия /
- * площадь × 20) + cand.cost.
+ * Σ по ступеням (перекрытие с метками / площадь × 1000 + с фигурами чужих ссылок 500 + / площадь × 5000 + выход за кадр /
+ * √площади × 1000 + выноска через метку 40 + наезд на свою фигуру / площадь × ownW + на препятствия / площадь × 20) +
+ * cand.cost.
  */
 export function layoutMarks(marks: readonly MarkSpec[], steps: readonly number[], view: Box, fixed: readonly Placed[] = []): Placed[] {
   const out: (Placed | null)[] = marks.map(() => null);
+  const polys = marks.map((m) => ({
+    block: (m.block ?? []).map((p) => ({ p, b: boxOfPoly(p) })),
+    own: m.own ? { p: m.own, b: boxOfPoly(m.own) } : null,
+  }));
   const priceOf = (m: MarkSpec, c: Cand, self: number): [Placed, number] => {
     const p: Placed = { at: c.at, off: c.off, ...(c.lead ? { lead: c.lead } : {}), w: m.w, h: m.h };
     let cost = c.cost;
@@ -82,11 +131,24 @@ export function layoutMarks(marks: readonly MarkSpec[], steps: readonly number[]
       const b = markBox(p, s);
       const area = Math.max(1, (b.x1 - b.x0) * (b.y1 - b.y0));
       for (const q of fixed) cost += (1000 * overlap(b, markBox(q, s))) / area;
+      // выноска через чужую метку (и чужая — через эту) читается как зачёркнутая строка
+      const own = leadSeg(p, s);
       out.forEach((q, j) => {
-        if (q && j !== self) cost += (1000 * overlap(b, markBox(q, s))) / area;
+        if (!q || j === self) return;
+        const qb = markBox(q, s);
+        cost += (1000 * overlap(b, qb)) / area;
+        const ql = leadSeg(q, s);
+        if (ql && !inside(ql[0], b) && segHitsBox(ql, b)) cost += 40;
+        if (own && !inside(own[0], qb) && segHitsBox(own, qb)) cost += 40;
       });
       cost += (1000 * outside(b, view)) / Math.sqrt(area);
       for (const a of m.avoid ?? []) cost += (20 * overlap(b, a)) / area;
+      const pp = polys[self] as (typeof polys)[number];
+      for (const q of pp.block) {
+        const hit = polyInBox(q.p, q.b, b);
+        if (hit > 0.01) cost += 500 + (5000 * hit) / area; // любое касание фигуры чужой ссылки — жёстко
+      }
+      if (pp.own) cost += ((m.ownW ?? 200) * polyInBox(pp.own.p, pp.own.b, b)) / area;
     }
     return [p, cost];
   };

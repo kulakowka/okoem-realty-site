@@ -1,7 +1,8 @@
 // Схема этажа секции и схема блока ТХ на лоте (SPEC §7.3 Г `<FloorScheme>`, 30 §30.14.2, §30.3.3, 40 §40.7.4, D65).
 // Не в масштабе: позиции этажа — прямоугольники по порядку шаблона (10 §10.5: ряд T слева направо, ряд B — по
-// часовой, сквозные TB — колонны по месту в списке, торцевые TLB/TRB — у торцов), ширина ∝ площади; ядро chalk-200
-// с лифтом — в коридоре между рядами; статусы — §30.3.3, текущая — pine-700; свободные и бронь — <a> на лот.
+// часовой, сквозные TB — колонны по месту в списке, торцевые TLB/TRB — у торцов; в рядах буквы L / R сильнее
+// порядка: угол BL — слева, BR — справа), ширина ∝ площади; ядро chalk-200 с лифтом — в коридоре между рядами;
+// статусы — §30.3.3, текущая — контур 2 pine-700 на pine-50 и флажок (20 §20.10.2); свободные и бронь — <a> на лот.
 // Блок ТХ («Участок»): дома рядом, участки к фасаду T (глубина ∝ участку), улица — у B. Подпись «Схема, не в
 // масштабе» — у страницы. Координаты — px при боксе 328 × 224 (поле 16, снизу 36), подписи 12 px × --plan-k.
 import type { LotStatus } from '../../types/catalog.ts';
@@ -67,15 +68,23 @@ const fmt = (v: number) => v.toLocaleString('ru-RU', { maximumFractionDigits: 2 
 /** Комнаты по документам (D21, §6.4): «2к» у евро-3, студия — «ст» */
 export const roomsShort = (roomsLegal: number | null) => (roomsLegal === null ? 'ст' : `${roomsLegal}к`);
 
+/**
+ * aria-label ссылки начинается с видимого текста (§6.2, 30 §30.14, WCAG 2.5.3; ревью plans r2 P1-4): ≥ 480 px в широкой
+ * ячейке видна вторая строка — она идёт в имя целиком: «114 · 1к · 47,9 м² — 1-комн. (евро-2), свободна»; узкая —
+ * «118 — 3-комн., 72,1 м², свободна»; ТХ — «3 · 236 м² — таунхаус, участок 3,08 сот., свободен»
+ */
 function cellOf(u: Unit, r: FloorRect, highlight: string | undefined, cat: Catalog): FloorCell {
   const v = lotView(u, cat);
   const current = u.id === highlight;
   const link = !current && v.hasPage && (u.status === 'free' || u.status === 'reserved');
+  const detail = u.kind === 'townhouse' ? `${fmt(u.area)} м²` : `${roomsShort(u.roomsLegal)} · ${fmt(u.area)} м²`;
+  const [kind] = v.titleShort.split(' · ');
   const aria =
     u.kind === 'townhouse'
-      ? `Таунхаус № ${u.number} · ${fmt(u.area)} м² · участок ${fmt(u.plotArea / 100)} сот., ${STATUS_M[u.status]}`
-      : `${u.number} — ${v.titleShort.replace(' · ', ', ')}, ${STATUS_F[u.status]}`;
-  const detail = u.kind === 'townhouse' ? `${fmt(u.area)} м²` : `${roomsShort(u.roomsLegal)} · ${fmt(u.area)} м²`;
+      ? `${u.number} · ${detail} — таунхаус, участок ${fmt(u.plotArea / 100)} сот., ${STATUS_M[u.status]}`
+      : detailFits(r, detail)
+        ? `${u.number} · ${detail} — ${kind}, ${STATUS_F[u.status]}`
+        : `${u.number} — ${v.titleShort.replace(' · ', ', ')}, ${STATUS_F[u.status]}`;
   return { ...r, lotId: u.id, number: u.number, status: u.status, current, href: link ? v.url : null, aria, detail };
 }
 
@@ -102,8 +111,10 @@ export function floorModel(sectionId: string, floor: number, highlight?: string,
   const full = pos.filter((p) => p.t && p.b);
   const left = [...full.filter((p) => p.l), ...full.filter((p) => !p.l && !p.r && (firstRow < 0 || pos.indexOf(p) < firstRow))];
   const right = [...full.filter((p) => !p.l && !p.r && firstRow >= 0 && pos.indexOf(p) > firstRow), ...full.filter((p) => p.r && !p.l)];
-  const top = pos.filter((p) => p.t && !p.b);
-  const bottom = pos.filter((p) => !p.t).reverse(); // ряд B в шаблоне — по часовой, справа налево
+  // в ряду буквы L / R сильнее порядка шаблона: L — слева, R — справа (вариант А data для L06TR → L06BL, 10 §10.5)
+  const ends = (row: Pos[]) => [...row.filter((p) => p.l), ...row.filter((p) => !p.l && !p.r), ...row.filter((p) => p.r && !p.l)];
+  const top = ends(pos.filter((p) => p.t && !p.b));
+  const bottom = ends(pos.filter((p) => !p.t).reverse()); // ряд B в шаблоне — по часовой, справа налево
 
   const inner = { x: PAD + 2, y: PAD + 2, w: FLOOR_BOX.w - 2 * (PAD + 2), h: FLOOR_BOX.h - 2 * (PAD + 2) };
   const rowH = (inner.h - BAND - 2 * GAP) / 2;
@@ -231,7 +242,9 @@ export function schemeModel(section: string, floor: number, highlight?: string, 
 const DETAIL_K = 0.62;
 const DETAIL_FS = 12;
 /** Вторая строка влезает (метрики Onest 500 — шире 400 на экране): ширина строки при DETAIL_K + поле 3 с каждой стороны, высота ячейки — под три строки */
-const detailFits = (c: FloorCell, text: string) => measure(text, DETAIL_FS, 500).w * DETAIL_K + 6 <= c.w && c.h >= 40;
+const detailFits = (c: FloorRect, text: string) => measure(text, DETAIL_FS, 500).w * DETAIL_K + 6 <= c.w && c.h >= 40;
+/** Флажок текущей 12 × 12 в левом верхнем углу ячейки (масштаб --plan-k от угла — plan.css) */
+const flagD = (x: number, y: number) => `M${n1(x + 1)} ${n1(y + 1)}h12l-12 12z`;
 /** Замок 12 px (дужка + корпус 10 × 6,5) и крест 12 px с центром в (x, y) */
 const lockD = (x: number, y: number) => `M${n1(x - 5)} ${n1(y - 0.5)}h10v6.5h-10zM${n1(x - 3)} ${n1(y - 0.5)}v-2.5a3 3 0 0 1 6 0v2.5`;
 const crossD = (x: number, y: number) => `M${n1(x - 6)} ${n1(y - 6)}l12 12M${n1(x + 6)} ${n1(y - 6)}l-12 12`;
@@ -281,6 +294,7 @@ export function renderFloor(m: FloorModel): string {
       parts.push(`<g transform="${at}"><g class="${cls}">${t.join('')}</g></g>`);
     }
     if (c.status === 'sold' && !c.current) parts.push(`<g transform="${at}"><path class="plan-fl-x" d="${crossD(0, 0)}"/></g>`);
+    if (c.current) parts.push(`<path class="plan-fl-m" d="${flagD(c.x, c.y)}"/>`);
     const body = parts.join('');
     p.push(
       c.current

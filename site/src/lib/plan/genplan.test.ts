@@ -10,9 +10,24 @@ import { bearingDiff, centroid, edgeBearing, inBox, polyArea, type XY } from './
 import { readGenplan, readLocation } from './files.ts';
 import { buildGenplan, GENPLAN_IDS, SITES } from './genplan-src.ts';
 import { measure } from './fonts.ts';
-import { blockLink, genplanAlt, genplanFileRefs, genplanMarks, genplanModel, genplanSvg, hasGenplanFile, lowerFirst } from './genplan.ts';
+import {
+  blockLink,
+  FILE_BOX,
+  fileMarks,
+  genplanAlt,
+  genplanFileRefs,
+  genplanMarks,
+  genplanModel,
+  genplanSvg,
+  hasGenplanFile,
+  linkFigures,
+  lowerFirst,
+  markLink,
+} from './genplan.ts';
 import { pointInPoly } from './geometry.ts';
-import { collisions, LABEL_STEPS, LABELS_FROM, MAP_STEPS, markBox, PIN_STEPS } from './markers.ts';
+import { collisions, LABEL_STEPS, LABELS_FROM, MAP_STEPS, markBox, PIN_STEPS, polyInBox } from './markers.ts';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { buildLocation, LOCATION_IDS } from './location-src.ts';
 import { locationAlt, locationLayout, locationPins, locationSvg } from './location.ts';
 
@@ -308,7 +323,7 @@ describe('локация (10 §10.24, 30 §30.14.3, D64)', () => {
     for (const t of [...svg.matchAll(/<text[^>]*>([^<]+)</g)].map((x) => x[1] as string)) expect(t).toMatch(/^(?:\d|С|\d+ км)$/);
   });
   it.each(LOCATION_IDS.filter((id) => id !== 'portfolio').map((id) => [id] as const))(
-    'инлайн T12 %s: ≤ 8 КБ br, role="img", POI с иконками',
+    'инлайн T12 %s: ≤ 8 КБ br, role="img", POI с иконками, офис продаж — пином',
     (id) => {
       const svg = locationSvg(id, { mode: 'inline' });
       expect(br(svg)).toBeLessThanOrEqual(8 * 1024);
@@ -317,9 +332,128 @@ describe('локация (10 §10.24, 30 §30.14.3, D64)', () => {
         new RegExp(`^<div class="plan-map plan-map--loc zhk--${id}"><svg class="plan-loc" viewBox="0 0 1000 750" role="img"`),
       );
       const project = cat.projects.find((p) => p.id === id)!;
-      for (const poi of project.poi) expect(svg).toContain(`>${poi.name}</text>`);
+      const offices = locationPins(id).filter((p) => p.kind === 'office');
+      for (const o of offices) expect(svg).toContain(`>${o.name}</text>`);
+      // POI на месте офиса не дублируется (ВЛ: «Демонстрационный зал» — офис продаж, просьба data r3)
+      for (const poi of project.poi) {
+        const atOffice = offices.some((o) => Math.hypot(o.xy[0] - (poi.xy[0] as number), o.xy[1] - (poi.xy[1] as number)) < 2);
+        if (atOffice) expect(svg).not.toContain(`>${poi.name}</text>`);
+        else expect(svg).toContain(`>${poi.name}</text>`);
+      }
       const classes = [...svg.matchAll(/class="([^"]+)"/g)].flatMap((x) => (x[1] as string).split(' '));
       expect(classes.every((c) => c.startsWith('plan') || c === `zhk--${id}`)).toBe(true);
     },
   );
 });
+
+describe('ссылки генплана не закрыты чужими метками (ревью plans r2 P1-2, P2-6)', () => {
+  it.each(GENPLAN_IDS)('%s: пин (< 600) и плашка (≥ 600) не заходят на фигуру чужой ссылки на всех ступенях', (zk) => {
+    const m = genplanModel(zk);
+    const marks = genplanMarks(m);
+    const figs = linkFigures(m).map((f) => ({ ...f, b: boxOfPts(f.poly) }));
+    for (const b of m.buildings.filter((x) => marks.has(x.id))) {
+      const mk = marks.get(b.id)!;
+      for (const f of figs.filter((x) => x.a !== markLink(b)))
+        for (const [p, steps] of [
+          [mk.pin, PIN_STEPS],
+          [mk.pill, LABEL_STEPS],
+        ] as const)
+          for (const st of steps) expect(polyInBox(f.poly, f.b, markBox(p, st)), `${b.id} → ${f.a} s=${st}`).toBeLessThanOrEqual(0.01);
+    }
+  });
+  it.each(GENPLAN_IDS)('%s: подписи природы не на корпусах (≥ 600 px)', (zk) => {
+    const f = readGenplan(zk)!;
+    for (const l of f.labels ?? []) {
+      const w = measure(l.text, 13, 500).w / 2;
+      for (const st of LABEL_STEPS) {
+        const box = { x0: l.xy[0] - w * st, x1: l.xy[0] + w * st, y0: l.xy[1] - 10 * st, y1: l.xy[1] + 4 * st };
+        for (const b of f.buildings) expect(polyInBox(b.poly as XY[], boxOfPts(b.poly as XY[]), box), `${l.text} s=${st}`).toBe(0);
+      }
+    }
+  });
+  it('СГ: плашка блока не на своих домах дольше трети (Д7, Д8 были под плашкой на 36–62 %)', () => {
+    const m = genplanModel('sg');
+    const marks = genplanMarks(m);
+    for (const b of m.buildings.filter((x) => marks.has(x.id)))
+      for (const st of LABEL_STEPS) {
+        const own = polyInBox(b.poly, boxOfPts(b.poly), markBox(marks.get(b.id)!.pill, st)) / polyArea(b.poly);
+        expect(own, `${b.id} s=${st}`).toBeLessThan(0.1);
+      }
+  });
+});
+
+describe('статусы генплана: штриховка проданного и брони (40 §40.7.4, 30 §30.3.3; ревью plans r2 P2-2, P2-6)', () => {
+  it.each(GENPLAN_IDS)('%s: проданные корпуса и ТХ — под штриховкой, пин проданного — тоже; бронь ТХ — status-warn + штриховка', (zk) => {
+    const m = genplanModel(zk);
+    const svg = genplanSvg(zk, { mode: 'inline' });
+    const sold = m.buildings.filter((b) => b.state === 'sold' && b.kind === 'house');
+    const res = m.buildings.flatMap((b) => b.units).filter((u) => u.status === 'reserved' && !u.presale);
+    if (sold.length || res.length) {
+      expect(svg).toMatch(new RegExp(`<pattern id="gp-${zk}-x"`));
+      expect(svg).toContain(`class="plan-gp-hx"`);
+    }
+    if (sold.length) {
+      const pins = [...svg.matchAll(/<g class="plan-gp-k plan-gp-pin plan-gp-k--sold"[^>]*><g class="plan-m">(.*?)<\/g><\/g>/g)];
+      expect(pins).toHaveLength(m.buildings.filter((b) => b.state === 'sold').length);
+      for (const p of pins) expect(p[1]).toContain(`fill="url(#gp-${zk}-xp)"`);
+      const file = genplanSvg(zk, { mode: 'file' });
+      expect(file).toMatch(/<path d="[^"]+" fill="none" stroke="#A9A497"/);
+    }
+    if (res.length) expect(svg).toContain('plan-gp-u plan-gp-u--res');
+    for (const u of res.filter((x) => x.href))
+      expect(svg.match(new RegExp(`<a class="plan-gp-a" href="${u.href}"[^>]*>(.*?)</a>`))?.[1], u.lotId).toContain('plan-gp-u--res');
+  });
+  it('СГ: Т3-1 в брони — status-warn-bg со штриховкой, не как свободный (эталон D111)', () => {
+    const svg = genplanSvg('sg', { mode: 'inline' });
+    const a = svg.match(/<a class="plan-gp-a" href="[^"]*t3-1[^"]*"[^>]*>(.*?)<\/a>/)?.[1] ?? '';
+    expect(a).toContain('plan-gp-u plan-gp-u--res');
+    expect(a).toContain('class="plan-gp-hx"');
+  });
+});
+
+describe('файлы генплана читаются в мобильных боксах (ревью plans r2 P1-3)', () => {
+  const pxOf = (svg: string, fs: number) => {
+    const [, , w, h] = (svg.match(/viewBox="([^"]+)"/)?.[1] ?? '').split(' ').map(Number) as [number, number, number, number];
+    return (box: readonly [number, number]) => fs * Math.min(box[0] / w, box[1] / h);
+  };
+  it.each(GENPLAN_IDS)('%s: номер, «С» и «50 м» ≥ 12 px — превью в 288 × 206, файл корпуса в 296 × 160', (zk) => {
+    const f = readGenplan(zk)!;
+    const prev = genplanSvg(zk, { mode: 'file' });
+    const sizes = [...prev.matchAll(/font-size="([\d.]+)"/g)].map((x) => Number(x[1]));
+    expect(sizes.length).toBeGreaterThan(2);
+    for (const fs of sizes) expect(pxOf(prev, fs)(FILE_BOX.preview)).toBeGreaterThanOrEqual(12);
+    const ref = genplanFileRefs().find((r) => r.zk === zk && r.highlight);
+    if (!ref) return;
+    const one = genplanSvg(zk, { mode: 'file', highlight: ref.highlight as string });
+    for (const x of one.matchAll(/font-size="([\d.]+)"/g)) expect(pxOf(one, Number(x[1]))(FILE_BOX.building)).toBeGreaterThanOrEqual(12);
+    expect(fileMarks(f, true).fs).toBeGreaterThan(fileMarks(f, false).fs - 1);
+  });
+});
+
+describe('hover — только мышью (30 §30.6; ревью plans r2 P2-2): :hover в CSS зоны — внутри (hover: hover) and (pointer: fine)', () => {
+  it.each(['plan.css', 'genplan.css', 'location.css', 'map.css'])('%s', (name) => {
+    const css = readFileSync(fileURLToPath(new URL(`../../styles/plans/critical/${name}`, import.meta.url)), 'utf8');
+    // вырезать блоки media hover и проверить, что вне них :hover нет
+    let rest = css;
+    const open = '@media (hover: hover) and (pointer: fine) {';
+    for (let i = rest.indexOf(open); i >= 0; i = rest.indexOf(open)) {
+      let depth = 0;
+      let j = i + open.length - 1;
+      for (; j < rest.length; j++) {
+        if (rest[j] === '{') depth++;
+        else if (rest[j] === '}' && --depth === 0) break;
+      }
+      rest = rest.slice(0, i) + rest.slice(j + 1);
+    }
+    expect(rest).not.toMatch(/:hover/);
+  });
+});
+
+function boxOfPts(p: readonly (readonly number[])[]) {
+  return {
+    x0: Math.min(...p.map((q) => q[0] as number)),
+    x1: Math.max(...p.map((q) => q[0] as number)),
+    y0: Math.min(...p.map((q) => q[1] as number)),
+    y1: Math.max(...p.map((q) => q[1] as number)),
+  };
+}

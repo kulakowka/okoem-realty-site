@@ -25,20 +25,25 @@
     inline-size: calc(100% - 2 * var(--space-4));
     block-size: calc(100% - 2 * var(--space-4));
     overflow: visible;
+    /* кегль подписей — атрибутом svg.plan (единицы плана), у размеров и розы — свой */
+    font-family: var(--font-sans);
+    font-weight: 500;
+    text-anchor: middle;
   }
   /* --plan-k и варианты подписи по контейнеру (lib/plan/scale.ts PLAN_K, labels.ts showClass): x — < 290 (бокс 288 на
-     320 px, k 1,16 — 12 px), n — 290–479 (1), m — 480–719 (.62), w — ≥ 720 (.45); класс plan-v-{буквы} — где виден */
-  :is(.plan-v-n, .plan-v-nm, .plan-v-nmw, .plan-v-m, .plan-v-mw, .plan-v-w) {
+     320 px, k 1,16 — 12 px), n — 290–479 (1), m — 480–599 (.62), l — 600–719 (.52), w — ≥ 720 (.45); класс
+     plan-v-{буквы} — где виден. В каждой ступени — все классы: виден тот, в чьих буквах она есть */
+  :is(.plan-v-n, .plan-v-nm, .plan-v-nml, .plan-v-nmlw, .plan-v-m, .plan-v-ml, .plan-v-mlw, .plan-v-l, .plan-v-lw, .plan-v-w) {
     display: none;
   }
   @container plan (min-width: 290px) {
     .plan {
       --plan-k: 1;
     }
-    :is(.plan-v-x, .plan-v-m, .plan-v-mw, .plan-v-w) {
+    :is(.plan-v-x, .plan-v-m, .plan-v-ml, .plan-v-mlw, .plan-v-l, .plan-v-lw, .plan-v-w) {
       display: none;
     }
-    :is(.plan-v-n, .plan-v-nm, .plan-v-nmw) {
+    :is(.plan-v-xn, .plan-v-xnm, .plan-v-xnml, .plan-v-n, .plan-v-nm, .plan-v-nml, .plan-v-nmlw) {
       display: inline;
     }
   }
@@ -46,10 +51,21 @@
     .plan {
       --plan-k: 0.62;
     }
-    :is(.plan-v-x, .plan-v-xn, .plan-v-n, .plan-v-w) {
+    :is(.plan-v-x, .plan-v-xn, .plan-v-n, .plan-v-l, .plan-v-lw, .plan-v-w) {
       display: none;
     }
-    :is(.plan-v-m, .plan-v-mw) {
+    :is(.plan-v-xnm, .plan-v-xnml, .plan-v-nm, .plan-v-nml, .plan-v-nmlw, .plan-v-m, .plan-v-ml, .plan-v-mlw) {
+      display: inline;
+    }
+  }
+  @container plan (min-width: 600px) {
+    .plan {
+      --plan-k: 0.52;
+    }
+    :is(.plan-v-x, .plan-v-xn, .plan-v-xnm, .plan-v-n, .plan-v-nm, .plan-v-m, .plan-v-w) {
+      display: none;
+    }
+    :is(.plan-v-xnml, .plan-v-nml, .plan-v-nmlw, .plan-v-ml, .plan-v-mlw, .plan-v-l, .plan-v-lw) {
       display: inline;
     }
   }
@@ -57,10 +73,10 @@
     .plan {
       --plan-k: 0.45;
     }
-    :is(.plan-v-xnm, .plan-v-nm, .plan-v-m) {
+    :is(.plan-v-x, .plan-v-xn, .plan-v-xnm, .plan-v-xnml, .plan-v-n, .plan-v-nm, .plan-v-nml, .plan-v-m, .plan-v-ml, .plan-v-l) {
       display: none;
     }
-    .plan-v-w {
+    :is(.plan-v-nmlw, .plan-v-mlw, .plan-v-lw, .plan-v-w) {
       display: inline;
     }
   }
@@ -89,7 +105,30 @@
   .plan-hatch {
     stroke: var(--chalk-300);
   }
-  :is(.plan-out-l, .plan-win, .plan-leaf, .plan-arc, .plan-furn, .plan-stair, .plan-dims path, .plan-mark circle, .plan-rose-s) {
+  /* штриховка: шаг 6 px при боксе 328; ≥ 480 px — мелкая сетка того же узора (вдвое чаще и тоньше, ревью plans r2 P2-8) */
+  .plan-hatch--f {
+    display: none;
+  }
+  @container plan (min-width: 480px) {
+    .plan-hatch {
+      display: none;
+    }
+    .plan-hatch--f {
+      display: inline;
+    }
+  }
+  :is(
+    .plan-out-l,
+    .plan-win,
+    .plan-leaf,
+    .plan-arc,
+    .plan-furn,
+    .plan-stair,
+    .plan-dims path,
+    .plan-mark circle,
+    .plan-lead,
+    .plan-rose-s
+  ) {
     vector-effect: non-scaling-stroke;
   }
   /* наружное: заливка штриховкой, контур с линией обрыва — отдельным путём */
@@ -124,13 +163,6 @@
 
   /* подписи: подложка цвета помещения — читаемость поверх мебели. Масштаб <text> — вокруг начала его группы
      translate(центр): WebKit не знает transform-box: fill-box у <text> (ревью plans r1 P0-1); номер и роза — группы */
-  .plan-labels,
-  .plan-dims,
-  .plan-rose {
-    font-family: var(--font-sans);
-    font-weight: 500;
-    text-anchor: middle;
-  }
   .plan-mark,
   .plan-rose {
     transform-box: fill-box;
@@ -138,6 +170,7 @@
     transform: scale(var(--plan-k));
   }
   .plan-label,
+  .plan-num,
   .plan-dims text {
     transform-box: view-box;
     transform-origin: 0 0;
@@ -148,19 +181,24 @@
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
   }
-  .plan-label--room {
+  .plan-label--room,
+  .plan-num--room {
     stroke: var(--plan-room);
   }
-  .plan-label--kitchen {
+  .plan-label--kitchen,
+  .plan-num--kitchen {
     stroke: var(--plan-kitchen);
   }
-  .plan-label--wet {
+  .plan-label--wet,
+  .plan-num--wet {
     stroke: var(--plan-wet);
   }
-  .plan-label--store {
+  .plan-label--store,
+  .plan-num--store {
     stroke: var(--plan-store);
   }
-  .plan-label--hall {
+  .plan-label--hall,
+  .plan-num--hall {
     stroke: var(--plan-hall);
   }
   .plan-label--out {
@@ -171,9 +209,15 @@
     stroke: var(--ink-800);
     stroke-width: 1px;
   }
-  .plan-mark text {
+  :is(.plan-mark text, .plan-num) {
     fill: var(--ink-800);
     font-weight: 600;
+  }
+  /* выноска номера тесного помещения: круг в соседнем, линия в своё (ревью plans r2 P1-1) */
+  .plan-lead {
+    fill: none;
+    stroke: var(--stone-600);
+    stroke-width: 1px;
   }
   .plan-dims {
     opacity: 0;
@@ -192,6 +236,10 @@
   :is(.plan-box, .plan-view):has(input[name='plan-furn']:not(:checked)) .plan-furn {
     opacity: 0;
   }
+  /* подпись, которую мебель увела от центра (labels.ts free): без мебели — на своём месте (ревью plans r2 P2-4) */
+  :is(.plan-box, .plan-view):has(input[name='plan-furn']:not(:checked)) .plan-lf {
+    transform: translate(0, 0); /* не none: none в WebKit атрибут transform не перекрывает */
+  }
   /* роза: игла, север залит, юг — контуром; «С» над остриём */
   .plan-rose :is(path, text) {
     fill: var(--ink-800);
@@ -209,12 +257,16 @@
     :is(.plan-furn, .plan-dims) {
       transition: opacity var(--dur-2) var(--ease-out);
     }
+    .plan-lf {
+      transition: transform var(--dur-2) var(--ease-out);
+    }
   }
   /* forced-colors: чертёж — как картинка (заливки помещений не форсируются, а штрих и текст в CanvasText на них не
-     видны — ревью plans r1 P1-3) */
+     видны — ревью plans r1 P1-3); фон — свой: бокс уходит в Canvas, на чёрном стены ink-800 и «С» не видны (r2 P2-1) */
   @media (forced-colors: active) {
     .plan {
       forced-color-adjust: none;
+      background: var(--chalk-0);
     }
   }
 
@@ -282,10 +334,18 @@
     stroke: var(--stone-600);
     stroke-dasharray: 3 2;
   }
+  /* текущая — 20 §20.10.2: контур 2 pine-700 на pine-50 + флажок; заливку pine-700 оставили hover и фокусу (30 §30.3.3),
+     иначе соседняя под курсором выглядела текущей (ревью plans r2 P2-3, P2-14) */
   .plan-fl-c--cur {
-    fill: var(--pine-700);
+    fill: var(--pine-50);
     stroke: var(--pine-700);
     stroke-width: 2px;
+  }
+  .plan-fl-m {
+    fill: var(--pine-700);
+    transform-box: fill-box;
+    transform-origin: 0 0;
+    transform: scale(var(--plan-k));
   }
   .plan-fl-hl {
     stroke: var(--stone-500);
@@ -307,7 +367,7 @@
     text-anchor: middle;
   }
   .plan-fl-cur :is(.plan-fl-n, .plan-fl-d) {
-    fill: var(--chalk-0);
+    fill: var(--pine-700);
   }
   /* текст брони — на штриховке: подложка фона брони */
   .plan-fl-t--r :is(.plan-fl-n, .plan-fl-d) {
@@ -350,8 +410,8 @@
   .plan-fl-x {
     stroke: var(--stone-600);
   }
-  /* hover и фокус свободной и брони — 30 §30.3.3: заливка pine-700, текст chalk-0 (у free pine-50 + 2 pine-700 было
-     неотличимо, ревью plans r1 P1-3); фокус — ещё кольцо 3 px pine-700 снаружи и 1 px chalk-0 по краю ячейки */
+  /* hover (только мышь, 30 §30.6) и фокус свободной и брони — 30 §30.3.3: заливка pine-700, текст chalk-0; фокус —
+     ещё кольцо ink-900 3 px снаружи (30 §30.6: SVG-ссылки — ink-900 3) и 1 px chalk-0 по краю ячейки */
   .plan-fl-a:focus-visible {
     outline: none;
   }
@@ -359,22 +419,38 @@
     fill: none;
     stroke: none;
   }
-  .plan-fl-a:is(:hover, :focus-visible, .is-active) .plan-fl-c {
+  .plan-fl-a:is(:focus-visible, .is-active) .plan-fl-c {
     fill: var(--pine-700);
     stroke: var(--pine-700);
   }
-  .plan-fl-a:is(:hover, :focus-visible, .is-active) :is(.plan-fl-n, .plan-fl-d) {
+  .plan-fl-a:is(:focus-visible, .is-active) :is(.plan-fl-n, .plan-fl-d) {
     fill: var(--chalk-0);
     stroke: none;
   }
-  .plan-fl-a:is(:hover, :focus-visible, .is-active) .plan-fl-lock {
+  .plan-fl-a:is(:focus-visible, .is-active) .plan-fl-lock {
     stroke: var(--chalk-0);
   }
-  .plan-fl-a:is(:hover, :focus-visible, .is-active) .plan-fl-hr {
+  .plan-fl-a:is(:focus-visible, .is-active) .plan-fl-hr {
     display: none;
   }
+  @media (hover: hover) and (pointer: fine) {
+    .plan-fl-a:hover .plan-fl-c {
+      fill: var(--pine-700);
+      stroke: var(--pine-700);
+    }
+    .plan-fl-a:hover :is(.plan-fl-n, .plan-fl-d) {
+      fill: var(--chalk-0);
+      stroke: none;
+    }
+    .plan-fl-a:hover .plan-fl-lock {
+      stroke: var(--chalk-0);
+    }
+    .plan-fl-a:hover .plan-fl-hr {
+      display: none;
+    }
+  }
   .plan-fl-a:focus-visible .plan-fl-f {
-    stroke: var(--pine-700);
+    stroke: var(--ink-900);
     stroke-width: 7px;
   }
   .plan-fl-a:focus-visible .plan-fl-c {
@@ -388,6 +464,7 @@
         stroke var(--dur-2) var(--ease-out);
     }
   }
+  /* forced-colors: текущая — Highlight 3 (30 §30.3.3), фокус — CanvasText (30 §30.6): не одинаковы (ревью r2 P2-14) */
   @media (forced-colors: active) {
     .plan-fl {
       forced-color-adjust: none;
@@ -396,8 +473,11 @@
       stroke: Highlight;
       stroke-width: 3px;
     }
+    .plan-fl-m {
+      fill: Highlight;
+    }
     .plan-fl-a:focus-visible .plan-fl-f {
-      stroke: Highlight;
+      stroke: CanvasText;
     }
   }
 }

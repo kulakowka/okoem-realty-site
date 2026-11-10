@@ -1,5 +1,6 @@
-// <FloorScheme> (30 §30.14.2, §30.3.3, D65, D77): схема каждого этажа каждой секции и каждого блока ТХ строится,
-// позиции = лоты этажа, ячейки не пересекаются и лежат в контуре, номер влезает, текущая — одна, ≈ 50 узлов.
+// <FloorScheme> (30 §30.14.2, §30.3.3, 20 §20.10.2, D65, D77): схема каждого этажа каждой секции и каждого блока ТХ
+// строится, позиции = лоты этажа, ячейки не пересекаются и лежат в контуре, номер влезает, текущая — одна (контур и
+// флажок), aria-label — с видимого текста, ряд B — по буквам L / R, ≈ 50 узлов.
 import { describe, expect, it } from 'vitest';
 import { getCatalog, isUnit } from '../catalog/load.ts';
 import { blockModel, FLOOR_BOX, floorModel, floorSvg, roomsShort, type FloorRect } from './floor.ts';
@@ -87,9 +88,47 @@ describe('схемы этажей', () => {
       expect(order).toHaveLength(m.cells.length);
     }
   });
-  it('aria-label ссылки: «118 — 3-комн., 72,1 м², свободна»', () => {
-    const c = floorModel('tz-k4-s3', 4, undefined, cat).cells.find((x) => x.lotId === 'tz-k4-118')!;
-    expect(c.aria).toMatch(/^118 — \d-комн\.( \(евро-\d\))?, [\d,]+ м², свободна$/);
+  it('aria-label начинается с видимого текста (WCAG 2.5.3, ревью plans r2 P1-4): номер, ≥ 480 px — и вторая строка', () => {
+    let wide = 0;
+    for (const [s, f] of floors) {
+      const svg = floorSvg(s, f);
+      for (const a of svg.matchAll(/<a class="plan-fl-a"[^>]*aria-label="([^"]+)">(.*?)<\/a>/g)) {
+        const shown = [...(a[2] as string).matchAll(/<text class="plan-fl-[nd]"[^>]*>([^<]+)<\/text>/g)].map((t) => t[1] as string);
+        expect(a[1]?.startsWith(shown.join(' · ')), `${a[1]} ← ${shown.join(' | ')}`).toBe(true);
+        if (shown.length > 1) wide++;
+      }
+    }
+    expect(wide).toBeGreaterThan(100);
+    const m = floorModel('tz-k4-s3', 4, undefined, cat);
+    const c114 = m.cells.find((x) => x.number === 114)!;
+    expect(c114.aria).toMatch(/^114 · 1к · [\d,]+ м² — 1-комн\. \(евро-2\), (свободна|забронирована)$/);
+  });
+  it('текущая — контур (plan-fl-c--cur) и флажок plan-fl-m; номер есть', () => {
+    const svg = floorSvg('tz-k4-s3', 4, 'tz-k4-118');
+    const cur = svg.match(/<g class="plan-fl-cur" aria-current="true">.*?<path class="plan-fl-m" d="[^"]+"\/><\/g>/)?.[0] ?? '';
+    expect(cur).toContain('plan-fl-c--cur');
+    expect(cur).toMatch(/<text class="plan-fl-n"[^>]*>118<\/text>/);
+    expect(svg.match(/plan-fl-m/g)).toHaveLength(1);
+  });
+  it('ряд B по буквам (вариант А data, 10 §10.5): угол BL — слева, BR — справа, остальные — по часовой', () => {
+    const [sec, fl] = floors.find(([s, f]) => {
+      const lots = cat.lots.filter((l) => l.kind === 'apartment' && l.sectionId === s && l.floor === f);
+      return (
+        lots.some((l) => l.kind === 'apartment' && l.at === 'TR') &&
+        lots.filter((l) => l.kind === 'apartment' && !l.at.includes('T')).length >= 2
+      );
+    })!;
+    const tr = cat.lots.find((l) => l.kind === 'apartment' && l.sectionId === sec && l.floor === fl && l.at === 'TR')!;
+    const alt = { ...cat, lots: cat.lots.map((l) => (l === tr ? { ...l, at: 'BL' } : l)) } as typeof cat;
+    const m = floorModel(sec, fl, undefined, alt);
+    const rowB = m.cells.filter((c) => c.y > FLOOR_BOX.h / 2 && c.h < FLOOR_BOX.h / 2).sort((a, z) => a.x - z.x);
+    expect(rowB[0]?.lotId).toBe(tr.id);
+    const base = floorModel(sec, fl, undefined, cat);
+    const was = base.cells
+      .filter((c) => c.y > FLOOR_BOX.h / 2 && c.h < FLOOR_BOX.h / 2)
+      .sort((a, z) => a.x - z.x)
+      .map((c) => c.lotId);
+    expect(rowB.slice(1).map((c) => c.lotId)).toEqual(was);
   });
 });
 
