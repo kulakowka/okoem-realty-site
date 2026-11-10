@@ -6,7 +6,7 @@ import { brotliCompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { buildingView, buildingsOf } from '../catalog/indexes.ts';
 import { getCatalog, isUnit } from '../catalog/load.ts';
-import { bearingDiff, centroid, edgeBearing, inBox, polyArea, type XY } from './carto.ts';
+import { bearingDiff, centroid, edgeBearing, inBox, n1, polyArea, type XY } from './carto.ts';
 import { readGenplan, readLocation } from './files.ts';
 import { buildGenplan, GENPLAN_IDS, SITES } from './genplan-src.ts';
 import { measure } from './fonts.ts';
@@ -18,6 +18,7 @@ import {
   fileMarks,
   filePins,
   foreignFigures,
+  GATE_LEN,
   genplanGates,
   genplanAlt,
   genplanFileRefs,
@@ -25,18 +26,25 @@ import {
   genplanModel,
   genplanSvg,
   hasGenplanFile,
+  structures,
   hasPin,
   lowerFirst,
   markLink,
 } from './genplan.ts';
 import { pointInPoly } from './geometry.ts';
-import { collisions, LABEL_STEPS, LABELS_FROM, MAP_STEPS, markBox, PIN_STEPS, polyInBox } from './markers.ts';
+import { collisions, LABEL_STEPS, LABELS_FROM, MAP_STEPS, markBox, PIN_STEPS, polyInBox, segHitsBox } from './markers.ts';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildLocation, LOCATION_IDS } from './location-src.ts';
-import { FILE_BOX as LOC_FILE_BOX, locationAlt, locationLayout, locationPins, locationSvg } from './location.ts';
+import { FILE_BOX as LOC_FILE_BOX, locationAlt, locationLayout, locationPins, locationSvg, mapFrame, mapLines } from './location.ts';
 
 const cat = getCatalog();
+const rectPts = (b: { x0: number; x1: number; y0: number; y1: number }): XY[] => [
+  [b.x0, b.y0],
+  [b.x1, b.y0],
+  [b.x1, b.y1],
+  [b.x0, b.y1],
+];
 const nodes = (svg: string) => (svg.match(/<[a-z][a-zA-Z]*/g) ?? []).length;
 const br = (s: string) => brotliCompressSync(Buffer.from(s)).length;
 const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -249,7 +257,10 @@ describe.each(GENPLAN_IDS.map((zk) => [zk] as const))('рендер генпла
         const b = m.buildings.find((x) => x.id === r.highlight)!;
         expect(file).toContain(`fill="#2A4535"`); // pine-700
         expect(file).toContain(`>${b.short}</text>`);
-        expect(genplanAlt(zk, r.highlight)).toContain(`${b.short} выделен`);
+        // alt — полным названием, без сокращений «К4», «Д7» (ревью plans r2 spec P2-2)
+        const alt = genplanAlt(zk, r.highlight);
+        expect(alt).toMatch(/: (корпус|дом) \d+ выделен$/);
+        expect(alt).not.toContain(b.short);
       }
     }
   });
@@ -522,6 +533,14 @@ describe('номера файлов генплана (ревью plans r1 P1-4, 
     expect(svg.match(/<g class="plan-gp-gate"/g) ?? []).toHaveLength(gates.length);
     expect(svg.match(/>Въезд<\/text>/g) ?? []).toHaveLength(gates.length);
     expect(svg).not.toMatch(/<path class="plan-gp-gate"/);
+    // стрелка с древком (ревью plans r2 design P2-4: наконечник без древка — курсор): контур от 0 до GATE_LEN по оси
+    if (gates.length) {
+      const d = svg.match(/<g class="plan-gp-gate"[^>]*><g class="plan-m"><path d="([^"]+)"/)?.[1] ?? '';
+      const xs = [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((x) => Number(x[1]));
+      expect(Math.min(...xs)).toBe(0);
+      expect(Math.max(...xs)).toBe(GATE_LEN);
+      expect(xs.length).toBeGreaterThanOrEqual(7);
+    }
     for (const g of gates) {
       expect(Math.hypot(g.dir[0], g.dir[1])).toBeCloseTo(1, 5);
       // стрелка смотрит к застройке: ближе к центру корпусов, чем точка въезда
@@ -530,6 +549,77 @@ describe('номера файлов генплана (ревью plans r1 P1-4, 
         Math.hypot(c[0] - g.at[0], c[1] - g.at[1]),
       );
     }
+  });
+});
+
+describe('локация: север и линейка не на линиях карты (ревью plans r2 design P2-6)', () => {
+  const ids = LOCATION_IDS.filter((id) => readLocation(id));
+  it.each(ids)('%s: блоки севера и линейки (4:3 при --map-s 3,48, 21:9, файл) не на шоссе, ж/д, МКАД и воде', (id) => {
+    const f = readLocation(id)!;
+    const lines = mapLines(f);
+    const hit = (b: { x0: number; x1: number; y0: number; y1: number }) =>
+      lines.some((l) => l.slice(1).some((p, i) => segHitsBox([l[i] as XY, p], b))) ||
+      (f.water ?? []).some((w) => pointInPoly([(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2], w as XY[]));
+    for (const fr of [mapFrame(id, 0, 1000, Math.max(...PIN_STEPS)), mapFrame(id, -375, 1375, 1.25), mapFrame(id, 0, 1000, 1, true)]) {
+      expect(hit(fr.bar.box), `${id} линейка`).toBe(false);
+      expect(hit(fr.north.box), `${id} север`).toBe(false);
+      expect(polyInBox(rectPts(fr.bar.box), fr.bar.box, fr.north.box)).toBe(0);
+    }
+    // разметка: линейка и север стоят там, куда их поставил mapFrame
+    const fr = mapFrame(id, 0, 1000, Math.max(...PIN_STEPS));
+    const svg = locationSvg(id, { mode: 'inline' });
+    expect(svg).toContain(`<g class="plan-loc-bar" transform="translate(${n1(fr.bar.x0)} ${fr.bar.y})">`);
+    expect(svg).toContain(`<g class="plan-loc-ns" transform="translate(${n1(fr.north.x)} ${fr.north.dy})">`);
+  });
+});
+
+describe('постройки без продажи (ревью plans r2 design P2-5)', () => {
+  it('СЛ: «Флигель с бассейном» — пятно у подписи (инлайн и файл), подпись не заходит на него ≥ 600 px', () => {
+    const m = genplanModel('sl');
+    const [poly] = structures(m);
+    expect(poly).toBeDefined();
+    expect(genplanSvg('sl', { mode: 'inline' })).toMatch(/<path class="plan-gp-st" d="M/);
+    expect(genplanSvg('sl', { mode: 'file' })).toContain('fill="#E3DFD5" stroke="#7D796E"'); // chalk-200, stone-600
+    const l = m.file.labels!.find((x) => x.text === 'Флигель с бассейном')!;
+    const w = measure(l.text, 13, 500).w + 8;
+    for (const s of LABEL_STEPS) {
+      const box = { x0: l.xy[0] - (w * s) / 2, x1: l.xy[0] + (w * s) / 2, y0: l.xy[1] - 14 * s, y1: l.xy[1] + 6 * s };
+      expect(polyInBox(poly!, boxOfPts(poly!), box), `s=${s}`).toBeLessThanOrEqual(0.01);
+      // и рядом: зазор до подписи не больше двух строк
+      expect(l.xy[1] - 14 * s - boxOfPts(poly!).y1).toBeLessThan(40 * s);
+    }
+    for (const b of m.buildings) expect(polyInBox(b.poly, boxOfPts(b.poly), boxOfPts(poly!))).toBe(0);
+  });
+});
+
+describe('номер из трёх знаков — капсула (ревью plans r2 design P2-3)', () => {
+  it('СГ «Д10»–«Д14»: инлайн — капсула высотой 28, текст + 2 × 6; двухзначные — круг 28', () => {
+    const svg = genplanSvg('sg', { mode: 'inline' });
+    const m = genplanModel('sg');
+    for (const b of m.buildings.filter(hasPin)) {
+      const pin = svg.match(
+        new RegExp(`<g class="plan-gp-k plan-gp-pin"[^>]*><g class="plan-m">(?:<path[^>]*/>)?(<[^>]+>)<text[^>]*>${b.short}</text>`),
+      )?.[1];
+      expect(pin, b.short).toBeDefined();
+      if (b.short.length < 3) expect(pin).toMatch(/^<circle [^>]*r="14"/);
+      else {
+        const w = Number(pin?.match(/width="([\d.]+)"/)?.[1]);
+        expect(pin).toMatch(/^<rect class="plan-gp-pc" [^>]*height="28" rx="14"/);
+        expect(w).toBeGreaterThanOrEqual(measure(b.short, 13, 600).w + 12);
+      }
+    }
+  });
+  it('файл корпуса «Д10»: капсула, номер внутри с полем', () => {
+    const ref = genplanFileRefs().find(
+      (r) => r.zk === 'sg' && genplanModel('sg').buildings.find((b) => b.id === r.highlight)?.short === 'Д10',
+    );
+    expect(ref).toBeDefined();
+    const file = genplanSvg('sg', { mode: 'file', highlight: ref!.highlight! });
+    const mk = fileMarks(readGenplan('sg')!, true);
+    const rect = file.match(/<rect x="[\d.]+" y="[\d.]+" width="([\d.]+)" height="(\d+)" rx="(\d+)" fill="#2A4535"/);
+    expect(rect).not.toBeNull();
+    expect(Number(rect![2])).toBe(2 * mk.r);
+    expect(Number(rect![1])).toBeGreaterThanOrEqual(measure('Д10', mk.fs, 600).w * 1.07 + 0.9 * mk.fs);
   });
 });
 

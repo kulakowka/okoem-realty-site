@@ -4,14 +4,28 @@
 // тесном помещении, затем без круга, затем на выноске; роза — игла с «С» над остриём.
 import { describe, expect, it } from 'vitest';
 import type { PlanFile, PlanGeometry } from '../../types/catalog.ts';
-import { bbox, largestRect, rectH, rectInside, rectsOverlap, rectW } from './geometry.ts';
+import { bbox, largestRect, pointInPoly, rectH, rectInside, rectsOverlap, rectW, type XY } from './geometry.ts';
 import { planIds, readPlan } from './files.ts';
-import { layoutLabels, MARK_GAP_PX, MARK_MIN_PX, MARK_PX, outdoorId, PAD_PX, RANGE, scaleBox, showClass } from './labels.ts';
-import { inlineFs, inlineLabels, renderPlan, roseBox, ROSE } from './render.ts';
-import { LABEL_PX, PLAN_K, PLAN_K_FROM, viewLevel } from './scale.ts';
+import {
+  layoutLabels,
+  LEAD_MAX_PX,
+  MARK_GAP_PX,
+  MARK_MIN_PX,
+  MARK_PX,
+  outdoorId,
+  PAD_PX,
+  RANGE,
+  scaleBox,
+  segDist,
+  segHits,
+  segsCross,
+  showClass,
+} from './labels.ts';
+import { inlineFs, inlineLabels, mirrorGeometry, renderPlan, roseBox, ROSE } from './render.ts';
+import { BOX, LABEL_PX, PLAN_K, PLAN_K_FROM, viewLevel } from './scale.ts';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { swingRects } from './walls.ts';
+import { swingRects, wallLoops } from './walls.ts';
 
 const plan = (id: string) => readPlan(id) as PlanFile;
 const levels = planIds().flatMap((id) => plan(id).levels.map((g) => [id, g.level] as const));
@@ -100,6 +114,83 @@ describe.each(levels)('подписи %s, уровень %i', (id, level) => {
         const rr = (m.r + (m.lead ? 0 : MARK_GAP_PX / scale)) * k - 1e-6;
         expect(m.x - rr >= a.x0 && m.x + rr <= a.x1 && m.y - rr >= a.y0 && m.y + rr <= a.y1, `${m.room} № ${m.n} k=${k}`).toBe(true);
       });
+    }
+  });
+});
+
+// выноски номеров (ревью plans r2 P1 от 10.11 — design и spec): у всех планировок, уровней, зеркал и ступеней --plan-k
+// линия короткая (≤ 40 px на экране у верхней границы ступени), идёт из помещения-хозяина через одну стену в своё и не
+// задевает чужие круги, номера, подписи и выноски; в SVG выноски — до подписей (подложка подписи выше линии)
+const variants = levels.flatMap(([id, level]) => [false, true].map((m) => [id, level, m] as const));
+describe.each(variants)('выноски %s, уровень %i, зеркало %s', (id, level, mirrored) => {
+  const f = plan(id);
+  const g = mirrorGeometry(viewLevel(f.levels.find((x) => x.level === level) as PlanGeometry).g, mirrored);
+  const lab = inlineLabels(f, level, mirrored);
+  const scale = LABEL_PX / inlineFs(f.levels);
+  const loops = wallLoops(g);
+  const inWall = (p: XY) => loops.reduce((s, l) => (pointInPoly(p, l) ? !s : s), false);
+  const roomAt = (p: XY) => g.rooms.find((r) => pointInPoly(p, r.poly))?.id ?? null;
+  const leads = lab.markers.filter((m) => m.lead);
+  /** px подписи → px экрана у верхней границы ступени i (план вписан по ширине контейнера, BOX — k = 1) */
+  const screen = (i: number) => (PLAN_K[i] * ((PLAN_K_FROM[i + 1] ?? 724) - 1)) / (BOX.w - 2 * BOX.pad);
+  it('длина ≤ LEAD_MAX_PX px подписи и ≤ 40 px на экране', () => {
+    for (const m of leads)
+      PLAN_K.forEach((k, i) => {
+        if (!(m.show & (1 << i))) return;
+        const len = (Math.hypot(m.x - (m.lead as XY)[0], m.y - (m.lead as XY)[1]) * scale) / k;
+        expect(len, `№${m.n} k=${k}`).toBeLessThanOrEqual(LEAD_MAX_PX + 1e-6);
+        expect(len * screen(i), `№${m.n} k=${k}`).toBeLessThanOrEqual(40);
+      });
+  });
+  it('путь: хозяин → не больше одной стены → своё помещение', () => {
+    for (const m of leads) {
+      const [a, b]: [XY, XY] = [[m.x, m.y], m.lead as XY];
+      const seq: string[] = [];
+      let walls = 0;
+      let wall = false;
+      for (let i = 0; i <= 400; i++) {
+        const q: XY = [a[0] + ((b[0] - a[0]) * i) / 400, a[1] + ((b[1] - a[1]) * i) / 400];
+        const r = roomAt(q) ?? '·';
+        if (seq.at(-1) !== r) seq.push(r);
+        const w = inWall(q);
+        if (w && !wall) walls++;
+        wall = w;
+      }
+      expect(
+        seq.filter((x) => x !== '·'),
+        `№${m.n}`,
+      ).toEqual([m.host, m.room]);
+      expect(walls, `№${m.n}`).toBeLessThanOrEqual(1);
+    }
+  });
+  it('линия не задевает чужие круги, номера, подписи и выноски при своих k', () => {
+    for (const m of leads)
+      PLAN_K.forEach((k, i) => {
+        const bit = 1 << i;
+        if (!(m.show & bit)) return;
+        const [a, b]: [XY, XY] = [[m.x, m.y], m.lead as XY];
+        for (const y of lab.markers.filter((x) => x !== m && x.show & bit)) {
+          if (!y.plain) expect(segDist([y.x, y.y], a, b), `№${m.n} через круг №${y.n} k=${k}`).toBeGreaterThanOrEqual(y.r * k);
+          else expect(segHits(a, b, scaleBox(y.box, k)), `№${m.n} через номер ${y.n} k=${k}`).toBe(false);
+          if (y.lead) expect(segsCross(a, b, [y.x, y.y], y.lead), `№${m.n} × №${y.n} k=${k}`).toBe(false);
+        }
+        for (const l of lab.labels.filter((x) => x.show & bit)) {
+          const box = scaleBox(l.box, k, l.origin);
+          expect(segHits(a, b, box), `№${m.n} через «${l.text}» k=${k}`).toBe(false);
+          if (l.free) {
+            const [dx, dy] = l.free;
+            expect(segHits(a, b, { x0: box.x0 + dx, x1: box.x1 + dx, y0: box.y0 + dy, y1: box.y1 + dy })).toBe(false);
+          }
+        }
+      });
+  });
+  it('в SVG выноски — до подписей и кругов', () => {
+    const svg = renderPlan(f, { mode: 'inline', level, mirrored });
+    const lead = svg.indexOf('class="plan-lead');
+    if (lead < 0) return expect(leads).toEqual([]);
+    for (const cls of ['class="plan-label', 'class="plan-mark', 'class="plan-num']) {
+      const at = svg.indexOf(cls);
+      if (at >= 0) expect(lead, cls).toBeLessThan(at);
     }
   });
 });

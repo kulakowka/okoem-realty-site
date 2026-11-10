@@ -7,11 +7,11 @@
 // МКАД — дуга 2 ink-800, шоссе 1,5 ink-800, ж/д — пунктир 1,5 stone-600, вода sky-100, лес moss-100.
 import type { LocationFile, Poi, ProjectId } from '../../types/catalog.ts';
 import { getCatalog, type Catalog } from '../catalog/load.ts';
-import { clipLine, esc, iconD, lineD, lowerFirst, mapBar, mapNorth, n1, smoothD, type XY } from './carto.ts';
+import { clipLine, esc, iconD, lineD, lowerFirst, mapBar, mapNorth, n1, NORTH_PX, smoothD, type Box, type XY } from './carto.ts';
 import { DATA_DIR, color, readLocation } from './files.ts';
 import { measure } from './fonts.ts';
 import { LOCATION_EXT, LOCATION_IDS, LOCATION_KM, type LocationId } from './location-src.ts';
-import { LABEL_STEPS, layoutMarks, PIN_STEPS, type Cand, type MarkSpec, type Placed } from './markers.ts';
+import { LABEL_STEPS, layoutMarks, PIN_STEPS, segHitsBox, type Cand, type MarkSpec, type Placed } from './markers.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -119,6 +119,89 @@ const WIDE_X = { x0: 500 - (375 * 21) / 9, x1: 500 + (375 * 21) / 9 } as const;
 const scaleOf = (id: LocationId) => (id === 'portfolio' ? { km: 10, label: '10 км' } : { km: 1, label: '1 км' });
 const kmUnits = (id: LocationId, km: number) => (km * 1000) / (LOCATION_KM[id] ?? 8);
 
+/** Линии карты — то, на чём не лежат север и линейка (ревью plans r2 design P2-6): шоссе, ж/д, МКАД, контуры воды */
+export function mapLines(f: LocationFile): XY[][] {
+  const closed = (l: readonly XY[]) => (l.length > 2 ? [...l, l[0] as XY] : [...l]);
+  return [
+    ...f.highways.map((h) => h.path as XY[]),
+    ...((f.rail ?? []) as XY[][]),
+    closed(f.mkad as XY[]),
+    ...((f.water ?? []) as XY[][]).map(closed),
+  ].filter((l) => l.length > 1);
+}
+const crossings = (lines: readonly (readonly XY[])[], b: Box) =>
+  lines.reduce((n, l) => n + l.slice(1).filter((p, i) => segHitsBox([l[i] as XY, p], b)).length, 0);
+/** Точка внутри многоугольника (луч вправо) */
+const inPoly = ([x, y]: XY, poly: readonly XY[]) => {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [a, b] = [poly[i] as XY, poly[j] as XY];
+    if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+};
+/** Помехи блока: пересечения линий карты и центр на воде (подложка подписи на воде — пятно) */
+export const frameHits = (f: LocationFile, b: Box) =>
+  crossings(mapLines(f), b) + ((f.water ?? []) as XY[][]).filter((w) => inPoly([(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2], w)).length;
+
+export interface MapFrame {
+  /** линейка: левый край и линия (y), единицы */
+  bar: { x0: number; y: number; box: Box };
+  /** север: опорный x (край кадра или сдвиг от него; у файла — ось стрелки), сторона и сдвиг вниз, единицы */
+  north: { x: number; left: boolean; dy: number; box: Box };
+}
+/**
+ * Места севера и линейки (ревью plans r2 design P2-6: «1 км» СГ и «С» ТЗ лежали на ж/д): первое, чей блок не
+ * пересекают линии карты и не лежит на воде (иначе — с наименьшим числом помех, frameHits). Север — правый верхний угол, левый, затем со
+ * сдвигом вдоль верхнего края внутрь, затем ниже (река ОЯ вдоль всего верха); линейка — левый нижний, правый, сдвиги
+ * вдоль нижнего края, затем у верхнего (река СЛ вдоль всего низа) — не на блоке севера. Блок — при наибольшем --map-s
+ * варианта (s; у файла — 1 и свои размеры, file)
+ */
+export function mapFrame(id: LocationId, x0: number, x1: number, s: number, file = false): MapFrame {
+  const f = need(id);
+  const sc = scaleOf(id);
+  const len = kmUnits(id, sc.km);
+  const tw = measure(sc.label, file ? FILE.fs : 13, 600).w * (file ? 1 : s);
+  const best = <T extends { box: Box }>(list: readonly T[]) =>
+    list.find((c) => frameHits(f, c.box) === 0) ?? ([...list].sort((a, z) => frameHits(f, a.box) - frameHits(f, z.box))[0] as T);
+  // углы, затем сдвиг вдоль края внутрь (портфель: шоссе расходятся во все углы)
+  const SHIFTS = [0, 40, 80, 120, 160, 200, 240];
+  const [nl, nr] = file ? [50, 950] : [x0, x1];
+  const norths = [0, 60, 120, 180, 240].flatMap((dy) =>
+    SHIFTS.flatMap((d) =>
+      (
+        [
+          [nr - d, false],
+          [nl + d, true],
+        ] as const
+      ).map(([edge, left]) => {
+        const box: Box = file
+          ? { x0: edge - 25, x1: edge + 25, y0: 20 + dy, y1: 128 + dy }
+          : left
+            ? { x0: edge + NORTH_PX.x0 * s, x1: edge + NORTH_PX.x1 * s, y0: NORTH_PX.y0 * s + dy, y1: NORTH_PX.y1 * s + dy }
+            : { x0: edge - NORTH_PX.x1 * s, x1: edge - NORTH_PX.x0 * s, y0: NORTH_PX.y0 * s + dy, y1: NORTH_PX.y1 * s + dy };
+        return { x: edge, left, dy, box };
+      }),
+    ),
+  );
+  const north = best(norths);
+  // линейка: штрихи вверх на 5 (у файла — 18) единиц, подпись над ней — 20 px (у файла — 28 единиц + кегль)
+  const head = file ? 28 + FILE.fs : 20 * s;
+  const barBox = (bx: number, y: number): Box => {
+    const cx = bx + len / 2;
+    return { x0: Math.min(bx, cx - tw / 2) - 6, x1: Math.max(bx + len, cx + tw / 2) + 6, y0: y - head, y1: y + 6 };
+  };
+  const [bl, br] = file ? [40, 960 - len] : [x0 + 30, x1 - 30 - len];
+  const bars = [file ? 712 : 720, Math.ceil(head + 30)].flatMap((y) =>
+    SHIFTS.flatMap((d) => [bl + d, br - d]).map((bx) => ({ x0: bx, y, box: barBox(bx, y) })),
+  );
+  const clear = (b: Box) => b.x1 < north.box.x0 || north.box.x1 < b.x0 || b.y1 < north.box.y0 || north.box.y1 < b.y0;
+  return { bar: best(bars.filter((b) => clear(b.box))), north };
+}
+/** Наибольший --map-s кадра 4:3 (бокс 288) и бокса 21:9 (T12 ≥ 64em, контейнер ≥ 800) */
+const S_43 = Math.max(...PIN_STEPS);
+const S_WIDE = 1.25;
+
 const memo = new Map<string, string>();
 export function locationSvg(id: LocationId, o: { mode: LocationMode }, cat: Catalog = getCatalog()): string {
   const key = `${id}|${o.mode}`;
@@ -204,9 +287,10 @@ export function locationLayout(id: LocationId, cat: Catalog = getCatalog()): Loc
   const pins = locationPins(id, cat);
   const view = { x0: 0, y0: 0, x1: 1000, y1: 750 };
   const sc = scaleOf(id);
+  const fr = mapFrame(id, 0, 1000, S_43);
   const frame: Placed[] = [
-    { at: [1000, 0], off: [-22, 26], w: 16, h: 40 },
-    { at: [30 + kmUnits(id, sc.km) / 2, 750 - 30], off: [0, -10], w: 40, h: 22 },
+    { at: [fr.north.x, fr.north.dy], off: [fr.north.left ? 22 : -22, 26], w: 16, h: 40 },
+    { at: [fr.bar.x0 + kmUnits(id, sc.km) / 2, fr.bar.y], off: [0, -10], w: 40, h: 22 },
   ];
   const small = unorder(pins, layoutMarks(pinSpecs(pins, PIN, 0), PIN_STEPS, view, frame));
   const placedPins = unorder(pins, layoutMarks(pinSpecs(pins, PIN, 0), LABEL_STEPS, view, frame));
@@ -316,11 +400,13 @@ function renderInline(id: LocationId, cat: Catalog): string {
   // север и линейка: у кадра 4:3 и у краёв бокса 21:9 (location.css показывает свою пару)
   const sc = scaleOf(id);
   const len = n1(kmUnits(id, sc.km));
+  const fr = mapFrame(id, 0, 1000, S_43);
+  const wide = mapFrame(id, WIDE_X.x0, WIDE_X.x1, S_WIDE);
   p.push(
-    mapBar('plan-loc-bar', 750, len, sc.label),
-    mapNorth('plan-loc-ns', 1000),
-    mapBar('plan-loc-bar plan-loc-w', 750, len, sc.label, n1(WIDE_X.x0 + 30)),
-    mapNorth('plan-loc-ns plan-loc-w', n1(WIDE_X.x1)),
+    mapBar('plan-loc-bar', fr.bar.y + 30, len, sc.label, n1(fr.bar.x0)),
+    mapNorth('plan-loc-ns', n1(fr.north.x), fr.north.left, fr.north.dy),
+    mapBar('plan-loc-bar plan-loc-w', wide.bar.y + 30, len, sc.label, n1(wide.bar.x0)),
+    mapNorth('plan-loc-ns plan-loc-w', n1(wide.north.x), wide.north.left, wide.north.dy),
   );
   return (
     `<div class="plan-map plan-map--loc${id === 'portfolio' ? '' : ` zhk--${id}`}"><svg class="plan-loc" viewBox="0 0 1000 750" role="img" aria-labelledby="${sid}-t" focusable="false">` +
@@ -385,9 +471,11 @@ function renderFile(id: LocationId, cat: Catalog): string {
   // пины — раскладка на одной ступени в единицах файла (ЖК — на месте, POI — с выноской при столкновении)
   const sc = scaleOf(id);
   const len = n1(kmUnits(id, sc.km));
+  const fr = mapFrame(id, 0, 1000, 1, true);
+  const [bx, by, nx, ny] = [fr.bar.x0, fr.bar.y, fr.north.x, fr.north.dy];
   const frame: Placed[] = [
-    { at: [950, 75], off: [0, 0], w: 60, h: 130 },
-    { at: [40 + len / 2, 690], off: [0, 0], w: len + 20, h: 70 },
+    { at: [nx, 75 + ny], off: [0, 0], w: 60, h: 130 },
+    { at: [bx + len / 2, by - 22], off: [0, 0], w: len + 20, h: 70 },
   ];
   const placed = unorder(
     pins,
@@ -422,8 +510,13 @@ function renderFile(id: LocationId, cat: Catalog): string {
   pins.forEach((pin, i) => pin.kind === 'zhk' && p.push(pinFile(pin, i)));
   const text = (x: number, y: number, s: string) =>
     `<text x="${n1(x)}" y="${n1(y)}" font-family="Arial, sans-serif" font-weight="600" font-size="${FILE.fs}" fill="${ink}" text-anchor="middle"${halo}>${s}</text>`;
-  p.push(`<path d="M40 694V712H${n1(40 + len)}V694" fill="none" stroke="${ink}" stroke-width="4"/>` + text(40 + len / 2, 684, sc.label));
-  p.push(`<path d="M950 24L966 82L950 72L934 82Z" fill="${ink}"/>` + text(950, 124, 'С'));
+  p.push(
+    `<path d="M${n1(bx)} ${by - 18}V${by}H${n1(bx + len)}V${by - 18}" fill="none" stroke="${ink}" stroke-width="4"/>` +
+      text(bx + len / 2, by - 28, sc.label),
+  );
+  p.push(
+    `<path d="M${nx} ${24 + ny}L${nx + 16} ${82 + ny}L${nx} ${72 + ny}L${nx - 16} ${82 + ny}Z" fill="${ink}"/>` + text(nx, 124 + ny, 'С'),
+  );
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="${LOCATION_SIZE.w}" height="${LOCATION_SIZE.h}">${p.join('')}</svg>`;
 }
 

@@ -100,6 +100,26 @@ interface Pos {
   r: boolean;
 }
 
+/**
+ * Ячейки без ссылки (кроме текущей) — в имени схемы: ссылки озвучены своими aria-label, а проданные и закрытые — только
+ * крестом и пунктиром (30 §30.3.3 «кв. N, продана»; ревью plans r2 design P2-7). «; продано: кв. 116, 120; не в
+ * продаже: кв. 121» — без новых узлов (бюджет ≈ 50)
+ */
+function silent(cells: readonly FloorCell[], name: (n: number) => string): string {
+  const of = (st: LotStatus) =>
+    cells
+      .filter((c) => !c.current && !c.href && c.status === st)
+      .map((c) => c.number)
+      .sort((a, z) => a - z);
+  const parts = (
+    [
+      ['продано', of('sold')],
+      ['не в продаже', of('closed')],
+    ] as const
+  ).flatMap(([t, ns]) => (ns.length ? [`${t}: ${ns.map(name).join(', ')}`] : []));
+  return parts.length ? `; ${parts.join('; ')}` : '';
+}
+
 /** Схема этажа секции: позиции из лотов (sectionId, floor) по pos */
 export function floorModel(sectionId: string, floor: number, highlight?: string, cat: Catalog = getCatalog()): FloorModel {
   const section = cat.sections.find((s) => s.id === sectionId);
@@ -181,7 +201,8 @@ export function floorModel(sectionId: string, floor: number, highlight?: string,
     key: `${sectionId}-${floor}`,
     title:
       `Схема ${floor}-го этажа, секция ${section.n}${building ? `, ${lowerFirst(building.name)}` : ''}` +
-      (cur ? `, отмечена кв. ${cur.number}` : ''),
+      (cur ? `, отмечена кв. ${cur.number}` : '') +
+      silent(cells, (n) => `кв. ${n}`),
     outline: { x: PAD, y: PAD, w: FLOOR_BOX.w - 2 * PAD, h: FLOOR_BOX.h - 2 * PAD },
     core,
     lift: { x: midX + mid / 2, y: (y0 + y1) / 2 },
@@ -231,7 +252,9 @@ export function blockModel(buildingId: string, highlight?: string, cat: Catalog 
   return {
     kind: 'block',
     key: b.id,
-    title: `Схема блока ${short}: участки таунхаусов${cur ? `, отмечен таунхаус ${short}-${cur.number}` : ''}`,
+    title:
+      `Схема блока ${short}: участки таунхаусов${cur ? `, отмечен таунхаус ${short}-${cur.number}` : ''}` +
+      silent(cells, (n) => `${short}-${n}`),
     outline: null,
     core: [{ x: inner.x, y: inner.y + inner.h - street, w: inner.w, h: street }],
     lift: null,

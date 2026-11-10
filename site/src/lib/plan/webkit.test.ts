@@ -3,7 +3,8 @@
 // translate(центр). Проверка в настоящем WebKit (Playwright): центр каждой видимой подписи — внутри
 // своего помещения (наружного) при боксах 288, 328, 440, 512, 656, 755 (--plan-k 1,16 · 1 · 0,8 · 0,62 · 0,52 · 0,45),
 // круг номера — целиком в помещении (своём или на выноске — в помещении-хозяине; ревью plans r1 P2-1 от 10.11), центр
-// числа размера — у своей точки.
+// числа размера — у своей точки; выноска — ≤ 40 px на экране и через одну стену (isPointInFill path.plan-wall, ревью
+// plans r2 P1 от 10.11).
 // Нет бинаря WebKit (`npx playwright install webkit`) — тест пропущен.
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -47,6 +48,8 @@ interface Shot {
   /** номера без круга (последний вариант): центр */
   nums: [number, number][];
   dims: { at: [number, number]; c: [number, number] }[];
+  /** выноски номеров: длина на экране, px, и сколько раз линия входит в заливку path.plan-wall */
+  leads: { len: number; walls: number }[];
 }
 
 describe.skipIf(!hasWebkit)('WebKit: подписи плана на месте при --plan-k 1,16 · 1 · 0,8 · 0,62 · 0,52 · 0,45', () => {
@@ -97,7 +100,37 @@ describe.skipIf(!hasWebkit)('WebKit: подписи плана на месте �
           const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(t.parentElement?.getAttribute('transform') ?? '') as RegExpExecArray;
           return { at: [Number(m[1]), Number(m[2])] as [number, number], c: toUser(svg, t.getBoundingClientRect()) };
         });
-        res[box.dataset.key as string] = { labels, marks, nums, dims };
+        // выноска — подпуть «M x y» + V/H/L; точка на конце — подпуть с дугами (пропуск)
+        const wall = svg.querySelector('path.plan-wall') as SVGPathElement;
+        const ctm = svg.getScreenCTM() as DOMMatrix;
+        const leads = [...svg.querySelectorAll<SVGPathElement>('path.plan-lead')]
+          .filter((p) => getComputedStyle(p).display !== 'none')
+          .flatMap((p) =>
+            (p.getAttribute('d') ?? '')
+              .split('M')
+              .filter((sub) => sub && !sub.includes('a'))
+              .map((sub) => {
+                const [x0, y0, cmd, ...rest] = sub.match(/-?[\d.]+|[VHL]/g) as string[];
+                const [a, b] = [Number(x0), Number(y0)];
+                const n = rest.map(Number);
+                const end = cmd === 'V' ? [a, n[0]] : cmd === 'H' ? [n[0], b] : [n[0], n[1]];
+                const [c, d] = end as [number, number];
+                const s0 = new DOMPoint(a, b).matrixTransform(ctm);
+                const s1 = new DOMPoint(c, d).matrixTransform(ctm);
+                let walls = 0;
+                let inside = false;
+                for (let i = 0; i <= 200; i++) {
+                  const pt = svg.createSVGPoint();
+                  pt.x = a + ((c - a) * i) / 200;
+                  pt.y = b + ((d - b) * i) / 200;
+                  const w = wall.isPointInFill(pt);
+                  if (w && !inside) walls++;
+                  inside = w;
+                }
+                return { len: Math.hypot(s1.x - s0.x, s1.y - s0.y), walls };
+              }),
+          );
+        res[box.dataset.key as string] = { labels, marks, nums, dims, leads };
       }
       return res;
     });
@@ -143,6 +176,12 @@ describe.skipIf(!hasWebkit)('WebKit: подписи плана на месте �
         expect(x > a.x0 && x < a.x1 && y > a.y0 && y < a.y1, `${m.room} № ${m.n}`).toBe(true);
       });
       for (const d of shot.dims) expect(Math.hypot(d.c[0] - d.at[0], d.c[1] - d.at[1])).toBeLessThan(lab.fs / 10);
+      // выноска (ревью plans r2 P1 от 10.11): одна на номер, ≤ 40 px на экране, не больше одной стены
+      expect(shot.leads).toHaveLength(lab.markers.filter((m) => m.lead && m.show & bit).length);
+      for (const l of shot.leads) {
+        expect(l.len).toBeLessThanOrEqual(40);
+        expect(l.walls).toBeLessThanOrEqual(1);
+      }
     });
   });
 });

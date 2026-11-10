@@ -11,11 +11,27 @@ import { bbox, inflate, rectH, rectW, type Rect, type XY } from './geometry.ts';
 import { measure } from './fonts.ts';
 import { color } from './files.ts';
 import { layoutLabels, OUTDOOR_NAME, showClass, textBox, type LabelLayout } from './labels.ts';
-import { BOX, PNG, THUMB, dimNormal, fit, fullLevel, LABEL_PX, outdoorSide, planFs, planInlineRect, planRect, viewLevel } from './scale.ts';
+import {
+  BOX,
+  PNG,
+  PLAN_K,
+  THUMB,
+  dimNormal,
+  fit,
+  fullLevel,
+  LABEL_PX,
+  outdoorSide,
+  planFs,
+  planInlineRect,
+  planRect,
+  viewLevel,
+} from './scale.ts';
 import { doorSide, wallLoops, wallSpan } from './walls.ts';
 import { placePrims, type Prim } from './symbols.ts';
 
 export type PlanMode = 'inline' | 'thumb' | 'png';
+/** Точка на конце выноски номера: радиус, px подписи */
+export const LEAD_DOT_PX = 1.5;
 export interface RenderOptions {
   mode: PlanMode;
   level?: number;
@@ -437,6 +453,20 @@ function levelParts(
     const c = showClass(show);
     return c ? ` ${c}` : '';
   };
+  // выноски номеров — первыми, под подписями и кругами (ревью plans r2 P1 от 10.11): линия 1 px от круга в своё
+  // помещение и точка на конце (подпуть-круг: у линии площади нет, заливка красит только точку); путь на диапазон
+  if (inline) {
+    const leads = new Map<string, string>();
+    for (const m of lab.markers) {
+      if (!m.lead) continue;
+      const kMax = Math.max(...PLAN_K.filter((_, i) => m.show & (1 << i)));
+      const r = Math.max(1, Math.round((LEAD_DOT_PX * kMax) / o.scale / U));
+      const [x, y] = [u(m.lead[0]), u(m.lead[1])];
+      const d = `${lineD(m.lead, [m.x, m.y])}M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+      leads.set(vis(m.show), (leads.get(vis(m.show)) ?? '') + d);
+    }
+    for (const [v, d] of leads) labels += `<path class="plan-lead${v}" d="${d}"/>`;
+  }
   for (const l of lab.labels) {
     const kind = kindOf.get(l.room) ?? 'out';
     if (inline) {
@@ -464,12 +494,6 @@ function levelParts(
         ? esc(l.text)
         : l.lines.map((line, i) => `<tspan x="${x}" y="${u(l.bases[i] as number)}">${esc(line)}</tspan>`).join('');
     labels += `<text${attrs} x="${x}" y="${u(l.bases[0] as number)}"${rot}>${text}</text>`;
-  }
-  // выноски номеров (ревью plans r2 P1-1): линия 1 px от круга в своё помещение — под кругами, путь на диапазон
-  if (inline) {
-    const leads = new Map<string, string>();
-    for (const m of lab.markers) if (m.lead) leads.set(vis(m.show), (leads.get(vis(m.show)) ?? '') + lineD(m.lead, [m.x, m.y]));
-    for (const [v, d] of leads) labels += `<path class="plan-lead${v}" d="${d}"/>`;
   }
   for (const m of lab.markers) {
     if (m.plain) {

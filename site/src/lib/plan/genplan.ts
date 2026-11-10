@@ -46,6 +46,8 @@ export interface GpBuilding {
   n: number;
   /** «К4», «Д3», «Т2» */
   short: string;
+  /** «Корпус 4», «Дом 3», «Блок Т2» — каталог */
+  name: string;
   kind: 'house' | 'townhouseBlock';
   state: GpState;
   floors: number;
@@ -100,6 +102,7 @@ export function genplanModel(zk: ProjectId, cat: Catalog = getCatalog()): Genpla
       id: b.id,
       n: b.n,
       short,
+      name: b.name,
       kind: b.kind,
       floors: b.floors,
       poly: g.poly as XY[],
@@ -184,23 +187,38 @@ export function fileMarks(f: GenplanFile, building: boolean): { fs: number; r: n
   return { fs, r: Math.round(fs * (building ? 1.12 : 1.05)), k: fs / 38 };
 }
 const ROAD_M = 7;
-/** Стрелка въезда 12 × 12 px вдоль +x от точки въезда (поворот — у группы) */
-const GATE_D = 'M3 -6L15 0L3 6L6 0Z';
+/**
+ * Стрелка въезда 18 px вдоль +x от точки въезда (поворот — у группы): древко 1,5 по оси проезда и наконечник 8 × 10 —
+ * одним залитым контуром (ревью plans r2 design P2-4: наконечник без древка читался курсором мыши)
+ */
+const GATE_PTS: readonly XY[] = [
+  [0, -0.75],
+  [10, -0.75],
+  [10, -5],
+  [18, 0],
+  [10, 5],
+  [10, 0.75],
+  [0, 0.75],
+];
+export const GATE_LEN = 18;
+const GATE_D = `M${GATE_PTS.map(([x, y]) => `${x} ${y}`).join('L')}Z`;
 /** Единиц файла на px стрелки: кегль файла 12,5 px = fs единиц, k = fs / 38 */
 const GATE_Q = 38 / 12.5;
 /** Та же стрелка в единицах файла: масштаб q, направление dir */
 function arrowD(at: XY, dir: XY, q: number): string {
-  const pts: XY[] = [
-    [3, -6],
-    [15, 0],
-    [3, 6],
-    [6, 0],
-  ];
+  const pts = GATE_PTS;
   const [c, s] = dir;
   return pts.map(([x, y], i) => `${i ? 'L' : 'M'}${n1(at[0] + q * (x * c - y * s))} ${n1(at[1] + q * (x * s + y * c))}`).join('') + 'Z';
 }
 const SCALE_M = 50;
 const pillW = (text: string) => Math.ceil(measure(text, PIN.fs, 600).w) + 16;
+/**
+ * Ширина пина, px: круг 28 (30 §30.14); номер из трёх знаков («Д10» — 82 % круга, касался рамки) — капсула высотой 28,
+ * текст + 2 × 6 (ревью plans r2 design P2-3; буква «пин 28» — вопрос у core)
+ */
+export const pinW = (short: string) =>
+  short.length < 3 ? 2 * PIN.r : Math.max(2 * PIN.r, Math.ceil(measure(short, PIN.fs, 600).w) + 2 * PIN_PAD);
+const PIN_PAD = 6;
 /**
  * Текст плашки ≥ 600 px: у проданного — только номер («Д6» на sold-100 у штрихованного корпуса; «продан» — в штриховке и
  * HTML-списке): короткая плашка оставляет место соседям, когда чужие фигуры — жёсткие препятствия (ревью plans r1 P1-3)
@@ -224,11 +242,14 @@ const unit = (v: XY): XY => {
 };
 
 /**
- * Кандидаты пина радиуса r px: снаружи корпуса по 8 направлениям оси (у торцов — дешевле всего, ревью plans r1 P2-8),
- * касаясь его, затем с выноской 12 и 24 px (q — единиц на px: в файле выноски растут с кеглем); в центре — последним
+ * Кандидаты пина радиуса r px (капсулы — полуширины hw ≥ r): снаружи корпуса по 8 направлениям оси (у торцов — дешевле
+ * всего, ревью plans r1 P2-8), касаясь его, затем с выноской 12 и 24 px (q — единиц на px: в файле выноски растут с
+ * кеглем); в центре — последним
  */
-function pinCands(poly: readonly XY[], r: number, q = 1): Cand[] {
+function pinCands(poly: readonly XY[], r: number, q = 1, hw = r): Cand[] {
   const ax = axisOf(poly);
+  // опорное расстояние капсулы по направлению d (у круга — r)
+  const ext = (d: XY) => (hw - r) * Math.abs(d[0]) + r;
   const [u, n] = [ax.u, ax.n];
   const dirs: [XY, number][] = [
     [u, 0],
@@ -243,11 +264,12 @@ function pinCands(poly: readonly XY[], r: number, q = 1): Cand[] {
   const out: Cand[] = [];
   for (const [d, cost] of dirs) {
     const at = support(poly, ax.c, d);
-    out.push({ at, off: [d[0] * (r + q), d[1] * (r + q)], cost });
-    out.push({ at, off: [d[0] * (r + 13 * q), d[1] * (r + 13 * q)], lead: [d[0] * 12 * q, d[1] * 12 * q], cost: cost + 6 });
+    const e = ext(d);
+    out.push({ at, off: [d[0] * (e + q), d[1] * (e + q)], cost });
+    out.push({ at, off: [d[0] * (e + 13 * q), d[1] * (e + 13 * q)], lead: [d[0] * 12 * q, d[1] * 12 * q], cost: cost + 6 });
     // длинная выноска — когда рядом чужие ссылки и пины (СГ на 288)
-    out.push({ at, off: [d[0] * (r + 25 * q), d[1] * (r + 25 * q)], lead: [d[0] * 24 * q, d[1] * 24 * q], cost: cost + 9 });
-    out.push({ at, off: [d[0] * (r + 41 * q), d[1] * (r + 41 * q)], lead: [d[0] * 40 * q, d[1] * 40 * q], cost: cost + 13 });
+    out.push({ at, off: [d[0] * (e + 25 * q), d[1] * (e + 25 * q)], lead: [d[0] * 24 * q, d[1] * 24 * q], cost: cost + 9 });
+    out.push({ at, off: [d[0] * (e + 41 * q), d[1] * (e + 41 * q)], lead: [d[0] * 40 * q, d[1] * 40 * q], cost: cost + 13 });
   }
   out.push({ at: ax.c, off: [0, 0], cost: 24 });
   return out;
@@ -311,7 +333,7 @@ export interface Gate {
 }
 const gateMemo = new Map<string, Gate[]>();
 /**
- * Въезды (ревью plans r1 P2-4: чёрная точка ничего не говорила): стрелка 12 px внутрь — по проезду, что начинается в
+ * Въезды (ревью plans r1 P2-4: чёрная точка ничего не говорила): стрелка 18 px внутрь — по проезду, что начинается в
  * точке въезда, иначе к центру застройки; ≥ 600 px — подпись «Въезд» рядом (раскладка markers.ts: в кадре, не на
  * подписях природы, севере и линейке)
  */
@@ -361,8 +383,13 @@ export function genplanGates(m: GenplanModel): Gate[] {
   gateMemo.set(m.file.zk, out);
   return out;
 }
-/** Стрелка въезда — занятое место 16 × 16 px у точки въезда */
-const arrowMark = (g: { at: XY; dir: XY }): Placed => ({ at: g.at, off: [g.dir[0] * 9, g.dir[1] * 9], w: 16, h: 16 });
+/** Стрелка въезда — занятое место 18 × 18 px у точки въезда */
+const arrowMark = (g: { at: XY; dir: XY }): Placed => ({
+  at: g.at,
+  off: [(g.dir[0] * GATE_LEN) / 2, (g.dir[1] * GATE_LEN) / 2],
+  w: GATE_LEN,
+  h: GATE_LEN,
+});
 const corner = (at: XY, off: XY, bw: number, bh: number): Placed => ({ at, off, w: bw, h: bh });
 /** Север и линейка инлайна — занятые места (px при --map-s) */
 const gpFrame = (m: GenplanModel): Placed[] => {
@@ -411,9 +438,9 @@ export function genplanMarks(m: GenplanModel): Map<string, Marks> {
   const pinned = live.filter(hasPin);
   const pinList = layoutMarks(
     pinned.map((b): MarkSpec => ({
-      w: 2 * PIN.r + 2,
+      w: pinW(b.short) + 2,
       h: 2 * PIN.r + 2,
-      cands: pinCands(b.poly, PIN.r),
+      cands: pinCands(b.poly, PIN.r, 1, pinW(b.short) / 2),
       avoid: avoid(b.id),
       ...hard(b),
       ownW: 60,
@@ -482,6 +509,45 @@ export function genplanSvg(zk: ProjectId, o: GenplanRenderOptions): string {
 }
 
 const roadW = (f: GenplanFile) => n1((ROAD_M * 100) / f.scaleM);
+
+/**
+ * Постройки без продажи у своей подписи (УТП ЖК: SPEC §2.2, 10 §10.24 — «флигель с бассейном» СЛ) — пятно chalk-200 с контуром
+ * stone-600, без ссылки; подпись labels[].xy — под ним (ревью plans r2 design P2-5: подпись висела в лесу без объекта).
+ * Габарит, м, по тексту подписи; ось — как у ближайшего корпуса.
+ * TODO(core): поле GenplanFile.structures?: { text; poly: XY[] }[] (§7.3) — тогда контур придёт из данных
+ */
+export const STRUCTURES: Readonly<Partial<Record<ProjectId, Readonly<Record<string, readonly [number, number]>>>>> = {
+  sl: { 'Флигель с бассейном': [26, 12] },
+};
+/** Контуры построек STRUCTURES: центр — над подписью на высоту строки при --map-s ступени 600 px и полгабарита */
+export function structures(m: GenplanModel): XY[][] {
+  const f = m.file;
+  const sizes = STRUCTURES[f.zk];
+  if (!sizes) return [];
+  const u = 100 / f.scaleM; // единиц на метр
+  const s600 = Math.max(...LABEL_STEPS);
+  return (f.labels ?? []).flatMap((l) => {
+    const size = sizes[l.text];
+    if (!size) return [];
+    const at = l.xy as XY;
+    const near = [...m.buildings].sort((a, z) => dist(axisOf(a.poly).c, at) - dist(axisOf(z.poly).c, at))[0];
+    const ax: XY = near ? axisOf(near.poly).u : [1, 0];
+    const n: XY = [-ax[1], ax[0]];
+    const [hw, hd] = [(size[0] * u) / 2, (size[1] * u) / 2];
+    // полувысота повёрнутого прямоугольника — подпись (кегль 13, поле 4) не задевает его ни на одной ступени ≥ 600
+    const hh = hw * Math.abs(ax[1]) + hd * Math.abs(n[1]);
+    const c: XY = [at[0], at[1] - 18 * s600 - hh];
+    return [
+      [
+        [c[0] - ax[0] * hw - n[0] * hd, c[1] - ax[1] * hw - n[1] * hd],
+        [c[0] + ax[0] * hw - n[0] * hd, c[1] + ax[1] * hw - n[1] * hd],
+        [c[0] + ax[0] * hw + n[0] * hd, c[1] + ax[1] * hw + n[1] * hd],
+        [c[0] - ax[0] * hw + n[0] * hd, c[1] - ax[1] * hw + n[1] * hd],
+      ],
+    ];
+  });
+}
+const dist = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const scaleLen = (f: GenplanFile) => (SCALE_M * 100) / f.scaleM;
 const groupD = (polys: readonly XY[][]) => polys.map(polyD).join('');
 /** Природа — сглаженными кривыми, край кадра — прямой */
@@ -546,11 +612,12 @@ function markG(cls: string, p: Placed, inner: string): string {
 }
 function pinG(b: GpBuilding, p: Placed): string {
   const [x, y] = p.off.map(n1) as [number, number];
-  return markG(
-    'plan-gp-k plan-gp-pin',
-    p,
-    `<circle cx="${x}" cy="${y}" r="${PIN.r}"/><text x="${x}" y="${n1(y + PIN.base)}">${esc(b.short)}</text>`,
-  );
+  const w = pinW(b.short);
+  const shape =
+    w > 2 * PIN.r
+      ? `<rect class="plan-gp-pc" x="${n1(x - w / 2)}" y="${n1(y - PIN.r)}" width="${w}" height="${2 * PIN.r}" rx="${PIN.r}"/>`
+      : `<circle cx="${x}" cy="${y}" r="${PIN.r}"/>`;
+  return markG('plan-gp-k plan-gp-pin', p, `${shape}<text x="${x}" y="${n1(y + PIN.base)}">${esc(b.short)}</text>`);
 }
 function pillG(b: GpBuilding, p: Placed): string {
   const [x, y] = p.off.map(n1) as [number, number];
@@ -600,6 +667,8 @@ function renderInline(m: GenplanModel): string {
     parts.push(`<path class="plan-gp-road" d="${f.roads.map((r) => lineD(r as XY[])).join('')}" stroke-width="${roadW(f)}"/>`);
   if (m.plots.length) parts.push(`<path class="plan-gp-plot" d="${groupD(m.plots)}"/>`);
   parts.push(`<path class="plan-gp-sh" d="${groupD(live.map((b) => shadowOf(b, f)))}"/>`);
+  const st = structures(m);
+  if (st.length) parts.push(`<path class="plan-gp-st" d="${groupD(st)}"/>`);
 
   // 2-я очередь (D10, 70 §70.3.5): пунктир и фраза ≥ 600 px — в [data-queue-status=concept], без чисел и ссылок
   const concept = m.buildings.filter((b) => b.state === 'concept');
@@ -660,7 +729,7 @@ function renderInline(m: GenplanModel): string {
   }
   for (const l of ordered(links)) parts.push(l.html);
   for (const b of live.filter((x) => !x.href && !inLink.has(x.id))) parts.push(markers(b));
-  // въезд: стрелка 12 px внутрь по проезду (в px группы .plan-m), ≥ 600 — подпись «Въезд» среди подписей природы
+  // въезд: стрелка 18 px внутрь по проезду (в px группы .plan-m), ≥ 600 — подпись «Въезд» среди подписей природы
   const gates = genplanGates(m);
   for (const g of gates)
     parts.push(
@@ -755,6 +824,8 @@ function renderFile(m: GenplanModel, highlight?: string): string {
   const live = m.buildings.filter((b) => b.state !== 'concept');
   parts.push(`<path d="${groupD(live.map((b) => shadowOf(b, f)))}" fill="${c('chalk-300')}"/>`);
   const stroke = (col: string, sw: number = FILE.stroke) => ` stroke="${c(col)}" stroke-width="${sw}" stroke-linejoin="round"`;
+  const st = structures(m);
+  if (st.length) parts.push(`<path d="${groupD(st)}" fill="${c('chalk-200')}"${stroke('stone-600', FILE.thin)}/>`);
   const concept = m.buildings.filter((b) => b.state === 'concept');
   if (concept.length)
     parts.push(`<path d="${groupD(concept.map((b) => b.poly))}" fill="none"${stroke('stone-600')} stroke-dasharray="10 7"/>`);
@@ -799,9 +870,14 @@ function renderFile(m: GenplanModel, highlight?: string): string {
         lead +
         `<text x="${n1(x)}" y="${ty}" ${font} fill="${c('ink-800')}" text-anchor="middle" stroke="${c('chalk-0')}" stroke-width="${n1(mk.fs * 0.28)}" stroke-linejoin="round" paint-order="stroke">${esc(b.short)}</text>`
       );
+    const pw = filePinW(b.short, mk);
+    const shape =
+      pw > 2 * mk.r
+        ? `<rect x="${n1(x - pw / 2)}" y="${n1(y - mk.r)}" width="${n1(pw)}" height="${2 * mk.r}" rx="${mk.r}"`
+        : `<circle cx="${n1(x)}" cy="${n1(y)}" r="${mk.r}"`;
     return (
       lead +
-      `<circle cx="${n1(x)}" cy="${n1(y)}" r="${mk.r}" fill="${c(on ? 'pine-700' : 'chalk-0')}"${stroke(on ? 'chalk-0' : 'ink-800')}/>` +
+      `${shape} fill="${c(on ? 'pine-700' : 'chalk-0')}"${stroke(on ? 'chalk-0' : 'ink-800')}/>` +
       `<text x="${n1(x)}" y="${ty}" ${font} fill="${c(on ? 'chalk-0' : 'ink-800')}" text-anchor="middle">${esc(b.short)}</text>`
     );
   };
@@ -831,19 +907,19 @@ export function fileLayout(m: GenplanModel, hl?: GpBuilding): { targets: GpBuild
     { at: [w - 60 * mk.k, 70 * mk.k], off: [0, 0], w: 60 * mk.k, h: 150 * mk.k },
     { at: [(bar.x0 + bar.x1) / 2, (bar.y0 + bar.y1) / 2], off: [0, 0], w: bar.x1 - bar.x0, h: bar.y1 - bar.y0 },
     ...genplanGates(m).map((g): Placed => ({
-      at: [g.at[0] + g.dir[0] * 9 * q, g.at[1] + g.dir[1] * 9 * q],
+      at: [g.at[0] + (g.dir[0] * GATE_LEN * q) / 2, g.at[1] + (g.dir[1] * GATE_LEN * q) / 2],
       off: [0, 0],
-      w: 16 * q,
-      h: 16 * q,
+      w: GATE_LEN * q,
+      h: GATE_LEN * q,
     })),
   ];
   const size = (b: GpBuilding): [number, number] =>
-    plain ? [measure(b.short, mk.fs, 600).w + mk.fs * 0.4, mk.fs * 1.05] : [2 * mk.r + 4, 2 * mk.r + 4];
+    plain ? [measure(b.short, mk.fs, 600).w + mk.fs * 0.4, mk.fs * 1.05] : [filePinW(b.short, mk) + 4, 2 * mk.r + 4];
   const placed = layoutMarks(
     targets.map((b) => ({
       w: size(b)[0],
       h: size(b)[1],
-      cands: pinCands(b.poly, Math.max(...size(b)) / 2, q),
+      cands: plain ? pinCands(b.poly, Math.max(...size(b)) / 2, q) : pinCands(b.poly, mk.r + 2, q, size(b)[0] / 2),
       block: m.buildings.filter((x) => x.id !== b.id).map((x) => x.poly),
       own: b.poly,
       ownW: 1000,
@@ -855,6 +931,13 @@ export function fileLayout(m: GenplanModel, hl?: GpBuilding): { targets: GpBuild
   );
   return { targets, placed, plain };
 }
+
+/**
+ * Ширина номера в файле, единицы: круг 2r; три знака — капсула, текст + 2 × 0,46 кегля (как 6 px у 13 в инлайне) с
+ * запасом 7 % — файл рисуется Arial, раскладка — по метрикам Onest (расхождение до +7 %, ревью plans r2 spec P2-3)
+ */
+export const filePinW = (short: string, mk: { fs: number; r: number }) =>
+  short.length < 3 ? 2 * mk.r : Math.max(2 * mk.r, measure(short, mk.fs, 600).w * 1.07 + 2 * 0.46 * mk.fs);
 
 /** Натуральный размер файла генплана для <img width height> (бокс 4:3 755 × 566 на 1440) */
 export function fileSize(f: GenplanFile): { w: number; h: number } {
@@ -896,14 +979,18 @@ export function genplanSize(zk: ProjectId): { w: number; h: number } {
   return fileSize(f);
 }
 
-/** alt превью генплана: «Генплан ЖК «Сосновая гряда»: 14 домов и 6 блоков таунхаусов — номера как в списке рядом» */
+/**
+ * alt превью генплана: «Генплан ЖК «Сосновая гряда»: 14 домов и 6 блоков таунхаусов — номера как в списке рядом»; файла
+ * корпуса — «Генплан ЖК «Тихий затон»: корпус 4 выделен»
+ */
 export function genplanAlt(zk: ProjectId, highlight?: string): string {
   const m = genplanModel(zk);
   const live = m.buildings.filter((b) => b.state !== 'concept');
   if (highlight) {
     const b = live.find((x) => x.id === highlight);
     if (!b) throw new Error(`genplan ${zk}: нет корпуса ${highlight}`);
-    return `Генплан ЖК «${m.name}»: ${b.short} выделен`;
+    // полным названием: диктор читает «К4» как «К четыре» (ревью plans r2 spec P2-2)
+    return `Генплан ЖК «${m.name}»: ${lowerFirst(b.name)} выделен`;
   }
   const houses = live.filter((b) => b.kind === 'house');
   const blocks = live.length - houses.length;

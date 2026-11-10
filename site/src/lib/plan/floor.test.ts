@@ -54,8 +54,24 @@ describe('схемы этажей', () => {
     expect(svg).toMatch(
       /^<div class="plan-floor"><svg class="plan-fl" viewBox="0 0 296 164" role="(group|img)" aria-labelledby="fl-tz-k4-s3-4-t"/,
     );
-    expect(svg).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4, отмечена кв. 118</title>');
-    expect(floorSvg('tz-k4-s3', 4)).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4</title>');
+    expect(svg).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4, отмечена кв. 118; продано: кв. 116</title>');
+    expect(floorSvg('tz-k4-s3', 4)).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4; продано: кв. 116</title>');
+  });
+  it('проданные и закрытые (без ссылки) — в имени схемы: «; продано: кв. …; не в продаже: кв. …» (ревью plans r2 design P2-7)', () => {
+    for (const [s, f] of floors) {
+      const m = floorModel(s, f, undefined, cat);
+      const list = (st: string) =>
+        m.cells
+          .filter((c) => !c.href && c.status === st)
+          .map((c) => c.number)
+          .sort((a, z) => a - z)
+          .map((n) => `кв. ${n}`)
+          .join(', ');
+      const sold = list('sold');
+      const closed = list('closed');
+      expect(m.title.includes(`продано: ${sold}`), `${s}/${f}`).toBe(sold !== '');
+      expect(m.title.includes(`не в продаже: ${closed}`), `${s}/${f}`).toBe(closed !== '');
+    }
   });
   it('узлы: самый насыщенный этаж ≤ 70, только классы plan-*', () => {
     let max = 0;

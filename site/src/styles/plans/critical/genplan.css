@@ -25,6 +25,13 @@
   .plan-gp-sh {
     fill: var(--chalk-300);
   }
+  /* постройка без продажи (флигель СЛ) — пятно без ссылки, контур светлее корпусов (ревью plans r2 design P2-5) */
+  .plan-gp-st {
+    fill: var(--chalk-200);
+    stroke: var(--stone-600);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
   .plan-gp-water {
     fill: var(--sky-100);
     stroke: var(--water-300);
@@ -87,7 +94,8 @@
     stroke: var(--ink-800);
     stroke-width: 0.75px;
   }
-  /* въезд — стрелка 12 px внутрь по проезду; ≥ 600 — подпись «Въезд» в .plan-gp-names (ревью plans r1 P2-4) */
+  /* въезд — стрелка 18 px с древком внутрь по проезду; ≥ 600 — подпись «Въезд» в .plan-gp-names (ревью plans r1 P2-4,
+     r2 P2-4) */
   .plan-gp-gate path {
     fill: var(--ink-800);
   }
@@ -97,9 +105,9 @@
     stroke: var(--ink-800);
     stroke-width: 1px;
   }
-  /* пин корпуса (< 600; у проданного нет) и подпись «К2 · 12 свободно» (≥ 600) — отдельные группы, место —
-     lib/plan/markers.ts */
-  .plan-gp-k circle {
+  /* пин корпуса (< 600; у проданного нет; три знака «Д10» — капсула plan-gp-pc) и подпись «К2 · 12 свободно» (≥ 600) —
+     отдельные группы, место — lib/plan/markers.ts */
+  .plan-gp-k :is(circle, .plan-gp-pc) {
     fill: var(--chalk-0);
     stroke: var(--ink-800);
     stroke-width: 1.5px;
@@ -153,7 +161,7 @@
     stroke: var(--pine-700);
     stroke-width: 2px;
   }
-  .plan-gp-a:is(:focus-visible, .is-active) :is(.plan-gp-k circle, .plan-gp-pill) {
+  .plan-gp-a:is(:focus-visible, .is-active) :is(.plan-gp-k :is(circle, .plan-gp-pc), .plan-gp-pill) {
     stroke: var(--pine-700);
     stroke-width: 2px;
   }
@@ -166,7 +174,7 @@
       stroke: var(--pine-700);
       stroke-width: 2px;
     }
-    .plan-gp-a:hover :is(.plan-gp-k circle, .plan-gp-pill) {
+    .plan-gp-a:hover :is(.plan-gp-k :is(circle, .plan-gp-pc), .plan-gp-pill) {
       stroke: var(--pine-700);
       stroke-width: 2px;
     }
@@ -184,11 +192,11 @@
     stroke: var(--chalk-0);
     stroke-width: 1.5px;
   }
-  .plan-gp-a:focus-visible :is(.plan-gp-k circle, .plan-gp-pill) {
+  .plan-gp-a:focus-visible :is(.plan-gp-k :is(circle, .plan-gp-pc), .plan-gp-pill) {
     stroke-width: 3px;
   }
   @media (prefers-reduced-motion: no-preference) {
-    :is(.plan-gp-b, .plan-gp-u, .plan-gp-k circle, .plan-gp-pill, .plan-gp-a text) {
+    :is(.plan-gp-b, .plan-gp-u, .plan-gp-k :is(circle, .plan-gp-pc), .plan-gp-pill, .plan-gp-a text) {
       transition:
         fill var(--dur-2) var(--ease-out),
         stroke var(--dur-2) var(--ease-out);
@@ -196,7 +204,7 @@
   }
   /* forced-colors: схема — как картинка (forced-color-adjust: none — map.css), фокус — Highlight */
   @media (forced-colors: active) {
-    .plan-gp-a:focus-visible :is(.plan-gp-f, .plan-gp-k circle, .plan-gp-pill) {
+    .plan-gp-a:focus-visible :is(.plan-gp-f, .plan-gp-k :is(circle, .plan-gp-pc), .plan-gp-pill) {
       stroke: Highlight;
     }
   }
