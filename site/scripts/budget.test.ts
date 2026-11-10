@@ -7,12 +7,15 @@ import {
   checkVideo,
   chunkGraph,
   dynamicImports,
+  frameShares,
   islandIssues,
+  L2_SHARES,
   LAYER_ORDER,
   layerOrder,
   mediaMatches,
   OVER,
   PAGE_BUDGET,
+  sourceShares,
   staticImports,
   urlOf,
 } from './budget.mjs';
@@ -231,6 +234,30 @@ describe('budget [video]: файлы V1 в dist по §6.1 (ревью qa r2 P2-
         '[video] /video/v1.0123abcd.vp9-720.mp4: кодек вне h264-1080 · av1-1080',
       ]);
       expect(checkVideo(join(dir, 'нет'))).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('budget [frame] по долям D107 (ревью core r1 perf)', () => {
+  // VLQ: «AAAA» — col 0, src 0; «GCAA» — col +3, src +1; «ADAA» — col 0, src −1; «EAAA» — col +2
+  const map = { sources: ['src/lib/a.ts', 'src/components/forms/frame.ts'], mappings: 'AAAA,GCAA;ADAA;EAAA' };
+  it('sourceShares: знаки строки — источнику сегмента до следующего, до первого сегмента — «?»', () => {
+    expect(Object.fromEntries(sourceShares('abcdef\nxyz\n12345', map))).toEqual({
+      'src/lib/a.ts': 3 + 3 + 3,
+      'src/components/forms/frame.ts': 3,
+      '?': 2,
+    });
+  });
+  it('frameShares: br доли пропорционально знакам; без .map — null (доли не меряются)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-frame-'));
+    try {
+      writeFileSync(join(dir, 'frame.A.js'), 'abcdef\nxyz');
+      expect(frameShares(dir, ['frame.A.js'], 900)).toBeNull();
+      writeFileSync(join(dir, 'frame.A.js.map'), JSON.stringify({ ...map, mappings: 'AAAA,GCAA;ADAA' }));
+      expect(frameShares(dir, ['frame.A.js'], 900)).toEqual({ forms: 300, core: 600 });
+      expect(L2_SHARES.core + L2_SHARES.forms).toBeCloseTo(3.4, 5);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

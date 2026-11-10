@@ -25,9 +25,12 @@ describe('qa/ring-lib: кольцо фокуса ≥ 3 px и ≥ 3:1 (§6.2)', (
       ['shadow', 3],
     ]);
     expect(ringVerdict(f, none, CHALK)).toBeNull();
-    // на тёмной поверхности (футер, pine-900) ink-тень сливается с фоном — читается двухцветное кольцо: белая
-    // полоса 2 px между ink 3 px и фоном (30 §30.6 «на любом фоне»)
-    expect(ringVerdict(f, none, [23, 51, 40, 1])).toBeNull();
+    // на тёмной поверхности (футер, pine) ink-тень сливается с фоном — видна только белая полоса 2 px: провал (ревью core
+    // r1 design; 30 §30.6 обещает «ink 3 px ≥ 3:1 на любом фоне»)
+    expect(ringVerdict(f, none, [23, 51, 40, 1])).toMatch(/< 3 px .*outline 2 px \d+\.\d+:1, shadow 3 px 1\.\d+:1/);
+    // две полосы, обе заметные на фоне, вместе ≥ 3 px — годится
+    const two: RingStyle = { ...f, outlineColor: INK, shadows: [{ ...f.shadows[0], spread: 3.5, color: [120, 30, 30, 1] }] };
+    expect(ringVerdict(two, none, CHALK)).toBeNull();
   });
   it('одна полоса 2 px без тени (вкладка, тень перебита своей) — провал', () => {
     const tab = { ...none, outlineStyle: 'solid', outlineWidth: 2, outlineColor: WHITE };

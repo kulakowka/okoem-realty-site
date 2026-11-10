@@ -55,8 +55,9 @@ export function ringBands(f, p) {
 
 /**
  * Вердикт кольца: null — годится; иначе причина. bg — фон под элементом (null — картинка: контраст не меряем).
- * Годится полоса ≥ 3 px с ≥ 3:1 к фону или двухцветное кольцо 30 §30.6 (`outline 2px chalk` + тень 5 px ink): полосы
- * вместе ≥ 3 px, между собой ≥ 3:1 и хоть одна ≥ 3:1 к фону — так оно читается и на светлом, и на тёмном фоне
+ * Видимая толщина — сумма полос с ≥ 3:1 к фону ближайшего непрозрачного предка; годится ≥ 3 px. Полоса, слившаяся с
+ * фоном, не в счёт: кольцо 30 §30.6 (`outline 2px chalk` + тень 5 px ink) на тёмной поверхности читается только белой
+ * полосой 2 px (ревью core r1 design: ink к pine-950 — 1,03:1)
  * @param {RingStyle} f
  * @param {RingStyle} p
  * @param {Rgba | null} bg
@@ -65,12 +66,7 @@ export function ringVerdict(f, p, bg) {
   const bands = ringBands(f, p);
   if (!bands.length) return 'нет кольца фокуса: outline и тень в фокусе те же, что без него';
   const vsBg = (/** @type {{ color: Rgba }} */ b) => !bg || contrast(b.color, bg) >= RING_CONTRAST;
-  if (bands.some((b) => b.px >= RING_MIN && vsBg(b))) return null;
-  const total = bands.reduce((s, b) => s + b.px, 0);
-  const split = bands.some((a, i) =>
-    bands.some((b, j) => j > i && contrast(a.color, over(b.color, bg ?? [255, 255, 255, 1])) >= RING_CONTRAST),
-  );
-  if (bands.length > 1 && total >= RING_MIN && split && bands.some(vsBg)) return null;
+  if (bands.filter(vsBg).reduce((s, b) => s + b.px, 0) >= RING_MIN) return null;
   const desc = bands.map((b) => `${b.kind} ${+b.px.toFixed(1)} px${bg ? ` ${contrast(b.color, bg).toFixed(2)}:1` : ''}`).join(', ');
   return `кольцо фокуса < ${RING_MIN} px или контраст < ${RING_CONTRAST}:1 к фону (${desc})`;
 }

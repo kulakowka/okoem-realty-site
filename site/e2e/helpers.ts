@@ -1,11 +1,12 @@
 // Общее для спеков e2e: эталоны templates.json, «шаблон не сдан», проекты, хранилища, ожидания.
 // Нет страницы в сборке или элемента контракта: шаблон pending — test.skip с причиной (зона ещё не сдала, D112);
 // шаблон сдан (pending снят или QA_DELIVERED от verify --zone) — провал с причиной: регресс сдачи не прячется в skip.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { delivered, distFile, loadTemplates, pendingAt, templateOf, zoneDone } from '../scripts/qa/templates.mjs';
+import { ownersOf } from '../scripts/qa/verify-lib.mjs';
 import { expect as qaExpect, isFixture, test as qaTest } from './fixtures.ts';
 import { play, prepare, scenario, ScenarioSkip, warmUp, type ScenarioId } from './scenarios.ts';
 
@@ -47,6 +48,13 @@ export function notDelivered(url: string, why: string, owner?: string): never {
   if (isPending(url)) qaSkip(`url:${path}`, `${why} — шаблон не сдан`);
   throw new Error(`${why} — у сданного шаблона (${path})`);
 }
+
+const ZONES = JSON.parse(readFileSync(new URL('../scripts/zones.json', import.meta.url), 'utf8')) as Record<
+  string,
+  { templates?: string[] }
+>;
+/** Зоны-владельцы эталона (zones.json `templates`) */
+export const ownerZones = (e: Template): string[] => ownersOf(ZONES, e);
 
 /** Зона сдала все свои эталоны (с учётом QA_DELIVERED): её острова на чужих страницах — уже не заглушки */
 export const zoneDelivered = (zone: string): boolean => zoneDone(zone, TEMPLATES);

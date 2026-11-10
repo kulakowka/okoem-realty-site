@@ -18,12 +18,15 @@ import {
   readLocal,
   requireConvert,
   urlOf,
+  settle,
   visit,
   zoneDelivered,
 } from './helpers.ts';
 
-/** Открыть диалог кнопкой команды (с клавиатуры — WebKit не фокусирует кнопку по клику); вернуть кнопку */
-/** Кнопки команд `#lead`/`#napisat` — каркас core (шапка, бар): skip, только пока не сдан core, а не шаблон «/» */
+/**
+ * Открыть диалог кнопкой команды (с клавиатуры — WebKit не фокусирует кнопку по клику); вернуть кнопку. Кнопки `#lead`
+ * и `#napisat` — каркас core (шапка, бар): skip, только пока не сдан core, а не шаблон «/» (ревью qa r1 P1-11)
+ */
 async function openBy(page: Page, selector: string, id: string, how: 'click' | 'key' = 'click') {
   const btn = await need(page, selector, { owner: 'core' });
   if (how === 'key') {
@@ -343,7 +346,11 @@ test('мобильный бар: «Написать» открывает што�
   only(info, 'chromium-360', 'chromium-412', 'webkit-iphone');
   await visit(page, '/');
   expect(isNarrow(page), 'проекты спека — < 37.5em').toBe(true);
+  // бар выезжает после первого экрана (D88): до прокрутки его кнопки не видны
+  await page.evaluate(() => scrollTo(0, 900));
+  await page.waitForTimeout(300);
   await openBy(page, '[commandfor="napisat"][data-place="bar"]', 'napisat');
+  await settle(page); // въезд шторки (translate) — меряем конечное положение
   const box = (await page.locator('#napisat').boundingBox())!;
   const vh = page.viewportSize()!.height;
   expect(Math.abs(box.y + box.height - vh), 'шторка прижата к низу').toBeLessThanOrEqual(2);

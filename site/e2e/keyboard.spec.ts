@@ -6,7 +6,7 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { ringVerdict, type RingStyle } from '../scripts/qa/ring-lib.mjs';
 import { expect, test } from './fixtures.ts';
-import { eachTemplate, isOpen, notDelivered, only, requirePage, visit } from './helpers.ts';
+import { eachTemplate, isOpen, notDelivered, only, ownerZones, requirePage, visit } from './helpers.ts';
 import { focusPick, focusProbe, sampleMain } from './focus.ts';
 import { scenario, warmUp } from './scenarios.ts';
 
@@ -37,7 +37,15 @@ const scrollIdle = (page: Page) =>
  * Стиль кольца активного элемента (в фокусе и без него) и фон под ним; выполняется в странице — без внешних ссылок.
  * Без фокуса — blur() с выключенным transition (иначе computed — начало перехода), затем фокус обратно.
  */
-function ringProbe(): { f: RingStyle; p: RingStyle; bg: [number, number, number, number] | null } | null {
+function ringProbe(): {
+  f: RingStyle;
+  p: RingStyle;
+  bg: [number, number, number, number] | null;
+  clip: string;
+  clipCore: boolean;
+  chrome: boolean;
+  coreRing: boolean;
+} | null {
   const a = document.activeElement as HTMLElement | null;
   if (!a || a === document.body) return null;
   // скрытый контрол (`input.vh` в чипе) — кольцо рисует его подпись: меряем её
@@ -105,16 +113,58 @@ function ringProbe(): { f: RingStyle; p: RingStyle; bg: [number, number, number,
     }
   }
   if (!bg && !t.closest('picture, [style*="background-image"]')) bg = rgba(getComputedStyle(document.body).backgroundColor);
-  return { f, p, bg: bg && bg[3] > 0.9 ? bg : null };
+  // обрезка кольца (ревью core r1 design; 30 §30.6 «контейнеры с overflow — padding: 6px»): рамка кольца — бокс элемента
+  // ± внешний край outline и теней; предок с overflow ≠ visible или раскрытый <details> с ::details-content
+  // { overflow: clip } срезает её стороны
+  const ext = Math.max(
+    f.outlineStyle !== 'none' ? f.outlineOffset + f.outlineWidth : 0,
+    ...f.shadows.filter((x) => !x.inset).map((x) => x.spread + Math.max(Math.abs(x.x), Math.abs(x.y))),
+  );
+  const r = t.getBoundingClientRect();
+  // каркас core (шапка, подменю, крошки, бар, футер, #menu) и кольцо 30 §30.6 по умолчанию — владелец core
+  const CHROME = '.demo-bar, .site-header, .subnav, nav.crumbs, .mobile-bar, footer, #menu';
+  let clip = '';
+  let clipCore = false;
+  for (let el = t.parentElement; el && el !== document.body && !clip; el = el.parentElement) {
+    const cs = getComputedStyle(el);
+    const inDetails = el instanceof HTMLDetailsElement && el.open && !t.closest('summary');
+    const pseudo = inDetails ? getComputedStyle(el, '::details-content') : null;
+    const clipsX = cs.overflowX !== 'visible' || (pseudo && pseudo.overflowX !== 'visible');
+    const clipsY = cs.overflowY !== 'visible' || (pseudo && pseudo.overflowY !== 'visible');
+    if (!clipsX && !clipsY) continue;
+    const b = el.getBoundingClientRect();
+    const box = {
+      l: b.left + el.clientLeft,
+      t: b.top + el.clientTop,
+      r: b.left + el.clientLeft + el.clientWidth,
+      b: b.top + el.clientTop + el.clientHeight,
+    };
+    const cut = [
+      clipsX && r.left - ext < box.l - 0.5 ? `слева ${Math.round(box.l - r.left + ext)}` : '',
+      clipsX && r.right + ext > box.r + 0.5 ? `справа ${Math.round(r.right + ext - box.r)}` : '',
+      clipsY && r.top - ext < box.t - 0.5 ? `сверху ${Math.round(box.t - r.top + ext)}` : '',
+      clipsY && r.bottom + ext > box.b + 0.5 ? `снизу ${Math.round(r.bottom + ext - box.b)}` : '',
+    ].filter(Boolean);
+    if (cut.length) clipCore = !!el.closest(CHROME);
+    if (cut.length)
+      clip = `кольцо срезано ${el.localName}${el.className && typeof el.className === 'string' ? `.${el.className.trim().split(/\s+/)[0]}` : ''} (${pseudo && !(cs.overflowX !== 'visible' || cs.overflowY !== 'visible') ? '::details-content' : 'overflow'}): ${cut.join(', ')} px`;
+  }
+  const coreRing = f.outlineStyle === 'solid' && f.outlineWidth === 2 && f.shadows.some((x) => !x.inset && x.spread === 5 && x.blur === 0);
+  return { f, p, bg: bg && bg[3] > 0.9 ? bg : null, clip, clipCore, chrome: !!a.closest(CHROME), coreRing };
 }
 
-/** Кольцо и перекрытие активного элемента → нарушения */
-async function checkFocus(page: Page, bad: string[]) {
+/**
+ * Кольцо и перекрытие активного элемента → нарушения. core — куда класть нарушения каркаса core (элемент в шапке,
+ * футере, баре, крошках, #menu; кольцо 30 §30.6 по умолчанию; срез контейнером каркаса): на странице чужой зоны это не
+ * её провал (как skip по владельцу, ревью qa r1 P1-11); без core — всё в bad
+ */
+async function checkFocus(page: Page, bad: string[], core: string[] = bad) {
   const r = await page.evaluate(focusProbe);
   if (!r) return;
   const ring = await page.evaluate(ringProbe);
   const why = ring && ringVerdict(ring.f, ring.p, ring.bg);
-  if (why) bad.push(`${why}: ${r.id}`);
+  if (why) (ring.chrome || ring.coreRing ? core : bad).push(`${why}: ${r.id}`);
+  if (ring?.clip) (ring.chrome || ring.clipCore ? core : bad).push(`${ring.clip}: ${r.id}`);
   if (r.by) bad.push(`фокус перекрыт ${r.by}: ${r.id}`);
 }
 
@@ -144,10 +194,12 @@ eachTemplate(
   'фокус виден (кольцо ≥ 3 px, ≥ 3:1) и не перекрыт sticky-слоями — шапка и выборка по всему main (2.4.7, 2.4.11, D102)',
   async ({ page, e, bad, info }) => {
     await page.goto(e.url);
+    // нарушения каркаса core: у эталонов core — провал, у чужих — предупреждение (правка у core, а не у зоны страницы)
+    const core: string[] = ownerZones(e).includes('core') ? bad : [];
     for (let i = 0; i < HEAD_TABS; i++) {
       await tab(page, info);
       await scrollIdle(page);
-      await checkFocus(page, bad);
+      await checkFocus(page, bad, core);
     }
     // 40 Tab почти не выходили за шапку (ревью qa r2 P2-24): равномерная выборка фокусируемого main до конца страницы —
     // фокус на предыдущем элементе без прокрутки и Tab: браузер ведёт и прокручивает фокус, как с клавиатуры
@@ -157,11 +209,48 @@ eachTemplate(
       if (!ok) continue;
       await tab(page, info);
       await scrollIdle(page);
-      await checkFocus(page, bad);
+      await checkFocus(page, bad, core);
     }
+    if (core !== bad)
+      for (const m of new Set(core))
+        info.annotations.push({ type: 'warning', description: `${e.key} — каркас core (правка у core): ${m}` });
   },
   { timeout: 90_000 },
 );
+
+/**
+ * Каркас вне main (ревью core r1 design): футер — тёмная поверхность, < 64em — раскрытые <details>; #menu < 64em —
+ * <details> разделов. Кольцо 30 §30.6 там читается одной белой полосой 2 px и срезается ::details-content. Эталон — T29e
+ * (каркас core без чужих островов)
+ */
+test('кольцо фокуса в футере и в #menu (тёмная поверхность, <details>)', async ({ page }, info) => {
+  only(info, 'chromium-412', 'chromium-1440');
+  await visit(page, 'T29e');
+  const bad: string[] = [];
+  const sample = async (root: string) => {
+    await page.evaluate((r) => document.querySelectorAll(`${r} details`).forEach((d) => ((d as HTMLDetailsElement).open = true)), root);
+    const n = await page.evaluate(sampleMain, { root, max: 10 });
+    if (!n) notDelivered(page.url(), `${root}: нет фокусируемого`, 'core');
+    for (let i = 0; i < n; i++) {
+      if (!(await page.evaluate(focusPick, String(i)))) continue;
+      await tab(page, info);
+      await scrollIdle(page);
+      const before = bad.length;
+      await checkFocus(page, bad);
+      for (let k = before; k < bad.length; k++) bad[k] = `${root}: ${bad[k]}`;
+    }
+  };
+  await sample('footer');
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    await page.evaluate(() => scrollTo(0, 0));
+    const btn = page.locator('[commandfor="menu"]:not([command="close"], [command="request-close"])').filter({ visible: true });
+    if (!(await btn.count())) notDelivered(page.url(), '[commandfor="menu"]: нет кнопки меню', 'core');
+    await btn.first().click();
+    await expect.poll(() => isOpen(page, 'menu')).toBe(true);
+    await sample('#menu');
+  }
+  expect(bad, bad[0] ?? '').toEqual([]);
+});
 
 for (const w of [1024, 1440])
   test(`мега-меню ${w}: Enter на «Проекты» → Tab — в панель этой кнопки (2.4.3, ревью core r2 design)`, async ({ page }, info) => {

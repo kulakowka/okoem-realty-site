@@ -1,8 +1,9 @@
 // Подбор квартиры (SPEC §6.7, D91, 20 §20.8): фильтр → URL → reload; заход с `?`; любое закрытие шторки = «Показать»;
 // ошибка JSON (route.abort) — строка статуса, SSR остаётся, «Повторить»; «Ещё 24» → лот → назад (позиция и число карточек).
+// ≥ 64em: кнопка группы полосы — поповер `#filters` в окне без прыжка страницы, Esc — фокус на кнопку (ревью catalog r1).
 import { expect, test } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import { CATALOG_JSON, isOpen, listingReady, need, only, requirePage, run, visit } from './helpers.ts';
+import { CATALOG_JSON, isOpen, listingReady, need, only, requirePage, run, settle, visit } from './helpers.ts';
 
 test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440', 'webkit-iphone'));
 
@@ -86,4 +87,24 @@ test('«Ещё 24» → лот → назад: число карточек и п
   await expect.poll(() => cards(page).count(), { message: 'восстановлено «Показано k из n» (history.state)' }).toBe(after);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y - 200);
   expect(await page.evaluate(() => scrollY)).toBeLessThan(y + 200);
+});
+
+test('≥ 64em: кнопка группы полосы — поповер в окне, страница не прыгает, Esc — фокус на кнопку', async ({ page }, info) => {
+  // ревью catalog r1 design (повтор 10.11): клик при scrollY 0 уводил страницу на 876–934 px, поповер — над окном
+  only(info, 'chromium-1440');
+  await visit(page, 'T15');
+  const btn = await need(page, 'main [commandfor="filters"][value]', 'нет кнопки группы полосы фильтров');
+  await page.evaluate(() => scrollTo(0, 0));
+  await btn.click();
+  await expect.poll(() => isOpen(page, 'filters')).toBe(true);
+  await settle(page);
+  const st = await page.evaluate(() => {
+    const r = document.getElementById('filters')!.getBoundingClientRect();
+    return { y: scrollY, top: Math.round(r.top), bottom: Math.round(r.bottom), h: innerHeight };
+  });
+  expect(st.y, 'страница не прокрутилась при открытии').toBeLessThanOrEqual(2);
+  expect(st.top >= 0 && st.top < st.h && st.bottom > 0, `поповер в окне: top ${st.top}, bottom ${st.bottom}, окно ${st.h}`).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => isOpen(page, 'filters')).toBe(false);
+  await expect.poll(() => btn.evaluate((b) => b === document.activeElement), { message: 'Esc — фокус на кнопку группы' }).toBe(true);
 });

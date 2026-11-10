@@ -17,6 +17,8 @@ import { checkTemplates, delivered, loadTemplates } from './qa/templates.mjs';
 
 const SITE = fileURLToPath(new URL('..', import.meta.url));
 const KB = 1024;
+/** Доли L2 по D107 (сумма = JS_LAYERS.l2) */
+export const L2_SHARES = { core: 2.6, forms: 0.8 };
 export const br = (buf) => brotliCompressSync(buf, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
 
 /** HTML (КБ br) и DOM по шаблонам — SPEC §6.1, 60 §60.14 */
@@ -350,6 +352,69 @@ export function checkVideo(videoDir) {
   return errors;
 }
 
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+/**
+ * Доли сгенерированного кода по исходникам (sourcemap v3): знаки строки от сегмента до следующего — источнику сегмента;
+ * без источника — «?». Для [frame] по долям D107 (L2 = core ≤ 2,6 + forms/frame.ts ≤ 0,8; ревью core r1 perf)
+ * @param {string} code
+ * @param {{ sources: string[], mappings: string }} map
+ * @returns {Map<string, number>} источник → знаков
+ */
+export function sourceShares(code, map) {
+  const out = new Map();
+  const lines = code.split('\n');
+  const add = (/** @type {string} */ k, /** @type {number} */ n) => n > 0 && out.set(k, (out.get(k) ?? 0) + n);
+  let src = 0;
+  map.mappings.split(';').forEach((row, li) => {
+    const len = lines[li]?.length ?? 0;
+    let col = 0;
+    /** @type {{ col: number, src: number | null }[]} */
+    const segs = [];
+    for (const seg of row ? row.split(',') : []) {
+      const v = [];
+      let shift = 0;
+      let acc = 0;
+      for (const ch of seg) {
+        const d = B64.indexOf(ch);
+        acc += (d & 31) << shift;
+        if (d & 32) shift += 5;
+        else {
+          v.push(acc & 1 ? -(acc >>> 1) : acc >>> 1);
+          acc = 0;
+          shift = 0;
+        }
+      }
+      col += v[0];
+      if (v.length >= 4) src += v[1];
+      segs.push({ col, src: v.length >= 4 ? src : null });
+    }
+    add('?', segs.length ? segs[0].col : len);
+    segs.forEach((g, i) => add(g.src === null ? '?' : map.sources[g.src], (segs[i + 1]?.col ?? len) - g.col));
+  });
+  return out;
+}
+
+/**
+ * [frame] по долям D107: оценка br каждой доли — br чанков пропорционально её знакам; без sourcemap — null
+ * @param {string} astroDir
+ * @param {string[]} files — чанки графа L2
+ * @param {number} brTotal
+ */
+export function frameShares(astroDir, files, brTotal) {
+  let forms = 0;
+  let all = 0;
+  for (const f of files) {
+    const mf = join(astroDir, `${f}.map`);
+    if (!existsSync(mf)) return null;
+    for (const [src, n] of sourceShares(readFileSync(join(astroDir, f), 'utf8'), JSON.parse(readFileSync(mf, 'utf8')))) {
+      all += n;
+      if (/(?:^|\/)components\/forms\//.test(src)) forms += n;
+    }
+  }
+  if (!all) return null;
+  return { forms: (brTotal * forms) / all, core: (brTotal * (all - forms)) / all };
+}
+
 /** Проверки по всему _astro: [frame] L2 и cookie, [island] острова с import(), [client-deps] */
 export function checkAssets(astroDir, islands) {
   const errors = [];
@@ -370,6 +435,14 @@ export function checkAssets(astroDir, islands) {
     cookie: layer('cookie-banner', JS_LAYERS.cookie, 'cookie-banner'),
     motion: layer('motion', JS_LAYERS.motion, 'motion'),
   };
+  // доли L2 (D107): core ≤ 2,6, формы convert ≤ 0,8 — по sourcemap сборки (build.sourcemap 'hidden'); без карт — молча
+  // (склейка двух зелёных зон давала 3 510 Б > 3 482 — ревью core r1 perf)
+  const shares = layers.frame ? frameShares(astroDir, layers.frame.files, layers.frame.br) : null;
+  if (shares) {
+    if (shares.core > L2_SHARES.core * KB) errors.push(`[frame] L2 core ≈ ${(shares.core / KB).toFixed(2)} КБ > ${L2_SHARES.core} (D107)`);
+    if (shares.forms > L2_SHARES.forms * KB)
+      errors.push(`[frame] L2 forms/frame.ts ≈ ${(shares.forms / KB).toFixed(2)} КБ > ${L2_SHARES.forms} (D107)`);
+  }
   // чанки L2 уже на странице — прирост острова их не считает
   const frameFiles = new Set(layers.frame?.files ?? []);
   for (const [tag, spec] of Object.entries(islands)) {

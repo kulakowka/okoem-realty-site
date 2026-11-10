@@ -32,11 +32,15 @@ export function focusProbe(): { id: string; by: string } | null {
  * метит `data-qa-pick="i"` элемент ПЕРЕД каждой выбранной целью — тест ставит на него фокус без прокрутки и жмёт Tab,
  * браузер ведёт и прокручивает фокус, как с клавиатуры. Возвращает число меток.
  */
-export function sampleMain(max: number): number {
+export function sampleMain(o: number | { max: number; root: string }): number {
+  // root — другая область каркаса (футер, открытый #menu; ревью core r1 design): диалог-корень не исключается
+  const { max, root } = typeof o === 'number' ? { max: o, root: '#main' } : o;
+  const host = document.querySelector(root);
   const sel = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]:not([tabindex="-1"])';
-  const all = [...document.querySelectorAll<HTMLElement>(`#main :is(${sel})`)].filter(
-    (el) => el.checkVisibility() && !el.closest('dialog, [popover], [inert], template') && !(el as HTMLButtonElement).disabled,
-  );
+  const all = [...(host?.querySelectorAll<HTMLElement>(`:is(${sel})`) ?? [])].filter((el) => {
+    const shut = el.closest('dialog, [popover], [inert], template');
+    return el.checkVisibility() && (!shut || shut.contains(host)) && !(el as HTMLButtonElement).disabled;
+  });
   const n = Math.min(max, all.length);
   for (const el of document.querySelectorAll('[data-qa-pick]')) el.removeAttribute('data-qa-pick');
   for (let i = 0; i < n; i++) all[Math.max(0, Math.floor(((i + 1) * all.length) / (n + 1)) - 1)].setAttribute('data-qa-pick', String(i));

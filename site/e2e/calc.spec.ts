@@ -34,6 +34,30 @@ test('hash состояния: заход с #prog=family&children=3 — SSR-з�
   await expect(calc.locator('[name$="children"][value="3"]')).toBeChecked();
 });
 
+test('заход с #prog=: калькулятор просыпается без сдвига раскладки (CLS без ввода ≤ 0,01)', async ({ page }) => {
+  // ревью core r2: L1 будит mortgage-calc при заходе с hash — остров меняет высоту после загрузки (просьба buy)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __cls: number };
+    w.__cls = 0;
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
+        if (!e.hadRecentInput) w.__cls += e.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await visit(page, 'T18:semeynaya-ipoteka', { hash: '#prog=family&children=3' });
+  const calc = await need(page, 'mortgage-calc');
+  // L1 будит остров сам; иначе — намерение наведением и фокусом (не дискретный ввод: hadRecentInput не ставят)
+  await page.waitForTimeout(1_500);
+  if (!(await page.evaluate(() => !!customElements.get('mortgage-calc')))) {
+    await calc.hover();
+    await calc.locator('input[type="range"]').first().focus();
+  }
+  await expect(calc.locator('[name$="children"][value="3"]')).toBeChecked();
+  await page.waitForTimeout(1_000);
+  const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+  expect(cls, 'CLS без ввода после пробуждения по hash').toBeLessThanOrEqual(0.01);
+});
+
 test('комбо: семейная при цене выше лимита — два договора, ПСК у каждого', async ({ page }) => {
   await visit(page, 'T18:semeynaya-ipoteka', { hash: '#prog=combo' }); // combo — вкладка «Семейная», комбо включается само
   const calc = await need(page, 'mortgage-calc');

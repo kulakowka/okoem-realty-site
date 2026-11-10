@@ -261,6 +261,38 @@
     "[e2e] a11y.spec.ts › axe состояние «каркас на 1600 (≥ 100em)» (T29e) › 0 нарушений [chromium-1440]": {
       "zone": "core",
       "n": 1
+    },
+    "[e2e] keyboard.spec.ts › кольцо фокуса в футере и в #menu (тёмная поверхность, <details>) [chromium-412]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] keyboard.spec.ts › кольцо фокуса в футере и в #menu (тёмная поверхность, <details>) [chromium-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] keyboard.spec.ts › T27:karta-sayta: фокус виден (кольцо ≥ 3 px, ≥ 3:1) и не перекрыт sticky-слоями — шапка и выборка по всему main (2.4.7, 2.4.11, D102) [chromium-412]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] keyboard.spec.ts › T27:karta-sayta: фокус виден (кольцо ≥ 3 px, ≥ 3:1) и не перекрыт sticky-слоями — шапка и выборка по всему main (2.4.7, 2.4.11, D102) [chromium-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] keyboard.spec.ts › T27:karta-sayta: фокус виден (кольцо ≥ 3 px, ≥ 3:1) и не перекрыт sticky-слоями — шапка и выборка по всему main (2.4.7, 2.4.11, D102) [webkit-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] keyboard.spec.ts › T29e: фокус виден (кольцо ≥ 3 px, ≥ 3:1) и не перекрыт sticky-слоями — шапка и выборка по всему main (2.4.7, 2.4.11, D102) [chromium-412]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] keyboard.spec.ts › T29e: фокус виден (кольцо ≥ 3 px, ≥ 3:1) и не перекрыт sticky-слоями — шапка и выборка по всему main (2.4.7, 2.4.11, D102) [chromium-1440]": {
+      "zone": "core",
+      "n": 1
+    },
+    "[e2e] keyboard.spec.ts › T29e: фокус виден (кольцо ≥ 3 px, ≥ 3:1) и не перекрыт sticky-слоями — шапка и выборка по всему main (2.4.7, 2.4.11, D102) [webkit-1440]": {
+      "zone": "core",
+      "n": 1
     }
   },
   "lint-content": {
