@@ -330,3 +330,9 @@ npx vitest run scripts/media
 - accept 2026-11-10 14:54 · `e8d3390` · verify --zone media: ✅ зелёный (dist-report/verify.md) — 566 с: check 0/0/0 (363), unit 3072 из 3077 (85 файлов), zone-guard (28 файлов, TODO 0), contract src/dist, build (3 страницы), html-validate, budget, url-lock, media, glyphs — ✅; предупреждения — известные чужие (`lint` core × 6, `lint-content` × 2, e2e известных 27, `iptc` × 38 — postbuild без `iptc-dist.sh` у core). Своё сверх: `import-media --check` 0, `--budget` сверх предела 0
 
 - accept 2026-11-10 16:47 · `d51f7e8` · verify --zone media: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-10 16:58 · `53fde85` · verify --zone media: ✅ зелёный (dist-report/verify.md)
+
+- accept 2026-11-10 17:44 · `d51f7e8` + рабочая копия · verify --zone media: ❌ красный — `zone-guard` (незакоммичено: сдача только по коммиту) и `unit`: `scripts/feeds-assert.test.ts` (не media) — `beforeAll` по таймауту 30 с при load ≈ 110–150, упавших тестов 0 (3088 из 3093); после коммита — повтор ниже
+
+- accept 2026-11-10 18:06 · `53fde85` · verify --zone media: ✅ зелёный (dist-report/verify.md) — 644 с при load 110–157: check 0/0/0 (363), unit 3088 из 3093 (85 файлов), zone-guard (28 файлов, TODO 0), contract src/dist, build (3 страницы), html-validate, budget, url-lock, media, glyphs — ✅; предупреждения — известные чужие (`lint` core × 6, `lint-content` × 2, e2e известных 27, `iptc` × 38 — postbuild без `iptc-dist.sh` у core). Своё сверх: `import-media --check` 0, `--budget` 548 замеров сверх предела 0, `build-icons --check` чист; глазами — главная 390 (`vl-EXT~4x5` из исходной области) и 1440 (мастер, небо rt2)
