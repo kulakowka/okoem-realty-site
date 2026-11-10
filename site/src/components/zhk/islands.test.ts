@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const DIR = fileURLToPath(new URL('.', import.meta.url));
+// тест — рядом с папкой: в islands/ только файлы островов (§7.3 Ж, D121, гейт [contract])
+const DIR = fileURLToPath(new URL('./islands/', import.meta.url));
 const files = readdirSync(DIR).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
 
 describe('острова zhk', () => {

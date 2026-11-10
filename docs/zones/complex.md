@@ -9,7 +9,7 @@
 
 | № | Находка | Итог |
 |---|---|---|
-| 16 | P0 `[frame]` L2 2,69 > 2,6 — чанк `goal` от острова | ✅ `hero-video` шлёт `CustomEvent('goal', {name: 'video_play', params: {id: 'V1'}})` без импорта `layout/frame/goal`; тест `islands/islands.test.ts` — в `zhk/islands/*` нет импортов из `layout/frame/`. В сборке зоны чанка `goal.*.js` нет, `hero-video` 0,57 КБ; `budget [frame]` ✅ (frame с формами convert — 3,16 КБ, свой лимит core) |
+| 16 | P0 `[frame]` L2 2,69 > 2,6 — чанк `goal` от острова | ✅ `hero-video` шлёт `CustomEvent('goal', {name: 'video_play', params: {id: 'V1'}})` без импорта `layout/frame/goal`; тест `zhk/islands.test.ts` (рядом с папкой: в `islands/` — только острова, `[contract]`) — в `zhk/islands/*` нет импортов из `layout/frame/`. В сборке зоны чанка `goal.*.js` нет, `hero-video` 0,57 КБ; `budget [frame]` ✅ (frame с формами convert — 3,16 КБ, свой лимит core) |
 | 1 | P1 ВЛ: 18 плиток против 16 в description | ✅ `galleryFrames(m, zhk, same = same-as.json)`: двойник без плиты, если его пара — в галерее того же ЖК (как `chrome-data.ts`). ВЛ — 16 плиток, «Все · 16», «Все 16 изображений» B21. Тесты: 5 ЖК `galleryFrames` = `galleryCount`; HTML — плиток T13 = лид T13 = «Все N» B21 на 5 ЖК; пара из чужого ЖК/без записи — двойник остаётся |
 | 2 | P1 длина на 360 | ⏳ ждёт D ядра (№ 31). Своё не росло; выросло чужое — подключены B14 `LeadFinal` и B17 `QuizBlock` convert (B14 597 → 1 343 px на T03, 630 → 1 323 на T01 — кадр офиса и форма; B17 312 → 578). 360 после прокрутки: T01 15 678 (без футера 13 918), T03 — ТЗ 15 985, ОЯ 15 904, ВЛ 15 110, СГ 14 857, СЛ 14 440 (r3: 14 716 · 15 213 · 15 132 · 14 435 · 14 120 · 13 633). Цифры — в `inbox/core.md` вместе с вопросом D |
 | 3 | P2 T12 «(4 мин пешком)» — замена не срабатывала, тест ложно-зелёный | ✅ `PoiRow.dur` («4 мин» · «рядом») из `mins`, `replace` убран; тест на 5 ЖК — «(N мин)» / «(рядом)», нет «пешком)» и «на машине)», ТЗ — «(4 мин)» |
@@ -528,3 +528,5 @@ node scripts/zone-guard.mjs complex
 - accept 2026-11-10 18:49 · `afdf8c9` · verify --zone complex: ❌ красный (dist-report/verify.md) — после синка core: только `budget [frame] L2 core` (core)
 
 - accept 2026-11-10 19:07 · `b90a408` · verify --zone complex: ❌ красный (dist-report/verify.md) — своих ошибок 0: шаги 1–3 ✅ (check 0/0/0 · 440 файлов, unit 4030/4041, zone-guard, contract, build 28 стр.), шаг 4 — `html-validate`, `iptc`, `media`, `motion`, `contract` ✅, `uniqueness` — только предупреждения; единственный красный — `budget [frame] L2 core ≈ 2,69 КБ > 2,6` (D107): граф L2 — `frame.*.js` 2 606 Б br + `goal.*.js` 146 Б, по sourcemap — только `components/layout/frame/*` (core; передано в `inbox/core.md`)
+
+- accept 2026-11-10 21:16 · `85a6e5c` · verify --zone complex: ❌ красный (dist-report/verify.md)
