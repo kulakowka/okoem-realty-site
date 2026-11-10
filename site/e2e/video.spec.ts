@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures.ts';
-import { DIST, need, needAttached, only, visit, waitsFor } from './helpers.ts';
+import { awaitMedia, DIST, need, needAttached, only, visit } from './helpers.ts';
 
 const videoReqs = (page: import('@playwright/test').Page) => {
   const out: string[] = [];
@@ -89,7 +89,7 @@ test('файлы /video/*.mp4 — Range → 206', async ({ request }, info) => {
   // страница ссылается на /video/, а файлов нет — провал; ссылок нет — V1 ещё не в сборке (media)
   if (!files.length && /\/video\/v1\./.test(readFileSync(join(DIST, 'index.html'), 'utf8')))
     throw new Error(`главная ссылается на /video/v1.*, а в ${DIST}/video нет mp4`);
-  waitsFor(!files.length, `V1 в сборке (${DIST}/video нет mp4, media)`);
+  if (!files.length) awaitMedia('V1', `нет V1 в сборке (${DIST}/video без mp4)`);
   for (const f of files) {
     const r = await request.get(`/video/${f}`, { headers: { Range: 'bytes=0-1023' } });
     expect(r.status(), f).toBe(206);

@@ -74,8 +74,11 @@ const FORMAT: Record<string, Format> = {
   L38: 'roofHouse',
   L39: 'roofHouse',
 };
-/** Потолок лота = потолку корпуса, кроме этих (10 §10.6) */
-const CEILING: Record<string, number> = { L17: 3.2, L29: 4.2, L30: 4.2, L37: 3.6, L38: 3.6, L39: 3.6 };
+/**
+ * Потолок лота = потолку корпуса, кроме этих (10 §10.6). L17 (только ТЗ) — 3,15, а не 3,2 из 10 §10.6: SPEC §2,
+ * таблица Б (канон, главнее модуля) даёт ТЗ «3,0–3,15»; 3,2 вывела бы диапазон ЖК за таблицу (50 §50.13 — одна правда)
+ */
+const CEILING: Record<string, number> = { L17: 3.15, L29: 4.2, L30: 4.2, L37: 3.6, L38: 3.6, L39: 3.6 };
 const FEATURE: Record<string, Feature> = {
   ter: 'terrace',
   gar: 'garden',

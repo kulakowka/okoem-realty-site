@@ -2,12 +2,14 @@
 # Worktree зоны (SPEC §7.1, 60 §60.18): одна команда — одна процедура для всех 12 зон.
 #   scripts/qa/zone.sh setup  <zone> [--from <ref>]  worktree .wt/<zone> на ветке zone/<zone> от contracts-v1 (или ref)
 #   scripts/qa/zone.sh build  <zone>                 сборка профиля zone (audit · open · 2026-11-01) → .builds/<zone>
-#   scripts/qa/zone.sh serve  <zone>                 h2.mjs на порту зоны (zones.json) ← .builds/<zone>
+#   scripts/qa/zone.sh serve  <zone>                 h2.mjs на порту зоны (zones.json) ← .builds/<zone> (только готовая)
 #   scripts/qa/zone.sh dev    <zone>                 astro dev на порту зоны − 100
 #   scripts/qa/zone.sh accept <zone>                 сдача: verify --zone (check, unit, zone-guard, сборка, budget,
 #                                                    LH эталонов D98, overflow 320/360) → строка в docs/zones/<zone>.md
 # Изоляция: свои site/.cache/{astro,vite,br}, OUT_DIR и порт; общие с main только для чтения — node_modules, мастера
 # медиа и видео (симлинки, sparse-checkout их не кладёт), кропы и плейсхолдеры (имя от содержимого, запись атомарная).
+# build и accept собирают в .builds/<zone>.next и подменяют .builds/<zone> переименованием: Astro чистит outDir, и минуты
+# каталог был неполон — serve, shot и копии ревьюеров читали полусборку (ревью qa r2 P2-17).
 set -euo pipefail
 export PATH=/opt/homebrew/opt/node@24/bin:$PATH
 
@@ -33,7 +35,16 @@ zone_lock() {
     sleep 15
   done
   echo $$ >"$d/pid"
-  trap 'rm -rf "'"$d"'"' EXIT INT TERM
+  trap 'rm -rf "'"$d"'" "'"$NEXT"'"' EXIT INT TERM
+}
+NEXT=$OUT.next
+# готовая сборка .next → .builds/<zone>: два rename (окно — миллисекунды), без index.html — старая остаётся
+publish() {
+  [[ -f $NEXT/index.html ]] || { echo "zone.sh: в $NEXT нет index.html — $OUT не тронут"; return 1; }
+  rm -rf "$OUT.old"
+  [[ -e $OUT ]] && mv "$OUT" "$OUT.old"
+  mv "$NEXT" "$OUT"
+  rm -rf "$OUT.old"
 }
 # мастера медиа — симлинком на main, а манифест и scripts/media — из ветки: отставшая ветка падала бы на prebuild
 # ложной подсказкой «LFS-указатель?» (ревью core r2 spec) — проверяем до сборки
@@ -81,10 +92,13 @@ case $CMD in
     media_fresh
     zone_lock
     cd "$WT/site"
-    OKOEM_ROOT=$ROOT OUT_DIR=$OUT PUBLIC_SITE_ENV=audit INDEXING_MODE=open LEGEND_EPOCH=2026-11-01 PUBLIC_YM_ID= npm run build
+    rm -rf "$NEXT"
+    OKOEM_ROOT=$ROOT OUT_DIR=$NEXT PUBLIC_SITE_ENV=audit INDEXING_MODE=open LEGEND_EPOCH=2026-11-01 PUBLIC_YM_ID= npm run build
+    publish
     ;;
   serve)
     need_wt
+    [[ -f $OUT/index.html ]] || { echo "zone.sh: нет готовой сборки $OUT (index.html) — сначала build"; exit 1; }
     cd "$WT/site"
     exec node scripts/qa/h2.mjs "$OUT" "$PORT" --mode open
     ;;
@@ -100,10 +114,13 @@ case $CMD in
     media_fresh
     zone_lock
     cd "$WT/site"
+    rm -rf "$NEXT"
     set +e
-    OKOEM_ROOT=$ROOT OUT_DIR=$OUT node scripts/verify.mjs --zone "$Z" --port "$PORT"
+    OKOEM_ROOT=$ROOT OUT_DIR=$NEXT node scripts/verify.mjs --zone "$Z" --port "$PORT"
     CODE=$?
     set -e
+    # сборка прогона — в .builds/<zone> и при красном гейте (она свежее прежней); упавшая сборка прежнюю не трогает
+    publish || true
     DOC=$WT/docs/zones/$Z.md
     SHA=$(git -C "$WT" rev-parse --short HEAD)
     [[ -f $DOC ]] || printf '# Зона %s\n' "$Z" >"$DOC"

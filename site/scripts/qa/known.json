@@ -5,12 +5,12 @@
       "zone": "core",
       "n": 1
     },
-    "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".slider__track\"": {
-      "zone": "core",
-      "n": 1
-    },
     "[stylelint] src/styles/zhk/index.css declaration-block-no-redundant-longhand-properties: Expected shorthand property \"place-self\"": {
       "zone": "complex",
+      "n": 1
+    },
+    "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".slider__track\"": {
+      "zone": "core",
       "n": 1
     },
     "[stylelint] src/styles/layout.css no-duplicate-selectors: Duplicate selector \".subnav__list\"": {
@@ -27,6 +27,16 @@
     }
   },
   "lint-styles": {},
+  "motion": {
+    "[motion-css] /_astro/site…css «.motion-ready :is(.site-header,.subnav)»: transition visibility без allow-discrete или 0s (core)": {
+      "zone": "core",
+      "n": 1
+    },
+    "[motion-css] /_astro/site…css «.motion-ready .mobile-bar»: transition visibility без allow-discrete или 0s (core)": {
+      "zone": "core",
+      "n": 1
+    }
+  },
   "layout": {
     "[hyphen] «№ 50-00-000103-2025;» в p.disclaimer · 360x800 T29e /404.html": {
       "zone": "core",
@@ -51,6 +61,133 @@
     "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 390x800 T27:karta-sayta /karta-sayta/": {
       "zone": "core",
       "n": 1
+    },
+    "[page-length] T01 на 360: длина больше 11 000 px · 360x640 T01 /": {
+      "zone": "core",
+      "n": 1,
+      "max": 14703
+    },
+    "[page-length] T03 на 360: длина больше 12 000 px · 360x640 T03:tz /zhk/tihiy-zaton/": {
+      "zone": "core",
+      "n": 1,
+      "max": 15433
+    },
+    "[page-length] T03 на 360: длина больше 12 000 px · 360x640 T03:sl /zhk/starye-lipy/": {
+      "zone": "core",
+      "n": 1,
+      "max": 13905
+    },
+    "[page-length] T03 на 360: длина больше 12 000 px · 360x640 T03:vl /zhk/vysokiy-lug/": {
+      "zone": "core",
+      "n": 1,
+      "max": 14376
+    },
+    "[page-length] T08 на 360: длина больше 8 000 px · 360x640 T08:free /zhk/tihiy-zaton/kvartira/k4-118/": {
+      "zone": "core",
+      "n": 1,
+      "max": 8541
+    },
+    "[page-length] T08 на 360: длина больше 8 000 px · 360x640 T08:reserved /zhk/tihiy-zaton/kvartira/k4-22/": {
+      "zone": "core",
+      "n": 1,
+      "max": 8461
+    },
+    "[page-length] T08 на 360: длина больше 8 000 px · 360x640 T08:sl-free /zhk/starye-lipy/kvartira/k2-19/": {
+      "zone": "core",
+      "n": 1,
+      "max": 8517
+    },
+    "[page-length] T08 на 360: длина больше 8 000 px · 360x640 T08:sl-reserved /zhk/starye-lipy/kvartira/k1-5/": {
+      "zone": "core",
+      "n": 1,
+      "max": 8478
+    },
+    "[page-length] T08t на 360: длина больше 8 000 px · 360x640 T08t:free /zhk/sosnovaya-gryada/taunhaus/t2-1/": {
+      "zone": "core",
+      "n": 1,
+      "max": 8635
+    },
+    "[page-length] T08t на 360: длина больше 8 000 px · 360x640 T08t:reserved /zhk/sosnovaya-gryada/taunhaus/t3-1/": {
+      "zone": "core",
+      "n": 1,
+      "max": 8596
+    },
+    "[sep-lead] «· ИИ» в начале строки — span.badge · 320x800 T01 /": {
+      "zone": "core",
+      "n": 2
+    },
+    "[sep-lead] «· ИИ» в начале строки — span.badge · 320x800 T13 /zhk/tihiy-zaton/galereya/": {
+      "zone": "core",
+      "n": 16
+    },
+    "[sep-lead] «· ИИ» в начале строки — span.badge · 360x800 T01 /": {
+      "zone": "core",
+      "n": 2
+    },
+    "[sep-lead] «· ИИ» в начале строки — span.badge · 390x800 T01 /": {
+      "zone": "core",
+      "n": 2
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 320x800 T08:free /zhk/tihiy-zaton/kvartira/k4-118/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 320x800 T08:reserved /zhk/tihiy-zaton/kvartira/k4-22/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 320x800 T08:sl-free /zhk/starye-lipy/kvartira/k2-19/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 320x800 T08:sl-reserved /zhk/starye-lipy/kvartira/k1-5/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 360x800 T08:free /zhk/tihiy-zaton/kvartira/k4-118/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 360x800 T08:reserved /zhk/tihiy-zaton/kvartira/k4-22/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 360x800 T08:sl-free /zhk/starye-lipy/kvartira/k2-19/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 360x800 T08:sl-reserved /zhk/starye-lipy/kvartira/k1-5/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 27 подборок · 7 способ» в начале строки — p.site-map__dim · 320x800 T27:karta-sayta /karta-sayta/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[page-length] T03 на 360: длина больше 12 000 px · 360x640 /zhk/sosnovaya-gryada/ /zhk/sosnovaya-gryada/": {
+      "zone": "core",
+      "n": 1,
+      "max": 14151
+    },
+    "[page-length] T03 на 360: длина больше 12 000 px · 360x640 /zhk/olhovyy-yar/ /zhk/olhovyy-yar/": {
+      "zone": "core",
+      "n": 1,
+      "max": 15328
+    },
+    "[page-length] T08 на 360: длина больше 8 000 px · 360x640 T08 длиннейший в tihiy-zaton": {
+      "zone": "core",
+      "n": 2,
+      "max": 8629
+    },
+    "[page-length] T08 на 360: длина больше 8 000 px · 360x640 T08 длиннейший в olhovyy-yar": {
+      "zone": "core",
+      "n": 2,
+      "max": 8151
+    },
+    "[page-length] T08 на 360: длина больше 8 000 px · 360x640 T08 длиннейший в sosnovaya-gryada": {
+      "zone": "core",
+      "n": 2,
+      "max": 8434
     }
   },
   "seo-assert": {
@@ -63,7 +200,7 @@
       "n": 1
     },
     "[seo-assert] [route-contract] /dokumenty/: в published(), нет в dist": {
-      "zone": "content",
+      "zone": "complex",
       "n": 1
     },
     "[seo-assert] [route-contract] /faq/: в published(), нет в dist": {
@@ -111,7 +248,7 @@
       "n": 1
     },
     "[seo-assert] [sitemap] /dokumenty/: в sitemap, нет в dist": {
-      "zone": "content",
+      "zone": "complex",
       "n": 1
     },
     "[seo-assert] [sitemap] /faq/: в sitemap, нет в dist": {
@@ -157,7 +294,7 @@
       "n": 1
     },
     "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /dokumenty/": {
-      "zone": "content",
+      "zone": "complex",
       "n": 1
     },
     "[link-graph] [href] /404.html /karta-sayta/: цель нет в dist (404): /vladelcam/": {
@@ -292,6 +429,10 @@
     },
     "[e2e] keyboard.spec.ts › T29e: фокус виден (кольцо ≥ 3 px, ≥ 3:1) и не перекрыт sticky-слоями — шапка и выборка по всему main (2.4.7, 2.4.11, D102) [webkit-1440]": {
       "zone": "core",
+      "n": 1
+    },
+    "[e2e] lot.spec.ts › печать лота: каркас скрыт, H1, цена, план и Dz на листе [chromium-1440]": {
+      "zone": "plans",
       "n": 1
     }
   },
@@ -429,6 +570,26 @@
     "[iptc] [iptc] /_astro/vysokiy-lug-fasad…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
       "zone": "core",
       "n": 1
+    },
+    "[iptc] [iptc] /_astro/okoem-ofis-prodazh-21x9…avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 4
+    },
+    "[iptc] [iptc] /_astro/okoem-ofis-prodazh-21x9…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/okoem-ofis-prodazh-4x5…avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 4
+    },
+    "[iptc] [iptc] /_astro/okoem-ofis-prodazh-4x5…jpg: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 1
+    },
+    "[iptc] [iptc] /_astro/okoem-ofis-prodazh…avif: нет XMP DigitalSourceType = trainedAlgorithmicMedia": {
+      "zone": "core",
+      "n": 3
     }
   },
   "consent": {
