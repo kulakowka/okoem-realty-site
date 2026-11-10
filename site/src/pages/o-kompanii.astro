@@ -2,7 +2,8 @@
 // T27 /o-kompanii/ (20 §20.19, 70 §70.14.2, D81, D55, D56, D100, D32), `.page--show`: крошки → H1 «О компании «Окоём»»
 // с `.rest` (LCP-узел — h1, D113: пояснение под цифрами — в одну строку, иначе абзац крупнее .rest) → факты
 // companyFacts() крупными цифрами → «Что для нас важно» (5 принципов) →
-// «Сданные дома» #sdannye (9 очередей) → «Что строим сейчас» (ZhkCard compact × 3 + фраза vl-2 + Dz) → «Как устроена
+// «Сданные дома» #sdannye (9 очередей) → «Что строим сейчас» (ZhkCard compact ЖК с недостроенными очередями + фраза
+// D10 очереди concept в [data-queue-status=concept] + Dz) → «Как устроена
 // компания» (агент и застройщики) → «Раскрытие информации» и «Гарантии» → «Команда» (роли без имён) → «Реквизиты»
 // #rekvizity (ИНН и ОГРН нулями — только здесь и в юр. документах) → [Записаться на показ] · [Перезвоните мне].
 // Горизонтов SectionHeader — 6 (M27: ≤ 6 на `.page--show`), каждый во всю ширину контейнера; «Кто строит» — H2 без
@@ -19,7 +20,7 @@ import ZhkCard from '~/components/zhk/ZhkCard.astro';
 import Prose from '~/components/content/Prose.astro';
 import TextHero from '~/components/content/TextHero.astro';
 import { pageMeta, pageSections } from '~/components/content/content';
-import { deliveredRows, developers } from '~/components/content/company';
+import { buildingNow, deliveredRows, developers, inZhk } from '~/components/content/company';
 import { companyFacts, zhkView } from '~/lib/catalog/indexes';
 import { company } from '~/components/layout/chrome-data';
 import { IMG } from '~/lib/images';
@@ -29,23 +30,33 @@ import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
-import type { ZhkId } from '~/types/contracts';
 
 const path = Astro.url.pathname;
 const pm = await pageMeta('o-kompanii');
-const KEYS = ['vid', 'vysota', 'priroda', 'sroki', 'eskrou', 'kompaniya', 'raskrytie', 'garantii', 'komanda', 'stroim'] as const;
+const KEYS = ['vid', 'vysota', 'priroda', 'sroki', 'eskrou', 'kompaniya', 'raskrytie', 'garantii', 'komanda'] as const;
 const s = await pageSections('o-kompanii', KEYS);
 const principles = (['vid', 'vysota', 'priroda', 'sroki', 'eskrou'] as const).map((k) => s[k].html);
 const f = companyFacts();
 const n = (v: number) => formatNumber(v, { group4: false });
+// «Что строим сейчас» — ЖК с недостроенными очередями сайта (без concept, D82), из данных, как buildingM2 фактов
+const { building, concept } = buildingNow();
 const facts: { pre?: string; num: string; text: string }[] = [
   { num: n(f.handedOver), text: 'квартир и таунхаусов передано владельцам по актам, без броней' },
   { num: `${f.keys.onTime} из ${f.keys.total}`, text: 'очередей — ключи переданы не позже срока по договору' },
   { pre: 'более', num: n(f.deliveredM2Floor), text: 'квадратных метров в сданных домах' },
-  { pre: 'около', num: n(f.buildingM2Floor), text: 'квадратных метров строится в трёх жилых комплексах' },
+  { pre: 'около', num: n(f.buildingM2Floor), text: `квадратных метров строится ${inZhk(building.length)}` },
 ];
 const rows = deliveredRows();
-const building: ZhkId[] = ['tz', 'oy', 'vl'];
+const cols = [
+  { label: 'Дом или очередь' },
+  { label: 'Где' },
+  { label: 'Год', num: true },
+  { label: 'Квартир и таунхаусов', num: true },
+  { label: 'Площадь, м²', num: true },
+  { label: 'Разрешение на ввод' },
+  { label: 'Ключи по договору' },
+  { label: 'Ключи по факту' },
+];
 const zhks = building.map((id) => zhkView(id));
 const devs = developers();
 const ctx = { path, page: 'o-kompanii', entry: pm.entry };
@@ -98,34 +109,36 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
         title="Сданные дома"
         lede={`${f.keys.onTime} из ${f.keys.total} очередей — ключи не позже срока по договору. Сдано — по разрешениям на ввод, их номера можно проверить на наш.дом.рф.`}
       />
+      {/* < 37.5em — карточками (как тарифы /vladelcam/): роли таблицы держат семантику при display: grid, подпись столбца
+         в ячейке — aria-hidden (скринридер берёт её из шапки). Числа — вправо, tnum (30 §30.7.5) */}
       <div class="data-table about-built__table" role="group" tabindex="0" aria-labelledby="about-built-cap">
-        <table>
+        <table role="table">
           <caption id="about-built-cap" class="vh">
             Сданные очереди: разрешения на ввод и сроки передачи ключей
           </caption>
-          <thead>
-            <tr>
-              <th scope="col">Дом или очередь</th>
-              <th scope="col">Где</th>
-              <th scope="col">Год</th>
-              <th scope="col">Квартир и таунхаусов</th>
-              <th scope="col">Площадь, м²</th>
-              <th scope="col">Разрешение на ввод</th>
-              <th scope="col">Ключи по договору</th>
-              <th scope="col">Ключи по факту</th>
+          <thead role="rowgroup">
+            <tr role="row">
+              {cols.map((c) => (
+                <th scope="col" role="columnheader" class:list={[c.num && 'about-built__n']}>
+                  {c.label}
+                </th>
+              ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {rows.map((r) => (
-              <tr>
-                <th scope="row">{tp(r.name)}</th>
-                <td>{r.place}</td>
-                <td>{r.year}</td>
-                <td>{n(r.units)}</td>
-                <td>{formatNumber(r.m2)}</td>
-                <td class="nowrap">{tp(r.rve)}</td>
-                <td class="nowrap">{tp(r.keysByDdu)}</td>
-                <td class="nowrap">{tp(r.keysFact)}</td>
+              <tr role="row">
+                <th scope="row" role="rowheader">
+                  {tp(r.name)}
+                </th>
+                {[r.place, String(r.year), n(r.units), formatNumber(r.m2), tp(r.rve), tp(r.keysByDdu), tp(r.keysFact)].map((v, i) => (
+                  <td role="cell" class:list={[`about-built__c${i + 1}`, cols[i + 1]?.num && 'about-built__n']}>
+                    <span class="about-built__lbl" aria-hidden="true">
+                      {cols[i + 1]?.label}
+                    </span>
+                    {v}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -150,7 +163,11 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
           </li>
         ))}
       </ul>
-      <Prose html={s.stroim.html} class="about-now__note" />
+      {concept.map((q) => (
+        <p class="about-now__note" data-queue-status="concept">
+          <strong>{tp(`${q.n}-я очередь ЖК «${q.zhk}».`)}</strong> {tp('Проект на стадии проектирования. Продажи не ведутся.')}
+        </p>
+      ))}
       <div class="about-now__legal">
         {building.map((id) => (
           <Disclaimer kind="zhk" zhk={id} />
@@ -202,7 +219,8 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
 
   <section class="section about-team" aria-labelledby="about-team-h">
     <div class="container about-team__grid">
-      <Img id="G-MAKET" sizes={IMG.interior} class="about-team__img" />
+      {/* колонка 6/12 (≈ 45vw), а не 58vw пресета: на ≥ 64em хватает 720w */}
+      <Img id="G-MAKET" sizes={{ ...IMG.interior, sizes: '(min-width:64em) 45vw, calc(100vw - 32px)' }} class="about-team__img" />
       <div class="about-team__text">
         <h2 id="about-team-h" class="about-team__title">
           {tp('Кто строит')}
@@ -252,7 +270,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
     </div>
   </section>
 
-  <section class="section about-cta surface--dark" aria-labelledby="about-cta-h">
+  <section class="section about-cta surface--tint" aria-labelledby="about-cta-h">
     <div class="container about-cta__inner">
       <h2 id="about-cta-h" class="about-cta__title">
         {tp('Посмотрите дома вживую')}
@@ -261,7 +279,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
         {tp('Покажем квартиры в сданных домах и стройку в павильонах продаж. Показ — по записи, в удобный день.')}
       </p>
       <div class="about-cta__actions">
-        <Button variant="on-dark" size="l" commandfor="lead" command="show-modal" value="viewing" data-place="page">
+        <Button variant="primary" size="l" commandfor="lead" command="show-modal" value="viewing" data-place="page">
           Записаться на показ
         </Button>
         <button class="about-cta__alt" type="button" commandfor="lead" command="show-modal" value="callback" data-place="page">

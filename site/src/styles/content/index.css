@@ -23,7 +23,8 @@
   .prose > h3 + * {
     margin-block-start: var(--space-3);
   }
-  .prose ul {
+  /* :where — список страницы (`.about-demo__list ul`, шаги /vladelcam/) перебивает отступ без гонки порядка файлов */
+  :where(.prose) ul {
     display: grid;
     gap: var(--space-2);
     padding-inline-start: 1.25em;
@@ -232,6 +233,13 @@
     .faq-block__more {
       grid-column: 5 / -1;
     }
+    /* `cols="3"` — под сетку страниц «заголовок 3/12 — текст 4/12» (/vladelcam/): один левый край с блоками выше */
+    .faq-block--3 .faq-block__title {
+      grid-column: 1 / span 3;
+    }
+    .faq-block--3 :is(.faq-block__list, .faq-block__more) {
+      grid-column: 4 / -1;
+    }
   }
 
   /* ── B18 «Проверьте нас сами» (20 §20.3): 4 факта — крупная цифра антиквой, подпись, ссылка на доказательство ── */
@@ -270,9 +278,15 @@
     inline-size: 20px;
     block-size: 20px;
   }
+  /* ≥ 37.5em — пункт на 3 строки родителя (subgrid): числа, подписи и ссылки соседей — на одной высоте */
   @media (width >= 37.5em) {
     .about-trust__list {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .about-trust__item {
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+      row-gap: var(--space-3);
     }
   }
   @media (width >= 64em) {
@@ -281,7 +295,9 @@
     }
   }
 
-  /* ── Новости и журнал: NewsCard (30 §30.9.3, M6) — плитка 4:3; в ленте на мобайле — первая плиткой, прочие строкой ── */
+  /* ── Новости и журнал: NewsCard (30 §30.9.3, M6) — плитка 4:3; в ленте на мобайле — первая плиткой, прочие строкой.
+     Вид строки карточка берёт из переменных пункта списка (--nc-*): ленту T21 с выбранной рубрикой critical/feed.css
+     переключает одним правилом — плиткой становится первая видимая карточка ── */
   .news-list {
     display: grid;
     gap: var(--space-6);
@@ -292,13 +308,14 @@
   .news-card {
     position: relative;
     display: grid;
+    grid-template-columns: var(--nc-cols, minmax(0, 1fr));
     align-content: start;
     gap: var(--space-4);
   }
   .news-card__media {
     overflow: clip;
     aspect-ratio: 4 / 3;
-    border-radius: var(--r-card);
+    border-radius: var(--nc-r, var(--r-card));
   }
   .news-card__media img {
     block-size: 100%;
@@ -306,6 +323,7 @@
   }
   .news-card__body {
     display: grid;
+    align-content: start;
     gap: var(--space-2);
   }
   .news-card__meta {
@@ -321,12 +339,13 @@
     display: -webkit-box;
     overflow: hidden;
     margin: 0;
-    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+    font: 500 var(--nc-fs, var(--fs-h4)) / var(--nc-lh, var(--lh-h4)) var(--font-sans);
     text-wrap: pretty;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
   }
   .news-card__link {
+    border-radius: var(--r-control);
     color: var(--color-text);
     text-decoration: none;
   }
@@ -336,18 +355,14 @@
     inset: 0;
     z-index: var(--z-raised);
   }
-  .news-card__link:focus-visible {
-    outline: none;
-    box-shadow: none;
-  }
+  /* Кольцо фокуса — у самой ссылки (base.css, 30 §30.6); рамка карточки показывает всю зону нажатия */
   .news-card:has(.news-card__link:focus-visible) {
-    outline: 2px solid var(--chalk-0);
-    outline-offset: 4px;
-    box-shadow: 0 0 0 7px var(--ink-900);
+    outline: 2px solid var(--ink-900);
+    outline-offset: var(--space-2);
     border-radius: var(--r-card);
   }
   .news-card__lead {
-    display: -webkit-box;
+    display: var(--nc-lead, -webkit-box);
     overflow: hidden;
     margin: 0;
     color: var(--color-text-2);
@@ -373,15 +388,17 @@
   }
   /* Мобайл: в ленте и B16 — строка 96 × 72 + заголовок 16/22, лид скрыт; первая карточка — плиткой */
   @media (width < 37.5em) {
-    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card {
-      grid-template-columns: 96px minmax(0, 1fr);
-      gap: var(--space-4);
-    }
-    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__media {
-      border-radius: var(--r-control);
+    :is(.news-list--feed, .news-list--block) > :not(:first-child) {
+      --nc-cols: 96px minmax(0, 1fr);
+      --nc-r: var(--r-control);
+      --nc-fs: 1rem;
+      --nc-lh: 1.375rem;
+      --nc-lead: none;
+      padding-block-start: var(--space-6);
+      border-block-start: 1px solid var(--color-border);
     }
     /* Кадр строки < 160 px — метка «ИИ» (70 §70.15.3, D80): <Img> выбирает размер метки по ширине кадра, а не показа.
-       TODO(core): size s по `sizes` пресета — тогда это правило уходит */
+       TODO(core): size s по `sizes` пресета — тогда эти два правила уходят */
     :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__media > span:last-child {
       inset: auto auto var(--space-1) var(--space-1);
       font-size: 0;
@@ -389,17 +406,6 @@
     :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__media > span:last-child::after {
       content: 'ИИ';
       font-size: var(--fs-xs);
-    }
-    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__title {
-      font-size: 1rem;
-      line-height: 1.375rem;
-    }
-    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__lead {
-      display: none;
-    }
-    :is(.news-list--feed, .news-list--block) > :not(:first-child) {
-      padding-block-start: var(--space-6);
-      border-block-start: 1px solid var(--color-border);
     }
   }
   @media (width >= 37.5em) {
@@ -412,43 +418,6 @@
     .news-list {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-  }
-
-  /* Лента T21: чипы рубрик — радио + :has() без JS (как фильтр стадий T02) */
-  .news-feed {
-    display: grid;
-    gap: var(--space-7);
-    padding-block-end: var(--section-y);
-  }
-  .news-feed__filter {
-    min-inline-size: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .news-feed:has([value='construction']:checked) .news-list > :not(.news-list__item--construction),
-  .news-feed:has([value='sales']:checked) .news-list > :not(.news-list__item--sales),
-  .news-feed:has([value='company']:checked) .news-list > :not(.news-list__item--company) {
-    display: none;
-  }
-  .news-feed:has([name='rubrika']:not([value='all']):checked) .news-list > * {
-    padding-block-start: 0;
-    border: 0;
-  }
-  @media (width >= 64em) {
-    .news-sub__inner {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      column-gap: var(--gutter);
-    }
-    .news-sub__inner > * {
-      grid-column: 1 / span 8;
-    }
-  }
-  .news-journal {
-    display: grid;
-    gap: var(--space-10);
-    padding-block-end: var(--section-y);
   }
 
   :is(.guide-cta__inner, .about-cta__inner) {
@@ -466,7 +435,7 @@
     gap: var(--space-3);
     margin-block-start: var(--space-3);
   }
-  /* Второе действие на тёмной полосе — ссылка-кнопка цветом текста поверхности (Primary — одна, 30 §30.7.1) */
+  /* Второе действие призыва — ссылка-кнопка цветом текста поверхности (Primary — одна, 30 §30.7.1) */
   .about-cta__alt {
     min-block-size: var(--control-tap);
     padding-inline: var(--space-4);

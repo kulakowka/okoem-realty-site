@@ -5,7 +5,7 @@
 import { expand, legend } from '../../lib/legend.ts';
 import { NEWS_PAGE } from '../../lib/published.ts';
 import { url } from '../../lib/routes.ts';
-import { tpMeta } from '../../lib/typograf.ts';
+import { tp, tpMeta } from '../../lib/typograf.ts';
 import { getCatalog } from '../../lib/catalog/load.ts';
 import type { GuideItem, NewsItem, ProjectId, Source } from '../../types/catalog.ts';
 import { articleTokens } from './dict.ts';
@@ -20,11 +20,15 @@ export interface Article {
   t: 'T22' | 'T23a';
   slug: string;
   url: string;
-  /** title и H1 после {{d}} и tpMeta (H1 ≠ title — zod) */
+  /** title, H1, description и лид после {{d}} и tpMeta — для meta(), JSON-LD и ItemList (H1 ≠ title — zod) */
   title: string;
   h1: string;
   description: string;
   lead: string;
+  /** Те же строки для страницы: tp() — неразрывные пробелы после предлогов и перед тире (70 §70.17) */
+  titleText: string;
+  h1Text: string;
+  leadText: string;
   /** ISO после сдвига легенды */
   date: string;
   updatedDate?: string;
@@ -41,6 +45,8 @@ export interface Article {
   market: boolean;
   /** ЖК цен в тексте (`[data-price][data-queue]`): их Dz — в конце статьи (70 §70.3.6, D105 п. 3) */
   priced: ProjectId[];
+  /** Даты версий текста `data-before`/`data-after` (D83) — конец акции статьи; страница передаёт их в Base `dates.end` */
+  guards: string[];
 }
 
 /** ЖК очередей из `data-queue` цен HTML — порядок первого появления */
@@ -54,8 +60,18 @@ export function pricedZhk(html: string, cat = getCatalog()): ProjectId[] {
   return [...new Set(ids)];
 }
 
+/** Даты версий в HTML: только конец акции статьи — иначе предохранитель не знал бы, старт это или конец (D83) */
+export function guardsOf(html: string, promoId: string | undefined, source: string, cat = getCatalog()): string[] {
+  const dates = [...new Set([...html.matchAll(/data-(?:before|after)="([^"]+)"/g)].map((m) => m[1] as string))];
+  const end = promoId ? cat.offers.find((o) => o.id === promoId)?.end : undefined;
+  const bad = dates.filter((x) => x !== end);
+  if (bad.length) throw new Error(`[content] ${source}: версии «до / после» — только по концу акции статьи, а не ${bad.join(', ')}`);
+  return dates;
+}
+
 const isGuide = (d: Item): d is GuideItem => 'money' in d;
 const meta = (s: string) => tpMeta(expand(s));
+const view = (s: string) => tp(expand(s));
 
 /** Запись → статья; `source` — путь файла для ошибок сборки */
 export function buildArticle(kind: ArticleKind, e: { data: Item; body: string }, source: string): Article {
@@ -74,6 +90,9 @@ export function buildArticle(kind: ArticleKind, e: { data: Item; body: string },
     h1: meta(d.h1),
     description: meta(d.description),
     lead: meta(d.lead),
+    titleText: view(d.title),
+    h1Text: view(d.h1),
+    leadText: view(d.lead),
     date: l.d(d.date),
     updatedDate: d.updatedDate ? l.d(d.updatedDate) : undefined,
     rubric: kind === 'news' ? NEWS_KINDS[d.kind] : 'Журнал',
@@ -86,6 +105,7 @@ export function buildArticle(kind: ArticleKind, e: { data: Item; body: string },
     money: guide ? [...guide.money] : [],
     market: !!guide?.market,
     priced: pricedZhk(body.html),
+    guards: guardsOf(body.html, d.promoId, source),
   };
 }
 
@@ -97,6 +117,19 @@ export function publishedArticles(all: readonly Article[], asOf = getCatalog().a
 /** Страница n ленты (1 — /novosti/); по NEWS_PAGE core (> 12 — T21p `stranica-{n}/`, §4.1) */
 export const newsPage = (all: readonly Article[], n: number) => all.slice((n - 1) * NEWS_PAGE, n * NEWS_PAGE);
 export const newsPages = (all: readonly Article[]) => Math.max(1, Math.ceil(all.length / NEWS_PAGE));
+
+/**
+ * Раскладка первой карточки страницы ленты T21 и журнала T23 при ≥ 64em (20 §20.17 «первая на 2 колонки»): первая
+ * всегда крупнее прочих — она LCP (`img[data-lcp]`, D113), — и без сирот в 3 колонках (смысл 30 §30.9.3):
+ * `wide` — 2 колонки × 1 ряд, при n % 3 = 2 (и n = 1); `block` — 2 × 2, рядом две карточки столбиком, при n % 3 = 0;
+ * `row` — во всю ширину (кадр на 2 колонки, текст в третьей), при n % 3 = 1.
+ */
+export type LeadLayout = 'wide' | 'block' | 'row';
+export function leadLayout(n: number): LeadLayout | undefined {
+  if (n < 1) return undefined;
+  if (n === 1 || n % 3 === 2) return 'wide';
+  return n % 3 === 0 ? 'block' : 'row';
+}
 
 /** Похожие: общий ЖК, затем та же рубрика, затем свежие; без самой статьи */
 export function related(a: Article, all: readonly Article[], k = 3): Article[] {

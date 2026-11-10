@@ -222,12 +222,14 @@ const priceToken = (v: number, queues: readonly string[], text = rub(v)): Token 
 
 /**
  * Ход строительства — последний отчёт ЖК (10 §10.21, D95 п. 6): {zhk.build.date}, {zhk.build.month},
- * {zhk.build.k1.pct} «74 %», {zhk.build.k4.floors} — этажей каркаса; {zhk.k4.floors} — этажность корпуса.
+ * {zhk.build.k1.pct} «74 %», {zhk.build.q2.pct} — по корпусам очереди («53 %» или «48–56 %»: одно число на очередь
+ * не врёт при расхождении корпусов), {zhk.build.k4.floors} — этажей каркаса; {zhk.k4.floors} — этажность корпуса.
  * Проценты — только из progress (D47), в текстах — токены.
  */
 function buildTokens(id: ProjectId, cat = getCatalog()): Record<string, Token> {
   const out: Record<string, Token> = {};
-  const site = new Set(queuesOf(id, cat).map((q) => q.id)); // без concept (D82)
+  const queues = queuesOf(id, cat); // без concept (D82)
+  const site = new Set(queues.map((q) => q.id));
   for (const b of cat.buildings.filter((x) => site.has(x.phaseId) && x.kind === 'house')) out[`zhk.k${b.n}.floors`] = n(b.floors);
   const last = constructionOf(id, cat)[0];
   if (!last) return out;
@@ -236,6 +238,12 @@ function buildTokens(id: ProjectId, cat = getCatalog()): Record<string, Token> {
   for (const p of last.progress) {
     out[`zhk.build.k${p.building.n}.pct`] = { text: `${p.pct}\u00a0%`, n: p.pct };
     if (p.floorsDone !== null) out[`zhk.build.k${p.building.n}.floors`] = n(p.floorsDone);
+  }
+  for (const q of queues) {
+    const pct = last.progress.filter((p) => cat.buildings.find((b) => b.id === p.building.id)?.phaseId === q.id).map((p) => p.pct);
+    if (!pct.length) continue;
+    const [lo, hi] = [Math.min(...pct), Math.max(...pct)];
+    out[`zhk.build.q${q.n}.pct`] = { text: lo === hi ? `${lo}\u00a0%` : `${lo}–${hi}\u00a0%`, n: hi };
   }
   return out;
 }
@@ -330,7 +338,8 @@ function scoped(id: ProjectId): Record<string, Token> {
 }
 
 /**
- * Акция статьи (D54, 70 §70.6): `{offer.title}`, `{offer.discount}` «5 %», `{offer.start}`, `{offer.end}`; свободные
+ * Акция статьи (D54, 70 §70.6): `{offer.title}`, `{offer.discount}` «5 %», `{offer.start}`, `{offer.end}`
+ * (`{offer.endIso}` — дата версий D83); свободные
  * квартиры акции — `{offer.lots.area}`, `{offer.lots.terrace}`… (у акции до старта продаж набора нет)
  */
 function offerTokens(promoId: string): Record<string, Token> {
@@ -347,6 +356,8 @@ function offerTokens(promoId: string): Record<string, Token> {
     'offer.discount': t(d),
     'offer.start': t(dateText(o.start)),
     'offer.end': t(dateText(o.end)),
+    // ISO конца акции — только в атрибуте версий `:::before {offer.endIso}` (D83, md.ts)
+    'offer.endIso': t(o.end),
     ...(lots.length ? setTokens('offer.lots', lots) : {}),
   };
 }

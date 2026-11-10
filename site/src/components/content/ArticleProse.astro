@@ -1,0 +1,35 @@
+---
+// Текст статьи T22, T23a (20 §20.17): HTML конвейера render.ts в колонке ≤ 66ch; места кадров `:::frame` (md.ts,
+// FRAME_SLOT) — кадр media через <Img> (lazy, метка ИИ — по `kind` кадра) с подписью текста. Без кадров — как Prose.
+import Img from '../ui/Img.astro';
+import { FRAME_SLOT } from './md';
+import { ARTICLE_FRAME, aiLabelOf } from './images';
+
+interface Props {
+  html: string;
+  class?: string;
+}
+const { html, class: cls } = Astro.props;
+type Part = { html: string } | { id: string; cap: string };
+const parts: Part[] = [];
+let at = 0;
+for (const m of html.matchAll(FRAME_SLOT)) {
+  parts.push({ html: html.slice(at, m.index) });
+  parts.push({ id: m[1] as string, cap: m[2] as string });
+  at = (m.index ?? 0) + m[0].length;
+}
+parts.push({ html: html.slice(at) });
+---
+
+<div class:list={['prose', cls]}>
+  {parts.map((p) =>
+    'id' in p ? (
+      <figure class="prose__frame">
+        <Img id={p.id} sizes={ARTICLE_FRAME} aiLabel={aiLabelOf(p.id)} class="prose__frame-img" />
+        <figcaption class="prose__cap" set:html={p.cap} />
+      </figure>
+    ) : (
+      <Fragment set:html={p.html} />
+    ),
+  )}
+</div>

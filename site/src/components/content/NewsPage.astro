@@ -1,8 +1,9 @@
 ---
 // Страница ленты T21 /novosti/ и T21p /novosti/stranica-{n}/ (20 §20.17, 50 §50.8): крошки → H1 «Новости» (Text-hero
-// на критическом .site-hero) → чипы рубрик и NewsCard (первая карточка — LCP ленты) → B14 `subscribe`
-// «Новости Окоёма» (convert). Мета — meta('T21'|'T21p') core; JSON-LD — graph() с пунктами ленты (CollectionPage +
-// ItemList, 50 §50.9).
+// на критическом .site-hero) → чипы рубрик и NewsCard (первая карточка — LCP ленты, ≥ 64em — на 2 колонки) → B14
+// `subscribe` «Новости «Окоёма»» (convert, микрокопи 70 §70.14.6). Мета — meta('T21'|'T21p') core; JSON-LD — graph()
+// с пунктами ленты (CollectionPage + ItemList, 50 §50.9). Критический CSS ленты (critical/feed.css) импортируют
+// страницы (lint-styles [css-import]).
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import LeadForm from '~/components/forms/LeadForm.astro';
@@ -12,6 +13,7 @@ import { newsArticles } from './content';
 import { newsPage, newsPages } from './articles';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
 
 interface Props {
   page: number;
@@ -35,7 +37,7 @@ const m = meta(t, ctx);
 
   <section class="section news-sub surface--alt" aria-label="Подписка на новости">
     <div class="container news-sub__inner">
-      <LeadForm form="subscribe" mode="inline" place="novosti" heading="Новости Окоёма на почту" />
+      <LeadForm form="subscribe" mode="inline" place="novosti" heading={tp('Новости «Окоёма»')} />
     </div>
   </section>
 </Base>

@@ -3,6 +3,7 @@
 // ни одной страницы (getStaticPaths пуст), шаблон готов.
 import type { GetStaticPaths } from 'astro';
 import NewsPage from '~/components/content/NewsPage.astro';
+import '~/styles/content/critical/feed.css'; // порядок @layer — первой строкой файла
 import { newsArticles } from '~/components/content/content';
 import { newsPages } from '~/components/content/articles';
 

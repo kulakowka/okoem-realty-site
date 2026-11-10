@@ -89,6 +89,13 @@
   .legal-prose .prose__lbl {
     display: none;
   }
+  /* Таблица-карточка без области прокрутки (md.ts): шире 37.5em — по ширине колонки текста, столбцы переносятся */
+  .legal-prose .prose__table--stack {
+    overflow: visible;
+  }
+  .legal-prose .prose__table--stack table {
+    min-inline-size: 0;
+  }
   /* Таблицы-карточки < 37.5em: строка — карточка, заголовок строки — её название, подпись столбца — над значением */
   @media (width < 37.5em) {
     .legal-prose .prose__table--stack {
@@ -162,12 +169,11 @@
     justify-items: start;
     gap: var(--space-3);
   }
+  /* Заголовки колонки — 500 --fs-sm в обычном регистре (капс на .page--ui — только бейджи и метка ИИ, 30 §30.4.3) */
   :is(.legal-doc__more-title, .legal-toc__title) {
     margin: 0;
     color: var(--color-text-muted);
-    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
   .legal-more {
     align-self: stretch;

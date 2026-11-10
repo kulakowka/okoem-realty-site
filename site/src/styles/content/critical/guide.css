@@ -64,6 +64,38 @@
       border-block-end: 1px solid var(--color-border);
     }
   }
+  /* «Коротко» после вступления (`:::kratko`): 3–4 тезиса на светлой плашке с полосой — читатель видит суть до разделов */
+  .prose__short {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-6);
+    border-inline-start: 3px solid var(--color-primary);
+    background: var(--color-surface-alt);
+  }
+  .prose__short-t {
+    margin: 0;
+    color: var(--color-text);
+    font: 600 var(--fs-body) / var(--lh-body) var(--font-sans);
+  }
+  .prose__short ul {
+    margin: 0;
+    color: var(--color-text);
+  }
+  /* Кадр в тексте (`:::frame`): на всю колонку текста, подпись под ним */
+  .prose__frame {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-6) 0 var(--space-2);
+  }
+  .prose__frame-img {
+    overflow: clip;
+    aspect-ratio: 3 / 2;
+    border-radius: var(--r-card);
+  }
+  .prose__frame-img img {
+    block-size: 100%;
+    object-fit: cover;
+  }
   .guide-money {
     display: grid;
     gap: var(--space-3);
@@ -124,6 +156,10 @@
   }
   .guide-src__name {
     font-weight: 500;
+  }
+  /* цель ссылки ≥ 24 px по высоте (D102): поля строчного бокса, строка не раздвигается */
+  .guide-src__name a {
+    padding-block: 3px;
   }
   .guide-src__meta {
     color: var(--color-text-muted);

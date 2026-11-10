@@ -2,7 +2,8 @@
    подзаголовком .rest крупнее UI-кегля — LCP-узел, редакция, строка-пометка. Задан до site.css: геометрия первого экрана
    не меняется (CLS 0). Документ — legal-doc.css, хаб — legal-hub.css (каждой странице — только своё, бюджет инлайна). */
 @layer components {
-  /* ── Hero: H1 крупнее UI-кегля — у длинного документа он остаётся крупнейшим текстом первого экрана ── */
+  /* ── Hero: хаб — H1 по шкале .page--ui (--fs-h1-ui, 30 §30.4.3), подзаголовок .rest — кеглем лида: LCP-узел h1,
+     врезка демо — короткими абзацами 14/20 меньше его по площади ── */
   .legal-hero {
     gap: var(--space-5);
     padding-block: var(--space-6) var(--space-8);
@@ -10,7 +11,9 @@
   .legal-hero h1 {
     max-inline-size: 22em;
   }
-  .legal-hero h1 .main {
+  /* Документ T28d: H1 крупнее UI-кегля (--fs-h2) — иначе LCP-узел — первый абзац текста (45–74 тыс. px² против
+     32–40 тыс. у H1 на --fs-h1-ui, замер 1024…1440 и 412; D113, решение зоны 11). Хаб — по шкале .page--ui */
+  .legal-hero--doc h1 .main {
     font: 500 var(--fs-h2) / var(--lh-h2) var(--font-sans);
     letter-spacing: -0.015em;
   }
@@ -20,16 +23,11 @@
     color: var(--color-text-2);
     font: 400 var(--fs-lead) / var(--lh-lead) var(--font-sans);
   }
+  /* Редакция — строкой мета, не чипом (не похожа на кнопку) */
   .legal-hero__rev {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 32px;
     margin: 0;
-    padding-inline: var(--space-3);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--r-pill);
-    color: var(--color-text);
-    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+    color: var(--color-text-muted);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
     font-variant-numeric: tabular-nums lining-nums;
   }
   .legal-hero__note {

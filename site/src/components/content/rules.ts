@@ -80,3 +80,39 @@ export function violations(text: string, o: LintOptions = {}): string[] {
   if (/Окоем/.test(t)) out.push('[yo] Окоем');
   return out;
 }
+
+/**
+ * Кавычки видимого текста (70 §70.17): «ёлочки» снаружи, „лапки“ внутри, каждая открытая закрыта. Ошибка — строка
+ * с местом: незакрытая «, лишняя », „ вне ёлочек, « внутри «.
+ */
+export function quoteErrors(text: string): string[] {
+  const out: string[] = [];
+  const stack: string[] = [];
+  const at = (i: number) => `«…${text.slice(Math.max(0, i - 24), i + 24)}…»`;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '«') {
+      if (stack.includes('«')) out.push(`[quote] « внутри «…»: ${at(i)}`);
+      stack.push(c);
+    } else if (c === '„') {
+      if (stack.at(-1) !== '«') out.push(`[quote] „ вне «…»: ${at(i)}`);
+      stack.push(c);
+    } else if (c === '»' || c === '“') {
+      const open = c === '»' ? '«' : '„';
+      if (stack.at(-1) !== open) out.push(`[quote] лишняя ${c}: ${at(i)}`);
+      else stack.pop();
+    }
+  }
+  if (stack.length) out.push(`[quote] не закрыто ${stack.join('')}: ${at(text.length)}`);
+  return out;
+}
+
+/** Висячие в видимой строке (70 §70.17): короткое слово перед обычным пробелом, обычный пробел перед тире */
+const SHORT = /(?:^|[\s«„(])((?:в|и|с|к|о|у|а|на|по|за|из|до|от|для|под|не|без|при|об|во|со|ко|но) )(?=\S)/iu;
+export function hangErrors(text: string): string[] {
+  const out: string[] = [];
+  const short = SHORT.exec(text)?.[1];
+  if (short) out.push(`[nbsp] после «${short.trim()}» — обычный пробел`);
+  if (/ [—–]/.test(text)) out.push('[nbsp] перед тире — обычный пробел');
+  return out;
+}

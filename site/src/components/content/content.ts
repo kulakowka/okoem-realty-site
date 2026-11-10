@@ -9,7 +9,7 @@ import { zhkView } from '~/lib/catalog/indexes';
 import type { ZhkId } from '~/types/contracts';
 import { companyTokens, type LandingRef } from './dict';
 import { buildArticle, publishedArticles, type Article } from './articles';
-import { buildLegalDoc, sortLegal, verifiedAt, type LegalCtx, type LegalDocView } from './legal';
+import { buildLegalDoc, extLink, sortLegal, verifiedAt, type LegalCtx, type LegalDocView } from './legal';
 import { ukRows } from './company';
 import { renderMd, splitLead } from './render';
 import { expand } from '~/lib/legend';
@@ -105,7 +105,10 @@ export async function pageMeta(id: string, extra: Dict = {}) {
 export async function pageSections<K extends string>(id: string, keys: readonly K[], extra: Dict = {}) {
   const e = await getEntry('pages', id);
   if (!e?.body) throw new Error(`[content] нет тела src/content/pages/${id}.md`);
-  return buildPageSections(e.body, keys, { ...companyTokens(), ...extra }, `pages/${id}.md`);
+  const { author } = legalCtx();
+  return buildPageSections(e.body, keys, { ...companyTokens(), ...extra }, `pages/${id}.md`, {
+    author: author ? extLink(author, legalCtx()) : null,
+  });
 }
 
 /** /vladelcam/: тарифы «Окоём Сервис» — состав услуг из frontmatter `uk`, тариф из данных */

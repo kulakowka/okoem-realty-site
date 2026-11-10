@@ -41,10 +41,8 @@ const toc = d.body.headings.length >= 4;
 
 <Base page="ui" barProfile="default">
   <Head slot="head" {...meta('T28d', m)} jsonld={graph('T28d', m)} />
-  <TextHero slot="hero" path={path} h1={d.title} rest={d.summary} class="legal-hero">
-    <p class="legal-hero__rev">
-      <span>{tp(d.revision)}</span>
-    </p>
+  <TextHero slot="hero" path={path} h1={d.title} rest={d.summary} class="legal-hero legal-hero--doc">
+    <p class="legal-hero__rev">{tp(d.revision)}</p>
     {ctx.demo && <LegalDemo author={ctx.author} />}
   </TextHero>
 
@@ -52,12 +50,13 @@ const toc = d.body.headings.length >= 4;
     <LegalToc headings={d.body.headings} variant="mobile" />
     <article class="legal-doc__body" aria-label={d.title}>
       <Prose html={d.body.html} class="legal-prose" />
-      <footer class="legal-doc__end">
+      {/* div, не footer: футер страницы — один (lint-ads [demo-first], [agent] берут первый footer), как на T22 */}
+      <div class="legal-doc__end">
         <p class="legal-doc__past">{tp(`${d.revision}. Прошлых редакций нет.`)}</p>
         <p>
           {tp('Вопросы по документу — на')} <a href={`mailto:${company.email.privacy}`}>{company.email.privacy}</a>
         </p>
-      </footer>
+      </div>
     </article>
     <aside class="legal-doc__aside" aria-label="Содержание и другие документы">
       <LegalToc headings={d.body.headings} variant="desktop" />

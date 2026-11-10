@@ -49,6 +49,10 @@ uk:
 {company.warranty.finishYears|год,года,лет}. По закону — не менее {company.warranty.lawMin.1},
 {company.warranty.lawMin.2} и {company.warranty.lawMin.3|года,лет,лет}.
 
+Гарантия застройщика по договору купли-продажи в сданных домах: {company.warranty.structureYears|год,года,лет} на
+дом, {company.warranty.equipmentYears|год,года,лет} на инженерное оборудование и
+{company.warranty.finishYears|год,года,лет} на отделку.
+
 Гарантийный выезд инженера — за {company.service.warrantyVisitDays|рабочий день,рабочих дня,рабочих дней} после
 заявки. Заявку можно передать диспетчеру или консьержу, по телефону {company.phone} или на электронную почту.
 

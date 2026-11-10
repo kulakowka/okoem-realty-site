@@ -70,7 +70,7 @@ const topics = plural(groups.length, ['тема', 'темы', 'тем']);
           </header>
           <div class="faq__list">
             {g.items.map((i) => (
-              <FaqItem id={i.id} q={i.q} html={i.a.html} />
+              <FaqItem id={i.id} q={i.qText} html={i.a.html} />
             ))}
           </div>
         </section>

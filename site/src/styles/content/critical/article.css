@@ -64,17 +64,21 @@
     }
   }
 
-  /* ── Статья T22, T23a: текст 8/12 и колонка 3/12 справа (≥ 64em, липкая) ── */
+  /* ── Статья T22, T23a: текст 8/12 и колонка 4/12 справа (≥ 64em). Дорожка — minmax(0, 1fr) на всех ширинах:
+     дорожка auto росла бы по min-content содержимого (кнопка, таблица) и давала горизонтальный скролл на 320 ── */
   .news-art {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-9);
     padding-block-end: var(--section-y);
+  }
+  .news-art > * {
+    min-inline-size: 0;
   }
   .news-art__body {
     display: grid;
     align-content: start;
     gap: var(--space-9);
-    min-inline-size: 0;
   }
   .news-art__prose {
     font-size: var(--fs-body);
@@ -100,12 +104,22 @@
     .news-art__body {
       grid-column: 1 / span 8;
     }
-    /* колонка 4/12: кнопка «Ход строительства «…»» (nowrap) и Dz карточки помещаются без переполнения */
     .news-art > :is(aside, .news-art__aside) {
+      grid-column: 9 / -1;
+      align-self: stretch;
+    }
+    /* Липкое — только оглавление статьи, в своей обёртке до конца колонки: колонка целиком была выше окна ноутбука
+       (1280 × 720) и обрезала коммерческие ссылки. Ссылки — обычным блоком под ней, «По теме» новости — без липкости */
+    .news-art__aside {
+      display: flex;
+      flex-direction: column;
+    }
+    .news-art__toc {
+      flex: 1 0 auto;
+    }
+    .news-art__toc > .guide-toc {
       position: sticky;
       inset-block-start: calc(var(--header-h) + var(--space-6));
-      grid-column: 9 / -1;
-      min-inline-size: 0;
     }
   }
   .news-aside {
@@ -113,12 +127,11 @@
     align-content: start;
     gap: var(--space-5);
   }
+  /* Заголовки колонки — 500 --fs-sm в обычном регистре (капс на .page--ui — только бейджи и метка ИИ, 30 §30.4.3) */
   :is(.news-aside, .guide-toc, .guide-money) :is(.news-aside__title, .guide-toc__title, .guide-money__title) {
     margin: 0;
     color: var(--color-text-muted);
-    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
   .news-aside__status {
     display: grid;
@@ -144,5 +157,11 @@
   .news-aside__actions {
     display: grid;
     gap: var(--space-3);
+  }
+  /* Подпись «Ход строительства ЖК «…»» переносится внутри кнопки, а не раздвигает колонку */
+  .news-aside__actions > * {
+    min-inline-size: 0;
+    white-space: normal;
+    text-align: center;
   }
 }

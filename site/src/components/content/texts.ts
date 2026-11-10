@@ -1,10 +1,10 @@
 // Тексты ЖК, посадочных и FAQ (D94, D89 п. 5, 50 §50.13) из записей коллекций: секции T03, лиды и тела B19,
 // ответы B13 и /faq/, узел FAQPage. Чистые функции над { data, body } — их зовут content.ts (сборка, astro:content)
 // и тесты (файлы с диска, fs.ts). Голый Node.
-import { tpMeta } from '../../lib/typograf.ts';
+import { tp, tpMeta } from '../../lib/typograf.ts';
 import type { ZhkId } from '../../types/contracts.ts';
 import { companyTokens, landingTokens, zhkTokens, type LandingRef } from './dict.ts';
-import { renderMd, splitLead, type Rendered } from './render.ts';
+import { renderMd, splitLead, type Rendered, type RenderOptions } from './render.ts';
 import { FAQ_GROUPS, ZHK_SECTIONS, type FaqEntry, type FaqGroup, type LandingKey, type ZhkEntry, type ZhkSection } from './schema.ts';
 import { n, type Dict } from './tokens.ts';
 
@@ -15,13 +15,16 @@ export interface LandingText extends Rendered {
   lead: string;
   body: string;
 }
-/** Ответ FAQ: вопрос и ответ после токенов и типографа; `text` — для JSON-LD (= видимому) */
+/** Ответ FAQ: вопрос и ответ после токенов и типографа; `a.text` — для JSON-LD (= видимому) */
 export interface FaqItem {
   /** `q{n}` — якорь на /faq/ и `data-faq-ref` в B13 */
   id: string;
   n: number;
   group?: FaqGroup;
+  /** Вопрос для JSON-LD FAQPage — tpMeta (обычные пробелы, 50 §50.7) */
   q: string;
+  /** Тот же вопрос для страницы — tp() (неразрывные пробелы после предлогов, 70 §70.17) */
+  qText: string;
   a: Rendered;
 }
 export interface ZhkText {
@@ -72,6 +75,7 @@ export function buildZhkText(entry: { data: ZhkEntry; body: string }, source: st
     id: `${zhk}-faq-${i + 1}`,
     n: i + 1,
     q: tpMeta(f.q),
+    qText: tp(f.q),
     a: renderMd(f.a, dict, `${source}#faq-${i + 1}`),
   }));
   const landings: ZhkText['landings'] = {};
@@ -93,7 +97,14 @@ export function buildFaq(entries: readonly FaqEntry[], source = 'faq.yaml'): Faq
   const dict: Dict = { ...companyTokens(), 'faq.count': n(entries.length) };
   return [...entries]
     .sort((a, b) => faqNumber(a.id) - faqNumber(b.id))
-    .map((e) => ({ id: e.id, n: faqNumber(e.id), group: e.group, q: tpMeta(e.q), a: renderMd(e.a, dict, `${source}#${e.id}`) }));
+    .map((e) => ({
+      id: e.id,
+      n: faqNumber(e.id),
+      group: e.group,
+      q: tpMeta(e.q),
+      qText: tp(e.q),
+      a: renderMd(e.a, dict, `${source}#${e.id}`),
+    }));
 }
 
 /** Группы /faq/ в порядке FAQ_GROUPS, пустых нет */
@@ -102,7 +113,13 @@ export function faqGroups(items: readonly FaqItem[]) {
 }
 
 /** Секции страницы компании T27 (`pages/{id}.md`, `## key`): HTML конвейера со словарём компании и ЖК (`dict`) */
-export function buildPageSections<K extends string>(body: string, keys: readonly K[], dict: Dict, source: string): Record<K, Rendered> {
+export function buildPageSections<K extends string>(
+  body: string,
+  keys: readonly K[],
+  dict: Dict,
+  source: string,
+  o: RenderOptions = {},
+): Record<K, Rendered> {
   const src = splitSections(body, source, keys);
-  return Object.fromEntries(keys.map((k) => [k, renderMd(src[k], dict, `${source}#${k}`)])) as Record<K, Rendered>;
+  return Object.fromEntries(keys.map((k) => [k, renderMd(src[k], dict, `${source}#${k}`, o)])) as Record<K, Rendered>;
 }

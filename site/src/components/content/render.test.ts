@@ -58,9 +58,27 @@ describe('mdToHtml', () => {
     expect(three).toContain(
       '<th scope="row" role="rowheader">а</th><td role="cell"><span class="prose__lbl" aria-hidden="true">Зачем</span> б</td>',
     );
-    expect(three).toContain('class="prose__table prose__table--stack"');
+    // не прокручивается — без области с фокусом: нет лишней остановки Tab (2.4.11)
+    expect(three).toContain('<div class="prose__table prose__table--stack"><table');
+    expect(three).not.toMatch(/tabindex/);
     const two = mdToHtml('| Сведения | Значение |\n|---|---|\n| а | б |\n: Т', o);
     expect(two).toContain('<td role="cell">б</td>');
+  });
+  it('версии «до / после даты» (D83): `:::before {token}` — атрибут у блока, без текста — ошибка', () => {
+    expect(md(':::before {offer.endIso}\nДо конца.\n\n:::after {offer.endIso}\n- после')).toBe(
+      '<p data-before="{offer.endIso}">До конца.</p><ul data-after="{offer.endIso}"><li>после</li></ul>',
+    );
+    expect(() => md(':::before {offer.endIso}')).toThrow(/без текста/);
+    // prettier отделяет директиву перед списком пустой строкой — она относится к следующему блоку
+    expect(md(':::before {x}\n\n- а\n- б')).toBe('<ul data-before="{x}"><li>а</li><li>б</li></ul>');
+    expect(md(':::before 2026')).toBe('<p>:::before 2026</p>'); // не токен — обычный текст
+  });
+  it('ссылка без адреса (null) — подпись без <a>', () => {
+    expect(mdToHtml('[автору демо](@author)', { source: 'тест', link: () => null })).toBe('<p>автору демо</p>');
+    expect(renderMd('[автору демо](@author)', {}, 'тест').html).toBe('<p>автору демо</p>');
+    expect(renderMd('[автору](@author)', {}, 'тест', { author: { href: 'https://a.example', attrs: ' target="_blank"' } }).html).toBe(
+      '<p><a href="https://a.example" target="_blank">автору</a></p>',
+    );
   });
   it('htmlText — видимый текст без тегов и word joiner', () => {
     expect(htmlText('<p>6\u2060–\u20609 этажей</p><ul><li>а&amp;б</li></ul>')).toBe('6–9 этажей а&б');

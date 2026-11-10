@@ -30,6 +30,24 @@ function placeOf(z: { locality: string; seo: { okrug: string } }): string {
   return only ?? z.seo.okrug;
 }
 
+/**
+ * «Что строим сейчас» (/o-kompanii/): ЖК, у которых есть недостроенная очередь сайта (`unfinished`, без concept, D82 —
+ * как `buildingM2` в companyFacts()), в порядке projects; `concept` — очереди на стадии проектирования для фразы D10.
+ */
+export function buildingNow(cat = getCatalog()): { building: ZhkId[]; concept: { n: number; zhk: string }[] } {
+  const building = cat.projects
+    .filter((p) => cat.phases.some((q) => q.projectId === p.id && q.state === 'unfinished' && q.saleState !== 'concept'))
+    .map((p) => p.id as ZhkId);
+  const concept = cat.phases
+    .filter((q) => q.saleState === 'concept')
+    .map((q) => ({ n: q.n, zhk: cat.projects.find((p) => p.id === q.projectId)?.name ?? q.projectId }));
+  return { building, concept };
+}
+
+const IN_N = ['', 'в одном жилом комплексе', 'в двух жилых комплексах', 'в трёх жилых комплексах', 'в четырёх жилых комплексах'];
+/** «в трёх жилых комплексах» — число ЖК словом в предложном падеже (70 §70.17: до десяти — словами) */
+export const inZhk = (k: number) => IN_N[k] ?? `в ${k} жилых комплексах`;
+
 /** «Сданные дома» (#sdannye): ранние очереди и сданные очереди ЖК, по году ввода */
 export function deliveredRows(cat = getCatalog()): DeliveredRow[] {
   const early = cat.early.map((q) => ({

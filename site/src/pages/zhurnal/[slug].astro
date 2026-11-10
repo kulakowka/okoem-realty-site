@@ -1,7 +1,7 @@
 ---
 // T23a /zhurnal/{slug}/ (20 §20.17, 50 §50.13, D85 п. 6, D105): крошки → hero (дата · Редакция «Окоёма», H1, лид,
-// обложка — LCP) → оглавление при ≥ 4 разделах (мобайл — <details>, ≥ 64em — липкая колонка с коммерческими
-// ссылками) → текст в article[data-kind="guide"] → у Г1 — блок расчёта #raschet в конце статьи (buy) → источники →
+// обложка — LCP) → оглавление при ≥ 4 разделах (мобайл — <details>, ≥ 64em — липкое в колонке, под ним —
+// коммерческие ссылки обычным блоком) → текст в article[data-kind="guide"] → у Г1 — блок расчёта #raschet в конце статьи (buy) → источники →
 // «Подходящие квартиры» (3 LotCard compact + Dz) → B13 → «Подобрать квартиру» → /kvartiry/#podbor · [Перезвоните мне].
 // Мета — meta('T23a', {path, entry}) по frontmatter; JSON-LD — graph('T23a', {path, entry, images}) core: Article,
 // author и publisher → #org.
@@ -13,7 +13,7 @@ import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Button from '~/components/ui/Button.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
-import Prose from '~/components/content/Prose.astro';
+import ArticleProse from '~/components/content/ArticleProse.astro';
 import Faq from '~/components/content/Faq.astro';
 import ArticleHero from '~/components/content/ArticleHero.astro';
 import ArticleToc from '~/components/content/ArticleToc.astro';
@@ -66,7 +66,7 @@ const podbor = ifPublished(url.kvartiry());
   <div class="news-art news-art--guide container">
     <ArticleToc headings={a.body.headings} variant="mobile" />
     <article class="news-art__body" data-kind="guide" aria-labelledby="art-title">
-      <Prose html={a.body.html} class="news-art__prose" />
+      <ArticleProse html={a.body.html} class="news-art__prose" />
       {mortgage && price > 0 && <GuideRaschet price={price} level={2} heading="Расчёт ипотеки" prog="family" />}
       <ArticleSources sources={a.sources} market={a.market} />
       {a.priced.length > 0 && (
@@ -79,7 +79,11 @@ const podbor = ifPublished(url.kvartiry());
       )}
     </article>
     <aside class="news-art__aside" aria-label="Навигация по статье">
-      <ArticleToc headings={a.body.headings} variant="desktop" />
+      {a.body.headings.length >= 4 && (
+        <div class="news-art__toc">
+          <ArticleToc headings={a.body.headings} variant="desktop" />
+        </div>
+      )}
       <MoneyLinks money={a.money} />
     </aside>
   </div>

@@ -17,30 +17,27 @@ interface Props {
 const { article: a } = Astro.props;
 const photo = aiLabelOf(a.cover) === 'photo';
 const updated = a.updatedDate && a.updatedDate !== a.date ? a.updatedDate : undefined;
+// «{date} · Редакция «Окоёма»» и минуты чтения — у статьи журнала (20 §20.17), у новости — только дата
 const byline = a.kind === 'guide' ? 'Редакция «Окоёма»' : undefined;
+const minutes = a.kind === 'guide' ? readingMinutes(a.body.words) : undefined;
+// Части строки мета — каждая в nowrap, разделитель «·» держится за предыдущую (U+00A0): строка не начинается с «·»
+const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const time = (d: string) => `<time datetime="${d}">${esc(dateText(d))}</time>`;
+const info = [time(a.date), byline && esc(tp(byline)), updated && `обновлено ${time(updated)}`, minutes && `${minutes}\u00a0мин чтения`]
+  .filter(Boolean)
+  .map((p) => `<span class="nowrap">${p}</span>`)
+  .join('\u00a0· ');
 ---
 
 <section class="news-hero container">
   <p class="news-hero__meta">
-    <Badge kind="outline" size="s">
-      {tp(a.rubric)}
-    </Badge>
-    <span>
-      <time datetime={a.date}>{dateText(a.date)}</time>
-      {byline && <span class="nowrap"> · {tp(byline)}</span>}
-      {updated && (
-        <span>
-          {' · обновлено '}
-          <time datetime={updated}>{dateText(updated)}</time>
-        </span>
-      )}
-      <span class="nowrap"> · {readingMinutes(a.body.words)}&nbsp;мин чтения</span>
-    </span>
+    <Badge kind="neutral">{tp(a.rubric)}</Badge>
+    <span set:html={info} />
   </p>
   <h1 id="art-title" class="news-hero__title">
-    {a.h1}
+    {a.h1Text}
   </h1>
-  <p class="news-hero__lead lede">{a.lead}</p>
+  <p class="news-hero__lead lede">{a.leadText}</p>
   <figure class="news-hero__cover">
     <Img id={a.cover} sizes={articleCover(a.cover)} priority aiLabel={photo ? 'photo' : 'render'} class="news-hero__img" />
     {photo && (

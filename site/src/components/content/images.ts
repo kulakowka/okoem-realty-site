@@ -1,6 +1,7 @@
 // Кадры новостей и статей (30 §30.9.3–30.9.4, 90 §90.15.3, §90.15.7): пресеты мест зоны content и JPEG обложки для
 // Article.image. Значения — из таблиц модулей без изменений; IMG core (lib/images.ts) их пока не содержит.
-// TODO(core): перенести NEWS_TILE и articleCover() в IMG (просьба — .builds/inbox/core.md), тогда здесь — реэкспорт.
+// TODO(core): NEWS_TILE, NEWS_LEAD и articleCover() — в IMG (в ветке core уже есть, кроме NEWS_LEAD и 768w обложки —
+// просьба в .builds/inbox/core.md), после синхронизации здесь — реэкспорт.
 import { SIZES_3, frameOf, manifest, render, type ImgPreset } from '~/lib/images';
 
 /**
@@ -11,6 +12,27 @@ export const NEWS_TILE = {
   name: 'newsTile',
   sizes: SIZES_3.replace(/calc\(100vw - 32px\)$/, '96px'),
   sources: [{ crop: '4x3', widths: [240, 360, 540, 720, 1080] }],
+} as const satisfies ImgPreset;
+
+/**
+ * Первая карточка первой страницы ленты T21 и журнала T23 — LCP (20 §20.17 «первая на 2 колонки»): < 37.5em — во всю
+ * колонку, 37.5–64em — плитка, ≥ 64em — 2 из 3 колонок (как `ZhkCard feature`, 30 §30.9.4). q45 — LCP (60 §60.9).
+ */
+export const NEWS_LEAD = {
+  name: 'newsLead',
+  sizes: '(min-width:100em) 950px, (min-width:64em) 66vw, (min-width:37.5em) calc((100vw - 84px) / 2), calc(100vw - 32px)',
+  q: 45,
+  sources: [{ crop: '4x3', widths: [360, 540, 720, 1080, 1440] }],
+} as const satisfies ImgPreset;
+
+/**
+ * Кадр в тексте статьи T23a (`:::frame`, 20 §20.17): `~3x2` по ширине колонки текста (≤ 66ch ≈ 660 px), мобайл — во
+ * всю колонку. Не LCP — lazy, q50.
+ */
+export const ARTICLE_FRAME = {
+  name: 'articleFrame',
+  sizes: '(min-width:64em) 660px, (min-width:37.5em) calc(100vw - 64px), calc(100vw - 32px)',
+  sources: [{ crop: '3x2', widths: [360, 540, 720, 1080, 1320] }],
 } as const satisfies ImgPreset;
 
 /**
@@ -25,15 +47,15 @@ export function coverCrop(id: string, m: Readonly<Record<string, { w: number; h:
 }
 
 /**
- * Обложка T22, T23a — LCP (90 §90.15.3): 16:9-форма, [540, 720, 1080, 1440]; < 37.5em — во всю ширину экрана, шире —
- * во всю ширину контейнера (поля 32 · 40 · 64, контейнер ≤ 1440)
+ * Обложка T22, T23a — LCP (90 §90.15.3): 16:9-форма, [540, 720, 768, 1080, 1440] — 768w обязательна (60 §60.9: LH
+ * mobile рисует 721 px, без неё берётся 1080w); < 37.5em — во всю ширину экрана, шире — во всю ширину контейнера
  */
 export const articleCover = (id: string): ImgPreset => ({
   name: 'articleCover',
   sizes:
     '(min-width:96em) 1440px, (min-width:80em) calc(100vw - 128px), (min-width:64em) calc(100vw - 80px), (min-width:37.5em) calc(100vw - 64px), 100vw',
   q: 45,
-  sources: [{ crop: coverCrop(id), widths: [540, 720, 1080, 1440] }],
+  sources: [{ crop: coverCrop(id), widths: [540, 720, 768, 1080, 1440] }],
 });
 
 /** JPEG для Article.image (90 §90.15.7): [16:9, ~4x3, ~1x1] — тот же getImage, что `src` у <Img> */

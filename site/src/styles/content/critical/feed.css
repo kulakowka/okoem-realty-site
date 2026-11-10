@@ -1,0 +1,144 @@
+/* Лента T21 (и T21p) и журнал T23 — критический CSS (инлайн; 20 §20.17, 30 §30.9.3): чипы рубрик на :has() без JS,
+   первая карточка ≥ 64em — на 2 колонки и строго крупнее прочих (LCP, D113), раскладка — `leadLayout()` в articles.ts:
+   `wide` — 2 колонки × 1 ряд (кадр и текст рядом), `block` — 2 × 2 (кадр растягивается до высоты двух соседних
+   карточек), `row` — во всю ширину (кадр на 2 колонки, текст в третьей). Плитка и строка NewsCard — в site.css.
+   Порядок слоёв — первой строкой: на /novosti/ импорт страницы встаёт в инлайн раньше reset.css каркаса (Base — внутри
+   NewsPage), и без неё components оказался бы слабее reset (60 §60.7; так же critical/listing.css catalog). */
+@layer reset, tokens, base, layout, components, utilities;
+@layer components {
+  .news-feed {
+    display: grid;
+    gap: var(--space-7);
+    padding-block-end: var(--section-y);
+  }
+  .news-feed__filter {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .news-feed:has([value='construction']:checked) .news-list > :not(.news-list__item--construction),
+  .news-feed:has([value='sales']:checked) .news-list > :not(.news-list__item--sales),
+  .news-feed:has([value='company']:checked) .news-list > :not(.news-list__item--company) {
+    display: none;
+  }
+  .news-journal {
+    padding-block-end: var(--section-y);
+  }
+
+  /* Мобайл, рубрика выбрана: плитка 4:3 — первая видимая карточка, а не первая в DOM (она может быть скрыта) */
+  @media (width < 37.5em) {
+    .news-feed:has([value='construction']:checked) .news-list > :nth-child(1 of .news-list__item--construction),
+    .news-feed:has([value='sales']:checked) .news-list > :nth-child(1 of .news-list__item--sales),
+    .news-feed:has([value='company']:checked) .news-list > :nth-child(1 of .news-list__item--company) {
+      --nc-cols: initial;
+      --nc-r: initial;
+      --nc-fs: initial;
+      --nc-lh: initial;
+      --nc-lead: initial;
+      padding-block-start: 0;
+      border: 0;
+    }
+    .news-feed:has([value='construction']:checked)
+      .news-list
+      > :nth-child(1 of .news-list__item--construction)
+      .news-card__media
+      > span:last-child,
+    .news-feed:has([value='sales']:checked) .news-list > :nth-child(1 of .news-list__item--sales) .news-card__media > span:last-child,
+    .news-feed:has([value='company']:checked) .news-list > :nth-child(1 of .news-list__item--company) .news-card__media > span:last-child {
+      inset: auto auto var(--space-3) var(--space-3);
+      font-size: var(--fs-xs);
+    }
+    .news-feed:has([value='construction']:checked)
+      .news-list
+      > :nth-child(1 of .news-list__item--construction)
+      .news-card__media
+      > span:last-child::after,
+    .news-feed:has([value='sales']:checked)
+      .news-list
+      > :nth-child(1 of .news-list__item--sales)
+      .news-card__media
+      > span:last-child::after,
+    .news-feed:has([value='company']:checked)
+      .news-list
+      > :nth-child(1 of .news-list__item--company)
+      .news-card__media
+      > span:last-child::after {
+      content: none;
+    }
+  }
+
+  @media (width >= 64em) {
+    .news-card--feature .news-card__title {
+      font-size: var(--fs-price); /* 24 → 32: ступень шкалы между H4 карточек и H1 страницы */
+      line-height: var(--lh-price);
+    }
+    .news-card--feature .news-card__lead {
+      font-size: var(--fs-body);
+      line-height: var(--lh-body);
+      -webkit-line-clamp: 3;
+    }
+    .news-list--wide > :first-child {
+      grid-column: span 2;
+    }
+    .news-list--block > :first-child {
+      grid-row: span 2;
+      grid-column: span 2;
+    }
+    .news-list--row > :first-child {
+      grid-column: 1 / -1;
+    }
+    /* wide, row: кадр и текст рядом; кадр — 3/5 двух колонок или 2 из 3 */
+    :is(.news-list--wide, .news-list--row) > :first-child .news-card {
+      grid-template-columns: 3fr 2fr;
+      align-items: end;
+      column-gap: var(--gutter);
+    }
+    .news-list--row > :first-child .news-card {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .news-list--row > :first-child .news-card__media {
+      grid-column: span 2;
+    }
+    /* block: кадр не меньше 4:3 и тянется до высоты двух соседних карточек — без пустоты под текстом */
+    .news-list--block > :first-child .news-card {
+      display: flex;
+      flex-direction: column;
+      block-size: 100%;
+      container-type: inline-size;
+    }
+    .news-list--block > :first-child .news-card__media {
+      flex: 1 0 auto;
+      aspect-ratio: auto;
+      min-block-size: 75cqi;
+    }
+    /* кадр — по боксу (cover), а не по своей высоте 4:3: иначе под ним оставался фон бокса */
+    .news-list--block > :first-child .news-card__media img {
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+    }
+    /* Рубрика выбрана: в ленте меньше карточек — все плитки равные */
+    .news-feed:has([name='rubrika']:not([value='all']):checked) .news-list > * {
+      grid-row: auto;
+      grid-column: auto;
+    }
+    .news-feed:has([name='rubrika']:not([value='all']):checked) .news-list > :first-child .news-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .news-feed:has([name='rubrika']:not([value='all']):checked) .news-list > :first-child .news-card__media {
+      grid-column: auto;
+      aspect-ratio: 4 / 3;
+    }
+    .news-sub__inner {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .news-sub__inner > * {
+      grid-column: 1 / span 8;
+    }
+  }
+}

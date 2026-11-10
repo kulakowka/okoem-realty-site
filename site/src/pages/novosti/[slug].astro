@@ -1,7 +1,8 @@
 ---
 // T22 /novosti/{slug}/ (20 §20.17, 50 §50.8–50.9, D105 п. 3): крошки → hero (рубрика, дата, H1, лид, обложка — LCP)
 // → текст (≤ 66ch, разделы H2) и «По теме» (ZhkCard compact, действие по рубрике, [Перезвоните мне]; ≥ 64em — справа)
-// → с акцией: Do и Dz в конце статьи → «Ещё новости» (3 NewsCard). Мета — meta('T22', {path, entry}) по frontmatter;
+// → с акцией: Do и Dz в конце статьи → «Ещё новости» (3 NewsCard). Фразы об акции — версиями «до / после конца»
+// (D83): даты — `a.guards` в Base `dates.end`. `data-kind` у статьи нет — канон знает только `guide` (D105). Мета — meta('T22', {path, entry}) по frontmatter;
 // JSON-LD — graph('T22', {path, entry, images}) core: NewsArticle, author и publisher → #org, image [16:9, 4:3, 1:1].
 import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
@@ -10,7 +11,7 @@ import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
 import SectionHeader from '~/components/ui/SectionHeader.astro';
-import Prose from '~/components/content/Prose.astro';
+import ArticleProse from '~/components/content/ArticleProse.astro';
 import ArticleHero from '~/components/content/ArticleHero.astro';
 import NewsAside from '~/components/content/NewsAside.astro';
 import NewsCard from '~/components/content/NewsCard.astro';
@@ -44,7 +45,7 @@ const start = a.newsKind === 'sales' ? zhks.find((z) => z.saleState === 'presale
 const offer = a.promoId;
 ---
 
-<Base page="ui" barProfile="default" leadForms={start ? ['waitlist'] : []} dates={start ? { start: [start] } : {}}>
+<Base page="ui" barProfile="default" leadForms={start ? ['waitlist'] : []} dates={{ start: start ? [start] : [], end: a.guards }}>
   <Head slot="head" {...meta('T22', ctx)} jsonld={graph('T22', ctx)} />
   <Fragment slot="hero">
     <Breadcrumbs items={trail} />
@@ -52,8 +53,8 @@ const offer = a.promoId;
   </Fragment>
 
   <div class="news-art container">
-    <article class="news-art__body" data-kind="news" aria-labelledby="art-title">
-      <Prose html={a.body.html} class="news-art__prose" />
+    <article class="news-art__body" aria-labelledby="art-title">
+      <ArticleProse html={a.body.html} class="news-art__prose" />
       {/* div, не footer: футер страницы — один, в нём Dz «Г» и подпись агента (lint-ads [demo-first], [agent]) */}
       {(offer || a.priced.length > 0) && (
         <div class="news-art__legal">

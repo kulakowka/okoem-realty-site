@@ -6,6 +6,45 @@
     max-inline-size: 34em;
     font: 400 var(--fs-lead) / var(--lh-lead) var(--font-sans);
   }
+  /* Факты под H1: подпись 12/16 над значением 500 --fs-h4; мобайл — строками с линией, ≥ 37.5em — в ряд */
+  .about-facts-mini {
+    display: grid;
+    gap: var(--space-3) var(--gutter);
+    justify-self: stretch;
+    margin: var(--space-3) 0 0;
+  }
+  .about-facts-mini__item {
+    display: grid;
+    gap: var(--space-1);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .about-facts-mini dt {
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+  }
+  .about-facts-mini dd {
+    margin: 0;
+    color: var(--color-text);
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  @media (width >= 37.5em) {
+    .about-facts-mini {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64em) {
+    .about-hero {
+      padding-block-end: var(--space-10);
+    }
+    .about-facts-mini {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      margin-block-start: var(--space-6);
+    }
+    .about-facts-mini__item {
+      grid-column: span 3;
+    }
+  }
 
   /* ── «О проекте», «Владельцам»: блок — заголовок слева 3/12, текст справа (≥ 64em) ── */
   .about-demo,
@@ -136,6 +175,11 @@
       grid-column: 1 / -1;
       color: var(--color-text-muted);
     }
+    /* ссылка ЖК в карточке — цель ≥ 24 px (D102) */
+    .about-uk__table tbody th a {
+      display: inline-block;
+      padding-block: 3px;
+    }
   }
   @media (width >= 37.5em) {
     .about-demo__list ul {
@@ -160,8 +204,15 @@
     .about-demo__block--note {
       padding: var(--space-8);
     }
+    /* 7 пунктов «Что вымышлено» — 4 + 3 (12 колонок: 4 × 3 и 3 × 4), без сироты в третьем ряду */
     .about-demo__list ul {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .about-demo__list li {
+      grid-column: span 4;
+    }
+    .about-demo__list ul:has(> :nth-child(7):last-child) > :nth-child(-n + 4) {
+      grid-column: span 3;
     }
   }
 }

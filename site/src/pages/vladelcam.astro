@@ -1,6 +1,6 @@
 ---
 // T27 /vladelcam/ (20 §20.19, 01 §5.9, D55, 70 §70.13): крошки → H1 «Владельцам квартир» с `.rest` (LCP-узел — h1)
-// → «Управляющая компания» (ЖК · тариф · состав: тариф — данные, состав — frontmatter `uk`; < 37.5em — карточками)
+// и строка фактов (выезд, гарантия, отчёт — данные company) → «Управляющая компания» (ЖК · тариф · состав: тариф — данные, состав — frontmatter `uk`; < 37.5em — карточками)
 // и «Отчёт жителям» → «Приёмка с инженером» → «Гарантия» (D55) и «Ремонт» → B13 q24, q25, q31, q32, q33 →
 // [Перезвоните мне] · номер. На /vladelcam/ ₽ без [data-price] — исключение [price-attr] (D105 п. 3).
 // Мета — meta('T27', {path, entry}); JSON-LD — graph('T27') core (WebPage).
@@ -12,6 +12,7 @@ import Icon from '~/components/ui/Icon.astro';
 import Prose from '~/components/content/Prose.astro';
 import Faq from '~/components/content/Faq.astro';
 import TextHero from '~/components/content/TextHero.astro';
+import HeroFacts from '~/components/content/HeroFacts.astro';
 import { pageMeta, pageSections, ukTable } from '~/components/content/content';
 import { company } from '~/components/layout/chrome-data';
 import { getCatalog } from '~/lib/catalog/load';
@@ -19,6 +20,7 @@ import { dateText, hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
+import { pluralForm } from '~/lib/plural';
 import { tp } from '~/lib/typograf';
 
 const path = Astro.url.pathname;
@@ -26,11 +28,25 @@ const pm = await pageMeta('vladelcam');
 const s = await pageSections('vladelcam', ['uk', 'otchet', 'priemka', 'garantiya', 'remont'] as const);
 const uk = await ukTable();
 const ctx = { path, page: 'vladelcam', entry: pm.entry };
+const { service, warranty } = getCatalog().company;
+const facts = [
+  {
+    label: 'Гарантийный выезд инженера',
+    value: `за ${service.warrantyVisitDays} ${pluralForm(service.warrantyVisitDays, ['рабочий день', 'рабочих дня', 'рабочих дней'])}`,
+  },
+  {
+    label: 'Гарантия на дом по договору',
+    value: `${warranty.structureYears} ${pluralForm(warranty.structureYears, ['год', 'года', 'лет'])}`,
+  },
+  { label: 'Отчёт управляющей компании', value: 'раз в квартал' },
+];
 ---
 
 <Base page="ui" barProfile="default">
   <Head slot="head" {...meta('T27', ctx)} jsonld={graph('T27', ctx)} />
-  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="about-hero" />
+  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="about-hero">
+    <HeroFacts items={facts} />
+  </TextHero>
 
   <div class="container about-owners">
     <section class="about-owners__block" aria-labelledby="about-uk-h">
@@ -102,7 +118,7 @@ const ctx = { path, page: 'vladelcam', entry: pm.entry };
     </section>
   </div>
 
-  <Faq refs={[24, 25, 31, 32, 33]} id="owners-faq" surface="alt" />
+  <Faq refs={[24, 25, 31, 32, 33]} id="owners-faq" surface="alt" cols={3} />
 
   <section class="section about-cta about-cta--owners" aria-labelledby="about-cta-h">
     <div class="container about-cta__inner">

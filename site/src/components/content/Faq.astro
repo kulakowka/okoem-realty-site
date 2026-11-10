@@ -12,8 +12,8 @@ import Icon from '../ui/Icon.astro';
 interface Props {
   /** Номера общих вопросов faq.yaml: `[3, 12, 20, 23]` */
   refs?: number[];
-  /** Свои вопросы страницы: вопрос и HTML ответа (render.ts) */
-  items?: { q: string; a: { html: string } }[];
+  /** Свои вопросы страницы: вопрос (`qText` — с tp(), иначе tp(q)) и HTML ответа (render.ts) */
+  items?: { q: string; qText?: string; a: { html: string } }[];
   /** H2 блока */
   title?: string;
   /** id H2 — для aria-labelledby */
@@ -21,19 +21,21 @@ interface Props {
   surface?: 'base' | 'alt';
   /** Ссылка «Все вопросы и ответы о покупке» → /faq/ */
   more?: boolean;
+  /** ≥ 64em: заголовок на 4 колонки (по умолчанию) или на 3 — под сетку «заголовок 3/12 — текст 4/12» страницы */
+  cols?: 3 | 4;
 }
-const { refs = [], items = [], title = 'Частые вопросы', id = 'faq-block', surface = 'alt', more = true } = Astro.props;
+const { refs = [], items = [], title = 'Частые вопросы', id = 'faq-block', surface = 'alt', more = true, cols = 4 } = Astro.props;
 const common = await faqItems(refs);
 const list: { q: string; html: string; ref?: string }[] = [
-  ...items.map((i) => ({ q: i.q, html: i.a.html })),
-  ...common.map((i) => ({ q: i.q, html: i.a.html, ref: i.id })),
+  ...items.map((i) => ({ q: i.qText ?? tp(i.q), html: i.a.html })),
+  ...common.map((i) => ({ q: i.qText, html: i.a.html, ref: i.id })),
 ];
 const faqUrl = url.company('faq');
 const showMore = more && isPublished(faqUrl);
 ---
 
 {list.length > 0 && (
-  <section class:list={['section', 'faq-block', surface === 'alt' && 'surface--alt']} aria-labelledby={id}>
+  <section class:list={['section', 'faq-block', surface === 'alt' && 'surface--alt', cols === 3 && 'faq-block--3']} aria-labelledby={id}>
     <div class="container faq-block__inner">
       <h2 id={id} class="faq-block__title">
         {tp(title)}

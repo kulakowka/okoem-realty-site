@@ -11,12 +11,15 @@ import { faqEntries, guideEntries, newsEntries, pageEntries, zhkEntries } from '
 import { CATALOG_PAGE_ID, buildFaq, buildPageSections, buildZhkText, faqGroups, facetPageId, renderLanding } from './texts.ts';
 import { FAQ_GROUPS, ZHK_SECTIONS } from './schema.ts';
 import { renderMd, type Rendered } from './render.ts';
-import { AD_RE, adFree, norm, violations } from './rules.ts';
+import { FRAME_SLOT, htmlText } from './md.ts';
+import { AD_RE, adFree, hangErrors, norm, quoteErrors, violations } from './rules.ts';
 import { companyTokens } from './dict.ts';
 import { tokenKeys } from './tokens.ts';
 import {
   GUIDE_FAQ,
   buildArticle,
+  guardsOf,
+  leadLayout,
   newsPage,
   newsPages,
   pricedZhk,
@@ -26,7 +29,8 @@ import {
   type Article,
 } from './articles.ts';
 import { moneyLink, suitableLots } from './links.ts';
-import { deliveredRows, developers, ukRows } from './company.ts';
+import { buildingNow, deliveredRows, developers, inZhk, ukRows } from './company.ts';
+import { zhkTokens } from './dict.ts';
 import { newsItems } from '../../lib/published.ts';
 import { getCatalog } from '../../lib/catalog/load.ts';
 import { companyFacts, lotsOf } from '../../lib/catalog/indexes.ts';
@@ -279,7 +283,7 @@ const guideSrc = guideEntries();
 const news = newsSrc.map((e) => buildArticle('news', e, e.file));
 const guides = guideSrc.map((e) => buildArticle('guide', e, e.file));
 const COMPANY_PAGES = {
-  'o-kompanii': ['vid', 'vysota', 'priroda', 'sroki', 'eskrou', 'kompaniya', 'raskrytie', 'garantii', 'komanda', 'stroim'],
+  'o-kompanii': ['vid', 'vysota', 'priroda', 'sroki', 'eskrou', 'kompaniya', 'raskrytie', 'garantii', 'komanda'],
   'o-proekte': ['zachem', 'vymysel', 'daty', 'dannye', 'messendzhery'],
   vladelcam: ['uk', 'otchet', 'priemka', 'garantiya', 'remont'],
 } as const;
@@ -333,6 +337,40 @@ describe('новости и статьи: коллекции (50 §50.13, §7.3 
     const offers = new Map(getCatalog().offers.map((o) => [o.id, o]));
     for (const a of news.filter((x) => x.promoId)) expect(offers.has(a.promoId as string), a.slug).toBe(true);
   });
+  it('ленты ≥ 64em: первая карточка крупнее прочих и без сирот в 3 колонках (20 §20.17, 30 §30.9.3)', () => {
+    const cells = { wide: 2, block: 4, row: 3 } as const;
+    expect(leadLayout(0)).toBeUndefined();
+    expect([1, 2, 3, 4, 5, 6, 12].map(leadLayout)).toEqual(['wide', 'wide', 'block', 'row', 'wide', 'block', 'block']);
+    for (let n = 2; n <= 12; n++) {
+      const l = leadLayout(n) as keyof typeof cells;
+      expect((n - 1 + cells[l]) % 3, `n = ${n}`).toBe(0); // клетки сетки заполнены рядами целиком
+    }
+  });
+  it('новости с акцией: фразы об акции — версиями до и после конца (D83), даты — конец акции', () => {
+    const offers = new Map(getCatalog().offers.map((o) => [o.id, o]));
+    for (const a of news.filter((x) => x.promoId)) {
+      const end = offers.get(a.promoId as string)?.end;
+      expect(a.guards, a.slug).toEqual([end]);
+      expect(a.body.html, a.slug).toContain(`data-before="${end}"`);
+      expect(a.body.html, a.slug).toContain(`data-after="${end}"`);
+      // «действует» — только в версии «до»: после конца акции текст не врёт
+      const after = [...a.body.html.matchAll(/<(\w+) data-after="[^"]+">([\s\S]*?)<\/\1>/g)].map((m) => m[2]).join(' ');
+      expect(after, a.slug).not.toMatch(/действует/);
+      expect(after, a.slug).toMatch(/действовала|завершилась/);
+    }
+    for (const a of news.filter((x) => !x.promoId)) expect(a.guards, a.slug).toEqual([]);
+    expect(() => guardsOf('<p data-before="2026-01-01">x</p>', undefined, 't')).toThrow(/только по концу акции/);
+  });
+  it('готовность очереди — по всем её корпусам: одно число или диапазон (Н3: не одно значение k4 на три корпуса)', () => {
+    for (const id of ['tz', 'oy'] as const) {
+      const d = zhkTokens(id);
+      for (const q of [1, 2]) {
+        const v = d[`zhk.build.q${q}.pct`];
+        if (v) expect(norm(v.text), `${id} q${q}`).toMatch(/^\d+(?:–\d+)? %$/);
+      }
+    }
+    expect(readFileSync(newsSrc.find((e) => e.id.startsWith('fasady'))?.file ?? '', 'utf8')).not.toMatch(/корпусов — \{zhk\.build\.k\d/);
+  });
   it('минуты чтения: 180 слов в минуту, не меньше одной', () => {
     expect(readingMinutes(0)).toBe(1);
     expect(readingMinutes(1260)).toBe(7);
@@ -370,6 +408,24 @@ describe('журнал T23a (20 §20.17, D85 п. 6)', () => {
       expect(zhks.size, g.slug).toBe(Math.min(3, new Set(lotsOfScope(g.money)).size));
     }
   });
+  it('редакционные блоки: «Коротко» до разделов, кадры в тексте — из манифеста media, с подписью', () => {
+    const manifest = JSON.parse(readFileSync(new URL('../../data/media-manifest.json', import.meta.url), 'utf8')) as Record<
+      string,
+      unknown
+    >;
+    for (const g of guides) {
+      const frames = [...g.body.html.matchAll(FRAME_SLOT)];
+      for (const [, id, cap] of frames) {
+        expect(manifest[id as string], `${g.slug}: ${id}`).toBeTruthy();
+        expect(manifest[`${id}~3x2`], `${g.slug}: ${id}~3x2`).toBeTruthy(); // кроп пресета ARTICLE_FRAME
+        expect(htmlText(cap ?? '').length, id).toBeGreaterThan(10);
+      }
+      const short = g.body.html.indexOf('class="prose__short"');
+      if (short >= 0) expect(short, g.slug).toBeLessThan(g.body.html.indexOf('<h2'));
+    }
+    expect(guides.filter((g) => g.body.html.includes('prose__short')).length).toBeGreaterThanOrEqual(2);
+    expect(guides.flatMap((g) => [...g.body.html.matchAll(FRAME_SLOT)]).length).toBeGreaterThanOrEqual(2);
+  });
   it('B13 статьи — номера из faq.yaml, без повторов', () => {
     for (const g of guides) {
       const refs = GUIDE_FAQ[g.slug] ?? [];
@@ -399,6 +455,24 @@ describe('журнал T23a (20 §20.17, D85 п. 6)', () => {
 });
 
 describe('новости, журнал, страницы компании: язык, даты и ссылки (70 §70.8–70.9, D7)', () => {
+  it('кавычки видимого текста: ёлочки снаружи, лапки внутри, все закрыты (70 §70.17)', () => {
+    expect(quoteErrors('«Квартиры в „Тихом затоне“»')).toEqual([]);
+    expect(quoteErrors('«Ход строительства „Тихого затона“.')).toHaveLength(1);
+    expect(quoteErrors('«а «б» в»')).toHaveLength(1);
+    for (const a of [...news, ...guides])
+      for (const t of [a.titleText, a.h1Text, a.leadText, a.description, a.body.text]) expect(quoteErrors(t), a.slug).toEqual([]);
+    for (const p of companyPages) for (const [k, r] of Object.entries(p.s)) expect(quoteErrors(r.text), `${p.id}#${k}`).toEqual([]);
+    for (const i of faq) expect(quoteErrors(`${i.qText} ${i.a.text}`), i.id).toEqual([]);
+  });
+  it('видимые заголовки и лиды — через tp(): нет висячих предлогов и тире после обычного пробела', () => {
+    expect(hangErrors('В «Тихом затоне» — скидка')).toHaveLength(2);
+    for (const a of [...news, ...guides])
+      for (const t of [a.titleText, a.h1Text, a.leadText]) expect(hangErrors(t), `${a.slug}: ${t}`).toEqual([]);
+    for (const i of faq) expect(hangErrors(i.qText), i.id).toEqual([]);
+    for (const z of zt) for (const f of z.faq) expect(hangErrors(f.qText), f.id).toEqual([]);
+    // мета и JSON-LD — без U+00A0 (50 §50.7)
+    for (const a of news) expect(`${a.title}${a.h1}${a.lead}`).not.toMatch(/\u00a0/);
+  });
   it('запрет-лист, кредит, латиница, капс — по видимому тексту', () => {
     for (const a of [...news, ...guides])
       lint(a.slug, `${a.title} ${a.h1} ${a.lead} ${a.body.text}`, { dates: false, guide: a.kind === 'guide' });
@@ -450,6 +524,22 @@ describe('страницы компании T27 (20 §20.19, 70 §70.14, D100)',
       expect(isPublished(r.href), r.href).toBe(true);
     }
     expect(() => ukRows({ oy: 'x' })).toThrow(/нет состава услуг УК для sg/);
+  });
+  it('«Что строим сейчас»: ЖК с недостроенными очередями из данных, concept — фразой D10 (D82)', () => {
+    const { building, concept } = buildingNow();
+    expect(building).toEqual(
+      getCatalog()
+        .projects.filter((p) => ['tz', 'oy', 'vl'].includes(p.id))
+        .map((p) => p.id),
+    );
+    expect(concept).toEqual([{ n: 2, zhk: 'Высокий луг' }]);
+    expect(inZhk(3)).toBe('в трёх жилых комплексах');
+    expect(inZhk(7)).toBe('в 7 жилых комплексах');
+  });
+  it('/vladelcam/ «Гарантия»: ДДУ и договор купли-продажи сданных домов (70 §70.13, D55)', () => {
+    const t = norm(companyPages.find((x) => x.id === 'vladelcam')?.s.garantiya.text ?? '');
+    expect(t).toMatch(/По договору участия в долевом строительстве гарантия/);
+    expect(t).toMatch(/Гарантия застройщика по договору купли-продажи/);
   });
   it('/o-proekte/: легенда и рынок — датами данных, #messendzhery — секция', () => {
     const p = companyPages.find((x) => x.id === 'o-proekte');

@@ -102,7 +102,8 @@ type Raw = (value: string) => string;
 const isDemoName = (name: string) => /^\(демо/.test(name);
 /**
  * Роль обработчика по-русски: «CRM» в `company.processors` — латиница вне списка [latin] 70 §70.9 (168-ФЗ).
- * TODO(data): роль по-русски в данных (просьба — inbox/data.md, решение ядра — inbox/core.md п. 5), тогда карта не нужна.
+ * TODO(core): решение ядра — роль по-русски в данных (data заменит одной строкой) или «CRM» в списке 70 §70.9
+ * (inbox/core.md, этап 3 п. 5); после него карта не нужна.
  */
 const ROLE_RU: Readonly<Record<string, string>> = { CRM: 'Система учёта клиентов' };
 const roleOf = (role: string) => ROLE_RU[role] ?? role;

@@ -99,7 +99,7 @@ export const wordsOf = (text: string) => text.match(/[\p{L}\d]+(?:[-\u2011][\p{L
 
 /** Шаги конвейера, которые отличаются у текстов: ссылки и подстановка токенов в готовый HTML */
 export interface RenderSteps {
-  link: (ref: string) => string | MdLink;
+  link: (ref: string) => string | MdLink | null;
   /** Токены в HTML до типографа */
   fill: (html: string) => string;
   /** После типографа: значения, которые типограф уже прошли по отдельности (юр. документы — legal.ts) */
@@ -125,9 +125,19 @@ export function renderWith(src: string, source: string, s: RenderSteps): Rendere
   return { html, text, words: wordsOf(text).length, headings };
 }
 
+export interface RenderOptions {
+  /** Разделы «## » статьи */
+  sections?: boolean;
+  /** `@author` — ссылка на автора демо (↗, новая вкладка); null или нет — подпись без ссылки (70 §70.14.3) */
+  author?: MdLink | null;
+}
+
+/** Ссылка-ключ текста: `@author` — из опций, прочие — resolveRef() */
+const textLink = (source: string, o: RenderOptions) => (ref: string) => (ref === '@author' ? (o.author ?? null) : resolveRef(ref, source));
+
 /** Текст Markdown-подмножества → HTML с токенами и типографом; `sections` — разделы «## » статьи */
-export const renderMd = (src: string, dict: Dict, source: string, o: { sections?: boolean } = {}): Rendered =>
-  renderWith(src, source, { link: (ref) => resolveRef(ref, source), fill: (html) => fill(html, dict, source), sections: o.sections });
+export const renderMd = (src: string, dict: Dict, source: string, o: RenderOptions = {}): Rendered =>
+  renderWith(src, source, { link: textLink(source, o), fill: (html) => fill(html, dict, source), sections: o.sections });
 
 /** Первый абзац и остальное (B19: «первый абзац — лид», 20 §20.3) */
 export function splitLead(html: string): { lead: string; body: string } {

@@ -1,12 +1,13 @@
 ---
 // Лента новостей T21 и T21p (20 §20.17): чипы рубрик «Все · Стройка · Продажи · Компания» — радио + :has() без JS
-// (как фильтр стадий T02), карточки NewsCard; первая карточка первой страницы — LCP ленты (`priority`). Пустая рубрика
-// — чип выключен (`chip--zero`). Пагинация «stranica-{n}/» — при > 12 новостей (NEWS_PAGE), ссылки — url.news(n).
+// (как фильтр стадий T02), карточки NewsCard; первая карточка — LCP страницы (`priority`; ≥ 64em — на 2 колонки,
+// раскладка `leadLayout()`), первый ряд — `eager` (60 §60.9). Пустая рубрика — чип выключен (`chip--zero`).
+// Пагинация «stranica-{n}/» — при > 12 новостей (NEWS_PAGE), ссылки — url.news(n). Стили — critical/feed.css.
 import Chip from '../ui/Chip.astro';
 import Icon from '../ui/Icon.astro';
 import NewsCard from './NewsCard.astro';
 import { NEWS_KINDS } from './schema';
-import type { Article } from './articles';
+import { leadLayout, type Article } from './articles';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 
@@ -17,11 +18,15 @@ interface Props {
   pages?: number;
 }
 const { items, page = 1, pages = 1 } = Astro.props;
+const layout = leadLayout(items.length);
 const kinds = (['construction', 'sales', 'company'] as const).map((k) => ({
   k,
   label: NEWS_KINDS[k],
   n: items.filter((a) => (a.newsKind === 'news' ? 'company' : a.newsKind) === k).length,
 }));
+const kindOf = (a: Article) => (a.newsKind === 'news' ? 'company' : a.newsKind);
+// Первая карточка рубрики на мобайле становится плиткой при выбранной рубрике (feed.css) — ей кадр во всю колонку
+const firstOfKind = new Set(kinds.map((r) => items.find((a) => kindOf(a) === r.k)));
 ---
 
 <div class="news-feed container">
@@ -38,10 +43,10 @@ const kinds = (['construction', 'sales', 'company'] as const).map((k) => ({
       ))}
     </div>
   </fieldset>
-  <ul class="news-list news-list--feed" role="list">
+  <ul class:list={['news-list', 'news-list--feed', layout && `news-list--${layout}`]} role="list">
     {items.map((a, i) => (
-      <li class:list={['news-list__item', `news-list__item--${a.newsKind === 'news' ? 'company' : a.newsKind}`]}>
-        <NewsCard article={a} lead={i === 0} priority={page === 1 && i === 0} hLevel={2} />
+      <li class:list={['news-list__item', `news-list__item--${kindOf(a)}`]}>
+        <NewsCard article={a} lead={firstOfKind.has(a)} feature={i === 0} priority={i === 0} eager={i < 3} hLevel={2} />
       </li>
     ))}
   </ul>

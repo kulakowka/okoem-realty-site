@@ -148,14 +148,14 @@ const count = plural(docs.length, ['документ', 'документа', 'д
     </div>
   </section>
 
-  <section class="section about-cta surface--dark" aria-labelledby="legal-ask-h">
+  <section class="section about-cta surface--tint" aria-labelledby="legal-ask-h">
     <div class="container about-cta__inner">
       <h2 id="legal-ask-h" class="about-cta__title legal-hub__title">
         {tp('Вопросы о персональных данных')}
       </h2>
       <p class="about-cta__text" set:html={inner(s.vopros.html)} />
       <div class="about-cta__actions">
-        <button class="btn btn--on-dark btn--l" type="button" commandfor="lead" command="show-modal" value="callback" data-place="page">
+        <button class="btn btn--primary btn--l" type="button" commandfor="lead" command="show-modal" value="callback" data-place="page">
           Перезвоните мне
         </button>
         {PUBLIC_YM_ID && (

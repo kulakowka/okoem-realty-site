@@ -11,10 +11,13 @@
   }
   /* Колонка тем: крупная цифра антиквой (30 §30.1 п. 4) над списком тем. Цифра — отдельной строкой фиксированной
      высоты: смена фолбэка на SS4 не сдвигает ни подпись, ни список */
+  /* дорожка minmax(0, 1fr): строка чипов < 64em (nowrap, своя прокрутка) не раздвигает колонку и страницу */
   .faq__side {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-7);
     align-content: start;
+    min-inline-size: 0;
   }
   .faq__stat {
     display: grid;
@@ -115,6 +118,42 @@
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
   }
+  /* Мобайл и планшет: первый вопрос — в первом экране. «39 ответов · 8 тем» — строкой, темы — одной прокручиваемой
+     строкой чипов (как рубрики T21), заголовок «Темы» — только для скринридера */
+  @media (width < 64em) {
+    .faq__side {
+      gap: var(--space-3);
+    }
+    .faq__stat {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-1);
+    }
+    .faq__num {
+      block-size: auto;
+      color: var(--color-text-muted);
+      font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+      letter-spacing: 0;
+    }
+    .faq__nav-title {
+      position: absolute;
+      overflow: hidden;
+      clip-path: inset(50%);
+      inline-size: 1px;
+      block-size: 1px;
+      white-space: nowrap;
+    }
+    /* relative — блок-контейнер для .vh внутри чипов: иначе абсолютные подписи выходят из прокрутки и раздвигают страницу */
+    .faq__topics {
+      position: relative;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin-inline: calc(-1 * var(--page-margin));
+      padding: var(--space-1) var(--page-margin); /* кольцо фокуса чипа не обрезается краем прокрутки */
+      scroll-padding-inline: var(--page-margin);
+      scrollbar-width: none;
+    }
+  }
   /* 320: кнопка с номером (nowrap) шире колонки при полях L — поля карточки и кнопок уже */
   @media (width < 24.375em) {
     .faq__ask {
@@ -177,6 +216,21 @@
   @media (hover: hover) and (pointer: fine) and (width >= 64em) {
     .faq__topic:hover {
       color: var(--color-link);
+    }
+  }
+  /* Тема последнего перехода ≥ 64em — полоса слева у её чипа (:has(:target) по группе; без JS) */
+  @media (width >= 64em) {
+    .faq:has(.faq__group:nth-child(1) :target) .faq__topics > :nth-child(1) > a,
+    .faq:has(.faq__group:nth-child(2) :target) .faq__topics > :nth-child(2) > a,
+    .faq:has(.faq__group:nth-child(3) :target) .faq__topics > :nth-child(3) > a,
+    .faq:has(.faq__group:nth-child(4) :target) .faq__topics > :nth-child(4) > a,
+    .faq:has(.faq__group:nth-child(5) :target) .faq__topics > :nth-child(5) > a,
+    .faq:has(.faq__group:nth-child(6) :target) .faq__topics > :nth-child(6) > a,
+    .faq:has(.faq__group:nth-child(7) :target) .faq__topics > :nth-child(7) > a,
+    .faq:has(.faq__group:nth-child(8) :target) .faq__topics > :nth-child(8) > a {
+      box-shadow: inset 3px 0 var(--color-primary);
+      padding-inline-start: var(--space-4);
+      color: var(--color-text);
     }
   }
 }

@@ -1,6 +1,6 @@
 ---
 // T27 /o-proekte/ (20 §20.19, 70 §70.14.3 — финал, D84, D80, D95 п. 7): крошки → H1 «Это демо-сайт» с `.rest`
-// (LCP-узел — h1, D113: в 1Э — короткие пункты, не длинный абзац) → «Что вымышлено» → «Даты легенды и рынка» →
+// и строка фактов «Легенда на … · рынок на …» (LCP-узел — h1, D113: в 1Э — короткие пункты, не длинный абзац) → «Что вымышлено» → «Даты легенды и рынка» →
 // «Кто обрабатывает данные» → «Мессенджеры» #messendzhery (сюда ведут каналы MAX и ВК при site.demo, D84) →
 // «Напишите автору демо ↗» (PUBLIC_DEMO_AUTHOR_URL). Тексты — pages/o-proekte.md; мета — meta('T27', {path, entry}),
 // JSON-LD — graph('T27') core (AboutPage).
@@ -12,20 +12,32 @@ import ExtLink from '~/components/ui/ExtLink.astro';
 import Icon from '~/components/ui/Icon.astro';
 import Prose from '~/components/content/Prose.astro';
 import TextHero from '~/components/content/TextHero.astro';
+import HeroFacts from '~/components/content/HeroFacts.astro';
 import { pageMeta, pageSections } from '~/components/content/content';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
+import { getCatalog } from '~/lib/catalog/load';
+import { dateText } from '~/lib/format';
 
 const path = Astro.url.pathname;
 const pm = await pageMeta('o-proekte');
 const s = await pageSections('o-proekte', ['zachem', 'vymysel', 'daty', 'dannye', 'messendzhery'] as const);
 const author = PUBLIC_DEMO_AUTHOR_URL?.startsWith('https://') ? PUBLIC_DEMO_AUTHOR_URL : undefined;
 const ctx = { path, page: 'o-proekte', entry: pm.entry };
+const cat = getCatalog();
+// 20 §20.19: «Легенда на {epoch}, рынок на {market.fetchedAt}»
+const facts = [
+  { label: 'Легенда', value: `на ${dateText(cat.asOf)}` },
+  { label: 'Рыночные ставки', value: `на ${dateText(cat.market.fetchedAt)}` },
+  { label: 'Изображения и видео', value: 'созданы нейросетью' },
+];
 ---
 
 <Base page="ui" barProfile="default">
   <Head slot="head" {...meta('T27', ctx)} jsonld={graph('T27', ctx)} />
-  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="about-hero" />
+  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="about-hero">
+    <HeroFacts items={facts} />
+  </TextHero>
 
   <div class="container about-demo">
     <section class="about-demo__block about-demo__block--list" aria-labelledby="demo-fake-h">

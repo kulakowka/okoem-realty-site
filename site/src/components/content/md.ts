@@ -1,6 +1,11 @@
 // Подмножество Markdown текстов зоны content (D94, 50 §50.13): абзацы, списки «- », подзаголовки «### », ссылки
 // [текст](@ref), **полужирный** и `код` (ключи хранилища в cookie-документе — вне [latin], 70 §70.9); в статьях и
 // юр. документах (T22, T23a, T28d) — ещё разделы «## » с якорем и таблицы «| … |».
+// Статьи (опция `sections`): `:::kratko` первой строкой списка — блок «Коротко» после лида; `:::frame {id} Подпись` —
+// кадр media в тексте (место `<figure id="kadr-{id}">` — не data-*, их задаёт канон §7.3 Е; кадр рисует
+// ArticleProse.astro через <Img>).
+// Версии «до / после даты» (D83): блок с первой строкой `:::before {offer.endIso}` или `:::after {offer.endIso}` —
+// атрибут data-before / data-after у блока (дату подставляет токен, переключает предохранитель L0 и postbuild).
 // Один рендер для сборки и тестов — слова, уникальность и [kw-stuff] считаются по тому же HTML, что уходит на
 // страницу. Токены {…} проходят насквозь (их подставляет tokens.ts уже в HTML).
 
@@ -14,8 +19,8 @@ export interface MdLink {
 }
 
 export interface MdOptions {
-  /** Ссылка из текста → href (render.ts: ссылки только на опубликованное, D79) */
-  link: (ref: string) => string | MdLink;
+  /** Ссылка из текста → href (render.ts: ссылки только на опубликованное, D79); null — подпись без ссылки */
+  link: (ref: string) => string | MdLink | null;
   /** Где текст — для ошибок сборки */
   source: string;
   /** Разделы «## » статьи: H2 с якорем `razdel-{n}` для оглавления (20 §20.17); без опции «## » — ошибка */
@@ -46,7 +51,8 @@ const CODE = /`([^`\n]+)`/g;
 /** Место кода до разбора ссылок и полужирного: `_ym_*` внутри — не разметка */
 const SLOT = (i: number) => `\u0000${i}\u0000`;
 
-function anchor(label: string, l: string | MdLink): string {
+function anchor(label: string, l: string | MdLink | null): string {
+  if (l === null) return label;
   const { href, attrs = '', after = '' } = typeof l === 'string' ? { href: l } : l;
   return `<a href="${escAttr(href)}"${attrs}>${label}${after}</a>`;
 }
@@ -100,9 +106,20 @@ function table(lines: string[], o: MdOptions, n: number): string {
     )
     .join('');
   const id = `tablica-${n}`;
-  const box = o.stack ? 'prose__table prose__table--stack' : 'prose__table';
-  return `<figure class="prose__fig"><figcaption id="${id}" class="prose__cap">${inline(caption, o)}</figcaption><div class="${box}" role="group" tabindex="0" aria-labelledby="${id}"><table${r('table')} aria-labelledby="${id}"><thead${r('rowgroup')}><tr${r('row')}>${th}</tr></thead><tbody${r('rowgroup')}>${tr}</tbody></table></div></figure>`;
+  // таблица-карточка не прокручивается ни на какой ширине (< 37.5em — карточки, шире — по колонке текста): область
+  // прокрутки с фокусом ей не нужна — иначе лишняя остановка Tab, а высокий блок уходит под липкую шапку (2.4.11)
+  const box = o.stack
+    ? `<div class="prose__table prose__table--stack">`
+    : `<div class="prose__table" role="group" tabindex="0" aria-labelledby="${id}">`;
+  return `<figure class="prose__fig"><figcaption id="${id}" class="prose__cap">${inline(caption, o)}</figcaption>${box}<table${r('table')} aria-labelledby="${id}"><thead${r('rowgroup')}><tr${r('row')}>${th}</tr></thead><tbody${r('rowgroup')}>${tr}</tbody></table></div></figure>`;
 }
+
+/** Строка версии блока: `:::before {token}` / `:::after {token}` (токен даты ISO) */
+const GUARD = /^:::(before|after) (\{[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)*\})$/;
+/** Кадр в тексте статьи: `:::frame tz-FIN-pre Предчистовая отделка в «Тихом затоне»` */
+const FRAME = /^:::frame ([A-Za-z0-9-]+) (.+)$/;
+/** Место кадра в HTML статьи — его заменяет ArticleProse.astro */
+export const FRAME_SLOT = /<figure class="prose__frame" id="kadr-([A-Za-z0-9-]+)"><figcaption>([\s\S]*?)<\/figcaption><\/figure>/g;
 
 /** Markdown-подмножество → HTML. Пустые строки делят блоки, переносы внутри абзаца — пробел */
 export function mdToHtml(src: string, o: MdOptions, headings: MdHeading[] = []): string {
@@ -116,39 +133,60 @@ export function mdToHtml(src: string, o: MdOptions, headings: MdHeading[] = []):
         .filter(Boolean),
     )
     .filter((lines) => lines.length > 0)
-    // подпись «: …» отдельным блоком сразу после таблицы (так её оставляет prettier) — к таблице
+    // подпись «: …» отдельным блоком сразу после таблицы (так её оставляет prettier) — к таблице; строка-директива
+    // отдельным блоком (`:::kratko`, `:::before …` перед списком prettier отделяет пустой строкой) — к следующему блоку
     .reduce<string[][]>((out, lines) => {
       const prev = out.at(-1);
       if (prev?.[0]?.startsWith('|') && lines.length === 1 && lines[0]?.startsWith(': ')) prev.push(lines[0]);
+      else if (prev?.length === 1 && (prev[0] === ':::kratko' || GUARD.test(prev[0] as string))) prev.push(...lines);
       else out.push(lines);
       return out;
     }, []);
   let tables = 0;
   return blocks
-    .map((lines) => {
-      const first = lines[0] as string;
-      const heading = /^(#{2,3}) /.exec(first)?.[1];
-      if (heading) {
-        if (lines.length > 1) throw new Error(`[md] ${o.source}: подзаголовок «${first}» — отдельным блоком`);
-        const text = first.slice(heading.length + 1);
-        if (heading === '###') return `<h3>${inline(text, o)}</h3>`;
-        if (!o.sections) throw new Error(`[md] ${o.source}: в тексте только «### » (H2 — у страницы)`);
-        const id = sectionId(headings.length + 1);
-        headings.push({ id, src: text });
-        return `<h2 id="${id}">${inline(text, o)}</h2>`;
-      }
-      if (first.startsWith('#')) throw new Error(`[md] ${o.source}: заголовок «${first.slice(0, 20)}» — только «## » и «### »`);
-      if (first.startsWith('|')) return table(lines, o, ++tables);
-      if (first.startsWith('- ')) {
-        // пункт — с «- », строки без маркера продолжают пункт (перенос длинного пункта в исходнике)
-        const items: string[] = [];
-        for (const l of lines) l.startsWith('- ') ? items.push(l.slice(2)) : (items[items.length - 1] += ` ${l}`);
-        return `<ul>${items.map((i) => `<li>${inline(i, o)}</li>`).join('')}</ul>`;
-      }
-      if (lines.some((l) => l.startsWith('- '))) throw new Error(`[md] ${o.source}: список и абзац смешаны в одном блоке`);
-      return `<p>${inline(lines.join(' '), o)}</p>`;
+    .map((all) => {
+      const guard = GUARD.exec(all[0] as string);
+      const lines = guard ? all.slice(1) : all;
+      if (guard && !lines.length) throw new Error(`[md] ${o.source}: «${all[0]}» без текста`);
+      const html = block(lines);
+      return guard ? html.replace(/^<([a-z0-9]+)/, `<$1 data-${guard[1]}="${guard[2]}"`) : html;
     })
     .join('');
+
+  function block(lines: string[]): string {
+    const first = lines[0] as string;
+    const frame = FRAME.exec(first);
+    if (frame || first === ':::kratko') {
+      if (!o.sections) throw new Error(`[md] ${o.source}: «${first.split(' ')[0]}» — только в статьях`);
+      if (frame) {
+        if (lines.length > 1) throw new Error(`[md] ${o.source}: кадр «${frame[1]}» — отдельным блоком`);
+        return `<figure class="prose__frame" id="kadr-${frame[1]}"><figcaption>${inline(frame[2] as string, o)}</figcaption></figure>`;
+      }
+      const list = lines.slice(1);
+      if (!list.length || !list[0]?.startsWith('- ')) throw new Error(`[md] ${o.source}: «:::kratko» — список «- » следом`);
+      return `<div class="prose__short"><p class="prose__short-t">Коротко</p>${block(list)}</div>`;
+    }
+    const heading = /^(#{2,3}) /.exec(first)?.[1];
+    if (heading) {
+      if (lines.length > 1) throw new Error(`[md] ${o.source}: подзаголовок «${first}» — отдельным блоком`);
+      const text = first.slice(heading.length + 1);
+      if (heading === '###') return `<h3>${inline(text, o)}</h3>`;
+      if (!o.sections) throw new Error(`[md] ${o.source}: в тексте только «### » (H2 — у страницы)`);
+      const id = sectionId(headings.length + 1);
+      headings.push({ id, src: text });
+      return `<h2 id="${id}">${inline(text, o)}</h2>`;
+    }
+    if (first.startsWith('#')) throw new Error(`[md] ${o.source}: заголовок «${first.slice(0, 20)}» — только «## » и «### »`);
+    if (first.startsWith('|')) return table(lines, o, ++tables);
+    if (first.startsWith('- ')) {
+      // пункт — с «- », строки без маркера продолжают пункт (перенос длинного пункта в исходнике)
+      const items: string[] = [];
+      for (const l of lines) l.startsWith('- ') ? items.push(l.slice(2)) : (items[items.length - 1] += ` ${l}`);
+      return `<ul>${items.map((i) => `<li>${inline(i, o)}</li>`).join('')}</ul>`;
+    }
+    if (lines.some((l) => l.startsWith('- '))) throw new Error(`[md] ${o.source}: список и абзац смешаны в одном блоке`);
+    return `<p>${inline(lines.join(' '), o)}</p>`;
+  }
 }
 
 /** Видимый текст HTML: без тегов, сущности обратно, пробелы схлопнуты */
