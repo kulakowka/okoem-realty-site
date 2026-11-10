@@ -1,0 +1,28 @@
+---
+// Заголовок блока страниц buy: H2 UI-кита (.page--ui — --fs-h4, 30 §30.4.3), лид, «Все …» Tertiary.
+// Внутри .way-sec — колонка 4/12 (≥ 64em) или строка над содержимым (way-sec--wide, обёртка без сетки).
+import { tp } from '~/lib/typograf';
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  id: string;
+  title: string;
+  lede?: string;
+  all?: { href: string; label: string };
+}
+const { id, title, lede, all } = Astro.props;
+---
+
+<div class="way-sec__head">
+  <h2 class="way-sec__h" id={id}>
+    {tp(title)}
+  </h2>
+  {lede && <p class="way-sec__lede">{tp(lede)}</p>}
+  <slot />
+  {all && (
+    <a class="btn btn--tertiary way-sec__all" href={all.href}>
+      {tp(all.label)}
+      <Icon name="arrow-right" />
+    </a>
+  )}
+</div>

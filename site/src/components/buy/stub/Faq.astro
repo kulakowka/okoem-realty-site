@@ -1,0 +1,43 @@
+---
+// TODO(content): заглушка B13 «Частые вопросы» с сигнатурой content `src/components/content/Faq.astro` {refs, items,
+// title, id, surface, more} — общие ответы faq.yaml по номерам без FAQPage, `data-faq-ref` (D89 п. 5). После merge
+// zone/content страницы buy импортируют её вместо этой (тексты ответов — только у content).
+import { isPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import Icon from '../../ui/Icon.astro';
+
+interface Props {
+  refs?: number[];
+  items?: { q: string; a: { html: string } }[];
+  title?: string;
+  id?: string;
+  surface?: 'base' | 'alt';
+  more?: boolean;
+}
+const { refs = [], title = 'Частые вопросы', id = 'faq-block', surface = 'alt', more = true } = Astro.props;
+const faqUrl = url.company('faq');
+---
+
+{refs.length > 0 && (
+  <section class:list={['section', surface === 'alt' && 'surface--alt']} aria-labelledby={id}>
+    <div class="container way-faq">
+      <h2 id={id} class="way-sec__h">
+        {tp(title)}
+      </h2>
+      <ul class="way-faq__refs">
+        {refs.map((n) => (
+          <li data-faq-ref={`q${n}`}>
+            <a href={`${faqUrl}#q${n}`}>{tp(`Ответ № ${n} — в разделе «Вопросы и ответы»`)}</a>
+          </li>
+        ))}
+      </ul>
+      {more && isPublished(faqUrl) && (
+        <a class="btn btn--tertiary" href={faqUrl}>
+          {tp('Все вопросы и ответы о покупке')}
+          <Icon name="arrow-right" />
+        </a>
+      )}
+    </div>
+  </section>
+)}

@@ -1,0 +1,101 @@
+---
+// Карточка акции (30 §30.9.3, 70 §70.6.3, D54, D83): кадр ЖК 4:3 → чип promo → заголовок 500 20/26 без чисел →
+// срок → Do (offer) + Dz → «Условия акции». Корень — section[data-ad="offer"][data-end]. Предохранитель дат: до старта —
+// «Начнётся …» и чип «с …», после — «Действует до …» (data-before / data-after = start); после конца карточка скрыта
+// (data-before = end). Страница кладёт даты в Base dates — offerDates() из offers.ts. Завершённая на сборке — без дат.
+// Где: T19 (buy), «Акция» на лоте (lot), B15 (complex). Сетка .offer-grid: из трёх — 2 колонки, первая во всю ширину
+// (кадр в половине) — cols 2; иначе 2 колонки до 80em и 3 с 80em — cols 3; sizes — по ней. priority — первая
+// карточка T19 в 1Э (LCP-кадр, img[data-lcp]).
+import type { Promo } from '~/types/catalog';
+import type { HLevel } from '~/types/contracts';
+import Img from '../ui/Img.astro';
+import Badge from '../ui/Badge.astro';
+import Disclaimer from '../ui/Disclaimer.astro';
+import Icon from '../ui/Icon.astro';
+import { IMG, SIZES_2 } from '~/lib/images';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { legend } from '~/lib/legend';
+import { dateLong, offerDisclosure } from './disclosure';
+import { chipText, offerState } from './offers';
+
+interface Props {
+  offer: Promo;
+  hLevel?: HLevel;
+  /** кадр — LCP страницы (один на странице) */
+  priority?: boolean;
+  /** колонок сетки с 80em: 2 — сетка из трёх (offer-grid--n3), 3 — прочие */
+  cols?: 2 | 3;
+}
+const { offer: o, hLevel = 3, priority = false, cols = 3 } = Astro.props;
+/** кадр по сетке карточек (поля и гаттеры — layout.css, SIZES_2 / SIZES_3 30 §30.9.4): до 80em — 2 колонки */
+const COVER = {
+  ...IMG.cover,
+  name: cols === 2 ? 'offerCover2' : 'offerCover',
+  sizes:
+    cols === 2
+      ? SIZES_2
+      : '(min-width:100em) 459px, (min-width:80em) calc((100vw - 176px) / 3), (min-width:64em) calc((100vw - 104px) / 2), (min-width:37.5em) calc((100vw - 84px) / 2), calc(100vw - 32px)',
+};
+/** LCP-кадр (priority, AVIF q45 — 90 §90.15.3): < 37.5em — до 720w: на DPR ≥ 2,6 браузер брал 1080w (46 КБ при бюджете
+ *  LCP-ресурса 42, ревью r2 perf P2-1), у кадра 245–278 px высоты разницы не видно; с 37.5em — до 1440w (ретина 1440:
+ *  кадр 655 px × 2 получал 1080w) */
+const LCP = {
+  ...COVER,
+  name: `${COVER.name}Lcp`,
+  q: 45,
+  sources: [
+    { media: '(width < 37.5em)', crop: '4x3', widths: [360, 540, 720] },
+    { media: '(width >= 37.5em)', crop: '4x3', widths: [540, 720, 1080, 1440] },
+  ],
+};
+const H = `h${hLevel}` as 'h2' | 'h3' | 'h4';
+const zhk = o.appliesTo.projectIds[0]!;
+const state = offerState(o, legend().asOf());
+const id = `offer-${o.id}`;
+---
+
+<section class="offer" data-ad="offer" data-end={o.end} data-before={state === 'ended' ? undefined : o.end} aria-labelledby={id}>
+  <div class="offer__img">
+    <Img id={`${zhk}-EXT`} sizes={priority ? LCP : COVER} priority={priority} />
+  </div>
+  <div class="offer__body">
+    {state !== 'ended' && (
+      <p class="offer__chips">
+        {state === 'soon' ? (
+          <>
+            <span data-before={o.start}>
+              <Badge kind="promo">{tp(chipText(o, 'before'))}</Badge>
+            </span>
+            <span data-after={o.start}>
+              <Badge kind="promo">{tp(chipText(o, 'after'))}</Badge>
+            </span>
+          </>
+        ) : (
+          <Badge kind="promo">{tp(chipText(o, 'after'))}</Badge>
+        )}
+      </p>
+    )}
+    <H class="offer__t" id={id}>
+      {tp(o.title)}
+    </H>
+    <p class="offer__when">
+      {state === 'ended' ? (
+        tp(`Акция завершилась ${dateLong(o.end)}`)
+      ) : state === 'soon' ? (
+        <>
+          <span data-before={o.start}>{tp(`Начнётся ${dateLong(o.start)}`)}</span>
+          <span data-after={o.start}>{tp(`Действует до ${dateLong(o.end)}`)}</span>
+        </>
+      ) : (
+        tp(`Действует до ${dateLong(o.end)}`)
+      )}
+    </p>
+    <Disclaimer kind="offer" disclosure={offerDisclosure(o)} />
+    <Disclaimer kind="zhk" zhk={zhk} />
+    <a class="btn btn--tertiary offer__more" href={url.offer(o.id)}>
+      Условия акции
+      <Icon name="arrow-right" class="btn__arrow" />
+    </a>
+  </div>
+</section>
