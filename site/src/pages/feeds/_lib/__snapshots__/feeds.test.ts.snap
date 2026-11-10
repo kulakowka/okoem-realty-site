@@ -10,7 +10,7 @@ exports[`YML «Квартиры в ЖК»: структура и данные > 
  <categoryId>12</categoryId>
  <set-ids>tz</set-ids>
  <picture>https://okoem.example/plans/tz-3e-62m.png</picture>
- <description>2-комнатные квартиры и евротрёшки в ЖК «Тихий затон»: 110 в продаже, 61,8–76,2 м², 5 планировок, от 19,9 млн ₽ на 1 ноября 2026. Застройщик — ООО «СЗ „Окоём Затон“». Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на 1 ноября 2026, не оферта. Демо-проект: компания вымышленная.</description>
+ <description>2-комнатные квартиры и евротрёшки в ЖК «Тихий затон»: 110 квартир в продаже, 61,8–76,2 м², 5 планировок, от 19,9 млн ₽. Застройщик — ООО «СЗ „Окоём Затон“». Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на 1 ноября 2026, не оферта. Демо-проект: компания вымышленная.</description>
  <param name="Конверсия">1</param>
  <param name="Тип предложения">Продажа</param>
  <param name="Рынок жилья">Первичный</param>
@@ -21,7 +21,7 @@ exports[`YML «Квартиры в ЖК»: структура и данные > 
 "
 `;
 
-exports[`YRL realty: структура и данные > снапшот оффера tz-k4-118 1`] = `
+exports[`YRL realty: структура и данные > снапшот оффера tz-k4-118: структура и теги; жилая и кухня — из lotView (геометрия plans) 1`] = `
 "<?xml version="1.0" encoding="UTF-8"?>
 <offer internal-id="tz-k4-118">
  <type>продажа</type>
@@ -33,7 +33,8 @@ exports[`YRL realty: структура и данные > снапшот офф�
  <location>
   <country>Россия</country>
   <region>Московская область</region>
-  <locality-name>городской округ Мытищи</locality-name>
+  <district>городской округ Мытищи</district>
+  <locality-name>Пестово</locality-name>
   <address>Дмитровское шоссе, 26 км, квартал «Тихий затон»</address>
  </location>
  <sales-agent>
@@ -52,11 +53,11 @@ exports[`YRL realty: структура и данные > снапшот офф�
   <unit>кв. м</unit>
  </area>
  <living-space>
-  <value>27.64</value>
+  <value>{lotView}</value>
   <unit>кв. м</unit>
  </living-space>
  <kitchen-space>
-  <value>21.84</value>
+  <value>{lotView}</value>
   <unit>кв. м</unit>
  </kitchen-space>
  <image tag="plan">https://okoem.example/plans/tz-3e-72m.png</image>
