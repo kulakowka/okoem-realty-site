@@ -587,6 +587,8 @@
   .js .flt-sheet__body:not(:has(.flt-form))::before {
     content: 'Загружаем фильтры…';
     color: var(--color-text-muted);
+    visibility: hidden; /* форма встаёт кадром позже открытия — строка только при долгом ожидании */
+    animation: cat-q-show 0s 300ms forwards;
   }
   html:not(.js) .flt-nojs {
     display: block;

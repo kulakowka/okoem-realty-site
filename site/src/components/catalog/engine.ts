@@ -65,7 +65,7 @@ export interface Ctx {
   /** Состояние = пресет страницы (без своих фильтров) */
   pristine(): boolean;
   param(name: string, value: unknown): void;
-  /** Первый ввод в шторке: url-state — заранее, «Показать» потом ждёт только вид */
+  /** Первый ввод в шторке: url-state и карточки — заранее, «Показать» потом ждёт только вид */
   warm(): void;
 }
 
@@ -95,6 +95,7 @@ export function start(root: LotFilter) {
   // import() — отдельным выражением, без .then на нём: иначе Vite оборачивает всю цепочку и no-preload-helper core
   // её не снимает — в чанк попадает __vitePreload из L1 (ломается встраивание boot)
   const loadUrl = () => import('./url');
+  const loadCards = () => import('./cards');
   const url = () => (urlMod ??= loadUrl().then((m) => (c.u = m)));
 
   const c: Ctx = {
@@ -117,7 +118,12 @@ export function start(root: LotFilter) {
     apply,
     pristine: () => !c.u || (!c.u.activeGroups(c.s, cfg.p).length && c.s.sort === cfg.s),
     param: (name, value) => document.dispatchEvent(new CustomEvent('param', { detail: { name, value } })), // 80 §80.14
-    warm: () => void url(),
+    // карточки (слоты и маршруты) — с первым вводом, а не с «Показать»: шаги намерения ≤ 8 КБ каждый (§7.3 Ж) и
+    // «Показать» ждёт только вид выдачи
+    warm: () => {
+      void url();
+      void loadCards();
+    },
   };
   // состояние из URL: перенос фильтра ссылкой (data-carry) frame core пишет в query — заход с «?» (html.q)
   const fromUrl = location.search

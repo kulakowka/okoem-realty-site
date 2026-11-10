@@ -86,11 +86,13 @@ class LotFilter extends HTMLElement {
     });
     if (chess) return;
 
-    // шторка: форма из шаблона и фокус — сразу, движок догонит; toggle у <dialog> есть не везде — кадр после клика
+    // шторка: форма из шаблона и фокус — до движка (он догонит); toggle у <dialog> есть не везде — кадр после клика.
+    // Форма — задачей после кадра открытия: кадр нажатия только открывает шторку, ≈ 200 узлов формы считаются в
+    // следующем (LoAF ≤ 50, ревью r1 perf P0-5)
     const sheet = this.querySelector('dialog');
     const tpl = this.querySelector<HTMLTemplateElement>('#tpl-filters');
     let focused = false; // фокус на легенду — один раз за открытие (showModal уже поставил его на ✕)
-    const opened = () => {
+    const fill = () => {
       if (!sheet?.open || !sheet.matches(':modal')) return;
       const body = sheet.querySelector('.flt-sheet__body');
       if (tpl && body && !body.querySelector('form')) body.prepend(tpl.content.cloneNode(true));
@@ -100,7 +102,11 @@ class LotFilter extends HTMLElement {
         (lg ?? sheet.querySelector('h2'))?.focus();
         lg?.scrollIntoView({ block: 'start' });
       }
+    };
+    const opened = () => {
+      if (!sheet?.open || !sheet.matches(':modal')) return;
       go('sheet');
+      setTimeout(fill);
     };
     sheet?.addEventListener('toggle', opened);
     sheet?.addEventListener('close', () => (focused = false));
