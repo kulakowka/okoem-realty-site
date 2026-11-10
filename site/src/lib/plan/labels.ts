@@ -25,7 +25,10 @@ export const SHOW_ALL: Show = (1 << PLAN_K.length) - 1;
 export const PAD_PX = 2;
 /** Половина подложки подписи: stroke-width 3 px, non-scaling (plan.css) */
 export const HALO_PX = 1.5;
-/** Диаметр кружка номера, px (30 §30.14.1), и поле до стены, px */
+/**
+ * Диаметр кружка номера, px, и поле до стены, px: 18 — нижняя граница «Ø 18–20» ревью plans r1 (10.11); буква
+ * 30 §30.14.1 — 20, но при 20 номеров без круга 44 против 12 (вопрос у core)
+ */
 export const MARK_PX = 18;
 export const MARK_GAP_PX = 1;
 /** Круг на выноске в последнем случае (нет места ни кругу, ни номеру без круга) */
