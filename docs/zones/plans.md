@@ -625,6 +625,7 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 | `astro check` | ✅ 0 / 0 / 0 (360 файлов) |
 | `vitest run src/lib/plan` | ✅ 9 файлов · 2 060 (было 1 983, +77): `labels.test` — доля номеров без круга, мебель на каждом уровне, круг 14; `genplan.test` — линии карты × 5 районов, полоса 21:9 и CSS, плашка ≥ 920, зазор пинов, дата presale; `floor.test` — плашка брони |
 | stylelint · prettier · zone-guard | ✅ 0 · файлы зоны · чисто |
+| `accept` (через `slot.sh`) | ✅ зелёный со второго прогона, 429 с: check 0/0/0 (360), lint — 6 известных core, contrast 36, lint-styles, lint-content, unit 3 572 / 3 575 (3 skip, 83 файла), zone-guard (20 файлов, TODO 0), build (3 страницы), html-validate, budget, url-lock, media, contract src и dist, glyphs; △ — предупреждения чужих гейтов и известные e2e (27). Первый прогон красный только из-за таймаута хука чужого `feeds-assert.test` под нагрузкой |
 | Бюджеты | план инлайн ≤ 120 узлов (L27/1), прочие ≤ 116; генплан СГ 211 узлов; локация T12 104–113 узлов; узлов у схемы этажа +1 на бронь со второй строкой |
 | Глазами (Chrome, обвязка в scratchpad) | планы L27, L36, L03, L26 в 328, L27, L33 в 288, L27, L26, L04 в 755, L30, L06 в 704; схема этажа `sl-k1-s1`/2 в 755 и 328; генплан СГ 1104 и 328; локации ТЗ, ОЯ, ВЛ, СЛ, СГ в 1064 × 456, ТЗ и СГ в 600, ОЯ в 704 и 904 × 387 |
 
@@ -640,3 +641,7 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 |---|---|
 | core | к вопросу № 15: порядок вариантов номера (круг 14 и круг над дверью), ступени экономии `LEANS` (D77), кадр локации от 2 высот, второе место плашки ≥ 920 (`.builds/inbox/core.md`) |
 | complex | T12 ≥ 64em: схема района в боксе 21:9 теперь — полоса по ширине, метки крупнее; бокс тот же (`.builds/inbox/complex.md`) |
+
+- accept 2026-11-10 16:55 · `50a8f55` · verify --zone plans: ❌ красный (dist-report/verify.md) — только unit: чужой `scripts/feeds-assert.test.ts`, хук 30 с под нагрузкой (load ≈ 240); отдельно 78 / 78 ✓, повтор ниже — зелёный
+
+- accept 2026-11-10 17:06 · `50a8f55` · verify --zone plans: ✅ зелёный (dist-report/verify.md)
