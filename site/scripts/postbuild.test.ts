@@ -7,6 +7,8 @@ import {
   LAYER_ORDER,
   injectFuse,
   injectLayerOrder,
+  OPT_CSS,
+  hasClass,
   injectOptCss,
   optCss,
   inlineBoot,
@@ -153,9 +155,29 @@ describe('postbuild: CSS по месту (шаг 2b, ревью core r2 perf п.
     expect(injectOptCss(lot, css)).toBe(lot);
     expect(injectOptCss(head('<div class="site-hero__eyebrow">'), css)).not.toContain('site-hero.css');
   });
-  it('модули минифицируются в слое layout: hero — прозрачная шапка и CTA по hero-passed', () => {
+  it('лот с ◀ и фиксированным CTA шапки (T07, T08, T08t) — без hero.css: CTA не переключается (ревью core r3 perf п. 1)', () => {
+    const lot = head('<a class="btn btn--secondary hdr__cta hdr__cta--fixed">x</a><a class="btn" data-hero-cta>y</a>');
+    expect(injectOptCss(lot, css)).toBe(lot);
+    expect(injectOptCss(head('<a class="btn hdr__cta">x</a><a class="btn" data-hero-cta>y</a>'), css)).toContain('/*hero.css*/');
+  });
+  it('лента чипов и cookie — по разметке; модули зон styles/<зона>/opt/<класс>.css — по классу', () => {
+    expect(injectOptCss(head('<ul class="chips" role="list">'), css)).toContain('/*chips.css*/');
+    expect(injectOptCss(head('<div class="lot-plan__chips"><label class="chip">'), css)).not.toContain('chips.css');
+    expect(injectOptCss(head('<cookie-banner class="cookie" data-load="idle">'), css)).toContain('/*cookie.css*/');
+    expect(injectOptCss(head('<p>cookie-banner</p>'), css)).not.toContain('cookie.css');
+    expect(hasClass('prose__table')('<table class="prose__table x">')).toBe(true);
+    expect(hasClass('prose__table')('<table class="prose__table-wide">')).toBe(false);
+    for (const o of OPT_CSS)
+      expect(o.url.href, o.file).toMatch(/\/src\/(?:components\/layout\/critical|styles\/[a-z-]+\/opt)\/[\w-]+\.css$/);
+  });
+  it('модули минифицируются в своих слоях: hero — прозрачная шапка и CTA по hero-passed', () => {
     expect(optCss('hero.css')).toMatch(/^@layer layout\{html:not\(\.hero-passed\) \.site-header--over\{/);
     expect(optCss('site-hero.css')).toMatch(/^@layer layout\{\.site-hero\{/);
+    expect(optCss('chips.css')).toMatch(/^@layer base\{\.chips\{/);
+    expect(optCss('cookie.css')).toMatch(/^@layer layout\{\.cookie\{/);
+    expect(optCss('hero.css')).toMatch(
+      /@media \(forced-colors:active\)\{html:not\(\.hero-passed\) \.site-header--over\{background:canvas/i,
+    );
   });
 });
 

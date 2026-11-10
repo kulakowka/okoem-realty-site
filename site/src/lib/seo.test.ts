@@ -22,7 +22,9 @@ import {
 import { published, type Pub } from './published.ts';
 import { ROUTES, WAYS, url } from './routes.ts';
 import { cleanParam } from './query.ts';
-import { feedDescription } from './catalog/indexes.ts';
+import { buildingsOf, feedDescription } from './catalog/indexes.ts';
+import { getCatalog } from './catalog/load.ts';
+import { quarterText } from './format.ts';
 import { zhkBySlug } from '../components/layout/chrome-data.ts';
 import type { Way } from './routes.ts';
 
@@ -232,6 +234,29 @@ describe('meta(): все страницы published() (50 §50.8, D90, D97)', ()
     expect(at('/zhk/vysokiy-lug/').description).toMatch(/старт продаж — 14 ноября 2026/);
     expect(at('/zhk/tihiy-zaton/galereya/').description).toMatch(/Изображения созданы с помощью ИИ\./);
     expect(meta('T29e').description).toBe('');
+  });
+  it('T09k: «Сдача — …» — срок очереди корпуса, не ЖК (§6.4 «одна правда», 70 §70.7; ревью core r3 п. 2)', () => {
+    const at = (path: string) => fitDesc(meta('T09k', { path }).description, meta('T09k', { path }).descOptional);
+    const cat = getCatalog();
+    for (const [slug, k] of [
+      ['tihiy-zaton', 4],
+      ['olhovyy-yar', 5],
+    ] as const) {
+      const z = zhkBySlug(slug);
+      const b = buildingsOf(z!.id).find((x) => x.kind === 'house' && x.n === k);
+      expect(b, `${slug} К${k}`).toBeDefined();
+      // корпус второй очереди: срок ЖК (первая очередь) не его
+      expect(b!.readyQuarter, `${slug} К${k}`).not.toBe(z!.readyQuarter);
+      const d = sp(at(`/zhk/${slug}/shahmatka/k${k}/`));
+      expect(d, `${slug} К${k}`).toContain(`Сдача — ${sp(quarterText(b!.readyQuarter))}.`);
+      expect(d).not.toContain(`Сдача — ${sp(quarterText(z!.readyQuarter!))}.`);
+    }
+    expect(cat.buildings.length).toBeGreaterThan(0);
+  });
+  it('T20: участники по видам акции — у машино-мест не «квартиры-участники» (ревью buy r1 spec)', () => {
+    const d = (slug: string) => sp(meta('T20', { path: `/akcii/${slug}/` }).description);
+    expect(d('oy-parking-30')).toMatch(/условия, сроки и машино-места по акции\./);
+    expect(d('tz-terrasy-5')).toMatch(/условия, сроки и квартиры-участники\./);
   });
   it('frontmatter content поверх значений по умолчанию; токены дат раскрываются (D7)', () => {
     const m = meta('T22', {

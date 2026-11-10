@@ -30,10 +30,18 @@
     content: '·' / '';
     margin-inline: 0.4em; /* «·» — в конце строки при переносе, не в начале следующей */
   }
-  /* якоря к группам < 64em: лента чипов во всю ширину (hero — start-сетка) */
+  /* якоря к группам < 64em: лента чипов до краёв окна — последний чип подглядывает из-за края, видно, что ряд едет
+     (на 390 «Компания» начиналась за краем ряда, ревью core r3 п. 17); поля страницы — внутри ленты */
   .site-map__jump {
     justify-self: stretch;
     min-inline-size: 0;
+    margin-inline: calc(-1 * var(--page-margin));
+  }
+  .site-map__jump .chips {
+    max-inline-size: none;
+    margin-inline: 0;
+    padding-inline: var(--page-margin);
+    scroll-padding-inline: var(--page-margin);
   }
   @media (width >= 64em) {
     .site-map__jump {
@@ -171,19 +179,21 @@
   .site-map__wide {
     grid-column: 1 / -1;
   }
-  /* планировки ЖК — <details>: < 37.5em свёрнуты (строка 44 с шевроном), шире — раскрыты, подпись не нажимается */
-  .site-map__plans > summary {
+  /* планировки ЖК: < 37.5em — <details> свёрнуты (строка 44 с шевроном, <h4> — для читалки); шире — подпись <h4>, как у
+     соседних колонок, ссылки раскрыты, summary нет. Без ::details-content (Chrome < 131, Safari < 18.4) — везде <details> */
+  .site-map__plans > details > summary {
     display: flex;
     align-items: center;
     justify-content: space-between;
     min-block-size: var(--control-tap-chip);
+    font: 600 var(--fs-sm)/1.25rem var(--font-sans);
     list-style: none;
     cursor: pointer;
   }
-  .site-map__plans > summary::-webkit-details-marker {
+  .site-map__plans summary::-webkit-details-marker {
     display: none;
   }
-  .site-map__plans > summary::after {
+  .site-map__plans summary::after {
     content: '';
     inline-size: 8px;
     block-size: 8px;
@@ -193,12 +203,17 @@
     rotate: 45deg;
     translate: 0 -3px;
   }
-  .site-map__plans[open] > summary::after {
+  .site-map__plans [open] > summary::after {
     rotate: -135deg;
     translate: 0 2px;
   }
-  .site-map__plans .site-map__label {
-    margin: 0;
+  .site-map__plans > h4 {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   @media (width >= 37.5em) {
     .site-map__cols {
@@ -207,17 +222,21 @@
     .site-map__wide {
       grid-column: span 2;
     }
-    .site-map__plans > summary {
-      min-block-size: auto;
-      margin-block-end: var(--space-2);
-      pointer-events: none;
-    }
-    .site-map__plans > summary::after {
-      display: none;
-    }
-    .site-map__plans::details-content {
-      content-visibility: visible;
-      block-size: auto;
+    @supports selector(::details-content) {
+      .site-map__plans > h4 {
+        position: static;
+        inline-size: auto;
+        block-size: auto;
+        overflow: visible;
+        clip-path: none;
+      }
+      .site-map__plans > details > summary {
+        display: none;
+      }
+      .site-map__plans details::details-content {
+        content-visibility: visible;
+        block-size: auto;
+      }
     }
   }
   @media (width >= 64em) {

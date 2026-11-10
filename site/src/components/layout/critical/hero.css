@@ -2,10 +2,17 @@
    или фото-hero, лоты и прочие не платят за эти байты (инлайн T08 — 99 % из 9 КБ, ревью core r2 perf п. 5).
    Без ◀ CTA шапки сразу Primary классом (Header), html.hero-passed ставит SSR. */
 @layer layout {
-  /* над фото-hero T01/T03 шапка прозрачная до ухода ◀ */
+  /* над фото-hero T01/T03 шапка прозрачная до ухода ◀; в forced-colors — Canvas с рамкой: логотип, ☰ и иконки
+     (SVG без подложки) иначе рисуются системным цветом прямо по небу кадра (1.4.11, ревью complex r2 design, core r3 п. 10) */
   html:not(.hero-passed) .site-header--over {
     background: transparent;
     border-block-end-color: transparent;
+  }
+  @media (forced-colors: active) {
+    html:not(.hero-passed) .site-header--over {
+      background: Canvas;
+      border-block-end-color: CanvasText;
+    }
   }
   /* ≥ 64em CTA шапки — Secondary, пока ◀ на экране; ушёл вверх — Primary (кроме T07, T08, T08t) */
   @media (width >= 64em) {

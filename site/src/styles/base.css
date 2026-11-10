@@ -116,11 +116,6 @@
     text-decoration: underline 1px;
     text-underline-offset: 0.2em;
   }
-  @media (hover: hover) and (pointer: fine) {
-    a:hover {
-      text-decoration-thickness: 2px;
-    }
-  }
 
   /* Фокус: белое кольцо 2 + ink 3 — ≥ 3:1 на любом фоне (30 §30.6) */
   :focus-visible {
@@ -279,26 +274,6 @@
       inline-size: 100%;
     }
   }
-  @media (hover: hover) and (pointer: fine) {
-    .btn--primary:hover {
-      --btn-bg: var(--color-primary-hover);
-    }
-    .btn--secondary:hover {
-      --btn-bg: var(--chalk-100);
-    }
-    .btn--on-dark:hover {
-      --btn-bg: var(--chalk-0);
-    }
-    .btn--tertiary:hover {
-      text-decoration-thickness: 2px;
-    }
-  }
-  .btn--primary:active {
-    --btn-bg: var(--color-primary-active);
-  }
-  .btn--secondary:active {
-    --btn-bg: var(--chalk-200);
-  }
   .btn:is([aria-disabled='true'], :disabled) {
     --btn-bg: var(--chalk-200);
     --btn-fg: var(--stone-700);
@@ -366,8 +341,10 @@
     inline-size: 16px;
     block-size: 16px;
   }
+  /* ✓ держит место всегда (40 §40.7.1: ширина не меняется при выборе — ряд не перестраивается) */
   .chip__check {
-    display: none;
+    opacity: 0;
+    scale: 0.6;
   }
   .chip:has(:checked),
   .chip[aria-current] {
@@ -376,7 +353,8 @@
     color: var(--chalk-0);
   }
   .chip:has(:checked) .chip__check {
-    display: block;
+    opacity: 1;
+    scale: 1;
   }
   .chip:has(:focus-visible) {
     outline: 2px solid var(--chalk-0);
@@ -392,20 +370,7 @@
   .chip:has(:checked) .chip__n {
     color: inherit;
   }
-  /* Ряд чипов держит ширину родителя и в гриде с justify-items: start (ревью P2-8): иначе max-content → overflow */
-  .chips {
-    display: flex;
-    gap: var(--space-2);
-    justify-self: stretch;
-    min-inline-size: 0;
-    max-inline-size: calc(100% + 12px);
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: 8px; /* фокус прокручивает чип с полем под кольцо (2 + 5), не вровень с краем ленты */
-    padding: 6px;
-    margin: -6px;
-    scrollbar-width: none;
-  }
+  /* Лента чипов .chips — critical/chips.css (postbuild — страницам с ней) */
 
   /* HorizonMeter line (30 §30.11) */
   .hm--line {

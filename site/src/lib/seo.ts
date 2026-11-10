@@ -11,7 +11,7 @@ import { FORMS, plural, type PluralForms } from './plural.ts';
 import { expand } from './legend.ts';
 import { facetForms, typeForms } from './morph.ts';
 import { getCatalog } from './catalog/load.ts';
-import { familyLimitPrice, parking, plansOf, storage, zhkFacts } from './catalog/indexes.ts';
+import { buildingView, familyLimitPrice, parking, plansOf, storage, zhkFacts } from './catalog/indexes.ts';
 import { SITE_DEMO, ZHK, company, frameAlt, galleryCount } from '../components/layout/chrome-data.ts';
 import {
   LEGAL_LABELS,
@@ -261,7 +261,19 @@ function lotsText(count: number, townhouses = 0): string {
 const developer = (z: ZhkView) => (z.saleState === 'sale' || z.saleState === 'presale' ? [`Застройщик — ${z.developerName}.`] : []);
 /** Срок: ближайший ввод строящейся очереди или «дома сданы» */
 const ready = (z: ZhkView) => (z.readyQuarter ? `Сдача — ${quarterText(z.readyQuarter)}.` : 'Дома введены в эксплуатацию.');
+/** Срок корпуса (T09, T09k): ввод его очереди — у ЖК из двух очередей он не равен сроку ЖК (§6.4, 70 §70.7) */
+const readyOf = (id: string) => {
+  const b = buildingView(id);
+  return b.builtDate || b.queue.saleState === 'built' ? 'Корпус введён в эксплуатацию.' : `Сдача — ${quarterText(b.readyQuarter)}.`;
+};
 const salesStart = (z: ZhkView) => (z.salesStart ? dateText(z.salesStart) : '');
+/** Участники акции T20 (50 §50.8: «квартиры-участники»): у акции на машино-места — они, не квартиры (ревью buy r1) */
+const participants = (kinds: readonly string[]) =>
+  kinds.every((k) => k === 'parking')
+    ? 'машино-места по акции'
+    : kinds.every((k) => k === 'townhouse')
+      ? 'таунхаусы-участники'
+      : 'квартиры-участники';
 
 /** Первый вариант обязательной части, который влезает в 160 с префиксом «Демо-проект.» */
 function req(...variants: string[]): string {
@@ -474,7 +486,7 @@ const t09: Builder = (c) => {
       [`Шахматка ${Z(z)}, корпус ${k}: свободные квартиры`, `Шахматка ${Z(z)}, корпус ${k}`],
       { main: `Шахматка ${Z(z)}`, rest: `корпус ${k}` },
       reqZ(z, `Шахматка корпуса ${k} ${Z(z)}: ${floors}${saleLine(c)}`),
-      [...developer(z), ready(z)],
+      [...developer(z), b ? readyOf(b.id) : ready(z)],
     );
   }
   return page(
@@ -485,7 +497,7 @@ const t09: Builder = (c) => {
       `Шахматка ${Z(z)}: свободные квартиры по корпусам и этажам, ${saleLine(c)}`,
       `Шахматка ${Z(z)} по корпусам и этажам: ${saleLine(c)}`,
     ),
-    [...developer(z), ready(z)],
+    [...developer(z), ready(z)], // срок ЖК из двух очередей на T03, T04, T09, T10 — вопрос ядру № 23
   );
 };
 
@@ -862,7 +874,7 @@ const BUILDERS: Readonly<Record<string, Builder>> = {
         [`${o.seoTitle} — ${where}`, `${o.seoTitle}${B}`],
         { main: o.title },
         req(
-          `${o.seoTitle} в ${where}: условия, сроки и квартиры-участники. Организатор — ${c.organizerName ?? z?.developerName ?? BRAND}.`,
+          `${o.seoTitle} в ${where}: условия, сроки и ${participants(o.appliesTo.kinds)}. Организатор — ${c.organizerName ?? z?.developerName ?? BRAND}.`,
         ),
       ),
       ogTitle: o.seoTitle,
@@ -1135,19 +1147,19 @@ export function llmsTxt(site: string, mode: IndexingMode, o: { feedDescription: 
       ...ZHK.map(zhkLine),
       '',
       '## Квартиры',
-      link('Квартиры в новостройках Подмосковья', '/kvartiry/', on.get('kvartiry')),
+      link('Квартиры в новостройках Подмосковья', url.kvartiry(), on.get('kvartiry')),
       ...sub(on, t16Order),
       '',
       '## Покупка',
-      link('Как купить квартиру', '/kak-kupit/', on.get('kak-kupit')),
+      link('Как купить квартиру', url.kakKupit(), on.get('kak-kupit')),
       ...sub(on, t18),
-      link('Акции', '/akcii/'),
+      link('Акции', url.akcii()),
       '',
       '## Компания',
-      link('О компании', '/o-kompanii/', on.get('o-kompanii')),
-      link('Контакты', '/kontakty/', on.get('kontakty')),
-      link('Вопросы и ответы', '/faq/'),
-      link('О проекте', '/o-proekte/', on.get('o-proekte')),
+      link('О компании', url.company('o-kompanii'), on.get('o-kompanii')),
+      link('Контакты', url.company('kontakty'), on.get('kontakty')),
+      link('Вопросы и ответы', url.company('faq')),
+      link('О проекте', url.company('o-proekte'), on.get('o-proekte')),
     ]
       .filter((l): l is string => l !== null)
       .join('\n') + '\n';

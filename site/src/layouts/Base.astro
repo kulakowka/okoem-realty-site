@@ -1,7 +1,8 @@
 ---
 // Каркас страницы (§7.3 Г, 60 §60.5, 20 §20.2.1). Слоты рендерятся до <head>: <Img priority> кладёт preload LCP в
-// Astro.locals. Порядок <head>: charset → viewport → CSP-meta (Astro) → L0 → слот head (<Head>) → preload → крит. CSS
-// (+ по месту — postbuild 2b: critical/hero.css страницам с ◀ или фото-hero, critical/site-hero.css — со .site-hero).
+// Astro.locals. Порядок <head>: charset → viewport → CSP-meta (Astro) → L0 → слот head (<Head>) → preload (кадр, шрифты,
+// CSS зон из контента) → крит. CSS (+ по месту — postbuild 2b: components/layout/critical/*.css и styles/<зона>/opt/*.css
+// страницам, где они нужны).
 // <body>: DemoBar (skip-link) → шапка → подменю ЖК → [data-nosnippet] (бар, cookie) → <main> (hero → site.css →
 // контент) → футер → #napisat → #lead (кнопка «Перезвоните мне» шторки — раньше крестика #lead) → <template id="tpl-menu">
 // → L1. Мега-меню и футер — в DOM всегда (D77).
@@ -77,6 +78,9 @@ const subnavAfterHero = t === 'T03';
 const consentVersion = PUBLIC_YM_ID ? legalVer('cookies') : undefined;
 const L0 = l0({ json: catalogUrl, consentVersion }); // preload JSON при заходе с ?фильтрами (D107)
 const preload = Astro.locals.preload ?? [];
+// CSS зон в контенте (catalog.css, buy.css — <link> первым в слоте, 60 §60.5): без preload Chrome берёт их только после
+// конца site.css (+1 RTT ниже hero; ревью catalog r2 perf, content r2 perf, core r3 п. 25)
+const sheets = [...new Set([...(hero + content).matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]!))];
 ---
 
 <!doctype html>
@@ -106,6 +110,9 @@ const preload = Astro.locals.preload ?? [];
     ))}
     <link rel="preload" href={fonts.onest} as="font" type="font/woff2" crossorigin />
     {page === 'show' && <link rel="preload" href={fonts.ss4Cyr} as="font" type="font/woff2" crossorigin media="(min-width: 64em)" />}
+    {sheets.map((h) => (
+      <link rel="preload" href={h} as="style" />
+    ))}
   </head>
   <body class:list={[`page--${page}`, zhk && `zhk--${zhk.id}`, zhk && 'has-subnav']}>
     <DemoBar />

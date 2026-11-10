@@ -173,19 +173,25 @@ export const NEWS_TILE = {
   sources: [{ crop: '4x3', widths: [240, 360, 540, 720, 1080] }],
 } as const satisfies ImgPreset;
 
-/** Первая карточка ленты T21 и журнала T23 — LCP: ≥ 64em — 2 из 3 колонок (как `ZhkCard feature`), q45 (60 §60.9) */
+/**
+ * Первая карточка ленты T21 и журнала T23 — LCP: 37.5–64em — строка во всю ширину, кадр 3/5 (крупнее соседей: LCP-узел
+ * не решает порядок отрисовки, ревью content perf r2), ≥ 64em — 2 из 3 колонок (как `ZhkCard feature`), q45 (60 §60.9)
+ */
 export const NEWS_LEAD = {
   name: 'newsLead',
-  sizes: '(min-width:100em) 950px, (min-width:64em) 66vw, (min-width:37.5em) calc((100vw - 84px) / 2), calc(100vw - 32px)',
+  sizes: '(min-width:100em) 950px, (min-width:64em) 66vw, (min-width:37.5em) calc((100vw - 84px) * 0.6), calc(100vw - 32px)',
   q: 45,
   sources: [{ crop: '4x3', widths: [360, 540, 720, 1080, 1440] }],
 } as const satisfies ImgPreset;
 
-/** Кадр в тексте статьи T23a (`:::frame`): `~3x2` по колонке текста ≤ 66ch (≈ 660 px), не LCP — lazy, q50 */
+/**
+ * Кадр в тексте статьи T23a (`:::frame`): `~3x2` по колонке текста (замер content, ревью perf r1 P2-2: ≥ 80em — 790 px,
+ * 64–80em — 8/12 контейнера, 37.5–64em — контейнер); 800w — колонка 760–790 css на 1x, 1080w и 1320w — 2x и 3x. Не LCP — lazy
+ */
 export const ARTICLE_FRAME = {
   name: 'articleFrame',
-  sizes: '(min-width:64em) 660px, (min-width:37.5em) calc(100vw - 64px), calc(100vw - 32px)',
-  sources: [{ crop: '3x2', widths: [360, 540, 720, 1080, 1320] }],
+  sizes: '(min-width:80em) 790px, (min-width:64em) calc(66.67vw - 61px), (min-width:37.5em) calc(100vw - 64px), calc(100vw - 32px)',
+  sources: [{ crop: '3x2', widths: [360, 800, 1080, 1320] }],
 } as const satisfies ImgPreset;
 
 export interface Preload {

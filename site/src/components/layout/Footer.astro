@@ -1,6 +1,7 @@
 ---
 // Футер (20 §20.2.8, 70 §70.14.5, 30 §30.8, D81): pine-950; ≥ 64em — 5 колонок + юр. полоса во всю ширину;
-// < 64em — <details>, «Связь» первая и открыта. Ссылки — только опубликованное; ИНН и ОГРН нет (D32).
+// < 64em — <details>, «Связь» первая и открыта; ≥ 64em summary нет (не Tab-остановка и не «свёрнуто» при видимых
+// ссылках), подпись колонки — aria-label группы через ::before (ui.css). Ссылки — только опубликованное; ИНН и ОГРН нет (D32).
 // Юр. полоса (70 §70.14.5): Dz Г → агент застройщиков → price full → render → demo footer → Правовая информация ·
 // Политика · Файлы cookie · Доступность · Карта сайта · [Настройки cookie] (при ID) · Новости в Telegram → © {founded}–{год}.
 // Каркас ≤ 450 узлов ([chrome-dom]): шевроны колонок — CSS, мессенджеры — текстом без списка, павильоны — строками
@@ -42,14 +43,14 @@ const channels = [
 
 <footer class="ftr surface--dark">
   <div class="ftr__in container">
-    <a class="ftr__logo" href="/" aria-label="Окоём — на главную">
+    <a class="ftr__logo" href={url.home()} aria-label="Окоём — на главную">
       <svg class="logo" aria-hidden="true">
         <use href="#brand-wordmark"></use>
       </svg>
     </a>
     <p class="ftr__idea">{company.idea}</p>
     <div class="ftr__cols">
-      <details class="ftr__col ftr__col--contact" open>
+      <details class="ftr__col ftr__col--contact" aria-label="Связь" open>
         <summary>Связь</summary>
         <div class="ftr__contact">
           <a class="ftr__tel num" href={telHref(company.phone)}>
@@ -77,7 +78,7 @@ const channels = [
         </div>
       </details>
       {cols.map((c) => (
-        <details class="ftr__col">
+        <details class="ftr__col" aria-label={c.title}>
           <summary>{c.title}</summary>
           <ul role="list">
             {c.links.map((l) => (

@@ -4,7 +4,7 @@ import { defineConfig, envField as f } from 'astro/config';
 import { existsSync, readFileSync } from 'node:fs';
 import { satteri } from '@astrojs/markdown-satteri';
 import { headingTextNormalize } from './src/lib/heading-ids.mjs';
-import postbuild, { CSS_TARGETS, OPT_CSS, OPT_DIR } from './scripts/postbuild.mjs';
+import postbuild, { CSS_TARGETS, OPT_CSS } from './scripts/postbuild.mjs';
 import noPreloadHelper from './scripts/no-preload-helper.mjs';
 import { cspSources, DOMAIN } from './hosting.config.mjs';
 
@@ -37,14 +37,15 @@ const inject = (name, on, rs) => ({
     },
   },
 });
-/** `astro dev`: CSS по месту (critical/{hero,site-hero}.css) — к layout.css, как у сборки их кладёт postbuild (шаг 2b) */
+/** `astro dev`: CSS по месту (critical/*.css каркаса, styles/<зона>/opt/*.css) — к layout.css, как у сборки их кладёт
+ *  postbuild (шаг 2b) */
 const devOptCss = {
   name: 'okoem:opt-css',
   apply: 'serve',
   enforce: 'pre',
   transform(code, id) {
     if (!id.split('?')[0].endsWith('/src/styles/layout.css')) return;
-    return `${code}\n${OPT_CSS.map((o) => readFileSync(new URL(o.file, OPT_DIR), 'utf8')).join('\n')}`;
+    return `${code}\n${OPT_CSS.map((o) => readFileSync(o.url, 'utf8')).join('\n')}`;
   },
 };
 const en = (context, values, def) => f.enum({ access: 'public', context, values, default: def });

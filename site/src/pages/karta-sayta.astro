@@ -5,7 +5,9 @@
 // CSS страницы — критический инлайн (critical/site-map.css), не в site.css. Шапки групп — <div>, не <header>: ссылки
 // на обзоры ЖК в <header> гейт [link-graph] считает каркасом, а не телом карты (ревью complex).
 // < 64em — строка якорей-чипов под H1 к группам, < 37.5em — планировки ЖК в <details> (ссылки в DOM): на 320 карта
-// была 11,7 экрана, до «Покупки» — 7 экранов без навигации (ревью core r2 design п. 9).
+// была 11,7 экрана, до «Покупки» — 7 экранов без навигации (ревью core r2 design п. 9). Подпись «Планировки» — <h4>
+// вне summary (как у соседних колонок); summary — только < 37.5em, шире его нет: ни Tab-остановки без действия, ни
+// «свёрнуто» при видимых ссылках (4.1.2, ревью core r3 п. 4, 14).
 import '~/components/layout/critical/site-map.css';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
@@ -107,7 +109,7 @@ const jump = [{ href: '#map-zhk', label: 'ЖК' }, ...groups.map((g) => ({ href:
                 </h3>
                 <p class="site-map__note">
                   {tp(`${z.zhk.highway} · ${z.zhk.km} км`)}
-                  <Badge kind={s.kind} icon={s.icon} size="s">
+                  <Badge kind={s.kind} icon={s.icon}>
                     {tp(s.text)}
                   </Badge>
                 </p>
@@ -135,18 +137,19 @@ const jump = [{ href: '#map-zhk', label: 'ЖК' }, ...groups.map((g) => ({ href:
                     </ul>
                   </div>
                 )}
-                <details class="site-map__wide site-map__plans">
-                  <summary>
-                    <h4 class="site-map__label">{tp('Планировки')}</h4>
-                  </summary>
-                  <ul class="site-map__links site-map__links--plans" role="list">
-                    {z.plans.map((l) => (
-                      <li>
-                        <a href={l.path}>{tp(l.label)}</a>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
+                <div class="site-map__wide site-map__plans">
+                  <h4 class="site-map__label">{tp('Планировки')}</h4>
+                  <details>
+                    <summary>{tp('Планировки')}</summary>
+                    <ul class="site-map__links site-map__links--plans" role="list">
+                      {z.plans.map((l) => (
+                        <li>
+                          <a href={l.path}>{tp(l.label)}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </div>
               </div>
             </article>
           );

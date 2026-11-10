@@ -1,4 +1,5 @@
-/* Каркас (критический CSS, 30 §30.5, §30.8, 40 §40.6.4): сетка, плашка, шапка, подменю ЖК, крошки, бар, cookie.
+/* Каркас (критический CSS, 30 §30.5, §30.8, 40 §40.6.4): сетка, плашка, шапка, подменю ЖК, крошки, бар (cookie — по месту,
+   components/layout/critical/cookie.css).
    Сдвиг sticky и fixed — только translate; переменные слоёв (§7.3 В) пишет core. */
 @layer layout {
   /* Поля страницы не меньше выреза экрана: viewport-fit=cover (D117) — в альбомной ориентации iPhone */
@@ -56,29 +57,26 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    block-size: var(--demo-h);
+    min-block-size: var(--demo-h); /* text-spacing 1.4.12: растёт, а не режет верх букв (ревью core r3 п. 15) */
     padding: 0 var(--space-2);
     background: var(--chalk-200);
     color: var(--ink-900);
   }
-  /* Многоточие — у текста, ссылки вне клипа: кольцо фокуса не режется (30 §30.6, 2.4.7) */
+  /* Одна строка на 320 (≤ 48 знаков); при text-spacing (1.4.12) текст переносится и плашка растёт — без многоточия и
+     потери слов (ревью core r3 п. 15). Ссылка — своим flex-элементом: кольцо фокуса не режется (30 §30.6, 2.4.7) */
   .demo-bar .disclaimer {
     max-inline-size: none;
     display: flex;
+    align-items: center;
     gap: 0.3em;
     min-inline-size: 0;
     color: inherit;
     font: 500 0.75rem/1rem var(--font-sans);
-    white-space: nowrap;
-  }
-  .disclaimer__clip {
-    overflow: hidden;
-    min-inline-size: 0;
-    text-overflow: ellipsis;
   }
   :where(.demo-bar) a {
     position: relative;
     color: inherit;
+    white-space: nowrap;
   }
   /* ссылки оговорок (DemoBar 16, «наш.дом.рф» 18–20): цель ≥ 24 (D102) — зона касания псевдоэлементом */
   .disclaimer a {
@@ -218,23 +216,6 @@
     rotate: 45deg;
     translate: 0 -2px;
   }
-  .hdr__item--more[aria-expanded='true']::after {
-    rotate: -135deg;
-    translate: 0 1px;
-  }
-  .hdr__item--more[aria-expanded='true'] {
-    text-decoration-color: currentColor;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .hdr__item:hover {
-      text-decoration-color: currentColor;
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .hdr__item {
-        transition: text-decoration-color var(--dur-2) var(--ease-out);
-      }
-    }
-  }
   @media (width >= 64em) {
     .hdr {
       gap: var(--space-4);
@@ -303,11 +284,6 @@
       margin-inline-start: var(--space-4); /* 32 от номера: две текстовые утилиты не читаются одной фразой */
       text-decoration: underline 2px transparent;
       text-underline-offset: 0.35em;
-    }
-  }
-  @media (width >= 100em) and (hover: hover) and (pointer: fine) {
-    .hdr__write:hover {
-      text-decoration-color: currentColor;
     }
   }
 
@@ -402,10 +378,8 @@
     box-shadow: inset 2px 0 var(--zhk-fg);
   }
   @media (width < 64em) {
-    .site-header.is-hidden {
-      translate: 0 -100%;
-    }
     .subnav:not(.is-on) {
+      --vis-out: var(--dur-3); /* visibility — после ухода вверх (ui.css) */
       translate: 0 -100%;
       visibility: hidden;
     }
@@ -447,11 +421,6 @@
       box-shadow: inset 0 -2px var(--zhk-fg);
     }
   }
-  @media (width >= 64em) and (hover: hover) and (pointer: fine) {
-    .subnav__item:not([aria-current]):hover {
-      box-shadow: inset 0 -2px var(--chalk-300);
-    }
-  }
 
   /* Служебный hero .site-hero (404, карта, тексты content, контакты convert) — critical/site-hero.css: postbuild кладёт
      его в инлайн только страницам с ним, лоты не платят (ревью core r2 perf п. 5) */
@@ -481,27 +450,35 @@
     scrollbar-width: none;
   }
   /* Прокрученная лента (L1 ставит её к концу) — левый край тает на 24 px: начало не режется посреди слова без
-     подсказки (ревью buy r1 design). Маска — от прокрутки самой ленты (scroll-driven), без JS; нет поддержки — без маски */
-  /* в reduce маски нет: scroll-driven анимация для гейта движения — «идущая» (D102, motion.spec); работать она начала
-     с шагом 8 postbuild — до него lightningcss ломал декларацию */
+     подсказки (ревью buy r1 design). Градиент цвета фона поверх края ленты, opacity — от прокрутки самой ленты
+     (scroll-driven, 40 §40.11.2: только opacity, ревью core r3 п. 3); нет поддержки или ленте некуда ехать — без него.
+     В reduce его нет: scroll-driven анимация для гейта движения — «идущая» (D102, motion.spec) */
   @supports (animation-timeline: scroll()) {
     @media (prefers-reduced-motion: no-preference) {
+      .crumbs {
+        position: relative;
+        timeline-scope: --crumbs;
+      }
       .crumbs ol {
-        mask-image: linear-gradient(90deg, transparent, var(--ink-900) var(--crumbs-fade));
+        scroll-timeline: --crumbs inline;
+      }
+      .crumbs::before {
+        content: '';
+        position: absolute;
+        inset: 0 auto 0 -6px;
+        inline-size: 24px;
+        background: linear-gradient(90deg, var(--color-bg), transparent);
+        opacity: 0;
+        pointer-events: none;
         animation: crumbs-fade linear both;
-        animation-timeline: scroll(self inline);
+        animation-timeline: --crumbs;
       }
     }
-  }
-  @property --crumbs-fade {
-    syntax: '<length>';
-    inherits: false;
-    initial-value: 0;
   }
   @keyframes crumbs-fade {
     1%,
     100% {
-      --crumbs-fade: 24px;
+      opacity: 1;
     }
   }
   .crumbs li {
@@ -525,12 +502,6 @@
   .crumbs a:focus-visible {
     text-decoration: underline 2px;
     text-underline-offset: 0.2em;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .crumbs a:hover {
-      text-decoration: underline 2px;
-      text-underline-offset: 0.2em;
-    }
   }
   .crumbs [aria-current] {
     color: var(--stone-700);
@@ -627,99 +598,14 @@
   html:has(dialog[open]:modal, [id='cell-preview']:popover-open) .mobile-bar,
   html:has(:is(input:not([type]), input:is([type='text'], [type='tel'], [type='email'], [type='search'], [type='number']), textarea):focus)
     .mobile-bar {
-    --bar-vis: var(--dur-3); /* прячется — visibility после ухода вниз; появляется — сразу (ui.css, 40 §40.6.4) */
+    --vis-out: var(--dur-3); /* прячется — visibility после ухода вниз; появляется — сразу (ui.css, 40 §40.6.4) */
     translate: 0 calc(100% + env(safe-area-inset-bottom));
     visibility: hidden;
   }
 
-  /* Cookie (D42): только при PUBLIC_YM_ID; < 64em — в слоте бара ≤ 64, ≥ 64em — карточка 360 слева снизу.
-     Текст и две кнопки — сеткой самого баннера (без обёртки кнопок); кнопки одной ширины — min-inline-size */
-  .cookie {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: var(--z-dock);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: var(--space-1);
-    max-block-size: var(--cookie-max);
-    padding: 4px 8px max(4px, env(safe-area-inset-bottom));
-    background: var(--chalk-0);
-    border-block-start: 1px solid var(--chalk-300);
-    box-shadow: var(--shadow-1);
-  }
-  .cookie__text {
-    margin-inline-end: var(--space-1);
-    font: 400 0.75rem/1rem var(--font-sans);
-  }
-  .cookie .btn {
-    gap: 0;
-    min-inline-size: 7rem;
-    padding-inline: var(--space-3);
-  }
-  /* « все» у «Принять» — flex-элемент кнопки: pre сохраняет пробел из DOM (без обёртки, каркас ≤ 450 узлов) */
-  .cookie .btn .cookie__long {
-    white-space: pre;
-  }
-  @media (width < 24.375em) {
-    .cookie .btn {
-      min-inline-size: 5.75rem;
-      padding-inline: var(--space-2);
-      font-size: 0.875rem;
-    }
-  }
-  .cookie__long {
-    display: none;
-  }
-  /* планшет: ряд ≤ 30rem по центру, как .bar__row — после согласия раскладка слоя не меняется */
-  @media (width >= 37.5em) {
-    .cookie {
-      padding-inline: calc(50% - 15rem);
-    }
-  }
-  html.consent-set .cookie {
-    display: none;
-  }
-  html:not(.consent-set):has(.cookie) .mobile-bar {
-    visibility: hidden;
-  }
-  @media (forced-colors: active) {
-    .cookie {
-      border: 1px solid transparent; /* граница слоя вместо тени (30 §30.5.2) */
-    }
-  }
   @media (forced-colors: active) and (width < 64em) {
     .subnav__list {
       border: 1px solid transparent; /* поповер «{Раздел} ▾»; ≥ 64em это полоса без рамки */
-    }
-  }
-  @media (width >= 64em) {
-    .cookie {
-      inset: auto auto 24px 24px;
-      grid-template-columns: 1fr;
-      align-items: stretch;
-      inline-size: 360px;
-      max-block-size: none;
-      padding: var(--space-4);
-      border: 1px solid var(--chalk-300);
-      border-radius: var(--r-card);
-    }
-    /* 14/18 и три блока текста 70 §70.11: ни один не крупнее H1 карты сайта на 1350 (LCP-узел — h1, D113) */
-    /* «Принять все» и «Только обязательные» — равные (D42): в столбик по ширине карточки, под текстом через 8 */
-    .cookie__text {
-      margin: 0 0 var(--space-1);
-      font-size: 0.875rem;
-      line-height: 1.125rem;
-      text-wrap: balance; /* блоки — по две ровные строки, без висящего «сайт работал,» */
-    }
-    .cookie__long {
-      display: inline;
-    }
-    .cookie__long.cookie__line {
-      display: block;
-    }
-    .cookie__short {
-      display: none;
     }
   }
 }

@@ -181,7 +181,17 @@ interface LandingRow {
   zhk?: ProjectId;
   facet: string;
 }
-const landingRows = (): LandingRow[] => readJson<{ pages: LandingRow[] }>(join(SEO_DIR, 'landings.json')).pages;
+export const landingRows = (): LandingRow[] => readJson<{ pages: LandingRow[] }>(join(SEO_DIR, 'landings.json')).pages;
+/**
+ * Лоты строки landings.json на эпохе сборки — гейт landing на asOf (50 §50.3): строка без лотов не публикуется
+ * (sdacha-{год}, ушедшая с эпохой; 301 — re-anchor). Одно правило для T05, T05t и T16
+ */
+export const landingLots = (r: Pick<LandingRow, 't' | 'zhk' | 'facet'>) =>
+  r.t === 'T16'
+    ? lotsOf({ facet: r.facet })
+    : r.t === 'T05t'
+      ? lotsOf({ projectId: r.zhk, kind: 'townhouse' })
+      : lotsOf({ projectId: r.zhk, tip: r.facet as Tip });
 
 /** seo/lifecycle.json (§7.3 А7, 50 §50.5): below — 200 с плашкой, redirects — 301 сразу на итоговую цель */
 export interface Lifecycle {
@@ -303,7 +313,7 @@ function zhkPages(z: ZhkView, rows: readonly LandingRow[], lock: ReadonlyMap<str
   if (sale)
     out.push({ ...pub('T04', url.catalog(ref), L.T04, ctx), lastmod: maxDate([...updatedAts(lotsOf({ projectId: z.id })), text], cap) });
   for (const r of rows.filter((x) => x.zhk === z.id)) {
-    const set = r.t === 'T05t' ? lotsOf({ projectId: z.id, kind: 'townhouse' }) : lotsOf({ projectId: z.id, tip: r.facet as Tip });
+    const set = landingLots(r);
     if (!set.length) continue; // гейт landing на asOf (50 §50.3): строка файла без лотов на эпохе сборки не публикуется
     out.push({ ...pub(r.t, r.path, facetLabel(r.facet), { ...ctx, facet: r.facet }), lastmod: maxDate([...updatedAts(set), text], cap) });
   }
@@ -371,7 +381,7 @@ function compute(): Pub[] {
     { ...pub('T15', url.kvartiry(), LABELS.T15), lastmod: maxDate([...updatedAts(free), textDate('pages/kvartiry/index.md')], cap) },
     ...rows
       .filter((r) => r.t === 'T16')
-      .map((r) => [r, lotsOf({ facet: r.facet })] as const)
+      .map((r) => [r, landingLots(r)] as const)
       .filter(([, set]) => set.length) // гейт landing на asOf: sdacha-{год}, ушедшая с эпохой, — без страницы (301 — re-anchor)
       .map(([r, set]) => ({
         ...pub('T16', r.path, facetLabel(r.facet), { facet: r.facet }),

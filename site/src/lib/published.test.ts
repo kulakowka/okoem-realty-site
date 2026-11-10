@@ -11,6 +11,8 @@ import {
   firstSeen,
   indexable,
   isIndexable,
+  landingLots,
+  landingRows,
   pageCtx,
   pageText,
   parseLock,
@@ -37,9 +39,22 @@ describe('published(): реестр', () => {
     expect([...paths].sort()).toEqual(paths);
     for (const p of pages) expect(match(p.path)?.route.t, p.path).toBe(p.t === 'T16' && p.path === '/taunhausy/' ? 'T16' : p.t);
   });
-  it('посадочные T05, T05t, T16 = landings.json pages (D94)', () => {
+  // landings.json — на lock (после re-anchor ≥ 2028-03-16 в нём есть sdacha-{год} без лотов на эпохе тестов, ревью data r4):
+  // ждём строки файла с лотами на эпохе сборки, а снятие строки без лотов — отдельно
+  it('посадочные T05, T05t, T16 = строки landings.json с лотами на эпохе сборки (D94, 50 §50.3)', () => {
     const mine = pages.filter((p) => ['T05', 'T05t', 'T16'].includes(p.t)).map((p) => p.path);
-    expect(mine.sort()).toEqual(landings.pages.map((r) => r.path).sort());
+    const live = landingRows().filter((r) => landingLots(r).length);
+    expect(mine.sort()).toEqual(live.map((r) => r.path).sort());
+    expect(live.length).toBeGreaterThan(landings.pages.length / 2); // файл и эпоха не разъехались целиком
+  });
+  it('строка landings.json без лотов на эпохе сборки не публикуется (sdacha-{год} после эпохи)', () => {
+    const gone = { t: 'T16', facet: 'sdacha-2099' } as const;
+    expect(landingLots(gone)).toEqual([]);
+    for (const r of landingRows().filter((x) => !landingLots(x).length))
+      expect(
+        pages.some((p) => p.path === r.path),
+        r.path,
+      ).toBe(false);
   });
   it('лоты — c с canonical на планировку; T09k — n; масштаб §5', () => {
     const lots = pages.filter((p) => p.t === 'T08' || p.t === 'T08t');

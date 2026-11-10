@@ -374,6 +374,10 @@
     color: var(--ink-900);
     text-decoration: none;
   }
+  /* почта — без иконки (30 §30.15 «текстом»), но в колонке текста MAX и ВК: отступ = иконка 24 + зазор (ревью core r3 п. 18) */
+  .menu__channels a:not(:has(.icon)) {
+    padding-inline-start: calc(24px + var(--space-3));
+  }
   .menu__tg {
     margin-block-start: var(--space-4);
     border-block-start: 1px solid var(--chalk-300);
@@ -389,6 +393,24 @@
   }
   .menu__foot .btn {
     inline-size: 100%;
+  }
+  /* Телефон в альбоме (< 30em высоты, как бар — 20 §20.23): шапка и sticky-низ съедали 43 % окна (568 × 320 — под
+     пункты 183 px) — низ с CTA уезжает с прокруткой, шапка с ✕ остаётся (ревью core r3 п. 20) */
+  @media (max-height: 30em) {
+    .menu {
+      grid-template-rows: auto;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .menu__body {
+      overflow: visible;
+    }
+    .menu__head {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      background: var(--color-bg);
+    }
   }
   /* ≥ 37.5em — панель 480 у inline-end (как шторки), кнопки по содержимому: L на 100 % — только < 37.5em (30 §30.7.1) */
   @media (width >= 37.5em) {
@@ -670,37 +692,46 @@
     color: var(--night-muted);
   }
   @media (width >= 64em) {
+    /* 64–99.99em: «Связь» — строкой над четырьмя колонками навигации, ≥ 100em — 5 колонок (30 §30.8, ревью core r1
+       design п. 9, r2 п. 8). Треки у строки «Связи» и колонок ссылок одни (--ftr-cols): вертикали общие (ревью core r3
+       п. 13). Второй шире — павильоны одной строкой и «Квартиры в ЖК «Сосновая гряда»»; на 1024: 218 · 283 · 218 · 153 */
     .ftr {
+      --ftr-cols: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.7fr);
       padding-block-start: var(--space-10);
     }
     .ftr__in {
       gap: var(--space-8);
     }
-    /* 64–99.99em: «Связь» — строкой над четырьмя колонками навигации (колонка 218 px — «Квартиры в ЖК «…»» без
-       переноса); ≥ 100em — 5 колонок (30 §30.8, ревью core r1 design п. 9, r2 п. 8) */
     .ftr__cols {
-      /* «Квартиры» шире: «Квартиры в ЖК «Сосновая гряда»» и «… под семейную ипотеку» — в строку на 1024 */
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.85fr);
+      grid-template-columns: var(--ftr-cols);
       gap: var(--space-7) var(--gutter);
       padding-block-start: var(--space-7);
       border-block-start: 1px solid var(--pine-800);
     }
-    /* подпись колонки — 600 14/20 night-text (30 §30.8) */
+    /* подпись колонки — 600 14/20 night-text (30 §30.8). Колонки раскрыты: summary нет — ни Tab-остановки без
+       действия, ни «свёрнуто» у видимых ссылок (4.1.2, ревью core r3 п. 12); подпись — aria-label группы. Без
+       ::details-content (Chrome < 131, Safari < 18.4) — подписи-summary, колонки раскрываются нажатием */
     .ftr__cols summary,
-    .ftr__col:first-child summary {
+    .ftr__col:first-child summary,
+    .ftr__col::before {
       min-block-size: auto;
       margin-block-end: var(--space-3);
       border: 0;
       color: var(--night-text);
       font: 600 0.875rem/1.25rem var(--font-sans);
-      pointer-events: none;
     }
-    .ftr__cols summary::after {
-      display: none;
-    }
-    .ftr__col::details-content {
-      content-visibility: visible;
-      block-size: auto;
+    @supports selector(::details-content) {
+      .ftr__cols summary {
+        display: none;
+      }
+      .ftr__col::before {
+        content: attr(aria-label) / '';
+        display: block;
+      }
+      .ftr__col::details-content {
+        content-visibility: visible;
+        block-size: auto;
+      }
     }
     .ftr__cols ul {
       padding: 0;
@@ -775,13 +806,13 @@
       grid-row: 3 / span 2;
     }
   }
-  /* 64–99.99em: «Связь» строкой — номер и почта · адрес и павильоны · CTA · мессенджеры; трек павильонов шире
-     (≥ 330 на 1024): павильон — одной строкой, ряд не растёт до 5 строк (ревью r2). На 80–99.99em пятой колонке
+  /* 64–99.99em: «Связь» строкой — номер и почта · адрес и павильоны · CTA · мессенджеры, по трекам колонок ниже
+     (--ftr-cols): павильон — одной строкой, ряд не растёт до 5 строк (ревью r2). На 80–99.99em пятой колонке
      «Связи» было 211 px: павильоны и «Квартиры в ЖК «…»» — в 2 строки, колонка на 120 px выше соседних (ревью core r2
      design п. 8) — строка «Связи» держится до 100em */
   @media (width >= 64em) and (width < 100em) {
     .ftr__col--contact .ftr__contact {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.6fr);
+      grid-template-columns: var(--ftr-cols);
     }
     .ftr__col--contact :is(.ftr__addr, .ftr__offices) {
       grid-column: 2;
@@ -852,15 +883,6 @@
   /* хранилище недоступно (80 §80.12): ♡ ⇄ работают в памяти вкладки, счётчиков нет */
   [data-store='0'] :is(.hdr__n, .bar__n) {
     display: none;
-  }
-  /* «Подробнее» в cookie (12/16): цель ≥ 24 (D102) — зона псевдоэлементом, как у ссылок оговорок */
-  .cookie__text a {
-    position: relative;
-  }
-  .cookie__text a::before {
-    content: '';
-    position: absolute;
-    inset: -4px -2px;
   }
   /* номер в шапке — отклик как у пунктов меню рядом: 2 px по hover */
   @media (width >= 64em) and (hover: hover) and (pointer: fine) {
@@ -943,21 +965,33 @@
     .reveal-on[data-reveal='draw'].is-in {
       transition: scale var(--dur-6) var(--ease-emph);
     }
+    /* Чип (40 §40.7.1): подложка, цвет, рамка и ✓ — --dur-1; место под ✓ держит base.css */
+    .chip {
+      transition:
+        background-color var(--dur-1) var(--ease-out),
+        border-color var(--dur-1) var(--ease-out),
+        color var(--dur-1) var(--ease-out);
+    }
+    .chip__check {
+      transition:
+        opacity var(--dur-1) var(--ease-out),
+        scale var(--dur-1) var(--ease-out);
+    }
 
-    /* Постоянные слои — только после motion-ready (40 §40.4 п. 4) */
+    /* Постоянные слои — только после motion-ready (40 §40.4 п. 4). visibility — дискретно (40 §40.11.2: 0s): сразу при
+       появлении и задержкой --vis-out (её ставит спрятанное состояние, layout.css) при уходе — слой не пропадает до
+       конца сдвига; бар при close() диалога уже видим, и фокус возвращается на его кнопку (ревью core r1 design п. 2) */
     .motion-ready :is(.site-header, .subnav) {
       transition:
         translate var(--dur-3) var(--ease-out),
-        visibility var(--dur-3),
+        visibility 0s linear var(--vis-out, 0s),
         background-color var(--dur-2) var(--ease-out),
         color var(--dur-2) var(--ease-out);
     }
-    /* visibility — сразу при появлении (--bar-vis 0s) и с задержкой при уходе: иначе в момент close() диалога бар ещё
-       hidden и фокус не возвращается на его кнопку (ревью core r1 design п. 2) */
     .motion-ready .mobile-bar {
       transition:
         translate var(--dur-3) var(--ease-out),
-        visibility var(--bar-vis, 0s);
+        visibility 0s linear var(--vis-out, 0s);
     }
     html:has([id='cell-preview']:popover-open) .mobile-bar {
       transition: none;
@@ -1653,6 +1687,67 @@
     }
     .ftr__legal {
       border: 0;
+    }
+  }
+}
+
+/* Отклик каркаса — hover, :active и состояния, которые ставит L2 (мега открыта, шапка спрятана): вне критического CSS
+   (инлайн T08 ≤ 9 КБ, ревью core r3 perf п. 1) — до прихода site.css навести и открыть нечего. Слои — прежние: base
+   и layout, правила зон в своих слоях перебивают их так же, как раньше */
+@layer base {
+  @media (hover: hover) and (pointer: fine) {
+    a:hover,
+    .btn--tertiary:hover {
+      text-decoration-thickness: 2px;
+    }
+    .btn--primary:hover {
+      --btn-bg: var(--color-primary-hover);
+    }
+    .btn--secondary:hover {
+      --btn-bg: var(--chalk-100);
+    }
+    .btn--on-dark:hover {
+      --btn-bg: var(--chalk-0);
+    }
+  }
+  .btn--primary:active {
+    --btn-bg: var(--color-primary-active);
+  }
+  .btn--secondary:active {
+    --btn-bg: var(--chalk-200);
+  }
+}
+@layer layout {
+  .hdr__item--more[aria-expanded='true']::after {
+    rotate: -135deg;
+    translate: 0 1px;
+  }
+  .hdr__item--more[aria-expanded='true'] {
+    text-decoration-color: currentColor;
+  }
+  @media (width < 64em) {
+    .site-header.is-hidden {
+      translate: 0 -100%;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hdr__item:hover,
+    .hdr__write:hover {
+      text-decoration-color: currentColor;
+    }
+    .crumbs a:hover {
+      text-decoration: underline 2px;
+      text-underline-offset: 0.2em;
+    }
+    @media (width >= 64em) {
+      .subnav__item:not([aria-current]):hover {
+        box-shadow: inset 0 -2px var(--chalk-300);
+      }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .hdr__item {
+        transition: text-decoration-color var(--dur-2) var(--ease-out);
+      }
     }
   }
 }

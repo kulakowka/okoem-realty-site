@@ -23,7 +23,7 @@
 //     крошек; ревью complex r1 design). В _astro/*.css и инлайн-<style> — обратно в шорткат + longhand.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -217,20 +217,51 @@ export const CSS_TARGETS = {
   safari: (17 << 16) | (4 << 8),
   ios_saf: (17 << 16) | (4 << 8),
 };
-/** Критический CSS не всем страницам: шапка над hero с ◀ (прозрачная, CTA Primary по hero-passed) и служебный hero */
-export const OPT_CSS = [
-  { file: 'hero.css', test: (/** @type {string} */ html) => /\sdata-hero-cta[\s>=]|\ssite-header--over[\s"]/.test(html) },
-  { file: 'site-hero.css', test: (/** @type {string} */ html) => /\sclass="(?:[^"]*\s)?site-hero[\s"]/.test(html) },
-];
+/** Класс в разметке: `class="… name …"` (не префикс другого класса и не текст) */
+export const hasClass = (/** @type {string} */ name) => {
+  const re = new RegExp(`\\sclass="(?:[^"]*\\s)?${name}[\\s"]`);
+  return (/** @type {string} */ html) => re.test(html);
+};
 export const OPT_DIR = new URL('../src/components/layout/critical/', import.meta.url);
-const optMin = new Map();
-/** Минифицированный модуль (как у Vite: lightningcss, те же цели) */
-export function optCss(file) {
-  if (!optMin.has(file))
-    optMin.set(
-      file,
-      transform({ filename: file, code: readFileSync(new URL(file, OPT_DIR)), minify: true, targets: CSS_TARGETS }).code.toString(),
+const STYLES = new URL('../src/styles/', import.meta.url);
+/**
+ * Критический CSS не всем страницам (шаг 2b): каркас — components/layout/critical/*.css, зоны — styles/<зона>/opt/<класс>.css
+ * (в инлайн, только если класс есть в разметке; просьба content — таблицы текстов не в site.css). Шапка над фото-hero
+ * и CTA по hero-passed — страницам с прозрачной шапкой или ◀ при нефиксированном CTA: лоты T07, T08, T08t с ◀ за них не
+ * платят (CTA там всегда Secondary, ревью core r3 perf п. 1)
+ * @type {{ file: string, url: URL, test: (html: string) => boolean }[]}
+ */
+export const OPT_CSS = [
+  {
+    file: 'hero.css',
+    test: (html) => /\ssite-header--over[\s"]/.test(html) || (/\sdata-hero-cta[\s>=]/.test(html) && !/\shdr__cta--fixed[\s"]/.test(html)),
+  },
+  { file: 'site-hero.css', test: hasClass('site-hero') },
+  { file: 'chips.css', test: hasClass('chips') }, // лента чипов: карта, подборки, фильтры — не лоты
+  { file: 'cookie.css', test: (html) => /<cookie-banner[\s>]/.test(html) }, // только при PUBLIC_YM_ID (D42)
+]
+  .map((o) => ({ ...o, url: new URL(o.file, OPT_DIR) }))
+  .concat(zoneOpt());
+/** styles/<зона>/opt/<класс>.css → по классу в разметке */
+function zoneOpt() {
+  const root = fileURLToPath(STYLES);
+  return readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(root, d.name, 'opt')))
+    .flatMap((d) =>
+      readdirSync(join(root, d.name, 'opt'))
+        .filter((f) => f.endsWith('.css'))
+        .sort()
+        .map((f) => ({ file: `${d.name}/opt/${f}`, url: new URL(`${d.name}/opt/${f}`, STYLES), test: hasClass(f.slice(0, -4)) })),
     );
+}
+const optMin = new Map();
+/** Минифицированный модуль (как у Vite: lightningcss, те же цели); file — имя из OPT_CSS */
+export function optCss(file) {
+  if (!optMin.has(file)) {
+    const o = OPT_CSS.find((x) => x.file === file);
+    if (!o) throw new Error(`[opt-css] нет модуля ${file}`);
+    optMin.set(file, transform({ filename: file, code: readFileSync(o.url), minify: true, targets: CSS_TARGETS }).code.toString());
+  }
   return optMin.get(file);
 }
 /** Сразу за строкой порядка слоёв первого инлайн-<style> (раньше неё @layer layout переставил бы слои) */

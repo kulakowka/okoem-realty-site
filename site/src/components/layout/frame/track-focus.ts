@@ -25,7 +25,7 @@ export function initFocusReturn() {
     (e) => {
       const b = (e.target as Element).closest?.<HTMLElement>('[commandfor]');
       const id = b?.getAttribute('commandfor');
-      if (b && id && /^(show-modal|toggle-popover|show-popover)$/.test(b.getAttribute('command') ?? '')) by.set(id, b);
+      if (b && id && /^(show-modal|(toggle|show)-popover)$/.test(b.getAttribute('command') ?? '')) by.set(id, b);
     },
     true,
   );
