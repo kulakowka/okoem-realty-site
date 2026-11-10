@@ -58,6 +58,12 @@ describe('порты: CLI на нарочно сломанных страниц�
       '/w.png': white,
       '/hero-bad/': hero('#f4f4f4'),
       '/hero-ok/': hero('#191c18'),
+      // светлый текст на кадре, но под фиксированным баром — пользователь его не видит (просьба complex 10.11)
+      '/hero-bar/': page(
+        `<main id="main"><div style="position:relative;width:400px;height:300px"><img src="/w.png" width="400" height="300" alt="">
+        <p style="position:absolute;top:20px;left:20px;margin:0;font:16px/20px sans-serif;color:#f4f4f4">Метка кадра под баром</p></div></main>
+        <div class="bar" style="position:fixed;top:0;left:0;right:0;height:60px;background:#191c18;z-index:5"></div>`,
+      ),
       '/crumbs-bad/': page(
         `<header class="site-header" style="position:sticky;top:0;height:80px;background:#fff;z-index:2"><a href="/">Окоём</a></header>
          <nav class="crumbs" style="margin-top:-60px;position:relative"><ol><li><a href="/zhk/">Проекты</a></li><li aria-current="page">ЖК</li></ol></nav><main id="main"><h1>ЖК</h1></main>`,
@@ -92,6 +98,8 @@ describe('порты: CLI на нарочно сломанных страниц�
     expect(bad.stdout).toMatch(/\[photocontrast\] «Окоём — дом с горизонтом» 16 px: p5 1\.\d\d < 4\.5/);
     const ok = await cli('photocontrast', fx.base, '/hero-ok/', '--sizes', '1280x720');
     expect(ok.stdout).toMatch(/✓ photocontrast: страниц × окон 1, участков на фото 1, ошибок 0/);
+    const bar = await cli('photocontrast', fx.base, '/hero-bar/', '--sizes', '1280x720');
+    expect(bar.stdout).toMatch(/✓ photocontrast: страниц × окон 1, участков на фото 0, ошибок 0/);
   }, 60_000);
   it('glyphs: шрифты репозитория и страница без шрифтов проекта — 0', async () => {
     const r = await cli('glyphs', fx.base, '/hyphen-bad/', '--widths', '360');

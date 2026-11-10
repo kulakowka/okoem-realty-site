@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { checkPage, LAYER_ORDER, layerOrder, mediaMatches, OVER, PAGE_BUDGET, urlOf } from './budget.mjs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  checkPage,
+  checkVideo,
+  chunkGraph,
+  dynamicImports,
+  frameShares,
+  islandIssues,
+  L2_SHARES,
+  LAYER_ORDER,
+  layerOrder,
+  mediaMatches,
+  OVER,
+  PAGE_BUDGET,
+  sourceShares,
+  staticImports,
+  urlOf,
+} from './budget.mjs';
 
 const css = new Map([
   ['/_astro/site.a1.css', 6 * 1024],
@@ -156,4 +175,91 @@ it('urlOf: файл dist → URL', () => {
   expect(urlOf('/d', '/d/index.html')).toBe('/');
   expect(urlOf('/d', '/d/zhk/tz/index.html')).toBe('/zhk/tz/');
   expect(urlOf('/d', '/d/404.html')).toBe('/404.html');
+});
+
+describe('budget: острова §7.3 Ж с import() (ревью qa r1 P1-4, P1-21)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'okoem-astro-'));
+  const put = (name: string, body: string) => writeFileSync(join(dir, name), body);
+  // оболочка грузит движок и chess через import(`…`) (Rolldown — бэктики), у движка — свои статические зависимости
+  put('lot-filter.A.js', 'const m=()=>import(`./chess.B.js`),e=()=>import("./engine.C.js");export{m,e}');
+  put('engine.C.js', `import{a}from"./data.D.js";import {b} from './frame.F.js';const x=()=>import('./extra.E.js');${'q'.repeat(10)}`);
+  put('chess.B.js', 'import{a}from"./data.D.js";');
+  put('data.D.js', 'export const a=1;');
+  put('extra.E.js', 'export const z=2;');
+  put('frame.F.js', 'export const b=3;');
+  it('staticImports / dynamicImports: любые кавычки и бэктики', () => {
+    expect(dynamicImports('import(`./a.js`);import("./b.js");import( \'./c.js\' )')).toEqual(['a.js', 'b.js', 'c.js']);
+    expect(staticImports('import{a}from"./x.js";export*from`./y.js`;import "./z.js"')).toEqual(['x.js', 'y.js', 'z.js']);
+  });
+  it('граф: оболочка — статика, режимы — import() со всем достижимым; чанки каркаса L2 не считаются', () => {
+    const g = chunkGraph(dir, 'lot-filter.A.js', new Map(), new Set(['frame.F.js']));
+    expect(g.static.files).toEqual(['lot-filter.A.js']);
+    expect(Object.keys(g.modes).sort()).toEqual(['chess', 'engine']);
+    expect(g.modes.engine.files.sort()).toEqual(['data.D.js', 'engine.C.js', 'extra.E.js']);
+    expect(g.modes.chess.files.sort()).toEqual(['chess.B.js', 'data.D.js']);
+    expect(g.files).not.toContain('frame.F.js');
+  });
+  it('[island]: lot-filter — оболочка ≤ 3, движок ≤ 5, chess ≤ 4,5; прочие — оболочка + худший режим ≤ бюджета', () => {
+    const g = (shell: number, modes: Record<string, number>) => ({
+      files: [],
+      br: 0,
+      static: { files: [], br: shell * 1024 },
+      modes: Object.fromEntries(Object.entries(modes).map(([k, v]) => [k, { files: [], br: v * 1024 }])),
+    });
+    expect(islandIssues('lot-filter', g(0.3, { engine: 4.9, chess: 4.1 }), 8)).toEqual([]);
+    expect(islandIssues('lot-filter', g(0.31, { engine: 13.42, chess: 9.21 }), 8)).toEqual([
+      '[island] lot-filter: движок 13.42 КБ > 5 (engine 13.42)',
+      '[island] lot-filter mode="chess": 9.52 КБ > 4.5 (оболочка 0.31 + chess 9.21)',
+    ]);
+    // ревью convert r1: lead-form 5,65 + payload 1,70 — в отчёте было 5,65
+    expect(islandIssues('lead-form', g(5.65, { payload: 1.7 }), 6)).toEqual([
+      '[island] lead-form: 7.35 КБ > 6 (оболочка 5.65 + import() payload 1.70; режимы: payload 1.70)',
+    ]);
+    expect(islandIssues('mortgage-calc', g(3.33, {}), 3.4)).toEqual([]);
+  });
+});
+
+describe('budget [video]: файлы V1 в dist по §6.1 (ревью qa r2 P2-9)', () => {
+  it('h264-1080 ≤ 1,5 МБ, av1-1080 ≤ 0,9 МБ; чужой кодек — ошибка; нет каталога — нечего проверять', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-video-'));
+    try {
+      const v = join(dir, 'video');
+      mkdirSync(v);
+      const mb = (n: number) => Buffer.alloc(Math.round(n * 1024 * 1024));
+      writeFileSync(join(v, 'v1.0123abcd.h264-1080.mp4'), mb(1.4));
+      writeFileSync(join(v, 'v1.0123abcd.av1-1080.mp4'), mb(0.95));
+      writeFileSync(join(v, 'v1.0123abcd.vp9-720.mp4'), mb(0.1));
+      expect(checkVideo(v).sort()).toEqual([
+        '[video] /video/v1.0123abcd.av1-1080.mp4: 0.95 МБ > 0.9 (§6.1)',
+        '[video] /video/v1.0123abcd.vp9-720.mp4: кодек вне h264-1080 · av1-1080',
+      ]);
+      expect(checkVideo(join(dir, 'нет'))).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('budget [frame] по долям D107 (ревью core r1 perf)', () => {
+  // VLQ: «AAAA» — col 0, src 0; «GCAA» — col +3, src +1; «ADAA» — col 0, src −1; «EAAA» — col +2
+  const map = { sources: ['src/lib/a.ts', 'src/components/forms/frame.ts'], mappings: 'AAAA,GCAA;ADAA;EAAA' };
+  it('sourceShares: знаки строки — источнику сегмента до следующего, до первого сегмента — «?»', () => {
+    expect(Object.fromEntries(sourceShares('abcdef\nxyz\n12345', map))).toEqual({
+      'src/lib/a.ts': 3 + 3 + 3,
+      'src/components/forms/frame.ts': 3,
+      '?': 2,
+    });
+  });
+  it('frameShares: br доли пропорционально знакам; без .map — null (доли не меряются)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-frame-'));
+    try {
+      writeFileSync(join(dir, 'frame.A.js'), 'abcdef\nxyz');
+      expect(frameShares(dir, ['frame.A.js'], 900)).toBeNull();
+      writeFileSync(join(dir, 'frame.A.js.map'), JSON.stringify({ ...map, mappings: 'AAAA,GCAA;ADAA' }));
+      expect(frameShares(dir, ['frame.A.js'], 900)).toEqual({ forms: 300, core: 600 });
+      expect(L2_SHARES.core + L2_SHARES.forms).toBeCloseTo(3.4, 5);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { clsOf, intentOf, jsBudget, judge, kindOf, summarize } from './transfer-lib.mjs';
+import { clsOf, domBudget, intentOf, intentTotal, isQuery, jsBudget, judge, kindOf, splitQuery, summarize } from './transfer-lib.mjs';
 import { fixtureDist, page } from './fixture-dist.ts';
 
 const run = promisify(execFile);
@@ -45,10 +45,22 @@ describe('transfer: сводка и бюджеты 60 §60.14', () => {
     ).toEqual({
       js: 4,
       json: 2,
+      files: { '/_astro/island.js': 4096 },
     });
+    // сумма намерений — без повторов: общий движок в двух холодных сценариях считается раз
+    expect(
+      intentTotal([
+        { js: 14, files: { '/_astro/engine.js': 10 * 1024, '/_astro/a.js': 4 * 1024 } },
+        { js: 12, files: { '/_astro/engine.js': 10 * 1024, '/_astro/b.js': 2 * 1024 } },
+        { js: 3 },
+      ]),
+    ).toBe(19);
   });
   it('бюджеты по шаблону: старт T15 — 11, T18 и прочие — 6; ошибки по каждому правилу', () => {
     expect(jsBudget('T15')).toEqual([11, 8]);
+    // заход с `?` — бюджеты T15, а не «прочие» 6/6 и 1000 (ревью qa r1 P1-2)
+    expect(jsBudget('T15q')).toEqual([11, 8]);
+    expect(domBudget('T15q')).toBe(1400);
     expect(jsBudget('T18')).toEqual([6, 6]);
     expect(jsBudget(null)).toEqual([6, 6]);
     const sum = { startJs: 7, startJson: 0, fonts: 71, traffic: 950, third: ['cdn.example'], byKind: {} };
@@ -100,4 +112,19 @@ describe('transfer: CLI на нарочно сломанной странице'
       await fx.stop();
     }
   }, 90_000);
+});
+
+describe('T15q: заход с ? (D46)', () => {
+  it('JS сверх каркаса до тишины сети — намерение query, старт — каркас; JSON — в намерении', () => {
+    const sum = { startJs: 17.7, startJson: 6.6, fonts: 40, traffic: 300, third: [], byKind: {} };
+    const q = splitQuery(sum, 4.2);
+    expect(q.sum.startJs).toBe(4.2);
+    expect(q.intent).toEqual({ id: 'query', js: 17.7 - 4.2, json: 6.6 });
+    expect(isQuery('T15q')).toBe(true);
+    expect(isQuery('T15')).toBe(false);
+    // опыт ревью на .builds/catalog: [js-start] 17,7 > 6 и [dom] 1216 ≥ 1150 — ложные; верно — [js-intent] query > 8
+    const j = judge({ t: 'T15q', form: 'mobile', dom: 1216, cls: 0, sum: q.sum, intents: [q.intent] });
+    expect(j.errors).toEqual(['[js-intent] query: 13.5 КБ > 8']);
+    expect(j.warnings).toEqual([]);
+  });
 });

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { goodFiles, goodPubs, page, prose, writeSite } from '../seo/fixtures/mini-site.mjs';
 import { baseContext, parsePage } from './seo-assert.mjs';
-import { facetTextWords, mainText, phraseCount, run } from './uniqueness.mjs';
+import { SHINGLE, facetTextWords, handwrittenWords, mainText, phraseCount, run, shingles } from './uniqueness.mjs';
 
 type Files = Record<string, string | Buffer>;
 type Opts = Parameters<typeof baseContext>[0];
@@ -35,8 +35,8 @@ describe('uniqueness', () => {
   it('[text] два ЖК с одним текстом — ниже 0,8; разные тексты проходят', () => {
     const same = gate((f) => (f['zhk/kopiya/index.html'] = zhk('kopiya', 1)));
     expect(same.errors.filter((e) => e.startsWith('[text]'))).toEqual([
-      '[text] /zhk/kopiya/: ЖК: уникальность против /zhk/tihiy-zaton/ 0.00 < 0.8',
-      '[text] /zhk/tihiy-zaton/: ЖК: уникальность против /zhk/kopiya/ 0.01 < 0.8',
+      '[text] /zhk/kopiya/: ЖК: копия /zhk/tihiy-zaton/ — сырой текст совпал на 100 % (уникальность 0.00)',
+      '[text] /zhk/tihiy-zaton/: ЖК: копия /zhk/kopiya/ — сырой текст совпал на 99 % (уникальность 0.01)',
     ]);
     const diff = gate((f) => (f['zhk/drugoy/index.html'] = zhk('drugoy', 2)));
     expect(diff.errors).toEqual([]);
@@ -97,6 +97,7 @@ describe('uniqueness', () => {
     const slugOf = (id: string) => (id === 'tz' ? 'tihiy-zaton' : undefined);
     const r = gate(undefined, { landings }, { contentDir: dir, slugOf });
     expect(r.errors).toEqual([
+      '[words] /zhk/tihiy-zaton/: рукописных 1 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13)',
       '[facet-text] /zhk/tihiy-zaton/kvartiry/3-komnatnye/: текст 20 слов < 80',
       '[facet-text] /kvartiry/penthausy/: нет текста (pages/kvartiry/penthausy.md)',
     ]);
@@ -111,5 +112,235 @@ describe('uniqueness', () => {
     );
     expect(mainText(p)).toBe('Заголовок Текст страницы');
     expect(phraseCount('Квартиры в ЖК «А». Квартиры в ЖК «А»!', 'квартиры в жк а')).toBe(2);
+  });
+});
+
+describe('uniqueness: ревью r1', () => {
+  it('[words]: H1 в <header> статьи и концовка в <footer> статьи — текст; шапка и футер сайта — нет', () => {
+    const p = parsePage(
+      '<body><header class="site-header"><p>шапка сайта</p></header><main><article><header><h1>Заголовок статьи</h1></header><p>текст</p><footer><p>концовка новости</p></footer></article></main><footer class="ftr"><p>футер</p></footer></body>',
+      '/novosti/x/',
+    );
+    expect(mainText(p)).toBe('Заголовок статьи текст концовка новости');
+  });
+  it('[text] T07: блоки ЖК (≥ 75 % страниц своего ЖК) и оговорки — шаблон подгруппы, не копия', () => {
+    const plan = (zhk: string, slug: string, seed: number, block: string, legal = '') =>
+      page({
+        path: `/zhk/${zhk}/planirovki/${slug}/`,
+        title: `Планировка ${slug} в ЖК «${zhk}» · демо`,
+        h1: `Планировка ${slug} ${zhk}`,
+        main: `<p>${prose(140, seed)}</p><section>${block}</section>${legal}`,
+      });
+    const add = (dz: boolean) => (f: Files) => {
+      ['3e-64m', '3e-82m', '4e-108m', '4e-126m'].forEach((s, i) => {
+        const legal = dz ? `<p class="disclaimer" data-disclaimer="zhk" data-queues="vl-1">${prose(60, 77)}</p>` : '';
+        f[`zhk/vysokiy-lug/planirovki/${s}/index.html`] = plan('vysokiy-lug', s, 30 + i, prose(120, 99), legal);
+        f[`zhk/tihiy-zaton/planirovki/${s}/index.html`] = plan('tihiy-zaton', s, 40 + i, prose(120, 98));
+      });
+    };
+    const r = gate(add(true));
+    expect(r.errors.filter((e) => e.startsWith('[text]'))).toEqual([]);
+    expect(r.warnings.filter((e) => e.startsWith('[text]'))).toEqual([]);
+    // копия текста внутри ЖК по-прежнему видна
+    const copy = gate((f) => {
+      add(false)(f);
+      f['zhk/vysokiy-lug/planirovki/3e-82m/index.html'] = plan('vysokiy-lug', '3e-82m', 30, prose(120, 99));
+    });
+    expect(copy.errors.filter((e) => e.startsWith('[text]'))).toEqual([
+      '[text] /zhk/vysokiy-lug/planirovki/3e-64m/: планировки: копия /zhk/vysokiy-lug/planirovki/3e-82m/ — сырой текст совпал на 99 % (уникальность 0.01)',
+      '[text] /zhk/vysokiy-lug/planirovki/3e-82m/: планировки: копия /zhk/vysokiy-lug/planirovki/3e-64m/ — сырой текст совпал на 99 % (уникальность 0.01)',
+    ]);
+  });
+});
+
+describe('uniqueness: ревью r2 — массовые дубли, шаблон подгруппы, рукописные минимумы', () => {
+  const SLUGS = Array.from({ length: 13 }, (_, i) => `${(i % 5) + 2}e-${40 + i}m`);
+  const plan = (zhk: string, slug: string, body: string) =>
+    page({
+      path: `/zhk/${zhk}/planirovki/${slug}/`,
+      title: `Планировка ${slug} · демо`,
+      h1: `Планировка ${slug} ${zhk}`,
+      main: `<p>${body}</p>`,
+    });
+  /** 13 T07 «Тихого затона» (copies — одинаковых) + 4 T07 «Ольхового яра» */
+  const site = (copies: number) => (f: Files) => {
+    SLUGS.forEach(
+      (s, i) => (f[`zhk/tihiy-zaton/planirovki/${s}/index.html`] = plan('tihiy-zaton', s, prose(150, i < copies ? 500 : 600 + i))),
+    );
+    ['2e-50m', '3e-70m', '4e-90m', '5e-110m'].forEach(
+      (s, i) => (f[`zhk/olhovyy-yar/planirovki/${s}/index.html`] = plan('olhovyy-yar', s, prose(150, 700 + i))),
+    );
+  };
+  const copiesFlagged = (copies: number) =>
+    new Set(
+      gate(site(copies))
+        .errors.filter((e) => /планировки: копия/.test(e))
+        .map((e) => e.split(':')[0]),
+    ).size;
+  it.each([13, 10, 4])('%i из 13 одинаковых T07 — каждая копия ✗ (фильтр шаблона дубль не прячет)', (n) => {
+    expect(copiesFlagged(n)).toBe(n);
+  });
+  it('разные T07 — чисто; минимум отчёта у копий — их сырая уникальность, не 1,00 пустого множества', () => {
+    expect(gate(site(0)).errors.filter((e) => e.startsWith('[text]'))).toEqual([]);
+    expect(gate(site(13)).min.u).toBeLessThan(0.1);
+  });
+  it('шаблон подгруппы — только шингл, общий с T07 другого ЖК; своих шинглов < 30 % — △', () => {
+    const shared = prose(120, 900); // блок на всех T07 обоих ЖК — шаблон
+    const r = gate((f) => {
+      ['2e-50m', '3e-70m', '4e-90m', '5e-110m'].forEach((s, i) => {
+        f[`zhk/tihiy-zaton/planirovki/${s}/index.html`] = plan('tihiy-zaton', s, `${prose(30, 800 + i)} ${shared}`);
+        f[`zhk/olhovyy-yar/planirovki/${s}/index.html`] = plan('olhovyy-yar', s, `${prose(140, 850 + i)} ${shared}`);
+      });
+    });
+    expect(r.errors.filter((e) => e.startsWith('[text]'))).toEqual([]);
+    expect(r.warnings.filter((w) => w.startsWith('[text]')).map((w) => w.replace(/\d+ %/, 'N %'))).toEqual(
+      ['2e-50m', '3e-70m', '4e-90m', '5e-110m'].map(
+        (s) => `[text] /zhk/tihiy-zaton/planirovki/${s}/: планировки: своих шинглов N % < 30 % — текст почти весь из блоков шаблона`,
+      ),
+    );
+  });
+  it('[words] рукописные: T03 ≥ 500 (zhk/{slug}.md), T15 ≥ 150 (pages/kvartiry/index.md); файл чужой зоны до интеграции — △', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-hw-'));
+    dirs.push(dir);
+    writeSite(
+      {
+        'zhk/tihiy-zaton.md': `---\ntitle: x\nfaq: [a]\n---\n<!-- черновик -->\n${prose(480, 1)} {{d 2026-11-14}}\n`,
+        'pages/kvartiry/index.md': `---\ntitle: x\n---\n${prose(160, 2)}\n`,
+      },
+      dir,
+    );
+    expect(handwrittenWords(join(dir, 'zhk/tihiy-zaton.md'))).toBe(481);
+    const r = gate(undefined, {}, { contentDir: dir });
+    expect(r.errors.filter((e) => e.includes('рукописн'))).toEqual([
+      '[words] /zhk/tihiy-zaton/: рукописных 481 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13)',
+    ]);
+    const owner = (rel: string) => (rel.startsWith('src/content/') ? 'content' : null);
+    const early = gate(undefined, { integrated: false, zone: 'complex', ownerOfFile: owner }, { contentDir: dir });
+    expect(early.errors.filter((e) => e.includes('рукописн'))).toEqual([]);
+    expect(early.warnings.filter((e) => e.includes('рукописн'))).toEqual([
+      '[words] /zhk/tihiy-zaton/: рукописных 481 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13) (content ещё не сдала src/content/zhk/tihiy-zaton.md)',
+    ]);
+    // своя зона (content) — ✗ и до интеграции
+    expect(
+      gate(undefined, { integrated: false, zone: 'content', ownerOfFile: owner }, { contentDir: dir }).errors.filter((e) =>
+        e.includes('рукописн'),
+      ),
+    ).toHaveLength(1);
+    writeSite({ 'zhk/tihiy-zaton.md': `---\ntitle: x\n---\n${prose(520, 1)}\n` }, dir);
+    expect(gate(undefined, {}, { contentDir: dir }).errors.filter((e) => e.includes('рукописн'))).toEqual([]);
+  });
+});
+
+describe('uniqueness: границы 50 §50.13 (мутанты r2)', () => {
+  it('шингл — 5 слов: из 5 слов — один, из 6 — два', () => {
+    expect(shingles('раз два три четыре пять').size).toBe(1);
+    expect(shingles('раз два три четыре пять шесть').size).toBe(2);
+    expect(SHINGLE).toBe(5);
+  });
+  it('[words] T16 ≥ 400: 400 — можно, 399 — нет', () => {
+    const t16 = (n: number) =>
+      gate((f) => {
+        f['kvartiry/studii/index.html'] = page({
+          path: '/kvartiry/studii/',
+          title: 'Студии · демо',
+          h1: 'Студии',
+          main: `<p>${prose(n - 1, 4)}</p>`,
+        });
+      }).errors.filter((e) => e.startsWith('[words] /kvartiry/studii/'));
+    expect(t16(400)).toEqual([]);
+    expect(t16(399)).toEqual(['[words] /kvartiry/studii/: слов 399 < 400']);
+  });
+  it('[words] рукописные T03: 500 — можно, 499 — нет', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-hw500-'));
+    dirs.push(dir);
+    const hw = (n: number) => {
+      writeSite({ 'zhk/tihiy-zaton.md': `---\ntitle: x\n---\n${prose(n, 1)}\n` }, dir);
+      return gate(undefined, {}, { contentDir: dir }).errors.filter((e) => e.includes('рукописн'));
+    };
+    expect(hw(500)).toEqual([]);
+    expect(hw(499)).toEqual(['[words] /zhk/tihiy-zaton/: рукописных 499 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13)']);
+  });
+});
+
+describe('uniqueness: границы правил r2 (живые мутанты прогона)', () => {
+  const plan = (zhk: string, slug: string, body: string) =>
+    page({
+      path: `/zhk/${zhk}/planirovki/${slug}/`,
+      title: `Планировка ${slug} · демо`,
+      h1: `Планировка ${slug} ${zhk}`,
+      main: `<p>${body}</p>`,
+    });
+  const SL = ['2e-50m', '3e-70m', '4e-90m', '5e-110m'];
+  const t07 = (r: ReturnType<typeof gate>) => r.errors.filter((e) => e.startsWith('[text]'));
+  it('T07 ≥ 0,4: пара с общим блоком на ½ страниц ЖК — уникальность ≈ 0,35 → ✗ (не копия: сырых общих < 90 %)', () => {
+    const r = gate((f) => {
+      SL.forEach((s, i) => {
+        const shared = i < 2 ? prose(130, 950) : prose(130, 960 + i); // блок только у первых двух — не шаблон (< 75 %)
+        f[`zhk/tihiy-zaton/planirovki/${s}/index.html`] = plan('tihiy-zaton', s, `${prose(70, 900 + i)} ${shared}`);
+        f[`zhk/olhovyy-yar/planirovki/${s}/index.html`] = plan('olhovyy-yar', s, prose(200, 980 + i));
+      });
+    });
+    expect(t07(r)).toEqual([
+      expect.stringMatching(
+        /^\[text\] \/zhk\/tihiy-zaton\/planirovki\/2e-50m\/: планировки: уникальность против \/zhk\/tihiy-zaton\/planirovki\/3e-70m\/ 0\.3\d < 0\.4$/,
+      ),
+      expect.stringMatching(
+        /^\[text\] \/zhk\/tihiy-zaton\/planirovki\/3e-70m\/: планировки: уникальность против \/zhk\/tihiy-zaton\/planirovki\/2e-50m\/ 0\.3\d < 0\.4$/,
+      ),
+    ]);
+  });
+  it('шаблон группы — ≥ 75 %: блок у 3 из 5 подборок (60 %) — не шаблон, уникальность падает', () => {
+    const facets = ['studii', '1-komnatnye', '2-komnatnye', '3-komnatnye'];
+    const r = gate((f) => {
+      facets.forEach((x, i) => {
+        const block = i < 2 ? prose(300, 700) : prose(300, 710 + i);
+        f[`kvartiry/${x}/index.html`] = page({
+          path: `/kvartiry/${x}/`,
+          title: `${x} · демо`,
+          h1: `Подборка ${x}`,
+          main: `<p>${prose(120, 720 + i)} ${block}</p>`,
+        });
+      });
+      f['kvartiry/index.html'] = page({
+        path: '/kvartiry/',
+        title: 'Квартиры · демо',
+        h1: 'Квартиры',
+        main: `<p>${prose(300, 730)} ${prose(300, 700)}</p>`,
+      });
+    });
+    // блок на 3 из 5 страниц группы (2 подборки + T15): < ⌈5 × 0,75⌉ = 4 — в сравнение идёт
+    expect(r.errors.filter((e) => /^\[text\] \/kvartiry\/(studii|1-komnatnye)\/: подборки/.test(e)).length).toBeGreaterThan(0);
+  });
+  it('шаблон подгруппы ЖК (T07) — только шингл, общий с T07 другого ЖК: блок одного ЖК на 4 из 4 — в сравнении', () => {
+    const r = gate((f) => {
+      SL.forEach((s, i) => {
+        f[`zhk/tihiy-zaton/planirovki/${s}/index.html`] = plan('tihiy-zaton', s, `${prose(45, 1000 + i)} ${prose(120, 1100)}`);
+        f[`zhk/olhovyy-yar/planirovki/${s}/index.html`] = plan('olhovyy-yar', s, prose(200, 1200 + i));
+      });
+    });
+    expect(t07(r).filter((e) => e.includes('/zhk/tihiy-zaton/')).length).toBe(12); // 4 × 3 пары < 0,4
+  });
+  it('[words] рукописные T15 ≥ 150 (pages/kvartiry/index.md): 150 — можно, 149 — нет', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-hw150-'));
+    dirs.push(dir);
+    const hw = (n: number) => {
+      writeSite(
+        { 'pages/kvartiry/index.md': `---\ntitle: x\n---\n${prose(n, 2)}\n`, 'zhk/tihiy-zaton.md': `---\n---\n${prose(520, 1)}\n` },
+        dir,
+      );
+      return gate(
+        (f) =>
+          (f['kvartiry/index.html'] = page({
+            path: '/kvartiry/',
+            title: 'Квартиры · демо',
+            h1: 'Квартиры',
+            main: `<p>${prose(320, 5)}</p>`,
+          })),
+        {},
+        { contentDir: dir },
+      ).errors.filter((e) => e.includes('рукописн'));
+    };
+    expect(hw(150)).toEqual([]);
+    expect(hw(149)).toEqual(['[words] /kvartiry/: рукописных 149 < 150 (src/content/pages/kvartiry/index.md, 50 §50.13)']);
   });
 });
