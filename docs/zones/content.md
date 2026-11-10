@@ -286,3 +286,6 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 - accept 2026-11-10 11:53 · `af3a3c5` · verify --zone content: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-10 13:43 · `d7c2441` · verify --zone content: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-10 14:31 · `75a913e` · verify --zone content: ❌ красный (dist-report/verify.md)
+  (красный только `unit` — core `lib/seo.test.ts`, `lib/schema/index.test.ts`, `[desc-all]` T22/T23a без `entry`: правка core не в `main`; прочие гейты — `--keep-going` в таблице «правки ревью r1, повтор»)
