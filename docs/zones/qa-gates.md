@@ -9,13 +9,15 @@
 | Проверка | Итог |
 |---|---|
 | Незакоммиченное с 04.11 | ✅ коммит `граничные тесты живых мутантов r2` (тесты feeds-assert и uniqueness); мутант «кухня — из lotView» возвращён в `mutants.json` и убит (тест на заглушке данных, где Unit ≠ lotView: на настоящих 627 лотах значения совпадают — там мутант эквивалентный) |
-| `git merge main` | ✅ без конфликтов (27 файлов plans/core) |
-| `astro check` | ✅ 0 / 0 / 0 (345 файлов) |
-| vitest | ✅ весь проект — 77 файлов, 2 6xx ✓ · 3 skip; `feeds-assert.test.ts` — 88 ✓ за ≈ 12 с (было 78 за 34 с и FAIL на `afterAll` под нагрузкой) |
+| `git merge main` | ✅ дважды без конфликтов: plans/core, затем синк qa и qa-gates (`324c289`). Новый `known.test` qa (`playwright test --list`) падал на `e2e/seo/meta-ctx.ts` без сборки — `distFiles()` теперь пуст без dist |
+| `astro check` | ✅ 0 / 0 / 0 (359 файлов) |
+| vitest | ✅ весь проект — 82 файла, 2 700 ✓ · 3 skip; своих — seo-assert 126, lint-ads 222, feeds-assert 88, lint-content 57, link-graph 28, uniqueness 28, seo-lock 9 — 558 (было 512); `feeds-assert.test.ts` — ≈ 12 с (было 34 с и FAIL на `afterAll` под нагрузкой) |
 | Мутанты | `mutants.json` 178 (было 94): + 84 ревью r1·10.11 — все убиты (`mutate.mjs --manual --grep 'r1·10.11'`); живые r2 ревью (23 из 47) — все в каталоге и убиты; эквивалентный «квиз с 8» снят (min(23, n) = min(24, n) при n ≤ 23) |
 | Прогон 6 гейтов по сборкам зон (`--zone z --root .wt/z/site`) | новых ложных ✗ нет: complex uniqueness 6 → **0** (△ «content ещё не сдала тексты»), catalog seo-assert «одна правда» PlanCard — 36 △ «заглушка lot (D125)», catalog uniqueness SG T05 3 → △; convert feeds-assert 1 425 ✗ — сборка convert старше её же рабочей копии (YRL старого генератора: «г. о.» в locality-name), lot 670 ✗ canonical — core; lint-content 2 ✗ `[d37]` у всех — core |
 | e2e по сборкам зон | convert: `legal/forms` 6 из 6 ✓ (`/kontakty/`, `/partneram/`); catalog: `legal/clones` 3 из 3 ✓ (+ `/kvartiry/?zhk=tz&rooms=2`) |
-| zone-guard qa-gates | см. «Accept» ниже |
+| zone-guard qa-gates | ✅ 22 файла, меток TODO 0, ждут зону 0 |
+| Accept | ✅ `69e43a0` — verify --zone зелёный за 418 с: unit 2 700/2 703, e2e ✓ 101 · ✗ 27 известных (known.json, чужие) |
+| Витрина `/dev/qa-gates/` (astro dev 4312; 360 и 1440, глазами) | ✅ 10 гейтов, «одна правда» в подписи seo-assert; переполнения нет |
 
 ### По находкам
 
@@ -381,3 +383,5 @@ BASE_URL=https://localhost:4412 OUT_DIR=../.builds/qa-gates npx playwright test 
 - accept 2026-11-03 23:14 · `c564946` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-03 23:53 · `0b1b0a5` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-10 12:50 · `69e43a0` · verify --zone qa-gates: ✅ зелёный (dist-report/verify.md)
