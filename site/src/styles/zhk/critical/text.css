@@ -67,7 +67,7 @@
       line-height: var(--lh-display);
     }
     /* первое слово — своей строкой: число строк H1 не зависит от подмены шрифта (CLS) */
-    .hub-h1__tail {
+    .hero__h1-tail {
       display: block;
     }
   }
