@@ -101,7 +101,7 @@ export function clientCatalog(cat: Catalog): ClientCatalog {
   return {
     v: 3,
     asOf: cat.asOf,
-    fam: familyLimitPrice(),
+    fam: familyLimitPrice(cat),
     dict: { zk, b, fp, fin: FINISH_IDS, vw: VIEW_IDS, ft: FEATURES, pm },
     cols: CLIENT_COLS,
     rows,

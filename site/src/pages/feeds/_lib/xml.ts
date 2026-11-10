@@ -33,7 +33,10 @@ export function serialize(root: XNode): string {
   const walk = (n: XNode, depth: number) => {
     const pad = ' '.repeat(depth);
     const attrs = Object.entries(n.attrs)
-      .map(([k, v]) => ` ${k}="${esc(v)}"`)
+      .map(([k, v]) => {
+        if (CONTROL.test(v)) throw new Error(`xml: управляющий символ в атрибуте ${k} <${n.name}>`);
+        return ` ${k}="${esc(v)}"`;
+      })
       .join('');
     if (!n.children.length) out.push(`${pad}<${n.name}${attrs}/>`);
     else if (n.children.every((c) => typeof c === 'string')) {
@@ -101,7 +104,11 @@ export function parse(xml: string): XNode {
         const end = xml.indexOf('"', i + 2);
         if (end < 0) throw new Error(`xml: незакрытый атрибут ${k}`);
         if (k in node.attrs) throw new Error(`xml: повтор атрибута ${k}`);
-        node.attrs[k] = unesc(xml.slice(i + 2, end), i);
+        const raw = xml.slice(i + 2, end);
+        // XML 1.0: в значении атрибута нет «<» и управляющих символов (xmllint такой файл отвергает)
+        if (raw.includes('<')) throw new Error(`xml: «<» в атрибуте ${k} около ${i}`);
+        if (CONTROL.test(raw)) throw new Error(`xml: управляющий символ в атрибуте ${k} около ${i}`);
+        node.attrs[k] = unesc(raw, i);
         i = end + 1;
       }
       const parent = stack.at(-1);

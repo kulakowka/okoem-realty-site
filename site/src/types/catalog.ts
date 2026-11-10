@@ -964,7 +964,8 @@ export interface ZhkView {
   conceptQueues: string[];
   readyQuarter: string | null; // ближайший ввод строящейся очереди
   keysQuarter: string | null; // ближайшие ключи по ДДУ
-  salesStart: string | null; // presale
+  /** presale — ближайший старт очереди; sale — старт очереди в последние 30 дней (бейдж 30 §30.10); иначе null */
+  salesStart: string | null;
   counts: { units: number; townhouses: number; free: number; reserved: number; freeTownhouses: number };
   priceFrom: number | null; // минимум свободных; presale — цена со старта
   priceTo: number | null;

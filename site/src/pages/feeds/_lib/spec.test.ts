@@ -188,6 +188,24 @@ describe('spec.ts YRL: каждое правило ловит свою поло�
     expect(yrlErrors(geo)).toContainEqual(`offer ${A}: координаты вне prod`);
     expect(checkYrl(serialize(geo), { coords: true })).toEqual([]);
   });
+  it('управляющие символы XML 1.0 — и в тексте, и в атрибутах: serialize бросает, parse и checkYrl — ошибка', () => {
+    const bad = edit(base, offerId(A), (o) => ({ ...o, attrs: { 'internal-id': 'a\u0001b' } }));
+    expect(() => serialize(bad)).toThrow(/управляющий символ в атрибуте internal-id <offer>/);
+    expect(() => serialize(inOffer(base, A, 'type', setText('прод\u000bажа')))).toThrow(/управляющий символ в <type>/);
+    // руками собранный XML: самопроверка фида не пропускает то, что отвергнет xmllint
+    const xml = serialize(base);
+    for (const [from, to, why] of [
+      [`internal-id="${A}"`, `internal-id="${A}\u0001"`, /управляющий символ в атрибуте internal-id/],
+      [`internal-id="${A}"`, `internal-id="${A}\uFFFE"`, /управляющий символ в атрибуте internal-id/],
+      [`internal-id="${A}"`, `internal-id="${A}<"`, /«<» в атрибуте internal-id/],
+      ['<type>продажа</type>', '<type>прод\u0008ажа</type>', /управляющий символ около/],
+    ] as const) {
+      expect(xml).toContain(from);
+      expect(checkYrl(xml.replace(from, to)), to).toEqual([expect.stringMatching(why)]);
+    }
+    // допустимые пробельные \t \n \r в атрибуте — не ошибка
+    expect(() => parse(xml.replace(`internal-id="${A}"`, `internal-id="${A}\t"`))).not.toThrow();
+  });
 });
 
 // ── YML: весь фид (26 офферов) ──

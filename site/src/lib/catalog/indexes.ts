@@ -9,6 +9,7 @@ import { expand } from '../legend.ts';
 import { TIP, url, type Tip } from '../routes.ts';
 import {
   DATA_DIR,
+  explication,
   finishLabel,
   getCatalog,
   isUnit,
@@ -193,31 +194,82 @@ export function lotStats(set: readonly Unit[], cat: Catalog = getCatalog()): Lot
 /** «от 19,5 млн ₽» = ceil(min/1e5)/10 */
 export const fromLabel = (min: number) => fromMln(min);
 
-/** Похожие: тот же ЖК, ± 15 % площади, ± 20 % цены, со страницей; ближе по цене — раньше */
+/**
+ * Похожие (B20 на T08, D90 п. 3 — 4 карточки): свободные лоты, ближе по цене — раньше. Ступени, пока не набрано n:
+ * 0 — тот же ЖК и вид, ± 15 % площади, ± 20 % цены (10 §10.26); 1 — тот же ЖК и вид, та же комнатность по ДДУ;
+ * 2 — другой ЖК, тот же вид и комнатность, ± 20 % цены (у сданного — только сданные: «ключи сразу»);
+ * 3 — тот же ЖК и вид; 4 — тот же ЖК, другой вид (ТХ в продаже — единицы).
+ */
 export function similar(lot: Unit, n = 8, cat: Catalog = getCatalog()): Unit[] {
-  return lotsOf({ projectId: lot.projectId, scope: 'pages' }, cat)
-    .filter((u) => u.id !== lot.id && Math.abs(u.area / lot.area - 1) <= 0.15 && Math.abs(u.price / lot.price - 1) <= 0.2)
-    .sort((a, b) => Math.abs(a.price - lot.price) - Math.abs(b.price - lot.price) || (a.id < b.id ? -1 : 1))
-    .slice(0, n);
-}
-
-/** «Эта планировка на других этажах» — ≤ 8 строк по этажу */
-export function sameLayoutOtherFloors(lot: Unit, cat: Catalog = getCatalog()): Unit[] {
-  return lotsOf({ floorPlanId: lot.floorPlanId, scope: 'pages' }, cat)
+  const built = (u: Unit) => u.saleState === 'built';
+  const near = (u: Unit) => Math.abs(u.price / lot.price - 1) <= 0.2;
+  const tier = (u: Unit): number => {
+    const own = u.projectId === lot.projectId;
+    if (u.kind !== lot.kind) return own ? 4 : 5;
+    if (own) return Math.abs(u.area / lot.area - 1) <= 0.15 && near(u) ? 0 : u.roomsLegal === lot.roomsLegal ? 1 : 3;
+    return u.roomsLegal === lot.roomsLegal && near(u) && (!built(lot) || built(u)) ? 2 : 5;
+  };
+  return lotsOf({}, cat)
     .filter((u) => u.id !== lot.id)
-    .sort((a, b) => a.floor - b.floor || (a.id < b.id ? -1 : 1))
-    .slice(0, 8);
+    .map((u) => ({ u, t: tier(u), d: Math.abs(u.price - lot.price) }))
+    .filter((x) => x.t < 5)
+    .sort((a, b) => a.t - b.t || a.d - b.d || (a.u.id < b.u.id ? -1 : 1))
+    .slice(0, n)
+    .map((x) => x.u);
 }
 
-/** Квантили P20…P80 цен свободных (до 20 млн — шаг 1 млн, дальше 5 млн) и порог VIP */
-export function quizBuckets(cat: Catalog = getCatalog()): { edges: number[]; vipFrom: number } {
-  const prices = lotsOf({}, cat)
-    .map((u) => u.price)
-    .sort((a, b) => a - b);
-  const q = (p: number) => prices[Math.min(prices.length - 1, Math.floor(p * prices.length))] ?? 0;
-  const round = (v: number) => (v < 20e6 ? Math.round(v / 1e6) * 1e6 : Math.round(v / 5e6) * 5e6);
-  return { edges: [...new Set([0.2, 0.4, 0.6, 0.8].map((p) => round(q(p))))], vipFrom: cat.company.sales.vipThreshold };
+/**
+ * «Эта планировка на других этажах» (20 §20.10 п. 5, D90 п. 3): та же FloorPlan со страницей, этаж ≠ свой; сначала
+ * свой стояк, потом свой корпус, потом прочие, внутри — ближе по этажу. В таблице нет корпуса, поэтому пара
+ * «№ · этаж» не повторяется. ≤ 8 строк по этажу (у ТХ этаж один — пусто).
+ */
+export function sameLayoutOtherFloors(lot: Unit, cat: Catalog = getCatalog()): Unit[] {
+  const rank = (u: Unit) =>
+    (u.buildingId !== lot.buildingId ? 2 : 'pos' in u && 'pos' in lot && u.sectionId === lot.sectionId && u.pos === lot.pos ? 0 : 1) *
+      1000 +
+    Math.abs(u.floor - lot.floor);
+  const seen = new Set<string>();
+  return lotsOf({ floorPlanId: lot.floorPlanId, scope: 'pages' }, cat)
+    .filter((u) => u.id !== lot.id && u.floor !== lot.floor)
+    .sort((a, b) => rank(a) - rank(b) || a.number - b.number || (a.id < b.id ? -1 : 1))
+    .filter((u) => !seen.has(`${u.number}·${u.floor}`) && !!seen.add(`${u.number}·${u.floor}`))
+    .slice(0, 8)
+    .sort((a, b) => a.floor - b.floor || rank(a) - rank(b) || a.number - b.number);
 }
+
+export interface QuizBuckets {
+  /** границы по возрастанию: корзины [0; e₀), [e₀; e₁) … [eₙ; ∞) */
+  edges: number[];
+  /** корзины `[min, max | null]` — `answers.budget` квиза (80 §80.10.2) */
+  buckets: [number, number | null][];
+  /** индекс первой VIP-корзины (нижняя граница ≥ vipThreshold, D52); −1 — нет */
+  vip: number;
+  vipFrom: number;
+}
+
+/** Корзины бюджета квиза по ценам (80 §80.10.2): чистая функция — те же правила для любого набора цен */
+export function bucketsOf(prices: readonly number[], vipFrom: number): QuizBuckets {
+  const s = [...prices].sort((a, b) => a - b);
+  const max = s.at(-1);
+  if (max === undefined) return { edges: [], buckets: [], vip: -1, vipFrom };
+  const rank = (p: number) => s[Math.max(0, Math.ceil(p * s.length) - 1)] ?? max; // nearest-rank
+  const round = (v: number) => (v <= 30e6 ? Math.round(v / 1e6) * 1e6 : Math.round(v / 5e6) * 5e6);
+  const raw = [...new Set([...[0.2, 0.4, 0.6, 0.8].map((p) => round(rank(p))), 50e6, 80e6, 120e6])].sort((a, b) => a - b);
+  const edges: number[] = [];
+  for (const e of raw) {
+    const prev = edges.at(-1);
+    if (e <= max && (prev === undefined || e >= 1.15 * prev)) edges.push(e);
+  }
+  const buckets = [0, ...edges].map((lo, i): [number, number | null] => [lo, edges[i] ?? null]);
+  return { edges, buckets, vip: buckets.findIndex(([lo]) => lo >= vipFrom), vipFrom };
+}
+
+/** Корзины квиза по свободным лотам (P20…P80, {50, 80, 120} млн, 80 §80.10.2); VIP — от `vipThreshold` */
+export const quizBuckets = (cat: Catalog = getCatalog()): QuizBuckets =>
+  bucketsOf(
+    lotsOf({}, cat).map((u) => u.price),
+    cat.company.sales.vipThreshold,
+  );
 
 /** Коммерческие помещения (T25): в продаже или все */
 export const commercial = (o: { projectId?: ProjectId; all?: boolean } = {}, cat: Catalog = getCatalog()) =>
@@ -260,9 +312,14 @@ export const activeOffers = (cat: Catalog = getCatalog()) => cat.offers.filter((
  */
 export const chipOffers = (cat: Catalog = getCatalog()) => cat.offers.filter((o) => o.end >= cat.asOf);
 export function publishedOffers(cat: Catalog = getCatalog()): Promo[] {
-  const limit = new Date(Date.parse(`${cat.asOf}T00:00:00Z`) - 30 * 86_400_000).toISOString().slice(0, 10);
+  const limit = daysFrom(cat.asOf, -30);
   return cat.offers.filter((o) => o.end >= limit);
 }
+
+/** ISO-дата + n дней */
+const daysFrom = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** Бейдж «Старт продаж · {date}» держится 30 дней после старта (30 §30.10) */
+export const SALES_START_DAYS = 30;
 
 // ── Юридическая проекция очереди (§7.3 А2, 70 §70.3.2) ──
 
@@ -461,7 +518,17 @@ export function zhkView(zhk: ProjectId, cat: Catalog = getCatalog()): ZhkView {
     conceptQueues: all.filter((ph) => ph.saleState === 'concept').map((ph) => ph.id),
     readyQuarter: min(unfinished.map((ph) => ph.readyQuarter)),
     keysQuarter: min(unfinished.map((ph) => ph.keysByDdu)),
-    salesStart: min(phases.filter((ph) => ph.saleState === 'presale').map((ph) => ph.salesStart)),
+    // presale — ближайший старт очереди; sale — старт очереди за последние 30 дней (бейдж 30 §30.10), иначе null
+    salesStart:
+      saleState === 'presale'
+        ? min(phases.filter((ph) => ph.saleState === 'presale').map((ph) => ph.salesStart))
+        : saleState === 'sale'
+          ? (phases
+              .flatMap((ph) => (ph.saleState === 'sale' && ph.salesStart ? [ph.salesStart] : []))
+              .filter((d) => d <= cat.asOf && cat.asOf <= daysFrom(d, SALES_START_DAYS))
+              .sort()
+              .at(-1) ?? null)
+          : null,
     counts: {
       units: site.filter((u) => u.kind === 'apartment').length,
       townhouses: site.filter((u) => u.kind === 'townhouse').length,
@@ -606,7 +673,8 @@ export function planView(fpId: string, cat: Catalog = getCatalog()): PlanView {
     queues,
     buildings: [...houses].map(([id, n]) => ({ id, n })).sort((a, b) => a.n - b.n),
     salesStart: presale ? (queues.map((q) => phaseOf(q, cat).salesStart).find(Boolean) ?? null) : null,
-    explication: d ? d.rooms.map((r) => ({ name: r.name, area: r.area })) : null,
+    // номинал геометрии, подогнанный как у лота (D90 п. 2): последняя строка добирает остаток, Σ + Σ part = areaNominal
+    explication: d ? explication(d.rooms, lay, lay.areaNominal) : null,
     svg: `/plans/${p.id}-${fp.slug}.svg`,
     png: `/plans/${p.id}-${fp.slug}.png`,
   };

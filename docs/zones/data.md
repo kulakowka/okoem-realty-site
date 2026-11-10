@@ -3,6 +3,51 @@
 > Легенда, каталог, генератор, zod-контракт данных, загрузчик, индексы и проекции, цены, клиентский JSON, посадочные, фиды, токены юр. текстов.
 > Ядро — `docs/spec/SPEC.md` §2, §3 п. 3–4, §6.6, §7.2–7.3 А; модуль — `docs/spec/10-data.md`. Пути — от `site/`. Порт зоны — 4402.
 
+## Ревью r1 (повторный) — правки (10.11.2026)
+
+Отчёты: `docs/reviews/zone-data-r1-{spec,adversary}.md`. Находок 11: 3 P1 (две — один гейт D94 × D7) и 8 P2, P0 нет. Сделаны все 11, отклонённых нет. Ядро ждут три буквы: ратификация гейта D94 × D7, поправка D93 (конец акции) и владение `similar`/`quizBuckets` — вопросы в `inbox/core.md`. Мутаций — 50, убиты все 50 (16 из отчётов + 34 по новым правилам).
+
+| № | Находка | Итог |
+|---|---|---|
+| 1 P1 · 6 P1 | гейт посадочных D94 × D7 краснит unit после re-anchor и verify при Δ ≥ 46; края CLI | ✅ `landingsGate()` (`scripts/catalog/landings-drift.ts`): расхождение путей — **ошибка** только в публикационной сборке (`INDEXING_MODE` open/prod и `PUBLIC_SITE_ENV ≠ audit` — предикат D7-проверки lock из `astro.config.mjs`), в verify, зонах и closed — **предупреждение** со списком −/+, exit 0. `siteEpochs(site, env)`: lock и эпоха сборки — одной `epoch()` из одного `site/` (`OKOEM_SITE_DIR`, иначе каталог скрипта), ложного drift из чужого cwd нет; prettier без плагинов — запуск из любого каталога. `--epoch` без даты, `--epoch 2026-02-30`, лишний аргумент, кривая `LEGEND_EPOCH` — exit 2, файл не тронут. Тест: эпоха файла = lock ?? ANCHOR; drift — на подборке ANCHOR, не на файле; CLI — на копии `seo/` (lock нет / lock 2026-12-20, verify на ANCHOR — зелёный с предупреждением, open demo на 2026-12-17 — exit 1). Ратификация — у ядра |
+| 2 P2 | `quizBuckets`/`sameLayoutOtherFloors`/`similar` не по 80 §80.10.2 и D90, без потребителей | ✅ **квиз** — по букве: nearest-rank, ≤ 30 млн — до 1 млн, ∪ {50, 80, 120} млн, без < 1,15 × и > максимума, VIP — нижняя граница ≥ `vipThreshold`; `bucketsOf(prices, vipFrom)` — чистое ядро. Демо: [14, 18, 21, 25, 50, 80], 7 корзин, VIP `[80, ∞)`, в не-VIP ≥ 3 лотов (было [14, 18, 20, 25], VIP нет). **similar** — ступени: 0 — буква 10 §10.26 (+ тот же вид), 1 — ЖК и комнатность, 2 — другой ЖК ± 20 % (сданный — к сданным), 3 — ЖК, 4 — другой вид ЖК; у всех 670 ровно 4 (было < 4 у 18). **На других этажах** — этаж ≠ свой, стояк → корпус → прочие, «№ · этаж» без повторов: строк того же этажа 1 552 → 0. Тесты по букве + края `bucketsOf` (nearest-rank, 30 млн, 1,10 ×, = максимуму). lot и convert попросил перейти на функции data, владение — вопрос ядру |
+| 3 P2 · 11 P2 | `feedProd()`/`coordsAllowed()` и `geo` без тестов | ✅ `feedProd(mode = INDEXING_MODE, demo = SITE_DEMO)`: `endpoint.test.ts` — матрица 4 режима × демо (true только prod вне демо), по умолчанию демо-проект в prod координат не открывает. `geo`: 9 случаев — в диапазоне, края ±90/180, вне по каждой оси, лишний ключ, нет поля, строка; поля нет у офисов демо |
+| 4 P2 · 11 P2 | `updatedAtOf` без конца + 1 закончившейся акции | ✅ `promoPriceDates(promoIds, offers)` → старт и конец + 1 каждой акции лота, отбор ≤ asOf — в `updatedAtOf()`. Края: до старта / старт / последний день / конец + 1 / позже. Свой расчёт по всем лотам на двух эпохах — с концом + 1. Поправка D93 — у ядра |
+| 5 P1 | `client.test.ts` не держит 5 из 18 колонок; `familyLimitPrice()` без `cat` | ✅ тест «каждая строка»: строка, раскрытая через словари, = проекция `LotView` **по всем 18 колонкам** (тип `Record<колонка, …>` держит полноту) + `zk` = `ZhkView`; `pm` — ровно один бит, его номер → `dict.pm` = `[slug, chip, end]` акции; словари `b`/`fp` без лишних, `pm` = идущие акции. `fam: familyLimitPrice(cat)`; мок `getCatalog()` в тесте бросает — второй каталог больше не грузится |
+| 7 P2 | проекции без тестов значений (10 мутаций) | ✅ блок «проекции: значения = свой расчёт из данных»: `zhkFacts` (ввод — ближайший, РВЭ сданных; края ТЗ/ОЯ min ≠ max), `zhkView` (ключи, ввод, «от — до», ₽/м², вид офиса — все три вида), `planView` × 50 (цена presale — 11 планировок ВЛ, этажи, корпуса, счётчики), `similarPlans` × 50 (правило различимо: «< 1 комнаты» меняет 44, 25 % — 4), `buildingView` × все корпуса (секции по `inSale`, у ВЛ 0), сотки ТХ (`sg-t2-1` «3,1», `sg-t6-4` «1,7»). 10 из 10 убиты |
+| 8 P2 | инварианты не держат правила генератора | ✅ `invariants()`: `priceOld` ⇒ идущая акция из `promoIds`; `area` кратна 0,1; `ppm` кратен 100; у жилья `price = round(area · ppm)`. В «порча → ошибка» 6 строк (без акции, акция кончилась, ещё не началась, 48,04, 348 650, +4 001 ₽); коммерцию формула жилья не держит (10 §10.15) — проба в тесте |
+| 9 P2 | управляющие символы в атрибутах XML | ✅ `serialize` бросает на `CONTROL` в атрибуте, `parse` — на `CONTROL` и сыром `<` в атрибуте; `spec.test.ts`: `\u0001`, `\uFFFE`, `<` в `internal-id` и `\u0008` в тексте → `checkYrl` — ошибка; `\t` — не ошибка |
+| 10 P2 | `zhkStage` гасит «Старт продаж» в день старта | ✅ `ZhkView.salesStart`: presale — ближайший старт; sale — старт очереди за последние 30 дней (`SALES_START_DAYS`), иначе null; `zhkStage` — brand и для sale со стартом. Тест: vl-1 стартовала 0 / 30 / 31 день назад → brand / brand / neutral; у СГ, СЛ, ТЗ, ОЯ даты нет. complex попросил перевести свои копии бейджа на `zhkStage()` |
+
+### Проверки (r1, 10.11)
+
+| Проверка | Итог |
+|---|---|
+| `git merge main` | ✅ fast-forward до `0e751fb` (синк plans), конфликтов нет; `catalog/check` — 6 файлов = генерация, `landings --check` и `make-pdf --check` чисты |
+| `astro check` · `prettier` | ✅ 0 ошибок (343 файла) · чисто |
+| vitest data (`src/lib/catalog`, `pricing`, `scripts/catalog`, `src/pages/feeds`, `scripts/docs`, `icons`) | ✅ 19 файлов, 397 + 1 пропуск (было 18, 361 + 1) |
+| Мутации | ✅ 50 из 50 убиты (скрипт: правка → свои тесты → откат) |
+| `zone-guard data` | ✅ чисто, TODO 0 |
+| `accept data` | ❌ только чужие гейты `main`, те же, что в r1–r4; файлов data в ошибках нет: `seo-assert` 20 и `link-graph` 9 — T27 «в published(), нет в dist», `lint-content` 4 — «трейд-ин» в `/404.html`, `/llms.txt` (core) и латиница `og.config.mjs` (media), `iptc` 38 — XMP кадров (media). Зелёные: check 0 (343), unit 2 296 из 2 299 (78 файлов), zone-guard, contract, build (prebuild чист), html-validate, url-lock, lint-ads, feeds-assert 0 ошибок (653 `[feed-url]`), pdf-check 0 ошибок, media |
+| Скриншоты | не нужны: на 3 страницах сборки зоны вывод не меняется (квиз, похожие, бейдж старта — у потребителей) |
+
+### Входящие (r1, 10.11)
+
+`.builds/inbox/data.md` прочитан целиком. Новое после r3:
+- **lot (P3) — `PlanView.explication` ≠ номиналу до 0,04:** ✅ `explication(d.rooms, layout, areaNominal)` — как у лота, последняя строка добирает остаток: Σ строк + Σ `part` = `areaNominal` точно у 50 из 50 (поправка у 25, ≤ 0,04 м²). Тест — точное равенство, строки до последней = геометрии.
+- **core — `url.*` без таблицы, `url.offer`:** в `zone/core` `url.lot = lotPath`, `url.offer` — шаблонная строка; `lotSlots()` после синка core → main станет лёгким сам, правка в data не нужна.
+- **qa-gates — «часы солнца не сверяю»:** ответ в ящике — `LotView.view.sunHoursMarch`, строка `viewLine()`.
+- **синхронизация `dc08b67`:** main подтянут.
+- Просьбы этого раунда: convert (`quizBuckets`), lot (`similar`, `sameLayoutOtherFloors`, экспликация), complex (`salesStart` 30 дней → `zhkStage`), core (D94 × D7, D93, контракт `salesStart`, владение), qa-gates (солнце).
+
+### Как запускать (r1, 10.11)
+
+```bash
+node scripts/catalog/landings.mjs --check                                                  # verify/зоны: drift — предупреждение
+INDEXING_MODE=open PUBLIC_SITE_ENV=demo LEGEND_EPOCH=2026-12-17 node scripts/catalog/landings.mjs --check  # публикация без re-anchor → exit 1
+npx vitest run src/lib/catalog scripts/catalog src/pages/feeds                             # data
+```
+
 ## Ревью r3 — правки (04.11.2026)
 
 Отчёты: `docs/reviews/zone-data-r3-{spec,adversary}.md`. Находок 11: 2 P1 и 9 P2, P0 нет. Сделаны все 11. Решения ядра ждут три буквы спецификации: D93 (старт акции), 10 §10.5 (шаблоны ТЗ), 10 §10.24 (POI зала). Код по ним в зоне уже готов или вопрос задан с вариантами.
@@ -388,3 +433,5 @@ npx vitest run src/lib/catalog src/lib/pricing.test.ts scripts/catalog
 - accept 2026-11-03 23:34 · `dd9d049` · verify --zone data: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-04 00:52 · `1922aec` · verify --zone data: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-10 12:10 · `0e751fb` · verify --zone data: ❌ красный (dist-report/verify.md)

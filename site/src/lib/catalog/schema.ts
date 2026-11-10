@@ -42,6 +42,13 @@ export function invariants(cat: Catalog): string[] {
     if (l.updatedAt > asOf) e.push(`${l.id}: updatedAt ${l.updatedAt} > asOf`);
     if (l.priceOld !== undefined && !(l.priceOld > l.price)) e.push(`${l.id}: priceOld ≤ price`);
     for (const pid of l.promoIds) if (!cat.offers.some((o) => o.id === pid)) e.push(`${l.id}: нет акции ${pid}`);
+    // зачёркнутая цена — только при идущей акции лота (10 §10.19: истёкшие исключаются сразу; 38-ФЗ)
+    const running = l.promoIds.some((pid) => cat.offers.some((o) => o.id === pid && o.start <= asOf && asOf <= o.end));
+    if (l.priceOld !== undefined && !running) e.push(`${l.id}: priceOld без идущей акции`);
+    // 10 §10.2: площадь — 0,1 м², ppm кратен 100; жильё — price = round(area · ppm) (10 §10.9)
+    if (Math.abs(l.area * 10 - Math.round(l.area * 10)) > 1e-6) e.push(`${l.id}: area ${l.area} не кратна 0,1`);
+    if (l.ppm % 100 !== 0) e.push(`${l.id}: ppm ${l.ppm} не кратен 100`);
+    if (l.kind !== 'commercial' && l.price !== Math.round(l.area * l.ppm)) e.push(`${l.id}: price ${l.price} ≠ round(area · ppm)`);
   }
 
   // цена: ppm (после акции) в коридоре; min и max priceOld ?? price ЖК (не concept) ± 5 % к бюджету (D3)

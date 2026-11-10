@@ -4,48 +4,59 @@
 //   node scripts/catalog/landings.mjs                     пересчитать на эпохе публикации
 //   node scripts/catalog/landings.mjs --epoch YYYY-MM-DD  пересчитать на эпохе re-anchor (до записи epoch.lock)
 //   node scripts/catalog/landings.mjs --check             prebuild: 1) файл = расчёт на эпохе публикации (воспроизводим);
-//        2) на эпохе сборки (LEGEND_EPOCH; в open/prod — lock) пути посадочных те же, иначе ошибка «нужен re-anchor»
+//        2) пути посадочных на эпохе сборки (LEGEND_EPOCH; в open/prod — lock) = файлу: в публикационной сборке
+//        (open/prod вне audit) расхождение — ошибка «нужен re-anchor», в verify, зонах и closed — предупреждение
+// Каталог site/ — OKOEM_SITE_DIR, иначе от файла скрипта; файл, lock и эпоха сборки читаются из одного места.
 // Расчёт — lib/catalog/indexes.ts → landings(); scripts/seo/landings.mjs (core) читает тот же.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
-import { ANCHOR, epoch } from '../../src/lib/legend.ts';
-import { landingsAt, landingsDrift } from './landings-drift.ts';
+import { isPublication, landingsAt, landingsDrift, landingsGate, siteEpochs } from './landings-drift.ts';
 
-const file = fileURLToPath(new URL('../../seo/landings.json', import.meta.url));
-const lock = fileURLToPath(new URL('../../seo/epoch.lock', import.meta.url));
-const argv = process.argv.slice(2);
-const at = argv.includes('--epoch') ? argv[argv.indexOf('--epoch') + 1] : undefined;
-if (at !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(at)) {
-  console.error(`[landings] --epoch «${at ?? ''}» — не YYYY-MM-DD`);
+const HOME = fileURLToPath(new URL('../..', import.meta.url));
+const SITE = process.env.OKOEM_SITE_DIR ?? HOME;
+const file = join(SITE, 'seo', 'landings.json');
+
+const fail = (msg) => {
+  console.error(`[landings] ${msg}`);
   process.exit(2);
-}
-const base = at ?? (existsSync(lock) ? readFileSync(lock, 'utf8').trim() : ANCHOR);
+};
+const argv = process.argv.slice(2);
+const known = new Set(['--check', '--epoch']);
+for (const [i, a] of argv.entries()) if (!known.has(a) && argv[i - 1] !== '--epoch') fail(`неизвестный аргумент «${a}»`);
+const at = argv.includes('--epoch') ? (argv[argv.indexOf('--epoch') + 1] ?? '') : undefined;
+// дата — настоящая: 2026-02-30 V8 молча читает как 02.03
+const isDay = (s) => {
+  const t = /^\d{4}-\d{2}-\d{2}$/.test(s) ? Date.parse(`${s}T00:00:00Z`) : NaN;
+  return Number.isFinite(t) && new Date(t).toISOString().startsWith(s);
+};
+if (at !== undefined && !isDay(at)) fail(`--epoch «${at}» — не дата YYYY-MM-DD`);
+
+const { base: lockOrAnchor, build } = siteEpochs(SITE, process.env);
+const base = at ?? lockOrAnchor;
+if (!isDay(base)) fail(`эпоха публикации «${base}» (seo/epoch.lock) — не дата YYYY-MM-DD`);
+if (!isDay(build)) fail(`эпоха сборки «${build}» — не дата YYYY-MM-DD`);
 const { pages, near } = landingsAt(base);
-// строка на посадочную; prettier — тот же, что у репозитория, чтобы `--check` и `prettier --check` совпадали
+// строка на посадочную; prettier — конфиг репозитория (и для копии seo/ в OKOEM_SITE_DIR), `--check` = `prettier --check`
 const rows = (xs) => xs.map((x) => `    ${JSON.stringify(x)}`).join(',\n');
 const raw = `{\n  "v": 1,\n  "epoch": "${base}",\n  "pages": [\n${rows(pages)}\n  ],\n  "near": [\n${rows(near)}\n  ]\n}\n`;
-const json = await format(raw, { ...(await resolveConfig(file)), parser: 'json' });
+// плагины (astro) JSON не нужны, а prettier ищет их от cwd — из чужого каталога запуск падал бы
+const { plugins: _plugins, ...style } = (await resolveConfig(join(HOME, 'seo', 'landings.json'))) ?? {};
+const json = await format(raw, { ...style, parser: 'json' });
 
 if (argv.includes('--check')) {
   if (!existsSync(file) || readFileSync(file, 'utf8') !== json) {
     console.error(`[landings] seo/landings.json устарел (эпоха публикации ${base}) — node scripts/catalog/landings.mjs`);
     process.exit(1);
   }
-  const build = epoch();
   const drift = build === base ? { added: [], removed: [] } : landingsDrift(pages, build);
-  if (drift.added.length || drift.removed.length) {
-    console.error(
-      [
-        `[landings] на эпохе сборки ${build} посадочные D94 не те, что опубликованы в seo/landings.json (${base}):`,
-        ...drift.removed.map((p) => `  − ${p} — не проходит D94`),
-        ...drift.added.map((p) => `  + ${p} — проходит, но не опубликована`),
-        `нужен re-anchor (D7): node scripts/catalog/landings.mjs --epoch ${build}, scripts/seo/epoch.mjs --write ${build} --apply,`,
-        '  seo-lock --write и тексты content — одним коммитом «re-anchor»',
-      ].join('\n'),
-    );
+  const gate = landingsGate({ base, build, drift, publication: isPublication(process.env) });
+  if (gate.level === 'error') {
+    console.error(gate.lines.join('\n'));
     process.exit(1);
   }
+  if (gate.level === 'warn') console.warn(gate.lines.join('\n'));
   console.log(`[landings] ок: ${pages.length} посадочных, ${near.length} у порога; эпоха ${base}, сборка ${build}`);
 } else {
   writeFileSync(file, json);
