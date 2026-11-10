@@ -195,6 +195,10 @@
     color: var(--color-text-2);
   }
   @media (width < 37.5em) {
+    /* строки — блоки во всю ширину, прокрутки нет: кольцо фокуса ссылки строки не срезается краем обёртки */
+    .lot-lots__wrap {
+      overflow: visible;
+    }
     .lot-lots .lot-lots__t,
     .lot-lots .lot-lots__t tbody {
       display: block;
