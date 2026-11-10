@@ -3,7 +3,7 @@ import { buildingView, lotsOf, lotView } from '../../lib/catalog/indexes.ts';
 import { published } from '../../lib/published.ts';
 import type { LotView } from '../../types/catalog.ts';
 import { cellText, cellType, cellVh, modeOf, previewTitle, typeLong, type CellData } from './cell.ts';
-import { cellData, chessPage, sectionGrid, spans } from './chess.ts';
+import { cellData, cellMln, chessPage, sectionGrid, spans } from './chess.ts';
 
 const pages = published().filter((p) => p.t === 'T09' || p.t === 'T09k');
 const korpusOf = (path: string) => Number(/\/k(\d+)\/$/.exec(path)?.[1] ?? 1);
@@ -133,5 +133,25 @@ describe('chessPage (T09, T09k, D44)', () => {
   it('ЖК без шахматки и чужой корпус — ошибка', () => {
     expect(() => chessPage('sg', 1)).toThrow(/шахматки нет/);
     expect(() => chessPage('tz', 9)).toThrow(/нет корпуса 9/);
+  });
+
+  it('форматы (ревью lot r1 P2-10, P2-25): площадь как везде — «64», «64,2»; цена ячейки — «25,0» рядом с «25,4»', () => {
+    expect(cellMln(25_000_000)).toBe('25,0');
+    expect(cellMln(25_350_000)).toBe('25,4');
+    expect(cellMln(16_310_000)).toBe('16,4');
+    for (const p of pages) {
+      const m = chessPage(p.ctx.zhk === 'tz' ? 'tz' : 'oy', korpusOf(p.path));
+      for (const r of m.list) {
+        expect(r.text, r.label).not.toMatch(/,0\u00A0м²/u);
+        expect(r.text, r.label).not.toMatch(/·\s*$/u); // цена — колонкой справа, хвостового «·» нет
+        expect(r.text, r.label).not.toMatch(/ ·/u); // «·» не начинает строку: перед ним — U+00A0
+      }
+      for (const c of m.sections.flatMap((s) => s.rows.flatMap((x) => x.cells))) {
+        if (!c.link) continue;
+        expect(c.link.data[3]).toMatch(/^\d+(,\d)?$/);
+        expect(c.link.data[3]).not.toMatch(/,0$/);
+        expect(c.link.data[4]).toMatch(/^\d+,\d$/);
+      }
+    }
   });
 });

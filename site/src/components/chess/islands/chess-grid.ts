@@ -1,4 +1,5 @@
 // <chess-grid> (§7.3 Ж, data-load intent, ≤ 3 КБ br; 20 §20.11, 30 §30.14.4, 40 §40.7.2, D91 п. 6): шахматка T09.
+//   · открытие превью — параметр визита chess_cell_open (80 §80.14), ячейка прокручивается над превью;
 //   · касание ячейки (тип — pointerType клика или последнего pointerdown; при (pointer: coarse) — любой указатель) —
 //     немодальное #cell-preview со слотами из data-json ячейки, фокус на заголовок; другая ячейка — смена содержимого,
 //     повторный тап по той же — переход (клик не трогаем); мышь, клавиатура (detail 0) и Ctrl/⌘-клик — сразу на лот;
@@ -49,10 +50,12 @@ customElements.define(
       );
       // popover="manual" сам Esc не закрывает
       document.addEventListener('keydown', (e) => e.key === 'Escape' && pv?.matches(':popover-open') && pv.hidePopover(), o);
-      const m = modeOf(location.search);
+      // выбор «В ячейке» до подъёма острова не теряется (60 §60.8.3): select главнее query
+      const early = sel?.value === 'area';
+      const m = early ? 'area' : modeOf(location.search);
       if (m !== 'price') {
         if (sel) sel.value = m;
-        this.#mode(m, false);
+        this.#mode(m, early);
       }
     }
 
@@ -105,6 +108,8 @@ customElements.define(
       this.#cur = a;
       if (!pv.matches(':popover-open')) pv.showPopover();
       h?.focus({ preventScroll: true });
+      a.scrollIntoView({ block: 'nearest' }); // над превью: scroll-margin-block-end ячеек при открытом (chess.css)
+      document.dispatchEvent(new CustomEvent('param', { detail: { name: 'chess_cell_open', value: { lot: id } } })); // 80 §80.14
     }
 
     /** Тексты ячеек по режиму «В ячейке»; push — записать в query */

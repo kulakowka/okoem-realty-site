@@ -27,7 +27,7 @@ import LotPrintCalc from '~/components/lot/LotPrintCalc.astro';
 import { ZHK } from '~/components/layout/chrome-data';
 import { planPage } from '~/components/lot/plan-page';
 import { explicationOf, markerLegend } from '~/components/lot/explication';
-import { compositionText, placesText, surfaceAt, surfaceClass } from '~/components/lot/plans';
+import { compositionText, freeText, placesText, surfaceAt, surfaceClass, typeLanding } from '~/components/lot/plans';
 import { published } from '~/lib/published';
 import { activeOffers, lotView, lotsOf } from '~/lib/catalog/indexes';
 import { url } from '~/lib/routes';
@@ -70,13 +70,14 @@ const lead: LeadContext = { zhk: zhk.id, plan: plan.id };
 const ctxAttr = JSON.stringify(lead);
 const start = plan.salesStart ?? undefined;
 const queue = m.queues.length === 1 ? m.queues[0] : undefined;
-const free = `${m.free} свободно`; // как в PlanCard (§7.3 Г)
+const free = freeText(m.free, plan.format === 'townhouse'); // как в PlanCard (§7.3 Г, со склонением)
 const floors = m.floors && (m.floors.from === m.floors.to ? `${m.floors.from}-й этаж` : `этажи ${m.floors.from}–${m.floors.to}`);
-const priceText =
+// «от … до …» — двумя неразрывными частями: на 320 перенос перед «до» (ревью lot r1 P1-7)
+const priceParts =
   m.price &&
   (m.price.min === m.price.max || state === 'presale'
-    ? `от ${mln(m.price.min)} млн ₽`
-    : `от ${mln(m.price.min)} до ${mln(m.price.max)} млн ₽`);
+    ? [`от ${mln(m.price.min)} млн ₽`]
+    : [`от ${mln(m.price.min)}`, `до ${mln(m.price.max)} млн ₽`]);
 
 // Блоки после hero по варианту (20 §20.9): фон — по позиции, tint и dark — на своих местах
 type Block = 'lots' | 'feats' | 'raschet' | 'finish' | 'similar' | 'more' | 'office';
@@ -89,6 +90,8 @@ const blocks: Block[] = (
 )[state].filter((b) => b !== 'raschet' || m.raschet) as Block[];
 const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'raschet' ? 'tint' : b === 'office' ? 'dark' : undefined));
 const others = ZHK.filter((z) => z.id !== zhk.id).slice(0, 3);
+// T05 своего типа (50 §50.12 must-link): «Все 2-комнатные в ЖК …» — только если посадочная опубликована
+const typeLink = typeLanding(plan, zhk);
 // похожие ТХ других ЖК — группой с подписью ЖК; Dz — по каждому ЖК цен блока (70 §70.3.6), свой — первым
 const similarBy = [...Map.groupBy(m.similar, (p) => p.zhk.id).values()].map((plans) => ({ zhk: plans[0]!.zhk, plans }));
 // чужой ЖК с ценами одной очереди — Dz этой очереди (короче и точнее, D89 п. 7)
@@ -138,7 +141,12 @@ const ends = [
           <p class="lot-sum">
             <span class="lot-sum__pre">Цена со старта продаж</span>
             <span class="lot-sum__price" data-price data-queue={plan.queues.join(' ')}>
-              {priceText}
+              {priceParts?.map((t, i) => (
+                <>
+                  {i > 0 && ' '}
+                  <span>{tp(t)}</span>
+                </>
+              ))}
             </span>
             {start && (
               <>
@@ -154,7 +162,12 @@ const ends = [
         ) : (
           <p class="lot-sum">
             <span class="lot-sum__price" data-price data-queue={plan.queues.join(' ')}>
-              {priceText}
+              {priceParts?.map((t, i) => (
+                <>
+                  {i > 0 && ' '}
+                  <span>{tp(t)}</span>
+                </>
+              ))}
             </span>
             <span class="lot-sum__free" data-count data-queue={plan.queues.join(' ')}>
               {free}
@@ -285,9 +298,16 @@ const ends = [
     <div class="container">
       <header class="lot-head">
         <h2 id="lot-similar-h">Похожие планировки</h2>
-        <a class="btn btn--tertiary lot-head__more" href={url.plans(zhk)}>
-          {tp(`Все планировки ЖК «${zhk.name}»`)}
-        </a>
+        <p class="lot-head__links">
+          {typeLink && (
+            <a class="btn btn--tertiary lot-head__more" href={typeLink.href}>
+              {tp(typeLink.text)}
+            </a>
+          )}
+          <a class="btn btn--tertiary lot-head__more" href={url.plans(zhk)}>
+            {tp(`Все планировки ЖК «${zhk.name}»`)}
+          </a>
+        </p>
       </header>
       {similarBy.map((g) => (
         <>

@@ -1,7 +1,8 @@
 ---
 // Печатная строка вместо расчёта (70 §70.15.5, D85 п. 7): [data-ad] в печати скрыт — на его месте «Расчёт ипотеки —
 // на странице {url}#raschet». На экране скрыта (lot/critical/plan-box.css), в печати — index.css. Адрес — как canonical
-// у Head: PUBLIC_SITE_URL + путь страницы.
+// у Head: PUBLIC_SITE_URL + путь страницы. TODO(buy): боевой <Raschet> ставит ту же строку сам (MortgageSection,
+// buy/CalcPrint.astro) — после влития buy компонент снять, иначе в печати две строки.
 import { PUBLIC_SITE_URL } from 'astro:env/client';
 
 interface Props {

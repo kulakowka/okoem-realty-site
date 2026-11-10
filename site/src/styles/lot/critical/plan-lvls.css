@@ -1,0 +1,49 @@
+/* Уровни ТХ (30 §30.7.2, §30.14.1): сегмент радио plan-lvl, виден выбранный уровень (:has(), 0 JS). Критический T07
+   (план ТХ и двухуровневых) и T08t; у квартир T08 уровней нет — в их инлайн не идёт (ревью lot r1 P0-1). */
+/* Порядок слоёв — первой строкой (см. plan-box.css) */
+@layer reset, tokens, base, layout, components, utilities;
+@layer components {
+  /* Уровни ТХ: видим выбранный радио plan-lvl */
+  /* по умолчанию — 1-й; «2», «3» — только у радио уровней (у чекбоксов плана value=1) */
+  .lot-plan--lvls .lot-plan__lvl:not(.lot-plan__lvl--1),
+  .lot-plan__view:has([value='2']:checked, [value='3']:checked) .lot-plan__lvl--1 {
+    display: none;
+  }
+  .lot-plan__view:has([value='2']:checked) .lot-plan__lvl--2,
+  .lot-plan__view:has([value='3']:checked) .lot-plan__lvl--3 {
+    display: contents;
+  }
+
+  /* Сегмент уровней (30 §30.7.2, 30 §30.14.1): 48, радиус 4, пункты ≥ 44; разделители — зазор 1 на фоне рамки (в строку
+     и столбцом); радио — .vh, щелчок по подписи; выбран — ink-900 / chalk-0 */
+  .lot-seg {
+    display: inline-grid;
+    grid-auto-columns: minmax(44px, auto);
+    grid-auto-flow: column;
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-control);
+    background: var(--stone-600);
+    overflow: clip;
+  }
+  .lot-seg__i {
+    display: grid;
+    place-content: center;
+    min-block-size: 46px;
+    padding-inline: var(--space-3);
+    background: var(--chalk-0);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+    cursor: pointer;
+  }
+  .lot-seg__i:has(:checked) {
+    background: var(--ink-900);
+    color: var(--chalk-0);
+  }
+  /* T08t: сегмент — столбцом слева во весь рост бокса (у плана ТХ поля по бокам), «Мебель» — слева снизу */
+  .lot-plan--box .lot-plan__lvls {
+    grid-auto-flow: row;
+    inset-block: 0 auto;
+  }
+}

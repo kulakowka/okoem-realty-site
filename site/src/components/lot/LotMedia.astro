@@ -4,12 +4,16 @@
 // вкладки не прыгает. «Вид» — только при кадре в манифесте; «Генплан» — файл корпуса plans (`genplan-{zhk}-k{n}.svg`),
 // у блока ТХ его нет — подпись блока и ссылка на генплан ЖК.
 import { levelsText, type LotPage } from './lot-page';
+import { dotNb } from './plans';
 import FloorScheme from '~/components/floor/FloorScheme.astro';
 import Icon from '~/components/ui/Icon.astro';
 import Img from '~/components/ui/Img.astro';
 import Tabs from '~/components/ui/Tabs.astro';
 import LotPlan from './LotPlan.astro';
-import { IMG } from '~/lib/images';
+import HorizonMeter from '~/components/ui/HorizonMeter.astro';
+import HmStatic from './HmStatic.astro';
+import { manifest } from '~/lib/images';
+import { VIEW } from './presets';
 import { genplanAlt, genplanSize } from '~/lib/plan/genplan';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
@@ -23,6 +27,7 @@ const { lot, zhk } = m;
 const genplanHref = ifPublished(url.genplan(zhk));
 const what = m.th ? `Таунхаус № ${lot.number}` : `Квартира № ${lot.number}`;
 const place = m.th ? `${lot.building.name}` : `Корпус ${lot.building.n}`;
+const viewCap = m.viewFrame ? (manifest[`${m.viewFrame}~win-21x9`]?.caption ?? manifest[m.viewFrame]?.caption) : undefined;
 const gp = m.genplan ? { ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, lot.building.id) } : null;
 ---
 
@@ -34,12 +39,12 @@ const gp = m.genplan ? { ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, lot.bui
     {m.th ? (
       <div slot="plot" class="lot-media__box lot-media__box--scheme">
         <FloorScheme section={lot.building.id} floor={1} highlight={lot.id} />
-        <p class="lot-media__cap">{tp(`${what} · участок ${m.plot} сот. · схема, не в масштабе`)}</p>
+        <p class="lot-media__cap">{dotNb(tp(`${what} · участок ${m.plot} сот. · схема, не в масштабе`))}</p>
       </div>
     ) : (
       <div slot="floor" class="lot-media__box lot-media__box--scheme">
         <FloorScheme section={lot.sectionId ?? ''} floor={lot.floor} highlight={lot.id} />
-        <p class="lot-media__cap">{tp(`${lot.floor}-й этаж, секция ${lot.section} · схема, не в масштабе`)}</p>
+        <p class="lot-media__cap">{dotNb(tp(`${lot.floor}-й этаж, секция ${lot.section} · схема, не в масштабе`))}</p>
       </div>
     )}
     {m.genplan && gp ? (
@@ -63,7 +68,9 @@ const gp = m.genplan ? { ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, lot.bui
         <div class="lot-media__where">
           <p class="lot-media__k">{place}</p>
           <p class="lot-media__sub">
-            {tp(m.th ? `ЖК «${zhk.name}» · ${levelsText(lot.levels)}` : `ЖК «${zhk.name}» · секция ${lot.section} · ${lot.floor}-й этаж`)}
+            {dotNb(
+              tp(m.th ? `ЖК «${zhk.name}» · ${levelsText(lot.levels)}` : `ЖК «${zhk.name}» · секция ${lot.section} · ${lot.floor}-й этаж`),
+            )}
           </p>
         </div>
         {genplanHref && (
@@ -75,8 +82,18 @@ const gp = m.genplan ? { ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, lot.bui
       </div>
     )}
     {m.viewFrame && (
+      // мобайл — ~win-3x2 во весь бокс, подпись поверх; ≥ 37.5em — ~win-21x9 целиком по ширине, под ним подпись B02 и
+      // HorizonMeter scale (30 §30.13.4); бокс тот же — цена не прыгает (D65)
       <div slot="view" class="lot-media__box lot-media__box--view">
-        <Img id={m.viewFrame} sizes={IMG.view} class="lot-media__img" />
+        <figure class="lot-media__fig">
+          <Img id={m.viewFrame} sizes={VIEW} class="lot-media__img" />
+          {viewCap && <figcaption class="lot-media__vcap">{tp(viewCap)}</figcaption>}
+        </figure>
+        <div class="lot-media__hm">
+          <HmStatic>
+            <HorizonMeter view={lot.view} variant="scale" />
+          </HmStatic>
+        </div>
       </div>
     )}
   </Tabs>

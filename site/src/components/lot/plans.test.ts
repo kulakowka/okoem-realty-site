@@ -4,7 +4,11 @@ import { finishLabel } from '../../lib/catalog/load.ts';
 import { PROJECT_IDS, type PlanView } from '../../types/catalog.ts';
 import {
   compositionText,
+  dotNb,
+  freeText,
   groupsOf,
+  lotNo,
+  lotsWhat,
   placesText,
   planFeatures,
   plansMix,
@@ -13,6 +17,7 @@ import {
   similarPlans,
   sortPlans,
   surfaceAt,
+  typeLanding,
   typeset,
   wordCount,
 } from './plans.ts';
@@ -191,5 +196,46 @@ describe('строка состава «Особенностей» T07 (uniquene
       'Таунхаусы этой планировки — в блоке Т2.',
     );
     expect(placesText({ townhouse: false, houses: [], dom: false, floors: [], rumbs: [] })).toBeNull();
+  });
+});
+
+describe('тексты списков и карточек (ревью lot r1)', () => {
+  const NB = ' ';
+  const all = PROJECT_IDS.flatMap((z) => plansOf(z));
+  it('freeText: склонение, как T10; таунхаус — «свободен» (§7.3 Г со склонением)', () => {
+    expect(freeText(1)).toBe(`1${NB}свободна`);
+    expect(freeText(3)).toBe(`3${NB}свободны`);
+    expect(freeText(5)).toBe(`5${NB}свободно`);
+    expect(freeText(21)).toBe(`21${NB}свободна`);
+    expect(freeText(1, true)).toBe(`1${NB}свободен`);
+  });
+
+  it('lotsWhat: квартиры и таунхаусы раздельно (70 §70.7)', () => {
+    expect(lotsWhat(236, 0)).toBe(`236${NB}квартир`);
+    expect(lotsWhat(11, 2)).toBe(`11${NB}квартир и${NB}2${NB}таунхауса`);
+    expect(lotsWhat(0, 2)).toBe(`2${NB}таунхауса`);
+  });
+
+  it('dotNb: «·» не начинает строку — U+00A0 перед разделителем', () => {
+    expect(dotNb('№ 7 · PDF, 2 стр. · Образец')).toBe(`№ 7${NB}· PDF, 2 стр.${NB}· Образец`);
+  });
+
+  it('lotNo: «Кв. 55», из нескольких корпусов — «К5 · кв. 55», ТХ — «Т2 · ТХ 1»', () => {
+    const v = (kind: 'apartment' | 'townhouse', n: number) => ({ kind, number: 55, building: { id: 'b', n, name: '' } }) as never;
+    expect(lotNo(v('apartment', 5), false)).toBe(`Кв.${NB}55`);
+    expect(lotNo(v('apartment', 5), true)).toBe(`К5${NB}· кв.${NB}55`);
+    expect(lotNo(v('townhouse', 2), true)).toBe(`Т2${NB}· ТХ${NB}55`);
+  });
+
+  it('typeLanding: T05 типа планировки (50 §50.12) — только опубликованная посадочная', () => {
+    const tz = zhkView('tz');
+    const two = all.find((p) => p.zhk.id === 'tz' && !p.studio && p.roomsLegal === 2 && p.format !== 'townhouse');
+    expect(two && typeLanding(two, tz)).toEqual({
+      href: '/zhk/tihiy-zaton/kvartiry/2-komnatnye/',
+      text: 'Все 2-комнатные в ЖК «Тихий затон»',
+    });
+    // ВЛ до старта продаж — посадочных квартир нет (70 §70.3.6 [presale])
+    const vl = zhkView('vl');
+    for (const p of all.filter((x) => x.zhk.id === 'vl')) expect(typeLanding(p, vl)).toBeNull();
   });
 });

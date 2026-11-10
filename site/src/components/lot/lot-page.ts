@@ -143,7 +143,7 @@ export function specsOf(v: LotView, o: { contract: 'ddu' | 'dkp'; developer: str
   rows.push(
     th
       ? { k: 'Блок', v: `${v.building.name} · ${levelsText(v.levels)}` }
-      : { k: 'Корпус, секция, этаж', v: `Корпус ${v.building.n} · секция ${v.section} · ${v.floor}-й этаж из ${v.floors}` },
+      : { k: 'Корпус, секция, этаж', v: `Корпус ${v.building.n} · секция ${v.section} · ${v.floor}-й\u00A0этаж из\u00A0${v.floors}` },
   );
   rows.push(
     o.builtDate

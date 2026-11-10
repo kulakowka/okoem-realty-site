@@ -1,9 +1,11 @@
 /* T09 1Э (20 §20.11, 30 §30.3.3, §30.14.4, 40 §40.7.2, D43): крошки → H1 → Dz → корпуса → тулбар → легенда → таблицы
-   секций. Всё в первом экране — критическое; превью, список и «О корпусе» — lot/index.css (catalog.css).
+   секций. Всё в первом экране — критическое; превью, список и «О корпусе» — lot/chess.css (тоже инлайн, импорт ниже).
    Классы статусов ячеек c--* — канон 30 §30.3.3 без префикса зоны: в селекторах — [class~=…] (просьба qa: префикс c). */
 /* Порядок слоёв — первой строкой (см. lot/critical/plans.css) */
 @layer reset, tokens, base, layout, components, utilities;
 @import './head.css';
+/* превью, #spisok и «О корпусе» — тоже инлайн: catalog.css общий для T04–T10 и сверх 8 КБ (ревью lot r1 P0-2) */
+@import '../chess.css';
 
 @layer components {
   .chess-hero {
@@ -76,26 +78,17 @@
     gap: var(--space-2);
     min-block-size: 48px;
   }
-  .chess-tools__cell {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    font: 500 0.875rem/1.25rem var(--font-sans);
-    color: var(--stone-700);
-  }
-  /* < 37.5em тулбар — одной строкой: подпись «В ячейке» только для чтения с экрана */
-  @media (width < 37.5em) {
-    .chess-tools__k {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
+  /* «В ячейке» — в тексте пунктов («Цена в ячейке»), подпись label — для чтения с экрана; поле 48 (тулбар 48, D102) */
+  .chess-tools__k {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .chess-tools__sel {
-    block-size: 40px;
+    block-size: 48px;
     padding: 0 var(--space-7) 0 var(--space-3);
     border: 1px solid var(--stone-600);
     border-radius: var(--r-control);
@@ -138,6 +131,7 @@
     align-items: center;
     gap: 6px;
   }
+  /* образцы — как ячейки и в forced-colors (forced-color-adjust: none у обоих) */
   .chess-legend__i::before {
     content: '';
     position: relative;
@@ -146,6 +140,7 @@
     border: 1px solid var(--pine-700);
     border-radius: 2px;
     background: var(--pine-50);
+    forced-color-adjust: none;
   }
   .chess-legend__i--reserved::before {
     border-color: var(--stone-600);
@@ -177,7 +172,7 @@
   /* Таблицы: < 64em ширина ячейки min(48, (W − 32 − 3n)/n) — table-layout fixed по ширине, ≥ 64em — 56 (n ≥ 8 — 48) */
   .chess__secs {
     display: flex;
-    flex-direction: column;
+    flex-flow: column;
     gap: var(--space-6);
     margin-block-start: var(--space-4);
   }
@@ -256,10 +251,15 @@
     font-weight: 600;
   }
 
-  /* Статусы (30 §30.3.3): штриховка — только у брони; opacity не используем */
+  /* Статусы (30 §30.3.3): штриховка — только у брони; opacity не используем. Свободная — громче проданной: рамка 1,5 и
+     первая строка pine-700 600 */
   .chess-t [class~='c--free'] {
     border-color: var(--pine-700);
     background: var(--pine-50);
+    box-shadow: inset 0 0 0 0.5px var(--pine-700);
+  }
+  .chess-t [class~='c--free'] > a::first-line {
+    color: var(--pine-700);
   }
   .chess-t [class~='c--reserved'] {
     border-color: var(--stone-600);
@@ -377,10 +377,42 @@
     background: var(--pine-700);
     color: var(--chalk-0);
   }
+  .chess-t [class~='c--free']:is(:hover, :has(> a:focus-visible)) > a::first-line {
+    color: inherit;
+  }
+
+  /* 37.5–64em: секции рядом, если помещаются две (на 768 — не стопкой с пустой правой половиной) */
+  @media (min-width: 37.5em) {
+    .chess__secs {
+      flex-flow: row wrap;
+      align-items: flex-start;
+    }
+    .chess-t {
+      inline-size: calc(38px + var(--n) * 51px);
+      max-inline-size: 100%;
+    }
+    .chess-scroll {
+      max-inline-size: 100%;
+    }
+  }
 
   @media (min-width: 64em) {
     .chess-hero {
       padding-block-start: var(--space-4);
+    }
+    /* тулбар и легенда — одной строкой (20 §20.11 1Э Д), прочее — во всю ширину */
+    .chess {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: var(--space-6);
+    }
+    .chess > :not(.chess-tools, .chess-legend) {
+      grid-column: 1 / -1;
+    }
+    .chess .chess-legend {
+      justify-content: end;
+      margin: 0;
     }
     .chess-houses__list {
       grid-template-columns: repeat(auto-fill, 5.5rem);

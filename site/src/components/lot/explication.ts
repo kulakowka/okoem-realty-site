@@ -2,6 +2,7 @@
 // T08 — площади лота (LotView.explication); номера строк — номера в кружках инлайн-плана (planMarkers той же стороны),
 // по уровням; наружное — засчитанной площадью `part` (area·k до сотых): Σ строк = итог точно (D90 п. 2, SPEC §6.6).
 // Черновик scaffold (D110) экспликации не даёт: PlanView.explication = null → таблицы нет.
+import { NBSP, formatNumber } from '../../lib/format.ts';
 import { planFile, planMarkers } from '../../lib/plan/index.ts';
 import type { Outdoor, OutdoorRow, PlanView } from '../../types/catalog.ts';
 
@@ -45,6 +46,30 @@ export function explicationOf(plan: ExplInput, mirrored = false): Explication | 
     levels: levels.filter((l) => l.rows.length),
     outdoor: plan.outdoor.map((o) => ({ ...o, name: OUTDOOR_NAME[o.type] })),
     total: plan.areaNominal,
+  };
+}
+
+/** Площадь строки экспликации до сотых (D90 п. 2: `round2`), нули справа не пишем: 21.84 → «21,84 м²», 13.8 → «13,8 м²» */
+export const area2 = (m2: number) => `${formatNumber(Math.round(m2 * 100) / 100)}${NBSP}м²`;
+
+const sum2 = (xs: number[]) => xs.reduce((s, x) => s + Math.round(x * 100), 0) / 100;
+
+export interface ExplText {
+  levels: { level: number; sum: string; rows: { n?: number; name: string; area: string }[] }[];
+  outdoor: { name: string; note: string; area: string }[];
+  total: string;
+}
+/** Тексты экспликации — то, что видит человек: строки до сотых складываются в итог побуквенно (тест по тексту) */
+export function explText(e: Explication): ExplText {
+  const k = (n: number) => String(n).replace('.', ',');
+  return {
+    levels: e.levels.map((l) => ({
+      level: l.level,
+      sum: area2(sum2(l.rows.map((r) => r.area))),
+      rows: l.rows.map((r) => ({ ...(r.n ? { n: r.n } : {}), name: r.name, area: area2(r.area) })),
+    })),
+    outdoor: e.outdoor.map((o) => ({ name: o.name, note: `${area2(o.area)} · коэфф.${NBSP}${k(o.k)}`, area: area2(o.part) })),
+    total: area2(e.total),
   };
 }
 

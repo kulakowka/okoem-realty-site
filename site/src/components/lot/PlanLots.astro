@@ -1,9 +1,9 @@
 ---
-// «Свободные квартиры» T07 (20 §20.9 блок 2): ≥ 37.5em — таблица по метрикам кита core (№ · цена · корпус · этаж · вид ·
-// статус; класс кита не ставим — [contract] читает его как data-атрибут, просьба qa),
-// < 37.5em — та же таблица строками 56 «Кв. 118 · 18 412 000 ₽» + «корп. 4 · эт. 7 · вид» (ячейка meta — только
-// мобайл, вместо трёх колонок); строка — ссылка на лот.
-// > 24 — первые 24 по цене и шахматки корпусов. Dz + Dp — в секции (D89 п. 7).
+// «Свободные квартиры» T07 (20 §20.9 блок 2): таблица по метрикам кита core (классы зоны — [contract] читает класс кита
+// как data-атрибут, просьба qa): квартира («К5 · кв. 55», если корпусов несколько) · этаж · вид · (статус — только если
+// есть бронь) · цена правой колонкой tnum; < 37.5em — строки 56 «К5 · кв. 55 … цена» + «эт. 7 · вид», первые 8 и
+// «Показать ещё» (чекбокс и :has(), 0 JS). Строка — ссылка на лот. > 24 — первые 24 по цене и шахматки корпусов.
+// Dz + Dp — в секции (D89 п. 7).
 import type { LotView } from '~/types/catalog';
 import Badge from '~/components/ui/Badge.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
@@ -12,6 +12,7 @@ import { FORMS, plural } from '~/lib/plural';
 import { viewLine } from '~/lib/catalog/status';
 import { tp } from '~/lib/typograf';
 import type { ZhkId } from '~/types/contracts';
+import { LOTS_MOBILE, lotNo } from './plans';
 
 interface Props {
   lots: LotView[];
@@ -25,11 +26,16 @@ interface Props {
 }
 const { lots, shown, free, chess, catalogHref, zhk, queue, class: cls } = Astro.props;
 const reserved = lots.length - free;
+const multi = new Set(shown.map((v) => v.building.id)).size > 1;
+const status = shown.some((v) => v.status === 'reserved');
 const floor = (v: LotView) => (v.floorTo ? `${v.floor}–${v.floorTo}` : String(v.floor));
 const lede = [plural(free, ['свободная квартира', 'свободные квартиры', 'свободных квартир']), reserved ? `${reserved} в брони` : '']
   .filter(Boolean)
-  .join(' · ');
+  .join(' · ');
 const rest = lots.length - shown.length;
+const hidden = shown.length - LOTS_MOBILE;
+// «корпус 4, корпус 5» — одной строкой HTML: перенос во фрагменте JSX давал пробел перед запятой (href — routes.ts)
+const chessLinks = chess.map((c) => `<a href="${c.href}">корпус&nbsp;${c.n}</a>`).join(', ');
 ---
 
 <section class:list={['section', 'lot-lots', cls]} aria-labelledby="lot-lots-h">
@@ -39,49 +45,51 @@ const rest = lots.length - shown.length;
       <p class="lot-head__lede">{tp(lede)}</p>
     </header>
     <div class="lot-lots__wrap">
-      <table class="lot-lots__t">
+      {hidden > 0 && <input class="lot-lots__tog vh" type="checkbox" id="lot-lots-more" />}
+      <table class:list={['lot-lots__t', status && 'lot-lots__t--st']}>
         <thead>
           <tr>
             <th scope="col">Квартира</th>
+            <th scope="col">Этаж</th>
+            <th scope="col">Вид из окон</th>
+            {status && <th scope="col">Статус</th>}
             <th scope="col" class="lot-lots__num">
               Цена
             </th>
-            <th scope="col">Корпус</th>
-            <th scope="col">Этаж</th>
-            <th scope="col">Вид из окон</th>
-            <th scope="col">Статус</th>
           </tr>
         </thead>
         <tbody>
-          {shown.map((v) => (
-            <tr class="lot-lots__row">
+          {shown.map((v, i) => (
+            <tr class:list={['lot-lots__row', i >= LOTS_MOBILE && 'lot-lots__row--more']}>
               <th scope="row" class="lot-lots__no">
                 <a class="u-stretch" href={v.url}>
-                  {v.kind === 'townhouse' ? 'ТХ' : 'Кв.'} {v.number}
+                  {lotNo(v, multi)}
                 </a>
               </th>
+              <td class="lot-lots__k">{floor(v)}</td>
+              <td class="lot-lots__k lot-lots__view">{viewLine(v.view)}</td>
+              <td class="lot-lots__meta">{tp(`эт. ${floor(v)} · ${viewLine(v.view)}`)}</td>
+              {status && (
+                <td class="lot-lots__st">
+                  {v.status === 'reserved' && (
+                    <Badge kind="warn" icon="lock">
+                      Бронь
+                    </Badge>
+                  )}
+                </td>
+              )}
               <td class="lot-lots__price" data-price data-queue={v.queue.id}>
                 {rub(v.price)}
               </td>
-              <td class="lot-lots__k">{v.building.n}</td>
-              <td class="lot-lots__k">{floor(v)}</td>
-              <td class="lot-lots__k lot-lots__view">{viewLine(v.view)}</td>
-              <td class="lot-lots__meta">
-                {tp(`${v.kind === 'townhouse' ? 'блок' : 'корп.'} ${v.building.n} · эт. ${floor(v)} · ${viewLine(v.view)}`)}
-              </td>
-              {v.status === 'reserved' ? (
-                <td class="lot-lots__st">
-                  <Badge kind="warn" icon="lock">
-                    Бронь
-                  </Badge>
-                </td>
-              ) : (
-                <td class="lot-lots__st lot-lots__free">Свободна</td>
-              )}
             </tr>
           ))}
         </tbody>
       </table>
+      {hidden > 0 && (
+        <label class="btn btn--secondary lot-lots__show" for="lot-lots-more">
+          {`Показать ещё ${hidden}`}
+        </label>
+      )}
     </div>
     {rest > 0 && (
       <p class="lot-lots__more">
@@ -89,12 +97,7 @@ const rest = lots.length - shown.length;
         {chess.length > 0 ? (
           <>
             {' — в шахматке: '}
-            {chess.map((c, i) => (
-              <>
-                {i > 0 && ', '}
-                <a href={c.href}>корпус {c.n}</a>
-              </>
-            ))}
+            <Fragment set:html={chessLinks} />
           </>
         ) : (
           catalogHref && (

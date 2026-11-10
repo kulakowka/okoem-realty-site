@@ -9,11 +9,10 @@ import { FORMS, plural, pluralForm, type PluralForms } from '../../lib/plural.ts
 import type { BuildingView, LotView, PlanView, ProjectId, ZhkView } from '../../types/catalog.ts';
 import { shortName } from '../../lib/plan/genplan.ts';
 import { cellType, typeLong } from '../chess/cell.ts';
-import type { Para } from './plans.ts';
+import { FREE_FORMS, dotNb, type Para } from './plans.ts';
 
 const NBSP = ' ';
-const FREE_F = ['свободна', 'свободны', 'свободно'] as const satisfies PluralForms;
-const FREE_M = ['свободен', 'свободны', 'свободно'] as const satisfies PluralForms;
+const { f: FREE_F, m: FREE_M } = FREE_FORMS;
 const RES_F = ['забронирована', 'забронированы', 'забронировано'] as const satisfies PluralForms;
 const RES_M = ['забронирован', 'забронированы', 'забронировано'] as const satisfies PluralForms;
 const HOUSE = ['дом', 'дома', 'домов'] as const satisfies PluralForms;
@@ -88,12 +87,12 @@ const lotRow = (v: LotView, short = ''): GpLotRow => {
       ? `${short}-${v.number} · ${m2(v.area)} · ${formatNumber(Math.round((v.plotArea ?? 0) / 10) / 10)}${NBSP}сот.` +
         (v.status === 'reserved' ? ' · бронь' : '')
       : `Кв.${NBSP}${v.number} · ${typeLong(cellType(v.roomsLegal))} · ${m2(v.area)}`;
-  return { href: v.url, text, price: price(v.price) };
+  return { href: v.url, text: dotNb(text), price: price(v.price) };
 };
 /** Планировка ТХ до старта продаж: «Таунхаус 196 м² · 2 уровня» → T07 (страниц лотов нет, D6) */
 const planRow = (p: PlanView): GpLotRow => ({
   href: p.url,
-  text: `Таунхаус ${m2(p.areaNominal)} · ${plural(p.levels, LEVEL)}`,
+  text: `Таунхаус ${m2(p.areaNominal)}${NBSP}· ${plural(p.levels, LEVEL)}`,
   price: null,
 });
 
@@ -133,10 +132,33 @@ function rowOf(b: BuildingView, mode: GpMode, cat: Catalog): GpRow {
     state,
     queue: b.queue.id,
     href,
-    text,
-    from: state === 'sale' && b.priceFrom !== null ? `от${NBSP}${price(b.priceFrom)}` : null,
+    text: dotNb(text),
+    // одна свободная — её цена, без «от» (ревью lot r1 P2-32)
+    from: state === 'sale' && b.priceFrom !== null ? `${free === 1 ? '' : `от${NBSP}`}${price(b.priceFrom)}` : null,
     units,
   };
+}
+
+/** Проданные строкой (ревью lot r1 P2-32): «Проданы: Д1, Д3–Д6, Д12, Т1» — подряд идущие номера диапазоном */
+export function soldLine(rows: readonly Pick<GpRow, 'short' | 'state'>[]): string | null {
+  const sold = rows.filter((r) => r.state === 'sold').map((r) => /^(\D*)(\d+)$/.exec(r.short) ?? [r.short, r.short, '']);
+  if (!sold.length) return null;
+  const out: string[] = [];
+  for (let i = 0; i < sold.length;) {
+    const [, p = '', a = ''] = sold[i]!;
+    let j = i;
+    while (j + 1 < sold.length && sold[j + 1]![1] === p && Number(sold[j + 1]![2]) === Number(sold[j]![2]) + 1) j++;
+    out.push(
+      j - i >= 2
+        ? `${p}${a}–${p}${sold[j]![2]}`
+        : sold
+            .slice(i, j + 1)
+            .map((m) => m[0])
+            .join(', '),
+    );
+    i = j + 1;
+  }
+  return `${sold.length > 1 ? 'Проданы' : 'Продан'}: ${out.join(', ')}`;
 }
 
 /** Раскрытие дома sg/sl: этажи со свободными квартирами → списки `#k{n}-e{m}` */
@@ -151,7 +173,7 @@ function floorsPanel(b: BuildingView, cat: Catalog): GpPanel {
       const here = lots.filter((v) => v.floor === f).sort((a, z) => a.number - z.number);
       return {
         id: `k${b.n}-e${f}`,
-        label: `Этаж ${f} · ${here.length}${NBSP}${pluralForm(here.length, FREE_F)}`,
+        label: `Этаж ${f}${NBSP}· ${here.length}${NBSP}${pluralForm(here.length, FREE_F)}`,
         lots: here.map((v) => lotRow(v)),
       };
     }),
@@ -198,7 +220,7 @@ export function genplanText(z: ZhkView, rows: readonly GpRow[], mode: GpMode, ca
   });
   out.push([`${queues.join('; ')}.`]);
   const [c1, c2] = z.ceiling;
-  const dec = (x: number) => formatNumber(x, { decimals: x % 1 ? 1 : 0 });
+  const dec = (x: number) => formatNumber(Math.round(x * 100) / 100); // 3,15 — не «3,1» (SPEC §2.2 Б)
   out.push([
     `${z.finish === 'none' ? 'Квартиры — без отделки' : `${cap(finishLabel(z.finish))} — в цене квартиры`}; потолки — ` +
       `${c1 === c2 ? `${dec(c1)} м` : `от ${dec(c1)} до ${dec(c2)} м`}. До МКАД — ${formatNumber(z.km)} км (${z.highway}). ` +

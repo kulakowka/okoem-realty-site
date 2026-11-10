@@ -9,7 +9,11 @@ import type { BuildingView, LotStatus, LotView, ProjectId, ZhkView } from '../..
 import type { Para } from '../lot/plans.ts';
 import { cellText, cellType, cellVh, typeLong, type CellData, type CellStatus } from './cell.ts';
 
-const NBSP = ' ';
+const NBSP = '\u00A0';
+/** Площадь как везде (lib/format area): одна цифра, «,0» не пишем — «64», «64,2» */
+const dec1 = (n: number) => formatNumber(Math.round(n * 10) / 10);
+/** Цена в ячейке — млн до 0,1 вверх (как mln) с «,0»: колонки ровные — «25,0» рядом с «25,4» */
+export const cellMln = (n: number) => formatNumber(Math.ceil(Math.round(n) / 1e5) / 10, { decimals: 1 });
 
 export interface ChessCell {
   status: LotStatus;
@@ -41,7 +45,7 @@ export interface HouseChip {
   href: string | null;
   current: boolean;
 }
-/** Строка #spisok: ссылка «Кв. 118» + « · 2-комн. · 64,2 м² · эт. 7 · » + цена «18,4 млн ₽» */
+/** Строка #spisok: ссылка «Кв. 118» + « · 2-комн. · 64,2 м² · эт. 7» + цена «18,4 млн ₽» колонкой справа */
 export interface ListRow {
   href: string;
   label: string;
@@ -94,8 +98,8 @@ export function cellData(v: LotView): CellData {
     v.number,
     v.floor,
     cellType(v.roomsLegal),
-    formatNumber(v.area, { decimals: 1 }),
-    mln(v.price),
+    dec1(v.area),
+    cellMln(v.price),
     rub(v.price),
     `${v.zhk.id}-${v.plan.slug}${v.plan.mirrored ? '-m' : ''}`,
     line.icon,
@@ -145,7 +149,7 @@ export function sectionGrid(units: readonly LotView[]): { cols: number; rows: Ch
 const listRow = (v: LotView): ListRow => ({
   href: v.url,
   label: `Кв.${NBSP}${v.number}`,
-  text: ` · ${typeLong(cellType(v.roomsLegal)).replace('\u2011', '-')} · ${formatNumber(v.area, { decimals: 1 })}${NBSP}м² · эт.${NBSP}${v.floor} · `,
+  text: `${NBSP}· ${typeLong(cellType(v.roomsLegal)).replace('\u2011', '-')}${NBSP}· ${dec1(v.area)}${NBSP}м²${NBSP}· эт.${NBSP}${v.floor}`,
   price: `${mln(v.price)}${NBSP}млн${NBSP}₽`,
 });
 
@@ -185,7 +189,7 @@ export function chessPage(zhkId: ProjectId, korpus: number, cat: Catalog = getCa
     return {
       id: s.id,
       n: s.n,
-      caption: `${building.name}, секция ${s.n} · ${s.free} из ${s.total} в${NBSP}продаже`,
+      caption: `${building.name}, секция ${s.n}${NBSP}· ${s.free} из ${s.total} в${NBSP}продаже`,
       ...grid,
     };
   });

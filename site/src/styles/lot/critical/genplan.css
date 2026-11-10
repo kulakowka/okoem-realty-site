@@ -1,8 +1,9 @@
 /* T10 1Э (20 §20.12, 30 §30.14.2, 40 §40.7.4): крошки → H1 → сводка → Dz → схема <GenplanSvg full> (CSS plans) и
-   список корпусов — HTML-дубль схемы. Раскрытия `#k{n}` и текст — lot/genplan.css (catalog.css). */
+   список корпусов — HTML-дубль схемы. Раскрытия `#k{n}` — lot/genplan.css, тоже инлайн (catalog.css сверх 8 КБ). */
 /* Порядок слоёв — первой строкой (см. lot/critical/plans.css) */
 @layer reset, tokens, base, layout, components, utilities;
 @import './head.css';
+@import '../genplan.css';
 
 @layer components {
   .lot-gp-hero {
@@ -28,8 +29,12 @@
     gap: var(--space-7);
     padding-block-end: var(--section-y);
   }
+  /* схема в рамке, как бокс плана (ревью lot r1 P2-33): вода и край участка не обрезаны «в воздух» */
   .lot-gp__map {
     min-inline-size: 0;
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    overflow: clip;
   }
   .lot-gp__side {
     display: grid;
@@ -89,33 +94,65 @@
     font-weight: 600;
     white-space: nowrap;
   }
+  /* пара схемы (is-active — остров: фокус, касание, hash; наведение на корпус — правила ниже): pine-50 + рамка 2 pine-700
+     (40 §40.7.4) */
   .lot-gp__a.is-active,
   .lot-gp__unit.is-active {
     background: var(--pine-50);
-    box-shadow: inset 2px 0 0 var(--pine-700);
+    box-shadow: inset 0 0 0 2px var(--pine-700);
   }
-  /* фокус — кольцо кита (белое 2 + ink 3, 30 §30.6) поверх соседних строк, метка строки — та же */
+  /* фокус — кольцо кита (белое 2 + ink 3, 30 §30.6) поверх соседних строк */
   :is(.lot-gp__a, .lot-gp__unit):is(a):focus-visible {
     position: relative;
     z-index: var(--z-raised);
     background: var(--pine-50);
-    box-shadow:
-      inset 2px 0 0 var(--pine-700),
-      0 0 0 5px var(--ink-900);
+    box-shadow: 0 0 0 5px var(--ink-900);
   }
   @media (hover: hover) and (pointer: fine) {
     .lot-gp__a:is(a):hover,
     .lot-gp__unit:hover {
       background: var(--pine-50);
-      box-shadow: inset 2px 0 0 var(--pine-700);
+      box-shadow: inset 0 0 0 2px var(--pine-700);
     }
   }
+  /* наведение на корпус схемы — строка списка (0 JS: остров по намерению наведение не поднимает, ревью lot r1 P1-17).
+     Пара — общий href: шахматка `…/shahmatka/`, `…/k{n}/` (tz, oy), раскрытие `#k{n}` (sg, sl, vl); номера — с запасом
+     к данным (тест genplan-page: правило есть на каждую строку). Строка → корпус — is-active острова (вид — CSS plans) */
+  @media (hover: hover) and (pointer: fine) {
+    .lot-gp:has(.lot-gp__map a[href$='/shahmatka/']:hover) .lot-gp__a[href$='/shahmatka/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k2/']:hover) .lot-gp__a[href$='/k2/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k3/']:hover) .lot-gp__a[href$='/k3/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k4/']:hover) .lot-gp__a[href$='/k4/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k5/']:hover) .lot-gp__a[href$='/k5/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k6/']:hover) .lot-gp__a[href$='/k6/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k7/']:hover) .lot-gp__a[href$='/k7/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k8/']:hover) .lot-gp__a[href$='/k8/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k9/']:hover) .lot-gp__a[href$='/k9/'],
+    .lot-gp:has(.lot-gp__map a[href='#k1']:hover) .lot-gp__a[href='#k1'],
+    .lot-gp:has(.lot-gp__map a[href='#k2']:hover) .lot-gp__a[href='#k2'],
+    .lot-gp:has(.lot-gp__map a[href='#k3']:hover) .lot-gp__a[href='#k3'],
+    .lot-gp:has(.lot-gp__map a[href='#k4']:hover) .lot-gp__a[href='#k4'],
+    .lot-gp:has(.lot-gp__map a[href='#k5']:hover) .lot-gp__a[href='#k5'],
+    .lot-gp:has(.lot-gp__map a[href='#k6']:hover) .lot-gp__a[href='#k6'],
+    .lot-gp:has(.lot-gp__map a[href='#k7']:hover) .lot-gp__a[href='#k7'],
+    .lot-gp:has(.lot-gp__map a[href='#k8']:hover) .lot-gp__a[href='#k8'],
+    .lot-gp:has(.lot-gp__map a[href='#k9']:hover) .lot-gp__a[href='#k9'],
+    .lot-gp:has(.lot-gp__map a[href='#k10']:hover) .lot-gp__a[href='#k10'],
+    .lot-gp:has(.lot-gp__map a[href='#k11']:hover) .lot-gp__a[href='#k11'],
+    .lot-gp:has(.lot-gp__map a[href='#k12']:hover) .lot-gp__a[href='#k12'],
+    .lot-gp:has(.lot-gp__map a[href='#k13']:hover) .lot-gp__a[href='#k13'],
+    .lot-gp:has(.lot-gp__map a[href='#k14']:hover) .lot-gp__a[href='#k14'],
+    .lot-gp:has(.lot-gp__map a[href='#k15']:hover) .lot-gp__a[href='#k15'],
+    .lot-gp:has(.lot-gp__map a[href='#k16']:hover) .lot-gp__a[href='#k16'] {
+      background: var(--pine-50);
+      box-shadow: inset 0 0 0 2px var(--pine-700);
+    }
+  }
+  /* переход — только цвет фона: тень вне 40 §40.11.2 ([motion-css]) */
   @media (prefers-reduced-motion: no-preference) {
     .lot-gp__a,
     .lot-gp__unit {
-      transition:
-        background-color var(--dur-2) var(--ease-out),
-        box-shadow var(--dur-2) var(--ease-out);
+      transition: background-color var(--dur-2) var(--ease-out);
     }
   }
 

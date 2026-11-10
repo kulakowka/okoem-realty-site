@@ -5,8 +5,25 @@
 @layer reset, tokens, base, layout, components, utilities;
 @import './head.css';
 @import './plan-box.css';
+@import './plan-lvls.css';
+@import '../expl.css';
 
 @layer components {
+  /* «Зеркально» (D20): тот же план отражён, подписи — обратно вокруг своего центра (читаются); клон вьюера — тоже */
+  .lot-plan__view:has(input[name='lot-mirror']:checked) :is(.lot-plan__svg, .viewer__stage) > svg {
+    scale: -1 1;
+  }
+  .lot-plan__view:has(input[name='lot-mirror']:checked) :is(.lot-plan__svg, .viewer__stage) > svg text {
+    transform-box: fill-box;
+    transform-origin: center;
+    scale: -1 1;
+  }
+  /* «1 уровень» — словом с 37.5em (T08t — столбец цифр поверх плана, без слова) */
+  @media (width < 37.5em) {
+    .lot-seg__t {
+      display: none;
+    }
+  }
   .lot-hero__plan {
     display: grid;
     gap: var(--space-5);
@@ -55,6 +72,12 @@
     }
     .lot-expl {
       max-inline-size: 30rem;
+    }
+  }
+  /* H1 в колонке 5/12 на 64–80em — не больше 3 строк (30 §30.4.3; на 1024 было 4 у 34 из 50) */
+  @media (min-width: 64em) and (width < 80em) {
+    .lot-hero--plan h1 {
+      font-size: min(var(--fs-h1-ui), 1.75rem);
     }
   }
 }

@@ -3,6 +3,8 @@
 // (назад закрывает). Открывает диалог Invoker Command кнопки; остров готовит холст на её click (до действия команды).
 // Уровень, «Мебель» и «Размеры» вьюера переключают поля hero (радио plan-lvl, чекбоксы) — диалог внутри той же
 // .plan-view: видимый план и слои клона следуют за ними, сторона («Зеркально» T07 или сторона лота T08) — тоже.
+// Клик [⛶] раскладку не читает (LoAF plan-open): план выбирается по полям, холст меряет ResizeObserver после открытия.
+// Открытие — параметр визита plan_zoom (80 §80.14) событием `param`.
 import { ARROW, STEP, ZERO, bound, fit, pan, pinch, tap2, wheelK, zoomAt, zoomText, type Frame, type P, type Zoom } from '../viewer';
 
 const PAD = 16; // поле холста = inset .plan (plans/critical/plan.css)
@@ -50,7 +52,8 @@ class PlanViewer extends HTMLElement {
     // клон видимого плана (уровень и сторону задают поля hero): id и ссылки url(#…) — с префиксом z-
     const level = () => hero.querySelector<HTMLInputElement>('input[name="plan-lvl"]:checked')?.value ?? '1';
     const load = () => {
-      const src = [...hero.querySelectorAll<SVGSVGElement>('.plan-box svg.plan')].find((x) => x.getClientRects().length);
+      // «Зеркально» — CSS того же плана (plan.css): клон внутри той же .plan-view отражается так же
+      const src = (hero.querySelector(`.lot-plan__lvl--${level()}`) ?? hero).querySelector<SVGSVGElement>('svg.plan');
       if (!src) return;
       const c = src.cloneNode(true) as SVGSVGElement;
       for (const el of [c, ...c.querySelectorAll('*')])
@@ -64,7 +67,7 @@ class PlanViewer extends HTMLElement {
         const v = b.getAttribute('value') ?? '';
         b.setAttribute('aria-pressed', String(v === `l${level()}` || !!check(hero, `plan-${v}`)?.checked));
       }
-      measure();
+      if (dlg.open) measure(); // закрытый диалог меряет ResizeObserver при открытии
       set(ZERO);
     };
 
@@ -75,6 +78,7 @@ class PlanViewer extends HTMLElement {
         load();
         history.pushState({ planViewer: 1 }, '');
         pushed = true;
+        document.dispatchEvent(new CustomEvent('param', { detail: { name: 'plan_zoom', value: location.pathname } }));
       } else if (b.value === 'in' || b.value === 'out') set(zoomAt(z, b.value === 'in' ? STEP : 1 / STEP), true);
       else if (b.value === 'reset') set(ZERO, true);
       else if (/^l\d$/.test(b.value)) {

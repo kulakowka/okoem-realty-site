@@ -1,6 +1,7 @@
-/* План 1Э T07 и T08 (30 §30.13.4, §30.14.1, 40 §40.7.3): бокс инлайн-плана, уровни ТХ — сегмент, «Мебель» / «Размеры» /
-   «Зеркально» — :has() без JS; T08 (.lot-plan--box) — управление поверх бокса панели вкладок. Экспликация — таблица
-   строк 44 (план и экспликация вместе в 1Э десктопа). Общая часть критических lot/critical/{plan,lot}.css. */
+/* План 1Э T07 и T08 (30 §30.13.4, §30.14.1, 40 §40.7.3): бокс инлайн-плана, «Мебель» / «Размеры» — :has() без JS;
+   T08 (.lot-plan--box, план во весь бокс панели вкладок) — lot.css. Общая часть критических lot/critical/{plan,lot}.css.
+   Уровни ТХ — plan-lvls.css (T07, T08t: у квартир T08 уровней нет), экспликация — expl.css (T07 — инлайн, T08 — ниже
+   1Э, в catalog.css): инлайн T08 ≤ 9 КБ br (ревью lot r1 P0-1). */
 /* Порядок слоёв — и здесь: общий с другими страницами файл Vite выносит в отдельный чанк, а он встаёт в инлайн-CSS
    первым, раньше чанка Base ([layer-order] budget) */
 @layer reset, tokens, base, layout, components, utilities;
@@ -25,71 +26,20 @@
   .lot-plan__svg {
     display: contents;
   }
-  /* «Зеркально» (D20, T07): две версии плана в одном боксе, видна одна */
-  .lot-plan__svg--m {
-    display: none;
-  }
-  .lot-plan__view:has(input[name='lot-mirror']:checked) .lot-plan__svg {
-    display: none;
-  }
-  .lot-plan__view:has(input[name='lot-mirror']:checked) .lot-plan__svg--m {
-    display: contents;
-  }
-  /* Уровни ТХ: видим выбранный радио plan-lvl */
-  .lot-plan--lvls .lot-plan__lvl {
-    display: none;
-  }
-  .lot-plan__view:has(input[name='plan-lvl'][value='1']:checked) .lot-plan__lvl--1,
-  .lot-plan__view:has(input[name='plan-lvl'][value='2']:checked) .lot-plan__lvl--2,
-  .lot-plan__view:has(input[name='plan-lvl'][value='3']:checked) .lot-plan__lvl--3 {
-    display: contents;
-  }
-
-  /* Сегмент уровней (30 §30.14.1): 44, пункты равные; выбран — ink-900 / chalk-0 */
-  .lot-seg {
-    display: inline-grid;
-    grid-auto-columns: minmax(44px, auto);
-    grid-auto-flow: column;
-    justify-self: start;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--stone-600);
-    border-radius: var(--r-pill);
-    background: var(--chalk-0);
-    overflow: clip;
-  }
-  .lot-seg__i {
-    position: relative;
-    display: grid;
-    grid-auto-flow: column;
-    place-content: center;
-    min-block-size: calc(var(--control-tap-chip) - 2px);
-    padding-inline: var(--space-3);
-    font: 500 0.875rem/1.25rem var(--font-sans);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .lot-seg__i + .lot-seg__i {
-    border-inline-start: 1px solid var(--stone-600);
-  }
-  .lot-seg input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .lot-seg__i:has(:checked) {
-    background: var(--ink-900);
-    color: var(--chalk-0);
-  }
-
   .lot-plan__bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: start;
-    justify-content: space-between;
     gap: var(--space-2);
+  }
+  .lot-plan__zoom {
+    margin-inline-start: auto;
+  }
+  /* «Мебель», «Размеры» выбраны — pine-50 + рамка pine-700 (тише плана, как тумблеры вьюера) */
+  .lot-plan__chips > label:has(:checked) {
+    border-color: var(--pine-700);
+    background: var(--pine-50);
+    color: var(--ink-900);
   }
   /* цель клика — кнопка и подпись, не иконка: L1 повторяет ранний клик через target.click(), у SVG его нет */
   .lot-plan__bar svg {
@@ -102,92 +52,9 @@
     min-inline-size: 0;
   }
   @media (width < 37.5em) {
-    .lot-plan__dims,
-    .lot-seg__t {
+    .lot-plan__dims {
       display: none;
     }
-  }
-
-  /* T08: план, сегмент и панель — в одном боксе панели вкладки (D65); снизу под план — поле панели */
-  .lot-plan--box,
-  .lot-plan--box .lot-plan__view {
-    position: absolute;
-    inset: 0;
-  }
-  .lot-plan--box .lot-plan__view {
-    display: block;
-  }
-  .lot-plan--box .lot-plan__box {
-    position: absolute;
-    inset: 0;
-    aspect-ratio: auto;
-    border: 0;
-    background: none;
-  }
-  .lot-plan--box .lot-plan__svg > svg {
-    inset: var(--space-3) var(--space-3) 56px;
-    inline-size: calc(100% - 2 * var(--space-3));
-    block-size: calc(100% - var(--space-3) - 56px);
-  }
-  .lot-plan--box .lot-plan__bar {
-    position: absolute;
-    inset: auto var(--space-2) var(--space-2);
-    z-index: var(--z-raised);
-    flex-wrap: nowrap;
-  }
-  .lot-plan--box .lot-plan__chips {
-    flex-wrap: nowrap;
-  }
-  /* Экспликация: 14/20 tnum, строки 44, номер — как кружок на плане */
-  .lot-expl {
-    inline-size: 100%;
-    font: 400 0.875rem/1.25rem var(--font-sans);
-    font-variant-numeric: tabular-nums lining-nums;
-  }
-  .lot-expl caption {
-    padding-block-end: var(--space-2);
-    font: 500 1rem/1.5rem var(--font-sans);
-    text-align: start;
-  }
-  .lot-expl :is(th, td) {
-    block-size: 44px;
-    padding: var(--space-2) 0;
-    border-block-end: 1px solid var(--chalk-300);
-    font-weight: 400;
-    text-align: start;
-    vertical-align: middle;
-  }
-  .lot-expl td {
-    padding-inline-start: var(--space-3);
-    text-align: end;
-    white-space: nowrap;
-  }
-  .lot-expl__n {
-    display: inline-grid;
-    place-items: center;
-    inline-size: 20px;
-    block-size: 20px;
-    margin-inline-end: var(--space-2);
-    border: 1px solid var(--ink-800);
-    border-radius: 50%;
-    font: 600 0.75rem/1 var(--font-sans);
-    vertical-align: -4px;
-  }
-  .lot-expl__n--none {
-    border-color: transparent;
-  }
-  .lot-expl__k {
-    color: var(--stone-700);
-  }
-  .lot-expl .lot-expl__lvl :is(th, td) {
-    block-size: auto;
-    padding-block: var(--space-4) var(--space-1);
-    color: var(--stone-700);
-    font-weight: 500;
-  }
-  .lot-expl tfoot :is(th, td) {
-    border-block-end: 0;
-    font-weight: 600;
   }
 
   @media (min-width: 64em) {

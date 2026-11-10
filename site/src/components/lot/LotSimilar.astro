@@ -1,0 +1,45 @@
+---
+// B20 лота «Похожие» (20 §20.10.2 блок 6, D90 п. 3): 4 LotCard compact, мобайл — snap-ряд, ≥ 64em — 4 в ряд; Dz — по
+// каждому ЖК карточек + Dp. reserved (20 §20.10.4: B20 сразу после hero) — внутри сетки hero (inHero): на мобайле —
+// до «Характеристик», ≥ 64em — строкой под ними во всю ширину (sticky-сводка — до блока 3, 20 §20.10.2 «Д»).
+import type { LotView, ZhkView } from '~/types/catalog';
+import LotCard from '~/components/catalog/LotCard.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  lots: LotView[];
+  th: boolean;
+  zhk: ZhkView;
+  inHero?: boolean;
+  class?: string;
+}
+const { lots, th, zhk, inHero = false, class: cls } = Astro.props;
+---
+
+<section class:list={['lot-similar', inHero ? 'lot-top__sim' : ['section', cls]]} aria-labelledby="lot-similar-h">
+  <div class:list={[!inHero && 'container']}>
+    <header class="lot-head">
+      <h2 id="lot-similar-h">{th ? 'Похожие таунхаусы' : 'Похожие квартиры'}</h2>
+      <a class="btn btn--tertiary lot-head__more" href={url.catalog(zhk)}>
+        {tp(`Все квартиры ЖК «${zhk.name}»`)}
+        <Icon name="arrow-right" class="btn__arrow" />
+      </a>
+    </header>
+    <ul class="lot-grid lot-similar__list u-track" role="list">
+      {lots.map((v) => (
+        <li>
+          <LotCard lot={v} variant="compact" showZhk={v.zhk.id !== zhk.id} hLevel={3} />
+        </li>
+      ))}
+    </ul>
+    <div class="lot-legal">
+      {[...new Set([zhk.id, ...lots.map((v) => v.zhk.id)])].map((z) => (
+        <Disclaimer kind="zhk" zhk={z} />
+      ))}
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </div>
+</section>

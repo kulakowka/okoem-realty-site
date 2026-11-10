@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildingsOf, zhkView } from '../../lib/catalog/indexes.ts';
 import { published } from '../../lib/published.ts';
-import { genplanPage, shortName } from './genplan-page.ts';
+import { readFileSync } from 'node:fs';
+import { genplanPage, shortName, soldLine } from './genplan-page.ts';
 import { wordCount } from './plans.ts';
 
 const pages = published().filter((p) => p.t === 'T10');
@@ -65,7 +66,8 @@ describe('genplanPage (T10, 20 §20.12)', () => {
     expect(units.length).toBe(buildingsOf('sg').reduce((s, b) => s + (b.kind === 'house' ? 0 : b.counts.free + b.counts.reserved), 0));
     for (const u of units) {
       expect(u.href).toMatch(/^\/zhk\/sosnovaya-gryada\/taunhaus\/t\d+-\d+\/$/);
-      expect(u.text).toMatch(new RegExp(`^${u.short}-\\d+ · \\d+(,\\d)?\\s{1}м² · \\d+(,\\d)?\\sсот\\.( · бронь)?$`, 'u'));
+      // «·» не начинает строку: U+00A0 перед разделителем ([sep-lead])
+      expect(u.text).toMatch(new RegExp(`^${u.short}-\\d+\u00A0· \\d+(,\\d)?\\s{1}м²\u00A0· \\d+(,\\d)?\\sсот\\.(\u00A0· бронь)?$`, 'u'));
       expect(u.price).toMatch(/млн/);
     }
     expect(genplanPage('sg').summary).toMatch(/^14\sдомов · 6\sблоков таунхаусов$/u);
@@ -77,6 +79,41 @@ describe('genplanPage (T10, 20 §20.12)', () => {
       expect(wordCount(m.text)).toBeGreaterThanOrEqual(120);
       if (m.mode === 'presale') expect(m.text.flat().some((x) => typeof x !== 'string')).toBe(false);
     }
+  });
+
+  it('проданные — одной строкой, подряд идущие номера диапазоном (ревью lot r1 P2-32)', () => {
+    const r = (short: string, state: 'sold' | 'sale' = 'sold') => ({ short, state });
+    expect(soldLine([r('Д1'), r('Д2', 'sale'), r('Д3'), r('Д4'), r('Д5'), r('Д6'), r('Д12'), r('Т1'), r('Т4'), r('Т5')])).toBe(
+      'Проданы: Д1, Д3–Д6, Д12, Т1, Т4, Т5',
+    );
+    expect(soldLine([r('К5')])).toBe('Продан: К5');
+    expect(soldLine([r('К1', 'sale')])).toBeNull();
+    for (const z of ids) {
+      const m = genplanPage(z as 'tz');
+      const sold = m.rows.filter((x) => x.state === 'sold');
+      expect(soldLine(m.rows) === null, z).toBe(sold.length === 0);
+    }
+  });
+
+  it('одна свободная — цена без «от»; потолки 3,15 — не «3,1» (SPEC §2.2 Б)', () => {
+    for (const z of ids)
+      for (const r of genplanPage(z as 'tz').rows.filter((x) => x.from))
+        expect(r.from?.startsWith('от'), `${z} ${r.short}`).toBe(!/· 1\u00A0свобод/u.test(r.text));
+    const text = genplanPage('sg')
+      .text.flat()
+      .filter((x) => typeof x === 'string')
+      .join(' ');
+    expect(text).toMatch(/потолки — от 3 до 3,15\sм/u);
+  });
+
+  it('наведение на корпус схемы подсвечивает строку — правило critical/genplan.css есть на каждый href строки', () => {
+    const css = readFileSync(new URL('../../styles/lot/critical/genplan.css', import.meta.url), 'utf8');
+    for (const z of ids)
+      for (const r of genplanPage(z as 'tz').rows.filter((x) => x.href)) {
+        const h = r.href as string;
+        const key = h.startsWith('#') ? `[href='${h}']` : `[href$='/${h.split('/').filter(Boolean).pop()}/']`;
+        expect(css, `${z} ${h}`).toContain(`.lot-gp__map a${key}:hover) .lot-gp__a${key}`);
+      }
   });
 
   it('shortName — как подписи генплана plans', () => {

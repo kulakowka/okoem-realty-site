@@ -1,27 +1,43 @@
 ---
 // PlanCard (§7.3 Г, 30 §30.9.2, 40 M7): миниатюра плана файлом /plans/{zhk}-{plan}.svg (8:7, contain) → заголовок
-// «1-комн. (евро-2) · 43,8 м²» — ссылка-растяжка на T07 → строка состояния: sale «от {priceFrom} млн ₽ · {freeCount}
-// свободно» ([data-price]), presale «Цена со старта продаж от …», soldout «Нет в продаже». ≤ 14 узлов; Dz — у контейнера.
+// «1-комн. (евро-2) · 43,8 м²» — ссылка-растяжка на T07 → строка состояния: sale «от {priceFrom} млн ₽» ([data-price]) и
+// под ней «{freeCount} свободна» (без «·»: цена и счётчик — двумя строками, разделитель не висит), presale «Цена со старта
+// продаж от …», soldout «Нет в продаже». ≤ 14 узлов; Dz — у контейнера.
 // tile — карточка сетки (T06, «Похожие»), row — строка 112 + текст (узкие колонки).
 import type { PlanCardProps } from '~/types/contracts';
 import { fromMln } from '~/lib/format';
 import { planThumbSize } from '~/lib/plan';
 import { typo } from '~/lib/catalog/status';
+import { dotNb, freeText } from './plans';
 
-type Props = PlanCardProps;
-const { plan, variant } = Astro.props;
+// priority — внутризонное (T06): первый ряд в 1Э — eager, первая плитка — fetchpriority и data-lcp (60 §60.9; ревью lot r1
+// P1-39). TODO(core): `PlanCardProps.priority?` в контракте §7.3 Г (просьба этапа 1) — тогда тип отсюда убрать.
+type Props = PlanCardProps & { priority?: 'lcp' | 'eager' };
+const { plan, variant, priority } = Astro.props;
 const { w, h } = planThumbSize(plan.layoutId);
+// общий масштаб миниатюр по площади (ревью lot r1 P2-31): студия не рисуется размером евро-3
+const scale = plan.areaNominal <= 45 ? 's1' : plan.areaNominal <= 65 ? 's2' : plan.areaNominal <= 90 ? 's3' : null;
 const queues = plan.queues.join(' '); // [legal-zhk]: Dz контейнера покрывает очереди цены (70 §70.3.6)
-const free = `${plan.freeCount} свободно`; // текст §7.3 Г: «{freeCount} свободно»
+// §7.3 Г «{freeCount} свободно» — со склонением, как T10: «1 свободна», «3 свободны», таунхаус — «1 свободен»
+const free = freeText(plan.freeCount, plan.format === 'townhouse');
 ---
 
 <article class:list={['plan-card', `plan-card--${variant}`, `is-${plan.state}`]}>
-  <div class="plan-card__fig">
-    <img src={plan.svg} width={w} height={h} alt="" loading="lazy" decoding="async" />
+  <div class:list={['plan-card__fig', scale && `plan-card__fig--${scale}`]}>
+    <img
+      src={plan.svg}
+      width={w}
+      height={h}
+      alt=""
+      loading={priority ? 'eager' : 'lazy'}
+      decoding="async"
+      fetchpriority={priority === 'lcp' ? 'high' : undefined}
+      data-lcp={priority === 'lcp' ? '' : undefined}
+    />
   </div>
   <h3 class="plan-card__title">
     <a class="u-stretch" href={plan.url}>
-      {typo(plan.titleShort)}
+      {dotNb(typo(plan.titleShort))}
     </a>
   </h3>
   {plan.state === 'soldout' || plan.priceFrom === null ? (
@@ -37,8 +53,8 @@ const free = `${plan.freeCount} свободно`; // текст §7.3 Г: «{f
     <p class="plan-card__note">
       <span class="plan-card__price" data-price data-queue={queues}>
         {fromMln(plan.priceFrom)}
-      </span>
-      <span class="plan-card__free"> · {free}</span>
+      </span>{' '}
+      <span class="plan-card__free">{free}</span>
     </p>
   )}
 </article>

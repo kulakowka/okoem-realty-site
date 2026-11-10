@@ -7,8 +7,10 @@
   .lot-hero {
     padding-block: var(--space-2) var(--space-8);
   }
+  /* колонка — minmax(0, 1fr): nowrap-кнопка и цена не распирают её за поле страницы на 320 (ревью lot r1 P1-7) */
   .lot-hero__aside {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     justify-items: start;
     align-content: start;
@@ -28,10 +30,15 @@
     font: 400 0.875rem/1.25rem var(--font-sans);
     color: var(--stone-700);
   }
+  /* «от 115,3 до 116,6 млн ₽» переносится перед «до», части — неразрывно */
   .lot-sum__price {
+    color: var(--ink-900);
     font: 600 var(--fs-price)/var(--lh-price) var(--font-sans);
     font-variant-numeric: tabular-nums lining-nums;
-    color: var(--ink-900);
+    white-space: normal;
+  }
+  .lot-sum__price > span {
+    white-space: nowrap;
   }
   .lot-sum__price--none {
     color: var(--stone-700);
@@ -65,6 +72,13 @@
     color: var(--stone-700);
   }
 
+  /* L-кнопка с длинной подписью («Сообщить о старте продаж») на 320–389 — в две строки, а не за поле */
+  @media (width < 24.375em) {
+    .lot-cta > button {
+      white-space: normal;
+      text-wrap: balance;
+    }
+  }
   @media (min-width: 64em) {
     .lot-hero {
       padding-block: var(--space-4) var(--space-10);

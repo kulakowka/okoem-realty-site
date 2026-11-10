@@ -14,8 +14,8 @@ import Disclaimer from '~/components/ui/Disclaimer.astro';
 import HorizonMeter from '~/components/ui/HorizonMeter.astro';
 import Icon from '~/components/ui/Icon.astro';
 import Raschet from '~/components/buy/Raschet.astro';
-import LotCard from '~/components/catalog/LotCard.astro';
 import LotMedia from './LotMedia.astro';
+import LotSimilar from './LotSimilar.astro';
 import LotSpecs from './LotSpecs.astro';
 import LotFloors from './LotFloors.astro';
 import LotAddons from './LotAddons.astro';
@@ -23,7 +23,9 @@ import LotAbout from './LotAbout.astro';
 import LotFinish from './LotFinish.astro';
 import LotFaq from './LotFaq.astro';
 import LotPrintCalc from './LotPrintCalc.astro';
+import { company } from '~/components/layout/chrome-data';
 import { hasGenplanFile } from '~/lib/plan/genplan';
+import { FORMS, plural } from '~/lib/plural';
 import { LOT_FAQ, lotPage } from './lot-page';
 import { surfaceAt, surfaceClass } from './plans';
 import { badgesFor, typo } from '~/lib/catalog/status';
@@ -53,11 +55,12 @@ const remote = ifPublished(url.way('distancionno'));
 const what = th ? 'таунхаус' : 'квартира';
 const asOf = dateText(lot.view.asOf);
 
-// Блоки после hero (20 §20.10.2): фон — по позиции, tint у расчёта — на месте; reserved — B20 первым (20 §20.10.4)
+// Блоки после hero (20 §20.10.2): фон — по позиции, tint у расчёта — на месте; reserved — B20 сразу после hero
+// (20 §20.10.4) — в сетке hero (LotSimilar inHero): на мобайле до «Характеристик», а не через 1 300 px после них
 type Block = 'raschet' | 'finish' | 'others' | 'similar' | 'addons' | 'about' | 'faq';
 const order: Block[] = free
   ? ['raschet', 'finish', 'others', 'similar', 'addons', 'about', 'faq']
-  : ['similar', 'raschet', 'finish', 'others', 'addons', 'about', 'faq'];
+  : ['raschet', 'finish', 'others', 'addons', 'about', 'faq'];
 const blocks = order.filter(
   (b) => (b !== 'others' || m.others.length > 0) && (b !== 'similar' || m.similar.length > 0) && (b !== 'addons' || m.addons),
 );
@@ -71,7 +74,7 @@ const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'ra
       {rub(lot.price)}
     </span>
     <span class="lot-bar__s">
-      {th ? 'ТХ' : 'кв.'}&nbsp;{lot.number} ·{' '}
+      {th ? 'ТХ' : 'кв.'}&nbsp;{lot.number}&nbsp;·{' '}
       <span data-price data-queue={q}>
         {ppmText(lot.ppm)}
       </span>
@@ -88,7 +91,7 @@ const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'ra
         <div class="lot-meta">
           <div class="lot-meta__info">
             {free ? (
-              <p class="lot-meta__st">Свободна</p>
+              <p class="lot-meta__st">{th ? 'Свободен' : 'Свободна'}</p>
             ) : (
               <Badge kind="warn" icon="lock">
                 Бронь
@@ -186,7 +189,7 @@ const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'ra
             >
               Запросить бронь
             </button>
-            <p class="lot-cta__note">Бесплатно · 72&nbsp;часа после звонка менеджера</p>
+            <p class="lot-cta__note">{`Бесплатно\u00A0· ${plural(company.sales.bookingHours, FORMS.hour)} после звонка менеджера`}</p>
           </div>
         ) : (
           <div class="lot-cta" data-hero-cta>
@@ -222,6 +225,7 @@ const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'ra
           )}
         </div>
       </div>
+      {!free && m.similar.length > 0 && <LotSimilar lots={m.similar} th={th} zhk={zhk} inHero />}
       <div class="lot-top__info">
         <LotSpecs m={m} />
       </div>
@@ -249,30 +253,7 @@ const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'ra
     ) : b === 'others' ? (
       <LotFloors lots={m.others} multi={m.othersMulti} th={th} planHref={plan.url} zhk={zhk.id} class={bg(b)} />
     ) : b === 'similar' ? (
-      <section class:list={['section', 'lot-similar', bg(b)]} aria-labelledby="lot-similar-h">
-        <div class="container">
-          <header class="lot-head">
-            <h2 id="lot-similar-h">{th ? 'Похожие таунхаусы' : 'Похожие квартиры'}</h2>
-            <a class="btn btn--tertiary lot-head__more" href={url.catalog(zhk)}>
-              {tp(`Все квартиры ЖК «${zhk.name}»`)}
-              <Icon name="arrow-right" class="btn__arrow" />
-            </a>
-          </header>
-          <ul class="lot-grid lot-similar__list u-track" role="list">
-            {m.similar.map((v) => (
-              <li>
-                <LotCard lot={v} variant="compact" showZhk={v.zhk.id !== zhk.id} hLevel={3} />
-              </li>
-            ))}
-          </ul>
-          <div class="lot-legal">
-            {[...new Set([zhk.id, ...m.similar.map((v) => v.zhk.id)])].map((z) => (
-              <Disclaimer kind="zhk" zhk={z} />
-            ))}
-            <Disclaimer kind="price" variant="short" />
-          </div>
-        </div>
-      </section>
+      <LotSimilar lots={m.similar} th={th} zhk={zhk} class={bg(b)} />
     ) : b === 'addons' && m.addons ? (
       <LotAddons addons={m.addons} zhk={zhk.id} queue={lot.queue.id} class={bg(b)} />
     ) : b === 'about' ? (

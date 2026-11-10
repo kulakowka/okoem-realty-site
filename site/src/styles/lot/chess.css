@@ -1,7 +1,7 @@
 /* T09 ниже 1Э (20 §20.11, 30 §30.14.4, 40 §40.7.2, §40.6.5): #cell-preview в слоте бара, «Свободные квартиры корпуса»
-   #spisok, «О корпусе». Часть catalog.css (lot/index.css). */
+   #spisok, «О корпусе». Инлайн T09 (critical/chess.css): catalog.css общий и сверх 8 КБ (ревью lot r1 P0-2). */
 @layer components {
-  /* Превью: немодальное, снизу во всю ширину, ≤ 40svh; сетка 96px 1fr; ♡ и ✕ — справа сверху */
+  /* Превью: немодальное, снизу во всю ширину, ≤ 40svh; ♡ и ✕ — справа сверху (30 §30.14.4) */
   .cell-preview {
     position: fixed;
     inset: auto 0 0;
@@ -18,28 +18,30 @@
     box-shadow: var(--shadow-1);
     color: var(--ink-900);
   }
+  /* сетка: заголовок во всю ширину (справа — ♡ ✕), ниже план 96 и цена · вид · CTA, Dz — строкой во всю ширину */
   .cell-preview:popover-open {
     display: grid;
     grid-template-columns: 96px minmax(0, 1fr);
-    gap: var(--space-4);
+    gap: var(--space-1) var(--space-4);
     align-items: start;
   }
+  .cell-preview__body {
+    display: contents;
+  }
   .cell-preview__plan {
+    grid-area: 2 / 1 / span 3;
     inline-size: 96px;
     block-size: 96px;
     object-fit: contain;
   }
-  .cell-preview__body {
-    display: grid;
-    gap: var(--space-1);
-    justify-items: start;
-    min-inline-size: 0;
-  }
   .cell-preview__h {
+    grid-area: 1 / 1 / auto / -1;
+    min-block-size: 40px;
     margin: 0;
     padding-inline-end: 96px;
     font: 500 1rem/1.25rem var(--font-sans);
     color: var(--ink-900);
+    text-wrap: balance;
   }
   .cell-preview__h:focus {
     outline: none;
@@ -48,18 +50,50 @@
     outline: 3px solid var(--ink-900);
     outline-offset: 2px;
   }
+  .cell-preview__body > :not(.cell-preview__h, [data-disclaimer]) {
+    grid-column: 2;
+    justify-self: start;
+  }
   .cell-preview__price {
     font: 600 1.125rem/1.5rem var(--font-sans);
     font-variant-numeric: tabular-nums lining-nums;
   }
   .cell-preview__go {
-    margin-block: var(--space-2) var(--space-1);
+    margin-block-start: var(--space-1);
+  }
+  .cell-preview [data-disclaimer] {
+    grid-column: 1 / -1;
+    margin-block-start: var(--space-1);
+    font: 400 0.75rem/1rem var(--font-sans);
   }
   .cell-preview__acts {
     position: absolute;
     inset-block-start: var(--space-1);
     inset-inline-end: var(--space-1);
     display: flex;
+  }
+  /* ячейка открытого превью не уходит под него при прокрутке к ней (chess-grid: scrollIntoView nearest) */
+  .chess:has(.cell-preview:popover-open) td > a {
+    scroll-margin-block-end: calc(40svh + var(--space-2));
+  }
+  /* низкое окно (640 × 360): план 64, CTA справа от цены — всё в 40svh */
+  @media (max-height: 30em) {
+    .cell-preview:popover-open {
+      grid-template-columns: 64px minmax(0, 1fr) auto;
+    }
+    .cell-preview__h {
+      min-block-size: 0;
+    }
+    .cell-preview__plan {
+      grid-row-end: span 2;
+      inline-size: 64px;
+      block-size: 64px;
+    }
+    .cell-preview__body > .cell-preview__go {
+      grid-area: 2 / 3 / span 2;
+      align-self: center;
+      margin: 0;
+    }
   }
   @media (min-width: 37.5em) {
     .cell-preview {

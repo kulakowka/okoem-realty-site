@@ -16,7 +16,7 @@ import Price from '~/components/lot/Price.astro';
 import LotFaq from '~/components/lot/LotFaq.astro';
 import LotOffice from '~/components/lot/LotOffice.astro';
 import { zhkBySlug } from '~/components/layout/chrome-data';
-import { groupsOf, plansText, roomGroup, sortPlans, surfaceAt, surfaceClass, typeset } from '~/components/lot/plans';
+import { dotNb, groupsOf, plansText, roomGroup, sortPlans, surfaceAt, surfaceClass, typeset } from '~/components/lot/plans';
 import { plansOf } from '~/lib/catalog/indexes';
 import { finishLabel } from '~/lib/catalog/load';
 import { area } from '~/lib/format';
@@ -62,7 +62,7 @@ const prices: LeadContext = { zhk: zhk.id, topic: 'prices', label: `Планир
         <span class="main">{tp(pm.h1.main)}</span>
         {pm.h1.rest && <span class="rest">{tp(pm.h1.rest)}</span>}
       </h1>
-      <p class="lot-sum lot-sum--plans">{tp(summary.join(' · '))}</p>
+      <p class="lot-sum lot-sum--plans">{dotNb(tp(summary.join(' · ')))}</p>
       <div class="lot-legal">
         <Disclaimer kind="zhk" zhk={zhk.id} />
         <Disclaimer kind="price" variant="short" />
@@ -89,9 +89,10 @@ const prices: LeadContext = { zhk: zhk.id, topic: 'prices', label: `Планир
       </fieldset>
     )}
     <ul class="lot-plans__grid" role="list">
-      {plans.map((p) => (
+      {plans.map((p, i) => (
+        // первый ряд (4 плитки на 1440) — в 1Э: eager, первая — LCP-кандидат (60 §60.9, D113)
         <li class:list={['lot-plans__item', `lot-plans__item--${roomGroup(p)}`]}>
-          <PlanCard plan={p} variant="tile" />
+          <PlanCard plan={p} variant="tile" priority={i === 0 ? 'lcp' : i < 4 ? 'eager' : undefined} />
         </li>
       ))}
     </ul>

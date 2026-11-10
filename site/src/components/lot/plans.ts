@@ -3,9 +3,54 @@
 // Числа и тексты легенды — только из данных; цены — частью Part, страница рисует их в [data-price] (D105).
 import { FORMS, plural } from '../../lib/plural.ts';
 import { area, fromMln } from '../../lib/format.ts';
-import type { Feature, PlanView, ZhkView } from '../../types/catalog.ts';
+import type { Feature, LotView, PlanView, ZhkView } from '../../types/catalog.ts';
+import { ifPublished } from '../../lib/published.ts';
+import { url, type Tip, type ZhkRef } from '../../lib/routes.ts';
 
 // ── Группы комнат (чипы T06, D21: по roomsLegal; таунхаусы — отдельно) ──
+
+const FREE_F = ['свободна', 'свободны', 'свободно'] as const;
+const FREE_M = ['свободен', 'свободны', 'свободно'] as const;
+/** «1 свободна», «22 свободны», «5 свободно»; таунхаус — «1 свободен» (как T10; §7.3 Г «{freeCount} свободно» — со склонением) */
+export const freeText = (n: number, townhouse = false) => plural(n, townhouse ? FREE_M : FREE_F);
+/** Формы «свободна» — T10 склоняет так же */
+export const FREE_FORMS = { f: FREE_F, m: FREE_M } as const;
+
+/** T05 типа планировки (50 §50.12): студия — `studii`, 1–4 комнаты по roomsLegal (D21), таунхаус — T05t; нет страницы — null */
+export function typeLanding(
+  p: Pick<PlanView, 'studio' | 'roomsLegal' | 'format'>,
+  zhk: ZhkRef & Pick<ZhkView, 'name'>,
+): { href: string; text: string } | null {
+  const [tip, what]: [Tip | null, string] =
+    p.format === 'townhouse'
+      ? [null, 'таунхаусы']
+      : p.studio
+        ? ['studii', 'студии']
+        : p.roomsLegal
+          ? [`${Math.min(p.roomsLegal, 4)}-komnatnye` as Tip, `${Math.min(p.roomsLegal, 4)}-комнатные`]
+          : [null, ''];
+  if (!what) return null;
+  const href = ifPublished(tip ? url.tip(zhk, tip) : url.townhouses(zhk)) ?? null;
+  return href ? { href, text: `Все ${what} в ЖК «${zhk.name}»` } : null;
+}
+
+/** Строк списка квартир на мобайле до «Показать ещё» (ревью lot r1 P2-30: 24 одинаковые строки ≈ 1 500 px) */
+export const LOTS_MOBILE = 8;
+/** Номер в списках T07/T08: «Кв. 55»; из нескольких корпусов — «К5 · кв. 55», у ТХ — «Т2 · ТХ 1» */
+export function lotNo(v: Pick<LotView, 'kind' | 'number' | 'building'>, multi: boolean): string {
+  const th = v.kind === 'townhouse';
+  if (!multi) return th ? `ТХ\u00A0${v.number}` : `Кв.\u00A0${v.number}`;
+  return `${th ? 'Т' : 'К'}${v.building.n}\u00A0· ${th ? 'ТХ' : 'кв.'}\u00A0${v.number}`;
+}
+
+/** «·» не начинает строку ([sep-lead] qa, правило тире): U+00A0 перед разделителем — перенос только после него */
+export const dotNb = (s: string) => s.replaceAll(' · ', '\u00A0· ');
+
+/** Свободные лоты словами: «236 квартир», «11 квартир и 2 таунхауса», «2 таунхауса» (70 §70.7: ТХ — не «квартиры») */
+export function lotsWhat(flats: number, townhouses: number): string {
+  if (!townhouses) return plural(flats, FORMS.apartment);
+  return flats ? `${plural(flats, FORMS.apartment)} и\u00A0${plural(townhouses, FORMS.townhouse)}` : plural(townhouses, FORMS.townhouse);
+}
 
 export const ROOM_GROUPS = ['st', 'r1', 'r2', 'r3', 'r4', 'th'] as const;
 export type RoomGroup = (typeof ROOM_GROUPS)[number];

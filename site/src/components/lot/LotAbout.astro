@@ -10,6 +10,7 @@ import { dateText } from '~/lib/format';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
+import { dotNb } from './plans';
 
 interface Props {
   zhk: ZhkView;
@@ -39,7 +40,7 @@ const eisgs = docs[0]?.eisgsUrl;
               <a class="lot-docs__a u-stretch" href={d.file}>
                 {tp(d.title)}
               </a>
-              <p class="lot-docs__meta num">{tp(`№ ${d.number} от ${dateText(d.date)} · PDF, ${d.pages} стр. · Образец · демо`)}</p>
+              <p class="lot-docs__meta num">{dotNb(tp(`№ ${d.number} от ${dateText(d.date)} · PDF, ${d.pages} стр. · Образец · демо`))}</p>
             </li>
           ))}
         </ul>

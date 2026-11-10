@@ -28,9 +28,29 @@
     block-size: calc(100% - 2 * var(--space-1));
     object-fit: contain;
   }
+  /* заголовок плитки — не ниже двух строк: цены ряда на одной высоте (ревью lot r1 P2-31) */
   .plan-card__title {
     font: 500 1rem/1.375rem var(--font-sans);
     text-wrap: pretty;
+  }
+  .plan-card--tile .plan-card__title {
+    min-block-size: 2.75rem;
+  }
+  /* масштаб миниатюр по площади: ≤ 45 · ≤ 65 · ≤ 90 м² — 70 · 80 · 90 % бокса */
+  .plan-card__fig--s1 img {
+    inset: 15%;
+    inline-size: 70%;
+    block-size: 70%;
+  }
+  .plan-card__fig--s2 img {
+    inset: 10%;
+    inline-size: 80%;
+    block-size: 80%;
+  }
+  .plan-card__fig--s3 img {
+    inset: 5%;
+    inline-size: 90%;
+    block-size: 90%;
   }
   .plan-card__title a {
     color: inherit;
@@ -46,6 +66,9 @@
   .plan-card__free,
   .plan-card.is-soldout .plan-card__note {
     color: var(--stone-700);
+  }
+  .plan-card__free {
+    display: block;
   }
 
   .plan-card--row {

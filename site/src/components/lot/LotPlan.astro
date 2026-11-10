@@ -2,7 +2,9 @@
 // План 1Э T07 и T08 (20 §20.9 блок 1, §20.10.2, 30 §30.14.1, D45, D65, D77): инлайн-<PlanSvg> в .plan-box; уровни ТХ —
 // сегмент радио, «Мебель» / «Размеры» / «Зеркально» — чекбоксы и :has() без JS (40 §40.7.3); [⛶] — <plan-viewer>
 // с <dialog id="plan-viewer"> внутри той же .plan-view: вьюер клонирует видимый план, уровень и слои ведут те же поля.
-// T07 — панель под боксом; T08 (inBox) — поверх бокса панели вкладок 328 × 224 (D65: цена при смене вкладки не прыгает).
+// T07 — панель под боксом; T08 (inBox) — план во весь бокс панели вкладок 328 × 224 (D65: цена не прыгает), управление —
+// поверх плана в углах: уровни ТХ — слева сверху, «Мебель» / «Размеры» — слева снизу, [⛶] — справа снизу (роза plans —
+// справа сверху).
 // Без JS вьюер не нужен — план целиком в боксе.
 import PlanSvg from '~/components/plan/PlanSvg.astro';
 import Chip from '~/components/ui/Chip.astro';
@@ -22,7 +24,9 @@ interface Props {
 const { layoutId, levels, mirror, north, inBox = false } = Astro.props;
 const multi = levels.length > 1;
 const toggle = mirror === 'toggle';
-const sides = toggle ? [false, true] : [mirror];
+// «Зеркально» T07 — тот же инлайн-план, отражённый CSS (подписи — обратно, plan.css): второй корень на уровень удваивал
+// hero (ТХ ВЛ — 6 корней, 5 КБ br; ревью lot r1 P1-38); номера в кружках совпадают с экспликацией
+const side = toggle ? false : mirror;
 const title = planTitle(layoutId).replace(/,.*$/, '');
 ---
 
@@ -31,28 +35,26 @@ const title = planTitle(layoutId).replace(/,.*$/, '');
     <div class="plan-box lot-plan__box">
       {levels.map((n) => (
         <div class:list={['lot-plan__lvl', `lot-plan__lvl--${n}`]}>
-          {sides.map((m) => (
-            <div class:list={['lot-plan__svg', toggle && m && 'lot-plan__svg--m']}>
-              <PlanSvg layout={layoutId} mode="inline" level={n} mirrored={m} north={north} />
-            </div>
-          ))}
+          <div class="lot-plan__svg">
+            <PlanSvg layout={layoutId} mode="inline" level={n} mirrored={side} north={north} />
+          </div>
         </div>
       ))}
     </div>
     <div class="lot-plan__bar">
+      {multi && (
+        <fieldset class="lot-seg lot-plan__lvls">
+          <legend class="vh">Уровень</legend>
+          {levels.map((n) => (
+            <label class="lot-seg__i">
+              <input class="vh" type="radio" name="plan-lvl" value={n} checked={n === 1} />
+              {n}
+              {!inBox && <span class="lot-seg__t">&nbsp;уровень</span>}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div class="lot-plan__chips">
-        {multi && (
-          <fieldset class="lot-seg lot-plan__lvls">
-            <legend class="vh">Уровень</legend>
-            {levels.map((n) => (
-              <label class="lot-seg__i">
-                <input type="radio" name="plan-lvl" value={n} checked={n === 1} />
-                {n}
-                <span class="lot-seg__t">&nbsp;уровень</span>
-              </label>
-            ))}
-          </fieldset>
-        )}
         <Chip type="checkbox" name="plan-furn" value="1" checked>
           Мебель
         </Chip>
@@ -73,7 +75,6 @@ const title = planTitle(layoutId).replace(/,.*$/, '');
         commandfor="plan-viewer"
         command="show-modal"
         aria-label="Увеличить план"
-        data-goal="plan_zoom"
       >
         <Icon name="maximize-2" />
       </button>

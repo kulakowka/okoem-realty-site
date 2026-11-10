@@ -4,7 +4,8 @@
 import type { ZhkView } from '~/types/catalog';
 import Img from '~/components/ui/Img.astro';
 import { finishLabel } from '~/lib/catalog/load';
-import { IMG, manifest } from '~/lib/images';
+import { manifest } from '~/lib/images';
+import { INTERIOR } from './presets';
 import { tp } from '~/lib/typograf';
 
 interface Props {
@@ -32,6 +33,6 @@ const frame = [`${zhk.id}-FIN-${zhk.finish === 'prefinish' ? 'pre' : zhk.finish 
       <p class="lot-finish__label">{tp(label)}</p>
       <p>{tp(TEXT[zhk.finish])}</p>
     </div>
-    {frame && <Img id={frame} sizes={IMG.interior} class="lot-finish__img" />}
+    {frame && <Img id={frame} sizes={INTERIOR} class="lot-finish__img" />}
   </div>
 </section>
