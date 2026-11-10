@@ -1,7 +1,7 @@
 // Чистые функции каталога без данных и zod (10 §10.11–10.12, D18, D21, D66): статусы очередей и лотов, паспорт вида,
 // viewLine(), названия лота и слоты карточки lotSlots(). Модуль безопасен для клиента: его читают генератор (Node),
 // load.ts, страницы и острова catalog (`lib/catalog/view.ts` реэкспортирует lotSlots — одна функция для SSR и клиента).
-import { NBSP, area as fmtArea, dayMonth, formatNumber, km, ppmText, quarterText, rub } from '../format.ts';
+import { NBSP, area as fmtArea, dateShort, dayMonth, formatNumber, km, ppmText, quarterText, rub } from '../format.ts';
 import { url } from '../routes.ts';
 import type {
   Band,
@@ -118,8 +118,49 @@ export const hasPage = (l: { kind: string; status: string }, s: SaleState) =>
 /** В продаже: free в sale/built — 627 */
 export const inSale = (l: { status: string }, s: SaleState) => l.status === 'free' && isPublicState(s);
 
-/** YRL building-state (02 §11) */
-export const feedBuildingState = (s: BuildState) => ({ unfinished: 'unfinished', constructed: 'built', commissioned: 'hand-over' })[s];
+export type FeedBuildingState = 'unfinished' | 'built' | 'hand-over';
+/** Первый день после квартала «2027-Q2» → «2027-07-01» */
+export const afterQuarter = (q: string) => {
+  const [y, n] = q.split('-Q').map(Number) as [number, number];
+  return n === 4 ? `${y + 1}-01-01` : `${y}-${String(n * 3 + 1).padStart(2, '0')}-01`;
+};
+/**
+ * YRL building-state (50 §50.10, 02 §11) — одна функция для фида и feeds-assert: constructed → built; commissioned или
+ * прошедший квартал ввода (`asOf` ≥ первого дня следующего квартала) → hand-over; иначе unfinished. Без `readyQuarter`
+ * и `asOf` — только по стадии (10 §10.26).
+ */
+export function feedBuildingState(s: BuildState, readyQuarter?: string, asOf?: string): FeedBuildingState {
+  if (s === 'commissioned') return 'hand-over';
+  if (readyQuarter && asOf && asOf >= afterQuarter(readyQuarter)) return 'hand-over';
+  return s === 'constructed' ? 'built' : 'unfinished';
+}
+
+/** Даты оффера YRL: ISO с +03:00 */
+export interface YrlDates {
+  creation: string;
+  lastUpdate: string;
+  generation: string;
+}
+const msk = (iso: string, time: string) => `${iso.slice(0, 10)}T${time}+03:00`;
+/** Дата фида YRL и YML — эпоха 00:05 МСК (50 §50.10) */
+export const feedStamp = (asOf: string) => msk(asOf, '00:05:00');
+/**
+ * Даты оффера YRL — одна формула для фида и feeds-assert (как feedBuildingState). D93: `creation` = max(salesStart,
+ * первая дата URL в lock), `lastUpdate` = updatedAt. Буквально D93 противоречив, когда lock записан на эпоху (DoD
+ * §6.9): создание (эпоха 10:00) позже и обновления, и даты фида (эпоха 00:05). Поэтому (поправка D93 — у ядра):
+ * обновление не раньше создания, а дата дня эпохи — время фида 00:05. Так `creation ≤ lastUpdate ≤ generation` всегда.
+ */
+export function yrlDates(o: { asOf: string; statusDate: string; updatedAt: string; salesStart?: string; firstSeen?: string }): YrlDates {
+  const generation = feedStamp(o.asOf);
+  const stamp = (d: string) => (d >= o.asOf ? generation : msk(d, '10:00:00'));
+  const created =
+    [o.salesStart, o.firstSeen]
+      .filter((d): d is string => !!d)
+      .sort()
+      .at(-1) ?? o.statusDate;
+  const updated = o.updatedAt > created ? o.updatedAt : created;
+  return { creation: stamp(created), lastUpdate: stamp(updated), generation };
+}
 
 // ── Паспорт вида (10 §10.12, D48, D66) ──
 
@@ -252,14 +293,13 @@ export function viewLineKind(v: ViewLineInput): ViewLineKind {
 }
 
 /**
- * Строка HorizonMeter line, карточек и мета: «Вид на 3 км» · «Окна на лес» · «9,4 ч солнца в марте»; меньше часа —
- * «Меньше 1 ч солнца в марте» (та же ветка D66, без «0 ч» у нижних этажей двора и улицы)
+ * Строка HorizonMeter line, карточек и мета — D66 буквально: «Вид на 3 км» · «Окна на лес» · «{h} ч солнца в марте»
+ * (у окон на север — «0 ч»; другая формулировка — только решением ядра, просьба в ящике core)
  */
 export function viewLine(v: ViewLineInput): string {
   const k = viewLineKind(v);
   if (k === 'km') return `Вид на ${km(v.horizonKm)}`;
-  if (k === 'sun')
-    return v.sunHoursMarch < 1 ? `Меньше 1${NBSP}ч солнца в марте` : `${formatNumber(v.sunHoursMarch)}${NBSP}ч солнца в марте`;
+  if (k === 'sun') return `${formatNumber(v.sunHoursMarch)}${NBSP}ч солнца в марте`;
   return `Окна на ${ON[k]}`;
 }
 
@@ -392,9 +432,32 @@ export function lotSlots(l: SlotLot): LotSlots {
   };
 }
 
-/** Чип акции: `{end:date}` → «1 марта», `{start:date}` — так же */
+/** Чип акции (70 §70.6.2): `{end:date}` и `{start:date}` — формат `date` 70 §70.0, «01.03.2027» */
 export const promoChip = (chip: string, p: { start: string; end: string }) =>
-  chip.replace('{end:date}', dayMonth(p.end)).replace('{start:date}', dayMonth(p.start));
+  chip.replace('{end:date}', dateShort(p.end)).replace('{start:date}', dateShort(p.start));
+
+/** Пара чипа для предохранителя дат (D83): до старта и со старта; `start` — ключ `data-before`/`data-after` */
+export interface PromoChips {
+  /** «−3 % · с 14.11.2026» — до старта акции */
+  before: string;
+  /** «−3 % · до 15.12.2026» — со старта */
+  after: string;
+  start: string;
+  end: string;
+}
+/**
+ * Обе формы чипа (70 §70.6.2, §70.6.4 п. 2): до старта «до {end:date}» → «с {start:date}». В SSR — обе, с
+ * `data-before`/`data-after` = `start`; L0 показывает нужную. Без «до {end:date}» в шаблоне — ошибка данных
+ */
+export function promoChips(o: { id: string; chip: string; start: string; end: string }): PromoChips {
+  if (!o.chip.includes('до {end:date}')) throw new Error(`promoChips: в чипе ${o.id} нет «до {end:date}»`);
+  return {
+    before: promoChip(o.chip.replace('до {end:date}', 'с {start:date}'), o),
+    after: promoChip(o.chip, o),
+    start: o.start,
+    end: o.end,
+  };
+}
 
 /** SSR: слоты из проекции */
 export function slotLotOf(v: LotView): SlotLot {
@@ -486,7 +549,8 @@ export interface BadgeView {
   date?: string;
 }
 type ZhkBadgeInput = { saleState: SaleState; salesStart: string | null; keysQuarter: string | null };
-type LotBadgeInput = Pick<LotView, 'status' | 'promo' | 'finish' | 'outdoor'>;
+/** Бейджам из наружного нужен только вид: подходит и LotView (с `part`), и сырой лот */
+type LotBadgeInput = Pick<LotView, 'status' | 'promo' | 'finish'> & { outdoor: readonly Pick<LotView['outdoor'][number], 'type'>[] };
 
 /** Стадия ЖК: «Сдан · ключи сразу» ok + key-round · «Строится · {quarter}» neutral + hard-hat · «Старт продаж · {date}» brand */
 export function zhkStage(z: ZhkBadgeInput): BadgeView | null {
