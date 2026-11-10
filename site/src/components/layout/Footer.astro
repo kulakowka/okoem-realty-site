@@ -67,8 +67,11 @@ const channels = [
             Написать или позвонить
           </button>
           <p class="ftr__channels">
-            {channels.map((c) => (
-              <a href={c.href}>{c.label}</a>
+            {channels.map((c, i) => (
+              <>
+                {i > 0 && ' '}
+                <a href={c.href}>{c.label}</a>
+              </>
             ))}
           </p>
         </div>
