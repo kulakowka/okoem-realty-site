@@ -81,8 +81,8 @@ const sameType =
 const sameFacet = m.t === 'T05' && m.facet ? pubOf(url.facet(m.facet)) : undefined;
 
 // 8 · текст B19
-// своё у вложенной выборки: у подборок не по комнатам (терраса, срок, семейная) — разбивка по типам и самые просторные
-// планировки, у подборок по комнатам — самые частые (ревью r1 spec P1-2)
+// своё у вложенной выборки: у подборок не по комнатам (терраса, срок, семейная) — разбивка по типам и планировки по
+// площади, у подборок по комнатам — по частоте (ревью r1 spec P1-2)
 const byFeature = !!m.facet && !m.preset.rooms?.length;
 const opts = { types: byFeature, spacious: byFeature };
 const text = z ? zhkText(z, free, typeLabel, !m.small, opts) : portfolioText(free, ZHK_ROUND, typeLabel, opts);

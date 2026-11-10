@@ -29,7 +29,7 @@ describe('B19', () => {
       spacious: true,
     });
     expect(terrace.paragraphs.join(' ')).toMatch(/По типам — .*(однокомнатн|двухкомнатн|трёхкомнатн)/);
-    expect(terrace.paragraphs.join(' ')).toContain('самые просторные');
+    expect(terrace.paragraphs.join(' ')).toContain('по площади, от большей');
   });
   it('T15 — строки ЖК остаются (блока сравнения у T15 нет)', () => {
     const t15 = portfolioText(free(catalogPage('T15')), ZHK_ROUND, undefined);
