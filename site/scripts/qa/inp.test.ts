@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -65,12 +66,19 @@ describe('inp: окно сценария и вердикт', () => {
       'chip-2k': 'T15',
       'show-n': 'T15',
       'more-24': 'T15',
-      'chess-cell': 'T09',
+      'chess-cell': 'T09k', // самая тяжёлая шахматка ТЗ К4 (ревью qa r1 P2-13)
       'calc-slider': 'T18:semeynaya-ipoteka',
       'plan-open': 'T08:free',
     });
     for (const s of SCENARIOS) for (const p of s.pre ?? []) expect(SCENARIO_IDS).toContain(p);
+    // у каждого сценария — зона-владелец хука из zones.json (skip чужого острова — до сдачи его зоны)
+    const zones = Object.keys(JSON.parse(readFileSync(new URL('../zones.json', import.meta.url), 'utf8')));
+    for (const s of SCENARIOS) expect(zones, s.id).toContain(s.owner);
     expect(scenariosFor('T08:free', 'T08').map((s) => s.id)).toEqual(['calc', 'plan-open', 'plan-zoom', 'form']);
+    // inline-форма T27 (60 §60.14 «прочие ≤ 6: form»; ревью qa r1 P2-6) — по варианту: у карты сайта формы нет
+    for (const k of ['T27:zapis-na-prosmotr', 'T27:kontakty', 'T27:partneram'])
+      expect(scenariosFor(k, 'T27').map((s) => s.id)).toContain('form');
+    expect(scenariosFor('T27:karta-sayta', 'T27').map((s) => s.id)).not.toContain('form');
   });
 });
 

@@ -160,6 +160,8 @@ function portfolio(cat: Catalog): LocationFile {
 
 interface LocalSpec {
   pin: XY;
+  /** офисы продаж на схеме района (id из company.salesOffices): ВЛ — демонстрационный зал (просьба data, ревью r3) */
+  offices?: { id: string; xy: XY }[];
   highway: XY[];
   rail?: XY[][];
   water?: XY[][];
@@ -321,6 +323,7 @@ const LOCAL: Readonly<Record<ProjectId, LocalSpec>> = {
     ],
   },
   vl: {
+    offices: [{ id: 'office-vl', xy: [560, 390] }],
     pin: [490, 346],
     highway: [
       [-20, 642],
@@ -382,7 +385,7 @@ function local(zk: ProjectId, cat: Catalog): LocationFile {
     ...(s.rail ? { rail: s.rail.flatMap((r) => lines(ends(r), X)) } : {}),
     ...(s.water ? { water: nature(s.water) } : {}),
     forest: nature([...(s.forest ?? []), ...sides]),
-    pins: [{ id: zk, xy: s.pin }],
+    pins: [{ id: zk, xy: s.pin }, ...(s.offices ?? [])],
   };
 }
 

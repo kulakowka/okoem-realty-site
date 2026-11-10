@@ -2,9 +2,10 @@
    план 170 мм, мебель как на экране, размеры выключены, переключатели скрыты. Основные правила — critical/plan.css. */
 @layer components {
   @media print {
+    /* бокс 4:3 без поля, план — во весь бокс (ревью plans r1 P1-8: с aspect-ratio auto абсолютный план давал 0) */
     .plan-box {
       inline-size: 170mm;
-      aspect-ratio: auto;
+      aspect-ratio: 4 / 3;
       padding: 0;
       break-inside: avoid;
     }
@@ -13,6 +14,9 @@
     }
     .plan {
       --plan-k: 0.45;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
     }
   }
 }

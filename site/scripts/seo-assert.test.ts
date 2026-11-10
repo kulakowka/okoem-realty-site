@@ -1,8 +1,28 @@
 // seo-assert: образцовый мини-сайт чист; каждая поломка даёт свой код правила (50 §50.14, SPEC §6.4).
+import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { goodFiles, goodPubs, jpeg, png, page, SITE, writeSite } from '../seo/fixtures/mini-site.mjs';
+import { vi } from 'vitest';
+import { DESC, LOT, PLAN, goodFiles, goodPubs, jpeg, lotFiles, png, page, SITE, writeSite } from '../seo/fixtures/mini-site.mjs';
+import { loadZones } from './zone-guard.mjs';
+import { contentHits } from './lint-content.mjs';
+import { cleanParam } from '../src/lib/query.ts';
 import {
+  AI_BOTS,
+  CODES,
+  Report,
+  STUDIO_ROOMS,
+  loadData,
+  checkRobots,
+  schemaIssues,
+  INN_RE,
+  adHits,
+  areaOf,
+  onlyGuard,
+  pageFiles,
+  pageOwnerFn,
+  siteDemo,
   baseContext,
   cliArgs,
   deliveredFn,
@@ -13,9 +33,11 @@ import {
   headersFor,
   imageSize,
   intentOf,
+  lastmodRule,
   loadContext,
   morphIssue,
   parseHtml,
+  parsePage,
   parseRobots,
   parseXml,
   priceMatches,
@@ -23,8 +45,14 @@ import {
   repeatedNgram,
   run,
   textOf,
+  find as findNode,
 } from './seo-assert.mjs';
 
+const SITE_DIR_TEST = fileURLToPath(new URL('..', import.meta.url));
+/** Узел по id */
+const findIn = (doc: unknown, id: string) => findNode(doc, (n: { attrs: Record<string, string> }) => n.attrs.id === id);
+/** [d37] на строке — правая граница RB общей библиотеки (lint-content берёт B/E отсюда) */
+const D37_HIT = (s: string) => contentHits(s, { full: true }).some((h: { rule: string }) => h.rule === 'd37');
 type Files = Record<string, string | Buffer>;
 type Opts = Parameters<typeof baseContext>[0];
 const dirs: string[] = [];
@@ -94,9 +122,21 @@ describe('seo-assert: страница', () => {
     });
     expect(r.errors.filter((e) => e.startsWith('[mode]'))).toHaveLength(3);
   });
-  it('[mode] ИНН в тексте только в #rekvizity', () => {
-    expect(codes(gate((f) => edit(f, ZHK, '</main>', '<p>ИНН 0000000000</p></main>')).errors)).toContain('mode');
+  it('[mode] номер ИНН в тексте — только в #rekvizity; слово в подписи поля и в тексте — можно (D32)', () => {
+    expect(gate((f) => edit(f, ZHK, '</main>', '<p>ИНН 0000000000</p></main>')).errors).toEqual([
+      '[mode] /zhk/: номер ИНН в тексте вне #rekvizity и юр. документов (D32): «ИНН 0000000000»',
+    ]);
     expect(gate((f) => edit(f, ZHK, '</main>', '<section id="rekvizity"><p>ИНН 0000000000</p></section></main>')).errors).toEqual([]);
+    expect(
+      gate((f) =>
+        edit(
+          f,
+          ZHK,
+          '</main>',
+          '<p>ИНН, ОГРН и номера документов — нули и образцы.</p><form><label>ИНН агентства <input name="inn"></label><p>ИНН — 10 или 12 цифр</p></form></main>',
+        ),
+      ).errors,
+    ).toEqual([]);
   });
   it('[intent-kw] [h1-title] title без ключа и title = H1', () => {
     expect(codes(gate((f) => edit(f, ZHK, 'Новостройки в Подмосковье: 1 ЖК', 'Жилые комплексы и дома: 1 ЖК')).errors)).toContain(
@@ -126,8 +166,25 @@ describe('seo-assert: страница', () => {
       'morph',
     );
     expect(
-      codes(gate((f) => edit(f, ZHK, 'Новостройки в Подмосковье: 1 ЖК', 'Новостройки в Подмосковье: ставка от 6 %')).errors),
-    ).toContain('ad-meta');
+      gate((f) => edit(f, ZHK, /Новостройки в Подмосковье: 1 ЖК \| Окоём · демо/, 'Новостройки: 6 % | Окоём · демо')).errors,
+    ).toContain(
+      '[ad-meta] /zhk/: title: «%», ₽/мес, ставка, взнос или срок в мете (50 §50.8 п. 3) /\\d\\s?%/ — «Новостройки: 6 % | Окоём · демо»',
+    );
+  });
+  it('[ad-meta]: % в title, og и H1 — ошибка; в JSON-LD и description — AD_RE с белым списком 70 §70.8', () => {
+    expect(
+      gate((f) => edit(f, ZHK, 'Новостройки в Подмосковье — сданные и строящиеся</span>', 'Новостройки со скидкой 5 %</span>')).errors,
+    ).toEqual([
+      '[ad-meta] /zhk/: H1: «%», ₽/мес, ставка, взнос или срок в мете (50 §50.8 п. 3) /\\d\\s?%/ — «Жилые комплексы «Окоёма» Новостройки со скидкой 5 %»',
+      expect.stringMatching(/^\[jsonld-visible\] \/zhk\/: name/),
+    ]);
+    const faq =
+      '{"@type":"Question","name":"Вычет?","acceptedAnswer":{"@type":"Answer","text":"НДФЛ к возврату — 13–22 %, неустойка — 1/300 ключевой ставки; при отклонении больше 5 % — расторгнуть."}}';
+    expect(gate((f) => edit(f, 'zhk/tihiy-zaton/index.html', '"mainEntity":[', `"mainEntity":[${faq},`)).errors).toEqual([]);
+    const ad = '{"@type":"Question","name":"Ставка?","acceptedAnswer":{"@type":"Answer","text":"Ставка от 6 % годовых."}}';
+    expect(gate((f) => edit(f, 'zhk/tihiy-zaton/index.html', '"mainEntity":[', `"mainEntity":[${ad},`)).errors).toEqual([
+      '[ad-meta] /zhk/tihiy-zaton/: JSON-LD text: «от 6 %» — AD_RE в мете (70 §70.8, 50 §50.14) — «Ставка от 6 % годовых.»',
+    ]);
   });
   it('[canonical] не self и без canonical; [404] canonical и og:url на 404', () => {
     expect(codes(gate((f) => edit(f, ZHK, `href="${SITE}/zhk/"`, `href="${SITE}/zhk/tihiy-zaton/"`)).errors)).toContain('canonical');
@@ -366,6 +423,143 @@ describe('seo-assert: сайт', () => {
   });
 });
 
+describe('seo-assert: лот и планировка (T07, T08 — 50 §50.9)', () => {
+  const data = (rooms: { lot?: number | null; plan?: number }) =>
+    ({
+      zhks: [],
+      statsFor: () => null,
+      zhk: () => null,
+      roomsOf: (p: { ctx?: Record<string, string> }) => (p?.ctx?.lot ? rooms.lot : p?.ctx?.plan ? rooms.plan : undefined),
+    }) as never;
+  const lots = (mut?: (f: Files) => void, o: Opts = {}) => {
+    const files = lotFiles();
+    mut?.(files);
+    const dist = writeSite(files);
+    dirs.push(dist);
+    return run(baseContext({ dist, pubs: goodPubs({ lots: true }), zhkSlugs: ['tihiy-zaton'], data: data({ lot: 1, plan: 3 }), ...o }));
+  };
+  const PF = 'zhk/tihiy-zaton/planirovki/3e-72m/index.html';
+  const LF = 'zhk/tihiy-zaton/kvartira/k4-101/index.html';
+  it('чисты: у лота нет узла страницы, «от X до Y» — нижняя граница, студия — numberOfRooms 1', () => {
+    const r = lots();
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+  });
+  it('[jsonld-visible] lowPrice ≠ нижней границе диапазона', () => {
+    expect(lots((f) => edit(f, PF, 'от 11,8 до 12,2 млн ₽', 'от 12,2 до 12,9 млн ₽')).errors).toEqual([
+      `[jsonld-visible] ${PLAN}: lowPrice 11767460 ≠ первому [data-price] «от 12,2 до 12,9 млн ₽»`,
+    ]);
+  });
+  it('[price-sync] numberOfRooms ≠ roomsLegal; студия — 1 (STUDIO_ROOMS)', () => {
+    expect(lots((f) => edit(f, LF, '"numberOfRooms":1', '"numberOfRooms":0')).errors).toEqual([
+      `[price-sync] ${LOT}: numberOfRooms 0 ≠ roomsLegal 1 (D21)`,
+    ]);
+    expect(lots((f) => edit(f, PF, '"numberOfRooms":3', '"numberOfRooms":4')).errors).toEqual([
+      `[price-sync] ${PLAN}: numberOfRooms 4 ≠ roomsLegal 3 (D21)`,
+    ]);
+  });
+  it('[schema-req] T07: узел страницы обязателен, FloorPlan — MTK и PNG; T08 — поля Apartment', () => {
+    expect(lots((f) => edit(f, PF, /\{"@type":"RealEstateListing"[\s\S]*?"seller":\{[^}]*\}\}\},/, '')).errors).toContain(
+      `[schema-req] ${PLAN}: нет узла страницы (WebPage)`,
+    );
+    expect(lots((f) => edit(f, PF, '"unitCode":"MTK"', '"unitCode":"M2"')).errors).toEqual([
+      `[schema-req] ${PLAN}: FloorPlan.floorSize.unitCode ≠ MTK`,
+    ]);
+    expect(lots((f) => edit(f, PF, '/plans/tz-3e-72m.png', '/plans/tz-3e-72m.svg')).errors).toEqual([
+      `[schema-req] ${PLAN}: FloorPlan.layoutImage не /plans/…png`,
+    ]);
+    expect(lots((f) => edit(f, LF, '"floorLevel":1,', '')).errors).toEqual([`[schema-req] ${LOT}: Apartment без floorLevel`]);
+  });
+  it('[schema-ban] offers на лоте', () => {
+    expect(lots((f) => edit(f, LF, '"floorLevel":1,', '"floorLevel":1,"offers":{"@type":"Offer","price":1},')).errors).toEqual([
+      `[schema-ban] ${LOT}: offers на лоте`,
+    ]);
+  });
+});
+
+describe('seo-assert: подправила сайта (мутанты ревью r1)', () => {
+  it('[canonical] с «?» и не абсолютный; [og] og:url ≠ своему', () => {
+    expect(gate((f) => edit(f, ZHK, `href="${SITE}/zhk/"`, `href="${SITE}/zhk/?a=1"`)).errors).toContain(
+      `[canonical] /zhk/: не абсолютный https на ${SITE} со слэшем без query: ${SITE}/zhk/?a=1`,
+    );
+    expect(gate((f) => edit(f, ZHK, `og:url" content="${SITE}/zhk/"`, `og:url" content="${SITE}/"`)).errors).toEqual([
+      `[og] /zhk/: og:url ${SITE}/ ≠ ${SITE}/zhk/`,
+    ]);
+  });
+  it('[mode] общий robots noindex — одно подправило', () => {
+    expect(
+      gate((f) => edit(f, ZHK, '<meta name="robots" content="max-image-preview:large">', '<meta name="robots" content="noindex">')).errors,
+    ).toEqual(['[mode] /zhk/: общий <meta name="robots"> «noindex» (только bot-meta, 50 §50.6)']);
+  });
+  it('[sitemap]: changefreq, повтор, noindex-страница; [imgloc] > 10', () => {
+    expect(
+      gate((f) =>
+        edit(f, 'sitemap.xml', `<url><loc>${SITE}/zhk/</loc></url>`, `<url><loc>${SITE}/zhk/</loc><changefreq>daily</changefreq></url>`),
+      ).errors,
+    ).toEqual(['[sitemap] /zhk/: changefreq/priority запрещены']);
+    expect(
+      gate((f) =>
+        edit(
+          f,
+          'sitemap.xml',
+          `<url><loc>${SITE}/zhk/</loc></url>`,
+          `<url><loc>${SITE}/zhk/</loc></url><url><loc>${SITE}/zhk/</loc></url>`,
+        ),
+      ).errors,
+    ).toEqual(['[sitemap] /zhk/: повтор в sitemap']);
+    const nb = gate((f) =>
+      edit(
+        f,
+        ZHK,
+        '<meta name="robots" content="max-image-preview:large">',
+        '<meta name="robots" content="max-image-preview:large"><meta name="yandex" content="noindex, follow">',
+      ),
+    );
+    expect(nb.errors).toContain('[sitemap] /zhk/: страница с noindex');
+    const imgs = Array.from({ length: 11 }, () => `<image:image><image:loc>${SITE}/_astro/tz-EXT.jpg</image:loc></image:image>`).join('');
+    expect(
+      gate((f) =>
+        edit(f, 'sitemap.xml', `<url><loc>${SITE}/zhk/tihiy-zaton/</loc></url>`, `<url><loc>${SITE}/zhk/tihiy-zaton/</loc>${imgs}</url>`),
+      ).errors,
+    ).toContain('[imgloc] /zhk/tihiy-zaton/: <image:image> 11 > 10');
+  });
+  it('[llms] > 4 КБ — байты UTF-8', () => {
+    expect(gate((f) => edit(f, 'llms.txt', '## Компания\n', `## Компания\n${'ж'.repeat(2100)}\n`)).errors).toEqual([
+      '[llms] /llms.txt: 4.5 КБ > 4',
+    ]);
+  });
+  it('[redirect-chain] цепочка — своим сообщением', () => {
+    const lifecycle = {
+      v: 1,
+      below: [],
+      redirects: [
+        { from: '/a/', to: '/b/' },
+        { from: '/b/', to: '/zhk/' },
+      ],
+    };
+    expect(gate(undefined, { lifecycle }).errors).toEqual([
+      '[redirect-chain] /a/: цепочка: /b/ сам перенаправлен',
+      '[redirect-chain] /a/: цель /b/ не опубликована',
+    ]);
+  });
+  it('[schema-req] крошки: последняя с item, без BreadcrumbList', () => {
+    expect(
+      gate((f) =>
+        edit(
+          f,
+          ZHK,
+          '{"@type":"ListItem","position":2,"name":"Жилые комплексы"}',
+          '{"@type":"ListItem","position":2,"name":"Жилые комплексы","item":"https://localhost/zhk/"}',
+        ),
+      ).errors,
+    ).toEqual(['[schema-req] /zhk/: последняя крошка с item']);
+  });
+  it('[xml] запрещённые в XML 1.0 символы — ошибка разбора', () => {
+    expect(parseXml('<a>x\u000by</a>').errors).toEqual(['строка 1: запрещённый в XML 1.0 символ U+000B']);
+    expect(parseXml('<a>&#11;</a>').errors).toEqual(['строка 1: ссылка &#11; на запрещённый в XML 1.0 символ']);
+  });
+});
+
 describe('seo-assert: функции', () => {
   it('parseXml: well-formed и ошибки', () => {
     expect(parseXml('<?xml version="1.0"?><a x="1"><b>t&amp;</b><c/></a>').errors).toEqual([]);
@@ -410,6 +604,8 @@ describe('seo-assert: функции', () => {
   });
   it('priceOfText и priceMatches: млн по ceil(min/1e5)/10, рубли точно', () => {
     expect(priceOfText('от 11,8 млн ₽')).toEqual({ mln: 11.8 });
+    expect(priceOfText('от 11,8 до 12,2 млн ₽')).toEqual({ mln: 11.8 });
+    expect(priceOfText('11,8–12,2 млн ₽')).toEqual({ mln: 11.8 });
     expect(priceOfText('19 452 300 ₽')).toEqual({ rub: 19452300 });
     expect(priceMatches({ mln: 11.8 }, 11_710_000)).toBe(true);
     expect(priceMatches({ mln: 11.8 }, 11_810_000)).toBe(false);
@@ -447,12 +643,116 @@ describe('seo-assert: функции', () => {
       { t: 'T29e', url: '/404.html', variant: 'e', lcp: 'h1', key: 'T29e' },
     ];
     const d = deliveredFn(t);
-    expect([d('T01'), d('T29e'), d('T21p')]).toEqual([false, true, false]);
-    expect(deliveredFn(t, ['T01'])('T21p')).toBe(true);
+    expect([d('T01'), d('T29e'), d('T21p'), d(null)]).toEqual([false, true, false, true]);
+    const zones = { complex: { templates: ['T01'] } };
+    expect(deliveredFn(t, { zone: 'complex', zones })('T21p')).toBe(true);
+    expect(deliveredFn(t, { zone: 'complex', zones })('T01', '/')).toBe(true);
+  });
+  it('deliveredFn: T27 делят две зоны — сдана своя страница, чужая — нет (pending по странице, D112)', () => {
+    const t = [
+      { t: 'T27', url: '/kontakty/', variant: 'kontakty', lcp: 'h1', pending: true, key: 'T27:kontakty' },
+      { t: 'T27', url: '/faq/', variant: 'faq', lcp: 'h1', pending: true, key: 'T27:faq' },
+      { t: 'T27', url: '/karta-sayta/', variant: 'karta-sayta', lcp: 'h1', pending: true, key: 'T27:karta-sayta' },
+    ];
+    const zones = loadZones();
+    const o = { zones, ownerOf: pageOwnerFn(zones) };
+    const convert = deliveredFn(t, { ...o, zone: 'convert' });
+    expect([convert('T27', '/kontakty/'), convert('T27', '/faq/'), convert('T27', '/karta-sayta/')]).toEqual([true, false, false]);
+    // страница без записи — по зоне-владельцу: /partneram/ — convert, /o-kompanii/ — content
+    expect([convert('T27', '/partneram/'), convert('T27', '/o-kompanii/')]).toEqual([true, false]);
+    const core = deliveredFn(t, { ...o, zone: 'core' });
+    expect([core('T27', '/karta-sayta/'), core('T27', '/kontakty/'), core('T27', '/faq/')]).toEqual([true, false, false]);
+    expect(core('T27'), 'без пути — сданы все записи шаблона').toBe(false);
+    // чужая зона сдала свою запись — её страницы без записи сданы, прочих зон — нет
+    const done = deliveredFn([{ ...t[0], pending: false }, t[1], t[2]], { ...o, zone: 'core' });
+    expect([done('T27', '/kontakty/'), done('T27', '/partneram/'), done('T27', '/o-kompanii/')]).toEqual([true, true, false]);
+  });
+  it('pageFiles и pageOwnerFn: файл страницы по маршруту, владелец — по глобам src/pages/** zones.json', () => {
+    expect(pageFiles('/faq/')).toEqual(['src/pages/faq.astro', 'src/pages/faq/index.astro']);
+    expect(pageFiles('/zhk/tihiy-zaton/kvartira/k4-22/')).toEqual([
+      'src/pages/zhk/[zhk]/kvartira/[korpus].astro',
+      'src/pages/zhk/[zhk]/kvartira/[korpus]/index.astro',
+    ]);
+    expect(pageFiles('/pravovaya-informaciya/politika/')[0]).toBe('src/pages/pravovaya-informaciya/politika.astro');
+    expect(pageFiles('/')).toEqual(['src/pages/index.astro']);
+    expect(pageFiles('/404.html')).toEqual(['src/pages/404.astro']);
+    const own = pageOwnerFn(loadZones());
+    expect(['/', '/faq/', '/kontakty/', '/karta-sayta/', '/dokumenty/', '/izbrannoe/', '/spasibo/', '/zhk/tihiy-zaton/kvartira/k4-22/', '/kvartiry/2-komnatnye/', '/kak-kupit/ipoteka/', '/404.html'].map(own)).toEqual([
+      'complex', 'content', 'convert', 'core', 'complex', 'catalog', 'convert', 'lot', 'catalog', 'buy', 'core',
+    ]); // prettier-ignore
+  });
+  it('areaOf: каркас по разметке core — header и footer статьи, бар — не каркас', () => {
+    const p = parsePage(
+      '<body><header class="site-header"><a id="h" href="/">x</a></header><nav class="crumbs"><a id="n" href="/">x</a></nav><main><article><header><a id="ah" href="/">x</a></header><footer><a id="af" href="/">x</a></footer></article></main><nav class="mobile-bar"><a id="b" href="/">x</a></nav><footer class="ftr"><a id="f" href="/">x</a></footer><template id="tpl-menu"><a id="m" href="/">x</a></template></body>',
+      '/',
+    );
+    expect(p.anchors.map((a) => `${a.node.attrs.id}:${a.area}`)).toEqual([
+      'h:header',
+      'n:nav',
+      'ah:main',
+      'af:main',
+      'b:bar',
+      'f:footer',
+      'm:menu',
+    ]);
+    expect(areaOf(p.anchors[0].node)).toBe('header');
+  });
+  it('siteDemo: --demo, SITE_DEMO, константа каркаса', () => {
+    expect([siteDemo('false'), siteDemo('true'), siteDemo(true), siteDemo('0')]).toEqual([false, true, true, false]);
+    const env = process.env.SITE_DEMO;
+    process.env.SITE_DEMO = 'false';
+    try {
+      expect(siteDemo(undefined)).toBe(false);
+    } finally {
+      if (env === undefined) delete process.env.SITE_DEMO;
+      else process.env.SITE_DEMO = env;
+    }
+    expect(siteDemo(undefined, '/nonexistent')).toBe(true);
+  });
+  it('onlyGuard: неизвестный код --only — exit 2; известный — молча', () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      onlyGuard('g', ['h1'], CODES);
+      expect(exit).not.toHaveBeenCalled();
+      onlyGuard('g', ['legal-zkh'], CODES);
+      expect(exit).toHaveBeenCalledWith(2);
+      expect(log.mock.calls[0]?.[0]).toMatch(/^✗ \[g\] --only: неизвестные коды legal-zkh/);
+    } finally {
+      exit.mockRestore();
+      log.mockRestore();
+    }
+  });
+  it('INN_RE: номер ИНН/ОГРН — да; слово в подписи и правиле — нет', () => {
+    expect(INN_RE.exec('ИНН 0000000000')?.[2]).toBe('0000000000');
+    expect(INN_RE.exec('ОГРН: 1 027 700 000 000')?.[1]).toBe('ОГРН');
+    expect(INN_RE.test('ИНН агентства')).toBe(false);
+    expect(INN_RE.test('ИНН — 10 или 12 цифр')).toBe(false);
+    expect(INN_RE.test('ИНН, ОГРН и номера документов — нули и образцы')).toBe(false);
   });
 });
 
 describe('seo-assert: контекст репозитория', () => {
+  it('loadData.roomsOf: numberOfRooms лота — roomsLegal, у студии — STUDIO_ROOMS', async () => {
+    const data = await loadData();
+    const { cat, idx } = data as unknown as {
+      cat: { lots: { id: string; kind: string; studio?: boolean; roomsLegal: number | null }[] };
+      idx: unknown;
+    };
+    const studio = cat.lots.find((l) => l.kind === 'apartment' && l.studio);
+    const two = cat.lots.find((l) => l.kind === 'apartment' && !l.studio && l.roomsLegal === 2);
+    expect(idx).toBeTruthy();
+    expect(data.roomsOf({ ctx: { lot: studio!.id } })).toBe(STUDIO_ROOMS);
+    expect(STUDIO_ROOMS).toBe(1);
+    expect(data.roomsOf({ ctx: { lot: two!.id } })).toBe(2);
+    expect(data.roomsOf({ ctx: {} })).toBeUndefined();
+  });
+  it('deliveredFn: своя страница без записи шаблона — сдана, даже если у зоны нет записей этого шаблона', () => {
+    const zones = loadZones();
+    const t = [{ t: 'T27', url: '/kontakty/', variant: 'kontakty', lcp: 'h1', pending: true, key: 'T27:kontakty' }];
+    const d = deliveredFn(t, { zone: 'lot', zones, ownerOf: pageOwnerFn(zones) });
+    expect([d('T08', '/zhk/tihiy-zaton/kvartira/k4-22/'), d('T03', '/zhk/tihiy-zaton/')]).toEqual([true, false]);
+  });
   it('loadContext: published(), landings.json, эталоны', async () => {
     const ctx = await loadContext({ dist: 'dist-audit', data: false });
     expect(ctx.pubs?.size).toBeGreaterThan(800);
@@ -483,5 +783,771 @@ describe('seo-assert: CLI', () => {
       console.log = log;
     }
     expect(out).toEqual(['△ [og] /: y', '✗ [h1] /: x', 'g: 1 страница · ошибок 1, предупреждений 1', '✓ g: ошибок 0, предупреждений 0']);
+  });
+});
+
+// Мутационный прогон (seo/fixtures/mutate.mjs): каждое подправило — свой случай и точный текст сообщения.
+describe('seo-assert: подправила схем (schemaIssues)', () => {
+  const doc = (path: string, ld: object[], h1 = 'Заголовок') =>
+    parsePage(
+      `<html><head><script type="application/ld+json">${JSON.stringify({ '@graph': ld })}</script></head><body><main><h1>${h1}</h1></main></body></html>`,
+      path,
+    );
+  const sch = (path: string, ld: object[], o: Opts = {}) => schemaIssues(doc(path, ld), baseContext({ ...o }));
+  const U = (path: string) => `${SITE}${path}`;
+  const page = (path: string, type = 'WebPage', extra = {}) => ({ '@type': type, '@id': `${U(path)}#webpage`, name: 'x', url: U(path), breadcrumb: { '@id': `${U(path)}#breadcrumbs` }, ...extra }); // prettier-ignore
+  const bc = (path: string, items = [{ '@type': 'ListItem', position: 1, name: 'Главная', item: `${SITE}/` }, { '@type': 'ListItem', position: 2, name: 'x' }]) => ({ '@type': 'BreadcrumbList', '@id': `${U(path)}#breadcrumbs`, itemListElement: items }); // prettier-ignore
+  const ok = (path: string, type?: string, extra = {}) => [page(path, type, extra), bc(path)];
+  it.each([
+    ['нет BreadcrumbList', '/kak-kupit/', [page('/kak-kupit/')], ['нет BreadcrumbList']],
+    ['BreadcrumbList пуст', '/kak-kupit/', [page('/kak-kupit/'), bc('/kak-kupit/', [])], ['BreadcrumbList пуст']],
+    [
+      'крошка без item',
+      '/kak-kupit/',
+      [
+        page('/kak-kupit/'),
+        bc('/kak-kupit/', [
+          { '@type': 'ListItem', position: 1, name: 'Главная' },
+          { '@type': 'ListItem', position: 2, name: 'x' },
+        ]),
+      ],
+      ['крошка 1 без item'],
+    ],
+    [
+      'тип страницы',
+      '/zhk/',
+      ok('/zhk/', 'WebPage').concat([{ '@type': 'ItemList', '@id': `${U('/zhk/')}#list`, itemListElement: [] }]),
+      ['узел страницы WebPage ≠ CollectionPage'],
+    ],
+    [
+      'url страницы',
+      '/kak-kupit/',
+      [page('/kak-kupit/', 'WebPage', { url: `${SITE}/` }), bc('/kak-kupit/')],
+      [`url страницы ${SITE}/ ≠ ${SITE}/kak-kupit/`],
+    ],
+    [
+      'ItemList без #list',
+      '/zhk/',
+      [...ok('/zhk/', 'CollectionPage'), { '@type': 'ItemList', '@id': `${U('/zhk/')}#x`, itemListElement: [] }],
+      ['ItemList без @id …#list'],
+    ],
+    [
+      'ItemList > 3 КБ',
+      '/zhk/',
+      [
+        ...ok('/zhk/', 'CollectionPage'),
+        {
+          '@type': 'ItemList',
+          '@id': `${U('/zhk/')}#list`,
+          itemListElement: Array.from({ length: 40 }, (_, i) => ({
+            '@type': 'ListItem',
+            position: i + 1,
+            url: `${SITE}/zhk/x-${i}/`,
+            name: `ЖК номер ${i}`,
+          })),
+        },
+      ],
+      [expect.stringMatching(/^ItemList \d\.\d КБ > 3$/)],
+    ],
+    [
+      'ItemList на выдаче',
+      '/zhk/tihiy-zaton/kvartiry/',
+      [...ok('/zhk/tihiy-zaton/kvartiry/', 'CollectionPage'), { '@type': 'ItemList', '@id': 'x' }],
+      ['ItemList на выдаче (на странице — лоты)'],
+    ],
+    [
+      'T07 без FloorPlan',
+      '/zhk/tihiy-zaton/planirovki/3e-72m/',
+      ok('/zhk/tihiy-zaton/planirovki/3e-72m/'),
+      [`нет FloorPlan ${U('/zhk/tihiy-zaton/planirovki/3e-72m/')}#plan`],
+    ],
+    [
+      'T08t без участка',
+      '/zhk/sosnovaya-gryada/taunhaus/t2-1/',
+      [
+        {
+          '@type': 'SingleFamilyResidence',
+          '@id': `${U('/zhk/sosnovaya-gryada/taunhaus/t2-1/')}#lot`,
+          floorLevel: 1,
+          floorSize: 1,
+          numberOfRooms: 4,
+          numberOfBedrooms: 3,
+          accommodationFloorPlan: 1,
+          containedInPlace: 1,
+        },
+        bc('/zhk/sosnovaya-gryada/taunhaus/t2-1/'),
+      ],
+      ['SingleFamilyResidence без additionalProperty «Участок, сот.»'],
+    ],
+    [
+      'T08 без Apartment',
+      '/zhk/tihiy-zaton/kvartira/k4-22/',
+      [bc('/zhk/tihiy-zaton/kvartira/k4-22/')],
+      [`нет Apartment ${U('/zhk/tihiy-zaton/kvartira/k4-22/')}#lot`],
+    ],
+    [
+      'статья: 3 JPEG',
+      '/novosti/x/',
+      [
+        ...ok('/novosti/x/'),
+        {
+          '@type': 'NewsArticle',
+          '@id': 'a',
+          headline: 'x',
+          datePublished: '2026-10-01',
+          dateModified: '2026-10-01',
+          author: { '@id': `${SITE}/#org` },
+          publisher: { '@id': `${SITE}/#org` },
+          image: ['a.jpg'],
+        },
+      ],
+      ['NewsArticle.image: нужно 3 JPEG (обложка, ~4x3, ~1x1)'],
+    ],
+    [
+      'статья: автор не #org',
+      '/novosti/x/',
+      [
+        ...ok('/novosti/x/'),
+        {
+          '@type': 'NewsArticle',
+          '@id': 'a',
+          headline: 'x',
+          datePublished: '2026-10-01',
+          dateModified: '2026-10-01',
+          author: { '@id': 'p' },
+          publisher: { '@id': `${SITE}/#org` },
+          image: ['a.jpg', 'b.jpg', 'c.jpg'],
+        },
+      ],
+      ['NewsArticle.author ≠ #org'],
+    ],
+    [
+      'контакты без офиса',
+      '/kontakty/',
+      ok('/kontakty/', 'ContactPage'),
+      [`нет полного Organization ${SITE}/#org (T27)`, 'нет WebSite', 'нет RealEstateAgent#office'],
+    ],
+    ['FAQ без вопросов', '/faq/', [...ok('/faq/'), { '@type': 'FAQPage', '@id': 'f', mainEntity: [] }], ['FAQPage без вопросов']],
+  ] as const)('%s', (_, path, ld, want) => expect(sch(path, ld as object[])).toEqual([...want]));
+  it('T03 sale: ApartmentComplex 1–3 JPEG, СЗ, AggregateOffer и seller #sz (D81)', () => {
+    const P = '/zhk/tihiy-zaton/';
+    const data = { zhk: () => ({ saleState: 'sale' }) } as never;
+    const zhk = { '@type': 'ApartmentComplex', '@id': `${U(P)}#zhk`, name: 'x', url: U(P), address: 'a', numberOfAccommodationUnits: 1, numberOfAvailableAccommodationUnits: 1, image: ['a.jpg'] }; // prettier-ignore
+    const sz = { '@type': 'Organization', '@id': `${SITE}/#sz-tihiy-zaton`, parentOrganization: { '@id': `${SITE}/#org` } };
+    const ao = { '@type': 'AggregateOffer', priceCurrency: 'RUB', lowPrice: 1, highPrice: 2, offerCount: 1, businessFunction: 'Sell', seller: { '@id': `${SITE}/#sz-tihiy-zaton` } }; // prettier-ignore
+    const faq = {
+      '@type': 'FAQPage',
+      '@id': 'f',
+      mainEntity: Array.from({ length: 6 }, (_, i) => ({ '@type': 'Question', name: `q${i}` })),
+    };
+    const base = [
+      page(P, 'RealEstateListing', { datePosted: '2026-01-01', about: { '@id': `${U(P)}#zhk` }, offers: ao }),
+      bc(P),
+      zhk,
+      sz,
+      faq,
+    ];
+    expect(sch(P, base, { data })).toEqual([]);
+    expect(
+      sch(
+        P,
+        base.filter((n) => n !== zhk),
+        { data },
+      ),
+    ).toEqual([`нет ApartmentComplex ${U(P)}#zhk`]);
+    expect(
+      sch(
+        P,
+        base.map((n) => (n === zhk ? { ...zhk, image: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'] } : n)),
+        { data },
+      ),
+    ).toEqual(['ApartmentComplex.image: 4 (1–3)']);
+    expect(
+      sch(
+        P,
+        base.filter((n) => n !== sz),
+        { data },
+      ),
+    ).toEqual([`нет Organization ${SITE}/#sz-tihiy-zaton`]);
+    expect(
+      sch(
+        P,
+        base.map((n) => (n === base[0] ? { ...base[0], offers: undefined } : n)),
+        { data },
+      ),
+    ).toEqual(['нет AggregateOffer']);
+    expect(
+      sch(
+        P,
+        base.map((n) => (n === base[0] ? { ...base[0], offers: { ...ao, seller: { '@id': `${SITE}/#org` } } } : n)),
+        { data },
+      ),
+    ).toEqual(['AggregateOffer.seller ≠ #sz-{slug} (D81)']);
+  });
+  it('Organization на T01: alternateName, logo, описание демо', () => {
+    const org = (o: object) => [{ '@type': 'WebSite', '@id': `${SITE}/#website` }, { ...ORG_FULL, ...o }, page('/', 'WebPage')];
+    expect(sch('/', org({}))).toEqual([]);
+    expect(sch('/', org({ alternateName: ['Окоем'] }))).toEqual(['Organization.alternateName ≠ ["Окоем","Okoem"]']);
+    expect(sch('/', org({ logo: `${SITE}/logo.png` }))).toEqual([`Organization.logo ${SITE}/logo.png ≠ /icon-512.png`]);
+    expect(sch('/', org({ description: 'Застройщик' }))).toEqual([
+      'Organization.description в демо ≠ «Вымышленная компания, демонстрационный сайт»',
+    ]);
+  });
+});
+
+const ORG_FULL = {
+  '@type': 'Organization',
+  '@id': `${SITE}/#org`,
+  name: 'Окоём',
+  alternateName: ['Окоем', 'Okoem'],
+  legalName: 'ООО',
+  url: `${SITE}/`,
+  logo: `${SITE}/icon-512.png`,
+  foundingDate: '2009',
+  address: 'a',
+  telephone: 't',
+  email: 'e',
+  description: 'Вымышленная компания, демонстрационный сайт',
+};
+
+describe('seo-assert: подправила страницы', () => {
+  const ZT = 'zhk/tihiy-zaton/index.html';
+  it.each([
+    ['пустой H1', (f: Files) => edit(f, '404.html', '<h1>Страница не найдена</h1>', '<h1></h1>'), '[h1] /404.html: пустой <h1>'],
+    ['нет title', (f: Files) => edit(f, ZHK, /<title>[^<]*<\/title>/, ''), '[len] /zhk/: нет <title>'],
+    ['нет description', (f: Files) => edit(f, ZHK, /<meta name="description"[^>]*>/, ''), '[desc-all] /zhk/: нет description'],
+    [
+      'og:description ≠ description',
+      (f: Files) => edit(f, ZHK, /<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="Другое">'),
+      '[desc-all] /zhk/: og:description ≠ description',
+    ],
+    [
+      'H1 без ключа интента',
+      (f: Files) =>
+        edit(
+          f,
+          ZHK,
+          '<span class="rest">Новостройки в Подмосковье — сданные и строящиеся</span>',
+          '<span class="rest">Дома в Подмосковье</span>',
+        ),
+      '[intent-kw] /zhk/: H1 без ключа /новостройк/: «Жилые комплексы «Окоёма» Дома в Подмосковье»',
+    ],
+    [
+      '\\u00a0 в JSON-LD',
+      (f: Files) => edit(f, ZHK, '"name":"Жилые комплексы', '"name":"Жилые\\u00a0комплексы'),
+      '[nbsp] /zhk/: U+00A0/U+2011 в JSON-LD (tpMeta)',
+    ],
+    ['нет og:image', (f: Files) => edit(f, ZHK, /<meta property="og:image" content="[^"]*">/, ''), '[og] /zhk/: нет og:image'],
+    [
+      'og:image не /og/',
+      (f: Files) => edit(f, ZHK, `${SITE}/og/default.jpg`, `${SITE}/img/x.jpg`),
+      `[og] /zhk/: og:image не /og/*.jpg на ${SITE}: ${SITE}/img/x.jpg`,
+    ],
+    [
+      'og:image размеры',
+      (f: Files) => edit(f, ZHK, 'og:image:width" content="1200"', 'og:image:width" content="800"'),
+      '[og] /zhk/: og:image:width/height ≠ 1200×630',
+    ],
+    ['нет og:image:alt', (f: Files) => edit(f, ZHK, /<meta property="og:image:alt"[^>]*>/, ''), '[og] /zhk/: нет og:image:alt'],
+    [
+      'robots у i',
+      (f: Files) => edit(f, ZHK, '<meta name="robots" content="max-image-preview:large">', ''),
+      '[mode] /zhk/: <meta name="robots"> «—» ≠ «max-image-preview:large»',
+    ],
+    [
+      'headline ≠ H1',
+      (f: Files) => edit(f, ZT, '"name":"ЖК «Тихий затон»","url"', '"name":"ЖК «Тихий затон»","headline":"Другое","@type":"Article","url"'),
+      '[jsonld-visible] /zhk/tihiy-zaton/: headline «Другое» ≠ H1 «ЖК «Тихий затон»»',
+    ],
+  ] as const)('%s', (_, mut, msg) => expect(gate(mut).errors).toContain(msg));
+  it('без site.demo — «Демо-проект» в description — ошибка; в closed « · демо» — ошибка; verification в closed', () => {
+    expect(gate(undefined, { demo: false }).errors).toContain('[desc-all] /zhk/: «Демо-проект» в description без site.demo');
+    const closed = gate(
+      (f) => edit(f, ZHK, '<meta charset="utf-8">', '<meta charset="utf-8"><meta name="yandex-verification" content="x">'),
+      { mode: 'closed' },
+    );
+    expect(closed.errors).toContain('[mode] /zhk/: « · демо» в title вне open: «Новостройки в Подмосковье: 1 ЖК | Окоём · демо»');
+    expect(closed.errors).toContain('[mode] /zhk/: verification в closed');
+    expect(closed.errors).toContain('[mode] /llms.txt: в closed не публикуется');
+    expect(closed.errors).toContain('[mode] /sitemap.xml: в closed не публикуется');
+  });
+  it('цифры в мете T19; offers у presale; datePublished ≠ <time>', () => {
+    const t19 = (f: Files) =>
+      (f['akcii/index.html'] = page({
+        path: '/akcii/',
+        title: 'Акции 2026 | Окоём · демо',
+        description: DESC.zhk,
+        h1: 'Акции и специальные условия',
+      }));
+    const pubs = goodPubs().set('/akcii/', { path: '/akcii/', t: 'T19', ix: 'i', canonical: '/akcii/', label: '', ctx: {} });
+    expect(gate(t19, { pubs }).errors).toContain('[ad-meta] /akcii/: title: цифры в мете акций (§6.5) — «Акции 2026 | Окоём · демо»');
+    const presale = gate(
+      (f) => edit(f, 'zhk/tihiy-zaton/index.html', '"about":{', '"offers":{"@type":"AggregateOffer","lowPrice":1},"about":{'),
+      {
+        data: { zhks: [], statsFor: () => null, zhk: () => ({ saleState: 'presale' }), roomsOf: () => undefined } as never,
+      },
+    );
+    expect(presale.errors).toContain('[schema-ban] /zhk/tihiy-zaton/: offers у presale');
+    const art = gate((f) =>
+      edit(
+        f,
+        'zhk/tihiy-zaton/index.html',
+        '"name":"ЖК «Тихий затон»","url"',
+        '"name":"ЖК «Тихий затон»","datePublished":"2026-10-01","@type":"Article","url"',
+      ),
+    );
+    expect(art.errors).toContain('[jsonld-visible] /zhk/tihiy-zaton/: datePublished 2026-10-01 ≠ <time datetime> —');
+  });
+  it('AggregateOffer ↔ видимое и данные: нет [data-price], offerCount ≠ [data-count], «от X» и счётчик ≠ данным', () => {
+    const offer =
+      '"offers":{"@type":"AggregateOffer","priceCurrency":"RUB","lowPrice":11800000,"highPrice":40000000,"offerCount":236,"businessFunction":"Sell","seller":{"@id":"https://localhost/#org"}},';
+    const data = (min: number, count: number) =>
+      ({ zhks: [], statsFor: (t: string) => (t === 'T03' ? { min, count } : null), zhk: () => null, roomsOf: () => undefined }) as never;
+    const put = (main: string) => (f: Files) => {
+      edit(f, 'zhk/tihiy-zaton/index.html', '"about":{', `${offer}"about":{`);
+      edit(f, 'zhk/tihiy-zaton/index.html', '<main id="main">', `<main id="main">${main}`);
+    };
+    const T = '/zhk/tihiy-zaton/';
+    expect(gate(put(''), { data: data(11_800_000, 236) }).errors).toEqual([
+      `[jsonld-visible] ${T}: AggregateOffer есть, [data-price] в <main> нет`,
+    ]);
+    expect(gate(put('<p data-price>от 11,8 млн ₽</p><p data-count>235 в продаже</p>'), { data: data(11_800_000, 236) }).errors).toEqual([
+      `[jsonld-visible] ${T}: offerCount 236 ≠ [data-count] 235`,
+      `[count-sync] ${T}: [data-count] 235 ≠ в продаже 236`,
+    ]);
+    expect(gate(put('<p data-price>от 11,8 млн ₽</p><p data-count>236 в продаже</p>'), { data: data(11_700_000, 230) }).errors).toEqual([
+      `[price-sync] ${T}: lowPrice 11800000 ≠ минимум свободных 11700000`,
+      `[count-sync] ${T}: offerCount 236 ≠ в продаже 230`,
+      `[price-sync] ${T}: первый [data-price] «от 11,8 млн ₽» ≠ минимум свободных 11700000`,
+      `[count-sync] ${T}: [data-count] 236 ≠ в продаже 230`,
+    ]);
+  });
+  it('лот (c): canonical на себя и ≠ published().canonical', () => {
+    const lots = (mut: (f: Files) => void) => {
+      const files = lotFiles();
+      mut(files);
+      const dist = writeSite(files);
+      dirs.push(dist);
+      return run(baseContext({ dist, pubs: goodPubs({ lots: true }), zhkSlugs: ['tihiy-zaton'] })).errors;
+    };
+    const LF = 'zhk/tihiy-zaton/kvartira/k4-101/index.html';
+    // одна поломка — одна ошибка (r2): цель в published() есть — только сверка с ней
+    expect(
+      lots((f) => edit(f, LF, `rel="canonical" href="${SITE}${PLAN}"`, `rel="canonical" href="${SITE}${LOT}"`)).filter((e) =>
+        e.startsWith('[canonical]'),
+      ),
+    ).toEqual([`[canonical] ${LOT}: canonical ${SITE}${LOT} ≠ published().canonical ${PLAN}`]);
+    const noTarget = (mut: (f: Files) => void) => {
+      const files = lotFiles();
+      mut(files);
+      const dist = writeSite(files);
+      dirs.push(dist);
+      const pubs = new Map([...goodPubs({ lots: true })].map(([k, x]) => [k, k === LOT ? { ...x, canonical: undefined } : x]));
+      return run(baseContext({ dist, pubs: pubs as never, zhkSlugs: ['tihiy-zaton'] })).errors.filter((e) => e.startsWith('[canonical]'));
+    };
+    expect(noTarget((f) => edit(f, LF, `rel="canonical" href="${SITE}${PLAN}"`, `rel="canonical" href="${SITE}${LOT}"`))).toEqual([
+      `[canonical] ${LOT}: у c canonical на себя`,
+    ]);
+    expect(lots((f) => edit(f, LF, `rel="canonical" href="${SITE}${PLAN}"`, `rel="canonical" href="${SITE}/zhk/tihiy-zaton/"`))).toContain(
+      `[canonical] ${LOT}: canonical ${SITE}/zhk/tihiy-zaton/ ≠ published().canonical ${PLAN}`,
+    );
+  });
+});
+
+describe('seo-assert: подправила сайта', () => {
+  it('[redirect-chain] источник 301 — всё ещё страница; [canonical-target] цель не self, не i, источник 301', () => {
+    expect(gate(undefined, { lifecycle: { v: 1, below: [], redirects: [{ from: '/zhk/', to: '/' }] } }).errors).toContain(
+      '[redirect-chain] /zhk/: источник 301 всё ещё страница',
+    );
+    const pubs = goodPubs().set('/zhk/tihiy-zaton/kvartira/k1-1/', {
+      path: '/zhk/tihiy-zaton/kvartira/k1-1/',
+      t: 'T08',
+      ix: 'c',
+      canonical: '/zhk/',
+      label: '',
+      ctx: {},
+    });
+    const lot = (f: Files) =>
+      (f['zhk/tihiy-zaton/kvartira/k1-1/index.html'] = page({
+        path: '/zhk/tihiy-zaton/kvartira/k1-1/',
+        ix: 'c',
+        title: 'x',
+        h1: 'x',
+        canonical: `${SITE}/zhk/`,
+      }));
+    const L = '/zhk/tihiy-zaton/kvartira/k1-1/';
+    expect(
+      gate((f) => (lot(f), edit(f, ZHK, `rel="canonical" href="${SITE}/zhk/"`, `rel="canonical" href="${SITE}/"`)), { pubs }).errors,
+    ).toContain(`[canonical-target] ${L}: цель /zhk/ не self-canonical`);
+    expect(
+      gate((f) => (lot(f), edit(f, ZHK, '<meta name="robots" content="max-image-preview:large">', '')), {
+        pubs,
+        lifecycle: { v: 1, below: [], redirects: [{ from: '/zhk/', to: '/' }] },
+      }).errors,
+    ).toContain(`[canonical-target] ${L}: цель /zhk/ — источник 301`);
+    const izb = gate(
+      (f) => {
+        lot(f);
+        edit(
+          f,
+          'zhk/tihiy-zaton/kvartira/k1-1/index.html',
+          `rel="canonical" href="${SITE}/zhk/"`,
+          `rel="canonical" href="${SITE}/izbrannoe/"`,
+        );
+        f['izbrannoe/index.html'] = page({ path: '/izbrannoe/', ix: 'n', title: 'Избранные квартиры | Окоём · демо', h1: 'Избранное' });
+      },
+      {
+        pubs: new Map([...pubs, ['/izbrannoe/', { path: '/izbrannoe/', t: 'T29', ix: 'n', canonical: '/izbrannoe/', label: '', ctx: {} }]]),
+      },
+    );
+    expect(izb.errors).toContain(`[canonical-target] ${L}: цель /izbrannoe/ не индексируемая (n)`);
+  });
+  it('[og] файл не из 10 D62; [jsonld-id] @id не «site/…#…», заглушка без url', () => {
+    expect(
+      gate((f) => (edit(f, ZHK, `${SITE}/og/default.jpg`, `${SITE}/og/razdel-x.jpg`), (f['og/razdel-x.jpg'] = jpeg(1200, 630)))).errors,
+    ).toContain('[og] /og/razdel-x.jpg: не из 10 файлов D62');
+    expect(gate((f) => edit(f, ZHK, '"@id":"https://localhost/zhk/#list"', '"@id":"list"')).errors).toContain(
+      '[jsonld-id] /zhk/: @id не «https://localhost/…#…»: list',
+    );
+    expect(
+      gate((f) =>
+        edit(
+          f,
+          'zhk/tihiy-zaton/index.html',
+          '{"@type":"Organization","@id":"https://localhost/#org","url":"https://localhost/"}',
+          '{"@type":"Organization","@id":"https://localhost/#org"}',
+        ),
+      ).errors,
+    ).toContain('[jsonld-id] /zhk/tihiy-zaton/: заглушка https://localhost/#org без url');
+  });
+  it('[asset-noindex]: X-Robots-Tag на HTML, нет у файла ix:a, лишний у ix:f', () => {
+    const conf = (rules: { source: string; headers: { key: string; value: string }[] }[]) => ({ headers: rules });
+    const noindex = [{ key: 'X-Robots-Tag', value: 'noindex' }];
+    const base = [{ source: '/og/*.jpg', headers: noindex }];
+    expect(gate(undefined, { hosting: conf(base) }).errors.filter((e) => e.startsWith('[asset-noindex]'))).toEqual([]);
+    expect(gate(undefined, { hosting: conf([...base, { source: '/zhk/', headers: noindex }]) }).errors).toContain(
+      '[asset-noindex] /zhk/: X-Robots-Tag «noindex» на HTML',
+    );
+    expect(gate(undefined, { hosting: conf([]) }).errors).toContain('[asset-noindex] /og/default.jpg: нет X-Robots-Tag: noindex');
+    expect(gate(undefined, { hosting: conf([...base, { source: '/robots.txt', headers: noindex }]) }).errors).toContain(
+      '[asset-noindex] /robots.txt: лишний X-Robots-Tag «noindex»',
+    );
+  });
+  it('[llms]: нет файла, первая строка, демо-строка, ссылки, AD_RE; строки ЖК — feedDescription()', () => {
+    expect(gate((f) => delete f['llms.txt']).errors).toEqual(['[llms] /llms.txt: нет в dist']);
+    expect(gate((f) => edit(f, 'llms.txt', '# Окоём\n', '# Okoem\n')).errors).toEqual(['[llms] /llms.txt: первая строка ≠ «# Окоём»']);
+    expect(gate((f) => edit(f, 'llms.txt', '> Демо-проект: компания, ЖК и цены вымышлены.\n', '')).errors).toEqual([
+      '[llms] /llms.txt: нет «> Демо-проект: компания, ЖК и цены вымышлены.»',
+    ]);
+    expect(gate((f) => edit(f, 'llms.txt', `(${SITE}/zhk/)`, '(https://example.ru/zhk/)')).errors).toEqual([
+      '[llms] /llms.txt: ссылка не на https://localhost: https://example.ru/zhk/',
+    ]);
+    expect(gate((f) => void delete f[ZHK]).errors).toContain('[llms] /llms.txt: ссылка на /zhk/: нет в dist');
+    expect(gate((f) => edit(f, 'llms.txt', 'бизнес-класс.', 'ипотека от 6 %.')).errors).toEqual([
+      '[ad-meta] /llms.txt: условия кредита «от 6 %» (AD_RE): «- [ЖК «Тихий затон»](https://localhost/zhk/tihiy-zaton/): Мытищинский городской »',
+    ]);
+    const data = {
+      zhks: [
+        { id: 'tz', slug: 'tihiy-zaton' },
+        { id: 'oy', slug: 'olhovyy-yar' },
+      ],
+      idx: { feedDescription: () => 'бизнес-класс.' },
+      cat: {},
+      statsFor: () => null,
+      zhk: () => null,
+      roomsOf: () => undefined,
+    } as never;
+    expect(gate(undefined, { data }).errors).toEqual(['[llms] /llms.txt: нет строки ЖК olhovyy-yar']);
+    const data2 = {
+      ...(data as object),
+      zhks: [{ id: 'tz', slug: 'tihiy-zaton' }],
+      idx: { feedDescription: () => 'Демо-проект.' },
+    } as never;
+    expect(gate(undefined, { data: data2 }).errors).toEqual(['[llms] /llms.txt: строка tihiy-zaton не кончается feedDescription() (D92)']);
+  });
+  it('[robots]: нет группы *, Disallow, лишние правила; closed — ИИ-боты, Sitemap; open — ИИ-группа; Clean-param', () => {
+    const rob = (txt: string, mode = 'open') => {
+      const r = new Report();
+      checkRobots(txt, baseContext({ mode }), r);
+      return r.errors;
+    };
+    const cp = cleanParam().join('\n');
+    const ok = `User-agent: *\nDisallow:\n${cp}\nSitemap: ${SITE}/sitemap.xml\n`;
+    expect(rob(ok)).toEqual([]);
+    expect(rob(`User-agent: Googlebot\nDisallow:\n${cp}\nSitemap: ${SITE}/sitemap.xml\n`)).toContain(
+      '[robots] /robots.txt: нет группы User-agent: *',
+    );
+    expect(rob(ok.replace('Disallow:\n', 'Disallow: /x/\n'))).toEqual([
+      '[robots] /robots.txt: у * должно быть одно пустое «Disallow:», есть: Disallow: /x/',
+    ]);
+    expect(rob(ok.replace('Disallow:\n', 'Disallow:\nCrawl-delay: 1\n'))).toEqual(['[robots] /robots.txt: лишние правила у *']);
+    expect(rob(`User-agent: GPTBot\nDisallow: /\n\n${ok}`)).toEqual(['[mode] /robots.txt: ИИ-группа вне closed: GPTBot']);
+    const ai = `User-agent: ${AI_BOTS.join('\nUser-agent: ')}\nDisallow: /\n\nUser-agent: *\nDisallow:\n${cp}\n`;
+    expect(rob(ai, 'closed')).toEqual([]);
+    expect(rob(ai.replace('Disallow: /\n', 'Disallow: /x/\n'), 'closed')).toEqual([
+      `[robots] /robots.txt: closed: ${AI_BOTS.join(', ')} без «Disallow: /»`,
+    ]);
+    expect(rob(`${ai}Sitemap: ${SITE}/sitemap.xml\n`, 'closed')).toEqual(['[mode] /robots.txt: Sitemap в closed']);
+    expect(rob(ok.replace(cp, cp.split('\n').reverse().join('\n')))).toEqual([
+      '[clean-param-sync] /robots.txt: Clean-param ≠ cleanParam(): 3 строк'.replace('3', String(cleanParam().length)),
+    ]);
+    expect(rob(ok.replace(cp, `${cp}\nClean-param: foo /`)).filter((e) => e.includes('ключи'))).toEqual([
+      '[clean-param-sync] /robots.txt: ключи ≠ QUERY_KEYS ∪ AD_KEYS: нет —, лишние foo',
+    ]);
+  });
+  it('[sitemap]: лишний файл, корень, страница не i, не self-canonical; [lastmod] формат, источник; [imgloc]', () => {
+    expect(gate((f) => (f['sitemap-2.xml'] = '<urlset/>')).errors).toContain('[sitemap] /: лишние sitemap (D60 — один): sitemap-2.xml');
+    expect(gate((f) => edit(f, 'sitemap.xml', 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"', 'xmlns="x"')).errors).toEqual([
+      '[sitemap] /sitemap.xml: корень ≠ urlset sitemaps.org 0.9',
+    ]);
+    expect(gate((f) => edit(f, 'sitemap.xml', '</urlset>', `<url><loc>${SITE}/404.html</loc></url></urlset>`)).errors).toContain(
+      '[sitemap] /404.html: в sitemap, но не i из published() (лот, n, T21p, below или 301)',
+    );
+    expect(gate((f) => edit(f, ZHK, `rel="canonical" href="${SITE}/zhk/"`, `rel="canonical" href="${SITE}/"`)).errors).toContain(
+      '[sitemap] /zhk/: не self-canonical',
+    );
+    const lm = (v: string, pubLastmod?: string) =>
+      gate(
+        (f) =>
+          edit(
+            f,
+            'sitemap.xml',
+            `<url><loc>${SITE}/zhk/</loc></url>`,
+            `<url><loc>${SITE}/zhk/</loc>${v ? `<lastmod>${v}</lastmod>` : ''}</url>`,
+          ),
+        {
+          pubs: new Map([...goodPubs()].map(([k, x]) => [k, k === '/zhk/' ? { ...x, lastmod: pubLastmod } : x])),
+        },
+      ).errors.filter((e) => e.startsWith('[lastmod]'));
+    expect(lm('1 ноября', '2026-10-01')).toEqual([
+      '[lastmod] /zhk/: lastmod «1 ноября» не ISO',
+      '[lastmod] /zhk/: lastmod 1 ноября ≠ 2026-10-01 по D93 (published())',
+    ]);
+    expect(lm('2026-10-01')).toEqual(['[lastmod] /zhk/: lastmod 2026-10-01 без даты источника (D93)']);
+    expect(lm('2026-09-01', '2026-10-01')).toEqual(['[lastmod] /zhk/: lastmod 2026-09-01 ≠ 2026-10-01 по D93 (published())']);
+    expect(lm('', '2026-10-01')).toEqual(['[lastmod] /zhk/: нет lastmod (по D93 2026-10-01, published())']);
+    const img = (loc: string, mut?: (f: Files) => void) =>
+      gate((f) => {
+        edit(
+          f,
+          'sitemap.xml',
+          `<url><loc>${SITE}/zhk/tihiy-zaton/</loc></url>`,
+          `<url><loc>${SITE}/zhk/tihiy-zaton/</loc><image:image><image:loc>${SITE}${loc}</image:loc></image:image></url>`,
+        );
+        mut?.(f);
+      }).errors.filter((e) => e.startsWith('[imgloc]'));
+    expect(img('/_astro/tz-EXT.jpg')).toEqual(['[imgloc] /zhk/tihiy-zaton/: tz-EXT.jpg нет в <img>/<source> страницы']);
+    expect(img('/_astro/tz.webp', (f) => (f['_astro/tz.webp'] = 'x'))).toEqual([
+      '[imgloc] /zhk/tihiy-zaton/: image:loc не JPEG/PNG: /_astro/tz.webp',
+    ]);
+    expect(img('/_astro/tz.png', (f) => (f['_astro/tz.png'] = png(10, 10)))).toEqual([
+      '[imgloc] /zhk/tihiy-zaton/: PNG вне /plans/: /_astro/tz.png',
+    ]);
+    expect(img('/_astro/none.jpg')).toEqual(['[imgloc] /zhk/tihiy-zaton/: /_astro/none.jpg нет в dist']);
+  });
+  it('[facet-min]: посадочная вне landings.json; пороги T16 и T05 (D94) по данным', () => {
+    expect(
+      gate(
+        (f) => (f['zhk/tihiy-zaton/kvartiry/studii/index.html'] = page({ path: '/zhk/tihiy-zaton/kvartiry/studii/', title: 'x', h1: 'x' })),
+      ).errors,
+    ).toContain('[facet-min] /zhk/tihiy-zaton/kvartiry/studii/: посадочной нет в landings.json');
+    const row = { path: '/kvartiry/s-terrasoy/', t: 'T16' as const, facet: 's-terrasoy', count: 4, share: 0.9, zhkShare: 0.9 };
+    const pubs = goodPubs().set(row.path, { path: row.path, t: 'T16', ix: 'i', canonical: row.path, label: '', ctx: {} });
+    const facet = (s: object) =>
+      ({ zhks: [], statsFor: () => null, zhk: () => null, roomsOf: () => undefined, facetStats: () => s }) as never;
+    const fm = (s: object, r: object = row) =>
+      gate(undefined, { pubs, landings: [r as never], data: facet(s) }).errors.filter((e) => e.startsWith('[facet-min]'));
+    expect(fm({ count: 4, share: 0.9, zhkShare: 0.9, zhks: 1, buildings: 1 })).toEqual([
+      '[facet-min] /kvartiry/s-terrasoy/: лотов 4 < 5',
+      '[facet-min] /kvartiry/s-terrasoy/: доля 0.900 > 0,8',
+      '[facet-min] /kvartiry/s-terrasoy/: доля одного ЖК 0.900 > 0,8',
+      '[facet-min] /kvartiry/s-terrasoy/: ЖК 1 < 2',
+    ]);
+    expect(
+      fm(
+        { count: 9, share: 0.2, zhkShare: 0.5, zhks: 2, buildings: 1 },
+        { ...row, path: '/kvartiry/gotovye/', facet: 'gotovye', count: 9 },
+      ),
+    ).toEqual([
+      '[facet-min] /kvartiry/gotovye/: строка landings.json не в published()',
+      '[facet-min] /kvartiry/gotovye/: gotovye/sdacha: лотов 9 (≥ 10), корпусов 1 (≥ 2)',
+    ]);
+    expect(fm({ count: 6, share: 0.2, zhkShare: 0.5, zhks: 2, buildings: 3 })).toEqual([
+      '[facet-min] /kvartiry/s-terrasoy/: в landings.json 4, по данным 6',
+    ]);
+    const t05 = {
+      path: '/zhk/tihiy-zaton/kvartiry/s-patio/',
+      t: 'T05' as const,
+      zhk: 'tz',
+      facet: 's-patio',
+      count: 5,
+      share: 0.01,
+      parentShare: 0.9,
+    };
+    expect(
+      gate(undefined, {
+        landings: [t05],
+        pubs: goodPubs().set(t05.path, { path: t05.path, t: 'T05', ix: 'i', canonical: t05.path, label: '', ctx: {} }),
+      }).errors.filter((e) => e.startsWith('[facet-min]')),
+    ).toEqual(['[facet-min] /zhk/tihiy-zaton/kvartiry/s-patio/: доля от T04 0.900 > 0,8']);
+  });
+  it('parseXml: пустой документ — нет корневого элемента', () => {
+    expect(parseXml('').errors).toEqual(['нет корневого элемента']);
+  });
+});
+
+describe('seo-assert: ревью r2 — [og] 50 §50.7, lastmod по D93, --zone', () => {
+  it('[og]: og:type (article на T22/T23a), og:locale, og:site_name, twitter:card; article:*_time только у статей', () => {
+    const og = (mut: (f: Files) => void) => gate(mut).errors.filter((e) => e.startsWith('[og]'));
+    expect(og((f) => edit(f, ZHK, '<meta property="og:type" content="website">', '<meta property="og:type" content="article">'))).toEqual([
+      '[og] /zhk/: og:type «article» ≠ «website»',
+    ]);
+    expect(og((f) => edit(f, ZHK, '<meta property="og:locale" content="ru_RU">', '<meta property="og:locale" content="en_US">'))).toEqual([
+      '[og] /zhk/: og:locale «en_US» ≠ «ru_RU»',
+    ]);
+    expect(og((f) => edit(f, ZHK, '<meta property="og:site_name" content="Окоём">', ''))).toEqual([
+      '[og] /zhk/: og:site_name «—» ≠ «Окоём»',
+    ]);
+    expect(og((f) => edit(f, ZHK, 'content="summary_large_image"', 'content="summary"'))).toEqual([
+      '[og] /zhk/: twitter:card «summary» ≠ «summary_large_image»',
+    ]);
+    expect(
+      og((f) => edit(f, ZHK, '</head>', '<meta property="article:published_time" content="2026-10-28T00:00:00+03:00"></head>')),
+    ).toEqual(['[og] /zhk/: article:published_time вне статьи (T22, T23a)']);
+  });
+  it('[og]: статья — og:type article, article:published_time ISO со смещением, modified ≥ published', () => {
+    const N = '/novosti/fasady/';
+    const news = (head = '') =>
+      gate((f) => {
+        f['novosti/fasady/index.html'] = page({
+          path: N,
+          title: 'Фасады первой очереди · демо',
+          h1: 'Фасады',
+          main: '<p>Текст.</p>',
+          head,
+          ogImage: 'razdel-novosti',
+        });
+      }).errors.filter((e) => e.startsWith('[og]') && e.includes(N));
+    expect(news()).toEqual([]);
+    expect(news('<meta property="article:modified_time" content="2026-10-27T00:00:00+03:00">')).toEqual([
+      `[og] ${N}: article:modified_time 2026-10-27T00:00:00+03:00 раньше published_time 2026-10-28T00:00:00+03:00`,
+    ]);
+    expect(news('<meta property="article:modified_time" content="28.10.2026">')).toEqual([
+      `[og] ${N}: article:modified_time «28.10.2026» не ISO 8601 со смещением`,
+    ]);
+    const bare = gate((f) => {
+      f['novosti/fasady/index.html'] = page({
+        path: N,
+        title: 'Фасады · демо',
+        h1: 'Фасады',
+        main: '<p>Текст.</p>',
+        article: false,
+        ogImage: 'razdel-novosti',
+      });
+    }).errors.filter((e) => e.startsWith('[og]') && e.includes(N));
+    expect(bare).toEqual([`[og] ${N}: og:type «website» ≠ «article»`, `[og] ${N}: статья без article:published_time`]);
+  });
+  it('lastmodRule: своя копия D93 — максимум источников, будущие — до эпохи, легенда сдвигает даты content', () => {
+    const root = writeSite({
+      'src/content/zhk/tihiy-zaton.md': "---\nupdatedDate: '2026-10-29'\n---\nТекст\n",
+      'src/content/news/fasady.md': "---\ndate: '2026-10-28'\n---\n",
+      'src/data/mortgage-programs.json': '{"asOf":"2026-10-30"}',
+    });
+    dirs.push(root);
+    const lots = [
+      { projectId: 'tz', updatedAt: '2026-10-20', floorPlanId: 'p1', saleState: 'sale' },
+      { projectId: 'tz', updatedAt: '2026-12-01', floorPlanId: 'p1', saleState: 'sale' }, // будущее — до эпохи
+    ];
+    const idx = {
+      lotsOf: (q: { projectId?: string }) => lots.filter((l) => !q.projectId || l.projectId === q.projectId),
+      publishedOffers: () => [{ id: 'a', start: '2026-10-25' }],
+    };
+    const cat = {
+      projects: [{ id: 'tz', slug: 'tihiy-zaton', construction: [{ date: '2026-10-10' }] }],
+      documents: [{ projectId: 'tz', date: '2026-09-01' }],
+    };
+    const at = (epoch: string) => lastmodRule({ idx, cat, root, epoch } as never);
+    const lm = at('2026-11-01');
+    expect(lm({ path: '/zhk/tihiy-zaton/', t: 'T03' })).toEqual({ date: '2026-11-01', src: 'лоты, стройка, документы, текст ЖК' });
+    expect(lm({ path: '/zhk/tihiy-zaton/hod-stroitelstva/', t: 'T11' })?.date).toBe('2026-10-10');
+    expect(lm({ path: '/kak-kupit/ipoteka/', t: 'T18' })?.date).toBe('2026-10-30');
+    expect(lm({ path: '/akcii/a/', t: 'T20', ctx: { offer: 'a' } })?.date).toBe('2026-10-25');
+    expect(lm({ path: '/novosti/fasady/', t: 'T22' })?.date).toBe('2026-10-28');
+    expect(lm({ path: '/kontakty/', t: 'T27' })).toBeNull();
+    // эпоха +10 дней: даты content сдвигаются (D7), asOf программ — нет
+    const later = at('2026-11-11');
+    expect(later({ path: '/novosti/fasady/', t: 'T22' })?.date).toBe('2026-11-07');
+    expect(later({ path: '/kak-kupit/ipoteka/', t: 'T18' })?.date).toBe('2026-10-30');
+  });
+  it('--zone с опечаткой — exit 2 по zones.json; --only с опечаткой — exit 2', () => {
+    const cli = (args: string[]) =>
+      spawnSync(process.execPath, ['scripts/seo-assert.mjs', '--dist', 'dist-nope', ...args], { cwd: SITE_DIR_TEST, encoding: 'utf8' });
+    const bad = cli(['--zone', 'convrt']);
+    expect(bad.status).toBe(2);
+    expect(bad.stdout).toMatch(/✗ --zone «convrt»: нет в scripts\/zones\.json/);
+    expect(cli(['--only', 'canonicl']).status).toBe(2);
+    expect(cli(['--zone', 'convert']).status).toBe(1); // зона есть — дальше: нет сборки
+  });
+});
+
+describe('seo-assert: границы чисел и регулярок спецификации (мутанты r2)', () => {
+  const only = (rule: string, list: string[]) => list.filter((e) => e.startsWith(`[${rule}]`));
+  it('[len] title ≤ 60 графем: 60 — можно, 61 — нет', () => {
+    const title = (n: number) => {
+      const head = 'Новостройки в Подмосковье: ';
+      const tail = ' | Окоём · демо';
+      return `${head}${'ж'.repeat(n - head.length - tail.length)}${tail}`;
+    };
+    const run1 = (n: number) =>
+      only(
+        'len',
+        gate((f) => {
+          const t = title(n);
+          edit(f, ZHK, /<title>[^<]*<\/title>/, `<title>${t}</title>`);
+          edit(f, ZHK, /og:title" content="[^"]*"/, `og:title" content="${t.replace(' | Окоём · демо', '')}"`);
+        }).errors,
+      );
+    expect(run1(60)).toEqual([]);
+    expect(run1(61)).toEqual([expect.stringMatching(/^\[len\] \/zhk\/: title 61 > 60/)]);
+  });
+  it('[len] description 120–160 графем: 120 и 160 — можно, 119 и 161 — нет', () => {
+    const run1 = (n: number) =>
+      only(
+        'len',
+        gate((f) => {
+          const d = `Демо-проект. ${'а'.repeat(n - 13)}`;
+          edit(f, ZHK, `name="description" content="${DESC.zhk}"`, `name="description" content="${d}"`);
+          edit(f, ZHK, `og:description" content="${DESC.zhk}"`, `og:description" content="${d}"`);
+        }).errors,
+      );
+    expect([run1(120), run1(160)]).toEqual([[], []]);
+    expect(run1(119)).toEqual([expect.stringMatching(/description 119 знаков \(120–160\)/)]);
+    expect(run1(161)).toEqual([expect.stringMatching(/description 161 знаков \(120–160\)/)]);
+  });
+  it('[og] вес OG ≤ 120 КБ: ровно 120 КБ — можно, на байт больше — нет', () => {
+    expect(only('og', gate((f) => (f['og/zhk-tihiy-zaton.jpg'] = jpeg(1200, 630, 120 * 1024))).errors)).toEqual([]);
+    expect(only('og', gate((f) => (f['og/zhk-tihiy-zaton.jpg'] = jpeg(1200, 630, 120 * 1024 + 1))).errors)).toEqual([
+      '[og] /og/zhk-tihiy-zaton.jpg: 120 КБ > 120',
+    ]);
+  });
+  it('deliveredFn: T15q (url с «?») не перекрывает запись T15 того же пути', () => {
+    const t = [
+      { t: 'T15', url: '/kvartiry/', variant: 'base', lcp: 'h1', pending: false, key: 'T15' },
+      { t: 'T15q', url: '/kvartiry/?rooms=2', variant: 'q', lcp: 'h1', pending: true, key: 'T15q' },
+    ];
+    expect(deliveredFn(t)('T15', '/kvartiry/')).toBe(true);
+    expect(deliveredFn([t[1], t[0]])('T15', '/kvartiry/')).toBe(true);
+  });
+  it('areaOf: футер сайта — footer.ftr или ребёнок body; footer статьи — main', () => {
+    const doc = parseHtml(
+      '<html><body><main><article><footer><p id="a">x</p></footer></article></main><footer><p id="b">y</p></footer></body></html>',
+    );
+    const by = (id: string) => areaOf(findIn(doc, id));
+    expect([by('a'), by('b')]).toEqual(['main', 'footer']);
+  });
+  it('AD_RE: «₽ / мес» с пробелами и без; правая граница RB — буква после слова (лоббирование ≠ лобби)', () => {
+    for (const s of ['45 000 ₽ / мес', '45 000 ₽/мес', '45 000 ₽ /мес']) expect(adHits(s).length, s).toBe(1);
+    expect(D37_HIT('лоббирование интересов')).toBe(false);
+    expect(D37_HIT('просторное лобби')).toBe(true);
   });
 });

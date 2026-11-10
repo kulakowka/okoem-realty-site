@@ -161,7 +161,7 @@
       "src/pages/zhk/\\[zhk\\]/genplan{.astro,/**}",
       "src/styles/lot/**"
     ],
-    "css": ["lot", "plan-card", "viewer", "chess", "cell"],
+    "css": ["lot", "plan-card", "viewer", "chess", "cell", "c"],
     "templates": ["T06", "T07", "T08", "T08t", "T09", "T09k", "T10"]
   },
   "complex": {

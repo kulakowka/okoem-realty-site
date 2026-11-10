@@ -2,13 +2,13 @@
 // `/izbrannoe/`, `/sravnenie/`; состояние кнопок переживает reload; фикстура `cmp-2` — два лота на `/sravnenie/`.
 import type { Page } from '@playwright/test';
 import { expect, FIXTURE_LOTS, test } from './fixtures.ts';
-import { exists, need, only, readLocal, visit } from './helpers.ts';
+import { need, only, readLocal, requirePage, visit } from './helpers.ts';
 
 test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440', 'webkit-iphone'));
 
 interface Stored {
   v: number;
-  items: { id: string; t: number }[];
+  items: { id: string; t: number; p?: number; l?: string }[];
 }
 
 /** Первая видимая кнопка ♡ или ⇄ карточки и её лот */
@@ -29,13 +29,14 @@ for (const [act, key, page2] of [
     await expect(btn).toHaveAttribute('aria-pressed', 'false');
     await btn.click();
     await expect(btn).toHaveAttribute('aria-pressed', 'true');
-    // формат 80 §80.12: {v:1, items:[{id, t, …}]}, новые — первыми
+    // формат 80 §80.12: fav.v1 — {id, t, p, l} (цена и подпись при добавлении), cmp.v1 — {id, t}; новые — первыми
+    const item =
+      act === 'fav'
+        ? { id, t: expect.any(Number), p: expect.any(Number), l: expect.stringMatching(/^Кв\. \d+, корп\. /) }
+        : { id, t: expect.any(Number) };
     await expect
-      .poll(() => readLocal<Stored>(page, key), { message: `${key} = {v:1, items:[{id, t}]}` })
-      .toMatchObject({
-        v: 1,
-        items: [{ id, t: expect.any(Number) }],
-      });
+      .poll(() => readLocal<Stored>(page, key), { message: `${key} = {v:1, items:[${act === 'fav' ? '{id, t, p, l}' : '{id, t}'}]}` })
+      .toMatchObject({ v: 1, items: [item] });
 
     // reload: кнопка нажата из хранилища (без «pop» — 40 §40.7)
     await page.reload();
@@ -43,7 +44,7 @@ for (const [act, key, page2] of [
     await expect(again).toHaveAttribute('aria-pressed', 'true');
     await expect(again).not.toHaveClass(/\bis-pop\b/);
 
-    test.skip(!(await exists(page, page2)), `${page2} нет в сборке — T29 не сдан`);
+    await requirePage(page, page2);
     await page.goto(page2);
     await expect(page.locator(`main [data-lot="${id}"]`).first()).toBeVisible({ timeout: 10_000 });
   });

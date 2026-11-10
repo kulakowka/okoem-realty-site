@@ -1,14 +1,28 @@
 // lint-content: эталоны 70 §70.9 (D105) — ловит и не трогает; области полная и узкая; src-правила и отчёт [review].
 // Здесь же qa/pdf-check (PDF — через оба линтера): scripts/qa/** по глобам — зона qa (просьба — inbox/qa.md).
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { legalFixture, page, zhkMain } from '../seo/fixtures/legal-page.mjs';
-import { checkPage, checkSrc, contentHits, stripComments, writeReview } from './lint-content.mjs';
-import { FOOTER, hasPdfTools, pdfIssues, pdfMeta, pdfPages, run as runPdf } from './qa/pdf-check.mjs';
-import { Report, baseContext, parsePage } from './seo-assert.mjs';
+import {
+  TOKEN_LEFT,
+  checkLegendSync,
+  checkOffers,
+  checkPage,
+  checkPricing,
+  checkSrc,
+  checkWarranty,
+  contentHits,
+  run as runDist,
+  stripComments,
+  tokenHits,
+  writeReview,
+} from './lint-content.mjs';
+import { FOOTER, hasPdfTools, pdfIssues, pdfMeta, pdfPages, pdfString, run as runPdf } from './qa/pdf-check.mjs';
+import { Report, baseContext, deliveredFn, epochOf, normalize, pageOwnerFn, parsePage } from './seo-assert.mjs';
+import { loadZones } from './zone-guard.mjs';
 
 const rules = (s: string, o = { full: true, narrow: true }) =>
   [
@@ -60,8 +74,11 @@ describe('lint-content: эталоны 70 §70.9', () => {
     expect(
       rules('Пишите на sales@okoem.ru или https://okoem.ru/; IV кв. 2027; MAX, VK Звонки, PDF, cookie; Firebase (Google LLC, США)'),
     ).toEqual([]);
-    expect(rules('Форма работает с JavaScript. Вы выбрали: {choice}.')).toEqual([]);
+    expect(rules('Форма работает с JavaScript. Хостинг получает IP-адрес.')).toEqual([]);
+    expect(contentHits('Вы выбрали: {choice}.', { full: true, narrow: true, tpl: true })).toEqual([]);
+    expect(rules('Вы выбрали: {choice}.')).toEqual(['latin', 'token']);
     expect(rules('Smart home')).toEqual(['latin']);
+    expect(rules('IP телефония')).toEqual(['latin']);
     expect(contentHits('npm run build', { narrow: true, code: true })).toEqual([]);
   });
   it('«элитн» — только в p/li гайда (Г4)', () => {
@@ -78,10 +95,10 @@ describe('lint-content: эталоны 70 §70.9', () => {
 });
 
 describe('lint-content: страница', () => {
-  const lint = (html: string, path = '/zhk/tihiy-zaton/') => {
+  const lint = (html: string, path = '/zhk/tihiy-zaton/', o: Record<string, unknown> = {}) => {
     const r = new Report();
     const review: [string, string][] = [];
-    checkPage(parsePage(html, path), { ...baseContext({}), legal: legalFixture() }, r, review);
+    checkPage(parsePage(html, path), { ...baseContext(o), legal: legalFixture() }, r, review);
     return { ...r, review };
   };
   it('образцовая страница чиста', () => {
@@ -103,10 +120,77 @@ describe('lint-content: страница', () => {
         .errors,
     ).toEqual([]);
   });
-  it('заглушка зоны (D125) — предупреждение [stub], не [latin]', () => {
-    const r = lint(page({ main: '<p>Формы появятся вместе с зоной convert. Пока — позвоните.</p>' }));
+  it('заглушка зоны (D125): до интеграции — △ [stub], на интеграции — ✗; остаток сегмента линтуется', () => {
+    const html = page({ main: '<p>Формы появятся вместе с зоной convert. Пока — позвоните.</p>' });
+    const r = lint(html, undefined, { integrated: false });
     expect(r.errors).toEqual([]);
-    expect(r.warnings).toEqual(['[stub] /zhk/tihiy-zaton/: заглушка зоны convert (D125) — текст не проверен']);
+    expect(r.warnings).toEqual(['[stub] /zhk/tihiy-zaton/: заглушка зоны convert (D125)']);
+    expect(lint(html).errors).toEqual(['[stub] /zhk/tihiy-zaton/: заглушка зоны convert (D125) на интеграции — компонент не подключён']);
+    const rest = lint(page({ main: '<p>Лучшие квартиры! Калькулятор появится вместе с зоной buy.</p>' }), undefined, { integrated: false });
+    expect(rest.errors.map((e) => e.slice(0, e.indexOf(']') + 1))).toEqual(['[ban]', '[bang]']);
+  });
+  it('[stub] (r2): вырезается только фраза-метка — запретное слово того же предложения ловится', () => {
+    const r = lint(page({ main: '<p>Лучшие квартиры появятся вместе с зоной buy.</p>' }), undefined, { integrated: false });
+    expect(r.errors).toEqual([expect.stringMatching(/^\[ban\] \/zhk\/tihiy-zaton\/: «Лучшие» — запрет-лист/)]);
+    expect(r.warnings).toEqual(['[stub] /zhk/tihiy-zaton/: заглушка зоны buy (D125)']);
+  });
+  it('pending по странице (r2): T27 делят convert, core, content — ошибка своей страницы не становится △', () => {
+    const zones = loadZones();
+    const t = [
+      { t: 'T27', url: '/kontakty/', variant: 'kontakty', lcp: 'h1', pending: true, key: 'T27:kontakty' },
+      { t: 'T27', url: '/faq/', variant: 'faq', lcp: 'h1', pending: true, key: 'T27:faq' },
+      { t: 'T27', url: '/karta-sayta/', variant: 'karta-sayta', lcp: 'h1', pending: true, key: 'T27:karta-sayta' },
+    ];
+    const delivered = deliveredFn(t, { zone: 'convert', zones, ownerOf: pageOwnerFn(zones) });
+    const bad = page({ main: '<h1>Контакты</h1><p>Лучшие квартиры, лобби и самый быстрый ответ!</p>' });
+    const own = lint(bad, '/kontakty/', { delivered, integrated: false });
+    expect(own.errors.map((e) => e.slice(0, e.indexOf(']') + 1))).toEqual(['[ban]', '[ban]', '[d37]', '[bang]']);
+    expect(own.warnings).toEqual([]);
+    // чужая несданная страница того же шаблона — △ с причиной
+    const other = lint(bad, '/faq/', { delivered, integrated: false });
+    expect(other.errors).toEqual([]);
+    expect(other.warnings).toHaveLength(4);
+    expect(other.warnings.every((w) => w.endsWith('(шаблон T27 не сдан)'))).toBe(true);
+  });
+  it('epochOf (r2): одна эпоха гейтов — LEGEND_EPOCH, затем seo/epoch.lock рабочей копии, затем 2026-11-01', () => {
+    const root = mkdtempSync(join(tmpdir(), 'epoch-'));
+    dirs.push(root);
+    const env = process.env.LEGEND_EPOCH;
+    try {
+      delete process.env.LEGEND_EPOCH;
+      expect(epochOf(root)).toBe('2026-11-01');
+      mkdirSync(join(root, 'seo'));
+      writeFileSync(join(root, 'seo/epoch.lock'), 'epoch 2026-12-05\n');
+      expect(epochOf(root)).toBe('2026-12-05');
+      process.env.LEGEND_EPOCH = '2027-01-10';
+      expect(epochOf(root)).toBe('2027-01-10');
+    } finally {
+      if (env === undefined) delete process.env.LEGEND_EPOCH;
+      else process.env.LEGEND_EPOCH = env;
+    }
+  });
+  it('[latin] (r2): слово из двух алфавитов — гомоглиф; полная ширина ６％ — как 6 %', () => {
+    expect(rules('Ипотека oт 6 %')).toEqual(['latin']);
+    expect(contentHits('Ипотека oт 6 %', { narrow: true })[0].msg).toBe(
+      'слово из двух алфавитов «oт» — латиница внутри кириллицы: «Ипотека oт 6 %»',
+    );
+    expect(rules('Квaртира у воды')).toEqual(['latin']);
+    expect(rules('IP-адрес и IV кв. 2027, PDF-файл')).toEqual([]);
+    expect(normalize('Ставка от ６％ и ﹪')).toBe('Ставка от 6% и %');
+    expect(normalize('м² и № 5')).toBe('м² и № 5');
+  });
+  it('[token]: неразрешённые {…}, {{…}}, }} — в тексте и JSON-LD; {x} острова — только в <template>', () => {
+    expect(lint(page({ main: '<p>Старт продаж — {{d 14.11.2026}}</p>' })).errors).toEqual([
+      '[token] /zhk/tihiy-zaton/: неразрешённый токен «{{d 14.11.2026}}»: «Старт продаж — {{d 14.11.2026}}»',
+    ]);
+    expect(lint(page({ main: '<template><p>Вы выбрали: {choice}.</p></template>' })).errors).toEqual([]);
+    expect(lint(page({ main: '<p>Вы выбрали: {choice}.</p>' })).errors.map((e) => e.slice(0, 7))).toEqual(['[latin]', '[token]']);
+    const ld = '<script type="application/ld+json">{"@graph":[{"@type":"NewsArticle","headline":"Старт — {asOf}"}]}</script>';
+    expect(lint(page({ main: zhkMain() }).replace('</head>', `${ld}</head>`)).errors).toContain(
+      '[token] /zhk/tihiy-zaton/: неразрешённый токен «{asOf}»: «Старт — {asOf}» (JSON-LD headline)',
+    );
+    expect(tokenHits('a}} b{{').map((h) => h.m)).toEqual(['}}', '{{']);
+    expect(TOKEN_LEFT.flags).toBe('gu');
   });
   it('[review] пишет legal-review.md: слова по страницам и документы review: legal', () => {
     const r = lint(page({ main: '<p>Пентхаус с террасой</p>' }));
@@ -128,7 +212,13 @@ describe('lint-content: src', () => {
     return r.errors;
   };
   it('[literals] — цены, проценты, минуты и даты литералами в .astro; комментарии — не в счёт', () => {
-    expect(src([{ rel: 'src/components/zhk/Hero.astro', src: '<p>от 11,8 млн ₽, 45 мин до МКАД</p>' }])).toHaveLength(2);
+    expect(src([{ rel: 'src/components/zhk/Hero.astro', src: '<p>от 11,8 млн ₽, 45 мин до МКАД</p>' }])).toEqual([
+      '[literals] src/components/zhk/Hero.astro:1: литерал «8 млн» в шаблоне — только из данных',
+      '[literals] src/components/zhk/Hero.astro:1: литерал «5 мин» в шаблоне — только из данных',
+    ]);
+    expect(src([{ rel: 'src/components/zhk/Hero.astro', src: '<p>20 минут пешком</p>' }])).toEqual([
+      '[literals] src/components/zhk/Hero.astro:1: литерал «0 мин» в шаблоне — только из данных',
+    ]);
     expect(src([{ rel: 'src/components/zhk/Hero.astro', src: '---\n// 5 % — из данных\n---\n<!-- 12 % -->\n<p>{x}</p>' }])).toEqual([]);
     expect(src([{ rel: 'src/pages/x.astro', src: '<p>Действует до 15.12.2026</p>' }]).join()).toMatch(/\[literals\].*15\.12\.2026/);
   });
@@ -173,6 +263,34 @@ describe('pdf-check: правила без файлов', () => {
     );
     expect(pdfIssues({ ...ok, company: true })[0]?.msg).toMatch(/у документа компании/);
   });
+  it('издатель и адрес в колонтитуле; документ без текста', () => {
+    expect(pdfIssues({ ...ok, pages: [page.replace(ISSUER, 'ООО «Другое»'), page] })).toEqual([
+      { rule: 'pdf-footer', msg: `стр. 1: в колонтитуле нет издателя «${ISSUER}»` },
+    ]);
+    expect(pdfIssues({ ...ok, pages: [page.replace(/https:\/\/\S+/, ''), page] })).toEqual([
+      { rule: 'pdf-footer', msg: 'стр. 1: в колонтитуле нет адреса {url}' },
+    ]);
+    expect(pdfIssues({ ...ok, pages: [] })).toEqual([{ rule: 'pdf-footer', msg: 'pdftotext: страниц с текстом нет' }]);
+  });
+  it('pdfString: escape \\n и перенос строки литерала', () => {
+    expect(pdfString('(a\\nb)')).toBe('a\nb');
+    expect(pdfString('(a\\qb)')).toBe('aqb');
+    expect(pdfString('(a\\\nb)')).toBe('ab');
+  });
+});
+
+describe('lint-content: файлы сборки', () => {
+  it('llms.txt и фиды — те же правила: ошибка и предупреждение раз на файл', async () => {
+    const dist = mkdtempSync(join(tmpdir(), 'lc-files-'));
+    dirs.push(dist);
+    writeFileSync(join(dist, 'llms.txt'), '# Окоём\n\nЛучшие квартиры.\n\nПентхаус. Пентхаус.');
+    writeFileSync(join(dist, 'index.html'), page({ main: zhkMain() }));
+    const res = await runDist({ ...baseContext({ dist }), legal: legalFixture() });
+    expect(res.errors).toEqual(['[ban] /llms.txt: «Лучшие» — запрет-лист (08 §2.8): «Лучшие квартиры.» (llms.txt)']);
+    expect(res.warnings.filter((w) => w.startsWith('[review] /llms.txt'))).toEqual([
+      '[review] /llms.txt: «Пентхаус» — на проверку юристу (D37)',
+    ]);
+  });
 });
 
 describe.skipIf(!hasPdfTools())('pdf-check: файлы (poppler)', () => {
@@ -195,5 +313,94 @@ describe.skipIf(!hasPdfTools())('pdf-check: файлы (poppler)', () => {
       [...new Set(res.errors.filter((e: string) => e.includes(f)).map((e: string) => e.slice(1, e.indexOf(']'))))].sort();
     expect(by('/ok.pdf')).toEqual([]);
     expect(by('/bad.pdf')).toEqual(['ad', 'ban', 'bang', 'caps', 'pdf-footer', 'pdf-meta']);
+  });
+  it('noindex по hosting(); [review] — предупреждение; documents.json → файл (после make-pdf data — ошибка)', async () => {
+    const dist = mkdtempSync(join(tmpdir(), 'pdf-'));
+    const root = mkdtempSync(join(tmpdir(), 'pdf-root-'));
+    dirs.push(dist, root);
+    copyFileSync(join(FIX, 'ok.pdf'), join(dist, 'ok.pdf')); // вне /files/** — без X-Robots-Tag
+    mkdirSync(join(root, 'src/data'), { recursive: true });
+    writeFileSync(
+      join(root, 'src/data/documents.json'),
+      JSON.stringify([{ file: '/files/dokumenty/tz/none.pdf', issuer: 'x', projectId: 'tz' }]),
+    );
+    const wait = await runPdf({ dist, mode: 'open', root });
+    expect(wait.errors).toContain('[pdf-noindex] /ok.pdf: нет X-Robots-Tag: noindex (D63, FILES /files/**)');
+    expect(wait.warnings).toContain('[pdf-docs] /files/dokumenty/tz/none.pdf: data ещё не сдала PDF (scripts/docs/make-pdf.mjs)');
+    mkdirSync(join(root, 'scripts/docs'), { recursive: true });
+    writeFileSync(join(root, 'scripts/docs/make-pdf.mjs'), '');
+    expect((await runPdf({ dist, mode: 'open', root })).errors).toContain(
+      '[pdf-docs] /files/dokumenty/tz/none.pdf: documents.json: файла нет в сборке',
+    );
+  });
+});
+
+describe('lint-content: данные (src)', () => {
+  const offer = {
+    id: 'x',
+    title: 'Скидка на квартиры',
+    seoTitle: 'Скидка',
+    conditions: 'Скидка от цены квартиры.',
+    organizer: 'sz-tz',
+    end: '2027-03-01',
+  };
+  const run = (o: Partial<typeof offer>, epoch = '2026-11-01') => {
+    const r = new Report();
+    checkOffers([{ ...offer, ...o }], r, { epoch, devName: new Map([['sz-tz', 'ООО «СЗ „Окоём Затон“»']]) });
+    return r.errors;
+  };
+  it('[offers]: цифры в title, seoTitle > 40, conditions с датой, > 600, с организатором; < 7 дней до конца', () => {
+    expect(run({})).toEqual([]);
+    expect(run({ title: 'Скидка 5 %' })).toEqual(['[offers] offers.yaml x: title «Скидка 5 %» с цифрой или «%» (70 §70.6.1)']);
+    expect(run({ seoTitle: 'С'.repeat(41) })).toEqual(['[offers] offers.yaml x: seoTitle 41 > 40']);
+    expect(run({ conditions: 'До 15 декабря.' })).toEqual(['[offers] offers.yaml x: conditions с датой — срок только из start/end']);
+    expect(run({ conditions: 'С'.repeat(601) })).toEqual(['[offers] offers.yaml x: conditions 601 > 600 знаков (70 §70.6.1)']);
+    expect(run({ conditions: 'Скидка. Организатор — ООО «СЗ „Окоём Затон“».' })).toEqual([
+      '[offers] offers.yaml x: conditions с организатором — он из organizer (70 §70.6.1)',
+    ]);
+    expect(run({ end: '2026-11-07' })).toEqual([
+      '[offers] offers.yaml x: end − эпоха = 6 дн. < 7 (2026-11-07, эпоха 2026-11-01, 70 §70.6.4)',
+    ]);
+    expect(run({ end: '2026-11-08' })).toEqual([]);
+    expect(run({ end: '2026-10-01' }), 'истёкшая — не «активная»').toEqual([]);
+  });
+  it('[one-price] allowPaymentMethodDiscount; [warranty] lawMin; [legend-sync] — отсутствие контракта — ошибка', () => {
+    const r = new Report();
+    checkPricing({ allowPaymentMethodDiscount: false }, r);
+    checkPricing({ allowPaymentMethodDiscount: true }, r);
+    checkPricing({}, r);
+    checkWarranty({ structureYears: 5, equipmentYears: 3, finishYears: 1, lawMin: [5, 3, 1] }, r);
+    checkWarranty({ structureYears: 4, equipmentYears: 3, finishYears: 1, lawMin: [5, 3, 1] }, r);
+    checkWarranty({ structureYears: 5, equipmentYears: 3, finishYears: 1 }, r);
+    checkLegendSync({ legendSync: () => ['asOf ≠ epoch'] }, {}, r);
+    checkLegendSync({}, {}, r);
+    expect(r.errors).toEqual([
+      '[one-price] src/lib/pricing.ts: allowPaymentMethodDiscount = true ≠ false (D11)',
+      '[one-price] src/lib/pricing.ts: allowPaymentMethodDiscount = undefined ≠ false (D11)',
+      '[warranty] company.ts: гарантии 4/3/1 < закона 5/3/1',
+      '[warranty] company.ts: нет warranty.lawMin [конструктив, инженерия, отделка] — контракт data',
+      '[legend-sync] data: asOf ≠ epoch',
+      '[legend-sync] data: нет legendSync() в lib/catalog/indexes.ts — контракт data',
+    ]);
+  });
+});
+
+describe('lint-content: границы словарей и регулярок (мутанты r2)', () => {
+  it('[ban] «окупаем…»; [caps] от 5 букв; ЕИСЖС и прочие из белого списка — можно', () => {
+    expect(rules('Окупаемость за 5 лет')).toEqual(['ban']);
+    expect(rules('Старт продаж АКЦИЯ')).toEqual(['caps']);
+    expect(rules('Старт продаж АКЦИ')).toEqual([]);
+    expect(rules('Данные ЕИСЖС')).toEqual([]);
+  });
+  it('[d37] «трейд-ин» — только в скобках после «обмен квартиры»: «(трейд-ин, зачёт)» — можно, «трейд-ин» — нет', () => {
+    expect(rules('Обмен квартиры (трейд-ин, зачёт старой)')).toEqual([]);
+    expect(rules('Обмен квартиры (трейд-ин)')).toEqual([]);
+    expect(rules('Есть трейд-ин')).toEqual(['d37']);
+  });
+  it('[date-text] левая граница: «114 ноября 2026» — не дата', () => {
+    const warn = (s: string) => contentHits(s, { narrow: true }).filter((h) => h.rule === 'date-text').length;
+    expect(warn('Старт 14 ноября 2026')).toBe(1);
+    expect(warn('Код 114 ноября 2026')).toBe(0);
+    expect(warn('Старт 14 ноября 2026 года')).toBe(0);
   });
 });

@@ -34,7 +34,7 @@
     "url": "/zhk/tihiy-zaton/kvartira/k4-118/",
     "variant": "free",
     "lcp": "h1, [data-price], [data-disclaimer]",
-    "states": ["tab-floor"],
+    "states": ["tab-floor", "tab-genplan"],
     "pending": true
   },
   {
@@ -112,7 +112,7 @@
   { "t": "T27", "url": "/karta-sayta/", "variant": "karta-sayta", "lcp": "h1" },
   { "t": "T28", "url": "/pravovaya-informaciya/", "variant": "hub", "lcp": "h1", "pending": true },
   { "t": "T28d", "url": "/pravovaya-informaciya/politika/", "variant": "politika", "lcp": "h1", "pending": true },
-  { "t": "T29", "url": "/izbrannoe/", "variant": "izbrannoe", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T29", "url": "/izbrannoe/", "variant": "izbrannoe", "lcp": "h1, [data-disclaimer]", "fixture": "fav-2", "pending": true },
   { "t": "T29", "url": "/sravnenie/", "variant": "sravnenie", "lcp": "h1, [data-disclaimer]", "fixture": "cmp-2", "pending": true },
   { "t": "T29", "url": "/spasibo/", "variant": "spasibo", "lcp": "h1", "pending": true },
   { "t": "T29e", "url": "/404.html", "variant": "404", "lcp": "h1" }

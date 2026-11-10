@@ -19,9 +19,9 @@ import {
   shoelace,
   type Rect,
 } from './geometry.ts';
-import { layoutLabels, markerMin, scaleBox } from './labels.ts';
+import { layoutLabels, markerMin, OUTDOOR_NAME, outdoorId, scaleBox } from './labels.ts';
 import { sideRoom, swingRects, wallSpan } from './walls.ts';
-import { inlineFs, LABEL_PX, PLAN_K } from './scale.ts';
+import { LABEL_PX, PLAN_K, planFs, viewLevel } from './scale.ts';
 import { sumTolerance } from './scaffold.ts';
 import { symbolRect } from './symbols.ts';
 
@@ -80,7 +80,7 @@ export function checkPlan(file: PlanFile, l: Layout): string[] {
   for (const g of file.levels) {
     const lv = `${id}/${g.level}`;
     if (outline0 && JSON.stringify(g.outline) !== JSON.stringify(outline0)) e.push(`${lv}: контур уровня отличается`);
-    e.push(...checkLevel(g, lv, win));
+    e.push(...checkLevel(g, lv, win, planFs(file.levels)));
   }
   return e;
 }
@@ -90,7 +90,8 @@ const all50 = (g: PlanGeometry) =>
     p.every(([x, y]) => x % 50 === 0 && y % 50 === 0),
   );
 
-export function checkLevel(g: PlanGeometry, lv: string, win: ReadonlySet<string>): string[] {
+/** Проверки уровня; fs — кегль инлайна лота (planFs: один масштаб у всех уровней) */
+export function checkLevel(g: PlanGeometry, lv: string, win: ReadonlySet<string>, fs: number): string[] {
   const e: string[] = [];
   if (!all50(g)) e.push(`${lv}: координаты не кратны 50`);
   const ob = bbox(g.outline);
@@ -204,20 +205,37 @@ export function checkLevel(g: PlanGeometry, lv: string, win: ReadonlySet<string>
     });
   });
 
-  // подписи при каждом --plan-k (1 · 0,62 · 0,45): у помещения ровно один видимый элемент; блок с полем и подложкой
-  // — внутри помещения (стены — вне полигона), вне квадратов открывания дверей (ревью P2-15), без пересечений
-  const fs = inlineFs(g);
-  const lab = layoutLabels(g, { fs, scale: LABEL_PX / fs });
-  type B = { id: string; box: Rect; show: number; mark: boolean; origin?: [number, number] };
+  // подписи при каждом --plan-k (PLAN_K): у помещения ровно один видимый элемент; блок с полем и подложкой — внутри
+  // помещения (стены — вне полигона; номер на выноске — внутри соседнего), вне квадратов открывания дверей (ревью
+  // P2-15), без пересечений — и на месте без мебели (free); подпись наружного — внутри обрезанного прямоугольника
+  // (чертёж — viewLevel), не больше одной при k
+  const view = viewLevel(g).g;
+  const lab = layoutLabels(view, { fs, scale: LABEL_PX / fs, outdoorNames: OUTDOOR_NAME });
+  const outRect = new Map((view.outdoor ?? []).map((od, i) => [outdoorId(i), bbox(od.poly)]));
+  type B = { el: number; id: string; box: Rect; show: number; mark: boolean; origin?: [number, number]; host?: string };
+  const shift = (r: Rect, d: readonly [number, number]): Rect => ({ x0: r.x0 + d[0], x1: r.x1 + d[0], y0: r.y0 + d[1], y1: r.y1 + d[1] });
   const all: B[] = [
-    ...lab.labels.map((x) => ({ id: x.room, box: x.box, show: x.show, mark: false, origin: x.origin })),
-    ...lab.markers.map((x) => ({ id: x.room, box: x.box, show: x.show, mark: true })),
+    ...lab.labels.flatMap((x, el) => {
+      const b = { el, id: x.room, box: x.box, show: x.show, mark: false, origin: x.origin };
+      return x.free
+        ? [b, { ...b, box: shift(x.box, x.free), origin: [x.origin[0] + x.free[0], x.origin[1] + x.free[1]] as [number, number] }]
+        : [b];
+    }),
+    ...lab.markers.map((x, i) => ({
+      el: lab.labels.length + i,
+      id: x.room,
+      box: x.box,
+      show: x.show,
+      mark: true,
+      ...(x.host ? { host: x.host } : {}),
+    })),
   ];
   const at = (b: B, k: number) => scaleBox(b.box, k, b.origin);
   PLAN_K.forEach((k, bit) => {
     const boxes = all.filter((b) => b.show & (1 << bit));
     for (const r of g.rooms) {
-      const n = boxes.filter((b) => b.id === r.id).length;
+      // у подписи с местом без мебели — два блока одного элемента
+      const n = new Set(boxes.filter((b) => b.id === r.id).map((b) => b.el)).size;
       // без подписи — только если не влез и уменьшенный номер (labels.ts: 14–18 px при k)
       const bare = lab.bare.some((x) => x.room === r.id && x.show & (1 << bit));
       const side = Math.min(rectW(largestRect(r.poly)), rectH(largestRect(r.poly)));
@@ -225,10 +243,14 @@ export function checkLevel(g: PlanGeometry, lv: string, win: ReadonlySet<string>
         e.push(`${lv}/${r.id}: без подписи при k = ${k}, хотя номер влезает`);
       if (r.type !== 'stair' && n !== (bare ? 0 : 1)) e.push(`${lv}/${r.id}: видимых подписей ${n} при k = ${k}`);
     }
+    for (const [oid] of outRect)
+      if (boxes.filter((b) => b.id === oid).length > 1) e.push(`${lv}/${oid}: подписей наружного больше одной при k = ${k}`);
     for (const b of boxes) {
-      const room = g.rooms.find((r) => r.id === b.id);
+      const room = g.rooms.find((r) => r.id === (b.host ?? b.id));
+      const out = outRect.get(b.id);
       const box = at(b, k);
       if (room && !rectInside(box, largestRect(room.poly), 1)) e.push(`${lv}/${b.id}: подпись выходит за помещение при k = ${k}`);
+      if (out && !rectInside(box, out, 1)) e.push(`${lv}/${b.id}: подпись выходит за наружное при k = ${k}`);
       if (!b.mark && swings.some((z) => rectsOverlap(inflate(z, -1), box)))
         e.push(`${lv}/${b.id}: подпись в открывании двери при k = ${k}`);
     }
@@ -236,6 +258,8 @@ export function checkLevel(g: PlanGeometry, lv: string, win: ReadonlySet<string>
       for (let j = i + 1; j < boxes.length; j++) {
         const p = boxes[i] as B;
         const q = boxes[j] as B;
+        // два положения одной подписи (с мебелью и без) видны по очереди
+        if (p.el === q.el) continue;
         if (rectsOverlap(at(p, k), at(q, k))) e.push(`${lv}: подписи ${p.id} и ${q.id} пересекаются при k = ${k}`);
       }
   });
