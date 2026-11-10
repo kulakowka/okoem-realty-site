@@ -5,6 +5,7 @@ import { expand } from '../../lib/legend.ts';
 import { isPublished } from '../../lib/published.ts';
 import { build, match, route, url, type CompanyPage, type LegalDoc, type Tip, type Way } from '../../lib/routes.ts';
 import { tpHtml } from '../../lib/typograf.ts';
+import { glueNames } from './typo.ts';
 import { telHref } from '../../lib/phone.ts';
 import { getCatalog } from '../../lib/catalog/load.ts';
 import { ANCHORS } from '../../types/contracts.ts';
@@ -113,7 +114,8 @@ export function renderWith(src: string, source: string, s: RenderSteps): Rendere
   const marks: MdHeading[] = [];
   const md = mdToHtml(expand(src), { source, link: s.link, sections: s.sections }, marks);
   const typed = tpHtml(s.fill(md));
-  const html = s.after ? s.after(typed) : typed;
+  // имена ЖК в «…» не рвутся между строками и в тексте, и в ячейках таблиц (ревью design r1 P1-4)
+  const html = glueNames(s.after ? s.after(typed) : typed);
   const text = htmlText(html);
   // заголовки — из готового HTML: те же токены и типограф, что видит читатель
   const headings = marks.map((m) => {

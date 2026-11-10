@@ -149,7 +149,7 @@
       flex-wrap: nowrap;
       overflow-x: auto;
       margin-inline: calc(-1 * var(--page-margin));
-      padding: var(--space-1) var(--page-margin); /* кольцо фокуса чипа не обрезается краем прокрутки */
+      padding: 6px var(--page-margin); /* кольцо фокуса чипа (5 px) не обрезается краем прокрутки, 30 §30.6 */
       scroll-padding-inline: var(--page-margin);
       scrollbar-width: none;
     }

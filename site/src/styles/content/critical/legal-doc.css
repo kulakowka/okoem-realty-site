@@ -210,11 +210,15 @@
     .legal-doc__body {
       grid-column: 1 / span 8;
     }
+    /* липкая колонка с прокруткой: поля 6 px — кольцо фокуса ссылок (5 px) не срезается краем прокрутки (30 §30.6),
+       отрицательные поля держат левый край колонки */
     .legal-doc__aside {
       position: sticky;
-      inset-block-start: calc(var(--header-h) + var(--space-6));
+      inset-block-start: calc(var(--header-h) + var(--space-6) - 6px);
       grid-column: 9 / -1;
       max-block-size: calc(100dvh - var(--header-h) - var(--space-9));
+      margin: -6px;
+      padding: 6px;
       overflow-y: auto;
       overscroll-behavior: contain;
     }
