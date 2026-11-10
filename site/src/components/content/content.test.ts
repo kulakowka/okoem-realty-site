@@ -11,8 +11,8 @@ import { faqEntries, guideEntries, newsEntries, pageEntries, zhkEntries } from '
 import { CATALOG_PAGE_ID, buildFaq, buildPageSections, buildZhkText, faqGroups, facetPageId, pageMetaOf, renderLanding } from './texts.ts';
 import { glueNames, nameErrors, tpv } from './typo.ts';
 import { FAQ_GROUPS, ZHK_SECTIONS } from './schema.ts';
-import { renderMd, type Rendered } from './render.ts';
-import { FRAME_SLOT, htmlText } from './md.ts';
+import { mdWords, renderMd, type Rendered } from './render.ts';
+import { FRAME_SLOT, htmlText, unlinkSelf } from './md.ts';
 import { AD_RE, adFree, hangErrors, norm, quoteErrors, violations } from './rules.ts';
 import { companyTokens } from './dict.ts';
 import { tokenKeys } from './tokens.ts';
@@ -137,18 +137,33 @@ describe('покрытие seo/landings.json (D94, [facet-text])', () => {
   });
 });
 
+/** Исходник текста посадочной: landings.{facet} ЖК (T05, T05t) или тело pages/kvartiry/{facet}.md (T16) */
+const landingSrc = (r: Row) =>
+  r.t === 'T16'
+    ? (pages.get(facetPageId(r.facet))?.body ?? '')
+    : (zhk.find((e) => e.data.zhk === r.zhk)?.data.landings[r.facet as 'studii'] ?? '');
+
 describe('объём (50 §50.13, D94 п. 5)', () => {
-  it.each(zt.map((z) => [z.zhk, z] as const))('ЖК %s: секции 80–200 слов, рукописных ≥ 500', (_, z) => {
+  it.each(zt.map((z, i) => [z.zhk, z, zhk[i]?.body ?? ''] as const))('ЖК %s: секции 80–200 слов, рукописных ≥ 500', (_, z, body) => {
     for (const k of ZHK_SECTIONS) {
       expect(z.sections[k].words, `${z.zhk}#${k}`).toBeGreaterThanOrEqual(80);
       expect(z.sections[k].words, `${z.zhk}#${k}`).toBeLessThanOrEqual(200);
     }
-    const total = ZHK_SECTIONS.reduce((s, k) => s + z.sections[k].words, 0) + z.faq.reduce((s, f) => s + f.a.words, 0);
-    expect(total).toBeGreaterThanOrEqual(500);
+    // рукописные — как гейт uniqueness: тело .md без faq и без раскрытия токенов (токен — одно слово)
+    expect(mdWords(body), z.zhk).toBeGreaterThanOrEqual(500);
   });
-  it('T05/T05t ≥ 80, T16 ≥ 150, T15 ≥ 150 слов', () => {
-    for (const { r, text } of texts) expect(text.words, r.path).toBeGreaterThanOrEqual(r.t === 'T16' ? 150 : 80);
-    expect(catalog.words).toBeGreaterThanOrEqual(150);
+  it('рукописных T05/T05t ≥ 80, T16 ≥ 150, T15 ≥ 150 — счётом гейта, токен — одно слово', () => {
+    for (const { r } of texts) expect(mdWords(landingSrc(r)), r.path).toBeGreaterThanOrEqual(r.t === 'T16' ? 150 : 80);
+    expect(mdWords(pages.get(CATALOG_PAGE_ID)?.body ?? '')).toBeGreaterThanOrEqual(150);
+  });
+  it('просьба catalog: у подборок однокомнатных и под семейную ипотеку ≥ 200 своих слов (uniqueness [text] пары)', () => {
+    for (const f of ['1-komnatnye', 'pod-semeynuyu-ipoteku'])
+      expect(mdWords(pages.get(facetPageId(f))?.body ?? ''), f).toBeGreaterThanOrEqual(200);
+  });
+  it('mdWords: токен с формами числа и подпись ссылки — как гейт', () => {
+    expect(mdWords('Гарантия — {company.warranty.finishYears|год,года,лет} по договору')).toBe(4);
+    expect(mdWords('Свободны {lots.plans|планировка,планировки,планировок}, {{d 14.11.2026}}.')).toBe(3);
+    expect(mdWords('В [каталоге «Сосновой гряды»](@catalog:sg) <!-- заметка --> кухня-гостиная')).toBe(6);
   });
 });
 
@@ -248,6 +263,14 @@ describe('FAQ (08b §5, 70 §70.14.4, D89 п. 5)', () => {
     const groups = faqGroups(faq);
     expect(groups.map((g) => g.key)).toEqual(FAQ_GROUPS.map((g) => g.key));
     expect(groups.flatMap((g) => g.items.map((i) => i.n))).toEqual(faq.map((i) => i.n)); // группы — подряд
+  });
+  it('ответ со ссылкой на текущую страницу — текстом (q25 в B13 /vladelcam/), якорь и прочие ссылки — как есть', () => {
+    const q25 = faq.find((i) => i.id === 'q25')?.a.html ?? '';
+    expect(q25).toContain('<a href="/vladelcam/">');
+    expect(unlinkSelf(q25, '/vladelcam/')).not.toContain('href="/vladelcam/"');
+    expect(unlinkSelf(q25, '/vladelcam/')).toMatch(/странице\s«Владельцам»/);
+    expect(unlinkSelf(q25, '/faq/')).toBe(q25);
+    expect(unlinkSelf('<a href="/vladelcam/#garantii">гарантия</a>', '/vladelcam/')).toBe('<a href="/vladelcam/#garantii">гарантия</a>');
   });
   it('вопросы уникальны по сайту: /faq/ и свои вопросы ЖК не пересекаются ([question])', () => {
     const qs = [...faq.map((i) => i.q), ...zt.flatMap((z) => z.faq.map((f) => f.q))].map((q) => norm(q).toLowerCase());
@@ -359,6 +382,8 @@ describe('новости и статьи: коллекции (50 §50.13, §7.3 
       const after = [...a.body.html.matchAll(/<(\w+) data-after="[^"]+">([\s\S]*?)<\/\1>/g)].map((m) => m[2]).join(' ');
       expect(after, a.slug).not.toMatch(/действует/);
       expect(after, a.slug).toMatch(/действовала|завершилась/);
+      // лид и description без предохранителя (hero, лента, «Ещё новости», B16, мета) — без утверждений о текущей акции
+      for (const t of [a.lead, a.description]) expect(t, a.slug).not.toMatch(/действует|уже (?:в|стоит)|сейчас|успе/i);
     }
     for (const a of news.filter((x) => !x.promoId)) expect(a.guards, a.slug).toEqual([]);
     expect(() => guardsOf('<p data-before="2026-01-01">x</p>', undefined, 't')).toThrow(/только по концу акции/);
@@ -458,6 +483,33 @@ describe('журнал T23a (20 §20.17, D85 п. 6)', () => {
       ).toContain(slug);
     for (const g of guides) expect(AD_RE.exec(adFree(norm(g.body.text)))?.[0], g.slug).toBeUndefined();
   });
+  it('Г4: пара ЖК одним токеном — значения classSpec пары равны (одна правда, D100), лифтов «Тихого затона» ≥ 2', () => {
+    const src = guideSrc.find((e) => e.data.slug === 'klassy-zhilya')?.body ?? '';
+    // «A» и «B» — {a.spec.поле}: поля пары — явным списком (фраза «Холод — …» стоит без имён); всё, что предложения с
+    // именами пары берут у первого ЖК, — в списке
+    const PAIRS = [
+      { a: 'tz', b: 'sg', names: /«Тихом затоне» и «Сосновой гряде»/, keys: ['rw', 'lnw', 'soundClass', 'ventilation', 'conditioning'] },
+      {
+        a: 'sl',
+        b: 'vl',
+        names: /«Старых липах» и «Высоком луге»/,
+        keys: ['rw', 'lnw', 'soundClass', 'ventilation', 'conditioning', 'lobby'],
+      },
+    ] as const;
+    const sentences = src.replace(/\s+/g, ' ').split(/(?<=\.)\s/);
+    for (const p of PAIRS) {
+      const said = sentences.filter((x) => p.names.test(x));
+      const found = new Set(said.flatMap((x) => [...x.matchAll(new RegExp(`\\{${p.a}\\.spec\\.(\\w+)`, 'g'))].map((m) => m[1] as string)));
+      expect(found.size, `${p.a}+${p.b}`).toBeGreaterThan(0);
+      expect(
+        [...found].filter((k) => !(p.keys as readonly string[]).includes(k)),
+        `${p.a}+${p.b}`,
+      ).toEqual([]);
+      const [da, db] = [zhkTokens(p.a), zhkTokens(p.b)];
+      for (const k of p.keys) expect(db[`zhk.spec.${k}`]?.text, `${p.b}.spec.${k} = ${p.a}.spec.${k}`).toBe(da[`zhk.spec.${k}`]?.text);
+    }
+    expect(Number(zhkTokens('tz')['zhk.spec.lifts']?.n)).toBeGreaterThanOrEqual(2);
+  });
   it('Г1: у налогового вычета — источник «НК РФ, статья 220» с датой сверки (50 §50.13)', () => {
     const g1 = guides.find((g) => g.slug === 'semeynaya-ipoteka-s-1-oktyabrya-2026');
     expect(g1?.body.text).toMatch(/до 2 млн ₽/);
@@ -481,6 +533,14 @@ describe('новости, журнал, страницы компании: яз�
     expect(glueNames('В «Тихом затоне» и «Окоём Сервис»')).toBe('В «Тихом\u00a0затоне» и «Окоём\u00a0Сервис»');
     expect(glueNames('«Ход строительства ЖК «Тихий затон»»')).toBe('«Ход строительства ЖК «Тихий\u00a0затон»»');
     expect(glueNames('«Сообщить о старте продаж первым»')).toBe('«Сообщить о старте продаж первым»');
+    // имя-ссылка внутри ёлочек (Г4) — склеивается; ссылка, открытая вне «…», — как есть
+    expect(glueNames('и «<a href="/zhk/vysokiy-lug/">Высокий луг</a>» по')).toBe('и «<a href="/zhk/vysokiy-lug/">Высокий\u00a0луг</a>» по');
+    expect(glueNames('<a href="/x/">«Документы» «Высокого луга</a>»')).toBe('<a href="/x/">«Документы» «Высокого луга</a>»');
+    expect(glueNames('ООО «СЗ „Окоём Луг“»')).toBe('ООО «СЗ\u00a0„Окоём\u00a0Луг“»');
+    // тело статей: имена из 2–3 слов в «…» (и имя-ссылка) — без обычного пробела
+    const short = (html: string) =>
+      nameErrors(html.replace(/<[^>]+>/g, '')).filter((e) => (/«([^«»]*)»/.exec(e)?.[1] ?? '').split(/[ \u00a0]/).length <= 3);
+    for (const a of [...news, ...guides]) expect(short(a.body.html), a.slug).toEqual([]);
     expect(nameErrors('«Тихого затона»')).toHaveLength(1);
     expect(nameErrors(tpv('Фасады «Тихого затона»'))).toEqual([]);
   });
@@ -517,6 +577,9 @@ describe('новости, журнал, страницы компании: яз�
   });
   it('ссылки текстов — на опубликованные страницы, анкоры с объектом', () => {
     for (const a of [...news, ...guides]) links(a.slug, a.body.html);
+    // одна цитата в анкоре: «<a>Документы» «Высокого луга</a>» — подчёркнута пара цитат с »« внутри (Н1, Н5)
+    for (const a of [...news, ...guides])
+      for (const [, t] of a.body.html.matchAll(/<a [^>]*>([\s\S]*?)<\/a>/g)) expect(t, a.slug).not.toMatch(/»[^«]*«/);
     for (const p of companyPages) for (const [k, r] of Object.entries(p.s)) links(`${p.id}#${k}`, r.html);
   });
 });

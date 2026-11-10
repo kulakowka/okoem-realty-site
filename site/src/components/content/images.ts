@@ -16,11 +16,12 @@ export const NEWS_TILE = {
 
 /**
  * Первая карточка первой страницы ленты T21 и журнала T23 — LCP (20 §20.17 «первая на 2 колонки»): < 37.5em — во всю
- * колонку, 37.5–64em — плитка, ≥ 64em — 2 из 3 колонок (как `ZhkCard feature`, 30 §30.9.4). q45 — LCP (60 §60.9).
+ * колонку, 37.5–64em — строка во всю ширину, кадр 3/5 (critical/feed.css: строго крупнее кадров соседей — LCP-узел
+ * не решает порядок отрисовки, ревью perf r2), ≥ 64em — 2 из 3 колонок (как `ZhkCard feature`, 30 §30.9.4). q45 — LCP.
  */
 export const NEWS_LEAD = {
   name: 'newsLead',
-  sizes: '(min-width:100em) 950px, (min-width:64em) 66vw, (min-width:37.5em) calc((100vw - 84px) / 2), calc(100vw - 32px)',
+  sizes: '(min-width:100em) 950px, (min-width:64em) 66vw, (min-width:37.5em) calc((100vw - 84px) * 0.6), calc(100vw - 32px)',
   q: 45,
   sources: [{ crop: '4x3', widths: [360, 540, 720, 1080, 1440] }],
 } as const satisfies ImgPreset;

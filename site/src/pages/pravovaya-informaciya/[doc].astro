@@ -8,7 +8,6 @@ import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
 import '~/styles/content/critical/legal.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import '~/styles/content/critical/legal-doc.css';
-import '~/styles/content/critical/table.css';
 import Head from '~/components/seo/Head.astro';
 import Icon from '~/components/ui/Icon.astro';
 import Prose from '~/components/content/Prose.astro';
@@ -21,7 +20,7 @@ import { company } from '~/components/layout/chrome-data';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { B, meta } from '~/lib/seo';
-import { tp } from '~/lib/typograf';
+import { tpv } from '~/components/content/typo';
 
 export const getStaticPaths = (async () =>
   (await legalDocs()).map((d) => ({ params: { doc: d.doc }, props: { d } }))) satisfies GetStaticPaths;
@@ -43,7 +42,7 @@ const toc = d.body.headings.length >= 4;
 <Base page="ui" barProfile="default">
   <Head slot="head" {...meta('T28d', m)} jsonld={graph('T28d', m)} />
   <TextHero slot="hero" path={path} h1={d.title} rest={d.summary} class="legal-hero legal-hero--doc">
-    <p class="legal-hero__rev">{tp(d.revision)}</p>
+    <p class="legal-hero__rev">{tpv(d.revision)}</p>
     {ctx.demo && <LegalDemo author={ctx.author} />}
   </TextHero>
 
@@ -53,9 +52,9 @@ const toc = d.body.headings.length >= 4;
       <Prose html={d.body.html} class="legal-prose" />
       {/* div, не footer: футер страницы — один (lint-ads [demo-first], [agent] берут первый footer), как на T22 */}
       <div class="legal-doc__end">
-        <p class="legal-doc__past">{tp(`${d.revision}. Прошлых редакций нет.`)}</p>
+        <p class="legal-doc__past">{tpv(`${d.revision}. Прошлых редакций нет.`)}</p>
         <p>
-          {tp('Вопросы по документу — на')} <a href={`mailto:${company.email.privacy}`}>{company.email.privacy}</a>
+          {tpv('Вопросы по документу — на')} <a href={`mailto:${company.email.privacy}`}>{company.email.privacy}</a>
         </p>
       </div>
     </article>

@@ -9,7 +9,7 @@ import NewsCard from './NewsCard.astro';
 import { NEWS_KINDS } from './schema';
 import { leadLayout, type Article } from './articles';
 import { url } from '~/lib/routes';
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 
 interface Props {
   items: Article[];
@@ -39,7 +39,7 @@ const firstOfKind = new Set(kinds.map((r) => items.find((a) => kindOf(a) === r.k
       </Chip>
       {kinds.map((r) => (
         <Chip type="radio" name="rubrika" value={r.k} count={r.n} disabled={r.n === 0}>
-          {tp(r.label)}
+          {tpv(r.label)}
         </Chip>
       ))}
     </div>

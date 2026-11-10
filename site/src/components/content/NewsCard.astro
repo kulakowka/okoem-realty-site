@@ -13,7 +13,7 @@ import Badge from '../ui/Badge.astro';
 import Img from '../ui/Img.astro';
 import { IMG } from '~/lib/images';
 import { dateText } from '~/lib/format';
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 import { NEWS_LEAD, NEWS_TILE, aiLabelOf } from './images';
 
 interface Props {
@@ -49,7 +49,7 @@ const sizes = priority ? { ...preset, q: 45 } : preset;
       ) : (
         <>
           <time datetime={a.date}>{dateText(a.date)}</time>
-          <Badge kind="neutral">{tp(a.rubric)}</Badge>
+          <Badge kind="neutral">{tpv(a.rubric)}</Badge>
         </>
       )}
     </p>

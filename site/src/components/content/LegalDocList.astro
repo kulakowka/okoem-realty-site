@@ -3,7 +3,7 @@
 // «Прошлых редакций нет»; строка целиком — ссылка); `compact` — «Другие документы» в конце документа.
 import Icon from '~/components/ui/Icon.astro';
 import { url } from '~/lib/routes';
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 import type { LegalDocView } from './legal';
 
 interface Props {
@@ -24,11 +24,11 @@ const { docs, variant, labelledby } = Astro.props;
         </span>
         <h3 class="legal-docs__name">
           <a class="legal-docs__link" href={url.legalDoc(d.doc)}>
-            {tp(d.title)}
+            {tpv(d.title)}
           </a>
         </h3>
-        <p class="legal-docs__sum">{tp(d.summary)}</p>
-        <p class="legal-docs__rev">{tp(`${d.revision} · прошлых редакций нет`)}</p>
+        <p class="legal-docs__sum">{tpv(d.summary)}</p>
+        <p class="legal-docs__rev">{tpv(`${d.revision} · прошлых редакций нет`)}</p>
         <Icon name="arrow-right" class="legal-docs__arrow" />
       </li>
     ))}
@@ -37,8 +37,8 @@ const { docs, variant, labelledby } = Astro.props;
   <ul class="legal-more" role="list" aria-labelledby={labelledby}>
     {docs.map((d) => (
       <li>
-        <a href={url.legalDoc(d.doc)}>{tp(d.title)}</a>
-        <span class="legal-more__rev">{tp(d.revision)}</span>
+        <a href={url.legalDoc(d.doc)}>{tpv(d.title)}</a>
+        <span class="legal-more__rev">{tpv(d.revision)}</span>
       </li>
     ))}
   </ul>

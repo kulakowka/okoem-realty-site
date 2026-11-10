@@ -25,7 +25,6 @@ import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
-import { tp } from '~/lib/typograf';
 import { tpv } from '~/components/content/typo';
 import type { ZhkId } from '~/types/contracts';
 
@@ -51,7 +50,7 @@ const count = plural(docs.length, ['документ', 'документа', 'д
   <Head slot="head" {...meta('T28', ctx)} jsonld={graph('T28', ctx)} />
   <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="legal-hero">
     <p class="legal-hero__note">
-      {tp('Раскрытие информации о строительстве — на')}
+      {tpv('Раскрытие информации о строительстве — на')}
       <ExtLink href={domRfUrl()} text="наш.дом.рф" icon="arrow-up-right" />
     </p>
   </TextHero>
@@ -59,9 +58,9 @@ const count = plural(docs.length, ['документ', 'документа', 'д
   <section class="container legal-hub" aria-labelledby="legal-docs-h">
     <header class="legal-hub__head">
       <h2 id="legal-docs-h" class="legal-hub__title">
-        {tp('Документы')}
+        {tpv('Документы')}
       </h2>
-      <p class="legal-hub__count">{tp(`${count} · у каждого — номер и дата редакции`)}</p>
+      <p class="legal-hub__count">{tpv(`${count} · у каждого — номер и дата редакции`)}</p>
     </header>
     <LegalDocList docs={docs} variant="hub" labelledby="legal-docs-h" />
   </section>
@@ -70,10 +69,10 @@ const count = plural(docs.length, ['документ', 'документа', 'д
     <div class="container legal-agent__in">
       <header class="legal-agent__head">
         <h2 id="legal-agent-h" class="legal-hub__title">
-          {tp('Агент и застройщики')}
+          {tpv('Агент и застройщики')}
         </h2>
         <p class="legal-agent__line">
-          {tp(
+          {tpv(
             `Сайт и офис продаж — ${company.legal.name} (агент застройщиков), ${company.legal.address}, ${hoursText(company.hours)} по Москве. Договоры заключают застройщики, указанные ниже.`,
           )}
           {rekvizity && <a href={`${rekvizity}#rekvizity`}>Реквизиты →</a>}
@@ -89,10 +88,10 @@ const count = plural(docs.length, ['документ', 'документа', 'д
             <dl class="legal-agent__dl">
               <div>
                 <dt>Застройщик</dt>
-                <dd>{tp(r.developer)}</dd>
+                <dd>{tpv(r.developer)}</dd>
               </div>
               <div>
-                <dt>{tp(`Реквизиты${demo}`)}</dt>
+                <dt>{tpv(`Реквизиты${demo}`)}</dt>
                 <dd class="legal-agent__ids">
                   <span>ИНН {r.inn}</span> <span>ОГРН {r.ogrn}</span>
                 </dd>
@@ -101,18 +100,18 @@ const count = plural(docs.length, ['документ', 'документа', 'д
             <ul class="legal-agent__queues" role="list">
               {r.queues.map((q) => (
                 <li>
-                  <span class="legal-agent__q">{tp(`${q.label} · ${q.contract}`)}</span>
+                  <span class="legal-agent__q">{tpv(`${q.label} · ${q.contract}`)}</span>
                   {q.href ? (
-                    <ExtLink href={q.href} text={tp(q.doc)} icon="arrow-up-right" />
+                    <ExtLink href={q.href} text={tpv(q.doc)} icon="arrow-up-right" />
                   ) : (
                     <span>
                       {q.num ? (
                         <>
-                          {tp((q.doc.split(q.num)[0] ?? '').trim())} <span class="legal-agent__num">{q.num}</span>{' '}
-                          {tp((q.doc.split(q.num)[1] ?? '').trim())}
+                          {tpv((q.doc.split(q.num)[0] ?? '').trim())} <span class="legal-agent__num">{q.num}</span>{' '}
+                          {tpv((q.doc.split(q.num)[1] ?? '').trim())}
                         </>
                       ) : (
-                        tp(q.doc)
+                        tpv(q.doc)
                       )}
                     </span>
                   )}
@@ -131,7 +130,7 @@ const count = plural(docs.length, ['документ', 'документа', 'д
 
   <section class="section container legal-terms" aria-labelledby="legal-terms-h">
     <h2 id="legal-terms-h" class="legal-hub__title">
-      {tp('Условия покупки')}
+      {tpv('Условия покупки')}
     </h2>
     <div class="legal-terms__body">
       <Prose html={s.oferta.html} />
@@ -139,7 +138,7 @@ const count = plural(docs.length, ['документ', 'документа', 'д
         {terms.map((l) => (
           <li>
             <a href={l.href}>
-              {tp(l.label)}
+              {tpv(l.label)}
               <Icon name="arrow-right" />
             </a>
           </li>
@@ -152,7 +151,7 @@ const count = plural(docs.length, ['документ', 'документа', 'д
   <section class="section about-cta surface--tint" aria-labelledby="legal-ask-h">
     <div class="container about-cta__inner">
       <h2 id="legal-ask-h" class="about-cta__title legal-hub__title">
-        {tp('Вопросы о персональных данных')}
+        {tpv('Вопросы о персональных данных')}
       </h2>
       <p class="about-cta__text" set:html={inner(s.vopros.html)} />
       <div class="about-cta__actions">

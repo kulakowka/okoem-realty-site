@@ -145,4 +145,12 @@
     color: var(--color-text-muted);
     font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
+  /* «По теме» новости < 64em — раздел во всю ширину рядом с H2 «Ещё новости»: H2 шкалы .page--ui, подпись — только в
+     боковой колонке ≥ 64em (ревью design r2) */
+  @media (width < 64em) {
+    .news-aside > .news-aside__title.news-aside__title {
+      color: var(--color-text);
+      font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+    }
+  }
 }

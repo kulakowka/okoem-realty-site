@@ -6,7 +6,7 @@
 import ExtLink from '~/components/ui/ExtLink.astro';
 import Icon from '~/components/ui/Icon.astro';
 import { url } from '~/lib/routes';
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 
 interface Props {
   author?: string;
@@ -18,19 +18,19 @@ const { author } = Astro.props;
   <Icon name="info" class="legal-demo__icon" />
   <p class="legal-demo__text" data-disclaimer="demo">
     <span class="legal-demo__s">
-      <strong id="legal-demo-h">{tp('Демонстрационный документ.')}</strong>
-      {tp('Компания «Окоём» вымышленная, реквизиты — заглушки.')}
+      <strong id="legal-demo-h">{tpv('Демонстрационный документ.')}</strong>
+      {tpv('Компания «Окоём» вымышленная, реквизиты — заглушки.')}
     </span>
     <span class="legal-demo__s">
-      <strong>{tp('Кто обрабатывает данные на этом демо-сайте на самом деле:')}</strong>
+      <strong>{tpv('Кто обрабатывает данные на этом демо-сайте на самом деле:')}</strong>
       {author ? <ExtLink href={author} text="автор демо" icon="arrow-up-right" /> : <a href={url.company('o-proekte')}>автор демо</a>}.
-      {tp('Формы ничего не отправляют, аналитики нет.')}
+      {tpv('Формы ничего не отправляют, аналитики нет.')}
     </span>
     <span class="legal-demo__s">
-      {tp('Хостинг — Firebase (Google LLC, США): при посещении он получает IP-адрес, время и адрес страницы.')}
+      {tpv('Хостинг — Firebase (Google LLC, США): при посещении он получает IP-адрес, время и адрес страницы.')}
     </span>
     <span class="legal-demo__s">
-      {tp('Текст ниже — образец для вымышленной компании; перед запуском реальной компании его проверяет юрист.')}
+      {tpv('Текст ниже — образец для вымышленной компании; перед запуском реальной компании его проверяет юрист.')}
     </span>
   </p>
 </aside>

@@ -13,7 +13,7 @@ import { newsArticles } from './content';
 import { newsPage, newsPages } from './articles';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 
 interface Props {
   page: number;
@@ -37,7 +37,7 @@ const m = meta(t, ctx);
 
   <section class="section news-sub surface--alt" aria-label="Подписка на новости">
     <div class="container news-sub__inner">
-      <LeadForm form="subscribe" mode="inline" place="novosti" heading={tp('Новости «Окоёма»')} />
+      <LeadForm form="subscribe" mode="inline" place="novosti" heading={tpv('Новости «Окоёма»')} />
     </div>
   </section>
 </Base>

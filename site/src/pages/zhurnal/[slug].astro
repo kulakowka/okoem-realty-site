@@ -9,7 +9,6 @@ import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
 import '~/styles/content/critical/article.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import '~/styles/content/critical/guide.css';
-import '~/styles/content/critical/table.css';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Button from '~/components/ui/Button.astro';
@@ -31,7 +30,7 @@ import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { expand } from '~/lib/legend';
 import { crumbs, meta } from '~/lib/seo';
-import { tp } from '~/lib/typograf';
+import { tpv } from '~/components/content/typo';
 import buyCss from '~/styles/buy/buy.css?url'; // блок расчёта #raschet — CSS buy (D76, [css-set])
 
 export const getStaticPaths = (async () =>
@@ -95,10 +94,10 @@ const podbor = ifPublished(url.kvartiry());
   <section class="section guide-cta" aria-labelledby="guide-cta-h">
     <div class="container guide-cta__inner">
       <h2 id="guide-cta-h" class="guide-cta__title">
-        {tp('Подберём квартиру под ваши условия')}
+        {tpv('Подберём квартиру под ваши условия')}
       </h2>
       <p class="guide-cta__text">
-        {tp('Расскажите, сколько комнат нужно и как планируете платить, — менеджер пришлёт подходящие планировки.')}
+        {tpv('Расскажите, сколько комнат нужно и как планируете платить, — менеджер пришлёт подходящие планировки.')}
       </p>
       <div class="guide-cta__actions">
         {podbor && (

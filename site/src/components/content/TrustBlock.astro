@@ -10,7 +10,7 @@ import { formatNumber } from '~/lib/format';
 import { FORMS, pluralForm } from '~/lib/plural';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 import { listText } from './dict';
 
 interface Props {
@@ -54,10 +54,10 @@ const items = [
       {items.map((i) => (
         <li class="about-trust__item">
           {i.num && <p class="about-trust__num num">{i.num}</p>}
-          <p class="about-trust__text">{tp(i.text)}</p>
+          <p class="about-trust__text">{tpv(i.text)}</p>
           {i.link && (
             <a class="about-trust__link" href={i.link.href}>
-              {tp(i.link.label)}
+              {tpv(i.link.label)}
               <Icon name="arrow-right" />
             </a>
           )}

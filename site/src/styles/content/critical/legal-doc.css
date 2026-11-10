@@ -1,5 +1,5 @@
-/* Документ T28d — CSS страницы (инлайн; 20 §20.20, 70 §70.12.1): врезка демо, текст ≤ 68ch, ≥ 64em — липкая колонка
-   «Содержание» и «Другие документы» справа. Таблицы (карточками < 37.5em) — table.css, hero — legal.css. */
+/* Документ T28d — CSS страницы (инлайн; 20 §20.20, 70 §70.12.1): врезка демо, текст ≤ 36em (.prose), ≥ 64em — липкая колонка
+   «Содержание» и «Другие документы» справа. Таблицы-карточки — site.css (content/index.css), hero — legal.css. */
 @layer components {
   /* Врезка демо: полоса pine слева; < 37.5em — предложения строками 14/20, шире — сплошной абзац кеглем текста (LCP-узел
      `[data-disclaimer]` первого экрана, D113) */
@@ -70,7 +70,7 @@
     min-inline-size: 0;
   }
   .legal-prose {
-    max-inline-size: 68ch;
+    max-inline-size: var(--measure);
     font-size: var(--fs-body);
   }
   .legal-prose > h2 {
@@ -89,9 +89,9 @@
   .legal-doc__end {
     display: grid;
     gap: var(--space-2);
-    max-inline-size: 68ch;
+    max-inline-size: calc(36 * var(--fs-body)); /* = строке текста документа (36em кеглем --fs-body) */
     padding-block-start: var(--space-5);
-    border-block-start: 1px solid var(--color-border-strong);
+    border-block-start: 1px solid var(--color-border);
     color: var(--color-text-muted);
     font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
@@ -202,6 +202,14 @@
     }
   }
   @media (width >= 64em) {
+    /* врезка демо — по колонке документа (8 из 12 колонок контейнера): правый край не заходит в боковую колонку, кегль и
+       площадь — те же (LCP-узел ≥ 37.5em, D113); строка текста — не длиннее 40em */
+    .legal-demo {
+      max-inline-size: calc((100% + var(--gutter)) * 8 / 12 - var(--gutter));
+    }
+    .legal-demo__text {
+      max-inline-size: 40em;
+    }
     .legal-doc {
       grid-template-columns: repeat(12, minmax(0, 1fr));
       column-gap: var(--gutter);

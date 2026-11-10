@@ -3,6 +3,8 @@
 // это 39 узлов `svg` + `use` и ≈ 150 Б br HTML; рамка-низ; 40 §40.6.6 M25 — аккордеон). На /faq/ —
 // `id="q{n}"` (якорь §7.3 Д), в B13 других страниц — `data-faq-ref="q{n}"` без разметки FAQPage (D89 п. 5).
 // Ответ — HTML конвейера render.ts (токены, ссылки-ключи, типограф), вопрос — строка после tp() (`qText`).
+// Ссылка ответа на эту же страницу (q25 «на странице «Владельцам»» в B13 /vladelcam/) — текстом.
+import { unlinkSelf } from './md';
 
 interface Props {
   q: string;
@@ -22,5 +24,5 @@ const H = `h${hLevel}` as const;
   <summary class="faq-item__q">
     <H class="faq-item__title">{q}</H>
   </summary>
-  <div class="faq-item__a" set:html={html} />
+  <div class="faq-item__a" set:html={unlinkSelf(html, Astro.url.pathname)} />
 </details>

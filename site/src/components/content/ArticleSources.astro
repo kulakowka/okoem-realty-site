@@ -5,7 +5,7 @@
 import type { Source } from '~/types/catalog';
 import { legend } from '~/lib/legend';
 import { dateText } from '~/lib/format';
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 import { iconHref } from '../ui/icons';
 
 interface Props {
@@ -15,7 +15,7 @@ interface Props {
 const { sources, market } = Astro.props;
 const l = legend();
 // Название документа — шифр, а не сумма: «СП 54.13330.2022» без разрядов типографа
-const code = (t: string) => tp(t).replace(/(\d)\u202f(?=\d)/g, '$1');
+const code = (t: string) => tpv(t).replace(/(\d)\u202f(?=\d)/g, '$1');
 const items = sources.map((s) => ({ ...s, title: code(s.title), date: dateText(market ? s.asOf : l.d(s.asOf)) }));
 // Внешняя ссылка как ExtLink core, но последнее слово и «↗» — в nowrap: иконка не уходит одна на новую строку
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -35,7 +35,9 @@ const ext = (href: string, text: string) => {
     {items.map((s) => (
       <li>
         {s.url ? <p class="guide-src__name" set:html={ext(s.url, s.title)} /> : <p class="guide-src__name">{s.title}</p>}
-        <p class="guide-src__meta">{tp(`${s.method ? `${s.method[0]?.toUpperCase()}${s.method.slice(1)}. ` : ''}Сверено на ${s.date}.`)}</p>
+        <p class="guide-src__meta">
+          {tpv(`${s.method ? `${s.method[0]?.toUpperCase()}${s.method.slice(1)}. ` : ''}Сверено на ${s.date}.`)}
+        </p>
       </li>
     ))}
   </ol>

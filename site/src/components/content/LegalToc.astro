@@ -3,7 +3,7 @@
 // колонка справа (variant). Номера разделов — в самих заголовках («1. Общие положения»), якоря — `#razdel-{n}` (md.ts).
 import Icon from '~/components/ui/Icon.astro';
 import { pluralForm } from '~/lib/plural';
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 
 interface Props {
   headings: { id: string; text: string }[];
@@ -26,7 +26,7 @@ const count = `${headings.length} ${pluralForm(headings.length, ['раздел',
         <ol class="legal-toc__list" role="list">
           {headings.map((h) => (
             <li>
-              <a href={`#${h.id}`}>{tp(h.text)}</a>
+              <a href={`#${h.id}`}>{tpv(h.text)}</a>
             </li>
           ))}
         </ol>
@@ -39,7 +39,7 @@ const count = `${headings.length} ${pluralForm(headings.length, ['раздел',
         <ol class="legal-toc__list" role="list">
           {headings.map((h) => (
             <li>
-              <a href={`#${h.id}`}>{tp(h.text)}</a>
+              <a href={`#${h.id}`}>{tpv(h.text)}</a>
             </li>
           ))}
         </ol>

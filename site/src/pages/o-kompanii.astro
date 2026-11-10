@@ -30,7 +30,6 @@ import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
-import { tp } from '~/lib/typograf';
 import { tpv } from '~/components/content/typo';
 
 const path = Astro.url.pathname;
@@ -39,7 +38,8 @@ const KEYS = ['vid', 'vysota', 'priroda', 'sroki', 'eskrou', 'kompaniya', 'raskr
 const s = await pageSections('o-kompanii', KEYS);
 const principles = (['vid', 'vysota', 'priroda', 'sroki', 'eskrou'] as const).map((k) => s[k].html);
 const f = companyFacts();
-const n = (v: number) => formatNumber(v, { group4: false });
+// количества — с разрядом и в четырёх знаках («1 121» рядом с «100 000» и «5 800»); без разряда — только годы
+const n = (v: number) => formatNumber(v);
 // «Что строим сейчас» — ЖК с недостроенными очередями сайта (без concept, D82), из данных, как buildingM2 фактов
 const { building, concept } = buildingNow();
 const facts: { pre?: string; num: string; text: string }[] = [
@@ -75,14 +75,14 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
           <li class="about-facts__item" data-reveal={i === 0 ? 'up' : `up-${i}`}>
             <p class="about-facts__num num">
               {x.pre && <span class="about-facts__pre">{x.pre} </span>}
-              {tp(x.num)}
+              {tpv(x.num)}
             </p>
-            <p class="about-facts__text">{tp(x.text)}</p>
+            <p class="about-facts__text">{tpv(x.text)}</p>
           </li>
         ))}
       </ul>
       <p class="about-facts__note">
-        {tp('Сроки по каждой очереди —')} <a href="#sdannye">{tp('в таблице сданных домов')}</a>.
+        {tpv('Сроки по каждой очереди —')} <a href="#sdannye">{tpv('в таблице сданных домов')}</a>.
       </p>
     </div>
   </section>
@@ -123,7 +123,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
             <tr role="row">
               {cols.map((c) => (
                 <th scope="col" role="columnheader" class:list={[c.num && 'about-built__n']}>
-                  {tp(c.label)}
+                  {tpv(c.label)}
                 </th>
               ))}
             </tr>
@@ -134,10 +134,10 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
                 <th scope="row" role="rowheader">
                   {tpv(r.name)}
                 </th>
-                {[r.place, String(r.year), n(r.units), formatNumber(r.m2), r.rve, tp(r.keysByDdu), tp(r.keysFact)].map((v, i) => (
+                {[r.place, String(r.year), n(r.units), formatNumber(r.m2), r.rve, tpv(r.keysByDdu), tpv(r.keysFact)].map((v, i) => (
                   <td role="cell" class:list={[`about-built__c${i + 1}`, cols[i + 1]?.num && 'about-built__n']}>
                     <span class="about-built__lbl" aria-hidden="true">
-                      {tp(cols[i + 1]?.label)}
+                      {tpv(cols[i + 1]?.label)}
                     </span>
                     {i === 4 ? (
                       <>
@@ -154,7 +154,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
           </tbody>
         </table>
       </div>
-      <p class="about-built__total">{tp(`Квартир и таунхаусов передано владельцам: ${n(f.handedOver)}.`)}</p>
+      <p class="about-built__total">{tpv(`Квартир и таунхаусов передано владельцам: ${n(f.handedOver)}.`)}</p>
     </div>
   </section>
 
@@ -175,7 +175,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
       </ul>
       {concept.map((q) => (
         <p class="about-now__note" data-queue-status="concept">
-          <strong>{tpv(`${q.n}-я очередь ЖК «${q.zhk}».`)}</strong> {tp('Проект на стадии проектирования. Продажи не ведутся.')}
+          <strong>{tpv(`${q.n}-я очередь ЖК «${q.zhk}».`)}</strong> {tpv('Проект на стадии проектирования. Продажи не ведутся.')}
         </p>
       ))}
       <div class="about-now__legal">
@@ -198,8 +198,8 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
           <div class="about-how__dev">
             <dt>{tpv(d.zhk)}</dt>
             <dd>
-              {tp(d.name)}
-              <span class="about-how__contract">{tp(d.contract)}</span>
+              {tpv(d.name)}
+              <span class="about-how__contract">{tpv(d.contract)}</span>
             </dd>
           </div>
         ))}
@@ -213,13 +213,13 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
       <div class="about-pair__grid">
         <section aria-labelledby="about-open-h">
           <h3 id="about-open-h" class="about-pair__title">
-            {tp('Раскрытие информации')}
+            {tpv('Раскрытие информации')}
           </h3>
           <Prose html={s.raskrytie.html} />
         </section>
         <section aria-labelledby="about-warranty-h">
           <h3 id="about-warranty-h" class="about-pair__title">
-            {tp('Гарантии по договору')}
+            {tpv('Гарантии по договору')}
           </h3>
           <Prose html={s.garantii.html} />
         </section>
@@ -233,7 +233,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
       <Img id="G-MAKET" sizes={{ ...IMG.interior, sizes: '(min-width:64em) 45vw, calc(100vw - 32px)' }} class="about-team__img" />
       <div class="about-team__text">
         <h2 id="about-team-h" class="about-team__title">
-          {tp('Кто строит')}
+          {tpv('Кто строит')}
         </h2>
         <Prose html={s.komanda.html} />
       </div>
@@ -247,7 +247,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
         <dl class="about-req__list">
           <div>
             <dt>Компания</dt>
-            <dd>{tp(company.legal.name)}</dd>
+            <dd>{tpv(company.legal.name)}</dd>
           </div>
           <div>
             <dt>ИНН · ОГРН</dt>
@@ -257,7 +257,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
           </div>
           <div>
             <dt>Адрес</dt>
-            <dd>{tp(`${company.legal.address} (демо: такой улицы нет)`)}</dd>
+            <dd>{tpv(`${company.legal.address} (демо: такой улицы нет)`)}</dd>
           </div>
           <div>
             <dt>Телефон · почта</dt>
@@ -268,12 +268,12 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
           </div>
           <div>
             <dt>Эскроу-агент и кредитор</dt>
-            <dd>{tp(`${company.bank.name}, лицензия ${company.bank.license}`)}</dd>
+            <dd>{tpv(`${company.bank.name}, лицензия ${company.bank.license}`)}</dd>
           </div>
         </dl>
         <ul class="about-req__devs" role="list">
           {devs.map((d) => (
-            <li>{tp(`${d.name} — ${d.zhk}, реквизиты — нули (демо)`)}</li>
+            <li>{tpv(`${d.name} — ${d.zhk}, реквизиты — нули (демо)`)}</li>
           ))}
         </ul>
       </div>
@@ -283,10 +283,10 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
   <section class="section about-cta surface--tint" aria-labelledby="about-cta-h">
     <div class="container about-cta__inner">
       <h2 id="about-cta-h" class="about-cta__title">
-        {tp('Посмотрите дома вживую')}
+        {tpv('Посмотрите дома вживую')}
       </h2>
       <p class="about-cta__text">
-        {tp('Покажем квартиры в сданных домах и стройку в павильонах продаж. Показ — по записи, в удобный день.')}
+        {tpv('Покажем квартиры в сданных домах и стройку в павильонах продаж. Показ — по записи, в удобный день.')}
       </p>
       <div class="about-cta__actions">
         <Button variant="primary" size="l" commandfor="lead" command="show-modal" value="viewing" data-place="page">

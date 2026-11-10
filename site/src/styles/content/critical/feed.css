@@ -82,6 +82,36 @@
     }
   }
 
+  /* 37.5–64em: первая карточка ленты и журнала — во всю ширину, кадр 3/5 строки: строго крупнее кадров соседей (LCP —
+     img[data-lcp], D113; `NEWS_LEAD` sizes — 3/5), текст рядом. Чётное число карточек — после первой остаток нечётный:
+     последняя — строкой во всю ширину (без сироты, 30 §30.20 п. 9). Специфичность — выше правила «сироты» site.css */
+  @media (width >= 37.5em) and (width < 64em) {
+    .news-list:is(.news-list--feed, .news-list--journal) > :first-child,
+    .news-list:is(.news-list--feed, .news-list--journal) > :last-child:nth-child(even) {
+      grid-column: 1 / -1;
+    }
+    .news-list:is(.news-list--feed, .news-list--journal) > :first-child > .news-card.news-card--feature {
+      --nc-cols: minmax(0, 3fr) minmax(0, 2fr);
+      align-items: center;
+      column-gap: var(--gutter);
+    }
+    .news-list:is(.news-list--feed, .news-list--journal) > :first-child .news-card--feature .news-card__lead {
+      -webkit-line-clamp: 3;
+    }
+    .news-list:is(.news-list--feed, .news-list--journal) > :last-child:nth-child(even) > .news-card {
+      --nc-cols: repeat(2, minmax(0, 1fr));
+      align-items: center;
+      column-gap: var(--gutter);
+    }
+    /* рубрика выбрана: видимых карточек меньше, порядок DOM не тот — все плитки равные (как ≥ 64em) */
+    .news-feed:has([name='rubrika']:not([value='all']):checked) .news-list > * {
+      grid-column: auto;
+    }
+    .news-feed:has([name='rubrika']:not([value='all']):checked) .news-list > * > .news-card.news-card {
+      --nc-cols: minmax(0, 1fr);
+    }
+  }
+
   @media (width >= 64em) {
     .news-card--feature .news-card__title {
       font-size: var(--fs-price); /* 24 → 32: ступень шкалы между H4 карточек и H1 страницы */
@@ -152,6 +182,16 @@
     }
     .news-feed:has([name='rubrika']:not([value='all']):checked) .news-list > :first-child .news-card__body {
       order: 0;
+    }
+    /* …и кегль, и клэмп обычной плитки: заголовок 32 и лид 18 первой карточки разводили ряд (ревью design r2) */
+    .news-feed:has([name='rubrika']:not([value='all']):checked) .news-card--feature .news-card__title {
+      font-size: var(--fs-h4);
+      line-height: var(--lh-h4);
+    }
+    .news-feed:has([name='rubrika']:not([value='all']):checked) .news-card--feature .news-card__lead {
+      font-size: var(--fs-sm);
+      line-height: var(--lh-sm);
+      -webkit-line-clamp: 2;
     }
     .news-sub__inner {
       display: grid;

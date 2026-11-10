@@ -2,7 +2,7 @@
 // Оглавление статьи (20 §20.17: при ≥ 4 разделах «## »): мобайл — <details> перед текстом, ≥ 64em — липкий список
 // в боковой колонке (variant). Якоря разделов — `#razdel-{n}` (md.ts), локальные для страницы, как #q{n} на /faq/.
 // Номера «01…» — счётчиком CSS (guide.css), не разметкой: два оглавления статьи не тянут лишние узлы и байты HTML.
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 
 interface Props {
   headings: { id: string; text: string }[];
@@ -22,7 +22,7 @@ const id = `toc-${variant}`;
       <ol class="guide-toc__list" role="list">
         {headings.map((h) => (
           <li>
-            <a href={`#${h.id}`}>{tp(h.text)}</a>
+            <a href={`#${h.id}`}>{tpv(h.text)}</a>
           </li>
         ))}
       </ol>
@@ -35,7 +35,7 @@ const id = `toc-${variant}`;
       <ol class="guide-toc__list" role="list">
         {headings.map((h) => (
           <li>
-            <a href={`#${h.id}`}>{tp(h.text)}</a>
+            <a href={`#${h.id}`}>{tpv(h.text)}</a>
           </li>
         ))}
       </ol>

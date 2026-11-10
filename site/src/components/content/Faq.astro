@@ -4,7 +4,7 @@
 // graph('T03', {faq}) core). Внизу — ссылка на /faq/, если он опубликован. Фон блока — `surface` (столбец «Фон» 20).
 import { isPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 import { faqItems } from './content';
 import FaqItem from './FaqItem.astro';
 import Icon from '../ui/Icon.astro';
@@ -12,7 +12,7 @@ import Icon from '../ui/Icon.astro';
 interface Props {
   /** Номера общих вопросов faq.yaml: `[3, 12, 20, 23]` */
   refs?: number[];
-  /** Свои вопросы страницы: вопрос (`qText` — с tp(), иначе tp(q)) и HTML ответа (render.ts) */
+  /** Свои вопросы страницы: вопрос (`qText` — с tp(), иначе tpv(q)) и HTML ответа (render.ts) */
   items?: { q: string; qText?: string; a: { html: string } }[];
   /** H2 блока */
   title?: string;
@@ -27,7 +27,7 @@ interface Props {
 const { refs = [], items = [], title = 'Частые вопросы', id = 'faq-block', surface = 'alt', more = true, cols = 4 } = Astro.props;
 const common = await faqItems(refs);
 const list: { q: string; html: string; ref?: string }[] = [
-  ...items.map((i) => ({ q: i.qText ?? tp(i.q), html: i.a.html })),
+  ...items.map((i) => ({ q: i.qText ?? tpv(i.q), html: i.a.html })),
   ...common.map((i) => ({ q: i.qText, html: i.a.html, ref: i.id })),
 ];
 const faqUrl = url.company('faq');
@@ -38,7 +38,7 @@ const showMore = more && isPublished(faqUrl);
   <section class:list={['section', 'faq-block', surface === 'alt' && 'surface--alt', cols === 3 && 'faq-block--3']} aria-labelledby={id}>
     <div class="container faq-block__inner">
       <h2 id={id} class="faq-block__title">
-        {tp(title)}
+        {tpv(title)}
       </h2>
       <div class="faq-block__list">
         {list.map((i) => (
@@ -47,7 +47,7 @@ const showMore = more && isPublished(faqUrl);
       </div>
       {showMore && (
         <a class="faq-block__more" href={faqUrl}>
-          {tp('Все вопросы и ответы о покупке')}
+          {tpv('Все вопросы и ответы о покупке')}
           <Icon name="arrow-right" />
         </a>
       )}

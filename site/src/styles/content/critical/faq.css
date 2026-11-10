@@ -87,6 +87,10 @@
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
   }
+  /* «Все темы» — назад к строке тем < 64em (≥ 64em темы в липкой колонке): справа от H2, в DOM — после лида */
+  .faq__up {
+    display: none;
+  }
   .faq__list {
     border-block-start: 1px solid var(--color-border);
   }
@@ -143,6 +147,31 @@
       block-size: 1px;
       white-space: nowrap;
     }
+    .faq__head:has(> .faq__up) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: var(--space-4);
+    }
+    .faq__head > .faq__lead {
+      grid-column: 1 / -1;
+    }
+    .faq__up {
+      display: inline-flex;
+      grid-row: 1;
+      grid-column: 2;
+      align-items: center;
+      gap: var(--space-1);
+      min-block-size: var(--control-tap-chip);
+      color: var(--color-link);
+      font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .faq__up svg {
+      inline-size: 16px;
+      block-size: 16px;
+      rotate: 180deg;
+    }
     /* relative — блок-контейнер для .vh внутри чипов: иначе абсолютные подписи выходят из прокрутки и раздвигают страницу */
     .faq__topics {
       position: relative;
@@ -152,6 +181,12 @@
       padding: 6px var(--page-margin); /* кольцо фокуса чипа (5 px) не обрезается краем прокрутки, 30 §30.6 */
       scroll-padding-inline: var(--page-margin);
       scrollbar-width: none;
+    }
+    /* Клавиатура: строка тем — переносом, без прокрутки. Chrome не докручивает частично видимый (≥ 32 px) элемент при
+       фокусе, scroll-padding это не лечит: кольцо чипа у края резалось (ревью design r2). Сдвиг — по вводу, вне CLS */
+    .faq__topics:has(:focus-visible) {
+      flex-wrap: wrap;
+      overflow-x: visible;
     }
   }
   /* 320: кнопка с номером (nowrap) шире колонки при полях L — поля карточки и кнопок уже */

@@ -15,7 +15,7 @@ import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
-import { tp } from '~/lib/typograf';
+import { tpv } from '~/components/content/typo';
 
 const path = Astro.url.pathname;
 const items = await guideArticles();
@@ -43,10 +43,10 @@ const podbor = ifPublished(url.kvartiry());
   <section class="section surface--alt guide-cta" aria-labelledby="journal-cta-h">
     <div class="container guide-cta__inner">
       <h2 id="journal-cta-h" class="guide-cta__title">
-        {tp('Перейдём от теории к квартирам')}
+        {tpv('Перейдём от теории к квартирам')}
       </h2>
       <p class="guide-cta__text">
-        {tp('Подберите квартиру по бюджету, сроку сдачи и отделке или попросите менеджера прислать подходящие планировки.')}
+        {tpv('Подберите квартиру по бюджету, сроку сдачи и отделке или попросите менеджера прислать подходящие планировки.')}
       </p>
       <div class="guide-cta__actions">
         {podbor && (

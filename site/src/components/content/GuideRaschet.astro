@@ -7,7 +7,7 @@ import Disclaimer from '../ui/Disclaimer.astro';
 import Button from '../ui/Button.astro';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 
 interface Props {
   /** Цена квартиры по умолчанию для расчёта */
@@ -21,10 +21,10 @@ const way = ifPublished(url.way(prog === 'family' ? 'semeynaya-ipoteka' : 'ipote
 ---
 
 <section id="raschet" class="guide-raschet" data-ad="mortgage" aria-labelledby="raschet-h">
-  <h2 id="raschet-h">{tp(heading)}</h2>
+  <h2 id="raschet-h">{tpv(heading)}</h2>
   <Disclaimer kind="mortgage" part="head" />
   <p>
-    {tp('Ставку, лимит и платёж для вашей семьи посчитает калькулятор программы — он появится здесь вместе с расчётами банка-партнёра.')}
+    {tpv('Ставку, лимит и платёж для вашей семьи посчитает калькулятор программы — он появится здесь вместе с расчётами банка-партнёра.')}
   </p>
   {way && (
     <Button href={`${way}#raschet`} variant="secondary" arrow class="guide-raschet__go">

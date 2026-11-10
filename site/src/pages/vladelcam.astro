@@ -21,7 +21,6 @@ import { phoneText, telHref } from '~/lib/phone';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
 import { pluralForm } from '~/lib/plural';
-import { tp } from '~/lib/typograf';
 import { tpv } from '~/components/content/typo';
 
 const path = Astro.url.pathname;
@@ -66,7 +65,7 @@ const facts = [
                   ЖК
                 </th>
                 <th scope="col" role="columnheader">
-                  {tp('Плата за содержание')}
+                  {tpv('Плата за содержание')}
                 </th>
                 <th scope="col" role="columnheader">
                   Что входит
@@ -80,10 +79,10 @@ const facts = [
                     <a href={r.href}>{tpv(`«${r.name}»`)}</a>
                   </th>
                   <td class="about-uk__tariff" role="cell">
-                    {tp(r.tariff)}
+                    {tpv(r.tariff)}
                   </td>
                   <td class="about-uk__what" role="cell">
-                    <span>{tp(r.services)}</span>
+                    <span>{tpv(r.services)}</span>
                   </td>
                 </tr>
               ))}
@@ -124,9 +123,9 @@ const facts = [
   <section class="section about-cta about-cta--owners" aria-labelledby="about-cta-h">
     <div class="container about-cta__inner">
       <h2 id="about-cta-h" class="about-cta__title">
-        {tp('Остались вопросы по дому?')}
+        {tpv('Остались вопросы по дому?')}
       </h2>
-      <p class="about-cta__text">{tp(`Позвоните или оставьте номер — перезвоним ${hoursText(company.hours)} по Москве.`)}</p>
+      <p class="about-cta__text">{tpv(`Позвоните или оставьте номер — перезвоним ${hoursText(company.hours)} по Москве.`)}</p>
       <div class="about-cta__actions">
         <Button variant="primary" size="l" commandfor="lead" command="show-modal" value="callback" data-place="page">
           Перезвоните мне
