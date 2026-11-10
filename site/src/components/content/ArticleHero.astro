@@ -28,9 +28,10 @@ const info = [time(a.date), guide && esc(tpv('Редакция «Окоёма»'
   .filter(Boolean)
   .map((p) => `<span class="nowrap">${p}</span>`)
   .join('\u00a0· ');
-// минуты — вплотную к строке: пробел шаблона перед «\u00a0·» давал двойной пробел (ревью r2)
+// минуты — вплотную к строке: пробел шаблона перед « ·» давал двойной пробел (ревью r2); U+00A0 — константой
+const NBSP = '\u00a0';
 const min = minutes
-  ? `<span class="news-hero__min nowrap"><span class="news-hero__sep">\u00a0·</span> ${minutes}\u00a0мин чтения</span>`
+  ? `<span class="news-hero__min nowrap"><span class="news-hero__sep">${NBSP}·</span> ${minutes}${NBSP}мин чтения</span>`
   : '';
 ---
 
