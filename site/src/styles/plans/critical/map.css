@@ -7,36 +7,67 @@
     inline-size: 100%;
     block-size: 100%;
   }
+  /* ступени --map-s = 1000 / нижняя граница: кегль 13 — от 13 до ≈ 15 px (lib/plan/markers.ts MAP_STEPS, тест сверяет) */
   .plan-map > svg {
-    --map-s: 3.4;
+    --map-s: 3.48;
     display: block;
     inline-size: 100%;
     block-size: 100%;
     font-family: var(--font-sans);
   }
+  @container plan-map (min-width: 328px) {
+    .plan-map > svg {
+      --map-s: 3.05;
+    }
+  }
   @container plan-map (min-width: 360px) {
     .plan-map > svg {
-      --map-s: 2.4;
+      --map-s: 2.78;
+    }
+  }
+  @container plan-map (min-width: 420px) {
+    .plan-map > svg {
+      --map-s: 2.39;
     }
   }
   @container plan-map (min-width: 480px) {
     .plan-map > svg {
-      --map-s: 1.85;
+      --map-s: 2.09;
+    }
+  }
+  @container plan-map (min-width: 540px) {
+    .plan-map > svg {
+      --map-s: 1.86;
     }
   }
   @container plan-map (min-width: 600px) {
+    .plan-map > svg {
+      --map-s: 1.67;
+    }
+  }
+  @container plan-map (min-width: 700px) {
     .plan-map > svg {
       --map-s: 1.43;
     }
   }
   @container plan-map (min-width: 800px) {
     .plan-map > svg {
-      --map-s: 1.1;
+      --map-s: 1.25;
+    }
+  }
+  @container plan-map (min-width: 920px) {
+    .plan-map > svg {
+      --map-s: 1.09;
     }
   }
   @container plan-map (min-width: 1024px) {
     .plan-map > svg {
-      --map-s: 0.9;
+      --map-s: 0.98;
+    }
+  }
+  @container plan-map (min-width: 1200px) {
+    .plan-map > svg {
+      --map-s: 0.84;
     }
   }
   .plan-m {
@@ -45,7 +76,8 @@
   .plan-map a {
     text-decoration: none;
   }
-  .plan-m text {
+  /* текст в масштабируемой группе и сам масштабируемый <text> (подписи природы) */
+  :is(.plan-m text, text.plan-m) {
     fill: var(--ink-800);
     font-size: 13px;
     font-weight: 600;
@@ -62,7 +94,8 @@
     .plan-gp-bar text,
     .plan-loc-bar text,
     .plan-gp-ns text,
-    .plan-loc-ns text
+    .plan-loc-ns text,
+    .plan-gp-cn text
   ) {
     paint-order: stroke;
     stroke: var(--chalk-50);
@@ -84,13 +117,11 @@
     stroke-width: 1.5px;
     vector-effect: non-scaling-stroke;
   }
+  /* forced-colors: схема — как картинка: заливки (плашки, пины, фон) не форсируются, а штрих и текст в CanvasText на
+     них не видны (ревью plans r1 P1-3) */
   @media (forced-colors: active) {
-    .plan-map text,
-    :is(.plan-gp-ns, .plan-loc-ns) path {
-      fill: CanvasText;
-    }
-    :is(.plan-gp-bar, .plan-loc-bar) > path {
-      stroke: CanvasText;
+    .plan-map > svg {
+      forced-color-adjust: none;
     }
   }
 }
