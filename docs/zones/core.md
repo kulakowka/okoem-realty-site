@@ -3,6 +3,98 @@
 > Каркас Astro, токены, шрифты, слои JS, каркас страницы, UI-компоненты §7.3 Г, маршруты и SEO-основа. Ядро — `docs/spec/SPEC.md` §3, §6, §7; модули 30, 40, 50, 60, 70.
 > Пути — от `site/`. Порт зоны — 4401, `astro dev` — 4300 (`DEV_PORT`).
 
+## Фаза 1 · ревью r2 (запуск 10.11) — правки (10.11.2026)
+
+Отчёты — `docs/reviews/zone-core-r2-{spec,design,perf}.md` (10.11). Сначала `git merge main` (`4e1c1b5`, 33 коммита qa, qa-gates, plans — без конфликтов), код — `56aa9b0`, тест базы к владельцу — `c6c2b65`, пробел между каналами футера (`lint-content`) — `35d185b`, правки по e2e accept и новым входящим — `153b704`.
+
+### Готовность
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 0 / 0 / 0 (371 файл) |
+| `vitest run` | ✅ 3 079 из 3 081 (2 skip), 90 файлов; новые — `cta.test.ts` 3 (T01 — ◇), `bar` +2 (шаблон viewing по `need`), `acts.test.ts` 6 (разметка T08, карточка, превью ячейки, генплан/локация/чужой ЖК, `l`, имена = ZHK), `epoch.test.ts` +2 (на данных: `published()` на 2027-11-01 без `sdacha-2027`; 301 `sdacha-2027` → `/kvartiry/`), `typograf` +2 («ч.», «гл.», «п. п.»), `postbuild` +3 (CSS по месту), `critical/base.test.ts` 2 (предел базы 6 900 Б) |
+| `zone-guard core` | ✅ чисто (90 файлов) |
+| Сборка зоны | ✅ 3 страницы. L1 **1 188** Б br из 1 229 (+75: клон `#menu` по pointerdown, `<details id>` по hash) · frame **2 596** из 2 662 доли core (+222: ступени шапки, cookie в `--dock-base`, состояние в памяти) · `acts` 912 (по клику; `l`, `fp`, имена ЖК) · motion 341 · `site.css` **5 349** (+158) · инлайн: база ≈ 6 820 (−57 у страниц без hero; тест), `/` 6 891, 404 7 382, карта 7 465 · каркас audit **405** (было 414), ym **418** (было 429) |
+| accept (`153b704`) | ✅ зелёный (строка внизу): unit 3 079 / 3 081 (2 skip), e2e ✓ 128 · ✗ 0, LH 100 × 4 карта (LCP 933, TBT 0, CLS 0) · 100 × 3 404 (LCP 917), overflow-360, transfer, glyphs ✅; красные прогоны до него — тест базы без владельца (`c6c2b65`), «MAXВКонтакте» в `lint-content` (`35d185b`), e2e `#lead` на главной и обрезка кольца (`153b704`) |
+| Глазами (Chrome, сборка ym) | футер 360/768/1024/1280/1440 — 1280 без переносов; мега × 3 на 1024×700, 1180×740, 1280×800, 1440×900 — «Проекты» влезает (контент = окно: 580/580, 639/639); 1024 «О компании» — «Стройка →», «Акции →» слева; cookie 320–1440 — кнопки равные (92/112/326); карта 390 — чипы под H1, «Планировки» свёрнуты; шапка 1024/1280/1600 с text-spacing — без переполнения |
+
+### По находкам (ревью r2, 10.11)
+
+| № | Находка | Итог |
+|---|---|---|
+| 1 | P1 ветка отстала от `main` | ✅ `git merge main` (без конфликтов); accept — внизу |
+| 2 | P1 снимок ♡ с лота: `fp = genplan-…` | ✅ `acts.ts` `planOf()`: только `{zhk}-{plan}` по `PLAN_RE` — `/plans/{zhk}-{plan}(-m).svg` карточки или ссылка на свою T07 (на лоте — в крошках); генплан, локация, чужой ЖК — мимо; контейнер — `article, [popover], main` (превью ячейки — свой план). Тест — разметка `k1-14` lot: `fp = tz-4e-86m` |
+| 3 | P1 re-anchor без 301, `published()` без гейта на `asOf` | ✅ `published()` снимает строку `landings.json` без лотов на эпохе сборки (T05, T05t, T16); `epoch.mjs` «после» — `published()` на новой эпохе с посадочными из `landingsAt(v)` (data). Тест на данных 2026-11-01 → 2027-11-01: 301 `/kvartiry/sdacha-2027/`; ответ data — в их ящике |
+| 4 | P2 `fav.v1` не по 80 §80.12 | ✅ `{id, t, p, l, fp}`: `l` — «Кв. 118, корп. 4 · Тихий затон» (имена ЖК — `ZHK_NAMES`, тест = `ZHK` каркаса); сбой записи — состояние в памяти вкладки + `data-store="0"` (счётчики скрыты, ui.css); снимок — через `write()` и `store:change`. Переход на `fav`/`cmp` из `lib/storage.ts` — после синка convert |
+| 5 | P2 типограф: «ч.» | ✅ U+00A0 после «ч.», «Ч.», «гл.» перед числом; заодно перед «п. п.» (70 §70.17); тесты |
+| 6 | P2 URL руками, `TODO(content)` | ✅ `url.legalDoc('cookies')`, `url.company('o-proekte')`; метка снята (TODO( в своих файлах — 0) |
+| 7 | P2 переходящие (llms, presale, lastmod «ЖК») | ✗ ждут D: вопросы № 1, № 2; толкование «ЖК» = T03 (T06, T09, T10, T12–T14 без lastmod) — добавлено к № 7 |
+| 8 | P1 фокус под cookie | ✅ `syncDock()`: `--dock-base` = max(бар без `cta-in-view`, от верха `.cookie` до низа окна; ≥ 64em — карточка с отступом); `ResizeObserver` и на cookie (согласие, «Настройки cookie»). 404 360/390: Tab по hero — под cookie 0, `--dock-base` 57; тост — над cookie |
+| 9 | P2 мега «Проекты» на планшете в альбоме | ✅ `max-block-size: calc(100dvh − header − demo)`; 64–79.99em — кадр 16:9, поля 24, ряды 20: 1180×740 — 639/639, 1024×700 — 580/580 (без прокрутки) |
+| 10 | P2 мега 64–79.99em: подписи и группы | ✅ в «В жилом комплексе» — «ЖК «…»» (полная — `aria-label`, футер, `#menu`; `NavLink.short`); «Акции →», «Стройка →» — строками слева под обзорной (`li` −2 узла). На 1024 в 2 строки — 1 из 12 («…под семейную ипотеку») |
+| 11 | P2 шапка и text-spacing | ✅ `header.ts`: `ResizeObserver` на ряд и пункты, `scrollWidth > clientWidth` → `.is-fit-1…4` (хвост CTA → «Написать» → «Акции»/«Стройка» в «О компании» → номер — иконкой ☎). С 1,5/.12em/.16em: 1024 1032 → 944/944, 1280 и 1600 — без переполнения. `[header-fit]` с text-spacing — qa |
+| 12 | P2 forced-colors в футере | ✅ `.ftr a:not(.btn) { color: LinkText }` в `forced-colors` |
+| 13 | P2 вкладки уже 48 | ✅ `.tabs__tab { min-inline-size: 48; text-align: center }` |
+| 14 | P2 «Подробнее» в cookie, hover номера | ✅ зона ±4 px псевдоэлементом (65 × 24); номер ≥ 64em — подчёркивание 2 px по hover, как пункты меню (ui.css — не в критическом) |
+| 15 | P2 футер 80–99.99em | ✅ строка «Связи» над 4 колонками — до 100em (как 64–79.99em); ≥ 100em — 5 колонок по самым длинным строкам (1.3 · 1 · 1.15 · .9 · .9): на 1280 и 1600 переносов нет |
+| 16 | P2 карта сайта на мобайле | ✅ < 64em — чипы-якоря под H1 (ЖК · Подборки · Покупка · Акции · Компания; «Новости» — когда есть лента), < 37.5em — «Планировки» ЖК в `<details>` (ссылки в DOM; шире — раскрыты, подпись не нажимается): 320 — 9 387 → 7 615 px |
+| 17 | P1 `[chrome-dom]` в prod 453–458 | ◐ каркас ym 429 → **418** (−11): cookie без обёртки кнопок (−1), «Настройки cookie» — в последнем пункте ряда (−1, порядок 70 §70.14.5), «Связь» без групп (−2, раскладка сеткой), павильоны — строками одного `<p>` (−3), каналы — `<p>` (−2), «Акции»/«Стройка» мега — без `li` (−2). Прогноз ТЗ/ОЯ: lot 457 → ≈ 446, catalog ≈ 447 (≤ 450). Строки cookie не сливал: блок ≥ 64em одним абзацем обгоняет H1 карты (LCP, D113). Мега в `<template>` — вопрос ядру № 11, **блокирующий** (цифры ниже); `[chrome-dom]` по dist-ym ошибкой — просьба qa |
+| 18 | P1 M2 блокирует lazy | ✅ `motion.ts`: кадр `frame` в `.reveal-on` — в третий IO `rootMargin: '1250px 0px'` → `img.loading = 'eager'` (motion 296 → 341 из 819). Ответ complex — в их ящике. Проверка m2 — на сборке complex после синка (в сборке core кадров M2 нет) |
+| 19 | P2 `#menu` клон в click | ✅ клон по `pointerdown`/`keydown` на `[commandfor=menu]` (у click — showModal; click без них — клон там же). L1 +≈ 20 Б |
+| 20 | P2 `[frame]` без sourcemap | ✅ `vite.build.sourcemap: 'hidden'` при `PUBLIC_SITE_ENV=audit` (в demo/prod — нет); `.map` встроенной L1 postbuild удаляет. `frameShares()` по `.builds/core` — `{core: 2596, forms: 0}` |
+| 21 | P2 инлайн T08 99 % | ✅ правила шапки над hero (`site-header--over`, CTA → Primary по `hero-passed`) и `.site-hero` — в `critical/{hero,site-hero}.css`: postbuild (шаг 2b) кладёт их в инлайн только страницам с `[data-hero-cta]`/`.site-header--over` или `class="site-hero"` (`<style>` в .astro запрещён `[no-style]`; `astro dev` — плагин `okoem:opt-css`); без ◀ CTA — `btn--primary` классом. База −57 Б у лотов (T08 ≈ 9 076 из 9 216). Предел базы **6 900 Б** — `critical/base.test.ts` (lightningcss + brotli, расхождение со сборкой 0,4 %) |
+| 22 | P2 ♡ / копирование — 2 RTT | ✅ `Promise.all([acts, toast])` (у print — без тоста) |
+
+### Входящие (ответы, ревью r2 10.11)
+
+- **complex r1 perf:** M2 + lazy ✅ (п. 18), меню ✅ (п. 19). **complex r1 (10.11):** `dated` — вариант (б) кладёт даты на каждую страницу (+ правило предохранителя в инлайн всех, у T08 запас 0,1 КБ) — ядру вариант (а), вопрос № 13; `galleryFrames()` и `same-as.json` — после синка media.
+- **content:** `<details id>` по hash — в L1 ✅ (1 188 из 1 229); `.site-hero` — по месту, импорт не нужен; `NEWS_TILE` в `IMG` — после синка media. `.rest` H1 текстовых шаблонов — ядру (№ 5 r1 + D113).
+- **buy:** `ad.warnFs.s = 24` ✅ (`tokens.json`, `tokens.css`; комбо 360 — 4,92 % и при 24, правило `--write` берёт 24); `ad-area --write` падает на CSP — qa. Крошки — с `2147d41`. `no-preload-helper` и `.then()`: postbuild роняет сборку, если чанк импортирует встроенную L1. D85 высота ≈ 2 400 на 360, колонка 22em ≥ 37.5em, H1 hero «Text» — ядру (№ 14).
+- **qa r2 (spec):** `npm run lint` со stylelint и `lint-content --src` — уже в `package.json`.
+- **plans:** `genplan.mjs --check` в `prebuild` ✅ (0,7 с). Отклонения (6 ступеней `--plan-k`, круг 18, hover схемы, генплан ТХ `#t{n}`, шрифт файлов) — ядру (№ 15).
+- **data r2 (adversary), data r3:** 301 `sdacha-*` ✅, посадочная без лотов снимается в `published()` ✅ — ответ в ящике data; порог 1…count−1 — № 7. **data r2 (10.11):** L17 3,15, `minsToMkad.asOf`, B20, корзины квиза — ядру (№ 16).
+- **lot:** снимок ♡ ✅; `chess-grid` — № 10; «корпус / 4» — № 12; `[canonical]`, `[schema-req]`, `[hyphen]`, печать `.demo-bar` — были в ветке, приходят с синком core.
+- **media r1:** `IMG.newsTile` — после синка media (правила `--budget` в `main` нет); `~win-4x3` и сетка T13 — ядру (№ 17). **convert:** XMP кропов `G-OFFICE` — `scripts/media/**`, переслано media.
+- **qa-gates:** `[forms-no-pii-url]` — правило ваше; толкования 50 §50.10, §50.12, T07 → «T05 типа» — ядру (№ 18).
+- **catalog r1 (spec):** `data-carry` — писатель в frame есть с r2 (04.11). **catalog (повтор 10.11):** L1 по `history.state.shown > 24` — нет: L1 1 188 из 1 229, idle-пробуждение `query` закрывает сценарий за ≤ 2 с; бюджет — № 20. Нормы островов, «24 карточки», группировка T05, пара подборок — ядру (№ 22).
+- **buy r2 perf (10.11):** `.d.ts` в карте островов — у core карта по тегам, glob нет; `scrollLeft` крошек в L1 — оставлен (с первой отрисовки, 30 §30.7.5; TBT 9 на T18); радио `intent` без `preventDefault` — № 20. **buy r2 spec:** D85 одним решением — № 14.
+- **qa r2:** `[sep-lead]` ✅ — U+00A0 перед «·» в метке ИИ и HorizonMeter; `[page-length]` — № 19; `fav.spec` — формат v1 в ветке core уже есть. **qa (accept):** e2e `#lead` на главной — T01 ◇ всегда (80 §80.1: B14 с `viewing`; без B14 — шаблон), `#napisat` в DOM раньше `#lead` (`param-href` брал крестик `#lead`); обрезка кольца в колонках футера — поле 8 снаружи текста (гейт не учитывает `overflow-clip-margin`), `.chips` — `scroll-padding-inline: 8px`. Просьбы к qa — в их ящике.
+- **convert r2:** ◀ вне слота hero — Base ищет `data-hero-cta` и в контенте ✅; кит `.dlg` в подслое `components.kit` — № 21. **convert r2 perf:** нормы островов — № 22.
+- **content r2 (design):** имена юрлиц в `<Disclaimer>` — `tp()` core уже склеивает («СЗ „Окоём⍽Луг“»), уйдёт с синком.
+- **plans r2:** `GenplanFile.structures?` — № 15. **media r2:** `mcd`, `horizon`, OG-линии и раскладка, мастер EXT 3:2, новые места `--budget` — № 17. **data r3 (spec, adversary):** вариант (б) — посадочная без лотов снимается ✅; B20 (вид, предел цены), «Время в пути» 7:30/8:00, `minsToMkad.asOf` в `.strict()` — № 16.
+
+### Вопросы к ядру (новые и открытые)
+
+1–10 — как в r1 (10.11) ниже. Дополнения:
+- **№ 7 (D94 × D7):** + толкование lastmod «ЖК» в 50 §50.11 как только T03 (у T06, T09, T10, T12–T14 lastmod нет; так и у копии qa-gates); + посадочная с 1…count−1 лотами на эпохе сборки — `below` или ошибка гейта (0 лотов `published()` уже снимает).
+- **№ 11 (блокирующий): мега-меню в `<template>`.** 60 §60.8.1 «в DOM всегда мега-меню» против `[chrome-dom]` ≤ 450: 4 панели — 156 узлов и ≈ 1,1 КБ br HTML на каждой странице. После сжатия r2 каркас ym 418 (ТЗ/ОЯ после склейки ≈ 446–447) — запас 3–4 узла на любую правку каркаса или подменю. Предложение: панели в `<template id="tpl-mega-*">`, клон в `initHeader()` по `pointerenter`/`focusin`/клику на кнопку группы (без JS — кнопки ведут на обзорные страницы; все ссылки панелей есть в футере, `link-graph` путей не теряет): каркас ≈ 262 (ym), HTML −1,1 КБ, T07 лота 107 % → ≈ 103 %.
+- **№ 12:** U+00A0 после «корпус», «секция», «этаж», «блок» перед числом (lot: «корпус / 4» в `.rest` H1) — 70 §70.17 этого не требует.
+- **№ 13:** `ZhkCardProps.dated?: boolean` (complex) — `contracts-v1.N`; вариант «даты стартов в `Base dates` каждой страницы» стоит инлайн-CSS всем.
+- **№ 14 (buy):** D85 — предел высоты ≈ 2 400 на 360 (худшее состояние) или `link`-режим условий < 37.5em; колонка 22em в полосе ≥ 37.5em; H1 hero «Text» — токен `--fs-h1-text` или SS4.
+- **№ 15 (plans):** 6 ступеней `--plan-k` (норма — итог 11,8–17,5 px), круг 18, hover схемы этажа, генплан блока ТХ (`/plans/genplan-{zhk}-t{n}.svg`, `#t{n}`), шрифт файлов `/plans/*.svg` (30 против 60 §60.9).
+- **№ 16 (data):** 10 §10.6 «L17 3,15», `minsToMkad.asOf` в §7.3 А2 и 10 §10.4.1, 10 §10.28 + потолки, 80 §80.10.2 (фиксированные 50 и 120 против квантиля), D93 «end + 1 закончившейся акции».
+- **№ 17 (media):** `~win-4x3` в 90 §90.15.3 или `contain` 21:9 во вьюере 4:3; ряды T13 `[720, 1080, 1440]` и пределы; OG «имя → локация → слоган» у y 430.
+- **№ 18 (qa-gates):** «Этажи» строки-планировки YML (50 §50.10), `[must-link]` (50 §50.12), T07 → «T05 типа» (50 §50.12 против 20 §20.9).
+- **№ 19 (qa):** `[page-length]` 20 §20.25 п. 11 (T01 14 703 > 11 000, T03 до 15 433, T08 ≈ 8 500 > 8 000 на 360) — компактный футер на мобайле или новая норма.
+- **№ 20 (D107, L1):** BOOT_MAX 1,2 КБ — L1 1 188; ждут места отклик радио `intent` (buy, ≈ 35 Б) и пробуждение `query` по `history.state.shown` (catalog, ≈ 45 Б): поднять предел до 1,3 КБ или выбрать.
+- **№ 21 (§7.3 В):** кит (`.dlg`, `.sheet`, партиалы `kit/`) — в подслое `components.kit`, чтобы CSS страниц зон выигрывал при равной специфичности (convert r2 design).
+- **№ 22:** нормы островов (`lead-form` 3,99 + `send` 3,59, `quiz-flow` 5,1 + `result` 5,9; `form` на T07/T08/T18 9,3 КБ; `lot-filter` граф 16,9, `fav-list` 9,8) — двухступенчатая формула §7.3 Ж; «SSR — 24 карточки (23 лота + `QuizCard`)»; группировка T05 по планировке (20 §20.8.4).
+
+### Заглушки и TODO
+
+- `frame/actions.ts`: ключи и формат `fav.v1`/`cmp.v1` = `lib/storage.ts` convert; после синка convert — импорт `fav`, `cmp`, `onStore`.
+- `IMG.newsTile`, `galleryFrames()` + `same-as.json` — после синка media.
+
+### Как запускать (ревью r2, 10.11)
+
+```bash
+export PATH=/opt/homebrew/opt/node@24/bin:$PATH; cd .wt/core/site
+npx astro check && npx vitest run && node scripts/zone-guard.mjs core
+bash ../../.builds/slot.sh bash scripts/qa/zone.sh build core   # из .wt/core: site/scripts/qa/zone.sh
+bash ../../.builds/slot.sh bash scripts/qa/zone.sh accept core
+# cookie: OUT_DIR=<tmp> PUBLIC_SITE_ENV=audit INDEXING_MODE=open LEGEND_EPOCH=2026-11-01 PUBLIC_YM_ID=test npm run build
+```
+
 ## Фаза 1 · ревью r1 (запуск 10.11) — правки (10.11.2026)
 
 Отчёты — `docs/reviews/zone-core-r1-{spec,design,perf}.md` (10.11). Сначала — незакоммиченная правка прерванного запуска (P0) отдельным коммитом `10619eb`, потом `git merge main` (`6d66a2e`, без конфликтов: data r3, plans, media).
@@ -557,3 +649,11 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 - accept 2026-11-04 01:41 · `6d0a9c8` · verify --zone core: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-10 12:21 · `3e31cfa` · verify --zone core: ❌ красный (dist-report/verify.md) — свои гейты зелёные; красные чужие: `seo-assert` 20 и `link-graph` 8 — T27 других зон, `deliveredFn()` считает T27 сданным по `karta-sayta` (исправлено qa-gates `c564946`, не в `main`), `lint-content` 2 — `[latin]` «vl-EXT» в `scripts/media/og.config.mjs` (media ↔ qa-gates). `--keep-going`: e2e ✓ 51 / ✗ 0 (motion.spec — маска крошек), LH 100 × 4 карта (LCP 933, TBT 0, CLS 0) · 100 × 3 404 (LCP 946), overflow, transfer, glyphs ✅
+
+- accept 2026-11-10 15:10 · `56aa9b0` · verify --zone core: ❌ красный (dist-report/verify.md) — `zone-guard`: `src/styles/critical-base.test.ts` без владельца → перенесён в `components/layout/critical/base.test.ts`
+
+- accept 2026-11-10 15:14 · `c6c2b65` · verify --zone core: ❌ красный (dist-report/verify.md) — `lint-content` «MAXВКонтакте» (каналы футера без пробела)
+
+- accept 2026-11-10 15:32 · `35d185b` · verify --zone core: ❌ красный (dist-report/verify.md) — e2e 15: `#lead` на главной (ссылка по 80 §80.1), обрезка кольца в колонках футера и ленте чипов
+
+- accept 2026-11-10 16:05 · `153b704` · verify --zone core: ✅ зелёный (dist-report/verify.md)
