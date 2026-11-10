@@ -184,6 +184,26 @@ export function polyD(poly: readonly XY[]): string {
   }
   return `${d}Z`;
 }
+/**
+ * Сглаженный замкнутый контур природы (вода, лес, МКАД; ревью plans r1 P2-6): квадратичные кривые через середины рёбер
+ * с вершинами-контрольными точками. Вершины на рамке кадра (frame) и контуры до 6 вершин (дворы, газоны) — без
+ * сглаживания: край кадра остаётся прямым.
+ */
+export function smoothD(poly: readonly XY[], frame?: Box): string {
+  const n = poly.length;
+  if (n <= 6) return polyD(poly);
+  const onFrame = ([x, y]: XY) => !!frame && (x <= frame.x0 || x >= frame.x1 || y <= frame.y0 || y >= frame.y1);
+  const mid = (i: number): XY => {
+    const [a, b] = [poly[i % n] as XY, poly[(i + 1) % n] as XY];
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  };
+  let d = `M${pt(mid(n - 1))}`;
+  for (let i = 0; i < n; i++) {
+    const p = poly[i] as XY;
+    d += onFrame(p) ? `L${pt(p)}L${pt(mid(i))}` : `Q${pt(p)} ${pt(mid(i))}`;
+  }
+  return `${d}Z`;
+}
 /** Ломаная */
 export const lineD = (line: readonly XY[]) =>
   line.length
@@ -204,10 +224,13 @@ export const circleD = (cx: number, cy: number, r: number) =>
 export const mapNorth = (cls: string, w: number) =>
   `<g class="${cls}" transform="translate(${w} 0)"><g class="plan-m"><g transform="translate(-22 24)">` +
   `<path d="M0 -14L5 4L0 1L-5 4Z"/><text y="18">С</text></g></g></g>`;
-/** Линейка в левом нижнем углу: длина len — в единицах карты, подпись — в px над ней */
-export const mapBar = (cls: string, h: number, len: number, label: string) =>
-  `<g class="${cls}" transform="translate(30 ${h - 30})"><path d="M0 -5V0H${n1(len)}V-5"/>` +
+/** Линейка в левом нижнем углу (x0 — левый край, единицы карты): длина len — в единицах карты, подпись — в px над ней */
+export const mapBar = (cls: string, h: number, len: number, label: string, x0 = 30) =>
+  `<g class="${cls}" transform="translate(${x0} ${h - 30})"><path d="M0 -5V0H${n1(len)}V-5"/>` +
   `<g transform="translate(${n1(len / 2)} 0)"><g class="plan-m"><text y="-7">${esc(label)}</text></g></g></g>`;
+
+/** Строчная первая буква, дальше — как есть (имена собственные): «Блок Т2» → «блок Т2» (ревью plans r1 P2-8) */
+export const lowerFirst = (s: string) => (s.length > 1 && /[а-яё]/.test(s[1] as string) ? (s[0] as string).toLowerCase() + s.slice(1) : s);
 
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
