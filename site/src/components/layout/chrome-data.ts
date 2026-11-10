@@ -2,7 +2,7 @@
 // рынка, гейт галереи. Шапка, мега-меню, #menu, подменю ЖК, бар, футер, оговорки и published() читают только отсюда.
 // Даты легенды в проекциях уже сдвинуты на эпоху сборки (lib/legend.ts, D7) — здесь их не сдвигаем.
 // Голый Node (published() читают скрипты гейтов): относительные импорты с .ts, без алиасов и astro:*.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA_DIR, getCatalog } from '../../lib/catalog/load.ts';
 import { getQueueLegal, queuesOf, zhkView } from '../../lib/catalog/indexes.ts';
@@ -44,11 +44,23 @@ function manifest(): Record<string, ManifestFrame> {
   frames = JSON.parse(readFileSync(join(DATA_DIR, 'media-manifest.json'), 'utf8')) as Record<string, ManifestFrame>;
   return frames;
 }
-/** Кадры галереи ЖК: мастера (без кропов `~`) с zhk и видом галереи, в порядке T13 */
+/** Пары почти одинаковых видов (media `same-as.json`: кадр → его двойник): в галерее — одна плита на пару */
+let sameAs: Record<string, string> | undefined;
+function twins(): Record<string, string> {
+  const file = join(DATA_DIR, '..', 'assets', 'media', 'same-as.json');
+  return (sameAs ??= existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>) : {});
+}
+/**
+ * Кадры галереи ЖК: мастера (без кропов `~`) с zhk и видом галереи, в порядке T13; кадр-двойник из `same-as.json` — без
+ * своей плиты, если его пара в галерее (просьба complex r1 п. 5: счётчик подменю и «Все N» = T13 и лента)
+ */
 export function galleryFrames(zhk: ProjectId): string[] {
   const order = new Map<string, number>(GALLERY_KINDS.map((k, i) => [k, i]));
-  return Object.entries(manifest())
+  const m = manifest();
+  const same = twins();
+  return Object.entries(m)
     .filter(([id, f]) => !id.includes('~') && f.zhk === zhk && order.has(f.kind ?? ''))
+    .filter(([id]) => !(same[id] && m[same[id]]?.zhk === zhk))
     .sort(([a, x], [b, y]) => (order.get(x.kind ?? '') ?? 0) - (order.get(y.kind ?? '') ?? 0) || (a < b ? -1 : 1))
     .map(([id]) => id);
 }
