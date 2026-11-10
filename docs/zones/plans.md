@@ -574,6 +574,7 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 | `vitest run src/lib/plan` | ✅ 9 файлов · 1 983 (было 1 557): `labels.test` +416 (4 проверки выносок × 104 варианта уровня и зеркала, на всех ступенях), `genplan.test` +9 (локация, флигель, капсула, стрелка), `floor.test` +1; в `webkit.test` (318) — выноски на экране в каждом из 318 боксов |
 | stylelint · prettier · zone-guard | ✅ 0 · файлы зоны · чисто |
 | Бюджеты | план инлайн ≤ 112 узлов (L27/1; было 117), ≤ 2,73 КБ br |
+| `accept` (через `slot.sh`) | ✅ зелёный, 615 с: check 0/0/0 (360), lint — 6 известных core, contrast 36, lint-styles, lint-content, unit 3 495 / 3 498 (3 skip, 83 файла), zone-guard (17 файлов, ждут зону 0), build (3 страницы), html-validate, budget, url-lock, media, contract, glyphs; △ — предупреждения чужих гейтов и известные e2e (27) |
 | Глазами (Chrome и WebKit, harness в scratchpad, `astro dev` :4303) | все 43 плана в боксе 328; L26, L27, L30, L33, L36, L38 в 288; L29, L30, L36, L38, L39 в 440; WebKit L25, L27, L29, L30 ± зеркало в 328; генплан СГ 320 (капсулы), СЛ 1024 (флигель, стрелка), ТЗ 390 (стрелки); файлы корпусов СГ Д10, ТЗ К4; локации СГ, ТЗ, ОЯ, СЛ, портфель (инлайн 390 и файлы); схема этажа — hover 1440, фокус forced-colors dark и light |
 
 ### Входящие (ревью r2, 10.11)
@@ -587,3 +588,5 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 | Зона | Что |
 |---|---|
 | core | поле `GenplanFile.structures?: { text; poly }[]` (флигель СЛ; сейчас `STRUCTURES` с `TODO(core)`), капсула пина ≥ 3 знаков, озвучка проданных в имени схемы, выноски и номера без круга (30 §30.14.1); напоминание — `genplan --check` в prebuild, файл и якорь блока ТХ (`.builds/inbox/core.md`) |
+
+- accept 2026-11-10 15:06 · `8d65b66` · verify --zone plans: ✅ зелёный (dist-report/verify.md)
