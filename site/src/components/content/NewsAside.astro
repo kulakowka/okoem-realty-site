@@ -1,0 +1,113 @@
+---
+// «По теме» новости T22 (20 §20.17): ZhkCard compact ЖК новости → действие по рубрике (стройка → T11, продажи → T20
+// акции, T04 или T06 у presale, компания → T14). Анкор — с объектом (50 §50.12): у одной карточки имя ЖК видно в ней
+// над кнопкой, в подписи — `span.vh` после видимого текста (label-in-name), у акции так же — её имя; у двух карточек — видимо («Ход
+// строительства ЖК «…»», имя без разрыва — tpv) → [Перезвоните мне] ◇ callback. У ЖК до
+// старта продаж — плашка D83 с микрокопи `waitlist` 70 §70.14.6: обе версии в SSR (`data-before` / `data-after` =
+// salesStart), страница передаёт дату в Base `dates.start`. У карточек цена «от …» — Dz их очередей сразу после
+// карточек (D89 п. 7, 70 §70.3.6) и Dp. ≥ 37.5em и < 64em — карточка и действия в две колонки (critical/news.css).
+import type { ZhkId } from '~/types/contracts';
+import ZhkCard from '../zhk/ZhkCard.astro';
+import Button from '../ui/Button.astro';
+import Disclaimer from '../ui/Disclaimer.astro';
+import { dateLong, zhkView } from '~/lib/catalog/indexes';
+import { getCatalog } from '~/lib/catalog/load';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import type { Article } from './articles';
+import { tpv } from './typo';
+
+interface Props {
+  article: Article;
+}
+const { article: a } = Astro.props;
+const zhks = a.projectIds.slice(0, 2).map((id) => zhkView(id as ZhkId));
+const z = zhks[0];
+const ref = z && { slug: z.slug };
+// имя ЖК в подписи: у двух карточек — видимо, у одной — `vh` после видимого текста (ЖК — в карточке над кнопкой)
+const of = (label: string, pre = ''): { label: string; vh?: string } =>
+  !z ? { label } : zhks.length > 1 ? { label: `${label} ${pre}ЖК «${z.name}»` } : { label, vh: `${pre}ЖК «${z.name}»` };
+const cta = (() => {
+  if (!z || !ref) return undefined;
+  if (a.newsKind === 'construction') return { href: ifPublished(url.hod(ref)), ...of('Ход строительства') };
+  // две акции (Н5, Н6) — разные цели: в подписи имя акции после видимого текста (50 §50.12, label-in-name)
+  if (a.newsKind === 'sales' && a.promoId) {
+    const offer = getCatalog().offers.find((o) => o.id === a.promoId);
+    if (!offer) throw new Error(`[news] ${a.slug}: нет акции «${a.promoId}»`);
+    return { href: ifPublished(url.offer(a.promoId)), label: 'Условия акции', vh: `«${offer.seoTitle}»` };
+  }
+  if (a.newsKind === 'sales' && z.saleState === 'presale') return { href: ifPublished(url.plans(ref)), ...of('Планировки') };
+  if (a.newsKind === 'sales')
+    return zhks.length > 1
+      ? { href: ifPublished(url.catalog(ref)), label: 'Готовые квартиры' }
+      : { href: ifPublished(url.catalog(ref)), ...of('Выбрать квартиру', 'в ') };
+  return { href: ifPublished(url.docs(ref)), ...of('Документы') };
+})();
+const gotovye = a.newsKind === 'sales' && zhks.length > 1 ? ifPublished(url.facet('gotovye')) : undefined;
+const action = cta && (gotovye ? { ...cta, href: gotovye } : cta.href ? cta : undefined);
+// D83: старт продаж ЖК новости ещё впереди на сборке — плашка «до / после»
+const start = a.newsKind === 'sales' ? zhks.find((x) => x.saleState === 'presale' && x.salesStart)?.salesStart : undefined;
+---
+
+<aside class="news-aside" aria-labelledby="news-aside-h">
+  <h2 id="news-aside-h" class="news-aside__title">
+    По теме
+  </h2>
+  {start && (
+    <div class="news-aside__status">
+      <p class="news-aside__lead" data-before={start}>
+        {tpv('Узнать о старте продаж первым')}
+      </p>
+      <p data-before={start}>{tpv(`Позвоним или напишем, когда откроются продажи — ${dateLong(start)}`)}</p>
+      <p data-after={start}>{tpv('Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж')}</p>
+      <button
+        class="btn btn--primary"
+        type="button"
+        commandfor="lead"
+        command="show-modal"
+        value="waitlist"
+        data-place="novosti"
+        data-before={start}
+      >
+        Сообщить о старте продаж
+      </button>
+      <button
+        class="btn btn--primary"
+        type="button"
+        commandfor="lead"
+        command="show-modal"
+        value="callback"
+        data-place="novosti"
+        data-after={start}
+      >
+        Перезвоните мне
+      </button>
+    </div>
+  )}
+  <ul class="news-aside__zhk" role="list">
+    {zhks.map((v) => (
+      <li>
+        <ZhkCard zhk={v} variant="compact" hLevel={3} />
+      </li>
+    ))}
+  </ul>
+  <div class="news-aside__legal">
+    {zhks.map((v) => (
+      <Disclaimer kind="zhk" zhk={v.id} />
+    ))}
+    <Disclaimer kind="price" variant="short" />
+  </div>
+  <div class="news-aside__actions">
+    {action && (
+      <Button href={action.href} variant={start ? 'secondary' : 'primary'} arrow>
+        {tpv(action.label)}
+        {action.vh && <span class="vh">{` ${tpv(action.vh)}`}</span>}
+      </Button>
+    )}
+    {!start && (
+      <Button variant="secondary" commandfor="lead" command="show-modal" value="callback" data-place="novosti">
+        Перезвоните мне
+      </Button>
+    )}
+  </div>
+</aside>

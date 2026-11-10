@@ -5,7 +5,19 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { goodFiles, goodPubs, page, prose, writeSite } from '../seo/fixtures/mini-site.mjs';
 import { baseContext, parsePage } from './seo-assert.mjs';
-import { SHINGLE, facetTextWords, handwrittenWords, mainText, phraseCount, run, shingles } from './uniqueness.mjs';
+import {
+  COPY_MAX,
+  SHINGLE,
+  handwrittenWords,
+  mainText,
+  mdWords,
+  phraseCount,
+  run,
+  shingles,
+  textFileOf,
+  textSource,
+  textWords,
+} from './uniqueness.mjs';
 
 type Files = Record<string, string | Buffer>;
 type Opts = Parameters<typeof baseContext>[0];
@@ -101,9 +113,18 @@ describe('uniqueness', () => {
       '[facet-text] /zhk/tihiy-zaton/kvartiry/3-komnatnye/: текст 20 слов < 80',
       '[facet-text] /kvartiry/penthausy/: нет текста (pages/kvartiry/penthausy.md)',
     ]);
-    const early = gate(undefined, { landings, ready: { content: false } }, { contentDir: dir, slugOf });
+    // до интеграции и не своя зона: текст content — △ с причиной по факту; своя зона (content) — ✗ (ревью r2·10.11)
+    const owner = (rel: string) => (rel.startsWith('src/content/') ? 'content' : null);
+    const early = gate(undefined, { landings, integrated: false, zone: 'catalog', ownerOfFile: owner }, { contentDir: dir, slugOf });
     expect(early.errors).toEqual([]);
-    expect(facetTextWords(landings[2], slugOf, dir)).toBe(160);
+    expect(early.warnings).toEqual([
+      '[words] /zhk/tihiy-zaton/: рукописных 1 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13) (в zhk/tihiy-zaton.md 1 слов < 500 — ждёт content)',
+      '[facet-text] /zhk/tihiy-zaton/kvartiry/3-komnatnye/: текст 20 слов < 80 (в zhk/tihiy-zaton.md landings.3-komnatnye 20 слов < 80 — ждёт content)',
+      '[facet-text] /kvartiry/penthausy/: нет текста (pages/kvartiry/penthausy.md) (нет текста pages/kvartiry/penthausy.md — ждёт content)',
+    ]);
+    const own = gate(undefined, { landings, integrated: false, zone: 'content', ownerOfFile: owner }, { contentDir: dir, slugOf });
+    expect(own.errors).toHaveLength(3);
+    expect(textWords(textSource(landings[2]!, slugOf)!, dir)).toBe(160);
   });
   it('mainText: без навигации, форм, карточек и крошек; phraseCount по словам', () => {
     const p = parsePage(
@@ -204,7 +225,8 @@ describe('uniqueness: ревью r2 — массовые дубли, шабло�
     dirs.push(dir);
     writeSite(
       {
-        'zhk/tihiy-zaton.md': `---\ntitle: x\nfaq: [a]\n---\n<!-- черновик -->\n${prose(480, 1)} {{d 2026-11-14}}\n`,
+        // комментарий со «>» внутри: снятый только как тег, он оставил бы 40 слов хвоста — и 521 ≥ 500
+        'zhk/tihiy-zaton.md': `---\ntitle: x\nfaq: [a]\n---\n<!-- черновик -> ${prose(40, 9)} -->\n${prose(480, 1)} {{d 2026-11-14}}\n`,
         'pages/kvartiry/index.md': `---\ntitle: x\n---\n${prose(160, 2)}\n`,
       },
       dir,
@@ -218,7 +240,7 @@ describe('uniqueness: ревью r2 — массовые дубли, шабло�
     const early = gate(undefined, { integrated: false, zone: 'complex', ownerOfFile: owner }, { contentDir: dir });
     expect(early.errors.filter((e) => e.includes('рукописн'))).toEqual([]);
     expect(early.warnings.filter((e) => e.includes('рукописн'))).toEqual([
-      '[words] /zhk/tihiy-zaton/: рукописных 481 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13) (content ещё не сдала src/content/zhk/tihiy-zaton.md)',
+      '[words] /zhk/tihiy-zaton/: рукописных 481 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13) (в zhk/tihiy-zaton.md 481 слов < 500 — ждёт content)',
     ]);
     // своя зона (content) — ✗ и до интеграции
     expect(
@@ -342,5 +364,222 @@ describe('uniqueness: границы правил r2 (живые мутанты 
     };
     expect(hw(150)).toEqual([]);
     expect(hw(149)).toEqual(['[words] /kvartiry/: рукописных 149 < 150 (src/content/pages/kvartiry/index.md, 50 §50.13)']);
+  });
+});
+
+describe('uniqueness: ревью r1 и r2 (10.11) — тексты content, границы копии и шаблона', () => {
+  const owner = (rel: string) => (rel.startsWith('src/content/') ? 'content' : null);
+  const short = (f: Files) => (f['zhk/tihiy-zaton/index.html'] = zhk('tihiy-zaton', 1).replace(prose(950, 1), prose(300, 1)));
+  const twin = (f: Files) => (f['zhk/kopiya/index.html'] = zhk('kopiya', 1));
+  const codes = (xs: string[], code: string) => xs.filter((x) => x.startsWith(`[${code}]`));
+  /** src/content: тексты двух ЖК (T03 ≥ 500) и посадочных */
+  const content = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-text-'));
+    dirs.push(dir);
+    writeSite(files, dir);
+    return dir;
+  };
+  const before = { integrated: false, zone: 'complex', ownerOfFile: owner };
+  it('textSource: T03, T15, T16 (sdacha-YYYY, /taunhausy/), T05 и T05t (landings.{тип}) — файл, ключ, минимум; прочие — null', () => {
+    expect(textSource({ t: 'T03', path: '/zhk/tihiy-zaton/' })).toEqual({ file: 'zhk/tihiy-zaton.md', need: 500 });
+    expect(textSource({ t: 'T15', path: '/kvartiry/' })).toEqual({ file: 'pages/kvartiry/index.md', need: 150 });
+    expect(textSource({ t: 'T16', path: '/kvartiry/studii/' })?.file).toBe('pages/kvartiry/studii.md');
+    expect(textSource({ t: 'T16', path: '/kvartiry/sdacha-2027/' })?.file).toBe('pages/kvartiry/sdacha.md');
+    // /taunhausy/ — T16 без «kvartiry» в пути: фасет — последний сегмент (было pages/kvartiry/.md)
+    expect(textSource({ t: 'T16', path: '/taunhausy/' })?.file).toBe('pages/kvartiry/taunhausy.md');
+    expect(textSource({ t: 'T16', path: '/taunhausy/', facet: 'taunhausy' })?.file).toBe('pages/kvartiry/taunhausy.md');
+    expect(textSource({ t: 'T05', path: '/zhk/tihiy-zaton/kvartiry/studii/' })).toEqual({
+      file: 'zhk/tihiy-zaton.md',
+      key: 'studii',
+      need: 80,
+    });
+    expect(textSource({ t: 'T05t', path: '/zhk/sosnovaya-gryada/taunhausy/' })).toEqual({
+      file: 'zhk/sosnovaya-gryada.md',
+      key: 'taunhausy',
+      need: 80,
+    });
+    // строка landings: слаг ЖК — по id
+    expect(
+      textSource({ t: 'T05', path: '/x/', zhk: 'tz', facet: '2-komnatnye' }, (id) => (id === 'tz' ? 'tihiy-zaton' : undefined))?.file,
+    ).toBe('zhk/tihiy-zaton.md');
+    expect(textSource({ t: 'T07', path: '/zhk/tihiy-zaton/planirovki/3e-72m/' })).toBeNull();
+    expect(textFileOf({ t: 'T05t', path: '/zhk/sosnovaya-gryada/taunhausy/' })).toBe('zhk/sosnovaya-gryada.md');
+  });
+  it('нет текста content: [words] и [text] — △ «нет текста … — ждёт content»; своя зона и интеграция — ✗', () => {
+    const empty = content({});
+    const r = gate((f) => (short(f), twin(f)), before, { contentDir: empty });
+    expect(codes(r.errors, 'words').filter((e) => !e.includes('рукописн'))).toEqual([]);
+    expect(codes(r.warnings, 'words')).toContain(
+      '[words] /zhk/tihiy-zaton/: слов 303 < 900 (нет текста zhk/tihiy-zaton.md — ждёт content)',
+    );
+    expect(codes(r.warnings, 'text')).toEqual([
+      expect.stringMatching(/^\[text\] \/zhk\/kopiya\/: ЖК: уникальность .* \(нет текста zhk\/kopiya\.md — ждёт content\)$/),
+    ]);
+    // копия — дефект вёрстки зоны: ✗ и без текстов content (ревью r2·10.11 P1-8)
+    expect(codes(r.errors, 'text')).toEqual([expect.stringMatching(/^\[text\] \/zhk\/tihiy-zaton\/: ЖК: копия \/zhk\/kopiya\/ /)]);
+    const own = gate((f) => (short(f), twin(f)), { ...before, zone: 'content' }, { contentDir: empty });
+    expect(codes(own.errors, 'words')).toContain('[words] /zhk/tihiy-zaton/: слов 303 < 900');
+    expect(codes(own.errors, 'text')).toHaveLength(2);
+    expect(codes(gate(short, { ownerOfFile: owner, zone: 'complex' }, { contentDir: empty }).errors, 'words')).toContain(
+      '[words] /zhk/tihiy-zaton/: слов 303 < 900',
+    );
+  });
+  it('текст content есть и полон — [words] и [text] страницы ✗ и до интеграции: зона страницы в ответе (ревью r2·10.11)', () => {
+    const full = content({
+      'zhk/tihiy-zaton.md': `---
+title: x
+---
+${prose(520, 1)}
+`,
+    });
+    const r = gate(short, before, { contentDir: full });
+    expect(codes(r.errors, 'words')).toEqual(['[words] /zhk/tihiy-zaton/: слов 303 < 900']);
+    // файл есть, но короче минимума — ждём content, причина по факту
+    const thin = content({
+      'zhk/tihiy-zaton.md': `---
+title: x
+---
+${prose(120, 1)}
+`,
+    });
+    expect(codes(gate(short, before, { contentDir: thin }).warnings, 'words')).toContain(
+      '[words] /zhk/tihiy-zaton/: слов 303 < 900 (в zhk/tihiy-zaton.md 120 слов < 500 — ждёт content)',
+    );
+  });
+  it('копия T05 при ready.content = false — ✗ (pending только по шаблону); несданный шаблон — △', () => {
+    const t05 = (slug: string, seed: number) =>
+      page({ path: `/zhk/tihiy-zaton/kvartiry/${slug}/`, title: `${slug} · демо`, h1: slug, main: `<p>${prose(300, seed)}</p>` });
+    const mut = (f: Files) => {
+      f['zhk/tihiy-zaton/kvartiry/1-komnatnye/index.html'] = t05('1-komnatnye', 9);
+      f['zhk/tihiy-zaton/kvartiry/2-komnatnye/index.html'] = t05('2-komnatnye', 9).replace('/1-komnatnye/', '/2-komnatnye/');
+    };
+    const copy = /^\[text\] \/zhk\/tihiy-zaton\/kvartiry\/[12]-komnatnye\/: ЖК × тип: копия /;
+    const r = gate(mut, { ...before, zone: 'catalog', ready: { content: false } }, { contentDir: content({}) });
+    expect(r.errors.filter((e) => copy.test(e))).toHaveLength(2);
+    const pend = gate(mut, { ...before, zone: 'catalog', delivered: (t: string | null) => t !== 'T05' }, { contentDir: content({}) });
+    expect(pend.errors.filter((e) => copy.test(e))).toEqual([]);
+    expect(pend.warnings.filter((e) => copy.test(e))).toHaveLength(2);
+  });
+  it('T16 и T05 без текста — △ по факту; страница без файла content (T07) — ✗ как была', () => {
+    const r = gate(
+      (f) => {
+        f['kvartiry/studii/index.html'] = page({
+          path: '/kvartiry/studii/',
+          title: 'Студии · демо',
+          h1: 'Студии',
+          main: `<p>${prose(99, 4)}</p>`,
+        });
+        f['zhk/tihiy-zaton/kvartiry/studii/index.html'] = page({
+          path: '/zhk/tihiy-zaton/kvartiry/studii/',
+          title: 'Студии в ЖК · демо',
+          h1: 'Студии в ЖК «Тихий затон»',
+          main: `<p>${prose(99, 5)}</p>`,
+        });
+        f['zhk/tihiy-zaton/planirovki/3e-72m/index.html'] = page({
+          path: '/zhk/tihiy-zaton/planirovki/3e-72m/',
+          title: 'Планировка · демо',
+          h1: 'Планировка 72 м²',
+          main: `<p>${prose(60, 6)}</p>`,
+        });
+      },
+      before,
+      { contentDir: content({}) },
+    );
+    expect(codes(r.warnings, 'words').sort()).toEqual([
+      '[words] /kvartiry/studii/: слов 100 < 400 (нет текста pages/kvartiry/studii.md — ждёт content)',
+      '[words] /zhk/tihiy-zaton/: нет рукописного текста src/content/zhk/tihiy-zaton.md (≥ 500 слов, 50 §50.13) (нет текста zhk/tihiy-zaton.md — ждёт content)',
+      '[words] /zhk/tihiy-zaton/kvartiry/studii/: слов 104 < 250 (нет текста zhk/tihiy-zaton.md landings.studii — ждёт content)',
+    ]);
+    expect(codes(r.errors, 'words')).toEqual(['[words] /zhk/tihiy-zaton/planirovki/3e-72m/: слов 63 < 120']);
+  });
+  it(`копия — сырая уникальность < ${COPY_MAX}: 0,07 — копия, 0,15 — уже не копия (обычная уникальность < 0,8)`, () => {
+    const w = prose(950, 1).split(' ');
+    const near = (m: number) =>
+      codes(
+        gate(
+          (f) => (f['zhk/pochti/index.html'] = zhk('pochti', 1).replace(prose(950, 1), `${w.slice(0, m).join(' ')} ${prose(950 - m, 77)}`)),
+        ).errors,
+        'text',
+      );
+    expect(COPY_MAX).toBe(0.1);
+    expect(near(880)).toEqual([
+      '[text] /zhk/pochti/: ЖК: копия /zhk/tihiy-zaton/ — сырой текст совпал на 92 % (уникальность 0.08)',
+      '[text] /zhk/tihiy-zaton/: ЖК: копия /zhk/pochti/ — сырой текст совпал на 92 % (уникальность 0.08)',
+    ]);
+    expect(near(808)).toEqual([
+      '[text] /zhk/pochti/: ЖК: уникальность против /zhk/tihiy-zaton/ 0.15 < 0.8',
+      '[text] /zhk/tihiy-zaton/: ЖК: уникальность против /zhk/pochti/ 0.16 < 0.8',
+    ]);
+  });
+  it('шаблон группы — только от 4 страниц: общий блок у 3 из 3 ЖК не фильтруется — уникальность < 0,8', () => {
+    const block = prose(400, 600);
+    const r = gate((f) => {
+      // ещё 4 i-страницы: блок на 3 из 9 < половины сайта — его отсекает только правило группы
+      ['o-kompanii', 'kontakty', 'dokumenty', 'ipoteka'].forEach((x, i) => {
+        f[`${x}/index.html`] = page({ path: `/${x}/`, title: `${x} · демо`, h1: x, main: `<p>${prose(200, 40 + i)}</p>` });
+      });
+      f['zhk/tihiy-zaton/index.html'] = zhk('tihiy-zaton', 1).replace(prose(950, 1), `${prose(600, 1)} ${block}`);
+      f['zhk/vtoroy/index.html'] = zhk('vtoroy', 2).replace(prose(950, 2), `${prose(600, 2)} ${block}`);
+      f['zhk/tretiy/index.html'] = zhk('tretiy', 3).replace(prose(950, 3), `${prose(600, 3)} ${block}`);
+    });
+    const t = codes(r.errors, 'text');
+    expect(t).toHaveLength(6); // 3 × 2 пары
+    expect(t.every((e) => /уникальность против .* 0\.[3-7]\d < 0\.8$/.test(e))).toBe(true);
+  });
+  it('mdWords: токен данных — одно слово, с кириллицей в аргументах и {{…}} (ревью r3·10.11, мутант U8)', () => {
+    expect(mdWords('Квартиры {lots.plans|планировка,планировки,планировок} в продаже')).toBe(4);
+    expect(mdWords('от {lots.min|млн} до {lots.max|млн} млн ₽')).toBe(5); // «₽» — не слово
+    expect(mdWords('Площадь {lots.area} и {zhk.name}.')).toBe(4);
+    expect(mdWords('Сдача {{d 2027-09-30 q}} и {{verified}}')).toBe(4);
+    expect(mdWords('Сдача {{ d 2027-09-30 }} весной')).toBe(3); // {{…}} с пробелами — тоже один токен
+    // токен не пересекает строку и фигурные скобки: «{a} текст {b}» — два токена и слово между ними
+    expect(mdWords('{lots.count} квартир\nи {lots.min|млн}')).toBe(4);
+    expect(mdWords('{lots.count} и {lots.min}')).toBe(3);
+  });
+  it('рукописные T03/T15 — по файлу content для каждой страницы published(), и без страницы в сборке (ревью r3·10.11)', () => {
+    const pubs = goodPubs().set('/zhk/drugoy/', {
+      path: '/zhk/drugoy/',
+      t: 'T03',
+      ix: 'i',
+      canonical: '/zhk/drugoy/',
+      label: 'ЖК',
+      ctx: {},
+    });
+    const dir = content({
+      'zhk/tihiy-zaton.md': `---\ntitle: x\n---\n${prose(520, 1)}\n`,
+      'zhk/drugoy.md': `---\ntitle: x\n---\n${prose(470, 2)} {lots.plans|планировка,планировки,планировок}\n`,
+    });
+    const hw = (o: Opts) => {
+      const r = gate(undefined, { pubs, ...o }, { contentDir: dir });
+      return { e: codes(r.errors, 'words'), w: codes(r.warnings, 'words') };
+    };
+    const MSG = '[words] /zhk/drugoy/: рукописных 471 < 500 (src/content/zhk/drugoy.md, 50 §50.13)';
+    // зона content (своя) — ✗ в её accept, хотя T03 drugoy в сборке нет
+    expect(hw({ integrated: false, zone: 'content', ownerOfFile: owner })).toEqual({ e: [MSG], w: [] });
+    // чужая зона до интеграции — △ с причиной; интеграция — ✗
+    expect(hw({ integrated: false, zone: 'complex', ownerOfFile: owner }).w).toEqual([
+      `${MSG} (в zhk/drugoy.md 471 слов < 500 — ждёт content)`,
+    ]);
+    expect(hw({ integrated: true, zone: 'complex', ownerOfFile: owner }).e).toEqual([MSG]);
+    // несданный шаблон T03 тексту content не помеха: ✗ у content остаётся
+    expect(hw({ integrated: false, zone: 'content', ownerOfFile: owner, delivered: (t: string | null) => t !== 'T03' }).e).toEqual([MSG]);
+  });
+  it('шахматка по контракту: сетка <chess-grid>, таблица chess-t и строки списка лотов — не текст; «О корпусе» — текст', () => {
+    const p = parsePage(
+      '<html><body><main><section class="chess-hero"><h1>Шахматка корпуса</h1></section>' +
+        '<chess-grid><div class="chess-tools">Фильтр этажей</div><table class="chess-t"><tr><td>Кв. 1</td></tr></table></chess-grid>' +
+        '<section class="chess-list"><h2>Свободные</h2><ul><li class="chess-list__i"><a href="/l/">Кв. 2</a> · 64 м²</li></ul></section>' +
+        '<table class="chess-t chess-t--n6"><tr><td>Кв. 3</td></tr></table>' +
+        '<section class="chess-about"><p>Корпус один стоит у воды</p></section></main></body></html>',
+      '/zhk/tz/shahmatka/',
+    );
+    expect(mainText(p).replace(/\s+/g, ' ').trim()).toBe('Шахматка корпуса Свободные Корпус один стоит у воды');
+  });
+  it('handwrittenWords: адрес ссылки [текст](url) и комментарий — не слова', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-hwurl-'));
+    dirs.push(dir);
+    const links = ' [первый](/zhk/tihiy-zaton/kvartiry/studii/ploshchad/) и [второй](/kvartiry/sdacha-2027/raz/dva/tri/)';
+    writeSite({ 'a.md': `---\ntitle: x\n---\n${prose(10, 1)}${links}\n<!-- раз > два три -->\n` }, dir);
+    expect(handwrittenWords(join(dir, 'a.md'))).toBe(13);
   });
 });

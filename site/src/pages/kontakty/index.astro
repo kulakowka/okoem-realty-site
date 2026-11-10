@@ -1,0 +1,219 @@
+---
+// T27 /kontakty/ (§4.1, 20 §20.19, 80 §80.1, §80.9, D64, D81): hero — крошки, H1 meta('T27') .main «Контакты» +
+// .rest в 2–3 строки (с 37.5em — кегль лида, как у прочих T27), номер ◀ (`tel:`, бар прячется) и карточка офиса
+// продаж: ≥ 64em — справа, hero split 7/5 (ревью r3 design P2-7), ниже — под ◀ (имя — H2 страницы Onest; адрес,
+// часы; телефон, MAX, ВК, почта текстом последней строкой; «Написать или позвонить» → #napisat). LCP — h1 на всех
+// ширинах: в первом экране только hero. Павильоны ТЗ, ОЯ и зал ВЛ
+// (company.salesOffices; зал — запись ◇ `viewing` showroom) — до «Как добраться»: схема 4:3 (lazy, plans) сразу за
+// полосой офиса вставала в 1Э 1350 × 940 и выше и становилась LCP (ревью r1 perf P0-1); порядок 20 §20.19 — просьба D
+// у core. «Как добраться» #marshrut: схема портфеля 4:3 целиком + список пинов (номер в кружке цвета ЖК → страница ЖК,
+// «●» — офис продаж), демо — без точного адреса и Яндекс Карт (D64, 70 §70.14.5: и в подсказке такси); кадр офиса
+// G-OFFICE 21:9 (lazy, метка ИИ — <Img>); строка D81 «Сайт и офис продаж — … (агент застройщиков)» + «Реквизиты →»
+// (застройщики по очередям — Dz подвала той же страницы, второй раз не повторяем; ревью r2 design P2-11) и B14
+// `callback` (место final, сбоку ≥ 64em — «Или позвоните сами»). Бар — kontakty. JSON-LD — graph('T27').
+import '~/styles/forms/critical/contact.css';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
+import { t27Meta } from '~/components/forms/page-meta';
+import LocationScheme from '~/components/location/LocationScheme.astro';
+import Icon from '~/components/ui/Icon.astro';
+import Img from '~/components/ui/Img.astro';
+import { company, SITE_DEMO, zhkById } from '~/components/layout/chrome-data';
+import { OFFICE_IMG } from '~/components/forms/office-img';
+import { addr } from '~/components/forms/forms.config';
+import { hoursText } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
+import { locationPins } from '~/lib/plan/location';
+import { isPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import type { ZhkId } from '~/types/contracts';
+
+const { m, h1, jsonld } = t27Meta(
+  Astro.url.pathname,
+  'Офис продаж в Москве, павильоны в жилых комплексах и демонстрационный зал',
+  Astro.site,
+);
+const hours = `${hoursText(company.hours)} по Москве`;
+const Hours = hours[0]?.toUpperCase() + hours.slice(1);
+const main = company.salesOffices.find((o) => o.id === 'office-main')!;
+const points = company.salesOffices.filter((o) => o.id !== main.id);
+const ext = SITE_DEMO ? {} : { target: '_blank', rel: 'noopener' };
+const rekvizity = `${url.company('o-kompanii')}#rekvizity`;
+// Список пинов схемы портфеля — номер и цвет ЖК, как на схеме (LocationScheme: «+ HTML-список у страницы»)
+const pins = locationPins('portfolio').flatMap((p) => {
+  const z = p.n && p.zhk ? zhkById(p.zhk) : undefined;
+  return z ? [{ n: p.n!, z }] : [];
+});
+---
+
+<Base page="ui" barProfile="kontakty" leadForms={['viewing']}>
+  <Head slot="head" {...m} h1={h1} jsonld={jsonld} />
+  <section class="site-hero container contact-split" slot="hero">
+    <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Контакты' }]} />
+    <h1 class="contact-h1">
+      <span class="main">{tp(h1.main)}</span> <span class="rest">{tp(h1.rest)}</span>
+    </h1>
+    <a class="btn btn--primary btn--l" href={telHref(company.phone)} data-hero-cta data-place="kontakty">
+      <Icon name="phone" />
+      {phoneText(company.phone)}
+    </a>
+    <div class="contact-office" data-place="kontakty">
+      <div class="contact-office__id">
+        <h2 class="contact-office__name" id="kontakty-office">
+          {tp(main.name)}
+        </h2>
+        <address class="contact-office__addr">{addr(main.address)}</address>
+        <p class="contact-office__hours">
+          <Icon name="clock" />
+          {Hours}
+        </p>
+      </div>
+      <ul class="contact-office__list" role="list">
+        <li>
+          <a class="num" href={telHref(company.phone)}>
+            <Icon name="phone" />
+            {phoneText(company.phone)}
+          </a>
+        </li>
+        <li>
+          <a href={company.channels.max.url} data-msg={SITE_DEMO ? undefined : 'max'} {...ext}>
+            <Icon name="max" />
+            Написать в MAX
+          </a>
+        </li>
+        <li>
+          <a href={company.channels.vk.url} data-msg={SITE_DEMO ? undefined : 'vk'} {...ext}>
+            <Icon name="vk" />
+            Написать во ВКонтакте
+          </a>
+        </li>
+        <li>
+          {/* почта — текстом, без иконки (30 §30.15), последней строкой и без отступа под иконку (ревью r3 design P2-15) */}
+          <a href={`mailto:${company.email.sales}`}>{company.email.sales}</a>
+        </li>
+      </ul>
+      <button class="btn btn--secondary contact-office__write" type="button" commandfor="napisat" command="show-modal">
+        Написать или позвонить
+      </button>
+    </div>
+  </section>
+
+  <section class="contact-points container" aria-labelledby="kontakty-points">
+    <h2 id="kontakty-points">{tp('Павильоны в ЖК и демонстрационный\u00a0зал')}</h2>
+    <ul class="contact-points__list" role="list">
+      {points.map((o) => {
+        const z = zhkById(o.projectIds[0] as ZhkId);
+        return (
+          <li class:list={['contact-point', z && `zhk--${z.id}`]}>
+            <div class="contact-point__txt">
+              {z && (
+                <a class="contact-point__zhk" href={url.zhk(z)}>
+                  {tp(`ЖК «${z.name}»`)}
+                </a>
+              )}
+              <h3>{tp(o.name)}</h3>
+              <p>{addr(o.address)}</p>
+              <p class="contact-point__hours">
+                <Icon name="clock" />
+                {Hours}
+              </p>
+            </div>
+            {o.showroom && z && (
+              <button
+                class="btn btn--secondary contact-point__btn"
+                type="button"
+                commandfor="lead"
+                command="show-modal"
+                value="viewing"
+                data-place="kontakty"
+                data-ctx={JSON.stringify({ zhk: z.id, format: 'showroom' })}
+              >
+                {tp('Записаться в демонстрационный зал')}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+
+  <section class="contact-route container" id="marshrut" aria-labelledby="kontakty-route">
+    <h2 id="kontakty-route">Как добраться</h2>
+    <div class="contact-route__map">
+      <LocationScheme zhk="portfolio" variant="portfolio" />
+    </div>
+    <div class="contact-route__text">
+      <ol class="contact-route__pins" role="list" aria-label="Обозначения на схеме">
+        {pins.map(({ n, z }) => (
+          <li class={`zhk--${z.id}`}>
+            <span class="contact-route__n" aria-hidden="true">
+              {n}
+            </span>
+            <a href={url.zhk(z)}>
+              <span class="vh">{`${n} — `}</span>
+              {tp(`ЖК «${z.name}»`)}
+            </a>
+          </li>
+        ))}
+        <li>
+          <span class="contact-route__n contact-route__n--o" aria-hidden="true"></span>
+          <span>{tp(main.name)}</span>
+        </li>
+      </ol>
+      <p class="contact-route__note">Район на карте · демо, точного адреса нет</p>
+      <div class="contact-route__ways">
+        <div>
+          <h3>На машине</h3>
+          <p>{tp('Парковка для гостей — у входа в офис. Перед встречей менеджер пришлёт ориентиры и подскажет, где оставить машину.')}</p>
+        </div>
+        <div>
+          <h3>На метро и такси</h3>
+          <p>
+            {/* демо: адреса офиса на карте нет (D64, 70 §70.14.5) — и в подсказке такси его нет */}
+            {tp(
+              SITE_DEMO
+                ? 'Ближайшую станцию метро, выход и адрес для такси менеджер пришлёт вместе с ориентирами.'
+                : `Ближайшую станцию метро и выход менеджер пришлёт вместе с ориентирами. В такси укажите «${main.address.replace(/^Москва, /, '')}».`,
+            )}
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="contact-photo container">
+    <Img id="G-OFFICE" sizes={OFFICE_IMG.band} />
+  </div>
+
+  <section class="contact-legal container" aria-label="Агент застройщиков">
+    <p class="disclaimer">
+      {tp(
+        `Сайт и офис продаж — ${company.legal.name} (агент застройщиков), ${company.legal.address}, ${hoursText(company.hours)} по Москве. Договоры заключают застройщики — они указаны внизу страницы.`,
+      )}
+      {isPublished(rekvizity) && (
+        <Fragment>
+          {' '}
+          <a class="contact-legal__a" href={rekvizity}>
+            Реквизиты →
+          </a>
+        </Fragment>
+      )}
+    </p>
+  </section>
+
+  <LeadFinal form="callback" heading="Перезвоним вам" surface="alt">
+    <div class="contact-aside" slot="aside">
+      <p class="contact-aside__h">Или позвоните сами</p>
+      <a class="contact-aside__tel num" href={telHref(company.phone)}>
+        {phoneText(company.phone)}
+      </a>
+      <p class="contact-aside__hours">{Hours}</p>
+      <button class="btn btn--secondary" type="button" commandfor="napisat" command="show-modal">
+        Написать или позвонить
+      </button>
+    </div>
+  </LeadFinal>
+</Base>

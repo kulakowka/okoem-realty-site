@@ -1,0 +1,322 @@
+/* /o-kompanii/ — CSS страницы (инлайн; 20 §20.19, 70 §70.14.2): цифры, принципы, сданные дома, что строим, устройство,
+   команда, реквизиты. Вне site.css (бюджет 12 КБ br, ревью core r1 perf). */
+@layer components {
+  /* ── «О компании» (.page--show): цифры, принципы, сданные дома, что строим, устройство, команда, реквизиты ── */
+  .about-facts {
+    padding-block: 0 var(--section-y);
+  }
+  .about-facts__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-7) var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* Пункт — контейнер: число не шире своей колонки ни на какой ширине — кегль --fs-stat (30 §30.4.2), но ≤ 31cqi:
+     «100 000» антиквой ≈ 3,0 em (замер 1024, 1112, 1280: правый край числа ≤ колонки) */
+  .about-facts__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+    container-type: inline-size;
+  }
+  .about-facts__num {
+    margin: 0;
+    color: var(--color-text);
+    font: 400 min(var(--fs-stat), 31cqi) / var(--lh-stat) var(--font-serif);
+    white-space: nowrap;
+  }
+  .about-facts__pre {
+    display: block;
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+  }
+  /* строка «более» / «около» зарезервирована у всех пунктов: числа ряда — на одной базовой линии */
+  .about-facts__item:not(:has(.about-facts__pre)) .about-facts__num {
+    padding-block-start: calc(var(--fs-xs) * var(--lh-xs));
+  }
+  .about-facts__text,
+  .about-facts__note {
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .about-facts__note {
+    margin-block-start: var(--space-7);
+    color: var(--color-text-muted);
+  }
+  @media (width >= 64em) {
+    .about-facts__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .about-values__list {
+    display: grid;
+    gap: var(--space-7) var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .about-values__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+  }
+  .about-values__n {
+    color: var(--zhk-fg);
+    font: 400 var(--fs-h3s) / 1 var(--font-serif);
+  }
+  @media (width >= 37.5em) {
+    .about-values__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  /* 37.5–64em: нечётный последний — на 2 колонки, без сироты (30 §30.20 п. 9) */
+  @media (width >= 37.5em) and (width < 64em) {
+    .about-values__item:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+  /* ≥ 64em — 5 принципов рядами 2 + 3 (6 колонок), без дыры во втором ряду */
+  @media (width >= 64em) {
+    .about-values__list {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .about-values__item {
+      grid-column: span 2;
+    }
+    .about-values__list:has(> :nth-child(5):last-child) > :nth-child(-n + 2) {
+      grid-column: span 3;
+    }
+  }
+  .about-built__table {
+    margin-block-end: var(--space-5);
+    scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
+  }
+  .about-built .about-built__table :is(th, td).about-built__n {
+    text-align: end;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .about-built__lbl {
+    display: none;
+  }
+  /* ≥ 80em — таблица без переносов в номере разрешения и датах ключей; 64–80em переносятся (таблица — по ширине
+     контейнера, без прокрутки: области с фокусом нет, ключи по договору и по факту видны) */
+  @media (width >= 80em) {
+    .about-built .about-built__table :is(.about-built__c5, .about-built__c6, .about-built__c7) {
+      white-space: nowrap;
+    }
+  }
+  /* < 64em — карточка на очередь: название, где, год, числа, разрешение, ключи по договору и по факту; числа — от
+     левого края, как подписи (в таблице — вправо, tnum) */
+  @media (width < 64em) {
+    .about-built .about-built__table {
+      overflow: visible;
+    }
+    .about-built .about-built__table :is(table, tbody) {
+      display: block;
+    }
+    .about-built .about-built__table thead {
+      position: absolute;
+      overflow: hidden;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .about-built .about-built__table tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3) var(--space-4);
+      padding-block: var(--space-4);
+      border-block-start: 1px solid var(--color-border);
+    }
+    .about-built .about-built__table tbody :is(th, td) {
+      display: block;
+      block-size: auto;
+      padding: 0;
+      border: 0;
+      text-align: start;
+      white-space: normal;
+    }
+    .about-built .about-built__table tbody th,
+    .about-built .about-built__table .about-built__c5 {
+      grid-column: 1 / -1;
+    }
+    .about-built .about-built__table :is(th, td).about-built__n {
+      text-align: start;
+    }
+    .about-built .about-built__table tbody th {
+      font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+    }
+    .about-built__lbl {
+      display: block;
+      margin-block-end: 2px;
+      color: var(--color-text-muted);
+      font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+    }
+  }
+  /* 37.5–64em: в карточке 4 столбца — где, год и числа одной строкой, разрешение и ключи — второй */
+  @media (width >= 37.5em) and (width < 64em) {
+    .about-built .about-built__table tbody tr {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .about-built .about-built__table .about-built__c5 {
+      grid-column: span 2;
+    }
+  }
+  .about-built__total {
+    margin: 0;
+    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  }
+  .about-now__list {
+    display: grid;
+    gap: var(--space-6) var(--gutter);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+  .about-now__legal {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: var(--measure);
+    margin-block-start: var(--space-5);
+  }
+  /* 37.5–64em, три карточки и больше: лента — две и край третьей (кадр — по sizes пресета compact на 2 колонки; три
+     плитки по 165–221 px мельчили карточку и тянули 540–720w, ревью design и perf r2). Поле 6 px — под кольцо фокуса;
+     relative — блок-контейнер для .vh карточек. Три колонки — с 64em */
+  @media (width >= 37.5em) and (width < 64em) {
+    .about-now__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .about-now__list:has(> :nth-child(3)) {
+      position: relative;
+      display: flex;
+      gap: var(--gutter);
+      margin-inline: calc(-1 * var(--page-margin));
+      padding: 6px var(--page-margin);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--page-margin);
+      scrollbar-width: none;
+    }
+    /* клавиатура: сеткой в 2 колонки, без прокрутки — Chrome не докручивает частично видимую ссылку (≥ 32 px) */
+    .about-now__list:has(> :nth-child(3)):has(:focus-visible) {
+      display: grid;
+      margin-inline: 0;
+      padding: 0;
+      overflow-x: visible;
+    }
+    .about-now__list:has(> :nth-child(3)) > li {
+      flex: 0 0 calc((100% - var(--gutter)) / 2 - 2.5rem);
+      scroll-snap-align: start;
+    }
+  }
+  /* Мышь: колесо горизонтальную ленту не крутит — тонкая полоса прокрутки видна (тянуть, Shift + колесо), край третьей
+     карточки остаётся подсказкой (ревью design r3 P2-11); касание и тачпад — лентой без полосы */
+  @media (width >= 37.5em) and (width < 64em) and (pointer: fine) {
+    .about-now__list:has(> :nth-child(3)) {
+      padding-block-end: var(--space-4);
+      scrollbar-color: var(--color-border-strong) transparent;
+      scrollbar-width: thin;
+    }
+  }
+  @media (width >= 64em) {
+    .about-now__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .about-how__grid,
+  .about-pair__grid,
+  .about-team__grid,
+  .about-req__grid {
+    display: grid;
+    gap: var(--space-8) var(--gutter);
+    align-items: start;
+  }
+  .about-how__devs {
+    display: grid;
+    margin: 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+  .about-how__dev {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-4);
+    border-block-end: 1px solid var(--color-border);
+  }
+  .about-how__dev :is(dt, dd) {
+    margin: 0;
+  }
+  .about-how__dev dt {
+    font-weight: 500;
+  }
+  .about-how__dev dd {
+    color: var(--color-text-2);
+  }
+  .about-how__contract {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .about-pair__title {
+    margin: 0 0 var(--space-3);
+  }
+  .about-team__title {
+    margin: 0 0 var(--space-5);
+  }
+  .about-team__img img {
+    border-radius: var(--r-card);
+  }
+  .about-req__list {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+  }
+  .about-req__list :is(dt, dd) {
+    margin: 0;
+  }
+  .about-req__list dt {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .about-req__devs {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    list-style: none;
+  }
+  @media (width >= 64em) {
+    .about-how__grid,
+    .about-team__grid,
+    .about-req__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .about-how__text,
+    .about-team__img,
+    .about-req__list {
+      grid-column: 1 / span 6;
+    }
+    .about-how__devs,
+    .about-team__text,
+    .about-req__devs {
+      grid-column: 8 / -1;
+    }
+    .about-team__text {
+      align-self: center;
+    }
+    .about-pair__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}

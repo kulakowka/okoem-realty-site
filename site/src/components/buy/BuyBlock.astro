@@ -1,0 +1,38 @@
+---
+// B07 «Как купить» (20 §20.3, §20.5 T01, §20.7 T03; D50, D85 п. 4): способы покупки очередей без чисел → T18,
+// «Как работает эскроу-счёт» (не у built), «Рассчитать платёж» → /kak-kupit/ipoteka/#raschet; калькулятора нет.
+// Без zhk — все способы (T01), с zhk — способы очередей ЖК (T03), состав по стадии — buyWays() (ways.ts): рассрочка —
+// если есть у очереди sale, у presale нет брони и покупки без визита, у built — строка о ДКП без «эскроу» (70 §70.3.6).
+// Заголовок H2 и section — снаружи (SectionHeader страницы), buy.css — у страницы.
+import type { ZhkId } from '~/types/contracts';
+import { getCatalog } from '~/lib/catalog/load';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import Icon from '../ui/Icon.astro';
+import EscrowSteps from './EscrowSteps.astro';
+import WayCards from './WayCards.astro';
+import { installmentQueues } from './installment-terms';
+import { buyWays } from './ways';
+
+interface Props {
+  zhk?: ZhkId;
+}
+const { zhk } = Astro.props;
+const cat = getCatalog();
+const { cards, building, builtText } = buyWays(zhk, cat, new Set(installmentQueues(cat).map((q) => q.id)));
+---
+
+<div class="way-buy">
+  <WayCards cards={cards} cols={3} />
+  {builtText && <p class="way-buy__built">{tp(builtText)}</p>}
+  {building && <EscrowSteps hLevel={3} id={zhk ? `escrow-${zhk}` : 'escrow-h'} />}
+  <p class="way-buy__act">
+    <a class="btn btn--secondary" href={`${url.way('ipoteka')}#raschet`}>
+      Рассчитать платёж
+    </a>
+    <a class="btn btn--tertiary" href={url.kakKupit()}>
+      Все способы покупки
+      <Icon name="arrow-right" />
+    </a>
+  </p>
+</div>

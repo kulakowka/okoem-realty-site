@@ -31,6 +31,11 @@ describe('legend: сдвиг дат (10 §10.3)', () => {
     expect(l.q('2028-Q4')).toBe('2029-Q4');
     expect(legendAt('2027-02-01').q('2027-Q4')).toBe('2028-Q1');
   });
+  it('квартал — + round(Δ/91) (D7, 10 §10.3): Δ 45 — на месте, Δ 46 — следующий (посадочные sdacha-* data)', () => {
+    expect(legendAt('2026-12-16').q('2027-Q4')).toBe('2027-Q4');
+    expect(legendAt('2026-12-17').q('2027-Q4')).toBe('2028-Q1');
+    expect(legendAt('2027-01-31').q('2026-Q4')).toBe('2027-Q1'); // Δ 91
+  });
   it('мусор на входе — ошибка', () => {
     expect(() => legendAt('2026-13')).toThrow();
     expect(() => legendAt(ANCHOR).q('2027-Q5')).toThrow();
@@ -55,6 +60,26 @@ describe('legend: эпоха из env и epoch.lock', () => {
   });
   it('кривая LEGEND_EPOCH — ошибка сборки', () => {
     expect(() => epoch({ LEGEND_EPOCH: '01.11.2026' })).toThrow();
+  });
+  it('несуществующая дата — ошибка «нет такой даты», не сдвиг от соседней (ревью data r1)', () => {
+    for (const e of ['2026-02-30', '2026-04-31', '2026-13-01', '2026-00-10', '2027-02-29'])
+      expect(() => epoch({ LEGEND_EPOCH: e }), e).toThrow(`legend: нет такой даты «${e}»`);
+    expect(epoch({ LEGEND_EPOCH: '2028-02-29' })).toBe('2028-02-29');
+    expect(() => legendAt('2026-11-31')).toThrow('нет такой даты');
+  });
+  it('мусор в epoch.lock — ошибка с путём lock', () => {
+    const bad = mkdtempSync(join(tmpdir(), 'okoem-legend-bad-'));
+    mkdirSync(join(bad, 'seo'));
+    try {
+      for (const v of ['2026-02-30', 'вчера', '2026-1-01']) {
+        writeFileSync(join(bad, 'seo', 'epoch.lock'), `${v}\n`);
+        expect(() => epoch({ INDEXING_MODE: 'open', OKOEM_SITE_DIR: bad }), v).toThrow(/legend: .* в .*epoch\.lock$/);
+      }
+      writeFileSync(join(bad, 'seo', 'epoch.lock'), '\n'); // пустой lock — как его нет (scripts/seo/epoch.mjs --print)
+      expect(epoch({ INDEXING_MODE: 'open', OKOEM_SITE_DIR: bad })).toBe(ANCHOR);
+    } finally {
+      rmSync(bad, { recursive: true, force: true });
+    }
   });
 });
 

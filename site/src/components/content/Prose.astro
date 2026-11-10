@@ -1,0 +1,13 @@
+---
+// Текст зоны content на странице (B04 T03, B19 T04/T05/T15/T16): HTML конвейера render.ts в колонке ≤ 66ch.
+// `lead` — первый абзац крупнее (лид B19, 20 §20.3). Заголовки внутри — только H3 (H2 даёт страница).
+interface Props {
+  html: string;
+  /** Первый абзац — лидом */
+  lead?: boolean;
+  class?: string;
+}
+const { html, lead = false, class: cls } = Astro.props;
+---
+
+<div class:list={['prose', lead && 'prose--lead', cls]} set:html={html} />

@@ -1,83 +1,86 @@
 ---
-// Мега-меню ≥ 64em (20 §20.2.3, 30 §30.8, D77, D89 п. 6): всегда в DOM (disclosure, hidden), без цен и счётчиков.
+// Панель мега-меню ≥ 64em (20 §20.2.3, 30 §30.8, D77, D89 п. 6): одна группа, в DOM всегда (disclosure, hidden), без цен
+// и счётчиков. Стоит в <li> сразу за своей кнопкой (порядок фокуса = визуальный, APG disclosure navigation; ревью r2);
+// position: absolute от .site-header во всю ширину шапки.
 // «Проекты» — 5 × <ZhkCard variant="menu"> (complex, §7.3 Г): кадр 4:3 [320, 640] lazy, имя, «{шоссе} · {км} км»,
-// бейдж стадии; под карточками — строка ссылок со стрелкой. Прочие группы — слева название группы, обзорная ссылка
-// и CTA (у «Квартир» — «Подобрать квартиру»), справа колонки с подписью над линией горизонта (columns()).
-// Каркас ≤ 450 узлов ([chrome-dom]): панель — сама контейнер и сетка (без обёрток), подпись колонки — aria-label
-// списка, видимая через ::before (alt ""), стрелки — «→» в ::after.
+// бейдж стадии; ссылки «Все проекты · Коммерческая · Паркинг» — после карточек (64–79.99em — шестая ячейка 3 × 2).
+// Прочие группы — слева название группы, обзорная ссылка и CTA (у «Квартир» — «Подобрать квартиру»), справа колонки
+// с подписью (columns()). Каркас ≤ 450 узлов ([chrome-dom]): панель — сама контейнер и сетка (без обёрток), подпись
+// колонки — aria-label списка, видимая через ::before (alt ""), стрелки — «→» в ::after. Пункты «при нехватке»
+// («Акции», «Стройка», D116) — строками слева под обзорной ссылкой, не в чужой колонке; в колонке «В жилом комплексе» —
+// «ЖК «{name}»» (полная подпись — aria-label, футер и #menu; ревью core r2 design п. 3).
+import { tp } from '~/lib/typograf';
 import { url } from '~/lib/routes';
 import ZhkCard from '../zhk/ZhkCard.astro';
-import { columns, groups, zhkList, type NavLink } from './nav';
+import { columns, zhkList, type NavGroup, type NavLink } from './nav';
 
 interface Props {
+  group: NavGroup;
   /** На T01, T15, T16 «Подобрать квартиру» открывает #quiz */
   quiz: boolean;
 }
-const { quiz } = Astro.props;
-const zhk = zhkList();
+const { group: g, quiz } = Astro.props;
+const [overview, ...rest] = g.links;
 // «при нехватке» (D88 п. 1): пункт виден в группе, пока его нет в верхнем уровне шапки
-const narrow = (l: NavLink) => [l.narrow && 'mega__narrow', l.wide === 80 && 'mega__narrow--80'];
+const narrow = (l: NavLink) => ['mega__overview', 'mega__narrow', l.wide === 80 && 'mega__narrow--80'];
 ---
 
-{groups().map((g) => {
-  const [overview, ...rest] = g.links;
-  return (
-    <div class="mega" id={`mega-${g.key}`} hidden>
-      {g.key === 'proekty' ? (
-        <>
-          <ul class="mega__cards" role="list">
-            {zhk.map((z) => (
-              <li class="mega__card">
-                <ZhkCard zhk={z} variant="menu" />
-              </li>
-            ))}
-          </ul>
-          <ul class="mega__more" role="list">
-            {g.links.map((l) => (
-              <li>
-                <a href={l.href}>{l.label}</a>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <>
-          <p class="mega__title">{g.label}</p>
-          {overview && (
-            <a class="mega__overview" href={overview.href}>
-              {overview.label === g.label ? `${g.label} «Окоём»` : overview.label}
-            </a>
-          )}
-          {g.key === 'kvartiry' &&
-            (quiz ? (
-              <button
-                class="btn btn--secondary mega__cta"
-                type="button"
-                commandfor="quiz"
-                command="show-modal"
-                data-quiz
-                data-place="header"
-              >
-                Подобрать квартиру
-              </button>
-            ) : (
-              <a class="btn btn--secondary mega__cta" href={`${url.kvartiry()}#podbor`}>
-                Подобрать квартиру
-              </a>
-            ))}
-          <div class="mega__cols">
-            {columns(rest).map((c) => (
-              <ul class="mega__links" role="list" aria-label={c.sec}>
-                {c.links.map((l) => (
-                  <li class:list={narrow(l)}>
-                    <a href={l.href}>{l.label}</a>
-                  </li>
-                ))}
-              </ul>
-            ))}
-          </div>
-        </>
+<div class:list={['mega', `mega--${g.key}`]} id={`mega-${g.key}`} hidden>
+  {g.key === 'proekty' ? (
+    <>
+      <ul class="mega__cards" role="list">
+        {zhkList().map((z) => (
+          <li class="mega__card">
+            <ZhkCard zhk={z} variant="menu" />
+          </li>
+        ))}
+      </ul>
+      <ul class="mega__more" role="list">
+        {g.links.map((l) => (
+          <li>
+            <a href={l.href}>{l.label}</a>
+          </li>
+        ))}
+      </ul>
+    </>
+  ) : (
+    <>
+      <p class="mega__title">{g.label}</p>
+      {overview && (
+        <a class="mega__overview" href={overview.href}>
+          {overview.label === g.label ? `${g.label} «Окоём»` : overview.label}
+        </a>
       )}
-    </div>
-  );
-})}
+      {rest
+        .filter((l) => l.narrow)
+        .map((l) => (
+          <a class:list={narrow(l)} href={l.href}>
+            {l.label}
+          </a>
+        ))}
+      {g.key === 'kvartiry' &&
+        (quiz ? (
+          <button class="btn btn--secondary mega__cta" type="button" commandfor="quiz" command="show-modal" data-quiz data-place="header">
+            Подобрать квартиру
+          </button>
+        ) : (
+          <a class="btn btn--secondary mega__cta" href={`${url.kvartiry()}#podbor`}>
+            Подобрать квартиру
+          </a>
+        ))}
+      <div class="mega__cols">
+        {columns(rest.filter((l) => !l.narrow)).map((c) => (
+          <ul class="mega__links" role="list" aria-label={c.sec}>
+            {c.links.map((l) => (
+              <li>
+                <a href={l.href} aria-label={l.short && l.label}>
+                  {tp(l.short ?? l.label)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ))}
+      </div>
+    </>
+  )}
+</div>

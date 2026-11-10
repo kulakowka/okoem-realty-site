@@ -11,18 +11,25 @@ import { inlineSprite } from '../ui/icons';
 import { company } from './chrome-data';
 import MegaMenu from './MegaMenu.astro';
 import { groups, topLinks } from './nav';
+import { viewingCta, type ViewingTo } from './cta';
 
 interface Props {
   /** Прозрачная над фото-hero (T01, T03) */
   over: boolean;
   /** CTA всегда Secondary — у страницы своя sticky-кнопка (T07, T08, T08t) */
   ctaFixed: boolean;
+  /** Без ◀ в hero CTA ≥ 64em сразу Primary (с ◀ — Secondary до html.hero-passed, critical/hero.css) */
+  primary: boolean;
   /** На /zhk/vysokiy-lug/** CTA ведёт в демонстрационный зал (D9) */
   showroom: boolean;
   quiz: boolean;
+  /** «Записаться» — диалог, якорь или ссылка (80 §80.1) */
+  viewing: ViewingTo;
 }
-const { over, ctaFixed, showroom, quiz } = Astro.props;
+const { over, ctaFixed, primary, showroom, quiz, viewing } = Astro.props;
 const tel = telHref(company.phone);
+const cta = viewingCta(viewing, 'header', showroom ? '{"format":"showroom"}' : undefined);
+const Cta = cta.tag;
 ---
 
 <header class:list={['site-header', over && 'site-header--over']}>
@@ -30,7 +37,7 @@ const tel = telHref(company.phone);
     <Fragment set:html={inlineSprite()} />
   </svg>
   <div class="hdr container">
-    <a class="hdr__logo" href="/" aria-label="Окоём — на главную">
+    <a class="hdr__logo" href={url.home()} aria-label="Окоём — на главную">
       <svg class="logo" aria-hidden="true">
         <use href="#brand-wordmark"></use>
       </svg>
@@ -51,6 +58,7 @@ const tel = telHref(company.phone);
               <button class="hdr__item hdr__item--more" type="button" aria-expanded="false" aria-controls={`mega-${g.key}`}>
                 {g.label}
               </button>
+              <MegaMenu group={g} quiz={quiz} />
             </li>
           </>
         ))}
@@ -73,19 +81,13 @@ const tel = telHref(company.phone);
       <Icon name="git-compare-arrows" />
       <span class="hdr__n hdr__n--cmp" hidden></span>
     </a>
-    <button
-      class:list={['btn', 'btn--secondary', 'hdr__cta', ctaFixed && 'hdr__cta--fixed']}
-      type="button"
-      commandfor="lead"
-      command="show-modal"
-      value="viewing"
-      data-place="header"
-      data-ctx={showroom ? '{"format":"showroom"}' : undefined}
+    <Cta
+      class:list={['btn', primary && !ctaFixed ? 'btn--primary' : 'btn--secondary', 'hdr__cta', ctaFixed && 'hdr__cta--fixed']}
+      {...cta.attrs}
       aria-label={showroom ? 'Записаться в демонстрационный зал' : 'Записаться на показ'}
     >
-      Записаться<span class="hdr__cta-tail">{showroom ? 'в демонстрационный зал' : 'на показ'}</span>
-    </button>
+      Записаться<span class="hdr__cta-tail">{showroom ? ' в демонстрационный зал' : ' на показ'}</span>
+    </Cta>
     <button class="hdr__icon hdr__burger" type="button" commandfor="menu" command="show-modal" aria-label="Меню"></button>
   </div>
-  <MegaMenu quiz={quiz} />
 </header>

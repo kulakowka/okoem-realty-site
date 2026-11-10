@@ -1,0 +1,47 @@
+---
+// Оглавление статьи (20 §20.17: при ≥ 4 разделах «## »): мобайл — <details> перед текстом, ≥ 64em — липкий список
+// в боковой колонке (variant). Якоря разделов — `#razdel-{n}` (md.ts), локальные для страницы, как #q{n} на /faq/.
+// Номера «01…» — счётчиком CSS (guide.css), не разметкой: два оглавления статьи не тянут лишние узлы и байты HTML.
+import { tpv } from './typo';
+import { TOC_MIN } from './md';
+import { pluralForm } from '~/lib/plural';
+
+interface Props {
+  headings: { id: string; text: string }[];
+  variant: 'mobile' | 'desktop';
+}
+const { headings, variant } = Astro.props;
+const id = `toc-${variant}`;
+// «11 разделов», как у документа (LegalToc): одно число в tnum читалось «1 1»
+const count = `${headings.length} ${pluralForm(headings.length, ['раздел', 'раздела', 'разделов'])}`;
+---
+
+{headings.length >= TOC_MIN &&
+  (variant === 'mobile' ? (
+    <details class="guide-toc guide-toc--m">
+      <summary class="guide-toc__sum">
+        <span>Содержание</span>
+        <span class="guide-toc__n">{count}</span>
+      </summary>
+      <ol class="guide-toc__list" role="list">
+        {headings.map((h) => (
+          <li>
+            <a href={`#${h.id}`}>{tpv(h.text)}</a>
+          </li>
+        ))}
+      </ol>
+    </details>
+  ) : (
+    <nav class="guide-toc guide-toc--d" aria-labelledby={id}>
+      <h2 id={id} class="guide-toc__title">
+        Содержание
+      </h2>
+      <ol class="guide-toc__list" role="list">
+        {headings.map((h) => (
+          <li>
+            <a href={`#${h.id}`}>{tpv(h.text)}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  ))}

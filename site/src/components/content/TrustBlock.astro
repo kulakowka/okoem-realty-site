@@ -1,0 +1,68 @@
+---
+// B18 «Проверьте нас сами» (20 §20.3, D100, D55, 70 §70.7): ключи по N из N очередей не позже срока по договору и
+// «передано N» — из companyFacts() → /o-kompanii/#sdannye; гарантии по договору и минимум по закону; эскроу без чисел
+// → /kak-kupit/eskrou/. Цифр-литералов нет, цен и счётчиков «в продаже» нет — Dz не нужен.
+import SectionHeader from '../ui/SectionHeader.astro';
+import Icon from '../ui/Icon.astro';
+import { companyFacts } from '~/lib/catalog/indexes';
+import { company } from '~/components/layout/chrome-data';
+import { formatNumber } from '~/lib/format';
+import { FORMS, pluralForm } from '~/lib/plural';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tpv } from './typo';
+import { listText } from './dict';
+
+interface Props {
+  /** Фон блока по столбцу «Фон» 20 */
+  surface?: 'base' | 'alt' | 'tint';
+  id?: string;
+}
+const { surface = 'base', id = 'proverte-nas' } = Astro.props;
+const f = companyFacts();
+const w = company.warranty;
+const years = (n: number) => pluralForm(n, FORMS.year);
+const sdannye = ifPublished(url.company('o-kompanii'));
+const eskrou = ifPublished(url.way('eskrou'));
+const items = [
+  {
+    num: `${f.keys.onTime} из ${f.keys.total}`,
+    text: 'очередей — ключи переданы не позже срока по договору',
+    link: sdannye && { href: `${sdannye}#sdannye`, label: 'Сроки по каждой очереди' },
+  },
+  {
+    num: formatNumber(f.handedOver, { group4: false }),
+    text: 'столько квартир и таунхаусов в сданных домах передано владельцам',
+    link: sdannye && { href: `${sdannye}#sdannye`, label: 'Сданные дома' },
+  },
+  {
+    num: `${w.structureYears} / ${w.equipmentYears} / ${w.finishYears}`,
+    text: `${years(w.finishYears)} гарантии по договору на дом, оборудование и отделку; закон требует не меньше ${listText(w.lawMin)} ${pluralForm(w.lawMin.at(-1) ?? 1, ['года', 'лет', 'лет'])}`,
+  },
+  {
+    num: 'Эскроу',
+    text: 'деньги за квартиру в строящемся доме до ввода хранятся на счёте в банке, а не у застройщика',
+    link: eskrou && { href: eskrou, label: 'Как работает эскроу' },
+  },
+];
+---
+
+<section class:list={['section', 'about-trust', surface !== 'base' && `surface--${surface}`]} aria-labelledby={id}>
+  <div class="container">
+    <SectionHeader title="Проверьте нас сами" id={id} />
+    <ul class="about-trust__list" role="list">
+      {items.map((i) => (
+        <li class="about-trust__item">
+          {i.num && <p class="about-trust__num num">{i.num}</p>}
+          <p class="about-trust__text">{tpv(i.text)}</p>
+          {i.link && (
+            <a class="about-trust__link" href={i.link.href}>
+              {tpv(i.link.label)}
+              <Icon name="arrow-right" />
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

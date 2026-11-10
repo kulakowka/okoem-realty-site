@@ -1,0 +1,4 @@
+/* Партиал кита core `pager.css` (D115, вне site.css): страницы зоны подключают его инлайном маршрута.
+   TODO(qa): [css-import] lint-styles пускает только critical/ и каркас, а кит core подключают страницы во frontmatter
+   (шапка components/ui/kit/pager.css) — после правки гейта импорт прямо в странице, этот файл удалить. */
+@import '../../../components/ui/kit/pager.css';

@@ -1,0 +1,43 @@
+---
+// Страница ленты T21 /novosti/ и T21p /novosti/stranica-{n}/ (20 §20.17, 50 §50.8): крошки → H1 «Новости» (Text-hero
+// на критическом .site-hero) → чипы рубрик и NewsCard (первая карточка — LCP ленты, ≥ 64em — на 2 колонки) → B14
+// `subscribe` «Новости «Окоёма»» (convert, микрокопи 70 §70.14.6). Мета — meta('T21'|'T21p') core; JSON-LD — graph()
+// с пунктами ленты (CollectionPage + ItemList, 50 §50.9). Критический CSS ленты (critical/feed.css) импортируют
+// страницы (lint-styles [css-import]).
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import LeadForm from '~/components/forms/LeadForm.astro';
+import NewsList from './NewsList.astro';
+import TextHero from './TextHero.astro';
+import { newsArticles } from './content';
+import { newsPage, newsPages } from './articles';
+import { graph } from '~/lib/schema';
+import { meta } from '~/lib/seo';
+import { tpv } from './typo';
+
+interface Props {
+  page: number;
+}
+const { page } = Astro.props;
+const path = Astro.url.pathname;
+const all = await newsArticles();
+const items = newsPage(all, page);
+const pages = newsPages(all);
+const t = page === 1 ? 'T21' : 'T21p';
+// пункты ItemList = видимые заголовки карточек страницы ([jsonld-visible], D120)
+const ctx = { path, n: page, items: items.map((a) => ({ url: a.url, name: a.title })) };
+const m = meta(t, ctx);
+---
+
+<Base page="ui" barProfile="default" leadForms={['subscribe']}>
+  <Head slot="head" {...m} jsonld={graph(t, ctx)} />
+  <TextHero slot="hero" path={path} h1={m.h1.main} rest={m.h1.rest} />
+
+  <NewsList items={items} page={page} pages={pages} />
+
+  <section class="section news-sub surface--alt" aria-label="Подписка на новости">
+    <div class="container news-sub__inner">
+      <LeadForm form="subscribe" mode="inline" place="novosti" heading={tpv('Новости «Окоёма»')} />
+    </div>
+  </section>
+</Base>

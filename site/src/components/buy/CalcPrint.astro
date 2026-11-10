@@ -1,0 +1,18 @@
+---
+// Строка печати вместо секции расчёта (70 §70.15.5, D85 п. 7): в печати весь [data-ad] скрыт, видна «Расчёт ипотеки —
+// на странице {url}#raschet». Ставят сами MortgageSection и InstallmentSection — одна строка на всех страницах с расчётом
+// (T18, Г1, <Raschet> лота). Адрес — как canonical у Head: PUBLIC_SITE_URL + путь страницы.
+import { PUBLIC_SITE_URL } from 'astro:env/client';
+import { canonical } from '~/lib/seo';
+
+interface Props {
+  /** «Расчёт ипотеки» / «Расчёт рассрочки» */
+  what: string;
+  /** id секции расчёта */
+  id: string;
+}
+const { what, id } = Astro.props;
+const site = (PUBLIC_SITE_URL ?? Astro.site?.href ?? 'https://localhost').replace(/\/$/, '');
+---
+
+<p class="calc-print">{`${what} — на странице ${canonical(site, Astro.url.pathname)}#${id}`}</p>

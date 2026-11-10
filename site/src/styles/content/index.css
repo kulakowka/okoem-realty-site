@@ -1,2 +1,427 @@
-/* content (§7.2, 60 §60.7): тексты, новости, журнал, FAQ, юр. документы — вход site.css.
-   TODO(content): стили зоны. */
+/* content (§7.2, 60 §60.7; вход site.css): то, что встречается на страницах разных зон и шаблонов, — тексты (.prose —
+   B04, B19, статьи), B13 (.faq-block, .faq-item), B18 (.about-trust), NewsCard и ленты (.news-card, .news-list — B16,
+   T21, T23), призывы в конце страниц (.guide-cta, .about-cta). Страничное — инлайном в critical/: article (T22, T23a),
+   guide (T23a), faq (/faq/), company (/o-kompanii/), about (/o-proekte/, /vladelcam/) — бюджет site.css 12 КБ br.
+   Префиксы зоны — prose, news, guide, faq, legal, about (zones.json); классы core — только в разметке. */
+@layer components {
+  /* ── Текст: колонка ≤ 66ch, абзацы по --fs-body, подзаголовки H3 (H2 — у страницы) ── */
+  .prose {
+    min-inline-size: 0; /* в гридах: таблица в регионе прокрутки не раздвигает колонку */
+    max-inline-size: var(--measure);
+    color: var(--color-text-2);
+  }
+  .prose > * {
+    margin-block: 0;
+  }
+  /* Длинное чтение: строка текста ≈ 68 знаков — 36em (66ch гротеска Onest — 81–87 знаков, ревью design r2); 66ch —
+     потолок колонки: кадры и таблицы — по ней. em — кегль самого блока: заголовки не сужаются */
+  :where(.prose) > :is(p, ul, ol, h2, h3, [data-before], [data-after]) {
+    max-inline-size: 36em;
+  }
+  .prose > * + * {
+    margin-block-start: var(--space-4);
+  }
+  .prose > h3 {
+    margin-block-start: var(--space-8);
+    color: var(--color-text);
+  }
+  .prose > h3 + * {
+    margin-block-start: var(--space-3);
+  }
+  /* :where — список страницы (`.about-demo__list ul`, шаги /vladelcam/) перебивает отступ без гонки порядка файлов */
+  :where(.prose) ul {
+    display: grid;
+    gap: var(--space-2);
+    padding-inline-start: 1.25em;
+  }
+  .prose strong {
+    color: var(--color-text);
+  }
+  .prose--lead > p:first-child {
+    color: var(--color-text);
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
+  }
+  /* Статья: разделы H2 с якорем (оглавление) — с линией сверху; таблицы — opt/prose__table.css (T23a, T28d) */
+  .prose > h2 {
+    margin-block-start: var(--space-10);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border);
+    color: var(--color-text);
+    scroll-margin-block-start: calc(var(--header-h) + var(--space-5));
+  }
+  .prose > h2:first-child {
+    margin-block-start: 0;
+  }
+  .prose > h2 + h3 {
+    margin-block-start: var(--space-6);
+  }
+  .prose > h2 + * {
+    margin-block-start: var(--space-4);
+  }
+  .prose li > strong:first-child {
+    color: var(--color-text);
+  }
+
+  /* ── Вопрос-аккордеон (30 §30.7.2: summary ≥ 56, шеврон 20, рамка-низ chalk-300; 40 §40.6.6 M25) ── */
+  .faq-item {
+    border-block-end: 1px solid var(--color-border);
+    scroll-margin-block-start: var(--space-4);
+  }
+  .faq-item__q {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20px;
+    align-items: center;
+    gap: var(--space-4);
+    min-block-size: 56px;
+    padding-block: var(--space-3);
+    cursor: pointer;
+    list-style: none;
+  }
+  .faq-item__q::-webkit-details-marker {
+    display: none;
+  }
+  .faq-item__title {
+    margin: 0;
+    color: var(--color-text);
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+    text-wrap: pretty;
+  }
+  /* шеврон 20 × 20 (как chevron-down кита: 10 px, линия 1,5) — рамкой псевдоэлемента в колонке 20 px */
+  .faq-item__q::after {
+    content: '';
+    justify-self: center;
+    inline-size: 7px;
+    block-size: 7px;
+    border: solid var(--stone-700);
+    border-width: 0 1.5px 1.5px 0;
+    translate: 0 -2px;
+    rotate: 45deg;
+  }
+  .faq-item[open] > .faq-item__q::after {
+    translate: 0 2px;
+    rotate: 225deg;
+  }
+  .faq-item__a {
+    max-inline-size: min(var(--measure), 36em);
+    padding-block-end: var(--space-5);
+    color: var(--color-text-2);
+  }
+  .faq-item__a > * {
+    margin-block: 0;
+  }
+  .faq-item__a > * + * {
+    margin-block-start: var(--space-3);
+  }
+  /* Переход по якорю #q{n}: вопрос отмечен полосой слева — видно, о каком речь, пока он закрыт */
+  .faq-item:target {
+    box-shadow: inset 3px 0 var(--color-primary);
+    padding-inline-start: var(--space-4);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .faq-item__q:hover .faq-item__title {
+      color: var(--color-link);
+    }
+    .faq-item__q:hover::after {
+      border-color: var(--color-text);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .faq-item__q::after {
+      transition:
+        rotate var(--dur-2) var(--ease-in-out),
+        translate var(--dur-2) var(--ease-in-out);
+    }
+    .faq-item__title {
+      transition: color var(--dur-2) var(--ease-out);
+    }
+    @supports selector(::details-content) {
+      .faq-item {
+        interpolate-size: allow-keywords;
+      }
+      /* clip без clip-margin обрезал бы кольцо фокуса ссылок в ответе (30 §30.6) */
+      .faq-item::details-content {
+        block-size: 0;
+        overflow: clip;
+        overflow-clip-margin: 6px;
+        transition:
+          block-size var(--dur-3) var(--ease-in-out),
+          content-visibility var(--dur-3) allow-discrete;
+      }
+      .faq-item[open]::details-content {
+        block-size: auto;
+      }
+    }
+  }
+  @media (forced-colors: active) {
+    .faq-item:target {
+      outline: 2px solid CanvasText;
+      box-shadow: none;
+    }
+  }
+
+  /* ── B13 на страницах зон: H2 → список вопросов → «Все вопросы и ответы о покупке» ── */
+  .faq-block__inner {
+    display: grid;
+    gap: var(--space-6);
+  }
+  .faq-block__title {
+    margin: 0;
+  }
+  .faq-block__list {
+    max-inline-size: 52rem;
+    border-block-start: 1px solid var(--color-border);
+  }
+  .faq-block__more {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: start;
+    min-block-size: var(--control-tap);
+    font-weight: 500;
+  }
+  .faq-block__more svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  @media (width >= 64em) {
+    .faq-block__inner {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      align-items: start;
+    }
+    .faq-block__title {
+      grid-column: 1 / span 4;
+    }
+    .faq-block__list,
+    .faq-block__more {
+      grid-column: 5 / -1;
+    }
+    /* `cols="3"` — под сетку страниц «заголовок 3/12 — текст 4/12» (/vladelcam/): один левый край с блоками выше */
+    .faq-block--3 .faq-block__title {
+      grid-column: 1 / span 3;
+    }
+    .faq-block--3 :is(.faq-block__list, .faq-block__more) {
+      grid-column: 4 / -1;
+    }
+  }
+
+  /* ── B18 «Проверьте нас сами» (20 §20.3): 4 факта — крупная цифра антиквой, подпись, ссылка на доказательство ── */
+  .about-trust__list {
+    display: grid;
+    gap: var(--space-7) var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .about-trust__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+  }
+  .about-trust__num {
+    margin: 0;
+    color: var(--color-text);
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    white-space: nowrap;
+  }
+  .about-trust__text {
+    max-inline-size: 22rem;
+    margin: 0;
+    color: var(--color-text-2);
+  }
+  .about-trust__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: start;
+    min-block-size: var(--control-tap-chip);
+    font-weight: 500;
+  }
+  .about-trust__link svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  /* ≥ 37.5em — пункт на 3 строки родителя (subgrid): числа, подписи и ссылки соседей — на одной высоте */
+  @media (width >= 37.5em) {
+    .about-trust__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .about-trust__item {
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+      row-gap: var(--space-3);
+    }
+  }
+  @media (width >= 64em) {
+    .about-trust__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* ── Новости и журнал: NewsCard (30 §30.9.3, M6) — плитка 4:3; в ленте на мобайле — первая плиткой, прочие строкой.
+     Вид строки карточка берёт из переменных пункта списка (--nc-*): ленту T21 с выбранной рубрикой critical/feed.css
+     переключает одним правилом — плиткой становится первая видимая карточка ── */
+  .news-list {
+    display: grid;
+    gap: var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .news-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--nc-cols, minmax(0, 1fr));
+    align-content: start;
+    gap: var(--space-4);
+  }
+  .news-card__media {
+    overflow: clip;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--nc-r, var(--r-card));
+  }
+  .news-card__media img {
+    block-size: 100%;
+    object-fit: cover;
+  }
+  .news-card__body {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+  }
+  .news-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin: 0;
+    color: var(--stone-700);
+    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+  }
+  .news-card__title {
+    margin: 0;
+    font: 500 var(--nc-fs, var(--fs-h4)) / var(--nc-lh, var(--lh-h4)) var(--font-sans);
+    text-wrap: pretty;
+  }
+  /* ≤ 3 строк — клэмп у самой ссылки: свой overflow не срезает её кольцо фокуса, а у предков overflow нет (30 §30.6) */
+  .news-card__link {
+    display: -webkit-box;
+    overflow: hidden;
+    border-radius: var(--r-control);
+    color: var(--color-text);
+    text-decoration: none;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+  .news-card__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-raised);
+  }
+  /* Кольцо фокуса — у самой ссылки (base.css, 30 §30.6); рамка карточки показывает всю зону нажатия */
+  .news-card:has(.news-card__link:focus-visible) {
+    outline: 2px solid var(--ink-900);
+    outline-offset: var(--space-2);
+    border-radius: var(--r-card);
+  }
+  .news-card__lead {
+    display: var(--nc-lead, -webkit-box);
+    overflow: hidden;
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .news-card:hover .news-card__link {
+      color: var(--color-link);
+      text-decoration: underline 1px;
+      text-underline-offset: 0.2em;
+    }
+  }
+  /* M6 (40 §40.6): зум кадра — по наведению и по фокусу ссылки карточки (клавиатура) */
+  @media (prefers-reduced-motion: no-preference) {
+    .news-card__media img {
+      transition: scale var(--dur-6) var(--ease-out);
+    }
+    .news-card:focus-within .news-card__media img {
+      scale: 1.03;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .news-card:hover .news-card__media img {
+      scale: 1.03;
+    }
+  }
+  /* Мобайл: в ленте и B16 — строка 96 × 72 + заголовок 16/22, лид скрыт; первая карточка — плиткой */
+  @media (width < 37.5em) {
+    :is(.news-list--feed, .news-list--block) > :not(:first-child) {
+      --nc-cols: 96px minmax(0, 1fr);
+      --nc-r: var(--r-control);
+      --nc-fs: 1rem;
+      --nc-lh: 1.375rem;
+      --nc-lead: none;
+      padding-block-start: var(--space-6);
+      border-block-start: 1px solid var(--color-border);
+    }
+  }
+  @media (width >= 37.5em) {
+    .news-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-9) var(--gutter);
+    }
+  }
+  /* 37.5–64em, нечётное число карточек: первая во всю ширину, кадр и текст рядом — без сироты (30 §30.20 п. 9) */
+  @media (width >= 37.5em) and (width < 64em) {
+    .news-list > :first-child:nth-last-child(odd) {
+      grid-column: 1 / -1;
+    }
+    .news-list > :first-child:nth-last-child(odd) .news-card {
+      --nc-cols: repeat(2, minmax(0, 1fr));
+      align-items: center;
+      column-gap: var(--gutter);
+    }
+  }
+  @media (width >= 64em) {
+    .news-list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  :is(.guide-cta__inner, .about-cta__inner) {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+  }
+  :is(.guide-cta__title, .guide-cta__text, .about-cta__title, .about-cta__text) {
+    max-inline-size: 36rem;
+    margin: 0;
+  }
+  :is(.guide-cta__actions, .about-cta__actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-block-start: var(--space-3);
+  }
+  /* Второе действие призыва — ссылка-кнопка цветом текста поверхности (Primary — одна, 30 §30.7.1) */
+  .about-cta__alt {
+    min-block-size: var(--control-tap);
+    padding-inline: var(--space-4);
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .about-cta__alt:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+}

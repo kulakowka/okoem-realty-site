@@ -65,6 +65,9 @@ export function dateText(iso: string): string {
   return `${d}${NBSP}${MONTHS_GEN[m - 1]} ${y}`;
 }
 
+/** «1 ноября 2026 года» — {x:text} юр. строк 70 (оговорки, футер, вид); мета 50 и чипы — dateText() без «года» */
+export const dateLegal = (iso: string) => `${dateText(iso)}${NBSP}года`;
+
 /** «14 ноября» — без года (чипы, тексты в пределах года) */
 export function dayMonth(iso: string): string {
   const { m, d } = parts(iso);
@@ -102,3 +105,5 @@ export interface Hours {
 }
 /** Часы работы: «ежедневно 10:00–21:00» (выходных в легенде нет) */
 export const hoursText = (h: Hours) => `${h.off.length ? 'по будням' : 'ежедневно'} ${h.from}${NDASH}${h.to}`;
+/** {company.hours:text} 70 §70.18: «ежедневно 10:00–21:00 по Москве» */
+export const hoursLegal = (h: Hours) => `${hoursText(h)} по${NBSP}Москве`;

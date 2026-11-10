@@ -2,7 +2,11 @@
 //   < 64em без подменю: вниз > 4 px при y ≥ 200 → .is-hidden; вверх, y < 200, фокус в шапке, диалог, поповер — снять.
 //   /zhk/** < 64em: y > --header-h → шапка .is-hidden и .subnav.is-on; обратно — y ≤ --header-h. ≥ 64em шапка не прячется.
 //   IO на [data-hero-cta]: доля ≥ 0,99 → html.cta-in-view (бар спрятан); ушёл вверх → html.hero-passed (CTA шапки — Primary).
-//   Мега-меню: disclosure aria-expanded, hover-intent 150/300 мс при (hover: hover), Esc и уход фокуса закрывают.
+//   Мега-меню: disclosure aria-expanded, панель — в <li> за кнопкой; hover-intent 150/300 мс при (hover: hover);
+//   Esc, уход фокуса из шапки, фокус на другом пункте, касание вне шапки и прокрутка дальше ½ окна закрывают.
+//   «При нехватке» в рантайме (D88 п. 1, WCAG 1.4.12): ряд ≥ 64em шире себя (межбуквенные, крупный шрифт) — ступени
+//   .is-fit-1…4 на .site-header (накопительно): хвост CTA → «Написать» → «Акции» и «Стройка» в «О компании ▾» →
+//   номер текстом — иконкой ☎ (как < 64em).
 import { syncDock } from './mobilebar';
 
 const root = document.documentElement;
@@ -15,7 +19,7 @@ export function initHeader() {
   const H = parseFloat(getComputedStyle(root).getPropertyValue('--header-h')) || 56;
   const desk = mq('(width >= 64em)');
   const reduce = mq('(prefers-reduced-motion: reduce)');
-  let lastY = NaN;
+  let lastY = scrollY;
   let ticking = false;
   const busy = () => header.contains(document.activeElement) || !!document.querySelector('dialog[open], :popover-open');
   const onScroll = () => {
@@ -24,7 +28,6 @@ export function initHeader() {
     requestAnimationFrame(() => {
       ticking = false;
       const y = scrollY;
-      if (Number.isNaN(lastY)) lastY = y;
       if (desk.matches) {
         header.classList.remove('is-hidden');
         subnav?.classList.remove('is-on');
@@ -59,56 +62,94 @@ export function initHeader() {
     ).observe(cta);
   }
   initMega(header);
+  initFit(header, desk);
 }
 
+/** Ступени «при нехватке»: с нуля, пока ряд .hdr шире себя (≤ 4 замеров на изменение размера пункта или окна) */
+function initFit(header: HTMLElement, desk: MediaQueryList) {
+  const row = header.querySelector<HTMLElement>('.hdr');
+  if (!row) return;
+  const steps = ['is-fit-1', 'is-fit-2', 'is-fit-3', 'is-fit-4'];
+  const fit = () => {
+    header.classList.remove(...steps);
+    if (desk.matches) for (const c of steps) if (row.scrollWidth > row.clientWidth) header.classList.add(c);
+  };
+  // размер самого ряда не меняется от межбуквенных — смотрим и на пункты (конечное состояние то же — без цикла RO)
+  const ro = new ResizeObserver(fit);
+  for (const el of [row, ...row.children]) ro.observe(el);
+}
+
+type Pair = readonly [button: HTMLButtonElement, panel: HTMLElement];
+
 function initMega(header: HTMLElement) {
-  const triggers = [...header.querySelectorAll<HTMLButtonElement>('button[aria-controls^="mega-"]')];
+  const pairs = [...header.querySelectorAll<HTMLButtonElement>('button[aria-controls^="mega-"]')]
+    .map((b) => [b, document.getElementById(b.getAttribute('aria-controls') ?? '')] as const)
+    .filter((x): x is Pair => !!x[1]);
   const hover = mq('(hover: hover) and (pointer: fine)').matches;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const panel = (b: HTMLButtonElement) => document.getElementById(b.getAttribute('aria-controls') ?? '');
-  const set = (b: HTMLButtonElement, open: boolean) => {
-    const p = panel(b);
-    if (!p) return;
-    b.setAttribute('aria-expanded', String(open));
-    p.hidden = !open;
-    if (open) p.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((i) => (i.loading = 'eager'));
+  /** Открытая панель и прокрутка в момент открытия */
+  let cur: Pair | undefined;
+  let y0 = 0;
+  // кадры ZhkCard menu грузятся уже во время задержки 150 мс (40 §40.6.5)
+  const eager = (p: HTMLElement) => p.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((i) => (i.loading = 'eager'));
+  const set = (x: Pair, open: boolean) => {
+    x[0].ariaExpanded = String(open);
+    x[1].hidden = !open;
+    if (open) {
+      eager(x[1]);
+      cur = x;
+      y0 = scrollY;
+    } else if (cur === x) cur = undefined;
   };
-  const closeAll = (except?: HTMLButtonElement) => triggers.forEach((b) => b !== except && set(b, false));
+  const closeAll = (except?: Pair) => pairs.forEach((x) => x !== except && set(x, false));
   const later = (fn: () => void, ms: number) => {
     clearTimeout(timer);
     timer = setTimeout(fn, ms);
   };
-  for (const b of triggers) {
-    b.addEventListener('click', () => {
-      const open = b.getAttribute('aria-expanded') !== 'true';
-      closeAll(b);
-      set(b, open);
+  for (const x of pairs) {
+    x[0].addEventListener('click', () => {
+      const open = cur !== x;
+      closeAll(x);
+      set(x, open);
     });
-    if (!hover) continue;
-    const zone = [b, panel(b)].filter((x): x is HTMLElement => !!x);
-    for (const el of zone) {
-      el.addEventListener('pointerenter', () => later(() => (closeAll(b), set(b, true)), 150));
-      el.addEventListener('pointerleave', () => later(() => set(b, false), 300));
-    }
-    // кадры ZhkCard menu грузятся во время задержки 150 мс (40 §40.6.5)
-    b.addEventListener(
-      'pointerenter',
-      () =>
-        panel(b)
-          ?.querySelectorAll<HTMLImageElement>('img[loading="lazy"]')
-          .forEach((i) => (i.loading = 'eager')),
-      { once: true },
-    );
+    if (hover)
+      for (const el of x) {
+        el.addEventListener('pointerenter', () => {
+          eager(x[1]);
+          later(() => (closeAll(x), set(x, true)), 150);
+        });
+        el.addEventListener('pointerleave', () => later(() => set(x, false), 300));
+      }
   }
   header.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    const open = triggers.find((b) => b.getAttribute('aria-expanded') === 'true');
-    if (open) {
-      set(open, false);
-      open.focus();
+    const x = cur;
+    if (e.key === 'Escape' && x) {
+      set(x, false);
+      x[0].focus();
     }
+  });
+  // панель — в <li> за своей кнопкой: Tab с раскрытой кнопки идёт в панель; фокус на другом пункте шапки её закрывает
+  header.addEventListener('focusin', (e) => {
+    if (cur && !cur[0].parentElement?.contains(e.target as Node)) set(cur, false);
   });
   header.addEventListener('focusout', (e) => {
     if (!header.contains(e.relatedTarget as Node | null)) closeAll();
   });
+  // касание вне шапки и прокрутка дальше ½ окна закрывают панель: на iPad (WebKit) тап не фокусирует <button> —
+  // focusout не приходит, hover-intent нет, а панель ехала за sticky-шапкой (ревью core r3 п. 9)
+  const opt = { capture: true, passive: true };
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (cur && !header.contains(e.target as Node)) closeAll();
+    },
+    opt,
+  );
+  addEventListener(
+    'scroll',
+    () => {
+      if (cur && Math.abs(scrollY - y0) > innerHeight / 2) closeAll();
+    },
+    opt,
+  );
 }

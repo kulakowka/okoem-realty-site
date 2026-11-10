@@ -1,0 +1,37 @@
+---
+// Врезка демо в начале юр. документа (70 §70.12.1, D84) — только при site.demo: оговорка `[data-disclaimer="demo"]`
+// одним абзацем из четырёх предложений — один текстовый узел на всех ширинах: LCP-узел первого экрана документа (D113:
+// `h1, [data-disclaimer]`), крупнее H1 = title и первого абзаца текста ниже. ≥ 37.5em — сплошным абзацем кеглем текста;
+// < 37.5em — предложения строками 14/20 (перенос — псевдоэлементом, legal-doc.css). Нет PUBLIC_DEMO_AUTHOR_URL —
+// «автор демо» ведёт на «О проекте».
+import ExtLink from '~/components/ui/ExtLink.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { url } from '~/lib/routes';
+import { tpv } from './typo';
+
+interface Props {
+  author?: string;
+}
+const { author } = Astro.props;
+---
+
+<aside class="legal-demo" aria-labelledby="legal-demo-h">
+  <Icon name="info" class="legal-demo__icon" />
+  <p class="legal-demo__text" data-disclaimer="demo">
+    <span class="legal-demo__s">
+      <strong id="legal-demo-h">{tpv('Демонстрационный документ.')}</strong>
+      {tpv('Компания «Окоём» вымышленная, реквизиты — заглушки.')}
+    </span>
+    <span class="legal-demo__s">
+      <strong>{tpv('Кто обрабатывает данные на этом демо-сайте на самом деле:')}</strong>
+      {author ? <ExtLink href={author} text="автор демо" icon="arrow-up-right" /> : <a href={url.company('o-proekte')}>автор демо</a>}.
+      {tpv('Формы ничего не отправляют, аналитики нет.')}
+    </span>
+    <span class="legal-demo__s">
+      {tpv('Хостинг — Firebase (Google LLC, США): при посещении он получает IP-адрес, время и адрес страницы.')}
+    </span>
+    <span class="legal-demo__s">
+      {tpv('Текст ниже — образец для вымышленной компании; перед запуском реальной компании его проверяет юрист.')}
+    </span>
+  </p>
+</aside>

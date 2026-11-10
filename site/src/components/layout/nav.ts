@@ -1,6 +1,6 @@
 // Состав навигации (20 §20.2.2–20.2.8): мега-меню, #menu, футер, подменю ЖК, бар. Пункт есть, только если
 // страница опубликована (`published()`, D79): «нет опубликованной страницы — нет пункта». Без цен и счётчиков (D89 п. 6).
-import { COMPANY_LABELS, LABELS, WAY_LABELS, ZHK_SECTION_LABELS, isPublished, published } from '~/lib/published';
+import { COMPANY_LABELS, LABELS, WAY_LABELS, ZHK_SECTION_LABELS, isPublished, topFacets } from '~/lib/published';
 import { WAYS, match, url, type CompanyPage } from '~/lib/routes';
 import { zhkStage, type BadgeView } from '~/lib/catalog/status';
 import type { ZhkView } from '~/types/catalog';
@@ -15,6 +15,8 @@ export interface NavLink {
   wide?: 80 | 100;
   /** Колонка мега-меню (подпись над столбцом); без подписи — обзорная ссылка группы слева; #menu и футер — плоско */
   sec?: string;
+  /** Подпись в колонке мега-меню, когда подпись колонки уже говорит остальное; полная — aria-label, #menu и футер */
+  short?: string;
 }
 export interface NavGroup {
   key: 'proekty' | 'kvartiry' | 'pokupka' | 'o-kompanii';
@@ -52,11 +54,14 @@ export function groups(): NavGroup[] {
       label: 'Квартиры',
       links: pub([
         { href: url.kvartiry(), label: 'Все квартиры' },
-        ...published()
-          .filter((p) => p.t === 'T16')
-          .slice(0, 6)
-          .map((p) => ({ href: p.path, label: p.label, sec: 'Подборки' })),
-        ...sale.map((z) => ({ href: url.catalog(z), label: `Квартиры в ЖК «${z.name}»`, sec: 'В жилом комплексе' })),
+        // T16 ≤ 6 (20 §20.2.3): комнатность и самые большие подборки, порядок — KV_FACET
+        ...topFacets(6).map((p) => ({ href: p.path, label: p.label, sec: 'Подборки' })),
+        ...sale.map((z) => ({
+          href: url.catalog(z),
+          label: `Квартиры в ЖК «${z.name}»`,
+          short: `ЖК «${z.name}»`,
+          sec: 'В жилом комплексе',
+        })),
         ...ZHK.filter((z) => z.gates.chess).map((z) => ({ href: url.chess(z), label: `Шахматка «${z.name}»`, sec: 'Шахматки' })),
       ]),
     },

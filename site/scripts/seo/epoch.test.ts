@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANCHOR, epochErrors, sdachaRedirects, todayMsk } from './epoch.mjs';
+import { ANCHOR, epochErrors, pathsAt, reanchorRedirects, sdachaRedirects, todayMsk } from './epoch.mjs';
 
 describe('seo/epoch.lock (D7, §7.3 А7)', () => {
   it('эпоха — реальная ISO-дата не раньше ANCHOR и не в будущем', () => {
@@ -26,4 +26,20 @@ describe('seo/epoch.lock (D7, §7.3 А7)', () => {
       { from: '/kvartiry/sdacha-2027/', to: '/kvartiry/', since: '2027-03-01', why: 're-anchor' },
     ]);
   });
+});
+
+// Сквозная проверка на данных (отдельные процессы published(), ≈ 2–4 с каждый)
+describe('re-anchor на данных: 2026-11-01 → 2027-11-01', () => {
+  it('published() снимает посадочную без лотов на asOf (гейт landing, 50 §50.3)', () => {
+    const at = pathsAt('2027-11-01');
+    expect(at.has('/kvartiry/sdacha-2027/')).toBe(false);
+    expect(at.get('/kvartiry/studii/')).toBe('T16');
+    expect(pathsAt(ANCHOR).get('/kvartiry/sdacha-2027/')).toBe('T16');
+  }, 60_000);
+  it('301 /kvartiry/sdacha-2027/ → /kvartiry/ (50 §50.5); sdacha-2028 — новая, без 301', () => {
+    expect(reanchorRedirects(ANCHOR, '2027-11-01')).toEqual([
+      { from: '/kvartiry/sdacha-2027/', to: '/kvartiry/', since: '2027-11-01', why: 're-anchor' },
+    ]);
+    expect(pathsAt('2027-11-01', { fresh: true }).get('/kvartiry/sdacha-2028/')).toBe('T16');
+  }, 60_000);
 });

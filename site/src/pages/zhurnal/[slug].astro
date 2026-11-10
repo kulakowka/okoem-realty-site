@@ -1,0 +1,113 @@
+---
+// T23a /zhurnal/{slug}/ (20 §20.17, 50 §50.13, D85 п. 6, D105): крошки → hero (дата · Редакция «Окоёма», H1, лид,
+// обложка — LCP) → оглавление при ≥ 4 разделах (мобайл — <details>, ≥ 64em — липкое в колонке, сразу под ним
+// коммерческие ссылки: видны с первого экрана, при прокрутке уходят под оглавление) → текст в article[data-kind="guide"] → у Г1 — блок расчёта #raschet в конце статьи (buy) → источники →
+// «Подходящие квартиры» (3 LotCard compact + Dz) → B13 → «Подобрать квартиру» → /kvartiry/#podbor · [Перезвоните мне].
+// Мета — meta('T23a', {path, entry}) по frontmatter; JSON-LD — graph('T23a', {path, entry, images}) core: Article,
+// author и publisher → #org.
+import type { GetStaticPaths } from 'astro';
+import Base from '~/layouts/Base.astro';
+import '~/styles/content/critical/article.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/content/critical/guide.css';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Button from '~/components/ui/Button.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import ArticleProse from '~/components/content/ArticleProse.astro';
+import Faq from '~/components/content/Faq.astro';
+import ArticleHero from '~/components/content/ArticleHero.astro';
+import ArticleToc from '~/components/content/ArticleToc.astro';
+import ArticleSources from '~/components/content/ArticleSources.astro';
+import MoneyLinks from '~/components/content/MoneyLinks.astro';
+import SuitableLots from '~/components/content/SuitableLots.astro';
+import GuideRaschet from '~/components/content/GuideRaschet.astro';
+import { guideArticles, type Article } from '~/components/content/content';
+import { GUIDE_FAQ, GUIDE_RASCHET } from '~/components/content/articles';
+import { suitableLots } from '~/components/content/links';
+import { TOC_MIN } from '~/components/content/md';
+import { coverJpegs } from '~/components/content/images';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { crumbs, meta } from '~/lib/seo';
+import { tpv } from '~/components/content/typo';
+import buyCss from '~/styles/buy/buy.css?url'; // блок расчёта #raschet — CSS buy (D76, [css-set])
+
+export const getStaticPaths = (async () =>
+  (await guideArticles()).map((a) => ({ params: { slug: a.slug }, props: { a } }))) satisfies GetStaticPaths;
+
+interface Props {
+  a: Article;
+}
+const { a } = Astro.props;
+const path = Astro.url.pathname;
+const images = await coverJpegs(a.cover);
+const entry = { title: a.title, h1: a.h1, description: a.description, date: a.date, updatedDate: a.updatedDate };
+const ctx = { path, entry, images };
+const trail = crumbs(path); // подпись Pub статьи — title с раскрытым {{d}} (published() core)
+// Г1 — условия кредита только в блоке расчёта в конце статьи (D85 п. 6): цена по умолчанию — медиана подборки.
+// buy.css — в начале контента после hero, как на страницах buy и site.css каркаса: в <head> он блокировал бы hero
+const prices = suitableLots(a.money, 9)
+  .map((l) => l.price)
+  .sort((x, y) => x - y);
+const price = prices[Math.floor(prices.length / 2)] ?? 0;
+const raschet = GUIDE_RASCHET.has(a.slug) && price > 0;
+const podbor = ifPublished(url.kvartiry());
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" {...meta('T23a', ctx)} jsonld={graph('T23a', ctx)} />
+  <Fragment slot="hero">
+    <Breadcrumbs items={trail} />
+    <ArticleHero article={a} />
+  </Fragment>
+
+  {raschet && <link rel="stylesheet" href={buyCss} />}
+  <div class="news-art news-art--guide container">
+    <ArticleToc headings={a.body.headings} variant="mobile" />
+    <article class="news-art__body" data-kind="guide" aria-labelledby="art-title">
+      <ArticleProse html={a.body.html} class="news-art__prose" toc={a.body.headings.length >= TOC_MIN} />
+      {raschet && <GuideRaschet price={price} level={2} heading="Расчёт ипотеки" prog="family" />}
+      <ArticleSources sources={a.sources} market={a.market} />
+      {a.priced.length > 0 && (
+        <div class="news-art__legal">
+          {a.priced.map((z) => (
+            <Disclaimer kind="zhk" zhk={z} />
+          ))}
+          <Disclaimer kind="price" variant="short" />
+        </div>
+      )}
+    </article>
+    <aside class="news-art__aside" aria-label="Навигация по статье">
+      <ArticleToc headings={a.body.headings} variant="desktop" />
+      <MoneyLinks money={a.money} />
+    </aside>
+  </div>
+
+  <div class="container">
+    <SuitableLots money={a.money} />
+  </div>
+
+  <Faq refs={[...(GUIDE_FAQ[a.slug] ?? [])]} id="guide-faq" surface="alt" />
+
+  <section class="section guide-cta" aria-labelledby="guide-cta-h">
+    <div class="container guide-cta__inner">
+      <h2 id="guide-cta-h" class="guide-cta__title">
+        {tpv('Подберём квартиру под ваши условия')}
+      </h2>
+      <p class="guide-cta__text">
+        {tpv('Расскажите, сколько комнат нужно и как планируете платить, — менеджер пришлёт подходящие планировки.')}
+      </p>
+      <div class="guide-cta__actions">
+        {podbor && (
+          <Button href={`${podbor}#podbor`} variant="primary" size="l">
+            Подобрать квартиру
+          </Button>
+        )}
+        <Button variant="secondary" size="l" commandfor="lead" command="show-modal" value="callback" data-place="zhurnal">
+          Перезвоните мне
+        </Button>
+      </div>
+    </div>
+  </section>
+</Base>

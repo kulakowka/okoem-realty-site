@@ -1,0 +1,305 @@
+---
+// T27 /o-kompanii/ (20 §20.19, 70 §70.14.2, D81, D55, D56, D100, D32), `.page--show`: крошки → H1 «О компании «Окоём»»
+// с `.rest` (LCP-узел — h1, D113: пояснение под цифрами — в одну строку, иначе абзац крупнее .rest) → факты
+// companyFacts() крупными цифрами → «Что для нас важно» (5 принципов) →
+// «Сданные дома» #sdannye (9 очередей) → «Что строим сейчас» (ZhkCard compact ЖК с недостроенными очередями + фраза
+// D10 очереди concept в [data-queue-status=concept] + Dz) → «Как устроена
+// компания» (агент и застройщики) → «Раскрытие информации» и «Гарантии» → «Команда» (роли без имён) → «Реквизиты»
+// #rekvizity (ИНН и ОГРН нулями — только здесь и в юр. документах) → [Записаться на показ] · [Перезвоните мне].
+// Горизонтов SectionHeader — 6 (M27: ≤ 6 на `.page--show`), каждый во всю ширину контейнера; «Кто строит» — H2 без
+// горизонта. Тексты — pages/o-kompanii.md (секции `## key`), числа — токены; мета — meta('T27', {path, entry}),
+// JSON-LD — graph('T27') core (AboutPage, полный #org).
+import Base from '~/layouts/Base.astro';
+import '~/styles/content/critical/company.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/content/critical/kit-data-table.css'; // партиал кита core вне site.css (D76, D115)
+import Head from '~/components/seo/Head.astro';
+import SectionHeader from '~/components/ui/SectionHeader.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Button from '~/components/ui/Button.astro';
+import Img from '~/components/ui/Img.astro';
+import ZhkCard from '~/components/zhk/ZhkCard.astro';
+import Prose from '~/components/content/Prose.astro';
+import TextHero from '~/components/content/TextHero.astro';
+import { pageMeta, pageSections } from '~/components/content/content';
+import { buildingNow, deliveredRows, developers, inZhk } from '~/components/content/company';
+import { companyFacts, zhkView } from '~/lib/catalog/indexes';
+import { company } from '~/components/layout/chrome-data';
+import { IMG } from '~/lib/images';
+import { NBSP, formatNumber } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { meta } from '~/lib/seo';
+import { tpv } from '~/components/content/typo';
+
+const path = Astro.url.pathname;
+const pm = await pageMeta('o-kompanii');
+const KEYS = ['vid', 'vysota', 'priroda', 'sroki', 'eskrou', 'kompaniya', 'raskrytie', 'garantii', 'komanda'] as const;
+const s = await pageSections('o-kompanii', KEYS);
+const principles = (['vid', 'vysota', 'priroda', 'sroki', 'eskrou'] as const).map((k) => s[k].html);
+const f = companyFacts();
+// количества — с разрядом и в четырёх знаках («1 121» рядом с «100 000» и «5 800»); без разряда — только годы
+const n = (v: number) => formatNumber(v);
+// «Что строим сейчас» — ЖК с недостроенными очередями сайта (без concept, D82), из данных, как buildingM2 фактов
+const { building, concept } = buildingNow();
+const facts: { pre?: string; num: string; text: string }[] = [
+  { num: n(f.handedOver), text: 'квартир и таунхаусов передано владельцам по актам, без броней' },
+  { num: `${f.keys.onTime} из ${f.keys.total}`, text: 'очередей — ключи переданы не позже срока по договору' },
+  { pre: 'более', num: n(f.deliveredM2Floor), text: 'квадратных метров в сданных домах' },
+  { pre: 'около', num: n(f.buildingM2Floor), text: `квадратных метров строится ${inZhk(building.length)}` },
+];
+const rows = deliveredRows();
+const cols = [
+  { label: 'Дом или очередь' },
+  { label: 'Где' },
+  { label: 'Год', num: true },
+  { label: 'Квартир и таунхаусов', num: true },
+  { label: 'Площадь, м²', num: true },
+  { label: 'Разрешение на ввод' },
+  { label: 'Ключи по договору' },
+  { label: 'Ключи по факту' },
+];
+const zhks = building.map((id) => zhkView(id));
+const devs = developers();
+const ctx = { path, page: 'o-kompanii', entry: pm.entry };
+---
+
+<Base page="show" barProfile="default" leadForms={['viewing']}>
+  <Head slot="head" {...meta('T27', ctx)} jsonld={graph('T27', ctx)} />
+  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} />
+
+  <section class="about-facts" aria-label="Компания в цифрах">
+    <div class="container">
+      <ul class="about-facts__list" role="list">
+        {facts.map((x, i) => (
+          <li class="about-facts__item" data-reveal={i === 0 ? 'up' : `up-${i}`}>
+            <p class="about-facts__num num">
+              {x.pre && <span class="about-facts__pre">{x.pre} </span>}
+              {tpv(x.num)}
+            </p>
+            <p class="about-facts__text">{tpv(x.text)}</p>
+          </li>
+        ))}
+      </ul>
+      <p class="about-facts__note">
+        {tpv('Сроки по каждой очереди —')} <a href="#sdannye">{tpv('в таблице сданных домов')}</a>.
+      </p>
+    </div>
+  </section>
+
+  <section class="section about-values surface--alt" aria-labelledby="about-values-h">
+    <div class="container">
+      <SectionHeader id="about-values-h" eyebrow="Принципы" title="Что для нас важно" />
+      <ol class="about-values__list" role="list">
+        {principles.map((html, i) => (
+          <li class="about-values__item" data-reveal="up">
+            <span class="about-values__n num" aria-hidden="true">
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <Prose html={html} class="about-values__text" />
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section class="section about-built" id="sdannye" aria-labelledby="about-built-h">
+    <div class="container">
+      <SectionHeader
+        id="about-built-h"
+        eyebrow="История"
+        title="Сданные дома"
+        lede={`${f.keys.onTime} из ${f.keys.total} очередей — ключи не позже срока по договору. Сдано — по разрешениям на ввод, их номера можно проверить на наш.дом.рф.`}
+      />
+      {/* < 64em — карточками (как тарифы /vladelcam/): роли таблицы держат семантику при display: grid, подпись столбца
+         в ячейке — aria-hidden (скринридер берёт её из шапки). Шире — таблица по ширине контейнера без прокрутки (64–80em
+         переносы в датах), поэтому обёртка без role и tabindex: лишней остановки Tab нет. Числа — вправо, tnum (30 §30.7.5) */}
+      <div class="data-table about-built__table">
+        <table role="table">
+          <caption id="about-built-cap" class="vh">
+            Сданные очереди: разрешения на ввод и сроки передачи ключей
+          </caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              {cols.map((c) => (
+                <th scope="col" role="columnheader" class:list={[c.num && 'about-built__n']}>
+                  {tpv(c.label)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {rows.map((r) => (
+              <tr role="row">
+                <th scope="row" role="rowheader">
+                  {tpv(r.name)}
+                </th>
+                {[r.place, String(r.year), n(r.units), formatNumber(r.m2), r.rve, tpv(r.keysByDdu), tpv(r.keysFact)].map((v, i) => (
+                  <td role="cell" class:list={[`about-built__c${i + 1}`, cols[i + 1]?.num && 'about-built__n']}>
+                    <span class="about-built__lbl" aria-hidden="true">
+                      {tpv(cols[i + 1]?.label)}
+                    </span>
+                    {i === 4 ? (
+                      <>
+                        {/* номер разрешения не рвётся по дефисам ([hyphen]): переносится только «от {дата}», «от» — с датой */}
+                        <span class="nowrap">{v.split(' от ')[0]}</span> {`от${NBSP}${v.split(' от ')[1]}`}
+                      </>
+                    ) : (
+                      v
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="about-built__total">{tpv(`Квартир и таунхаусов передано владельцам: ${n(f.handedOver)}.`)}</p>
+    </div>
+  </section>
+
+  <section class="section about-now surface--alt" aria-labelledby="about-now-h">
+    <div class="container">
+      <SectionHeader
+        id="about-now-h"
+        eyebrow="Сейчас"
+        title="Что строим сейчас"
+        all={{ href: url.zhkList(), label: 'Все жилые комплексы' }}
+      />
+      <ul class="about-now__list" role="list">
+        {zhks.map((z) => (
+          <li>
+            <ZhkCard zhk={z} variant="compact" hLevel={3} />
+          </li>
+        ))}
+      </ul>
+      {concept.map((q) => (
+        <p class="about-now__note" data-queue-status="concept">
+          <strong>{tpv(`${q.n}-я очередь ЖК «${q.zhk}».`)}</strong> {tpv('Проект на стадии проектирования. Продажи не ведутся.')}
+        </p>
+      ))}
+      <div class="about-now__legal">
+        {building.map((id) => (
+          <Disclaimer kind="zhk" zhk={id} />
+        ))}
+        <Disclaimer kind="price" variant="short" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section about-how" aria-labelledby="about-how-h">
+    <div class="container">
+      <SectionHeader id="about-how-h" eyebrow="Устройство" title="Как устроена компания" />
+    </div>
+    <div class="container about-how__grid">
+      <Prose html={s.kompaniya.html} class="about-how__text" />
+      <dl class="about-how__devs">
+        {devs.map((d) => (
+          <div class="about-how__dev">
+            <dt>{tpv(d.zhk)}</dt>
+            <dd>
+              {tpv(d.name)}
+              <span class="about-how__contract">{tpv(d.contract)}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+
+  <section class="section about-pair surface--alt" aria-labelledby="about-pair-h">
+    <div class="container">
+      <SectionHeader id="about-pair-h" eyebrow="Обязательства" title="Документы и гарантии" />
+      <div class="about-pair__grid">
+        <section aria-labelledby="about-open-h">
+          <h3 id="about-open-h" class="about-pair__title">
+            {tpv('Раскрытие информации')}
+          </h3>
+          <Prose html={s.raskrytie.html} />
+        </section>
+        <section aria-labelledby="about-warranty-h">
+          <h3 id="about-warranty-h" class="about-pair__title">
+            {tpv('Гарантии по договору')}
+          </h3>
+          <Prose html={s.garantii.html} />
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <section class="section about-team" aria-labelledby="about-team-h">
+    <div class="container about-team__grid">
+      {/* колонка 6/12 (≈ 45vw), а не 58vw пресета: на ≥ 64em хватает 720w; 37.5–64em — контейнер с полями 32 (600@2 — 1080w) */}
+      <Img
+        id="G-MAKET"
+        sizes={{ ...IMG.interior, sizes: '(min-width:64em) 45vw, (min-width:37.5em) calc(100vw - 64px), calc(100vw - 32px)' }}
+        class="about-team__img"
+      />
+      <div class="about-team__text">
+        <h2 id="about-team-h" class="about-team__title">
+          {tpv('Кто строит')}
+        </h2>
+        <Prose html={s.komanda.html} />
+      </div>
+    </div>
+  </section>
+
+  <section class="section about-req surface--alt" id="rekvizity" aria-labelledby="about-req-h">
+    <div class="container">
+      <SectionHeader id="about-req-h" eyebrow="Юрлица" title="Реквизиты" />
+      <div class="about-req__grid">
+        <dl class="about-req__list">
+          <div>
+            <dt>Компания</dt>
+            <dd>{tpv(company.legal.name)}</dd>
+          </div>
+          <div>
+            <dt>ИНН · ОГРН</dt>
+            <dd>
+              {company.legal.inn} · {company.legal.ogrn} (демо)
+            </dd>
+          </div>
+          <div>
+            <dt>Адрес</dt>
+            <dd>{tpv(`${company.legal.address} (демо: такой улицы нет)`)}</dd>
+          </div>
+          <div>
+            <dt>Телефон · почта</dt>
+            <dd>
+              <a href={telHref(company.phone)}>{phoneText(company.phone)}</a> ·{' '}
+              <a href={`mailto:${company.email.sales}`}>{company.email.sales}</a>
+            </dd>
+          </div>
+          <div>
+            <dt>Эскроу-агент и кредитор</dt>
+            <dd>{tpv(`${company.bank.name}, лицензия ${company.bank.license}`)}</dd>
+          </div>
+        </dl>
+        <ul class="about-req__devs" role="list">
+          {devs.map((d) => (
+            <li>{tpv(`${d.name} — ${d.zhk}, реквизиты — нули (демо)`)}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section about-cta surface--tint" aria-labelledby="about-cta-h">
+    <div class="container about-cta__inner">
+      <h2 id="about-cta-h" class="about-cta__title">
+        {tpv('Посмотрите дома вживую')}
+      </h2>
+      <p class="about-cta__text">
+        {tpv('Покажем квартиры в сданных домах и стройку в павильонах продаж. Показ — по записи, в удобный день.')}
+      </p>
+      <div class="about-cta__actions">
+        <Button variant="primary" size="l" commandfor="lead" command="show-modal" value="viewing" data-place="page">
+          Записаться на показ
+        </Button>
+        <button class="about-cta__alt" type="button" commandfor="lead" command="show-modal" value="callback" data-place="page">
+          Перезвоните мне
+        </button>
+      </div>
+    </div>
+  </section>
+</Base>

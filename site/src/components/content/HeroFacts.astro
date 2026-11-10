@@ -1,0 +1,20 @@
+---
+// Строка фактов под H1 текстовых T27 (/o-proekte/, /vladelcam/; 20 §20.19): 2–3 пары «подпись — значение» из данных.
+// Значения 500 --fs-h4, подписи 12/16: каждый пункт меньше `.rest` H1 по площади — LCP-узел остаётся h1 (D113), а
+// длинные абзацы первой секции уходят ниже первого экрана 1350 × 940 и 1440 × 900. Стили — critical/about.css.
+import { tpv } from './typo';
+
+interface Props {
+  items: { label: string; value: string }[];
+}
+const { items } = Astro.props;
+---
+
+<dl class="about-facts-mini">
+  {items.map((f) => (
+    <div class="about-facts-mini__item">
+      <dt>{tpv(f.label)}</dt>
+      <dd>{tpv(f.value)}</dd>
+    </div>
+  ))}
+</dl>

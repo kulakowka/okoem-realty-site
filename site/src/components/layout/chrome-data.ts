@@ -27,7 +27,7 @@ export const zhkById = (id: ProjectId) => ZHK.find((z) => z.id === id);
 
 export { getQueueLegal, queuesOf, type QueueLegal };
 
-// ── Гейт галереи T13 (50 §50.3): ≥ 6 кадров ЖК в манифесте media (до него — фикстура core с плейсхолдерами) ──
+// ── Гейт галереи T13 (50 §50.3): ≥ 6 кадров ЖК в манифесте media (src/data/media-manifest.json) ──
 
 /** Виды кадров галереи по порядку T13 (90 §90.15.6); стройка и рамы не входят */
 export const GALLERY_KINDS = ['ext', 'aer', 'yard', 'lobby', 'amen', 'th', 'roof', 'det', 'int', 'fin', 'view'] as const;
@@ -41,16 +41,26 @@ interface ManifestFrame {
 let frames: Record<string, ManifestFrame> | undefined;
 function manifest(): Record<string, ManifestFrame> {
   if (frames) return frames;
-  const real = join(DATA_DIR, 'media-manifest.json');
-  const file = existsSync(real) ? real : join(DATA_DIR, '..', 'lib', 'media.fixture.json');
-  frames = JSON.parse(readFileSync(file, 'utf8')) as Record<string, ManifestFrame>;
+  frames = JSON.parse(readFileSync(join(DATA_DIR, 'media-manifest.json'), 'utf8')) as Record<string, ManifestFrame>;
   return frames;
 }
-/** Кадры галереи ЖК: мастера (без кропов `~`) с zhk и видом галереи, в порядке T13 */
+/** Пары почти одинаковых видов (media `same-as.json`: кадр → его двойник): в галерее — одна плита на пару */
+let sameAs: Record<string, string> | undefined;
+function twins(): Record<string, string> {
+  const file = join(DATA_DIR, '..', 'assets', 'media', 'same-as.json');
+  return (sameAs ??= existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>) : {});
+}
+/**
+ * Кадры галереи ЖК: мастера (без кропов `~`) с zhk и видом галереи, в порядке T13; кадр-двойник из `same-as.json` — без
+ * своей плиты, если его пара в галерее (просьба complex r1 п. 5: счётчик подменю и «Все N» = T13 и лента)
+ */
 export function galleryFrames(zhk: ProjectId): string[] {
   const order = new Map<string, number>(GALLERY_KINDS.map((k, i) => [k, i]));
-  return Object.entries(manifest())
+  const m = manifest();
+  const same = twins();
+  return Object.entries(m)
     .filter(([id, f]) => !id.includes('~') && f.zhk === zhk && order.has(f.kind ?? ''))
+    .filter(([id]) => !(same[id] && m[same[id]]?.zhk === zhk))
     .sort(([a, x], [b, y]) => (order.get(x.kind ?? '') ?? 0) - (order.get(y.kind ?? '') ?? 0) || (a < b ? -1 : 1))
     .map(([id]) => id);
 }

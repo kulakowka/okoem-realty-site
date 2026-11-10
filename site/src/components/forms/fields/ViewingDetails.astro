@@ -1,0 +1,138 @@
+---
+// «Выбрать формат и время (необязательно)» формы показа (80 §80.7, D86 п. 3): формат, приложение (только «Онлайн»),
+// ЖК (без контекста; фильтр по формату — :has() в CSS: «В ЖК» — sale/built, зал — с залом, прочие — все и «Пока не
+// решил»; отметку ведёт details.ts), день «Пн … Вс», интервал из company.hours, трансфер. Признаки ЖК — классами
+// варианта: lead__z--s/p (стадия), --r (зал), --v (premium → VIP, D52), --f (> 40 км → трансфер), --0 «Пока не решил»;
+// выбранный ЖК включает трансфер и подпись зала D9 так же, как контекст кнопки (ревью r3 spec P2-2).
+// Не открывали — уходит формат по умолчанию. Дату дня считает остров (lib/hours.ts slotDate), здесь — только радио.
+import type { ViewingFormat, ZhkId } from '~/types/contracts';
+import { slotsOf } from '~/lib/hours';
+import { NDASH } from '~/lib/format';
+import { company, ZHK } from '../../layout/chrome-data';
+import Icon from '../../ui/Icon.astro';
+import { tp } from '~/lib/typograf';
+import { showroomSub, TRANSFER } from '../forms.config';
+
+interface Props {
+  id: string;
+  zhk?: ZhkId;
+}
+const { id, zhk } = Astro.props;
+const z = zhk ? ZHK.find((x) => x.id === zhk) : undefined;
+const showroomZhk = new Set(company.salesOffices.filter((o) => o.showroom).flatMap((o) => o.projectIds));
+const LABEL: Record<ViewingFormat, string> = { office: 'Офис продаж', site: 'В ЖК', showroom: 'Демонстрационный зал', online: 'Онлайн' };
+// Варианты и умолчание (80 §80.7): ЖК sale/built → В ЖК · Офис · Онлайн; presale → зал · онлайн; без ЖК — все четыре
+const formats: ViewingFormat[] = !z
+  ? ['office', 'site', 'showroom', 'online']
+  : z.saleState === 'presale'
+    ? ['showroom', 'online']
+    : ['site', 'office', 'online'];
+const def = formats[0];
+// подпись зала D9 у выбора «Демонстрационный зал» (без контекста ЖК — все четыре формата): до и после старта (D83)
+const sr = !z && formats.includes('showroom') ? ZHK.find((x) => showroomZhk.has(x.id) && x.salesStart)?.salesStart : undefined;
+const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const DAY_FULL = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
+const slots = slotsOf(company.hours);
+const APPS = [
+  ['max', 'MAX'],
+  ['telemost', 'Телемост'],
+  ['vk', 'VK Звонки'],
+] as const;
+---
+
+<details class="fold lead__more">
+  <summary>
+    Выбрать формат и время (необязательно)
+    <Icon name="chevron-down" />
+  </summary>
+  <div class="lead__more-in">
+    <fieldset class="field">
+      <legend class="field__label">Формат</legend>
+      <div class="seg lead__fmt">
+        {formats.map((f) => (
+          <label>
+            <input type="radio" name="format" value={f} checked={f === def} />
+            {LABEL[f]}
+          </label>
+        ))}
+      </div>
+      {sr && (
+        <p class="field__hint lead__fmt-d9">
+          <span class="lead__b">{tp(showroomSub(sr).before)}</span>
+          <span class="lead__a">{tp(showroomSub(sr).after)}</span>
+        </p>
+      )}
+    </fieldset>
+    <fieldset class="field lead__app">
+      <legend class="field__label">Приложение для видео</legend>
+      <div class="seg">
+        {APPS.map(([v, t]) => (
+          <label>
+            <input type="radio" name="app" value={v} checked={v === 'max'} />
+            {t}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    {!z && (
+      <fieldset class="field lead__zhk">
+        <legend class="field__label">Жилой комплекс</legend>
+        <div class="lead__opts">
+          {ZHK.map((x) => (
+            <label
+              class:list={[
+                'check',
+                x.saleState === 'presale' ? 'lead__z--p' : 'lead__z--s',
+                showroomZhk.has(x.id) && 'lead__z--r',
+                x.class === 'premium' && 'lead__z--v',
+                x.km > 40 && 'lead__z--f',
+              ]}
+            >
+              <input type="radio" name="zhk" value={x.id} />
+              {`«${x.name}»`}
+            </label>
+          ))}
+          <label class="check lead__z--0">
+            <input type="radio" name="zhk" value="" checked />
+            Пока не решил
+          </label>
+        </div>
+      </fieldset>
+    )}
+    <fieldset class="field">
+      <legend class="field__label">День</legend>
+      <div class="lead__days">
+        {DAYS.map((d, i) => (
+          <label class="choice lead__pick">
+            <input type="radio" name="day" value={i + 1} />
+            <span aria-hidden="true">{d}</span>
+            <span class="vh">{DAY_FULL[i]}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    <fieldset class="field" aria-describedby={`${id}-when`}>
+      <legend class="field__label">Время</legend>
+      <div class="lead__slots">
+        {slots.map((s) => (
+          <label class="choice lead__pick">
+            <input type="radio" name="slot" value={s} />
+            {s.replace('-', NDASH)}
+            <Icon name="check" />
+          </label>
+        ))}
+      </div>
+      <p class="field__hint" id={`${id}-when`}>
+        День и время — необязательно. Время московское
+      </p>
+    </fieldset>
+    {/* трансфер — всегда в разметке: виден у VIP и ЖК дальше 40 км (классы формы lead--vip, lead--far — SSR и open.ts) */}
+    <label class="check lead__tr">
+      <input type="checkbox" name="transfer" value="1" />
+      <span>
+        <span class="lead__d">{TRANSFER[1]}</span>
+        <span class="lead__v lead__v--vip">{TRANSFER[0]}</span>
+      </span>
+    </label>
+  </div>
+</details>
