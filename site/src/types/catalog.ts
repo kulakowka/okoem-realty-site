@@ -249,7 +249,8 @@ export const Project = z
     address: text(),
     highway: text(),
     kmFromMkad: z.number().positive(),
-    minsToMkad: z.object({ am: z.number().int(), pm: z.number().int(), method: text() }).strict(),
+    // asOf — дата оценки (70 §70.7 «оценка по Яндекс Картам на {date:text}», B06 «Яндекс Карты, {date}»), сдвигается с эпохой
+    minsToMkad: z.object({ am: z.number().int(), pm: z.number().int(), method: text(), asOf: legendDate() }).strict(),
     usp: z.array(text()).min(1),
     ukTariff: pair(rub()),
     classSpec: z.record(z.string(), z.union([z.string(), z.number()])), // 01 §5.4
@@ -952,8 +953,8 @@ export interface ZhkView {
   address: string;
   highway: string;
   km: number;
-  /** `method` — источник «Времени в пути» (20 §20.3 B06): «Яндекс Карты, вт–чт, медиана 4 недель…» */
-  minsToMkad: { am: number; pm: number; method: string };
+  /** `method` — источник «Времени в пути» (20 §20.3 B06): «Яндекс Карты, вт–чт, медиана 4 недель…»; `asOf` — дата оценки (70 §70.7) */
+  minsToMkad: { am: number; pm: number; method: string; asOf: string };
   usp: string[];
   finish: FinishId;
   /** Отделка опцией (FAQ «Какая отделка», B04): id по порядку `Project.finish.upgrades` */
@@ -964,7 +965,8 @@ export interface ZhkView {
   conceptQueues: string[];
   readyQuarter: string | null; // ближайший ввод строящейся очереди
   keysQuarter: string | null; // ближайшие ключи по ДДУ
-  salesStart: string | null; // presale
+  /** presale — ближайший старт очереди; sale — старт очереди в последние 30 дней (бейдж 30 §30.10); иначе null */
+  salesStart: string | null;
   counts: { units: number; townhouses: number; free: number; reserved: number; freeTownhouses: number };
   priceFrom: number | null; // минимум свободных; presale — цена со старта
   priceTo: number | null;
@@ -1152,7 +1154,8 @@ export interface ZhkFacts {
   area: [number, number];
   ceiling: [number, number];
   kmFromMkad: number;
-  minsToMkad: { am: number; pm: number };
+  /** `asOf` — дата оценки: «оценка по Яндекс Картам на {date:text}» (70 §70.7) */
+  minsToMkad: { am: number; pm: number; asOf: string };
   readyQuarter: string | null;
   builtDates: string[];
 }
