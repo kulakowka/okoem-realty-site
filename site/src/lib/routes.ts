@@ -69,8 +69,9 @@ export interface Route {
 const alt = (list: readonly string[]) =>
   list.map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\\{yyyy\\}', '20\\d{2}')).join('|');
 const LISTS: Record<string, readonly string[]> = { COMPANY, SERVICE, P1_WAYS, NOVOSTROYKI };
-/** Регулярка значения параметра по имени */
-const PARAM_RE: Record<string, string> = {
+/** Регулярка значения параметра по имени. Верхний уровень модуля — с @__PURE__: клиентский чанк, которому нужен
+ *  только lotPath() или списки, не тянет таблицу, regexp и compile (§7.3 Ж, ревью core r1 perf) */
+const PARAM_RE: Record<string, string> = /* @__PURE__ */ (() => ({
   ...PARAM,
   zhk: SLUG_RE.source.slice(1, -1),
   slug: SLUG_RE.source.slice(1, -1),
@@ -79,7 +80,7 @@ const PARAM_RE: Record<string, string> = {
   facet: alt(KV_FACET),
   way: alt(WAYS),
   doc: alt(LEGAL),
-};
+}))();
 
 /** Строки таблицы: `T p ix sm gate parent`, «-» — нет значения */
 function rows(src: string): Route[] {
@@ -109,7 +110,7 @@ const P1_PATHS = [
 ];
 
 // порядок важен: match() берёт первое совпадение
-export const ROUTES: readonly Route[] = [
+export const ROUTES: readonly Route[] = /* @__PURE__ */ (() => [
   ...rows(`
 T01 / i pages - -
 T02 /zhk/ i pages - T01
@@ -149,7 +150,7 @@ T28d /pravovaya-informaciya/:doc/ n - - T28
 T29 /:s(SERVICE)/ n - - T01
 T29e /404.html n - - -`),
   ...P1_PATHS.map((p): Route => ({ t: 'P1', p, ix: 'i', prio: 'P1' })),
-];
+])();
 
 /** Файлы и их заголовки (D92, 60 §60.11). ix: a — X-Robots-Tag: noindex всегда · o — только в closed · f — без заголовка */
 export type FileIx = 'a' | 'o' | 'f';
@@ -255,41 +256,48 @@ export interface PlanRef {
   slug: string;
 }
 
-const z = (zhk: ZhkRef) => ({ zhk: zhk.slug });
+/** URL лота T08 / T08t (клиентские чанки выдачи — lotSlots() data, LotCard — импортируют только его) */
+export const lotPath = (l: LotRef): string =>
+  l.kind === 'townhouse' ? `/zhk/${l.zhk}/taunhaus/t${l.korpus}-${l.number}/` : `/zhk/${l.zhk}/kvartira/k${l.korpus}-${l.number}/`;
+
+const zp = (zhk: ZhkRef, rest = '') => `/zhk/${zhk.slug}/${rest}`;
+
+/**
+ * Конструкторы URL — шаблонными строками, без ROUTES, compile() и build(): объект `url` в клиентском чанке ≈ 0,4 КБ br
+ * вместо 2,1 (ревью r2, perf п. 4). Равенство с build(route(T).p, …) и match() → T по каждому конструктору и всем
+ * значениям словарей — routes.test.ts; параметры проверяют типы (Tip, Way, CompanyPage, LegalDoc, ServicePage).
+ */
 export const url = {
   home: () => '/',
-  zhkList: () => build(route('T02').p),
-  zhk: (zhk: ZhkRef) => build(route('T03').p, z(zhk)),
-  catalog: (zhk: ZhkRef) => build(route('T04').p, z(zhk)),
-  tip: (zhk: ZhkRef, tip: Tip) => build(route('T05').p, { ...z(zhk), tip }),
-  townhouses: (zhk: ZhkRef) => build(route('T05t').p, z(zhk)),
-  plans: (zhk: ZhkRef) => build(route('T06').p, z(zhk)),
-  plan: (fp: PlanRef) => build(route('T07').p, { zhk: fp.zhk, plan: fp.slug }),
-  lot: (l: LotRef) =>
-    l.kind === 'townhouse'
-      ? build(route('T08t').p, { zhk: l.zhk, blok: l.korpus, nomer: l.number })
-      : build(route('T08').p, { zhk: l.zhk, korpus: l.korpus, nomer: l.number }),
-  chess: (zhk: ZhkRef, k = 1) => (k === 1 ? build(route('T09').p, z(zhk)) : build(route('T09k').p, { ...z(zhk), k2: k })),
-  genplan: (zhk: ZhkRef) => build(route('T10').p, z(zhk)),
-  hod: (zhk: ZhkRef) => build(route('T11').p, z(zhk)),
-  location: (zhk: ZhkRef) => build(route('T12').p, z(zhk)),
-  gallery: (zhk: ZhkRef) => build(route('T13').p, z(zhk)),
-  docs: (zhk: ZhkRef) => build(route('T14').p, z(zhk)),
-  kvartiry: () => build(route('T15').p),
-  facet: (facet: string) => (facet === 'taunhausy' ? '/taunhausy/' : build(route('T16').p, { facet })),
-  kakKupit: () => build(route('T17').p),
-  way: (way: Way) => build(route('T18').p, { way }),
-  akcii: () => build(route('T19').p),
-  offer: (slug: string) => build(route('T20').p, { slug }),
-  news: (n = 1) => (n === 1 ? build(route('T21').p) : build(route('T21p').p, { n })),
-  newsItem: (slug: string) => build(route('T22').p, { slug }),
-  journal: () => build(route('T23').p),
-  article: (slug: string) => build(route('T23a').p, { slug }),
-  hodHub: () => build(route('T24').p),
-  commercial: () => build(route('T25').p),
-  parking: () => build(route('T26').p),
-  company: (s: CompanyPage) => build(route('T27').p, { s }),
-  legal: () => build(route('T28').p),
-  legalDoc: (doc: LegalDoc) => build(route('T28d').p, { doc }),
-  service: (s: ServicePage) => build(route('T29').p, { s }),
+  zhkList: () => '/zhk/',
+  zhk: (zhk: ZhkRef) => zp(zhk),
+  catalog: (zhk: ZhkRef) => zp(zhk, 'kvartiry/'),
+  tip: (zhk: ZhkRef, tip: Tip) => zp(zhk, `kvartiry/${tip}/`),
+  townhouses: (zhk: ZhkRef) => zp(zhk, 'taunhausy/'),
+  plans: (zhk: ZhkRef) => zp(zhk, 'planirovki/'),
+  plan: (fp: PlanRef) => `/zhk/${fp.zhk}/planirovki/${fp.slug}/`,
+  lot: lotPath,
+  chess: (zhk: ZhkRef, k = 1) => zp(zhk, k === 1 ? 'shahmatka/' : `shahmatka/k${k}/`),
+  genplan: (zhk: ZhkRef) => zp(zhk, 'genplan/'),
+  hod: (zhk: ZhkRef) => zp(zhk, 'hod-stroitelstva/'),
+  location: (zhk: ZhkRef) => zp(zhk, 'lokaciya/'),
+  gallery: (zhk: ZhkRef) => zp(zhk, 'galereya/'),
+  docs: (zhk: ZhkRef) => zp(zhk, 'dokumenty/'),
+  kvartiry: () => '/kvartiry/',
+  facet: (facet: string) => (facet === 'taunhausy' ? '/taunhausy/' : `/kvartiry/${facet}/`),
+  kakKupit: () => '/kak-kupit/',
+  way: (way: Way) => `/kak-kupit/${way}/`,
+  akcii: () => '/akcii/',
+  offer: (slug: string) => `/akcii/${slug}/`,
+  news: (n = 1) => (n === 1 ? '/novosti/' : `/novosti/stranica-${n}/`),
+  newsItem: (slug: string) => `/novosti/${slug}/`,
+  journal: () => '/zhurnal/',
+  article: (slug: string) => `/zhurnal/${slug}/`,
+  hodHub: () => '/hod-stroitelstva/',
+  commercial: () => '/kommercheskaya-nedvizhimost/',
+  parking: () => '/parking-i-kladovye/',
+  company: (s: CompanyPage) => `/${s}/`,
+  legal: () => '/pravovaya-informaciya/',
+  legalDoc: (doc: LegalDoc) => `/pravovaya-informaciya/${doc}/`,
+  service: (s: ServicePage) => `/${s}/`,
 } as const;

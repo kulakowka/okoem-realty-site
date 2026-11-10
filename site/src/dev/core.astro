@@ -1,6 +1,10 @@
 ---
 // Витрина зоны core (только `astro dev`, /dev/core/): компоненты §7.3 Г и 30 §30.7–30.8 во всех состояниях.
 import Base from '~/layouts/Base.astro';
+// кит — после Base: первым идёт reset.css с порядком слоёв (иначе в dev первым объявлен @layer components)
+import '~/components/ui/kit/data-table.css';
+import '~/components/ui/kit/pager.css';
+import '~/components/ui/kit/slider.css';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Badge from '~/components/ui/Badge.astro';

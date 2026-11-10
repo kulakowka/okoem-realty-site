@@ -25,9 +25,9 @@ import {
 } from '../types/catalog.ts';
 import {
   COMPANY,
+  KV_FACET,
   LEGAL,
   SERVICE,
-  TIP,
   WAYS,
   match,
   route,
@@ -42,6 +42,7 @@ import {
 } from './routes.ts';
 import { facetForms, isTip, typeForms } from './morph.ts';
 import { area } from './format.ts';
+import { expand, legend } from './legend.ts';
 
 /** Подпись страницы в реестре: id сущностей, по которым pageCtx() достаёт проекции */
 export interface PubCtx {
@@ -132,6 +133,15 @@ export const FACET_LABELS: Record<string, string> = {
 };
 export const facetLabel = (facet: string) =>
   FACET_LABELS[facet] ?? (/^sdacha-(\d{4})$/.exec(facet) ? `Сдача в ${facet.slice(7)} году` : facet);
+/** Порядок подборок — KV_FACET (TIP → готовые → сдача → семейная → потолки), затем таунхаусы; не по алфавиту пути */
+const FACET_ORDER = [...KV_FACET, 'taunhausy'] as readonly string[];
+export const facetRank = (facet = ''): number => {
+  const i = FACET_ORDER.indexOf(/^sdacha-\d{4}$/.test(facet) ? 'sdacha-{yyyy}' : facet);
+  return i < 0 ? FACET_ORDER.length : i;
+};
+/** Сортировка подборок по facetRank, внутри — по пути (sdacha-2027 раньше sdacha-2028) */
+export const byFacet = (a: Pick<Pub, 'path' | 'ctx'>, b: Pick<Pub, 'path' | 'ctx'>) =>
+  facetRank(a.ctx.facet) - facetRank(b.ctx.facet) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
 /** Разделы ЖК: подписи подменю (20 §20.2.5) */
 export const ZHK_SECTION_LABELS = {
@@ -171,7 +181,17 @@ interface LandingRow {
   zhk?: ProjectId;
   facet: string;
 }
-const landingRows = (): LandingRow[] => readJson<{ pages: LandingRow[] }>(join(SEO_DIR, 'landings.json')).pages;
+export const landingRows = (): LandingRow[] => readJson<{ pages: LandingRow[] }>(join(SEO_DIR, 'landings.json')).pages;
+/**
+ * Лоты строки landings.json на эпохе сборки — гейт landing на asOf (50 §50.3): строка без лотов не публикуется
+ * (sdacha-{год}, ушедшая с эпохой; 301 — re-anchor). Одно правило для T05, T05t и T16
+ */
+export const landingLots = (r: Pick<LandingRow, 't' | 'zhk' | 'facet'>) =>
+  r.t === 'T16'
+    ? lotsOf({ facet: r.facet })
+    : r.t === 'T05t'
+      ? lotsOf({ projectId: r.zhk, kind: 'townhouse' })
+      : lotsOf({ projectId: r.zhk, tip: r.facet as Tip });
 
 /** seo/lifecycle.json (§7.3 А7, 50 §50.5): below — 200 с плашкой, redirects — 301 сразу на итоговую цель */
 export interface Lifecycle {
@@ -226,14 +246,47 @@ const maxDate = (dates: readonly (string | null | undefined)[], cap: string): st
   const xs = dates.filter((d): d is string => !!d).map((d) => (d.slice(0, 10) > cap ? cap : d.slice(0, 10)));
   return xs.length ? xs.reduce((a, b) => (b > a ? b : a)) : undefined;
 };
-/** Даты источников страниц ЖК: лоты, стройка, документы */
-function zhkDates(z: ProjectId): string[] {
+/**
+ * `updatedDate` текста content (frontmatter .md, дата от ANCHOR — со сдвигом легенды); нет файла или поля — undefined.
+ * Пути — как в правиле 50 §50.11 и его копии у гейта `[lastmod]` (qa-gates): `zhk/{slug}.md`, `pages/kvartiry/*.md`, `pages/{путь}.md`
+ */
+export function textDate(rel: string, dir = CONTENT_DIR): string | undefined {
+  const file = join(dir, rel);
+  if (!existsSync(file)) return undefined;
+  const fm = /^---\n([\s\S]*?)\n---/.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
+  const v = /^updatedDate:\s*['"]?(\d{4}-\d{2}-\d{2})/m.exec(fm)?.[1];
+  return v ? legend().d(v) : undefined;
+}
+/** Текст страницы «прочих» шаблонов: `pages/{путь}.md`, главная — `pages/index.md` */
+export const pageText = (path: string) => `pages/${path.split('/').filter(Boolean).join('/') || 'index'}.md`;
+/** Шаблоны со своим правилом lastmod (50 §50.11); у прочих — только updatedDate текста */
+const OWN_LASTMOD = new Set([
+  'T03',
+  'T04',
+  'T05',
+  'T05t',
+  'T07',
+  'T08',
+  'T08t',
+  'T11',
+  'T15',
+  'T16',
+  'T18',
+  'T19',
+  'T20',
+  'T22',
+  'T23a',
+  'T24',
+]);
+/** Даты источников страниц ЖК: лоты, стройка, документы, текст ЖК */
+function zhkDates(z: ZhkView): (string | undefined)[] {
   const cat = getCatalog();
-  const p = cat.projects.find((x) => x.id === z);
+  const p = cat.projects.find((x) => x.id === z.id);
   return [
-    ...lotsOf({ projectId: z, scope: 'pages' }).map((u) => u.updatedAt),
+    ...lotsOf({ projectId: z.id, scope: 'pages' }).map((u) => u.updatedAt),
     ...(p?.construction.map((c) => c.date) ?? []),
-    ...cat.documents.filter((d) => d.projectId === z).map((d) => d.date),
+    ...cat.documents.filter((d) => d.projectId === z.id).map((d) => d.date),
+    textDate(`zhk/${z.slug}.md`),
   ];
 }
 const updatedAts = (set: readonly Unit[]) => set.map((u) => u.updatedAt);
@@ -255,11 +308,14 @@ function zhkPages(z: ZhkView, rows: readonly LandingRow[], lock: ReadonlyMap<str
   const ctx = { zhk: z.id };
   const L = ZHK_SECTION_LABELS;
   const sale = z.saleState === 'sale' || z.saleState === 'built';
-  const out: Pub[] = [{ ...pub('T03', url.zhk(ref), `ЖК «${z.name}»`, ctx), lastmod: maxDate(zhkDates(z.id), cap) }];
-  if (sale) out.push({ ...pub('T04', url.catalog(ref), L.T04, ctx), lastmod: maxDate(updatedAts(lotsOf({ projectId: z.id })), cap) });
+  const text = textDate(`zhk/${z.slug}.md`); // выдачи ЖК (T04, T05, T05t) — лоты + updatedDate текста ЖК
+  const out: Pub[] = [{ ...pub('T03', url.zhk(ref), `ЖК «${z.name}»`, ctx), lastmod: maxDate(zhkDates(z), cap) }];
+  if (sale)
+    out.push({ ...pub('T04', url.catalog(ref), L.T04, ctx), lastmod: maxDate([...updatedAts(lotsOf({ projectId: z.id })), text], cap) });
   for (const r of rows.filter((x) => x.zhk === z.id)) {
-    const set = r.t === 'T05t' ? lotsOf({ projectId: z.id, kind: 'townhouse' }) : lotsOf({ projectId: z.id, tip: r.facet as Tip });
-    out.push({ ...pub(r.t, r.path, facetLabel(r.facet), { ...ctx, facet: r.facet }), lastmod: maxDate(updatedAts(set), cap) });
+    const set = landingLots(r);
+    if (!set.length) continue; // гейт landing на asOf (50 §50.3): строка файла без лотов на эпохе сборки не публикуется
+    out.push({ ...pub(r.t, r.path, facetLabel(r.facet), { ...ctx, facet: r.facet }), lastmod: maxDate([...updatedAts(set), text], cap) });
   }
   out.push(pub('T06', url.plans(ref), L.T06, ctx));
   for (const p of plansOf(z.id)) {
@@ -297,14 +353,14 @@ function contentPages(cap: string): Pub[] {
   const pages = Math.ceil(news.length / NEWS_PAGE);
   return [
     ...news.map((n) => ({
-      ...pub('T22', url.newsItem(n.slug), n.title, { news: n.slug }),
+      ...pub('T22', url.newsItem(n.slug), expand(n.title), { news: n.slug }),
       lastmod: maxDate([n.updatedDate ?? n.date], cap),
     })),
     ...Array.from({ length: Math.max(0, pages - 1) }, (_, i) => pub('T21p', url.news(i + 2), `Новости, страница ${i + 2}`, { n: i + 2 })),
     ...guideItems()
       .filter((g) => g.date <= cap)
       .map((g) => ({
-        ...pub('T23a', url.article(g.slug), g.title, { article: g.slug }),
+        ...pub('T23a', url.article(g.slug), expand(g.title), { article: g.slug }),
         lastmod: maxDate([g.updatedDate ?? g.date], cap),
       })),
   ];
@@ -322,12 +378,15 @@ function compute(): Pub[] {
     pub('T01', url.home(), LABELS.T01),
     pub('T02', url.zhkList(), LABELS.T02),
     ...ZHK.flatMap((z) => zhkPages(z, rows, lock, cap)),
-    { ...pub('T15', url.kvartiry(), LABELS.T15), lastmod: maxDate(updatedAts(free), cap) },
+    { ...pub('T15', url.kvartiry(), LABELS.T15), lastmod: maxDate([...updatedAts(free), textDate('pages/kvartiry/index.md')], cap) },
     ...rows
       .filter((r) => r.t === 'T16')
-      .map((r) => ({
+      .map((r) => [r, landingLots(r)] as const)
+      .filter(([, set]) => set.length) // гейт landing на asOf: sdacha-{год}, ушедшая с эпохой, — без страницы (301 — re-anchor)
+      .map(([r, set]) => ({
         ...pub('T16', r.path, facetLabel(r.facet), { facet: r.facet }),
-        lastmod: maxDate(updatedAts(lotsOf({ facet: r.facet })), cap),
+        // текст подборки сдачи — один на все годы: pages/kvartiry/sdacha.md
+        lastmod: maxDate([...updatedAts(set), textDate(`pages/kvartiry/${/^sdacha-\d{4}$/.test(r.facet) ? 'sdacha' : r.facet}.md`)], cap),
       })),
     pub('T17', url.kakKupit(), LABELS.T17),
     ...WAYS.map((w) => ({ ...pub('T18', url.way(w), WAY_LABELS[w]), lastmod: maxDate([mortgageAsOf()], cap) })),
@@ -350,17 +409,28 @@ function compute(): Pub[] {
     ...LEGAL.map((d) => pub('T28d', url.legalDoc(d), LEGAL_LABELS[d])),
     ...SERVICE.map((s) => pub('T29', url.service(s), SERVICE_LABELS[s])),
   ];
+  // прочие шаблоны (50 §50.11): updatedDate текста pages/{путь}.md, нет — lastmod не пишем
+  for (const p of out) {
+    const d = OWN_LASTMOD.has(p.t) ? undefined : maxDate([textDate(pageText(p.path))], cap);
+    if (d) p.lastmod = d;
+  }
   return applyLifecycle(out, life);
 }
 
 /**
  * seo/lifecycle.json поверх реестра (50 §50.5): источники 301 — вне реестра (ссылок и sitemap на них нет); below —
- * в 200 с пометкой (страница ниже порога остаётся, вне sitemap). Порядок — по пути, детерминированно.
+ * в 200 с пометкой (страница ниже порога остаётся, вне sitemap); canonical c на источник 301 — на его цель
+ * (50 §50.7 «у c — планировка или её 301-цель»; redirects ведут сразу на итоговую цель). Порядок — по пути.
  */
 export function applyLifecycle(list: readonly Pub[], life: Pick<Lifecycle, 'below' | 'redirects'>): Pub[] {
-  const gone = new Set(life.redirects.map((r) => r.from));
+  const moved = new Map(life.redirects.map((r) => [r.from, r.to]));
+  const gone = new Set(moved.keys());
   const below = new Map(life.below.map((b) => [b.path, b.since]));
-  const out = list.map((p) => (below.has(p.path) ? { ...p, below: below.get(p.path) } : p));
+  const out = list.map((p) => {
+    const to = p.canonical !== p.path ? moved.get(p.canonical) : undefined;
+    const q = to ? { ...p, canonical: to } : p;
+    return below.has(p.path) ? { ...q, below: below.get(p.path) } : q;
+  });
   const have = new Set(out.map((p) => p.path));
   for (const [path, since] of below) {
     if (have.has(path)) continue;
@@ -389,8 +459,10 @@ export const isPublished = (path: string) => byPath().has(path.split(/[?#]/)[0] 
 export const pubOf = (path: string) => byPath().get(path.split(/[?#]/)[0] ?? '');
 /** Ссылка только на опубликованное: иначе undefined (пункт меню не рисуем) */
 export const ifPublished = (path: string) => (isPublished(path) ? path : undefined);
-/** Индексируемые 200 для sitemap (D60): i, self-canonical, не below */
-export const indexable = () => published().filter((p) => p.ix === 'i' && p.canonical === p.path && !p.below);
+/** Индексируемая 200 для sitemap (D60, 50 §50.11): i с группой sitemap (вне — T21p), self-canonical, не below */
+export const isIndexable = (p: Pick<Pub, 'ix' | 'sm' | 'path' | 'canonical' | 'below'>) =>
+  p.ix === 'i' && !!p.sm && p.canonical === p.path && !p.below;
+export const indexable = () => published().filter(isIndexable);
 
 /** Родитель по цепочке canonical (крошки, 50 §50.12): лот → его планировка, прочие — страница шаблона parent того же ЖК */
 export function parentOf(p: Pub): Pub | undefined {
@@ -404,7 +476,9 @@ export function parentOf(p: Pub): Pub | undefined {
 /** Frontmatter страницы content (T22, T23a, T27, T28, T28d): title ≤ 60, h1 ≠ title, description без «Демо-проект.» */
 export interface PageEntry {
   title: string;
+  /** H1 `.main`; `h1Rest` — `.rest` (полный H1 = «{h1} {h1Rest}», он же name JSON-LD) */
   h1: string;
+  h1Rest?: string;
   description: string;
   date?: string;
   updatedDate?: string;
@@ -414,6 +488,14 @@ export interface FaqItem {
   q: string;
   a: string;
 }
+/** Frontmatter новости или статьи → PageEntry (даты — уже со сдвигом легенды) */
+const entryOf = (e: NewsItem | GuideItem): PageEntry => ({
+  title: e.title,
+  h1: e.h1,
+  description: e.description,
+  date: e.date,
+  ...(e.updatedDate ? { updatedDate: e.updatedDate } : {}),
+});
 /** Контекст meta(t, ctx) и graph(t, ctx): подпись Pub + проекции data; страница может дополнить своим */
 export interface PageCtx {
   path?: string;
@@ -498,6 +580,11 @@ export function pageCtx(path: string, extra: Partial<PageCtx> = {}): PageCtx & {
   const zhk = extra.zhk ?? zhkOf(zhkId);
   const offer = extra.offer ?? (c.offer ? getCatalog().offers.find((o) => o.id === c.offer) : undefined);
   const set = setOf(t, { ...c, zhk: zhk?.id });
+  const entry = c.news
+    ? newsItems().find((n) => n.slug === c.news)
+    : c.article
+      ? guideItems().find((g) => g.slug === c.article)
+      : undefined;
   const out: PageCtx & { t: string } = {
     path,
     t,
@@ -513,10 +600,28 @@ export function pageCtx(path: string, extra: Partial<PageCtx> = {}): PageCtx & {
     ...(params.s || params.doc ? { page: params.s ?? params.doc } : {}),
     ...(c.n ? { n: c.n } : {}),
     ...(set ? statsOf(set) : {}),
+    // T22, T23a: frontmatter — мета по пути и без страницы (allMeta, гейты); страница может передать свой entry
+    ...(entry ? { entry: entryOf(entry) } : {}),
     ...extra,
   };
   return out;
 }
+
+/** Подборки T16 по весу: комнатность (студии — 3-комнатные) впереди, дальше — по объёму выдачи (меню, футер, llms.txt) */
+export function facetsByWeight(): Pub[] {
+  const rooms = new Set(['studii', '1-komnatnye', '2-komnatnye', '3-komnatnye']);
+  const room = (p: Pub) => Number(rooms.has(p.ctx.facet ?? ''));
+  const count = new Map(
+    published()
+      .filter((p) => p.t === 'T16')
+      .map((p) => [p.path, lotsOf({ facet: p.ctx.facet }).length]),
+  );
+  return published()
+    .filter((p) => p.t === 'T16' && !p.below)
+    .sort((a, b) => room(b) - room(a) || (count.get(b.path) ?? 0) - (count.get(a.path) ?? 0) || byFacet(a, b));
+}
+/** T16 ≤ max для мега-меню и футера (20 §20.2.3, §20.2.8): по весу, вывод — в порядке KV_FACET */
+export const topFacets = (max = 6): Pub[] => facetsByWeight().slice(0, max).sort(byFacet);
 
 /** Коммерция T25: «{n} в продаже от {min}» — цены с НДС (D24) */
 export function commercialStats(): { count: number; min: number | null; zhkCount: number } {
@@ -560,13 +665,6 @@ export function siteMap(self = url.company('karta-sayta')): SiteMap {
   const pages = published().filter((p) => p.ix === 'i' && p.canonical === p.path && !p.below && p.t !== 'T21p' && p.path !== self);
   /** Страницы шаблонов в порядке перечисления шаблонов (внутри шаблона — по пути) */
   const of = (...ts: string[]) => ts.flatMap((t) => pages.filter((p) => p.t === t));
-  /** Подборки — в порядке TIP и KV_FACET (studii → … → sdacha-*), не по алфавиту пути */
-  const FACETS = [...TIP, 'gotovye', 'pod-semeynuyu-ipoteku', 's-vysokimi-potolkami', 'taunhausy'] as readonly string[];
-  const facetRank = (p: Pub) => {
-    const i = FACETS.indexOf(p.ctx.facet ?? '');
-    return i < 0 ? FACETS.length : i;
-  };
-  const byFacet = (a: Pub, b: Pub) => facetRank(a) - facetRank(b) || (a.path < b.path ? -1 : 1);
   const link = (p: Pub, label = p.label): MapLink => ({ path: p.path, label });
   const zhk: MapZhk[] = ZHK.flatMap((z) => {
     const mine = pages.filter((p) => p.ctx.zhk === z.id);

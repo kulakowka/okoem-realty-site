@@ -1,0 +1,18 @@
+/* Лента чипов .chips (30 §30.7.2): postbuild (шаг 2b) кладёт в инлайн страницам с ней (карта, подборки, фильтры) — лоты
+   не платят (ревью core r3 perf п. 1). Ряд держит ширину родителя и в гриде с justify-items: start (ревью P2-8): иначе
+   max-content → overflow */
+@layer base {
+  .chips {
+    display: flex;
+    gap: var(--space-2);
+    justify-self: stretch;
+    min-inline-size: 0;
+    max-inline-size: calc(100% + 12px);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 8px; /* фокус прокручивает чип с полем под кольцо (2 + 5), не вровень с краем ленты */
+    padding: 6px;
+    margin: -6px;
+    scrollbar-width: none;
+  }
+}

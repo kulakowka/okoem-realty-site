@@ -1,12 +1,15 @@
 ---
 // T29e 404.html (§4.1, 20 §20.22, 70 §70.14.6): без canonical, og:url и description. Порядок 20 §20.22: H1 →
-// «Возможно, квартиру уже продали» → ◀ [Выбрать квартиру] → номер → Проекты · Квартиры · Как купить · Контакты.
-// LCP-узел — H1 (D113): метка «Ошибка 404» — мелкая строка над ним, кадров нет. Разделы — указатель над линией
-// горизонта (4 строки, ≥ 64em — 4 колонки); ссылки — только опубликованное.
+// «Возможно, квартиру уже продали» → ◀ [Выбрать квартиру] → номер (≥ 64em — справа: офис, часы, номер по сетке 7/5) →
+// Проекты · Квартиры · Как купить · Контакты. LCP-узел — H1 (D113): метка «Ошибка 404» — мелкая строка над ним, кадров
+// нет. Разделы — под одной линией горизонта (4 строки, ≥ 64em — 4 колонки); ссылки — только опубликованное.
+// CSS страницы — критический инлайн (critical/not-found.css), не в site.css.
+import '~/components/layout/critical/not-found.css';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Icon from '~/components/ui/Icon.astro';
 import { company } from '~/components/layout/chrome-data';
+import { hoursLegal } from '~/lib/format';
 import { isPublished } from '~/lib/published';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
@@ -18,11 +21,12 @@ const m = meta('T29e');
 const dest = [
   { href: url.zhkList(), label: 'Проекты', note: 'Жилые комплексы у воды и леса в Подмосковье' },
   { href: url.kvartiry(), label: 'Квартиры', note: 'Подбор по комнатам, площади и сроку сдачи' },
-  { href: url.kakKupit(), label: 'Как купить', note: 'Ипотека, рассрочка, трейд-ин и бронь' },
+  { href: url.kakKupit(), label: 'Как купить', note: 'Ипотека, рассрочка, обмен квартиры (трейд-ин) и бронь' },
   { href: url.company('kontakty'), label: 'Контакты', note: 'Офис продаж, павильоны и часы работы' },
 ].filter((l) => isPublished(l.href));
+const office = company.salesOffices.find((o) => o.id === 'office-main');
 const more = [
-  { href: '/', label: 'Главная' },
+  { href: url.home(), label: 'Главная' },
   { href: url.company('karta-sayta'), label: 'Карта сайта' },
 ].filter((l) => isPublished(l.href));
 ---
@@ -33,14 +37,20 @@ const more = [
     <p class="site-hero__eyebrow">Ошибка 404</p>
     <h1>{tp(m.h1.main)}</h1>
     <p class="lede">{tp('Возможно, квартиру уже продали.')}</p>
-    <div class="site-hero__cta">
-      <a class="btn btn--primary btn--l" href={url.kvartiry()} data-hero-cta>
-        Выбрать квартиру
-      </a>
-      <a class="site-hero__tel num" href={telHref(company.phone)}>
-        {phoneText(company.phone)}
-      </a>
-    </div>
+    <a class="btn btn--primary btn--l" href={url.kvartiry()} data-hero-cta>
+      Выбрать квартиру
+    </a>
+    {office && (
+      <dl class="site-hero__office">
+        <dt>{tp(office.name)}</dt>
+        <dd>{tp(`${office.address}, ${hoursLegal(company.hours)}`)}</dd>
+        <dd>
+          <a class="site-hero__tel num" href={telHref(company.phone)}>
+            {phoneText(company.phone)}
+          </a>
+        </dd>
+      </dl>
+    )}
   </section>
   <section class="section container site-dest" aria-labelledby="dest-title">
     <h2 class="site-dest__title" id="dest-title">

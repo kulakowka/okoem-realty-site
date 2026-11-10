@@ -1,4 +1,5 @@
-/* Каркас (критический CSS, 30 §30.5, §30.8, 40 §40.6.4): сетка, плашка, шапка, подменю ЖК, крошки, бар, cookie.
+/* Каркас (критический CSS, 30 §30.5, §30.8, 40 §40.6.4): сетка, плашка, шапка, подменю ЖК, крошки, бар (cookie — по месту,
+   components/layout/critical/cookie.css).
    Сдвиг sticky и fixed — только translate; переменные слоёв (§7.3 В) пишет core. */
 @layer layout {
   /* Поля страницы не меньше выреза экрана: viewport-fit=cover (D117) — в альбомной ориентации iPhone */
@@ -56,28 +57,35 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    block-size: var(--demo-h);
+    min-block-size: var(--demo-h); /* text-spacing 1.4.12: растёт, а не режет верх букв (ревью core r3 п. 15) */
     padding: 0 var(--space-2);
     background: var(--chalk-200);
     color: var(--ink-900);
   }
-  /* Многоточие — у текста, ссылки вне клипа: кольцо фокуса не режется (30 §30.6, 2.4.7) */
+  /* Одна строка на 320 (≤ 48 знаков); при text-spacing (1.4.12) текст переносится и плашка растёт — без многоточия и
+     потери слов (ревью core r3 п. 15). Ссылка — своим flex-элементом: кольцо фокуса не режется (30 §30.6, 2.4.7) */
   .demo-bar .disclaimer {
     max-inline-size: none;
     display: flex;
+    align-items: center;
     gap: 0.3em;
     min-inline-size: 0;
     color: inherit;
     font: 500 0.75rem/1rem var(--font-sans);
-    white-space: nowrap;
-  }
-  .disclaimer__clip {
-    overflow: hidden;
-    min-inline-size: 0;
-    text-overflow: ellipsis;
   }
   :where(.demo-bar) a {
+    position: relative;
     color: inherit;
+    white-space: nowrap;
+  }
+  /* ссылки оговорок (DemoBar 16, «наш.дом.рф» 18–20): цель ≥ 24 (D102) — зона касания псевдоэлементом */
+  .disclaimer a {
+    position: relative;
+  }
+  .disclaimer a::before {
+    content: '';
+    position: absolute;
+    inset: -4px -2px;
   }
   .demo-bar .icon {
     display: inline;
@@ -116,17 +124,13 @@
     translate: 0;
   }
 
-  /* Шапка (D88 п. 1): sticky; над фото-hero прозрачная до hero-passed */
+  /* Шапка (D88 п. 1): sticky; над фото-hero прозрачная до hero-passed — critical/hero.css (postbuild — страницам с ◀) */
   .site-header {
     position: sticky;
     inset-block-start: 0;
     z-index: var(--z-header);
     background: var(--color-bg);
     border-block-end: 1px solid var(--chalk-300);
-  }
-  html:not(.hero-passed) .site-header--over {
-    background: transparent;
-    border-block-end-color: transparent;
   }
   .sprite {
     position: absolute;
@@ -195,8 +199,10 @@
     min-block-size: var(--control-tap);
     color: var(--ink-900);
     font: 500 0.9375rem/1.25rem var(--font-sans);
-    text-decoration: none;
     white-space: nowrap;
+    /* отклик (ревью core r1 design п. 4): подчёркивание 2 px по hover и у открытой группы — ниже */
+    text-decoration: underline 2px transparent;
+    text-underline-offset: 0.35em;
   }
   /* Шеврон «▾» — рамкой псевдоэлемента (каркас ≤ 450 узлов, [chrome-dom]); открыт — вверх */
   :is(.hdr__item--more, .subnav__toggle)::after {
@@ -209,10 +215,6 @@
     border-width: 0 1.5px 1.5px 0;
     rotate: 45deg;
     translate: 0 -2px;
-  }
-  .hdr__item--more[aria-expanded='true']::after {
-    rotate: -135deg;
-    translate: 0 1px;
   }
   @media (width >= 64em) {
     .hdr {
@@ -228,10 +230,10 @@
       display: block;
       margin-inline-end: auto;
     }
+    /* утилиты — кластер ≥ 32 от меню; поля 12 × 4 — цель 48 и кольцо фокуса не впритык к цифрам (30 §30.6) */
     .hdr__phone {
-      margin-inline-start: var(--space-4); /* утилиты — кластер ≥ 32 от меню */
-    }
-    .hdr__phone {
+      margin-inline: var(--space-3) -4px;
+      padding: 12px 4px;
       display: block;
       color: var(--ink-900);
       font: 500 1rem/1.5rem var(--font-sans);
@@ -239,18 +241,13 @@
     }
     .hdr__cta {
       display: inline-flex;
-      gap: 0.28em; /* «Записаться» и хвост «на показ» — два flex-элемента: пробел — зазором */
+      gap: 0; /* пробел — в тексте хвоста (pre), не зазор .btn */
     }
     .hdr__call,
     .hdr__burger,
     .hdr__wide,
     .hdr__cta-tail {
       display: none;
-    }
-    html.hero-passed .hdr__cta:not(.hdr__cta--fixed) {
-      --btn-bg: var(--color-primary);
-      --btn-fg: var(--color-on-primary);
-      --btn-bd: var(--color-primary);
     }
   }
   /* ≥ 80em (D116, [header-fit] 1280): меню 16/24 через 24, «Акции» в верхнем уровне, ⇄; «Стройка», «Написать»
@@ -276,8 +273,17 @@
     .hdr__cta-tail {
       display: revert;
     }
+    /* хвост « на показ» — flex-элемент кнопки: пробел в DOM, pre не даёт его схлопнуть — видимое имя
+       «Записаться на показ» = aria-label (axe label-content-name-mismatch, ревью r2), без лишней обёртки */
+    .hdr__cta-tail {
+      white-space: pre;
+    }
+    /* Tertiary в шапке — как пункты меню: в покое без линии, 2 px по hover (иначе «Написать» = пункт под курсором) */
     .hdr__write {
       display: inline-flex;
+      margin-inline-start: var(--space-4); /* 32 от номера: две текстовые утилиты не читаются одной фразой */
+      text-decoration: underline 2px transparent;
+      text-underline-offset: 0.35em;
     }
   }
 
@@ -372,10 +378,8 @@
     box-shadow: inset 2px 0 var(--zhk-fg);
   }
   @media (width < 64em) {
-    .site-header.is-hidden {
-      translate: 0 -100%;
-    }
     .subnav:not(.is-on) {
+      --vis-out: var(--dur-3); /* visibility — после ухода вверх (ui.css) */
       translate: 0 -100%;
       visibility: hidden;
     }
@@ -404,6 +408,7 @@
       box-shadow: none;
       color: inherit;
       scrollbar-width: none;
+      border-radius: 0; /* иначе скругление поповера срезает полосу текущего пункта */
     }
     .subnav__item {
       min-block-size: 100%;
@@ -412,118 +417,13 @@
       line-height: 1.25rem;
       white-space: nowrap;
     }
-    .subnav__list {
-      border-radius: 0; /* иначе скругление поповера срезает полосу текущего пункта */
-    }
     .subnav__item[aria-current='page'] {
       box-shadow: inset 0 -2px var(--zhk-fg);
     }
   }
-  @media (width >= 64em) and (hover: hover) and (pointer: fine) {
-    .subnav__item:not([aria-current]):hover {
-      box-shadow: inset 0 -2px var(--chalk-300);
-    }
-  }
 
-  /* Служебный hero core: 404, /karta-sayta/, временная главная фазы 0 */
-  .site-hero {
-    display: grid;
-    justify-items: start;
-    gap: var(--space-5);
-    padding-block: var(--space-8) var(--space-9);
-  }
-  .site-hero .disclaimer {
-    max-inline-size: var(--measure);
-  }
-  /* 404 (20 §20.22): метка → H1 → лид → ◀ и номер в строку; ниже — указатель разделов (ui.css) */
-  .site-hero--404 {
-    gap: var(--space-4);
-    padding-block: var(--space-8) var(--space-6);
-  }
-  .site-hero__eyebrow {
-    color: var(--color-text-muted);
-    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    font-variant-numeric: tabular-nums lining-nums;
-  }
-  .site-hero--404 .lede {
-    margin-block-end: var(--space-2);
-  }
-  .site-hero__cta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-self: stretch;
-    gap: var(--space-2) var(--space-6);
-  }
-  .site-hero__tel {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--control-tap);
-    color: var(--ink-900);
-    font: 500 1.125rem/1.5rem var(--font-sans);
-    text-decoration: underline 1px;
-    text-underline-offset: 0.25em;
-  }
-  @media (width < 37.5em) {
-    .site-hero__cta {
-      justify-content: center;
-    }
-  }
-  @media (width >= 64em) {
-    .site-hero--404 {
-      padding-block: var(--space-11) var(--space-8);
-    }
-  }
-  /* Hero карты сайта (Text: крошки → H1 → лид → размерная строка) — в критическом слое: он над <link> site.css */
-  .site-hero--map {
-    gap: var(--space-4);
-    padding-block: var(--space-2) var(--space-9);
-  }
-  .site-hero--map h1 {
-    margin-block-start: var(--space-4);
-  }
-  .site-map__dim {
-    margin: 0;
-    color: var(--color-text-muted);
-    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    font-variant-numeric: tabular-nums lining-nums;
-  }
-  .site-list {
-    display: grid;
-    gap: var(--space-5);
-  }
-  .site-list ul {
-    display: grid;
-    gap: var(--space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .site-list li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-  }
-  /* Навигационные списки — без подчёркивания, 2 px по hover и фокусу; ссылки в тексте и оговорках — подчёркнуты */
-  :is(.site-list, .crumbs) a {
-    text-decoration: none;
-  }
-  :is(.site-list, .crumbs) a:focus-visible {
-    text-decoration: underline 2px;
-    text-underline-offset: 0.2em;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :is(.site-list, .crumbs) a:hover {
-      text-decoration: underline 2px;
-      text-underline-offset: 0.2em;
-    }
-  }
-
+  /* Служебный hero .site-hero (404, карта, тексты content, контакты convert) — critical/site-hero.css: postbuild кладёт
+     его в инлайн только страницам с ним, лоты не платят (ревью core r2 perf п. 5) */
   /* Крошки (30 §30.7.5): одна строка со скроллом к концу; внутри другого контейнера свой .container не отступает
      второй раз (ревью P2-8) */
   :where(.container) .crumbs {
@@ -537,16 +437,49 @@
     min-inline-size: 0;
     contain: inline-size;
   }
+  /* overflow режет кольцо фокуса 30 §30.6 (2 + 5 px): поле 6 px внутри ленты, минус — снаружи (ревью buy r2 design) */
   .crumbs ol {
     display: flex;
     gap: var(--space-2);
-    margin: 0;
-    padding: 0;
+    margin: -6px;
+    padding: 6px;
     overflow-x: auto;
     font: 400 0.875rem/1.25rem var(--font-sans);
     white-space: nowrap;
     list-style: none;
     scrollbar-width: none;
+  }
+  /* Прокрученная лента (L1 ставит её к концу) — левый край тает на 24 px: начало не режется посреди слова без
+     подсказки (ревью buy r1 design). Градиент цвета фона поверх края ленты, opacity — от прокрутки самой ленты
+     (scroll-driven, 40 §40.11.2: только opacity, ревью core r3 п. 3); нет поддержки или ленте некуда ехать — без него.
+     В reduce его нет: scroll-driven анимация для гейта движения — «идущая» (D102, motion.spec) */
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .crumbs {
+        position: relative;
+        timeline-scope: --crumbs;
+      }
+      .crumbs ol {
+        scroll-timeline: --crumbs inline;
+      }
+      .crumbs::before {
+        content: '';
+        position: absolute;
+        inset: 0 auto 0 -6px;
+        inline-size: 24px;
+        background: linear-gradient(90deg, var(--color-bg), transparent);
+        opacity: 0;
+        pointer-events: none;
+        animation: crumbs-fade linear both;
+        animation-timeline: --crumbs;
+      }
+    }
+  }
+  @keyframes crumbs-fade {
+    1%,
+    100% {
+      opacity: 1;
+    }
   }
   .crumbs li {
     display: flex;
@@ -558,11 +491,17 @@
     margin-inline-end: var(--space-2);
     color: var(--stone-600);
   }
+  /* крошки — навигация: без подчёркивания, 2 px по hover и фокусу (ссылки в тексте и оговорках — подчёркнуты) */
   .crumbs a {
     display: flex;
     align-items: center;
     min-block-size: var(--control-tap-chip);
     color: var(--ink-900);
+    text-decoration: none;
+  }
+  .crumbs a:focus-visible {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
   }
   .crumbs [aria-current] {
     color: var(--stone-700);
@@ -643,6 +582,13 @@
       display: inline;
     }
   }
+  /* Планшет: ряд ≤ 30rem по центру — Primary не тянется на всю ширину (ревью core r1 design п. 8; состав D53 тот же) */
+  @container bar (width >= 37.5em) {
+    .bar__row {
+      max-inline-size: 30rem;
+      margin-inline: auto;
+    }
+  }
   @media (width >= 64em), (max-height: 30em) {
     .mobile-bar {
       display: none;
@@ -652,84 +598,14 @@
   html:has(dialog[open]:modal, [id='cell-preview']:popover-open) .mobile-bar,
   html:has(:is(input:not([type]), input:is([type='text'], [type='tel'], [type='email'], [type='search'], [type='number']), textarea):focus)
     .mobile-bar {
+    --vis-out: var(--dur-3); /* прячется — visibility после ухода вниз; появляется — сразу (ui.css, 40 §40.6.4) */
     translate: 0 calc(100% + env(safe-area-inset-bottom));
     visibility: hidden;
   }
 
-  /* Cookie (D42): только при PUBLIC_YM_ID; < 64em — в слоте бара ≤ 64, ≥ 64em — карточка 360 слева снизу */
-  .cookie {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: var(--z-dock);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    max-block-size: var(--cookie-max);
-    padding: 4px 8px max(4px, env(safe-area-inset-bottom));
-    background: var(--chalk-0);
-    border-block-start: 1px solid var(--chalk-300);
-    box-shadow: var(--shadow-1);
-  }
-  .cookie__text {
-    flex: 1;
-    font: 400 0.75rem/1rem var(--font-sans);
-  }
-  .cookie__actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-1);
-  }
-  .cookie__actions .btn {
-    padding-inline: var(--space-3);
-  }
-  @media (width < 24.375em) {
-    .cookie__actions .btn {
-      padding-inline: var(--space-2);
-      font-size: 0.875rem;
-    }
-  }
-  .cookie__long {
-    display: none;
-  }
-  html.consent-set .cookie {
-    display: none;
-  }
-  html:not(.consent-set):has(.cookie) .mobile-bar {
-    visibility: hidden;
-  }
-  @media (forced-colors: active) {
-    .cookie {
-      border: 1px solid transparent; /* граница слоя вместо тени (30 §30.5.2) */
-    }
-  }
   @media (forced-colors: active) and (width < 64em) {
     .subnav__list {
       border: 1px solid transparent; /* поповер «{Раздел} ▾»; ≥ 64em это полоса без рамки */
-    }
-  }
-  @media (width >= 64em) {
-    .cookie {
-      inset: auto auto 24px 24px;
-      flex-direction: column;
-      align-items: stretch;
-      inline-size: 360px;
-      max-block-size: none;
-      padding: var(--space-4);
-      border: 1px solid var(--chalk-300);
-      border-radius: var(--r-card);
-    }
-    .cookie__text {
-      font-size: 0.875rem;
-      line-height: 1.25rem;
-    }
-    .cookie__actions {
-      grid-template-columns: 1fr; /* «Принять все» и «Только обязательные» — равные (D42): в столбик по ширине карточки */
-    }
-    .cookie__long {
-      display: inline;
-    }
-    .cookie__short {
-      display: none;
     }
   }
 }

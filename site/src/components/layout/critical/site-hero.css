@@ -1,0 +1,13 @@
+/* Служебный hero .site-hero core (404, /karta-sayta/, тексты content, контакты convert): postbuild (шаг 2b) кладёт
+   в инлайн только страницам, где он есть, — лоты не платят (ревью core r2 perf п. 5). Модификаторы — в модулях страниц. */
+@layer layout {
+  .site-hero {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-5);
+    padding-block: var(--space-8) var(--space-9);
+  }
+  .site-hero .disclaimer {
+    max-inline-size: var(--measure);
+  }
+}
