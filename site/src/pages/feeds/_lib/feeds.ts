@@ -3,14 +3,26 @@
 // коммерция, паркинг — нет. Описание = факты + feedDescription() (ч. 7 ст. 28) ≤ 1 000 знаков, простой текст.
 // Картинки ЖК (JPEG ≈ 1440w) и реестр опубликованного передаёт эндпоинт: здесь нет astro:assets и lib/published.
 import { dateText, fromMln } from '../../../lib/format.ts';
-import { FORMS, pluralForm } from '../../../lib/plural.ts';
+import { facetForms } from '../../../lib/morph.ts';
+import { FORMS, pluralForm, type PluralForms } from '../../../lib/plural.ts';
 import { url, type Tip } from '../../../lib/routes.ts';
-import { byId, feedDescription, lotStats, lotView, lotsOf, plainText, planView, plansOf, zhkView } from '../../../lib/catalog/indexes.ts';
+import {
+  byId,
+  feedDescription,
+  feedTailDated,
+  lotStats,
+  lotView,
+  lotsOf,
+  plainText,
+  planView,
+  plansOf,
+  zhkView,
+} from '../../../lib/catalog/indexes.ts';
 import { finishLabel, type Catalog, type Unit } from '../../../lib/catalog/load.ts';
-import { viewLine } from '../../../lib/catalog/status.ts';
+import { feedBuildingState, feedStamp, viewLine, yrlDates } from '../../../lib/catalog/status.ts';
 import { PROJECT_IDS, type FinishId, type Project, type ProjectId } from '../../../types/catalog.ts';
 import { DESCRIPTION_MAX, YML_CATEGORIES, YRL_NS } from './spec.ts';
-import { serialize, x, type XNode } from './xml.ts';
+import { child, kids, parse, serialize, text, x, type XNode } from './xml.ts';
 
 export interface FeedCtx {
   cat: Catalog;
@@ -26,11 +38,9 @@ export interface FeedCtx {
   firstSeen?: (path: string) => string | undefined;
 }
 
-const MSK = '+03:00';
 const abs = (ctx: FeedCtx, path: string) => (/^https:\/\//.test(path) ? path : `${ctx.site}${path}`);
-const dt = (iso: string, time: string) => `${iso.slice(0, 10)}T${time}${MSK}`;
-/** Дата фида — эпоха 00:05 МСК (50 §50.10) */
-export const feedDate = (cat: Catalog) => dt(cat.asOf, '00:05:00');
+/** Дата фида — эпоха 00:05 МСК (50 §50.10); даты офферов — yrlDates() (status.ts, общая с feeds-assert) */
+export const feedDate = (cat: Catalog) => feedStamp(cat.asOf);
 const num = (n: number) => String(Math.round(n * 100) / 100);
 const clip = (s: string) => {
   const t = plainText(s).replace(/\s+/g, ' ').trim();
@@ -39,9 +49,23 @@ const clip = (s: string) => {
 };
 const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const phoneDigits = (p: string) => `+${p.replace(/\D/g, '')}`;
-/** Сайтовые ЖК фидов: есть очередь sale/built (presale и concept — нет) */
-const feedProjects = (cat: Catalog): Project[] =>
-  PROJECT_IDS.map((id) => byId(cat).project.get(id)!).filter((p) => ['sale', 'built'].includes(zhkView(p.id, cat).saleState));
+const need = <T>(v: T | null | undefined, what: string): T => {
+  if (v === null || v === undefined) throw new Error(`[feeds] нет ${what}`);
+  return v;
+};
+/** Сайтовые ЖК фидов: очередь sale/built и есть свободные (распроданный ЖК из фидов уходит, D92) */
+export const feedProjects = (cat: Catalog): Project[] =>
+  PROJECT_IDS.map((id) => need(byId(cat).project.get(id), `ЖК ${id}`)).filter(
+    (p) => ['sale', 'built'].includes(zhkView(p.id, cat).saleState) && lotsOf({ projectId: p.id }, cat).length > 0,
+  );
+/** «13 квартир и 2 таунхауса» — счётчик с существительным (обычные пробелы) */
+export function unitsText(units: readonly Pick<Unit, 'kind'>[]): string {
+  const n = (k: Unit['kind'], f: PluralForms) => {
+    const c = units.filter((u) => u.kind === k).length;
+    return c ? [`${c} ${pluralForm(c, f)}`] : [];
+  };
+  return [...n('apartment', FORMS.apartment), ...n('townhouse', FORMS.townhouse)].join(' и ');
+}
 
 // ── YRL realty ──
 
@@ -53,13 +77,14 @@ const RENOVATION: Readonly<Record<FinishId, string>> = {
   design: 'под ключ',
 };
 
-/** building-state (50 §50.10): constructed → built; commissioned или прошедший квартал ввода → hand-over */
-export function buildingState(state: 'unfinished' | 'constructed' | 'commissioned', readyQuarter: string, asOf: string) {
-  if (state === 'commissioned') return 'hand-over';
-  const [y, q] = readyQuarter.split('-Q').map(Number) as [number, number];
-  const passed = asOf >= new Date(Date.UTC(y, q * 3, 1)).toISOString().slice(0, 10);
-  if (passed) return 'hand-over';
-  return state === 'constructed' ? 'built' : 'unfinished';
+/**
+ * locality-name — населённый пункт: `Project.feed.locality` (у СГ, СЛ, ТЗ в `locality` только округ), иначе хвост
+ * `locality` («Наро-Фоминский г. о., Апрелевка» → «Апрелевка»). Округ — в `<district>`; «г. о.» здесь — ошибка данных
+ */
+export function settlement(p: Pick<Project, 'id' | 'locality' | 'feed'>): string {
+  const s = p.feed.locality ?? p.locality.split(', ').at(-1) ?? p.locality;
+  if (/г\. ?о\./.test(s)) throw new Error(`[feeds] у ЖК ${p.id} нет населённого пункта: «${s}» — округ (feed.locality)`);
+  return s;
 }
 
 /** Описание оффера-лота: факты + концовка ч. 7 */
@@ -76,15 +101,18 @@ function lotDescription(u: Unit, ctx: FeedCtx): string {
 function yrlOffer(u: Unit, ctx: FeedCtx): XNode {
   const { cat } = ctx;
   const v = lotView(u, cat);
-  const ph = byId(cat).phase.get(u.phaseId)!;
-  const p = byId(cat).project.get(u.projectId)!;
-  const b = byId(cat).building.get(u.buildingId)!;
-  const state = buildingState(ph.state, ph.readyQuarter, cat.asOf);
-  const created =
-    [ph.salesStart, ctx.firstSeen?.(v.url)]
-      .filter((d): d is string => !!d)
-      .sort()
-      .at(-1) ?? u.statusDate;
+  const ph = need(byId(cat).phase.get(u.phaseId), `очереди ${u.phaseId}`);
+  const p = need(byId(cat).project.get(u.projectId), `ЖК ${u.projectId}`);
+  const b = need(byId(cat).building.get(u.buildingId), `корпуса ${u.buildingId}`);
+  const state = feedBuildingState(ph.state, ph.readyQuarter, cat.asOf);
+  const dates = yrlDates({
+    asOf: cat.asOf,
+    statusDate: u.statusDate,
+    updatedAt: v.updatedAt,
+    salesStart: ph.salesStart,
+    firstSeen: ctx.firstSeen?.(v.url),
+  });
+  // год постройки: сданный — год РВЭ, строящийся (и hand-over без РВЭ) — год квартала ввода
   const builtYear = state === 'hand-over' && ph.rve ? ph.rve.date.slice(0, 4) : ph.readyQuarter.slice(0, 4);
   const apartment = v.kind === 'apartment';
   const space = (tag: string, value: number | null) =>
@@ -96,14 +124,15 @@ function yrlOffer(u: Unit, ctx: FeedCtx): XNode {
     x('property-type', null, 'жилая'),
     x('category', null, apartment ? 'квартира' : 'таунхаус'),
     x('url', null, abs(ctx, v.url)),
-    x('creation-date', null, dt(created, '10:00:00')),
-    x('last-update-date', null, dt(v.updatedAt, '10:00:00')),
+    x('creation-date', null, dates.creation),
+    x('last-update-date', null, dates.lastUpdate),
     x(
       'location',
       null,
       x('country', null, 'Россия'),
       x('region', null, 'Московская область'),
-      x('locality-name', null, p.seo.okrug),
+      x('district', null, p.seo.okrug),
+      x('locality-name', null, settlement(p)),
       x('address', null, plainText(p.address)),
     ),
     x(
@@ -156,6 +185,7 @@ const CATEGORY: Readonly<Record<(typeof ROOM_TIPS)[number], number>> = {
   '3-komnatnye': 13,
   '4-komnatnye': 14,
 };
+/** «Число комнат» группы — целое, студия 0 (справка Вебмастера, D21: по roomsLegal) */
 const ROOMS_PARAM: Readonly<Record<(typeof ROOM_TIPS)[number], number>> = {
   studii: 0,
   '1-komnatnye': 1,
@@ -163,13 +193,6 @@ const ROOMS_PARAM: Readonly<Record<(typeof ROOM_TIPS)[number], number>> = {
   '3-komnatnye': 3,
   '4-komnatnye': 4,
 };
-/** H1 комнатного T05 (50 §50.8, FACET.h1 с евро-хвостом D21) */
-export function roomsH1(tip: (typeof ROOM_TIPS)[number], euro: boolean): string {
-  if (tip === 'studii') return 'Квартиры-студии';
-  const n = tip[0];
-  const tail = euro && n === '1' ? ' и евродвушки' : euro && n === '2' ? ' и евротрёшки' : '';
-  return `${n}-комнатные квартиры${tail}`;
-}
 /** Порог строк-групп: у ЖК < 20 свободных — только строки-планировки (D92) */
 export const GROUP_MIN_FREE = 20;
 const CLASS: Readonly<Record<Project['class'], string>> = { business: 'Бизнес', business_plus: 'Бизнес', premium: 'Премиум' };
@@ -179,25 +202,31 @@ const OFFER_TYPE = 'Продажа';
 const MARKET = 'Первичный';
 /** Отделка YML — только «Черновая · Чистовая · Под ключ»: предчистовой в справке нет, не завышаем — «Черновая» */
 const YML_FINISH: Readonly<Record<FinishId, string>> = { none: 'Черновая', prefinish: 'Черновая', final: 'Чистовая', design: 'Под ключ' };
+const LEVELS: PluralForms = ['уровень', 'уровня', 'уровней'];
 const param = (name: string, value: string | number) => x('param', { name }, plainText(String(value)));
 const range = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
 const mlnText = (n: number) => plainText(fromMln(n));
-/** «1 ноября 2026» — дата цен (asOf) простым текстом */
-const asOfText = (cat: Catalog) => plainText(dateText(cat.asOf));
+/**
+ * « на 1 ноября 2026» после цены «от» в фактах описания — только если концовки с датой нет: у строящихся дату цен
+ * даёт концовка D92 «Цена на {asOf}, не оферта.», у сданных её нет (ревью data r3: дата дважды у 12 из 26)
+ */
+const priceAsOf = (p: Project, cat: Catalog) => (feedTailDated(p.id, cat) ? '' : ` на ${plainText(dateText(cat.asOf))}`);
 
 function ymlZhkOffer(p: Project, ctx: FeedCtx): XNode {
   const z = zhkView(p.id, ctx.cat);
   const houses = ctx.cat.buildings.filter((b) => b.projectId === p.id && b.kind === 'house' && z.queues.includes(b.phaseId));
-  const floors = houses.map((b) => b.floors);
   const pics = ctx.pictures[p.id] ?? [];
   if (pics.length < 4) throw new Error(`[feeds] у ЖК ${p.id} ${pics.length} кадров, нужно ≥ 4 (50 §50.10)`);
-  const facts = `ЖК «${p.name}» ${p.seo.place.prep} — ${p.seo.place.text}. ${z.counts.free} в продаже ${mlnText(z.priceFrom ?? 0)} на ${asOfText(ctx.cat)}.`;
+  const free = unitsText(lotsOf({ projectId: p.id }, ctx.cat));
+  const priceFrom = need(z.priceFrom, `цены «от» ЖК ${p.id}`);
+  // место — одно из seo.place (как у core в lib/seo.ts): prep и text вместе повторяют город («в Апрелевке — … в Апрелевке»)
+  const facts = `ЖК «${p.name}» ${p.seo.place.text}. ${free} в продаже ${mlnText(priceFrom)}${priceAsOf(p, ctx.cat)}.`;
   return x(
     'offer',
     { id: `zhk-${p.id}` },
     x('name', null, `ЖК «${p.name}»`),
     x('url', null, abs(ctx, z.url)),
-    x('price', { from: 'true' }, z.priceFrom ?? 0),
+    x('price', { from: 'true' }, priceFrom),
     x('currencyId', null, 'RUR'),
     x('categoryId', null, 101),
     x('set-ids', null, 'zhk'),
@@ -208,7 +237,7 @@ function ymlZhkOffer(p: Project, ctx: FeedCtx): XNode {
     param('Рынок жилья', MARKET),
     param('Класс жилья', CLASS[p.class]),
     param('Адрес', `Московская область, ${p.seo.okrug}, ${p.address}`),
-    param('Число этажей', Math.max(...floors)),
+    param('Число этажей', Math.max(...houses.map((b) => b.floors))),
     param('Сайт застройщика', `${ctx.site}/`),
     param('Отделка', YML_FINISH[p.finish.base]),
   );
@@ -217,13 +246,11 @@ function ymlZhkOffer(p: Project, ctx: FeedCtx): XNode {
 function ymlGroup(p: Project, tip: (typeof ROOM_TIPS)[number], set: Unit[], ctx: FeedCtx): XNode {
   const s = lotStats(set, ctx.cat);
   const cheapest = [...set].sort((a, b) => a.price - b.price || (a.id < b.id ? -1 : 1))[0]!;
-  const h1 = roomsH1(
-    tip,
-    set.some((u) => u.euro),
-  );
+  // H1 комнатного T05 — формула core (50 §50.8, D21: евро-хвост, если в выдаче есть евроформат)
+  const h1 = facetForms(tip, { euro: set.some((u) => u.euro) }).h1;
   const area = `${num(s.Smin ?? 0)}–${num(s.Smax ?? 0)}`.replace(/\./g, ',');
   const plans = `${s.plans} ${pluralForm(s.plans, FORMS.layout)}`;
-  const facts = `${h1} в ЖК «${p.name}»: ${s.count} в продаже, ${area} м², ${plans}, ${mlnText(s.min ?? 0)} на ${asOfText(ctx.cat)}.`;
+  const facts = `${h1} в ЖК «${p.name}»: ${unitsText(set)} в продаже, ${area} м², ${plans}, ${mlnText(s.min ?? 0)}${priceAsOf(p, ctx.cat)}.`;
   return x(
     'offer',
     { id: `${p.id}-${tip}` },
@@ -246,11 +273,14 @@ function ymlGroup(p: Project, tip: (typeof ROOM_TIPS)[number], set: Unit[], ctx:
 
 function ymlPlan(p: Project, fpId: string, ctx: FeedCtx): XNode {
   const v = planView(fpId, ctx.cat);
+  const free = lotsOf({ projectId: p.id, floorPlanId: fpId }, ctx.cat);
   const th = v.format === 'townhouse';
   const category = th ? 2 : v.studio || v.roomsLegal === null ? 10 : 10 + Math.min(4, v.roomsLegal);
   const name = `${v.title.replace(' · ', ', ')} в ЖК «${p.name}»`;
-  const floors = v.floors ? range(v.floors[0], v.floors[1]) : '1';
-  const facts = `${name}: ${v.freeCount} в продаже, этажи ${floors}, ${mlnText(v.priceFrom ?? 0)} на ${asOfText(ctx.cat)}.`;
+  // «Этажи» — этажи, которые занимают свободные лоты: нижний этаж — верхний этаж + уровни − 1 (ТХ в 3 уровня — «1–3»)
+  const floors = range(Math.min(...free.map((u) => u.floor)), Math.max(...free.map((u) => u.floor + u.levels - 1)));
+  const where = th ? `${v.levels} ${pluralForm(v.levels, LEVELS)}` : floors.includes('–') ? `этажи ${floors}` : `${floors}-й этаж`;
+  const facts = `${name}: ${unitsText(free)} в продаже, ${where}, ${mlnText(v.priceFrom ?? 0)}${priceAsOf(p, ctx.cat)}.`;
   return x(
     'offer',
     { id: v.id },
@@ -268,7 +298,7 @@ function ymlPlan(p: Project, fpId: string, ctx: FeedCtx): XNode {
     param('Площадь', num(v.areaNominal)),
     param('Число комнат', v.studio || v.roomsLegal === null ? 0 : v.roomsLegal),
     param('Этажи', floors),
-    param('Число объявлений', v.freeCount),
+    param('Число объявлений', free.length),
   );
 }
 
@@ -289,7 +319,7 @@ function ymlRows(p: Project, ctx: FeedCtx): XNode[] {
   return rows;
 }
 
-/** `/feeds/yml-realty.xml`: сет `zhk` (офферы ЖК) + сет на ЖК sale/built (группы и планировки) */
+/** `/feeds/yml-realty.xml`: сет `zhk` (офферы ЖК) + сет на ЖК sale/built со свободными (группы и планировки) */
 export function yml(ctx: FeedCtx): string {
   const { cat } = ctx;
   const projects = feedProjects(cat);
@@ -319,6 +349,36 @@ export function yml(ctx: FeedCtx): string {
     ),
   );
   return serialize(x('yml_catalog', { date: feedDate(cat) }, shop));
+}
+
+/**
+ * Полнота YML (эндпоинт роняет сборку): Σ «Число объявлений» строк ЖК = свободных лотов ЖК (lotsOf). Иначе лоты
+ * молча выпали — чаще всего T07 не опубликована (`isPublished`); тогда в ошибке — эти планировки.
+ */
+export function ymlCoverage(xml: string, ctx: FeedCtx): string[] {
+  const shop = child(parse(xml), 'shop');
+  const offersEl = shop && child(shop, 'offers');
+  const offers = offersEl ? kids(offersEl, 'offer') : [];
+  const sum = new Map<string, number>();
+  for (const o of offers) {
+    if (o.attrs.id?.startsWith('zhk-')) continue;
+    const count = kids(o, 'param').find((p) => p.attrs.name === 'Число объявлений');
+    const set = text(child(o, 'set-ids')) ?? '';
+    sum.set(set, (sum.get(set) ?? 0) + Number(text(count) ?? 0));
+  }
+  const e: string[] = [];
+  for (const p of feedProjects(ctx.cat)) {
+    const want = lotsOf({ projectId: p.id }, ctx.cat).length;
+    const got = sum.get(p.id) ?? 0;
+    if (got === want) continue;
+    const lost = plansOf(p.id, ctx.cat)
+      .filter((v) => v.freeCount > 0 && !ctx.isPublished(v.url))
+      .map((v) => v.id);
+    e.push(
+      `ЖК ${p.id}: в строках YML ${got} объявлений из ${want} свободных${lost.length ? `; T07 не опубликованы: ${lost.join(', ')}` : ''}`,
+    );
+  }
+  return e;
 }
 
 /** Кадры ЖК для фидов по порядку (id шот-листа `{zhk}-{kind}`, 90): фасад, вид сверху, двор, интерьер */

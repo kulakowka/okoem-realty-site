@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { ANCHOR, legendAt } from '../legend.ts';
 import { company } from '../../data/company.ts';
 import { Company, Documents, IDENTITY, Market, Offers, Root, withLegend } from '../../types/catalog.ts';
-import { DATA_DIR, isUnit, loadCatalog } from './load.ts';
+import { BUILDINGS, LAYOUTS } from '../../data/catalog.config.ts';
+import { DATA_DIR, isUnit, loadCatalog, updatedAtOf } from './load.ts';
 import { invariants } from './schema.ts';
 import { legendSync } from './indexes.ts';
 
@@ -50,9 +51,13 @@ describe('файлы данных — схемы .strict()', () => {
         ?.progress.map((p) => p.pct),
     ).toEqual([74, 74, 74, 53, 53, 53]);
   });
-  it('POI — по 6 на ЖК, в viewBox 1000 × 750', () => {
+  it('POI — по 6 на ЖК (у ВЛ 5: демонстрационный зал — офис продаж, не POI), в viewBox 1000 × 750', () => {
     for (const p of cat.projects) {
-      expect(p.poi, p.id).toHaveLength(6);
+      expect(p.poi, p.id).toHaveLength(p.id === 'vl' ? 5 : 6);
+      expect(
+        p.poi.some((x) => /демонстрационный зал/i.test(x.name)),
+        p.id,
+      ).toBe(false); // офисы — company.salesOffices
       for (const x of p.poi) expect(x.xy[0] >= 0 && x.xy[0] <= 1000 && x.xy[1] >= 0 && x.xy[1] <= 750, x.id).toBe(true);
     }
   });
@@ -91,8 +96,44 @@ describe('каталог на anchor', () => {
     const sg = cat.lots.find((x) => x.id.startsWith('sg-') && x.inSale);
     expect(sg?.areaBasis).toBe('actual');
     for (const x of cat.lots) expect(x.updatedAt >= x.statusDate).toBe(true);
-    const tzFree = cat.lots.find((x) => x.id.startsWith('tz-') && x.inSale && x.statusDate < '2026-10-04');
+    const tzFree = cat.lots.find((x) => x.id.startsWith('tz-') && x.inSale && x.statusDate < '2026-10-04' && !x.promoIds.length);
     expect(tzFree?.updatedAt).toBe('2026-10-04'); // последний шаг цены очереди
+  });
+  it('updatedAt (D93): max(statusDate, шаг цены очереди, старт идущей акции) ≤ asOf — у всех лотов своим расчётом', () => {
+    // края updatedAtOf(): дата в день эпохи — в счёт, на день позже — нет; статус позже шага — статус
+    expect(updatedAtOf('2026-09-01', ['2026-06-07', '2026-10-04'], '2026-11-01')).toBe('2026-10-04');
+    expect(updatedAtOf('2026-09-01', ['2026-11-01'], '2026-11-01')).toBe('2026-11-01');
+    expect(updatedAtOf('2026-09-01', ['2026-11-02'], '2026-11-01')).toBe('2026-09-01');
+    expect(updatedAtOf('2026-10-20', ['2026-10-04'], '2026-11-01')).toBe('2026-10-20');
+    expect(updatedAtOf('2026-10-20', [], '2026-11-01')).toBe('2026-10-20');
+    for (const c of [cat, later]) {
+      const bad = c.lots.flatMap((l) => {
+        const ph = c.phases.find((p) => p.id === l.phaseId)!;
+        const promo = c.offers.filter((o) => l.promoIds.includes(o.id) && o.start <= c.asOf && c.asOf <= o.end).map((o) => o.start);
+        const want = [l.statusDate, ...ph.priceSteps.map((s) => s.date), ...promo]
+          .filter((d) => d <= c.asOf)
+          .sort()
+          .at(-1);
+        return l.updatedAt === want ? [] : [`${l.id}: ${l.updatedAt} ≠ ${want}`];
+      });
+      expect(bad, c.asOf).toEqual([]);
+    }
+    // −5 % на террасы ТЗ со старта акции = эпоха: цена 34 лотов сменилась сегодня (было — шаг 2026-10-04 у 30 из них)
+    const terrace = cat.lots.filter((l) => l.promoIds.includes('tz-terrasy-5'));
+    expect([terrace.length, [...new Set(terrace.map((l) => l.updatedAt))]]).toEqual([34, [cat.asOf]]);
+  });
+  it('потолок: у планировки (ПХ, ДнК, надстройка) важнее корпуса; highCeiling — с 3,15 м включительно (10 §10.5)', () => {
+    const bld = new Map(BUILDINGS.map((b) => [b.id, b]));
+    const units = cat.lots.filter(isUnit);
+    const want = (u: (typeof units)[number]) => LAYOUTS[u.layoutId]!.ceiling ?? bld.get(u.buildingId)!.ceiling;
+    expect(units.filter((u) => u.ceiling !== want(u)).map((u) => u.id)).toEqual([]);
+    expect(units.filter((u) => u.features.includes('highCeiling') !== want(u) >= 3.15).map((u) => u.id)).toEqual([]);
+    // края буквально: ПХ L17 — 3,2 и в корпусах 3,0, и в 3,15; корпуса ровно 3,15 (СГ к9–к14, ТЗ к4–к6) — высокий потолок
+    expect([...new Set(units.filter((u) => u.layoutId === 'L17').map((u) => u.ceiling))]).toEqual([3.2]);
+    expect(new Set(units.filter((u) => u.layoutId === 'L17').map((u) => bld.get(u.buildingId)!.ceiling))).toEqual(new Set([3, 3.15]));
+    const at315 = units.filter((u) => u.ceiling === 3.15);
+    expect(at315.length).toBeGreaterThan(100);
+    expect(at315.every((u) => u.features.includes('highCeiling'))).toBe(true);
   });
   it('признаки: twoBaths, guestWc, highCeiling — от планировки и потолка', () => {
     const f = (id: string) => {
