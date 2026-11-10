@@ -608,8 +608,8 @@
     }
     /* Кнопка — над клавиатурой и у низа окна (80 §80.3, 30 §30.7.3 «Primary L sticky внизу»; ревью r2 design P1-2):
        .lead__go раскрыт (contents) — кнопка липнет к низу диалога, подписи идут под ней в потоке. Полоса фона под
-       кнопкой — тенью в рамке clip-path (во всю ширину диалога, 12 px сверху и снизу), линия сверху — ::after; тело
-       прокручивается под ней */
+       кнопкой — тенью в рамке clip-path (во всю ширину диалога, 12 px сверху и снизу), линия сверху — border-image с
+       outset: оба — ink overflow, прокрутки вбок у диалога нет (overflow-360); тело прокручивается под полосой */
     [id='lead'] .lead__go {
       display: contents;
     }
@@ -617,6 +617,7 @@
       position: sticky;
       inset-block-end: calc(var(--space-3) + env(safe-area-inset-bottom));
       z-index: 2;
+      border-image: linear-gradient(var(--chalk-300) 0 0) 1 / 1px 0 0 / calc(var(--space-3) + 1px) 100vmax 0;
       box-shadow: 0 0 0 100vmax var(--color-bg);
       clip-path: inset(calc(-1 * var(--space-3) - 1px) -100vmax calc(-1 * var(--space-3) - env(safe-area-inset-bottom)));
     }
@@ -624,13 +625,6 @@
       box-shadow:
         0 0 0 5px var(--ink-900),
         0 0 0 100vmax var(--color-bg);
-    }
-    [id='lead'] .lead__btn::after {
-      content: '';
-      position: absolute;
-      inset: calc(-1 * var(--space-3) - 1px) -100vmax auto;
-      block-size: 1px;
-      background: var(--chalk-300);
     }
   }
   /* 37.5–64em: диалог на весь экран, содержимое — колонкой 35rem по центру (ширина <Dialog>, 30 §30.7.3) */
