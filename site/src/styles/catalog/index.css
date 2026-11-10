@@ -404,7 +404,7 @@
     .flt-sum {
       transition:
         translate var(--dur-2) var(--ease-out),
-        visibility var(--dur-2);
+        visibility var(--dur-2) allow-discrete;
     }
   }
 
@@ -1419,7 +1419,6 @@
     block-size: 18px;
     border-radius: 50%;
     background: var(--chalk-0);
-    transition: translate var(--dur-2) var(--ease-out);
   }
   .cmp__diff input:checked {
     background: var(--pine-700);
@@ -1427,9 +1426,14 @@
   .cmp__diff input:checked::before {
     translate: 20px 0;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .cmp__diff input,
+  /* сдвиг ручки — только в no-preference (40 §40.12 [motion-css]); цвет дорожки — везде */
+  @media (prefers-reduced-motion: no-preference) {
     .cmp__diff input::before {
+      transition: translate var(--dur-2) var(--ease-out);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cmp__diff input {
       transition: none;
     }
   }
