@@ -108,7 +108,10 @@ customElements.define(
       this.#cur = a;
       if (!pv.matches(':popover-open')) pv.showPopover();
       h?.focus({ preventScroll: true });
-      a.scrollIntoView({ block: 'nearest' }); // над превью: scroll-margin-block-end ячеек при открытом (chess.css)
+      // ячейка — над превью: отступ только у неё (правило :has() на всю таблицу пересчитывало стиль 146 ячеек — LoAF
+      // chess-cell 72 мс), прокрутка — следующим кадром, не в кадре касания
+      a.style.scrollMarginBlockEnd = 'calc(40svh + 8px)';
+      requestAnimationFrame(() => a.scrollIntoView({ block: 'nearest' }));
       document.dispatchEvent(new CustomEvent('param', { detail: { name: 'chess_cell_open', value: { lot: id } } })); // 80 §80.14
     }
 

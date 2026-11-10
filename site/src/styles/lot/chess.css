@@ -72,10 +72,6 @@
     inset-inline-end: var(--space-1);
     display: flex;
   }
-  /* ячейка открытого превью не уходит под него при прокрутке к ней (chess-grid: scrollIntoView nearest) */
-  .chess:has(.cell-preview:popover-open) td > a {
-    scroll-margin-block-end: calc(40svh + var(--space-2));
-  }
   /* низкое окно (640 × 360): план 64, CTA справа от цены — всё в 40svh */
   @media (max-height: 30em) {
     .cell-preview:popover-open {
