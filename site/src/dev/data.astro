@@ -6,7 +6,7 @@ import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Badge from '~/components/ui/Badge.astro';
 import SectionHeader from '~/components/ui/SectionHeader.astro';
-import { areaRange, dateText, formatNumber, mln, quarterText, rub } from '~/lib/format';
+import { areaRange, dateShort, dateText, formatNumber, mln, quarterText, rub } from '~/lib/format';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import {
@@ -19,15 +19,20 @@ import {
   fillTokens,
   legalTokens,
   lotsOf,
+  lotView,
   mortgagePrograms,
   plansOf,
   premisesOf,
   queuesOf,
+  similar,
   zhkView,
 } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
 import { promoChips, zhkStage } from '~/lib/catalog/status';
 import { PROJECT_IDS } from '~/types/catalog';
+
+// .data-table после синка core живёт в kit/data-table.css (site.css его больше не тянет): glob не падает, пока файла нет
+import.meta.glob('../components/ui/kit/data-table.css', { eager: true });
 import { BY_PRICE, RATES } from '../../scripts/catalog/calc/etalons';
 import { mortgage, pskRange } from '../../scripts/catalog/calc/ref';
 
@@ -57,7 +62,14 @@ const sample = [
 const STATE = { concept: 'Проектируется', presale: 'Предпродажа', sale: 'В продаже', built: 'Сдан' } as const;
 const PLAN_STATE = { sale: 'В продаже', presale: 'Со старта продаж', soldout: 'Нет в продаже' } as const;
 const asOf = dateText(cat.asOf);
+/** Потолок: 3,0 · 3,15 · 4,2 — как в SPEC §2 Б */
+const ceil = (v: number) => formatNumber(v, { decimals: Math.round(v * 100) % 10 ? 2 : 1 });
 const docs = docViews();
+/** B20 по букве (без условия вида): ТХ и квартиры «Соснового луга» — там добор из других ЖК виден */
+const b20 = [...lotsOf({ kind: 'townhouse', scope: 'pages' }), ...lotsOf({ projectId: 'sl', scope: 'pages' })];
+const zhkName = new Map(zhks.map((z) => [z.id, z.name]));
+const lotLine = (u: (typeof b20)[number]) =>
+  `${u.kind === 'townhouse' ? 'ТХ' : u.roomsLegal ? `${u.roomsLegal}-комн.` : 'студия'}${u.kind === 'townhouse' ? `, ${u.roomsLegal} комн.` : ''} · ${mln(u.price)} млн ₽`;
 ---
 
 <Base page="ui" barProfile="catalog">
@@ -99,6 +111,8 @@ const docs = docViews();
               Цена от
             </th>
             <th scope="col">Площади</th>
+            <th scope="col">Потолки</th>
+            <th scope="col">До МКАД</th>
             <th scope="col">Шахматка</th>
           </tr>
         </thead>
@@ -123,6 +137,8 @@ const docs = docViews();
                 <td class="num">{z.counts.reserved}</td>
                 <td data-price>{z.priceFrom ? tp(`${mln(z.priceFrom)} млн ₽`) : '—'}</td>
                 <td>{tp(areaRange(z.area[0], z.area[1]))}</td>
+                <td>{tp(`${ceil(z.ceiling[0])}–${ceil(z.ceiling[1])} м`)}</td>
+                <td>{tp(`${z.minsToMkad.am} / ${z.minsToMkad.pm} мин на ${dateShort(z.minsToMkad.asOf)}`)}</td>
                 <td>{z.gates.chess ? 'да' : '—'}</td>
               </tr>
             );
@@ -219,6 +235,39 @@ const docs = docViews();
               <td>{tp(q.rns ? `РНС № ${q.rns.number}` : `РВЭ № ${q.rve?.number ?? '—'}`)}</td>
               <td>{tp(q.rve ? dateText(q.rve.date) : quarterText(q.readyQuarter))}</td>
               <td>{tp(q.accreditation.map((a) => `${a.name} — ${dateText(a.date)}`).join('; ') || '—')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section container site-list">
+    <SectionHeader
+      title="Похожие — similar (B20)"
+      lede="Тот же ЖК ± 15 % площади и ± 20 % цены; меньше 4 — добор той же комнатностью по ДДУ из других ЖК, вид — любой"
+    />
+    <div class="data-table" role="region" aria-label="Похожие" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Лот</th>
+            <th scope="col">4 карточки B20</th>
+          </tr>
+        </thead>
+        <tbody>
+          {b20.map((u) => (
+            <tr>
+              <th scope="row">
+                <a href={lotView(u).url}>{tp(`«${zhkName.get(u.projectId)}», ${lotLine(u)}`)}</a>
+              </th>
+              <td>
+                {tp(
+                  similar(u, 4)
+                    .map((s) => `${s.projectId === u.projectId ? '' : `«${zhkName.get(s.projectId)}», `}${lotLine(s)}`)
+                    .join('; '),
+                )}
+              </td>
             </tr>
           ))}
         </tbody>

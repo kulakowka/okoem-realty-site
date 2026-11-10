@@ -6,7 +6,8 @@ import { ANCHOR, legendAt } from '../legend.ts';
 import { isUnit, loadCatalog, type Catalog, type CatalogLot, type PhaseInfo, type Unit } from './load.ts';
 import { LEGEND, invariants, priceSub } from './schema.ts';
 import { legendSync } from './indexes.ts';
-import type { Project } from '../../types/catalog.ts';
+import { Company, type Project, type ProjectId } from '../../types/catalog.ts';
+import { company as companyRaw } from '../../data/company.ts';
 
 const cat = loadCatalog(legendAt(ANCHOR));
 const units = cat.lots.filter(isUnit);
@@ -59,6 +60,20 @@ const INVARIANTS: [rule: string, broken: () => Catalog, error: RegExp][] = [
   ['updatedAt в будущем', () => lot(A.id, { updatedAt: plus(cat.asOf, 1) }), /^tz-k4-118: updatedAt .* > asOf$/],
   ['priceOld ≤ price', () => lot(promoLot.id, { priceOld: promoLot.price }), new RegExp(`^${promoLot.id}: priceOld ≤ price$`)],
   ['акция лота не существует', () => lot(A.id, { promoIds: ['nope'] }), /^tz-k4-118: нет акции nope$/],
+  ['priceOld без акции', () => lot(A.id, { priceOld: A.price + 500_000 }), /^tz-k4-118: priceOld без идущей акции$/],
+  [
+    'priceOld при закончившейся акции',
+    () => ({ ...cat, offers: cat.offers.map((o) => (o.id === 'tz-terrasy-5' ? { ...o, end: plus(cat.asOf, -1) as typeof o.end } : o)) }),
+    new RegExp(`^${promoLot.id}: priceOld без идущей акции$`),
+  ],
+  [
+    'priceOld при акции, что ещё не началась',
+    () => ({ ...cat, offers: cat.offers.map((o) => (o.id === 'tz-terrasy-5' ? { ...o, start: plus(cat.asOf, 1) as typeof o.start } : o)) }),
+    new RegExp(`^${promoLot.id}: priceOld без идущей акции$`),
+  ],
+  ['area не кратна 0,1', () => lot(A.id, { area: 48.04, price: Math.round(48.04 * A.ppm) }), /^tz-k4-118: area 48\.04 не кратна 0,1$/],
+  ['ppm не кратен 100', () => lot(A.id, { ppm: 348_650, price: Math.round(A.area * 348_650) }), /^tz-k4-118: ppm 348650 не кратен 100$/],
+  ['price ≠ round(area · ppm)', () => lot(A.id, { price: A.price + 4_001 }), /^tz-k4-118: price \d+ ≠ round\(area · ppm\)$/],
   [
     'лоты подкаталога без pricing',
     () => project('sg', (p) => ({ ...p, pricing: { ...p.pricing, townhouse: undefined } })),
@@ -145,10 +160,21 @@ describe('invariants(): каждое правило ловит свою поло
     expect(invariants(cat)).toEqual([]);
     expect([riser.lo.floor + 1, riser.lo.sectionId]).toEqual([riser.hi.floor, riser.hi.sectionId]);
     expect(priceSub(promoLot)).toBe('main');
+    expect([promoLot.promoIds, A.priceOld, A.promoIds]).toEqual([['tz-terrasy-5'], undefined, []]);
+    // коммерция — area и ppm по 10 §10.2, цена в формулу жилья не обязана (10 §10.15); порча её цены — не ошибка
+    const com = cat.lots.find((l) => l.kind === 'commercial')!;
+    expect(invariants(lot(com.id, { price: com.price + 1 }))).toEqual([]);
   });
   it.each(INVARIANTS)('%s', (_, broken, error) => {
     const e = invariants(broken());
     expect(e).toContainEqual(expect.stringMatching(error));
+  });
+  it('зачёркнутая цена в день старта и в последний день акции — законна (isActive: start ≤ asOf ≤ end)', () => {
+    const at = (patch: { start?: string; end?: string }) =>
+      invariants({ ...cat, offers: cat.offers.map((o) => (o.id === 'tz-terrasy-5' ? ({ ...o, ...patch } as typeof o) : o)) });
+    expect(at({ start: cat.asOf })).toEqual([]);
+    // последний день: правило «< 7 дней до конца» (70 §70.6.4) срабатывает, «priceOld без идущей акции» — нет
+    expect(at({ end: cat.asOf })).toEqual(['tz-terrasy-5: до конца акции < 7 дней']);
   });
 });
 
@@ -170,8 +196,8 @@ function perturb(path: (string | number)[]): typeof LEGEND {
 
 describe('legendSync(): каждое число SPEC §2 сверяется с данными', () => {
   const paths = leaves(LEGEND);
-  it('эталон — 136 чисел; на якоре расхождений нет', () => {
-    expect(paths.length).toBe(136);
+  it('эталон — 146 чисел; на якоре расхождений нет', () => {
+    expect(paths.length).toBe(146);
     expect(legendSync(cat)).toEqual([]);
   });
   it('подмена любого числа эталона — расхождение (гейт не молчит)', () => {
@@ -190,5 +216,61 @@ describe('legendSync(): каждое число SPEC §2 сверяется с �
     );
     expect(legendSync(phase('tz-1', { saleState: 'presale' }))).toContainEqual('tz-1: статус presale, по §2.2 — sale');
     expect(legendSync({ ...cat, documents: cat.documents.slice(1) })).toContainEqual('документов: 28, по SPEC §2 — 29');
+  });
+  it('потолки §2.2 Б: лоты ЖК и строка classSpec.ceilings (ревью complex r1: ТЗ 3,2 при «3,0–3,15»)', () => {
+    const l17 = units.find((u) => u.projectId === 'tz' && u.layoutId === 'L17')!;
+    expect(legendSync(lot(l17.id, { ceiling: 3.2 }))).toEqual([
+      'tz: потолки лотов 3,0–3,2 м, по SPEC §2 Б — 3,0–3,15',
+      'tz: classSpec.ceilings «3,0–3,15 м» ≠ потолкам лотов 3,0–3,2 м',
+    ]);
+    const text = (ceilings: string) => legendSync(project('sl', (p) => ({ ...p, classSpec: { ...p.classSpec, ceilings } })));
+    expect(text('3,4 м')).toEqual(['sl: classSpec.ceilings «3,4 м» ≠ потолкам лотов 3,4–4,2 м']);
+    expect(text('3,4 м, в пентхаусах 4,2 м')).toEqual([]);
+  });
+  it('потолки: строка classSpec.ceilings сверяется числами, а не подстрокой (ревью data r3 adversary P2-1)', () => {
+    const spec = (id: ProjectId, ceilings: string) => legendSync(project(id, (p) => ({ ...p, classSpec: { ...p.classSpec, ceilings } })));
+    // порча → ошибка: подстроки «2,9» ⊂ «2,95», «3,0» ⊂ «3,05», «3,6» ⊂ «3,65» гейт раньше пропускал
+    const table: [ProjectId, string, string][] = [
+      ['oy', '2,95–3,05 м', '2,9–3,0'],
+      ['sg', '3,05–3,15 м', '3,0–3,15'],
+      ['vl', '3,3–3,65 м', '3,3–3,6'],
+      ['tz', '3,0–3,15–3,2 м', '3,0–3,15'],
+      ['sl', '3,4 м, в пентхаусах 4,25 м', '3,4–4,2'],
+      ['sl', '3,35 м, в пентхаусах 4,2 м', '3,4–4,2'],
+      ['oy', 'по проекту', '2,9–3,0'],
+    ];
+    for (const [id, text, lots] of table)
+      expect(spec(id, text)).toEqual([`${id}: classSpec.ceilings «${text}» ≠ потолкам лотов ${lots} м`]);
+    // данные демо и равные по числу записи — чисто
+    for (const [id, text] of [
+      ['oy', '2,9–3,0 м'],
+      ['oy', '2,90–3 м'],
+      ['vl', '3,3–3,6 м'],
+      ['sl', 'ПХ 4,2 м, прочие 3,4 м'],
+    ] as const)
+      expect([id, text, spec(id, text)]).toEqual([id, text, []]);
+  });
+});
+
+describe('Company.salesOffices[].geo — координаты офиса (prod, 50 §50.6, §50.9 п. 4; в демо нет, D64)', () => {
+  const office = companyRaw.salesOffices[0]!;
+  const parse = (geo: unknown) => Company.safeParse({ ...companyRaw, salesOffices: [{ ...office, geo }] });
+  const without = Company.safeParse({ ...companyRaw, salesOffices: [office] });
+  it('поля нет — ок (демо); в данных демо координат нет ни у одного офиса', () => {
+    expect(without.success).toBe(true);
+    expect(companyRaw.salesOffices.filter((o) => 'geo' in o)).toEqual([]);
+  });
+  it.each([
+    ['в диапазоне', { lat: 55.75, lng: 37.62 }, true],
+    ['края диапазона', { lat: -90, lng: 180 }, true],
+    ['lat > 90', { lat: 90.0001, lng: 37.62 }, false],
+    ['lat < −90', { lat: -91, lng: 37.62 }, false],
+    ['lng > 180', { lat: 55.75, lng: 180.5 }, false],
+    ['lng < −180', { lat: 55.75, lng: -181 }, false],
+    ['лишний ключ', { lat: 55.75, lng: 37.62, alt: 150 }, false],
+    ['нет lng', { lat: 55.75 }, false],
+    ['строка вместо числа', { lat: '55.75', lng: 37.62 }, false],
+  ] as const)('%s', (_, geo, ok) => {
+    expect(parse(geo).success).toBe(ok);
   });
 });
