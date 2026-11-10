@@ -395,13 +395,16 @@ test.describe('возврат фокуса с бара (360, no-preference)', ()
     for (const how of ['Esc', '✕'] as const)
       test(`#${id} с бара, закрыть ${how} → фокус на кнопке бара (2.4.3)`, async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
+        // «Записаться» бара открывает #lead только на странице с формой показа (80 §80.1; на «/» у T01 — «Подобрать
+        // квартиру»): страница — T27:kontakty, она и кнопка там — сдача convert. «Написать» — каркас core на «/»: его
+        // пропажа — провал по сдаче core, а не skip по шаблону T01 (ревью qa r2 P2-6)
+        if (id === 'lead' && !zoneDelivered('convert')) awaitZone('convert', '#lead с бара — страница с формой показа');
         await visit(page, id === 'lead' ? LEAD_PAGE() : '/');
         await page.evaluate(() => scrollTo(0, 900));
         await page.waitForTimeout(400);
-        // бар — каркас core: его пропажа на «/» — провал по сдаче core (ревью qa r2 P2-6)
         const btn = await need(page, `[commandfor="${id}"][command="show-modal"][data-place="bar"]`, {
           why: 'бара с кнопкой нет',
-          owner: 'core',
+          owner: id === 'lead' ? 'convert' : 'core',
         });
         await btn.click();
         await expect.poll(() => isOpen(page, id)).toBe(true);
