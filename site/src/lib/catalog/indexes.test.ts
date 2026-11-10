@@ -192,10 +192,10 @@ describe('цены и счётчики — одна правда', () => {
     expect(sizes.filter((s) => s.length !== 4).length).toBe(0);
     expect(sizes.every((s, k) => s.every((u) => u.inSale && u.id !== pages[k]!.id))).toBe(true);
   });
-  it('похожие: ступень 0 — по букве 10 §10.26 (тот же ЖК и вид, ± 15 % площади, ± 20 % цены, ближе по цене) и идёт первой', () => {
+  it('похожие: ступень 0 — по букве 10 §10.26 (тот же ЖК, ± 15 % площади, ± 20 % цены, ближе по цене) и идёт первой', () => {
     const letter = (me: (typeof pages)[number]) =>
       free
-        .filter((u) => u.projectId === me.projectId && u.kind === me.kind && u.id !== me.id)
+        .filter((u) => u.projectId === me.projectId && u.id !== me.id)
         .filter((u) => Math.abs(u.area / me.area - 1) <= 0.15 && Math.abs(u.price / me.price - 1) <= 0.2)
         .sort((a, b) => Math.abs(a.price - me.price) - Math.abs(b.price - me.price) || (a.id < b.id ? -1 : 1));
     const bad = pages.filter((me) => {
@@ -210,52 +210,63 @@ describe('цены и счётчики — одна правда', () => {
     // порог не формальность: есть кандидаты с площадью 15–25 % и ценой в пределах 20 % — в ступень 0 не попадают
     expect(pages.some((me) => free.some((u) => u.projectId === me.projectId && Math.abs(u.area / me.area - 1) > 0.15 && Math.abs(u.area / me.area - 1) <= 0.25 && Math.abs(u.price / me.price - 1) <= 0.2))).toBe(true); // prettier-ignore
   });
-  it('похожие по букве B20: ступень 0 → «< 4 — добор тем же roomsLegal из других ЖК» → свой ЖК (вид, затем прочие)', () => {
+  it('похожие по букве B20 без условия вида: ступень 0 → «< 4 — добор тем же roomsLegal из других ЖК» → прочие своего ЖК', () => {
     type U = (typeof pages)[number];
     const byPrice = (me: U) => (a: U, b: U) => Math.abs(a.price - me.price) - Math.abs(b.price - me.price) || (a.id < b.id ? -1 : 1);
-    // своим расчётом, ступенями по тексту 20 §20.10 (B20) и 10 §10.26, без общей функции ранга
+    // своим расчётом, ступенями по тексту 20 §20.10 (B20) и 10 §10.26, без общей функции ранга; вида (квартира / ТХ)
+    // в B20 нет — ни в одной ступени (ревью data r3)
     const letter = (me: U) => {
       const pool = free.filter((u) => u.id !== me.id);
       const own = pool.filter((u) => u.projectId === me.projectId);
-      const step0 = own.filter(
-        (u) => u.kind === me.kind && Math.abs(u.area / me.area - 1) <= 0.15 && Math.abs(u.price / me.price - 1) <= 0.2,
-      );
-      const step1 = pool.filter((u) => u.projectId !== me.projectId && u.kind === me.kind && u.roomsLegal === me.roomsLegal);
+      const step0 = own.filter((u) => Math.abs(u.area / me.area - 1) <= 0.15 && Math.abs(u.price / me.price - 1) <= 0.2);
+      const step1 = pool.filter((u) => u.projectId !== me.projectId && u.roomsLegal === me.roomsLegal);
       const rest = own.filter((u) => !step0.includes(u));
-      return [
-        ...step0.sort(byPrice(me)),
-        ...step1.sort(byPrice(me)),
-        ...rest.filter((u) => u.kind === me.kind).sort(byPrice(me)),
-        ...rest.filter((u) => u.kind !== me.kind).sort(byPrice(me)),
-      ].slice(0, 8);
+      return [...step0.sort(byPrice(me)), ...step1.sort(byPrice(me)), ...rest.sort(byPrice(me))].slice(0, 8);
     };
     const bad = pages.filter((me) => ids(similar(me, 8, cat)).join() !== ids(letter(me)).join());
     expect(ids(bad)).toEqual([]);
     // ревью data r2: sg-k7-6 (3-комн., 33,0 млн) — после трёх своих ступени 0 добирает 3-комн. другого ЖК (tz-k3-16,
     // 33,2 млн), а не 2-комн. своего (sg-k10-5, 28,4 млн)
-    const k7 = pages.find((u) => u.id === 'sg-k7-6')!;
-    expect(ids(similar(k7, 4, cat))).toEqual(['sg-k10-4', 'sg-k14-6', 'sg-k9-36', 'tz-k3-16']);
-    // добор из других ЖК на демо работает: у 20 лотов ступень 0 даёт < 4, и карточки до 4 — только другой ЖК, та же
-    // комнатность по ДДУ; у сданных (СГ, СЛ) — и строящиеся (правила «сданный — к сданным» в B20 нет)
+    const one = (id: string) =>
+      ids(
+        similar(
+          pages.find((u) => u.id === id)!,
+          4,
+          cat,
+        ),
+      );
+    expect(one('sg-k7-6')).toEqual(['sg-k10-4', 'sg-k14-6', 'sg-k9-36', 'tz-k3-16']);
+    // ревью data r3: ТХ СГ 5 комн. (86,5 млн) — 5-комн. квартиры СЛ (115–117 млн), а не квартиры СГ 3–4 комн. за 33–55;
+    // 5-комн. СЛ — ТХ sg-t2-1 (5 комн.) до прочих своих; ТХ 4 комн. — 4-комн. квартиры (своя в ± 15/20 % и других ЖК)
+    expect(one('sg-t2-1')).toEqual(['sl-k2-16', 'sl-k2-19', 'sg-t6-4', 'sg-k2-25']);
+    expect(one('sg-t3-1')).toEqual(['sg-t2-1', 'sl-k2-16', 'sl-k2-19', 'sg-t6-4']);
+    expect(one('sg-t6-4')).toEqual(['sg-k2-25', 'oy-k1-111', 'oy-k1-114', 'oy-k4-60']);
+    expect(one('sl-k2-16')).toEqual(['sl-k2-19', 'sl-k1-31', 'sg-t2-1', 'sl-k1-18']);
+    // и сверх буквы (прочие своего ЖК) вида нет — только цена: ТХ за 30 млн встаёт после квартир 33–55 млн
+    const cheap = { ...cat, lots: cat.lots.map((l) => (l.id === 'sg-t6-4' ? { ...l, price: 30e6 } : l)) };
+    expect(
+      ids(
+        similar(
+          pages.find((u) => u.id === 'sg-t2-1')!,
+          8,
+          cheap,
+        ),
+      ).slice(2),
+    ).toEqual(['sg-k2-25', 'sg-k9-36', 'sg-k10-4', 'sg-k7-6', 'sg-k14-6', 'sg-t6-4']);
+    // добор из других ЖК на демо работает: у 26 лотов ступень 0 даёт < 4, и карточки других ЖК — та же комнатность по
+    // ДДУ, вид — любой (у 10 лотов в четвёрке есть другой вид); у сданных (СГ, СЛ) — и строящиеся (правила «сданный —
+    // к сданным» в B20 нет)
     const short = pages.filter((me) => similar(me, 4, cat).some((u) => u.projectId !== me.projectId));
-    expect(short.length).toBe(20);
+    expect(short.length).toBe(26);
     for (const me of short)
       expect(
         similar(me, 4, cat)
           .filter((u) => u.projectId !== me.projectId)
-          .every((u) => u.kind === me.kind && u.roomsLegal === me.roomsLegal),
+          .every((u) => u.roomsLegal === me.roomsLegal),
         me.id,
       ).toBe(true);
-    expect(short.filter((me) => me.saleState === 'built' && similar(me, 4, cat).some((u) => u.saleState !== 'built')).length).toBe(15);
-    // таунхаусов в продаже единицы и только в СГ — у ТХ сначала другие свободные ТХ, потом квартиры своего ЖК
-    const th = pages.find((u) => u.id === 'sg-t2-1')!;
-    const otherTh = free.filter((u) => u.kind === 'townhouse' && u.id !== th.id).length;
-    expect(otherTh).toBeLessThan(4);
-    expect(similar(th, 4, cat).map((u) => u.kind)).toEqual([
-      ...Array<string>(otherTh).fill('townhouse'),
-      ...Array<string>(4 - otherTh).fill('apartment'),
-    ]);
-    expect(similar(th, 4, cat).every((u) => u.projectId === 'sg')).toBe(true);
+    expect(pages.filter((me) => similar(me, 4, cat).some((u) => u.kind !== me.kind)).length).toBe(10);
+    expect(short.filter((me) => me.saleState === 'built' && similar(me, 4, cat).some((u) => u.saleState !== 'built')).length).toBe(13);
   });
   it('«на других этажах» (20 §20.10 п. 5): та же планировка, этаж ≠ свой, без повторов «№ · этаж», ≤ 8, по этажу', () => {
     let sameFloor = 0;
@@ -397,6 +408,14 @@ describe('цены и счётчики — одна правда', () => {
     // каталог только из СЛ (6 свободных) — корзин мало: исключение, а не пустой шаг квиза
     const sl = { ...cat, lots: cat.lots.filter((l) => !isUnit(l) || l.projectId === 'sl') };
     expect(() => quizBuckets(sl)).toThrow(/^\[quiz\] корзины бюджета на 2026-11-01 \(80 §80\.10\.2\): корзин \d, нужно 5–9/);
+    // ровно одно нарушение — тоже исключение (ревью data r3 adversary, Q6): в [50; 80) млн 2 свободных из 7, квантили те же
+    const mid = free.filter((u) => u.price >= 50 * M && u.price < 80 * M).sort((a, b) => a.price - b.price);
+    expect(mid.length).toBe(7);
+    const drop = new Set(ids(mid.slice(2)));
+    const one = { ...cat, lots: cat.lots.map((l) => (isUnit(l) && drop.has(l.id) ? { ...l, inSale: false } : l)) };
+    expect(() => quizBuckets(one)).toThrow(
+      /^\[quiz\] корзины бюджета на 2026-11-01 \(80 §80\.10\.2\): \[50; 80\) млн — 2 лота, в не-VIP нужно ≥ 3$/,
+    );
   });
   it('акции: T20 — при end ≥ asOf − 30 (край: −30 дней — да, −31 — нет)', () => {
     expect(publishedOffers(cat).map((o) => o.id)).toEqual(['vl-pervye-20', 'tz-terrasy-5', 'oy-parking-30']);

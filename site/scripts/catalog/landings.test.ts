@@ -1,17 +1,19 @@
-// Посадочные × эпоха (D94 × D7, ревью data r3, r4, r1–r2 10.11): landings.json прибит к эпохе публикации (lock ?? ANCHOR).
-// Опубликованная посадочная с лотами меньше порога на эпохе сборки — ошибка в любой сборке; прочее расхождение с D94 —
-// ошибка в публикационной сборке (open/prod вне audit), в verify, зонах и closed — предупреждение. Кривой вход — exit 2.
-// CLI гоняется на копии seo/ (OKOEM_SITE_DIR), рабочий seo/ не трогает.
+// Посадочные × эпоха (D94 × D7, ревью data r3, r4, r1–r3 10.11): landings.json прибит к эпохе публикации (lock ?? ANCHOR).
+// Расхождение с D94 на эпохе сборки — ошибка в публикационной сборке (open/prod вне audit); в verify, зонах и closed
+// лотов 1…порог−1 — ошибка, 0 лотов (посадочную снимает published()) и доли — предупреждение. Кривой вход — exit 2.
+// CLI гоняется на копии seo/ (OKOEM_SITE_DIR), рабочий seo/ не трогает; файл копии всегда пересчитан на её эпохе —
+// тесты не зависят от того, на какой эпохе посчитан seo/ репозитория (после коммита re-anchor — на lock).
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ANCHOR } from '../../src/lib/legend.ts';
-import { isPublication, landingsAt, landingsDrift, landingsGate, siteEpochs, type DriftOut } from './landings-drift.ts';
+import { isPublication, landingsAt, landingsDrift, landingsGate, landingsJson, siteEpochs, type DriftOut } from './landings-drift.ts';
 
 const SITE = fileURLToPath(new URL('../..', import.meta.url));
+const SEO = join(SITE, 'seo');
 const SCRIPT = join(SITE, 'scripts', 'catalog', 'landings.mjs');
 const SDACHA_2027 = '/kvartiry/sdacha-2027/';
 const SDACHA_2028 = '/kvartiry/sdacha-2028/';
@@ -23,13 +25,17 @@ const paths = (xs: readonly { path: string }[]) => xs.map((x) => x.path);
 
 const tmp: string[] = [];
 afterAll(() => tmp.forEach((d) => rmSync(d, { recursive: true, force: true })));
-/** Копия site/seo во временном каталоге (+ свой epoch.lock или без него) */
-function siteCopy(lock?: string): string {
+/**
+ * Копия seo/ (по умолчанию — репозитория) во временном каталоге: свой epoch.lock или без него и landings.json,
+ * пересчитанный на эпохе копии (lock ?? ANCHOR), — как после `landings.mjs` (ревью data r3 adversary P1)
+ */
+async function siteCopy(lock?: string, from = SEO): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), 'okoem-landings-'));
   tmp.push(dir);
-  cpSync(join(SITE, 'seo'), join(dir, 'seo'), { recursive: true });
+  cpSync(from, join(dir, 'seo'), { recursive: true });
   rmSync(join(dir, 'seo', 'epoch.lock'), { force: true });
   if (lock) writeFileSync(join(dir, 'seo', 'epoch.lock'), `${lock}\n`);
+  writeFileSync(join(dir, 'seo', 'landings.json'), await landingsJson(lock ?? ANCHOR));
   return dir;
 }
 
@@ -87,9 +93,9 @@ describe('D94 на других эпохах (подборка ANCHOR)', () => {
 });
 
 describe('гейт: эпохи, публикационная сборка, вердикт', () => {
-  it('siteEpochs: lock и эпоха сборки — из одного site/, не из cwd', () => {
-    const none = siteCopy();
-    const locked = siteCopy('2026-12-20');
+  it('siteEpochs: lock и эпоха сборки — из одного site/, не из cwd', async () => {
+    const none = await siteCopy();
+    const locked = await siteCopy('2026-12-20');
     expect(siteEpochs(none, {})).toEqual({ base: ANCHOR, build: ANCHOR });
     expect(siteEpochs(none, { INDEXING_MODE: 'open' })).toEqual({ base: ANCHOR, build: ANCHOR });
     expect(siteEpochs(locked, {})).toEqual({ base: '2026-12-20', build: ANCHOR }); // closed без LEGEND_EPOCH — ANCHOR
@@ -110,72 +116,100 @@ describe('гейт: эпохи, публикационная сборка, ве�
     ];
     for (const [env, want] of table) expect([env, isPublication(env)]).toEqual([env, want]);
   });
-  it('landingsGate: пусто — ok; доли — error в публикационной, иначе warn; лотов < порога — error в любой сборке', () => {
+  it('landingsGate: пусто — ok; публикационная — error; вне неё лотов 1…порог−1 — error, 0 лотов и доли — warn', () => {
     const shares: DriftOut = { path: SDACHA_2027, count: 82, min: 5, fail: ['zhks', 'zhkShare'] };
-    const empty: DriftOut = { path: SDACHA_2027, count: 0, min: 5, fail: ['count'] };
+    const empty: DriftOut = { path: SDACHA_2029, count: 0, min: 5, fail: ['count'] };
     const thin: DriftOut = { path: '/zhk/tihiy-zaton/kvartiry/studii/', count: 2, min: 3, fail: ['count', 'parentShare'] };
-    const o = { base: '2026-11-01', build: '2027-11-01' };
+    const o = { base: '2026-11-01', build: '2027-11-01' }; // сборка позже файла: closed, новая дата публикации
     const REANCHOR = [
       'нужен re-anchor (D7): node scripts/catalog/landings.mjs --epoch 2027-11-01, scripts/seo/epoch.mjs --write 2027-11-01 --apply,',
       '  seo-lock --write и тексты content — одним коммитом «re-anchor»',
     ];
-    const HEAD = '[landings] на эпохе сборки 2027-11-01 посадочные D94 не те, что опубликованы в seo/landings.json (2026-11-01):';
+    const HEAD = 'на эпохе сборки 2027-11-01 посадочные D94 не те, что опубликованы в seo/landings.json (2026-11-01):';
+    const SHARES = `  − ${SDACHA_2027} — не проходит D94: zhks, zhkShare`;
+    const AHEAD = '  сборка не публикационная (verify, зона, closed) — посадочные по файлу эпохи 2026-11-01; публикация на 2027-11-01 — только после re-anchor (D7)'; // prettier-ignore
+    const GONE = `  без лотов (${SDACHA_2029}) — не публикуется: published() снимает посадочную без лотов на эпохе сборки (50 §50.3)`;
     expect(landingsGate({ ...o, drift: { added: [], removed: [] }, publication: true })).toEqual({ level: 'ok', lines: [] });
     expect(landingsGate({ ...o, drift: { added: [], removed: [] }, publication: false })).toEqual({ level: 'ok', lines: [] });
 
     const drift = { added: [SDACHA_2028], removed: [shares] };
-    const err = landingsGate({ ...o, drift, publication: true });
-    expect(err).toEqual({
+    const ADDED = `  + ${SDACHA_2028} — проходит, но не опубликована`;
+    expect(landingsGate({ ...o, drift, publication: true })).toEqual({ level: 'error', lines: [`[landings] ${HEAD}`, SHARES, ADDED, ...REANCHOR] }); // prettier-ignore
+    expect(landingsGate({ ...o, drift, publication: false })).toEqual({ level: 'warn', lines: [`[landings] предупреждение: ${HEAD}`, SHARES, ADDED, AHEAD] }); // prettier-ignore
+
+    // 0 лотов вне публикации — warn: страницы нет (published(), гейт landing на asOf; решение core r2 10.11)
+    expect(landingsGate({ ...o, drift: { added: [], removed: [shares, empty] }, publication: false })).toEqual({
+      level: 'warn',
+      lines: [`[landings] предупреждение: ${HEAD}`, SHARES, `  − ${SDACHA_2029} — не проходит D94: лотов 0 < 5`, GONE, AHEAD],
+    });
+    // 1…порог−1 — error и вне публикации (verify, зоны, closed): страница вышла бы тонкой
+    expect(landingsGate({ ...o, drift: { added: [], removed: [shares, thin, empty] }, publication: false })).toEqual({
       level: 'error',
       lines: [
-        HEAD,
-        `  − ${SDACHA_2027} — не проходит D94: zhks, zhkShare`,
-        `  + ${SDACHA_2028} — проходит, но не опубликована`,
+        `[landings] ${HEAD}`,
+        SHARES,
+        `  − ${thin.path} — не проходит D94: лотов 2 < 3, parentShare`,
+        `  − ${SDACHA_2029} — не проходит D94: лотов 0 < 5`,
+        'опубликованная посадочная с лотами меньше порога D94 (2) — ошибка в любой сборке: страница вышла бы тонкой;',
+        '  собирайте на эпохе публикации (LEGEND_EPOCH=2026-11-01) или',
         ...REANCHOR,
       ],
     });
-    const warn = landingsGate({ ...o, drift, publication: false });
-    expect(warn.level).toBe('warn');
-    expect(warn.lines[0]).toMatch(/^\[landings\] предупреждение: на эпохе сборки 2027-11-01 /);
-    expect(warn.lines.slice(1, 3)).toEqual(err.lines.slice(1, 3));
-    expect(warn.lines.join('\n')).not.toContain('нужен re-anchor');
-
-    // 0 лотов или меньше порога — ошибка и вне публикации (verify, зоны, closed): страница вышла бы пустой
-    for (const out of [empty, thin]) {
-      const g = landingsGate({ ...o, drift: { added: [], removed: [shares, out] }, publication: false });
-      expect(g.level, out.path).toBe('error');
-      expect(g.lines.slice(0, 3)).toEqual([
-        HEAD,
-        `  − ${SDACHA_2027} — не проходит D94: zhks, zhkShare`,
-        `  − ${out.path} — не проходит D94: ${out === empty ? 'лотов 0 < 5' : 'лотов 2 < 3, parentShare'}`,
-      ]);
-      expect(g.lines.join('\n')).toContain(`опубликованная посадочная с лотами меньше порога D94 (${out.count}) — ошибка в любой сборке`);
-      expect(g.lines.slice(-2)).toEqual(REANCHOR);
+    for (const out of [empty, thin])
       expect(landingsGate({ ...o, drift: { added: [], removed: [out] }, publication: true }).level).toBe('error');
-    }
+  });
+  it('landingsGate: сборка раньше файла (verify и зоны на ANCHOR после re-anchor) — без re-anchor назад и LEGEND_EPOCH=<lock>', () => {
+    const o = { base: '2028-03-25', build: ANCHOR };
+    const empty: DriftOut = { path: SDACHA_2029, count: 0, min: 5, fail: ['count'] };
+    const thin: DriftOut = { path: SDACHA_2029, count: 3, min: 5, fail: ['count'] };
+    const BACK = 'сборка 2026-11-01 раньше эпохи публикации 2028-03-25 (verify, зоны на ANCHOR после re-anchor): re-anchor назад — откат демо'; // prettier-ignore
+    const dead = (lines: string[]) => lines.filter((l) => /re-anchor \(D7\)|--epoch|LEGEND_EPOCH=/.test(l));
+    // 0 лотов — warn (lock ≥ 2028-03-19 раньше давал exit 1 в verify навсегда — ревью data r3 adversary P2-2)
+    const warn = landingsGate({ ...o, drift: { added: [SDACHA_2027], removed: [empty] }, publication: false });
+    expect(warn.level).toBe('warn');
+    expect(warn.lines.slice(-2)).toEqual([
+      `  без лотов (${SDACHA_2029}) — не публикуется: published() снимает посадочную без лотов на эпохе сборки (50 §50.3)`,
+      `  ${BACK}; посадочные — по файлу 2028-03-25, ничего делать не нужно`,
+    ]);
+    expect(dead(warn.lines)).toEqual([]);
+    // 1…порог−1 — error, но совет — решение D7 у ядра, а не откат демо
+    const err = landingsGate({ ...o, drift: { added: [], removed: [thin] }, publication: false });
+    expect([err.level, err.lines.at(-1)]).toEqual(['error', `  ${BACK}; нужно решение D7 у ядра (verify и зоны на lock)`]);
+    expect(dead(err.lines)).toEqual([]);
+    // публикационная сборка раньше lock (LEGEND_EPOCH в open) — на lock, без LEGEND_EPOCH
+    const pub = landingsGate({ ...o, drift: { added: [], removed: [empty] }, publication: true });
+    expect([pub.level, pub.lines.at(-1)]).toEqual(['error', `${BACK}; публикация — на lock 2028-03-25 (D7), без LEGEND_EPOCH`]);
+    expect(dead(pub.lines)).toEqual([]);
   });
 });
 
-describe('CLI на копии seo/', () => {
+// Источник копий — seo/ репозитория и seo/ «после re-anchor» (lock 2026-12-20 и файл на нём): коммит re-anchor
+// не должен краснить unit во всех зонах и в main (ревью data r3 adversary P1)
+describe.each([
+  ['seo/ репозитория', async () => SEO],
+  ['seo/ после re-anchor на 2026-12-20', async () => join(await siteCopy('2026-12-20'), 'seo')],
+])('CLI на копии: %s', (_, source) => {
+  let from = SEO;
+  beforeAll(async () => {
+    from = await source();
+  }, 60_000);
+  const copy = (lock?: string) => siteCopy(lock, from);
   const OK = (epoch: string, build: string) =>
     new RegExp(`^\\[landings\\] ок: \\d+ посадочных, \\d+ у порога; эпоха ${epoch}, сборка ${build}\\n$`);
+  const verify = { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'audit', LEGEND_EPOCH: ANCHOR };
 
-  it('без lock: пересчёт на ANCHOR = файлу репозитория на ANCHOR; verify — ок; Δ 46: closed/verify — предупреждение, open demo — exit 1', () => {
-    const s = siteCopy();
+  it('без lock: пересчёт на ANCHOR = файлу на ANCHOR; verify — ок; Δ 46: closed/verify — предупреждение, open demo — exit 1', async () => {
+    const s = await copy();
     expect(cli(s, []).code).toBe(0);
     const file = readFile(s);
     expect([file.epoch, paths(file.pages)]).toEqual([ANCHOR, paths(atAnchor)]);
-    const verify = { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'audit' };
-    expect(cli(s, ['--check'], { ...verify, LEGEND_EPOCH: ANCHOR })).toEqual({
-      code: 0,
-      out: expect.stringMatching(OK(ANCHOR, ANCHOR)),
-      err: '',
-    });
+    expect(cli(s, ['--check'], verify)).toEqual({ code: 0, out: expect.stringMatching(OK(ANCHOR, ANCHOR)), err: '' });
 
     const closed = cli(s, ['--check'], { INDEXING_MODE: 'closed', LEGEND_EPOCH: '2026-12-17' });
     expect([closed.code, closed.out]).toEqual([0, expect.stringMatching(OK(ANCHOR, '2026-12-17'))]);
     expect(closed.err).toContain('[landings] предупреждение: на эпохе сборки 2026-12-17');
     expect(closed.err).toContain(`  − ${SDACHA_2027} — не проходит D94: zhks, zhkShare`);
+    expect(closed.err).toContain('публикация на 2026-12-17 — только после re-anchor (D7)');
 
     const pub = cli(s, ['--check'], { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'demo', LEGEND_EPOCH: '2026-12-17' });
     expect(pub.code).toBe(1);
@@ -183,13 +217,15 @@ describe('CLI на копии seo/', () => {
     expect(pub.err).toContain('нужен re-anchor (D7): node scripts/catalog/landings.mjs --epoch 2026-12-17');
   }, 120_000);
 
-  it('lock 2026-12-20: файл на lock; verify на ANCHOR — предупреждение, не ошибка; open без LEGEND_EPOCH из чужого cwd — ок', () => {
-    const s = siteCopy('2026-12-20');
+  it('lock 2026-12-20: файл на lock; verify на ANCHOR — предупреждение без re-anchor назад; open из чужого cwd — ок', async () => {
+    const s = await copy('2026-12-20');
     expect(cli(s, []).code).toBe(0);
-    expect(JSON.parse(readFileSync(join(s, 'seo', 'landings.json'), 'utf8')).epoch).toBe('2026-12-20');
-    const verify = cli(s, ['--check'], { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'audit', LEGEND_EPOCH: ANCHOR });
-    expect([verify.code, verify.out]).toEqual([0, expect.stringMatching(OK('2026-12-20', ANCHOR))]);
-    expect(verify.err).toContain(`  + ${SDACHA_2027} — проходит, но не опубликована`);
+    expect(readFile(s).epoch).toBe('2026-12-20');
+    const v = cli(s, ['--check'], verify);
+    expect([v.code, v.out]).toEqual([0, expect.stringMatching(OK('2026-12-20', ANCHOR))]);
+    expect(v.err).toContain(`  + ${SDACHA_2027} — проходит, но не опубликована`);
+    expect(v.err).toContain('раньше эпохи публикации 2026-12-20');
+    expect(v.err).not.toContain('re-anchor (D7)');
     // cwd без seo/: lock и эпоха сборки — обе из OKOEM_SITE_DIR, ложного drift нет
     const open = cli(s, ['--check'], { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'demo' }, tmpdir());
     expect(open).toEqual({ code: 0, out: expect.stringMatching(OK('2026-12-20', '2026-12-20')), err: '' });
@@ -198,24 +234,33 @@ describe('CLI на копии seo/', () => {
     expect(cli(s, ['--check'], { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'demo' }).code).toBe(1);
   }, 120_000);
 
-  it('посадочная без лотов на эпохе сборки — exit 1 и вне публикации: closed с 2027-06-17, verify на ANCHOR при lock 2028-03-25', () => {
-    const closed = cli(siteCopy(), ['--check'], { INDEXING_MODE: 'closed', LEGEND_EPOCH: '2027-06-17' });
-    expect(closed.code).toBe(1);
+  it('посадочная без лотов на эпохе сборки — предупреждение (её снимает published()): closed с 2027-06-17, verify при lock 2028-03-25', async () => {
+    const GONE = 'не публикуется: published() снимает посадочную без лотов на эпохе сборки';
+    const closed = cli(await copy(), ['--check'], { INDEXING_MODE: 'closed', LEGEND_EPOCH: '2027-06-17' });
+    expect([closed.code, closed.out]).toEqual([0, expect.stringMatching(OK(ANCHOR, '2027-06-17'))]);
     expect(closed.err).toContain(`  − ${SDACHA_2027} — не проходит D94: лотов 0 < 5`);
-    expect(closed.err).toContain('ошибка в любой сборке');
-    expect(cli(siteCopy(), ['--check'], { INDEXING_MODE: 'closed', LEGEND_EPOCH: '2027-06-16' }).code).toBe(0); // ещё есть лоты — warn
+    expect(closed.err).toContain(`  без лотов (${SDACHA_2027}) — ${GONE}`);
+    expect(cli(await copy(), ['--check'], { INDEXING_MODE: 'closed', LEGEND_EPOCH: '2027-06-16' }).err).not.toContain(GONE); // ещё есть лоты
 
-    const s = siteCopy('2028-03-25');
-    expect(cli(s, []).code).toBe(0);
+    // lock ≥ 2028-03-19: verify и зоны на ANCHOR — раньше exit 1 навсегда (ревью data r3 adversary P2-2)
+    const s = await copy('2028-03-25');
     expect(paths(readFile(s).pages)).toContain(SDACHA_2029);
-    const verify = cli(s, ['--check'], { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'audit', LEGEND_EPOCH: ANCHOR });
-    expect(verify.code).toBe(1);
-    expect(verify.err).toContain(`  − ${SDACHA_2029} — не проходит D94: лотов 0 < 5`);
-    expect(verify.err).toContain('собирайте на эпохе публикации (LEGEND_EPOCH=2028-03-25)');
+    const v = cli(s, ['--check'], verify);
+    expect([v.code, v.out]).toEqual([0, expect.stringMatching(OK('2028-03-25', ANCHOR))]);
+    expect(v.err).toContain(`  − ${SDACHA_2029} — не проходит D94: лотов 0 < 5`);
+    expect(v.err).toContain(`  без лотов (${SDACHA_2029}) — ${GONE}`);
+    expect(v.err).toContain('re-anchor назад — откат демо; посадочные — по файлу 2028-03-25, ничего делать не нужно');
+    expect(v.err).not.toMatch(/LEGEND_EPOCH=|--epoch/);
+    // публикация на lock — расхождения нет
+    expect(cli(s, ['--check'], { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'demo' })).toEqual({
+      code: 0,
+      out: expect.stringMatching(OK('2028-03-25', '2028-03-25')),
+      err: '',
+    });
   }, 180_000);
 
-  it('аргументы и кривые эпохи: --epoch без даты, несуществующая дата, LEGEND_EPOCH и lock не дата — exit 2 одной строкой', () => {
-    const s = siteCopy();
+  it('аргументы и кривые эпохи: --epoch без даты, несуществующая дата, LEGEND_EPOCH и lock не дата — exit 2 одной строкой', async () => {
+    const s = await copy();
     const before = readFileSync(join(s, 'seo', 'landings.json'), 'utf8');
     for (const args of [['--epoch'], ['--epoch', '--check'], ['--epoch', '2026-02-30'], ['--epoch', '01.11.2026'], ['--chek']]) {
       expect([args, cli(s, args).code]).toEqual([args, 2]);
@@ -231,13 +276,12 @@ describe('CLI на копии seo/', () => {
     }
     expect(readFileSync(join(s, 'seo', 'landings.json'), 'utf8')).toBe(before);
     // кривой lock в публикационной сборке — exit 2; пустой lock — ANCHOR (как astro.config и epoch.mjs --print)
-    const bad = siteCopy('2026-13-01');
-    const r = cli(bad, ['--check'], { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'demo' });
+    writeFileSync(join(s, 'seo', 'epoch.lock'), '2026-13-01\n');
+    const r = cli(s, ['--check'], { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'demo' });
     expect([r.code, r.err]).toEqual([2, expect.stringMatching(/^\[landings\] [^\n]*2026-13-01[^\n]*\n$/)]);
-    const empty = siteCopy();
-    writeFileSync(join(empty, 'seo', 'epoch.lock'), '\n');
-    expect(siteEpochs(empty, { INDEXING_MODE: 'open' })).toEqual({ base: ANCHOR, build: ANCHOR });
-    expect(cli(empty, ['--check'], { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'demo' })).toEqual({
+    writeFileSync(join(s, 'seo', 'epoch.lock'), '\n');
+    expect(siteEpochs(s, { INDEXING_MODE: 'open' })).toEqual({ base: ANCHOR, build: ANCHOR });
+    expect(cli(s, ['--check'], { INDEXING_MODE: 'open', PUBLIC_SITE_ENV: 'demo' })).toEqual({
       code: 0,
       out: expect.stringMatching(OK(ANCHOR, ANCHOR)),
       err: '',

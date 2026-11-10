@@ -6,7 +6,7 @@ import { ANCHOR, legendAt } from '../legend.ts';
 import { isUnit, loadCatalog, type Catalog, type CatalogLot, type PhaseInfo, type Unit } from './load.ts';
 import { LEGEND, invariants, priceSub } from './schema.ts';
 import { legendSync } from './indexes.ts';
-import { Company, type Project } from '../../types/catalog.ts';
+import { Company, type Project, type ProjectId } from '../../types/catalog.ts';
 import { company as companyRaw } from '../../data/company.ts';
 
 const cat = loadCatalog(legendAt(ANCHOR));
@@ -226,6 +226,29 @@ describe('legendSync(): каждое число SPEC §2 сверяется с �
     const text = (ceilings: string) => legendSync(project('sl', (p) => ({ ...p, classSpec: { ...p.classSpec, ceilings } })));
     expect(text('3,4 м')).toEqual(['sl: classSpec.ceilings «3,4 м» ≠ потолкам лотов 3,4–4,2 м']);
     expect(text('3,4 м, в пентхаусах 4,2 м')).toEqual([]);
+  });
+  it('потолки: строка classSpec.ceilings сверяется числами, а не подстрокой (ревью data r3 adversary P2-1)', () => {
+    const spec = (id: ProjectId, ceilings: string) => legendSync(project(id, (p) => ({ ...p, classSpec: { ...p.classSpec, ceilings } })));
+    // порча → ошибка: подстроки «2,9» ⊂ «2,95», «3,0» ⊂ «3,05», «3,6» ⊂ «3,65» гейт раньше пропускал
+    const table: [ProjectId, string, string][] = [
+      ['oy', '2,95–3,05 м', '2,9–3,0'],
+      ['sg', '3,05–3,15 м', '3,0–3,15'],
+      ['vl', '3,3–3,65 м', '3,3–3,6'],
+      ['tz', '3,0–3,15–3,2 м', '3,0–3,15'],
+      ['sl', '3,4 м, в пентхаусах 4,25 м', '3,4–4,2'],
+      ['sl', '3,35 м, в пентхаусах 4,2 м', '3,4–4,2'],
+      ['oy', 'по проекту', '2,9–3,0'],
+    ];
+    for (const [id, text, lots] of table)
+      expect(spec(id, text)).toEqual([`${id}: classSpec.ceilings «${text}» ≠ потолкам лотов ${lots} м`]);
+    // данные демо и равные по числу записи — чисто
+    for (const [id, text] of [
+      ['oy', '2,9–3,0 м'],
+      ['oy', '2,90–3 м'],
+      ['vl', '3,3–3,6 м'],
+      ['sl', 'ПХ 4,2 м, прочие 3,4 м'],
+    ] as const)
+      expect([id, text, spec(id, text)]).toEqual([id, text, []]);
   });
 });
 

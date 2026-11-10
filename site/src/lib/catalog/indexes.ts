@@ -196,17 +196,15 @@ export const fromLabel = (min: number) => fromMln(min);
 
 /**
  * Похожие (B20 на T08, 20 §20.10; D90 п. 3 — 4 карточки): свободные лоты, внутри ступени ближе по цене — раньше.
- * Ступени, пока не набрано n: 0 — тот же ЖК и вид, ± 15 % площади, ± 20 % цены (10 §10.26); 1 — по букве B20
- * «< 4 — добор тем же roomsLegal из других ЖК»: другой ЖК, тот же вид и комнатность по ДДУ (студия — к студиям),
- * без пределов цены и стадии — карточки строящихся на странице сданного законны (`[built]` их не считает, 70 §70.3.6);
- * 2 — тот же ЖК и вид; 3 — тот же ЖК, другой вид (свободных ТХ — единицы).
+ * Ступени по букве B20 — без условия вида (квартира / ТХ), его в B20 нет: 0 — тот же ЖК, ± 15 % площади, ± 20 % цены
+ * (10 §10.26); 1 — «< 4 — добор тем же roomsLegal из других ЖК» (студия — к студиям), без пределов цены и стадии:
+ * карточки строящихся на странице сданного законны (`[built]` их не считает, 70 §70.3.6). Сверх буквы, если и так
+ * меньше n: 2 — прочие своего ЖК.
  */
 export function similar(lot: Unit, n = 8, cat: Catalog = getCatalog()): Unit[] {
-  const SKIP = 4;
+  const SKIP = 3;
   const tier = (u: Unit): number => {
-    const own = u.projectId === lot.projectId;
-    if (u.kind !== lot.kind) return own ? 3 : SKIP;
-    if (!own) return u.roomsLegal === lot.roomsLegal ? 1 : SKIP;
+    if (u.projectId !== lot.projectId) return u.roomsLegal === lot.roomsLegal ? 1 : SKIP;
     return Math.abs(u.area / lot.area - 1) <= 0.15 && Math.abs(u.price / lot.price - 1) <= 0.2 ? 0 : 2;
   };
   return lotsOf({}, cat)
@@ -1556,8 +1554,10 @@ export function legendSync(cat: Catalog = getCatalog(), ref: typeof LEGEND = LEG
     const [wlo, whi] = L.ceilings[p.id];
     const m = (v: number) => v.toFixed(Math.round(v * 100) % 10 ? 2 : 1).replace('.', ','); // 3,0 · 3,15 · 4,2
     if (lo !== wlo || hi !== whi) e.push(`${p.id}: потолки лотов ${m(lo)}–${m(hi)} м, по SPEC §2 Б — ${m(wlo)}–${m(whi)}`);
+    // числа строки, а не подстроки: «2,95–3,05» содержит и «2,9», и «3,0»; края — точно, у СЛ верх — потолок ПХ
     const spec = String(p.classSpec.ceilings ?? '');
-    if (!spec.includes(m(lo)) || !spec.includes(m(hi)))
+    const nums = (spec.match(/\d+(?:,\d+)?/g) ?? []).map((x) => Number(x.replace(',', '.')));
+    if (!nums.length || Math.min(...nums) !== lo || Math.max(...nums) !== hi)
       e.push(`${p.id}: classSpec.ceilings «${spec}» ≠ потолкам лотов ${m(lo)}–${m(hi)} м`);
   }
   const pages = units.filter((u) => u.hasPage);
