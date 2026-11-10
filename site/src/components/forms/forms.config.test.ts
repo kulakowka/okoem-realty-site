@@ -83,6 +83,9 @@ describe('forms.config (80 §80.4, 70 §70.14.6)', () => {
     expect(j.vip?.slice(1).sort()).toEqual(['sl', 'vl']);
     expect(j.sr).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(formJson('callback')?.z?.['']).toBe(company.brand);
+    // mailto (прод): почта продаж — в data-json формы, не первая mailto-ссылка страницы (ревью r3 spec P2-6)
+    expect(formJson('callback', { mailto: true })?.mail).toBe(company.email.sales);
+    expect(formJson('callback')?.mail).toBeUndefined();
     expect(formJson('viewing', { heading: false })?.h).toBe('Запись на показ');
     expect(formJson('partner')).toBeUndefined();
   });

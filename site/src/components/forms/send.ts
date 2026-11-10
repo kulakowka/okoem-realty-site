@@ -78,6 +78,7 @@ export async function send(lf: HTMLElement, f: HTMLFormElement, d: SendDeps): Pr
   btn.replaceChildren(SEND_MSG.sending);
   const h = H?.pageHours();
   const now = Date.now();
+  const j = JSON.parse(f.dataset.json ?? '{}') as FormJson;
   let attr = null;
   try {
     attr = JSON.parse(localStorage.getItem('attr.v1') ?? 'null');
@@ -96,7 +97,7 @@ export async function send(lf: HTMLElement, f: HTMLFormElement, d: SendDeps): Pr
       page: location.pathname,
       code: (s.code ??= d.leadCode()),
       ctx,
-      vip: (JSON.parse(f.dataset.json ?? '{}') as FormJson).vip,
+      vip: j.vip,
       attr: attrOf(attr, now),
       pdDoc: root.dataset.pdVer ?? DOCS.pd,
       adDoc: root.dataset.adVer ?? DOCS.ad,
@@ -106,9 +107,9 @@ export async function send(lf: HTMLElement, f: HTMLFormElement, d: SendDeps): Pr
     },
     { phoneOf: d.phoneOf, slotDate: H?.slotDate },
   );
-  // mailto (прод, аварийный): почта продаж из SSR (data-mailto формы = company.email.sales), не первая ссылка страницы —
+  // mailto (прод, аварийный): почта продаж из SSR (FormJson.mail = company.email.sales), не первая ссылка страницы —
   // на юр. страницах первой стоит privacy@ (80 §80.6.1; ревью r3 spec P2-6)
-  const r = await submitLead(p, DEMO ? undefined : { provider, endpoint: f.action, mailto: f.dataset.mailto });
+  const r = await submitLead(p, DEMO ? undefined : { provider, endpoint: f.action, mailto: j.mail });
   btn.replaceChildren(...label);
   btn.removeAttribute('aria-disabled');
   btn.removeAttribute('aria-busy');

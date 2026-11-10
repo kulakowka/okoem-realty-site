@@ -10,6 +10,8 @@ import type * as Hours from '~/lib/hours';
 
 type H = typeof Hours;
 const ALLOWED: Record<string, string> = { site: '.lead__z--s', showroom: '.lead__z--r' };
+/** ЖК, выбранный человеком в форме (к нему вернёмся после «зала»); клон формы начинает без него */
+const picked = new WeakMap<HTMLFormElement, string>();
 const $$ = <T extends Element = HTMLInputElement>(n: ParentNode, s: string) => [...n.querySelectorAll<T>(s)];
 
 /** Чипы дня от сегодняшнего по Москве (поздно или выходной — день в конец), «Вт⏎10», скрытая подпись «вторник, 10 ноября» */
@@ -38,7 +40,7 @@ export function fit(f: HTMLFormElement, h?: H, now = Date.now()): void {
     const z = zk.find((x) => x.checked);
     // прежний выбор человека → «Пока не решил» (офис, онлайн) → первый подходящий
     if (!z || !ok(z))
-      (zk.find((x) => x.value === f.dataset.zk && ok(x)) ?? zk.find((x) => !x.value && ok(x)) ?? zk.find(ok))!.checked = true;
+      (zk.find((x) => x.value === picked.get(f) && ok(x)) ?? zk.find((x) => !x.value && ok(x)) ?? zk.find(ok))!.checked = true;
   }
   const day = f.querySelector<HTMLInputElement>('[name=day]:checked');
   if (!h) return;
@@ -59,6 +61,6 @@ export function open(f: HTMLFormElement, h: H, now = Date.now()): void {
 
 /** Смена радио внутри «Выбрать формат и время»: ЖК, выбранный человеком, запоминаем — к нему вернёмся после «зала» */
 export function change(f: HTMLFormElement, x: HTMLInputElement, h?: H): void {
-  if (x.name === 'zhk') f.dataset.zk = x.value;
+  if (x.name === 'zhk') picked.set(f, x.value);
   fit(f, h);
 }

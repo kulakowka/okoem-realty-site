@@ -57,7 +57,7 @@ const { ctx, lot, plan, zhk, intent, waitStart } = formCtx(form, context);
 const vars = variantsOf(form);
 const t = textsFor(form, vars.length ? {} : ctx, { intent, mode, num: lot?.number });
 const title = heading === undefined ? t.heading : heading;
-const json = formJson(form, { heading, ctx });
+const json = formJson(form, { heading, ctx, mailto: PUBLIC_FORM_PROVIDER === 'mailto' });
 const vt = textsFor(form, ctx, { intent, mode, num: lot?.number }); // с контекстом — подпись зала D9 (SSR)
 const zName = (ctx.zhk && json?.z?.[ctx.zhk]) || json?.z?.[''];
 /** Текст варианта: 0 — заголовок, 1 — кнопка, 2 — подпись (нет — базовый) */
@@ -107,7 +107,6 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
   novalidate
   data-place={place}
   data-json={json && JSON.stringify(json)}
-  data-mailto={provider === 'mailto' ? company.email.sales : undefined}
 >
   {title !== false && (
     <H class="lead__h" id={`${p}-h`}>

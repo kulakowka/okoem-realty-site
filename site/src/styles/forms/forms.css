@@ -737,6 +737,7 @@
     /* короткие формы (звонок, подписка): форма — колонкой ≤ 36rem, её поле — во всю колонку, aside — сразу за ней */
     .lead-final--aside:has(:is(.lead--callback, .lead--subscribe)) .lead-final__in {
       grid-template-columns: minmax(0, 36rem) minmax(0, 1fr);
+      column-gap: var(--space-10);
     }
     .lead-final--aside:has(:is(.lead--callback, .lead--subscribe)) :is(.lead-final__form, .lead-final__aside) {
       grid-column: auto;

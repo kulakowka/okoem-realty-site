@@ -137,6 +137,8 @@ export interface FormJson {
   z?: Record<string, string>;
   /** H2 клона формы без своего заголовка */
   h?: string;
+  /** Почта продаж для провайдера mailto (прод, 80 §80.6.1): не первая mailto-ссылка страницы (ревью r3 spec P2-6) */
+  mail?: string;
 }
 
 /** Варианты, тексты которых рисует форма (зал — только если в данных есть ЖК с залом) */
@@ -160,9 +162,10 @@ export function variantClasses(form: FormId, ctx: LeadContext): string[] {
   return c;
 }
 
-export function formJson(form: FormId, o: { heading?: string | false; ctx?: LeadContext } = {}): FormJson | undefined {
+export function formJson(form: FormId, o: { heading?: string | false; ctx?: LeadContext; mailto?: boolean } = {}): FormJson | undefined {
   const j: FormJson = {};
   if (o.heading === false) j.h = textsFor(form, o.ctx).heading;
+  if (o.mailto) j.mail = company.email.sales;
   if (form === 'viewing') {
     j.vip = [company.sales.vipThreshold, ...ZHK.filter((z) => z.class === 'premium').map((z) => z.id)];
     j.far = ZHK.filter((z) => z.km > 40).map((z) => z.id);

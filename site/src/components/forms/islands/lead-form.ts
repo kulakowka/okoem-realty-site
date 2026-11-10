@@ -68,8 +68,9 @@ const ccs = () => import('../cc');
 const segs = () => import('../seg');
 const clock = () => import('~/lib/hours');
 /** details.ts с часами (даты дней и интервалов); формы, где его звали, — fit() перед отправкой */
+const moreUsed = new WeakSet<HTMLFormElement>();
 const more = (f: HTMLFormElement) => {
-  f.dataset.more = '';
+  moreUsed.add(f);
   return Promise.all([details(), clock()]);
 };
 
@@ -258,7 +259,7 @@ async function send(lf: HTMLElement, f: HTMLFormElement) {
   btn.setAttribute('aria-disabled', 'true');
   btn.setAttribute('aria-busy', 'true');
   status(f);
-  const [S, M] = await Promise.all([sender(), 'more' in f.dataset ? more(f) : undefined]);
+  const [S, M] = await Promise.all([sender(), moreUsed.has(f) ? more(f) : undefined]);
   M?.[0].fit(f, M[1]);
   const v = values(f);
   const hours = M?.[1] ?? (!DEMO ? await clock() : undefined);
