@@ -1,6 +1,6 @@
 // Инварианты каталога (10 §10.10–10.11, §10.21, SPEC §6.6) — load.ts падает на любой ошибке — и эталон легенды
 // SPEC §2 для [legend-sync] (сверяет indexes.ts:legendSync, гейт — qa-gates). Схемы файлов — src/types/catalog.ts.
-import { ppmBaseOf } from '../pricing.ts';
+import { outdoorPart, ppmBaseOf } from '../pricing.ts';
 import type { Catalog, Unit } from './load.ts';
 import type { MortgageProgramsInput, ProjectId } from '../../types/catalog.ts';
 
@@ -87,11 +87,11 @@ export function invariants(cat: Catalog): string[] {
     }
   }
 
-  // экспликация лота: Σ комнат + Σ outdoor·k = area (D90)
+  // экспликация лота: Σ комнат + Σ строк наружного (outdoorPart, до сотых) = area (D90, SPEC §6.6)
   for (const l of units)
     if (l.explication) {
-      const sum = l.explication.reduce((s, r) => s + r.area, 0) + l.outdoor.reduce((s, o) => s + o.area * o.k, 0);
-      if (Math.abs(sum - l.area) > 0.005) e.push(`${l.id}: экспликация ${sum.toFixed(2)} ≠ ${l.area}`);
+      const sum = l.explication.reduce((s, r) => s + r.area, 0) + l.outdoor.reduce((s, o) => s + outdoorPart(o), 0);
+      if (Math.abs(sum - l.area) > 0.001) e.push(`${l.id}: экспликация ${sum.toFixed(2)} ≠ ${l.area}`);
     }
 
   // статусы и гейты очередей (10 §10.11)
@@ -111,6 +111,13 @@ export function invariants(cat: Catalog): string[] {
     )
       e.push(`${ph.id}: порядок РНС → декларация → ЗОС ≤ asOf нарушен`);
   }
+  // аккредитация дома (T18): банк — кредитор mortgage-programs.json, дата — от декларации до asOf
+  const creditors = new Set<string>((cat.mortgage ?? MORTGAGE_REF).creditors.map((c) => c.id));
+  for (const d of cat.declarations)
+    for (const a of d.accreditation) {
+      if (!creditors.has(a.bankId)) e.push(`${d.id}: аккредитация — банк ${a.bankId} не кредитор mortgage-programs.json`);
+      if (a.date < d.declaration.date || a.date > asOf) e.push(`${d.id}: аккредитация ${a.date} вне «декларация … asOf»`);
+    }
   for (const p of cat.projects) {
     const last = new Map<string, number>();
     for (const c of [...p.construction].sort((a, b) => (a.date < b.date ? -1 : 1))) {
