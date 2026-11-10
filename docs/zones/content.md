@@ -3,7 +3,7 @@
 > Тексты ЖК и посадочных, FAQ, юр. документы, новости, гайды, страницы компании (SPEC §7.2; модули 50 §50.13, 70, 20 §20.17–20.20).
 > Пути — от `site/`. Порт — 4408, `astro dev` — 4308. Владение — `scripts/zones.json` → `content.own`.
 
-## Готовность — правки ревью r3 (10.11.2026, после merge main `5519f36` и синка core `59d3a69`; `c5e22d1`, `4487fa9`, `c07284b`)
+## Готовность — правки ревью r3 (10.11.2026, после merge main `5519f36` и синка core `59d3a69`; `c5e22d1`, `4487fa9`, `c07284b`, `3b44a9a`; после accept — merge main `c32790d` с синком convert и buy, `81de80f`)
 
 | Проверка | Итог |
 |---|---|
@@ -20,6 +20,7 @@
 | accept (`3b44a9a`, 4 338 с) | ❌ только `e2e` — 2 чужих из 439: `dialogs.spec` T27:o-kompanii «◇ только при форме viewing» — `#lead` без формы, пока `LeadForm` — заглушка convert; `legal/dates.spec` `[fuse]` Н5 — локатор `[data-end]` ловит `<html data-end>` Base (qa-gates, письмо в `inbox/qa-gates.md`). Остальное зелёное: check, unit 4 044/4 056, zone-guard, contract, build, budget, html-validate, url-lock, uniqueness, media, motion, ad-area, overflow 0/84, layout (first-screen × 11, hyphen, crumbs), e2e 437 ✓, transfer, glyphs, photocontrast, **LH 11 из 11** |
 | Lighthouse 13.6 (accept, × 1) | ✅ mobile 10/10 — 100 × 4, LCP 926–1 208 мс, TBT 0, CLS 0, крит. 52,7–78,4 КБ; desktop T22 — LCP 281 мс |
 | Своё, найденное accept-ами по ходу | Cookie 330 > 320 (тире в ячейке, `c07284b`); кольцо фокуса на `::after` не видит `keyboard.spec` — e2e T28/T28d (кольцо base у ссылки, `3b44a9a`; прогон keyboard и a11y T21, T23a, faq, T28, T28d — 40 ✓) |
+| После accept: merge main `c32790d` (синк convert, buy) → `81de80f` | Полный accept не перезапускал (≈ 70 мин под нагрузкой). Прогнал: `astro check` 0/0/0 (546 файлов), vitest всего сайта 4 396 ✓ / 12 skip (128 файлов), зоны 130, lint-styles 0, lint-content src 0, contract ✓, zone-guard ✓, сборка; overflow 21 URL × 320–412 — 0 из 84 (Г1 было 424 > 320: Dm ипотеки buy — цепочка 405 px, `overflow-wrap: anywhere` на `.guide-raschet`, письма buy и core); hyphen 0 из 84; e2e `dialogs` + `keyboard` + `a11y` по T21, T22, T23, T23a, T27 × 4, T28, T28d — 90 ✓ (правило «◇ viewing» на /o-kompanii/ с настоящим `LeadForm` convert — зелёное). `budget`: ✗ `[island] quiz-flow` 10,11 КБ > 6 — остров convert (их просьба D в `inbox/core.md`), не зоны |
 | Скриншоты и состояния (`scratchpad/cnt-r3/`) | T28d 360/1440 (H1 + лид + врезка), T21 «Продажи» 768 и «Компания» 1440 (без сирот), Г4 таблица 360/768/1440, Г1 «Содержание ↑» 390, /faq/ темы мышью 768, «Что строим сейчас» 768, фокус строки хаба 390/1440, «Другие документы» 390, «Сданные дома» 390, Н4 390 |
 
 ## Готовность — правки ревью r2 (10.11.2026, после merge main `5e8ec6f`; `19d066b`, `9924ed5`, `b852010`)
@@ -348,7 +349,8 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 - ~~`images.ts` — `TODO(core)` (пресеты ленты и статьи), `index.css` — метка «ИИ» строки ленты~~: сняты после синка core — реэкспорт `~/lib/images`, `.img--ai-auto` core.
 - ~~`pages/{novosti,zhurnal}/[slug].astro` — `TODO(core)`: крошки раскрывают `{{d}}` сами~~: снято — `published()` core раскрывает `title`.
 - Чужие заглушки на моих страницах: `LotCard` (catalog, «Подходящие квартиры»), `LeadForm` (convert, B14 и CTA) — заменятся слиянием зон.
-- `storage-registry.ts` — `TODO(convert)`: копия `STORAGE` из `lib/storage.ts` convert (та же сигнатура `{key, area, purpose, ttl, necessary}`); после слияния — реэкспорт `~/lib/storage`.
+- ~~`storage-registry.ts` — `TODO(convert)`: копия `STORAGE`~~: после синка convert — переэкспорт `~/lib/storage`.
+- `critical/guide.css` `.guide-raschet` — `TODO(buy)`: `overflow-wrap: anywhere`, пока ставки по числу детей в Dm buy — одна неразрывная цепочка (письма buy и core).
 - ~~`Base.astro` (core) — версии документов литералами~~: `legalVer()` core берёт `legalRef()` зоны (в `main` с синком core).
 - `legal.ts` · `ROLE_RU` — `TODO(core)` (просьба data): роль «CRM» обработчика показываем «Система учёта клиентов» ([latin], 168-ФЗ), пока ядро не решит — роль по-русски в данных или «CRM» в списке 70 §70.9.
 - `styles/content/critical/kit-{pager,data-table}.css` — `TODO(qa)`: партиалы кита core подключены обёрткой с `@import` (страницы T21/T21p и `/o-kompanii/`), потому что `[css-import]` lint-styles пускает только `critical/` и каркас; после правки гейта (просьба `inbox/qa.md`) — импорт прямо в странице, обёртки удалить.
@@ -381,6 +383,7 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
   - **media** — правило `--budget` для `newsLead` `~1x1` (≥ 64em, раскладка `block`) и `NEWS_LEAD_BLOCK` в выборке `budget-presets.test.ts`.
   - **complex** — ответ: B04 «Архитектура» без чисел «Класса в цифрах».
   - **qa-gates** — `legal/dates.spec` `[fuse]`: локатор `[data-end]` ловит `<html>` (повтор письма qa 10.11: `e2e/legal/**` — их).
+  - **buy, core** — Dm ипотеки: «1 ребёнок — 12 %, 2 — 10 %, …» типограф склеивает «, N» в цепочку 405 px (Г1 на 320–412); core — не ставить U+00A0 между запятой и числом (Cookie — то же).
 
 ## Входящие
 
