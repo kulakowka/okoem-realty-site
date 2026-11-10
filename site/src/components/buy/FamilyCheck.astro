@@ -2,7 +2,8 @@
 // «Подходит ли семейная» (D52, 80 §80.11, тексты — 70 §70.4.7): 4 вопроса без формы и без чисел кредита, вне [data-ad].
 // <family-check data-load="intent">: шаг за шагом, автопереход только после выбора указателем (40 §40.7.6), результат —
 // из <template data-slot>, кнопки — famActions() (family.ts). fit → #prog=family&children={N} и фокус в #raschet;
-// not_fit → рыночная, [Подобрать программу] → #zayavka. Без JS вопросы скрыты: ответ даёт менеджер (B14).
+// not_fit → рыночная, [Подобрать программу] → #zayavka; «льготная уже есть» — в расчёте программа скрыта до «Пройти
+// заново» (10 §10.18.2). Без JS вопросы скрыты: ответ даёт менеджер (B14).
 import Icon from '../ui/Icon.astro';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
@@ -15,8 +16,8 @@ interface Props {
 }
 const { zayavka = false } = Astro.props;
 
-/** Варианты: [value, подпись, aria-label] — «Да» везде первым (автопереход по тапу: палец бьёт в ту же позицию);
- *  «5+» читается «5 и более» (как в калькуляторе) */
+/** Варианты: [value, подпись, aria-label] — порядок 80 §80.11: в вопросе 3 «Нет · Да» — «Да» там = not_fit, и тап
+ *  «по привычке» в первую позицию при автопереходе не уводит в отказ; «5+» читается «5 и более» (как в калькуляторе) */
 type Opt = readonly [string, string, string?];
 const Q: Record<(typeof FAM_ORDER)[number], { q: string; a: readonly Opt[] }> = {
   under7: {
@@ -39,8 +40,8 @@ const Q: Record<(typeof FAM_ORDER)[number], { q: string; a: readonly Opt[] }> = 
   pref: {
     q: 'Есть действующая льготная ипотека?',
     a: [
-      ['yes', 'Да'],
       ['no', 'Нет'],
+      ['yes', 'Да'],
     ],
   },
   spouse: {

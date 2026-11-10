@@ -522,7 +522,7 @@
     block-size: 4px;
     border-radius: 2px;
     background: var(--chalk-200);
-    transition: background-color var(--dur-2) var(--ease-out);
+    transition: background-color var(--dur-2) var(--ease-out); /* цвет ≤ --dur-2 — можно и в reduce (40 §40.3) */
   }
   .fam__bar .is-on {
     background: var(--pine-700);
@@ -542,9 +542,6 @@
     margin-block-end: var(--space-4);
     padding: 0;
     font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
-  }
-  .fam__legend:focus {
-    outline: none;
   }
   .fam__opts {
     display: grid;
@@ -573,9 +570,6 @@
     margin: 0;
     font: 500 1.25rem/1.75rem var(--font-sans);
   }
-  .fam__verdict:focus {
-    outline: none;
-  }
   .fam__res {
     display: grid;
     gap: var(--space-5);
@@ -599,26 +593,22 @@
   .fam.is-done :is(.fam__q, .fam__nav, .fam__top) {
     display: none;
   }
-  /* M23 (40 §40.7.6): шаг и итог проявляются за --dur-3 со сдвигом 8 px; reduce — мгновенно (ниже). Первый вопрос —
-     без входа: он виден с загрузки, а анимаций в 1Э нет (`[motion-1e]`) */
-  .fam__q.is-on:not(:first-of-type),
-  .fam__res {
-    transition:
-      opacity var(--dur-3) var(--ease-out),
-      translate var(--dur-3) var(--ease-out);
-  }
-  @starting-style {
+  /* M23 (40 §40.7.6): шаг и итог проявляются за --dur-3 со сдвигом 8 px — только по согласию (no-preference): в reduce
+     ни перехода, ни @starting-style, шаг — мгновенно (D102, 40 §40.3). Первый вопрос — без входа: он виден с загрузки,
+     а анимаций в 1Э нет (`[motion-1e]`) */
+  @media (prefers-reduced-motion: no-preference) {
     .fam__q.is-on:not(:first-of-type),
     .fam__res {
-      opacity: 0;
-      translate: 0 8px;
+      transition:
+        opacity var(--dur-3) var(--ease-out),
+        translate var(--dur-3) var(--ease-out);
     }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .fam__bar li,
-    .fam__q.is-on,
-    .fam__res {
-      transition: none;
+    @starting-style {
+      .fam__q.is-on:not(:first-of-type),
+      .fam__res {
+        opacity: 0;
+        translate: 0 8px;
+      }
     }
   }
   @media (width >= 37.5em) {
@@ -762,7 +752,7 @@
     gap: var(--space-5);
     margin: var(--space-8) 0 0;
     padding: var(--space-6) 0 0;
-    border-block-start: 1px solid var(--color-horizon);
+    border-block-start: 1px solid var(--color-border); /* горизонт — только у приёмов 30 §30.1 п. 1 */
     list-style: none;
   }
   .way-rules p {
@@ -808,11 +798,17 @@
     margin: 0 0 var(--space-6);
     font-weight: 500;
   }
+  /* T20: Primary экрана — у бара (< 64em) и у шапки (≥ 64em, hero-passed с первой отрисовки), поэтому главное действие
+     блока — Secondary, на мобайле во всю ширину; остальные — Tertiary со стрелкой по содержимому (20 §20.0 п. 1) */
   .offer-scope__act {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-3);
     margin: var(--space-7) 0 0;
+  }
+  .offer-scope__main {
+    flex: 1 1 100%;
   }
   @media (width >= 37.5em) {
     .offer-terms__dl > div {
@@ -888,13 +884,14 @@
     color: var(--stone-700);
     font-variant-numeric: tabular-nums;
   }
-  /* мобайл и планшет — пункт оглавления и источника 44 px (D102): ссылка блоком с полями 12 */
+  /* мобайл и планшет — пункт оглавления и источника 44 px (D102): ссылка блоком с полями 12. Блоком, а не inline-block:
+     маркер li встаёт на базовую линию первой строки ссылки, а не последней */
   @media (width < 64em) {
     :is(.way-toc ol, .way-article__src ul) {
       gap: 0;
     }
     :is(.way-toc, .way-article__src) a {
-      display: inline-block;
+      display: block;
       padding-block: var(--space-3);
     }
   }
@@ -932,7 +929,8 @@
       grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
       gap: var(--gutter);
     }
-    .way-sec:not(.way-sec--aside) > .way-sec__head {
+    /* липкая — только шапка колонки 4/12; у wide шапка над содержимым и без фона — прилипнув, легла бы на него */
+    .way-sec:not(.way-sec--aside, .way-sec--wide) > .way-sec__head {
       position: sticky;
       inset-block-start: calc(var(--header-h) + var(--space-6));
       align-self: start;
@@ -940,9 +938,6 @@
     .way-sec--wide {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-7);
-    }
-    .way-sec--wide > .way-sec__head {
-      position: static;
     }
     .way-sec--aside {
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -1015,20 +1010,24 @@
     grid-area: 1 / 3;
     justify-self: end;
     color: var(--color-primary);
-    transition: translate var(--dur-2) var(--ease-out);
   }
   @media (hover: hover) and (pointer: fine) {
     .way-card:hover {
       border-color: var(--color-primary);
       background: var(--pine-50);
     }
-    .way-card:hover .way-card__arrow {
+  }
+  /* M6 (40 §40.7.5): стрелка 4 px за --dur-2 — только по согласию; в reduce не сдвигается совсем, цвет — без перехода */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .way-card__arrow {
+      transition: translate var(--dur-2) var(--ease-out);
+    }
+    .way-card:is(:hover, :focus-visible) .way-card__arrow {
       translate: var(--space-1) 0;
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .way-card,
-    .way-card__arrow {
+    .way-card {
       transition: none;
     }
   }
@@ -1148,7 +1147,7 @@
   }
   .way-article__src {
     padding-block-start: var(--space-5);
-    border-block-start: 1px solid var(--color-horizon);
+    border-block-start: 1px solid var(--color-border);
   }
   /* ↗ текстом: иконка-<svg> после длинного названия переносилась отдельной строкой */
   .way-article__src a::after {
@@ -1184,31 +1183,11 @@
     white-space: normal;
     text-align: center;
   }
-  .offer-scope__act > * {
-    flex: 1 1 100%;
-  }
-  /* < 64em Primary экрана — у бара (T20: ◀ нет, бар виден всегда): CTA страницы .way-act — в облике Secondary
-     (20 §20.0 п. 1); ≥ 64em бара нет — Primary */
-  @media (width < 64em) {
-    .way-act {
-      --btn-bg: var(--chalk-0);
-      --btn-fg: var(--ink-900);
-      --btn-bd: var(--ink-900);
-    }
-    .way-act:active {
-      --btn-bg: var(--chalk-200);
-    }
-  }
-  @media (width < 64em) and (hover: hover) and (pointer: fine) {
-    .way-act:hover {
-      --btn-bg: var(--chalk-100);
-    }
-  }
   @media (width >= 37.5em) {
     .way-lots__more {
       justify-self: start;
     }
-    .offer-scope__act > * {
+    .offer-scope__main {
       flex: 0 0 auto;
     }
   }
@@ -1256,6 +1235,10 @@
       forced-color-adjust: none;
       border-color: Highlight;
       background: Highlight;
+    }
+    /* фон полос система снимает — граница держит их отдельно от условий (70 §70.4.6) */
+    .ad-body .ad-warn {
+      border-block: 1px solid CanvasText;
     }
     /* кольцо бегунка — box-shadow, его система снимает: у ползунка — outline (2.4.7, SPEC §6.2) */
     .calc-range__track input:focus-visible {

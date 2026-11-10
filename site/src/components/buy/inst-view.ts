@@ -1,4 +1,5 @@
-// Тексты результата <installment-calc> (70 §70.5) — один модуль для SSR и острова (CLS 0), без typograf.
+// Тексты результата <installment-calc> (70 §70.5) — один модуль для SSR и острова (CLS 0), без typograf: перед тире
+// и «·» — неразрывный пробел (в начале строки их нет, [sep-lead]).
 import { dateText } from '~/lib/format';
 import { schedule, type Schedule, type Step } from '~/lib/installment';
 import type { InstQueue } from './installment-terms';
@@ -42,11 +43,11 @@ export function instView(c: InstConfig, x: InstInput, s: Schedule = schedule({ .
   return {
     pay: rubS(s.pay),
     per: x.step === 3 ? 'в квартал' : 'в месяц',
-    downV: `${pctS(x.downPct)} · ${rubS(s.down)}`,
-    down: `${pctS(x.downPct)} — ${rubS(s.down)}`,
-    rest: `${rubS(s.rest)} — ${s.count}${NB}${plural(s.count, 'платёж', 'платежа', 'платежей')}`,
+    downV: `${pctS(x.downPct)}${NB}· ${rubS(s.down)}`,
+    down: `${pctS(x.downPct)}${NB}— ${rubS(s.down)}`,
+    rest: `${rubS(s.rest)}${NB}— ${s.count}${NB}${plural(s.count, 'платёж', 'платежа', 'платежей')}`,
     last: rubS(s.last),
     date: lastDate,
-    ex: `Пример: ${c.label}, ${rubS(x.price)}. Первый взнос — ${pctS(x.downPct)}, ${rubS(s.down)}, после регистрации ДДУ. Остаток ${rubS(s.rest)} — ${s.count}${NB}${kind} по ${rubS(s.pay)}, последний — не позднее ${lastDate}.`,
+    ex: `Пример: ${c.label}, ${rubS(x.price)}. Первый взнос${NB}— ${pctS(x.downPct)}, ${rubS(s.down)}, после регистрации ДДУ. Остаток ${rubS(s.rest)}${NB}— ${s.count}${NB}${kind} по ${rubS(s.pay)}, последний${NB}— не позднее ${lastDate}.`,
   };
 }

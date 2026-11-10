@@ -6,15 +6,20 @@
     margin: 0;
   }
   /* Шаги (30 §30.13.3): номер SS4 --fs-h3s pine-700, заголовок 16/24 500, текст 14/20.
-     row — мобайл столбцом, номера соединяет вертикальная линия горизонта; ≥ 64em — в ряд по горизонтали (соединитель
-     EscrowSteps, 30 §30.1 п. 1). table — шаги сделки строками: мелкий номер · этап · что происходит. terms — пункты
-     условий с разделителями, ≥ 64em в 2 колонки */
+     row — мобайл столбцом, номера соединяет вертикальная линия; ≥ 64em — в ряд по горизонтали. Линия горизонта
+     (stone-600) — только соединитель EscrowSteps (30 §30.1 п. 1), у прочих row (обмен, без визита, скидка) — chalk-300.
+     table — шаги сделки строками: мелкий номер · этап · что происходит. terms — пункты условий с разделителями,
+     ≥ 64em в 2 колонки */
   .way-steps {
+    --way-steps-line: var(--color-border);
     display: grid;
     gap: var(--space-6);
     margin: var(--space-7) 0 0;
     padding: 0;
     list-style: none;
+  }
+  .escrow .way-steps {
+    --way-steps-line: var(--color-horizon);
   }
   .way-sec__body > .way-steps,
   .way-sec__sub + .way-steps {
@@ -46,7 +51,7 @@
     content: '';
     position: absolute;
     inset: calc(var(--fs-h3s) * var(--lh-h3s) + var(--space-2)) auto calc(var(--space-2) - var(--space-6)) 1.125rem;
-    border-inline-start: 1px solid var(--color-horizon);
+    border-inline-start: 1px solid var(--way-steps-line);
   }
   .way-steps:is(.way-steps--table, .way-steps--terms) {
     gap: 0;
@@ -104,7 +109,7 @@
     .way-steps--row .way-steps__item:not(:last-child)::after {
       inset: calc(var(--fs-h3s) * var(--lh-h3s) / 2) calc(var(--space-3) - var(--gutter)) auto 3.75rem;
       border-inline-start: 0;
-      border-block-start: 1px solid var(--color-horizon);
+      border-block-start: 1px solid var(--way-steps-line);
     }
     .way-steps--terms {
       grid-template-columns: repeat(2, minmax(0, 1fr));

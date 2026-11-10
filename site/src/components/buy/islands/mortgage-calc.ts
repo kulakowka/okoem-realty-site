@@ -1,9 +1,10 @@
 // <mortgage-calc> (§7.3 Ж, intent, ≤ 3,4 КБ br; 70 §70.4.5, 40 §40.7.6): расчёт на вводе — мгновенно, без анимаций;
 // тексты — calc-view.ts (тот же модуль, что SSR) по data-slot. Состояние — в hash (replaceState через 400 мс), там же —
 // параметр визита calc_change; «Покажу квартиры до X» — calc_to_catalog (80 §80.14). Заход с hash (без него — программа
-// квиза quiz.v1, 80 §80.12): тронутые до загрузки поля не трогаем; остров загрузило касание (активация, :active, фокус)
-// или секция вне экрана — применяем сразу; иначе (остров разбудил L1 без ввода, секция на экране) — на первом касании:
-// смена программы меняет высоту раскрытия только во вводе (CLS 0). Любой ввод (и FamilyCheck: поля + input) отменяет
+// квиза quiz.v1, 80 §80.12): тронутые до загрузки поля не трогаем; секция вне экрана — применяем сразу; на экране — только
+// в окне ввода (CLS 0): остров загрузило касание (активация, :active, фокус) не дольше 400 мс назад — по Resource Timing
+// своего модуля (L1 зовёт import() на том же pointerdown; ревью r2 perf P1-1: при RTT 600 остров приходит через 710 мс,
+// сдвиг ±594 px давал CLS 0,2), иначе — на следующем касании. Любой ввод (и FamilyCheck: поля + input) отменяет
 // отложенное состояние. head и body раскрытия — из <template> по программе.
 import type { Prog } from '~/lib/mortgage';
 import { calcView, type CalcIsland, type CalcView } from '../calc-view';
@@ -12,6 +13,11 @@ import { num } from '../fmt';
 
 /** Параметр визита (80 §80.14): событие `param`, как param() convert (lib/metrika) — без импорта */
 const param = (name: string, value: object) => document.dispatchEvent(new CustomEvent('param', { detail: { name, value } }));
+/** Окно ввода (hadRecentInput — 500 мс) ещё открыто: загрузка модуля началась ≤ 400 мс назад; записи нет — закрыто */
+const fresh = () => {
+  const e = performance.getEntriesByName(import.meta.url)[0];
+  return !!e && performance.now() - e.startTime <= 400;
+};
 
 class MortgageCalc extends HTMLElement {
   #ac?: AbortController;
@@ -64,8 +70,9 @@ class MortgageCalc extends HTMLElement {
       ?.addEventListener('click', () => param('calc_to_catalog', { program: this.#v!.program, budget: this.#v!.budget }), o);
     const r = sec.getBoundingClientRect();
     // касание, которое разбудило остров, своих pointerdown/click уже не даст (ползунок на тач — и focusin): оно — активация
-    // или :active, клавиатура — фокус
-    if (navigator.userActivation?.isActive || this.matches(':focus-within,:active') || r.bottom < 0 || r.top > innerHeight) this.#hash();
+    // или :active, клавиатура — фокус; пришли позже окна ввода — ждём следующего касания
+    const woke = navigator.userActivation?.isActive || this.matches(':focus-within,:active');
+    if (r.bottom < 0 || r.top > innerHeight || (woke && fresh())) this.#hash();
     else this.#update(false);
   }
 

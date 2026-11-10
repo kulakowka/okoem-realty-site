@@ -152,8 +152,12 @@ export function installmentDisclosure(queue: string | QueueLegal, asOf = legend(
   };
 }
 
-/** Раскрытие акции (70 §70.6.3): условия, срок, количество, организатор; ссылка на правила — у OfferCard */
-export function offerDisclosure(o: Promo): Disclosure {
+/**
+ * Раскрытие акции (70 §70.6.3): условия, срок, количество, организатор и источник правил (ст. 9 38-ФЗ) — «Правила — на
+ * странице акции»: в карточке (T19, B15, лот) ссылка на неё — «Условия акции» сразу под раскрытием (у строки
+ * DisclosureLine ссылки нет — §7.3, вопрос ядру), поэтому без ↗; на самой T20 (rules: false) — без фразы
+ */
+export function offerDisclosure(o: Promo, { rules = true }: { rules?: boolean } = {}): Disclosure {
   const dev = getCatalog().developers.find((d) => d.id === o.organizer);
   if (!dev) throw new Error(`disclosure: нет организатора ${o.organizer} акции ${o.id}`);
   const limit = o.limit ? ` Количество — ${o.limit} ${pluralForm(o.limit, FORMS.apartment)}.` : '';
@@ -162,7 +166,7 @@ export function offerDisclosure(o: Promo): Disclosure {
     head: [],
     body: [
       line(
-        `${o.conditions} Срок акции — с ${dateLong(o.start)} по ${dateLong(o.end)} включительно.${limit} Организатор — ${dev.legalName}.`,
+        `${o.conditions} Срок акции — с ${dateLong(o.start)} по ${dateLong(o.end)} включительно.${limit} Организатор — ${dev.legalName}.${rules ? ' Правила — на странице акции.' : ''}`,
       ),
     ],
   };

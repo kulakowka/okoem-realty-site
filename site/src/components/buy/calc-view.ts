@@ -53,6 +53,8 @@ export interface CalcView {
 }
 
 const month = (v: number) => `${rubS(v)}/мес`;
+// тире и «·» — с неразрывным пробелом перед ними: в начале строки их не бывает (правило тире, [sep-lead]); typograf
+// в остров не берём ([client-deps])
 /** «… до {0} …» → числа по местам */
 const fill = (t: string, ...v: string[]) => t.replace(/\{(\d)\}/g, (_, i: string) => v[+i] ?? '');
 
@@ -65,14 +67,14 @@ export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = ca
   r.parts.forEach((p, i) => {
     s[`h${i}`] = two ? fill(c.texts.pskPart, `${i + 1}`, c.texts.title[p.prog]) : c.texts.psk;
     s[`psk${i}`] = `${num(pskOfPart(c.t, p, r.n, x.insurance), 3)}${NB}% годовых`; // перенос перед «годовых» — узкие экраны
-    s[`pre${i}`] = two ? `${rubS(p.loan)} — ` : '';
+    s[`pre${i}`] = two ? `${rubS(p.loan)}${NB}— ` : '';
     s[`pay${i}`] = month(p.pay);
     s[`then${i}`] = !p.after
       ? ''
       : two
         ? `, с${NB}${sy + 1}\u2011го${NB}года${NB}—${NB}${month(p.after.pay)}` // одной строкой; U+2011 — не «16-» / «го»
         : `первые ${yearsS(sy)}, затем ${month(p.after.pay)}`;
-    s[`cr${i}`] = two ? `Кредитор — ${c.creditor}` : '';
+    s[`cr${i}`] = two ? `Кредитор${NB}— ${c.creditor}` : '';
   });
   const e = r.issue;
   // ошибки ввода (70 §70.4.5): выше maxLoan, сверх лимита без комбо; ниже минимума кредита или взноса — одной строкой
@@ -83,9 +85,9 @@ export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = ca
       : e.kind === 'limit'
         ? fill(c.texts.limit, rubS(e.limit), rubS(e.down))
         : fill(c.texts.min, rubS(c.t.minLoan), pctS(c.t.minDownPct));
-  s.sum = two ? `Итого — ${month(r.pay)}` : '';
+  s.sum = two ? `Итого${NB}— ${month(r.pay)}` : '';
   s['sum-then'] = two && r.payAfter ? `первые ${yearsS(sy)}, затем ${month(r.payAfter)}` : '';
-  s['down-v'] = `${pctS(x.downPct)} · ${rubS(r.down)}`;
+  s['down-v'] = `${pctS(x.downPct)}${NB}· ${rubS(r.down)}`;
   s['term-v'] = yearsS(x.termYears);
   const kids =
     x.prog !== 'family'
@@ -93,7 +95,7 @@ export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = ca
       : x.children >= max
         ? `, ${max}${NB}и более детей`
         : `, ${x.children}${NB}${plural(x.children, 'ребёнок', 'ребёнка', 'детей')}`;
-  s.ex = `Пример: ${c.label}, ${rubS(x.price)}; взнос ${pctS(x.downPct)} — ${rubS(r.down)}, кредит ${rubS(r.loan)} на ${yearsS(x.termYears)}${kids}, ${x.insurance ? 'со страхованием жизни' : 'без страхования'}.`;
+  s.ex = `Пример: ${c.label}, ${rubS(x.price)}; взнос ${pctS(x.downPct)}${NB}— ${rubS(r.down)}, кредит ${rubS(r.loan)} на ${yearsS(x.termYears)}${kids}, ${x.insurance ? 'со страхованием жизни' : 'без страхования'}.`;
   // «до X»: budget() от платежа этого расчёта возвращает его же цену с точностью до округления платежа (10 §10.18.4)
   const b = e ? 0 : budgetMln(x.price);
   s.budget = b ? `Покажу квартиры до ${num(b)}${NB}млн${NB}₽` : '';

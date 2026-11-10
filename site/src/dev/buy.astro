@@ -50,6 +50,10 @@ const terms = WAY_TEXT().bronirovanie.blocks.find((b): b is Extract<WayBlock, { 
     <MortgageSection uid="c-" price={19_450_000} level={3} heading="Ипотека: комбо" budgetLink />
   </section>
   <section class="section container">
+    <h2>45 000 000 ₽: семейная выше maxLoan — по умолчанию рыночная</h2>
+    <MortgageSection uid="m-" price={45_000_000} level={3} heading="Ипотека: дороже 37,5 млн" />
+  </section>
+  <section class="section container">
     <h2>Без комбо: лимит программы</h2>
     <MortgageSection uid="f-" price={19_450_000} programs={['family']} level={3} heading="Ипотека: только семейная" />
   </section>

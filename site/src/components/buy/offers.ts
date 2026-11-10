@@ -47,6 +47,17 @@ export function offersOf(zhk?: ProjectId, limit = 3, cat: Catalog = getCatalog()
 }
 
 /**
+ * Конец последней акции B15 (20 §20.3 «пусто — блока нет», 70 §70.6.4 п. 1): секция «Особые условия» страницы — с
+ * `data-end` и `data-before` = этой дате (дата уже в Base dates.end через offerDates) — после неё прячется целиком, с H2
+ * и «Все акции». undefined — акций нет, секции нет. T17 (buy), T01 и T03 (complex)
+ */
+export const offersLastEnd = (zhk?: ProjectId, limit = 3, cat: Catalog = getCatalog()): string | undefined =>
+  offersOf(zhk, limit, cat)
+    .map((o) => o.end)
+    .sort()
+    .at(-1);
+
+/**
  * Даты предохранителя D83 для Base dates: start — старт «скоро» (чип «с …» → «до …»), end — конец идущих и будущих
  * (карточка и лоты прячутся, «Действует до» → «Акция завершилась»). Завершённые на сборке дат не дают: их текст уже финальный.
  */

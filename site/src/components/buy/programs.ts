@@ -4,7 +4,7 @@
 import raw from '~/data/mortgage-programs.json';
 import rawMarket from '~/data/market.json';
 import { Market, MortgagePrograms } from '~/types/catalog';
-import type { MortgageTerms, Prog } from '~/lib/mortgage';
+import { calcMortgage, type MortgageInput, type MortgageTerms, type Prog } from '~/lib/mortgage';
 import { pskRange, type PskRange } from '~/lib/psk';
 import { getCatalog, type Catalog } from '~/lib/catalog/load';
 import { dateLong, familyLimitPrice, getQueueLegal, lotsOf, lotView } from '~/lib/catalog/indexes';
@@ -57,6 +57,16 @@ export function mortgageTerms(): MortgageTerms {
     },
     combo: PROGRAMS.combos.some((c) => c.structure === 'two-contracts' && c.parts[0] === 'family' && c.parts[1] === 'market'),
   };
+}
+
+/**
+ * Программа SSR расчёта (ревью r2 spec P2-4): последняя из вкладок (семейная, если есть), но не та, что по умолчанию
+ * даёт ошибку ввода вместо платежа — кредит при минимальном взносе выше maxLoan семейной (цена > 37,5 млн): тогда
+ * первая программа без ошибки (рыночная)
+ */
+export function defaultProg(t: MortgageTerms, progs: readonly Prog[], x: Omit<MortgageInput, 'prog'>): Prog {
+  const last = progs.at(-1) ?? 'market';
+  return [...progs].reverse().find((prog) => !calcMortgage(t, { ...x, prog }).issue) ?? last;
 }
 
 let ranges: Record<Prog, PskRange> | undefined;

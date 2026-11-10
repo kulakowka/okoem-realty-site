@@ -37,6 +37,18 @@ const COVER = {
       ? SIZES_2
       : '(min-width:100em) 459px, (min-width:80em) calc((100vw - 176px) / 3), (min-width:64em) calc((100vw - 104px) / 2), (min-width:37.5em) calc((100vw - 84px) / 2), calc(100vw - 32px)',
 };
+/** LCP-кадр (priority, AVIF q45 — 90 §90.15.3): < 37.5em — до 720w: на DPR ≥ 2,6 браузер брал 1080w (46 КБ при бюджете
+ *  LCP-ресурса 42, ревью r2 perf P2-1), у кадра 245–278 px высоты разницы не видно; с 37.5em — до 1440w (ретина 1440:
+ *  кадр 655 px × 2 получал 1080w) */
+const LCP = {
+  ...COVER,
+  name: `${COVER.name}Lcp`,
+  q: 45,
+  sources: [
+    { media: '(width < 37.5em)', crop: '4x3', widths: [360, 540, 720] },
+    { media: '(width >= 37.5em)', crop: '4x3', widths: [540, 720, 1080, 1440] },
+  ],
+};
 const H = `h${hLevel}` as 'h2' | 'h3' | 'h4';
 const zhk = o.appliesTo.projectIds[0]!;
 const state = offerState(o, legend().asOf());
@@ -45,7 +57,7 @@ const id = `offer-${o.id}`;
 
 <section class="offer" data-ad="offer" data-end={o.end} data-before={state === 'ended' ? undefined : o.end} aria-labelledby={id}>
   <div class="offer__img">
-    <Img id={`${zhk}-EXT`} sizes={COVER} priority={priority} />
+    <Img id={`${zhk}-EXT`} sizes={priority ? LCP : COVER} priority={priority} />
   </div>
   <div class="offer__body">
     {state !== 'ended' && (

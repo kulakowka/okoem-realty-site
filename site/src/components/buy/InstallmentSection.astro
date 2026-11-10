@@ -9,7 +9,7 @@ import { MIN_MONTHS, schedule, type Step } from '~/lib/installment';
 import { installmentDisclosure } from './disclosure';
 import { defaultQueue, installmentQueue, installmentQueues } from './installment-terms';
 import { instView, type InstConfig } from './inst-view';
-import { monthsS, rubS } from './fmt';
+import { NB, monthsS, rubS } from './fmt';
 
 interface Props {
   id?: 'rassrochka' | 'raschet';
@@ -27,7 +27,8 @@ interface Props {
 const { id = 'rassrochka', price, fixed = false, label = 'квартира', queue, step = 1, level = 3, heading = 'Рассрочка' } = Astro.props;
 // очередь без рассрочки (built, presale, срок < 3 мес.) — секции нет: <Raschet> лота решает сам
 const q = queue ? [installmentQueue(queue)].filter((x) => x !== null) : installmentQueues();
-const cfg: InstConfig = { q, label };
+// цена лота (fixed) — без «от» очередей: менять нечего
+const cfg: InstConfig = { q: fixed ? q.map((x) => ({ ...x, from: undefined })) : q, label };
 const sel = defaultQueue(q);
 const q0 = q[sel];
 const view = (x: NonNullable<typeof q0>) => {
@@ -66,7 +67,7 @@ const DOWN_MAX = 90;
               <Icon name="chevron-down" />
             </div>
             <p class="field__hint" id="i-q-hint" data-slot="ready">
-              {`Ввод — ${q0.ready}`}
+              {`Ввод${NB}— ${q0.ready}`}
             </p>
           </div>
         )}

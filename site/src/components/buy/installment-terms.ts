@@ -18,7 +18,14 @@ export interface InstQueue {
   downMin: number;
   /** «II кв. 2027» — ввод */
   ready: string;
+  /** «от» очереди — цена примера, пока поле цены не тронуто (смена ЖК в калькуляторе); 0 — квартир в продаже нет.
+   *  У цены лота (fixed) не нужна — в data-json её нет */
+  from?: number;
 }
+
+/** Самая дешёвая квартира очереди в продаже (одна цена при любой оплате, D11); нет — 0 */
+const priceFrom = (id: string, cat = getCatalog()) =>
+  lotsOf({ phaseId: id, kind: 'apartment' }, cat).reduce((m, u) => (m && m <= u.price ? m : u.price), 0);
 
 /** Рассрочка очереди или null: built, presale, нет условий, срок < 3 мес. */
 export function installmentQueue(id: string, cat = getCatalog()): InstQueue | null {
@@ -36,6 +43,7 @@ export function installmentQueue(id: string, cat = getCatalog()): InstQueue | nu
     max,
     downMin: ph.installment.downMinPct,
     ready: quarterText(ph.readyQuarter),
+    from: priceFrom(id, cat),
   };
 }
 
@@ -46,9 +54,9 @@ export const installmentQueues = (cat = getCatalog()) =>
 /** Очередь по умолчанию — с самым долгим сроком (самый мягкий график); при равенстве — первая в порядке данных */
 export const defaultQueue = (q: readonly InstQueue[]) => q.reduce((b, x, i) => (x.max > q[b]!.max ? i : b), 0);
 
-/** «От» очереди — цена примера T18 rassrochka: самая дешёвая квартира в продаже (одна цена при любой оплате, D11) */
+/** «От» очереди — цена примера T18 rassrochka */
 export function queuePriceFrom(id: string, cat = getCatalog()): number {
-  const prices = lotsOf({ phaseId: id, kind: 'apartment' }, cat).map((u) => u.price);
-  if (!prices.length) throw new Error(`installment: в очереди ${id} нет квартир в продаже — цены примера нет`);
-  return Math.min(...prices);
+  const p = priceFrom(id, cat);
+  if (!p) throw new Error(`installment: в очереди ${id} нет квартир в продаже — цены примера нет`);
+  return p;
 }

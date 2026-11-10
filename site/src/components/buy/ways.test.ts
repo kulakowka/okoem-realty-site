@@ -76,6 +76,14 @@ describe('T18 × 7 по 20 §20.15 и SPEC §1.2 Б', () => {
   });
 });
 
+describe('тексты 70 §70.14.1 (review: legal)', () => {
+  it('рассрочка: «застройщик жилого комплекса, а не банк» и «В сданных домах условия рассрочки по ДКП — у менеджера»', () => {
+    const all = texts(T.rassrochka);
+    expect(all.some((s) => s.startsWith('Рассрочку даёт застройщик жилого комплекса, а не банк.'))).toBe(true);
+    expect(all).toContain('В сданных домах условия рассрочки по ДКП — у менеджера.');
+  });
+});
+
 describe('тексты без чисел кредита (D12, D85)', () => {
   it.each(WAYS)('%s — вне #raschet нет %, ₽/мес, ставки, взноса и срока', (w) => {
     for (const s of texts(T[w])) expect(s.replace(/100\s?%/g, ''), s).not.toMatch(CREDIT);

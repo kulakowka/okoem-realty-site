@@ -8,7 +8,7 @@ import Disclaimer from '../ui/Disclaimer.astro';
 import CalcPrint from './CalcPrint.astro';
 import { calcMortgage, type MortgageInput, type Prog } from '~/lib/mortgage';
 import { mortgageDisclosure } from './disclosure';
-import { creditorOf, mortgageTerms } from './programs';
+import { creditorOf, defaultProg, mortgageTerms } from './programs';
 import { calcView, type CalcConfig, type CalcIsland } from './calc-view';
 import { CALC_TEXTS } from './calc-texts';
 import { rubS } from './fmt';
@@ -56,8 +56,12 @@ const {
 const base = mortgageTerms();
 const t = { ...base, combo: base.combo && programs.includes('combo') };
 const progs = (['market', 'family'] as const).filter((p) => programs.includes(p) || (p === 'family' && programs.includes('combo')));
-const prog: Prog = Astro.props.prog && progs.includes(Astro.props.prog) ? Astro.props.prog : (progs.at(-1) ?? 'market');
 const downPct = Math.max(down0 ?? t.minDownPct, t.minDownPct);
+// не задана — семейная, а если она по умолчанию даёт ошибку (дороже 37,5 млн) — рыночная
+const prog: Prog =
+  Astro.props.prog && progs.includes(Astro.props.prog)
+    ? Astro.props.prog
+    : defaultProg(t, progs, { price, downPct, termYears, children, insurance: true });
 const cr = creditorOf(prog);
 const cfg: CalcConfig = { t, texts: CALC_TEXTS, creditor: cr.name, label };
 const x: MortgageInput = { price, downPct, termYears, prog, children, insurance: true };
@@ -84,7 +88,7 @@ const ranges = [
     <div class="calc__in">
       {progs.length === 1 && <input type="hidden" name={`${uid}prog`} value={prog} />}
       {progs.length > 1 && (
-        <fieldset class="field">
+        <fieldset class="field calc__prog">
           <legend class="field__label">Программа</legend>
           <div class="seg">
             {progs.map((p) => (

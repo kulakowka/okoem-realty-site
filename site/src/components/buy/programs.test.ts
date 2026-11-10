@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { familyLimitPrice, getQueueLegal } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
-import { PROGRAMS, creditorOf, familyLimitMln, familyLots, mortgageTerms, partnerBanks, pskRanges } from './programs';
+import { PROGRAMS, creditorOf, defaultProg, familyLimitMln, familyLots, mortgageTerms, partnerBanks, pskRanges } from './programs';
 import { TERMS } from './terms.fixture';
 
 describe('mortgage-programs.json', () => {
@@ -28,6 +28,23 @@ describe('mortgage-programs.json', () => {
   });
   it('диапазоны ПСК MVP (10 §10.18.5 № 15, 16)', () => {
     expect(pskRanges()).toEqual({ market: [19.24, 19.74], family: [4.5, 13.366] });
+  });
+});
+
+describe('программа SSR расчёта (ревью r2 spec P2-4)', () => {
+  const x = (price: number) => ({ price, downPct: 20, termYears: 30, children: 1, insurance: true });
+  const all = ['market', 'family'] as const;
+  it('по умолчанию — семейная, и в комбо (25 млн: два договора)', () => {
+    expect(defaultProg(TERMS, all, x(9_000_000))).toBe('family');
+    expect(defaultProg(TERMS, all, x(25_000_000))).toBe('family');
+  });
+  it('кредит при минимальном взносе выше maxLoan семейной (> 37,5 млн) — рыночная, а не ошибка вместо платежа', () => {
+    expect(defaultProg(TERMS, all, x(37_500_000))).toBe('family'); // кредит ровно 30 млн
+    expect(defaultProg(TERMS, all, x(37_600_000))).toBe('market');
+    expect(defaultProg(TERMS, ['family'], x(60_000_000))).toBe('family'); // выбора нет — ошибка остаётся
+  });
+  it('без комбо: дороже лимита — рыночная', () => {
+    expect(defaultProg({ ...TERMS, combo: false }, all, x(25_000_000))).toBe('market');
   });
 });
 

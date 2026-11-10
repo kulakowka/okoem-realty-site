@@ -7,6 +7,7 @@ import {
   listedOffers,
   offersOf,
   offerDates,
+  offersLastEnd,
   offerLots,
   offerPlans,
   offerRows,
@@ -66,6 +67,13 @@ describe('предохранитель дат (D83)', () => {
       start: ['2026-11-14'],
       end: ['2026-12-15', '2027-03-01', '2027-03-31'],
     });
+  });
+  it('B15: конец последней показанной акции — для data-end / data-before секции; акций нет — undefined', () => {
+    expect(offersLastEnd(undefined, 3, cat)).toBe('2027-03-31');
+    expect(offersLastEnd('vl', 3, cat)).toBe('2026-12-15');
+    expect(offersLastEnd('sl', 3, cat)).toBeUndefined();
+    // дата — в Base dates.end страницы (offerDates тех же акций): иначе предохранитель её не знает
+    expect(offerDates(offersOf('vl', 3, cat), cat.asOf).end).toContain(offersLastEnd('vl', 3, cat));
   });
   it('завершённые на сборке дат не дают', () => {
     expect(offerDates([P('tz', '2026-09-01', '2026-10-20')], '2026-11-01')).toEqual({ start: [], end: [] });

@@ -5,7 +5,8 @@
 // T04 + data-carry) + Dz; oy — паркинг; vl — планировки presale, [Сообщить о старте продаж] до salesStart, затем —
 // «Продажи открыты» + [Перезвоните мне] → «Другие акции» после end. ◀ в hero нет (20 §20.2.1). Состояния — D83 в SSR,
 // тексты — 70 §70.6.3–§70.6.4, как у OfferCard: «Начнётся» / «Действует до» / «Акция завершилась»; после конца лоты
-// скрыты. Бар default: < 64em Primary экрана — у бара, CTA страницы — Secondary (.way-act, 20 §20.0 п. 1).
+// скрыты. Primary экрана — у бара (< 64em) и у шапки (≥ 64em: ◀ нет, hero-passed с первой отрисовки), поэтому главное
+// действие блока — Secondary, прочие — Tertiary со стрелкой (20 §20.0 п. 1).
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
@@ -114,7 +115,7 @@ const frame = {
             </div>
           ))}
         </dl>
-        <Disclaimer kind="offer" disclosure={offerDisclosure(o)} />
+        <Disclaimer kind="offer" disclosure={offerDisclosure(o, { rules: false })} />
         <Disclaimer kind="zhk" zhk={zhk.id} />
       </div>
     </div>
@@ -170,17 +171,18 @@ const frame = {
         )}
         <p class="offer-scope__act">
           {scope.kind === 'lots' && (
-            <a class="btn btn--primary way-act" href={pick.href} data-carry={pick.carry}>
+            <a class="btn btn--secondary offer-scope__main" href={pick.href} data-carry={pick.carry}>
               Выбрать квартиру
             </a>
           )}
           {scope.kind === 'parking' && (
             <>
-              <a class="btn btn--primary way-act" href={url.parking()}>
+              <a class="btn btn--secondary offer-scope__main" href={url.parking()}>
                 Машино-места и кладовые
               </a>
-              <a class="btn btn--secondary" href={url.catalog(zhk)}>
+              <a class="btn btn--tertiary" href={url.catalog(zhk)}>
                 {tp(`Квартиры в ЖК «${zhk.name}»`)}
+                <Icon name="arrow-right" />
               </a>
             </>
           )}
@@ -189,21 +191,23 @@ const frame = {
               {/* до старта продаж ВЛ — лист ожидания и звонок; после — звонок главным действием (D83) */}
               {soonSales && (
                 <>
-                  <a class="btn btn--primary way-act" href={`${url.zhk(zhk)}#zayavka`} data-before={soonSales}>
+                  <a class="btn btn--secondary offer-scope__main" href={`${url.zhk(zhk)}#zayavka`} data-before={soonSales}>
                     Сообщить о старте продаж
                   </a>
-                  <button class="btn btn--secondary" {...call} data-before={soonSales}>
+                  <button class="btn btn--tertiary" {...call} data-before={soonSales}>
                     Перезвоните мне
+                    <Icon name="arrow-right" />
                   </button>
                 </>
               )}
-              <button class="btn btn--primary way-act" {...call} data-after={soonSales ?? undefined}>
+              <button class="btn btn--secondary offer-scope__main" {...call} data-after={soonSales ?? undefined}>
                 Перезвоните мне
               </button>
             </>
           ) : (
-            <button class="btn btn--secondary" {...call}>
+            <button class="btn btn--tertiary" {...call}>
               Перезвоните мне
+              <Icon name="arrow-right" />
             </button>
           )}
         </p>
@@ -213,7 +217,7 @@ const frame = {
   <section class="section" aria-labelledby="offer-more" data-after={live ? o.end : undefined}>
     <div class="container way-sec way-sec--wide">
       <SecHead id="offer-more" title="Другие акции" lede="Действующие предложения застройщиков — в разделе «Акции»." />
-      <a class="btn btn--primary way-act" href={url.akcii()}>
+      <a class="btn btn--secondary way-sec__all" href={url.akcii()}>
         Все акции
         <Icon name="arrow-right" />
       </a>

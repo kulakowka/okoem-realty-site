@@ -229,7 +229,7 @@ const first = (i: number) => i === 0 && 'way-first';
                   <ul>
                     {b.sources.map((x) => (
                       <li>
-                        <ExtLink href={x.href} text={x.title} />
+                        <ExtLink href={x.href} text={tp(x.title)} />
                       </li>
                     ))}
                   </ul>

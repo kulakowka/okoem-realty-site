@@ -1,11 +1,25 @@
 // <family-check> (§7.3 Ж, intent, ≤ 1,5 КБ br; 80 §80.11, 40 §40.7.6): шаги по одному, автопереход через 250 мс только
 // после выбора указателем (с клавиатуры — «Далее», WCAG 3.2.2), фокус — на вопрос; результат — клон
-// <template data-slot="r-…">, итог — famVerdict() (family.ts). С показом результата грузим <mortgage-calc> (намерение
-// L1: focusin в острове; 1,1 + 3,4 КБ ≤ 6): [Рассчитать…] меняет программу калькулятора в том же вводе — сдвиг смены
-// раскрытия family → market попадает в окно ввода (CLS 0). Остров ещё грузится — ждём его ≤ 1 с, потом поля, hash, фокус.
+// <template data-slot="r-…">, итог — famVerdict() (family.ts). С первым вводом в проверку грузим <mortgage-calc>
+// (намерение L1: focusin в острове; 1,1 + 3,4 КБ ≤ 6) — к итогу он уже здесь: [Рассчитать…] и итог «льготная уже есть»
+// (10 §10.18.2: рыночная, «Программа» скрыта до «Пройти заново») меняют программу калькулятора в том же вводе — сдвиг
+// смены раскрытия попадает в окно ввода (CLS 0). Остров ещё грузится — ждём его ≤ 1 с.
 import { FAM_ORDER, famVerdict, type FamAnswers, type FamQ } from '../family';
 
 const CALC = 'mortgage-calc';
+const calc = () => document.querySelector(`#raschet ${CALC}`);
+/** Остров калькулятора готов — сразу, иначе ждём его ≤ 1 с */
+const ready = (f: () => void) =>
+  customElements.get(CALC) ? f() : void Promise.race([customElements.whenDefined(CALC), new Promise((r) => setTimeout(r, 1000))]).then(f);
+/** Поля калькулятора по [name, value] и input острову (он пересчитает и отменит отложенный hash) */
+const setCalc = (set: [string, string][]) => {
+  const c = calc();
+  for (const [n, v] of set) {
+    const el = c?.querySelector<HTMLInputElement>(`[name="${n}"][value="${v}"]`);
+    if (el) el.checked = true;
+  }
+  c?.dispatchEvent(new Event('input', { bubbles: true }));
+};
 
 class FamilyCheck extends HTMLElement {
   #ac?: AbortController;
@@ -20,6 +34,8 @@ class FamilyCheck extends HTMLElement {
     this.addEventListener('click', (e) => this.#click(e), o);
     this.addEventListener('pointerdown', () => (this.#kb = false), o);
     this.addEventListener('keydown', () => (this.#kb = true), o);
+    // намерение: калькулятор — следующий шаг; L1 грузит остров по focusin внутри [data-load]
+    calc()?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
   }
 
   disconnectedCallback() {
@@ -58,22 +74,14 @@ class FamilyCheck extends HTMLElement {
               ['children', this.#answers().children ?? '1'],
             ]
           : [['prog', 'market']];
-      const go = () => {
-        // поля — в DOM и input острову (он отменит отложенный hash), hash — для ссылки
-        const calc = document.querySelector(`#raschet ${CALC}`);
-        for (const [n, v] of set) {
-          const el = calc?.querySelector<HTMLInputElement>(`[name="${n}"][value="${v}"]`);
-          if (el) el.checked = true;
-        }
-        calc?.dispatchEvent(new Event('input', { bubbles: true }));
-        location.hash = set.map((p) => p.join('=')).join('&');
+      ready(() => {
+        setCalc(set);
+        location.hash = set.map((p) => p.join('=')).join('&'); // hash — для ссылки
         document
           .getElementById('raschet')
           ?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-        calc?.querySelector<HTMLElement>('input:checked')?.focus({ preventScroll: true });
-      };
-      if (customElements.get(CALC)) go();
-      else void Promise.race([customElements.whenDefined(CALC), new Promise((r) => setTimeout(r, 1000))]).then(go);
+        calc()?.querySelector<HTMLElement>('input:checked')?.focus({ preventScroll: true });
+      });
     }
   }
 
@@ -106,17 +114,25 @@ class FamilyCheck extends HTMLElement {
     res.hidden = false;
     this.classList.add('is-done');
     res.querySelector<HTMLElement>('[tabindex]')?.focus({ preventScroll: true });
-    // намерение: калькулятор нужен следующим шагом — L1 грузит остров по focusin внутри [data-load]
-    document.querySelector(`#raschet ${CALC}`)?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    if (v === 'pref') this.#family(false);
     // параметр визита (80 §80.14), не цель: событие `param` = param() из lib/metrika (convert), без импорта — тот же формат
     const result = v === 'fit' ? 'fit' : 'not_fit';
     document.dispatchEvent(new CustomEvent('param', { detail: { name: 'family_check', value: { result } } }));
+  }
+
+  /** «Уже есть семейная» → программа скрыта (10 §10.18.2): расчёт по рыночной, без «Программы» и детей; on — вернуть */
+  #family(on: boolean) {
+    const f = calc()?.querySelector<HTMLElement>('.calc__prog');
+    if (!f) return;
+    f.hidden = !on;
+    if (!on) ready(() => setCalc([['prog', 'market']]));
   }
 
   #reset() {
     this.querySelectorAll<HTMLInputElement>('input:checked').forEach((el) => (el.checked = false));
     this.#slot('res')!.hidden = true;
     this.classList.remove('is-done');
+    this.#family(true);
     this.#show(0);
   }
 }
