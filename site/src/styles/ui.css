@@ -524,6 +524,12 @@
   .ftr__col--contact {
     grid-column: 1 / -1;
   }
+  /* колонка-<details>: поле 8 снаружи текста — кольцо фокуса (2 + 5) ссылок вровень с краем не срезает ни
+     ::details-content { overflow: clip } (clip-margin — не везде), ни гейт по боксу колонки (SPEC §6.2) */
+  .ftr__col {
+    margin-inline: -8px;
+    padding-inline: 8px;
+  }
   .ftr__cols ul {
     display: grid;
     margin: 0;

@@ -26,7 +26,8 @@ if (priority) {
 // «< 160 px — size="s"» (§7.3 Г): по месту вывода (пресет), а не по ширине файла кадра; `auto` — полная метка
 // в разметке (её читают гейты), «ИИ» рисует CSS по ширине кадра (.img--ai-auto, base.css)
 const badge = r.frame.ai ? aiBadgeSize(preset) : undefined;
-const label = aiLabel === 'photo' ? 'ИИ-изображение, не реальная съёмка' : 'Визуализация · ИИ';
+// «·» не начинает строку (U+00A0 перед ним: [sep-lead] qa, метка на плитке 158 px)
+const label = aiLabel === 'photo' ? 'ИИ-изображение, не реальная съёмка' : 'Визуализация\u00A0· ИИ';
 const showPh = r.placeholder && (PUBLIC_SITE_ENV === 'dev' || PUBLIC_SITE_ENV === 'audit');
 ---
 

@@ -80,6 +80,9 @@ describe('pageLeadForms (80 §80.1, ревью r2): форма Primary бара 
     expect(pageLeadForms([], presale, '')).toEqual(['waitlist']); // callback — в DOM всегда
     const reserved = barModel({ profile: 'lot', phone, lotStatus: 'reserved' });
     expect(pageLeadForms(['viewing', 'lot'], reserved, '')).toEqual(['viewing', 'lot']);
+    // ◇ показа без формы на странице (заглушка главной) — шаблон; inline есть — нет
+    expect(pageLeadForms([], presale, '', ['viewing'])).toEqual(['waitlist', 'viewing']);
+    expect(pageLeadForms([], presale, '<lead-form class="lead lead--viewing">', ['viewing'])).toEqual(['waitlist']);
   });
   it('inline-форма — по классу lead--{form}, не по подстроке', () => {
     expect(hasInlineForm('<lead-form class="lead lead--viewing">', 'viewing')).toBe(true);

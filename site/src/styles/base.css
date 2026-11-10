@@ -401,6 +401,7 @@
     max-inline-size: calc(100% + 12px);
     overflow-x: auto;
     scroll-snap-type: x proximity;
+    scroll-padding-inline: 8px; /* фокус прокручивает чип с полем под кольцо (2 + 5), не вровень с краем ленты */
     padding: 6px;
     margin: -6px;
     scrollbar-width: none;

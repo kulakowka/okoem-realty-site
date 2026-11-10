@@ -12,7 +12,7 @@ type Props = HorizonMeterProps;
 const { view, variant } = Astro.props;
 assertView(view);
 const line = viewLine(view);
-const scaleText = `${line.text} · ${view.openSectorDeg}°`;
+const scaleText = `${line.text}\u00A0· ${view.openSectorDeg}°`; // «·» не начинает строку ([sep-lead] qa)
 const caveat = `Оценка по рельефу на ${dateLegal(view.asOf)}, не гарантия.`;
 ---
 

@@ -3,7 +3,8 @@
 // Astro.locals. Порядок <head>: charset → viewport → CSP-meta (Astro) → L0 → слот head (<Head>) → preload → крит. CSS
 // (+ по месту — postbuild 2b: critical/hero.css страницам с ◀ или фото-hero, critical/site-hero.css — со .site-hero).
 // <body>: DemoBar (skip-link) → шапка → подменю ЖК → [data-nosnippet] (бар, cookie) → <main> (hero → site.css →
-// контент) → футер → #lead → #napisat → <template id="tpl-menu"> → L1. Мега-меню и футер — в DOM всегда (D77).
+// контент) → футер → #napisat → #lead (кнопка «Перезвоните мне» шторки — раньше крестика #lead) → <template id="tpl-menu">
+// → L1. Мега-меню и футер — в DOM всегда (D77).
 // T03: подменю — после hero (20 §20.2.5 «T03 — под hero»): ≥ 64em полоса встаёт под кадр, < 64em она fixed.
 // «Записаться на показ» каркаса — по 80 §80.1 (cta.ts): диалог, якорь #zayavka или ссылка на /zapis-na-prosmotr/.
 // Слой бара — до <main> (спайк a): <link> в <main> останавливает парсер, и бар после футера появлялся бы только
@@ -22,7 +23,7 @@ import type { BaseProps } from '~/types/contracts';
 import { match } from '~/lib/routes';
 import { l0 } from '~/components/layout/l0';
 import { SITE_DEMO, zhkBySlug } from '~/components/layout/chrome-data';
-import { viewingTo } from '~/components/layout/cta';
+import { hasInlineViewing, viewingTo } from '~/components/layout/cta';
 import { pageLeadForms } from '~/components/layout/bar';
 import { pageBar } from '~/components/layout/bar-page';
 import { legalVer } from '~/components/layout/legal-ver';
@@ -54,13 +55,21 @@ const salesStart = (barProfile === 'presale' ? zhkBySlug('vysokiy-lug')?.salesSt
 const start = [...new Set([...(dates.start ?? []), ...(salesStart ? [salesStart] : [])])].sort();
 const end = [...new Set(dates.end ?? [])].filter((d) => !start.includes(d)).sort();
 // ◀ в слоте hero: SSR ставит cta-in-view (бар спрятан с первой отрисовки), кроме профиля lot; нет ◀ — hero-passed
-const heroCta = /\sdata-hero-cta[\s>=]/.test(hero);
+// ◀ — в слоте hero или в контенте: форма записи /zapis-na-prosmotr/ — первым блоком <main>, не в слоте (ревью convert r2
+// spec: без этого SSR ставил hero-passed, L2 — cta-in-view, и CTA шапки переходил Primary → Secondary в 1Э)
+const heroCta = /\sdata-hero-cta[\s>=]/.test(hero + content);
 const over = page === 'show' && /\sdata-lcp[\s>=]/.test(hero);
 const quiz = /\sid="quiz"/.test(content);
 const viewing = viewingTo({ path, leadForms, html: hero + content });
 const barModel = pageBar({ profile: barProfile, path, quiz, viewing });
 // шаблон формы Primary бара, если её нет ни в leadForms, ни inline (80 §80.1)
-const forms = pageLeadForms(leadForms, barModel, hero + content);
+// ◇ «Записаться на показ» без формы viewing на странице (заглушка главной до B14 complex) — шаблоном
+const forms = pageLeadForms(
+  leadForms,
+  barModel,
+  hero + content,
+  viewing === 'dialog' && !hasInlineViewing(hero + content) ? ['viewing'] : [],
+);
 // печать (70 §70.15.5): строка демо и адрес страницы — .u-print в [data-nosnippet], на экране скрыта
 const pageUrl = `${(PUBLIC_SITE_URL ?? Astro.site?.href ?? 'https://localhost').replace(/\/$/, '')}${path}`;
 const print = SITE_DEMO ? `${DEMO_PRINT_TEXT} · ${pageUrl}` : pageUrl;
@@ -123,8 +132,8 @@ const preload = Astro.locals.preload ?? [];
       <Fragment set:html={content} />
     </main>
     <Footer viewing={viewing} />
-    <LeadDialog forms={forms} context={leadContext} />
     <WriteSheet />
+    <LeadDialog forms={forms} context={leadContext} />
     <template id="tpl-menu">
       <MobileMenu quiz={quiz} viewing={viewing} />
     </template>

@@ -142,7 +142,7 @@ export const hasInlineForm = (html: string, form: FormId) =>
  * странице нет inline-формы того же типа. `callback` — в DOM всегда, шаблона ему не нужно. Без этого бар `mortgage`,
  * `tradein`, `remote`, `waitlist`, `lot` молча открывал бы «Перезвоним вам» (ревью r2)
  */
-export function pageLeadForms(leadForms: readonly FormId[], bar: BarModel, html: string): FormId[] {
-  const extra = barForms(bar).filter((f) => f !== 'callback' && !hasInlineForm(html, f));
+export function pageLeadForms(leadForms: readonly FormId[], bar: BarModel, html: string, need: readonly FormId[] = []): FormId[] {
+  const extra = [...barForms(bar), ...need].filter((f) => f !== 'callback' && !hasInlineForm(html, f));
   return [...new Set([...leadForms, ...extra])];
 }
