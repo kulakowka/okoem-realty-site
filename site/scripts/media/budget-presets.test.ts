@@ -1,7 +1,10 @@
 // Правила --budget = пресеты мест (ревью media r1 perf P1-1, P2-2; r1 10.11 P2-1): у каждого места — все кандидаты
 // пресета (кроп или мастер), ширина замера — из ширин пресета, lab-ширина — та, что берёт LH mobile (412 @1,75).
 // Пресеты — `IMG` core и пресеты зон (complex — `components/zhk/gallery.ts`, content — `components/content/images.ts`):
-// модуль зоны появится в ветке после слияния — до того его проверки пропускаются.
+// модуль зоны появится в ветке после слияния — до того его проверки пропускаются. Модули берутся в рантайме, не
+// `import.meta.glob`: итог glob залипает в кеше трансформов vitest и не видит файл, появившийся позже (ревью r2 perf P2-1).
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { IMG, manifest, type ImgPreset } from '~/lib/images';
 import { mediaMatches } from '../budget.mjs';
@@ -22,9 +25,15 @@ type Content = {
   ARTICLE_FRAME?: ImgPreset;
   articleCover?: (id: string) => ImgPreset;
 };
-const one = <T>(mods: Record<string, T>): T | undefined => Object.values(mods)[0];
-const complex = one(import.meta.glob<Gallery>('/src/components/zhk/gallery.ts', { eager: true }));
-const content = one(import.meta.glob<Content>('/src/components/content/images.ts', { eager: true }));
+const SITE = fileURLToPath(new URL('../../', import.meta.url));
+/** Модули зон, как их видит тест: путь от корня site/ */
+const ZONE_FILES = { complex: 'src/components/zhk/gallery.ts', content: 'src/components/content/images.ts' } as const;
+/** Модуль зоны, если файл есть в ветке; импорт — от корня проекта vite (`/src/…`) */
+async function zoneModule<T>(rel: string): Promise<T | undefined> {
+  return existsSync(SITE + rel) ? ((await import(/* @vite-ignore */ `/${rel}`)) as T) : undefined;
+}
+const complex = await zoneModule<Gallery>(ZONE_FILES.complex);
+const content = await zoneModule<Content>(ZONE_FILES.content);
 
 /** Пресеты зон по имени (`ImgPreset.name`) → зона-владелец: имя правила без пресета — ждёт её модуль */
 const ZONE_PRESETS: Record<string, 'complex' | 'content'> = {
@@ -122,6 +131,10 @@ function labOf(p: ImgPreset, r: BudgetRule): number {
 
 describe('правила --budget ⇄ пресеты мест', () => {
   const used = new Set(BUDGET.flatMap((r) => r.presets));
+  // сторож: модуль зоны есть в ветке — тест его видит (иначе сверки ниже молча пропускаются)
+  it.each(Object.entries(ZONE_FILES))('модуль %s (%s) виден тесту, если файл есть', (zone, rel) => {
+    expect(loaded[zone as keyof typeof loaded], `${rel}: файл есть, модуль не загружен`).toBe(existsSync(SITE + rel));
+  });
   it('каждый пресет IMG — место с правилом (новый пресет core без правила — красный)', () => {
     expect(Object.keys(IMG).filter((p) => !used.has(p))).toEqual([]);
   });
@@ -191,10 +204,12 @@ describe('пресеты зон', () => {
     expect(complex?.LIGHTBOX?.q ?? 50, 'LIGHTBOX.q в components/zhk/gallery.ts').toBe(rule?.q);
     expect(complex?.LIGHTBOX?.sources.map(cropOf)).toEqual(['мастер']);
   });
-  it.skipIf(!complex?.gridPreset)('сетка T13: крупные 3:2-плитки (1080–1440w) — правило с пределом, который ждёт ядро', () => {
+  it.skipIf(!complex?.gridPreset)('сетка T13: крупные плитки и панорама (1080–1440w) — правило с пределом, который ждёт ядро', () => {
     const big = BUDGET.filter((r) => r.presets.includes('galleryGrid') && r.upTo >= 1440);
-    expect(big.map((r) => [r.crop, r.pending])).toEqual([
+    expect(big.map((r) => [r.crop, r.pending ?? r.place])).toEqual([
+      ['win-21x9', 'вид'], // панорама вида = вид T12 1440w (90 §90.15.3)
       ['3x2', 'core'],
+      ['21x9', 'core'],
       ['win-3x2', 'core'],
     ]);
   });

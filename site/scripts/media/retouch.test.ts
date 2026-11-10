@@ -1,7 +1,18 @@
 // Ретушь при импорте (ревью r1 10.11 P1-1, P2-1): маски фигур, гармоническая заливка, зерно, клон, небо сверху.
 import { describe, expect, it } from 'vitest';
 import { rng } from './lib.ts';
-import { applyRetouch, extendSky, fillShapes, harmonicFill, labelBoxes, rasterize, retouchKey, ringSigma, type Raster } from './retouch.ts';
+import {
+  applyRetouch,
+  extendSky,
+  fillShapes,
+  harmonicFill,
+  labelBoxes,
+  rasterize,
+  retouchKey,
+  ringSigma,
+  shapesIn,
+  type Raster,
+} from './retouch.ts';
 
 /** Кадр w × h, 3 канала: значение по (x, y) + шум σ */
 function raster(w: number, h: number, f: (x: number, y: number) => number, sigma = 0, seed = 's'): Raster {
@@ -152,5 +163,48 @@ describe('applyRetouch / retouchKey', () => {
     expect(retouchKey(undefined)).toBe('');
     expect(retouchKey({ skyTop: 0.19 })).not.toBe(retouchKey({ skyTop: 0.2 }));
     expect(retouchKey({ skyTop: 0.19 })).toMatch(/^[0-9a-f]{8}$/);
+  });
+});
+
+describe('shapesIn', () => {
+  it('фигуры в долях мастера → в доли участка (заливка OG по боксу ~og)', () => {
+    const b = { x: 100, y: 50, w: 200, h: 100 };
+    const [poly, circle, line] = shapesIn(
+      [
+        {
+          poly: [
+            [0.25, 0.25],
+            [0.5, 0.5],
+          ],
+          from: [-0.1, 0],
+        },
+        { circle: [0.25, 0.25], r: 0.05 },
+        {
+          line: [
+            [0.25, 0.25],
+            [0.5, 0.25],
+          ],
+          width: 0.01,
+        },
+      ],
+      400,
+      200,
+      b,
+    );
+    expect(poly).toEqual({
+      poly: [
+        [0, 0],
+        [0.5, 0.5],
+      ],
+      from: [-0.2, 0],
+    });
+    expect(circle).toEqual({ circle: [0, 0], r: 0.1 });
+    expect(line).toEqual({
+      line: [
+        [0, 0],
+        [0.5, 0],
+      ],
+      width: 0.02,
+    });
   });
 });

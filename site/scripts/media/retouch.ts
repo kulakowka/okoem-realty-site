@@ -324,6 +324,22 @@ export function extendSky(img: Raster, rows: number, seed: string, maxSigma = 6)
 }
 
 /** Ретушь паспорта по RGB: заливка, затем небо; `seed` — id кадра */
+/**
+ * Фигуры в долях мастера W × H → в доли его участка `b` (px мастера): заливка в OG режет участок, а паспорт
+ * описывает фигуры по мастеру (make-og, `ogRetouch`)
+ */
+export function shapesIn(shapes: readonly Shape[], W: number, H: number, b: { x: number; y: number; w: number; h: number }): Shape[] {
+  const pt = ([x, y]: Pt): Pt => [(x * W - b.x) / b.w, (y * H - b.y) / b.h];
+  const from = (sh: Shape) => (sh.from ? { from: [(sh.from[0] * W) / b.w, (sh.from[1] * H) / b.h] as Pt } : {});
+  return shapes.map((sh) =>
+    'poly' in sh
+      ? { poly: sh.poly.map(pt), ...from(sh) }
+      : 'circle' in sh
+        ? { circle: pt(sh.circle), r: (sh.r * W) / b.w, ...from(sh) }
+        : { line: sh.line.map(pt), width: (sh.width * W) / b.w, ...from(sh) },
+  );
+}
+
 export function applyRetouch(img: Raster, r: Retouch, seed: string): Raster {
   if (r.fill?.length) fillShapes(img, r.fill, seed);
   return r.skyTop ? extendSky(img, Math.round(r.skyTop * img.h), `${seed}#sky`) : img;

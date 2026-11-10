@@ -9,13 +9,15 @@ import {
   cropsOf,
   masterId,
   masterSrc,
-  PLACE_BOX,
+  ogVolumes,
+  PLACE_RULE,
+  PLACES,
   placeIssues,
-  RATIO,
   recipeOf,
   recordsOf,
   SKIP_KINDS,
   sortManifest,
+  stepOf,
   suffixOf,
   volumeIssues,
   type FactFrame,
@@ -96,28 +98,48 @@ describe('media-manifest.json', () => {
       }
     }
   });
-  it('места hero и OG: кровля в боксе при object-position по фокусу кропа, дом правее плиты (ревью r1 10.11 P2-1, P2-2)', () => {
+  it('места hero и OG: кровля ниже шапки и верхних 22 %, дом правее плиты (ревью r1 10.11 P2-1, P2-2; r2 P1-1, P2-1)', () => {
     const ext = frames.filter((id) => site[id]!.kind === 'ext');
     expect(ext).toHaveLength(5);
     for (const id of ext) {
       const m = site[id]!;
-      const v = passports.get(id)?.volumes;
+      const p = passports.get(id);
+      const v = p?.volumes;
       expect(v?.top, `${id}: верх главного объёма в паспорте`).toBeTypeOf('number');
       for (const s of ['m115', '3x2', '21x9', 'og'] as const) {
         const r = site[`${id}~${s}`]!;
-        const b = boxOfRecord(m, s, r);
-        expect(placeIssues(s, m.w, m.h, b, v!, r.focus), `${id}~${s}`).toEqual([]);
-        const place = PLACE_BOX[s];
-        if (place && place.ratio > RATIO[s]) {
-          // бокс шире кропа: видна полоса высотой k кропа, её верх — fy·(1 − k); кровля ниже него с полем
-          const k = RATIO[s] / place.ratio;
-          const roof = (v!.top! * m.h - b.y) / b.h;
-          expect(r.focus[1] * (1 - k), `${id}~${s}: кровля видна в боксе ${place.ratio}`).toBeLessThan(roof - 0.025 * k + 1e-3);
-        }
+        const pv = s === 'og' ? ogVolumes(v, p?.ogRetouch)! : v!;
+        expect(placeIssues(s, m.w, m.h, boxOfRecord(m, s, r), pv, r.focus, id), `${id}~${s}`).toEqual([]);
       }
-      // < 37.5em при 390: бокс 390 × 339 = ~m115 целиком, шапка 56 px — над небом (30 §30.1 п. 2)
-      const m115 = boxOfRecord(m, 'm115', site[`${id}~m115`]!);
-      expect((v!.top! * m.h - m115.y) / m115.h, `${id}~m115: кровля ниже шапки 56 / 339`).toBeGreaterThan(56 / 339);
+      expect(placeIssues(null, m.w, m.h, { x: 0, y: 0, w: m.w, h: m.h }, v!, m.focus, id), `${id}: мастер T01`).toEqual([]);
+    }
+  });
+  // Пересчёт независимо от решателя: кровля в px от верха бокса браузера при object-position по фокусу записи и по шагу
+  // шаблона (25 %); бокс — `clamp(13rem, 50svh − 52px, 87vw)` при svh Safari, не окна Playwright
+  it.each([
+    [390, 280, 'iPhone 14, Safari: svh 664'],
+    [375, 222, 'iPhone SE, Safari: svh 548'],
+    [320, 232, '320 × 568'],
+  ])('< 37.5em, бокс %d × %d (%s): кровля ниже шапки 56 и верхних 22 % с полем', (w, h) => {
+    for (const id of frames.filter((x) => site[x]!.kind === 'ext')) {
+      const m = site[id]!;
+      const r = site[`${id}~m115`]!;
+      const b = boxOfRecord(m, 'm115', r);
+      const top = (passports.get(id)!.volumes!.top! * m.h - b.y) / b.h; // кровля в долях кропа
+      const k = Math.min(1, b.w / b.h / (w / h)); // видимая доля высоты кропа
+      const line = Math.max(56, PLACE_RULE.sky * h) + PLACE_RULE.roofPad * h;
+      for (const fy of [r.focus[1], stepOf(r.focus[1]), Math.floor(r.focus[1] * 4) / 4])
+        expect(((top - fy * (1 - k)) / k) * h, `${id}~m115 fy ${fy}`).toBeGreaterThanOrEqual(line - 0.5);
+    }
+  });
+  it('≥ 64em T03: кадр ~21x9 по высоте целиком — кровля ниже 22 % + поле при любом боксе 64em+', () => {
+    const t03 = PLACES.find((p) => p.crop === '21x9')!;
+    for (const id of frames.filter((x) => site[x]!.kind === 'ext')) {
+      const m = site[id]!;
+      const b = boxOfRecord(m, '21x9', site[`${id}~21x9`]!);
+      const top = (passports.get(id)!.volumes!.top! * m.h - b.y) / b.h;
+      for (const box of t03.boxes)
+        expect(top, `${id}~21x9 в ${box.w} × ${box.h}`).toBeGreaterThanOrEqual(Math.max(72 / box.h, 0.22) + 0.025 - 1e-3);
     }
   });
   it('стройка: alt называет месяц хода строительства, к которому привязан кадр (construction[].media), alt разные', () => {

@@ -14,6 +14,7 @@ import * as fontkit from 'fontkit';
 import sharp from 'sharp';
 import { parse } from 'yaml';
 import { boxOfRecord, xmpPacket } from './lib.ts';
+import { fillShapes, shapesIn } from './retouch.ts';
 import {
   OG_FRAME,
   OG_H,
@@ -47,6 +48,12 @@ function fail(msg) {
 const tokens = JSON.parse(read('src/data/tokens.json'));
 const color = (n) => tokens.color[n] ?? fail(`нет цвета ${n}`);
 const manifest = JSON.parse(read('src/data/media-manifest.json'));
+/** Заливки только в OG из паспорта (`ogRetouch`, ревью r2 P2-1): id кадра → фигуры в долях мастера */
+const ogFill = Object.fromEntries(
+  JSON.parse(readFileSync(join(SITE, '../media/manifest.json'), 'utf8'))
+    .frames.filter((f) => f.ogRetouch?.fill?.length)
+    .map((f) => [f.id, f.ogRetouch.fill]),
+);
 const projects = parse(read('src/data/projects.yaml').toString()).projects;
 const FONT_FILES = ['src/assets/fonts/ss4-48-400.ttf', 'src/assets/fonts/onest-500.ttf'];
 const wordmarkSrc = read('src/components/ui/brand/wordmark.svg').toString();
@@ -104,7 +111,9 @@ const jobs = [
 if (jobs.length !== 10) fail(`файлов ${jobs.length} ≠ 10 (D62)`);
 
 const fontSha = sha(...FONT_FILES.map((f) => sha(read(f))));
-const codeSha = sha(...['scripts/media/og.ts', 'scripts/media/og.config.mjs', 'scripts/media/make-og.mjs'].map((f) => read(f)));
+const codeSha = sha(
+  ...['scripts/media/og.ts', 'scripts/media/og.config.mjs', 'scripts/media/make-og.mjs', 'scripts/media/retouch.ts'].map((f) => read(f)),
+);
 const index = cached && existsSync(join(CACHE, 'index.json')) ? JSON.parse(readFileSync(join(CACHE, 'index.json'), 'utf8')) : {};
 const layouts = {};
 const report = [];
@@ -128,8 +137,21 @@ async function photo(id) {
   const crop = manifest[`${id}~og`] ?? fail(`нет кропа ${id}~og в media-manifest.json`);
   if (rec.placeholder) fail(`${id} — плейсхолдер, OG только с настоящим кадром`);
   const b = boxOfRecord(rec, 'og', crop);
-  const img = sharp(join(SITE, rec.src)).extract({ left: b.x, top: b.y, width: b.w, height: b.h });
-  return { rec, buf: await img.resize(OG_W, OG_H, { fit: 'cover', position: 'centre', kernel: 'lanczos3' }).toBuffer() };
+  let img = sharp(join(SITE, rec.src)).extract({ left: b.x, top: b.y, width: b.w, height: b.h });
+  if (ogFill[id]) {
+    // заливка участка до уменьшения (как ретушь при импорте): зерно — от id, повтор даёт те же байты
+    const { data, info } = await img.removeAlpha().toColourspace('srgb').raw().toBuffer({ resolveWithObject: true });
+    const raster = { data: Float32Array.from(data), w: info.width, h: info.height, ch: info.channels };
+    fillShapes(raster, shapesIn(ogFill[id], rec.w, rec.h, b), `${id}~og`);
+    const out = Buffer.from(Uint8ClampedArray.from(raster.data, (v) => Math.round(v)));
+    img = sharp(out, { raw: { width: info.width, height: info.height, channels: info.channels } });
+  }
+  // PNG без потерь до наложения слоя (сырой вход sharp иначе отдаёт сырые байты, JPEG — второй круг сжатия)
+  const buf = await img
+    .resize(OG_W, OG_H, { fit: 'cover', position: 'centre', kernel: 'lanczos3' })
+    .png({ compressionLevel: 1 })
+    .toBuffer();
+  return { rec, buf };
 }
 
 for (const job of jobs) {
@@ -167,6 +189,7 @@ for (const job of jobs) {
     rec?.sha256 ?? '',
     crop?.src ?? '',
     `${crop?.w}x${crop?.h}`,
+    JSON.stringify(job.frame ? (ogFill[job.frame] ?? null) : null),
   );
   const file = join(OUT, `${job.name}.jpg`);
   if (cached && index[job.name] === key && existsSync(file)) {

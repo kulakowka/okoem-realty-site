@@ -22,6 +22,7 @@ import {
   budgetKey,
   budgetPlan,
   checkManifest,
+  CROP_JPEG,
   CROP_LADDER,
   cropPlan,
   cropsOf,
@@ -35,6 +36,7 @@ import {
   MASTER_LADDER,
   masterId,
   masterSrc,
+  MEASURE,
   recipeOf,
   recordsOf,
   SKIP_KINDS,
@@ -64,7 +66,6 @@ const AVIF_CODEC = `sharp-${sharp.versions.sharp}-vips-${sharp.versions.vips}-ao
 /** Версия импорта в метке XMP: смена алгоритма → переимпорт без --force */
 const IMPORT_V = 'v1';
 const LONG = 2560;
-const JPEG = { quality: 85, chromaSubsampling: '4:4:4', mozjpeg: true };
 /** Запас импорта к пределу (вес уже с IPTC): разброс энкодера между версиями sharp */
 const MARGIN = 0.98;
 
@@ -181,23 +182,30 @@ const exportMaster = (img, mark, long = LONG) =>
   img
     .resize({ width: long, height: long, fit: 'inside', withoutEnlargement: true, kernel: 'lanczos3' })
     .toColourspace('srgb')
-    .jpeg(JPEG)
+    .jpeg(CROP_JPEG)
     .withXmp(xmpPacket(mark))
     .toBuffer();
 
 /** Кроп из JPEG мастера с рецептом — тот же путь, что у --crops */
 const cutCrop = (master, b, mark, recipe = 'd0') =>
   denoise(sharp(master).extract({ left: b.x, top: b.y, width: b.w, height: b.h }), recipe)
-    .jpeg(JPEG)
+    .jpeg(CROP_JPEG)
     .withXmp(xmpPacket(mark))
     .toBuffer();
 
 /**
- * AVIF как у astro:assets (sharp, lanczos3, effort 4) на контрольной ширине (не больше источника), КБ — с IPTC,
+ * AVIF как у astro:assets (sharp, lanczos3, effort 4 — `MEASURE`) на контрольной ширине (не больше источника), КБ — с IPTC,
  * который iptc-dist.sh ставит в dist (90 §90.15.3: «бюджеты — после IPTC»)
  */
 const avifKB = async (buf, width, q) =>
-  kb((await sharp(buf).resize({ width, withoutEnlargement: true }).avif({ quality: q }).toBuffer()).length + IPTC_AVIF_BYTES);
+  kb(
+    (
+      await sharp(buf)
+        .resize({ width, withoutEnlargement: true, kernel: MEASURE.kernel })
+        .avif({ quality: q, effort: MEASURE.avif.effort })
+        .toBuffer()
+    ).length + IPTC_AVIF_BYTES,
+  );
 
 /** Кеш замеров: ключ → КБ; `hits` — сколько замеров взято из кеша (для отчёта) */
 function budgetCache() {
@@ -393,13 +401,19 @@ const frameFrom = (site, id, passport = {}) => ({
   volumes: passport.volumes,
   cropFocus: passport.cropFocus,
   cropZoom: passport.cropZoom,
+  ogRetouch: passport.ogRetouch,
   crops: Object.keys(site)
     .filter((k) => k.startsWith(`${id}~`))
     .map(suffixOf),
 });
-/** Паспорта кадров `media/manifest.json`: объёмы и фокусы кропов по id */
+/** Паспорта кадров `media/manifest.json`: объёмы, фокусы и масштаб кропов, заливка OG по id */
 const passportsOf = (fact) =>
-  new Map(fact.frames.map((f) => [f.id, { volumes: f.volumes, cropFocus: f.cropFocus, cropZoom: f.cropZoom, sameAs: f.sameAs }]));
+  new Map(
+    fact.frames.map((f) => [
+      f.id,
+      { volumes: f.volumes, cropFocus: f.cropFocus, cropZoom: f.cropZoom, ogRetouch: f.ogRetouch, sameAs: f.sameAs },
+    ]),
+  );
 /** Бокс кропа по записям манифеста сайта (сдвиг — из имени файла) */
 const recordBox = (site, id) => (s) => boxOfRecord(site[id], s, site[`${id}~${s}`]);
 
@@ -428,6 +442,7 @@ async function runCheck() {
   const rejectedVideo = new Set(fact.video?.status === 'rejected' && fact.video.fallback ? [fact.video.id] : []);
   const passports = passportsOf(fact);
   const volumes = Object.fromEntries([...passports].map(([id, p]) => [id, p.volumes]));
+  const ogRetouch = Object.fromEntries([...passports].map(([id, p]) => [id, p.ogRetouch]));
   const errors = checkManifest({
     site,
     shots: readJson(SHOTLIST),
@@ -435,6 +450,7 @@ async function runCheck() {
     ceiling: fact._meta.ceiling,
     rejectedVideo,
     volumes,
+    ogRetouch,
   });
   if ((await serialize(site)) !== readFileSync(OUT, 'utf8')) errors.push('[order] media-manifest.json не в каноническом виде — --import');
   const same = await sameAsOf(fact);

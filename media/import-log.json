@@ -344,6 +344,14 @@
         "limit": 42
       },
       {
+        "key": "oy-BUILD-1~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 57.8,
+        "limit": 150
+      },
+      {
         "key": "oy-BUILD-1~3x2",
         "place": "кадр в статье T23a",
         "width": 1320,
@@ -429,6 +437,14 @@
         "limit": 42
       },
       {
+        "key": "oy-BUILD-2~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 54.2,
+        "limit": 150
+      },
+      {
         "key": "oy-BUILD-2~3x2",
         "place": "кадр в статье T23a",
         "width": 1320,
@@ -494,7 +510,7 @@
         "place": "обложка T22/T23",
         "width": 1440,
         "q": 45,
-        "kb": 41.9,
+        "kb": 47.3,
         "limit": 120
       },
       {
@@ -502,7 +518,7 @@
         "place": "обложка T22/T23 LCP",
         "width": 768,
         "q": 45,
-        "kb": 14.9,
+        "kb": 16.9,
         "limit": 42
       },
       {
@@ -512,6 +528,14 @@
         "q": 45,
         "kb": 18.4,
         "limit": 42
+      },
+      {
+        "key": "oy-BUILD-3~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 59.1,
+        "limit": 150
       },
       {
         "key": "oy-BUILD-3~3x2",
@@ -599,6 +623,14 @@
         "limit": 42
       },
       {
+        "key": "oy-BUILD-4~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 64.3,
+        "limit": 150
+      },
+      {
         "key": "oy-BUILD-4~3x2",
         "place": "кадр в статье T23a",
         "width": 1320,
@@ -613,8 +645,8 @@
     "id": "oy-EXT",
     "src": "src/assets/media/olhovyy-yar/olhovyy-yar-fasad.jpg",
     "w": 2560,
-    "h": 1429,
-    "kb": 554.5,
+    "h": 1707,
+    "kb": 561.3,
     "level": "d0",
     "recipes": {},
     "weights": [
@@ -623,7 +655,7 @@
         "place": "hero mob",
         "width": 768,
         "q": 45,
-        "kb": 25.6,
+        "kb": 21.3,
         "limit": 42
       },
       {
@@ -631,7 +663,7 @@
         "place": "hero tab",
         "width": 768,
         "q": 45,
-        "kb": 19.6,
+        "kb": 15.8,
         "limit": 42
       },
       {
@@ -639,7 +671,7 @@
         "place": "hero T01 desk",
         "width": 1920,
         "q": 45,
-        "kb": 82.3,
+        "kb": 80.4,
         "limit": 150
       },
       {
@@ -647,7 +679,7 @@
         "place": "hero T03 desk",
         "width": 1920,
         "q": 45,
-        "kb": 68.4,
+        "kb": 62,
         "limit": 150
       },
       {
@@ -655,7 +687,7 @@
         "place": "ZhkCard feature mob",
         "width": 1080,
         "q": 50,
-        "kb": 79.4,
+        "kb": 65.5,
         "limit": 90
       },
       {
@@ -671,7 +703,7 @@
         "place": "ZhkCard feature desk",
         "width": 1080,
         "q": 50,
-        "kb": 37.9,
+        "kb": 34.9,
         "limit": 90
       },
       {
@@ -679,7 +711,7 @@
         "place": "ZhkCard grid mob",
         "width": 540,
         "q": 50,
-        "kb": 13.7,
+        "kb": 11.4,
         "limit": 40
       },
       {
@@ -687,7 +719,7 @@
         "place": "ZhkCard grid mob · lab",
         "width": 720,
         "q": 50,
-        "kb": 21.6,
+        "kb": 17.3,
         "limit": 40,
         "lab": true
       },
@@ -696,7 +728,7 @@
         "place": "ZhkCard grid",
         "width": 540,
         "q": 50,
-        "kb": 23.9,
+        "kb": 19.8,
         "limit": 40
       },
       {
@@ -704,7 +736,7 @@
         "place": "ZhkCard menu",
         "width": 320,
         "q": 50,
-        "kb": 6.5,
+        "kb": 5.6,
         "limit": 12
       },
       {
@@ -712,7 +744,7 @@
         "place": "лента · сетка T13 4:5 · lab",
         "width": 720,
         "q": 50,
-        "kb": 39.4,
+        "kb": 31.5,
         "limit": 40,
         "lab": true
       },
@@ -721,7 +753,16 @@
         "place": "сетка T13 3:2 крупная",
         "width": 1440,
         "q": 50,
-        "kb": 73.8,
+        "kb": 59.1,
+        "limit": 160,
+        "pending": "core"
+      },
+      {
+        "key": "oy-EXT~21x9",
+        "place": "сетка T13 панорама 21:9",
+        "width": 1440,
+        "q": 50,
+        "kb": 45.6,
         "limit": 160,
         "pending": "core"
       },
@@ -730,7 +771,7 @@
         "place": "лайтбокс T13",
         "width": 2560,
         "q": 42,
-        "kb": 117,
+        "kb": 113.5,
         "limit": 260
       },
       {
@@ -738,7 +779,7 @@
         "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 14.9,
+        "kb": 13,
         "limit": 45
       },
       {
@@ -746,7 +787,7 @@
         "place": "NewsCard 4:3 · lab",
         "width": 720,
         "q": 50,
-        "kb": 24.3,
+        "kb": 20.1,
         "limit": 45,
         "lab": true
       },
@@ -755,7 +796,7 @@
         "place": "строка 96 × 72",
         "width": 240,
         "q": 50,
-        "kb": 4.5,
+        "kb": 3.6,
         "limit": 12
       },
       {
@@ -763,7 +804,7 @@
         "place": "обложка T22/T23",
         "width": 1440,
         "q": 45,
-        "kb": 47.7,
+        "kb": 46.1,
         "limit": 120
       },
       {
@@ -771,7 +812,7 @@
         "place": "обложка T22/T23 LCP",
         "width": 768,
         "q": 45,
-        "kb": 16,
+        "kb": 15.4,
         "limit": 42
       },
       {
@@ -779,15 +820,23 @@
         "place": "первая карточка ленты LCP",
         "width": 720,
         "q": 45,
-        "kb": 19.8,
+        "kb": 16.5,
         "limit": 42
+      },
+      {
+        "key": "oy-EXT~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 54.8,
+        "limit": 150
       },
       {
         "key": "oy-EXT~3x2",
         "place": "кадр в статье T23a",
         "width": 1320,
         "q": 50,
-        "kb": 62.9,
+        "kb": 49.9,
         "limit": 120,
         "pending": "core"
       }
@@ -1755,7 +1804,7 @@
         "place": "hero T03 desk",
         "width": 1920,
         "q": 45,
-        "kb": 86.4,
+        "kb": 72.4,
         "limit": 150
       },
       {
@@ -1834,6 +1883,15 @@
         "pending": "core"
       },
       {
+        "key": "sg-EXT~21x9",
+        "place": "сетка T13 панорама 21:9",
+        "width": 1440,
+        "q": 50,
+        "kb": 53.1,
+        "limit": 160,
+        "pending": "core"
+      },
+      {
         "key": "sg-EXT",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -1889,6 +1947,14 @@
         "q": 45,
         "kb": 22.4,
         "limit": 42
+      },
+      {
+        "key": "sg-EXT~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 85.6,
+        "limit": 150
       },
       {
         "key": "sg-EXT~3x2",
@@ -2520,7 +2586,7 @@
         "place": "hero T03 desk",
         "width": 1920,
         "q": 45,
-        "kb": 54.4,
+        "kb": 48,
         "limit": 150
       },
       {
@@ -2599,6 +2665,15 @@
         "pending": "core"
       },
       {
+        "key": "sl-EXT~21x9",
+        "place": "сетка T13 панорама 21:9",
+        "width": 1440,
+        "q": 50,
+        "kb": 35.7,
+        "limit": 160,
+        "pending": "core"
+      },
+      {
         "key": "sl-EXT",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -2654,6 +2729,14 @@
         "q": 45,
         "kb": 17.4,
         "limit": 42
+      },
+      {
+        "key": "sl-EXT~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 59.3,
+        "limit": 150
       },
       {
         "key": "sl-EXT~3x2",
@@ -3325,6 +3408,14 @@
         "limit": 42
       },
       {
+        "key": "tz-BUILD-2~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 57.1,
+        "limit": 150
+      },
+      {
         "key": "tz-BUILD-2~3x2",
         "place": "кадр в статье T23a",
         "width": 1320,
@@ -3410,6 +3501,14 @@
         "limit": 42
       },
       {
+        "key": "tz-BUILD-3~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 66,
+        "limit": 150
+      },
+      {
         "key": "tz-BUILD-3~3x2",
         "place": "кадр в статье T23a",
         "width": 1320,
@@ -3475,7 +3574,7 @@
         "place": "обложка T22/T23",
         "width": 1440,
         "q": 45,
-        "kb": 45.2,
+        "kb": 53.9,
         "limit": 120
       },
       {
@@ -3483,7 +3582,7 @@
         "place": "обложка T22/T23 LCP",
         "width": 768,
         "q": 45,
-        "kb": 17,
+        "kb": 20.3,
         "limit": 42
       },
       {
@@ -3493,6 +3592,14 @@
         "q": 45,
         "kb": 22.5,
         "limit": 42
+      },
+      {
+        "key": "tz-BUILD-4~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 66.2,
+        "limit": 150
       },
       {
         "key": "tz-BUILD-4~3x2",
@@ -3509,8 +3616,8 @@
     "id": "tz-EXT",
     "src": "src/assets/media/tihiy-zaton/tihiy-zaton-fasad.jpg",
     "w": 2560,
-    "h": 1429,
-    "kb": 492.8,
+    "h": 1707,
+    "kb": 500.9,
     "level": "d0",
     "recipes": {},
     "weights": [
@@ -3519,7 +3626,7 @@
         "place": "hero mob",
         "width": 768,
         "q": 45,
-        "kb": 25.9,
+        "kb": 21.4,
         "limit": 42
       },
       {
@@ -3527,7 +3634,7 @@
         "place": "hero tab",
         "width": 768,
         "q": 45,
-        "kb": 19.5,
+        "kb": 14.7,
         "limit": 42
       },
       {
@@ -3543,7 +3650,7 @@
         "place": "hero T03 desk",
         "width": 1920,
         "q": 45,
-        "kb": 60.5,
+        "kb": 54.4,
         "limit": 150
       },
       {
@@ -3551,7 +3658,7 @@
         "place": "ZhkCard feature mob",
         "width": 1080,
         "q": 50,
-        "kb": 73.4,
+        "kb": 65.7,
         "limit": 90
       },
       {
@@ -3559,7 +3666,7 @@
         "place": "ZhkCard feature tab",
         "width": 1080,
         "q": 50,
-        "kb": 30.9,
+        "kb": 30.5,
         "limit": 90
       },
       {
@@ -3567,7 +3674,7 @@
         "place": "ZhkCard feature desk",
         "width": 1080,
         "q": 50,
-        "kb": 33.9,
+        "kb": 30.4,
         "limit": 90
       },
       {
@@ -3575,7 +3682,7 @@
         "place": "ZhkCard grid mob",
         "width": 540,
         "q": 50,
-        "kb": 13.5,
+        "kb": 10.4,
         "limit": 40
       },
       {
@@ -3583,7 +3690,7 @@
         "place": "ZhkCard grid mob · lab",
         "width": 720,
         "q": 50,
-        "kb": 21,
+        "kb": 15.7,
         "limit": 40,
         "lab": true
       },
@@ -3592,7 +3699,7 @@
         "place": "ZhkCard grid",
         "width": 540,
         "q": 50,
-        "kb": 23.8,
+        "kb": 20.7,
         "limit": 40
       },
       {
@@ -3600,7 +3707,7 @@
         "place": "ZhkCard menu",
         "width": 320,
         "q": 50,
-        "kb": 7,
+        "kb": 5.5,
         "limit": 12
       },
       {
@@ -3608,7 +3715,7 @@
         "place": "лента · сетка T13 4:5 · lab",
         "width": 720,
         "q": 50,
-        "kb": 37.5,
+        "kb": 32.9,
         "limit": 40,
         "lab": true
       },
@@ -3617,7 +3724,16 @@
         "place": "сетка T13 3:2 крупная",
         "width": 1440,
         "q": 50,
-        "kb": 66.1,
+        "kb": 49.1,
+        "limit": 160,
+        "pending": "core"
+      },
+      {
+        "key": "tz-EXT~21x9",
+        "place": "сетка T13 панорама 21:9",
+        "width": 1440,
+        "q": 50,
+        "kb": 40.6,
         "limit": 160,
         "pending": "core"
       },
@@ -3626,7 +3742,7 @@
         "place": "лайтбокс T13",
         "width": 2560,
         "q": 42,
-        "kb": 92.7,
+        "kb": 91.8,
         "limit": 260
       },
       {
@@ -3634,7 +3750,7 @@
         "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 15.5,
+        "kb": 12.2,
         "limit": 45
       },
       {
@@ -3642,7 +3758,7 @@
         "place": "NewsCard 4:3 · lab",
         "width": 720,
         "q": 50,
-        "kb": 24.1,
+        "kb": 18.8,
         "limit": 45,
         "lab": true
       },
@@ -3651,7 +3767,7 @@
         "place": "строка 96 × 72",
         "width": 240,
         "q": 50,
-        "kb": 4.7,
+        "kb": 3.7,
         "limit": 12
       },
       {
@@ -3659,7 +3775,7 @@
         "place": "обложка T22/T23",
         "width": 1440,
         "q": 45,
-        "kb": 40.5,
+        "kb": 40.3,
         "limit": 120
       },
       {
@@ -3667,7 +3783,7 @@
         "place": "обложка T22/T23 LCP",
         "width": 768,
         "q": 45,
-        "kb": 15.1,
+        "kb": 14.5,
         "limit": 42
       },
       {
@@ -3675,15 +3791,23 @@
         "place": "первая карточка ленты LCP",
         "width": 720,
         "q": 45,
-        "kb": 20.2,
+        "kb": 15.7,
         "limit": 42
+      },
+      {
+        "key": "tz-EXT~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 49.2,
+        "limit": 150
       },
       {
         "key": "tz-EXT~3x2",
         "place": "кадр в статье T23a",
         "width": 1320,
         "q": 50,
-        "kb": 56.8,
+        "kb": 42.4,
         "limit": 120,
         "pending": "core"
       }
@@ -4776,8 +4900,8 @@
     "id": "vl-EXT",
     "src": "src/assets/media/vysokiy-lug/vysokiy-lug-fasad.jpg",
     "w": 2560,
-    "h": 1429,
-    "kb": 611.9,
+    "h": 1707,
+    "kb": 619.3,
     "level": "d0",
     "recipes": {},
     "weights": [
@@ -4786,7 +4910,7 @@
         "place": "hero mob",
         "width": 768,
         "q": 45,
-        "kb": 28.4,
+        "kb": 24.3,
         "limit": 42
       },
       {
@@ -4794,7 +4918,7 @@
         "place": "hero tab",
         "width": 768,
         "q": 45,
-        "kb": 22,
+        "kb": 17.9,
         "limit": 42
       },
       {
@@ -4802,7 +4926,7 @@
         "place": "hero T01 desk",
         "width": 1920,
         "q": 45,
-        "kb": 85.9,
+        "kb": 83.5,
         "limit": 150
       },
       {
@@ -4810,7 +4934,7 @@
         "place": "hero T03 desk",
         "width": 1920,
         "q": 45,
-        "kb": 61.6,
+        "kb": 55.2,
         "limit": 150
       },
       {
@@ -4818,7 +4942,7 @@
         "place": "ZhkCard feature mob",
         "width": 1080,
         "q": 50,
-        "kb": 78,
+        "kb": 70.3,
         "limit": 90
       },
       {
@@ -4826,7 +4950,7 @@
         "place": "ZhkCard feature tab",
         "width": 1080,
         "q": 50,
-        "kb": 39.5,
+        "kb": 39.1,
         "limit": 90
       },
       {
@@ -4834,7 +4958,7 @@
         "place": "ZhkCard feature desk",
         "width": 1080,
         "q": 50,
-        "kb": 42.5,
+        "kb": 36.6,
         "limit": 90
       },
       {
@@ -4842,7 +4966,7 @@
         "place": "ZhkCard grid mob",
         "width": 540,
         "q": 50,
-        "kb": 15.2,
+        "kb": 12.5,
         "limit": 40
       },
       {
@@ -4850,7 +4974,7 @@
         "place": "ZhkCard grid mob · lab",
         "width": 720,
         "q": 50,
-        "kb": 24.3,
+        "kb": 19.7,
         "limit": 40,
         "lab": true
       },
@@ -4859,7 +4983,7 @@
         "place": "ZhkCard grid",
         "width": 540,
         "q": 50,
-        "kb": 24.9,
+        "kb": 21.8,
         "limit": 40
       },
       {
@@ -4867,7 +4991,7 @@
         "place": "ZhkCard menu",
         "width": 320,
         "q": 50,
-        "kb": 7.3,
+        "kb": 6.1,
         "limit": 12
       },
       {
@@ -4875,7 +4999,7 @@
         "place": "лента · сетка T13 4:5 · lab",
         "width": 720,
         "q": 50,
-        "kb": 39.9,
+        "kb": 34.9,
         "limit": 40,
         "lab": true
       },
@@ -4884,7 +5008,16 @@
         "place": "сетка T13 3:2 крупная",
         "width": 1440,
         "q": 50,
-        "kb": 80.3,
+        "kb": 64.3,
+        "limit": 160,
+        "pending": "core"
+      },
+      {
+        "key": "vl-EXT~21x9",
+        "place": "сетка T13 панорама 21:9",
+        "width": 1440,
+        "q": 50,
+        "kb": 42.4,
         "limit": 160,
         "pending": "core"
       },
@@ -4893,7 +5026,7 @@
         "place": "лайтбокс T13",
         "width": 2560,
         "q": 42,
-        "kb": 118.2,
+        "kb": 113.8,
         "limit": 260
       },
       {
@@ -4901,7 +5034,7 @@
         "place": "NewsCard 4:3",
         "width": 540,
         "q": 50,
-        "kb": 17,
+        "kb": 14.3,
         "limit": 45
       },
       {
@@ -4909,7 +5042,7 @@
         "place": "NewsCard 4:3 · lab",
         "width": 720,
         "q": 50,
-        "kb": 27.3,
+        "kb": 22.3,
         "limit": 45,
         "lab": true
       },
@@ -4918,7 +5051,7 @@
         "place": "строка 96 × 72",
         "width": 240,
         "q": 50,
-        "kb": 4.9,
+        "kb": 4,
         "limit": 12
       },
       {
@@ -4926,7 +5059,7 @@
         "place": "обложка T22/T23",
         "width": 1440,
         "q": 45,
-        "kb": 53.5,
+        "kb": 46.4,
         "limit": 120
       },
       {
@@ -4934,7 +5067,7 @@
         "place": "обложка T22/T23 LCP",
         "width": 768,
         "q": 45,
-        "kb": 18.3,
+        "kb": 16.2,
         "limit": 42
       },
       {
@@ -4942,15 +5075,23 @@
         "place": "первая карточка ленты LCP",
         "width": 720,
         "q": 45,
-        "kb": 22.4,
+        "kb": 18.5,
         "limit": 42
+      },
+      {
+        "key": "vl-EXT~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 58,
+        "limit": 150
       },
       {
         "key": "vl-EXT~3x2",
         "place": "кадр в статье T23a",
         "width": 1320,
         "q": 50,
-        "kb": 68.5,
+        "kb": 55.3,
         "limit": 120,
         "pending": "core"
       }
@@ -5021,7 +5162,7 @@
     "src": "src/assets/media/vysokiy-lug/vysokiy-lug-otdelka-predchistovaya.jpg",
     "w": 2528,
     "h": 1696,
-    "kb": 269,
+    "kb": 263.6,
     "level": "d0",
     "recipes": {},
     "weights": [
@@ -5030,7 +5171,7 @@
         "place": "B04 / G mob",
         "width": 1080,
         "q": 50,
-        "kb": 23.7,
+        "kb": 23.2,
         "limit": 160
       },
       {
@@ -5038,7 +5179,7 @@
         "place": "B04 / G",
         "width": 1440,
         "q": 50,
-        "kb": 23,
+        "kb": 22.3,
         "limit": 160
       },
       {
@@ -5046,7 +5187,7 @@
         "place": "лента · сетка T13 4:5",
         "width": 540,
         "q": 50,
-        "kb": 8.6,
+        "kb": 8.4,
         "limit": 40
       },
       {
@@ -5054,7 +5195,7 @@
         "place": "лента · сетка T13 4:5 · lab",
         "width": 720,
         "q": 50,
-        "kb": 12.8,
+        "kb": 12.5,
         "limit": 40,
         "lab": true
       },
@@ -5063,7 +5204,7 @@
         "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
-        "kb": 6.4,
+        "kb": 6.3,
         "limit": 40
       },
       {
@@ -5071,7 +5212,7 @@
         "place": "сетка T13 3:2 крупная",
         "width": 1440,
         "q": 50,
-        "kb": 23,
+        "kb": 22.3,
         "limit": 160,
         "pending": "core"
       },
@@ -5080,7 +5221,7 @@
         "place": "лайтбокс T13",
         "width": 2560,
         "q": 42,
-        "kb": 37.3,
+        "kb": 35.9,
         "limit": 260
       },
       {
@@ -5088,7 +5229,7 @@
         "place": "кадр в статье T23a",
         "width": 1320,
         "q": 50,
-        "kb": 20.7,
+        "kb": 20.1,
         "limit": 120,
         "pending": "core"
       }
