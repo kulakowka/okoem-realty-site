@@ -1,27 +1,57 @@
-// PDF-образцы по-настоящему (10 §10.20, 70 §70.15.4): make-pdf.mjs (из кеша — без Chrome) → 29 PDF ≤ 150 КБ,
-// страниц = doc.pages, «Образец · демо» в pdftotext каждой страницы, Title и Lang=ru, tagged, шрифты — встроенные
-// подмножества CID без Type 3, лексика 70 §70.8–70.9 по тексту PDF, манифест = файлы. Без poppler — пропуск.
+// PDF-образцы по-настоящему (10 §10.20, 70 §70.15.4): makePdfs() во временный каталог (public/ и манифест сборки тест
+// не трогает; кеш .cache/pdf общий — ключ по sha256 HTML) → 29 PDF ≤ 150 КБ, страниц = doc.pages, «Образец · демо»
+// в pdftotext каждой страницы, Title и Lang=ru, tagged, шрифты — встроенные подмножества CID без Type 3, лексика 70
+// §70.8–70.9 по тексту PDF, манифест = файлы; детерминизм (даты = эпоха, Creator без ОС) и checkPdfs(). Без poppler — пропуск.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getCatalog } from '../../src/lib/catalog/load.ts';
 import { docFiles, docPage, docView } from '../../src/lib/catalog/indexes.ts';
 import { lexicon, normalize } from './lexicon.ts';
-import { MAX_BYTES, pdfPages } from './pdf.ts';
+import { MAX_BYTES, RENDER_VERSION, checkPdfs, makePdfs, pdfPages, renderPdfs, sampleHtml, stampPdf, type MakeResult } from './pdf.ts';
 
-const SITE = process.cwd();
+const ROOT = process.cwd();
+const SITE = 'https://okoem.demo.antonkulakov.com';
 const has = (bin: string) => spawnSync(bin, ['-v']).error === undefined;
 const poppler = has('pdftotext') && has('pdfinfo') && has('pdffonts');
 const cat = getCatalog();
-const pub = (file: string) => join(SITE, 'public', file);
 const run = (bin: string, ...args: string[]) => execFileSync(bin, args, { encoding: 'utf8' });
+const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+
+describe('stampPdf: метаданные без часов и ОС машины (SPEC §3 п. 4, D7)', () => {
+  const info = (date: string, creator: string) =>
+    Buffer.from(`%PDF-1.4\n1 0 obj\n<</Creator (${creator})\n/CreationDate (${date})\n/ModDate (${date})>>\nendobj\n`, 'latin1');
+  it('даты → эпоха 00:00 МСК, Creator → «Okoem make-pdf», длина файла та же', () => {
+    const src = info("D:20261103205611+04'00'", 'Mozilla/5.0 \\(Macintosh; Intel Mac OS X 10_15_7\\) HeadlessChrome/156.0.0.0');
+    const out = stampPdf(src, '2026-11-01').toString('latin1');
+    expect(out).toContain("/CreationDate (D:20261101000000+03'00')");
+    expect(out).toContain("/ModDate (D:20261101000000+03'00')");
+    expect(out).toMatch(/\/Creator \(Okoem make-pdf +\)/);
+    expect(out).not.toMatch(/Mac OS|HeadlessChrome/);
+    expect(out.length).toBe(src.length);
+    // часовой пояс машины не важен: +00'00' и −05'00' дают тот же файл
+    expect(stampPdf(info("D:20261103162003+00'00'", 'x'.repeat(40)), '2026-11-01')).toEqual(
+      stampPdf(info("D:20261102110003-05'00'", 'x'.repeat(40)), '2026-11-01'),
+    );
+  });
+  it('нет полей Skia — ошибка, а не молча недетерминированный файл', () => {
+    expect(() => stampPdf(Buffer.from('%PDF-1.4\n', 'latin1'), '2026-11-01')).toThrow(/CreationDate/);
+  });
+});
 
 describe.skipIf(!poppler)('make-pdf: 29 PDF-образцов', () => {
-  beforeAll(() => {
-    execFileSync(process.execPath, ['scripts/docs/make-pdf.mjs'], { cwd: SITE, stdio: 'pipe', timeout: 240_000 });
+  const tmp = mkdtempSync(join(tmpdir(), 'okoem-pdf-'));
+  const out = join(tmp, 'public');
+  const manifest = join(tmp, 'documents.json');
+  const pub = (file: string) => join(out, file);
+  let made: MakeResult;
+  beforeAll(async () => {
+    made = await makePdfs({ root: ROOT, site: SITE, out, manifest });
   }, 240_000);
+  afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
   it('29 файлов по documents.json, каждый ≤ 150 КБ, страниц = doc.pages', () => {
     expect(cat.documents).toHaveLength(29);
@@ -43,12 +73,15 @@ describe.skipIf(!poppler)('make-pdf: 29 PDF-образцов', () => {
       }
   });
 
-  it('Title, Lang=ru, tagged; шрифты встроены подмножеством, без Type 3', () => {
+  it('Title, Lang=ru, tagged; даты = эпоха, Creator без ОС; шрифты встроены подмножеством, без Type 3', () => {
     for (const d of cat.documents) {
       const f = pub(d.file);
-      const info = run('pdfinfo', f);
+      const info = run('pdfinfo', '-isodates', f);
       expect(info, d.id).toMatch(/Title:\s+.+ · Образец · демо/);
       expect(info, d.id).toMatch(/Tagged:\s+yes/);
+      expect(info, d.id).toMatch(/CreationDate:\s+2026-11-01T00:00:00\+03(?::00)?/);
+      expect(info, d.id).toMatch(/Creator:\s+Okoem make-pdf/);
+      expect(info, d.id).not.toMatch(/Mac OS|Windows|Linux|HeadlessChrome/);
       expect(readFileSync(f).toString('latin1'), d.id).toContain('/Lang (ru)');
       const fonts = run('pdffonts', f).split('\n').slice(2).filter(Boolean);
       expect(fonts.length, d.id).toBeGreaterThan(0);
@@ -58,25 +91,72 @@ describe.skipIf(!poppler)('make-pdf: 29 PDF-образцов', () => {
     }
   });
 
-  it('лексика по тексту PDF: lint-ads и lint-content — 0 (70 §70.8–70.9)', () => {
-    const bad = cat.documents.flatMap((d) => lexicon(run('pdftotext', pub(d.file), '-')).map((e) => `${d.id}: ${e}`));
+  it('лексика по тексту PDF: lint-ads и lint-content — 0 (70 §70.8–70.9); ИНН — только с пометкой «(демо)»', () => {
+    const bad = cat.documents.flatMap((d) => {
+      const text = run('pdftotext', pub(d.file), '-');
+      const inn = [
+        ...normalize(text)
+          .replace(/\s+/g, ' ')
+          .matchAll(/ИНН \d+(?!\d|, ОГРН \d+ \(демо\)| \(демо\))/gu),
+      ].map((m) => `ИНН без «(демо)»: ${m[0]}`);
+      return [...lexicon(text), ...inn].map((e) => `${d.id}: ${e}`);
+    });
     expect(bad).toEqual([]);
   });
 
-  it('манифест src/.generated/documents.json = файлы; docView отдаёт размер', () => {
-    const m = docFiles();
-    expect(m?.epoch).toBe(cat.asOf);
-    expect(Object.keys(m!.files).sort()).toEqual(cat.documents.map((d) => d.id).sort());
+  it('манифест = файлы и HTML; checkPdfs() — чисто, ловит чужую эпоху, правку файла и HTML', () => {
+    const m = made.manifest;
+    expect(m.epoch).toBe(cat.asOf);
+    expect(Object.keys(m.files).sort()).toEqual(cat.documents.map((d) => d.id).sort());
     for (const d of cat.documents) {
       const buf = readFileSync(pub(d.file));
-      const f = m!.files[d.id]!;
-      expect(f, d.id).toEqual({
-        file: d.file,
-        bytes: buf.byteLength,
-        pages: d.pages,
-        sha256: createHash('sha256').update(buf).digest('hex'),
-      });
-      expect(docView(d, cat).size, d.id).toMatch(/^\d+\sКБ$/u);
+      expect(m.files[d.id], d.id).toMatchObject({ file: d.file, bytes: buf.byteLength, pages: d.pages, sha256: sha(buf) });
+      expect(m.files[d.id]!.html, d.id).toBe(sha(Buffer.from(`${RENDER_VERSION}\n${sampleHtml(d.id, { root: ROOT, site: SITE })!.html}`)));
+    }
+    const opts = { root: ROOT, site: SITE, out, manifest };
+    expect(checkPdfs(opts)).toEqual([]);
+    // чужая эпоха манифеста
+    const json = readFileSync(manifest, 'utf8');
+    writeFileSync(manifest, json.replace(`"epoch": "${cat.asOf}"`, '"epoch": "2027-02-01"'));
+    expect(checkPdfs(opts)).toContainEqual(expect.stringMatching(/эпоха манифеста 2027-02-01 ≠ эпохе каталога 2026-11-01/));
+    // HTML изменился (данные или шаблон) после сборки PDF
+    writeFileSync(manifest, json.replace(m.files['tz-rns']!.html, '0'.repeat(64)));
+    expect(checkPdfs(opts)).toEqual(['tz-rns: HTML изменился после сборки PDF']);
+    writeFileSync(manifest, json);
+    // файл подменён или удалён
+    const f = pub(cat.documents[0]!.file);
+    const keep = join(tmp, 'keep.pdf');
+    cpSync(f, keep);
+    writeFileSync(f, Buffer.concat([readFileSync(keep), Buffer.from('%')]));
+    expect(checkPdfs(opts)).toEqual([`${cat.documents[0]!.id}: sha256 файла ≠ манифесту`]);
+    rmSync(f);
+    expect(checkPdfs(opts)[0]).toMatch(/: нет /);
+    cpSync(keep, f);
+    expect(checkPdfs(opts)).toEqual([]);
+    expect(checkPdfs({ ...opts, manifest: join(tmp, 'none.json') })[0]).toMatch(/нет манифеста/);
+  });
+
+  it('детерминизм: два рендера одного HTML в Chrome — один sha256 (= кеш)', async () => {
+    const d = cat.documents.find((x) => x.id === 'booking-sample')!;
+    const { html } = sampleHtml(d.id, { root: ROOT, site: SITE })!;
+    const [a, b] = await renderPdfs(
+      [
+        { id: d.id, html, pages: d.pages },
+        { id: d.id, html, pages: d.pages },
+      ],
+      cat.asOf,
+    );
+    expect(sha(a!)).toBe(sha(b!));
+    expect(sha(a!)).toBe(made.manifest.files[d.id]!.sha256);
+  }, 120_000);
+
+  it('docView: размер — только из манифеста той же эпохи (сборочный манифест тест не меняет)', () => {
+    const real = docFiles();
+    for (const d of cat.documents) {
+      const f = real?.epoch === cat.asOf ? real.files[d.id] : undefined;
+      const size = docView(d, cat).size;
+      if (f && f.file === d.file) expect(size, d.id).toMatch(/^\d+\sКБ$/u);
+      else expect(size, d.id).toBeNull();
     }
   });
 });
