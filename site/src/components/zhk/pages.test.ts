@@ -1,0 +1,144 @@
+// HTML страниц зоны тем же рендером Astro, что сборка (AstroContainer, без postbuild): подпись кадра — рядом со своим
+// кадром (B04, B21), срок ввода по очередям, шторка M2 ≤ 6, ряд «трио» в Tab, лид T13 без склейки, LCP-карточка T02,
+// дефис .rest T01 после postbuild, кадры «Сданы» T24 (ревью complex r2).
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { fixHyphens } from '../../../scripts/postbuild.mjs';
+import { manifest } from '~/lib/images';
+import { published } from '~/lib/published';
+import T01 from '../../pages/index.astro';
+import T02 from '../../pages/zhk/index.astro';
+import T03 from '../../pages/zhk/[zhk]/index.astro';
+import T13 from '../../pages/zhk/[zhk]/galereya.astro';
+import T24 from '../../pages/hod-stroitelstva/index.astro';
+
+// Кодирование кадров — не предмет теста: render() без файлов (кропы пишет prebuild), записи манифеста — те же (frameOf
+// бросает [img-crop] на кадр без записи, как в сборке)
+vi.mock('~/lib/images', async (load) => {
+  const m = await load<typeof import('~/lib/images')>();
+  const render: typeof m.render = async (id, preset) => {
+    const sources = preset.sources.map((s) => {
+      const f = m.frameOf(id, s.crop);
+      return { media: s.media, srcset: s.widths.map((w) => `/_x/${id}.${w}.avif ${w}w`).join(', '), width: f.w, height: f.h };
+    });
+    const main = m.frameOf(id.split('~')[0] ?? id);
+    const preloads = sources.map((s) => ({ imagesrcset: s.srcset, imagesizes: preset.sizes, media: s.media }));
+    return { frame: main, sources, img: { src: `/_x/${id}.jpg`, width: main.w, height: main.h }, preloads, placeholder: false };
+  };
+  return { ...m, render, jpeg: async (id: string) => `/_x/${id}.jpg` };
+});
+
+/** Только буквы и цифры, нижний регистр: tp() меняет пробелы, дефисы и кавычки — сравниваем слова */
+const letters = (s: string) =>
+  s
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[^\p{L}\d]+/gu, '')
+    .toLowerCase();
+/** Текст без тегов: пробелы и переносы — как есть (ловит склейку слов через границу тега) */
+const text = (s: string) =>
+  s
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;|\u00a0/g, ' ')
+    .replace(/\u2011/g, '-');
+/** Блоки `<tag …>…</tag>` без вложенности того же тега */
+const blocks = (html: string, tag: string) => html.match(new RegExp(`<${tag}[\\s>][\\s\\S]*?</${tag}>`, 'g')) ?? [];
+/** Кадры-ссылки на T13 внутри блока: `…/galereya/#tz-INT1` */
+const frameIds = (block: string) => [...block.matchAll(/href="[^"]*\/galereya\/#([^"]+)"/g)].map((m) => m[1]!);
+
+/** Страницы с getStaticPaths — Props: never; контейнеру они те же фабрики компонентов */
+type Page = Parameters<AstroContainer['renderToString']>[0];
+const ZHK_PAGE = T03 as unknown as Page;
+const GALLERY_PAGE = T13 as unknown as Page;
+
+const slugs = published()
+  .filter((p) => p.t === 'T03')
+  .map((p) => p.path.split('/')[2]!);
+const pages = new Map<string, string>();
+let c: AstroContainer;
+beforeAll(async () => {
+  c = await AstroContainer.create();
+  for (const zhk of slugs) pages.set(zhk, await c.renderToString(ZHK_PAGE, { params: { zhk } }));
+}, 120_000);
+
+describe('T03: подпись — у своего кадра (90 §90.0 п. 8, ревью r2 spec P1-1)', () => {
+  test('B04 и B21: у каждого показанного кадра с caption манифеста подпись — в той же figure / li, чужой нет', () => {
+    let checked = 0;
+    for (const [zhk, html] of pages) {
+      const strip = /<section class="gal-strip[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+      for (const block of [...blocks(html, 'figure'), ...blocks(strip, 'li')]) {
+        const ids = frameIds(block);
+        if (ids.length !== 1) continue;
+        const own = manifest[ids[0]!]?.caption;
+        if (!own) continue;
+        checked++;
+        expect(letters(block), `${zhk}: ${ids[0]}`).toContain(letters(own));
+      }
+    }
+    expect(checked).toBeGreaterThanOrEqual(10);
+  });
+  test('пара «Отделки» ВЛ: «Дизайн-проект за доплату» — под интерьером, «входит в стоимость» — под предчистовой', () => {
+    const vl = pages.get('vysokiy-lug') ?? '';
+    const otdelka = /<section[^>]+id="otdelka"[\s\S]*?<\/section>/.exec(vl)?.[0] ?? '';
+    const figs = blocks(otdelka, 'figure');
+    expect(figs).toHaveLength(2);
+    expect(frameIds(figs[0]!)).toEqual(['vl-INT1']);
+    expect(letters(figs[0]!)).toContain(letters('Дизайн-проект за доплату'));
+    expect(letters(figs[0]!)).not.toContain(letters('входит в стоимость'));
+    expect(letters(figs[1]!)).toContain(letters('Предчистовая отделка: входит в стоимость'));
+  });
+});
+
+describe('T03: срок ввода, шторки, клавиатура', () => {
+  test('ТЗ и ОЯ: hero и паспорт называют кварталы обеих очередей', () => {
+    const tz = text(pages.get('tihiy-zaton') ?? '');
+    expect(tz).toContain('Ввод — II и IV кв. 2027');
+    expect(tz).toMatch(/по проектной декларации: 1-я очередь — II кв\. 2027, 2-я — IV кв\. 2027/);
+    const oy = text(pages.get('olhovyy-yar') ?? '');
+    expect(oy).toContain('Ввод — IV кв. 2027 и III кв. 2028');
+  });
+  test('M2 «frame» ≤ 6 на странице (40 §40.6.3, [motion-scope])', () => {
+    for (const [zhk, html] of pages) expect(html.match(/data-reveal="frame"/g)?.length ?? 0, zhk).toBeLessThanOrEqual(6);
+  });
+  test('ряд «Архитектура · Отделка · Сервис» — region в Tab: карточка без кадра достижима стрелками (ревью r2 spec P2-5)', () => {
+    for (const [zhk, html] of pages) expect(html, zhk).toMatch(/<div class="zhk-trio[^"]*"[^>]*role="region"[^>]*tabindex="0"/);
+  });
+  test('«Архитектура» без {z}-EXT (кадр hero), лента без EXT', () => {
+    for (const [zhk, html] of pages) {
+      const arh = /<section[^>]+id="arhitektura"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+      expect(
+        frameIds(arh).some((id) => id.endsWith('-EXT')),
+        zhk,
+      ).toBe(false);
+    }
+  });
+});
+
+describe('T13, T02, T01, T24', () => {
+  test('T13: лид без склейки «изображенийЖК» (ревью r2 design P1-1); подсказка — до сетки', async () => {
+    const html = await c.renderToString(GALLERY_PAGE, { params: { zhk: 'tihiy-zaton' } });
+    const lede = /<p class="hero__lede">[\s\S]*?<\/p>/.exec(html)?.[0] ?? '';
+    expect(text(lede)).toMatch(/изображений ЖК/);
+    expect(text(lede)).not.toMatch(/[а-яё][А-ЯЁ]/u);
+    expect(html.indexOf('gal__hint')).toBeLessThan(html.indexOf('gal__grid'));
+  });
+  test('T02: первая карточка — priority (eager, data-lcp, preload), шаблона viewing нет, чипы — в hero', async () => {
+    const html = await c.renderToString(T02);
+    const first = /<article class="zhk-card zhk-card--list[\s\S]*?<\/article>/.exec(html)?.[0] ?? '';
+    expect(first).toMatch(/<img[^>]+loading="eager"[^>]+fetchpriority="high"[^>]+data-lcp/);
+    expect(first).not.toMatch(/data-reveal="frame"/);
+    expect(html.match(/data-lcp/g)).toHaveLength(1);
+    expect(html).not.toContain('tpl-lead-viewing');
+    expect(html.indexOf('name="stage"')).toBeLessThan(html.indexOf('class="zhk-pf'));
+  });
+  test('T01: .rest после postbuild — «бизнес-» и обычный пробел (U+00A0 начинал строку на 320, ревью r2 design P2-5)', async () => {
+    const h1 = /<h1[\s\S]*?<\/h1>/.exec(fixHyphens(await c.renderToString(T01)))?.[0] ?? '';
+    expect(h1).toMatch(/бизнес-<\/span> и/);
+    expect(h1).not.toMatch(/-<\/span> /);
+  });
+  test('T24 «Сданы»: у карточки с «Фото готового ЖК» есть кадр', async () => {
+    const html = await c.renderToString(T24);
+    const items = blocks(/<section class="build-done[\s\S]*?<\/section>/.exec(html)?.[0] ?? '', 'li');
+    expect(items.length).toBeGreaterThan(0);
+    for (const li of items.filter((x) => x.includes('Фото готового ЖК'))) expect(li).toMatch(/<img /);
+  });
+});

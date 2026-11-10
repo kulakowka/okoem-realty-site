@@ -116,12 +116,20 @@
     }
   }
 
+  /* B21: подпись манифеста — под своим кадром (мебель, отделка, вид из окна) */
+  .zhk-snap__cap {
+    margin-block-start: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+  }
+
   @media (width < 37.5em) {
-    /* «Архитектура · Отделка · Сервис» — одна полоса: три секции карточками snap-ряда 85 % (стопкой — 2 900 px).
-       Фокусируемое в каждой — кадр-ссылка на T13 (axe scrollable-region-focusable); при фокусе snap снят (30 §30.6) */
+    /* «Архитектура · Отделка · Сервис» — одна полоса: три секции карточками snap-ряда 85 % (стопкой — 2 900 px), одной
+       высоты. Ряд — region с tabindex: карточка без кадра-ссылки (СГ «Сервис», «Архитектура» без кадра) достижима
+       стрелками (ревью r2 spec P2-5); ≥ 37.5em ряд — display: contents и не фокусируется. При фокусе snap снят (30 §30.6) */
     .zhk-trio {
       display: flex;
-      align-items: start;
       gap: var(--gutter);
       padding: var(--section-y) var(--page-margin);
       overflow-x: auto;
@@ -132,6 +140,14 @@
     }
     .zhk-trio:has(:focus-visible) {
       scroll-snap-type: none;
+    }
+    .zhk-trio:focus-visible {
+      outline-offset: -4px;
+    }
+    /* «поквартирная с рекуперацией» шире колонки 98 px на 320 (ревью r2 design P2-4): перенос по слогам, иначе по букве */
+    .zhk-trio dd {
+      hyphens: auto;
+      overflow-wrap: break-word;
     }
     .zhk-trio > section {
       flex: 0 0 min(85%, 26rem);

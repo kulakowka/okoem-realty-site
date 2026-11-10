@@ -22,6 +22,7 @@ import { groupRows, monthsOf, pctRange, queuesBuild, readyLine } from '~/compone
 import { SEP } from '~/components/zhk/data';
 import { eisgsHref } from '~/components/zhk/docs';
 import { BUILD_LCP, BUILD_WIDE } from '~/components/zhk/presets';
+import { buildFrame } from '~/components/zhk/media';
 import { dateText, pct } from '~/lib/format';
 import { manifest } from '~/lib/images';
 import { published } from '~/lib/published';
@@ -87,7 +88,7 @@ const surf = (i: number) => (i % 2 === 0 ? 'surface--alt' : undefined);
       </header>
       {now.media && (
         <figure class="build-now__cover">
-          <Img id={now.media} sizes={BUILD_LCP} aiLabel="photo" priority class="build__media" />
+          <Img id={buildFrame(manifest, now.media)} sizes={BUILD_LCP} aiLabel="photo" priority class="build__media" />
           <figcaption class="zhk-note">{tp(`Стройка${SEP}${now.title.toLowerCase()}`)}</figcaption>
         </figure>
       )}
@@ -132,7 +133,7 @@ const surf = (i: number) => (i % 2 === 0 ? 'surface--alt' : undefined);
           </header>
           {frame && (
             <figure class="build-month__media">
-              <Img id={frame} sizes={BUILD_WIDE} aiLabel="photo" class="build__media" />
+              <Img id={buildFrame(manifest, frame)} sizes={BUILD_WIDE} aiLabel="photo" class="build__media" />
             </figure>
           )}
           <div class="build-month__body">

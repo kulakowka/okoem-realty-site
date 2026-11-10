@@ -1,10 +1,12 @@
 // Кадры галереи (90 §90.15.6, 30 §30.13.3, 20 §20.14): порядок T13 по kind, рубрики чипов, ряд GalleryStrip T03
-// (6 без {z}-EXT — он в hero, кадры блоков страницы — в конце), формы 4:5 и 3:2 по манифесту: кроп `~4x5`/`~win-4x5`, `~3x2`/`~win-3x2` или
-// мастер нужной пропорции. Чистые функции над манифестом (lib/images, §7.3 А5) — тестам не нужен astro:assets.
+// (6 по порядку T13 без {z}-EXT — он в hero; видов ≤ 2, все рубрики), формы 4:5 и 3:2 по манифесту: кроп `~4x5`/`~win-4x5`,
+// `~3x2`/`~win-3x2` или мастер нужной пропорции. Чистые функции над манифестом (lib/images, §7.3 А5) — тестам не нужен
+// astro:assets.
 import type { ImgPreset, MediaFrame } from '~/lib/images';
 import { GALLERY_KINDS } from '../layout/chrome-data';
 import { FORMS, plural } from '~/lib/plural';
-import type { ProjectId, ZhkView } from '~/types/catalog';
+import { isNature } from '~/lib/catalog/status';
+import type { ProjectId, ViewId, ZhkView } from '~/types/catalog';
 
 export type Manifest = Readonly<Record<string, MediaFrame>>;
 export type GalleryKind = (typeof GALLERY_KINDS)[number];
@@ -60,13 +62,35 @@ export const rubricsOf = (frames: readonly GalleryFrame[]) =>
     return n ? [{ id: r.id, label: r.label, count: n }] : [];
   });
 
+/** Сторона вида из окна по id кадра (`tz-VIEW-water-low` → `water`) */
+const viewSide = (id: string) => /-VIEW-([a-z]+)-/.exec(id)?.[1] ?? '';
+
 /**
- * GalleryStrip T03 (D89 п. 2): 6 по порядку T13 без {z}-EXT; кадры, уже стоящие в блоках страницы (`used`: B04, B02), —
- * в конец ряда (ревью media r1 design: у ВЛ 3 из 4 кадров ленты повторяли «Концепцию», «Двор», «Сервис»)
+ * GalleryStrip T03 (90 §90.15.6, D89 п. 2): до `n` кадров по порядку T13 без {z}-EXT (он в hero). Видов из окна — не больше
+ * 2, по одному на сторону, природные первыми; каждая рубрика галереи — хотя бы одним кадром. Кадры блоков страницы (`used`:
+ * B04, B02) — только если без них рубрика пуста или ленту не набрать (ревью r2 design P1-2, spec P2-4: у ТЗ и ОЯ лента
+ * была из 6 видов из окна, когда кадры страницы уходили в конец)
  */
 export function stripFrames(frames: readonly GalleryFrame[], zhk: ProjectId, used: ReadonlySet<string> = new Set(), n = 6): GalleryFrame[] {
-  const rest = frames.filter((f) => f.id !== `${zhk}-EXT`);
-  return [...rest.filter((f) => !used.has(f.id)), ...rest.filter((f) => used.has(f.id))].slice(0, n);
+  const rank = new Map(frames.map((f, i) => [f.id, i]));
+  const fresh = (f: GalleryFrame) => !used.has(f.id);
+  const nature = (f: GalleryFrame) => isNature(viewSide(f.id) as ViewId);
+  // виды: свежие раньше, природные раньше (сортировка устойчива — дальше порядок T13); одна сторона — один кадр
+  const keep = new Map<string, GalleryFrame>();
+  for (const f of frames
+    .filter((x) => x.kind === 'view')
+    .toSorted((a, b) => Number(!fresh(a)) - Number(!fresh(b)) || Number(!nature(a)) - Number(!nature(b))))
+    if (keep.size < 2 && !keep.has(viewSide(f.id))) keep.set(viewSide(f.id), f);
+  const views = new Set(keep.values());
+  const pool = frames.filter((f) => f.id !== `${zhk}-EXT` && (f.kind !== 'view' || views.has(f)));
+  const pick = new Set<GalleryFrame>();
+  for (const r of RUBRICS) {
+    const rs = pool.filter((f) => f.rubric === r.id);
+    const f = rs.find(fresh) ?? rs[0];
+    if (f && pick.size < n) pick.add(f);
+  }
+  for (const f of [...pool.filter(fresh), ...pool.filter((x) => !fresh(x))]) if (pick.size < n) pick.add(f);
+  return [...pick].toSorted((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
 }
 
 // ── Формы кадра ──
@@ -90,10 +114,16 @@ export function cropFor(m: Manifest, id: string, ratio: '4x5' | '3x2'): string |
 // «>=» в атрибуте ломает разбор тегов postbuild (fixHyphens режет по «>», просьба core) — нижние границы через min-width
 const DESK = '(min-width: 64em)';
 const MOB = '(width < 37.5em)';
+/**
+ * Плитка snap-ленты < 64em (`.zhk-snap li`: min(85 %, 26rem), с 37.5em — min(45 %, 26rem)): потолок 416 px — media-условием
+ * с 32.6em и 61.8em; на планшете 45 %, а не 85vw (820 @2: 1080w вместо 720w, ревью r2 perf P2-1)
+ */
+export const SNAP_TILE =
+  '(min-width:61.8em) 416px, (min-width:37.5em) calc((100vw - 64px) * 0.45), (min-width:32.6em) 416px, calc((100vw - 32px) * 0.85)';
 /** Ряд GalleryStrip (30 §30.9.4): ~4x5 до 64em, 3:2 шире — 540w ≤ 40 КБ */
 export const stripPreset = (m: Manifest, id: string): ImgPreset => ({
   name: 'gallery',
-  sizes: '(min-width:100em) 336px, (min-width:64em) calc((100vw - 152px) / 4), 85vw',
+  sizes: `(min-width:100em) 336px, (min-width:64em) calc((100vw - 152px) / 4), ${SNAP_TILE}`,
   sources: [
     { media: '(width < 64em)', crop: cropFor(m, id, '4x5'), widths: [360, 540, 720, 1080] },
     { media: DESK, crop: cropFor(m, id, '3x2'), widths: [360, 540, 720] },
@@ -159,11 +189,11 @@ export function galleryText(
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} и ${parts.at(-1)}` : (parts[0] ?? '');
   // лид: < 37.5em виден только count («16 изображений» — кадры выше в 1Э, рубрики и так в чипах), rest — шире
   const count = plural(frames.length, FORMS.image).replace(/^./, (c) => c.toUpperCase());
-  const rest = ` ЖК «${z.name}»: ${list}.`;
+  const rest = `ЖК «${z.name}»: ${list}.`;
   return {
     count,
     rest,
-    lead: `${count}${rest}`,
+    lead: `${count} ${rest}`,
     body: [
       'Это визуализации проекта, их создала нейросеть по архитектурному проекту: облик фасадов, материалы и благоустройство в построенном доме могут отличаться.',
       'Вид из окон показан по сторонам дома и высоте этажей — у каждой квартиры свой, дальность горизонта указана в её паспорте вида.',

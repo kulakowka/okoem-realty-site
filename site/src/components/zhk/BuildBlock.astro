@@ -15,6 +15,7 @@ import SectionHeader from '../ui/SectionHeader.astro';
 import { lastBuild } from './construction';
 import { SEP } from './data';
 import { BUILD_HALF, BUILD_WIDE } from './presets';
+import { buildFrame } from './media';
 
 interface Props {
   zhk: ProjectId[];
@@ -49,7 +50,14 @@ const W = 240;
       <div class="build__grid u-track">
         {items.map(({ z, b, hod }) => (
           <article class:list={['build__item', `zhk--${z.id}`]}>
-            {b.media && <Img id={b.media} sizes={items.length === 1 ? BUILD_WIDE : BUILD_HALF} aiLabel="photo" class="build__media" />}
+            {b.media && (
+              <Img
+                id={buildFrame(manifest, b.media)}
+                sizes={items.length === 1 ? BUILD_WIDE : BUILD_HALF}
+                aiLabel="photo"
+                class="build__media"
+              />
+            )}
             <h3 class="build__name">{hod ? <a href={hod}>ЖК «{z.name}»</a> : <>ЖК «{z.name}»</>}</h3>
             <p class="build__date">
               Обновлено <time datetime={b.date}>{dateText(b.date)}</time>

@@ -15,23 +15,30 @@ import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
 import { stage } from '../layout/nav';
 import { cardModel, SEP, slogan, whereLine, zhkChip, zhkHorizon } from './data';
-import { ZHK_LIST } from './presets';
+import { ZHK_COMPACT4, ZHK_LIST } from './presets';
 import PromoChip from './PromoChip.astro';
 import StageBadge from './StageBadge.astro';
 
 /**
- * Сверх §7.3 — `dated` (TODO(core): ратифицировать в ZhkCardProps или класть старты в Base dates каркасом — тогда проп
- * не нужен): страница кладёт salesStarts() и chipStarts() в Base dates.start — бейдж «Старт продаж» и чип не начавшейся
- * акции рисуются парой версий D83. По умолчанию — у feature, grid, list (только T01, T02); compact стоит и на страницах
- * соседей, где стартов в dates нет ([fuse]), menu — в каркасе каждой страницы
+ * Сверх §7.3 (TODO(core): ратифицировать в ZhkCardProps, contracts-v1.N — core r2 берёт вариант (а)):
+ * - `dated` — страница кладёт salesStarts() и chipStarts() в Base dates.start: бейдж «Старт продаж» и чип не начавшейся
+ *   акции рисуются парой версий D83. По умолчанию — у feature, grid, list (только T01, T02); compact стоит и на страницах
+ *   соседей, где стартов в dates нет ([fuse]), menu — в каркасе каждой страницы;
+ * - `cols` — compact в сетке 4 колонки ≥ 64em (T15 catalog): sizes ¼ контейнера (ZHK_COMPACT4), не ⅓ — 360w вместо 540w
  */
-type Props = ZhkCardProps & { dated?: boolean };
-const { zhk, variant, hLevel = 3, priority = false } = Astro.props;
+type Props = ZhkCardProps & { dated?: boolean; cols?: 3 | 4 };
+const { zhk, variant, hLevel = 3, priority = false, cols = 3 } = Astro.props;
 const dated = Astro.props.dated ?? (variant !== 'compact' && variant !== 'menu');
 const s = stage(zhk);
 const H = `h${hLevel}` as const;
 const name = `ЖК «${zhk.name}»`;
-const PRESET = { feature: IMG.zhkFeature, grid: IMG.zhkGrid, list: ZHK_LIST, compact: IMG.zhkCompact, menu: IMG.zhkMenu };
+const PRESET = {
+  feature: IMG.zhkFeature,
+  grid: IMG.zhkGrid,
+  list: ZHK_LIST,
+  compact: cols === 4 ? ZHK_COMPACT4 : IMG.zhkCompact,
+  menu: IMG.zhkMenu,
+};
 const show = variant === 'feature' || variant === 'list';
 const m = variant === 'menu' ? undefined : cardModel(zhk);
 // Акция ЖК — ссылка-чип на правила (70 §70.6.3, ст. 9): одна, идущая или ближайшая (`zhkChip`); после end её прячет

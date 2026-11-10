@@ -2,7 +2,7 @@
 // порядок портфеля, паспорт вида ЖК по полосам, факты карточки, «Где мы строим», подборки (стройка — construction.ts). Компоненты zhk/**
 // читают только отсюда и из каркаса (chrome-data); сырые Lot/Project — нет. ВЛ на сайте — vl-1 (D82).
 import { finishLabel, getCatalog } from '~/lib/catalog/load';
-import { activeOffers, chipOffers, lotStats, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
+import { activeOffers, chipOffers, getQueueLegal, lotStats, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
 import { isNature, promoChip, promoChips } from '~/lib/catalog/status';
 import { areaRange, fromMln, km, NBSP, quarterText } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
@@ -265,6 +265,13 @@ export interface FacetLink {
 const t16 = () => published().filter((p) => p.t === 'T16');
 const facetOf = (p: Pick<Pub, 'ctx'>) => String(p.ctx.facet);
 
+/**
+ * `.rest` H1 T01: «бизнес- и премиум-класса» — висячий дефис U+2011 (postbuild делает из него span.nowrap «бизнес-»), за
+ * ним обычный пробел — на переносе он схлопывается. С U+00A0 браузер переносил после дефиса, и вторая строка на 320
+ * начиналась с пробела (ревью r2 design P2-5). «и» к слову справа привязывает tp(); текст = meta().h1 (гейты нормализуют U+2011)
+ */
+export const homeH1Rest = (rest: string) => rest.replace(/(\p{L})- (и|или) /gu, '$1\u2011 $2 ');
+
 export const heroChips = (): FacetLink[] =>
   HERO_FACETS.flatMap((f) => {
     const p = t16().find((x) => facetOf(x) === f);
@@ -317,6 +324,34 @@ export const chipStarts = (): string[] => [...new Set(portfolioChips().flatMap((
 /** Старты продаж presale-ЖК портфеля — Base dates.start (бейдж-ссылка hero, B14) */
 export const salesStarts = (): string[] => portfolio().flatMap((z) => (z.saleState === 'presale' && z.salesStart ? [z.salesStart] : []));
 
+// ── Срок ввода по очередям (70 §70.7: срок по проектной декларации — у очереди, ревью r2 spec P1-2) ──
+
+/** Сроки ввода очередей в продаже (без concept), по номеру очереди */
+export const queueReady = (z: Pick<ZhkView, 'queues'>): { n: number; quarter: string }[] =>
+  z.queues
+    .map((id) => getQueueLegal(id))
+    .filter((q) => q.saleState !== 'built')
+    .map((q) => ({ n: q.n, quarter: q.readyQuarter }))
+    .toSorted((a, b) => a.n - b.n);
+
+/** Кварталы словами: «II и IV кв. 2027», «IV кв. 2027 и III кв. 2028»; повторы — один раз */
+export function quartersText(qs: readonly string[]): string {
+  const years = new Map<string, string[]>();
+  for (const q of [...new Set(qs)].toSorted()) {
+    const [roman = '', , year = ''] = quarterText(q).split(NBSP);
+    years.set(year, [...(years.get(year) ?? []), roman]);
+  }
+  const and = (xs: readonly string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} и${NBSP}${xs.at(-1)}` : (xs[0] ?? ''));
+  return and([...years].map(([y, rs]) => `${years.size > 1 ? rs.join(', ') : and(rs)}${NBSP}кв.${NBSP}${y}`));
+}
+
+/** Срок ввода для паспорта и текстов: «II кв. 2027»; две очереди — «1-я очередь — II кв. 2027, 2-я — IV кв. 2027» */
+export function readyByQueue(z: Pick<ZhkView, 'queues'>): string {
+  const qs = queueReady(z);
+  if (qs.length < 2) return qs[0] ? quarterText(qs[0].quarter) : '';
+  return qs.map((q, i) => `${q.n}-я${i === 0 ? ' очередь' : ''} — ${quarterText(q.quarter)}`).join(', ');
+}
+
 // ── «Паспорт» B01 (20 §20.3, 30 §30.13.2, D89 п. 3): 6 фактов + <dl> из 4 строк; цен и «в продаже» нет ──
 
 export interface PassportFact {
@@ -337,6 +372,13 @@ const dec = (n: number) => (Number.isInteger(n) ? `${n},0` : String(n).replace('
 export const ceilingText = (c: readonly [number, number]) => `${range(c, dec)}${NBSP}м`;
 const word = (n: number, forms: readonly [string, string, string]) => plural(n, forms).replace(/^\S+\s/, '');
 
+/** «II кв. 2027 по проектной декларации»; две очереди — «по проектной декларации: 1-я очередь — II кв. 2027, 2-я — …» */
+function readyPassport(z: ZhkView): string {
+  const by = readyByQueue(z);
+  if (!by) return '—';
+  return z.queues.length > 1 ? `по проектной декларации: ${by}` : `${by} по проектной декларации`;
+}
+
 /** «Набережная 900 м» → {value «900 м», label «набережная»}: природный факт §2.2 «Фишка» */
 export function natureFact(usp: string): PassportFact {
   const m = /(\d[\d\s]*(?:,\d+)?)\s?(га|км|м)(?![\p{L}])/u.exec(usp);
@@ -345,7 +387,8 @@ export function natureFact(usp: string): PassportFact {
   return { value: `${m[1]!.trim()}${NBSP}${m[2]}`, label: label.charAt(0).toLowerCase() + label.slice(1) };
 }
 
-/** Паспорт ЖК: числа — zhkFacts() (ВЛ = vl-1, D82); ввод — «Сдан в {год}» или квартал по декларации */
+/** Паспорт ЖК: числа — zhkFacts() (ВЛ = vl-1, D82); ввод — «Сдан в {год}» или сроки очередей по декларации (не минимум:
+ *  у ТЗ и ОЯ 2-я очередь — 62–65 % лотов в продаже, ревью r2 spec P1-2) */
 export function passportOf(z: ZhkView): Passport {
   const f = zhkFacts(z.id);
   const houseForms = z.format === 'midrise' ? FORMS.building : HOUSE;
@@ -364,10 +407,7 @@ export function passportOf(z: ZhkView): Passport {
     rows: [
       { dt: 'Класс', dd: CLASS_LABEL[z.class] },
       { dt: 'Отделка', dd: finishLabel(z.finish) },
-      {
-        dt: 'Ввод',
-        dd: built ? `Сдан в ${built.slice(0, 4)}` : f.readyQuarter ? `${quarterText(f.readyQuarter)} по проектной декларации` : '—',
-      },
+      { dt: 'Ввод', dd: built ? `Сдан в ${built.slice(0, 4)}` : readyPassport(z) },
       { dt: 'До МКАД', dd: `${f.minsToMkad.am}${NBSP}мин утром, ${f.minsToMkad.pm}${NBSP}— вечером` },
     ],
   };

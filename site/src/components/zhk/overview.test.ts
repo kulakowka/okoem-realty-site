@@ -2,7 +2,7 @@
 // другие проекты, акции, FAQ ЖК, кадры галереи и формы кадров, локация.
 import { describe, expect, test } from 'vitest';
 import fixture from '~/lib/media.fixture.json';
-import { manifest, type MediaFrame } from '~/lib/images';
+import { IMG, manifest, type MediaFrame } from '~/lib/images';
 import { dateText as dateTextOf, NBSP } from '~/lib/format';
 import { published } from '~/lib/published';
 import { zhkView } from '~/lib/catalog/indexes';
@@ -22,6 +22,7 @@ import {
   type Manifest,
 } from './gallery';
 import { locationOf, poiTag } from './location';
+import { photoPreset, textPreset, textSizes, ZHK_COMPACT4 } from './presets';
 import {
   T03_BLOCKS,
   SALES_OPEN,
@@ -76,11 +77,11 @@ describe('surfaces (20 §20.0, §20.7)', () => {
 });
 
 describe('hero T03 по стадии', () => {
-  test('sale: «от …» = priceFrom, «N в продаже» = free; бейдж «Ввод — {квартал}»', () => {
+  test('sale: «от …» = priceFrom, «N в продаже» = free; бейдж «Ввод — {кварталы очередей}»', () => {
     const f = heroFacts(tz);
     expect(prices(f.parts)).toEqual([tz.priceFrom]);
     expect(f.count).toBe(tz.counts.free);
-    expect(nb(heroStage(tz).text)).toBe('Ввод — II кв. 2027');
+    expect(nb(heroStage(tz).text)).toBe('Ввод — II и IV кв. 2027');
   });
   test('built: «Сдан в {год} · ДКП · …»; бейдж «Сдан · ключи сразу»', () => {
     expect(nb(partsText(heroFacts(sl, '2025').parts))).toMatch(/^Сдан в 2025 · ДКП · /);
@@ -207,6 +208,17 @@ describe('B04: кадры и «Класс в цифрах»', () => {
     expect(textFrames('sl', has).service).toEqual(['sl-POOL']);
     expect(textFrames('sg', has).service).toEqual([]);
   });
+  test('«Архитектура» — th/roof/det, не {z}-EXT (кадр hero, ревью r2 design P2-3); в секции ≤ 2 кадров', () => {
+    const real = (id: string) => !!manifest[id];
+    for (const z of ['vl', 'tz', 'oy', 'sl', 'sg'] as const) {
+      const t = textFrames(z, real);
+      expect(t.architecture).not.toContain(`${z}-EXT`);
+      for (const id of t.architecture) expect(['th', 'roof', 'det']).toContain(manifest[id]?.kind);
+      for (const ids of Object.values(t)) expect(ids.length).toBeLessThanOrEqual(2);
+    }
+    expect(textFrames('sg', real).architecture).toEqual(['sg-TH']);
+    expect(textFrames('tz', real).architecture).toEqual([]);
+  });
   test('«Класс в цифрах» — 6 строк из classSpec', () => {
     expect(classRows(tz).map((r) => r.dt)).toHaveLength(6);
   });
@@ -221,16 +233,42 @@ describe('галерея T13 и GalleryStrip', () => {
     const water = frames.filter((f) => f.id.startsWith('tz-VIEW-water')).map((f) => f.id.split('-').at(-1));
     expect(water).toEqual(['low', 'mid', 'high']);
   });
-  test('рубрики покрывают все кадры; лента — 6 без EXT, кадры блоков страницы — в конце', () => {
+  test('рубрики покрывают все кадры', () => {
     expect(rubricsOf(frames).reduce((s, r) => s + r.count, 0)).toBe(frames.length);
-    const strip = stripFrames(frames, 'tz');
-    expect(strip).toHaveLength(6);
-    expect(strip.map((f) => f.id)).not.toContain('tz-EXT');
-    const used = pageFrames('tz', (id) => !!m[id]);
-    expect(used.has('tz-AER')).toBe(true);
-    const fresh = stripFrames(frames, 'tz', used);
-    const free = frames.filter((f) => f.id !== 'tz-EXT' && !used.has(f.id)).length;
-    expect(fresh.slice(0, Math.min(6, free)).some((f) => used.has(f.id))).toBe(false);
+  });
+  test('лента B21: 6 по порядку T13 без EXT, видов ≤ 2 (стороны разные), все рубрики галереи (ревью r2 design P1-2)', () => {
+    for (const z of ['vl', 'tz', 'oy', 'sl', 'sg'] as const) {
+      const all = galleryFrames(manifest, z);
+      const used = pageFrames(z, (id) => !!manifest[id]);
+      const strip = stripFrames(all, z, used);
+      const ids = strip.map((f) => f.id);
+      expect(strip).toHaveLength(Math.min(6, all.length - 1));
+      expect(ids).not.toContain(`${z}-EXT`);
+      const views = strip.filter((f) => f.kind === 'view');
+      expect(views.length).toBeLessThanOrEqual(2);
+      expect(new Set(views.map((f) => f.id.split('-')[2])).size).toBe(views.length);
+      // порядок T13
+      const rank = (id: string) => all.findIndex((f) => f.id === id);
+      expect(ids.map(rank)).toEqual(ids.map(rank).toSorted((a, b) => a - b));
+      // все рубрики, что есть в галерее (без EXT), хотя бы одним кадром
+      const want = new Set(all.filter((f) => f.id !== `${z}-EXT`).map((f) => f.rubric));
+      expect(new Set(strip.map((f) => f.rubric))).toEqual(want);
+      expect(want.size).toBeGreaterThanOrEqual(3);
+      // кадр страницы — только если в его рубрике нет своего или ленту иначе не набрать
+      const fresh = all.filter((f) => f.id !== `${z}-EXT` && !used.has(f.id) && (f.kind !== 'view' || views.includes(f)));
+      for (const f of strip.filter((x) => used.has(x.id)))
+        expect(fresh.every((x) => strip.includes(x)) || !fresh.some((x) => x.rubric === f.rubric)).toBe(true);
+    }
+  });
+  test('лента ВЛ: рубрика «Холлы и сервис» — повтором кадра B04, если своих кадров нет; виды — природные стороны', () => {
+    const all = galleryFrames(manifest, 'vl');
+    const strip = stripFrames(
+      all,
+      'vl',
+      pageFrames('vl', (id) => !!manifest[id]),
+    );
+    expect(strip.filter((f) => f.rubric === 'servis')).toHaveLength(1);
+    expect(strip.filter((f) => f.kind === 'view').every((f) => !/-yard-/.test(f.id))).toBe(true);
   });
   test('панорама 3 : 1 (desk 3) ≥ 64em — кроп 21:9, у видов ~win-21x9; плитки поменьше — 3:2', () => {
     const view = frames.find((f) => f.kind === 'view' && wideCrop(m, f.id));
@@ -263,7 +301,8 @@ describe('галерея T13 и GalleryStrip', () => {
   test('текст T13: лид — одна фраза (LCP — кадр), тело — раскрытие ИИ; вместе ≥ 60 слов; подсказка — отдельно (html.js)', () => {
     const t = galleryText(tz, frames);
     expect(nb(t.lead)).toMatch(/^20 изображений ЖК «Тихий затон»: /);
-    expect(t.lead).toBe(`${t.count}${t.rest}`);
+    expect(t.lead).toBe(`${t.count} ${t.rest}`);
+    expect(t.rest).toMatch(/^ЖК/);
     expect(nb(t.count)).toBe('20 изображений');
     expect(t.body).toMatch(/нейросеть/);
     expect(t.body).not.toMatch(/Нажмите/);
@@ -351,5 +390,63 @@ describe('сетка T13 без дыр и лайтбокс', () => {
   });
   test('LIGHTBOX — q42 (90 §90.15.3, просьба media r1)', () => {
     expect(LIGHTBOX.q).toBe(42);
+  });
+});
+
+describe('пресеты мест: sizes по раскладке и ряды ширин (ревью r1 perf P2-2, P2-3; r2 perf P2-1)', () => {
+  /** Ширина слота sizes при окне vw (первое подошедшее условие; px, vw, calc с + − × ÷) */
+  const slot = (sizes: string, vw: number) => {
+    for (const part of sizes.split(/,\s*(?![^(]*\))/)) {
+      const m = /^\((min-width|width\s*<)\s*:?\s*([\d.]+)(em|px)\)\s+(.+)$/.exec(part.trim());
+      const len = m ? m[4]! : part.trim();
+      if (m) {
+        const px = Number(m[2]) * (m[3] === 'em' ? 16 : 1);
+        if (m[1] === 'min-width' ? vw < px : vw >= px) continue;
+      }
+      return Function(
+        `return ${len
+          .replace(/^calc/, '')
+          .replace(/(\d+(?:\.\d+)?)vw/g, `($1*${vw}/100)`)
+          .replace(/px/g, '')}`,
+      )() as number;
+    }
+    throw new Error(`[sizes] нет слота при ${vw}: ${sizes}`);
+  };
+  const strip = stripPreset(manifest, 'tz-AER');
+  test('лента B21 и B09 на планшете — 45 % контейнера с потолком 416 px, не 85vw', () => {
+    expect(slot(strip.sizes, 820)).toBeCloseTo((820 - 64) * 0.45, 0);
+    expect(slot(strip.sizes, 1000)).toBe(416);
+    expect(slot(strip.sizes, 412)).toBeCloseTo((412 - 32) * 0.85, 0);
+    expect(slot(strip.sizes, 560)).toBe(416);
+    expect(slot(strip.sizes, 1440)).toBeCloseTo((1440 - 152) / 4, 0);
+    const photo = photoPreset(manifest, 'sl-EXT');
+    expect(slot(photo.sizes, 820)).toBeCloseTo((820 - 64) * 0.45, 0);
+    expect(slot(photo.sizes, 1440)).toBeCloseTo((1440 - 176) / 3, 0);
+    // 820 @2: 340 css × 2 = 680 → 720w (было 1080w)
+    expect(slot(strip.sizes, 820) * 2).toBeLessThan(720);
+  });
+  test('B04: один кадр и пара — ряд с 540w (90 §90.15.3); 48–64em — колонка 1/2', () => {
+    const one = textPreset(manifest, 'tz-YARD', 1, 0);
+    const pair = textPreset(manifest, 'tz-INT1', 2, 1);
+    expect(one.sources.at(-1)?.widths).toEqual([540, 720, 1080, 1440]);
+    expect(pair.sources.at(-1)?.widths).toEqual([540, 720, 1080, 1440]);
+    expect(one.sources[0]?.widths).toEqual([540, 720, 1080]);
+    expect(slot(textSizes(1, 0), 768)).toBeCloseTo((768 - 84) / 2, 0);
+    expect(slot(textSizes(1, 0), 700)).toBe(700 - 64);
+    expect(slot(textSizes(1, 0), 1366)).toBeCloseTo(((1366 - 152) * 7) / 12, 0);
+    expect(slot(textSizes(1, 0), 1100)).toBeCloseTo(((1100 - 104) * 7) / 12, 0);
+    expect(slot(textSizes(2, 1), 820)).toBeCloseTo(((820 - 84) * 7) / 24, 0);
+    expect(slot(textSizes(1, 0, true), 360)).toBeCloseTo(360 * 0.85 - 44, 0);
+    // 1024: одиночный кадр 537 css → 540w (был 720w)
+    expect(slot(textSizes(1, 0), 1024)).toBeLessThanOrEqual(540);
+  });
+  test('ZhkCard compact в 4 колонки — ¼ контейнера: на 1440 плитка 322 css → 360w', () => {
+    expect(slot(ZHK_COMPACT4.sizes, 1440)).toBeCloseTo((1440 - 200) / 4, 0);
+    expect(slot(ZHK_COMPACT4.sizes, 1440)).toBeLessThanOrEqual(360);
+    expect(ZHK_COMPACT4.sources).toEqual(IMG.zhkCompact.sources);
+  });
+  test('в sizes нет min()/max() — их не разбирает сверка budget media', () => {
+    for (const s of [strip.sizes, photoPreset(manifest, 'sl-EXT').sizes, textSizes(2, 0), ZHK_COMPACT4.sizes])
+      expect(s).not.toMatch(/\b(min|max|clamp)\(/);
   });
 });

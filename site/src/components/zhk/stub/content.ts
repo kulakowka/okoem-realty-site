@@ -3,12 +3,12 @@
 // короткие абзацы из данных (не тексты для уникальности 0,8 и 900–1500 слов, 50 §50.13 — их пишет content).
 import { finishLabel, getCatalog } from '~/lib/catalog/load';
 import { zhkFacts } from '~/lib/catalog/indexes';
-import { NBSP, quarterText } from '~/lib/format';
+import { NBSP } from '~/lib/format';
 import { FORMS, plural, pluralForm } from '~/lib/plural';
 import { tp } from '~/lib/typograf';
 import type { ProjectId } from '~/types/catalog';
 import { zhkById } from '../../layout/chrome-data';
-import { byHighway, finishWith } from '../data';
+import { byHighway, finishWith, readyByQueue } from '../data';
 
 export const ZHK_SECTIONS = ['concept', 'architecture', 'yard', 'finish', 'service'] as const;
 export type ZhkSection = (typeof ZHK_SECTIONS)[number];
@@ -57,7 +57,7 @@ export function zhkText(id: ProjectId): Promise<ZhkText> {
       `Квартал собран вокруг природы: ${z.usp.map(lc).join(', ')}. ${
         built
           ? 'Дома уже введены в эксплуатацию: квартиры продаём по договору купли-продажи, ключи — сразу после сделки.'
-          : `Срок ввода по проектной декларации — ${z.readyQuarter ? quarterText(z.readyQuarter) : 'в декларации'}${z.conceptQueues.length ? '; вторая очередь — на стадии проектирования' : ''}.`
+          : `Срок ввода по проектной декларации${z.queues.length > 1 ? ':' : ' —'} ${readyByQueue(z) || 'в декларации'}${z.conceptQueues.length ? '; вторая очередь — на стадии проектирования' : ''}.`
       }`,
     ]),
     architecture: rendered([

@@ -8,13 +8,14 @@
 @layer components {
   .hero--home,
   .hero--zhk {
+    --hero-media: clamp(13rem, 50svh - var(--demo-h) - 1.5rem, 87vw);
     margin-block-start: calc(-1 * var(--header-h)); /* кадр уходит под прозрачную шапку */
   }
   .hero__media {
     position: relative;
     display: block;
     overflow: clip;
-    block-size: clamp(13rem, 50svh - var(--demo-h) - 1.5rem, 87vw);
+    block-size: var(--hero-media);
     border-block-end: 1px solid var(--color-horizon);
     background: var(--color-surface-alt);
   }
@@ -146,16 +147,32 @@
     display: none;
   }
 
-  /* T03 (20 §20.7): бейджи стадии и акции — < 64em на кадре справа под шапкой, ≥ 64em — первой строкой плиты;
-     локация 14/20 → факты 500 16/20 tnum → Dz + Dp → ◀ L + M */
+  /* T03 (20 §20.7, 30 §30.13.1): < 64em бейдж стадии — на кадре ↘ над меткой ИИ ↙ (верх кадра — небо и кровля, 30 §30.1
+     п. 2: колонка бейджей под шапкой закрывала 2 верхних этажа, ревью media r3 P2-1), чип акции — в тексте после фактов;
+     ≥ 64em оба — первой строкой плиты. Локация 14/20 → факты 500 16/20 tnum → ◀ L + M → Dz + Dp */
   .hero__stage {
-    position: absolute;
-    inset: calc(var(--header-h) + var(--space-2)) var(--page-margin) auto auto;
-    z-index: 2;
-    display: flex;
-    flex-direction: column;
-    align-items: end;
-    gap: var(--space-1);
+    display: contents;
+  }
+  @media (width < 64em) {
+    .hero--zhk .hero__plate {
+      display: flex;
+      flex-direction: column;
+    }
+    .hero__stage > :not(.hero__promo) {
+      position: absolute;
+      inset: calc(var(--hero-media) - 44px) var(--page-margin) auto auto;
+      z-index: 2;
+      max-inline-size: calc(100% - 2 * var(--page-margin));
+      translate: 0 -100%;
+    }
+    .hero__promo {
+      order: 1;
+      align-self: start;
+      margin-block-start: var(--space-3);
+    }
+    .hero--zhk :is(.hero__ctas, .hero__legal, .hero__caption) {
+      order: 2;
+    }
   }
   .hero__promo {
     position: relative;
@@ -197,10 +214,11 @@
       display: grid;
       grid-template-columns: 100%;
     }
-    /* ЖК ≥ 64em: подменю (56, непрозрачное) в потоке между шапкой и кадром — кадр уходит под обе: полоски фото между
-       шапкой и подменю нет, H1 выше середины окна 1920 × 1080; до переноса подменю под hero у core (просьба этапа 2) */
-    .hero--zhk {
-      margin-block-start: calc(-1 * (var(--header-h) + var(--subnav-h)));
+    /* ЖК ≥ 64em: кадр — под прозрачной шапкой, подменю — под hero (core, 20 §20.2.5). Пока подменю (56, непрозрачное)
+       стоит над <main> (body > nav) — кадр от его низа: под шапкой просвечивал «призрак» фото над глухой полосой (ревью r2
+       design P2-9г); после переноса правило не сработает само */
+    body > nav ~ main .hero--zhk {
+      margin-block-start: 0;
     }
     .hero__media,
     .hero__wrap {
@@ -239,7 +257,10 @@
       padding-block-start: calc(var(--header-h) + var(--space-9));
     }
     .hero--zhk .hero__wrap {
-      padding-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-6));
+      padding-block-start: calc(var(--header-h) + var(--space-6));
+    }
+    body > nav ~ main .hero--zhk .hero__wrap {
+      padding-block-start: var(--space-6);
     }
     .hero__plate {
       position: relative;
@@ -284,9 +305,10 @@
       inset-block-start: calc(var(--header-h) + var(--space-6));
     }
     .hero__stage {
-      position: static;
+      display: flex;
       flex-flow: row wrap; /* чип акции переносится, а не вылезает за плиту 5/12 (1280, ревью media r2) */
       align-items: center;
+      gap: var(--space-1);
       margin-block-end: var(--space-4);
     }
     /* Метка ИИ ↘ (30 §30.13.1): слева снизу кадр закрыт плитой */

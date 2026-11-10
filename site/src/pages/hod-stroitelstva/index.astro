@@ -2,13 +2,14 @@
 // T24 «Ход строительства» — хаб (20 §20.13, D47, D82, D100): Text hero раздела — крошки → H1 (крупный: LCP — h1,
 // templates.json) → лид → табло ЖК (строка на ЖК в порядке портфеля → T11 · T03 · T13); 1 «Строятся» — B08 × ТЗ, ОЯ ·
 // 2 ВЛ — «Ввод — {quarter} по декларации», без фото, vl-2 — фраза D10 в [data-queue-status=concept] · 3 «Сданы» — СГ,
-// СЛ → T13 · 4 «План и факт ввода» → /o-kompanii/#sdannye · 5 B14 subscribe на dark. ≥ 100 слов из данных.
+// СЛ → T13, кадр {z}-EXT шапкой карточки · 4 «План и факт ввода» → /o-kompanii/#sdannye · 5 B14 subscribe на dark. ≥ 100 слов из данных.
 import Base from '~/layouts/Base.astro';
 import '~/styles/zhk/critical/text.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import '~/styles/zhk/critical/build.css';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Icon from '~/components/ui/Icon.astro';
+import Img from '~/components/ui/Img.astro';
 import SectionHeader from '~/components/ui/SectionHeader.astro';
 import BuildBlock from '~/components/zhk/BuildBlock.astro';
 import ConceptNote from '~/components/zhk/ConceptNote.astro';
@@ -16,6 +17,7 @@ import HubTitle from '~/components/zhk/HubTitle.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { builtYears, hubRow } from '~/components/zhk/construction';
 import { portfolio } from '~/components/zhk/data';
+import { builtCardPreset } from '~/components/zhk/presets';
 import { companyFacts } from '~/lib/catalog/indexes';
 import { FORMS, plural } from '~/lib/plural';
 import { manifest } from '~/lib/images';
@@ -100,6 +102,9 @@ const lede = `В стройке — ${plural(building.length, FORMS.complex)}. �
         <ul class="build-done__list" role="list">
           {built.map((r) => (
             <li class="build-done__item">
+              {has(`${r.zhk.id}-EXT`) && (
+                <Img id={`${r.zhk.id}-EXT`} sizes={builtCardPreset(manifest, `${r.zhk.id}-EXT`)} aiLabel="photo" class="build-done__img" />
+              )}
               <h3>
                 <a href={href(r)}>{tp(`ЖК «${r.zhk.name}»`)}</a>
               </h3>

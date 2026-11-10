@@ -285,27 +285,21 @@
     }
   }
 
-  /* ── Портфель T02: фильтр стадий на :has() без JS (20 §20.6 блок 1), list стопкой через 48 ── */
+  /* ── Портфель T02: фильтр стадий на :has() без JS (20 §20.6 блок 1; чипы — последними в hero), list стопкой через 48 ── */
+  .zhk-pf {
+    padding-block-start: var(--space-7);
+  }
   .zhk-list {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-9);
-    margin: var(--space-7) 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
-  .zhk-filter {
-    min-inline-size: 0; /* у fieldset по умолчанию min-content — ряд чипов выдавливал страницу */
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .zhk-filter > div {
-    margin-block-start: var(--space-2);
-  }
-  .zhk-pf:has([value='sale']:checked) .zhk-list > :not(.zhk-list__item--sale),
-  .zhk-pf:has([value='built']:checked) .zhk-list > :not(.zhk-list__item--built),
-  .zhk-pf:has([value='presale']:checked) .zhk-list > :not(.zhk-list__item--presale) {
+  main:has([name='stage'][value='sale']:checked) .zhk-list > :not(.zhk-list__item--sale),
+  main:has([name='stage'][value='built']:checked) .zhk-list > :not(.zhk-list__item--built),
+  main:has([name='stage'][value='presale']:checked) .zhk-list > :not(.zhk-list__item--presale) {
     display: none;
   }
 
@@ -1079,7 +1073,7 @@
     display: block;
   }
 
-  /* B04 «Текст»: проза 66ch + кадр (два — второй меньше, < 37.5em скрыт) + «Класс в цифрах» */
+  /* B04 «Текст»: проза 66ch + кадр (два — второй меньше, < 37.5em скрыт; у каждого своя подпись) + «Класс в цифрах» */
   .zhk-txt__prose p {
     margin-block-end: var(--space-4);
     color: var(--color-text-2);
@@ -1087,7 +1081,12 @@
   }
   .zhk-txt__media {
     display: grid;
+    align-items: start;
     gap: var(--gutter);
+  }
+  .zhk-txt__media figure {
+    display: grid;
+    gap: var(--space-2);
     margin: 0;
   }
   .zhk-txt__media figcaption {
@@ -1095,7 +1094,7 @@
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
   }
-  .zhk-txt__media > a {
+  .zhk-txt__media figure > a {
     display: block;
   }
   .zhk-txt__media--2 > :nth-child(2) {
@@ -1236,38 +1235,31 @@
   @media (width >= 37.5em) {
     .zhk-txt__media--2 {
       grid-template-columns: 3fr 2fr;
-      align-items: end;
     }
     .zhk-txt__media--2 > :nth-child(2) {
-      display: block;
-    }
-    .zhk-txt__media--2 figcaption {
-      grid-column: 1 / -1;
+      display: grid;
     }
     .zhk-snap li {
       flex-basis: min(45%, 26rem);
     }
   }
-  @media (width >= 64em) {
+  /* С 48rem (секция-контейнер во всю ширину; медиазапросы — только 37.5 · 64 · 80em; em у контейнера — его кегль, поэтому
+     rem) — две колонки 1/2 + 1/2: планшет
+     одной колонкой был длиннее телефона (ТЗ 768 — 17 745 px, ревью r2 design P2-7); ≥ 64em — 5/12 + 7/12. --wide: кадр
+     или схема — слева (DOM — текст первым у B04 flip, B05 и B06). Карточки трио < 37.5em уже 48em — одной колонкой */
+  :has(> .zhk-split) {
+    container-type: inline-size;
+  }
+  @container (width >= 48rem) {
     .zhk-split {
-      grid-template-columns: 5fr 7fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: center;
-      gap: var(--gutter);
+      gap: var(--space-7);
     }
-    .zhk-split:not(.zhk-split--wide) > :first-child {
-      padding-inline-end: var(--space-8);
-    }
-    .zhk-split--wide {
-      grid-template-columns: 7fr 5fr;
-    }
-    /* --wide: кадр или схема — слева (order: DOM текст первым у B04 flip и B06), текст справа с полем к кадру */
     .zhk-split--wide > :is(.zhk-map, .zhk-txt__media) {
       order: -1;
     }
-    .zhk-split--wide > :not(.zhk-map, .zhk-txt__media) {
-      padding-inline: var(--space-8) 0;
-    }
-    /* пара B04: первый кадр — во всю колонку 7/12 (как «Двор»), второй — под ним на 7/12 справа */
+    /* пара B04: первый кадр — во всю колонку (как «Двор»), второй — под ним на 7/12 справа */
     .zhk-txt__media--2 {
       grid-template-columns: 5fr 7fr;
     }
@@ -1276,6 +1268,21 @@
     }
     .zhk-txt__media--2 > :nth-child(2) {
       grid-column: 2;
+    }
+  }
+  @media (width >= 64em) {
+    .zhk-split {
+      grid-template-columns: 5fr 7fr;
+      gap: var(--gutter);
+    }
+    .zhk-split:not(.zhk-split--wide) > :first-child {
+      padding-inline-end: var(--space-8);
+    }
+    .zhk-split--wide {
+      grid-template-columns: 7fr 5fr;
+    }
+    .zhk-split--wide > :not(.zhk-map, .zhk-txt__media) {
+      padding-inline: var(--space-8) 0;
     }
     .zhk-txt__spec {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1309,6 +1316,36 @@
     }
     .build--one .build__item > :not(.build__media) {
       padding-inline-start: var(--space-8);
+    }
+  }
+  /* B04 без кадра («Архитектура» без th/roof/det, ревью r2 design P2-3): с 48em — текст слева, «Класс в цифрах» справа
+     на месте кадра, значения — SS4 */
+  @container (width >= 48rem) {
+    .zhk-split.zhk-split--solo {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .zhk-split.zhk-split--solo > .zhk-txt__body {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center;
+      column-gap: var(--space-7);
+      padding: 0;
+    }
+    .zhk-split--solo .zhk-txt__body > * {
+      grid-column: 1;
+    }
+    .zhk-split--solo .zhk-txt__spec {
+      grid-area: 1 / 2 / span 2;
+      margin: 0;
+    }
+    .zhk-split--solo .zhk-txt__spec dd {
+      font: 400 var(--fs-h4) / var(--lh-h4) var(--font-serif);
+    }
+  }
+  @media (width >= 64em) {
+    .zhk-split.zhk-split--solo > .zhk-txt__body {
+      grid-template-columns: 5fr 7fr;
+      column-gap: calc(var(--gutter) + var(--space-8));
     }
   }
 }

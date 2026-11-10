@@ -26,7 +26,11 @@
   .gal:has([value='vid']:checked) .gal__item:not(.gal__item--vid) {
     display: none;
   }
-  /* без JS кнопки кадров ничего не делают — подсказки нет (20 §20.23); < 37.5em лид — число, рубрики в чипах */
+  /* подсказка — под чипами, до сетки (ревью r2 design P2-9а); без JS кнопки кадров ничего не делают — её нет (20 §20.23);
+     < 37.5em лид — число, рубрики в чипах */
+  .gal__hint {
+    margin-block: calc(-1 * var(--space-3)) var(--space-5);
+  }
   html:not(.js) .gal__hint {
     display: none;
   }

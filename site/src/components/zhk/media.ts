@@ -36,3 +36,10 @@ const isVideo = (x: unknown): x is VideoRecord => {
 };
 /** V1 из манифеста; нет записи (до media) — undefined: hero без острова и кнопки */
 export const videoOf = (m: Record<string, unknown>, id = 'V1'): VideoRecord | undefined => (isVideo(m[id]) ? m[id] : undefined);
+
+/**
+ * Кадр месяца стройки (B08, T11): кроп `{id}~16x9` со сдвигом (`.x563y101.` в имени файла — media кадрирует корпуса у
+ * месяцев «как соседний»: tz-BUILD-4, oy-BUILD-3), иначе мастер — месяцы не повторяют друг друга (просьба media r2 п. 3)
+ */
+export const buildFrame = (m: Readonly<Record<string, { src?: string } | undefined>>, id: string): string =>
+  /\.x\d+y\d+\./.test(m[`${id}~16x9`]?.src ?? '') ? `${id}~16x9` : id;

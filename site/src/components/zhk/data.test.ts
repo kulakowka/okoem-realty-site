@@ -1,6 +1,7 @@
 // Данные витрин complex: порядок портфеля, паспорт вида по полосам, факты карточки, подборки, «Паспорт».
 import { describe, expect, test } from 'vitest';
-import { NBSP } from '~/lib/format';
+import { NBSP, quarterText } from '~/lib/format';
+import { heroStage } from './overview';
 import { chipOffers, zhkView } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
 import {
@@ -21,6 +22,9 @@ import {
   passportOf,
   portfolio,
   portfolioOrder,
+  quartersText,
+  queueReady,
+  readyByQueue,
   saleArea,
   salesStarts,
   tiles,
@@ -221,14 +225,39 @@ describe('«Паспорт»', () => {
     expect(natureFact('Набережная 900 м')).toEqual({ value: `900${NBSP}м`, label: 'набережная' });
     expect(natureFact('Лесной овраг 14 га с ручьём')).toEqual({ value: `14${NBSP}га`, label: 'лесной овраг с ручьём' });
   });
-  test('ТЗ: 6 корпусов, квартир по данным, ввод — квартал по декларации; ВЛ — только vl-1', () => {
+  test('ТЗ: 6 корпусов, квартир по данным, ввод — сроки обеих очередей по декларации; ВЛ — только vl-1', () => {
     const tz = passportOf(zhkView('tz'));
     expect(tz.facts).toHaveLength(6);
     expect(tz.facts[0]).toEqual({ value: '6', label: 'корпусов' });
-    expect(nb(tz.rows[2]!.dd)).toMatch(/^I{1,3}V? кв\. 20\d{2} по проектной декларации$/);
+    expect(nb(tz.rows[2]!.dd)).toBe('по проектной декларации: 1-я очередь — II кв. 2027, 2-я — IV кв. 2027');
     const vl = passportOf(zhkView('vl'));
     expect(vl.facts[2]).toEqual({ value: '90 + 12', label: 'квартир и таунхаусов' });
+    expect(nb(vl.rows[2]!.dd)).toMatch(/^I{1,3}V? кв\. 20\d{2} по проектной декларации$/);
     expect(passportOf(zhkView('sg')).rows[2]!.dd).toMatch(/^Сдан в 20\d{2}$/);
+  });
+  test('срок ввода ЖК из ≥ 2 очередей: паспорт и hero называют кварталы всех очередей (70 §70.7, ревью r2 spec P1-2)', () => {
+    for (const z of portfolio().filter((x) => x.saleState === 'sale' && x.queues.length > 1)) {
+      const qs = queueReady(z);
+      expect(qs.length).toBeGreaterThan(1);
+      const dd = nb(passportOf(z).rows[2]!.dd);
+      const hero = nb(heroStage(z).text);
+      for (const q of qs) {
+        expect(dd).toContain(`${q.n}-я`);
+        expect(dd).toContain(nb(quarterText(q.quarter)));
+        const [roman, , year] = nb(quarterText(q.quarter)).split(' ');
+        expect(hero).toMatch(new RegExp(`[ —]${roman}[ ,]`));
+        expect(hero).toContain(String(year));
+      }
+    }
+    expect(nb(heroStage(zhkView('tz')).text)).toBe('Ввод — II и IV кв. 2027');
+    expect(nb(heroStage(zhkView('oy')).text)).toBe('Ввод — IV кв. 2027 и III кв. 2028');
+  });
+  test('кварталы словами: один год — «II и IV кв.», разные годы — каждый со своим, повторы — один раз', () => {
+    expect(nb(quartersText(['2027-Q4', '2027-Q2', '2027-Q2']))).toBe('II и IV кв. 2027');
+    expect(nb(quartersText(['2028-Q3', '2027-Q4']))).toBe('IV кв. 2027 и III кв. 2028');
+    expect(nb(quartersText(['2027-Q1']))).toBe('I кв. 2027');
+    expect(nb(readyByQueue(zhkView('oy')))).toBe('1-я очередь — IV кв. 2027, 2-я — III кв. 2028');
+    expect(nb(readyByQueue(zhkView('vl')))).toMatch(/^I{1,3}V? кв\. 20\d{2}$/);
   });
 });
 

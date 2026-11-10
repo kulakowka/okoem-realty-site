@@ -1,15 +1,15 @@
 ---
-// B04 «Текст» (20 §20.3, §20.7): секция content/zhk 80–200 слов + 1–2 кадра; ≥ 64em — текст 5/12 + кадр 7/12,
-// сторона чередуется (flip); < 37.5em — кадр ~4x5 сверху (интерьер, двор), шире — 3:2 / ~21x9 (IMG.interior). Слот —
-// «Класс в цифрах» (Архитектура). Подпись кадра — caption манифеста (мебель, отделка, D82). Кадр — ссылка на него в T13
-// (`gallery`, как B21/B09). `card` — секция карточкой snap-ряда «Архитектура · Отделка · Сервис» T03 < 37.5em: кадр 3:2
-// (короче 4:5 на 160 px), ширина карточки.
-import { IMG, manifest, type ImgPreset } from '~/lib/images';
+// B04 «Текст» (20 §20.3, §20.7): секция content/zhk 80–200 слов + 0–2 кадра (каждый — figure со своей подписью);
+// ≥ 48em — текст и кадр в две колонки (≥ 64em — 5/12 + 7/12), сторона чередуется (flip); < 37.5em — кадр ~4x5 сверху
+// (интерьер, двор), шире — 3:2 (IMG.interior); без кадра — текст во всю ширину (`--solo`). Слот — «Класс в цифрах»
+// (Архитектура). Подпись — caption манифеста (мебель, отделка, D82). Кадр — ссылка на него в T13 (`gallery`, как
+// B21/B09). `card` — секция карточкой snap-ряда «Архитектура · Отделка · Сервис» T03 < 37.5em: кадр 3:2 (короче 4:5 на
+// 160 px), ширина карточки.
+import { manifest } from '~/lib/images';
 import { tp } from '~/lib/typograf';
 import Img from '../ui/Img.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
-import { cropFor } from './gallery';
-import { textSizes } from './presets';
+import { textPreset } from './presets';
 
 interface Props {
   id: string;
@@ -28,51 +28,39 @@ interface Props {
 const { id, eyebrow, title, html, frames, surface, flip = false, hLevel = 2, gallery, card = false } = Astro.props;
 const hid = `${id}-h`;
 const shown = frames.filter((f) => manifest[f]).slice(0, 2);
-// Пресет B04 (30 §30.9.4): < 37.5em ~4x5, шире — мастер 3:2 или ~3x2 (виды 16:9 — их кроп); sizes — по месту кадра
-const preset = (f: string, i: number): ImgPreset => ({
-  ...IMG.interior,
-  sizes: textSizes(shown.length > 1 ? 2 : 1, i === 0 ? 0 : 1, card),
-  sources: [
-    card
-      ? { media: '(width < 37.5em)', crop: cropFor(manifest, f, '3x2'), widths: [360, 540, 720] }
-      : { media: '(width < 37.5em)', crop: cropFor(manifest, f, '4x5'), widths: [540, 720, 1080] },
-    // пара: ряд с 540w (90 §90.15.3) — второй кадр 270–443 css брал 720w (ревью r1 perf P2-3)
-    {
-      media: '(min-width: 37.5em)',
-      crop: cropFor(manifest, f, '3x2'),
-      widths: shown.length > 1 ? [540, 720, 1080, 1440] : [720, 1080, 1440],
-    },
-  ],
-});
-const caption = shown.map((f) => manifest[f]?.caption).find(Boolean);
+const preset = (f: string, i: number) => textPreset(manifest, f, shown.length > 1 ? 2 : 1, i === 0 ? 0 : 1, card);
 // M2 «шторка» клипует свой бокс (overflow: clip): у кадра-ссылки — на самой ссылке, иначе кольцо фокуса срезала бы
-// figure (30 §30.6); без ссылок — на figure целиком
+// figure (30 §30.6); без ссылки — на figure. В паре шторка только у первого кадра: frame ≤ 6 на странице (40 §40.6.3,
+// [motion-scope]: у ВЛ было 8)
 const linked = (f: string) => !!gallery?.ids.has(f);
+// подпись — у каждого кадра своя (caption манифеста: мебель, отделка, D82), под ним, а не одна на пару: «Чистовая за
+// доплату» стояла под кадром предчистовой (ревью r2 spec P1-1, 90 §90.0 п. 8)
+const frame = shown.map((f, i) => ({ id: f, i, caption: manifest[f]?.caption, reveal: i === 0 }));
+const pair = frame.length > 1;
 ---
 
 <section class:list={['zhk-txt', 'section', surface === 'alt' && 'surface--alt', flip && 'zhk-txt--flip']} id={id} aria-labelledby={hid}>
-  <div class:list={['container', 'zhk-split', flip && 'zhk-split--wide']}>
+  <div class:list={['container', 'zhk-split', flip && 'zhk-split--wide', !frame.length && 'zhk-split--solo']}>
     <div class="zhk-txt__body">
       <SectionHeader id={hid} eyebrow={eyebrow} title={title} hLevel={hLevel} />
       <div class="zhk-txt__prose" set:html={html} />
       <slot />
     </div>
-    {shown.length > 0 && (
-      <figure
-        class:list={['zhk-txt__media', shown.length > 1 && 'zhk-txt__media--2']}
-        data-reveal={shown.some(linked) ? undefined : 'frame'}
-      >
-        {shown.map((f, i) =>
-          gallery && linked(f) ? (
-            <a href={`${gallery.href}#${f}`} data-reveal="frame">
-              <Img id={f} sizes={preset(f, i)} />
-            </a>
-          ) : (
-            <Img id={f} sizes={preset(f, i)} />
-          ),
-        )}
-        {caption && <figcaption>{tp(caption)}</figcaption>}
-      </figure>
+    {frame.length > 0 && (
+      <div class:list={['zhk-txt__media', pair && 'zhk-txt__media--2']}>
+        {frame.map((f) => (
+          <figure data-reveal={f.reveal && !linked(f.id) ? 'frame' : undefined}>
+            {linked(f.id) ? (
+              <a href={`${gallery?.href}#${f.id}`} data-reveal={f.reveal ? 'frame' : undefined}>
+                <Img id={f.id} sizes={preset(f.id, f.i)} />
+              </a>
+            ) : (
+              <Img id={f.id} sizes={preset(f.id, f.i)} />
+            )}
+            {f.caption && <figcaption>{tp(f.caption)}</figcaption>}
+          </figure>
+        ))}
+      </div>
     )}
   </div>
 </section>

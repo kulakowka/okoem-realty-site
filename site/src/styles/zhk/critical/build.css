@@ -198,6 +198,17 @@
   .build-done__item p {
     color: var(--color-text-muted);
   }
+  /* кадр готового ЖК шапкой карточки — до краёв, под ним заголовок-ссылка (растяжка — на всю карточку) */
+  .build-done__img {
+    display: block;
+    margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-6)) var(--space-3);
+    border-radius: var(--r-card) var(--r-card) 0 0;
+    overflow: clip;
+  }
+  .build-done__img img {
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+  }
   .build-done__go {
     display: inline-flex;
     align-items: center;

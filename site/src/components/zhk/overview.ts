@@ -9,7 +9,7 @@ import { FORMS, plural } from '~/lib/plural';
 import { facetLabel, ifPublished } from '~/lib/published';
 import { url, type Tip } from '~/lib/routes';
 import type { Poi, ProjectId, Promo, ViewId, ZhkView } from '~/types/catalog';
-import { byHighway, finishWith, portfolio, SEP, zhkHorizon } from './data';
+import { byHighway, finishWith, portfolio, quartersText, queueReady, SEP, zhkHorizon } from './data';
 
 /** Текст с ценами: строки — как есть, `{price}` — `<span data-price>` (D105, [price-attr]) */
 export type Part = string | { price: number; text: string };
@@ -84,13 +84,15 @@ export function heroFacts(z: ZhkView, builtYear?: string): HeroFacts {
   return { parts: [...head, ...(z.priceFrom === null ? [] : [money(z.priceFrom), SEP])], count: z.counts.free };
 }
 
-/** Бейдж стадии hero: sale — «Ввод — {quarter}», built — «Сдан · ключи сразу», «Старт продаж {date}» — когда brand даёт
- *  `zhkStage()` (presale и 30 дней после старта, 30 §30.10), после старта — «Продажи 1-й очереди открыты» (70 §70.6.4 п. 2) */
+/** Бейдж стадии hero: sale — «Ввод — {кварталы всех очередей}», built — «Сдан · ключи сразу», «Старт продаж {date}» —
+ *  когда brand даёт `zhkStage()` (presale и 30 дней после старта, 30 §30.10), после старта — «Продажи 1-й очереди
+ *  открыты» (70 §70.6.4 п. 2). Две очереди — оба квартала («Ввод — II и IV кв. 2027»), не минимум (ревью r2 spec P1-2) */
 export function heroStage(z: ZhkView): { kind: 'neutral' | 'ok' | 'brand'; icon?: string; text: string; after?: string; date?: string } {
   if (z.saleState === 'built') return { kind: 'ok', icon: 'key-round', text: 'Сдан · ключи сразу' };
   if (zhkStage(z)?.kind === 'brand' && z.salesStart)
     return { kind: 'brand', text: `Старт продаж ${dayMonth(z.salesStart)}`, after: SALES_OPEN_SHORT, date: z.salesStart };
-  return { kind: 'neutral', icon: 'hard-hat', text: z.readyQuarter ? `Ввод — ${quarterText(z.readyQuarter)}` : 'Строится' };
+  const qs = queueReady(z).map((q) => q.quarter);
+  return { kind: 'neutral', icon: 'hard-hat', text: qs.length ? `Ввод — ${quartersText(qs)}` : 'Строится' };
 }
 
 // ── presale до и после старта продаж (D83, 70 §70.3.5, §70.6.4 п. 2): в SSR — обе версии, data-before / data-after ──
@@ -303,14 +305,10 @@ export const poiSource = (zhk: ProjectId) => {
   const s = poiOf(zhk)[0]?.source;
   return s ? `${s.title}, ${s.method}, ${dateText(s.asOf)}` : '';
 };
-/**
- * Дата оценки дороги до МКАД (70 §70.7 «оценка по Яндекс Картам на {date:text}»): у `minsToMkad` своей даты нет (просьба
- * data) — дата оценки POI того же ЖК (тот же источник, «Рядом» T12), иначе дата каталога
- */
-export const roadAsOf = (zhk: ProjectId) => poiOf(zhk)[0]?.source.asOf ?? asOf();
-/** «Яндекс Карты, вт–чт, медиана 4 недель, 7:30 и 19:00 — оценка на 1 ноября 2026, не гарантия» (B06, T12) */
-export const roadNote = (z: Pick<ZhkView, 'id' | 'minsToMkad'>) =>
-  `${z.minsToMkad.method.replace(/\s*\(оценка\)$/u, '')}${NBSP}— оценка на ${dateText(roadAsOf(z.id))}, не гарантия`;
+/** «Яндекс Карты, вт–чт, медиана 4 недель, 7:30 и 19:00 — оценка на 29 октября 2026, не гарантия» (B06, T12): дата — своя
+ *  у оценки дороги (`minsToMkad.asOf`, 70 §70.7; ревью data r3), не дата POI */
+export const roadNote = (z: Pick<ZhkView, 'minsToMkad'>) =>
+  `${z.minsToMkad.method.replace(/\s*\(оценка\)$/u, '')}${NBSP}— оценка на ${dateText(z.minsToMkad.asOf)}, не гарантия`;
 
 // ── B12 «Другие проекты»: 2–3 ЖК, сначала того же класса (50 §50.12) ──
 
@@ -403,7 +401,7 @@ export function zhkFaq(z: ZhkView): FaqQa[] {
     {
       q: `Сколько ехать от ${n} до МКАД?`,
       a: [
-        `${z.km}${NBSP}км ${byHighway(z.highway)}: утром около ${z.minsToMkad.am}${NBSP}мин, вечером — около ${z.minsToMkad.pm}. Это оценка по Яндекс Картам на ${dateText(roadAsOf(z.id))}, не гарантия.`,
+        `${z.km}${NBSP}км ${byHighway(z.highway)}: утром около ${z.minsToMkad.am}${NBSP}мин, вечером — около ${z.minsToMkad.pm}. Это оценка по Яндекс Картам на ${dateText(z.minsToMkad.asOf)}, не гарантия.`,
       ],
     },
     {
@@ -436,22 +434,26 @@ export function classRows(z: Pick<ZhkView, 'classSpec'>): { dt: string; dd: stri
   ];
 }
 
-/** Кадры секций B04 по 90 §90.8.2 (есть в манифесте — решает страница): концепция · двор · архитектура · отделка · сервис */
+/**
+ * Кадры секций B04 по 90 §90.8 (есть в манифесте — решает страница; не больше 2 — их и показывает TextBlock): концепция ·
+ * двор · архитектура · отделка · сервис. «Архитектура» — только `th`/`roof`/`det`: {z}-EXT — кадр hero, ZhkCard, OG и B09,
+ * а не B04 (ревью r2 design P2-3: у ТЗ, ОЯ, СЛ тот же мастер, что hero, у СЛ — трижды); нет их — секция без кадра
+ */
 export function textFrames(
   zhk: ProjectId,
   has: (id: string) => boolean,
 ): Record<'concept' | 'yard' | 'architecture' | 'finish' | 'service', string[]> {
-  const f = (...ids: string[]) => ids.filter(has);
+  const f = (...ids: string[]) => ids.filter(has).slice(0, 2);
   const fin = ['FIN-pre', 'FIN-final', 'FIN-shell'].map((s) => `${zhk}-${s}`).find(has);
   return {
     concept: f(`${zhk}-AER`, ...(zhk === 'tz' ? ['tz-PIER'] : [])),
     yard: f(`${zhk}-YARD`),
-    architecture: zhk === 'vl' ? f('vl-ROOF', 'vl-DET') : zhk === 'sg' ? f('sg-TH') : f(`${zhk}-EXT`),
+    architecture: f(`${zhk}-ROOF`, `${zhk}-DET`, `${zhk}-TH`),
     finish: f(`${zhk}-INT1`, ...(fin ? [fin] : [])),
     service: f(zhk === 'sl' ? 'sl-POOL' : `${zhk}-LOBBY`),
   };
 }
 
-/** Кадры блоков T03 — B04 (секции) и B02 (вид полосы high): GalleryStrip ставит их в конец ленты, не повторяет */
+/** Кадры блоков T03 — B04 (секции) и B02 (вид полосы high): GalleryStrip берёт их, только если иначе рубрика пуста */
 export const pageFrames = (zhk: ProjectId, has: (id: string) => boolean): Set<string> =>
   new Set([...Object.values(textFrames(zhk, has)).flat(), `${zhk}-VIEW-${zhkHorizon(zhk).side}-high`]);

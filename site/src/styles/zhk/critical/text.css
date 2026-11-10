@@ -82,6 +82,16 @@
   .docs-nav {
     margin-block-start: var(--space-6);
   }
+  .docs-nav__br {
+    display: none;
+  }
+  /* T02: чипы стадий — последними в hero (< 64em — под Dz, ≥ 64em — под ◀) */
+  .zhk-filter {
+    min-inline-size: 0; /* у fieldset по умолчанию min-content — ряд чипов выдавливал страницу */
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    border: 0;
+  }
   /* фокус в ленте чипов (track-focus core, inline: nearest) — с полем под кольцо 5 px (30 §30.6) */
   .docs-nav a {
     scroll-margin-inline: var(--space-3);
@@ -90,27 +100,37 @@
     .hero--hub {
       padding-block-end: var(--space-10);
     }
-    /* T02: H1 во всю ширину, под ним лид и ◀ — 7/12, Dz + Dp — 5/12 справа (длинная Dz не толкает портфель из 1Э) */
+    /* T02: H1 во всю ширину, под ним лид, ◀ и чипы — 7/12, Dz + Dp — 5/12 справа (длинная Dz не толкает портфель из 1Э;
+       чипы — в пустоту под ◀, ревью r2 design P2-6) */
     .hero__plate--split {
       display: grid;
-      grid-template: auto auto 1fr / minmax(0, 7fr) minmax(0, 5fr);
+      grid-template: auto auto auto auto 1fr / minmax(0, 7fr) minmax(0, 5fr);
       align-items: start;
       column-gap: var(--gutter);
     }
     .hero__plate--split > * {
       grid-column: 1;
     }
+    .hero__plate--split > .zhk-filter {
+      margin: 0;
+    }
     .hero__plate--split > .hero__h1 {
       grid-column: 1 / -1;
     }
     .hero__plate--split > .hero__legal {
-      grid-area: 2 / 2 / span 2;
+      grid-area: 2 / 2 / span 4;
       margin-block-start: var(--space-2); /* + поле Dz 12 — вровень с лидом */
       padding-inline-start: var(--space-8);
     }
-    /* чипы-якоря /dokumenty/ — в две строки, а не обрезанной лентой без маски (ревью r1 design P2-26) */
+    /* чипы-якоря /dokumenty/ — в две строки, а не обрезанной лентой без маски (ревью r1 design P2-26): ЖК — первой,
+       «Типовые договоры · Гарантии» — второй (на 1024 «Гарантии» оставались одни, ревью r2 design P2-9б) */
     .docs-nav > div {
       flex-wrap: wrap;
+    }
+    .docs-nav__br {
+      display: block;
+      flex-basis: 100%;
+      margin-block-start: calc(-1 * var(--space-2)); /* пустая строка переноса не добавляет второй gap */
     }
   }
 }
