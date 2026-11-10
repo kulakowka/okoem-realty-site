@@ -271,18 +271,23 @@
   }
 
   /* Схема этажа и блока ТХ (30 §30.14.2, §30.3.3, 40 §40.7.4): вписана в бокс панели, номера 12 px × --plan-k
-     (≥ 720 — 0,55: в ячейках ≈ 200 × 100 номер ≈ 17 px, ревью plans r1 P2-4) */
+     (< 290 — 1,16: бокс 288 на 320 px, номер 12 px, а не 10,3; ≥ 720 — 0,55: в ячейках ≈ 200 × 100 номер ≈ 17 px) */
   .plan-floor {
     container: plan-fl / inline-size;
     inline-size: 100%;
     block-size: 100%;
   }
   .plan-fl {
-    --plan-k: 1;
+    --plan-k: 1.16;
     display: block;
     inline-size: 100%;
     block-size: 100%;
     font-family: var(--font-sans);
+  }
+  @container plan-fl (min-width: 290px) {
+    .plan-fl {
+      --plan-k: 1;
+    }
   }
   @container plan-fl (min-width: 480px) {
     .plan-fl {
@@ -334,18 +339,12 @@
     stroke: var(--stone-600);
     stroke-dasharray: 3 2;
   }
-  /* текущая — 20 §20.10.2: контур 2 pine-700 на pine-50 + флажок; заливку pine-700 оставили hover и фокусу (30 §30.3.3),
-     иначе соседняя под курсором выглядела текущей (ревью plans r2 P2-3, P2-14) */
+  /* текущая — заливка pine-700, номер chalk-0 (30 §30.3.3, §30.14.2), контур 2 pine-700 (20 §20.10.2): главное пятно
+     схемы; hover и фокус соседей — pine-50 + контур 2 (40 §40.7.4), с текущей не спутать (ревью plans r1 P1-2) */
   .plan-fl-c--cur {
-    fill: var(--pine-50);
+    fill: var(--pine-700);
     stroke: var(--pine-700);
     stroke-width: 2px;
-  }
-  .plan-fl-m {
-    fill: var(--pine-700);
-    transform-box: fill-box;
-    transform-origin: 0 0;
-    transform: scale(var(--plan-k));
   }
   .plan-fl-hl {
     stroke: var(--stone-500);
@@ -367,7 +366,7 @@
     text-anchor: middle;
   }
   .plan-fl-cur :is(.plan-fl-n, .plan-fl-d) {
-    fill: var(--pine-700);
+    fill: var(--chalk-0);
   }
   /* текст брони — на штриховке: подложка фона брони */
   .plan-fl-t--r :is(.plan-fl-n, .plan-fl-d) {
@@ -410,8 +409,9 @@
   .plan-fl-x {
     stroke: var(--stone-600);
   }
-  /* hover (только мышь, 30 §30.6) и фокус свободной и брони — 30 §30.3.3: заливка pine-700, текст chalk-0; фокус —
-     ещё кольцо ink-900 3 px снаружи (30 §30.6: SVG-ссылки — ink-900 3) и 1 px chalk-0 по краю ячейки */
+  /* hover (только мышь, 30 §30.6) и фокус свободной и брони — 40 §40.7.4: заливка pine-50, контур 2 pine-700 (толщина
+     мгновенно), у брони штриховка уходит, замок остаётся; фокус — ещё кольцо ink-900 снаружи (30 §30.6: SVG-ссылки —
+     ink-900 3): штрих 8 px под ячейкой, 4 px снаружи, из них 3 — не под контуром */
   .plan-fl-a:focus-visible {
     outline: none;
   }
@@ -420,30 +420,24 @@
     stroke: none;
   }
   .plan-fl-a:is(:focus-visible, .is-active) .plan-fl-c {
-    fill: var(--pine-700);
+    fill: var(--pine-50);
     stroke: var(--pine-700);
+    stroke-width: 2px;
   }
   .plan-fl-a:is(:focus-visible, .is-active) :is(.plan-fl-n, .plan-fl-d) {
-    fill: var(--chalk-0);
     stroke: none;
-  }
-  .plan-fl-a:is(:focus-visible, .is-active) .plan-fl-lock {
-    stroke: var(--chalk-0);
   }
   .plan-fl-a:is(:focus-visible, .is-active) .plan-fl-hr {
     display: none;
   }
   @media (hover: hover) and (pointer: fine) {
     .plan-fl-a:hover .plan-fl-c {
-      fill: var(--pine-700);
+      fill: var(--pine-50);
       stroke: var(--pine-700);
+      stroke-width: 2px;
     }
     .plan-fl-a:hover :is(.plan-fl-n, .plan-fl-d) {
-      fill: var(--chalk-0);
       stroke: none;
-    }
-    .plan-fl-a:hover .plan-fl-lock {
-      stroke: var(--chalk-0);
     }
     .plan-fl-a:hover .plan-fl-hr {
       display: none;
@@ -451,11 +445,7 @@
   }
   .plan-fl-a:focus-visible .plan-fl-f {
     stroke: var(--ink-900);
-    stroke-width: 7px;
-  }
-  .plan-fl-a:focus-visible .plan-fl-c {
-    stroke: var(--chalk-0);
-    stroke-width: 1px;
+    stroke-width: 8px;
   }
   @media (prefers-reduced-motion: no-preference) {
     .plan-fl-c {
@@ -472,9 +462,6 @@
     .plan-fl-c--cur {
       stroke: Highlight;
       stroke-width: 3px;
-    }
-    .plan-fl-m {
-      fill: Highlight;
     }
     .plan-fl-a:focus-visible .plan-fl-f {
       stroke: CanvasText;

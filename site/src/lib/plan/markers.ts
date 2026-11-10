@@ -54,6 +54,11 @@ export interface MarkSpec {
   /** своя фигура: метка на ней прячет корпус — средняя цена (ownW, по умолчанию 200 — плашка; пину хватает 60) */
   own?: readonly XY[];
   ownW?: number;
+  /**
+   * Метка ближе к своей фигуре, чем к чужим (block): иначе номер читается подписью соседа — дорого (превью-файл СГ:
+   * «Д7» под домом Д8, ревью plans r1 P1-4)
+   */
+  nearest?: boolean;
 }
 export interface Placed {
   at: XY;
@@ -99,6 +104,32 @@ export function segHitsBox([a, b]: readonly [XY, XY], r: Box): boolean {
   return true;
 }
 
+/** Отрезок a–b пересекает многоугольник: ребро или конец внутри (выноска через чужой корпус читается как его) */
+export function segHitsPoly([a, b]: readonly [XY, XY], poly: readonly XY[]): boolean {
+  const cross = (o: XY, p: XY, q: XY) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [p, q] = [poly[i] as XY, poly[j] as XY];
+    if (p[1] > b[1] !== q[1] > b[1] && b[0] < ((q[0] - p[0]) * (b[1] - p[1])) / (q[1] - p[1]) + p[0]) inside = !inside;
+    if (cross(a, b, p) * cross(a, b, q) < 0 && cross(p, q, a) * cross(p, q, b) < 0) return true;
+  }
+  return inside;
+}
+
+/** Расстояние от точки до многоугольника (внутри — 0) */
+export function distToPoly(p: XY, poly: readonly XY[]): number {
+  let inside = false;
+  let d = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [a, b] = [poly[j] as XY, poly[i] as XY];
+    if (b[1] > p[1] !== a[1] > p[1] && p[0] < ((a[0] - b[0]) * (p[1] - b[1])) / (a[1] - b[1]) + b[0]) inside = !inside;
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    d = Math.min(d, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
+  }
+  return inside ? 0 : d;
+}
+
 /** Площадь многоугольника внутри прямоугольника (b — его габарит, для быстрого отсева) */
 export function polyInBox(poly: readonly XY[], pb: Box, b: Box): number {
   if (pb.x1 <= b.x0 || b.x1 <= pb.x0 || pb.y1 <= b.y0 || b.y1 <= pb.y0) return 0;
@@ -114,9 +145,9 @@ const boxOfPoly = (p: readonly XY[]): Box => ({
 /**
  * Раскладка меток: жадно по порядку, затем до 6 проходов улучшения — каждая метка заново выбирает кандидата при всех
  * прочих на местах (координатный спуск). fixed — уже стоящие метки (подписи природы, север, линейка). Цена кандидата:
- * Σ по ступеням (перекрытие с метками / площадь × 1000 + с фигурами чужих ссылок 500 + / площадь × 5000 + выход за кадр /
- * √площади × 1000 + выноска через метку 40 + наезд на свою фигуру / площадь × ownW + на препятствия / площадь × 20) +
- * cand.cost.
+ * Σ по ступеням (перекрытие с метками / площадь × 1000 + с чужими фигурами 500 + / площадь × 5000 + выноска через
+ * чужую фигуру 300 + выход за кадр / √площади × 1000 + выноска через метку 40 + наезд на свою фигуру / площадь × ownW +
+ * на препятствия / площадь × 20) + cand.cost.
  */
 export function layoutMarks(marks: readonly MarkSpec[], steps: readonly number[], view: Box, fixed: readonly Placed[] = []): Placed[] {
   const out: (Placed | null)[] = marks.map(() => null);
@@ -146,9 +177,15 @@ export function layoutMarks(marks: readonly MarkSpec[], steps: readonly number[]
       const pp = polys[self] as (typeof polys)[number];
       for (const q of pp.block) {
         const hit = polyInBox(q.p, q.b, b);
-        if (hit > 0.01) cost += 500 + (5000 * hit) / area; // любое касание фигуры чужой ссылки — жёстко
+        if (hit > 0.01) cost += 500 + (5000 * hit) / area; // любое касание чужой фигуры — жёстко
+        if (own && segHitsPoly(own, q.p)) cost += 300; // выноска через чужую фигуру
       }
       if (pp.own) cost += ((m.ownW ?? 200) * polyInBox(pp.own.p, pp.own.b, b)) / area;
+      if (m.nearest && pp.own) {
+        const c: XY = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+        const mine = distToPoly(c, pp.own.p);
+        if (pp.block.some((q) => distToPoly(c, q.p) < mine)) cost += 200;
+      }
     }
     return [p, cost];
   };

@@ -1,6 +1,7 @@
 // <FloorScheme> (30 §30.14.2, §30.3.3, 20 §20.10.2, D65, D77): схема каждого этажа каждой секции и каждого блока ТХ
-// строится, позиции = лоты этажа, ячейки не пересекаются и лежат в контуре, номер влезает, текущая — одна (контур и
-// флажок), aria-label — с видимого текста, ряд B — по буквам L / R, ≈ 50 узлов.
+// строится, позиции = лоты этажа, ячейки не пересекаются и лежат в контуре, номер влезает (и при --plan-k 1,16),
+// текущая — одна (заливка pine-700, в имени схемы), aria-label — с видимого текста, до старта продаж — «не в продаже»,
+// ряд B — по буквам L / R, ≈ 50 узлов. axe — в webkit.test.ts.
 import { describe, expect, it } from 'vitest';
 import { getCatalog, isUnit } from '../catalog/load.ts';
 import { blockModel, FLOOR_BOX, floorModel, floorSvg, roomsShort, type FloorRect } from './floor.ts';
@@ -25,7 +26,7 @@ describe('схемы этажей', () => {
     expect(floors.length).toBeGreaterThan(300);
     for (const [s, f] of floors) expect(() => floorModel(s, f, undefined, cat), `${s} ${f}`).not.toThrow();
   });
-  it('позиции = лоты этажа по pos; ячейки в контуре, без пересечений, не уже 30; номер влезает (Onest 600 12 px)', () => {
+  it('позиции = лоты этажа по pos; ячейки в контуре, без пересечений, не уже 30; номер влезает (Onest 600 12 px × 1,16)', () => {
     for (const [s, f] of floors) {
       const m = floorModel(s, f, undefined, cat);
       const lots = cat.lots.filter((l) => l.kind === 'apartment' && l.sectionId === s && l.floor === f);
@@ -33,7 +34,7 @@ describe('схемы этажей', () => {
       for (const [i, a] of m.cells.entries()) {
         expect(inside(a, m.outline!), `${s} ${f} ${a.lotId}`).toBe(true);
         expect(a.w, `${s} ${f} ${a.lotId}`).toBeGreaterThanOrEqual(29.5);
-        expect(measure(String(a.number), 12, 600).w + 4, a.lotId).toBeLessThanOrEqual(a.w);
+        expect(measure(String(a.number), 12 * 1.16, 600).w + 4, a.lotId).toBeLessThanOrEqual(a.w);
         for (const b of m.cells.slice(i + 1)) expect(overlap(a, b), `${s} ${f} ${a.lotId}/${b.lotId}`).toBe(false);
         for (const c of m.core) expect(overlap(a, c), `${s} ${f} ${a.lotId} ядро`).toBe(false);
       }
@@ -53,7 +54,8 @@ describe('схемы этажей', () => {
     expect(svg).toMatch(
       /^<div class="plan-floor"><svg class="plan-fl" viewBox="0 0 296 164" role="(group|img)" aria-labelledby="fl-tz-k4-s3-4-t"/,
     );
-    expect(svg).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4</title>');
+    expect(svg).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4, отмечена кв. 118</title>');
+    expect(floorSvg('tz-k4-s3', 4)).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4</title>');
   });
   it('узлы: самый насыщенный этаж ≤ 70, только классы plan-*', () => {
     let max = 0;
@@ -94,21 +96,46 @@ describe('схемы этажей', () => {
       const svg = floorSvg(s, f);
       for (const a of svg.matchAll(/<a class="plan-fl-a"[^>]*aria-label="([^"]+)">(.*?)<\/a>/g)) {
         const shown = [...(a[2] as string).matchAll(/<text class="plan-fl-[nd]"[^>]*>([^<]+)<\/text>/g)].map((t) => t[1] as string);
-        expect(a[1]?.startsWith(shown.join(' · ')), `${a[1]} ← ${shown.join(' | ')}`).toBe(true);
-        if (shown.length > 1) wide++;
+        expect(a[1]?.startsWith(shown.map((t) => t.trim()).join(' · ')), `${a[1]} ← ${shown.join(' | ')}`).toBe(true);
+        // видимый текст склеивается без разделителя: у номера перед второй строкой — пробел (axe, ревью plans r1 P1-1)
+        if (shown.length > 1) {
+          expect(shown[0], a[1]).toMatch(/^\d+ $/);
+          wide++;
+        }
       }
     }
     expect(wide).toBeGreaterThan(100);
     const m = floorModel('tz-k4-s3', 4, undefined, cat);
     const c114 = m.cells.find((x) => x.number === 114)!;
     expect(c114.aria).toMatch(/^114 · 1к · [\d,]+ м² — 1-комн\. \(евро-2\), (свободна|забронирована)$/);
+    // регистр: «— студия, свободна», не «— Студия» (ревью plans r1 P2-4)
+    for (const [s, f] of floors.slice(0, 80))
+      for (const c of floorModel(s, f, undefined, cat).cells) expect(c.aria, c.lotId).not.toMatch(/ — \p{Lu}/u);
   });
-  it('текущая — контур (plan-fl-c--cur) и флажок plan-fl-m; номер есть', () => {
+  it('текущая — ячейка plan-fl-c--cur в группе aria-current, номер есть, флажка нет; кв. — в имени схемы', () => {
     const svg = floorSvg('tz-k4-s3', 4, 'tz-k4-118');
-    const cur = svg.match(/<g class="plan-fl-cur" aria-current="true">.*?<path class="plan-fl-m" d="[^"]+"\/><\/g>/)?.[0] ?? '';
+    const cur = svg.match(/<g class="plan-fl-cur" aria-current="true">(.*?)<\/g><\/g><\/g>/)?.[1] ?? '';
     expect(cur).toContain('plan-fl-c--cur');
-    expect(cur).toMatch(/<text class="plan-fl-n"[^>]*>118<\/text>/);
-    expect(svg.match(/plan-fl-m/g)).toHaveLength(1);
+    expect(cur).toMatch(/<text class="plan-fl-n"[^>]*>118 ?<\/text>/);
+    expect(svg.match(/plan-fl-c--cur/g)).toHaveLength(1);
+    expect(svg).not.toContain('plan-fl-m');
+  });
+  it('до старта продаж (presale, concept): свободные — «не в продаже», без номера, площади и ссылки (ревью plans r1 P2-9)', () => {
+    const pre = cat.buildings.filter((b) => {
+      const ph = cat.phases.find((p) => p.id === b.phaseId);
+      return b.kind === 'townhouseBlock' && ph && ph.saleState !== 'sale' && ph.saleState !== 'built';
+    });
+    expect(pre.length).toBeGreaterThan(0);
+    for (const b of pre) {
+      const m = blockModel(b.id, undefined, cat);
+      for (const c of m.cells) {
+        expect(c.href, c.lotId).toBeNull();
+        expect(c.status === 'closed' || c.status === 'sold', `${c.lotId} ${c.status}`).toBe(true);
+      }
+      const svg = floorSvg(b.id, 1);
+      expect(svg).not.toMatch(/plan-fl-c--(free|reserved)/);
+      expect(svg).not.toContain('class="plan-fl-n"');
+    }
   });
   it('ряд B по буквам (вариант А data, 10 §10.5): угол BL — слева, BR — справа, остальные — по часовой', () => {
     const [sec, fl] = floors.find(([s, f]) => {

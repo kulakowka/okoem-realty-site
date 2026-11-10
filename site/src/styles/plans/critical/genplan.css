@@ -71,7 +71,7 @@
     fill: var(--sold-100);
     stroke: var(--stone-600);
   }
-  /* штриховка проданного и брони ТХ (узор …-x у фигур, …-xp у пинов; 40 §40.7.4, 30 §30.3.3) */
+  /* штриховка проданного и брони ТХ (узор …-x; 40 §40.7.4, 30 §30.3.3) */
   .plan-gp-hl {
     stroke: var(--stone-500);
   }
@@ -87,12 +87,9 @@
     stroke: var(--ink-800);
     stroke-width: 0.75px;
   }
-  /* КПП — точка: круглый конец нулевого штриха */
-  .plan-gp-gate {
-    fill: none;
-    stroke: var(--ink-800);
-    stroke-width: 7px;
-    stroke-linecap: round;
+  /* въезд — стрелка 12 px внутрь по проезду; ≥ 600 — подпись «Въезд» в .plan-gp-names (ревью plans r1 P2-4) */
+  .plan-gp-gate path {
+    fill: var(--ink-800);
   }
 
   .plan-gp-lead {
@@ -100,24 +97,15 @@
     stroke: var(--ink-800);
     stroke-width: 1px;
   }
-  /* пин корпуса (< 600) и подпись «К2 · 12 свободно» (≥ 600) — отдельные группы, место — lib/plan/markers.ts */
-  .plan-gp-k circle:not(.plan-gp-hx) {
+  /* пин корпуса (< 600; у проданного нет) и подпись «К2 · 12 свободно» (≥ 600) — отдельные группы, место —
+     lib/plan/markers.ts */
+  .plan-gp-k circle {
     fill: var(--chalk-0);
     stroke: var(--ink-800);
     stroke-width: 1.5px;
   }
-  .plan-gp-k--sold circle:not(.plan-gp-hx) {
-    fill: var(--sold-100);
-    stroke: var(--stone-600);
-  }
-
-  /* номер проданного — поверх штриховки: подложка sold-100 */
   .plan-gp-k--sold text {
     fill: var(--stone-700);
-    paint-order: stroke;
-    stroke: var(--sold-100);
-    stroke-width: 3px;
-    stroke-linejoin: round;
   }
   .plan-gp-pill {
     fill: var(--chalk-0);
