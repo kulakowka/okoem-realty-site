@@ -169,6 +169,13 @@ describe('invariants(): каждое правило ловит свою поло
     const e = invariants(broken());
     expect(e).toContainEqual(expect.stringMatching(error));
   });
+  it('зачёркнутая цена в день старта и в последний день акции — законна (isActive: start ≤ asOf ≤ end)', () => {
+    const at = (patch: { start?: string; end?: string }) =>
+      invariants({ ...cat, offers: cat.offers.map((o) => (o.id === 'tz-terrasy-5' ? ({ ...o, ...patch } as typeof o) : o)) });
+    expect(at({ start: cat.asOf })).toEqual([]);
+    // последний день: правило «< 7 дней до конца» (70 §70.6.4) срабатывает, «priceOld без идущей акции» — нет
+    expect(at({ end: cat.asOf })).toEqual(['tz-terrasy-5: до конца акции < 7 дней']);
+  });
 });
 
 /** Пути всех чисел эталона: ['free', 'tz', 0] и т. д. */
@@ -189,8 +196,8 @@ function perturb(path: (string | number)[]): typeof LEGEND {
 
 describe('legendSync(): каждое число SPEC §2 сверяется с данными', () => {
   const paths = leaves(LEGEND);
-  it('эталон — 136 чисел; на якоре расхождений нет', () => {
-    expect(paths.length).toBe(136);
+  it('эталон — 146 чисел; на якоре расхождений нет', () => {
+    expect(paths.length).toBe(146);
     expect(legendSync(cat)).toEqual([]);
   });
   it('подмена любого числа эталона — расхождение (гейт не молчит)', () => {
@@ -209,6 +216,16 @@ describe('legendSync(): каждое число SPEC §2 сверяется с �
     );
     expect(legendSync(phase('tz-1', { saleState: 'presale' }))).toContainEqual('tz-1: статус presale, по §2.2 — sale');
     expect(legendSync({ ...cat, documents: cat.documents.slice(1) })).toContainEqual('документов: 28, по SPEC §2 — 29');
+  });
+  it('потолки §2.2 Б: лоты ЖК и строка classSpec.ceilings (ревью complex r1: ТЗ 3,2 при «3,0–3,15»)', () => {
+    const l17 = units.find((u) => u.projectId === 'tz' && u.layoutId === 'L17')!;
+    expect(legendSync(lot(l17.id, { ceiling: 3.2 }))).toEqual([
+      'tz: потолки лотов 3,0–3,2 м, по SPEC §2 Б — 3,0–3,15',
+      'tz: classSpec.ceilings «3,0–3,15 м» ≠ потолкам лотов 3,0–3,2 м',
+    ]);
+    const text = (ceilings: string) => legendSync(project('sl', (p) => ({ ...p, classSpec: { ...p.classSpec, ceilings } })));
+    expect(text('3,4 м')).toEqual(['sl: classSpec.ceilings «3,4 м» ≠ потолкам лотов 3,4–4,2 м']);
+    expect(text('3,4 м, в пентхаусах 4,2 м')).toEqual([]);
   });
 });
 

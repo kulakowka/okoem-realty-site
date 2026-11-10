@@ -6,7 +6,7 @@ import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Badge from '~/components/ui/Badge.astro';
 import SectionHeader from '~/components/ui/SectionHeader.astro';
-import { areaRange, dateText, formatNumber, mln, quarterText, rub } from '~/lib/format';
+import { areaRange, dateShort, dateText, formatNumber, mln, quarterText, rub } from '~/lib/format';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import {
@@ -28,6 +28,9 @@ import {
 import { getCatalog } from '~/lib/catalog/load';
 import { promoChips, zhkStage } from '~/lib/catalog/status';
 import { PROJECT_IDS } from '~/types/catalog';
+
+// .data-table после синка core живёт в kit/data-table.css (site.css его больше не тянет): glob не падает, пока файла нет
+import.meta.glob('../components/ui/kit/data-table.css', { eager: true });
 import { BY_PRICE, RATES } from '../../scripts/catalog/calc/etalons';
 import { mortgage, pskRange } from '../../scripts/catalog/calc/ref';
 
@@ -57,6 +60,8 @@ const sample = [
 const STATE = { concept: 'Проектируется', presale: 'Предпродажа', sale: 'В продаже', built: 'Сдан' } as const;
 const PLAN_STATE = { sale: 'В продаже', presale: 'Со старта продаж', soldout: 'Нет в продаже' } as const;
 const asOf = dateText(cat.asOf);
+/** Потолок: 3,0 · 3,15 · 4,2 — как в SPEC §2 Б */
+const ceil = (v: number) => formatNumber(v, { decimals: Math.round(v * 100) % 10 ? 2 : 1 });
 const docs = docViews();
 ---
 
@@ -99,6 +104,8 @@ const docs = docViews();
               Цена от
             </th>
             <th scope="col">Площади</th>
+            <th scope="col">Потолки</th>
+            <th scope="col">До МКАД</th>
             <th scope="col">Шахматка</th>
           </tr>
         </thead>
@@ -123,6 +130,8 @@ const docs = docViews();
                 <td class="num">{z.counts.reserved}</td>
                 <td data-price>{z.priceFrom ? tp(`${mln(z.priceFrom)} млн ₽`) : '—'}</td>
                 <td>{tp(areaRange(z.area[0], z.area[1]))}</td>
+                <td>{tp(`${ceil(z.ceiling[0])}–${ceil(z.ceiling[1])} м`)}</td>
+                <td>{tp(`${z.minsToMkad.am} / ${z.minsToMkad.pm} мин на ${dateShort(z.minsToMkad.asOf)}`)}</td>
                 <td>{z.gates.chess ? 'да' : '—'}</td>
               </tr>
             );

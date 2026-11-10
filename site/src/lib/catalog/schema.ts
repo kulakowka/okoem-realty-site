@@ -8,6 +8,12 @@ const quarterOf = (iso: string) => `${iso.slice(0, 4)}-Q${Math.floor((Number(iso
 const DAY = 86_400_000;
 const days = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY);
 
+/**
+ * Акция идёт: start ≤ asOf ≤ end (10 §10.19; последний день — ещё идёт, D83). Одно определение для инвариантов,
+ * генератора, проекций и клиентского JSON (indexes.ts реэкспортирует)
+ */
+export const isActive = (o: { start: string; end: string }, asOf: string): boolean => o.start <= asOf && asOf <= o.end;
+
 /** Подкаталог цены лота: ТХ — townhouse, ДнК — roof, прочие — основной (10 §10.9) */
 export const priceSub = (l: Unit): 'main' | 'townhouse' | 'roof' =>
   l.kind === 'townhouse' ? 'townhouse' : l.format === 'roofHouse' ? 'roof' : 'main';
@@ -43,7 +49,7 @@ export function invariants(cat: Catalog): string[] {
     if (l.priceOld !== undefined && !(l.priceOld > l.price)) e.push(`${l.id}: priceOld ≤ price`);
     for (const pid of l.promoIds) if (!cat.offers.some((o) => o.id === pid)) e.push(`${l.id}: нет акции ${pid}`);
     // зачёркнутая цена — только при идущей акции лота (10 §10.19: истёкшие исключаются сразу; 38-ФЗ)
-    const running = l.promoIds.some((pid) => cat.offers.some((o) => o.id === pid && o.start <= asOf && asOf <= o.end));
+    const running = l.promoIds.some((pid) => cat.offers.some((o) => o.id === pid && isActive(o, asOf)));
     if (l.priceOld !== undefined && !running) e.push(`${l.id}: priceOld без идущей акции`);
     // 10 §10.2: площадь — 0,1 м², ppm кратен 100; жильё — price = round(area · ppm) (10 §10.9)
     if (Math.abs(l.area * 10 - Math.round(l.area * 10)) > 1e-6) e.push(`${l.id}: area ${l.area} не кратна 0,1`);
@@ -140,7 +146,7 @@ export function invariants(cat: Catalog): string[] {
     }
   }
   // активная акция за 7 дней до конца — ошибка PR (70 §70.6.4)
-  for (const o of cat.offers) if (o.start <= asOf && asOf <= o.end && days(asOf, o.end) < 7) e.push(`${o.id}: до конца акции < 7 дней`);
+  for (const o of cat.offers) if (isActive(o, asOf) && days(asOf, o.end) < 7) e.push(`${o.id}: до конца акции < 7 дней`);
   return e;
 }
 
@@ -160,6 +166,8 @@ export const LEGEND = {
   commercial: { tz: [14, 9], oy: [12, 10] } as Partial<Record<ProjectId, [number, number]>>,
   parking: { sg: [430, 24], sl: [144, 8], tz: [490, 290], oy: [450, 200], vl: [222, 128] } as Record<ProjectId, [number, number]>,
   storageFree: { sg: 12, sl: 6, tz: 170, oy: 140, vl: 72 } as Record<ProjectId, number>,
+  /** Потолки, м, §2.2 Б: [min, max] лотов на сайте (СЛ «3,4; ПХ 4,2»; ВЛ — vl-1) */
+  ceilings: { sg: [3.0, 3.15], sl: [3.4, 4.2], tz: [3.0, 3.15], oy: [2.9, 3.0], vl: [3.3, 3.6] } as Record<ProjectId, [number, number]>,
   /** ₽/м², коридор §2.2 Б: основной · ТХ · ДнК */
   corridor: {
     sg: { main: [330_000, 390_000], townhouse: [330_000, 375_000] },

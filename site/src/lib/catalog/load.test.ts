@@ -142,8 +142,9 @@ describe('каталог на anchor', () => {
     const want = (u: (typeof units)[number]) => LAYOUTS[u.layoutId]!.ceiling ?? bld.get(u.buildingId)!.ceiling;
     expect(units.filter((u) => u.ceiling !== want(u)).map((u) => u.id)).toEqual([]);
     expect(units.filter((u) => u.features.includes('highCeiling') !== want(u) >= 3.15).map((u) => u.id)).toEqual([]);
-    // края буквально: ПХ L17 — 3,2 и в корпусах 3,0, и в 3,15; корпуса ровно 3,15 (СГ к9–к14, ТЗ к4–к6) — высокий потолок
-    expect([...new Set(units.filter((u) => u.layoutId === 'L17').map((u) => u.ceiling))]).toEqual([3.2]);
+    // края буквально: ПХ L17 — 3,15 (SPEC §2 Б «ТЗ 3,0–3,15», не 3,2 из 10 §10.6) и в корпусах 3,0, и в 3,15; корпуса
+    // ровно 3,15 (СГ к9–к14, ТЗ к4–к6) — высокий потолок
+    expect([...new Set(units.filter((u) => u.layoutId === 'L17').map((u) => u.ceiling))]).toEqual([3.15]);
     expect(new Set(units.filter((u) => u.layoutId === 'L17').map((u) => bld.get(u.buildingId)!.ceiling))).toEqual(new Set([3, 3.15]));
     const at315 = units.filter((u) => u.ceiling === 3.15);
     expect(at315.length).toBeGreaterThan(100);

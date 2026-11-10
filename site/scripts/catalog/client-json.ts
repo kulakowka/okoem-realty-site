@@ -1,7 +1,7 @@
 // Клиентский каталог v3 (D18, 10 §10.14): все лоты со страницей (670) в порядке ЖК sg, sl, tz, oy → корпус → номер;
 // строка — индексы в словари, индекс строки = seq. Сверх 10 §10.14 (нужно слотам карточки, lotSlots клиента = SSR):
 // `zk[3]` — имя ЖК, `b[7]` — ключи по ДДУ, `pm[i] = [id, chip, end]` — чип и срок акции.
-import { familyLimitPrice, lotView } from '../../src/lib/catalog/indexes.ts';
+import { activeOffers, familyLimitPrice, lotView } from '../../src/lib/catalog/indexes.ts';
 import { isUnit, type Catalog, type Unit } from '../../src/lib/catalog/load.ts';
 import { promoChip } from '../../src/lib/catalog/status.ts';
 import {
@@ -35,7 +35,7 @@ export function clientCatalog(cat: Catalog): ClientCatalog {
   const zkIx = new Map<string, number>();
   const bIx = new Map<string, number>();
   const fpIx = new Map<string, number>();
-  const active = cat.offers.filter((o) => o.start <= cat.asOf && cat.asOf <= o.end);
+  const active = activeOffers(cat);
   const pm = active.map((o) => [o.id, promoChip(o.chip, o), o.end] as [string, string, string]);
   const add = <T>(ix: Map<string, number>, list: T[], key: string, make: () => T) => {
     let i = ix.get(key);

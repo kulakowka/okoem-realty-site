@@ -249,7 +249,8 @@ export const Project = z
     address: text(),
     highway: text(),
     kmFromMkad: z.number().positive(),
-    minsToMkad: z.object({ am: z.number().int(), pm: z.number().int(), method: text() }).strict(),
+    // asOf — дата оценки (70 §70.7 «оценка по Яндекс Картам на {date:text}», B06 «Яндекс Карты, {date}»), сдвигается с эпохой
+    minsToMkad: z.object({ am: z.number().int(), pm: z.number().int(), method: text(), asOf: legendDate() }).strict(),
     usp: z.array(text()).min(1),
     ukTariff: pair(rub()),
     classSpec: z.record(z.string(), z.union([z.string(), z.number()])), // 01 §5.4
@@ -952,8 +953,8 @@ export interface ZhkView {
   address: string;
   highway: string;
   km: number;
-  /** `method` — источник «Времени в пути» (20 §20.3 B06): «Яндекс Карты, вт–чт, медиана 4 недель…» */
-  minsToMkad: { am: number; pm: number; method: string };
+  /** `method` — источник «Времени в пути» (20 §20.3 B06): «Яндекс Карты, вт–чт, медиана 4 недель…»; `asOf` — дата оценки (70 §70.7) */
+  minsToMkad: { am: number; pm: number; method: string; asOf: string };
   usp: string[];
   finish: FinishId;
   /** Отделка опцией (FAQ «Какая отделка», B04): id по порядку `Project.finish.upgrades` */
@@ -1153,7 +1154,8 @@ export interface ZhkFacts {
   area: [number, number];
   ceiling: [number, number];
   kmFromMkad: number;
-  minsToMkad: { am: number; pm: number };
+  /** `asOf` — дата оценки: «оценка по Яндекс Картам на {date:text}» (70 §70.7) */
+  minsToMkad: { am: number; pm: number; asOf: string };
   readyQuarter: string | null;
   builtDates: string[];
 }

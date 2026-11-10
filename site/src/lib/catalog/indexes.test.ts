@@ -2,7 +2,7 @@
 // QueueLegal, feedDescription, паспорт вида на реальных лотах (10 §10.12).
 import { describe, expect, it } from 'vitest';
 import { ANCHOR, legendAt } from '../legend.ts';
-import { isUnit, loadCatalog, type PhaseInfo } from './load.ts';
+import { isUnit, loadCatalog, type Catalog, type PhaseInfo } from './load.ts';
 import {
   buildingLine,
   buildingView,
@@ -10,12 +10,15 @@ import {
   companyFacts,
   constructionOf,
   documentsOf,
+  facetMatch,
   familyLimitPrice,
   feedDescription,
   fromLabel,
   activeOffers,
   chipOffers,
   getQueueLegal,
+  isActive,
+  LANDING_RULES,
   landings,
   lotView,
   lotsOf,
@@ -29,6 +32,8 @@ import {
   publishedOffers,
   bucketsOf,
   quizBuckets,
+  quizIssues,
+  quizRound,
   sameLayoutOtherFloors,
   similar,
   similarPlans,
@@ -205,23 +210,44 @@ describe('цены и счётчики — одна правда', () => {
     // порог не формальность: есть кандидаты с площадью 15–25 % и ценой в пределах 20 % — в ступень 0 не попадают
     expect(pages.some((me) => free.some((u) => u.projectId === me.projectId && Math.abs(u.area / me.area - 1) > 0.15 && Math.abs(u.area / me.area - 1) <= 0.25 && Math.abs(u.price / me.price - 1) <= 0.2))).toBe(true); // prettier-ignore
   });
-  it('похожие: запасные ступени своим расчётом — комнатность ЖК → другой ЖК (сданный — к сданным) → ЖК → другой вид', () => {
-    const tier = (me: (typeof pages)[number], u: (typeof pages)[number]) => {
-      const own = u.projectId === me.projectId;
-      const near = Math.abs(u.price / me.price - 1) <= 0.2;
-      if (u.kind !== me.kind) return own ? 4 : 9;
-      if (own && Math.abs(u.area / me.area - 1) <= 0.15 && near) return 0;
-      if (own) return u.roomsLegal === me.roomsLegal ? 1 : 3;
-      return u.roomsLegal === me.roomsLegal && near && (me.saleState !== 'built' || u.saleState === 'built') ? 2 : 9;
+  it('похожие по букве B20: ступень 0 → «< 4 — добор тем же roomsLegal из других ЖК» → свой ЖК (вид, затем прочие)', () => {
+    type U = (typeof pages)[number];
+    const byPrice = (me: U) => (a: U, b: U) => Math.abs(a.price - me.price) - Math.abs(b.price - me.price) || (a.id < b.id ? -1 : 1);
+    // своим расчётом, ступенями по тексту 20 §20.10 (B20) и 10 §10.26, без общей функции ранга
+    const letter = (me: U) => {
+      const pool = free.filter((u) => u.id !== me.id);
+      const own = pool.filter((u) => u.projectId === me.projectId);
+      const step0 = own.filter(
+        (u) => u.kind === me.kind && Math.abs(u.area / me.area - 1) <= 0.15 && Math.abs(u.price / me.price - 1) <= 0.2,
+      );
+      const step1 = pool.filter((u) => u.projectId !== me.projectId && u.kind === me.kind && u.roomsLegal === me.roomsLegal);
+      const rest = own.filter((u) => !step0.includes(u));
+      return [
+        ...step0.sort(byPrice(me)),
+        ...step1.sort(byPrice(me)),
+        ...rest.filter((u) => u.kind === me.kind).sort(byPrice(me)),
+        ...rest.filter((u) => u.kind !== me.kind).sort(byPrice(me)),
+      ].slice(0, 8);
     };
-    const want = (me: (typeof pages)[number]) =>
-      free
-        .filter((u) => u.id !== me.id && tier(me, u) < 9)
-        .sort((a, b) => tier(me, a) - tier(me, b) || Math.abs(a.price - me.price) - Math.abs(b.price - me.price) || (a.id < b.id ? -1 : 1))
-        .slice(0, 8);
-    const bad = pages.filter((me) => ids(similar(me, 8, cat)).join() !== ids(want(me)).join());
+    const bad = pages.filter((me) => ids(similar(me, 8, cat)).join() !== ids(letter(me)).join());
     expect(ids(bad)).toEqual([]);
-    // таунхаусов в продаже единицы — у ТХ сначала другие свободные ТХ, потом квартиры своего ЖК
+    // ревью data r2: sg-k7-6 (3-комн., 33,0 млн) — после трёх своих ступени 0 добирает 3-комн. другого ЖК (tz-k3-16,
+    // 33,2 млн), а не 2-комн. своего (sg-k10-5, 28,4 млн)
+    const k7 = pages.find((u) => u.id === 'sg-k7-6')!;
+    expect(ids(similar(k7, 4, cat))).toEqual(['sg-k10-4', 'sg-k14-6', 'sg-k9-36', 'tz-k3-16']);
+    // добор из других ЖК на демо работает: у 20 лотов ступень 0 даёт < 4, и карточки до 4 — только другой ЖК, та же
+    // комнатность по ДДУ; у сданных (СГ, СЛ) — и строящиеся (правила «сданный — к сданным» в B20 нет)
+    const short = pages.filter((me) => similar(me, 4, cat).some((u) => u.projectId !== me.projectId));
+    expect(short.length).toBe(20);
+    for (const me of short)
+      expect(
+        similar(me, 4, cat)
+          .filter((u) => u.projectId !== me.projectId)
+          .every((u) => u.kind === me.kind && u.roomsLegal === me.roomsLegal),
+        me.id,
+      ).toBe(true);
+    expect(short.filter((me) => me.saleState === 'built' && similar(me, 4, cat).some((u) => u.saleState !== 'built')).length).toBe(15);
+    // таунхаусов в продаже единицы и только в СГ — у ТХ сначала другие свободные ТХ, потом квартиры своего ЖК
     const th = pages.find((u) => u.id === 'sg-t2-1')!;
     const otherTh = free.filter((u) => u.kind === 'townhouse' && u.id !== th.id).length;
     expect(otherTh).toBeLessThan(4);
@@ -230,8 +256,6 @@ describe('цены и счётчики — одна правда', () => {
       ...Array<string>(4 - otherTh).fill('apartment'),
     ]);
     expect(similar(th, 4, cat).every((u) => u.projectId === 'sg')).toBe(true);
-    // запасные ступени на демо работают: у лотов с узким рынком ЖК ступень 0 даёт < 4
-    expect(pages.filter((me) => similar(me, 4, cat).some((u) => tier(me, u) > 0)).length).toBeGreaterThan(10);
   });
   it('«на других этажах» (20 §20.10 п. 5): та же планировка, этаж ≠ свой, без повторов «№ · этаж», ≤ 8, по этажу', () => {
     let sameFloor = 0;
@@ -291,31 +315,24 @@ describe('цены и счётчики — одна правда', () => {
   });
   it('квиз: края правил bucketsOf — nearest-rank, шаг 1/5 млн у 30 млн, 1,15 × предыдущей, > максимума, VIP', () => {
     const M = 1e6;
+    const edges = (xs: number[], vip = 80) =>
+      bucketsOf(
+        xs.map((x) => x * M),
+        vip * M,
+      ).edges.map((e) => e / M);
     // nearest-rank: n = 10, P20 — 2-я цена (floor(p·n) дал бы 3-ю)
-    expect(
-      bucketsOf(
-        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((x) => x * 10 * M),
-        80 * M,
-      ).edges,
-    ).toEqual([20 * M, 40 * M, 50 * M, 60 * M, 80 * M]);
-    // ≤ 30 млн — до 1 млн (22,4 → 22; шаг 5 дал бы 20), 29,6 → 30; выше — до 5 млн (32,4 → 30 → дубль, 32,6 → 35)
-    expect(bucketsOf([22.4, 22.4, 29.6, 29.6, 32.4, 32.4, 32.6, 32.6, 200].map((x) => x * M), 80 * M).edges).toEqual([22 * M, 30 * M, 35 * M, 50 * M, 80 * M, 120 * M]); // prettier-ignore
+    expect(edges([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((x) => x * 10))).toEqual([20, 40, 50, 60, 80]);
+    // ≤ 30 млн — до 1 млн: 22,4 → 22 (шаг 5 — 20, ceil — 23), 29,6 → 30 (floor — 29); выше — до 5 млн: 31 → 30 = дубль
+    // (ceil дал бы 35), 43 → 45 (floor — 40, шаг 1 — 43)
+    expect(edges([10, 22.4, 22.4, 29.6, 29.6, 31, 31, 31, 31, 200])).toEqual([22, 30, 50, 80, 120]);
+    expect(edges([10, 20, 20, 20, 43, 43, 43, 43, 200, 200])).toEqual([20, 45, 80, 120]); // 50 < 1,15 × 45
+    expect([30.4, 30.6, 32.4, 32.6].map((x) => quizRound(x * M) / M)).toEqual([30, 30, 30, 35]);
     // < 1,15 × предыдущей — нет: 14 → 15 (< 16,1) выпадает, 17 остаётся; границы > максимума — нет
-    expect(
-      bucketsOf(
-        [10, 14, 14, 15, 15, 17, 17, 18, 18, 19].map((x) => x * M),
-        80 * M,
-      ).edges,
-    ).toEqual([14 * M, 17 * M]);
+    expect(edges([10, 14, 14, 15, 15, 17, 17, 18, 18, 19])).toEqual([14, 17]);
     // 1,10 × — меньше 1,15: 22 после 20 выпадает (порог 1,1 её бы оставил)
-    expect(
-      bucketsOf(
-        [20, 20, 22, 22, 30].map((x) => x * M),
-        80 * M,
-      ).edges,
-    ).toEqual([20 * M]);
+    expect(edges([18, 20, 20, 22, 22, 30])).toEqual([20]);
     // ровно 1,15 × — остаётся; граница = максимуму — остаётся
-    expect(bucketsOf([20, 20, 23, 23, 50].map((x) => x * M), 50 * M)).toEqual({
+    expect(bucketsOf([10, 20, 20, 23, 23, 50].map((x) => x * M), 50 * M)).toEqual({
       edges: [20 * M, 23 * M, 50 * M],
       buckets: [[0, 20 * M], [20 * M, 23 * M], [23 * M, 50 * M], [50 * M, null]],
       vip: 3,
@@ -324,11 +341,149 @@ describe('цены и счётчики — одна правда', () => {
     expect(bucketsOf([5 * M, 6 * M], 80 * M).vip).toBe(-1);
     expect(bucketsOf([], 80 * M)).toEqual({ edges: [], buckets: [], vip: -1, vipFrom: 80 * M });
   });
+  it('квиз: граница ≤ минимума выпадает; vipThreshold — граница и при < 1,15 × вытесняет квантиль (D52)', () => {
+    const M = 1e6;
+    // цены 60–250 млн (ревью data r2): по букве 50 давала пустую [0; 50), а 80 < 1,15 × 70 выпадала — лот за 90 млн
+    // оказывался вне VIP. Теперь: 50 ≤ минимума — нет, 80 вытесняет 70
+    const high = [60, 70, 90, 100, 110, 130, 150, 180, 200, 250].map((x) => x * M);
+    const h = bucketsOf(high, 80 * M);
+    expect(h.edges).toEqual([80, 100, 120, 180].map((x) => x * M));
+    expect([h.vip, h.buckets[h.vip]]).toEqual([1, [80 * M, 100 * M]]);
+    // P20 = минимуму — граница там же, корзина под ней пуста: выпадает
+    expect(
+      bucketsOf(
+        [12, 12, 12, 30, 40, 60, 90, 100].map((x) => x * M),
+        80 * M,
+      ).edges[0],
+    ).toBeGreaterThan(12 * M);
+    // P80 ≈ 75 млн: по букве 80 < 1,15 × 75 выпадала, VIP — с 120 или нет вовсе (лоты 100 и 115 — не VIP)
+    const p80 = bucketsOf(
+      [12, 20, 25, 30, 40, 50, 60, 75, 100, 115].map((x) => x * M),
+      80 * M,
+    );
+    expect(p80.edges).toEqual([20, 30, 50, 80].map((x) => x * M));
+    expect(p80.buckets[p80.vip]).toEqual([80 * M, null]);
+    // порог не из {50, 80, 120} — тоже граница (D52: VIP — «бюджет ≥ vipThreshold»)
+    expect(bucketsOf([10, 20, 30, 40, 60, 70, 90, 110, 130, 150].map((x) => x * M), 100 * M).buckets.find(([lo]) => lo >= 100 * M)?.[0]).toBe(100 * M); // prettier-ignore
+  });
+  it('квиз: самопроверка quizIssues (5–9 корзин, в не-VIP ≥ 3, VIP с vipThreshold) — quizBuckets падает, демо чисто', () => {
+    const M = 1e6;
+    const prices = free.map((u) => u.price);
+    expect(quizIssues(quizBuckets(cat), prices)).toEqual([]);
+    expect(
+      quizIssues(
+        bucketsOf(
+          [5, 6].map((x) => x * M),
+          80 * M,
+        ),
+        [5 * M, 6 * M],
+      ),
+    ).toEqual(['корзин 2, нужно 5–9', '[0; 6) млн — 1 лот, в не-VIP нужно ≥ 3', '[6; ∞) млн — 1 лот, в не-VIP нужно ≥ 3']);
+    // 10 корзин bucketsOf не даст (≤ 4 квантиля + {50, 80, 120} + порог), самопроверка держит и верх
+    const ten = Array.from({ length: 9 }, (_, i) => (i + 1) * 10 * M);
+    const wide = { edges: ten, buckets: [0, ...ten].map((lo, i): [number, number | null] => [lo, ten[i] ?? null]), vip: 9, vipFrom: 90 * M }; // prettier-ignore
+    expect(
+      quizIssues(
+        wide,
+        [0, ...ten].flatMap((lo) => [lo, lo + 1, lo + 2].map((x) => x + M)),
+      ),
+    ).toEqual(['корзин 10, нужно 5–9']);
+    const high = [60, 70, 90, 100, 110, 130, 150, 180, 200, 250].map((x) => x * M);
+    expect(quizIssues(bucketsOf(high, 80 * M), high)).toEqual(['[0; 80) млн — 2 лота, в не-VIP нужно ≥ 3']);
+    // VIP-ветка не с порога: корзины по букве до правки D52
+    const letter = { edges: [70, 100, 120, 180].map((x) => x * M), vipFrom: 80 * M, vip: 2, buckets: [[0, 70 * M], [70 * M, 100 * M], [100 * M, 120 * M], [120 * M, 180 * M], [180 * M, null]] as [number, number | null][] }; // prettier-ignore
+    expect(quizIssues(letter, high)).toEqual(['[0; 70) млн — 1 лот, в не-VIP нужно ≥ 3', '[70; 100) млн — 2 лота, в не-VIP нужно ≥ 3', 'VIP-ветка не с 80 млн (D52): с 100']); // prettier-ignore
+    expect(quizIssues({ ...letter, vip: -1 }, high).at(-1)).toBe('VIP-ветка не с 80 млн (D52): VIP-корзины нет');
+    // каталог только из СЛ (6 свободных) — корзин мало: исключение, а не пустой шаг квиза
+    const sl = { ...cat, lots: cat.lots.filter((l) => !isUnit(l) || l.projectId === 'sl') };
+    expect(() => quizBuckets(sl)).toThrow(/^\[quiz\] корзины бюджета на 2026-11-01 \(80 §80\.10\.2\): корзин \d, нужно 5–9/);
+  });
   it('акции: T20 — при end ≥ asOf − 30 (край: −30 дней — да, −31 — нет)', () => {
     expect(publishedOffers(cat).map((o) => o.id)).toEqual(['vl-pervye-20', 'tz-terrasy-5', 'oy-parking-30']);
     const o = cat.offers[0]!;
     const ended = (end: string) => publishedOffers({ ...cat, offers: [{ ...o, end: end as typeof o.end }] }).length;
     expect([ended('2026-10-02'), ended('2026-10-01')]).toEqual([1, 0]); // asOf 2026-11-01 − 30 = 2026-10-02
+  });
+});
+
+describe('края спецификации на синтетике (ревью data r2): данных демо на этих краях нет', () => {
+  const units = cat.lots.filter(isUnit);
+  const day = (n: number) => new Date(Date.parse(`${cat.asOf}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const offer = (id: string, patch: { start?: string; end?: string }): Catalog => ({
+    ...cat,
+    offers: cat.offers.map((o) => (o.id === id ? ({ ...o, ...patch } as typeof o) : o)),
+  });
+  const PROMO = 'tz-terrasy-5';
+  const promoLot = units.find((u) => u.promoIds.includes(PROMO) && u.priceOld !== undefined)!;
+  const ids = (xs: readonly { id: string }[]) => xs.map((x) => x.id);
+
+  it('акция: последний день (asOf = end) и день старта — ещё идёт; end + 1 и start − 1 — нет (10 §10.19, D83)', () => {
+    const o = { start: day(-10), end: day(10) };
+    expect([day(-11), day(-10), day(0), day(10), day(11)].map((d) => isActive(o, d))).toEqual([false, true, true, true, false]);
+    const last = offer(PROMO, { end: cat.asOf });
+    const over = offer(PROMO, { end: day(-1) });
+    const first = offer(PROMO, { start: cat.asOf });
+    const soon = offer(PROMO, { start: day(1) });
+    expect([last, first, over, soon].map((c) => ids(activeOffers(c)).includes(PROMO))).toEqual([true, true, false, false]);
+    // чипы D83: идущие и будущие — до конца включительно
+    expect([last, soon, over].map((c) => ids(chipOffers(c)).includes(PROMO))).toEqual([true, true, false]);
+    // проекция лота: в последний день — зачёркнутая цена и чип «до {end}», после — нет
+    expect(lotView(promoLot.id, last).promo?.end).toBe(cat.asOf);
+    expect(lotView(promoLot.id, over).promo).toBeNull();
+  });
+  it('эскроу: банк декларации, если задан, иначе company.bank (10 §10.26, 70 §70.3.2)', () => {
+    const bank = { name: 'АО «Эскроу-банк» (демо)', license: '№ 0001' };
+    const own: Catalog = {
+      ...cat,
+      phases: cat.phases.map((ph) =>
+        ph.id === 'tz-1' ? ({ ...ph, declaration: { ...ph.declaration!, escrowBank: bank } } as PhaseInfo) : ph,
+      ),
+    };
+    expect(getQueueLegal('tz-1', own).escrowBank).toEqual(bank);
+    expect(getQueueLegal('tz-2', own).escrowBank).toEqual(cat.company.bank);
+    expect(getQueueLegal('tz-1', cat).escrowBank).toEqual(cat.company.bank);
+    expect(getQueueLegal('sl-1', own).escrowBank).toBeNull(); // dkp — эскроу нет
+  });
+  it('подборки 50 §50.4: потолок ≥ 3,3 и цена ≤ порога семейной — края включительно', () => {
+    const flat = units.find((u) => u.kind === 'apartment' && u.inSale)!;
+    const high = facetMatch('s-vysokimi-potolkami', cat);
+    expect([3.29, 3.3, 3.31].map((ceiling) => high({ ...flat, ceiling }))).toEqual([false, true, true]);
+    const limit = familyLimitPrice(cat);
+    const family = facetMatch('pod-semeynuyu-ipoteku', cat);
+    expect([limit - 1, limit, limit + 1].map((price) => family({ ...flat, price }))).toEqual([true, true, false]);
+    // ТХ в подборки квартир не попадают и на краю
+    const th = units.find((u) => u.kind === 'townhouse')!;
+    expect([high({ ...th, ceiling: 3.3 }), family({ ...th, price: limit })]).toEqual([false, false]);
+  });
+  it('D94: датированная подборка в одном корпусе не проходит (dateBuildings ≥ 2), даже при ≥ 10 лотах', () => {
+    const facet = 'sdacha-2027';
+    const set = lotsOf({ facet }, cat);
+    const per = Map.groupBy(set, (u) => u.buildingId);
+    const [top, lots] = [...per].sort((a, b) => b[1].length - a[1].length)[0]!;
+    expect(lots.length).toBeGreaterThanOrEqual(LANDING_RULES.dateMin);
+    // свободные подборки — только из одного корпуса: остальные лоты подборки сняты
+    const one: Catalog = { ...cat, lots: cat.lots.filter((l) => !set.some((u) => u.id === l.id) || l.buildingId === top) };
+    const row = landings(one).near.find((n) => n.facet === facet);
+    expect(row && [row.count, row.fail.includes('buildings')]).toEqual([lots.length, true]);
+    // контроль: в двух корпусах — правила корпусов нет
+    const two = [...per]
+      .sort((a, b) => b[1].length - a[1].length)
+      .slice(0, 2)
+      .map(([b]) => b);
+    const pair: Catalog = { ...cat, lots: cat.lots.filter((l) => !set.some((u) => u.id === l.id) || two.includes(l.buildingId)) };
+    const both = landings(pair);
+    expect(both.pages.some((n) => n.facet === facet) || !both.near.find((n) => n.facet === facet)?.fail.includes('buildings')).toBe(true);
+  });
+  it('ZhkView.salesStart в sale: два старта за 30 дней — последний, порядок очередей не важен', () => {
+    const starts = (a: string, b: string): Catalog => ({
+      ...cat,
+      phases: cat.phases.map((ph) =>
+        ph.id === 'tz-1' ? ({ ...ph, salesStart: a } as PhaseInfo) : ph.id === 'tz-2' ? ({ ...ph, salesStart: b } as PhaseInfo) : ph,
+      ),
+    });
+    expect(zhkView('tz', starts(day(-20), day(-5))).salesStart).toBe(day(-5));
+    expect(zhkView('tz', starts(day(-5), day(-20))).salesStart).toBe(day(-5));
+    expect(zhkView('tz', starts(day(-31), day(-40))).salesStart).toBeNull();
   });
 });
 
@@ -633,6 +788,14 @@ describe('проекции: значения = свой расчёт из дан
     expect([zhkFacts('sg', cat).builtDates.length, zhkFacts('sl', cat).builtDates.length]).toEqual([2, 1]);
   });
 
+  it('дорога до МКАД: дата оценки (70 §70.7, B06) в ZhkView и zhkFacts — из данных ЖК, сдвигается с эпохой (D7)', () => {
+    for (const z of ['sg', 'sl', 'tz', 'oy', 'vl'] as const) {
+      const v = zhkView(z, cat).minsToMkad;
+      expect([z, v.asOf]).toEqual([z, '2026-10-29']); // четверг окна «вт–чт» — не asOf каталога
+      expect([z, zhkFacts(z, cat).minsToMkad]).toEqual([z, { am: v.am, pm: v.pm, asOf: v.asOf }]);
+    }
+    expect(zhkView('tz', loadCatalog(legendAt('2027-01-10'))).minsToMkad.asOf).toBe('2027-01-07'); // Δ 70 дней
+  });
   it('zhkView: ключи и ввод — ближайшие; «от — до» и ₽/м² — по набору цены; офис — вид по каталогу офисов', () => {
     const kind = (id: string) => {
       const o = cat.company.salesOffices.find((x) => x.id === id)!;

@@ -3,7 +3,7 @@
 // Все функции принимают каталог последним аргументом (по умолчанию — каталог сборки).
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { FORMS, plural } from '../plural.ts';
+import { FORMS, plural, pluralForm } from '../plural.ts';
 import { NBSP, NDASH, dateShort, dateText, formatNumber, fromMln, hoursText, quarterText } from '../format.ts';
 import { expand } from '../legend.ts';
 import { TIP, url, type Tip } from '../routes.ts';
@@ -20,7 +20,7 @@ import {
   type Unit,
 } from './load.ts';
 import { outdoorPart } from '../pricing.ts';
-import { LEGEND, MORTGAGE_REF, priceSub } from './schema.ts';
+import { LEGEND, MORTGAGE_REF, isActive, priceSub } from './schema.ts';
 import { STAGES, isPublicState, projectSaleState, promoChip, unitTitle } from './status.ts';
 import { DocFiles, MortgagePrograms } from '../../types/catalog.ts';
 import type {
@@ -195,24 +195,24 @@ export function lotStats(set: readonly Unit[], cat: Catalog = getCatalog()): Lot
 export const fromLabel = (min: number) => fromMln(min);
 
 /**
- * Похожие (B20 на T08, D90 п. 3 — 4 карточки): свободные лоты, ближе по цене — раньше. Ступени, пока не набрано n:
- * 0 — тот же ЖК и вид, ± 15 % площади, ± 20 % цены (10 §10.26); 1 — тот же ЖК и вид, та же комнатность по ДДУ;
- * 2 — другой ЖК, тот же вид и комнатность, ± 20 % цены (у сданного — только сданные: «ключи сразу»);
- * 3 — тот же ЖК и вид; 4 — тот же ЖК, другой вид (ТХ в продаже — единицы).
+ * Похожие (B20 на T08, 20 §20.10; D90 п. 3 — 4 карточки): свободные лоты, внутри ступени ближе по цене — раньше.
+ * Ступени, пока не набрано n: 0 — тот же ЖК и вид, ± 15 % площади, ± 20 % цены (10 §10.26); 1 — по букве B20
+ * «< 4 — добор тем же roomsLegal из других ЖК»: другой ЖК, тот же вид и комнатность по ДДУ (студия — к студиям),
+ * без пределов цены и стадии — карточки строящихся на странице сданного законны (`[built]` их не считает, 70 §70.3.6);
+ * 2 — тот же ЖК и вид; 3 — тот же ЖК, другой вид (свободных ТХ — единицы).
  */
 export function similar(lot: Unit, n = 8, cat: Catalog = getCatalog()): Unit[] {
-  const built = (u: Unit) => u.saleState === 'built';
-  const near = (u: Unit) => Math.abs(u.price / lot.price - 1) <= 0.2;
+  const SKIP = 4;
   const tier = (u: Unit): number => {
     const own = u.projectId === lot.projectId;
-    if (u.kind !== lot.kind) return own ? 4 : 5;
-    if (own) return Math.abs(u.area / lot.area - 1) <= 0.15 && near(u) ? 0 : u.roomsLegal === lot.roomsLegal ? 1 : 3;
-    return u.roomsLegal === lot.roomsLegal && near(u) && (!built(lot) || built(u)) ? 2 : 5;
+    if (u.kind !== lot.kind) return own ? 3 : SKIP;
+    if (!own) return u.roomsLegal === lot.roomsLegal ? 1 : SKIP;
+    return Math.abs(u.area / lot.area - 1) <= 0.15 && Math.abs(u.price / lot.price - 1) <= 0.2 ? 0 : 2;
   };
   return lotsOf({}, cat)
     .filter((u) => u.id !== lot.id)
     .map((u) => ({ u, t: tier(u), d: Math.abs(u.price - lot.price) }))
-    .filter((x) => x.t < 5)
+    .filter((x) => x.t < SKIP)
     .sort((a, b) => a.t - b.t || a.d - b.d || (a.u.id < b.u.id ? -1 : 1))
     .slice(0, n)
     .map((x) => x.u);
@@ -247,29 +247,62 @@ export interface QuizBuckets {
   vipFrom: number;
 }
 
-/** Корзины бюджета квиза по ценам (80 §80.10.2): чистая функция — те же правила для любого набора цен */
+/** Округление квантиля корзины (80 §80.10.2): ≤ 30 млн — до 1 млн, выше — до 5 млн */
+export const quizRound = (v: number) => (v <= 30e6 ? Math.round(v / 1e6) * 1e6 : Math.round(v / 5e6) * 5e6);
+
+/**
+ * Корзины бюджета квиза по ценам (80 §80.10.2): чистая функция — те же правила для любого набора цен. Границы —
+ * P20…P80 (nearest-rank, `quizRound`) ∪ {50, 80, 120} млн по возрастанию, без > максимума и < 1,15 × предыдущей.
+ * Сверх буквы: граница ≤ минимума выпадает (корзина под ней пуста — тест 80 «в не-VIP ≥ 3»); `vipFrom` — тоже граница
+ * и при < 1,15 × уступает не она, а предыдущий квантиль: VIP по D52 — «бюджет ≥ vipThreshold», корзина [75; 120)
+ * увела бы лоты 80–120 млн из VIP-ветки.
+ */
 export function bucketsOf(prices: readonly number[], vipFrom: number): QuizBuckets {
   const s = [...prices].sort((a, b) => a - b);
-  const max = s.at(-1);
-  if (max === undefined) return { edges: [], buckets: [], vip: -1, vipFrom };
+  const [min, max] = [s[0], s.at(-1)];
+  if (min === undefined || max === undefined) return { edges: [], buckets: [], vip: -1, vipFrom };
   const rank = (p: number) => s[Math.max(0, Math.ceil(p * s.length) - 1)] ?? max; // nearest-rank
-  const round = (v: number) => (v <= 30e6 ? Math.round(v / 1e6) * 1e6 : Math.round(v / 5e6) * 5e6);
-  const raw = [...new Set([...[0.2, 0.4, 0.6, 0.8].map((p) => round(rank(p))), 50e6, 80e6, 120e6])].sort((a, b) => a - b);
+  const raw = [...new Set([...[0.2, 0.4, 0.6, 0.8].map((p) => quizRound(rank(p))), 50e6, 80e6, 120e6, vipFrom])].sort((a, b) => a - b);
   const edges: number[] = [];
   for (const e of raw) {
+    if (e <= min || e > max) continue;
     const prev = edges.at(-1);
-    if (e <= max && (prev === undefined || e >= 1.15 * prev)) edges.push(e);
+    if (prev === undefined || e >= 1.15 * prev) edges.push(e);
+    else if (e === vipFrom) edges[edges.length - 1] = e; // prev ≥ 1,15 × того, что перед ним, — e тем более
   }
   const buckets = [0, ...edges].map((lo, i): [number, number | null] => [lo, edges[i] ?? null]);
   return { edges, buckets, vip: buckets.findIndex(([lo]) => lo >= vipFrom), vipFrom };
 }
 
-/** Корзины квиза по свободным лотам (P20…P80, {50, 80, 120} млн, 80 §80.10.2); VIP — от `vipThreshold` */
-export const quizBuckets = (cat: Catalog = getCatalog()): QuizBuckets =>
-  bucketsOf(
-    lotsOf({}, cat).map((u) => u.price),
-    cat.company.sales.vipThreshold,
-  );
+/**
+ * Самопроверка корзин (тест 80 §80.10.2 и D52) — пустой список, если ок: корзин 5–9, в каждой не-VIP ≥ 3 лотов,
+ * VIP-ветка начинается ровно с `vipFrom`, если лоты дороже есть
+ */
+export function quizIssues(q: QuizBuckets, prices: readonly number[]): string[] {
+  const e: string[] = [];
+  const mln = (v: number | null) => (v === null ? '∞' : `${v / 1e6}`);
+  const n = q.buckets.length;
+  if (n < 5 || n > 9) e.push(`корзин ${n}, нужно 5–9`);
+  q.buckets.forEach(([lo, hi], i) => {
+    const k = prices.filter((p) => p >= lo && (hi === null || p < hi)).length;
+    if ((q.vip === -1 || i < q.vip) && k < 3) e.push(`[${mln(lo)}; ${mln(hi)}) млн — ${k} ${pluralForm(k, FORMS.lot)}, в не-VIP нужно ≥ 3`);
+  });
+  if (prices.some((p) => p >= q.vipFrom) && q.buckets[q.vip]?.[0] !== q.vipFrom)
+    e.push(`VIP-ветка не с ${mln(q.vipFrom)} млн (D52): ${q.vip === -1 ? 'VIP-корзины нет' : `с ${mln(q.buckets[q.vip]![0])}`}`);
+  return e;
+}
+
+/**
+ * Корзины квиза по свободным лотам (P20…P80, {50, 80, 120} млн, 80 §80.10.2); VIP — от `vipThreshold`. Нарушение
+ * самопроверки — исключение: prebuild (`client.mjs`) и SSR квиза падают, а не показывают пустую корзину
+ */
+export function quizBuckets(cat: Catalog = getCatalog()): QuizBuckets {
+  const prices = lotsOf({}, cat).map((u) => u.price);
+  const q = bucketsOf(prices, cat.company.sales.vipThreshold);
+  const bad = quizIssues(q, prices);
+  if (bad.length) throw new Error(`[quiz] корзины бюджета на ${cat.asOf} (80 §80.10.2): ${bad.join('; ')}`);
+  return q;
+}
 
 /** Коммерческие помещения (T25): в продаже или все */
 export const commercial = (o: { projectId?: ProjectId; all?: boolean } = {}, cat: Catalog = getCatalog()) =>
@@ -303,8 +336,8 @@ export const parking = (scope: ProjectId | { phaseId: string }, cat: Catalog = g
 export const storage = (scope: ProjectId | { phaseId: string }, cat: Catalog = getCatalog()) =>
   aggregate(aggPhases(scope, cat).map((p) => p.storage));
 
-/** Акции: идёт — start ≤ asOf ≤ end; опубликована (T20) — end ≥ asOf − 30 (D54) */
-export const isActive = (o: Promo, asOf: string) => o.start <= asOf && asOf <= o.end;
+/** Акции: идёт — `isActive()` (start ≤ asOf ≤ end, schema.ts); опубликована (T20) — end ≥ asOf − 30 (D54) */
+export { isActive };
 export const activeOffers = (cat: Catalog = getCatalog()) => cat.offers.filter((o) => isActive(o, cat.asOf));
 /**
  * Акции чипов и B15 (70 §70.6.4, D83): идущие и ещё не начавшиеся (`end ≥ asOf`) — у будущей до старта чип
@@ -472,7 +505,7 @@ export function zhkFacts(zhk: ProjectId, cat: Catalog = getCatalog()): ZhkFacts 
     area: range(site.map((u) => u.area)),
     ceiling: range(site.map((u) => u.ceiling)),
     kmFromMkad: p.kmFromMkad,
-    minsToMkad: { am: p.minsToMkad.am, pm: p.minsToMkad.pm },
+    minsToMkad: { am: p.minsToMkad.am, pm: p.minsToMkad.pm, asOf: p.minsToMkad.asOf },
     readyQuarter: unfinished.length ? unfinished.reduce((a, b) => (b < a ? b : a)) : null,
     builtDates: phases.flatMap((ph) => (ph.saleState === 'built' && ph.rve ? [ph.rve.date] : [])),
   };
@@ -509,7 +542,7 @@ export function zhkView(zhk: ProjectId, cat: Catalog = getCatalog()): ZhkView {
     address: p.address,
     highway: p.highway,
     km: p.kmFromMkad,
-    minsToMkad: { am: p.minsToMkad.am, pm: p.minsToMkad.pm, method: p.minsToMkad.method },
+    minsToMkad: { am: p.minsToMkad.am, pm: p.minsToMkad.pm, method: p.minsToMkad.method, asOf: p.minsToMkad.asOf },
     usp: p.usp,
     finish: p.finish.base,
     finishUpgrades: p.finish.upgrades.map((u) => u.id),
@@ -1518,6 +1551,14 @@ export function legendSync(cat: Catalog = getCatalog(), ref: typeof LEGEND = LEG
         e.push(`${p.id} ${sub}: ppm не вложен в коридор §2.2 (D3)`);
     }
     eq(`${p.id}: планировок`, cat.floorPlans.filter((f) => f.projectId === p.id).length, L.floorPlans[p.id]);
+    // потолки: лоты на сайте = §2.2 Б, и строка «Класс в цифрах» (classSpec.ceilings, 01 §5.4) называет те же края
+    const [lo, hi] = zhkFacts(p.id, cat).ceiling;
+    const [wlo, whi] = L.ceilings[p.id];
+    const m = (v: number) => v.toFixed(Math.round(v * 100) % 10 ? 2 : 1).replace('.', ','); // 3,0 · 3,15 · 4,2
+    if (lo !== wlo || hi !== whi) e.push(`${p.id}: потолки лотов ${m(lo)}–${m(hi)} м, по SPEC §2 Б — ${m(wlo)}–${m(whi)}`);
+    const spec = String(p.classSpec.ceilings ?? '');
+    if (!spec.includes(m(lo)) || !spec.includes(m(hi)))
+      e.push(`${p.id}: classSpec.ceilings «${spec}» ≠ потолкам лотов ${m(lo)}–${m(hi)} м`);
   }
   const pages = units.filter((u) => u.hasPage);
   eq('в продаже', units.filter((u) => u.inSale).length, L.inSale);

@@ -4,8 +4,10 @@
 //   node scripts/catalog/landings.mjs                     пересчитать на эпохе публикации
 //   node scripts/catalog/landings.mjs --epoch YYYY-MM-DD  пересчитать на эпохе re-anchor (до записи epoch.lock)
 //   node scripts/catalog/landings.mjs --check             prebuild: 1) файл = расчёт на эпохе публикации (воспроизводим);
-//        2) пути посадочных на эпохе сборки (LEGEND_EPOCH; в open/prod — lock) = файлу: в публикационной сборке
-//        (open/prod вне audit) расхождение — ошибка «нужен re-anchor», в verify, зонах и closed — предупреждение
+//        2) пути посадочных на эпохе сборки (LEGEND_EPOCH; в open/prod — lock) = файлу: опубликованная посадочная
+//        с лотами меньше порога D94 — ошибка в любой сборке; прочее расхождение в публикационной сборке (open/prod
+//        вне audit) — ошибка «нужен re-anchor», в verify, зонах и closed — предупреждение
+// Коды выхода: 0 — ок, 1 — файл устарел или гейт, 2 — кривой вход (аргумент, LEGEND_EPOCH, lock), одной строкой.
 // Каталог site/ — OKOEM_SITE_DIR, иначе от файла скрипта; файл, lock и эпоха сборки читаются из одного места.
 // Расчёт — lib/catalog/indexes.ts → landings(); scripts/seo/landings.mjs (core) читает тот же.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,9 +20,18 @@ const HOME = fileURLToPath(new URL('../..', import.meta.url));
 const SITE = process.env.OKOEM_SITE_DIR ?? HOME;
 const file = join(SITE, 'seo', 'landings.json');
 
+/** Кривой вход (аргумент, LEGEND_EPOCH, lock) — exit 2 одной строкой, файл не тронут */
 const fail = (msg) => {
   console.error(`[landings] ${msg}`);
   process.exit(2);
+};
+/** Исключение расчёта (epoch(), legendAt() — «нет такой даты», «не ISO-дата») — тоже exit 2, без стека */
+const guard = (f) => {
+  try {
+    return f();
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : String(e));
+  }
 };
 const argv = process.argv.slice(2);
 const known = new Set(['--check', '--epoch']);
@@ -33,11 +44,11 @@ const isDay = (s) => {
 };
 if (at !== undefined && !isDay(at)) fail(`--epoch «${at}» — не дата YYYY-MM-DD`);
 
-const { base: lockOrAnchor, build } = siteEpochs(SITE, process.env);
+const { base: lockOrAnchor, build } = guard(() => siteEpochs(SITE, process.env));
 const base = at ?? lockOrAnchor;
 if (!isDay(base)) fail(`эпоха публикации «${base}» (seo/epoch.lock) — не дата YYYY-MM-DD`);
 if (!isDay(build)) fail(`эпоха сборки «${build}» — не дата YYYY-MM-DD`);
-const { pages, near } = landingsAt(base);
+const { pages, near } = guard(() => landingsAt(base));
 // строка на посадочную; prettier — конфиг репозитория (и для копии seo/ в OKOEM_SITE_DIR), `--check` = `prettier --check`
 const rows = (xs) => xs.map((x) => `    ${JSON.stringify(x)}`).join(',\n');
 const raw = `{\n  "v": 1,\n  "epoch": "${base}",\n  "pages": [\n${rows(pages)}\n  ],\n  "near": [\n${rows(near)}\n  ]\n}\n`;
@@ -50,7 +61,7 @@ if (argv.includes('--check')) {
     console.error(`[landings] seo/landings.json устарел (эпоха публикации ${base}) — node scripts/catalog/landings.mjs`);
     process.exit(1);
   }
-  const drift = build === base ? { added: [], removed: [] } : landingsDrift(pages, build);
+  const drift = build === base ? { added: [], removed: [] } : guard(() => landingsDrift(pages, build));
   const gate = landingsGate({ base, build, drift, publication: isPublication(process.env) });
   if (gate.level === 'error') {
     console.error(gate.lines.join('\n'));
