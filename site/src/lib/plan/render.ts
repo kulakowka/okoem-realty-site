@@ -11,7 +11,7 @@ import { bbox, inflate, rectH, rectW, type Rect, type XY } from './geometry.ts';
 import { measure } from './fonts.ts';
 import { color } from './files.ts';
 import { layoutLabels, OUTDOOR_NAME, showClass, textBox, type LabelLayout } from './labels.ts';
-import { PNG, THUMB, dimNormal, fit, fullLevel, LABEL_PX, outdoorSide, planFs, planInlineRect, planRect, viewLevel } from './scale.ts';
+import { BOX, PNG, THUMB, dimNormal, fit, fullLevel, LABEL_PX, outdoorSide, planFs, planInlineRect, planRect, viewLevel } from './scale.ts';
 import { doorSide, wallLoops, wallSpan } from './walls.ts';
 import { placePrims, type Prim } from './symbols.ts';
 
@@ -367,11 +367,15 @@ function levelParts(
     const lines = outdoorLineD(g, view.cut, 3 / o.scale, 9 / o.scale);
     body += `<path${inline ? ' class="plan-out-l"' : ''} d="${lines}"${attr('fill', 'none')}${attr('stroke', color('stone-600'))}${attr('stroke-width', n2(sw.out / U))}/>`;
   }
-  // помещения
+  // помещения — один путь на вид заливки (узлов меньше, бюджет инлайна 120 — D77; e2e qa ищет точку в любом
+  // path.plan-r--{вид})
+  const byKind = new Map<string, string>();
   for (const r of g.rooms) {
     const kind = roomKind(r.type);
-    body += `<path${inline ? ` class="plan-r plan-r--${kind}"` : ''} d="${polyD(r.poly)}"${attr('fill', color(KIND_TOKEN[kind] as string))}/>`;
+    byKind.set(kind, (byKind.get(kind) ?? '') + polyD(r.poly));
   }
+  for (const [kind, d] of byKind)
+    body += `<path${inline ? ` class="plan-r plan-r--${kind}"` : ''} d="${d}"${attr('fill', color(KIND_TOKEN[kind] as string))}/>`;
   // мебель (не в миниатюре)
   if (o.mode !== 'thumb' && g.furniture.length) {
     const d = src.furniture.flatMap((f) => placePrims(f).map((p) => primD(p, mxSrc))).join('');
@@ -424,8 +428,10 @@ function levelParts(
   const textAttrs = inline
     ? ''
     : ` font-family="Onest" font-weight="500" font-size="${fsU}" fill="${color('ink-800')}" text-anchor="middle"`;
-  // на штриховке наружного — подложка chalk-0 (PNG: paint-order у resvg)
-  const halo = ` stroke="${color('chalk-0')}" stroke-width="${n2(3 / o.scale / U)}" stroke-linejoin="round" paint-order="stroke"`;
+  // подложка подписи PNG — цвет помещения (на штриховке наружного — chalk-0), как plan-label в инлайне: PNG идёт в
+  // карточку портала без экспликации, подпись на мебели должна читаться (ревью plans r1 P2-1; paint-order — у resvg)
+  const halo = (token: string, fs: number) =>
+    ` stroke="${color(token)}" stroke-width="${n2((fs * 0.25) / U)}" stroke-linejoin="round" paint-order="stroke"`;
   let labels = '';
   const vis = (show: number) => {
     const c = showClass(show);
@@ -449,7 +455,8 @@ function levelParts(
       continue;
     }
     const attrs =
-      (l.fs ? textAttrs.replace(`font-size="${fsU}"`, `font-size="${n2(l.fs / U)}"`) : textAttrs) + (kind === 'out' ? halo : '');
+      (l.fs ? textAttrs.replace(`font-size="${fsU}"`, `font-size="${n2(l.fs / U)}"`) : textAttrs) +
+      halo(kind === 'out' ? 'chalk-0' : (KIND_TOKEN[kind] as string), l.fs ?? o.fs);
     const rot = l.rot ? ` transform="rotate(-90 ${u(l.rot.cx)} ${u(l.rot.cy)})"` : '';
     const x = u(l.x);
     const text =
@@ -466,7 +473,8 @@ function levelParts(
   }
   for (const m of lab.markers) {
     if (m.plain) {
-      // номер без круга — как подпись: группа в центре, масштаб <text> вокруг неё (WebKit), подложка цвета помещения
+      // номер без круга (последний вариант, кладовая или санузел в тесноте) — как подпись: группа в центре, масштаб
+      // <text> вокруг неё (WebKit), подложка цвета помещения
       if (inline) {
         const [ox, oy] = [u(m.x), u(m.y)];
         labels += `<g transform="translate(${ox} ${oy})"><text class="plan-num plan-num--${kindOf.get(m.room) ?? 'hall'}${vis(m.show)}" y="${u(m.base) - oy}">${m.n}</text></g>`;
@@ -533,13 +541,8 @@ export function roseBox(north: number): Rect {
   );
 }
 
-/**
- * Место розы: свободный угол габарита (справа сверху → слева сверху → слева снизу), иначе — поле справа. Препятствия —
- * контуры, наружное и размеры всех уровней лота (gs)
- */
-export function roseSpot(gs: readonly PlanGeometry[], view: Rect, scale: number, north = 0): { cx: number; cy: number; view: Rect } {
-  const rb = roseBox(north);
-  const [w, h] = [rectW(rb) / scale, rectH(rb) / scale];
+/** Свободный угол габарита под блок w × h (справа сверху → слева сверху → слева снизу), мм; нет — null */
+function roseCorner(gs: readonly PlanGeometry[], view: Rect, w: number, h: number): Rect | null {
   const shapes = gs.flatMap((g) => {
     const dims = (g.dims ?? []).map((d) => {
       const [nx, ny] = dimNormal(d.a, d.b);
@@ -552,11 +555,70 @@ export function roseSpot(gs: readonly PlanGeometry[], view: Rect, scale: number,
     { x0: view.x0, x1: view.x0 + w, y0: view.y0, y1: view.y0 + h },
     { x0: view.x0, x1: view.x0 + w, y0: view.y1 - h, y1: view.y1 },
   ];
+  return corners.find((c) => !shapes.some((b) => b.x0 < c.x1 && c.x0 < b.x1 && b.y0 < c.y1 && c.y0 < b.y1)) ?? null;
+}
+/** Поле под розу w × h вне габарита: сверху справа, справа или снизу — то, что меньше уменьшает план в боксе 328 */
+function roseField(view: Rect, w: number, h: number): { c: Rect; view: Rect } {
+  const [bw, bh] = [BOX.w - 2 * BOX.pad, BOX.h - 2 * BOX.pad];
+  const fields: { c: Rect; view: Rect }[] = [
+    { c: { x0: view.x1 - w, x1: view.x1, y0: view.y0 - h, y1: view.y0 }, view: { ...view, y0: view.y0 - h } },
+    {
+      c: { x0: view.x1, x1: view.x1 + w, y0: view.y0, y1: view.y0 + h },
+      view: { ...view, x1: view.x1 + w, y1: Math.max(view.y1, view.y0 + h) },
+    },
+    { c: { x0: view.x1 - w, x1: view.x1, y0: view.y1, y1: view.y1 + h }, view: { ...view, y1: view.y1 + h } },
+  ];
+  return fields.reduce((a, z) => (fit(z.view, bw, bh) > fit(a.view, bw, bh) + 1e-9 ? z : a));
+}
+
+/**
+ * Место розы: свободный угол габарита (roseCorner), иначе — поле вне его (roseField). Препятствия — контуры, наружное и
+ * размеры всех уровней лота (gs)
+ */
+export function roseSpot(gs: readonly PlanGeometry[], view: Rect, scale: number, north = 0): { cx: number; cy: number; view: Rect } {
+  const rb = roseBox(north);
+  const [w, h] = [rectW(rb) / scale, rectH(rb) / scale];
   const at = (c: Rect) => ({ cx: c.x0 - rb.x0 / scale, cy: c.y0 - rb.y0 / scale });
-  const free = corners.find((c) => !shapes.some((b) => b.x0 < c.x1 && c.x0 < b.x1 && b.y0 < c.y1 && c.y0 < b.y1));
+  const free = roseCorner(gs, view, w, h);
   if (free) return { ...at(free), view };
-  const side = { x0: view.x1, x1: view.x1 + w, y0: view.y0, y1: view.y0 + h };
-  return { ...at(side), view: { ...view, x1: side.x1, y1: Math.max(view.y1, side.y1) } };
+  const f = roseField(view, w, h);
+  return { ...at(f.c), view: f.view };
+}
+
+/** Наибольший габарит розы, px, при любом угле севера: запас под неё не зависит от лота */
+let roseMax: { w: number; h: number } | undefined;
+const roseMaxBox = () => {
+  if (!roseMax) {
+    const boxes = Array.from({ length: 72 }, (_, i) => roseBox(i * 5));
+    roseMax = { w: Math.max(...boxes.map(rectW)), h: Math.max(...boxes.map(rectH)) };
+  }
+  return roseMax;
+};
+const fsMemo = new WeakMap<readonly PlanGeometry[], number>();
+/**
+ * Кегль инлайна лота, мм: 12 px в боксе 328 × 224 (planFs) с запасом под розу, если свободного угла под неё нет у
+ * прямой или зеркальной (ревью plans r1 P2-2: поле розы сжимало широкие L07, L12, L25, L26 до 11,2 px). Запас — под
+ * розу при любом угле (roseMaxBox): кегль и раскладка подписей от угла лота не зависят, номера экспликации одни
+ */
+export function inlineFs(levels: readonly PlanGeometry[]): number {
+  const hit = fsMemo.get(levels);
+  if (hit) return hit;
+  let fs = planFs(levels);
+  const max = roseMaxBox();
+  const [bw, bh] = [BOX.w - 2 * BOX.pad, BOX.h - 2 * BOX.pad];
+  for (let i = 0; i < 4; i++) {
+    const scale = LABEL_PX / fs;
+    const rect = planInlineRect(levels, fs);
+    const [w, h] = [max.w / scale, max.h / scale];
+    const tight = [false, true].some((m) => {
+      const gs = levels.map((l) => mirrorGeometry(viewLevel(l).g, m));
+      return !roseCorner(gs, mirrorRect(rect, levels[0] as PlanGeometry, m), w, h);
+    });
+    if (!tight) break;
+    fs = LABEL_PX / fit(roseField(rect, w, h).view, bw, bh);
+  }
+  fsMemo.set(levels, fs);
+  return fs;
 }
 
 function rose(cx: number, cy: number, scale: number, north: number): string {
@@ -623,7 +685,7 @@ function renderLevel(file: PlanFile, o: RenderOptions): string {
     );
   }
   // inline: кегль, масштаб и viewBox — по габариту лота (все уровни), подписи — по уровню
-  const fs = planFs(file.levels);
+  const fs = inlineFs(file.levels);
   const scale = LABEL_PX / fs;
   const rect = mirrorRect(planInlineRect(file.levels, fs), g, !!o.mirrored);
   const p = levelParts(g, { ...o, id, scale, fs, rect, levels: file.levels });
@@ -689,6 +751,6 @@ export function thumbSize(file: PlanFile, level = 1): { w: number; h: number } {
 /** Раскладка подписей инлайн-плана (уровень после обрезки наружного): номера в кружках — для строк экспликации */
 export function inlineLabels(file: PlanFile, level = 1, mirrored = false): LabelLayout {
   const g = mirrorGeometry(viewLevel(levelOf(file, level)).g, mirrored);
-  const fs = planFs(file.levels);
+  const fs = inlineFs(file.levels);
   return layoutLabels(g, { fs, scale: LABEL_PX / fs, outdoorNames: OUTDOOR_NAME });
 }

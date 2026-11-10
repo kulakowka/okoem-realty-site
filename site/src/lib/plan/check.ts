@@ -19,9 +19,10 @@ import {
   shoelace,
   type Rect,
 } from './geometry.ts';
-import { layoutLabels, markerMin, OUTDOOR_NAME, outdoorId, scaleBox } from './labels.ts';
+import { layoutLabels, MARK_GAP_PX, MARK_PX, OUTDOOR_NAME, outdoorId, scaleBox } from './labels.ts';
 import { sideRoom, swingRects, wallSpan } from './walls.ts';
-import { LABEL_PX, PLAN_K, planFs, viewLevel } from './scale.ts';
+import { inlineFs } from './render.ts';
+import { LABEL_PX, PLAN_K, viewLevel } from './scale.ts';
 import { sumTolerance } from './scaffold.ts';
 import { symbolRect } from './symbols.ts';
 
@@ -80,7 +81,7 @@ export function checkPlan(file: PlanFile, l: Layout): string[] {
   for (const g of file.levels) {
     const lv = `${id}/${g.level}`;
     if (outline0 && JSON.stringify(g.outline) !== JSON.stringify(outline0)) e.push(`${lv}: контур уровня отличается`);
-    e.push(...checkLevel(g, lv, win, planFs(file.levels)));
+    e.push(...checkLevel(g, lv, win, inlineFs(file.levels)));
   }
   return e;
 }
@@ -90,7 +91,7 @@ const all50 = (g: PlanGeometry) =>
     p.every(([x, y]) => x % 50 === 0 && y % 50 === 0),
   );
 
-/** Проверки уровня; fs — кегль инлайна лота (planFs: один масштаб у всех уровней) */
+/** Проверки уровня; fs — кегль инлайна лота (inlineFs: один масштаб у всех уровней) */
 export function checkLevel(g: PlanGeometry, lv: string, win: ReadonlySet<string>, fs: number): string[] {
   const e: string[] = [];
   if (!all50(g)) e.push(`${lv}: координаты не кратны 50`);
@@ -236,10 +237,10 @@ export function checkLevel(g: PlanGeometry, lv: string, win: ReadonlySet<string>
     for (const r of g.rooms) {
       // у подписи с местом без мебели — два блока одного элемента
       const n = new Set(boxes.filter((b) => b.id === r.id).map((b) => b.el)).size;
-      // без подписи — только если не влез и уменьшенный номер (labels.ts: 14–18 px при k)
+      // без подписи — только если не влез и круг номера с полем (labels.ts: 20 + 2 × 1 px при k)
       const bare = lab.bare.some((x) => x.room === r.id && x.show & (1 << bit));
       const side = Math.min(rectW(largestRect(r.poly)), rectH(largestRect(r.poly)));
-      if (bare && side >= ((markerMin(10) + 1) * k) / (LABEL_PX / fs))
+      if (bare && side >= ((MARK_PX + 2 * MARK_GAP_PX) * k) / (LABEL_PX / fs))
         e.push(`${lv}/${r.id}: без подписи при k = ${k}, хотя номер влезает`);
       if (r.type !== 'stair' && n !== (bare ? 0 : 1)) e.push(`${lv}/${r.id}: видимых подписей ${n} при k = ${k}`);
     }

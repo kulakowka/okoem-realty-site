@@ -31,19 +31,59 @@
     text-anchor: middle;
   }
   /* --plan-k и варианты подписи по контейнеру (lib/plan/scale.ts PLAN_K, labels.ts showClass): x — < 290 (бокс 288 на
-     320 px, k 1,16 — 12 px), n — 290–479 (1), m — 480–599 (.62), l — 600–719 (.52), w — ≥ 720 (.45); класс
-     plan-v-{буквы} — где виден. В каждой ступени — все классы: виден тот, в чьих буквах она есть */
-  :is(.plan-v-n, .plan-v-nm, .plan-v-nml, .plan-v-nmlw, .plan-v-m, .plan-v-ml, .plan-v-mlw, .plan-v-l, .plan-v-lw, .plan-v-w) {
+     320 px, k 1,16 — 12 px), n — 290–379 (1), p — 380–479 (.8: без неё 17–18,5 px у бокса 479, ревью plans r1 P2-2),
+     m — 480–599 (.62), l — 600–719 (.52), w — ≥ 720 (.45); класс plan-v-{буквы} — где виден. В каждой ступени — все
+     классы: виден тот, в чьих буквах она есть */
+  :is(
+    .plan-v-n,
+    .plan-v-np,
+    .plan-v-npm,
+    .plan-v-npml,
+    .plan-v-npmlw,
+    .plan-v-p,
+    .plan-v-pm,
+    .plan-v-pml,
+    .plan-v-pmlw,
+    .plan-v-m,
+    .plan-v-ml,
+    .plan-v-mlw,
+    .plan-v-l,
+    .plan-v-lw,
+    .plan-v-w
+  ) {
     display: none;
   }
   @container plan (min-width: 290px) {
     .plan {
       --plan-k: 1;
     }
-    :is(.plan-v-x, .plan-v-m, .plan-v-ml, .plan-v-mlw, .plan-v-l, .plan-v-lw, .plan-v-w) {
+    :is(.plan-v-x, .plan-v-p, .plan-v-pm, .plan-v-pml, .plan-v-pmlw, .plan-v-m, .plan-v-ml, .plan-v-mlw, .plan-v-l, .plan-v-lw, .plan-v-w) {
       display: none;
     }
-    :is(.plan-v-xn, .plan-v-xnm, .plan-v-xnml, .plan-v-n, .plan-v-nm, .plan-v-nml, .plan-v-nmlw) {
+    :is(.plan-v-xn, .plan-v-xnp, .plan-v-xnpm, .plan-v-xnpml, .plan-v-n, .plan-v-np, .plan-v-npm, .plan-v-npml, .plan-v-npmlw) {
+      display: inline;
+    }
+  }
+  @container plan (min-width: 380px) {
+    .plan {
+      --plan-k: 0.8;
+    }
+    :is(.plan-v-x, .plan-v-xn, .plan-v-n, .plan-v-m, .plan-v-ml, .plan-v-mlw, .plan-v-l, .plan-v-lw, .plan-v-w) {
+      display: none;
+    }
+    :is(
+      .plan-v-xnp,
+      .plan-v-xnpm,
+      .plan-v-xnpml,
+      .plan-v-np,
+      .plan-v-npm,
+      .plan-v-npml,
+      .plan-v-npmlw,
+      .plan-v-p,
+      .plan-v-pm,
+      .plan-v-pml,
+      .plan-v-pmlw
+    ) {
       display: inline;
     }
   }
@@ -51,10 +91,22 @@
     .plan {
       --plan-k: 0.62;
     }
-    :is(.plan-v-x, .plan-v-xn, .plan-v-n, .plan-v-l, .plan-v-lw, .plan-v-w) {
+    :is(.plan-v-x, .plan-v-xn, .plan-v-xnp, .plan-v-n, .plan-v-np, .plan-v-p, .plan-v-l, .plan-v-lw, .plan-v-w) {
       display: none;
     }
-    :is(.plan-v-xnm, .plan-v-xnml, .plan-v-nm, .plan-v-nml, .plan-v-nmlw, .plan-v-m, .plan-v-ml, .plan-v-mlw) {
+    :is(
+      .plan-v-xnpm,
+      .plan-v-xnpml,
+      .plan-v-npm,
+      .plan-v-npml,
+      .plan-v-npmlw,
+      .plan-v-pm,
+      .plan-v-pml,
+      .plan-v-pmlw,
+      .plan-v-m,
+      .plan-v-ml,
+      .plan-v-mlw
+    ) {
       display: inline;
     }
   }
@@ -62,10 +114,10 @@
     .plan {
       --plan-k: 0.52;
     }
-    :is(.plan-v-x, .plan-v-xn, .plan-v-xnm, .plan-v-n, .plan-v-nm, .plan-v-m, .plan-v-w) {
+    :is(.plan-v-x, .plan-v-xn, .plan-v-xnp, .plan-v-xnpm, .plan-v-n, .plan-v-np, .plan-v-npm, .plan-v-p, .plan-v-pm, .plan-v-m, .plan-v-w) {
       display: none;
     }
-    :is(.plan-v-xnml, .plan-v-nml, .plan-v-nmlw, .plan-v-ml, .plan-v-mlw, .plan-v-l, .plan-v-lw) {
+    :is(.plan-v-xnpml, .plan-v-npml, .plan-v-npmlw, .plan-v-pml, .plan-v-pmlw, .plan-v-ml, .plan-v-mlw, .plan-v-l, .plan-v-lw) {
       display: inline;
     }
   }
@@ -73,10 +125,26 @@
     .plan {
       --plan-k: 0.45;
     }
-    :is(.plan-v-x, .plan-v-xn, .plan-v-xnm, .plan-v-xnml, .plan-v-n, .plan-v-nm, .plan-v-nml, .plan-v-m, .plan-v-ml, .plan-v-l) {
+    :is(
+      .plan-v-x,
+      .plan-v-xn,
+      .plan-v-xnp,
+      .plan-v-xnpm,
+      .plan-v-xnpml,
+      .plan-v-n,
+      .plan-v-np,
+      .plan-v-npm,
+      .plan-v-npml,
+      .plan-v-p,
+      .plan-v-pm,
+      .plan-v-pml,
+      .plan-v-m,
+      .plan-v-ml,
+      .plan-v-l
+    ) {
       display: none;
     }
-    :is(.plan-v-nmlw, .plan-v-mlw, .plan-v-lw, .plan-v-w) {
+    :is(.plan-v-npmlw, .plan-v-pmlw, .plan-v-mlw, .plan-v-lw, .plan-v-w) {
       display: inline;
     }
   }
