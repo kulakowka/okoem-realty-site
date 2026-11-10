@@ -1,0 +1,169 @@
+---
+// T28 /pravovaya-informaciya/ (20 §20.20, 70 §70.12.1, D26, D81, D32): крошки → H1 «Правовая информация» с `.rest`
+// (лид; LCP-узел — h1, D113) → «Раскрытие информации о строительстве — на наш.дом.рф ↗» → указатель пяти документов
+// (редакция и «прошлых редакций нет») → «Агент и застройщики»: строка футера D81, по ЖК — СЗ, ИНН и ОГРН (демо),
+// очереди с договором, декларация ↗ или разрешение на ввод, «Документы ЖК» → «Условия покупки»: не оферта,
+// «Условия бронирования», «Реквизиты», Dp short → вопросы о данных: почта, [Перезвоните мне], [Настройки cookie]
+// (только при PUBLIC_YM_ID, 70 §70.11). Мета — meta('T28', {path, entry}) по pages/pravovaya-informaciya.md.
+import { PUBLIC_YM_ID } from 'astro:env/client';
+import Base from '~/layouts/Base.astro';
+import '~/styles/content/critical/legal.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/content/critical/legal-hub.css';
+import Head from '~/components/seo/Head.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import ExtLink from '~/components/ui/ExtLink.astro';
+import Icon from '~/components/ui/Icon.astro';
+import Prose from '~/components/content/Prose.astro';
+import TextHero from '~/components/content/TextHero.astro';
+import LegalDocList from '~/components/content/LegalDocList.astro';
+import { legalDocs, pageMeta, pageSections } from '~/components/content/content';
+import { agentRows, domRfUrl } from '~/components/content/legal';
+import { SITE_DEMO, ZHK_ORDER, company } from '~/components/layout/chrome-data';
+import { hoursText } from '~/lib/format';
+import { plural } from '~/lib/plural';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { meta } from '~/lib/seo';
+import { tpv } from '~/components/content/typo';
+import type { ZhkId } from '~/types/contracts';
+
+const path = Astro.url.pathname;
+const pm = await pageMeta('pravovaya-informaciya');
+const s = await pageSections('pravovaya-informaciya', ['agent', 'oferta', 'vopros'] as const);
+const docs = await legalDocs();
+const rows = agentRows(ZHK_ORDER as readonly ZhkId[]);
+const demo = SITE_DEMO ? ' (демо)' : '';
+const rekvizity = ifPublished(url.company('o-kompanii'));
+const terms = [
+  { href: ifPublished(url.way('bronirovanie')), label: 'Условия бронирования' },
+  { href: rekvizity && `${rekvizity}#rekvizity`, label: 'Реквизиты компании' },
+  { href: ifPublished(url.company('faq')), label: 'Вопросы и ответы о покупке' },
+].filter((l): l is { href: string; label: string } => Boolean(l.href));
+const ctx = { path, entry: pm.entry };
+/** Абзац текста без обёртки <p> — внутри своего <p> призыва */
+const inner = (html: string) => html.replace(/^<p>([\s\S]*)<\/p>$/, '$1');
+const count = plural(docs.length, ['документ', 'документа', 'документов']);
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" {...meta('T28', ctx)} jsonld={graph('T28', ctx)} />
+  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="legal-hero">
+    <p class="legal-hero__note">
+      {tpv('Раскрытие информации о строительстве — на')}
+      <ExtLink href={domRfUrl()} text="наш.дом.рф" icon="arrow-up-right" />
+    </p>
+  </TextHero>
+
+  <section class="container legal-hub" aria-labelledby="legal-docs-h">
+    <header class="legal-hub__head">
+      <h2 id="legal-docs-h" class="legal-hub__title">
+        {tpv('Документы')}
+      </h2>
+      <p class="legal-hub__count">{tpv(`${count} · у каждого — номер и дата редакции`)}</p>
+    </header>
+    <LegalDocList docs={docs} variant="hub" labelledby="legal-docs-h" />
+  </section>
+
+  <section class="section surface--alt legal-agent" aria-labelledby="legal-agent-h">
+    <div class="container legal-agent__in">
+      <header class="legal-agent__head">
+        <h2 id="legal-agent-h" class="legal-hub__title">
+          {tpv('Агент и застройщики')}
+        </h2>
+        <p class="legal-agent__line">
+          {tpv(
+            `Сайт и офис продаж — ${company.legal.name} (агент застройщиков), ${company.legal.address}, ${hoursText(company.hours)} по Москве. Договоры заключают застройщики, указанные ниже.`,
+          )}
+          {rekvizity && <a href={`${rekvizity}#rekvizity`}>Реквизиты →</a>}
+        </p>
+        <Prose html={s.agent.html} class="legal-agent__text" />
+      </header>
+      <ul class="legal-agent__list" role="list">
+        {rows.map((r) => (
+          <li class="legal-agent__row">
+            <h3 class="legal-agent__zhk">
+              <a href={r.href}>{tpv(r.name)}</a>
+            </h3>
+            <dl class="legal-agent__dl">
+              <div>
+                <dt>Застройщик</dt>
+                <dd>{tpv(r.developer)}</dd>
+              </div>
+              <div>
+                <dt>{tpv(`Реквизиты${demo}`)}</dt>
+                <dd class="legal-agent__ids">
+                  <span>ИНН {r.inn}</span> <span>ОГРН {r.ogrn}</span>
+                </dd>
+              </div>
+            </dl>
+            <ul class="legal-agent__queues" role="list">
+              {r.queues.map((q) => (
+                <li>
+                  <span class="legal-agent__q">{tpv(`${q.label} · ${q.contract}`)}</span>
+                  {q.href ? (
+                    <ExtLink href={q.href} text={tpv(q.doc)} icon="arrow-up-right" />
+                  ) : (
+                    <span>
+                      {q.num ? (
+                        <>
+                          {tpv((q.doc.split(q.num)[0] ?? '').trim())} <span class="legal-agent__num">{q.num}</span>{' '}
+                          {tpv((q.doc.split(q.num)[1] ?? '').trim())}
+                        </>
+                      ) : (
+                        tpv(q.doc)
+                      )}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <a class="legal-agent__docs" href={r.docs}>
+              Документы ЖК
+              <Icon name="arrow-right" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section container legal-terms" aria-labelledby="legal-terms-h">
+    <h2 id="legal-terms-h" class="legal-hub__title">
+      {tpv('Условия покупки')}
+    </h2>
+    <div class="legal-terms__body">
+      <Prose html={s.oferta.html} />
+      <ul class="legal-terms__links" role="list">
+        {terms.map((l) => (
+          <li>
+            <a href={l.href}>
+              {tpv(l.label)}
+              <Icon name="arrow-right" />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </section>
+
+  <section class="section about-cta surface--tint" aria-labelledby="legal-ask-h">
+    <div class="container about-cta__inner">
+      <h2 id="legal-ask-h" class="about-cta__title legal-hub__title">
+        {tpv('Вопросы о персональных данных')}
+      </h2>
+      <p class="about-cta__text" set:html={inner(s.vopros.html)} />
+      <div class="about-cta__actions">
+        <button class="btn btn--primary btn--l" type="button" commandfor="lead" command="show-modal" value="callback" data-place="page">
+          Перезвоните мне
+        </button>
+        {PUBLIC_YM_ID && (
+          <button class="about-cta__alt ftr__cookie" type="button">
+            Настройки cookie
+          </button>
+        )}
+      </div>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,36 @@
+---
+// «Подходящие квартиры» статьи журнала (20 §20.17): 3 LotCard compact по первой ссылке `money` на выдачу + Dz очередей
+// этих квартир и Dp (D89 п. 7 — в той же секции, сразу после карточек) + ссылка на выдачу.
+import type { ZhkId } from '~/types/contracts';
+import LotCard from '../catalog/LotCard.astro';
+import Disclaimer from '../ui/Disclaimer.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { moneyLink, suitableLots } from './links';
+
+interface Props {
+  money: string[];
+}
+const { money } = Astro.props;
+const lots = suitableLots(money);
+const zhks = [...new Set(lots.map((l) => l.zhk.id))] as ZhkId[];
+const scope = money.map((p) => moneyLink(p)).find((l) => /^\/(?:kvartiry|zhk)\//.test(l.href));
+---
+
+{lots.length > 0 && (
+  <section class="guide-lots" aria-labelledby="guide-lots-h">
+    <SectionHeader id="guide-lots-h" title="Подходящие квартиры" all={scope && { href: scope.href, label: scope.label }} />
+    <ul class="guide-lots__list" role="list">
+      {lots.map((l) => (
+        <li>
+          <LotCard lot={l} variant="compact" showZhk hLevel={3} />
+        </li>
+      ))}
+    </ul>
+    <div class="guide-lots__legal">
+      {zhks.map((z) => (
+        <Disclaimer kind="zhk" zhk={z} />
+      ))}
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </section>
+)}

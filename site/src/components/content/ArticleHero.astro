@@ -1,0 +1,57 @@
+---
+// Hero новости и статьи (20 §20.17, 30 §30.9.4): рубрика (у новости) и дата → H1 → лид → обложка 16:9 (LCP, priority).
+// Стили — критический content/critical/article.css (site.css приходит после hero: своя геометрия из site.css дала бы
+// сдвиг). Мобайл — обложка во всю ширину экрана, ≥ 37.5em — во всю ширину контейнера. Подпись кадра стройки —
+// «ИИ-изображение, не реальная съёмка» (70 §70.15.3), прочих — «Визуализация · ИИ» (метку ставит <Img>).
+import Img from '../ui/Img.astro';
+import Badge from '../ui/Badge.astro';
+import { dateText } from '~/lib/format';
+import { tpv } from './typo';
+import type { Article } from './articles';
+import { readingMinutes } from './articles';
+import { aiLabelOf, articleCover } from './images';
+
+interface Props {
+  article: Article;
+}
+const { article: a } = Astro.props;
+const photo = aiLabelOf(a.cover) === 'photo';
+const updated = a.updatedDate && a.updatedDate !== a.date ? a.updatedDate : undefined;
+// Статья журнала (20 §20.17): «{date} · Редакция «Окоёма»» и минуты чтения, без бейджа «Журнал» — его дают крошки;
+// новость — бейдж рубрики и дата. Части строки — в nowrap, «·» держится за предыдущую (U+00A0): строка не начинается
+// с «·». Минуты на мобайле — своей строкой без разделителя (иначе строка кончалась «·» на 320–390), шире — через «·»
+const guide = a.kind === 'guide';
+const minutes = guide ? readingMinutes(a.body.words) : undefined;
+const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const time = (d: string) => `<time datetime="${d}">${esc(dateText(d))}</time>`;
+const info = [time(a.date), guide && esc(tpv('Редакция «Окоёма»')), updated && `обновлено ${time(updated)}`]
+  .filter(Boolean)
+  .map((p) => `<span class="nowrap">${p}</span>`)
+  .join('\u00a0· ');
+// минуты — вплотную к строке: пробел шаблона перед « ·» давал двойной пробел (ревью r2); U+00A0 — константой
+const NBSP = '\u00a0';
+const min = minutes
+  ? `<span class="news-hero__min nowrap"><span class="news-hero__sep">${NBSP}·</span> ${minutes}${NBSP}мин чтения</span>`
+  : '';
+---
+
+<section class="news-hero container">
+  <p class="news-hero__meta">
+    {!guide && <Badge kind="neutral">{tpv(a.rubric)}</Badge>}
+    <span>
+      <Fragment set:html={info + min} />
+    </span>
+  </p>
+  <h1 id="art-title" class="news-hero__title">
+    {a.h1Text}
+  </h1>
+  <p class="news-hero__lead lede">{a.leadText}</p>
+  <figure class="news-hero__cover">
+    <Img id={a.cover} sizes={articleCover(a.cover)} priority aiLabel={photo ? 'photo' : 'render'} class="news-hero__img" />
+    {photo && (
+      <figcaption class="news-hero__caption">
+        {tpv('В демо кадры стройки созданы нейросетью. В рабочем проекте здесь — фото с площадки.')}
+      </figcaption>
+    )}
+  </figure>
+</section>

@@ -1,0 +1,62 @@
+/* «По теме» новости T22 — CSS страницы (инлайн; 20 §20.17): карточка ЖК, плашка D83, оговорки, действия; 37.5–64em —
+   карточка слева, остальное справа. Общий hero и колонка статьи — article.css (T22 и T23a). */
+@layer components {
+  .news-aside {
+    display: grid;
+    align-content: start;
+    gap: var(--space-5);
+  }
+  .news-aside__status {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border-inline-start: 3px solid var(--color-primary);
+    background: var(--color-surface-alt);
+  }
+  .news-aside__status p {
+    margin: 0;
+  }
+  .news-aside__lead {
+    color: var(--color-text);
+    font-weight: 500;
+  }
+  .news-aside__zhk {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .news-aside__legal {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .news-aside__actions {
+    display: grid;
+    gap: var(--space-3);
+  }
+  /* Подпись действия переносится внутри кнопки, а не раздвигает колонку */
+  .news-aside__actions > * {
+    min-inline-size: 0;
+    white-space: normal;
+    text-align: center;
+  }
+  /* 37.5–64em: карточка ЖК слева, плашка, оговорки и действия справа — кадр не растягивается на всю ширину */
+  @media (width >= 37.5em) and (width < 64em) {
+    .news-aside {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-flow: dense;
+      column-gap: var(--gutter);
+    }
+    .news-aside > * {
+      grid-column: 2;
+    }
+    .news-aside > .news-aside__title {
+      grid-column: 1 / -1;
+    }
+    .news-aside > .news-aside__zhk {
+      grid-row: span 3;
+      grid-column: 1;
+    }
+  }
+}
