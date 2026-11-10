@@ -7,11 +7,11 @@
 // МКАД — дуга 2 ink-800, шоссе 1,5 ink-800, ж/д — пунктир 1,5 stone-600, вода sky-100, лес moss-100.
 import type { LocationFile, Poi, ProjectId } from '../../types/catalog.ts';
 import { getCatalog, type Catalog } from '../catalog/load.ts';
-import { clipLine, esc, iconD, lineD, lowerFirst, mapBar, mapNorth, n1, smoothD, type XY } from './carto.ts';
+import { clipLine, esc, iconD, lineD, lowerFirst, mapBar, mapNorth, n1, NORTH_PX, smoothD, type Box, type XY } from './carto.ts';
 import { DATA_DIR, color, readLocation } from './files.ts';
 import { measure } from './fonts.ts';
 import { LOCATION_EXT, LOCATION_IDS, LOCATION_KM, type LocationId } from './location-src.ts';
-import { LABEL_STEPS, layoutMarks, PIN_STEPS, type Cand, type MarkSpec, type Placed } from './markers.ts';
+import { LABEL_STEPS, layoutMarks, LINE_W, lineHits, markBox, PIN_STEPS, type Cand, type MarkSpec, type Placed } from './markers.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -112,12 +112,106 @@ const FILE = {
   rail: 3,
   halo: 8,
 } as const;
-/** Ширина 21:9 (T12 ≥ 64em): видимая полоса viewBox — 500 ± 375 · 21/9; север и линейка — у её краёв (ревью P2-5) */
-const WIDE_X = { x0: 500 - (375 * 21) / 9, x1: 500 + (375 * 21) / 9 } as const;
+/**
+ * Бокс шириной от 2 высот (T12 ≥ 64em — 21:9; location.css): видна полоса WIDE_H единиц по высоте с центром WIDE_CY
+ * (кластер ЖК и мест — у всех районов в y 190–620), схема — 2 высоты бокса по ширине (при 21:9 — 86 %, по краям —
+ * природа за viewBox). Север и линейка — у краёв полосы (ревью plans r3 P2-11: схема по высоте занимала ≈ 57 %
+ * ширины, кластер — ≈ 35 %)
+ */
+export const WIDE_CY = 405;
+export const WIDE_H = 500;
+export const WIDE_BAND: Box = { x0: 0, x1: 1000, y0: WIDE_CY - WIDE_H / 2, y1: WIDE_CY + WIDE_H / 2 };
 
 /** Линейка: портфель — 10 км (5 км при ширине 120 км — 42 единицы, не читается), район — 1 км */
 const scaleOf = (id: LocationId) => (id === 'portfolio' ? { km: 10, label: '10 км' } : { km: 1, label: '1 км' });
 const kmUnits = (id: LocationId, km: number) => (km * 1000) / (LOCATION_KM[id] ?? 8);
+
+/** Линии карты — то, на чём не лежат север и линейка (ревью plans r2 design P2-6): шоссе, ж/д, МКАД, контуры воды */
+export function mapLines(f: LocationFile): XY[][] {
+  const closed = (l: readonly XY[]) => (l.length > 2 ? [...l, l[0] as XY] : [...l]);
+  return [
+    ...f.highways.map((h) => h.path as XY[]),
+    ...((f.rail ?? []) as XY[][]),
+    closed(f.mkad as XY[]),
+    ...((f.water ?? []) as XY[][]).map(closed),
+  ].filter((l) => l.length > 1);
+}
+/** Точка внутри многоугольника (луч вправо) */
+const inPoly = ([x, y]: XY, poly: readonly XY[]) => {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [a, b] = [poly[i] as XY, poly[j] as XY];
+    if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+};
+/** Шоссе, ж/д и МКАД */
+export const roadLines = (f: LocationFile): XY[][] =>
+  [...f.highways.map((h) => h.path as XY[]), ...((f.rail ?? []) as XY[][]), f.mkad as XY[]].filter((l) => l.length > 1);
+/** Помехи блока: пересечения линий карты и центр на воде (подложка подписи на воде — пятно) */
+export const frameHits = (f: LocationFile, b: Box) =>
+  lineHits(mapLines(f), b) + ((f.water ?? []) as XY[][]).filter((w) => inPoly([(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2], w)).length;
+
+export interface MapFrame {
+  /** линейка: левый край и линия (y), единицы */
+  bar: { x0: number; y: number; box: Box };
+  /** север: опорный x (край кадра или сдвиг от него; у файла — ось стрелки), сторона и сдвиг вниз, единицы */
+  north: { x: number; left: boolean; dy: number; box: Box };
+}
+/**
+ * Места севера и линейки (ревью plans r2 design P2-6: «1 км» СГ и «С» ТЗ лежали на ж/д): первое, чей блок не
+ * пересекают линии карты и не лежит на воде (иначе — с наименьшим числом помех, frameHits). Север — правый верхний угол, левый, затем со
+ * сдвигом вдоль верхнего края внутрь, затем ниже (река ОЯ вдоль всего верха); линейка — левый нижний, правый, сдвиги
+ * вдоль нижнего края, затем у верхнего (река СЛ вдоль всего низа) — не на блоке севера. Блок — при наибольшем --map-s
+ * варианта (s; у файла — 1 и свои размеры, file)
+ */
+export function mapFrame(id: LocationId, x0: number, x1: number, s: number, file = false, band = { y0: 0, y1: 750 }): MapFrame {
+  const f = need(id);
+  const sc = scaleOf(id);
+  const len = kmUnits(id, sc.km);
+  const tw = measure(sc.label, file ? FILE.fs : 13, 600).w * (file ? 1 : s);
+  const best = <T extends { box: Box }>(list: readonly T[]) =>
+    list.find((c) => frameHits(f, c.box) === 0) ?? ([...list].sort((a, z) => frameHits(f, a.box) - frameHits(f, z.box))[0] as T);
+  // углы, затем сдвиг вдоль края внутрь (портфель: шоссе расходятся во все углы)
+  const SHIFTS = [0, 40, 80, 120, 160, 200, 240];
+  const [nl, nr] = file ? [50, 950] : [x0, x1];
+  const norths = [0, 60, 120, 180, 240]
+    .map((d) => band.y0 + d)
+    .flatMap((dy) =>
+      SHIFTS.flatMap((d) =>
+        (
+          [
+            [nr - d, false],
+            [nl + d, true],
+          ] as const
+        ).map(([edge, left]) => {
+          const box: Box = file
+            ? { x0: edge - 25, x1: edge + 25, y0: 20 + dy, y1: 128 + dy }
+            : left
+              ? { x0: edge + NORTH_PX.x0 * s, x1: edge + NORTH_PX.x1 * s, y0: NORTH_PX.y0 * s + dy, y1: NORTH_PX.y1 * s + dy }
+              : { x0: edge - NORTH_PX.x1 * s, x1: edge - NORTH_PX.x0 * s, y0: NORTH_PX.y0 * s + dy, y1: NORTH_PX.y1 * s + dy };
+          return { x: edge, left, dy, box };
+        }),
+      ),
+    );
+  const north = best(norths);
+  // линейка: штрихи вверх на 5 (у файла — 18) единиц, подпись над ней — 20 px (у файла — 28 единиц + кегль)
+  const head = file ? 28 + FILE.fs : 20 * s;
+  const barBox = (bx: number, y: number): Box => {
+    const cx = bx + len / 2;
+    return { x0: Math.min(bx, cx - tw / 2) - 6, x1: Math.max(bx + len, cx + tw / 2) + 6, y0: y - head, y1: y + 6 };
+  };
+  const [bl, br] = file ? [40, 960 - len] : [x0 + 30, x1 - 30 - len];
+  const ys = file
+    ? [712, Math.ceil(head + 30)]
+    : [band.y1 - 30, Math.ceil(band.y0 + head + 30), band.y1 - 70, Math.ceil(band.y0 + head + 70)];
+  const bars = ys.flatMap((y) => SHIFTS.flatMap((d) => [bl + d, br - d]).map((bx) => ({ x0: bx, y, box: barBox(bx, y) })));
+  const clear = (b: Box) => b.x1 < north.box.x0 || north.box.x1 < b.x0 || b.y1 < north.box.y0 || north.box.y1 < b.y0;
+  return { bar: best(bars.filter((b) => clear(b.box))), north };
+}
+/** Наибольший --map-s кадра 4:3 (бокс 288) и бокса от 2 высот (location.css: полоса от 358 px — 1,43) */
+const S_43 = Math.max(...PIN_STEPS);
+const S_WIDE = 1.43;
 
 const memo = new Map<string, string>();
 export function locationSvg(id: LocationId, o: { mode: LocationMode }, cat: Catalog = getCatalog()): string {
@@ -146,7 +240,13 @@ const radius = (p: LocationPin, k: { zhk: number; poi: number }) => (p.kind === 
  * Пины (ревью plans r1 P1-6): ЖК — на месте и поверх всех; POI и офис — на месте или, если сталкиваются, на выноске по
  * одному из 8 направлений (два кольца). Единицы офсета — px инлайна или единицы файла (steps [1])
  */
-function pinSpecs(pins: readonly LocationPin[], k: { zhk: number; poi: number }, lead: number): MarkSpec[] {
+function pinSpecs(
+  pins: readonly LocationPin[],
+  k: { zhk: number; poi: number },
+  lead: number,
+  lines: readonly XY[][],
+  room?: (p: LocationPin, c: Cand) => number,
+): MarkSpec[] {
   const order = [...pins.keys()].sort(
     (a, z) => Number((pins[z] as LocationPin).kind === 'zhk') - Number((pins[a] as LocationPin).kind === 'zhk'),
   );
@@ -168,9 +268,65 @@ function pinSpecs(pins: readonly LocationPin[], k: { zhk: number; poi: number },
             cost: 4 + extra + j * 0.1,
           });
         }
-    return { w: 2 * r + 2, h: 2 * r + 2, cands };
+    // иконка POI не лежит на шоссе и ж/д (ревью plans r3 P1-1): линия через круг — дороже выноски
+    const priced = room && p.kind !== 'zhk' ? cands.map((c) => ({ ...c, cost: c.cost + room(p, c) })) : cands;
+    return { w: 2 * r + 2, h: 2 * r + 2, cands: priced, ...(p.kind === 'zhk' ? {} : { lines }) };
   });
 }
+/** Ширина строки подписи пина, px */
+const labelW = (p: LocationPin) => measure(p.name, PIN.fs, p.kind === 'zhk' ? 600 : 500).w + 4;
+/** Шаг строк подписи в две строки, px */
+const LINE2 = 15;
+/** Название в две строки по пробелу, ближайшему к середине */
+function splitHalf(name: string): [string, string] | null {
+  const sp = [...name.matchAll(/ /g)].map((m) => m.index as number);
+  if (!sp.length) return null;
+  const at = sp.reduce((a, b) => (Math.abs(b - name.length / 2) < Math.abs(a - name.length / 2) ? b : a));
+  return [name.slice(0, at), name.slice(at + 1)];
+}
+const overlapArea = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+/**
+ * Кандидаты подписи пина ≥ 600 px: справа, слева, снизу, сверху, по диагоналям — касается пина; сбоку — ещё на
+ * полстроки выше и ниже и с зазором 14 и 28 px (линия, что идёт рядом с пином, проходит в зазоре, а не по буквам),
+ * сверху и снизу — на треть строки влево и вправо (ревью plans r3 P1-1); не со стороны выноски
+ */
+function labelCands(p: LocationPin, pin: Placed, w = labelW(p), h: number = PIN.labH): Cand[] {
+  const r = radius(p, PIN);
+  // выноска идёт от точки к пину: подпись — не с её стороны
+  const back = pin.lead ? unitV(-pin.off[0], -pin.off[1]) : null;
+  return DIRS.flatMap((d, j) => {
+    // строка касается пина: по горизонтали — на r + 6 + w/2, по вертикали — на r + 4 + h/2
+    const dx = d[0] === 0 ? 0 : Math.sign(d[0]) * (r + 6 + w / 2);
+    const dy = d[1] === 0 ? 0 : Math.sign(d[1]) * (r + 2 + h / 2);
+    const onLead = back && d[0] * back[0] + d[1] * back[1] > 0.3 ? 60 : 0;
+    const cost = (j < 2 ? j : j < 4 ? 2 + j : 6) + onLead;
+    const shifts: [XY, number][] =
+      d[1] === 0
+        ? [
+            [[0, -h / 2], 3],
+            [[0, h / 2], 3],
+            [[d[0] * 14, 0], 5],
+            [[d[0] * 28, 0], 8],
+          ]
+        : d[0] === 0
+          ? [
+              [[-w / 3, 0], 3],
+              [[w / 3, 0], 3],
+              [[-w / 2, 0], 5],
+              [[w / 2, 0], 5],
+            ]
+          : [
+              [[d[0] * (w / 4), 0], 3],
+              [[d[0] * (w / 4), d[1] * (h / 2)], 4],
+            ];
+    return [
+      { at: pin.at, off: [pin.off[0] + dx, pin.off[1] + dy], cost },
+      ...shifts.map(([sh, c]): Cand => ({ at: pin.at, off: [pin.off[0] + dx + sh[0], pin.off[1] + dy + sh[1]], cost: cost + c })),
+    ];
+  });
+}
+
 /** Порядок раскладки → порядок пинов */
 const unorder = <T>(pins: readonly LocationPin[], placed: readonly T[]): T[] => {
   const order = [...pins.keys()].sort(
@@ -186,8 +342,8 @@ interface LocLayout {
   small: Placed[];
   /** пины ≥ 600 px — с подписями */
   pins: Placed[];
-  /** подпись пина ≥ 600 px: центр строки от at пина, px */
-  labels: Placed[];
+  /** подпись пина ≥ 600 px: центр строки от at пина, px; two — в две строки */
+  labels: (Placed & { two?: [string, string] })[];
   /** подписи шоссе: angle — поворот строки, n — её центр от оси дороги, px */
   roads: (Placed & { angle: number; n: number })[];
 }
@@ -204,33 +360,81 @@ export function locationLayout(id: LocationId, cat: Catalog = getCatalog()): Loc
   const pins = locationPins(id, cat);
   const view = { x0: 0, y0: 0, x1: 1000, y1: 750 };
   const sc = scaleOf(id);
-  const frame: Placed[] = [
-    { at: [1000, 0], off: [-22, 26], w: 16, h: 40 },
-    { at: [30 + kmUnits(id, sc.km) / 2, 750 - 30], off: [0, -10], w: 40, h: 22 },
+  // подписи и иконки — мимо шоссе, ж/д и МКАД (берег под подложкой строки читается — не помеха)
+  const ways = roadLines(f);
+  const frameOf = (fr: MapFrame): Placed[] => [
+    { at: [fr.north.x, fr.north.dy], off: [fr.north.left ? 22 : -22, 26], w: 16, h: 40 },
+    { at: [fr.bar.x0 + kmUnits(id, sc.km) / 2, fr.bar.y], off: [0, -10], w: 40, h: 22 },
   ];
-  const small = unorder(pins, layoutMarks(pinSpecs(pins, PIN, 0), PIN_STEPS, view, frame));
-  const placedPins = unorder(pins, layoutMarks(pinSpecs(pins, PIN, 0), LABEL_STEPS, view, frame));
-  const labelSpecs = pins.map((p, i): MarkSpec => {
-    const pin = placedPins[i] as Placed;
-    const r = radius(p, PIN);
-    const w = measure(p.name, PIN.fs, p.kind === 'zhk' ? 600 : 500).w + 4;
-    // выноска идёт от точки к пину: подпись — не с её стороны
-    const back = pin.lead ? unitV(-pin.off[0], -pin.off[1]) : null;
-    const cands: Cand[] = DIRS.map((d, j) => {
-      // строка касается пина: по горизонтали — на r + 6 + w/2, по вертикали — на r + 4 + h/2
-      const dx = d[0] === 0 ? 0 : Math.sign(d[0]) * (r + 6 + w / 2);
-      const dy = d[1] === 0 ? 0 : Math.sign(d[1]) * (r + 2 + PIN.labH / 2);
-      const onLead = back && d[0] * back[0] + d[1] * back[1] > 0.3 ? 60 : 0;
-      return { at: pin.at, off: [pin.off[0] + dx, pin.off[1] + dy], cost: (j < 2 ? j : j < 4 ? 2 + j : 6) + onLead };
-    });
-    return { w, h: PIN.labH, cands };
+  const frame = frameOf(mapFrame(id, 0, 1000, S_43));
+  // ≥ 600 px у района: ещё север и линейка полосы бокса шире 4:3 (T12); пины и подписи — в этой полосе (видны и в 4:3,
+  // и в 21:9). Портфель на T12 не бывает — кадр 4:3
+  // полоса — на ступенях бокса от 2 высот (--map-s ≤ S_WIDE); 1,67 — только кадр 4:3 (600–699 px)
+  const band = (st: number) => (id === 'portfolio' || st > S_WIDE + 1e-9 ? view : WIDE_BAND);
+  const wideFrame = id === 'portfolio' ? frame : [...frame, ...frameOf(mapFrame(id, 0, 1000, S_WIDE, false, WIDE_BAND))];
+  const small = unorder(pins, layoutMarks(pinSpecs(pins, PIN, 0, ways), PIN_STEPS, view, frame));
+  // ≥ 600 px пин POI с подписью: у кандидата — цена лучшего места строки мимо линий карты и в полосе (станция между
+  // шоссе и ж/д уходит на выноске туда, где строке есть место; ревью plans r3 P1-1)
+  const room = (p: LocationPin, c: Cand) => {
+    const w = labelW(p);
+    return Math.min(
+      ...labelCands(p, { at: c.at, off: c.off, ...(c.lead ? { lead: c.lead } : {}), w: 0, h: 0 }).map(
+        (lc) =>
+          lc.cost +
+          LABEL_STEPS.reduce((sum, st) => {
+            const b = markBox({ at: lc.at, off: lc.off, w, h: PIN.labH }, st);
+            const v = band(st);
+            const out = b.x0 < v.x0 || b.y0 < v.y0 || b.x1 > v.x1 || b.y1 > v.y1;
+            return sum + LINE_W * lineHits(ways, b) + (out ? LINE_W : 0);
+          }, 0),
+      ),
+    );
+  };
+  const placedPins = unorder(pins, layoutMarks(pinSpecs(pins, PIN, 0, ways, room), LABEL_STEPS, band, wideFrame));
+  const labelSpecs = pins.map((p, i): MarkSpec => ({
+    w: labelW(p),
+    h: PIN.labH,
+    cands: labelCands(p, placedPins[i] as Placed),
+    // шоссе и ж/д не режут подпись (ревью plans r3 P1-1: подложка 3 px линию 1,5 под углом не закрывала)
+    lines: ways,
+  }));
+  const labels: LocLayout['labels'] = layoutMarks(labelSpecs, LABEL_STEPS, band, [...wideFrame, ...placedPins]);
+  // строка, что всё же легла на линию (станция на ж/д рядом с шоссе: в одну строку ей между ними тесно), — в две строки
+  // по пробелу у середины, если так она мимо линий и прочих меток (ревью plans r3 P1-1)
+  const crosses = (q: Placed) => LABEL_STEPS.reduce((n, st) => n + lineHits(ways, markBox(q, st)), 0);
+  labels.forEach((lb, i) => {
+    const p = pins[i] as LocationPin;
+    const two = splitHalf(p.name);
+    if (!two || !crosses(lb)) return;
+    const w = Math.max(...two.map((t) => measure(t, PIN.fs, p.kind === 'zhk' ? 600 : 500).w)) + 4;
+    const others = labels.filter((_, j) => j !== i);
+    const spec: MarkSpec = { w, h: PIN.labH + LINE2, cands: labelCands(p, placedPins[i] as Placed, w, PIN.labH + LINE2), lines: ways };
+    const [alt] = layoutMarks([spec], LABEL_STEPS, band, [...wideFrame, ...placedPins, ...others]);
+    const free = (q: Placed) =>
+      LABEL_STEPS.every((st) => {
+        const [b, v] = [markBox(q, st), band(st)];
+        const inside = b.x0 >= v.x0 && b.y0 >= v.y0 && b.x1 <= v.x1 && b.y1 <= v.y1;
+        return inside && [...wideFrame, ...placedPins, ...others].every((o) => overlapArea(b, markBox(o, st)) <= 0.5);
+      });
+    if (alt && crosses(alt) < crosses(lb) && free(alt)) labels[i] = { ...alt, two };
   });
-  const labels = layoutMarks(labelSpecs, LABEL_STEPS, view, [...frame, ...placedPins]);
   // подпись шоссе — вдоль линии, у неё с одной из сторон (30 §30.14.3; ревью plans r2 P2-5: строкой под ЖК в 100 px
-  // от дороги читалась как адрес): габарит повёрнутой строки — описанный прямоугольник
-  const roadCands = f.highways.map((h) => roadLabelCands(h.path as XY[], measure(h.name, PIN.fs, 500).w + 6));
-  const roads = roadCands.map((rc): MarkSpec => ({ w: rc.w, h: rc.h, cands: rc.cands }));
-  const placedRoads = layoutMarks(roads, LABEL_STEPS, view, [...frame, ...placedPins, ...labels]);
+  // от дороги читалась как адрес): габарит повёрнутой строки — описанный прямоугольник; поле 8 px вдоль и 3 поперёк —
+  // не встаёт вплотную к подписи места (ревью plans r3 P1-1: «Новорижское шоссе Железнодорожная станция» одной
+  // строкой); чужие линии — мимо, в кадре полосы
+  const vis = (path: readonly XY[]) => (id !== 'portfolio' && clipLine(path, ROAD_VIS).length ? ROAD_VIS : FRAME_VIS);
+  const roadCands = f.highways.map((h) => roadLabelCands(h.path as XY[], measure(h.name, PIN.fs, 500).w + 6, vis(h.path as XY[])));
+  const roads = roadCands.map((rc, i): MarkSpec => ({
+    w: rc.w + 2 * ROAD_GAP[0],
+    h: rc.h + 2 * ROAD_GAP[1],
+    cands: rc.cands,
+    lines: ways.filter((l) => l !== (f.highways[i]?.path as XY[] | undefined)),
+  }));
+  const placedRoads = layoutMarks(roads, LABEL_STEPS, band, [...wideFrame, ...placedPins, ...labels]).map((pl, i) => ({
+    ...pl,
+    w: (roadCands[i] as RoadCands).w,
+    h: (roadCands[i] as RoadCands).h,
+  }));
   const roadLabels = placedRoads.map((pl, i) => {
     const rc = roadCands[i] as RoadCands;
     const j = rc.cands.findIndex((c) => c.at === pl.at && c.off[0] === pl.off[0] && c.off[1] === pl.off[1]);
@@ -241,19 +445,24 @@ export function locationLayout(id: LocationId, cat: Catalog = getCatalog()): Loc
   return out;
 }
 
+/** Поле подписи шоссе в раскладке, px: вдоль и поперёк */
+const ROAD_GAP = [8, 3] as const;
 interface RoadCands {
   w: number;
   h: number;
   cands: Cand[];
   meta: { angle: number; n: number }[];
 }
-/** Кандидаты подписи шоссе: 5 точек пути × 2 стороны; строка повёрнута по касательной (−90…90°), центр — в n px от оси */
-function roadLabelCands(path: readonly XY[], w: number): RoadCands {
+/**
+ * Кандидаты подписи шоссе: 9 точек видимой части пути (vis) × 2 стороны; строка повёрнута по касательной (−90…90°),
+ * центр — в n px от оси
+ */
+function roadLabelCands(path: readonly XY[], w: number, vis: Box): RoadCands {
   const cands: Cand[] = [];
   const meta: RoadCands['meta'] = [];
   let [bw, bh] = [0, 0];
-  [0.3, 0.5, 0.7, 0.12, 0.88].forEach((t, j) => {
-    const { at, angle } = pointDirOn(path, t);
+  [0.3, 0.5, 0.7, 0.4, 0.6, 0.2, 0.8, 0.12, 0.88].forEach((t, j) => {
+    const { at, angle } = pointDirOn(path, t, vis);
     const a = (angle * Math.PI) / 180;
     bw = Math.max(bw, Math.abs(w * Math.cos(a)) + Math.abs(PIN.labH * Math.sin(a)));
     bh = Math.max(bh, Math.abs(w * Math.sin(a)) + Math.abs(PIN.labH * Math.cos(a)));
@@ -295,13 +504,18 @@ function renderInline(id: LocationId, cat: Catalog): string {
   });
   p.push(`<g class="plan-loc-names">${names.join('')}</g>`);
   // пины: POI и офис, затем ЖК — поверх всех; выноска — от точки на карте к пину; < 600 и ≥ 600 — своя раскладка
-  const pinG = (pin: LocationPin, pl: Placed, lb: Placed | null, size: 's' | 'l') => {
+  const pinG = (pin: LocationPin, pl: Placed, lb: LocLayout['labels'][number] | null, size: 's' | 'l') => {
     const [ox, oy] = pl.off.map(n1) as [number, number];
     // выноска — от точки на истинном месте (r 2, ревью plans r2 P2-5) к пину
     const lead = pl.lead
       ? `<path class="plan-loc-lead" d="M0 0L${n1(pl.lead[0])} ${n1(pl.lead[1])}"/><circle class="plan-loc-tip" r="2"/>`
       : '';
-    const lab = lb ? `<text class="plan-loc-lab" x="${n1(lb.off[0])}" y="${n1(lb.off[1] + 4.6)}">${esc(pin.name)}</text>` : '';
+    const [lx, ly] = lb ? [n1(lb.off[0]), lb.off[1] + 4.6] : [0, 0];
+    const lab = !lb
+      ? ''
+      : lb.two
+        ? `<text class="plan-loc-lab">${lb.two.map((t, k) => `<tspan x="${lx}" y="${n1(ly + (k - 0.5) * LINE2)}">${esc(t)}</tspan>`).join('')}</text>`
+        : `<text class="plan-loc-lab" x="${lx}" y="${n1(ly)}">${esc(pin.name)}</text>`;
     const at = `transform="translate(${n1(pl.at[0])} ${n1(pl.at[1])})"`;
     return pin.kind === 'zhk'
       ? `<g class="plan-loc-zhk plan-loc-${size}" ${at}><g class="plan-m">${lead}<circle cx="${ox}" cy="${oy}" r="${PIN.zhk}"/><circle class="plan-loc-dot" cx="${ox}" cy="${oy}" r="4"/>${lab}</g></g>`
@@ -316,11 +530,13 @@ function renderInline(id: LocationId, cat: Catalog): string {
   // север и линейка: у кадра 4:3 и у краёв бокса 21:9 (location.css показывает свою пару)
   const sc = scaleOf(id);
   const len = n1(kmUnits(id, sc.km));
+  const fr = mapFrame(id, 0, 1000, S_43);
+  const wide = mapFrame(id, 0, 1000, S_WIDE, false, WIDE_BAND);
   p.push(
-    mapBar('plan-loc-bar', 750, len, sc.label),
-    mapNorth('plan-loc-ns', 1000),
-    mapBar('plan-loc-bar plan-loc-w', 750, len, sc.label, n1(WIDE_X.x0 + 30)),
-    mapNorth('plan-loc-ns plan-loc-w', n1(WIDE_X.x1)),
+    mapBar('plan-loc-bar', fr.bar.y + 30, len, sc.label, n1(fr.bar.x0)),
+    mapNorth('plan-loc-ns', n1(fr.north.x), fr.north.left, fr.north.dy),
+    mapBar('plan-loc-bar plan-loc-w', wide.bar.y + 30, len, sc.label, n1(wide.bar.x0)),
+    mapNorth('plan-loc-ns plan-loc-w', n1(wide.north.x), wide.north.left, wide.north.dy),
   );
   return (
     `<div class="plan-map plan-map--loc${id === 'portfolio' ? '' : ` zhk--${id}`}"><svg class="plan-loc" viewBox="0 0 1000 750" role="img" aria-labelledby="${sid}-t" focusable="false">` +
@@ -329,9 +545,15 @@ function renderInline(id: LocationId, cat: Catalog): string {
 }
 
 /** Точка видимой части пути и направление там, градусы −90…90 (строка не вверх ногами) */
-function pointDirOn(path: readonly XY[], f: number): { at: XY; angle: number } {
-  const at = pointOn(path, f);
-  const vis = clipLine(path, { x0: 40, y0: 40, x1: 960, y1: 710 })[0] ?? (path as XY[]);
+/**
+ * Видимая часть пути для подписи: поле 40 от краёв полосы бокса шире 4:3 (она внутри кадра 4:3); шоссе вне полосы и
+ * портфель — от краёв кадра
+ */
+const ROAD_VIS: Box = { x0: 40, y0: WIDE_BAND.y0 + 40, x1: 960, y1: WIDE_BAND.y1 - 40 };
+const FRAME_VIS: Box = { x0: 40, y0: 40, x1: 960, y1: 710 };
+function pointDirOn(path: readonly XY[], f: number, box: Box): { at: XY; angle: number } {
+  const at = pointOn(path, f, box);
+  const vis = clipLine(path, box)[0] ?? (path as XY[]);
   // отрезок, на котором точка
   let best = 1;
   let gap = Infinity;
@@ -350,8 +572,8 @@ function pointDirOn(path: readonly XY[], f: number): { at: XY; angle: number } {
 }
 
 /** Точка на видимой части пути (поле 40) на доле f длины от входа в кадр */
-function pointOn(path: readonly XY[], f: number): XY {
-  const vis = clipLine(path, { x0: 40, y0: 40, x1: 960, y1: 710 })[0] ?? (path as XY[]);
+function pointOn(path: readonly XY[], f: number, box: Box): XY {
+  const vis = clipLine(path, box)[0] ?? (path as XY[]);
   const len = vis.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - (vis[i] as XY)[0], p[1] - (vis[i] as XY)[1]), 0);
   let left = len * f;
   for (let i = 1; i < vis.length; i++) {
@@ -385,14 +607,9 @@ function renderFile(id: LocationId, cat: Catalog): string {
   // пины — раскладка на одной ступени в единицах файла (ЖК — на месте, POI — с выноской при столкновении)
   const sc = scaleOf(id);
   const len = n1(kmUnits(id, sc.km));
-  const frame: Placed[] = [
-    { at: [950, 75], off: [0, 0], w: 60, h: 130 },
-    { at: [40 + len / 2, 690], off: [0, 0], w: len + 20, h: 70 },
-  ];
-  const placed = unorder(
-    pins,
-    layoutMarks(pinSpecs(pins, { zhk: FILE.zhk, poi: FILE.poi }, 0), [1], { x0: 0, y0: 0, x1: 1000, y1: 750 }, frame),
-  );
+  const fr = mapFrame(id, 0, 1000, 1, true);
+  const [bx, by, nx, ny] = [fr.bar.x0, fr.bar.y, fr.north.x, fr.north.dy];
+  const placed = locationFilePins(id, cat);
   const pinFile = (pin: LocationPin, i: number) => {
     const pl = placed[i] as Placed;
     const [x, y] = [pl.at[0] + pl.off[0], pl.at[1] + pl.off[1]];
@@ -422,9 +639,31 @@ function renderFile(id: LocationId, cat: Catalog): string {
   pins.forEach((pin, i) => pin.kind === 'zhk' && p.push(pinFile(pin, i)));
   const text = (x: number, y: number, s: string) =>
     `<text x="${n1(x)}" y="${n1(y)}" font-family="Arial, sans-serif" font-weight="600" font-size="${FILE.fs}" fill="${ink}" text-anchor="middle"${halo}>${s}</text>`;
-  p.push(`<path d="M40 694V712H${n1(40 + len)}V694" fill="none" stroke="${ink}" stroke-width="4"/>` + text(40 + len / 2, 684, sc.label));
-  p.push(`<path d="M950 24L966 82L950 72L934 82Z" fill="${ink}"/>` + text(950, 124, 'С'));
+  p.push(
+    `<path d="M${n1(bx)} ${by - 18}V${by}H${n1(bx + len)}V${by - 18}" fill="none" stroke="${ink}" stroke-width="4"/>` +
+      text(bx + len / 2, by - 28, sc.label),
+  );
+  p.push(
+    `<path d="M${nx} ${24 + ny}L${nx + 16} ${82 + ny}L${nx} ${72 + ny}L${nx - 16} ${82 + ny}Z" fill="${ink}"/>` + text(nx, 124 + ny, 'С'),
+  );
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="${LOCATION_SIZE.w}" height="${LOCATION_SIZE.h}">${p.join('')}</svg>`;
+}
+
+/**
+ * Пины файла — раскладка на одной ступени в единицах файла: ЖК — на месте, POI — с выноской при столкновении и мимо
+ * шоссе и ж/д (ревью plans r3 P1-1); север и линейка — препятствия
+ */
+export function locationFilePins(id: LocationId, cat: Catalog = getCatalog()): Placed[] {
+  const f = need(id);
+  const pins = locationPins(id, cat);
+  const len = n1(kmUnits(id, scaleOf(id).km));
+  const fr = mapFrame(id, 0, 1000, 1, true);
+  const frame: Placed[] = [
+    { at: [fr.north.x, 75 + fr.north.dy], off: [0, 0], w: 60, h: 130 },
+    { at: [fr.bar.x0 + len / 2, fr.bar.y - 22], off: [0, 0], w: len + 20, h: 70 },
+  ];
+  const specs = pinSpecs(pins, { zhk: FILE.zhk, poi: FILE.poi }, 0, roadLines(f));
+  return unorder(pins, layoutMarks(specs, [1], { x0: 0, y0: 0, x1: 1000, y1: 750 }, frame));
 }
 
 /** Натуральный размер файла локации для <img width height>: бокс 4:3 */

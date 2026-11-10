@@ -1,7 +1,12 @@
-/* Утилиты (слой utilities — сильнее компонентов). Страховка reduced motion — 40 §40.3, печать — D63 */
+/* Утилиты (слой utilities — сильнее компонентов). Страховка reduced motion — 40 §40.3; печать (D63) — в ui.css (site.css):
+   до печати site.css уже загружен, а в инлайне каждой страницы она стоила 177 Б br (ревью core r1 perf п. 3) */
 @layer utilities {
   .nowrap {
     white-space: nowrap;
+  }
+  /* строка печати (70 §70.15.5): только в @media print (ui.css) */
+  .u-print {
+    display: none;
   }
   /* длинное составное слово (ставит postbuild): целиком на новую строку, по дефису — только если шире колонки */
   .hy {
@@ -23,59 +28,6 @@
     *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-    }
-  }
-  @media print {
-    body {
-      background: var(--chalk-0);
-      font-size: 10pt;
-      line-height: 14pt;
-    }
-    .site-header,
-    .subnav,
-    .mobile-bar,
-    .cookie,
-    .mega,
-    dialog,
-    .btn,
-    [data-ad] {
-      display: none !important;
-    }
-    .demo-bar {
-      display: block;
-      block-size: auto;
-    }
-    /* 40 §40.3: печать без движения, скрытое reveal — видно; видео нет */
-    *,
-    *::before,
-    *::after {
-      animation: none !important;
-      transition: none !important;
-    }
-    .reveal-on,
-    .reveal-on :is(picture, img, .badge--ai) {
-      opacity: 1 !important;
-      translate: none !important;
-      scale: none !important;
-    }
-    hero-video :is(video, button) {
-      display: none !important;
-    }
-    /* футер на белом: навигация не печатается, юр. полоса — тёмным текстом (Dz и price — D63) */
-    .ftr {
-      --color-bg: var(--chalk-0);
-      --night-text: var(--ink-900);
-      --night-muted: var(--ink-800);
-      padding: 0;
-      color: var(--ink-900);
-    }
-    .ftr__logo,
-    .ftr__idea,
-    .ftr__cols {
-      display: none !important;
-    }
-    .ftr__legal {
-      border: 0;
     }
   }
 }

@@ -11,9 +11,20 @@ import { FORMS, plural, type PluralForms } from './plural.ts';
 import { expand } from './legend.ts';
 import { facetForms, typeForms } from './morph.ts';
 import { getCatalog } from './catalog/load.ts';
-import { familyLimitPrice, parking, plansOf, storage, zhkFacts } from './catalog/indexes.ts';
+import { buildingView, familyLimitPrice, parking, plansOf, storage, zhkFacts } from './catalog/indexes.ts';
 import { SITE_DEMO, ZHK, company, frameAlt, galleryCount } from '../components/layout/chrome-data.ts';
-import { LEGAL_LABELS, commercialStats, pageCtx, parentOf, pubOf, published, type PageCtx, type Pub } from './published.ts';
+import {
+  LEGAL_LABELS,
+  byFacet,
+  commercialStats,
+  facetsByWeight,
+  pageCtx,
+  parentOf,
+  pubOf,
+  published,
+  type PageCtx,
+  type Pub,
+} from './published.ts';
 import type { CompanyPage, LegalDoc, ServicePage, Way } from './routes.ts';
 import type { ZhkView } from '../types/catalog.ts';
 
@@ -36,15 +47,19 @@ export const titleBudget = (mode: IndexingMode) => (mode === 'open' ? TITLE_MAX 
 /**
  * fitTitle (50 §50.8 п. 1): первый вариант, который влез в лимит и чей текст без « | Окоём» ≠ полному H1.
  * Не влез ни один — ошибка сборки (вариантов мало). В open к результату добавляется « · демо».
+ * `entry` — первый вариант из frontmatter (T22, T23a, T27, T28, T28d; zod ≤ 60): лимит 60 в любом режиме,
+ * « · демо» — только если итог ≤ 60 (50 §50.8), иначе title без суффикса.
  */
-export function fitTitle(variants: readonly string[], mode: IndexingMode, h1?: string): string {
+export function fitTitle(variants: readonly string[], mode: IndexingMode, h1?: string, o: { entry?: boolean } = {}): string {
   const limit = titleBudget(mode);
   const full = h1 ? tpMeta(h1) : undefined;
-  for (const v of variants) {
+  for (const [i, v] of variants.entries()) {
     const t = tpMeta(v);
-    if (graphemes(t) > limit) continue;
+    const own = !!o.entry && i === 0;
+    if (graphemes(t) > (own ? TITLE_MAX : limit)) continue;
     if (full && t.replace(B, '') === full) continue;
-    return mode === 'open' ? t + DEMO_SUFFIX : t;
+    if (mode !== 'open' || (own && graphemes(t + DEMO_SUFFIX) > TITLE_MAX)) return t;
+    return t + DEMO_SUFFIX;
   }
   throw new Error(`[len] title: ни один вариант не влез в ${limit}: ${variants.join(' / ')}`);
 }
@@ -154,6 +169,8 @@ export interface PageMeta {
   /** article:published_time, datePublished (T22, T23a) */
   published?: string;
   modified?: string;
+  /** Первый вариант title — frontmatter: в open « · демо» только если итог ≤ 60 (fitTitle `entry`) */
+  titleEntry?: boolean;
 }
 /** Часть проекции: вызывающий может передать только нужные поля (форма contracts-v1, D120) */
 type Loose<T> = { [K in keyof T]?: T[K] extends readonly unknown[] ? T[K] : T[K] extends object ? Loose<T[K]> : T[K] };
@@ -244,7 +261,19 @@ function lotsText(count: number, townhouses = 0): string {
 const developer = (z: ZhkView) => (z.saleState === 'sale' || z.saleState === 'presale' ? [`Застройщик — ${z.developerName}.`] : []);
 /** Срок: ближайший ввод строящейся очереди или «дома сданы» */
 const ready = (z: ZhkView) => (z.readyQuarter ? `Сдача — ${quarterText(z.readyQuarter)}.` : 'Дома введены в эксплуатацию.');
+/** Срок корпуса (T09, T09k): ввод его очереди — у ЖК из двух очередей он не равен сроку ЖК (§6.4, 70 §70.7) */
+const readyOf = (id: string) => {
+  const b = buildingView(id);
+  return b.builtDate || b.queue.saleState === 'built' ? 'Корпус введён в эксплуатацию.' : `Сдача — ${quarterText(b.readyQuarter)}.`;
+};
 const salesStart = (z: ZhkView) => (z.salesStart ? dateText(z.salesStart) : '');
+/** Участники акции T20 (50 §50.8: «квартиры-участники»): у акции на машино-места — они, не квартиры (ревью buy r1) */
+const participants = (kinds: readonly string[]) =>
+  kinds.every((k) => k === 'parking')
+    ? 'машино-места по акции'
+    : kinds.every((k) => k === 'townhouse')
+      ? 'таунхаусы-участники'
+      : 'квартиры-участники';
 
 /** Первый вариант обязательной части, который влезает в 160 с префиксом «Демо-проект.» */
 function req(...variants: string[]): string {
@@ -457,7 +486,7 @@ const t09: Builder = (c) => {
       [`Шахматка ${Z(z)}, корпус ${k}: свободные квартиры`, `Шахматка ${Z(z)}, корпус ${k}`],
       { main: `Шахматка ${Z(z)}`, rest: `корпус ${k}` },
       reqZ(z, `Шахматка корпуса ${k} ${Z(z)}: ${floors}${saleLine(c)}`),
-      [...developer(z), ready(z)],
+      [...developer(z), b ? readyOf(b.id) : ready(z)],
     );
   }
   return page(
@@ -468,7 +497,7 @@ const t09: Builder = (c) => {
       `Шахматка ${Z(z)}: свободные квартиры по корпусам и этажам, ${saleLine(c)}`,
       `Шахматка ${Z(z)} по корпусам и этажам: ${saleLine(c)}`,
     ),
-    [...developer(z), ready(z)],
+    [...developer(z), ready(z)], // срок ЖК из двух очередей на T03, T04, T09, T10 — вопрос ядру № 23
   );
 };
 
@@ -574,7 +603,9 @@ const t14: Builder = (c) => {
     return page(
       [`Документы ${Z(z)}: разрешение на ввод и договор`, `Документы ${Z(z)}: разрешение на ввод`],
       { main: `Документы ${Z(z)}` },
-      req(`Документы ${Z(z)}: разрешение на ввод в эксплуатацию, образец договора купли-продажи и акт приёма-передачи квартиры.`),
+      req(
+        `Документы ${Z(z)}: разрешения на ввод в эксплуатацию и образец договора купли-продажи по каждой очереди, первоисточник — наш.дом.рф.`,
+      ),
       ['Образцы документов — демо.'],
     );
   return page(
@@ -685,19 +716,27 @@ function companyMeta(s: CompanyPage): Defaults {
       'Документы застройщика',
       'Документы застройщиков «Окоёма» по всем жилым комплексам: разрешения на строительство и ввод, проектные декларации и образцы договоров.',
     ],
+    // .rest — пояснение в 2–4 строки на 360–412: LCP-узел — H1, а не подпись согласия формы (D113, convert)
     kontakty: [
       ['Контакты отдела продаж Окоём: офис и часы работы'],
-      'Контакты',
+      { main: 'Контакты', rest: 'Офис продаж в Москве, павильоны в жилых комплексах и демонстрационный зал' },
       `Контакты отдела продаж «Окоёма»: офис в Москве, павильоны в жилых комплексах, телефон и электронная почта. Работаем ${hoursText(company.hours)}.`,
     ],
     'zapis-na-prosmotr': [
       [`Записаться на показ квартиры в офисе или ЖК${B}`],
-      'Запись на показ',
+      {
+        main: 'Запись на показ',
+        rest: 'В офисе продаж, павильоне ЖК или онлайн по видео. Нужны только имя и телефон — менеджер перезвонит',
+      },
       'Запишитесь на показ квартиры в офисе продаж, павильоне жилого комплекса или по видео: выберите удобные дату и время, менеджер перезвонит.',
     ],
     partneram: [
       ['Агентам и брокерам: условия работы с Окоём'],
-      'Агентам и брокерам',
+      // без «%» и «ставки»: полный H1 = name JSON-LD ([ad-meta]), в H1 — ни цен, ни ставок (seo.test)
+      {
+        main: 'Агентам и брокерам',
+        rest: `Фиксация клиента на ${plural(cp.fixDays, FORMS.day)}, после показа — на ${cp.fixAfterViewingDays}. Комиссия — своя у каждого ЖК`,
+      },
       `Условия работы «Окоёма» с агентами и брокерами: фиксация клиента на ${plural(cp.fixDays, FORMS.day)}, комиссия по каждому ЖК и как передать клиента.`,
     ],
     vladelcam: [
@@ -754,8 +793,10 @@ function fromEntry(c: PageCtx, def: Defaults): PageMeta {
   const e = c.entry;
   if (!e) return page(def[0], typeof def[1] === 'string' ? { main: def[1] } : def[1], req(def[2]));
   const title = expand(e.title);
+  const h1: H1Parts = e.h1Rest ? { main: expand(e.h1), rest: expand(e.h1Rest) } : { main: expand(e.h1) };
   return {
-    ...page([title, ...def[0].filter((x) => x !== title)], { main: expand(e.h1) }, req(expand(e.description))),
+    ...page([title, ...def[0].filter((x) => x !== title)], h1, req(expand(e.description))),
+    titleEntry: true,
     ...(e.date ? { published: e.date, modified: e.updatedDate ?? e.date } : {}),
   };
 }
@@ -833,7 +874,7 @@ const BUILDERS: Readonly<Record<string, Builder>> = {
         [`${o.seoTitle} — ${where}`, `${o.seoTitle}${B}`],
         { main: o.title },
         req(
-          `${o.seoTitle} в ${where}: условия, сроки и квартиры-участники. Организатор — ${c.organizerName ?? z?.developerName ?? BRAND}.`,
+          `${o.seoTitle} в ${where}: условия, сроки и ${participants(o.appliesTo.kinds)}. Организатор — ${c.organizerName ?? z?.developerName ?? BRAND}.`,
         ),
       ),
       ogTitle: o.seoTitle,
@@ -1034,16 +1075,17 @@ export const CLASS_LABEL: Readonly<Record<ZhkView['class'], string>> = {
 };
 /** Потолок llms.txt (50 §50.11 «≤ 4 КБ»; гейт [llms] считает байты UTF-8) */
 export const LLMS_MAX = 4096;
-/** Способы покупки словами для строки T17 в llms.txt */
+/** Способы покупки словами для строки T17 в llms.txt (D37: «обмен квартиры (трейд-ин)») */
 const WAY_SHORT: Record<Way, string> = {
   ipoteka: 'ипотека',
   'semeynaya-ipoteka': 'семейная ипотека',
   rassrochka: 'рассрочка',
-  'trade-in': 'трейд-ин',
+  'trade-in': 'обмен квартиры (трейд-ин)',
   eskrou: 'эскроу',
   bronirovanie: 'бронь',
   distancionno: 'сделка дистанционно',
 };
+const FLOOR: PluralForms = ['этажу', 'этажа', 'этажей']; // «по 4 этажа», «по 5 этажей»
 
 /** Строка без неразрывных символов (llms.txt — text/plain) */
 const plain = (s: string) => tpMeta(s);
@@ -1052,6 +1094,8 @@ const plain = (s: string) => tpMeta(s);
  * llms.txt (50 §50.11): `# Окоём`, цитата-резюме (демо), «Жилые комплексы» — по строке на ЖК с фактами и
  * feedDescription(zhk) (data), «Квартиры» (T15, T16), «Покупка» (T17, T18), «Компания». Только опубликованное; ≤ 4 КБ;
  * без ставок, платежей и «%» (lint-ads, `[ad-meta]`). В prod — описание компании вместо демо-строки.
+ * ≤ 4 КБ — байты UTF-8 (гейт [llms]): ЖК — всегда; дальше по важности, пока влезает: пояснения T17 (способы словами),
+ * T15, контактов, строки T18 и T16 (ссылкой без пояснения), пояснения о компании и демо.
  */
 export function llmsTxt(site: string, mode: IndexingMode, o: { feedDescription: (zhk: ZhkView['id']) => string }): string {
   const s = site.replace(/\/$/, '');
@@ -1060,7 +1104,7 @@ export function llmsTxt(site: string, mode: IndexingMode, o: { feedDescription: 
   const zhkLine = (z: ZhkView) => {
     const f = zhkFacts(z.id);
     const homes = plural(f.buildings, z.format === 'club' ? HOUSE : FORMS.building);
-    const floors = f.floors[0] === f.floors[1] ? `${f.floors[0]}` : `${f.floors[0]}–${f.floors[1]}`;
+    const floors = f.floors[0] === f.floors[1] ? `по ${plural(f.floors[0], FLOOR)}` : `${f.floors[0]}–${f.floors[1]} этажей`;
     const sale =
       z.saleState === 'presale'
         ? `старт продаж ${salesStart(z)}${z.priceFrom ? `, цены от ${mln(z.priceFrom)} млн ₽` : ''}`
@@ -1071,21 +1115,27 @@ export function llmsTxt(site: string, mode: IndexingMode, o: { feedDescription: 
     return link(
       `ЖК «${z.name}»`,
       z.url,
-      `${cap(z.seo.okrug)}, ${z.km} км от МКАД; ${CLASS_LABEL[z.class]}; ${homes} ${floors} этажей; ${sale}; ${when}. ${o.feedDescription(z.id)}`,
+      `${cap(z.seo.okrug)}, ${z.km} км от МКАД; ${CLASS_LABEL[z.class]}; ${homes} ${floors}; ${sale}; ${when}. ${o.feedDescription(z.id)}`,
     );
   };
-  // ≤ 4 КБ — байты UTF-8 (гейт [llms]): ЖК — всегда; подборки и способы покупки — словами в строке T15 и T17;
-  // пояснения необязательны: берутся по порядку важности, если влезают (домен демо длиннее localhost на 18 знаков)
   const has = (t: 'T16' | 'T18') => published().some((p) => p.t === t);
   const ways = WAYS.filter((w) => pubOf(url.way(w))).map((w) => WAY_SHORT[w]);
+  const t18 = WAYS.map((w) => url.way(w)).filter((p) => pubOf(p));
+  const t16 = facetsByWeight().map((p) => p.path); // по весу — так и добираются, выводятся — в порядке KV_FACET
+  const t16Order = [...facetsByWeight()].sort(byFacet).map((p) => p.path);
+  // необязательное по порядку важности: пояснение (ключ — раздел) или строка подстраницы (ключ — путь)
   const optional: [key: string, note: string][] = [
     ['kak-kupit', ways.length ? ways.join(', ') : 'способы оплаты, бронь и сделка'],
     ['kvartiry', has('T16') ? 'все в продаже; подборки по комнатам и сроку сдачи' : 'все квартиры и таунхаусы в продаже'],
     ['kontakty', `${company.phone}, ${hoursText(company.hours)}`],
+    ...t18.map((p): [string, string] => [p, '']),
+    ...t16.map((p): [string, string] => [p, '']),
     ['o-kompanii', 'сданные дома, гарантии, агент и застройщики'],
     ['o-proekte', 'что в демо вымышлено'],
   ];
-  const render = (notes: Map<string, string>) =>
+  const label = (path: string) => pubOf(path)?.label ?? path;
+  const sub = (on: Map<string, string>, paths: string[]) => paths.filter((p) => on.has(p)).map((p) => link(label(p), p));
+  const render = (on: Map<string, string>) =>
     [
       `# ${BRAND}`,
       '',
@@ -1097,23 +1147,29 @@ export function llmsTxt(site: string, mode: IndexingMode, o: { feedDescription: 
       ...ZHK.map(zhkLine),
       '',
       '## Квартиры',
-      link('Квартиры в новостройках Подмосковья', '/kvartiry/', notes.get('kvartiry')),
+      link('Квартиры в новостройках Подмосковья', url.kvartiry(), on.get('kvartiry')),
+      ...sub(on, t16Order),
       '',
       '## Покупка',
-      link('Как купить квартиру', '/kak-kupit/', notes.get('kak-kupit')),
-      link('Акции', '/akcii/'),
+      link('Как купить квартиру', url.kakKupit(), on.get('kak-kupit')),
+      ...sub(on, t18),
+      link('Акции', url.akcii()),
       '',
       '## Компания',
-      link('О компании', '/o-kompanii/', notes.get('o-kompanii')),
-      link('Контакты', '/kontakty/', notes.get('kontakty')),
-      link('Вопросы и ответы', '/faq/'),
-      link('О проекте', '/o-proekte/', notes.get('o-proekte')),
+      link('О компании', url.company('o-kompanii'), on.get('o-kompanii')),
+      link('Контакты', url.company('kontakty'), on.get('kontakty')),
+      link('Вопросы и ответы', url.company('faq')),
+      link('О проекте', url.company('o-proekte'), on.get('o-proekte')),
     ]
       .filter((l): l is string => l !== null)
       .join('\n') + '\n';
   const fits = (m: Map<string, string>) => Buffer.byteLength(render(m), 'utf8') <= LLMS_MAX;
-  const notes = new Map<string, string>();
-  if (!fits(notes)) throw new Error(`[llms] обязательная часть llms.txt > ${LLMS_MAX} байт`);
-  for (const [k, note] of optional) if (fits(new Map([...notes, [k, note]]))) notes.set(k, note);
-  return render(notes);
+  const on = new Map<string, string>();
+  if (!fits(on)) throw new Error(`[llms] обязательная часть llms.txt > ${LLMS_MAX} байт`);
+  // по порядку важности без перескока (ревью r2): не влезло — дальше не добираем, иначе короткая строка вытесняет важную
+  for (const [k, note] of optional) {
+    if (!fits(new Map([...on, [k, note]]))) break;
+    on.set(k, note);
+  }
+  return render(on);
 }

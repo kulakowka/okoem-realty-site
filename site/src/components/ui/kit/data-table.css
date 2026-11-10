@@ -1,0 +1,43 @@
+/* Кит: таблица данных (30 §30.7.5) — партиал вне site.css. Подключают страницы с таблицей во frontmatter:
+   `import '~/components/ui/kit/data-table.css'` — /o-kompanii/ (content), /partneram/ (convert). */
+@layer components {
+  /* Таблица данных: 14/20 tnum, строки ≥ 56; < 37.5em — регион со скроллом, первая колонка sticky */
+  .data-table {
+    overflow-x: auto;
+    max-inline-size: 100%;
+  }
+  .data-table table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .data-table caption {
+    caption-side: top;
+    padding-block-end: var(--space-3);
+    font: 500 1rem/1.5rem var(--font-sans);
+    text-align: start;
+  }
+  .data-table :is(th, td) {
+    block-size: 56px;
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--chalk-300);
+    text-align: start;
+  }
+  .data-table thead th {
+    color: var(--stone-700);
+    font-weight: 500;
+  }
+  .data-table .num,
+  .data-table [data-price] {
+    text-align: end;
+    white-space: nowrap;
+  }
+  @media (width < 37.5em) {
+    .data-table :is(th, td):first-child {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--color-bg);
+    }
+  }
+}

@@ -4,14 +4,15 @@
 //
 // Пост-обработка после движка:
 //   · разряды U+202F и у второго числа диапазона («11 800 000–72 500 000», «от 15 до 20 000»);
-//   · U+00A0 перед ₽, «тыс.», «млн», «млрд», мм, см, м, м², м³, %; «₽/м²» не рвётся — U+2060 после «/»;
+//   · U+00A0 перед ₽, «тыс.», «млн», «млрд», мм, см, м, м², м³, %, «п. п.»; после «ч.», «гл.»; «₽/м²» не рвётся — U+2060 после «/»;
 //   · реквизиты (ИНН, ОГРН, КПП, БИК, р/с, к/с), индексы, нули-заглушки «0000000000» и телефоны — без разрядов;
 //   · U+2060 вокруг тире между цифрами: «10:00⁠–⁠21:00», «36⁠–⁠186» не рвутся, у длинных — перенос только после тире;
 //   · U+2011 (неразрывный дефис) в «2‑комнатная», «евро‑2», «ДДУ‑договор», «что‑то», «кое‑что», «214‑ФЗ» — короткие
 //     составные слова (2–3 части, каждая ≤ 10 знаков); числа, даты, URL и e-mail не трогаем; длинные слова
 //     postbuild оборачивает в span.hy. В H1–H6, ссылках, <title>, meta, JSON-LD и атрибутах U+2011 убирает
 //     scripts/postbuild.mjs (обычный дефис + span.nowrap), tpAttr / tpMeta отдают обычный дефис и без U+2060.
-// В HTML-режиме пост-обработка идёт только по текстовым узлам: теги, атрибуты, <script>, <style>, <code>, <pre> — как есть.
+// В HTML-режиме пост-обработка идёт только по текстовым узлам: теги, атрибуты, <script>, <style>, <code>, <pre> — как есть;
+// движок — по блокам (p, li, td, h1…), каждый прогон с обнулённым счётчиком меток (кавычки не текут между узлами).
 import Typograf from 'typograf';
 
 const engine = new Typograf({
@@ -58,8 +59,23 @@ const POSTCODE_START = new RegExp(`^([${SP}]*)(\\d{3})${NNBSP}(\\d{3})(?=,)`);
 const ZEROS = new RegExp(`(?<![\\d${NNBSP}])0{1,3}(?:${NNBSP}000)+(?![\\d${NNBSP}])`, 'g');
 /** «Евро-4 108 м²»: движок склеивает «4 108» в число с разрядом — после «буква-цифра» разряда нет, пробел обычный (U+00A0) */
 const EURO_GROUP = new RegExp(`([${L}][-${NBHY}]\\d{1,2})${NNBSP}(?=\\d{3}(?!\\d))`, 'g');
-/** Номер документа из групп цифр через дефис («РНС 50-00-000001-2024»): движок группирует «000001» — снимаем */
+/** Номер документа из групп цифр через дефис («РНС 50-00-000001-2024»): движок группирует «000001» — снимаем;
+ *  в номерах из 4+ групп (РНС, РВЭ) дефисы — U+2011: номер не рвётся после дефиса на 360/390 ([hyphen] qa) */
 const DOC_NUMBER = new RegExp(`\\d[\\d${NNBSP}]*(?:-\\d[\\d${NNBSP}]*){2,}`, 'g');
+const docNumber = (m: string) => {
+  const u = ungroup(m);
+  return (u.match(/-/g)?.length ?? 0) >= 3 ? u.replace(/-/g, NBHY) : u;
+};
+/** «ч. 7», «Ч. 2», «гл. 3» (70 §70.17 «после №, ст., ч., п.»): движок связывает «ст.» и «п.», «ч.» и «гл.» — нет */
+const PART = new RegExp(`(^|[^${L}])([чЧ]|[гГ]л)\\.[ ](?=[\\dIVX])`, 'g');
+/** «0,5 п. п.» (70 §70.17 «перед … п. п.»): число и «п. п.» не рвутся */
+const PP = new RegExp(`(\\d)[ ${NBSP}]п\\.[ ${NBSP}]п\\.`, 'g');
+/** Короткое число после запятой («бульвар, 12», «корп. 2, 118») не уходит на строку одно — U+00A0 перед ним */
+const SHORT_NUM = new RegExp(`,[ ${NBSP}](\\d{1,3}[а-яё]?)(?=$|[.,;:)!?\\s])`, 'g');
+/** Имя в кавычках из 1–2 слов ≤ 24 знаков («Ольховый яр», „Окоём Затон“) не рвётся внутри — U+00A0 */
+const QUOTED_NAME = new RegExp(`([«„])([^«»„“\\s]+)[ ${NBSP}]([^«»„“\\s]+)([»“])`, 'g');
+const quotedName = (m: string, a: string, w1: string, w2: string, b: string) =>
+  [...`${w1} ${w2}`].length <= 24 ? `${a}${w1}${NBSP}${w2}${b}` : m;
 /** Телефон без пробелов «+74950000000»: движок группирует разряды — снимаем */
 const PHONE = new RegExp(`\\+\\d[\\d${NNBSP}]{9,}`, 'g');
 /** «П-образная», «3D-проект»: 1–2 символа + дефис + слово (≥ 2 букв) */
@@ -92,7 +108,11 @@ function post(s: string): string {
     .replace(POSTCODE, (_, pre: string, a: string, b: string) => `${pre}${a}${b}`)
     .replace(POSTCODE_START, (_, pre: string, a: string, b: string) => `${pre}${a}${b}`)
     .replace(PHONE, (m) => m.replace(new RegExp(NNBSP, 'g'), ''))
-    .replace(DOC_NUMBER, ungroup)
+    .replace(DOC_NUMBER, docNumber)
+    .replace(QUOTED_NAME, quotedName)
+    .replace(SHORT_NUM, `,${NBSP}$1`)
+    .replace(PART, `$1$2.${NBSP}`)
+    .replace(PP, `$1${NBSP}п.${NBSP}п.`)
     .replace(SHORT_HYPHEN, `$1$2${NBHY}`)
     .replace(PARTICLE, `$1${NBHY}$2`)
     .replace(KOE, `$1$2${NBHY}`)
@@ -150,14 +170,71 @@ export function tp(text: string | undefined | null): string {
   if (!text) return '';
   const hit = cache.get(text);
   if (hit !== undefined) return hit;
-  const out = guardDomains(text, (s) => post(nbspPercent(engine.execute(s))));
+  const out = guardDomains(text, (s) => post(nbspPercent(run(s))));
   cache.set(text, out);
+  return out;
+}
+
+/**
+ * Прогон движка. Счётчик меток safeTags у экземпляра общий и сам не сбрасывается: с 10 000-й метки правило
+ * digitGrouping режет «tf10000» на «tf10 000», метка не восстанавливается и уходит в текст. Метки уникальны
+ * только внутри вызова — обнуляем перед каждым.
+ */
+const safeTags = (engine as unknown as { safeTags: { counter: number } }).safeTags;
+function run(text: string): string {
+  safeTags.counter = 0;
+  return engine.execute(text);
+}
+
+/** Блочные теги — границы прогонов tpHtml: кавычки и прочее состояние движка не переходят из узла в узел */
+const BLOCK_TAG =
+  /^<\/?(?:p|li|ul|ol|dl|dt|dd|td|th|tr|thead|tbody|tfoot|table|caption|h[1-6]|div|section|article|aside|header|footer|nav|figure|figcaption|blockquote|details|summary|br|hr)\b/i;
+/** Мимо движка целиком: комментарии, script, style, pre, textarea (инлайн code/kbd/samp прячет сам движок) */
+const OPAQUE = /(<!--[\s\S]*?-->|<(script|style|pre|textarea)\b[^>]*>[\s\S]*?<\/\2\s*>)/i;
+
+/** Меток на прогон с запасом до 10 000 (длинный блок режется по инлайн-тегу) */
+const MAX_TAGS = 4_000;
+
+/** Движок по блокам: кусок между блочными тегами (с инлайн-разметкой внутри) — отдельный прогон, пробелы по краям — как были */
+function runBlocks(html: string): string {
+  let out = '';
+  let buf = '';
+  let tags = 0;
+  const flush = () => {
+    tags = 0;
+    if (buf.trim()) {
+      const lead = /^\s*/.exec(buf)?.[0] ?? '';
+      const tail = /\s*$/.exec(buf)?.[0] ?? '';
+      out += lead + run(buf.slice(lead.length, buf.length - tail.length)) + tail;
+    } else out += buf;
+    buf = '';
+  };
+  for (const [i, chunk] of html.split(OPAQUE).entries()) {
+    // split с двумя группами: [текст, opaque, имя тега, текст, …]
+    if (i % 3 === 2) continue;
+    if (i % 3 === 1) {
+      flush();
+      out += chunk;
+      continue;
+    }
+    for (const [j, part] of chunk.split(/(<[^>]+>)/).entries()) {
+      if (j % 2 === 0) buf += part;
+      else if (BLOCK_TAG.test(part)) {
+        flush();
+        out += part;
+      } else {
+        if (++tags > MAX_TAGS) flush();
+        buf += part;
+      }
+    }
+  }
+  flush();
   return out;
 }
 
 /** Типограф для HTML: <script>, <style>, <code>, <pre> и атрибуты не трогает (safe tags typograf + postHtml) */
 export function tpHtml(html: string): string {
-  return guardDomains(html, (s) => postHtml(nbspPercent(engine.execute(s))));
+  return guardDomains(html, (s) => postHtml(nbspPercent(runBlocks(s))));
 }
 
 /** Обычный дефис и без word joiner — для атрибутов, meta и JSON-LD */

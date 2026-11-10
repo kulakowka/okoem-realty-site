@@ -1,8 +1,13 @@
 ---
 // Каркас страницы (§7.3 Г, 60 §60.5, 20 §20.2.1). Слоты рендерятся до <head>: <Img priority> кладёт preload LCP в
-// Astro.locals. Порядок <head>: charset → viewport → CSP-meta (Astro) → L0 → слот head (<Head>) → preload → крит. CSS.
+// Astro.locals. Порядок <head>: charset → viewport → CSP-meta (Astro) → L0 → слот head (<Head>) → preload (кадр, шрифты,
+// CSS зон из контента) → крит. CSS (+ по месту — postbuild 2b: components/layout/critical/*.css и styles/<зона>/opt/*.css
+// страницам, где они нужны).
 // <body>: DemoBar (skip-link) → шапка → подменю ЖК → [data-nosnippet] (бар, cookie) → <main> (hero → site.css →
-// контент) → футер → #lead → #napisat → <template id="tpl-menu"> → L1. Мега-меню и футер — в DOM всегда (D77).
+// контент) → футер → #napisat → #lead (кнопка «Перезвоните мне» шторки — раньше крестика #lead) → <template id="tpl-menu">
+// → L1. Мега-меню и футер — в DOM всегда (D77).
+// T03: подменю — после hero (20 §20.2.5 «T03 — под hero»): ≥ 64em полоса встаёт под кадр, < 64em она fixed.
+// «Записаться на показ» каркаса — по 80 §80.1 (cta.ts): диалог, якорь #zayavka или ссылка на /zapis-na-prosmotr/.
 // Слой бара — до <main> (спайк a): <link> в <main> останавливает парсер, и бар после футера появлялся бы только
 // с приходом site.css (T04 +0,3 с, T08 +0,5 с к FCP), а на T04, T08, T09 он нужен с первой отрисовки (SPEC §6.7).
 import '~/styles/reset.css';
@@ -14,11 +19,16 @@ import '~/styles/utilities.css';
 import siteCss from '~/styles/site.css?url';
 import catalogUrl from '~/.generated/catalog.json?url';
 import fonts from '~/assets/fonts/fonts.json';
-import { PUBLIC_YM_ID } from 'astro:env/client';
+import { PUBLIC_SITE_URL, PUBLIC_YM_ID } from 'astro:env/client';
 import type { BaseProps } from '~/types/contracts';
 import { match } from '~/lib/routes';
 import { l0 } from '~/components/layout/l0';
-import { zhkBySlug } from '~/components/layout/chrome-data';
+import { SITE_DEMO, zhkBySlug } from '~/components/layout/chrome-data';
+import { hasInlineViewing, viewingTo } from '~/components/layout/cta';
+import { pageLeadForms } from '~/components/layout/bar';
+import { pageBar } from '~/components/layout/bar-page';
+import { legalVer } from '~/components/layout/legal-ver';
+import { DEMO_PRINT_TEXT } from '~/components/ui/disclaimer';
 import DemoBar from '~/components/layout/DemoBar.astro';
 import Header from '~/components/layout/Header.astro';
 import SubNav from '~/components/layout/SubNav.astro';
@@ -46,20 +56,39 @@ const salesStart = (barProfile === 'presale' ? zhkBySlug('vysokiy-lug')?.salesSt
 const start = [...new Set([...(dates.start ?? []), ...(salesStart ? [salesStart] : [])])].sort();
 const end = [...new Set(dates.end ?? [])].filter((d) => !start.includes(d)).sort();
 // ◀ в слоте hero: SSR ставит cta-in-view (бар спрятан с первой отрисовки), кроме профиля lot; нет ◀ — hero-passed
-const heroCta = /\sdata-hero-cta[\s>=]/.test(hero);
+// ◀ — в слоте hero или в контенте: форма записи /zapis-na-prosmotr/ — первым блоком <main>, не в слоте (ревью convert r2
+// spec: без этого SSR ставил hero-passed, L2 — cta-in-view, и CTA шапки переходил Primary → Secondary в 1Э)
+const heroCta = /\sdata-hero-cta[\s>=]/.test(hero + content);
 const over = page === 'show' && /\sdata-lcp[\s>=]/.test(hero);
 const quiz = /\sid="quiz"/.test(content);
-const consentVersion = PUBLIC_YM_ID ? 'cookies@1' : undefined; // TODO(content): версия из src/content/legal/cookies.md
+const viewing = viewingTo({ path, leadForms, html: hero + content });
+const barModel = pageBar({ profile: barProfile, path, quiz, viewing });
+// шаблон формы Primary бара, если её нет ни в leadForms, ни inline (80 §80.1)
+// ◇ «Записаться на показ» без формы viewing на странице (заглушка главной до B14 complex) — шаблоном
+const forms = pageLeadForms(
+  leadForms,
+  barModel,
+  hero + content,
+  viewing === 'dialog' && !hasInlineViewing(hero + content) ? ['viewing'] : [],
+);
+// печать (70 §70.15.5): строка демо и адрес страницы — .u-print в [data-nosnippet], на экране скрыта
+const pageUrl = `${(PUBLIC_SITE_URL ?? Astro.site?.href ?? 'https://localhost').replace(/\/$/, '')}${path}`;
+const print = SITE_DEMO ? `${DEMO_PRINT_TEXT} · ${pageUrl}` : pageUrl;
+const subnavAfterHero = t === 'T03';
+const consentVersion = PUBLIC_YM_ID ? legalVer('cookies') : undefined;
 const L0 = l0({ json: catalogUrl, consentVersion }); // preload JSON при заходе с ?фильтрами (D107)
 const preload = Astro.locals.preload ?? [];
+// CSS зон в контенте (catalog.css, buy.css — <link> первым в слоте, 60 §60.5): без preload Chrome берёт их только после
+// конца site.css (+1 RTT ниже hero; ревью catalog r2 perf, content r2 perf, core r3 п. 25)
+const sheets = [...new Set([...(hero + content).matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]!))];
 ---
 
 <!doctype html>
 <html
   lang="ru"
   class:list={[heroCta && barProfile !== 'lot' && 'cta-in-view', !heroCta && 'hero-passed']}
-  data-pd-ver="soglasie-pd@1"
-  data-ad-ver="soglasie-reklama@1"
+  data-pd-ver={legalVer('soglasie-pd')}
+  data-ad-ver={legalVer('soglasie-reklama')}
   data-start={start.join(' ') || undefined}
   data-end={end.join(' ') || undefined}
 >
@@ -81,27 +110,39 @@ const preload = Astro.locals.preload ?? [];
     ))}
     <link rel="preload" href={fonts.onest} as="font" type="font/woff2" crossorigin />
     {page === 'show' && <link rel="preload" href={fonts.ss4Cyr} as="font" type="font/woff2" crossorigin media="(min-width: 64em)" />}
+    {sheets.map((h) => (
+      <link rel="preload" href={h} as="style" />
+    ))}
   </head>
   <body class:list={[`page--${page}`, zhk && `zhk--${zhk.id}`, zhk && 'has-subnav']}>
     <DemoBar />
-    <Header over={over} ctaFixed={t === 'T07' || t === 'T08' || t === 'T08t'} showroom={zhk?.id === 'vl'} quiz={quiz} />
-    {zhk && <SubNav zhk={zhk} path={path} />}
+    <Header
+      over={over}
+      ctaFixed={t === 'T07' || t === 'T08' || t === 'T08t'}
+      primary={!heroCta}
+      showroom={zhk?.id === 'vl'}
+      quiz={quiz}
+      viewing={viewing}
+    />
+    {zhk && !subnavAfterHero && <SubNav zhk={zhk} path={path} viewing={viewing} />}
     <div data-nosnippet>
-      <MobileBar profile={barProfile} path={path} salesStart={salesStart}>
+      <p class="u-print">{print}</p>
+      <MobileBar bar={barModel} salesStart={salesStart}>
         <Fragment set:html={bar} />
       </MobileBar>
       {consentVersion && <CookieBanner version={consentVersion} />}
     </div>
     <main id="main" tabindex="-1">
       <Fragment set:html={hero} />
+      {zhk && subnavAfterHero && <SubNav zhk={zhk} path={path} viewing={viewing} />}
       <link rel="stylesheet" href={siteCss} />
       <Fragment set:html={content} />
     </main>
-    <Footer />
-    <LeadDialog forms={leadForms} context={leadContext} />
+    <Footer viewing={viewing} />
     <WriteSheet />
+    <LeadDialog forms={forms} context={leadContext} />
     <template id="tpl-menu">
-      <MobileMenu quiz={quiz} />
+      <MobileMenu quiz={quiz} viewing={viewing} />
     </template>
     <script>
       import '~/components/layout/boot';

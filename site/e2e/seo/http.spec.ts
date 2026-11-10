@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { expect, test } from '../fixtures.ts';
 import picomatch from 'picomatch';
 import { FILES } from '../../src/lib/routes.ts';
+import { onlyIn } from '../legal/legal-ctx.ts';
 import { DIST, SITE_DIR, distFiles } from './meta-ctx.ts';
 // регистр: h2.mjs (qa, h2-resolve.mjs) сверяет путь побуквенно и на ФС без учёта регистра (APFS) — как Firebase
 
@@ -19,7 +20,7 @@ const samples = FILES.map((r) => ({ r, file: files.find((f) => !f.endsWith('.htm
   (x): x is { r: (typeof FILES)[number]; file: string } => !!x.file,
 );
 
-test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium-1440', 'HTTP — один проект'));
+test.beforeEach(({}, info) => onlyIn(info, 'chromium-1440')); // HTTP — один проект
 
 test('[404] неизвестный путь — статус 404 со страницей 404.html', async ({ request }) => {
   const res = await request.get('/net-takoy-stranicy/', { maxRedirects: 0 });

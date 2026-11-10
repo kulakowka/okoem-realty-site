@@ -13,3 +13,29 @@ export function initTrackFocus() {
     item.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: reduce.matches ? 'auto' : 'smooth' });
   });
 }
+
+/**
+ * Возврат фокуса после закрытия диалога (§6.2, 2.4.3): браузер возвращает его на invoker сам, но если в момент close()
+ * кнопка была скрыта (бар уходит при модальном диалоге), фокус падает в <body> — тогда ставим его на invoker сами.
+ */
+export function initFocusReturn() {
+  const by = new Map<string, HTMLElement>();
+  document.addEventListener(
+    'click',
+    (e) => {
+      const b = (e.target as Element).closest?.<HTMLElement>('[commandfor]');
+      const id = b?.getAttribute('commandfor');
+      if (b && id && /^(show-modal|(toggle|show)-popover)$/.test(b.getAttribute('command') ?? '')) by.set(id, b);
+    },
+    true,
+  );
+  document.addEventListener(
+    'close',
+    (e) => {
+      const b = by.get((e.target as Element).id);
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (b?.isConnected && lost) b.focus({ preventScroll: true });
+    },
+    true,
+  );
+}
