@@ -107,6 +107,11 @@
     stroke-width: 1px;
     vector-effect: non-scaling-stroke;
   }
+  /* истинное место точки у выноски (ревью plans r2 P2-5): без неё линия висела в пустоте */
+  :is(.plan-loc-poi, .plan-loc-zhk) .plan-loc-tip {
+    fill: var(--ink-800);
+    stroke: none;
+  }
   .plan-loc-water {
     fill: var(--sky-100);
     stroke: var(--water-300);
@@ -154,6 +159,13 @@
     stroke-width: 1.5px;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  /* офис продаж — тёмный пин с иконкой chalk-0, как в файле lokaciya-*.svg (ревью plans r1 P2-7) */
+  .plan-loc-office circle:not(.plan-loc-tip) {
+    fill: var(--ink-800);
+  }
+  .plan-loc-office path:not(.plan-loc-lead) {
+    stroke: var(--chalk-0);
   }
   .plan-m .plan-loc-lab {
     font-weight: 500;
