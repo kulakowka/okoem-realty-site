@@ -117,6 +117,12 @@ describe('T03: срок ввода, шторки, клавиатура', () => {
       expect(all.filter((h) => !h.includes('shead--flat')).length, zhk).toBeLessThanOrEqual(6);
     }
   });
+  test('H1 hero: имя ЖК переносится между словами (на плите 5/12 целиком не помещается)', () => {
+    for (const [zhk, html] of pages) {
+      const h1 = /<h1 class="hero__h1">[\s\S]*?<\/h1>/.exec(html)?.[0] ?? '';
+      expect(/«[^»]*\u00a0[^»]*»/.test(h1), zhk).toBe(false);
+    }
+  });
   test('M2 «frame» ≤ 6 на странице (40 §40.6.3, [motion-scope])', () => {
     for (const [zhk, html] of pages) expect(html.match(/data-reveal="frame"/g)?.length ?? 0, zhk).toBeLessThanOrEqual(6);
   });

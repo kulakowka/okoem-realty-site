@@ -56,6 +56,7 @@ import { published } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
+import { NBSP } from '~/lib/format';
 import { tp } from '~/lib/typograf';
 import type { LeadContext } from '~/types/contracts';
 
@@ -76,7 +77,9 @@ const ctx: LeadContext = { zhk: z.id };
 const text = await zhkText(z.id);
 const has = (id: string) => !!manifest[id];
 
-// Hero
+// Hero. H1 «ЖК «Тихий затон»»: внутри имени ЖК — обычный пробел (каркас делает имя неразрывным для футера и меню): на
+// плите 5/12 ≥ 80em имя целиком шире строки и вылезало на кадр; «ЖК «» — к имени неразрывно
+const h1Name = (s: string) => s.replace(/«[^»]+»/u, (q) => q.replaceAll(NBSP, ' '));
 const stage = heroStage(z);
 const builtYear = zhkFacts(z.id).builtDates.toSorted().at(-1)?.slice(0, 4);
 const facts = heroFacts(z, builtYear);
@@ -161,7 +164,7 @@ const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
       )}
     </p>
     <h1 class="hero__h1">
-      <span class="main">{tp(m.h1.main)}</span>
+      <span class="main">{h1Name(tp(m.h1.main))}</span>
     </h1>
     <p class="hero__where">{tp(whereHero(z))}</p>
     {(facts.parts.length > 0 || facts.count !== undefined) && (

@@ -28,7 +28,8 @@ describe('DocCard', () => {
     for (const d of docViews({})) {
       const c = docCard(d);
       expect(c.pdf === null).toBe(d.size === null);
-      expect(c.meta).toMatch(d.size ? /^PDF ·\s.+ ·\s\d+\sстр\.$/u : /^\d+\sстр\.$/u);
+      // разделитель — SEP (U+00A0 перед «·»): PDF собирается в prebuild (make-pdf, синк core)
+      expect(c.meta).toMatch(d.size ? /^PDF\s·\s.+\s·\s\d+\sстр\.$/u : /^\d+\sстр\.$/u);
       expect(c.ext === null).toBe(d.zhk === null);
     }
   });

@@ -8,6 +8,7 @@ import { tp } from '~/lib/typograf';
 import { hasIcon } from '../ui/icons';
 import ExtLink from '../ui/ExtLink.astro';
 import Icon from '../ui/Icon.astro';
+import { SEP } from './data';
 import type { DocCardModel } from './docs';
 
 interface Props {
@@ -36,7 +37,7 @@ const ICON = hasIcon('file-check') ? 'file-check' : 'layers'; // TODO(media): fi
   <p class="docs__no num">{tp(doc.no)}</p>
   <p class="docs__meta num">
     {tp(doc.meta)}
-    <span class="docs__tag">Образец · демо</span>
+    <span class="docs__tag">{`Образец${SEP}демо`}</span>
   </p>
   {variant === 'full' && doc.summary.length > 0 && (
     <dl class="docs__sum">
