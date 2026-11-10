@@ -85,10 +85,11 @@
   .docs-nav__br {
     display: none;
   }
-  /* T02: чипы стадий — последними в hero (< 64em — под Dz, ≥ 64em — под ◀) */
+  /* T02: чипы стадий — последними в hero (< 64em — под Dz, ≥ 64em — под ◀); снизу 8 px — кольцо фокуса не срезает
+     hero (overflow: clip) */
   .zhk-filter {
     min-inline-size: 0; /* у fieldset по умолчанию min-content — ряд чипов выдавливал страницу */
-    margin: var(--space-6) 0 0;
+    margin: var(--space-6) 0 var(--space-2);
     padding: 0;
     border: 0;
   }
@@ -112,7 +113,7 @@
       grid-column: 1;
     }
     .hero__plate--split > .zhk-filter {
-      margin: 0;
+      margin-block-start: 0;
     }
     .hero__plate--split > .hero__h1 {
       grid-column: 1 / -1;

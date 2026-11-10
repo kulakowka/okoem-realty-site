@@ -158,7 +158,6 @@ const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
           {stage.text}
         </Badge>
       )}
-      {promo && <PromoChip chip={promo} class="hero__promo" />}
     </p>
     <h1 class="hero__h1">
       <span class="main">{tp(m.h1.main)}</span>
@@ -216,6 +215,12 @@ const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
         </>
       )}
     </div>
+    {/* чип акции — под ◀ (и в DOM, и на экране): над ◀ он уводил кнопку из 1Э на 320 × 568 */}
+    {promo && (
+      <p class="hero__offer">
+        <PromoChip chip={promo} class="hero__promo" />
+      </p>
+    )}
     <div class="hero__legal">
       <Disclaimer kind="zhk" zhk={z.id} />
       <Disclaimer kind="price" variant="short" />

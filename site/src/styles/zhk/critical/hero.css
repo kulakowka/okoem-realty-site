@@ -147,32 +147,23 @@
     display: none;
   }
 
-  /* T03 (20 §20.7, 30 §30.13.1): < 64em бейдж стадии — на кадре ↘ над меткой ИИ ↙ (верх кадра — небо и кровля, 30 §30.1
-     п. 2: колонка бейджей под шапкой закрывала 2 верхних этажа, ревью media r3 P2-1), чип акции — в тексте после фактов;
-     ≥ 64em оба — первой строкой плиты. Локация 14/20 → факты 500 16/20 tnum → ◀ L + M → Dz + Dp */
+  /* T03 (20 §20.7, 30 §30.13.1): бейдж стадии < 64em — на кадре ↘ над меткой ИИ ↙ (верх кадра — небо и кровля, 30 §30.1
+     п. 2: колонка бейджей под шапкой закрывала 2 верхних этажа, ревью media r3 P2-1), ≥ 64em — первой строкой плиты; чип
+     акции — строкой под ◀. Локация 14/20 → факты 500 16/20 tnum → ◀ L + M → чип → Dz + Dp */
   .hero__stage {
     display: contents;
   }
   @media (width < 64em) {
-    .hero--zhk .hero__plate {
-      display: flex;
-      flex-direction: column;
-    }
-    .hero__stage > :not(.hero__promo) {
+    .hero__stage > * {
       position: absolute;
       inset: calc(var(--hero-media) - 44px) var(--page-margin) auto auto;
       z-index: 2;
       max-inline-size: calc(100% - 2 * var(--page-margin));
       translate: 0 -100%;
     }
-    .hero__promo {
-      order: 1;
-      align-self: start;
-      margin-block-start: var(--space-3);
-    }
-    .hero--zhk :is(.hero__ctas, .hero__legal, .hero__caption) {
-      order: 2;
-    }
+  }
+  .hero__offer {
+    margin-block-start: var(--space-4);
   }
   .hero__promo {
     position: relative;
@@ -215,10 +206,10 @@
       grid-template-columns: 100%;
     }
     /* ЖК ≥ 64em: кадр — под прозрачной шапкой, подменю — под hero (core, 20 §20.2.5). Пока подменю (56, непрозрачное)
-       стоит над <main> (body > nav) — кадр от его низа: под шапкой просвечивал «призрак» фото над глухой полосой (ревью r2
-       design P2-9г); после переноса правило не сработает само */
+       стоит над <main> (body > nav) — кадр начинается под ним, не под шапкой: под шапкой просвечивал «призрак» фото над
+       глухой полосой (ревью r2 design P2-9г); после переноса правило не сработает само */
     body > nav ~ main .hero--zhk {
-      margin-block-start: 0;
+      margin-block-start: calc(-1 * var(--subnav-h)); /* верх кадра — под глухим подменю, H1 выше середины 1920 × 1080 */
     }
     .hero__media,
     .hero__wrap {
@@ -260,7 +251,7 @@
       padding-block-start: calc(var(--header-h) + var(--space-6));
     }
     body > nav ~ main .hero--zhk .hero__wrap {
-      padding-block-start: var(--space-6);
+      padding-block-start: calc(var(--subnav-h) + var(--space-6));
     }
     .hero__plate {
       position: relative;
@@ -306,7 +297,7 @@
     }
     .hero__stage {
       display: flex;
-      flex-flow: row wrap; /* чип акции переносится, а не вылезает за плиту 5/12 (1280, ревью media r2) */
+      flex-flow: row wrap; /* пара бейджей D83 (до и после старта) — видна одна */
       align-items: center;
       gap: var(--space-1);
       margin-block-end: var(--space-4);

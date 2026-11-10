@@ -96,6 +96,14 @@ describe('T03: срок ввода, шторки, клавиатура', () => {
     const oy = text(pages.get('olhovyy-yar') ?? '');
     expect(oy).toContain('Ввод — IV кв. 2027 и III кв. 2028');
   });
+  test('hero: чип акции — под ◀ (DOM = экран), бейдж стадии без чипа (ревью media r3: колонка бейджей в небе)', () => {
+    for (const [zhk, html] of pages) {
+      const hero = /<section class="hero[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+      const stage = /<p class="hero__stage">[\s\S]*?<\/p>/.exec(hero)?.[0] ?? '';
+      expect(stage, zhk).not.toContain('hero__promo');
+      if (hero.includes('hero__offer')) expect(hero.indexOf('hero__offer'), zhk).toBeGreaterThan(hero.indexOf('hero__ctas'));
+    }
+  });
   test('M2 «frame» ≤ 6 на странице (40 §40.6.3, [motion-scope])', () => {
     for (const [zhk, html] of pages) expect(html.match(/data-reveal="frame"/g)?.length ?? 0, zhk).toBeLessThanOrEqual(6);
   });
