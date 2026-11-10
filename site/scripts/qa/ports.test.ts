@@ -72,6 +72,11 @@ describe('порты: CLI на нарочно сломанных страниц�
         `<main><table style="width:60px"><tr><th style="font:16px/20px sans-serif">Площадь кухни и гостиной с террасой, м²</th><td>12</td></tr></table></main>`,
       ),
       '/hyphen-bad/': page(`<main><p style="width:110px;font:16px/20px sans-serif">Квартира-студия и пентхаус-резиденция</p></main>`),
+      // мета-строка из span: «·» переносится в начало строки — [sep-lead]; в конце строки и первым в блоке — норма
+      '/sep-bad/': page(
+        `<main><p class="where" style="width:200px;font:16px/20px sans-serif"><span style="display:inline-block;width:200px">Красногорск</span> <span>· 12 км от МКАД</span></p>
+        <p class="ok" style="width:200px;font:16px/20px sans-serif">Красногорск ·<br>12 км от МКАД</p><p>— реплика с тире</p></main>`,
+      ),
     });
   }, 30_000);
   afterAll(() => fx?.stop());
@@ -91,6 +96,12 @@ describe('порты: CLI на нарочно сломанных страниц�
     const r = await cli('hyphen', fx.base, '/hyphen-bad/', '--widths', '360', '--json', '/dev/stdout');
     expect(r.code).toBe(1);
     expect(r.stdout).toMatch(/\[hyphen\] «(Квартира-студия|пентхаус-резиденция)» в p/);
+  }, 60_000);
+  it('hyphen [sep-lead]: «·» первым в строке блока — код 1; в конце строки и первым в блоке — нет (просьба complex)', async () => {
+    const r = await cli('hyphen', fx.base, '/sep-bad/', '--widths', '360', '--json', '/dev/stdout');
+    expect(r.code).toBe(1);
+    const errs = (JSON.parse(r.stdout.slice(r.stdout.indexOf('{'))) as { errors: string[] }).errors;
+    expect(errs).toEqual([expect.stringMatching(/^\[sep-lead\] «· 12 км от МКАД» в начале строки — span · 360x800 \/sep-bad\/$/)]);
   }, 60_000);
   it('photocontrast: светлый текст на белом кадре — код 1, тёмный — 0', async () => {
     const bad = await cli('photocontrast', fx.base, '/hero-bad/', '--sizes', '1280x720');

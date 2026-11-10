@@ -1,7 +1,8 @@
 // Клавиатура (SPEC §6.2, D80, D102, 2.4.1/2.4.7/2.4.11): первый Tab — skip-link внутри `.demo-bar`, Enter — в `#main`;
 // видимый фокус: кольцо появляется только в фокусе, ≥ 3 px и ≥ 3:1 к фону (qa/ring-lib.mjs), не под шапкой, подменю,
 // баром, cookie — шапка Tab-ом и выборка по всему main; мега-меню: Tab после Enter на «Проекты» — в его панель;
-// путь «каталог → шахматка → лот → запись на показ» без мыши (ячейка с клавиатуры — сразу на лот, 20 §20.11).
+// путь «каталог → шахматка → лот → запись на показ» без мыши (ячейка с клавиатуры — сразу на лот, 20 §20.11), CLS без
+// ввода на нём — 0 (80 §80.17 п. 11).
 // Тест на эталон (ревью qa r2 P1-13); эталон pending со страницей — нарушения предупреждением (D112).
 import type { Page, TestInfo } from '@playwright/test';
 import { ringVerdict, type RingStyle } from '../scripts/qa/ring-lib.mjs';
@@ -274,7 +275,40 @@ for (const w of [1024, 1440])
     }
   });
 
-test('путь без мыши: каталог ЖК → шахматка → лот → запись на показ', async ({ page }, info) => {
+/**
+ * CLS без ввода по страницам пути (80 §80.17 п. 11 «CLS = 0»): layout-shift без hadRecentInput копится в sessionStorage
+ * (переживает переходы пути), со сдвинутым узлом; WebKit layout-shift не знает — там пусто
+ */
+function clsRecorder() {
+  try {
+    if (!PerformanceObserver.supportedEntryTypes?.includes('layout-shift')) return;
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries() as (PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+        sources?: { node?: Node | null }[];
+      })[]) {
+        if (e.hadRecentInput || !e.value) continue;
+        const all = JSON.parse(sessionStorage.getItem('qa:cls') ?? '{}') as Record<string, { cls: number; nodes: string[] }>;
+        const x = (all[location.pathname] ??= { cls: 0, nodes: [] });
+        x.cls += e.value;
+        for (const src of e.sources ?? []) {
+          const n = src.node instanceof Element ? src.node : src.node?.parentElement;
+          if (n)
+            x.nodes = [
+              ...new Set([...x.nodes, `${n.localName}${n.id ? `#${n.id}` : ''}${n.classList[0] ? `.${n.classList[0]}` : ''}`]),
+            ].slice(0, 5);
+        }
+        sessionStorage.setItem('qa:cls', JSON.stringify(all));
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  } catch {
+    /* без хранилища — без замера */
+  }
+}
+
+test('путь без мыши: каталог ЖК → шахматка → лот → запись на показ; CLS без ввода = 0', async ({ page }, info) => {
+  await page.addInitScript(clsRecorder);
   await visit(page, 'T04:tz');
   for (const k of ['T09', 'T08:free']) await requirePage(page, k);
   /** Tab до элемента по селектору (≤ 150 шагов) и Enter */
@@ -294,4 +328,7 @@ test('путь без мыши: каталог ЖК → шахматка → л�
   expect(await isOpen(page, 'cell-preview'), 'превью с клавиатуры не открывается').toBe(false);
   await go('[commandfor="lead"][value="viewing"]');
   await expect.poll(() => isOpen(page, 'lead')).toBe(true);
+  await page.waitForTimeout(500); // шторка доехала
+  const shifts = await page.evaluate(() => JSON.parse(sessionStorage.getItem('qa:cls') ?? '{}') as Record<string, unknown>);
+  expect(shifts, `сдвиги раскладки без ввода на пути (80 §80.17 п. 11): ${JSON.stringify(shifts)}`).toEqual({});
 });

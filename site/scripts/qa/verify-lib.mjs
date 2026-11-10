@@ -48,10 +48,17 @@ export function templateIssues(templates, exists, { zone, own = () => false, own
 }
 
 /**
- * Зоны, влитые в ветку сборки: коммиты синхронизации «Sync zone/<z> into main» в `git log --format=%s`
+ * Зоны, влитые в ветку сборки, по `git log --format=%s`: синк фазы 1 «Sync zone/<z> into main» и merge фазы 2
+ * (`git merge --no-ff`, §7.4: «Merge branch 'zone/<z>'» — в main без « into …»). Только тема целиком с начала строки:
+ * «revert: Sync zone/…» и «Merge branch 'main' into zone/<z>» — не влитие зоны (ревью qa r2 P2-18)
  * @param {string} subjects
  */
-export const mergedZones = (subjects) => new Set([...subjects.matchAll(/^Sync zone\/([a-z-]+) into main\b/gm)].map((m) => m[1]));
+export const mergedZones = (subjects) =>
+  new Set(
+    [...subjects.matchAll(/^(?:Sync zone\/([a-z-]+) into main\b|Merge branch 'zone\/([a-z-]+)'(?: into main)?$)/gm)].map(
+      (m) => m[1] ?? m[2],
+    ),
+  );
 
 /**
  * Неизвестные id в --only/--skip (ревью qa r2 P2-20): опечатка не должна снимать гейт молча; `lh:<эталон>` — эталон
@@ -221,31 +228,43 @@ export function lhMissing(expected, rows) {
 
 /**
  * Гейт unit по JSON vitest и коду выхода (ревью qa r1 P1-10): упавшие тесты и файлы; код ≠ 0 без упавших в JSON
- * (необработанная ошибка — vitest пишет success: true) — ошибка; в своих файлах зоны skip/todo и инверсия
- * `it.fails` (в JSON — passed) — ошибки
+ * (необработанная ошибка — vitest пишет success: true) — ошибка; в своих файлах зоны skip/todo — ошибки. Инверсия `.fails`
+ * (в JSON — passed) — по репортёру qa/vitest-fails.mjs (options.fails задачи; ревью qa r2 P1-11: псевдоним, импорт под
+ * другим именем и `test.extend` исходник не выдаёт): в файлах зоны — ошибка, в чужих — предупреждение. Сверка с итогом
+ * vitest «N expected fail»: репортёр не записал или нашёл меньше — ошибка (иначе обход вернулся бы молча)
  * @param {{ testResults: { name: string, status?: string, message?: string, assertionResults: { status: string, fullName: string }[] }[] } | null} j
- * @param {{ code?: number, out?: string, rel?: (f: string) => string, mine?: (rel: string) => boolean, read?: (f: string) => string }} [o]
+ * @param {{ code?: number, out?: string, rel?: (f: string) => string, mine?: (rel: string) => boolean, fails?: { file: string, name: string }[] | null }} [o]
+ * @returns {{ errors: string[], warnings: string[] }}
  */
-export function unitIssues(j, { code = 0, out = '', rel = (f) => f, mine = () => false, read = () => '' } = {}) {
-  if (!j) return [`[vitest] → ${code}: ${tail(out, 3).join(' ⏎ ')}`];
+export function unitIssues(j, { code = 0, out = '', rel = (f) => f, mine = () => false, fails = null } = {}) {
+  if (!j) return { errors: [`[vitest] → ${code}: ${tail(out, 3).join(' ⏎ ')}`], warnings: [] };
   const errors = j.testResults.flatMap((t) =>
     t.assertionResults.filter((a) => a.status === 'failed').map((a) => `[vitest] ${rel(t.name)} › ${a.fullName}`),
   );
+  const warnings = [];
   for (const t of j.testResults.filter((x) => x.status === 'failed' && !x.assertionResults.length))
     errors.push(`[vitest] ${rel(t.name)}: ${(t.message ?? '').split('\n')[0]}`);
   if (code && !errors.length)
     errors.push(`[vitest] → ${code} без упавших тестов в JSON (необработанная ошибка?): ${tail(out, 3).join(' ⏎ ')}`);
-  for (const t of j.testResults.filter((x) => mine(rel(x.name)))) {
+  for (const t of j.testResults.filter((x) => mine(rel(x.name))))
     for (const a of t.assertionResults.filter((x) => SKIPPED.has(x.status)))
       errors.push(`[vitest] ${a.status} в файле зоны: ${rel(t.name)} › ${a.fullName}`);
-    const inv = (read(t.name).match(INVERTED) ?? []).length;
-    if (inv) errors.push(`[vitest] инверсия .fails в файле зоны: ${rel(t.name)} × ${inv}`);
+  const said = expectedFails(out);
+  if (!fails) {
+    if (said) errors.push(`[vitest] инверсий .fails × ${said}, а отчёта qa/vitest-fails.mjs нет — файлы не проверены`);
+    return { errors, warnings };
   }
-  return errors;
+  if (said > fails.length) errors.push(`[vitest] инверсий .fails по итогу vitest ${said}, в отчёте qa/vitest-fails.mjs ${fails.length}`);
+  for (const f of fails)
+    (mine(rel(f.file)) ? errors : warnings).push(
+      `[vitest] инверсия .fails${mine(rel(f.file)) ? ' в файле зоны' : ''}: ${rel(f.file)} › ${f.name}`,
+    );
+  return { errors, warnings };
 }
 const SKIPPED = new Set(['skipped', 'pending', 'todo', 'disabled']);
-/** `it.fails(…)`, `test.concurrent.fails(…)` в начале строки — падающая проверка в JSON зелёная (в строках и комментариях — нет) */
-const INVERTED = /^[ \t]*(?:it|test)(?:\.\w+)*\.fails\b/gm;
+/** «Tests  1 passed | 4 expected fail (5)» — итог vitest (ANSI снят) */
+export const expectedFails = (/** @type {string} */ out) =>
+  Number(/(\d+) expected fail/.exec(out.replace(/\u001b\[[0-9;]*m/g, ''))?.[1] ?? 0);
 
 /**
  * Медиана LH по неполной серии (ревью qa r2 P2-26): из × 3 упали 2 — «медиана» из одного прогона без пометки
@@ -255,6 +274,36 @@ export const lhPartial = (rows) =>
   rows
     .filter((r) => !r.crash && (r.runsAsked ?? 1) > (r.runs?.length ?? 0))
     .map((r) => `[lh] ${r.key} ${r.form}: медиана по ${r.runs?.length ?? 0} из ${r.runsAsked} прогонов (сбои Lighthouse)`);
+
+/**
+ * Сбойные прогоны LH (runFault: runtimeError, LCP не измерен, Performance 0), которые lh.mjs повторил и не взял в
+ * медиану (ревью qa r2 P2-16): перемежающийся настоящий дефект («LCP не измерен» у hero с opacity 0 и гонкой JS) прятался
+ * в повторе. По всем строкам summary.jsonl (серия × 1 и её повтор × 3) на эталон × форму: сбои — предупреждение; в
+ * полном прогоне сбой ≥ 2 раз — ошибка (один — шум общей машины, два — повторяется)
+ * @param {{ key: string, form: string, faults?: string[], pending?: boolean }[]} rows — все строки, не только последние
+ * @param {{ full?: boolean }} [o]
+ * @returns {{ errors: string[], warnings: string[], total: number }}
+ */
+export function lhFaults(rows, { full = false } = {}) {
+  /** @type {Map<string, { key: string, form: string, pending: boolean, why: string[] }>} */
+  const by = new Map();
+  for (const r of rows) {
+    if (!r.faults?.length) continue;
+    const k = `${r.form}|${r.key}`;
+    const x = by.get(k) ?? { key: r.key, form: r.form, pending: !!r.pending, why: [] };
+    x.why.push(...r.faults);
+    by.set(k, x);
+  }
+  const errors = [];
+  const warnings = [];
+  let total = 0;
+  for (const x of by.values()) {
+    total += x.why.length;
+    const msg = `[lh] сбоев LH ${x.why.length}: ${x.key} ${x.form} — ${[...new Set(x.why)].join('; ')}`;
+    (full && x.why.length >= 2 && !x.pending ? errors : warnings).push(msg);
+  }
+  return { errors, warnings, total };
+}
 
 /**
  * Сдача по грязному дереву (ревью qa r1 P1-9): `git status --porcelain` рабочей копии зоны — кроме своей заметки
@@ -273,16 +322,18 @@ export function dirtyIssues(porcelain, zone) {
 }
 
 /**
- * Метки заглушек §7.4 в отслеживаемых файлах (`git grep -c`: «путь:число»): к интеграции — 0 (§6.9, rc-1)
+ * Метки заглушек §7.4 в отслеживаемых файлах (`git grep -c`: «путь:число»): к интеграции — 0 (§6.9, rc-1); то же —
+ * следы пути проекта-донора «Сажень» (60 §60.19 DoD п. 8; ревью qa r2 P2-9)
  * @param {string} grepCount
+ * @param {string} [what] — подпись маркера в ошибке (по умолчанию — метки заглушек)
  */
-export function todoIssues(grepCount) {
+export function todoIssues(grepCount, what = '') {
   return grepCount
     .split('\n')
     .filter(Boolean)
     .map((l) => /^(.*):(\d+)$/.exec(l))
     .filter((m) => !!m)
-    .map((m) => `[todo] ${m[1]}: меток ${m[2]}`);
+    .map((m) => (what ? `[todo] ${m[1]}: ${what} × ${m[2]}` : `[todo] ${m[1]}: меток ${m[2]}`));
 }
 
 /**

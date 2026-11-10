@@ -46,13 +46,14 @@ describe('qa/contract: канон §7.3 по src', () => {
 
 describe('qa/contract: канон §7.3 по dist', () => {
   const ok = `<html lang="ru" class="js cta-in-view started-20261114" data-pd-ver="soglasie-pd@1" data-ad-ver="soglasie-reklama@1"><body>
-    <main id="main"><button commandfor="lead" command="show-modal">x</button><dialog id="lead" closedby="closerequest"></dialog>
+    <main id="main"><button commandfor="lead" command="show-modal">x</button>
+    <dialog id="lead" closedby="closerequest" aria-labelledby="lead-title"><h2 id="lead-title">Заявка</h2></dialog>
     <button commandfor="menu">≡</button><template id="tpl-menu"></template>
     <lot-filter data-load="idle"></lot-filter><a class="zhk-card zhk-card--feature zhk--tz" href="/zhk/tihiy-zaton/">ЖК</a>
     <p class="disclaimer disclaimer--zhk disclaimer--short" data-disclaimer="zhk" data-queues="tz-1">СЗ</p>
     <img src="/plans/tz-3e-72m-m.svg" alt=""><meta property="og:image" content="https://localhost/og/zhk-tihiy-zaton.jpg">
     <svg><use href="/_astro/icons.DlyUAnOE.svg#i-heart"></use><use href="#brand-wordmark"></use><use href="/plans/tz-3e-72m.svg#plan"></use></svg>
-    <section id="cell-preview" popover="manual"></section></main></body></html>`;
+    <section id="cell-preview" popover="manual" aria-labelledby="cell-preview-h"><h3 id="cell-preview-h">Кв. 46</h3></section></main></body></html>`;
   it('страница по канону — без нарушений', () => expect(checkHtml('/x/', ok)).toEqual([]));
   it('нарочно сломанная страница: каждое правило — своя ошибка', () => {
     const bad = `<html lang="ru" class="dark" data-store="0"><body><div data-store="0"></div>
@@ -72,11 +73,13 @@ describe('qa/contract: канон §7.3 по dist', () => {
       '[contract] /b/ <div>: data-load не на острове',
       '[contract] /b/ <button>: commandfor="quiz" — нет #quiz и <template id="tpl-quiz">',
       '[contract] /b/ <dialog#napisat>: closedby="closerequest" ≠ any (§7.3 Д)',
+      '[contract] /b/ <dialog#napisat>: нет aria-labelledby (§6.2: имя диалога — его заголовок)',
       '[contract] /b/ <a>: .lot-card--big — вариант вне row·tile·compact',
       '[contract] /b/ <a>: .zhk--xx — вариант вне sg·sl·tz·oy·vl',
       '[contract] /b/ <img>: /plans/plan-tz.svg — путь вне §7.3 З',
       '[contract] /b/ <use>: <use href="/sprite.svg#heart"> — не спрайт иконок и не символ плана /plans/…#plan (временно, до строки core в §7.3 З)',
       '[contract] /b/ <div#cell-preview>: #cell-preview — <section popover="manual"> (§7.3 Д)',
+      '[contract] /b/ <div#cell-preview>: нет aria-labelledby (§6.2: имя диалога — его заголовок)',
       '[contract] /b/: нет <main id="main"> (цель skip-link, §7.3 Д)',
     ]);
   });
@@ -88,9 +91,29 @@ describe('qa/contract: канон §7.3 по dist', () => {
       '[contract] /n/ <div>: data-kind — только на <article> (§7.3 Е)',
     ]);
   });
+  it('§6.2: у диалогов §7.3 Д и #cell-preview — aria-labelledby на заголовок внутри (aria-label не годится; ревью qa r2 P2-7)', () => {
+    const m = (b: string) => `<html lang="ru"><body><main id="main">${b}</main></body></html>`;
+    expect(
+      checkHtml(
+        '/d/',
+        m(`<dialog id="napisat" closedby="any" aria-label="Написать"></dialog>
+        <dialog id="filters" closedby="any" aria-labelledby="ft"></dialog>
+        <h2 id="mt">Меню</h2><dialog id="menu" closedby="any" aria-labelledby="mt"></dialog>
+        <dialog id="quiz" closedby="closerequest" aria-labelledby="quiz"></dialog>
+        <dialog id="lead" closedby="closerequest" aria-labelledby="a b"><h2 id="a">З</h2><p id="b">л</p></dialog>
+        <dialog id="other"></dialog><template><dialog id="plan-viewer" closedby="any"></dialog></template>`),
+      ),
+    ).toEqual([
+      '[contract] /d/ <dialog#napisat>: нет aria-labelledby (§6.2: имя диалога — его заголовок)',
+      '[contract] /d/ <dialog#filters>: aria-labelledby="ft" — нет узла #ft',
+      '[contract] /d/ <dialog#menu>: aria-labelledby="mt" — #mt вне диалога',
+      '[contract] /d/ <dialog#quiz>: aria-labelledby="quiz" — #quiz вне диалога',
+      '[contract] /d/ <dialog#plan-viewer>: нет aria-labelledby (§6.2: имя диалога — его заголовок)', // и в <template>
+    ]);
+  });
   it('--leads: у [commandfor=lead][value=X] есть форма X (шаблон или inline); callback и viewing (80 §80.1) — нет (ревью core r2)', () => {
     const m = (b: string) =>
-      `<html lang="ru"><body><main id="main"><dialog id="lead" closedby="closerequest"></dialog>${b}</main></body></html>`;
+      `<html lang="ru"><body><main id="main"><dialog id="lead" closedby="closerequest" aria-labelledby="h"><h2 id="h">З</h2></dialog>${b}</main></body></html>`;
     const page =
       m(`<button commandfor="lead" command="show-modal" value="viewing">П</button><button commandfor="lead" command="show-modal" value="viewing">П2</button>
       <button commandfor="lead" command="show-modal" value="mortgage">И</button><button commandfor="lead" command="show-modal" value="mortgage">И2</button>

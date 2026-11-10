@@ -1,5 +1,6 @@
 // Нижний слой (SPEC §6.7, D88, 20 §20.2.7 «Видимость», 40 §40.6.4): внизу экрана один фиксированный слой — бар · cookie ·
-// превью ячейки; `dialog[open]` и фокус в текстовом поле прячут бар; на T04, T08, T09 бар виден с первой отрисовки;
+// превью ячейки; `.cta-in-view` (◀ в окне), `dialog[open]` и фокус в текстовом поле прячут бар; на T04, T08, T09 бар виден
+// с первой отрисовки;
 // cookie (dist-ym, verify шаг 8, QA_YM=1) встаёт в слот бара, после ответа слот — бару. Слои ищем по геометрии, а не по
 // классам зон. Тест на эталон (ревью qa r2 P1-13): запись known.json не глушит другие эталоны.
 import type { Page } from '@playwright/test';
@@ -47,6 +48,35 @@ eachTemplate(
     }
   },
   { timeout: 40_000 },
+);
+
+// 20 §20.25 п. 6, D88 п. 3: ◀ целиком в окне — html.cta-in-view (SSR и IO шапки) и бара нет; ◀ ушёл — бар вернулся.
+// Тест на эталон: у сданного шаблона — провал, у pending — предупреждение; эталоны без ◀ — нечего проверять
+eachTemplate(
+  'бар скрыт при .cta-in-view и возвращается, когда ◀ ушёл из окна (D88 п. 3)',
+  async ({ page, e, bad, info }) => {
+    only(info, 'chromium-360');
+    await page.goto(e.url);
+    await page.waitForTimeout(300);
+    const st = await page.evaluate(() => ({
+      civ: document.documentElement.classList.contains('cta-in-view'),
+      hero: !!document.querySelector('[data-hero-cta]'),
+    }));
+    if (!st.hero || !st.civ) return; // нет ◀ или ◀ не в окне (профиль lot — бар с первой отрисовки, D88)
+    const l = await bottomLayers(page);
+    if (l.length) bad.push(`html.cta-in-view, а внизу слой ${l.join(' + ')}`);
+    const gone = await page.evaluate(async () => {
+      const cta = document.querySelector('[data-hero-cta]')!;
+      scrollTo(0, scrollY + cta.getBoundingClientRect().bottom + 200); // ◀ выше окна на 200 px
+      await new Promise((r) => setTimeout(r, 400));
+      return cta.getBoundingClientRect().bottom < 0;
+    });
+    if (!gone) return; // страница короче — ◀ не уходит из окна
+    const after = await page.evaluate(() => document.documentElement.classList.contains('cta-in-view'));
+    if (after) bad.push('◀ ушёл из окна, а html.cta-in-view осталась (IO шапки)');
+    else if (!(await bottomLayers(page)).length) bad.push('◀ ушёл из окна, а бара нет');
+  },
+  { timeout: 30_000 },
 );
 
 test('dialog[open] прячет бар («Написать»)', async ({ page }) => {

@@ -4,7 +4,8 @@
 //   · dist: data-* и их значения (Е), острова в HTML и data-load (Ж), цели commandfor и popovertarget есть на странице
 //     (или <template id="tpl-{id}">), closedby диалогов (Д), классы <html> (Е), варианты пропсов в классах компонентов
 //     (Г: zhk-card--, lot-card--, plan-card--, hm--, badge--, disclaimer--, zhk--{id}), пути /plans/, /og/, /video/,
-//     спрайт иконок (З), #cell-preview — <section popover="manual">.
+//     спрайт иконок (З), #cell-preview — <section popover="manual">; у диалогов Д и #cell-preview — aria-labelledby на
+//     узел внутри (§6.2).
 //   · dist --leads (verify — когда convert сдан): у `[commandfor="lead"][value=X]` на странице есть форма X.
 //   node scripts/qa/contract.mjs [--dist dir] [--leads] [--json file]   код 1 — есть нарушения, строки «✗ …»
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -186,6 +187,15 @@ export function checkHtml(url, html, { leads = false } = {}) {
     }
     if (n.attrs.id === 'cell-preview' && !(n.tag === 'section' && n.attrs.popover === 'manual'))
       out.push(`[contract] ${at(n)}: #cell-preview — <section popover="manual"> (§7.3 Д)`);
+    // §6.2 «диалоги — aria-labelledby» (ревью qa r2 P2-7): axe aria-dialog-name пропускает и aria-label — имя только
+    // по видимому заголовку внутри панели; цель ссылки — узел с этим id внутри самого диалога
+    if ((n.tag === 'dialog' && DIALOG_IDS.includes(n.attrs.id)) || n.attrs.id === 'cell-preview') {
+      const refs = (n.attrs['aria-labelledby'] ?? '').split(/\s+/).filter(Boolean);
+      if (!refs.length) out.push(`[contract] ${at(n)}: нет aria-labelledby (§6.2: имя диалога — его заголовок)`);
+      const inside = new Set(findAll(n, (x) => x !== n && !!x.attrs.id).map((x) => x.attrs.id));
+      for (const id of refs.filter((x) => !inside.has(x)))
+        out.push(`[contract] ${at(n)}: aria-labelledby="${id}" — ${ids.has(id) ? `#${id} вне диалога` : `нет узла #${id}`}`);
+    }
     if (n.tag === 'html')
       for (const c of (n.attrs.class ?? '').split(/\s+/).filter(Boolean))
         if (!isHtmlClass(c)) out.push(`[contract] ${url} <html>: класс ${c} вне §7.3 Е`);

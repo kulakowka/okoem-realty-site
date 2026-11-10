@@ -59,6 +59,31 @@ describe('qa/ring-lib: кольцо фокуса ≥ 3 px и ≥ 3:1 (§6.2)', (
     expect(ringVerdict(ring(0.6), none, CHALK)).toMatch(/нет кольца/);
     expect(ringVerdict(ring(8), none, CHALK)).toMatch(/нет кольца/);
   });
+  it('наложенные тени: видна только часть ниже верхней (ревью qa r2 P2-14)', () => {
+    const sh = (...list: [number, typeof INK][]): RingStyle => ({
+      ...none,
+      shadow: list.map(([px]) => `0 0 0 ${px}px`).join(', '),
+      shadows: list.map(([spread, color]) => ({ inset: false, x: 0, y: 0, blur: 0, spread, color })),
+    });
+    // «зазор + кольцо»: 2 px фона сверху, под ним 4 px ink — ink виден 2 px, а не 4: провал
+    const gap = sh([2, CHALK], [4, INK]);
+    expect(ringBands(gap, none).map((b) => b.px)).toEqual([2, 2]);
+    expect(ringVerdict(gap, none, CHALK)).toMatch(/shadow 2 px 1\.00:1, shadow 2 px/);
+    // зазор 2 + кольцо до 5: ink 3 px — годится
+    expect(ringVerdict(sh([2, CHALK], [5, INK]), none, CHALK)).toBeNull();
+    // 1 px + 2 px одного цвета — видно 2 px, а не 3
+    const same = sh([1, INK], [2, INK]);
+    expect(ringBands(same, none).map((b) => b.px)).toEqual([1, 1]);
+    expect(ringVerdict(same, none, CHALK)).toMatch(/< 3 px/);
+    // нижняя тень уже верхней — не видна вовсе
+    expect(ringBands(sh([4, INK], [2, WHITE]), none).map((b) => b.px)).toEqual([4]);
+    // outline с отступом 2 поверх тени 7: зазор 2 и 3 снаружи — две полосы, в счёт большая
+    const off: RingStyle = { ...sh([7, INK]), outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2, outlineColor: WHITE };
+    expect(ringBands(off, none).map((b) => [b.kind, b.px])).toEqual([
+      ['outline', 2],
+      ['shadow', 3],
+    ]);
+  });
   it('внутренняя (inset) тень — не кольцо снаружи', () => {
     const inset = { ...none, shadow: 'inset', shadows: [{ inset: true, x: 0, y: 0, blur: 0, spread: 4, color: INK }] };
     expect(ringVerdict(inset, none, CHALK)).toMatch(/нет кольца/);

@@ -5,11 +5,12 @@
 // §6.2 (ревью qa r1 P2-5): план T07/T08/T08t — `svg.plan[role=img]` с непустым `<title>` по aria-labelledby и HTML-экспликация
 // (таблица с caption «Экспликация»: помещение · м²); генплан — дубль-список: каждая ссылка корпуса в SVG есть и HTML-ссылкой,
 // якорь `#k{n}` (sg, sl) ведёт на секцию корпуса со строками этажей.
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { DIST, eachTemplate, isOpen, isPending, need, only, requirePage, run, urlOf, visit } from './helpers.ts';
+import { PROJECTS, eachTemplate, isOpen, isPending, need, only, requirePage, run, visit } from './helpers.ts';
 
 /** План во вьюере — инлайн `svg.plan` (D77) или файл `/plans/` (иконки диалога — не план) */
 const PLAN = '#plan-viewer :is(svg.plan, img[src*="/plans/"])';
@@ -123,15 +124,16 @@ for (const w of [1440, 768])
     { filter: (x) => ['T07', 'T08', 'T08t'].includes(x.t) },
   );
 
-/** Генпланы сборки (T10 всех ЖК): у эталона один ЖК, а перекрытие было на «Сосновой гряде» (ревью plans r2 design) */
+/**
+ * Генпланы T10 всех ЖК — по данным (projects.yaml + src/data/genplan/{id}.json), а не по каталогу сборки: пропажа
+ * страницы — провал requirePage, а не тихо исчезнувший тест, и набор ключей known.json один для любой сборки
+ * (ревью qa r2 P2-15). У эталона один ЖК, а перекрытие было на «Сосновой гряде» (ревью plans r2 design)
+ */
 const GENPLANS = (() => {
-  try {
-    return readdirSync(join(DIST, 'zhk'))
-      .filter((z) => existsSync(join(DIST, 'zhk', z, 'genplan', 'index.html')))
-      .map((z) => `/zhk/${z}/genplan/`);
-  } catch {
-    return [urlOf('T10')];
-  }
+  const dir = fileURLToPath(new URL('../src/data/genplan/', import.meta.url));
+  const out = PROJECTS.filter((p) => existsSync(join(dir, `${p.id}.json`))).map((p) => `/zhk/${p.slug}/genplan/`);
+  if (!out.length) throw new Error('lot.spec: в projects.yaml нет ЖК с генпланом (src/data/genplan/{id}.json)');
+  return out;
 })();
 
 /** Доля точек фигуры каждой ссылки генплана, где сверху чужая ссылка (сетка 6 px внутри заливки дома или участка) */

@@ -51,6 +51,98 @@
     "[hyphen] «№ 50-00-000101-2022,» в p.disclaimer · 390x800 T27:karta-sayta /karta-sayta/": {
       "zone": "core",
       "n": 1
+    },
+    "[page-length] T01 на 360: длина больше 11 000 px · 360x640 T01 /": {
+      "zone": "core",
+      "n": 1
+    },
+    "[page-length] T03 на 360: длина больше 12 000 px · 360x640 T03:tz /zhk/tihiy-zaton/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[page-length] T03 на 360: длина больше 12 000 px · 360x640 T03:sl /zhk/starye-lipy/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[page-length] T03 на 360: длина больше 12 000 px · 360x640 T03:vl /zhk/vysokiy-lug/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[page-length] T08 на 360: длина больше 8 000 px · 360x640 T08:free /zhk/tihiy-zaton/kvartira/k4-118/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[page-length] T08 на 360: длина больше 8 000 px · 360x640 T08:reserved /zhk/tihiy-zaton/kvartira/k4-22/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[page-length] T08 на 360: длина больше 8 000 px · 360x640 T08:sl-free /zhk/starye-lipy/kvartira/k2-19/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[page-length] T08 на 360: длина больше 8 000 px · 360x640 T08:sl-reserved /zhk/starye-lipy/kvartira/k1-5/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[page-length] T08t на 360: длина больше 8 000 px · 360x640 T08t:free /zhk/sosnovaya-gryada/taunhaus/t2-1/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[page-length] T08t на 360: длина больше 8 000 px · 360x640 T08t:reserved /zhk/sosnovaya-gryada/taunhaus/t3-1/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· ИИ» в начале строки — span.badge · 320x800 T01 /": {
+      "zone": "core",
+      "n": 2
+    },
+    "[sep-lead] «· ИИ» в начале строки — span.badge · 320x800 T13 /zhk/tihiy-zaton/galereya/": {
+      "zone": "core",
+      "n": 16
+    },
+    "[sep-lead] «· ИИ» в начале строки — span.badge · 360x800 T01 /": {
+      "zone": "core",
+      "n": 2
+    },
+    "[sep-lead] «· ИИ» в начале строки — span.badge · 390x800 T01 /": {
+      "zone": "core",
+      "n": 2
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 320x800 T08:free /zhk/tihiy-zaton/kvartira/k4-118/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 320x800 T08:reserved /zhk/tihiy-zaton/kvartira/k4-22/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 320x800 T08:sl-free /zhk/starye-lipy/kvartira/k2-19/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 320x800 T08:sl-reserved /zhk/starye-lipy/kvartira/k1-5/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 360x800 T08:free /zhk/tihiy-zaton/kvartira/k4-118/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 360x800 T08:reserved /zhk/tihiy-zaton/kvartira/k4-22/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 360x800 T08:sl-free /zhk/starye-lipy/kvartira/k2-19/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 45°» в начале строки — p.hm__text · 360x800 T08:sl-reserved /zhk/starye-lipy/kvartira/k1-5/": {
+      "zone": "core",
+      "n": 1
+    },
+    "[sep-lead] «· 27 подборок · 7 способ» в начале строки — p.site-map__dim · 320x800 T27:karta-sayta /karta-sayta/": {
+      "zone": "core",
+      "n": 1
     }
   },
   "seo-assert": {

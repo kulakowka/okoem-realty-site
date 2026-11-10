@@ -1,5 +1,5 @@
 // Калькуляторы (SPEC §6.7, 10 §10.18, 80 §80.11, §4.1 «калькулятор — hash»): семейная с 2 детьми → «Покажу квартиры
-// до X» → каталог с ценой (data-carry); комбо — два договора; рассрочка — ползунок меняет результат;
+// до X» → каталог с ценой (data-carry); комбо — два договора и «Покажу квартиры до X»; рассрочка — ползунок меняет результат;
 // FamilyCheck fit → `#prog=family&children=N` в калькулятор, not_fit → рыночная. Числа — эталоны vitest buy.
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
@@ -68,8 +68,15 @@ test('комбо: семейная при цене выше лимита — д�
   await expect(calc.locator('[data-slot="k1"]')).toBeVisible();
   await expect(calc.locator('.ad-psk-calc:visible')).toHaveCount(2);
   await expect(calc.locator('[data-slot="sum"]')).not.toBeEmpty();
+  // §6.7 «калькулятор (…, комбо, …) → «Покажу квартиры до X»»: бюджет по двум договорам → каталог с ценой
+  const budget = calc.locator('[data-slot="budget"]');
+  await expect(budget).toBeVisible();
+  await expect(budget).toHaveText(/Покажу квартиры до\s+[\d,]+\s*млн/);
+  expect(JSON.parse((await budget.getAttribute('data-carry')) ?? '{}').price, 'data-carry {price: "-X"}').toMatch(/^-\d+/);
 });
 
+// «Покажу квартиры до X» у рассрочки нет и не нужно: D50 — «внутри ипотеки» (бюджет от платежа — 10 §10.18.4,
+// формула только ипотечная); у installment-calc слота budget нет (ревью qa r2 P2-8 — отклонено с этой ссылкой)
 test('рассрочка: ползунок меняет результат, hash пишется', async ({ page }) => {
   await visit(page, 'T18:rassrochka');
   const calc = await need(page, 'installment-calc');

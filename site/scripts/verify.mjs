@@ -40,6 +40,7 @@ import {
   integrationIssues,
   lastRows,
   lhExpected,
+  lhFaults,
   lhPartial,
   lhMissing,
   mergedZones,
@@ -299,7 +300,8 @@ const merged = (() => {
 /** Сданные эталоны зоны для гейтов qa и Playwright (D112) */
 const deliveredEnv = zone ? { QA_DELIVERED: zones[zone].templates.join(',') } : {};
 /** Сдача прогона для qa/e2e-report: skip «шаблон не сдан» / «зона не сдана» сверяется с ней (ревью qa r1 P2-14) */
-const sdk = { pending: (url) => pendingAt(templates, url), zoneDone: (z) => zoneDone(z, templates) };
+const MEDIA_IDS = new Set(Object.keys(readJson(join(SITE, 'src/data/media-manifest.json')) ?? {}));
+const sdk = { pending: (url) => pendingAt(templates, url), zoneDone: (z) => zoneDone(z, templates), media: (id) => MEDIA_IDS.has(id) };
 
 // ── сервер h2.mjs ──
 let server = null;
@@ -435,7 +437,15 @@ async function lighthouse(id, out, entries, { forms, cats, runsN = runs }) {
       ];
       if (bad.length) await run(form, bad, 3);
     }
-  const rows = lastRows(read()); // повтор перекрывает первый прогон
+  const all = read();
+  const rows = lastRows(all); // повтор перекрывает первый прогон
+  // сбойные прогоны, которые lh.mjs повторил (ревью qa r2 P2-16): видны всегда, в полном — повтор сбоя ошибка
+  const flt = lhFaults(
+    all.map((r) => ({ ...r, pending: pendingKey.get(r.key) ?? r.pending })),
+    { full },
+  );
+  errors.push(...flt.errors);
+  warnings.push(...flt.warnings);
   for (const row of rows) {
     const pending = pendingKey.get(row.key) ?? row.pending;
     lhRows.push({ ...row, pending, mode: out });
@@ -449,7 +459,7 @@ async function lighthouse(id, out, entries, { forms, cats, runsN = runs }) {
   return {
     errors,
     warnings,
-    note: `${rows.length} из ${expected.length} замеров${runsN > 1 ? ` × ${runsN}` : ''}${crashed ? `, сбоев LH ${crashed}` : ''}`,
+    note: `${rows.length} из ${expected.length} замеров${runsN > 1 ? ` × ${runsN}` : ''}${crashed ? `, падений LH ${crashed}` : ''}${flt.total ? `, сбойных прогонов ${flt.total}` : ''}`,
   };
 }
 
@@ -538,18 +548,20 @@ await gate(2, 'lint-content', async () =>
 );
 await gate(2, 'unit', async () => {
   const f = join(REPORT, 'vitest.json');
+  const ff = join(REPORT, 'vitest-fails.json');
+  rmSync(ff, { force: true });
   // CI=1: vitest allowOnly = false — `it.only` не гасит молча остальные тесты файла (ревью qa r2 P1-15)
-  const r = await sh('unit', 'npx', ['vitest', 'run', '--allowOnly=false'], { env: { VITEST_JSON: f, CI: '1' } });
+  const r = await sh('unit', 'npx', ['vitest', 'run', '--allowOnly=false'], { env: { VITEST_JSON: f, VITEST_FAILS: ff, CI: '1' } });
   const j = readJson(f);
-  // код выхода, skip/todo и it.fails в файлах qa (ревью qa r1 P1-10): JSON vitest при необработанной ошибке — success
-  const errors = unitIssues(j, {
+  // код выхода, skip/todo в файлах qa (ревью qa r1 P1-10) и инверсии .fails по репортёру vitest (ревью qa r2 P1-11)
+  const { errors, warnings } = unitIssues(j, {
     code: r.code,
     out: r.out,
     rel: (n) => relative(SITE, n),
     mine: (rel) => fileOwners(rel, zones).includes('qa'),
-    read: (n) => (existsSync(n) ? readFileSync(n, 'utf8') : ''),
+    fails: readJson(ff),
   });
-  return { errors, note: j ? `${j.numPassedTests} из ${j.numTotalTests} тестов, файлов ${j.testResults.length}` : '' };
+  return { errors, warnings, note: j ? `${j.numPassedTests} из ${j.numTotalTests} тестов, файлов ${j.testResults.length}` : '' };
 });
 await gate(2, 'zone-guard', async () => {
   const errors = [];
@@ -567,17 +579,22 @@ await gate(2, 'zone-guard', async () => {
   }
   return { errors, note };
 });
-// DoD §6.9, §7.4: метки заглушек в site/ к интеграции — 0 (полный прогон; zone-guard считает только у зоны)
+// DoD §6.9, §7.4: метки заглушек в site/ к интеграции — 0 (полный прогон; zone-guard считает только у зоны); 60 §60.19
+// DoD п. 8 — и следов проекта-донора (ревью qa r2 P2-9)
 await gate(2, 'todo', () => {
   const MARK = ['TODO', '('].join(''); // собрано из частей: скрипт не считает сам себя
-  let out = '';
-  try {
-    out = execFileSync('git', ['grep', '-c', '-F', MARK, '--', ':/site'], { cwd: SITE, encoding: 'utf8' });
-  } catch (e) {
-    if (/** @type {{ status?: number }} */ (e).status !== 1) throw e; // 1 — совпадений нет
-  }
-  const errors = todoIssues(out);
-  return { errors, note: `меток в ${errors.length} файлах` };
+  const DONOR = ['furniture', 'site'].join('-');
+  const grep = (/** @type {string} */ m) => {
+    try {
+      return execFileSync('git', ['grep', '-c', '-F', m, '--', ':/site'], { cwd: SITE, encoding: 'utf8' });
+    } catch (e) {
+      if (/** @type {{ status?: number }} */ (e).status !== 1) throw e; // 1 — совпадений нет
+      return '';
+    }
+  };
+  const marks = todoIssues(grep(MARK));
+  const donor = todoIssues(grep(DONOR), DONOR);
+  return { errors: [...marks, ...donor], note: `меток в ${marks.length} файлах, ${DONOR} — в ${donor.length}` };
 });
 // мутационный прогон гейтов qa-gates (ревью qa-gates r1 P1-6): «снять подправило» — ни один мутант не выживает
 await gate(2, 'mutate', async () =>
@@ -754,10 +771,16 @@ if (!stop(1) && !stop(2) && !stop(3)) {
     const rows = readJson(f);
     if (!Array.isArray(rows)) return { errors: [`[img] import-media --budget → ${r.code}: ${tail(r.out, 2).join(' ⏎ ')}`] };
     const at = (/** @type {any} */ x) => `${x.key} ${x.place} ${x.width}w q${x.q}: ${x.kb} КБ > ${x.limit}`;
+    // ошибка — только замер с пределом: lab (ширина LH) и pending (предел ждёт решения зоны, просьба media 10.11) —
+    // предупреждения с подписью
+    const soft = (/** @type {any} */ x) => x.lab || x.pending;
+    const over = rows.filter((x) => x.kb > x.limit);
     return {
-      errors: rows.filter((x) => !x.lab && x.kb > x.limit).map((x) => `[img] ${at(x)}`),
-      warnings: rows.filter((x) => x.lab && x.kb > x.limit).map((x) => `[img] lab ${at(x)} (ширина LH 412 @1,75)`),
-      note: `замеров ${rows.length}`,
+      errors: over.filter((x) => !soft(x)).map((x) => `[img] ${at(x)}`),
+      warnings: over
+        .filter(soft)
+        .map((x) => `[img] ${x.pending ? `предел ждёт ${x.pending}` : 'lab'} ${at(x)}${x.pending ? '' : ' (ширина LH 412 @1,75)'}`),
+      note: `замеров ${rows.length}, lab ${rows.filter((x) => x.lab).length}, ждут предела ${rows.filter((x) => x.pending).length}`,
     };
   });
   await gate(4, 'ad-area', async () => {
@@ -1137,7 +1160,10 @@ await gate(8, 'consent', async () => {
       },
     );
     if (!existsSync(f)) return { errors: [`[consent] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`] };
-    const { errors, warnings, stats } = summarizeE2E(JSON.parse(readFileSync(f, 'utf8')), { strict: full, ...sdk });
+    const rep = JSON.parse(readFileSync(f, 'utf8'));
+    const { errors, warnings, stats } = summarizeE2E(rep, { strict: full, ...sdk, ym: true });
+    // сироты known.json consent — как у e2e (ревью qa r2 P2-15)
+    errors.push(...orphanKnown(rep, known.consent ?? {}));
     if (r.code && !stats.failed && !errors.length) errors.push(`[consent] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`);
     return { errors, warnings, note: `consent, cookie (axe, фокус), слои: ✓ ${stats.passed} · ✗ ${stats.failed} · skip ${stats.skipped}` };
   } finally {

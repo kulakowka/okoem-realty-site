@@ -8,6 +8,7 @@ import {
   integrationIssues,
   lastRows,
   lhExpected,
+  lhFaults,
   lhMissing,
   lhPartial,
   mergedZones,
@@ -16,6 +17,7 @@ import {
   stampFresh,
   templateIssues,
   todoIssues,
+  expectedFails,
   unitIssues,
   unknownIds,
   zoneUrls,
@@ -57,6 +59,12 @@ describe('qa/verify-lib: оркестровка verify (ревью qa r1)', () =
       'Sync zone/content into main (phase 1)\nSync zone/qa into main (phase 1)\nqa: Sync zone/complex — не синк\n',
     );
     expect([...merged]).toEqual(['content', 'qa']);
+    // фаза 2 (§7.4, git merge --no-ff): «Merge branch 'zone/lot'»; не с начала строки и merge main в зону — не влитие
+    expect([
+      ...mergedZones(
+        "Merge branch 'zone/lot'\nMerge branch 'zone/buy' into main\nMerge branch 'main' into zone/qa\nrevert: Sync zone/catalog into main\nMerge branch 'zone/core' into zone/qa\n",
+      ),
+    ]).toEqual(['lot', 'buy']);
     const owner = (e: { t: string }) => (e.t === 'T01' ? 'complex' : e.t === 'T27' ? 'content' : 'lot');
     expect(templateIssues(list, all, { ownerMerged: (e) => merged.has(owner(e)) }).warnings).toEqual([
       '[templates] T27:faq /faq/: зона-владелец влита, страница есть — снять pending (D112)',
@@ -138,16 +146,16 @@ describe('qa/verify-lib: оркестровка verify (ревью qa r1)', () =
     expect(risk.urls).toContain('/kv/09/');
     expect(risk.urls).not.toContain('/novosti/a/');
   });
-  it('r1 P1-10: unit — код ≠ 0 без упавших в JSON, skip/todo и it.fails в файлах qa — ошибки', () => {
+  it('r1 P1-10: unit — код ≠ 0 без упавших в JSON, skip/todo в файлах qa — ошибки', () => {
     const j = (assertions: { status: string; fullName: string }[], name = '/s/scripts/qa/a.test.ts') => ({
       testResults: [{ name, status: 'passed', assertionResults: assertions }],
     });
-    const o = { rel: (f: string) => f.replace('/s/', ''), mine: (f: string) => f.startsWith('scripts/qa/') };
+    const o = { rel: (f: string) => f.replace('/s/', ''), mine: (f: string) => f.startsWith('scripts/qa/'), fails: [] };
     // опыт ревью: throw в setTimeout — vitest код 1, а JSON success: true, numFailedTests 0
-    expect(unitIssues(j([{ status: 'passed', fullName: 'x' }]), { ...o, code: 1, out: 'Errors  1 error' })).toEqual([
+    expect(unitIssues(j([{ status: 'passed', fullName: 'x' }]), { ...o, code: 1, out: 'Errors  1 error' }).errors).toEqual([
       '[vitest] → 1 без упавших тестов в JSON (необработанная ошибка?): Errors  1 error',
     ]);
-    expect(unitIssues(j([{ status: 'failed', fullName: 'x' }]), { ...o, code: 1 })).toEqual(['[vitest] scripts/qa/a.test.ts › x']);
+    expect(unitIssues(j([{ status: 'failed', fullName: 'x' }]), { ...o, code: 1 }).errors).toEqual(['[vitest] scripts/qa/a.test.ts › x']);
     expect(
       unitIssues(
         j([
@@ -155,20 +163,37 @@ describe('qa/verify-lib: оркестровка verify (ревью qa r1)', () =
           { status: 'todo', fullName: 't' },
         ]),
         o,
-      ),
+      ).errors,
     ).toEqual(['[vitest] skipped в файле зоны: scripts/qa/a.test.ts › s', '[vitest] todo в файле зоны: scripts/qa/a.test.ts › t']);
     // чужой файл со skipIf (нет poppler) — не ошибка
-    expect(unitIssues(j([{ status: 'skipped', fullName: 's' }], '/s/scripts/lint-content.test.ts'), o)).toEqual([]);
-    // it.fails в JSON — passed: ловим по исходнику файла зоны
-    const read = () => "it.fails('инверсия', () => expect(1).toBe(2));\ntest.concurrent.fails('ещё', () => {});";
-    expect(unitIssues(j([{ status: 'passed', fullName: 'инверсия' }]), { ...o, read })).toEqual([
-      '[vitest] инверсия .fails в файле зоны: scripts/qa/a.test.ts × 2',
+    expect(unitIssues(j([{ status: 'skipped', fullName: 's' }], '/s/scripts/lint-content.test.ts'), o).errors).toEqual([]);
+    expect(unitIssues(null, { code: 2, out: 'boom' }).errors).toEqual(['[vitest] → 2: boom']);
+  });
+  it('r2 P1-11: инверсия .fails — по репортёру vitest (options.fails), а не по исходнику; сверка с «N expected fail»', () => {
+    const ok = { testResults: [{ name: '/s/scripts/qa/a.test.ts', status: 'passed', assertionResults: [] }] };
+    const o = { rel: (f: string) => f.replace('/s/', ''), mine: (f: string) => f.startsWith('scripts/qa/') };
+    // опыт ревью: прямой вызов, псевдоним `const inv = it.fails`, `import { it as check }` → `check.fails`,
+    // `test.extend({}).fails` — в JSON все passed; репортёр видит каждый (scripts/qa/vitest-fails.test.ts — на живом vitest)
+    const fails = ['d > a', 'd > inv', 'd > check', 'd > extend'].map((name) => ({ file: '/s/scripts/qa/a.test.ts', name }));
+    const out = ' Tests  1 passed | 4 expected fail (5)';
+    expect(unitIssues(ok, { ...o, out, fails }).errors).toEqual(
+      fails.map((f) => `[vitest] инверсия .fails в файле зоны: scripts/qa/a.test.ts › ${f.name}`),
+    );
+    // чужая зона — предупреждение
+    const theirs = [{ file: '/s/src/lib/x.test.ts', name: 'y' }];
+    expect(unitIssues(ok, { ...o, out: '1 expected fail', fails: theirs })).toEqual({
+      errors: [],
+      warnings: ['[vitest] инверсия .fails: src/lib/x.test.ts › y'],
+    });
+    // репортёр не записал или нашёл меньше, чем итог vitest — ошибка, а не тихий зелёный
+    expect(unitIssues(ok, { ...o, out, fails: null }).errors).toEqual([
+      '[vitest] инверсий .fails × 4, а отчёта qa/vitest-fails.mjs нет — файлы не проверены',
     ]);
-    // упоминание в строке или комментарии (как в этом файле) — не инверсия
-    expect(
-      unitIssues(j([{ status: 'passed', fullName: 'x' }]), { ...o, read: () => "// it.fails — опыт\nconst s = 'it.fails(1)';" }),
-    ).toEqual([]);
-    expect(unitIssues(null, { code: 2, out: 'boom' })).toEqual(['[vitest] → 2: boom']);
+    expect(unitIssues(ok, { ...o, out: '\u001b[33m4 expected fail\u001b[39m', fails: theirs }).errors).toEqual([
+      '[vitest] инверсий .fails по итогу vitest 4, в отчёте qa/vitest-fails.mjs 1',
+    ]);
+    expect(expectedFails('Tests  2 passed (2)')).toBe(0);
+    expect(unitIssues(ok, { ...o, out: 'Tests  2 passed (2)', fails: null }).errors).toEqual([]);
   });
   it('r2 P2-20: GATE_IDS verify = все объявленные гейты (gate, gatesScript, variant)', () => {
     const src = readFileSync(new URL('../verify.mjs', import.meta.url), 'utf8');
@@ -207,6 +232,27 @@ describe('qa/verify-lib: оркестровка verify (ревью qa r1)', () =
       '[lh] нет замера T07:sale desktop (сбой Lighthouse? dist-report/logs)',
     ]);
   });
+  it('r2 P2-16: сбойные прогоны LH — предупреждение; в полном прогоне повтор сбоя (≥ 2 по всем сериям) — ошибка', () => {
+    const rows = [
+      { key: 'T01', form: 'mobile', faults: ['LCP не измерен'] }, // серия × 1
+      { key: 'T01', form: 'mobile', faults: ['LCP не измерен'] }, // повтор × 3 — та же причина
+      { key: 'T03:tz', form: 'mobile', faults: ['runtimeError NO_FCP'] },
+      { key: 'T08:free', form: 'mobile', faults: [] },
+      { key: 'T15', form: 'mobile', faults: ['Performance 0', 'Performance 0'], pending: true },
+    ];
+    const zone = lhFaults(rows);
+    expect(zone.errors).toEqual([]);
+    expect(zone.warnings).toEqual([
+      '[lh] сбоев LH 2: T01 mobile — LCP не измерен',
+      '[lh] сбоев LH 1: T03:tz mobile — runtimeError NO_FCP',
+      '[lh] сбоев LH 2: T15 mobile — Performance 0',
+    ]);
+    expect(zone.total).toBe(5);
+    const full = lhFaults(rows, { full: true });
+    expect(full.errors).toEqual(['[lh] сбоев LH 2: T01 mobile — LCP не измерен']); // pending — диагностика
+    expect(full.warnings).toHaveLength(2);
+    expect(lhFaults([{ key: 'T01', form: 'desktop' }]).total).toBe(0); // старые строки без faults
+  });
   it('r2 P2-26: медиана LH по неполной серии — предупреждение runs n/N (в полном прогоне verify делает её ошибкой)', () => {
     const rows = [
       { key: 'T01', form: 'mobile', runs: [{}, {}, {}], runsAsked: 3 },
@@ -235,6 +281,9 @@ describe('qa/verify-lib: оркестровка verify (ревью qa r1)', () =
       '[todo] site/src/a.astro: меток 2',
       '[todo] site/src/b.ts: меток 1',
     ]);
+    // 60 §60.19 DoD п. 8: следы проекта-донора — тем же гейтом, своей подписью (ревью qa r2 P2-9)
+    const donor = ['furniture', 'site'].join('-'); // собрано из частей: гейт не считает этот файл
+    expect(todoIssues('site/scripts/x.mjs:1\n', donor)).toEqual([`[todo] site/scripts/x.mjs: ${donor} × 1`]);
     const errs = integrationIssues(list, { e2e: { '[e2e] x': 'core' }, iptc: { '[iptc] y': { zone: 'core', n: 3 } }, env: {} });
     expect(errs).toEqual([
       '[integration] T01 /: pending — шаблон не сдан',

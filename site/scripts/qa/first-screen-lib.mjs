@@ -13,6 +13,12 @@ export const DIALOG_VIEWPORTS = /** @type {const} */ ([
 /** Отступ primary от низа окна (03 §4: bottom ≤ innerHeight − 16) и допуск координат 20 (D98 п. 4) */
 export const CTA_GAP = 16;
 export const COORD_TOL = 24;
+/**
+ * [page-length] 20 §20.25 п. 11 (§20.5, §20.7, §20.10.2): длина документа на 360 — главная ≤ 11 000 px, ЖК ≤ 12 000,
+ * лот ≤ 8 000. Окно — М 360 × 640 (20, вступление)
+ */
+export const PAGE_LENGTH = /** @type {Readonly<Record<string, number>>} */ ({ T01: 11_000, T03: 12_000, T08: 8_000, T08t: 8_000 });
+export const LENGTH_VIEWPORT = /** @type {const} */ ([360, 640]);
 /** Лот: цена в 1Э или в баре (D98 п. 4); Dz «сразу после цены» (D89 п. 7) */
 export const LOT = new Set(['T07', 'T08', 'T08t']);
 const PRICE_IN_1E = new Set(['T08', 'T08t']);
@@ -20,7 +26,7 @@ const PRICE_IN_1E = new Set(['T08', 'T08t']);
 /**
  * @typedef {{ top: number, bottom: number, left: number, right: number }} Box
  * @typedef {{
- *   vw: number, vh: number, scrollW: number,
+ *   vw: number, vh: number, scrollW: number, docH: number,
  *   h1: (Box & { text: string }) | null, h1Count: number,
  *   heroCta: (Box & { visible: boolean }) | null,
  *   headerCta: (Box & { visible: boolean }) | null,
@@ -226,6 +232,7 @@ export async function probe(o) {
     vw,
     vh,
     scrollW: document.documentElement.scrollWidth,
+    docH: document.documentElement.scrollHeight,
     h1: h1El ? { ...box(h1El), text: (h1El.textContent ?? '').trim().slice(0, 60) } : null,
     h1Count: h1s.length,
     heroCta: heroEl ? { ...box(heroEl), visible: shown(heroEl) } : null,
@@ -290,6 +297,48 @@ export function judge(m, { t, zhkPage, video }) {
   if (video) errors.push(`[motion-1e] запросов к /video/ без клика: ${video}`);
   if (m.scrollW > vw) errors.push(`[overflow] scrollWidth ${m.scrollW} > ${vw}`);
   return { errors, warnings };
+}
+
+/**
+ * [page-length] (20 §20.25 п. 11): длина документа шаблона сверх нормы. Ключ ошибки — без замера (храповик known.json
+ * не плывёт от пикселей), замер — предупреждением
+ * @param {Probe} m
+ * @param {string | null} t — шаблон
+ * @returns {{ errors: string[], warnings: string[] }}
+ */
+export function judgeLength(m, t) {
+  const max = t ? PAGE_LENGTH[t] : undefined;
+  if (!max || m.docH <= max) return { errors: [], warnings: [] };
+  const n = (/** @type {number} */ v) => v.toLocaleString('ru-RU').replace(/\s/g, ' ');
+  return {
+    errors: [`[page-length] ${t} на ${m.vw}: длина больше ${n(max)} px`],
+    warnings: [`[page-length] ${t} на ${m.vw}: ${n(m.docH)} px (+${Math.round(((m.docH - max) / max) * 100)} %, норма ${n(max)})`],
+  };
+}
+
+/**
+ * @typedef {{ opened: 'no-trigger' | 'closed' | 'open', link?: boolean, btn?: { top: number, bottom: number, vh: number } | null }} DialogProbe
+ */
+/**
+ * [dialog] (80 §80.6, D98 п. 4): кнопка формы показа видна в #lead без прокрутки. Пока convert не сдан, #lead — заглушка
+ * каркаса: «не открылся» и «нет кнопки» — предупреждения; после сдачи — ошибки (ревью qa r2 P2-5). Без ◇ viewing —
+ * ссылка /zapis-na-prosmotr/ (80 §80.1), проверять нечего
+ * @param {DialogProbe} d
+ * @param {{ convert: boolean }} o — convert сдан
+ * @returns {{ errors: string[], warnings: string[] }}
+ */
+export function dialogVerdict(d, { convert }) {
+  const soft = (/** @type {string} */ msg) =>
+    convert ? { errors: [msg], warnings: [] } : { errors: [], warnings: [`${msg} (convert ещё не сдан)`] };
+  if (d.opened === 'no-trigger')
+    return d.link
+      ? { errors: [], warnings: [] }
+      : soft('[dialog] нет ни кнопки [commandfor="lead"][value="viewing"], ни ссылки /zapis-na-prosmotr/');
+  if (d.opened === 'closed') return soft('[dialog] #lead не открылся по команде');
+  if (!d.btn) return soft('[dialog] в #lead нет кнопки отправки формы viewing');
+  const { top, bottom, vh } = d.btn;
+  if (top < 0 || bottom > vh) return { errors: [`[dialog] кнопка формы показа ${top}–${bottom} вне окна ${vh}`], warnings: [] };
+  return { errors: [], warnings: [] };
 }
 
 /**

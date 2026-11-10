@@ -92,7 +92,7 @@
   { "t": "T17", "url": "/kak-kupit/", "variant": "main", "lcp": "h1", "pending": true },
   { "t": "T18", "url": "/kak-kupit/semeynaya-ipoteka/", "variant": "semeynaya-ipoteka", "lcp": "h1", "pending": true },
   { "t": "T18", "url": "/kak-kupit/rassrochka/", "variant": "rassrochka", "lcp": "h1", "pending": true },
-  { "t": "T19", "url": "/akcii/", "variant": "main", "lcp": "h1", "pending": true },
+  { "t": "T19", "url": "/akcii/", "variant": "main", "lcp": "h1, img[data-lcp]", "pending": true },
   { "t": "T20", "url": "/akcii/tz-terrasy-5/", "variant": "tz-terrasy-5", "lcp": "h1", "pending": true },
   { "t": "T21", "url": "/novosti/", "variant": "main", "lcp": "img[data-lcp]", "pending": true },
   { "t": "T22", "url": "/novosti/skidka-na-kvartiry-s-terrasoy-tihiy-zaton/", "variant": "n6", "lcp": "img[data-lcp]", "pending": true },

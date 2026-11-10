@@ -2,7 +2,7 @@
 // `/izbrannoe/`, `/sravnenie/`; состояние кнопок переживает reload; фикстура `cmp-2` — два лота на `/sravnenie/`.
 import type { Page } from '@playwright/test';
 import { expect, FIXTURE_LOTS, test } from './fixtures.ts';
-import { need, only, readLocal, requirePage, visit } from './helpers.ts';
+import { awaitZone, need, only, readLocal, requirePage, visit } from './helpers.ts';
 
 test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440', 'webkit-iphone'));
 
@@ -80,4 +80,38 @@ test.describe('фикстура fav-2', () => {
         .first(),
     ).toBeVisible();
   });
+});
+
+// ревью core r2 spec P1-2 (просьба core): снимок ♡ с лота — цена лота и планировка из крошек (слаг T07), а не файл генплана
+// корпуса (`fp = "genplan-tz-k1"` вёл строку T29 проданного лота на 404 вместо T07, 80 §80.12)
+test('♡ на лоте T08: fav.v1 — цена лота, планировка {zhk}-{plan} из крошек (не генплан)', async ({ page }) => {
+  await visit(page, 'T08:free');
+  const { btn, id } = await firstAct(page, 'fav');
+  const plan = await page
+    .locator('nav a[href*="/planirovki/"]')
+    .first()
+    .getAttribute('href')
+    .catch(() => null);
+  const price = await page
+    .locator('main [data-price]')
+    .filter({ hasText: /\d{3}\s*\d{3}/ })
+    .first()
+    .textContent();
+  await btn.click();
+  await expect(btn).toHaveAttribute('aria-pressed', 'true');
+  type Snap = { v?: number; items?: { id: string; p?: number; fp?: string }[] };
+  await expect.poll(() => readLocal<Snap>(page, 'fav.v1')).toBeTruthy();
+  const snap = (await readLocal<Snap>(page, 'fav.v1'))!;
+  // формат {v:1, items} пишет lib/storage.ts convert (80 §80.12; TODO(convert) в actions.ts каркаса): до сдачи convert ♡
+  // каркаса пишет список id — skip по сдаче convert, после — провал
+  if (!Array.isArray(snap.items)) awaitZone('convert', `fav.v1 = ${JSON.stringify(snap).slice(0, 60)} — не {v:1, items} (80 §80.12)`);
+  const item = snap.items[0];
+  expect(item.id).toBe(id);
+  expect(item.p, `p — цена лота «${price?.trim()}»`).toBe(Number((price ?? '').replace(/\D/g, '')));
+  if (item.fp !== undefined) {
+    // fp — вне формата 80 §80.12 ({id, t, p, l}), но раз пишется — планировка лота
+    expect(item.fp, 'fp — не файл генплана или локации').not.toMatch(/^(?:genplan|lokaciya)-/);
+    if (plan)
+      expect(item.fp, `fp = {zhk}-{слаг T07 из крошек ${plan}}`).toBe(`${id.split('-')[0]}-${plan.split('/').filter(Boolean).at(-1)}`);
+  }
 });

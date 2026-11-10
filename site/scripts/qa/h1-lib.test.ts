@@ -68,4 +68,18 @@ describe('qa/h1-lib: лоты по риску раскладки (§6.7; рев�
     expect(riskLots(dir, 1)).toEqual([U.th, U.euro3long, U.euro5].sort());
     expect(riskLots(dir, 9)).toEqual([U.th, U.euro3long, U.euro5, U.euro5b, U.studio].sort());
   });
+  it('riskLots: лот с самой длинной ценой при коротких .main и .rest — в выборке (мутант «без цены», ревью qa r2 P2-18)', () => {
+    const d = mkdtempSync(join(tmpdir(), 'okoem-h1p-'));
+    try {
+      const lot = (url: string, html: string) => {
+        mkdirSync(join(d, url), { recursive: true });
+        writeFileSync(join(d, url, 'index.html'), html);
+      };
+      lot(U.euro5, page(h1('4-комнатная квартира (евро-5) № 118', '120 м² · 3-й этаж · корпус 4, ЖК «Тихий затон»'), '41 200 000 ₽'));
+      lot(U.studio, page(h1('Студия № 2', '25 м²'), '120 450 000 ₽'));
+      expect(riskLots(d, 1)).toEqual([U.euro5, U.studio].sort());
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
 });

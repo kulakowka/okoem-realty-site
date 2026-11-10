@@ -5,6 +5,9 @@
 //   node scripts/qa/hyphen.mjs <base> [T01 /url … | urls.txt] [--widths 320,360,390,412] [--json file]
 //   · видимый текст <body> без script/style/template/.vh/[hidden]; для каждого «-» между буквами или цифрами —
 //     прямоугольники дефиса и следующего знака: следующий ниже на ≥ ½ строки — провал. Закрытые диалоги не отрисованы.
+//   · [sep-lead] на 320/360/390 (просьба complex, ревью complex r1 design P2-1): разделитель «·» или тире «—» первым
+//     видимым знаком строки внутри блока — перенос перед ним (в конце строки — норма, правило тире); первый знак блока —
+//     не перенос.
 // Код 1 — есть ошибки.
 import { args, eachPage, launch, line, targets, writeReport } from './cli.mjs';
 
@@ -39,6 +42,62 @@ export function probeHyphens() {
       const el = /** @type {Element} */ (n.parentElement);
       const cls = typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/)[0]}` : '';
       out.push(`[hyphen] «${s.slice(from, to).trim()}» в ${el.tagName.toLowerCase()}${cls}`);
+    }
+  }
+  return out;
+}
+
+/** Ширины [sep-lead] — телефонные 320/360/390 (просьба complex; на 412 — только дефис и цена) */
+export const SEP_WIDTHS = [320, 360, 390];
+
+/**
+ * Разделитель в начале строки (`[sep-lead]`): «·» (U+00B7) и «—» (U+2014) ниже предыдущего видимого знака того же блока
+ * на ≥ ½ строки. Блок — ближайший предок с display не inline*; предыдущий знак ищется и в соседних текстовых узлах
+ * (мета-строки собраны из `<span>`). Выполняется в странице, без внешних ссылок
+ */
+export function probeSepLead() {
+  const out = [];
+  const blockOf = (/** @type {Element} */ el) => {
+    for (let p = /** @type {Element | null} */ (el); p; p = p.parentElement)
+      if (!getComputedStyle(p).display.startsWith('inline') && getComputedStyle(p).display !== 'contents') return p;
+    return document.body;
+  };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => {
+      const p = n.parentElement;
+      if (!p || p.closest('script, style, template, noscript, .vh, [hidden], dialog:not([open])')) return NodeFilter.FILTER_REJECT;
+      return n.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    },
+  });
+  const rect = (/** @type {Text} */ n, /** @type {number} */ i) => {
+    const r = document.createRange();
+    r.setStart(n, i);
+    r.setEnd(n, i + 1);
+    return r.getClientRects()[0] ?? null;
+  };
+  /** @type {{ n: Text, i: number, block: Element } | null} последний видимый знак */
+  let prev = null;
+  while (walker.nextNode()) {
+    const n = /** @type {Text} */ (walker.currentNode);
+    const block = blockOf(/** @type {Element} */ (n.parentElement));
+    const s = n.data;
+    for (let i = 0; i < s.length; i++) {
+      if (/\s/.test(s[i])) continue;
+      if ((s[i] === '·' || s[i] === '—') && prev && prev.block === block) {
+        const a = rect(n, i);
+        const b = rect(prev.n, prev.i);
+        if (a && b && a.width > 0 && a.top >= b.top + b.height / 2) {
+          const el = /** @type {Element} */ (n.parentElement);
+          const cls = typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/)[0]}` : '';
+          out.push(
+            `[sep-lead] «${s
+              .slice(i, i + 24)
+              .replace(/\s+/g, ' ')
+              .trim()}» в начале строки — ${el.tagName.toLowerCase()}${cls}`,
+          );
+        }
+      }
+      prev = { n, i, block };
     }
   }
   return out;
@@ -79,19 +138,20 @@ if (import.meta.main) {
     browser,
     widths.map((w) => /** @type {const} */ ([w, w < 768 ? 800 : 900])),
     targets(rest),
-    async (page) => {
+    async (page, _it, [w]) => {
       // content-visibility: auto не даёт прямоугольников вне экрана — раскрываем; шрифты — дождаться
       await page.addStyleTag({ content: '*{content-visibility:visible!important}' });
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(100);
-      return [...(await page.evaluate(probeHyphens)), ...(await page.evaluate(probePrices))];
+      const sep = SEP_WIDTHS.includes(w) ? await page.evaluate(probeSepLead) : [];
+      return [...(await page.evaluate(probeHyphens)), ...(await page.evaluate(probePrices)), ...sep];
     },
     { baseURL: base, reducedMotion: 'reduce', bypassCSP: true },
   );
   await browser.close();
   line(
     r.errors.length ? 'fail' : 'ok',
-    `hyphen: страниц × ширин ${r.checked}, переносов после дефиса и цен в 2+ строки ${r.errors.length}`,
+    `hyphen: страниц × ширин ${r.checked}, переносов после дефиса, цен в 2+ строки и «·»/«—» в начале строки ${r.errors.length}`,
   );
   writeReport(json, r);
   process.exit(r.errors.length ? 1 : 0);

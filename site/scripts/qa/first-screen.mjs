@@ -7,24 +7,30 @@
 //   · инварианты (ошибки): [cta] ◀ целиком в окне или бар с CTA; [h1] верх H1 выше середины; [price] на лоте цена в 1Э
 //     или в баре; [lcp] LCP-узел в 1Э; [dz] Dz по D89 п. 7 на /zhk/**; [motion-1e] 0 анимаций, 0 .reveal-on и /video/;
 //     [bar-fit] 320/360/390/412; [header-fit] 1024 и 1280, номер в шапке 1280 и 1440; [dialog] кнопка формы показа
-//     видна в #lead на 360×640 и 375×553; [overflow];
+//     видна в #lead на 360×640 и 375×553 (пока convert не сдан, «#lead не открылся» и «нет кнопки» — предупреждения,
+//     после сдачи — ошибки; ревью qa r2 P2-5); [overflow]; [page-length] на 360×640 — длина T01, T03, T08, T08t
+//     (20 §20.25 п. 11), замер — предупреждением;
 //   · эталон pending — всё предупреждениями (диагностика); координаты 20 — first-screen.coords.json, > 24 px — diag.
 // --json: {checked, errors[], warnings[], diag[]} для verify; код 1 — есть ошибки.
 import { readFileSync } from 'node:fs';
-import { args, context, launch, line, seed, targets, VIEWPORTS_1E, writeReport } from './cli.mjs';
+import { args, context, delivered, launch, line, seed, targets, VIEWPORTS_1E, writeReport } from './cli.mjs';
 import { match } from '../../src/lib/routes.ts';
 import {
   BAR_FIT_WIDTHS,
   coordsDiag,
+  dialogVerdict,
   DIALOG_VIEWPORTS,
   HEADER_FIT_WIDTHS,
   judge,
   judgeBar,
   judgeHeader,
+  judgeLength,
+  LENGTH_VIEWPORT,
   PHONE_WIDTHS,
   probe,
   recordMotion,
 } from './first-screen-lib.mjs';
+import { loadTemplates, zoneDone } from './templates.mjs';
 
 const a = args();
 const json = a.opt('--json');
@@ -42,6 +48,8 @@ const viewports = vpArg
   : [...VIEWPORTS_1E, [1024, 768], [1280, 800]];
 const EXTRA = new Set(vpArg ? [] : ['1024x768', '1280x800']); // только шапка и координаты
 const items = targets(rest);
+/** convert сдан (QA_DELIVERED): форма показа в #lead — уже не заглушка каркаса, её отсутствие — ошибка [dialog] */
+const convertDone = zoneDone('convert', delivered(loadTemplates()));
 
 const errors = [];
 const warnings = [];
@@ -79,9 +87,15 @@ try {
       }
       if (HEADER_FIT_WIDTHS.includes(w) || PHONE_WIDTHS.includes(w))
         got.errors.push(...judgeHeader(m, { fit: HEADER_FIT_WIDTHS.includes(w), phone: PHONE_WIDTHS.includes(w) }));
+      if (w === LENGTH_VIEWPORT[0] && h === LENGTH_VIEWPORT[1]) {
+        const l = judgeLength(m, t);
+        got.errors.push(...l.errors);
+        got.warnings.push(...l.warnings);
+      }
       if (DIALOG_VIEWPORTS.some(([dw, dh]) => dw === w && dh === h)) {
-        const d = await viewingDialog(page);
-        (d.error ? got.errors : got.warnings).push(...(d.error ? [d.error] : d.warn ? [d.warn] : []));
+        const d = dialogVerdict(await viewingDialog(page), { convert: convertDone });
+        got.errors.push(...d.errors);
+        got.warnings.push(...d.warnings);
       }
       const coordVp = t && CATALOG_D.has(t) && w >= 1024 ? '1280x800' : vp;
       if (vp === coordVp) for (const s of coordsDiag(m, COORDS[t ?? '']?.[vp])) diag.push(`${it.key} ${vp} ${s}`);
@@ -110,9 +124,9 @@ writeReport(json, { checked, errors, warnings, diag });
 process.exit(errors.length ? 1 : 0);
 
 /**
- * Форма показа (80 §80.6, D98 п. 4): кнопка отправки видна в #lead без прокрутки
+ * Форма показа (80 §80.6, D98 п. 4): замер кнопки отправки в #lead; вердикт — dialogVerdict()
  * @param {import('playwright').Page} page
- * @returns {Promise<{ error?: string, warn?: string }>}
+ * @returns {Promise<import('./first-screen-lib.mjs').DialogProbe>}
  */
 async function viewingDialog(page) {
   const opened = await page.evaluate(async () => {
@@ -125,22 +139,16 @@ async function viewingDialog(page) {
     }
     return 'closed';
   });
-  // 80 §80.1: без формы viewing на странице «Записаться на показ» — ссылка /zapis-na-prosmotr/, проверять нечего
-  if (opened === 'no-trigger')
-    return (await page.locator('a[href="/zapis-na-prosmotr/"]').count())
-      ? {}
-      : { warn: '[dialog] нет ни кнопки [commandfor="lead"][value="viewing"], ни ссылки /zapis-na-prosmotr/' };
-  if (opened === 'closed') return { warn: '[dialog] #lead не открылся по команде (convert ещё не сдан?)' };
+  if (opened === 'no-trigger') return { opened, link: (await page.locator('a[href="/zapis-na-prosmotr/"]').count()) > 0 };
+  if (opened === 'closed') return { opened };
   await page.waitForTimeout(400); // шаблон формы и шторка
-  const r = await page.evaluate(() => {
+  const btn = await page.evaluate(() => {
     const dlg = /** @type {HTMLDialogElement} */ (document.querySelector('dialog#lead[open]'));
-    const btn = [...dlg.querySelectorAll('button[type="submit"], form button:not([type])')].at(-1);
-    const out = btn ? btn.getBoundingClientRect() : null;
+    const b = [...dlg.querySelectorAll('button[type="submit"], form button:not([type])')].at(-1);
+    const out = b ? b.getBoundingClientRect() : null;
     const res = out ? { top: Math.round(out.top), bottom: Math.round(out.bottom), vh: innerHeight } : null;
     dlg.close();
     return res;
   });
-  if (!r) return { warn: '[dialog] в #lead нет кнопки отправки формы viewing (convert ещё не сдан?)' };
-  if (r.top < 0 || r.bottom > r.vh) return { error: `[dialog] кнопка формы показа ${r.top}–${r.bottom} вне окна ${r.vh}` };
-  return {};
+  return { opened, btn };
 }

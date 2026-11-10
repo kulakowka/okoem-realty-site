@@ -1,7 +1,8 @@
 // Заявка и «Написать» (SPEC §6.7, 80 §80.2–80.9, §80.17 E2E, §7.3 Г–Д): диалоги на нативных Invoker Commands и на
 // фолбэках (WebKit: forceFallbacks), Esc и возврат фокуса, closedby (`#napisat` — any, `#lead` — closerequest),
 // форма показа в `stub` (сводка ошибок, успех, 0 запросов, `<details>` → payload), ранний клик до frame (D46),
-// бронь, `notify`, `waitlist`, формат `showroom` у ВЛ.
+// бронь, `notify`, `waitlist`, формат `showroom` у ВЛ; черновик #lead переживает Esc, `partner` без согласия клиента и с ИНН
+// из 11 цифр не уходит (80 §80.17 п. 4, 7).
 import type { Locator, Page, Request } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import {
@@ -211,6 +212,65 @@ for (const where of ['page', 'dialog'] as const)
     });
   });
 
+// 80 §80.17 п. 4 (D86 п. 5): черновик полей #lead — sessionStorage form:draft до успеха; Esc закрывает, но не стирает
+test('#lead: черновик формы показа переживает Esc — поля на месте при повторном открытии', async ({ page }, info) => {
+  only(info, 'chromium-412', 'chromium-1440', 'webkit-iphone');
+  const form = await viewingForm(page, 'dialog');
+  await form.locator('[name="name"]').fill('Вера');
+  await form.locator('[name="phone"]').fill('9167654321');
+  await form.locator('[name="phone"]').blur();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => isOpen(page, 'lead')).toBe(false);
+  await openBy(page, '[commandfor="lead"][value="viewing"]', 'lead');
+  const again = await leadForm(page);
+  await expect(again.locator('[name="name"]'), 'имя из черновика').toHaveValue('Вера');
+  await expect(again.locator('[name="phone"]'), 'телефон из черновика').toHaveValue(/916.*765.*43.*21/);
+  await expect(again.locator('[name="consent_pd"]'), 'согласие не переносится (D86)').not.toBeChecked();
+});
+
+/** Партнёрская форма T27 `/partneram/` (80 §80.4: agency, inn, name, phone, clientName, clientPhone, clientConsent) */
+async function partnerForm(page: Page) {
+  await visit(page, 'T27:partneram');
+  const form = await need(page, 'main form:has([name="lead"][value^="partner"])', 'нет формы partner — convert не сдан');
+  await form.locator('[name="agency"]').fill('Агентство «Тест»');
+  await form.locator('[name="name"]').fill('Анна');
+  await form.locator('[name="phone"]').fill('9161234567');
+  await form.locator('[name="clientName"]').fill('Борис');
+  await form.locator('[name="clientPhone"]').fill('9031234567');
+  await form.locator('[name="consent_pd"]').check();
+  return form;
+}
+
+// 80 §80.17 п. 7 (D86 п. 1): без согласия клиента и с ИНН из 11 цифр заявка не уходит — ошибка у поля
+test.describe('partner: фиксация клиента (80 §80.17 п. 7)', () => {
+  test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440'));
+
+  test('без согласия клиента — ошибка, заявки нет', async ({ page }) => {
+    const form = await partnerForm(page);
+    const stub = await catchStub(page);
+    await form.locator('[name="inn"]').fill('7707083893'); // 10 цифр — годится
+    await expect(form.locator('[name="clientConsent"]')).not.toBeChecked();
+    await form.locator('button[type="submit"]').click();
+    await expect(form.locator('[name="clientConsent"]:is([aria-invalid="true"], :invalid)')).toBeAttached();
+    // текст — словарь 70 (80 §80.3: «Подтвердите, что клиент разрешил…»; у convert — «…согласен на передачу данных»)
+    await expect(form.getByText(/Подтвердите,\s+что\s+клиент/).first()).toBeVisible();
+    await page.waitForTimeout(800); // пауза stub 400 мс (D86 п. 4) — успеть бы
+    expect((await stub()).length, 'partner без clientConsent не уходит').toBe(0);
+  });
+
+  test('ИНН из 11 цифр — ошибка «ИНН — 10 или 12 цифр», заявки нет', async ({ page }) => {
+    const form = await partnerForm(page);
+    const stub = await catchStub(page);
+    await form.locator('[name="clientConsent"]').check(); // до ИНН: ошибка поля сдвигает раскладку под курсором
+    await form.locator('[name="inn"]').fill('77070838931');
+    await form.locator('button[type="submit"]').click();
+    await expect(form.locator('[name="inn"][aria-invalid="true"]')).toBeVisible();
+    await expect(form.getByText(/ИНН\s+—\s+10\s+или\s+12\s+цифр/).first()).toBeVisible();
+    await page.waitForTimeout(800);
+    expect((await stub()).length, 'ИНН ≠ 10 и ≠ 12 цифр — не уходит').toBe(0);
+  });
+});
+
 eachTemplate('правило «Записаться на показ» (80 §80.1): ◇ только при форме viewing на странице', async ({ page, e, bad, info }) => {
   only(info, 'chromium-1440');
   await page.goto(e.url);
@@ -225,6 +285,11 @@ eachTemplate('правило «Записаться на показ» (80 §80.1
  * заглушка каркаса на главной
  */
 const LEAD_PAGE = () => (zoneDelivered('convert') ? 'T27:kontakty' : '/');
+/**
+ * Кнопка ◇ `[commandfor="lead"][value="viewing"]` — шапка каркаса core: на «/» (T01 complex pending) её пропажа — провал
+ * по сдаче core, а не skip по шаблону страницы (ревью qa r2 P2-6, остаток r1 adv P1-3)
+ */
+const LEAD_OWNER = { why: 'нет кнопки ◇ «Записаться на показ» (шапка core)', owner: 'core' };
 
 test.describe('ранний клик (D46)', () => {
   test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440'));
@@ -233,7 +298,7 @@ test.describe('ранний клик (D46)', () => {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await visit(page, LEAD_PAGE(), { wait: 'domcontentloaded' });
-    const btn = await need(page, '[commandfor="lead"][value="viewing"]');
+    const btn = await need(page, '[commandfor="lead"][value="viewing"]', LEAD_OWNER);
     const t0 = Date.now();
     await btn.click({ noWaitAfter: true });
     await page.locator('#lead[open]').waitFor({ state: 'visible', timeout: 3_000 });
@@ -246,7 +311,7 @@ test.describe('ранний клик (D46)', () => {
       await r.continue().catch(() => {});
     });
     await visit(page, LEAD_PAGE(), { wait: 'domcontentloaded' });
-    const btn = await need(page, '[commandfor="lead"][value="viewing"]');
+    const btn = await need(page, '[commandfor="lead"][value="viewing"]', LEAD_OWNER);
     const t0 = Date.now();
     await btn.click({ noWaitAfter: true });
     await page.locator('#lead[open]').waitFor({ state: 'visible', timeout: 3_000 });
@@ -315,7 +380,8 @@ test.describe('клавиатура с первого раза', () => {
         await page.waitForTimeout(3_000); // frame и острова уже загружены (idle)
         const sel =
           id === 'lead' ? '[commandfor="lead"][command="show-modal"][value="viewing"]' : '[commandfor="quiz"][command="show-modal"]';
-        const btn = await need(page, sel);
+        // ◇ — каркас core (сдача core), кнопка квиза — блок T01 (шаблон страницы)
+        const btn = await need(page, sel, id === 'lead' ? LEAD_OWNER : undefined);
         await btn.focus();
         await page.keyboard.press(key);
         await expect.poll(() => isOpen(page, id), { message: `#${id} с первого нажатия`, timeout: 1_200 }).toBe(true);
@@ -332,7 +398,11 @@ test.describe('возврат фокуса с бара (360, no-preference)', ()
         await visit(page, id === 'lead' ? LEAD_PAGE() : '/');
         await page.evaluate(() => scrollTo(0, 900));
         await page.waitForTimeout(400);
-        const btn = await need(page, `[commandfor="${id}"][command="show-modal"][data-place="bar"]`, 'бара с кнопкой нет');
+        // бар — каркас core: его пропажа на «/» — провал по сдаче core (ревью qa r2 P2-6)
+        const btn = await need(page, `[commandfor="${id}"][command="show-modal"][data-place="bar"]`, {
+          why: 'бара с кнопкой нет',
+          owner: 'core',
+        });
         await btn.click();
         await expect.poll(() => isOpen(page, id)).toBe(true);
         if (how === 'Esc') await page.keyboard.press('Escape');
