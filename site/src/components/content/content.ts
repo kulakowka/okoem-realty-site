@@ -12,7 +12,6 @@ import { buildArticle, publishedArticles, type Article } from './articles';
 import { buildLegalDoc, extLink, sortLegal, verifiedAt, type LegalCtx, type LegalDocView } from './legal';
 import { ukRows } from './company';
 import { renderMd, splitLead } from './render';
-import { expand } from '~/lib/legend';
 import type { Dict } from './tokens';
 import {
   CATALOG_PAGE_ID,
@@ -21,6 +20,7 @@ import {
   buildZhkText,
   facetPageId,
   faqNumber,
+  pageMetaOf,
   renderLanding,
   type FaqItem,
   type LandingText,
@@ -85,19 +85,20 @@ export async function faqItems(ns?: readonly number[]): Promise<FaqItem[]> {
 
 /**
  * Мета и лид страницы T27/T28 из pages/{id}.md (50 §50.8): даты и годы легенды {{d}} {{y}} раскрываются (как у meta()
- * core); лид — через токены (компания + `extra`) и типограф. `entry` — для `meta(t, {path, entry})` и `graph()` core:
- * H1 в нём — видимый целиком (`.main` + `.rest`), иначе JSON-LD `name` ≠ H1 ([jsonld-visible], 50 §50.9 п. 2).
+ * core), токены компании (`{company.founded}`, 70 §70.14.2 п. 1) — словарём компании + `extra`, как у лида и секций:
+ * H1 и title не расходятся с данными. `entry` — для `meta(t, {path, entry})` и `graph()` core: H1 в нём — видимый
+ * целиком (`.main` + `.rest`), иначе JSON-LD `name` ≠ H1 ([jsonld-visible], 50 §50.9 п. 2).
  */
 export async function pageMeta(id: string, extra: Dict = {}) {
   const e = await getEntry('pages', id);
   if (!e) throw new Error(`[content] нет src/content/pages/${id}.md`);
-  const { title, h1, h1Rest, description, lead } = e.data;
-  if (!title || !h1 || !description) throw new Error(`[content] pages/${id}.md: нужны title, h1 и description`);
-  const m = { title: expand(title), h1: expand(h1), h1Rest: h1Rest ? expand(h1Rest) : undefined, description: expand(description) };
+  const dict = { ...companyTokens(), ...extra };
+  const m = pageMetaOf(e.data, dict, `pages/${id}.md`);
+  const { lead } = e.data;
   return {
     ...m,
     entry: { title: m.title, h1: m.h1Rest ? `${m.h1} ${m.h1Rest}` : m.h1, description: m.description },
-    lead: lead ? renderMd(lead, { ...companyTokens(), ...extra }, `pages/${id}.md#lead`) : undefined,
+    lead: lead ? renderMd(lead, dict, `pages/${id}.md#lead`) : undefined,
   };
 }
 

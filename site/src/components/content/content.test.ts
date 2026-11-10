@@ -8,7 +8,8 @@ import { FACET_LABELS, isPublished } from '../../lib/published.ts';
 import { match } from '../../lib/routes.ts';
 import { graph } from '../../lib/schema/index.ts';
 import { faqEntries, guideEntries, newsEntries, pageEntries, zhkEntries } from './fs.ts';
-import { CATALOG_PAGE_ID, buildFaq, buildPageSections, buildZhkText, faqGroups, facetPageId, renderLanding } from './texts.ts';
+import { CATALOG_PAGE_ID, buildFaq, buildPageSections, buildZhkText, faqGroups, facetPageId, pageMetaOf, renderLanding } from './texts.ts';
+import { glueNames, nameErrors, tpv } from './typo.ts';
 import { FAQ_GROUPS, ZHK_SECTIONS } from './schema.ts';
 import { renderMd, type Rendered } from './render.ts';
 import { FRAME_SLOT, htmlText } from './md.ts';
@@ -17,6 +18,7 @@ import { companyTokens } from './dict.ts';
 import { tokenKeys } from './tokens.ts';
 import {
   GUIDE_FAQ,
+  GUIDE_RASCHET,
   buildArticle,
   guardsOf,
   leadLayout,
@@ -447,10 +449,21 @@ describe('журнал T23a (20 §20.17, D85 п. 6)', () => {
     expect(pricedZhk('<span data-price="1" data-queue="tz-1 tz-2">1 ₽</span><span data-queue="vl-1">')).toEqual(['tz', 'vl']);
     expect(() => pricedZhk('<span data-queue="xx-9">')).toThrow(/нет такой очереди/);
   });
-  it('блок расчёта только у статьи об ипотеке; в тексте условия кредита без чисел (70 §70.4.9)', () => {
-    const mortgage = guides.filter((g) => g.money.some((p) => p.includes('ipoteka')));
-    expect(mortgage.map((g) => g.slug)).toEqual(['semeynaya-ipoteka-s-1-oktyabrya-2026']);
+  it('блок расчёта — по явному списку, только Г1 (D85 п. 6); в тексте условия кредита без чисел (70 §70.4.9)', () => {
+    expect([...GUIDE_RASCHET]).toEqual(['semeynaya-ipoteka-s-1-oktyabrya-2026']);
+    for (const slug of GUIDE_RASCHET)
+      expect(
+        guides.map((g) => g.slug),
+        slug,
+      ).toContain(slug);
     for (const g of guides) expect(AD_RE.exec(adFree(norm(g.body.text)))?.[0], g.slug).toBeUndefined();
+  });
+  it('Г1: у налогового вычета — источник «НК РФ, статья 220» с датой сверки (50 §50.13)', () => {
+    const g1 = guides.find((g) => g.slug === 'semeynaya-ipoteka-s-1-oktyabrya-2026');
+    expect(g1?.body.text).toMatch(/до 2 млн ₽/);
+    const nk = g1?.sources.find((x) => /Налоговый кодекс РФ, статья 220/.test(x.title));
+    expect(nk?.asOf).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(nk?.url).toMatch(/^https:\/\//);
   });
 });
 
@@ -464,12 +477,28 @@ describe('новости, журнал, страницы компании: яз�
     for (const p of companyPages) for (const [k, r] of Object.entries(p.s)) expect(quoteErrors(r.text), `${p.id}#${k}`).toEqual([]);
     for (const i of faq) expect(quoteErrors(`${i.qText} ${i.a.text}`), i.id).toEqual([]);
   });
+  it('имена в ёлочках: 2–3 слова — через U+00A0, длинная цитата и вложенные кавычки — как есть', () => {
+    expect(glueNames('В «Тихом затоне» и «Окоём Сервис»')).toBe('В «Тихом\u00a0затоне» и «Окоём\u00a0Сервис»');
+    expect(glueNames('«Ход строительства ЖК «Тихий затон»»')).toBe('«Ход строительства ЖК «Тихий\u00a0затон»»');
+    expect(glueNames('«Сообщить о старте продаж первым»')).toBe('«Сообщить о старте продаж первым»');
+    expect(nameErrors('«Тихого затона»')).toHaveLength(1);
+    expect(nameErrors(tpv('Фасады «Тихого затона»'))).toEqual([]);
+  });
   it('видимые заголовки и лиды — через tp(): нет висячих предлогов и тире после обычного пробела', () => {
     expect(hangErrors('В «Тихом затоне» — скидка')).toHaveLength(2);
     for (const a of [...news, ...guides])
       for (const t of [a.titleText, a.h1Text, a.leadText]) expect(hangErrors(t), `${a.slug}: ${t}`).toEqual([]);
     for (const i of faq) expect(hangErrors(i.qText), i.id).toEqual([]);
     for (const z of zt) for (const f of z.faq) expect(hangErrors(f.qText), f.id).toEqual([]);
+    // имена в «…» (ЖК, «Окоём Сервис») не рвутся между строками заголовков и карточек (ревью design r1 P1-4)
+    for (const a of [...news, ...guides])
+      for (const t of [a.titleText, a.h1Text, a.leadText]) expect(nameErrors(t), `${a.slug}: ${t}`).toEqual([]);
+    for (const i of faq) expect(nameErrors(i.qText), i.id).toEqual([]);
+    for (const z of zt) for (const f of z.faq) expect(nameErrors(f.qText), f.id).toEqual([]);
+    for (const p of companyPages) {
+      const m = pageMetaOf(p.e.data, companyTokens(), p.e.file);
+      expect(nameErrors(tpv(`${m.h1} ${m.h1Rest ?? ''}`)), p.id).toEqual([]);
+    }
     // мета и JSON-LD — без U+00A0 (50 §50.7)
     for (const a of news) expect(`${a.title}${a.h1}${a.lead}`).not.toMatch(/\u00a0/);
   });
@@ -493,6 +522,10 @@ describe('новости, журнал, страницы компании: яз�
 });
 
 describe('страницы компании T27 (20 §20.19, 70 §70.14, D100)', () => {
+  it('даты легенды — вне H1 новостей и статей (50 §50.8 п. 5, D97): {{d}} только в title и description', () => {
+    for (const e of [...newsSrc, ...guideSrc]) expect(e.data.h1, e.file).not.toMatch(/\{\{[dmqy] /);
+    expect(news.find((a) => a.slug === 'start-prodazh-vysokiy-lug')?.h1).toBe('Первая очередь «Высокого луга»: старт продаж');
+  });
   it('мета frontmatter: H1 с подзаголовком, title ≠ H1, description 107–147', () => {
     for (const p of companyPages) {
       expect(p.e.data.h1, p.id).toBeTruthy();
@@ -536,10 +569,26 @@ describe('страницы компании T27 (20 §20.19, 70 §70.14, D100)',
     expect(inZhk(3)).toBe('в трёх жилых комплексах');
     expect(inZhk(7)).toBe('в 7 жилых комплексах');
   });
-  it('/vladelcam/ «Гарантия»: ДДУ и договор купли-продажи сданных домов (70 §70.13, D55)', () => {
-    const t = norm(companyPages.find((x) => x.id === 'vladelcam')?.s.garantiya.text ?? '');
-    expect(t).toMatch(/По договору участия в долевом строительстве гарантия/);
-    expect(t).toMatch(/Гарантия застройщика по договору купли-продажи/);
+  it('гарантия (70 §70.13, D55): ДДУ и вариант ДКП одной формулировкой — /vladelcam/, /o-kompanii/, FAQ № 32', () => {
+    const at = (id: string, k: string) => norm((companyPages.find((x) => x.id === id)?.s as Record<string, Rendered>)[k]?.text ?? '');
+    const q32 = norm(faq.find((i) => i.id === 'q32')?.a.text ?? '');
+    for (const t of [at('vladelcam', 'garantiya'), at('o-kompanii', 'garantii'), q32]) {
+      expect(t).toMatch(/договору участия в долевом строительстве/);
+      expect(t).toMatch(/Гарантия застройщика по договору купли-продажи/);
+      // у ДКП — без закона о долевом (D55): закон упомянут только в части ДДУ, до варианта ДКП
+      expect(t.split('Гарантия застройщика по договору купли-продажи')[1]).not.toMatch(/закон|214/i);
+    }
+    expect(at('o-kompanii', 'garantii')).not.toMatch(/указаны в договоре/);
+  });
+  it('мета страниц — токены компании и {{y}} раскрыты: H1 «О компании» — с года основания из данных (70 §70.14.2 п. 1)', () => {
+    const p = pages.get('o-kompanii');
+    if (!p) throw new Error('нет pages/o-kompanii.md');
+    expect(p.data.h1Rest).toContain('{company.founded}');
+    const m = pageMetaOf(p.data, companyTokens(), p.file);
+    expect(m.h1Rest).toBe(`Кварталы и клубные дома у воды и леса в Подмосковье — с ${getCatalog().company.founded} года`);
+    for (const [, e] of pages)
+      if (e.data.title) expect(Object.values(pageMetaOf(e.data, companyTokens(), e.file)).join(' '), e.id).not.toMatch(/[{}]/);
+    expect(() => pageMetaOf({ title: 'a', h1: '{company.nope}', description: 'b' }, companyTokens(), 'тест')).toThrow(/неизвестный токен/);
   });
   it('/o-proekte/: легенда и рынок — датами данных, #messendzhery — секция', () => {
     const p = companyPages.find((x) => x.id === 'o-proekte');

@@ -25,6 +25,7 @@
     margin: 0;
     padding: 0 0 var(--space-4);
     list-style: none;
+    counter-reset: razdel;
   }
   .guide-toc__list a {
     display: grid;
@@ -37,8 +38,12 @@
     line-height: var(--lh-sm);
     text-decoration: none;
   }
-  .guide-toc__i {
+  /* номер раздела — счётчиком; пустая альтернатива: в имя ссылки «01» не попадает (раньше — span aria-hidden) */
+  .guide-toc__list a::before {
+    content: counter(razdel, decimal-leading-zero) / '';
+    counter-increment: razdel;
     color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums lining-nums;
   }
   .guide-toc--d {
     display: none;

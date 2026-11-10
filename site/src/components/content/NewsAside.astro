@@ -1,19 +1,20 @@
 ---
 // «По теме» новости T22 (20 §20.17): ZhkCard compact ЖК новости → действие по рубрике (стройка → T11, продажи → T20
-// акции, T04 или T06 у presale, компания → T14; имя ЖК — с «ЖК» в именительном: «Ход строительства ЖК «…»») →
-// [Перезвоните мне] ◇ callback. У ЖК до старта продаж — плашка
-// D83: обе версии в SSR (`data-before` / `data-after` = salesStart), страница передаёт дату в Base `dates.start`.
-// У карточек цена «от …» — Dz их очередей сразу после карточек (D89 п. 7, 70 §70.3.6) и Dp.
+// акции, T04 или T06 у presale, компания → T14). Подпись действия без имени ЖК — оно в карточке над кнопкой; у двух
+// карточек — с именем («Ход строительства ЖК «…»», имя без разрыва — tpv) → [Перезвоните мне] ◇ callback. У ЖК до
+// старта продаж — плашка D83 с микрокопи `waitlist` 70 §70.14.6: обе версии в SSR (`data-before` / `data-after` =
+// salesStart), страница передаёт дату в Base `dates.start`. У карточек цена «от …» — Dz их очередей сразу после
+// карточек (D89 п. 7, 70 §70.3.6) и Dp. ≥ 37.5em и < 64em — карточка и действия в две колонки (critical/news.css).
 import type { ZhkId } from '~/types/contracts';
 import ZhkCard from '../zhk/ZhkCard.astro';
 import Button from '../ui/Button.astro';
 import Disclaimer from '../ui/Disclaimer.astro';
-import { zhkView } from '~/lib/catalog/indexes';
-import { dateText } from '~/lib/format';
+import { dateLong, zhkView } from '~/lib/catalog/indexes';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import type { Article } from './articles';
+import { tpv } from './typo';
 
 interface Props {
   article: Article;
@@ -22,14 +23,16 @@ const { article: a } = Astro.props;
 const zhks = a.projectIds.slice(0, 2).map((id) => zhkView(id as ZhkId));
 const z = zhks[0];
 const ref = z && { slug: z.slug };
+// имя ЖК в подписи — только когда карточек две (иначе ЖК — в карточке прямо над кнопкой)
+const of = (what: string) => (zhks.length > 1 && z ? `${what} ЖК «${z.name}»` : what);
 const cta = (() => {
   if (!z || !ref) return undefined;
-  if (a.newsKind === 'construction') return { href: ifPublished(url.hod(ref)), label: `Ход строительства ЖК «${z.name}»` };
+  if (a.newsKind === 'construction') return { href: ifPublished(url.hod(ref)), label: of('Ход строительства') };
   if (a.newsKind === 'sales' && a.promoId) return { href: ifPublished(url.offer(a.promoId)), label: 'Условия акции' };
-  if (a.newsKind === 'sales' && z.saleState === 'presale') return { href: ifPublished(url.plans(ref)), label: `Планировки ЖК «${z.name}»` };
+  if (a.newsKind === 'sales' && z.saleState === 'presale') return { href: ifPublished(url.plans(ref)), label: of('Планировки') };
   if (a.newsKind === 'sales')
-    return { href: ifPublished(url.catalog(ref)), label: zhks.length > 1 ? 'Готовые квартиры' : `Квартиры в ЖК «${z.name}»` };
-  return { href: ifPublished(url.docs(ref)), label: `Документы ЖК «${z.name}»` };
+    return { href: ifPublished(url.catalog(ref)), label: zhks.length > 1 ? 'Готовые квартиры' : 'Выбрать квартиру' };
+  return { href: ifPublished(url.docs(ref)), label: of('Документы') };
 })();
 const gotovye = a.newsKind === 'sales' && zhks.length > 1 ? ifPublished(url.facet('gotovye')) : undefined;
 const action = cta && (gotovye ? { ...cta, href: gotovye } : cta.href ? cta : undefined);
@@ -43,7 +46,10 @@ const start = a.newsKind === 'sales' ? zhks.find((x) => x.saleState === 'presale
   </h2>
   {start && (
     <div class="news-aside__status">
-      <p data-before={start}>{tp(`Продажи первой очереди начнутся ${dateText(start)}. Сообщим о старте и пришлём планировки с ценами.`)}</p>
+      <p class="news-aside__lead" data-before={start}>
+        {tp('Узнать о старте продаж первым')}
+      </p>
+      <p data-before={start}>{tp(`Позвоним или напишем, когда откроются продажи — ${dateLong(start)}`)}</p>
       <p data-after={start}>{tp('Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж')}</p>
       <button
         class="btn btn--primary"
@@ -85,7 +91,7 @@ const start = a.newsKind === 'sales' ? zhks.find((x) => x.saleState === 'presale
   <div class="news-aside__actions">
     {action && (
       <Button href={action.href} variant={start ? 'secondary' : 'primary'} arrow>
-        {tp(action.label)}
+        {tpv(action.label)}
       </Button>
     )}
     {!start && (

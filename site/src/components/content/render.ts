@@ -106,14 +106,12 @@ export interface RenderSteps {
   after?: (html: string) => string;
   /** Разделы «## » с якорями (статьи, юр. документы) */
   sections?: boolean;
-  /** Таблицы-карточки на узком экране (md.ts) */
-  stack?: boolean;
 }
 
 /** Даты легенды → Markdown → токены → типограф (один проход); заголовки «## » — из готового HTML */
 export function renderWith(src: string, source: string, s: RenderSteps): Rendered {
   const marks: MdHeading[] = [];
-  const md = mdToHtml(expand(src), { source, link: s.link, sections: s.sections, stack: s.stack }, marks);
+  const md = mdToHtml(expand(src), { source, link: s.link, sections: s.sections }, marks);
   const typed = tpHtml(s.fill(md));
   const html = s.after ? s.after(typed) : typed;
   const text = htmlText(html);

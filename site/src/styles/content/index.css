@@ -37,7 +37,7 @@
     font-size: var(--fs-lead);
     line-height: var(--lh-lead);
   }
-  /* Статья: разделы H2 с якорем (оглавление) — с линией сверху, H3 внутри — кеглем текста; таблицы — в регионе */
+  /* Статья: разделы H2 с якорем (оглавление) — с линией сверху; таблицы — critical/table.css (T23a, T28d) */
   .prose > h2 {
     margin-block-start: var(--space-10);
     padding-block-start: var(--space-6);
@@ -51,61 +51,11 @@
   .prose > h2 + h3 {
     margin-block-start: var(--space-6);
   }
-  .news-art__prose > h3 {
-    font: 600 var(--fs-body) / var(--lh-body) var(--font-sans);
-  }
   .prose > h2 + * {
     margin-block-start: var(--space-4);
   }
   .prose li > strong:first-child {
     color: var(--color-text);
-  }
-  .prose__fig {
-    margin-inline: 0;
-  }
-  .prose__cap {
-    padding-block-end: var(--space-3);
-    color: var(--color-text-muted);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .prose__table {
-    overflow-x: auto;
-    max-inline-size: 100%;
-    border-block: 1px solid var(--color-border);
-  }
-  .prose__table:focus-visible {
-    outline-offset: 2px;
-  }
-  .prose__table table {
-    inline-size: 100%;
-    min-inline-size: 36rem;
-    border-collapse: collapse;
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .prose__table :is(th, td) {
-    padding: var(--space-3) var(--space-4) var(--space-3) 0;
-    border-block-start: 1px solid var(--color-border);
-    text-align: start;
-    vertical-align: top;
-  }
-  .prose__table thead th {
-    color: var(--color-text-muted);
-    font-weight: 500;
-  }
-  .prose__table tbody th {
-    color: var(--color-text);
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  /* Мобайл: первый столбец (название) остаётся при прокрутке таблицы, как у .data-table core */
-  @media (width < 37.5em) {
-    .prose__table :is(tbody th, thead th:first-child) {
-      position: sticky;
-      inset-inline-start: 0;
-      background: var(--color-bg);
-    }
   }
 
   /* ── Вопрос-аккордеон (30 §30.7.2: summary ≥ 56, шеврон 20, рамка-низ chalk-300; 40 §40.6.6 M25) ── */
@@ -132,13 +82,20 @@
     font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
     text-wrap: pretty;
   }
-  .faq-item__icon {
-    inline-size: 20px;
-    block-size: 20px;
-    color: var(--stone-700);
+  /* шеврон 20 × 20 (как chevron-down кита: 10 px, линия 1,5) — рамкой псевдоэлемента в колонке 20 px */
+  .faq-item__q::after {
+    content: '';
+    justify-self: center;
+    inline-size: 7px;
+    block-size: 7px;
+    border: solid var(--stone-700);
+    border-width: 0 1.5px 1.5px 0;
+    translate: 0 -2px;
+    rotate: 45deg;
   }
-  .faq-item[open] .faq-item__icon {
-    rotate: 0.5turn;
+  .faq-item[open] > .faq-item__q::after {
+    translate: 0 2px;
+    rotate: 225deg;
   }
   .faq-item__a {
     max-inline-size: var(--measure);
@@ -160,13 +117,15 @@
     .faq-item__q:hover .faq-item__title {
       color: var(--color-link);
     }
-    .faq-item__q:hover .faq-item__icon {
-      color: var(--color-text);
+    .faq-item__q:hover::after {
+      border-color: var(--color-text);
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .faq-item__icon {
-      transition: rotate var(--dur-2) var(--ease-in-out);
+    .faq-item__q::after {
+      transition:
+        rotate var(--dur-2) var(--ease-in-out),
+        translate var(--dur-2) var(--ease-in-out);
     }
     .faq-item__title {
       transition: color var(--dur-2) var(--ease-out);
@@ -336,18 +295,19 @@
     font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
   }
   .news-card__title {
-    display: -webkit-box;
-    overflow: hidden;
     margin: 0;
     font: 500 var(--nc-fs, var(--fs-h4)) / var(--nc-lh, var(--lh-h4)) var(--font-sans);
     text-wrap: pretty;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
   }
+  /* ≤ 3 строк — клэмп у самой ссылки: свой overflow не срезает её кольцо фокуса, а у предков overflow нет (30 §30.6) */
   .news-card__link {
+    display: -webkit-box;
+    overflow: hidden;
     border-radius: var(--r-control);
     color: var(--color-text);
     text-decoration: none;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
   }
   .news-card__link::after {
     content: '';
@@ -412,6 +372,17 @@
     .news-list {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--space-9) var(--gutter);
+    }
+  }
+  /* 37.5–64em, нечётное число карточек: первая во всю ширину, кадр и текст рядом — без сироты (30 §30.20 п. 9) */
+  @media (width >= 37.5em) and (width < 64em) {
+    .news-list > :first-child:nth-last-child(odd) {
+      grid-column: 1 / -1;
+    }
+    .news-list > :first-child:nth-last-child(odd) .news-card {
+      --nc-cols: repeat(2, minmax(0, 1fr));
+      align-items: center;
+      column-gap: var(--gutter);
     }
   }
   @media (width >= 64em) {

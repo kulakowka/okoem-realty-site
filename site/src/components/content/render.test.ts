@@ -24,12 +24,12 @@ describe('mdToHtml', () => {
     expect(() => md('[незакрытая ссылка')).toThrow(/незакрытая/);
     expect(() => md('### Раз\nдва')).toThrow(/отдельным блоком/);
   });
-  it('таблица: подпись последней строкой или отдельным блоком; область прокрутки — group с именем и фокусом', () => {
+  it('таблица: подпись последней строкой или отдельным блоком — имя таблицы', () => {
     const tail = md('| ЖК | Тариф |\n|---|---|\n| Яр | 65 |\n: Тарифы');
     const block = md('| ЖК    | Тариф |\n| ----- | ----- |\n| Яр    | 65    |\n\n: Тарифы\n\nТекст.');
     expect(block).toBe(`${tail}<p>Текст.</p>`);
-    expect(tail).toContain('<div class="prose__table" role="group" tabindex="0" aria-labelledby="tablica-1">');
-    expect(tail).toContain('<th scope="row">Яр</th><td>65</td>');
+    expect(tail).toContain('<figcaption id="tablica-1" class="prose__cap">Тарифы</figcaption>');
+    expect(tail).toContain('<th scope="row" role="rowheader">Яр</th><td role="cell">65</td>');
     expect(() => md('| a | b |\n|---|---|\n| 1 | 2 |')).toThrow(/нет подписи/);
     expect(() => md('| a | b |\n|---|---|\n| 1 |\n: П')).toThrow(/не 2 ячеек/);
   });
@@ -51,15 +51,15 @@ describe('mdToHtml', () => {
     );
     expect(htmlText(ext)).toBe('автор');
   });
-  it('таблица-карточка (stack): роли таблицы, подпись столбца в ячейке — только при > 2 столбцах', () => {
-    const o = { source: 'тест', link: (r: string) => r, stack: true };
+  it('таблица-карточка: роли таблицы, подпись столбца в ячейке — только при > 2 столбцах', () => {
+    const o = { source: 'тест', link: (r: string) => r };
     const three = mdToHtml('| Ключ | Зачем | Срок |\n|---|---|---|\n| а | б | в |\n: Т', o);
     expect(three).toContain('<table role="table" aria-labelledby="tablica-1"><thead role="rowgroup"><tr role="row">');
     expect(three).toContain(
       '<th scope="row" role="rowheader">а</th><td role="cell"><span class="prose__lbl" aria-hidden="true">Зачем</span> б</td>',
     );
     // не прокручивается — без области с фокусом: нет лишней остановки Tab (2.4.11)
-    expect(three).toContain('<div class="prose__table prose__table--stack"><table');
+    expect(three).toContain('<div class="prose__table"><table');
     expect(three).not.toMatch(/tabindex/);
     const two = mdToHtml('| Сведения | Значение |\n|---|---|\n| а | б |\n: Т', o);
     expect(two).toContain('<td role="cell">б</td>');

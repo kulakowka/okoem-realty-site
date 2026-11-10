@@ -178,6 +178,11 @@
     color: var(--color-text);
     font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
   }
+  /* строчные ссылки хаба — цель ≥ 24 px (D102): поля строчного бокса, строка не раздвигается */
+  .legal-agent__line a,
+  .legal-agent__queues a {
+    padding-block: 3px;
+  }
   .legal-agent__line a {
     margin-inline-start: var(--space-1);
     white-space: nowrap;
@@ -323,7 +328,7 @@
       grid-column: 8 / -1;
     }
     .legal-agent__docs {
-      min-block-size: 0;
+      min-block-size: var(--space-6);
     }
   }
 

@@ -13,7 +13,8 @@
     padding: 0;
     list-style: none;
   }
-  /* Пункт — контейнер: число не шире своей колонки на 1024–1112 (кегль ≤ 38cqi: «100 000» ≈ 2,4 em) */
+  /* Пункт — контейнер: число не шире своей колонки ни на какой ширине — кегль --fs-stat (30 §30.4.2), но ≤ 31cqi:
+     «100 000» антиквой ≈ 3,0 em (замер 1024, 1112, 1280: правый край числа ≤ колонки) */
   .about-facts__item {
     display: grid;
     align-content: start;
@@ -25,7 +26,7 @@
   .about-facts__num {
     margin: 0;
     color: var(--color-text);
-    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    font: 400 min(var(--fs-stat), 31cqi) / var(--lh-stat) var(--font-serif);
     white-space: nowrap;
   }
   .about-facts__pre {
@@ -52,10 +53,6 @@
     .about-facts__list {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    .about-facts__num {
-      font-size: min(var(--fs-stat), 38cqi);
-      line-height: var(--lh-stat);
-    }
   }
   .about-values__list {
     display: grid;
@@ -78,6 +75,12 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+  /* 37.5–64em: нечётный последний — на 2 колонки, без сироты (30 §30.20 п. 9) */
+  @media (width >= 37.5em) and (width < 64em) {
+    .about-values__item:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
   /* ≥ 64em — 5 принципов рядами 2 + 3 (6 колонок), без дыры во втором ряду */
   @media (width >= 64em) {
     .about-values__list {
@@ -98,14 +101,19 @@
     text-align: end;
     font-variant-numeric: tabular-nums lining-nums;
   }
-  .about-built .about-built__table :is(.about-built__c5, .about-built__c6, .about-built__c7) {
-    white-space: nowrap;
-  }
   .about-built__lbl {
     display: none;
   }
-  /* < 37.5em — карточка на очередь: название, «где · год», числа, разрешение, ключи по договору и по факту рядом */
-  @media (width < 37.5em) {
+  /* ≥ 80em — таблица без переносов в номере разрешения и датах ключей; 64–80em переносятся (таблица — по ширине
+     контейнера, без прокрутки: области с фокусом нет, ключи по договору и по факту видны) */
+  @media (width >= 80em) {
+    .about-built .about-built__table :is(.about-built__c5, .about-built__c6, .about-built__c7) {
+      white-space: nowrap;
+    }
+  }
+  /* < 64em — карточка на очередь: название, где, год, числа, разрешение, ключи по договору и по факту; числа — от
+     левого края, как подписи (в таблице — вправо, tnum) */
+  @media (width < 64em) {
     .about-built .about-built__table {
       overflow: visible;
     }
@@ -139,6 +147,9 @@
     .about-built .about-built__table .about-built__c5 {
       grid-column: 1 / -1;
     }
+    .about-built .about-built__table :is(th, td).about-built__n {
+      text-align: start;
+    }
     .about-built .about-built__table tbody th {
       font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
     }
@@ -147,6 +158,15 @@
       margin-block-end: 2px;
       color: var(--color-text-muted);
       font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
+    }
+  }
+  /* 37.5–64em: в карточке 4 столбца — где, год и числа одной строкой, разрешение и ключи — второй */
+  @media (width >= 37.5em) and (width < 64em) {
+    .about-built .about-built__table tbody tr {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .about-built .about-built__table .about-built__c5 {
+      grid-column: span 2;
     }
   }
   .about-built__total {

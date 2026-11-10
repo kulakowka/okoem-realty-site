@@ -25,7 +25,8 @@ const kinds = (['construction', 'sales', 'company'] as const).map((k) => ({
   n: items.filter((a) => (a.newsKind === 'news' ? 'company' : a.newsKind) === k).length,
 }));
 const kindOf = (a: Article) => (a.newsKind === 'news' ? 'company' : a.newsKind);
-// Первая карточка рубрики на мобайле становится плиткой при выбранной рубрике (feed.css) — ей кадр во всю колонку
+// Первая карточка рубрики на мобайле становится плиткой при выбранной рубрике (feed.css): в режиме «Все» она строка
+// 96 × 72 (NEWS_TILE), кадр плитки — вторым lazy-кадром, скрытым вне режима рубрики (NewsCard `kindTile`)
 const firstOfKind = new Set(kinds.map((r) => items.find((a) => kindOf(a) === r.k)));
 ---
 
@@ -46,7 +47,15 @@ const firstOfKind = new Set(kinds.map((r) => items.find((a) => kindOf(a) === r.k
   <ul class:list={['news-list', 'news-list--feed', layout && `news-list--${layout}`]} role="list">
     {items.map((a, i) => (
       <li class:list={['news-list__item', `news-list__item--${kindOf(a)}`]}>
-        <NewsCard article={a} lead={firstOfKind.has(a)} feature={i === 0} priority={i === 0} eager={i < 3} hLevel={2} />
+        <NewsCard
+          article={a}
+          lead={i === 0}
+          kindTile={i > 0 && firstOfKind.has(a)}
+          feature={i === 0}
+          priority={i === 0}
+          eager={i < 3}
+          hLevel={2}
+        />
       </li>
     ))}
   </ul>

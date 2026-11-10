@@ -26,13 +26,15 @@ export const NEWS_LEAD = {
 } as const satisfies ImgPreset;
 
 /**
- * Кадр в тексте статьи T23a (`:::frame`, 20 §20.17): `~3x2` по ширине колонки текста (≤ 66ch ≈ 660 px), мобайл — во
- * всю колонку. Не LCP — lazy, q50.
+ * Кадр в тексте статьи T23a (`:::frame`, 20 §20.17): `~3x2` по ширине колонки текста — замер (ревью perf r1 P2-2):
+ * ≥ 80em — 790 px (66ch кеглем 18), 64–80em — 8/12 контейнера (621 на 1024, ≤ 760), 37.5–64em — контейнер (≤ 756),
+ * мобайл — во всю колонку. Ряд — 4 ширины (каждая — строка srcset в HTML T23a, D76): 800w — колонка 760–790 css на 1x
+ * без лишних байт (1080w на 790 — LH image-delivery 0,5), 1080w и 1320w — 2x и 3x. Не LCP — lazy, q50.
  */
 export const ARTICLE_FRAME = {
   name: 'articleFrame',
-  sizes: '(min-width:64em) 660px, (min-width:37.5em) calc(100vw - 64px), calc(100vw - 32px)',
-  sources: [{ crop: '3x2', widths: [360, 540, 720, 1080, 1320] }],
+  sizes: '(min-width:80em) 790px, (min-width:64em) calc(66.67vw - 61px), (min-width:37.5em) calc(100vw - 64px), calc(100vw - 32px)',
+  sources: [{ crop: '3x2', widths: [360, 800, 1080, 1320] }],
 } as const satisfies ImgPreset;
 
 /**

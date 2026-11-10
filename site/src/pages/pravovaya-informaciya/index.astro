@@ -26,6 +26,7 @@ import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
+import { tpv } from '~/components/content/typo';
 import type { ZhkId } from '~/types/contracts';
 
 const path = Astro.url.pathname;
@@ -58,7 +59,7 @@ const count = plural(docs.length, ['документ', 'документа', 'д
   <section class="container legal-hub" aria-labelledby="legal-docs-h">
     <header class="legal-hub__head">
       <h2 id="legal-docs-h" class="legal-hub__title">
-        Документы
+        {tp('Документы')}
       </h2>
       <p class="legal-hub__count">{tp(`${count} · у каждого — номер и дата редакции`)}</p>
     </header>
@@ -69,7 +70,7 @@ const count = plural(docs.length, ['документ', 'документа', 'д
     <div class="container legal-agent__in">
       <header class="legal-agent__head">
         <h2 id="legal-agent-h" class="legal-hub__title">
-          Агент и застройщики
+          {tp('Агент и застройщики')}
         </h2>
         <p class="legal-agent__line">
           {tp(
@@ -83,7 +84,7 @@ const count = plural(docs.length, ['документ', 'документа', 'д
         {rows.map((r) => (
           <li class="legal-agent__row">
             <h3 class="legal-agent__zhk">
-              <a href={r.href}>{tp(r.name)}</a>
+              <a href={r.href}>{tpv(r.name)}</a>
             </h3>
             <dl class="legal-agent__dl">
               <div>
@@ -130,7 +131,7 @@ const count = plural(docs.length, ['документ', 'документа', 'д
 
   <section class="section container legal-terms" aria-labelledby="legal-terms-h">
     <h2 id="legal-terms-h" class="legal-hub__title">
-      Условия покупки
+      {tp('Условия покупки')}
     </h2>
     <div class="legal-terms__body">
       <Prose html={s.oferta.html} />

@@ -1,11 +1,12 @@
 /* Документ T28d — CSS страницы (инлайн; 20 §20.20, 70 §70.12.1): врезка демо, текст ≤ 68ch, ≥ 64em — липкая колонка
-   «Содержание» и «Другие документы» справа; таблицы — карточками < 37.5em (md.ts `stack`). Hero — legal.css. */
+   «Содержание» и «Другие документы» справа. Таблицы (карточками < 37.5em) — table.css, hero — legal.css. */
 @layer components {
-  /* Врезка демо: полоса pine слева, короткие абзацы 14/20 (≥ 37.5em — 2 × 2) */
+  /* Врезка демо: полоса pine слева; < 37.5em — предложения строками 14/20, шире — сплошной абзац кеглем текста (LCP-узел
+     `[data-disclaimer]` первого экрана, D113) */
   .legal-demo {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr);
-    gap: var(--space-3) var(--space-4);
+    gap: var(--space-4);
     inline-size: 100%;
     max-inline-size: 60rem;
     margin-block-start: var(--space-2);
@@ -13,22 +14,25 @@
     border-inline-start: 3px solid var(--color-primary);
     background: var(--color-surface-alt);
     color: var(--color-text-2);
+  }
+  .legal-demo__text {
+    margin: 0;
     font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
-  .legal-demo p {
-    margin: 0;
+  .legal-demo__s {
+    display: block;
+  }
+  .legal-demo__s + .legal-demo__s {
+    margin-block-start: var(--space-3);
   }
   .legal-demo strong {
     color: var(--color-text);
   }
   .legal-demo__icon {
-    grid-row: 1 / span 4;
     inline-size: 20px;
     block-size: 20px;
+    margin-block-start: 2px;
     color: var(--color-primary);
-  }
-  .legal-demo > p {
-    grid-column: 2;
   }
   .legal-demo svg:not(.legal-demo__icon) {
     display: inline-block;
@@ -39,18 +43,17 @@
   }
   @media (width >= 37.5em) {
     .legal-demo {
-      grid-template-columns: 20px repeat(2, minmax(0, 1fr));
-      column-gap: var(--space-7);
+      gap: var(--space-5);
       padding: var(--space-6) var(--space-7);
     }
-    .legal-demo > p:nth-of-type(odd) {
-      grid-column: 2;
+    .legal-demo__text {
+      font: 400 var(--fs-body) / var(--lh-body) var(--font-sans);
     }
-    .legal-demo > p:nth-of-type(even) {
-      grid-column: 3;
+    .legal-demo__s {
+      display: inline;
     }
     .legal-demo__icon {
-      grid-row: 1 / span 2;
+      margin-block-start: 4px;
     }
   }
 
@@ -82,65 +85,6 @@
     font-size: 0.875em;
     font-weight: 500;
     white-space: nowrap;
-  }
-  .legal-prose .prose__table tbody th {
-    white-space: normal;
-  }
-  .legal-prose .prose__lbl {
-    display: none;
-  }
-  /* Таблица-карточка без области прокрутки (md.ts): шире 37.5em — по ширине колонки текста, столбцы переносятся */
-  .legal-prose .prose__table--stack {
-    overflow: visible;
-  }
-  .legal-prose .prose__table--stack table {
-    min-inline-size: 0;
-  }
-  /* Таблицы-карточки < 37.5em: строка — карточка, заголовок строки — её название, подпись столбца — над значением */
-  @media (width < 37.5em) {
-    .legal-prose .prose__table--stack {
-      overflow: visible;
-      border: 0;
-    }
-    .legal-prose .prose__table--stack :is(table, tbody, tr, th, td) {
-      display: block;
-    }
-    .legal-prose .prose__table--stack table {
-      min-inline-size: 0;
-    }
-    .legal-prose .prose__table--stack thead {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-    .legal-prose .prose__table--stack tr {
-      display: grid;
-      gap: var(--space-2);
-      padding: var(--space-4) 0;
-      border-block-start: 1px solid var(--color-border);
-    }
-    .legal-prose .prose__table--stack :is(tbody th, td) {
-      position: static;
-      padding: 0;
-      border: 0;
-      background: none;
-    }
-    .legal-prose .prose__table--stack tbody th {
-      font-size: var(--fs-body);
-      line-height: var(--lh-body);
-    }
-    /* «название — значение»: значение сразу под названием */
-    .legal-prose .prose__table--stack tr:not(:has(.prose__lbl)) {
-      gap: 2px;
-    }
-    .legal-prose .prose__lbl {
-      display: block;
-      margin-block-end: 2px;
-      color: var(--color-text-muted);
-      font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
-    }
   }
   .legal-doc__end {
     display: grid;

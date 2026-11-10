@@ -22,6 +22,7 @@ import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
 import { pluralForm } from '~/lib/plural';
 import { tp } from '~/lib/typograf';
+import { tpv } from '~/components/content/typo';
 
 const path = Astro.url.pathname;
 const pm = await pageMeta('vladelcam');
@@ -51,12 +52,12 @@ const facts = [
   <div class="container about-owners">
     <section class="about-owners__block" aria-labelledby="about-uk-h">
       <h2 id="about-uk-h" class="about-owners__title">
-        {tp('Управляющая компания «Окоём Сервис»')}
+        {tpv('Управляющая компания «Окоём Сервис»')}
       </h2>
       <div class="about-owners__uk">
         <figure class="about-uk">
           <figcaption id="about-uk-cap" class="about-uk__cap">
-            {tp(`Тарифы «Окоём Сервис» по жилым комплексам, на ${dateText(getCatalog().asOf)}`)}
+            {tpv(`Тарифы «Окоём Сервис» по жилым комплексам, на ${dateText(getCatalog().asOf)}`)}
           </figcaption>
           <table class="about-uk__table" role="table" aria-labelledby="about-uk-cap">
             <thead role="rowgroup">
@@ -76,13 +77,13 @@ const facts = [
               {uk.map((r) => (
                 <tr role="row">
                   <th scope="row" role="rowheader">
-                    <a href={r.href}>{tp(`«${r.name}»`)}</a>
+                    <a href={r.href}>{tpv(`«${r.name}»`)}</a>
                   </th>
                   <td class="about-uk__tariff" role="cell">
                     {tp(r.tariff)}
                   </td>
                   <td class="about-uk__what" role="cell">
-                    {tp(r.services)}
+                    <span>{tp(r.services)}</span>
                   </td>
                 </tr>
               ))}
@@ -94,25 +95,25 @@ const facts = [
     </section>
     <section class="about-owners__block" aria-labelledby="owners-report-h">
       <h2 id="owners-report-h" class="about-owners__title">
-        Отчёт жителям
+        {tpv('Отчёт жителям')}
       </h2>
       <Prose html={s.otchet.html} />
     </section>
     <section class="about-owners__block" aria-labelledby="owners-accept-h">
       <h2 id="owners-accept-h" class="about-owners__title">
-        Приёмка с инженером
+        {tpv('Приёмка с инженером')}
       </h2>
       <Prose html={s.priemka.html} class="about-owners__steps" />
     </section>
     <section class="about-owners__block" aria-labelledby="owners-warranty-h">
       <h2 id="owners-warranty-h" class="about-owners__title">
-        Гарантия
+        {tpv('Гарантия')}
       </h2>
       <Prose html={s.garantiya.html} />
     </section>
     <section class="about-owners__block" aria-labelledby="owners-repair-h">
       <h2 id="owners-repair-h" class="about-owners__title">
-        Ремонт после ключей
+        {tpv('Ремонт после ключей')}
       </h2>
       <Prose html={s.remont.html} />
     </section>

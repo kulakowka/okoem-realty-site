@@ -219,7 +219,6 @@ export function renderLegal(src: string, ctx: LegalCtx, source: string): Rendere
     fill: (html) => hideTokens(html, source, raw),
     after: (html) => html.replace(/\{raw\.(\d+)\}/g, (_, i: string) => esc(tp(raws[Number(i)] as string))),
     sections: true,
-    stack: true,
   });
 }
 

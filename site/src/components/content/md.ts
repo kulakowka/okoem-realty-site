@@ -25,11 +25,6 @@ export interface MdOptions {
   source: string;
   /** Разделы «## » статьи: H2 с якорем `razdel-{n}` для оглавления (20 §20.17); без опции «## » — ошибка */
   sections?: boolean;
-  /**
-   * Таблицы-карточки на узком экране (юр. документы): явные роли таблицы (семантика переживает `display: block`) и
-   * подпись столбца в каждой ячейке — `.prose__lbl` с aria-hidden (скринридер берёт заголовок столбца из таблицы)
-   */
-  stack?: boolean;
 }
 
 /** Раздел статьи: якорь и текст заголовка (оглавление T23a при ≥ 4 разделах) */
@@ -78,9 +73,10 @@ const cells = (line: string) =>
 
 /**
  * Таблица «| a | b |» + строка «|---|---|» + строки; «: Подпись» после таблицы (последней строкой или отдельным блоком
- * через пустую строку) — подпись над областью прокрутки (видна целиком, не уезжает с таблицей), имя области и таблицы.
- * Область — `div[role=group]` с фокусом (axe scrollable-region-focusable), не `section`: его lint-ads считает
- * карточкой, и цене в таблице понадобилась бы своя Dz. Первый столбец — заголовок строки; `n` — номер таблицы (id подписи).
+ * через пустую строку) — подпись над таблицей, её имя. Таблица-карточка (статьи и юр. документы, critical/table.css):
+ * < 37.5em — карточки, шире — по колонке текста; явные роли таблицы (семантика переживает `display: block`), подпись
+ * столбца в ячейке — `.prose__lbl` с aria-hidden (скринридер берёт заголовок столбца из таблицы). Обёртка — `div`, не
+ * `section` (его lint-ads считает карточкой). Первый столбец — заголовок строки; `n` — номер таблицы (id подписи).
  */
 function table(lines: string[], o: MdOptions, n: number): string {
   const caption = lines.at(-1)?.startsWith(': ') ? (lines.pop() as string).slice(2) : undefined;
@@ -91,10 +87,10 @@ function table(lines: string[], o: MdOptions, n: number): string {
   if (!rows.length) throw new Error(`[md] ${o.source}: таблица без строк`);
   for (const r of rows) if (cells(r).length !== cols) throw new Error(`[md] ${o.source}: в строке «${r.slice(0, 40)}» не ${cols} ячеек`);
   const heads = cells(head).map((c) => inline(c, o));
-  const r = (role: string) => (o.stack ? ` role="${role}"` : '');
+  const r = (role: string) => ` role="${role}"`;
   const th = heads.map((c) => `<th scope="col"${r('columnheader')}>${c}</th>`).join('');
   // у таблицы «название — значение» (2 столбца) подпись столбца в карточке не нужна
-  const lbl = (i: number) => (o.stack && heads.length > 2 ? `<span class="prose__lbl" aria-hidden="true">${heads[i]}</span> ` : '');
+  const lbl = (i: number) => (heads.length > 2 ? `<span class="prose__lbl" aria-hidden="true">${heads[i]}</span> ` : '');
   const tr = rows
     .map(
       (row) =>
@@ -106,12 +102,9 @@ function table(lines: string[], o: MdOptions, n: number): string {
     )
     .join('');
   const id = `tablica-${n}`;
-  // таблица-карточка не прокручивается ни на какой ширине (< 37.5em — карточки, шире — по колонке текста): область
-  // прокрутки с фокусом ей не нужна — иначе лишняя остановка Tab, а высокий блок уходит под липкую шапку (2.4.11)
-  const box = o.stack
-    ? `<div class="prose__table prose__table--stack">`
-    : `<div class="prose__table" role="group" tabindex="0" aria-labelledby="${id}">`;
-  return `<figure class="prose__fig"><figcaption id="${id}" class="prose__cap">${inline(caption, o)}</figcaption>${box}<table${r('table')} aria-labelledby="${id}"><thead${r('rowgroup')}><tr${r('row')}>${th}</tr></thead><tbody${r('rowgroup')}>${tr}</tbody></table></div></figure>`;
+  // таблица-карточка не прокручивается ни на какой ширине: области прокрутки с фокусом нет — нет и лишней остановки Tab,
+  // а высокий блок не уходит под липкую шапку (2.4.11)
+  return `<figure class="prose__fig"><figcaption id="${id}" class="prose__cap">${inline(caption, o)}</figcaption><div class="prose__table"><table${r('table')} aria-labelledby="${id}"><thead${r('rowgroup')}><tr${r('row')}>${th}</tr></thead><tbody${r('rowgroup')}>${tr}</tbody></table></div></figure>`;
 }
 
 /** Строка версии блока: `:::before {token}` / `:::after {token}` (токен даты ISO) */

@@ -5,12 +5,13 @@
 import { expand, legend } from '../../lib/legend.ts';
 import { NEWS_PAGE } from '../../lib/published.ts';
 import { url } from '../../lib/routes.ts';
-import { tp, tpMeta } from '../../lib/typograf.ts';
+import { tpMeta } from '../../lib/typograf.ts';
 import { getCatalog } from '../../lib/catalog/load.ts';
 import type { GuideItem, NewsItem, ProjectId, Source } from '../../types/catalog.ts';
 import { articleTokens } from './dict.ts';
 import { renderMd, splitLead, type Rendered } from './render.ts';
 import { NEWS_KINDS } from './schema.ts';
+import { tpv } from './typo.ts';
 
 export type ArticleKind = 'news' | 'guide';
 type Item = NewsItem | GuideItem;
@@ -25,7 +26,7 @@ export interface Article {
   h1: string;
   description: string;
   lead: string;
-  /** Те же строки для страницы: tp() — неразрывные пробелы после предлогов и перед тире (70 §70.17) */
+  /** Те же строки для страницы: tpv() — неразрывные пробелы после предлогов, перед тире и внутри имён ЖК (70 §70.17) */
   titleText: string;
   h1Text: string;
   leadText: string;
@@ -71,7 +72,7 @@ export function guardsOf(html: string, promoId: string | undefined, source: stri
 
 const isGuide = (d: Item): d is GuideItem => 'money' in d;
 const meta = (s: string) => tpMeta(expand(s));
-const view = (s: string) => tp(expand(s));
+const view = (s: string) => tpv(expand(s));
 
 /** Запись → статья; `source` — путь файла для ошибок сборки */
 export function buildArticle(kind: ArticleKind, e: { data: Item; body: string }, source: string): Article {
@@ -144,14 +145,21 @@ export function related(a: Article, all: readonly Article[], k = 3): Article[] {
 }
 
 /**
- * B13 статьи журнала (20 §20.17): общие ответы faq.yaml по теме статьи, без FAQPage (D89 п. 5). Схема GuideItem
- * строгая (§7.3 А1) — поля для вопросов в frontmatter нет, поэтому подбор живёт здесь.
+ * B13 статьи журнала (20 §20.17): общие ответы faq.yaml по теме статьи, без FAQPage (D89 п. 5) — три самых близких к
+ * теме (бюджет HTML T23a, D76: четвёртый ответ — ≈ 150 Б br). Схема GuideItem строгая (§7.3 А1) — поля для вопросов в
+ * frontmatter нет, поэтому подбор живёт здесь.
  */
 export const GUIDE_FAQ: Readonly<Record<string, readonly number[]>> = {
-  'semeynaya-ipoteka-s-1-oktyabrya-2026': [16, 18, 13, 17],
-  'klassy-zhilya': [12, 25, 26, 38],
-  'otdelka-predchistovaya-chistovaya-dizaynerskaya': [20, 24, 31, 32],
+  'semeynaya-ipoteka-s-1-oktyabrya-2026': [16, 18, 13],
+  'klassy-zhilya': [12, 25, 38],
+  'otdelka-predchistovaya-chistovaya-dizaynerskaya': [20, 24, 32],
 };
+
+/**
+ * Статьи с блоком расчёта `#raschet` в конце (D85 п. 6, 50 §50.13): только Г1 — список, а не признак «ссылка на
+ * ипотеку»: будущая статья со ссылкой на /kak-kupit/ipoteka/ не получает расчёт и buy.css сама собой
+ */
+export const GUIDE_RASCHET: ReadonlySet<string> = new Set(['semeynaya-ipoteka-s-1-oktyabrya-2026']);
 
 /** Минуты чтения: 180 слов в минуту, не меньше одной */
 export const readingMinutes = (words: number) => Math.max(1, Math.round(words / 180));

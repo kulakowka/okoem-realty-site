@@ -3,8 +3,10 @@
 // (≤ 2 строк); ≤ 14 узлов. Вид задаёт контейнер: лента T21, журнал T23, B16 и «Ещё новости» — `.news-list` (≥ 64em —
 // 3 колонки, мобайл — первая карточка 4:3, остальные строкой 96 × 72). `lead` — первая карточка списка (мобайл — во
 // всю колонку, `IMG.cover`); `feature` — первая карточка ленты T21/T23 (≥ 64em — 2 колонки, `NEWS_LEAD`, раскладка —
-// `leadLayout()`); `priority` — LCP страницы (q45), `eager` — соседи LCP в 1Э (60 §60.9). У статьи журнала рубрики
-// нет (весь T23 — «Журнал»): после даты — минуты чтения.
+// `leadLayout()`); `priority` — LCP страницы (q45), `eager` — соседи LCP в 1Э (60 §60.9). `kindTile` — первая карточка
+// рубрики в ленте T21: строке — `NEWS_TILE` (240w), плитке режима «рубрика выбрана» (мобайл) — второй кадр `IMG.cover`,
+// lazy и `display: none` вне этого режима (critical/feed.css): скрытый lazy-кадр Chrome не грузит (90 §90.15.3, ревью
+// perf r1 P1-1). У статьи журнала рубрики нет (весь T23 — «Журнал»): после даты — минуты чтения.
 import type { Article } from './articles';
 import { readingMinutes } from './articles';
 import Badge from '../ui/Badge.astro';
@@ -20,11 +22,13 @@ interface Props {
   lead?: boolean;
   /** Первая карточка ленты T21/T23: ≥ 64em — на 2 колонки */
   feature?: boolean;
+  /** Первая карточка рубрики ленты T21 (не первая в списке): кадр плитки для режима «рубрика выбрана» на мобайле */
+  kindTile?: boolean;
   priority?: boolean;
   eager?: boolean;
   hLevel?: 2 | 3;
 }
-const { article: a, lead = false, feature = false, priority = false, eager = false, hLevel = 3 } = Astro.props;
+const { article: a, lead = false, feature = false, kindTile = false, priority = false, eager = false, hLevel = 3 } = Astro.props;
 const H = `h${hLevel}` as const;
 const kind = a.newsKind ? `news-card--${a.newsKind === 'news' ? 'company' : a.newsKind}` : 'news-card--guide';
 const minutes = a.kind === 'guide' ? readingMinutes(a.body.words) : undefined;
@@ -35,6 +39,7 @@ const sizes = priority ? { ...preset, q: 45 } : preset;
 
 <article class:list={['news-card', kind, (lead || feature) && 'news-card--lead', feature && 'news-card--feature']}>
   <Img id={a.cover} sizes={sizes} priority={priority} eager={eager && !priority} aiLabel={aiLabelOf(a.cover)} class="news-card__media" />
+  {kindTile && <Img id={a.cover} sizes={IMG.cover} aiLabel={aiLabelOf(a.cover)} class="news-card__media news-card__kind" />}
   <div class="news-card__body">
     <p class="news-card__meta">
       {minutes ? (

@@ -1,14 +1,40 @@
 // Тексты ЖК, посадочных и FAQ (D94, D89 п. 5, 50 §50.13) из записей коллекций: секции T03, лиды и тела B19,
 // ответы B13 и /faq/, узел FAQPage. Чистые функции над { data, body } — их зовут content.ts (сборка, astro:content)
 // и тесты (файлы с диска, fs.ts). Голый Node.
-import { tp, tpMeta } from '../../lib/typograf.ts';
+import { expand } from '../../lib/legend.ts';
+import { tpMeta } from '../../lib/typograf.ts';
 import type { ZhkId } from '../../types/contracts.ts';
 import { companyTokens, landingTokens, zhkTokens, type LandingRef } from './dict.ts';
 import { renderMd, splitLead, type Rendered, type RenderOptions } from './render.ts';
 import { FAQ_GROUPS, ZHK_SECTIONS, type FaqEntry, type FaqGroup, type LandingKey, type ZhkEntry, type ZhkSection } from './schema.ts';
-import { n, type Dict } from './tokens.ts';
+import { fill, n, type Dict } from './tokens.ts';
+import { tpv } from './typo.ts';
 
 export type { LandingRef, Rendered };
+
+/** Мета страницы T27/T28 из frontmatter pages/{id}.md */
+export interface PageMetaSrc {
+  title?: string;
+  h1?: string;
+  h1Rest?: string;
+  description?: string;
+}
+
+/**
+ * Мета страницы (50 §50.8): даты и годы легенды {{d}} {{y}} (как у meta() core) и токены словаря — компании
+ * (`{company.founded}`, 70 §70.14.2 п. 1): H1 и title не расходятся с данными; неизвестный токен — ошибка сборки
+ */
+export function pageMetaOf(d: PageMetaSrc, dict: Dict, source: string) {
+  const { title, h1, h1Rest, description } = d;
+  if (!title || !h1 || !description) throw new Error(`[content] ${source}: нужны title, h1 и description`);
+  const x = (s: string, part: string) => fill(expand(s), dict, `${source}#${part}`, { text: true });
+  return {
+    title: x(title, 'title'),
+    h1: x(h1, 'h1'),
+    h1Rest: h1Rest ? x(h1Rest, 'h1Rest') : undefined,
+    description: x(description, 'description'),
+  };
+}
 
 /** Текст посадочной для B19 (20 §20.3): лид — первый абзац, тело — остальное */
 export interface LandingText extends Rendered {
@@ -23,7 +49,7 @@ export interface FaqItem {
   group?: FaqGroup;
   /** Вопрос для JSON-LD FAQPage — tpMeta (обычные пробелы, 50 §50.7) */
   q: string;
-  /** Тот же вопрос для страницы — tp() (неразрывные пробелы после предлогов, 70 §70.17) */
+  /** Тот же вопрос для страницы — tpv() (неразрывные пробелы после предлогов и внутри имён ЖК, 70 §70.17) */
   qText: string;
   a: Rendered;
 }
@@ -75,7 +101,7 @@ export function buildZhkText(entry: { data: ZhkEntry; body: string }, source: st
     id: `${zhk}-faq-${i + 1}`,
     n: i + 1,
     q: tpMeta(f.q),
-    qText: tp(f.q),
+    qText: tpv(f.q),
     a: renderMd(f.a, dict, `${source}#faq-${i + 1}`),
   }));
   const landings: ZhkText['landings'] = {};
@@ -102,7 +128,7 @@ export function buildFaq(entries: readonly FaqEntry[], source = 'faq.yaml'): Faq
       n: faqNumber(e.id),
       group: e.group,
       q: tpMeta(e.q),
-      qText: tp(e.q),
+      qText: tpv(e.q),
       a: renderMd(e.a, dict, `${source}#${e.id}`),
     }));
 }

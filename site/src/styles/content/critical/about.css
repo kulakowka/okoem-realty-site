@@ -4,7 +4,7 @@
 @layer components {
   .about-hero h1 .rest {
     max-inline-size: 34em;
-    font: 400 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
   }
   /* Факты под H1: подпись 12/16 над значением 500 --fs-h4; мобайл — строками с линией, ≥ 37.5em — в ряд */
   .about-facts-mini {
@@ -33,13 +33,20 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
+  /* Высокое окно (768 × 1024, 1920 × 1080): первый экран — H1 и подзаголовок сверху, строка фактов — у его нижнего края,
+     первая секция начинается под ней, а не абзацем посреди экрана (LCP-узел — h1, D113: абзац крупнее подзаголовка) */
+  @media (width >= 37.5em) and (width < 64em) {
+    .about-facts-mini {
+      margin-block-start: clamp(var(--space-3), 100svh - 58rem, 8rem);
+    }
+  }
   @media (width >= 64em) {
     .about-hero {
       padding-block-end: var(--space-10);
     }
     .about-facts-mini {
       grid-template-columns: repeat(12, minmax(0, 1fr));
-      margin-block-start: var(--space-6);
+      margin-block-start: clamp(var(--space-6), 100svh - 50rem, 14rem);
     }
     .about-facts-mini__item {
       grid-column: span 3;
@@ -85,6 +92,12 @@
   }
   .about-demo__list li > strong:first-child {
     display: block;
+  }
+  /* «Если название похоже…» — примечание к списку, кеглем пунктов */
+  .about-demo__list > p {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
   }
   .about-demo__block--note {
     padding: var(--space-6);
@@ -147,6 +160,11 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  /* состав услуг — строкой ≤ 28em (≈ 60 знаков): читается, и ячейка не крупнее подзаголовка H1 (LCP-узел h1, D113) */
+  .about-uk__what > span {
+    display: block;
+    max-inline-size: 28em;
+  }
   @media (width < 37.5em) {
     .about-uk__table,
     .about-uk__table tbody {
@@ -175,15 +193,21 @@
       grid-column: 1 / -1;
       color: var(--color-text-muted);
     }
-    /* ссылка ЖК в карточке — цель ≥ 24 px (D102) */
-    .about-uk__table tbody th a {
-      display: inline-block;
-      padding-block: 3px;
-    }
   }
+  /* ссылка ЖК — цель ≥ 24 px (D102) и в карточке, и в таблице; поля не сдвигают строку */
+  .about-uk__table tbody th a {
+    display: inline-block;
+    margin-block: -3px;
+    padding-block: 3px;
+  }
+  /* ≥ 37.5em — 2 колонки на всех ширинах (на ≥ 64em в колонке 9/12 пункт ≈ 380 px, текст — 2–3 строки, а не 5–6), нечётный
+     последний — во всю ширину: без сироты (30 §30.20 п. 9) */
   @media (width >= 37.5em) {
     .about-demo__list ul {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .about-demo__list li:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
     }
   }
   @media (width >= 64em) {
@@ -203,16 +227,6 @@
     }
     .about-demo__block--note {
       padding: var(--space-8);
-    }
-    /* 7 пунктов «Что вымышлено» — 4 + 3 (12 колонок: 4 × 3 и 3 × 4), без сироты в третьем ряду */
-    .about-demo__list ul {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-    }
-    .about-demo__list li {
-      grid-column: span 4;
-    }
-    .about-demo__list ul:has(> :nth-child(7):last-child) > :nth-child(-n + 4) {
-      grid-column: span 3;
     }
   }
 }

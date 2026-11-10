@@ -1,7 +1,8 @@
 ---
-// Врезка демо в начале юр. документа (70 §70.12.1, D84) — только при site.demo. Текст 70 по предложениям короткими
-// абзацами 14/20: на первом экране они меньше H1 по площади (LCP-узел — h1, D113). Нет PUBLIC_DEMO_AUTHOR_URL —
-// «автор демо» ведёт на «О проекте».
+// Врезка демо в начале юр. документа (70 §70.12.1, D84) — только при site.demo: оговорка `[data-disclaimer="demo"]`
+// одним абзацем из четырёх предложений. ≥ 37.5em — сплошным абзацем кеглем текста: LCP-узел первого экрана документа
+// (D113: `h1, [data-disclaimer]`), крупнее первого абзаца текста ниже; < 37.5em — предложения строками 14/20 (каждое —
+// свой узел, меньше подзаголовка H1). Нет PUBLIC_DEMO_AUTHOR_URL — «автор демо» ведёт на «О проекте».
 import ExtLink from '~/components/ui/ExtLink.astro';
 import Icon from '~/components/ui/Icon.astro';
 import { url } from '~/lib/routes';
@@ -15,15 +16,21 @@ const { author } = Astro.props;
 
 <aside class="legal-demo" aria-labelledby="legal-demo-h">
   <Icon name="info" class="legal-demo__icon" />
-  <p class="legal-demo__lead">
-    <strong id="legal-demo-h">{tp('Демонстрационный документ.')}</strong>
-    {tp('Компания «Окоём» вымышленная, реквизиты — заглушки.')}
+  <p class="legal-demo__text" data-disclaimer="demo">
+    <span class="legal-demo__s">
+      <strong id="legal-demo-h">{tp('Демонстрационный документ.')}</strong>
+      {tp('Компания «Окоём» вымышленная, реквизиты — заглушки.')}
+    </span>
+    <span class="legal-demo__s">
+      <strong>{tp('Кто обрабатывает данные на этом демо-сайте на самом деле:')}</strong>
+      {author ? <ExtLink href={author} text="автор демо" icon="arrow-up-right" /> : <a href={url.company('o-proekte')}>автор демо</a>}.
+      {tp('Формы ничего не отправляют, аналитики нет.')}
+    </span>
+    <span class="legal-demo__s">
+      {tp('Хостинг — Firebase (Google LLC, США): при посещении он получает IP-адрес, время и адрес страницы.')}
+    </span>
+    <span class="legal-demo__s">
+      {tp('Текст ниже — образец для вымышленной компании; перед запуском реальной компании его проверяет юрист.')}
+    </span>
   </p>
-  <p>
-    <strong>{tp('Кто обрабатывает данные на этом демо-сайте на самом деле:')}</strong>
-    {author ? <ExtLink href={author} text="автор демо" icon="arrow-up-right" /> : <a href={url.company('o-proekte')}>автор демо</a>}.
-    {tp('Формы ничего не отправляют, аналитики нет.')}
-  </p>
-  <p>{tp('Хостинг — Firebase (Google LLC, США): при посещении он получает IP-адрес, время и адрес страницы.')}</p>
-  <p>{tp('Текст ниже — образец для вымышленной компании; перед запуском реальной компании его проверяет юрист.')}</p>
 </aside>

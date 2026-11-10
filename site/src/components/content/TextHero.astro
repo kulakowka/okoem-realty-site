@@ -4,7 +4,7 @@
 // частями обязателен: видимый H1 = `entry.h1` из pageMeta() = JSON-LD `name` ([jsonld-visible]).
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import { crumbs } from '~/lib/seo';
-import { tp } from '~/lib/typograf';
+import { tpv } from './typo';
 
 interface Props {
   path: string;
@@ -19,9 +19,9 @@ const { path, h1, rest, class: cls } = Astro.props;
 <Breadcrumbs items={crumbs(path)} />
 <section class:list={['site-hero', 'container', cls]}>
   <h1>
-    <span class="main">{tp(h1)}</span>
+    <span class="main">{tpv(h1)}</span>
     {rest && ' '}
-    {rest && <span class="rest">{tp(rest)}</span>}
+    {rest && <span class="rest">{tpv(rest)}</span>}
   </h1>
   <slot />
 </section>

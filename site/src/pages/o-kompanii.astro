@@ -11,6 +11,7 @@
 // JSON-LD — graph('T27') core (AboutPage, полный #org).
 import Base from '~/layouts/Base.astro';
 import '~/styles/content/critical/company.css'; // после Base: порядок @layer задаёт reset.css каркаса
+// TODO(core): партиал кита components/ui/kit/data-table.css (вне site.css, inbox content 10.11) — импорт здесь, когда он будет в main
 import Head from '~/components/seo/Head.astro';
 import SectionHeader from '~/components/ui/SectionHeader.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
@@ -30,6 +31,7 @@ import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
+import { tpv } from '~/components/content/typo';
 
 const path = Astro.url.pathname;
 const pm = await pageMeta('o-kompanii');
@@ -109,9 +111,10 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
         title="Сданные дома"
         lede={`${f.keys.onTime} из ${f.keys.total} очередей — ключи не позже срока по договору. Сдано — по разрешениям на ввод, их номера можно проверить на наш.дом.рф.`}
       />
-      {/* < 37.5em — карточками (как тарифы /vladelcam/): роли таблицы держат семантику при display: grid, подпись столбца
-         в ячейке — aria-hidden (скринридер берёт её из шапки). Числа — вправо, tnum (30 §30.7.5) */}
-      <div class="data-table about-built__table" role="group" tabindex="0" aria-labelledby="about-built-cap">
+      {/* < 64em — карточками (как тарифы /vladelcam/): роли таблицы держат семантику при display: grid, подпись столбца
+         в ячейке — aria-hidden (скринридер берёт её из шапки). Шире — таблица по ширине контейнера без прокрутки (64–80em
+         переносы в датах), поэтому обёртка без role и tabindex: лишней остановки Tab нет. Числа — вправо, tnum (30 §30.7.5) */}
+      <div class="data-table about-built__table">
         <table role="table">
           <caption id="about-built-cap" class="vh">
             Сданные очереди: разрешения на ввод и сроки передачи ключей
@@ -120,7 +123,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
             <tr role="row">
               {cols.map((c) => (
                 <th scope="col" role="columnheader" class:list={[c.num && 'about-built__n']}>
-                  {c.label}
+                  {tp(c.label)}
                 </th>
               ))}
             </tr>
@@ -129,14 +132,21 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
             {rows.map((r) => (
               <tr role="row">
                 <th scope="row" role="rowheader">
-                  {tp(r.name)}
+                  {tpv(r.name)}
                 </th>
-                {[r.place, String(r.year), n(r.units), formatNumber(r.m2), tp(r.rve), tp(r.keysByDdu), tp(r.keysFact)].map((v, i) => (
+                {[r.place, String(r.year), n(r.units), formatNumber(r.m2), r.rve, tp(r.keysByDdu), tp(r.keysFact)].map((v, i) => (
                   <td role="cell" class:list={[`about-built__c${i + 1}`, cols[i + 1]?.num && 'about-built__n']}>
                     <span class="about-built__lbl" aria-hidden="true">
-                      {cols[i + 1]?.label}
+                      {tp(cols[i + 1]?.label)}
                     </span>
-                    {v}
+                    {i === 4 ? (
+                      <>
+                        {/* номер разрешения не рвётся по дефисам ([hyphen]): переносится только «от {дата}» */}
+                        <span class="nowrap">{v.split(' от ')[0]}</span> от {v.split(' от ')[1]}
+                      </>
+                    ) : (
+                      v
+                    )}
                   </td>
                 ))}
               </tr>
@@ -165,7 +175,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
       </ul>
       {concept.map((q) => (
         <p class="about-now__note" data-queue-status="concept">
-          <strong>{tp(`${q.n}-я очередь ЖК «${q.zhk}».`)}</strong> {tp('Проект на стадии проектирования. Продажи не ведутся.')}
+          <strong>{tpv(`${q.n}-я очередь ЖК «${q.zhk}».`)}</strong> {tp('Проект на стадии проектирования. Продажи не ведутся.')}
         </p>
       ))}
       <div class="about-now__legal">
@@ -186,7 +196,7 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
       <dl class="about-how__devs">
         {devs.map((d) => (
           <div class="about-how__dev">
-            <dt>{tp(d.zhk)}</dt>
+            <dt>{tpv(d.zhk)}</dt>
             <dd>
               {tp(d.name)}
               <span class="about-how__contract">{tp(d.contract)}</span>

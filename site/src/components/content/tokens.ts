@@ -24,8 +24,12 @@ export const t = (text: string): Token => ({ text });
 /** Значение-число: разряды — от 5 знаков («1354», «100 000», 70 §70.17), в формах — по plural() */
 export const n = (v: number): Token => ({ text: formatNumber(v, { group4: false }), n: v });
 
-/** Подставляет токены в HTML; ключи вне словаря — ошибка */
-export function fill(html: string, dict: Dict, source: string): string {
+/**
+ * Подставляет токены в HTML; ключи вне словаря — ошибка. `text` — строка без разметки (мета и H1 из frontmatter): без
+ * экранирования, HTML-значение — его текстом
+ */
+export function fill(html: string, dict: Dict, source: string, o: { text?: boolean } = {}): string {
+  const e = o.text ? (s: string) => s : esc;
   const out = html.replace(TOKEN_RE, (all, key: string, mod: string | undefined, forms: string | undefined) => {
     const tok = dict[key];
     if (!tok) throw new Error(`[tokens] ${source}: неизвестный токен {${key}}`);
@@ -34,13 +38,13 @@ export function fill(html: string, dict: Dict, source: string): string {
       const f = forms.split(',').map((s) => s.trim());
       if (f.length !== 3 || f.some((x) => !x)) throw new Error(`[tokens] ${source}: формы ${all} — три через запятую`);
       if (tok.n === undefined) throw new Error(`[tokens] ${source}: ${all} — формы у нечисла`);
-      return `${esc(tok.text)} ${esc(pluralForm(tok.n, f as [string, string, string]))}`;
+      return `${e(tok.text)} ${e(pluralForm(tok.n, f as [string, string, string]))}`;
     }
-    if (tok.html) {
+    if (tok.html && !o.text) {
       if (mod) throw new Error(`[tokens] ${source}: ${all} — модификатор у HTML-значения`);
       return tok.html;
     }
-    return esc(mod === 'lc' ? lc(tok.text) : tok.text);
+    return e(mod === 'lc' ? lc(tok.text) : tok.text);
   });
   if (/\{[^}\s]*\}/.test(out.replace(/<[^>]+>/g, ''))) throw new Error(`[tokens] ${source}: нераспознанный токен в «${out.slice(0, 80)}»`);
   return out;

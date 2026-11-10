@@ -274,10 +274,11 @@
   review: legal
   q: Какая гарантия на дом и квартиру?
   a: >-
-    По договору: на дом — {company.warranty.structureYears|год,года,лет}, на инженерное оборудование —
-    {company.warranty.equipmentYears|год,года,лет}, на отделку — {company.warranty.finishYears|год,года,лет}. Закон требует не
-    меньше {company.warranty.lawMin.1}, {company.warranty.lawMin.2} и {company.warranty.lawMin.3} года. Срок отсчитывают с передачи
-    квартиры, для оборудования — с первого передаточного акта в доме.
+    По договору участия в долевом строительстве: на дом — {company.warranty.structureYears|год,года,лет}, на инженерное
+    оборудование — {company.warranty.equipmentYears|год,года,лет}, на отделку — {company.warranty.finishYears|год,года,лет};
+    закон требует не меньше {company.warranty.lawMin.1}, {company.warranty.lawMin.2} и {company.warranty.lawMin.3} года.
+    Гарантия застройщика по договору купли-продажи в сданных домах — те же сроки. Отсчёт — с передачи квартиры, для
+    оборудования — с первого передаточного акта в доме.
 
 - id: q33
   group: sroki

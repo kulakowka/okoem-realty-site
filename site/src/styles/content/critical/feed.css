@@ -1,7 +1,8 @@
 /* Лента T21 (и T21p) и журнал T23 — критический CSS (инлайн; 20 §20.17, 30 §30.9.3): чипы рубрик на :has() без JS,
    первая карточка ≥ 64em — на 2 колонки и строго крупнее прочих (LCP, D113), раскладка — `leadLayout()` в articles.ts:
-   `wide` — 2 колонки × 1 ряд (кадр и текст рядом), `block` — 2 × 2 (кадр растягивается до высоты двух соседних
-   карточек), `row` — во всю ширину (кадр на 2 колонки, текст в третьей). Плитка и строка NewsCard — в site.css.
+   `wide` — 2 колонки × 1 ряд (кадр и текст рядом), `block` — 2 × 2 (текст над кадром, кадр тянется до высоты двух
+   соседних карточек: заголовок — в первом экране и на 1280 × 800), `row` — во всю ширину (кадр на 2 колонки, текст в
+   третьей). Плитка и строка NewsCard и правило «без сироты» 37.5–64em — в site.css.
    Порядок слоёв — первой строкой: на /novosti/ импорт страницы встаёт в инлайн раньше reset.css каркаса (Base — внутри
    NewsPage), и без неё components оказался бы слабее reset (60 §60.7; так же critical/listing.css catalog). */
 @layer reset, tokens, base, layout, components, utilities;
@@ -25,6 +26,10 @@
   .news-journal {
     padding-block-end: var(--section-y);
   }
+  /* Кадр плитки рубрики (NewsCard `kindTile`) — только в режиме «рубрика выбрана» на мобайле: скрытый lazy не грузится */
+  .news-card__kind {
+    display: none;
+  }
 
   /* Мобайл, рубрика выбрана: плитка 4:3 — первая видимая карточка, а не первая в DOM (она может быть скрыта) */
   @media (width < 37.5em) {
@@ -38,6 +43,15 @@
       --nc-lead: initial;
       padding-block-start: 0;
       border: 0;
+    }
+    .news-feed:has([value='construction']:checked) .news-list > :nth-child(1 of .news-list__item--construction) .news-card__kind,
+    .news-feed:has([value='sales']:checked) .news-list > :nth-child(1 of .news-list__item--sales) .news-card__kind,
+    .news-feed:has([value='company']:checked) .news-list > :nth-child(1 of .news-list__item--company) .news-card__kind {
+      display: block;
+    }
+    /* у плитки рубрики — свой кадр (kindTile): кадр строки скрыт; у первой карточки ленты кадр один */
+    .news-feed:has([name='rubrika']:not([value='all']):checked) .news-card:has(> .news-card__kind) > .news-card__media:first-child {
+      display: none;
     }
     .news-feed:has([value='construction']:checked)
       .news-list
@@ -100,17 +114,21 @@
     .news-list--row > :first-child .news-card__media {
       grid-column: span 2;
     }
-    /* block: кадр не меньше 4:3 и тянется до высоты двух соседних карточек — без пустоты под текстом */
+    /* block: текст над кадром (заголовок — в первом экране: под ним кадр высотой в две соседние карточки), кадр
+       тянется до низа ячейки — без пустоты под текстом; не ниже 3:5 ширины */
     .news-list--block > :first-child .news-card {
       display: flex;
       flex-direction: column;
       block-size: 100%;
       container-type: inline-size;
     }
+    .news-list--block > :first-child .news-card__body {
+      order: -1;
+    }
     .news-list--block > :first-child .news-card__media {
       flex: 1 0 auto;
       aspect-ratio: auto;
-      min-block-size: 75cqi;
+      min-block-size: 60cqi;
     }
     /* кадр — по боксу (cover), а не по своей высоте 4:3: иначе под ним оставался фон бокса */
     .news-list--block > :first-child .news-card__media img {
@@ -131,6 +149,9 @@
     .news-feed:has([name='rubrika']:not([value='all']):checked) .news-list > :first-child .news-card__media {
       grid-column: auto;
       aspect-ratio: 4 / 3;
+    }
+    .news-feed:has([name='rubrika']:not([value='all']):checked) .news-list > :first-child .news-card__body {
+      order: 0;
     }
     .news-sub__inner {
       display: grid;
