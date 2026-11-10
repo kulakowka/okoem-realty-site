@@ -2,6 +2,56 @@
 
 > Гейты SPEC §6.3–6.5 по `dist`. Этап 1 — `seo-assert`, `link-graph`, `uniqueness`, `feeds-assert`, `seo-lock` (+ `[url-lock]`), образец `seo/fixtures/yml-sample.xml`, `e2e/seo/**`. Этап 2 — `lint-ads`, `lint-content`, `qa/{iptc,pdf,storage}-check`, `e2e/legal/**`. Ядро — SPEC §6.3–6.5, §7.2; модули — `50-seo.md` §50.3–§50.14, `70-legal.md` §70.3–§70.15 (D7, D11, D33, D37, D60, D62, D79–D86, D89, D90, D92–D94, D101, D105, D106). Пути — от `site/`. Порт зоны — 4412, `astro dev` — 4312.
 
+## Ревью r2 (10.11.2026): правки по `docs/reviews/zone-qa-gates-r2-{spec,adversary}.md`
+
+### Итог
+
+| Проверка | Итог |
+|---|---|
+| `git merge main` | ✅ без конфликтов (синк plans `5e8ec6f`) |
+| `astro check` | ✅ 0 / 0 / 0 (360 файлов) |
+| vitest | ✅ своих 8 файлов — 590 ✓ (seo-assert 138, lint-ads 224, feeds-assert 91, link-graph 33, uniqueness 30, lint-content 57, seo-lock 9, `qa/known` 8); весь проект (accept) — 83 файла, 3 087 ✓ · 3 skip |
+| Мутанты | `mutants.json` 236 (было 178): + 58 r2·10.11 — 14 живых ревью и ветки нового кода; 16 устаревших anchor (код переписан) переведены на новый. Прогон `mutate.mjs --manual --grep 10.11` по гейтам: lint-ads/lint-content 35 из 35, uniqueness/link-graph/feeds-assert 61 из 61, seo-assert/seo-lock 32 из 32 (переписанные oneTruth, countFrom и все r2·10.11; новый `--tests` — по своим тестам гейта) — **живых 0**. Новое в `mutate.mjs`: `--grep 'a\|b'`, `--tests` |
+| Витрина `/dev/qa-gates/` (astro dev 4312; 360 и 1440, глазами) | ✅ 10 гейтов, без ошибок рендера; переполнения нет |
+| Гейты по сборкам зон (`--zone z --root .wt/z/site`) | новых ложных ✗ 0: seo-assert lot/catalog/complex/buy/content/convert/core/data/main — 0 ✗ кроме canonical lot (core); lint-ads 8 сборок — 0 ✗; link-graph 5 — 0 ✗ (lot: 27 △ «T05 типа» — ждёт D); feeds-assert data — 0 ✗ (627 офферов, голова описания целиком) |
+| e2e по сборкам зон | lot (QA_DELIVERED lot): mortgage 11 + installment 8 ✗ → skip «заглушка buy (D125)»; print — 11 ✗ остались только каркаса core (`.demo-bar` и демо-строка в печати), `[data-ad]` заглушки не сверяется. convert: `legal/forms` 14 из 14 ✓ (360 и 1440) (было 4 ✗ на `/zapis-na-prosmotr/` — шрифт после «спасибо»), `legal/dates` ✓ |
+| zone-guard qa-gates | ✅ 27 файлов, меток TODO 0, ждут зону 0 |
+| Accept | ✅ `03edd98` — verify --zone зелёный за 569 с: check 0/0/0, unit 3 087 из 3 090, e2e 26 спеков ✓ 101 · ✗ 27 известных (known.json, чужие) · skip 4 167, storage-check △ 2 |
+
+### По находкам (нумерация оркестратора, 15)
+
+| № | Находка | Итог |
+|---|---|---|
+| 1 | P1 e2e mortgage/installment не знают заглушку `<Raschet>` (D125) | ✅ `stubAt(url, pred)` в `e2e/legal/legal-ctx.ts`: `loadStubs(QA_ROOT ‖ эта копия, зона)` + `isIntegrated()`; зона — `QA_ZONE` или по `QA_DELIVERED` (`zoneOfEnv()`, seo-assert). Блок в заглушке чужой зоны — `test.skip` «заглушка buy (D125, buy/Raschet.astro)», на интеграции — проверка. mortgage (и Г1 — тот же спек), installment — skip; print — `[data-ad]` в печати и строка «Расчёт ипотеки — …» не сверяются (аннотация `qa-pending`). Тест (`stubOfHtml`): Raschet с меткой buy — причина; без метки, своя зона, интеграция, свой блок рядом с заглушкой — проверка. `.builds/lot`: 19 ложных ✗ → 0 |
+| 2 | P1 forms.spec считает статику | ✅ `carriesData(req, origin)` (lint-ads): метод ≠ GET; fetch, xhr, ping, beacon, eventsource, websocket; другой origin; переход документа с query; `data:`/`blob:` — не сеть. Плюс `page.on('websocket')` и 450 мс после `lead:stub` (отложенный `sendBeacon`). Тест: шрифт, картинка, CSS, `/spasibo/` — нет; fetch, xhr, beacon POST, пиксель чужого origin, ws, eventsource, переход `?phone=` — да |
+| 3 | P2 `[must-link]` T07 «T05 типа», T09 «корпуса с ≥ 1 свободной» | ✅ T09/T09k — T09k корпусов, где есть лот в продаже (`lotsOf` data), кроме своего — ✗-правило (проба: снять ссылку на k3 — ✗). T07 → T05 типа по `planTip()` — правило есть, △ «ждёт D ядра» (`WAIT_T07_T05`) до буквы: на `.builds/lot` — 27 △ из 50 T07 (inbox core) |
+| 4 | P2 «одна правда»: лот, ZhkCard, asOf, «до» | ✅ каждая `[data-price]` со ссылкой на лот (`data-lot`, строка `<tr>` со ссылкой на страницу лота; на T08 — секция hero и бар `nav.mobile-bar`) — по lotView: цена; `<del>`/`*old` — priceOld; ₽/м² — ppm (`ppmText`: тыс. = round); в шапке лота после первой цены — и суммы опций отделки (20 §20.4). ZhkCard — на любой странице. asOf — Dz price положительно, «на {дата}» у `[data-count]` и его абзаца (70 §70.3.3), «По данным на {дата}» (70 §70.14.6). `countFrom` — «от» и «до», «в N ЖК» — по числу ЖК выдачи. Пробы на клоне `.builds/lot` k1-14: бар 27 799 110 — ✗, ₽/м² 333 — ✗, строка «на других этажах» — ✗, description −1 млн — ✗, Dz «01.11.2026» — ✗, B20 — △ (LotCard — заглушка catalog, D125) |
+| 5 | P2 тексты content: `/taunhausy/`, `[facet-text]` | ✅ одна функция `textSource(x, slugOf)` — файл, ключ landings и минимум — для `[words]`, `[text]` и `[facet-text]`: фасет — `row.facet`, иначе последний сегмент пути (`/taunhausy/` → `taunhausy.md`, было `pages/kvartiry/.md`); T05t — `landings.taunhausy`. Ожидание — одно `ownerWait()` (владелец файла по zones.json, интеграция), и у `[facet-text]` (было только `!ready.content`) |
+| 6 | P2 заголовки `legal/dates` зависят от сборки | ✅ эталон — «{ключ} · {момент}»; прочие страницы с датами — один тест на момент «прочие страницы с датами (до 6) · {момент}», URL — в тексте ошибки (`expect.soft`). Список тестов от сборки не зависит; записей `[fuse]` в known.json нет |
+| 7 | P2 `[ad-disclosure]`: состояния только на 360 и 1440 | ✅ на 390, 768, 1280 — худшее «комбо + ошибка» со всеми проверками замера (кегли, полосы, ПСК, порядок); полная матрица и предел высоты — 360 и 1440 (пределы 70 §70.4.6 заданы только для них); `test.slow()` |
+| 8 | P1 uniqueness: копии и уникальность — только △ | ✅ «копия» — `pend(a)` (только шаблон). `[words]`/`[text]` — △, пока текста content (`textSource`) нет или в нём меньше `need` слов и файл чужой зоны до интеграции; причина по факту («нет текста zhk/tihiy-zaton.md landings.studii — ждёт content», «в zhk/… 120 слов < 500 — ждёт content»); текст есть и полон — ✗ и до интеграции; своя зона (content) — ✗. Тест: копия T05 при `ready.content = false` — ✗, несданный шаблон — △. На сборках зон ложных ✗ 0 (тексты content в main ещё нет) |
+| 9 | P1 14 живых мутантов из 30 | ✅ все 14 — в `mutants.json` и убиты граничными тестами; «квиз при n ≥ 8» — эквивалентный (min(23, n) = min(24, n) при n ≤ 23): условие убрано — `Math.min(quiz ? 23 : 24, n)`, вместо него мутант «квиз не учитывается». Плюс мутанты каждой новой ветки r2·10.11; 16 устаревших anchor каталога (код переписан) переведены на новый код. Образец фида — по выходу генератора data: `sales-agent/url`, голова описания как `lotDescription()` |
+| 10 | P2 «одна правда» — пропуски | ✅ T08: суммы ₽ description = price/priceOld, бар; «Сравнение ЖК» (`cat-table--zhk` T02/T15/T16) — квартиры, «от X», data-price строки ЖК × фасет страницы; сводка портфеля T01/T02 (`[data-count]` со всеми очередями в продаже) — число, пара «квартир и таунхаусов», data-count; Dz price — положительная проверка asOf (5 пропущенных форм — ✗). Пробы: catalog `/kvartiry/1-komnatnye/` «от 10,8» и «47» — ✗; complex `/zhk/` «672 в продаже» — ✗ |
+| 11 | P2 хрупкий разбор чисел | ✅ `countOf()`: «N квартир и M таунхаусов» в любом порядке — сумма (одно слово дважды — не пара), иначе первое число с разрядами; `countFrom` — то же + «до» + «в N ЖК». «236 в продаже · 2 очереди» → 236, «1 236» → 1 236, «2 таунхауса и 11 квартир» → 13 |
+| 12 | P2 feeds-assert: факты подстрокой | ✅ `wordIn()`: граница у края факта на букве или цифре; участок ТХ «участок S сот.»; при верном хвосте — голова целиком = `descHead()` (формат `lotDescription()` data), сообщение — с первого расхождения; `available` — только `true` или без атрибута. Пробы на клоне `.builds/data`: корпус 7→77, этаж 4→14, блок Т6→Т66, участок 3,08→13,08, «и МКАД», `available="0"` — 6 из 6 ✗; настоящий фид — 0 ✗ |
+| 13 | P2 признак формы заявки обходится, три реализации | ✅ один `isLeadForm` lint-ads — и в e2e: формы — по живому DOM (`page.content()` → номера среди `querySelectorAll('form')`), диалог — по его `outerHTML`. «Поиск» снимается только без ПДн; `type=search` — по признакам; подписи + «Ваш номер», WhatsApp/Telegram/Viber/мессенджер; «+7 …» в подсказке; autocomplete — любой токен (`section-x tel`, `billing tel`); имя + whatsapp, telegram, viber, middlename, patronymic. 7 проб ревью — ✗ (тест); сборки зон — новых ✗ 0 |
+| 14 | P2 цена в `<template>` вне карточек | ✅ оба пути: lint-ads — цена в шаблоне вне `E2E_CLONES` (tpl-lot-tile, tpl-cmp-h, tpl-flt-sum) — △ до интеграции, на ней ✗; `clones.spec` T15q — все клоны после фильтра, не только карточки (SSR-узлы отмечены на `readyState = interactive` — до module-скриптов) |
+| 15 | P2 мелочи | ✅ `XML_DECL` — имя кодировки без учёта регистра (utf-8 — ✓, UTF-16 — ✗); `newsDate` — по frontmatter `slug` (кэш на root), шкала T01 одна: даты content у всех новостей, иначе lastmod у всех; `distFiles()`/`distPages()` — пусто только при `--list`, иначе ошибка «нет сборки …» |
+
+### Решения (r2·10.11)
+
+1. **Поиск с признаком ПДн — форма заявки** (name="name", «Ваш телефон» в `role=search` — тоже): исключение «поиск» — только для форм без ПДн. Тесты r1 на «поиск с name=name — не заявка» переписаны.
+2. **Текст content есть и полон — ✗ `[words]`/`[text]` зоне страницы и до интеграции**; нет или короче минимума — △ до интеграции у не-владельца файла. Копия — ✗ всегда (кроме несданного шаблона).
+3. **T07 → «T05 типа» — △ до D** (50 §50.12 ↔ 20 §20.9; inbox core).
+4. **`[ad-disclosure]`: 5 ширин × худшее состояние**, полная матрица — 360 и 1440 (там же пределы высоты 70 §70.4.6); D не нужен.
+5. **e2e без сборки — ошибка**, пусто только при `--list`.
+
+### Входящие (ревью r2·10.11)
+
+- **ревью qa r2 (adversary) — `e2e/seo` без dist, заголовки `legal/dates`:** (1) сделано в r1·10.11, теперь строже (п. 15); (2) сделано (п. 6).
+- **data — `[legend-sync]` L17 = 3,15:** к сведению, правок нет: `feeds-assert` сверяет `ceiling-height` с данными.
+- **Отправлено:** qa (`QA_ZONE` в env шага e2e verify — точнее `QA_DELIVERED` для зон без эталонов), core (T07 → T05 типа в гейте △ до буквы).
+
 ## Ревью r1 (10.11.2026): правки по `docs/reviews/zone-qa-gates-r1-{spec,adversary}.md`
 
 ### Итог
@@ -385,3 +435,5 @@ BASE_URL=https://localhost:4412 OUT_DIR=../.builds/qa-gates npx playwright test 
 - accept 2026-11-03 23:53 · `0b1b0a5` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-10 12:50 · `69e43a0` · verify --zone qa-gates: ✅ зелёный (dist-report/verify.md)
+
+- accept 2026-11-10 15:02 · `03edd98` · verify --zone qa-gates: ✅ зелёный (dist-report/verify.md)
