@@ -1,20 +1,22 @@
 // Подписи помещений (30 §30.14.1, D90, D110 п. 4): только название, Onest 500, в наибольшем прямоугольнике
-// помещения. Для каждого --plan-k (1,16 · 1 · 0,62 · 0,45) — лучшая форма: строка → две строки по дефису или пробелу
-// («Кухня-» / «гостиная») → номер 600 в круге 20 px (строка — в HTML-экспликации). Форма «влезает», если её блок
-// с полем и подложкой стоит внутри помещения и не заходит в квадраты открывания дверей (ревью фундамента P2-15);
-// мебель — мягкое препятствие (подложка перекрывает её линии). Стала доступна лучшая форма при меньшем k — новый
+// помещения. Для каждого --plan-k (PLAN_K) — лучшая форма: строка → две строки по дефису или пробелу
+// («Кухня-» / «гостиная») → номер 600 в круге 20 px (строка — в HTML-экспликации) → номер без круга → тот же номер
+// на выноске: круг в другом помещении, линия в своё (ревью plans r2 P1-1: помещения без номера быть не должно). Форма
+// «влезает», если её блок с полем и подложкой стоит внутри помещения и не заходит в квадраты открывания дверей (ревью
+// фундамента P2-15); мебель — мягкое препятствие (подложка перекрывает её линии), а сдвинутая мебелью подпись знает
+// своё место без мебели (`free`: слой «Мебель» выключен — plan.css). Стала доступна лучшая форма при меньшем k — новый
 // элемент со своим диапазоном видимости `show`, прежний в этом диапазоне скрыт (CSS — plan.css, классы plan-v-*).
 // Метрики — TTF через fontkit (D75): решение одинаково на сборке, в тесте и в PNG.
 import type { PlanGeometry } from '../../types/catalog.ts';
-import { bbox, inflate, largestRect, rectCenter, rectH, rectsOverlap, rectW, type Rect } from './geometry.ts';
+import { bbox, inflate, largestRect, rectCenter, rectH, rectsOverlap, rectW, type Rect, type XY } from './geometry.ts';
 import { measure } from './fonts.ts';
 import { symbolRect } from './symbols.ts';
 import { swingRects } from './walls.ts';
 import { PLAN_K } from './scale.ts';
 
 /**
- * Диапазоны контейнера, где элемент виден: бит i — PLAN_K[i] (1 — < 290 px, 2 — 290–479, 4 — 480–719, 8 — ≥ 720).
- * Биты идут подряд (1, 3, 7, 15, 2, 6, 14, 4, 12, 8).
+ * Диапазоны контейнера, где элемент виден: бит i — PLAN_K[i] (1 — < 290 px, 2 — 290–479, 4 — 480–599, 8 — 600–719,
+ * 16 — ≥ 720). Биты идут подряд (1, 3, 7, 15, 31, 2, 6, …).
  */
 export type Show = number;
 export const SHOW_ALL: Show = (1 << PLAN_K.length) - 1;
@@ -40,6 +42,11 @@ export interface Label {
   fs?: number;
   /** поворот −90° вокруг (x, cy) — узкое высокое помещение (PNG) */
   rot?: { cx: number; cy: number };
+  /**
+   * Место без мебели (слой «Мебель» выключен, ревью plans r2 P2-4): сдвиг блока, мм, если мебель увела подпись от
+   * центра помещения; при выключенном слое подпись встаёт в box + free
+   */
+  free?: [number, number];
   show: Show;
 }
 export interface Marker {
@@ -52,12 +59,17 @@ export interface Marker {
   base: number;
   box: Rect;
   show: Show;
+  /** номер без круга (узкое помещение): r = 0, box — строка с подложкой */
+  plain?: true;
+  /** выноска: круг стоит в помещении host, линия — от центра круга к точке lead в своём помещении, мм */
+  lead?: XY;
+  host?: string;
 }
 export interface LabelLayout {
   fs: number;
   labels: Label[];
   markers: Marker[];
-  /** помещения без подписи в диапазоне show: не влез даже уменьшенный номер (строка — в экспликации) */
+  /** помещения без подписи в диапазоне show: не нашлось места и для выноски (тест: пусто у всех планов) */
   bare: { room: string; show: Show }[];
 }
 export interface LabelOptions {
@@ -105,6 +117,11 @@ export function splitName(name: string): [string, string] | null {
   return null;
 }
 
+/**
+ * Сдвиг подписи мебелью (доля меньшей стороны помещения), с которого у неё есть место без мебели (free): +1 узел на
+ * подпись, бюджет инлайна — 120 (D77)
+ */
+const FREE_MIN = 0.15;
 /** Межстрочное расстояние двухстрочной подписи, доля кегля */
 export const LINE = 1.15;
 
@@ -189,6 +206,9 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
   const labels: Label[] = [];
   const markers: Marker[] = [];
   const bare: LabelLayout['bare'] = [];
+  /** помещения, которым нужен номер на выноске (номер — сквозной по порядку помещений) */
+  const needs: { room: string; n: number; show: Show }[] = [];
+  let count = 0;
   const toLabel = (room: PlanGeometry['rooms'][number], p: Pick, show: Show) =>
     place(room.id, room.name, p.f, p.spot.at[0], p.spot.at[1], p.k, o.fs, pad, show);
 
@@ -212,40 +232,81 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
     }
 
     // инлайн: форма по каждому k; меньше k — форма не хуже, новый элемент — только если стала лучше. Номер — круг
-    // 20 px, в тесном помещении — меньше (до 14 px, у двузначного — 18 px); не влез и такой — без подписи при этом k
+    // 20 px, в тесном помещении — меньше (до 14 px, у двузначного — 18 px); не влез и такой — тот же номер на выноске
     const fs = forms(o.fs, false);
     const side = Math.min(rectW(area), rectH(area));
     // у номера k — наибольший в его диапазоне (тот, при котором он появился): место — под круг 2r·k
-    type El = { kind: 'label'; p: Pick; show: Show } | { kind: 'marker'; r: number; k: number; show: Show } | { kind: 'none'; show: Show };
+    type El =
+      | { kind: 'label'; p: Pick; show: Show }
+      | { kind: 'marker'; r: number; k: number; show: Show }
+      | { kind: 'num'; at: [number, number]; show: Show }
+      | { kind: 'lead'; show: Show };
     const els: El[] = [];
+    const nextN = count + 1;
+    // номер без круга (12/600 с подложкой): узкое помещение, где круг 14–18 px не встаёт (ревью plans r2 P1-1)
+    const num = measure(String(nextN), o.fs, 600);
+    const halo = HALO_PX / o.scale;
+    const numAt = (k: number): [number, number] | null => {
+      const [w, h] = [(num.w + 2 * halo) * k, (num.cap + 2 * halo) * k];
+      if (w > rectW(area) || h > rectH(area)) return null;
+      const s = bestSpot(area, w, h, hard, soft, k);
+      return s.hard === 0 ? s.at : null;
+    };
     PLAN_K.forEach((k, i) => {
       const bit = 1 << i;
       const p = pick(fs, area, k, pad, hard, soft);
       const r = Math.min(mr, side / (2 * k) - 0.5 / o.scale);
-      const markerOk = r >= markerMin(markers.length + 1) / 2 / o.scale;
+      const markerOk = r >= markerMin(nextN) / 2 / o.scale;
       const prev = els.at(-1);
+      const at = !p && !markerOk && (!prev || prev.kind === 'lead') ? numAt(k) : null;
       if (p && (!prev || prev.kind !== 'label' || p.rank < prev.p.rank)) els.push({ kind: 'label', p, show: bit });
       else if (prev && (prev.kind === 'label' || prev.kind === 'marker')) prev.show |= bit;
       else if (markerOk) els.push({ kind: 'marker', r, k, show: bit });
+      else if (prev?.kind === 'num') prev.show |= bit;
+      else if (at) els.push({ kind: 'num', at, show: bit });
       else if (prev) prev.show |= bit;
-      else els.push({ kind: 'none', show: bit });
+      else els.push({ kind: 'lead', show: bit });
     });
+    const n = els.some((e) => e.kind !== 'label') ? ++count : 0;
     for (const el of els) {
-      if (el.kind === 'none') {
-        bare.push({ room: room.id, show: el.show });
+      if (el.kind === 'lead') {
+        needs.push({ room: room.id, n, show: el.show });
         continue;
       }
       if (el.kind === 'label') {
-        labels.push(toLabel(room, el.p, el.show));
+        const l = toLabel(room, el.p, el.show);
+        // место без мебели: тот же блок, только двери — если мебель увела подпись заметно (FREE_MIN)
+        const [w, h] = extent(el.p.f).map((v) => (v + 2 * pad) * el.p.k) as [number, number];
+        const bare = bestSpot(area, w, h, hard, [], el.p.k);
+        const d: [number, number] = [bare.at[0] - el.p.spot.at[0], bare.at[1] - el.p.spot.at[1]];
+        if (bare.hard === 0 && Math.hypot(d[0], d[1]) > FREE_MIN * side) l.free = d;
+        labels.push(l);
         continue;
       }
-      const d = 2 * el.r * el.k;
-      const s = bestSpot(area, Math.min(d, rectW(area)), Math.min(d, rectH(area)), hard, soft);
+      if (el.kind === 'num') {
+        const [cx, cy] = el.at;
+        const [hw, hh] = [num.w / 2 + halo, num.cap / 2 + halo];
+        const base = textBox(String(n), o.fs, cx, cy, 600).base;
+        markers.push({
+          room: room.id,
+          n,
+          x: cx,
+          y: cy,
+          r: 0,
+          base,
+          box: { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh },
+          show: el.show,
+          plain: true,
+        });
+        continue;
+      }
+      const dm = 2 * el.r * el.k;
+      const s = bestSpot(area, Math.min(dm, rectW(area)), Math.min(dm, rectH(area)), hard, soft);
       const [cx, cy] = s.at;
-      const t = textBox(String(markers.length + 1), o.fs, cx, cy, 600);
+      const t = textBox(String(n), o.fs, cx, cy, 600);
       markers.push({
         room: room.id,
-        n: markers.length + 1,
+        n,
         x: cx,
         y: cy,
         r: el.r,
@@ -275,7 +336,118 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
       else labels.push((cur = place(outdoorId(i), name, p.f, p.spot.at[0], p.spot.at[1], k, o.fs, pad, 1 << bit)));
     });
   });
+
+  // выноски — когда все подписи и номера на местах: круг не задевает их (в обоих положениях подписи), линия — их блоки
+  for (const need of needs) {
+    const m = leader(g, need, labels, markers, { r: mr, scale: o.scale, fs: o.fs, hard, soft });
+    if (m) markers.push(m);
+    else bare.push({ room: need.room, show: need.show });
+  }
   return { fs: o.fs, labels, markers, bare };
+}
+
+/** Видимые при k блоки подписей (оба положения — с мебелью и без) и номеров, мм */
+function boxesAt(labels: readonly Label[], markers: readonly Marker[], k: number, bit: number): Rect[] {
+  const out: Rect[] = [];
+  for (const l of labels) {
+    if (!(l.show & bit)) continue;
+    const b = scaleBox(l.box, k, l.origin);
+    out.push(b);
+    if (l.free) out.push({ x0: b.x0 + l.free[0], x1: b.x1 + l.free[0], y0: b.y0 + l.free[1], y1: b.y1 + l.free[1] });
+  }
+  for (const m of markers) if (m.show & bit) out.push(scaleBox(m.box, k));
+  return out;
+}
+
+/** Отрезок a–b пересекает прямоугольник (Лианг — Барски) */
+function segHits(a: XY, b: XY, r: Rect): boolean {
+  let [t0, t1] = [0, 1];
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  for (const [p, q] of [
+    [-dx, a[0] - r.x0],
+    [dx, r.x1 - a[0]],
+    [-dy, a[1] - r.y0],
+    [dy, r.y1 - a[1]],
+  ] as const) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/**
+ * Номер на выноске (30 §30.14.1 «не влезает — номер … + строка экспликации»; ревью plans r2 P1-1): круг 20 px (в
+ * тесноте — 14 / 18) в другом помещении (не лестница) — вне дверей, подписей и номеров при каждом k своего диапазона;
+ * линия 1 px от центра круга к ближней точке средней линии своего помещения. Цена — длина линии; не холл, мебель под
+ * кругом и линия через чужую подпись — дороже. Нет места — null (помещение остаётся без номера; тест ловит)
+ */
+function leader(
+  g: PlanGeometry,
+  need: { room: string; n: number; show: Show },
+  labels: readonly Label[],
+  markers: readonly Marker[],
+  o: { r: number; scale: number; fs: number; hard: readonly Rect[]; soft: readonly Rect[] },
+): Marker | null {
+  const room = g.rooms.find((x) => x.id === need.room);
+  if (!room) return null;
+  const ks = PLAN_K.flatMap((k, i) => (need.show & (1 << i) ? [[k, 1 << i] as const] : []));
+  const kMax = Math.max(...ks.map(([k]) => k));
+  const own = largestRect(room.poly);
+  const half = Math.min(rectW(own), rectH(own)) / 2;
+  const mid = { x0: own.x0 + half, x1: own.x1 - half, y0: own.y0 + half, y1: own.y1 - half };
+  const target = ([x, y]: XY): XY => [Math.min(mid.x1, Math.max(mid.x0, x)), Math.min(mid.y1, Math.max(mid.y0, y))];
+  const gap = 1 / o.scale;
+  const steps = 12;
+  let best: { c: XY; p: XY; host: string; r: number; cost: number } | null = null;
+  // круг 20 px, в тесноте — до наименьшего (14 / 18 px); линия через чужую подпись — дороже (подложка её прерывает)
+  for (const r of [o.r, Math.min(o.r, markerMin(need.n) / 2 / o.scale)]) {
+    if (best) break;
+    for (const host of g.rooms) {
+      if (host.id === room.id || host.type === 'stair') continue;
+      const a = inflate(largestRect(host.poly), -(r * kMax + gap));
+      if (a.x0 > a.x1 || a.y0 > a.y1) continue;
+      const hall = host.type === 'hall' || host.type === 'corridor';
+      for (let i = 0; i <= steps; i++)
+        for (let j = 0; j <= steps; j++) {
+          const c: XY = [a.x0 + (rectW(a) * i) / steps, a.y0 + (rectH(a) * j) / steps];
+          const p = target(c);
+          const len = Math.hypot(p[0] - c[0], p[1] - c[1]);
+          const disc = inflate({ x0: c[0], x1: c[0], y0: c[1], y1: c[1] }, r);
+          let cost = len * (hall ? 1 : 1.4) + (hits(disc, o.soft) / (4 * r * r)) * 4 * r;
+          if (best && cost >= best.cost) continue;
+          let ok = true;
+          for (const [k, bit] of ks) {
+            const box = inflate({ x0: c[0], x1: c[0], y0: c[1], y1: c[1] }, r * k);
+            if (o.hard.some((z) => rectsOverlap(z, box))) ok = false;
+            const others = boxesAt(labels, markers, k, bit);
+            if (others.some((b) => rectsOverlap(inflate(b, gap), box))) ok = false;
+            if (!ok) break;
+            cost += others.filter((b) => segHits(c, p, b)).length * 8 * r;
+          }
+          if (ok && (!best || cost < best.cost)) best = { c, p, host: host.id, r, cost };
+        }
+    }
+  }
+  if (!best) return null;
+  const [cx, cy] = best.c;
+  return {
+    room: room.id,
+    n: need.n,
+    x: cx,
+    y: cy,
+    r: best.r,
+    base: textBox(String(need.n), o.fs, cx, cy, 600).base,
+    box: { x0: cx - best.r, x1: cx + best.r, y0: cy - best.r, y1: cy + best.r },
+    show: need.show,
+    lead: best.p,
+    host: best.host,
+  };
 }
 
 /** id подписи наружного в раскладке: «out-0» — по индексу в g.outdoor */
@@ -323,9 +495,9 @@ export function scaleBox(b: Rect, k: number, origin: readonly [number, number] =
   return { x0: ox + (b.x0 - ox) * k, x1: ox + (b.x1 - ox) * k, y0: oy + (b.y0 - oy) * k, y1: oy + (b.y1 - oy) * k };
 }
 
-/** Буквы диапазонов в классах plan-v-*: x — < 290, n — 290–479, m — 480–719, w — ≥ 720 */
-const RANGE = 'xnmw';
-/** Класс диапазона видимости инлайна (plan.css): «plan-v-nm» — 290–719; все диапазоны — без класса */
+/** Буквы диапазонов в классах plan-v-*: x — < 290, n — 290–479, m — 480–599, l — 600–719, w — ≥ 720 */
+export const RANGE = 'xnmlw';
+/** Класс диапазона видимости инлайна (plan.css): «plan-v-nm» — 290–599; все диапазоны — без класса */
 export function showClass(show: Show): string {
   const bits = [...RANGE].map((_, i) => (show >> i) & 1);
   const first = bits.indexOf(1);

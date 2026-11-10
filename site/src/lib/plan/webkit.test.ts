@@ -1,7 +1,8 @@
 // Инлайн-план в WebKit (ревью plans r1 P0-1): WebKit не знает transform-box: fill-box у <text> и масштабировал
 // подписи к началу координат — «Спальня» уезжала в кухню. Подписи и числа размеров теперь — <text> в группе
-// translate(центр). Проверка в настоящем WebKit (Playwright): центр каждой видимой подписи — внутри своего
-// помещения (наружного) при боксах 288, 328, 512, 755 (--plan-k 1,16 · 1 · 0,62 · 0,45), центр числа размера — у своей точки.
+// translate(центр). Проверка в настоящем WebKit (Playwright): центр каждой видимой подписи и номера без круга — внутри
+// своего помещения (наружного) при боксах 288, 328, 512, 656, 755 (--plan-k 1,16 · 1 · 0,62 · 0,52 · 0,45), центр
+// числа размера — у своей точки.
 // Нет бинаря WebKit (`npx playwright install webkit`) — тест пропущен.
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -31,17 +32,19 @@ const BOXES = [
   [288, PLAN_K[0]],
   [328, PLAN_K[1]],
   [512, PLAN_K[2]],
-  [755, PLAN_K[3]],
+  [656, PLAN_K[3]],
+  [755, PLAN_K[4]],
 ] as const;
 const cases = planIds().flatMap((id) => (readPlan(id) as PlanFile).levels.map((g) => ({ id, level: g.level, mirrored: false })));
 cases.push({ id: 'L04', level: 1, mirrored: true });
 
 interface Shot {
   labels: [number, number][];
+  nums: [number, number][];
   dims: { at: [number, number]; c: [number, number] }[];
 }
 
-describe.skipIf(!hasWebkit)('WebKit: подписи плана на месте при --plan-k 1,16 · 1 · 0,62 · 0,45', () => {
+describe.skipIf(!hasWebkit)('WebKit: подписи плана на месте при --plan-k 1,16 · 1 · 0,62 · 0,52 · 0,45', () => {
   let browser: Browser;
   const shots = new Map<string, Shot>();
   beforeAll(async () => {
@@ -70,14 +73,17 @@ describe.skipIf(!hasWebkit)('WebKit: подписи плана на месте �
       };
       for (const box of document.querySelectorAll<HTMLElement>('.plan-box')) {
         const svg = box.querySelector('svg') as SVGSVGElement;
-        const labels = [...svg.querySelectorAll<SVGTextElement>('text.plan-label')]
-          .filter((t) => getComputedStyle(t).display !== 'none')
-          .map((t) => toUser(svg, t.getBoundingClientRect()));
+        const visible = (sel: string) =>
+          [...svg.querySelectorAll<SVGTextElement>(sel)]
+            .filter((t) => getComputedStyle(t).display !== 'none')
+            .map((t) => toUser(svg, t.getBoundingClientRect()));
+        const labels = visible('text.plan-label');
+        const nums = visible('text.plan-num');
         const dims = [...svg.querySelectorAll<SVGTextElement>('.plan-dims text')].map((t) => {
           const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(t.parentElement?.getAttribute('transform') ?? '') as RegExpExecArray;
           return { at: [Number(m[1]), Number(m[2])] as [number, number], c: toUser(svg, t.getBoundingClientRect()) };
         });
-        res[box.dataset.key as string] = { labels, dims };
+        res[box.dataset.key as string] = { labels, nums, dims };
       }
       return res;
     });
@@ -104,6 +110,14 @@ describe.skipIf(!hasWebkit)('WebKit: подписи плана на месте �
         const [x, y] = (shot.labels[i] as [number, number]).map((v) => v * 10); // единица viewBox — 10 мм
         const a = areaOf(l.room);
         expect(x > a.x0 && x < a.x1 && y > a.y0 && y < a.y1, `${l.room} (${Math.round(x)}, ${Math.round(y)})`).toBe(true);
+      });
+      // номер без круга (ревью plans r2 P1-1) — тоже в своём помещении
+      const nums = lab.markers.filter((m) => m.plain && m.show & bit);
+      expect(shot.nums).toHaveLength(nums.length);
+      nums.forEach((m, i) => {
+        const [x, y] = (shot.nums[i] as [number, number]).map((v) => v * 10);
+        const a = areaOf(m.room);
+        expect(x > a.x0 && x < a.x1 && y > a.y0 && y < a.y1, `${m.room} № ${m.n}`).toBe(true);
       });
       for (const d of shot.dims) expect(Math.hypot(d.c[0] - d.at[0], d.c[1] - d.at[1])).toBeLessThan(lab.fs / 10);
     });

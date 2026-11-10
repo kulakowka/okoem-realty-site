@@ -5,7 +5,8 @@
 //     (или <template id="tpl-{id}">), closedby диалогов (Д), классы <html> (Е), варианты пропсов в классах компонентов
 //     (Г: zhk-card--, lot-card--, plan-card--, hm--, badge--, disclaimer--, zhk--{id}), пути /plans/, /og/, /video/,
 //     спрайт иконок (З), #cell-preview — <section popover="manual">.
-//   node scripts/qa/contract.mjs [--dist dir] [--json file]   код 1 — есть нарушения, строки «✗ …»
+//   · dist --leads (verify — когда convert сдан): у `[commandfor="lead"][value=X]` на странице есть форма X.
+//   node scripts/qa/contract.mjs [--dist dir] [--leads] [--json file]   код 1 — есть нарушения, строки «✗ …»
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -94,12 +95,16 @@ const VALUES = {
   act: ['fav', 'cmp', 'share', 'copy', 'print'],
   reveal: ['up', 'up-1', 'up-2', 'up-3', 'frame', 'draw'],
   load: ['idle', 'visible', 'intent', 'query'],
-  kind: ['article'],
+  kind: ['guide'], // D105, 50 §50.13, 70 §70.9: article[data-kind="guide"] (в §7.3 Е `article` — элемент)
   state: ['ready'],
   store: ['0'],
 };
 /** Атрибуты только на <html> (§7.3 Г, Е) */
 const HTML_ONLY = new Set(['pd-ver', 'ad-ver', 'store']);
+/** Формы без проверки --leads: callback — запасная форма openLead(), viewing — правило 80 §80.1 (e2e) */
+const LEAD_FREE = new Set(['callback', 'viewing']);
+/** Атрибуты на своём элементе (§7.3 Е): data-kind — у <article> гайда (D105) */
+const ON_TAG = { kind: 'article' };
 /** Варианты пропсов в классах компонентов (§7.3 Г): префикс → допустимые модификаторы */
 const VARIANTS = {
   'zhk-card': ['feature', 'grid', 'list', 'compact', 'menu'],
@@ -126,13 +131,24 @@ const isHtmlClass = (/** @type {string} */ c) => HTML_CLASS.has(c) || /^(?:start
  * Нарушения канона в одной странице сборки
  * @param {string} url
  * @param {string} html
+ * @param {{ leads?: boolean }} [o] — leads: формы convert сданы — у каждой `[commandfor="lead"][value=X]` на странице
+ *   есть форма X (`template#tpl-lead-X` или `lead-form.lead--X`), иначе `openLead()` молча откроет callback (ревью core r2);
+ *   `viewing` без формы — правило 80 §80.1 (ссылка /zapis-na-prosmotr/, e2e dialogs.spec), здесь не дублируется
  * @returns {string[]}
  */
-export function checkHtml(url, html) {
+export function checkHtml(url, html, { leads = false } = {}) {
   const out = [];
   const root = parseHtml(html);
   const all = findAll(root, () => true);
   const ids = new Set(all.map((n) => n.attrs.id).filter(Boolean));
+  const leadForms = new Set(
+    all
+      .filter((n) => n.tag === 'lead-form')
+      .flatMap((n) => (n.attrs.class ?? '').split(/\s+/))
+      .filter((c) => c.startsWith('lead--'))
+      .map((c) => c.slice(6)),
+  );
+  const leadSeen = new Set();
   const at = (/** @type {import('./html-tree.mjs').Node} */ n) => `${url} <${n.tag}${n.attrs.id ? `#${n.attrs.id}` : ''}>`;
   for (const n of all) {
     for (const [name, value] of Object.entries(n.attrs)) {
@@ -142,6 +158,16 @@ export function checkHtml(url, html) {
       else if (VALUES[a] && !value.split(/\s+/).every((v) => VALUES[a].includes(v)))
         out.push(`[contract] ${at(n)}: data-${a}="${value}" — не из ${VALUES[a].join('·')}`);
       if (HTML_ONLY.has(a) && n.tag !== 'html') out.push(`[contract] ${at(n)}: data-${a} — только на <html>`);
+      const tag = ON_TAG[/** @type {keyof typeof ON_TAG} */ (a)];
+      if (tag && n.tag !== tag) out.push(`[contract] ${at(n)}: data-${a} — только на <${tag}> (§7.3 Е)`);
+    }
+    const lv = n.attrs.commandfor === 'lead' ? n.attrs.value : undefined;
+    if (leads && lv && !LEAD_FREE.has(lv) && !leadSeen.has(lv)) {
+      leadSeen.add(lv);
+      if (!ids.has(`tpl-lead-${lv}`) && !leadForms.has(lv))
+        out.push(
+          `[contract] ${at(n)}: [commandfor="lead"][value="${lv}"] — на странице нет формы ${lv} (template#tpl-lead-${lv} или lead-form.lead--${lv})`,
+        );
     }
     if (n.tag.includes('-')) {
       const spec = ISLANDS[n.tag];
@@ -178,8 +204,17 @@ export function checkHtml(url, html) {
     }
     if (n.tag === 'use') {
       const href = n.attrs.href ?? '';
-      if (!/^(?:\/_astro\/icons\.[\w-]+\.svg)?#(?:i|brand)-[a-z0-9-]+$/.test(href))
-        out.push(`[contract] ${at(n)}: <use href="${href}"> — не спрайт иконок §7.3 З`);
+      // спрайт иконок или символ плана `#plan` файла /plans/ (карточки 1Э — D98, ревью catalog r1; путь — §7.3 З «Планы»).
+      // ВРЕМЕННО (ревью qa r1 P2-7): символа `#plan` в каноне §7.3 З/Д ещё нет — просьба о строке contracts-v1.N у core
+      // (.builds/inbox/core.md «от qa-gates … п. 8», «от qa: символ плана в §7.3 З»); после строки в §7.3 — снять пометку,
+      // если core откажет — убрать ветку /plans/ и вернуть карточкам `<img>`
+      if (
+        !/^(?:\/_astro\/icons\.[\w-]+\.svg)?#(?:i|brand)-[a-z0-9-]+$/.test(href) &&
+        !/^\/plans\/[a-z]{2}-[a-z0-9-]+\.svg#plan$/.test(href)
+      )
+        out.push(
+          `[contract] ${at(n)}: <use href="${href}"> — не спрайт иконок и не символ плана /plans/…#plan (временно, до строки core в §7.3 З)`,
+        );
     }
   }
   if (!all.some((n) => n.tag === 'main' && n.attrs.id === 'main'))
@@ -187,15 +222,19 @@ export function checkHtml(url, html) {
   return out;
 }
 
-/** Все нарушения сборки: HTML-страницы и имена файлов /plans/, /og/, /video/ */
-export function distIssues(/** @type {string} */ dist) {
+/**
+ * Все нарушения сборки: HTML-страницы и имена файлов /plans/, /og/, /video/
+ * @param {string} dist
+ * @param {{ leads?: boolean }} [o] — см. checkHtml
+ */
+export function distIssues(dist, o = {}) {
   const files = readdirSync(dist, { withFileTypes: true, recursive: true })
     .filter((e) => e.isFile())
     .map((e) => `/${relative(dist, join(e.parentPath, e.name)).replace(/\\/g, '/')}`);
   const out = [];
   for (const f of files) {
     for (const [scope, re] of PATHS) if (scope.test(f) && !re.test(f)) out.push(`[contract] файл ${f} — имя вне §7.3 З`);
-    if (f.endsWith('.html')) out.push(...checkHtml(f.replace(/(^|\/)index\.html$/, '$1'), readFileSync(join(dist, f), 'utf8')));
+    if (f.endsWith('.html')) out.push(...checkHtml(f.replace(/(^|\/)index\.html$/, '$1'), readFileSync(join(dist, f), 'utf8'), o));
   }
   return out;
 }
@@ -205,7 +244,7 @@ if (import.meta.main) {
   const di = argv.indexOf('--dist');
   const dist = di >= 0 ? resolve(SITE, argv[di + 1]) : null;
   if (dist && !existsSync(join(dist, 'index.html'))) throw new Error(`contract: нет ${dist}/index.html`);
-  const issues = dist ? distIssues(dist) : contractIssues();
+  const issues = dist ? distIssues(dist, { leads: argv.includes('--leads') }) : contractIssues();
   for (const e of issues) console.log(`✗ ${e}`);
   console.log(issues.length ? `[contract] нарушений: ${issues.length}` : `[contract] ✓ канон §7.3 соблюдён (${dist ? 'dist' : 'src'})`);
   const ji = argv.indexOf('--json');
