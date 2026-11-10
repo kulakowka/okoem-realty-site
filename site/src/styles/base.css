@@ -116,17 +116,17 @@
     text-decoration: underline 1px;
     text-underline-offset: 0.2em;
   }
-  @media (hover: hover) and (pointer: fine) {
-    a:hover {
-      text-decoration-thickness: 2px;
-    }
-  }
 
   /* Фокус: белое кольцо 2 + ink 3 — ≥ 3:1 на любом фоне (30 §30.6) */
   :focus-visible {
     outline: 2px solid var(--chalk-0);
     outline-offset: 0;
     box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  /* тёмная поверхность (футер): слои наоборот — ink 2 у элемента, светлая полоса 3 снаружи (14,75:1 к pine-950) */
+  .surface--dark :focus-visible {
+    outline-color: var(--ink-900);
+    box-shadow: 0 0 0 5px var(--night-text);
   }
   :focus:not(:focus-visible) {
     outline: none;
@@ -252,9 +252,10 @@
     --btn-fg: var(--ink-900);
   }
   /* Tertiary — цвет текста своей поверхности: на .surface--dark — night-text (ревью complex: ink-900 на pine-900 = 1,05) */
+  /* Tertiary — тоже кнопка: цель 48 (D102 п. 2; было 44, ревью qa-gates r2) */
   .btn--tertiary {
     --btn-fg: var(--color-text);
-    min-block-size: var(--control-tap-chip);
+    min-block-size: var(--control-tap);
     padding: 0;
     text-decoration: underline 1px;
     text-underline-offset: 0.2em;
@@ -272,26 +273,6 @@
       display: flex;
       inline-size: 100%;
     }
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .btn--primary:hover {
-      --btn-bg: var(--color-primary-hover);
-    }
-    .btn--secondary:hover {
-      --btn-bg: var(--chalk-100);
-    }
-    .btn--on-dark:hover {
-      --btn-bg: var(--chalk-0);
-    }
-    .btn--tertiary:hover {
-      text-decoration-thickness: 2px;
-    }
-  }
-  .btn--primary:active {
-    --btn-bg: var(--color-primary-active);
-  }
-  .btn--secondary:active {
-    --btn-bg: var(--chalk-200);
   }
   .btn:is([aria-disabled='true'], :disabled) {
     --btn-bg: var(--chalk-200);
@@ -312,7 +293,9 @@
   }
   .tabs__tab {
     min-block-size: var(--control-tap);
+    min-inline-size: var(--control-tap); /* «Вид», «План» — цель 48 × 48 (D102) */
     padding-inline: var(--space-1);
+    text-align: center;
     color: var(--stone-700);
     font: 500 1rem/1.5rem var(--font-sans);
     white-space: nowrap;
@@ -320,6 +303,12 @@
   .tabs__tab[aria-selected='true'] {
     color: var(--ink-900);
     box-shadow: inset 0 -2px var(--pine-700);
+  }
+  /* выбранная в фокусе: полоса и кольцо 30 §30.6 — одной тенью (своя тень вкладки перебивала кольцо, ревью qa-gates r2) */
+  .tabs__tab[aria-selected='true']:focus-visible {
+    box-shadow:
+      inset 0 -2px var(--pine-700),
+      0 0 0 5px var(--ink-900);
   }
   .tabs__panel {
     padding-block: var(--space-5);
@@ -352,8 +341,10 @@
     inline-size: 16px;
     block-size: 16px;
   }
+  /* ✓ держит место всегда (40 §40.7.1: ширина не меняется при выборе — ряд не перестраивается) */
   .chip__check {
-    display: none;
+    opacity: 0;
+    scale: 0.6;
   }
   .chip:has(:checked),
   .chip[aria-current] {
@@ -362,7 +353,8 @@
     color: var(--chalk-0);
   }
   .chip:has(:checked) .chip__check {
-    display: block;
+    opacity: 1;
+    scale: 1;
   }
   .chip:has(:focus-visible) {
     outline: 2px solid var(--chalk-0);
@@ -378,19 +370,7 @@
   .chip:has(:checked) .chip__n {
     color: inherit;
   }
-  /* Ряд чипов держит ширину родителя и в гриде с justify-items: start (ревью P2-8): иначе max-content → overflow */
-  .chips {
-    display: flex;
-    gap: var(--space-2);
-    justify-self: stretch;
-    min-inline-size: 0;
-    max-inline-size: calc(100% + 12px);
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    padding: 6px;
-    margin: -6px;
-    scrollbar-width: none;
-  }
+  /* Лента чипов .chips — critical/chips.css (postbuild — страницам с ней) */
 
   /* HorizonMeter line (30 §30.11) */
   .hm--line {
@@ -480,6 +460,32 @@
   .img img {
     inline-size: 100%;
     block-size: auto;
+    object-position: var(--fx, 50%) var(--fy, 50%);
+  }
+  /* фокус кадра для cover (30 §30.9.4): focus манифеста шагом 25 %, центр — без класса */
+  .img--fx-0 {
+    --fx: 0%;
+  }
+  .img--fx-25 {
+    --fx: 25%;
+  }
+  .img--fx-75 {
+    --fx: 75%;
+  }
+  .img--fx-100 {
+    --fx: 100%;
+  }
+  .fy-0 {
+    --fy: 0%;
+  }
+  .fy-25 {
+    --fy: 25%;
+  }
+  .fy-75 {
+    --fy: 75%;
+  }
+  .fy-100 {
+    --fy: 100%;
   }
   /* Длинная метка («ИИ-изображение, не реальная съёмка») переносится в пределах кадра, а не выходит за него на 320 */
   .img .badge--ai {
@@ -487,15 +493,6 @@
     inset: auto auto var(--space-3) var(--space-3);
     max-inline-size: calc(100% - 2 * var(--space-3));
     white-space: normal;
-  }
-  .img--ph::after {
-    content: 'плейсхолдер';
-    position: absolute;
-    inset: var(--space-2) var(--space-2) auto auto;
-    padding: 0 var(--space-1);
-    background: var(--chalk-0);
-    color: var(--ink-900);
-    font-size: var(--fs-xs);
   }
 
   @media (forced-colors: active) {
@@ -508,6 +505,7 @@
       --night-muted: CanvasText;
       --color-text: CanvasText;
       --color-text-muted: CanvasText;
+      --color-link: LinkText;
     }
     .btn,
     .badge,

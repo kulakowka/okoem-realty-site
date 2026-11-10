@@ -5,6 +5,7 @@
 // «Написать во ВКонтакте», «Электронная почта» → «Новости в Telegram» (telegram 20) → sticky Primary L «Записаться на показ».
 // Каждая ссылка #menu есть в футере (link-graph, nav.test.ts). Без цен и счётчиков. Фокус при открытии — на скрытый
 // заголовок (autofocus): кольцо не загорается на номере, Tab ведёт по порядку. В демо мессенджеры → /o-proekte/#messendzhery (D84).
+import { tp } from '~/lib/typograf';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
 import Icon from '../ui/Icon.astro';
@@ -12,11 +13,15 @@ import { company } from './chrome-data';
 import { groups, stage, topLinks, zhkList } from './nav';
 import { isPublished } from '~/lib/published';
 import Group from './MenuGroup.astro';
+import { viewingCta, type ViewingTo } from './cta';
 
 interface Props {
   quiz: boolean;
+  viewing: ViewingTo;
 }
-const { quiz } = Astro.props;
+const { quiz, viewing } = Astro.props;
+const cta = viewingCta(viewing, 'menu');
+const Cta = cta.tag;
 const [proekty, kvartiry, pokupka, about] = groups();
 const kontakty = url.company('kontakty');
 const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
@@ -53,7 +58,8 @@ const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
         {zhkList().map((z) => (
           <li>
             <a class="menu__zhk" href={url.zhk(z)}>
-              ЖК «{z.name}»<span class="menu__stage">{stage(z).text}</span>
+              {tp(`ЖК «${z.name}»`)}
+              <span class="menu__stage">{stage(z).text}</span>
             </a>
           </li>
         ))}
@@ -68,7 +74,7 @@ const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
     <ul class="menu__flat" role="list">
       {rest.map((l) => (
         <li>
-          <a href={l.href}>{l.label}</a>
+          <a href={l.href}>{tp(l.label)}</a>
         </li>
       ))}
     </ul>
@@ -94,9 +100,7 @@ const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
         </a>
       </li>
       <li>
-        <a class="menu__noicon" href={`mailto:${company.email.sales}`}>
-          Электронная почта
-        </a>
+        <a href={`mailto:${company.email.sales}`}>Электронная почта</a>
       </li>
     </ul>
     <p class="menu__tg">
@@ -107,8 +111,8 @@ const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
     </p>
   </div>
   <div class="menu__foot">
-    <button class="btn btn--primary btn--l" type="button" commandfor="lead" command="show-modal" value="viewing" data-place="menu">
+    <Cta class="btn btn--primary btn--l" {...cta.attrs}>
       Записаться на показ
-    </button>
+    </Cta>
   </div>
 </dialog>

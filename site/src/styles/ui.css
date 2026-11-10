@@ -11,7 +11,8 @@
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: var(--space-6) var(--gutter);
     align-items: start;
-    max-block-size: calc(100dvh - var(--header-h));
+    /* при scrollY 0 над шапкой ещё плашка демо: низ панели — в окне (1024 × 700, 1180 × 740 — ревью core r2 design п. 2) */
+    max-block-size: calc(100dvh - var(--header-h) - var(--demo-h));
     overflow-y: auto;
     /* панель сама держит поля контейнера (≤ 1440 по центру): без обёртки .container */
     padding: var(--space-7) max(var(--page-margin), (100% - var(--container-max)) / 2) var(--space-8);
@@ -57,18 +58,18 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--gutter);
   }
-  /* подпись колонки — aria-label списка (alt "" — читалка не повторяет её вторым узлом) */
+  /* подпись колонки — aria-label списка (alt "" — читалка не повторяет её вторым узлом); 600 14/20 без капса, линия
+     chalk-300: капс — только eyebrow, бейджи и метка ИИ, горизонт — только hero и бренд (30 §30.1 п. 1, §30.4.3, D105) */
   .mega__links::before {
     content: attr(aria-label) / '';
     display: block;
     padding-block: var(--space-3) var(--space-2);
-    border-block-start: 1px solid var(--stone-600);
-    color: var(--stone-700);
-    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    border-block-start: 1px solid var(--chalk-300);
+    color: var(--ink-900);
+    font: 600 var(--fs-sm)/1.25rem var(--font-sans);
   }
   .mega__links,
+  .mega__cards,
   .mega__more {
     margin: 0;
     padding: 0;
@@ -87,29 +88,53 @@
     text-decoration: underline 2px;
     text-underline-offset: 0.25em;
   }
-  /* «Проекты»: 5 карточек на всю ширину, под ними — строка ссылок над линией горизонта */
+  /* «Проекты»: 64–79.99em — сетка 3 × 2 (ячейки ≈ 299, как лоты 30 §30.5.1), шестая — ссылки столбцом; ≥ 80em —
+     5 карточек в ряд и строка ссылок под ними. Бейдж стадии — 24, nowrap (30 §30.7.4) */
+  .mega--proekty {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .mega__cards {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: var(--gutter);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    display: contents;
   }
   .mega__card {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
   }
   .mega__more {
     display: flex;
-    flex-wrap: wrap;
-    grid-column: 1 / -1;
-    gap: 0 var(--space-7);
+    flex-direction: column;
+    align-self: start;
     padding-block-start: var(--space-3);
-    border-block-start: 1px solid var(--stone-600);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  /* 64–79.99em: два ряда с адресом и стадией в окне планшета в альбоме (1024 × 700, 1180 × 740) — бокс кадра 16:9
+     (кадр 4:3 — cover по фокусу), поля панели 24 и ряды через 20 (−28 px) */
+  @media (width < 80em) {
+    .mega {
+      row-gap: var(--space-5);
+      padding-block: var(--space-6);
+    }
+    .mega .mega__card .img {
+      aspect-ratio: 16 / 9;
+    }
   }
   @media (width >= 80em) {
-    .mega__narrow--80 {
+    .mega--proekty {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .mega__cards {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
+    .mega__more {
+      flex-flow: row wrap;
+      grid-column: 1 / -1;
+      gap: 0 var(--space-7);
+    }
+    .mega .mega__narrow--80 {
       display: none;
     }
     .mega__cols {
@@ -120,7 +145,7 @@
     }
   }
   @media (width >= 100em) {
-    .mega__narrow {
+    .mega .mega__narrow {
       display: none;
     }
   }
@@ -182,18 +207,23 @@
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     overscroll-behavior: contain;
   }
+  /* высота — явно (inherit от max-block-size: none на ≥ 37.5em давал none — шапка с ✕ уезжала, ревью core r1 п. 17) */
   .sheet__in {
     display: grid;
     grid-template-rows: auto 1fr auto;
-    max-block-size: inherit;
+    max-block-size: 92dvh;
   }
   .sheet__head {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
     min-block-size: 56px;
     padding-inline: var(--space-4) var(--space-1);
+    background: var(--color-bg);
   }
   .sheet__head h2 {
     font: 500 var(--fs-h4)/var(--lh-h4) var(--font-sans);
@@ -225,11 +255,27 @@
       margin: 0 0 0 auto;
       border-radius: 0;
     }
+    .sheet__in {
+      max-block-size: 100dvh;
+    }
     [id='napisat'] {
       inset: auto 24px 24px auto;
       block-size: auto;
       margin: auto 0 0 auto;
       border-radius: var(--r-sheet);
+    }
+    [id='napisat'] .sheet__in {
+      max-block-size: calc(100dvh - 48px);
+    }
+    /* поля как у <Dialog>: 24 (ревью core r1 design п. 13) */
+    .sheet__head {
+      padding: var(--space-2) var(--space-3) 0 var(--space-6);
+    }
+    .sheet__body {
+      padding: 0 var(--space-6) var(--space-6);
+    }
+    .sheet__foot {
+      padding: var(--space-3) var(--space-6) var(--space-5);
     }
   }
 
@@ -318,7 +364,9 @@
     color: var(--stone-700);
     font: 400 0.875rem/1.25rem var(--font-sans);
   }
-  .menu__channels a {
+  /* каналы — строки 48; почта — текстом без пустой колонки иконки (30 §30.15); Telegram — отдельной строкой под
+     линией (20 §20.2.4) */
+  :is(.menu__channels, .menu__tg) a {
     display: flex;
     align-items: center;
     gap: var(--space-3);
@@ -326,16 +374,13 @@
     color: var(--ink-900);
     text-decoration: none;
   }
-  .menu__noicon {
-    padding-inline-start: calc(24px + var(--space-3)); /* колонка иконки MAX и ВК */
+  /* почта — без иконки (30 §30.15 «текстом»), но в колонке текста MAX и ВК: отступ = иконка 24 + зазор (ревью core r3 п. 18) */
+  .menu__channels a:not(:has(.icon)) {
+    padding-inline-start: calc(24px + var(--space-3));
   }
-  .menu__tg a {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    min-block-size: var(--control-tap);
-    color: var(--ink-900);
-    text-decoration: none;
+  .menu__tg {
+    margin-block-start: var(--space-4);
+    border-block-start: 1px solid var(--chalk-300);
   }
   .menu__tg .icon {
     inline-size: 20px;
@@ -348,6 +393,37 @@
   }
   .menu__foot .btn {
     inline-size: 100%;
+  }
+  /* Телефон в альбоме (< 30em высоты, как бар — 20 §20.23): шапка и sticky-низ съедали 43 % окна (568 × 320 — под
+     пункты 183 px) — низ с CTA уезжает с прокруткой, шапка с ✕ остаётся (ревью core r3 п. 20) */
+  @media (max-height: 30em) {
+    .menu {
+      grid-template-rows: auto;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .menu__body {
+      overflow: visible;
+    }
+    .menu__head {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      background: var(--color-bg);
+    }
+  }
+  /* ≥ 37.5em — панель 480 у inline-end (как шторки), кнопки по содержимому: L на 100 % — только < 37.5em (30 §30.7.1) */
+  @media (width >= 37.5em) {
+    .menu {
+      inline-size: 480px;
+      margin: 0 0 0 auto;
+      box-shadow: var(--shadow-2);
+    }
+    .menu__body > .btn,
+    .menu__foot .btn {
+      inline-size: auto;
+      justify-self: start;
+    }
   }
 
   /* HorizonMeter (30 §30.11): scale и block; line — в base.css (1Э лота) */
@@ -406,45 +482,46 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
+  /* первая строка: вордмарк и «Дом с горизонтом» (без обёртки), остальное — во всю ширину */
   .ftr__in {
     display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-6);
+    align-items: end;
   }
-  .ftr a {
+  .ftr a:not(.btn) {
     color: var(--night-text);
   }
+  /* forced-colors: ссылки футера — LinkText, как в шапке; адреса и стадии — CanvasText (ревью core r2 design п. 5) */
+  @media (forced-colors: active) {
+    .ftr a:not(.btn) {
+      color: LinkText;
+    }
+  }
   /* Колонки и ссылки полосы — навигация: без подчёркивания, 2 px по hover и фокусу; оговорки — подчёркнуты */
-  :is(.ftr__cols, .ftr__links) a {
+  :is(.ftr__cols, .ftr__links) a:not(.btn) {
     text-decoration: none;
   }
-  :is(.ftr__cols, .ftr__links) a:focus-visible {
+  :is(.ftr__cols, .ftr__links) a:not(.btn):focus-visible {
     text-decoration: underline 2px;
     text-underline-offset: 0.2em;
   }
   @media (hover: hover) and (pointer: fine) {
-    :is(.ftr__cols, .ftr__links) a:hover {
+    :is(.ftr__cols, .ftr__links) a:not(.btn):hover {
       text-decoration: underline 2px;
       text-underline-offset: 0.2em;
     }
   }
-  /* < 64em цель 44 — у самой ссылки (D102, ревью P2-9) */
+  /* < 64em цель 44 — у самой ссылки (D102, ревью P2-9); кнопка CTA — 48 своим .btn (ревью r2) */
   @media (width < 64em) {
-    :is(.ftr__cols, .ftr__links) a {
-      display: inline-flex;
-      align-items: center;
+    :is(.ftr__cols, .ftr__links) a:not(.btn) {
+      display: inline-grid;
+      align-content: center;
       min-block-size: var(--control-tap-chip);
     }
   }
-  /* первая строка: вордмарк и «Дом с горизонтом» (без обёртки), остальное — во всю ширину */
-  .ftr__in {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: end;
-  }
   .ftr__in > :not(.ftr__logo, .ftr__idea) {
     grid-column: 1 / -1;
-  }
-  .ftr__idea {
-    padding-block-end: var(--space-2);
   }
   .ftr__logo {
     display: flex;
@@ -455,11 +532,25 @@
   .ftr__logo .logo {
     block-size: 32px;
   }
+  /* подпись у вордмарка — обычным регистром (капс — только eyebrow, бейджи, метка ИИ: 30 §30.4.3, D105), одной строкой на 320 */
   .ftr__idea {
+    padding-block-end: var(--space-1);
     color: var(--night-muted);
-    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 500 var(--fs-sm)/1.25rem var(--font-sans);
+    white-space: nowrap;
+  }
+  /* колонки — сеткой на всех ширинах (< 37.5em — одна): «Связь» во всю ширину до 80em */
+  .ftr__cols {
+    display: grid;
+  }
+  .ftr__col--contact {
+    grid-column: 1 / -1;
+  }
+  /* колонка-<details>: поле 8 снаружи текста — кольцо фокуса (2 + 5) ссылок вровень с краем не срезает ни
+     ::details-content { overflow: clip } (clip-margin — не везде), ни гейт по боксу колонки (SPEC §6.2) */
+  .ftr__col {
+    margin-inline: -8px;
+    padding-inline: 8px;
   }
   .ftr__cols ul {
     display: grid;
@@ -501,14 +592,15 @@
     rotate: -135deg;
     translate: 0 2px;
   }
+  /* стадия — строкой под именем ЖК внутри ссылки (как .menu__zhk): кольцо фокуса обводит обе строки */
   .ftr__note {
-    margin-block-start: -8px; /* стадия — под именем ЖК, в нижнем поле его зоны 44 */
-    padding-block-end: var(--space-2);
+    display: block;
     color: var(--night-muted);
     font-size: var(--fs-xs);
     line-height: var(--lh-xs);
   }
-  /* «Связь»: номер крупно, адрес и павильоны — текстом без зоны 44, CTA on-dark, мессенджеры строкой */
+  /* «Связь»: номер крупно, адрес и павильоны — текстом без зоны 44, CTA on-dark, мессенджеры строкой. Без обёрток
+     групп (каркас ≤ 450 узлов): < 37.5em и ≥ 80em — столбцом, 37.5–79.99em — сеткой с местами ниже */
   .ftr__contact {
     display: grid;
     justify-items: start;
@@ -534,13 +626,10 @@
   .ftr__addr {
     margin-block: var(--space-2) var(--space-1);
   }
-  .ftr__cols .ftr__offices {
-    gap: var(--space-1);
-    padding: 0;
-  }
-  .ftr__cols .ftr__offices li {
-    display: block;
-    min-block-size: 0;
+  /* павильоны — строками одного абзаца (\n в тексте) */
+  .ftr__offices {
+    white-space: pre-line;
+    line-height: 1.5rem;
   }
   .ftr__cta {
     margin-block: var(--space-5) var(--space-2);
@@ -554,10 +643,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0 var(--space-5);
-  }
-  .ftr__cols .ftr__channels {
-    display: flex;
-    padding: 0;
   }
   .ftr__channels a {
     display: inline-flex;
@@ -585,8 +670,9 @@
   .ftr__legal .disclaimer {
     color: var(--night-muted);
   }
-  .ftr__legal > * {
-    max-inline-size: 100ch; /* строка юр. полосы на 1280+ ≤ 100 знаков (ревью P2-7) */
+  /* строка оговорок на 1280+ ≤ 100 знаков (ревью P2-7); ряд ссылок — во всю ширину (ревью core r1 design п. 3) */
+  .ftr__legal > :not(ul) {
+    max-inline-size: 100ch;
   }
   .ftr__links {
     display: flex;
@@ -599,42 +685,53 @@
   .ftr__links li {
     display: flex;
     align-items: center;
+    gap: var(--space-5); /* «Карта сайта» и «Настройки cookie» — один пункт, шаг ряда */
     min-block-size: var(--control-tap-chip);
   }
   .ftr__copy {
     color: var(--night-muted);
   }
   @media (width >= 64em) {
+    /* 64–99.99em: «Связь» — строкой над четырьмя колонками навигации, ≥ 100em — 5 колонок (30 §30.8, ревью core r1
+       design п. 9, r2 п. 8). Треки у строки «Связи» и колонок ссылок одни (--ftr-cols): вертикали общие (ревью core r3
+       п. 13). Второй шире — павильоны одной строкой и «Квартиры в ЖК «Сосновая гряда»»; на 1024: 218 · 283 · 218 · 153 */
     .ftr {
+      --ftr-cols: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.7fr);
       padding-block-start: var(--space-10);
     }
     .ftr__in {
       gap: var(--space-8);
     }
     .ftr__cols {
-      display: grid;
-      grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
-      gap: var(--gutter);
+      grid-template-columns: var(--ftr-cols);
+      gap: var(--space-7) var(--gutter);
       padding-block-start: var(--space-7);
       border-block-start: 1px solid var(--pine-800);
     }
+    /* подпись колонки — 600 14/20 night-text (30 §30.8). Колонки раскрыты: summary нет — ни Tab-остановки без
+       действия, ни «свёрнуто» у видимых ссылок (4.1.2, ревью core r3 п. 12); подпись — aria-label группы. Без
+       ::details-content (Chrome < 131, Safari < 18.4) — подписи-summary, колонки раскрываются нажатием */
     .ftr__cols summary,
-    .ftr__col:first-child summary {
+    .ftr__col:first-child summary,
+    .ftr__col::before {
       min-block-size: auto;
-      margin-block-end: var(--space-4);
+      margin-block-end: var(--space-3);
       border: 0;
-      color: var(--night-muted);
-      font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      pointer-events: none;
+      color: var(--night-text);
+      font: 600 0.875rem/1.25rem var(--font-sans);
     }
-    .ftr__cols summary::after {
-      display: none;
-    }
-    .ftr__col::details-content {
-      content-visibility: visible;
-      block-size: auto;
+    @supports selector(::details-content) {
+      .ftr__cols summary {
+        display: none;
+      }
+      .ftr__col::before {
+        content: attr(aria-label) / '';
+        display: block;
+      }
+      .ftr__col::details-content {
+        content-visibility: visible;
+        block-size: auto;
+      }
     }
     .ftr__cols ul {
       padding: 0;
@@ -648,13 +745,6 @@
     }
     .ftr__cols li:has(.ftr__note) {
       padding-block: var(--space-1);
-    }
-    .ftr__cols li:has(.ftr__note) > a {
-      min-block-size: 0;
-    }
-    .ftr__note {
-      margin: 0;
-      padding: 0;
     }
     .ftr__contact {
       padding: 0;
@@ -670,6 +760,94 @@
     }
     .ftr__channels {
       flex-direction: column;
+    }
+  }
+  /* 37.5–63.99em — планшет: группы сеткой 2 × 2 под «Связью», «Связь» — две колонки: номер, почта, адрес и павильоны
+     слева, CTA, «Написать» и каналы справа (не растянутые полосы 704, ревью core r1 design п. 7) */
+  @media (width >= 37.5em) and (width < 100em) {
+    .ftr__col--contact .ftr__contact {
+      column-gap: var(--gutter);
+      align-items: start;
+    }
+    .ftr__col--contact .ftr__tel {
+      grid-area: 1 / 1;
+    }
+    .ftr__col--contact .ftr__mail {
+      grid-area: 2 / 1;
+    }
+    .ftr__col--contact .ftr__cta {
+      margin-block-start: 0;
+    }
+  }
+  @media (width >= 37.5em) and (width < 64em) {
+    .ftr__cols,
+    .ftr__col--contact .ftr__contact {
+      grid-template-columns: 1fr 1fr;
+      column-gap: var(--gutter);
+      align-items: start;
+    }
+    .ftr__col--contact .ftr__addr {
+      grid-area: 3 / 1;
+    }
+    .ftr__col--contact .ftr__offices {
+      grid-area: 4 / 1;
+    }
+    /* справа стопкой, без пустот: CTA · «Написать» · каналы (ряды делят высоту с левыми) */
+    .ftr__col--contact :is(.ftr__cta, .ftr__btn, .ftr__channels) {
+      grid-column: 2;
+    }
+    .ftr__col--contact .ftr__cta {
+      grid-row: 1;
+    }
+    .ftr__col--contact .ftr__btn {
+      grid-row: 2;
+    }
+    .ftr__col--contact .ftr__channels {
+      grid-row: 3 / span 2;
+    }
+  }
+  /* 64–99.99em: «Связь» строкой — номер и почта · адрес и павильоны · CTA · мессенджеры, по трекам колонок ниже
+     (--ftr-cols): павильон — одной строкой, ряд не растёт до 5 строк (ревью r2). На 80–99.99em пятой колонке
+     «Связи» было 211 px: павильоны и «Квартиры в ЖК «…»» — в 2 строки, колонка на 120 px выше соседних (ревью core r2
+     design п. 8) — строка «Связи» держится до 100em */
+  @media (width >= 64em) and (width < 100em) {
+    .ftr__col--contact .ftr__contact {
+      grid-template-columns: var(--ftr-cols);
+    }
+    .ftr__col--contact :is(.ftr__addr, .ftr__offices) {
+      grid-column: 2;
+    }
+    .ftr__col--contact .ftr__addr {
+      grid-row: 1;
+      margin: 0;
+    }
+    .ftr__col--contact .ftr__offices {
+      grid-row: 2 / span 3;
+      white-space: pre;
+    }
+    .ftr__col--contact :is(.ftr__cta, .ftr__btn) {
+      grid-column: 3;
+    }
+    .ftr__col--contact .ftr__cta {
+      grid-row: 1 / span 2;
+      margin: 0;
+    }
+    .ftr__col--contact .ftr__btn {
+      grid-row: 3;
+    }
+    .ftr__col--contact .ftr__channels {
+      grid-row: 1 / span 4;
+      grid-column: 4;
+    }
+  }
+  /* ≥ 100em — 5 колонок по самым длинным строкам (на 1600 — без переносов): павильон 330, «Коммерческая
+     недвижимость» 254, «Квартиры в ЖК «Сосновая гряда»» 285, «Купить дистанционно» 184 */
+  @media (width >= 100em) {
+    .ftr__cols {
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.9fr) minmax(0, 0.9fr);
+    }
+    .ftr__col--contact {
+      grid-column: auto;
     }
   }
 
@@ -688,11 +866,47 @@
     line-height: 1.25rem;
     box-shadow: var(--shadow-1);
   }
+  .toast__act {
+    margin-inline-start: var(--space-2);
+    color: var(--chalk-0);
+    font-weight: 600;
+    text-underline-offset: 0.2em;
+  }
   @media (width >= 64em) {
     .toast {
       inset: auto 24px 24px auto;
       translate: none;
     }
+  }
+
+  /* Каркас после первой отрисовки (раскладку не меняет — вне критического CSS, бюджет инлайна лотов) */
+  /* хранилище недоступно (80 §80.12): ♡ ⇄ работают в памяти вкладки, счётчиков нет */
+  [data-store='0'] :is(.hdr__n, .bar__n) {
+    display: none;
+  }
+  /* номер в шапке — отклик как у пунктов меню рядом: 2 px по hover */
+  @media (width >= 64em) and (hover: hover) and (pointer: fine) {
+    .hdr__phone {
+      text-decoration: underline 2px transparent;
+      text-underline-offset: 0.35em;
+    }
+    .hdr__phone:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+  /* «При нехватке» в рантайме (header.ts: .is-fit-1…4 накопительно, D88 п. 1, WCAG 1.4.12): хвост CTA →
+     «Написать» → «Акции» и «Стройка» — в «О компании ▾» → номер текстом — иконкой ☎ */
+  .site-header.is-fit-1 .hdr__cta-tail,
+  .site-header.is-fit-2 .hdr__write,
+  .site-header.is-fit-3 .hdr__wide,
+  .site-header.is-fit-4 .hdr__phone {
+    display: none;
+  }
+  .site-header.is-fit-3 .mega .mega__narrow {
+    display: inline-flex;
+  }
+  .site-header.is-fit-4 .hdr__call {
+    display: grid;
   }
 
   /* Reveal (40 §40.6.3): прячется мгновенно вне экрана, появляется анимированно */
@@ -751,19 +965,33 @@
     .reveal-on[data-reveal='draw'].is-in {
       transition: scale var(--dur-6) var(--ease-emph);
     }
+    /* Чип (40 §40.7.1): подложка, цвет, рамка и ✓ — --dur-1; место под ✓ держит base.css */
+    .chip {
+      transition:
+        background-color var(--dur-1) var(--ease-out),
+        border-color var(--dur-1) var(--ease-out),
+        color var(--dur-1) var(--ease-out);
+    }
+    .chip__check {
+      transition:
+        opacity var(--dur-1) var(--ease-out),
+        scale var(--dur-1) var(--ease-out);
+    }
 
-    /* Постоянные слои — только после motion-ready (40 §40.4 п. 4) */
+    /* Постоянные слои — только после motion-ready (40 §40.4 п. 4). visibility — дискретно (40 §40.11.2: 0s): сразу при
+       появлении и задержкой --vis-out (её ставит спрятанное состояние, layout.css) при уходе — слой не пропадает до
+       конца сдвига; бар при close() диалога уже видим, и фокус возвращается на его кнопку (ревью core r1 design п. 2) */
     .motion-ready :is(.site-header, .subnav) {
       transition:
         translate var(--dur-3) var(--ease-out),
-        visibility var(--dur-3),
+        visibility 0s linear var(--vis-out, 0s),
         background-color var(--dur-2) var(--ease-out),
         color var(--dur-2) var(--ease-out);
     }
     .motion-ready .mobile-bar {
       transition:
         translate var(--dur-3) var(--ease-out),
-        visibility var(--dur-3);
+        visibility 0s linear var(--vis-out, 0s);
     }
     html:has([id='cell-preview']:popover-open) .mobile-bar {
       transition: none;
@@ -883,6 +1111,7 @@
       details::details-content {
         block-size: 0;
         overflow: clip;
+        overflow-clip-margin: 8px; /* кольцо фокуса 5 у ссылок вровень с краем (SPEC §6.2) */
         transition:
           block-size var(--dur-3) var(--ease-in-out),
           content-visibility var(--dur-3) allow-discrete;
@@ -984,12 +1213,64 @@
     .toast {
       border: 1px solid transparent;
     }
+    /* шапка: transparent у подчёркивания становится CanvasText — в покое без линии, hover и открытая группа — с линией
+       (не в критическом CSS: до site.css шапка в forced-colors просто подчёркнута, бюджет инлайна лотов — 9 КБ) */
+    :is(.hdr__item, .hdr__write) {
+      text-decoration-line: none;
+    }
+    :is(.hdr__item, .hdr__write):is(:hover, [aria-expanded='true']) {
+      text-decoration-line: underline;
+    }
+    /* кнопка на тёмной поверхности (футер, B14 — ниже 1Э): фон night-text стал CanvasText — системная пара кнопки
+       (ревью catalog r1, было 1,22:1) */
+    .btn--on-dark {
+      forced-color-adjust: none;
+      border: 1px solid ButtonText;
+      background: ButtonFace;
+      color: ButtonText;
+    }
+  }
+  /* метка весового плейсхолдера (только dev и audit, D95) — не в критическом CSS: на prod её нет */
+  .img--ph::after {
+    content: 'плейсхолдер';
+    position: absolute;
+    inset: var(--space-2) var(--space-2) auto auto;
+    padding: 0 var(--space-1);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font-size: var(--fs-xs);
+  }
+  /* не в критическом CSS: плитки ленты и прочие места `auto` стоят ниже <link> site.css (D76) */
+  /* Метка по ширине кадра (пресет small: 'auto'): полная в разметке (её читают гейты), кадр < 160 px — «ИИ» 12/16
+     (70 §70.15.3; порог — AI_SMALL в lib/images.ts) */
+  .img--ai-auto {
+    container-type: inline-size;
+  }
+  @container (width < 160px) {
+    .img--ai-auto .badge--ai {
+      inset: auto auto var(--space-2) var(--space-2);
+      padding-inline: var(--space-1);
+      font-size: 0;
+    }
+    .img--ai-auto .badge--ai::after {
+      content: 'ИИ';
+      font-size: var(--fs-xs);
+    }
+  }
+}
+
+/* Секции ниже 1Э T01/T03 (60 §60.7 п. 5, 40 §40.1): кроме LCP и якорей — ставит зона страницы */
+@layer components {
+  .section--cv {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 800px;
   }
 }
 
 /* Кит полей, выбора и мелочей (30 §30.7.2, §30.7.5, ревью дизайна P1-5): поля 52, чекбокс и радио 24 в зоне 48,
-   радио-карточка, сегмент, ползунок (2 × range), <details> 56, строка статуса, SectionHeader с горизонтом,
-   .data-table, пагинация, «Пусто», скелетон. Ошибка — по :user-invalid и aria-invalid (до ввода не красим). */
+   радио-карточка, сегмент, <details> 56, строка статуса, SectionHeader с горизонтом, «Пусто», скелетон. Ошибка —
+   по :user-invalid и aria-invalid (до ввода не красим). Ползунок, .data-table и пагинация — партиалы
+   components/ui/kit/ (подключает страница или вход зоны, не каждая страница сайта: site.css ≤ 12 КБ br, D76). */
 @layer components {
   /* Колонка формы: поля, группы и строка статуса через 20, ширина — до 30rem */
   .field-stack {
@@ -1039,12 +1320,14 @@
     appearance: none;
     padding-inline-end: 44px;
   }
+  /* обёртка — блок: в строчном контексте (<span> в <label>) шеврон считался от строки, а не от поля (ревью catalog r1) */
   .field__select {
     position: relative;
+    display: block;
   }
   .field__select .icon {
     position: absolute;
-    inset: 16px 12px auto auto;
+    inset: calc(50% - 10px) 12px auto auto; /* по центру поля 44, 52 и 56 */
     inline-size: 20px;
     block-size: 20px;
     pointer-events: none;
@@ -1231,76 +1514,6 @@
     z-index: var(--z-raised);
   }
 
-  /* Ползунок «от–до» (2.5.7): два range поверх одного трека + поля; зона 44, трек 4, бегунок 24 */
-  .slider {
-    display: grid;
-    gap: var(--space-2);
-  }
-  .slider__track {
-    position: relative;
-    block-size: var(--control-tap-chip);
-  }
-  /* трек chalk-300 и диапазон pine-700: края диапазона — доли --from / --to (0…1), их ставит остров зоны */
-  .slider__track {
-    --from: 0;
-    --to: 1;
-  }
-  .slider__track::before,
-  .slider__track::after {
-    content: '';
-    position: absolute;
-    inset: 20px 12px auto;
-    block-size: 4px;
-    border-radius: 2px;
-    background: var(--chalk-300);
-  }
-  .slider__track::after {
-    inset-inline: calc(12px + (100% - 24px) * var(--from)) calc(12px + (100% - 24px) * (1 - var(--to)));
-    background: var(--pine-700);
-  }
-  .slider__track--demo {
-    --from: 0.05;
-    --to: 0.49;
-  }
-  .slider__track input {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    margin: 0;
-    appearance: none;
-    background: none;
-    pointer-events: none;
-  }
-  .slider__track input::-webkit-slider-runnable-track {
-    block-size: var(--control-tap-chip);
-    background: none;
-  }
-  .slider__track input::-webkit-slider-thumb {
-    margin-block-start: 10px;
-    inline-size: 24px;
-    block-size: 24px;
-    appearance: none;
-    border: 2px solid var(--pine-700);
-    border-radius: 50%;
-    background: var(--chalk-0);
-    pointer-events: auto;
-    cursor: pointer;
-  }
-  .slider__track input::-moz-range-thumb {
-    inline-size: 20px;
-    block-size: 20px;
-    border: 2px solid var(--pine-700);
-    border-radius: 50%;
-    background: var(--chalk-0);
-    pointer-events: auto;
-    cursor: pointer;
-  }
-  .slider__fields {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-3);
-  }
-
   /* <details>: summary ≥ 56, шеврон 20, открыт — 180° */
   .fold > summary {
     display: flex;
@@ -1363,7 +1576,7 @@
     gap: var(--space-3);
     margin-block-end: var(--space-7);
   }
-  .page--show .shead::before {
+  .page--show .shead:not(.shead--flat)::before {
     content: '';
     block-size: 1px;
     margin-block-end: var(--space-4);
@@ -1380,83 +1593,6 @@
   }
   .shead__all {
     justify-self: start;
-  }
-
-  /* Таблица данных: 14/20 tnum, строки ≥ 56; < 37.5em — регион со скроллом, первая колонка sticky */
-  .data-table {
-    overflow-x: auto;
-    max-inline-size: 100%;
-  }
-  .data-table table {
-    inline-size: 100%;
-    border-collapse: collapse;
-    font: 400 0.875rem/1.25rem var(--font-sans);
-    font-variant-numeric: tabular-nums;
-  }
-  .data-table caption {
-    caption-side: top;
-    padding-block-end: var(--space-3);
-    font: 500 1rem/1.5rem var(--font-sans);
-    text-align: start;
-  }
-  .data-table :is(th, td) {
-    block-size: 56px;
-    padding: var(--space-2) var(--space-3);
-    border-block-end: 1px solid var(--chalk-300);
-    text-align: start;
-  }
-  .data-table thead th {
-    color: var(--stone-700);
-    font-weight: 500;
-  }
-  .data-table .num,
-  .data-table [data-price] {
-    text-align: end;
-    white-space: nowrap;
-  }
-  @media (width < 37.5em) {
-    .data-table :is(th, td):first-child {
-      position: sticky;
-      inset-inline-start: 0;
-      background: var(--color-bg);
-    }
-  }
-
-  /* Пагинация: 44 × 44, текущая ink-900 / chalk-0 + aria-current; мобайл — «‹ 2 из 8 ›» */
-  .pager {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    align-items: center;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .pager a,
-  .pager span {
-    display: grid;
-    place-items: center;
-    min-inline-size: var(--control-tap-chip);
-    min-block-size: var(--control-tap-chip);
-    border-radius: var(--r-control);
-    color: var(--ink-900);
-    font: 500 1rem/1.5rem var(--font-sans);
-    text-decoration: none;
-  }
-  .pager [aria-current] {
-    background: var(--ink-900);
-    color: var(--chalk-0);
-  }
-  .pager__of {
-    display: none;
-  }
-  @media (width < 37.5em) {
-    .pager__n {
-      display: none;
-    }
-    .pager__of {
-      display: grid;
-    }
   }
 
   /* «Пусто»: search 40, чипы ослабления, [Сбросить]; скелетон — chalk-100, без shimmer */
@@ -1478,226 +1614,6 @@
   .skel--line {
     block-size: 1.25rem;
   }
-  /* Указатель разделов 404: строки над линией горизонта; ≥ 64em — 4 колонки; стрелка +4 по hover (M25) */
-  .site-dest {
-    display: grid;
-    gap: var(--space-5);
-    padding-block-start: 0;
-  }
-  .site-dest__title {
-    color: var(--color-text-muted);
-    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .site-dest__list {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    border-block-end: 1px solid var(--color-border);
-    list-style: none;
-  }
-  .site-dest__item {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: var(--space-1) var(--space-4);
-    align-items: center;
-    padding-block: var(--space-4);
-    border-block-start: 1px solid var(--color-border-strong);
-    color: var(--ink-900);
-    text-decoration: none;
-  }
-  .site-dest__name {
-    font: 500 var(--fs-lead)/var(--lh-lead) var(--font-sans);
-  }
-  .site-dest__note {
-    grid-column: 1;
-    color: var(--color-text-muted);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .site-dest__item .icon {
-    grid-area: 1 / 2 / span 2;
-    inline-size: 20px;
-    block-size: 20px;
-    color: var(--color-primary);
-  }
-  .site-dest__item:focus-visible .site-dest__name {
-    text-decoration: underline 2px;
-    text-underline-offset: 0.2em;
-  }
-  .site-dest__more {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--space-6);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .site-dest__more a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--control-tap-chip);
-    color: var(--ink-900);
-  }
-  @media (width >= 64em) {
-    .site-dest__list {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: var(--gutter);
-      border: 0;
-    }
-    .site-dest__item {
-      grid-template-columns: 1fr;
-      grid-template-rows: auto auto 1fr;
-      block-size: 100%;
-      padding-block: var(--space-5) var(--space-6);
-    }
-    .site-dest__item .icon {
-      grid-area: auto;
-      align-self: end;
-      margin-block-start: var(--space-5);
-    }
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .site-dest__item:hover .site-dest__name {
-      text-decoration: underline 2px;
-      text-underline-offset: 0.2em;
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .site-dest__item .icon {
-      transition: translate var(--dur-2) var(--ease-out);
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
-    .site-dest__item:hover .icon {
-      translate: 4px 0;
-    }
-  }
-  /* Карта сайта /karta-sayta/ (20 §20.19): указатель — заголовок группы слева (sticky), ссылки колонками справа;
-     мобайл — стопкой, планировки в две колонки. Без цен и счётчиков (D89 п. 6) */
-  .site-map {
-    padding-block-end: var(--section-y);
-  }
-  .site-map__group {
-    display: grid;
-    gap: var(--space-5) var(--gutter);
-    align-items: start;
-    padding-block: var(--space-6) var(--space-9);
-    border-block-start: 1px solid var(--color-border);
-  }
-  .site-map__head {
-    display: grid;
-    gap: var(--space-2);
-  }
-  .site-map :is(h2, h3, h4, p) {
-    margin: 0;
-  }
-  .site-map__note {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    color: var(--color-text-muted);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .site-map__links {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    columns: 14em auto;
-    column-gap: var(--gutter);
-  }
-  .site-map__links li {
-    padding-block: var(--space-1);
-    break-inside: avoid;
-  }
-  .site-map__links a {
-    text-decoration: none;
-    text-underline-offset: 0.2em;
-  }
-  .site-map__links a:focus-visible {
-    text-decoration: underline 2px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .site-map__links a:hover {
-      text-decoration: underline 2px;
-    }
-  }
-  .site-map__body {
-    display: grid;
-    gap: var(--space-9);
-  }
-  .site-map__zhk {
-    display: grid;
-    gap: var(--space-5);
-  }
-  .site-map__zhk + .site-map__zhk {
-    padding-block-start: var(--space-8);
-    border-block-start: 1px solid var(--color-border);
-  }
-  .site-map__zhk-head {
-    display: grid;
-    gap: var(--space-2);
-  }
-  .site-map__zhk h3 a {
-    color: var(--color-text);
-    text-decoration: none;
-  }
-  .site-map__zhk h3 a:focus-visible {
-    text-decoration: underline 2px;
-    text-underline-offset: 0.2em;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .site-map__zhk h3 a:hover {
-      color: var(--color-link);
-    }
-  }
-  .site-map__label {
-    margin-block-end: var(--space-2);
-    color: var(--color-text-muted);
-    font: 500 var(--fs-xs)/var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .site-map__cols {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-6) var(--gutter);
-  }
-  .site-map__cols .site-map__links {
-    columns: auto;
-  }
-  .site-map__cols .site-map__links--plans {
-    columns: 2;
-  }
-  .site-map__wide {
-    grid-column: 1 / -1;
-  }
-  @media (width >= 37.5em) {
-    .site-map__cols {
-      grid-template-columns: repeat(auto-fit, minmax(12em, 1fr));
-    }
-    .site-map__wide {
-      grid-column: span 2;
-    }
-  }
-  @media (width >= 64em) {
-    .site-map__group {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      padding-block: var(--space-8) var(--space-10);
-    }
-    .site-map__head {
-      position: sticky;
-      inset-block-start: calc(var(--header-h) + var(--space-6));
-      grid-column: 1 / span 4;
-    }
-    .site-map__group > :not(.site-map__head) {
-      grid-column: 5 / -1;
-    }
-  }
-
   @media (forced-colors: active) {
     .check input:checked,
     .seg label:has(:checked),
@@ -1708,6 +1624,130 @@
     }
     .choice:has(:checked) {
       border-color: Highlight;
+    }
+  }
+}
+
+/* Печать (D63, 40 §40.3, 70 §70.15.5) — слой utilities: сильнее компонентов зон */
+@layer utilities {
+  @media print {
+    body {
+      background: var(--chalk-0);
+      font-size: 10pt;
+      line-height: 14pt;
+    }
+    .site-header,
+    .subnav,
+    .mobile-bar,
+    .cookie,
+    .mega,
+    .demo-bar,
+    dialog,
+    .btn,
+    [data-ad] {
+      display: none !important;
+    }
+    /* 70 §70.15.5: вместо плашки — «Демо-проект: компания и цены вымышлены · {URL}» (Base, .u-print) */
+    .u-print {
+      display: block !important;
+      inline-size: var(--container);
+      margin: 0 auto 8pt;
+      color: var(--ink-800);
+      font-size: 8pt;
+      line-height: 10pt;
+    }
+    /* 40 §40.3: печать без движения, скрытое reveal — видно; видео нет */
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+    .reveal-on,
+    .reveal-on :is(picture, img, .badge--ai) {
+      opacity: 1 !important;
+      translate: none !important;
+      scale: none !important;
+    }
+    hero-video :is(video, button) {
+      display: none !important;
+    }
+    /* футер на белом: навигация не печатается, юр. полоса — тёмным текстом (Dz и price — D63) */
+    .ftr {
+      --color-bg: var(--chalk-0);
+      --night-text: var(--ink-900);
+      --night-muted: var(--ink-800);
+      padding: 0;
+      color: var(--ink-900);
+    }
+    .ftr__logo,
+    .ftr__idea,
+    .ftr__cols {
+      display: none !important;
+    }
+    .ftr__legal {
+      border: 0;
+    }
+  }
+}
+
+/* Отклик каркаса — hover, :active и состояния, которые ставит L2 (мега открыта, шапка спрятана): вне критического CSS
+   (инлайн T08 ≤ 9 КБ, ревью core r3 perf п. 1) — до прихода site.css навести и открыть нечего. Слои — прежние: base
+   и layout, правила зон в своих слоях перебивают их так же, как раньше */
+@layer base {
+  @media (hover: hover) and (pointer: fine) {
+    a:hover,
+    .btn--tertiary:hover {
+      text-decoration-thickness: 2px;
+    }
+    .btn--primary:hover {
+      --btn-bg: var(--color-primary-hover);
+    }
+    .btn--secondary:hover {
+      --btn-bg: var(--chalk-100);
+    }
+    .btn--on-dark:hover {
+      --btn-bg: var(--chalk-0);
+    }
+  }
+  .btn--primary:active {
+    --btn-bg: var(--color-primary-active);
+  }
+  .btn--secondary:active {
+    --btn-bg: var(--chalk-200);
+  }
+}
+@layer layout {
+  .hdr__item--more[aria-expanded='true']::after {
+    rotate: -135deg;
+    translate: 0 1px;
+  }
+  .hdr__item--more[aria-expanded='true'] {
+    text-decoration-color: currentColor;
+  }
+  @media (width < 64em) {
+    .site-header.is-hidden {
+      translate: 0 -100%;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hdr__item:hover,
+    .hdr__write:hover {
+      text-decoration-color: currentColor;
+    }
+    .crumbs a:hover {
+      text-decoration: underline 2px;
+      text-underline-offset: 0.2em;
+    }
+    @media (width >= 64em) {
+      .subnav__item:not([aria-current]):hover {
+        box-shadow: inset 0 -2px var(--chalk-300);
+      }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .hdr__item {
+        transition: text-decoration-color var(--dur-2) var(--ease-out);
+      }
     }
   }
 }

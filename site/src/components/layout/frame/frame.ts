@@ -1,10 +1,11 @@
-// L2 frame (D46, 60 §60.8.1, ≤ 4,0 КБ br): шапка и подменю, бар, действия ♡ ⇄ ↗, тост, цели, фокус в лентах.
+// L2 frame (D46, D107, 60 §60.8.1; L2 ≤ 3,4 КБ br, доля core ≤ 2,6): шапка и подменю, бар, ♡ ⇄ ↗ и data-carry, цели,
+// фокус в лентах; тост — отдельным чанком по первому сообщению.
 // Грузится на load + idle (timeout 2 с) или первым вводом (L1). Без JS контент виден целиком.
 import { initHeader } from './header';
 import { initMobilebar } from './mobilebar';
 import { initActions } from './actions';
 import { initGoals } from './goal';
-import { initTrackFocus } from './track-focus';
+import { initFocusReturn, initTrackFocus } from './track-focus';
 import { initForms } from '../../forms/frame'; // convert: captureAttr, префилл, tel: и [data-msg], submit (80 §80.2.3)
 
 initHeader();
@@ -12,6 +13,7 @@ initMobilebar();
 initActions();
 initGoals();
 initTrackFocus();
+initFocusReturn();
 initForms();
 if (document.querySelector('[data-reveal]') && matchMedia('(prefers-reduced-motion: no-preference)').matches)
   void import('../../ui/motion');

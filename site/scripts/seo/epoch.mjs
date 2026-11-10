@@ -29,9 +29,23 @@ export function epochErrors(v, today = todayMsk()) {
   ];
 }
 
-/** Пути published() на эпохе — отдельным процессом: каталог и реестр мемоизируются на эпоху сборки */
-function pathsAt(epoch) {
-  const code = `const { published } = await import(${JSON.stringify(`${SITE}src/lib/published.ts`)}); console.log(JSON.stringify(published().map((p) => [p.path, p.t])));`;
+const LANDING = ['T05', 'T05t', 'T16'];
+
+/**
+ * Пути published() на эпохе — отдельным процессом: каталог и реестр мемоизируются на эпоху сборки. `fresh` — посадочные
+ * не из seo/landings.json (он посчитан на старой эпохе), а расчётом D94 на этой (landingsAt data): после re-anchor
+ * landings.mjs перепишет файл именно так
+ */
+export function pathsAt(epoch, { fresh = false } = {}) {
+  const at = (f) => JSON.stringify(`${SITE}${f}`);
+  const code = `const { published } = await import(${at('src/lib/published.ts')});
+    let out = published().map((p) => [p.path, p.t]);
+    if (${fresh}) {
+      const { landingsAt } = await import(${at('scripts/catalog/landings-drift.ts')});
+      const L = new Set(${JSON.stringify(LANDING)});
+      out = [...out.filter(([, t]) => !L.has(t)), ...landingsAt(${JSON.stringify(epoch)}).pages.map((p) => [p.path, p.t])];
+    }
+    console.log(JSON.stringify(out));`;
   const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], {
     cwd: SITE,
     env: { ...process.env, LEGEND_EPOCH: epoch, INDEXING_MODE: 'open', OKOEM_SITE_DIR: SITE },
@@ -46,6 +60,9 @@ export function sdachaRedirects(before, after, since) {
     .filter(([p, t]) => t === 'T16' && /\/sdacha-20\d{2}\/$/.test(p) && !after.has(p))
     .map(([from]) => ({ from, to: '/kvartiry/', since, why: 're-anchor' }));
 }
+
+/** Re-anchor from → to: «до» — опубликованное (файл посадочных на from), «после» — D94 на to */
+export const reanchorRedirects = (from, to) => sdachaRedirects(pathsAt(from), pathsAt(to, { fresh: true }), to);
 
 if (import.meta.main) {
   const argv = process.argv.slice(2);
@@ -63,7 +80,7 @@ if (import.meta.main) {
       for (const e of errors) console.log(`✗ ${e}`);
       process.exit(1);
     }
-    const redirects = sdachaRedirects(pathsAt(lock || ANCHOR), pathsAt(v), v);
+    const redirects = reanchorRedirects(lock || ANCHOR, v);
     for (const r of redirects) console.log(`301 ${r.from} → ${r.to}`);
     if (redirects.length && argv.includes('--apply')) {
       const life = JSON.parse(readFileSync(LIFECYCLE, 'utf8'));

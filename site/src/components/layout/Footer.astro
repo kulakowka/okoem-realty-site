@@ -1,10 +1,13 @@
 ---
 // Футер (20 §20.2.8, 70 §70.14.5, 30 §30.8, D81): pine-950; ≥ 64em — 5 колонок + юр. полоса во всю ширину;
-// < 64em — <details>, «Связь» первая и открыта. Ссылки — только опубликованное; ИНН и ОГРН нет (D32).
-// Юр. полоса: Dz Г → агент застройщиков → price full → render → demo footer → правовые ссылки.
-// Каркас ≤ 450 узлов ([chrome-dom]): шевроны колонок — CSS, мессенджеры — текстом.
+// < 64em — <details>, «Связь» первая и открыта; ≥ 64em summary нет (не Tab-остановка и не «свёрнуто» при видимых
+// ссылках), подпись колонки — aria-label группы через ::before (ui.css). Ссылки — только опубликованное; ИНН и ОГРН нет (D32).
+// Юр. полоса (70 §70.14.5): Dz Г → агент застройщиков → price full → render → demo footer → Правовая информация ·
+// Политика · Файлы cookie · Доступность · Карта сайта · [Настройки cookie] (при ID) · Новости в Telegram → © {founded}–{год}.
+// Каркас ≤ 450 узлов ([chrome-dom]): шевроны колонок — CSS, мессенджеры — текстом без списка, павильоны — строками
+// одного <p> (pre-line), «Связь» — без обёрток групп (раскладка — сеткой), «Настройки cookie» — в последнем пункте ряда (порядок 70 §70.14.5).
 import { PUBLIC_YM_ID } from 'astro:env/client';
-import { hoursText } from '~/lib/format';
+import { hoursLegal, hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { COMPANY_LABELS, LABELS, LEGAL_LABELS, isPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
@@ -13,7 +16,13 @@ import { legend } from '~/lib/legend';
 import Disclaimer from '../ui/Disclaimer.astro';
 import { SITE_DEMO, company } from './chrome-data';
 import { footerColumns } from './nav';
+import { viewingCta, type ViewingTo } from './cta';
 
+interface Props {
+  viewing: ViewingTo;
+}
+const cta = viewingCta(Astro.props.viewing, 'footer');
+const Cta = cta.tag;
 const year = legend().epoch.slice(0, 4);
 const offices = company.salesOffices.filter((o) => o.id !== 'office-main');
 const main = company.salesOffices.find((o) => o.id === 'office-main');
@@ -24,26 +33,24 @@ const legal = [
   pub(url.legalDoc('cookies'), LEGAL_LABELS.cookies),
   pub(url.legalDoc('dostupnost'), LEGAL_LABELS.dostupnost),
   pub(url.company('karta-sayta'), COMPANY_LABELS['karta-sayta']),
-  pub(url.company('o-proekte'), COMPANY_LABELS['o-proekte']),
 ].filter(Boolean) as { href: string; label: string }[];
 const cols = footerColumns();
 const channels = [
   { href: company.channels.max.url, label: 'MAX' },
   { href: company.channels.vk.url, label: 'ВКонтакте' },
-  { href: company.channels.telegram.url, label: 'Новости в Telegram' },
 ];
 ---
 
 <footer class="ftr surface--dark">
   <div class="ftr__in container">
-    <a class="ftr__logo" href="/" aria-label="Окоём — на главную">
+    <a class="ftr__logo" href={url.home()} aria-label="Окоём — на главную">
       <svg class="logo" aria-hidden="true">
         <use href="#brand-wordmark"></use>
       </svg>
     </a>
     <p class="ftr__idea">{company.idea}</p>
     <div class="ftr__cols">
-      <details class="ftr__col ftr__col--contact" open>
+      <details class="ftr__col ftr__col--contact" aria-label="Связь" open>
         <summary>Связь</summary>
         <div class="ftr__contact">
           <a class="ftr__tel num" href={telHref(company.phone)}>
@@ -53,41 +60,33 @@ const channels = [
             {company.email.sales}
           </a>
           {main && <p class="ftr__addr">{tp(`${main.address}, ${hoursText(company.hours)}`)}</p>}
-          <ul class="ftr__offices" role="list">
-            {offices.map((o) => (
-              <li>{tp(o.name)}</li>
-            ))}
-          </ul>
-          <button
-            class="btn btn--on-dark ftr__cta"
-            type="button"
-            commandfor="lead"
-            command="show-modal"
-            value="viewing"
-            data-place="footer"
-          >
+          <p class="ftr__offices">{offices.map((o) => tp(o.name)).join('\n')}</p>
+          <Cta class="btn btn--on-dark ftr__cta" {...cta.attrs}>
             Записаться на показ
-          </button>
+          </Cta>
           <button class="ftr__btn" type="button" commandfor="napisat" command="show-modal" data-place="footer">
             Написать или позвонить
           </button>
-          <ul class="ftr__channels" role="list">
-            {channels.map((c) => (
-              <li>
+          <p class="ftr__channels">
+            {channels.map((c, i) => (
+              <>
+                {i > 0 && ' '}
                 <a href={c.href}>{c.label}</a>
-              </li>
+              </>
             ))}
-          </ul>
+          </p>
         </div>
       </details>
       {cols.map((c) => (
-        <details class="ftr__col">
+        <details class="ftr__col" aria-label={c.title}>
           <summary>{c.title}</summary>
           <ul role="list">
             {c.links.map((l) => (
               <li>
-                <a href={l.href}>{l.label}</a>
-                {'note' in l && l.note && <span class="ftr__note">{l.note}</span>}
+                <a href={l.href}>
+                  {tp(l.label)}
+                  {'note' in l && l.note && <span class="ftr__note">{l.note}</span>}
+                </a>
               </li>
             ))}
           </ul>
@@ -98,7 +97,7 @@ const channels = [
       <Disclaimer kind="zhk" variant="footer" />
       <p class="disclaimer disclaimer--footer">
         {tp(
-          `Сайт и офис продаж — ${company.legal.name} (агент застройщиков), ${company.legal.address}, ${hoursText(company.hours)}. Договоры заключают застройщики, указанные выше.`,
+          `Сайт и офис продаж — ${company.legal.name} (агент застройщиков), ${company.legal.address}, ${hoursLegal(company.hours)}. Договоры заключают застройщики, указанные выше.`,
         )}
         {isPublished(url.company('o-kompanii')) && <a href={`${url.company('o-kompanii')}#rekvizity`}>Реквизиты →</a>}
       </p>
@@ -106,21 +105,22 @@ const channels = [
       <Disclaimer kind="render" variant="footer" />
       {SITE_DEMO && <Disclaimer kind="demo" variant="footer" />}
       <ul class="ftr__links" role="list">
-        {legal.map((l) => (
+        {legal.map((l, i) => (
           <li>
             <a href={l.href}>{l.label}</a>
+            {PUBLIC_YM_ID && i === legal.length - 1 && (
+              <button class="ftr__btn ftr__cookie" type="button">
+                Настройки cookie
+              </button>
+            )}
           </li>
         ))}
-        {PUBLIC_YM_ID && (
-          <li>
-            <button class="ftr__btn ftr__cookie" type="button">
-              Настройки cookie
-            </button>
-          </li>
-        )}
+        <li>
+          <a href={company.channels.telegram.url}>Новости в Telegram</a>
+        </li>
       </ul>
       <p class="ftr__copy">
-        © 2011–{year} «Окоём»{SITE_DEMO && ' (демо)'}
+        © {company.founded}–{year} «Окоём»{SITE_DEMO && ' (демо)'}
       </p>
     </div>
   </div>

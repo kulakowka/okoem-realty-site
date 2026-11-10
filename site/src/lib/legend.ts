@@ -1,6 +1,6 @@
 // Время легенды (D7, 10 §10.3) — единственное место, где на сборке появляется «сегодня». Даты в данных хранятся
-// от ANCHOR; сдвиг на Δ = epoch − ANCHOR: даты — на дни, месяцы — по 15-му числу, кварталы — на round(Δ/91),
-// годы — на floor(Δ/365). market.json и mortgage-programs.json не сдвигаются. Голый Node: env — из process.env.
+// от ANCHOR; сдвиг на Δ = epoch − ANCHOR: даты — на дни, месяцы — по 15-му числу, кварталы — на round(Δ/91) (D7,
+// 10 §10.3), годы — на floor(Δ/365). market.json и mortgage-programs.json не сдвигаются. Голый Node: env — из process.env.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dateText, monthText, quarterText } from './format.ts';
@@ -9,11 +9,14 @@ export const ANCHOR = '2026-11-01';
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const DAY = 86_400_000;
 
+const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+/** ISO-дата → мс; несуществующая дата (2026-02-30: V8 читает её как 02.03) — ошибка круговой проверкой */
 const toMs = (iso: string) => {
   if (!ISO.test(iso)) throw new Error(`legend: не ISO-дата «${iso}»`);
-  return Date.parse(`${iso}T00:00:00Z`);
+  const ms = Date.parse(`${iso}T00:00:00Z`);
+  if (Number.isNaN(ms) || toIso(ms) !== iso) throw new Error(`legend: нет такой даты «${iso}»`);
+  return ms;
 };
-const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /**
  * Эпоха сборки: `LEGEND_EPOCH`; пусто — в `open`/`prod` из `seo/epoch.lock`, иначе ANCHOR (verify, зоны, тесты).
@@ -27,7 +30,15 @@ export function epoch(env: Record<string, string | undefined> = process.env): st
   }
   if (env.INDEXING_MODE === 'open' || env.INDEXING_MODE === 'prod') {
     const lock = join(env.OKOEM_SITE_DIR ?? process.cwd(), 'seo', 'epoch.lock');
-    if (existsSync(lock)) return readFileSync(lock, 'utf8').trim();
+    const v = existsSync(lock) ? readFileSync(lock, 'utf8').trim() : '';
+    if (v) {
+      try {
+        toMs(v);
+      } catch (e) {
+        throw new Error(`${(e as Error).message} в ${lock}`, { cause: e });
+      }
+      return v;
+    }
   }
   return ANCHOR;
 }
@@ -40,7 +51,7 @@ export interface Legend {
   d(iso: string): string;
   /** Месяц «2026-10»: месяц даты d('2026-10-15') */
   m(ym: string): string;
-  /** Квартал «2027-Q2» + round(Δ/91) */
+  /** Квартал «2027-Q2» + round(Δ/91) (D7; при Δ mod 91 ∈ [46; 61] квартал впереди дат — вопрос ядру в заметках core) */
   q(qq: string): string;
   /** Год + floor(Δ/365) */
   y(year: number): number;

@@ -1,16 +1,23 @@
 // Нижний бар (D53, D88 п. 3–4, 40 §40.6.4): виден по умолчанию, прячется CSS-ом при html.cta-in-view, модальном диалоге,
-// #cell-preview и фокусе в текстовом поле. Здесь — только --dock-base: высота видимого нижнего слоя (бар или cookie)
-// для scroll-padding-bottom и тоста; пишется без анимации.
+// #cell-preview и фокусе в текстовом поле. Здесь — только --dock-base: сколько снизу окна занимает нижний слой — бар или
+// cookie (что выше; cookie видна и при спрятанном баре, SPEC §6.2 «не под … cookie») — для scroll-padding-bottom и тоста.
+// Пишется без анимации; cookie ≥ 64em — карточка с отступом 24: берём расстояние от её верха до низа окна.
 const root = document.documentElement;
 let bar: HTMLElement | null = null;
+let cookie: HTMLElement | null = null;
+
+const shown = (el: HTMLElement | null): el is HTMLElement => !!el && getComputedStyle(el).display !== 'none';
 
 export function syncDock() {
-  const hidden = !bar || root.classList.contains('cta-in-view') || getComputedStyle(bar).display === 'none';
-  root.style.setProperty('--dock-base', hidden ? '0px' : `${bar!.offsetHeight}px`);
+  const b = shown(bar) && !root.classList.contains('cta-in-view') ? bar.offsetHeight : 0;
+  const c = shown(cookie) ? Math.max(0, Math.round(innerHeight - cookie.getBoundingClientRect().top)) : 0;
+  root.style.setProperty('--dock-base', `${Math.max(b, c)}px`);
 }
 
 export function initMobilebar() {
   bar = document.querySelector<HTMLElement>('.mobile-bar');
-  if (!bar) return;
-  new ResizeObserver(() => requestAnimationFrame(syncDock)).observe(bar);
+  cookie = document.querySelector<HTMLElement>('.cookie');
+  // размер, согласие (cookie → display: none) и «Настройки cookie» (снова видна) меняют размер слоя
+  const ro = new ResizeObserver(() => requestAnimationFrame(syncDock));
+  for (const el of [bar, cookie]) if (el) ro.observe(el);
 }

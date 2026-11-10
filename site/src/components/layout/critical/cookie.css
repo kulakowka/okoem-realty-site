@@ -1,0 +1,110 @@
+/* Cookie (D42, 70 §70.11): только при PUBLIC_YM_ID — postbuild (шаг 2b) кладёт в инлайн страницам с <cookie-banner>;
+   в демо его нет, и каркас за эти байты не платит (инлайн T08, ревью core r3 perf п. 1). Сразу, в слоте бара: без
+   стилей баннер стоял бы в потоке до <main> — поэтому критический, а не site.css. */
+@layer layout {
+  /* < 64em — в слоте бара ≤ 64, ≥ 64em — карточка 360 слева снизу. Текст и две кнопки — сеткой самого баннера (без
+     обёртки кнопок); кнопки одной ширины — min-inline-size */
+  .cookie {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: var(--z-dock);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-1);
+    max-block-size: var(--cookie-max);
+    padding: 4px 8px max(4px, env(safe-area-inset-bottom));
+    background: var(--chalk-0);
+    border-block-start: 1px solid var(--chalk-300);
+    box-shadow: var(--shadow-1);
+  }
+  .cookie__text {
+    margin-inline-end: var(--space-1);
+    font: 400 0.75rem/1rem var(--font-sans);
+  }
+  .cookie .btn {
+    gap: 0;
+    min-inline-size: 7rem;
+    padding-inline: var(--space-3);
+  }
+  /* « все» у «Принять» — flex-элемент кнопки: pre сохраняет пробел из DOM (без обёртки, каркас ≤ 450 узлов) */
+  .cookie .btn .cookie__long {
+    white-space: pre;
+  }
+  @media (width < 24.375em) {
+    .cookie .btn {
+      min-inline-size: 5.75rem;
+      padding-inline: var(--space-2);
+      font-size: 0.875rem;
+    }
+  }
+  .cookie__long {
+    display: none;
+  }
+  /* планшет: ряд ≤ 30rem по центру, как .bar__row — после согласия раскладка слоя не меняется */
+  @media (width >= 37.5em) {
+    .cookie {
+      padding-inline: calc(50% - 15rem);
+    }
+  }
+  html.consent-set .cookie {
+    display: none;
+  }
+  html:not(.consent-set):has(.cookie) .mobile-bar {
+    visibility: hidden;
+  }
+  @media (forced-colors: active) {
+    .cookie {
+      border: 1px solid transparent; /* граница слоя вместо тени (30 §30.5.2) */
+    }
+  }
+  @media (width >= 64em) {
+    .cookie {
+      inset: auto auto 24px 24px;
+      grid-template-columns: 1fr;
+      align-items: stretch;
+      inline-size: 360px;
+      max-block-size: none;
+      padding: var(--space-4);
+      border: 1px solid var(--chalk-300);
+      border-radius: var(--r-card);
+    }
+    /* 14/18 и три блока текста 70 §70.11: ни один не крупнее H1 карты сайта на 1350 (LCP-узел — h1, D113) */
+    /* «Принять все» и «Только обязательные» — равные (D42): в столбик по ширине карточки, под текстом через 8 */
+    .cookie__text {
+      margin: 0 0 var(--space-1);
+      font-size: 0.875rem;
+      line-height: 1.125rem;
+      text-wrap: balance; /* блоки — по две ровные строки, без висящего «сайт работал,» */
+    }
+    .cookie__long {
+      display: inline;
+    }
+    .cookie__long.cookie__line {
+      display: block;
+    }
+    .cookie__short {
+      display: none;
+    }
+  }
+}
+/* слой components — как у правил футера и ссылок (ui.css), которые они уточняют */
+@layer components {
+  /* «Подробнее» (12/16): цель ≥ 24 (D102) — зона псевдоэлементом, как у ссылок оговорок */
+  .cookie__text a {
+    position: relative;
+  }
+  .cookie__text a::before {
+    content: '';
+    position: absolute;
+    inset: -4px -2px;
+  }
+  /* ≥ 64em, пока карточка видна, конец страницы — над ней: последние ссылки футера уходили под карточку целиком, а
+     прокручивать уже некуда (SPEC §6.2, 2.4.11; ревью core r3 п. 1, 11). --dock-base пишет L2 (от верха карточки до
+     низа окна), до L2 и без JS — 18rem (карточка ≈ 250 + 24) */
+  @media (width >= 64em) {
+    html:not(.consent-set) .ftr {
+      padding-block-end: calc(var(--space-7) + max(var(--dock-base), 18rem));
+    }
+  }
+}
