@@ -1,13 +1,15 @@
 // Часть frame L2 зоны convert (§7.3 Ж, ≤ 0,8 КБ br, 80 §80.2.2–80.2.3, §80.9). Чанки — по намерению, не на старте и
 // не на любой прокрутке (ревью r1 perf P1-1): open.ts (◇ #lead, ссылка #zayavka этой страницы) — на pointerover или
-// focusin такой кнопки (касание: pointerover приходит раньше pointerdown) — к клику он в кеше; строки #napisat из
+// focusin такой кнопки (касание: pointerover приходит раньше pointerdown) — к клику он обычно в кеше; не успел — #lead
+// открывается сразу (отклик в кадре клика), а содержимое (класс lead-wait прячет слот) — когда чанк придёт; строки #napisat из
 // <template> и чанк часов — так же на кнопке «Написать» (в кадре клика остаётся только showModal, P2-2). Submit до
 // острова — ждём его → requestSubmit(); кнопки без JS — снимаем disabled; tel: — копия на десктопе (текст ссылки —
 // чанк links.ts), почта и Telegram — click_messenger; «Сейчас на связи» — после кадра открытия; attr — idle, Метрика —
 // после согласия; #podbor — квиз. [data-msg] (messenger_code и код заявки msg:code в адресе до перехода; ключ пишет
 // lead-form на успехе — 80 §80.12, frame только читает) — только прод: в демо таких ссылок нет (D84), ветку вырезает
 // константа DEMO.
-// Остров lead-form грузит L1 по первому pointerdown/focusin в форме: префилл и черновик (3.3.7) — там же, без idle.
+// Остров lead-form грузит L1 по первому pointerdown/focusin в форме; при контакте или черновике вкладки (повторный
+// визит) frame будит его в idle — строка префилла видна сразу (80 §80.3, 3.3.7), на первом визите старт не растёт.
 // import() — только чанков без зависимостей и через функцию-«шлюз» (без `.then` в том же выражении): иначе Vite
 // оставляет __vitePreload с __vite__mapDeps, а плагин core (no-preload-helper) его не снимает.
 import { PUBLIC_YM_ID } from 'astro:env/client';
@@ -55,7 +57,7 @@ export function initForms(): void {
   addEventListener('hashchange', podbor);
   const intent = (e: Event) => {
     const t = e.target as Element;
-    if (t.closest?.('[commandfor="lead"]') || zayavka(t)) void open();
+    if (t.closest?.('[commandfor="lead"],a[href*="#zayavka"]')) void open();
     else if (t.closest?.(W)) {
       fillWrite();
       void hours();
@@ -71,8 +73,16 @@ export function initForms(): void {
       if (b) {
         e.preventDefault();
         e.stopPropagation();
-        if (b.closest('#napisat')) document.getElementById('lead')!.addEventListener('close', () => wby?.focus(), { once: true });
-        return void open().then((m) => m.openLead(b));
+        const d = document.getElementById('lead') as HTMLDialogElement;
+        if (b.closest('#napisat')) d.addEventListener('close', () => wby?.focus(), { once: true });
+        if (!d.open) {
+          d.classList.add('lead-wait');
+          d.showModal();
+        }
+        return void open().then(
+          (m) => d.open && m.openLead(b),
+          () => d.classList.remove('lead-wait'), // нет сети — «Перезвоним вам» с номером (SSR)
+        );
       }
       const wb = t.closest?.<HTMLElement>(W);
       if (wb) {
@@ -121,7 +131,13 @@ export function initForms(): void {
     },
     true,
   );
-  (window.requestIdleCallback ?? setTimeout)(() => void attr().then((m) => m.captureAttr()));
+  (window.requestIdleCallback ?? setTimeout)(() => {
+    void attr().then((m) => m.captureAttr());
+    try {
+      if (sessionStorage.getItem('form:contact') || sessionStorage.getItem('form:draft'))
+        document.querySelector('lead-form')?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    } catch {}
+  });
   if (PUBLIC_YM_ID) {
     const load = () => void metrika().then((m) => m.loadMetrika(PUBLIC_YM_ID!));
     document.addEventListener('consent', (e) => (e as CustomEvent<{ analytics: boolean }>).detail.analytics && load());

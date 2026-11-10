@@ -130,7 +130,8 @@ export function openLead(src?: HTMLElement): void {
   const fm = !tpl && f !== 'callback' ? (document.querySelector(`[name=lead][value^="${f} "]`) as HTMLInputElement | null)?.form : null;
   const miss = !tpl && !fm && f !== 'callback';
   const node = fm ? cloneInline(fm, f) : ((tpl?.content.firstElementChild ?? cb)?.cloneNode(true) as HTMLElement | undefined);
-  if (!node) return d.showModal();
+  d.classList.remove('lead-wait'); // frame открыл диалог до чанка — слот снова виден
+  if (!node) return void (d.open || d.showModal());
   const form = node.querySelector('form')!;
   // H2 клона формы без своего заголовка (страница записи: heading={false}) — имя диалога aria-labelledby="lead-h"
   if (!form.querySelector('.lead__h')) {
@@ -142,7 +143,7 @@ export function openLead(src?: HTMLElement): void {
   all<HTMLButtonElement>(node, '[data-nojs-off]').forEach((b) => (b.disabled = false));
   slot.replaceChildren(node);
   ($('napisat') as HTMLDialogElement | null)?.close(); // «Перезвоните мне» из шторки: один модальный слой
-  d.showModal();
+  if (!d.open) d.showModal();
   wake(node);
 }
 

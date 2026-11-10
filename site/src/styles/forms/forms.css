@@ -499,6 +499,11 @@
     }
   }
 
+  /* #lead открыт frame до чанка open.ts: слот (форма прошлого открытия или «Перезвоним вам») не мелькает */
+  [id='lead'].lead-wait .lead-slot {
+    visibility: hidden;
+  }
+
   /* #lead: < 64em — на весь экран (100dvh, кнопка над клавиатурой, бар скрыт); ≥ 64em — диалог 560 */
   [id='lead'] .lead__btn {
     inline-size: 100%;
