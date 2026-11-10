@@ -100,7 +100,7 @@ describe('T03: срок ввода, шторки, клавиатура', () => {
     for (const [zhk, html] of pages) expect(html.match(/data-reveal="frame"/g)?.length ?? 0, zhk).toBeLessThanOrEqual(6);
   });
   test('ряд «Архитектура · Отделка · Сервис» — region в Tab: карточка без кадра достижима стрелками (ревью r2 spec P2-5)', () => {
-    for (const [zhk, html] of pages) expect(html, zhk).toMatch(/<div class="zhk-trio[^"]*"[^>]*role="region"[^>]*tabindex="0"/);
+    for (const [zhk, html] of pages) expect(html, zhk).toMatch(/<section class="zhk-trio[^"]*" aria-label="[^"]+" tabindex="0"/);
   });
   test('«Архитектура» без {z}-EXT (кадр hero), лента без EXT', () => {
     for (const [zhk, html] of pages) {
