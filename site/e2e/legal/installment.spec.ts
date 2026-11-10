@@ -1,18 +1,20 @@
 // [installment] (70 §70.5, D11, D50, D104): блок рассрочки — лицо, взнос, график, срок, разница с ценой, пример, дата;
 // одна .ad-head и одна .ad-body; эскроу; без order, grid-area, *-reverse. Эталоны (T07 sale, T08 tz-k4, T18 rassrochka) —
-// без лимита: сданный без блока — ✗, pending — skip; прочие страницы с блоком — до 6. Один проект — chromium-1440, 360 и 1440.
+// без лимита: сданный без блока — ✗, pending — skip; прочие страницы с блоком — до 6; блок в заглушке чужой зоны (D125) —
+// skip до интеграции. Один проект — chromium-1440, 360 и 1440.
 import { expect, test } from '../fixtures.ts';
-import { etalons, pagesFor, requireEtalon } from './legal-ctx.ts';
+import { etalons, isAd, onlyIn, pagesFor, requireEtalon, stubAt } from './legal-ctx.ts';
 
 const HAS = (h: string) => /data-ad="installment"/.test(h);
 const pages = pagesFor(HAS, etalons(['T07:sale', 'T08:free', 'T18:rassrochka']));
 
 test.describe('[installment] рассрочка застройщика', () => {
-  test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium-1440', 'ширины перебираются в одном проекте'));
+  test.beforeEach(({}, info) => onlyIn(info, 'chromium-1440')); // ширины перебираются в одном проекте
 
   for (const { url, etalon } of pages)
     test(`${etalon ? `${etalon.key} ` : ''}${url}`, async ({ page }) => {
-      const why = requireEtalon(etalon, url, HAS, '[data-ad="installment"]');
+      // блок в заглушке <Raschet> buy (D125) — skip до интеграции: зона-сдатчик его не исправит
+      const why = requireEtalon(etalon, url, HAS, '[data-ad="installment"]') ?? stubAt(url, isAd('installment'));
       test.skip(!!why, why ?? '');
       for (const w of [360, 1440]) {
         await page.setViewportSize({ width: w, height: 900 });

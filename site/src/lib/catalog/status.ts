@@ -552,11 +552,14 @@ type ZhkBadgeInput = { saleState: SaleState; salesStart: string | null; keysQuar
 /** Бейджам из наружного нужен только вид: подходит и LotView (с `part`), и сырой лот */
 type LotBadgeInput = Pick<LotView, 'status' | 'promo' | 'finish'> & { outdoor: readonly Pick<LotView['outdoor'][number], 'type'>[] };
 
-/** Стадия ЖК: «Сдан · ключи сразу» ok + key-round · «Строится · {quarter}» neutral + hard-hat · «Старт продаж · {date}» brand */
+/**
+ * Стадия ЖК: «Сдан · ключи сразу» ok + key-round · «Строится · {quarter}» neutral + hard-hat · «Старт продаж · {date}»
+ * brand — presale и 30 дней после старта (30 §30.10): в sale `ZhkView.salesStart` есть только эти 30 дней
+ */
 export function zhkStage(z: ZhkBadgeInput): BadgeView | null {
   if (z.saleState === 'concept') return null;
   if (z.saleState === 'built') return { kind: 'ok', text: 'Сдан · ключи сразу', icon: 'key-round' };
-  if (z.saleState === 'presale' && z.salesStart)
+  if ((z.saleState === 'presale' || z.saleState === 'sale') && z.salesStart)
     return { kind: 'brand', text: `Старт продаж · ${dayMonth(z.salesStart)}`, date: z.salesStart };
   return { kind: 'neutral', text: z.keysQuarter ? `Строится · ${quarterText(z.keysQuarter)}` : 'Строится', icon: 'hard-hat' };
 }

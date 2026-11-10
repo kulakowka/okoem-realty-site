@@ -3,8 +3,21 @@ import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser } from 'playwright';
 import { context, launch } from './cli.mjs';
-import { coordsDiag, judge, judgeBar, judgeHeader, probe, recordMotion, type Probe } from './first-screen-lib.mjs';
+import {
+  coordsDiag,
+  dialogVerdict,
+  judge,
+  judgeBar,
+  judgeHeader,
+  judgeLength,
+  lengthGrowth,
+  lengthTargets,
+  probe,
+  recordMotion,
+  type Probe,
+} from './first-screen-lib.mjs';
 import { fixtureDist, page } from './fixture-dist.ts';
+import { keyOf } from './known.mjs';
 
 const run = promisify(execFile);
 const box = (top: number, bottom: number, left = 16, right = 344) => ({ top, bottom, left, right });
@@ -13,6 +26,7 @@ const good = (): Probe => ({
   vw: 360,
   vh: 640,
   scrollW: 360,
+  docH: 6_000,
   h1: { ...box(120, 176), text: 'Квартира' },
   h1Count: 1,
   heroCta: { ...box(427, 483), visible: true },
@@ -92,6 +106,77 @@ describe('first-screen: вердикт инвариантов D98 п. 4', () => 
   });
 });
 
+describe('first-screen: [page-length] и [dialog] (ревью qa r2 P1-2, P2-5)', () => {
+  it('[page-length] 20 §20.25 п. 11: норма по шаблону, ключ без замера, замер — предупреждением', () => {
+    const at = (t: string | null, docH: number) => judgeLength({ ...good(), docH }, t);
+    expect(at('T01', 11_000)).toEqual({ errors: [], warnings: [] }); // ровно норма
+    expect(at('T01', 14_749)).toEqual({
+      errors: ['[page-length] T01 на 360: длина больше 11 000 px'],
+      warnings: ['[page-length] T01 на 360: 14 749 px (+34 %, норма 11 000)'],
+    });
+    expect(at('T03', 12_001).errors).toEqual(['[page-length] T03 на 360: длина больше 12 000 px']);
+    expect(at('T08', 8_541).errors).toEqual(['[page-length] T08 на 360: длина больше 8 000 px']);
+    expect(at('T08t', 8_635).errors).toHaveLength(1);
+    expect(at('T07', 20_000).errors).toEqual([]); // нормы нет
+    expect(at(null, 20_000).errors).toEqual([]);
+  });
+  it('[dialog]: до сдачи convert — предупреждения, после — ошибки; кнопка вне окна — всегда ошибка', () => {
+    const closed = { opened: 'closed' as const };
+    expect(dialogVerdict(closed, { convert: false })).toEqual({
+      errors: [],
+      warnings: ['[dialog] #lead не открылся по команде (convert ещё не сдан)'],
+    });
+    expect(dialogVerdict(closed, { convert: true })).toEqual({ errors: ['[dialog] #lead не открылся по команде'], warnings: [] });
+    expect(dialogVerdict({ opened: 'open', btn: null }, { convert: true }).errors).toEqual([
+      '[dialog] в #lead нет кнопки отправки формы viewing',
+    ]);
+    expect(dialogVerdict({ opened: 'open', btn: { top: 600, bottom: 656, vh: 640 } }, { convert: false }).errors).toEqual([
+      '[dialog] кнопка формы показа 600–656 вне окна 640',
+    ]);
+    expect(dialogVerdict({ opened: 'open', btn: { top: 560, bottom: 608, vh: 640 } }, { convert: true })).toEqual({
+      errors: [],
+      warnings: [],
+    });
+    expect(dialogVerdict({ opened: 'no-trigger', link: true }, { convert: true })).toEqual({ errors: [], warnings: [] });
+    expect(dialogVerdict({ opened: 'no-trigger', link: false }, { convert: true }).errors).toHaveLength(1);
+    // кнопка выше окна (прокрутка диалога уехала) — тоже вне окна (мутант без `top < 0`)
+    expect(dialogVerdict({ opened: 'open', btn: { top: -4, bottom: 44, vh: 640 } }, { convert: true }).errors).toEqual([
+      '[dialog] кнопка формы показа -4–44 вне окна 640',
+    ]);
+  });
+  it('храповик [page-length] с величиной (ревью qa r3 P2-3): рост сверх max + 2 % — ошибка, запись без max — ошибка', () => {
+    const e = '[page-length] T01 на 360: длина больше 11 000 px · 360x640 T01 /';
+    const known = { [keyOf(e)]: { zone: 'core', n: 1, max: 14_703 } };
+    expect(lengthGrowth([e], 14_703, known, keyOf)).toEqual([]);
+    expect(lengthGrowth([e], 14_997, known, keyOf)).toEqual([]); // ровно +2 %
+    expect(lengthGrowth([e], 14_998, known, keyOf)).toEqual([
+      '[page-length] T01 на 360: длина 14 998 px > записанных 14 703 + 2 % · 360x640 T01 /',
+    ]);
+    expect(lengthGrowth([e], 30_000, { [keyOf(e)]: { zone: 'core', n: 1 } }, keyOf)).toEqual([
+      '[page-length] запись known.json без max — храповик без величины · 360x640 T01 /',
+    ]);
+    expect(lengthGrowth([e], 30_000, {}, keyOf)).toEqual([]); // не известна — ошибку даёт judgeLength
+  });
+  it('[page-length] сверх эталонов (ревью qa r3 P2-2): T03 каждого ЖК и самые длинные лоты каждого ЖК × тип', () => {
+    const html = (text: string, sections = 1) => `<main>${'<section>'.repeat(sections)}<p>${text}</p></main>`;
+    const dirs: Record<string, { url: string; html: string }[]> = {
+      '/zhk/tz/kvartira/': [
+        { url: '/zhk/tz/kvartira/k1-1/', html: html('a'.repeat(100)) },
+        { url: '/zhk/tz/kvartira/k1-2/', html: html('a'.repeat(100), 4) },
+        { url: '/zhk/tz/kvartira/k1-3/', html: html('a'.repeat(3000)) },
+      ],
+      '/zhk/sg/taunhaus/': [{ url: '/zhk/sg/taunhaus/t1-1/', html: html('x') }],
+    };
+    expect(lengthTargets(['tz', 'sg'], (d) => dirs[d] ?? [], { top: 2 })).toEqual([
+      '/zhk/tz/',
+      '/zhk/tz/kvartira/k1-3/',
+      '/zhk/tz/kvartira/k1-2/',
+      '/zhk/sg/',
+      '/zhk/sg/taunhaus/t1-1/',
+    ]);
+  });
+});
+
 describe('first-screen: замер в браузере на нарочно сломанных страницах', () => {
   let browser: Browser;
   // общая машина (load 80+): запуск и закрытие Chrome — до минуты (просьба синхронизации, dc08b67)
@@ -165,6 +250,23 @@ describe('first-screen: замер в браузере на нарочно сл�
       ]),
     );
   }, 20_000);
+
+  it('CLI: [page-length] на 360×640 у сданного T01 и [dialog] при сданном convert (фикстура)', async () => {
+    const long = page(`<main><section><h1>Главная</h1><a data-hero-cta href="/">Выбрать</a></section><div style="height:11500px"></div>
+      <button type="button" commandfor="lead" command="show-modal" value="viewing">Записаться</button><dialog id="lead"><p>заглушка</p></dialog></main>`);
+    const fx = await fixtureDist({ '/': long });
+    const env = { ...process.env, QA_DELIVERED: 'T01,T27:kontakty,T27:zapis-na-prosmotr,T27:partneram,T29:spasibo' };
+    try {
+      const r = await run(process.execPath, ['scripts/qa/first-screen.mjs', fx.base, '--viewports', '360x640', '/'], { env }).catch(
+        (e) => e,
+      );
+      expect(r.code).toBe(1);
+      expect(r.stdout).toMatch(/✗ 360x640 T01 \/ — .*\[page-length\] T01 на 360: длина больше 11 000 px/);
+      expect(r.stdout).toMatch(/\[dialog\] (?:#lead не открылся|в #lead нет кнопки отправки)/);
+    } finally {
+      await fx.stop();
+    }
+  }, 60_000);
 
   it('CLI: хорошая страница — 0, сломанная — код 1 и [h1], [cta]', async () => {
     const ok = page(`<main><section><h1>Дом с горизонтом</h1><a data-hero-cta href="/">Выбрать квартиру</a></section></main>`);

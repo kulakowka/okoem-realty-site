@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { getCatalog, isUnit } from '../catalog/load.ts';
 import { blockModel, FLOOR_BOX, floorModel, floorSvg, roomsShort, type FloorRect } from './floor.ts';
 import { measure } from './fonts.ts';
+import { esc } from './carto.ts';
 
 const cat = getCatalog();
 const nodes = (svg: string) => (svg.match(/<[a-z][a-zA-Z]*/g) ?? []).length;
@@ -54,8 +55,24 @@ describe('схемы этажей', () => {
     expect(svg).toMatch(
       /^<div class="plan-floor"><svg class="plan-fl" viewBox="0 0 296 164" role="(group|img)" aria-labelledby="fl-tz-k4-s3-4-t"/,
     );
-    expect(svg).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4, отмечена кв. 118</title>');
-    expect(floorSvg('tz-k4-s3', 4)).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4</title>');
+    expect(svg).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4, отмечена кв. 118; продано: кв. 116</title>');
+    expect(floorSvg('tz-k4-s3', 4)).toContain('<title id="fl-tz-k4-s3-4-t">Схема 4-го этажа, секция 3, корпус 4; продано: кв. 116</title>');
+  });
+  it('проданные и закрытые (без ссылки) — в имени схемы: «; продано: кв. …; не в продаже: кв. …» (ревью plans r2 design P2-7)', () => {
+    for (const [s, f] of floors) {
+      const m = floorModel(s, f, undefined, cat);
+      const list = (st: string) =>
+        m.cells
+          .filter((c) => !c.href && c.status === st)
+          .map((c) => c.number)
+          .sort((a, z) => a - z)
+          .map((n) => `кв. ${n}`)
+          .join(', ');
+      const sold = list('sold');
+      const closed = list('closed');
+      expect(m.title.includes(`продано: ${sold}`), `${s}/${f}`).toBe(sold !== '');
+      expect(m.title.includes(`не в продаже: ${closed}`), `${s}/${f}`).toBe(closed !== '');
+    }
   });
   it('узлы: самый насыщенный этаж ≤ 70, только классы plan-*', () => {
     let max = 0;
@@ -66,6 +83,23 @@ describe('схемы этажей', () => {
       expect(classes.every((c) => c.startsWith('plan'))).toBe(true);
     }
     expect(max).toBeLessThanOrEqual(70);
+  });
+  it('бронь со второй строкой — плашка status-warn-bg под текстом (≥ 480 px, k 0,62), внутри ячейки (ревью plans r3 P2-9)', () => {
+    let n = 0;
+    for (const [s, f] of floors) {
+      const svg = floorSvg(s, f);
+      for (const c of floorModel(s, f, undefined, cat).cells) {
+        if (c.status !== 'reserved' || c.current || !svg.includes(`>${esc(c.detail)}</text>`)) continue;
+        const cell = new RegExp(`<a class="plan-fl-a" href="[^"]*" aria-label="${c.number} [^"]*">.*?</a>`).exec(svg)?.[0] ?? '';
+        const pl = /<rect class="plan-fl-tb" x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(cell);
+        expect(pl, `${c.lotId}`).not.toBeNull();
+        const [w, h] = [Number(pl?.[3]), Number(pl?.[4])];
+        expect(w * 0.62, c.lotId).toBeLessThanOrEqual(c.w);
+        expect(h * 0.62, c.lotId).toBeLessThanOrEqual(c.h);
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(10);
   });
   it('вторая строка — комнаты по roomsLegal (D21): «1к» у евро-2, «ст» у студии, площадь с «м²» (все этажи)', () => {
     let euro = 0;

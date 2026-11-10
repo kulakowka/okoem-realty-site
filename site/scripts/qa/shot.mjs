@@ -57,6 +57,8 @@ try {
       deviceScaleFactor: 1,
       isMobile: mobile,
       hasTouch: mobile,
+      // стиль снимка (content-visibility ниже) инлайном — CSP страниц его режет (просьба catalog r2 design)
+      bypassCSP: true,
       ...(forced ? { forcedColors: /** @type {const} */ ('active'), colorScheme: /** @type {const} */ ('dark') } : {}),
     });
     for (const it of items) {
@@ -105,6 +107,10 @@ try {
             if (getComputedStyle(el).position === 'fixed')
               /** @type {HTMLElement} */ (el).style.setProperty('visibility', 'hidden', 'important');
         });
+        // блоки ниже сгиба с content-visibility: auto после scrollTo(0, 0) снова не рисуются — fullPage давал пустоты
+        // на месте выдачи, подборок, B19 (контактный лист — вход ревью дизайна; просьба catalog r2 design)
+        await page.addStyleTag({ content: '*{content-visibility:visible!important}' });
+        await page.waitForTimeout(200);
         await page.screenshot({ path: join(out, file), fullPage: true });
       }
       shots.push({ key: it.key, url: it.url, w, status, file, first });

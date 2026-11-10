@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEMO_OG_TEXT } from '~/components/ui/disclaimer';
 import { OG_ALT } from '~/lib/seo';
+import * as config from './og.config.mjs';
 import { DEFAULT_OG, DEMO_LINE, DEMO_OG, RAZDEL, VL2_LINE, zhkNotes } from './og.config.mjs';
 import {
+  OG_FRAME,
   OG_H,
   OG_MAX_BYTES,
   OG_W,
@@ -124,6 +126,18 @@ describe('строки OG', () => {
     expect(adsProblems('Рублёво‑Успенское шоссе · 14 км')).toEqual([]);
     for (const t of [...Object.values(RAZDEL), DEMO_OG, DEMO_LINE, VL2_LINE, DEFAULT_OG.title, DEFAULT_OG.sub(5)])
       expect(adsProblems(t), t).toEqual([]);
+  });
+  it('в og.config.mjs — только видимый текст: латиницы нет (lint-content [latin] читает каждую строку модуля)', () => {
+    const strings = (v: unknown): string[] =>
+      typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : [];
+    const all = strings({ ...config });
+    expect(all.length).toBeGreaterThan(8);
+    expect(all.filter((t) => /[A-Za-z]{2,}/.test(t))).toEqual([]);
+  });
+  it('вторая строка не повторяет Dz: ни «ИИ», ни «Демо» (ревью r1 10.11 P2-6)', () => {
+    expect(DEMO_LINE).not.toMatch(/ИИ|[Дд]емо/);
+    expect(OG_FRAME.default).toBe('vl-EXT');
+    expect(OG_FRAME.zhk('sl')).toBe('sl-EXT');
   });
   it('Dz og = DEMO_OG_TEXT core; заголовки razdel = og:image:alt (OG_ALT)', () => {
     expect(DEMO_OG).toBe(DEMO_OG_TEXT);

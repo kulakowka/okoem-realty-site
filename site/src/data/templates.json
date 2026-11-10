@@ -12,8 +12,14 @@
     "states": ["filters-open"],
     "pending": true
   },
-  { "t": "T04", "url": "/zhk/starye-lipy/kvartiry/", "variant": "sl", "lcp": "h1, [data-disclaimer]", "pending": true },
-  { "t": "T05", "url": "/zhk/tihiy-zaton/kvartiry/2-komnatnye/", "variant": "tz-2k", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T04", "url": "/zhk/starye-lipy/kvartiry/", "variant": "sl", "lcp": "h1, [data-disclaimer], img[data-lcp]", "pending": true },
+  {
+    "t": "T05",
+    "url": "/zhk/tihiy-zaton/kvartiry/2-komnatnye/",
+    "variant": "tz-2k",
+    "lcp": "h1, [data-disclaimer], img[data-lcp]",
+    "pending": true
+  },
   { "t": "T06", "url": "/zhk/tihiy-zaton/planirovki/", "variant": "tz", "lcp": "h1, [data-disclaimer]", "pending": true },
   {
     "t": "T07",
@@ -92,7 +98,7 @@
   { "t": "T17", "url": "/kak-kupit/", "variant": "main", "lcp": "h1", "pending": true },
   { "t": "T18", "url": "/kak-kupit/semeynaya-ipoteka/", "variant": "semeynaya-ipoteka", "lcp": "h1", "pending": true },
   { "t": "T18", "url": "/kak-kupit/rassrochka/", "variant": "rassrochka", "lcp": "h1", "pending": true },
-  { "t": "T19", "url": "/akcii/", "variant": "main", "lcp": "h1", "pending": true },
+  { "t": "T19", "url": "/akcii/", "variant": "main", "lcp": "h1, img[data-lcp]", "pending": true },
   { "t": "T20", "url": "/akcii/tz-terrasy-5/", "variant": "tz-terrasy-5", "lcp": "h1", "pending": true },
   { "t": "T21", "url": "/novosti/", "variant": "main", "lcp": "img[data-lcp]", "pending": true },
   { "t": "T22", "url": "/novosti/skidka-na-kvartiry-s-terrasoy-tihiy-zaton/", "variant": "n6", "lcp": "img[data-lcp]", "pending": true },
@@ -111,7 +117,7 @@
   { "t": "T27", "url": "/faq/", "variant": "faq", "lcp": "h1", "pending": true },
   { "t": "T27", "url": "/karta-sayta/", "variant": "karta-sayta", "lcp": "h1" },
   { "t": "T28", "url": "/pravovaya-informaciya/", "variant": "hub", "lcp": "h1", "pending": true },
-  { "t": "T28d", "url": "/pravovaya-informaciya/politika/", "variant": "politika", "lcp": "h1", "pending": true },
+  { "t": "T28d", "url": "/pravovaya-informaciya/politika/", "variant": "politika", "lcp": "h1, [data-disclaimer]", "pending": true },
   { "t": "T29", "url": "/izbrannoe/", "variant": "izbrannoe", "lcp": "h1, [data-disclaimer]", "fixture": "fav-2", "pending": true },
   { "t": "T29", "url": "/sravnenie/", "variant": "sravnenie", "lcp": "h1, [data-disclaimer]", "fixture": "cmp-2", "pending": true },
   { "t": "T29", "url": "/spasibo/", "variant": "spasibo", "lcp": "h1", "pending": true },

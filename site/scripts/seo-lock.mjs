@@ -10,9 +10,9 @@
 // Правила --check: [url-lock] формат, порядок, дата ≤ эпохи, путь в ROUTES; исчезнувший без 301 — ошибка; 301 на
 // неопубликованное — ошибка; новый URL без строки в lock — предупреждение «seo-lock --write»; страница lock нет в dist.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { match } from '../src/lib/routes.ts';
-import { Report, SITE_DIR, cliArgs, finish, walkDist } from './seo-assert.mjs';
+import { Report, SITE_DIR, cliArgs, distMissing, finish, walkDist } from './seo-assert.mjs';
 
 export const LOCK = join(SITE_DIR, 'seo/published-urls.lock');
 export const EPOCH_LOCK = join(SITE_DIR, 'seo/epoch.lock');
@@ -125,6 +125,9 @@ if (import.meta.main) {
     console.log(`✓ seo-lock: ${args['dry-run'] ? 'без записи · ' : ''}строк ${entries.size}, новых ${added.length}, эпоха ${epoch}`);
     process.exit(0);
   }
+  // --dist: абсолютный или от site/; нет сборки (опечатка) — ✗, а не молчаливый пропуск сверки с dist (ревью r1·10.11)
+  const dist = args.dist ? resolve(SITE_DIR, String(args.dist)) : null;
+  if (dist && distMissing('seo-lock', dist)) process.exit(1);
   if (!lock && !epoch) {
     console.log('– seo-lock: эпоха не прибита (seo/epoch.lock нет) — [url-lock] не нужен (D79)');
     process.exit(0);
@@ -133,15 +136,13 @@ if (import.meta.main) {
     console.log(`✗ [url-lock] seo/published-urls.lock: нет файла при эпохе ${epoch} — seo-lock --write (фаза 2)`);
     process.exit(1);
   }
-  const dist = args.dist ? join(SITE_DIR, String(args.dist)) : null;
-  const distPages =
-    dist && existsSync(dist)
-      ? new Set(
-          walkDist(dist)
-            .filter((f) => f.endsWith('.html'))
-            .map((f) => `/${f.replace(/(^|\/)index\.html$/, '$1')}`),
-        )
-      : undefined;
+  const distPages = dist
+    ? new Set(
+        walkDist(dist)
+          .filter((f) => f.endsWith('.html'))
+          .map((f) => `/${f.replace(/(^|\/)index\.html$/, '$1')}`),
+      )
+    : undefined;
   const r = checkLock(lock, { pubs, lifecycle, epoch: epoch ?? asOf, distPages });
   process.exit(
     finish('seo-lock', { errors: r.errors, warnings: r.warnings }, args, `строк ${lock.entries.size}, опубликовано ${pubs.size}`),

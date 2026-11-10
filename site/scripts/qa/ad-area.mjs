@@ -231,7 +231,8 @@ if (import.meta.main) {
   const browser = await launch();
   try {
     for (const w of WIDTHS) {
-      const ctx = await context(browser, w, 900);
+      // --write подставляет кегль инлайн-стилем — CSP страниц (style-src с хешами) его режет (просьба core r2)
+      const ctx = await context(browser, w, 900, write ? { bypassCSP: true } : {});
       const g = groupOf(w);
       for (const fs of sizes) {
         for (const it of items)

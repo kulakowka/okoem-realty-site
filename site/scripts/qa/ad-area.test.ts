@@ -83,6 +83,10 @@ describe('ad-area: цели по умолчанию — эталоны с рас
     expect(t.filter((x) => x.t === 'T03').map((x) => x.url)).toEqual(['/zhk/tihiy-zaton/']);
     expect(hasAdHtml('<section class="s" data-ad="installment">')).toBe(true);
     expect(hasAdHtml('<section data-adx="mortgage">')).toBe(false);
+    // ставки акции и сравнения — не расчёт: цели правила 5 % — только mortgage и installment (мутант «любой data-ad»)
+    expect(hasAdHtml('<section class="s" data-ad="offer">')).toBe(false);
+    expect(hasAdHtml('<section data-ad="compare">')).toBe(false);
+    expect(hasAdHtml('<div data-ad="mortgage">')).toBe(false);
   });
   it('сданный эталон без страницы и без section[data-ad] — ошибки; pending без страницы — пропуск', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'okoem-ad-'));

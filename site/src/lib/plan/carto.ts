@@ -220,10 +220,14 @@ export const circleD = (cx: number, cy: number, r: number) =>
 
 // ── Север и линейка инлайн-карт (классы — у вызывающего; .plan-m — масштаб в px, styles/plans/critical/map.css) ──
 
-/** Стрелка «С» в правом верхнем углу: угол — в единицах карты, отступ и размер — в px */
-export const mapNorth = (cls: string, w: number) =>
-  `<g class="${cls}" transform="translate(${w} 0)"><g class="plan-m"><g transform="translate(-22 24)">` +
+/**
+ * Стрелка «С» в верхнем углу: x — край кадра в единицах карты (правый; left — левый), dy — сдвиг вниз в единицах,
+ * отступ и размер — в px. Блок в px от угла: по x 14–30 от края, по y 10–45 (NORTH_PX)
+ */
+export const mapNorth = (cls: string, w: number, left = false, dy = 0) =>
+  `<g class="${cls}" transform="translate(${w} ${dy})"><g class="plan-m"><g transform="translate(${left ? 22 : -22} 24)">` +
   `<path d="M0 -14L5 4L0 1L-5 4Z"/><text y="18">С</text></g></g></g>`;
+export const NORTH_PX = { x0: 14, x1: 30, y0: 10, y1: 45 } as const;
 /** Линейка в левом нижнем углу (x0 — левый край, единицы карты): длина len — в единицах карты, подпись — в px над ней */
 export const mapBar = (cls: string, h: number, len: number, label: string, x0 = 30) =>
   `<g class="${cls}" transform="translate(${x0} ${h - 30})"><path d="M0 -5V0H${n1(len)}V-5"/>` +
