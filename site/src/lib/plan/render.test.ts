@@ -10,8 +10,8 @@ import { renderPng } from './png.ts';
 import { getCatalog, isUnit } from '../catalog/load.ts';
 import { rumb, SIDE_OFFSET } from '../catalog/status.ts';
 import { OUTDOOR_NAME } from './labels.ts';
-import { THUMB_SYMBOL, inlineLabels, mirrorGeometry, renderPlan, roseAngle, thumbSize } from './render.ts';
-import { BOX, fit, LABEL_PX, OUT_CUT, planFs, planRect, THUMB, viewLevel } from './scale.ts';
+import { THUMB_SYMBOL, inlineFs, inlineLabels, mirrorGeometry, renderPlan, roseAngle, thumbSize } from './render.ts';
+import { BOX, fit, LABEL_PX, OUT_CUT, planRect, THUMB, viewLevel } from './scale.ts';
 import { bbox } from './geometry.ts';
 
 const ids = planIds();
@@ -82,7 +82,7 @@ describe('миниатюра /plans/*.svg (30 §30.14.1)', () => {
 
 describe('чертёж лота (ревью plans r1 P1-1, P1-2)', () => {
   const share = (f: PlanFile) => {
-    const k = LABEL_PX / planFs(f.levels);
+    const k = LABEL_PX / inlineFs(f.levels);
     const o = bbox((f.levels[0] as PlanFile['levels'][number]).outline);
     return ((o.x1 - o.x0) * (o.y1 - o.y0) * k * k) / ((BOX.w - 2 * BOX.pad) * (BOX.h - 2 * BOX.pad));
   };
