@@ -48,7 +48,9 @@
     }
   }
 
-  .quiz {
+  /* .dlg.quiz (0,2,0): кит .dlg — в том же слое components, а этот файл импортирует страница — он встаёт раньше
+     site.css и при равной специфичности проигрывал киту: 328 × 740 с полями и 560 вместо 720 (ревью r2 design P1-1) */
+  .dlg.quiz {
     inline-size: 100%;
     max-inline-size: none;
     block-size: 100dvh;
@@ -180,6 +182,10 @@
   }
   :is(.quiz-step--sub, .quiz-step--budget) .quiz-step__opts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* бюджет: последний вариант без пары — во всю ширину («от 80 млн ₽» не сиротой; ревью r2 design P2-9) */
+  .quiz-step--budget .quiz-step__opt:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .quiz-step--family .quiz-step__opt {
     justify-content: center;
@@ -372,7 +378,7 @@
   }
   /* 768 и шире — диалог 720 по центру (8 колонок, ответы в два столбца), высота по содержимому */
   @media (width >= 37.5em) {
-    .quiz {
+    .dlg.quiz {
       inline-size: min(720px, 100% - 2 * var(--page-margin));
       block-size: fit-content; /* модальный диалог — inset 0: auto растянул бы его на всю высоту */
       max-block-size: min(760px, 100dvh - 2 * var(--space-7));
@@ -411,6 +417,12 @@
     }
     .quiz-step--budget .quiz-step__opts {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .quiz-step--budget .quiz-step__opt:last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+    .quiz-step--budget .quiz-step__opt:last-child:nth-child(3n + 1) {
+      grid-column: 1 / -1;
     }
   }
 }

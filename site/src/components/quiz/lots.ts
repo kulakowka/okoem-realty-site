@@ -1,8 +1,16 @@
-// Строки catalog.<hash>.json v3 (D18, 10 §10.14) → лоты подбора MatchLot (80 §80.10.3) и варианты шагов из того же
-// снимка: корзины бюджета, годы сдачи. Без zod и данных — модуль читают остров (клиент) и Quiz.astro (SSR, тот же JSON).
+// Строки catalog.<hash>.json v3 (D18, 10 §10.14) → лоты подбора MatchLot (80 §80.10.3) и варианты шагов: корзины
+// бюджета — по границам data (quizBuckets() lib/catalog/indexes.ts, 10 §10.26 = 80 §80.10.2 — одна функция на сайт;
+// ревью r2 spec P2-6), годы сдачи — из того же снимка. Без zod и данных — модуль читают остров (клиент) и Quiz.astro
+// (SSR, тот же JSON).
 import type { ClientCatalog } from '~/types/catalog';
-import { quizBuckets, type MatchLot } from '~/lib/match';
+import type { MatchLot } from '~/lib/match';
 import type { QuizData } from './quiz.config';
+
+/** Корзины бюджета по границам data: [0, e₁], [e₁, e₂] … [eₙ, ∞); VIP — первая с нижней границей ≥ порога (−1 — нет) */
+export function bucketsOf(edges: readonly number[], vipFrom: number): { buckets: [number, number | null][]; vip: number } {
+  const buckets = [0, ...edges].map((e, i): [number, number | null] => [e, edges[i] ?? null]);
+  return { buckets, vip: buckets.findIndex(([min]) => min >= vipFrom) };
+}
 
 /** Лот подбора + индекс строки JSON (для слотов карточки slotLotOfRow) */
 export interface QuizLot extends MatchLot {
@@ -40,13 +48,9 @@ export function quizLots(c: ClientCatalog): QuizLot[] {
   });
 }
 
-/** Варианты шагов из свободных лотов: корзины (quizBuckets) и годы ввода строящихся очередей */
-export function quizData(lots: readonly MatchLot[], vipFrom: number): QuizData & { vip: number } {
+/** Варианты шагов: корзины по границам data, годы ввода строящихся очередей со свободными квартирами */
+export function quizData(lots: readonly MatchLot[], edges: readonly number[], vipFrom: number): QuizData & { vip: number } {
   const free = lots.filter((l) => l.free);
-  const { buckets, vip } = quizBuckets(
-    free.map((l) => l.price),
-    vipFrom,
-  );
   const years = [...new Set(free.flatMap((l) => (l.ready ? [Number(l.ready.slice(0, 4))] : [])))].sort((a, b) => a - b);
-  return { buckets, years, vip };
+  return { ...bucketsOf(edges, vipFrom), years };
 }

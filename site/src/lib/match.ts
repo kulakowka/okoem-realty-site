@@ -53,26 +53,6 @@ const PREMIUM_SLUG = /^(penthaus|dom-na-kryshe|taunhaus|siti-villa)/;
 export const kindOf = (l: Pick<MatchLot, 'plan' | 'zhk' | 'features'>): 'premium' | 'flat' =>
   PREMIUM_SLUG.test(l.plan.slice(l.zhk.length + 1)) || l.features.includes('penthouse') ? 'premium' : 'flat';
 
-// TODO(data): после влития zone/data в main — корзины из data (`quizBuckets()` во frontmatter Quiz.astro, та же буква
-// 80 §80.10.2), эту копию удалить (просьба data, ответ — docs/zones/convert.md «Входящие»)
-/**
- * Корзины бюджета: P20…P80 цен свободных (nearest-rank, шаг 20), до 30 млн — округление до 1 млн, выше — до 5;
- * границы = unique(sort(квантили ∪ {50, 80, 120} млн)), без границ < 1,15 × предыдущей и выше максимума.
- * Корзина — [min, max | null]; VIP — с нижней границей ≥ vipFrom.
- */
-export function quizBuckets(prices: readonly number[], vipFrom: number): { buckets: [number, number | null][]; vip: number } {
-  const s = [...prices].sort((a, b) => a - b);
-  if (!s.length) return { buckets: [], vip: -1 };
-  const q = (p: number) => s[Math.max(0, Math.ceil(p * s.length) - 1)]!;
-  const round = (v: number) => (v <= 30 * MLN ? Math.round(v / MLN) * MLN : Math.round(v / (5 * MLN)) * 5 * MLN);
-  const raw = [...new Set([...[0.2, 0.4, 0.6, 0.8].map((p) => round(q(p))), 50 * MLN, vipFrom, 120 * MLN])].sort((a, b) => a - b);
-  const edges: number[] = [];
-  for (const e of raw) if (e <= s.at(-1)! && e > s[0]! && (!edges.length || e >= 1.15 * edges.at(-1)!)) edges.push(e);
-  const buckets: [number, number | null][] = [[0, edges[0] ?? null]];
-  edges.forEach((e, i) => buckets.push([e, edges[i + 1] ?? null]));
-  return { buckets, vip: buckets.findIndex(([min]) => min >= vipFrom) };
-}
-
 /** «2027-Q4» → номер квартала */
 const qn = (q: string) => Number(q.slice(0, 4)) * 4 + Number(q.slice(-1)) - 1;
 

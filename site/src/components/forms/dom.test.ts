@@ -8,6 +8,8 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import LeadForm from './LeadForm.astro';
 import LeadDialog from './LeadDialog.astro';
+import { lotsOf } from '~/lib/catalog/indexes';
+import { weekDays } from '~/lib/hours';
 
 type Browser = import('playwright').Browser;
 type Page = import('playwright').Page;
@@ -143,5 +145,94 @@ describe('формы в DOM (Chrome)', () => {
       };
     });
     expect(r).toEqual({ cls: true, format: 'showroom', chip: 'Зал «Высокий луг»' });
+  });
+
+  it('apply(): ЖК из data-ctx, а в шаблоне ЖК нет — форматы и умолчание по стадии ЖК, группы ЖК нет (ревью r2 spec P2-3)', async (t) => {
+    if (!browser) return t.skip();
+    const c = await AstroContainer.create();
+    const form = await c.renderToString(LeadForm, { props: { form: 'viewing', place: 'page', mode: 'inline', id: 'zayavka' } });
+    await load(`${form}<button id="q" type="button" data-ctx='{"zhk":"tz"}'>показ в ТЗ</button>`);
+    const r = await page.evaluate(() => {
+      const o = (window as never as { __open: typeof import('./open') }).__open;
+      const lf = document.getElementById('zayavka')!;
+      o.apply(lf, document.getElementById('q')!);
+      const f = lf.querySelector('form')!;
+      return {
+        formats: [...f.querySelectorAll<HTMLInputElement>('[name="format"]')].map((x) => x.value),
+        checked: f.querySelector<HTMLInputElement>('[name="format"]:checked')?.value,
+        zhk: f.querySelectorAll('[name="zhk"]').length,
+        showroom: f.classList.contains('lead--showroom'),
+      };
+    });
+    expect(r).toEqual({ formats: ['site', 'office', 'online'], checked: 'site', zhk: 0, showroom: false });
+  });
+
+  it('бронь и «сообщить»: у чипа лота нет ✕ — lotId обязателен (80 §80.6.2, ревью r2 spec P2-1)', async (t) => {
+    if (!browser) return t.skip();
+    const c = await AstroContainer.create();
+    const pages = lotsOf({ scope: 'pages' } as never);
+    const free = pages.find((u) => u.status === 'free')!;
+    const reserved = pages.find((u) => u.status === 'reserved')!;
+    for (const lot of [free, reserved]) {
+      const html = await c.renderToString(LeadForm, {
+        props: { form: 'lot', place: 'lot', mode: 'inline', id: 'zayavka', context: { lotId: lot.id } },
+      });
+      expect(html).toContain('lead__chip');
+      expect(html).not.toContain('lead__chip-x');
+    }
+    const show = await c.renderToString(LeadForm, {
+      props: { form: 'viewing', place: 'lot', mode: 'inline', id: 'zayavka', context: { lotId: free.id } },
+    });
+    expect(show).toContain('lead__chip-x');
+  });
+
+  it('form_abandon — одно событие на одно прерывание, сколько бы раз #lead ни закрывали (ревью r2 spec P2-2)', async (t) => {
+    if (!browser) return t.skip();
+    await load(`<button id="cb" type="button" commandfor="lead" command="show-modal" value="callback">Перезвоните мне</button>`);
+    const n = await page.evaluate(async () => {
+      const o = (window as never as { __open: typeof import('./open') }).__open;
+      let ab = 0;
+      document.addEventListener('param', (e) => (e as CustomEvent<{ name: string }>).detail.name === 'form_abandon' && ab++);
+      const d = document.getElementById('lead') as HTMLDialogElement;
+      const cb = document.getElementById('cb')!;
+      const type = () => {
+        const x = d.querySelector<HTMLInputElement>('[name="phone"]')!;
+        x.value = '9161234567';
+        x.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      };
+      const shut = async () => {
+        d.close();
+        await new Promise((r) => setTimeout(r, 30)); // событие close — задачей после close()
+      };
+      o.openLead(cb);
+      type();
+      await shut();
+      for (let i = 0; i < 2; i++) {
+        o.openLead(cb);
+        await shut();
+      }
+      return ab;
+    });
+    expect(n).toBe(1);
+  });
+
+  it('«Выбрать формат и время»: дни — с сегодняшнего по Москве, у чипа число (ревью r2 design P2-10)', async (t) => {
+    if (!browser) return t.skip();
+    const c = await AstroContainer.create();
+    const form = await c.renderToString(LeadForm, { props: { form: 'viewing', place: 'page', mode: 'inline', id: 'zayavka' } });
+    await load(form);
+    await page.locator('#zayavka .lead__more > summary').click();
+    await expect.poll(() => page.locator('#zayavka .lead__days[data-week]').count()).toBe(1);
+    const r = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLInputElement>('#zayavka [name="day"]')].map((x) => [
+        Number(x.value),
+        x.parentElement!.querySelector('span')!.textContent,
+        x.parentElement!.querySelector('.vh')!.textContent,
+      ]),
+    );
+    const want = weekDays(Date.now(), { from: '10:00', to: '21:00', off: [] });
+    expect(r.map(([wd]) => wd)).toEqual(want.map(([wd]) => wd));
+    expect(r[0]![1]).toBe(`${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][want[0]![0] - 1]}\n${Number(want[0]![1].slice(8))}`);
+    expect(r[0]![2]).toMatch(/^[а-я]+, \d{1,2} [а-я]+$/);
   });
 });

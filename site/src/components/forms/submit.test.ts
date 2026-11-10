@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Submission } from '~/lib/lead';
 import { submitLead } from './submit';
 
+// транспорт прода: в демо (DEMO = true) endpoint и mailto вырезаны — здесь проверяется прод-ветка
+vi.mock('./demo', () => ({ DEMO: false }));
+
 const URL_ = 'https://forms.example.test/lead';
 const p = { kind: 'lead', v: 1, form: 'callback', code: 'K4F2Q7', phone: '+74950000000' } as unknown as Submission;
 const res = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -99,5 +102,32 @@ describe('submitLead · stub и mailto', () => {
     await expect(submitLead(p, { provider: 'mailto', mailto: 'sales@example.test' })).resolves.toMatchObject({ via: 'mailto' });
     expect(decodeURIComponent(loc.href)).toBe('mailto:sales@example.test?subject=Заявка с сайта K4F2Q7');
     expect(loc.href).not.toContain('74950000000');
+  });
+});
+
+describe('submitLead · демо (DEMO = true)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.doUnmock('./demo');
+    vi.resetModules();
+  });
+  it('endpoint и mailto вырезаны: любой провайдер — stub, 0 запросов', async () => {
+    vi.resetModules();
+    vi.doMock('./demo', () => ({ DEMO: true }));
+    const { submitLead: demo } = await import('./submit');
+    vi.useFakeTimers();
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('document', new EventTarget());
+    const loc = { href: '' };
+    vi.stubGlobal('location', loc);
+    const a = demo(p, { provider: 'endpoint', endpoint: URL_ });
+    const b = demo(p, { provider: 'mailto', mailto: 'sales@example.test' });
+    await vi.advanceTimersByTimeAsync(400);
+    await expect(a).resolves.toMatchObject({ via: 'stub' });
+    await expect(b).resolves.toMatchObject({ via: 'stub' });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(loc.href).toBe('');
   });
 });

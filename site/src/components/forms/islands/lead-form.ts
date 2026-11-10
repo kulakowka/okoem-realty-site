@@ -6,8 +6,9 @@
 // (тексты, чип, формат, VIP) применяет open.ts до вставки клона — остров его не перерисовывает.
 // Отправка — две ступени (ревью r1 perf P0-2, P1-1): остров открывается без lib/hours, lib/storage и текстов; чанк
 // send (сборка, транспорт, тексты 70 §70.14.6) грузится на первом вводе или отправке. Часы (lib/hours) в демо нужны
-// только показу с выбранным днём (дата слота, «Вы выбрали») — грузятся на выборе дня; в проде — на первом вводе
-// ({when} успеха). Оба чанка без зависимостей и к нажатию «Отправить» уже есть (stub — 0 запросов при отправке).
+// только показу с днём (даты чипов, дата слота, «Вы выбрали») — грузятся при раскрытии «Выбрать формат и время»; в
+// проде — на первом вводе ({when} успеха). Оба чанка без зависимостей и к нажатию «Отправить» уже есть (stub —
+// 0 запросов при отправке).
 // Хранилища — тем же форматом, что lib/storage.ts (JSON, try/catch), но без его чанка: ключи form:* сессионные,
 // памяти вкладки вне страницы у них и так нет; attr.v1 читает payload (attrOf). Префилл и черновик — при пробуждении
 // острова (первый pointerdown/focusin в форме, L1): если фокус уже в поле имени или телефона, поля не сворачиваются.
@@ -25,10 +26,10 @@ type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Texts = Record<MsgKey, string>;
 interface State {
   t0: number;
-  /** Нажатие «Отправить» (окно ввода для CLS успеха) */
-  t1?: number;
   started?: boolean;
   done?: boolean;
+  /** form_abandon уже отправлен */
+  gone?: boolean;
   code?: string;
   dirty: Set<Field>;
 }
@@ -61,6 +62,8 @@ const BAD: Record<string, MsgKey> = {
 const SUM: Record<string, MsgKey> = { consent_pd: 'sumPd', consent_ad: 'sumAd', clientConsent: 'sumClient' };
 const SKIP = ['consent_pd', 'consent_ad', 'clientConsent', 'website', 'lead', 'ctx'];
 const states = new WeakMap<HTMLFormElement, State>();
+/** Диалоги со слушателем form_abandon */
+const dialogs = new WeakSet<Element>();
 /** Телефоны с кодом другой страны: маска выключена */
 const intl = new WeakSet<HTMLInputElement>();
 const root = document.documentElement;
@@ -235,23 +238,30 @@ function init(lf: HTMLElement, f: HTMLFormElement) {
   }
   draft(f);
   prefill(f);
+  // раскрытые до острова (касание summary будит его): код страны, дни с датами
   const cc = f.querySelector<HTMLDetailsElement>('.lead__cc');
   if (cc?.open) countries(cc);
+  const more = f.querySelector<HTMLDetailsElement>('.lead__more');
+  if (more?.open) void clock().then((h) => h.dayChips(more));
 }
 
-/** «Номер другой страны» (80 §80.3): <select name="phoneCode"> перед полем номера — при раскрытии, убирается при закрытии */
+/**
+ * «Номер другой страны» (80 §80.3): <select name="phoneCode"> перед полем номера — при раскрытии, убирается при
+ * закрытии. В закрытом виде видно только код: текст select прозрачный, поверх — подпись .lead__code-v (CSS)
+ */
 function countries(d: HTMLDetailsElement) {
-  const ph = d.closest('.field')?.querySelector<HTMLInputElement>('input[type=tel]');
+  const box = d.closest('.field');
+  const ph = box?.querySelector<HTMLInputElement>('input[type=tel]');
   if (!ph) return;
-  let sel = d.closest('.field')!.querySelector('select');
+  const w = box!.querySelector('.lead__code');
   if (!d.open) {
-    sel?.remove();
+    w?.remove();
     intl.delete(ph);
     return;
   }
-  if (sel) return;
+  if (w) return;
   const region = new Intl.DisplayNames('ru', { type: 'region' });
-  sel = el('select', 'field__input lead__code');
+  const sel = el('select', 'field__input');
   sel.name = 'phoneCode';
   sel.setAttribute('aria-label', 'Код страны');
   const opt = (v: string, t: string) => Object.assign(document.createElement('option'), { value: v, textContent: t });
@@ -260,7 +270,9 @@ function countries(d: HTMLDetailsElement) {
     ...PHONE_CODES.map(([c, n]) => opt(c, `+${n} · ${region.of(c)}`)),
     opt('ZZ', 'Другой код'),
   );
-  ph.before(sel);
+  const v = el('span', 'lead__code-v', '+7');
+  v.ariaHidden = 'true';
+  ph.before(el('span', 'lead__code', sel, v));
 }
 
 // ── Отправка: вторая ступень — send.ts (сборка, транспорт, успех, ошибка) ──
@@ -281,7 +293,6 @@ async function send(lf: HTMLElement, f: HTMLFormElement) {
 async function submit(lf: HTMLElement, f: HTMLFormElement) {
   const s = st(f);
   if (s.done || f.querySelector('[aria-busy]')) return;
-  s.t1 = performance.now();
   const bad = fields(f).filter((x) => x.type !== 'radio' && message(x, f));
   if (!bad.length) return void send(lf, f);
   const [t, { summaryText }] = await Promise.all([texts(), sender()]);
@@ -315,7 +326,17 @@ class LeadForm extends HTMLElement {
       if (f && isField(e.target) && st(f).dirty.has(e.target)) void check(e.target, f);
     });
     this.addEventListener('change', (e) => this.#change(e));
-    this.addEventListener('toggle', (e) => (e.target as Element).matches('.lead__cc') && countries(e.target as HTMLDetailsElement), true);
+    // «Номер другой страны»; «Выбрать формат и время» — дни с датами от сегодняшнего (чанк часов; в демо иначе он
+    // нужен только показу с выбранным днём)
+    this.addEventListener(
+      'toggle',
+      (e) => {
+        const d = e.target as HTMLDetailsElement;
+        if (d.matches('.lead__cc')) countries(d);
+        else if (d.open && d.matches('.lead__more')) void clock().then((h) => h.dayChips(d));
+      },
+      true,
+    );
     this.addEventListener('click', (e) => {
       const tg = e.target as Element;
       const a = tg.closest<HTMLAnchorElement>('.lead__status a[href^="#"]');
@@ -336,11 +357,20 @@ class LeadForm extends HTMLElement {
       e.preventDefault();
       void submit(this, e.target as HTMLFormElement);
     });
-    this.closest('dialog')?.addEventListener('close', () => {
-      const f = this.querySelector('form');
-      const s = f && states.get(f);
-      if (f && s?.started && !s.done) emit('param', { name: 'form_abandon', value: { form: lead(f)[0] } });
-    });
+    // form_abandon (80 §80.2.2): один слушатель на диалог — клон формы в #lead новый на каждое открытие, а событие —
+    // одно на закрытие, по форме, что сейчас в нём (ревью r2 spec P2-2)
+    const dlg = this.closest('dialog');
+    if (dlg && !dialogs.has(dlg)) {
+      dialogs.add(dlg);
+      dlg.addEventListener('close', () => {
+        const f = dlg.querySelector<HTMLFormElement>('lead-form form:not([hidden])');
+        const s = f && states.get(f);
+        if (s?.started && !s.done && !s.gone) {
+          s.gone = true; // повторное закрытие той же формы — не новое прерывание
+          emit('param', { name: 'form_abandon', value: { form: lead(f!)[0] } });
+        }
+      });
+    }
   }
   #input(e: Event) {
     const x = e.target;
@@ -363,11 +393,11 @@ class LeadForm extends HTMLElement {
     const x = e.target as HTMLInputElement;
     const f = x.closest('form');
     if (!f) return this.#segment(x);
-    if (x.name === 'day') void clock(); // демо: часы нужны только показу с днём
     if (x.name === 'phoneCode') {
       const ph = named(f, 'phone')!;
       if (x.value) intl.add(ph);
       else intl.delete(ph);
+      x.nextElementSibling!.textContent = (x as unknown as HTMLSelectElement).selectedOptions[0]!.text.split(' ')[0]!;
       if (ph.value) void check(ph, f);
     }
     // формат показа: выбранный ЖК скрыт фильтром (:has) — «Пока не решил» или единственный ЖК с залом

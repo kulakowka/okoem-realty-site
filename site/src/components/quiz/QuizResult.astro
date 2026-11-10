@@ -94,7 +94,7 @@ const nb = (s: string) => s.replaceAll(' ', '\u00a0');
         Прислать подборку
       </button>
       <button class="btn btn--secondary quiz-res__show" type="button" value="viewing" {...lead}>
-        Записаться на показ этих квартир
+        {tp('Записаться на показ этих квартир')}
       </button>
       {/* только при пустом результате — единственное действие, Primary (ревью r1 design P2-9) */}
       <button class="btn btn--primary quiz-res__call" type="button" value="callback" {...lead}>

@@ -1,10 +1,10 @@
 // Вторая ступень острова lead-form (80 §80.5, 70 §70.14.6; ревью r1 perf P0-2, P1-1) — чанк по первому вводу или
 // отправке: тексты ошибок и сводки, сборка LeadPayload (payload.ts), транспорт (submit.ts), «Отправляем…», успех,
-// ошибка с [Повторить] тем же кодом, form:contact, цель успеха; msg:code — только в проде (80 §80.12, D84).
-// Успех — на месте формы: заголовок «Заявка принята» и фокус на нём; резерв высоты (min-block-size) — только если
-// ответ пришёл позже окна ввода (500 мс от нажатия, hadRecentInput): иначе форма сжимается сразу, вне CLS, и пустого
-// поля под успехом нет (ревью r1 design P2-6). Скрытые успехом дети формы помечены классом lead__hid — клон в #lead
-// их вернёт.
+// ошибка с [Повторить] тем же кодом, form:contact, цель успеха; msg:code и код в адресах мессенджеров страницы — только
+// в проде (80 §80.9, §80.12, D84).
+// Успех — на месте формы: заголовок «Заявка принята» и фокус на нём; форма держит свою высоту (min-block-size — CLS 0,
+// 80 §80.5, всегда: окно hadRecentInput 500 мс stub 400 мс не гарантирует — сдвиг 0,0137 на 468–540 мс, ревью r2 perf
+// P2-3), успех — по её центру (CSS). Скрытые успехом дети формы помечены классом lead__hid — клон в #lead их вернёт.
 // Функции lib, которые есть в острове (маска, код, цель), и часы (чанк hours; в демо — только у показа с выбранным
 // днём) — аргументами: у чанка нет зависимостей (60 §60.8.1).
 import type { FormId, LeadContext, Place } from '~/types/contracts';
@@ -15,14 +15,15 @@ import { attrOf, buildPayload, DOCS, paramsFor, type Values } from './payload';
 import { submitLead, type Provider } from './submit';
 import { MSG } from './texts';
 
+/** Код заявки в адресах мессенджеров страницы (прод; 80 §80.9) — чанк без зависимостей */
+const msg = () => import('./msg');
+
 export { MSG, summaryText } from './texts';
 
 export interface SendState {
   t0: number;
   done?: boolean;
   code?: string;
-  /** performance.now() нажатия «Отправить» */
-  t1?: number;
 }
 export interface SendDeps {
   s: SendState;
@@ -43,8 +44,6 @@ const PLACE: Record<string, string> = {
   showroom: 'демонстрационный зал',
   online: 'онлайн по видео',
 };
-/** Окно hadRecentInput (CLS): сдвиг раньше — не в счёт */
-const INPUT_MS = 450;
 const root = document.documentElement;
 const json = <T>(area: 'sessionStorage' | 'localStorage', k: string): T | null => {
   try {
@@ -73,7 +72,7 @@ function fill(f: HTMLFormElement, cls: string, vals: Record<string, string>): HT
  */
 function chosen(f: HTMLFormElement, v: Values, date: string | undefined, H?: typeof Hours): string {
   const slot = v.slot?.[0];
-  const day = date && H ? H.dayLong(date).replace(/ (?=\D+$)/, ' ') : '';
+  const day = date && H ? H.dayLong(date).replace(/ (?=\D+$)/, '\u00a0') : ''; // «10 ноября» одной строкой
   const fmt = f.querySelector<HTMLInputElement>('[name=format]:checked');
   if (!DEMO) return day && [day, slot?.replace(/(\d+)-(\d+)/, '$1:00–$2:00'), PLACE[fmt?.value ?? '']].filter(Boolean).join(', ');
   if (!day && !slot) return '';
@@ -140,12 +139,13 @@ export async function send(lf: HTMLElement, f: HTMLFormElement, d: SendDeps): Pr
   const choice = form === 'viewing' ? chosen(f, v, p.viewing?.date, H) : '';
   const ok = fill(f, 'lead__done', { code: r.code, when: H?.whenText(now, h) ?? '', email: p.email ?? '', choice });
   ok.querySelectorAll(choice ? '.lead__ok-n' : '.lead__ok-y').forEach((e) => e.remove());
-  if (performance.now() - (s.t1 ?? 0) > INPUT_MS) f.style.minBlockSize = `${f.offsetHeight}px`;
+  f.style.minBlockSize = `${f.offsetHeight}px`;
   for (const c of f.children as HTMLCollectionOf<HTMLElement>)
     if (!c.hidden) {
       c.hidden = true;
       c.classList.add('lead__hid');
     }
   f.append(ok);
+  if (!DEMO) void msg().then((m) => m.codeLinks(r.code));
   ok.querySelector<HTMLElement>('.lead__ok-h')?.focus();
 }

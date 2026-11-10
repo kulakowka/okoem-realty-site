@@ -40,6 +40,19 @@ export function apply(lf: HTMLElement, src: HTMLElement, extra?: LeadContext): v
   const x: LeadContext = { ...json<LeadContext>(c.value), ...s };
   const j = json<FormJson>(f.dataset.json);
   const zk = x.zhk ?? '';
+  // ЖК из контекста источника, а форма — без SSR-ЖК (шаблон, клон B14; 80 §80.7, ревью r2 spec P2-3): форматы и
+  // умолчание — по стадии ЖК (sale/built — В ЖК · Офис · Онлайн, presale — зал · онлайн), группы «Жилой комплекс»
+  // нет — ЖК заявки один (иначе зал + ЖК без зала — 422)
+  const zr = f.querySelector<HTMLInputElement>(`.lead__zhk [value="${zk || '-'}"]`);
+  const pre = !!zr?.parentElement!.classList.contains('lead__z--p');
+  if (zr) {
+    const box = f.querySelector('.lead__fmt')!;
+    const keep = pre ? ['showroom', 'online'] : ['site', 'office', 'online'];
+    const labels = [...all(box, 'label')];
+    box.replaceChildren(...keep.flatMap((v) => labels.filter((l) => l.querySelector(`[value=${v}]`))));
+    box.querySelector<HTMLInputElement>(`[value=${keep.includes(x.format!) ? x.format : keep[0]}]`)!.checked = true;
+    zr.closest('fieldset')!.remove();
+  }
   f.dataset.place = src.closest<HTMLElement>('[data-place]')?.dataset.place ?? 'page';
   if (src.dataset.intent) lf.dataset.intent = src.dataset.intent;
   // VIP (D52): флаг, цена лота от порога, ЖК класса premium — заголовок, трансфер, сегмент vip
@@ -48,7 +61,7 @@ export function apply(lf: HTMLElement, src: HTMLElement, extra?: LeadContext): v
   const l = f.elements.namedItem('lead') as HTMLInputElement;
   if (vip) [x.vip, l.value] = [true, l.value.replace(' retail ', ' vip ')];
   const cl = f.classList;
-  cl.toggle('lead--showroom', x.format === 'showroom' || cl.contains('lead--showroom'));
+  cl.toggle('lead--showroom', x.format === 'showroom' || pre || cl.contains('lead--showroom'));
   cl.toggle('lead--vip', vip);
   cl.toggle('lead--prices', x.topic === 'prices');
   cl.toggle('lead--far', !!j.far?.includes(zk));

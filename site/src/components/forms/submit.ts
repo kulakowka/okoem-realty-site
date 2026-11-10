@@ -4,7 +4,10 @@
 // `lead:stub` {code, payload} на document для e2e; в консоль и хранилища — ничего. `endpoint` — POST JSON
 // (credentials omit, keepalive, таймаут 10 с, при сбое сети один повтор через 1,5 с): 2xx → ok, 422 → validation,
 // иное → server. `mailto` — аварийный: в теме только код.
+// Демо — только stub (D86 п. 4; LeadFormBody сверяет на сборке): `endpoint`, `mailto` и повтор за константой DEMO —
+// в демо их нет в чанке send (ревью r2 perf P0-1: −0,3 КБ br).
 import type { Submission } from '~/lib/lead';
+import { DEMO } from './demo';
 
 export type Provider = 'stub' | 'endpoint' | 'mailto';
 export interface Transport {
@@ -45,8 +48,8 @@ async function post(url: string, p: Submission, retry = true): Promise<SubmitRes
 }
 
 export async function submitLead(p: Submission, t: Transport = { provider: 'stub' }): Promise<SubmitResult> {
-  if (t.provider === 'endpoint' && t.endpoint?.startsWith('https://')) return post(t.endpoint, p);
-  if (t.provider === 'mailto' && t.mailto) {
+  if (!DEMO && t.provider === 'endpoint' && t.endpoint?.startsWith('https://')) return post(t.endpoint, p);
+  if (!DEMO && t.provider === 'mailto' && t.mailto) {
     location.href = `mailto:${t.mailto}?subject=${encodeURIComponent(`Заявка с сайта ${p.code}`)}`;
     return { ok: true, code: p.code, via: 'mailto' };
   }

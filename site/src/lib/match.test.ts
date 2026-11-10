@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { company } from '../data/company';
 import { lotsOf, lotView, parking } from './catalog/indexes';
 import { zhkView } from './catalog/indexes';
-import { inCatalog, isVip, kindOf, match, quizBuckets, quizProgram, quizTokens, type MatchLot, type ZhkInfo } from './match';
+import { inCatalog, isVip, kindOf, match, quizProgram, quizTokens, type MatchLot, type ZhkInfo } from './match';
+import { quizBuckets } from './catalog/indexes';
+import { bucketsOf } from '../components/quiz/lots';
 import { catalogQuery } from '../components/quiz/quiz.config';
 import type { QuizAnswers } from './storage';
 
@@ -34,24 +36,11 @@ const ZHK: Record<string, ZhkInfo> = Object.fromEntries(
 );
 const VIP = company.sales.vipThreshold;
 const prices = LOTS.filter((l) => l.free).map((l) => l.price);
-const { buckets, vip: vipIx } = quizBuckets(prices, VIP);
+// корзины — data (quizBuckets(), 80 §80.10.2; её край и самопроверка — indexes.test.ts data)
+const { buckets, vip: vipIx } = bucketsOf(quizBuckets().edges, VIP);
+/** Корзины ниже VIP (до влития data без VIP-корзины — все) */
+const TOP = vipIx > 0 ? vipIx : buckets.length;
 const run = (answers: QuizAnswers, context?: string) => match({ answers, lots: LOTS, zhk: ZHK, context, vipFrom: VIP });
-
-describe('quizBuckets (80 §80.10.2)', () => {
-  it('5–9 корзин, границы растут ≥ 1,15, VIP — от порога', () => {
-    expect(buckets.length).toBeGreaterThanOrEqual(5);
-    expect(buckets.length).toBeLessThanOrEqual(9);
-    for (let i = 1; i < buckets.length; i++) expect(buckets[i]![0]).toBeGreaterThanOrEqual(1.15 * buckets[i - 1]![0] - 1);
-    expect(buckets[vipIx]![0]).toBe(VIP);
-    expect(buckets.at(-1)![1]).toBeNull();
-  });
-  it('в каждой не-VIP корзине ≥ 3 свободных лотов', () => {
-    buckets.forEach(([min, max], i) => {
-      if (i >= vipIx) return;
-      expect(prices.filter((p) => p >= min && (max === null || p <= max)).length, `${min}–${max}`).toBeGreaterThanOrEqual(3);
-    });
-  });
-});
 
 // 30 сценариев: кто × спальни × способ × бюджет × срок × «что важно»
 const WHO = ['family', 'couple', 'parents', 'invest'] as const;
@@ -62,7 +51,7 @@ const SCENARIOS: QuizAnswers[] = Array.from({ length: 30 }, (_, i) => ({
   who: WHO[i % 4],
   bed: BED[i % 5],
   pay: (['mortgage', 'cash', 'family', 'installment', 'unknown'] as const)[i % 5],
-  budget: buckets[i % vipIx]!,
+  budget: buckets[i % TOP]!,
   ready: READY[i % 4],
   want: WANT[i % 4]!,
 }));
@@ -101,7 +90,7 @@ describe('match (80 §80.10.3, 30 фикстур)', () => {
     for (const l of run({ who: 'family', bed: 'any', budget: buckets[3]! }).lots) expect(l.bedrooms).toBeGreaterThanOrEqual(2);
   });
   it('VIP: бюджет от порога, премиальный формат или ЖК класса premium', () => {
-    expect(run({ budget: buckets[vipIx]! }).vip).toBe(true);
+    expect(run({ budget: [VIP, null] }).vip).toBe(true);
     expect(run({ bed: 'premium', budget: buckets[2]! }).vip).toBe(true);
     for (const l of run({ bed: 'premium', budget: [0, null] }).lots) expect(kindOf(l)).toBe('premium');
     expect(isVip({ answers: {}, vipFrom: VIP, zhk: ZHK, context: 'sl' })).toBe(true);

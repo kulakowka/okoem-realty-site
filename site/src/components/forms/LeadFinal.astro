@@ -14,7 +14,7 @@ import { company, zhkById } from '../layout/chrome-data';
 import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
 import LeadForm from './LeadForm.astro';
-import { showroomSub } from './forms.config';
+import { addr, showroomSub } from './forms.config';
 import { OFFICE_IMG } from './office-img';
 
 interface Props {
@@ -55,7 +55,7 @@ const aside = !withOffice && Astro.slots.has('aside');
         <Img id="G-OFFICE" sizes={OFFICE_IMG.card} class="lead-final__img" />
         <p class="lead-final__eyebrow">{office.showroom ? 'Демонстрационный зал' : 'Офис и запись'}</p>
         <p class="lead-final__name">{tp(office.name)}</p>
-        <address class="lead-final__addr">{tp(office.address)}</address>
+        <address class="lead-final__addr">{addr(office.address)}</address>
         <p class="lead-final__hours">
           <Icon name="clock" />
           {hours[0]?.toUpperCase() + hours.slice(1)}

@@ -1,13 +1,15 @@
 ---
 // T27 /kontakty/ (§4.1, 20 §20.19, 80 §80.1, §80.9, D64, D81): hero — крошки, H1 meta('T27') .main «Контакты» +
-// .rest в 2–3 строки и номер ◀ (`tel:`, бар прячется). LCP — h1 на всех ширинах (ревью r1 perf P0-1): в первом
-// экране только hero и полоса офиса продаж (имя SS4, как в B14; адрес, часы — слева; телефон, почта текстом, MAX, ВК,
-// «Написать или позвонить» → #napisat — справа), с 37.5em .rest — SS4 H3s (крупнее абзацев и H2 ниже). Схема
-// (lazy, plans) — ниже первого экрана: после павильонов ТЗ, ОЯ и зала ВЛ (company.salesOffices; зал — запись ◇
-// `viewing` showroom). «Как добраться» #marshrut: схема портфеля 4:3 целиком + список пинов (номер в кружке цвета ЖК →
-// страница ЖК, «●» — офис продаж; ревью r1 design P1-2), демо — без точного адреса и Яндекс Карт; кадр офиса G-OFFICE
-// 21:9 (lazy, метка ИИ — <Img>); строка «Сайт и офис продаж — … (агент застройщиков)» после Dz застройщиков (D81) и
-// B14 `callback` (место final, сбоку ≥ 64em — «Или позвоните сами»). Бар — kontakty. JSON-LD — graph('T27').
+// .rest в 2–3 строки (с 37.5em — кегль лида, как у прочих T27) и номер ◀ (`tel:`, бар прячется). LCP — h1 на всех
+// ширинах: в первом экране только hero и полоса офиса продаж (имя — H2 страницы Onest; адрес, часы — слева; телефон,
+// почта текстом, MAX, ВК, «Написать или позвонить» → #napisat — справа). Павильоны ТЗ, ОЯ и зал ВЛ
+// (company.salesOffices; зал — запись ◇ `viewing` showroom) — до «Как добраться»: схема 4:3 (lazy, plans) сразу за
+// полосой офиса вставала в 1Э 1350 × 940 и выше и становилась LCP (ревью r1 perf P0-1); порядок 20 §20.19 — просьба D
+// у core. «Как добраться» #marshrut: схема портфеля 4:3 целиком + список пинов (номер в кружке цвета ЖК → страница ЖК,
+// «●» — офис продаж), демо — без точного адреса и Яндекс Карт (D64, 70 §70.14.5: и в подсказке такси); кадр офиса
+// G-OFFICE 21:9 (lazy, метка ИИ — <Img>); строка D81 «Сайт и офис продаж — … (агент застройщиков)» + «Реквизиты →»
+// (застройщики по очередям — Dz подвала той же страницы, второй раз не повторяем; ревью r2 design P2-11) и B14
+// `callback` (место final, сбоку ≥ 64em — «Или позвоните сами»). Бар — kontakty. JSON-LD — graph('T27').
 import '~/styles/forms/critical/contact.css';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
@@ -15,11 +17,11 @@ import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { t27Meta } from '~/components/forms/page-meta';
 import LocationScheme from '~/components/location/LocationScheme.astro';
-import Disclaimer from '~/components/ui/Disclaimer.astro';
 import Icon from '~/components/ui/Icon.astro';
 import Img from '~/components/ui/Img.astro';
 import { company, SITE_DEMO, zhkById } from '~/components/layout/chrome-data';
 import { OFFICE_IMG } from '~/components/forms/office-img';
+import { addr } from '~/components/forms/forms.config';
 import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { locationPins } from '~/lib/plan/location';
@@ -50,7 +52,7 @@ const pins = locationPins('portfolio').flatMap((p) => {
   <Head slot="head" {...m} h1={h1} jsonld={jsonld} />
   <section class="site-hero container" slot="hero">
     <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Контакты' }]} />
-    <h1 class="contact-h1 contact-h1--l">
+    <h1 class="contact-h1">
       <span class="main">{tp(h1.main)}</span> <span class="rest">{tp(h1.rest)}</span>
     </h1>
     <a class="btn btn--primary btn--l" href={telHref(company.phone)} data-hero-cta data-place="kontakty">
@@ -65,7 +67,7 @@ const pins = locationPins('portfolio').flatMap((p) => {
         <h2 class="contact-office__name" id="kontakty-office">
           {tp(main.name)}
         </h2>
-        <address class="contact-office__addr">{tp(main.address)}</address>
+        <address class="contact-office__addr">{addr(main.address)}</address>
         <p class="contact-office__hours">
           <Icon name="clock" />
           {Hours}
@@ -102,7 +104,7 @@ const pins = locationPins('portfolio').flatMap((p) => {
   </section>
 
   <section class="contact-points container" aria-labelledby="kontakty-points">
-    <h2 id="kontakty-points">Павильоны в ЖК и демонстрационный зал</h2>
+    <h2 id="kontakty-points">{tp('Павильоны в ЖК и демонстрационный зал')}</h2>
     <ul class="contact-points__list" role="list">
       {points.map((o) => {
         const z = zhkById(o.projectIds[0] as ZhkId);
@@ -115,7 +117,7 @@ const pins = locationPins('portfolio').flatMap((p) => {
                 </a>
               )}
               <h3>{tp(o.name)}</h3>
-              <p>{tp(o.address)}</p>
+              <p>{addr(o.address)}</p>
               <p class="contact-point__hours">
                 <Icon name="clock" />
                 {Hours}
@@ -172,8 +174,11 @@ const pins = locationPins('portfolio').flatMap((p) => {
         <div>
           <h3>На метро и такси</h3>
           <p>
+            {/* демо: адреса офиса на карте нет (D64, 70 §70.14.5) — и в подсказке такси его нет */}
             {tp(
-              `Ближайшую станцию метро и выход менеджер пришлёт вместе с ориентирами. В такси укажите «${main.address.replace(/^Москва, /, '')}».`,
+              SITE_DEMO
+                ? 'Ближайшую станцию метро, выход и адрес для такси менеджер пришлёт вместе с ориентирами.'
+                : `Ближайшую станцию метро и выход менеджер пришлёт вместе с ориентирами. В такси укажите «${main.address.replace(/^Москва, /, '')}».`,
             )}
           </p>
         </div>
@@ -185,11 +190,10 @@ const pins = locationPins('portfolio').flatMap((p) => {
     <Img id="G-OFFICE" sizes={OFFICE_IMG.band} />
   </div>
 
-  <section class="contact-legal container" aria-label="Застройщики и агент">
-    <Disclaimer kind="zhk" />
+  <section class="contact-legal container" aria-label="Агент застройщиков">
     <p class="disclaimer">
       {tp(
-        `Сайт и офис продаж — ${company.legal.name} (агент застройщиков), ${company.legal.address}, ${hoursText(company.hours)} по Москве. Договоры заключают застройщики, указанные выше.`,
+        `Сайт и офис продаж — ${company.legal.name} (агент застройщиков), ${company.legal.address}, ${hoursText(company.hours)} по Москве. Договоры заключают застройщики — они указаны внизу страницы.`,
       )}
       {isPublished(rekvizity) && (
         <Fragment>

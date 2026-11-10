@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLong, inHours, msk, onAirText, slotDate, slotsOf, whenText, type Hours } from './hours';
+import { dayLong, inHours, msk, onAirText, slotDate, slotsOf, weekDays, whenText, type Hours } from './hours';
 import { company } from '../data/company';
 
 const H: Hours = company.hours;
@@ -46,5 +46,21 @@ describe('hours (80 §80.5, §80.7, §80.9)', () => {
     const off: Hours = { ...H, off: ['2026-11-07', '2026-11-14'] };
     expect(slotDate(6, '13-16', tue, off)).toBe('2026-11-21');
     expect(dayLong('2026-11-07')).toBe('суббота, 7 ноября');
+  });
+});
+
+describe('weekDays — ряд дней показа (80 §80.7, ревью r2 design P2-10)', () => {
+  const W: Hours = { from: '10:00', to: '21:00', off: [] };
+  it('с сегодняшнего по Москве; поздно сегодня — сегодня в конец ряда (+7)', () => {
+    const tue = Date.parse('2026-11-10T09:00:00Z'); // вторник, 12:00 МСК
+    expect(weekDays(tue, W).map(([wd]) => wd)).toEqual([2, 3, 4, 5, 6, 7, 1]);
+    expect(weekDays(tue, W)[0]).toEqual([2, '2026-11-10']);
+    const late = Date.parse('2026-11-10T17:30:00Z'); // 20:30 МСК — до закрытия меньше часа
+    expect(weekDays(late, W).map(([wd]) => wd)).toEqual([3, 4, 5, 6, 7, 1, 2]);
+    expect(weekDays(late, W).at(-1)).toEqual([2, '2026-11-17']);
+  });
+  it('выходной из off — день уходит на неделю', () => {
+    const tue = Date.parse('2026-11-10T09:00:00Z');
+    expect(weekDays(tue, { ...W, off: ['2026-11-12'] }).at(-1)).toEqual([4, '2026-11-19']);
   });
 });

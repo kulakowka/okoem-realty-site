@@ -170,6 +170,48 @@
 
 **Inbox r1-повтор:** core (design r2) — `#napisat`: почта и «Перезвоните мне» — по решению r1 (почта — отступом колонки, «Перезвоните мне» — действие-кнопка), два модальных слоя ✅ (`open.ts` закрывает шторку, после `#lead` frame возвращает фокус на кнопку, открывшую её); core — CSS квиза ✅, кит `data-table` на `/partneram/` — после влития `components/ui/kit/` в `main` (сейчас его там нет); core (perf r1) — доля форм L2 ✅ 0,73; qa r1 — `[island]` с `import()` красный по формам и квизу — ждёт D; data — `quizBuckets()` — после влития `zone/data` (`TODO(data)`). Новые просьбы: core (D на нормы островов, строки 70 `partner`), catalog (`quiz.css`, `bedrooms`), complex (`quiz.css` на T01, B17/B14 к сведению), data.
 
+## Ревью r2 (10.11.2026)
+
+Отчёты — `docs/reviews/zone-convert-r2-{spec,design,perf}.md`; номера — по сводному списку оркестратора (30). ✅ сделано · ◐ частично · ⏸ ждёт D ядра · ✗ отклонено (с аргументом).
+
+**Замеры после правок** (сборка зоны audit · open, brotli q11): `first-screen` с `QA_DELIVERED` всех четырёх эталонов — **52 проверки, 0 ошибок, 0 предупреждений** (было 40 ошибок `[motion-1e]` на записи); LCP-узел — **h1 в 40 из 40** (10 окон 360×640 … 1920×1080 × 4 страницы; `/kontakty/` — `span.rest` Onest, как у прочих T27); e2e `[forms-consent]` — ✓ на трёх T27 × 360/1440 (запись: при успехе шрифтов не грузится); `budget` — 2 ошибки, обе `[island]` (ниже); HTML br: `kontakty` 20,7 (было 21,4), запись 19,9 (20,5), `partneram` 19,8 (20,2), `spasibo` 17,2 (18,9; инлайн CSS 7,0 вместо 8,1 — свой `thanks.css`); L2 frame 2,90 КБ в сборке зоны (без роста). Остров: `lead-form` 4,00 + `send` 3,24 = **7,24** (было 7,41), `quiz-flow` 5,00 + `result` 5,74 = 10,73 — ⏸ D. CLS успеха записи (раскрытое «Выбрать формат и время», 360 и 1440) — 0 вне окна ввода. Юнит зоны — 14 файлов, 177 + 1 skip; `astro check` 0/0/0 (413 файлов); `zone-guard` чист.
+
+| № | P | Итог |
+|---|---|---|
+| 1 | P0 | ✅ (а) кнопка формы с JS не меняет вид при снятии `disabled`: серый `:disabled` у `[data-nojs-off]` — только `html:not(.js)` (`forms.css`). (б) SSR-признак ◀ вне слота hero: `Base` ищет `data-hero-cta` только в слоте, форма в слот не встаёт (кит полей — в `site.css` после слота, форма рисовалась бы без стилей) — скрипт `is:inline` в слоте hero страницы записи ставит `cta-in-view` до первой отрисовки, как `Base` (CSP-хеш — postbuild); просьба core — проп `heroCta` у `Base`, тогда скрипт уйдёт. `first-screen` — 0 ошибок |
+| 2, 25 | P1, P0 | ⏸ **D у core** (четвёртый раунд; новые цифры — `inbox/core.md`). Без D: транспорт `endpoint`/`mailto`/повтор в демо вырезан константой `DEMO` (`submit.ts`, сборка сверяет `PUBLIC_FORM_PROVIDER=stub` при `SITE_DEMO`) — `send` −0,27; оболочка +0,10 за правки P2 (код страны, дни с датами, `form_abandon`); сумма 7,41 → 7,24. Дальше — только тексты 70 в HTML (+0,6 КБ br на ≈ 830 страниц) — по решению ядра. `accept` красный только этими строками `budget` |
+| 3 | P1 | ✅ «Заявка принята» — голосом H2 страницы: `.page--ui` — Onest `--fs-h4` 500 (шрифт уже загружен), `.page--show` — SS4; от нажатия до успеха — 0 запросов, e2e `[forms-consent]` записи ✓ |
+| 4 | P2 | ✅ ✕ на чипе лота/планировки — только у `viewing`; у `lot` (бронь и «сообщить») `lotId` не снять. Тест: SSR `lot` free/reserved без ✕, `viewing` с ✕ |
+| 5 | P2 | ✅ один слушатель `close` на диалог (`WeakSet`), событие — по форме, что сейчас в `#lead`, флаг `gone` — одно прерывание = одно событие. Тест в Chrome: старт, 3 закрытия → 1 `form_abandon` (старый код давал 3) |
+| 6 | P2 | ✅ `apply()`: ЖК из `data-ctx`, а форма без SSR-ЖК (шаблон, клон B14) — форматы и умолчание по стадии ЖК (`sale/built` — В ЖК · Офис · Онлайн, умолчание «В ЖК»; `presale` — зал · онлайн и вариант `showroom`), группа «Жилой комплекс» снимается — `showroom` + `tz` (422) невозможен. Тест в Chrome |
+| 7 | P2 | ⏸ порядок `/kontakty/` оставлен «Офис → Павильоны → Как добраться»: схема 4:3 сразу за полосой офиса в 1Э 1350 × 940 и выше — LCP (≈ 115 тыс. px² против 44 тыс. у `.rest`). Просьба D у core (или схема — inline `<svg>` у plans) |
+| 8 | P2 | ✅ в демо подсказка такси без адреса: «Ближайшую станцию метро, выход и адрес для такси менеджер пришлёт вместе с ориентирами» (D64, 70 §70.14.5); прод — как было |
+| 9 | P2 | ◐ корзины квиза — одна функция: `quizBuckets()` data (`Quiz.astro`, границы → корзины `bucketsOf()` в `quiz/lots.ts`), своя копия и `TODO(data)` удалены; до влития `zone/data` её старая версия даёт 5 корзин (14 · 18 · 20 · 25 млн) без VIP по бюджету — после влития `[14, 18, 21, 25, 50, 80]` (сказано core). `decode()`/`filter()` catalog в `main` нет (каталог не влит) — разбор JSON квиза свой до влития. Метки: `TODO(core)` `page-meta.ts` (`.rest` в `companyMeta` — в `zone/core`, не в `main`), `TODO(catalog)` `card.ts` (`lotSlots()` без маршрутов) — снимаются влитием соседей |
+| 10 | P1 | ✅ все правила раскладки диалога квиза — `.dlg.quiz` (0,2,0): 360 — 360 × 740 (100dvh, без полей), 768/1440 — 720 по центру; кнопки результата ≥ 37.5em — в ряд (замер на витрине) |
+| 11 | P1 | ✅ `#lead` < 64em: `.lead__go` раскрыт (`display: contents`), кнопка `position: sticky` у низа диалога, z 2; полоса фона во всю ширину — тень в рамке `clip-path`, линия сверху — `::after`; `scroll-padding-block-end` — поле в фокусе не под полосой; подписи — под кнопкой в потоке. Окно 360 × 370 (клавиатура): кнопка 302–358 (была за краем) |
+| 12 | P1 | ✅ `/partneram/` — полоса `G-OFFICE` 21:9 (< 64em — 3:2, пресет `band`, тот же, что на `/kontakty/` — одни файлы), lazy, метка ИИ — между «Как работаем» и B14 `partner` |
+| 13 | P2 | ◐ имя офиса `/kontakty/` — H2 страницы (Onest `--fs-h4` 500), адрес — основным кеглем; `.rest` один для трёх T27 (с 37.5em — `--fs-lead` Onest; SS4-вариант `/kontakty/` снят, LCP — h1 40 из 40). `/spasibo/` H1 SS4 оставлен: с Onest `--fs-h1-ui` лид больше H1 по площади (LCP) — просьба D у core |
+| 14 | P2 | ✅ «Перед показом» — в колонке сбоку формы (20 §20.19: «сбоку адреса, «Что взять с собой», «Можно показ по видео»»), абзацами 14/20 — колонка заполнена; кадр `G-OFFICE` — полосой 21:9 после секции; резерв секции `100svh − 16rem` (было 12rem) держит кадр ниже 1Э и на 1920 × 1080 (LCP h1) |
+| 15 | P2 | ✅ закрытый код страны — только код («+375»): текст `select` прозрачный, поверх подпись `.lead__code-v` (остров пишет на `change`); работает и в Safari/Firefox (без `base-select`); `forced-colors` — собственный текст `select` |
+| 16 | P2 | ✅ выбранный день и время — как сегмент кита (`ink-900` / `chalk-0`; `forced-colors` — Highlight) |
+| 17 | P2 | ✅ `#lead` 37.5–64em — содержимое колонкой 35rem по центру, диалог по-прежнему 100dvh |
+| 18 | P2 | ✅ B14 `dark` ≥ 64em — карточка формы `align-self: start`; короткие формы 8/12 (`callback`, `subscribe`) — колонка ≤ 36rem; согласия везде ≤ `--measure` |
+| 19 | P2 | ✅ `/spasibo/` ≥ 64em: лид `--fs-lead`, лид и кнопка — по тексту H1 (отступ иконки 56); «Что дальше» — строки 48 на 8/12 над линией, ссылка — вся строка (`::before`); иконка — по первой строке (`1lh`) |
+| 20 | P2 | ✅ `tp()` в подписях согласий (lint-ads сравнивает с U+00A0 как с пробелом), H2 павильонов, кнопке квиза «Записаться на показ этих квартир»; адреса — `addr()` (`forms.config.ts`: «бульвар, 12»); дата успеха — «10 ноября» (была замена пробела на пробел); кнопка зала на 360 — поля кнопки во всю ширину 16, одной строкой; короткая подпись для узких мест — просьба строки 70 у core |
+| 21 | P2 | ✅ бюджет квиза: последний вариант без пары — во всю ширину (2 колонки — нечётный, 3 колонки — `3n + 1`); кнопки результата ≥ 37.5em в ряд (см. 10); на 360 — две кнопки стопкой, как просил отчёт |
+| 22 | P2 | ✅ «Выбрать формат и время»: при раскрытии чанк часов (`dayChips`) переставляет чипы с сегодняшнего дня по Москве (поздно или выходной — в конец) и пишет число («Вт⏎10», скрытая подпись «вторник, 10 ноября»); SSR — «Пн…Вс». Тесты: `weekDays` (сегодня, поздно, выходной), Chrome — порядок и подписи |
+| 23 | P2 | ✅ Dz застройщиков со страницы снят (он в подвале той же страницы); строка D81 + «Реквизиты →» — «…Договоры заключают застройщики — они указаны внизу страницы» (буква D81 для `/kontakty/` — просьба core) |
+| 24 | P2 | ◐ запись < 37.5em плотнее (gap hero, поля и форма — 12, карточка сверху 12); `.rest` в 2 строки не делал — на 360 LCP ушёл бы к подписи согласия о рекламе; до ◀ в окне на 360 × 640 — бар «Записаться» (`first-screen [cta]` ✓) |
+| 26 | P2 | ✅ доля форм в L2 без роста в демо; в YM и проде — меньше: ветка `[data-msg]` во frame — только цель `messenger_code`, код в адресах пишет чанк `msg.ts` (`codeLinks()` — idle при `msg:code` вкладки и сразу после успеха в `send.ts`, ссылки страницы и `<template>`); проверку согласия на аналитику (`consent.v1`) сверяет `metrika.ts`, frame — только «когда» (`consent-set` / событие `consent`) |
+| 27 | P2 | ✅ `#lead` до чанка `open.ts` — скелет формы (заголовок, два поля, согласия, кнопка; `chalk-100`), `min-block-size` 30rem — карточка ≥ 64em не прыгает, на 412 не пустой слой; без JS |
+| 28 | P2 | ✅ резерв высоты формы при успехе — всегда (80 §80.5); успех — по центру этой высоты (`align-content: center`), без «дыры» между текстом и «Что дальше»; `INPUT_MS` и `t1` удалены |
+| 29 | P2 | ⏸ `attr` 0,68 КБ br — без изменений: до 0,4 — только вынос классификации каналов (поисковики, соцсети) в заявку, а это рост острова, который и так ждёт D; просьба D на формат `attr.v1` — в силе |
+| 30 | P2 | ✅ `critical/thanks.css` для T29 (60 §60.7): на `/spasibo/` инлайн 7,0 КБ вместо 8,1, HTML −1,7 КБ br; `contact.css` — только T27 (без «Спасибо» и «Перед показом») |
+
+**Inbox r2:** core r2 perf (вклад `#lead`/`#napisat` в HTML) — к сведению, шаблоны не растут; data — `quizBuckets()` ✅ (см. 9); core — `data-table.css` из `components/ui/kit/` — после влития кита в `main` (его там нет). Новые просьбы — core: признак ◀ у `Base`, D по островам (цифры r2), буквы T27/T29 (порядок `/kontakty/`, H1 `/spasibo/`, D81 без Dz), строка 70 «Записаться в зал»; к сведению — фокус после ✕ диалога с бара (красный и в `main`).
+
+**e2e по сборке зоны** (`OUT_DIR`, `QA_DELIVERED`, chromium-360/1440): `legal/forms.spec` ✓ 6 из 6 T27; `dialogs.spec` — ✗ только чужие: «Записаться» по 80 §80.1 (`cta.ts` core), Enter/Space ◇ после frame (L1 core), фокус после ✕ с бара (✗ и на сборке `main`).
+
 ## Как запускать
 
 ```bash
@@ -184,6 +226,8 @@ node scripts/budget.mjs --dist ../../../.builds/convert
 npx vitest run src/components/quiz src/lib/match.test.ts
 node scripts/qa/lh.mjs https://localhost:4407 dist-report/lh --form mobile --runs 1 T27:kontakty T27:partneram T27:zapis-na-prosmotr T29:spasibo
 node scripts/qa/shot.mjs https://localhost:4407 dist-report/shots --widths 360,1440 /kontakty/ /partneram/ /zapis-na-prosmotr/ /spasibo/
+QA_DELIVERED=T27:zapis-na-prosmotr,T27:kontakty,T27:partneram,T29:spasibo node scripts/qa/first-screen.mjs https://localhost:4407 T27:zapis-na-prosmotr T27:kontakty T27:partneram T29:spasibo
+OUT_DIR=../../../.builds/convert QA_DELIVERED=… BASE_URL=https://localhost:4407 npx playwright test e2e/legal/forms.spec.ts e2e/dialogs.spec.ts --project=chromium-360 --project=chromium-1440
 bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/zone.sh accept convert
 ```
 
@@ -207,7 +251,11 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/z
 14. **Таблица комиссии — `<section class="data-table" aria-label tabindex="0">`** вместо `div role="region"` (`prefer-native-element`).
 15. **Варианты формы по `data-ctx` (r1) — CSS, не JS:** тексты зала, VIP и prices лежат в разметке шаблона (`.lead__d` / `.lead__v--*`, ≈ +60 Б br на шаблон), `open.ts` только ставит классы `lead--{вариант}` до вставки клона: ни сети, ни текстов в JS, без вспышки «Запись на показ» → «зал». Подпись зала D9 без контекста страницы — по дате старта (`data-json.sr` → `lead--after`), не `data-before/after`: `[fuse]` требует даты в `<html data-start>`, а шаблон `viewing` стоит и на страницах без дат ВЛ.
 16. **`open.ts` — по первому признаку присутствия** (`pointermove`, `pointerdown`, `keydown`, `scroll`, `userActivation`), не в idle: в idle он попал бы в «старт» каждой страницы (T27 — 5,5 из 6), а к нажатию после указателя или прокрутки он и так в кэше.
-17. **`[data-msg]` — синхронно во frame** (код и цель до перехода по `target=_blank`): `window.open` из асинхронного чанка Safari блокирует. Текст «Номер скопирован» — чанк `links.ts` (после копии).
+17. **`[data-msg]` (прод) — адрес переписан заранее** (r2): `window.open` из асинхронного чанка Safari блокирует, поэтому код в адрес пишет чанк `msg.ts` до клика — в idle (есть `msg:code`) и сразу после успеха; во frame — только цель `messenger_code`. Текст «Номер скопирован» — чанк `links.ts` (после копии).
+18. **◀ записи вне слота hero (r2):** форма в слоте рисовалась бы без стилей (кит полей — в `site.css` после слота) — SSR-признак `cta-in-view` ставит скрипт `is:inline` в слоте hero страницы (одна строка, CSP-хеш postbuild), пока у `Base` нет пропа.
+19. **Успех формы — резерв высоты всегда (r2, 80 §80.5):** stub 400 мс при окне `hadRecentInput` 500 мс не гарантирует CLS 0 (0,0137 на 468–540 мс, CPU × 4–6); успех — по центру сохранённой высоты.
+20. **Кнопка `#lead` < 64em — sticky внутри формы (r2):** `.lead__go` — `display: contents`, кнопка липнет к низу диалога; полоса — тень `100vmax` в рамке `clip-path` (не меняет разметку inline-форм).
+21. **Код страны (r2):** прозрачный текст `select` + подпись поверх — вместо `appearance: base-select` (нет в Safari и Firefox; на iOS система сама обрезала бы «+7 · Росс…»).
 
 ## Заглушки и TODO
 
@@ -215,7 +263,8 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/z
 - `TODO(core)` в `/partneram/`: Primary бара «Фиксация» → `#zayavka` (D97, `MobileBar`).
 - `TODO(convert)` у соседей закрываются: `MobileBar` (core) — `#quiz` готов; `actions.ts` (core) → `lib/storage.ts`; `zhk/stub/QuizBlock` (complex); `catalog/store.ts`, `FinalBlock` (catalog) — см. «Входящие».
 - `LocationScheme portfolio` на `/kontakty/` — заглушка plans («Схема локации появится вместе с зоной plans»).
-- `TODO(catalog)` в `quiz/card.ts`: `lotSlots()` без таблицы маршрутов (просьба r1) — тогда слоты карточки квиза станут вызовом.
+- `TODO(catalog)` в `quiz/card.ts`: `lotSlots()` без таблицы маршрутов (просьба r1) — тогда слоты карточки квиза станут вызовом. Разбор строк `catalog.json` квиза (`quiz/lots.ts`) — свой, пока `decode()` catalog нет в `main`.
+- `/zapis-na-prosmotr/`: скрипт `cta-in-view` в слоте hero — до пропа `heroCta` у `Base` (просьба core r2).
 - Прод-тексты успеха (`{code}`, `{when}`) готовы, проверены только тестами (в демо не показываются, D86 п. 4). E2E квиза (80 §80.17 п. 6) — у qa (хуки ниже).
 
 ## Просьбы (`.builds/inbox/`)
@@ -226,6 +275,7 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/z
 - **qa:** снять `pending` у T27 `kontakty`, `zapis-na-prosmotr`, `partneram`, T29 `spasibo` (сданы: LH 100 × 4); e2e квиза — селекторы и сценарий 6; чанк отправки грузится на первом вводе.
 - **complex:** B17 — `~/components/quiz/QuizBlock.astro` вместо заглушки, `<Quiz />` на T01. **catalog:** `FavItem.fp`, B14 T25/T26/T29 через `LeadFinal`.
 - **r1:** core — D на двухступенчатые нормы островов (`lead-form`, `quiz`), нормы forms-frame и `attr` (или D на формат `attr.v1`), `.rest` записи короче, канал CSS квиза; catalog — `lotSlots()` без маршрутов; complex — ответ про `LeadFinal` presale и `data-ctx`; lot — `notify` и HTML шаблонов.
+- **r2 (core):** проп `heroCta` у `Base` (◀ вне слота hero); D по островам с цифрами r2; буквы T27/T29 — порядок `/kontakty/` (LCP), H1 `/spasibo/` SS4 (LCP), строка D81 без Dz на `/kontakty/`; строка 70 «Записаться в зал»; к сведению — фокус после ✕ диалога с бара.
 
 ## Входящие (ответы)
 

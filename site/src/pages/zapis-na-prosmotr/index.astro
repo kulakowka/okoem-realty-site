@@ -2,13 +2,15 @@
 // T27 /zapis-na-prosmotr/ (§4.1, 20 §20.19, 80 §80.7, D86 п. 3): главная конверсия — запись на показ. Hero — крошки
 // и H1 из meta('T27'): .main «Запись на показ» + .rest в 3 строки на 320–412 (компактный hero: кнопка формы ближе к
 // первому экрану, ревью r1 P2-2, P2-10). LCP — h1: .rest по площади больше подписи согласия о рекламе (3 строки
-// 14/20 на 412 — 18 тыс. px², короче .rest проигрывает; с 64em — кегль лида), абзацы
-// «Что взять с собой» и «Можно показ по видео» — ниже формы, вне первого экрана десктопа (ревью r1 perf P0-3: на
-// 1350–1920 они перебивали h1). Форма `viewing` (inline, place="page", #zayavka, без своего H2 — его роль у H1;
-// клону в #lead open.ts даёт H2) — первым блоком после hero, не в слоте: кит полей — в site.css, а он после слота
-// hero. Кнопка формы — ◀ (data-hero-cta, бар прячется). Сбоку — офисы продаж (company.salesOffices) и часы. «Перед
-// показом» — два абзаца и кадр офиса G-OFFICE (4:5 колонкой 4/12, < 64em — 3:2; lazy, ревью r1 design P1-1); с 64em
-// секция начинается не выше первого экрана 1920 × 1080 (ревью r1 perf P2-4: абзац и кадр не спорят с h1). Бар — default.
+// 14/20 на 412 — 18 тыс. px², короче .rest проигрывает; с 37.5em — кегль лида).
+// Форма `viewing` (inline, place="page", #zayavka, без своего H2 — его роль у H1; клону в #lead open.ts даёт H2) —
+// первым блоком после hero, не в слоте: кит полей — в site.css, а он после слота hero. Кнопка формы — ◀
+// (data-hero-cta, бар прячется); SSR-признак ◀ Base ищет только в слоте hero, поэтому скрипт в hero ставит
+// cta-in-view до первой отрисовки, как Base (без него IO переключал CTA шапки с переходом в 1Э — first-screen
+// [motion-1e], ревью r2 spec P0-1; просьба core — признак ◀ вне слота у Base, тогда скрипт уйдёт).
+// Сбоку (20 §20.19) — офисы продаж (company.salesOffices) и часы, «Что взять с собой», «Можно показ по видео» —
+// абзацами 14/20 (меньше h1 по площади); с 64em секция не ниже первого экрана: кадр офиса G-OFFICE полосой 21:9
+// (< 64em — 3:2; lazy, метка ИИ) — всегда ниже 1Э, не спорит с h1 (ревью r1 perf P2-4, r2 design P2-2). Бар — default.
 import '~/styles/forms/critical/contact.css';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
@@ -19,6 +21,7 @@ import Icon from '~/components/ui/Icon.astro';
 import Img from '~/components/ui/Img.astro';
 import { company } from '~/components/layout/chrome-data';
 import { OFFICE_IMG } from '~/components/forms/office-img';
+import { addr } from '~/components/forms/forms.config';
 import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
@@ -36,6 +39,9 @@ const offices = company.salesOffices;
 <Base page="ui" barProfile="default">
   <Head slot="head" {...m} h1={h1} jsonld={jsonld} />
   <section class="site-hero container contact-hero" slot="hero">
+    <script is:inline>
+      document.documentElement.classList.replace('hero-passed', 'cta-in-view');
+    </script>
     <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Запись на показ' }]} />
     <h1 class="contact-h1">
       <span class="main">{tp(h1.main)}</span> <span class="rest">{tp(h1.rest)}</span>
@@ -46,42 +52,42 @@ const offices = company.salesOffices;
       <LeadForm form="viewing" mode="inline" place="page" id="zayavka" heading={false} />
     </div>
     <aside class="contact-zapis__side" aria-labelledby="zapis-where">
-      <h2 id="zapis-where">Где показываем</h2>
-      <ul class="contact-offices" role="list">
-        {offices.map((o) => (
-          <li>
-            <p class="contact-offices__name">{tp(o.name)}</p>
-            <p>{tp(o.address)}</p>
-          </li>
-        ))}
-      </ul>
-      <p class="contact-zapis__hours">
-        <Icon name="clock" />
-        <span>
-          {hours[0]?.toUpperCase() + hours.slice(1)} · <a href={telHref(company.phone)}>{phoneText(company.phone)}</a>
-        </span>
-      </p>
+      <div>
+        <h2 id="zapis-where">Где показываем</h2>
+        <ul class="contact-offices" role="list">
+          {offices.map((o) => (
+            <li>
+              <p class="contact-offices__name">{tp(o.name)}</p>
+              <p>{addr(o.address)}</p>
+            </li>
+          ))}
+        </ul>
+        <p class="contact-zapis__hours">
+          <Icon name="clock" />
+          <span>
+            {hours[0]?.toUpperCase() + hours.slice(1)} · <a href={telHref(company.phone)}>{phoneText(company.phone)}</a>
+          </span>
+        </p>
+      </div>
+      <div class="contact-zapis__tip">
+        <h2>Что взять с собой</h2>
+        <p>
+          {tp(
+            'Для показа документы не нужны. Если думаете об ипотеке, возьмите паспорт: менеджер расскажет, что ещё понадобится для заявки в банк.',
+          )}
+        </p>
+      </div>
+      <div class="contact-zapis__tip">
+        <h2>Можно показ по видео</h2>
+        <p>
+          {tp(
+            'Покажем квартиру, двор и вид из окон по видео в MAX, Телемосте или VK Звонках — удобно, если вы в другом городе. Выберите «Онлайн» в формате показа.',
+          )}
+        </p>
+      </div>
     </aside>
   </section>
-  <section class="contact-tips container" aria-label="Перед показом">
-    <div>
-      <h2>Что взять с собой</h2>
-      <p>
-        {tp(
-          'Для показа документы не нужны. Если думаете об ипотеке, возьмите паспорт: менеджер расскажет, что ещё понадобится для заявки в банк.',
-        )}
-      </p>
-    </div>
-    <div>
-      <h2>Можно показ по видео</h2>
-      <p>
-        {tp(
-          'Покажем квартиру, двор и вид из окон по видео в MAX, Телемосте или VK Звонках — удобно, если вы в другом городе. Выберите «Онлайн» в формате показа.',
-        )}
-      </p>
-    </div>
-    <div class="contact-tips__img">
-      <Img id="G-OFFICE" sizes={OFFICE_IMG.tips} />
-    </div>
-  </section>
+  <div class="contact-photo container">
+    <Img id="G-OFFICE" sizes={OFFICE_IMG.band} />
+  </div>
 </Base>

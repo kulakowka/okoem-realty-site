@@ -1,6 +1,6 @@
 // Часы звонков и показов по Москве (80 §80.5, §80.7, §80.9; порт hours.ts «Сажени»): «Сейчас на связи», {when}
 // успеха, интервалы и дата дня показа. Москва — UTC+3 без перехода на летнее время (с 2014 г.): сутки считаем сдвигом,
-// названия дней и месяцев — Intl (ru). Без DOM — тесты hours.test.ts. Часы — company.hours (D96):
+// названия дней и месяцев — Intl (ru). Без DOM, кроме dayChips() — тесты hours.test.ts. Часы — company.hours (D96):
 // {from: '10:00', to: '21:00', off: ['YYYY-MM-DD', …]}.
 
 export interface Hours {
@@ -76,4 +76,29 @@ export function slotDate(wd: number, slot: string | undefined, now: Date | numbe
   if (k === 0 && end - today.min < 60) k = 7;
   for (let n = 0; n < 4 && isOff(shift(now, k), h); n++) k += 7;
   return shift(now, k);
+}
+
+/** Семь дней показа по дате: [день недели 1…7, дата] — с сегодняшнего (поздно или выходной — день уходит в конец) */
+export const weekDays = (now: Date | number, h: Hours): [number, string][] =>
+  [1, 2, 3, 4, 5, 6, 7].map((wd): [number, string] => [wd, slotDate(wd, undefined, now, h)]).sort((a, b) => (a[1] < b[1] ? -1 : 1));
+
+/**
+ * Чипы дня формы показа (80 §80.7; ревью r2 design P2-10): SSR рисует «Пн … Вс» без дат — здесь, при раскрытии
+ * «Выбрать формат и время», ряд встаёт с сегодняшнего дня, у чипа — число («Вт» и «10» строкой ниже), у скрытой
+ * подписи — «вторник, 10 ноября». Узлы переставляются (порядок стрелок = порядок на экране), отметка сохраняется.
+ * Часы — data-json строки «Сейчас на связи» (#napisat есть на каждой странице)
+ */
+export function dayChips(root: ParentNode, now: Date | number = Date.now()): void {
+  const row = root.querySelector('.lead__days');
+  const air = document.querySelector<HTMLElement>('.write__air')?.dataset.json;
+  if (!row || !air || row.hasAttribute('data-week')) return;
+  row.setAttribute('data-week', '');
+  for (const [wd, date] of weekDays(now, JSON.parse(air) as Hours)) {
+    const chip = row.querySelector(`[value="${wd}"]`)?.parentElement;
+    const [s, vh] = chip?.querySelectorAll('span') ?? [];
+    if (!chip || !s || !vh) continue;
+    s.textContent = `${s.textContent!.slice(0, 2)}\n${Number(date.slice(8))}`;
+    vh.textContent = dayLong(date);
+    row.append(chip);
+  }
 }

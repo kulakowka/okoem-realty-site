@@ -1,17 +1,17 @@
 ---
 // <Quiz> (§7.3 Г, 80 §80.10, 30 §30.13.3, 40 §40.7.6): <dialog id="quiz" closedby="closerequest"> — только T01, T15, T16
-// (прочие ведут на /kvartiry/#podbor). Разметка <Dialog> core + класс quiz: < 64em — на весь экран (100dvh),
-// ≥ 64em — 720. Внутри — остров <quiz-flow> (intent): шапка с «Шаг N из M» и <progress>, тело (шаг — клон
+// (прочие ведут на /kvartiry/#podbor). Разметка <Dialog> core + класс quiz: < 37.5em — на весь экран (100dvh),
+// шире — 720 по центру. Внутри — остров <quiz-flow> (intent): шапка с «Шаг N из M» и <progress>, тело (шаг — клон
 // <template id="tpl-quiz-step">, результат — tpl-quiz-result) и низ «Назад · Далее». Без JS диалог открывается
 // нативно (Invoker Commands): «Подбор работает с JavaScript» + [Открыть каталог] (80 §80.2.4; фильтры каталога без
-// JS скрыты, D91 — обещать их нельзя). Варианты бюджета и годы сдачи — из того же catalog.json, что
-// грузит остров (корзины quizBuckets()); признаки ЖК для «Что важно» и порог VIP — в data-json острова.
+// JS скрыты, D91 — обещать их нельзя). Варианты бюджета — корзины data (quizBuckets(), 80 §80.10.2), годы сдачи —
+// из того же catalog.json, что грузит остров; признаки ЖК для «Что важно» и порог VIP — в data-json острова.
 // Форма «Прислать подборку» — <template id="tpl-lead-quiz"> (общий #lead открывает её поверх квиза).
 import type { ClientCatalog } from '~/types/catalog';
 import catalogJson from '~/.generated/catalog.json';
 import catalogUrl from '~/.generated/catalog.json?url';
 import { company, ZHK, zhkById } from '../layout/chrome-data';
-import { parking, poiOf } from '~/lib/catalog/indexes';
+import { parking, poiOf, quizBuckets } from '~/lib/catalog/indexes';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import Icon from '../ui/Icon.astro';
@@ -25,7 +25,7 @@ import { lotHrefs } from './hrefs';
 const SCHOOL_WALK_MIN = 18;
 const cat = catalogJson as unknown as ClientCatalog;
 const vip = company.sales.vipThreshold;
-const { buckets, years } = quizData(quizLots(cat), vip);
+const { buckets, years } = quizData(quizLots(cat), quizBuckets().edges, vip);
 const zhk = Object.fromEntries(
   ZHK.map((z) => [
     z.id,

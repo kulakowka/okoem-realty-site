@@ -23,7 +23,8 @@ import {
   valuesOf,
   type QuizData,
 } from './quiz.config';
-import { quizData, quizLots } from './lots';
+import { bucketsOf, quizData, quizLots } from './lots';
+import { quizBuckets } from '~/lib/catalog/indexes';
 import { cardSlots } from './card';
 import { callLabel } from './result';
 import { lotHrefs } from './hrefs';
@@ -31,7 +32,7 @@ import { lotHrefs } from './hrefs';
 const cat = catalogJson as unknown as ClientCatalog;
 const VIP = company.sales.vipThreshold;
 const LOTS = quizLots(cat);
-const DATA: QuizData = quizData(LOTS, VIP);
+const DATA: QuizData = quizData(LOTS, quizBuckets().edges, VIP);
 const ids = (a: QuizAnswers) => stepsFor(a, DATA).map((s) => s.id);
 
 describe('quizLots — строки catalog.json → MatchLot', () => {
@@ -59,6 +60,22 @@ describe('quizLots — строки catalog.json → MatchLot', () => {
       expect(l.id.endsWith(`-${s.number}`)).toBe(true);
       expect(lotSlots(s).price.replace(/\D/g, '')).toBe(String(l.price));
     }
+  });
+});
+
+describe('bucketsOf — корзины по границам data (одна функция корзин — quizBuckets() data, ревью r2 spec P2-6)', () => {
+  it('[0, e₁] … [eₙ, ∞), VIP — первая с нижней границей ≥ порога; без такой — −1', () => {
+    const M = 1e6;
+    expect(bucketsOf([14 * M, 18 * M, 80 * M], 80 * M)).toEqual({
+      buckets: [
+        [0, 14 * M],
+        [14 * M, 18 * M],
+        [18 * M, 80 * M],
+        [80 * M, null],
+      ],
+      vip: 3,
+    });
+    expect(bucketsOf([14 * M, 25 * M], 80 * M).vip).toBe(-1);
   });
 });
 

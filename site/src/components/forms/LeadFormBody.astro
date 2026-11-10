@@ -63,7 +63,8 @@ const zName = (ctx.zhk && json?.z?.[ctx.zhk]) || json?.z?.[''];
 /** Текст варианта: 0 — заголовок, 1 — кнопка, 2 — подпись (нет — базовый) */
 const vSpan = (v: (typeof vars)[number], i: 0 | 1 | 2): string | undefined => (V[v] as readonly string[])[i];
 
-// Чип (80 §80.7): лот · планировка · избранное, сравнение, подборка · label как есть; ✕ — у лота и планировки, кроме брони
+// Чип (80 §80.7): лот · планировка · избранное, сравнение, подборка · label как есть; ✕ — у лота и планировки только в
+// показе: у `lot` (бронь и «сообщить») lotId обязателен (80 §80.6.2), без него заявка — 422 (ревью r2 spec P2-1)
 const n = (ids?: string[]) => ids?.length ?? 0;
 const chip = !def.chip
   ? undefined
@@ -78,7 +79,7 @@ const chip = !def.chip
           : n(ctx.quizLots)
             ? `${plural(n(ctx.quizLots), PL.apartment)} из подборки`
             : ctx.label;
-const chipX = (lot || plan) && intent !== 'book';
+const chipX = (lot || plan) && form === 'viewing';
 // waitlist после старта (80 §80.4): чип «Старт продаж «{zhk}»» — версией data-after; label в ctx ставит остров
 const startChip = waitStart && zhk ? `Старт продаж «${zhk.name}»` : undefined;
 
@@ -92,6 +93,8 @@ const endpoint = PUBLIC_FORM_PROVIDER === 'endpoint' ? PUBLIC_FORM_ENDPOINT : un
 const hero = mode === 'inline' && place === 'page';
 const req = (f: string) => (requiredOf(form, intent) as readonly string[]).includes(f);
 const provider = PUBLIC_FORM_PROVIDER ?? 'stub';
+// демо — только stub (D86 п. 4): транспорт endpoint/mailto в демо-чанке send вырезан константой DEMO (submit.ts)
+if (SITE_DEMO && provider !== 'stub') throw new Error(`LeadForm: в демо PUBLIC_FORM_PROVIDER=${provider}, нужен stub (D86 п. 4)`);
 const max = company.channels.max.url;
 const ok = okTexts(form, { intent, demo: SITE_DEMO, lot, zhk });
 const hoursLine = `${hoursText(company.hours)} по Москве`;
@@ -388,7 +391,7 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
       <Consent
         id={`${p}-client`}
         name="clientConsent"
-        label={tp(`Клиент разрешил передать его имя и телефон ${company.legal.name} для фиксации`)}
+        label={`Клиент разрешил передать его имя и телефон ${company.legal.name} для фиксации`}
         required
       />
     )}

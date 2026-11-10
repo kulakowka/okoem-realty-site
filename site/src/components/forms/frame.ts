@@ -1,13 +1,14 @@
 // Часть frame L2 зоны convert (§7.3 Ж, ≤ 0,8 КБ br, 80 §80.2.2–80.2.3, §80.9). Чанки — по намерению, не на старте и
 // не на любой прокрутке (ревью r1 perf P1-1): open.ts (◇ #lead, ссылка #zayavka этой страницы) — на pointerover или
 // focusin такой кнопки (касание: pointerover приходит раньше pointerdown) — к клику он обычно в кеше; не успел — #lead
-// открывается сразу (отклик в кадре клика), а содержимое (класс lead-wait прячет слот) — когда чанк придёт; строки #napisat из
-// <template> и чанк часов — так же на кнопке «Написать» (в кадре клика остаётся только showModal, P2-2). Submit до
-// острова — ждём его → requestSubmit(); кнопки без JS — снимаем disabled; tel: — копия на десктопе (текст ссылки —
-// чанк links.ts), почта и Telegram — click_messenger; «Сейчас на связи» — после кадра открытия; attr — idle, Метрика —
-// после согласия; #podbor — квиз. [data-msg] (messenger_code и код заявки msg:code в адресе до перехода; ключ пишет
-// lead-form на успехе — 80 §80.12, frame только читает) — только прод: в демо таких ссылок нет (D84), ветку вырезает
-// константа DEMO.
+// открывается сразу (отклик в кадре клика) со скелетом формы (класс lead-wait), содержимое — когда чанк придёт; строки
+// #napisat из <template> и чанк часов — так же на кнопке «Написать» (в кадре клика остаётся только showModal, P2-2).
+// Submit до острова — ждём его → requestSubmit(); кнопки без JS — снимаем disabled; tel: — копия на десктопе (текст
+// ссылки — чанк links.ts), почта и Telegram — click_messenger; «Сейчас на связи» — после кадра открытия; attr — idle.
+// Только прод (константа DEMO, в демо вырезано; ревью r2 perf P2-1 — доля форм в L2 ≤ 0,8 КБ и в audit-ym, и в проде):
+// [data-msg] — цель messenger_code, код заявки в адресе ссылок пишет чанк msg.ts (idle при msg:code вкладки — его
+// пишет lead-form на успехе, 80 §80.12); Метрика — чанк metrika.ts при html.consent-set или событии consent, решение
+// об аналитике он сверяет сам. #podbor — квиз.
 // Остров lead-form грузит L1 по первому pointerdown/focusin в форме; при контакте или черновике вкладки (повторный
 // визит) frame будит его в idle — строка префилла видна сразу (80 §80.3, 3.3.7), на первом визите старт не растёт.
 // import() — только чанков без зависимостей и через функцию-«шлюз» (без `.then` в том же выражении): иначе Vite
@@ -15,13 +16,13 @@
 import { PUBLIC_YM_ID } from 'astro:env/client';
 import { goal } from '../layout/frame/goal';
 import { DEMO } from './demo';
-import { msgHref } from './msg';
 
 const open = () => import('./open');
 const links = () => import('./links');
 const hours = () => import('~/lib/hours');
 const attr = () => import('~/lib/attr');
 const metrika = () => import('~/lib/metrika');
+const msg = () => import('./msg');
 const later = (f: () => void) => requestAnimationFrame(() => setTimeout(f)); // после кадра открытия (LoAF)
 
 /** Строки #napisat из <template id="tpl-napisat"> на место шаблона (один раз; L1 может сделать это раньше) */
@@ -36,15 +37,6 @@ const zayavka = (t: Element) => {
   const a = t.closest?.<HTMLAnchorElement>('a[href*="#zayavka"]');
   return a?.pathname === location.pathname ? a : null;
 };
-
-/** Код обращения (80 §80.9, §80.12, прод): msg:code вкладки — код последней заявки (JSON lib/storage.ts); нет — '' */
-function msgCode(): string {
-  try {
-    return (JSON.parse(sessionStorage.getItem('msg:code') ?? '""') as string) || '';
-  } catch {
-    return '';
-  }
-}
 
 export function initForms(): void {
   /** Кнопка, открывшая #napisat: после #lead из «Перезвоните мне» фокус возвращается на неё (open.ts закрывает шторку) */
@@ -111,11 +103,8 @@ export function initForms(): void {
           );
         }
       } else if (a.protocol === 'mailto:') goal('click_messenger', { channel: 'email', place });
-      else if (!DEMO && a.dataset.msg) {
-        goal('messenger_code', { channel: a.dataset.msg, place });
-        const c = msgCode();
-        if (c) a.href = msgHref(a.href, a.dataset.msg, c); // capture: до перехода
-      } else if (a.hostname === 't.me') goal('click_messenger', { channel: 'telegram', place });
+      else if (!DEMO && a.dataset.msg) goal('messenger_code', { channel: a.dataset.msg, place });
+      else if (a.hostname === 't.me') goal('click_messenger', { channel: 'telegram', place });
       else if (zayavka(a)) void open().then((m) => m.toZayavka(a));
     },
     true,
@@ -136,14 +125,13 @@ export function initForms(): void {
     try {
       if (sessionStorage.getItem('form:contact') || sessionStorage.getItem('form:draft'))
         document.querySelector('lead-form')?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      const code = !DEMO && (JSON.parse(sessionStorage.getItem('msg:code') ?? '""') as string);
+      if (code) void msg().then((m) => m.codeLinks(code));
     } catch {}
   });
   if (PUBLIC_YM_ID) {
-    const load = () => void metrika().then((m) => m.loadMetrika(PUBLIC_YM_ID!));
-    document.addEventListener('consent', (e) => (e as CustomEvent<{ analytics: boolean }>).detail.analytics && load());
-    try {
-      if (JSON.parse(localStorage.getItem('consent.v1') ?? '{}').analytics && document.documentElement.classList.contains('consent-set'))
-        load();
-    } catch {}
+    const go = (yes?: boolean) => void metrika().then((m) => m.loadMetrika(PUBLIC_YM_ID!, yes));
+    document.addEventListener('consent', (e) => (e as CustomEvent<{ analytics: boolean }>).detail.analytics && go(true));
+    if (document.documentElement.classList.contains('consent-set')) go();
   }
 }

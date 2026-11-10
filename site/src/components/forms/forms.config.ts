@@ -8,6 +8,10 @@ import { lotView, planView } from '~/lib/catalog/indexes';
 import type { LotView, PlanView, ZhkView } from '~/types/catalog';
 import { company, ZHK, zhkById } from '../layout/chrome-data';
 import type { LeadRules } from '~/lib/lead';
+import { tp } from '~/lib/typograf';
+
+/** Адрес через типограф: номер дома не отрывается от улицы («бульвар, 12»; ревью r2 design P2-8) */
+export const addr = (s: string) => tp(s).replace(/, (?=\d)/g, ',\u00a0');
 
 export type FieldId =
   | 'name'

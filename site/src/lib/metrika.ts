@@ -1,6 +1,8 @@
 // Яндекс Метрика по согласию (D42, 60 §60.13, 80 §80.14; порт metrika.ts «Сажени»), ≤ 1 КБ br. Только при
 // PUBLIC_YM_ID: `demo` — пусто (frame её не грузит), `test` (audit-ym) — очередь ym.a без tag.js, цифры — prod.
-// loadMetrika(ID) зовёт frame форм после «Принять» (событие `consent` core). init — первым в очереди, webvisor выключен;
+// loadMetrika(ID, yes) зовёт frame форм: после «Принять» (событие `consent` core, yes = true) и при html.consent-set
+// (решение уже есть — здесь сверяется, разрешена ли аналитика: consent.v1; ревью r2 perf P2-1 — не в L2 frame).
+// init — первым в очереди, webvisor выключен;
 // tag.js — по первому вводу или через 3 с, в idle; при prerender — после prerenderingchange.
 // Цели и параметры — DOM-события `goal` {name, params} и `param` {name, value}: их шлют каркас (core frame/goal.ts),
 // острова и goal()/param() ниже; до согласия их никто не слушает — no-op без сети. Модуль без импортов: frame грузит
@@ -11,8 +13,17 @@ type Ym = ((...a: unknown[]) => void) & { a?: unknown[][]; l?: number };
 const w = window as unknown as { ym?: Ym };
 let on = false;
 
-export function loadMetrika(ID: string): void {
-  if (on || !ID) return;
+/** Аналитика разрешена в сохранённом решении (consent.v1 {v, analytics, ts}; версию сверил L0 — html.consent-set) */
+function analytics(): boolean {
+  try {
+    return !!(JSON.parse(localStorage.getItem('consent.v1') ?? '{}') as { analytics?: boolean }).analytics;
+  } catch {
+    return false;
+  }
+}
+
+export function loadMetrika(ID: string, yes = analytics()): void {
+  if (on || !ID || !yes) return;
   on = true;
   const ym = (w.ym ??= Object.assign((...a: unknown[]) => void (ym.a ??= []).push(a), {}) as Ym);
   ym.l = Date.now();
