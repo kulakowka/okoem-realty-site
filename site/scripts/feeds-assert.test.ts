@@ -764,3 +764,26 @@ describe('feeds-assert: границы чисел спецификации (му
     ]);
   });
 });
+
+describe('feeds-assert: границы правил r2 (живые мутанты прогона)', () => {
+  it('ожидания: студия — 0 комнат, N-комнатные — N; кухня — из экспликации lotView, а не сырого Unit', async () => {
+    const g = (id: string) => exp.yml.find((x) => x.id === id);
+    expect([g('tz-studii')?.rooms, g('tz-2-komnatnye')?.rooms, g('oy-4-komnatnye')?.rooms]).toEqual([0, 2, 4]);
+    // контракт: площади кухни и жилой — как в карточке лота (lotView, экспликация), не сырые поля Unit
+    const data = await loadData();
+    const bad = exp.lots.filter((l) => {
+      const v = data.idx.lotView(l.id, data.cat);
+      return l.kitchen !== (v.areaKitchen ?? null) || l.living !== (v.areaLiving ?? null);
+    });
+    expect(bad.map((l) => l.id)).toEqual([]);
+  });
+  it('Площадь строки-группы — минимум с точностью до 0,05: +0,1 м² — ✗', () => {
+    const w = exp.yml.find((x) => x.kind === 'group')!;
+    const r = gate((f) =>
+      edit(f, YML, new RegExp(`(<offer id="${w.id}">[\\s\\S]*?<param name="Площадь">)${w.areaMin}`), `$1${(w.areaMin! + 0.1).toFixed(1)}`),
+    );
+    expect(r.errors).toEqual([
+      `[price-sync] /feeds/yml-realty.xml#${w.id}: param «Площадь» = «${(w.areaMin! + 0.1).toFixed(1)}» ≠ минимум выдачи ${w.areaMin}`,
+    ]);
+  });
+});

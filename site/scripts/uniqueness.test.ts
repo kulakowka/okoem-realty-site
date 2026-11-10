@@ -261,3 +261,86 @@ describe('uniqueness: границы 50 §50.13 (мутанты r2)', () => {
     expect(hw(499)).toEqual(['[words] /zhk/tihiy-zaton/: рукописных 499 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13)']);
   });
 });
+
+describe('uniqueness: границы правил r2 (живые мутанты прогона)', () => {
+  const plan = (zhk: string, slug: string, body: string) =>
+    page({
+      path: `/zhk/${zhk}/planirovki/${slug}/`,
+      title: `Планировка ${slug} · демо`,
+      h1: `Планировка ${slug} ${zhk}`,
+      main: `<p>${body}</p>`,
+    });
+  const SL = ['2e-50m', '3e-70m', '4e-90m', '5e-110m'];
+  const t07 = (r: ReturnType<typeof gate>) => r.errors.filter((e) => e.startsWith('[text]'));
+  it('T07 ≥ 0,4: пара с общим блоком на ½ страниц ЖК — уникальность ≈ 0,35 → ✗ (не копия: сырых общих < 90 %)', () => {
+    const r = gate((f) => {
+      SL.forEach((s, i) => {
+        const shared = i < 2 ? prose(130, 950) : prose(130, 960 + i); // блок только у первых двух — не шаблон (< 75 %)
+        f[`zhk/tihiy-zaton/planirovki/${s}/index.html`] = plan('tihiy-zaton', s, `${prose(70, 900 + i)} ${shared}`);
+        f[`zhk/olhovyy-yar/planirovki/${s}/index.html`] = plan('olhovyy-yar', s, prose(200, 980 + i));
+      });
+    });
+    expect(t07(r)).toEqual([
+      expect.stringMatching(
+        /^\[text\] \/zhk\/tihiy-zaton\/planirovki\/2e-50m\/: планировки: уникальность против \/zhk\/tihiy-zaton\/planirovki\/3e-70m\/ 0\.3\d < 0\.4$/,
+      ),
+      expect.stringMatching(
+        /^\[text\] \/zhk\/tihiy-zaton\/planirovki\/3e-70m\/: планировки: уникальность против \/zhk\/tihiy-zaton\/planirovki\/2e-50m\/ 0\.3\d < 0\.4$/,
+      ),
+    ]);
+  });
+  it('шаблон группы — ≥ 75 %: блок у 3 из 5 подборок (60 %) — не шаблон, уникальность падает', () => {
+    const facets = ['studii', '1-komnatnye', '2-komnatnye', '3-komnatnye'];
+    const r = gate((f) => {
+      facets.forEach((x, i) => {
+        const block = i < 2 ? prose(300, 700) : prose(300, 710 + i);
+        f[`kvartiry/${x}/index.html`] = page({
+          path: `/kvartiry/${x}/`,
+          title: `${x} · демо`,
+          h1: `Подборка ${x}`,
+          main: `<p>${prose(120, 720 + i)} ${block}</p>`,
+        });
+      });
+      f['kvartiry/index.html'] = page({
+        path: '/kvartiry/',
+        title: 'Квартиры · демо',
+        h1: 'Квартиры',
+        main: `<p>${prose(300, 730)} ${prose(300, 700)}</p>`,
+      });
+    });
+    // блок на 3 из 5 страниц группы (2 подборки + T15): < ⌈5 × 0,75⌉ = 4 — в сравнение идёт
+    expect(r.errors.filter((e) => /^\[text\] \/kvartiry\/(studii|1-komnatnye)\/: подборки/.test(e)).length).toBeGreaterThan(0);
+  });
+  it('шаблон подгруппы ЖК (T07) — только шингл, общий с T07 другого ЖК: блок одного ЖК на 4 из 4 — в сравнении', () => {
+    const r = gate((f) => {
+      SL.forEach((s, i) => {
+        f[`zhk/tihiy-zaton/planirovki/${s}/index.html`] = plan('tihiy-zaton', s, `${prose(45, 1000 + i)} ${prose(120, 1100)}`);
+        f[`zhk/olhovyy-yar/planirovki/${s}/index.html`] = plan('olhovyy-yar', s, prose(200, 1200 + i));
+      });
+    });
+    expect(t07(r).filter((e) => e.includes('/zhk/tihiy-zaton/')).length).toBe(12); // 4 × 3 пары < 0,4
+  });
+  it('[words] рукописные T15 ≥ 150 (pages/kvartiry/index.md): 150 — можно, 149 — нет', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-hw150-'));
+    dirs.push(dir);
+    const hw = (n: number) => {
+      writeSite(
+        { 'pages/kvartiry/index.md': `---\ntitle: x\n---\n${prose(n, 2)}\n`, 'zhk/tihiy-zaton.md': `---\n---\n${prose(520, 1)}\n` },
+        dir,
+      );
+      return gate(
+        (f) =>
+          (f['kvartiry/index.html'] = page({
+            path: '/kvartiry/',
+            title: 'Квартиры · демо',
+            h1: 'Квартиры',
+            main: `<p>${prose(320, 5)}</p>`,
+          })),
+        {},
+        { contentDir: dir },
+      ).errors.filter((e) => e.includes('рукописн'));
+    };
+    expect(hw(150)).toEqual([]);
+    expect(hw(149)).toEqual(['[words] /kvartiry/: рукописных 149 < 150 (src/content/pages/kvartiry/index.md, 50 §50.13)']);
+  });
+});
