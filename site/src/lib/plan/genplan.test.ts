@@ -34,7 +34,7 @@ import { collisions, LABEL_STEPS, LABELS_FROM, MAP_STEPS, markBox, PIN_STEPS, po
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildLocation, LOCATION_IDS } from './location-src.ts';
-import { locationAlt, locationLayout, locationPins, locationSvg } from './location.ts';
+import { FILE_BOX as LOC_FILE_BOX, locationAlt, locationLayout, locationPins, locationSvg } from './location.ts';
 
 const cat = getCatalog();
 const nodes = (svg: string) => (svg.match(/<[a-z][a-zA-Z]*/g) ?? []).length;
@@ -324,6 +324,24 @@ describe('локация (10 §10.24, 30 §30.14.3, D64)', () => {
     expect(svg).not.toMatch(/class=|style|<a |href|url\(/);
     expect(br(svg)).toBeLessThanOrEqual(8 * 1024);
     for (const t of [...svg.matchAll(/<text[^>]*>([^<]+)</g)].map((x) => x[1] as string)) expect(t).toMatch(/^(?:\d|С|\d+ км)$/);
+    // кегль номеров, «С» и «1 км» — ≥ 12 px в боксе 288 × 206 (B06 T03, портфель T01 на 320 px; ревью plans r1 P2-6)
+    const k = Math.min(LOC_FILE_BOX[0] / 1000, LOC_FILE_BOX[1] / 750);
+    const sizes = [...svg.matchAll(/font-size="([\d.]+)"/g)].map((x) => Number(x[1]));
+    expect(sizes.length).toBeGreaterThanOrEqual(2);
+    for (const fs of sizes) expect(fs * k, id).toBeGreaterThanOrEqual(12);
+    // круг POI и офиса — Ø ≥ 22 px
+    for (const r of [...svg.matchAll(/<circle [^>]*r="([\d.]+)" fill="#(?:FFFFFF|33362F)" stroke="#33362F" stroke-width="2.5"/g)].map((x) =>
+      Number(x[1]),
+    ))
+      expect(2 * r * k, id).toBeGreaterThanOrEqual(22);
+  });
+  it('офис продаж — один вид в инлайне и файле: ink-800 с иконкой chalk-0 (ревью plans r1 P2-7)', () => {
+    const inline = locationSvg('vl', { mode: 'inline' });
+    expect(inline).toMatch(/<g class="plan-loc-poi plan-loc-office plan-loc-s"/);
+    const css = readFileSync(fileURLToPath(new URL('../../styles/plans/critical/location.css', import.meta.url)), 'utf8');
+    expect(css).toMatch(/\.plan-loc-office circle:not\(\.plan-loc-tip\) \{\s*fill: var\(--ink-800\);/);
+    expect(css).toMatch(/\.plan-loc-office path:not\(\.plan-loc-lead\) \{\s*stroke: var\(--chalk-0\);/);
+    expect(locationSvg('vl', { mode: 'file' })).toMatch(/fill="#33362F" stroke="#33362F"[^>]*\/><path [^>]*stroke="#FFFFFF"/);
   });
   it.each(LOCATION_IDS.filter((id) => id !== 'portfolio').map((id) => [id] as const))(
     'инлайн T12 %s: ≤ 8 КБ br, role="img", POI с иконками, офис продаж — пином',

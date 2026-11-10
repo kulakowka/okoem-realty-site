@@ -94,8 +94,24 @@ const zhkColors = (zk: ProjectId): [string, string] => {
 
 /** Пины и подписи инлайна — px при --map-s = 1: ЖК 28, POI 24 + иконка 16, подписи 13 (30 §30.14.3) */
 const PIN = { zhk: 14, poi: 12, icon: 16, fs: 13, labH: 18 } as const;
-/** Файл (1000 × 750; бокс 328 → 0,33 px на единицу): ЖК Ø ≈ 28 px, POI ≈ 24, номера и «1 км» ≥ 12 px (ревью P1-7) */
-const FILE = { zhk: 44, poi: 37, icon: 48, fs: 40, line: 3, mkad: 4, rail: 3, halo: 8 } as const;
+/**
+ * Бокс файла, px: B06 T03 и портфель T01/T02 — 4:3 328 с полем 20 на 320 px (288 × 206, как превью генплана). Кегль
+ * номеров, «С» и «1 км» — FILE_PX в этом боксе (ревью plans r1 P2-6: кегль 40 давал 11,0–11,5 px), круги — от кегля:
+ * ЖК Ø ≈ 28 px, POI и офис ≈ 24
+ */
+export const FILE_BOX = [288, 206] as const;
+const FILE_PX = 12.5;
+const FILE_FS = Math.ceil(FILE_PX / Math.min(FILE_BOX[0] / 1000, FILE_BOX[1] / 750));
+const FILE = {
+  zhk: Math.round(FILE_FS * 1.1),
+  poi: Math.round(FILE_FS * 0.92),
+  icon: Math.round(FILE_FS * 1.2),
+  fs: FILE_FS,
+  line: 3,
+  mkad: 4,
+  rail: 3,
+  halo: 8,
+} as const;
 /** Ширина 21:9 (T12 ≥ 64em): видимая полоса viewBox — 500 ± 375 · 21/9; север и линейка — у её краёв (ревью P2-5) */
 const WIDE_X = { x0: 500 - (375 * 21) / 9, x1: 500 + (375 * 21) / 9 } as const;
 
@@ -289,7 +305,8 @@ function renderInline(id: LocationId, cat: Catalog): string {
     const at = `transform="translate(${n1(pl.at[0])} ${n1(pl.at[1])})"`;
     return pin.kind === 'zhk'
       ? `<g class="plan-loc-zhk plan-loc-${size}" ${at}><g class="plan-m">${lead}<circle cx="${ox}" cy="${oy}" r="${PIN.zhk}"/><circle class="plan-loc-dot" cx="${ox}" cy="${oy}" r="4"/>${lab}</g></g>`
-      : `<g class="plan-loc-poi plan-loc-${size}" ${at}><g class="plan-m">${lead}<circle cx="${ox}" cy="${oy}" r="${PIN.poi}"/>${iconAt(pin.kind === 'office' ? 'map-pin' : POI_ICON[pin.kind], PIN.icon, [ox, oy])}${lab}</g></g>`;
+      : // офис продаж — ink-800 с иконкой chalk-0, как в файле (ревью plans r1 P2-7)
+        `<g class="plan-loc-poi${pin.kind === 'office' ? ' plan-loc-office' : ''} plan-loc-${size}" ${at}><g class="plan-m">${lead}<circle cx="${ox}" cy="${oy}" r="${PIN.poi}"/>${iconAt(pin.kind === 'office' ? 'map-pin' : POI_ICON[pin.kind], PIN.icon, [ox, oy])}${lab}</g></g>`;
   };
   for (const zhk of [false, true])
     pins.forEach((pin, i) => {

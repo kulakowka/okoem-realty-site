@@ -160,6 +160,13 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+  /* офис продаж — тёмный пин с иконкой chalk-0, как в файле lokaciya-*.svg (ревью plans r1 P2-7) */
+  .plan-loc-office circle:not(.plan-loc-tip) {
+    fill: var(--ink-800);
+  }
+  .plan-loc-office path:not(.plan-loc-lead) {
+    stroke: var(--chalk-0);
+  }
   .plan-m .plan-loc-lab {
     font-weight: 500;
   }
