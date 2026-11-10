@@ -45,7 +45,6 @@ const chessLinks = chess.map((c) => `<a href="${c.href}">корпус&nbsp;${c.n
       <p class="lot-head__lede">{tp(lede)}</p>
     </header>
     <div class="lot-lots__wrap">
-      {hidden > 0 && <input class="lot-lots__tog vh" type="checkbox" id="lot-lots-more" />}
       <table class:list={['lot-lots__t', status && 'lot-lots__t--st']}>
         <thead>
           <tr>
@@ -86,8 +85,11 @@ const chessLinks = chess.map((c) => `<a href="${c.href}">корпус&nbsp;${c.n
         </tbody>
       </table>
       {hidden > 0 && (
-        <label class="btn btn--secondary lot-lots__show" for="lot-lots-more">
-          {`Показать ещё ${hidden}`}
+        // переключатель — чекбокс поверх кнопки (своё кольцо фокуса), подпись меняется по :checked (0 JS)
+        <label class="btn btn--secondary lot-lots__show">
+          <input class="lot-lots__tog" type="checkbox" />
+          <span class="lot-lots__more-t">{`Показать ещё ${hidden}`}</span>
+          <span class="lot-lots__less-t">Свернуть</span>
         </label>
       )}
     </div>
@@ -96,13 +98,13 @@ const chessLinks = chess.map((c) => `<a href="${c.href}">корпус&nbsp;${c.n
         {tp(`Ещё ${plural(rest, FORMS.apartment)} с этой планировкой`)}
         {chess.length > 0 ? (
           <>
-            {' — в шахматке: '}
+            {'\u00A0— в шахматке: '}
             <Fragment set:html={chessLinks} />
           </>
         ) : (
           catalogHref && (
             <>
-              {' — '}
+              {'\u00A0— '}
               <a href={catalogHref}>в каталоге квартир ЖК</a>
             </>
           )

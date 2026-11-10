@@ -124,23 +124,13 @@
   }
   .lot-plan--box .lot-plan__zoom {
     inset-inline-end: 0;
-    inline-size: 36px;
   }
   .lot-plan--box .lot-plan__chips {
     border-radius: var(--r-pill);
     background: var(--label-bg);
   }
-  /* поверх плана — компактно: видимые 36 (меньше закрывают углы плана), зона касания 44 — ::after (D102) */
-  .lot-plan--box :is(.lot-plan__chips > label, .lot-plan__zoom) {
-    min-block-size: 36px;
-  }
   .lot-plan--box .lot-plan__chips > label {
     padding-inline: var(--space-3);
-  }
-  .lot-plan--box :is(.lot-plan__chips > label, .lot-plan__zoom)::after {
-    content: '';
-    position: absolute;
-    inset: -4px;
   }
   /* Сводка: цена 24 → 32 600 tnum · ₽/м² и «Рассчитать» · отделка · Dz + Dp · CTA · ↗ 🖨 */
   .lot-top__buy {

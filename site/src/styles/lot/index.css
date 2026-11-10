@@ -48,6 +48,10 @@
     white-space: normal;
     text-align: start;
   }
+  /* ссылки-кнопки блоков — цель 48 (D102: кнопки ≥ 48; у .btn--tertiary core — 44) */
+  :is(.lot-head__more, .lot-faq__all, .lot-about__all, .lot-addons__more) {
+    min-block-size: var(--control-tap);
+  }
   .lot-head__links {
     display: flex;
     flex-wrap: wrap;
@@ -186,11 +190,6 @@
   .lot-lots__show {
     display: none;
   }
-  @media (min-width: 37.5em) {
-    .lot-lots__tog {
-      display: none;
-    }
-  }
   .lot-lots__more {
     margin-block-start: var(--space-5);
     color: var(--color-text-2);
@@ -239,19 +238,27 @@
       line-height: 1.25rem;
       white-space: normal;
     }
-    .lot-lots__wrap:not(:has(.lot-lots__tog:checked)) .lot-lots__row--more {
+    .lot-lots__wrap:not(:has(.lot-lots__tog:checked)) .lot-lots__row--more,
+    .lot-lots__show:has(:checked) .lot-lots__more-t,
+    .lot-lots__show:not(:has(:checked)) .lot-lots__less-t {
       display: none;
     }
     .lot-lots__show {
       display: inline-flex;
       margin-block-start: var(--space-4);
     }
-    .lot-lots__tog:checked ~ .lot-lots__show {
-      display: none;
+    /* чекбокс — во всю кнопку, кольцо фокуса — его (кит: белое 2 + ink 3) */
+    .lot-lots__tog {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      border-radius: inherit;
+      appearance: none;
+      cursor: pointer;
     }
-    .lot-lots__tog:focus-visible ~ .lot-lots__show {
-      outline: 2px solid var(--pine-700);
-      outline-offset: 2px;
+    .lot-lots__tog:focus-visible {
+      outline: 2px solid var(--chalk-0);
+      box-shadow: 0 0 0 5px var(--ink-900);
     }
   }
   @media (hover: hover) and (pointer: fine) {
