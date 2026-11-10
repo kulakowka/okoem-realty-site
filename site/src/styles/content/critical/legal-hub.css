@@ -47,31 +47,18 @@
     margin: 0;
     font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
   }
+  /* Название — блоком: кольцо фокуса base (chalk 2 + ink 5, 30 §30.6) — одно, ровным прямоугольником вокруг названия, а не
+     рваное по строкам текста и не второе по строке (ревью design r3 P2-4; кольцо у самой ссылки — его меряет keyboard.spec) */
   .legal-docs__link {
+    display: block;
     color: var(--color-text);
     text-decoration: none;
   }
-  /* вся строка — цель ссылки; кольцо 30 §30.6 (chalk 2 + ink 5, как base) — одно, по строке, а не у названия */
+  /* вся строка — цель ссылки */
   .legal-docs__link::after {
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: var(--r-control);
-  }
-  .legal-docs__link:focus-visible {
-    outline: none;
-    box-shadow: none;
-  }
-  .legal-docs__link:focus-visible::after {
-    outline: 2px solid var(--chalk-0);
-    box-shadow: 0 0 0 5px var(--ink-900);
-  }
-  /* forced-colors: тени кольца нет — контур у самой ссылки (30 §30.6) */
-  @media (forced-colors: active) {
-    .legal-docs__link:focus-visible {
-      outline: 2px solid CanvasText;
-      outline-offset: 2px;
-    }
   }
   :is(.legal-docs__sum, .legal-docs__rev) {
     grid-column: 2;

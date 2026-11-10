@@ -128,7 +128,8 @@
     border-block-start: 1px solid var(--color-border);
     list-style: none;
   }
-  /* строка — цель ссылки целиком (ревью design r3 P2-8: была цель 25 px у строки-разделителя), кольцо — по строке */
+  /* строка — цель ссылки целиком (ревью design r3 P2-8: была цель 25 px у строки-разделителя); название — блоком: кольцо
+     base у самой ссылки — ровный прямоугольник */
   .legal-more li {
     position: relative;
     display: grid;
@@ -138,6 +139,7 @@
     border-block-end: 1px solid var(--color-border);
   }
   .legal-more a {
+    display: block;
     color: var(--color-text);
     font-weight: 500;
     text-decoration: none;
@@ -146,21 +148,6 @@
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: var(--r-control);
-  }
-  .legal-more a:focus-visible {
-    outline: none;
-    box-shadow: none;
-  }
-  .legal-more a:focus-visible::after {
-    outline: 2px solid var(--chalk-0);
-    box-shadow: 0 0 0 5px var(--ink-900);
-  }
-  @media (forced-colors: active) {
-    .legal-more a:focus-visible {
-      outline: 2px solid CanvasText;
-      outline-offset: 2px;
-    }
   }
   @media (hover: hover) and (pointer: fine) {
     .legal-more li:hover a {
