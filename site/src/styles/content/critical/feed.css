@@ -53,33 +53,6 @@
     .news-feed:has([name='rubrika']:not([value='all']):checked) .news-card:has(> .news-card__kind) > .news-card__media:first-child {
       display: none;
     }
-    .news-feed:has([value='construction']:checked)
-      .news-list
-      > :nth-child(1 of .news-list__item--construction)
-      .news-card__media
-      > span:last-child,
-    .news-feed:has([value='sales']:checked) .news-list > :nth-child(1 of .news-list__item--sales) .news-card__media > span:last-child,
-    .news-feed:has([value='company']:checked) .news-list > :nth-child(1 of .news-list__item--company) .news-card__media > span:last-child {
-      inset: auto auto var(--space-3) var(--space-3);
-      font-size: var(--fs-xs);
-    }
-    .news-feed:has([value='construction']:checked)
-      .news-list
-      > :nth-child(1 of .news-list__item--construction)
-      .news-card__media
-      > span:last-child::after,
-    .news-feed:has([value='sales']:checked)
-      .news-list
-      > :nth-child(1 of .news-list__item--sales)
-      .news-card__media
-      > span:last-child::after,
-    .news-feed:has([value='company']:checked)
-      .news-list
-      > :nth-child(1 of .news-list__item--company)
-      .news-card__media
-      > span:last-child::after {
-      content: none;
-    }
   }
 
   /* 37.5–64em: первая карточка ленты и журнала — во всю ширину, кадр 3/5 строки: строго крупнее кадров соседей (LCP —

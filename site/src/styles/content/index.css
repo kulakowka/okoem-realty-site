@@ -42,7 +42,7 @@
     font-size: var(--fs-lead);
     line-height: var(--lh-lead);
   }
-  /* Статья: разделы H2 с якорем (оглавление) — с линией сверху; таблицы — critical/prose-table.css (T23a, T28d) */
+  /* Статья: разделы H2 с якорем (оглавление) — с линией сверху; таблицы — opt/prose__table.css (T23a, T28d) */
   .prose > h2 {
     margin-block-start: var(--space-10);
     padding-block-start: var(--space-6);
@@ -367,16 +367,6 @@
       --nc-lead: none;
       padding-block-start: var(--space-6);
       border-block-start: 1px solid var(--color-border);
-    }
-    /* Кадр строки < 160 px — метка «ИИ» (70 §70.15.3, D80): <Img> выбирает размер метки по ширине кадра, а не показа.
-       TODO(core): size s по `sizes` пресета — тогда эти два правила уходят */
-    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__media > span:last-child {
-      inset: auto auto var(--space-1) var(--space-1);
-      font-size: 0;
-    }
-    :is(.news-list--feed, .news-list--block) > :not(:first-child) .news-card__media > span:last-child::after {
-      content: 'ИИ';
-      font-size: var(--fs-xs);
     }
   }
   @media (width >= 37.5em) {

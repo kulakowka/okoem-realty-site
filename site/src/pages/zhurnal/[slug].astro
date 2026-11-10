@@ -9,7 +9,6 @@ import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
 import '~/styles/content/critical/article.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import '~/styles/content/critical/guide.css';
-import '~/styles/content/critical/prose-table.css'; // TODO(core): после синка 2169c7c — styles/content/opt/, импорт снять
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Button from '~/components/ui/Button.astro';
@@ -30,7 +29,6 @@ import { coverJpegs } from '~/components/content/images';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
-import { expand } from '~/lib/legend';
 import { crumbs, meta } from '~/lib/seo';
 import { tpv } from '~/components/content/typo';
 import buyCss from '~/styles/buy/buy.css?url'; // блок расчёта #raschet — CSS buy (D76, [css-set])
@@ -46,8 +44,7 @@ const path = Astro.url.pathname;
 const images = await coverJpegs(a.cover);
 const entry = { title: a.title, h1: a.h1, description: a.description, date: a.date, updatedDate: a.updatedDate };
 const ctx = { path, entry, images };
-// TODO(core): подпись Pub статьи — frontmatter title без раскрытия {{d}} (крошки, /karta-sayta/, BreadcrumbList)
-const trail = crumbs(path).map((c) => ({ ...c, label: expand(c.label) }));
+const trail = crumbs(path); // подпись Pub статьи — title с раскрытым {{d}} (published() core)
 // Г1 — условия кредита только в блоке расчёта в конце статьи (D85 п. 6): цена по умолчанию — медиана подборки.
 // buy.css — в начале контента после hero, как на страницах buy и site.css каркаса: в <head> он блокировал бы hero
 const prices = suitableLots(a.money, 9)

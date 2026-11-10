@@ -23,12 +23,12 @@ describe('страничный CSS content', () => {
     expect(top).toMatch(/\.news-card__kind \{\s*display: none;\s*\}/);
   });
   it('таблицы текстов (T23a, T28d) — без области прокрутки: нет overflow и min-inline-size (лишняя остановка Tab)', () => {
-    const c = css('critical/prose-table.css');
+    const c = css('opt/prose__table.css');
     const t = c.slice(c.indexOf('.prose__table {'));
     expect(t).not.toMatch(/overflow-x|min-inline-size: \d/);
   });
   it('таблица-карточка на 320 — два столбца полей: столбец не шире половины карточки 288 px (2 × 8.5rem + зазор)', () => {
-    const c = css('critical/prose-table.css');
+    const c = css('opt/prose__table.css');
     const m = /\.prose__table tr \{[^}]*minmax\(min\(([\d.]+)rem, 100%\), 1fr\)/.exec(c);
     expect(m, 'minmax(min(Nrem, 100%), 1fr)').toBeTruthy();
     expect(2 * Number(m?.[1]) * 16 + 16).toBeLessThanOrEqual(288);

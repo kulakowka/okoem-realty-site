@@ -22,7 +22,6 @@ import { coverJpegs } from '~/components/content/images';
 import { zhkView } from '~/lib/catalog/indexes';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
-import { expand } from '~/lib/legend';
 import { crumbs, meta } from '~/lib/seo';
 import type { ZhkId } from '~/types/contracts';
 
@@ -39,8 +38,7 @@ const more = related(a, all);
 const images = await coverJpegs(a.cover);
 const entry = { title: a.title, h1: a.h1, description: a.description, date: a.date, updatedDate: a.updatedDate };
 const ctx = { path, entry, images };
-// TODO(core): подпись Pub статьи — frontmatter title без раскрытия {{d}} (крошки, /karta-sayta/, BreadcrumbList)
-const trail = crumbs(path).map((c) => ({ ...c, label: expand(c.label) }));
+const trail = crumbs(path); // подпись Pub статьи — title с раскрытым {{d}} (published() core)
 const zhks = a.projectIds.map((id) => zhkView(id as ZhkId));
 const start = a.newsKind === 'sales' ? zhks.find((z) => z.saleState === 'presale' && z.salesStart)?.salesStart : undefined;
 const offer = a.promoId;
