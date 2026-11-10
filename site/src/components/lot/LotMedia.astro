@@ -42,24 +42,38 @@ const gp = m.genplan ? { ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, lot.bui
         <p class="lot-media__cap">{tp(`${lot.floor}-й этаж, секция ${lot.section} · схема, не в масштабе`)}</p>
       </div>
     )}
-    <div slot="genplan" class="lot-media__box lot-media__box--genplan">
-      {m.genplan && gp ? (
-        <img class="lot-media__gp" src={m.genplan} width={gp.w} height={gp.h} loading="lazy" decoding="async" alt={tp(gp.alt)} />
-      ) : (
+    {m.genplan && gp ? (
+      <div slot="genplan" class="lot-media__box lot-media__box--genplan lot-media__box--file">
+        {genplanHref ? (
+          // файл во весь бокс (поле 16, не 48 — номера корпусов крупнее), весь бокс — ссылка на генплан ЖК; плашка
+          // «Генплан ЖК →» — в правом нижнем углу: там у файлов plans нет подписей (роза — справа сверху, линейка — слева)
+          <a class="lot-media__gpa" href={genplanHref}>
+            <img class="lot-media__gp" src={m.genplan} width={gp.w} height={gp.h} loading="lazy" decoding="async" alt={tp(gp.alt)} />
+            <span class="lot-media__go">
+              Генплан ЖК
+              <Icon name="arrow-right" class="lot-media__go-i" />
+            </span>
+          </a>
+        ) : (
+          <img class="lot-media__gp" src={m.genplan} width={gp.w} height={gp.h} loading="lazy" decoding="async" alt={tp(gp.alt)} />
+        )}
+      </div>
+    ) : (
+      <div slot="genplan" class="lot-media__box lot-media__box--genplan">
         <div class="lot-media__where">
           <p class="lot-media__k">{place}</p>
           <p class="lot-media__sub">
             {tp(m.th ? `ЖК «${zhk.name}» · ${levelsText(lot.levels)}` : `ЖК «${zhk.name}» · секция ${lot.section} · ${lot.floor}-й этаж`)}
           </p>
         </div>
-      )}
-      {genplanHref && (
-        <a class="btn btn--secondary lot-media__more" href={genplanHref}>
-          Генплан ЖК
-          <Icon name="arrow-right" class="btn__arrow" />
-        </a>
-      )}
-    </div>
+        {genplanHref && (
+          <a class="btn btn--secondary lot-media__more" href={genplanHref}>
+            Генплан ЖК
+            <Icon name="arrow-right" class="btn__arrow" />
+          </a>
+        )}
+      </div>
+    )}
     {m.viewFrame && (
       <div slot="view" class="lot-media__box lot-media__box--view">
         <Img id={m.viewFrame} sizes={IMG.view} class="lot-media__img" />

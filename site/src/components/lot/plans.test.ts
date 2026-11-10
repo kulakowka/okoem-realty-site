@@ -96,14 +96,18 @@ describe('особенности (20 §20.9 блок 3)', () => {
         expect(new Set(f.map((x) => x.title)).size).toBe(f.length);
       }
   });
+  it('признак «двухуровневая» у трёх уровней — «Три уровня»', () => {
+    const t = (levels: 1 | 2 | 3) => planFeatures(plan({ features: ['twoLevel'], levels }))[0]?.title;
+    expect([t(2), t(3)]).toEqual(['Два уровня', 'Три уровня']);
+  });
   it('терраса — с площадью, евроформат — кухня-гостиная, лоджия — с коэффициентом', () => {
     const f = planFeatures(
       plan({
         euro: true,
         features: ['terrace'],
         outdoor: [
-          { type: 'terrace', area: 12, k: 0.3 },
-          { type: 'loggia', area: 5.2, k: 0.5 },
+          { type: 'terrace', area: 12, k: 0.3, part: 3.6 },
+          { type: 'loggia', area: 5.2, k: 0.5, part: 2.6 },
         ],
       }),
     ).map((x) => x.title);
@@ -151,7 +155,7 @@ describe('typeset (B19)', () => {
 });
 
 describe('строка состава «Особенностей» T07 (uniqueness планировок ≥ 0,4)', () => {
-  it('compositionText: число помещений, три самых больших, наружное — с коэффициентом', () => {
+  it('compositionText: число помещений, крупные по площади, наружное — с коэффициентом', () => {
     const t = compositionText({
       levels: [
         {
@@ -167,9 +171,17 @@ describe('строка состава «Особенностей» T07 (uniquene
       outdoor: [{ name: 'Терраса', area: 12 }],
     });
     expect(t).toBe(
-      '4\u00a0помещения; самые большие — кухня-гостиная 18,7\u00a0м², спальня 12,3\u00a0м², прихожая 8,2\u00a0м² и санузел 4\u00a0м². Терраса 12\u00a0м² — в общей площади с понижающим коэффициентом.',
+      '4\u00a0помещения, в том числе кухня-гостиная 18,7\u00a0м², спальня 12,3\u00a0м², прихожая 8,2\u00a0м² и санузел 4\u00a0м². Терраса 12\u00a0м² — в общей площади с понижающим коэффициентом.',
     );
     expect(compositionText(null)).toBeNull();
+    const two = compositionText({
+      levels: [
+        { level: 1, rows: [5, 30, 8, 12, 3].map((area, i) => ({ name: `П${i}`, area })) },
+        { level: 2, rows: [{ name: 'Спальня', area: 16 }] },
+      ],
+      outdoor: [],
+    });
+    expect(two).toBe('6 помещений на 2 уровнях: на 1-м — п1 30 м², п3 12 м², п2 8 м² и п0 5 м²; на 2-м — спальня 16 м².');
   });
   it('placesText: дома и этажи квартир, у таунхаусов — блоки без этажей; стороны света по кругу', () => {
     expect(placesText({ townhouse: false, houses: [3, 1, 1], dom: true, floors: [3, 2], rumbs: ['З', 'С'] })).toBe(

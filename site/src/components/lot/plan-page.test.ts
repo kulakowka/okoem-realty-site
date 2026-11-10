@@ -53,6 +53,20 @@ describe('planPage (T07, 20 §20.9)', () => {
     }
   });
 
+  it('похожие: квартиры — свой ЖК; таунхаусы — все ТХ сайта (50 §50.12), сначала свой ЖК', () => {
+    const th = all.filter((p) => p.format === 'townhouse');
+    expect(th.length).toBeGreaterThan(2);
+    for (const p of th) {
+      const s = planPage(p.id).similar;
+      expect(s.length, p.id).toBe(Math.min(SIMILAR_N, th.length - 1));
+      expect(s.every((x) => x.format === 'townhouse' && x.id !== p.id)).toBe(true);
+      const own = s.map((x) => x.zhk.id === p.zhk.id);
+      expect(own, p.id).toEqual([...own].sort((a, b) => Number(b) - Number(a)));
+    }
+    for (const p of all.filter((x) => x.format !== 'townhouse'))
+      expect(planPage(p.id).similar.every((x) => x.zhk.id === p.zhk.id && x.format !== 'townhouse')).toBe(true);
+  });
+
   it('этажи и уровни', () => {
     const th = planPage('sg-taunhaus-172m');
     expect(th.levels).toEqual([1, 2]);

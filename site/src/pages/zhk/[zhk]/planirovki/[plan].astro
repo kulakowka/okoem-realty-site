@@ -36,6 +36,7 @@ import { dateText, mln } from '~/lib/format';
 import { typo } from '~/lib/catalog/status';
 import { tp } from '~/lib/typograf';
 import type { LeadContext } from '~/types/contracts';
+import type { ProjectId } from '~/types/catalog';
 
 export const getStaticPaths = (() =>
   published()
@@ -88,6 +89,19 @@ const blocks: Block[] = (
 )[state].filter((b) => b !== 'raschet' || m.raschet) as Block[];
 const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'raschet' ? 'tint' : b === 'office' ? 'dark' : undefined));
 const others = ZHK.filter((z) => z.id !== zhk.id).slice(0, 3);
+// похожие ТХ других ЖК — группой с подписью ЖК; Dz — по каждому ЖК цен блока (70 §70.3.6), свой — первым
+const similarBy = [...Map.groupBy(m.similar, (p) => p.zhk.id).values()].map((plans) => ({ zhk: plans[0]!.zhk, plans }));
+// чужой ЖК с ценами одной очереди — Dz этой очереди (короче и точнее, D89 п. 7)
+const similarQ = new Map<ProjectId, Set<string>>();
+for (const [id, qs] of [
+  ...m.similar.map((p) => [p.zhk.id, p.queues] as const),
+  ...m.similarLots.map((v) => [v.zhk.id, [v.queue.id]] as const),
+])
+  if (id !== zhk.id) for (const q of qs) similarQ.set(id, (similarQ.get(id) ?? new Set()).add(q));
+const similarZhk = [
+  { id: zhk.id, queue: undefined },
+  ...[...similarQ].map(([id, qs]) => ({ id, queue: qs.size === 1 ? [...qs][0] : undefined })),
+];
 // концы акций чипов карточек (ZhkCard «Ещё ЖК», LotCard B20) — Base dates.end: предохранитель D83 прячет чип после end
 const shown = new Set(others.map((z) => z.id));
 const ends = [
@@ -275,13 +289,18 @@ const ends = [
           {tp(`Все планировки ЖК «${zhk.name}»`)}
         </a>
       </header>
-      <ul class="lot-grid" role="list">
-        {m.similar.map((p) => (
-          <li>
-            <PlanCard plan={p} variant="tile" />
-          </li>
-        ))}
-      </ul>
+      {similarBy.map((g) => (
+        <>
+          {g.zhk.id !== zhk.id && <p class="lot-similar__zhk">{tp(`В ЖК «${g.zhk.name}»`)}</p>}
+          <ul class="lot-grid" role="list">
+            {g.plans.map((p) => (
+              <li>
+                <PlanCard plan={p} variant="tile" />
+              </li>
+            ))}
+          </ul>
+        </>
+      ))}
       {m.similarLots.length > 0 && (
         <>
           <h3 class="lot-sub">Похожие квартиры в продаже</h3>
@@ -295,7 +314,9 @@ const ends = [
         </>
       )}
       <div class="lot-legal">
-        <Disclaimer kind="zhk" zhk={m.similarLots.some((v) => v.zhk.id !== zhk.id) ? undefined : zhk.id} />
+        {similarZhk.map((d) => (
+          <Disclaimer kind="zhk" zhk={d.id} queue={d.queue} />
+        ))}
         <Disclaimer kind="price" variant="short" />
       </div>
     </div>

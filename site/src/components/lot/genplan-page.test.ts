@@ -19,7 +19,7 @@ describe('genplanPage (T10, 20 §20.12)', () => {
     });
   });
 
-  it('строка = корпус генплана: ссылка — шахматка корпуса или #k{n}; продан и блок ТХ — без ссылки', () => {
+  it('строка = корпус генплана: ссылка — шахматка или #k{n} (бронь — только шахматка); продан и блок ТХ — без ссылки', () => {
     for (const z of ids) {
       const m = genplanPage(z as 'tz');
       const bs = buildingsOf(m.zhk.id);
@@ -27,7 +27,10 @@ describe('genplanPage (T10, 20 §20.12)', () => {
       for (const r of m.rows) {
         const b = bs.find((x) => x.id === r.id);
         if (r.kind === 'townhouseBlock' || r.state === 'sold') expect(r.href).toBeNull();
+        else if (r.state === 'reserved') expect(r.href).toBe(b?.chess);
         else expect(r.href).toBe(m.mode === 'chess' ? b?.chess : `#k${r.n}`);
+        // свободных нет, но есть бронь — не «продан» (как схема plans)
+        if (b && b.queue.saleState !== 'presale' && !b.counts.free) expect(r.state).toBe(b.counts.reserved ? 'reserved' : 'sold');
         expect(r.text.startsWith(r.short)).toBe(true);
         if (r.state === 'presale') expect(r.text).not.toMatch(/свобод|продан|₽/);
       }
@@ -45,13 +48,26 @@ describe('genplanPage (T10, 20 §20.12)', () => {
     expect(vl.panels.length).toBe(3);
     expect(vl.panels.every((p) => p.plans.length > 0 && p.plans.every((x) => x.state === 'presale'))).toBe(true);
     expect(vl.concept).toBe(true);
+    // ТХ ВЛ до старта продаж: страниц лотов нет — блок ведёт на планировки ТХ (T07), без цены
+    const vlTh = vl.rows.filter((r) => r.kind === 'townhouseBlock');
+    expect(vlTh.length).toBeGreaterThan(0);
+    for (const r of vlTh) {
+      expect(r.units.length).toBeGreaterThan(0);
+      for (const u of r.units) (expect(u.href).toMatch(/^\/zhk\/vysokiy-lug\/planirovki\/taunhaus-\d+m\/$/), expect(u.price).toBeNull());
+    }
     expect(genplanPage('tz').panels).toEqual([]);
   });
 
   it('сводка и счётчик — «одна правда» с ZhkView; ТХ сг — строками на лоты', () => {
     for (const z of ids) expect(genplanPage(z as 'tz').free).toBe(zhkView(z as 'tz').counts.free);
     const th = genplanPage('sg').rows.filter((r) => r.kind === 'townhouseBlock');
-    expect(th.flatMap((r) => r.units).every((u) => /^\/zhk\/sosnovaya-gryada\/taunhaus\/t\d+-\d+\/$/.test(u.href))).toBe(true);
+    const units = th.flatMap((r) => r.units.map((u) => ({ ...u, short: r.short })));
+    expect(units.length).toBe(buildingsOf('sg').reduce((s, b) => s + (b.kind === 'house' ? 0 : b.counts.free + b.counts.reserved), 0));
+    for (const u of units) {
+      expect(u.href).toMatch(/^\/zhk\/sosnovaya-gryada\/taunhaus\/t\d+-\d+\/$/);
+      expect(u.text).toMatch(new RegExp(`^${u.short}-\\d+ · \\d+(,\\d)?\\s{1}м² · \\d+(,\\d)?\\sсот\\.( · бронь)?$`, 'u'));
+      expect(u.price).toMatch(/млн/);
+    }
     expect(genplanPage('sg').summary).toMatch(/^14\sдомов · 6\sблоков таунхаусов$/u);
   });
 

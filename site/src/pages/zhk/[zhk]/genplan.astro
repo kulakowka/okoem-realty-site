@@ -104,7 +104,7 @@ const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' 
                   <li>
                     <a class="lot-gp__unit" href={u.href}>
                       <span>{u.text}</span>
-                      <span class="lot-gp__p" data-price data-queue={r.queue} set:text={u.price} />
+                      {u.price && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={u.price} />}
                     </a>
                   </li>
                 ))}
@@ -152,7 +152,7 @@ const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' 
                     <li>
                       <a class="lot-gp-e__a" href={l.href}>
                         <span>{l.text} · </span>
-                        <span class="lot-gp__p" data-price data-queue={p.queue} set:text={l.price} />
+                        {l.price && <span class="lot-gp__p" data-price data-queue={p.queue} set:text={l.price} />}
                       </a>
                     </li>
                   ))}

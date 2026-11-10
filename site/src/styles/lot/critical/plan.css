@@ -43,6 +43,16 @@
       justify-self: start;
       margin-block-start: var(--space-3);
     }
+    /* ◀ — под сводкой, Dz + Dp — ниже (CTA в окне 1280 × 720, first-screen [cta]); в DOM Dz сразу после цены */
+    .lot-hero__aside > .lot-cta {
+      order: 1;
+    }
+    .lot-hero__aside > .lot-sum__links {
+      order: 2;
+    }
+    .lot-hero__aside > .lot-legal {
+      order: 3;
+    }
     .lot-expl {
       max-inline-size: 30rem;
     }

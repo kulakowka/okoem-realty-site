@@ -240,11 +240,13 @@
     text-align: center;
     forced-color-adjust: none;
   }
+  /* ссылка — на всю ячейку с рамкой: цель 44 по высоте (D102), не 42 */
   .chess-t td > a {
     position: relative;
     z-index: var(--z-raised);
     display: block;
-    padding-block: 5px;
+    margin: -1px;
+    padding-block: 6px;
     color: inherit;
     text-decoration: none;
     white-space: pre-line;

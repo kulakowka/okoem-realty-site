@@ -70,6 +70,16 @@
   .lot-grid--3 {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* «Вид из окон» T08 (#gorizont): цель якоря — под шапкой и подменю (из критического: в 1Э не нужен) */
+  .lot-specs__row--view {
+    scroll-margin-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
+  }
+  /* похожие ТХ другого ЖК — группой: подпись ЖК над своей сеткой */
+  .lot-similar__zhk {
+    margin-block: var(--space-7) var(--space-4);
+    color: var(--stone-700);
+    font: 500 var(--fs-sm)/var(--lh-sm) var(--font-sans);
+  }
   .lot-sub {
     margin-block: var(--space-9) var(--space-5);
   }
@@ -319,8 +329,44 @@
     inset: 0;
     inline-size: 100%;
     block-size: 100%;
-    padding: var(--space-4) var(--space-4) var(--space-9);
+    padding: var(--space-4);
     object-fit: contain;
+  }
+  /* файл генплана корпуса — ссылка во весь бокс, плашка «Генплан ЖК →» в свободном углу файла */
+  .lot-media__gpa {
+    position: absolute;
+    inset: 0;
+    color: var(--ink-900);
+    text-decoration: none;
+  }
+  .lot-media__go {
+    position: absolute;
+    inset: auto var(--space-2) var(--space-2) auto;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: 32px;
+    padding-inline: var(--space-3) var(--space-2);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-control);
+    background: var(--chalk-0);
+    font: 500 0.8125rem/1rem var(--font-sans);
+  }
+  .lot-media__go-i {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  /* кольцо кита внутрь бокса (снаружи его срезает край панели): ink 3 по краю + chalk 2 */
+  .lot-media__gpa:focus-visible {
+    outline: none;
+    box-shadow:
+      inset 0 0 0 3px var(--ink-900),
+      inset 0 0 0 5px var(--chalk-0);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lot-media__gpa:hover .lot-media__go {
+      border-color: var(--ink-900);
+    }
   }
   .lot-media__k {
     font: 600 var(--fs-price)/var(--lh-price) var(--font-sans);

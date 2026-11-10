@@ -77,20 +77,31 @@
     border: 1px dashed var(--stone-600);
     border-radius: var(--r-control);
   }
+  /* дом ТХ — цель 48 (D102): путь к таунхаусу на мобиле, пины блоков на схеме мелкие */
   .lot-gp__unit {
-    min-block-size: 44px;
+    min-block-size: 48px;
     padding-inline-start: var(--space-5);
     font-weight: 400;
   }
+  /* цена справа и при переносе строки (длинная строка дома ТХ с бронью) */
   .lot-gp__p {
+    margin-inline-start: auto;
     font-weight: 600;
     white-space: nowrap;
   }
   .lot-gp__a.is-active,
-  .lot-gp__unit.is-active,
-  .lot-gp__a:is(a):focus-visible {
+  .lot-gp__unit.is-active {
     background: var(--pine-50);
     box-shadow: inset 2px 0 0 var(--pine-700);
+  }
+  /* фокус — кольцо кита (белое 2 + ink 3, 30 §30.6) поверх соседних строк, метка строки — та же */
+  :is(.lot-gp__a, .lot-gp__unit):is(a):focus-visible {
+    position: relative;
+    z-index: var(--z-raised);
+    background: var(--pine-50);
+    box-shadow:
+      inset 2px 0 0 var(--pine-700),
+      0 0 0 5px var(--ink-900);
   }
   @media (hover: hover) and (pointer: fine) {
     .lot-gp__a:is(a):hover,

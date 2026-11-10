@@ -215,9 +215,6 @@
     margin: 0;
     color: var(--ink-900);
   }
-  .lot-specs__row--view {
-    scroll-margin-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
-  }
 
   /* Цена в баре lot (§1.2 А): 2 строки, ≥ 104 */
   .lot-bar {
@@ -240,6 +237,10 @@
       grid-template-columns: auto auto;
       justify-content: start;
       align-items: center;
+    }
+    /* колонка ≥ 37.5em вмещает подпись строкой — без переноса «Сообщить, если / освободится» */
+    .lot-cta__b {
+      white-space: nowrap;
     }
     .lot-cta__note,
     .lot-cta__state {
@@ -294,6 +295,11 @@
     }
     .lot-price__upg {
       display: none;
+    }
+    /* ◀ — сразу под ценой, Dz + Dp и ↗ 🖨 — под ним: CTA в окне 1280 × 720 и 1366 × 657 (first-screen [cta]); в DOM
+       Dz по-прежнему сразу после цены (D89 п. 7), мобайл — в порядке DOM (20 §20.10.1) */
+    .lot-top__buy > :is(.lot-legal, .lot-tools) {
+      order: 1;
     }
   }
 }

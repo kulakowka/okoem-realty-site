@@ -90,6 +90,8 @@ const FEATURE: Readonly<Record<Feature, PlanFeature>> = {
   storageIncluded: { title: 'Кладовая в цене', text: 'Кладовая входит в стоимость квартиры' },
 };
 const OUTDOOR_TITLE = { loggia: 'Лоджия', balcony: 'Балкон', terrace: 'Терраса', garden: 'Сад' } as const;
+/** Признак «двухуровневая» у таунхауса в три уровня — по числу уровней планировки */
+const THREE_LEVELS: PlanFeature = { title: 'Три уровня', text: 'Внутренняя лестница: гостиная внизу, спальни на верхних уровнях' };
 
 type FeatureInput = Pick<PlanView, 'features' | 'outdoor' | 'bathrooms' | 'bedrooms' | 'euro' | 'studio' | 'format' | 'levels'>;
 /** 3–6 особенностей: признаки планировки (с площадью наружного), затем факты — кухня, спальни, санузлы */
@@ -105,7 +107,8 @@ export function planFeatures(p: FeatureInput): PlanFeature[] {
   const outdoorOf = (type: 'terrace' | 'garden') => p.outdoor.find((o) => o.type === type);
   for (const f of p.features) {
     const o = f === 'terrace' ? outdoorOf('terrace') : f === 'garden' ? outdoorOf('garden') : undefined;
-    add(o ? { ...FEATURE[f], title: `${FEATURE[f].title} ${area(o.area)}` } : FEATURE[f]);
+    if (f === 'twoLevel' && p.levels === 3) add(THREE_LEVELS);
+    else add(o ? { ...FEATURE[f], title: `${FEATURE[f].title} ${area(o.area)}` } : FEATURE[f]);
   }
   if (p.bathrooms >= 2 && !p.features.includes('twoBaths')) add(FEATURE.twoBaths);
   for (const o of p.outdoor)
@@ -136,8 +139,9 @@ const andJoin = (xs: readonly string[]) => (xs.length > 1 ? `${xs.slice(0, -1).j
 const dec1 = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
 /**
  * Строка состава над «Особенностями» T07 (50 §50.13 «экспликация», uniqueness ≥ 0,4 у планировок одного ЖК):
- * «6 помещений; самые большие — кухня-гостиная 18,7 м², спальня 12,3 м², спальня 12,1 м² и прихожая 8,2 м². Терраса
- * 12 м² — в общей площади с понижающим коэффициентом.»; у двух-трёх уровней — по три самых больших на каждом.
+ * «6 помещений, в том числе кухня-гостиная 18,7 м², спальня 12,3 м², спальня 12,1 м² и прихожая 8,2 м². Терраса
+ * 12 м² — в общей площади с понижающим коэффициентом.»; у двух-трёх уровней — по четыре крупных на каждом (у ТХ ВЛ
+ * общий состав блоков и зала — уникальность держат помещения уровней; запрет-лист 70: без превосходной степени).
  */
 export function compositionText(e: CompositionInput | null): string | null {
   if (!e) return null;
@@ -154,10 +158,10 @@ export function compositionText(e: CompositionInput | null): string | null {
     e.levels.length > 1
       ? [
           `${plural(rows.length, ROOM_FORMS)} на ${e.levels.length} уровнях: ` +
-            e.levels.map((l) => `на ${l.level}-м — ${big(l.rows, 3)}`).join('; ') +
+            e.levels.map((l) => `на ${l.level}-м — ${big(l.rows, 4)}`).join('; ') +
             '.',
         ]
-      : [`${plural(rows.length, ROOM_FORMS)}; самые большие — ${big(rows, 4)}.`];
+      : [`${plural(rows.length, ROOM_FORMS)}, в том числе ${big(rows, 4)}.`];
   if (e.outdoor.length)
     out.push(`${e.outdoor.map((o) => `${o.name} ${dec1(o.area)}\u00a0м²`).join(', ')} — в общей площади с понижающим коэффициентом.`);
   return out.join(' ');

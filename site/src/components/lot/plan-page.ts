@@ -1,10 +1,11 @@
 // Модель страницы планировки T07 (20 §20.9, D86 п. 2, D90): сводка, свободные квартиры, корпуса со шахматкой,
 // расчёт, похожие — из проекций data (planView, lotView, zhkView). Сырые Lot и Project страница не читает.
 // Похожие — свои (plans.ts: добор до 4 ближайшими, таунхаусы с таунхаусами), не similarPlans() data: у него нет добора.
+// Квартиры — из своего ЖК; таунхаусы — из всех ЖК (50 §50.12: пул того же рода, в ЖК их по 2), сначала свой ЖК.
 import { lotView, lotsOf, planView, plansOf, zhkView } from '../../lib/catalog/indexes.ts';
 import { ifPublished } from '../../lib/published.ts';
 import { url } from '../../lib/routes.ts';
-import type { LotView, PlanView, ZhkView } from '../../types/catalog.ts';
+import { PROJECT_IDS, type LotView, type PlanView, type ZhkView } from '../../types/catalog.ts';
 import { planFeatures, similarPlans, sortPlans, type PlanFeature } from './plans.ts';
 
 /** Строк в «Свободных квартирах» (20 §20.9 блок 2): больше — первые 24 по цене + шахматки корпусов */
@@ -31,6 +32,7 @@ export interface PlanPage {
   mirrored: boolean;
   levels: number[];
   features: PlanFeature[];
+  /** Похожие планировки; у таунхаусов — и других ЖК (сначала свой ЖК) */
   similar: PlanView[];
   /** B20 у soldout: похожие квартиры в продаже */
   similarLots: LotView[];
@@ -60,7 +62,9 @@ export function planPage(fpId: string): PlanPage {
         })
       : [];
   const cheapest = [...priced].sort(byPrice)[0];
-  const siblings = plansOf(zhk.id);
+  const th = plan.format === 'townhouse';
+  const siblings = th ? PROJECT_IDS.flatMap((z) => plansOf(z)).filter((p) => p.format === 'townhouse') : plansOf(zhk.id);
+  const own = (p: PlanView) => Number(p.zhk.id !== zhk.id);
   return {
     plan,
     zhk,
@@ -84,7 +88,7 @@ export function planPage(fpId: string): PlanPage {
     mirrored: all.some((v) => v.plan.mirrored),
     levels: Array.from({ length: plan.levels }, (_, i) => i + 1),
     features: planFeatures(plan),
-    similar: sortPlans(similarPlans(plan, siblings, SIMILAR_N)),
+    similar: [...sortPlans(similarPlans(plan, siblings, SIMILAR_N))].sort((a, b) => own(a) - own(b)),
     similarLots: plan.state === 'soldout' ? similarLotsOf(plan) : [],
   };
 }

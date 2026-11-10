@@ -1,7 +1,6 @@
 // Модель страницы лота T08, T08t (20 §20.10, D65, D90, 80 §80.1): вкладки, характеристики, экспликация площадей
 // лота, та же планировка на других этажах, похожие (B20), паркинг и кладовые очереди, документы, расчёт и контекст
-// формы — из проекций data (lotView, planView, zhkView, buildingView, getQueueLegal). Сырые Lot/Project не читаем,
-// кроме азимута корпуса для розы плана (TODO(data) ниже).
+// формы — из проекций data (lotView, planView, zhkView, buildingView, getQueueLegal); сырые Lot/Project не читаем.
 import {
   activeOffers,
   buildingView,
@@ -14,7 +13,7 @@ import {
   storage,
   zhkView,
 } from '../../lib/catalog/indexes.ts';
-import { finishLabel, getCatalog } from '../../lib/catalog/load.ts';
+import { finishLabel } from '../../lib/catalog/load.ts';
 import { area, dateText, formatNumber, quarterText } from '../../lib/format.ts';
 import { plural } from '../../lib/plural.ts';
 import { roseAngle } from '../../lib/plan/index.ts';
@@ -49,8 +48,8 @@ export interface LotPage {
   status: 'free' | 'reserved';
   built: boolean;
   levels: number[];
-  /** Угол розы «С» (roseAngle); нет азимута — без розы */
-  north: number | undefined;
+  /** Угол розы «С» (roseAngle по азимуту корпуса из проекции) */
+  north: number;
   tabs: LotTab[];
   /** Кадр вида `{zhk}-VIEW-{side}-{band}`, если он есть в манифесте (D65) */
   viewFrame: string | null;
@@ -118,14 +117,6 @@ const dec = (n: number) => formatNumber(n);
 export const sotki = (m2: number) => formatNumber(Math.round(m2 / 10) / 10);
 const byPrice = (a: LotView, b: LotView) => a.price - b.price || (a.id < b.id ? -1 : 1);
 
-/** Азимут фасада T корпуса. TODO(data): поле проекции (LotView.plan.north или BuildingView.azimuthDeg) вместо сырого */
-function azimuthOf(buildingId: string): number | undefined {
-  const cat = getCatalog();
-  const b = cat.buildings.find((x) => x.id === buildingId);
-  const p = b && cat.projects.find((x) => x.id === b.projectId);
-  return b?.azimuthDeg ?? p?.views.azimuthDeg;
-}
-
 /** Характеристики (20 §20.10.2 блок 2): площади, комнаты, санузлы, потолок, наружное, окна, отделка, вид, место, сроки */
 export function specsOf(v: LotView, o: { contract: 'ddu' | 'dkp'; developer: string; builtDate: string | null }): Spec[] {
   const th = v.kind === 'townhouse';
@@ -143,7 +134,7 @@ export function specsOf(v: LotView, o: { contract: 'ddu' | 'dkp'; developer: str
   if (v.bedrooms > 0) rows.push({ k: 'Спальни', v: String(v.bedrooms) });
   rows.push({ k: 'Санузлы', v: String(v.bathrooms) });
   rows.push({ k: 'Потолок', v: `${dec(v.ceiling)} м` });
-  for (const x of v.outdoor) rows.push({ k: OUTDOOR[x.type], v: `${area(x.area)}, коэфф. ${dec(x.k)}` });
+  for (const x of v.outdoor) rows.push({ k: OUTDOOR[x.type], v: `${area(x.area)}, в общей площади ${area(x.part)} (коэфф. ${dec(x.k)})` });
   if (th && v.plotArea !== null) rows.push({ k: 'Участок', v: `${sotki(v.plotArea)} сот.` });
   if (v.orientation.length) rows.push({ k: 'Окна на', v: v.orientation.map((r) => RUMB_WORD[r]).join(', ') });
   const opts = v.upgrades.map((u) => u.label.toLowerCase());
@@ -223,7 +214,6 @@ export function lotPage(id: string, deps: LotPageDeps): LotPage {
   const legal = getQueueLegal(lot.queue.id);
   const th = lot.kind === 'townhouse';
   const built = lot.queue.saleState === 'built';
-  const az = azimuthOf(lot.building.id);
   const viewId = `${zhk.id}-VIEW-${lot.view.side}-${lot.view.band}`;
   const viewFrame = deps.hasFrame(viewId) ? viewId : null;
   const genplan = building.genplanFile && deps.hasGenplan?.(building.genplanFile) ? building.genplanFile : null;
@@ -253,7 +243,7 @@ export function lotPage(id: string, deps: LotPageDeps): LotPage {
     status: lot.status,
     built,
     levels: Array.from({ length: lot.levels }, (_, i) => i + 1),
-    north: az === undefined ? undefined : roseAngle(az, lot.plan.rotationDeg, lot.plan.mirrored),
+    north: roseAngle(lot.building.azimuthDeg, lot.plan.rotationDeg, lot.plan.mirrored),
     tabs,
     viewFrame,
     genplan,

@@ -1,6 +1,7 @@
 // Модель генплана T10 `/zhk/{zhk}/genplan/` (20 §20.12, 30 §30.14.2, 40 §40.7.4, D10, D29, D44, D77, D82, D94):
 // HTML-дубль схемы — список корпусов и блоков ТХ; переход — шахматка (tz, oy), `#k{n}` → этажи → `#k{n}-e{m}` (sg, sl)
-// или планировки дома (vl, presale). Ссылки строк = ссылки корпусов в <GenplanSvg full> (подсветка <genplan-map> по href).
+// или планировки дома (vl, presale). Ссылки строк = ссылки корпусов в <GenplanSvg full> (подсветка <genplan-map> по href);
+// дома ТХ — строками на лоты (free и бронь, как ссылки схемы), у presale — на планировки ТХ блока (T07).
 import { buildingsOf, lotsOf, lotView, planView, zhkFacts, zhkView } from '../../lib/catalog/indexes.ts';
 import { finishLabel, getCatalog, type Catalog } from '../../lib/catalog/load.ts';
 import { dateText, formatNumber, mln, quarterText } from '../../lib/format.ts';
@@ -13,18 +14,21 @@ import type { Para } from './plans.ts';
 const NBSP = ' ';
 const FREE_F = ['свободна', 'свободны', 'свободно'] as const satisfies PluralForms;
 const FREE_M = ['свободен', 'свободны', 'свободно'] as const satisfies PluralForms;
+const RES_F = ['забронирована', 'забронированы', 'забронировано'] as const satisfies PluralForms;
+const RES_M = ['забронирован', 'забронированы', 'забронировано'] as const satisfies PluralForms;
 const HOUSE = ['дом', 'дома', 'домов'] as const satisfies PluralForms;
 const BLOCK = ['блок таунхаусов', 'блока таунхаусов', 'блоков таунхаусов'] as const satisfies PluralForms;
 const SECTION = ['секция', 'секции', 'секций'] as const satisfies PluralForms;
+const LEVEL = ['уровень', 'уровня', 'уровней'] as const satisfies PluralForms;
 
 /** tz, oy — шахматки; sg, sl — этажи на странице; vl — планировки дома до старта продаж */
 export type GpMode = 'chess' | 'floors' | 'presale';
 
-/** Строка лота: «Кв. 12 · 2-комн. · 64,2 м² · » + цена «18,4 млн ₽» */
+/** Строка лота: «Кв. 12 · 2-комн. · 64,2 м²» + цена «18,4 млн ₽»; планировка ТХ presale — без цены (D9) */
 export interface GpLotRow {
   href: string;
   text: string;
-  price: string;
+  price: string | null;
 }
 export interface GpFloor {
   /** якорь `k{n}-e{m}` (D29) */
@@ -39,15 +43,16 @@ export interface GpRow {
   short: string;
   name: string;
   kind: BuildingView['kind'];
-  state: 'sale' | 'sold' | 'presale';
+  /** reserved — свободных нет, есть бронь (не «продан», как схема plans) */
+  state: 'sale' | 'reserved' | 'sold' | 'presale';
   queue: string;
-  /** Ссылка строки = ссылка корпуса на схеме: шахматка, `#k{n}`; продан и блок ТХ — нет */
+  /** Ссылка строки = ссылка корпуса на схеме: шахматка, `#k{n}` (бронь — только шахматка); продан и блок ТХ — нет */
   href: string | null;
-  /** «К2 · 9 этажей · 22 свободно», «Д3 · 4 этажа», «К5 · продан» */
+  /** «К2 · 9 этажей · 22 свободны», «Д3 · 4 этажа», «Т3 · 1 забронирован», «К5 · 9 этажей · продан» */
   text: string;
   /** «от 11,8 млн ₽» у корпуса в продаже */
   from: string | null;
-  /** Блок ТХ: свободные таунхаусы — ссылки на лоты */
+  /** Блок ТХ: дома со страницей (свободные и бронь) — ссылки на лоты; presale — планировки ТХ блока */
   units: GpLotRow[];
 }
 /** Раскрытие `#k{n}` (sg, sl — этажи; vl — планировки дома) */
@@ -74,34 +79,51 @@ export interface GenplanPage {
 /** «Корпус 4» → «К4», «Дом 3» → «Д3», «Блок Т2» → «Т2» — подписи схемы plans */
 export { shortName };
 
-const lotRow = (v: LotView, withFloor = false): GpLotRow => {
-  const area = `${formatNumber(v.area, { decimals: 1 })}${NBSP}м²`;
+const m2 = (x: number) => `${formatNumber(x, { decimals: x % 1 ? 1 : 0 })}${NBSP}м²`;
+const price = (x: number) => `${mln(x)}${NBSP}млн${NBSP}₽`;
+/** Квартира «Кв. 12 · 2-комн. · 64,2 м²»; дом ТХ — «Т2-1 · 236 м² · 6,5 сот.» (20 §20.12, как aria схемы plans) */
+const lotRow = (v: LotView, short = ''): GpLotRow => {
   const text =
     v.kind === 'townhouse'
-      ? `Таунхаус №${NBSP}${v.number} · ${area} · участок ${formatNumber(Math.round((v.plotArea ?? 0) / 10) / 10)}${NBSP}сот.`
-      : `Кв.${NBSP}${v.number} · ${typeLong(cellType(v.roomsLegal))} · ${area}${withFloor ? ` · эт.${NBSP}${v.floor}` : ''}`;
-  return { href: v.url, text, price: `${mln(v.price)}${NBSP}млн${NBSP}₽` };
+      ? `${short}-${v.number} · ${m2(v.area)} · ${formatNumber(Math.round((v.plotArea ?? 0) / 10) / 10)}${NBSP}сот.` +
+        (v.status === 'reserved' ? ' · бронь' : '')
+      : `Кв.${NBSP}${v.number} · ${typeLong(cellType(v.roomsLegal))} · ${m2(v.area)}`;
+  return { href: v.url, text, price: price(v.price) };
 };
+/** Планировка ТХ до старта продаж: «Таунхаус 196 м² · 2 уровня» → T07 (страниц лотов нет, D6) */
+const planRow = (p: PlanView): GpLotRow => ({
+  href: p.url,
+  text: `Таунхаус ${m2(p.areaNominal)} · ${plural(p.levels, LEVEL)}`,
+  price: null,
+});
 
 function rowOf(b: BuildingView, mode: GpMode, cat: Catalog): GpRow {
   const short = shortName(b.name, b.n);
   const th = b.kind === 'townhouseBlock';
-  const free = b.counts.free;
-  const state: GpRow['state'] = b.queue.saleState === 'presale' ? 'presale' : free > 0 ? 'sale' : 'sold';
+  const { free, reserved } = b.counts;
+  const presale = b.queue.saleState === 'presale';
+  const state: GpRow['state'] = presale ? 'presale' : free > 0 ? 'sale' : reserved > 0 ? 'reserved' : 'sold';
   const floors = plural(b.floors, FORMS.floor);
-  const text =
-    state === 'presale'
-      ? `${short} · ${floors}`
-      : state === 'sold'
-        ? `${short} · ${th ? floors : `${floors} · продан`}`
-        : `${short} · ${th ? '' : `${floors} · `}${free}${NBSP}${pluralForm(free, th ? FREE_M : FREE_F)}`;
-  const href = th || state === 'sold' ? null : mode === 'chess' ? b.chess : `#k${b.n}`;
-  const units = th
-    ? lotsOf({ buildingId: b.id }, cat)
-        .map((u) => lotView(u, cat))
-        .sort((a, z) => a.number - z.number)
-        .map((v) => lotRow(v))
-    : [];
+  const head = th ? short : `${short} · ${floors}`;
+  const text = {
+    presale: `${short} · ${floors}`,
+    sale: `${head} · ${free}${NBSP}${pluralForm(free, th ? FREE_M : FREE_F)}`,
+    reserved: `${head} · ${reserved}${NBSP}${pluralForm(reserved, th ? RES_M : RES_F)}`,
+    sold: `${head} · продан`,
+  }[state];
+  // бронь без свободных — только шахматка: раскрытие `#k{n}` показывает лишь свободные (как схема plans)
+  const href = th || state === 'sold' ? null : state === 'reserved' || mode === 'chess' ? b.chess : `#k${b.n}`;
+  const units = !th
+    ? []
+    : presale
+      ? [...new Set(lotsOf({ buildingId: b.id, scope: 'all' }, cat).map((u) => u.floorPlanId))]
+          .map((id) => planView(id, cat))
+          .sort((a, z) => a.areaNominal - z.areaNominal)
+          .map(planRow)
+      : lotsOf({ buildingId: b.id, scope: 'pages' }, cat)
+          .map((u) => lotView(u, cat))
+          .sort((a, z) => a.number - z.number)
+          .map((v) => lotRow(v, short));
   return {
     id: b.id,
     n: b.n,
@@ -111,8 +133,8 @@ function rowOf(b: BuildingView, mode: GpMode, cat: Catalog): GpRow {
     state,
     queue: b.queue.id,
     href,
-    text: state === 'sold' && th ? `${text} · продан` : text,
-    from: state === 'sale' && b.priceFrom !== null ? `от${NBSP}${mln(b.priceFrom)}${NBSP}млн${NBSP}₽` : null,
+    text,
+    from: state === 'sale' && b.priceFrom !== null ? `от${NBSP}${price(b.priceFrom)}` : null,
     units,
   };
 }

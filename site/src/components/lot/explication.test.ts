@@ -11,13 +11,13 @@ describe('экспликация T07 (D90, D110)', () => {
     for (const p of all) expect(explicationOf(p) !== null, p.id).toBe(hasPlan(p.layoutId) && p.explication !== null);
   });
 
-  it('Σ комнат + Σ наружного·k = номинал (± 0,1; у фикстур цен ± 0,01)', () => {
+  it('видимые строки (комнаты + засчитанное наружное part) = номинал ± 0,05 (геометрия T07; точно — у лота T08)', () => {
+    const cents = (n: number) => Math.round(n * 100);
     for (const p of all) {
       const e = explicationOf(p);
       if (!e) continue;
-      const rooms = e.levels.flatMap((l) => l.rows).reduce((s, r) => s + r.area, 0);
-      const out = e.outdoor.reduce((s, o) => s + o.area * o.k, 0);
-      expect(Math.abs(rooms + out - e.total), p.id).toBeLessThanOrEqual(0.1);
+      const rows = [...e.levels.flatMap((l) => l.rows), ...e.outdoor.map((o) => ({ area: o.part }))];
+      expect(Math.abs(rows.reduce((s, r) => s + cents(r.area), 0) - cents(e.total)), p.id).toBeLessThanOrEqual(5);
     }
   });
 
@@ -36,7 +36,9 @@ describe('экспликация T07 (D90, D110)', () => {
     const th = all.find((p) => p.layoutId === 'T01');
     expect(th && explicationOf(th)?.levels.map((l) => l.level)).toEqual([1, 2]);
     const l03 = all.find((p) => p.layoutId === 'L03');
-    expect(l03 && explicationOf(l03)?.outdoor).toEqual([{ type: 'loggia', area: expect.any(Number), k: 0.5, name: 'Лоджия' }]);
+    expect(l03 && explicationOf(l03)?.outdoor).toEqual([
+      { type: 'loggia', area: expect.any(Number), k: 0.5, part: expect.any(Number), name: 'Лоджия' },
+    ]);
   });
 });
 

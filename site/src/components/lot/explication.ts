@@ -1,9 +1,9 @@
 // Экспликация T07 и T08 (D90 п. 2, 30 §30.14.1): T07 — номинал из точной геометрии (PlanView.explication = derived.json),
-// T08 — площади лота (LotView.explication, Σ = area); номера строк — номера в кружках инлайн-плана (planMarkers той же
-// стороны), по уровням; наружное — с понижающим коэффициентом.
+// T08 — площади лота (LotView.explication); номера строк — номера в кружках инлайн-плана (planMarkers той же стороны),
+// по уровням; наружное — засчитанной площадью `part` (area·k до сотых): Σ строк = итог точно (D90 п. 2, SPEC §6.6).
 // Черновик scaffold (D110) экспликации не даёт: PlanView.explication = null → таблицы нет.
 import { planFile, planMarkers } from '../../lib/plan/index.ts';
-import type { Outdoor, PlanView } from '../../types/catalog.ts';
+import type { Outdoor, OutdoorRow, PlanView } from '../../types/catalog.ts';
 
 export interface ExplRow {
   /** Номер в кружке на плане, если подпись не влезла */
@@ -13,8 +13,8 @@ export interface ExplRow {
 }
 export interface Explication {
   levels: { level: number; rows: ExplRow[] }[];
-  outdoor: (Outdoor & { name: string })[];
-  /** Σ комнат + Σ наружного·k = номинал (D75) */
+  outdoor: (OutdoorRow & { name: string })[];
+  /** Σ комнат + Σ outdoor[].part = итог (номинал T07, площадь лота T08) */
   total: number;
 }
 

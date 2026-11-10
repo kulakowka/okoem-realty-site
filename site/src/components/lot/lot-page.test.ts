@@ -7,6 +7,7 @@ const deps = { hasFrame: (id: string) => id.startsWith('tz-VIEW-') };
 const pages = published().filter((p) => p.t === 'T08' || p.t === 'T08t');
 
 describe('lotPage (T08, T08t, 20 §20.10)', () => {
+  // 670 моделей — ≈ 5 с в одиночку, под нагрузкой общей машины (12 зон) — до 30 с: свой запас
   it('670 страниц лотов (D6): у каждой модель собирается, URL = страница published()', () => {
     expect(pages).toHaveLength(670);
     for (const p of pages) {
@@ -14,7 +15,7 @@ describe('lotPage (T08, T08t, 20 §20.10)', () => {
       expect(m.lot.url).toBe(p.path);
       expect(m.th).toBe(p.t === 'T08t');
     }
-  }, 30_000);
+  }, 120_000);
 
   it('проданный лот — ошибка: страницы только free и reserved', () => {
     const sold = lotsOf({ scope: 'all' }).find((u) => u.status === 'sold');
@@ -41,13 +42,14 @@ describe('lotPage (T08, T08t, 20 §20.10)', () => {
     expect(lotPage('sg-t2-1', { ...deps, hasGenplan: () => true }).genplan).toBeNull(); // у блока ТХ файла нет
   });
 
-  it('экспликация лота: Σ комнат + Σ наружного·k = площадь лота (D90 п. 2)', () => {
+  it('экспликация лота: видимые строки (комнаты + засчитанное наружное) = площадь лота точно (D90 п. 2)', () => {
+    const cents = (n: number) => Math.round(n * 100);
     for (const id of ['tz-k4-118', 'sl-k2-19', 'sg-t2-1']) {
       const m = lotPage(id, deps);
       expect(m.expl).not.toBeNull();
-      const rooms = m.expl?.levels.flatMap((l) => l.rows).reduce((s, r) => s + r.area, 0) ?? 0;
-      const out = m.lot.outdoor.reduce((s, o) => s + o.area * o.k, 0);
-      expect(Math.round((rooms + out) * 100) / 100).toBe(m.lot.area);
+      const rooms = m.expl?.levels.flatMap((l) => l.rows).reduce((s, r) => s + cents(r.area), 0) ?? 0;
+      const out = m.expl?.outdoor.reduce((s, o) => s + cents(o.part), 0) ?? 0;
+      expect(rooms + out).toBe(cents(m.lot.area));
       expect(m.expl?.total).toBe(m.lot.area);
     }
     expect(lotPage('sg-t2-1', deps).expl?.levels.map((l) => l.level)).toEqual([1, 2, 3]);
@@ -57,7 +59,7 @@ describe('lotPage (T08, T08t, 20 §20.10)', () => {
     const a = lotPage('tz-k4-118', deps).specs;
     const v = (k: string) => a.find((s) => s.k === k)?.v;
     expect(v('Комнат по ДДУ')).toBe('2 · евро-3, кухня-гостиная');
-    expect(v('Лоджия')).toMatch(/^5,2\sм², коэфф\. 0,5$/);
+    expect(v('Лоджия')).toMatch(/^5,2\sм², в общей площади 2,6\sм² \(коэфф\. 0,5\)$/);
     expect(v('Ввод и ключи')).toMatch(/^Ввод — [IV]+\sкв\.\s20\d\d, ключи по ДДУ — [IV]+\sкв\.\s20\d\d$/);
     expect(v('Договор')).toMatch(/^ДДУ/);
     expect(a.filter((s) => s.view)).toHaveLength(1);
