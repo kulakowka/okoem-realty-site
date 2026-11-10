@@ -164,21 +164,8 @@
     border-radius: 50%;
     background: var(--chalk-0);
   }
-  /* кольцо — только у бегунка: рамку base.css (outline + box-shadow) с трека снимаем целиком */
-  .calc-range__track input:focus-visible {
-    outline: none;
-    box-shadow: none;
-  }
-  .calc-range__track input:focus-visible::-webkit-slider-thumb {
-    box-shadow:
-      0 0 0 2px var(--chalk-0),
-      0 0 0 5px var(--ink-900);
-  }
-  .calc-range__track input:focus-visible::-moz-range-thumb {
-    box-shadow:
-      0 0 0 2px var(--chalk-0),
-      0 0 0 5px var(--ink-900);
-  }
+  /* фокус — кольцо base.css (30 §30.6) у самого ползунка, по зоне касания 44: на бегунке (псевдоэлемент) его не видят
+     ни forced-colors, ни проверка 2.4.7 по элементу (e2e keyboard «фокус виден») */
 
   /* Результат: .ad-psk-calc раньше платежа, оба — --ad-result 400; подписи и сводка — 400 ≤ 16 px */
   .calc__side {
@@ -695,16 +682,11 @@
   .offer__more {
     margin-block-start: auto;
   }
-  /* кликабельна вся карточка (::after ссылки) — кольцо 30 §30.6 у карточки, у самой ссылки — прозрачный outline (в
-     forced-colors его красит система); M6 (40 §40.5) — по :hover и фокусу ссылки */
+  /* кликабельна вся карточка (::after ссылки): кольцо 30 §30.6 — у самой ссылки (base.css; 2.4.7 по фокусному элементу),
+     карточка с фокусом внутри — как при hover; M6 (40 §40.5) — по :hover и фокусу ссылки */
   .offer:has(.offer__more:focus-visible) {
-    outline: 2px solid var(--chalk-0);
-    outline-offset: 0;
-    box-shadow: 0 0 0 5px var(--ink-900);
-  }
-  .offer__more:focus-visible {
-    outline: 3px solid transparent;
-    box-shadow: none;
+    border-color: var(--color-primary);
+    background: var(--chalk-50);
   }
   @media (hover: hover) and (pointer: fine) {
     .offer:hover {
@@ -1192,6 +1174,11 @@
     }
   }
 
+  /* D102 п. 2: зона касания кнопок ≥ 48 — у Tertiary кита 44 (--control-tap-chip, вопрос core), в блоках зоны — 48 */
+  :is(.offer__more, .way-sec__all, .offer-scope__act > *, .fam__nav > *, .fam__act > *, .way-buy__act > *, .calc-box__note > *) {
+    min-block-size: var(--control-tap);
+  }
+
   /* B13 до content и B14 до convert — заглушки; форма — 8/12 */
   .way-faq {
     display: grid;
@@ -1240,13 +1227,10 @@
     .ad-body .ad-warn {
       border-block: 1px solid CanvasText;
     }
-    /* кольцо бегунка — box-shadow, его система снимает: у ползунка — outline (2.4.7, SPEC §6.2) */
+    /* тень кольца система снимает — у ползунка outline 3 px (2.4.7, SPEC §6.2) */
     .calc-range__track input:focus-visible {
       outline: 3px solid CanvasText;
       outline-offset: 2px;
-    }
-    .offer:has(.offer__more:focus-visible) {
-      outline: 3px solid CanvasText;
     }
   }
 
