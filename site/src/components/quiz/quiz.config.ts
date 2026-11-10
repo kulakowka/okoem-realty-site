@@ -148,6 +148,16 @@ export function stepsFor(a: QuizAnswers, d: QuizData): Step[] {
   return steps;
 }
 
+/**
+ * «Шаг N из M» экрана с индексом ix (80 §80.10.1): 3а «Дети» — номером «Как покупать», M — без 3а (знаменатель не
+ * прыгает при pay=family). Одна формула для шага и для «Продолжить с шага N» (ревью r3 spec P2-4)
+ */
+export function stepNo(steps: readonly Step[], ix: number): [number, number] {
+  const main = steps.filter((x) => x.id !== 'family');
+  const s = steps[ix];
+  return [main.indexOf(s?.id === 'family' ? steps[ix - 1]! : s!) + 1, main.length];
+}
+
 /** Ответы шага заданы (обязательные группы) */
 export function answered(s: Step, a: QuizAnswers, under7?: boolean): boolean {
   if (s.optional) return true;

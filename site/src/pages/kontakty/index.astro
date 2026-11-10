@@ -1,8 +1,9 @@
 ---
 // T27 /kontakty/ (§4.1, 20 §20.19, 80 §80.1, §80.9, D64, D81): hero — крошки, H1 meta('T27') .main «Контакты» +
-// .rest в 2–3 строки (с 37.5em — кегль лида, как у прочих T27) и номер ◀ (`tel:`, бар прячется). LCP — h1 на всех
-// ширинах: в первом экране только hero и полоса офиса продаж (имя — H2 страницы Onest; адрес, часы — слева; телефон,
-// почта текстом, MAX, ВК, «Написать или позвонить» → #napisat — справа). Павильоны ТЗ, ОЯ и зал ВЛ
+// .rest в 2–3 строки (с 37.5em — кегль лида, как у прочих T27), номер ◀ (`tel:`, бар прячется) и карточка офиса
+// продаж: ≥ 64em — справа, hero split 7/5 (ревью r3 design P2-7), ниже — под ◀ (имя — H2 страницы Onest; адрес,
+// часы; телефон, MAX, ВК, почта текстом последней строкой; «Написать или позвонить» → #napisat). LCP — h1 на всех
+// ширинах: в первом экране только hero. Павильоны ТЗ, ОЯ и зал ВЛ
 // (company.salesOffices; зал — запись ◇ `viewing` showroom) — до «Как добраться»: схема 4:3 (lazy, plans) сразу за
 // полосой офиса вставала в 1Э 1350 × 940 и выше и становилась LCP (ревью r1 perf P0-1); порядок 20 §20.19 — просьба D
 // у core. «Как добраться» #marshrut: схема портфеля 4:3 целиком + список пинов (номер в кружке цвета ЖК → страница ЖК,
@@ -50,7 +51,7 @@ const pins = locationPins('portfolio').flatMap((p) => {
 
 <Base page="ui" barProfile="kontakty" leadForms={['viewing']}>
   <Head slot="head" {...m} h1={h1} jsonld={jsonld} />
-  <section class="site-hero container" slot="hero">
+  <section class="site-hero container contact-split" slot="hero">
     <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Контакты' }]} />
     <h1 class="contact-h1">
       <span class="main">{tp(h1.main)}</span> <span class="rest">{tp(h1.rest)}</span>
@@ -59,10 +60,7 @@ const pins = locationPins('portfolio').flatMap((p) => {
       <Icon name="phone" />
       {phoneText(company.phone)}
     </a>
-  </section>
-
-  <section class="contact-main container" aria-labelledby="kontakty-office" data-place="kontakty">
-    <div class="contact-office">
+    <div class="contact-office" data-place="kontakty">
       <div class="contact-office__id">
         <h2 class="contact-office__name" id="kontakty-office">
           {tp(main.name)}
@@ -81,10 +79,6 @@ const pins = locationPins('portfolio').flatMap((p) => {
           </a>
         </li>
         <li>
-          {/* почта — текстом, без иконки (30 §30.15); колонку текста держит отступ строки */}
-          <a href={`mailto:${company.email.sales}`}>{company.email.sales}</a>
-        </li>
-        <li>
           <a href={company.channels.max.url} data-msg={SITE_DEMO ? undefined : 'max'} {...ext}>
             <Icon name="max" />
             Написать в MAX
@@ -96,6 +90,10 @@ const pins = locationPins('portfolio').flatMap((p) => {
             Написать во ВКонтакте
           </a>
         </li>
+        <li>
+          {/* почта — текстом, без иконки (30 §30.15), последней строкой и без отступа под иконку (ревью r3 design P2-15) */}
+          <a href={`mailto:${company.email.sales}`}>{company.email.sales}</a>
+        </li>
       </ul>
       <button class="btn btn--secondary contact-office__write" type="button" commandfor="napisat" command="show-modal">
         Написать или позвонить
@@ -104,7 +102,7 @@ const pins = locationPins('portfolio').flatMap((p) => {
   </section>
 
   <section class="contact-points container" aria-labelledby="kontakty-points">
-    <h2 id="kontakty-points">{tp('Павильоны в ЖК и демонстрационный зал')}</h2>
+    <h2 id="kontakty-points">{tp('Павильоны в ЖК и демонстрационный\u00a0зал')}</h2>
     <ul class="contact-points__list" role="list">
       {points.map((o) => {
         const z = zhkById(o.projectIds[0] as ZhkId);

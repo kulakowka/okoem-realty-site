@@ -4,7 +4,6 @@ import { lotsOf, lotView, parking } from './catalog/indexes';
 import { zhkView } from './catalog/indexes';
 import { inCatalog, isVip, kindOf, match, quizProgram, quizTokens, type MatchLot, type ZhkInfo } from './match';
 import { quizBuckets } from './catalog/indexes';
-import { bucketsOf } from '../components/quiz/lots';
 import { catalogQuery } from '../components/quiz/quiz.config';
 import type { QuizAnswers } from './storage';
 
@@ -37,7 +36,7 @@ const ZHK: Record<string, ZhkInfo> = Object.fromEntries(
 const VIP = company.sales.vipThreshold;
 const prices = LOTS.filter((l) => l.free).map((l) => l.price);
 // корзины — data (quizBuckets(), 80 §80.10.2; её край и самопроверка — indexes.test.ts data)
-const { buckets, vip: vipIx } = bucketsOf(quizBuckets().edges, VIP);
+const { buckets, vip: vipIx } = quizBuckets();
 /** Корзины ниже VIP (до влития data без VIP-корзины — все) */
 const TOP = vipIx > 0 ? vipIx : buckets.length;
 const run = (answers: QuizAnswers, context?: string) => match({ answers, lots: LOTS, zhk: ZHK, context, vipFrom: VIP });

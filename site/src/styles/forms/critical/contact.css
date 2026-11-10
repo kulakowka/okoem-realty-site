@@ -9,13 +9,21 @@
    Порядок слоёв — первой строкой: импорт страницы встаёт в инлайн раньше reset.css каркаса (60 §60.7). */
 @layer reset, tokens, base, layout, components, utilities;
 @layer components {
-  :is(.contact-zapis, .contact-main, .contact-points, .contact-route, .contact-legal, .contact-terms, .contact-steps) {
+  :is(.contact-zapis, .contact-points, .contact-route, .contact-legal, .contact-terms, .contact-steps) {
     display: grid;
     gap: var(--space-8);
     align-items: start;
     padding-block: 0 var(--section-y);
   }
-  :is(.contact-zapis__side > *, .contact-office__id, .contact-route__text, .contact-point__txt, .contact-terms > *, .contact-steps li) {
+  :is(
+    .contact-zapis__side > *,
+    .contact-office__id,
+    .contact-route__text,
+    .contact-point__txt,
+    .contact-terms > *,
+    .contact-terms__fix,
+    .contact-steps li
+  ) {
     display: grid;
     gap: var(--space-3);
     align-content: start;
@@ -28,6 +36,7 @@
       .contact-point,
       .contact-points,
       .contact-terms,
+      .contact-terms__fix,
       .contact-steps,
       .contact-legal,
       .contact-aside
@@ -46,6 +55,29 @@
     .contact-h1 .rest {
       max-inline-size: 56ch;
       font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+    }
+  }
+  /* hero split 7/5 (30 §30.5.1; ревью r3 design P2-7): /kontakty/ — карточка офиса, /partneram/ — «Фиксация» цифрами;
+     ≥ 64em — справа от H1 и ◀, верх — по H1 (строка 1fr забирает высоту карточки — между H1 и ◀ зазор не растёт), ниже —
+     стопкой под ◀. Это текст: LCP — h1 (его площадь больше любой строки карточки) */
+  .contact-split > :is(.contact-office, .contact-terms__fix) {
+    justify-self: stretch;
+    margin-block-start: var(--space-3); /* под ◀ — отдельным блоком, не продолжением кнопки */
+  }
+  @media (width >= 64em) {
+    .contact-split {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: repeat(3, auto) 1fr;
+      column-gap: var(--gutter);
+      align-items: start;
+    }
+    .contact-split > * {
+      grid-column: 1 / span 7;
+    }
+    .contact-split > :is(.contact-office, .contact-terms__fix) {
+      grid-row: 2 / -1;
+      grid-column: 8 / span 5;
+      margin: 0;
     }
   }
   /* Компактный hero записи: кнопка формы ближе к первому экрану на 360–412 */
@@ -77,6 +109,10 @@
     color: var(--color-text-2);
     font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
+  /* мера строки — у самих абзацев (ch их кегля 14): колонка 37.5–64em — во всю ширину (ревью r3 design P2-10) */
+  .contact-zapis__side :is(p, li) {
+    max-inline-size: var(--measure);
+  }
   :is(.contact-offices, .contact-office__list, .contact-points__list, .contact-steps__list) {
     display: grid;
     gap: var(--space-3);
@@ -98,7 +134,7 @@
     .contact-route__note,
     .contact-point p,
     .contact-terms__note,
-    .contact-terms dd,
+    .contact-terms__facts dd,
     .contact-steps p,
     .contact-office__hours,
     .contact-aside dd,
@@ -145,7 +181,8 @@
   .contact-office__list li {
     border-block-end: 1px solid var(--chalk-200);
   }
-  /* строка списка — сама ссылка 48 (цель касания — вся строка, D102); почта без иконки — отступ колонки */
+  /* строка списка — сама ссылка 48 (цель касания — вся строка, D102); почта (30 §30.15 — без иконки) — последней
+     строкой и без отступа под иконку: в сетке 2 × 2 пустая колонка иконки читалась как пропавшая (ревью r3 design P2-15) */
   .contact-office__list a {
     display: flex;
     gap: var(--space-3);
@@ -154,11 +191,6 @@
     color: inherit;
     text-decoration: none;
     overflow-wrap: anywhere;
-  }
-  .contact-office__list a:not(:has(svg))::before {
-    content: '';
-    flex: none;
-    inline-size: 20px;
   }
   @media (hover: hover) and (pointer: fine) {
     .contact-office__list a:hover {
@@ -175,9 +207,10 @@
   .contact-route {
     gap: var(--space-5);
   }
+  /* схема — кадр: радиус 0 (30 §30.5.2); не шире 30rem — подписи файла plans (46/1000) ≈ 14–21 px рядом с легендой 15
+     (растянутая до 750 давала 35 px; ревью r3 design P2-9) */
   .contact-route__map {
-    overflow: hidden;
-    border-radius: var(--r-card);
+    max-inline-size: 30rem;
     background: var(--chalk-50);
   }
   .contact-route__map > img {
@@ -200,8 +233,15 @@
     align-items: center;
     min-block-size: var(--control-tap);
   }
+  /* ссылка легенды — зона касания ≥ 24 без своей высоты (30 §30.6, D102; ревью r3 design P2-13) */
   .contact-route__pins a {
+    position: relative;
     color: inherit;
+  }
+  .contact-route__pins a::before {
+    content: '';
+    position: absolute;
+    inset: -12px -4px;
   }
   .contact-route__n {
     display: grid;
@@ -232,9 +272,7 @@
     padding-block: 0 var(--section-y);
   }
   .contact-photo > * {
-    display: block;
-    overflow: hidden;
-    border-radius: var(--r-card);
+    display: block; /* кадр — радиус 0 (30 §30.5.2; ревью r3 design P2-2) */
   }
   .contact-photo img {
     display: block;
@@ -252,14 +290,13 @@
     border-radius: var(--r-card);
     background: var(--zhk-tint);
   }
-  /* ссылка-надзаголовок ЖК: зона 24+ без своей высоты */
+  /* ссылка ЖК над павильоном — обычная ссылка цвета ЖК, не капс (на .page--ui eyebrow нет, 30 §30.4.3; ревью r3
+     design P2-1); зона 24+ без своей высоты */
   .contact-point__zhk {
     position: relative;
     justify-self: start;
     color: var(--zhk-fg);
-    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
   :is(.contact-point__zhk, .contact-fee__zhk a, .contact-legal__a)::before {
     content: '';
@@ -305,7 +342,7 @@
     padding-block: var(--space-3);
     border-block-start: 1px solid var(--chalk-300);
   }
-  :is(.contact-terms dt, .contact-steps__n) {
+  :is(.contact-terms__facts dt, .contact-steps__n) {
     color: var(--pine-700);
     font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
     white-space: nowrap;
@@ -361,11 +398,10 @@
     gap: var(--space-3);
     justify-items: start;
   }
+  /* подзаголовок сводки — Onest 500 обычным регистром (капс — только eyebrow .page--show; ревью r3 design P2-1) */
   .contact-aside__h {
     color: var(--color-text-muted);
-    font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
   .contact-aside__h:not(:first-child) {
     margin-block-start: var(--space-4);
@@ -446,7 +482,7 @@
     }
   }
   @media (width >= 64em) {
-    :is(.contact-zapis, .contact-main, .contact-terms) {
+    :is(.contact-zapis, .contact-terms) {
       grid-template-columns: repeat(12, minmax(0, 1fr));
       column-gap: var(--gutter);
     }
@@ -467,24 +503,19 @@
       grid-column: 9 / span 4;
       padding-block-start: var(--space-4);
     }
-    .contact-terms__fix {
-      grid-column: 1 / span 5;
-    }
     .contact-terms__fee {
-      grid-column: 7 / span 6;
+      grid-column: 1 / span 8;
     }
-    /* офис — полоса во всю ширину: 5/12 имя и часы, 7/12 связь (две колонки строк) */
+    /* офис — карточкой в правой колонке hero: строки связи одной колонкой */
     .contact-office {
-      grid-column: 1 / -1;
-      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-      padding: var(--space-7) var(--space-8);
+      grid-template-columns: none;
+      padding: var(--space-6) var(--space-7);
     }
     .contact-office__list {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: var(--space-6);
-      align-content: start;
+      grid-row: auto;
+      grid-column: auto;
     }
-    /* «Как добраться»: схема 7/12 слева, пины и пути — 5/12 справа */
+    /* «Как добраться»: схема 5/12 слева (не шире 30rem), пины и пути — 6/12 справа */
     .contact-route {
       grid-template-columns: repeat(12, minmax(0, 1fr));
       column-gap: var(--gutter);
@@ -493,13 +524,12 @@
       grid-column: 1 / -1;
     }
     .contact-route__map {
-      grid-column: 1 / span 7;
+      grid-column: 1 / span 5;
     }
     .contact-route__text {
-      grid-column: 8 / span 5;
+      grid-column: 7 / span 6;
     }
-    .contact-route__pins,
-    .contact-route__ways {
+    .contact-route__pins {
       grid-template-columns: none;
     }
     .contact-points__list {

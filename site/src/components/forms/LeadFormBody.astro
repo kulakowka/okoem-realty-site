@@ -107,6 +107,7 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
   novalidate
   data-place={place}
   data-json={json && JSON.stringify(json)}
+  data-mailto={provider === 'mailto' ? company.email.sales : undefined}
 >
   {title !== false && (
     <H class="lead__h" id={`${p}-h`}>
@@ -206,6 +207,10 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
           >
             <details class="lead__cc" open={form === 'remote'}>
               <summary>Номер другой страны</summary>
+              {/* шеврон select кода — тот же, что у select кита (cc.ts клонирует; ревью r3 design P2-14) */}
+              <template>
+                <Icon name="chevron-down" />
+              </template>
             </details>
           </Input>
         );
@@ -402,19 +407,21 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
   </div>
   <div class="lead__status" role="status"></div>
   <div class="lead__go">
-    <button class="btn btn--primary btn--l lead__btn" type="submit" disabled data-nojs-off data-hero-cta={hero ? '' : undefined}>
-      {waitStart && t.after ? (
-        <Fragment>
-          <span data-before={waitStart}>{t.button}</span>
-          <span data-after={waitStart}>{t.after.button}</span>
-        </Fragment>
-      ) : (
-        <Fragment>
-          <span class="lead__d">{tp(t.button)}</span>
-          {vars.map((v) => vSpan(v, 1) && <span class:list={['lead__v', `lead__v--${v}`]}>{tp(vSpan(v, 1)!)}</span>)}
-        </Fragment>
-      )}
-    </button>
+    <div class="lead__bar">
+      <button class="btn btn--primary btn--l lead__btn" type="submit" disabled data-nojs-off data-hero-cta={hero ? '' : undefined}>
+        {waitStart && t.after ? (
+          <Fragment>
+            <span data-before={waitStart}>{t.button}</span>
+            <span data-after={waitStart}>{t.after.button}</span>
+          </Fragment>
+        ) : (
+          <Fragment>
+            <span class="lead__d">{tp(t.button)}</span>
+            {vars.map((v) => vSpan(v, 1) && <span class:list={['lead__v', `lead__v--${v}`]}>{tp(vSpan(v, 1)!)}</span>)}
+          </Fragment>
+        )}
+      </button>
+    </div>
     {waitStart && t.after ? (
       <p class="lead__note">
         <span data-before={waitStart}>{tp(t.note)}</span>

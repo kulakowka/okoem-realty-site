@@ -1,18 +1,22 @@
-// Часть frame L2 зоны convert (§7.3 Ж, ≤ 0,8 КБ br, 80 §80.2.2–80.2.3, §80.9). Чанки — по намерению, не на старте и
-// не на любой прокрутке (ревью r1 perf P1-1): open.ts (◇ #lead, ссылка #zayavka этой страницы) — на pointerover или
+// Часть frame L2 зоны convert (§7.3 Ж, ≤ 0,8 КБ br, D107; 80 §80.2.2–80.2.3, §80.9). Чанки — по намерению, не на старте
+// и не на любой прокрутке (ревью r1 perf P1-1): open.ts (◇ #lead, ссылка #zayavka этой страницы) — на pointerover или
 // focusin такой кнопки (касание: pointerover приходит раньше pointerdown) — к клику он обычно в кеше; не успел — #lead
 // открывается сразу (отклик в кадре клика) со скелетом формы (класс lead-wait), содержимое — когда чанк придёт; строки
-// #napisat из <template> и чанк часов — так же на кнопке «Написать» (в кадре клика остаётся только showModal, P2-2).
-// Submit до острова — ждём его → requestSubmit(); кнопки без JS — снимаем disabled; tel: — копия на десктопе (текст
-// ссылки — чанк links.ts), почта и Telegram — click_messenger; «Сейчас на связи» — после кадра открытия; attr — idle.
-// Только прод (константа DEMO, в демо вырезано; ревью r2 perf P2-1 — доля форм в L2 ≤ 0,8 КБ и в audit-ym, и в проде):
-// [data-msg] — цель messenger_code, код заявки в адресе ссылок пишет чанк msg.ts (idle при msg:code вкладки — его
-// пишет lead-form на успехе, 80 §80.12); Метрика — чанк metrika.ts при html.consent-set или событии consent, решение
-// об аналитике он сверяет сам. #podbor — квиз.
+// #napisat из <template> и чанк часов — так же на кнопке «Написать» (в кадре клика остаётся только showModal), «Сейчас
+// на связи» пишет чанк часов после кадра открытия. Кнопки без JS — снимаем disabled; tel: — копия на десктопе (текст
+// ссылки — чанк links.ts), почта и Telegram — click_messenger; attr — idle.
+// Ревью r3 perf P0-2 (доля форм в L2 после склейки с core 945 Б > 819): submit до острова повторяет L1 core — ранний клик
+// по кнопке (и неявная отправка Enter — это тоже click по кнопке) он гасит, будит остров и повторяет клик после define;
+// #podbor будит квиз скрипт <Quiz> на трёх шаблонах с ним; фокус после #lead из шторки — нативный (шторка закрывается
+// до showModal).
+// Только прод (константа DEMO, в демо вырезано): [data-msg] — цель messenger_code, код заявки в адресе ссылок пишет чанк
+// msg.ts (idle при msg:code вкладки — его пишет lead-form на успехе, 80 §80.12); Метрика (PUBLIC_YM_ID) — чанк
+// metrika.ts после «Принять» или в idle при html.consent-set и разрешённой аналитике (ревью r3 perf P2-1: отказавшимся
+// чанк не грузится).
 // Остров lead-form грузит L1 по первому pointerdown/focusin в форме; при контакте или черновике вкладки (повторный
 // визит) frame будит его в idle — строка префилла видна сразу (80 §80.3, 3.3.7), на первом визите старт не растёт.
 // import() — только чанков без зависимостей и через функцию-«шлюз» (без `.then` в том же выражении): иначе Vite
-// оставляет __vitePreload с __vite__mapDeps, а плагин core (no-preload-helper) его не снимает.
+// оставляет __vitePreload с __vite__mapDeps, а плагин core (no-preload-helper) в main его не снимает.
 import { PUBLIC_YM_ID } from 'astro:env/client';
 import { goal } from '../layout/frame/goal';
 import { DEMO } from './demo';
@@ -23,7 +27,6 @@ const hours = () => import('~/lib/hours');
 const attr = () => import('~/lib/attr');
 const metrika = () => import('~/lib/metrika');
 const msg = () => import('./msg');
-const later = (f: () => void) => requestAnimationFrame(() => setTimeout(f)); // после кадра открытия (LoAF)
 
 /** Строки #napisat из <template id="tpl-napisat"> на место шаблона (один раз; L1 может сделать это раньше) */
 const fillWrite = () => {
@@ -39,14 +42,8 @@ const zayavka = (t: Element) => {
 };
 
 export function initForms(): void {
-  /** Кнопка, открывшая #napisat: после #lead из «Перезвоните мне» фокус возвращается на неё (open.ts закрывает шторку) */
-  let wby: HTMLElement | null = null;
   document.querySelectorAll<HTMLButtonElement>('[data-nojs-off]').forEach((b) => (b.disabled = false));
   if ((document.getElementById('napisat') as HTMLDialogElement | null)?.open) fillWrite(); // открыли до frame
-  // #podbor при заходе или по ссылке на странице с квизом (80 §80.10.1): будим <quiz-flow> через L1 — он откроет #quiz
-  const podbor = () => location.hash === '#podbor' && document.querySelector('quiz-flow')?.dispatchEvent(new FocusEvent('focusin'));
-  podbor();
-  addEventListener('hashchange', podbor);
   const intent = (e: Event) => {
     const t = e.target as Element;
     if (t.closest?.('[commandfor="lead"],a[href*="#zayavka"]')) void open();
@@ -66,7 +63,9 @@ export function initForms(): void {
         e.preventDefault();
         e.stopPropagation();
         const d = document.getElementById('lead') as HTMLDialogElement;
-        if (b.closest('#napisat')) d.addEventListener('close', () => wby?.focus(), { once: true });
+        // «Перезвоните мне» из шторки: один модальный слой. Шторку — до showModal(): её закрытие возвращает фокус на
+        // кнопку «Написать», и #lead запомнит его как свой — после #lead фокус вернётся туда, а не в закрытую шторку
+        (document.getElementById('napisat') as HTMLDialogElement | null)?.close();
         if (!d.open) {
           d.classList.add('lead-wait');
           d.showModal();
@@ -78,16 +77,8 @@ export function initForms(): void {
       }
       const wb = t.closest?.<HTMLElement>(W);
       if (wb) {
-        wby = wb;
         fillWrite(); // capture-фаза: до нативного command (обычно строки уже вставил pointerover)
-        void hours().then((h) =>
-          later(() => {
-            const s = document.querySelector<HTMLElement>('.write__air')!;
-            const hs = JSON.parse(s.dataset.json!);
-            s.textContent = h.onAirText(Date.now(), hs);
-            s.classList.toggle('write__air--on', h.inHours(Date.now(), hs));
-          }),
-        );
+        void hours().then((h) => h.air()); // «Сейчас на связи» — чанк часов, после кадра открытия
       }
       const a = t.closest?.<HTMLAnchorElement>('a[href]');
       if (!a) return;
@@ -109,17 +100,8 @@ export function initForms(): void {
     },
     true,
   );
-  document.addEventListener(
-    'submit',
-    (e) => {
-      const f = e.target as HTMLFormElement;
-      if (customElements.get('lead-form') || !f.closest('lead-form')) return;
-      e.preventDefault();
-      f.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-      void customElements.whenDefined('lead-form').then(() => f.requestSubmit());
-    },
-    true,
-  );
+  const ym = () => void metrika().then((m) => m.loadMetrika(PUBLIC_YM_ID!));
+  if (PUBLIC_YM_ID) document.addEventListener('consent', (e) => (e as CustomEvent<{ analytics: boolean }>).detail.analytics && ym());
   (window.requestIdleCallback ?? setTimeout)(() => {
     void attr().then((m) => m.captureAttr());
     try {
@@ -127,11 +109,9 @@ export function initForms(): void {
         document.querySelector('lead-form')?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       const code = !DEMO && (JSON.parse(sessionStorage.getItem('msg:code') ?? '""') as string);
       if (code) void msg().then((m) => m.codeLinks(code));
+      // решение уже есть (L0: html.consent-set) — чанк Метрики только тем, кто разрешил аналитику (ревью r3 perf P2-1)
+      if (PUBLIC_YM_ID && document.documentElement.classList.contains('consent-set') && JSON.parse(localStorage['consent.v1']).analytics)
+        ym();
     } catch {}
   });
-  if (PUBLIC_YM_ID) {
-    const go = (yes?: boolean) => void metrika().then((m) => m.loadMetrika(PUBLIC_YM_ID!, yes));
-    document.addEventListener('consent', (e) => (e as CustomEvent<{ analytics: boolean }>).detail.analytics && go(true));
-    if (document.documentElement.classList.contains('consent-set')) go();
-  }
 }

@@ -33,7 +33,10 @@ export interface Meta {
   adDoc: string;
   now: number;
   fillMs: number;
-  hours: Hours;
+  /** Часы офиса — для даты дня показа (нет — дня нет: часы грузятся с «Выбрать формат и время») */
+  hours?: Hours;
+  /** VIP формы показа (FormJson.vip): порог цены лота и ЖК класса premium — сегмент по итоговому ЖК заявки */
+  vip?: readonly [number, ...string[]];
 }
 
 /** Версии согласий, если <html data-pd-ver data-ad-ver> не задан (D59; тест сверяет с frontmatter content/legal) */
@@ -62,7 +65,7 @@ export function buildPayload(v: Values, m: Meta, { phoneOf, slotDate }: PayloadL
     kind: 'lead',
     v: 1,
     form: m.form,
-    segment: c.vip && m.segment === 'retail' ? 'vip' : m.segment,
+    segment: m.segment,
     place: m.place,
     code: m.code,
     page: m.page,
@@ -80,6 +83,10 @@ export function buildPayload(v: Values, m: Meta, { phoneOf, slotDate }: PayloadL
   for (const k of ['quiz', 'quizLots', 'favorites', 'compare'] as const) if (c[k]?.length) p[k] = c[k];
   const zk = c.zhk ?? one('zhk');
   if (zk && ZK.has(zk)) p.complex = zk as ZhkId;
+  // VIP (80 §80.4, D52): флаг контекста, цена лота от порога или ЖК класса premium — и выбранный в «Выбрать формат и
+  // время», не только из data-ctx (ревью r3 spec P2-2: одна заявка — один сегмент)
+  const [from = Infinity, ...prem]: readonly (number | string)[] = m.vip ?? [];
+  if (m.segment === 'retail' && (c.vip || (c.lotPrice ?? 0) >= +from || prem.includes(p.complex ?? ''))) p.segment = 'vip';
   const name = one('name');
   if (name) p.name = name;
   const ph = one('phone') ? phoneOf(one('phone')!, one('phoneCode')) : null;
@@ -93,7 +100,7 @@ export function buildPayload(v: Values, m: Meta, { phoneOf, slotDate }: PayloadL
     const slot = one('slot') as NonNullable<LeadPayload['viewing']>['slot'];
     p.viewing = { format: FORMATS.has(format) ? format : 'office' };
     if (format === 'online' && APPS.has(one('app') ?? '')) p.viewing.app = one('app') as 'max';
-    if (day >= 1 && day <= 7 && slotDate) p.viewing.date = slotDate(day, slot, m.now, m.hours);
+    if (day >= 1 && day <= 7 && slotDate && m.hours) p.viewing.date = slotDate(day, slot, m.now, m.hours);
     if (slot) p.viewing.slot = slot;
     if (one('transfer')) p.viewing.transfer = true;
   }

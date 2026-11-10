@@ -1,7 +1,8 @@
 // Часы звонков и показов по Москве (80 §80.5, §80.7, §80.9; порт hours.ts «Сажени»): «Сейчас на связи», {when}
 // успеха, интервалы и дата дня показа. Москва — UTC+3 без перехода на летнее время (с 2014 г.): сутки считаем сдвигом,
-// названия дней и месяцев — Intl (ru). Без DOM, кроме dayChips() — тесты hours.test.ts. Часы — company.hours (D96):
-// {from: '10:00', to: '21:00', off: ['YYYY-MM-DD', …]}.
+// названия дней и месяцев — Intl (ru). Только расчёт (тесты hours.test.ts) и строка «Сейчас на связи» шторки — air():
+// чипы дня формы показа — чанк details.ts (ревью r3 perf P2-4: «Написать» не тянет DOM-код формы). Часы —
+// company.hours (D96): {from: '10:00', to: '21:00', off: ['YYYY-MM-DD', …]}, на странице — data-json строки .write__air.
 
 export interface Hours {
   from: string;
@@ -82,23 +83,18 @@ export function slotDate(wd: number, slot: string | undefined, now: Date | numbe
 export const weekDays = (now: Date | number, h: Hours): [number, string][] =>
   [1, 2, 3, 4, 5, 6, 7].map((wd): [number, string] => [wd, slotDate(wd, undefined, now, h)]).sort((a, b) => (a[1] < b[1] ? -1 : 1));
 
-/**
- * Чипы дня формы показа (80 §80.7; ревью r2 design P2-10): SSR рисует «Пн … Вс» без дат — здесь, при раскрытии
- * «Выбрать формат и время», ряд встаёт с сегодняшнего дня, у чипа — число («Вт» и «10» строкой ниже), у скрытой
- * подписи — «вторник, 10 ноября». Узлы переставляются (порядок стрелок = порядок на экране), отметка сохраняется.
- * Часы — data-json строки «Сейчас на связи» (#napisat есть на каждой странице)
- */
-export function dayChips(root: ParentNode, now: Date | number = Date.now()): void {
-  const row = root.querySelector('.lead__days');
-  const air = document.querySelector<HTMLElement>('.write__air')?.dataset.json;
-  if (!row || !air || row.classList.contains('lead__days--week')) return;
-  row.classList.add('lead__days--week');
-  for (const [wd, date] of weekDays(now, JSON.parse(air) as Hours)) {
-    const chip = row.querySelector(`[value="${wd}"]`)?.parentElement;
-    const [s, vh] = chip?.querySelectorAll('span') ?? [];
-    if (!chip || !s || !vh) continue;
-    s.textContent = `${s.textContent!.slice(0, 2)}\n${Number(date.slice(8))}`;
-    vh.textContent = dayLong(date);
-    row.append(chip);
-  }
-}
+/** Часы офиса со страницы: data-json строки «Сейчас на связи» (#napisat есть на каждой странице) */
+export const pageHours = (): Hours =>
+  JSON.parse(document.querySelector<HTMLElement>('.write__air')?.dataset.json ?? '{"from":"10:00","to":"21:00","off":[]}') as Hours;
+
+/** «Сейчас на связи» шторки (80 §80.9) — после кадра открытия (LoAF; frame зовёт на клике «Написать») */
+export const air = () =>
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      const s = document.querySelector<HTMLElement>('.write__air');
+      const h = pageHours();
+      if (!s) return;
+      s.textContent = onAirText(Date.now(), h);
+      s.classList.toggle('write__air--on', inHours(Date.now(), h));
+    }),
+  );

@@ -8,7 +8,7 @@
 // [Открыть каталог]. «Шаг N из M»: 3а «Дети» — тем же номером, что «Как покупать» (M не прыгает). Ответ шага 1 из
 // B17 (кнопка с value) — квиз сразу на шаге 2. Цели — DOM-событиями (их слушает lib/metrika.ts после согласия).
 // import() — через функцию-«шлюз», у чанка нет общих с островом модулей (см. result.ts).
-import { QT, answered, apply, catalogQuery, stepsFor, summary, valuesOf, type Group, type QuizData } from '../quiz.config';
+import { QT, answered, apply, catalogQuery, stepNo, stepsFor, summary, valuesOf, type Group, type QuizData } from '../quiz.config';
 import { fav, lsSet, readQuiz, type QuizAnswers, type QuizState } from '~/lib/storage';
 import type { Data, RenderOut } from '../result';
 import type { LotHrefs } from '../card';
@@ -230,10 +230,7 @@ class QuizFlow extends HTMLElement {
       note.hidden = this.#under7 !== false;
       fs.append(note);
     }
-    // «Шаг N из M»: 3а — номером «Как покупать», M — без 3а (знаменатель не прыгает при pay=family)
-    const main = steps.filter((x) => x.id !== 'family');
-    const n = main.indexOf(s.id === 'family' ? steps[this.#ix - 1]! : s);
-    this.#show(fs, [n + 1, main.length]);
+    this.#show(fs, stepNo(steps, this.#ix));
     if (this.#ix >= steps.findIndex((x) => x.id === 'budget')) void this.#load().catch(() => {}); // вторая ступень заранее
     this.#nav.querySelector<HTMLElement>('.quiz__back')!.hidden = this.#ix === 0;
     this.#next.textContent = this.#ix === steps.length - 1 ? QT.show : QT.next;
@@ -245,7 +242,7 @@ class QuizFlow extends HTMLElement {
     const box = el('div', 'quiz-step');
     const acts = el('p', 'quiz-step__acts');
     acts.append(
-      this.#btn('btn--primary quiz__resume', sub(QT.resume, { n: step + 1 })),
+      this.#btn('btn--primary quiz__resume', sub(QT.resume, { n: stepNo(this.#steps(), step)[0] })),
       this.#btn('btn--tertiary quiz-res__restart', QT.restart),
     );
     box.append(head(QT.resumeH, 'quiz-step__q'), el('p', 'quiz-step__hint', summary(this.#a).join(' · ')), acts);

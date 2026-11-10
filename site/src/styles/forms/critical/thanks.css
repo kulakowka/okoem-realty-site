@@ -1,6 +1,6 @@
 /* «Спасибо» T29 (20 §20.22) — критический CSS шаблона (60 §60.7: <zone>/critical/<шаблон>.css, инлайн; ревью r2 perf
-   P2-5: на T29 из contact.css нужны были 6 классов из 59). LCP — h1: «Заявка принята» SS4 крупно рядом с
-   circle-check 40 (отклонение от .page--ui ради LCP — просьба D у core), иконка — по первой строке. С 64em лид — кеглем
+   P2-5: на T29 из contact.css нужны были 6 классов из 59). LCP — h1: «Заявка принята» SS4 крупно, circle-check 40 —
+   над ним (< 64em) или слева по первой строке (отклонение от .page--ui ради LCP — просьба D у core). С 64em лид — кеглем
    лида и с отступом иконки (текст H1, лид и кнопка — одной колонкой), «Что дальше» — строки 48 на 8/12, ссылка — вся
    строка (::before; ревью r2 design P2-7). Порядок слоёв — первой строкой (импорт страницы встаёт раньше reset.css). */
 @layer reset, tokens, base, layout, components, utilities;
@@ -9,16 +9,15 @@
     gap: var(--space-4);
     padding-block: var(--space-4) var(--space-3);
   }
+  /* < 64em — иконка над H1: H1, лид и кнопка — один левый край (ревью r3 design P2-16); ≥ 64em — слева по первой строке */
   .contact-thanks__head {
-    display: flex;
-    gap: var(--space-4);
-    align-items: start;
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
   }
   .contact-thanks__head svg {
-    flex: none;
     inline-size: 40px;
     block-size: 40px;
-    margin-block-start: calc((1lh - 40px) / 2);
     color: var(--status-ok-fg);
   }
   /* 8ch — перенос «Заявка / принята» одинаковый в SS4 и в запасном шрифте: без сдвига при подмене (CLS) */
@@ -83,6 +82,15 @@
   @media (width >= 64em) {
     .contact-hero {
       padding-block: var(--space-7) var(--space-3);
+    }
+    .contact-thanks__head {
+      display: flex;
+      gap: var(--space-4);
+      align-items: start;
+    }
+    .contact-thanks__head svg {
+      flex: none;
+      margin-block-start: calc((1lh - 40px) / 2);
     }
     /* лид и кнопка — по тексту H1, правее иконки (40 + 16) */
     .contact-hero--thanks > :is(.contact-thanks__lede, .contact-thanks__go) {

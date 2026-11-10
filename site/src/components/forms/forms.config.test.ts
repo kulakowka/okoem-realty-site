@@ -3,6 +3,7 @@ import { FORM_IDS } from '~/types/contracts';
 import { company } from '~/data/company';
 import { FORMS, fieldsOf, formJson, okTexts, requiredOf, textsFor, variantClasses, variantsOf } from './forms.config';
 import { MSG, summaryText } from './texts';
+import { SEND_MSG } from './texts-send';
 import { tp } from '~/lib/typograf';
 import { zhkById as zhkView } from '../layout/chrome-data';
 
@@ -62,7 +63,7 @@ describe('forms.config (80 §80.4, 70 §70.14.6)', () => {
     ]);
   });
   it('тексты острова — уже после tp() (в клиент типограф не идёт)', () => {
-    for (const v of Object.values(MSG)) expect(tp(v)).toBe(v);
+    for (const v of [...Object.values(MSG), ...Object.values(SEND_MSG)]) expect(tp(v)).toBe(v);
   });
   it('lot notify — только телефон (D86 п. 2): имени и допов нет', () => {
     expect(fieldsOf('lot', 'notify')).toEqual(['phone']);

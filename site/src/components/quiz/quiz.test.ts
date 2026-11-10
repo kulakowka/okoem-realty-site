@@ -18,12 +18,13 @@ import {
   budgetValue,
   catalogQuery,
   parseBudget,
+  stepNo,
   stepsFor,
   summary,
   valuesOf,
   type QuizData,
 } from './quiz.config';
-import { bucketsOf, quizData, quizLots } from './lots';
+import { quizLots, quizYears } from './lots';
 import { quizBuckets } from '~/lib/catalog/indexes';
 import { cardSlots } from './card';
 import { callLabel } from './result';
@@ -32,7 +33,7 @@ import { lotHrefs } from './hrefs';
 const cat = catalogJson as unknown as ClientCatalog;
 const VIP = company.sales.vipThreshold;
 const LOTS = quizLots(cat);
-const DATA: QuizData = quizData(LOTS, quizBuckets().edges, VIP);
+const DATA: QuizData = { buckets: quizBuckets().buckets, years: quizYears(LOTS) };
 const ids = (a: QuizAnswers) => stepsFor(a, DATA).map((s) => s.id);
 
 describe('quizLots — строки catalog.json → MatchLot', () => {
@@ -63,23 +64,20 @@ describe('quizLots — строки catalog.json → MatchLot', () => {
   });
 });
 
-describe('bucketsOf — корзины по границам data (одна функция корзин — quizBuckets() data, ревью r2 spec P2-6)', () => {
-  it('[0, e₁] … [eₙ, ∞), VIP — первая с нижней границей ≥ порога; без такой — −1', () => {
-    const M = 1e6;
-    expect(bucketsOf([14 * M, 18 * M, 80 * M], 80 * M)).toEqual({
-      buckets: [
-        [0, 14 * M],
-        [14 * M, 18 * M],
-        [18 * M, 80 * M],
-        [80 * M, null],
-      ],
-      vip: 3,
-    });
-    expect(bucketsOf([14 * M, 25 * M], 80 * M).vip).toBe(-1);
+describe('корзины — quizBuckets() data без своей раскладки (ревью r3 spec P2-8)', () => {
+  it('варианты бюджета = buckets data, VIP-корзина — с vipThreshold', () => {
+    const q = quizBuckets();
+    expect(q.vipFrom).toBe(VIP);
+    expect(q.buckets[q.vip]?.[0]).toBe(VIP);
+    expect(
+      stepsFor({}, DATA)
+        .find((s) => s.id === 'budget')!
+        .opts.map((o) => parseBudget(o.v)),
+    ).toEqual(q.buckets);
   });
 });
 
-describe('quizData — варианты из каталога', () => {
+describe('варианты из каталога', () => {
   it('5–9 корзин бюджета, последняя открыта; годы — по возрастанию, без сданных', () => {
     expect(DATA.buckets.length).toBeGreaterThanOrEqual(5);
     expect(DATA.buckets.length).toBeLessThanOrEqual(9);
@@ -252,5 +250,19 @@ describe('«Шаг N из M» (ревью r1 design P2-18)', () => {
     const main = (a: QuizAnswers) => stepsFor(a, DATA).filter((x) => x.id !== 'family').length;
     expect(main({})).toBe(6);
     expect(main({ pay: 'family' })).toBe(6);
+  });
+  it('stepNo: 3а — номером «Как покупать», дальше без сдвига — и для «Продолжить с шага N» (ревью r3 spec P2-4)', () => {
+    const plain = stepsFor({}, DATA);
+    expect(plain.map((_, i) => stepNo(plain, i)[0])).toEqual([1, 2, 3, 4, 5, 6]);
+    const fam = stepsFor({ pay: 'family' }, DATA); // who, bed, pay, family, budget, ready, want
+    expect(fam.map((_, i) => stepNo(fam, i))).toEqual([
+      [1, 6],
+      [2, 6],
+      [3, 6],
+      [3, 6],
+      [4, 6],
+      [5, 6],
+      [6, 6],
+    ]);
   });
 });

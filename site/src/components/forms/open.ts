@@ -76,14 +76,14 @@ export function apply(lf: HTMLElement, src: HTMLElement, extra?: LeadContext): v
     const r = v && f.querySelector<HTMLInputElement>(`[name=${k}][value="${v}"]`);
     if (r) r.checked = true;
   }
-  // чип: label → число квартир избранного, сравнения, подборки → «Планировки и цены «{zhk}»»; иначе — чип SSR
+  // чип: label → число квартир избранного, сравнения, подборки; иначе — чип SSR (у prices чипа нет: H2 «Пришлём
+  // планировки и цены «{zhk}»» говорит то же — ревью r3 design P2-12)
   let chip = s.label;
   for (const k of ['favorites', 'compare', 'quizLots'] as const) {
     const n = s[k]?.length ?? 0;
     if (!chip && n)
       chip = `${n} ${APT[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2]} ${FROM[k]}`;
   }
-  if (!chip && s.topic === 'prices') chip = `Планировки и цены «${j.z?.[zk] ?? j.z?.['']}»`;
   if (chip) {
     const box = mk('div', 'lead__ctx');
     const p = box.appendChild(mk('p', 'lead__chip'));
@@ -160,11 +160,15 @@ export function openLead(src?: HTMLElement): void {
   wake(node);
 }
 
-/** Ссылка #zayavka: контекст ссылки — в inline-форму, фокус на первое пустое поле */
+/**
+ * Ссылка #zayavka: контекст ссылки — в inline-форму; черновик и префилл, появившиеся после её init (ввод в #lead), —
+ * событием lead:fill острову (qa: «черновик #lead на 1440» — там ◇ шапки ведёт на #zayavka); фокус на первое пустое поле
+ */
 export function toZayavka(a: HTMLElement): void {
   const lf = $('zayavka');
   if (!lf) return;
   apply(lf, a);
+  lf.dispatchEvent(new Event('lead:fill'));
   const el = [...all<HTMLInputElement>(lf, 'form:not([hidden]) .field__input')].find((x) => !x.value);
   requestAnimationFrame(() => el?.focus({ preventScroll: true }));
 }

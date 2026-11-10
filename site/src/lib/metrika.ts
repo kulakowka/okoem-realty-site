@@ -1,7 +1,7 @@
 // Яндекс Метрика по согласию (D42, 60 §60.13, 80 §80.14; порт metrika.ts «Сажени»), ≤ 1 КБ br. Только при
 // PUBLIC_YM_ID: `demo` — пусто (frame её не грузит), `test` (audit-ym) — очередь ym.a без tag.js, цифры — prod.
-// loadMetrika(ID, yes) зовёт frame форм: после «Принять» (событие `consent` core, yes = true) и при html.consent-set
-// (решение уже есть — здесь сверяется, разрешена ли аналитика: consent.v1; ревью r2 perf P2-1 — не в L2 frame).
+// loadMetrika(ID) зовёт frame форм: после «Принять» (событие `consent` core) и в idle при html.consent-set и разрешённой
+// аналитике (consent.v1; ревью r3 perf P2-1 — отказавшимся чанк не грузится); здесь решение сверяется ещё раз.
 // init — первым в очереди, webvisor выключен;
 // tag.js — по первому вводу или через 3 с, в idle; при prerender — после prerenderingchange.
 // Цели и параметры — DOM-события `goal` {name, params} и `param` {name, value}: их шлют каркас (core frame/goal.ts),

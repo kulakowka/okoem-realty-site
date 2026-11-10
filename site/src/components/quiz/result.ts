@@ -134,7 +134,12 @@ export function render(o: RenderIn): RenderOut {
         x.replaceWith(Object.assign(new Image(112, 98), { className: x.className, alt: '', loading: 'lazy', decoding: 'async', src: v }));
       else if (x instanceof HTMLAnchorElement) x.href = v;
       else if (v)
-        x.textContent = v.replace(' · ', ' · '); // «(евро-3) ·» не отрываем строкой
+        // неразрывно: «(евро-3) ·», «1‑комн. (евро‑2)», «2 уровня» (ревью r3 design P2-12). Слоты = lotSlots() catalog,
+        // склейка — только в тексте карточки квиза
+        x.textContent = v
+          .replace(' ·', ' ·')
+          .replace('. (', '. (')
+          .replace(/(\d) (?=уровн)/, '$1 ');
       else x.remove();
     });
     const hits = wantHits(l, a.want ?? [], zhk[l.zhk]).slice(0, 3);
@@ -182,12 +187,16 @@ export function render(o: RenderIn): RenderOut {
     } else drop('.quiz-res__vip');
   }
   // [Ещё N в каталоге]: N — сколько ещё квартир покажет каталог по тому же query (ревью r1 spec P2-4: не пул match(),
-  // который шире — ±1 спальня, бюджет ×1,1); href без query ([param-href], 80 §80.10.4) — query остров добавит по клику
+  // который шире — ±1 спальня, бюджет ×1,1); href без query ([param-href], 80 §80.10.4) — query остров добавит по клику.
+  // Только когда query описывает подбор: у «Пентхаус, дом на крыше или таунхаус» признака в query нет — каталог показал
+  // бы обычные квартиры, поэтому там «Открыть каталог» без N; при 0 лотов ссылки нет — только [Перезвоните мне] (ревью
+  // r3 spec P2-5)
   const cat = $<HTMLAnchorElement>('.quiz-res__cat');
   cat.href = o.cat;
   const q = Object.fromEntries(new URLSearchParams(o.query));
-  const more = inCatalog(o.d.lots, q) - inCatalog(r.lots, q);
-  if (more > 0) {
+  const more = n && a.bed !== 'premium' ? inCatalog(o.d.lots, q) - inCatalog(r.lots, q) : 0;
+  if (!n) cat.remove();
+  else if (more > 0) {
     cat.textContent = sub(RT.more, { n: more });
     if (o.query) cat.dataset.json = JSON.stringify(o.query);
   } else cat.textContent = RT.open;

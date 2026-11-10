@@ -4,7 +4,7 @@ import { company } from '../data/company';
 import { buildPayload as build, DOCS, paramsFor, type Meta, type Values } from '../components/forms/payload';
 import { phoneOf } from './mask';
 import { slotDate } from './hours';
-import { FORMS, leadRules, segmentOf } from '../components/forms/forms.config';
+import { FORMS, formJson, leadRules, segmentOf } from '../components/forms/forms.config';
 import { lotsOf } from './catalog/indexes';
 import { leadSchema, PLACES } from './lead';
 
@@ -126,6 +126,22 @@ describe('lib/lead.ts + buildPayload (80 §80.6.2, §80.17)', () => {
     expect(segmentOf('partner')).toBe('partner');
     expect(segmentOf('commercial', { zhk: 'sl' })).toBe('commercial');
     expect(buildPayload(filled('viewing'), meta('viewing', { ctx: { vip: true } })).segment).toBe('vip');
+  });
+  it('VIP по ЖК, выбранному в «Выбрать формат и время», и по цене лота — как с карточки зала (ревью r3 spec P2-2)', () => {
+    const vip = formJson('viewing')!.vip!;
+    const seg = (zhk: string, ctx = {}) => buildPayload({ ...filled('viewing'), zhk: [zhk] }, meta('viewing', { ctx, vip })).segment;
+    expect(seg('sl')).toBe('vip');
+    expect(seg('vl')).toBe('vip');
+    expect(seg('tz')).toBe('retail');
+    expect(seg('tz', { lotPrice: company.sales.vipThreshold })).toBe('vip');
+    expect(buildPayload({ ...filled('viewing'), zhk: ['sl'] }, meta('viewing')).segment).toBe('retail'); // без FormJson.vip — как было
+    // форма partner — сегмент по форме, ЖК premium его не меняет
+    expect(buildPayload(filled('partner'), meta('partner', { vip, ctx: { zhk: 'sl' } })).segment).toBe('partner');
+  });
+  it('дата дня — только с часами (в демо часы грузятся с «Выбрать формат и время»)', () => {
+    const v = { ...filled('viewing'), day: ['6'], slot: ['13-16'] };
+    expect(buildPayload(v, meta('viewing')).viewing!.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(buildPayload(v, meta('viewing', { hours: undefined })).viewing!.date).toBeUndefined();
   });
   it('антиспам: honeypot или < 3 с — suspect, заявку не отбрасываем', () => {
     expect(ok('callback', { ...filled('callback'), website: ['spam.example'] }).data!.suspect).toBe(true);

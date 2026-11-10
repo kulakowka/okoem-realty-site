@@ -1,7 +1,8 @@
 // DOM-логика форм в настоящем Chrome (ревью r1 spec P2-8): разметка — сами компоненты (Astro container), скрипты —
 // open.ts и остров lead-form одним бандлом rolldown (как в сборке, но без чанков). Проверяем то, что юнит-тесты
 // payload не видят: клон inline-формы в #lead после успеха (ревью r1 spec P1-1), apply() — программа ипотеки по
-// контексту калькулятора (P2-3), вариант показа и чип. Нет Chrome (`channel: 'chrome'`) — тест пропущен.
+// контексту калькулятора (P2-3), вариант показа и чип; формат → ЖК, черновик чужого варианта, интервалы сегодня и
+// VIP по выбранному ЖК (ревью r3 spec P2-1, P2-2, P2-3, P2-7). Нет Chrome (`channel: 'chrome'`) — тест пропущен.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
@@ -214,6 +215,124 @@ describe('формы в DOM (Chrome)', () => {
       return ab;
     });
     expect(n).toBe(1);
+  });
+
+  it('формат → ЖК (80 §80.7): «В ЖК» — без «Пока не решил», зал — ЖК с залом, прежний выбор возвращается (ревью r3 spec P2-3)', async (t) => {
+    if (!browser) return t.skip();
+    const c = await AstroContainer.create();
+    const form = await c.renderToString(LeadForm, { props: { form: 'viewing', place: 'page', mode: 'inline', id: 'zayavka' } });
+    await load(form);
+    await page.locator('#zayavka .lead__more > summary').click();
+    await expect.poll(() => page.locator('#zayavka .lead__days--week').count()).toBe(1);
+    const zk = () => page.evaluate(() => document.querySelector<HTMLInputElement>('#zayavka [name="zhk"]:checked')?.value);
+    const pick = async (name: string, v: string) => {
+      await page.locator(`#zayavka [name="${name}"][value="${v}"]`).check({ force: true });
+      await page.waitForTimeout(50); // чанк details — уже в бандле, правило — после change
+    };
+    expect(await zk()).toBe(''); // офис: «Пока не решил»
+    await pick('format', 'site');
+    const site = await zk();
+    expect(site).not.toBe('');
+    expect(
+      await page.locator(`#zayavka [name="zhk"][value="${site}"]`).evaluate((x) => x.parentElement!.classList.contains('lead__z--s')),
+    ).toBe(true);
+    await pick('zhk', 'tz');
+    await pick('format', 'showroom');
+    expect(await zk()).toBe('vl');
+    await pick('format', 'site');
+    expect(await zk()).toBe('tz'); // выбор человека вернулся
+    await pick('format', 'online');
+    expect(await zk()).toBe('tz'); // онлайн — все ЖК, отметка та же
+  });
+
+  it('черновик зала в шаблоне без контекста: формат зал → ЖК с залом, заявка не «зал без ЖК» (ревью r3 spec P2-7)', async (t) => {
+    if (!browser) return t.skip();
+    const c = await AstroContainer.create();
+    const form = await c.renderToString(LeadForm, { props: { form: 'viewing', place: 'page', mode: 'inline', id: 'zayavka' } });
+    // sessionStorage нужен origin: страница — с адреса, который отдаёт route
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p = await ctx.newPage();
+    await p.route('https://forms.test/', (r) =>
+      r.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="ru"><body>${form}${html}</body></html>` }),
+    );
+    await p.goto('https://forms.test/');
+    await p.evaluate(() => sessionStorage.setItem('form:draft', JSON.stringify({ viewing: { name: ['Вера'], format: ['showroom'] } })));
+    await p.addScriptTag({ content: js, type: 'module' });
+    await p.waitForFunction(() => !!customElements.get('lead-form'));
+    // остров уже определён — новая форма той же разметки проходит init() с черновиком
+    const r = await p.evaluate(async (html) => {
+      const box = document.createElement('div');
+      box.innerHTML = html.replaceAll('zayavka', 'z2');
+      document.body.append(box);
+      await new Promise((ok) => setTimeout(ok, 100));
+      const f = box.querySelector('form')!;
+      return {
+        name: f.querySelector<HTMLInputElement>('[name="name"]')!.value,
+        format: f.querySelector<HTMLInputElement>('[name="format"]:checked')?.value,
+        zhk: f.querySelector<HTMLInputElement>('[name="zhk"]:checked')?.value,
+      };
+    }, form);
+    await ctx.close();
+    expect(r).toEqual({ name: 'Вера', format: 'showroom', zhk: 'vl' });
+  });
+
+  it('интервалы сегодня: дата на чипе = дата заявки — прошедшие по правилу slotDate недоступны (ревью r3 spec P2-1)', async (t) => {
+    if (!browser) return t.skip();
+    const c = await AstroContainer.create();
+    const form = await c.renderToString(LeadForm, { props: { form: 'viewing', place: 'page', mode: 'inline', id: 'zayavka' } });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p = await ctx.newPage();
+    await p.clock.setFixedTime(new Date('2026-11-10T15:30:00Z')); // вторник, 18:30 МСК
+    await p.setContent(`<!doctype html><html lang="ru"><body>${form}${html}</body></html>`);
+    await p.addScriptTag({ content: js, type: 'module' });
+    await p.waitForFunction(() => !!customElements.get('lead-form'));
+    await p.locator('#zayavka .lead__more > summary').click();
+    await expect.poll(() => p.locator('#zayavka .lead__days--week').count()).toBe(1);
+    const first = await p.locator('#zayavka .lead__days > label').first().locator('span').first().textContent();
+    expect(first).toBe('Вт\n10');
+    await p.locator('#zayavka [name="day"][value="2"]').check({ force: true });
+    await p.waitForTimeout(50);
+    const slots = await p.evaluate(() =>
+      [...document.querySelectorAll<HTMLInputElement>('#zayavka [name="slot"]')].map((x) => [x.value, x.disabled]),
+    );
+    expect(slots).toEqual([
+      ['10-13', true],
+      ['13-16', true],
+      ['16-19', true],
+      ['19-21', false],
+    ]);
+    // другой день — все интервалы снова доступны
+    await p.locator('#zayavka [name="day"][value="3"]').check({ force: true });
+    await p.waitForTimeout(50);
+    expect(await p.locator('#zayavka [name="slot"]:disabled').count()).toBe(0);
+    await ctx.close();
+  });
+
+  it('VIP по ЖК из «Выбрать формат и время»: «Старые липы» → segment vip в заявке (ревью r3 spec P2-2)', async (t) => {
+    if (!browser) return t.skip();
+    const c = await AstroContainer.create();
+    const form = await c.renderToString(LeadForm, { props: { form: 'viewing', place: 'page', mode: 'inline', id: 'zayavka' } });
+    await load(form);
+    const f = page.locator('#zayavka form');
+    await f.locator('[name="name"]').fill('Анна');
+    await f.locator('[name="phone"]').fill('9161234567');
+    await f.locator('[name="consent_pd"]').check();
+    await page.locator('#zayavka .lead__more > summary').click();
+    await f.locator('[name="zhk"][value="sl"]').check({ force: true });
+    const p = await page.evaluate(
+      () =>
+        new Promise<{ segment: string; complex?: string }>((ok) => {
+          document.addEventListener(
+            'lead:stub',
+            (e) => ok((e as CustomEvent<{ payload: { segment: string; complex?: string } }>).detail.payload),
+            {
+              once: true,
+            },
+          );
+          document.querySelector<HTMLFormElement>('#zayavka form')!.requestSubmit();
+        }),
+    );
+    expect(p).toMatchObject({ segment: 'vip', complex: 'sl' });
   });
 
   it('«Выбрать формат и время»: дни — с сегодняшнего по Москве, у чипа число (ревью r2 design P2-10)', async (t) => {

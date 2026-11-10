@@ -10,7 +10,7 @@
 import type { ClientCatalog } from '~/types/catalog';
 import catalogJson from '~/.generated/catalog.json';
 import catalogUrl from '~/.generated/catalog.json?url';
-import { company, ZHK, zhkById } from '../layout/chrome-data';
+import { ZHK, zhkById } from '../layout/chrome-data';
 import { parking, poiOf, quizBuckets } from '~/lib/catalog/indexes';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
@@ -18,14 +18,15 @@ import Icon from '../ui/Icon.astro';
 import LeadForm from '../forms/LeadForm.astro';
 import QuizResult from './QuizResult.astro';
 import { QT } from './quiz.config';
-import { quizData, quizLots } from './lots';
+import { quizLots, quizYears } from './lots';
 import { lotHrefs } from './hrefs';
 
 /** «Школа рядом» — пешком ≤ 1 500 м (≈ 18 минут, 80 §80.10.3) */
 const SCHOOL_WALK_MIN = 18;
 const cat = catalogJson as unknown as ClientCatalog;
-const vip = company.sales.vipThreshold;
-const { buckets, years } = quizData(quizLots(cat), quizBuckets().edges, vip);
+// корзины и порог VIP — quizBuckets() data как есть (80 §80.10.2, D52)
+const { buckets, vipFrom: vip } = quizBuckets();
+const years = quizYears(quizLots(cat));
 const zhk = Object.fromEntries(
   ZHK.map((z) => [
     z.id,
@@ -102,4 +103,14 @@ const cfg = {
   <template id="tpl-lead-quiz">
     <LeadForm form="quiz" place="quiz" mode="template" />
   </template>
+  {/* #podbor при заходе и по ссылке на этой же странице (80 §80.10.1): будим <quiz-flow> через L1 (focusin внутри
+       [data-load]) — он откроет #quiz. Здесь, на трёх шаблонах с квизом, а не во frame L2 всех страниц (D107, ревью r3
+       perf P0-2); CSP-хеш — postbuild */}
+  <script is:inline>
+    (() => {
+      const w = () => location.hash == '#podbor' && document.querySelector('quiz-flow')?.dispatchEvent(new FocusEvent('focusin'));
+      addEventListener('load', w);
+      addEventListener('hashchange', w);
+    })();
+  </script>
 </dialog>

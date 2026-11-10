@@ -1,6 +1,6 @@
 /* Квиз (80 §80.10, 30 §30.13.3, 40 §40.7.6): B17 — текст и сразу первый вопрос чипами + кнопка. Диалог #quiz
-   (диалог кита + .quiz): < 37.5em — на весь экран; шире — 720 по центру, высота по содержимому (не меньше 480,
-   не больше 760) — шаг не тонет в пустоте; строки — шапка (прогресс сегментами 4 px), тело с прокруткой, низ
+   (диалог кита + .quiz): < 64em — на весь экран (37.5–64em — содержимое колонкой ≤ 720); шире — 720 по центру,
+   высота по содержимому (не меньше 480, не больше 760) — шаг не тонет в пустоте; строки — шапка (прогресс сегментами 4 px), тело с прокруткой, низ
    (навигация шага или кнопки заявки результата). Ответы — радио-карточки кита (.choice), результат — карточки
    строкой (план 112 + текст, 30 §30.13.3 «по ширине»). VIP — SS4 в заголовке и в блоке «Скоро».
    Не в site.css: CSS страниц с квизом (T01 — complex, T15/T16 — catalog; 60 §60.7) — импорт страницы может встать
@@ -222,6 +222,7 @@
   .quiz-res__vl-h {
     color: var(--zhk-fg);
     font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    text-wrap: balance; /* «старт / продаж» не рвётся на 1440 (ревью r3 design P2-12) */
   }
   .quiz-res__ans {
     display: flex;
@@ -377,22 +378,11 @@
       inline-size: 100%;
     }
   }
-  /* 768 и шире — диалог 720 по центру (8 колонок, ответы в два столбца), высота по содержимому */
+  /* 37.5–64em — диалог на весь экран, как #lead (80 §80.10.1: < 64em — 100dvh; ревью r3 design P2-5), содержимое —
+     колонкой ≤ 720 по центру, ответы в два столбца; с 64em — диалог 720 по центру, высота по содержимому */
   @media (width >= 37.5em) {
-    dialog.quiz {
-      inline-size: min(720px, 100% - 2 * var(--page-margin));
-      block-size: fit-content; /* модальный диалог — inset 0: auto растянул бы его на всю высоту */
-      max-block-size: min(760px, 100dvh - 2 * var(--space-7));
-      margin: auto;
-      border-radius: var(--r-sheet);
-    }
-    .quiz__in {
-      block-size: auto;
-      min-block-size: min(480px, 100dvh - 2 * var(--space-7));
-      max-block-size: inherit;
-    }
     :is(.quiz__head, .quiz__body, .quiz__foot) {
-      padding-inline: var(--space-8);
+      padding-inline: max(var(--space-8), 50% - 360px);
     }
     .quiz__foot {
       padding-block-end: var(--space-4);
@@ -410,6 +400,21 @@
     }
   }
   @media (width >= 64em) {
+    dialog.quiz {
+      inline-size: min(720px, 100% - 2 * var(--page-margin));
+      block-size: fit-content; /* модальный диалог — inset 0: auto растянул бы его на всю высоту */
+      max-block-size: min(760px, 100dvh - 2 * var(--space-7));
+      margin: auto;
+      border-radius: var(--r-sheet);
+    }
+    .quiz__in {
+      block-size: auto;
+      min-block-size: min(480px, 100dvh - 2 * var(--space-7));
+      max-block-size: inherit;
+    }
+    :is(.quiz__head, .quiz__body, .quiz__foot) {
+      padding-inline: var(--space-8);
+    }
     /* текст и чипы — от верха (ревью r1 design P2-18): первый вопрос на линии заголовка */
     .quiz-block__in {
       grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
