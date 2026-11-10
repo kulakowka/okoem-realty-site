@@ -36,6 +36,10 @@ const rest = lots.length - shown.length;
 const hidden = shown.length - LOTS_MOBILE;
 // «корпус 4, корпус 5» — одной строкой HTML: перенос во фрагменте JSX давал пробел перед запятой (href — routes.ts)
 const chessLinks = chess.map((c) => `<a href="${c.href}">корпус&nbsp;${c.n}</a>`).join(', ');
+// «Ещё N квартир с этой планировкой — в шахматке: корпус 4, корпус 5» (href — routes.ts, текст — tp)
+const moreHtml =
+  tp(`Ещё ${plural(rest, FORMS.apartment)} с этой планировкой`) +
+  (chess.length ? `&nbsp;— в шахматке: ${chessLinks}` : catalogHref ? `&nbsp;— <a href="${catalogHref}">в каталоге квартир ЖК</a>` : '');
 ---
 
 <section class:list={['section', 'lot-lots', cls]} aria-labelledby="lot-lots-h">
@@ -95,20 +99,8 @@ const chessLinks = chess.map((c) => `<a href="${c.href}">корпус&nbsp;${c.n
     </div>
     {rest > 0 && (
       <p class="lot-lots__more">
-        {tp(`Ещё ${plural(rest, FORMS.apartment)} с этой планировкой`)}
-        {chess.length > 0 ? (
-          <>
-            {'\u00A0— в шахматке: '}
-            <Fragment set:html={chessLinks} />
-          </>
-        ) : (
-          catalogHref && (
-            <>
-              {'\u00A0— '}
-              <a href={catalogHref}>в каталоге квартир ЖК</a>
-            </>
-          )
-        )}
+        {/* одним текстом с тире: перенос между выражениями JSX давал пробел перед U+00A0 — «—» в начале строки */}
+        <Fragment set:html={moreHtml} />
       </p>
     )}
     <div class="lot-legal">
