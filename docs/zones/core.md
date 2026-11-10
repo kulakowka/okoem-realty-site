@@ -14,7 +14,7 @@
 | `astro check` | ✅ 0 / 0 / 0 (342 файла) |
 | `vitest run` | ✅ 1 786 тестов, 76 файлов (2 skip); новые — `consent.test.ts` 5, `typograf` +3 (20 000 тегов, кавычки ячеек, пробелы блоков), `bar` +2 (`pageLeadForms`), `routes` (url.* = build по всем словарям), `images` +2 (`aiBadgeSize`, `focusClass`), `postbuild` +2 (`fixAnimationTimeline`), `seo` (llms без перескока) |
 | prettier · `lint-styles` | ✅ · ✅ 0 (stylelint: 1 ✗ в `zhk/index.css` complex — не наш файл) |
-| Сборка зоны | ✅ 3 страницы; L1 **1 181 Б br** (+15: `#prog=`) · frame **2 468** (было 2 502: тост — отдельным чанком 270 Б) · cookie 616 · каркас **412** (с cookie 427) · инлайн-CSS база **6 815** (было 6 818: `.site-list` −68, фокус кадров +50) · `site.css` доля core **5 358** (ползунок −203 → кит; +мега 3 × 2, `.section--cv`, forced-colors, `.img--ai-auto`) · HTML 404 16,3 / карта 17,7 КБ br |
+| Сборка зоны | ✅ 3 страницы; L1 **1 184 Б br** (+18: `#prog=`) · frame **2 514** (было 2 502: тост — отдельным чанком 270 Б, +`data-carry`, +`param` ♡ ⇄) · cookie 616 · каркас **412** (с cookie 427) · инлайн-CSS база **6 832** (было 6 818: `.site-list` −68, фокус кадров +50, кольцо вкладки и крошек +17) · `site.css` доля core **5 358** (ползунок −203 → кит; +мега 3 × 2, `.section--cv`, forced-colors, `.img--ai-auto`) · HTML 404 16,3 / карта 17,7 КБ br |
 | Браузер (Chrome) | ✅ «Принять» → «Настройки cookie» → «Отклонить»: `_ym*` удалены, перезагрузка (360, 1440) · `a[data-carry]` → `/kvartiry/?korpus=4&rooms=1,2`, Ctrl-клик — новая вкладка с query и `html.q` · Tab с «Проекты» → 5 карточек → 3 ссылки → «Квартиры» (1024, 1440), панель закрывается |
 | axe | ✅ 0 на 404 и карте × 390, 1440, 1600, 1920 (и с cookie) |
 | LCP с Метрикой (PerformanceObserver) | ✅ карта 1350 и 1440 — `span.main` (было `p.cookie__text`), 1024 — `span.rest`; 404 — `h1` везде |
@@ -48,10 +48,10 @@
 | 22 | P2 «Связь» футера 64–79.99em | ✅ трек павильонов 1.6fr (≈ 330), павильоны в строку |
 | 23 | P2 404 37.5–64em | ✅ указатель 2 × 2 |
 | 24 | P1 `site.css` > 12 КБ | ◐ `.slider` (203 Б) — кит `components/ui/kit/slider.css` вне `site.css`; `.pager`, `.data-table` — партиалы кита, переходно ещё в `site.css` до импорта на страницах content/convert (просьбы); `.seg`, `.choice` — в формах `#lead`/`#quiz` на всех страницах, остаются. Доля core 5 358; склейка ≈ 12,97 − 469 (заглушки complex) − 206 (кит) ≈ 12,3 КБ — без D о долях зон не закрыть, вопрос ядру |
-| 25 | P2 инлайн лотов 99,4 % | ◐ база 6 815 (≤ r2 при новых `.img--fx-*`/`.fy-*`): `.site-list` снят, forced-colors шапки, `.btn--on-dark`, метка плейсхолдера и `.img--ai-auto` — в `site.css`. ✗ токены без `var()` — канон 30 §30.2 (−60 Б). Бюджет базы в `budget.mjs` — D ядра и qa |
+| 25 | P2 инлайн лотов 99,4 % | ◐ база 6 832 (+14 к r2 при новых `.img--fx-*`/`.fy-*` и кольцах; лоты ≈ 9 171 из 9 216): `.site-list` снят, forced-colors шапки, `.btn--on-dark`, метка плейсхолдера и `.img--ai-auto` — в `site.css`. ✗ токены без `var()` — канон 30 §30.2 (−60 Б). Бюджет базы в `budget.mjs` — D ядра и qa |
 | 26 | P2 LCP cookie на desktop | ✅ текст 70 §70.11 тремя блоками ≤ 2 строк, 14/18, `text-wrap: balance`: карта 1350/1440 — `span.main`, 1024 — `span.rest` |
 | 27 | P2 `url` не трясётся | ✅ `url.*` — шаблонные строки без `ROUTES`/`build()`; равенство с `build(route(T))` по всем словарям — тест; строка 19 r1 исправлена этим |
-| 28 | P2 слои JS на 95 % | ◐ тост — динамическим импортом (frame 2 468 из 2 662, было 2 502); комментарий frame — D107 (L2 ≤ 3,4, core ≤ 2,6); L1 1 181 (+`#prog=` buy); компактная карта островов — вопрос ядру |
+| 28 | P2 слои JS на 95 % | ◐ тост — динамическим импортом (frame 2 514 из 2 662 вместе с новыми `data-carry` и `param`; без тоста было бы 2 784); комментарий frame — D107 (L2 ≤ 3,4, core ≤ 2,6); L1 1 181 (+`#prog=` buy); компактная карта островов — вопрос ядру |
 | 29 | P2 мега-меню в `<template>` | ✗ D77 и 20 §20.2.1: «Навигация всегда в DOM» выполняют мега-меню и футер — перенос в шаблон нужен D ядра (−1,05 КБ br HTML, каркас −156) |
 | 30 | P2 спрайт каркаса | ✗ осознанно: лоты (≈ 90 % страниц) тянут полный спрайт, он immutable и общий; второй файл — лишний запрос на страницах с контентными иконками |
 | 31 | P2 LoAF `#menu` 51 мс | ✗ как r1 п. 42: блокировка прокрутки и бар должны работать до L2 (нативный `command`), клон по idle — +143 узла DOM после load (карта 918 → 1 061 > 1 000); INP 56 ≤ 100 |
@@ -64,7 +64,8 @@
 - **buy:** `#prog=` в L1 ✅; EscrowSteps в `site.css` ✗ (+0,55 КБ) — предложен импорт на странице T14; H1 hero «Text», D85 — ядру.
 - **media r2:** `.img--fx-*`/`.fy-*` ✅ (30 §30.9.4); `IMG.newsTile` снят до правила `--budget`; обложка 768w — ядру.
 - **qa-gates r1:** `[ai-badge]` ✅, `iptc-dist` ✅ (шаг 7 с r1); D89 п. 6, Dz побуквенно, `numberOfRooms`, «IP» — ядру. **qa r1:** новые гейты — к сведению (кольцо фокуса проходит).
-- **lot:** ранний тап шахматки — ✗ (L1 1 181 / 1 229). **data r2/r3:** «по 4 этажа» ✅ (r1); D93, D94 × D7 — ядру. **plans r1:** роза, D-номера, генплан T08t — ядру. **convert r1:** закрыто в r1.
+- **Пришло во время r2:** qa-gates r2 — кольцо выбранной вкладки ✅ (полоса и кольцо одной тенью), `.btn--tertiary` 48 ✅, «Акция начнётся» — ядру; buy r2 design — кольцо в крошках ✅ (`padding 6 / margin −6`), `__vitePreload` из встроенного L1 — postbuild роняет сборку ✅; buy r2 perf — `#prog=` ✅; convert — `.rest` записи ✅, `quiz.css` вне `site.css` — их файл (ответ), нормы островов — ядру; catalog r1 — `param` ♡ ⇄ ✅, `url.offer` ✅ (шаблоны), `<Disclaimer queues lines>` — после ратификации `contracts-v1.N`, happy-dom — зависимость в общем `node_modules` (решение ядра); qa r2 — `npm run lint` с stylelint и `lint-content --src` ✅; content r1 — кольцо `Chip radio` у `label` (просьба qa), `data-kind` — ядру; data r3/r4, plans r1/r2, complex r1 (длина), content r1 perf (LCP лент, desktop в accept) — ядру.
+- **lot:** ранний тап шахматки — ✗ (L1 1 184 / 1 229). **data r2/r3:** «по 4 этажа» ✅ (r1); D93, D94 × D7 — ядру. **plans r1:** роза, D-номера, генплан T08t — ядру. **convert r1:** закрыто в r1.
 
 ### Вопросы к ядру (новые)
 
@@ -74,7 +75,8 @@
 4. 20 §20.0 п. 5, §20.21: `data-carry` — query в URL при переходе вместо `sessionStorage carry {path, q}` (сделано так; читатель catalog больше не нужен).
 5. 30 §30.8 «подпись слота ≤ 8 знаков» против «Избранное» (9) у ♡ бара catalog.
 6. Компактная карта островов в L1 (D107) — запас L1 48 Б, ранний тап шахматки lot не влезает.
-7. Открытые с r1: llms.txt (50 §50.11 против 4 КБ), D116, «Евро-4 · 86 м²», 40 §40.6.4, LCP cookie (сейчас решено вёрсткой), `PlanCardProps.priority?`, `<Img altSuffix?>`, `[data-hide-bar]`, `DisclosureLine.href?`, `[css-set]` LotCard T18/T20.
+7. Ратификация `contracts-v1.N`: `<Disclaimer kind="zhk" queues lines>` (catalog), `ImgPreset.small: 'auto'` (core); happy-dom в devDependencies (catalog) — ставит синхронизация.
+8. Открытые с r1: llms.txt (50 §50.11 против 4 КБ), D116, «Евро-4 · 86 м²», 40 §40.6.4, LCP cookie (сейчас решено вёрсткой), `PlanCardProps.priority?`, `<Img altSuffix?>`, `[data-hide-bar]`, `DisclosureLine.href?`, `[css-set]` LotCard T18/T20.
 
 ### Как запускать (ревью r2)
 
@@ -469,3 +471,5 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 - accept 2026-11-03 23:06 · `641b6d5` · verify --zone core: ❌ красный (dist-report/verify.md) — `seo-assert`, `link-graph` по чужим T27 (pending по шаблону, qa); с `--keep-going` ещё `lh` `[lcp-element]` (исправлено в `5c0214f`)
 
 - accept 2026-11-03 23:34 · `5c0214f` · verify --zone core: ❌ красный (dist-report/verify.md) — только `seo-assert` (20) и `link-graph` (8): T27 других зон нет в `dist`, а `deliveredFn()` qa считает T27 сданным по `karta-sayta` (просьба qa); `--keep-going` — остальное ✅, LH 100
+
+- accept 2026-11-04 01:41 · `6d0a9c8` · verify --zone core: ❌ красный (dist-report/verify.md)

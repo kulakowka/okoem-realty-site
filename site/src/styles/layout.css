@@ -496,11 +496,15 @@
   }
   /* Прокрученная лента (L1 ставит её к концу) — левый край тает на 24 px: начало не режется посреди слова без
      подсказки (ревью buy r1 design). Маска — от прокрутки самой ленты (scroll-driven), без JS; нет поддержки — без маски */
+  /* в reduce маски нет: scroll-driven анимация для гейта движения — «идущая» (D102, motion.spec); работать она начала
+     с шагом 8 postbuild — до него lightningcss ломал декларацию */
   @supports (animation-timeline: scroll()) {
-    .crumbs ol {
-      mask-image: linear-gradient(90deg, transparent, var(--ink-900) var(--crumbs-fade));
-      animation: crumbs-fade linear both;
-      animation-timeline: scroll(self inline);
+    @media (prefers-reduced-motion: no-preference) {
+      .crumbs ol {
+        mask-image: linear-gradient(90deg, transparent, var(--ink-900) var(--crumbs-fade));
+        animation: crumbs-fade linear both;
+        animation-timeline: scroll(self inline);
+      }
     }
   }
   @property --crumbs-fade {
