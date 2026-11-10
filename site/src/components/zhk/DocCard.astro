@@ -5,7 +5,6 @@
 // главное действие: Secondary S (40, зона 48), не строка 25 px. tile с `href` — заголовок-растяжка на документ T14
 // (`#{id}` у full): в snap-ленте B10 всегда есть фокусируемое (axe scrollable-region-focusable, ревью r1 P0), PDF — вторым.
 import { tp } from '~/lib/typograf';
-import { hasIcon } from '../ui/icons';
 import ExtLink from '../ui/ExtLink.astro';
 import Icon from '../ui/Icon.astro';
 import { SEP } from './data';
@@ -20,11 +19,10 @@ interface Props {
 }
 const { doc, variant = 'tile', hLevel = 3, href } = Astro.props;
 const H = `h${hLevel}` as 'h3' | 'h4';
-const ICON = hasIcon('file-check') ? 'file-check' : 'layers'; // TODO(media): file-check — в спрайте 95
 ---
 
 <li class:list={['docs__card', `docs__card--${variant}`]} id={variant === 'full' ? doc.id : undefined}>
-  {variant !== 'row' && <Icon name={ICON} />}
+  {variant !== 'row' && <Icon name="file-check" />}
   <H class="docs__title">
     {href ? (
       <a class="docs__link" href={href}>

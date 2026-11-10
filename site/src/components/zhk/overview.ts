@@ -4,12 +4,12 @@
 import { finishLabel, getCatalog } from '~/lib/catalog/load';
 import { zhkStage } from '~/lib/catalog/status';
 import { buildingsOf, getQueueLegal, lotStats, lotsOf, plansOf, poiOf, publishedOffers } from '~/lib/catalog/indexes';
-import { areaRange, dateText, dayMonth, fromMln, mln, NBSP, quarterText } from '~/lib/format';
+import { areaRange, dateLegal, dayMonth, fromMln, mln, NBSP, quarterText } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
 import { facetLabel, ifPublished } from '~/lib/published';
 import { url, type Tip } from '~/lib/routes';
 import type { Poi, ProjectId, Promo, ViewId, ZhkView } from '~/types/catalog';
-import { byHighway, finishWith, portfolio, quartersText, queueReady, SEP, zhkHorizon } from './data';
+import { byHighway, finishWith, houseForms, portfolio, quartersText, queueReady, SEP, zhkHorizon } from './data';
 
 /** Текст с ценами: строки — как есть, `{price}` — `<span data-price>` (D105, [price-attr]) */
 export type Part = string | { price: number; text: string };
@@ -78,9 +78,10 @@ export interface HeroFacts {
   count?: number;
 }
 /** Факты hero: sale — «от … · N в продаже»; built — «Сдан в {год} · ДКП · …»; presale — «Цена со старта продаж от …» */
-export function heroFacts(z: ZhkView, builtYear?: string): HeroFacts {
+/** `builtYears` — «2022 и 2024»: все годы ввода сданного ЖК (builtYears() data.ts) */
+export function heroFacts(z: ZhkView, builtYears?: string): HeroFacts {
   if (z.saleState === 'presale') return { parts: z.priceFrom === null ? [] : [`Цена со старта продаж${NBSP}`, money(z.priceFrom)] };
-  const head = z.saleState === 'built' && builtYear ? [`Сдан в ${builtYear}${SEP}ДКП${SEP}`] : [];
+  const head = z.saleState === 'built' && builtYears ? [`Сдан в ${builtYears}${SEP}ДКП${SEP}`] : [];
   return { parts: [...head, ...(z.priceFrom === null ? [] : [money(z.priceFrom), SEP])], count: z.counts.free };
 }
 
@@ -93,6 +94,25 @@ export function heroStage(z: ZhkView): { kind: 'neutral' | 'ok' | 'brand'; icon?
     return { kind: 'brand', text: `Старт продаж ${dayMonth(z.salesStart)}`, after: SALES_OPEN_SHORT, date: z.salesStart };
   const qs = queueReady(z).map((q) => q.quarter);
   return { kind: 'neutral', icon: 'hard-hat', text: qs.length ? `Ввод — ${quartersText(qs)}` : 'Строится' };
+}
+
+/**
+ * Символов имени ЖК, что помещаются строкой плиты hero ≥ 64em: кегль H1 там — 14,5cqi, строка ≈ 6,9 em; замер SS4
+ * (ревью r3 design P2-2): «Тихий затон» … «Старые липы» (11 знаков) — 6,2–6,6 em, «Сосновая гряда» (14) — 7,5 em
+ */
+export const H1_NAME_FIT = 12;
+/**
+ * H1 hero T03 «ЖК «Ольховый яр»» (ревью r3 design P2-2, Решение 30): перенос — после «ЖК» (обычный пробел), имя целиком
+ * (U+00A0 внутри), если помещается строкой плиты ≥ 64em; длиннее — переносится между словами, но последнее слово ≤ 3
+ * букв не уходит «сиротой». Ниже 64em имя помещается всегда — там его держит `white-space: nowrap` (hero.css).
+ */
+export function h1Zhk(main: string): { lead: string; name: string } | null {
+  const m = /^(.*?)[\s\u00a0]*(«[^»]+»)\s*$/u.exec(main);
+  if (!m?.[1]) return null;
+  const words = m[2]!.slice(1, -1).split(/[\s\u00a0]+/u);
+  const whole = words.join(' ').length <= H1_NAME_FIT;
+  const name = words.map((w, i) => (i === 0 ? w : `${whole || [...w].length <= 3 ? NBSP : ' '}${w}`)).join('');
+  return { lead: m[1], name: `«${name}»` };
 }
 
 // ── presale до и после старта продаж (D83, 70 §70.3.5, §70.6.4 п. 2): в SSR — обе версии, data-before / data-after ──
@@ -108,30 +128,22 @@ export interface Versions {
   /** Дата переключения — salesStart (L0: started-{yyyymmdd}) */
   date: string;
 }
+/** B14 (подпись зала D9, H2 до и после старта) — у LeadFinal convert */
 export interface PresaleCopy {
   /** Лид B03 «Планировки» */
   plans: Versions;
-  /** Подпись демонстрационного зала B14 (D9: со {salesStart}) */
-  showroom: Versions;
-  /** H2 B14: до — лист ожидания, после — офис продаж и [Перезвоните мне] */
-  final: Versions;
 }
 /** Тексты presale с датой старта; без даты — null (до- и после-версий нет, текст нейтральный) */
 export function presaleCopy(z: Pick<ZhkView, 'saleState' | 'salesStart'>): PresaleCopy | null {
   if (z.saleState !== 'presale' || !z.salesStart) return null;
   const date = z.salesStart;
-  const on = dateText(date);
+  const on = dateLegal(date);
   const v = (before: string, after: string): Versions => ({ before, after, date });
   return {
     plans: v(
       `Цены со старта продаж. Квартиры начнём бронировать со старта — ${on}: оставьте номер, и мы сообщим первыми.`,
       `${SALES_OPEN}.`,
     ),
-    showroom: v(
-      `Покажем макет, материалы и вид с участка. Квартиры начнём бронировать со старта продаж — ${on}.`,
-      `Покажем макет, материалы и вид с участка. ${SALES_OPEN}.`,
-    ),
-    final: v('Узнать о старте продаж первым', SALES_OPEN),
   };
 }
 
@@ -201,7 +213,8 @@ export function aptLead(z: ZhkView): Part[] {
     return ['Сейчас свободных квартир нет — перезвоним, когда появятся.'];
   const what = lotsWhat(s.count, z.counts.freeTownhouses);
   // тире — к цене (U+00A0): «— площадью» не начинает строку; площади — свободных лотов areaRange, как saleArea() ZhkCard
-  return [`${what} в продаже `, money(s.min), `${NBSP}— площадью ${areaRange(s.Smin, s.Smax)}. Цены на ${dateText(s.asOf)}.`];
+  // дата цен — в Dp рядом («Цены на … года, не оферта»): в лиде не повторяем (ревью r3 spec P2-4)
+  return [`${what} в продаже `, money(s.min), `${NBSP}— площадью ${areaRange(s.Smin, s.Smax)}.`];
 }
 
 /** B03 presale: 6 планировок по возрастанию цены → T06 */
@@ -218,7 +231,6 @@ export interface HouseRow {
   line: string;
   chess: string | null;
 }
-const HOUSE_FORMS = ['дом', 'дома', 'домов'] as const;
 /** Голова диапазона: «Корпуса», «Дома», «Блоки» (по первому слову имени «Корпус 4», «Дом 1», «Блок Т2») */
 const MANY: Record<string, string> = { Корпус: 'Корпуса', Дом: 'Дома', Блок: 'Блоки' };
 type Building = ReturnType<typeof buildingsOf>[number];
@@ -266,7 +278,7 @@ export function housesText(z: ZhkView): string {
   const bs = buildingsOf(z.id);
   const houses = bs.filter((b) => b.kind === 'house').length;
   const blocks = bs.length - houses;
-  const h = plural(houses, z.format === 'club' ? HOUSE_FORMS : FORMS.building);
+  const h = plural(houses, houseForms(z.id));
   return blocks ? `${h} и ${plural(blocks, ['блок', 'блока', 'блоков'])} таунхаусов` : h;
 }
 
@@ -289,6 +301,8 @@ export interface PoiRow {
   name: string;
   /** «15 мин пешком» · «12 мин на машине» · «рядом» */
   time: string;
+  /** Время без способа: «15 мин» · «рядом» — во фразах, где способ уже назван («Пешком — сад (4 мин)») */
+  dur: string;
   mins: number;
   walk: boolean;
 }
@@ -296,19 +310,20 @@ export function poiRows(zhk: ProjectId): PoiRow[] {
   return poiOf(zhk).map((p) => {
     const walk = p.walkMin !== undefined;
     const mins = p.walkMin ?? p.driveMin ?? 0;
-    const time = walk ? (mins === 0 ? 'рядом' : `${mins}${NBSP}мин пешком`) : `${mins}${NBSP}мин на${NBSP}машине`;
-    return { id: p.id, kind: p.kind, kindLabel: POI_LABEL[p.kind], name: p.name, time, mins, walk };
+    const dur = walk && mins === 0 ? 'рядом' : `${mins}${NBSP}мин`;
+    const time = walk ? (mins === 0 ? dur : `${dur} пешком`) : `${dur} на${NBSP}машине`;
+    return { id: p.id, kind: p.kind, kindLabel: POI_LABEL[p.kind], name: p.name, time, dur, mins, walk };
   });
 }
 /** Источник оценок: дата и метод POI (одна на ЖК) */
 export const poiSource = (zhk: ProjectId) => {
   const s = poiOf(zhk)[0]?.source;
-  return s ? `${s.title}, ${s.method}, ${dateText(s.asOf)}` : '';
+  return s ? `${s.title}, ${s.method}, ${dateLegal(s.asOf)}` : '';
 };
 /** «Яндекс Карты, вт–чт, медиана 4 недель, 7:30 и 19:00 — оценка на 29 октября 2026, не гарантия» (B06, T12): дата — своя
  *  у оценки дороги (`minsToMkad.asOf`, 70 §70.7; ревью data r3), не дата POI */
 export const roadNote = (z: Pick<ZhkView, 'minsToMkad'>) =>
-  `${z.minsToMkad.method.replace(/\s*\(оценка\)$/u, '')}${NBSP}— оценка на ${dateText(z.minsToMkad.asOf)}, не гарантия`;
+  `${z.minsToMkad.method.replace(/\s*\(оценка\)$/u, '')}${NBSP}— оценка на ${dateLegal(z.minsToMkad.asOf)}, не гарантия`;
 
 // ── B12 «Другие проекты»: 2–3 ЖК, сначала того же класса (50 §50.12) ──
 
@@ -340,15 +355,16 @@ const near = (zhk: ProjectId, kinds: readonly Poi['kind'][]) =>
 function readyAnswer(z: ZhkView): string {
   const qs = z.queues.map((id) => getQueueLegal(id));
   if (z.saleState === 'built') {
-    const rves = qs.flatMap((q) => (q.rve ? [`№${NBSP}${q.rve.number} от ${dateText(q.rve.date)}`] : []));
-    return `Дома уже введены в эксплуатацию (разрешения ${rves.join(', ')}). Квартиры продаём по договору купли-продажи, ключи — сразу после сделки.`;
+    const rves = qs.flatMap((q) => (q.rve ? [`№${NBSP}${q.rve.number} от ${dateLegal(q.rve.date)}`] : []));
+    // «разрешение» — по числу разрешений (у СЛ одно на оба корпуса, ревью r3 spec P2-4)
+    return `Дома уже введены в эксплуатацию (${rves.length > 1 ? 'разрешения' : 'разрешение'} ${rves.join(', ')}). Квартиры продаём по договору купли-продажи, ключи — сразу после сделки.`;
   }
   const many = qs.length > 1;
   const lines = qs.map(
     (q) =>
       `${many ? `${q.n}-я очередь — ` : ''}ввод ${quarterText(q.readyQuarter)}${q.keysByDdu ? `, передача ключей по ДДУ — ${quarterText(q.keysByDdu)}` : ''}`,
   );
-  const tail = z.saleState === 'presale' && z.salesStart ? ` Старт продаж — ${dateText(z.salesStart)}.` : '';
+  const tail = z.saleState === 'presale' && z.salesStart ? ` Старт продаж — ${dateLegal(z.salesStart)}.` : '';
   const concept = z.conceptQueues.length ? ' 2-я очередь — на стадии проектирования, продажи не ведутся.' : '';
   return `Срок ввода — по проектной декларации: ${lines.join('; ')}.${concept}${tail}`;
 }
@@ -366,14 +382,14 @@ function finishAnswer(z: ZhkView): string {
 function priceAnswer(z: ZhkView): Part[] {
   // FAQ попадает и в FAQPage (JSON-LD без версий до/после): presale — без будущего времени, дата — фактом (D83)
   if (z.saleState === 'presale') {
-    const start = z.salesStart ? `Бронь — со старта продаж, ${dateText(z.salesStart)}.` : 'Бронь — со старта продаж.';
+    const start = z.salesStart ? `Бронь — со старта продаж, ${dateLegal(z.salesStart)}.` : 'Бронь — со старта продаж.';
     return z.priceFrom === null
       ? [`Цены — со старта продаж. ${start}`]
-      : [`Цены со старта продаж — `, money(z.priceFrom), ` на ${dateText(asOf())}. ${start} Цена одна при любом способе оплаты.`];
+      : [`Цены со старта продаж — `, money(z.priceFrom), ` на ${dateLegal(asOf())}. ${start} Цена одна при любом способе оплаты.`];
   }
   if (z.priceFrom === null || z.priceTo === null) return ['Сейчас свободных квартир нет. Перезвоним, когда появятся.'];
   return [
-    `${freeWhat(z)} в продаже на ${dateText(asOf())}: `,
+    `${freeWhat(z)} в продаже на ${dateLegal(asOf())}: `,
     money(z.priceFrom),
     ' до ',
     { price: z.priceTo, text: `${mln(z.priceTo)}${NBSP}млн${NBSP}₽` },
@@ -386,7 +402,7 @@ function buyAnswer(z: ZhkView): string {
   if (z.saleState === 'built')
     return 'По договору купли-продажи: полной оплатой, в ипотеку или с обменом вашей квартиры. Бронь бесплатная, ключи — после сделки.';
   if (z.saleState === 'presale')
-    return `Бронь — со старта продаж${z.salesStart ? `, ${dateText(z.salesStart)}` : ''}; покупка — по ДДУ с оплатой через эскроу-счёт. В демонстрационном зале — макет, материалы и вид с участка: запишитесь на показ.`;
+    return `Бронь — со старта продаж${z.salesStart ? `, ${dateLegal(z.salesStart)}` : ''}; покупка — по ДДУ с оплатой через эскроу-счёт. В демонстрационном зале — макет, материалы и вид с участка: запишитесь на показ.`;
   return 'По договору участия в долевом строительстве, оплата — через эскроу-счёт в банке. Способы — полная оплата, ипотека, рассрочка от застройщика и обмен квартиры; их можно сочетать. Бронь бесплатная.';
 }
 
@@ -401,7 +417,7 @@ export function zhkFaq(z: ZhkView): FaqQa[] {
     {
       q: `Сколько ехать от ${n} до МКАД?`,
       a: [
-        `${z.km}${NBSP}км ${byHighway(z.highway)}: утром около ${z.minsToMkad.am}${NBSP}мин, вечером — около ${z.minsToMkad.pm}. Это оценка по Яндекс Картам на ${dateText(z.minsToMkad.asOf)}, не гарантия.`,
+        `${z.km}${NBSP}км ${byHighway(z.highway)}: утром около ${z.minsToMkad.am}${NBSP}мин, вечером — около ${z.minsToMkad.pm}. Это оценка по Яндекс Картам на ${dateLegal(z.minsToMkad.asOf)}, не гарантия.`,
       ],
     },
     {

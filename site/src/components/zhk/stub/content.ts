@@ -8,7 +8,7 @@ import { FORMS, plural, pluralForm } from '~/lib/plural';
 import { tp } from '~/lib/typograf';
 import type { ProjectId } from '~/types/catalog';
 import { zhkById } from '../../layout/chrome-data';
-import { byHighway, finishWith, readyByQueue } from '../data';
+import { byHighway, finishWith, houseForms, readyByQueue } from '../data';
 
 export const ZHK_SECTIONS = ['concept', 'architecture', 'yard', 'finish', 'service'] as const;
 export type ZhkSection = (typeof ZHK_SECTIONS)[number];
@@ -45,7 +45,7 @@ export function zhkText(id: ProjectId): Promise<ZhkText> {
   const f = zhkFacts(id);
   const spec = p.classSpec;
   const club = z.format === 'club';
-  const homes = plural(f.buildings, club ? ['дом', 'дома', 'домов'] : FORMS.building);
+  const homes = plural(f.buildings, houseForms(id));
   const floors = f.floors[0] === f.floors[1] ? `${f.floors[0]}` : `${f.floors[0]}–${f.floors[1]}`;
   const built = z.saleState === 'built';
   const ups = p.finish.upgrades.map((u) => lc(finishLabel(u.id)));

@@ -3,7 +3,7 @@
 // не реальная съёмка»), «Обновлено {date}», полосы ≤ 6 «К1 · 72 % · каркас 9/9» из progress; → T11. Проценты — данные.
 // T01, T03 — eyebrow и «Вся стройка» → T24; на самом T24 — без них (`hub={false}`), свой H2.
 import type { ProjectId } from '~/types/catalog';
-import { dateText, pct } from '~/lib/format';
+import { dateLegal, pct } from '~/lib/format';
 import { manifest } from '~/lib/images';
 import { isPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
@@ -63,7 +63,7 @@ const W = 240;
             )}
             <h3 class="build__name">{hod ? <a href={hod}>ЖК «{z.name}»</a> : <>ЖК «{z.name}»</>}</h3>
             <p class="build__date">
-              Обновлено <time datetime={b.date}>{dateText(b.date)}</time>
+              Обновлено <time datetime={b.date}>{dateLegal(b.date)}</time>
             </p>
             <ul class="build__rows num" role="list">
               {b.rows.map((r) => (

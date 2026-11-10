@@ -4,9 +4,11 @@
 // astro:assets.
 import type { ImgPreset, MediaFrame } from '~/lib/images';
 import { GALLERY_KINDS } from '../layout/chrome-data';
+import { NBSP } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
 import { isNature } from '~/lib/catalog/status';
 import type { ProjectId, ViewId, ZhkView } from '~/types/catalog';
+import SAME_AS from '~/assets/media/same-as.json';
 
 export type Manifest = Readonly<Record<string, MediaFrame>>;
 export type GalleryKind = (typeof GALLERY_KINDS)[number];
@@ -37,11 +39,22 @@ export interface GalleryFrame {
   ai: boolean;
 }
 
-/** Кадры T13 ЖК: мастера (без `~`) с видом галереи, порядок kind 90 §90.15.6, внутри — по id (виды — сторона, полоса) */
-export function galleryFrames(m: Manifest, zhk: ProjectId): GalleryFrame[] {
+/** Пары почти одинаковых видов (media `same-as.json`: двойник → его пара) */
+export type SameAs = Readonly<Record<string, string>>;
+
+/**
+ * Кадры T13 ЖК: мастера (без `~`) с видом галереи, порядок kind 90 §90.15.6, внутри — по id (виды — сторона, полоса).
+ * Двойник из `same-as.json` — без своей плиты, если его пара в галерее того же ЖК: число плиток = `galleryCount()`
+ * каркаса (подменю, description T13) = «Все N» B21 (ревью r3 spec P1-1, chrome-data.ts)
+ */
+export function galleryFrames(m: Manifest, zhk: ProjectId, same: SameAs = SAME_AS): GalleryFrame[] {
   const rank = (k: string) => (GALLERY_KINDS as readonly string[]).indexOf(k);
+  const twin = (id: string) => {
+    const pair = same[id];
+    return !!pair && m[pair]?.zhk === zhk && !pair.includes('~') && rank(m[pair]?.kind ?? '') >= 0;
+  };
   return Object.entries(m)
-    .filter(([id, f]) => !id.includes('~') && f.zhk === zhk && rank(f.kind ?? '') >= 0)
+    .filter(([id, f]) => !id.includes('~') && f.zhk === zhk && rank(f.kind ?? '') >= 0 && !twin(id))
     .map(([id, f]) => ({
       id,
       kind: f.kind as GalleryKind,
@@ -184,7 +197,7 @@ export const LIGHTBOX: ImgPreset = { name: 'lightbox', sizes: '100vw', q: 42, so
 export function galleryText(
   z: Pick<ZhkView, 'name'>,
   frames: readonly GalleryFrame[],
-): { count: string; rest: string; lead: string; body: string; hint: string } {
+): { count: string; rest: string; lead: string; body: string; hint: string; hintTouch: string } {
   const parts = rubricsOf(frames).map((r) => r.label.toLowerCase());
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} и ${parts.at(-1)}` : (parts[0] ?? '');
   // лид: < 37.5em виден только count («16 изображений» — кадры выше в 1Э, рубрики и так в чипах), rest — шире
@@ -198,7 +211,9 @@ export function galleryText(
       'Это визуализации проекта, их создала нейросеть по архитектурному проекту: облик фасадов, материалы и благоустройство в построенном доме могут отличаться.',
       'Вид из окон показан по сторонам дома и высоте этажей — у каждой квартиры свой, дальность горизонта указана в её паспорте вида.',
     ].join(' '),
-    // только с JS (html.js): без острова кнопки кадров ничего не делают (20 §20.23)
-    hint: 'Нажмите на изображение, чтобы открыть его крупно, и листайте стрелками, клавишами ← → или свайпом.',
+    // только с JS (html.js): без острова кнопки кадров ничего не делают (20 §20.23). Стрелки — через U+00A0 (не
+    // разводятся переносом); на тач-экране (pointer: coarse) про клавиши — лишнее: короткий вариант (ревью r3 design P2-5)
+    hint: `Нажмите на изображение, чтобы открыть его крупно, и листайте стрелками, клавишами ←${NBSP}→ или свайпом.`,
+    hintTouch: 'Нажмите на изображение и листайте свайпом.',
   };
 }

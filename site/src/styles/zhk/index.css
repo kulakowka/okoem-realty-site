@@ -474,15 +474,18 @@
     font: 500 1.125rem/1.5rem var(--font-sans);
     text-decoration: none;
   }
-  .zhk-geo__name::before {
-    content: '';
-    display: inline-block;
-    inline-size: 10px;
-    block-size: 10px;
+  /* номер пина схемы портфеля — кружок как пин файла: тинт ЖК, обводка и цифра — --zhk-fg */
+  .zhk-geo__n {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
     margin-inline-end: var(--space-2);
+    border: 2px solid var(--zhk-fg);
     border-radius: var(--r-pill);
-    background: var(--zhk-fg);
-    vertical-align: 1px;
+    background: var(--zhk-tint);
+    color: var(--zhk-fg);
+    font: 600 0.8125rem/1 var(--font-sans);
   }
   .zhk-geo__where {
     color: var(--color-text-2);
@@ -678,6 +681,17 @@
   .build__fill {
     fill: var(--pine-700);
   }
+  /* forced-colors не меняет SVG-заливки: pine-700 на чёрном ≈ 2 : 1, яркий остаток читался как готовность (ревью r3
+     design P2-3) */
+  @media (forced-colors: active) {
+    .build__track {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+    .build__fill {
+      fill: CanvasText;
+    }
+  }
   .build__more {
     justify-self: start;
     margin-block-start: var(--space-4);
@@ -712,85 +726,12 @@
     }
   }
 
-  /* ── T02 «Сравнение проектов» (вид кита .data-table, 30 §30.7.5): ЖК — первая колонка (sticky < 37.5em), цена —
-     вторая; 14/20 tnum, строки ≥ 56, низ — chalk-300 ── */
-  /* без поля у скроллера: sticky-колонка прилегает к краю (в поле 6 px из-под неё были видны ячейки); кольцо фокуса
-     региона — внутрь */
-  .zhk-cmp__wrap {
-    overflow-x: auto;
-    max-inline-size: 100%;
-    margin: 0;
-  }
-  .zhk-cmp__wrap:focus-visible {
-    outline-offset: -3px;
-  }
-  .zhk-cmp__table {
-    inline-size: 100%;
-    border-collapse: collapse;
-    font: 400 0.875rem/1.25rem var(--font-sans);
-    font-variant-numeric: tabular-nums;
-  }
-  .zhk-cmp__table :is(th, td) {
-    block-size: 56px;
-    padding: var(--space-2) var(--space-3);
-    border-block-end: 1px solid var(--chalk-300);
-    text-align: start;
-    vertical-align: middle;
-  }
-  .zhk-cmp__table thead th {
-    color: var(--stone-700);
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  .zhk-cmp__table td:nth-child(2),
-  .zhk-cmp__table td:nth-child(3) {
-    text-align: end;
-    white-space: nowrap;
-  }
-  .zhk-cmp__table th[scope='row'] {
-    white-space: nowrap;
-  }
-  @media (width < 37.5em) {
-    .zhk-cmp__table :is(th, td):first-child {
-      position: sticky;
-      inset-inline-start: 0;
-      z-index: 1;
-      background: var(--color-surface-alt);
-      box-shadow: inset -1px 0 var(--chalk-300); /* край колонки — подсказка скролла */
-    }
-  }
-  .zhk-cmp__legal {
-    display: grid;
-    gap: var(--space-2);
-    margin-block-start: var(--space-5);
-  }
-  /* имя ЖК — ссылка 18 px высотой: зона касания +4 px со всех сторон (D102, ревью r1 design P2-26) */
-  .zhk-cmp__table th[scope='row'] a {
-    position: relative;
-    color: inherit;
-    font-weight: 500;
-  }
-  .zhk-cmp__table th[scope='row'] a::before {
-    content: '';
-    position: absolute;
-    inset: -4px;
-  }
+  /* ── Заглушки блоков соседей на T01/T03 (TODO: buy, content) ── */
+  /* B14 LeadFinal convert на dark: подпись зала (--color-text-2) не переопределена поверхностью — до правки convert/core */
+  .zhk-b14 {
+    --color-text-2: var(--night-muted);
 
-  /* ── Заглушки блоков соседей на T01/T02 (TODO: buy, content, convert) ── */
-  .zhk-quiz__in {
-    display: grid;
-    justify-items: start;
-    gap: var(--space-4);
-  }
-  .zhk-quiz__in h2,
-  .zhk-quiz__text {
-    margin: 0;
-  }
-  .zhk-quiz__text {
-    color: var(--color-text-2);
-    font-size: var(--fs-lead);
-    line-height: var(--lh-lead);
-    max-inline-size: var(--measure);
+    display: contents;
   }
   .zhk-buy__ways {
     display: grid;
@@ -933,37 +874,6 @@
     color: var(--color-text-2);
     max-inline-size: var(--measure);
   }
-  .zhk-office__grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-8);
-  }
-  .zhk-office__card p {
-    margin: 0 0 var(--space-2);
-  }
-  .zhk-office__name {
-    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
-  }
-  .zhk-office__addr,
-  .zhk-office__hours {
-    color: var(--color-text-muted); /* --color-text-2 на dark не переопределён (30 §30.3.1) */
-  }
-  .zhk-office__card a {
-    color: var(--color-text);
-  }
-  .zhk-office__tel {
-    color: inherit;
-    font: 600 1.25rem/1.75rem var(--font-sans);
-  }
-  .zhk-office__form {
-    padding: var(--space-6);
-    border-radius: var(--r-card);
-    background: var(--chalk-0);
-    color: var(--ink-900);
-  }
-  .zhk-office__form a {
-    color: var(--pine-700);
-  }
   @media (width >= 64em) {
     .zhk-faq__grid {
       grid-template-columns: 5fr 7fr;
@@ -971,16 +881,6 @@
     }
     .zhk-faq__grid > header {
       padding-inline-end: var(--space-7);
-    }
-    .zhk-office__grid {
-      grid-template-columns: 5fr 7fr;
-      gap: var(--gutter);
-    }
-    .zhk-office__card {
-      padding-inline-end: var(--space-7);
-    }
-    .zhk-office__form {
-      padding: var(--space-8);
     }
   }
 }
@@ -1191,9 +1091,12 @@
     margin-inline-start: var(--space-1);
     vertical-align: -0.15em;
   }
+  /* бейдж «Образец · демо» — одна рамка: строчный рвался на две (B10 на 360, ревью r3 design P2-1) */
   .docs__tag {
+    display: inline-block;
     justify-self: start;
     padding: 0 var(--space-2);
+    white-space: nowrap;
     border: 1px solid var(--color-border-strong);
     border-radius: var(--r-badge);
     font: 500 var(--fs-xs) / 1.25rem var(--font-sans);
@@ -1216,20 +1119,9 @@
   .zhk-faq__legal {
     margin-block-start: var(--space-5);
   }
-  .zhk-office__note,
   .zhk-buy__note {
     color: var(--color-text-muted);
     max-inline-size: 44ch;
-  }
-  .zhk-office__acts :is(a, button) {
-    white-space: normal;
-  }
-  .zhk-office__acts {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3) var(--space-6);
-    margin-block-start: var(--space-5);
   }
 
   @media (width >= 37.5em) {

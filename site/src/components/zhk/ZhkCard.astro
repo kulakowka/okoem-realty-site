@@ -14,7 +14,7 @@ import HorizonMeter from '../ui/HorizonMeter.astro';
 import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
 import { stage } from '../layout/nav';
-import { cardModel, SEP, slogan, whereLine, zhkChip, zhkHorizon } from './data';
+import { cardModel, SEP, slogan, whereLine, zhkChip, zhkHorizon, type CardFact } from './data';
 import { ZHK_COMPACT4, ZHK_LIST } from './presets';
 import PromoChip from './PromoChip.astro';
 import StageBadge from './StageBadge.astro';
@@ -44,6 +44,13 @@ const m = variant === 'menu' ? undefined : cardModel(zhk);
 // Акция ЖК — ссылка-чип на правила (70 §70.6.3, ст. 9): одна, идущая или ближайшая (`zhkChip`); после end её прячет
 // предохранитель D83 (страница передаёт end в Base dates.end — offerEnds())
 const chip = variant === 'menu' ? undefined : zhkChip(zhk.id, dated);
+/** Атрибуты факта: цена и счётчик — с data-queue (предохранитель цен D69) */
+const data = (f: CardFact) =>
+  f.price !== undefined
+    ? { 'data-price': f.price, 'data-queue': m?.queues }
+    : f.count !== undefined
+      ? { 'data-count': f.count, 'data-queue': m?.queues }
+      : {};
 ---
 
 {variant === 'menu' ? (
@@ -74,29 +81,11 @@ const chip = variant === 'menu' ? undefined : zhkChip(zhk.id, dated);
         {variant !== 'compact' && <HorizonMeter view={zhkHorizon(zhk.id).main} variant="line" />}
         {variant !== 'compact' && m.queuesLine && <p class="zhk-card__queues">{m.queuesLine}</p>}
         <p class:list={['zhk-card__facts', 'num', zhk.saleState === 'presale' && 'zhk-card__facts--stack']}>
-          {m.facts.map((f, i) => (
-            <>
-              {i > 0 && <span class="zhk-card__sep">{SEP}</span>}
-              {f.price !== undefined && f.lead ? (
-                <span>
-                  {`${f.lead} `}
-                  <span data-price={f.price} data-queue={m.queues}>
-                    {tp(f.text)}
-                  </span>
-                </span>
-              ) : f.price !== undefined ? (
-                <span data-price={f.price} data-queue={m.queues}>
-                  {tp(f.text)}
-                </span>
-              ) : f.count !== undefined ? (
-                <span data-count={f.count} data-queue={m.queues}>
-                  {tp(f.text)}
-                </span>
-              ) : (
-                <span>{tp(f.text)}</span>
-              )}
-            </>
-          ))}
+          {/* массив, а не фрагмент: пробел-узел между фактом и «·» с U+00A0 давал двойной пробел (ревью r3 spec P2-6) */}
+          {m.facts.map((f, i) => [
+            i > 0 && <span class="zhk-card__sep">{SEP}</span>,
+            f.lead ? <span>{[`${f.lead} `, <span {...data(f)}>{tp(f.text)}</span>]}</span> : <span {...data(f)}>{tp(f.text)}</span>,
+          ])}
         </p>
       </div>
       {variant === 'compact' ? (

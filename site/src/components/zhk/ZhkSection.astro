@@ -61,7 +61,7 @@ const gallery = href ? { href, ids: new Set(galleryFrames(manifest, zhk).map((f)
     <dl class="zhk-txt__spec">
       {spec.map((r) => (
         <div>
-          <dt>{r.dt}</dt>
+          <dt>{tp(r.dt)}</dt>
           <dd class="num">{tp(r.dd)}</dd>
         </div>
       ))}

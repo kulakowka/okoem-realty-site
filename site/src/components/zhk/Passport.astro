@@ -29,7 +29,7 @@ const hid = `pass-${zhk.id}`;
     <dl class="pass__rows">
       {p.rows.map((r) => (
         <div>
-          <dt>{r.dt}</dt>
+          <dt>{tp(r.dt)}</dt>
           <dd>{tp(r.dd)}</dd>
         </div>
       ))}

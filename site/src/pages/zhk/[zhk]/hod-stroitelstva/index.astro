@@ -16,14 +16,14 @@ import Disclaimer from '~/components/ui/Disclaimer.astro';
 import ExtLink from '~/components/ui/ExtLink.astro';
 import Img from '~/components/ui/Img.astro';
 import SectionHeader from '~/components/ui/SectionHeader.astro';
-import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { zhkBySlug } from '~/components/layout/chrome-data';
 import { groupRows, monthsOf, pctRange, queuesBuild, readyLine } from '~/components/zhk/construction';
 import { SEP } from '~/components/zhk/data';
 import { eisgsHref } from '~/components/zhk/docs';
 import { BUILD_LCP, BUILD_WIDE } from '~/components/zhk/presets';
 import { buildFrame } from '~/components/zhk/media';
-import { dateText, pct } from '~/lib/format';
+import { dateLegal, pct } from '~/lib/format';
 import { manifest } from '~/lib/images';
 import { published } from '~/lib/published';
 import { url } from '~/lib/routes';
@@ -63,7 +63,7 @@ const surf = (i: number) => (i % 2 === 0 ? 'surface--alt' : undefined);
           <span class="main">{tp(m.h1.main)}</span>
         </h1>
         <p class="build-meta num">
-          <span>{tp(`Обновлено ${dateText(now.date)}`)}</span>
+          <span>{tp(`Обновлено ${dateLegal(now.date)}`)}</span>
           <span>{tp(upper1(readyLine(queues)))}</span>
         </p>
         <Disclaimer kind="zhk" zhk={z.id} />
@@ -84,7 +84,7 @@ const surf = (i: number) => (i % 2 === 0 ? 'surface--alt' : undefined);
     <div class="container build-now__grid">
       <header class="build-now__head">
         <h2 id="hod-now">Готовность корпусов</h2>
-        <p class="zhk-note">{tp(`По данным застройщика на ${dateText(now.date)}`)}</p>
+        <p class="zhk-note">{tp(`По данным застройщика на ${dateLegal(now.date)}`)}</p>
       </header>
       {now.media && (
         <figure class="build-now__cover">
@@ -128,7 +128,7 @@ const surf = (i: number) => (i % 2 === 0 ? 'surface--alt' : undefined);
           <header class="build-month__head">
             <h2 id={hid}>{tp(mo.title)}</h2>
             <p class="zhk-note">
-              <time datetime={mo.date}>{tp(dateText(mo.date))}</time>
+              <time datetime={mo.date}>{tp(dateLegal(mo.date))}</time>
             </p>
           </header>
           {frame && (
@@ -166,5 +166,5 @@ const surf = (i: number) => (i % 2 === 0 ? 'surface--alt' : undefined);
     </div>
   </section>
 
-  <OfficeBlock title="Новости «Окоёма»" form="subscribe" surface="dark" zhk={z} eyebrow={false} />
+  <LeadFinal form="subscribe" heading="Новости «Окоёма»" zhk={z.id} surface="dark" />
 </Base>

@@ -31,14 +31,15 @@ import PromoChip from '~/components/zhk/PromoChip.astro';
 import BuyBlock from '~/components/zhk/stub/BuyBlock.astro';
 import OffersBlock from '~/components/zhk/stub/OffersBlock.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
-import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { zhkText } from '~/components/zhk/stub/content';
 import { zhkBySlug } from '~/components/layout/chrome-data';
 import { lastBuild } from '~/components/zhk/construction';
-import { chipStarts, offerEnds, salesStarts, zhkChip } from '~/components/zhk/data';
+import { builtYears, chipStarts, offerEnds, salesStarts, zhkChip } from '~/components/zhk/data';
 import { keyDocs } from '~/components/zhk/docs';
 import { stripFrames, galleryFrames } from '~/components/zhk/gallery';
 import {
+  h1Zhk,
   heroFacts,
   heroStage,
   offersOf,
@@ -49,14 +50,12 @@ import {
   zhkFaq,
   type T03Block,
 } from '~/components/zhk/overview';
-import { zhkFacts } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
 import { jpeg, manifest } from '~/lib/images';
 import { published } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
-import { NBSP } from '~/lib/format';
 import { tp } from '~/lib/typograf';
 import type { LeadContext } from '~/types/contracts';
 
@@ -77,12 +76,10 @@ const ctx: LeadContext = { zhk: z.id };
 const text = await zhkText(z.id);
 const has = (id: string) => !!manifest[id];
 
-// Hero. H1 «ЖК «Тихий затон»»: внутри имени ЖК — обычный пробел (каркас делает имя неразрывным для футера и меню): на
-// плите 5/12 ≥ 80em имя целиком шире строки и вылезало на кадр; «ЖК «» — к имени неразрывно
-const h1Name = (s: string) => s.replace(/«[^»]+»/u, (q) => q.replaceAll(NBSP, ' '));
+// Hero. H1 «ЖК / «Ольховый яр»»: перенос после «ЖК», имя — целиком, если помещается строкой плиты (h1Zhk, Решение 30)
+const h1 = h1Zhk(tp(m.h1.main));
 const stage = heroStage(z);
-const builtYear = zhkFacts(z.id).builtDates.toSorted().at(-1)?.slice(0, 4);
-const facts = heroFacts(z, builtYear);
+const facts = heroFacts(z, builtYears(z.id)); // все годы ввода: «Сдан в 2022 и 2024» (СГ), как паспорт и T24
 const promo = zhkChip(z.id);
 const caption = z.conceptQueues.length ? manifest[`${z.id}-EXT`]?.caption : undefined; // подпись D82 (ВЛ)
 
@@ -164,7 +161,7 @@ const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
       )}
     </p>
     <h1 class="hero__h1">
-      <span class="main">{h1Name(tp(m.h1.main))}</span>
+      <span class="main">{h1 ? [`${h1.lead} `, <span class="hero__h1-name">{h1.name}</span>] : tp(m.h1.main)}</span>
     </h1>
     <p class="hero__where">{tp(whereHero(z))}</p>
     {(facts.parts.length > 0 || facts.count !== undefined) && (
@@ -197,7 +194,8 @@ const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
               </Button>
             )}
           </span>
-          <Button variant="secondary" href={url.plans(z)}>
+          {/* ссылка (D97) — Tertiary: с ◀ «Сообщить о старте продаж» встаёт в ряд на плите ≥ 64em (ревью r3 design P2-6б) */}
+          <Button variant="tertiary" href={url.plans(z)}>
             Планировки и цены
           </Button>
         </>
@@ -254,11 +252,9 @@ const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
   <DocsBlock zhk={z} surface={s('B10')} line={false} />
   <Others zhk={z} surface={s('B12')} />
   <FaqBlock items={faq} zhk={z} surface={s('B13')} more="Ещё вопросы о покупке" line={false} />
-  <OfficeBlock
-    title={presale ? 'Узнать о старте продаж первым' : 'Запись на показ'}
-    form={presale ? 'waitlist' : 'viewing'}
-    surface="dark"
-    zhk={z}
-    line={false}
-  />
+  {/* TODO(convert): .lead-final__sub (подпись зала D9) на dark — --color-text-2 ink-800 на pine-900 (≈ 1,3 : 1); до правки
+      convert/core обёртка (display: contents) задаёт --color-text-2 тёмной поверхности */}
+  <div class="zhk-b14">
+    <LeadFinal form={presale ? 'waitlist' : 'viewing'} zhk={z.id} surface="dark" />
+  </div>
 </Base>

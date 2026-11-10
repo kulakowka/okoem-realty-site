@@ -7,6 +7,7 @@
 // запись» (viewing inline на dark — шаблон tpl-lead-viewing не нужен, 20 §20.2.1). Бар zhk; кадры и ширины — как T01.
 import Base from '~/layouts/Base.astro';
 import '~/styles/zhk/critical/text.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/t02.css';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Button from '~/components/ui/Button.astro';
@@ -16,7 +17,7 @@ import ZhkCard from '~/components/zhk/ZhkCard.astro';
 import Compare from '~/components/zhk/Compare.astro';
 import GeoBlock from '~/components/zhk/GeoBlock.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
-import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { chipStarts, offerEnds, portfolio, salesStarts } from '~/components/zhk/data';
 import { lotsWhat } from '~/components/zhk/overview';
 import { url } from '~/lib/routes';
@@ -97,5 +98,5 @@ const states = new Set(list.map((z) => z.saleState));
   <Compare list={list} />
   <GeoBlock />
   <FaqBlock refs={[2, 29, 38]} surface="alt" />
-  <OfficeBlock title="Запись на показ" form="viewing" surface="dark" />
+  <LeadFinal form="viewing" heading="Запись на показ" surface="dark" />
 </Base>

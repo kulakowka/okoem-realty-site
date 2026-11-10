@@ -15,7 +15,7 @@ import Disclaimer from '~/components/ui/Disclaimer.astro';
 import ExtLink from '~/components/ui/ExtLink.astro';
 import SectionHeader from '~/components/ui/SectionHeader.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
-import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { zhkBySlug } from '~/components/layout/chrome-data';
 import { SEP } from '~/components/zhk/data';
 import { locationOf, poiTag } from '~/components/zhk/location';
@@ -170,11 +170,9 @@ const { intro, road, nature, daily, transport, note } = loc.text;
   </section>
 
   <FaqBlock refs={[27]} eyebrow={false} />
-  <OfficeBlock
-    title={presale ? 'Узнать о старте продаж первым' : 'Запись на показ'}
-    form={presale ? 'waitlist' : 'viewing'}
-    surface="dark"
-    zhk={z}
-    eyebrow={false}
-  />
+  {/* TODO(convert): .lead-final__sub (подпись зала D9) на dark — --color-text-2 ink-800 на pine-900 (≈ 1,3 : 1); до правки
+      convert/core обёртка (display: contents) задаёт --color-text-2 тёмной поверхности */}
+  <div class="zhk-b14">
+    <LeadFinal form={presale ? 'waitlist' : 'viewing'} zhk={z.id} surface="dark" />
+  </div>
 </Base>

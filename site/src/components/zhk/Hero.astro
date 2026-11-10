@@ -9,6 +9,7 @@ import { IMG, manifest } from '~/lib/images';
 import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
 import { focusX, focusY, videoOf } from './media';
+import { HERO_ZHK } from './presets';
 
 interface Props {
   /** Кадр манифеста: `vl-EXT` */
@@ -22,7 +23,7 @@ interface Props {
   stage?: ZhkView['saleState'];
 }
 const { frame, variant, video = false, badge, stage } = Astro.props;
-const preset = variant === 'home' ? IMG.heroHome : IMG.heroZhk;
+const preset = variant === 'home' ? IMG.heroHome : HERO_ZHK;
 // фокус кадра классами (inline style запрещён), по записи кропа, который показывает брейкпоинт (просьба media r1):
 // < 37.5em ~m115 (fy), 37.5–64em ~3x2 вниз (ty: бокс 1,93–2,27 : 1 режет кровлю), ≥ 64em ~21x9 у ЖК, мастер у главной
 // (fx, dy); нет записи кропа — фокус мастера; 50 % — по умолчанию, класса нет

@@ -1,11 +1,11 @@
 ---
 // TODO(buy): заглушка B15 «Особые условия» (20 §20.3, §20.7 блок 14, D54, D83) до OfferCard buy (кадр, promo,
-// [data-ad="offer"] и Do): ≤ 3 акции ЖК — идут, затем скоро; заголовок без чисел → T20; «Начнётся {start}» до старта и
-// «До {end}» после (data-before / data-after), карточка прячется после end. Пусто — блока нет: и в сборке, и после конца
+// [data-ad="offer"] и Do): ≤ 3 акции ЖК — идут, затем скоро; заголовок без чисел → T20; «Начнётся {start:text}» до старта
+// и «Действует до {end:text}» после (70 §70.6.4, data-before / data-after), карточка прячется после end. Пусто — блока нет: и в сборке, и после конца
 // последней акции — корень с data-end = data-before = max(end) (20 §20.3, 70 §70.6.4 п. 1; ревью r1 spec P2-3).
 import type { ZhkView } from '~/types/catalog';
 import { getCatalog } from '~/lib/catalog/load';
-import { dateText } from '~/lib/format';
+import { dateLegal } from '~/lib/format';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import Icon from '../../ui/Icon.astro';
@@ -44,11 +44,11 @@ const last = offers
               <span>{tp(o.title)}</span>
               {o.start > asOf ? (
                 <span class="zhk-offers__when">
-                  <span data-before={o.start}>{tp(`Начнётся ${dateText(o.start)}`)}</span>
-                  <span data-after={o.start}>{tp(`До ${dateText(o.end)}`)}</span>
+                  <span data-before={o.start}>{tp(`Начнётся ${dateLegal(o.start)}`)}</span>
+                  <span data-after={o.start}>{tp(`Действует до ${dateLegal(o.end)}`)}</span>
                 </span>
               ) : (
-                <span class="zhk-offers__when">{tp(`До ${dateText(o.end)}`)}</span>
+                <span class="zhk-offers__when">{tp(`Действует до ${dateLegal(o.end)}`)}</span>
               )}
               <Icon name="arrow-right" />
             </a>

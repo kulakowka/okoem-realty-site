@@ -17,6 +17,14 @@ const FULL = '(min-width:37.5em) calc(100vw - 64px), calc(100vw - 32px)';
 /** 48–64em — колонка 1/2 контейнера (поля 32, gutter 20): T03 «текст | кадр» (ревью r2 design P2-7) */
 const HALF = '(min-width:48em) calc((100vw - 84px) / 2)';
 
+/**
+ * Hero T03 ≥ 64em: кроп `~21x9` (30 §30.17) в боксе, который на 64–100em тянет плита — 1,32–2,08 : 1, а не 21 : 9;
+ * `object-fit: cover` рисует кадр по высоте бокса шириной 1 420–1 860 px при окне 1 024–1 600 (замер 5 ЖК, ВЛ — шире
+ * всех). `sizes` = эта ширина, а не 100vw: при 100vw браузер брал 1280w и растягивал его в 1,15–1,45 раза (мыло и
+ * артефакты AVIF, ревью r3 perf P2-1). С 100em бокс — 21 : 9 (кадр = окно). Кропы, ширины и q — IMG.heroZhk core.
+ */
+export const HERO_ZHK: ImgPreset = { ...IMG.heroZhk, sizes: '(min-width:100em) 100vw, (min-width:64em) 1860px, 100vw' };
+
 /** Стройка T11 и B08 (одна колонка): кадр 7/12 контейнера, не 56vw (ревью r1 perf P2-2: 1080w вместо 720w на 1366) */
 export const BUILD_WIDE: ImgPreset = { ...IMG.construction, sizes: `${col(7)}, ${FULL}` };
 /** LCP T11 (кадр блока 1): AVIF q45 */
@@ -73,10 +81,13 @@ export function textPreset(m: Manifest, id: string, n: 1 | 2, i: 0 | 1, card = f
   };
 }
 
-/** B09 «Фото готового ЖК»: 3 кадра 3:2 в ряд ≥ 64em, ниже — snap-лента (с 37.5em плитка 45 %, ревью r2 perf P2-1) */
+/** ≥ 64em-часть SIZES_3 core: треть контейнера с потолком 459 px с 100em (поля 40 · 64, gutter 24, max 1432) */
+const THIRD = '(min-width:100em) 459px, (min-width:80em) calc((100vw - 176px) / 3), (min-width:64em) calc((100vw - 128px) / 3)';
+/** B09 «Фото готового ЖК»: 3 кадра 3:2 в ряд ≥ 64em (потолок 459 px — на 1920 540w, а не 720w: ревью r3 perf P2-2), ниже —
+ *  snap-лента (с 37.5em плитка 45 %, ревью r2 perf P2-1) */
 export const photoPreset = (m: Manifest, id: string): ImgPreset => ({
   name: 'photo',
-  sizes: `(min-width:64em) calc((100vw - 176px) / 3), ${SNAP_TILE}`,
+  sizes: `${THIRD}, ${SNAP_TILE}`,
   sources: [{ crop: cropFor(m, id, '3x2'), widths: [360, 540, 720, 1080] }],
 });
 

@@ -17,7 +17,7 @@ import DocCard from '~/components/zhk/DocCard.astro';
 import DocsSource from '~/components/zhk/DocsSource.astro';
 import EscrowSteps from '~/components/zhk/stub/EscrowSteps.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
-import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { zhkBySlug } from '~/components/layout/chrome-data';
 import { docGroups, eisgsHref, escrowBank } from '~/components/zhk/docs';
 import { published } from '~/lib/published';
@@ -102,11 +102,9 @@ const surf = (i: number) => (i % 2 === 1 ? 'surface--alt' : undefined);
   />
 
   <FaqBlock refs={[2, 38]} eyebrow={false} surface={blocks % 2 === 1 ? 'alt' : 'base'} />
-  <OfficeBlock
-    title={presale ? 'Узнать о старте продаж первым' : 'Запись на показ'}
-    form={presale ? 'waitlist' : 'viewing'}
-    surface="dark"
-    zhk={z}
-    eyebrow={false}
-  />
+  {/* TODO(convert): .lead-final__sub (подпись зала D9) на dark — --color-text-2 ink-800 на pine-900 (≈ 1,3 : 1); до правки
+      convert/core обёртка (display: contents) задаёт --color-text-2 тёмной поверхности */}
+  <div class="zhk-b14">
+    <LeadFinal form={presale ? 'waitlist' : 'viewing'} zhk={z.id} surface="dark" />
+  </div>
 </Base>

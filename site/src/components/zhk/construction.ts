@@ -1,11 +1,11 @@
 // Стройка complex — B08 (T01, T03, T24), T11, T24 (20 §20.3, §20.13; D47, D95 п. 6): проекция data constructionOf()
 // + корпуса buildingsOf() + очереди queuesOf(). Проценты и стадии — только progress, этапы — STAGE_TEXT data (им же
 // пишет отчёт застройщика в PDF). Кадр месяца — только при записи манифеста (90 §90.15.6): `has(id)` передаёт страница.
-import { andList, buildingsOf, constructionOf, housesText, queuesOf, queuesText, zhkFacts } from '~/lib/catalog/indexes';
+import { buildingsOf, constructionOf, housesText, queuesOf, queuesText } from '~/lib/catalog/indexes';
 import { STAGE_TEXT } from '~/lib/catalog/status';
 import { monthText, NBSP, NDASH, pct, quarterText } from '~/lib/format';
 import type { ConstructionView, ProjectId, ZhkView } from '~/types/catalog';
-import { SEP } from './data';
+import { builtYears, SEP } from './data';
 
 /** Есть ли кадр в манифесте media (страница передаёт `(id) => id in manifest`) */
 export type HasFrame = (id: string) => boolean;
@@ -120,16 +120,6 @@ export interface HubRow {
   /** «ввод по декларации — II и IV кв. 2027» у строящихся */
   sub?: string;
 }
-
-/** Годы ввода сданного ЖК: «2022 и 2024» */
-export const builtYears = (zhk: ProjectId) =>
-  andList([
-    ...new Set(
-      zhkFacts(zhk)
-        .builtDates.toSorted()
-        .map((d) => d.slice(0, 4)),
-    ),
-  ]);
 
 export function hubRow(z: ZhkView, has: HasFrame): HubRow {
   // «Сдан» — в колонке стадии; строка — только год ввода (без «Сдан · сдан в …»)

@@ -154,6 +154,10 @@
     display: contents;
   }
   @media (width < 64em) {
+    /* имя ЖК ниже 64em помещается строкой всегда — перенос только после «ЖК» (h1Zhk, ревью r3 design P2-2) */
+    .hero__h1-name {
+      white-space: nowrap;
+    }
     .hero__stage > * {
       position: absolute;
       inset: calc(var(--hero-media) - 44px) var(--page-margin) auto auto;
@@ -260,7 +264,7 @@
       padding: var(--space-8);
       background: var(--chalk-50);
     }
-    /* ЖК: 6/12 до 80em, 5/12 шире; H1 — по ширине плиты (самое длинное слово «ЖК «Ольховый» не рвётся) */
+    /* ЖК: 6/12 до 80em, 5/12 шире; H1 — по ширине плиты (имя ≤ 12 знаков — строкой, h1Zhk) */
     .hero--zhk .hero__plate {
       grid-column: 1 / 7;
       container-type: inline-size;

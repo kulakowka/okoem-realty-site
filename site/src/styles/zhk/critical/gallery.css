@@ -31,8 +31,18 @@
   .gal__hint {
     margin-block: calc(-1 * var(--space-3)) var(--space-5);
   }
-  html:not(.js) .gal__hint {
+  html:not(.js) .gal__hint,
+  .gal__hint-touch {
     display: none;
+  }
+  /* тач-экран (pointer: coarse): без клавиш — «Нажмите на изображение и листайте свайпом» */
+  @media (pointer: coarse) {
+    .gal__hint-key {
+      display: none;
+    }
+    .gal__hint-touch {
+      display: inline;
+    }
   }
   @media (width < 37.5em) {
     .gal__lede-rest {

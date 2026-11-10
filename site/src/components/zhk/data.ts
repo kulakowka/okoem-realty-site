@@ -2,10 +2,11 @@
 // порядок портфеля, паспорт вида ЖК по полосам, факты карточки, «Где мы строим», подборки (стройка — construction.ts). Компоненты zhk/**
 // читают только отсюда и из каркаса (chrome-data); сырые Lot/Project — нет. ВЛ на сайте — vl-1 (D82).
 import { finishLabel, getCatalog } from '~/lib/catalog/load';
-import { activeOffers, chipOffers, getQueueLegal, lotStats, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
+import { activeOffers, andList, buildingsOf, chipOffers, getQueueLegal, lotStats, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
 import { isNature, promoChip, promoChips } from '~/lib/catalog/status';
 import { areaRange, fromMln, km, NBSP, quarterText } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
+import { locationPins } from '~/lib/plan/location';
 import { facetLabel, published, type Pub } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { ZHK } from '../layout/chrome-data';
@@ -226,6 +227,9 @@ export const whereLine = (z: Pick<ZhkView, 'highway' | 'km'>) => `${z.highway}${
 
 export interface GeoRow {
   zhk: ZhkView;
+  /** Номер пина ЖК на схеме портфеля (`locationPins('portfolio')`, plans): строка и пин — одним номером, не только цветом
+   *  (WCAG 1.4.1, ревью r3 spec P2-7) */
+  n: number;
   where: string;
   am: number;
   /** Направление в Яндекс Картах (демо — шоссе и км, не точка) */
@@ -233,7 +237,14 @@ export interface GeoRow {
 }
 export const mapsHref = (z: Pick<ZhkView, 'highway' | 'km'>) =>
   `https://yandex.ru/maps/?text=${encodeURIComponent(`${z.highway}, ${z.km} км`)}`;
-export const geoRows = (): GeoRow[] => portfolio().map((z) => ({ zhk: z, where: whereLine(z), am: z.minsToMkad.am, maps: mapsHref(z) }));
+export function geoRows(): GeoRow[] {
+  const pins = new Map(locationPins('portfolio').flatMap((p) => (p.zhk && p.n !== null ? [[p.zhk, p.n] as const] : [])));
+  return portfolio().map((z) => {
+    const n = pins.get(z.id);
+    if (n === undefined) throw new Error(`[geo] нет пина ЖК ${z.id} на схеме портфеля`);
+    return { zhk: z, n, where: whereLine(z), am: z.minsToMkad.am, maps: mapsHref(z) };
+  });
+}
 
 // ── Подборки (T01 блок 5, hero-чипы): только опубликованные T16, без чисел ──
 
@@ -365,6 +376,12 @@ export interface Passport {
 
 export const CLASS_LABEL: Record<ZhkView['class'], string> = { business: 'бизнес', business_plus: 'бизнес+', premium: 'премиум' };
 const HOUSE = ['дом', 'дома', 'домов'] as const;
+/** Слово «корпус» или «дом» — по имени Building («Корпус 1» у СЛ, «Дом 1» у СГ), а не по формату ЖК (ревью r3 spec P2-9б):
+ *  паспорт, генплан и «Концепция» говорят тем же словом, что список корпусов и T14 */
+export function houseForms(zhk: ProjectId): readonly [string, string, string] {
+  const first = buildingsOf(zhk).find((b) => b.kind === 'house')?.name ?? '';
+  return /^Дом(?:\s|$)/u.test(first) ? HOUSE : FORMS.building;
+}
 const FLOOR = ['этаж', 'этажа', 'этажей'] as const;
 const range = ([a, b]: readonly [number, number], f: (n: number) => string = String) => (a === b ? f(a) : `${f(a)}–${f(b)}`);
 const dec = (n: number) => (Number.isInteger(n) ? `${n},0` : String(n).replace('.', ','));
@@ -387,17 +404,27 @@ export function natureFact(usp: string): PassportFact {
   return { value: `${m[1]!.trim()}${NBSP}${m[2]}`, label: label.charAt(0).toLowerCase() + label.slice(1) };
 }
 
-/** Паспорт ЖК: числа — zhkFacts() (ВЛ = vl-1, D82); ввод — «Сдан в {год}» или сроки очередей по декларации (не минимум:
- *  у ТЗ и ОЯ 2-я очередь — 62–65 % лотов в продаже, ревью r2 spec P1-2) */
+/** Годы ввода сданного ЖК: «2022 и 2024» (СГ: дома 1–8 — 2022, 9–… — 2024); не сдан — '' */
+export const builtYears = (zhk: ProjectId) =>
+  andList([
+    ...new Set(
+      zhkFacts(zhk)
+        .builtDates.toSorted()
+        .map((d) => d.slice(0, 4)),
+    ),
+  ]);
+
+/** Паспорт ЖК: числа — zhkFacts() (ВЛ = vl-1, D82); ввод — «Сдан в {годы}» (все годы ввода, как T24; ревью r3 spec
+ *  P2-5) или сроки очередей по декларации (не минимум: у ТЗ и ОЯ 2-я очередь — 62–65 % лотов, ревью r2 spec P1-2) */
 export function passportOf(z: ZhkView): Passport {
   const f = zhkFacts(z.id);
-  const houseForms = z.format === 'midrise' ? FORMS.building : HOUSE;
+  const forms = houseForms(z.id);
   const units = f.townhouses ? `${f.units} + ${f.townhouses}` : String(f.units);
   const nature = z.usp.map(natureFact).find((x) => x.label) ?? natureFact(z.usp[0] ?? '');
-  const built = f.builtDates.toSorted().at(-1);
+  const built = builtYears(z.id);
   return {
     facts: [
-      { value: String(f.buildings), label: word(f.buildings, houseForms) },
+      { value: String(f.buildings), label: word(f.buildings, forms) },
       { value: range(f.floors), label: word(f.floors[1], FLOOR) },
       { value: units, label: f.townhouses ? 'квартир и таунхаусов' : word(f.units, FORMS.apartment) },
       { value: ceilingText(f.ceiling), label: 'потолки' },
@@ -407,7 +434,7 @@ export function passportOf(z: ZhkView): Passport {
     rows: [
       { dt: 'Класс', dd: CLASS_LABEL[z.class] },
       { dt: 'Отделка', dd: finishLabel(z.finish) },
-      { dt: 'Ввод', dd: built ? `Сдан в ${built.slice(0, 4)}` : readyPassport(z) },
+      { dt: 'Ввод', dd: built ? `Сдан в ${built}` : readyPassport(z) },
       { dt: 'До МКАД', dd: `${f.minsToMkad.am}${NBSP}мин утром, ${f.minsToMkad.pm}${NBSP}— вечером` },
     ],
   };

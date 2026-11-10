@@ -2,7 +2,8 @@
 // по клику ▶, ≤ 0,9 КБ br. Источники — в <template> (до клика 0 запросов); браузер берёт первый <source> по canPlayType.
 // Автомат idle → playing → ended → playing: 3 цикла → кроссфейд в <picture> (FADE = --dur-5), затем pause().
 // Не предлагается при reduce, saveData и 2g/3g; сбой play() — кнопка прячется. Цель video_play — один раз.
-import { goal } from '../../layout/frame/goal';
+// Цель — событием `goal` без импорта layout/frame/goal: общий модуль с каркасом Rollup выносит в отдельный чанк,
+// и L2 frame растёт сверх D107 (ревью r3 perf P0-1); форма события — та же (frame/goal.ts, lib/metrika.ts).
 
 const FADE = 0.6; // = --dur-5 (40 §40.2): JS токены не читает
 
@@ -50,7 +51,7 @@ customElements.define(
         this.classList.add('is-on'); // кроссфейд — с первого кадра, не с клика
         if (!sent) {
           sent = true;
-          goal('video_play', { id: 'V1' });
+          document.dispatchEvent(new CustomEvent('goal', { detail: { name: 'video_play', params: { id: 'V1' } } }));
         }
       });
       on(v, 'timeupdate', () => {

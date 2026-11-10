@@ -4,7 +4,11 @@ import { NBSP, quarterText } from '~/lib/format';
 import { heroStage } from './overview';
 import { chipOffers, zhkView } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
+import { locationPins } from '~/lib/plan/location';
 import {
+  builtYears,
+  geoRows,
+  houseForms,
   SEP,
   bandLine,
   byHighway,
@@ -233,7 +237,18 @@ describe('«Паспорт»', () => {
     const vl = passportOf(zhkView('vl'));
     expect(vl.facts[2]).toEqual({ value: '90 + 12', label: 'квартир и таунхаусов' });
     expect(nb(vl.rows[2]!.dd)).toMatch(/^I{1,3}V? кв\. 20\d{2} по проектной декларации$/);
-    expect(passportOf(zhkView('sg')).rows[2]!.dd).toMatch(/^Сдан в 20\d{2}$/);
+    // СГ: дома 1–8 — 2022, остальные — 2024; все годы, как T24 (ревью r3 spec P2-5)
+    expect(passportOf(zhkView('sg')).rows[2]!.dd).toBe('Сдан в 2022 и 2024');
+    expect(builtYears('sg')).toBe('2022 и 2024');
+    expect(builtYears('tz')).toBe('');
+  });
+  test('«корпус» или «дом» — по имени Building, не по формату (ревью r3 spec P2-9б)', () => {
+    expect(houseForms('sl')).toEqual(['корпус', 'корпуса', 'корпусов']);
+    expect(houseForms('tz')[0]).toBe('корпус');
+    expect(houseForms('sg')[0]).toBe('дом');
+    expect(houseForms('vl')[0]).toBe('дом');
+    expect(passportOf(zhkView('sl')).facts[0]).toEqual({ value: '2', label: 'корпуса' });
+    expect(passportOf(zhkView('sg')).facts[0]!.label).toBe('домов');
   });
   test('срок ввода ЖК из ≥ 2 очередей: паспорт и hero называют кварталы всех очередей (70 §70.7, ревью r2 spec P1-2)', () => {
     for (const z of portfolio().filter((x) => x.saleState === 'sale' && x.queues.length > 1)) {
@@ -258,6 +273,16 @@ describe('«Паспорт»', () => {
     expect(nb(quartersText(['2027-Q1']))).toBe('I кв. 2027');
     expect(nb(readyByQueue(zhkView('oy')))).toBe('1-я очередь — IV кв. 2027, 2-я — III кв. 2028');
     expect(nb(readyByQueue(zhkView('vl')))).toMatch(/^I{1,3}V? кв\. 20\d{2}$/);
+  });
+});
+
+describe('«Где мы строим»: номер пина (ревью r3 spec P2-7)', () => {
+  test('строки — в порядке портфеля, номер = пин ЖК на схеме портфеля; номера 1…5 без повторов', () => {
+    const rows = geoRows();
+    expect(rows.map((r) => r.zhk.id)).toEqual(portfolio().map((z) => z.id));
+    const pins = new Map(locationPins('portfolio').flatMap((p) => (p.zhk ? [[p.zhk, p.n]] : [])));
+    for (const r of rows) expect(r.n, r.zhk.id).toBe(pins.get(r.zhk.id));
+    expect(rows.map((r) => r.n).toSorted()).toEqual([1, 2, 3, 4, 5]);
   });
 });
 

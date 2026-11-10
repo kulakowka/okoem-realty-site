@@ -6,6 +6,9 @@ import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { fixHyphens } from '../../../scripts/postbuild.mjs';
 import { manifest } from '~/lib/images';
 import { published } from '~/lib/published';
+import { galleryCount } from '../layout/chrome-data';
+import { FORMS, plural } from '~/lib/plural';
+import type { ProjectId } from '~/types/catalog';
 import T01 from '../../pages/index.astro';
 import T02 from '../../pages/zhk/index.astro';
 import T03 from '../../pages/zhk/[zhk]/index.astro';
@@ -103,6 +106,11 @@ describe('T03: срок ввода, шторки, клавиатура', () => {
     const oy = text(pages.get('olhovyy-yar') ?? '');
     expect(oy).toContain('Ввод — IV кв. 2027 и III кв. 2028');
   });
+  test('СГ: hero и паспорт — все годы ввода, как T24 (ревью r3 spec P2-5)', () => {
+    const sg = text(pages.get('sosnovaya-gryada') ?? '');
+    expect(sg.match(/Сдан в 2022 и 2024/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(sg).not.toMatch(/Сдан в 2024(?! и)/);
+  });
   test('hero: чип акции — под ◀ (DOM = экран), бейдж стадии без чипа (ревью media r3: колонка бейджей в небе)', () => {
     for (const [zhk, html] of pages) {
       const hero = /<section class="hero[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
@@ -117,10 +125,14 @@ describe('T03: срок ввода, шторки, клавиатура', () => {
       expect(all.filter((h) => !h.includes('shead--flat')).length, zhk).toBeLessThanOrEqual(6);
     }
   });
-  test('H1 hero: имя ЖК переносится между словами (на плите 5/12 целиком не помещается)', () => {
+  test('H1 hero: перенос после «ЖК», имя ≤ 12 знаков — целиком, слово ≤ 3 букв — не сирота (ревью r3 design P2-2)', () => {
     for (const [zhk, html] of pages) {
-      const h1 = /<h1 class="hero__h1">[\s\S]*?<\/h1>/.exec(html)?.[0] ?? '';
-      expect(/«[^»]*\u00a0[^»]*»/.test(h1), zhk).toBe(false);
+      const main = /<h1 class="hero__h1">\s*<span class="main">([\s\S]*?)<\/span>\s*<\/h1>/.exec(html)?.[1] ?? '';
+      const t = main.replace(/<[^>]+>/g, '');
+      expect(main, zhk).toMatch(/^ЖК <span class="hero__h1-name">«/u);
+      expect(t, zhk).not.toMatch(/ \p{L}{1,3}»/u);
+      const name = /«([^»]+)»/u.exec(t)![1]!;
+      if (name.length <= 12) expect(name, zhk).not.toContain(' ');
     }
   });
   test('M2 «frame» ≤ 6 на странице (40 §40.6.3, [motion-scope])', () => {
@@ -141,6 +153,17 @@ describe('T03: срок ввода, шторки, клавиатура', () => {
 });
 
 describe('T13, T02, T01, T24', () => {
+  test('плиток T13 = galleryCount() = «Все N» B21 и чип «Все» (двойники same-as.json — без плиты, ревью r3 spec P1-1)', async () => {
+    for (const [slug, t03] of pages) {
+      const id = /\/galereya\/#([a-z]+)-/.exec(t03)?.[1] as ProjectId;
+      const n = galleryCount(id);
+      const t13 = await c.renderToString(GALLERY_PAGE, { params: { zhk: slug } });
+      expect(t13.match(/<button class="gal__btn"/g)?.length, slug).toBe(n);
+      const sp = (x: string) => text(x).replace(/[\s\u202f\u2009\u2060]+/gu, ' ');
+      expect(sp(t13), slug).toContain(sp(`${plural(n, FORMS.image)} ЖК`));
+      expect(sp(t03), slug).toContain(sp(`Все ${plural(n, FORMS.image)}`));
+    }
+  });
   test('T13: лид без склейки «изображенийЖК» (ревью r2 design P1-1); подсказка — до сетки', async () => {
     const html = await c.renderToString(GALLERY_PAGE, { params: { zhk: 'tihiy-zaton' } });
     const lede = /<p class="hero__lede">[\s\S]*?<\/p>/.exec(html)?.[0] ?? '';
@@ -157,6 +180,19 @@ describe('T13, T02, T01, T24', () => {
     // шаблон формы показа — только без inline-формы viewing (20 §20.2.1; каркас ставит его сам, страница — leadForms [])
     if (/<form[^>]*>[\s\S]*?name="lead"[^>]*value="viewing/.test(html)) expect(html).not.toContain('tpl-lead-viewing');
     expect(html.indexOf('name="stage"')).toBeLessThan(html.indexOf('class="zhk-pf'));
+  });
+  test('ZhkCard: перед «·» в фактах — один U+00A0, без пробела-узла (ревью r3 spec P2-6)', async () => {
+    const htmls = [await c.renderToString(T01), await c.renderToString(T02), pages.get('tihiy-zaton') ?? ''];
+    let n = 0;
+    for (const html of htmls)
+      for (const p of html.match(/<p class="zhk-card__facts[\s\S]*?<\/p>/g) ?? []) {
+        const t = p.replace(/<[^>]+>/g, '');
+        if (!t.includes('·')) continue;
+        n++;
+        expect(t).not.toMatch(/\s\u00a0·|[ \t\n]·/u);
+        expect(t).toMatch(/[^\s]\u00a0· /u);
+      }
+    expect(n).toBeGreaterThanOrEqual(8);
   });
   test('T01: линий горизонта ≤ 6', async () => {
     const html = await c.renderToString(T01);

@@ -3,6 +3,50 @@
 > Главная, портфель, ЖК, локация, галерея, документы, стройка (SPEC §7.2). Порт — 4405, `astro dev` — 4305. Ядро — SPEC §6, §7.3; модули 20 (§20.3–20.7), 30 (§30.9.1, §30.13), 40 (§40.4–40.6, §40.9), 50 §50.8, 70.
 > Этап 1 из 3 (03.11.2026): **ZhkCard × 5, T01, T02, спайк h.** Этап 2 из 3 (03.11.2026): **T03 × 3 варианта (sale, built, presale), T12, T13 + `<gallery-view>`, `GalleryStrip`.** Этап 3 из 3 (03.11.2026): **T11, T24 «Ход строительства», T14, `/dokumenty/` «Документы» + финальный accept.**
 
+## Ревью r3 (10.11.2026: spec, design, perf) — сделано и отклонено
+
+Отчёты: `docs/reviews/zone-complex-r3-{spec,design,perf}.md` (ветка `d92ff8a`, код `b90a408`). `merge main` (`ba6164b`: buy, convert, core, plans, qa-gates в `main`) — без конфликтов. Нумерация — как в задаче (1–18).
+
+| № | Находка | Итог |
+|---|---|---|
+| 16 | P0 `[frame]` L2 2,69 > 2,6 — чанк `goal` от острова | ✅ `hero-video` шлёт `CustomEvent('goal', {name: 'video_play', params: {id: 'V1'}})` без импорта `layout/frame/goal`; тест `islands/islands.test.ts` — в `zhk/islands/*` нет импортов из `layout/frame/`. В сборке зоны чанка `goal.*.js` нет, `hero-video` 0,57 КБ; `budget [frame]` ✅ (frame с формами convert — 3,16 КБ, свой лимит core) |
+| 1 | P1 ВЛ: 18 плиток против 16 в description | ✅ `galleryFrames(m, zhk, same = same-as.json)`: двойник без плиты, если его пара — в галерее того же ЖК (как `chrome-data.ts`). ВЛ — 16 плиток, «Все · 16», «Все 16 изображений» B21. Тесты: 5 ЖК `galleryFrames` = `galleryCount`; HTML — плиток T13 = лид T13 = «Все N» B21 на 5 ЖК; пара из чужого ЖК/без записи — двойник остаётся |
+| 2 | P1 длина на 360 | ⏳ ждёт D ядра (№ 31). Своё не росло; выросло чужое — подключены B14 `LeadFinal` и B17 `QuizBlock` convert (B14 597 → 1 343 px на T03, 630 → 1 323 на T01 — кадр офиса и форма; B17 312 → 578). 360 после прокрутки: T01 15 678 (без футера 13 918), T03 — ТЗ 15 985, ОЯ 15 904, ВЛ 15 110, СГ 14 857, СЛ 14 440 (r3: 14 716 · 15 213 · 15 132 · 14 435 · 14 120 · 13 633). Цифры — в `inbox/core.md` вместе с вопросом D |
+| 3 | P2 T12 «(4 мин пешком)» — замена не срабатывала, тест ложно-зелёный | ✅ `PoiRow.dur` («4 мин» · «рядом») из `mins`, `replace` убран; тест на 5 ЖК — «(N мин)» / «(рядом)», нет «пешком)» и «на машине)», ТЗ — «(4 мин)» |
+| 4 | P2 даты {x:text} без «года» | ✅ `dateLegal()` в формулах 70: «оценка на …», «разрешение № … от …», «Старт продаж — …», «Бронь — со старта продаж, …», «на … года» FAQ цен, T11 «по данным застройщика на …», «Обновлено …» (B08, T11, даты отчётов), заглушка B15 «Начнётся …» / «Действует до …»; лид B03 — без «Цены на …» (дата — в Dp рядом); «разрешение/разрешения» — по числу (СЛ — одно). `[date-text]` на страницах зоны: ≈ 45 → только чужое (подпись зала convert «— 14 ноября 2026.» и meta 50 без «года» — по букве) |
+| 5 | P2 год сдачи СГ | ✅ `builtYears()` перенесён в `data.ts`: hero «Сдан в 2022 и 2024 · ДКП · …» и паспорт «Сдан в 2022 и 2024», как T24 и `/dokumenty/`; тесты — unit и HTML T03 СГ |
+| 6 | P2 двойной пробел перед «·» в фактах `ZhkCard` | ✅ факты — массивом без фрагментов (пробел-узла между фактом и `span.zhk-card__sep` нет), атрибуты фактов — `data(f)`; тест по HTML T01/T02/T03 (≥ 8 карточек): перед «·» ровно U+00A0 |
+| 7 | P2 «Где мы строим»: связь строки и пина только цветом | ✅ `GeoRow.n` из `locationPins('portfolio')`: номер пина в кружке цвета ЖК (тинт, обводка `--zhk-fg`) перед именем, вместо точки; порядок строк — портфель (5 · 3 · 4 · 2 · 1, пока plans не переставит пины — тогда 1…5 само). Тест: номер = пин, 1…5 без повторов; ответ — `inbox/plans.md` |
+| 8 | P2 устаревшие `TODO(qa)`, `TODO(media)` | ✅ T02 «Сравнение» — кит `.data-table` core (D115): `figure.data-table`, `td.num`; CSS кита и своё — `zhk/critical/t02.css` (инлайн T02 7,1 КБ), из `site.css` ушли правила таблицы (−≈ 0,3 КБ br доли zhk). `DocCard` — `file-check` без `hasIcon`. Оба `TODO` сняты |
+| 9 | P2 мелочи | ✅ (а) ВЛ — «со старта продаж» строкой над ценой и над ₽/м² (`.zhk-cmp__from`); порядок столбцов — Решение 32. ✅ (б) «корпус/дом» — по имени Building (`houseForms()`): СЛ — «2 корпуса» в паспорте, генплане, «Концепции»; СГ, ВЛ — «дома»; тест. ✅ (в) заглушка `EscrowSteps` — «Всю цену — при любом способе оплаты» (без рассрочки у presale); `EscrowSteps` buy — тот же текст, просьба в `inbox/buy.md` |
+| 10 | P2 бейдж «Образец · демо» на две рамки | ✅ базовый `.docs__tag` — `inline-block` + `nowrap` (из `docs.css` убрано дублирующее); замер 360: `getClientRects` = 1 у всех бейджей B10 ТЗ; тест CSS `styles/zhk/index.test.ts` |
+| 11 | P2 H1 T03 с «сиротой» | ✅ `h1Zhk()`: перенос после «ЖК» (обычный пробел), имя ≤ 12 знаков — U+00A0 внутри, длиннее (СГ) — между словами, но слово ≤ 3 букв не сирота; < 64em `.hero__h1-name` — `nowrap` (имя помещается всегда). Глазами: ОЯ 1024 «ЖК / «Ольховый яр»», ВЛ 1280 «ЖК / «Высокий луг»», СГ 360 «ЖК / «Сосновая гряда»», СГ 1440 «ЖК «Сосновая / гряда»» (471 > 437 — иначе не помещается). Тесты unit + HTML. Решение 30 обновлено |
+| 12 | P2 forced-colors: полосы стройки наоборот | ✅ `@media (forced-colors: active)` — `.build__fill` CanvasText, `.build__track` Canvas + обводка; глазами T11 390 forced; тест CSS |
+| 13 | P2 «Класс в цифрах»: `dt` мимо типографа, хвост «-ей» | ✅ `tp()` у `dt` (трио и паспорт), `.zhk-trio dd` — `hyphenate-limit-chars: 6 3 3`; тест CSS |
+| 14 | P2 подсказка T13 | ✅ «клавишами ←U+00A0→»; `(pointer: coarse)` — «Нажмите на изображение и листайте свайпом.» (`(hover: none)` `lint-styles [media]` не пускает); тест |
+| 15 | P2 мелочи | ✅ (а) `/dokumenty/` и T14 < 37.5em — «Скачать PDF» и «На наш.дом.рф ↗» столбцом слева (специфичностью поверх `site.css`), ритм ровный — глазами 360. ◐ (б) ВЛ: «Планировки и цены» — Tertiary-ссылка (D97 «ссылка»), Решение 34; на плите 6/12 (1024–1279) и 5/12 пара всё равно не встаёт в ряд (◀ L 298 px + ссылка 170 > 370–437), зато столбик легче. Бокс ВЛ 1440 × 900 — без изменений (плиту держат Dz и подпись D82) |
+| 17 | P2 hero T03 ≥ 64em растянут в 1,15–1,45 | ✅ вариант без D: пресет зоны `HERO_ZHK` — `sizes` `(min-width:100em) 100vw, (min-width:64em) 1860px` = ширина кадра 21:9 по высоте бокса (замер 5 ЖК × 8 окон: 1 421–1 857 px на 64–100em). ВЛ 1280 × 800: кандидат 1 860 × 797 на боксе 1 280 × 794 (было 1 280 × 549 → ×1,45), глазами — резко. Кроп и q — core; Решение 33, ядру — к сведению/букве 30 §30.9.4 |
+| 18 | P2 B09 без потолка ≥ 100em | ✅ `photoPreset` — ≥ 64em-часть `SIZES_3` (`459px` с 100em) + `SNAP_TILE`; тест слотов — 1 024 и 1 920 |
+
+**Ящик (10.11, новое с ревью r2):**
+
+| От | Что | Ответ |
+|---|---|---|
+| core r3 | `galleryFrames()` и `same-as.json` | ✅ № 1 |
+| core r3 | forced-colors шапки, M2 в лентах | ✅ к сведению (в `main`) |
+| синхронизация | `npm run lint` после синка | ✅ `npm run lint` зелёный (prettier, stylelint, lint-styles, lint-content --src) |
+| ревью content r3 (perf) | доля `zhk` в `site.css` | ✅ из `site.css` ушли таблица T02 (в `critical/t02.css`), заглушки B14 и B17 (их CSS — `zhk-office__*`, `zhk-quiz__*`); добавлено ≈ 0,1 КБ (номер пина, forced-colors полос, `.docs__tag`, `.zhk-b14`) |
+| convert | B14 `LeadFinal`, B17 `QuizBlock`, `quiz.css` на T01 | ✅ `LeadFinal` на T01–T03, T11–T14, T24 (заглушка `OfficeBlock` удалена); `QuizBlock` + `quiz.css` через `zhk/critical/t01.css` (инлайн T01 8,9 из 9 КБ br; заглушка удалена). Подпись зала `.lead-final__sub` на dark — ink-800 на pine-900: обёртка `div.zhk-b14` (`display: contents`, `TODO(convert)`), просьба convert и core (токен) |
+| buy | B07 `BuyBlock`, B15 `Offers`, `offersLastEnd`, `EscrowSteps` | ⏳ `buy.css` на T01/T03 — `budget [css-set]` «лишний buy.css» (D76): вопрос ядру; `EscrowSteps` — `steps.css` вне `site.css` и «в рассрочку» у presale. Заглушки той же формы (`TODO(buy)`), даты B15 — по 70 |
+| content | B04 без чисел «Класса в цифрах», тексты дописаны | ⏳ content в `main` нет — заглушка `zhkText` той же формы |
+| media r3, plans r3 | кропы hero, схема T12 | ✅ без действий; `HERO_ZHK` и `photoPreset` — в `inbox/media.md` |
+
+**Решения (новые и изменённые):** 30 — H1 по `h1Zhk()`; 32 — T02: цена второй колонкой (сразу за ЖК: на 360 видна без прокрутки таблицы; 20 §20.6 даёт её последней); 33 — hero T03 ≥ 64em `sizes` = ширина кадра 21:9 по высоте бокса (`HERO_ZHK`); 34 — presale hero: «Планировки и цены» — Tertiary-ссылка (D97); 35 — B14 на dark — обёртка `zhk-b14` до правки convert/core.
+
+**Просьбы (10.11):** core — B07/B15 и `[css-set]`, `--color-text-2` в `.surface--dark`, `sizes` hero (к букве), `[island] quiz-flow` в accept complex; convert — контраст `.lead-final__sub` на dark, `[date-text]` подписи зала; buy — `[css-set]`, текст шага 02 `EscrowSteps`; media — `HERO_ZHK` в `ZHK_KIND`; plans — номера пинов (ничего не нужно).
+
+**Проверено (10.11, нагрузка 17–21):** `astro check` 0 / 0 / 0; vitest зоны 139 / 139 (+ `chrome-data`, `budget-presets` — 224 / 224); `zone-guard complex` — чисто; `npm run lint` — зелёный; `budget` по сборке зоны: свои ошибки 0 (T01 HTML 29,1 КБ · DOM 1 368 ≤ 1 400 — рост от `Quiz`/`LeadFinal`/`LeadForm` convert; T03 ТЗ 28,0 · 1 390; T02 DOM 1 021 > 1 000 — △), единственная ошибка — `[island] quiz-flow 10,11 > 6` (convert). Глазами: hero ВЛ 1280 × 800, ОЯ 1024 × 768, СГ 1440 × 900 и 360, «Где мы строим» 1440, «Сравнение» 1440 и 360, B17 390 и 1440, B14 T01 1440 и ВЛ 390, B10 ТЗ 360, `/dokumenty/` 360, полосы T11 390 forced-colors, подсказка T13 (тач).
+
 ## Ревью r2 (10.11.2026: spec, design, perf) — сделано и отклонено
 
 Отчёты: `docs/reviews/zone-complex-r2-{spec,design,perf}.md` (ветка `ef751b4`, код `dc64b8d`). Ветка слила `main` трижды без конфликтов: `77a2e06` (синк data), `310f7b9` (media, qa), `b58d5f5` (core). Коммиты: `622bd21` (правки), `dafad47` (трио — `section`), `4161329` (чип под ◀, кадр под подменю, кольцо чипов T02), `afdf8c9` + `b90a408` (после синка core). Нумерация — как в задаче (1–18).
@@ -323,20 +367,18 @@ node scripts/zone-guard.mjs complex
 
 ## Заглушки (`TODO(<зона>)`)
 
-Готовые блоки соседей (content B13/B18 и `zhkText`, buy `Offers`, convert `LeadFinal`/`QuizBlock`) лежат в их ветках, в `main` их нет — до влития зовём свои заглушки с той же формой пропсов; замена — одна строка импорта на страницу.
+Готовые блоки соседей (content B13/B18 и `zhkText`; buy `Offers`/`BuyBlock` — в `main` с 10.11, но без канала CSS на T01/T03) лежат в их ветках, в `main` их нет — до влития зовём свои заглушки с той же формой пропсов; замена — одна строка импорта на страницу.
 
 | Где | Чего ждём | Зона |
 |---|---|---|
 | `components/zhk/stub/content.ts` (`zhkText`) | тексты B04 `src/content/zhk/*.md` (секции 82–119 слов, ≤ 2 своих вопроса) — `~/components/content/content`; до них абзацы из данных | content |
 | `components/zhk/stub/FaqBlock.astro`, `NewsBlock.astro`, `TrustBlock.astro` | B13 `Faq` (T03 — `items` 6 шаблонов + `t.faq`, FAQPage ставит страница), B16, B18 | content |
-| `components/zhk/stub/QuizBlock.astro`, `OfficeBlock.astro` | B17 `QuizBlock`, B14 `LeadFinal` (T03 sale/built — `viewing` на dark, ВЛ — `waitlist`) | convert |
-| `components/zhk/stub/BuyBlock.astro`, `OffersBlock.astro` | B07 `BuyBlock {zhk?}` (этап 2 buy), B15 `Offers {zhk, limit: 3}` | buy |
+| ~~`stub/QuizBlock.astro`, `OfficeBlock.astro`~~ — удалены 10.11 (ревью r3): `QuizBlock` и `LeadFinal` convert на страницах; обёртка `div.zhk-b14` (`TODO(convert)`) — до правки `.lead-final__sub` на dark | convert |
+| `components/zhk/stub/BuyBlock.astro`, `OffersBlock.astro` | B07 `BuyBlock {zhk?}`, B15 `Offers {zhk, limit: 3}` — в `main` есть, но `buy.css` на T01/T03 не пускает `[css-set]` (D76): вопрос ядру | buy |
 | `<LocationScheme>` в `GeoBlock`, `Minutes`, T12; `<GenplanSvg preview>` в `GenplanBlock` | файлы `/plans/lokaciya-{zhk·portfolio}.svg`, `/plans/genplan-{zhk}.svg`; инлайн `full` на T12 | plans |
 | — | 8 точек «Времени в пути» (`Project.travel[]`) — D core (новые данные легенды); `TODO(data)` в зоне — 0 (`finishUpgrades`, `minsToMkad.method` — из `ZhkView` после синка data, 10.11) | data |
-| `components/zhk/stub/EscrowSteps.astro` | `EscrowSteps {bank?, hLevel?, heading?, id?}` на T14 (стили — не в `buy.css`, просьба) | buy |
-| `components/zhk/stub/OfficeBlock.astro` (`subscribe`, одна форма) | B14 `LeadFinal form="subscribe"` на T11, T24 | convert |
+| `components/zhk/stub/EscrowSteps.astro` | `EscrowSteps {bank?, hLevel?, heading?, id?}` на T14: `steps.css` в `site.css` (просьба buy ядру) и шаг 02 без «в рассрочку» у presale | buy |
 | `components/zhk/stub/FaqBlock.astro` (T14, `/dokumenty/` — q2, q38) | `<Faq refs={[2, 38]} />` | content |
-| `components/zhk/Compare.astro` | гейт `[contract]` ловит класс `data-table` — таблица на своих классах | qa |
 
 ## Просьбы (`.builds/inbox/*.md`, 03.11.2026)
 
@@ -382,8 +424,12 @@ node scripts/zone-guard.mjs complex
 27. **Планшет с 48rem — две колонки** `.zhk-split` (B04, B05, B06, T12, T24) через `@container` секции: медиазапросы — только 37.5 · 64 · 80em (`lint-styles`), а с 37.5em колонка текста 270 px — узко; `rem`, а не `em`: em в условии контейнера — кегль секции (48em = 804 px на 768).
 28. **T02: чипы стадий — последними в hero**: < 64em — под Dz, как раньше над списком; ≥ 64em — в левую колонку под ◀ (пустота от высокой Dz справа); фильтр — `main:has([name=stage]…)`.
 29. **Hero T03 ≥ 64em, пока подменю над `<main>`** (`body > nav ~ main`) — верх кадра под глухим подменю (−`subnav-h`; с `0` H1 на 1920 × 1080 вставал ниже середины окна); с синком core подменю — под hero, кадр — под прозрачной шапкой.
-30. **H1 hero T03 — имя ЖК переносится между словами**: каркас делает имя ЖК неразрывным (футер, меню), а на плите 5/12 ≥ 80em «ЖК «Тихий затон»» целиком не помещается; «ЖК «» — к имени неразрывно.
+30. **H1 hero T03 — `h1Zhk()`** (ревью r3 design P2-2): перенос после «ЖК»; имя ≤ 12 знаков (`H1_NAME_FIT`: строка плиты ≥ 64em ≈ 6,9 em при 14,5cqi) — целиком, с U+00A0; длиннее (СГ, 7,5 em) — между словами, слово ≤ 3 букв не сирота; < 64em имя `nowrap` (помещается всегда).
 31. **Линия горизонта ≤ 6** (30 §30.1 п. 1, M27): шаблон выбирает секции — `line={false}` прочим (T01, T03; остальные шаблоны зоны — ≤ 6 и так).
+32. **T02 «Сравнение» — цена второй колонкой** (20 §20.6 перечисляет её последней): на 360 таблица листается, ЖК — sticky, цена видна без прокрутки; у presale «со старта продаж» — строкой над ценой и ₽/м².
+33. **Hero T03 ≥ 64em — `sizes` по фактической ширине кадра** (`HERO_ZHK`, ревью r3 perf P2-1): кроп `~21x9` (30 §30.17) в боксе, который на 64–100em тянет плита (1,32–2,08 : 1), рисуется шириной до 1 860 px — `(min-width:64em) 1860px` вместо `100vw`, с 100em — `100vw`. Кропы, ширины и q — `IMG.heroZhk`.
+34. **presale hero: «Планировки и цены» — Tertiary-ссылка** (D97: «ссылка — «Планировки и цены»»): рядом с ◀ L «Сообщить о старте продаж» Secondary-кнопка давала тяжёлый столбик на плите ≥ 64em.
+35. **B14 `LeadFinal` на dark — обёртка `div.zhk-b14`** (`display: contents`, `--color-text-2: var(--night-muted)`) на T03, T12–T14 до правки convert/core: `.surface--dark` не переопределяет `--color-text-2`, подпись зала D9 была ≈ 1,3 : 1.
 
 ## Входящие
 

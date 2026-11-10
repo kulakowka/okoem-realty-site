@@ -1,0 +1,3 @@
+/* T01 «Главная» — страничный CSS (инлайн после hero.css; 60 §60.7): квиз convert — B17 QuizBlock и диалог #quiz
+   (styles/forms/quiz.css вне site.css: квиз только на T01, T15, T16 — просьба convert). Инлайн T01 с ним ≈ 9,0 из 9 КБ br. */
+@import '../../forms/quiz.css';

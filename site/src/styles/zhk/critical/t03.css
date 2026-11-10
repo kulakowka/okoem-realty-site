@@ -147,6 +147,7 @@
     /* «поквартирная с рекуперацией» шире колонки 98 px на 320 (ревью r2 design P2-4): перенос по слогам, иначе по букве */
     .zhk-trio dd {
       hyphens: auto;
+      hyphenate-limit-chars: 6 3 3; /* без хвоста в 2 буквы: «рекупераци-/ей» (ревью r3 design P2-4) */
       overflow-wrap: break-word;
     }
     .zhk-trio > section {

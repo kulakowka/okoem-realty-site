@@ -5,7 +5,7 @@
 import { andList, buildingsOf, docViews, housesText, queuesOf, queuesText } from '~/lib/catalog/indexes';
 import { NBSP, quarterText } from '~/lib/format';
 import type { DocRow, DocView, DocumentItem, QueueLegal, ZhkView } from '~/types/catalog';
-import { builtYears } from './construction';
+import { builtYears } from './data';
 import { SEP } from './data';
 
 export interface DocCardModel {

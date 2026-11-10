@@ -7,6 +7,7 @@ import { published } from '~/lib/published';
 import { zhkView } from '~/lib/catalog/indexes';
 import { saleArea } from './data';
 import { galleryCount } from '../layout/chrome-data';
+import SAME_AS from '~/assets/media/same-as.json';
 import {
   LIGHTBOX,
   cropFor,
@@ -21,7 +22,7 @@ import {
   type Manifest,
 } from './gallery';
 import { locationOf, poiTag } from './location';
-import { photoPreset, textPreset, textSizes, ZHK_COMPACT4 } from './presets';
+import { HERO_ZHK, photoPreset, textPreset, textSizes, ZHK_COMPACT4 } from './presets';
 import {
   T03_BLOCKS,
   SALES_OPEN,
@@ -32,6 +33,8 @@ import {
   presaleCopy,
   featureLinks,
   classRows,
+  H1_NAME_FIT,
+  h1Zhk,
   heroFacts,
   heroStage,
   houseRows,
@@ -194,8 +197,8 @@ describe('B13 FAQ ЖК (50 §50.13): 6 шаблонов', () => {
     expect(all(tz)).toContain('26 км по Дмитровскому шоссе');
     expect(all(tz)).not.toMatch(/по направлению|отделкой: /);
     expect(all(tz)).toContain('с предчистовой отделкой');
-    expect(all(tz)).toMatch(/по Яндекс Картам на \d+ \S+ 20\d\d, не гарантия/);
-    expect(nb(roadNote(tz))).toMatch(/^Яндекс Карты, .+ — оценка на \d+ \S+ 20\d\d, не гарантия$/);
+    expect(all(tz)).toMatch(/по Яндекс Картам на \d+ \S+ 20\d\d\sгода, не гарантия/);
+    expect(nb(roadNote(tz))).toMatch(/^Яндекс Карты, .+ — оценка на \d+ \S+ 20\d\d года, не гарантия$/);
   });
 });
 
@@ -225,8 +228,20 @@ describe('B04: кадры и «Класс в цифрах»', () => {
 
 describe('галерея T13 и GalleryStrip', () => {
   const frames = galleryFrames(m, 'tz');
-  test('кадры = гейт galleryCount; порядок kind; виды — сторона, полоса снизу вверх', () => {
-    expect(galleryFrames(manifest, 'tz')).toHaveLength(galleryCount('tz'));
+  test('кадры = гейт galleryCount на 5 ЖК; двойник same-as.json — без плиты (ревью r3 spec P1-1)', () => {
+    for (const z of ['tz', 'oy', 'vl', 'sl', 'sg'] as const) expect(galleryFrames(manifest, z), z).toHaveLength(galleryCount(z));
+    const vl = galleryFrames(manifest, 'vl').map((f) => f.id);
+    for (const [twin, pair] of Object.entries(SAME_AS).filter(([t]) => t.startsWith('vl-'))) {
+      expect(vl).toContain(pair);
+      expect(vl).not.toContain(twin);
+    }
+    // пара не в галерее этого ЖК (другой ЖК, нет записи) — двойник остаётся
+    const one = Object.keys(manifest).find((id) => id.startsWith('tz-VIEW-') && !id.includes('~'))!;
+    expect(galleryFrames(manifest, 'tz', { [one]: 'vl-EXT' }).map((f) => f.id)).toContain(one);
+    expect(galleryFrames(manifest, 'tz', { [one]: 'tz-NOPE' }).map((f) => f.id)).toContain(one);
+    expect(galleryFrames(manifest, 'tz', { [one]: 'tz-EXT' }).map((f) => f.id)).not.toContain(one);
+  });
+  test('порядок kind; виды — сторона, полоса снизу вверх', () => {
     expect(frames[0]?.id).toBe('tz-EXT');
     expect(frames.some((f) => f.id.includes('BUILD') || f.id.includes('~'))).toBe(false);
     const water = frames.filter((f) => f.id.startsWith('tz-VIEW-water')).map((f) => f.id.split('-').at(-1));
@@ -312,7 +327,20 @@ describe('галерея T13 и GalleryStrip', () => {
     expect(t.body).toMatch(/нейросеть/);
     expect(t.body).not.toMatch(/Нажмите/);
     expect(t.hint).toMatch(/^Нажмите/);
+    expect(t.hint).toContain(`←${NBSP}→`); // стрелки не разводятся переносом (ревью r3 design P2-5)
+    expect(t.hintTouch).toBe('Нажмите на изображение и листайте свайпом.');
     expect(words(`${t.lead} ${t.body} ${t.hint}`)).toBeGreaterThanOrEqual(60);
+  });
+});
+
+describe('H1 hero T03 (ревью r3 design P2-2)', () => {
+  test('перенос после «ЖК»; имя ≤ 12 знаков — целиком; длиннее — между словами, без сироты ≤ 3 букв', () => {
+    expect(h1Zhk(`ЖК${NBSP}«Ольховый яр»`)).toEqual({ lead: 'ЖК', name: `«Ольховый${NBSP}яр»` });
+    expect(h1Zhk('ЖК «Тихий затон»')).toEqual({ lead: 'ЖК', name: `«Тихий${NBSP}затон»` });
+    expect(h1Zhk('ЖК «Сосновая гряда»')).toEqual({ lead: 'ЖК', name: '«Сосновая гряда»' });
+    expect(h1Zhk('ЖК «Сосновая большая яр»')?.name).toBe(`«Сосновая большая${NBSP}яр»`);
+    expect(h1Zhk('Без кавычек')).toBeNull();
+    for (const z of [tz, sl, sg, vl, zhkView('oy')]) expect(z.name.length <= H1_NAME_FIT, z.id).toBe(z.id !== 'sg');
   });
 });
 
@@ -330,7 +358,14 @@ describe('локация T12', () => {
     expect(poiTag({ kindLabel: 'Вода', name: 'Набережная у водохранилища' })).toBe('Вода');
   });
   test('«Пешком — …» без повтора «пешком»; офисы на схеме — HTML-строками', () => {
-    for (const z of [tz, sl, vl]) expect(locationOf(z).text.daily).not.toMatch(/\(\d+\S*мин\S*пешком\)/u);
+    // r1 P2-7 / r3 spec P2-3: прежний replace искал U+00A0 перед «пешком», а строка шла с обычным пробелом
+    for (const z of [tz, sl, vl, zhkView('oy'), sg]) {
+      const { daily } = locationOf(z).text;
+      expect(nb(daily), z.id).toMatch(/^(?:Пешком|На машине) — [^.]+ \((?:\d+ мин|рядом)\)/u);
+      expect(nb(daily), z.id).not.toMatch(/(?:пешком|на машине)\)/u);
+      if (locationOf(z).drive.length) expect(nb(daily), z.id).toMatch(/На машине — [^.]+ \(\d+ мин\)/u);
+    }
+    expect(nb(locationOf(tz).text.daily)).toContain('(4 мин)');
     expect(
       locationOf(vl)
         .offices.map((o) => o.name)
@@ -357,12 +392,10 @@ describe('presale до и после старта (D83, 70 §70.6.4 п. 2)', () 
   test('пары: до — с датой старта, после — дословно 70 §70.6.4 п. 2 и без будущего времени', () => {
     const c = presaleCopy(vl)!;
     expect(SALES_OPEN).toBe('Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж');
-    for (const v of [c.plans, c.showroom, c.final]) {
-      expect(v.date).toBe(vl.salesStart);
-      expect(v.after).toContain(SALES_OPEN);
-      expect(v.after).not.toMatch(FUTURE);
-    }
-    expect(nb(c.showroom.before)).toContain(nb(dateTextOf(vl.salesStart!))); // D9: подпись зала со {salesStart}
+    expect(c.plans.date).toBe(vl.salesStart);
+    expect(c.plans.after).toContain(SALES_OPEN);
+    expect(c.plans.after).not.toMatch(FUTURE);
+    expect(nb(c.plans.before)).toContain(`${nb(dateTextOf(vl.salesStart!))} года`);
     expect(presaleCopy(tz)).toBeNull();
   });
 });
@@ -427,6 +460,11 @@ describe('пресеты мест: sizes по раскладке и ряды ш�
     const photo = photoPreset(manifest, 'sl-EXT');
     expect(slot(photo.sizes, 820)).toBeCloseTo((820 - 64) * 0.45, 0);
     expect(slot(photo.sizes, 1440)).toBeCloseTo((1440 - 176) / 3, 0);
+    expect(slot(photo.sizes, 1024)).toBeCloseTo((1024 - 128) / 3, 0);
+    // 1920: плитка 459 css — потолок, 540w (было calc → 581 px → 720w, ревью r3 perf P2-2)
+    expect(slot(photo.sizes, 1920)).toBe(459);
+    expect(slot(photo.sizes, 1920)).toBeLessThanOrEqual(540);
+    expect(slot(strip.sizes, 1920)).toBe(336);
     // 820 @2: 340 css × 2 = 680 → 720w (было 1080w)
     expect(slot(strip.sizes, 820) * 2).toBeLessThan(720);
   });
@@ -450,8 +488,16 @@ describe('пресеты мест: sizes по раскладке и ряды ш�
     expect(slot(ZHK_COMPACT4.sizes, 1440)).toBeLessThanOrEqual(360);
     expect(ZHK_COMPACT4.sources).toEqual(IMG.zhkCompact.sources);
   });
+  test('hero T03 ≥ 64em: слот = ширина кадра 21:9 по высоте бокса (1 420–1 860 px на 64–100em), с 100em — окно', () => {
+    expect(slot(HERO_ZHK.sizes, 1280)).toBe(1860);
+    expect(slot(HERO_ZHK.sizes, 1024)).toBe(1860);
+    expect(slot(HERO_ZHK.sizes, 1920)).toBe(1920);
+    expect(slot(HERO_ZHK.sizes, 768)).toBe(768);
+    expect(HERO_ZHK.sources).toEqual(IMG.heroZhk.sources);
+    expect(HERO_ZHK.name).toBe(IMG.heroZhk.name);
+  });
   test('в sizes нет min()/max() — их не разбирает сверка budget media', () => {
-    for (const s of [strip.sizes, photoPreset(manifest, 'sl-EXT').sizes, textSizes(2, 0), ZHK_COMPACT4.sizes])
+    for (const s of [strip.sizes, photoPreset(manifest, 'sl-EXT').sizes, textSizes(2, 0), ZHK_COMPACT4.sizes, HERO_ZHK.sizes])
       expect(s).not.toMatch(/\b(min|max|clamp)\(/);
   });
 });

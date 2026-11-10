@@ -2,9 +2,10 @@
 // T01 Главная (20 §20.5, §1.2 Б, D89): hero «Высокий луг» → 5 ЖК «1 + 4» → «Сколько видно из окон» (dark) → «Где мы
 // строим» → подборки → квиз → «Как купить» → доверие → стройка ТЗ и ОЯ → новости → FAQ → «Офис и запись». ◀ [Выбрать
 // квартиру] → T15, Secondary [Подобрать квартиру] (#quiz), бар home. Лотов на главной нет. Hero — критический CSS.
-// Линия горизонта (30 §30.1 п. 1, ≤ 6): ЖК, «Где мы строим», подборки, «Как купить», стройка, «Офис и запись».
+// Линия горизонта (30 §30.1 п. 1, ≤ 6): ЖК, «Где мы строим», подборки, квиз (QuizBlock convert), «Как купить», стройка.
 import Base from '~/layouts/Base.astro';
 import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/t01.css';
 import Head from '~/components/seo/Head.astro';
 import Button from '~/components/ui/Button.astro';
 import Chip from '~/components/ui/Chip.astro';
@@ -18,12 +19,12 @@ import HorizonBlock from '~/components/zhk/HorizonBlock.astro';
 import GeoBlock from '~/components/zhk/GeoBlock.astro';
 import Collections from '~/components/zhk/Collections.astro';
 import BuildBlock from '~/components/zhk/BuildBlock.astro';
-import QuizBlock from '~/components/zhk/stub/QuizBlock.astro';
+import QuizBlock from '~/components/quiz/QuizBlock.astro';
 import BuyBlock from '~/components/zhk/stub/BuyBlock.astro';
 import TrustBlock from '~/components/zhk/stub/TrustBlock.astro';
 import NewsBlock from '~/components/zhk/stub/NewsBlock.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
-import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { chipStarts, heroChips, homeH1Rest, offerEnds, portfolio, salesStarts } from '~/components/zhk/data';
 import { SALES_OPEN_SHORT } from '~/components/zhk/overview';
 import { manifest } from '~/lib/images';
@@ -154,12 +155,12 @@ const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн 
   <HorizonBlock zhk={first} surface="dark" link line={false} />
   <GeoBlock />
   <Collections />
-  <QuizBlock />
+  <QuizBlock surface="tint" />
   <BuyBlock />
   <TrustBlock line={false} />
   <BuildBlock zhk={['tz', 'oy']} />
   <NewsBlock line={false} />
   <FaqBlock refs={[1, 3, 9, 14, 29, 37]} line={false} />
-  <OfficeBlock title="Записаться на показ или консультацию" form="viewing" segments={['viewing', 'callback', 'mortgage']} />
+  <LeadFinal form="viewing" heading="Записаться на показ или консультацию" segments={['viewing', 'callback', 'mortgage']} surface="alt" />
   <Quiz />
 </Base>
