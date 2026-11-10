@@ -8,6 +8,16 @@ const x = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const el = (name, body, attrs = '') => `<${name}${attrs}>${body}</${name}>`;
 const HTML = '<!doctype html><html lang="ru"><head><title>x</title></head><body><main><h1>x</h1></main></body></html>';
 
+const lc = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+/** Голова описания оффера — формат генератора data (pages/feeds/_lib/feeds.ts lotDescription) */
+const head = (l) => {
+  const where =
+    l.kind === 'townhouse'
+      ? `участок ${String(Math.round(((l.plot ?? 0) / 100) * 100) / 100).replace('.', ',')} сот., ${lc(l.section)}`
+      : `${l.floor}-й этаж из ${l.floors}, ${lc(l.section)}`;
+  return `${l.title.replace(' · ', ', ')}, ${where}, ЖК «${l.zhkName}». ${l.view}. ${l.finishText}.`;
+};
+
 /** YRL realty: офферы — свободные лоты */
 export function yrlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' } = {}) {
   const offers = exp.lots.map((l) => {
@@ -32,12 +42,14 @@ export function yrlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
             el('locality-name', x(l.locality ?? 'Пестово')) +
             el('address', x(l.address ?? 'Адрес ЖК')),
         ),
-        // продавец — застройщик очереди (50 §50.10), телефон — company.phone
+        // продавец — застройщик очереди (50 §50.10), телефон — company.phone; url — сайт (как у генератора data: у всех
+        // 627 офферов настоящего фида)
         el(
           'sales-agent',
           el('phone', exp.company?.phone ?? '+74950000000') +
             el('category', 'застройщик') +
-            el('organization', x(l.organization ?? 'ООО «СЗ»')),
+            el('organization', x(l.organization ?? 'ООО «СЗ»')) +
+            el('url', `${site}/`),
         ),
         el('deal-status', l.dealStatus),
         el('price', el('value', l.price) + el('currency', 'RUB')),
@@ -59,13 +71,9 @@ export function yrlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
         el('image', `${site}${l.png}`, ' tag="plan"'),
         el('image', `${site}/_astro/${l.slug}-1.jpg`), // кадры своего ЖК: /_astro/{slug ЖК}-…
         el('image', `${site}/_astro/${l.slug}-2.jpg`),
-        // факты лота (площадь, этаж из этажности, корпус, ЖК, вид, отделка) + концовка feedDescription() обычными пробелами
-        el(
-          'description',
-          x(
-            `Квартира, ${String(l.area).replace('.', ',')} м², ${l.kind === 'townhouse' ? '' : `${l.floor}-й этаж из ${l.floors}, `}${l.section.charAt(0).toLowerCase()}${l.section.slice(1)}, ЖК «${l.zhkName}». ${l.view ? `${l.view}. ` : ''}${l.finishText ? `${l.finishText}. ` : ''}${l.description}`,
-          ),
-        ),
+        // как lotDescription() генератора data: «{заголовок D21 через запятую}, {этаж из N | участок S сот.}, {корпус},
+        // ЖК «…». {вид}. {отделка}.» + концовка feedDescription() обычными пробелами
+        el('description', x(`${head(l)} ${l.description}`)),
       ].join(''),
       ` internal-id="${l.id}"`,
     );

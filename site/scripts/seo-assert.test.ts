@@ -1,6 +1,7 @@
 // seo-assert: образцовый мини-сайт чист; каждая поломка даёт свой код правила (50 §50.14, SPEC §6.4).
 import { spawnSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
@@ -43,6 +44,11 @@ import {
   priceMatches,
   priceOfText,
   countFrom,
+  countOf,
+  ppmOfText,
+  stubOfHtml,
+  zoneOfEnv,
+  loadStubs,
   foldHomoglyphs,
   STUB_ROOTS,
   normalize,
@@ -1642,7 +1648,7 @@ describe('seo-assert: «одна правда» §6.4 сверх сводки в
         edit(f, 'zhk/tihiy-zaton/kvartira/k4-101/index.html', '<p data-price>11 767 460 ₽</p>', '<p data-price>11 767 461 ₽</p>');
       }),
     ).toEqual([
-      `[price-sync] ${LOT}: цена лота «11 767 461 ₽» ≠ price 11767460`,
+      `[price-sync] ${LOT}: hero: «11 767 461 ₽» ≠ price 11767460 (lotView)`,
       `[price-sync] ${PLAN}: цена планировки «от 11,9 до 12,2 млн ₽» ≠ минимум свободных 11767460`,
     ]);
     const soldout = sync(
@@ -1700,6 +1706,150 @@ describe('seo-assert: «одна правда» §6.4 сверх сводки в
       '[count-sync] /llms.txt: строка tihiy-zaton: нет «{count} … от {min} млн ₽» (50 §50.11)',
     ]);
   });
+  // ── ревью r2·10.11: каждая цена лота, бар, Dz asOf положительно, счётчики, ZhkCard везде, сравнение ЖК, портфель ──
+  const K2 = '/zhk/tihiy-zaton/kvartira/k4-102/';
+  /** Лоты-заглушки: k4-101 — со старой ценой и опцией отделки; k4-102 — из таблицы «на других этажах» и B20 */
+  const LOTS: Record<string, { price: number; old: number | null; ppm: number; upgrades: number[] }> = {
+    'tz-k4-101': { price: 11_767_460, old: 12_000_000, ppm: 328_700, upgrades: [12_500_000] },
+    'tz-k4-102': { price: 11_900_000, old: null, ppm: 330_000, upgrades: [] },
+  };
+  const lotPubs = () =>
+    new Map([
+      ...goodPubs({ lots: true }),
+      [K2, { path: K2, t: 'T08', ix: 'c', canonical: PLAN, label: K2, ctx: { zhk: 'tz', lot: 'tz-k4-102' } }],
+    ]);
+  const LOT_HTML = 'zhk/tihiy-zaton/kvartira/k4-101/index.html';
+  /** T08 с баром (вне <main>), hero (цена, старая, ₽/м², опция отделки), таблицей и B20 */
+  const lotPage = (f: Files, o: Partial<Record<'bar' | 'barPpm' | 'old' | 'ppm' | 'upg' | 'row' | 'card', string>> = {}) => {
+    edit(
+      f,
+      LOT_HTML,
+      '<main id="main">',
+      `<nav class="mobile-bar bar--lot"><p class="lot-bar"><span data-price>${o.bar ?? '11 767 460 ₽'}</span> <span data-price>${o.barPpm ?? '329 тыс. ₽/м²'}</span></p></nav><main id="main">`,
+    );
+    edit(
+      f,
+      LOT_HTML,
+      '<p data-price>11 767 460 ₽</p>',
+      `<section class="lot-top"><p data-price>11 767 460 ₽</p><p><del data-price>${o.old ?? '12 000 000 ₽'}</del></p>` +
+        `<p data-price>${o.ppm ?? '329 тыс. ₽/м²'}</p><p class="lot-price__upg" data-price>${o.upg ?? '12 500 000 ₽'}</p></section>` +
+        `<table><tr><th><a href="${K2}">Кв. 102</a></th><td data-price>${o.row ?? '11 900 000 ₽'}</td><td data-price>330 тыс. ₽/м²</td></tr></table>` +
+        `<article class="lot-card" data-lot="tz-k4-102"><p data-price>${o.card ?? '11 900 000 ₽'}</p></article>`,
+    );
+  };
+  const lotSync = (o: Parameters<typeof lotPage>[1] = {}, more?: (f: Files) => void) =>
+    sync(
+      (f) => {
+        lotPage(f, o);
+        more?.(f);
+      },
+      { lotPrice: (id: string) => LOTS[id] ?? null },
+      { pubs: lotPubs() },
+    );
+  it('лот: бар, hero, старая цена, ₽/м², опция отделки, таблица «на других этажах», B20 — по lotView; образец чист', () => {
+    expect(lotSync()).toEqual([]);
+    expect(
+      lotSync({
+        bar: '11 767 461 ₽',
+        barPpm: '330 тыс. ₽/м²',
+        old: '12 100 000 ₽',
+        ppm: '328 тыс. ₽/м²',
+        upg: '12 600 000 ₽',
+        row: '11 900 001 ₽',
+        card: '11 900 100 ₽',
+      }),
+    ).toEqual([
+      `[price-sync] ${LOT}: бар: «11 767 461 ₽» ≠ price 11767460 (lotView)`,
+      `[price-sync] ${LOT}: бар: «330 тыс. ₽/м²» ≠ ppm 328700`,
+      `[price-sync] ${LOT}: hero: «12 100 000 ₽» ≠ priceOld 12000000 (lotView)`,
+      `[price-sync] ${LOT}: hero: «328 тыс. ₽/м²» ≠ ppm 328700`,
+      `[price-sync] ${LOT}: hero: «12 600 000 ₽» ≠ price 11767460 (lotView)`,
+      `[price-sync] ${LOT}: лот tz-k4-102: «11 900 001 ₽» ≠ price 11900000 (lotView)`,
+      `[price-sync] ${LOT}: лот tz-k4-102: «11 900 100 ₽» ≠ price 11900000 (lotView)`,
+    ]);
+    // первая цена бара — сама цена: опция отделки там не проходит
+    expect(lotSync({ bar: '12 500 000 ₽' })).toEqual([`[price-sync] ${LOT}: бар: «12 500 000 ₽» ≠ price 11767460 (lotView)`]);
+  });
+  it('лот: суммы ₽ в description — цена лота (или старая)', () => {
+    expect(lotSync({}, (f) => edit(f, LOT_HTML, /11 767 460 ₽ на 1 ноября/g, '11 767 470 ₽ на 1 ноября'))).toEqual([
+      `[price-sync] ${LOT}: description «11767470 ₽» ≠ price 11767460 (lotView)`,
+    ]);
+  });
+  it('hero T07 — первая цена вне карточек: карточка до hero не подменяет его', () => {
+    const P = 'zhk/tihiy-zaton/planirovki/3e-72m/index.html';
+    const card = '<article class="plan-card"><p data-price>от 99 млн ₽</p></article>';
+    expect(sync((f) => edit(f, P, '<p data-price="11767460">', `${card}<p data-price="11767460">`))).toEqual([]);
+  });
+  it('asOf: Dz price — положительная проверка (формы мимо asOf — ✗), <template> — нет; счётчик и «По данным на …»', () => {
+    const P = 'zhk/tihiy-zaton/planirovki/3e-72m/index.html';
+    const dz = (v: string) => sync((f) => edit(f, P, '</main>', `<p class="disclaimer" data-disclaimer="price">${v}</p></main>`));
+    expect(dz('Цены на 1&nbsp;ноября 2026, не оферта.')).toEqual([]);
+    for (const v of ['Цены на 01.11.2025, не оферта.', 'Цены на 1 ноября, не оферта.', 'Цены на ноябрь 2026.', 'Не оферта.'])
+      expect(dz(v), v).toEqual([`[price-sync] ${PLAN}: Dz price без даты цен «1 ноября 2026» (asOf): «${v}»`]);
+    expect(dz('Цены актуальны на 1 ноября 2025.')).toEqual([
+      `[price-sync] ${PLAN}: Dz price «Цены актуальны на 1 ноября 2025» ≠ asOf «1 ноября 2026»`,
+    ]);
+    expect(dz('Цена на 1 ноября 2025. Вид — на 1 ноября 2026.')).toEqual([
+      `[price-sync] ${PLAN}: Dz price «Цена на 1 ноября 2025» ≠ asOf «1 ноября 2026»`,
+    ]);
+    expect(sync((f) => edit(f, P, '</main>', '<template><p data-disclaimer="price">Цены на 2 ноября 2026</p></template></main>'))).toEqual(
+      [],
+    );
+    expect(
+      sync((f) => {
+        edit(f, 'zhk/tihiy-zaton/index.html', '</main>', '<p><span data-count>236 в продаже</span> · цены на 2 ноября 2026</p></main>');
+        edit(f, LOT_HTML, '</main>', '<p>По данным на 2 ноября 2026 квартира забронирована.</p></main>');
+      }),
+    ).toEqual([
+      `[price-sync] ${Z}: счётчик «236 в продаже · цены на 2 ноября 2026»: «на 2 ноября 2026» ≠ asOf «1 ноября 2026»`,
+      `[price-sync] ${LOT}: «По данным на 2 ноября 2026» ≠ asOf «1 ноября 2026» (70 §70.14.6)`,
+    ]);
+  });
+  it('description «{count} в N ЖК до X млн ₽»: счётчик и число ЖК — по выдаче, цена «до» — нет', () => {
+    const T03 = 'zhk/tihiy-zaton/index.html';
+    const stats = { statsFor: (t: string) => (t === 'T03' ? { min: 11_767_460, count: 236, zhks: 1 } : null) };
+    const desc = (v: string) => sync((f) => edit(f, T03, '236 квартир от 11,8 млн ₽', v), stats);
+    expect(desc('236 квартир в 1 ЖК до 18,75 млн ₽')).toEqual([]);
+    expect(desc('235 квартир в 2 ЖК до 18,75 млн ₽')).toEqual([
+      `[count-sync] ${Z}: description «235 …» ≠ в продаже 236`,
+      `[count-sync] ${Z}: description «в 2 ЖК» ≠ ЖК выдачи 1`,
+    ]);
+  });
+  it('ZhkCard на любой странице (T08 — «О ЖК»), не только T01/T02', () => {
+    expect(sync((f) => edit(f, LOT_HTML, '</main>', `${zhkCard('от 11,9 млн ₽')}</main>`))).toEqual([
+      `[price-sync] ${LOT}: ZhkCard tihiy-zaton: «от 11,9 млн ₽» ≠ минимум свободных 11767460`,
+    ]);
+  });
+  it('«Сравнение ЖК» (cat-table--zhk) T02: квартиры, «от X», data-price строки — по ЖК × фасет страницы', () => {
+    const row = (n = '236', price = 'от 11,8 млн ₽', attr = '11767460') =>
+      `<div class="cat-table cat-table--zhk"><table><tr><th><a href="${Z}kvartiry/">«Тихий затон»</a></th>` +
+      `<td class="cat-zk__n">${n}</td><td data-price="${attr}">${price}</td></tr></table></div>`;
+    const o = {
+      zhkFacetStats: (slug: string, facet: string | null) => (slug === 'tihiy-zaton' && !facet ? { count: 236, min: 11_767_460 } : null),
+    };
+    expect(sync((f) => edit(f, ZHK, '</main>', `${row()}</main>`), o)).toEqual([]);
+    expect(sync((f) => edit(f, ZHK, '</main>', `${row('237', 'от 10,8 млн ₽', '11767461')}</main>`), o)).toEqual([
+      '[count-sync] /zhk/: «Сравнение ЖК» tihiy-zaton: квартир «237» ≠ 236',
+      '[price-sync] /zhk/: «Сравнение ЖК» tihiy-zaton: «от 10,8 млн ₽» ≠ минимум свободных 11767460',
+      '[price-sync] /zhk/: «Сравнение ЖК» tihiy-zaton: data-price=11767461 ≠ минимум свободных 11767460',
+    ]);
+  });
+  it('сводка портфеля T02: [data-count] со всеми очередями в продаже — все лоты; пара «квартир и таунхаусов» — тоже', () => {
+    const o = {
+      saleQueues: ['tz-1', 'tz-2'],
+      statsFor: (t: string, p: { zhk?: string }) =>
+        t === 'T15' ? { min: 9_800_000, count: 627 } : t === 'T03' && p.zhk === 'tihiy-zaton' ? { min: 11_767_460, count: 236 } : null,
+    };
+    const cnt = (text: string, attr = '627', q = 'tz-1 tz-2') =>
+      sync((f) => edit(f, ZHK, '</main>', `<p><span data-count="${attr}" data-queue="${q}">${text}</span></p></main>`), o);
+    expect(cnt('627 в продаже: 625 квартир и 2 таунхауса')).toEqual([]);
+    expect(cnt('672 в продаже: 625 квартир и 3 таунхауса', '628')).toEqual([
+      '[count-sync] /zhk/: сводка портфеля «672 в продаже: 625 квартир и 3 таунхауса» ≠ в продаже 627',
+      '[count-sync] /zhk/: сводка портфеля «625 квартир и 3 таунхауса» ≠ в продаже 627',
+      '[count-sync] /zhk/: сводка портфеля data-count=628 ≠ в продаже 627',
+    ]);
+    expect(cnt('236 в продаже', '236', 'tz-1')).toEqual([]); // очереди одного ЖК — не портфель
+  });
 });
 
 describe('seo-assert: границы правил r2 (живые мутанты ревью r1·10.11)', () => {
@@ -1712,13 +1862,32 @@ describe('seo-assert: границы правил r2 (живые мутанты 
     expect(adHits('Ставка пpоцента 6 % годовых').length).toBeGreaterThan(0);
   });
   it('countFrom: «N квартир», «N квартир и M таунхаусов», «N квартир в K ЖК», «N в продаже» + «от X млн ₽»', () => {
-    expect(countFrom('236 квартир от 11,8 млн ₽ на 1 ноября 2026')).toEqual({ count: 236, price: { mln: 11.8 }, mln: '11,8' });
+    expect(countFrom('236 квартир от 11,8 млн ₽ на 1 ноября 2026')).toEqual({
+      count: 236,
+      zhks: undefined,
+      dir: 'от',
+      price: { mln: 11.8 },
+      mln: '11,8',
+    });
     expect(countFrom('11 квартир и 2 таунхауса в продаже от 15,8 млн ₽')?.count).toBe(13);
+    expect(countFrom('2 таунхауса и 11 квартир от 15,8 млн ₽')?.count).toBe(13); // любой порядок (ревью r2·10.11)
     expect(countFrom('4 ЖК, 625 квартир и 2 таунхауса от 9,8 млн ₽')?.count).toBe(627);
-    expect(countFrom('52 квартиры в 2 ЖК от 9,8 млн ₽')?.count).toBe(52);
+    expect(countFrom('1 236 квартир от 9,8 млн ₽')?.count).toBe(1236); // разряды — одно число
+    expect(countFrom('52 квартиры в 2 ЖК от 9,8 млн ₽')).toMatchObject({ count: 52, zhks: 2 });
     expect(countFrom('4 в продаже от 11,8 млн ₽')?.count).toBe(4);
-    expect(countFrom('261 квартира в 3 ЖК до 18,75 млн ₽')).toBeNull(); // лимит программы — не «от»
+    // лимит программы «до X»: сверяется счётчик и «в N ЖК», цена — нет
+    expect(countFrom('261 квартира в 3 ЖК до 18,75 млн ₽')).toEqual({ count: 261, zhks: 3, dir: 'до', price: null, mln: '18,75' });
     expect(countFrom('старт продаж — 14 ноября 2026, цены от 28,6 млн ₽')).toBeNull();
+  });
+  it('countOf: первое число с разрядами; «N квартир и M таунхаусов» в любом порядке — сумма (ревью r2·10.11)', () => {
+    expect(countOf('236 в продаже · 2 очереди')).toBe(236);
+    expect(countOf('1 236 в продаже')).toBe(1236);
+    expect(countOf('1\u202f236 в продаже')).toBe(1236);
+    expect(countOf('627 в продаже: 625 квартир и 2 таунхауса')).toBe(627);
+    expect(countOf('230 квартир и 6 таунхаусов в продаже')).toBe(236);
+    expect(countOf('2 таунхауса и 11 квартир')).toBe(13);
+    expect(countOf('11 квартир и 2 квартиры')).toBe(11); // одно слово дважды — не пара
+    expect(countOf('свободных нет')).toBeUndefined();
   });
   it('[og] article:*_time: смещение обязательно; modified = published — можно; modified в день эпохи — можно, позже — нет', () => {
     const N = '/novosti/fasady/';
@@ -1805,5 +1974,48 @@ describe('seo-assert: границы правил r2 (живые мутанты 
       T23a: '2026-10-22',
       T27: '2026-10-09',
     });
+  });
+});
+
+describe('seo-assert: заглушки D125 для e2e (ревью r2·10.11 P1-1)', () => {
+  const TODO = ['TODO', '('].join(''); // метка §7.4 из частей: zone-guard считает их в файлах зоны
+  /** Корень рабочей копии с Raschet.astro: с меткой buy — заглушка, без неё — настоящий компонент */
+  const rootWith = (raschet: string) => {
+    const root = writeSite({ 'src/components/buy/Raschet.astro': raschet });
+    dirs.push(root);
+    return root;
+  };
+  const AD = (n: { attrs: Record<string, string> }) => n.attrs['data-ad'] === 'mortgage';
+  const html = (body: string) => `<!doctype html><html><body><main>${body}</main></body></html>`;
+  const STUB = html('<section id="raschet" data-ad="mortgage"><p>Калькулятор появится вместе с зоной buy.</p></section>');
+  it('Raschet.astro с меткой buy — skip «заглушка buy (D125)»; без метки, на интеграции, вне заглушки — проверка', () => {
+    const stubs = loadStubs(rootWith(`---\n// ${TODO}buy): заглушка <Raschet>\n---`), 'lot');
+    expect(stubOfHtml(STUB, AD, stubs)).toBe('заглушка buy (D125, buy/Raschet.astro)');
+    expect(stubOfHtml(STUB, AD, loadStubs(rootWith('---\n// Raschet buy\n---'), 'lot'))).toBeNull();
+    expect(stubOfHtml(STUB, AD, stubs, true)).toBeNull(); // интеграция: заглушка — ✗
+    expect(stubOfHtml(STUB, AD, loadStubs(rootWith(`---\n// ${TODO}buy): заглушка\n---`), 'buy'))).toBeNull(); // своя метка
+    // свой блок раскрытия рядом с заглушкой (Г1 content) — проверяется
+    const mixed = html('<section id="raschet" data-ad="mortgage"></section><aside data-ad="mortgage"><p>6 %</p></aside>');
+    expect(stubOfHtml(mixed, AD, stubs)).toBeNull();
+    expect(stubOfHtml(html('<p>нет блока</p>'), AD, stubs)).toBeNull();
+    // клон в <template> не в счёт
+    expect(stubOfHtml(`${STUB}<template><aside data-ad="mortgage"></aside></template>`, AD, stubs)).not.toBeNull();
+  });
+  it('zoneOfEnv: QA_ZONE; иначе зона, чьи эталоны — ровно QA_DELIVERED; без сдачи — null', () => {
+    const zones = loadZones(JSON.parse(readFileSync(join(SITE_DIR_TEST, 'scripts/zones.json'), 'utf8'))) as Record<
+      string,
+      { templates: string[] }
+    >;
+    expect(zoneOfEnv({ QA_ZONE: 'lot', QA_DELIVERED: 'T01' })).toBe('lot');
+    expect(zoneOfEnv({ QA_DELIVERED: zones.lot!.templates.join(',') })).toBe('lot');
+    expect(zoneOfEnv({ QA_DELIVERED: [...zones.catalog!.templates].reverse().join(', ') })).toBe('catalog');
+    expect(zoneOfEnv({ QA_DELIVERED: zones.lot!.templates.slice(1).join(',') })).toBeNull();
+    expect(zoneOfEnv({ QA_DELIVERED: '' })).toBeNull();
+    expect(zoneOfEnv({})).toBeNull();
+  });
+  it('ppmOfText: «323 тыс. ₽/м²» — тысячи, «323 456 ₽/м²» — рубли; без ₽/м² — null', () => {
+    expect(ppmOfText('323 тыс. ₽/м²')).toEqual({ k: 323 });
+    expect(ppmOfText('323 456 ₽ / м²')).toEqual({ rub: 323456 });
+    expect(ppmOfText('27 737 110 ₽')).toBeNull();
   });
 });

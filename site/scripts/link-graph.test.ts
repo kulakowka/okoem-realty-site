@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { goodFiles, goodPubs, page, prose, SITE, writeSite } from '../seo/fixtures/mini-site.mjs';
 import { baseContext } from './seo-assert.mjs';
-import { BANNED, chromeLinks, mustLinks, run } from './link-graph.mjs';
+import { BANNED, WAIT_T07_T05, chromeLinks, mustLinks, newsDate, run } from './link-graph.mjs';
 
 type Files = Record<string, string | Buffer>;
 type Opts = Parameters<typeof baseContext>[0];
@@ -409,6 +409,59 @@ describe('link-graph: [must-link] по таблице 50 §50.12 (ревью r1�
     expect(r['T05 типа в других ЖК'].paths).toEqual(['/zhk/oy/kvartiry/studii/']);
     expect(r['24 лота типа']).toMatchObject({ min: 10 });
     expect(rule('T05', '/zhk/tz/kvartiry/2-komnatnye/', 'tz')['T05 типа в других ЖК'].paths).toEqual(['/zhk/sg/kvartiry/2-komnatnye/']);
+  });
+  it('границы r2·10.11: T05 — 24 лота (не 23: квиза на T05 нет); B07 — только из <main>', () => {
+    expect(rule('T05', '/zhk/tz/kvartiry/2-komnatnye/', 'tz')['24 лота типа'].min).toBe(24);
+    expect(rule('T15', '/kvartiry/')['24 ячейки выдачи (лоты)'].min).toBe(23);
+    expect(rule('T03', '/zhk/tz/', 'tz')['лоты ЖК (B07, D85 п. 4)']).toMatchObject({ min: 1, areas: new Set(['main']) });
+  });
+  it('T07 → T05 типа (50 §50.12): по planTip, △ до буквы ядра (20 §20.9 блока не даёт)', () => {
+    expect(rule('T07', '/zhk/tz/planirovki/studiya-36m/', 'tz')['T05 типа']).toEqual({
+      what: 'T05 типа',
+      paths: ['/zhk/tz/kvartiry/studii/'],
+      min: 1,
+      wait: WAIT_T07_T05,
+    });
+    expect(rule('T07', '/zhk/tz/planirovki/3e-62m/', 'tz')['T05 типа'].paths).toEqual(['/zhk/tz/kvartiry/2-komnatnye/']);
+  });
+  it('T09: T09k корпусов с ≥ 1 свободной (кроме своего); корпус без свободных — не нужен', () => {
+    const pubs9 = new Map([
+      ...pubs,
+      P('/zhk/tz/shahmatka/', 'T09', { zhk: 'tz' }),
+      P('/zhk/tz/shahmatka/k1/', 'T09k', { zhk: 'tz', korpus: 1 }),
+      P('/zhk/tz/shahmatka/k2/', 'T09k', { zhk: 'tz', korpus: 2 }),
+    ]);
+    const r9 = (path: string, t: string) =>
+      Object.fromEntries(mustLinks({ t, path, params: { zhk: 'tz' } } as never, pubs9 as never, data).map((x) => [x.what, x]));
+    // свободные лоты ТЗ — только в корпусе 1 (k1-…): k2 без свободных
+    expect(r9('/zhk/tz/shahmatka/', 'T09')['корпуса с ≥ 1 свободной (T09k)']).toMatchObject({ paths: ['/zhk/tz/shahmatka/k1/'], min: 1 });
+    expect(r9('/zhk/tz/shahmatka/k1/', 'T09k')['корпуса с ≥ 1 свободной (T09k)']).toBeUndefined(); // свой — не нужен
+  });
+  it('T01: даты новостей — одна шкала: content у всех, иначе lastmod у всех (без смешения)', () => {
+    const lm = new Map(
+      [...pubs].map(([k, v]) => [
+        k,
+        { ...v, lastmod: { a: '2026-09-01', b: '2026-09-05', c: '2026-09-03', d: '2026-09-02', e: '2026-09-04' }[k.split('/')[2]!] },
+      ]),
+    );
+    // у «e» нет даты content: шкала — lastmod (b, e, c), а не смесь (content a — 10-30 обогнал бы всех)
+    const part = {
+      ...data,
+      newsDate: (path: string) => (path === '/novosti/a/' ? '2026-10-30' : path === '/novosti/e/' ? null : '2026-10-01'),
+    };
+    const r = Object.fromEntries(mustLinks({ t: 'T01', path: '/', params: {} } as never, lm as never, part).map((x) => [x.what, x]));
+    expect(r['3 последние T22'].paths).toEqual(['/novosti/b/', '/novosti/e/', '/novosti/c/']);
+  });
+  it('newsDate: дата по frontmatter slug (не по имени файла), date — не первой строкой', () => {
+    const root = writeSite({
+      'src/content/news/fasady.md': "---\n# Н3: комментарий\nslug: fasady-pervoy-ocheredi\ntitle: x\ndate: '2026-10-28'\n---\nТекст.\n",
+      'src/content/news/krovlya.md': '---\ntitle: y\ndate: 2026-10-20\n---\n',
+    });
+    dirs.push(root);
+    expect(newsDate(root, '/novosti/fasady-pervoy-ocheredi/')).toBe('2026-10-28');
+    expect(newsDate(root, '/novosti/fasady/')).toBeNull(); // имя файла ≠ слаг
+    expect(newsDate(root, '/novosti/krovlya/')).toBe('2026-10-20');
+    expect(newsDate(root, '/zhurnal/krovlya/')).toBeNull();
   });
   it('T08: 4 похожих того же рода вне таблицы; у ТХ пул — таунхаусы', () => {
     const r = rule('T08', lotsTz[0], 'tz');

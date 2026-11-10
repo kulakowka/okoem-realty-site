@@ -256,18 +256,20 @@ describe('feeds-assert: значения = данные (мутанты ревь
     expect(gate((f) => (f[l.png.slice(1)] = png(800, 600))).errors.filter((e) => e.startsWith(`[yrl] ${at(l.id)}`))).toEqual([
       `[yrl] ${at(l.id)}: PNG плана 800 px < 1200`,
     ]);
-    expect(gate((f) => inOffer(f, l.id, '<description>Квартира,', `<description>${'Ж'.repeat(1000)}`)).errors).toEqual([
+    // голова описания меняется — [price-sync] голова (отдельный тест); здесь — правила [feed-desc]
+    const fd = (xs: string[]) => xs.filter((e) => e.startsWith('[feed-desc]'));
+    expect(fd(gate((f) => inOffer(f, l.id, '<description>', `<description>${'Ж'.repeat(1000)}`)).errors)).toEqual([
       expect.stringMatching(new RegExp(`^\\[feed-desc\\] ${at(l.id).replace(/[./#]/g, '\\$&')}: описание \\d+ > 1000$`)),
     ]);
-    expect(gate((f) => inOffer(f, l.id, '<description>Квартира,', '<description>Квартира в ЖК.')).errors).toEqual([
+    expect(fd(gate((f) => inOffer(f, l.id, '<description>', '<description>Квартира в ЖК.')).errors)).toEqual([
       `[feed-desc] ${at(l.id)}: U+00A0/U+2011 в описании (tpMeta, 50 §50.7)`,
     ]);
   });
   it('[xml] U+000B в описании — запрещённый символ XML 1.0', () => {
     const l = apt();
-    expect(gate((f) => inOffer(f, l.id, '<description>Квартира,', '<description>Квартира\u000b в ЖК.')).errors).toEqual([
-      expect.stringMatching(/^\[xml\] \/feeds\/yrl-realty\.xml: строка \d+: запрещённый в XML 1\.0 символ U\+000B$/),
-    ]);
+    expect(
+      gate((f) => inOffer(f, l.id, '<description>', '<description>Квартира\u000b в ЖК.')).errors.filter((e) => e.startsWith('[xml]')),
+    ).toEqual([expect.stringMatching(/^\[xml\] \/feeds\/yrl-realty\.xml: строка \d+: запрещённый в XML 1\.0 символ U\+000B$/)]);
   });
   it('[price-sync] YML: Класс, Отделка, Число этажей, Адрес — по данным; описание: «N в продаже» и «от X» — lotStats()', () => {
     const row = exp.yml.find((x) => x.id === 'zhk-tz') as Exp['yml'][number];
@@ -463,7 +465,7 @@ describe('feeds-assert: подправила YRL', () => {
       `[yrl] ${at(l.id)}: нет <location/country>`,
     );
     expect(gate((f) => delete f[`${l.url.slice(1)}index.html`]).errors).toContain(`[feed-url] ${at(l.id)}: страницы ${l.url} нет в dist`);
-    expect(gate((f) => inOffer(f, l.id, '<description>Квартира,', '<description>Ипотека от 6 % годовых.')).errors).toContain(
+    expect(gate((f) => inOffer(f, l.id, '<description>', '<description>Ипотека от 6 % годовых. ')).errors).toContain(
       `[feed-desc] ${at(l.id)}: условия кредита /\\d\\s?%/ в описании`,
     );
   });
@@ -910,9 +912,11 @@ describe('feeds-assert: ревью r1·10.11 — контракт фида (14 �
       '[yml] /feeds/yml-realty.xml: currencies без <currency id="RUR" rate="1">',
     ]);
     const w = exp.yml[0];
-    expect(one((f) => edit(f, YML, `<offer id="${w.id}">`, `<offer id="${w.id}" available="false">`))).toEqual([
-      `[yml] /feeds/yml-realty.xml#${w.id}: available="false": в фиде — только то, что в продаже`,
-    ]);
+    for (const v of ['false', '0'])
+      expect(one((f) => edit(f, YML, `<offer id="${w.id}">`, `<offer id="${w.id}" available="${v}">`))).toEqual([
+        `[yml] /feeds/yml-realty.xml#${w.id}: available="${v}": в фиде — только то, что в продаже (true или без атрибута)`,
+      ]);
+    expect(one((f) => edit(f, YML, `<offer id="${w.id}">`, `<offer id="${w.id}" available="true">`))).toEqual([]);
     expect(one((f) => edit(f, YML, `<company>${esc(exp.company.legal)}</company>`, '<company>ООО «Рога и копыта»</company>'))).toEqual([
       `[yml] /feeds/yml-realty.xml: shop/company «ООО «Рога и копыта»» ≠ «${exp.company.legal}» (company.ts)`,
     ]);
@@ -937,6 +941,47 @@ describe('feeds-assert: ревью r1·10.11 — контракт фида (14 �
       ]),
     ).toBe('3–9'); // двухуровневый на 8-м — до 9-го
     expect(floorsRange([[5, 0]])).toBe('5'); // уровней нет — один этаж
+  });
+  it('описание (ревью r2·10.11): факты — целым словом, голова — целиком (корпус 14, 12-й этаж, 1146 м², Т22, 13,08 сот., лишний текст)', () => {
+    const l = exp.lots.find((x) => x.kind === 'apartment' && x.floor < 10 && !/\d{2}/.test(x.section))!;
+    const th = exp.lots.find((x) => x.kind === 'townhouse' && x.plot != null)!;
+    const sec = `${l.section.charAt(0).toLowerCase()}${l.section.slice(1)}`;
+    const area = String(l.area).replace('.', ',');
+    const tsec = `${th.section.charAt(0).toLowerCase()}${th.section.slice(1)}`;
+    const sot = String(Math.round(th.plot!) / 100).replace('.', ',');
+    expect(one((f) => inOffer(f, l.id, `, ${sec}, ЖК`, `, ${sec}4, ЖК`))).toEqual([
+      `[price-sync] ${at(l.id)}: описание без «, ${sec}» (данные лота)`,
+    ]);
+    expect(one((f) => inOffer(f, l.id, ` ${l.floor}-й этаж`, ` 1${l.floor}-й этаж`))).toEqual([
+      `[price-sync] ${at(l.id)}: описание без «${l.floor}-й этаж из ${l.floors}» (данные лота)`,
+    ]);
+    expect(one((f) => inOffer(f, l.id, `, ${area} м²`, `, 1${area} м²`))).toEqual([
+      `[price-sync] ${at(l.id)}: описание без «${area} м²» (данные лота)`,
+    ]);
+    expect(one((f) => inOffer(f, th.id, `, ${tsec}, ЖК`, `, ${tsec}2, ЖК`))).toEqual([
+      `[price-sync] ${at(th.id)}: описание без «, ${tsec}» (данные лота)`,
+    ]);
+    expect(one((f) => inOffer(f, th.id, `участок ${sot} сот.`, `участок 1${sot} сот.`))).toEqual([
+      `[price-sync] ${at(th.id)}: описание без «участок ${sot} сот.» (данные лота)`,
+    ]);
+    // все факты на месте, но лишний текст — голова целиком
+    const extra = one((f) => inOffer(f, l.id, `${esc(l.view!)}.`, `${esc(l.view!)} и МКАД.`));
+    expect(extra).toEqual([
+      expect.stringMatching(
+        new RegExp(`^\\[price-sync\\] ${at(l.id)}: голова описания «.*и МКАД\\..*» ≠ «.*» \\(данные лота, с \\d+-го знака\\)$`),
+      ),
+    ]);
+  });
+  it('XML-декларация: имя кодировки без учёта регистра (utf-8 — можно), прочая кодировка — ✗', () => {
+    expect(one((f) => edit(f, YRL, 'encoding="UTF-8"', 'encoding="utf-8"'))).toEqual([]);
+    expect(one((f) => edit(f, YRL, 'encoding="UTF-8"', 'encoding="UTF-16"'))).toEqual([
+      '[xml] /feeds/yrl-realty.xml: XML-декларация ≠ <?xml version="1.0" encoding="UTF-8"?>',
+    ]);
+  });
+  it('sales-agent/url — в контракте (у всех офферов настоящего фида); образец фида — как выход генератора', () => {
+    const l = lotOf('apartment');
+    expect(one((f) => inOffer(f, l.id, '<url>https://localhost/</url></sales-agent>', '</sales-agent>'))).toEqual([]);
+    expect(String(feedFiles(exp)['feeds/yrl-realty.xml']).match(/<sales-agent>[\s\S]*?<\/sales-agent>/)?.[0]).toContain('<url>');
   });
 });
 

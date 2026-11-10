@@ -1,20 +1,22 @@
 // [ad-disclosure] (SPEC §6.5, 70 §70.4.8, D85): раскрытие ипотеки на эталонах 70 §70.4.8 (без лимита) и прочих страницах
 // с [data-ad="mortgage"] (до 6) при 360, 390, 768, 1280, 1440 и в матрице состояний: дети 1/5, взнос 20/50 %, срок 3/30,
 // без страхования, рыночная программа, комбо (кредит сверх лимита семейной; у программы без комбинаций — «Лимит
-// программы — …»), выше maxLoan, ошибка ввода и «комбо + ошибка» (худшее, 70 §70.4.6) — 360 и 1440. Проверки: один
+// программы — …»), выше maxLoan, ошибка ввода и «комбо + ошибка» (худшее, 70 §70.4.6) — 360 и 1440, худшее — и на 390,
+// 768, 1280 (все 5 ширин × худшее, ревью r2·10.11). Проверки: один
 // блок; первая цифра — в .ad-psk; кегль и насыщенность .ad-psk ≥ узлов с цифрой вне результата (и подписей полей:
 // label, legend — 70 §70.4.2 «поля»), .ad-psk-calc ≥ узлов результата и раньше платежа; .ad-psk = pskRange() (контракт
 // data, 70 §70.4.3) и не меняется от ввода; кредитор, дата; пересчёт — ждём, пока замер не перестанет меняться;
 // .ad-warn × 2: каждая во всю ширину секции, ≥ 5 % площади, padding-block ≤ 12, строки ≥ 70 % высоты, без min-block-size;
 // высота худшего состояния ≤ 1 400 (360) и ≤ 900 (1440); нет order, grid-area, *-reverse; вне [data-ad] нет AD_RE.
-// Сданный эталон без блока — ✗; pending — skip. Один проект (chromium-1440) — ширины перебираем.
+// Сданный эталон без блока — ✗; pending — skip; блок в заглушке чужой зоны (<Raschet> buy, D125) — skip до интеграции.
+// Один проект (chromium-1440) — ширины перебираем.
 import { expect, test } from '../fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
 import { pskRange } from '../../scripts/catalog/calc/ref.ts';
 import { adHits } from '../../scripts/lint-ads.mjs';
 import { getCatalog } from '../../src/lib/catalog/load.ts';
 import { mortgagePrograms } from '../../src/lib/catalog/indexes.ts';
-import { MORTGAGE_EXTRA, MORTGAGE_KEYS, WIDTHS, etalons, pagesFor, requireEtalon, textOutsideAd } from './legal-ctx.ts';
+import { MORTGAGE_EXTRA, MORTGAGE_KEYS, WIDTHS, etalons, isAd, pagesFor, requireEtalon, stubAt, textOutsideAd } from './legal-ctx.ts';
 
 const HAS = (h: string) => /data-ad="mortgage"/.test(h);
 const pages = pagesFor(HAS, etalons(MORTGAGE_KEYS, MORTGAGE_EXTRA));
@@ -94,6 +96,8 @@ const STATES: State[] = [
   },
   { name: 'рыночная', prog: 'market', apply: radio('prog', 'market') },
 ];
+/** Худшее состояние 70 §70.4.6 — оно же на промежуточных ширинах 390, 768, 1280 */
+const WORST = 'комбо + ошибка';
 /** Ошибки ввода calc-view (70 §70.4.5): выше maxLoan, лимит без комбо, минимум кредита или взноса */
 const ISSUE = /^(?:Семейная — при кредите до |Лимит программы — |Кредит — от )/u;
 
@@ -268,8 +272,9 @@ test.describe('[ad-disclosure] раскрытие ипотеки', () => {
 
   for (const { url, etalon } of pages)
     test(`${etalon ? `${etalon.key} ` : ''}${url}`, async ({ page }) => {
-      const why = requireEtalon(etalon, url, HAS, '[data-ad="mortgage"]');
+      const why = requireEtalon(etalon, url, HAS, '[data-ad="mortgage"]') ?? stubAt(url, isAd('mortgage'));
       test.skip(!!why, why ?? '');
+      test.slow(); // 5 ширин + матрица 2 × 12 состояний + худшее × 3: ≈ 32 загрузки — тройной тайм-аут
       for (const w of WIDTHS) {
         await page.setViewportSize({ width: w, height: 900 });
         await page.goto(url, { waitUntil: 'load' });
@@ -285,10 +290,13 @@ test.describe('[ad-disclosure] раскрытие ипотеки', () => {
           )
           .toEqual([]);
       }
-      // матрица состояний 70 §70.4.8 на 360 и 1440: проверки и высота худшего состояния; ПСК от ввода не меняется
-      for (const w of [360, 1440]) {
+      // матрица состояний 70 §70.4.8: все состояния и высота худшего — на 360 и 1440; на 390, 768, 1280 — худшее
+      // «комбо + ошибка» (70 §70.4.6): все проверки замера, ПСК от ввода не меняется
+      for (const w of WIDTHS) {
+        const full = w === 360 || w === 1440;
         let worst = { h: 0, state: '' };
         for (const st of STATES) {
+          if (!full && st.name !== WORST) continue;
           await page.setViewportSize({ width: w, height: 900 });
           await page.goto(url, { waitUntil: 'load' });
           const sec = page.locator('[data-ad="mortgage"]');
@@ -312,6 +320,7 @@ test.describe('[ad-disclosure] раскрытие ипотеки', () => {
           if (!st.prog) expect.soft(m.psk?.text, `${at}: .ad-psk менялся от ввода (70 §70.4.3)`).toBe(psk0);
           if (m.height > worst.h) worst = { h: m.height, state: st.name };
         }
+        if (!full) continue; // предел высоты 70 §70.4.6 — только 360 (≤ 1 400) и 1440 (≤ 900)
         const max = w === 360 ? 1400 : 900;
         expect
           .soft(worst.h, `${url} @${w}: худшее состояние «${worst.state}» — ${Math.round(worst.h)} px > ${max} (70 §70.4.6)`)

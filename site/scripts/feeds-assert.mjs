@@ -97,7 +97,8 @@ const REGION = 'Московская область';
 const phoneOf = (s) => `+${String(s ?? '').replace(/\D/g, '')}`;
 const lc = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 /** XML-декларация фида: версия 1.0 и UTF-8 (сервер отдаёт charset=utf-8, D92) */
-export const XML_DECL = /^<\?xml version="1\.0" encoding="UTF-8"\?>/;
+/** XML-декларация: версия 1.0, кодировка UTF-8 в любом регистре (имя кодировки по XML 1.0 — без учёта регистра) */
+export const XML_DECL = /^<\?xml version=(["'])1\.0\1 encoding=(["'])[Uu][Tt][Ff]-8\2\s*\?>/;
 /** Последний день квартала «2027-Q2» → «2027-06-30» */
 export const quarterEnd = (q) => {
   const m = /^(\d{4})-Q([1-4])$/.exec(String(q ?? ''));
@@ -129,6 +130,32 @@ export const plain = (s) =>
     .replace(/[\u00a0\u202f\u2009]/g, ' ')
     .replace(/\u2011/g, '-')
     .replace(/[\u00ad\u2060]/g, '');
+/** Сотки участка ТХ, как в фиде: plotArea м² / 100, до сотых, запятая («3,08») */
+export const sot = (/** @type {number} */ m2) => String(Math.round((m2 / 100) * 100) / 100).replace('.', ',');
+const escRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * Факт целым словом: не часть числа или слова («корпус 1» ≠ «корпус 14», «146 м²» ≠ «1146 м²»); граница — только у края
+ * факта на букве или цифре («, дом 2» после «из 4» — можно)
+ */
+export function wordIn(/** @type {string} */ fact, /** @type {string} */ text) {
+  const W = /[\d\p{L}]/u;
+  const L = W.test(fact.at(0) ?? '') ? '(?<![\\d\\p{L}])' : '';
+  const R = W.test(fact.at(-1) ?? '') ? '(?![\\d\\p{L}])' : '';
+  return new RegExp(`${L}${escRe(fact)}${R}`, 'u').test(text);
+}
+/**
+ * Голова описания оффера по данным лота (D92): «{заголовок D21 через запятую}, {этаж из N | участок S сот.}, {корпус},
+ * ЖК «{name}». {строка вида}. {отделка}.» — null, если данных для неё нет (заглушка без viewLine/finishLabel)
+ * @param {FeedLot} lot
+ */
+export function descHead(lot) {
+  if (!lot.title || !lot.zhkName || !lot.view || !lot.finishText) return null;
+  const where =
+    lot.kind === 'townhouse'
+      ? `участок ${sot(lot.plot ?? 0)} сот., ${lc(lot.section)}`
+      : `${lot.floor}-й этаж из ${lot.floors}, ${lc(lot.section)}`;
+  return plain(`${lot.title.replace(' · ', ', ')}, ${where}, ЖК «${lot.zhkName}». ${lot.view}. ${lot.finishText}.`);
+}
 /** Значения param по справке Вебмастера «Недвижимость» (сверено 03.11.2026): число, словарь или строка */
 const NUM = /^\d+(?:\.\d+)?$/;
 const INT = /^\d+$/;
@@ -176,7 +203,7 @@ export function sampleParams(file = SAMPLE) {
  *   yandexHouseId?: string, description: string, builtYear: string | null, zhkName?: string, floorsTotal?: number,
  *   ceiling?: number, living: number | null, kitchen: number | null, organization: string | null, district: string | null,
  *   slug: string, address: string | null, locality: string | null, section: string, renovation: string | null,
- *   view: string | null, finishText: string | null, floors?: number }} FeedLot
+ *   view: string | null, finishText: string | null, floors?: number, title: string }} FeedLot
  * @typedef {{ id: string, kind: 'zhk' | 'group' | 'plan', zhk: string, slug: string, zhkName: string, url: string,
  *   price: number, count: number, category?: string, png?: string, params?: Record<string, string | null>,
  *   address?: string[], rooms?: number, areaMin?: number | null, areaNominal?: number, townhouse?: boolean, levels?: number,
@@ -245,6 +272,8 @@ export function feedExpect(data, landings) {
       renovation: YRL_RENOVATION[v.finish] ?? null,
       view: data.viewLine && v.view ? plain(data.viewLine(v.view)) : null,
       finishText: data.finishLabel ? plain(data.finishLabel(v.finish)) : null,
+      // «4-комнатная (евро-5) · 147,8 м²» (D21) — голова описания оффера
+      title: plain(v.title ?? ''),
     };
   });
   const yml = [];
@@ -470,17 +499,29 @@ function checkYrl(xml, ctx, r, site, exp) {
         const file = (internalPath(xtext(im), '/', ctx.site) ?? '').split('/').pop() ?? '';
         if (lot.slug && !file.startsWith(`${lot.slug}-`)) r.add('yrl', here, `кадр чужого ЖК: ${file} (ждём /_astro/${lot.slug}-…)`);
       }
-      // тело описания — факты лота: площадь, этаж, ЖК (концовку сверяет [feed-desc])
-      const body = desc.replace(lot.description ?? '', '');
+      // тело описания — факты лота (концовку сверяет [feed-desc]): каждый факт — целым словом (без границ «корпус 1»
+      // проходил в «корпус 14», «146 м²» — в «1146 м²»); все на месте — голова целиком, как хвост (лишний текст — ✗)
+      const tailOk = desc.endsWith(lot.description ?? '');
+      const body = tailOk ? desc.slice(0, desc.length - (lot.description ?? '').length) : desc;
       const facts = [
         `${String(lot.area).replace('.', ',')} м²`,
         `ЖК «${lot.zhkName}»`,
         `, ${lc(lot.section)}`,
         ...(lot.kind === 'apartment' ? [`${lot.floor}-й этаж${lot.floors ? ` из ${lot.floors}` : ''}`] : []),
+        ...(lot.kind === 'townhouse' && lot.plot != null ? [`участок ${sot(lot.plot)} сот.`] : []),
         ...(lot.view ? [lot.view] : []),
         ...(lot.finishText ? [lot.finishText] : []),
       ];
-      for (const f of facts) if (lot.zhkName && !body.includes(f)) r.add('price-sync', here, `описание без «${f}» (данные лота)`);
+      const miss = lot.zhkName ? facts.filter((f) => !wordIn(f, body)) : [];
+      for (const f of miss) r.add('price-sync', here, `описание без «${f}» (данные лота)`);
+      const head = descHead(lot);
+      if (tailOk && !miss.length && head && body.trim() !== head) {
+        const got = body.trim();
+        let i = 0;
+        while (i < got.length && got[i] === head[i]) i++;
+        const at = (t) => `${i > 24 ? '…' : ''}${t.slice(Math.max(0, i - 24), i + 36)}`;
+        r.add('price-sync', here, `голова описания «${at(got)}» ≠ «${at(head)}» (данные лота, с ${i + 1}-го знака)`);
+      }
       if (lot.address && xtext(kid('location/address')) !== lot.address)
         r.add('price-sync', here, `location/address «${xtext(kid('location/address'))}» ≠ адрес ЖК «${lot.address}»`);
       if (lot.locality && locality && locality !== lot.locality)
@@ -632,7 +673,9 @@ function checkYml(xml, ctx, r, site, exp, names, yrlMin) {
     for (const k of ['name', 'url', 'price', 'currencyId', 'categoryId', 'picture', 'description'])
       if (!xtext(xkid(o, k))) r.add('yml', here, `нет <${k}>`);
     if (xtext(xkid(o, 'currencyId')) && xtext(xkid(o, 'currencyId')) !== 'RUR') r.add('yml', here, 'currencyId ≠ RUR');
-    if (o.attrs.available === 'false') r.add('yml', here, 'available="false": в фиде — только то, что в продаже');
+    // available: нет атрибута или «true» (YML: true|false); «false», «0» и прочее — ✗ (в фиде только то, что в продаже)
+    if (o.attrs.available !== undefined && o.attrs.available !== 'true')
+      r.add('yml', here, `available="${o.attrs.available}": в фиде — только то, что в продаже (true или без атрибута)`);
     const price = xkid(o, 'price');
     if (price && price.attrs.from !== 'true') r.add('yml', here, 'price без from="true"');
     const params = new Map(xkids(o, 'param').map((p) => [p.attrs.name, xtext(p)]));

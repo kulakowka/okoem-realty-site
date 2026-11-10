@@ -5,7 +5,18 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { goodFiles, goodPubs, page, prose, writeSite } from '../seo/fixtures/mini-site.mjs';
 import { baseContext, parsePage } from './seo-assert.mjs';
-import { COPY_MAX, SHINGLE, facetTextWords, handwrittenWords, mainText, phraseCount, run, shingles, textFileOf } from './uniqueness.mjs';
+import {
+  COPY_MAX,
+  SHINGLE,
+  handwrittenWords,
+  mainText,
+  phraseCount,
+  run,
+  shingles,
+  textFileOf,
+  textSource,
+  textWords,
+} from './uniqueness.mjs';
 
 type Files = Record<string, string | Buffer>;
 type Opts = Parameters<typeof baseContext>[0];
@@ -101,9 +112,18 @@ describe('uniqueness', () => {
       '[facet-text] /zhk/tihiy-zaton/kvartiry/3-komnatnye/: текст 20 слов < 80',
       '[facet-text] /kvartiry/penthausy/: нет текста (pages/kvartiry/penthausy.md)',
     ]);
-    const early = gate(undefined, { landings, ready: { content: false } }, { contentDir: dir, slugOf });
+    // до интеграции и не своя зона: текст content — △ с причиной по факту; своя зона (content) — ✗ (ревью r2·10.11)
+    const owner = (rel: string) => (rel.startsWith('src/content/') ? 'content' : null);
+    const early = gate(undefined, { landings, integrated: false, zone: 'catalog', ownerOfFile: owner }, { contentDir: dir, slugOf });
     expect(early.errors).toEqual([]);
-    expect(facetTextWords(landings[2], slugOf, dir)).toBe(160);
+    expect(early.warnings).toEqual([
+      '[words] /zhk/tihiy-zaton/: рукописных 1 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13) (в zhk/tihiy-zaton.md 1 слов < 500 — ждёт content)',
+      '[facet-text] /zhk/tihiy-zaton/kvartiry/3-komnatnye/: текст 20 слов < 80 (в zhk/tihiy-zaton.md landings.3-komnatnye 20 слов < 80 — ждёт content)',
+      '[facet-text] /kvartiry/penthausy/: нет текста (pages/kvartiry/penthausy.md) (нет текста pages/kvartiry/penthausy.md — ждёт content)',
+    ]);
+    const own = gate(undefined, { landings, integrated: false, zone: 'content', ownerOfFile: owner }, { contentDir: dir, slugOf });
+    expect(own.errors).toHaveLength(3);
+    expect(textWords(textSource(landings[2]!, slugOf)!, dir)).toBe(160);
   });
   it('mainText: без навигации, форм, карточек и крошек; phraseCount по словам', () => {
     const p = parsePage(
@@ -219,7 +239,7 @@ describe('uniqueness: ревью r2 — массовые дубли, шабло�
     const early = gate(undefined, { integrated: false, zone: 'complex', ownerOfFile: owner }, { contentDir: dir });
     expect(early.errors.filter((e) => e.includes('рукописн'))).toEqual([]);
     expect(early.warnings.filter((e) => e.includes('рукописн'))).toEqual([
-      '[words] /zhk/tihiy-zaton/: рукописных 481 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13) (content ещё не сдала src/content/zhk/tihiy-zaton.md)',
+      '[words] /zhk/tihiy-zaton/: рукописных 481 < 500 (src/content/zhk/tihiy-zaton.md, 50 §50.13) (в zhk/tihiy-zaton.md 481 слов < 500 — ждёт content)',
     ]);
     // своя зона (content) — ✗ и до интеграции
     expect(
@@ -346,52 +366,100 @@ describe('uniqueness: границы правил r2 (живые мутанты 
   });
 });
 
-describe('uniqueness: ревью r1 (10.11) — pending текста content, границы копии и шаблона', () => {
+describe('uniqueness: ревью r1 и r2 (10.11) — тексты content, границы копии и шаблона', () => {
   const owner = (rel: string) => (rel.startsWith('src/content/') ? 'content' : null);
   const short = (f: Files) => (f['zhk/tihiy-zaton/index.html'] = zhk('tihiy-zaton', 1).replace(prose(950, 1), prose(300, 1)));
   const twin = (f: Files) => (f['zhk/kopiya/index.html'] = zhk('kopiya', 1));
   const codes = (xs: string[], code: string) => xs.filter((x) => x.startsWith(`[${code}]`));
-  it('textFileOf: T03 и T05 — zhk/{slug}.md, T15 — index.md, T16 — {facet}.md (sdacha-YYYY — sdacha.md), прочие — null', () => {
-    expect(textFileOf({ t: 'T03', path: '/zhk/tihiy-zaton/' })).toBe('zhk/tihiy-zaton.md');
-    expect(textFileOf({ t: 'T15', path: '/kvartiry/' })).toBe('pages/kvartiry/index.md');
-    expect(textFileOf({ t: 'T16', path: '/kvartiry/studii/' })).toBe('pages/kvartiry/studii.md');
-    expect(textFileOf({ t: 'T16', path: '/kvartiry/sdacha-2027/' })).toBe('pages/kvartiry/sdacha.md');
-    expect(textFileOf({ t: 'T05', path: '/zhk/tihiy-zaton/kvartiry/studii/' })).toBe('zhk/tihiy-zaton.md'); // landings.{tip}
-    expect(textFileOf({ t: 'T07', path: '/zhk/tihiy-zaton/planirovki/3e-72m/' })).toBeNull();
+  /** src/content: тексты двух ЖК (T03 ≥ 500) и посадочных */
+  const content = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-text-'));
+    dirs.push(dir);
+    writeSite(files, dir);
+    return dir;
+  };
+  const before = { integrated: false, zone: 'complex', ownerOfFile: owner };
+  it('textSource: T03, T15, T16 (sdacha-YYYY, /taunhausy/), T05 и T05t (landings.{тип}) — файл, ключ, минимум; прочие — null', () => {
+    expect(textSource({ t: 'T03', path: '/zhk/tihiy-zaton/' })).toEqual({ file: 'zhk/tihiy-zaton.md', need: 500 });
+    expect(textSource({ t: 'T15', path: '/kvartiry/' })).toEqual({ file: 'pages/kvartiry/index.md', need: 150 });
+    expect(textSource({ t: 'T16', path: '/kvartiry/studii/' })?.file).toBe('pages/kvartiry/studii.md');
+    expect(textSource({ t: 'T16', path: '/kvartiry/sdacha-2027/' })?.file).toBe('pages/kvartiry/sdacha.md');
+    // /taunhausy/ — T16 без «kvartiry» в пути: фасет — последний сегмент (было pages/kvartiry/.md)
+    expect(textSource({ t: 'T16', path: '/taunhausy/' })?.file).toBe('pages/kvartiry/taunhausy.md');
+    expect(textSource({ t: 'T16', path: '/taunhausy/', facet: 'taunhausy' })?.file).toBe('pages/kvartiry/taunhausy.md');
+    expect(textSource({ t: 'T05', path: '/zhk/tihiy-zaton/kvartiry/studii/' })).toEqual({
+      file: 'zhk/tihiy-zaton.md',
+      key: 'studii',
+      need: 80,
+    });
+    expect(textSource({ t: 'T05t', path: '/zhk/sosnovaya-gryada/taunhausy/' })).toEqual({
+      file: 'zhk/sosnovaya-gryada.md',
+      key: 'taunhausy',
+      need: 80,
+    });
+    // строка landings: слаг ЖК — по id
+    expect(
+      textSource({ t: 'T05', path: '/x/', zhk: 'tz', facet: '2-komnatnye' }, (id) => (id === 'tz' ? 'tihiy-zaton' : undefined))?.file,
+    ).toBe('zhk/tihiy-zaton.md');
+    expect(textSource({ t: 'T07', path: '/zhk/tihiy-zaton/planirovki/3e-72m/' })).toBeNull();
+    expect(textFileOf({ t: 'T05t', path: '/zhk/sosnovaya-gryada/taunhausy/' })).toBe('zhk/sosnovaya-gryada.md');
   });
-  it('T03 без src/content: [words] и [text] — △ «content ещё не сдала тексты»; сборка content (--zone content) — ✗', () => {
-    const noContent = gate(
-      (f) => {
-        short(f);
-        twin(f);
-      },
-      { ready: { content: false }, integrated: false, zone: 'complex', ownerOfFile: owner },
+  it('нет текста content: [words] и [text] — △ «нет текста … — ждёт content»; своя зона и интеграция — ✗', () => {
+    const empty = content({});
+    const r = gate((f) => (short(f), twin(f)), before, { contentDir: empty });
+    expect(codes(r.errors, 'words').filter((e) => !e.includes('рукописн'))).toEqual([]);
+    expect(codes(r.warnings, 'words')).toContain(
+      '[words] /zhk/tihiy-zaton/: слов 303 < 900 (нет текста zhk/tihiy-zaton.md — ждёт content)',
     );
-    expect(codes(noContent.errors, 'words')).toEqual([]);
-    expect(codes(noContent.errors, 'text')).toEqual([]);
-    expect(codes(noContent.warnings, 'words')).toEqual(['[words] /zhk/tihiy-zaton/: слов 303 < 900 (content ещё не сдала тексты)']);
-    expect(codes(noContent.warnings, 'text')).toEqual([
-      expect.stringMatching(/^\[text\] \/zhk\/kopiya\/: ЖК: уникальность .* \(content ещё не сдала тексты\)$/),
-      expect.stringMatching(/^\[text\] \/zhk\/tihiy-zaton\/: ЖК: копия .* \(content ещё не сдала тексты\)$/),
+    expect(codes(r.warnings, 'text')).toEqual([
+      expect.stringMatching(/^\[text\] \/zhk\/kopiya\/: ЖК: уникальность .* \(нет текста zhk\/kopiya\.md — ждёт content\)$/),
     ]);
-    // тексты content есть, файл чужой зоны до интеграции — △ с именем файла
-    const early = gate(short, { integrated: false, zone: 'complex', ownerOfFile: owner });
-    expect(codes(early.warnings, 'words')).toEqual([
-      '[words] /zhk/tihiy-zaton/: слов 303 < 900 (content ещё не сдала src/content/zhk/tihiy-zaton.md)',
-    ]);
-    // сборка самой content и интеграция — ✗
-    const own = gate(
-      (f) => {
-        short(f);
-        twin(f);
-      },
-      { integrated: false, zone: 'content', ownerOfFile: owner },
-    );
-    expect(codes(own.errors, 'words')).toEqual(['[words] /zhk/tihiy-zaton/: слов 303 < 900']);
+    // копия — дефект вёрстки зоны: ✗ и без текстов content (ревью r2·10.11 P1-8)
+    expect(codes(r.errors, 'text')).toEqual([expect.stringMatching(/^\[text\] \/zhk\/tihiy-zaton\/: ЖК: копия \/zhk\/kopiya\/ /)]);
+    const own = gate((f) => (short(f), twin(f)), { ...before, zone: 'content' }, { contentDir: empty });
+    expect(codes(own.errors, 'words')).toContain('[words] /zhk/tihiy-zaton/: слов 303 < 900');
     expect(codes(own.errors, 'text')).toHaveLength(2);
-    expect(codes(gate(short, { ownerOfFile: owner, zone: 'complex' }).errors, 'words')).toHaveLength(1);
+    expect(codes(gate(short, { ownerOfFile: owner, zone: 'complex' }, { contentDir: empty }).errors, 'words')).toContain(
+      '[words] /zhk/tihiy-zaton/: слов 303 < 900',
+    );
   });
-  it('T16 и T05 без src/content — △; страница без файла content (T07) — ✗ как была', () => {
+  it('текст content есть и полон — [words] и [text] страницы ✗ и до интеграции: зона страницы в ответе (ревью r2·10.11)', () => {
+    const full = content({
+      'zhk/tihiy-zaton.md': `---
+title: x
+---
+${prose(520, 1)}
+`,
+    });
+    const r = gate(short, before, { contentDir: full });
+    expect(codes(r.errors, 'words')).toEqual(['[words] /zhk/tihiy-zaton/: слов 303 < 900']);
+    // файл есть, но короче минимума — ждём content, причина по факту
+    const thin = content({
+      'zhk/tihiy-zaton.md': `---
+title: x
+---
+${prose(120, 1)}
+`,
+    });
+    expect(codes(gate(short, before, { contentDir: thin }).warnings, 'words')).toContain(
+      '[words] /zhk/tihiy-zaton/: слов 303 < 900 (в zhk/tihiy-zaton.md 120 слов < 500 — ждёт content)',
+    );
+  });
+  it('копия T05 при ready.content = false — ✗ (pending только по шаблону); несданный шаблон — △', () => {
+    const t05 = (slug: string, seed: number) =>
+      page({ path: `/zhk/tihiy-zaton/kvartiry/${slug}/`, title: `${slug} · демо`, h1: slug, main: `<p>${prose(300, seed)}</p>` });
+    const mut = (f: Files) => {
+      f['zhk/tihiy-zaton/kvartiry/1-komnatnye/index.html'] = t05('1-komnatnye', 9);
+      f['zhk/tihiy-zaton/kvartiry/2-komnatnye/index.html'] = t05('2-komnatnye', 9).replace('/1-komnatnye/', '/2-komnatnye/');
+    };
+    const copy = /^\[text\] \/zhk\/tihiy-zaton\/kvartiry\/[12]-komnatnye\/: ЖК × тип: копия /;
+    const r = gate(mut, { ...before, zone: 'catalog', ready: { content: false } }, { contentDir: content({}) });
+    expect(r.errors.filter((e) => copy.test(e))).toHaveLength(2);
+    const pend = gate(mut, { ...before, zone: 'catalog', delivered: (t: string | null) => t !== 'T05' }, { contentDir: content({}) });
+    expect(pend.errors.filter((e) => copy.test(e))).toEqual([]);
+    expect(pend.warnings.filter((e) => copy.test(e))).toHaveLength(2);
+  });
+  it('T16 и T05 без текста — △ по факту; страница без файла content (T07) — ✗ как была', () => {
     const r = gate(
       (f) => {
         f['kvartiry/studii/index.html'] = page({
@@ -413,11 +481,13 @@ describe('uniqueness: ревью r1 (10.11) — pending текста content, г
           main: `<p>${prose(60, 6)}</p>`,
         });
       },
-      { ready: { content: false } },
+      before,
+      { contentDir: content({}) },
     );
     expect(codes(r.warnings, 'words')).toEqual([
-      '[words] /kvartiry/studii/: слов 100 < 400 (content ещё не сдала тексты)',
-      '[words] /zhk/tihiy-zaton/kvartiry/studii/: слов 104 < 250 (content ещё не сдала тексты)',
+      '[words] /kvartiry/studii/: слов 100 < 400 (нет текста pages/kvartiry/studii.md — ждёт content)',
+      '[words] /zhk/tihiy-zaton/: нет рукописного текста src/content/zhk/tihiy-zaton.md (≥ 500 слов, 50 §50.13) (нет текста zhk/tihiy-zaton.md — ждёт content)',
+      '[words] /zhk/tihiy-zaton/kvartiry/studii/: слов 104 < 250 (нет текста zhk/tihiy-zaton.md landings.studii — ждёт content)',
     ]);
     expect(codes(r.errors, 'words')).toEqual(['[words] /zhk/tihiy-zaton/planirovki/3e-72m/: слов 63 < 120']);
   });

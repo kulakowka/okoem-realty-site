@@ -12,14 +12,15 @@
 //  [depth]       клики от / по SSR-ссылкам без JS (без <template>): T03 ≤ 1, T05 и T09 ≤ 2, лот ≤ 4, прочие ≤ 3
 //  [money-links] у новости и статьи ≥ 2 коммерческих ссылок в <main> (T03–T07, T15, T16, T18)
 //  [must-link]   обязательные ссылки шаблонов (таблица 50 §50.12): каркас (с T27; T16 — 1–6), T01 (3 последние T22 по
-//                date), T03 (из <main>: все T03 того же класса и всего ≥ 2 других, выдача или лоты ЖК — B07), T04, T05 (T07
-//                типа, все T05 ЖК, T05 типа в других ЖК, 24 лота типа), T07 (1–24 лота планировки, 4 похожих T07), T08
-//                (таблица «на других этажах» 1–8 лотов планировки — D90; 4 похожих того же рода вне таблицы), T09/T09k
-//                (лоты корпуса; проданные — <span>), T10, T15 и T16 (24 ячейки: при > 8 лотах 9-я — квиз, лотов 23 —
-//                30 §30.9.1, 80 §80.3; T16 — T05 фасета по ЖК и соседние T16), T17, T18
+//                date content — по frontmatter slug; нет даты у всех — по lastmod у всех), T03 (из <main>: все T03 того
+//                же класса и всего ≥ 2 других, выдача или лоты ЖК — B07), T04, T05 (T07 типа, все T05 ЖК, T05 типа в других
+//                ЖК, 24 лота типа), T07 (1–24 лота планировки, 4 похожих T07; T05 типа — △ до буквы ядра: 20 §20.9 блока не
+//                даёт), T08 (таблица «на других этажах» 1–8 лотов планировки — D90; 4 похожих того же рода вне таблицы),
+//                T09/T09k (лоты корпуса; проданные — <span>; T09k корпусов с ≥ 1 свободной), T10, T15 и T16 (24 ячейки: при
+//                > 8 лотах 9-я — квиз, лотов 23 — 30 §30.9.1, 80 §80.3; T16 — T05 фасета по ЖК и соседние T16), T17, T18
 //  [karta]       /karta-sayta/ = все i из published(), кроме T21p; без лотов и T09k
 // [orphan] и [depth] — ошибки после интеграции (все шаблоны сданы), до неё — предупреждения: ссылающихся шаблонов нет.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { match } from '../src/lib/routes.ts';
 import {
@@ -82,12 +83,28 @@ export function depths(pages, site) {
   return d;
 }
 
-/** Дата публикации новости (frontmatter date в src/content/news/{slug}.md рабочей копии root) или null */
+/** Даты публикации новостей content рабочей копии root: слаг (frontmatter slug, иначе имя файла) → date; кэш на root */
+const newsCache = new Map();
+/** @param {string} root @returns {Map<string, string>} */
+export function newsDates(root) {
+  const hit = newsCache.get(root);
+  if (hit) return hit;
+  const out = new Map();
+  const dir = root ? join(root, 'src/content/news') : '';
+  if (dir && existsSync(dir))
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.md'))) {
+      const fm = /^---\n([\s\S]*?)\n---/.exec(readFileSync(join(dir, f), 'utf8'))?.[1] ?? '';
+      const slug = /^slug:\s*['"]?([^'"\s]+)/m.exec(fm)?.[1] ?? f.replace(/\.md$/, '');
+      const date = /^date:\s*['"]?(\d{4}-\d{2}-\d{2})/m.exec(fm)?.[1];
+      if (date) out.set(slug, date);
+    }
+  newsCache.set(root, out);
+  return out;
+}
+/** Дата публикации новости по пути /novosti/{slug}/ — по frontmatter slug content (не по имени файла) или null */
 export function newsDate(root, path) {
   const slug = /^\/novosti\/([^/]+)\/$/.exec(path)?.[1];
-  const f = slug && root ? join(root, 'src/content/news', `${slug}.md`) : null;
-  if (!f || !existsSync(f)) return null;
-  return /^date:\s*['"]?(\d{4}-\d{2}-\d{2})/m.exec(readFileSync(f, 'utf8'))?.[1] ?? null;
+  return slug ? (newsDates(root).get(slug) ?? null) : null;
 }
 
 /** Корпус лота по пути T08 (`/zhk/{z}/kvartira/k{n}-…`) или null */
@@ -118,16 +135,22 @@ export function mustLinks(p, pubs, o = {}) {
   const MAIN = new Set(['main']);
   /** лоты выдачи страницы (lotsOf data) среди опубликованных; facet вне данных — [] */
   const lotsBy = (q) => (o.lotPaths?.(q) ?? []).filter((x) => pubs.has(x));
-  /** SSR-выдача: 24 ячейки, на T15/T16 при > 8 лотах 9-я — квиз (30 §30.9.1, 80 §80.3) — лотов 23 */
-  const cells = (n, quiz) => (quiz && n > 8 ? Math.min(23, n) : Math.min(24, n));
+  /**
+   * SSR-выдача: 24 ячейки, на T15/T16 при > 8 лотах 9-я — квиз (30 §30.9.1, 80 §80.3) — лотов 23; при ≤ 8 лотах квиза нет,
+   * но и min(23, n) = n — условие «> 8» на число не влияет (мутант «≥ 8» был эквивалентным)
+   */
+  const cells = (n, quiz) => Math.min(quiz ? 23 : 24, n);
   const zid = (slug) => list.find((x) => x.t === 'T03' && x.path === `/zhk/${slug}/`)?.ctx?.zhk;
   const rules = [];
   switch (p.t) {
     case 'T01': {
       rules.push(all('5 × T03', of('T03')), all('T15', of('T15')), some('≥ 4 T16', of('T16'), 4), all('T17', of('T17')));
       rules.push(all('T19', of('T19')), all('T24', of('T24')));
-      // 3 последние T22 — по дате публикации (content date); равные третьей — любые из них
-      const news = of('T22').map((path) => ({ path, d: o.newsDate?.(path) ?? pubs.get(path)?.lastmod ?? '' }));
+      // 3 последние T22 — по дате публикации (content date); равные третьей — любые из них. Шкала одна: даты content у
+      // всех новостей, иначе lastmod published() у всех (lastmod — со сдвигом легенды, с датой content не смешивается)
+      const dated = of('T22').map((path) => ({ path, c: o.newsDate?.(path) ?? null }));
+      const byContent = dated.length > 0 && dated.every((x) => x.c);
+      const news = dated.map(({ path, c }) => ({ path, d: (byContent ? c : pubs.get(path)?.lastmod) ?? '' }));
       news.sort((a, b) => b.d.localeCompare(a.d) || a.path.localeCompare(b.path));
       const third = news[Math.min(2, news.length - 1)]?.d ?? '';
       rules.push(
@@ -223,6 +246,17 @@ export function mustLinks(p, pubs, o = {}) {
       const lots = lotsOfPlan(p.path);
       rules.push({ what: 'свободные лоты планировки (≤ 24)', paths: lots, min: Math.min(1, lots.length), max: 24 });
       // похожие — того же рода: таунхаус к таунхаусам, квартира к квартирам (пул меньше 4 — все из пула)
+      // T05 типа (50 §50.12 «T06 · T07 · T08»): в 20 §20.9 такого блока нет — модули расходятся, △ до буквы ядра
+      const tip = o.planTip && pubs.get(p.path)?.ctx?.plan ? o.planTip(String(pubs.get(p.path).ctx.plan)) : null;
+      if (tip)
+        rules.push({
+          ...some(
+            'T05 типа',
+            of('T05', (x) => inZhk(x) && x.ctx?.facet === tip),
+            1,
+          ),
+          wait: WAIT_T07_T05,
+        });
       const th = (x) => /\/planirovki\/taunhaus-/.test(x);
       rules.push(
         some(
@@ -263,6 +297,17 @@ export function mustLinks(p, pubs, o = {}) {
       const split = new Set(list.filter((x) => x.t === 'T09k' && inZhk(x)).map((x) => Number(x.ctx?.korpus)));
       const lots = of('T08', inZhk).filter((x) => (p.t === 'T09k' ? korpusOf(x) === Number(own) : !split.has(korpusOf(x) ?? -1)));
       rules.push(all(p.t === 'T09k' ? `лоты корпуса ${own}` : 'лоты корпусов шахматки', lots));
+      // корпуса с ≥ 1 свободной (50 §50.12): T09k корпусов, где есть лот в продаже (lotsOf data), кроме своего
+      const id = zid(z);
+      if (id && o.lotPaths) {
+        const free = new Set(lotsBy({ projectId: id }).map((x) => korpusOf(x)));
+        rules.push(
+          all(
+            'корпуса с ≥ 1 свободной (T09k)',
+            list.filter((x) => x.t === 'T09k' && inZhk(x) && x.path !== p.path && free.has(Number(x.ctx?.korpus))).map((x) => x.path),
+          ),
+        );
+      }
       break;
     }
     case 'T10':
@@ -315,6 +360,9 @@ export function mustLinks(p, pubs, o = {}) {
   }
   return rules.filter((x) => x.paths.length);
 }
+
+/** Причина △ правила T07 → «T05 типа»: 50 §50.12 требует, 20 §20.9 блока не даёт (ревью r2·10.11, inbox core) */
+export const WAIT_T07_T05 = 'ждёт D ядра: «T05 типа» у T07 — 50 §50.12 ↔ 20 §20.9';
 
 /** Каркас (шапка, меню, футер, #menu): 50 §50.12, строка 1 */
 export function chromeLinks(pubs) {
@@ -455,14 +503,15 @@ export function run(ctx, only = []) {
             ? pageLinks(p, ctx.site, { withTemplate: true, outside: rule.outside })
             : all;
       const have = rule.paths.filter((x) => set.has(x)).length;
-      if (rule.max !== undefined && have > rule.max) r.add('must-link', p.path, `${rule.what}: ${have} > ${rule.max}`, pend);
+      const wait = pend ?? rule.wait ?? null; // правило без буквы ядра — △
+      if (rule.max !== undefined && have > rule.max) r.add('must-link', p.path, `${rule.what}: ${have} > ${rule.max}`, wait);
       if (have < rule.min) {
         const miss = rule.paths.filter((x) => !set.has(x));
         r.add(
           'must-link',
           p.path,
           `${rule.what}: ${have} из ${rule.min} (${miss.slice(0, 3).join(' ')}${miss.length > 3 ? ' …' : ''})`,
-          pend,
+          wait,
         );
       }
     }

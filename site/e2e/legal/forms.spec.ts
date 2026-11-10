@@ -1,40 +1,28 @@
-// [forms-consent] в браузере и stub (70 §70.10, D86, D84, D59): каждая форма заявки — с полями ПДн (tel, email, name,
-// phone, inn), кроме поиска — на странице и в диалоге #lead (callback, lot, quiz, waitlist, partner, viewing … — по
-// кнопкам [commandfor="lead"][value]). Согласия не отмечены, ПДн обязательно, без ПДн форма не уходит; с ПДн — событие
-// `lead:stub` и 0 сетевых запросов; payload.consent: pd, pdDoc = <html data-pd-ver>, adDoc = data-ad-ver только при
-// ad (при ad: false adDoc нет), ts — ISO с +03:00; ПДн в URL после отправки нет (80 §80.17, 70 §70.10.5). Формы —
-// все на странице, включая футер (подписка), на эталонах convert (kontakty, zapis-na-prosmotr, partneram — сданный без
-// формы ✗) и прочих страницах с формой до 4. Статическая часть (две галочки, подписи D86, ссылки вне <label>,
-// Политика, демо-строка, method=post) — lint-ads. Проекты chromium-360 и chromium-1440.
+// [forms-consent] в браузере и stub (70 §70.10, D86, D84, D59): каждая форма заявки — признак isLeadForm lint-ads (поле
+// ПДн: контакт, name по частям, autocomplete, подпись, «+7 …»; поиск — только без ПДн) — на странице и в диалоге #lead
+// (callback, lot, quiz, waitlist, partner, viewing … — по кнопкам [commandfor="lead"][value]). Согласия не отмечены, ПДн
+// обязательно, без ПДн форма не уходит; с ПДн — событие `lead:stub` и ни одного запроса с данными (carriesData: не GET,
+// fetch/xhr/beacon/ws, чужой origin, переход с query; статика сборки — можно); payload.consent: pd, pdDoc = <html
+// data-pd-ver>, adDoc = data-ad-ver только при ad (при ad: false adDoc нет), ts — ISO с +03:00; ПДн в URL после отправки
+// нет (80 §80.17, 70 §70.10.5). Формы — все на странице, включая футер (подписка), на эталонах convert (kontakty,
+// zapis-na-prosmotr, partneram — сданный без формы ✗) и прочих страницах с формой до 4. Статическая часть (две галочки,
+// подписи D86, ссылки вне <label>, Политика, демо-строка, method=post) — lint-ads. Проекты chromium-360 и chromium-1440.
 import { expect, test } from '../fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
+import { carriesData, isLeadForm } from '../../scripts/lint-ads.mjs';
+import { findAll, inTemplate, parseHtml } from '../../scripts/seo-assert.mjs';
 import { distPages, etalons, pagesFor, requireEtalon } from './legal-ctx.ts';
 
-/**
- * Форма заявки по HTML — те же признаки, что isLeadForm в lint-ads: поле tel или email (type, inputmode) — всегда, и в
- * поиске; иначе (не поиск) — поле ПДн по частям name, aria-label или placeholder
- */
-const CONTACT = /<input\b[^>]*(?:type="(?:tel|email)"|inputmode="(?:tel|email)")/i;
-/** Части name поля ПДн (как PD_PART lint-ads): user_phone, clientName, contact-email */
-const PD_PART = new Set(['name', 'firstname', 'lastname', 'surname', 'fio', 'fullname', 'phone', 'phonenumber', 'tel', 'telephone', 'mobile', 'contact', 'contacts', 'email', 'mail', 'inn']); // prettier-ignore
-const pdName = (n: string) =>
-  n
-    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
-    .toLowerCase()
-    .split(/[^a-z\d]+/)
-    .some((x) => PD_PART.has(x.replace(/\d+$/, '')));
-const PD_SAID = /(?:aria-label|placeholder)="[^"]*(?:имя|телефон|почт|e-?mail|контакт|инн|номер для связи|как к вам обращаться)/iu;
+type HNode = { tag: string; attrs: Record<string, string> };
+/** <form> разметки по порядку документа: живые (вне <template>) — как document.querySelectorAll('form'), или все */
+const formsOf = (html: string, templates = false): HNode[] =>
+  findAll(parseHtml(html), (n: HNode) => n.tag === 'form' && (templates || !inTemplate(n)));
+/** Форма заявки — тот же предикат isLeadForm, что у lint-ads (ревью r2·10.11: один признак вместо трёх) */
 function hasLeadForm(html: string, { templates = false } = {}) {
-  const live = templates ? html : html.replace(/<template\b[\s\S]*?<\/template>/g, '');
-  return [...live.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)].some(([, attrs, body = '']) => {
-    if (CONTACT.test(body)) return true;
-    if (/role="search"/.test(attrs ?? '') || /<input\b[^>]*type="search"/i.test(body)) return false;
-    const inputs = [...body.matchAll(/<input\b[^>]*>/g)]
-      .map((m) => m[0])
-      .filter((x) => !/type="(?:hidden|checkbox|radio|submit|button)"/i.test(x));
-    return inputs.some((x) => pdName(/name="([^"]*)"/.exec(x)?.[1] ?? '') || PD_SAID.test(x));
-  });
+  return formsOf(html, templates).some(isLeadForm);
 }
+/** Номера форм заявки среди живых <form> разметки (живой DOM: page.content(), диалог — outerHTML) */
+const leadIdx = (html: string) => formsOf(html).flatMap((f, i) => (isLeadForm(f) ? [i] : []));
 /** Эталоны форм (convert, 80 §80.4): страницы-формы T27; прочие страницы с формой — до 4 */
 const FORM_KEYS = ['T27:kontakty', 'T27:zapis-na-prosmotr', 'T27:partneram'];
 const inline = pagesFor((h) => hasLeadForm(h), etalons(FORM_KEYS), 4);
@@ -51,9 +39,9 @@ for (const p of distPages())
     const tpl = new RegExp(`<template id="tpl-lead-${id}"[\\s\\S]*?</template>`).exec(p.html)?.[0] ?? '';
     if (!dialogs.has(id) && hasLeadForm(tpl, { templates: true })) dialogs.set(id, p.path);
   }
-/** Поля, по которым форма — заявка: телефон и почта (type, inputmode) и имя ПДн */
-const PD_FIELDS =
-  'input[type="tel" i], input[type="email" i], input[inputmode="tel"], input[inputmode="email"], input[name="phone"], input[name="name"], input[name="email"]';
+/** Поле контакта формы заявки: телефон или почта (type, inputmode, name) */
+const CONTACT =
+  'input[type="tel" i], input[type="email" i], input[inputmode="tel"], input[inputmode="email"], input[name="phone"], input[name="email"]';
 
 /** ИНН юрлица (10 цифр) с контрольной цифрой — тестовое значение формы partner */
 function innOf(nine: string) {
@@ -99,7 +87,7 @@ async function checkForm(page: Page, form: Locator, at: string, withAd: boolean)
   else expect(await ad.getAttribute('required'), `${at}: ${id}: consent_ad необязателен`).toBeNull();
   const adOn = withAd || adRequired;
   // обязательные поля — тестовыми значениями по типу (ИНН — с верной контрольной цифрой); ловушка website — пустой
-  expect(await form.locator('input[type="tel"], input[name="phone"]').count(), `${at}: поле телефона`).toBeGreaterThan(0);
+  expect(await form.locator(CONTACT).count(), `${at}: поле телефона или почты`).toBeGreaterThan(0);
   await fillRequired(form);
   await page.evaluate(() => {
     (window as unknown as { __stub: unknown[] }).__stub = [];
@@ -118,11 +106,24 @@ async function checkForm(page: Page, form: Locator, at: string, withAd: boolean)
   await pd.check({ force: true });
   if (adOn) await ad.check({ force: true });
   if (id === 'partner') await form.locator('input[name="clientConsent"]').check({ force: true });
-  const requests: string[] = [];
-  page.on('request', (r) => requests.push(r.url()));
+  // D84: заявка никуда не уходит — запросов с данными нет (не GET, fetch/xhr/beacon/ws, чужой origin, переход с query);
+  // статика той же сборки после «спасибо» (шрифт, картинка) — не передача (ревью r2·10.11)
+  const origin = new URL(page.url()).origin;
+  const sent: string[] = [];
+  const onRequest = (r: import('@playwright/test').Request) => {
+    if (carriesData({ url: r.url(), method: r.method(), type: r.resourceType() }, origin))
+      sent.push(`${r.method()} ${r.resourceType()} ${r.url()}`);
+  };
+  const onSocket = (ws: import('@playwright/test').WebSocket) => sent.push(`websocket ${ws.url()}`);
+  page.on('request', onRequest);
+  page.on('websocket', onSocket);
   await submit.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __stub: unknown[] }).__stub.length), { timeout: 5000 }).toBe(1);
-  expect(requests, `${at}: stub — 0 сетевых запросов (D84)`).toEqual([]);
+  // отложенная отправка (sendBeacon по таймеру после «спасибо») — тоже передача: ждём два кадра и паузу stub
+  await page.waitForTimeout(450);
+  page.off('request', onRequest);
+  page.off('websocket', onSocket);
+  expect(sent, `${at}: stub — запросы с данными (D84)`).toEqual([]);
   const stub = await page.evaluate(() => (window as unknown as { __stub: Stub[] }).__stub[0]);
   const ver = await page.evaluate(() => ({ pd: document.documentElement.dataset.pdVer, ad: document.documentElement.dataset.adVer }));
   const c = stub?.payload?.consent ?? {};
@@ -144,17 +145,16 @@ test.describe('[forms-consent] формы в stub', () => {
   test.beforeEach(({}, info) => test.skip(!['chromium-360', 'chromium-1440'].includes(info.project.name), 'chromium-360 и chromium-1440'));
   test.skip(!inline.length && !dialogs.size, 'в сборке нет форм заявки и эталонов форм (LeadForm convert — заглушка D125)');
 
-  /** Формы заявки страницы — все, включая футер (подписка) и поиск с телефоном: не только первая в main */
-  const leadForms = (page: Page) =>
-    page
-      .locator('form')
-      .filter({ has: page.locator('input[type="tel" i], input[type="email" i], input[inputmode="tel"], input[inputmode="email"]') })
-      .or(
-        page
-          .locator('form:not([role="search"])')
-          .filter({ has: page.locator('input[name="phone"], input[name="name"], input[name="email"]') }),
-      )
-      .filter({ visible: true });
+  /**
+   * Видимые формы заявки страницы — все, включая футер (подписку) и поиск с ПДн: isLeadForm по живому DOM после загрузки
+   * (номер среди document.querySelectorAll('form'))
+   */
+  const leadForms = async (page: Page): Promise<Locator[]> => {
+    const all = page.locator('form');
+    const out: Locator[] = [];
+    for (const i of leadIdx(await page.content())) if (await all.nth(i).isVisible()) out.push(all.nth(i));
+    return out;
+  };
 
   for (const { url, etalon } of inline)
     for (const withAd of [false, true])
@@ -162,13 +162,14 @@ test.describe('[forms-consent] формы в stub', () => {
         const why = requireEtalon(etalon, url, hasLeadForm, 'формы заявки');
         test.skip(!!why, why ?? '');
         await page.goto(url, { waitUntil: 'load' });
-        const n = await leadForms(page).count();
+        const n = (await leadForms(page)).length;
         expect(n, `${url}: форма заявки`).toBeGreaterThan(0);
         for (let i = 0; i < n; i++) {
           if (i) await page.goto(url, { waitUntil: 'load' }); // после успеха форма в состоянии «спасибо» — заново
-          const form = leadForms(page).nth(i);
-          await form.scrollIntoViewIfNeeded();
-          await checkForm(page, form, `${url} форма ${i + 1}/${n}`, withAd);
+          const form = (await leadForms(page))[i];
+          expect(form, `${url}: форма ${i + 1}/${n} после перезагрузки`).toBeDefined();
+          await form!.scrollIntoViewIfNeeded();
+          await checkForm(page, form!, `${url} форма ${i + 1}/${n}`, withAd);
         }
       });
 
@@ -180,10 +181,11 @@ test.describe('[forms-consent] формы в stub', () => {
       await btn.evaluate((b) => (b as HTMLButtonElement).click()); // кнопка может быть в баре или меню — команда та же
       const dlg = page.locator('dialog#lead');
       await expect(dlg, `${url}: диалог #lead открыт`).toBeVisible();
-      const form = dlg
-        .locator('form')
-        .filter({ has: page.locator(PD_FIELDS) })
-        .first();
+      // форма заявки диалога — тот же isLeadForm по его разметке после клонирования шаблона
+      await expect(dlg.locator('form').first(), `${url}: форма в диалоге ${id}`).toBeAttached();
+      const [first] = leadIdx(await dlg.evaluate((el) => el.outerHTML));
+      expect(first, `${url}: форма заявки в диалоге ${id}`).toBeDefined();
+      const form = dlg.locator('form').nth(first ?? 0);
       await expect(form, `${url}: форма заявки в диалоге ${id}`).toBeVisible();
       await checkForm(
         page,

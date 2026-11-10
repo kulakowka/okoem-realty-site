@@ -516,6 +516,11 @@ const RENDER = 'Визуализация · ИИ';
 const SMALL = 160; // кадр < 160 px — «ИИ» 12/16 (70 §70.15.3)
 const BUILD_TEXT = 'В демо кадры стройки созданы нейросетью.';
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * Шаблоны, чьи клоны с ценой проверяет e2e/legal/clones.spec после наполнения (очередь и Dz): карточка лота (T15q,
+ * избранное), шапка сравнения, сводка фильтра (T15q). Цена в прочем <template> — ✗ на интеграции
+ */
+export const E2E_CLONES = new Set(['tpl-lot-tile', 'tpl-cmp-h', 'tpl-flt-sum']);
 /** Мессенджеры D84: MAX, ВК (vk.me и vk.com), Telegram; шаринг — SHARE */
 const DEMO_LINK = /^tg:|(?:^|\/\/|\.)(?:max\.ru|vk\.me|vk\.com|t\.me|telegram\.me)\//i;
 const SHARE = /(?:t|telegram)\.me\/share\/url|vk\.com\/share\.php/i;
@@ -523,7 +528,7 @@ const SHARE = /(?:t|telegram)\.me\/share\/url|vk\.com\/share\.php/i;
  * Поля ПДн формы заявки (152-ФЗ): телефон, почта, имя, ИНН — по name, type, autocomplete, inputmode, подписи, aria-label и
  * placeholder. name — по частям (user_phone, clientName, contact-email: части через -, _, ., [] и смену регистра)
  */
-const PD_PART = new Set(['name', 'firstname', 'lastname', 'surname', 'fio', 'fullname', 'phone', 'phonenumber', 'tel', 'telephone', 'mobile', 'contact', 'contacts', 'email', 'mail', 'inn']); // prettier-ignore
+const PD_PART = new Set(['name', 'firstname', 'lastname', 'surname', 'middlename', 'patronymic', 'fio', 'fullname', 'phone', 'phonenumber', 'tel', 'telephone', 'mobile', 'contact', 'contacts', 'email', 'mail', 'inn', 'whatsapp', 'telegram', 'viber']); // prettier-ignore
 /** @param {string} name */
 export const pdName = (name) =>
   name
@@ -531,9 +536,25 @@ export const pdName = (name) =>
     .toLowerCase()
     .split(/[^a-z\d]+/)
     .some((x) => PD_PART.has(x.replace(/\d+$/, '')));
-/** Подпись поля ПДн — слово где угодно в подписи: «Ваш телефон», «Номер для связи», «Как к вам обращаться» */
+/**
+ * Подпись поля ПДн — слово где угодно в подписи: «Ваш телефон», «Ваш номер», «Номер для связи», «Как к вам обращаться»,
+ * мессенджеры («Номер WhatsApp», «Ник в Telegram»)
+ */
 const PD_LABEL =
-  /(?<![\p{L}])(?:имя|фио|фамилия|отчество|телефон\p{L}*|номер (?:для связи|телефона|мобильного)|мобильн\p{L}*|e-?mail|почт\p{L}*|электронн\p{L}* почт\p{L}*|контакт\p{L}*|инн|как (?:к вам )?(?:вас )?(?:обращаться|зовут))(?![\p{L}])/iu;
+  /(?<![\p{L}])(?:имя|фио|фамилия|отчество|телефон\p{L}*|ваш номер|номер (?:для связи|телефона|мобильного)|мобильн\p{L}*|e-?mail|почт\p{L}*|электронн\p{L}* почт\p{L}*|контакт\p{L}*|инн|как (?:к вам )?(?:вас )?(?:обращаться|зовут)|whats ?app|ватсап|вотсап|вацап|telegram|телеграм\p{L}*|viber|вайбер\p{L}*|мессенджер\p{L}*)(?![\p{L}])/iu;
+/** Номер телефона в подсказке: «+7 (999) …», «8 916 …» — поле телефона при любом type (number, text) */
+const PHONE_HINT = /(?:^|[^\d])\+7[\s(-]*\d|^\s*8[\s(-]*9\d\d/u;
+/**
+ * Поле autocomplete с ПДн — любой токен (HTML: перед именем поля идут section-*, shipping/billing, home/work/mobile/fax —
+ * они сами в список не входят: «section-x tel», «billing tel» — телефон)
+ */
+const AC_PD = /^(?:name|given-name|family-name|additional-name|honorific-prefix|honorific-suffix|nickname|tel(?:-[a-z-]+)?|email|impp)$/;
+/** @param {string} ac */
+export const acPd = (ac) =>
+  ac
+    .toLowerCase()
+    .split(/\s+/)
+    .some((t) => AC_PD.test(t));
 /** <label for> документа по id — один проход на документ */
 const labelsFor = new WeakMap();
 /** Подпись поля: обёртка <label> или <label for=id> в документе */
@@ -550,18 +571,23 @@ const labelOf = (x) => {
   }
   return m.get(x.attrs.id) ?? null;
 };
-/** Поле телефона или почты по type или inputmode: такая форма — заявка всегда, и в поиске */
+/** Поле телефона или почты по type или inputmode (у input и textarea) */
 export const isContactField = (x) =>
   (x.tag === 'input' && /^(?:tel|email)$/i.test(x.attrs.type ?? '')) ||
   ((x.tag === 'input' || x.tag === 'textarea') && /^(?:tel|email)$/i.test(x.attrs.inputmode ?? ''));
+/**
+ * Поле ПДн (152-ФЗ): контакт (type, inputmode), name по частям, autocomplete (с префиксами section-*, billing…), подпись,
+ * aria-label и placeholder (слово ПДн или номер «+7 …»). type=search — тоже по этим признакам: «поиск» с подписью
+ * «Ваш телефон» уносит телефон в URL (ревью r2·10.11)
+ */
 export const isPdField = (x) => {
   if (x.tag !== 'input' && x.tag !== 'textarea') return false;
   const type = (x.attrs.type ?? '').toLowerCase();
-  if (x.tag === 'input' && ['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset', 'search', 'range', 'file'].includes(type))
+  if (x.tag === 'input' && ['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset', 'image', 'range', 'file', 'color'].includes(type))
     return false;
   if (isContactField(x)) return true;
   if (pdName(x.attrs.name ?? '')) return true;
-  if (/^(?:name|given-name|family-name|additional-name|tel|email)\b/i.test(x.attrs.autocomplete ?? '')) return true;
+  if (acPd(x.attrs.autocomplete ?? '')) return true;
   const label = labelOf(x);
   const said = [
     label &&
@@ -572,18 +598,44 @@ export const isPdField = (x) => {
     x.attrs['aria-label'],
     x.attrs.placeholder,
   ];
-  return said.some((t) => !!t && PD_LABEL.test(normalize(t)));
+  return said.some((t) => !!t && (PD_LABEL.test(normalize(t)) || PHONE_HINT.test(normalize(t))));
 };
+/** Поиск: role=search у формы или поле type=search (регистр — любой) */
+const isSearch = (f) => f.attrs.role === 'search' || !!find(f, (x) => x.tag === 'input' && (x.attrs.type ?? '').toLowerCase() === 'search');
 /**
- * Форма заявки: поле телефона или почты (type, inputmode) — всегда; иначе поля ПДн, lead или consent_*, кроме поиска
- * (role=search, input[type=search]): исключение «поиск» на телефон и почту не действует
+ * Форма заявки — один предикат для lint-ads и e2e (forms.spec): поле ПДн — всегда, и в поиске («поиск» снимается только
+ * без признаков ПДн); иначе скрытые lead или consent_*, кроме поиска
  */
 export const isLeadForm = (f) =>
   f.tag === 'form' &&
-  (!!find(f, isContactField) ||
-    (f.attrs.role !== 'search' &&
-      !find(f, (x) => x.tag === 'input' && (x.attrs.type ?? '').toLowerCase() === 'search') &&
-      !!find(f, (x) => isPdField(x) || (x.tag === 'input' && (x.attrs.name === 'lead' || /^consent_/.test(x.attrs.name ?? ''))))));
+  (!!find(f, isPdField) ||
+    (!isSearch(f) && !!find(f, (x) => x.tag === 'input' && (x.attrs.name === 'lead' || /^consent_/.test(x.attrs.name ?? '')))));
+/** Запросы без данных — не сеть: data:, blob:, about: */
+const LOCAL_URL = /^(?:data|blob|about):/i;
+/** Типы запросов, которые несут данные сами по себе */
+const DATA_TYPES = new Set(['fetch', 'xhr', 'ping', 'beacon', 'eventsource', 'websocket']);
+/**
+ * Запрос несёт данные (D84: демо-форма ничего не отправляет, 70 §70.10.1): метод ≠ GET; fetch, xhr, ping, beacon,
+ * eventsource, websocket; другой origin; переход документа с query. Статика той же сборки (шрифт, картинка, CSS после
+ * «спасибо») — не передача
+ * @param {{ url: string, method: string, type: string }} req — Playwright: url(), method(), resourceType()
+ * @param {string} origin — origin страницы
+ */
+export function carriesData(req, origin) {
+  if (LOCAL_URL.test(req.url)) return false;
+  let u;
+  try {
+    u = new URL(req.url);
+  } catch {
+    return true;
+  }
+  return (
+    req.method.toUpperCase() !== 'GET' ||
+    DATA_TYPES.has(req.type.toLowerCase()) ||
+    u.origin !== origin ||
+    (req.type.toLowerCase() === 'document' && u.search !== '')
+  );
+}
 /** Порядок согласий в форме (70 §70.10.2): ПДн, реклама, клиент */
 const CONSENT_ORDER = ['consent_pd', 'consent_ad', 'clientConsent'];
 /** Подписи согласий 70 §70.10.3 (D86) побуквенно после нормализации; clientConsent — с именем агента */
@@ -747,9 +799,22 @@ function legalZhk(p, ctx, add) {
     const want = holder ? attrList(holder, 'data-queue') : [];
     const tpl = templateOf(e);
     if (!want.length) {
-      // клон <template>: очередь ставит JS при наполнении (сравнение, избранное) — проверяет e2e на клоне
-      const why = tpl ? `<template id="${tpl.attrs.id ?? '?'}">: очередь клона — e2e после наполнения` : null;
-      add('legal-zhk', `${what} без data-queue: «${textIn(e).slice(0, 50)}»`, e, why);
+      // клон <template>: очередь ставит JS при наполнении — шаблоны из E2E_CLONES проверяет clones.spec на клоне (△);
+      // прочие (фильтры, квиз) не проверяет никто — △ до интеграции, на ней ✗ (ревью r2·10.11 P2-14)
+      const id = tpl?.attrs.id ?? '?';
+      const why = !tpl
+        ? null
+        : E2E_CLONES.has(id)
+          ? `<template id="${id}">: очередь клона — e2e/legal/clones.spec после наполнения`
+          : ctx.integrated
+            ? null
+            : `<template id="${id}">: клон вне e2e/legal/clones.spec — на интеграции ✗`;
+      add(
+        'legal-zhk',
+        `${what} без data-queue: «${textIn(e).slice(0, 50)}»${tpl && !E2E_CLONES.has(id) ? ` (<template id="${id}">)` : ''}`,
+        e,
+        why,
+      );
       continue;
     }
     // «от X» ЖК — все продаваемые очереди ЖК (70 §70.3.6)

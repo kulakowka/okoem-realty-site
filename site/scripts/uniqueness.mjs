@@ -11,18 +11,18 @@
 //  [words]      слова <main> без nav, form, dialog, template, крошек, шахматки и карточек — по таблице 50 §50.13;
 //               D94 п. 5 (шаблоны из данных) — предупреждение, остальное — ошибка; выше максимума — предупреждение.
 //               Рукописные (тело Markdown content): T03 ≥ 500 — src/content/zhk/{slug}.md, T15 ≥ 150 —
-//               src/content/pages/kvartiry/index.md; файл чужой зоны до интеграции — △. [words] и [text] страниц с текстом
-//               content (T03, T05, T05t, T15, T16 — textFileOf) без src/content или с файлом чужой зоны до интеграции — △
-//               (D112, D125)
+//               src/content/pages/kvartiry/index.md. Текст content страницы — textSource() (T03, T05, T05t, T15, T16):
+//               [words] и [text] — △, пока его файла нет или в нём меньше слов, чем нужно, и файл чужой зоны до интеграции
+//               (D112, D125); текст есть и полон — ✗. Копия — △ только у несданного шаблона
 //  [kw-stuff]   полный H1 — ≤ 2 раз в тексте выдачи (B19: T04, T05, T05t, T15, T16) и ≤ 1 в H2 (D94 п. 6)
-//  [facet-text] у каждой строки landings.json (pages ∪ near) есть текст: landings.{tip} в src/content/zhk/{slug}.md (≥ 80 слов)
-//               или src/content/pages/kvartiry/{facet}.md (≥ 150; sdacha-{yyyy} — sdacha.md)
+//  [facet-text] у каждой строки landings.json (pages ∪ near) есть текст textSource(): landings.{tip} в
+//               src/content/zhk/{slug}.md (≥ 80 слов) или src/content/pages/kvartiry/{facet}.md (≥ 150; sdacha-{yyyy} —
+//               sdacha.md); файл чужой зоны до интеграции — △, своя зона (content) и интеграция — ✗
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import {
   Report,
-  SITE_DIR,
   baseContext,
   cliArgs,
   closest,
@@ -44,23 +44,65 @@ export const SHINGLE = 5;
 export const COPY_MAX = 0.1;
 /** Доля своих шинглов после фильтра шаблона: ниже — △ «текст из блоков шаблона» */
 export const OWN_MIN = 0.3;
-/** Рукописные слова 50 §50.13: шаблон → [мин, файл content по пути страницы] */
-export const HANDWRITTEN = {
-  T03: [500, (path) => `zhk/${path.split('/')[2]}.md`],
-  T15: [150, () => 'pages/kvartiry/index.md'],
-};
 /**
- * Файл текста content, без которого страница не наберёт [words] и [text] (50 §50.13, D94 п. 3): T03 — zhk/{slug}.md,
- * T05 и T05t — тот же файл (landings.{tip}), T15 — pages/kvartiry/index.md, T16 — pages/kvartiry/{facet}.md
- * (sdacha-{yyyy} — sdacha.md); прочие — null
- * @param {{ t: string | null, path: string }} p
+ * Текст content страницы или строки landings (50 §50.13, D94 п. 3) — одна функция для [words], [text] и [facet-text]:
+ * T03 — тело zhk/{slug}.md (≥ 500 рукописных), T15 — тело pages/kvartiry/index.md (≥ 150), T05 и T05t — landings.{тип}
+ * во frontmatter zhk/{slug}.md (≥ 80; T05t — taunhausy), T16 — тело pages/kvartiry/{фасет}.md (≥ 150; sdacha-YYYY —
+ * sdacha.md, /taunhausy/ — taunhausy.md). Фасет — row.facet строки landings, иначе последний сегмент пути
+ * @param {{ t: string | null, path: string, facet?: string, zhk?: string }} x
+ * @param {(id: string) => string | undefined} [slugOf] — слаг ЖК по id строки landings
+ * @returns {{ file: string, key?: string, need: number } | null}
  */
-export function textFileOf(p) {
-  if (p.t === 'T03' || p.t === 'T15') return HANDWRITTEN[p.t][1](p.path);
-  if (p.t === 'T05' || p.t === 'T05t') return HANDWRITTEN.T03[1](p.path);
-  if (p.t !== 'T16') return null;
-  const facet = p.path.split('/')[2] ?? '';
-  return `pages/kvartiry/${/^sdacha-\d{4}$/.test(facet) ? 'sdacha' : facet}.md`;
+export function textSource(x, slugOf) {
+  const seg = x.path.split('/').filter(Boolean);
+  const facet = x.facet ?? seg.at(-1) ?? '';
+  switch (x.t) {
+    case 'T03':
+      return { file: `zhk/${seg[1]}.md`, need: 500 };
+    case 'T15':
+      return { file: 'pages/kvartiry/index.md', need: 150 };
+    case 'T16':
+      return { file: `pages/kvartiry/${/^sdacha-\d{4}$/.test(facet) ? 'sdacha' : facet}.md`, need: 150 };
+    case 'T05':
+    case 'T05t':
+      return { file: `zhk/${(x.zhk && slugOf?.(x.zhk)) || seg[1]}.md`, key: x.t === 'T05t' ? 'taunhausy' : facet, need: 80 };
+    default:
+      return null;
+  }
+}
+/** Файл текста content страницы (textSource) или null */
+export const textFileOf = (/** @type {{ t: string | null, path: string }} */ p) => textSource(p)?.file ?? null;
+/** «zhk/tz.md landings.studii» — где текст, для сообщений */
+export const whereOf = (/** @type {{ file: string, key?: string }} */ src) => `${src.file}${src.key ? ` landings.${src.key}` : ''}`;
+
+/** Слова Markdown: без комментариев, разметки и ссылок; токен {{…}} — одно слово */
+export const mdWords = (/** @type {string} */ md) =>
+  words(
+    md
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/\{\{[^}]*\}\}/g, ' токен ')
+      .replace(/\{[a-z][\w.:|,]*\}/gi, ' токен ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\]\([^)]*\)/g, ' '),
+  ).length;
+/** Frontmatter и тело Markdown: null — файла нет */
+function readMd(file) {
+  if (!existsSync(file)) return null;
+  const src = readFileSync(file, 'utf8');
+  const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(src);
+  return { data: m ? (parseYaml(m[1]) ?? {}) : {}, body: m ? m[2] : src };
+}
+/**
+ * Слов в тексте content (textSource) в каталоге dir; null — файла или ключа landings нет
+ * @param {{ file: string, key?: string }} src
+ * @param {string} dir — src/content рабочей копии
+ */
+export function textWords(src, dir) {
+  const md = readMd(join(dir, src.file));
+  if (!md) return null;
+  if (!src.key) return mdWords(md.body);
+  const txt = md.data?.landings?.[src.key];
+  return typeof txt === 'string' ? mdWords(txt) : null;
 }
 /** Пороги уникальности (06 §3.4) */
 export const GROUPS = [
@@ -132,36 +174,10 @@ export function phraseCount(text, phrase) {
   return n;
 }
 
-/** Тело Markdown без frontmatter, комментариев и разметки: число слов (токен {{…}} — одно слово); null — файла нет */
+/** Тело Markdown без frontmatter (handwritten 50 §50.13): число слов или null — файла нет */
 export function handwrittenWords(file) {
-  if (!existsSync(file)) return null;
-  const src = readFileSync(file, 'utf8');
-  const body = (/^---\n[\s\S]*?\n---\n?([\s\S]*)$/.exec(src)?.[1] ?? src)
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/\{\{[^}]*\}\}/g, ' токен ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\]\([^)]*\)/g, ' ');
-  return words(body).length;
-}
-
-/** Текст посадочной из content (D94 п. 3): число слов или null — файла/ключа нет */
-export function facetTextWords(row, slugOf, dir = join(SITE_DIR, 'src/content')) {
-  const fm = (file) => {
-    if (!existsSync(file)) return null;
-    const src = readFileSync(file, 'utf8');
-    const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(src);
-    return { data: m ? (parseYaml(m[1]) ?? {}) : {}, body: m ? m[2] : src };
-  };
-  if (row.t === 'T16') {
-    const name = /^sdacha-\d{4}$/.test(row.facet) ? 'sdacha' : row.facet;
-    const f = fm(join(dir, 'pages/kvartiry', `${name}.md`));
-    return f ? words(f.body).length : null;
-  }
-  const slug = slugOf(row.zhk);
-  const f = slug ? fm(join(dir, 'zhk', `${slug}.md`)) : null;
-  const key = row.t === 'T05t' ? 'taunhausy' : row.facet;
-  const txt = f?.data?.landings?.[key];
-  return typeof txt === 'string' ? words(txt).length : null;
+  const md = readMd(file);
+  return md ? mdWords(md.body) : null;
 }
 
 export function run(ctx, only = [], o = {}) {
@@ -169,20 +185,32 @@ export function run(ctx, only = [], o = {}) {
   const { pages } = loadSite(ctx.dist);
   const idx = pages.filter((p) => p.ix === 'i' && p.t !== 'T29e');
   const pend = (p) => pendingOf(ctx, p.t, p.path);
+  /** src/content рабочей копии (CLI: --root); без него (тесты правил dist) тексты content не сверяются */
+  const dir = o.contentDir ?? null;
+  const slugOf = (id) => ctx.data?.zhks.find((z) => z.id === id)?.slug ?? o.slugOf?.(id);
+  const rows = [...ctx.landings, ...(o.near ?? ctx.near ?? [])];
+  const rowBy = new Map(rows.map((x) => [x.path, x]));
+  /** Текст content страницы: источник и слова (одна функция textSource для [words], [text] и [facet-text]) */
+  const textOfPage = (p) => {
+    const src = dir ? textSource(rowBy.get(p.path) ?? p, slugOf) : null;
+    return src ? { src, n: textWords(src, dir) } : null;
+  };
   /**
-   * pending текста (D112, D125): страница не сдана; или её текст — файл content (textFileOf), а content тексты не сдала
-   * (нет src/content) или файл чужой зоны до интеграции — [words] и [text] такой страницы △, после интеграции ✗
+   * Ждём текст content (D112, D125): файла нет или в нём меньше слов, чем нужно (src.need), а он чужой зоны до интеграции —
+   * причина по факту; своя зона (content) и интеграция — null (✗)
+   */
+  const ownerWait = (src, n) => {
+    const owner = ctx.ownerOfFile?.(`src/content/${src.file}`) ?? 'content';
+    if (ctx.integrated || owner === ctx.zone) return null;
+    return n === null ? `нет текста ${whereOf(src)} — ждёт ${owner}` : `в ${whereOf(src)} ${n} слов < ${src.need} — ждёт ${owner}`;
+  };
+  /**
+   * pending [words] и [text] страницы: шаблон не сдан; или её текст content (textSource) ещё не готов — △ до интеграции.
+   * Текст есть и полон — нарушение страницы её зоны: ✗ (ревью r2·10.11 P1-8)
    */
   const textWait = (p) => {
-    const file = textFileOf(p);
-    if (!file) return pend(p);
-    const rel = `src/content/${file}`;
-    const owner = ctx.ownerOfFile?.(rel) ?? null;
-    return (
-      pend(p) ??
-      (!ctx.ready.content ? 'content ещё не сдала тексты' : null) ??
-      (!ctx.integrated && owner && owner !== ctx.zone ? `${owner} ещё не сдала ${rel}` : null)
-    );
+    const t = pend(p) ? null : textOfPage(p);
+    return pend(p) ?? (t && (t.n === null || t.n < t.src.need) ? ownerWait(t.src, t.n) : null);
   };
 
   // [words] [kw-stuff]
@@ -195,14 +223,13 @@ export function run(ctx, only = [], o = {}) {
       else if (n < min) r.add('words', p.path, `слов ${n} < ${min}`, textWait(p));
       if (max && n > max) r.warn('words', p.path, `слов ${n} > ${max}`);
     }
-    const hw = HANDWRITTEN[p.t ?? ''];
-    if (hw && o.contentDir) {
-      const [need, fileOf] = hw;
-      const rel = `src/content/${fileOf(p.path)}`;
-      const n = handwrittenWords(join(o.contentDir, fileOf(p.path)));
-      const wait = textWait(p); // файл чужой зоны (content) до интеграции — △: зона страницы его не правит (D112)
-      if (n === null) r.add('words', p.path, `нет рукописного текста ${rel} (≥ ${need} слов, 50 §50.13)`, wait);
-      else if (n < need) r.add('words', p.path, `рукописных ${n} < ${need} (${rel}, 50 §50.13)`, wait);
+    // рукописные T03, T15 (50 §50.13); T05, T05t, T16 — [facet-text] по строкам landings
+    const hw = p.t === 'T03' || p.t === 'T15' ? textOfPage(p) : null;
+    if (hw) {
+      const rel = `src/content/${hw.src.file}`;
+      const wait = pend(p) ?? ownerWait(hw.src, hw.n);
+      if (hw.n === null) r.add('words', p.path, `нет рукописного текста ${rel} (≥ ${hw.src.need} слов, 50 §50.13)`, wait);
+      else if (hw.n < hw.src.need) r.add('words', p.path, `рукописных ${hw.n} < ${hw.src.need} (${rel}, 50 §50.13)`, wait);
     }
     if (['T04', 'T05', 'T05t', 'T15', 'T16'].includes(p.t ?? '') && p.h1) {
       const body = textOf(
@@ -268,13 +295,14 @@ export function run(ctx, only = [], o = {}) {
           if (a === b) continue;
           // копия: сырые шинглы до фильтра шаблона — ловит и 10 из 13 одинаковых страниц
           const rawU = uniq(raw, sets.get(b.path) ?? new Set());
+          // копия — дефект вёрстки самой зоны, текст content тут ни при чём: pending только по шаблону (ревью r2·10.11)
           if (raw.size && rawU < COPY_MAX) {
             report.push({ a: a.path, b: b.path, u: rawU });
             r.add(
               'text',
               a.path,
               `${g.name}: копия ${b.path} — сырой текст совпал на ${Math.round((1 - rawU) * 100)} % (уникальность ${rawU.toFixed(2)})`,
-              textWait(a),
+              pend(a),
             );
             continue;
           }
@@ -288,19 +316,13 @@ export function run(ctx, only = [], o = {}) {
     }
   }
 
-  // [facet-text]
-  const slugOf = (id) => ctx.data?.zhks.find((z) => z.id === id)?.slug ?? o.slugOf?.(id);
-  const rows = [...ctx.landings, ...(o.near ?? ctx.near ?? [])];
-  for (const row of rows) {
-    const n = facetTextWords(row, slugOf, o.contentDir);
-    const need = row.t === 'T16' ? 150 : 80;
-    const pending = ctx.ready.content ? null : 'content ещё не сдала тексты';
-    const where =
-      row.t === 'T16'
-        ? `pages/kvartiry/${/^sdacha-\d{4}$/.test(row.facet) ? 'sdacha' : row.facet}.md`
-        : `zhk/${slugOf(row.zhk) ?? row.zhk}.md landings.${row.facet}`;
-    if (n === null) r.add('facet-text', row.path, `нет текста (${where})`, pending);
-    else if (n < need) r.add('facet-text', row.path, `текст ${n} слов < ${need}`, pending);
+  // [facet-text]: тот же textSource и та же причина ожидания, что у [words] и [text]
+  for (const row of dir ? rows : []) {
+    const src = textSource(row, slugOf);
+    if (!src) continue;
+    const n = textWords(src, dir);
+    if (n === null) r.add('facet-text', row.path, `нет текста (${whereOf(src)})`, ownerWait(src, n));
+    else if (n < src.need) r.add('facet-text', row.path, `текст ${n} слов < ${src.need}`, ownerWait(src, n));
   }
   const min = report.reduce((m, x) => (x.u < m.u ? x : m), { u: 1, a: '', b: '' });
   return { pages: idx.length, errors: r.errors, warnings: r.warnings, pairs: report.length, min };

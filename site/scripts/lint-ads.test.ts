@@ -20,6 +20,8 @@ import {
   hiddenBy,
   hiddenForNow,
   isLeadForm,
+  carriesData,
+  E2E_CLONES,
   loadStubs,
   normalize,
   oneHits,
@@ -205,8 +207,11 @@ describe('lint-ads: сегменты, видимость, формы', () => {
     expect(f('<form><input name="email"></form>')).toBe(true);
     expect(f('<form><input name="inn"></form>')).toBe(true);
     expect(f('<form><input autocomplete="given-name" name="q"></form>')).toBe(true);
-    expect(f('<form role="search"><input name="name"></form>')).toBe(false);
-    expect(f('<form><input type="search" name="name"></form>')).toBe(false);
+    // поиск снимается только без признаков ПДн (ревью r2·10.11): name="name" в поиске — заявка, q «Поиск по ЖК» — нет
+    expect(f('<form role="search"><input name="name"></form>')).toBe(true);
+    expect(f('<form><input type="search" name="name"></form>')).toBe(true);
+    expect(f('<form role="search"><input name="q" placeholder="Поиск по ЖК"><input type="hidden" name="lead"></form>')).toBe(false);
+    expect(f('<form><input type="search" name="q" aria-label="Название ЖК"></form>')).toBe(false);
     expect(f('<form><input name="rooms"></form>')).toBe(false);
   });
   it('кадр по имени файла: id~кроп до первой точки, иначе базовый id', () => {
@@ -783,7 +788,7 @@ describe('lint-ads: [forms-consent]', () => {
         F('?: нет демо-строки «Это демо: заявка никуда не уйдёт.»'),
       ],
     ],
-    ['поиск — не форма заявки', '<form role="search"><input name="name"></form>', []],
+    ['поиск без ПДн — не форма заявки', '<form role="search"><input type="search" name="q" aria-label="Поиск по ЖК"></form>', []],
   ] as const)('%s', (_, html, want) => expectErrors(f(html), [...want]));
   it('шаблон формы tpl-lead-*', () => {
     expectErrors(
@@ -971,8 +976,23 @@ describe('lint-ads: правки r2 — [built], заглушки D125, шабл
     const r = lint(page({ main: zhkMain('<template id="tpl-cmp-h"><p data-price></p></template>') }));
     expect(r.errors).toEqual([]);
     expect(r.warnings).toEqual([
-      '[legal-zhk] /zhk/tihiy-zaton/: [data-price] без data-queue: «» (<template id="tpl-cmp-h">: очередь клона — e2e после наполнения)',
+      '[legal-zhk] /zhk/tihiy-zaton/: [data-price] без data-queue: «» (<template id="tpl-cmp-h">: очередь клона — e2e/legal/clones.spec после наполнения)',
     ]);
+  });
+  it('[legal-zhk]: цена в <template> вне E2E_CLONES (фильтры, квиз) — △ до интеграции, на ней ✗ (ревью r2·10.11)', () => {
+    const html = page({ main: zhkMain('<template id="tpl-quiz-step"><p data-price>от 9,8 млн ₽</p></template>') });
+    const r = new Report();
+    checkPage(parsePage(html, P), { ...ctx({ integrated: false }) }, r);
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([
+      '[legal-zhk] /zhk/tihiy-zaton/: [data-price] без data-queue: «от 9,8 млн ₽» (<template id="tpl-quiz-step">) (<template id="tpl-quiz-step">: клон вне e2e/legal/clones.spec — на интеграции ✗)',
+    ]);
+    const r2 = new Report();
+    checkPage(parsePage(html, P), { ...ctx({ integrated: true }) }, r2);
+    expect(r2.errors).toEqual([
+      '[legal-zhk] /zhk/tihiy-zaton/: [data-price] без data-queue: «от 9,8 млн ₽» (<template id="tpl-quiz-step">)',
+    ]);
+    expect([...E2E_CLONES].sort()).toEqual(['tpl-cmp-h', 'tpl-flt-sum', 'tpl-lot-tile']);
   });
   it('[legal-zhk]: Dz в .vh, закрытом диалоге или с датой старта в будущем цену не покрывает; общий диалог — покрывает', () => {
     const price = '<p><span data-price data-queue="tz-1 tz-2">от 11,8 млн ₽</span></p>';
@@ -1534,6 +1554,62 @@ describe('lint-ads: ревью r1 (10.11) — корень LeadForm, владе�
       '[forms-no-pii-url] /zhk/tihiy-zaton/: форма ?: method="get" — поля ПДн уйдут в URL',
     ]);
     expect(errs.filter((e) => e.startsWith('[forms-consent]')).length).toBeGreaterThan(0);
+  });
+  it('форма заявки r2·10.11: «поиск» снимается только без ПДн; «Ваш номер», мессенджеры, «+7 …», autocomplete с префиксами', () => {
+    const f = (html: string) => isLeadForm(findAll(parseHtml(html), (n: { tag: string }) => n.tag === 'form')[0]);
+    for (const html of [
+      // 7 проб ревью на /kontakty/
+      '<form role="search" method="get"><input name="phone" placeholder="Телефон"></form>',
+      '<form method="get"><input type="search" name="q" aria-label="Ваш телефон"></form>',
+      '<form><input name="q" aria-label="Ваш номер"></form>',
+      '<form><input name="q" placeholder="Номер WhatsApp"></form>',
+      '<form><label>Ник в Telegram <input name="q"></label></form>',
+      '<form><input type="number" name="q" placeholder="+7 (999) 000-00-00"></form>',
+      '<form><input name="q" autocomplete="section-x tel"></form>',
+      '<form><input name="q" autocomplete="billing tel"></form>',
+      '<form><input name="q" autocomplete="section-a shipping mobile tel-national"></form>',
+      // границы мутантов r2·10.11: textarea с inputmode, цифры в конце части имени, фамилия и отчество, additional-name
+      '<form><textarea name="q" inputmode="tel"></textarea></form>',
+      '<form><input name="phone2"></form>',
+      '<form><input name="q_tel2"></form>',
+      '<form><label>Фамилия <input name="q"></label></form>',
+      '<form><label>Отчество <input name="q"></label></form>',
+      '<form><input name="q" autocomplete="additional-name"></form>',
+      '<form><input name="whatsapp"></form>',
+    ])
+      expect(f(html), html).toBe(true);
+    for (const html of [
+      '<form><input name="q" autocomplete="off"></form>',
+      '<form><input name="q" autocomplete="section-x street-address"></form>',
+      '<form><input type="number" name="floor" placeholder="7"></form>',
+      // type=search в любом регистре — поиск: скрытый lead его заявкой не делает
+      '<form><input type="SEARCH" name="q"><input type="hidden" name="lead" value="x"></form>',
+    ])
+      expect(f(html), html).toBe(false);
+    // телефон в поиске уходит в URL: GET — [forms-no-pii-url]
+    const errs = zhk(
+      '<section><form role="search" method="get"><input name="phone" placeholder="Телефон"><button>Найти</button></form></section>',
+    );
+    expect(errs.filter((e) => e.startsWith('[forms-no-pii-url]'))).toEqual([
+      '[forms-no-pii-url] /zhk/tihiy-zaton/: форма ?: method="get" — поля ПДн уйдут в URL',
+    ]);
+  });
+  it('carriesData (D84, e2e forms): статика той же сборки — нет; fetch, xhr, beacon, не GET, чужой origin, переход с query — да', () => {
+    const O = 'https://localhost:4412';
+    const req = (url: string, method: string, type: string) => carriesData({ url, method, type }, O);
+    expect(req(`${O}/fonts/ss4-48-400-cyr.c9a1bbd2.woff2`, 'GET', 'font')).toBe(false);
+    expect(req(`${O}/_astro/tz-EXT.avif`, 'GET', 'image')).toBe(false);
+    expect(req(`${O}/_astro/index.css`, 'GET', 'stylesheet')).toBe(false);
+    expect(req(`${O}/spasibo/`, 'GET', 'document')).toBe(false);
+    expect(req('data:image/svg+xml,<svg/>', 'GET', 'image')).toBe(false);
+    expect(req(`${O}/api/lead`, 'GET', 'fetch')).toBe(true);
+    expect(req(`${O}/api/lead`, 'GET', 'xhr')).toBe(true);
+    expect(req(`${O}/api/lead`, 'POST', 'ping')).toBe(true); // sendBeacon
+    expect(req(`${O}/spasibo/`, 'POST', 'document')).toBe(true);
+    expect(req(`${O}/spasibo/?phone=9000000000`, 'GET', 'document')).toBe(true);
+    expect(req('https://mc.yandex.ru/watch/1', 'GET', 'image')).toBe(true);
+    expect(req('wss://localhost:4412/ws', 'GET', 'websocket')).toBe(true);
+    expect(req(`${O}/events`, 'GET', 'eventsource')).toBe(true);
   });
   it('[forms-no-pii-url]: method и formmethod — без регистра; action с # — ✗; звёздочка в конце подписи согласия снимается', () => {
     const N = (m: string) => `[forms-no-pii-url] /zhk/tihiy-zaton/: форма viewing: ${m}`;
