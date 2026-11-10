@@ -1,5 +1,5 @@
-/* Кит: пагинация (30 §30.7.5) — партиал. Подключает лента T21 (`import '~/components/ui/kit/pager.css'` во frontmatter
-   страниц); до переезда — и site.css (TODO(content)). */
+/* Кит: пагинация (30 §30.7.5) — партиал вне site.css. Подключает лента T21 (content) во frontmatter страниц:
+   `import '~/components/ui/kit/pager.css'`. */
 @layer components {
   /* Пагинация: 44 × 44, текущая ink-900 / chalk-0 + aria-current; мобайл — «‹ 2 из 8 ›» */
   .pager {

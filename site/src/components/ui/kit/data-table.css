@@ -1,5 +1,5 @@
-/* Кит: таблица данных (30 §30.7.5) — партиал. Подключают страницы с таблицей (`import '~/components/ui/kit/data-table.css'`
-   во frontmatter: /o-kompanii/, /partneram/); до переезда — и site.css (TODO(content), TODO(convert)). */
+/* Кит: таблица данных (30 §30.7.5) — партиал вне site.css. Подключают страницы с таблицей во frontmatter:
+   `import '~/components/ui/kit/data-table.css'` — /o-kompanii/ (content), /partneram/ (convert). */
 @layer components {
   /* Таблица данных: 14/20 tnum, строки ≥ 56; < 37.5em — регион со скроллом, первая колонка sticky */
   .data-table {

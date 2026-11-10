@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { IMG, SIZES_3, articleCover, clampWidths, coverCrop, frameOf, aiBadgeSize, focusClass, manifest } from './images.ts';
+import {
+  ARTICLE_FRAME,
+  IMG,
+  NEWS_LEAD,
+  NEWS_TILE,
+  SIZES_3,
+  articleCover,
+  clampWidths,
+  coverCrop,
+  frameOf,
+  aiBadgeSize,
+  focusClass,
+  manifest,
+} from './images.ts';
 
 describe('images: пресеты и манифест (90 §90.15.3, §7.3 Г)', () => {
   it('srcset не шире источника: ширины прижимаются к мастеру, не выбрасываются', () => {
@@ -13,10 +26,12 @@ describe('images: пресеты и манифест (90 §90.15.3, §7.3 Г)', 
     expect(aiBadgeSize({ sizes: '(min-width:64em) 120px, 96px' })).toBe('s');
     expect(aiBadgeSize(IMG.zhkMenu)).toBe('m'); // ≥ 211 px на всех ширинах меню (ревью r2: «ИИ» был на 170–243)
     // плитка ленты content (NEWS_TILE): 96 px строкой < 37.5em, шире — SIZES_3
-    expect(aiBadgeSize({ sizes: SIZES_3.replace(/calc\(100vw - 32px\)$/, '96px') })).toBe('auto');
+    expect(aiBadgeSize(NEWS_TILE)).toBe('auto');
+    expect(NEWS_TILE.sizes).toBe(SIZES_3.replace(/calc\(100vw - 32px\)$/, '96px'));
     expect(aiBadgeSize({ sizes: '(min-width:64em) 320px, 96px' })).toBe('auto');
     expect(aiBadgeSize({ sizes: '160px' })).toBe('m');
-    for (const p of [IMG.heroHome, IMG.heroZhk, IMG.zhkGrid, IMG.gallery, IMG.cover, IMG.interior])
+    expect(aiBadgeSize(IMG.gallery)).toBe('auto'); // плитка сетки T13 158 px на 360 (ревью media r1 design)
+    for (const p of [IMG.heroHome, IMG.heroZhk, IMG.zhkGrid, IMG.cover, IMG.interior, NEWS_LEAD, ARTICLE_FRAME])
       expect(aiBadgeSize(p), p.name).toBe('m');
   });
   it('фокус кадра: .img--fx-* .fy-* шагом 25 %, центр без класса (30 §30.9.4)', () => {
@@ -40,7 +55,8 @@ describe('images: пресеты и манифест (90 §90.15.3, §7.3 Г)', 
     expect(coverCrop('x', { 'x~16x9': { w: 1600, h: 900 }, x: { w: 1500, h: 1000 } })).toBe('16x9');
     expect(coverCrop('y', { y: { w: 1920, h: 1080 } })).toBeUndefined();
     expect(() => coverCrop('z', { z: { w: 1500, h: 1000 } })).toThrow(/\[img-crop\]/);
-    expect(articleCover('tz-EXT').sources[0]?.widths).toEqual([540, 720, 1080, 1440]); // у кадров манифеста ~16x9 есть
+    // у кадров манифеста ~16x9 есть; 768w — кандидат LH mobile (721 px, 60 §60.9)
+    expect(articleCover('tz-EXT').sources[0]?.widths).toEqual([540, 720, 768, 1080, 1440]);
     expect(() => frameOf('tz-EXT', 'nope')).toThrow(/\[img-crop\]/);
   });
 });

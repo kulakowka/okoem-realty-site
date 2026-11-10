@@ -1,9 +1,7 @@
 /* site.css — вход <link> после слота hero на всех страницах (D76, ≤ 12 КБ br): UI каркаса + index.css зон (60 §60.7).
    Файлы зон — у владельцев (complex, convert, content); пишут только в @layer components со своими префиксами. */
 @import './ui.css';
-/* переходно: страницы владельцев ещё не подключают партиалы кита сами (ящики content, convert) */
-@import '../components/ui/kit/data-table.css';
-@import '../components/ui/kit/pager.css';
+/* партиалы кита (components/ui/kit/*.css) — не здесь: их подключают страницы владельцев во frontmatter */
 @import './zhk/index.css';
 @import './forms/index.css';
 @import './content/index.css';

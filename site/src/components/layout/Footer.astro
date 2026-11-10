@@ -51,31 +51,35 @@ const channels = [
       <details class="ftr__col ftr__col--contact" open>
         <summary>Связь</summary>
         <div class="ftr__contact">
-          <a class="ftr__tel num" href={telHref(company.phone)}>
-            {phoneText(company.phone)}
-          </a>
-          <a class="ftr__mail" href={`mailto:${company.email.sales}`}>
-            {company.email.sales}
-          </a>
-          {main && <p class="ftr__addr">{tp(`${main.address}, ${hoursText(company.hours)}`)}</p>}
-          <ul class="ftr__offices" role="list">
-            {offices.map((o) => (
-              <li>{tp(o.name)}</li>
-            ))}
-          </ul>
-          <Cta class="btn btn--on-dark ftr__cta" {...cta.attrs}>
-            Записаться на показ
-          </Cta>
-          <button class="ftr__btn" type="button" commandfor="napisat" command="show-modal" data-place="footer">
-            Написать или позвонить
-          </button>
-          <ul class="ftr__channels" role="list">
-            {channels.map((c) => (
-              <li>
-                <a href={c.href}>{c.label}</a>
-              </li>
-            ))}
-          </ul>
+          <div>
+            <a class="ftr__tel num" href={telHref(company.phone)}>
+              {phoneText(company.phone)}
+            </a>
+            <a class="ftr__mail" href={`mailto:${company.email.sales}`}>
+              {company.email.sales}
+            </a>
+            {main && <p class="ftr__addr">{tp(`${main.address}, ${hoursText(company.hours)}`)}</p>}
+            <ul class="ftr__offices" role="list">
+              {offices.map((o) => (
+                <li>{tp(o.name)}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <Cta class="btn btn--on-dark ftr__cta" {...cta.attrs}>
+              Записаться на показ
+            </Cta>
+            <button class="ftr__btn" type="button" commandfor="napisat" command="show-modal" data-place="footer">
+              Написать или позвонить
+            </button>
+            <ul class="ftr__channels" role="list">
+              {channels.map((c) => (
+                <li>
+                  <a href={c.href}>{c.label}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </details>
       {cols.map((c) => (
@@ -84,8 +88,10 @@ const channels = [
           <ul role="list">
             {c.links.map((l) => (
               <li>
-                <a href={l.href}>{tp(l.label)}</a>
-                {'note' in l && l.note && <span class="ftr__note">{l.note}</span>}
+                <a href={l.href}>
+                  {tp(l.label)}
+                  {'note' in l && l.note && <span class="ftr__note">{l.note}</span>}
+                </a>
               </li>
             ))}
           </ul>

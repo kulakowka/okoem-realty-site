@@ -1,7 +1,9 @@
 // Реестр published() (D79, 50 §50.3–50.5, §50.11–50.12): гейты, посадочные = landings.json, lastmod (D93),
 // lifecycle (below, 301), sitemap и карта сайта
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
   NEWS_PAGE,
   applyLifecycle,
@@ -10,13 +12,16 @@ import {
   indexable,
   isIndexable,
   pageCtx,
+  pageText,
   parseLock,
   published,
   siteMap,
+  textDate,
   topFacets,
   type Pub,
 } from './published.ts';
 import { getCatalog } from './catalog/load.ts';
+import { legend } from './legend.ts';
 import { match, route } from './routes.ts';
 
 const pages = published();
@@ -53,11 +58,9 @@ describe('published(): реестр', () => {
         pages.filter((p) => p.t === t).every((p) => p.lastmod),
         t,
       ).toBe(true);
-    for (const t of ['T01', 'T02', 'T12', 'T17', 'T27'])
-      expect(
-        pages.filter((p) => p.t === t).some((p) => p.lastmod),
-        t,
-      ).toBe(false);
+    // прочие — только updatedDate текста pages/{путь}.md (50 §50.11): нет текста с датой — нет lastmod
+    for (const p of pages.filter((x) => ['T01', 'T02', 'T12', 'T17', 'T27', 'T28', 'T28d'].includes(x.t)))
+      expect(p.lastmod, p.path).toBe(textDate(pageText(p.path)));
   });
   it('sitemap (D60): только i, self-canonical, без below, без лотов, T09k, T21p, T28d, T29', () => {
     const sm = indexable();
@@ -88,6 +91,27 @@ describe('published(): реестр', () => {
     for (const p of pages.filter((x) => x.t === 'T22' || x.t === 'T23a').slice(0, 3))
       expect(pageCtx(p.path).entry?.description.length, p.path).toBeGreaterThanOrEqual(107);
     expect(pageCtx('/nesushchestvuet/').t).toBe('T29e');
+  });
+});
+
+describe('textDate: updatedDate текста для lastmod (50 §50.11, D93)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'okoem-text-'));
+  mkdirSync(join(dir, 'pages', 'kvartiry'), { recursive: true });
+  writeFileSync(join(dir, 'pages', 'o-kompanii.md'), "---\ntitle: О компании\nupdatedDate: '2026-10-20'\n---\nТекст\n");
+  writeFileSync(
+    join(dir, 'pages', 'kvartiry', 'index.md'),
+    '---\ntitle: Квартиры\n---\nupdatedDate: 2026-10-30 — в теле, не во frontmatter\n',
+  );
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  it('дата frontmatter — со сдвигом легенды; нет поля или файла — undefined', () => {
+    expect(textDate('pages/o-kompanii.md', dir)).toBe(legend().d('2026-10-20'));
+    expect(textDate('pages/kvartiry/index.md', dir)).toBeUndefined();
+    expect(textDate('pages/nope.md', dir)).toBeUndefined();
+  });
+  it('путь текста прочих шаблонов — pages/{путь}.md, главная — pages/index.md', () => {
+    expect(pageText('/')).toBe('pages/index.md');
+    expect(pageText('/o-kompanii/')).toBe('pages/o-kompanii.md');
+    expect(pageText('/pravovaya-informaciya/politika/')).toBe('pages/pravovaya-informaciya/politika.md');
   });
 });
 

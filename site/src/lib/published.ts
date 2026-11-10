@@ -42,7 +42,7 @@ import {
 } from './routes.ts';
 import { facetForms, isTip, typeForms } from './morph.ts';
 import { area } from './format.ts';
-import { expand } from './legend.ts';
+import { expand, legend } from './legend.ts';
 
 /** Подпись страницы в реестре: id сущностей, по которым pageCtx() достаёт проекции */
 export interface PubCtx {
@@ -236,14 +236,47 @@ const maxDate = (dates: readonly (string | null | undefined)[], cap: string): st
   const xs = dates.filter((d): d is string => !!d).map((d) => (d.slice(0, 10) > cap ? cap : d.slice(0, 10)));
   return xs.length ? xs.reduce((a, b) => (b > a ? b : a)) : undefined;
 };
-/** Даты источников страниц ЖК: лоты, стройка, документы */
-function zhkDates(z: ProjectId): string[] {
+/**
+ * `updatedDate` текста content (frontmatter .md, дата от ANCHOR — со сдвигом легенды); нет файла или поля — undefined.
+ * Пути — как в правиле 50 §50.11 и его копии у гейта `[lastmod]` (qa-gates): `zhk/{slug}.md`, `pages/kvartiry/*.md`, `pages/{путь}.md`
+ */
+export function textDate(rel: string, dir = CONTENT_DIR): string | undefined {
+  const file = join(dir, rel);
+  if (!existsSync(file)) return undefined;
+  const fm = /^---\n([\s\S]*?)\n---/.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
+  const v = /^updatedDate:\s*['"]?(\d{4}-\d{2}-\d{2})/m.exec(fm)?.[1];
+  return v ? legend().d(v) : undefined;
+}
+/** Текст страницы «прочих» шаблонов: `pages/{путь}.md`, главная — `pages/index.md` */
+export const pageText = (path: string) => `pages/${path.split('/').filter(Boolean).join('/') || 'index'}.md`;
+/** Шаблоны со своим правилом lastmod (50 §50.11); у прочих — только updatedDate текста */
+const OWN_LASTMOD = new Set([
+  'T03',
+  'T04',
+  'T05',
+  'T05t',
+  'T07',
+  'T08',
+  'T08t',
+  'T11',
+  'T15',
+  'T16',
+  'T18',
+  'T19',
+  'T20',
+  'T22',
+  'T23a',
+  'T24',
+]);
+/** Даты источников страниц ЖК: лоты, стройка, документы, текст ЖК */
+function zhkDates(z: ZhkView): (string | undefined)[] {
   const cat = getCatalog();
-  const p = cat.projects.find((x) => x.id === z);
+  const p = cat.projects.find((x) => x.id === z.id);
   return [
-    ...lotsOf({ projectId: z, scope: 'pages' }).map((u) => u.updatedAt),
+    ...lotsOf({ projectId: z.id, scope: 'pages' }).map((u) => u.updatedAt),
     ...(p?.construction.map((c) => c.date) ?? []),
-    ...cat.documents.filter((d) => d.projectId === z).map((d) => d.date),
+    ...cat.documents.filter((d) => d.projectId === z.id).map((d) => d.date),
+    textDate(`zhk/${z.slug}.md`),
   ];
 }
 const updatedAts = (set: readonly Unit[]) => set.map((u) => u.updatedAt);
@@ -265,11 +298,13 @@ function zhkPages(z: ZhkView, rows: readonly LandingRow[], lock: ReadonlyMap<str
   const ctx = { zhk: z.id };
   const L = ZHK_SECTION_LABELS;
   const sale = z.saleState === 'sale' || z.saleState === 'built';
-  const out: Pub[] = [{ ...pub('T03', url.zhk(ref), `ЖК «${z.name}»`, ctx), lastmod: maxDate(zhkDates(z.id), cap) }];
-  if (sale) out.push({ ...pub('T04', url.catalog(ref), L.T04, ctx), lastmod: maxDate(updatedAts(lotsOf({ projectId: z.id })), cap) });
+  const text = textDate(`zhk/${z.slug}.md`); // выдачи ЖК (T04, T05, T05t) — лоты + updatedDate текста ЖК
+  const out: Pub[] = [{ ...pub('T03', url.zhk(ref), `ЖК «${z.name}»`, ctx), lastmod: maxDate(zhkDates(z), cap) }];
+  if (sale)
+    out.push({ ...pub('T04', url.catalog(ref), L.T04, ctx), lastmod: maxDate([...updatedAts(lotsOf({ projectId: z.id })), text], cap) });
   for (const r of rows.filter((x) => x.zhk === z.id)) {
     const set = r.t === 'T05t' ? lotsOf({ projectId: z.id, kind: 'townhouse' }) : lotsOf({ projectId: z.id, tip: r.facet as Tip });
-    out.push({ ...pub(r.t, r.path, facetLabel(r.facet), { ...ctx, facet: r.facet }), lastmod: maxDate(updatedAts(set), cap) });
+    out.push({ ...pub(r.t, r.path, facetLabel(r.facet), { ...ctx, facet: r.facet }), lastmod: maxDate([...updatedAts(set), text], cap) });
   }
   out.push(pub('T06', url.plans(ref), L.T06, ctx));
   for (const p of plansOf(z.id)) {
@@ -332,12 +367,16 @@ function compute(): Pub[] {
     pub('T01', url.home(), LABELS.T01),
     pub('T02', url.zhkList(), LABELS.T02),
     ...ZHK.flatMap((z) => zhkPages(z, rows, lock, cap)),
-    { ...pub('T15', url.kvartiry(), LABELS.T15), lastmod: maxDate(updatedAts(free), cap) },
+    { ...pub('T15', url.kvartiry(), LABELS.T15), lastmod: maxDate([...updatedAts(free), textDate('pages/kvartiry/index.md')], cap) },
     ...rows
       .filter((r) => r.t === 'T16')
       .map((r) => ({
         ...pub('T16', r.path, facetLabel(r.facet), { facet: r.facet }),
-        lastmod: maxDate(updatedAts(lotsOf({ facet: r.facet })), cap),
+        // текст подборки сдачи — один на все годы: pages/kvartiry/sdacha.md
+        lastmod: maxDate(
+          [...updatedAts(lotsOf({ facet: r.facet })), textDate(`pages/kvartiry/${/^sdacha-\d{4}$/.test(r.facet) ? 'sdacha' : r.facet}.md`)],
+          cap,
+        ),
       })),
     pub('T17', url.kakKupit(), LABELS.T17),
     ...WAYS.map((w) => ({ ...pub('T18', url.way(w), WAY_LABELS[w]), lastmod: maxDate([mortgageAsOf()], cap) })),
@@ -360,6 +399,11 @@ function compute(): Pub[] {
     ...LEGAL.map((d) => pub('T28d', url.legalDoc(d), LEGAL_LABELS[d])),
     ...SERVICE.map((s) => pub('T29', url.service(s), SERVICE_LABELS[s])),
   ];
+  // прочие шаблоны (50 §50.11): updatedDate текста pages/{путь}.md, нет — lastmod не пишем
+  for (const p of out) {
+    const d = OWN_LASTMOD.has(p.t) ? undefined : maxDate([textDate(pageText(p.path))], cap);
+    if (d) p.lastmod = d;
+  }
   return applyLifecycle(out, life);
 }
 

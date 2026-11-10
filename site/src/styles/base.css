@@ -128,6 +128,11 @@
     outline-offset: 0;
     box-shadow: 0 0 0 5px var(--ink-900);
   }
+  /* тёмная поверхность (футер): слои наоборот — ink 2 у элемента, светлая полоса 3 снаружи (14,75:1 к pine-950) */
+  .surface--dark :focus-visible {
+    outline-color: var(--ink-900);
+    box-shadow: 0 0 0 5px var(--night-text);
+  }
   :focus:not(:focus-visible) {
     outline: none;
   }

@@ -182,5 +182,19 @@
     .site-map__group > :not(.site-map__head) {
       grid-column: 5 / -1;
     }
+    /* три трека явно — вертикали одни у всех ЖК (auto-fit схлопывал пустой трек у ТЗ, ОЯ, СГ): планировки вторыми —
+       на два трека (их вторая колонка встаёт на третий), третьими (после типов квартир) — в свой трек одной колонкой */
+    .site-map__cols {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .site-map__wide:nth-child(3) {
+      grid-column: auto;
+    }
+    .site-map__cols .site-map__links--plans {
+      column-gap: var(--gutter);
+    }
+    .site-map__wide:nth-child(3) .site-map__links--plans {
+      columns: 1;
+    }
   }
 }

@@ -126,9 +126,11 @@ export const IMG = {
     ],
   },
   construction: { name: 'construction', sizes: '(min-width:64em) 50vw, 100vw', sources: [{ widths: [540, 720, 1080, 1440] }] },
+  // лента и сетка T13: плитка сетки < 37.5em — 158 px (2 колонки на 360), метка «ИИ» по ширине места (§7.3 Г, ревью media r1)
   gallery: {
     name: 'gallery',
     sizes: '(min-width:100em) 336px, (min-width:64em) calc((100vw - 152px) / 4), 85vw',
+    small: 'auto',
     sources: [
       { media: '(width < 64em)', crop: '4x5', widths: [360, 540, 720, 1080] },
       { media: DESK, crop: '3x2', widths: [360, 540, 720] },
@@ -149,14 +151,42 @@ export function coverCrop(id: string, m: Readonly<Record<string, Pick<MediaFrame
   throw new Error(`[img-crop] у обложки «${id}» нет 16:9 — ни мастера, ни ~16x9`);
 }
 
-/** Обложка T22, T23a — LCP (90 §90.15.3, content): 16:9, [540, 720, 1080, 1440]; < 37.5em — во всю ширину экрана */
+/**
+ * Обложка T22, T23a — LCP (90 §90.15.3, content): 16:9; 768w обязательна (60 §60.9: LH mobile рисует 721 px, без неё
+ * берётся 1080w — −13 КБ LCP-ресурса T23a); < 37.5em — во всю ширину экрана, шире — во всю ширину контейнера
+ */
 export const articleCover = (id: string): ImgPreset => ({
   name: 'articleCover',
   sizes:
     '(min-width:96em) 1440px, (min-width:80em) calc(100vw - 128px), (min-width:64em) calc(100vw - 80px), (min-width:37.5em) calc(100vw - 64px), 100vw',
   q: 45,
-  sources: [{ crop: coverCrop(id), widths: [540, 720, 1080, 1440] }],
+  sources: [{ crop: coverCrop(id), widths: [540, 720, 768, 1080, 1440] }],
 });
+
+// Места ленты и статьи content (30 §30.9.3–30.9.4, 20 §20.17) — значения зоны без изменений. Вне IMG, пока у media нет
+// правил --budget для них (scripts/media/budget-presets.test.ts: пресет IMG без правила — красный); content — реэкспорт.
+
+/** Карточка ленты T21 и B16: < 37.5em — строка 96 × 72, шире — плитка 4:3 по SIZES_3; метка ИИ — `auto` по `sizes` */
+export const NEWS_TILE = {
+  name: 'newsTile',
+  sizes: SIZES_3.replace(/calc\(100vw - 32px\)$/, '96px'),
+  sources: [{ crop: '4x3', widths: [240, 360, 540, 720, 1080] }],
+} as const satisfies ImgPreset;
+
+/** Первая карточка ленты T21 и журнала T23 — LCP: ≥ 64em — 2 из 3 колонок (как `ZhkCard feature`), q45 (60 §60.9) */
+export const NEWS_LEAD = {
+  name: 'newsLead',
+  sizes: '(min-width:100em) 950px, (min-width:64em) 66vw, (min-width:37.5em) calc((100vw - 84px) / 2), calc(100vw - 32px)',
+  q: 45,
+  sources: [{ crop: '4x3', widths: [360, 540, 720, 1080, 1440] }],
+} as const satisfies ImgPreset;
+
+/** Кадр в тексте статьи T23a (`:::frame`): `~3x2` по колонке текста ≤ 66ch (≈ 660 px), не LCP — lazy, q50 */
+export const ARTICLE_FRAME = {
+  name: 'articleFrame',
+  sizes: '(min-width:64em) 660px, (min-width:37.5em) calc(100vw - 64px), calc(100vw - 32px)',
+  sources: [{ crop: '3x2', widths: [360, 540, 720, 1080, 1320] }],
+} as const satisfies ImgPreset;
 
 export interface Preload {
   imagesrcset: string;

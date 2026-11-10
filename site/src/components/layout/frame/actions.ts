@@ -1,9 +1,12 @@
 // [data-act] (§7.3 Е): fav · cmp · share · copy · print; счётчики ♡ ⇄ в шапке и баре; pageshow.persisted — пересчёт.
 // Формат хранилища — 80 §80.12: `{v:1, items:[{id, t, …}]}`, новые первыми, ≤ 50 / 4; старый массив id читается;
 // запись шлёт `store:change` (его слушают <fav-list> и <lot-filter>), чужая вкладка — `storage`.
-// Тост — динамическим импортом по первому сообщению (L2 core ≤ 2,6 КБ br, D107). [data-carry] — фильтр в query ссылки.
-// TODO(convert): перейти на fav / cmp / onStore из lib/storage.ts (снимок цены и подписи — favSnapshot catalog).
+// Тост и print · copy · share — динамическим импортом по первому вызову (L2 core ≤ 2,6 КБ br, D107). [data-carry] — фильтр
+// в query ссылки.
+// Снимок ♡ {p, fp} (как favSnapshot catalog) дописывает чанк acts. Ключи и формат = fav/cmp из lib/storage.ts convert —
+// после его синка в main писатель переходит на них (заметки core, «Заглушки»).
 const toast = (...a: Parameters<typeof import('./toast').toast>) => void import('./toast').then((m) => m.toast(...a));
+const acts = () => import('./acts');
 
 const KEYS = { fav: 'fav.v1', cmp: 'cmp.v1' } as const;
 const LIMIT = { fav: 50, cmp: 4 } as const;
@@ -70,8 +73,8 @@ function toggle(k: Kind, id: string, b: HTMLElement) {
   if (name) document.dispatchEvent(new CustomEvent('param', { detail: { name, value: { lot: id } } }));
   if (was) return;
   pop([b, ...document.querySelectorAll(`.hdr__n--${k}, .bar__n--${k}`)]);
-  const href = document.querySelector('.hdr__n--fav')?.closest('a')?.getAttribute('href'); // ♡ шапки → /izbrannoe/
-  if (k === 'fav' && href) toast('Добавлено в избранное', { href, label: 'Открыть' });
+  // снимок ♡ и тост с [Открыть] → ♡ шапки (/izbrannoe/) — чанком acts
+  if (k === 'fav') void acts().then((m) => m.added(b, id, document.querySelector('.hdr__n--fav')?.closest('a')?.getAttribute('href')));
 }
 
 /**
@@ -96,16 +99,7 @@ export function initActions() {
     if (!b) return;
     const act = b.dataset.act;
     if ((act === 'fav' || act === 'cmp') && b.dataset.lot) toggle(act, b.dataset.lot, b);
-    else if (act === 'print') print();
-    else if (act === 'copy' || act === 'share') {
-      const url = location.href.split('#')[0] ?? location.href;
-      if (act === 'share' && navigator.share) void navigator.share({ url, title: document.title }).catch(() => {});
-      else
-        void navigator.clipboard?.writeText(url).then(
-          () => toast('Ссылка скопирована'),
-          () => toast('Не получилось скопировать ссылку'),
-        );
-    }
+    else if (act) void acts().then((m) => m.run(act)); // print · copy · share — чанком по клику
   });
   addEventListener('pageshow', (e) => e.persisted && counts());
   addEventListener('store:change', counts);

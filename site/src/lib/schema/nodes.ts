@@ -238,9 +238,7 @@ export function office(s: string, mode: IndexingMode): RealEstateAgent {
     email: c.email.sales,
     openingHours: `Mo-Su ${c.hours.from}-${c.hours.to}`,
     parentOrganization: ref(ID.org(s)),
-    // TODO(data): salesOffices[].geo {lat, lng} — для prod без демо (просьба data); до неё geo() пуст
-    ...(mode === 'prod'
-      ? { areaServed: ['RU-MOW', 'RU-MOS'], ...geo((main as { geo?: { lat: number; lng: number } } | undefined)?.geo) }
-      : {}),
+    // точка офиса — salesOffices[].geo (data r3): только prod, в демо координат нет (D64)
+    ...(mode === 'prod' ? { areaServed: ['RU-MOW', 'RU-MOS'], ...geo(main?.geo) } : {}),
   };
 }

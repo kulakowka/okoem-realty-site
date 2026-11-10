@@ -358,7 +358,9 @@
     color: var(--stone-700);
     font: 400 0.875rem/1.25rem var(--font-sans);
   }
-  .menu__channels a {
+  /* каналы — строки 48; почта — текстом без пустой колонки иконки (30 §30.15); Telegram — отдельной строкой под
+     линией (20 §20.2.4) */
+  :is(.menu__channels, .menu__tg) a {
     display: flex;
     align-items: center;
     gap: var(--space-3);
@@ -366,16 +368,9 @@
     color: var(--ink-900);
     text-decoration: none;
   }
-  .menu__noicon {
-    padding-inline-start: calc(24px + var(--space-3)); /* колонка иконки MAX и ВК */
-  }
-  .menu__tg a {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    min-block-size: var(--control-tap);
-    color: var(--ink-900);
-    text-decoration: none;
+  .menu__tg {
+    margin-block-start: var(--space-4);
+    border-block-start: 1px solid var(--chalk-300);
   }
   .menu__tg .icon {
     inline-size: 20px;
@@ -486,8 +481,8 @@
   /* < 64em цель 44 — у самой ссылки (D102, ревью P2-9); кнопка CTA — 48 своим .btn (ревью r2) */
   @media (width < 64em) {
     :is(.ftr__cols, .ftr__links) a:not(.btn) {
-      display: inline-flex;
-      align-items: center;
+      display: inline-grid;
+      align-content: center;
       min-block-size: var(--control-tap-chip);
     }
   }
@@ -509,6 +504,13 @@
     color: var(--night-muted);
     font: 500 var(--fs-sm)/1.25rem var(--font-sans);
     white-space: nowrap;
+  }
+  /* колонки — сеткой на всех ширинах (< 37.5em — одна): «Связь» во всю ширину до 80em */
+  .ftr__cols {
+    display: grid;
+  }
+  .ftr__col--contact {
+    grid-column: 1 / -1;
   }
   .ftr__cols ul {
     display: grid;
@@ -550,17 +552,21 @@
     rotate: -135deg;
     translate: 0 2px;
   }
+  /* стадия — строкой под именем ЖК внутри ссылки (как .menu__zhk): кольцо фокуса обводит обе строки */
   .ftr__note {
-    margin-block-start: -8px; /* стадия — под именем ЖК, в нижнем поле его зоны 44 */
-    padding-block-end: var(--space-2);
+    display: block;
     color: var(--night-muted);
     font-size: var(--fs-xs);
     line-height: var(--lh-xs);
   }
   /* «Связь»: номер крупно, адрес и павильоны — текстом без зоны 44, CTA on-dark, мессенджеры строкой */
-  .ftr__contact {
+  /* две группы: контакты · CTA и каналы — < 37.5em столбцом, 37.5–63.99em — колонками */
+  .ftr__contact,
+  .ftr__contact > div {
     display: grid;
     justify-items: start;
+  }
+  .ftr__contact {
     padding-block: var(--space-2) var(--space-5);
   }
   .ftr__tel {
@@ -634,8 +640,9 @@
   .ftr__legal .disclaimer {
     color: var(--night-muted);
   }
-  .ftr__legal > * {
-    max-inline-size: 100ch; /* строка юр. полосы на 1280+ ≤ 100 знаков (ревью P2-7) */
+  /* строка оговорок на 1280+ ≤ 100 знаков (ревью P2-7); ряд ссылок — во всю ширину (ревью core r1 design п. 3) */
+  .ftr__legal > :not(ul) {
+    max-inline-size: 100ch;
   }
   .ftr__links {
     display: flex;
@@ -663,15 +670,11 @@
     /* 64–79.99em: «Связь» — строкой над четырьмя колонками навигации (колонка 218 px — «Квартиры в ЖК «…»» без
        переноса); ≥ 80em — 5 равных колонок (30 §30.8, ревью core r1 design п. 9) */
     .ftr__cols {
-      display: grid;
       /* «Квартиры» шире: «Квартиры в ЖК «Сосновая гряда»» и «… под семейную ипотеку» — в строку на 1024 */
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.85fr);
       gap: var(--space-7) var(--gutter);
       padding-block-start: var(--space-7);
       border-block-start: 1px solid var(--pine-800);
-    }
-    .ftr__col--contact {
-      grid-column: 1 / -1;
     }
     /* подпись колонки — 600 14/20 night-text (30 §30.8) */
     .ftr__cols summary,
@@ -703,13 +706,6 @@
     .ftr__cols li:has(.ftr__note) {
       padding-block: var(--space-1);
     }
-    .ftr__cols li:has(.ftr__note) > a {
-      min-block-size: 0;
-    }
-    .ftr__note {
-      margin: 0;
-      padding: 0;
-    }
     .ftr__contact {
       padding: 0;
     }
@@ -726,14 +722,29 @@
       flex-direction: column;
     }
   }
+  /* 37.5–63.99em — планшет: группы сеткой 2 × 2 под «Связью», «Связь» — две колонки (не растянутые полосы 704,
+     ревью core r1 design п. 7) */
+  @media (width >= 37.5em) and (width < 64em) {
+    .ftr__cols,
+    .ftr__contact {
+      grid-template-columns: 1fr 1fr;
+      column-gap: var(--gutter);
+      align-items: start;
+    }
+    .ftr__cta {
+      margin-block-start: 0;
+    }
+  }
   /* 64–79.99em: «Связь» строкой — номер и почта · адрес и павильоны · CTA · мессенджеры; трек павильонов шире
      (≥ 330 на 1024): «Павильон продаж «Тихий затон»» — одной строкой, ряд не растёт до 5 строк (ревью r2) */
   @media (width >= 64em) and (width < 80em) {
     .ftr__col--contact .ftr__contact {
-      display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.6fr);
       column-gap: var(--gutter);
       align-items: start;
+    }
+    .ftr__contact > div {
+      display: contents;
     }
     .ftr__col--contact .ftr__offices li {
       white-space: nowrap;
@@ -744,7 +755,7 @@
     .ftr__col--contact .ftr__mail {
       grid-area: 2 / 1;
     }
-    .ftr__col--contact .ftr__contact > :is(.ftr__addr, .ftr__offices) {
+    .ftr__col--contact :is(.ftr__addr, .ftr__offices) {
       grid-column: 2;
     }
     .ftr__col--contact .ftr__addr {
@@ -754,7 +765,7 @@
     .ftr__col--contact .ftr__offices {
       grid-row: 2 / span 3;
     }
-    .ftr__col--contact .ftr__contact > :is(.ftr__cta, .ftr__btn) {
+    .ftr__col--contact :is(.ftr__cta, .ftr__btn) {
       grid-column: 3;
     }
     .ftr__col--contact .ftr__cta {
@@ -996,6 +1007,7 @@
       details::details-content {
         block-size: 0;
         overflow: clip;
+        overflow-clip-margin: 8px; /* кольцо фокуса 5 у ссылок вровень с краем (SPEC §6.2) */
         transition:
           block-size var(--dur-3) var(--ease-in-out),
           content-visibility var(--dur-3) allow-discrete;

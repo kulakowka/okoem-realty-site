@@ -2,14 +2,32 @@
 // в конец <body> (≤ 1,2 КБ br). Острова — по data-load (idle, visible, intent, query), frame L2 — на load + idle или
 // первый ввод; ранний клик по #lead / #quiz ждёт frame или остров ≤ 1 с, потом — нативно; #menu и строки #napisat —
 // из <template>. Повтор клика — новой задачей: вложенный click() внутри клавиатурного (Enter, Space) движок глушит.
-const mods = import.meta.glob('./**/islands/*.ts', { base: '/src/components/' });
-const by: Record<string, () => Promise<unknown>> = {};
-for (const p in mods) by[p.slice(p.lastIndexOf('/') + 1, -3)] = mods[p] as () => Promise<unknown>;
+import type { IslandTag } from '~/types/contracts';
+
+// Карта островов по тегам (§7.3 Ж; D107 — 14 записей, «карта больше не растёт»): ключ — тег, не путь glob (L1 −83 Б br).
+// Равенство с ISLANDS и файлами components/*/islands/*.ts — boot.test.ts
+const by: Record<IslandTag, () => Promise<unknown>> = {
+  'lot-filter': () => import('../catalog/islands/lot-filter'),
+  'fav-list': () => import('../catalog/islands/fav-list'),
+  'chess-grid': () => import('../chess/islands/chess-grid'),
+  'plan-viewer': () => import('../lot/islands/plan-viewer'),
+  'genplan-map': () => import('../lot/islands/genplan-map'),
+  'tab-set': () => import('../ui/islands/tab-set'),
+  'cookie-banner': () => import('./islands/cookie-banner'),
+  'mortgage-calc': () => import('../buy/islands/mortgage-calc'),
+  'installment-calc': () => import('../buy/islands/installment-calc'),
+  'family-check': () => import('../buy/islands/family-check'),
+  'lead-form': () => import('../forms/islands/lead-form'),
+  'quiz-flow': () => import('../quiz/islands/quiz-flow'),
+  'hero-video': () => import('../zhk/islands/hero-video'),
+  'gallery-view': () => import('../zhk/islands/gallery-view'),
+};
 const on = new Set<string>();
 const up = (n: string) => {
-  if (!on.has(n) && by[n]) {
+  const f = by[n as IslandTag];
+  if (f && !on.has(n)) {
     on.add(n);
-    void by[n]();
+    void f();
   }
 };
 const $ = (id: string) => document.getElementById(id);

@@ -253,8 +253,10 @@
       display: block;
       margin-inline-end: auto;
     }
+    /* утилиты — кластер ≥ 32 от меню; поля 12 × 4 — цель 48 и кольцо фокуса не впритык к цифрам (30 §30.6) */
     .hdr__phone {
-      margin-inline-start: var(--space-4); /* утилиты — кластер ≥ 32 от меню */
+      margin-inline: var(--space-3) -4px;
+      padding: 12px 4px;
       display: block;
       color: var(--ink-900);
       font: 500 1rem/1.5rem var(--font-sans);
@@ -307,6 +309,7 @@
     /* Tertiary в шапке — как пункты меню: в покое без линии, 2 px по hover (иначе «Написать» = пункт под курсором) */
     .hdr__write {
       display: inline-flex;
+      margin-inline-start: var(--space-4); /* 32 от номера: две текстовые утилиты не читаются одной фразой */
       text-decoration: underline 2px transparent;
       text-underline-offset: 0.35em;
     }
@@ -685,6 +688,12 @@
   }
   .cookie__long {
     display: none;
+  }
+  /* планшет: ряд ≤ 30rem по центру, как .bar__row — после согласия раскладка слоя не меняется */
+  @media (width >= 37.5em) {
+    .cookie {
+      padding-inline: calc(50% - 15rem);
+    }
   }
   html.consent-set .cookie {
     display: none;
