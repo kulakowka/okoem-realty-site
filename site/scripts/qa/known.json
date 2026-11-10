@@ -5,6 +5,10 @@
       "zone": "core",
       "n": 1
     },
+    "[stylelint] src/styles/zhk/index.css declaration-block-no-redundant-longhand-properties: Expected shorthand property \"place-self\"": {
+      "zone": "complex",
+      "n": 1
+    },
     "[stylelint] src/styles/ui.css no-duplicate-selectors: Duplicate selector \".slider__track\"": {
       "zone": "core",
       "n": 1

@@ -83,6 +83,17 @@ describe('qa/ring-lib: кольцо фокуса ≥ 3 px и ≥ 3:1 (§6.2)', (
       ['outline', 2],
       ['shadow', 3],
     ]);
+    // ревью qa r3 P2-16 (выжившие мутанты): 3 тени — третья под первой не видна (край — максимум выше, а не предыдущая)
+    expect(ringBands(sh([6, INK], [2, WHITE], [4, WHITE]), none).map((b) => b.px)).toEqual([6]);
+    // стопка без outline — видна разность, а не вся ширина
+    expect(ringBands(sh([2, INK], [5, WHITE]), none).map((b) => b.px)).toEqual([2, 3]);
+    // outline + 2 тени: вторая видна снаружи первой (от 4), а не от края outline (2)
+    const o2: RingStyle = { ...sh([4, INK], [7, WHITE]), outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 0, outlineColor: CHALK };
+    expect(ringBands(o2, none).map((b) => [b.kind, b.px])).toEqual([
+      ['outline', 2],
+      ['shadow', 2],
+      ['shadow', 3],
+    ]);
   });
   it('внутренняя (inset) тень — не кольцо снаружи', () => {
     const inset = { ...none, shadow: 'inset', shadows: [{ inset: true, x: 0, y: 0, blur: 0, spread: 4, color: INK }] };
