@@ -13,12 +13,13 @@ export const THUMB = { w: 240, h: 210, natural: 0.5 } as const;
 export const PNG = { max: 2000, pad: 80, label: 32, line: 2.5 } as const;
 export const LABEL_PX = 12;
 /**
- * --plan-k по контейнеру .plan-box (content-box; 30 §30.14.1): < 290 → 1,16, 290–479 → 1, 480–719 → .62, ≥ 720 → .45.
- * Первая ступень — бокс 288 на 320 px: 12 px · 256/296 = 10,4 px ниже 11,8 (ревью plans r1 P2-3), ×1,16 — 12 px;
- * подписи, что при 1,16 не влезают, раньше уходят в номер. Пороги — PLAN_K_FROM (plan.css)
+ * --plan-k по контейнеру .plan-box (content-box; 30 §30.14.1): < 290 → 1,16, 290–479 → 1, 480–599 → .62,
+ * 600–719 → .52, ≥ 720 → .45. Первая ступень — бокс 288 на 320 px: 12 px · 256/296 = 10,4 px ниже 11,8 (ревью plans
+ * r1 P2-3), ×1,16 — 12 px; подписи, что при 1,16 не влезают, раньше уходят в номер. Ступень .52 — iPad (бокс 704):
+ * при .62 подписи 16,9 px, план тесный (ревью plans r2 P2-7), при .52 — 12,6–15 px. Пороги — PLAN_K_FROM (plan.css)
  */
-export const PLAN_K = [1.16, 1, 0.62, 0.45] as const;
-export const PLAN_K_FROM = [0, 290, 480, 720] as const;
+export const PLAN_K = [1.16, 1, 0.62, 0.52, 0.45] as const;
+export const PLAN_K_FROM = [0, 290, 480, 600, 720] as const;
 
 /**
  * Габарит чертежа без размеров: контур и наружное целиком. Только для мебели черновика (furnish: scaffold --check
@@ -103,10 +104,15 @@ export function viewLevel(g: PlanGeometry): ViewLevel {
   return { g: g.outdoor ? { ...g, outdoor } : g, cut };
 }
 
-/** Габарит чертежа лота: объединение уровней после обрезки — один viewBox и один масштаб у всех уровней */
-export function planRect(levels: readonly PlanGeometry[]): Rect {
-  return levels.map((g) => drawingRect(viewLevel(g).g)).reduce(union);
+/**
+ * Габарит чертежа лота: объединение уровней — один viewBox и один масштаб у всех уровней. Инлайн и миниатюра — после
+ * обрезки (cut), PNG — целиком: он идёт в фиды и JSON-LD без экспликации рядом (ревью plans r2 P1-1)
+ */
+export function planRect(levels: readonly PlanGeometry[], cut = true): Rect {
+  return levels.map((g) => drawingRect(cut ? viewLevel(g).g : g)).reduce(union);
 }
+/** Уровень целиком, без обрезки наружного (PNG) */
+export const fullLevel = (g: PlanGeometry): ViewLevel => ({ g, cut: (g.outdoor ?? []).map(() => false) });
 /** То же с размерными линиями (инлайн) */
 export function planInlineRect(levels: readonly PlanGeometry[], fs: number): Rect {
   return levels.map((g) => inlineRect(viewLevel(g).g, fs)).reduce(union);

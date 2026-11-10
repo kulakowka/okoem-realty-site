@@ -3,8 +3,8 @@
 // usage: node scripts/qa/h2.mjs <dist> <port> [--mode closed|open|prod]   (port 0 — свободный, печатается фактический)
 //   · TLS — scripts/qa/{key,cert}.pem (npm run qa:cert); заголовки — hosting({mode, local: true}) без HSTS;
 //   · br q11 с кешем .cache/br/{sha256}.br (qa/br-cache.mjs: сжатие в пуле libuv, одно обещание на файл, атомарная запись);
-//   · каталог без слэша → 301 на слэш; нет файла или другой регистр → 404 с 404.html (qa/h2-resolve.mjs); Range → 206;
-//     HEAD; dot-файлы → 404.
+//   · каталог без слэша → 301 на слэш; нет файла, другой регистр, файл со слэшем → 404 с 404.html (qa/h2-resolve.mjs);
+//     битый %-код → 400; Range → 206, неудовлетворимый — 416; HEAD; dot-файлы → 404.
 import http2 from 'node:http2';
 import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import picomatch from 'picomatch';
 import { hosting } from '../../hosting.config.mjs';
 import { brCache } from './br-cache.mjs';
-import { resolveFile } from './h2-resolve.mjs';
+import { decodePath, parseRange, resolveFile } from './h2-resolve.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const site = fileURLToPath(new URL('../..', import.meta.url));
@@ -67,7 +67,8 @@ const compressed = brCache(join(site, '.cache', 'br'));
 /** Ответ на запрос: { status, headers, body? } — общий для HTTP/2 и HTTP/1.1 (linkinator, curl) */
 async function handle(method, raw, reqHeaders) {
   const [pathPart = '/', query] = raw.split('?');
-  const urlPath = decodeURIComponent(pathPart);
+  const urlPath = decodePath(pathPart);
+  if (urlPath === null) return { status: 400, headers: { 'content-type': 'text/plain; charset=utf-8' }, body: Buffer.from('400') };
   const r = resolveFile(dist, urlPath);
   if (r.status === 301) return { status: 301, headers: { location: r.location + (query ? `?${query}` : ''), ...headersFor(urlPath) } };
   const file = r.status === 200 ? r.file : join(dist, '404.html');
@@ -76,14 +77,15 @@ async function handle(method, raw, reqHeaders) {
   let body = await readFile(file);
   let status = r.status;
   const h = { 'content-type': type, ...headersFor(servedPath) };
-  const range = /^bytes=(\d*)-(\d*)$/.exec(reqHeaders.range ?? '');
-  if (range && r.status === 200) {
+  const range = r.status === 200 ? parseRange(reqHeaders.range, body.length) : null;
+  if (range === 'unsatisfiable') {
+    Object.assign(h, { 'content-range': `bytes */${body.length}`, 'accept-ranges': 'bytes', 'content-length': '0' });
+    return { status: 416, headers: h, body: undefined };
+  } else if (range) {
     const size = body.length;
-    const startAt = range[1] ? Number(range[1]) : size - Number(range[2]);
-    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
-    body = body.subarray(startAt, end + 1);
+    body = body.subarray(range.start, range.end + 1);
     status = 206;
-    Object.assign(h, { 'content-range': `bytes ${startAt}-${end}/${size}`, 'accept-ranges': 'bytes' });
+    Object.assign(h, { 'content-range': `bytes ${range.start}-${range.end}/${size}`, 'accept-ranges': 'bytes' });
   } else if (COMPRESS.test(type) && /\bbr\b/.test(reqHeaders['accept-encoding'] ?? '')) {
     body = await compressed(body);
     h['content-encoding'] = 'br';

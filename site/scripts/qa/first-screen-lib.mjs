@@ -34,6 +34,47 @@ const PRICE_IN_1E = new Set(['T08', 'T08t']);
  */
 
 /**
+ * Init-скрипт [motion-1e] (до скриптов страницы): каждый старт анимации с начала навигации — CSS-анимации
+ * (`animationstart`, кроме scroll-driven), переходы (`transitionstart`) и `Element.animate` (WAAPI, кроме таймлайна
+ * прокрутки) — в `window.__motion` с целью и подписью. Замер через 1 с после load иначе не видел бы вход короче 1 с
+ * (ревью qa r1 P1-18: H1 600 мс на load). Без внешних ссылок — сериализуется Playwright.
+ */
+export function recordMotion() {
+  const w = /** @type {any} */ (window);
+  if (w.__motion) return;
+  /** @type {{ el: Element, label: string }[]} */
+  const list = (w.__motion = []);
+  const push = (/** @type {EventTarget | null} */ el, /** @type {string} */ label) => {
+    if (el instanceof Element) list.push({ el, label });
+  };
+  const docTimeline = (/** @type {AnimationTimeline | null | undefined} */ t) => !t || t instanceof DocumentTimeline;
+  addEventListener(
+    'animationstart',
+    (e) => {
+      const el = /** @type {Element} */ (e.target);
+      const a = el.getAnimations?.().find((x) => /** @type {any} */ (x).animationName === e.animationName);
+      if (a && !docTimeline(a.timeline)) return; // scroll-driven — не вход
+      push(el, `@keyframes ${e.animationName}`);
+    },
+    true,
+  );
+  addEventListener('transitionstart', (e) => push(e.target, `transition ${e.propertyName}`), true);
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function (keyframes, options) {
+    const a = animate.call(this, keyframes, options);
+    const timeline = typeof options === 'object' ? options?.timeline : undefined;
+    if (docTimeline(timeline)) {
+      const props = Array.isArray(keyframes)
+        ? [...new Set(keyframes.flatMap((k) => Object.keys(k)))]
+        : Object.keys(/** @type {object} */ (keyframes ?? {}));
+      const shown = props.filter((p) => !['offset', 'easing', 'composite'].includes(p));
+      push(this, `animate(${shown.join(', ') || 'keyframes'})`);
+    }
+    return a;
+  };
+}
+
+/**
  * Замер в странице. Только DOM и стили, без внешних ссылок (сериализуется Playwright).
  * @param {{ lcpSel: string | null, waitLcp: number }} o
  * @returns {Promise<Probe>}
@@ -118,15 +159,17 @@ export async function probe(o) {
     afterPrice: dzEl && priceEl ? blockOf(dzEl) === blockOf(priceEl) && after(priceEl, dzEl) : null,
   };
 
-  // [motion-1e]: запущенные анимации на целях в окне, .reveal-on в окне
-  const anims = [];
+  // [motion-1e]: анимации на целях в окне — идущие сейчас и стартовавшие с начала навигации (recordMotion), .reveal-on
+  const anims = new Set();
   for (const a of document.getAnimations()) {
     if (a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline)) continue;
     const target = /** @type {KeyframeEffect | null} */ (a.effect)?.target;
     if (!target || !inView(box(target))) continue;
-    const label = /** @type {any} */ (a).animationName ?? /** @type {any} */ (a).transitionProperty ?? a.id ?? 'анимация';
-    anims.push(`${name(target)} ${label}`);
+    const label = /** @type {any} */ (a).animationName ?? /** @type {any} */ (a).transitionProperty ?? (a.id || 'анимация');
+    anims.add(`${name(target)} ${label}`);
   }
+  for (const m of /** @type {{ el: Element, label: string }[]} */ (/** @type {any} */ (window).__motion ?? []))
+    if (m.el.isConnected && inView(box(m.el))) anims.add(`${name(m.el)} ${m.label}`);
   const revealInView = [...document.querySelectorAll('.reveal-on')].filter((el) => inView(box(el))).length;
 
   // [header-fit]: ряд шапки без переполнения, перекрытий и переносов; номер текстом
@@ -191,7 +234,7 @@ export async function probe(o) {
     price: priceEl ? box(priceEl) : null,
     lcp,
     dz,
-    anims,
+    anims: [...anims],
     revealInView,
     header,
   };
@@ -242,7 +285,7 @@ export function judge(m, { t, zhkPage, video }) {
     } else if (!m.dz.nearH1) errors.push('[dz] Dz не под H1 в первом блоке (D89 п. 7)');
   }
 
-  for (const a of m.anims) errors.push(`[motion-1e] анимация в 1Э через 1 с после load: ${a}`);
+  for (const a of m.anims) errors.push(`[motion-1e] анимация в 1Э с начала загрузки: ${a}`);
   if (m.revealInView) errors.push(`[motion-1e] .reveal-on в 1Э: ${m.revealInView}`);
   if (video) errors.push(`[motion-1e] запросов к /video/ без клика: ${video}`);
   if (m.scrollW > vw) errors.push(`[overflow] scrollWidth ${m.scrollW} > ${vw}`);

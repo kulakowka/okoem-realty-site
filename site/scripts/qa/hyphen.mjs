@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Перенос строки сразу после дефиса внутри слова (порт qa/hyphen.mjs «Сажени» 🔧; SPEC §6.7 «переносы»): «2-/комнатная»,
-// «ЖК-/квартал», «3D-/тур». Типограф ставит U+2011 — его не ищем (не переносится). usage:
-//   node scripts/qa/hyphen.mjs <base> [T01 /url … | urls.txt] [--widths 360,390,1440] [--json file]
+// «ЖК-/квартал», «3D-/тур». Типограф ставит U+2011 — его не ищем (не переносится). И `[data-price]` в одну строку
+// ([price-line], §6.7; verify — на 320–412). usage:
+//   node scripts/qa/hyphen.mjs <base> [T01 /url … | urls.txt] [--widths 320,360,390,412] [--json file]
 //   · видимый текст <body> без script/style/template/.vh/[hidden]; для каждого «-» между буквами или цифрами —
 //     прямоугольники дефиса и следующего знака: следующий ниже на ≥ ½ строки — провал. Закрытые диалоги не отрисованы.
 // Код 1 — есть ошибки.
@@ -43,10 +44,31 @@ export function probeHyphens() {
   return out;
 }
 
+/** Цены `[data-price]` в несколько строк (видимые, вне закрытых диалогов): прямоугольники текста по разным строкам */
+export function probePrices() {
+  const out = [];
+  const range = document.createRange();
+  for (const el of document.querySelectorAll('[data-price]')) {
+    if (!el.checkVisibility() || el.closest('template, dialog:not([open]), .vh')) continue;
+    range.selectNodeContents(el);
+    const rects = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1).sort((a, b) => a.top - b.top);
+    let lines = 0;
+    let bottom = -Infinity;
+    for (const r of rects) if (r.top >= bottom - 2) ((lines += 1), (bottom = r.bottom));
+    if (lines > 1) {
+      const cls = typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/)[0]}` : '';
+      out.push(
+        `[price-line] «${(el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)}» в ${el.tagName.toLowerCase()}${cls}: ${lines} строки`,
+      );
+    }
+  }
+  return out;
+}
+
 if (import.meta.main) {
   const a = args();
   const json = a.opt('--json');
-  const widths = a.opt('--widths', '360,390,1440').split(',').map(Number);
+  const widths = a.opt('--widths', '320,360,390,412').split(',').map(Number);
   const [base, ...rest] = a.rest;
   if (!base) {
     console.error('usage: node scripts/qa/hyphen.mjs <base> [T01 /url … | urls.txt] [--widths 360,390,1440] [--json file]');
@@ -62,12 +84,15 @@ if (import.meta.main) {
       await page.addStyleTag({ content: '*{content-visibility:visible!important}' });
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(100);
-      return page.evaluate(probeHyphens);
+      return [...(await page.evaluate(probeHyphens)), ...(await page.evaluate(probePrices))];
     },
     { baseURL: base, reducedMotion: 'reduce', bypassCSP: true },
   );
   await browser.close();
-  line(r.errors.length ? 'fail' : 'ok', `hyphen: страниц × ширин ${r.checked}, переносов после дефиса ${r.errors.length}`);
+  line(
+    r.errors.length ? 'fail' : 'ok',
+    `hyphen: страниц × ширин ${r.checked}, переносов после дефиса и цен в 2+ строки ${r.errors.length}`,
+  );
   writeReport(json, r);
   process.exit(r.errors.length ? 1 : 0);
 }

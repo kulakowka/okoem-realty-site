@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { goodFiles, goodPubs, page, prose, SITE, writeSite } from '../seo/fixtures/mini-site.mjs';
 import { baseContext } from './seo-assert.mjs';
-import { BANNED, mustLinks, run } from './link-graph.mjs';
+import { BANNED, chromeLinks, mustLinks, run } from './link-graph.mjs';
 
 type Files = Record<string, string | Buffer>;
 type Opts = Parameters<typeof baseContext>[0];
@@ -140,6 +140,79 @@ describe('link-graph', () => {
       ['планировка', ['/zhk/tz/planirovki/2e-44m/']],
     ]);
   });
+  it('mustLinks (r2): T04 сданного ЖК — все лоты; T07 — лоты планировки и 4 похожих того же рода; T09k — лоты корпуса; T10 — корпуса', () => {
+    const lots = Array.from({ length: 30 }, (_, i) => `/zhk/tz/kvartira/k${(i % 2) + 1}-${i + 1}/`);
+    const pubs = new Map<string, ReturnType<typeof pub>>([
+      ...lots.map((x) => [x, { ...pub(x, 'T08', 'c'), canonical: '/zhk/tz/planirovki/2e-44m/' }] as const),
+      ...['2e-44m', '3e-62m', '3e-70m', '4e-90m', '5e-110m', 'taunhaus-172m', 'taunhaus-196m'].map(
+        (x) => [`/zhk/tz/planirovki/${x}/`, pub(`/zhk/tz/planirovki/${x}/`, 'T07')] as const,
+      ),
+      ['/zhk/tz/shahmatka/', pub('/zhk/tz/shahmatka/', 'T09')],
+      ['/zhk/tz/shahmatka/k2/', { ...pub('/zhk/tz/shahmatka/k2/', 'T09k', 'n'), ctx: { korpus: 2 } }],
+      ['/zhk/tz/genplan/', pub('/zhk/tz/genplan/', 'T10')],
+    ]);
+    const rule = (t: string, path: string, o = {}) =>
+      Object.fromEntries(mustLinks({ t, path, params: { zhk: 'tz' } } as never, pubs as never, o).map((x) => [x.what, x]));
+    expect(rule('T04', '/zhk/tz/kvartiry/')['24 лота'].min).toBe(24);
+    expect(rule('T04', '/zhk/tz/kvartiry/', { builtZhk: () => true })['все лоты сданного ЖК'].min).toBe(30);
+    const t07 = rule('T07', '/zhk/tz/planirovki/2e-44m/');
+    expect([t07['свободные лоты планировки (≤ 24)'].min, t07['свободные лоты планировки (≤ 24)'].max]).toEqual([1, 24]);
+    expect(t07['4 похожих T07'].paths).toEqual([
+      '/zhk/tz/planirovki/3e-62m/',
+      '/zhk/tz/planirovki/3e-70m/',
+      '/zhk/tz/planirovki/4e-90m/',
+      '/zhk/tz/planirovki/5e-110m/',
+    ]);
+    expect(t07['4 похожих T07'].min).toBe(4);
+    expect(rule('T07', '/zhk/tz/planirovki/taunhaus-172m/')['4 похожих T07']).toMatchObject({
+      paths: ['/zhk/tz/planirovki/taunhaus-196m/'],
+      min: 1,
+    });
+    const t08 = rule('T08', lots[0]);
+    expect([
+      t08['«на других этажах» (D90)'].min,
+      t08['«на других этажах» (D90)'].max,
+      t08['«на других этажах» (D90)'].paths.length,
+    ]).toEqual([1, 8, 29]);
+    expect(rule('T09k', '/zhk/tz/shahmatka/k2/')['лоты корпуса 2'].paths).toHaveLength(15);
+    expect(rule('T09', '/zhk/tz/shahmatka/')['лоты корпусов шахматки'].paths.every((x: string) => /\/k1-/.test(x))).toBe(true);
+    expect(rule('T10', '/zhk/tz/genplan/')['корпуса → T09k'].paths).toEqual(['/zhk/tz/shahmatka/k2/']);
+  });
+  it('chromeLinks (r2): каркас — T24–T28 с T27 (кроме записи на показ — кнопка #lead — и карты сайта отдельной строкой)', () => {
+    const pubs = new Map(['/kontakty/', '/faq/', '/zapis-na-prosmotr/', '/karta-sayta/'].map((x) => [x, pub(x, 'T27')]));
+    expect(chromeLinks(pubs as never).map((x: { what: string; paths: string[] }) => [x.what, x.paths])).toEqual([
+      ['T27', ['/kontakty/', '/faq/']],
+      ['карта сайта', ['/karta-sayta/']],
+    ]);
+  });
+  it('[must-link] (r2): таблица «на других этажах» лота — 1–8 ссылок внутри <table>; похожие вне таблицы не в счёт', () => {
+    const PLAN = '/zhk/tihiy-zaton/planirovki/3e-72m/';
+    const LOT = '/zhk/tihiy-zaton/kvartira/k4-101/';
+    const sib = Array.from({ length: 10 }, (_, i) => `/zhk/tihiy-zaton/kvartira/k4-${110 + i}/`);
+    const pubs = goodPubs({ lots: true });
+    for (const x of sib) pubs.set(x, { path: x, t: 'T08', ix: 'c', canonical: PLAN, label: x, ctx: {} });
+    const lotPage = (inner: string) =>
+      page({ path: LOT, title: 'Студия № 101 · демо', h1: 'Студия № 101', main: `<p><a href="${PLAN}">Планировка</a></p>${inner}` });
+    const run1 = (inner: string) =>
+      gate((f) => (f['zhk/tihiy-zaton/kvartira/k4-101/index.html'] = lotPage(inner)), { pubs }).errors.filter((e) =>
+        e.startsWith('[must-link]'),
+      );
+    const rows = (n: number) =>
+      `<table>${sib
+        .slice(0, n)
+        .map((x) => `<tr><td><a href="${x}">Кв.</a></td></tr>`)
+        .join('')}</table>`;
+    expect(run1(rows(6))).toEqual([]);
+    expect(run1(rows(9))).toEqual([`[must-link] ${LOT}: «на других этажах» (D90): 9 > 8`]);
+    expect(
+      run1(
+        `<ul>${sib
+          .slice(0, 4)
+          .map((x) => `<li><a href="${x}">Похожая</a></li>`)
+          .join('')}</ul>`,
+      ),
+    ).toEqual([expect.stringMatching(/^\[must-link\] .*: «на других этажах» \(D90\): 0 из 1/)]);
+  });
   it('[karta] карта сайта без i-страницы и со ссылкой на лот', () => {
     const pubs = goodPubs().set('/karta-sayta/', pub('/karta-sayta/', 'T27'));
     const r = gate(
@@ -159,5 +232,93 @@ describe('link-graph', () => {
       '[karta] /karta-sayta/: ссылка на T08: /zhk/tihiy-zaton/kvartira/k1-1/',
     ]);
     void SITE;
+  });
+});
+
+describe('link-graph: pending по странице (D112, ревью r1 P0)', () => {
+  it('ссылка каркаса на несданную чужую страницу общего шаблона — предупреждение, на сданную — ошибка', () => {
+    // T27 делят зоны: /kontakty/ — convert (сдан), /faq/ — content (не сдан); прогон --zone convert
+    const delivered = (t: string | null, path?: string) => !(t === 'T27' && path === '/faq/');
+    const r = gate(
+      (f) => (f[ZHK] = String(f[ZHK]).replace('</footer>', '<a href="/faq/">Вопросы</a><a href="/kontakty/">Контакты</a></footer>')),
+      { delivered },
+    );
+    expect(r.errors).toEqual(['[href] /zhk/: цель нет в dist (404): /kontakty/']);
+    expect(r.warnings).toEqual(['[href] /zhk/: цель нет в dist (404): /faq/ (шаблон T27 не сдан)']);
+  });
+  it('[karta] нет ссылки на несданную чужую страницу — предупреждение; на сданную — ошибка', () => {
+    const pubs = goodPubs().set('/karta-sayta/', pub('/karta-sayta/', 'T27')).set('/faq/', pub('/faq/', 'T27'));
+    const delivered = (_t: string | null, path?: string) => path !== '/faq/';
+    const r = gate(
+      (f) => {
+        f['karta-sayta/index.html'] = page({
+          path: '/karta-sayta/',
+          title: 'Карта сайта · демо',
+          h1: 'Карта сайта',
+          main: '<ul><li><a href="/">Главная</a></li><li><a href="/zhk/">ЖК</a></li></ul>',
+        });
+        f['index.html'] = String(f['index.html']).replace('</footer>', '<a href="/karta-sayta/">Карта сайта</a></footer>');
+      },
+      { pubs, delivered },
+    );
+    expect(r.errors.filter((e) => e.startsWith('[karta]'))).toEqual(['[karta] /karta-sayta/: нет 1 i-страниц: /zhk/tihiy-zaton/']);
+    expect(r.warnings.filter((e) => e.startsWith('[karta]'))).toEqual([
+      '[karta] /karta-sayta/: нет 1 i-страниц: /faq/ (шаблон T27 не сдан)',
+    ]);
+  });
+  it('ссылки статьи в её <footer> — область main, не каркас: [menu-footer] видит пропуск в футере сайта', () => {
+    const r = gate(
+      (f) =>
+        (f[ZHK] = String(f[ZHK])
+          .replace('<a href="/zhk/tihiy-zaton/">ЖК «Тихий затон»</a></footer>', '</footer>')
+          .replace('</main>', '<article><p>Текст</p><footer><a href="/zhk/tihiy-zaton/">ЖК</a></footer></article></main>')
+          .replace('<dialog id="menu">', '<dialog id="menu"><a href="/zhk/tihiy-zaton/">ЖК «Тихий затон»</a>')),
+    );
+    expect(r.errors).toEqual(['[menu-footer] /zhk/: ссылки #menu нет в футере: /zhk/tihiy-zaton/']);
+  });
+});
+
+describe('link-graph: подправила каркаса', () => {
+  it('[must-link] в каркасе T16 > 6', () => {
+    const facets = ['studii', '1-komnatnye', '2-komnatnye', '3-komnatnye', '4-komnatnye', 's-terrasoy', 'gotovye'];
+    const pubs = goodPubs();
+    for (const x of facets) pubs.set(`/kvartiry/${x}/`, pub(`/kvartiry/${x}/`, 'T16'));
+    const links = facets.map((x) => `<a href="/kvartiry/${x}/">${x}</a>`).join('');
+    const r = gate(
+      (f) => {
+        for (const x of facets) f[`kvartiry/${x}/index.html`] = page({ path: `/kvartiry/${x}/`, title: x, h1: x });
+        f[ZHK] = String(f[ZHK]).replace('</footer>', `${links}</footer>`);
+      },
+      { pubs },
+    );
+    expect(r.errors.filter((e) => e.startsWith('[must-link] /zhk/:'))).toEqual(['[must-link] /zhk/: в каркасе T16: 7 > 6']);
+  });
+});
+
+describe('link-graph: границы глубины 50 §50.12 (мутанты r2)', () => {
+  /** Цепочка страниц от главной: / → /zhk/ → … → цель; depth — клики до цели */
+  const chain = (target: string, depth: number) => (f: Files) => {
+    const hops = Array.from({ length: depth - 1 }, (_, i) => `/kak-kupit/shag-${i + 1}/`);
+    const path = ['/', ...hops, target];
+    for (let i = 1; i < path.length - 1; i++)
+      f[`${path[i].slice(1)}index.html`] = page({
+        path: path[i],
+        title: `Шаг ${i} · демо`,
+        h1: `Шаг ${i}`,
+        main: `<p><a href="${path[i + 1]}">Дальше по шагу ${i + 1}</a></p>`,
+      });
+    f[`${target.slice(1)}index.html`] = page({ path: target, title: 'Цель · демо', h1: 'Цель' });
+    f['index.html'] = String(f['index.html']).replace('</main>', `<p><a href="${path[1]}">Первый шаг</a></p></main>`);
+  };
+  const depthErr = (target: string, d: number) => gate(chain(target, d)).errors.filter((e) => e.startsWith(`[depth] ${target}`));
+  it('T09 ≤ 2 клика: 2 — можно, 3 — нет', () => {
+    const T = '/zhk/tihiy-zaton/shahmatka/';
+    expect(depthErr(T, 2)).toEqual([]);
+    expect(depthErr(T, 3)).toEqual([`[depth] ${T}: 3 клика от / (> 2)`]);
+  });
+  it('лот ≤ 4 клика: 4 — можно, 5 — нет', () => {
+    const T = '/zhk/tihiy-zaton/kvartira/k4-101/';
+    expect(depthErr(T, 4)).toEqual([]);
+    expect(depthErr(T, 5)).toEqual([`[depth] ${T}: 5 клика от / (> 4)`]);
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkTemplates, distFile, loadTemplates, selectTemplates } from './templates.mjs';
+import { checkTemplates, delivered, distFile, loadTemplates, pendingAt, selectTemplates, STATE_IDS } from './templates.mjs';
 
 const all = loadTemplates();
 
@@ -63,7 +63,37 @@ describe('templates.json (D98, §7.3 А6)', () => {
     expect(selectTemplates(all, ['T03']).map((e) => e.key)).toEqual(['T03:tz', 'T03:sl', 'T03:vl']);
     expect(selectTemplates(all, ['T08:free']).map((e) => e.url)).toEqual(['/zhk/tihiy-zaton/kvartira/k4-118/']);
     expect(selectTemplates(all, ['all'])).toHaveLength(all.length);
+    // у зоны без эталонов (qa, data, plans) — пусто, а не все (ревью qa r1 P2-11)
+    expect(selectTemplates(all, [])).toEqual([]);
     expect(() => selectTemplates(all, ['T99'])).toThrow(/нет эталона/);
+  });
+});
+
+describe('сдача и pending (D112)', () => {
+  const list = loadTemplates([
+    { t: 'T27', url: '/karta-sayta/', variant: 'karta-sayta', lcp: 'h1' },
+    { t: 'T27', url: '/faq/', variant: 'faq', lcp: 'h1', pending: true },
+    { t: 'T15', url: '/kvartiry/', variant: 'main', lcp: 'h1', pending: true },
+    { t: 'T15q', url: '/kvartiry/?zhk=tz', variant: 'query', lcp: 'h1', pending: true },
+    { t: 'T08', url: '/zhk/tihiy-zaton/kvartira/k4-118/', variant: 'free', lcp: 'h1' },
+  ]);
+  it('QA_DELIVERED снимает pending у ключа и шаблона', () => {
+    const d = delivered(list, { QA_DELIVERED: 'T27:faq, T15' });
+    expect(d.filter((e) => e.pending).map((e) => e.key)).toEqual(['T15q']);
+    expect(delivered(list, {})).toBe(list);
+  });
+  it('pendingAt: по URL эталона (вариант), иначе по шаблону', () => {
+    expect(pendingAt(list, '/karta-sayta/')).toBe(false);
+    expect(pendingAt(list, '/faq/#q1')).toBe(true);
+    expect(pendingAt(list, '/kvartiry/?zhk=tz')).toBe(true);
+    // T27 без своей записи — шаблон ждёт, пока pending хоть один вариант
+    expect(pendingAt(list, '/o-kompanii/')).toBe(true);
+    // лот без записи: T08 сдан — пропуск запрещён
+    expect(pendingAt(list, '/zhk/tihiy-zaton/kvartira/k4-9/')).toBe(false);
+  });
+  it('states — из STATE_IDS', () => {
+    const bad = loadTemplates([{ t: 'T15', url: '/kvartiry/', variant: 'main', lcp: 'h1', states: ['filters-open', 'nope'] }]);
+    expect(checkTemplates(bad, null).errors).toEqual([`[templates] T15 /kvartiry/: состояние «nope» вне ${STATE_IDS.join(' · ')}`]);
   });
 });
 
@@ -84,8 +114,8 @@ describe('checkTemplates по dist', () => {
     expect(r.errors).toEqual([
       '[templates] T15 /kvartiry/studii/: lcp «h2» вне img[data-lcp] · h1 · [data-price] · [data-disclaimer]',
       '[templates] T15 /kvartiry/studii/: match(url).t = T16',
-      '[templates] T15 /kvartiry/studii/: нет в dist',
-      '[templates] T02 /zhk/: нет в dist',
+      '[templates] T15 /kvartiry/studii/: сдан, нет в dist',
+      '[templates] T02 /zhk/: сдан, нет в dist',
     ]);
     expect(r.warnings).toEqual(['[templates] T15q /kvartiry/?zhk=tz: страница есть — снять pending после сдачи зоны']);
   });
