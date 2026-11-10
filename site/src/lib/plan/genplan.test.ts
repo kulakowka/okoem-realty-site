@@ -6,7 +6,7 @@ import { brotliCompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { buildingView, buildingsOf } from '../catalog/indexes.ts';
 import { getCatalog, isUnit } from '../catalog/load.ts';
-import { bearingDiff, centroid, edgeBearing, inBox, n1, polyArea, type XY } from './carto.ts';
+import { bearingDiff, centroid, edgeBearing, inBox, n1, polyArea, type Box, type XY } from './carto.ts';
 import { readGenplan, readLocation } from './files.ts';
 import { buildGenplan, GENPLAN_IDS, SITES } from './genplan-src.ts';
 import { measure } from './fonts.ts';
@@ -30,14 +30,35 @@ import {
   hasPin,
   lowerFirst,
   markLink,
+  ownShare,
+  PIN_GAP,
+  pinW,
+  WIDE_STEPS,
+  type Marks,
 } from './genplan.ts';
 import { pointInPoly } from './geometry.ts';
-import { collisions, LABEL_STEPS, LABELS_FROM, MAP_STEPS, markBox, PIN_STEPS, polyInBox, segHitsBox } from './markers.ts';
+import { collisions, LABEL_STEPS, LABELS_FROM, MAP_STEPS, markBox, overlap, PIN_STEPS, polyInBox, segHitsBox } from './markers.ts';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildLocation, LOCATION_IDS } from './location-src.ts';
-import { FILE_BOX as LOC_FILE_BOX, locationAlt, locationLayout, locationPins, locationSvg, mapFrame, mapLines } from './location.ts';
+import type { Placed } from './markers.ts';
+import {
+  FILE_BOX as LOC_FILE_BOX,
+  locationAlt,
+  locationFilePins,
+  locationLayout,
+  locationPins,
+  locationSvg,
+  mapFrame,
+  mapLines,
+  roadLines,
+  WIDE_BAND,
+  WIDE_CY,
+  WIDE_H,
+} from './location.ts';
 
+/** Плашка, видимая на ступени s: в широком кадре — своё место, если есть (ревью plans r3 P2-7) */
+const pillAt = (x: Marks, s: number): Placed => (x.pillWide && WIDE_STEPS.includes(s) ? x.pillWide : x.pill);
 const cat = getCatalog();
 const rectPts = (b: { x0: number; x1: number; y0: number; y1: number }): XY[] => [
   [b.x0, b.y0],
@@ -186,6 +207,10 @@ describe('ВЛ (D10, D82): 2-я очередь — пунктиром, без с
     expect(k1.text).toMatch(/^Д1 · 4\sэтажа$/u);
     expect(k1.href).toBe('#k1');
   });
+  it('presale: в разметке нет дат легенды — у атрибутов нет предохранителя D83 (ревью plans r3 P2-2)', () => {
+    expect(m.buildings.find((b) => b.id === 'vl-k1')?.aria).toMatch(/^Д1 · 4\sэтажа, дом 1$/u);
+    for (const mode of ['inline', 'file'] as const) expect(genplanSvg('vl', { mode })).not.toMatch(/\d{1,2}\s[а-я]+\s20\d{2}/u);
+  });
 });
 
 describe.each(GENPLAN_IDS.map((zk) => [zk] as const))('рендер генплана %s', (zk) => {
@@ -212,23 +237,40 @@ describe.each(GENPLAN_IDS.map((zk) => [zk] as const))('рендер генпла
   });
   it('пины (< 600) и плашки (≥ 600) не наезжают друг на друга и на подписи природы на всех ступенях --map-s', () => {
     const marks = [...genplanMarks(m).values()];
-    const pins = marks.flatMap((x) => (x.pin ? [x.pin] : []));
+    // пин с полем 1 px (в раскладке — PIN_GAP: зазор проверяет тест ниже)
+    const pins = marks.flatMap((x) => (x.pin ? [{ ...x.pin, w: x.pin.w - 2 * PIN_GAP + 2, h: x.pin.h - 2 * PIN_GAP + 2 }] : []));
     expect(collisions(pins, PIN_STEPS)).toEqual([]);
-    expect(
-      collisions(
-        marks.map((x) => x.pill),
-        LABEL_STEPS,
-      ),
-    ).toEqual([]);
+    for (const s of LABEL_STEPS)
+      expect(
+        collisions(
+          marks.map((x) => pillAt(x, s)),
+          [s],
+        ),
+      ).toEqual([]);
     const f = readGenplan(zk)!;
     const [, , W, H] = f.viewBox;
     for (const s of [...PIN_STEPS, ...LABEL_STEPS])
       for (const x of marks) {
-        const p = PIN_STEPS.includes(s) ? x.pin : x.pill;
+        const p = PIN_STEPS.includes(s) ? x.pin : pillAt(x, s);
         if (!p) continue;
         const b = markBox(p, s);
         expect(b.x0 >= -1 && b.y0 >= -1 && b.x1 <= W + 1 && b.y1 <= H + 1, `${zk} s=${s}`).toBe(true);
       }
+  });
+  it('пины < 600 px — не ближе 4 px друг к другу на экране, в боксе 288 — 2 px (тач, ревью plans r3 P2-8)', () => {
+    const pins = [...genplanMarks(m).entries()].flatMap(([id, x]) => {
+      const b = m.buildings.find((y) => y.id === id)!;
+      return x.pin ? [{ p: x.pin, w: pinW(b.short) }] : [];
+    });
+    for (const s of PIN_STEPS)
+      pins.forEach((a, i) =>
+        pins.slice(i + 1).forEach((b) => {
+          const [ca, cb] = [a, b].map(({ p }) => [p.at[0] + s * p.off[0], p.at[1] + s * p.off[1]]) as [number[], number[]];
+          const gx = Math.abs((ca[0] as number) - (cb[0] as number)) / s - (a.w + b.w) / 2;
+          const gy = Math.abs((ca[1] as number) - (cb[1] as number)) / s - 28;
+          expect(Math.max(gx, gy), `${zk} s=${s}`).toBeGreaterThanOrEqual(s > 3.1 ? 2 : 2 * PIN_GAP - 0.2);
+        }),
+      );
   });
   it('ссылки — по месту (полосы сверху вниз, слева направо); у каждой — кольцо фокуса первым', () => {
     const links = [...svg.matchAll(/<a class="plan-gp-a"[^>]*><path class="([^"]+)"/g)];
@@ -389,12 +431,14 @@ describe('метки генплана не на чужих фигурах (ре�
       // все корпуса и блоки, кроме своего (проданные, presale и concept — тоже)
       expect(figs.length).toBeGreaterThanOrEqual(m.buildings.length - 1);
       for (const f of figs)
-        for (const [p, steps] of [
-          [mk.pin, PIN_STEPS],
-          [mk.pill, LABEL_STEPS],
+        for (const [at, steps] of [
+          [() => mk.pin, PIN_STEPS],
+          [(st: number) => pillAt(mk, st), LABEL_STEPS],
         ] as const)
-          for (const st of p ? steps : []) {
-            expect(polyInBox(f.poly, f.b, markBox(p!, st)), `${b.short} s=${st}`).toBeLessThanOrEqual(0.01);
+          for (const st of steps) {
+            const p = at(st);
+            if (!p) continue;
+            expect(polyInBox(f.poly, f.b, markBox(p, st)), `${b.short} s=${st}`).toBeLessThanOrEqual(0.01);
             checked++;
           }
     }
@@ -420,26 +464,42 @@ describe('метки генплана не на чужих фигурах (ре�
     }
   });
   it('плашка у своего корпуса или ровно на нём, не наполовину (r2 P2-6: Д7, Д8 СГ были под плашкой на 36–62 %)', () => {
-    // все чужие фигуры — жёсткие препятствия: в тесноте СГ (600–1104 px) у Д7 и Д10 места рядом нет — плашка встаёт
+    // все чужие фигуры — жёсткие препятствия: в тесноте СГ (600–919 px) у Д7 и Д10 места рядом нет — плашка встаёт
     // в центр своего корпуса и читается его подписью; сбоку наполовину — нет
     let centered = 0;
     for (const zk of GENPLAN_IDS) {
       const m = genplanModel(zk);
       const marks = genplanMarks(m);
       for (const b of m.buildings.filter((x) => marks.has(x.id))) {
-        const p = marks.get(b.id)!.pill;
+        const mk = marks.get(b.id)!;
+        const p = mk.pill;
         const bb = boxOfPts(b.poly);
         const onCenter =
           !p.lead && p.off[0] === 0 && p.off[1] === 0 && Math.hypot(p.at[0] - (bb.x0 + bb.x1) / 2, p.at[1] - (bb.y0 + bb.y1) / 2) < 1;
         if (onCenter) centered++;
         else
-          for (const st of LABEL_STEPS) {
+          for (const st of LABEL_STEPS.filter((x) => !mk.pillWide || !WIDE_STEPS.includes(x))) {
             const own = polyInBox(b.poly, bb, markBox(p, st)) / polyArea(b.poly);
             expect(own, `${zk} ${b.short} s=${st}`).toBeLessThan(0.1);
           }
       }
     }
     expect(centered).toBeLessThanOrEqual(3);
+  });
+  it('≥ 920 px плашка не лежит на своём корпусе: в широком кадре место рядом есть (ревью plans r3 P2-7)', () => {
+    let wide = 0;
+    for (const zk of GENPLAN_IDS) {
+      const m = genplanModel(zk);
+      const marks = genplanMarks(m);
+      for (const b of m.buildings.filter((x) => marks.has(x.id))) {
+        const mk = marks.get(b.id)!;
+        if (mk.pillWide) wide++;
+        expect(ownShare(b.poly, mk.pillWide ?? mk.pill, WIDE_STEPS), `${zk} ${b.short}`).toBeLessThanOrEqual(0.02);
+      }
+      const svg = genplanSvg(zk, { mode: 'inline' });
+      expect(svg.match(/plan-gp-pl--w/g)?.length ?? 0).toBe([...marks.values()].filter((x) => x.pillWide).length);
+    }
+    expect(wide).toBeGreaterThanOrEqual(2); // СГ: Д7, Д10
   });
 });
 
@@ -560,7 +620,11 @@ describe('локация: север и линейка не на линиях к
     const hit = (b: { x0: number; x1: number; y0: number; y1: number }) =>
       lines.some((l) => l.slice(1).some((p, i) => segHitsBox([l[i] as XY, p], b))) ||
       (f.water ?? []).some((w) => pointInPoly([(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2], w as XY[]));
-    for (const fr of [mapFrame(id, 0, 1000, Math.max(...PIN_STEPS)), mapFrame(id, -375, 1375, 1.25), mapFrame(id, 0, 1000, 1, true)]) {
+    for (const fr of [
+      mapFrame(id, 0, 1000, Math.max(...PIN_STEPS)),
+      mapFrame(id, 0, 1000, 1.43, false, WIDE_BAND),
+      mapFrame(id, 0, 1000, 1, true),
+    ]) {
       expect(hit(fr.bar.box), `${id} линейка`).toBe(false);
       expect(hit(fr.north.box), `${id} север`).toBe(false);
       expect(polyInBox(rectPts(fr.bar.box), fr.bar.box, fr.north.box)).toBe(0);
@@ -570,6 +634,65 @@ describe('локация: север и линейка не на линиях к
     const svg = locationSvg(id, { mode: 'inline' });
     expect(svg).toContain(`<g class="plan-loc-bar" transform="translate(${n1(fr.bar.x0)} ${fr.bar.y})">`);
     expect(svg).toContain(`<g class="plan-loc-ns" transform="translate(${n1(fr.north.x)} ${fr.north.dy})">`);
+  });
+});
+
+// линии карты через подписи и иконки (ревью plans r3 P1-1): 5 районов × ступени ≥ 600 (кадр 4:3 и полоса бокса от 2
+// высот — одна раскладка) и < 600, файл. Исключение — станции на ж/д у шоссе и поликлиника ТЗ между Дмитровским шоссе
+// и ж/д (≈ 130 единиц): одно место строки на шесть ступеней (на 600 px строка вдвое длиннее в единицах карты, чем на
+// 1200) не уходит от обеих линий — касание на части ступеней; всего не больше 8 пар «подпись × ступень» из 252
+describe('локация: шоссе, ж/д и МКАД не режут подписи и иконки (ревью plans r3 P1-1)', () => {
+  const ids = LOCATION_IDS.filter((id) => id !== 'portfolio');
+  const EXEMPT = new Set(['tz:Поликлиника', 'tz:Железнодорожная станция', 'sg:Железнодорожная станция']);
+  let exempt = 0;
+  const hits = (lines: XY[][], b: Box) => lines.reduce((n, l) => n + l.slice(1).filter((p, i) => segHitsBox([l[i] as XY, p], b)).length, 0);
+  it.each(ids)('%s: подписи ≥ 600 мимо линий; иконки POI < 600, ≥ 600 и в файле — не на линиях', (id) => {
+    const f = readLocation(id)!;
+    const lines = roadLines(f);
+    const lay = locationLayout(id, cat);
+    const pins = locationPins(id, cat);
+    const file = locationFilePins(id, cat);
+    pins.forEach((p, i) => {
+      for (const st of LABEL_STEPS) {
+        const n = hits(lines, markBox(lay.labels[i]!, st));
+        if (EXEMPT.has(`${id}:${p.name}`)) exempt += n;
+        else expect(n, `«${p.name}» s=${st}`).toBe(0);
+        if (p.kind !== 'zhk') expect(hits(lines, markBox(lay.pins[i]!, st)), `пин «${p.name}» s=${st}`).toBe(0);
+      }
+      if (p.kind !== 'zhk')
+        for (const st of PIN_STEPS) expect(hits(lines, markBox(lay.small[i]!, st)), `пин < 600 «${p.name}» s=${st}`).toBe(0);
+      if (p.kind !== 'zhk') expect(hits(lines, markBox(file[i]!, 1)), `файл: пин «${p.name}»`).toBe(0);
+    });
+    expect(exempt).toBeLessThanOrEqual(8);
+  });
+  it.each(ids)('%s: подписи шоссе не вплотную к подписям мест (поле 8 px вдоль строки)', (id) => {
+    const lay = locationLayout(id, cat);
+    for (const st of LABEL_STEPS)
+      for (const r of lay.roads) {
+        const b = markBox({ ...r, w: r.w + 12, h: r.h + 2 }, st);
+        for (const l of lay.labels) expect(overlap(b, markBox(l, st)), `s=${st}`).toBeLessThanOrEqual(0.5);
+      }
+  });
+  it.each(ids)('%s: бокс от 2 высот (T12 21:9, --map-s ≤ 1,43) — пины, подписи мест, север и линейка в полосе', (id) => {
+    const lay = locationLayout(id, cat);
+    const svg = locationSvg(id, { mode: 'inline' });
+    for (const st of LABEL_STEPS.filter((x) => x <= 1.43))
+      for (const q of [...lay.pins, ...lay.labels]) {
+        const b = markBox(q, st);
+        expect(b.y0 >= WIDE_BAND.y0 - 0.5 && b.y1 <= WIDE_BAND.y1 + 0.5 && b.x0 >= -0.5 && b.x1 <= 1000.5, `s=${st} ${b.y0}–${b.y1}`).toBe(
+          true,
+        );
+      }
+    const fr = mapFrame(id, 0, 1000, 1.43, false, WIDE_BAND);
+    expect(svg).toContain(`<g class="plan-loc-ns plan-loc-w" transform="translate(${n1(fr.north.x)} ${fr.north.dy})">`);
+    expect(fr.north.box.y0).toBeGreaterThanOrEqual(WIDE_BAND.y0);
+    expect(fr.bar.box.y1).toBeLessThanOrEqual(WIDE_BAND.y1);
+  });
+  it('location.css: полоса и сдвиг — по WIDE_H и WIDE_CY, режим — от 2 высот', () => {
+    const css = readFileSync(fileURLToPath(new URL('../../styles/plans/critical/location.css', import.meta.url)), 'utf8');
+    expect(css).toContain(`block-size: ${(750 / WIDE_H) * 100}%;`);
+    expect(css).toContain(`translate: -50% calc(-100% * ${WIDE_CY} / 750);`);
+    expect(css).toContain('@container plan-map (min-aspect-ratio: 2/1) and (min-height: 358px) {');
   });
 });
 

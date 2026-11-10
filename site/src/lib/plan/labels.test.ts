@@ -1,10 +1,12 @@
 // Подписи по --plan-k (30 §30.14.1, D110 п. 4, ревью фундамента P2-15/P2-16, plans r2 P1-1): у помещения при каждом k
 // ровно один видимый элемент — подпись или номер (bare пуст), диапазоны подряд, блок с подложкой — внутри помещения и
-// вне квадратов открывания дверей, и на месте без мебели; строка вместо двух строк — где влезает; номер уменьшается в
-// тесном помещении, затем без круга, затем на выноске; роза — игла с «С» над остриём.
+// вне квадратов открывания дверей, и на месте без мебели; строка вместо двух строк — где влезает; номер — круг 18 в
+// помещении, на выноске, круг 14, круг над дверью, без круга — последним (ревью plans r3); роза — игла с «С» над остриём.
 import { describe, expect, it } from 'vitest';
 import type { PlanFile, PlanGeometry } from '../../types/catalog.ts';
-import { bbox, largestRect, pointInPoly, rectH, rectInside, rectsOverlap, rectW, type XY } from './geometry.ts';
+import { bbox, inflate, largestRect, pointInPoly, rectH, rectInside, rectsOverlap, rectW, type XY } from './geometry.ts';
+import { measure } from './fonts.ts';
+import { symbolRect } from './symbols.ts';
 import { planIds, readPlan } from './files.ts';
 import {
   layoutLabels,
@@ -103,10 +105,11 @@ describe.each(levels)('подписи %s, уровень %i', (id, level) => {
         expect(swings.some((z) => rectsOverlap(z, box))).toBe(false);
       });
   });
-  it('номер — один круг 18 px (14 — только на выноске в крайнем случае), с полем 1 px внутри помещения при каждом k', () => {
+  it('номер — круг 18 px или 14 px (малый — номерам, что в нём помещаются), с полем 1 px внутри помещения при каждом k', () => {
     for (const m of lab.markers.filter((x) => !x.plain)) {
-      if (m.lead) expect([MARK_PX, MARK_MIN_PX].map((v) => v.toFixed(3))).toContain((2 * m.r * scale).toFixed(3));
-      else expect(2 * m.r * scale).toBeCloseTo(MARK_PX, 6);
+      expect([MARK_PX, MARK_MIN_PX].map((v) => v.toFixed(3))).toContain((2 * m.r * scale).toFixed(3));
+      if (2 * m.r * scale < MARK_PX)
+        expect(measure(String(m.n), inlineFs(f.levels), 600).w * scale + 4, `№ ${m.n}`).toBeLessThanOrEqual(MARK_MIN_PX);
       const host = g.rooms.find((r) => r.id === (m.host ?? m.room)) as PlanGeometry['rooms'][number];
       const a = largestRect(host.poly);
       PLAN_K.forEach((k, bit) => {
@@ -115,6 +118,61 @@ describe.each(levels)('подписи %s, уровень %i', (id, level) => {
         expect(m.x - rr >= a.x0 && m.x + rr <= a.x1 && m.y - rr >= a.y0 && m.y + rr <= a.y1, `${m.room} № ${m.n} k=${k}`).toBe(true);
       });
     }
+  });
+});
+
+// номера без круга — второй язык рядом с кругами (ревью plans r3 P2-1, P2-6): круг 14 в своём помещении, на выноске,
+// затем круг над дверью; без круга — последним. Доля по всем планировкам, уровням и зеркалам
+describe('номера без круга (ревью plans r3)', () => {
+  const share = PLAN_K.map(() => ({ all: 0, plain: 0 }));
+  for (const [id, level] of levels)
+    for (const m of [false, true])
+      for (const mk of inlineLabels(plan(id), level, m).markers)
+        PLAN_K.forEach((_, i) => {
+          if (!(mk.show & (1 << i))) return;
+          (share[i] as { all: number }).all++;
+          if (mk.plain) (share[i] as { plain: number }).plain++;
+        });
+  const pct = (i: number) => (100 * (share[i] as { plain: number }).plain) / (share[i] as { all: number }).all;
+  it('бокс 328 (k 1) — ≤ 2 %, бокс 288 (k 1,16) — ≤ 5 %, от 380 px — нет', () => {
+    expect(pct(PLAN_K.indexOf(1))).toBeLessThanOrEqual(2);
+    expect(pct(PLAN_K.indexOf(1.16))).toBeLessThanOrEqual(5);
+    PLAN_K.forEach((k, i) => {
+      if (k < 1) expect(pct(i), `k ${k}`).toBe(0);
+    });
+  });
+});
+
+// подписи на крупной мебели (ревью plans r3 P2-5): в боксах ≥ 600 (k < 0,55) подпись не лежит на кровати, диване,
+// столе, кресле, острове, ванне, если тот же блок встаёт в помещении мимо них и мимо дверей (сетка — как bestSpot)
+describe.each(levels)('подписи %s/%i при k < 0,55 — мимо крупной мебели', (id, level) => {
+  const f = plan(id);
+  const g = viewLevel(f.levels.find((x) => x.level === level) as PlanGeometry).g;
+  const lab = inlineLabels(f, level);
+  const BIG = /^(bed|sofa|armchair|table|island|desk|bath$)/;
+  const big = g.furniture.filter((x) => BIG.test(x.sym)).map((x) => inflate(symbolRect(x), 40));
+  const swings = swingRects(g);
+  it('на мебели — только если места нет', () => {
+    PLAN_K.forEach((k, i) => {
+      if (k >= 0.55) return;
+      for (const l of lab.labels.filter((x) => x.show & (1 << i) && !x.room.startsWith('out-'))) {
+        const b = scaleBox(l.box, k, l.origin);
+        if (!big.some((r) => rectsOverlap(r, b))) continue;
+        const a = largestRect((g.rooms.find((r) => r.id === l.room) as PlanGeometry['rooms'][number]).poly);
+        const [w, h] = [rectW(b), rectH(b)];
+        const [fx, fy] = [Math.max(0, rectW(a) - w) / 2, Math.max(0, rectH(a) - h) / 2];
+        const [cx, cy] = [(a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2];
+        for (let x = -12; x <= 12; x++)
+          for (let y = -12; y <= 12; y++) {
+            const at = [cx + (fx * x) / 12, cy + (fy * y) / 12] as const;
+            const box = { x0: at[0] - w / 2, x1: at[0] + w / 2, y0: at[1] - h / 2, y1: at[1] + h / 2 };
+            expect(
+              [...big, ...swings].some((r) => rectsOverlap(r, box)),
+              `«${l.text}» k ${k}: свободно в ${at}`,
+            ).toBe(true);
+          }
+      }
+    });
   });
 });
 

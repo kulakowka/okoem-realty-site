@@ -62,6 +62,40 @@ export function wallLoops(g: PlanGeometry): XY[][] {
   return traceGrid(grid);
 }
 
+/**
+ * Полотно двери, открытое на 90° в сторону открывания: петля H, конец полотна tip, второй откос O; дуга — от tip к O
+ * с центром в H (рендер и подписи). Не дверь — null
+ */
+export function doorLeaf(g: PlanGeometry, o: Opening): { H: XY; tip: XY; O: XY } | null {
+  if (o.type !== 'door' && o.type !== 'entry' && o.type !== 'balconyDoor') return null;
+  const [lo, hi] = wallSpan(g, o);
+  const side = doorSide(g, o);
+  const face = side < 0 ? lo : hi;
+  const c = o.axis === 'h' ? o.at[0] : o.at[1];
+  const [a, b] = [c - o.w / 2, c + o.w / 2];
+  const hs = (o.hinge ?? 'start') === 'start' ? a : b;
+  const P = (s: number, t: number): XY => (o.axis === 'h' ? [s, t] : [t, s]); // s — вдоль стены, t — поперёк
+  return { H: P(hs, face), tip: P(hs, face + side * o.w), O: P(hs === a ? b : a, face) };
+}
+
+/** Точки линий дверей (полотно и дуга) с шагом ≈ step, мм: сколько линий закрывает круг номера над дверью */
+export function doorPoints(g: PlanGeometry, step: number): XY[] {
+  const out: XY[] = [];
+  for (const o of g.openings) {
+    const d = doorLeaf(g, o);
+    if (!d) continue;
+    const n = Math.max(2, Math.ceil(o.w / step));
+    const [u, v]: XY[] = [d.tip, d.O].map((p) => [(p[0] - d.H[0]) / o.w, (p[1] - d.H[1]) / o.w] as XY);
+    for (let i = 0; i <= n; i++) {
+      out.push([d.H[0] + (d.tip[0] - d.H[0]) * (i / n), d.H[1] + (d.tip[1] - d.H[1]) * (i / n)]);
+      const t = ((i / n) * Math.PI) / 2;
+      const [cu, sv] = [Math.cos(t) * o.w, Math.sin(t) * o.w];
+      out.push([d.H[0] + cu * (u as XY)[0] + sv * (v as XY)[0], d.H[1] + cu * (u as XY)[1] + sv * (v as XY)[1]]);
+    }
+  }
+  return out;
+}
+
 /** Квадраты открывания дверей (w × w со стороны открывания) — подписи и мебель их обходят */
 export function swingRects(g: PlanGeometry): Rect[] {
   const out: Rect[] = [];

@@ -10,7 +10,7 @@ import type { PlanFile, PlanGeometry } from '../../types/catalog.ts';
 import { bbox, inflate, rectH, rectW, type Rect, type XY } from './geometry.ts';
 import { measure } from './fonts.ts';
 import { color } from './files.ts';
-import { layoutLabels, OUTDOOR_NAME, showClass, textBox, type LabelLayout } from './labels.ts';
+import { layoutLabels, LEANS, OUTDOOR_NAME, showClass, textBox, type LabelLayout, type Lean } from './labels.ts';
 import {
   BOX,
   PNG,
@@ -26,7 +26,7 @@ import {
   planRect,
   viewLevel,
 } from './scale.ts';
-import { doorSide, wallLoops, wallSpan } from './walls.ts';
+import { doorLeaf, doorSide, wallLoops, wallSpan } from './walls.ts';
 import { placePrims, type Prim } from './symbols.ts';
 
 export type PlanMode = 'inline' | 'thumb' | 'png';
@@ -41,6 +41,8 @@ export interface RenderOptions {
   /** <title> инлайн-плана */
   title?: string;
 }
+/** Бюджет узлов инлайн-плана (D77) */
+export const PLAN_NODES = 120;
 
 /**
  * Угол розы (10 §10.7, ревью plans r1 P1-1): −(azimuthDeg + rotationDeg) у прямой и у зеркальной. Чертёж -m уже
@@ -153,22 +155,18 @@ function openingPaths(g: PlanGeometry): OpeningPaths {
       continue;
     }
     if (o.type === 'doorway') continue;
-    // door, entry, balconyDoor: сторона открывания
-    const intoSide = doorSide(g, o);
-    const face = intoSide < 0 ? lo : hi;
-    const hs = (o.hinge ?? 'start') === 'start' ? a : b;
-    const os = hs === a ? b : a;
-    const tip = P(hs, face + intoSide * o.w);
-    leaf += lineD(P(hs, face), tip);
-    const H = P(hs, face);
-    const O = P(os, face);
+    // door, entry, balconyDoor: полотно в сторону открывания (doorLeaf — то же у номеров над дверью)
+    const d = doorLeaf(g, o);
+    if (!d) continue;
+    const { H, tip, O } = d;
+    leaf += lineD(H, tip);
     const v1 = [tip[0] - H[0], tip[1] - H[1]];
     const v2 = [O[0] - H[0], O[1] - H[1]];
     const sweep = (v1[0] as number) * (v2[1] as number) - (v1[1] as number) * (v2[0] as number) > 0 ? 1 : 0;
     const r = u(o.w);
     arc += `M${u(tip[0])} ${u(tip[1])}A${r} ${r} 0 0 ${sweep} ${u(O[0])} ${u(O[1])}`;
     if (o.type === 'balconyDoor') {
-      const outer = intoSide < 0 ? hi : lo;
+      const outer = doorSide(g, o) < 0 ? hi : lo;
       win += lineD(P(a, outer), P(b, outer));
     }
   }
@@ -344,7 +342,7 @@ function outdoorLineD(g: PlanGeometry, cut: readonly boolean[], amp: number, ste
 
 function levelParts(
   src: PlanGeometry,
-  o: RenderOptions & { id: string; scale: number; fs: number; rect: Rect; levels?: readonly PlanGeometry[] },
+  o: RenderOptions & { id: string; scale: number; fs: number; rect: Rect; levels?: readonly PlanGeometry[]; lean?: Lean },
 ): LevelParts {
   const inline = o.mode === 'inline';
   const png = o.mode === 'png';
@@ -370,12 +368,16 @@ function levelParts(
       // (plan-hatch--f по container query): в боксе 755 шаг ≈ 7 px, а не 18,6 (ревью plans r2 P2-8)
       const s = 2 * Math.max(1, Math.round(sw.hatchStep / U / 2));
       const hw = n2(sw.hatch / U);
-      defs +=
-        `<pattern id="${o.id}-h" patternUnits="userSpaceOnUse" width="${s}" height="${s}" patternTransform="rotate(45)">` +
-        `<rect width="${s}" height="${s}"${inline ? ' class="plan-hatch-bg"' : ` fill="${color('chalk-0')}"`}/>` +
-        `<path d="M0 0V${s}" stroke-width="${hw}"${inline ? ' class="plan-hatch"' : ` stroke="${color('chalk-300')}"`}/>` +
-        (inline ? `<path class="plan-hatch plan-hatch--f" d="M0 0V${s}M${s / 2} 0V${s}" stroke-width="${n2(sw.hatch / U / 2)}"/>` : '') +
-        `</pattern>`;
+      // инлайн (бюджет узлов, D77): фон клетки — заливка квадрата шире клетки в том же пути, что линии (его обводка
+      // за клеткой, узор её обрезает); <pattern> — без <defs>
+      const bg = `M${-s} ${-s}H${2 * s}V${2 * s}H${-s}Z`;
+      defs += inline
+        ? `<pattern id="${o.id}-h" patternUnits="userSpaceOnUse" width="${s}" height="${s}" patternTransform="rotate(45)">` +
+          `<path class="plan-hatch" d="${bg}M0 0V${s}" stroke-width="${hw}"/>` +
+          `<path class="plan-hatch plan-hatch--f" d="${bg}M0 0V${s}M${s / 2} 0V${s}" stroke-width="${n2(sw.hatch / U / 2)}"/></pattern>`
+        : `<pattern id="${o.id}-h" patternUnits="userSpaceOnUse" width="${s}" height="${s}" patternTransform="rotate(45)">` +
+          `<rect width="${s}" height="${s}" fill="${color('chalk-0')}"/>` +
+          `<path d="M0 0V${s}" stroke-width="${hw}" stroke="${color('chalk-300')}"/></pattern>`;
       // plan-r--out — область наружного для подписей plan-label--out (e2e qa: центр подписи в path.plan-r--{вид})
       body += `<path${inline ? ' class="plan-out plan-r--out"' : ''} d="${fills}" fill="url(#${o.id}-h)"/>`;
     }
@@ -438,6 +440,7 @@ function levelParts(
     scale: o.scale,
     outdoorNames: OUTDOOR_NAME,
     ...(png ? { padPx: 10, fallback: 'fit' as const } : {}),
+    ...(o.lean ? { lean: o.lean } : {}),
   });
   const kindOf = new Map(g.rooms.map((r) => [r.id, roomKind(r.type)]));
   const fsU = n2(o.fs / U);
@@ -690,7 +693,7 @@ export const THUMB_SYMBOL = 'plan';
 /** Префикс id инлайн-плана: уникален для планировки, уровня и зеркала (два плана на странице не конфликтуют) */
 export const planDomId = (layoutId: string, level = 1, mirrored = false) => `plan-${layoutId.toLowerCase()}-${level}${mirrored ? 'm' : ''}`;
 
-function renderLevel(file: PlanFile, o: RenderOptions): string {
+function renderLevel(file: PlanFile, o: RenderOptions & { lean?: Lean }): string {
   const g = levelOf(file, o.level);
   const id = planDomId(file.layoutId, o.level, o.mirrored);
   if (o.mode === 'thumb') {
@@ -712,12 +715,34 @@ function renderLevel(file: PlanFile, o: RenderOptions): string {
   const fs = inlineFs(file.levels);
   const scale = LABEL_PX / fs;
   const rect = mirrorRect(planInlineRect(file.levels, fs), g, !!o.mirrored);
-  const p = levelParts(g, { ...o, id, scale, fs, rect, levels: file.levels });
+  const lean = o.lean ?? inlineLean(file, o.level, o.mirrored);
+  const p = levelParts(g, { ...o, id, scale, fs, rect, levels: file.levels, lean });
   const title = o.title ?? 'План';
   return (
     `<svg class="plan" viewBox="${vb(p.rect)}" font-size="${n2(fs / U)}" role="img" aria-labelledby="${id}-t" focusable="false">` +
-    `<title id="${id}-t">${esc(title)}</title>${p.defs ? `<defs>${p.defs}</defs>` : ''}${p.body}</svg>`
+    `<title id="${id}-t">${esc(title)}</title>${p.defs}${p.body}</svg>`
   );
+}
+
+/** Узлы разметки SVG */
+export const svgNodes = (svg: string) => (svg.match(/<[a-z][a-zA-Z]*/g) ?? []).length;
+const leanMemo = new WeakMap<PlanFile, Map<string, Lean>>();
+/**
+ * Ступень экономии подписей (LEANS) инлайн-плана: первая, при которой SVG с розой укладывается в PLAN_NODES (D77).
+ * Почти у всех — полная (0); при ней в тесных планах лишние элементы — круги вместо номеров без круга при меньших k и
+ * подписи, ушедшие с мебели. Одна на уровень и зеркало: подписи и номера не зависят от розы и заголовка
+ */
+export function inlineLean(file: PlanFile, level = 1, mirrored = false): Lean {
+  let m = leanMemo.get(file);
+  if (!m) leanMemo.set(file, (m = new Map()));
+  const key = `${level}|${mirrored ? 1 : 0}`;
+  const hit = m.get(key);
+  if (hit) return hit;
+  const lean =
+    LEANS.find((x) => svgNodes(renderLevel(file, { mode: 'inline', level, mirrored, north: 0, lean: x })) <= PLAN_NODES) ??
+    (LEANS.at(-1) as Lean);
+  m.set(key, lean);
+  return lean;
 }
 
 /** Габарит после зеркала: x отражается относительно контура */
@@ -776,5 +801,5 @@ export function thumbSize(file: PlanFile, level = 1): { w: number; h: number } {
 export function inlineLabels(file: PlanFile, level = 1, mirrored = false): LabelLayout {
   const g = mirrorGeometry(viewLevel(levelOf(file, level)).g, mirrored);
   const fs = inlineFs(file.levels);
-  return layoutLabels(g, { fs, scale: LABEL_PX / fs, outdoorNames: OUTDOOR_NAME });
+  return layoutLabels(g, { fs, scale: LABEL_PX / fs, outdoorNames: OUTDOOR_NAME, lean: inlineLean(file, level, mirrored) });
 }

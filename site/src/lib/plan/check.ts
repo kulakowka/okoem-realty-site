@@ -237,7 +237,7 @@ export function checkLevel(g: PlanGeometry, lv: string, win: ReadonlySet<string>
     for (const r of g.rooms) {
       // у подписи с местом без мебели — два блока одного элемента
       const n = new Set(boxes.filter((b) => b.id === r.id).map((b) => b.el)).size;
-      // без подписи — только если не влез и круг номера с полем (labels.ts: 20 + 2 × 1 px при k)
+      // без подписи — только если не влез и круг номера с полем (labels.ts: MARK_PX + 2·MARK_GAP_PX = 18 + 2 × 1 px при k)
       const bare = lab.bare.some((x) => x.room === r.id && x.show & (1 << bit));
       const side = Math.min(rectW(largestRect(r.poly)), rectH(largestRect(r.poly)));
       if (bare && side >= ((MARK_PX + 2 * MARK_GAP_PX) * k) / (LABEL_PX / fs))

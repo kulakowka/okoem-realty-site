@@ -1,9 +1,10 @@
 // Подписи помещений (30 §30.14.1, D90, D110 п. 4): только название, Onest 500, в наибольшем прямоугольнике
 // помещения. Для каждого --plan-k (PLAN_K) — лучшая форма: строка → две строки по дефису или пробелу
 // («Кухня-» / «гостиная») → номер 600 в круге 18 px (строка — в HTML-экспликации) → тот же круг на короткой выноске
-// из соседнего помещения через одну стену (ревью plans r2 P1 от 10.11) → номер без круга → круг 14 px на выноске
-// (помещения без номера быть не должно). Круг один на весь план и внутри помещения с полем 1 px (ревью plans r1 P2-1
-// от 10.11: три вида номеров, круги на стенах). Форма
+// из соседнего помещения через одну стену (ревью plans r2 P1 от 10.11) → круг 14 px в своём помещении → круг 14 px
+// на выноске → круг над дверью (закрывает меньше всего линий полотна и дуги) → номер без круга (помещения без номера
+// быть не должно; ревью plans r3: голая цифра рядом с кругами — второй язык). Круг внутри помещения с полем 1 px
+// (ревью plans r1 P2-1 от 10.11: круги на стенах). Форма
 // «влезает», если её блок с полем и подложкой стоит внутри помещения и не заходит в квадраты открывания дверей (ревью
 // фундамента P2-15); мебель — мягкое препятствие (подложка перекрывает её линии), а сдвинутая мебелью подпись знает
 // своё место без мебели (`free`: слой «Мебель» выключен — plan.css). Стала доступна лучшая форма при меньшем k — новый
@@ -13,7 +14,7 @@ import type { PlanGeometry } from '../../types/catalog.ts';
 import { bbox, inflate, largestRect, pointInPoly, rectCenter, rectH, rectsOverlap, rectW, type Rect, type XY } from './geometry.ts';
 import { measure } from './fonts.ts';
 import { symbolRect } from './symbols.ts';
-import { swingRects, wallLoops } from './walls.ts';
+import { doorPoints, swingRects, wallLoops } from './walls.ts';
 import { PLAN_K } from './scale.ts';
 
 /**
@@ -32,8 +33,13 @@ export const HALO_PX = 1.5;
  */
 export const MARK_PX = 18;
 export const MARK_GAP_PX = 1;
-/** Круг на выноске в последнем случае (нет места ни кругу, ни номеру без круга) */
+/** Малый круг — в своём помещении или на выноске, когда круг 18 не встал (только номерам, что в нём помещаются) */
 export const MARK_MIN_PX = 14;
+/** Поле от цифр до обводки малого круга, px: двузначным (кроме «11») малый круг тесен — им круг 18 над дверью */
+const MARK_MIN_INNER_PX = 2;
+/** Крупная мебель: при --plan-k < FURN_K (боксы ≥ 600) подпись на ней не лежит, если рядом есть свободный пол */
+const BIG_FURNITURE = /^(bed|sofa|armchair|table|island|desk|bath$)/;
+const FURN_K = 0.55;
 
 export interface Label {
   room: string;
@@ -96,7 +102,27 @@ export interface LabelOptions {
   fallback?: 'marker' | 'fit';
   /** названия наружного по типу — подпись на штриховке (OUTDOOR_NAME); нет — наружное без подписи */
   outdoorNames?: Readonly<Partial<Record<OutdoorType, string>>>;
+  /** экономия узлов инлайна (бюджет 120, D77) — ступени LEAN: чем больше, тем меньше элементов */
+  lean?: Lean;
 }
+/**
+ * Ступени экономии узлов (render.ts берёт первую, что укладывается в бюджет D77): free — порог места без мебели (доля
+ * меньшей стороны помещения), moves — новое место подписи при k < FURN_K, plainFirst — номер без круга сразу после
+ * выноски 18, без деления диапазона ради круга (как до ревью plans r3)
+ */
+export interface Lean {
+  free?: number;
+  moves?: boolean;
+  plainFirst?: boolean;
+}
+export const LEANS: readonly Lean[] = [
+  {},
+  { free: 0.25 },
+  { free: 0.4 },
+  { free: Infinity },
+  { free: Infinity, moves: false },
+  { free: Infinity, moves: false, plainFirst: true },
+];
 
 type OutdoorType = NonNullable<PlanGeometry['outdoor']>[number]['type'];
 /** Название наружного на плане — как строка экспликации lot */
@@ -189,14 +215,26 @@ interface Pick {
   k: number;
 }
 
-/** Первая форма (строка лучше двух строк), блок которой (габарит + 2·pad)·k влезает в помещение и не заходит в двери */
-function pick(forms: readonly Form[], area: Rect, k: number, pad: number, hard: readonly Rect[], soft: readonly Rect[]): Pick | null {
+/**
+ * Первая форма (строка лучше двух строк), блок которой (габарит + 2·pad)·k влезает в помещение и не заходит в двери;
+ * big — крупная мебель, которую блок обходит, если может (иначе — мягко, как прочая)
+ */
+function pick(
+  forms: readonly Form[],
+  area: Rect,
+  k: number,
+  pad: number,
+  hard: readonly Rect[],
+  soft: readonly Rect[],
+  big: readonly Rect[] = [],
+): Pick | null {
   for (const [rank, f] of forms.entries()) {
     const [w, h] = extent(f);
     const bw = (w + 2 * pad) * k;
     const bh = (h + 2 * pad) * k;
     if (bw > rectW(area) || bh > rectH(area)) continue;
-    const spot = bestSpot(area, bw, bh, hard, soft, k);
+    const clear = big.length ? bestSpot(area, bw, bh, [...hard, ...big], soft, k) : null;
+    const spot = clear?.hard === 0 ? clear : bestSpot(area, bw, bh, hard, soft, k);
     if (spot.hard === 0) return { f, rank, spot, k };
   }
   return null;
@@ -210,6 +248,7 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
   const gap = MARK_GAP_PX / o.scale;
   const hard = swingRects(g);
   const soft = g.furniture.map((f) => inflate(symbolRect(f), 40));
+  const big = g.furniture.filter((f) => BIG_FURNITURE.test(f.sym)).map((f) => inflate(symbolRect(f), 40));
   const labels: Label[] = [];
   const markers: Marker[] = [];
   const bare: LabelLayout['bare'] = [];
@@ -253,9 +292,18 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
     };
     PLAN_K.forEach((k, i) => {
       const bit = 1 << i;
-      const p = pick(fs, area, k, pad, hard, soft);
+      const roomy = k < FURN_K && o.lean?.moves !== false;
+      const p = pick(fs, area, k, pad, hard, soft, roomy ? big : []);
       const prev = els.at(-1);
-      if (p && (!prev || prev.kind !== 'label' || p.rank < prev.p.rank)) els.push({ kind: 'label', p, show: bit });
+      // боксы ≥ 600 (ревью plans r3 P2-5): подпись прежнего места легла на кровать, диван или стол, а рядом свободный
+      // пол — новое место (+1–2 узла у немногих помещений, бюджет D77)
+      const boxAt = (q: Pick) => {
+        const l = toLabel(room, q, 0);
+        return scaleBox(l.box, k, l.origin);
+      };
+      const moved =
+        roomy && p && prev?.kind === 'label' && p.rank <= prev.p.rank && hits(boxAt(prev.p), big) > 0 && hits(boxAt(p), big) === 0;
+      if (p && (!prev || prev.kind !== 'label' || p.rank < prev.p.rank || moved)) els.push({ kind: 'label', p, show: bit });
       // меньше k — подпись и круг прежнего места влезают и подавно
       else if (prev && prev.kind !== 'lead') prev.show |= bit;
       else {
@@ -287,7 +335,7 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
         const [w, h] = extent(el.p.f).map((v) => (v + 2 * pad) * el.p.k) as [number, number];
         const bare = bestSpot(area, w, h, hard, [], el.p.k);
         const d: [number, number] = [bare.at[0] - el.p.spot.at[0], bare.at[1] - el.p.spot.at[1]];
-        if (bare.hard === 0 && Math.hypot(d[0], d[1]) > FREE_MIN * Math.min(rectW(area), rectH(area))) l.free = d;
+        if (bare.hard === 0 && Math.hypot(d[0], d[1]) > (o.lean?.free ?? FREE_MIN) * Math.min(rectW(area), rectH(area))) l.free = d;
         labels.push(l);
         continue;
       }
@@ -317,9 +365,10 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
   });
 
   // номера тесных помещений — когда подписи и круги в помещениях на местах (ревью plans r2 P1, 10.11): выноска из
-  // соседнего помещения — короткая, через одну стену, мимо чужих подписей, номеров и выносок; иначе номер без круга в
-  // своём помещении; иначе круг 14 px на такой же выноске. Нет одного места на весь диапазон need — диапазон делится
-  // (жадно: самый широкий отрезок, где встаёт лучший вариант). Тесные помещения без номера — не хозяева чужих выносок
+  // соседнего помещения — короткая, через одну стену, мимо чужих подписей, номеров и выносок; иначе круг 14 px в своём
+  // помещении, затем на такой же выноске; иначе круг над дверью — 18, затем 14 px (ревью plans r3 P2-1, P2-6); номер
+  // без круга — последним. Нет одного места на весь диапазон need — диапазон делится (жадно: самый широкий отрезок,
+  // где встаёт лучший вариант). Тесные помещения без номера — не хозяева чужих выносок
   const walls = wallLoops(g);
   const ctx: LeadCtx = {
     g,
@@ -328,22 +377,39 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
     hard,
     soft,
     inWall: (p) => walls.reduce((s, l) => (pointInPoly(p, l) ? !s : s), false),
+    doors: doorPoints(g, 2 / o.scale),
   };
+  const small = MARK_MIN_PX / 2 / o.scale;
   for (const need of needs) {
     const busy = new Set(needs.filter((x) => x !== need && x.show & need.show).map((x) => x.room));
-    const tries: ((show: Show) => Marker | null)[] = [
-      (show) => leader({ ...need, show }, labels, markers, ctx, mr, busy),
-      (show) => plainNum(g, { ...need, show }, labels, markers, o, hard, soft),
-      (show) => leader({ ...need, show }, labels, markers, ctx, MARK_MIN_PX / 2 / o.scale, busy),
+    // малый круг — только номеру, что в нём помещается с полем
+    const fitsSmall = measure(String(need.n), o.fs, 600).w * o.scale + 2 * MARK_MIN_INNER_PX <= MARK_MIN_PX;
+    // ступень: 0 — чистый круг (в помещении или на выноске), 1 — круг над дверью, 2 — номер без круга
+    const plain = { tier: 2, t: (show: Show) => plainNum(g, { ...need, show }, labels, markers, o, hard, soft) };
+    const tries: { tier: number; t: (show: Show) => Marker | null }[] = [
+      { tier: 0, t: (show) => leader({ ...need, show }, labels, markers, ctx, mr, busy) },
+      ...(o.lean?.plainFirst ? [{ ...plain, tier: 0 }] : []),
+      ...(fitsSmall
+        ? [
+            { tier: 0, t: (show: Show) => roomMark({ ...need, show }, labels, markers, ctx, small, false) },
+            { tier: 0, t: (show: Show) => leader({ ...need, show }, labels, markers, ctx, small, busy) },
+          ]
+        : []),
+      { tier: 1, t: (show) => roomMark({ ...need, show }, labels, markers, ctx, mr, true) },
+      ...(fitsSmall ? [{ tier: 1, t: (show: Show) => roomMark({ ...need, show }, labels, markers, ctx, small, true) }] : []),
+      plain,
     ];
     const bits = PLAN_K.map((_, i) => 1 << i).filter((b) => need.show & b);
     for (let i = 0; i < bits.length;) {
       let got: { m: Marker; end: number } | null = null;
-      for (const t of tries) {
+      for (const { tier, t } of tries) {
         let m = t(bits[i] as number);
         if (!m) continue;
         let end = i;
         for (let j = i + 1; j < bits.length; j++) {
+          // при меньшем k встаёт вариант ступенью лучше (круг вместо номера без круга) — там новый элемент; внутри
+          // ступени — нет (узлы, D77)
+          if (tries.some((b) => b.tier < tier && b.t(bits[j] as number))) break;
           const wider = t(bits.slice(i, j + 1).reduce((a, b) => a | b, 0));
           if (!wider) break;
           [m, end] = [wider, j];
@@ -426,6 +492,86 @@ interface LeadCtx {
   soft: readonly Rect[];
   /** точка в стене (заливка path.plan-wall) */
   inWall: (p: XY) => boolean;
+  /** точки полотен и дуг дверей (шаг 2 px подписи) */
+  doors: readonly XY[];
+}
+
+/** Чужое, видимое при каждом k диапазона: блоки текста (с полем), круги, выноски */
+interface Seen {
+  k: number;
+  boxes: Rect[];
+  circles: { at: XY; r: number; box: Rect }[];
+  leads: [XY, XY][];
+}
+function seenAt(labels: readonly Label[], markers: readonly Marker[], ks: readonly (readonly [number, number])[], gap: number): Seen[] {
+  return ks.map(([k, bit]) => ({
+    k,
+    boxes: textBoxesAt(labels, markers, k, bit).map((b) => inflate(b, gap)),
+    circles: markers
+      .filter((m) => !m.plain && m.show & bit)
+      .map((m) => ({ at: [m.x, m.y] as XY, r: m.r * k, box: inflate(scaleBox(m.box, k), gap) })),
+    leads: markers.filter((m) => m.lead && m.show & bit).map((m) => [[m.x, m.y], m.lead] as [XY, XY]),
+  }));
+}
+/** Круг радиуса d в at и линия at–p (у круга в своём помещении p = at) не задевают чужое */
+function clear(s: Seen, at: XY, p: XY, d: number, gap: number): boolean {
+  const disc = { x0: at[0] - d, x1: at[0] + d, y0: at[1] - d, y1: at[1] + d };
+  if (s.boxes.some((b) => rectsOverlap(b, disc) || segHits(at, p, b))) return false;
+  // круг к кругу — квадратами (как check.ts), линия к кругу — по радиусу
+  if (s.circles.some((o) => rectsOverlap(o.box, disc) || segDist(o.at, at, p) < o.r + gap)) return false;
+  return !s.leads.some(([a, b]) => segDist(at, a, b) < d + gap || segsCross(at, p, a, b));
+}
+
+/**
+ * Круг номера Ø 2r в своём помещении (с полем 1 px) при всех k диапазона, вне чужих подписей, номеров и выносок. Без
+ * overDoors — вне квадратов открывания дверей; с ним — над дверью: меньше всего точек полотна и дуги под кругом, затем
+ * меньше мебели и ближе к центру. Нет места — null
+ */
+function roomMark(
+  need: { room: string; n: number; show: Show },
+  labels: readonly Label[],
+  markers: readonly Marker[],
+  c: LeadCtx,
+  r: number,
+  overDoors: boolean,
+): Marker | null {
+  const room = c.g.rooms.find((x) => x.id === need.room);
+  if (!room) return null;
+  const area = largestRect(room.poly);
+  const ks = ksOf(need.show);
+  const kMax = Math.max(...ks.map(([k]) => k));
+  const gap = MARK_GAP_PX / c.scale;
+  const h = (r + gap) * kMax;
+  if (2 * h > rectW(area) || 2 * h > rectH(area)) return null;
+  const seen = seenAt(labels, markers, ks, gap);
+  const [cx, cy] = rectCenter(area);
+  const [fx, fy] = [rectW(area) / 2 - h, rectH(area) / 2 - h];
+  const steps = 12;
+  const cands: { at: XY; cost: number }[] = [];
+  for (let i = -steps; i <= steps; i++)
+    for (let j = -steps; j <= steps; j++) {
+      const at: XY = [cx + (fx * i) / steps, cy + (fy * j) / steps];
+      const sq = { x0: at[0] - h, x1: at[0] + h, y0: at[1] - h, y1: at[1] + h };
+      const door = hits(sq, c.hard);
+      if (door > 0 && !overDoors) continue;
+      const under = overDoors ? c.doors.filter((p) => Math.hypot(p[0] - at[0], p[1] - at[1]) < h).length : 0;
+      const cost = under * 100 + (2 * (door + hits(sq, c.soft))) / (4 * h * h) + Math.hypot(i / steps, j / steps);
+      cands.push({ at, cost });
+    }
+  cands.sort((a, b) => a.cost - b.cost);
+  const best = cands.find(({ at }) => seen.every((s) => clear(s, at, at, r * s.k, gap)));
+  if (!best) return null;
+  const [x, y] = best.at;
+  return {
+    room: room.id,
+    n: need.n,
+    x,
+    y,
+    r,
+    base: textBox(String(need.n), c.fs, x, y, 600).base,
+    box: { x0: x - r, x1: x + r, y0: y - r, y1: y + r },
+    show: need.show,
+  };
 }
 type Room = PlanGeometry['rooms'][number];
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -464,15 +610,7 @@ function leader(
   const [ex, ey] = [Math.min(ein, rectW(own) / 2), Math.min(ein, rectH(own) / 2)];
   const inner = { x0: own.x0 + ex, x1: own.x1 - ex, y0: own.y0 + ey, y1: own.y1 - ey };
   const target = ([x, y]: XY): XY => [clamp(x, inner.x0, inner.x1), clamp(y, inner.y0, inner.y1)];
-  // чужое, видимое при каждом k диапазона
-  const seen = ks.map(([k, bit]) => ({
-    k,
-    boxes: textBoxesAt(labels, markers, k, bit).map((b) => inflate(b, gap)),
-    circles: markers
-      .filter((m) => !m.plain && m.show & bit)
-      .map((m) => ({ at: [m.x, m.y] as XY, r: m.r * k, box: inflate(scaleBox(m.box, k), gap) })),
-    leads: markers.filter((m) => m.lead && m.show & bit).map((m) => [[m.x, m.y], m.lead] as [XY, XY]),
-  }));
+  const seen = seenAt(labels, markers, ks, gap);
   type Cand = { at: XY; p: XY; host: Room; cost: number };
   const cands: Cand[] = [];
   const reach = inflate(own, maxLen);
@@ -503,12 +641,8 @@ function leader(
   const fits = ({ at, p }: Cand) =>
     seen.every((s) => {
       const d = r * s.k;
-      const disc = { x0: at[0] - d, x1: at[0] + d, y0: at[1] - d, y1: at[1] + d };
-      if (c.hard.some((z) => rectsOverlap(z, disc))) return false;
-      if (s.boxes.some((b) => rectsOverlap(b, disc) || segHits(at, p, b))) return false;
-      // круг к кругу — квадратами (как check.ts), линия к кругу — по радиусу
-      if (s.circles.some((o) => rectsOverlap(o.box, disc) || segDist(o.at, at, p) < o.r + gap)) return false;
-      return !s.leads.some(([a, b]) => segDist(at, a, b) < d + gap || segsCross(at, p, a, b));
+      if (c.hard.some((z) => rectsOverlap(z, { x0: at[0] - d, x1: at[0] + d, y0: at[1] - d, y1: at[1] + d }))) return false;
+      return clear(s, at, p, d, gap);
     });
   const best = cands.find((x) => fits(x) && throughOne(c, x.at, x.p, x.host, room));
   if (!best) return null;

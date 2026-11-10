@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { getCatalog, isUnit } from '../catalog/load.ts';
 import { blockModel, FLOOR_BOX, floorModel, floorSvg, roomsShort, type FloorRect } from './floor.ts';
 import { measure } from './fonts.ts';
+import { esc } from './carto.ts';
 
 const cat = getCatalog();
 const nodes = (svg: string) => (svg.match(/<[a-z][a-zA-Z]*/g) ?? []).length;
@@ -82,6 +83,23 @@ describe('схемы этажей', () => {
       expect(classes.every((c) => c.startsWith('plan'))).toBe(true);
     }
     expect(max).toBeLessThanOrEqual(70);
+  });
+  it('бронь со второй строкой — плашка status-warn-bg под текстом (≥ 480 px, k 0,62), внутри ячейки (ревью plans r3 P2-9)', () => {
+    let n = 0;
+    for (const [s, f] of floors) {
+      const svg = floorSvg(s, f);
+      for (const c of floorModel(s, f, undefined, cat).cells) {
+        if (c.status !== 'reserved' || c.current || !svg.includes(`>${esc(c.detail)}</text>`)) continue;
+        const cell = new RegExp(`<a class="plan-fl-a" href="[^"]*" aria-label="${c.number} [^"]*">.*?</a>`).exec(svg)?.[0] ?? '';
+        const pl = /<rect class="plan-fl-tb" x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(cell);
+        expect(pl, `${c.lotId}`).not.toBeNull();
+        const [w, h] = [Number(pl?.[3]), Number(pl?.[4])];
+        expect(w * 0.62, c.lotId).toBeLessThanOrEqual(c.w);
+        expect(h * 0.62, c.lotId).toBeLessThanOrEqual(c.h);
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(10);
   });
   it('вторая строка — комнаты по roomsLegal (D21): «1к» у евро-2, «ст» у студии, площадь с «м²» (все этажи)', () => {
     let euro = 0;

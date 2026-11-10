@@ -321,6 +321,13 @@ export function renderFloor(m: FloorModel): string {
       // Пробел после номера при второй строке: видимый текст ссылки — «114 1к · 47,9 м²», а не «1141к…» (axe
       // label-content-name-mismatch, WCAG 2.5.3; ревью plans r1 P1-1); на рисунок концевой пробел не влияет
       const t = [`<text class="plan-fl-n" y="${lock ? -3.5 : 4.3}">${c.number}${detail ? ' ' : ''}</text>`];
+      // бронь с второй строкой (≥ 480 px, k 0,62 и 0,55): подложка 3 px × k не закрывает штриховку между знаками —
+      // плашка status-warn-bg под номером, замком и строкой (ревью plans r3 P2-9); поле 4, высота — от верха прописных
+      // номера до нижних выносных строки
+      if (lock && detail) {
+        const pw = Math.ceil(Math.max(measure(String(c.number), 12, 600).w, measure(detail, DETAIL_FS, 500).w) + 8);
+        t.unshift(`<rect class="plan-fl-tb" x="${n1(-pw / 2)}" y="-16" width="${pw}" height="47" rx="3"/>`);
+      }
       if (lock) t.push(`<path class="plan-fl-lock" d="${lockD(0, 7)}"/>`);
       if (detail) t.push(`<text class="plan-fl-d" y="${lock ? 26 : 19}">${esc(detail)}</text>`);
       const cls = `plan-fl-t${detail ? ' plan-fl-t--d' : ''}${lock ? ' plan-fl-t--r' : ''}`;

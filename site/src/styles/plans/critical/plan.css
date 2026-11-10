@@ -167,10 +167,9 @@
   .plan-wall {
     fill: var(--ink-800);
   }
-  .plan-hatch-bg {
-    fill: var(--chalk-0);
-  }
+  /* штриховка: фон клетки — заливка того же пути (квадрат шире клетки), линии — обводка */
   .plan-hatch {
+    fill: var(--chalk-0);
     stroke: var(--chalk-300);
   }
   /* штриховка: шаг 6 px при боксе 328; ≥ 480 px — мелкая сетка того же узора (вдвое чаще и тоньше, ревью plans r2 P2-8) */
@@ -437,12 +436,16 @@
   .plan-fl-cur :is(.plan-fl-n, .plan-fl-d) {
     fill: var(--chalk-0);
   }
-  /* текст брони — на штриховке: подложка фона брони */
+  /* текст брони — на штриховке: подложка фона брони; ≥ 480 px (вторая строка, k ≤ 0,62) — плашка под всем блоком */
   .plan-fl-t--r :is(.plan-fl-n, .plan-fl-d) {
     paint-order: stroke;
     stroke: var(--status-warn-bg);
     stroke-width: 3px;
     stroke-linejoin: round;
+  }
+  .plan-fl-tb {
+    display: none;
+    fill: var(--status-warn-bg);
   }
   /* текст и значки ячейки — группа с центром в центре ячейки, лифт — сам по себе */
   .plan-fl-t,
@@ -450,7 +453,7 @@
     transform: scale(var(--plan-k));
   }
   @container plan-fl (min-width: 480px) {
-    .plan-fl-d {
+    :is(.plan-fl-d, .plan-fl-tb) {
       display: inline;
     }
     .plan-fl-t--d {
@@ -503,7 +506,7 @@
     text-decoration: underline 1px;
     text-underline-offset: 2px;
   }
-  .plan-fl-a:is(:focus-visible, .is-active) .plan-fl-hr {
+  .plan-fl-a:is(:focus-visible, .is-active) :is(.plan-fl-hr, .plan-fl-tb) {
     display: none;
   }
   @media (hover: hover) and (pointer: fine) {
@@ -520,7 +523,7 @@
       text-decoration: underline 1px;
       text-underline-offset: 2px;
     }
-    .plan-fl-a:hover .plan-fl-hr {
+    .plan-fl-a:hover :is(.plan-fl-hr, .plan-fl-tb) {
       display: none;
     }
   }

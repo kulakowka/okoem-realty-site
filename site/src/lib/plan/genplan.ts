@@ -13,15 +13,26 @@
 import type { GenplanFile, LotStatus, ProjectId } from '../../types/catalog.ts';
 import { byId, buildingView, lotView } from '../catalog/indexes.ts';
 import { getCatalog, type Catalog } from '../catalog/load.ts';
-import { dateText } from '../format.ts';
 import { FORMS, plural, pluralForm } from '../plural.ts';
-import { boxOf, clipConvex, esc, lineD, lowerFirst, mapBar, mapNorth, n1, polyD, smoothD, type Box, type XY } from './carto.ts';
+import { boxOf, clipConvex, esc, lineD, lowerFirst, mapBar, mapNorth, n1, polyArea, polyD, smoothD, type Box, type XY } from './carto.ts';
 
 export { lowerFirst };
 import { color, readGenplan } from './files.ts';
 import { measure } from './fonts.ts';
 import { GENPLAN_IDS } from './genplan-src.ts';
-import { axisOf, LABEL_STEPS, layoutMarks, PIN_STEPS, polyInBox, type Cand, type MarkSpec, type Placed } from './markers.ts';
+import {
+  axisOf,
+  LABEL_STEPS,
+  layoutMarks,
+  MAP_STEPS,
+  markBox,
+  overlap,
+  PIN_STEPS,
+  polyInBox,
+  type Cand,
+  type MarkSpec,
+  type Placed,
+} from './markers.ts';
 
 export type GenplanMode = 'inline' | 'file';
 /**
@@ -149,8 +160,9 @@ export function genplanModel(zk: ProjectId, cat: Catalog = getCatalog()): Genpla
             : `${short} · продан`;
     // бронь без свободных: ведёт только шахматка (у #k{n} T10 раскрытия нет — там лишь свободные)
     const href = th || state === 'sold' ? null : state === 'reserved' ? v.chess : (v.chess ?? `#k${b.n}`);
-    const start = ph.salesStart ? `, старт продаж ${dateText(ph.salesStart)}` : '';
-    const aria = th ? '' : `${text}, ${lowerFirst(b.name)}${state === 'presale' ? start : `, ${floors}`}`;
+    // presale — без даты старта: у атрибута нет предохранителя D83 (data-before/after), после старта диктор читал бы
+    // устаревшее; дата — в hero и HTML-списке T10 (ревью plans r3 P2-2)
+    const aria = th ? '' : `${text}, ${lowerFirst(b.name)}${state === 'presale' ? '' : `, ${floors}`}`;
     return { ...base, state, text, href, aria, units };
   });
   const m: GenplanModel = { file, name: project.name, buildings, plots: (file.plots ?? []).map((p) => p.poly as XY[]) };
@@ -168,6 +180,8 @@ export const blockLink = (b: GpBuilding): GpUnit | null => {
 
 /** Пин и плашка инлайна, px при --map-s = 1: пин 28 (30 §30.14), плашка — строка 13/600 + поле 8, высота 22 */
 const PIN = { r: 14, fs: 13, base: 4.6, pillH: 22 } as const;
+/** Половина наименьшего зазора между пинами < 600 px, px */
+export const PIN_GAP = 2;
 /** Линии файла, единицы (ширина 1000) */
 const FILE = { stroke: 3, thin: 1.6 } as const;
 /**
@@ -228,8 +242,16 @@ const pillText = (b: GpBuilding) => (b.state === 'sold' ? b.short : b.text);
 export interface Marks {
   /** пин < 600 px: у проданного нет (ревью plans r1 P1-3) — место соседям, штриховка видна, строка — в HTML-списке */
   pin: Placed | null;
+  /** плашка ≥ 600 px (при pillWide — 600–919) */
   pill: Placed;
+  /** плашка ≥ 920 px, если общая лежит на своём корпусе, а в широком кадре рядом место есть (ревью plans r3 P2-7) */
+  pillWide?: Placed;
 }
+/** Ступени ≥ 920 px: здесь плашка может стоять иначе, чем на 600–919 (WIDE_FROM — genplan.css) */
+export const WIDE_FROM = 920;
+export const WIDE_STEPS = MAP_STEPS.filter((x) => x.min >= WIDE_FROM).map((x) => x.s);
+/** Доля своей фигуры под плашкой, с которой ищется место в широком кадре */
+const OWN_MAX = 0.02;
 
 /** Опорная точка многоугольника в направлении d: центр + d·max⟨p − c, d⟩ */
 function support(poly: readonly XY[], c: XY, d: XY): XY {
@@ -436,10 +458,11 @@ export function genplanMarks(m: GenplanModel): Map<string, Marks> {
   const frame = [...gpFrame(m), ...gates.map(arrowMark)];
   const names = [...gpNames(m), ...gates.map((g) => g.label)];
   const pinned = live.filter(hasPin);
+  // габарит пина в раскладке — на 2 px шире с каждой стороны: соседние пины не ближе 4 px (тач, ревью plans r3 P2-8)
   const pinList = layoutMarks(
     pinned.map((b): MarkSpec => ({
-      w: pinW(b.short) + 2,
-      h: 2 * PIN.r + 2,
+      w: pinW(b.short) + 2 * PIN_GAP,
+      h: 2 * PIN.r + 2 * PIN_GAP,
       cands: pinCands(b.poly, PIN.r, 1, pinW(b.short) / 2),
       avoid: avoid(b.id),
       ...hard(b),
@@ -451,19 +474,47 @@ export function genplanMarks(m: GenplanModel): Map<string, Marks> {
   );
   const pins = new Map(pinned.map((b, i) => [b.id, pinList[i] as Placed]));
   const concept = conceptNote(m);
-  const pills = layoutMarks(
-    live.map((b): MarkSpec => {
-      const pw = pillW(pillText(b));
-      return { w: pw + 2, h: PIN.pillH + 2, cands: pillCands(b.poly, pw, PIN.pillH), avoid: avoid(b.id), ...hard(b) };
+  const specs = live.map((b): MarkSpec => {
+    const pw = pillW(pillText(b));
+    return { w: pw + 2, h: PIN.pillH + 2, cands: pillCands(b.poly, pw, PIN.pillH), avoid: avoid(b.id), ...hard(b) };
+  });
+  const fixed = [...frame, ...names, ...(concept ? [corner(concept.at, [0, 4], concept.w, 40)] : [])];
+  const pills = layoutMarks(specs, LABEL_STEPS, view, fixed);
+  // плашка на своём корпусе (одно место на 600–1200+: в тесноте 600 px рядом места нет) — в кадре ≥ 920 ищется второе
+  // место у корпуса: жёстко мимо своей фигуры, прочие метки — на местах (ревью plans r3 P2-7: «Д10 · 2 свободны» на 45 %
+  // дома при свободном месте слева). +4 узла на такую плашку
+  const wide = new Map<number, Placed>();
+  live.forEach((b, i) => {
+    if (ownShare(b.poly, pills[i] as Placed, WIDE_STEPS) <= OWN_MAX) return;
+    const others = [...pills.filter((_, j) => j !== i && !wide.has(j)), ...wide.values()];
+    const [alt] = layoutMarks([{ ...(specs[i] as MarkSpec), ownW: 5000 }], WIDE_STEPS, view, [...fixed, ...others]);
+    if (!alt || ownShare(b.poly, alt, WIDE_STEPS) > OWN_MAX) return;
+    const clear = WIDE_STEPS.every((st) => {
+      const box = markBox(alt, st);
+      return (
+        [...fixed, ...others].every((q) => overlap(box, markBox(q, st)) <= 0.5) &&
+        foreignFigures(m, b).every((f) => polyInBox(f, boxOf(f), box) <= 0.01) &&
+        box.x0 >= 0 &&
+        box.y0 >= 0 &&
+        box.x1 <= w &&
+        box.y1 <= h
+      );
+    });
+    if (clear) wide.set(i, alt);
+  });
+  const out = new Map(
+    live.map((b, i): [string, Marks] => {
+      const pillWide = wide.get(i);
+      return [b.id, { pin: pins.get(b.id) ?? null, pill: pills[i] as Placed, ...(pillWide ? { pillWide } : {}) }];
     }),
-    LABEL_STEPS,
-    view,
-    [...frame, ...names, ...(concept ? [corner(concept.at, [0, 4], concept.w, 40)] : [])],
   );
-  const out = new Map(live.map((b, i): [string, Marks] => [b.id, { pin: pins.get(b.id) ?? null, pill: pills[i] as Placed }]));
   layouts.set(m.file.zk, out);
   return out;
 }
+
+/** Наибольшая на ступенях доля фигуры под меткой */
+export const ownShare = (poly: readonly XY[], p: Placed, steps: readonly number[]) =>
+  Math.max(...steps.map((st) => polyInBox(poly, boxOf(poly), markBox(p, st)) / polyArea(poly)));
 
 /** Порядок обхода (Tab) и раскладки: по месту — полосы сверху вниз, в полосе слева направо (ревью plans r1 P2-7) */
 function ordered<T extends { poly: XY[] }>(list: readonly T[]): T[] {
@@ -513,8 +564,8 @@ const roadW = (f: GenplanFile) => n1((ROAD_M * 100) / f.scaleM);
 /**
  * Постройки без продажи у своей подписи (УТП ЖК: SPEC §2.2, 10 §10.24 — «флигель с бассейном» СЛ) — пятно chalk-200 с контуром
  * stone-600, без ссылки; подпись labels[].xy — под ним (ревью plans r2 design P2-5: подпись висела в лесу без объекта).
- * Габарит, м, по тексту подписи; ось — как у ближайшего корпуса.
- * TODO(core): поле GenplanFile.structures?: { text; poly: XY[] }[] (§7.3) — тогда контур придёт из данных
+ * Габарит, м, по тексту подписи; ось — как у ближайшего корпуса. Решение зоны: в GenplanFile (§7.3, .strict()) поля
+ * для построек нет — вопрос core № 15; появится поле — контур переедет в src/data/genplan/sl.json
  */
 export const STRUCTURES: Readonly<Partial<Record<ProjectId, Readonly<Record<string, readonly [number, number]>>>>> = {
   sl: { 'Флигель с бассейном': [26, 12] },
@@ -619,11 +670,12 @@ function pinG(b: GpBuilding, p: Placed): string {
       : `<circle cx="${x}" cy="${y}" r="${PIN.r}"/>`;
   return markG('plan-gp-k plan-gp-pin', p, `${shape}<text x="${x}" y="${n1(y + PIN.base)}">${esc(b.short)}</text>`);
 }
-function pillG(b: GpBuilding, p: Placed): string {
+/** Плашка; range — диапазон видимости при двух местах: n — 600–919, w — ≥ 920 (genplan.css) */
+function pillG(b: GpBuilding, p: Placed, range?: 'n' | 'w'): string {
   const [x, y] = p.off.map(n1) as [number, number];
   const w = pillW(pillText(b));
   return markG(
-    `plan-gp-k plan-gp-pl${b.state === 'sold' ? ' plan-gp-k--sold' : ''}`,
+    `plan-gp-k plan-gp-pl${range ? ` plan-gp-pl--${range}` : ''}${b.state === 'sold' ? ' plan-gp-k--sold' : ''}`,
     p,
     `<rect class="plan-gp-pill" x="${n1(x - w / 2)}" y="${n1(y - PIN.pillH / 2)}" width="${w}" height="${PIN.pillH}" rx="11"/>` +
       `<text x="${x}" y="${n1(y + PIN.base)}">${esc(pillText(b))}</text>`,
@@ -638,7 +690,9 @@ function renderInline(m: GenplanModel): string {
   const hatch = `${id}-x`;
   const markers = (b: GpBuilding) => {
     const mk = marks.get(b.id);
-    return mk ? (mk.pin ? pinG(b, mk.pin) : '') + pillG(b, mk.pill) : '';
+    if (!mk) return '';
+    const pill = mk.pillWide ? pillG(b, mk.pill, 'n') + pillG(b, mk.pillWide, 'w') : pillG(b, mk.pill);
+    return (mk.pin ? pinG(b, mk.pin) : '') + pill;
   };
   const live = m.buildings.filter((b) => b.state !== 'concept');
   const thUnits = live.flatMap((b) => b.units);

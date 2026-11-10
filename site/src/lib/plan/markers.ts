@@ -59,7 +59,15 @@ export interface MarkSpec {
    * «Д7» под домом Д8, ревью plans r1 P1-4)
    */
   nearest?: boolean;
+  /**
+   * Линии карты (шоссе, ж/д, МКАД, берега) — ломаные в единицах viewBox: отрезок через блок метки — lineW (по
+   * умолчанию LINE_W), выноска через линию — LINE_LEAD_W (ревью plans r3 P1-1: шоссе резало подписи POI)
+   */
+  lines?: readonly (readonly XY[])[];
+  lineW?: number;
 }
+export const LINE_W = 300;
+const LINE_LEAD_W = 40;
 export interface Placed {
   at: XY;
   off: XY;
@@ -116,6 +124,15 @@ export function segHitsPoly([a, b]: readonly [XY, XY], poly: readonly XY[]): boo
   return inside;
 }
 
+/** Отрезки ломаных, что проходят через прямоугольник */
+export const lineHits = (lines: readonly (readonly XY[])[], b: Box) =>
+  lines.reduce((n, l) => n + l.slice(1).filter((p, i) => segHitsBox([l[i] as XY, p], b)).length, 0);
+/** Отрезки пересекаются (касание концом — нет) */
+function segsCross([a, b]: readonly [XY, XY], [c, d]: readonly [XY, XY]): boolean {
+  const o = (p: XY, q: XY, r: XY) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+}
+
 /** Расстояние от точки до многоугольника (внутри — 0) */
 export function distToPoly(p: XY, poly: readonly XY[]): number {
   let inside = false;
@@ -147,9 +164,15 @@ const boxOfPoly = (p: readonly XY[]): Box => ({
  * прочих на местах (координатный спуск). fixed — уже стоящие метки (подписи природы, север, линейка). Цена кандидата:
  * Σ по ступеням (перекрытие с метками / площадь × 1000 + с чужими фигурами 500 + / площадь × 5000 + выноска через
  * чужую фигуру 300 + выход за кадр / √площади × 1000 + выноска через метку 40 + наезд на свою фигуру / площадь × ownW +
- * на препятствия / площадь × 20) + cand.cost.
+ * на препятствия / площадь × 20 + линия карты через метку × lineW, через выноску × 40) + cand.cost.
  */
-export function layoutMarks(marks: readonly MarkSpec[], steps: readonly number[], view: Box, fixed: readonly Placed[] = []): Placed[] {
+export function layoutMarks(
+  marks: readonly MarkSpec[],
+  steps: readonly number[],
+  view: Box | ((s: number) => Box),
+  fixed: readonly Placed[] = [],
+): Placed[] {
+  const viewAt = typeof view === 'function' ? view : () => view;
   const out: (Placed | null)[] = marks.map(() => null);
   const polys = marks.map((m) => ({
     block: (m.block ?? []).map((p) => ({ p, b: boxOfPoly(p) })),
@@ -158,21 +181,31 @@ export function layoutMarks(marks: readonly MarkSpec[], steps: readonly number[]
   const priceOf = (m: MarkSpec, c: Cand, self: number): [Placed, number] => {
     const p: Placed = { at: c.at, off: c.off, ...(c.lead ? { lead: c.lead } : {}), w: m.w, h: m.h };
     let cost = c.cost;
+    // выноска через метку читается как зачёркнутая строка; у подписи карты (lines) — как линия карты (ревью plans r3
+    // P1-1: выноска «Пирса» резала «Набережную»)
+    const leadX = m.lines ? (m.lineW ?? LINE_W) : 40;
+    // у подписи карты (lines) любое наложение на метку — дороже линии через неё: строка на строке не читается
+    const onMark = (o: number, area: number) => (1000 * o) / area + (m.lines && o > 0.5 ? 2 * LINE_W : 0);
     for (const s of steps) {
       const b = markBox(p, s);
       const area = Math.max(1, (b.x1 - b.x0) * (b.y1 - b.y0));
-      for (const q of fixed) cost += (1000 * overlap(b, markBox(q, s))) / area;
-      // выноска через чужую метку (и чужая — через эту) читается как зачёркнутая строка
       const own = leadSeg(p, s);
+      for (const q of fixed) {
+        cost += onMark(overlap(b, markBox(q, s)), area);
+        const ql = leadSeg(q, s);
+        if (ql && !inside(ql[0], b) && segHitsBox(ql, b)) cost += leadX;
+      }
       out.forEach((q, j) => {
         if (!q || j === self) return;
         const qb = markBox(q, s);
-        cost += (1000 * overlap(b, qb)) / area;
+        cost += onMark(overlap(b, qb), area);
         const ql = leadSeg(q, s);
-        if (ql && !inside(ql[0], b) && segHitsBox(ql, b)) cost += 40;
+        if (ql && !inside(ql[0], b) && segHitsBox(ql, b)) cost += leadX;
         if (own && !inside(own[0], qb) && segHitsBox(own, qb)) cost += 40;
       });
-      cost += (1000 * outside(b, view)) / Math.sqrt(area);
+      const off = outside(b, viewAt(s));
+      // подпись карты за кадром обрезана — дороже линии через неё
+      cost += (1000 * off) / Math.sqrt(area) + (m.lines && off > 0.5 ? 2 * LINE_W : 0);
       for (const a of m.avoid ?? []) cost += (20 * overlap(b, a)) / area;
       const pp = polys[self] as (typeof polys)[number];
       for (const q of pp.block) {
@@ -181,6 +214,10 @@ export function layoutMarks(marks: readonly MarkSpec[], steps: readonly number[]
         if (own && segHitsPoly(own, q.p)) cost += 300; // выноска через чужую фигуру
       }
       if (pp.own) cost += ((m.ownW ?? 200) * polyInBox(pp.own.p, pp.own.b, b)) / area;
+      if (m.lines) {
+        cost += (m.lineW ?? LINE_W) * lineHits(m.lines, b);
+        if (own) cost += LINE_LEAD_W * m.lines.reduce((n, l) => n + l.slice(1).filter((q, i) => segsCross(own, [l[i] as XY, q])).length, 0);
+      }
       if (m.nearest && pp.own) {
         const c: XY = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
         const mine = distToPoly(c, pp.own.p);
