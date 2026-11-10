@@ -127,6 +127,21 @@ export function summarize(lhr) {
 }
 
 /**
+ * Сбойный прогон LH (ревью core r1 perf): runtimeError, LCP не измерен или Performance 0 — не замер страницы, а сбой
+ * Lighthouse под нагрузкой; в медиану не идёт, прогон повторяется (lh.mjs, до 2 раз)
+ * @param {{ runtimeError?: { code?: string, message?: string } }} lhr
+ * @param {{ scores: Record<string, number>, lcp: number }} s — summarize(lhr)
+ * @returns {string} причина или ''
+ */
+export function runFault(lhr, s) {
+  if (lhr.runtimeError) return `runtimeError ${lhr.runtimeError.code ?? ''}`.trim();
+  if (!('performance' in s.scores)) return ''; // SEO-прогон closed: метрик нет
+  if (!Number.isFinite(s.lcp)) return 'LCP не измерен';
+  if (!s.scores.performance) return 'Performance 0';
+  return '';
+}
+
+/**
  * Медиана серии (п. 4): по Performance, при равенстве — по LCP (хуже — правее)
  * @template {{ s: { scores: Record<string, number>, lcp: number } }} R
  * @param {R[]} runs

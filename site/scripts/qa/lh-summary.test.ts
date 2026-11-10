@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { criticalBytes, lcpMatches, lcpResource, median, summarize, verdict } from './lh-summary.mjs';
+import { criticalBytes, lcpMatches, lcpResource, median, runFault, summarize, verdict } from './lh-summary.mjs';
 
 /** Минимальный отчёт LH 13 */
 const lhr = (
@@ -145,5 +145,16 @@ describe('median (п. 4)', () => {
     expect(median([run(1, 900), run(0.98, 800), run(1, 1000)])?.s).toEqual({ scores: { performance: 1 }, lcp: 1000 });
     expect(median([run(1, 900)])?.s.lcp).toBe(900);
     expect(median([])).toBeUndefined();
+  });
+});
+
+describe('runFault: сбойный прогон LH — повтор, не медиана (ревью core r1 perf)', () => {
+  it('runtimeError, LCP не измерен, Performance 0 — сбой; обычный прогон — нет', () => {
+    expect(runFault({ runtimeError: { code: 'NO_LCP' } }, { scores: { performance: 0 }, lcp: NaN })).toBe('runtimeError NO_LCP');
+    expect(runFault({}, { scores: { performance: 0.4 }, lcp: NaN })).toBe('LCP не измерен');
+    expect(runFault({}, { scores: { performance: 0 }, lcp: 900 })).toBe('Performance 0');
+    expect(runFault({}, { scores: { performance: 1 }, lcp: 900 })).toBe('');
+    // closed SEO-прогон без performance — не сбой
+    expect(runFault({}, { scores: { seo: 1 }, lcp: NaN })).toBe('');
   });
 });

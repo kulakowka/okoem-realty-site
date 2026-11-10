@@ -244,8 +244,8 @@ export function unitIssues(j, { code = 0, out = '', rel = (f) => f, mine = () =>
   return errors;
 }
 const SKIPPED = new Set(['skipped', 'pending', 'todo', 'disabled']);
-/** `it.fails(…)`, `test.concurrent.fails(…)` — падающая проверка в JSON зелёная */
-const INVERTED = /\b(?:it|test)(?:\.\w+)*\.fails\b/g;
+/** `it.fails(…)`, `test.concurrent.fails(…)` в начале строки — падающая проверка в JSON зелёная (в строках и комментариях — нет) */
+const INVERTED = /^[ \t]*(?:it|test)(?:\.\w+)*\.fails\b/gm;
 
 /**
  * Медиана LH по неполной серии (ревью qa r2 P2-26): из × 3 упали 2 — «медиана» из одного прогона без пометки

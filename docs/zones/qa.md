@@ -366,3 +366,5 @@ Worktree во временной папке, ветка от `main`. Комми�
 - accept 2026-11-03 22:44 · `d96acc3` · verify --zone qa: ✅ зелёный (dist-report/verify.md)
 
 - accept 2026-11-04 00:51 · `398bd63` · verify --zone qa: ✅ зелёный (dist-report/verify.md)
+
+- accept 2026-11-10 12:05 · `635d820` · verify --zone qa: ❌ красный (dist-report/verify.md)

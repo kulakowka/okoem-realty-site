@@ -164,6 +164,10 @@ describe('qa/verify-lib: оркестровка verify (ревью qa r1)', () =
     expect(unitIssues(j([{ status: 'passed', fullName: 'инверсия' }]), { ...o, read })).toEqual([
       '[vitest] инверсия .fails в файле зоны: scripts/qa/a.test.ts × 2',
     ]);
+    // упоминание в строке или комментарии (как в этом файле) — не инверсия
+    expect(
+      unitIssues(j([{ status: 'passed', fullName: 'x' }]), { ...o, read: () => "// it.fails — опыт\nconst s = 'it.fails(1)';" }),
+    ).toEqual([]);
     expect(unitIssues(null, { code: 2, out: 'boom' })).toEqual(['[vitest] → 2: boom']);
   });
   it('r2 P2-20: GATE_IDS verify = все объявленные гейты (gate, gatesScript, variant)', () => {

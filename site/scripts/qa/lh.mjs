@@ -5,6 +5,8 @@
 //   · `fixture` эталона — localStorage из e2e/fixture-data.ts до замера (qa/lh-fixture.mjs, холодный кеш);
 //   · один Chrome за раз — lock ${TMPDIR}/okoem-lh.lock (LH_LOCK), мёртвый PID снимается; перед серией — прогрев;
 //   · --runs N: медиана по Performance, при равенстве — по LCP (п. 4); в строке — runs n/N (часть прогонов упала);
+//     сбойный прогон (runtimeError, LCP не измерен, Performance 0 — lh-summary runFault) повторяется до 2 раз с причиной
+//     в логе и в медиану не идёт (ревью core r1 perf: 1 сбой из 29 давал ложный ✗ при × 1);
 //   · порог (п. 5–7): категории ≥ 0,995 (404 — без SEO), CLS ≤ 0,01, критические байты mobile ≤ 130 / desktop ≤ 300 КБ,
 //     LCP-узел = templates.json.lcp, пустые errors-in-console и inspector-issues;
 //   · вывод (п. 11): <outdir>/<form>/<key>.json (медианный прогон) + строка в <outdir>/summary.jsonl. Провал — код 1;
@@ -15,7 +17,7 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { FIXTURES, isFixture } from '../../e2e/fixture-data.ts';
 import { seedStorage } from './lh-fixture.mjs';
-import { CATS, median, summarize, verdict } from './lh-summary.mjs';
+import { CATS, median, runFault, summarize, verdict } from './lh-summary.mjs';
 import { acquireLock, releaseLock } from './lock.mjs';
 import { loadTemplates, selectTemplates } from './templates.mjs';
 
@@ -80,6 +82,7 @@ try {
       // fixture (T29 /sravnenie/ — cmp-2): хранилище до замера, сброс хранилища LH выключен (qa/lh-fixture.mjs)
       const fx = it.fixture && isFixture(it.fixture) ? FIXTURES[it.fixture].local : null;
       let why = '';
+      let retries = 0;
       for (let i = 0; i < runs; i++)
         try {
           if (fx) await seedStorage(chrome.port, base, fx);
@@ -88,8 +91,18 @@ try {
             { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: its, disableStorageReset: !!fx },
             form === 'desktop' ? desktopConfig : undefined,
           );
-          if (res?.lhr) done.push({ report: res.report, s: summarize(res.lhr) });
-          else why = 'нет отчёта';
+          if (!res?.lhr) {
+            why = 'нет отчёта';
+            continue;
+          }
+          const s = summarize(res.lhr);
+          const fault = runFault(res.lhr, s);
+          if (!fault) done.push({ report: res.report, s });
+          else {
+            why = fault;
+            console.log(`△ ${form} ${it.key} прогон ${i + 1}: сбой LH — ${fault}${retries < 2 ? ', повтор' : ''}`);
+            if (retries++ < 2) i--;
+          }
         } catch (e) {
           why = String(/** @type {Error} */ (e)?.message ?? e).split('\n')[0];
           // Chrome мог упасть: новый на следующий прогон
