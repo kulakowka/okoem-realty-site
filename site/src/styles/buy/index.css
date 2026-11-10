@@ -306,18 +306,32 @@
       margin: 0;
     }
   }
+  /* Действия расчёта (20 §20.15): [Подобрать программу] — Secondary (< 37.5em во всю ширину), «Покажу квартиры до X →»
+     и «Обсудить рассрочку →» — Tertiary по содержимому. В ряд, если помещаются, иначе ссылка строкой ниже: две равные
+     кнопки разной ширины столбцом («лесенка» на 1024) больше не встают */
   .calc__act {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-3);
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
   }
-  /* кнопки — во всю ширину; длинная подпись («Покажу квартиры до 11,7 млн ₽») переносится, а не распирает колонку (320) */
   .calc__act > * {
-    flex: 1 1 100%;
     min-inline-size: 0;
     white-space: normal;
+  }
+  .calc__act > .calc__main {
+    flex: 1 1 100%;
     text-align: center;
-    font-weight: 400; /* D85 п. 1: «до 11,7 млн ₽» в части результата — не жирнее .ad-psk-calc (400) */
+  }
+  /* D85 п. 1: «до 11,7 млн ₽» рядом с результатом — не жирнее .ad-psk-calc (400) */
+  .calc__budget {
+    font-weight: 400;
+  }
+  /* 320 (колонка расчёта 256): подпись со стрелкой переносилась, стрелка уезжала к правому краю — стрелку прячем */
+  @container calc (inline-size < 17.5rem) {
+    .calc__budget svg {
+      display: none;
+    }
   }
   /* без JS поля не считают: пометка над полями, пример — значения SSR */
   .calc__nojs {
@@ -360,7 +374,7 @@
     .calc__dl > div {
       display: block;
     }
-    .calc__act > * {
+    .calc__act > .calc__main {
       flex: 0 0 auto;
     }
     .calc__dl dd {
@@ -443,10 +457,6 @@
     mortgage-calc .calc__act {
       margin-block-start: var(--space-6);
     }
-    /* обе кнопки не помещаются в ряд — каждая во всю колонку, а не лесенкой */
-    mortgage-calc .calc__act > * {
-      flex: 1 1 auto;
-    }
     mortgage-calc .calc__res {
       float: inline-end;
       inline-size: calc((100% - var(--gutter)) * (12 - var(--calc-l)) / 12);
@@ -479,12 +489,10 @@
     .calc__sum .calc__then {
       white-space: nowrap;
     }
-    /* 4 колонки: абзацы переносятся между колонками — иначе самый длинный (ставки по детям) держит высоту секции */
+    /* 4 колонки; абзац целиком в одной колонке (break-inside: avoid от 64em) — фраза условий не рвётся посреди
+       «на 1 п. п. │ выше» (ревью r3 design P2-4): комбо на 1440 — ≤ 900 и так */
     [data-ad='mortgage'] > .ad-body {
       columns: 4;
-    }
-    [data-ad='mortgage'] > .ad-body p:not(.ad-warn) {
-      break-inside: auto;
     }
   }
 
@@ -628,7 +636,6 @@
   .offer__img img {
     block-size: 100%;
     object-fit: cover;
-    transition: scale var(--dur-6) var(--ease-emph);
   }
   /* тело — столбцом, «Условия акции» прижата к низу: в ряду карточек ссылки на одной линии */
   .offer__body {
@@ -699,14 +706,17 @@
       scale: 1.03;
     }
   }
+  /* зум кадра — только по согласию (40 §40.1 п. 4, D102): в reduce нет ни перехода, ни масштаба — сбрасывать нечего */
   @media (prefers-reduced-motion: no-preference) {
+    .offer__img img {
+      transition: scale var(--dur-6) var(--ease-emph);
+    }
     .offer:has(.offer__more:focus-visible) .offer__img img {
       scale: 1.03;
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .offer,
-    .offer__img img {
+    .offer {
       transition: none;
     }
   }
@@ -857,7 +867,7 @@
   /* оглавление статьи эскроу: якоря разделов; ≥ 64em — в липкой колонке заголовка */
   .way-toc ol {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-1);
     margin: 0;
     padding-inline-start: 1.25em;
     font: 400 0.875rem/1.25rem var(--font-sans);
@@ -866,24 +876,26 @@
     color: var(--stone-700);
     font-variant-numeric: tabular-nums;
   }
-  /* мобайл и планшет — пункт оглавления и источника 44 px (D102): ссылка блоком с полями 12. Блоком, а не inline-block:
-     маркер li встаёт на базовую линию первой строки ссылки, а не последней */
+  /* ссылки оглавления и источников — блоком с полями: цель ≥ 24 (D102 п. 2) — ≥ 64em 20 + 2 × 3, мобайл и планшет —
+     44 (поля 12). Блоком, а не inline-block: маркер li встаёт на базовую линию первой строки ссылки, а не последней */
+  :is(.way-toc, .way-article__src) a {
+    display: block;
+    padding-block: 3px;
+  }
   @media (width < 64em) {
     :is(.way-toc ol, .way-article__src ul) {
       gap: 0;
     }
     :is(.way-toc, .way-article__src) a {
-      display: block;
       padding-block: var(--space-3);
     }
   }
-  /* кадр ЖК на T20 между условиями и участниками (ниже 1Э, lazy) */
-  .way-frame {
-    padding-block-start: var(--section-y);
-  }
-  .way-frame > * {
-    overflow: hidden;
-    border-radius: var(--r-card);
+  /* сноска под расчётом T18 (вне [data-ad]): rassrochka — «В сданных домах условия рассрочки по ДКП — у менеджера.» */
+  .way-raschet__note {
+    max-inline-size: var(--measure);
+    margin: var(--space-5) 0 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-muted);
   }
   /* T17: текст ДДУ и эскроу — после шагов и строки о сроках, отдельным абзацем блока */
   .way-sec__note + .way-prose {
@@ -1131,13 +1143,29 @@
     padding-block-start: var(--space-5);
     border-block-start: 1px solid var(--color-border);
   }
+  /* коммерческая ссылка раздела (50 §50.13) — Tertiary со стрелкой строкой (inline, не flex): при переносе стрелка идёт
+     за последним словом, а не у правого края колонки; зона касания — 48 (строка 24 + поля 12) */
+  .way-article__more > a {
+    display: inline;
+    padding-block: var(--space-3);
+    white-space: normal;
+    vertical-align: baseline;
+  }
+  .way-article__tail {
+    white-space: nowrap;
+  }
+  .way-article__tail svg {
+    display: inline-block;
+    margin-inline-start: var(--space-2); /* как gap кнопки */
+    vertical-align: -0.125em;
+  }
   /* ↗ текстом: иконка-<svg> после длинного названия переносилась отдельной строкой */
   .way-article__src a::after {
     content: '\00a0\2197';
   }
   .way-article__src ul {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-1);
     padding-inline-start: 1.1em;
     font: 400 0.875rem/1.25rem var(--font-sans);
   }
@@ -1165,6 +1193,13 @@
     white-space: normal;
     text-align: center;
   }
+  /* 320–389: поля 16 вместо 20 — «Квартиры под семейную ипотеку →» одной строкой с 360; на 320 — две ровные строки */
+  @media (width < 24.375em) {
+    .way-lots__more {
+      padding-inline: var(--space-4);
+      text-wrap: balance;
+    }
+  }
   @media (width >= 37.5em) {
     .way-lots__more {
       justify-self: start;
@@ -1175,7 +1210,16 @@
   }
 
   /* D102 п. 2: зона касания кнопок ≥ 48 — у Tertiary кита 44 (--control-tap-chip, вопрос core), в блоках зоны — 48 */
-  :is(.offer__more, .way-sec__all, .offer-scope__act > *, .fam__nav > *, .fam__act > *, .way-buy__act > *, .calc-box__note > *) {
+  :is(
+    .offer__more,
+    .way-sec__all,
+    .offer-scope__act > *,
+    .fam__nav > *,
+    .fam__act > *,
+    .way-buy__act > *,
+    .calc-box__note > *,
+    .calc__act > *
+  ) {
     min-block-size: var(--control-tap);
   }
 

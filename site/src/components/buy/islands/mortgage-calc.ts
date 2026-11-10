@@ -3,9 +3,12 @@
 // параметр визита calc_change; «Покажу квартиры до X» — calc_to_catalog (80 §80.14). Заход с hash (без него — программа
 // квиза quiz.v1, 80 §80.12): тронутые до загрузки поля не трогаем; секция вне экрана — применяем сразу; на экране — только
 // в окне ввода (CLS 0): остров загрузило касание (активация, :active, фокус) не дольше 400 мс назад — по Resource Timing
-// своего модуля (L1 зовёт import() на том же pointerdown; ревью r2 perf P1-1: при RTT 600 остров приходит через 710 мс,
-// сдвиг ±594 px давал CLS 0,2), иначе — на следующем касании. Любой ввод (и FamilyCheck: поля + input) отменяет
-// отложенное состояние. head и body раскрытия — из <template> по программе.
+// своего модуля (L1 зовёт import() на том же pointerdown; FamilyCheck будит остров синтетическим focusin с первым ответом —
+// окно тогда считается от старта загрузки модуля, а касание было на круг сети раньше: ревью r3 perf; ревью r2 perf P1-1:
+// при RTT 600 остров приходит через 710 мс, сдвиг ±594 px давал CLS 0,2), иначе — на следующем касании. Любой ввод (и
+// FamilyCheck: поля + input) отменяет отложенное состояние. head и body раскрытия — из <template> по программе.
+// Цена вне 1–500 млн: расчёт держит последнюю верную, полю — aria-invalid (строку .field__err показывает кит), в aria-live —
+// текст этой строки (SSR, в JS его нет).
 import type { Prog } from '~/lib/mortgage';
 import { calcView, type CalcIsland, type CalcView } from '../calc-view';
 import { quizHash, readHash, writeHash, type CalcHash } from '../hash';
@@ -53,12 +56,21 @@ class MortgageCalc extends HTMLElement {
       },
       o,
     );
-    // цена — разрядами после ввода (расчёт уже сделал input); пустая и вне 1–500 млн — последнее верное значение
+    // цена — разрядами после ввода (расчёт уже сделал input): пустая — последняя верная (10 §10.18.2); вне 1–500 млн —
+    // остаётся как введена, с ошибкой у поля и в aria-live (ввод окончен — меньше 1 млн тоже ошибка)
     this.addEventListener(
       'change',
       (e) => {
         const f = this.#el('price');
-        if (f && e.target === f) f.value = num(this.#price);
+        if (f && e.target === f) {
+          const raw = this.#num(f.value);
+          f.value = num(raw || this.#price);
+          // ошибка — полю и (пересчётом без записи hash) в aria-live после паузы
+          if (raw && raw !== this.#price) {
+            f.ariaInvalid = 'true';
+            this.#update(false);
+          }
+        }
       },
       o,
     );
@@ -67,7 +79,7 @@ class MortgageCalc extends HTMLElement {
     for (const ev of ['pointerdown', 'keydown', 'focusin', 'click']) this.addEventListener(ev, () => this.#hash(), { ...o, capture: true });
     this.#s
       .get('budget')
-      ?.addEventListener('click', () => param('calc_to_catalog', { program: this.#v!.program, budget: this.#v!.budget }), o);
+      ?.parentElement!.addEventListener('click', () => param('calc_to_catalog', { program: this.#v!.program, budget: this.#v!.budget }), o);
     const r = sec.getBoundingClientRect();
     // касание, которое разбудило остров, своих pointerdown/click уже не даст (ползунок на тач — и focusin): оно — активация
     // или :active, клавиатура — фокус; пришли позже окна ввода — ждём следующего касания
@@ -111,9 +123,13 @@ class MortgageCalc extends HTMLElement {
   }
 
   #update(save = true) {
-    const raw = this.#num(this.#el('price')?.value);
-    // пустое и вне 1–500 млн — последнее верное значение (10 §10.18.2)
-    if (raw >= 1e6 && raw <= 5e8) this.#price = raw;
+    const f = this.#el('price');
+    const raw = this.#num(f?.value);
+    const ok = raw >= 1e6 && raw <= 5e8;
+    // пустое и вне 1–500 млн — последнее верное значение (10 §10.18.2). Ошибка у поля: верная цена снимает её сразу,
+    // больше 500 млн — ставит сразу (дописыванием не исправить), меньше 1 млн — на change (ввод ещё идёт)
+    if (ok) this.#price = raw;
+    if (f && (ok || raw > 5e8)) f.ariaInvalid = `${!ok}`;
     const x = {
       price: this.#price,
       downPct: +this.#val('down')!,
@@ -144,14 +160,18 @@ class MortgageCalc extends HTMLElement {
     }
     slot('k0')!.hidden = v.parts < 1;
     slot('k1')!.hidden = slot('k2')!.hidden = v.parts < 2;
-    const b = slot('budget');
-    if (b) b.dataset.carry = JSON.stringify({ price: `-${v.budget}` });
+    // «Покажу квартиры до X →»: подпись — слот, ссылка — его родитель (стрелка — иконкой рядом)
+    const b = slot('budget')?.parentElement;
+    if (b) {
+      b.hidden = !v.budget;
+      b.dataset.carry = JSON.stringify({ price: `-${v.budget}` });
+    }
     const z = this.querySelector<HTMLElement>('[data-ctx]');
     if (z) z.dataset.ctx = v.ctx;
     // озвучка, hash и calc_change — после паузы ввода (Safari ограничивает частоту replaceState); в параметре — только программа
     clearTimeout(this.#timer);
     this.#timer = window.setTimeout(() => {
-      slot('live')!.textContent = v.live;
+      slot('live')!.textContent = f?.ariaInvalid == 'true' ? slot('price-err')!.textContent! : v.live;
       if (!save) return;
       history.replaceState(null, '', writeHash({ prog: x.prog, children: x.children, down: x.downPct, term: x.termYears }));
       param('calc_change', { program: v.program });

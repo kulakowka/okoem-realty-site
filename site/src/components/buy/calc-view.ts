@@ -53,8 +53,9 @@ export interface CalcView {
 }
 
 const month = (v: number) => `${rubS(v)}/мес`;
-// тире и «·» — с неразрывным пробелом перед ними: в начале строки их не бывает (правило тире, [sep-lead]); typograf
-// в остров не берём ([client-deps])
+// тире и «·» — с неразрывным пробелом перед ними: в начале строки их не бывает (правило тире, [sep-lead]); предлоги и
+// частицы в 1–2 буквы (на, со, до, и) — с неразрывным после: в конце строки не висят. typograf в остров не берём
+// ([client-deps])
 /** «… до {0} …» → числа по местам */
 const fill = (t: string, ...v: string[]) => t.replace(/\{(\d)\}/g, (_, i: string) => v[+i] ?? '');
 
@@ -93,12 +94,12 @@ export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = ca
     x.prog !== 'family'
       ? ''
       : x.children >= max
-        ? `, ${max}${NB}и более детей`
+        ? `, ${max}${NB}и${NB}более детей`
         : `, ${x.children}${NB}${plural(x.children, 'ребёнок', 'ребёнка', 'детей')}`;
-  s.ex = `Пример: ${c.label}, ${rubS(x.price)}; взнос ${pctS(x.downPct)}${NB}— ${rubS(r.down)}, кредит ${rubS(r.loan)} на ${yearsS(x.termYears)}${kids}, ${x.insurance ? 'со страхованием жизни' : 'без страхования'}.`;
+  s.ex = `Пример: ${c.label}, ${rubS(x.price)}; взнос ${pctS(x.downPct)}${NB}— ${rubS(r.down)}, кредит ${rubS(r.loan)} на${NB}${yearsS(x.termYears)}${kids}, ${x.insurance ? `со${NB}страхованием жизни` : 'без страхования'}.`;
   // «до X»: budget() от платежа этого расчёта возвращает его же цену с точностью до округления платежа (10 §10.18.4)
   const b = e ? 0 : budgetMln(x.price);
-  s.budget = b ? `Покажу квартиры до ${num(b)}${NB}млн${NB}₽` : '';
+  s.budget = b ? `Покажу квартиры до${NB}${num(b)}${NB}млн${NB}₽` : '';
   const program = two ? 'combo' : x.prog;
   const fam = x.prog === 'family';
   const ctx: LeadContext = {

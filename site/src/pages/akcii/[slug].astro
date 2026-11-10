@@ -1,9 +1,10 @@
 ---
 // T20 «Акция» (20 §20.16, 70 §70.6.3, D54, D83): живёт при end ≥ asOf − 30, затем 301 на /akcii/ (lifecycle, core).
-// H1 = title (без чисел) → строка статуса → section[data-ad="offer"][data-end] «Условия акции»: <dl> (размер первой
-// строкой, полный срок) → Do → Dz → кадр ЖК → «Кто участвует»: tz — 8 лотов + [Выбрать квартиру] (T05 s-terrasoy или
-// T04 + data-carry) + Dz; oy — паркинг; vl — планировки presale, [Сообщить о старте продаж] до salesStart, затем —
-// «Продажи открыты» + [Перезвоните мне] → «Другие акции» после end. ◀ в hero нет (20 §20.2.1). Состояния — D83 в SSR,
+// H1 = title (без чисел) → строка статуса → кадр ЖК (LCP, img[data-lcp]; ≥ 64em — справа от H1) →
+// section[data-ad="offer"][data-end] «Условия акции»: <dl> (размер первой строкой, полный срок) → Do → Dz → «Кто
+// участвует»: tz — 8 лотов + [Выбрать квартиру] (T05 s-terrasoy или T04 + data-carry) + Dz + Dp; oy — паркинг; vl —
+// планировки presale + Dz + Dp, [Сообщить о старте продаж] до salesStart, затем — «Продажи открыты» + [Перезвоните
+// мне] → «Другие акции» после end. ◀ в hero нет (20 §20.2.1). Состояния — D83 в SSR,
 // тексты — 70 §70.6.3–§70.6.4, как у OfferCard: «Начнётся» / «Действует до» / «Акция завершилась»; после конца лоты
 // скрыты. Primary экрана — у бара (< 64em) и у шапки (≥ 64em: ◀ нет, hero-passed с первой отрисовки), поэтому главное
 // действие блока — Secondary, прочие — Tertiary со стрелкой (20 §20.0 п. 1).
@@ -22,7 +23,7 @@ import type { Promo } from '~/types/catalog';
 import { getCatalog } from '~/lib/catalog/load';
 import { publishedOffers, zhkView } from '~/lib/catalog/indexes';
 import { isPublished } from '~/lib/published';
-import { IMG } from '~/lib/images';
+import type { ImgPreset } from '~/lib/images';
 import { url } from '~/lib/routes';
 import { crumbs, meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
@@ -71,13 +72,27 @@ const call = {
   'data-place': 'akcii',
   'data-ctx': JSON.stringify({ label: o.title, zhk: zhk.id }),
 } as const;
+/** с точкой — дословно 70 §70.6.4 п. 2 (T20 с ключом end + 1) */
 const ended = `Акция завершилась ${dateLong(o.end)}.`;
-/** кадр ЖК — в контейнере: sizes по его ширине, не 100vw (поля 16 → 64, предел 1440 — layout.css) */
+/** кадр ЖК в hero — LCP страницы (priority: img[data-lcp], preload, AVIF q45 — 90 §90.15.3). < 37.5em — 3:2 во всю
+ *  колонку до 720w (на DPR ≥ 2,6 1080w весил бы 46–51 КБ при бюджете LCP-ресурса 42, ревью r3 perf P2-2); 37.5–64em —
+ *  21:9 во всю ширину; ≥ 64em — 3:2 в колонке 5/12 справа от H1. sizes — по контейнеру (поля и гаттеры — layout.css) */
 const frame = {
-  ...IMG.heroZhk,
-  name: 'wayFrame',
+  name: 'offerHero',
+  q: 45,
   sizes:
-    '(min-width:98em) 1440px, (min-width:80em) calc(100vw - 128px), (min-width:64em) calc(100vw - 80px), (min-width:37.5em) calc(100vw - 64px), (min-width:24.375em) calc(100vw - 40px), calc(100vw - 32px)',
+    '(min-width:98em) 590px, (min-width:80em) calc((100vw - 152px) * 5 / 12), (min-width:64em) calc((100vw - 104px) * 5 / 12), (min-width:37.5em) calc(100vw - 64px), (min-width:24.375em) calc(100vw - 40px), calc(100vw - 32px)',
+  sources: [
+    { media: '(width < 37.5em)', crop: '3x2', widths: [360, 540, 720] },
+    { media: '(width >= 37.5em) and (width < 64em)', crop: '21x9', widths: [720, 1080, 1440] },
+    { media: '(width >= 64em)', crop: '3x2', widths: [540, 720, 1080] },
+  ],
+} satisfies ImgPreset;
+/** лид vl: вторая фраза — до старта продаж и после (D83); старт уже прошёл на сборке — только «после» */
+const plansLede = {
+  lead: 'Список квартир акции назовёт менеджер со дня старта продаж.',
+  before: 'Пока — планировки 1-й очереди.',
+  after: 'Ниже — планировки 1-й очереди.',
 };
 ---
 
@@ -100,6 +115,9 @@ const frame = {
           </>
         )}
       </p>
+      <div class="way-hero__media" slot="media">
+        <Img id={`${zhk.id}-EXT`} sizes={frame} priority />
+      </div>
     </Hero>
   </Fragment>
   <link rel="stylesheet" href={buyCss} />
@@ -120,9 +138,6 @@ const frame = {
       </div>
     </div>
   </section>
-  <div class="way-frame container">
-    <Img id={`${zhk.id}-EXT`} sizes={frame} />
-  </div>
   {live && (
     <section class="section" aria-labelledby="offer-scope" data-before={o.end}>
       {/* TODO(core): LotCard без catalog.css — D76 [css-set] не даёт его T20 (просьба в inbox/core.md) */}
@@ -143,11 +158,12 @@ const frame = {
         )}
         {scope.kind === 'plans' && (
           <>
-            <SecHead
-              id="offer-scope"
-              title="Какие квартиры участвуют"
-              lede="Список квартир акции назовёт менеджер со дня старта продаж. Пока — планировки 1-й очереди."
-            />
+            <SecHead id="offer-scope" title="Какие квартиры участвуют">
+              <p class="way-sec__lede">
+                {tp(plansLede.lead)} {soonSales && <span data-before={soonSales}>{tp(plansLede.before)}</span>}
+                <span data-after={soonSales ?? undefined}>{tp(plansLede.after)}</span>
+              </p>
+            </SecHead>
             <p class="offer-scope__start">
               {soonSales && <span data-before={soonSales}>{tp(`Старт продаж — ${dateLong(soonSales)}`)}</span>}
               <span data-after={soonSales ?? undefined}>{tp('Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж')}</span>
@@ -157,8 +173,10 @@ const frame = {
                 <PlanCard plan={p} variant="tile" />
               ))}
             </div>
+            {/* цены «от» у планировок — Dz + Dp, как у лотов tz и на T06 */}
             <div class="way-dz">
               <Disclaimer kind="zhk" zhk={zhk.id} />
+              <Disclaimer kind="price" />
             </div>
           </>
         )}

@@ -7,6 +7,8 @@ import { TERMS } from './terms.fixture';
 
 const N = ' ';
 const G = (s: string) => s.replace(/ /g, ' '); // разряды
+/** короткое слово (предлог, частица) и обычный пробел после него — оно повиснет в конце строки */
+const SHORT = /(?:^|[\s«(])[а-яё]{1,2} /u;
 const cfg: CalcConfig = { t: TERMS, texts: CALC_TEXTS, creditor: 'АО «Банк-партнёр» (демо)', label: 'кв. 214, корп. 2' };
 
 describe('calcView', () => {
@@ -24,15 +26,21 @@ describe('calcView', () => {
     expect(s.cr1).toBe(`Кредитор${N}— АО «Банк-партнёр» (демо)`); // 70 §70.4.5: имя; лицензия — в body
     expect([s.sum, s['sum-then']]).toEqual([`Итого${N}— ${G('179 240')}${N}₽/мес`, `первые 15${N}лет, затем ${G('206 857')}${N}₽/мес`]);
   });
-  it('[sep-lead]: перед «—» и «·» — неразрывный пробел (тире не начинает строку)', () => {
+  it('[sep-lead]: перед «—» и «·» — неразрывный пробел (тире не начинает строку); после предлога в 1–2 буквы — тоже', () => {
     for (const x of [
-      { price: 19_450_000, downPct: 20, prog: 'family' },
-      { price: 19_450_000, downPct: 40, prog: 'market' },
-      { price: 60_000_000, downPct: 20, prog: 'family' },
-      { price: 400_000, downPct: 20, prog: 'market' },
-    ] as const)
-      for (const t of Object.values(calcView(cfg, { ...x, termYears: 30, children: 1, insurance: true }).s))
+      { price: 19_450_000, downPct: 20, prog: 'family', children: 1, insurance: true },
+      { price: 19_450_000, downPct: 40, prog: 'market', children: 1, insurance: false },
+      { price: 60_000_000, downPct: 20, prog: 'family', children: 5, insurance: true },
+      { price: 400_000, downPct: 20, prog: 'market', children: 1, insurance: true },
+    ] as const) {
+      const v = calcView(cfg, { ...x, termYears: 30 });
+      for (const t of [...Object.values(v.s), v.live]) {
         expect(t, t).not.toMatch(/ [—·]/u);
+        expect(t, t).not.toMatch(SHORT); // «на / 30 лет», «со / страхованием», «до / 11,7 млн ₽» (ревью r3 design P2-1)
+      }
+    }
+    // ошибки ввода — из calc-texts (тексты острова)
+    for (const t of Object.values(CALC_TEXTS).filter((t): t is string => typeof t === 'string')) expect(t, t).not.toMatch(SHORT);
   });
   it('программа и data-ctx заявки: комбо — по числу договоров, дети — только у семейной', () => {
     const x = { price: 19_450_000, downPct: 20, termYears: 30, prog: 'family', children: 2, insurance: true } as const;
@@ -53,7 +61,7 @@ describe('calcView', () => {
       `первые 15${N}лет, затем ${G('146 897')}${N}₽/мес`,
     ]);
     expect(s.ex).toBe(
-      `Пример: кв. 214, корп. 2, ${G('19 450 000')}${N}₽; взнос 40${N}%${N}— ${G('7 780 000')}${N}₽, кредит ${G('11 670 000')}${N}₽ на 30${N}лет, 1${N}ребёнок, со страхованием жизни.`,
+      `Пример: кв. 214, корп. 2, ${G('19 450 000')}${N}₽; взнос 40${N}%${N}— ${G('7 780 000')}${N}₽, кредит ${G('11 670 000')}${N}₽ на${N}30${N}лет, 1${N}ребёнок, со${N}страхованием жизни.`,
     );
     expect(s.sum).toBe('');
   });
@@ -64,7 +72,7 @@ describe('calcView', () => {
     );
     expect([v.parts, v.budget, v.s.budget]).toEqual([0, 0, '']);
     expect(v.s.issue).toBe(
-      `Лимит программы${N}— ${G('12 000 000')}${N}₽. Чтобы взять весь кредит по программе, увеличьте взнос до ${G('7 450 000')}${N}₽.`,
+      `Лимит программы${N}— ${G('12 000 000')}${N}₽. Чтобы взять весь кредит по${N}программе, увеличьте взнос до${N}${G('7 450 000')}${N}₽.`,
     );
   });
   it('«Покажу квартиры до X» = бюджет от платежа расчёта (10 §10.18.4) с точностью до округления платежа', () => {
@@ -79,7 +87,7 @@ describe('calcView', () => {
       expect(v.budget).toBe(Math.floor(price / 1e5) / 10);
     }
     expect(calcView(cfg, { price: 12_480_000, downPct: 20, termYears: 20, prog: 'market', children: 1, insurance: true }).s.budget).toBe(
-      `Покажу квартиры до 12,4${N}млн${N}₽`,
+      `Покажу квартиры до${N}12,4${N}млн${N}₽`,
     );
   });
 });

@@ -79,6 +79,20 @@
       text-align: center;
     }
   }
+  /* 320–389: подпись ◀ L («Подобрать способ покупки», 18 px) — одной строкой: поля 16 вместо 28 (кит — 28 у всех L) */
+  @media (width < 24.375em) {
+    .way-hero__foot > [data-hero-cta] {
+      padding-inline: var(--space-4);
+    }
+  }
+  /* T20: кадр ЖК сразу под строкой статуса — образ акции в 1Э и LCP (img[data-lcp]); здесь, а не в buy.css: бокс
+     кадра с первой отрисовки (CLS 0) */
+  .way-hero__media {
+    inline-size: 100%;
+    margin-block-start: var(--space-2);
+    overflow: hidden;
+    border-radius: var(--r-card);
+  }
   /* первый блок после hero — с --section-y-lg (30 §30.3.2); здесь, а не в buy.css: геометрия 1Э с первой отрисовки */
   .way-first {
     padding-block-start: var(--section-y-lg);
@@ -120,17 +134,22 @@
     .way-hero__foot {
       margin-block-start: 0;
     }
-    /* T20: H1 и строка статуса — столбцом, hero короче на строку */
+    /* T20: H1 и строка статуса — столбцом слева (7/12), кадр — справа (5/12) по высоте hero */
     .way-hero--t20 {
-      grid-template: none / minmax(0, 1fr);
+      grid-template: auto 1fr / minmax(0, 7fr) minmax(0, 5fr);
+      align-items: start;
       padding-block-end: var(--space-9);
     }
     .way-hero--t20 h1 {
       grid-row: auto;
-      max-inline-size: 18em;
+      max-inline-size: 14em;
     }
     .way-hero--t20 .way-hero__lede {
-      grid-column: auto;
+      grid-column: 1;
+    }
+    .way-hero--t20 .way-hero__media {
+      grid-area: 1 / 2 / span 2;
+      margin: 0;
     }
   }
 }

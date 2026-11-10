@@ -19,6 +19,7 @@ const texts = (w: WayText) =>
       if (b.kind === 'list') return [b.h, b.lede ?? '', b.note ?? '', ...b.items];
       if (b.kind === 'banks') return [b.h, b.lede];
       if (b.kind === 'article') return [b.h, ...b.sections.flatMap((s) => [s.h, ...s.p])];
+      if (b.kind === 'raschet') return [b.note ?? ''];
       return [];
     }),
   ].filter(Boolean);
@@ -81,6 +82,9 @@ describe('тексты 70 §70.14.1 (review: legal)', () => {
     const all = texts(T.rassrochka);
     expect(all).toContain('Рассрочку даёт застройщик жилого комплекса, а не банк.');
     expect(all).toContain('В сданных домах условия рассрочки по ДКП — у менеджера.');
+    // фраза о сданных домах — сноской под расчётом, а не секцией из одной фразы (ревью r3 design P2-8)
+    expect(T.rassrochka.blocks.map((b) => ('h' in b ? b.h : b.kind))).toEqual(['Как это устроено', 'raschet']);
+    expect(T.rassrochka.blocks[1]).toEqual({ kind: 'raschet', note: 'В сданных домах условия рассрочки по ДКП — у менеджера.' });
   });
 });
 

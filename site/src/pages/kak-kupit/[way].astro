@@ -62,10 +62,15 @@ const banks = partnerBanks(cat);
 const lots = w.blocks.some((b) => b.kind === 'lots') ? familyLots(6, cat) : [];
 const t16 = url.facet('pod-semeynuyu-ipoteku');
 const lotsMore = isPublished(t16)
-  ? { href: t16, label: 'Все квартиры под семейную ипотеку' }
+  ? { href: t16, label: 'Квартиры под семейную ипотеку' } // H1 T16 (D85 п. 5): короче — одна строка кнопки на 320–390
   : { href: url.kvartiry(), label: 'Все квартиры' };
 // «до X млн ₽» — цена ([price-attr], D105 п. 3): очереди показанных квартир, Dz «Г» выдачи покрывает их одной строкой
 const lotQueues = [...new Set(lots.map((l) => l.queue.id))].join(' ');
+/** «…и расчёт платежа» → ['…и расчёт ', 'платежа']: последнее слово и стрелка ссылки — неразрывно */
+const lastWord = (s: string) => {
+  const i = s.lastIndexOf(' ');
+  return [s.slice(0, i + 1), s.slice(i + 1)] as const;
+};
 /** первый блок после hero — с --section-y-lg (30 §30.3.2) */
 const first = (i: number) => i === 0 && 'way-first';
 ---
@@ -92,8 +97,10 @@ const first = (i: number) => i === 0 && 'way-first';
               zayavka
             />
           ) : (
-            <InstallmentSection id="raschet" price={price} level={2} heading="Расчёт рассрочки" />
+            <InstallmentSection id="raschet" price={price} level={2} heading="Расчёт рассрочки" zayavka />
           )}
+          {/* сноска под расчётом (rassrochka: «В сданных домах…», 20 §20.15) — не отдельная секция ради одной фразы */}
+          {b.note && <p class="way-raschet__note">{tp(b.note)}</p>}
         </div>
       </div>
     ) : b.kind === 'escrow' ? (
@@ -218,8 +225,13 @@ const first = (i: number) => i === 0 && 'way-first';
                       <p>{tp(p)}</p>
                     ))}
                     {x.more && (
-                      <p>
-                        <a href={x.more.href}>{tp(x.more.text)}</a>
+                      <p class="way-article__more">
+                        <a class="btn btn--tertiary" href={x.more.href}>
+                          {lastWord(tp(x.more.text))[0]}
+                          {/* без пробела между словом и стрелкой: подчёркивание не тянется за слово */}
+                          <!-- prettier-ignore -->
+                          <span class="way-article__tail">{lastWord(tp(x.more.text))[1]}<Icon name="arrow-right" /></span>
+                        </a>
                       </p>
                     )}
                   </section>

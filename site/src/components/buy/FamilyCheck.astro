@@ -85,13 +85,13 @@ const LABEL: Record<FamActionId, string> = {
   {FAM_ORDER.map((name, i) => (
     <fieldset class:list={['fam__q', i === 0 && 'is-on']} data-slot={name}>
       <legend class="fam__legend" tabindex="-1">
-        {Q[name].q}
+        {tp(Q[name].q)}
       </legend>
       <div class:list={['fam__opts', Q[name].a.length > 3 && 'fam__opts--row']}>
         {Q[name].a.map(([value, label, aria]) => (
           <label class="choice">
             <input type="radio" name={`fam-${name}`} value={value} aria-label={aria} />
-            {label}
+            {tp(label)}
             <Icon name="check" />
           </label>
         ))}

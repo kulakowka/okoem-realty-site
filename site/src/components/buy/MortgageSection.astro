@@ -5,6 +5,7 @@
 // head и body только сменой программы. Один на странице: T18 ipoteka, semeynaya-ipoteka, Г1 (content), <Raschet> лота.
 // В печати секция скрыта — вместо неё строка CalcPrint (70 §70.15.5).
 import Disclaimer from '../ui/Disclaimer.astro';
+import Icon from '../ui/Icon.astro';
 import CalcPrint from './CalcPrint.astro';
 import { calcMortgage, type MortgageInput, type Prog } from '~/lib/mortgage';
 import { mortgageDisclosure } from './disclosure';
@@ -13,6 +14,7 @@ import { calcView, type CalcConfig, type CalcIsland } from './calc-view';
 import { CALC_TEXTS } from './calc-texts';
 import { rubS } from './fmt';
 import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
 
 interface Props {
   /** цена по умолчанию (T18) или цена лота */
@@ -135,8 +137,15 @@ const ranges = [
             name={`${uid}price`}
             inputmode="numeric"
             autocomplete="off"
+            aria-describedby={`${uid}m-price-err`}
             value={rubS(price).slice(0, -2)}
           />
+          {/* вне 1–500 млн (10 §10.18.2): расчёт держит последнюю верную цену, остров ставит полю aria-invalid —
+              строку показывает кит (.field__err), её же озвучивает aria-live */}
+          <p class="field__err" id={`${uid}m-price-err`} data-slot="price-err">
+            <Icon name="triangle-alert" />
+            {tp('Цена — от 1 до 500 млн ₽')}
+          </p>
         </div>
       )}
       {ranges.map((g) => (
@@ -194,22 +203,24 @@ const ranges = [
         </p>
         <p class="vh" aria-live="polite" data-slot="live"></p>
       </div>
+      {/* 20 §20.15: [Подобрать программу] — кнопка (Secondary: Primary экрана — у бара и шапки), «Покажу квартиры до X» —
+          ссылка (Tertiary со стрелкой); вне .calc__res */}
       {(budgetLink || zayavka) && (
         <div class="calc__act">
+          {zayavka && (
+            <a class="btn btn--secondary calc__main" href="#zayavka" data-place="kak-kupit" data-ctx={ctx}>
+              Подобрать программу
+            </a>
+          )}
           {budgetLink && (
             <a
-              class="btn btn--secondary calc__opt"
+              class="btn btn--tertiary calc__budget"
               href={url.kvartiry()}
-              data-slot="budget"
               data-carry={JSON.stringify({ price: `-${budget}` })}
               hidden={!budget}
             >
-              {s.budget}
-            </a>
-          )}
-          {zayavka && (
-            <a class="btn btn--secondary" href="#zayavka" data-place="kak-kupit" data-ctx={ctx}>
-              Подобрать программу
+              <span data-slot="budget">{s.budget}</span>
+              <Icon name="arrow-right" />
             </a>
           )}
         </div>

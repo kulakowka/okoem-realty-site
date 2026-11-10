@@ -1,7 +1,9 @@
 // <installment-calc> (§7.3 Ж, intent, ≤ 2,5 КБ br; 70 §70.5): график рассрочки на вводе, тексты — inst-view.ts (как SSR).
 // Смена ЖК — новый предел срока и раскрытие очереди (head, body) из <template data-slot> секции; нетронутые поля
 // (взнос, срок, цена) берут значения очереди — минимум взноса, max срока и «от», тронутые только приводим к пределам
-// (ревью r2 spec P2-9). После паузы ввода — озвучка и параметр визита calc_change (80 §80.14, событие `param`).
+// (ревью r2 spec P2-9). После паузы ввода — озвучка и параметр визита calc_change (80 §80.14, событие `param`). Цена вне
+// 1–500 млн — как у <mortgage-calc>: расчёт держит последнюю верную, полю — aria-invalid (строка .field__err кита), в
+// aria-live — её текст. data-ctx «Обсудить рассрочку →» — по вводу.
 import type { Step } from '~/lib/installment';
 import { instView, type InstConfig } from '../inst-view';
 import { NB, monthsS, num } from '../fmt?inst';
@@ -42,12 +44,21 @@ class InstallmentCalc extends HTMLElement {
       },
       o,
     );
-    // цена — разрядами после ввода (расчёт уже сделал input)
+    // цена — разрядами после ввода (расчёт уже сделал input): пустая — последняя верная; вне 1–500 млн — как введена,
+    // с ошибкой у поля и в aria-live (ввод окончен — меньше 1 млн тоже ошибка)
     this.addEventListener(
       'change',
       (e) => {
         const f = this.#el('price');
-        if (f && e.target === f) f.value = num(this.#price);
+        if (f && e.target === f) {
+          const raw = this.#num(f.value);
+          f.value = num(raw || this.#price);
+          // ошибка — полю и (пересчётом без параметра визита) в aria-live после паузы
+          if (raw && raw !== this.#price) {
+            f.ariaInvalid = 'true';
+            this.#update(false);
+          }
+        }
       },
       o,
     );
@@ -85,8 +96,12 @@ class InstallmentCalc extends HTMLElement {
       if (price && q.from && fresh('price')) price.value = num(q.from);
       this.#qi = qi;
     }
-    const raw = this.#num(this.#el('price')?.value);
-    if (raw >= PRICE[0] && raw <= PRICE[1]) this.#price = raw;
+    const f = this.#el('price');
+    const raw = this.#num(f?.value);
+    const ok = raw >= PRICE[0] && raw <= PRICE[1];
+    // ошибка у поля: верная цена снимает её сразу, больше 500 млн — ставит сразу, меньше 1 млн — на change
+    if (ok) this.#price = raw;
+    if (f && (ok || raw > PRICE[1])) f.ariaInvalid = `${!ok}`;
     const x = {
       price: this.#price,
       downPct: Number(down.value),
@@ -109,9 +124,16 @@ class InstallmentCalc extends HTMLElement {
       p.value = +el.value - +el.min;
     }
     for (const s of ['pay', 'per', 'down', 'rest', 'last', 'date', 'ex'] as const) text(s, v[s]);
+    const z = this.querySelector<HTMLElement>('[data-ctx]');
+    if (z) z.dataset.ctx = v.ctx;
     clearTimeout(this.#timer);
     this.#timer = window.setTimeout(() => {
-      text('live', `${v.pay} ${v.per}, последний платёж ${v.last}${NB}— не позднее ${v.date}`);
+      text(
+        'live',
+        f?.ariaInvalid == 'true'
+          ? this.querySelector('[data-slot="price-err"]')!.textContent!
+          : `${v.pay} ${v.per}, последний платёж ${v.last}${NB}— не${NB}позднее ${v.date}`,
+      );
       if (save) document.dispatchEvent(new CustomEvent('param', { detail: { name: 'calc_change', value: { program: 'installment' } } }));
     }, 400);
   }

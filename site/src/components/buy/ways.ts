@@ -42,7 +42,8 @@ export type WayBlock =
     }
   | { kind: 'list'; h: string; lede?: string; items: string[]; note?: string }
   | { kind: 'banks'; h: string; lede: string }
-  | { kind: 'raschet' }
+  /** note — сноска под расчётом, вне [data-ad] (rassrochka: «В сданных домах…», 20 §20.15) */
+  | { kind: 'raschet'; note?: string }
   | { kind: 'escrow' }
   | { kind: 'lots' }
   | { kind: 'article'; h: string; sections: Sub[]; sources: Source[] };
@@ -387,12 +388,8 @@ export const WAY_TEXT = (): Record<Way, WayText> => ({
           'За просрочку платежа ДДУ предусматривает неустойку — подробно в условиях расчёта ниже.',
         ],
       },
-      { kind: 'raschet' },
-      {
-        kind: 'text',
-        h: 'Если дом уже сдан',
-        p: ['В сданных домах условия рассрочки по ДКП — у менеджера.'],
-      },
+      // «Если дом уже сдан» — сноской под расчётом, а не секцией из одной фразы (ревью r3 design P2-8; текст 70 §70.14.1)
+      { kind: 'raschet', note: 'В сданных домах условия рассрочки по ДКП — у менеджера.' },
     ],
     faq: [17, 39],
     final: { form: 'callback', heading: 'Обсудить рассрочку', context: { purchase: 'installment' } },
