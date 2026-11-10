@@ -1,9 +1,10 @@
-// Hero-видео V1 (SPEC §6.1, D39, 40 §40.9): только T01 ≥ 64em, только по клику ▶; до клика, < 64em и при `reduce` —
-// 0 запросов `/video/`; кнопка 44 × 44 с `aria-pressed`, ⏸ останавливает (2.2.2); файлы отдаются Range → 206.
-import { readdirSync } from 'node:fs';
+// Hero-видео V1 (SPEC §6.1, D39, 40 §40.9): только T01 ≥ 64em, только по клику ▶; до клика, < 64em, при `reduce`,
+// `saveData` и 2g/3g — ни кнопки, ни запросов `/video/`; кнопка 44 × 44 с `aria-pressed`, ⏸ останавливает (2.2.2);
+// 3 цикла → кроссфейд в `<picture>` и пауза; файлы отдаются Range → 206.
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures.ts';
-import { DIST, need, needAttached, only, visit } from './helpers.ts';
+import { DIST, need, needAttached, only, visit, waitsFor } from './helpers.ts';
 
 const videoReqs = (page: import('@playwright/test').Page) => {
   const out: string[] = [];
@@ -32,13 +33,27 @@ test('≥ 64em: до клика 0 запросов; ▶ — играет, ⏸ �
   await expect.poll(() => page.locator('hero-video video').evaluate((v: HTMLVideoElement) => v.paused), { timeout: 3_000 }).toBe(true);
 });
 
+/** navigator.connection до скриптов страницы (Network Information API: Chrome) */
+const connection = (page: import('@playwright/test').Page, c: { saveData: boolean; effectiveType: string }) =>
+  page.addInitScript((v) => {
+    Object.defineProperty(Navigator.prototype, 'connection', {
+      configurable: true,
+      get: () => ({ ...v, addEventListener() {}, removeEventListener() {} }),
+    });
+  }, c);
+
 for (const [name, setup] of [
   ['< 64em', 'narrow'],
   ['prefers-reduced-motion: reduce', 'reduce'],
+  ['saveData', 'save'],
+  ['effectiveType 3g', '3g'],
+  ['effectiveType 2g', '2g'],
 ] as const)
   test(`${name}: ни кнопки, ни запросов /video/`, async ({ page }, info) => {
     only(info, setup === 'narrow' ? 'chromium-412' : 'chromium-1440');
     if (setup === 'reduce') await page.emulateMedia({ reducedMotion: 'reduce' });
+    if (setup === 'save') await connection(page, { saveData: true, effectiveType: '4g' });
+    if (setup === '3g' || setup === '2g') await connection(page, { saveData: false, effectiveType: setup });
     const reqs = videoReqs(page);
     await visit(page, 'T01');
     await needAttached(page, 'hero-video', 'нет hero-video — V1 нет или T01 не сдан');
@@ -46,6 +61,22 @@ for (const [name, setup] of [
     await expect(page.locator('hero-video button')).toBeHidden();
     expect(reqs).toEqual([]);
   });
+
+test('3 цикла → кроссфейд в <picture> и пауза (40 §40.9.3)', async ({ page }, info) => {
+  only(info, 'chromium-1440');
+  test.setTimeout(90_000);
+  await visit(page, 'T01');
+  await needAttached(page, 'hero-video', 'нет hero-video — V1 нет в манифесте или T01 не сдан');
+  const btn = await need(page, 'hero-video button[aria-pressed]');
+  await btn.click();
+  await expect(page.locator('hero-video')).toHaveClass(/\bis-on\b/, { timeout: 10_000 });
+  // ускорение ×16: три цикла петли за секунды; остров считает циклы по скачку currentTime назад
+  await page.locator('hero-video video').evaluate((v: HTMLVideoElement) => (v.playbackRate = 16));
+  await expect(page.locator('hero-video'), 'после 3 циклов — кроссфейд в постер').not.toHaveClass(/\bis-on\b/, { timeout: 60_000 });
+  await expect(btn).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => page.locator('hero-video video').evaluate((v: HTMLVideoElement) => v.paused), { timeout: 5_000 }).toBe(true);
+  await expect(page.locator('hero-video picture img').first()).toBeVisible();
+});
 
 test('файлы /video/*.mp4 — Range → 206', async ({ request }, info) => {
   only(info, 'chromium-1440');
@@ -55,7 +86,10 @@ test('файлы /video/*.mp4 — Range → 206', async ({ request }, info) => {
   } catch {
     /* каталога нет */
   }
-  test.skip(!files.length, `в ${DIST}/video нет mp4 — V1 не сдан (media)`);
+  // страница ссылается на /video/, а файлов нет — провал; ссылок нет — V1 ещё не в сборке (media)
+  if (!files.length && /\/video\/v1\./.test(readFileSync(join(DIST, 'index.html'), 'utf8')))
+    throw new Error(`главная ссылается на /video/v1.*, а в ${DIST}/video нет mp4`);
+  waitsFor(!files.length, `V1 в сборке (${DIST}/video нет mp4, media)`);
   for (const f of files) {
     const r = await request.get(`/video/${f}`, { headers: { Range: 'bytes=0-1023' } });
     expect(r.status(), f).toBe(206);

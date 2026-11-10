@@ -3,7 +3,7 @@
 // FamilyCheck fit → `#prog=family&children=N` в калькулятор, not_fit → рыночная. Числа — эталоны vitest buy.
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { exists, need, only, visit } from './helpers.ts';
+import { need, notDelivered, only, requirePage, visit } from './helpers.ts';
 
 test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440', 'webkit-iphone'));
 
@@ -21,7 +21,7 @@ test('семейная, 2 детей → hash и «Покажу квартиры
   await expect(budget).toHaveText(/Покажу квартиры до\s+[\d,]+\s*млн/);
   const carry = JSON.parse((await budget.getAttribute('data-carry')) ?? '{}') as { price?: string };
   expect(carry.price, 'data-carry {price: "-X"}').toMatch(/^-\d+/);
-  test.skip(!(await exists(page, '/kvartiry/')), '/kvartiry/ нет в сборке — T15 не сдан');
+  await requirePage(page, '/kvartiry/');
   await budget.click();
   await expect(page).toHaveURL(/\/kvartiry\/\?(?:.*&)?price=/, { timeout: 10_000 });
 });
@@ -34,11 +34,35 @@ test('hash состояния: заход с #prog=family&children=3 — SSR-з�
   await expect(calc.locator('[name$="children"][value="3"]')).toBeChecked();
 });
 
+test('заход с #prog=: калькулятор просыпается без сдвига раскладки (CLS без ввода ≤ 0,01)', async ({ page }) => {
+  // ревью core r2: L1 будит mortgage-calc при заходе с hash — остров меняет высоту после загрузки (просьба buy)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __cls: number };
+    w.__cls = 0;
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
+        if (!e.hadRecentInput) w.__cls += e.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await visit(page, 'T18:semeynaya-ipoteka', { hash: '#prog=family&children=3' });
+  const calc = await need(page, 'mortgage-calc');
+  // L1 будит остров сам; иначе — намерение наведением и фокусом (не дискретный ввод: hadRecentInput не ставят)
+  await page.waitForTimeout(1_500);
+  if (!(await page.evaluate(() => !!customElements.get('mortgage-calc')))) {
+    await calc.hover();
+    await calc.locator('input[type="range"]').first().focus();
+  }
+  await expect(calc.locator('[name$="children"][value="3"]')).toBeChecked();
+  await page.waitForTimeout(1_000);
+  const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+  expect(cls, 'CLS без ввода после пробуждения по hash').toBeLessThanOrEqual(0.01);
+});
+
 test('комбо: семейная при цене выше лимита — два договора, ПСК у каждого', async ({ page }) => {
   await visit(page, 'T18:semeynaya-ipoteka', { hash: '#prog=combo' }); // combo — вкладка «Семейная», комбо включается само
   const calc = await need(page, 'mortgage-calc');
   const price = calc.locator('input[name$="price"]');
-  test.skip(!(await price.count()), 'поля цены нет — калькулятор лота');
+  if (!(await price.count())) notDelivered(page.url(), 'mortgage-calc: нет поля цены');
   await price.fill('20000000'); // кредит 16 млн: семейная до лимита + рыночная на остаток (D85)
   await price.press('Tab');
   await expect(calc.locator('[data-slot="k1"]')).toBeVisible();

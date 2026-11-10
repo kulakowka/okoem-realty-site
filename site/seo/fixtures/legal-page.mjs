@@ -23,14 +23,34 @@ export function legalFixture() {
       q('tz-2', 'tz', 2, 'sale', 'ООО «СЗ „Окоём Затон“»', 'Тихий затон'),
       q('sg-1', 'sg', 1, 'built', 'ООО «СЗ „Окоём Гряда“»', 'Сосновая гряда', { number: '50-00-000101-2022', date: '2022-12-20' }),
       q('vl-1', 'vl', 1, 'presale', 'ООО «СЗ „Окоём Луг“»', 'Высокий луг'),
+      q('oy-1', 'oy', 1, 'sale', 'ООО «СЗ „Окоём Яр“»', 'Ольховый яр'),
     ].map((x) => [x.id, x]),
   );
   return {
     asOf: '2026-11-01',
     queues,
     concept: new Set(['vl-2']),
+    presale: new Set(['vl-1']),
     conceptBuildings: new Set(['vl-k4']),
     conceptLots: new Set(['vl-k4-1']),
+    presaleLots: new Set(['vl-k1-1']),
+    /** очередей у ЖК всего, с concept: у ВЛ vl-2 — «1-я очередь» в Dz */
+    projectPhases: new Map([
+      ['tz', 2],
+      ['sg', 1],
+      ['vl', 2],
+      ['oy', 1],
+    ]),
+    lotQueue: new Map([
+      ['tz-k4-118', 'tz-2'],
+      ['sg-k2-25', 'sg-1'],
+      ['vl-k1-1', 'vl-1'],
+    ]),
+    planQueues: new Map([
+      ['tz-3e-72m', new Set(['tz-1', 'tz-2'])],
+      ['vl-3e-64m', new Set(['vl-1'])],
+      ['sg-5e-148m', new Set(['sg-1'])],
+    ]),
     zhk: new Map([
       ['tihiy-zaton', { id: 'tz', slug: 'tihiy-zaton', name: 'Тихий затон', queueIds: ['tz-1', 'tz-2'], presale: false }],
       ['sosnovaya-gryada', { id: 'sg', slug: 'sosnovaya-gryada', name: 'Сосновая гряда', queueIds: ['sg-1'], presale: false }],
@@ -54,19 +74,34 @@ export function legalFixture() {
         end: '2027-03-01',
         organizer: 'ООО «СЗ „Окоём Затон“»',
         conditions: 'Скидка 5 % от цены квартиры с террасой в ЖК «Тихий затон» при подписании ДДУ в срок акции.',
+        value: 5,
+      },
+      {
+        id: 'vl-pervye-20',
+        title: 'Скидка на первые квартиры «Высокого луга»',
+        seoTitle: 'Скидка на первые квартиры',
+        start: '2026-11-14',
+        end: '2026-12-15',
+        organizer: 'ООО «СЗ „Окоём Луг“»',
+        conditions: 'Скидка 3 % от цены на 20 квартир 1-й очереди ЖК «Высокий луг» из списка акции.',
+        value: 3,
       },
     ],
     agent: AGENT,
-    developers: ['ООО «СЗ „Окоём Затон“»', 'ООО «СЗ „Окоём Гряда“»', 'ООО «СЗ „Окоём Луг“»'],
-    reference: [10_000_000, 2_000_000, 3_000_000, 728_921.9],
+    developers: ['ООО «СЗ „Окоём Затон“»', 'ООО «СЗ „Окоём Гряда“»', 'ООО «СЗ „Окоём Луг“»', 'ООО «СЗ „Окоём Яр“»'],
+    reference: [10_000_000, 2_000_000, 3_000_000, 728_921.9, 500_000],
     manifest: {
       file: 'fixture',
       frames: {
         'tz-EXT': { ai: true, alt: 'ИИ-визуализация: дома у воды', kind: 'ext' },
         'tz-EXT~4x3': { ai: true, alt: 'ИИ-визуализация: дома у воды', kind: 'ext' },
+        'tz-BUILD-1': { ai: true, alt: 'ИИ-изображение: стройка', kind: 'build' },
         'okoem-team': { ai: false, alt: 'Команда', kind: 'photo' },
       },
     },
+    /** заглушки чужих зон (D125): loadStubs() рабочей копии; в фикстуре — нет */
+    stubs: [],
+    root: undefined,
   };
 }
 
@@ -89,7 +124,7 @@ export function form(id = 'viewing', o = {}) {
 <a href="/pravovaya-informaciya/soglasie-pd/" target="_blank" rel="noopener">Текст согласия ↗</a></div>
 <div class="consent"><label><input type="checkbox" name="consent_ad"${adReq}> Даю согласие получать рекламу и предложения по телефону, в СМС, письмах и мессенджере</label>
 <a href="/pravovaya-informaciya/soglasie-reklama/" target="_blank" rel="noopener">Текст согласия ↗</a></div>
-${id === 'partner' ? '<label><input type="checkbox" name="clientConsent" required> Клиент разрешил передать его имя и телефон для фиксации</label>' : ''}
+${id === 'partner' ? `<label><input type="checkbox" name="clientConsent" required> Клиент разрешил передать его имя и телефон ${AGENT} для фиксации</label>` : ''}
 <button type="submit">Записаться на показ</button>
 <p>Как мы обрабатываем данные — в <a href="/pravovaya-informaciya/politika/" target="_blank" rel="noopener">Политике</a></p>
 <p class="disclaimer" data-disclaimer="demo">Это демо: заявка никуда не уйдёт.</p>
@@ -122,3 +157,26 @@ export const zhkMain = (extra = '') => `<section class="hero"><h1>ЖК «Тих�
 <p><span data-price data-queue="tz-1 tz-2">от 11,8 млн ₽</span> · <span data-count data-queue="tz-1 tz-2">612 в продаже</span></p>
 ${DZ_TZ}${imgAi()}</section>
 <section><h2>Запись на показ</h2>${form('viewing')}</section>${extra}`;
+
+/**
+ * Страница акции T20 tz-terrasy-5 (70 §70.6.3): H1 = title → срок → <dl> → организатор → conditions → offer → Dz
+ * @param {{ h1?: string, term?: string, dl?: string }} [o]
+ */
+export const t20Main = ({
+  h1 = 'Скидка на квартиры с террасой в «Тихом затоне»',
+  term = 'Действует до 1 марта 2027 года',
+  dl = undefined,
+} = {}) =>
+  `<section><h1>${h1}</h1><p>${term}</p>
+<dl>${dl ?? '<dt>Размер</dt><dd>5 % от цены квартиры</dd><dt>Срок</dt><dd>с 1 ноября 2026 года по 1 марта 2027 года</dd><dt>Организатор</dt><dd>ООО «СЗ „Окоём Затон“»</dd>'}</dl>
+<p>Скидка 5 % от цены квартиры с террасой в ЖК «Тихий затон» при подписании ДДУ в срок акции.</p>
+<section data-ad="offer" data-end="2027-03-01"><p class="disclaimer" data-disclaimer="offer">Срок акции — с 1 ноября 2026 года по 1 марта 2027 года включительно.</p></section>
+${DZ_TZ}</section>`;
+
+/**
+ * Mortgage-блок по канону 70 §70.4.2: head (.ad-psk), поля, body (две .ad-warn)
+ * @param {{ head?: string, body?: string, attrs?: string, tag?: string }} [o]
+ */
+export const raschet = ({ head = undefined, body = undefined, attrs = 'id="raschet" data-ad="mortgage"', tag = 'section' } = {}) =>
+  `<${tag} ${attrs}><h3>Ипотека</h3>${head ?? '<div class="disclaimer ad-head"><p class="ad-psk">Полная стоимость кредита — 4,500–13,366 % годовых.</p></div>'}` +
+  `${body ?? '<div class="disclaimer ad-body"><p>Кредитор — АО «Банк-партнёр» (демо).</p><p class="ad-warn">Изучите все условия кредита (займа): они приведены в этом блоке.</p><p class="ad-warn">Оценивайте свои финансовые возможности и риски.</p></div>'}</${tag}>`;

@@ -1,8 +1,9 @@
 /* Генплан T10 инлайн (`<GenplanSvg variant="full">`, 30 §30.14.2, 40 §40.7.4): классы plan-gp-* из lib/plan/genplan.ts.
-   Корпус в продаже — <a>: chalk-200 + 1,5 ink-800, hover — pine-50 + 2 pine-700 (цвет за --dur-2, толщина
-   мгновенно), фокус — ещё кольцо 3 px pine-700 снаружи (копия контура .plan-gp-f, §6.2); продан — sold-100 без
-   ссылки; ТХ — cedar-100 (проданный — sold-100); очередь concept — пунктир и фраза D10. Подсветка из списка
-   (<genplan-map>, lot) — класс is-active у <a>, как hover. Импорт — у страницы T10 (critical, 60 §60.7). */
+   Корпус в продаже — <a>: chalk-200 + 1,5 ink-800, hover (мышью) — pine-50 + 2 pine-700 (цвет за --dur-2, толщина
+   мгновенно), фокус — ещё кольцо 3 px ink-900 снаружи (копия контура .plan-gp-f, §6.2, 30 §30.6); продан — sold-100
+   со штриховкой без ссылки; ТХ — cedar-100 (проданный — sold-100, бронь — status-warn-bg, обе со штриховкой);
+   очередь concept — пунктир и фраза D10. Подсветка из списка (<genplan-map>, lot) — класс is-active у <a>, как hover.
+   Импорт — у страницы T10 (critical, 60 §60.7). */
 /* порядок слоёв каркаса (reset.css) — первой строкой: файл может оказаться на странице раньше Base */
 @layer reset, tokens, base, layout, components, utilities;
 @import './map.css';
@@ -70,17 +71,25 @@
     fill: var(--sold-100);
     stroke: var(--stone-600);
   }
+  /* штриховка проданного и брони ТХ (узор …-x; 40 §40.7.4, 30 §30.3.3) */
+  .plan-gp-hl {
+    stroke: var(--stone-500);
+  }
+  .plan-gp-hx {
+    stroke: none;
+    pointer-events: none;
+  }
+  .plan-gp-u--res {
+    fill: var(--status-warn-bg);
+  }
   .plan-gp-sec {
     fill: none;
     stroke: var(--ink-800);
     stroke-width: 0.75px;
   }
-  /* КПП — точка: круглый конец нулевого штриха */
-  .plan-gp-gate {
-    fill: none;
-    stroke: var(--ink-800);
-    stroke-width: 7px;
-    stroke-linecap: round;
+  /* въезд — стрелка 12 px внутрь по проезду; ≥ 600 — подпись «Въезд» в .plan-gp-names (ревью plans r1 P2-4) */
+  .plan-gp-gate path {
+    fill: var(--ink-800);
   }
 
   .plan-gp-lead {
@@ -88,15 +97,12 @@
     stroke: var(--ink-800);
     stroke-width: 1px;
   }
-  /* пин корпуса (< 600) и подпись «К2 · 12 свободно» (≥ 600) — отдельные группы, место — lib/plan/markers.ts */
+  /* пин корпуса (< 600; у проданного нет) и подпись «К2 · 12 свободно» (≥ 600) — отдельные группы, место —
+     lib/plan/markers.ts */
   .plan-gp-k circle {
     fill: var(--chalk-0);
     stroke: var(--ink-800);
     stroke-width: 1.5px;
-  }
-  .plan-gp-k--sold circle {
-    fill: var(--sold-100);
-    stroke: var(--stone-600);
   }
   .plan-gp-k--sold text {
     fill: var(--stone-700);
@@ -140,21 +146,38 @@
     fill: none;
     stroke: none;
   }
-  .plan-gp-a:is(:hover, :focus-visible, .is-active) :is(.plan-gp-b, .plan-gp-u) {
+  /* подсветка: фокус, is-active (список, lot) и hover — только мышью (30 §30.6; ревью plans r2 P2-2: на телефоне
+     после тапа и возврата корпус залипал подсвеченным) */
+  .plan-gp-a:is(:focus-visible, .is-active) :is(.plan-gp-b, .plan-gp-u) {
     fill: var(--pine-50);
     stroke: var(--pine-700);
     stroke-width: 2px;
   }
-  .plan-gp-a:is(:hover, :focus-visible, .is-active) :is(.plan-gp-k circle, .plan-gp-pill) {
+  .plan-gp-a:is(:focus-visible, .is-active) :is(.plan-gp-k circle, .plan-gp-pill) {
     stroke: var(--pine-700);
     stroke-width: 2px;
   }
-  .plan-gp-a:is(:hover, :focus-visible, .is-active) text {
+  .plan-gp-a:is(:focus-visible, .is-active) text {
     fill: var(--pine-700);
   }
-  /* фокус: кольцо 8 px под фигурой — снаружи видно ≈ 3 px, край фигуры chalk-0; пин и плашка — рамка 3 px */
+  @media (hover: hover) and (pointer: fine) {
+    .plan-gp-a:hover :is(.plan-gp-b, .plan-gp-u) {
+      fill: var(--pine-50);
+      stroke: var(--pine-700);
+      stroke-width: 2px;
+    }
+    .plan-gp-a:hover :is(.plan-gp-k circle, .plan-gp-pill) {
+      stroke: var(--pine-700);
+      stroke-width: 2px;
+    }
+    .plan-gp-a:hover text {
+      fill: var(--pine-700);
+    }
+  }
+  /* фокус: кольцо 8 px ink-900 под фигурой — снаружи видно ≈ 3 px (30 §30.6: SVG-ссылки — ink-900 3), край фигуры
+     chalk-0; пин и плашка — рамка 3 px */
   .plan-gp-a:focus-visible .plan-gp-f {
-    stroke: var(--pine-700);
+    stroke: var(--ink-900);
     stroke-width: 8px;
   }
   .plan-gp-a:focus-visible :is(.plan-gp-b, .plan-gp-u) {
