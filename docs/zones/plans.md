@@ -505,6 +505,7 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 | `vitest run src/lib/plan` | ✅ 9 файлов · 1 557 (было 1 443): новый `axe.test` 38, `genplan.test` +22 (чужие фигуры на всех ступенях, превью, линейка, въезд, локация 12 px, офис), `floor.test` +5 (presale, регистр, имя схемы, 1,16), `webkit.test` +53 (бокс 440, круги номеров), `labels.test` (круг ⊂ помещение) |
 | stylelint · prettier | ✅ 0 · файлы зоны отформатированы |
 | Бюджеты | план инлайн ≤ 117 узлов (L27/1), ≤ 2,75 КБ br; генплан инлайн 56–204 узла (СГ — было 248), ≤ 3,41 КБ br, файлы ≤ 3,57 КБ; локация 102–108 узлов, ≤ 2,19 КБ, файлы ≤ 2,71 КБ; схема `tz-k4-118` 43 узла, 0,65 КБ; CSS br: plan 3,49 · genplan 1,67 · location 1,43 · map 1,02 КБ |
+| `accept` (через `slot.sh`) | ✅ зелёный, 447 с: check 0/0/0 (360), lint — только 6 известных core, contrast 36, lint-styles, lint-content, unit 3 069 / 3 072 (3 skip, 83 файла), zone-guard, contract src и dist (пути §7.3 З), build (3 страницы), html-validate, budget, url-lock, media, glyphs; △ — только предупреждения чужих гейтов и известные e2e (27, `dialogs.spec` и др.) |
 | Глазами (Chrome, harness в scratchpad) | схемы этажа и блоков 288 / 328 / 755 (текущая, hover, фокус клавиатурой, presale vl-t1); генпланы СГ 288 / 360 / 704 / 1104, ТЗ 360 / 704, ВЛ 704; превью 5 ЖК в 288 × 206 (dpr 4 у СГ) и файлы корпусов ТЗ К6, СГ Д7 в 296 × 160; локация ВЛ 390 / 704 и файлы ВЛ и портфеля; планы L36, L29, L27, L39, T04, L08, L12, L25, L26, L07 в боксах 288 / 328 / 440 / 755; PNG L39, L03 |
 
 ### Входящие (ревью r1, 10.11)
@@ -520,3 +521,5 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 |---|---|
 | core | решения по отклонениям (ступени `--plan-k`, круг 18, прежние вопросы r1/r2), `genplan --check` в prebuild (`.builds/inbox/core.md`) |
 | lot | T10: строка «Въезд» в HTML-списке генплана (необязательно, стрелка и подпись ≥ 600 — на схеме); схема этажа T08 — новый вид текущей и hover, подпись не меняется (`.builds/inbox/lot.md`) |
+
+- accept 2026-11-10 13:09 · `10c664d` · verify --zone plans: ✅ зелёный (dist-report/verify.md)
