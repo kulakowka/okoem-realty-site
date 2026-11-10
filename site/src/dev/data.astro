@@ -12,6 +12,7 @@ import { tp } from '~/lib/typograf';
 import {
   buildingLine,
   buildingsOf,
+  chipOffers,
   companyFacts,
   constructionOf,
   docViews,
@@ -25,7 +26,7 @@ import {
   zhkView,
 } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
-import { zhkStage } from '~/lib/catalog/status';
+import { promoChips, zhkStage } from '~/lib/catalog/status';
 import { PROJECT_IDS } from '~/types/catalog';
 import { BY_PRICE, RATES } from '../../scripts/catalog/calc/etalons';
 import { mortgage, pskRange } from '../../scripts/catalog/calc/ref';
@@ -206,6 +207,7 @@ const docs = docViews();
             <th scope="col">Договор</th>
             <th scope="col">Документ</th>
             <th scope="col">Ввод</th>
+            <th scope="col">Аккредитация</th>
           </tr>
         </thead>
         <tbody>
@@ -216,11 +218,22 @@ const docs = docViews();
               <td>{q.contract === 'ddu' ? 'ДДУ' : 'ДКП'}</td>
               <td>{tp(q.rns ? `РНС № ${q.rns.number}` : `РВЭ № ${q.rve?.number ?? '—'}`)}</td>
               <td>{tp(q.rve ? dateText(q.rve.date) : quarterText(q.readyQuarter))}</td>
+              <td>{tp(q.accreditation.map((a) => `${a.name} — ${dateText(a.date)}`).join('; ') || '—')}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  </section>
+
+  <section class="section container site-list">
+    <SectionHeader title="Акции — пара чипов" lede="До старта и со старта (D83): в SSR обе формы, L0 показывает нужную" />
+    <ul>
+      {chipOffers().map((o) => {
+        const c = promoChips(o);
+        return <li>{tp(`${o.title}: «${c.before}» → «${c.after}», старт ${dateText(c.start)}`)}</li>;
+      })}
+    </ul>
   </section>
 
   <section class="section container site-list">

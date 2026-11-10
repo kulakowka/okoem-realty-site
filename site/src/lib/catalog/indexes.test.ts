@@ -13,6 +13,8 @@ import {
   familyLimitPrice,
   feedDescription,
   fromLabel,
+  activeOffers,
+  chipOffers,
   getQueueLegal,
   landings,
   lotView,
@@ -25,6 +27,7 @@ import {
   poiOf,
   premisesOf,
   publishedOffers,
+  quizBuckets,
   sameLayoutOtherFloors,
   similar,
   similarPlans,
@@ -32,7 +35,8 @@ import {
   zhkFacts,
   zhkView,
 } from './indexes.ts';
-import { viewLine } from './status.ts';
+import { promoChips, viewLine } from './status.ts';
+import { outdoorPart } from '../pricing.ts';
 
 const cat = loadCatalog(legendAt(ANCHOR));
 const sp = (s: string) => s.replace(/[  ]/g, ' ');
@@ -160,8 +164,57 @@ describe('цены и счётчики — одна правда', () => {
     expect(o.length).toBeLessThanOrEqual(8);
     expect(o.every((x) => x.floorPlanId === l.floorPlanId && x.id !== l.id)).toBe(true);
   });
-  it('акции: T20 — при end ≥ asOf − 30', () => {
+  it('похожие (T08 блок 6): своим расчётом у всех лотов со страницей — ± 15 % площади, ± 20 % цены, ближе по цене', () => {
+    const pages = cat.lots.filter(isUnit).filter((u) => u.hasPage);
+    const want = (me: (typeof pages)[number]) =>
+      pages
+        .filter((u) => u.projectId === me.projectId && u.id !== me.id)
+        .filter((u) => Math.abs(u.area / me.area - 1) <= 0.15 && Math.abs(u.price / me.price - 1) <= 0.2)
+        .sort((a, b) => Math.abs(a.price - me.price) - Math.abs(b.price - me.price) || (a.id < b.id ? -1 : 1))
+        .slice(0, 8)
+        .map((u) => u.id);
+    const bad = pages
+      .filter(
+        (me) =>
+          similar(me, 8, cat)
+            .map((u) => u.id)
+            .join() !== want(me).join(),
+      )
+      .map((u) => u.id);
+    expect(bad).toEqual([]);
+    // проба: есть лоты, у которых кандидат за порогом площади (15–25 %) прошёл бы по цене — порог не формальность
+    const edge = pages.some((me) =>
+      pages.some(
+        (u) =>
+          u.projectId === me.projectId &&
+          Math.abs(u.area / me.area - 1) > 0.15 &&
+          Math.abs(u.area / me.area - 1) <= 0.25 &&
+          Math.abs(u.price / me.price - 1) <= 0.2,
+      ),
+    );
+    expect(edge).toBe(true);
+  });
+  it('квиз (80): границы цен — P20, P40, P60, P80 свободных, до 20 млн — шаг 1 млн, дальше 5 млн', () => {
+    const prices = lotsOf({}, cat)
+      .map((u) => u.price)
+      .sort((a, b) => a - b);
+    const at = (p: number) => prices[Math.floor(p * prices.length)]!;
+    const step = (v: number) => (v < 20e6 ? Math.round(v / 1e6) * 1e6 : Math.round(v / 5e6) * 5e6);
+    const { edges, vipFrom } = quizBuckets(cat);
+    expect(edges).toEqual([...new Set([0.2, 0.4, 0.6, 0.8].map((p) => step(at(p))))]);
+    expect(edges).toEqual([...edges].sort((a, b) => a - b));
+    expect(vipFrom).toBe(80_000_000);
+    // на данных демо P20 и P25 округляются в один миллион — проба на ровной сетке цен 5…25 млн, где они различимы
+    let i = 0;
+    const flat = { ...cat, lots: cat.lots.map((l) => (isUnit(l) && l.inSale ? { ...l, price: 5e6 + 32_000 * i++ } : l)) };
+    expect(i).toBe(627);
+    expect(quizBuckets(flat).edges).toEqual([9e6, 13e6, 17e6, 20e6]); // P20 9,0 · P40 13,0 · P60 17,03 · P80 21,03 → 20 (шаг 5 млн); P25 дал бы 10
+  });
+  it('акции: T20 — при end ≥ asOf − 30 (край: −30 дней — да, −31 — нет)', () => {
     expect(publishedOffers(cat).map((o) => o.id)).toEqual(['vl-pervye-20', 'tz-terrasy-5', 'oy-parking-30']);
+    const o = cat.offers[0]!;
+    const ended = (end: string) => publishedOffers({ ...cat, offers: [{ ...o, end: end as typeof o.end }] }).length;
+    expect([ended('2026-10-02'), ended('2026-10-01')]).toEqual([1, 0]); // asOf 2026-11-01 − 30 = 2026-10-02
   });
 });
 
@@ -182,13 +235,13 @@ describe('проекции §7.3 А2', () => {
     });
     expect([v.keysByDdu, v.readyQuarter, v.queue.saleState]).toEqual(['2028-Q1', '2027-Q4', 'sale']);
   });
-  it('LotView под акцией: priceOld, чип «−5 % · до 1 марта»', () => {
+  it('LotView под акцией: priceOld, чип «−5 % · до 01.03.2027» (70 §70.6.2, {end:date})', () => {
     const l = cat.lots.find((x) => x.promoIds.length);
     const v = lotView(l?.id ?? '', cat);
     expect(v.priceOld).toBeGreaterThan(v.price);
     expect(v.promo && { ...v.promo, chip: sp(v.promo.chip) }).toEqual({
       slug: 'tz-terrasy-5',
-      chip: '−5 % · до 1 марта',
+      chip: '−5 % · до 01.03.2027',
       end: '2027-03-01',
     });
   });
@@ -207,16 +260,44 @@ describe('проекции §7.3 А2', () => {
       zos: { date: '2026-10-27' },
       contract: 'ddu',
       escrowBank: { name: 'АО «Банк-партнёр» (демо)', license: '№ 0000' },
+      accreditation: [{ bankId: 'demo-bank', name: 'АО «Банк-партнёр» (демо)', date: '2026-10-30' }],
     });
     expect(getQueueLegal('sl-1', cat)).toMatchObject({
       contract: 'dkp',
       rns: null,
       escrowBank: null,
+      accreditation: [],
       rve: { number: '50-00-000103-2025' },
     });
     expect(() => getQueueLegal('vl-2', cat)).toThrow();
   });
-  it('feedDescription (D92): строящиеся, сданные, демо', () => {
+  it('QueueLegal.accreditation (T18 «{bank} — дом аккредитован {date}»): у ddu-очередей, дата сдвигается с эпохой', () => {
+    for (const id of ['tz-1', 'tz-2', 'oy-1', 'oy-2', 'vl-1']) {
+      const q = getQueueLegal(id, cat);
+      expect(q.accreditation.length, id).toBeGreaterThan(0);
+      for (const a of q.accreditation) expect(q.declaration!.date <= a.date && a.date <= cat.asOf, id).toBe(true);
+    }
+    expect(getQueueLegal('tz-1', cat).accreditation.map((a) => a.date)).toEqual(['2024-04-26']);
+    const later = loadCatalog(legendAt('2027-02-01'));
+    expect(getQueueLegal('tz-1', later).accreditation.map((a) => a.date)).toEqual(['2024-07-27']); // + 92 дня
+  });
+  it('chipOffers (D83): идущие и будущие акции, у каждой — пара чипов «с {start}» / «до {end}»', () => {
+    const pair = (o: Parameters<typeof promoChips>[0]) => {
+      const c = promoChips(o);
+      return [sp(c.before), sp(c.after), c.start];
+    };
+    expect(activeOffers(cat).map((o) => o.id)).toEqual(['tz-terrasy-5', 'oy-parking-30']);
+    expect(chipOffers(cat).map((o) => o.id)).toEqual(['vl-pervye-20', 'tz-terrasy-5', 'oy-parking-30']);
+    expect(chipOffers(cat).map(pair)).toEqual([
+      ['−3 % · с 14.11.2026', '−3 % · до 15.12.2026', '2026-11-14'],
+      ['−5 % · с 01.11.2026', '−5 % · до 01.03.2027', '2026-11-01'],
+      ['−30 % на машино-место · с 01.11.2026', '−30 % на машино-место · до 31.03.2027', '2026-11-01'],
+    ]);
+    const ended = { ...cat, offers: cat.offers.map((o) => (o.id === 'tz-terrasy-5' ? { ...o, end: '2026-10-31' as typeof o.end } : o)) };
+    expect(chipOffers(ended).map((o) => o.id)).toEqual(['vl-pervye-20', 'oy-parking-30']); // закончившаяся — без чипа
+    expect(() => promoChips({ id: 'x', chip: '−3 %', start: '2026-11-01', end: '2026-12-01' })).toThrow(/до \{end:date\}/);
+  });
+  it('feedDescription (D92): строящиеся, сданные (дата — как в Dz сайта), демо', () => {
     const tz = lotView('tz-k4-118', cat);
     expect(sp(feedDescription('oy', {}, cat))).toBe(
       'Застройщик — ООО «СЗ „Окоём Яр“». Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на 1 ноября 2026, не оферта. Демо-проект: компания вымышленная.',
@@ -224,8 +305,8 @@ describe('проекции §7.3 А2', () => {
     expect(sp(feedDescription('sl', { demo: false }, cat))).toBe(
       'Продавец — ООО «СЗ „Окоём Липы“». Дом введён в эксплуатацию 20 ноября 2025.',
     );
-    expect(feedDescription('sg', {}, cat)).toMatch(
-      /^Продавец — .+ Дома введены в эксплуатацию: 1-я очередь — .+; 2-я очередь — .+\. Демо-проект/,
+    expect(sp(feedDescription('sg', {}, cat))).toBe(
+      'Продавец — ООО «СЗ „Окоём Гряда“». Дома введены в эксплуатацию: 1-я очередь — 20 декабря 2022; 2-я очередь — 10 сентября 2024. Демо-проект: компания вымышленная.',
     );
     expect(tz.queue.id).toBe('tz-2');
   });
@@ -262,11 +343,36 @@ describe('проекции фазы 1 (20 §20.4, §20.9–20.12, 50 §50.13): �
     expect([v.sectionId, v.pos, v.section]).toEqual(['tz-k4-s3', 5, 3]);
     const th = lotView('sg-t2-1', cat);
     expect([th.sectionId, th.pos, th.section]).toEqual([null, null, null]);
-    const withEx = cat.lots.filter(isUnit).find((u) => u.explication);
-    expect(withEx).toBeDefined();
-    const ex = lotView(withEx!.id, cat).explication!;
-    const out = withEx!.outdoor.reduce((s, o) => s + o.area * o.k, 0);
-    expect(Math.round((ex.reduce((s, r) => s + r.area, 0) + out) * 100) / 100).toBe(withEx!.area);
+    // все лоты с геометрией: Σ строк таблицы T08 (комнаты + наружное до сотых) = area до копейки площади
+    const withEx = cat.lots.filter(isUnit).filter((u) => u.explication);
+    expect(withEx.length).toBeGreaterThan(0);
+    const cents = (x: number) => Math.round(x * 100);
+    const bad = withEx.flatMap((u) => {
+      const v = lotView(u.id, cat);
+      // строка наружного — `part` проекции (потребитель не пересчитывает), = outdoorPart() сырых area и k
+      expect(v.outdoor.map((o) => o.part)).toEqual(u.outdoor.map(outdoorPart));
+      const rows = [...v.explication!.map((r) => r.area), ...v.outdoor.map((o) => o.part)];
+      expect(rows.every((a) => cents(a) === a * 100 || Math.abs(cents(a) - a * 100) < 1e-6)).toBe(true); // до сотых
+      return rows.reduce((s, a) => s + cents(a), 0) === cents(v.area) ? [] : [`${u.id}: ${rows.join(' + ')} ≠ ${v.area}`];
+    });
+    expect(bad).toEqual([]);
+    // лоджия 2,01 × 0,5 — строка 1,01 (половина вверх), а не двоичное 1,00; сетка — pricing.test.ts
+    expect(outdoorPart({ area: 2.01, k: 0.5 })).toBe(1.01);
+    expect(outdoorPart({ area: 12.5, k: 0.3 })).toBe(3.75);
+    // у лотов без наружного — пустой список, у ТХ — сад со своим k
+    expect(lotView('sg-t2-1', cat).outdoor.every((o) => o.part === outdoorPart(o))).toBe(true);
+  });
+  it('PlanView: наружное с `part`; T07 — номинал геометрии (D90 п. 2): Σ + Σ part = areaNominal ± 0,01 у фикстур, ± 0,1 у прочих (D75)', () => {
+    const FIXTURES = new Set(['L03', 'L05', 'L13', 'L24', 'L30', 'L31', 'L37', 'L39', 'T04']);
+    const bad = cat.floorPlans.flatMap((fp) => {
+      const v = planView(fp.id, cat);
+      if (v.outdoor.some((o) => o.part !== outdoorPart(o))) return [`${fp.id}: part ≠ outdoorPart`];
+      if (!v.explication) return [];
+      const sum = v.explication.reduce((s, r) => s + r.area, 0) + v.outdoor.reduce((s, o) => s + o.part, 0);
+      const tol = FIXTURES.has(fp.layoutId) ? 0.01 : 0.1;
+      return Math.abs(sum - v.areaNominal) <= tol + 1e-9 ? [] : [`${fp.id}: Σ ${sum.toFixed(2)} ≠ ${v.areaNominal} ± ${tol}`];
+    });
+    expect(bad).toEqual([]);
   });
   it('PlanView: «от — до», этажи, площади, очереди, корпуса со свободными; presale — старт продаж', () => {
     expect(planView('tz-3e-72m', cat)).toMatchObject({

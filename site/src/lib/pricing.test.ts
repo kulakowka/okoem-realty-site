@@ -1,6 +1,20 @@
 // Цена (10 §10.9): 10 фикстур — точное равенство; множители, акция, отделка, НДС.
 import { describe, expect, it } from 'vitest';
-import { discounted, eff, finishOptions, kArea, kFloor, ppmBaseOf, ppmFrom, priceExVat, priceOf, round100 } from './pricing.ts';
+import { ANCHOR, legendAt } from './legend.ts';
+import { isUnit, loadCatalog } from './catalog/load.ts';
+import {
+  discounted,
+  eff,
+  finishOptions,
+  kArea,
+  kFloor,
+  outdoorPart,
+  ppmBaseOf,
+  ppmFrom,
+  priceExVat,
+  priceOf,
+  round100,
+} from './pricing.ts';
 
 // [base, λ, [K_floor, K_view, K_layout, K_area, K_section, noise], Π eff, ppm, площадь, цена]
 const FIXTURES: [string, number, number, number[], number, number, number, number][] = [
@@ -52,12 +66,45 @@ describe('акция, отделка, НДС (D11)', () => {
     expect(ppmBaseOf({ area: 76.2, ...d })).toBe(360_400);
     expect(ppmBaseOf({ area: 76.2, ppm: 342_400 })).toBe(342_400);
   });
-  it('отделка — другой товар: цена + round(area · ppmAdd)', () => {
+  it('отделка — другой товар: цена + round(area · ppmAdd), половина рубля — вверх', () => {
     expect(finishOptions(19_452_300, 64.2, [{ id: 'final', ppmAdd: 30_000 }])).toEqual([
       { id: 'final', ppmAdd: 30_000, total: 21_378_300 },
     ]);
+    // 2,5 м² × 3 ₽ = 7,5 → 8 (floor дал бы 7); 2,3 × 3 = 6,9 → 7 (floor — 6)
+    expect(finishOptions(100, 2.5, [{ id: 'final', ppmAdd: 3 }])[0]?.total).toBe(108);
+    expect(finishOptions(100, 2.3, [{ id: 'design', ppmAdd: 3 }])[0]?.total).toBe(107);
+    // у всех лотов каталога с опцией — своим расчётом от планировки ЖК (10 §10.13)
+    const cat = loadCatalog(legendAt(ANCHOR));
+    const bad = cat.lots.filter(isUnit).flatMap((u) => {
+      const ups = cat.projects.find((p) => p.id === u.projectId)!.finish.upgrades;
+      const want = ups.map((x) => u.price + Math.round(u.area * x.ppmAdd));
+      return u.finishOptions.map((f) => f.total).join() === want.join() ? [] : [u.id];
+    });
+    expect(bad).toEqual([]);
   });
   it('цена без НДС 22 %', () => {
     expect(priceExVat(24_400_000, 0.22)).toBe(20_000_000);
+  });
+});
+
+describe('outdoorPart (D90): area·k до сотых, половина — вверх', () => {
+  it('сетка 0,50–60,00 м² × k 0,3 · 0,5 · 1 = десятичное округление (целые сотые и десятые, без двоичных дробей)', () => {
+    const bad: string[] = [];
+    for (const [k, tenths] of [
+      [0.3, 3],
+      [0.5, 5],
+      [1, 10],
+    ] as const)
+      for (let cents = 50; cents <= 6000; cents++) {
+        const want = Math.floor((cents * tenths + 5) / 10) / 100; // area·k·100 = cents·tenths/10 → половина вверх
+        const got = outdoorPart({ area: cents / 100, k });
+        if (got !== want) bad.push(`${cents / 100} × ${k}: ${got} ≠ ${want}`);
+      }
+    expect(bad).toEqual([]);
+  });
+  it('двоичная дробь не роняет половину: 1,65 × 0,3 = 0,495 → 0,50; 2,01 × 0,5 = 1,005 → 1,01', () => {
+    expect(outdoorPart({ area: 1.65, k: 0.3 })).toBe(0.5);
+    expect(outdoorPart({ area: 2.01, k: 0.5 })).toBe(1.01);
+    expect(Math.round(2.01 * 0.5 * 100) / 100).toBe(1); // без поправки — 1,00
   });
 });

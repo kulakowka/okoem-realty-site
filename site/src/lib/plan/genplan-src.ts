@@ -8,7 +8,9 @@ import type { Building, GenplanFile, ProjectId } from '../../types/catalog.ts';
 import { getCatalog, isUnit, type Catalog } from '../catalog/load.ts';
 import { boxOf, clipLine, clipPoly, rotate, roundPts, type Box, type XY } from './carto.ts';
 import { readPlan } from './files.ts';
+import { measure } from './fonts.ts';
 import { bbox } from './geometry.ts';
+import { LABELS_FROM, MAP_STEPS } from './markers.ts';
 
 /** Корпус: секции равной ширины w (м) по порядку Building.sections, глубина d; at — угол T-L */
 interface HouseSpec {
@@ -333,11 +335,12 @@ export const SITES: readonly SiteSpec[] = [
       { id: 'vl-k5', at: [120, 64], w: 28, d: 18 },
     ],
     blocks: [
+      // ряды домов — вдоль проездов x = −32 и x = −116, поперечный проезд y = 104 — в разрыве рядов (ревью plans r1 P2-7)
       { id: 'vl-t1', at: [-40, 50] },
-      { id: 'vl-t2', at: [-40, 112] },
+      { id: 'vl-t2', at: [-40, 100] },
       { id: 'vl-t3', at: [-40, 174] },
       { id: 'vl-t4', at: [-124, 64] },
-      { id: 'vl-t5', at: [-124, 142] },
+      { id: 'vl-t5', at: [-124, 164] },
     ],
     roads: [
       [
@@ -521,9 +524,26 @@ export function buildGenplan(spec: SiteSpec, cat: Catalog = getCatalog()): Genpl
     ...(spec.water ? { water: nature(spec.water) } : {}),
     ...(spec.green ? { green: nature(spec.green) } : {}),
     ...(spec.entrances ? { entrances: spec.entrances.map((p) => roundPts([toU(toMap(p))], false)[0] as XY) } : {}),
-    ...(spec.labels ? { labels: spec.labels.map((l) => ({ text: l.text, xy: roundPts([toU(toMap(l.at))], false)[0] as XY })) } : {}),
+    ...(spec.labels ? { labels: spec.labels.map((l) => ({ text: l.text, xy: labelInView(l.text, toU(toMap(l.at)), H, 50 * k) })) } : {}),
   };
   return file;
+}
+
+/**
+ * Подпись природы — в кадре (ревью plans r1 P2-6): строка 13 px Onest 500 на самой крупной ступени подписей
+ * (контейнер 600 px) с полем 8 px не выходит за viewBox и не заходит на север (справа сверху) и линейку 50 м (слева
+ * снизу, длина bar единиц); точка исходника, ушедшая за рамку, сдвигается внутрь
+ */
+export function labelInView(text: string, at: XY, h: number, bar: number): XY {
+  const s = MAP_STEPS.find((x) => x.min === LABELS_FROM)?.s ?? 1;
+  const hw = (measure(text, 13, 500).w / 2 + 8) * s;
+  const hh = 18 * s;
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  let [x, y] = [clamp(at[0], hw, W - hw), clamp(at[1], hh, h - hh / 2)];
+  // угол линейки: x0 30 … 30 + bar, подпись над ней — до 30 + 22 px снизу; угол севера — 60 px × 70 px
+  if (x - hw < 30 + bar + 8 * s && y > h - 30 - 30 * s) y = h - 30 - 30 * s;
+  if (x + hw > W - 40 * s && y - hh < 60 * s) y = 60 * s + hh;
+  return [Math.round(x), Math.round(y)];
 }
 
 export const GENPLAN_IDS = SITES.map((s) => s.zk);

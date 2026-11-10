@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Статические бюджеты страниц dist (SPEC §6.1, D76, D46, D77, 60 §60.14; порт budget.mjs «Сажени» 🔧). usage:
-//   node scripts/budget.mjs [--dist dist-audit] [--json file]
-// Ошибка CI: инлайн-CSS, CSS и [css-set], шрифты, [preload], [charset-1024], [boot-inline], [frame], [client-deps],
+//   node scripts/budget.mjs [--dist dist-audit] [--json file] [--no-templates]
+// Ошибка CI: инлайн-CSS, CSS и [css-set], шрифты, [preload], [charset-1024], [boot-inline], [frame], [island], [client-deps],
 // [svg-inline], [chrome-dom], [depth], [fuse], [templates], [layer-order]. HTML и DOM — предупреждение на бюджете, ошибка при ≥ 15 %
-// сверху (D76); DOM здесь — статично по HTML (без <template>), после load — qa/transfer.mjs. [img] — после media.
+// сверху (D76); DOM здесь — статично по HTML (без <template>), после load — qa/transfer.mjs. [img] — гейт verify `img`
+// (import-media --budget). Острова §7.3 Ж — граф чанка со статическими import и import() (режим острова — каждый
+// динамический чанк со своими зависимостями), без чанков каркаса L2; [templates] — с QA_DELIVERED (verify --zone).
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,10 +13,12 @@ import { brotliCompressSync, constants } from 'node:zlib';
 import { match } from '../src/lib/routes.ts';
 import { JS_LAYERS } from '../src/types/contracts.ts';
 import { closest, domCount, domDepth, findAll, parseHtml } from './qa/html-tree.mjs';
-import { checkTemplates, loadTemplates } from './qa/templates.mjs';
+import { checkTemplates, delivered, loadTemplates } from './qa/templates.mjs';
 
 const SITE = fileURLToPath(new URL('..', import.meta.url));
 const KB = 1024;
+/** Доли L2 по D107 (сумма = JS_LAYERS.l2) */
+export const L2_SHARES = { core: 2.6, forms: 0.8 };
 export const br = (buf) => brotliCompressSync(buf, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
 
 /** HTML (КБ br) и DOM по шаблонам — SPEC §6.1, 60 §60.14 */
@@ -86,23 +90,98 @@ export function mediaMatches(media, width) {
   );
 }
 
-/** Статический граф импортов чанка `_astro` → br всех файлов графа (байт) */
-export function chunkGraph(astroDir, entry, sizes = new Map()) {
-  const seen = new Set();
-  const visit = (name) => {
-    if (seen.has(name)) return;
-    seen.add(name);
-    const src = readFileSync(join(astroDir, name), 'utf8');
-    for (const m of src.matchAll(/\b(?:import|export)\s*(?:[\w$*{}\s,]+?\s*from\s*)?["']\.\/([^"']+\.js)["']/g)) visit(m[1]);
+/** Статические импорты чанка: `import … from "./x.js"`, `export … from`, `import "./x.js"` (любые кавычки) */
+export const staticImports = (/** @type {string} */ src) =>
+  [...src.matchAll(/\b(?:import|export)\s*(?:[\w$*{}\s,]+?\s*from\s*)?["'`]\.\/([^"'`]+\.js)["'`]/g)].map((m) => m[1]);
+/** Динамические `import("./x.js")` — кавычки, апострофы и бэктики (Rolldown пишет `import(\`./x.js\`)`) */
+export const dynamicImports = (/** @type {string} */ src) =>
+  [...src.matchAll(/\bimport\(\s*["'`]\.\/([^"'`]+\.js)["'`]\s*\)/g)].map((m) => m[1]);
+
+/**
+ * Граф чанка `_astro`: static — сам чанк и его статические импорты (грузятся вместе); modes — каждый import() оболочки
+ * со всем, что достижимо от него (статика и вложенные import() — верхняя оценка режима: движок, chess, payload, вид
+ * избранного), без уже загруженного. br — байт brotli q11.
+ * exclude — файлы, что уже на странице (граф L2 frame): прирост острова их не считает.
+ * @param {string} astroDir
+ * @param {string} entry
+ * @param {Map<string, number>} [sizes] — кеш br по имени
+ * @param {ReadonlySet<string>} [exclude]
+ */
+export function chunkGraph(astroDir, entry, sizes = new Map(), exclude = new Set()) {
+  const src = new Map();
+  const read = (/** @type {string} */ n) => (src.has(n) ? src.get(n) : (src.set(n, readFileSync(join(astroDir, n), 'utf8')), src.get(n)));
+  const size = (/** @type {string} */ n) =>
+    sizes.has(n) ? sizes.get(n) : (sizes.set(n, br(readFileSync(join(astroDir, n)))), sizes.get(n));
+  /** статическое замыкание от корня */
+  const closure = (/** @type {string} */ root, /** @type {Set<string>} */ seen = new Set()) => {
+    const go = (/** @type {string} */ n) => {
+      if (seen.has(n) || exclude.has(n)) return;
+      seen.add(n);
+      for (const d of staticImports(read(n))) go(d);
+    };
+    go(root);
+    return seen;
   };
-  visit(entry);
-  let total = 0;
-  for (const n of seen) {
-    if (!sizes.has(n)) sizes.set(n, br(readFileSync(join(astroDir, n))));
-    total += sizes.get(n);
+  const stat = closure(entry);
+  const sum = (/** @type {Iterable<string>} */ files) => [...files].reduce((a, n) => a + size(n), 0);
+  /** всё, что достижимо от корня по import и import() (вложенный import() — продолжение режима: верхняя оценка) */
+  const reach = (/** @type {string} */ root) => {
+    const seen = new Set();
+    const go = (/** @type {string} */ n) => {
+      if (seen.has(n) || exclude.has(n) || stat.has(n)) return;
+      seen.add(n);
+      for (const d of [...staticImports(read(n)), ...dynamicImports(read(n))]) go(d);
+    };
+    go(root);
+    return [...seen];
+  };
+  /** @type {Record<string, { files: string[], br: number }>} */
+  const modes = {};
+  for (const d of new Set([...stat].flatMap((n) => dynamicImports(read(n))))) {
+    if (stat.has(d) || exclude.has(d)) continue;
+    const files = reach(d);
+    modes[d.split('.')[0]] = { files, br: sum(files) };
   }
-  return { files: [...seen], br: total };
+  const all = new Set([...stat, ...Object.values(modes).flatMap((m) => m.files)]);
+  return { files: [...all], br: sum(all), static: { files: [...stat], br: sum(stat) }, modes };
 }
+
+/**
+ * Бюджеты острова §7.3 Ж по графу: оболочка (статика) + самый тяжёлый режим ≤ br острова; lot-filter — оболочка ≤ 3,
+ * движок ≤ 5, режим `chess` (mode="chess", T09) — оболочка + chess ≤ 4,5
+ * @param {string} tag
+ * @param {ReturnType<typeof chunkGraph>} g
+ * @param {number} budget КБ
+ * @returns {string[]}
+ */
+export function islandIssues(tag, g, budget) {
+  const kb = (/** @type {number} */ b) => (b / KB).toFixed(2);
+  const errors = [];
+  const shell = g.static.br;
+  const modes = Object.entries(g.modes);
+  const desc = (/** @type {[string, { br: number }][]} */ list) => list.map(([k, m]) => `${k} ${kb(m.br)}`).join(' + ');
+  // движок lot-filter — все его не-chess режимы вместе (грузятся одним намерением)
+  if (tag === 'lot-filter') {
+    const chess = g.modes.chess;
+    const engine = modes.filter(([k]) => k !== 'chess');
+    const eng = engine.reduce((a, [, m]) => a + m.br, 0);
+    if (shell > LOT_FILTER.shell * KB) errors.push(`[island] lot-filter: оболочка ${kb(shell)} КБ > ${LOT_FILTER.shell}`);
+    if (eng > LOT_FILTER.engine * KB) errors.push(`[island] lot-filter: движок ${kb(eng)} КБ > ${LOT_FILTER.engine} (${desc(engine)})`);
+    if (chess && shell + chess.br > LOT_FILTER.chess * KB)
+      errors.push(
+        `[island] lot-filter mode="chess": ${kb(shell + chess.br)} КБ > ${LOT_FILTER.chess} (оболочка ${kb(shell)} + chess ${kb(chess.br)})`,
+      );
+    return errors;
+  }
+  const worst = modes.reduce((a, b) => (b[1].br > (a?.[1].br ?? -1) ? b : a), /** @type {[string, { br: number }] | null} */ (null));
+  if (shell + (worst?.[1].br ?? 0) > budget * KB)
+    errors.push(
+      `[island] ${tag}: ${kb(shell + (worst?.[1].br ?? 0))} КБ > ${budget} (оболочка ${kb(shell)}${worst ? ` + import() ${worst[0]} ${kb(worst[1].br)}; режимы: ${modes.map(([k, m]) => `${k} ${kb(m.br)}`).join(' | ')}` : ''})`,
+    );
+  return errors;
+}
+/** §7.3 Ж: lot-filter — оболочка ≤ 3 + движок ≤ 5; chess ≤ 4,5 */
+export const LOT_FILTER = { shell: 3, engine: 5, chess: 4.5 };
 
 /** Канонический порядок каскадных слоёв — оператор `@layer a, b, …;` первой строки `src/styles/reset.css` (core) */
 export const LAYER_ORDER = (/^@layer\s+([^;{]+);/m.exec(readFileSync(join(SITE, 'src/styles/reset.css'), 'utf8'))?.[1] ?? '')
@@ -252,25 +331,134 @@ export function checkPage({ url, html, t, css, fonts, fontBudget, cssText = new 
   return { url, t, html: htmlBr, dom, depth, chrome, css: cssTotal, inlineCss: inlineBr, fonts: fontSum, errors, warnings };
 }
 
-/** Проверки по всему _astro: [frame] L2 и cookie, острова, [client-deps] */
+/** Файлы V1 (§6.1, D95): кодек → предел, МБ (encode-video media проверяет при кодировании, гейт — по сборке) */
+export const VIDEO_BUDGET = { 'h264-1080': 1.5, 'av1-1080': 0.9 };
+
+/**
+ * [video] dist/video/*.mp4 по пределам §6.1; имя вне §7.3 З — [contract]
+ * @param {string} videoDir
+ * @returns {string[]}
+ */
+export function checkVideo(videoDir) {
+  if (!existsSync(videoDir)) return [];
+  const errors = [];
+  for (const f of readdirSync(videoDir).filter((x) => x.endsWith('.mp4'))) {
+    const codec = /\.((?:h264|av1)-1080)\.mp4$/.exec(f)?.[1];
+    const limit = codec ? VIDEO_BUDGET[/** @type {keyof typeof VIDEO_BUDGET} */ (codec)] : undefined;
+    const mb = statSync(join(videoDir, f)).size / (KB * KB);
+    if (limit === undefined) errors.push(`[video] /video/${f}: кодек вне ${Object.keys(VIDEO_BUDGET).join(' · ')}`);
+    else if (mb > limit) errors.push(`[video] /video/${f}: ${mb.toFixed(2)} МБ > ${limit} (§6.1)`);
+  }
+  return errors;
+}
+
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+/**
+ * Доли сгенерированного кода по исходникам (sourcemap v3): знаки строки от сегмента до следующего — источнику сегмента;
+ * без источника — «?». Для [frame] по долям D107 (L2 = core ≤ 2,6 + forms/frame.ts ≤ 0,8; ревью core r1 perf)
+ * @param {string} code
+ * @param {{ sources: string[], mappings: string }} map
+ * @returns {Map<string, number>} источник → знаков
+ */
+export function sourceShares(code, map) {
+  const out = new Map();
+  const lines = code.split('\n');
+  const add = (/** @type {string} */ k, /** @type {number} */ n) => n > 0 && out.set(k, (out.get(k) ?? 0) + n);
+  let src = 0;
+  map.mappings.split(';').forEach((row, li) => {
+    const len = lines[li]?.length ?? 0;
+    let col = 0;
+    /** @type {{ col: number, src: number | null }[]} */
+    const segs = [];
+    for (const seg of row ? row.split(',') : []) {
+      const v = [];
+      let shift = 0;
+      let acc = 0;
+      for (const ch of seg) {
+        const d = B64.indexOf(ch);
+        acc += (d & 31) << shift;
+        if (d & 32) shift += 5;
+        else {
+          v.push(acc & 1 ? -(acc >>> 1) : acc >>> 1);
+          acc = 0;
+          shift = 0;
+        }
+      }
+      col += v[0];
+      if (v.length >= 4) src += v[1];
+      segs.push({ col, src: v.length >= 4 ? src : null });
+    }
+    add('?', segs.length ? segs[0].col : len);
+    segs.forEach((g, i) => add(g.src === null ? '?' : map.sources[g.src], (segs[i + 1]?.col ?? len) - g.col));
+  });
+  return out;
+}
+
+/**
+ * [frame] по долям D107: оценка br каждой доли — br чанков пропорционально её знакам; без sourcemap — null
+ * @param {string} astroDir
+ * @param {string[]} files — чанки графа L2
+ * @param {number} brTotal
+ */
+export function frameShares(astroDir, files, brTotal) {
+  let forms = 0;
+  let all = 0;
+  for (const f of files) {
+    const mf = join(astroDir, `${f}.map`);
+    if (!existsSync(mf)) return null;
+    for (const [src, n] of sourceShares(readFileSync(join(astroDir, f), 'utf8'), JSON.parse(readFileSync(mf, 'utf8')))) {
+      all += n;
+      if (/(?:^|\/)components\/forms\//.test(src)) forms += n;
+    }
+  }
+  if (!all) return null;
+  return { forms: (brTotal * forms) / all, core: (brTotal * (all - forms)) / all };
+}
+
+/** Проверки по всему _astro: [frame] L2 и cookie, [island] острова с import(), [client-deps] */
 export function checkAssets(astroDir, islands) {
   const errors = [];
   const files = existsSync(astroDir) ? readdirSync(astroDir) : [];
   const sizes = new Map();
   const js = files.filter((f) => f.endsWith('.js'));
-  const graph = (prefix, budget, label) => {
-    const entry = js.find((f) => f.startsWith(`${prefix}.`));
+  const entryOf = (/** @type {string} */ prefix) => js.find((f) => f.startsWith(`${prefix}.`));
+  /** слой каркаса: статический граф целиком (грузится сам, D46) */
+  const layer = (prefix, budget, label) => {
+    const entry = entryOf(prefix);
     if (!entry) return null;
     const g = chunkGraph(astroDir, entry, sizes);
-    if (g.br > budget * KB) errors.push(`[frame] ${label} ${(g.br / KB).toFixed(2)} КБ > ${budget}`);
-    return { entry, br: g.br, files: g.files };
+    if (g.static.br > budget * KB) errors.push(`[frame] ${label} ${(g.static.br / KB).toFixed(2)} КБ > ${budget}`);
+    return { entry, br: g.static.br, files: g.static.files };
   };
   const layers = {
-    frame: graph('frame', JS_LAYERS.l2, 'L2 frame'),
-    cookie: graph('cookie-banner', JS_LAYERS.cookie, 'cookie-banner'),
-    motion: graph('motion', JS_LAYERS.motion, 'motion'),
+    frame: layer('frame', JS_LAYERS.l2, 'L2 frame'),
+    cookie: layer('cookie-banner', JS_LAYERS.cookie, 'cookie-banner'),
+    motion: layer('motion', JS_LAYERS.motion, 'motion'),
   };
-  for (const [tag, spec] of Object.entries(islands)) if (tag !== 'cookie-banner') layers[tag] = graph(tag, spec.br, `остров ${tag}`);
+  // доли L2 (D107): core ≤ 2,6, формы convert ≤ 0,8 — по sourcemap сборки (build.sourcemap 'hidden'); без карт — молча
+  // (склейка двух зелёных зон давала 3 510 Б > 3 482 — ревью core r1 perf)
+  const shares = layers.frame ? frameShares(astroDir, layers.frame.files, layers.frame.br) : null;
+  if (shares) {
+    if (shares.core > L2_SHARES.core * KB) errors.push(`[frame] L2 core ≈ ${(shares.core / KB).toFixed(2)} КБ > ${L2_SHARES.core} (D107)`);
+    if (shares.forms > L2_SHARES.forms * KB)
+      errors.push(`[frame] L2 forms/frame.ts ≈ ${(shares.forms / KB).toFixed(2)} КБ > ${L2_SHARES.forms} (D107)`);
+  }
+  // чанки L2 уже на странице — прирост острова их не считает
+  const frameFiles = new Set(layers.frame?.files ?? []);
+  for (const [tag, spec] of Object.entries(islands)) {
+    if (tag === 'cookie-banner') continue;
+    const entry = entryOf(tag);
+    if (!entry) continue;
+    const g = chunkGraph(astroDir, entry, sizes, frameFiles);
+    errors.push(...islandIssues(tag, g, spec.br));
+    layers[tag] = {
+      entry,
+      br: g.static.br + Math.max(0, ...Object.values(g.modes).map((m) => m.br)),
+      shell: g.static.br,
+      modes: Object.fromEntries(Object.entries(g.modes).map(([k, m]) => [k, m.br])),
+      files: g.files,
+    };
+  }
   for (const f of js) {
     const src = readFileSync(join(astroDir, f), 'utf8');
     for (const [dep, re] of Object.entries(CLIENT_DEPS)) if (re.test(src)) errors.push(`[client-deps] ${dep} в _astro/${f}`);
@@ -278,7 +466,7 @@ export function checkAssets(astroDir, islands) {
   return { errors, layers: Object.fromEntries(Object.entries(layers).filter(([, v]) => v)) };
 }
 
-export async function runBudget(dist) {
+export async function runBudget(dist, { templates = true } = {}) {
   const astroDir = join(dist, '_astro');
   const { ISLANDS } = await import('../src/types/contracts.ts');
   const tokens = JSON.parse(readFileSync(join(SITE, 'src/data/tokens.json'), 'utf8'));
@@ -301,13 +489,19 @@ export async function runBudget(dist) {
       return r;
     });
   const assets = checkAssets(astroDir, ISLANDS);
-  const tpl = checkTemplates(loadTemplates(), dist);
+  // QA_DELIVERED (verify --zone): свои эталоны зоны сданы — их нет в dist = ошибка (D112)
+  const tpl = templates ? checkTemplates(delivered(loadTemplates()), dist) : { errors: [], warnings: [] };
   const top = (k) =>
     [...pages]
       .sort((a, b) => b[k] - a[k])
       .slice(0, 10)
       .map((p) => ({ url: p.url, t: p.t, [k]: p[k] }));
-  const errors = [...pages.flatMap((p) => p.errors.map((e) => `${e} · ${p.url}`)), ...assets.errors, ...tpl.errors];
+  const errors = [
+    ...pages.flatMap((p) => p.errors.map((e) => `${e} · ${p.url}`)),
+    ...assets.errors,
+    ...checkVideo(join(dist, 'video')),
+    ...tpl.errors,
+  ];
   const warnings = [...pages.flatMap((p) => p.warnings.map((e) => `${e} · ${p.url}`)), ...tpl.warnings];
   return { dist, pages: pages.length, errors, warnings, layers: assets.layers, top: { html: top('html'), dom: top('dom') }, list: pages };
 }
@@ -321,7 +515,7 @@ if (import.meta.main) {
     console.error(`budget: нет ${dist}/index.html — сначала сборка`);
     process.exit(2);
   }
-  const r = await runBudget(dist);
+  const r = await runBudget(dist, { templates: !argv.includes('--no-templates') });
   for (const p of r.list) {
     const mark = p.errors.length ? '✗' : p.warnings.length ? '△' : '✓';
     console.log(
@@ -329,7 +523,16 @@ if (import.meta.main) {
     );
     for (const e of [...p.errors, ...p.warnings]) console.log(`    ${e}`);
   }
-  for (const [k, v] of Object.entries(r.layers)) console.log(`  JS ${k}: ${(v.br / KB).toFixed(2)} КБ br (${v.files.join(', ')})`);
+  for (const [k, v] of Object.entries(r.layers))
+    console.log(
+      `  JS ${k}: ${(v.br / KB).toFixed(2)} КБ br${
+        v.modes && Object.keys(v.modes).length
+          ? ` (оболочка ${(v.shell / KB).toFixed(2)} + ${Object.entries(v.modes)
+              .map(([m, b]) => `${m} ${(b / KB).toFixed(2)}`)
+              .join(' | ')})`
+          : ''
+      } — ${v.files.join(', ')}`,
+    );
   for (const e of r.errors.filter((x) => !x.includes(' · /'))) console.log(`✗ ${e}`);
   for (const w of r.warnings.filter((x) => !x.includes(' · /'))) console.log(`△ ${w}`);
   console.log(`\n${r.pages} страниц · ошибок ${r.errors.length} · предупреждений ${r.warnings.length}`);
