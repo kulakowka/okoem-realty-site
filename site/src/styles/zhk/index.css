@@ -1113,6 +1113,10 @@
     padding: 0;
     list-style: none;
   }
+  /* «Все 11 квартир и 2 таунхауса в продаже» (СГ) — 335 px, шире колонки 288 на 320: переносим (кнопка core — nowrap) */
+  .zhk-apt__more a {
+    white-space: normal;
+  }
   .zhk-apt__ask {
     display: grid;
     justify-items: start;

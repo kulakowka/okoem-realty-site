@@ -303,9 +303,6 @@ export const poiSource = (zhk: ProjectId) => {
   const s = poiOf(zhk)[0]?.source;
   return s ? `${s.title}, ${s.method}, ${dateText(s.asOf)}` : '';
 };
-/** Метод замера дороги: ZhkView.minsToMkad.method есть в zone/data (r1) — до синхронизации data → main читаем Project */
-// TODO(data): z.minsToMkad.method после влития zone/data в main (§7.3 А2; ревью data r3)
-export const roadMethod = (zhk: ProjectId) => getCatalog().projects.find((p) => p.id === zhk)?.minsToMkad.method ?? '';
 
 // ── B12 «Другие проекты»: 2–3 ЖК, сначала того же класса (50 §50.12) ──
 
@@ -351,8 +348,7 @@ function readyAnswer(z: ZhkView): string {
 }
 
 function finishAnswer(z: ZhkView): string {
-  // TODO(data): z.finishUpgrades (FinishId[]) после влития zone/data в main (ревью data r3) — до него Project
-  const ups = (getCatalog().projects.find((p) => p.id === z.id)?.finish.upgrades ?? []).map((u) => u.id);
+  const ups = z.finishUpgrades;
   const base = finishLabel(z.finish).toLowerCase();
   const opt = ups.length
     ? ` За доплату — ${ups.map((u) => finishLabel(u).toLowerCase()).join(' или ')}: стоимость указана в карточке квартиры.`

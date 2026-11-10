@@ -1,9 +1,9 @@
 // Данные витрин complex (T01, T02, T03) — адаптер над проекциями lib/catalog (data, §7.3 А2) и published() (core):
 // порядок портфеля, паспорт вида ЖК по полосам, факты карточки, «Где мы строим», подборки (стройка — construction.ts). Компоненты zhk/**
 // читают только отсюда и из каркаса (chrome-data); сырые Lot/Project — нет. ВЛ на сайте — vl-1 (D82).
-import { finishLabel } from '~/lib/catalog/load';
-import { activeOffers, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
-import { isNature } from '~/lib/catalog/status';
+import { finishLabel, getCatalog } from '~/lib/catalog/load';
+import { activeOffers, chipOffers, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
+import { isNature, promoChip, promoChips } from '~/lib/catalog/status';
 import { areaRange, fromMln, km, NBSP, quarterText } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
 import { facetLabel, published, type Pub } from '~/lib/published';
@@ -257,17 +257,35 @@ export function tiles(max = 6): FacetLink[] {
   return out;
 }
 
-// ── Даты предохранителя D83 страниц с карточками ──
+// ── Чип акции ЖК и даты предохранителя D83 страниц с карточками ──
 
-/** Концы идущих акций ЖК портфеля — Base dates.end (чипы карточек прячутся после end) */
-export const offerEnds = (): string[] =>
-  [
-    ...new Set(
-      activeOffers()
-        .filter((o) => portfolio().some((z) => o.appliesTo.projectIds.includes(z.id)))
-        .map((o) => o.end),
-    ),
-  ].sort();
+/** Чип акции на кадре ЖК (70 §70.6.3–70.6.4): `after` — «до {end:date}»; у не начавшейся ещё и `before` — «с {start:date}» */
+export interface ZhkChip {
+  id: string;
+  start: string;
+  end: string;
+  after: string;
+  before?: string;
+}
+/**
+ * Одна акция ЖК: идущая (раньше начавшаяся — первой), иначе ближайшая не начавшаяся — парой до/после старта
+ * (`promoChips`, D83). `upcoming: false` — только идущие: карточка на страницах соседей, где в `Base dates` нет стартов
+ */
+export function zhkChip(zhk: ProjectId, upcoming = true): ZhkChip | undefined {
+  const on = getCatalog().asOf;
+  const o = (upcoming ? chipOffers() : activeOffers())
+    .filter((x) => x.appliesTo.projectIds.includes(zhk))
+    .toSorted((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end))[0];
+  if (!o) return undefined;
+  if (o.start <= on) return { id: o.id, start: o.start, end: o.end, after: promoChip(o.chip, o) };
+  const { before, after } = promoChips(o);
+  return { id: o.id, start: o.start, end: o.end, after, before };
+}
+const portfolioChips = () => portfolio().flatMap((z) => zhkChip(z.id) ?? []);
+/** Концы акций чипов портфеля — Base dates.end (чип прячется после end) */
+export const offerEnds = (): string[] => [...new Set(portfolioChips().map((c) => c.end))].sort();
+/** Старты не начавшихся акций чипов портфеля — Base dates.start (пара «с …» / «до …») */
+export const chipStarts = (): string[] => [...new Set(portfolioChips().flatMap((c) => (c.before ? [c.start] : [])))].sort();
 /** Старты продаж presale-ЖК портфеля — Base dates.start (бейдж-ссылка hero, B14) */
 export const salesStarts = (): string[] => portfolio().flatMap((z) => (z.saleState === 'presale' && z.salesStart ? [z.salesStart] : []));
 

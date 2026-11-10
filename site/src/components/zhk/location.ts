@@ -5,7 +5,7 @@ import { NBSP } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
 import type { ZhkView } from '~/types/catalog';
 import { mapsHref, SEP } from './data';
-import { poiRows, roadMethod, type PoiRow } from './overview';
+import { poiRows, type PoiRow } from './overview';
 
 export interface LocationModel {
   /** «Дмитровское шоссе, 26 км · Мытищинский г. о.» */
@@ -42,7 +42,7 @@ export function locationOf(z: ZhkView): LocationModel {
     : '';
   const text = {
     intro: `«${z.name}» стоит ${place}: ${z.highway}, ${z.km}${NBSP}км от МКАД. Утром в будни дорога до МКАД занимает около ${minutes(am)}, вечером обратно — около ${minutes(pm)}. Это оценка по Яндекс Картам, а не гарантия: в праздники и в дождь время другое.`,
-    road: `Как считаем: ${roadMethod(z.id).replace(/\s*\(оценка\)$/, '')}. От квартала до МКАД — ${z.km}${NBSP}км по направлению ${z.highway}; дальше время зависит от района Москвы и пробок — его удобнее проверить в Яндекс Картах по своему маршруту.`,
+    road: `Как считаем: ${z.minsToMkad.method.replace(/\s*\(оценка\)$/, '')}. От квартала до МКАД — ${z.km}${NBSP}км по направлению ${z.highway}; дальше время зависит от района Москвы и пробок — его удобнее проверить в Яндекс Картах по своему маршруту.`,
     nature: nature.length
       ? `Природа — в шаге от дома: ${nature.map((r) => `${lc(r.name)} — ${r.time}`).join(', ')}. Что видно из окон и как далеко — в паспорте вида каждой квартиры.`
       : '',
@@ -59,7 +59,7 @@ export function locationOf(z: ZhkView): LocationModel {
   return {
     address: `${z.highway}, ${z.km}${NBSP}км${SEP}${z.locality}`,
     maps: mapsHref(z),
-    road: { am, pm, method: roadMethod(z.id) },
+    road: { am, pm, method: z.minsToMkad.method },
     drive,
     walk,
     transport,

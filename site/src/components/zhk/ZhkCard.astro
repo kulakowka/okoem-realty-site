@@ -8,9 +8,6 @@
 // LCP-кадра; grid на T01 входит каскадом группы (M1 на li страницы, вложение frame в up запрещено [motion-scope]).
 import type { ZhkCardProps } from '~/types/contracts';
 import { IMG } from '~/lib/images';
-import { activeOffers } from '~/lib/catalog/indexes';
-import { promoChip } from '~/lib/catalog/status';
-import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import Badge from '../ui/Badge.astro';
 import Disclaimer from '../ui/Disclaimer.astro';
@@ -18,21 +15,27 @@ import HorizonMeter from '../ui/HorizonMeter.astro';
 import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
 import { stage } from '../layout/nav';
-import { cardModel, SEP, slogan, whereLine, zhkHorizon } from './data';
+import { cardModel, SEP, slogan, whereLine, zhkChip, zhkHorizon } from './data';
 import { ZHK_LIST } from './presets';
+import PromoChip from './PromoChip.astro';
 
-/** Сверх §7.3 (только T02, 90 §90.15.3): первая list — eager без fetchpriority, кадр ниже 1Э не на критическом пути */
-type Props = ZhkCardProps & { eager?: boolean };
+/**
+ * Сверх §7.3: `eager` (только T02, 90 §90.15.3) — первая list eager без fetchpriority, кадр ниже 1Э не на критическом
+ * пути; `upcoming` — чип не начавшейся акции парой «с …» / «до …» (D83), страница кладёт chipStarts() в Base dates.start.
+ * По умолчанию — у всех, кроме compact: compact стоит и на страницах соседей, где стартов акций в dates нет ([fuse])
+ */
+type Props = ZhkCardProps & { eager?: boolean; upcoming?: boolean };
 const { zhk, variant, hLevel = 3, priority = false, eager = false } = Astro.props;
+const upcoming = Astro.props.upcoming ?? variant !== 'compact';
 const s = stage(zhk);
 const H = `h${hLevel}` as const;
 const name = `ЖК «${zhk.name}»`;
 const PRESET = { feature: IMG.zhkFeature, grid: IMG.zhkGrid, list: ZHK_LIST, compact: IMG.zhkCompact, menu: IMG.zhkMenu };
 const show = variant === 'feature' || variant === 'list';
 const m = variant === 'menu' ? undefined : cardModel(zhk);
-// Акция ЖК — ссылка-чип на правила (70 §70.6.3, ст. 9): одна, идущая на asOf; после end её прячет предохранитель
-// D83 (data-before = end; страница передаёт end в Base dates.end — offerEnds())
-const offer = variant === 'menu' ? undefined : activeOffers().find((o) => o.appliesTo.projectIds.includes(zhk.id));
+// Акция ЖК — ссылка-чип на правила (70 §70.6.3, ст. 9): одна, идущая или ближайшая (`zhkChip`); после end её прячет
+// предохранитель D83 (страница передаёт end в Base dates.end — offerEnds())
+const chip = variant === 'menu' ? undefined : zhkChip(zhk.id, upcoming);
 ---
 
 {variant === 'menu' ? (
@@ -51,11 +54,7 @@ const offer = variant === 'menu' ? undefined : activeOffers().find((o) => o.appl
           <Badge kind={s.kind} icon={s.icon}>
             {s.text}
           </Badge>
-          {offer && (
-            <a class="zhk-card__promo" href={url.offer(offer.id)} data-end={offer.end} data-before={offer.end}>
-              {promoChip(offer.chip, offer)}
-            </a>
-          )}
+          {chip && <PromoChip chip={chip} class="zhk-card__promo" />}
         </p>
       </div>
       <div class="zhk-card__body">

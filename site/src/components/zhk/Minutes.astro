@@ -11,7 +11,7 @@ import { tp } from '~/lib/typograf';
 import LocationScheme from '../location/LocationScheme.astro';
 import Icon from '../ui/Icon.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
-import { poiRows, roadMethod } from './overview';
+import { poiRows } from './overview';
 
 interface Props {
   zhk: ZhkView;
@@ -43,7 +43,7 @@ const hid = `zhk-min-${zhk.id}`;
           </li>
         ))}
       </ul>
-      <p class="zhk-note">{tp(`${roadMethod(zhk.id)}. Оценка, не гарантия.`)}</p>
+      <p class="zhk-note">{tp(`${zhk.minsToMkad.method}. Оценка, не гарантия.`)}</p>
       {loc && (
         <a class="btn btn--tertiary" href={loc}>
           {tp(`Локация «${zhk.name}»`)}

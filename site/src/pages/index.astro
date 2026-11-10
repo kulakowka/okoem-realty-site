@@ -23,7 +23,7 @@ import TrustBlock from '~/components/zhk/stub/TrustBlock.astro';
 import NewsBlock from '~/components/zhk/stub/NewsBlock.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
-import { heroChips, offerEnds, portfolio, salesStarts } from '~/components/zhk/data';
+import { chipStarts, heroChips, offerEnds, portfolio, salesStarts } from '~/components/zhk/data';
 import { SALES_OPEN_SHORT } from '~/components/zhk/overview';
 import { manifest } from '~/lib/images';
 import { dayMonth, NBSP } from '~/lib/format';
@@ -48,7 +48,7 @@ const UP = ['up', 'up-1', 'up-2', 'up-3'] as const; // M1: 4 карточки gr
 const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн ₽ — ключ price=-N (50 §50.2)
 ---
 
-<Base page="show" barProfile="home" leadForms={['mortgage']} dates={{ start: salesStarts(), end: offerEnds() }}>
+<Base page="show" barProfile="home" leadForms={['mortgage']} dates={{ start: [...salesStarts(), ...chipStarts()], end: offerEnds() }}>
   <Head slot="head" {...m} jsonld={graph('T01', { path })} />
   <Hero
     slot="hero"

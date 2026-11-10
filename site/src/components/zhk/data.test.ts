@@ -1,10 +1,12 @@
 // Данные витрин complex: порядок портфеля, паспорт вида по полосам, факты карточки, подборки, «Паспорт».
 import { describe, expect, test } from 'vitest';
 import { NBSP } from '~/lib/format';
-import { zhkView } from '~/lib/catalog/indexes';
+import { chipOffers, zhkView } from '~/lib/catalog/indexes';
+import { getCatalog } from '~/lib/catalog/load';
 import {
   bandLine,
   cardModel,
+  chipStarts,
   floorsLabel,
   heroChips,
   horizonOf,
@@ -17,6 +19,7 @@ import {
   portfolioOrder,
   salesStarts,
   tiles,
+  zhkChip,
   zhkHorizon,
   type HorizonView,
 } from './data';
@@ -139,9 +142,40 @@ describe('подборки и ссылки', () => {
       `https://yandex.ru/maps/?text=${encodeURIComponent('Дмитровское шоссе, 26 км')}`,
     );
   });
-  test('даты предохранителя: старт продаж ВЛ и концы идущих акций', () => {
+  test('даты предохранителя: старт продаж ВЛ, старты и концы чипов портфеля', () => {
     expect(salesStarts()).toEqual([zhkView('vl').salesStart]);
-    for (const d of offerEnds()) expect(d).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const d of [...offerEnds(), ...chipStarts()]) expect(d).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const z of portfolio()) {
+      const c = zhkChip(z.id);
+      if (!c) continue;
+      expect(offerEnds()).toContain(c.end);
+      if (c.before) expect(chipStarts()).toContain(c.start);
+    }
+  });
+  test('чип акции (D83, 70 §70.6.4 п. 2): идущая — «до …», не начавшаяся — пара «с …» / «до …»', () => {
+    const asOf = getCatalog().asOf;
+    for (const z of portfolio()) {
+      const c = zhkChip(z.id);
+      const mine = chipOffers().filter((o) => o.appliesTo.projectIds.includes(z.id));
+      if (!mine.length) {
+        expect(c).toBeUndefined();
+        continue;
+      }
+      expect(c).toBeDefined();
+      expect(c!.after).toMatch(/· до \d{2}\.\d{2}\.\d{4}$/);
+      if (mine.some((o) => o.start <= asOf)) {
+        expect(c!.start <= asOf).toBe(true);
+        expect(c!.before).toBeUndefined();
+      } else {
+        expect(c!.before).toMatch(/· с \d{2}\.\d{2}\.\d{4}$/);
+        // compact на страницах соседей — только идущие: стартов в их Base dates нет
+        expect(zhkChip(z.id, false)).toBeUndefined();
+      }
+    }
+    // ВЛ (presale): «−3 % · с 14.11.2026» до старта — та же дата, что старт продаж
+    const vl = zhkChip('vl');
+    expect(vl?.before).toBeDefined();
+    expect(vl?.start).toBe(zhkView('vl').salesStart);
   });
 });
 

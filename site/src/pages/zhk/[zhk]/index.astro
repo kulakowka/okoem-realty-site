@@ -25,6 +25,7 @@ import PhotoBlock from '~/components/zhk/PhotoBlock.astro';
 import DocsBlock from '~/components/zhk/DocsBlock.astro';
 import Others from '~/components/zhk/Others.astro';
 import Parts from '~/components/zhk/Parts.astro';
+import PromoChip from '~/components/zhk/PromoChip.astro';
 import BuyBlock from '~/components/zhk/stub/BuyBlock.astro';
 import OffersBlock from '~/components/zhk/stub/OffersBlock.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
@@ -32,13 +33,12 @@ import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
 import { zhkText } from '~/components/zhk/stub/content';
 import { zhkBySlug } from '~/components/layout/chrome-data';
 import { lastBuild } from '~/components/zhk/construction';
-import { offerEnds } from '~/components/zhk/data';
+import { chipStarts, offerEnds, zhkChip } from '~/components/zhk/data';
 import { keyDocs } from '~/components/zhk/docs';
 import { stripFrames, galleryFrames } from '~/components/zhk/gallery';
 import { heroFacts, heroStage, offersOf, partsText, surfaces, whereHero, zhkFaq, type T03Block } from '~/components/zhk/overview';
-import { activeOffers, zhkFacts } from '~/lib/catalog/indexes';
+import { zhkFacts } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
-import { promoChip } from '~/lib/catalog/status';
 import { jpeg, manifest } from '~/lib/images';
 import { published } from '~/lib/published';
 import { url } from '~/lib/routes';
@@ -68,7 +68,7 @@ const has = (id: string) => !!manifest[id];
 const stage = heroStage(z);
 const builtYear = zhkFacts(z.id).builtDates.toSorted().at(-1)?.slice(0, 4);
 const facts = heroFacts(z, builtYear);
-const promo = activeOffers().find((o) => o.appliesTo.projectIds.includes(z.id));
+const promo = zhkChip(z.id);
 const caption = z.conceptQueues.length ? manifest[`${z.id}-EXT`]?.caption : undefined; // подпись D82 (ВЛ)
 
 // Блоки и фоны
@@ -109,10 +109,14 @@ const images = await Promise.all(
 );
 const schemaCtx = { path, images, faq: faq.map((f) => ({ q: f.q, a: partsText(f.a) })) };
 
-// Даты предохранителя D83: старт продаж, старты и концы акций
-const starts = [...(presale && z.salesStart ? [z.salesStart] : []), ...offers.filter((o) => o.start > asOf).map((o) => o.start)];
-// концы акций: свои, чип hero и чипы ZhkCard compact в «Других проектах» (postbuild [fuse] — все data-before/after)
-const ends = [...new Set([...offers.map((o) => o.end), ...(promo ? [promo.end] : []), ...offerEnds()])].sort();
+// Даты предохранителя D83 (postbuild [fuse] — все data-before/after): старт продаж; старты и концы акций — свои (B15),
+// чип hero и чипы ZhkCard в «Других проектах» (chipStarts, offerEnds — по портфелю, с чипом hero)
+const starts = [
+  ...(presale && z.salesStart ? [z.salesStart] : []),
+  ...offers.filter((o) => o.start > asOf).map((o) => o.start),
+  ...chipStarts(),
+];
+const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
 ---
 
 <Base
@@ -139,11 +143,7 @@ const ends = [...new Set([...offers.map((o) => o.end), ...(promo ? [promo.end] :
           {stage.text}
         </Badge>
       )}
-      {promo && (
-        <a class="hero__promo" href={url.offer(promo.id)} data-before={promo.end}>
-          {promoChip(promo.chip, promo)}
-        </a>
-      )}
+      {promo && <PromoChip chip={promo} class="hero__promo" />}
     </p>
     <h1 class="hero__h1">
       <span class="main">{tp(m.h1.main)}</span>
@@ -159,10 +159,6 @@ const ends = [...new Set([...offers.map((o) => o.end), ...(promo ? [promo.end] :
         )}
       </p>
     )}
-    <div class="hero__legal">
-      <Disclaimer kind="zhk" zhk={z.id} />
-      <Disclaimer kind="price" variant="short" />
-    </div>
     <div class="hero__ctas">
       {presale ? (
         <>
@@ -204,6 +200,10 @@ const ends = [...new Set([...offers.map((o) => o.end), ...(promo ? [promo.end] :
           </Button>
         </>
       )}
+    </div>
+    <div class="hero__legal">
+      <Disclaimer kind="zhk" zhk={z.id} />
+      <Disclaimer kind="price" variant="short" />
     </div>
     {caption && <p class="hero__caption">{tp(caption)}</p>}
   </Hero>

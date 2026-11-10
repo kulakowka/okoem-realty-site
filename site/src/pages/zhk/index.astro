@@ -15,7 +15,7 @@ import Compare from '~/components/zhk/Compare.astro';
 import GeoBlock from '~/components/zhk/GeoBlock.astro';
 import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
 import OfficeBlock from '~/components/zhk/stub/OfficeBlock.astro';
-import { offerEnds, portfolio } from '~/components/zhk/data';
+import { chipStarts, offerEnds, portfolio } from '~/components/zhk/data';
 import { lotsWhat } from '~/components/zhk/overview';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
@@ -41,7 +41,7 @@ const STAGES = [
 const states = new Set(list.map((z) => z.saleState));
 ---
 
-<Base page="show" barProfile="zhk" leadForms={['viewing']} dates={{ end: offerEnds() }}>
+<Base page="show" barProfile="zhk" leadForms={['viewing']} dates={{ start: chipStarts(), end: offerEnds() }}>
   <Head slot="head" {...m} jsonld={graph('T02', { path })} />
   <section slot="hero" class="hero hero--text">
     <Breadcrumbs items={crumbs(path)} />

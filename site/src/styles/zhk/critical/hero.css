@@ -155,23 +155,10 @@
     margin-block-start: var(--space-2);
     font: 500 1rem/1.25rem var(--font-sans);
   }
-  /* Сданный ЖК < 37.5em: ◀ сразу за фактами, Dz + Dp — под кнопками. Dz с двумя разрешениями — 5 строк, ◀ уходил из 1Э
-     на 390 × 664 и 320 × 568 ([cta] first-screen). В Dz сданного ссылок нет — порядок фокуса совпадает с видимым */
-  @media (width < 37.5em) {
-    .hero--built .hero__plate {
-      display: flex;
-      flex-direction: column;
-    }
-    .hero--built .hero__ctas {
-      order: 1;
-    }
-    .hero--built .hero__legal {
-      order: 2;
-      margin-block-start: var(--space-4);
-    }
-    .hero--built .hero__caption {
-      order: 3;
-    }
+  /* T03: ◀ L + M — сразу за фактами, Dz + Dp — под кнопками и в DOM, и на экране (порядок фокуса = видимому, WCAG 2.4.3);
+     Dz — после H1 в том же блоке (D89 п. 7). Иначе ◀ уходил из 1Э на 320 × 568 (sale) и 390 × 664 (built: Dz — 5 строк) */
+  .hero__legal {
+    margin-block-start: var(--space-4);
   }
 
   @media (width >= 64em) {
@@ -180,14 +167,20 @@
       display: grid;
       grid-template-columns: 100%;
     }
-    /* ЖК ≥ 64em: подменю в потоке между шапкой и кадром — hero под шапку не уходит (иначе 16 px кадра над подменю);
-       до переноса подменю под hero у core (просьба этапа 2) */
+    /* ЖК ≥ 64em: подменю (56, непрозрачное) в потоке между шапкой и кадром — кадр уходит под обе: полоски фото между
+       шапкой и подменю нет, H1 выше середины окна 1920 × 1080; до переноса подменю под hero у core (просьба этапа 2) */
     .hero--zhk {
-      margin-block-start: 0;
+      margin-block-start: calc(-1 * (var(--header-h) + var(--subnav-h)));
     }
     .hero__media,
     .hero__wrap {
       grid-area: 1 / 1;
+    }
+    /* кадр не задаёт высоту бокса (мастер 16:9 у T01 растягивал его до 1 072 на 1920 × 1080 и H1 уходил ниже середины):
+       высота — min-block-size или плита */
+    .hero__media .hero__img {
+      position: absolute;
+      inset: 0;
     }
     .hero__img img,
     .hero__video {
@@ -216,7 +209,7 @@
       padding-block-start: calc(var(--header-h) + var(--space-9));
     }
     .hero--zhk .hero__wrap {
-      padding-block-start: var(--space-9);
+      padding-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-6));
     }
     .hero__plate {
       position: relative;
