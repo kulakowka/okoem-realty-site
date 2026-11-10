@@ -4,6 +4,7 @@ import {
   altPrefix,
   bisectSigma,
   blend,
+  budgetKey,
   budgetPlan,
   boxOfRecord,
   checkManifest,
@@ -11,6 +12,7 @@ import {
   cropSrc,
   cropsOf,
   fitBox,
+  isSoft,
   focusInCrop,
   frameOf,
   keyAlpha,
@@ -18,8 +20,12 @@ import {
   masterSrc,
   originOf,
   phCell,
+  OG_PLATE,
   phPixels,
+  PLACE_BOX,
+  placeFocus,
   placeholderRecords,
+  placeIssues,
   recipeOf,
   recordsOf,
   slugOf,
@@ -250,11 +256,14 @@ describe('checkManifest — --check', () => {
 
 describe('budgetPlan — 90 §90.15.3', () => {
   const plan = (kind: string, crops: Suffix[], o?: { cover?: boolean }) =>
-    budgetPlan(kind, new Set(crops), o).map((x) => `${x.suffix ?? 'мастер'}@${x.width}q${x.q}:${x.kb}${x.lab ? ' lab' : ''}`);
-  it('вид: места по win-*, лайтбокс — мастер 2560w ≤ 260, лента — и lab-ширина 720', () => {
+    budgetPlan(kind, new Set(crops), o).map(
+      (x) => `${x.suffix ?? 'мастер'}@${x.width}q${x.q}:${x.kb}${x.lab ? ' lab' : ''}${x.pending ? ` ждёт ${x.pending}` : ''}`,
+    );
+  it('вид: места по win-*, лайтбокс — мастер 2560w ≤ 260, лента — и lab-ширина 720, крупная плитка T13 — ждёт ядро', () => {
     expect(plan('view', ['win-3x2', 'win-21x9', 'win-4x5']).sort()).toEqual([
       'win-21x9@1440q50:90',
       'win-3x2@1080q50:90',
+      'win-3x2@1440q50:90 ждёт core',
       'win-3x2@540q50:40',
       'win-4x5@540q50:40',
       'win-4x5@720q50:40 lab',
@@ -274,9 +283,41 @@ describe('budgetPlan — 90 §90.15.3', () => {
     expect(p.find((x) => x.suffix === '4x3' && x.width === 240)?.kb).toBe(12); // строка OfferCard
     expect(p.find((x) => x.suffix === '4x3' && x.width === 540)?.kb).toBe(45);
   });
-  it('обложка T22/T23 (16:9-форма) — только у cover-кадров: 1440w ≤ 120 и 768w q45 ≤ 42', () => {
+  it('обложка T22/T23 (16:9-форма, q45 пресета articleCover) — только у cover-кадров: 1440w ≤ 120 и 768w ≤ 42', () => {
     expect(plan('yard', ['16x9']).filter((x) => x.startsWith('16x9'))).toEqual([]);
-    expect(plan('yard', ['16x9'], { cover: true }).filter((x) => x.startsWith('16x9'))).toEqual(['16x9@1440q50:120', '16x9@768q45:42']);
+    expect(plan('yard', ['16x9'], { cover: true }).filter((x) => x.startsWith('16x9'))).toEqual(['16x9@1440q45:120', '16x9@768q45:42']);
+  });
+  it('мягкий замер (ждёт ядро) не вытесняет обычный той же ширины; обычный вытесняет мягкий', () => {
+    const p = budgetPlan('int', new Set<Suffix>(['3x2']));
+    const at1440 = p.filter((x) => x.suffix === '3x2' && x.width === 1440);
+    expect(at1440).toEqual([{ suffix: '3x2', width: 1440, q: 50, kb: 160, place: 'сетка T13 3:2 крупная', pending: 'core' }]);
+    expect(isSoft(at1440[0]!)).toBe(true);
+    expect(p.filter((x) => x.suffix === '4x3' || (x.suffix === '3x2' && x.width === 540)).every((x) => !isSoft(x))).toBe(true);
+  });
+  it('ключ кеша --budget меняется от байтов мастера, бокса, рецепта, ширины, q и кодека', () => {
+    const base = {
+      master: 'a'.repeat(64),
+      suffix: '4x5' as Suffix,
+      box: { x: 0, y: 0, w: 10, h: 12 },
+      recipe: 'd0' as const,
+      width: 540,
+      q: 50,
+      codec: 'c1',
+    };
+    const k = budgetKey(base);
+    expect(k).toMatch(/^[0-9a-f]{16}$/);
+    expect(budgetKey({ ...base })).toBe(k);
+    for (const v of [
+      { master: 'b'.repeat(64) },
+      { box: { x: 1, y: 0, w: 10, h: 12 } },
+      { box: null },
+      { recipe: 'm3' as const },
+      { width: 720 },
+      { q: 45 },
+      { codec: 'c2' },
+      { suffix: null },
+    ])
+      expect(budgetKey({ ...base, ...v }), JSON.stringify(v)).not.toBe(k);
   });
 });
 
@@ -343,6 +384,45 @@ describe('объёмы и сдвиг кропа (ревью media r1 P1-1, P2-1)
     expect(checkManifest({ ...base, site: plain, volumes: { 'tz-EXT': vl } })).toContainEqual(
       expect.stringMatching(/^\[crop-volume\] tz-EXT~4x5: главный объём/),
     );
+  });
+});
+
+describe('масштаб кропа и места hero / OG (ревью r1 10.11 P2-1, P2-2)', () => {
+  // sl-EXT после неба сверху: мастер 2560 × 1707 (3:2), главный корпус 0,371–0,696, верх 0,25
+  const sl: Volumes = { main: [0.371, 0.696], top: 0.25, near: [[0.175, 0.371]] };
+  it('cropBox: zoom — та же пропорция, доля наибольшего бокса, позиция по фокусу; 1 — как раньше', () => {
+    expect(cropBox(2560, 1707, 'og', [0.3, 0.485], 0.8)).toEqual({ x: 0, y: 292, w: 2048, h: 1072 });
+    expect(cropBox(2560, 1429, '4x5', [0.5, 0.5], 1)).toEqual(cropBox(2560, 1429, '4x5', [0.5, 0.5]));
+    expect(cropBox(2528, 1696, '3x2', [0.5, 0.5], 0.5)).toEqual({ x: 632, y: 427, w: 1264, h: 843 }); // и у формы мастера
+  });
+  it('OG: главный объём правее плиты 520 / 1200 с полем — иначе [crop-plate]', () => {
+    const whole = cropBox(2560, 1707, 'og', [0.3, 0.485]);
+    expect(placeIssues('og', 2560, 1707, whole, sl, [0.5, 0.5])).toEqual([expect.stringMatching(/^\[crop-plate\] главный объём с 0\.371/)]);
+    expect(placeIssues('og', 2560, 1707, cropBox(2560, 1707, 'og', [0.3, 0.485], 0.8), sl, [0.5, 0.5])).toEqual([]);
+    expect(OG_PLATE).toBeCloseTo(0.433, 3);
+  });
+  it('21x9 T03 ≥ 64em (бокс 1,82, плита 0,415): fx записи — где дом правее плиты и целиком', () => {
+    const b = cropBox(2560, 1707, '21x9', [0.56, 0.471]);
+    const f = placeFocus('21x9', 2560, 1707, b, [0.56, 0.5], sl);
+    expect(f[0]).toBeCloseTo(0.126, 3); // дальше вправо — корпус под плитой
+    expect(placeIssues('21x9', 2560, 1707, b, sl, f)).toEqual([]);
+    expect(placeIssues('21x9', 2560, 1707, b, sl, [0.56, 0.5])).toEqual([expect.stringMatching(/^\[crop-plate\]/)]);
+  });
+  it('3x2 в боксе 2,27 (37.5–64em): fy записи — не ниже того, при котором кровля видна с полем', () => {
+    const tz: Volumes = { main: [0.618, 0.834], top: 0.172 };
+    const b = cropBox(2560, 1429, '3x2', [0.65, 0.45]);
+    const k = 1.5 / 2.27;
+    const fy = placeFocus('3x2', 2560, 1429, b, [0.5, 0.6], tz)[1];
+    expect(fy * (1 - k)).toBeCloseTo(0.172 - 0.025 * k, 3);
+    expect(placeFocus('3x2', 2560, 1429, b, [0.5, 0.4], tz)).toEqual([0.5, 0.4]); // кровля и так видна
+    expect(placeIssues('3x2', 2560, 1429, b, tz, [0.5, 0.6])).toEqual([expect.stringMatching(/^\[crop-roof\]/)]);
+    expect(placeIssues('3x2', 2560, 1429, b, { ...tz, top: -0.01 }, [0.5, 0])).toEqual([expect.stringMatching(/^\[crop-roof\]/)]);
+  });
+  it('без объёмов или вне мест — фокус как есть', () => {
+    const b = cropBox(2560, 1429, '4x5', [0.5, 0.5]);
+    expect(placeFocus('4x5', 2560, 1429, b, [0.3, 0.7], sl)).toEqual([0.3, 0.7]);
+    expect(placeFocus('3x2', 2560, 1429, b, [0.3, 0.7])).toEqual([0.3, 0.7]);
+    expect(PLACE_BOX['3x2']).toEqual({ ratio: 2.27 });
   });
 });
 

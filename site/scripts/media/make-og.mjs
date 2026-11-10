@@ -13,8 +13,20 @@ import { Resvg } from '@resvg/resvg-js';
 import * as fontkit from 'fontkit';
 import sharp from 'sharp';
 import { parse } from 'yaml';
-import { cropBox, xmpPacket } from './lib.ts';
-import { OG_H, OG_MAX_BYTES, OG_QUALITY, OG_W, adsProblems, bboxOf, checkLayout, layoutRazdel, layoutZhk, overlaySvg } from './og.ts';
+import { boxOfRecord, xmpPacket } from './lib.ts';
+import {
+  OG_FRAME,
+  OG_H,
+  OG_MAX_BYTES,
+  OG_QUALITY,
+  OG_W,
+  adsProblems,
+  bboxOf,
+  checkLayout,
+  layoutRazdel,
+  layoutZhk,
+  overlaySvg,
+} from './og.ts';
 import { DEFAULT_OG, RAZDEL, RAZDEL_NOTE, zhkNotes } from './og.config.mjs';
 import { tp } from '../../src/lib/typograf.ts';
 
@@ -73,7 +85,7 @@ const nbspKm = (s) => s.replace(/ км$/, ' км');
 const jobs = [
   ...projects.map((p) => ({
     name: `zhk-${p.slug}`,
-    frame: `${p.id}-EXT`,
+    frame: OG_FRAME.zhk(p.id),
     og: {
       title: p.name,
       where: nbspKm(`${p.highway} · ${p.kmFromMkad} км`),
@@ -84,7 +96,7 @@ const jobs = [
   })),
   {
     name: 'default',
-    frame: DEFAULT_OG.frame,
+    frame: OG_FRAME.default,
     og: { title: DEFAULT_OG.title, slogan: DEFAULT_OG.sub(projects.length), accent: palette.brand, notes: zhkNotes('vl') },
   },
   ...Object.entries(RAZDEL).map(([name, title]) => ({ name, title })),
@@ -107,11 +119,15 @@ function render(svg) {
   return Buffer.from(r.render().asPng());
 }
 
-/** Кадр под плитой: бокс `og` от мастера по focus (90 §90.15.3) → cover 1200 × 630 */
+/**
+ * Кадр под плитой: бокс кропа `{id}~og` манифеста (90 §90.15.3; сдвиг и масштаб паспорта — из него) — режем от мастера,
+ * не из `.cache/media-crops`: make-og не зависит от порядка шагов prebuild → cover 1200 × 630
+ */
 async function photo(id) {
   const rec = manifest[id] ?? fail(`нет кадра ${id} в media-manifest.json`);
+  const crop = manifest[`${id}~og`] ?? fail(`нет кропа ${id}~og в media-manifest.json`);
   if (rec.placeholder) fail(`${id} — плейсхолдер, OG только с настоящим кадром`);
-  const b = cropBox(rec.w, rec.h, 'og', rec.focus);
+  const b = boxOfRecord(rec, 'og', crop);
   const img = sharp(join(SITE, rec.src)).extract({ left: b.x, top: b.y, width: b.w, height: b.h });
   return { rec, buf: await img.resize(OG_W, OG_H, { fit: 'cover', position: 'centre', kernel: 'lanczos3' }).toBuffer() };
 }
@@ -141,7 +157,17 @@ for (const job of jobs) {
   layouts[job.name] = { lines: layout.lines.map((l) => ({ text: l.text, ...bboxOf(l) })), wordmark: layout.wordmark };
 
   const rec = job.frame ? manifest[job.frame] : null;
-  const key = sha(VERSION, codeSha, fontSha, JSON.stringify(layout), wordmarkSrc, rec?.sha256 ?? '', JSON.stringify(rec?.focus ?? null));
+  const crop = job.frame ? manifest[`${job.frame}~og`] : null;
+  const key = sha(
+    VERSION,
+    codeSha,
+    fontSha,
+    JSON.stringify(layout),
+    wordmarkSrc,
+    rec?.sha256 ?? '',
+    crop?.src ?? '',
+    `${crop?.w}x${crop?.h}`,
+  );
   const file = join(OUT, `${job.name}.jpg`);
   if (cached && index[job.name] === key && existsSync(file)) {
     report.push(`${job.name} (кеш)`);

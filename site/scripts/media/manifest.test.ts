@@ -9,6 +9,9 @@ import {
   cropsOf,
   masterId,
   masterSrc,
+  PLACE_BOX,
+  placeIssues,
+  RATIO,
   recipeOf,
   recordsOf,
   SKIP_KINDS,
@@ -65,16 +68,17 @@ describe('media-manifest.json', () => {
       expect(r.alt.length, id).toBeLessThanOrEqual(125);
     }
   });
-  it('кропы = шот-лист ∪ форма мастера; запись = бокс и фокус от мастера', () => {
+  it('кропы = шот-лист ∪ паспорт ∪ форма мастера; запись = бокс и фокус от мастера', () => {
     for (const id of frames) {
       const r = site[id]!;
       const s = shots.find((x) => x.id === id)!;
-      const keys = Object.keys(site).filter((k) => masterId(k) === id && k !== id);
-      expect(keys.map(suffixOf).sort(), id).toEqual(cropsOf(s, r.w, r.h).sort());
-      const recipes = Object.fromEntries(keys.map((k) => [suffixOf(k), recipeOf(site[k]!.src)]));
       const p = passports.get(id);
-      for (const [k, want] of recordsOf({ ...s, ...r, id, crops: s.crops, volumes: p?.volumes, cropFocus: p?.cropFocus }, r, recipes))
-        expect(site[k], k).toEqual(want);
+      const crops = [...new Set([...s.crops, ...(p?.crops ?? [])])];
+      const keys = Object.keys(site).filter((k) => masterId(k) === id && k !== id);
+      expect(keys.map(suffixOf).sort(), id).toEqual(cropsOf({ id, crops }, r.w, r.h).sort());
+      const recipes = Object.fromEntries(keys.map((k) => [suffixOf(k), recipeOf(site[k]!.src)]));
+      const passport = { volumes: p?.volumes, cropFocus: p?.cropFocus, cropZoom: p?.cropZoom };
+      for (const [k, want] of recordsOf({ ...s, ...r, id, crops, ...passport }, r, recipes)) expect(site[k], k).toEqual(want);
     }
   });
   it('объёмы паспорта: главный корпус — в каждом кропе целиком, у края — не обрубки (ревью r1 P1-1, P2-1)', () => {
@@ -90,6 +94,52 @@ describe('media-manifest.json', () => {
         if (main) expect([b.x <= main[0] * m.w, b.x + b.w >= main[1] * m.w], `${k}: bbox главного объёма внутри`).toEqual([true, true]);
         expect(volumeIssues(m.w, b, passports.get(id)!.volumes!), k).toEqual([]);
       }
+    }
+  });
+  it('места hero и OG: кровля в боксе при object-position по фокусу кропа, дом правее плиты (ревью r1 10.11 P2-1, P2-2)', () => {
+    const ext = frames.filter((id) => site[id]!.kind === 'ext');
+    expect(ext).toHaveLength(5);
+    for (const id of ext) {
+      const m = site[id]!;
+      const v = passports.get(id)?.volumes;
+      expect(v?.top, `${id}: верх главного объёма в паспорте`).toBeTypeOf('number');
+      for (const s of ['m115', '3x2', '21x9', 'og'] as const) {
+        const r = site[`${id}~${s}`]!;
+        const b = boxOfRecord(m, s, r);
+        expect(placeIssues(s, m.w, m.h, b, v!, r.focus), `${id}~${s}`).toEqual([]);
+        const place = PLACE_BOX[s];
+        if (place && place.ratio > RATIO[s]) {
+          // бокс шире кропа: видна полоса высотой k кропа, её верх — fy·(1 − k); кровля ниже него с полем
+          const k = RATIO[s] / place.ratio;
+          const roof = (v!.top! * m.h - b.y) / b.h;
+          expect(r.focus[1] * (1 - k), `${id}~${s}: кровля видна в боксе ${place.ratio}`).toBeLessThan(roof - 0.025 * k + 1e-3);
+        }
+      }
+      // < 37.5em при 390: бокс 390 × 339 = ~m115 целиком, шапка 56 px — над небом (30 §30.1 п. 2)
+      const m115 = boxOfRecord(m, 'm115', site[`${id}~m115`]!);
+      expect((v!.top! * m.h - m115.y) / m115.h, `${id}~m115: кровля ниже шапки 56 / 339`).toBeGreaterThan(56 / 339);
+    }
+  });
+  it('стройка: alt называет месяц хода строительства, к которому привязан кадр (construction[].media), alt разные', () => {
+    const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+    const projects = (parse(read('../../src/data/projects.yaml')) as { projects: { construction?: { date: string; media: string[] }[] }[] })
+      .projects;
+    const builds = frames.filter((id) => site[id]!.kind === 'build');
+    for (const id of builds) {
+      const c = projects.flatMap((p) => p.construction ?? []).find((x) => x.media.includes(id));
+      expect(c, `${id}: запись construction[]`).toBeTruthy();
+      const [y, mo] = (c?.date ?? '').split('-').map(Number);
+      expect(site[id]!.alt, id).toContain(`, ${MONTHS[(mo ?? 1) - 1]} ${y}: `);
+    }
+    expect(new Set(builds.map((id) => site[id]!.alt)).size).toBe(builds.length);
+  });
+  it('same-as.json = пары паспорта: вид того же ЖК, без цепочек (ревью r1 10.11 P2-4)', () => {
+    const same = JSON.parse(read('../../src/assets/media/same-as.json')) as Record<string, string>;
+    const want = Object.fromEntries([...passports.values()].filter((f) => f.sameAs).map((f) => [f.id, f.sameAs]));
+    expect(same).toEqual(want);
+    expect(same).toEqual({ 'vl-VIEW-meadow-high': 'vl-VIEW-meadow-low', 'vl-VIEW-valley-roof': 'vl-VIEW-valley-high' });
+    for (const [a, b] of Object.entries(same)) {
+      expect([site[a]?.kind, site[b]?.kind, site[a]?.zhk === site[b]?.zhk, b in same]).toEqual(['view', 'view', true, false]);
     }
   });
   it('cover-кадры: ~4x3, ~1x1 и 16:9-форма (D95 п. 3)', () => {
