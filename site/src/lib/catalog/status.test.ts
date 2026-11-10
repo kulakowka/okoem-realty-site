@@ -234,7 +234,7 @@ describe('lotSlots', () => {
 
 describe('badgesFor (30 §30.10): ≤ 2, порядок и виды', async () => {
   const { badgesFor, zhkStage } = await import('./status.ts');
-  const { quarterText } = await import('../format.ts');
+  const { dayMonth, quarterText } = await import('../format.ts');
   const lot = (o: Partial<Parameters<typeof badgesFor>[0]['lot'] & object> = {}) => ({
     status: 'free' as const,
     promo: null,
@@ -253,6 +253,13 @@ describe('badgesFor (30 §30.10): ≤ 2, порядок и виды', async () =
       icon: 'hard-hat',
     });
     expect(zhkStage({ saleState: 'presale', salesStart: '2026-11-14', keysQuarter: null })?.kind).toBe('brand');
+    // sale со стартом (ZhkView держит его 30 дней) — тот же brand с датой для data-before/after
+    expect(zhkStage({ saleState: 'sale', salesStart: '2026-10-20', keysQuarter: '2027-Q3' })).toEqual({
+      kind: 'brand',
+      text: `Старт продаж · ${dayMonth('2026-10-20')}`, // «20 октября» с неразрывным пробелом
+      date: '2026-10-20',
+    });
+    expect(zhkStage({ saleState: 'built', salesStart: '2026-10-20', keysQuarter: null })?.kind).toBe('ok');
     expect(zhkStage({ saleState: 'concept', salesStart: null, keysQuarter: null })).toBeNull();
   });
   it('лот: бронь — единственный warn; не больше двух; терраса раньше сада', () => {
