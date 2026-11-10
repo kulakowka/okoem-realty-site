@@ -74,7 +74,7 @@ export function initForms(): void {
         if (b.closest('#napisat')) document.getElementById('lead')!.addEventListener('close', () => wby?.focus(), { once: true });
         return void open().then((m) => m.openLead(b));
       }
-      const wb = t.closest?.(W);
+      const wb = t.closest?.<HTMLElement>(W);
       if (wb) {
         wby = wb;
         fillWrite(); // capture-фаза: до нативного command (обычно строки уже вставил pointerover)
