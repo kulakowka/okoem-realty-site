@@ -1,0 +1,57 @@
+---
+// B17 «Квиз» (20 §20.3, 70 §70.14.6, 80 §80.10.1): H2 «Не знаете, с чего начать?», подпись и сразу первый вопрос —
+// «Для кого квартира?» чипами (тап открывает квиз на шаге 2: ответ уже выбран, value кнопки → quiz-flow), рядом —
+// [Подобрать квартиру]. На странице с <Quiz> (T01, T15, T16) кнопки открывают #quiz (data-quiz); без него — ссылка
+// /kvartiry/#podbor без чипов. Без JS #quiz открывается нативно и ведёт в каталог. Фон — столбец «Фон» 20 (`surface`).
+// Заголовок — SectionHeader каркаса (30 §30.7.5: горизонт и eyebrow «Подбор» на .page--show, ревью r1 design P2-18).
+import { url } from '~/lib/routes';
+import Icon from '../ui/Icon.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { stepsFor } from './quiz.config';
+
+interface Props {
+  /** На странице есть <Quiz> (#quiz) */
+  quiz?: boolean;
+  surface?: 'base' | 'alt' | 'tint';
+}
+const { quiz = true, surface = 'base' } = Astro.props;
+const [who] = stepsFor({}, { buckets: [], years: [] });
+---
+
+<section class:list={['quiz-block', surface !== 'base' && `surface--${surface}`]} aria-labelledby="quiz-block-h" data-place="quiz">
+  <div class="container quiz-block__in">
+    <div class="quiz-block__text">
+      <SectionHeader
+        id="quiz-block-h"
+        eyebrow="Подбор"
+        title="Не знаете, с чего начать?"
+        lede="Ответьте на несколько вопросов — подборка появится сразу, без телефона"
+      />
+    </div>
+    {quiz ? (
+      <div class="quiz-block__go">
+        <p class="quiz-block__q" id="quiz-block-q">
+          {who!.q}
+        </p>
+        <ul class="quiz-block__opts" role="list" aria-labelledby="quiz-block-q">
+          {who!.opts.map((o) => (
+            <li>
+              <button class="chip quiz-block__opt" type="button" commandfor="quiz" command="show-modal" data-quiz value={o.v}>
+                {o.t}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button class="btn btn--primary btn--l quiz-block__btn" type="button" commandfor="quiz" command="show-modal" data-quiz>
+          <Icon name="sliders-horizontal" />
+          Подобрать квартиру
+        </button>
+      </div>
+    ) : (
+      <a class="btn btn--primary btn--l" href={`${url.kvartiry()}#podbor`}>
+        <Icon name="sliders-horizontal" />
+        Подобрать квартиру
+      </a>
+    )}
+  </div>
+</section>

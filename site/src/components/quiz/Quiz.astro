@@ -1,16 +1,116 @@
 ---
-// TODO(convert): заглушка Quiz (§7.3 Г, 80 §80.10, D77) — <dialog id="quiz" closedby="closerequest">, шаги —
-// <template id="tpl-quiz-step"> + quiz.config.ts, остров <quiz-flow>. Ставится на T01, T15, T16; кнопки
-// «Подобрать квартиру» каркаса открывают #quiz, если он есть в DOM (Base ищет id="quiz" в контенте).
-import Dialog from '../ui/Dialog.astro';
+// <Quiz> (§7.3 Г, 80 §80.10, 30 §30.13.3, 40 §40.7.6): <dialog id="quiz" closedby="closerequest"> — только T01, T15, T16
+// (прочие ведут на /kvartiry/#podbor). Разметка <Dialog> core + класс quiz: < 37.5em — на весь экран (100dvh),
+// шире — 720 по центру. Внутри — остров <quiz-flow> (intent): шапка с «Шаг N из M» и <progress>, тело (шаг — клон
+// <template id="tpl-quiz-step">, результат — tpl-quiz-result) и низ «Назад · Далее». Без JS диалог открывается
+// нативно (Invoker Commands): «Подбор работает с JavaScript» + [Открыть каталог] (80 §80.2.4; фильтры каталога без
+// JS скрыты, D91 — обещать их нельзя). Варианты бюджета — корзины data (quizBuckets(), 80 §80.10.2), годы сдачи —
+// из того же catalog.json, что грузит остров; признаки ЖК для «Что важно» и порог VIP — в data-json острова.
+// Форма «Прислать подборку» — <template id="tpl-lead-quiz"> (общий #lead открывает её поверх квиза).
+import type { ClientCatalog } from '~/types/catalog';
+import catalogJson from '~/.generated/catalog.json';
+import catalogUrl from '~/.generated/catalog.json?url';
+import { ZHK, zhkById } from '../layout/chrome-data';
+import { parking, poiOf, quizBuckets } from '~/lib/catalog/indexes';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import Icon from '../ui/Icon.astro';
+import LeadForm from '../forms/LeadForm.astro';
+import QuizResult from './QuizResult.astro';
+import { QT } from './quiz.config';
+import { quizLots, quizYears } from './lots';
+import { lotHrefs } from './hrefs';
+
+/** «Школа рядом» — пешком ≤ 1 500 м (≈ 18 минут, 80 §80.10.3) */
+const SCHOOL_WALK_MIN = 18;
+const cat = catalogJson as unknown as ClientCatalog;
+// корзины и порог VIP — quizBuckets() data как есть (80 §80.10.2, D52)
+const { buckets, vipFrom: vip } = quizBuckets();
+const years = quizYears(quizLots(cat));
+const zhk = Object.fromEntries(
+  ZHK.map((z) => [
+    z.id,
+    [
+      z.class === 'premium' ? 1 : 0,
+      parking(z.id).count > 0 ? 1 : 0,
+      poiOf(z.id).some((p) => p.kind === 'school' && p.walkMin !== undefined && p.walkMin <= SCHOOL_WALK_MIN) ? 1 : 0,
+    ],
+  ]),
+);
+const cfg = {
+  src: catalogUrl,
+  cat: url.kvartiry(),
+  fav: url.service('izbrannoe'),
+  hrefs: lotHrefs(),
+  buckets,
+  years,
+  vip,
+  zhk,
+  vlStart: zhkById('vl')?.salesStart ?? undefined,
+};
 ---
 
-<Dialog id="quiz" closedby="closerequest" labelledby="quiz-title">
-  <h2 id="quiz-title">Подберём квартиру</h2>
-  <quiz-flow data-load="intent">
-    <p>
-      Квиз появится вместе с зоной convert. Пока — <a href="/kvartiry/">все квартиры</a>.
-    </p>
+<dialog class="dlg quiz" id="quiz" closedby="closerequest" aria-labelledby="quiz-h">
+  <quiz-flow class="quiz__in" data-load="intent" data-json={JSON.stringify(cfg)}>
+    <div class="quiz__head">
+      <p class="quiz__title" id="quiz-h">
+        Подбор квартиры
+      </p>
+      <button class="btn btn--icon quiz__x" type="button" commandfor="quiz" command="request-close" aria-label="Закрыть">
+        <Icon name="x" />
+      </button>
+      <div class="quiz__prog" hidden>
+        <p class="quiz__n"></p>
+        <progress class="vh" max="1" value="0"></progress>
+        <div class="quiz__bar" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div class="quiz__body">
+      <div class="quiz__intro">
+        <p class="quiz__q">{tp('Ответьте на несколько вопросов — подборка появится сразу, без телефона')}</p>
+        <p class="quiz__hint">{tp('Подбор работает с JavaScript')}</p>
+        <a class="btn btn--primary quiz__go" href={url.kvartiry()}>
+          Открыть каталог
+        </a>
+      </div>
+    </div>
+    <div class="quiz__foot" hidden>
+      <div class="quiz__nav">
+        <button class="btn btn--tertiary quiz__back" type="button">
+          <Icon name="chevron-left" />
+          Назад
+        </button>
+        <button class="btn btn--primary quiz__next" type="button">
+          {QT.next}
+        </button>
+      </div>
+    </div>
   </quiz-flow>
-</Dialog>
-<template id="tpl-quiz-step"></template>
+  <template id="tpl-quiz-step">
+    <fieldset class="quiz-step">
+      <legend class="quiz-step__q" tabindex="-1"></legend>
+      <p class="quiz-step__hint"></p>
+      <div class="quiz-step__opts">
+        <label class="choice quiz-step__opt">
+          <input type="radio" />
+          <span></span>
+          <Icon name="check" />
+        </label>
+      </div>
+    </fieldset>
+  </template>
+  <QuizResult />
+  <template id="tpl-lead-quiz">
+    <LeadForm form="quiz" place="quiz" mode="template" />
+  </template>
+  {/* #podbor при заходе и по ссылке на этой же странице (80 §80.10.1): будим <quiz-flow> через L1 (focusin внутри
+       [data-load]) — он откроет #quiz. Здесь, на трёх шаблонах с квизом, а не во frame L2 всех страниц (D107, ревью r3
+       perf P0-2); CSP-хеш — postbuild */}
+  <script is:inline>
+    (() => {
+      const w = () => location.hash == '#podbor' && document.querySelector('quiz-flow')?.dispatchEvent(new FocusEvent('focusin'));
+      addEventListener('load', w);
+      addEventListener('hashchange', w);
+    })();
+  </script>
+</dialog>

@@ -1,0 +1,211 @@
+---
+// Рассрочка застройщика — section[data-ad="installment"] (70 §70.5, D50, D11): head (лицо, «как при 100 % оплате») →
+// <installment-calc> (поля → график → «Обсудить рассрочку →» на странице с B14) → body (0 ₽ разницы, эскроу, просрочка,
+// дата). Только очереди sale; в <Raschet> — #rassrochka, на T18 rassrochka — #raschet. Несколько очередей — выбор ЖК,
+// раскрытие другой очереди — в <template>. Цена вне 1–500 млн — как у ипотеки: aria-invalid и строка кита .field__err.
+import Disclaimer from '../ui/Disclaimer.astro';
+import CalcPrint from './CalcPrint.astro';
+import Icon from '../ui/Icon.astro';
+import { MIN_MONTHS, schedule, type Step } from '~/lib/installment';
+import { installmentDisclosure } from './disclosure';
+import { defaultQueue, installmentQueue, installmentQueues } from './installment-terms';
+import { instView, type InstConfig } from './inst-view';
+import { NB, monthsS, rubS } from './fmt';
+import { PRICE_ERR } from './calc-texts';
+
+interface Props {
+  id?: 'rassrochka' | 'raschet';
+  price: number;
+  fixed?: boolean;
+  label?: string;
+  /** очередь лота; нет — выбор среди всех очередей с рассрочкой */
+  queue?: string;
+  months?: number;
+  step?: Step;
+  level?: 2 | 3;
+  heading?: string;
+  /** на странице есть B14 #zayavka — после результата «Обсудить рассрочку →» с контекстом расчёта */
+  zayavka?: boolean;
+}
+
+const {
+  id = 'rassrochka',
+  price,
+  fixed = false,
+  label = 'квартира',
+  queue,
+  step = 1,
+  level = 3,
+  heading = 'Рассрочка',
+  zayavka = false,
+} = Astro.props;
+// очередь без рассрочки (built, presale, срок < 3 мес.) — секции нет: <Raschet> лота решает сам
+const q = queue ? [installmentQueue(queue)].filter((x) => x !== null) : installmentQueues();
+// цена лота (fixed) — без «от» очередей: менять нечего
+const cfg: InstConfig = { q: fixed ? q.map((x) => ({ ...x, from: undefined })) : q, label };
+const sel = defaultQueue(q);
+const q0 = q[sel];
+const view = (x: NonNullable<typeof q0>) => {
+  const downPct = x.downMin;
+  const months = Math.min(Astro.props.months ?? x.max, x.max);
+  const s = schedule({ price, downPct, months, step, start: x.start });
+  return { downPct, months, v: instView(cfg, { price, downPct, months, step, qi: sel }, s), d: installmentDisclosure(x.id) };
+};
+const r = q0 ? view(q0) : undefined;
+const H = `h${level}` as 'h2' | 'h3';
+const DOWN_MAX = 90;
+---
+
+{q0 && r && (
+  <section id={id} class="calc calc--inst" data-ad="installment" aria-labelledby={`${id}-h`}>
+    <H id={`${id}-h`} class="calc__h">
+      {heading}
+    </H>
+    <Disclaimer kind="installment" part="head" disclosure={r.d} />
+    <p class="calc__nojs">Расчёт работает с JavaScript — ниже пример для значений по умолчанию.</p>
+    <installment-calc class="calc__grid" data-load="intent" data-json={JSON.stringify(cfg)}>
+      <div class="calc__in">
+        {q.length > 1 && (
+          <div class="field calc__q">
+            <label class="field__label" for="i-q">
+              Жилой комплекс
+            </label>
+            <div class="field__select">
+              <select class="field__input" id="i-q" name="q" aria-describedby="i-q-hint">
+                {q.map((x, i) => (
+                  <option value={i} selected={i === sel}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+              <Icon name="chevron-down" />
+            </div>
+            <p class="field__hint" id="i-q-hint" data-slot="ready">
+              {`Ввод${NB}— ${q0.ready}`}
+            </p>
+          </div>
+        )}
+        {fixed ? (
+          <p class="calc__fix">
+            Стоимость квартиры <span class="num">{rubS(price)}</span>
+          </p>
+        ) : (
+          <div class="field">
+            <label class="field__label" for="i-price">
+              Стоимость квартиры, ₽
+            </label>
+            <input
+              class="field__input num"
+              type="text"
+              id="i-price"
+              name="price"
+              inputmode="numeric"
+              autocomplete="off"
+              aria-describedby="i-price-err"
+              value={rubS(price).slice(0, -2)}
+            />
+            <p class="field__err" id="i-price-err" data-slot="price-err">
+              <Icon name="triangle-alert" />
+              {PRICE_ERR}
+            </p>
+          </div>
+        )}
+        <div class="field calc-range">
+          <div class="calc-range__head">
+            <label class="field__label" for="i-down">
+              Первый взнос
+            </label>
+            <output class="calc-range__val num" for="i-down" data-slot="down-v">
+              {r.v.downV}
+            </output>
+          </div>
+          <div class="calc-range__track">
+            <progress max={DOWN_MAX - q0.downMin} value={r.downPct - q0.downMin} aria-hidden="true" />
+            <input id="i-down" type="range" name="down" min={q0.downMin} max={DOWN_MAX} step="1" value={r.downPct} />
+          </div>
+        </div>
+        <div class="field calc-range">
+          <div class="calc-range__head">
+            <label class="field__label" for="i-months">
+              Срок рассрочки
+            </label>
+            <output class="calc-range__val num" for="i-months" data-slot="months-v">
+              {monthsS(r.months)}
+            </output>
+          </div>
+          <div class="calc-range__track">
+            <progress max={Math.max(q0.max - MIN_MONTHS, 1)} value={r.months - MIN_MONTHS} aria-hidden="true" />
+            <input id="i-months" type="range" name="months" min={MIN_MONTHS} max={q0.max} step="1" value={r.months} />
+          </div>
+        </div>
+        <fieldset class="field">
+          <legend class="field__label">Платежи</legend>
+          <div class="seg">
+            <label>
+              <input type="radio" name="step" value="1" checked={step === 1} />
+              Ежемесячно
+            </label>
+            <label>
+              <input type="radio" name="step" value="3" checked={step === 3} />
+              Ежеквартально
+            </label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="calc__side">
+        <div class="calc__res">
+          <p class="calc__pay calc__pay--inst">
+            <span class="calc__big num" data-slot="pay">
+              {r.v.pay}
+            </span>
+            <span class="calc__then" data-slot="per">
+              {r.v.per}
+            </span>
+          </p>
+          <dl class="calc__dl num">
+            <div>
+              <dt>Первый взнос</dt>
+              <dd data-slot="down">{r.v.down}</dd>
+            </div>
+            <div>
+              <dt>Остаток</dt>
+              <dd data-slot="rest">{r.v.rest}</dd>
+            </div>
+            <div>
+              <dt>Последний платёж</dt>
+              <dd data-slot="last">{r.v.last}</dd>
+            </div>
+            <div>
+              <dt>Не позднее</dt>
+              <dd data-slot="date">{r.v.date}</dd>
+            </div>
+          </dl>
+          <p class="calc__ex" data-slot="ex">
+            {r.v.ex}
+          </p>
+          <p class="vh" aria-live="polite" data-slot="live" />
+        </div>
+        {/* следующий шаг после графика — заявка (B14 «Обсудить рассрочку»), вне результата; data-ctx меняет остров */}
+        {zayavka && (
+          <div class="calc__act">
+            <a class="btn btn--tertiary" href="#zayavka" data-place="kak-kupit" data-ctx={r.v.ctx}>
+              Обсудить рассрочку
+              <Icon name="arrow-right" />
+            </a>
+          </div>
+        )}
+      </div>
+    </installment-calc>
+    <Disclaimer kind="installment" part="body" disclosure={r.d} />
+    {q.map(
+      (x, i) =>
+        i !== sel && (
+          <template data-slot={String(i)}>
+            <Disclaimer kind="installment" part="head" disclosure={installmentDisclosure(x.id)} />
+            <Disclaimer kind="installment" part="body" disclosure={installmentDisclosure(x.id)} />
+          </template>
+        ),
+    )}
+  </section>
+)}
+{q0 && r && <CalcPrint what="Расчёт рассрочки" id={id} />}

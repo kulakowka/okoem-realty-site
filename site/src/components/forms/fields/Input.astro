@@ -1,0 +1,35 @@
+---
+// Поле формы (80 §80.3, 30 §30.7.2 — кит core `.field`): лейбл сверху, «(необязательно)» вместо *, подсказка —
+// aria-describedby. Строку ошибки создаёт остров (шаблон #tpl-lead-err в LeadDialog, текст — по имени поля).
+import type { HTMLAttributes } from 'astro/types';
+
+type Props = Omit<HTMLAttributes<'input'>, 'id' | 'name'> & {
+  id: string;
+  name: string;
+  label: string;
+  hint?: string;
+};
+const { id, name, label, hint, required, type = 'text', class: cls, ...rest } = Astro.props;
+---
+
+<div class="field">
+  <label class="field__label" for={id}>
+    {label}
+    {!required && <span class="field__opt"> (необязательно)</span>}
+  </label>
+  <input
+    class:list={['field__input', cls]}
+    id={id}
+    name={name}
+    type={type}
+    required={required}
+    aria-describedby={hint ? `${id}-hint` : undefined}
+    {...rest}
+  />
+  {hint && (
+    <p class="field__hint" id={`${id}-hint`}>
+      {hint}
+    </p>
+  )}
+  <slot />
+</div>

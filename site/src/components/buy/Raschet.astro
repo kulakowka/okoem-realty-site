@@ -1,27 +1,63 @@
 ---
-// TODO(buy): заглушка <Raschet> (§7.3 Г, D85, 70 §70.4–70.5) — две соседние секции section#raschet[data-ad="mortgage"]
-// и section#rassrochka[data-ad="installment"] (у built — только ипотека), вкладки снаружи, SSR-значения, полный Dm/Di;
-// H2 «Ипотека и рассрочка для этой квартиры»; на T03 не ставится. Чисел кредита в заглушке нет.
+// <Raschet> (§7.3 Г, D85, 70 §70.4–70.5): H2 и вкладки <Tabs> снаружи → соседние секции section#raschet[data-ad="mortgage"]
+// и section#rassrochka[data-ad="installment"]; у built и без рассрочки очереди — только ипотека и строка о ДКП.
+// SSR-значения по цене лота (или «от» планировки на T07), полный Dm/Di. На T03 не ставится (D85 п. 4).
+// Страница подключает buy.css (<link> на ~/styles/buy/buy.css?url) — D76.
 import type { RaschetProps } from '~/types/contracts';
-import Disclaimer from '../ui/Disclaimer.astro';
+import { lotView } from '~/lib/catalog/indexes';
+import { getQueueLegal } from '~/lib/catalog/indexes';
+import Tabs from '../ui/Tabs.astro';
+import MortgageSection from './MortgageSection.astro';
+import InstallmentSection from './InstallmentSection.astro';
+import { installmentQueue } from './installment-terms';
 
 type Props = RaschetProps;
-const { programs = ['market', 'family', 'combo', 'installment'] } = Astro.props;
+const { price, queue, lotId, programs = ['market', 'family', 'combo', 'installment'] } = Astro.props;
+
+const lot = lotId ? lotView(lotId) : null;
+const label = !lot
+  ? 'квартира'
+  : lot.kind === 'townhouse'
+    ? `таунхаус № ${lot.number}, блок ${lot.building.n}`
+    : `кв. ${lot.number}, корп. ${lot.building.n}`;
+const built = getQueueLegal(queue).saleState === 'built';
+const inst = programs.includes('installment') && !built ? installmentQueue(queue) : null;
+const mortgage = programs.filter((p): p is 'market' | 'family' | 'combo' => p !== 'installment');
+const what = lot ? 'для этой квартиры' : 'для этой планировки';
+const ctx = JSON.stringify({ purchase: 'installment', ...(lotId ? { lotId } : {}) });
 ---
 
-<h2>Ипотека и рассрочка для этой квартиры</h2>
-<section id="raschet" data-ad="mortgage" aria-labelledby="raschet-h">
-  <h3 id="raschet-h">Ипотека</h3>
-  <mortgage-calc data-load="intent">
-    <p>Калькулятор появится вместе с зоной buy.</p>
-  </mortgage-calc>
-  <Disclaimer kind="mortgage" part="body" />
-</section>
-{programs.includes('installment') && (
-  <section id="rassrochka" data-ad="installment" aria-labelledby="rassrochka-h">
-    <h3 id="rassrochka-h">Рассрочка</h3>
-    <installment-calc data-load="intent">
-      <p>Калькулятор появится вместе с зоной buy.</p>
-    </installment-calc>
-  </section>
-)}
+<div class="calc-box">
+  <h2 class="calc-box__h">{inst ? `Ипотека и рассрочка ${what}` : `Ипотека ${what}`}</h2>
+  {inst ? (
+    <Tabs
+      label="Способ расчёта"
+      prefix="raschet-tab"
+      items={[
+        { id: 'ipoteka', label: 'Ипотека' },
+        { id: 'rassrochka', label: 'Рассрочка' },
+      ]}
+    >
+      <MortgageSection slot="ipoteka" price={price} fixed label={label} programs={mortgage} />
+      <InstallmentSection slot="rassrochka" price={price} fixed label={label} queue={queue} />
+    </Tabs>
+  ) : (
+    <MortgageSection price={price} fixed label={label} programs={mortgage} />
+  )}
+  {built && (
+    <p class="calc-box__note">
+      Условия рассрочки по ДКП — у менеджера.
+      <button
+        class="btn btn--tertiary"
+        type="button"
+        commandfor="lead"
+        command="show-modal"
+        value="callback"
+        data-place={lotId ? 'lot' : 'plan'}
+        data-ctx={ctx}
+      >
+        Перезвоните мне
+      </button>
+    </p>
+  )}
+</div>

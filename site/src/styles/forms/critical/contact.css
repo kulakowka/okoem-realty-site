@@ -1,0 +1,553 @@
+/* Страницы T27 зоны (20 §20.19): запись на показ — форма 7/12 на светлой карточке, сбоку офисы и «Перед показом»;
+   контакты — полоса офиса, павильоны на подложке ЖК, «Как добраться» (схема 4:3 + список пинов); агентам — фиксация,
+   комиссия, 4 шага; кадр офиса G-OFFICE полосой 21:9 на всех трёх. «Спасибо» (T29) — свой critical/thanks.css.
+   Критический CSS (60 §60.7: <zone>/critical/<шаблон>.css, инлайн): в site.css его не везём — доля форм в site.css
+   ≤ 2,5 КБ br (80 §80.0). Hero — служебный .site-hero core; H1 зоны — .contact-h1, один вариант на три страницы
+   (30 §30.4.3 .page--ui; ревью r2 design P2-1).
+   Карточки без тени (тени — только у оверлеев, 30 §30.1 п. 5), линии — chalk-300 (горизонт — только hero,
+   SectionHeader .page--show и EscrowSteps, 30 §30.1 п. 1). Мелкие ссылки — зона ≥ 24 без своей высоты (D102).
+   Порядок слоёв — первой строкой: импорт страницы встаёт в инлайн раньше reset.css каркаса (60 §60.7). */
+@layer reset, tokens, base, layout, components, utilities;
+@layer components {
+  :is(.contact-zapis, .contact-points, .contact-route, .contact-legal, .contact-terms, .contact-steps) {
+    display: grid;
+    gap: var(--space-8);
+    align-items: start;
+    padding-block: 0 var(--section-y);
+  }
+  :is(
+    .contact-zapis__side > *,
+    .contact-office__id,
+    .contact-route__text,
+    .contact-point__txt,
+    .contact-terms > *,
+    .contact-terms__fix,
+    .contact-steps li
+  ) {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    min-inline-size: 0;
+  }
+  :is(
+      .contact-zapis__side,
+      .contact-office,
+      .contact-route,
+      .contact-point,
+      .contact-points,
+      .contact-terms,
+      .contact-terms__fix,
+      .contact-steps,
+      .contact-legal,
+      .contact-aside
+    )
+    :is(p, h2, h3, address, dl, dd) {
+    margin: 0;
+  }
+
+  /* H1 зоны (три T27 одинаково): .rest — не шире строки чтения; с 37.5em — кегль лида, чтобы H1 оставался LCP рядом
+     с абзацами и подписями согласий первого экрана (768 × 1024: подпись согласия о рекламе — 21,6 тыс. px²; ревью r1
+     perf P0-3, P2-4); две строки — кнопка записи в первом экране 1366 × 657 */
+  .contact-h1 .rest {
+    max-inline-size: var(--measure);
+  }
+  @media (width >= 37.5em) {
+    .contact-h1 .rest {
+      max-inline-size: 56ch;
+      font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+    }
+  }
+  /* hero split 7/5 (30 §30.5.1; ревью r3 design P2-7): /kontakty/ — карточка офиса, /partneram/ — «Фиксация» цифрами;
+     ≥ 64em — справа от H1 и ◀, верх — по H1 (строка 1fr забирает высоту карточки — между H1 и ◀ зазор не растёт), ниже —
+     стопкой под ◀. Это текст: LCP — h1 (его площадь больше любой строки карточки) */
+  .contact-split > :is(.contact-office, .contact-terms__fix) {
+    justify-self: stretch;
+    margin-block-start: var(--space-3); /* под ◀ — отдельным блоком, не продолжением кнопки */
+  }
+  /* < 64em карточка — блоком под hero: до следующей секции — ритм секции (как полоса офиса отдельной секцией); на
+     высоких телефонах (430 × 932) H2 павильонов иначе входил в 1Э и становился LCP */
+  @media (width < 64em) {
+    .contact-split {
+      padding-block-end: calc(var(--space-9) + var(--section-y));
+    }
+  }
+  @media (width >= 64em) {
+    .contact-split {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: repeat(3, auto) 1fr;
+      column-gap: var(--gutter);
+      align-items: start;
+    }
+    .contact-split > * {
+      grid-column: 1 / span 7;
+    }
+    .contact-split > :is(.contact-office, .contact-terms__fix) {
+      grid-row: 2 / -1;
+      grid-column: 8 / span 5;
+      margin: 0;
+    }
+  }
+  /* Компактный hero записи: кнопка формы ближе к первому экрану на 360–412 */
+  .contact-hero {
+    gap: var(--space-4);
+    padding-block: var(--space-4) var(--space-3);
+  }
+
+  /* карточка формы записи, офис — рамка chalk-300 без тени */
+  :is(.contact-zapis__form, .contact-office) {
+    padding: var(--space-4);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .contact-office {
+    display: grid;
+    gap: var(--space-4);
+    align-items: start;
+  }
+  /* сбоку формы (20 §20.19): офисы и часы, «Что взять с собой», «Можно показ по видео» — абзацы 14/20: по площади
+     меньше h1 (LCP) */
+  .contact-zapis__side {
+    display: grid;
+    gap: var(--space-7);
+    max-inline-size: var(--measure);
+  }
+  .contact-zapis__tip p {
+    color: var(--color-text-2);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  /* мера строки — у самих абзацев (ch их кегля 14): колонка 37.5–64em — во всю ширину (ревью r3 design P2-10) */
+  .contact-zapis__side :is(p, li) {
+    max-inline-size: var(--measure);
+  }
+  :is(.contact-offices, .contact-office__list, .contact-points__list, .contact-steps__list) {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .contact-offices {
+    gap: 0;
+  }
+  .contact-offices li {
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  /* мелкие строки 14/20 */
+  :is(
+    .contact-offices p,
+    .contact-zapis__hours,
+    .contact-route__note,
+    .contact-point p,
+    .contact-terms__note,
+    .contact-terms__facts dd,
+    .contact-steps p,
+    .contact-office__hours,
+    .contact-aside dd,
+    .contact-aside__hours
+  ) {
+    color: var(--color-text-muted);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .contact-offices .contact-offices__name {
+    color: var(--color-text);
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+  }
+  :is(.contact-zapis__hours, .contact-office__hours, .contact-point__hours) {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+  }
+  :is(.contact-point__hours, .contact-office__hours) {
+    gap: var(--space-2);
+  }
+  :is(.contact-zapis__hours, .contact-office__list, .contact-office__hours, .contact-point__hours) svg {
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--pine-700);
+  }
+  :is(.contact-office__hours, .contact-point__hours) svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .contact-zapis__hours a {
+    color: inherit;
+    white-space: nowrap;
+  }
+  /* /kontakty/: имя офиса — H2 страницы (.page--ui: Onest --fs-h4 500; SS4 — только в B14), адрес — основным кеглем:
+     H2 не крупнее H1 (30 §30.20 п. 9; ревью r2 design P2-1) */
+  .contact-office__addr {
+    font: 400 var(--fs-body) / var(--lh-body) var(--font-sans);
+    font-style: normal;
+  }
+  .contact-office__list {
+    gap: 0;
+    padding-block: var(--space-2);
+  }
+  .contact-office__list li {
+    border-block-end: 1px solid var(--chalk-200);
+  }
+  /* строка списка — сама ссылка 48 (цель касания — вся строка, D102); почта (30 §30.15 — без иконки) — последней
+     строкой и без отступа под иконку: в сетке 2 × 2 пустая колонка иконки читалась как пропавшая (ревью r3 design P2-15) */
+  .contact-office__list a {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    min-block-size: var(--control-tap);
+    color: inherit;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .contact-office__list a:hover {
+      color: var(--color-link);
+      text-decoration: underline 1px;
+      text-underline-offset: 0.2em;
+    }
+  }
+  .contact-office__write {
+    justify-self: start;
+  }
+
+  /* «Как добраться»: схема 4:3 целиком (img 800 × 600 — без обрезки, ревью r1 design P1-2), под ней — пины */
+  .contact-route {
+    gap: var(--space-5);
+  }
+  /* схема — кадр: радиус 0 (30 §30.5.2); не шире 30rem — подписи файла plans (46/1000) ≈ 14–21 px рядом с легендой 15
+     (растянутая до 750 давала 35 px; ревью r3 design P2-9) */
+  .contact-route__map {
+    max-inline-size: 30rem;
+    background: var(--chalk-50);
+  }
+  .contact-route__map > img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+  /* список пинов: номер в кружке цвета ЖК (как на схеме) → страница ЖК; «●» — офис продаж */
+  .contact-route__pins {
+    display: grid;
+    gap: var(--space-1) var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .contact-route__pins li {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    min-block-size: var(--control-tap);
+  }
+  /* ссылка легенды — зона касания ≥ 24 без своей высоты (30 §30.6, D102; ревью r3 design P2-13) */
+  .contact-route__pins a {
+    position: relative;
+    color: inherit;
+  }
+  .contact-route__pins a::before {
+    content: '';
+    position: absolute;
+    inset: -12px -4px;
+  }
+  .contact-route__n {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 28px;
+    block-size: 28px;
+    border: 2px solid var(--zhk-fg);
+    border-radius: 50%;
+    background: var(--zhk-tint);
+    color: var(--zhk-fg);
+    font: 600 var(--fs-xs) / 1 var(--font-sans);
+  }
+  .contact-route__n--o {
+    border-color: var(--ink-800);
+    background: var(--ink-800);
+  }
+  .contact-route__ways {
+    display: grid;
+    gap: var(--space-4);
+    margin-block-start: var(--space-3);
+  }
+  .contact-route__ways p {
+    max-inline-size: 44ch;
+  }
+  /* кадр офиса — полоса во всю ширину контейнера (21:9 с 64em, 3:2 ниже), ниже первого экрана */
+  .contact-photo {
+    padding-block: 0 var(--section-y);
+  }
+  .contact-photo > * {
+    display: block; /* кадр — радиус 0 (30 §30.5.2; ревью r3 design P2-2) */
+  }
+  .contact-photo img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+  .contact-points > h2 {
+    margin: 0;
+  }
+  .contact-point {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    padding: var(--space-5);
+    border-radius: var(--r-card);
+    background: var(--zhk-tint);
+  }
+  /* ссылка ЖК над павильоном — обычная ссылка цвета ЖК, не капс (на .page--ui eyebrow нет, 30 §30.4.3; ревью r3
+     design P2-1); зона 24+ без своей высоты */
+  .contact-point__zhk {
+    position: relative;
+    justify-self: start;
+    color: var(--zhk-fg);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  :is(.contact-point__zhk, .contact-fee__zhk a, .contact-legal__a)::before {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
+  /* длинная подпись — намеренно в две ровные строки, когда колонке тесно (30 §30.7.1; ревью r1 design P1-8) */
+  .contact-point__btn {
+    justify-self: start;
+    max-inline-size: 100%;
+    margin-block-start: var(--space-2);
+    padding-block: var(--space-2);
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .contact-legal {
+    gap: var(--space-2);
+  }
+  .contact-legal > * {
+    max-inline-size: var(--measure);
+  }
+  .contact-legal__a {
+    position: relative;
+    white-space: nowrap;
+  }
+
+  /* /partneram/: цифры фиксации и номера шагов — SS4 pine-700; строки фиксации и шаги — над линией chalk-300.
+     Колонка числа — по самому широкому («90 дней» SS4 шире 7,5rem на 1280–1440: налезал на подпись, ревью r1 design P1-3) */
+  .contact-terms__fix {
+    container-type: inline-size;
+  }
+  .contact-terms__facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--space-5);
+    margin: var(--space-2) 0 0;
+  }
+  .contact-terms__facts div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  :is(.contact-terms__facts dt, .contact-steps__n) {
+    color: var(--pine-700);
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    white-space: nowrap;
+  }
+  /* три колонки — только когда им есть место (≥ 36em колонки: «до 5 %» и «90 дней» SS4 не толкаются) */
+  @container (width >= 36em) {
+    .contact-terms__facts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-4);
+    }
+    .contact-terms__facts div {
+      grid-column: auto;
+      grid-template-columns: none;
+      gap: 0;
+      padding-block-end: 0;
+    }
+  }
+  .contact-fee__zhk {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+    padding-block: var(--space-3);
+  }
+  .contact-fee__zhk a {
+    position: relative;
+  }
+  /* бейдж стадии переносится в узкой колонке, ставка — по содержимому (320: «3–4 %» в кадре, P1-7) */
+  .contact-fee__zhk > span > * {
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+  .contact-fee .contact-fee__pct {
+    inline-size: 1%;
+    white-space: nowrap;
+  }
+  td.contact-fee__pct {
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+  }
+  .contact-steps__list {
+    gap: var(--space-6);
+  }
+  .contact-steps li {
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .contact-steps h3 {
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+  }
+
+  /* сводка рядом с B14 (слот aside LeadFinal): условия, контакт */
+  .contact-aside {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+  }
+  /* подзаголовок сводки — Onest 500 обычным регистром (капс — только eyebrow .page--show; ревью r3 design P2-1) */
+  .contact-aside__h {
+    color: var(--color-text-muted);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .contact-aside__h:not(:first-child) {
+    margin-block-start: var(--space-4);
+  }
+  .contact-aside__facts {
+    display: grid;
+    gap: var(--space-2);
+    justify-self: stretch;
+  }
+  .contact-aside__facts div {
+    display: flex;
+    gap: var(--space-3);
+    align-items: baseline;
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  .contact-aside__facts dt {
+    flex: none;
+    min-inline-size: 5.5rem;
+    color: var(--pine-700);
+    font: 400 var(--fs-h4) / var(--lh-h4) var(--font-serif);
+  }
+  .contact-aside__tel {
+    color: inherit;
+    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+    text-decoration: none;
+  }
+  .contact-aside__mail {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-tap-min);
+  }
+
+  @media (width < 37.5em) {
+    /* запись: hero и форма плотнее — кнопка формы ближе к первому экрану 360 × 640 (ревью r2 design P2-12; до
+       ◀ в окне — бар «Записаться») */
+    .contact-hero {
+      gap: var(--space-3);
+    }
+    .contact-zapis__form {
+      padding-block: var(--space-3) var(--space-4);
+    }
+    .contact-zapis__form :is(.lead__form, .lead__fields) {
+      gap: var(--space-3);
+    }
+    /* длинные подписи («Записаться в демонстрационный зал») — во всю ширину, две ровные строки (30 §30.7.1) */
+    .contact-point__btn {
+      justify-self: stretch;
+      min-block-size: var(--control-l);
+    }
+  }
+  @media (width >= 37.5em) {
+    :is(.contact-route__ways, .contact-steps__list, .contact-points__list, .contact-route__pins) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* офис — полосой: слева имя, адрес, часы и «Написать», справа — список связи */
+    .contact-office {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: var(--gutter);
+      padding: var(--space-6);
+    }
+    .contact-office__list {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+    }
+  }
+  /* 37.5–64em: павильонов три — последняя нечётная карточка во всю ширину, текст | кнопка (без сирот, 30 §30.20 п. 9;
+     ревью r1 design P2-11) */
+  @media (width >= 37.5em) and (width < 64em) {
+    .contact-point:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: var(--space-6);
+    }
+    .contact-point:last-child:nth-child(odd) .contact-point__btn {
+      margin: 0;
+    }
+  }
+  @media (width >= 64em) {
+    :is(.contact-zapis, .contact-terms) {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    /* кадр офиса после секции — ниже первого экрана при любой высоте окна (на 1920 × 1080 иначе перебивал h1, ревью
+       r1 perf P2-4): низ секции — не выше низа окна; 16rem ≈ демо-строка, шапка и hero с H1 в две строки. Колонка
+       сбоку заполнена «Перед показом» — пустой полосы под формой нет (ревью r2 design P2-2) */
+    .contact-zapis {
+      min-block-size: calc(100svh - 16rem);
+    }
+    .contact-zapis__form {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
+      align-self: start;
+      grid-column: 1 / span 7;
+      padding: var(--space-5) var(--space-8) var(--space-7);
+    }
+    .contact-zapis__side {
+      grid-column: 9 / span 4;
+      padding-block-start: var(--space-4);
+    }
+    .contact-terms__fee {
+      grid-column: 1 / span 8;
+    }
+    /* офис — карточкой в правой колонке hero: строки связи одной колонкой */
+    .contact-office {
+      grid-template-columns: none;
+      padding: var(--space-6) var(--space-7);
+    }
+    .contact-office__list {
+      grid-row: auto;
+      grid-column: auto;
+    }
+    /* «Как добраться»: схема 5/12 слева (не шире 30rem), пины и пути — 6/12 справа */
+    .contact-route {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .contact-route > h2 {
+      grid-column: 1 / -1;
+    }
+    .contact-route__map {
+      grid-column: 1 / span 5;
+    }
+    .contact-route__text {
+      grid-column: 7 / span 6;
+    }
+    .contact-route__pins {
+      grid-template-columns: none;
+    }
+    .contact-points__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .contact-steps__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    /* форма записи ближе к H1: кнопка в первом экране и на 1366 × 657 (first-screen [cta], низ ≤ 641) */
+    .contact-hero {
+      padding-block: var(--space-7) var(--space-3);
+    }
+  }
+}

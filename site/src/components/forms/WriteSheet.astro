@@ -1,44 +1,29 @@
 ---
-// TODO(convert): заглушка каркаса с контрактом §7.3 Г — <dialog id="napisat">: < 37.5em — шторка, ≥ 37.5em — панель 400
-// справа снизу; H2 «Написать или позвонить»; строки 56: Позвонить {phone} → MAX → ВКонтакте → почта → [Перезвоните мне] → часы.
+// WriteSheet (§7.3 Г, 80 §80.9, 70 §70.10.5, D34, D84): <dialog id="napisat" closedby="any"> — < 37.5em шторка,
+// ≥ 37.5em панель 400 у правого нижнего угла (ui.css). Строки 56 (WriteList) — в <template id="tpl-napisat">: каркас
+// ≤ 450 узлов (60 §60.14), клон — при первом открытии (frame форм на click, до нативного command; L1 — просьба core);
+// без JS — копия в <noscript>. Часы и «Сейчас на связи» — в DOM (строку пишет frame при открытии; часы для клиента —
+// data-json строки, их читает и остров формы). В демо мессенджеры → /o-proekte/#messendzhery, в проде — data-msg.
 import { hoursText } from '~/lib/format';
-import { phoneText, telHref } from '~/lib/phone';
 import Sheet from '../ui/Sheet.astro';
-import Icon from '../ui/Icon.astro';
+import WriteList from './WriteList.astro';
 import { company } from '../layout/chrome-data';
+
+const hours = `${hoursText(company.hours)} по Москве`;
 ---
 
 <Sheet id="napisat" labelledby="napisat-title">
   <h2 slot="title" id="napisat-title">
     Написать или позвонить
   </h2>
-  <ul class="write" role="list">
-    <li>
-      <a href={telHref(company.phone)}>
-        <Icon name="phone" />
-        Позвонить {phoneText(company.phone)}
-      </a>
-    </li>
-    <li>
-      <a href={company.channels.max.url}>
-        <Icon name="max" />
-        Написать в MAX
-      </a>
-    </li>
-    <li>
-      <a href={company.channels.vk.url}>
-        <Icon name="vk" />
-        Написать во ВКонтакте
-      </a>
-    </li>
-    <li>
-      <a href={`mailto:${company.email.sales}`}>Написать на почту</a>
-    </li>
-    <li>
-      <button type="button" commandfor="lead" command="show-modal" value="callback" data-place="napisat">
-        Перезвоните мне
-      </button>
-    </li>
-  </ul>
-  <p class="disclaimer">Звонки и сообщения — {hoursText(company.hours)}</p>
+  <noscript>
+    <WriteList />
+  </noscript>
+  <template id="tpl-napisat">
+    <WriteList />
+  </template>
+  <p class="write__hours">
+    {hours[0]?.toUpperCase() + hours.slice(1)}
+    <span class="write__air" data-json={JSON.stringify({ from: company.hours.from, to: company.hours.to, off: company.hours.off })}></span>
+  </p>
 </Sheet>
