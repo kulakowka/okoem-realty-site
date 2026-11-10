@@ -3,12 +3,13 @@
 // Все функции принимают каталог последним аргументом (по умолчанию — каталог сборки).
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { FORMS, plural } from '../plural.ts';
+import { FORMS, plural, pluralForm } from '../plural.ts';
 import { NBSP, NDASH, dateShort, dateText, formatNumber, fromMln, hoursText, quarterText } from '../format.ts';
 import { expand } from '../legend.ts';
 import { TIP, url, type Tip } from '../routes.ts';
 import {
   DATA_DIR,
+  explication,
   finishLabel,
   getCatalog,
   isUnit,
@@ -19,7 +20,7 @@ import {
   type Unit,
 } from './load.ts';
 import { outdoorPart } from '../pricing.ts';
-import { LEGEND, MORTGAGE_REF, priceSub } from './schema.ts';
+import { LEGEND, MORTGAGE_REF, isActive, priceSub } from './schema.ts';
 import { STAGES, isPublicState, projectSaleState, promoChip, unitTitle } from './status.ts';
 import { DocFiles, MortgagePrograms } from '../../types/catalog.ts';
 import type {
@@ -193,30 +194,112 @@ export function lotStats(set: readonly Unit[], cat: Catalog = getCatalog()): Lot
 /** «от 19,5 млн ₽» = ceil(min/1e5)/10 */
 export const fromLabel = (min: number) => fromMln(min);
 
-/** Похожие: тот же ЖК, ± 15 % площади, ± 20 % цены, со страницей; ближе по цене — раньше */
+/**
+ * Похожие (B20 на T08, 20 §20.10; D90 п. 3 — 4 карточки): свободные лоты, внутри ступени ближе по цене — раньше.
+ * Ступени по букве B20 — без условия вида (квартира / ТХ), его в B20 нет: 0 — тот же ЖК, ± 15 % площади, ± 20 % цены
+ * (10 §10.26); 1 — «< 4 — добор тем же roomsLegal из других ЖК» (студия — к студиям), без пределов цены и стадии:
+ * карточки строящихся на странице сданного законны (`[built]` их не считает, 70 §70.3.6). Сверх буквы, если и так
+ * меньше n: 2 — прочие своего ЖК.
+ */
 export function similar(lot: Unit, n = 8, cat: Catalog = getCatalog()): Unit[] {
-  return lotsOf({ projectId: lot.projectId, scope: 'pages' }, cat)
-    .filter((u) => u.id !== lot.id && Math.abs(u.area / lot.area - 1) <= 0.15 && Math.abs(u.price / lot.price - 1) <= 0.2)
-    .sort((a, b) => Math.abs(a.price - lot.price) - Math.abs(b.price - lot.price) || (a.id < b.id ? -1 : 1))
-    .slice(0, n);
-}
-
-/** «Эта планировка на других этажах» — ≤ 8 строк по этажу */
-export function sameLayoutOtherFloors(lot: Unit, cat: Catalog = getCatalog()): Unit[] {
-  return lotsOf({ floorPlanId: lot.floorPlanId, scope: 'pages' }, cat)
+  const SKIP = 3;
+  const tier = (u: Unit): number => {
+    if (u.projectId !== lot.projectId) return u.roomsLegal === lot.roomsLegal ? 1 : SKIP;
+    return Math.abs(u.area / lot.area - 1) <= 0.15 && Math.abs(u.price / lot.price - 1) <= 0.2 ? 0 : 2;
+  };
+  return lotsOf({}, cat)
     .filter((u) => u.id !== lot.id)
-    .sort((a, b) => a.floor - b.floor || (a.id < b.id ? -1 : 1))
-    .slice(0, 8);
+    .map((u) => ({ u, t: tier(u), d: Math.abs(u.price - lot.price) }))
+    .filter((x) => x.t < SKIP)
+    .sort((a, b) => a.t - b.t || a.d - b.d || (a.u.id < b.u.id ? -1 : 1))
+    .slice(0, n)
+    .map((x) => x.u);
 }
 
-/** Квантили P20…P80 цен свободных (до 20 млн — шаг 1 млн, дальше 5 млн) и порог VIP */
-export function quizBuckets(cat: Catalog = getCatalog()): { edges: number[]; vipFrom: number } {
-  const prices = lotsOf({}, cat)
-    .map((u) => u.price)
-    .sort((a, b) => a - b);
-  const q = (p: number) => prices[Math.min(prices.length - 1, Math.floor(p * prices.length))] ?? 0;
-  const round = (v: number) => (v < 20e6 ? Math.round(v / 1e6) * 1e6 : Math.round(v / 5e6) * 5e6);
-  return { edges: [...new Set([0.2, 0.4, 0.6, 0.8].map((p) => round(q(p))))], vipFrom: cat.company.sales.vipThreshold };
+/**
+ * «Эта планировка на других этажах» (20 §20.10 п. 5, D90 п. 3): та же FloorPlan со страницей, этаж ≠ свой; сначала
+ * свой стояк, потом свой корпус, потом прочие, внутри — ближе по этажу. В таблице нет корпуса, поэтому пара
+ * «№ · этаж» не повторяется. ≤ 8 строк по этажу (у ТХ этаж один — пусто).
+ */
+export function sameLayoutOtherFloors(lot: Unit, cat: Catalog = getCatalog()): Unit[] {
+  const rank = (u: Unit) =>
+    (u.buildingId !== lot.buildingId ? 2 : 'pos' in u && 'pos' in lot && u.sectionId === lot.sectionId && u.pos === lot.pos ? 0 : 1) *
+      1000 +
+    Math.abs(u.floor - lot.floor);
+  const seen = new Set<string>();
+  return lotsOf({ floorPlanId: lot.floorPlanId, scope: 'pages' }, cat)
+    .filter((u) => u.id !== lot.id && u.floor !== lot.floor)
+    .sort((a, b) => rank(a) - rank(b) || a.number - b.number || (a.id < b.id ? -1 : 1))
+    .filter((u) => !seen.has(`${u.number}·${u.floor}`) && !!seen.add(`${u.number}·${u.floor}`))
+    .slice(0, 8)
+    .sort((a, b) => a.floor - b.floor || rank(a) - rank(b) || a.number - b.number);
+}
+
+export interface QuizBuckets {
+  /** границы по возрастанию: корзины [0; e₀), [e₀; e₁) … [eₙ; ∞) */
+  edges: number[];
+  /** корзины `[min, max | null]` — `answers.budget` квиза (80 §80.10.2) */
+  buckets: [number, number | null][];
+  /** индекс первой VIP-корзины (нижняя граница ≥ vipThreshold, D52); −1 — нет */
+  vip: number;
+  vipFrom: number;
+}
+
+/** Округление квантиля корзины (80 §80.10.2): ≤ 30 млн — до 1 млн, выше — до 5 млн */
+export const quizRound = (v: number) => (v <= 30e6 ? Math.round(v / 1e6) * 1e6 : Math.round(v / 5e6) * 5e6);
+
+/**
+ * Корзины бюджета квиза по ценам (80 §80.10.2): чистая функция — те же правила для любого набора цен. Границы —
+ * P20…P80 (nearest-rank, `quizRound`) ∪ {50, 80, 120} млн по возрастанию, без > максимума и < 1,15 × предыдущей.
+ * Сверх буквы: граница ≤ минимума выпадает (корзина под ней пуста — тест 80 «в не-VIP ≥ 3»); `vipFrom` — тоже граница
+ * и при < 1,15 × уступает не она, а предыдущий квантиль: VIP по D52 — «бюджет ≥ vipThreshold», корзина [75; 120)
+ * увела бы лоты 80–120 млн из VIP-ветки.
+ */
+export function bucketsOf(prices: readonly number[], vipFrom: number): QuizBuckets {
+  const s = [...prices].sort((a, b) => a - b);
+  const [min, max] = [s[0], s.at(-1)];
+  if (min === undefined || max === undefined) return { edges: [], buckets: [], vip: -1, vipFrom };
+  const rank = (p: number) => s[Math.max(0, Math.ceil(p * s.length) - 1)] ?? max; // nearest-rank
+  const raw = [...new Set([...[0.2, 0.4, 0.6, 0.8].map((p) => quizRound(rank(p))), 50e6, 80e6, 120e6, vipFrom])].sort((a, b) => a - b);
+  const edges: number[] = [];
+  for (const e of raw) {
+    if (e <= min || e > max) continue;
+    const prev = edges.at(-1);
+    if (prev === undefined || e >= 1.15 * prev) edges.push(e);
+    else if (e === vipFrom) edges[edges.length - 1] = e; // prev ≥ 1,15 × того, что перед ним, — e тем более
+  }
+  const buckets = [0, ...edges].map((lo, i): [number, number | null] => [lo, edges[i] ?? null]);
+  return { edges, buckets, vip: buckets.findIndex(([lo]) => lo >= vipFrom), vipFrom };
+}
+
+/**
+ * Самопроверка корзин (тест 80 §80.10.2 и D52) — пустой список, если ок: корзин 5–9, в каждой не-VIP ≥ 3 лотов,
+ * VIP-ветка начинается ровно с `vipFrom`, если лоты дороже есть
+ */
+export function quizIssues(q: QuizBuckets, prices: readonly number[]): string[] {
+  const e: string[] = [];
+  const mln = (v: number | null) => (v === null ? '∞' : `${v / 1e6}`);
+  const n = q.buckets.length;
+  if (n < 5 || n > 9) e.push(`корзин ${n}, нужно 5–9`);
+  q.buckets.forEach(([lo, hi], i) => {
+    const k = prices.filter((p) => p >= lo && (hi === null || p < hi)).length;
+    if ((q.vip === -1 || i < q.vip) && k < 3) e.push(`[${mln(lo)}; ${mln(hi)}) млн — ${k} ${pluralForm(k, FORMS.lot)}, в не-VIP нужно ≥ 3`);
+  });
+  if (prices.some((p) => p >= q.vipFrom) && q.buckets[q.vip]?.[0] !== q.vipFrom)
+    e.push(`VIP-ветка не с ${mln(q.vipFrom)} млн (D52): ${q.vip === -1 ? 'VIP-корзины нет' : `с ${mln(q.buckets[q.vip]![0])}`}`);
+  return e;
+}
+
+/**
+ * Корзины квиза по свободным лотам (P20…P80, {50, 80, 120} млн, 80 §80.10.2); VIP — от `vipThreshold`. Нарушение
+ * самопроверки — исключение: prebuild (`client.mjs`) и SSR квиза падают, а не показывают пустую корзину
+ */
+export function quizBuckets(cat: Catalog = getCatalog()): QuizBuckets {
+  const prices = lotsOf({}, cat).map((u) => u.price);
+  const q = bucketsOf(prices, cat.company.sales.vipThreshold);
+  const bad = quizIssues(q, prices);
+  if (bad.length) throw new Error(`[quiz] корзины бюджета на ${cat.asOf} (80 §80.10.2): ${bad.join('; ')}`);
+  return q;
 }
 
 /** Коммерческие помещения (T25): в продаже или все */
@@ -251,8 +334,8 @@ export const parking = (scope: ProjectId | { phaseId: string }, cat: Catalog = g
 export const storage = (scope: ProjectId | { phaseId: string }, cat: Catalog = getCatalog()) =>
   aggregate(aggPhases(scope, cat).map((p) => p.storage));
 
-/** Акции: идёт — start ≤ asOf ≤ end; опубликована (T20) — end ≥ asOf − 30 (D54) */
-export const isActive = (o: Promo, asOf: string) => o.start <= asOf && asOf <= o.end;
+/** Акции: идёт — `isActive()` (start ≤ asOf ≤ end, schema.ts); опубликована (T20) — end ≥ asOf − 30 (D54) */
+export { isActive };
 export const activeOffers = (cat: Catalog = getCatalog()) => cat.offers.filter((o) => isActive(o, cat.asOf));
 /**
  * Акции чипов и B15 (70 §70.6.4, D83): идущие и ещё не начавшиеся (`end ≥ asOf`) — у будущей до старта чип
@@ -260,9 +343,14 @@ export const activeOffers = (cat: Catalog = getCatalog()) => cat.offers.filter((
  */
 export const chipOffers = (cat: Catalog = getCatalog()) => cat.offers.filter((o) => o.end >= cat.asOf);
 export function publishedOffers(cat: Catalog = getCatalog()): Promo[] {
-  const limit = new Date(Date.parse(`${cat.asOf}T00:00:00Z`) - 30 * 86_400_000).toISOString().slice(0, 10);
+  const limit = daysFrom(cat.asOf, -30);
   return cat.offers.filter((o) => o.end >= limit);
 }
+
+/** ISO-дата + n дней */
+const daysFrom = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** Бейдж «Старт продаж · {date}» держится 30 дней после старта (30 §30.10) */
+export const SALES_START_DAYS = 30;
 
 // ── Юридическая проекция очереди (§7.3 А2, 70 §70.3.2) ──
 
@@ -415,7 +503,7 @@ export function zhkFacts(zhk: ProjectId, cat: Catalog = getCatalog()): ZhkFacts 
     area: range(site.map((u) => u.area)),
     ceiling: range(site.map((u) => u.ceiling)),
     kmFromMkad: p.kmFromMkad,
-    minsToMkad: { am: p.minsToMkad.am, pm: p.minsToMkad.pm },
+    minsToMkad: { am: p.minsToMkad.am, pm: p.minsToMkad.pm, asOf: p.minsToMkad.asOf },
     readyQuarter: unfinished.length ? unfinished.reduce((a, b) => (b < a ? b : a)) : null,
     builtDates: phases.flatMap((ph) => (ph.saleState === 'built' && ph.rve ? [ph.rve.date] : [])),
   };
@@ -452,7 +540,7 @@ export function zhkView(zhk: ProjectId, cat: Catalog = getCatalog()): ZhkView {
     address: p.address,
     highway: p.highway,
     km: p.kmFromMkad,
-    minsToMkad: { am: p.minsToMkad.am, pm: p.minsToMkad.pm, method: p.minsToMkad.method },
+    minsToMkad: { am: p.minsToMkad.am, pm: p.minsToMkad.pm, method: p.minsToMkad.method, asOf: p.minsToMkad.asOf },
     usp: p.usp,
     finish: p.finish.base,
     finishUpgrades: p.finish.upgrades.map((u) => u.id),
@@ -461,7 +549,17 @@ export function zhkView(zhk: ProjectId, cat: Catalog = getCatalog()): ZhkView {
     conceptQueues: all.filter((ph) => ph.saleState === 'concept').map((ph) => ph.id),
     readyQuarter: min(unfinished.map((ph) => ph.readyQuarter)),
     keysQuarter: min(unfinished.map((ph) => ph.keysByDdu)),
-    salesStart: min(phases.filter((ph) => ph.saleState === 'presale').map((ph) => ph.salesStart)),
+    // presale — ближайший старт очереди; sale — старт очереди за последние 30 дней (бейдж 30 §30.10), иначе null
+    salesStart:
+      saleState === 'presale'
+        ? min(phases.filter((ph) => ph.saleState === 'presale').map((ph) => ph.salesStart))
+        : saleState === 'sale'
+          ? (phases
+              .flatMap((ph) => (ph.saleState === 'sale' && ph.salesStart ? [ph.salesStart] : []))
+              .filter((d) => d <= cat.asOf && cat.asOf <= daysFrom(d, SALES_START_DAYS))
+              .sort()
+              .at(-1) ?? null)
+          : null,
     counts: {
       units: site.filter((u) => u.kind === 'apartment').length,
       townhouses: site.filter((u) => u.kind === 'townhouse').length,
@@ -606,7 +704,8 @@ export function planView(fpId: string, cat: Catalog = getCatalog()): PlanView {
     queues,
     buildings: [...houses].map(([id, n]) => ({ id, n })).sort((a, b) => a.n - b.n),
     salesStart: presale ? (queues.map((q) => phaseOf(q, cat).salesStart).find(Boolean) ?? null) : null,
-    explication: d ? d.rooms.map((r) => ({ name: r.name, area: r.area })) : null,
+    // номинал геометрии, подогнанный как у лота (D90 п. 2): последняя строка добирает остаток, Σ + Σ part = areaNominal
+    explication: d ? explication(d.rooms, lay, lay.areaNominal) : null,
     svg: `/plans/${p.id}-${fp.slug}.svg`,
     png: `/plans/${p.id}-${fp.slug}.png`,
   };
@@ -1450,6 +1549,16 @@ export function legendSync(cat: Catalog = getCatalog(), ref: typeof LEGEND = LEG
         e.push(`${p.id} ${sub}: ppm не вложен в коридор §2.2 (D3)`);
     }
     eq(`${p.id}: планировок`, cat.floorPlans.filter((f) => f.projectId === p.id).length, L.floorPlans[p.id]);
+    // потолки: лоты на сайте = §2.2 Б, и строка «Класс в цифрах» (classSpec.ceilings, 01 §5.4) называет те же края
+    const [lo, hi] = zhkFacts(p.id, cat).ceiling;
+    const [wlo, whi] = L.ceilings[p.id];
+    const m = (v: number) => v.toFixed(Math.round(v * 100) % 10 ? 2 : 1).replace('.', ','); // 3,0 · 3,15 · 4,2
+    if (lo !== wlo || hi !== whi) e.push(`${p.id}: потолки лотов ${m(lo)}–${m(hi)} м, по SPEC §2 Б — ${m(wlo)}–${m(whi)}`);
+    // числа строки, а не подстроки: «2,95–3,05» содержит и «2,9», и «3,0»; края — точно, у СЛ верх — потолок ПХ
+    const spec = String(p.classSpec.ceilings ?? '');
+    const nums = (spec.match(/\d+(?:,\d+)?/g) ?? []).map((x) => Number(x.replace(',', '.')));
+    if (!nums.length || Math.min(...nums) !== lo || Math.max(...nums) !== hi)
+      e.push(`${p.id}: classSpec.ceilings «${spec}» ≠ потолкам лотов ${m(lo)}–${m(hi)} м`);
   }
   const pages = units.filter((u) => u.hasPage);
   eq('в продаже', units.filter((u) => u.inSale).length, L.inSale);

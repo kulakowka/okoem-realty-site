@@ -73,7 +73,7 @@ export interface LotDerived {
   areaBasis: 'project' | 'actual'; // ДДУ — по проекту, ДКП — фактическая
   vatRate: number;
   priceExVat: number;
-  updatedAt: string; // D93: max(statusDate, шаг цены очереди и старт идущей акции ≤ asOf) — updatedAtOf()
+  updatedAt: string; // D93: max(statusDate, шаг цены очереди, старт и конец + 1 акций лота ≤ asOf) — updatedAtOf()
   readyQuarter: string; // ввод очереди (сдвинутый)
 }
 /** Производные квартиры и ТХ от планировки и корпуса */
@@ -231,12 +231,7 @@ function build(l: Legend): Catalog {
   const lots: CatalogLot[] = raw.map((x) => {
     const ph = phaseById.get(x.phaseId) ?? fail(`очереди ${x.phaseId}`);
     const p = projectById.get(ph.projectId) ?? fail(ph.projectId);
-    // старт идущей акции лота меняет цену так же, как шаг очереди (ревью data r3; уточнение D93 — у ядра)
-    const promoStarts = x.promoIds.flatMap((id) => {
-      const o = offers.find((of) => of.id === id);
-      return o && o.start <= asOf && asOf <= o.end ? [o.start] : [];
-    });
-    const updatedAt = updatedAtOf(x.statusDate, [...ph.priceSteps.map((s) => s.date), ...promoStarts], asOf);
+    const updatedAt = updatedAtOf(x.statusDate, [...ph.priceSteps.map((s) => s.date), ...promoPriceDates(x.promoIds, offers)], asOf);
     const common: LotDerived = {
       projectId: p.id,
       saleState: ph.saleState,
@@ -307,8 +302,19 @@ function build(l: Legend): Catalog {
 }
 
 /**
+ * Даты смены цены от акций лота (ревью data r3, r1 10.11; уточнение D93 — у ядра): старт — цена падает, день после
+ * конца — возвращается. Отбор ≤ asOf — в updatedAtOf(): у идущей в счёт старт, у закончившейся — конец + 1
+ */
+export function promoPriceDates(promoIds: readonly string[], offers: readonly { id: string; start: string; end: string }[]): string[] {
+  return promoIds.flatMap((id) => {
+    const o = offers.find((x) => x.id === id);
+    return o ? [o.start, new Date(Date.parse(`${o.end}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)] : [];
+  });
+}
+
+/**
  * D93: дата последнего изменения лота — максимум `statusDate` и дат смены цены ≤ asOf (шаги цены очереди, старт
- * идущей акции лота); будущие даты не в счёт. → `lastmod` T08 и `last-update-date` YRL
+ * и конец + 1 акций лота); будущие даты не в счёт. → `lastmod` T08 и `last-update-date` YRL
  */
 export function updatedAtOf(statusDate: string, priceChanges: readonly string[], asOf: string): string {
   return priceChanges.reduce((a, d) => (d <= asOf && d > a ? d : a), statusDate);

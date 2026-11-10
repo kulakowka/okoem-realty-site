@@ -16,7 +16,8 @@ import { checkLock, parseLock, LOCK } from '../../scripts/seo-lock.mjs';
 import { loadLegal, run as lintAds } from '../../scripts/lint-ads.mjs';
 import { run as lintContent } from '../../scripts/lint-content.mjs';
 import { run as iptcCheck } from '../../scripts/qa/iptc-check.mjs';
-import { run as pdfCheck } from '../../scripts/qa/pdf-check.mjs';
+import { hasPdfTools, run as pdfCheck } from '../../scripts/qa/pdf-check.mjs';
+import { run as storageCheck } from '../../scripts/qa/storage-check.mjs';
 import { plural } from '~/lib/plural';
 
 const root = process.env.OKOEM_ROOT ?? join(process.cwd(), '..');
@@ -48,7 +49,7 @@ const gates = ctx
       },
       {
         id: 'lint-ads',
-        what: 'реклама кредита вне [data-ad], Dz у цен, акции, concept и presale, согласия, демо и ИИ',
+        what: 'реклама кредита вне [data-ad], Dz у цен, акции, concept и presale, согласия, демо и ИИ; PDF-образцы (pdf-check)',
         legal: true,
         ...(await lintAds(legalCtx)),
       },
@@ -56,9 +57,17 @@ const gates = ctx
       { id: 'iptc-check', what: 'XMP trainedAlgorithmicMedia у кадров ИИ и OG', legal: true, ...iptcCheck({ dist }) },
       {
         id: 'pdf-check',
-        what: 'PDF-образцы: колонтитул, Title, Lang, размер, оба линтера',
+        what: hasPdfTools()
+          ? 'PDF-образцы: колонтитул, мета, ≤ 150 КБ, noindex, documents.json (в составе lint-ads)'
+          : 'PDF-образцы — нет poppler (pdftotext, pdfinfo): проверен только состав documents.json',
         legal: true,
-        ...(await pdfCheck({ dist, mode: 'open' })),
+        ...(await pdfCheck({ dist, mode: 'open', root: process.cwd() })),
+      },
+      {
+        id: 'storage-check',
+        what: 'ключи local/sessionStorage в JS сборки ⊆ реестра STORAGE (статика; зонд --base — в verify)',
+        legal: true,
+        ...(await storageCheck({ dist, root: process.cwd() })),
       },
     ]
   : [];

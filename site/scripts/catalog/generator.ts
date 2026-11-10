@@ -31,6 +31,7 @@ import {
   round100,
   round2,
 } from '../../src/lib/pricing.ts';
+import { isActive } from '../../src/lib/catalog/schema.ts';
 import { SIDE_OFFSET, bandOf, horizonOf, noteOf, placement, rumb, saleState, sectorOf, sunHours } from '../../src/lib/catalog/status.ts';
 import {
   PROJECT_IDS,
@@ -494,7 +495,7 @@ function statusDate(status: LotInput['status'], state: SaleState, salesStart: st
 function applyPromos(work: Work[], offers: readonly Promo[], anchor: string, layout: (id: string) => Layout) {
   const taken = new Set<string>();
   for (const o of offers) {
-    if (!(o.start <= anchor && anchor <= o.end)) continue;
+    if (!isActive(o, anchor)) continue;
     const a = o.appliesTo;
     let hit = work.filter(({ lot }) => {
       if (taken.has(lot.id) || (lot.status !== 'free' && lot.status !== 'reserved') || lot.kind === 'commercial') return false;

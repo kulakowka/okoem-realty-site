@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { existsExact, resolveFile } from './h2-resolve.mjs';
+import { decodePath, existsExact, parseRange, resolveFile } from './h2-resolve.mjs';
 
 function dist() {
   const d = mkdtempSync(join(tmpdir(), 'okoem-h2-'));
@@ -43,5 +43,29 @@ describe('qa/h2-resolve: путь запроса → файл (как Firebase H
     symlinkSync(ext, join(d, 'video'));
     expect(resolveFile(d, '/video/v1.mp4')).toEqual({ status: 200, file: join(d, 'video', 'v1.mp4') });
     expect(existsExact(d, '/VIDEO/v1.mp4')).toBe(false);
+  });
+});
+
+describe('qa/h2-resolve: края запросов (ревью qa r1 P2-26)', () => {
+  it('файл со слэшем — 404 (было ENOTDIR → 500); битый %-код — null (400)', () => {
+    const d = dist();
+    writeFileSync(join(d, '404.html'), '<p>');
+    expect(resolveFile(d, '/404.html/')).toEqual({ status: 404 });
+    expect(resolveFile(d, '/404.html')).toEqual({ status: 200, file: join(d, '404.html') });
+    expect(decodePath('/%')).toBeNull();
+    expect(decodePath('/%zz/')).toBeNull();
+    expect(decodePath('/karta-sayta/%D0%B0')).toBe('/karta-sayta/а');
+  });
+  it('Range: 206 по диапазону и суффиксу; за концом, bytes=-0 и обратный — 416; нераспознанный — целиком', () => {
+    expect(parseRange('bytes=0-1023', 5000)).toEqual({ start: 0, end: 1023 });
+    expect(parseRange('bytes=4000-', 5000)).toEqual({ start: 4000, end: 4999 });
+    expect(parseRange('bytes=-500', 5000)).toEqual({ start: 4500, end: 4999 });
+    expect(parseRange('bytes=0-99999', 5000)).toEqual({ start: 0, end: 4999 });
+    expect(parseRange('bytes=-0', 5000)).toBe('unsatisfiable');
+    expect(parseRange('bytes=500-100', 5000)).toBe('unsatisfiable');
+    expect(parseRange('bytes=5000-', 5000)).toBe('unsatisfiable');
+    expect(parseRange('bytes=-', 5000)).toBeNull();
+    expect(parseRange('items=0-1', 5000)).toBeNull();
+    expect(parseRange(undefined, 5000)).toBeNull();
   });
 });
