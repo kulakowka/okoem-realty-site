@@ -101,15 +101,27 @@ describe('qa/contract: канон §7.3 по dist', () => {
         <h2 id="mt">Меню</h2><dialog id="menu" closedby="any" aria-labelledby="mt"></dialog>
         <dialog id="quiz" closedby="closerequest" aria-labelledby="quiz"></dialog>
         <dialog id="lead" closedby="closerequest" aria-labelledby="a b"><h2 id="a">З</h2><p id="b">л</p></dialog>
-        <dialog id="other"></dialog><template><dialog id="plan-viewer" closedby="any"></dialog></template>`),
+        <dialog id="other"></dialog><template><dialog id="plan-viewer" closedby="any"></dialog></template>
+        <dialog class="gal__dlg" aria-label="Галерея"></dialog><dialog class="gal__dlg" aria-labelledby="gh"><h2 id="gh">Фото</h2></dialog>`),
       ),
     ).toEqual([
       '[contract] /d/ <dialog#napisat>: нет aria-labelledby (§6.2: имя диалога — его заголовок)',
       '[contract] /d/ <dialog#filters>: aria-labelledby="ft" — нет узла #ft',
       '[contract] /d/ <dialog#menu>: aria-labelledby="mt" — #mt вне диалога',
       '[contract] /d/ <dialog#quiz>: aria-labelledby="quiz" — #quiz вне диалога',
+      // любой <dialog>, не только §7.3 Д (ревью qa r3 P2-14): локальный и без id — тоже
+      '[contract] /d/ <dialog#other>: нет aria-labelledby (§6.2: имя диалога — его заголовок)',
       '[contract] /d/ <dialog#plan-viewer>: нет aria-labelledby (§6.2: имя диалога — его заголовок)', // и в <template>
+      '[contract] /d/ <dialog>: нет aria-labelledby (§6.2: имя диалога — его заголовок)',
     ]);
+  });
+  it('D121: в islands/ — только <тег>.ts островов канона (ревью qa r3 P2-4)', () => {
+    for (const f of ['fmt-inst.d.ts', 'helper_x.ts', 'Engine.ts', 'mortgage-calc.test.ts', 'util.mjs', 'readme.md'])
+      expect(checkFile(`src/components/buy/islands/${f}`, ''), f).toEqual([
+        `[contract] src/components/buy/islands/${f}: в islands/ — только <тег>.ts островов §7.3 Ж (D121), «${f}» — лишний файл`,
+      ]);
+    expect(checkFile('src/components/buy/islands/sub/x.ts', '')[0]).toMatch(/«sub\/x\.ts» — лишний файл/);
+    expect(checkFile('src/components/buy/islands/mortgage-calc.ts', "customElements.define('mortgage-calc', class {})")).toEqual([]);
   });
   it('--leads: у [commandfor=lead][value=X] есть форма X (шаблон или inline); callback и viewing (80 §80.1) — нет (ревью core r2)', () => {
     const m = (b: string) =>

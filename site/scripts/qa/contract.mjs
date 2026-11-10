@@ -4,8 +4,8 @@
 //   · dist: data-* и их значения (Е), острова в HTML и data-load (Ж), цели commandfor и popovertarget есть на странице
 //     (или <template id="tpl-{id}">), closedby диалогов (Д), классы <html> (Е), варианты пропсов в классах компонентов
 //     (Г: zhk-card--, lot-card--, plan-card--, hm--, badge--, disclaimer--, zhk--{id}), пути /plans/, /og/, /video/,
-//     спрайт иконок (З), #cell-preview — <section popover="manual">; у диалогов Д и #cell-preview — aria-labelledby на
-//     узел внутри (§6.2).
+//     спрайт иконок (З), #cell-preview — <section popover="manual">; у любого <dialog> и #cell-preview — aria-labelledby
+//     на узел внутри (§6.2); src: в components/*/islands/ — только <тег>.ts островов (D121).
 //   · dist --leads (verify — когда convert сдан): у `[commandfor="lead"][value=X]` на странице есть форма X.
 //   node scripts/qa/contract.mjs [--dist dir] [--leads] [--json file]   код 1 — есть нарушения, строки «✗ …»
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -56,7 +56,12 @@ export function checkFile(file, src) {
   for (const m of code.matchAll(/<a\b[^>]*?\shref="#([^"{]+)"/g))
     if (!KNOWN_ANCHORS.has(m[1]) && !LOCAL_ANCHOR.test(m[1]) && !HASH_STATE.test(m[1]))
       out.push(`[contract] ${at(m.index)}: якорь #${m[1]} вне §7.3 Д`);
+  // D121: в islands/ — только острова канона `<тег>.ts` (ревью qa r3 P2-4: `fmt-inst.d.ts`, `helper_x.ts`, `Engine.ts` проходили
+  // молча, а glob L1 `./**/islands/*.ts` брал их в карту и в чанки)
+  const inIslands = /^src\/components\/[^/]+\/islands\/(.+)$/.exec(file);
   const island = /^src\/components\/([^/]+)\/islands\/([a-z][a-z0-9-]*)\.ts$/.exec(file);
+  if (inIslands && !island)
+    out.push(`[contract] ${file}: в islands/ — только <тег>.ts островов §7.3 Ж (D121), «${inIslands[1]}» — лишний файл`);
   if (island) {
     const [, dir, tag] = island;
     const spec = ISLANDS[tag];
@@ -75,9 +80,13 @@ const walk = (dir) =>
 
 /** Все нарушения по src (без тестов и витрин src/dev/) + острова канона без файла */
 export function contractIssues(root = SITE) {
-  const files = walk(join(root, 'src'))
-    .map((f) => relative(root, f).replace(/\\/g, '/'))
-    .filter((f) => /\.(?:astro|ts|mjs)$/.test(f) && !/\.test\.|^src\/dev\/|\/\.generated\//.test(f) && f !== 'src/types/contracts.ts');
+  const all = walk(join(root, 'src')).map((f) => relative(root, f).replace(/\\/g, '/'));
+  // islands/ — любой файл (и тест, и .d.ts): там только острова (D121)
+  const files = all.filter(
+    (f) =>
+      /^src\/components\/[^/]+\/islands\//.test(f) ||
+      (/\.(?:astro|ts|mjs)$/.test(f) && !/\.test\.|^src\/dev\/|\/\.generated\//.test(f) && f !== 'src/types/contracts.ts'),
+  );
   const out = files.flatMap((f) => checkFile(f, readFileSync(join(root, f), 'utf8')));
   const have = new Set(files);
   for (const [tag, spec] of Object.entries(ISLANDS))
@@ -188,8 +197,9 @@ export function checkHtml(url, html, { leads = false } = {}) {
     if (n.attrs.id === 'cell-preview' && !(n.tag === 'section' && n.attrs.popover === 'manual'))
       out.push(`[contract] ${at(n)}: #cell-preview — <section popover="manual"> (§7.3 Д)`);
     // §6.2 «диалоги — aria-labelledby» (ревью qa r2 P2-7): axe aria-dialog-name пропускает и aria-label — имя только
-    // по видимому заголовку внутри панели; цель ссылки — узел с этим id внутри самого диалога
-    if ((n.tag === 'dialog' && DIALOG_IDS.includes(n.attrs.id)) || n.attrs.id === 'cell-preview') {
+    // по видимому заголовку внутри панели; цель ссылки — узел с этим id внутри самого диалога. Любой <dialog>, не только
+    // §7.3 Д: локальный лайтбокс T13 `dialog.gal__dlg` тоже (ревью qa r3 P2-14)
+    if (n.tag === 'dialog' || n.attrs.id === 'cell-preview') {
       const refs = (n.attrs['aria-labelledby'] ?? '').split(/\s+/).filter(Boolean);
       if (!refs.length) out.push(`[contract] ${at(n)}: нет aria-labelledby (§6.2: имя диалога — его заголовок)`);
       const inside = new Set(findAll(n, (x) => x !== n && !!x.attrs.id).map((x) => x.attrs.id));

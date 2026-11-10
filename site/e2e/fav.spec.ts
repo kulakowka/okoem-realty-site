@@ -99,7 +99,7 @@ test('♡ на лоте T08: fav.v1 — цена лота, планировка 
     .textContent();
   await btn.click();
   await expect(btn).toHaveAttribute('aria-pressed', 'true');
-  type Snap = { v?: number; items?: { id: string; p?: number; fp?: string }[] };
+  type Snap = { v?: number; items?: { id: string; t?: number; p?: number; l?: string; fp?: string }[] };
   await expect.poll(() => readLocal<Snap>(page, 'fav.v1')).toBeTruthy();
   const snap = (await readLocal<Snap>(page, 'fav.v1'))!;
   // формат {v:1, items} пишет lib/storage.ts convert (80 §80.12; в actions.ts каркаса — метка заглушки convert): до сдачи convert ♡
@@ -108,6 +108,9 @@ test('♡ на лоте T08: fav.v1 — цена лота, планировка 
   const item = snap.items[0];
   expect(item.id).toBe(id);
   expect(item.p, `p — цена лота «${price?.trim()}»`).toBe(Number((price ?? '').replace(/\D/g, '')));
+  // 80 §80.12: t — время добавления, l — подпись для проданного «Кв. N, корп. K · {ЖК}» (просьба core r2)
+  expect(item.t, 't — время добавления (мс)').toBeGreaterThan(Date.UTC(2020, 0, 1));
+  expect(item.l, 'l — «Кв. N, корп. K · ЖК …»').toMatch(/^(?:Кв\.|Таунхаус)\s+\S+,\s+корп\.\s+\S+\s+·\s+\S/);
   if (item.fp !== undefined) {
     // fp — вне формата 80 §80.12 ({id, t, p, l}), но раз пишется — планировка лота
     expect(item.fp, 'fp — не файл генплана или локации').not.toMatch(/^(?:genplan|lokaciya)-/);

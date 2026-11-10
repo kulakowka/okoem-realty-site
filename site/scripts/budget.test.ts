@@ -3,7 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  checkAssets,
   checkPage,
+  FRAME_NO_MAP,
   checkVideo,
   chunkGraph,
   dynamicImports,
@@ -258,6 +260,19 @@ describe('budget [frame] по долям D107 (ревью core r1 perf)', () => 
       writeFileSync(join(dir, 'frame.A.js.map'), JSON.stringify({ ...map, mappings: 'AAAA,GCAA;ADAA' }));
       expect(frameShares(dir, ['frame.A.js'], 900)).toEqual({ forms: 300, core: 600 });
       expect(L2_SHARES.core + L2_SHARES.forms).toBeCloseTo(3.4, 5);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('checkAssets: L2 без sourcemap — предупреждение «доли не меряны» (ревью core r2 perf); пустой чанк — предупреждение', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-frame-'));
+    try {
+      writeFileSync(join(dir, 'frame.A.js'), 'console.log(1)');
+      writeFileSync(join(dir, 'fmt-inst.d.B.js'), 'export{};\n//# sourceMappingURL=fmt-inst.d.B.js.map');
+      const r = checkAssets(dir, {});
+      expect(r.warnings).toEqual([FRAME_NO_MAP, '[island] пустой чанк _astro/fmt-inst.d.B.js (лишний файл в islands/? — D121)']);
+      writeFileSync(join(dir, 'frame.A.js.map'), JSON.stringify({ sources: ['src/lib/a.ts'], mappings: 'AAAA' }));
+      expect(checkAssets(dir, {}).warnings).not.toContain(FRAME_NO_MAP);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

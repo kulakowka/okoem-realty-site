@@ -10,11 +10,14 @@ import {
   judgeBar,
   judgeHeader,
   judgeLength,
+  lengthGrowth,
+  lengthTargets,
   probe,
   recordMotion,
   type Probe,
 } from './first-screen-lib.mjs';
 import { fixtureDist, page } from './fixture-dist.ts';
+import { keyOf } from './known.mjs';
 
 const run = promisify(execFile);
 const box = (top: number, bottom: number, left = 16, right = 344) => ({ top, bottom, left, right });
@@ -136,6 +139,41 @@ describe('first-screen: [page-length] и [dialog] (ревью qa r2 P1-2, P2-5)'
     });
     expect(dialogVerdict({ opened: 'no-trigger', link: true }, { convert: true })).toEqual({ errors: [], warnings: [] });
     expect(dialogVerdict({ opened: 'no-trigger', link: false }, { convert: true }).errors).toHaveLength(1);
+    // кнопка выше окна (прокрутка диалога уехала) — тоже вне окна (мутант без `top < 0`)
+    expect(dialogVerdict({ opened: 'open', btn: { top: -4, bottom: 44, vh: 640 } }, { convert: true }).errors).toEqual([
+      '[dialog] кнопка формы показа -4–44 вне окна 640',
+    ]);
+  });
+  it('храповик [page-length] с величиной (ревью qa r3 P2-3): рост сверх max + 2 % — ошибка, запись без max — ошибка', () => {
+    const e = '[page-length] T01 на 360: длина больше 11 000 px · 360x640 T01 /';
+    const known = { [keyOf(e)]: { zone: 'core', n: 1, max: 14_703 } };
+    expect(lengthGrowth([e], 14_703, known, keyOf)).toEqual([]);
+    expect(lengthGrowth([e], 14_997, known, keyOf)).toEqual([]); // ровно +2 %
+    expect(lengthGrowth([e], 14_998, known, keyOf)).toEqual([
+      '[page-length] T01 на 360: длина 14 998 px > записанных 14 703 + 2 % · 360x640 T01 /',
+    ]);
+    expect(lengthGrowth([e], 30_000, { [keyOf(e)]: { zone: 'core', n: 1 } }, keyOf)).toEqual([
+      '[page-length] запись known.json без max — храповик без величины · 360x640 T01 /',
+    ]);
+    expect(lengthGrowth([e], 30_000, {}, keyOf)).toEqual([]); // не известна — ошибку даёт judgeLength
+  });
+  it('[page-length] сверх эталонов (ревью qa r3 P2-2): T03 каждого ЖК и самые длинные лоты каждого ЖК × тип', () => {
+    const html = (text: string, sections = 1) => `<main>${'<section>'.repeat(sections)}<p>${text}</p></main>`;
+    const dirs: Record<string, { url: string; html: string }[]> = {
+      '/zhk/tz/kvartira/': [
+        { url: '/zhk/tz/kvartira/k1-1/', html: html('a'.repeat(100)) },
+        { url: '/zhk/tz/kvartira/k1-2/', html: html('a'.repeat(100), 4) },
+        { url: '/zhk/tz/kvartira/k1-3/', html: html('a'.repeat(3000)) },
+      ],
+      '/zhk/sg/taunhaus/': [{ url: '/zhk/sg/taunhaus/t1-1/', html: html('x') }],
+    };
+    expect(lengthTargets(['tz', 'sg'], (d) => dirs[d] ?? [], { top: 2 })).toEqual([
+      '/zhk/tz/',
+      '/zhk/tz/kvartira/k1-3/',
+      '/zhk/tz/kvartira/k1-2/',
+      '/zhk/sg/',
+      '/zhk/sg/taunhaus/t1-1/',
+    ]);
   });
 });
 

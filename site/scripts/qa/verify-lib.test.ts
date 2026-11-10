@@ -177,20 +177,25 @@ describe('qa/verify-lib: оркестровка verify (ревью qa r1)', () =
     const fails = ['d > a', 'd > inv', 'd > check', 'd > extend'].map((name) => ({ file: '/s/scripts/qa/a.test.ts', name }));
     const out = ' Tests  1 passed | 4 expected fail (5)';
     expect(unitIssues(ok, { ...o, out, fails }).errors).toEqual(
-      fails.map((f) => `[vitest] инверсия .fails в файле зоны: scripts/qa/a.test.ts › ${f.name}`),
+      fails.map((f) => `[vitest] инверсия .fails: scripts/qa/a.test.ts › ${f.name}`),
     );
-    // чужая зона — предупреждение
+    // файл другой зоны — тоже ошибка (ревью qa r3 P1-10: законных .fails нет ни в одном worktree)
     const theirs = [{ file: '/s/src/lib/x.test.ts', name: 'y' }];
     expect(unitIssues(ok, { ...o, out: '1 expected fail', fails: theirs })).toEqual({
-      errors: [],
-      warnings: ['[vitest] инверсия .fails: src/lib/x.test.ts › y'],
+      errors: ['[vitest] инверсия .fails: src/lib/x.test.ts › y'],
+      warnings: [],
     });
+    // граница сверки: итог vitest на 1 больше отчёта — ошибка (мутант `said > fails.length + 1`)
+    expect(unitIssues(ok, { ...o, out: '2 expected fail', fails: theirs }).errors).toContain(
+      '[vitest] инверсий .fails по итогу vitest 2, в отчёте qa/vitest-fails.mjs 1',
+    );
     // репортёр не записал или нашёл меньше, чем итог vitest — ошибка, а не тихий зелёный
     expect(unitIssues(ok, { ...o, out, fails: null }).errors).toEqual([
       '[vitest] инверсий .fails × 4, а отчёта qa/vitest-fails.mjs нет — файлы не проверены',
     ]);
     expect(unitIssues(ok, { ...o, out: '\u001b[33m4 expected fail\u001b[39m', fails: theirs }).errors).toEqual([
       '[vitest] инверсий .fails по итогу vitest 4, в отчёте qa/vitest-fails.mjs 1',
+      '[vitest] инверсия .fails: src/lib/x.test.ts › y',
     ]);
     expect(expectedFails('Tests  2 passed (2)')).toBe(0);
     expect(unitIssues(ok, { ...o, out: 'Tests  2 passed (2)', fails: null }).errors).toEqual([]);
@@ -252,6 +257,19 @@ describe('qa/verify-lib: оркестровка verify (ревью qa r1)', () =
     expect(full.errors).toEqual(['[lh] сбоев LH 2: T01 mobile — LCP не измерен']); // pending — диагностика
     expect(full.warnings).toHaveLength(2);
     expect(lhFaults([{ key: 'T01', form: 'desktop' }]).total).toBe(0); // старые строки без faults
+    // один эталон в двух формах — разные серии: по сбою в каждой — не «повтор» (мутант ключа без формы)
+    const forms = lhFaults(
+      [
+        { key: 'T01', form: 'mobile', faults: ['LCP не измерен'] },
+        { key: 'T01', form: 'desktop', faults: ['LCP не измерен'] },
+      ],
+      { full: true },
+    );
+    expect(forms).toEqual({
+      errors: [],
+      warnings: ['[lh] сбоев LH 1: T01 mobile — LCP не измерен', '[lh] сбоев LH 1: T01 desktop — LCP не измерен'],
+      total: 2,
+    });
   });
   it('r2 P2-26: медиана LH по неполной серии — предупреждение runs n/N (в полном прогоне verify делает её ошибкой)', () => {
     const rows = [

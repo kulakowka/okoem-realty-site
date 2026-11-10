@@ -1,4 +1,5 @@
-// Лот T08 (SPEC §6.7, 20 §20.10, 30 §30.16): печать (каркас скрыт, H1, цена, план с высотой > 0, Dz — на листе), вьюер
+// Лот T08 (SPEC §6.7, 20 §20.10, 30 §30.16): печать (каркас скрыт, H1, цена, план с высотой > 0, Dz — на листе, в main
+// нет opacity < 1 — 40 §40.12 п. 9), вьюер
 // плана — зум кнопкой и pinch двумя пальцами через CDP (Chromium touch), Esc закрывает; подписи инлайн-плана — каждая
 // внутри своего помещения в WebKit 1440 и 768 (ревью plans r1 design: при --plan-k < 1 подписи съезжали в чужие комнаты);
 // генпланы T10 всех ЖК: фигура ссылки дома не закрыта чужой ссылкой (плашкой) на 600 / 704 / 800 (ревью plans r2 design).
@@ -43,8 +44,14 @@ test('печать лота: каркас скрыт, H1, цена, план и 
       dz: vis('main [data-disclaimer]'),
       header: vis('body > header, header.hdr'),
       demo: vis('.demo-bar'),
+      // 40 §40.12 п. 9: в печати в main нет элементов с opacity < 1 (reveal, кадры, метка ИИ — всё видно)
+      faint: [...document.querySelectorAll('main *')]
+        .filter((el) => Number(getComputedStyle(el).opacity) < 1 && el.getBoundingClientRect().height > 0)
+        .map((el) => `${el.localName}${el.classList.length ? `.${[...el.classList].join('.')}` : ''} ${getComputedStyle(el).opacity}`)
+        .slice(0, 6),
     };
   });
+  expect(r.faint, 'печать: opacity < 1 в main (40 §40.12 п. 9)').toEqual([]);
   expect(r).toMatchObject({ h1: true, price: true, plan: true, dz: true });
   expect(r.planH, 'svg.plan в печати — высота > 0').toBeGreaterThan(0);
   expect(r.header, 'шапка не печатается').not.toBe(true);

@@ -51,20 +51,51 @@ eachTemplate(
 );
 
 // 20 §20.25 п. 6, D88 п. 3: ◀ целиком в окне — html.cta-in-view (SSR и IO шапки) и бара нет; ◀ ушёл — бар вернулся.
-// Тест на эталон: у сданного шаблона — провал, у pending — предупреждение; эталоны без ◀ — нечего проверять
+// «◀ в окне» — по геометрии (доля ≥ 0,99 ниже шапки, 20 §20.2.7), а не по проверяемому классу (ревью qa r3 P2-5, P2-15):
+// сломанный SSR или IO давали «нет класса → выходим» и зелёный тест при баре поверх ◀. ◀ в hero по раскладке (20 §20.2.7):
+// T01, T02, T03, T07, T17, T18, /kontakty/, /partneram/, /zapis-na-prosmotr/, 404 — нет ◀ там — нарушение. Профиль `lot`
+// (T04, T08, T08t, T09) — бар с первой отрисовки, класс не ставится (тест «бар виден с первой отрисовки»)
+const HERO_CTA = new Set(['T01', 'T02', 'T03', 'T07', 'T17', 'T18', 'T27:kontakty', 'T27:partneram', 'T27:zapis-na-prosmotr', 'T29e']);
+const LOT_PROFILE = new Set(['T04', 'T08', 'T08t', 'T09', 'T09k']);
+/** Доля ◀ в окне ниже шапки и класс на <html> */
+const ctaState = (page: Page) =>
+  page.evaluate(() => {
+    const cta = document.querySelector('[data-hero-cta]');
+    const civ = document.documentElement.classList.contains('cta-in-view');
+    if (!cta) return { share: null, civ };
+    const r = cta.getBoundingClientRect();
+    const hdr = document.querySelector('.site-header');
+    const top = hdr ? Math.max(0, hdr.getBoundingClientRect().bottom) : 0;
+    const seen = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, top));
+    return { share: r.height ? seen / r.height : 0, civ };
+  });
 eachTemplate(
   'бар скрыт при .cta-in-view и возвращается, когда ◀ ушёл из окна (D88 п. 3)',
   async ({ page, e, bad, info }) => {
     only(info, 'chromium-360');
+    if (LOT_PROFILE.has(e.t)) return; // бар с первой отрисовки — отдельный тест
     await page.goto(e.url);
     await page.waitForTimeout(300);
-    const st = await page.evaluate(() => ({
-      civ: document.documentElement.classList.contains('cta-in-view'),
-      hero: !!document.querySelector('[data-hero-cta]'),
-    }));
-    if (!st.hero || !st.civ) return; // нет ◀ или ◀ не в окне (профиль lot — бар с первой отрисовки, D88)
+    const st = await ctaState(page);
+    if (st.share === null) {
+      if (HERO_CTA.has(e.t) || HERO_CTA.has(e.key)) bad.push('нет ◀ [data-hero-cta] в hero (20 §20.2.7)');
+      else if (st.civ) bad.push('html.cta-in-view без ◀ на странице');
+      return;
+    }
+    if (st.share < 0.99) {
+      if (st.civ) bad.push(`html.cta-in-view, а ◀ в окне на ${Math.round(st.share * 100)} %`);
+      else if (!(await bottomLayers(page)).length) bad.push('◀ не в окне, а бара нет');
+      return;
+    }
+    // ◀ целиком в окне: класс (SSR или IO) и пустой нижний слой
+    const civ = await page
+      .waitForFunction(() => document.documentElement.classList.contains('cta-in-view'), null, { timeout: 3_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!civ) bad.push('◀ целиком в окне, а html.cta-in-view нет (SSR Base или IO шапки)');
+    await settle(page);
     const l = await bottomLayers(page);
-    if (l.length) bad.push(`html.cta-in-view, а внизу слой ${l.join(' + ')}`);
+    if (l.length) bad.push(`◀ в окне, а внизу слой ${l.join(' + ')} (бар поверх ◀)`);
     const gone = await page.evaluate(async () => {
       const cta = document.querySelector('[data-hero-cta]')!;
       scrollTo(0, scrollY + cta.getBoundingClientRect().bottom + 200); // ◀ выше окна на 200 px
@@ -72,6 +103,7 @@ eachTemplate(
       return cta.getBoundingClientRect().bottom < 0;
     });
     if (!gone) return; // страница короче — ◀ не уходит из окна
+    await settle(page);
     const after = await page.evaluate(() => document.documentElement.classList.contains('cta-in-view'));
     if (after) bad.push('◀ ушёл из окна, а html.cta-in-view осталась (IO шапки)');
     else if (!(await bottomLayers(page)).length) bad.push('◀ ушёл из окна, а бара нет');

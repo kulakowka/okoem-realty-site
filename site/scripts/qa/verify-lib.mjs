@@ -230,7 +230,7 @@ export function lhMissing(expected, rows) {
  * Гейт unit по JSON vitest и коду выхода (ревью qa r1 P1-10): упавшие тесты и файлы; код ≠ 0 без упавших в JSON
  * (необработанная ошибка — vitest пишет success: true) — ошибка; в своих файлах зоны skip/todo — ошибки. Инверсия `.fails`
  * (в JSON — passed) — по репортёру qa/vitest-fails.mjs (options.fails задачи; ревью qa r2 P1-11: псевдоним, импорт под
- * другим именем и `test.extend` исходник не выдаёт): в файлах зоны — ошибка, в чужих — предупреждение. Сверка с итогом
+ * другим именем и `test.extend` исходник не выдаёт): ошибка в любом файле (ревью qa r3 P1-10). Сверка с итогом
  * vitest «N expected fail»: репортёр не записал или нашёл меньше — ошибка (иначе обход вернулся бы молча)
  * @param {{ testResults: { name: string, status?: string, message?: string, assertionResults: { status: string, fullName: string }[] }[] } | null} j
  * @param {{ code?: number, out?: string, rel?: (f: string) => string, mine?: (rel: string) => boolean, fails?: { file: string, name: string }[] | null }} [o]
@@ -255,10 +255,9 @@ export function unitIssues(j, { code = 0, out = '', rel = (f) => f, mine = () =>
     return { errors, warnings };
   }
   if (said > fails.length) errors.push(`[vitest] инверсий .fails по итогу vitest ${said}, в отчёте qa/vitest-fails.mjs ${fails.length}`);
-  for (const f of fails)
-    (mine(rel(f.file)) ? errors : warnings).push(
-      `[vitest] инверсия .fails${mine(rel(f.file)) ? ' в файле зоны' : ''}: ${rel(f.file)} › ${f.name}`,
-    );
+  // инверсия — ошибка в любом файле (ревью qa r3 P1-10): законных .fails нет ни в одной зоне, а «чужой» файл зоны,
+  // перевернувшей свой красный тест, сдавался зелёным
+  for (const f of fails) errors.push(`[vitest] инверсия .fails: ${rel(f.file)} › ${f.name}`);
   return { errors, warnings };
 }
 const SKIPPED = new Set(['skipped', 'pending', 'todo', 'disabled']);

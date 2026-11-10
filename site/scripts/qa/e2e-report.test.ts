@@ -1,5 +1,14 @@
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { firstLine, orphanKnown, skipIssue, summarizeE2E, testKeys } from './e2e-report.mjs';
+
+const SITE = fileURLToPath(new URL('../..', import.meta.url));
+const exec = promisify(execFile);
 
 const t = (projectName: string, status: string, extra: Record<string, unknown> = {}) => ({
   projectName,
@@ -225,5 +234,91 @@ describe('qa/e2e-report: строгость (ревью qa r2 P1-15; r1 10.11 P1
     expect(summarizeE2E(report, { strict: true }).errors).toContain(
       '[e2e] нестабилен: dialogs.spec.ts › заявка (#lead) › Esc и фокус [webkit-1440]',
     );
+  });
+});
+
+describe('живой Playwright (ревью qa r3 P1-10, P2-16, P2-17): обходы инверсии и «не идёт нигде» — по настоящему JSON', () => {
+  it('expectedStatus «timedOut» с вечным ожиданием, статус «passed» из afterEach, опечатка проекта в skip — ошибки', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-pw-'));
+    try {
+      symlinkSync(join(SITE, 'node_modules'), join(dir, 'node_modules'));
+      writeFileSync(
+        join(dir, 'pw.config.mjs'),
+        "export default { testDir: '.', timeout: 2000, retries: 0, workers: 1, projects: [{ name: 'chromium-412' }, { name: 'chromium-1440' }] };",
+      );
+      writeFileSync(
+        join(dir, 'inv.spec.ts'),
+        [
+          "import { expect, test } from '@playwright/test';",
+          "test.afterEach(async ({}, info) => { if (info.title === 'rewritten') info.status = 'passed'; });",
+          "test('timed', async () => { test.info().expectedStatus = 'timedOut'; await new Promise(() => {}); });",
+          "test('rewritten', async () => { expect(1).toBe(2); });",
+          "test('failed', async () => { test.info().expectedStatus = 'failed'; expect(1).toBe(2); });",
+          "test('typo', async ({}, info) => { test.skip(info.project.name !== 'chromium-1400', 'только chromium-1400'); });",
+          "test('ok', async () => { expect(1).toBe(1); });",
+        ].join('\n'),
+      );
+      const out = join(dir, 'report.json');
+      await exec(join(SITE, 'node_modules/.bin/playwright'), ['test', '--config', 'pw.config.mjs', '--reporter', 'json'], {
+        cwd: dir,
+        env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: out, CI: '1' },
+      }).catch((e) => e); // код выхода не важен: обходы дают «зелёный» прогон
+      const rep = JSON.parse(readFileSync(out, 'utf8'));
+      // сам Playwright считает все три «ожидаемыми» — ловит только отчёт qa
+      expect(rep.stats.unexpected).toBe(0);
+      const strict = summarizeE2E(rep, { strict: true }).errors;
+      for (const p of ['chromium-412', 'chromium-1440']) {
+        expect(strict).toContain(
+          `[e2e] инверсия (expectedStatus «timedOut», test.fail): inv.spec.ts › timed [${p}] — падающая проверка зелёная`,
+        );
+        expect(strict).toContain(
+          `[e2e] инверсия (expectedStatus «failed», test.fail): inv.spec.ts › failed [${p}] — падающая проверка зелёная`,
+        );
+        expect(strict).toContainEqual(
+          expect.stringMatching(
+            new RegExp(`^\\[e2e\\] исход подменён: результат «passed» с ошибкой «.+»: inv\\.spec\\.ts › rewritten \\[${p}\\]$`),
+          ),
+        );
+      }
+      expect(strict).toContain(
+        '[e2e] пропущен во всех проектах по одной причине «только chromium-1400» — не идёт нигде: inv.spec.ts › typo',
+      );
+      expect(strict.filter((e) => e.includes(' › ok '))).toEqual([]);
+      // не полный прогон — «не идёт нигде» предупреждением, обходы — всё равно ошибки
+      const zone = summarizeE2E(rep);
+      expect(zone.warnings).toContain(
+        '[e2e] пропущен во всех проектах по одной причине «только chromium-1400» — не идёт нигде: inv.spec.ts › typo',
+      );
+      expect(zone.errors.filter((e) => /инверсия|подменён/.test(e))).toHaveLength(6);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 180_000);
+  it('пропуск во всех проектах по основанию сдачи (zone:, url:) — не «не идёт нигде»', () => {
+    const sk = (name: string, basis: string) => ({
+      projectName: name,
+      status: 'skipped',
+      results: [
+        {
+          status: 'skipped',
+          annotations: [
+            { type: 'qa-skip', description: basis },
+            { type: 'skip', description: 'convert не сдан' },
+          ],
+        },
+      ],
+    });
+    const rep = {
+      suites: [
+        {
+          title: 'a.spec.ts',
+          file: 'a.spec.ts',
+          specs: [{ title: 'т', file: 'a.spec.ts', tests: [sk('chromium-412', 'zone:convert'), sk('chromium-1440', 'zone:convert')] }],
+        },
+      ],
+    };
+    const r = summarizeE2E(rep, { strict: true, zoneDone: () => false });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings.filter((w) => w.includes('не идёт нигде'))).toEqual([]);
   });
 });

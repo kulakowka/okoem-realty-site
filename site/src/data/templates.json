@@ -12,8 +12,14 @@
     "states": ["filters-open"],
     "pending": true
   },
-  { "t": "T04", "url": "/zhk/starye-lipy/kvartiry/", "variant": "sl", "lcp": "h1, [data-disclaimer]", "pending": true },
-  { "t": "T05", "url": "/zhk/tihiy-zaton/kvartiry/2-komnatnye/", "variant": "tz-2k", "lcp": "h1, [data-disclaimer]", "pending": true },
+  { "t": "T04", "url": "/zhk/starye-lipy/kvartiry/", "variant": "sl", "lcp": "h1, [data-disclaimer], img[data-lcp]", "pending": true },
+  {
+    "t": "T05",
+    "url": "/zhk/tihiy-zaton/kvartiry/2-komnatnye/",
+    "variant": "tz-2k",
+    "lcp": "h1, [data-disclaimer], img[data-lcp]",
+    "pending": true
+  },
   { "t": "T06", "url": "/zhk/tihiy-zaton/planirovki/", "variant": "tz", "lcp": "h1, [data-disclaimer]", "pending": true },
   {
     "t": "T07",
@@ -111,7 +117,7 @@
   { "t": "T27", "url": "/faq/", "variant": "faq", "lcp": "h1", "pending": true },
   { "t": "T27", "url": "/karta-sayta/", "variant": "karta-sayta", "lcp": "h1" },
   { "t": "T28", "url": "/pravovaya-informaciya/", "variant": "hub", "lcp": "h1", "pending": true },
-  { "t": "T28d", "url": "/pravovaya-informaciya/politika/", "variant": "politika", "lcp": "h1", "pending": true },
+  { "t": "T28d", "url": "/pravovaya-informaciya/politika/", "variant": "politika", "lcp": "h1, [data-disclaimer]", "pending": true },
   { "t": "T29", "url": "/izbrannoe/", "variant": "izbrannoe", "lcp": "h1, [data-disclaimer]", "fixture": "fav-2", "pending": true },
   { "t": "T29", "url": "/sravnenie/", "variant": "sravnenie", "lcp": "h1, [data-disclaimer]", "fixture": "cmp-2", "pending": true },
   { "t": "T29", "url": "/spasibo/", "variant": "spasibo", "lcp": "h1", "pending": true },

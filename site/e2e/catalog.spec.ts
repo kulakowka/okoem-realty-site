@@ -101,7 +101,9 @@ test('смена пресета посадочной (T16 «2-комн.» → «
   await expect(page.locator(chip('rooms', '2', true)), 'старый пресет снят').toHaveCount(0);
 });
 
-test('пустой фильтр: «Таких квартир сейчас нет», ≤ 3 ослабления со счётчиком, [Сбросить фильтры] (20 §20.8.4)', async ({ page }) => {
+test('пустой фильтр: «Таких квартир сейчас нет», ≤ 3 ослабления со счётчиком, [Сбросить фильтры], [Перезвоните мне], квиз (20 §20.8.4)', async ({
+  page,
+}) => {
   await requirePage(page, 'T15');
   await page.goto('/kvartiry/?price=-1'); // до 1 млн ₽ — квартир нет ни в одном ЖК
   await listingReady(page);
@@ -113,6 +115,17 @@ test('пустой фильтр: «Таких квартир сейчас нет
   expect(n).toBeLessThanOrEqual(3);
   for (const t of await tips.allTextContents()) expect(t.replace(/\s+/g, ' ').trim(), 'ослабление со счётчиком').toMatch(/→ \d+$/);
   expect(await cards(page).filter({ visible: true }).count(), 'карточек нет').toBe(0);
+  // + [Перезвоните мне] (callback) и QuizCard → #quiz на T15 (ревью qa r3 P2-9)
+  const main = page.locator('main');
+  await expect(
+    main
+      .locator('[commandfor="lead"][value="callback"]')
+      .filter({ hasText: /Перезвоните\s+мне/ })
+      .filter({ visible: true })
+      .first(),
+    '[Перезвоните мне] — форма callback',
+  ).toBeVisible();
+  await expect(main.locator('[commandfor="quiz"]').filter({ visible: true }).first(), 'QuizCard → #quiz (T15)').toBeVisible();
   await page.locator('main').getByRole('button', { name: 'Сбросить фильтры' }).click();
   await expect(empty).toBeHidden();
   await expect.poll(() => cards(page).filter({ visible: true }).count()).toBeGreaterThan(0);
@@ -157,4 +170,53 @@ test('≥ 64em: кнопка группы полосы — поповер в о�
   await page.keyboard.press('Escape');
   await expect.poll(() => isOpen(page, 'filters')).toBe(false);
   await expect.poll(() => btn.evaluate((b) => b === document.activeElement), { message: 'Esc — фокус на кнопку группы' }).toBe(true);
+});
+
+// просьба catalog r2 design (P1-1): 320–599, посадочная «с террасой» — бейджи карточки не наезжают на заголовок
+test('320–599: бейджи карточки не пересекают заголовок (s-terrasoy)', async ({ page }, info) => {
+  only(info, 'chromium-360', 'chromium-412');
+  for (const url of ['/kvartiry/s-terrasoy/', '/zhk/tihiy-zaton/kvartiry/s-terrasoy/']) {
+    await requirePage(page, url);
+    await page.goto(url); // SSR-выдача — 24 карточки сразу (20 §20.8.4), JSON не нужен
+    const hits = await page.locator('main .lot-card').evaluateAll((list) =>
+      list.flatMap((card) => {
+        const h = card.querySelector('.lot-card__h')?.getBoundingClientRect();
+        if (!h || !h.width) return [];
+        const over = [...card.querySelectorAll('.lot-card__badges > *')]
+          .map((b) => b.getBoundingClientRect())
+          .filter((b) => b.width && b.left < h.right && h.left < b.right && b.top < h.bottom && h.top < b.bottom);
+        return over.length ? [card.querySelector('a[data-slot="href"]')?.getAttribute('href') ?? '?'] : [];
+      }),
+    );
+    expect(hits, `${url}: бейдж поверх заголовка`).toEqual([]);
+  }
+});
+
+// просьба catalog r2 design (P1-2): ≥ 64em выбор ЖК в поповере «Проект» не двигает полосу и чипы — второй клик по старым
+// координатам попадает во 2-й ЖК (?zhk=oy,tz)
+test('≥ 64em: выбор ЖК в поповере не сдвигает полосу и чипы', async ({ page }, info) => {
+  only(info, 'chromium-1440');
+  await visit(page, 'T15');
+  const btn = await need(page, 'main [commandfor="filters"][value="zhk"]', 'нет кнопки группы «Проект» в полосе');
+  const box0 = await btn.boundingBox();
+  await btn.click();
+  await expect.poll(() => isOpen(page, 'filters')).toBe(true);
+  await settle(page);
+  // форму шторки остров вставляет после открытия; чип — подпись с visually-hidden input: кликаем и меряем подпись
+  // поповер группы «Проект» — только её чипы (D91 п. 4)
+  const CHIP = '#filters label:has(input[type="checkbox"])';
+  await page
+    .locator(CHIP)
+    .first()
+    .waitFor({ state: 'visible', timeout: 10_000 })
+    .catch(() => {});
+  const opts = page.locator(CHIP).filter({ visible: true });
+  if ((await opts.count()) < 2) await need(page, `${CHIP} >> nth=1`, 'меньше двух ЖК в поповере');
+  const second = await opts.nth(1).boundingBox();
+  await opts.nth(0).click();
+  await settle(page);
+  expect(await btn.boundingBox(), 'кнопка группы на месте').toEqual(box0);
+  expect(await opts.nth(1).boundingBox(), 'чип 2-го ЖК на месте').toEqual(second);
+  await page.mouse.click(second!.x + second!.width / 2, second!.y + second!.height / 2);
+  await expect(page).toHaveURL(/[?&]zhk=(?:oy,tz|[a-z]{2},[a-z]{2})(?:&|$)/, { timeout: 10_000 });
 });

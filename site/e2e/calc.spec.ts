@@ -120,3 +120,33 @@ test('FamilyCheck: not_fit (нет ребёнка до 7) → рыночная �
   await expect(res).toBeVisible();
   await expect(res.locator('[data-slot="calc"]')).toHaveAttribute('href', /#prog=market\b/);
 });
+
+// Липкая шапка секции «Как купить» — только у колонки 4/12 (просьба buy, ревью buy r2 design P1-1): у `.way-sec--wide`
+// шапка статична, у обычной секции — sticky. Каскад в браузере: правило sticky (0,3,0) перебивало сброс wide (0,2,0) —
+// шапка без фона ползла по содержимому на 62–753 px. Страницы buy с секциями — T17, T18 (4 программы), T19, T20
+const WAY = ['/kak-kupit/', '/kak-kupit/semeynaya-ipoteka/', '/kak-kupit/trade-in/', '/kak-kupit/distancionno/', '/akcii/'];
+test('≥ 64em: sticky у шапки секции — только у колонки 4/12, у .way-sec--wide — static', async ({ page }, info) => {
+  only(info, 'chromium-1440');
+  for (const width of [1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const url of WAY) {
+      await requirePage(page, url);
+      await page.goto(url);
+      const st = await page.evaluate(() => ({
+        wide: [...document.querySelectorAll('.way-sec--wide > .way-sec__head')].map((h) => getComputedStyle(h).position),
+        col: [...document.querySelectorAll('.way-sec:not(.way-sec--aside, .way-sec--wide) > .way-sec__head')].map(
+          (h) => getComputedStyle(h).position,
+        ),
+      }));
+      if (!st.wide.length && !st.col.length) notDelivered(url, `${url}: нет секций .way-sec (buy)`);
+      expect(
+        st.wide.filter((p) => p !== 'static'),
+        `${width} ${url}: шапка .way-sec--wide — static`,
+      ).toEqual([]);
+      expect(
+        st.col.filter((p) => p !== 'sticky'),
+        `${width} ${url}: шапка колонки 4/12 — sticky`,
+      ).toEqual([]);
+    }
+  }
+});

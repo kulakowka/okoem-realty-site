@@ -9,11 +9,12 @@
 //   · --quick: шаги 1–3, budget, LH T01, T04, T08 mobile × 1;
 //   · --dist: без сборки, проверяется переданная сборка (шаги 7–8 — только без --dist); --mode — её режим;
 //   · id гейтов: env check lint lint-styles lint-content contrast unit zone-guard todo mutate contract build templates
-//     html-validate budget img seo-assert url-lock lint-ads feeds-assert link-graph uniqueness iptc media ad-area links
+//     html-validate budget img motion seo-assert url-lock lint-ads feeds-assert link-graph uniqueness iptc media ad-area links
 //     overflow-360 layout e2e transfer inp glyphs photocontrast lh lh:<T> shots lh-closed seo-mode lh-ym ym-diag consent
 //     pdf-check storage-check integration (contract — шаг 2 по src и шаг 4 по dist;
 //     layout — first-screen, [bar-fit], [header-fit], crumbs, cells, hyphen и [price-line]; в полном — ещё overflow
-//     768–1600 и h1-lines);
+//     768–1600 и h1-lines; motion — 40 §40.12 п. 1, 2, 8: [motion-css] CSS сборки, [motion-scope] и [lcp] HTML,
+//     [video-assets]);
 //   · гейт без скрипта (зона не сдана) — «skip» с причиной (skip с ошибками — провал); известные нарушения
 //     (scripts/qa/known.json, со счётчиком) — предупреждения;
 //   · эталон pending (зона не сдала шаблон): страница есть — LH и раскладка как диагностика (предупреждения), нет — пропуск;
@@ -24,6 +25,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { loadavg } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { match } from '../src/lib/routes.ts';
@@ -31,6 +33,11 @@ import { orphanKnown, summarizeE2E } from './qa/e2e-report.mjs';
 import { riskLots } from './qa/h1-lib.mjs';
 import { loadKnown } from './qa/known.mjs';
 import { contractIssues, distIssues } from './qa/contract.mjs';
+import { motionScopeDist, videoAssetsDist } from './qa/motion-scope.mjs';
+import { tamperScan } from './qa/tamper.mjs';
+import { FRAME_NO_MAP } from './budget.mjs';
+import { lengthTargets } from './qa/first-screen-lib.mjs';
+import { parse as parseYaml } from 'yaml';
 import { portOf } from './qa/port.mjs';
 import { distFile, loadTemplates, pendingAt, selectTemplates, templateOf, zoneDone } from './qa/templates.mjs';
 import {
@@ -104,6 +111,7 @@ const GATE_IDS = [
   'html-validate',
   'budget',
   'img',
+  'motion',
   'seo-assert',
   'url-lock',
   'lint-ads',
@@ -297,8 +305,22 @@ const merged = (() => {
     return new Set();
   }
 })();
-/** Сданные эталоны зоны для гейтов qa и Playwright (D112) */
-const deliveredEnv = zone ? { QA_DELIVERED: zones[zone].templates.join(',') } : {};
+/** ЖК легенды (projects.yaml): [page-length] по всем ЖК, а не по эталонам */
+const PROJECT_SLUGS = /** @type {{ projects: { slug: string }[] }} */ (
+  parseYaml(readFileSync(join(SITE, 'src/data/projects.yaml'), 'utf8'))
+).projects.map((p) => p.slug);
+/** Страницы подкаталога сборки (`/zhk/tz/kvartira/` → лоты) */
+function pagesIn(/** @type {string} */ d, /** @type {string} */ dir) {
+  const abs = join(d, dir);
+  if (!existsSync(abs)) return [];
+  return readdirSync(abs, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(join(abs, e.name, 'index.html')))
+    .map((e) => ({ url: `${dir}${e.name}/`, html: readFileSync(join(abs, e.name, 'index.html'), 'utf8') }));
+}
+/** Запас таймингов e2e на нагрузку общей машины (E2E_SLACK, мс): ранний клик ≤ 1 с + запас (ревью qa r3 P2-6) */
+const slack = () => String(loadavg()[0] > 16 ? 500 : 0);
+/** Сданные эталоны зоны для гейтов qa и Playwright (D112); QA_ZONE — зона сдачи (просьба qa-gates: заглушки по зоне) */
+const deliveredEnv = zone ? { QA_DELIVERED: zones[zone].templates.join(','), QA_ZONE: zone } : {};
 /** Сдача прогона для qa/e2e-report: skip «шаблон не сдан» / «зона не сдана» сверяется с ней (ревью qa r1 P2-14) */
 const MEDIA_IDS = new Set(Object.keys(readJson(join(SITE, 'src/data/media-manifest.json')) ?? {}));
 const sdk = { pending: (url) => pendingAt(templates, url), zoneDone: (z) => zoneDone(z, templates), media: (id) => MEDIA_IDS.has(id) };
@@ -561,6 +583,8 @@ await gate(2, 'unit', async () => {
     mine: (rel) => fileOwners(rel, zones).includes('qa'),
     fails: readJson(ff),
   });
+  // подмена исхода в коде тестов (ревью qa r3 P1-10): ctx.task.fails = true, result.state = 'pass' — JSON vitest «passed»
+  errors.push(...tamperScan(SITE, 'unit'));
   return { errors, warnings, note: j ? `${j.numPassedTests} из ${j.numTotalTests} тестов, файлов ${j.testResults.length}` : '' };
 });
 await gate(2, 'zone-guard', async () => {
@@ -639,6 +663,7 @@ function stepGates(step) {
       'html-validate',
       'budget',
       'img',
+      'motion',
       'seo-assert',
       'url-lock',
       'lint-ads',
@@ -725,7 +750,13 @@ if (!stop(1) && !stop(2) && !stop(3)) {
     const j = readJson(f);
     if (!j) return { errors: [`[budget] → ${r.code}: ${tail(r.out, 2).join(' ⏎ ')}`] };
     extra.budget = { top: j.top, layers: j.layers, pages: j.pages };
-    return { errors: j.errors, warnings: j.warnings, note: `${j.pages} страниц` };
+    // финал: доли L2 без sourcemap не меряны — гейт D107 пустой (просьба core r2 perf)
+    const noMap = j.warnings.filter((/** @type {string} */ w) => w === FRAME_NO_MAP);
+    return {
+      errors: [...j.errors, ...(full ? noMap : [])],
+      warnings: full ? j.warnings.filter((/** @type {string} */ w) => w !== FRAME_NO_MAP) : j.warnings,
+      note: `${j.pages} страниц`,
+    };
   });
   const gatesScript = (id, file, args = []) =>
     gate(4, id, async () =>
@@ -782,6 +813,23 @@ if (!stop(1) && !stop(2) && !stop(3)) {
         .map((x) => `[img] ${x.pending ? `предел ждёт ${x.pending}` : 'lab'} ${at(x)}${x.pending ? '' : ' (ширина LH 412 @1,75)'}`),
       note: `замеров ${rows.length}, lab ${rows.filter((x) => x.lab).length}, ждут предела ${rows.filter((x) => x.pending).length}`,
     };
+  });
+  // движение (40 §40.12 п. 1, 2, 8; 30 §30.18; ревью qa r3 P1-1): [motion-css] — lint-styles.mjs --dist (lightningcss по CSS
+  // сборки и инлайн <style>), [motion-scope] и [lcp] — HTML страниц, [video-assets] — запись V1 ↔ файлы ↔ media/qa/v1.json
+  await gate(4, 'motion', async () => {
+    if (!distOk) return missingDist();
+    const f = join(REPORT, 'motion-css.json');
+    rmSync(f, { force: true });
+    const r = await sh('motion', process.execPath, ['scripts/lint-styles.mjs', '--dist', relative(SITE, dist), '--json', f]);
+    const j = readJson(f);
+    const errors = j ? [...j.errors] : [`[motion-css] lint-styles --dist → ${r.code}: ${tail(r.out, 2).join(' ⏎ ')}`];
+    errors.push(...motionScopeDist(dist));
+    const v = videoAssetsDist(dist, {
+      manifest: readJson(join(SITE, 'src/data/media-manifest.json')) ?? {},
+      qaFile: join(SITE, '..', 'media', 'qa', 'v1.json'),
+    });
+    errors.push(...v.errors);
+    return { errors, note: `CSS и HTML сборки; ${v.note}` };
   });
   await gate(4, 'ad-area', async () => {
     if (!distOk) return missingDist();
@@ -925,8 +973,16 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
         for (const b of readJson(fw)?.bad.filter((x) => x.problems.length) ?? [])
           errors.push(`[overflow] ${b.w} ${b.url}: ${b.problems.join('; ')}`);
       }
+      // [page-length] сверх эталонов (ревью qa r3 P2-2): T03 всех ЖК и самые длинные лоты каждого ЖК — в полном прогоне
+      // и у зон с эталонами T01, T03, T08 (длину страницы меняет их сдача)
+      const lengthFor = full || only.includes('layout') || set.some((e) => /^T0(?:1|3|8)/.test(e.t));
+      const longUrls = lengthFor ? lengthTargets(PROJECT_SLUGS, (dir) => pagesIn(dist, dir)) : [];
       // D98 п. 4: инварианты 1Э на 11 окнах, [bar-fit], [header-fit], диалог показа; координаты 20 — диагностика
-      const fs = await qaJson('layout', ['scripts/qa/first-screen.mjs', base, ...keys], 'first-screen');
+      const fs = await qaJson(
+        'layout',
+        ['scripts/qa/first-screen.mjs', base, ...keys, ...(longUrls.length ? ['--length', longUrls.join(',')] : [])],
+        'first-screen',
+      );
       extra.firstScreen = fs.diag ?? [];
       // §6.7: переносы и [data-price] в одну строку — на 320/360/390 (+412 для цены)
       const ports = await Promise.all(
@@ -951,14 +1007,17 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
       rmSync(f, { force: true });
       // QA_DELIVERED: свои эталоны зоны — сданные и в e2e (нет элемента — провал, нарушения axe — ошибки; P1-8, P1-22)
       // --forbid-only и CI=1: `test.only` не делает зелёным прогон из 2 тестов (ревью qa r2 P1-15)
+      // QA_ZONE — зона сдачи (просьба qa-gates 10.11: заглушки чужих зон в e2e/legal — по зоне, а не по QA_DELIVERED)
       const r = await sh('e2e', 'npx', ['playwright', 'test', '--forbid-only', '--reporter=line,json'], {
-        env: { BASE_URL: base, OUT_DIR: dist, PLAYWRIGHT_JSON_OUTPUT_FILE: f, CI: '1', ...deliveredEnv },
+        env: { BASE_URL: base, OUT_DIR: dist, PLAYWRIGHT_JSON_OUTPUT_FILE: f, CI: '1', E2E_SLACK: slack(), ...deliveredEnv },
       });
       if (!existsSync(f)) return { errors: [`[e2e] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`] };
       const rep = JSON.parse(readFileSync(f, 'utf8'));
       const { errors, warnings, stats } = summarizeE2E(rep, { strict: full, ...sdk });
       // запись known.json без теста (переименован, eachTemplate) — сирота (ревью qa r1 P2-13)
       errors.push(...orphanKnown(rep, known.e2e ?? {}));
+      // подмена исхода в коде спеков: info.status = 'passed', expectedStatus = … (ревью qa r3 P1-10)
+      errors.push(...tamperScan(SITE, 'e2e'));
       // ненулевой код без упавших тестов и ошибок прогона в отчёте — провал вне отчёта (ревью qa r1 P2-28)
       if (r.code && !stats.failed && !errors.length) errors.push(`[e2e] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`);
       return {
@@ -1117,7 +1176,11 @@ await gate(8, 'ym-diag', async () => {
   if (b.errors.length) return b;
   const f = join(REPORT, 'budget-ym.json');
   await sh('ym-diag', process.execPath, ['scripts/budget.mjs', '--dist', 'dist-ym', '--no-templates', '--json', f]);
-  const warnings = (readJson(f)?.errors ?? []).filter((e) => e.startsWith('[chrome-dom]')).map((e) => `ym: ${e}`);
+  // [chrome-dom] по dist-ym (каркас с cookie ≤ 450, 60 §60.14): в полном прогоне — ошибка (ответ core r2: каркас 418 с
+  // cookie, прогноз склейки ≤ 447), в --only — диагностика
+  const dom = (readJson(f)?.errors ?? []).filter((e) => e.startsWith('[chrome-dom]')).map((e) => `ym: ${e}`);
+  const errors = full ? dom : [];
+  const warnings = full ? [] : dom;
   const set = pick(['T08:sl-free', 'T29e'], d);
   if (set.length) {
     await serve(d, 'open');
@@ -1128,7 +1191,11 @@ await gate(8, 'ym-diag', async () => {
       await stopServer();
     }
   }
-  return { warnings, note: `диагностика: chrome-dom dist-ym, LH desktop × 1 — ${set.map((e) => e.key).join(', ') || 'нет эталонов'}` };
+  return {
+    errors,
+    warnings,
+    note: `chrome-dom dist-ym (полный — ошибка), LH desktop × 1 — ${set.map((e) => e.key).join(', ') || 'нет эталонов'}`,
+  };
 });
 // 70 §70.11 (D42): cookie и Метрика по сборке с PUBLIC_YM_ID=test — спек сам видит баннер в сборке (qa-gates)
 await gate(8, 'consent', async () => {

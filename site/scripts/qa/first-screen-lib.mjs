@@ -316,6 +316,63 @@ export function judgeLength(m, t) {
   };
 }
 
+/** Допуск храповика [page-length]: известная длина может вырасти не больше чем на 2 % (ревью qa r3 P2-3) */
+export const LENGTH_SLACK = 0.02;
+
+/**
+ * Храповик [page-length] с величиной (ревью qa r3 P2-3): запись known.json `{ zone, n, max }` глушит ошибку, только пока
+ * длина ≤ max + 2 %; рост сверх — новая ошибка с другим ключом; запись без `max` — ошибка (храповик без величины прятал
+ * любой рост)
+ * @param {string[]} errors — ошибки [page-length] страницы с подписью « · окно эталон url»
+ * @param {number} docH
+ * @param {Record<string, unknown>} knownLayout — known.json["layout"]
+ * @param {(e: string) => string} keyOf
+ * @returns {string[]} дополнительные ошибки
+ */
+export function lengthGrowth(errors, docH, knownLayout, keyOf) {
+  const n = (/** @type {number} */ v) => v.toLocaleString('ru-RU').replace(/\s/g, ' ');
+  return errors.flatMap((e) => {
+    const v = /** @type {{ max?: number } | string | undefined} */ (knownLayout[keyOf(e)]);
+    if (v === undefined) return [];
+    const max = typeof v === 'object' ? v.max : undefined;
+    const [head, tag] = e.split(' · ');
+    if (typeof max !== 'number') return [`[page-length] запись known.json без max — храповик без величины · ${tag}`];
+    return docH > max * (1 + LENGTH_SLACK)
+      ? [`${head.replace(/длина больше [\d ]+ px/, `длина ${n(docH)} px > записанных ${n(max)} + 2 %`)} · ${tag}`]
+      : [];
+  });
+}
+
+/**
+ * Страницы [page-length] сверх эталонов (ревью qa r3 P2-2): T03 — каждый ЖК легенды; T08 и T08t — самые длинные лоты
+ * каждого ЖК. Длину на 360 задают текст и блоки <main> — отбор по сборке (знаки текста + 600 на секцию, top на ЖК × тип),
+ * мерит браузер
+ * @param {string[]} slugs — ЖК (projects.yaml)
+ * @param {(dir: string) => { url: string, html: string }[]} pagesIn — страницы каталога сборки (/zhk/{slug}/kvartira/)
+ * @param {{ top?: number }} [o]
+ * @returns {string[]} URL
+ */
+export function lengthTargets(slugs, pagesIn, { top = 2 } = {}) {
+  const weight = (/** @type {string} */ html) => {
+    const main = /<main\b[\s\S]*?<\/main>/.exec(html)?.[0] ?? html;
+    const text = main
+      .replace(/<(script|style|template)\b[\s\S]*?<\/\1>/g, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ').length;
+    return text + 600 * (main.match(/<section\b/g)?.length ?? 0);
+  };
+  return slugs.flatMap((slug) => [
+    `/zhk/${slug}/`,
+    ...['kvartira', 'taunhaus'].flatMap((kind) =>
+      pagesIn(`/zhk/${slug}/${kind}/`)
+        .map((p) => ({ url: p.url, w: weight(p.html) }))
+        .sort((a, b) => b.w - a.w || a.url.localeCompare(b.url))
+        .slice(0, top)
+        .map((p) => p.url),
+    ),
+  ]);
+}
+
 /**
  * @typedef {{ opened: 'no-trigger' | 'closed' | 'open', link?: boolean, btn?: { top: number, bottom: number, vh: number } | null }} DialogProbe
  */

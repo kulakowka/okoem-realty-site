@@ -204,9 +204,17 @@ export const SCENARIOS: readonly Scenario[] = [
     owner: 'convert',
     async act(page) {
       const inline = page.locator('main lead-form input[type="tel"]').filter({ visible: true }).first();
+      // ввод — после customElements.define('lead-form'): остров грузится по focusin, а «91» до define он не видит —
+      // form_start не уходит, вторая ступень (send) не грузится, transfer занижал намерение 7,5 → 3,9 КБ (ревью convert
+      // r2 perf)
+      const ready = () =>
+        defined(page, ['lead-form']).catch(() => {
+          throw new ScenarioSkip('lead-form не определился после фокуса');
+        });
       if (await inline.count()) {
         await inline.scrollIntoViewIfNeeded();
         await inline.click();
+        await ready();
         await page.keyboard.type('91');
         return async () => {};
       }
@@ -221,6 +229,7 @@ export const SCENARIOS: readonly Scenario[] = [
         throw new ScenarioSkip('в форме #lead нет поля телефона');
       });
       await tel.click();
+      await ready();
       await page.keyboard.type('91');
       return async () => {};
     },
@@ -230,10 +239,11 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'quiz', on: ['T01', 'T15', 'T16'], owner: 'convert', act: openDialog('quiz') },
   {
     id: 'gallery',
-    on: ['T03', 'T13'],
+    // только T13: на T03 острова <gallery-view> нет, кадры — ссылки на T13 (просьба complex r1 10.11)
+    on: ['T13'],
     owner: 'complex',
     async act(page) {
-      // кадр T13 — `<button>` (30 §30.13.3), на T03 острова нет (ссылки на T13)
+      // кадр T13 — `<button>` (30 §30.13.3)
       await (await need(page, 'gallery-view :is(button, a)')).click();
       return waitFor(page, 'gallery-view dialog[open]');
     },

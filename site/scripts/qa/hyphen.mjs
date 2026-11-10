@@ -7,7 +7,7 @@
 //     прямоугольники дефиса и следующего знака: следующий ниже на ≥ ½ строки — провал. Закрытые диалоги не отрисованы.
 //   · [sep-lead] на 320/360/390 (просьба complex, ревью complex r1 design P2-1): разделитель «·» или тире «—» первым
 //     видимым знаком строки внутри блока — перенос перед ним (в конце строки — норма, правило тире); первый знак блока —
-//     не перенос.
+//     не перенос; блок flex/grid-элемента — контейнер, разделитель в ::before/::after — тоже (ревью qa r3 P2-13).
 // Код 1 — есть ошибки.
 import { args, eachPage, launch, line, targets, writeReport } from './cli.mjs';
 
@@ -52,20 +52,31 @@ export const SEP_WIDTHS = [320, 360, 390];
 
 /**
  * Разделитель в начале строки (`[sep-lead]`): «·» (U+00B7) и «—» (U+2014) ниже предыдущего видимого знака того же блока
- * на ≥ ½ строки. Блок — ближайший предок с display не inline*; предыдущий знак ищется и в соседних текстовых узлах
- * (мета-строки собраны из `<span>`). Выполняется в странице, без внешних ссылок
+ * на ≥ ½ строки. Блок — ближайший предок с display не inline*; у элемента flex- или grid-контейнера блок — контейнер
+ * (мета-строка `display: flex; flex-wrap: wrap` — элементы в одной строке, ревью qa r3 P2-13). Предыдущий знак ищется
+ * и в соседних текстовых узлах. Разделитель в `::before`/`::after` (`li + li::before { content: '·' }`) — по первому
+ * (последнему) фрагменту элемента, в нём псевдоэлемент. Выполняется в странице, без внешних ссылок
  */
 export function probeSepLead() {
   const out = [];
+  const SEP = /[·—]/;
+  const SKIP = 'script, style, template, noscript, .vh, [hidden], dialog:not([open])';
   const blockOf = (/** @type {Element} */ el) => {
-    for (let p = /** @type {Element | null} */ (el); p; p = p.parentElement)
-      if (!getComputedStyle(p).display.startsWith('inline') && getComputedStyle(p).display !== 'contents') return p;
+    for (let p = /** @type {Element | null} */ (el); p; p = p.parentElement) {
+      const d = getComputedStyle(p).display;
+      if (d.startsWith('inline') || d === 'contents') continue;
+      const pd = p.parentElement ? getComputedStyle(p.parentElement).display : '';
+      if (/flex|grid/.test(pd)) continue; // элемент flex/grid — строки у контейнера
+      return p;
+    }
     return document.body;
   };
+  const label = (/** @type {Element} */ el) =>
+    `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/)[0]}` : ''}`;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => {
       const p = n.parentElement;
-      if (!p || p.closest('script, style, template, noscript, .vh, [hidden], dialog:not([open])')) return NodeFilter.FILTER_REJECT;
+      if (!p || p.closest(SKIP)) return NodeFilter.FILTER_REJECT;
       return n.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
     },
   });
@@ -75,6 +86,10 @@ export function probeSepLead() {
     r.setEnd(n, i + 1);
     return r.getClientRects()[0] ?? null;
   };
+  /** Ниже на ≥ ½ строки: перенос */
+  const below = (/** @type {DOMRect} */ a, /** @type {DOMRect} */ b) => a.top >= b.top + b.height / 2;
+  /** @type {{ n: Text, i: number, block: Element, r: DOMRect | null }[]} видимые знаки по порядку документа */
+  const chars = [];
   /** @type {{ n: Text, i: number, block: Element } | null} последний видимый знак */
   let prev = null;
   while (walker.nextNode()) {
@@ -83,21 +98,46 @@ export function probeSepLead() {
     const s = n.data;
     for (let i = 0; i < s.length; i++) {
       if (/\s/.test(s[i])) continue;
-      if ((s[i] === '·' || s[i] === '—') && prev && prev.block === block) {
+      if (SEP.test(s[i]) && prev && prev.block === block) {
         const a = rect(n, i);
         const b = rect(prev.n, prev.i);
-        if (a && b && a.width > 0 && a.top >= b.top + b.height / 2) {
-          const el = /** @type {Element} */ (n.parentElement);
-          const cls = typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/)[0]}` : '';
+        if (a && b && a.width > 0 && below(a, b))
           out.push(
             `[sep-lead] «${s
               .slice(i, i + 24)
               .replace(/\s+/g, ' ')
-              .trim()}» в начале строки — ${el.tagName.toLowerCase()}${cls}`,
+              .trim()}» в начале строки — ${label(/** @type {Element} */ (n.parentElement))}`,
           );
-        }
       }
       prev = { n, i, block };
+      chars.push({ n, i, block, r: null });
+    }
+  }
+  // псевдоэлементы с разделителем: знак до элемента (::before) или последний внутри (::after) — того же блока
+  const lastBefore = (/** @type {Element} */ el, /** @type {Element} */ block, /** @type {boolean} */ inside) => {
+    for (let k = chars.length - 1; k >= 0; k--) {
+      const c = chars[k];
+      if (c.block !== block) continue;
+      const pos = el.compareDocumentPosition(c.n);
+      const contained = !!(pos & Node.DOCUMENT_POSITION_CONTAINED_BY);
+      if ((inside && contained) || (!contained && pos & Node.DOCUMENT_POSITION_PRECEDING)) return c;
+    }
+    return null;
+  };
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el.closest(SKIP)) continue;
+    for (const which of /** @type {const} */ (['::before', '::after'])) {
+      const st = getComputedStyle(el, which);
+      if (st.display === 'none' || !SEP.test(st.content) || /^(?:none|normal)$/.test(st.content)) continue;
+      const frags = [...el.getClientRects()].filter((r) => r.width > 0 || r.height > 0);
+      if (!frags.length) continue;
+      const block = blockOf(el);
+      if (block === el) continue; // псевдоэлемент открывает или закрывает свой блок — не перенос
+      const ref = which === '::before' ? lastBefore(el, block, false) : (lastBefore(el, block, true) ?? lastBefore(el, block, false));
+      const b = ref ? rect(ref.n, ref.i) : null;
+      const a = which === '::before' ? frags[0] : frags[frags.length - 1];
+      if (b && below(a, b))
+        out.push(`[sep-lead] «${st.content.replace(/^"|"$/g, '').replace(/\s+/g, ' ').trim()}» (${which}) в начале строки — ${label(el)}`);
     }
   }
   return out;
