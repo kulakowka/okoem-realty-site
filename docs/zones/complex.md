@@ -3,6 +3,38 @@
 > Главная, портфель, ЖК, локация, галерея, документы, стройка (SPEC §7.2). Порт — 4405, `astro dev` — 4305. Ядро — SPEC §6, §7.3; модули 20 (§20.3–20.7), 30 (§30.9.1, §30.13), 40 (§40.4–40.6, §40.9), 50 §50.8, 70.
 > Этап 1 из 3 (03.11.2026): **ZhkCard × 5, T01, T02, спайк h.** Этап 2 из 3 (03.11.2026): **T03 × 3 варианта (sale, built, presale), T12, T13 + `<gallery-view>`, `GalleryStrip`.** Этап 3 из 3 (03.11.2026): **T11, T24 «Ход строительства», T14, `/dokumenty/` «Документы» + финальный accept.**
 
+## Финал этапа 3 (10.11.2026) — продолжение после прерывания, accept
+
+Ветка слила `main` (`30c1a0f`: синк data `dc08b67`). Коммиты: `b76e85e` (чип D83, `ZhkView`, hero T03, перенос ссылки СГ), `2671dbb` + `ed1fa1a` (H1 хабов).
+
+| Что | Итог |
+|---|---|
+| Незакоммиченная работа прерванного запуска (hero T03) | ✅ доведена и закоммичена: ◀ L + M — сразу за фактами, Dz + Dp — под кнопками в DOM и на экране (порядок фокуса = видимому); ≥ 64em кадр уходит под шапку и подменю (`−(header-h + subnav-h)`), картинка `absolute` — бокс не растягивается мастером 16:9. `first-screen` 7 страниц × 13 окон (91 проверка) — 0 ошибок (было: ◀ 1366 × 657, H1 1920 × 1080, ◀ 320 × 568). Временные `scripts/_*.mjs` убраны из ветки |
+| Чип акции до старта (ревью data r2, D83, 70 §70.6.4 п. 2) | ✅ `zhkChip()` (`data.ts`) + `PromoChip.astro`: идущая — «−5 % · до 01.03.2027», не начавшаяся — пара «−3 % · с 14.11.2026» (`data-before=start`) / «· до 15.12.2026» (`data-after=start`), ссылка прячется после `end`. ZhkCard (кроме `compact`, на T03 «Другие проекты» — `upcoming`) и hero T03; даты — `chipStarts()` / `offerEnds()` в `Base dates` T01, T02, T03 (`[fuse]` ✅). Тесты: 2 новых в `data.test.ts` |
+| `TODO(data)` × 2 (ревью data r1/r3) | ✅ `finishAnswer` — `z.finishUpgrades`, метод дороги (B06, T12) — `z.minsToMkad.method`; `roadMethod` удалён. В зоне `TODO(data)` — 0 |
+| Переполнение 320 (`first-screen [overflow]`) | ✅ СГ: «Все 11 квартир и 2 таунхауса в продаже» (335 px в колонке 288) — ссылка переносится (`.zhk-apt__more a`) |
+| LH `[cls]` T24 0,038 | ✅ «Ход строительства» на 390–412 запасным шрифтом — 1 строка, SS4 — 2: подмена шрифта двигала табло на 50 px. `HubTitle.astro`: первое слово своей строкой < 37.5em (T24, `/dokumenty/`), текст H1 = `meta().h1`. Замер с шрифтами и без — одинаковые высоты на 360–1440 |
+
+**Проверено (10.11, нагрузка машины 12–65):**
+- `astro check` 0 / 0 / 0 (393 файла); vitest 2006 / 2008 (2 skip), 81 файл, зоны — 86 (`data.test.ts` 22); `zone-guard complex` — чисто (66 файлов, меток TODO 15, ждут зону 0); stylelint и `lint-styles` — 0; prettier — чисто. Сборка зоны — 28 страниц.
+- **LH mobile, все 11 эталонов зоны — 100 / 100 / 100 / 100**, TBT 0: T01 1 203 мс · T02 924 · T03 tz/sl/vl 1 204–1 353 · T12 932 · T13 1 360 · **T11 1 205 · T14 929 · T24 940 · T27:dokumenty 940** (этап 3 — перезамер после фикса H1, CLS 0 у всех); desktop T01, T03 × 3, T13 — 100 × 4, LCP 322–326. `[lcp-element]` ✓.
+- verify `--keep-going` (`b76e85e`, 1 515 с): ✅ check, lint-styles, contrast, zone-guard, contract src/dist, build, url-lock, media, overflow-360 (11 URL), transfer (11 эталонов), inp, glyphs; e2e — только известные (13, `dialogs.spec` — `#lead` convert / core).
+- Глазами (360 и 1440, полные страницы через Read): T11 ТЗ, T24, T14 ТЗ и СГ, `/dokumenty/`; первый экран T03 ВЛ/ТЗ/СГ на 360 и ВЛ на 1440 (пара чипа «с 14.11.2026» рядом с «Старт продаж 14 ноября»), T01, T02, T24, `/dokumenty/` на 412.
+
+**accept — ❌, красные гейты только чужие** (свои ошибки — 0; `zone.sh accept` останавливается после шага 4):
+
+| Гейт | Ошибок | Причина | Чьё |
+|---|---|---|---|
+| `html-validate` | 1 | вывод JSON обрезается при разборе (`Unterminated string`); по сути — 22 × `popover` без значения у `SubNav` (в `zone/core` уже `popover="auto"`) | qa, core |
+| `seo-assert` | 18 | `deliveredFn()` считает весь T27 сданным по `T27:dokumenty` — `/o-kompanii/`, `/faq/`… (content, convert) нет в `main` | qa (просьба 04.11) |
+| `lint-ads` | 21 | 15 `[ai-badge]` — 5 `ZhkCard menu` мега-меню (рендеры `{zhk}-EXT`, «Визуализация · ИИ») на T11 × 2, T24: правило требует метку стройки у всех кадров ИИ страницы, core r2 оставляет в меню полную метку; 6 `[legal-zhk]` — `<p data-price>` без `data-queue` в заглушке `lot/PlanCard` (B03 ВЛ), у lot в `zone/lot` уже с `data-queue` | qa-gates (просьба 10.11), lot (синк) |
+| `lint-content` | 4 | «трейд-ин» в `/404.html`, `llms.txt` (core, D37); `vl-EXT` в `og.config.mjs` (media) | core, media |
+| `link-graph` | 8 | ссылки каркаса на несданные T27; `[karta]` без T03 (core: шапки групп карты) | qa, core |
+| `uniqueness` | 9 | T03 `[words]` 691–859 < 900, `[text]` 0,73–0,79 < 0,8 — без текстов B04 и FAQ content (`zhkText`, `Faq` в `zone/content`) | content (просьба этапа 2) |
+| `iptc` | 976 | кропы без XMP `trainedAlgorithmicMedia` | media |
+| `layout` (шаг 6) | 49 | `[hyphen]` номеров разрешений в `<Disclaimer>` (футер, Dz) | core |
+| `photocontrast` (шаг 6) | 1 | 360 × 740 T11: метка ИИ кадра стройки под `MobileBar` (683–740) — гейт берёт фоном кнопку бара; текст перекрыт, не «на фото» | qa (просьба 10.11) |
+
 ## Ревью r1 (04.11.2026: spec, design, perf) — сделано и отклонено
 
 Отчёты: `docs/reviews/zone-complex-r1-{spec,design,perf}.md`. Ветка слила `main` (`606fbe4`: media, plans, qa, qa-gates) — настоящие кадры media, LCP-узел desktop — `img[data-lcp]`. Сводная нумерация — как в задаче (1–40).
@@ -15,15 +47,15 @@
 | 4 | P2 B05 число ТХ блока | ✅ ключ группы без числа ТХ, у диапазона — сумма по блокам («Блоки Т1–Т6 · 3 этажа · 36 таунхаусов · сданы в 2024»), у диапазона «сданы»; тест — сумма = `counts.townhouses` |
 | 5 | P2 D55 не дословно | ✅ «5 лет на дом, 3 года на оборудование, 2 года на отделку по договору (по закону — не менее 3, 3 и 1 года)»: родительный после «не менее» — своей функцией, не `plural()` |
 | 6 | P2 D82 в ленте B21 | ✅ кадр `ext`/`aer` с подписью манифеста в ленте → подпись под лентой (ВЛ: `vl-AER`) |
-| 7 | P2 сырой `Project` | ✅ `classRows(ZhkView)` — `classSpec` проекции; `finishUpgrades` и `minsToMkad.method` в `main` нет (есть в `zone/data` r1) — `TODO(data)` × 2 до синхронизации data → main, как просило ревью data r3 |
+| 7 | P2 сырой `Project` | ✅ `classRows(ZhkView)` — `classSpec` проекции; `finishAnswer` — `z.finishUpgrades`, метод замера дороги (B06, T12) — `z.minsToMkad.method` (после синка data → main 10.11, `roadMethod` удалён); `TODO(data)` в зоне — 0 |
 | 8 | P2 T12 утверждения без данных | ✅ «Окна многих квартир…» → «Что видно из окон — в паспорте вида каждой квартиры»; «электричкой до Москвы» снято (вид транспорта в данных POI нет); пустой «Транспорт» — короткая фраза + «Маршрут в Яндекс Картах ↗». 8 точек «Времени в пути» — ждут D core (новые данные) |
-| 9 | P2 порядок фокуса hero T03 | ✅ `order` — только `.hero--built` (в Dz сданного ссылок нет); sale/presale — порядок DOM |
+| 9 | P2 порядок фокуса hero T03 | ✅ DOM = экран на всех стадиях и ширинах: ◀ L + M сразу за фактами, Dz + Dp — под ними (как T01; `[dz]` — после H1 в блоке). Вариант «`order` только у built» first-screen отверг: sale на 320 × 568 — ◀ 508–564 при низе 552 |
 | 10 | P2 мелочи | ✅ T24 «Сдан · ввод — 2025»; наш.дом.рф — `eisgsHref()`: `getQueueLegal().declaration.url`, у сданных — `eisgsUrl` документа, литерала нет (× 4); `namePrep(name)` — предложный падеж правилами из имени данных (тест на 5 ЖК, иной шаблон — ошибка сборки); двойной JSDoc снят; финал `/dokumenty/` — `data-place="final"` |
 | 11 | P0 axe B09 | ✅ кадры B09 — ссылки на T13 с якорем (как B21); кадр вне галереи — лента сама `tabindex=0` + `aria-label` |
 | 12 | P1 H1 T03 рвётся | ✅ плита ЖК — `container-type: inline-size`, `.main` — `min(var(--fs-h1), 14.5cqi)`, `overflow-wrap: normal`; плита 6/12 на 64–80em, 5/12 шире (специфичность `:not(.hero--text)` больше не перебивает 5/12 — ревью media r2); чип акции переносится (`flex-flow: row wrap`). Глазами: 1024 × 768, 1280 × 800 — «ЖК «Ольховый / яр»» |
-| 13 | P1 T01 1024 × 768 | ✅ кадр `align-self: stretch` + `min-block-size: max(640px, 88svh)`, `.hero__wrap` — `padding-top: header-h + 48`, плита `z-index: 2`; 64–80em — плита 7/12, `.rest` 20/28, ◀ L и M в ряд (снимок 1024 × 768: верх плиты 245 при низе шапки 101) |
+| 13 | P1 T01 1024 × 768 | ✅ кадр `align-self: stretch` + `min-block-size: max(640px, 88svh)`, картинка — `position: absolute` (мастер 16:9 иначе растягивал бокс до 1 072 на 1920 × 1080), `.hero__wrap` — `padding-top: header-h + 48`, плита `z-index: 2`; 64–80em — плита 7/12, `.rest` 20/28, ◀ L и M в ряд (снимок 1024 × 768: верх плиты 245 при низе шапки 101) |
 | 14 | P1 скрим T01 | ✅ `::after` снят; photocontrast на настоящем `vl-EXT` — 0 ошибок (390 × 844, 360 × 740, 1024 × 768, 1112 × 834, 1280 × 720, 1366 × 768, 1440 × 900, 1600 × 900; T01, T03 tz/sl/vl, 156 участков) |
-| 15 | P1 полоска кадра над подменю | ✅ `.hero--zhk` ≥ 64em — `margin-block-start: 0`, `.hero__wrap` — `padding-top: 48`; вернуть −header-h, когда подменю переедет под hero (core) |
+| 15 | P1 полоска кадра над подменю | ✅ кадр уходит под шапку и подменю целиком (`margin-block-start: −(header-h + subnav-h)`), подменю непрозрачное — полоски нет; плита — на 24 px ниже подменю. Вариант ревью (`margin: 0` + 48) first-screen отверг: H1 1920 × 1080 — 554 при середине 540, ◀ 1366 × 657 — 611–667 при низе 641. Когда подменю переедет под hero (core) — поле вернётся к −header-h |
 | 16 | P1 B04 без кадра | ✅ поле flip — только < 37.5em (и снято вовсе: кадр во всю ширину); в `--wide` кадр/схема — `order: -1`, поле — у текста явно (`:not(.zhk-map, .zhk-txt__media)`), не через `:last-child`. Глазами 1440: «Двор» и «Отделка» — кадры 7/12 слева |
 | 17 | P1 M3 в сборке | ✅ шорткат `animation` и `animation-timeline`/`animation-range` — в разных `@supports` (lightningcss склеивал и одинаковые селекторы подряд — проверено); `hero.test.ts`: минификация как Vite — timeline отдельной декларацией, в шорткате `scroll()` нет |
 | 18 | P1 T11 H2 месяца | ✅ `--fs-h4` Onest 500; акцент — `<time>` и проценты `--zhk-fg` |
@@ -177,7 +209,7 @@ node scripts/zone-guard.mjs complex
 | `components/zhk/stub/QuizBlock.astro`, `OfficeBlock.astro` | B17 `QuizBlock`, B14 `LeadFinal` (T03 sale/built — `viewing` на dark, ВЛ — `waitlist`) | convert |
 | `components/zhk/stub/BuyBlock.astro`, `OffersBlock.astro` | B07 `BuyBlock {zhk?}` (этап 2 buy), B15 `Offers {zhk, limit: 3}` | buy |
 | `<LocationScheme>` в `GeoBlock`, `Minutes`, T12; `<GenplanSvg preview>` в `GenplanBlock` | файлы `/plans/lokaciya-{zhk·portfolio}.svg`, `/plans/genplan-{zhk}.svg`; инлайн `full` на T12 | plans |
-| `overview.ts` (`finishAnswer`, `roadMethod`) | `ZhkView.finishUpgrades`, `ZhkView.minsToMkad.method` — есть в `zone/data` (r1), в `main` нет: до синхронизации — `Project`, `TODO(data)` × 2 (`classRows` уже на `ZhkView.classSpec`); 8 точек «Времени в пути» — D core | data |
+| — | 8 точек «Времени в пути» (`Project.travel[]`) — D core (новые данные легенды); `TODO(data)` в зоне — 0 (`finishUpgrades`, `minsToMkad.method` — из `ZhkView` после синка data, 10.11) | data |
 | `components/zhk/stub/EscrowSteps.astro` | `EscrowSteps {bank?, hLevel?, heading?, id?}` на T14 (стили — не в `buy.css`, просьба) | buy |
 | `components/zhk/stub/OfficeBlock.astro` (`subscribe`, одна форма) | B14 `LeadFinal form="subscribe"` на T11, T24 | convert |
 | `components/zhk/stub/FaqBlock.astro` (T14, `/dokumenty/` — q2, q38) | `<Faq refs={[2, 38]} />` | content |
@@ -192,17 +224,19 @@ node scripts/zone-guard.mjs complex
 
 - **Этап 3 → qa:** снять `pending` T11, T14, T24, T27:dokumenty (LCP-узлы — как в `templates.json`); `deliveredFn` в `seo-assert` считает сданными все T27, раз один вариант мой (`[route-contract]`, `[sitemap]`, `[llms]`, `[link-graph] [href]` по `/o-kompanii/` и др.); `html-validate` в verify падает разбором JSON. **→ core:** stylelint-дубли `.subnav__list`, `.ftr__in`, `.ftr__idea` (красный `lint` у всех зон); `/karta-sayta/` без T03; `popover`; `altSuffix` у `<Img>` для кадров стройки; `make-pdf.mjs` в prebuild (+1 к data); пресеты стройки по месту (`presets.ts`). **→ buy:** стили `EscrowSteps` в `site.css`. **→ data:** сводка без ИНН (фильтр в зоне), заглавная «Корпуса» после двоеточия в `rns`. **→ content:** T03 `[words]` < 900 и `[text]` < 0,8 до `zhkText()`.
 
+- **Финал (10.11) → qa-gates:** `[ai-badge]` — метку стройки требовать у кадров `kind: build`, а не у всех кадров ИИ на T11/T24 (мега-меню каркаса). **→ qa:** `photocontrast` — пропускать текст, перекрытый `fixed`/`sticky` (`elementFromPoint`), метка ИИ T11 под `MobileBar` на 360 × 740; прежние — `deliveredFn` T27, разбор JSON `html-validate`.
+
 ## Решения и отклонения
 
 1. **Бейдж стадии `presale` без версий D83** («Старт продаж · 14 ноября» — 30 дней после старта он верен, 30 §30.10): `ZhkCard` стоит и на чужих страницах, а CSS версий строит только дата из `Base dates`. Версии до/после — у бейдж-ссылки hero T01 («…» · продажи открыты»), страница передаёт `salesStarts()`.
-2. **Акция на карточке** — ссылка-чип на T20 (ст. 9: срок и правила), только идущая на `asOf`; прячется после `end` (`data-before = end`, страница передаёт `offerEnds()` в `dates.end`; postbuild core строит правило по `data-before`/`data-after`, не по `data-end`).
+2. **Акция на карточке и в hero T03** — ссылка-чип на T20 (ст. 9: срок и правила), одна: идущая, иначе ближайшая не начавшаяся — парой «−3 % · с 14.11.2026» / «−3 % · до 15.12.2026» (`zhkChip()` + `PromoChip`, `promoChips()` data; D83, 70 §70.6.4 п. 2); прячется после `end` (`data-before = end`). Страница передаёт `offerEnds()` в `dates.end` и `chipStarts()` в `dates.start`. `compact` по умолчанию — только идущие: он стоит на страницах content, lot, catalog, где стартов акций в `Base dates` нет (`[fuse]`); на T03 «Другие проекты» — `upcoming` (проп сверх §7.3, как `eager`).
 3. **Бейдж-ссылка ВЛ** — справа под шапкой на кадре (и на 360, и на 1440): у нижнего края кадра 360 рядом с меткой ИИ ↙ не помещается (≈ 290 + 150 px).
 4. **Факты карточки** — площади своей строкой, «от … · N в продаже» второй; разделитель — текстовый узел (перенос между фактами), не `::before`.
 5. **«Паспорт вида» ЖК** — из лотов сайта (`lotView`), главная сторона — природная с наибольшим горизонтом полосы high; у СГ, СЛ < 2 км — «Окна на лес/парк», B02 — «Что за окном» и `note` при < 1 км.
 6. **Стройка B08** — проекция `constructionOf()` + этажность из `buildingsOf()` (корпуса без concept); подписи стадий (`STAGE_LABEL`) — здесь до `STAGE_TEXT` data в `main`.
 7. **Док-поиск** — `<select>` без числа в кнопке; «Цена до» — «до 20 млн» без «₽» в опции (`[price-attr]`), ключ `price=-N`; пустые поля уходят пустыми — разбор `?` у catalog.
 8. **Блоки соседей** на T01/T02 — заглушки с данными (`companyFacts()`, `activeOffers()`, `WAYS`, стройка), чтобы спайк h мерил страницу в полный рост; заменяю на компоненты владельцев по их ответу.
-9. **Hero T03 < 37.5em: ◀ над Dz — только у `built`** (`.hero--built`, `order`; в DOM Dz — под H1, D89 п. 7): у сданных Dz с двумя разрешениями — 5 строк, ◀ уходил из 1Э на 390 × 664 и 320 × 568; ссылок в Dz сданного нет — порядок фокуса = видимому. sale и presale — порядок DOM (Dz + Dp, затем ◀), как 20 §20.7 (ревью r1 P2-9).
+9. **Hero T03: ◀ L + M — сразу за фактами, Dz + Dp — под кнопками, в DOM и на экране** (как T01): порядок фокуса = видимому (WCAG 2.4.3, ревью r1 P2-9), Dz — после H1 в том же блоке (D89 п. 7, гейт `[dz]`). 20 §20.7 рисует Dz до ◀ — это координаты-диагностика; с Dz первым ◀ уходил из 1Э на 320 × 568 (sale, 508–564) и 390 × 664 (built: Dz — 5 строк), а `order` только на экране ломал порядок фокуса.
 10. **Фоны T03** — `surfaces(present)`: B15 без акций и B08/B09 у presale выпадают, base/alt чередуются заново, tint (B01, B02) и dark (B14) на месте; две `alt` подряд не бывает (тест на всех стадиях).
 11. **B05 у СГ** — одинаковые подряд корпуса без шахматки одной строкой-диапазоном со суммой «в продаже» (20 строк → 3); корпус с опубликованной шахматкой — всегда своей строкой-ссылкой.
 12. **T12** — схема во всю ширину (4:3 / 21:9) без абзаца рядом: длинный абзац «Района на карте» становился LCP на 402+ и 1440 (`templates.json` — `h1, [data-disclaimer]`); текст дороги — в «Времени в пути». Метка вида POI («Школа», «Детский сад») не дублирует имя.
@@ -272,3 +306,25 @@ node scripts/zone-guard.mjs complex
 | qa | `[layer-order]`, хук `gallery` | ✅ критические файлы зоны — только `@layer components`, импорт после `Base` |
 | content, convert, buy | B13/B16/B18, B14/B17, B07/B15 готовы в своих ветках | ⏳ в `main` нет — заглушки той же формы; convert — просьба о паре D83 в `LeadFinal` (`inbox/convert.md`) |
 | media | V1 отклонён | ✅ без записи V1 — hero T01 без видео |
+
+- accept 2026-11-04 01:18 · `5033226` · verify --zone complex: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-04 01:21 · `5033226` · verify --zone complex: ❌ красный (dist-report/verify.md)
+
+**Финал** (10.11.2026, ящик — 36 блоков; новое с ревью r1):
+
+| От | Что | Ответ |
+|---|---|---|
+| оркестратор | прерванный запуск, 11 путей в `git status` | ✅ продолжено: hero T03 доведён и закоммичен (`b76e85e`), временные `scripts/_*.mjs` убраны, `merge main` без конфликтов |
+| ревью data r1, r3 | две `TODO(data)` в `overview.ts` | ✅ `ZhkView.finishUpgrades`, `ZhkView.minsToMkad.method` (синк data `dc08b67`); `TODO(data)` — 0 |
+| ревью data r2, data | пара чипа до старта (`chipOffers`, `promoChips`) | ✅ `zhkChip()` + `PromoChip` — ZhkCard и hero T03; `compact` у соседей — только идущие (их `Base dates` без стартов) |
+| data | POI «Демонстрационный зал» у ВЛ убран | ✅ без правок: T12 и B06 читают `poiOf()`; зал — в B14 (`ZhkView.office`) |
+| core (r2, «ваш r1») | `hero-out` (M3) только в `no-preference`; `.section--cv`, `SectionHeader line`, подменю под hero, `EscrowSteps` CSS | ✅ M3 уже под `(prefers-reduced-motion: no-preference)` в обоих `@supports`; ⏳ остальное в `main` нет (`zone/core`) — после синка: `.section--cv` на секции T01/T03 ниже 1Э, `line={false}` сверх 6, поле hero ≥ 64em → −header-h |
+| convert | `LeadFinal` presale после старта, подпись зала | ⏳ в `main` нет — заглушка `OfficeBlock` той же формы (пара D83 уже есть) |
+| plans | T12 21:9, пины, файлы схем | ✅ без правок: бокс `.zhk-map--wide` 21:9 и контейнер `size` — как просили |
+
+- accept 2026-11-10 11:07 · `b76e85e` · verify --zone complex: ❌ красный (dist-report/verify.md) — шаг 4: только чужие (`html-validate`, `seo-assert`, `lint-ads`, `lint-content`, `link-graph`, `uniqueness`, `iptc` — таблица «Финал этапа 3»); `--keep-going` — LH 100 × 4 на 16 прогонах, свой `[cls]` T24 0,038 → исправлен в `2671dbb`
+
+- accept 2026-11-10 11:42 · `2671dbb` · verify --zone complex: ❌ красный (dist-report/verify.md) — `lint-styles [css-owner]`: класс `hub-h1__tail` без префикса зоны → `hero__h1-tail` (`ed1fa1a`)
+
+- accept 2026-11-10 11:43 · `ed1fa1a` · verify --zone complex: ❌ красный (dist-report/verify.md) — шаги 1–3 ✅ (check, lint-styles, unit 2006/2008, zone-guard, contract, build); шаг 4 — те же 7 чужих гейтов, своих ошибок 0
