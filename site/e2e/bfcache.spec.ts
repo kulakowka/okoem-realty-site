@@ -13,7 +13,11 @@ import { exists, isPending, need, only, requirePage, visit } from './helpers.ts'
  * сайте нет) с «Transition was aborted … Viewport size changed». На устройстве размер окна при «назад» тот же.
  */
 const VT_EMULATION = /Transition was aborted[\s\S]*Viewport size changed/;
-test.use({ launchOptions: { ignoreDefaultArgs: ['--disable-back-forward-cache'] }, allowErrors: [VT_EMULATION] });
+test.use({
+  launchOptions: { ignoreDefaultArgs: ['--disable-back-forward-cache'] },
+  // только у эмуляции телефона: на 1440 размер окна не переприменяется — там эта ошибка уже сайта (ревью qa r2 P2-18)
+  allowErrors: async ({}, use, info) => use(info.project.name === 'chromium-412' ? [VT_EMULATION] : []),
+});
 test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440'));
 
 /** Ссылки карточек выдачи (как e2e/catalog.spec.ts) */
