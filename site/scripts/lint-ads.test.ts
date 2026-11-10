@@ -1472,7 +1472,7 @@ describe('lint-ads: ревью r1 (10.11) — корень LeadForm, владе�
       'buy src/components/buy/Raschet.astro',
     ]);
     expect(loadStubs(root, 'lot').map((x: { owner: string }) => x.owner)).toEqual(['buy']);
-    // настоящая ZhkCard с TODO(media): её нарушение — ✗ и до интеграции
+    // настоящая ZhkCard с меткой media: её нарушение — ✗ и до интеграции
     const r = withStubs(
       page({ main: zhkMain('<section><article class="zhk-card"><p data-price>от 11,8 млн ₽</p></article></section>') }),
       root,

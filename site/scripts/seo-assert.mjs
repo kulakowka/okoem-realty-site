@@ -812,7 +812,7 @@ export const STUB_ROOTS = [
 ];
 /**
  * Заглушки чужих зон в рабочей копии root: файл из STUB_ROOTS, чей владелец по zones.json (z ≠ zone) ещё стоит в нём
- * меткой §7.4 «TODO(z)». Метка третьей зоны в настоящем компоненте (TODO(media) у ZhkCard) заглушкой его не делает
+ * меткой §7.4 («TODO» + «(z)»). Метка третьей зоны в настоящем компоненте (media у ZhkCard) заглушкой его не делает
  * @param {string} [root]
  * @param {string} [zone]
  * @returns {{ file: string, owner: string, is: (x: any) => boolean }[]}
