@@ -1,0 +1,434 @@
+/* Квиз (80 §80.10, 30 §30.13.3, 40 §40.7.6): B17 — текст и сразу первый вопрос чипами + кнопка. Диалог #quiz
+   (диалог кита + .quiz): < 64em — на весь экран (37.5–64em — содержимое колонкой ≤ 720); шире — 720 по центру,
+   высота по содержимому (не меньше 480, не больше 760) — шаг не тонет в пустоте; строки — шапка (прогресс сегментами 4 px), тело с прокруткой, низ
+   (навигация шага или кнопки заявки результата). Ответы — радио-карточки кита (.choice), результат — карточки
+   строкой (план 112 + текст, 30 §30.13.3 «по ширине»). VIP — SS4 в заголовке и в блоке «Скоро».
+   Не в site.css: CSS страниц с квизом (T01 — complex, T15/T16 — catalog; 60 §60.7) — импорт страницы может встать
+   в инлайн раньше reset.css, поэтому первой строкой — порядок слоёв, как в critical/*.css. */
+@layer reset, tokens, base, layout, components, utilities;
+@layer components {
+  .quiz-block {
+    padding-block: var(--section-y);
+  }
+  .quiz-block__in {
+    display: grid;
+    gap: var(--space-6);
+  }
+  /* заголовок — SectionHeader каркаса (горизонт, eyebrow, H2, лид); отступ под ним — gap блока */
+  .quiz-block__text {
+    max-inline-size: var(--measure);
+  }
+  .quiz-block__text > header {
+    margin: 0;
+  }
+  .quiz-block__go > * {
+    margin: 0;
+  }
+  .quiz-block__go {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+  }
+  .quiz-block__q {
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+  }
+  .quiz-block__opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+  .quiz-block__btn {
+    margin-block-start: var(--space-2);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .quiz-block__opt:hover {
+      border-color: var(--ink-900);
+    }
+  }
+
+  /* dialog.quiz (0,1,1): кит диалога (0,1,0) — в том же слое components, а этот файл импортирует страница — он встаёт
+     раньше site.css и при равной специфичности проигрывал киту: 328 × 740 с полями и 560 вместо 720 (ревью r2 design
+     P1-1); класс кита в CSS зоны нельзя ([css-owner]) — перевес тегом */
+  dialog.quiz {
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: 100dvh;
+    max-block-size: none;
+    margin: 0;
+    border-radius: 0;
+  }
+  .quiz__in {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+  }
+  :is(.quiz__head, .quiz__foot) {
+    flex: none;
+  }
+  .quiz__head {
+    position: relative;
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--page-margin) var(--space-3);
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  .quiz__title {
+    margin: 0;
+    padding-inline-end: var(--space-9);
+    font: 500 var(--fs-body) / 2.5rem var(--font-sans);
+  }
+  .quiz__x {
+    position: absolute;
+    inset: 0 var(--space-1) auto auto;
+  }
+  .quiz__prog {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .quiz__n,
+  .quiz-step__hint,
+  .quiz-res__ans,
+  .quiz-card :is(.quiz-card__place, .quiz-card__keys) {
+    margin: 0;
+    color: var(--color-text-muted);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .quiz__n {
+    font-variant-numeric: tabular-nums;
+  }
+  .quiz__bar {
+    display: flex;
+    gap: var(--space-1);
+  }
+  .quiz__bar i {
+    flex: 1;
+    block-size: 4px;
+    border-radius: 2px;
+    background: linear-gradient(var(--pine-700) 0 0) 0 / 0 100% no-repeat var(--chalk-200);
+  }
+  .quiz__bar .is-on {
+    background-size: 100% 100%;
+  }
+  .quiz__body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-6) var(--page-margin) var(--space-7);
+  }
+  .quiz__foot {
+    padding: var(--space-3) var(--page-margin) calc(var(--space-3) + env(safe-area-inset-bottom));
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .quiz__nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .quiz__next {
+    min-inline-size: 10rem;
+    margin-inline-start: auto;
+  }
+
+  .quiz__intro,
+  .quiz-step,
+  .quiz-res {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .quiz__intro > *,
+  .quiz-res > * {
+    margin: 0;
+  }
+  .quiz__q,
+  .quiz-step__q {
+    margin: 0;
+    padding: 0;
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  /* заголовок экрана — цель программного фокуса (tabindex -1), не элемент управления: без рамки */
+  :is(.quiz-step__q, .quiz-res__h):focus-visible {
+    outline: none;
+  }
+  .quiz__go {
+    justify-self: start;
+    margin-block-start: var(--space-3);
+  }
+  .quiz-step__opts {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-start: var(--space-2);
+  }
+  .quiz-step__opt:has(:disabled) {
+    border-color: var(--chalk-300);
+    color: var(--stone-700);
+    cursor: default;
+  }
+  .quiz-step--sub {
+    margin-block-start: var(--space-5);
+  }
+  .quiz-step--sub .quiz-step__q {
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+  }
+  /* Дети — строка 1…5+, «Да · Нет», бюджет — по две: короткие подписи, без прокрутки на 360 */
+  .quiz-step--family .quiz-step__opts {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  :is(.quiz-step--sub, .quiz-step--budget) .quiz-step__opts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* бюджет: последний вариант без пары — во всю ширину («от 80 млн ₽» не сиротой; ревью r2 design P2-9) */
+  .quiz-step--budget .quiz-step__opt:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .quiz-step--family .quiz-step__opt {
+    justify-content: center;
+  }
+  /* галочка кита (.choice:has(:checked) .icon, 0,3,0) сдвигала цифру — гасим и у выбранной (ревью r1 design P2-8) */
+  .quiz-step--family .quiz-step__opt svg,
+  .quiz-step--family .quiz-step__opt:has(:checked) svg {
+    display: none;
+  }
+  .quiz-step__note,
+  .quiz-res__relax {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--r-control);
+    background: var(--status-info-bg);
+    color: var(--status-info-fg);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .quiz-step__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
+    align-items: center;
+    margin: var(--space-3) 0 0;
+  }
+
+  /* Результат: карточки строкой (план 112 × 98 на подложке ЖК + текст) одной колонкой на всех ширинах */
+  .quiz-res {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .quiz-res--vip .quiz-res__h,
+  .quiz-res__vl-h {
+    color: var(--zhk-fg);
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    text-wrap: balance; /* «старт / продаж» не рвётся на 1440 (ревью r3 design P2-12) */
+  }
+  .quiz-res__ans {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+  }
+  .quiz-res__relax {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .quiz-res__relax > *,
+  .quiz-res__more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-5);
+    margin: 0;
+  }
+  .quiz-res__note {
+    padding-inline-start: var(--space-3);
+    border-inline-start: 2px solid var(--pine-700);
+  }
+  .quiz-res__list {
+    display: grid;
+    gap: var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+  .quiz-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    grid-auto-rows: min-content;
+    gap: 2px var(--space-4);
+    min-block-size: 124px;
+    padding: var(--space-3);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .quiz-card > * {
+    grid-column: 2;
+    margin: 0;
+  }
+  .quiz-card .quiz-card__plan {
+    grid-column: 1;
+    grid-row: 1 / span 9;
+    inline-size: 112px;
+    block-size: 98px;
+    border-radius: var(--r-control);
+    background: var(--zhk-tint);
+    object-fit: contain;
+  }
+  .quiz-card__h {
+    font: 600 var(--fs-body) / var(--lh-body) var(--font-sans);
+  }
+  .quiz-card__a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .quiz-card__a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .quiz-card__price {
+    font: 600 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  }
+  .quiz-card__hits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    padding-block-start: var(--space-2);
+  }
+  .quiz-card--skel {
+    border: 0;
+  }
+  .quiz-res__dz,
+  .quiz-res__vl {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .quiz-res__vl {
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border-radius: var(--r-card);
+    background: var(--zhk-tint);
+  }
+  .quiz-res__vl-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    align-items: center;
+  }
+  .quiz-res__status:empty {
+    display: none;
+  }
+  /* «Отправить близким» без navigator.share: «Скопировать ссылку · Telegram · ВКонтакте» (80 §80.9) */
+  .quiz-res__sh:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-5);
+    margin: 0;
+  }
+  .quiz-res__restart {
+    justify-self: start;
+  }
+  .quiz-res__acts {
+    display: grid;
+    gap: var(--space-2);
+  }
+  /* длинные подписи («Приватный показ с персональным менеджером») — во всю ширину, две ровные строки в 56
+     (30 §30.7.1: перенос — намеренный, поля 8; ревью r1 design P1-8) */
+  :is(.quiz-res__acts, .quiz-res__vl-acts) > * {
+    min-block-size: var(--control-l);
+    padding-block: var(--space-2);
+    white-space: normal;
+    text-wrap: balance;
+    text-align: center;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .quiz-card:hover {
+      border-color: var(--stone-600);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .quiz__bar i {
+      transition: background-size var(--dur-2) var(--ease-out);
+    }
+    .quiz-step {
+      transition:
+        opacity var(--dur-3) var(--ease-out),
+        translate var(--dur-3) var(--ease-out);
+    }
+    @starting-style {
+      .quiz-step {
+        opacity: 0;
+        translate: 0 8px;
+      }
+    }
+    .quiz-res {
+      animation: quiz-fade var(--dur-3) var(--ease-out);
+    }
+    @keyframes quiz-fade {
+      from {
+        opacity: 0;
+      }
+    }
+  }
+  @media (width < 37.5em) {
+    .quiz-res__vl-acts > * {
+      inline-size: 100%;
+    }
+  }
+  /* 37.5–64em — диалог на весь экран, как #lead (80 §80.10.1: < 64em — 100dvh; ревью r3 design P2-5), содержимое —
+     колонкой ≤ 720 по центру, ответы в два столбца; с 64em — диалог 720 по центру, высота по содержимому */
+  @media (width >= 37.5em) {
+    :is(.quiz__head, .quiz__body, .quiz__foot) {
+      padding-inline: max(var(--space-8), 50% - 360px);
+    }
+    .quiz__foot {
+      padding-block-end: var(--space-4);
+    }
+    .quiz__x {
+      inset-inline-end: var(--space-4);
+    }
+    :is(.quiz-step--who, .quiz-step--bed, .quiz-step--pay, .quiz-step--ready, .quiz-step--want) > .quiz-step__opts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .quiz-res__acts {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+  }
+  @media (width >= 64em) {
+    dialog.quiz {
+      inline-size: min(720px, 100% - 2 * var(--page-margin));
+      block-size: fit-content; /* модальный диалог — inset 0: auto растянул бы его на всю высоту */
+      max-block-size: min(760px, 100dvh - 2 * var(--space-7));
+      margin: auto;
+      border-radius: var(--r-sheet);
+    }
+    .quiz__in {
+      block-size: auto;
+      min-block-size: min(480px, 100dvh - 2 * var(--space-7));
+      max-block-size: inherit;
+    }
+    :is(.quiz__head, .quiz__body, .quiz__foot) {
+      padding-inline: var(--space-8);
+    }
+    /* текст и чипы — от верха (ревью r1 design P2-18): первый вопрос на линии заголовка */
+    .quiz-block__in {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+      align-items: start;
+      column-gap: var(--gutter);
+    }
+    .quiz-step--budget .quiz-step__opts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .quiz-step--budget .quiz-step__opt:last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+    .quiz-step--budget .quiz-step__opt:last-child:nth-child(3n + 1) {
+      grid-column: 1 / -1;
+    }
+  }
+}

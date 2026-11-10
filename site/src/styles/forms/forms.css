@@ -1,0 +1,770 @@
+/* <LeadForm>, #lead, B14 (80 §80.2–80.8, 30 §30.7.2, 40 §40.7.6). Поля и выбор — кит core (.field, .check, .seg,
+   .fold, .status): здесь только раскладка форм зоны (префикс lead), без классов чужих зон — через структуру.
+   Первый экран диалога показа (D86 п. 3, first-screen): кнопка видна на 360×640 и 375×553 с чипом лота —
+   поэтому шаги 12–16, согласия 14/20 и «Текст согласия ↗» в той же строке, «другая страна» — в строке лейбла
+   телефона, код страны — в строке с номером. */
+@layer components {
+  .lead {
+    display: block;
+  }
+  .lead__form {
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+    min-inline-size: 0; /* длинная подпись кнопки не раздвигает форму за вьюпорт (ревью r1 design P1-1) */
+  }
+  .lead__form > * {
+    margin: 0;
+  }
+  .lead__sub {
+    color: var(--color-text-muted);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+    max-inline-size: var(--measure);
+  }
+
+  /* Варианты по контексту (80 §80.4): зал, VIP, prices — тексты в разметке (.lead__d базовый, .lead__v--{вариант}),
+     видимый — по классу формы lead--{вариант} (SSR по странице, open.ts по data-ctx кнопки). Трансфер — у VIP и
+     ЖК дальше 40 км, в том числе выбранного в «Выбрать формат и время» (lead__z--v, --f; ревью r3 spec P2-2); подпись
+     зала D9 — у варианта и у формата «Демонстрационный зал» в деталях; до или после старта — lead--after */
+  :is(.lead__v, .lead__tr, .lead__sub--v, .lead__a, .lead__fmt-d9) {
+    display: none;
+  }
+  .lead--showroom :is(.lead__h, .lead__btn) > .lead__v--showroom,
+  .lead--vip:not(.lead--showroom) .lead__h > .lead__v--vip,
+  :is(.lead--vip, .lead__form:has(.lead__z--v :checked)) .lead__tr .lead__v--vip,
+  .lead--prices .lead__v--prices,
+  .lead--after .lead__a {
+    display: inline;
+  }
+  .lead--showroom :is(.lead__h, .lead__btn):has(> .lead__v--showroom) > .lead__d,
+  .lead--vip:not(.lead--showroom) .lead__h > .lead__d,
+  :is(.lead--vip, .lead__form:has(.lead__z--v :checked)) .lead__tr .lead__d,
+  .lead--prices .lead__d,
+  .lead--after .lead__b,
+  .lead--showroom .lead__note {
+    display: none;
+  }
+  .lead--showroom .lead__sub--v,
+  .lead__form:not(.lead--showroom):has([name='format'][value='showroom']:checked) .lead__fmt-d9 {
+    display: block;
+  }
+  :is(.lead--vip, .lead--far, .lead__form:has(:is(.lead__z--v, .lead__z--f) :checked)) .lead__tr {
+    display: flex;
+  }
+  /* VIP — голос SS4, как заголовок VIP-результата квиза (ревью r1 design P2-13) */
+  .lead--vip:not(.lead--showroom) > .lead__h {
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+  }
+
+  /* Чип контекста: лот · планировка · подборка · label; ✕ — цель 44 */
+  .lead__ctx {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .lead__chip {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-tap-chip);
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .lead__chip:has(.lead__chip-x) {
+    padding-inline-end: 0;
+  }
+  .lead__chip > span {
+    flex: 1;
+  }
+  .lead__chip-x {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--control-tap-chip);
+    block-size: var(--control-tap-chip);
+    margin-block: calc(-1 * var(--space-2));
+    color: var(--stone-700);
+  }
+  .lead__chip-x svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+
+  .lead__fields {
+    display: grid;
+    gap: var(--space-4);
+    align-items: start; /* «Номер другой страны» растит колонку телефона, не поле рядом (ревью r1 design P1-5) */
+  }
+  /* «Номер другой страны» — в строке лейбла справа (и раскрытая); узкое поле (partner 1/2 на 600–1024, ревью r1
+     design P1-4) — ссылкой под полем, не поверх лейбла. Код страны — <select> 7rem в строке с номером, ошибка — под
+     обоими (P2-16) */
+  .lead__fields > :has(> .lead__cc) {
+    position: relative;
+    container-type: inline-size;
+  }
+  .lead__cc {
+    position: absolute;
+    inset: 0 0 auto auto;
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  @container (width < 17rem) {
+    .lead__cc {
+      position: static;
+      order: 9;
+    }
+  }
+  .lead__fields > :has(> .lead__code) {
+    grid-template-columns: 7rem minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+  .lead__fields > :has(> .lead__code) > :not(.lead__code, input) {
+    grid-column: 1 / -1;
+  }
+  /* компактный select кода: в закрытом виде — только код («+375»), список — с именем страны (ревью r2 design P2-3).
+     Текст самого select прозрачный, поверх — подпись .lead__code-v (её пишет cc.ts на change): работает и в Safari,
+     и в Firefox, где нет appearance: base-select. Обёртка — .field__select кита: шеврон chevron-down 20, как у select
+     «Жилой комплекс» (иконку cc.ts берёт из <template> поля; ревью r3 design P2-14) */
+  .lead__code {
+    display: grid;
+  }
+  .lead__code > select {
+    padding-inline: var(--space-3) 36px;
+    color: transparent;
+  }
+  .lead__code option {
+    color: var(--ink-900);
+  }
+  .lead__code-v {
+    position: absolute;
+    inset: 0 36px 0 var(--space-3);
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    color: var(--ink-900);
+    font: 400 1rem / 1.5rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  @media (forced-colors: active) {
+    .lead__code-v {
+      display: none;
+    }
+  }
+  .lead__cc > summary {
+    position: relative;
+    color: var(--color-link);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+    list-style: none;
+  }
+  .lead__cc > summary::-webkit-details-marker {
+    display: none;
+  }
+  .lead__cc > summary::before {
+    content: '';
+    position: absolute;
+    inset: -12px -8px;
+  }
+
+  /* Согласия 14/20: чекбокс 24 слева, текст строкой, «· Текст согласия ↗» — в той же строке, что конец текста (вне
+     <label>, D86; ревью r1 design P2-5: −24 px на согласие), зона ссылки 28 без своей высоты */
+  .lead__agrees {
+    display: grid;
+    gap: var(--space-1);
+    max-inline-size: var(--measure);
+  }
+  .lead__agree {
+    position: relative;
+    display: block;
+    min-block-size: 24px;
+    padding-inline-start: 36px;
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .lead__agree > label {
+    display: inline;
+    min-block-size: 0;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+  .lead__agree > label > input {
+    position: absolute;
+    inset: -2px auto auto 0;
+  }
+  .lead__agree > p {
+    margin-block-start: var(--space-1);
+  }
+  .lead__doc > a {
+    position: relative;
+    color: var(--color-link);
+    white-space: nowrap;
+  }
+  .lead__doc > a::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  :is(.lead__doc, .lead__policy) svg {
+    display: inline-block;
+    inline-size: 16px;
+    block-size: 16px;
+    vertical-align: -3px;
+  }
+  .lead__policy a {
+    white-space: nowrap;
+  }
+
+  /* Honeypot: вне экрана, не в фокусе */
+  .lead__hp {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .lead__go {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    min-inline-size: 0;
+  }
+  /* обёртка кнопки (в #lead < 64em — липкая полоса); вне диалога — строка во всю ширину, кнопка — по своей */
+  .lead__bar {
+    justify-self: stretch;
+    min-inline-size: 0;
+  }
+  /* Кнопка формы: длинные подписи («Записаться в демонстрационный зал») — в две ровные строки, а не за край
+     (30 §30.7.1: перенос — намеренный, 56 и поля 8; ревью r1 design P1-1, P1-8) */
+  .lead__btn {
+    max-inline-size: 100%;
+    padding-block: var(--space-2);
+    white-space: normal;
+    text-wrap: balance;
+  }
+  /* С JS кнопка до снятия disabled (frame, data-nojs-off) уже Primary: перехода «серая → Primary» в первом экране
+     нет (D98 п. 4, first-screen [motion-1e]); серый вид disabled — только без JS (80 §80.2.4) */
+  html.js .lead__btn[data-nojs-off]:disabled {
+    --btn-bg: var(--color-primary);
+    --btn-fg: var(--color-on-primary);
+
+    cursor: pointer;
+  }
+  /* «Отправляем…» (30 §30.7.1, 40 §40.6.6): цвет Primary, спиннер 16, фокус на кнопке (aria-disabled, не disabled) */
+  .lead__btn[aria-busy='true'] {
+    --btn-bg: var(--color-primary);
+    --btn-fg: var(--color-on-primary);
+
+    cursor: progress;
+  }
+  .lead__btn[aria-busy='true']::before {
+    content: '';
+    flex: none;
+    inline-size: 16px;
+    block-size: 16px;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+  }
+  :is(.lead__note, .lead__policy, .lead__nojs, .lead__me) {
+    margin: 0;
+    color: var(--color-text-muted);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .lead__note {
+    color: var(--color-text-2);
+  }
+
+  /* Префилл строкой (3.3.7): поля свёрнуты до «Изменить» */
+  .lead__who {
+    display: none;
+  }
+  .lead__me {
+    color: var(--color-text);
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
+  }
+  .lead__me > button {
+    position: relative;
+    color: var(--color-link);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+  }
+  .lead__me > button::before {
+    content: '';
+    position: absolute;
+    inset: -12px -8px;
+  }
+  .lead__status:empty {
+    display: none;
+  }
+  .lead__status a {
+    color: inherit;
+    white-space: nowrap;
+  }
+
+  /* «Выбрать формат и время»: формат 2 × 2 при четырёх, приложение — только у «Онлайн», ЖК — по формату */
+  .lead__more {
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .lead__more-in {
+    container-type: inline-size; /* чипы дня 4 + 3 — по ширине формы (ниже) */
+    display: grid;
+    gap: var(--space-5);
+    padding-block: var(--space-2) var(--space-4);
+  }
+  .lead__fmt:has(> :nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+  .lead__fmt:has(> :nth-child(4)) > :nth-child(3) {
+    border-inline-start: 0;
+  }
+  .lead__fmt:has(> :nth-child(4)) > :nth-child(n + 3) {
+    border-block-start: 1px solid var(--stone-600);
+  }
+  .lead__fmt > label {
+    min-block-size: var(--control-m);
+    text-align: center;
+  }
+  .lead__app {
+    display: none;
+  }
+  .lead__form:has([name='format'][value='online']:checked) .lead__app {
+    display: grid;
+  }
+  /* ЖК по формату (80 §80.7; ревью r3 spec P2-3): «В ЖК» — только sale/built, зал — только с залом (без «Пока не
+     решил»), офис и онлайн — все; отметку на видимый ЖК переносит details.ts */
+  .lead__form:has([name='format'][value='site']:checked) :is(.lead__z--p, .lead__z--0),
+  .lead__form:has([name='format'][value='showroom']:checked) .lead__opts > :not(.lead__z--r) {
+    display: none;
+  }
+  .lead__opts {
+    display: grid;
+  }
+  .lead__days,
+  .lead__slots {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+  .lead__slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* День и время — радио-карточка кита (.choice; 30 §30.7.2: выбрана — pine-50, рамка 2 pine-700, check 20 у
+     интервала, как варианты квиза; ревью r3 design P2-4): здесь — только компактная раскладка. Чип дня 56 (дата —
+     details.ts), интервал 44; интервал, с которым заявка ушла бы на другую дату, чем на чипе, — disabled (P2-1) */
+  .lead__pick {
+    justify-content: center;
+    gap: var(--space-1);
+    min-block-size: var(--control-tap);
+    padding: 1px var(--space-1);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .lead__pick:has(:checked) {
+    padding: 0 calc(var(--space-1) - 1px);
+  }
+  /* check выбранного интервала — рядом с текстом, не у края (кит: margin-inline-start auto) */
+  .lead__pick:has(:checked) svg {
+    margin: 0;
+  }
+  .lead__days > .lead__pick {
+    min-block-size: 56px;
+    white-space: pre-line; /* «Вт⏎10» */
+    text-align: center;
+  }
+  .lead__pick:has(:disabled) {
+    border-color: var(--chalk-300);
+    background: var(--chalk-100);
+    color: var(--color-text-muted);
+    text-decoration: line-through;
+    cursor: default;
+  }
+  /* семь чипов дня в ряд — только когда каждый ≥ 48 (30 §30.7.2: 48 × 56), иначе 4 + 3 — по ширине формы, не окна:
+     карточка страницы 390–430 уже окна */
+  @container (width < 27em) {
+    .lead__days {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* Успех: внутри той же формы — она держит свою высоту (min-block-size, CLS 0: окно ввода 500 мс stub 400 мс не
+     гарантирует), успех — по центру этой высоты: экран подтверждения там, куда смотрели (у кнопки), без «дыры» между
+     текстом и «Что дальше» при раскрытом «Выбрать формат и время»; fade 200 мс, фокус на заголовок */
+  .lead__form:has(> .lead__ok) {
+    align-content: center;
+  }
+  .lead__ok {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+    align-content: start;
+    transition: opacity var(--dur-2) var(--ease-out);
+  }
+  @starting-style {
+    .lead__ok {
+      opacity: 0;
+    }
+  }
+  /* «Заявка принята» — заголовок уровня формы (h2/h3): семейство и вес — от заголовков страницы и диалога (.page--ui —
+     Onest 500, витрина — SS4 400, #lead — Onest), кегль — --fs-h4. Шрифт уже на странице: от нажатия до успеха —
+     0 запросов, и SS4-файла на T27 тоже (§6.5 [forms-consent], ревью r2 spec P1-2); circle-check — по первой строке */
+  .lead__ok > .lead__ok-h {
+    display: flex;
+    gap: var(--space-3);
+    align-items: start;
+    margin: 0;
+    padding: 0;
+    font-size: var(--fs-h4);
+    line-height: var(--lh-h4);
+    letter-spacing: 0;
+  }
+  .lead__ok-h > svg {
+    flex: none;
+    inline-size: 1.25em;
+    block-size: 1.25em;
+    margin-block-start: calc((1lh - 1.25em) / 2);
+    color: var(--status-ok-fg);
+  }
+  .lead__ok > p {
+    margin: 0;
+    max-inline-size: var(--measure);
+  }
+  /* «Что дальше» под текстом успеха: резерв высоты формы заполнен делом — номер, маршрут, часы (ревью r1 P2-11) */
+  .lead__next {
+    display: grid;
+    gap: var(--space-2);
+    justify-self: stretch;
+    margin-block-start: var(--space-3);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .lead__next > * {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* подзаголовок, не eyebrow: обычным регистром (30 §30.4.3 — капс только у eyebrow .page--show; ревью r3 design P2-1) */
+  .lead__next-h {
+    color: var(--color-text-muted);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .lead__next li {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    min-block-size: var(--control-tap);
+  }
+  .lead__next svg {
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--pine-700);
+  }
+  .lead__next a {
+    color: inherit;
+  }
+  .lead__ok-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: var(--space-3) 0 0;
+  }
+
+  /* Допы брони — одной строкой (ревью r1 design P2-17) */
+  .lead__adds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+  }
+
+  /* Сегменты T01 B14: без JS — ссылки, с JS — радио */
+  .lead__segs {
+    margin-block-end: var(--space-5);
+  }
+  .js .lead__seg-links,
+  html:not(.js) .lead__seg {
+    display: none;
+  }
+  .lead__seg {
+    max-inline-size: 30rem;
+  }
+
+  @media (width >= 24.375em) {
+    .lead__slots {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  /* во всю ширину — поля кнопки 16: «Записаться в демонстрационный зал» на 360 — одной строкой (ревью r2 design P2-8) */
+  @media (width < 37.5em) {
+    .lead__btn {
+      inline-size: 100%;
+      padding-inline: var(--space-4);
+    }
+  }
+  @media (width >= 37.5em) {
+    .lead__fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* пары «имя + телефон», «агентство + ИНН» — одна сетка 2 × 1fr на всю форму (у partner одна вертикаль; ревью r3
+       design P2-6); прочее и поле, одно в форме (callback — телефон), — во всю ширину */
+    .lead__fields > :not(:has([name='name'], [name='phone'], [name='clientName'], [name='clientPhone'], [name='agency'], [name='inn'])),
+    .lead__fields > :only-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* #lead открыт frame до чанка open.ts (160–330 мс на медленной сети): вместо пустого слоя — скелет формы с её
+     высотой (заголовок, два поля, согласия, кнопка; кит .skel — chalk-100), без JS и без скачка карточки ≥ 64em;
+     прошлая форма или «Перезвоним вам» под ним не мелькают (ревью r2 perf P2-2) */
+  [id='lead'].lead-wait .lead-slot {
+    --sk: linear-gradient(var(--chalk-100) 0 0) no-repeat;
+
+    min-block-size: 30rem;
+    background:
+      var(--sk) 0 4px / 55% 28px,
+      var(--sk) 0 84px / 100% 52px,
+      var(--sk) 0 176px / 100% 52px,
+      var(--sk) 0 332px / 100% 56px;
+  }
+  [id='lead'].lead-wait .lead-slot > * {
+    visibility: hidden;
+  }
+
+  /* #lead: < 64em — на весь экран (100dvh, кнопка над клавиатурой, бар скрыт); ≥ 64em — диалог 560 */
+  [id='lead'] .lead__btn {
+    inline-size: 100%;
+    padding-inline: var(--space-4);
+  }
+  [id='lead'] .lead__fields {
+    grid-template-columns: none;
+  }
+  [id='lead'] .lead__fields > * {
+    grid-column: auto;
+  }
+  @media (width < 64em) {
+    [id='lead'] {
+      inline-size: 100%;
+      max-inline-size: none;
+      block-size: 100dvh;
+      max-block-size: none;
+      margin: 0;
+      border-radius: 0;
+      scroll-padding-block-end: calc(var(--control-l) + 2 * var(--space-3)); /* поле в фокусе — над липкой кнопкой */
+    }
+    [id='lead'] > div {
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4) var(--space-6);
+    }
+    [id='lead'] .lead__form {
+      gap: var(--space-3);
+    }
+    [id='lead'] .lead__h {
+      min-block-size: var(--control-m);
+      display: flex;
+      align-items: center;
+    }
+    /* Кнопка — над клавиатурой и у низа окна (80 §80.3, 30 §30.7.3 «Primary L sticky внизу»; ревью r2 design P1-2,
+       r3 design P1-1, P1-2): .lead__go раскрыт (contents), полоса .lead__bar с кнопкой липнет к низу диалога, подписи
+       идут под ней в потоке. Фон полосы — 12 px над и под кнопкой в ширину колонки (отрицательные поля: место в потоке
+       то же — first-screen), линия сверху — только у прилипшей (scroll-state; без поддержки — без линии). Раскрыто
+       «Выбрать формат и время» — полоса и подписи в конце потока: кнопка у низа и при выборе дня внизу (порядок D86
+       в первом экране тот же). Ни border-image, ни тени: в forced-colors рамка кнопки — своя */
+    [id='lead'] .lead__go {
+      display: contents;
+    }
+    [id='lead'] .lead__bar {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 2;
+      container-type: scroll-state;
+      margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) calc(-1 * var(--space-3) - env(safe-area-inset-bottom));
+      padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+      background: var(--color-bg);
+    }
+    [id='lead'] .lead__form:has(> .lead__more[open]) > .lead__go > * {
+      order: 1;
+    }
+    @container scroll-state(stuck: block-end) {
+      [id='lead'] .lead__btn::after {
+        content: '';
+        position: absolute;
+        inset: calc(-1 * var(--space-3) - 1px) calc(-1 * var(--space-4)) auto;
+        border-block-start: 1px solid var(--chalk-300);
+      }
+    }
+  }
+  /* 37.5–64em: диалог на весь экран, содержимое — колонкой 35rem по центру (ширина <Dialog>, 30 §30.7.3) */
+  @media (width >= 37.5em) and (width < 64em) {
+    [id='lead'] .lead-slot {
+      inline-size: 100%;
+      max-inline-size: 35rem;
+      margin-inline: auto;
+    }
+  }
+
+  /* B14 «Офис и запись»: офис 5/12 + форма 7/12, прочие формы — 8/12; на тёмном — форма на светлой карточке */
+  .lead-final {
+    padding-block: var(--section-y);
+  }
+  .lead-final__in {
+    display: grid;
+    gap: var(--space-7);
+  }
+  .lead-final__office {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    justify-items: start;
+  }
+  .lead-final__office > * {
+    margin: 0;
+  }
+  /* подпись карточки офиса («Офис и запись», «Демонстрационный зал») — Onest 500 обычным регистром: B14 стоит и на
+     .page--ui (T04, T05, T15, T16), а eyebrow капсом — только .page--show (30 §30.4.3; ревью r3 design P2-1) */
+  .lead-final__eyebrow {
+    color: var(--zhk-fg);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .lead-final__name {
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+  }
+  .lead-final__addr {
+    font-style: normal;
+  }
+  .lead-final__hours {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    color: var(--color-text-muted);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  .lead-final__hours svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .lead-final__tel {
+    color: inherit;
+    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+  }
+  .lead-final__route {
+    display: inline-flex;
+    gap: var(--space-2);
+    align-items: center;
+    min-block-size: var(--control-tap-chip);
+    color: var(--color-link);
+  }
+  .lead-final__route svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .lead-final__show {
+    margin-block-start: var(--space-3);
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .lead-final__sub {
+    max-inline-size: 36ch;
+    color: var(--color-text-2);
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  }
+  /* кадр офиса 3:2 над именем (90 §90.8.2) */
+  .lead-final__img {
+    display: block;
+    justify-self: stretch;
+    overflow: hidden;
+    margin-block-end: var(--space-2); /* кадр — радиус 0 (30 §30.5.2) */
+  }
+  .lead-final__img img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+  /* слот aside (условия, контакт) — только ≥ 64em рядом с формой: ниже он повторял страницу (ревью r1 design P2-10) */
+  .lead-final__aside {
+    display: none;
+  }
+  .lead-final--dark .lead-final__form {
+    --color-text: var(--ink-900);
+    --color-text-2: var(--ink-800);
+    --color-text-muted: var(--stone-700);
+    --color-link: var(--pine-700);
+
+    padding: var(--space-6) var(--space-4);
+    border-radius: var(--r-card);
+    background: var(--chalk-50);
+    color: var(--ink-900);
+  }
+  @media (width >= 64em) {
+    .lead-final__in {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .lead-final__office {
+      grid-column: 1 / span 5;
+    }
+    .lead-final__form {
+      grid-column: 1 / span 8;
+    }
+    .lead-final--office .lead-final__form {
+      grid-column: 6 / span 7;
+    }
+    /* прочие формы — 8/12; со слотом aside (контакт) — форма 7/12, aside — вплотную 5/12, липкий (ревью r3 design P2-6) */
+    .lead-final--aside .lead-final__form {
+      grid-column: 1 / span 7;
+    }
+    .lead-final__aside {
+      display: block;
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
+      align-self: start;
+      grid-column: 8 / span 5;
+    }
+    /* карточка формы — по своей высоте, не по высоте офиса рядом (ревью r2 design P2-6) */
+    .lead-final--dark .lead-final__form {
+      align-self: start;
+      padding: var(--space-8);
+    }
+    /* короткие формы (звонок, подписка): форма — колонкой ≤ 36rem, её поле — во всю колонку, aside — сразу за ней */
+    .lead-final--aside:has(:is(.lead--callback, .lead--subscribe)) .lead-final__in {
+      grid-template-columns: minmax(0, 36rem) minmax(0, 1fr);
+      column-gap: var(--space-10);
+    }
+    .lead-final--aside:has(:is(.lead--callback, .lead--subscribe)) :is(.lead-final__form, .lead-final__aside) {
+      grid-column: auto;
+    }
+    .lead-final:not(.lead-final--office) :is(.lead--callback, .lead--subscribe) {
+      max-inline-size: 36rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .lead__btn[aria-busy='true']::before {
+      animation: lead-spin 0.8s linear infinite;
+    }
+    @keyframes lead-spin {
+      to {
+        rotate: 1turn;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lead__ok {
+      transition: none;
+    }
+  }
+  @media print {
+    .lead {
+      display: none;
+    }
+  }
+}

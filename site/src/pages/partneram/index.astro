@@ -1,0 +1,163 @@
+---
+// T27 /partneram/ (§4.1, 20 §20.19, 80 §80.1, D57, D81): агентам и брокерам. Hero — крошки, H1, ◀ [Зафиксировать
+// клиента] → #zayavka (только критический CSS) и «Фиксация» (company.partner: 30 / 90 дней, до N % — цифрами SS4):
+// ≥ 64em — справа, hero split 7/5 (ревью r3 design P2-7), ниже — под ◀. H1 meta('T27'): .main «Агентам и брокерам» +
+// .rest — суть условий без «%» и ставок (полный H1 = name JSON-LD: [ad-meta], 50 §50.8, D57); процент — в «Фиксации» и
+// в таблице. LCP — h1. Дальше — комиссия по ЖК (% от цены договора, D57; стадия — бейдж каркаса), «Как работаем» —
+// 4 шага (договор — по стадии: ДДУ и эскроу у строящихся, ДКП у сданных; 20 §20.23, 70 §70.7), кадр офиса G-OFFICE
+// полосой 21:9 (< 64em — 3:2; 90 §90.8.2, lazy, метка ИИ — <Img>; ревью r2 design P1-3), B14 `partner` (место final,
+// сбоку ≥ 64em — контакт отдела; условия второй раз не повторяем — ревью r3 design P2-8). Бар — default; Primary
+// «Фиксация» → #zayavka (D97) — правило core (cta.ts).
+import '~/styles/forms/critical/contact.css';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
+import { t27Meta } from '~/components/forms/page-meta';
+import Badge from '~/components/ui/Badge.astro';
+import Img from '~/components/ui/Img.astro';
+import { OFFICE_IMG } from '~/components/forms/office-img';
+import { company, ZHK } from '~/components/layout/chrome-data';
+import { stage } from '~/components/layout/nav';
+import { formatNumber } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
+import { plural, FORMS } from '~/lib/plural';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+
+const { commissionPct, fixDays, fixAfterViewingDays } = company.partner;
+const fee = ZHK.map((z) => ({ z, pct: commissionPct[z.id] })).filter((x) => x.pct);
+const maxPct = Math.max(...fee.map((x) => x.pct![1]));
+const pct = ([a, b]: readonly [number, number]) => `${formatNumber(a)}–${formatNumber(b)} %`;
+// Стадия ЖК: у presale — две версии бейджа по старту продаж (D83: data-before / data-after + <html data-start>)
+const stages = (z: (typeof ZHK)[number]) => {
+  const s = stage(z);
+  if (!s.date) return [{ ...s, before: undefined, after: undefined }];
+  return [
+    { ...s, before: s.date, after: undefined },
+    { ...stage({ ...z, saleState: 'sale' }), before: undefined, after: s.date },
+  ];
+};
+const starts = [...new Set(ZHK.flatMap((z) => (stage(z).date ? [stage(z).date!] : [])))];
+const { m, h1, jsonld } = t27Meta(
+  Astro.url.pathname,
+  `Фиксация клиента на ${plural(fixDays, FORMS.day)}, после показа — на ${fixAfterViewingDays}. Комиссия — своя у каждого ЖК`,
+  Astro.site,
+);
+// Договор по стадии (20 §20.23, 70 §70.7): строящиеся — ДДУ и эскроу; сданные — договор купли-продажи
+const built = fee.filter(({ z }) => z.saleState === 'built').map(({ z }) => `«${z.name}»`);
+const contract = built.length
+  ? `Договор подписывает застройщик очереди. В строящихся ЖК — ДДУ, деньги клиента хранятся на эскроу-счёте до ввода дома; в сданных (${built.join(', ')}) — договор купли-продажи.`
+  : 'Договор подписывает застройщик очереди, деньги клиента хранятся на эскроу-счёте до ввода дома.';
+const steps = [
+  [
+    'Зафиксируйте клиента',
+    'Заявка с реквизитами агентства, именем и телефоном клиента. Менеджер проверит, нет ли клиента в базе, и подтвердит фиксацию по телефону.',
+  ],
+  [
+    'Покажите квартиру',
+    `В офисе продаж, павильоне ЖК или онлайн по видео. После показа фиксация продлевается до ${plural(fixAfterViewingDays, FORMS.day)}.`,
+  ],
+  ['Клиент заключает договор', contract],
+  ['Получите вознаграждение', 'По договору с агентством: процент от цены договора клиента — по ставке ЖК из таблицы выше.'],
+] as const;
+const facts = [
+  [plural(fixDays, FORMS.day), 'с подтверждения заявки'],
+  [plural(fixAfterViewingDays, FORMS.day), 'после показа клиенту'],
+  [`до ${formatNumber(maxPct)} %`, 'от цены договора'],
+] as const;
+---
+
+<Base page="ui" barProfile="default" dates={{ start: starts }}>
+  <Head slot="head" {...m} h1={h1} jsonld={jsonld} />
+  <section class="site-hero container contact-split" slot="hero">
+    <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Агентам и брокерам' }]} />
+    <h1 class="contact-h1">
+      <span class="main">{tp(h1.main)}</span> <span class="rest">{tp(h1.rest)}</span>
+    </h1>
+    <a class="btn btn--primary btn--l" href="#zayavka" data-hero-cta data-place="partneram">
+      Зафиксировать клиента
+    </a>
+    <div class="contact-terms__fix">
+      <h2 id="partneram-fix">Фиксация</h2>
+      <dl class="contact-terms__facts">
+        {facts.map(([dt, dd]) => (
+          <div>
+            <dt>{tp(dt)}</dt>
+            <dd>{tp(dd)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+
+  <section class="contact-terms container" aria-labelledby="partneram-fee">
+    <div class="contact-terms__fee">
+      <h2 id="partneram-fee">Комиссия</h2>
+      <section class="data-table contact-fee" aria-label="Комиссия по жилым комплексам" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Жилой комплекс</th>
+              <th scope="col" class="num contact-fee__pct">
+                Ставка
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {fee.map(({ z, pct: p }) => (
+              <tr>
+                <th scope="row">
+                  <div class="contact-fee__zhk">
+                    <a href={url.zhk(z)}>«{z.name}»</a>
+                    {stages(z).map((b) => (
+                      <span data-before={b.before} data-after={b.after}>
+                        <Badge kind={b.kind} icon={b.icon}>
+                          {b.text}
+                        </Badge>
+                      </span>
+                    ))}
+                  </div>
+                </th>
+                <td class="num contact-fee__pct">{pct(p!)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <p class="contact-terms__note">{tp('Ставка и порядок выплаты — в агентском договоре.')}</p>
+    </div>
+  </section>
+
+  <section class="contact-steps container" aria-labelledby="partneram-how">
+    <h2 id="partneram-how">Как работаем</h2>
+    <ol class="contact-steps__list" role="list">
+      {steps.map(([h, t], i) => (
+        <li>
+          <span class="contact-steps__n" aria-hidden="true">
+            {String(i + 1).padStart(2, '0')}
+          </span>
+          <h3>{tp(h)}</h3>
+          <p>{tp(t)}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <div class="contact-photo container">
+    <Img id="G-OFFICE" sizes={OFFICE_IMG.band} />
+  </div>
+
+  <LeadFinal form="partner" heading="Фиксация клиента" surface="alt">
+    <div class="contact-aside" slot="aside">
+      {/* условия уже в hero, .rest и подписи кнопки — здесь только контакт отдела (ревью r3 design P2-8) */}
+      <p class="contact-aside__h">Отдел продаж</p>
+      <a class="contact-aside__tel num" href={telHref(company.phone)}>
+        {phoneText(company.phone)}
+      </a>
+      <a class="contact-aside__mail" href={`mailto:${company.email.sales}`}>
+        {company.email.sales}
+      </a>
+    </div>
+  </LeadFinal>
+</Base>

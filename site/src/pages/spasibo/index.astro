@@ -1,0 +1,71 @@
+---
+// T29 /spasibo/ (§4.1, 20 §20.22, 80 §80.5, 70 §70.14.6, D36, D84): цель POST без JS при PUBLIC_FORM_PROVIDER=endpoint
+// (P1) — 303 сюда. noindex (T29 n). Без кода заявки и ПДн; демо — текст успеха-демо 70 («…никуда не ушла. В настоящем
+// проекте…»), прод — часы звонка (сроков не обещаем). «Продолжить в MAX» — только при site.demo = false. С JS успех
+// показывает сама форма. Крошки видимые = BreadcrumbList графа (20 §20.2.6). LCP — h1: «Заявка принята» SS4 крупным
+// кеглем рядом с circle-check 40, текст первого экрана — короткими строками 14/20 (меньше h1 по площади; с 64em — лид
+// по тексту H1). «Что дальше» — строки-ссылки 48. CSS — свой critical/thanks.css (ревью r2 perf P2-5).
+// Title, description и H1 «Заявка принята» — meta('T29') (50 §50.8).
+import '~/styles/forms/critical/thanks.css';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { company, SITE_DEMO } from '~/components/layout/chrome-data';
+import { CONTINUE_MAX } from '~/components/forms/forms.config';
+import { hoursText } from '~/lib/format';
+import { phoneText, telHref } from '~/lib/phone';
+import { url } from '~/lib/routes';
+import { crumbs, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+
+const path = Astro.url.pathname;
+const m = meta('T29', { path });
+const hours = `${hoursText(company.hours)} по Москве`;
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" {...m} />
+  <section class="site-hero container contact-hero contact-hero--thanks" slot="hero">
+    <Breadcrumbs items={crumbs(path)} />
+    <div class="contact-thanks__head">
+      <Icon name="circle-check" />
+      <h1 class="contact-thanks__h1">{tp(m.h1.main)}</h1>
+    </div>
+    {SITE_DEMO ? (
+      <p class="contact-thanks__lede">
+        {tp('Это демо: заявка никуда не ушла. В настоящем проекте здесь был бы номер заявки и время звонка.')}
+      </p>
+    ) : (
+      <p class="contact-thanks__lede">{tp(`Менеджер позвонит ${hours}.`)}</p>
+    )}
+    <a class="btn btn--primary btn--l contact-thanks__go" href={url.kvartiry()} data-hero-cta>
+      Выбрать квартиру
+    </a>
+  </section>
+  <section class="contact-thanks container" aria-labelledby="spasibo-next">
+    <h2 id="spasibo-next">Что дальше</h2>
+    <ul class="contact-thanks__list" role="list">
+      <li>
+        <Icon name="phone" />
+        <a href={telHref(company.phone)}>{`Позвонить ${phoneText(company.phone)}`}</a>
+      </li>
+      <li>
+        <Icon name="map-pin" />
+        <a href={`${url.company('kontakty')}#marshrut`}>Как добраться до офиса</a>
+      </li>
+      <li>
+        <Icon name="clock" />
+        <span>{tp(`Звонки — ${hours}`)}</span>
+      </li>
+      {!SITE_DEMO && (
+        <li>
+          <Icon name="max" />
+          <a href={company.channels.max.url} data-msg="max" target="_blank" rel="noopener">
+            {CONTINUE_MAX}
+          </a>
+        </li>
+      )}
+    </ul>
+  </section>
+</Base>
