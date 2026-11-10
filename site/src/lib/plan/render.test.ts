@@ -29,7 +29,7 @@ describe.each(levels)('инлайн %s, уровень %i', (id, level) => {
   });
   it('role="img" + <title>, только классы plan-*, без style', () => {
     expect(svg).toMatch(
-      /^<svg class="plan" viewBox="[-\d ]+" role="img" aria-labelledby="(plan-[\w-]+-t)" focusable="false"><title id="\1">План<\/title>/,
+      /^<svg class="plan" viewBox="[-\d ]+" font-size="[\d.]+" role="img" aria-labelledby="(plan-[\w-]+-t)" focusable="false"><title id="\1">План<\/title>/,
     );
     const classes = [...svg.matchAll(/class="([^"]+)"/g)].flatMap((m) => (m[1] as string).split(' '));
     expect(classes.every((c) => c.startsWith('plan'))).toBe(true);
@@ -174,6 +174,51 @@ describe('зеркало, роза, детерминизм', () => {
   it('повтор — та же строка (мемо по объекту файла)', () => {
     const f = structuredClone(plan('L05'));
     expect(renderPlan(f, { mode: 'inline' })).toBe(renderPlan(structuredClone(f), { mode: 'inline' }));
+  });
+});
+
+describe('PNG: наружное = геометрия (ревью plans r2 P1-1: файл идёт в YRL, YML и layoutImage без экспликации)', () => {
+  /** габариты подпутей «M x y …Z» пути, единицы 10 мм */
+  const boxesOf = (d: string) =>
+    d
+      .split('M')
+      .filter(Boolean)
+      .map((sub) => {
+        const pts: [number, number][] = [];
+        let [x, y] = [0, 0];
+        for (const m of `M${sub}`.matchAll(/([MLHV])(-?\d+(?:\.\d+)?)(?: (-?\d+(?:\.\d+)?))?/g)) {
+          const [a, b] = [Number(m[2]), Number(m[3])];
+          if (m[1] === 'H') x = a;
+          else if (m[1] === 'V') y = a;
+          else [x, y] = [a, b];
+          pts.push([x, y]);
+        }
+        return bbox(pts);
+      });
+  const deep = ids.filter((id) => plan(id).levels.some((g) => viewLevel(g).cut.some(Boolean)));
+  it('глубокое наружное — у 11 планировок (L17, L22, L28–L30, L32, L34, L36–L39)', () => {
+    expect(deep).toEqual(['L17', 'L22', 'L28', 'L29', 'L30', 'L32', 'L34', 'L36', 'L37', 'L38', 'L39']);
+  });
+  it.each(deep)('%s: в PNG наружное целиком, а инлайн и миниатюра — с обрезкой', (id) => {
+    const f = plan(id);
+    const png = renderPlan(f, { mode: 'png' });
+    const fills = [...png.matchAll(/<path d="([^"]+)" fill="url\(#p(\d+)-h\)"\/>/g)];
+    expect(fills).toHaveLength(f.levels.filter((g) => g.outdoor?.length).length);
+    for (const m of fills) {
+      const g = f.levels[Number(m[2]) - 1] as PlanFile['levels'][number];
+      const want = (g.outdoor ?? []).map((o) => bbox(o.poly)).map((b) => ({ x0: b.x0 / 10, x1: b.x1 / 10, y0: b.y0 / 10, y1: b.y1 / 10 }));
+      expect(boxesOf(m[1] as string)).toEqual(want);
+    }
+    // масштаб — по полной геометрии: наружное в кадре PNG
+    const [vx, vy, vw, vh] = (png.match(/viewBox="([^"]+)"/)?.[1] ?? '').split(' ').map(Number) as [number, number, number, number];
+    const full = planRect(f.levels, false);
+    expect(vw).toBeGreaterThanOrEqual(Math.round((full.x1 - full.x0) / 10));
+    expect(vh).toBeGreaterThanOrEqual(Math.round((full.y1 - full.y0) / 10));
+    expect(vx).toBeLessThan(0);
+    expect(vy).toBeLessThan(0);
+    // инлайн и миниатюра — обрезка остаётся (D77: один масштаб уровней в боксе)
+    expect(renderPlan(f, { mode: 'inline' })).toContain('class="plan-out-l"');
+    expect(planRect(f.levels)).not.toEqual(full);
   });
 });
 
