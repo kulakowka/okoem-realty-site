@@ -116,3 +116,21 @@ export function hangErrors(text: string): string[] {
   if (/ [—–]/.test(text)) out.push('[nbsp] перед тире — обычный пробел');
   return out;
 }
+
+/**
+ * Поле таблицы-карточки шире своего столбца (md.ts, prose__table.css): < 42rem значения стоят столбцами от 8.5rem
+ * (136 px — ≈ 18 знаков кеглем 14), а неразрывный кусок значения (U+00A0 и U+2011 типографа) не переносится и уходит за
+ * край карточки — на 320 страница шире окна. Таблицы «название — значение» (2 столбца) и `--long` — в один столбец
+ */
+export function cardCellErrors(html: string, max = 18): string[] {
+  const out: string[] = [];
+  for (const [, cls, table] of html.matchAll(/<div class="(prose__table[^"]*)">([\s\S]*?)<\/table>/g)) {
+    if (cls?.includes('prose__table--long') || !table?.includes('prose__lbl')) continue;
+    for (const [, cell] of table.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)) {
+      const value = (cell ?? '').replace(/<span class="prose__lbl"[^>]*>[\s\S]*?<\/span>/, '').replace(/<[^>]+>/g, '');
+      for (const run of value.split(/[ \n]+/))
+        if ([...run].length > max) out.push(`[card] «${run}» — ${[...run].length} знаков без переноса`);
+    }
+  }
+  return out;
+}

@@ -27,7 +27,7 @@ import {
   type LegalCtx,
 } from './legal.ts';
 import { legalRef } from './legal-ref.ts';
-import { norm, violations } from './rules.ts';
+import { cardCellErrors, norm, violations } from './rules.ts';
 import { STORAGE } from './storage-registry.ts';
 
 const CTX: LegalCtx = { demo: true, ym: false, extIcon: '<svg class="icon"></svg>' };
@@ -208,6 +208,14 @@ describe('документы: оглавление, ссылки, язык (70 �
         for (const id of ids) expect(d.body.html, `${d.doc} #${id}`).toContain(`<h2 id="${id}">`);
         if (d.doc !== 'dostupnost') expect(ids.length, d.doc).toBeGreaterThanOrEqual(4);
       }
+  });
+  it('таблицы-карточки: значение поля переносится — неразрывный кусок не шире столбца 8.5rem (320: overflow)', () => {
+    for (const ctx of CTXS) for (const d of docs(ctx)) expect(cardCellErrors(d.body.html), d.doc).toEqual([]);
+    expect(
+      cardCellErrors(
+        '<div class="prose__table"><table><td><span class="prose__lbl">Срок</span> в\u00a0браузере,\u00a012\u00a0месяцев</td></table>',
+      ),
+    ).toHaveLength(1);
   });
   it('ссылки — на документы, почту и телефон компании; почта продаж — только в проде; внешние — только «автор демо»', () => {
     for (const ctx of CTXS)

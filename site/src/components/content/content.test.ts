@@ -23,7 +23,7 @@ import { DOC_CODE, glueNames, nameErrors, tpv } from './typo.ts';
 import { FAQ_GROUPS, ZHK_SECTIONS } from './schema.ts';
 import { mdWords, renderMd, type Rendered } from './render.ts';
 import { FRAME_SLOT, htmlText, unlinkSelf } from './md.ts';
-import { AD_RE, adFree, hangErrors, norm, quoteErrors, violations } from './rules.ts';
+import { AD_RE, adFree, cardCellErrors, hangErrors, norm, quoteErrors, violations } from './rules.ts';
 import { companyTokens } from './dict.ts';
 import { tokenKeys } from './tokens.ts';
 import {
@@ -457,6 +457,9 @@ describe('журнал T23a (20 §20.17, D85 п. 6)', () => {
     expect(moneyLink('/zhk/tihiy-zaton/').label).toBe('ЖК «Тихий затон»');
     expect(moneyLink('/kak-kupit/semeynaya-ipoteka/').label).toBe('Семейная ипотека');
     for (const g of guides) for (const p of g.money) expect(moneyLink(p).label, p).not.toMatch(/^\//);
+  });
+  it('таблицы-карточки статей: значение поля переносится — неразрывный кусок не шире столбца 8.5rem', () => {
+    for (const g of guides) expect(cardCellErrors(g.body.html), g.slug).toEqual([]);
   });
   it('оглавление при ≥ 4 разделах: якоря уникальны и совпадают с id в тексте', () => {
     for (const g of guides) {
