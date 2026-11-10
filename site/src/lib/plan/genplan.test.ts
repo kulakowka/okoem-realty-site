@@ -9,10 +9,12 @@ import { getCatalog, isUnit } from '../catalog/load.ts';
 import { bearingDiff, centroid, edgeBearing, inBox, polyArea, type XY } from './carto.ts';
 import { readGenplan, readLocation } from './files.ts';
 import { buildGenplan, GENPLAN_IDS, SITES } from './genplan-src.ts';
-import { genplanAlt, genplanFileRefs, genplanModel, genplanSvg, hasGenplanFile } from './genplan.ts';
+import { measure } from './fonts.ts';
+import { blockLink, genplanAlt, genplanFileRefs, genplanMarks, genplanModel, genplanSvg, hasGenplanFile, lowerFirst } from './genplan.ts';
 import { pointInPoly } from './geometry.ts';
+import { collisions, LABEL_STEPS, LABELS_FROM, MAP_STEPS, markBox, PIN_STEPS } from './markers.ts';
 import { buildLocation, LOCATION_IDS } from './location-src.ts';
-import { locationAlt, locationPins, locationSvg } from './location.ts';
+import { locationAlt, locationLayout, locationPins, locationSvg } from './location.ts';
 
 const cat = getCatalog();
 const nodes = (svg: string) => (svg.match(/<[a-z][a-zA-Z]*/g) ?? []).length;
@@ -85,6 +87,49 @@ describe.each(GENPLAN_IDS.map((zk) => [zk] as const))('генплан %s (10 §1
   });
 });
 
+/** Расстояние от отрезка ab до многоугольника (0 — пересекает или внутри) */
+function segPolyDist(a: XY, b: XY, poly: readonly XY[]): number {
+  if (pointInPoly(a, poly) || pointInPoly(b, poly)) return 0;
+  const ps = (p: XY, q: XY, r: XY) => {
+    const [dx, dy] = [r[0] - q[0], r[1] - q[1]];
+    const t = Math.max(0, Math.min(1, ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(p[0] - q[0] - t * dx, p[1] - q[1] - t * dy);
+  };
+  const cr = (o: XY, p: XY, q: XY) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  let d = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const c = poly[i] as XY;
+    const e = poly[(i + 1) % poly.length] as XY;
+    if (cr(a, b, c) * cr(a, b, e) < 0 && cr(c, e, a) * cr(c, e, b) < 0) return 0;
+    d = Math.min(d, ps(a, c, e), ps(b, c, e), ps(c, a, b), ps(e, a, b));
+  }
+  return d;
+}
+
+describe.each(GENPLAN_IDS.map((zk) => [zk] as const))('генплан %s: подписи и проезды (ревью plans r1 P2-6, P2-7)', (zk) => {
+  const f = readGenplan(zk)!;
+  const [, , W, H] = f.viewBox;
+  it('подписи природы — в кадре: строка 13 px на ступени 600 px не выходит за viewBox', () => {
+    const s = MAP_STEPS.find((x) => x.min === LABELS_FROM)!.s;
+    for (const l of f.labels ?? []) {
+      const hw = (measure(l.text, 13, 500).w / 2) * s;
+      expect(l.xy[0] - hw, l.text).toBeGreaterThanOrEqual(0);
+      expect(l.xy[0] + hw, l.text).toBeLessThanOrEqual(W);
+      expect(l.xy[1] - 10 * s, l.text).toBeGreaterThanOrEqual(0);
+      expect(l.xy[1], l.text).toBeLessThanOrEqual(H);
+    }
+  });
+  it('корпуса и дома ТХ не стоят на проездах (ось проезда дальше его полуширины)', () => {
+    const half = (7 * 100) / f.scaleM / 2;
+    const m = genplanModel(zk);
+    const polys = m.buildings.flatMap((b) => [{ id: b.id, poly: b.poly }, ...b.units.map((u) => ({ id: u.lotId, poly: u.poly }))]);
+    for (const { id, poly } of polys)
+      for (const r of f.roads)
+        for (let i = 0; i + 1 < r.length; i++)
+          expect(segPolyDist(r[i] as XY, r[i + 1] as XY, poly), `${id} · проезд ${r[0]}`).toBeGreaterThanOrEqual(half - 0.5);
+  });
+});
+
 describe('ВЛ (D10, D82): 2-я очередь — пунктиром, без ссылок, чисел и участков', () => {
   const m = genplanModel('vl');
   it('дома и блоки vl-2 — concept, у них нет подписей и ссылок', () => {
@@ -93,6 +138,19 @@ describe('ВЛ (D10, D82): 2-я очередь — пунктиром, без с
     const svg = genplanSvg('vl', { mode: 'inline' });
     for (const id of concept) expect(svg).not.toContain(`Д${id.slice(4)} ·`);
     expect(readGenplan('vl')!.plots!.some((p) => /^vl-t[45]-/.test(p.lotId))).toBe(false);
+  });
+  it('у пунктира — фраза D10 в [data-queue-status=concept], без цифр (20 §20.12, 70 §70.3.5)', () => {
+    const svg = genplanSvg('vl', { mode: 'inline' });
+    const g = svg.match(/<g data-queue-status="concept">(.*?)<\/g><\/g><\/g>/)?.[1] ?? '';
+    expect(g).toContain('plan-gp-b--concept');
+    expect(g).toContain('>Проект на стадии проектирования.</text>');
+    expect(g).toContain('>Продажи не ведутся.</text>');
+    expect(g.replace(/d="[^"]*"|transform="[^"]*"|y="[^"]*"/g, '')).not.toMatch(/\d/);
+  });
+  it('ТХ vl-1 до старта продаж — cedar-100, не «проданы» (30 §30.14.2)', () => {
+    const svg = genplanSvg('vl', { mode: 'inline' });
+    expect(m.buildings.flatMap((b) => b.units).every((u) => u.status !== 'sold')).toBe(true);
+    expect(svg).not.toContain('plan-gp-u--sold');
   });
   it('presale vl-1: счётчиков нет, корпус — ссылка на #k{n}', () => {
     const k1 = m.buildings.find((b) => b.id === 'vl-k1')!;
@@ -124,6 +182,37 @@ describe.each(GENPLAN_IDS.map((zk) => [zk] as const))('рендер генпла
     }
     for (const b of m.buildings.filter((x) => x.state === 'sold')) expect(b.href).toBeNull();
   });
+  it('пины (< 600) и плашки (≥ 600) не наезжают друг на друга и на подписи природы на всех ступенях --map-s', () => {
+    const marks = [...genplanMarks(m).values()];
+    expect(
+      collisions(
+        marks.map((x) => x.pin),
+        PIN_STEPS,
+      ),
+    ).toEqual([]);
+    expect(
+      collisions(
+        marks.map((x) => x.pill),
+        LABEL_STEPS,
+      ),
+    ).toEqual([]);
+    const f = readGenplan(zk)!;
+    const [, , W, H] = f.viewBox;
+    for (const s of [...PIN_STEPS, ...LABEL_STEPS])
+      for (const x of marks) {
+        const b = markBox(PIN_STEPS.includes(s) ? x.pin : x.pill, s);
+        expect(b.x0 >= -1 && b.y0 >= -1 && b.x1 <= W + 1 && b.y1 <= H + 1, `${zk} s=${s}`).toBe(true);
+      }
+  });
+  it('ссылки — по месту (полосы сверху вниз, слева направо); у каждой — кольцо фокуса первым', () => {
+    const links = [...svg.matchAll(/<a class="plan-gp-a"[^>]*><path class="([^"]+)"/g)];
+    for (const a of links) expect(a[1]).toBe('plan-gp-f');
+  });
+  it('регистр: имена корпусов и блоков — с заглавной в середине (ревью plans r1 P2-8)', () => {
+    expect(svg).not.toMatch(/блок т\d/);
+    expect(lowerFirst('Блок Т2')).toBe('блок Т2');
+    expect(lowerFirst('Набережная у Пестовского водохранилища')).toBe('набережная у Пестовского водохранилища');
+  });
   it('ТХ в продаже — ссылки на лоты, проданные — без ссылок', () => {
     for (const u of m.buildings.flatMap((b) => b.units)) {
       const lot = cat.lots.find((l) => l.id === u.lotId)!;
@@ -144,6 +233,26 @@ describe.each(GENPLAN_IDS.map((zk) => [zk] as const))('рендер генпла
         expect(file).toContain(`>${b.short}</text>`);
         expect(genplanAlt(zk, r.highlight)).toContain(`${b.short} выделен`);
       }
+    }
+  });
+});
+
+describe('СГ: блоки ТХ (ревью plans r1 P1-5, P2-5)', () => {
+  const m = genplanModel('sg');
+  const svg = genplanSvg('sg', { mode: 'inline' });
+  it('блок с бронью без свободных — «Т3 · 1 забронирован», не «продан»', () => {
+    const t3 = m.buildings.find((b) => b.id === 'sg-t3')!;
+    expect(t3.state).toBe('reserved');
+    expect(t3.text).toBe('Т3 · 1 забронирован');
+  });
+  it('пин и плашка блока с единственным домом со страницей — внутри его <a> (цель ≥ 28 px)', () => {
+    for (const b of m.buildings.filter((x) => x.kind === 'townhouseBlock' && x.units.some((u) => u.href))) {
+      const u = blockLink(b)!;
+      expect(u, b.id).not.toBeNull();
+      const a = svg.match(new RegExp(`<a class="plan-gp-a" href="${u.href}" aria-label="([^"]+)">(.*?)</a>`));
+      expect(a?.[1]?.startsWith(b.text), b.id).toBe(true);
+      expect(a?.[2]).toContain('plan-gp-pin');
+      expect(a?.[2]).toContain('plan-gp-pl');
     }
   });
 });
@@ -171,6 +280,22 @@ describe('локация (10 §10.24, 30 §30.14.3, D64)', () => {
     expect(pins).toContain('office-main');
     expect(readLocation('portfolio')!.mkad.length).toBeGreaterThan(20);
   });
+  it.each(LOCATION_IDS.filter((id) => id !== 'portfolio').map((id) => [id] as const))(
+    'инлайн %s: пины без наложений на всех ступенях, подписи и шоссе — на ступенях ≥ 600; ЖК — последним (поверх)',
+    (id) => {
+      const lay = locationLayout(id, cat);
+      expect(collisions(lay.small, PIN_STEPS)).toEqual([]);
+      expect(collisions(lay.pins, LABEL_STEPS)).toEqual([]);
+      expect(collisions([...lay.pins, ...lay.labels, ...lay.roads], LABEL_STEPS)).toEqual([]);
+      const svg = locationSvg(id, { mode: 'inline' });
+      expect(svg.lastIndexOf('plan-loc-zhk')).toBeGreaterThan(svg.lastIndexOf('plan-loc-poi'));
+      // север и линейка — пара для 4:3 и пара для 21:9 (location.css)
+      expect(svg.match(/class="plan-loc-ns plan-loc-w"/g)).toHaveLength(1);
+      expect(svg.match(/class="plan-loc-bar plan-loc-w"/g)).toHaveLength(1);
+      // alt: имена собственные с заглавной (ревью plans r1 P2-8)
+      expect(locationAlt(id, cat)).not.toMatch(/пестовского|москвы-реки|«апрелевка»|звенигорода/);
+    },
+  );
   it('номера пинов портфеля 1…5 — по порядку ЖК, alt их называет', () => {
     const pins = locationPins('portfolio').filter((p) => p.n);
     expect(pins.map((p) => p.n)).toEqual([1, 2, 3, 4, 5]);

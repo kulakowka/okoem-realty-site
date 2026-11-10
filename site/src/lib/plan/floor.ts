@@ -7,8 +7,9 @@
 import type { LotStatus } from '../../types/catalog.ts';
 import { byId, lotView } from '../catalog/indexes.ts';
 import { getCatalog, type Catalog, type Unit } from '../catalog/load.ts';
-import { esc, n1, rectD } from './carto.ts';
+import { esc, lowerFirst, n1, rectD } from './carto.ts';
 import { readPlan } from './files.ts';
+import { measure } from './fonts.ts';
 import { bbox } from './geometry.ts';
 
 /** Поле рисунка, px: бокс 328 × 224 минус поля 16 / 16 / 36 */
@@ -32,7 +33,7 @@ export interface FloorCell extends FloorRect {
   current: boolean;
   href: string | null;
   aria: string;
-  /** вторая строка в широкой ячейке: «2к · 64,2», «ст · 28», у ТХ — «236 м²» */
+  /** вторая строка в широкой ячейке: «2к · 64,2 м²» (комнаты — roomsLegal, D21), «ст · 28 м²», у ТХ — «236 м²» */
   detail: string;
 }
 export interface FloorModel {
@@ -63,6 +64,8 @@ const STATUS_M: Readonly<Record<LotStatus, string>> = {
   closed: 'не в продаже',
 };
 const fmt = (v: number) => v.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+/** Комнаты по документам (D21, §6.4): «2к» у евро-3, студия — «ст» */
+export const roomsShort = (roomsLegal: number | null) => (roomsLegal === null ? 'ст' : `${roomsLegal}к`);
 
 function cellOf(u: Unit, r: FloorRect, highlight: string | undefined, cat: Catalog): FloorCell {
   const v = lotView(u, cat);
@@ -72,7 +75,7 @@ function cellOf(u: Unit, r: FloorRect, highlight: string | undefined, cat: Catal
     u.kind === 'townhouse'
       ? `Таунхаус № ${u.number} · ${fmt(u.area)} м² · участок ${fmt(u.plotArea / 100)} сот., ${STATUS_M[u.status]}`
       : `${u.number} — ${v.titleShort.replace(' · ', ', ')}, ${STATUS_F[u.status]}`;
-  const detail = u.kind === 'townhouse' ? `${fmt(u.area)} м²` : `${u.studio ? 'ст' : `${u.rooms}к`} · ${fmt(u.area)}`;
+  const detail = u.kind === 'townhouse' ? `${fmt(u.area)} м²` : `${roomsShort(u.roomsLegal)} · ${fmt(u.area)} м²`;
   return { ...r, lotId: u.id, number: u.number, status: u.status, current, href: link ? v.url : null, aria, detail };
 }
 
@@ -159,7 +162,7 @@ export function floorModel(sectionId: string, floor: number, highlight?: string,
   return {
     kind: 'section',
     key: `${sectionId}-${floor}`,
-    title: `Схема ${floor}-го этажа, секция ${section.n}${building ? `, ${building.name.toLowerCase()}` : ''}`,
+    title: `Схема ${floor}-го этажа, секция ${section.n}${building ? `, ${lowerFirst(building.name)}` : ''}`,
     outline: { x: PAD, y: PAD, w: FLOOR_BOX.w - 2 * PAD, h: FLOOR_BOX.h - 2 * PAD },
     core,
     lift: { x: midX + mid / 2, y: (y0 + y1) / 2 },
@@ -224,11 +227,16 @@ export function schemeModel(section: string, floor: number, highlight?: string, 
 
 // ── Рендер (инлайн, классы plan-fl-*; CSS — styles/plans/critical/plan.css) ──
 
-/** ширина ячейки (единицы схемы), с которой при ≥ 480 px видна вторая строка */
-const DETAIL_W = 40;
-/** Замок 12 px и крест 12 px с центром в (x, y) */
-const lockD = (x: number, y: number) => `M${n1(x - 3.5)} ${n1(y - 1)}h7v5h-7zM${n1(x - 2)} ${n1(y - 1)}v-1.6a2 2 0 0 1 4 0v1.6`;
+/** --plan-k схемы, при котором видна вторая строка (≥ 480 px; plan.css): по нему — влезает ли она в ячейку */
+const DETAIL_K = 0.62;
+const DETAIL_FS = 12;
+/** Вторая строка влезает (метрики Onest 500 — шире 400 на экране): ширина строки при DETAIL_K + поле 3 с каждой стороны, высота ячейки — под три строки */
+const detailFits = (c: FloorCell, text: string) => measure(text, DETAIL_FS, 500).w * DETAIL_K + 6 <= c.w && c.h >= 40;
+/** Замок 12 px (дужка + корпус 10 × 6,5) и крест 12 px с центром в (x, y) */
+const lockD = (x: number, y: number) => `M${n1(x - 5)} ${n1(y - 0.5)}h10v6.5h-10zM${n1(x - 3)} ${n1(y - 0.5)}v-2.5a3 3 0 0 1 6 0v2.5`;
 const crossD = (x: number, y: number) => `M${n1(x - 6)} ${n1(y - 6)}l12 12M${n1(x + 6)} ${n1(y - 6)}l-12 12`;
+/** Порядок обхода (Tab) — по месту: ряд сверху вниз, в ряду слева направо (ревью plans r1 P2-7) */
+const reading = (a: FloorRect, b: FloorRect) => a.y - b.y || a.x - b.x;
 
 export function renderFloor(m: FloorModel): string {
   const id = `fl-${m.key}`;
@@ -252,22 +260,25 @@ export function renderFloor(m: FloorModel): string {
     );
   }
   // ячейка: прямоугольник по статусу (30 §30.3.3), бронь — штриховка и замок, продана — крест; номер — у текущей,
-  // свободных и брони; в широкой ячейке ≥ 480 px — вторая строка «2к · 64,2». Текст и значки — группа в px с центром
-  // в центре ячейки, масштаб --plan-k (plan.css)
-  for (const c of m.cells) {
+  // свободных и брони; в широкой ячейке ≥ 480 px — вторая строка «2к · 64,2 м²». Текст и значки — группа в px с
+  // центром в центре ячейки, масштаб --plan-k (plan.css). У ссылки под ячейкой — кольцо фокуса (plan-fl-f): та же
+  // рамка, штрих 7 px снаружи виден на 3 px (§6.2; WebKit не рисует outline у <a> в SVG)
+  for (const c of [...m.cells].sort(reading)) {
     const [x, y, w, h] = [n1(c.x), n1(c.y), n1(c.w), n1(c.h)];
     const lock = c.status === 'reserved' && !c.current;
-    const parts = [
-      `<rect class="plan-fl-c plan-fl-c--${c.current ? 'cur' : c.status}" x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>`,
-    ];
-    if (lock) parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#${id}-h)"/>`);
+    const rect = `x="${x}" y="${y}" width="${w}" height="${h}" rx="2"`;
+    const parts = c.href ? [`<rect class="plan-fl-f" ${rect}/>`] : [];
+    parts.push(`<rect class="plan-fl-c plan-fl-c--${c.current ? 'cur' : c.status}" ${rect}/>`);
+    if (lock) parts.push(`<rect class="plan-fl-hr" ${rect} fill="url(#${id}-h)"/>`);
     const at = `translate(${n1(c.x + c.w / 2)} ${n1(c.y + c.h / 2)})`;
     if (c.current || c.status === 'free' || lock) {
-      const detail = c.w >= DETAIL_W && c.h >= 40 ? c.detail : '';
-      const t = [`<text class="plan-fl-n" y="${lock ? -4 : 4.3}">${c.number}</text>`];
-      if (lock) t.push(`<path class="plan-fl-lock" d="${lockD(0, 9)}"/>`);
+      const detail = detailFits(c, c.detail) ? c.detail : '';
+      // номер (прописные 8,6) и замок 12 — по центру; вторая строка — ниже, группа ≥ 480 px поднята на её половину
+      const t = [`<text class="plan-fl-n" y="${lock ? -3.5 : 4.3}">${c.number}</text>`];
+      if (lock) t.push(`<path class="plan-fl-lock" d="${lockD(0, 7)}"/>`);
       if (detail) t.push(`<text class="plan-fl-d" y="${lock ? 26 : 19}">${esc(detail)}</text>`);
-      parts.push(`<g transform="${at}"><g class="plan-fl-t${detail ? ' plan-fl-t--d' : ''}">${t.join('')}</g></g>`);
+      const cls = `plan-fl-t${detail ? ' plan-fl-t--d' : ''}${lock ? ' plan-fl-t--r' : ''}`;
+      parts.push(`<g transform="${at}"><g class="${cls}">${t.join('')}</g></g>`);
     }
     if (c.status === 'sold' && !c.current) parts.push(`<g transform="${at}"><path class="plan-fl-x" d="${crossD(0, 0)}"/></g>`);
     const body = parts.join('');
