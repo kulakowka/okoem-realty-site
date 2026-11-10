@@ -15,7 +15,8 @@ export default getViteConfig({
     environment: 'node',
     // общая машина (12 зон, load ≈ 25–30): brotli q11, сборка планов и тесты гейтов в Chrome не укладываются в 5 с
     testTimeout: 30_000,
-    hookTimeout: 30_000,
+    // хуки чистят сотни временных сайтов (feeds-assert afterAll: rmSync мини-сборок) — при load 80+ дольше 30 с (accept qa 10.11)
+    hookTimeout: 90_000,
     reporters,
     // кеш трансформов на диске хранит раскрытый import.meta.glob, а новый файл под glob его не сбрасывает: сверки «по
     // составу файлов» (skipIf по glob) залипали выключенными после слияния зон; кеш к тому же общий (node_modules —
