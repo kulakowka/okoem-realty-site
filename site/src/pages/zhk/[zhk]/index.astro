@@ -232,7 +232,7 @@ const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
   {strip.length > 0 && <GalleryStrip zhk={z} surface={s('B21')} />}
   <Minutes zhk={z} surface={s('B06')} />
   {/* < 37.5em — одна полоса snap-рядом из трёх карточек (длина на 360, t03.css), шире — три секции по 20 §20.7 */}
-  <div class="zhk-trio">
+  <div class="zhk-trio u-track">
     <ZhkSection zhk={z.id} section="architecture" surface={s('architecture')} card />
     <ZhkSection zhk={z.id} section="finish" surface={s('finish')} flip card />
     <ZhkSection zhk={z.id} section="service" surface={s('service')} card />

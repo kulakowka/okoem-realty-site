@@ -45,6 +45,9 @@ const preset = (f: string, i: number): ImgPreset => ({
   ],
 });
 const caption = shown.map((f) => manifest[f]?.caption).find(Boolean);
+// M2 «шторка» клипует свой бокс (overflow: clip): у кадра-ссылки — на самой ссылке, иначе кольцо фокуса срезала бы
+// figure (30 §30.6); без ссылок — на figure целиком
+const linked = (f: string) => !!gallery?.ids.has(f);
 ---
 
 <section class:list={['zhk-txt', 'section', surface === 'alt' && 'surface--alt', flip && 'zhk-txt--flip']} id={id} aria-labelledby={hid}>
@@ -55,10 +58,13 @@ const caption = shown.map((f) => manifest[f]?.caption).find(Boolean);
       <slot />
     </div>
     {shown.length > 0 && (
-      <figure class:list={['zhk-txt__media', shown.length > 1 && 'zhk-txt__media--2']} data-reveal="frame">
+      <figure
+        class:list={['zhk-txt__media', shown.length > 1 && 'zhk-txt__media--2']}
+        data-reveal={shown.some(linked) ? undefined : 'frame'}
+      >
         {shown.map((f, i) =>
-          gallery?.ids.has(f) ? (
-            <a href={`${gallery.href}#${f}`}>
+          gallery && linked(f) ? (
+            <a href={`${gallery.href}#${f}`} data-reveal="frame">
               <Img id={f} sizes={preset(f, i)} />
             </a>
           ) : (

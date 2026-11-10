@@ -117,6 +117,8 @@ export function zhkHorizon(zhk: ProjectId): ZhkHorizon {
 // ── Карточка ЖК (30 §30.9.1, 70 §70.7): факты, CTA, оговорки ──
 
 export interface CardFact {
+  /** Слова до цены вне [data-price] («Цена со старта продаж»): цена — одной строкой ([price-line] на 320) */
+  lead?: string;
   text: string;
   /** [data-price]: цена «от», ₽ */
   price?: number;
@@ -157,7 +159,7 @@ export function cardModel(z: ZhkView): CardModel {
       queues,
       queuesLine,
       facts: [
-        ...(z.priceFrom !== null ? [{ text: `Цена со старта продаж ${fromMln(z.priceFrom)}`, price: z.priceFrom }] : []),
+        ...(z.priceFrom !== null ? [{ lead: 'Цена со старта продаж', text: fromMln(z.priceFrom), price: z.priceFrom }] : []),
         { text: `${what} со старта продаж`, count: total },
       ],
       cta: { label: 'Планировки и цены', href: url.plans(z) },

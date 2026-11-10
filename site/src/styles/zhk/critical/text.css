@@ -82,6 +82,10 @@
   .docs-nav {
     margin-block-start: var(--space-6);
   }
+  /* фокус в ленте чипов (track-focus core, inline: nearest) — с полем под кольцо 5 px (30 §30.6) */
+  .docs-nav a {
+    scroll-margin-inline: var(--space-3);
+  }
   @media (width >= 64em) {
     .hero--hub {
       padding-block-end: var(--space-10);

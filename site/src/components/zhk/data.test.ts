@@ -103,7 +103,8 @@ describe('cardModel', () => {
     const m = cardModel(z);
     expect(m.queues).toBe('vl-1');
     expect(m.queuesLine).toBe('1-я очередь'); // vl-2 в concept — вне строки (D82)
-    expect(nb(m.facts[0]!.text)).toMatch(/^Цена со старта продаж от \d+,\d млн ₽$/);
+    expect(m.facts[0]!.lead).toBe('Цена со старта продаж'); // вне [data-price]: цена — одной строкой
+    expect(nb(m.facts[0]!.text)).toMatch(/^от \d+,\d млн ₽$/);
     expect(m.facts[0]!.price).toBe(z.priceFrom);
     expect({ ...m.facts[1], text: nb(m.facts[1]!.text) }).toEqual({ text: '90 квартир и 12 таунхаусов со старта продаж', count: 102 });
     expect(m.cta).toEqual({ label: 'Планировки и цены', href: '/zhk/vysokiy-lug/planirovki/' });

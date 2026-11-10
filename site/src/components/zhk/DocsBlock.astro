@@ -39,7 +39,13 @@ const hid = `zhk-docs-${zhk.id}`;
       />
     </div>
     {/* M1 — у ряда целиком (snap-ряд < 64em: карточки за правым краем окно не пересекают) */}
-    <ul class="zhk-snap zhk-snap--4" role="list" data-reveal="up" tabindex={all ? undefined : 0} aria-label={all ? undefined : 'Документы'}>
+    <ul
+      class="zhk-snap zhk-snap--4 u-track"
+      role="list"
+      data-reveal="up"
+      tabindex={all ? undefined : 0}
+      aria-label={all ? undefined : 'Документы'}
+    >
       {docs.map((d) => (
         <DocCard doc={d} href={all && `${all}#${d.id}`} />
       ))}

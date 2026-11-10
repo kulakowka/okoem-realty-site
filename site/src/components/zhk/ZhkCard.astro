@@ -70,7 +70,14 @@ const chip = variant === 'menu' ? undefined : zhkChip(zhk.id, dated);
           {m.facts.map((f, i) => (
             <>
               {i > 0 && <span class="zhk-card__sep">{SEP}</span>}
-              {f.price !== undefined ? (
+              {f.price !== undefined && f.lead ? (
+                <span>
+                  {`${f.lead} `}
+                  <span data-price={f.price} data-queue={m.queues}>
+                    {tp(f.text)}
+                  </span>
+                </span>
+              ) : f.price !== undefined ? (
                 <span data-price={f.price} data-queue={m.queues}>
                   {tp(f.text)}
                 </span>

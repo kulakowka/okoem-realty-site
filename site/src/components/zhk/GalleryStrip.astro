@@ -41,7 +41,7 @@ const caption = frames.find((f) => (f.kind === 'ext' || f.kind === 'aer') && f.c
         all={gallery ? { href: gallery, label: `Все ${plural(all.length, FORMS.image)}` } : undefined}
       />
     </div>
-    <ul class="zhk-snap zhk-snap--4" role="list" data-reveal="up">
+    <ul class="zhk-snap zhk-snap--4 u-track" role="list" data-reveal="up">
       {frames.map((f) => (
         <li>
           {gallery ? (
