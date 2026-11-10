@@ -199,8 +199,8 @@
     "id": "r2 (ревью) lint-ads: поле ИНН — ПДн",
     "gate": "lint-ads",
     "file": "scripts/lint-ads.mjs",
-    "from": "|e-?mail|mail|inn|client(?:Name|Phone))$/i",
-    "to": "|e-?mail|mail|client(?:Name|Phone))$/i"
+    "from": "'contacts', 'email', 'mail', 'inn']); // prettier-ignore",
+    "to": "'contacts', 'email', 'mail']); // prettier-ignore"
   },
   {
     "id": "r2 (ревью) lint-ads: data-end = эпохе — ещё не истекла",
@@ -656,5 +656,593 @@
     "file": "scripts/lint-content.mjs",
     "from": "const text = stub ? s.text.replace(STUB_PHRASE, ' ') : s.text;",
     "to": "const text = stub ? '' : s.text;"
+  },
+  {
+    "id": "uniqueness r1·10.11: COPY_MAX 0,05",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "export const COPY_MAX = 0.1;",
+    "to": "export const COPY_MAX = 0.05;"
+  },
+  {
+    "id": "uniqueness r1·10.11: копия — сравнение ≤",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "if (raw.size && rawU < COPY_MAX) {",
+    "to": "if (raw.size && rawU < COPY_MAX * 2) {"
+  },
+  {
+    "id": "uniqueness r1·10.11: комментарии считаются",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "    .replace(/<!--[\\s\\S]*?-->/g, ' ')\n",
+    "to": ""
+  },
+  {
+    "id": "uniqueness r1·10.11: URL ссылок считаются",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "    .replace(/\\]\\([^)]*\\)/g, ' ');",
+    "to": "    ;"
+  },
+  {
+    "id": "uniqueness r1·10.11: шаблон группы с 3 страниц",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "(n >= 4 ? Math.ceil(n * 0.75) : Infinity)",
+    "to": "(n >= 3 ? Math.ceil(n * 0.75) : Infinity)"
+  },
+  {
+    "id": "uniqueness r1·10.11: [words] pending только по шаблону",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "else if (n < min) r.add('words', p.path, `слов ${n} < ${min}`, textWait(p));",
+    "to": "else if (n < min) r.add('words', p.path, `слов ${n} < ${min}`, pend(p));"
+  },
+  {
+    "id": "uniqueness r1·10.11: [text] pending только по шаблону",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "`${g.name}: уникальность против ${b.path} ${u.toFixed(2)} < ${g.min}`, textWait(a));",
+    "to": "`${g.name}: уникальность против ${b.path} ${u.toFixed(2)} < ${g.min}`, pend(a));"
+  },
+  {
+    "id": "uniqueness r1·10.11: текст чужой зоны — и своей",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "(!ctx.integrated && owner && owner !== ctx.zone ? `${owner} ещё не сдала ${rel}` : null)",
+    "to": "(!ctx.integrated && owner ? `${owner} ещё не сдала ${rel}` : null)"
+  },
+  {
+    "id": "uniqueness r1·10.11: sdacha-YYYY — свой файл",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "return `pages/kvartiry/${/^sdacha-\\d{4}$/.test(facet) ? 'sdacha' : facet}.md`;",
+    "to": "return `pages/kvartiry/${facet}.md`;"
+  },
+  {
+    "id": "seo-assert r1·10.11 (заглушки D125): корень LeadForm — любая form",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "is: (x) => x.tag === 'section' && hasClass(x, 'form') },",
+    "to": "is: (x) => x.tag === 'form' || (x.tag === 'section' && hasClass(x, 'form')) },"
+  },
+  {
+    "id": "seo-assert r1·10.11 (заглушки D125): заглушка — любая чужая метка",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (marks.has(owner)) out.push({ ...s, owner });",
+    "to": "if (marks.size) out.push({ ...s, owner });"
+  },
+  {
+    "id": "seo-assert r1·10.11 (заглушки D125): Raschet без #rassrochka",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "/^(?:raschet|rassrochka)$/.test(x.attrs.id ?? '')",
+    "to": "/^(?:raschet)$/.test(x.attrs.id ?? '')"
+  },
+  {
+    "id": "lint-ads r1·10.11: hiddenBy без collapse",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "/visibility\\s*:\\s*(?:hidden|collapse)/i",
+    "to": "/visibility\\s*:\\s*(?:hidden)/i"
+  },
+  {
+    "id": "lint-ads r1·10.11: hiddenForNow — popover навсегда",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "why === '<template>' || why === 'закрытый <dialog>' || why === '[popover]' ||",
+    "to": "why === '<template>' || why === 'закрытый <dialog>' ||"
+  },
+  {
+    "id": "lint-ads r1·10.11: PD_LABEL без «инн»",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "|контакт\\p{L}*|инн|как",
+    "to": "|контакт\\p{L}*|как"
+  },
+  {
+    "id": "lint-ads r1·10.11: PD_LABEL без «номер для связи»",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "|номер (?:для связи|телефона|мобильного)|",
+    "to": "|номер телефона|"
+  },
+  {
+    "id": "lint-ads r1·10.11: PD_LABEL — только с начала",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "/(?<![\\p{L}])(?:имя|фио|фамилия",
+    "to": "/^(?:имя|фио|фамилия"
+  },
+  {
+    "id": "lint-ads r1·10.11: подпись — без aria-label",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "    x.attrs['aria-label'],\n",
+    "to": ""
+  },
+  {
+    "id": "lint-ads r1·10.11: подпись — без placeholder",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "    x.attrs.placeholder,\n  ];",
+    "to": "  ];"
+  },
+  {
+    "id": "lint-ads r1·10.11: name целиком, не по частям",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "    .some((x) => PD_PART.has(x.replace(/\\d+$/, '')));",
+    "to": "    .every((x) => PD_PART.has(x.replace(/\\d+$/, '')));"
+  },
+  {
+    "id": "lint-ads r1·10.11: name без camelCase",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "    .replace(/([a-z\\d])([A-Z])/g, '$1 $2')\n",
+    "to": ""
+  },
+  {
+    "id": "lint-ads r1·10.11: tel в поиске — не заявка",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "  (!!find(f, isContactField) ||",
+    "to": "  (false ||"
+  },
+  {
+    "id": "lint-ads r1·10.11: type tel с регистром",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "(x.tag === 'input' && /^(?:tel|email)$/i.test(x.attrs.type ?? '')) ||",
+    "to": "(x.tag === 'input' && /^(?:tel|email)$/.test(x.attrs.type ?? '')) ||"
+  },
+  {
+    "id": "lint-ads r1·10.11: autocomplete с регистром",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "/^(?:name|given-name|family-name|additional-name|tel|email)\\b/i.test",
+    "to": "/^(?:name|given-name|family-name|additional-name|tel|email)\\b/.test"
+  },
+  {
+    "id": "lint-ads r1·10.11: порядок согласий не проверяется",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "if (order.join() !== want.join()) E(",
+    "to": "if (false) E("
+  },
+  {
+    "id": "lint-ads r1·10.11: подпись согласия — звёздочка не снимается",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "const got = label ? visibleTextIn(label).replace(/\\s*\\*$/u, '') : '';",
+    "to": "const got = label ? visibleTextIn(label) : '';"
+  },
+  {
+    "id": "lint-ads r1·10.11: action без #",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "if (/[?#]/.test(action)) add(",
+    "to": "if (/[?]/.test(action)) add("
+  },
+  {
+    "id": "lint-ads r1·10.11: formmethod с регистром",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "(x.attrs.formmethod ?? '').toLowerCase() === 'get'",
+    "to": "(x.attrs.formmethod ?? '') === 'get'"
+  },
+  {
+    "id": "lint-ads r1·10.11: method с регистром",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "const method = (f.attrs.method ?? 'get').toLowerCase();",
+    "to": "const method = f.attrs.method ?? 'get';"
+  },
+  {
+    "id": "lint-ads r1·10.11: битый JSON — молча",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "      r.add('concept', `/${f}`, `клиентский JSON не разобран",
+    "to": "      if (false) r.add('concept', `/${f}`, `клиентский JSON не разобран"
+  },
+  {
+    "id": "seo-assert r1·10.11: normalize: без U+3000",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "\\u2008\\u3000]/g, ' ')",
+    "to": "\\u2008]/g, ' ')"
+  },
+  {
+    "id": "seo-assert r1·10.11: HOMO без p",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "o: 'о', p: 'р', x:",
+    "to": "o: 'о', x:"
+  },
+  {
+    "id": "seo-assert r1·10.11: ISO_TIME без обязательного смещения",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/;",
+    "to": "(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})?$/;"
+  },
+  {
+    "id": "seo-assert r1·10.11: modified < published → ≤",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (pt && mt && mt < pt) E(",
+    "to": "if (pt && mt && mt <= pt) E("
+  },
+  {
+    "id": "seo-assert r1·10.11: modified позже эпохи → ≥",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "mt.slice(0, 10) > ctx.epoch)",
+    "to": "mt.slice(0, 10) >= ctx.epoch)"
+  },
+  {
+    "id": "seo-assert r1·10.11: lastmod T07: concept не исключён",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": ".filter((u) => u.saleState !== 'concept')), 'лоты планировки')",
+    "to": "), 'лоты планировки')"
+  },
+  {
+    "id": "seo-assert r1·10.11: lastmod T16: sdacha-YYYY не → sdacha",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "const file = /^sdacha-\\d{4}$/.test(f) ? 'sdacha' : f;",
+    "to": "const file = f;"
+  },
+  {
+    "id": "seo-assert r1·10.11: lastmod T22: updatedDate игнор",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "const d = content(`news/${seg[1]}.md`);\n        return max([d.updatedDate ?? d.date], 'updatedDate ?? date');",
+    "to": "const d = content(`news/${seg[1]}.md`);\n        return max([d.date], 'updatedDate ?? date');"
+  },
+  {
+    "id": "seo-assert r1·10.11: lastmod T03: без документов",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "                ...cat.documents.filter((d) => d.projectId === z.id).map((d) => d.date),\n",
+    "to": ""
+  },
+  {
+    "id": "seo-assert r1·10.11: oneTruth: Dz price без asOf",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (m[1] !== asOf) S('price-sync', `Dz price «Цены на ${m[1]}» ≠ asOf «${asOf}»`, dz);",
+    "to": "if (false) S('price-sync', `Dz price «Цены на ${m[1]}» ≠ asOf «${asOf}»`, dz);"
+  },
+  {
+    "id": "seo-assert r1·10.11: oneTruth: description без asOf",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "    if (/₽/.test(p.description ?? ''))",
+    "to": "    if (false)"
+  },
+  {
+    "id": "seo-assert r1·10.11: countFrom: без таунхаусов",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "count: Number(m[1]) + Number(m[2] ?? 0),",
+    "to": "count: Number(m[1]),"
+  },
+  {
+    "id": "seo-assert r1·10.11: oneTruth: T07 soldout сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "if (hero && plan?.min != null && plan.state !== 'soldout' &&",
+    "to": "if (hero && plan?.min != null &&"
+  },
+  {
+    "id": "seo-assert r1·10.11: oneTruth: ZhkCard только T01",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "  if (p.t === 'T01' || p.t === 'T02')\n",
+    "to": "  if (p.t === 'T01')\n"
+  },
+  {
+    "id": "seo-assert r1·10.11: oneTruth: ZhkCard без data-count",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "      if (cnt && /^\\d+$/.test(cnt.attrs['data-count'] ?? '') && Number(cnt.attrs['data-count']) !== zs.count)",
+    "to": "      if (false)"
+  },
+  {
+    "id": "seo-assert r1·10.11: oneTruth: PlanCard presale сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "      if (!ps || ps.state !== 'sale') continue;",
+    "to": "      if (!ps || ps.state === 'soldout') continue;"
+  },
+  {
+    "id": "seo-assert r1·10.11: llms: без счётчика",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "          if (cf.count !== zs.count) r.add('count-sync', at, `строка ${z.slug}: ${cf.count} ≠ в продаже ${zs.count}`);",
+    "to": "          if (false) r.add('count-sync', at, `строка ${z.slug}: ${cf.count} ≠ в продаже ${zs.count}`);"
+  },
+  {
+    "id": "seo-assert r1·10.11: oneTruth: цена T08 не сверяется",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "const lot = (p.t === 'T08' || p.t === 'T08t') && pub?.ctx?.lot",
+    "to": "const lot = p.t === 'T08t' && pub?.ctx?.lot"
+  },
+  {
+    "id": "feeds-assert r1·10.11: region не сверяется",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "    if (xtext(kid('location/region')) !== REGION)\n      r.add(",
+    "to": "    if (false)\n      r.add("
+  },
+  {
+    "id": "feeds-assert r1·10.11: locality «г. о.» не ловится",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "if (/г\\.\\s?о\\.|городской округ/u.test(locality)) r.add(",
+    "to": "if (false) r.add("
+  },
+  {
+    "id": "feeds-assert r1·10.11: locality ≠ данным",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "if (lot.locality && locality && locality !== lot.locality)",
+    "to": "if (false)"
+  },
+  {
+    "id": "feeds-assert r1·10.11: address ≠ данным",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "if (lot.address && xtext(kid('location/address')) !== lot.address)",
+    "to": "if (false)"
+  },
+  {
+    "id": "feeds-assert r1·10.11: building-section",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "if (xtext(kid('building-section')) && xtext(kid('building-section')) !== lot.section)",
+    "to": "if (false)"
+  },
+  {
+    "id": "feeds-assert r1·10.11: renovation — словарь",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "if (reno && !Object.values(YRL_RENOVATION).includes(reno)) r.add(",
+    "to": "if (false) r.add("
+  },
+  {
+    "id": "feeds-assert r1·10.11: renovation ≠ отделке лота",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "      if (reno && lot.renovation && reno !== lot.renovation)\n",
+    "to": "      if (false)\n"
+  },
+  {
+    "id": "feeds-assert r1·10.11: sales-agent/category",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "if (xtext(kid('sales-agent/category')) && xtext(kid('sales-agent/category')) !== 'застройщик')",
+    "to": "if (false)"
+  },
+  {
+    "id": "feeds-assert r1·10.11: phone ≠ company",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "else if (phone && exp?.company?.phone && phoneOf(phone) !== exp.company.phone)",
+    "to": "else if (false)"
+  },
+  {
+    "id": "feeds-assert r1·10.11: лишний тег оффера",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "for (const c of xkids(o)) if (!YRL_TAGS.has(c.name)) r.add(",
+    "to": "for (const c of xkids(o)) if (false) r.add("
+  },
+  {
+    "id": "feeds-assert r1·10.11: лишний тег location",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "for (const c of xkids(xkid(o, k))) if (!allowed.has(c.name)) r.add(",
+    "to": "for (const c of xkids(xkid(o, k))) if (false) r.add("
+  },
+  {
+    "id": "feeds-assert r1·10.11: описание без корпуса",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "        `, ${lc(lot.section)}`,\n",
+    "to": ""
+  },
+  {
+    "id": "feeds-assert r1·10.11: описание без строки вида",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "        ...(lot.view ? [lot.view] : []),\n",
+    "to": ""
+  },
+  {
+    "id": "feeds-assert r1·10.11: описание без отделки",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "        ...(lot.finishText ? [lot.finishText] : []),\n",
+    "to": ""
+  },
+  {
+    "id": "feeds-assert r1·10.11: floors-total ТХ — этажность",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "floorsTotal: v.kind === 'townhouse' ? v.levels : (v.floors ?? building?.floors),",
+    "to": "floorsTotal: v.floors ?? building?.floors,"
+  },
+  {
+    "id": "feeds-assert r1·10.11: XML-декларация YRL",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "      if (!XML_DECL.test(xml)) r.add('xml', '/feeds/yrl-realty.xml',",
+    "to": "      if (false) r.add('xml', '/feeds/yrl-realty.xml',"
+  },
+  {
+    "id": "feeds-assert r1·10.11: currencies без RUR",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "  if (!xkids(xkid(shop, 'currencies'), 'currency').some((c) => c.attrs.id === 'RUR' && c.attrs.rate === '1'))",
+    "to": "  if (false)"
+  },
+  {
+    "id": "feeds-assert r1·10.11: available=false",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "if (o.attrs.available === 'false') r.add(",
+    "to": "if (false) r.add("
+  },
+  {
+    "id": "feeds-assert r1·10.11: shop/company",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "if (xtext(xkid(shop, 'company')) && plain(xtext(xkid(shop, 'company'))) !== plain(exp.company.legal ?? ''))",
+    "to": "if (false)"
+  },
+  {
+    "id": "feeds-assert r1·10.11: Этажи без уровней",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "const hi = Math.max(...floors.map(([f, l]) => f + Math.max(1, l) - 1));",
+    "to": "const hi = Math.max(...floors.map(([f]) => f));"
+  },
+  {
+    "id": "link-graph r1·10.11: каркас без T16 не ловится",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "if (rule.paths.length - miss.length < rule.min) r.add(",
+    "to": "if (false) r.add("
+  },
+  {
+    "id": "link-graph r1·10.11: T22 — любые 3",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "news.sort((a, b) => b.d.localeCompare(a.d) || a.path.localeCompare(b.path));",
+    "to": "news.sort((a, b) => a.path.localeCompare(b.path));"
+  },
+  {
+    "id": "link-graph r1·10.11: T03 того же класса — из всех областей",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "            others.filter((x) => o.zhkClass?.(x.split('/')[2]) === cls),\n          ),\n          areas: MAIN,",
+    "to": "            others.filter((x) => o.zhkClass?.(x.split('/')[2]) === cls),\n          ),"
+  },
+  {
+    "id": "link-graph r1·10.11: T03 других — 1",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "rules.push({ ...some('2–3 других T03', others, 2), areas: MAIN });",
+    "to": "rules.push({ ...some('2–3 других T03', others, 1), areas: MAIN });"
+  },
+  {
+    "id": "link-graph r1·10.11: T05 без T07 типа",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "of('T07', (x) => inZhk(x) && !!x.ctx?.plan && o.planTip?.(String(x.ctx.plan)) === facet),",
+    "to": "of('T07', (x) => inZhk(x)),"
+  },
+  {
+    "id": "link-graph r1·10.11: T05 типа в других ЖК — и своего",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": ".filter((x) => !x.startsWith(`/zhk/${z}/`) && x.endsWith(`/${facet}/`))",
+    "to": ".filter((x) => x.endsWith(`/${facet}/`))"
+  },
+  {
+    "id": "link-graph r1·10.11: квиз — всегда 24",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "const cells = (n, quiz) => (quiz && n > 8 ? Math.min(23, n) : Math.min(24, n));",
+    "to": "const cells = (n, quiz) => Math.min(24, n);"
+  },
+  {
+    "id": "link-graph r1·10.11: похожие — любого рода",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "const pool = lotsBy({}).filter((x) => x !== p.path && th(x) === th(p.path));",
+    "to": "const pool = lotsBy({}).filter((x) => x !== p.path);"
+  },
+  {
+    "id": "link-graph r1·10.11: похожие — и в таблице",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "rules.push({ ...some('4 похожих', pool, 4), outside: (x) => x.tag === 'table' });",
+    "to": "rules.push({ ...some('4 похожих', pool, 4) });"
+  },
+  {
+    "id": "link-graph r1·10.11: T16 без соседних",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "          'соседние T16',\n          of('T16', (x) => x.path !== p.path),",
+    "to": "          'соседние T16',\n          [],"
+  },
+  {
+    "id": "link-graph r1·10.11: T16 T05 фасета",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "          'T05 фасета по ЖК',\n          of('T05', (x) => x.ctx?.facet === facet),",
+    "to": "          'T05 фасета по ЖК',\n          [],"
+  },
+  {
+    "id": "seo-lock r1·10.11: --dist без проверки сборки",
+    "gate": "seo-lock",
+    "file": "scripts/seo-lock.mjs",
+    "from": "  if (dist && distMissing('seo-lock', dist)) process.exit(1);\n",
+    "to": ""
+  },
+  {
+    "id": "seo-lock r1·10.11: --dist от site/ через join",
+    "gate": "seo-lock",
+    "file": "scripts/seo-lock.mjs",
+    "from": "const dist = args.dist ? resolve(SITE_DIR, String(args.dist)) : null;",
+    "to": "const dist = args.dist ? join(SITE_DIR, String(args.dist)) : null;"
+  },
+  {
+    "id": "lint-content r1·10.11: legal-review рядом с чужой сборкой",
+    "gate": "lint-content",
+    "file": "scripts/lint-content.mjs",
+    "from": "own ? join(SITE_DIR, 'dist-report/legal-review.md') : null;",
+    "to": "own ? join(SITE_DIR, 'dist-report/legal-review.md') : `${o.dist}.legal-review.md`;"
+  },
+  {
+    "id": "seo-assert r1·10.11: «одна правда» не видит заглушек",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "const S = (rule, msg, node) => r.add(rule, u, msg, pend ?? (ctx.integrated ? null : stubOf(node, ctx.stubs)));",
+    "to": "const S = (rule, msg, node) => r.add(rule, u, msg, pend);"
+  },
+  {
+    "id": "uniqueness r1·10.11: T05 — без текста content",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "  if (p.t === 'T05' || p.t === 'T05t') return HANDWRITTEN.T03[1](p.path);\n",
+    "to": ""
   }
 ]

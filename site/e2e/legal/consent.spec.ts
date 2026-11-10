@@ -14,6 +14,12 @@ const viewing = distPages().find((p) => /commandfor="lead"[^>]*command="show-mod
 const YM = /mc\.yandex\.|yastatic\.net/;
 /** Кнопка «Настройки cookie» (футер, при PUBLIC_YM_ID): роль и подпись, а не класс */
 const cookieSettings = (page: Page) => page.getByRole('button', { name: /^Настройки cookie$/i });
+/**
+ * Кнопки баннера — по роли и подписи (70 §70.11: мобайл [Принять] · [Отклонить], десктоп [Принять все] · [Только
+ * обязательные]), не по порядку: перестановка кнопок не поменяет смысл проверки (ревью r1·10.11)
+ */
+const accept = (page: Page) => page.locator('cookie-banner').getByRole('button', { name: /^Принять(?: все)?$/ });
+const reject = (page: Page) => page.locator('cookie-banner').getByRole('button', { name: /^(?:Отклонить|Только обязательные)$/ });
 
 async function track(page: Page) {
   const hits: string[] = [];
@@ -51,14 +57,14 @@ test.describe('[consent] cookie и Метрика', () => {
     await expect(banner).toBeVisible();
     await page.waitForTimeout(3500);
     expect((await ymState(page)).ym, 'до выбора').toBe('undefined');
-    await banner.locator('button').nth(1).click(); // «Отклонить» / «Только обязательные»
+    await reject(page).click();
     await expect(banner).toBeHidden();
     await page.reload({ waitUntil: 'load' });
     await page.waitForTimeout(3500);
     expect(await ymState(page), 'после отказа').toEqual({ ym: 'undefined', a: [], cookies: 0 });
     await page.evaluate(() => localStorage.removeItem('consent.v1'));
     await page.reload({ waitUntil: 'load' });
-    await page.locator('cookie-banner button').first().click(); // «Принять»
+    await accept(page).click();
     await expect.poll(async () => (await ymState(page)).a.length, { timeout: 8000 }).toBeGreaterThan(0);
     const [first] = (await ymState(page)).a as unknown[][];
     expect(first?.[1], 'ym init').toBe('init');
@@ -71,7 +77,7 @@ test.describe('[consent] cookie и Метрика', () => {
   test('«Настройки cookie» → «Отклонить» после согласия — _ym* удалены, Метрики после перезагрузки нет', async ({ page }) => {
     test.skip(!withBanner, 'нужна сборка audit-ym (PUBLIC_YM_ID=test, verify шаг 8)');
     await page.goto('/', { waitUntil: 'load' });
-    await page.locator('cookie-banner button').first().click(); // «Принять»
+    await accept(page).click();
     await expect.poll(async () => (await ymState(page)).a.length, { timeout: 8000 }).toBeGreaterThan(0);
     // tag.js у тестового ID не грузится — cookie Метрики ставим сами: их и должен удалить отказ (70 §70.11)
     await page.evaluate(() => {
@@ -85,7 +91,7 @@ test.describe('[consent] cookie и Метрика', () => {
     await settings.click();
     const banner = page.locator('cookie-banner');
     await expect(banner, 'выбор открыт снова').toBeVisible();
-    await Promise.all([page.waitForEvent('load').catch(() => {}), banner.locator('button').nth(1).click()]); // «Отклонить»
+    await Promise.all([page.waitForEvent('load').catch(() => {}), reject(page).click()]);
     await page.waitForTimeout(500);
     expect((await ymState(page)).cookies, '_ym* удалены').toBe(0);
     await page.reload({ waitUntil: 'load' });
@@ -101,7 +107,7 @@ test.describe('[consent] cookie и Метрика', () => {
     test.skip(!viewing, 'в сборке нет кнопки формы показа (convert)');
     const hits = await track(page);
     await page.goto(viewing!, { waitUntil: 'load' });
-    await page.locator('cookie-banner button').first().click();
+    await accept(page).click();
     await expect.poll(async () => (await ymState(page)).a.length, { timeout: 8000 }).toBeGreaterThan(0);
     await page.locator('button[commandfor="lead"][command="show-modal"][value="viewing"]').filter({ visible: true }).first().click();
     const form = page

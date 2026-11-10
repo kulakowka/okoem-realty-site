@@ -1423,3 +1423,147 @@ describe('флаги гейтов (r2): опечатка — exit 2, а не ✓
     expect(zone.stdout).toMatch(/--zone «convrt»/);
   });
 });
+
+describe('lint-ads: ревью r1 (10.11) — корень LeadForm, владелец заглушки, формы, порядок согласий, JSON', () => {
+  const dirs: string[] = [];
+  afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+  const TODO = ['TODO', '('].join(''); // метка §7.4 из частей: zone-guard считает их в файлах зоны
+  /** Рабочая копия с файлами компонентов: rel → тело */
+  const rootWith = (files: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), 'stubs-r1-'));
+    dirs.push(root);
+    for (const [rel, body] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, rel)), { recursive: true });
+      writeFileSync(join(root, rel), body);
+    }
+    return root;
+  };
+  const withStubs = (html: string, root: string, zone: string, o: Record<string, unknown> = {}) => {
+    const r = new Report();
+    checkPage(parsePage(html, P), { ...ctx({ integrated: false, ...o }), legal: { ...legalFixture(), stubs: loadStubs(root, zone) } }, r);
+    return r;
+  };
+  const leadStub = rootWith({
+    'src/components/forms/LeadForm.astro': `---\n// ${TODO}convert): заглушка\n---\n<section class="form"></section>`,
+  });
+  it('своя <form> зоны (фильтр, поиск, dock) при заглушке LeadForm — ✗; нарушение в section.form заглушки — △', () => {
+    const own = withStubs(
+      page({
+        main: zhkMain(
+          '<section><form class="flt-form" role="search"><p>Ипотека от 6 % годовых</p><button>Показать</button></form></section>',
+        ),
+      }),
+      leadStub,
+      'catalog',
+    );
+    expect(own.errors).toEqual(['[ad] /zhk/tihiy-zaton/: «от 6 %» вне [data-ad]: «Ипотека от 6 % годовых»']);
+    const stub = withStubs(page({ main: zhkMain('<section class="form"><p>Ипотека от 6 % годовых</p></section>') }), leadStub, 'catalog');
+    expect(stub.errors).toEqual([]);
+    expect(stub.warnings).toEqual([expect.stringMatching(/^\[ad\] .*\(заглушка convert \(D125, forms\/LeadForm\.astro\)\)$/)]);
+  });
+  it('владелец заглушки — зона файла по zones.json и её метка: TODO третьей зоны в настоящем компоненте — не заглушка', () => {
+    const root = rootWith({
+      'src/components/zhk/ZhkCard.astro': `---\n// ${TODO}media): кроп 3x2 ещё не в манифесте\n---\n<article class="zhk-card"></article>`,
+      'src/components/lot/PlanCard.astro': `---\n// ${TODO}lot): заглушка\n// ${TODO}media): план\n---`,
+      'src/components/buy/Raschet.astro': `---\n// ${TODO}buy): заглушка\n---`,
+    });
+    expect(loadStubs(root, 'catalog').map((x: { owner: string; file: string }) => `${x.owner} ${x.file}`)).toEqual([
+      'lot src/components/lot/PlanCard.astro',
+      'buy src/components/buy/Raschet.astro',
+    ]);
+    expect(loadStubs(root, 'lot').map((x: { owner: string }) => x.owner)).toEqual(['buy']);
+    // настоящая ZhkCard с TODO(media): её нарушение — ✗ и до интеграции
+    const r = withStubs(
+      page({ main: zhkMain('<section><article class="zhk-card"><p data-price>от 11,8 млн ₽</p></article></section>') }),
+      root,
+      'catalog',
+    );
+    expect(r.errors).toEqual(['[legal-zhk] /zhk/tihiy-zaton/: [data-price] без data-queue: «от 11,8 млн ₽»']);
+  });
+  it('корень Raschet — section#raschet и section#rassrochka', () => {
+    const root = rootWith({ 'src/components/buy/Raschet.astro': `---\n// ${TODO}buy): заглушка\n---` });
+    const r = withStubs(page({ main: zhkMain('<section id="rassrochka"><p>Ипотека от 6 % годовых</p></section>') }), root, 'lot');
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([expect.stringMatching(/\(заглушка buy \(D125, buy\/Raschet\.astro\)\)$/)]);
+  });
+  it('[forms-consent] порядок согласий по DOM — ПДн, реклама, клиент (70 §70.10.2)', () => {
+    const swap = (html: string) => {
+      const pd = /<div class="consent"><label><input type="checkbox" name="consent_pd"[\s\S]*?<\/div>/.exec(html)![0];
+      const ad = /<div class="consent"><label><input type="checkbox" name="consent_ad"[\s\S]*?<\/div>/.exec(html)![0];
+      return html.replace(pd, '@@').replace(ad, pd).replace('@@', ad);
+    };
+    expectErrors(zhk(swap(form('viewing'))), [
+      '[forms-consent] /zhk/tihiy-zaton/: форма viewing: порядок согласий consent_ad → consent_pd ≠ consent_pd → consent_ad (ПДн, реклама, клиент — 70 §70.10.2)',
+    ]);
+    const partner = form('partner');
+    const cc = /<label><input type="checkbox" name="clientConsent"[\s\S]*?<\/label>/.exec(partner)![0];
+    expectErrors(zhk(partner.replace(cc, '').replace('<div class="consent">', `${cc}<div class="consent">`)), [
+      '[forms-consent] /zhk/tihiy-zaton/: форма partner: порядок согласий clientConsent → consent_pd → consent_ad ≠ consent_pd → consent_ad → clientConsent (ПДн, реклама, клиент — 70 §70.10.2)',
+    ]);
+    expectErrors(zhk(partner), []);
+  });
+  it('форма заявки: tel и email — всегда (и в поиске); имя поля по частям; aria-label и placeholder — как подпись', () => {
+    const f = (html: string) => isLeadForm(findAll(parseHtml(html), (n: { tag: string }) => n.tag === 'form')[0]);
+    expect(f('<form role="search" method="get"><input type="search" name="q"><input type="tel" name="x"></form>')).toBe(true);
+    expect(f('<form><input type="search" name="q"><input type="EMAIL" name="x"></form>')).toBe(true);
+    expect(f('<form role="search"><input name="q" inputmode="tel"></form>')).toBe(true);
+    for (const html of [
+      '<form><input name="q" aria-label="Телефон"></form>',
+      '<form><input name="q" placeholder="Ваш телефон"></form>',
+      '<form><input name="user_phone"></form>',
+      '<form><input name="clientEmail"></form>',
+      '<form><input name="contact-tel2"></form>',
+      '<form><label>Номер для связи <input name="q"></label></form>',
+      '<form><label>Как к вам обращаться <input name="q"></label></form>',
+      '<form><label>ИНН агентства <input name="q"></label></form>',
+      '<form><input name="q" autocomplete="Family-Name"></form>',
+    ])
+      expect(f(html), html).toBe(true);
+    for (const html of [
+      '<form><label>Номер квартиры <input name="q"></label></form>',
+      '<form><input name="price_min" placeholder="Цена от"></form>',
+      '<form><label>Поиск по имени ЖК <input name="zhkq"></label></form>',
+      '<form><input name="hotel"></form>',
+    ])
+      expect(f(html), html).toBe(false);
+    // проба ревью: role=search + tel + method=get — и согласия, и метод
+    const probe =
+      '<form role="search" method="get" action="/poisk/"><input type="search" name="q"><input type="tel" name="x"><button>Найти</button></form>';
+    const errs = zhk(`<section>${probe}</section>`);
+    expect(errs.filter((e) => e.startsWith('[forms-no-pii-url]'))).toEqual([
+      '[forms-no-pii-url] /zhk/tihiy-zaton/: форма ?: method="get" — поля ПДн уйдут в URL',
+    ]);
+    expect(errs.filter((e) => e.startsWith('[forms-consent]')).length).toBeGreaterThan(0);
+  });
+  it('[forms-no-pii-url]: method и formmethod — без регистра; action с # — ✗; звёздочка в конце подписи согласия снимается', () => {
+    const N = (m: string) => `[forms-no-pii-url] /zhk/tihiy-zaton/: форма viewing: ${m}`;
+    expectErrors(zhk(form('viewing').replace('method="post"', 'method="POST"')), []);
+    expectErrors(zhk(form('viewing').replace('method="post"', 'method="Dialog"')), []);
+    expectErrors(zhk(form('viewing').replace('<button type="submit">', '<button type="submit" formmethod="GET">')), [
+      N('кнопка formmethod="get"'),
+    ]);
+    expectErrors(zhk(form('viewing').replace('action="/spasibo/"', 'action="/spasibo/#ok"')), [
+      N('action «/spasibo/#ok» с query или hash'),
+    ]);
+    expectErrors(zhk(form('viewing').replace('персональных данных</label>', 'персональных данных *</label>')), []);
+  });
+  it('hiddenBy: visibility:collapse — скрыт; [popover] — скрыт до события (hiddenForNow)', () => {
+    const doc = parseHtml('<div style="visibility: collapse"><p id="c">x</p></div>');
+    expect(hiddenBy(find(doc, (n: { attrs: Record<string, string> }) => n.attrs.id === 'c'))).toBe('visibility:hidden');
+    expect(hiddenForNow('[popover]')).toBe(true);
+    expect(hiddenForNow('visibility:hidden')).toBe(false);
+  });
+  it('checkJson: нечитаемый _astro/*.json — ✗ (concept не проверить), а не молчаливый пропуск', () => {
+    const dist = mkdtempSync(join(tmpdir(), 'lint-ads-json-'));
+    dirs.push(dist);
+    mkdirSync(join(dist, '_astro'));
+    writeFileSync(join(dist, '_astro/catalog.b.json'), '{"lots": ["vl-k4"');
+    const r = new Report();
+    checkJson({ ...ctx(), dist }, ['_astro/catalog.b.json'], r);
+    expect(r.errors).toEqual([
+      expect.stringMatching(
+        /^\[concept\] \/_astro\/catalog\.b\.json: клиентский JSON не разобран \(.+\) — concept и presale не проверить$/,
+      ),
+    ]);
+  });
+});

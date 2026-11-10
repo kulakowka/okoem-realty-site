@@ -3,9 +3,9 @@
 // отчёта (add, E, r.add, r.warn, note, out.push) → `if (false)`; плюс ручные мутанты границ (seo/fixtures/mutants.json).
 // Каждый мутант: правка файла → vitest тестов гейта (--bail 1) → откат. Живой мутант = подправило без теста. usage:
 //   node seo/fixtures/mutate.mjs [--only lint-ads,seo-assert] [--from прошлый.json] [--max-alive N] [--json f] [--list]
-//                                [--in-place] [--manual] [--since <git-rev>]
+//                                [--in-place] [--manual] [--since <git-rev>] [--grep <подстрока id>]
 //   --manual — только ручные мутанты (границы чисел и регулярок); --since — guard-мутанты только на строках, изменённых
-//   после rev (git diff), плюс все ручные. Общая библиотека seo-assert.mjs мутируется против тестов всех гейтов.
+//   после rev (git diff), плюс все ручные; --grep — только мутанты, чей id содержит подстроку. Общая библиотека seo-assert.mjs мутируется против тестов всех гейтов.
 // Выход: 0 — живых ≤ N (по умолчанию 0), 1 — больше. Мутанты правят копию site/ во временном каталоге (node_modules —
 // симлинк): рабочая копия не трогается; --in-place — правка на месте с откатом в finally и по SIGINT/SIGTERM.
 // В verify — шагом полного прогона (просьба qa), не в --quick.
@@ -127,6 +127,8 @@ function main(argv) {
     }
   }
   for (const m of manual()) if (!only.length || only.includes(m.gate)) list.push({ ...m, line: null, tests: GATES[m.gate].tests });
+  const grep = opt('--grep');
+  if (grep) list.splice(0, list.length, ...list.filter((m) => m.id.includes(grep)));
   // --from f.json — только живые мутанты прошлого прогона (проверка новых тестов без полного круга)
   const from = opt('--from');
   if (from) {

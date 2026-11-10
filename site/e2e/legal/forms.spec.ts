@@ -10,27 +10,50 @@ import { expect, test } from '../fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
 import { distPages, etalons, pagesFor, requireEtalon } from './legal-ctx.ts';
 
-/** Форма заявки по HTML: <form> с полем ПДн, не поиск (те же признаки, что isLeadForm в lint-ads) */
-const PD = /<input\b[^>]*(?:type="(?:tel|email)"|inputmode="(?:tel|email)"|name="(?:name|phone|phone_number|tel|email|inn|contact)")/;
-function hasLeadForm(html: string) {
-  const live = html.replace(/<template\b[\s\S]*?<\/template>/g, '');
-  return [...live.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)].some(
-    ([, attrs, body]) => !/role="search"/.test(attrs ?? '') && PD.test(body ?? ''),
-  );
+/**
+ * Форма заявки по HTML — те же признаки, что isLeadForm в lint-ads: поле tel или email (type, inputmode) — всегда, и в
+ * поиске; иначе (не поиск) — поле ПДн по частям name, aria-label или placeholder
+ */
+const CONTACT = /<input\b[^>]*(?:type="(?:tel|email)"|inputmode="(?:tel|email)")/i;
+/** Части name поля ПДн (как PD_PART lint-ads): user_phone, clientName, contact-email */
+const PD_PART = new Set(['name', 'firstname', 'lastname', 'surname', 'fio', 'fullname', 'phone', 'phonenumber', 'tel', 'telephone', 'mobile', 'contact', 'contacts', 'email', 'mail', 'inn']); // prettier-ignore
+const pdName = (n: string) =>
+  n
+    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z\d]+/)
+    .some((x) => PD_PART.has(x.replace(/\d+$/, '')));
+const PD_SAID = /(?:aria-label|placeholder)="[^"]*(?:имя|телефон|почт|e-?mail|контакт|инн|номер для связи|как к вам обращаться)/iu;
+function hasLeadForm(html: string, { templates = false } = {}) {
+  const live = templates ? html : html.replace(/<template\b[\s\S]*?<\/template>/g, '');
+  return [...live.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)].some(([, attrs, body = '']) => {
+    if (CONTACT.test(body)) return true;
+    if (/role="search"/.test(attrs ?? '') || /<input\b[^>]*type="search"/i.test(body)) return false;
+    const inputs = [...body.matchAll(/<input\b[^>]*>/g)]
+      .map((m) => m[0])
+      .filter((x) => !/type="(?:hidden|checkbox|radio|submit|button)"/i.test(x));
+    return inputs.some((x) => pdName(/name="([^"]*)"/.exec(x)?.[1] ?? '') || PD_SAID.test(x));
+  });
 }
 /** Эталоны форм (convert, 80 §80.4): страницы-формы T27; прочие страницы с формой — до 4 */
 const FORM_KEYS = ['T27:kontakty', 'T27:zapis-na-prosmotr', 'T27:partneram'];
 const inline = pagesFor((h) => hasLeadForm(h), etalons(FORM_KEYS), 4);
 /** Тестовые ПДн — их не должно быть в URL после отправки */
 const PII = ['9000000000', 'test@example.ru', 'Тест', encodeURIComponent('Тест')];
-/** Диалог #lead: первая страница с кнопкой формы и её шаблоном tpl-lead-{form} (convert); без шаблона — заглушка D125 */
+/**
+ * Диалог #lead: первая страница с кнопкой формы и её шаблоном tpl-lead-{form} (convert) с формой заявки — с согласиями
+ * или без: диалог, потерявший consent_pd, проверка и должна поймать (ревью r1·10.11). Без шаблона — заглушка D125
+ */
 const dialogs = new Map<string, string>();
 for (const p of distPages())
   for (const m of p.html.matchAll(/<button\b[^>]*commandfor="lead"[^>]*command="show-modal"[^>]*value="([a-z]+)"/g)) {
     const id = m[1]!;
     const tpl = new RegExp(`<template id="tpl-lead-${id}"[\\s\\S]*?</template>`).exec(p.html)?.[0] ?? '';
-    if (!dialogs.has(id) && /name="consent_pd"/.test(tpl)) dialogs.set(id, p.path);
+    if (!dialogs.has(id) && hasLeadForm(tpl, { templates: true })) dialogs.set(id, p.path);
   }
+/** Поля, по которым форма — заявка: телефон и почта (type, inputmode) и имя ПДн */
+const PD_FIELDS =
+  'input[type="tel" i], input[type="email" i], input[inputmode="tel"], input[inputmode="email"], input[name="phone"], input[name="name"], input[name="email"]';
 
 /** ИНН юрлица (10 цифр) с контрольной цифрой — тестовое значение формы partner */
 function innOf(nine: string) {
@@ -121,11 +144,16 @@ test.describe('[forms-consent] формы в stub', () => {
   test.beforeEach(({}, info) => test.skip(!['chromium-360', 'chromium-1440'].includes(info.project.name), 'chromium-360 и chromium-1440'));
   test.skip(!inline.length && !dialogs.size, 'в сборке нет форм заявки и эталонов форм (LeadForm convert — заглушка D125)');
 
-  /** Формы заявки страницы — все, включая футер (подписка): не только первая в main */
+  /** Формы заявки страницы — все, включая футер (подписка) и поиск с телефоном: не только первая в main */
   const leadForms = (page: Page) =>
     page
-      .locator('form:not([role="search"])')
-      .filter({ has: page.locator('input[type="tel"], input[name="phone"], input[type="email"], input[inputmode="tel"]') })
+      .locator('form')
+      .filter({ has: page.locator('input[type="tel" i], input[type="email" i], input[inputmode="tel"], input[inputmode="email"]') })
+      .or(
+        page
+          .locator('form:not([role="search"])')
+          .filter({ has: page.locator('input[name="phone"], input[name="name"], input[name="email"]') }),
+      )
       .filter({ visible: true });
 
   for (const { url, etalon } of inline)
@@ -152,12 +180,14 @@ test.describe('[forms-consent] формы в stub', () => {
       await btn.evaluate((b) => (b as HTMLButtonElement).click()); // кнопка может быть в баре или меню — команда та же
       const dlg = page.locator('dialog#lead');
       await expect(dlg, `${url}: диалог #lead открыт`).toBeVisible();
+      const form = dlg
+        .locator('form')
+        .filter({ has: page.locator(PD_FIELDS) })
+        .first();
+      await expect(form, `${url}: форма заявки в диалоге ${id}`).toBeVisible();
       await checkForm(
         page,
-        dlg
-          .locator('form')
-          .filter({ has: page.locator('input[name="consent_pd"]') })
-          .first(),
+        form,
         `${url} #lead ${id}`,
         id !== 'viewing', // viewing — без рекламы (ad: false, adDoc нет), прочие — с ней
       );

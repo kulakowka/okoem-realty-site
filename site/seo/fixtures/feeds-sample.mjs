@@ -1,6 +1,7 @@
 // Образцовые фиды для тестов feeds-assert: YRL realty и YML «Квартиры в ЖК» из ожиданий feedExpect() (данные data),
 // плюс файлы dist, на которые они ссылаются (страницы лотов, ЖК, посадочных и планировок, PNG планов, JPEG ЖК).
 // Гейт принимает этот вывод без ошибок — образец разметки для pages/feeds/** (data, D92). Числа — из данных.
+import { floorsRange } from '../../scripts/feeds-assert.mjs';
 import { jpeg, png } from './mini-site.mjs';
 
 const x = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -28,11 +29,16 @@ export function yrlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
           el('country', 'Россия') +
             el('region', 'Московская область') +
             (l.district ? el('district', x(l.district)) : '') +
-            el('locality-name', 'Населённый пункт') +
-            el('address', 'Адрес ЖК'),
+            el('locality-name', x(l.locality ?? 'Пестово')) +
+            el('address', x(l.address ?? 'Адрес ЖК')),
         ),
-        // продавец — застройщик очереди (50 §50.10)
-        el('sales-agent', el('phone', '+74950000000') + el('category', 'застройщик') + el('organization', x(l.organization ?? 'ООО «СЗ»'))),
+        // продавец — застройщик очереди (50 §50.10), телефон — company.phone
+        el(
+          'sales-agent',
+          el('phone', exp.company?.phone ?? '+74950000000') +
+            el('category', 'застройщик') +
+            el('organization', x(l.organization ?? 'ООО «СЗ»')),
+        ),
         el('deal-status', l.dealStatus),
         el('price', el('value', l.price) + el('currency', 'RUB')),
         el('area', el('value', l.area) + el('unit', 'кв. м')),
@@ -43,7 +49,9 @@ export function yrlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
         l.kind === 'townhouse' ? '' : el('floor', l.floor),
         l.floorsTotal ? el('floors-total', l.floorsTotal) : '',
         l.ceiling ? el('ceiling-height', l.ceiling) : '',
+        l.renovation ? el('renovation', l.renovation) : '',
         el('building-name', x(l.zhkName)),
+        el('building-section', x(l.section)),
         el('yandex-building-id', l.yandexBuildingId),
         el('yandex-house-id', l.yandexHouseId),
         el('building-state', l.buildingState),
@@ -51,11 +59,11 @@ export function yrlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
         el('image', `${site}${l.png}`, ' tag="plan"'),
         el('image', `${site}/_astro/${l.slug}-1.jpg`), // кадры своего ЖК: /_astro/{slug ЖК}-…
         el('image', `${site}/_astro/${l.slug}-2.jpg`),
-        // факты лота (площадь, этаж, ЖК) + концовка feedDescription() обычными пробелами
+        // факты лота (площадь, этаж из этажности, корпус, ЖК, вид, отделка) + концовка feedDescription() обычными пробелами
         el(
           'description',
           x(
-            `Квартира в ЖК. ${String(l.area).replace('.', ',')} м², ${l.kind === 'townhouse' ? '' : `${l.floor}-й этаж, `}ЖК «${l.zhkName}». ${l.description}`,
+            `Квартира, ${String(l.area).replace('.', ',')} м², ${l.kind === 'townhouse' ? '' : `${l.floor}-й этаж из ${l.floors}, `}${l.section.charAt(0).toLowerCase()}${l.section.slice(1)}, ЖК «${l.zhkName}». ${l.view ? `${l.view}. ` : ''}${l.finishText ? `${l.finishText}. ` : ''}${l.description}`,
           ),
         ),
       ].join(''),
@@ -108,9 +116,7 @@ export function ymlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
         ].join(''),
         ` id="${w.id}"`,
       );
-    const lo = w.floors ? Math.min(...w.floors) : 0;
-    const hi = w.floors ? Math.max(...w.floors) : 0;
-    const floors = w.townhouse ? (w.levels > 1 ? `1–${w.levels}` : '1') : lo === hi ? String(lo) : `${lo}–${hi}`;
+    const floors = w.floors ? floorsRange(w.floors) : '1';
     const rows =
       w.kind === 'group'
         ? [
@@ -136,7 +142,7 @@ export function ymlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
       ` id="${w.id}"`,
     );
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<yml_catalog date="${epoch}T00:05:00+03:00"><shop>${el('name', 'Окоём')}${el('company', 'ООО «ГК «Окоём»»')}${el('url', `${site}/`)}<categories>${cats}</categories><sets>${sets}</sets><offers>${offers.join('\n')}</offers></shop></yml_catalog>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<yml_catalog date="${epoch}T00:05:00+03:00"><shop>${el('name', x(exp.company?.brand ?? 'Окоём'))}${el('company', x(exp.company?.legal ?? 'ООО «ГК «Окоём»»'))}${el('url', `${site}/`)}<currencies><currency id="RUR" rate="1"/></currencies><categories>${cats}</categories><sets>${sets}</sets><offers>${offers.join('\n')}</offers></shop></yml_catalog>\n`;
 }
 
 /** Файлы dist под фиды: страницы (HTML-заглушки), PNG планов 2000 px, JPEG ЖК 1440 px */

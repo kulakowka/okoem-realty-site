@@ -11,7 +11,9 @@
 //  [words]      слова <main> без nav, form, dialog, template, крошек, шахматки и карточек — по таблице 50 §50.13;
 //               D94 п. 5 (шаблоны из данных) — предупреждение, остальное — ошибка; выше максимума — предупреждение.
 //               Рукописные (тело Markdown content): T03 ≥ 500 — src/content/zhk/{slug}.md, T15 ≥ 150 —
-//               src/content/pages/kvartiry/index.md; файл чужой зоны до интеграции — △
+//               src/content/pages/kvartiry/index.md; файл чужой зоны до интеграции — △. [words] и [text] страниц с текстом
+//               content (T03, T05, T05t, T15, T16 — textFileOf) без src/content или с файлом чужой зоны до интеграции — △
+//               (D112, D125)
 //  [kw-stuff]   полный H1 — ≤ 2 раз в тексте выдачи (B19: T04, T05, T05t, T15, T16) и ≤ 1 в H2 (D94 п. 6)
 //  [facet-text] у каждой строки landings.json (pages ∪ near) есть текст: landings.{tip} в src/content/zhk/{slug}.md (≥ 80 слов)
 //               или src/content/pages/kvartiry/{facet}.md (≥ 150; sdacha-{yyyy} — sdacha.md)
@@ -47,6 +49,19 @@ export const HANDWRITTEN = {
   T03: [500, (path) => `zhk/${path.split('/')[2]}.md`],
   T15: [150, () => 'pages/kvartiry/index.md'],
 };
+/**
+ * Файл текста content, без которого страница не наберёт [words] и [text] (50 §50.13, D94 п. 3): T03 — zhk/{slug}.md,
+ * T05 и T05t — тот же файл (landings.{tip}), T15 — pages/kvartiry/index.md, T16 — pages/kvartiry/{facet}.md
+ * (sdacha-{yyyy} — sdacha.md); прочие — null
+ * @param {{ t: string | null, path: string }} p
+ */
+export function textFileOf(p) {
+  if (p.t === 'T03' || p.t === 'T15') return HANDWRITTEN[p.t][1](p.path);
+  if (p.t === 'T05' || p.t === 'T05t') return HANDWRITTEN.T03[1](p.path);
+  if (p.t !== 'T16') return null;
+  const facet = p.path.split('/')[2] ?? '';
+  return `pages/kvartiry/${/^sdacha-\d{4}$/.test(facet) ? 'sdacha' : facet}.md`;
+}
 /** Пороги уникальности (06 §3.4) */
 export const GROUPS = [
   { name: 'ЖК', ts: ['T03'], min: 0.8 },
@@ -154,6 +169,21 @@ export function run(ctx, only = [], o = {}) {
   const { pages } = loadSite(ctx.dist);
   const idx = pages.filter((p) => p.ix === 'i' && p.t !== 'T29e');
   const pend = (p) => pendingOf(ctx, p.t, p.path);
+  /**
+   * pending текста (D112, D125): страница не сдана; или её текст — файл content (textFileOf), а content тексты не сдала
+   * (нет src/content) или файл чужой зоны до интеграции — [words] и [text] такой страницы △, после интеграции ✗
+   */
+  const textWait = (p) => {
+    const file = textFileOf(p);
+    if (!file) return pend(p);
+    const rel = `src/content/${file}`;
+    const owner = ctx.ownerOfFile?.(rel) ?? null;
+    return (
+      pend(p) ??
+      (!ctx.ready.content ? 'content ещё не сдала тексты' : null) ??
+      (!ctx.integrated && owner && owner !== ctx.zone ? `${owner} ещё не сдала ${rel}` : null)
+    );
+  };
 
   // [words] [kw-stuff]
   for (const p of idx) {
@@ -162,7 +192,7 @@ export function run(ctx, only = [], o = {}) {
       const n = words(mainText(p, { details: p.t !== 'T03' })).length;
       const [min, max, soft] = lim;
       if (n < min && soft) r.warn('words', p.path, `слов ${n} < ${min} (D94 п. 5)`);
-      else if (n < min) r.add('words', p.path, `слов ${n} < ${min}`, pend(p));
+      else if (n < min) r.add('words', p.path, `слов ${n} < ${min}`, textWait(p));
       if (max && n > max) r.warn('words', p.path, `слов ${n} > ${max}`);
     }
     const hw = HANDWRITTEN[p.t ?? ''];
@@ -170,12 +200,7 @@ export function run(ctx, only = [], o = {}) {
       const [need, fileOf] = hw;
       const rel = `src/content/${fileOf(p.path)}`;
       const n = handwrittenWords(join(o.contentDir, fileOf(p.path)));
-      // файл чужой зоны (content) до интеграции — △: зона страницы его не правит (D112)
-      const owner = ctx.ownerOfFile?.(rel) ?? null;
-      const wait =
-        pend(p) ??
-        (!ctx.ready.content ? 'content ещё не сдала тексты' : null) ??
-        (!ctx.integrated && owner && owner !== ctx.zone ? `${owner} ещё не сдала ${rel}` : null);
+      const wait = textWait(p); // файл чужой зоны (content) до интеграции — △: зона страницы его не правит (D112)
       if (n === null) r.add('words', p.path, `нет рукописного текста ${rel} (≥ ${need} слов, 50 §50.13)`, wait);
       else if (n < need) r.add('words', p.path, `рукописных ${n} < ${need} (${rel}, 50 §50.13)`, wait);
     }
@@ -249,7 +274,7 @@ export function run(ctx, only = [], o = {}) {
               'text',
               a.path,
               `${g.name}: копия ${b.path} — сырой текст совпал на ${Math.round((1 - rawU) * 100)} % (уникальность ${rawU.toFixed(2)})`,
-              pend(a),
+              textWait(a),
             );
             continue;
           }
@@ -257,7 +282,7 @@ export function run(ctx, only = [], o = {}) {
           if (!ca.size) continue; // своих шинглов нет: копия — выше, иначе текст — сплошь шаблон (△ выше, [words])
           const u = uniq(ca, clean.get(b.path) ?? new Set());
           report.push({ a: a.path, b: b.path, u });
-          if (u < g.min) r.add('text', a.path, `${g.name}: уникальность против ${b.path} ${u.toFixed(2)} < ${g.min}`, pend(a));
+          if (u < g.min) r.add('text', a.path, `${g.name}: уникальность против ${b.path} ${u.toFixed(2)} < ${g.min}`, textWait(a));
         }
       }
     }

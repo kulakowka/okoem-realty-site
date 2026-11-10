@@ -1,6 +1,7 @@
 // lint-content: эталоны 70 §70.9 (D105) — ловит и не трогает; области полная и узкая; src-правила и отчёт [review].
 // Здесь же qa/pdf-check (PDF — через оба линтера): scripts/qa/** по глобам — зона qa (просьба — inbox/qa.md).
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -402,5 +403,30 @@ describe('lint-content: границы словарей и регулярок (�
     expect(warn('Старт 14 ноября 2026')).toBe(1);
     expect(warn('Код 114 ноября 2026')).toBe(0);
     expect(warn('Старт 14 ноября 2026 года')).toBe(0);
+  });
+});
+
+describe('lint-content CLI: legal-review.md (ревью r1·10.11)', () => {
+  it('чужая сборка — без файла рядом с ней (и с --json --quiet); --review — по указанному пути', () => {
+    const base = mkdtempSync(join(tmpdir(), 'okoem-lc-cli-'));
+    const dist = join(base, 'zone');
+    mkdirSync(dist);
+    writeFileSync(join(dist, 'index.html'), page({ main: zhkMain('<p>Таунхаусы у воды</p>') }));
+    const SITE = fileURLToPath(new URL('..', import.meta.url));
+    const cli = (...extra: string[]) =>
+      spawnSync(process.execPath, ['scripts/lint-content.mjs', '--dist', dist, '--only', 'review', ...extra], {
+        cwd: SITE,
+        encoding: 'utf8',
+        timeout: 120_000,
+      });
+    try {
+      cli('--json', join(base, 'r.json'), '--quiet');
+      expect(existsSync(`${dist}.legal-review.md`)).toBe(false);
+      const want = join(base, 'legal-review.md');
+      cli('--review', want);
+      expect(readFileSync(want, 'utf8')).toMatch(/аунхаус/);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });

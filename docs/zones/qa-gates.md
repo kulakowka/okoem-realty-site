@@ -2,6 +2,65 @@
 
 > Гейты SPEC §6.3–6.5 по `dist`. Этап 1 — `seo-assert`, `link-graph`, `uniqueness`, `feeds-assert`, `seo-lock` (+ `[url-lock]`), образец `seo/fixtures/yml-sample.xml`, `e2e/seo/**`. Этап 2 — `lint-ads`, `lint-content`, `qa/{iptc,pdf,storage}-check`, `e2e/legal/**`. Ядро — SPEC §6.3–6.5, §7.2; модули — `50-seo.md` §50.3–§50.14, `70-legal.md` §70.3–§70.15 (D7, D11, D33, D37, D60, D62, D79–D86, D89, D90, D92–D94, D101, D105, D106). Пути — от `site/`. Порт зоны — 4412, `astro dev` — 4312.
 
+## Ревью r1 (10.11.2026): правки по `docs/reviews/zone-qa-gates-r1-{spec,adversary}.md`
+
+### Итог
+
+| Проверка | Итог |
+|---|---|
+| Незакоммиченное с 04.11 | ✅ коммит `граничные тесты живых мутантов r2` (тесты feeds-assert и uniqueness); мутант «кухня — из lotView» возвращён в `mutants.json` и убит (тест на заглушке данных, где Unit ≠ lotView: на настоящих 627 лотах значения совпадают — там мутант эквивалентный) |
+| `git merge main` | ✅ без конфликтов (27 файлов plans/core) |
+| `astro check` | ✅ 0 / 0 / 0 (345 файлов) |
+| vitest | ✅ весь проект — 77 файлов, 2 6xx ✓ · 3 skip; `feeds-assert.test.ts` — 88 ✓ за ≈ 12 с (было 78 за 34 с и FAIL на `afterAll` под нагрузкой) |
+| Мутанты | `mutants.json` 178 (было 94): + 84 ревью r1·10.11 — все убиты (`mutate.mjs --manual --grep 'r1·10.11'`); живые r2 ревью (23 из 47) — все в каталоге и убиты; эквивалентный «квиз с 8» снят (min(23, n) = min(24, n) при n ≤ 23) |
+| Прогон 6 гейтов по сборкам зон (`--zone z --root .wt/z/site`) | новых ложных ✗ нет: complex uniqueness 6 → **0** (△ «content ещё не сдала тексты»), catalog seo-assert «одна правда» PlanCard — 36 △ «заглушка lot (D125)», catalog uniqueness SG T05 3 → △; convert feeds-assert 1 425 ✗ — сборка convert старше её же рабочей копии (YRL старого генератора: «г. о.» в locality-name), lot 670 ✗ canonical — core; lint-content 2 ✗ `[d37]` у всех — core |
+| e2e по сборкам зон | convert: `legal/forms` 6 из 6 ✓ (`/kontakty/`, `/partneram/`); catalog: `legal/clones` 3 из 3 ✓ (+ `/kvartiry/?zhk=tz&rooms=2`) |
+| zone-guard qa-gates | см. «Accept» ниже |
+
+### По находкам
+
+| № | Находка | Итог |
+|---|---|---|
+| 1 | P1 uniqueness T03 без текстов content | ✅ `textFileOf()`: T03, T05, T05t (`zhk/{slug}.md`, landings), T15, T16 (`pages/kvartiry/*`, sdacha-YYYY → sdacha.md); `[words]` и `[text]` (и копия) — △ «content ещё не сдала тексты» без `src/content`, «{зона} ещё не сдала {файл}» до интеграции; своя зона (content) и интеграция — ✗. T05 добавлен сверх ревью: тот же класс (landings.{tip} — текст content) — catalog SG T05 0,54–0,59 ушли в △. Тесты: без content — △, `--zone content` — ✗ |
+| 2 | P2 «одна правда» частично | ✅ `oneTruth()` в seo-assert: asOf — Dz price «Цены на …», «на {дата}» в description с ценой, строка ЖК llms.txt; «{count} от {min} млн ₽» description — по выдаче (T03–T05t, T15, T16) и планировке (T07); hero T07 — минимум свободных планировки (soldout — нет), T08 — price лота; ZhkCard T01/T02 — «от X», `data-price`, «N в продаже», `data-count`; PlanCard где угодно — «от X» и «{freeCount} свободно» (presale — нет); llms — «{count} … в продаже от {min}». Внутри заглушки чужой зоны — △ (D125). 18 мутантов |
+| 3 | P2 `[must-link]` неполон | ✅ каркас — T16 1–6; T01 — 3 последние T22 по `date` content (равные третьей — любые); T03 — все T03 того же класса и ≥ 2 других из `<main>`, выдача или лот ЖК из `<main>` (B07); T05 — T07 типа (≥ 1), все соседние T05 ЖК, T05 типа в других ЖК, 24 лота типа; T08 — 4 похожих того же рода вне таблицы; T15/T16 — 24 ячейки (при > 8 лотах 9-я — квиз: лотов 23, 30 §30.9.1, 80 §80.3); T16 — T05 фасета по ЖК, соседние T16, T15 снят (в таблице его нет). Толкования — inbox core |
+| 4 | P2 порядок согласий | ✅ по DOM `consent_pd` → `consent_ad` → `clientConsent`; тесты на перестановку обеих пар |
+| 5 | P2 closed — 5 правил | ✅ просьба к qa исправлена (inbox qa): `--only` + h1, len, desc-all, h1-title, intent-kw, nbsp, dup, question, asset-noindex, favicon |
+| 6 | P2 входящие без ответа | ✅ floors-total ТХ = `LotView.levels` (сверяется у ТХ и квартир); buy `[words]` eskrou — ответ: весь `<main>` по 50 §50.13 (inbox buy) |
+| 7 | P2 нестабильный feeds-assert.test | ✅ образец пишется один раз в `beforeAll`, `gate()` пишет только изменённые файлы и откатывает их (`finally`); хвосты `$TMPDIR/okoem-gates-*` старше 2 дней (192) удалены |
+| 8 | P2 незакоммиченная работа | ✅ закоммичено явными путями, мутант возвращён (см. «Итог») |
+| 9 | P1 корень LeadForm — любая form | ✅ только `section.form` (то, что рисует заглушка); тест: своя `form.flt-form` зоны при заглушке LeadForm — ✗, нарушение в `section.form` — △ |
+| 10 | P1 r2 почти без тестов | ✅ все 23 живых мутанта ревью — граничные тесты и в каталоге: lint-ads (Raschet `#rassrochka`, `collapse`, `[popover]` в hiddenForNow, «ИНН», `*`, `#` в action, регистр method/formmethod), seo-assert (U+3000, каждая буква HOMO, смещение `article:*_time`, modified = published и в день эпохи, `lastmodRule` — тест на каждый шаблон), uniqueness (`COPY_MAX` 0,07 / 0,15, шаблон группы с 4 страниц, комментарий с «>», URL ссылок); тест «комментарий не считается» теперь со «>» и 40 словами |
+| 11 | P1 feeds-assert.test нестабилен | ✅ см. 7 |
+| 12 | P2 обход isLeadForm/isPdField | ✅ tel/email (type, inputmode, без регистра) — заявка всегда, и в поиске; name — по частям (`user_phone`, `clientEmail`, `contact-tel2`); aria-label и placeholder — как подпись; подписи «Номер для связи», «Как к вам обращаться», «Фамилия», «Мобильный…» — где угодно в подписи; ложных на сборках — 0 (`Номер квартиры`, `Цена от`, `hotel` — не ПДн). e2e: тот же признак, диалог — без условия `consent_pd` |
+| 13 | P2 feeds-assert 14 мутаций | ✅ YRL: XML-декларация UTF-8, теги оффера и `location`/`sales-agent` только из контракта (`<mortgage>` — ✗), region, locality-name (Project.feed.locality, без «г. о.»), address, building-section, renovation (словарь и отделка), sales-agent category и phone (`company.phone`), описание — корпус, «этаж из M», `viewLine()`, `finishLabel()`; YML: currencies RUR rate 1, `available="false"`, shop/name и shop/company. Заодно: `YML_FINISH` с ключом `design` (было `turnkey/designer` — сверка молчала) |
+| 14 | P2 seo-lock `--dist` | ✅ `resolve()` + `distMissing()`: нет сборки — ✗ и код 1 (как у прочих гейтов), абсолютный путь берётся; тест CLI |
+| 15 | P2 владелец заглушки | ✅ заглушка — файл, где стоит метка зоны-владельца по zones.json (≠ своей); TODO третьей зоны в настоящем компоненте — не заглушка. `STUB_ROOTS`/`loadStubs`/`stubOf` переехали в seo-assert (общая библиотека; lint-ads реэкспортирует) — их видит и «одна правда» |
+| 16 | P2 цена в `<template>` | ✅ `clones.spec`: + T15q `/kvartiry/?zhk=tz&rooms=2` — клоны `tpl-lot-tile` после фильтра (только карточки лотов: ZhkCard там SSR, их проверяет lint-ads) |
+| 17 | P2 consent.spec по позиции | ✅ «Принять»/«Принять все» и «Отклонить»/«Только обязательные» — `getByRole('button', {name})` |
+| 18 | P2 checkJson молчит | ✅ нечитаемый `_astro/*.json` — ✗ `[concept]` «клиентский JSON не разобран» |
+| 19 | P2 грязная копия | ✅ см. 8 |
+| 20 | P2 мелочи | ✅ `lint-content` пишет legal-review.md только своей сборки (`dist-report/`) или по `--review`; 11 `.builds/*.legal-review.md` удалены. «Этажи» ТХ — общая формула генератора data (этаж + уровни − 1), D запрошен у core |
+
+### Решения (r1·10.11)
+
+1. **Тексты content — pending и у T05/T05t** (сверх ревью): landings.{tip} — текст content (D94 п. 3), без него зона страницы `[words]`/`[text]` не исправит (D112, D125).
+2. **«24 лота» T15/T16 = 24 ячейки**: 9-я — квиз при > 8 лотах (30 §30.9.1, 80 §80.3) — лотов 23; T04/T05 — 24. **«2–3 T03 того же класса»** — все того же класса + всего ≥ 2 других (у класса в легенде ≤ 1 соседа). **«Соседние»** — все соседи. Ждут D (inbox core).
+3. **«Этажи» строки-планировки** — этажи, занятые свободными лотами (общая формула с генератором data), вместо своего «1–{levels}» для ТХ.
+4. **seo-lock без сборки** — код 1, как у остальных гейтов (ревью предлагало 2: у гейтов 2 — только опечатки флагов).
+5. **[forms-consent] lead** — e2e и lint-ads по одному признаку формы заявки.
+
+### Входящие (ревью r1·10.11)
+
+- **data r3 — floors-total ТХ:** сделано (6), inbox data — новые сверки фида.
+- **ревью buy r2 — `[words]` eskrou по `.way-article`:** отклонено: 50 §50.13 — весь `<main>` без перечисленного, выше максимума — △; иначе — D через core (inbox buy).
+- **complex — `[ai-badge]` по `kind: build` (× 2):** сделано с r2: «ИИ-изображение…» — у кадров `kind: build`, рендеры меню — «Визуализация · ИИ»; `.builds/complex` T11 × 2, T24 — 0 ✗ (inbox complex).
+- **core r2 — метки, футер, DemoBar:** гейты совместимы: полная метка в разметке + «ИИ» CSS проходит; Telegram в колонке «Связь» гейт не ждёт; `[demo-first]` — только при `site.demo`.
+- **core — `[latin]` по id кадра в `og.config.mjs`:** не воспроизводится: `lint-content --src` читает только `src/` (286 файлов, 0 ✗).
+- **ревью convert r1 — forms.spec `/kontakty/`, `/partneram/`:** сделано в r2 (`fillRequired` по наличным полям, ИНН с контрольной цифрой); по `.builds/convert` 6 из 6 ✓ (inbox convert).
+- **оркестратор — прерванный запуск:** незакоммиченное закоммичено, мутант возвращён.
+- **Отправлено:** qa (шаг 7 seo-mode, `--grep` мутантов, seo-lock), core (D: «Этажи», толкования `[must-link]`, `[words]` до content), buy, data, complex, convert.
+
 ## Ревью r2 (04.11.2026): правки по `docs/reviews/zone-qa-gates-r2-{spec,adversary}.md`
 
 ### Итог

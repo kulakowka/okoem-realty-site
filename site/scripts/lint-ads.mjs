@@ -34,6 +34,7 @@ import {
   importFrom,
   internalPath,
   loadContext,
+  loadStubs,
   loadSite,
   normalize,
   oneHits,
@@ -41,6 +42,7 @@ import {
   parseXml,
   pendingOf,
   siteFooter,
+  stubOf,
   walkJson,
   xtext,
 } from './seo-assert.mjs';
@@ -48,6 +50,8 @@ import {
 // ═════════ нормализация и регулярки 70 §70.8 — в seo-assert.mjs (общая библиотека гейтов, без цикла импортов) ═════════
 
 export { AD_RE, AD_WHITELIST, LB as B, RB as E, ONE_PRICE_RE, PRICE_RE, adHits, around, hits, normalize, oneHits } from './seo-assert.mjs';
+// заглушки D125 — в общей библиотеке: их видят и lint-ads, и «одна правда» seo-assert (PlanCard, ZhkCard)
+export { STUB_ROOTS, loadStubs, stubOf } from './seo-assert.mjs';
 
 /** Коды lint-ads (--only сверяется с ними); pdf-* и правила lint-content — PDF через qa/pdf-check */
 export const CODES = ['ad', 'one-price', 'ad-dom', 'offers', 'legal-zhk', 'price-attr', 'concept', 'concept-totals', 'presale', 'built', 'forms-consent', 'forms-no-pii-url', 'demo-first', 'ai-badge', 'ai-alt', 'demo-links', 'agent', 'pdf-size', 'pdf-footer', 'pdf-meta', 'pdf-noindex', 'pdf-docs', 'pdf-tools', 'ban', 'ctx', 'd37', 'review', 'latin', 'caps', 'bang', 'yo', 'date-text']; // prettier-ignore
@@ -515,10 +519,21 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Мессенджеры D84: MAX, ВК (vk.me и vk.com), Telegram; шаринг — SHARE */
 const DEMO_LINK = /^tg:|(?:^|\/\/|\.)(?:max\.ru|vk\.me|vk\.com|t\.me|telegram\.me)\//i;
 const SHARE = /(?:t|telegram)\.me\/share\/url|vk\.com\/share\.php/i;
-/** Поля ПДн формы заявки (152-ФЗ): телефон, почта, имя, ИНН — по name, type, autocomplete, inputmode и подписи */
-const PD_NAME =
-  /^(?:name|first-?name|last-?name|surname|fio|full-?name|phone(?:[-_]?number)?|tel(?:ephone)?|mobile|contact|e-?mail|mail|inn|client(?:Name|Phone))$/i;
-const PD_LABEL = /^(?:ваше\s+|ваш\s+)?(?:имя|фио|телефон|номер телефона|e-?mail|почта|электронная почта|контакт\p{L}*|инн)(?![\p{L}])/iu;
+/**
+ * Поля ПДн формы заявки (152-ФЗ): телефон, почта, имя, ИНН — по name, type, autocomplete, inputmode, подписи, aria-label и
+ * placeholder. name — по частям (user_phone, clientName, contact-email: части через -, _, ., [] и смену регистра)
+ */
+const PD_PART = new Set(['name', 'firstname', 'lastname', 'surname', 'fio', 'fullname', 'phone', 'phonenumber', 'tel', 'telephone', 'mobile', 'contact', 'contacts', 'email', 'mail', 'inn']); // prettier-ignore
+/** @param {string} name */
+export const pdName = (name) =>
+  name
+    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z\d]+/)
+    .some((x) => PD_PART.has(x.replace(/\d+$/, '')));
+/** Подпись поля ПДн — слово где угодно в подписи: «Ваш телефон», «Номер для связи», «Как к вам обращаться» */
+const PD_LABEL =
+  /(?<![\p{L}])(?:имя|фио|фамилия|отчество|телефон\p{L}*|номер (?:для связи|телефона|мобильного)|мобильн\p{L}*|e-?mail|почт\p{L}*|электронн\p{L}* почт\p{L}*|контакт\p{L}*|инн|как (?:к вам )?(?:вас )?(?:обращаться|зовут))(?![\p{L}])/iu;
 /** <label for> документа по id — один проход на документ */
 const labelsFor = new WeakMap();
 /** Подпись поля: обёртка <label> или <label for=id> в документе */
@@ -535,73 +550,48 @@ const labelOf = (x) => {
   }
   return m.get(x.attrs.id) ?? null;
 };
+/** Поле телефона или почты по type или inputmode: такая форма — заявка всегда, и в поиске */
+export const isContactField = (x) =>
+  (x.tag === 'input' && /^(?:tel|email)$/i.test(x.attrs.type ?? '')) ||
+  ((x.tag === 'input' || x.tag === 'textarea') && /^(?:tel|email)$/i.test(x.attrs.inputmode ?? ''));
 export const isPdField = (x) => {
   if (x.tag !== 'input' && x.tag !== 'textarea') return false;
   const type = (x.attrs.type ?? '').toLowerCase();
   if (x.tag === 'input' && ['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset', 'search', 'range', 'file'].includes(type))
     return false;
-  if (/^(?:tel|email)$/.test(type) || /^(?:tel|email)$/i.test(x.attrs.inputmode ?? '')) return true;
-  if (PD_NAME.test(x.attrs.name ?? '')) return true;
-  if (/^(?:name|given-name|family-name|tel|email)\b/.test(x.attrs.autocomplete ?? '')) return true;
+  if (isContactField(x)) return true;
+  if (pdName(x.attrs.name ?? '')) return true;
+  if (/^(?:name|given-name|family-name|additional-name|tel|email)\b/i.test(x.attrs.autocomplete ?? '')) return true;
   const label = labelOf(x);
-  return (
-    !!label &&
-    PD_LABEL.test(
-      normalize(
-        textSegments(label)
-          .filter((s) => !s.vh)
-          .map((s) => s.text)
-          .join(' '),
-      ),
-    )
-  );
+  const said = [
+    label &&
+      textSegments(label)
+        .filter((s) => !s.vh)
+        .map((s) => s.text)
+        .join(' '),
+    x.attrs['aria-label'],
+    x.attrs.placeholder,
+  ];
+  return said.some((t) => !!t && PD_LABEL.test(normalize(t)));
 };
-/** Форма заявки: поля ПДн, lead или consent_*; поиск (role=search, input[type=search]) — нет */
+/**
+ * Форма заявки: поле телефона или почты (type, inputmode) — всегда; иначе поля ПДн, lead или consent_*, кроме поиска
+ * (role=search, input[type=search]): исключение «поиск» на телефон и почту не действует
+ */
 export const isLeadForm = (f) =>
   f.tag === 'form' &&
-  f.attrs.role !== 'search' &&
-  !find(f, (x) => x.tag === 'input' && x.attrs.type === 'search') &&
-  !!find(f, (x) => isPdField(x) || (x.tag === 'input' && (x.attrs.name === 'lead' || /^consent_/.test(x.attrs.name ?? ''))));
+  (!!find(f, isContactField) ||
+    (f.attrs.role !== 'search' &&
+      !find(f, (x) => x.tag === 'input' && (x.attrs.type ?? '').toLowerCase() === 'search') &&
+      !!find(f, (x) => isPdField(x) || (x.tag === 'input' && (x.attrs.name === 'lead' || /^consent_/.test(x.attrs.name ?? ''))))));
+/** Порядок согласий в форме (70 §70.10.2): ПДн, реклама, клиент */
+const CONSENT_ORDER = ['consent_pd', 'consent_ad', 'clientConsent'];
 /** Подписи согласий 70 §70.10.3 (D86) побуквенно после нормализации; clientConsent — с именем агента */
 export const CONSENT_TEXT = {
   consent_pd: () => 'Даю согласие на обработку персональных данных',
   consent_ad: () => 'Даю согласие получать рекламу и предложения по телефону, в СМС, письмах и мессенджере',
   clientConsent: (agent) => `Клиент разрешил передать его имя и телефон ${agent} для фиксации`,
 };
-
-/**
- * Корни компонентов §7.3 Г, которые рисуют чужие зоны (D125): нарушение внутри заглушки (файл с меткой §7.4 «TODO» + «(z)» в --root)
- * зона-сдатчик своим кодом не исправит — △ «заглушка z», на интеграции — ✗
- */
-export const STUB_ROOTS = [
-  { file: 'src/components/zhk/ZhkCard.astro', is: (x) => hasClass(x, 'zhk-card') },
-  { file: 'src/components/lot/PlanCard.astro', is: (x) => hasClass(x, 'plan-card') },
-  { file: 'src/components/catalog/LotCard.astro', is: (x) => hasClass(x, 'lot-card') },
-  { file: 'src/components/buy/Raschet.astro', is: (x) => x.tag === 'section' && /^(?:raschet|rassrochka)$/.test(x.attrs.id ?? '') },
-  { file: 'src/components/forms/LeadForm.astro', is: (x) => x.tag === 'form' || (x.tag === 'section' && hasClass(x, 'form')) },
-];
-/**
- * Заглушки чужих зон в рабочей копии root: файл из STUB_ROOTS с меткой §7.4 зоны z ≠ zone
- * @param {string} [root]
- * @param {string} [zone]
- * @returns {{ file: string, owner: string, is: (x: any) => boolean }[]}
- */
-export function loadStubs(root = SITE_DIR, zone = undefined) {
-  const out = [];
-  for (const s of STUB_ROOTS) {
-    const f = join(root, s.file);
-    if (!existsSync(f)) continue;
-    const owner = [...readFileSync(f, 'utf8').matchAll(/TODO\(([a-z][a-z-]*)\)/g)].map((m) => m[1]).find((z) => z !== zone);
-    if (owner) out.push({ ...s, owner });
-  }
-  return out;
-}
-/** Причина △ для узла внутри заглушки или null */
-export function stubOf(node, stubs) {
-  if (!node || !stubs?.length) return null;
-  for (const s of stubs) if (closest(node, s.is)) return `заглушка ${s.owner} (D125, ${s.file.replace('src/components/', '')})`;
-  return null;
-}
 
 /** Правила одной страницы */
 export function checkPage(p, ctx, r) {
@@ -979,6 +969,10 @@ function formsConsent(p, ctx, add) {
       if (want && (b.attrs.name !== 'clientConsent' || agent) && normalize(got) !== normalize(want))
         E(`подпись ${b.attrs.name} «${got || '—'}» ≠ «${want}» (70 §70.10.3, D86)`);
     }
+    // порядок по DOM — ПДн, реклама, клиент (70 §70.10.2)
+    const order = findAll(f, (x) => x.tag === 'input' && CONSENT_ORDER.includes(x.attrs.name ?? '')).map((x) => x.attrs.name);
+    const want = CONSENT_ORDER.filter((n) => order.includes(n));
+    if (order.join() !== want.join()) E(`порядок согласий ${order.join(' → ')} ≠ ${want.join(' → ')} (ПДн, реклама, клиент — 70 §70.10.2)`);
     const pd = boxes.find((b) => b.attrs.name === 'consent_pd');
     const ad = boxes.find((b) => b.attrs.name === 'consent_ad');
     if (pd && !has(pd, 'required')) E('consent_pd без required');
@@ -1202,7 +1196,9 @@ export function checkJson(ctx, files, r) {
     let j;
     try {
       j = JSON.parse(readFileSync(join(ctx.dist, f), 'utf8'));
-    } catch {
+    } catch (e) {
+      // нечитаемый JSON: concept и presale в нём не найти — сборка битая, молча не пропускаем
+      r.add('concept', `/${f}`, `клиентский JSON не разобран (${String(e?.message ?? e).slice(0, 80)}) — concept и presale не проверить`);
       continue;
     }
     const seen = { concept: new Set(), presale: new Set() };

@@ -194,9 +194,17 @@ describe('link-graph', () => {
     const lotPage = (inner: string) =>
       page({ path: LOT, title: 'Студия № 101 · демо', h1: 'Студия № 101', main: `<p><a href="${PLAN}">Планировка</a></p>${inner}` });
     const run1 = (inner: string) =>
-      gate((f) => (f['zhk/tihiy-zaton/kvartira/k4-101/index.html'] = lotPage(inner)), { pubs }).errors.filter((e) =>
-        e.startsWith('[must-link]'),
-      );
+      gate(
+        (f) => {
+          f['zhk/tihiy-zaton/kvartira/k4-101/index.html'] = lotPage(inner);
+          // B07 ЖК ведёт к лотам (D85 п. 4)
+          f['zhk/tihiy-zaton/index.html'] = String(f['zhk/tihiy-zaton/index.html']).replace(
+            '</main>',
+            `<p><a href="${LOT}">Студия № 101</a></p></main>`,
+          );
+        },
+        { pubs },
+      ).errors.filter((e) => e.startsWith('[must-link]'));
     const rows = (n: number) =>
       `<table>${sib
         .slice(0, n)
@@ -320,5 +328,151 @@ describe('link-graph: границы глубины 50 §50.12 (мутанты r
     const T = '/zhk/tihiy-zaton/kvartira/k4-101/';
     expect(depthErr(T, 4)).toEqual([]);
     expect(depthErr(T, 5)).toEqual([`[depth] ${T}: 5 клика от / (> 4)`]);
+  });
+});
+
+describe('link-graph: [must-link] по таблице 50 §50.12 (ревью r1·10.11)', () => {
+  const lotsTz = Array.from({ length: 30 }, (_, i) => `/zhk/tz/kvartira/k1-${i + 1}/`);
+  const lotsOy = Array.from({ length: 5 }, (_, i) => `/zhk/oy/kvartira/k1-${i + 1}/`);
+  const th = ['/zhk/sg/taunhaus/t1-1/', '/zhk/sg/taunhaus/t2-1/'];
+  const P = (path: string, t: string, ctx: Record<string, unknown> = {}, ix = 'i') => [path, { ...pub(path, t, ix), ctx }] as const;
+  const pubs = new Map<string, { path: string; t: string; ix: string; canonical: string; label: string; ctx: Record<string, unknown> }>([
+    P('/zhk/tz/', 'T03', { zhk: 'tz' }),
+    P('/zhk/oy/', 'T03', { zhk: 'oy' }),
+    P('/zhk/sg/', 'T03', { zhk: 'sg' }),
+    P('/zhk/sl/', 'T03', { zhk: 'sl' }),
+    P('/zhk/tz/kvartiry/', 'T04', { zhk: 'tz' }),
+    P('/zhk/tz/kvartiry/studii/', 'T05', { zhk: 'tz', facet: 'studii' }),
+    P('/zhk/tz/kvartiry/2-komnatnye/', 'T05', { zhk: 'tz', facet: '2-komnatnye' }),
+    P('/zhk/oy/kvartiry/studii/', 'T05', { zhk: 'oy', facet: 'studii' }),
+    P('/zhk/sg/kvartiry/2-komnatnye/', 'T05', { zhk: 'sg', facet: '2-komnatnye' }),
+    P('/zhk/tz/planirovki/studiya-36m/', 'T07', { zhk: 'tz', plan: 'tz-studiya-36m' }),
+    P('/zhk/tz/planirovki/3e-62m/', 'T07', { zhk: 'tz', plan: 'tz-3e-62m' }),
+    P('/kvartiry/', 'T15'),
+    P('/kvartiry/studii/', 'T16', { facet: 'studii' }),
+    P('/kvartiry/gotovye/', 'T16', { facet: 'gotovye' }),
+    P('/kvartiry/sdacha-2027/', 'T16', { facet: 'sdacha-2027' }),
+    ...['a', 'b', 'c', 'd', 'e'].map((x) => P(`/novosti/${x}/`, 'T22', { news: x })),
+    ...[...lotsTz, ...lotsOy].map((x) => P(x, 'T08', {}, 'c')),
+    ...th.map((x) => P(x, 'T08t', {}, 'c')),
+  ]);
+  const data = {
+    // лоты в продаже: студии ТЗ — 10, всего — все опубликованные; sdacha-2027 — 3 (≤ 8 — квиза нет)
+    lotPaths: (q: { projectId?: string; facet?: string; kind?: string }) =>
+      q.facet === 'studii'
+        ? q.projectId === 'tz'
+          ? lotsTz.slice(0, 10)
+          : [...lotsTz.slice(0, 10), ...lotsOy]
+        : q.facet === 'sdacha-2027'
+          ? lotsOy.slice(0, 3)
+          : q.facet === 'nope'
+            ? null
+            : [...lotsTz, ...lotsOy, ...th],
+    planTip: (id: string) => (id.includes('studiya') ? 'studii' : '2-komnatnye'),
+    zhkClass: (slug: string) => ({ tz: 'business_plus', sg: 'business_plus', oy: 'business', sl: 'premium' })[slug] ?? null,
+    newsDate: (path: string) =>
+      ({
+        '/novosti/a/': '2026-10-01',
+        '/novosti/b/': '2026-10-28',
+        '/novosti/c/': '2026-10-20',
+        '/novosti/d/': '2026-10-20',
+        '/novosti/e/': '2026-10-30',
+      })[path] ?? null,
+  };
+  const rule = (t: string, path: string, zhk?: string) =>
+    Object.fromEntries(
+      mustLinks({ t, path, params: zhk ? { zhk, tip: path.split('/')[4] } : {} } as never, pubs as never, data).map((x) => [x.what, x]),
+    );
+  it('каркас: T16 — хотя бы одна (≤ 6 — отдельной проверкой)', () => {
+    expect(chromeLinks(pubs as never).find((x: { what: string }) => x.what === 'T16 (1–6)')).toMatchObject({ min: 1 });
+    const r = gate(undefined, { pubs: goodPubs().set('/kvartiry/studii/', pub('/kvartiry/studii/', 'T16')) });
+    expect(r.errors.filter((e) => e.includes('T16 (1–6)'))).toEqual(
+      ['/', '/zhk/', '/zhk/tihiy-zaton/'].map((x) => `[must-link] ${x}: каркас без T16 (1–6)`),
+    );
+  });
+  it('T01: 3 последние T22 по дате публикации; равные третьей — любые', () => {
+    const r = rule('T01', '/');
+    expect(r['3 последние T22 (новее третьей)'].paths).toEqual(['/novosti/e/', '/novosti/b/']);
+    expect(r['3 последние T22']).toMatchObject({ paths: ['/novosti/e/', '/novosti/b/', '/novosti/c/', '/novosti/d/'], min: 3 });
+  });
+  it('T03: все T03 того же класса и ≥ 2 других — из <main>; лоты ЖК (B07) — выдача или лот', () => {
+    const r = rule('T03', '/zhk/tz/', 'tz');
+    expect(r['T03 того же класса']).toMatchObject({ paths: ['/zhk/sg/'], min: 1, areas: new Set(['main']) });
+    expect(r['2–3 других T03']).toMatchObject({ min: 2, areas: new Set(['main']) });
+    expect(r['лоты ЖК (B07, D85 п. 4)'].paths[0]).toBe('/zhk/tz/kvartiry/');
+    expect(rule('T03', '/zhk/oy/', 'oy')['T03 того же класса']).toBeUndefined(); // единственный своего класса
+  });
+  it('T05: T07 типа, соседние T05 ЖК, T05 типа в других ЖК, 24 лота типа', () => {
+    const r = rule('T05', '/zhk/tz/kvartiry/studii/', 'tz');
+    expect(r['T07 типа']).toMatchObject({ paths: ['/zhk/tz/planirovki/studiya-36m/'], min: 1 });
+    expect(r['соседние T05'].paths).toEqual(['/zhk/tz/kvartiry/2-komnatnye/']);
+    expect(r['T05 типа в других ЖК'].paths).toEqual(['/zhk/oy/kvartiry/studii/']);
+    expect(r['24 лота типа']).toMatchObject({ min: 10 });
+    expect(rule('T05', '/zhk/tz/kvartiry/2-komnatnye/', 'tz')['T05 типа в других ЖК'].paths).toEqual(['/zhk/sg/kvartiry/2-komnatnye/']);
+  });
+  it('T08: 4 похожих того же рода вне таблицы; у ТХ пул — таунхаусы', () => {
+    const r = rule('T08', lotsTz[0], 'tz');
+    expect(r['4 похожих']).toMatchObject({ min: 4 });
+    expect(r['4 похожих'].paths).not.toContain(lotsTz[0]);
+    expect(r['4 похожих'].paths.some((x: string) => x.includes('/taunhaus/'))).toBe(false);
+    expect(rule('T08t', th[0], 'sg')['4 похожих']).toMatchObject({ paths: [th[1]], min: 1 });
+  });
+  it('T15, T16: 24 ячейки — при > 8 лотах 9-я квиз (лотов 23), иначе все; T16 — T05 фасета по ЖК и соседние T16', () => {
+    expect(rule('T15', '/kvartiry/')['24 ячейки выдачи (лоты)'].min).toBe(23);
+    const t16 = rule('T16', '/kvartiry/studii/');
+    expect(t16['24 ячейки выдачи (лоты)'].min).toBe(15);
+    expect(t16['T05 фасета по ЖК'].paths).toEqual(['/zhk/tz/kvartiry/studii/', '/zhk/oy/kvartiry/studii/']);
+    expect(t16['соседние T16'].paths).toEqual(['/kvartiry/gotovye/', '/kvartiry/sdacha-2027/']);
+    expect(t16.T15).toBeUndefined(); // T15 — крошки, в таблице для T16 его нет
+    expect(rule('T16', '/kvartiry/sdacha-2027/')['24 ячейки выдачи (лоты)'].min).toBe(3);
+  });
+  it('[must-link] по сайту: T03 — другие ЖК только из <main> (каркас не в счёт); похожие лота — вне таблицы', () => {
+    const pubs2 = goodPubs().set('/zhk/sg/', { ...pub('/zhk/sg/', 'T03'), ctx: { zhk: 'sg' } });
+    const r = gate(
+      (f) => {
+        f['zhk/sg/index.html'] = page({ path: '/zhk/sg/', title: 'ЖК · демо', h1: 'ЖК «Сосновая гряда»', main: `<p>${prose(50, 3)}</p>` });
+        f['zhk/tihiy-zaton/index.html'] = String(f['zhk/tihiy-zaton/index.html']).replace(
+          '</footer>',
+          '<a href="/zhk/sg/">Сосновая гряда</a></footer>',
+        );
+      },
+      {
+        pubs: pubs2,
+        data: { zhkClass: (s: string) => (s === 'tihiy-zaton' || s === 'sg' ? 'business_plus' : null), zhk: () => null } as never,
+      },
+    );
+    expect(r.errors.filter((e) => e.startsWith('[must-link] /zhk/tihiy-zaton/'))).toEqual([
+      '[must-link] /zhk/tihiy-zaton/: T03 того же класса: 0 из 1 (/zhk/sg/)',
+      '[must-link] /zhk/tihiy-zaton/: 2–3 других T03: 0 из 1 (/zhk/sg/)',
+    ]);
+  });
+});
+
+describe('link-graph: «4 похожих» лота — вне таблицы «на других этажах» (ревью r1·10.11)', () => {
+  it('ссылки только в таблице — ✗; блок «Похожие» вне таблицы — ✓', () => {
+    const PLAN = '/zhk/tihiy-zaton/planirovki/3e-72m/';
+    const LOT = '/zhk/tihiy-zaton/kvartira/k4-101/';
+    const sib = Array.from({ length: 6 }, (_, i) => `/zhk/tihiy-zaton/kvartira/k4-${110 + i}/`);
+    const pubs = goodPubs({ lots: true });
+    for (const x of sib) pubs.set(x, { path: x, t: 'T08', ix: 'c', canonical: PLAN, label: x, ctx: {} });
+    const a = (xs: string[]) => xs.map((x) => `<a href="${x}">Кв.</a>`).join('');
+    const similar = (inner: string) =>
+      gate(
+        (f) => {
+          f['zhk/tihiy-zaton/kvartira/k4-101/index.html'] = page({
+            path: LOT,
+            title: 'Студия № 101 · демо',
+            h1: 'Студия № 101',
+            main: `<p><a href="${PLAN}">Планировка</a></p><table><tr><td>${a(sib.slice(0, 4))}</td></tr></table>${inner}`,
+          });
+          f['zhk/tihiy-zaton/index.html'] = String(f['zhk/tihiy-zaton/index.html']).replace(
+            '</main>',
+            `<p><a href="${LOT}">Студия № 101</a></p></main>`,
+          );
+        },
+        { pubs, data: { lotPaths: () => [LOT, ...sib], zhk: () => null } as never },
+      ).errors.filter((e) => e.includes('похожих'));
+    expect(similar('')).toEqual([`[must-link] ${LOT}: 4 похожих: 0 из 4 (${sib.slice(0, 3).join(' ')} …)`]);
+    expect(similar(`<section class="similar">${a(sib.slice(2, 6))}</section>`)).toEqual([]);
   });
 });

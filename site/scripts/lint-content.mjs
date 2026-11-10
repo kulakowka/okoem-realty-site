@@ -2,7 +2,7 @@
 // Линт контента (SPEC §6.5, 70 §70.9, D7, D37, D105): запрет-лист 08 §2.8 и 01 §6, словарь D37, латиница, «ё», «!», капс
 // — по dist; литералы цен, сроков и дат легенды, «одна правда» легенды — по src. usage:
 //   node scripts/lint-content.mjs [--dist dist-audit] [--zone <z>] [--root <site/>] [--review f.md] [--only …] [--json f]
-//                                 [--quiet]                                    — dist; legal-review.md — рядом с --dist
+//                                 [--quiet]                                    — dist; legal-review.md — своей сборки или --review
 //   node scripts/lint-content.mjs --src [--root <site/>] [--only …]             — src (verify, шаг 2)
 // Области (70 §70.9): полная — как lint-ads, но с [data-ad] ([ban] [ctx] [d37] [review]); узкая — видимый текст, alt,
 //   title, aria-label, placeholder, description, og:title, og:description, og:image:alt, JSON-LD name·headline·
@@ -388,13 +388,10 @@ async function main() {
   }
   const o = gateOptions(args);
   if (distMissing('lint-content', o.dist)) return 1;
-  // legal-review.md — своей сборки (dist-report/), чужой — рядом с ней: прогоны по зонам не перетирают друг друга
+  // legal-review.md — своей сборки (dist-report/) или по явному --review; рядом с чужой сборкой гейт ничего не пишет
+  // (проверяющий гейт без побочных файлов, ревью r1·10.11)
   const own = o.dist === resolve(SITE_DIR, 'dist-audit') || o.dist === resolve(SITE_DIR, process.env.OUT_DIR ?? 'dist-audit');
-  const reviewFile = args.review
-    ? resolve(String(args.review))
-    : own
-      ? join(SITE_DIR, 'dist-report/legal-review.md')
-      : `${o.dist}.legal-review.md`;
+  const reviewFile = args.review ? resolve(String(args.review)) : own ? join(SITE_DIR, 'dist-report/legal-review.md') : null;
   const ctx = { ...(await loadContext({ ...o, data: false })), root: o.root, reviewFile };
   const res = await run(ctx, o.only);
   return finish('lint-content', res, args, `${res.pages} страниц, ${res.files} файлов`);
