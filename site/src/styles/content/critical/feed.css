@@ -2,7 +2,7 @@
    первая карточка ≥ 64em — на 2 колонки и строго крупнее прочих (LCP, D113), раскладка — `leadLayout()` в articles.ts:
    `wide` — 2 колонки × 1 ряд (кадр и текст рядом), `block` — 2 × 2 (текст над кадром, кадр тянется до высоты двух
    соседних карточек: заголовок — в первом экране и на 1280 × 800), `row` — во всю ширину (кадр на 2 колонки, текст в
-   третьей). Плитка и строка NewsCard и правило «без сироты» 37.5–64em — в site.css.
+   третьей). Плитка и строка NewsCard и правило «без сироты» 37.5–64em — в site.css; рубрика выбрана — без сироты здесь.
    Порядок слоёв — первой строкой: на /novosti/ импорт страницы встаёт в инлайн раньше reset.css каркаса (Base — внутри
    NewsPage), и без неё components оказался бы слабее reset (60 §60.7; так же critical/listing.css catalog). */
 @layer reset, tokens, base, layout, components, utilities;
@@ -110,6 +110,35 @@
     .news-feed:has([name='rubrika']:not([value='all']):checked) .news-list > * > .news-card.news-card {
       --nc-cols: minmax(0, 1fr);
     }
+    /* …без сироты (30 §30.20 п. 9): последняя видимая на нечётном месте рубрики — строкой во всю ширину, кадр — в своей
+       колонке (ширина кадра = плитке, `NEWS_TILE` sizes верны), текст рядом. «Компания · 1», «Продажи · 3» */
+    .news-feed:has([value='construction']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--construction):nth-child(odd of .news-list__item--construction),
+    .news-feed:has([value='sales']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--sales):nth-child(odd of .news-list__item--sales),
+    .news-feed:has([value='company']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--company):nth-child(odd of .news-list__item--company) {
+      grid-column: 1 / -1;
+    }
+    .news-feed:has([value='construction']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--construction):nth-child(odd of .news-list__item--construction)
+      > .news-card.news-card,
+    .news-feed:has([value='sales']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--sales):nth-child(odd of .news-list__item--sales)
+      > .news-card.news-card,
+    .news-feed:has([value='company']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--company):nth-child(odd of .news-list__item--company)
+      > .news-card.news-card {
+      --nc-cols: repeat(2, minmax(0, 1fr));
+      align-items: center;
+      column-gap: var(--gutter);
+    }
   }
 
   @media (width >= 64em) {
@@ -192,6 +221,36 @@
       font-size: var(--fs-sm);
       line-height: var(--lh-sm);
       -webkit-line-clamp: 2;
+    }
+    /* …без сироты: одна в последнем ряду (3n + 1 видимых, «Компания · 1») — строкой во всю ширину, кадр в одну колонку
+       (= плитке, sizes верны), текст — в двух */
+    .news-feed:has([value='construction']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--construction):nth-child(3n + 1 of .news-list__item--construction),
+    .news-feed:has([value='sales']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--sales):nth-child(3n + 1 of .news-list__item--sales),
+    .news-feed:has([value='company']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--company):nth-child(3n + 1 of .news-list__item--company) {
+      grid-column: 1 / -1;
+    }
+    .news-feed:has([value='construction']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--construction):nth-child(3n + 1 of .news-list__item--construction)
+      .news-card.news-card,
+    .news-feed:has([value='sales']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--sales):nth-child(3n + 1 of .news-list__item--sales)
+      .news-card.news-card,
+    .news-feed:has([value='company']:checked)
+      .news-list
+      > :nth-last-child(1 of .news-list__item--company):nth-child(3n + 1 of .news-list__item--company)
+      .news-card.news-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      align-items: center;
+      column-gap: var(--gutter);
     }
     .news-sub__inner {
       display: grid;

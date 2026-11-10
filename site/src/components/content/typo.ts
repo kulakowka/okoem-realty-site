@@ -16,6 +16,19 @@ export const glueNames = (s: string): string =>
     !open !== !close ? m : `«${open ?? ''}${name.replace(/ /g, '\u00a0')}${close ?? ''}»`,
   );
 
+/**
+ * Номер документа — цифры через ≥ 2 дефиса, в конце может быть буква: «50-00-000003-2026», «25-67381-01850-Р». Дефис
+ * обычный (U+2011 ломал бы копирование номера в поиск реестра), перенос запрещает `.nowrap` (SPEC §6.7)
+ */
+export const DOC_CODE = /(?<![\p{L}\d-])\d+(?:-\d+){2,}(?:-\p{Lu}+)?(?![\p{L}\d]|-[\p{L}\d])/gu;
+
+/** Номера документов в тексте HTML → `<span class="nowrap">` (теги и атрибуты не трогаем) */
+export const nowrapCodes = (html: string): string =>
+  html
+    .split(/(<[^>]*>)/)
+    .map((part) => (part.startsWith('<') ? part : part.replace(DOC_CODE, '<span class="nowrap">$&</span>')))
+    .join('');
+
 /** tp() видимой строки + склейка имён: заголовки, подписи кнопок, ячейки таблиц */
 export const tpv = (s: string | undefined | null): string => glueNames(tp(s));
 

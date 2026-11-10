@@ -42,7 +42,7 @@
     font-size: var(--fs-lead);
     line-height: var(--lh-lead);
   }
-  /* Статья: разделы H2 с якорем (оглавление) — с линией сверху; таблицы — ниже, «Таблицы текстов» (T23a, T28d) */
+  /* Статья: разделы H2 с якорем (оглавление) — с линией сверху; таблицы — critical/prose-table.css (T23a, T28d) */
   .prose > h2 {
     margin-block-start: var(--space-10);
     padding-block-start: var(--space-6);
@@ -432,98 +432,6 @@
   @media (hover: hover) and (pointer: fine) {
     .about-cta__alt:hover {
       text-decoration-thickness: 2px;
-    }
-  }
-
-  /* ── Таблицы текстов (md.ts) — статьи T23a и документы T28d (30 §30.7.5): подпись над таблицей; колонка уже 42rem —
-     карточки (строка — карточка, заголовок строки — её название, подпись столбца — над значением), шире — таблица по
-     ширине колонки, столбцы переносятся. Порог — по контейнеру: семь столбцов Г4 не влезают ни в 608 px (зум 200 % на
-     1280), ни в 621 px колонки 8/12 на 1024. Области прокрутки нет — нет и лишней остановки Tab. В site.css, а не
-     инлайном маршрута: [slug]/[doc] платили 230–330 Б br и на страницах без таблиц (Г1, «Доступность», согласие на
-     рекламу; ревью perf r2) ── */
-  .prose__fig {
-    margin-inline: 0;
-  }
-  .prose__cap {
-    padding-block-end: var(--space-3);
-    color: var(--color-text-muted);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .prose__table {
-    container: prose-table / inline-size;
-  }
-  .prose__table table {
-    inline-size: 100%;
-    border-block: 1px solid var(--color-border);
-    border-collapse: collapse;
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-  .prose__table :is(th, td) {
-    padding: var(--space-3) var(--space-4) var(--space-3) 0;
-    border-block-start: 1px solid var(--color-border);
-    text-align: start;
-    vertical-align: top;
-  }
-  .prose__table thead th {
-    color: var(--color-text-muted);
-    font-weight: 500;
-  }
-  .prose__table tbody th {
-    color: var(--color-text);
-    font-weight: 500;
-  }
-  .prose__lbl {
-    display: none;
-  }
-  @container prose-table (width < 42rem) {
-    .prose__table :is(table, tbody, tr, th, td) {
-      display: block;
-    }
-    .prose__table table {
-      border: 0;
-    }
-    .prose__table thead {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-    /* поля карточки — в столбцы от 8.5rem (288 px на 320 — 2, 621 px — 4): семь полей Г4 не тянутся лентой в одну колонку */
-    .prose__table tr {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr));
-      gap: var(--space-3) var(--space-4);
-      padding: var(--space-4) 0;
-      border-block-start: 1px solid var(--color-border);
-    }
-    /* значения длиннее строки (md.ts `LONG_CELL`) — поля одним столбцом */
-    .prose__table--long tr {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .prose__table tbody th,
-    .prose__table tr:not(:has(.prose__lbl)) > td {
-      grid-column: 1 / -1;
-    }
-    .prose__table :is(tbody th, td) {
-      padding: 0;
-      border: 0;
-    }
-    .prose__table tbody th {
-      font-size: var(--fs-body);
-      line-height: var(--lh-body);
-    }
-    /* «название — значение»: значение сразу под названием */
-    .prose__table tr:not(:has(.prose__lbl)) {
-      gap: 2px;
-    }
-    .prose__lbl {
-      display: block;
-      margin-block-end: 2px;
-      color: var(--color-text-muted);
-      font: 500 var(--fs-xs) / var(--lh-xs) var(--font-sans);
     }
   }
 }

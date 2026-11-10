@@ -5,7 +5,7 @@ import { expand } from '../../lib/legend.ts';
 import { isPublished } from '../../lib/published.ts';
 import { build, match, route, url, type CompanyPage, type LegalDoc, type Tip, type Way } from '../../lib/routes.ts';
 import { tpHtml } from '../../lib/typograf.ts';
-import { glueNames } from './typo.ts';
+import { glueNames, nowrapCodes } from './typo.ts';
 import { telHref } from '../../lib/phone.ts';
 import { getCatalog } from '../../lib/catalog/load.ts';
 import { ANCHORS } from '../../types/contracts.ts';
@@ -98,17 +98,22 @@ export interface Rendered {
 /** Слова видимого текста: последовательности букв и цифр (как считают [words] и uniqueness) */
 export const wordsOf = (text: string) => text.match(/[\p{L}\d]+(?:[-\u2011][\p{L}\d]+)*/gu) ?? [];
 
+/** Строка-директива статьи: `:::kratko`, `:::before {…}`, `:::after {…}` — разметка; у `:::frame id Подпись` слова — подпись */
+const DIRECTIVE = /^:::(?:kratko|before|after|frame [A-Za-z0-9-]+)(?: \{[^{}\n]*\})?/gm;
+
 /**
- * \u0420\u0443\u043a\u043e\u043f\u0438\u0441\u043d\u044b\u0435 \u0441\u043b\u043e\u0432\u0430 \u0438\u0441\u0445\u043e\u0434\u043d\u0438\u043a\u0430 Markdown \u2014 \u0441\u0447\u0451\u0442 \u0433\u0435\u0439\u0442\u0430 uniqueness (qa-gates `mdWords`, 50 \u00a750.13, D94 \u043f. 3): \u0431\u0435\u0437
- * \u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0435\u0432, \u0442\u0435\u0433\u043e\u0432 \u0438 \u0430\u0434\u0440\u0435\u0441\u043e\u0432 \u0441\u0441\u044b\u043b\u043e\u043a (\u043f\u043e\u0434\u043f\u0438\u0441\u044c \u0441\u0441\u044b\u043b\u043a\u0438 \u2014 \u0441\u043b\u043e\u0432\u0430); \u0442\u043e\u043a\u0435\u043d `{\u2026}` \u0438 `{{\u2026}}` \u2014 \u043e\u0434\u043d\u043e \u0441\u043b\u043e\u0432\u043e, \u0438 \u0441 \u0444\u043e\u0440\u043c\u0430\u043c\u0438
- * \u0447\u0438\u0441\u043b\u0430 `{n|\u0433\u043e\u0434,\u0433\u043e\u0434\u0430,\u043b\u0435\u0442}`; \u0441\u043b\u043e\u0432\u0430 \u2014 \u0431\u0443\u043a\u0432\u044b \u0438 \u0446\u0438\u0444\u0440\u044b, \u0434\u0435\u0444\u0438\u0441 \u0434\u0435\u043b\u0438\u0442 (\u00ab\u043a\u0443\u0445\u043d\u044f-\u0433\u043e\u0441\u0442\u0438\u043d\u0430\u044f\u00bb \u2014 \u0434\u0432\u0430)
+ * Рукописные слова исходника Markdown — счёт гейта uniqueness (qa-gates `mdWords`, 50 §50.13, D94 п. 3): без
+ * комментариев, тегов, адресов ссылок (подпись ссылки — слова) и имён директив (`:::frame tz-FIN-pre` — не текст, ревью
+ * r3 P2-3); токен `{…}` и `{{…}}` — одно слово, и с формами числа `{n|год,года,лет}`; слова — буквы и цифры, дефис
+ * делит («кухня-гостиная» — два)
  */
 export const mdWords = (src: string) =>
   (
     src
       .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/\{\{[^}]*\}\}/g, ' \u0442\u043e\u043a\u0435\u043d ')
-      .replace(/\{[^{}]+\}/g, ' \u0442\u043e\u043a\u0435\u043d ')
+      .replace(DIRECTIVE, ' ')
+      .replace(/\{\{[^}]*\}\}/g, ' токен ')
+      .replace(/\{[^{}]+\}/g, ' токен ')
       .replace(/<[^>]+>/g, ' ')
       .replace(/\]\([^)]*\)/g, ' ')
       .match(/[\p{L}\d]+/gu) ?? []
@@ -130,8 +135,9 @@ export function renderWith(src: string, source: string, s: RenderSteps): Rendere
   const marks: MdHeading[] = [];
   const md = mdToHtml(expand(src), { source, link: s.link, sections: s.sections }, marks);
   const typed = tpHtml(s.fill(md));
-  // имена ЖК в «…» не рвутся между строками и в тексте, и в ячейках таблиц (ревью design r1 P1-4)
-  const html = glueNames(s.after ? s.after(typed) : typed);
+  // имена ЖК в «…» не рвутся между строками и в тексте, и в ячейках таблиц (ревью design r1 P1-4); номера документов —
+  // по дефисам (SPEC §6.7, ревью r3 P1-2)
+  const html = nowrapCodes(glueNames(s.after ? s.after(typed) : typed));
   const text = htmlText(html);
   // заголовки — из готового HTML: те же токены и типограф, что видит читатель
   const headings = marks.map((m) => {

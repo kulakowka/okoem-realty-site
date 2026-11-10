@@ -25,7 +25,7 @@ import { buildingNow, deliveredRows, developers, inZhk } from '~/components/cont
 import { companyFacts, zhkView } from '~/lib/catalog/indexes';
 import { company } from '~/components/layout/chrome-data';
 import { IMG } from '~/lib/images';
-import { formatNumber } from '~/lib/format';
+import { NBSP, formatNumber } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
@@ -141,8 +141,8 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
                     </span>
                     {i === 4 ? (
                       <>
-                        {/* номер разрешения не рвётся по дефисам ([hyphen]): переносится только «от {дата}» */}
-                        <span class="nowrap">{v.split(' от ')[0]}</span> от {v.split(' от ')[1]}
+                        {/* номер разрешения не рвётся по дефисам ([hyphen]): переносится только «от {дата}», «от» — с датой */}
+                        <span class="nowrap">{v.split(' от ')[0]}</span> {`от${NBSP}${v.split(' от ')[1]}`}
                       </>
                     ) : (
                       v
@@ -229,8 +229,12 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
 
   <section class="section about-team" aria-labelledby="about-team-h">
     <div class="container about-team__grid">
-      {/* колонка 6/12 (≈ 45vw), а не 58vw пресета: на ≥ 64em хватает 720w */}
-      <Img id="G-MAKET" sizes={{ ...IMG.interior, sizes: '(min-width:64em) 45vw, calc(100vw - 32px)' }} class="about-team__img" />
+      {/* колонка 6/12 (≈ 45vw), а не 58vw пресета: на ≥ 64em хватает 720w; 37.5–64em — контейнер с полями 32 (600@2 — 1080w) */}
+      <Img
+        id="G-MAKET"
+        sizes={{ ...IMG.interior, sizes: '(min-width:64em) 45vw, (min-width:37.5em) calc(100vw - 64px), calc(100vw - 32px)' }}
+        class="about-team__img"
+      />
       <div class="about-team__text">
         <h2 id="about-team-h" class="about-team__title">
           {tpv('Кто строит')}

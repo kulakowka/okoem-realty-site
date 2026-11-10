@@ -216,6 +216,15 @@
       scroll-snap-align: start;
     }
   }
+  /* Мышь: колесо горизонтальную ленту не крутит — тонкая полоса прокрутки видна (тянуть, Shift + колесо), край третьей
+     карточки остаётся подсказкой (ревью design r3 P2-11); касание и тачпад — лентой без полосы */
+  @media (width >= 37.5em) and (width < 64em) and (pointer: fine) {
+    .about-now__list:has(> :nth-child(3)) {
+      padding-block-end: var(--space-4);
+      scrollbar-color: var(--color-border-strong) transparent;
+      scrollbar-width: thin;
+    }
+  }
   @media (width >= 64em) {
     .about-now__list {
       grid-template-columns: repeat(3, minmax(0, 1fr));

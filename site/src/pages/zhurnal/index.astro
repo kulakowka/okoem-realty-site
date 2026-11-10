@@ -34,7 +34,7 @@ const podbor = ifPublished(url.kvartiry());
     <ul class:list={['news-list', 'news-list--journal', layout && `news-list--${layout}`]} role="list">
       {items.map((a, i) => (
         <li class="news-list__item">
-          <NewsCard article={a} lead={i === 0} feature={i === 0} priority={i === 0} eager={i < 3} hLevel={2} />
+          <NewsCard article={a} lead={i === 0} feature={i === 0} layout={layout} priority={i === 0} eager={i < 3} hLevel={2} />
         </li>
       ))}
     </ul>

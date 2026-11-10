@@ -48,14 +48,38 @@
   .guide-toc--d {
     display: none;
   }
+  /* «Содержание ↑» перед разделом (ArticleProse, `toc`): к оглавлению под лидом без прокрутки всей статьи, цель 44 px */
+  .prose__up {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    inline-size: fit-content;
+    min-block-size: var(--control-tap-chip);
+    margin-inline-start: auto;
+    color: var(--color-link);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+    text-decoration: none;
+  }
+  .prose__up svg {
+    inline-size: 16px;
+    block-size: 16px;
+    rotate: 180deg;
+  }
+  .prose > .prose__up + h2 {
+    margin-block-start: var(--space-6);
+  }
   @media (hover: hover) and (pointer: fine) {
     .guide-toc__list a:hover {
       color: var(--color-link);
     }
   }
   @media (width >= 64em) {
-    .guide-toc--m {
+    .guide-toc--m,
+    .prose__up {
       display: none;
+    }
+    .prose > .prose__up + h2 {
+      margin-block-start: var(--space-10);
     }
     .guide-toc--d {
       display: grid;
@@ -100,6 +124,12 @@
   .prose__frame-img img {
     block-size: 100%;
     object-fit: cover;
+  }
+  .prose__frame > .prose__cap {
+    padding-block-end: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
   }
   .guide-money {
     display: grid;
@@ -177,7 +207,7 @@
     gap: var(--space-4);
     max-inline-size: var(--measure); /* = ширине оговорки (.disclaimer — 66ch кеглем 14/20): Dm во всю ширину секции */
     padding-block-start: var(--space-6);
-    border-block-start: 1px solid var(--color-border-strong);
+    border-block-start: 1px solid var(--color-border); /* не горизонт stone-600 — на .page--ui только тонкие линии (30 §30.1 п. 1) */
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
   }

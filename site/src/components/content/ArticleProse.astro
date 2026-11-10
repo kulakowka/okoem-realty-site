@@ -1,15 +1,20 @@
 ---
 // Текст статьи T22, T23a (20 §20.17): HTML конвейера render.ts в колонке ≤ 66ch; места кадров `:::frame` (md.ts,
 // FRAME_SLOT) — кадр media через <Img> (lazy, метка ИИ — по `kind` кадра) с подписью текста. Без кадров — как Prose.
+// `toc` — у статьи есть оглавление: < 64em перед каждым разделом, кроме первого, — «Содержание ↑» на #main (оглавление —
+// <details> под лидом; длинное чтение на мобайле, ревью design r3 P2-7), как «Все темы» на /faq/.
 import Img from '../ui/Img.astro';
-import { FRAME_SLOT } from './md';
+import { FRAME_SLOT, upLinks } from './md';
 import { ARTICLE_FRAME, aiLabelOf } from './images';
+import { iconHref } from '../ui/icons';
 
 interface Props {
   html: string;
   class?: string;
+  toc?: boolean;
 }
-const { html, class: cls } = Astro.props;
+const { html: raw, class: cls, toc = false } = Astro.props;
+const html = toc ? upLinks(raw, iconHref('chevron-down')) : raw;
 type Part = { html: string } | { id: string; cap: string };
 const parts: Part[] = [];
 let at = 0;

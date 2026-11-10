@@ -34,6 +34,9 @@ export interface MdHeading {
   src: string;
 }
 
+/** Оглавление статьи и документа — при стольких разделах «## » и больше (20 §20.17, §20.20) */
+export const TOC_MIN = 4;
+
 /** Якорь раздела статьи (локальный, как #q{n} на /faq/) */
 export const sectionId = (n: number) => `razdel-${n}`;
 
@@ -79,6 +82,8 @@ export const LONG_CELL = 60;
  * < 37.5em — карточки, шире — по колонке текста; явные роли таблицы (семантика переживает `display: block`), подпись
  * столбца в ячейке — `.prose__lbl` с aria-hidden (скринридер берёт заголовок столбца из таблицы). Обёртка — `div`, не
  * `section` (его lint-ads считает карточкой). Первый столбец — заголовок строки; `n` — номер таблицы (id подписи).
+ * Числовой столбец — `|---:|` (выравнивание вправо в строке-разделителе): `prose__num` у шапки и ячеек, в режиме таблицы
+ * числа вправо (30 §30.7.5); первый столбец — заголовок строки, числовым не бывает.
  */
 function table(lines: string[], o: MdOptions, n: number): string {
   const caption = lines.at(-1)?.startsWith(': ') ? (lines.pop() as string).slice(2) : undefined;
@@ -89,8 +94,11 @@ function table(lines: string[], o: MdOptions, n: number): string {
   if (!rows.length) throw new Error(`[md] ${o.source}: таблица без строк`);
   for (const r of rows) if (cells(r).length !== cols) throw new Error(`[md] ${o.source}: в строке «${r.slice(0, 40)}» не ${cols} ячеек`);
   const heads = cells(head).map((c) => inline(c, o));
+  const num = cells(sep).map((c) => /^-+:$/.test(c));
+  if (num[0]) throw new Error(`[md] ${o.source}: первый столбец — заголовок строки, не числовой «---:»`);
   const r = (role: string) => ` role="${role}"`;
-  const th = heads.map((c) => `<th scope="col"${r('columnheader')}>${c}</th>`).join('');
+  const cls = (i: number) => (num[i] ? ' class="prose__num"' : '');
+  const th = heads.map((c, i) => `<th scope="col"${cls(i)}${r('columnheader')}>${c}</th>`).join('');
   // у таблицы «название — значение» (2 столбца) подпись столбца в карточке не нужна
   const lbl = (i: number) => (heads.length > 2 ? `<span class="prose__lbl" aria-hidden="true">${heads[i]}</span> ` : '');
   const tr = rows
@@ -98,7 +106,7 @@ function table(lines: string[], o: MdOptions, n: number): string {
       (row) =>
         `<tr${r('row')}>${cells(row)
           .map((c, i) =>
-            i === 0 ? `<th scope="row"${r('rowheader')}>${inline(c, o)}</th>` : `<td${r('cell')}>${lbl(i)}${inline(c, o)}</td>`,
+            i === 0 ? `<th scope="row"${r('rowheader')}>${inline(c, o)}</th>` : `<td${cls(i)}${r('cell')}>${lbl(i)}${inline(c, o)}</td>`,
           )
           .join('')}</tr>`,
     )
@@ -190,6 +198,17 @@ export function mdToHtml(src: string, o: MdOptions, headings: MdHeading[] = []):
     return `<p>${inline(lines.join(' '), o)}</p>`;
   }
 }
+
+/**
+ * «Содержание ↑» перед разделами статьи, кроме первого: ссылка на #main (якорь канона, оглавление — в начале страницы);
+ * `icon` — href символа спрайта. Вид — только < 64em (guide.css): шире оглавление липкое в колонке
+ */
+export const upLinks = (html: string, icon: string) =>
+  html.replace(
+    /<h2 id="razdel-(\d+)">/g,
+    (h, n: string) =>
+      `${n === '1' ? '' : `<a class="prose__up" href="#main">Содержание<svg class="icon" aria-hidden="true"><use href="${escAttr(icon)}"></use></svg></a>`}${h}`,
+  );
 
 /** Видимый текст HTML: без тегов, сущности обратно, пробелы схлопнуты */
 export function htmlText(html: string): string {

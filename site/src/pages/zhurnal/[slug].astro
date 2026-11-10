@@ -9,6 +9,7 @@ import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
 import '~/styles/content/critical/article.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import '~/styles/content/critical/guide.css';
+import '~/styles/content/critical/prose-table.css'; // TODO(core): после синка 2169c7c — styles/content/opt/, импорт снять
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Button from '~/components/ui/Button.astro';
@@ -24,6 +25,7 @@ import GuideRaschet from '~/components/content/GuideRaschet.astro';
 import { guideArticles, type Article } from '~/components/content/content';
 import { GUIDE_FAQ, GUIDE_RASCHET } from '~/components/content/articles';
 import { suitableLots } from '~/components/content/links';
+import { TOC_MIN } from '~/components/content/md';
 import { coverJpegs } from '~/components/content/images';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
@@ -67,7 +69,7 @@ const podbor = ifPublished(url.kvartiry());
   <div class="news-art news-art--guide container">
     <ArticleToc headings={a.body.headings} variant="mobile" />
     <article class="news-art__body" data-kind="guide" aria-labelledby="art-title">
-      <ArticleProse html={a.body.html} class="news-art__prose" />
+      <ArticleProse html={a.body.html} class="news-art__prose" toc={a.body.headings.length >= TOC_MIN} />
       {raschet && <GuideRaschet price={price} level={2} heading="Расчёт ипотеки" prog="family" />}
       <ArticleSources sources={a.sources} market={a.market} />
       {a.priced.length > 0 && (

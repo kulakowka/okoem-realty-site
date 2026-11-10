@@ -8,8 +8,18 @@ import { FACET_LABELS, isPublished } from '../../lib/published.ts';
 import { match } from '../../lib/routes.ts';
 import { graph } from '../../lib/schema/index.ts';
 import { faqEntries, guideEntries, newsEntries, pageEntries, zhkEntries } from './fs.ts';
-import { CATALOG_PAGE_ID, buildFaq, buildPageSections, buildZhkText, faqGroups, facetPageId, pageMetaOf, renderLanding } from './texts.ts';
-import { glueNames, nameErrors, tpv } from './typo.ts';
+import {
+  CATALOG_PAGE_ID,
+  buildFaq,
+  buildPageSections,
+  buildZhkText,
+  faqGroups,
+  facetPageId,
+  pageMetaOf,
+  renderLanding,
+  splitSections,
+} from './texts.ts';
+import { DOC_CODE, glueNames, nameErrors, tpv } from './typo.ts';
 import { FAQ_GROUPS, ZHK_SECTIONS } from './schema.ts';
 import { mdWords, renderMd, type Rendered } from './render.ts';
 import { FRAME_SLOT, htmlText, unlinkSelf } from './md.ts';
@@ -152,6 +162,9 @@ describe('объём (50 §50.13, D94 п. 5)', () => {
     // рукописные — как гейт uniqueness: тело .md без faq и без раскрытия токенов (токен — одно слово)
     expect(mdWords(body), z.zhk).toBeGreaterThanOrEqual(500);
   });
+  it('B04 «Архитектура» — без чисел «Класса в цифрах»: они строкой ниже в той же карточке (просьба complex r2)', () => {
+    for (const e of zhk) expect(splitSections(e.body, e.file, ZHK_SECTIONS).architecture, e.file).not.toMatch(/\{zhk\.(?:spec\.|ceiling)/);
+  });
   it('рукописных T05/T05t ≥ 80, T16 ≥ 150, T15 ≥ 150 — счётом гейта, токен — одно слово', () => {
     for (const { r } of texts) expect(mdWords(landingSrc(r)), r.path).toBeGreaterThanOrEqual(r.t === 'T16' ? 150 : 80);
     expect(mdWords(pages.get(CATALOG_PAGE_ID)?.body ?? '')).toBeGreaterThanOrEqual(150);
@@ -159,6 +172,14 @@ describe('объём (50 §50.13, D94 п. 5)', () => {
   it('просьба catalog: у подборок однокомнатных и под семейную ипотеку ≥ 200 своих слов (uniqueness [text] пары)', () => {
     for (const f of ['1-komnatnye', 'pod-semeynuyu-ipoteku'])
       expect(mdWords(pages.get(facetPageId(f))?.body ?? ''), f).toBeGreaterThanOrEqual(200);
+  });
+  it('T23a: рукописных ≥ 1200 (50 §50.13 «1200–2500 рукописных», по исходнику, как T03 и T15)', () => {
+    for (const e of guideSrc) expect(mdWords(e.body), e.file).toBeGreaterThanOrEqual(1200);
+  });
+  it('mdWords: имена директив статьи — не слова, подпись кадра — слова', () => {
+    expect(mdWords(':::kratko\n\n- Раз два')).toBe(2);
+    expect(mdWords(':::frame tz-FIN-pre Предчистовая отделка')).toBe(2);
+    expect(mdWords(':::before {offer.endIso}\nДо конца акции')).toBe(3);
   });
   it('mdWords: токен с формами числа и подпись ссылки — как гейт', () => {
     expect(mdWords('Гарантия — {company.warranty.finishYears|год,года,лет} по договору')).toBe(4);
@@ -396,7 +417,25 @@ describe('новости и статьи: коллекции (50 §50.13, §7.3 
         if (v) expect(norm(v.text), `${id} q${q}`).toMatch(/^\d+(?:–\d+)? %$/);
       }
     }
-    expect(readFileSync(newsSrc.find((e) => e.id.startsWith('fasady'))?.file ?? '', 'utf8')).not.toMatch(/корпусов — \{zhk\.build\.k\d/);
+    // все новости (ревью r3 P2-4: Н4 повторил дефект Н3): готовность очереди — {zhk.build.qN.pct}, а не процент одного
+    // корпуса; этажи — у каждого корпуса свои («корпуса 4 и 5 вышли на {k4.floors}» — неправда при разных этажах)
+    for (const e of newsSrc) {
+      const src = e.body.replace(/\s+/g, ' ');
+      expect(src, e.file).not.toMatch(/(?:корпусов|очереди)[^.]*?— \{zhk\.build\.k\d+\.pct\}/);
+      expect(src, e.file).not.toMatch(/корпуса \d+ и \d+[^.]*?\{zhk\.build\.k\d+\.floors\}/);
+    }
+  });
+  it('лиды, H1, title и description новостей — без чисел (D100 «одна правда»: число — токен текста, а в лиде их нет)', () => {
+    const NUMERAL =
+      /(?<!\p{L})(?:дв[аеу]х?|тр(?:и|ёх|ех)|четыр\p{L}*|пят\p{L}*|шест\p{L}*|сем[ьи]|восем\p{L}*|девят\p{L}*|десят\p{L}*)(?!\p{L})/iu;
+    const FLOOR = /(?:втор|трет|четвёрт|пят|шест)\p{L}* этаж/iu;
+    for (const e of newsSrc)
+      for (const k of ['lead', 'h1', 'title', 'description'] as const) {
+        const v = String(e.data[k] ?? '').replace(/\{\{[^}]*\}\}/g, '');
+        expect(v, `${e.file}: ${k}`).not.toMatch(/\d/);
+        expect(v, `${e.file}: ${k}`).not.toMatch(NUMERAL);
+        expect(v, `${e.file}: ${k}`).not.toMatch(FLOOR);
+      }
   });
   it('минуты чтения: 180 слов в минуту, не меньше одной', () => {
     expect(readingMinutes(0)).toBe(1);
@@ -581,6 +620,19 @@ describe('новости, журнал, страницы компании: яз�
     for (const a of [...news, ...guides])
       for (const [, t] of a.body.html.matchAll(/<a [^>]*>([\s\S]*?)<\/a>/g)) expect(t, a.slug).not.toMatch(/»[^«]*«/);
     for (const p of companyPages) for (const [k, r] of Object.entries(p.s)) links(`${p.id}#${k}`, r.html);
+  });
+});
+
+describe('переносы номеров документов (SPEC §6.7, 30 §30.4.3)', () => {
+  it('номер документа в тексте — в .nowrap с обычным дефисом (U+2011 ломал бы копирование в поиск реестра)', () => {
+    for (const a of [...news, ...guides]) {
+      const loose = htmlText(a.body.html.replace(/<span class="nowrap">[^<]*<\/span>/g, ' '));
+      expect(loose.match(DOC_CODE) ?? [], a.slug).toEqual([]);
+      expect(a.body.html, a.slug).not.toMatch(/\d\u2011\d+\u2011\d/);
+    }
+    // Н1 и Н5 — номер разрешения на строительство {zhk.q1.rns}
+    for (const slug of ['razreshenie-na-stroitelstvo-vysokiy-lug', 'start-prodazh-vysokiy-lug'])
+      expect(news.find((a) => a.slug === slug)?.body.html, slug).toMatch(/<span class="nowrap">50-00-\d{6}-\d{4}<\/span>/);
   });
 });
 

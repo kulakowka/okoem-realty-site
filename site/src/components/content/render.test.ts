@@ -1,10 +1,12 @@
 // Конвейер текстов: Markdown-подмножество, токены, ссылки-ключи, секции ЖК, словари данных.
 import { describe, expect, it } from 'vitest';
-import { LONG_CELL, htmlText, mdToHtml } from './md.ts';
+import { LONG_CELL, htmlText, mdToHtml, upLinks } from './md.ts';
 import { fill, n, t, tokenKeys, type Dict } from './tokens.ts';
 import { publishedOrParent, renderMd, resolveRef, splitLead, wordsOf } from './render.ts';
 import { splitSections, facetPageId } from './texts.ts';
 import { companyTokens, landingTokens, listText, zhkTokens } from './dict.ts';
+import { nowrapCodes } from './typo.ts';
+import { ZHK_SECTIONS } from './schema.ts';
 
 const md = (src: string) => mdToHtml(src, { source: 'тест', link: (r) => `/x/${r.slice(1)}/` });
 
@@ -32,6 +34,20 @@ describe('mdToHtml', () => {
     expect(tail).toContain('<th scope="row" role="rowheader">Яр</th><td role="cell">65</td>');
     expect(() => md('| a | b |\n|---|---|\n| 1 | 2 |')).toThrow(/нет подписи/);
     expect(() => md('| a | b |\n|---|---|\n| 1 |\n: П')).toThrow(/не 2 ячеек/);
+  });
+  it('числовой столбец `|---:|` — prose__num у шапки и ячеек; первый столбец числовым не бывает', () => {
+    const t = md('| ЖК | Потолки | Класс |\n|---|---:|---|\n| Яр | 3,1 м | бизнес |\n: Т');
+    expect(t).toContain('<th scope="col" class="prose__num" role="columnheader">Потолки</th>');
+    expect(t).toContain('<td class="prose__num" role="cell"><span class="prose__lbl" aria-hidden="true">Потолки</span> 3,1 м</td>');
+    expect(t).toContain('<td role="cell"><span class="prose__lbl" aria-hidden="true">Класс</span> бизнес</td>');
+    expect(() => md('| a | b |\n|---:|---|\n| 1 | 2 |\n: Т')).toThrow(/первый столбец/);
+  });
+  it('«Содержание ↑» — перед каждым разделом, кроме первого; ссылка на #main', () => {
+    const html = '<p>а</p><h2 id="razdel-1">Раз</h2><p>б</p><h2 id="razdel-2">Два</h2><h2 id="razdel-3">Три</h2>';
+    const out = upLinks(html, '/s.svg#chevron-down');
+    expect(out.match(/class="prose__up" href="#main"/g)).toHaveLength(2);
+    expect(out.indexOf('prose__up')).toBeGreaterThan(out.indexOf('razdel-1'));
+    expect(out).toContain('<use href="/s.svg#chevron-down"></use></svg></a><h2 id="razdel-2">');
   });
   it('`код` — без разбора разметки внутри; незакрытый — ошибка', () => {
     expect(md('Ключи `_ym_*` и `fav.v1`')).toBe('<p>Ключи <code>_ym_*</code> и <code>fav.v1</code></p>');
@@ -161,12 +177,12 @@ describe('renderMd и splitLead', () => {
 describe('секции ЖК и файлы подборок', () => {
   const body = '## concept\nА\n\n## architecture\nБ\n## yard\nВ\n## finish\nГ\n## service\nД\n';
   it('пять секций в любом порядке', () => {
-    expect(splitSections(body, 'т')).toEqual({ concept: 'А', architecture: 'Б', yard: 'В', finish: 'Г', service: 'Д' });
+    expect(splitSections(body, 'т', ZHK_SECTIONS)).toEqual({ concept: 'А', architecture: 'Б', yard: 'В', finish: 'Г', service: 'Д' });
   });
   it('пропуск, повтор и текст до первой секции — ошибка', () => {
-    expect(() => splitSections(body.replace('## service\nД\n', ''), 'т')).toThrow(/нет секций service/);
-    expect(() => splitSections(`${body}## yard\nЕ`, 'т')).toThrow(/дважды/);
-    expect(() => splitSections(`Вступление\n${body}`, 'т')).toThrow(/до первой секции/);
+    expect(() => splitSections(body.replace('## service\nД\n', ''), 'т', ZHK_SECTIONS)).toThrow(/нет секций service/);
+    expect(() => splitSections(`${body}## yard\nЕ`, 'т', ZHK_SECTIONS)).toThrow(/дважды/);
+    expect(() => splitSections(`Вступление\n${body}`, 'т', ZHK_SECTIONS)).toThrow(/до первой секции/);
   });
   it('sdacha-{yyyy} — общий текст', () => {
     expect(facetPageId('sdacha-2027')).toBe('kvartiry/sdacha');
@@ -198,5 +214,16 @@ describe('словари данных (D82, D100)', () => {
   it('listText', () => {
     expect(listText([1])).toBe('1');
     expect(listText([1, 2, 3])).toBe('1, 2 и 3');
+  });
+});
+
+describe('nowrapCodes — номера документов не рвутся по дефисам (SPEC §6.7)', () => {
+  it('номер с ≥ 2 дефисами и буквой в конце — в .nowrap, дефис обычный', () => {
+    expect(nowrapCodes('<p>РНС 50-00-000003-2026, выдано</p>')).toBe('<p>РНС <span class="nowrap">50-00-000003-2026</span>, выдано</p>');
+    expect(nowrapCodes('№\u00a025-67381-01850-Р от 22.09.2026')).toBe('№\u00a0<span class="nowrap">25-67381-01850-Р</span> от 22.09.2026');
+  });
+  it('не номера: один дефис, слова, даты и атрибуты — как есть', () => {
+    for (const s of ['2-комнатная', 'Москвы-реки', 'на 3-4 этаже', '<span data-before="2026-11-14">x</span>', 'евро-2', 'ИНН 5032000000'])
+      expect(nowrapCodes(s)).toBe(s);
   });
 });

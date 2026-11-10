@@ -5,7 +5,7 @@
 import type { Source } from '~/types/catalog';
 import { legend } from '~/lib/legend';
 import { dateText } from '~/lib/format';
-import { tpv } from './typo';
+import { nowrapCodes, tpv } from './typo';
 import { iconHref } from '../ui/icons';
 
 interface Props {
@@ -23,8 +23,11 @@ const icon = `<svg class="icon" aria-hidden="true"><use href="${iconHref('arrow-
 const ext = (href: string, text: string) => {
   const i = text.lastIndexOf(' ');
   const [head, last] = i < 0 ? ['', text] : [text.slice(0, i + 1), text.slice(i + 1)];
-  return `<a href="${esc(href)}" rel="noopener" target="_blank">${esc(head)}<span class="nowrap">${esc(last)}${icon}</span><span class="vh"> (откроется в новой вкладке)</span></a>`;
+  return `<a href="${esc(href)}" rel="noopener" target="_blank">${nowrapCodes(esc(head))}<span class="nowrap">${esc(last)}${icon}</span><span class="vh"> (откроется в новой вкладке)</span></a>`;
 };
+// «Что взято»: номер решения «№ 25-67381-01850-Р» не рвётся по дефисам (SPEC §6.7, ревью r3 P1-2)
+const meta = (s: Source & { date: string }) =>
+  nowrapCodes(esc(tpv(`${s.method ? `${s.method[0]?.toUpperCase()}${s.method.slice(1)}. ` : ''}Сверено на ${s.date}.`)));
 ---
 
 <section class="guide-src" aria-labelledby="guide-src-h">
@@ -34,10 +37,12 @@ const ext = (href: string, text: string) => {
   <ol class="guide-src__list">
     {items.map((s) => (
       <li>
-        {s.url ? <p class="guide-src__name" set:html={ext(s.url, s.title)} /> : <p class="guide-src__name">{s.title}</p>}
-        <p class="guide-src__meta">
-          {tpv(`${s.method ? `${s.method[0]?.toUpperCase()}${s.method.slice(1)}. ` : ''}Сверено на ${s.date}.`)}
-        </p>
+        {s.url ? (
+          <p class="guide-src__name" set:html={ext(s.url, s.title)} />
+        ) : (
+          <p class="guide-src__name" set:html={nowrapCodes(esc(s.title))} />
+        )}
+        <p class="guide-src__meta" set:html={meta(s)} />
       </li>
     ))}
   </ol>

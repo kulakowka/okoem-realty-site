@@ -1,8 +1,9 @@
 /* Документ T28d — CSS страницы (инлайн; 20 §20.20, 70 §70.12.1): врезка демо, текст ≤ 36em (.prose), ≥ 64em — липкая колонка
    «Содержание» и «Другие документы» справа. Таблицы-карточки — site.css (content/index.css), hero — legal.css. */
 @layer components {
-  /* Врезка демо: полоса pine слева; < 37.5em — предложения строками 14/20, шире — сплошной абзац кеглем текста (LCP-узел
-     `[data-disclaimer]` первого экрана, D113) */
+  /* Врезка демо: полоса pine слева; < 37.5em — предложения строками 14/20, шире — сплошной абзац кеглем текста. На всех
+     ширинах — один текстовый узел `p[data-disclaimer]` (предложения — строчные span, перенос — псевдоэлементом): LCP-узел
+     первого экрана документа (D113), H1 = title короче лида и абзацев текста (ревью spec r3 P2-5) */
   .legal-demo {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr);
@@ -19,11 +20,12 @@
     margin: 0;
     font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
-  .legal-demo__s {
-    display: block;
-  }
-  .legal-demo__s + .legal-demo__s {
-    margin-block-start: var(--space-3);
+  /* предложение — с новой строки, отбивка 12 px — высотой строки переноса (vertical-align: top: строка растёт вниз) */
+  .legal-demo__s + .legal-demo__s::before {
+    content: '\A';
+    line-height: calc(var(--lh-sm) * 1em + var(--space-3));
+    vertical-align: top;
+    white-space: pre;
   }
   .legal-demo strong {
     color: var(--color-text);
@@ -49,8 +51,8 @@
     .legal-demo__text {
       font: 400 var(--fs-body) / var(--lh-body) var(--font-sans);
     }
-    .legal-demo__s {
-      display: inline;
+    .legal-demo__s + .legal-demo__s::before {
+      content: none;
     }
     .legal-demo__icon {
       margin-block-start: 4px;
@@ -126,9 +128,12 @@
     border-block-start: 1px solid var(--color-border);
     list-style: none;
   }
+  /* строка — цель ссылки целиком (ревью design r3 P2-8: была цель 25 px у строки-разделителя), кольцо — по строке */
   .legal-more li {
+    position: relative;
     display: grid;
     gap: 2px;
+    min-block-size: var(--control-tap-chip);
     padding-block: var(--space-3);
     border-block-end: 1px solid var(--color-border);
   }
@@ -136,6 +141,31 @@
     color: var(--color-text);
     font-weight: 500;
     text-decoration: none;
+  }
+  .legal-more a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r-control);
+  }
+  .legal-more a:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .legal-more a:focus-visible::after {
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  @media (forced-colors: active) {
+    .legal-more a:focus-visible {
+      outline: 2px solid CanvasText;
+      outline-offset: 2px;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .legal-more li:hover a {
+      color: var(--color-link);
+    }
   }
   .legal-more__rev {
     color: var(--color-text-muted);
@@ -167,7 +197,6 @@
   .legal-toc__chev {
     inline-size: 20px;
     block-size: 20px;
-    transition: rotate var(--dur-2) var(--ease-out);
   }
   .legal-toc__box[open] .legal-toc__chev {
     rotate: 180deg;
@@ -196,9 +225,10 @@
       text-underline-offset: 0.2em;
     }
   }
-  @media (prefers-reduced-motion: reduce) {
+  /* поворот шеврона — только по согласию на движение (40 §40.1 п. 4) */
+  @media (prefers-reduced-motion: no-preference) {
     .legal-toc__chev {
-      transition: none;
+      transition: rotate var(--dur-2) var(--ease-out);
     }
   }
   @media (width >= 64em) {

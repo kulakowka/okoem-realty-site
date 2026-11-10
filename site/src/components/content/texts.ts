@@ -65,11 +65,7 @@ export interface ZhkText {
  * Тело с секциями-маркерами `## key` → исходники секций по ключам; текст до первой секции, повтор, пропуск и
  * неизвестный ключ — ошибка. Тексты ЖК (D94 п. 3) и страниц компании T27 (pages/{id}.md).
  */
-export function splitSections<K extends string>(
-  body: string,
-  source: string,
-  keys: readonly K[] = ZHK_SECTIONS as unknown as K[],
-): Record<K, string> {
+export function splitSections<K extends string>(body: string, source: string, keys: readonly K[]): Record<K, string> {
   const marks = [...body.matchAll(/^## ([a-z][a-z0-9-]*)\s*$/gm)];
   const head = body.slice(0, marks[0]?.index ?? body.length).trim();
   if (head) throw new Error(`[sections] ${source}: текст до первой секции «## ${keys[0]}»`);

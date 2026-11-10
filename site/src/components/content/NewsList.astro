@@ -52,6 +52,7 @@ const firstOfKind = new Set(kinds.map((r) => items.find((a) => kindOf(a) === r.k
           lead={i === 0}
           kindTile={i > 0 && firstOfKind.has(a)}
           feature={i === 0}
+          layout={layout}
           priority={i === 0}
           eager={i < 3}
           hLevel={2}

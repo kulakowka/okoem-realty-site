@@ -1,7 +1,7 @@
 ---
 // «По теме» новости T22 (20 §20.17): ZhkCard compact ЖК новости → действие по рубрике (стройка → T11, продажи → T20
 // акции, T04 или T06 у presale, компания → T14). Анкор — с объектом (50 §50.12): у одной карточки имя ЖК видно в ней
-// над кнопкой, в подписи — `span.vh` после видимого текста (label-in-name); у двух карточек — видимо («Ход
+// над кнопкой, в подписи — `span.vh` после видимого текста (label-in-name), у акции так же — её имя; у двух карточек — видимо («Ход
 // строительства ЖК «…»», имя без разрыва — tpv) → [Перезвоните мне] ◇ callback. У ЖК до
 // старта продаж — плашка D83 с микрокопи `waitlist` 70 §70.14.6: обе версии в SSR (`data-before` / `data-after` =
 // salesStart), страница передаёт дату в Base `dates.start`. У карточек цена «от …» — Dz их очередей сразу после
@@ -11,6 +11,7 @@ import ZhkCard from '../zhk/ZhkCard.astro';
 import Button from '../ui/Button.astro';
 import Disclaimer from '../ui/Disclaimer.astro';
 import { dateLong, zhkView } from '~/lib/catalog/indexes';
+import { getCatalog } from '~/lib/catalog/load';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import type { Article } from './articles';
@@ -29,7 +30,12 @@ const of = (label: string, pre = ''): { label: string; vh?: string } =>
 const cta = (() => {
   if (!z || !ref) return undefined;
   if (a.newsKind === 'construction') return { href: ifPublished(url.hod(ref)), ...of('Ход строительства') };
-  if (a.newsKind === 'sales' && a.promoId) return { href: ifPublished(url.offer(a.promoId)), label: 'Условия акции' };
+  // две акции (Н5, Н6) — разные цели: в подписи имя акции после видимого текста (50 §50.12, label-in-name)
+  if (a.newsKind === 'sales' && a.promoId) {
+    const offer = getCatalog().offers.find((o) => o.id === a.promoId);
+    if (!offer) throw new Error(`[news] ${a.slug}: нет акции «${a.promoId}»`);
+    return { href: ifPublished(url.offer(a.promoId)), label: 'Условия акции', vh: `«${offer.seoTitle}»` };
+  }
   if (a.newsKind === 'sales' && z.saleState === 'presale') return { href: ifPublished(url.plans(ref)), ...of('Планировки') };
   if (a.newsKind === 'sales')
     return zhks.length > 1

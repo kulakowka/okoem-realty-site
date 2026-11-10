@@ -1,6 +1,7 @@
 ---
-// T28d /pravovaya-informaciya/{doc}/ (20 §20.20, 70 §70.12.1, D26, D84): крошки → H1 (название + `.rest` — о чём
-// документ; LCP-узел — h1, D113) → «Редакция {version} от {updatedDate:date}» → врезка демо при site.demo →
+// T28d /pravovaya-informaciya/{doc}/ (20 §20.20, 70 §70.12.1, D26, D84): крошки → H1 = `title` (70 §70.12.1, 50 §50.8)
+// → лид `summary` — о чём документ → «Редакция {version} от {updatedDate:date}» → врезка демо при site.demo (LCP-узел
+// «h1, [data-disclaimer]», решение № 19) →
 // оглавление при ≥ 4 разделах (мобайл — <details>, ≥ 64em — липкая колонка) → текст ≤ 68ch → «Прошлых редакций нет»
 // и вопросы по документу → «Другие документы». Тексты — src/content/legal/{doc}.md (legal.ts); мета —
 // meta('T28d', {path, entry}) core: title — название{B}, JSON-LD — WebPage с крошками (graph core).
@@ -8,6 +9,7 @@ import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
 import '~/styles/content/critical/legal.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import '~/styles/content/critical/legal-doc.css';
+import '~/styles/content/critical/prose-table.css'; // TODO(core): после синка 2169c7c — styles/content/opt/, импорт снять
 import Head from '~/components/seo/Head.astro';
 import Icon from '~/components/ui/Icon.astro';
 import Prose from '~/components/content/Prose.astro';
@@ -21,6 +23,7 @@ import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
 import { B, meta } from '~/lib/seo';
 import { tpv } from '~/components/content/typo';
+import { TOC_MIN } from '~/components/content/md';
 
 export const getStaticPaths = (async () =>
   (await legalDocs()).map((d) => ({ params: { doc: d.doc }, props: { d } }))) satisfies GetStaticPaths;
@@ -32,16 +35,17 @@ const { d } = Astro.props;
 const path = Astro.url.pathname;
 const ctx = legalCtx();
 const others = (await legalDocs()).filter((x) => x.doc !== d.doc);
-// title — «{название}{B}» (50 §50.8), если влезает в 60; видимый H1 целиком = JSON-LD name ([jsonld-visible])
+// title — «{название}{B}» (50 §50.8), если влезает в 60; H1 = название = JSON-LD name ([jsonld-visible])
 const title = `${d.title}${B}`.length <= 60 ? `${d.title}${B}` : d.title;
-const entry = { title, h1: `${d.title} ${d.summary}`, description: d.description, updatedDate: d.updatedDate };
+const entry = { title, h1: d.title, description: d.description, updatedDate: d.updatedDate };
 const m = { path, page: d.doc, entry };
-const toc = d.body.headings.length >= 4;
+const toc = d.body.headings.length >= TOC_MIN;
 ---
 
 <Base page="ui" barProfile="default">
   <Head slot="head" {...meta('T28d', m)} jsonld={graph('T28d', m)} />
-  <TextHero slot="hero" path={path} h1={d.title} rest={d.summary} class="legal-hero legal-hero--doc">
+  <TextHero slot="hero" path={path} h1={d.title} class="legal-hero legal-hero--doc">
+    <p class="legal-hero__lead">{tpv(d.summary)}</p>
     <p class="legal-hero__rev">{tpv(d.revision)}</p>
     {ctx.demo && <LegalDemo author={ctx.author} />}
   </TextHero>

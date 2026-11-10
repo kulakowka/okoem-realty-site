@@ -3,6 +3,7 @@
 // TODO(core): NEWS_TILE, NEWS_LEAD и articleCover() — в IMG (в ветке core уже есть, кроме NEWS_LEAD и 768w обложки —
 // просьба в .builds/inbox/core.md), после синхронизации здесь — реэкспорт.
 import { SIZES_3, frameOf, manifest, render, type ImgPreset } from '~/lib/images';
+import type { LeadLayout } from './articles';
 
 /**
  * Карточка ленты T21 и B16 (30 §30.9.3): < 37.5em — строка 96 × 72 (первая карточка ленты — `IMG.cover`), шире —
@@ -25,6 +26,24 @@ export const NEWS_LEAD = {
   q: 45,
   sources: [{ crop: '4x3', widths: [360, 540, 720, 1080, 1440] }],
 } as const satisfies ImgPreset;
+
+/**
+ * Первая карточка в раскладке `block` (2 × 2, `leadLayout()`): ≥ 64em кадр тянется на высоту двух соседних карточек —
+ * бокс почти квадратный (621 × 656 на 1024, 867 × 851 на 1440, 949 × 907 на 1920). Кадр 4:3 под `object-fit: cover`
+ * рисовался шире бокса в 1,29–1,41 раза: недобор ×1,12–1,58 и 24–29 % скачанных пикселей за краем (ревью perf r3 P2-1).
+ * Там — кроп `~1x1` (cover-кадры его имеют, D95 п. 3): рисованная ширина = max(ширина, высота) бокса ≤ `sizes` 66vw;
+ * уже 64em — как NEWS_LEAD. Имя то же — место то же (правило `--budget` кропа `~1x1` — просьба к media).
+ */
+export const NEWS_LEAD_BLOCK = {
+  ...NEWS_LEAD,
+  sources: [
+    { media: '(width < 64em)', crop: '4x3', widths: NEWS_LEAD.sources[0].widths },
+    { media: '(width >= 64em)', crop: '1x1', widths: [720, 1080, 1440] },
+  ],
+} as const satisfies ImgPreset;
+
+/** Пресет первой карточки ленты по её раскладке ≥ 64em */
+export const newsLead = (layout: LeadLayout | undefined): ImgPreset => (layout === 'block' ? NEWS_LEAD_BLOCK : NEWS_LEAD);
 
 /**
  * Кадр в тексте статьи T23a (`:::frame`, 20 §20.17): `~3x2` по ширине колонки текста — замер (ревью perf r1 P2-2):
