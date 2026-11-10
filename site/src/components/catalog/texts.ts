@@ -8,7 +8,7 @@
 // родителя, ревью r1 spec P1-2). Фраза H1 — не чаще 2 раз.
 import { areaRange, formatNumber, quarterText } from '~/lib/format';
 import { FORMS, pluralForm, type PluralForms } from '~/lib/plural';
-import { FEATURE_BIT, VIEW_BIT, type Item } from '~/lib/catalog/view';
+import { FEATURE_BIT, VIEW_BIT, glue, type Item } from '~/lib/catalog/view';
 import { planView } from '~/lib/catalog/indexes';
 import { zhkById } from '../layout/chrome-data';
 import type { ProjectId, ZhkView } from '~/types/catalog';
@@ -130,7 +130,8 @@ function plansText(items: readonly Item[], withZhk = false, spacious = false): s
   return top
     .map(
       (p) =>
-        `${p.title} — ${pl(p.n, FLAT)}${p.floors.length > 1 ? `, этажи ${span(Math.min(...p.floors), Math.max(...p.floors))}` : `, этаж ${p.floors[0]}`}`,
+        // «·» не начинает строку ([sep-lead] 320–390); перед «—» — то же в CatalogBlocks (после типографа)
+        `${glue(p.title)}\u00a0— ${pl(p.n, FLAT)}${p.floors.length > 1 ? `, этажи ${span(Math.min(...p.floors), Math.max(...p.floors))}` : `, этаж ${p.floors[0]}`}`,
     )
     .join('; ');
 }

@@ -17,26 +17,15 @@
     margin: 0;
     max-inline-size: 18em;
   }
-  /* разделитель «·» — в зазоре перед фактом; у первого факта строки он за левым краем (clip) — точка не начинает
-     строку при переносе */
+  /* разделитель «·» — в конце факта, приклеен неразрывным пробелом: при переносе он остаётся в конце строки и не
+     начинает следующую ([sep-lead]; точка в зазоре перед фактом, срезанная у края, гейт видел в начале строки) */
   .cat-hero__facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
     margin: 0;
-    overflow: clip;
     font: 500 1rem/1.5rem var(--font-sans);
   }
-  .cat-hero__fact {
-    position: relative;
-  }
-  .cat-hero__fact::before {
-    content: '·';
-    position: absolute;
-    inset-inline-start: calc(-1 * var(--space-3));
-    inline-size: var(--space-3);
+  .cat-hero__fact:not(:last-child)::after {
+    content: '\00a0·';
     color: var(--stone-600);
-    text-align: center;
   }
   .cat-hero__legal {
     display: grid;
@@ -80,6 +69,12 @@
   .fav-tab[aria-current] {
     color: var(--ink-900);
     box-shadow: inset 0 -2px var(--pine-700);
+  }
+  /* полоса текущей вкладки не гасит кольцо фокуса кита (тень 5 px ink, 30 §30.6) */
+  .fav-tab[aria-current]:focus-visible {
+    box-shadow:
+      inset 0 -2px var(--pine-700),
+      0 0 0 5px var(--ink-900);
   }
   .fav-tab__n {
     min-inline-size: 1.5em;

@@ -269,8 +269,9 @@ for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' 
     <h2 class="cat-sec__h" id="o-vydache">
       {tp(text.title)}
     </h2>
+    {/* «·» и «—» не начинают строку ([sep-lead] 320–390): типограф ставит перед тире после «м²» обычный пробел */}
     {text.paragraphs.map((p, i) => (
-      <p class:list={[i === 0 && 'lede']}>{tp(p)}</p>
+      <p class:list={[i === 0 && 'lede']}>{tp(p).replace(/ ([—·]) /g, '\u00a0$1 ')}</p>
     ))}
   </div>
 </section>

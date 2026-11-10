@@ -990,8 +990,9 @@
       flex: 1 0 100%;
       order: 5;
     }
+    /* подпись карточки — через двоеточие: тире в начале строки — [sep-lead] */
     .cat-zk__ready::before {
-      content: 'Ввод — ';
+      content: 'Ввод: ';
     }
     .cat-table--cards .comm__g th {
       padding-block: var(--space-6) var(--space-2);
@@ -1151,7 +1152,8 @@
     }
     .fav__tool {
       flex: none;
-      inline-size: var(--control-tap-chip);
+      inline-size: var(--control-tap);
+      min-block-size: var(--control-tap);
       padding: 0;
       justify-content: center;
     }
@@ -1540,8 +1542,8 @@
     .cmp__t:is(.cmp__t--1, .cmp__t--2) {
       min-inline-size: 0;
     }
-    .cmp__t tbody th,
-    .cmp__corner {
+    /* липнет только там, где есть прокрутка вбок (3–4 колонки); 1–2 колонки помещаются — им незачем */
+    .cmp__t:where(:not(.cmp__t--1, .cmp__t--2)) :is(tbody th, .cmp__corner) {
       position: sticky;
       inset-inline-start: 0;
       z-index: 1;

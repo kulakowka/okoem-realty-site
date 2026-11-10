@@ -44,12 +44,9 @@ const lead = m.lead
     {h1.rest && <span class="rest">{tp(h1.rest)}</span>}
   </h1>
   <p class="cat-hero__facts num">
-    <span class="cat-hero__fact">
-      <span data-count data-queue={queues}>
-        {count}
-      </span>
-      {tp(tail)}
-    </span>
+    {/* без пробела перед концом факта: разделитель «·» (::after, неразрывный пробел) не отрывается от него */}
+    <!-- prettier-ignore -->
+    <span class="cat-hero__fact"><span data-count data-queue={queues}>{count}</span> {tp(tail)}</span>
     {min !== null && (
       <span class="cat-hero__fact" data-price data-queue={queues}>
         {fromMln(min)}
