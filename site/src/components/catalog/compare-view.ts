@@ -3,7 +3,7 @@
 // одинаковые строки и выделяет разные. < 37.5em — две колонки, лоты выбирают два <select>. Нет в JSON — строка
 // «больше не продаётся».
 import { load, type Loaded } from './data';
-import { buildingOf } from '~/lib/catalog/view';
+import { buildingOf, glue } from '~/lib/catalog/view';
 import { pruneDz } from './dz-live';
 import { cmp, onStore } from './store';
 import { lotLabel, tabs } from './shared';
@@ -39,6 +39,7 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
   const diff = $<HTMLInputElement>(root, '.cmp__diff input');
   const cta = $(root, '.fav__cta button');
   const narrow = matchMedia('(width < 37.5em)');
+  const tiny = matchMedia('(width < 24.375em)');
   let data: Loaded | null = null;
   let pick: string[] = []; // id лотов в колонках узкого экрана
 
@@ -52,7 +53,7 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
     $<HTMLImageElement>(th, '.cmp__plan').src = c.plan;
     const a = $<HTMLAnchorElement>(th, '.cmp__a');
     a.href = c.href;
-    a.textContent = c.title;
+    a.textContent = glue(c.title); // «· 61,9 м²» не начинает строку (ревью r1 design P2-6)
     const p = $(th, '[data-price]');
     p.textContent = c.price;
     p.dataset.queue = cfg.q[buildingOf(c.id)] ?? '';
@@ -100,8 +101,9 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
       picks.forEach((s, k) => {
         s.replaceChildren(
           ...live.map((id) => {
-            // коротко — узкий <select>: «№ 118 · 65 м²»
-            const o = el('option', undefined, `№ ${id.slice(id.lastIndexOf('-') + 1)} · ${Math.round(byId.get(id)?.area ?? 0)} м²`);
+            // коротко — узкий <select>: «№ 118 · 65 м²», на 320 — «№ 118» (иначе обрезана площадь)
+            const no = `№ ${id.slice(id.lastIndexOf('-') + 1)}`;
+            const o = el('option', undefined, tiny.matches ? no : `${no} · ${Math.round(byId.get(id)?.area ?? 0)} м²`);
             o.value = id;
             o.selected = id === pick[k];
             return o;

@@ -125,3 +125,6 @@ export const FINISH_BIT: Readonly<Record<FinishId, number>> = Object.fromEntries
   FinishId,
   number
 >;
+
+/** «·» не начинает строку (30 §30.9.2, строки 320–390): неразрывный пробел перед разделителем — карточки, сравнение */
+export const glue = (s: string) => s.replaceAll(' · ', '\u00a0· ');

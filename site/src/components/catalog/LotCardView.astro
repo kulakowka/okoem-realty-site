@@ -4,11 +4,12 @@
 // поэтому в ней оба заголовка (`title`, `titleShort`). Растяжка — ссылка заголовка; ♡ ⇄ и «Рассчитать платёж» — над ней.
 // DOM: row ≤ 20, tile ≤ 24, compact ≤ 16 (+ бейджи). Бейджей ≤ 2 (row, compact — 1); Dz — у контейнера выдачи.
 // Цена и ₽/м² — [data-price][data-queue] (D105); чип акции — ссылка на правила с data-end (70 §70.6.3).
-// План — <img> 240 × 210 (30 §30.9.2), первые 4 — eager. TODO(qa): LCP desktop T04:sl, T05 — план, а не H1 (D98);
-// замена у eager-карточек — <svg viewBox="0 0 240 210" aria-hidden="true"><use href="{plan}#plan" width="240"
-// height="210"/></svg> (символ plans, 551d167), но гейт [contract] §7.3 З пускает в <use> только спрайт иконок —
-// просьба qa и core. «·» в строках — с неразрывным пробелом перед ним (glue): точка не начинает строку на 320–390.
-// ♡ ⇄ — в порядке взгляда: ⇄ левее ♡ — и в DOM (Tab) раньше.
+// План — <img> 240 × 210 (30 §30.9.2), первые 4 — eager и data-lcp: на десктопе T04:sl, T05 план первой плитки крупнее
+// H1 + Dz и становится LCP-узлом — по §6.1 «H1 или карточка» это img[data-lcp] (список lcp — qa). TODO(qa): замена у
+// eager-карточек — <svg viewBox="0 0 240 210" aria-hidden="true"><use href="{plan}#plan" width="240" height="210"/>
+// </svg> (символ plans, 551d167; не LCP-кандидат) — после строки core в §7.3 З (гейт [contract] main пускает в <use>
+// только спрайт иконок). «·» в строках — с неразрывным пробелом перед ним (glue): точка не начинает строку на 320–390.
+// ♡ ⇄ — в порядке взгляда: стоят над заголовком, поэтому и в DOM (Tab) — до него, ⇄ левее ♡ — раньше.
 import Icon from '../ui/Icon.astro';
 import type { CardData, CardVariant } from './card';
 import { actName, glue } from './cards';
@@ -23,11 +24,15 @@ interface Props {
   eager?: boolean;
   /** Пустая карточка шаблона: бейдж-прототип, без data-lot */
   blank?: boolean;
+  /** Бейджи, повторяющие пресет посадочной («Терраса» на «С террасой») — не рисуем (CardCfg.nb клиента) */
+  hide?: readonly string[];
 }
-const { card, variant, showZhk = false, hLevel = 3, eager = false, blank = false } = Astro.props;
+const { card, variant, showZhk = false, hLevel = 3, eager = false, blank = false, hide = [] } = Astro.props;
 const H = `h${hLevel}` as const;
 const s = card.slots;
-const badges = blank ? [{ kind: 'neutral' as const, text: '' }] : card.badges.slice(0, variant === 'tile' ? 2 : 1);
+const badges = blank
+  ? [{ kind: 'neutral' as const, text: '' }]
+  : card.badges.slice(0, variant === 'tile' ? 2 : 1).filter((b) => !hide.includes(b.text));
 const place = variant === 'compact' ? 'placeRow' : showZhk ? (variant === 'tile' ? 'place' : 'placeRow') : 'placeShort';
 const lot = blank ? undefined : card.id;
 // плитка выдачи со всеми ЖК встаёт строкой < 600: там место — «ЖК · эт.» (placeRow), в плитке — с корпусом
@@ -45,6 +50,7 @@ const th = s.href.includes('/taunhaus/');
     loading={eager ? 'eager' : 'lazy'}
     decoding="async"
     data-slot="plan"
+    data-lcp={eager ? '' : undefined}
   />
   {badges.length > 0 && (
     <p class="lot-card__badges">
@@ -62,6 +68,28 @@ const th = s.href.includes('/taunhaus/');
       )}
     </p>
   )}
+  {variant === 'tile' && (
+    <button
+      class="lot-card__act lot-card__cmp"
+      type="button"
+      data-act="cmp"
+      data-lot={lot}
+      aria-pressed="false"
+      aria-label={actName('cmp', card.id, th)}
+    >
+      <Icon name="git-compare-arrows" />
+    </button>
+  )}
+  <button
+    class="lot-card__act lot-card__fav"
+    type="button"
+    data-act="fav"
+    data-lot={lot}
+    aria-pressed="false"
+    aria-label={actName('fav', card.id, th)}
+  >
+    <Icon name="heart" />
+  </button>
   <H class="lot-card__h">
     <a class="lot-card__a" href={s.href} data-slot="href">
       {variant !== 'row' && (
@@ -108,26 +136,4 @@ const th = s.href.includes('/taunhaus/');
       Рассчитать платёж
     </a>
   )}
-  {variant === 'tile' && (
-    <button
-      class="lot-card__act lot-card__cmp"
-      type="button"
-      data-act="cmp"
-      data-lot={lot}
-      aria-pressed="false"
-      aria-label={actName('cmp', card.id, th)}
-    >
-      <Icon name="git-compare-arrows" />
-    </button>
-  )}
-  <button
-    class="lot-card__act lot-card__fav"
-    type="button"
-    data-act="fav"
-    data-lot={lot}
-    aria-pressed="false"
-    aria-label={actName('fav', card.id, th)}
-  >
-    <Icon name="heart" />
-  </button>
 </article>

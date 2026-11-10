@@ -48,6 +48,8 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
   // счётчики, сердца и «Сравнить» по хранилищу, контекст записи на показ
   function sync() {
     tabs();
+    // подборка по ссылке: на вкладке — её карточки, а не пустое своё избранное (ревью r1 design P2-11)
+    if (link) for (const n of document.querySelectorAll<HTMLElement>('.fav-tab__n--fav')) n.textContent = String(shown.size);
     const pressed = { fav: idsOf(fav), cmp: idsOf(cmp) };
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-act="fav"], [data-act="cmp"]'))
       b.setAttribute('aria-pressed', String((b.dataset.act === 'fav' ? pressed.fav : pressed.cmp).has(b.dataset.lot ?? '')));
@@ -61,7 +63,15 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
     const zk = d.c.dict.zk.find((z) => z[0] === x.id.slice(0, 2));
     $(li, '.fav__g-t').textContent = x.l ?? `${lotLabel(x.id)}${zk ? ` · ${zk[3]}` : ''}`;
     const a = $<HTMLAnchorElement>(li, '.fav__g-a');
-    if (zk && x.fp) a.href = url.plan({ zhk: zk[1], slug: x.fp.slice(3) });
+    // снимок из чужой версии или битый fp: url.plan() бросает — строка остаётся, ссылка — на планировки ЖК (T06),
+    // а не весь список в «Не получилось загрузить» (ревью r1 spec P2-7)
+    let plan: string | null = null;
+    try {
+      if (zk && x.fp) plan = url.plan({ zhk: zk[1], slug: x.fp.slice(3) });
+    } catch {
+      plan = null;
+    }
+    if (plan) a.href = plan;
     else if (zk) {
       a.href = url.plans({ slug: zk[1] });
       a.textContent = `Планировки ЖК «${zk[3]}»`;

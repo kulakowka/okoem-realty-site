@@ -11,9 +11,11 @@
     gap: var(--space-3);
     padding-block: var(--space-2) var(--space-5);
   }
+  /* мера — в em, а не в ch: ширина «0» у запасного шрифта и у Onest разная, и при подмене шрифта H1 и Dz
+     переносились по-другому — сдвиг hero на 46 px на десктопе T15q (CLS 0,057; ревью r1 perf P0-1) */
   .cat-hero__h1 {
     margin: 0;
-    max-inline-size: 30ch;
+    max-inline-size: 18em;
   }
   /* разделитель «·» — в зазоре перед фактом; у первого факта строки он за левым краем (clip) — точка не начинает
      строку при переносе */
@@ -73,7 +75,7 @@
     box-shadow: inset 0 -2px var(--pine-700);
   }
   .fav-tab__n {
-    min-inline-size: 2.5ch;
+    min-inline-size: 1.5em;
     color: var(--stone-700);
     font-variant-numeric: tabular-nums;
   }
@@ -83,7 +85,7 @@
       padding-block: var(--space-3) var(--space-6);
     }
     .cat-hero__legal {
-      grid-template-columns: repeat(2, minmax(0, var(--measure)));
+      grid-template-columns: repeat(2, minmax(0, 40em));
       gap: var(--space-6);
     }
   }

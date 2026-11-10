@@ -2,13 +2,17 @@
 // Фильтр шахматки T09 (D91 п. 7, 20 §20.11): <lot-filter mode="chess"> без выдачи — комнаты, цена, «Вид дальше 5 км»;
 // ставит lot в тулбар шахматки. Контракт для lot: ячейки свободных и брони — `td[data-lot="{lot.id}"]`; движок
 // (chess.ts) ставит им `c--match` / `c--miss` (вид — 30 §30.3.3, CSS lot), пишет «Подходит {n}» в <output> и шлёт
-// `lot-filter:change` {ids: Set<string>, n}. Без JS форма скрыта (D91 п. 1) — шахматка и ссылки работают.
+// `lot-filter:change` {ids: Set<string>, n}. Без JS форма скрыта (D91 п. 1) — шахматка и ссылки работают. Сбой JSON —
+// строка `status-warn` D91 п. 3 + [Повторить], чипы aria-disabled, таблица остаётся как есть.
 import { counts, options } from '~/lib/catalog/facets';
 import { state } from '~/lib/catalog/filter';
 import { CATALOG, CATALOG_URL, PROMOS } from './page';
 import { decode } from '~/lib/catalog/view';
 import { VIEW_LABELS } from './labels';
-import { mln } from '~/lib/format';
+import { dateText, mln } from '~/lib/format';
+import { legend } from '~/lib/legend';
+import { tp } from '~/lib/typograf';
+import Icon from '../ui/Icon.astro';
 import type { ProjectId } from '~/types/catalog';
 
 interface Props {
@@ -21,6 +25,7 @@ const scope = decode(CATALOG).filter((it) => it.zhk === zhk && (korpus === undef
 const o = options(scope, PROMOS, [zhk]);
 const k = counts(scope, state({ reserved: true }), PROMOS);
 const config = JSON.stringify({ z: zhk, k: korpus ?? null, j: CATALOG_URL });
+const errText = tp(`Не получилось обновить список. Показаны квартиры на ${dateText(legend().asOf())}`);
 ---
 
 <lot-filter class="flt flt--chess" mode="chess" data-load="query" data-json={config}>
@@ -79,4 +84,11 @@ const config = JSON.stringify({ z: zhk, k: korpus ?? null, j: CATALOG_URL });
       Сбросить
     </button>
   </form>
+  <div class="status status--warn flt-error" role="status" hidden>
+    <Icon name="triangle-alert" />
+    <p>{errText}</p>
+    <button class="btn btn--secondary btn--s flt-retry" type="button">
+      Повторить
+    </button>
+  </div>
 </lot-filter>

@@ -1,24 +1,26 @@
 // <lot-filter> (§7.3 Ж, 60 §60.8.3): оболочка выборщика — тег = файл, движок вне islands/ (D121). data-load `query`:
-// L1 будит её при html.q, первым вводом внутри и (после правки L1 core) по idle. Движок — только по намерению: ввод
-// в фильтрах, открытие шторки, html.q, перенос `carry`; «Показать ещё» в состоянии SSR — без движка (more.ts).
-// Карточки и квиз-ячейка намерением не считаются (♡ ⇄ — frame core, квиз — свой остров). JSON — тем же моментом,
-// параллельно с import() движка и нужного вида; без намерения — прогрев кеша через 3 с после load (не при saveData,
-// 20 §20.8.4). Шторку оболочка обслуживает сама: форма из <template id="tpl-filters"> и фокус на легенде группы —
-// до движка. Ввод до движка не теряется: клики кнопок выдачи придержаны и повторяются, изменённые поля (touched)
-// движок кладёт поверх состояния URL. ≥ 64em кнопка группы полосы — поповер (desk.ts). mode="chess" — шахматка T09.
+// L1 будит её при html.q, первым вводом внутри и по idle. Движок — только по намерению: ввод в фильтрах, открытие
+// шторки, html.q; «Показать ещё» в состоянии SSR — без движка (more.ts). Перенос фильтра ссылкой (data-carry) frame
+// core пишет в query — это заход с «?» (html.q), своего читателя у оболочки нет. Карточки и квиз-ячейка намерением не
+// считаются (♡ ⇄ — frame core, квиз — свой остров). JSON — тем же моментом, параллельно с import() движка и нужного
+// вида; без намерения — прогрев кеша через 3 с после load (не при saveData, 20 §20.8.4). Шторку оболочка обслуживает
+// сама: форма из <template id="tpl-filters"> и фокус на легенде группы — до движка. Ввод до движка не теряется: клики
+// кнопок выдачи придержаны и повторяются, изменённые поля (touched) движок кладёт поверх состояния URL. ≥ 64em кнопка
+// группы полосы — поповер (desk.ts). Возврат «лот → назад» без bfcache: «Показано» и позиция — из history.state.
+// mode="chess" — шахматка T09: только намерение и придержанные клики.
+const PAGE = 24;
+
 class LotFilter extends HTMLElement {
   /** Группа кнопки, открывшей шторку (легенда фокуса) */
   want = '';
   /** Запрос catalog.json, начатый оболочкой */
   res?: Promise<Response>;
-  /** `carry` этого пути (sessionStorage, 20 §20.21) */
-  carry?: string;
   /** Поля, изменённые до движка: checked / value */
   touched = new Map<HTMLInputElement | HTMLSelectElement, boolean | string>();
   /** Поповер группы ≥ 64em — ставит движок (desk.ts) */
   pop?: (group: string, from: HTMLElement) => void;
   #eng?: Promise<void>;
-  #more?: Promise<{ more(root: LotFilter): Promise<void> }>;
+  #more?: Promise<typeof import('../more')>;
   #ready = false;
 
   /** URL catalog.json — из data-json (SSR): своего import у оболочки нет, лишнего чанка тоже */
@@ -28,11 +30,11 @@ class LotFilter extends HTMLElement {
     this.res = fetch(this.#url, { signal: AbortSignal.timeout(8000), credentials: 'same-origin' });
     this.res.catch(() => {}); // сбой разберёт движок (строка ошибки), до него — не «unhandled rejection»
   }
-  /** «Показать ещё» без движка: SSR-состояние и движок ещё не просили */
-  more(): Promise<void> | void {
+  /** «Показать ещё» без движка (SSR-состояние); `upto` — дорисовать до «Показано» из history.state */
+  more(upto?: number): Promise<void> | void {
     if (this.#eng) return;
     this.#json();
-    return (this.#more ??= import('../more')).then((m) => m.more(this));
+    return (this.#more ??= import('../more')).then((m) => m.more(this, upto));
   }
 
   /** Движок и JSON — параллельно, один раз; `view` — чанк вида, который понадобится сразу */
@@ -48,6 +50,7 @@ class LotFilter extends HTMLElement {
 
   connectedCallback() {
     this.#url = (JSON.parse(this.dataset.json ?? '{}') as { j?: string }).j ?? '';
+    const chess = this.getAttribute('mode') === 'chess';
     const held: HTMLElement[] = [];
     const go = (view?: 'sheet' | 'render') => void this.go(view).then(() => held.splice(0).forEach((x) => x.click()));
     /** Ввод в фильтрах, а не в карточках выдачи */
@@ -60,7 +63,7 @@ class LotFilter extends HTMLElement {
         const b = (e.target as Element).closest?.<HTMLButtonElement>('button');
         if (b?.matches('[commandfor="filters"][command="show-modal"]')) this.want = b.value;
         if (!b || !mine(b)) return;
-        if (b.matches('.cat-more__btn') && !this.#eng && !location.search && !this.carry && !this.touched.size) {
+        if (b.matches('.cat-more__btn') && !this.#eng && !location.search && !this.touched.size) {
           e.stopImmediatePropagation(); // SSR-выдача: «Ещё» без движка
           void this.more();
         } else if (b.matches('.flt-bar__g') && desk.matches) {
@@ -81,6 +84,8 @@ class LotFilter extends HTMLElement {
       const t = e.target as HTMLInputElement;
       if (!this.#ready && mine(t)) this.touched.set(t, t.type === 'checkbox' ? t.checked : t.value);
     });
+    if (chess) return;
+
     // шторка: форма из шаблона и фокус — сразу, движок догонит; toggle у <dialog> есть не везде — кадр после клика
     const sheet = this.querySelector('dialog');
     const tpl = this.querySelector<HTMLTemplateElement>('#tpl-filters');
@@ -101,6 +106,7 @@ class LotFilter extends HTMLElement {
     sheet?.addEventListener('close', () => (focused = false));
     document.addEventListener('click', () => requestAnimationFrame(opened));
     opened(); // шторку открыла кнопка бара вне острова — оболочку разбудил уже фокус внутри неё
+
     // «Показать ещё» у края экрана — намерение (20 §20.8.4)
     const more = this.querySelector('.cat-more:not([hidden])');
     if (more) {
@@ -116,17 +122,14 @@ class LotFilter extends HTMLElement {
       );
       io.observe(more);
     }
-    try {
-      const c = sessionStorage.getItem('carry');
-      if (c) {
-        sessionStorage.removeItem('carry');
-        if ((JSON.parse(c) as { path?: string }).path === location.pathname) this.carry = c;
-      }
-    } catch {
-      // без хранилища переноса нет
-    }
-    if (this.carry || document.documentElement.classList.contains('q')) go('render');
-    else if (!this.getAttribute('mode')) {
+
+    // возврат без bfcache (20 §20.8.4): «Показано» из history.state — дорисовать SSR-выдачу без движка (позицию вернёт
+    // more.ts, back.ts); при «?» — движок (render.ts)
+    const st = history.state as { shown?: number } | null;
+    const q = document.documentElement.classList.contains('q');
+    if (!q && st?.shown && st.shown > PAGE) void this.more(st.shown);
+    if (q) go('render');
+    else {
       // idle — только прогрев HTTP-кеша (файл с хешем, immutable): тело не держим, движок спросит его сам
       const idle = () =>
         setTimeout(() => {

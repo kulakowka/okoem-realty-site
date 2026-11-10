@@ -19,6 +19,8 @@ import { dateText } from '~/lib/format';
 import { legend } from '~/lib/legend';
 import { FORMS, pluralForm } from '~/lib/plural';
 import { tp } from '~/lib/typograf';
+import { url } from '~/lib/routes';
+import { barCount, type BarGroup } from './chips';
 
 interface Props {
   m: CatalogModel;
@@ -34,16 +36,18 @@ const first = withQuiz ? m.first.slice(0, PAGE - 1) : m.first;
 const forms = m.preset.kind === 'townhouse' ? FORMS.townhouse : FORMS.apartment;
 const flats = (n: number) => `${n}\u00a0${pluralForm(n, forms)}`;
 const o = m.options;
-type Btn = { value: string; label: string; wide?: boolean };
+type Btn = { value: BarGroup; label: string; wide?: boolean };
 const bar: Btn[] = [
-  ...(!m.zhk && o.zhk.length > 1 ? [{ value: 'zhk', label: 'Проект' }] : []),
-  ...(m.zhk && o.korpus.length >= 3 ? [{ value: 'korpus', label: 'Корпус' }] : []),
+  ...(!m.zhk && o.zhk.length > 1 ? [{ value: 'zhk', label: 'Проект' } as const] : []),
+  ...(m.zhk && o.korpus.length >= 3 ? [{ value: 'korpus', label: 'Корпус' } as const] : []),
   { value: 'rooms', label: 'Комнаты' },
   { value: 'price', label: 'Цена' },
   { value: 'area', label: 'Площадь', wide: true },
-  ...(o.ready.length > 1 ? [{ value: 'ready', label: 'Срок', wide: true }] : []),
+  ...(o.ready.length > 1 ? [{ value: 'ready', label: 'Срок', wide: true } as const] : []),
 ];
 const far = o.view.includes('far');
+// группа задана пресетом посадочной — кнопка выбрана с первой отрисовки (20 §20.8.3; движок ведёт то же по состоянию)
+const on = (g: BarGroup) => barCount(m.state, g);
 const asOf = dateText(legend().asOf());
 const errText = tp(`Не получилось обновить список. Показаны квартиры на ${asOf}`);
 // прототип <template>: настоящая первая карточка (валидная разметка: текст ссылки, src плана), движок переписывает слоты
@@ -55,28 +59,31 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
     <div class="flt-bar__row" role="group" aria-label="Фильтры">
       {bar.map((b) => (
         <button
-          class:list={['flt-bar__btn', 'flt-bar__g', b.wide && 'flt-bar__btn--wide']}
+          class:list={['flt-bar__btn', 'flt-bar__g', b.wide && 'flt-bar__btn--wide', on(b.value) > 0 && 'is-on']}
           type="button"
           commandfor="filters"
           command="show-modal"
           value={b.value}
         >
           {b.label}
-          <span class="flt-bar__n" hidden />
+          <span class="flt-bar__n" hidden={!on(b.value)}>
+            {on(b.value) || ''}
+          </span>
           <Icon name="chevron-down" />
         </button>
       ))}
+      {/* [Ещё · {n}] [Вид дальше 5 км] — порядок 20 §20.8.1 */}
+      <button class="flt-bar__btn flt-bar__all" type="button" commandfor="filters" command="show-modal" value="">
+        <Icon name="sliders-horizontal" />
+        Ещё<span class="vh"> фильтры</span>
+        <span class="flt-bar__all-n num" />
+      </button>
       {far && (
         <button class="flt-bar__btn flt-bar__btn--wide flt-bar__far" type="button" aria-pressed="false" value="far">
           <Icon name="horizon" />
           Вид дальше 5&nbsp;км
         </button>
       )}
-      <button class="flt-bar__btn flt-bar__all" type="button" commandfor="filters" command="show-modal" value="">
-        <Icon name="sliders-horizontal" />
-        Ещё<span class="vh"> фильтры</span>
-        <span class="flt-bar__all-n num" />
-      </button>
     </div>
   </div>
 
@@ -91,16 +98,11 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
         </button>
       </div>
       <div class="sheet__body flt-sheet__body">
-        <div class="flt-nojs">
-          <p>{tp('Фильтр в этом браузере недоступен. Квартиры по типам — в подборках:')}</p>
-          <ul role="list">
-            {m.landings.map((l) => (
-              <li>
-                <a href={l.path}>{l.label}</a>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {/* без JS — ссылка на блок «Подборки» этой страницы, а не их копия: −2 узла на подборку (бюджет DOM 1 400) */}
+        <p class="flt-nojs">
+          {tp('Фильтр в этом браузере недоступен.')}{' '}
+          {m.landings.length > 0 ? <a href="#podborki">{tp('Квартиры по типам — в подборках')}</a> : tp('Квартиры — в списке ниже.')}
+        </p>
       </div>
       <div class="sheet__foot flt-sheet__foot">
         <button class="btn btn--tertiary flt-reset" type="button">
@@ -108,7 +110,8 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
         </button>
         {/* submit формы (Enter в поле — тот же «Показать»); пока форма не вставлена — команда close шторки */}
         <button class="btn btn--primary btn--l flt-show" type="submit" form={FORM} commandfor="filters" command="close">
-          Показать <span class="flt-show__n">{flats(m.found)}</span>
+          Показать <span class="flt-show__n num">{m.found}</span>
+          <span class="flt-show__w">{pluralForm(m.found, forms)}</span>
         </button>
         <p class="vh flt-live" role="status"></p>
       </div>
@@ -168,7 +171,7 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
             </li>
           )}
           <li class="cat-results__li">
-            <LotCardView card={cardOf(lot)} variant="tile" showZhk={showZhk} eager={i < 4} />
+            <LotCardView card={cardOf(lot)} variant="tile" showZhk={showZhk} eager={i < 4} hide={m.hideBadges} />
           </li>
         </>
       ))}
@@ -186,7 +189,7 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
           Перезвоните мне
         </button>
         {!quiz && (
-          <a class="btn btn--tertiary" href="/kvartiry/#podbor">
+          <a class="btn btn--tertiary" href={`${url.kvartiry()}#podbor`}>
             Подобрать квартиру
           </a>
         )}

@@ -1,6 +1,7 @@
 // Подписи чипов «Применённые», ослаблений «Пусто» и sticky-сводки (20 §20.8.1–20.8.2): «2–3 комн. ✕ · до 30 млн ₽ ✕».
 // Свои слова — у комнат, цены, площади, этажа и флагов; перечисления (ЖК, отделка, вид…) движок подписывает текстом
-// метки формы. Чистые функции: клиент (render, desk) и тесты.
+// метки формы (label). Вид кнопок полосы (barGroup) — и SSR, и клиент. Чанк общий для render и desk: поповер группы
+// на десктопе не тянет вид выдачи (ревью r1 perf P0-4).
 import { formatNumber, NBSP, NDASH } from '~/lib/format';
 import type { FilterState, Group, Range } from '~/lib/catalog/filter';
 
@@ -52,4 +53,49 @@ export function groupText(s: FilterState, g: Group): string | null {
     default:
       return null;
   }
+}
+
+// ── Кнопка группы полосы (20 §20.8.3: пресет посадочной показан выбранным) ──
+
+/** Группы кнопок полосы */
+export type BarGroup = 'zhk' | 'korpus' | 'rooms' | 'price' | 'area' | 'ready';
+/** Группа задана в состоянии (своим фильтром или пресетом): n — число значений, диапазон — 1; 0 — не задана */
+export function barCount(s: FilterState, g: BarGroup): number {
+  if (g === 'price' || g === 'area') return empty(s[g]) ? 0 : 1;
+  return s[g].length;
+}
+
+// ── Подписи для клиента: свои слова или текст метки формы (метка: <input> · текст · <span>n</span>) ──
+
+/** Минимум контекста движка для подписи: корень острова (шаблон формы) и состояние */
+export interface LabelCtx {
+  root: ParentNode;
+  s: FilterState;
+}
+function labelOf(root: ParentNode, name: string, value: string): string {
+  const l = root
+    .querySelector<HTMLTemplateElement>('#tpl-filters')
+    ?.content.querySelector(`input[name="${name}[]"][value="${value}"]`)?.parentElement;
+  const t = l
+    ? [...l.childNodes]
+        .filter((n) => n.nodeType === 3)
+        .map((n) => n.textContent)
+        .join('')
+        .trim()
+    : '';
+  return t || value;
+}
+/** Подпись группы для чипа, ослабления и sticky-сводки */
+export function label(c: LabelCtx, g: Group): string {
+  const s = c.s;
+  const v: Partial<Record<Group, readonly (string | number)[]>> = {
+    zhk: s.zhk,
+    korpus: s.korpus,
+    ready: s.ready,
+    finish: s.finish,
+    view: s.view,
+    feat: s.feat,
+    promo: s.promo ? [s.promo] : [],
+  };
+  return groupText(s, g) ?? (v[g] ?? []).map((x) => labelOf(c.root, g, String(x))).join(', ');
 }

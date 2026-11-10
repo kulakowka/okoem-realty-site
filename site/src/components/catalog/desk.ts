@@ -1,8 +1,9 @@
 // Десктоп выборщика ≥ 64em (20 §20.8.1–20.8.2, D102): поповер группы полосы — та же форма шторки без модальности
 // (show(), только поля группы, применяется сразу, Esc и клик мимо закрывают), «Ещё · {n}» — панель 440; после ухода
-// полосы — sticky-сводка 56 «2–3 комн. · до 30 млн ₽ · {n} квартир [Изменить]», её высота — в --sticky-extra. Чанк
-// грузится только на широком экране: в мобильный бюджет намерения не входит.
-import { label } from './render';
+// полосы — sticky-сводка 56 «2–3 комн. · до 30 млн ₽ · {n} квартир [Изменить]» под шапкой и подменю ЖК, её высота — в
+// --sticky-extra. Чанк грузится только на широком экране: в мобильный бюджет намерения не входит; подписи — из
+// chips.ts, а не из вида выдачи (клик по группе не тянет карточки, ревью r1 perf P0-4).
+import { label } from './chips';
 import type { Ctx } from './engine';
 
 const GAP = 8;
@@ -28,6 +29,13 @@ export function start(c: Ctx) {
     if (!pop) return;
     sheet.close();
   }
+  /** Под кнопкой, в пределах острова (позиционирован, 30 §30.7.3 поповер): правый край — не дальше контейнера */
+  const place = (btn: HTMLElement) => {
+    const r = btn.getBoundingClientRect();
+    const o = root.getBoundingClientRect();
+    sheet.style.insetBlockStart = `${r.bottom - o.top + GAP}px`;
+    sheet.style.insetInlineStart = `${Math.max(0, Math.min(r.left - o.left, o.width - sheet.offsetWidth))}px`;
+  };
   // смена группы при открытом поповере — на месте (та же запись истории): close → back() и новый pushState
   // гонялись бы с асинхронным «назад»
   root.pop = (group, btn) => {
@@ -35,24 +43,24 @@ export function start(c: Ctx) {
     loadSheet().then(
       (m) => {
         c.form ??= m.bind(c);
-        if (!sheet.open) {
-          c.form.write();
-          sheet.show();
-          history.pushState({ ...(history.state as object), sheet: 1 }, '', location.href);
-          pushed = true;
-        }
+        // класс, группа и место — до show(): шаги фокуса <dialog> фокусируют первое поле и прокручивают к нему —
+        // поповер на месте шторки уводил страницу на 900 px, а сам оказывался над окном (ревью r1 P0)
         for (const f of groups()) f.hidden = keyOf(f) !== group;
         from?.setAttribute('aria-expanded', 'false');
         pop = group;
         sheet.classList.add('flt-sheet--pop');
         from = btn;
         btn.setAttribute('aria-expanded', 'true');
-        // под кнопкой, в пределах острова (позиционирован, 30 §30.7.3 поповер): правый край — не дальше контейнера
-        const r = btn.getBoundingClientRect();
-        const o = root.getBoundingClientRect();
-        const w = sheet.offsetWidth;
-        sheet.style.insetBlockStart = `${r.bottom - o.top + GAP}px`;
-        sheet.style.insetInlineStart = `${Math.max(0, Math.min(r.left - o.left, o.width - w))}px`;
+        place(btn);
+        if (!sheet.open) {
+          c.form.write();
+          const y = scrollY;
+          sheet.show();
+          if (scrollY !== y) scrollTo({ top: y, behavior: 'instant' }); // страховка: страница не прыгает
+          history.pushState({ ...(history.state as object), sheet: 1 }, '', location.href);
+          pushed = true;
+          place(btn); // ширина поповера известна только открытому
+        }
         c.form.facets();
         sheet.querySelector<HTMLElement>(`#cat-form-${group}`)?.focus({ preventScroll: true });
       },
@@ -113,7 +121,10 @@ export function start(c: Ctx) {
   write();
   root.addEventListener('lot-filter:render', write);
   sheet.addEventListener('toggle', show);
-  const top = () => `-${getComputedStyle(document.documentElement).getPropertyValue('--header-h').trim() || '72px'} 0px 0px 0px`;
+  // полоса ушла под шапку и подменю ЖК (T04, T05)
+  const cs = getComputedStyle(document.documentElement);
+  const top = () =>
+    `-${parseFloat(cs.getPropertyValue('--header-h')) + (parseFloat(cs.getPropertyValue('--subnav-h')) || 0) || 72}px 0px 0px 0px`;
   new IntersectionObserver(
     ([e]) => {
       barOut = !!e && !e.isIntersecting && e.boundingClientRect.top < 0;

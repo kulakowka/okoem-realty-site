@@ -3,7 +3,8 @@
 // Base `.page--ui`, бар `catalog` (малый остаток — профиль `zhk` до бара core с SMALL_REMAINDER, TODO(core) ниже);
 // hero — HeroUi, первым <link> слота по умолчанию — catalog.css (D76), затем выдача и блоки. CSS импортирует
 // страница: критический critical/listing.css и catalog.css?url ([css-import]). Мета — meta(t, {path}), крошки —
-// crumbs(path), JSON-LD — graph(t, {path}) из Head (core, D120). Конец акций чипов — dates.end (D83).
+// crumbs(path), JSON-LD — graph(t, {path}) из Head (core, D120). Конец акций чипов — dates.end (D83). Посадочная из
+// lifecycle.below — плашка со ссылкой на родителя над выдачей (20 §20.8.4, 50 §50.5).
 import Base from '~/layouts/Base.astro';
 import Head from '../seo/Head.astro';
 import Quiz from '../quiz/Quiz.astro';
@@ -14,6 +15,8 @@ import CatalogHero from './CatalogHero.astro';
 import LotFilter from './LotFilter.astro';
 import SmallList from './SmallList.astro';
 import CatalogBlocks from './CatalogBlocks.astro';
+import Icon from '../ui/Icon.astro';
+import { tp } from '~/lib/typograf';
 
 interface Props {
   m: CatalogModel;
@@ -35,6 +38,14 @@ const barProfile = m.small ? 'zhk' : 'catalog';
   <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
   <CatalogHero slot="hero" m={m} h1={pm.h1} crumbs={crumbs(m.path)} />
   <link rel="stylesheet" href={css} />
+  {m.below && (
+    <p class="status status--info cat-below container">
+      <Icon name="info" />
+      <span>
+        {tp('Квартир этого типа сейчас мало.')} <a href={m.below.href}>{tp(m.below.label)}</a>
+      </span>
+    </p>
+  )}
   {m.small ? <SmallList groups={m.small} /> : <LotFilter m={m} />}
   <CatalogBlocks m={m} />
   {quiz && <Quiz />}

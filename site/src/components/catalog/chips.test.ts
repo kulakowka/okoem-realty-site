@@ -1,7 +1,7 @@
 // Подписи чипов «Применённые» и sticky-сводки (20 §20.8.1–20.8.2): свои слова групп, неразрывные пробелы.
 import { describe, expect, it } from 'vitest';
 import { state } from '~/lib/catalog/filter';
-import { groupText, roomsText } from './chips';
+import { barCount, groupText, roomsText } from './chips';
 
 const sp = (s: string | null) => s?.replace(/ /g, ' ') ?? null;
 
@@ -23,5 +23,17 @@ describe('подписи групп', () => {
     expect(groupText(state({ reserved: true }), 'reserved')).toBe('С бронью');
     expect(groupText(state(), 'price')).toBeNull();
     expect(groupText(state({ zhk: ['tz'] }), 'zhk')).toBeNull();
+  });
+});
+
+describe('кнопки полосы (20 §20.8.3: пресет посадочной — выбранным)', () => {
+  it('число значений группы, диапазон — 1, пусто — 0', () => {
+    expect(barCount(state({ rooms: [2] }), 'rooms')).toBe(1);
+    expect(barCount(state({ rooms: [1, 2, 3] }), 'rooms')).toBe(3);
+    expect(barCount(state({ price: { max: 18.75e6 } }), 'price')).toBe(1);
+    expect(barCount(state({ area: { min: 60, max: 90 } }), 'area')).toBe(1);
+    expect(barCount(state({ zhk: ['tz', 'oy'] }), 'zhk')).toBe(2);
+    expect(barCount(state(), 'price')).toBe(0);
+    expect(barCount(state(), 'korpus')).toBe(0);
   });
 });

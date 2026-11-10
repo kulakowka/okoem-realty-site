@@ -9,7 +9,7 @@ import { compile, ordered, select, state, test, type FilterState, type Sort } fr
 import { presetOf } from '~/lib/catalog/url-state';
 import { decode, type Item } from '~/lib/catalog/view';
 import { FINISH_IDS, type ClientCatalog, type LotView, type ProjectId, type ZhkView } from '~/types/catalog';
-import { facetLabel, ifPublished, pageCtx, published } from '~/lib/published';
+import { facetLabel, ifPublished, pageCtx, pubOf, published } from '~/lib/published';
 import { url, type Tip } from '~/lib/routes';
 import { ZHK_ORDER, queuesOf, zhkById } from '../layout/chrome-data';
 import { pluralForm, FORMS } from '~/lib/plural';
@@ -75,6 +75,10 @@ export interface CatalogModel {
   landings: LandingLink[];
   /** Активные акции: подписи фильтра «Акция» (заголовок без чисел, D54) */
   promos: { id: string; title: string }[];
+  /** Бейджи карточек, повторяющие пресет («Терраса», «Сад», «С отделкой»): не рисуем — и −2 узла на карточку (§6.1) */
+  hideBadges: string[];
+  /** Посадочная из lifecycle.below (50 §50.5): плашка «Квартир этого типа сейчас мало» и ссылка на родителя */
+  below: { href: string; label: string } | null;
   /** data-json острова */
   config: string;
 }
@@ -167,6 +171,11 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
   const smallItems = small ? scope.filter((it) => test(it, all, o.facet ? undefined : 'kind')) : [];
   const landings = zhk ? landingLinks('T05', zhk.id) : landingLinks('T16');
   const parent = zhk ? url.catalog(zhk) : url.kvartiry();
+  const hideBadges = [
+    ...(preset.feat?.includes('terrace') ? ['Терраса'] : []),
+    ...(preset.feat?.includes('garden') ? ['Сад'] : []),
+    ...(preset.finish?.length ? ['С отделкой'] : []),
+  ];
   const config = {
     t,
     z: zhk?.id ?? null,
@@ -175,6 +184,7 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
     pa: parent,
     l: o.facet ? landings.map(({ path: p, facet }) => ({ path: p, p: presetOf(facet, CATALOG.fam) })) : [],
     ...cardConfig(scope),
+    ...(hideBadges.length ? { nb: hideBadges } : {}),
     rr: round,
     j: CATALOG_URL,
     // порядок SSR-выдачи — «Показать ещё» без движка (more.ts)
@@ -210,6 +220,9 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
     lead: o.facet === 'pod-semeynuyu-ipoteku' ? { cap: CATALOG.fam, href: famCalc() } : null,
     landings,
     promos: activeOffers().map((x) => ({ id: x.id, title: x.title })),
+    hideBadges,
+    below:
+      o.facet && pubOf(path)?.below ? { href: parent, label: zhk ? `Все квартиры в ЖК «${zhk.name}»` : 'Все квартиры в продаже' } : null,
     config: JSON.stringify(config),
   };
 }

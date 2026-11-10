@@ -22,6 +22,7 @@ export function bind(c: Ctx): Form {
   const form = body.querySelector('form') as HTMLFormElement;
   const live = sheet.querySelector('.flt-live') as HTMLElement;
   const showN = sheet.querySelector('.flt-show__n') as HTMLElement;
+  const showW = sheet.querySelector('.flt-show__w') as HTMLElement | null;
   let timer = 0;
   let locked = false;
 
@@ -104,8 +105,11 @@ export function bind(c: Ctx): Form {
   // ── Фасеты и счётчики (шторка открыта — выдачу не трогаем) ──
   function facets(k: Counts | null = c.data ? counts(c.scope(), c.s, c.data.promos) : null) {
     if (!k) return;
-    const text = `Показать ${c.flats(k.total)}`;
-    showN.textContent = c.flats(k.total);
+    const flats = c.flats(k.total);
+    const text = `Показать ${flats}`;
+    // «Показать 236» + «квартир» отдельно: < 390 слово только для чтения с экрана (одна строка на 320)
+    showN.textContent = String(k.total);
+    if (showW) showW.textContent = flats.slice(String(k.total).length + 1);
     clearTimeout(timer);
     timer = window.setTimeout(() => (live.textContent = text), 300);
     const flag: Record<string, number> = {

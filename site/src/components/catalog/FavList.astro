@@ -1,12 +1,13 @@
 ---
 // Остров <fav-list> T29 (20 §20.21, §7.3 Ж): SSR — каркас состояний без лотов (fav.v1 и cmp.v1 живут только в браузере);
 // вид состояния — класс корня от движка: fav--list · fav--empty · fav--nostore · fav--error (+ fav--shared, fav--wait,
-// cmp--diff, cmp--pick, cmp--one). Место под список зарезервировано (CLS 0), без JS — строка про JavaScript.
+// cmp--diff, cmp--pick, cmp--one). Место под список — до низа экрана: футер ниже 1Э в любом состоянии, список из
+// localStorage его не выталкивает (CLS 0, ревью r1 perf P0-2); без JS — строка про JavaScript.
 // mode="cmp" — сравнение: «Только различия», два <select> узкого экрана, <table>; иначе — карточки (h2: над списком
-// T29 других H2 нет, heading-order) и строки снимков. Dz + Dp — у списка (20 §20.21): видны с ним, строки Dz — только
-// очередей отмеченных (движок удаляет лишние); у пустого списка цен нет — нет и оговорок.
+// T29 других H2 нет, heading-order) и строки снимков. Dp — в hero страницы (LCP — h1 или Dp, D113), Dz — у списка
+// (20 §20.21): строки — только очередей отмеченных (движок удаляет лишние); у пустого списка цен нет — нет и Dz.
+// Тексты «Пусто» и «нет хранилища» — абзацами основного кегля: позже hero и меньше Dp по площади (не LCP-узел).
 import Icon from '../ui/Icon.astro';
-import Disclaimer from '../ui/Disclaimer.astro';
 import QueueDz from './QueueDz.astro';
 import LotCardView from './LotCardView.astro';
 import type { CardData } from './card';
@@ -70,7 +71,6 @@ const ic = (name: string) => hasIcon(name);
   {!cmp && (
     <div class="fav__legal">
       <QueueDz queues={queues} />
-      <Disclaimer kind="price" />
     </div>
   )}
 
@@ -108,7 +108,6 @@ const ic = (name: string) => hasIcon(name);
   {cmp && (
     <div class="fav__legal">
       <QueueDz queues={queues} />
-      <Disclaimer kind="price" />
     </div>
   )}
 
@@ -117,11 +116,15 @@ const ic = (name: string) => hasIcon(name);
     {cmp ? (
       <p>{tp('Добавьте 2–4 квартиры кнопкой «Сравнить» — сравним площадь, этаж, отделку и цену.')}</p>
     ) : (
-      <p>
-        {tp('Здесь будут квартиры, которые вы отметите')}&nbsp;
-        <Icon name="heart" class="fav__heart" />
-        <span class="vh">сердцем</span>. {tp('Они хранятся только в этом браузере.')}
-      </p>
+      <>
+        <p>
+          {tp('Здесь будут квартиры, которые вы')}{' '}
+          {/* без пробелов между иконкой, скрытым словом и точкой: «♡.» не рвётся и не отрывается от слова */}
+          <!-- prettier-ignore -->
+          <span class="nowrap">отметите&nbsp;<Icon name="heart" class="fav__heart" /><span class="vh">сердцем</span>.</span>
+        </p>
+        <p>{tp('Они хранятся только в этом браузере.')}</p>
+      </>
     )}
     <a class="btn btn--secondary" href={url.kvartiry()}>
       Выбрать квартиру
@@ -129,11 +132,8 @@ const ic = (name: string) => hasIcon(name);
   </div>
   <div class="fav__nostore">
     <Icon name="info" />
-    <p>
-      {tp(
-        'Браузер сейчас не даёт сохранять данные — так бывает в приватном окне. Отметки «В избранное» и «Сравнить» пропадут при переходе между страницами.',
-      )}
-    </p>
+    <p>{tp('Браузер сейчас не даёт сохранять данные — так бывает в приватном окне.')}</p>
+    <p>{tp('Отметки «В избранное» и «Сравнить» пропадут при переходе между страницами.')}</p>
     <a class="btn btn--secondary" href={url.kvartiry()}>
       Выбрать квартиру
     </a>
@@ -148,7 +148,7 @@ const ic = (name: string) => hasIcon(name);
 
   <div class="fav__cta">
     <button
-      class="btn btn--primary btn--l fav__cta-b"
+      class="btn btn--primary fav__cta-b"
       type="button"
       commandfor="lead"
       command="show-modal"

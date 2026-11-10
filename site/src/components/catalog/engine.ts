@@ -89,7 +89,8 @@ export function start(root: LotFilter) {
   let urlMod: Promise<Url> | undefined;
   const view = () => (render ??= import('./render'));
   // вид — всегда с url-state: «Применённые», URL и пресет нужны каждой перерисовке
-  const draw = (append = false) => Promise.all([view(), url()]).then(([m]) => m.render(c, append));
+  // auto — перерисовка без ввода (boot): строки Dz hero не снимаются, сдвиг без ввода — CLS (render.ts)
+  const draw = (append = false, auto = false) => Promise.all([view(), url()]).then(([m]) => m.render(c, append, auto));
   /** url-state: до первого ухода от SSR (или захода с ?) не нужен — его нет и в «открыть шторку» */
   // import() — отдельным выражением, без .then на нём: иначе Vite оборачивает всю цепочку и no-preload-helper core
   // её не снимает — в чанк попадает __vitePreload из L1 (ломается встраивание boot)
@@ -118,16 +119,13 @@ export function start(root: LotFilter) {
     param: (name, value) => document.dispatchEvent(new CustomEvent('param', { detail: { name, value } })), // 80 §80.14
     warm: () => void url(),
   };
-  // состояние из URL и переноса `carry` (20 §20.21, только свой путь — оболочка сняла его при подключении)
-  const fromUrl =
-    location.search || root.carry
-      ? url().then((u) => {
-          c.s = u.fromSearch(location.search, pc);
-          const carried = u.carryQuery(root.carry, path);
-          if (carried) c.s = u.fromQuery(carried, c.s);
-          c.form?.write();
-        })
-      : null;
+  // состояние из URL: перенос фильтра ссылкой (data-carry) frame core пишет в query — заход с «?» (html.q)
+  const fromUrl = location.search
+    ? url().then((u) => {
+        c.s = u.fromSearch(location.search, pc);
+        c.form?.write();
+      })
+    : null;
   // поля, изменённые до движка (оболочка держит touched): сортировка — в состояние, форма — в sheet.ts
   const early = root.touched.get(sort);
   if (typeof early === 'string') {
@@ -135,7 +133,7 @@ export function start(root: LotFilter) {
     void url();
   }
   sort.value = c.s.sort;
-  // выдача будет перерисована (заход с ?, carry, ввод до движка) — вид грузим вместе с данными, не после них
+  // выдача будет перерисована (заход с ?, возврат «Показано», ввод до движка) — вид грузим вместе с данными
   if (fromUrl || c.shown > PAGE || root.touched.size) void view();
 
   // ── Применить: пресет посадочной, рендер, фокус ──
@@ -169,10 +167,12 @@ export function start(root: LotFilter) {
   // ── Шторка: форма и фасеты (sheet.ts), запись шторки в истории; любое закрытие = «Показать» ──
   let pushed = false;
   /** Форма — при первом открытии (bind: состояние → поля → ввод до движка); дальше — запись состояния */
+  let failed = false; // сбой JSON: чипы формы aria-disabled — и если форма появилась после сбоя
   const bindForm = () =>
     (sheetMod ??= import('./sheet')).then((m) => {
       if (c.form) c.form.write();
       else c.form = m.bind(c);
+      c.form.lock(failed);
       return c.form;
     });
   const opened = () => {
@@ -253,16 +253,16 @@ export function start(root: LotFilter) {
     list.dataset.state = 'ready';
     document.documentElement.classList.remove('q');
   };
-  // строка ошибки — и в шторке (20 §20.8.4): своя короткая, только пока шторка открыта при сбое (DOM T05 без запаса,
-  // 1 400 §6.1; закрытая шторка не держит вторую кнопку «Повторить» раньше видимой)
-  let failed = false;
+  // строка ошибки — и в шторке (20 §20.8.4): тот же текст D91 п. 3, над «Сбросить · Показать» — видна при любой
+  // прокрутке тела (в начале тела она уходила вверх, ревью r1 design P2-1); только пока шторка открыта при сбое (DOM T05
+  // без запаса, 1 400 §6.1; закрытая шторка не держит вторую кнопку «Повторить» раньше видимой)
   const sheetError = () => {
     const copy = sheet.querySelector('.flt-error');
     if (failed && sheet.open && !copy) {
       const x = (root.querySelector('.flt-head ~ .flt-error') as HTMLElement).cloneNode(true) as HTMLElement;
-      (x.querySelector('p') as HTMLElement).textContent = 'Нет связи — счётчики фильтров не обновились.';
+      x.classList.remove('container');
       x.hidden = false;
-      sheet.querySelector('.flt-sheet__body')?.prepend(x);
+      sheet.querySelector('.flt-sheet__foot')?.before(x);
     } else if ((!failed || !sheet.open) && copy) copy.remove();
   };
   sheet.addEventListener('toggle', sheetError);
@@ -286,7 +286,8 @@ export function start(root: LotFilter) {
       // SSR-выдача уже та (в т. ч. после «Ещё» без движка) — не перерисовываем
       const n = c.results().length;
       const want = Math.min(n, c.shown - (list.querySelector('.cat-quiz') && n > 8 ? 1 : 0));
-      if (again || c.url() !== c.rendered || list.querySelectorAll('.cat-results__li').length < want) await draw();
+      if (again || c.url() !== c.rendered || list.querySelectorAll('.cat-results__li').length < want)
+        await draw(false, !again && !root.touched.size);
       else ready();
       c.form?.facets();
     } catch {

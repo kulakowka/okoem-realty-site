@@ -1,6 +1,7 @@
 ---
-// T29 Сравнение /sravnenie/ (§4.1 n, 20 §20.21): Text hero → таблица cmp.v1 (≤ 4) → Dz отмеченных + Dp; таблицу рисует
-// <fav-list mode="cmp"> по JSON выдачи и дополнениям страницы (экспликация, санузлы, потолки — их нет в JSON).
+// T29 Сравнение /sravnenie/ (§4.1 n, 20 §20.21): Text hero с Dp (LCP — h1 или Dp, D113) → таблица cmp.v1 (≤ 4) → Dz
+// отмеченных; таблицу рисует <fav-list mode="cmp"> по JSON выдачи и дополнениям страницы (экспликация, санузлы,
+// потолки — их нет в JSON).
 // Бар `default`; запись на показ — диалог `viewing` с context.compare. Эталон LH — фикстура cmp-2 (templates.json).
 import '~/styles/catalog/critical/listing.css';
 import catalogCss from '~/styles/catalog/catalog.css?url';
@@ -9,7 +10,8 @@ import Head from '~/components/seo/Head.astro';
 import TextHero from '~/components/catalog/TextHero.astro';
 import FavTabs from '~/components/catalog/FavTabs.astro';
 import FavList from '~/components/catalog/FavList.astro';
-import { CATALOG, ITEMS, cardConfig, queueOrder, viewOf } from '~/components/catalog/page';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import { CATALOG, CATALOG_URL, ITEMS, cardConfig, queueOrder, viewOf } from '~/components/catalog/page';
 import { cardOf } from '~/components/catalog/card';
 import { cmpData } from '~/components/compare/rows';
 import { crumbs, h1Text, meta } from '~/lib/seo';
@@ -20,13 +22,14 @@ const cfg = cardConfig();
 const queues = queueOrder(Object.values(cfg.q));
 const first = ITEMS[0];
 if (!first) throw new Error('[T29] каталог пуст');
-const json = JSON.stringify({ q: cfg.q, d: cmpData(CATALOG, viewOf) });
+const json = JSON.stringify({ q: cfg.q, d: cmpData(CATALOG, viewOf), j: CATALOG_URL });
 ---
 
 <Base page="ui" barProfile="default" leadForms={['viewing']}>
   <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
   <TextHero slot="hero" crumbs={crumbs(path)} h1={pm.h1}>
     <FavTabs current="sravnenie" />
+    <Disclaimer slot="legal" kind="price" />
   </TextHero>
   <link rel="stylesheet" href={catalogCss} />
   <FavList mode="cmp" json={json} proto={cardOf(viewOf(first.id))} queues={queues} />

@@ -3,8 +3,8 @@
 // → таблица по ЖК (tbody на ЖК, внутри — по цене): № и назначение (sticky < 37.5em) · цена с НДС (вторая,
 // 30 §30.7.5) · м² · ₽/м² · потолок · вход · мокрая точка · кВт · статус · [Обсудить] → #zayavka {unit} → Dz ЖК + Dp.
 // Цена и ₽/м² — [data-price][data-queue], счётчик — [data-count][data-queue]: Dz тех же очередей — в этой же section.
-// < 37.5em строки — карточки (№ и назначение · [Обсудить] · цена · м² · ₽/м² · остальное с подписями CSS): ни
-// обреза чисел, ни заявки в 10-м столбце за прокруткой (ревью r1 design P1-8); ≥ 37.5em — region с прокруткой.
+// < 64em строки — карточки (№ и назначение · [Обсудить] · цена с НДС · м² · ₽/м² · остальное с подписями CSS, 37.5–64em
+// — по две в ряд): ни обреза чисел, ни заявки в 10-м столбце за прокруткой (ревью r1 design P1-8, P2-8); ≥ 64em — таблица.
 import { premisesOf } from '~/lib/catalog/indexes';
 import { area, formatNumber, fromMln } from '~/lib/format';
 import { plural, pluralForm } from '~/lib/plural';
@@ -58,8 +58,10 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
       ))}
     </ul>
 
-    {/* region с именем (20 §20.18 «М — role=region»): прокрутку вбок видно и с клавиатуры; не section: Dz цен — в этом блоке */}
-    <div class="cat-table cat-table--cards comm__table" tabindex="0" role="region" aria-label="Помещения в продаже, таблица">
+    {/* < 64em строки — карточки, прокрутки нет; ≥ 64em прокрутка вбок (если не влезла) идёт фокусом по [Обсудить] —
+        без role="region" и tabindex: <section> вместо div увёл бы цены из блока с Dz ([legal-zhk]), а div[role=region] —
+        ошибка html-validate prefer-native-element (§6.3, ревью r1 spec P0-7) */}
+    <div class="cat-table cat-table--cards comm__table">
       <table>
         <caption class="vh">{tp(`Коммерческие помещения в продаже: ${plural(total, PREMISES)}`)}</caption>
         <thead>

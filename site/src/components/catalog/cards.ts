@@ -2,7 +2,7 @@
 // textContent из lotSlots() — те же, что SSR (D18); бейджи строки = badgesFor() SSR. Общая для выдачи <lot-filter>
 // (render.ts) и избранного <fav-list>; граф фильтра её не тянет — slots и routes едут только с рендером.
 import { lotSlots, slotLotOfRow } from '~/lib/catalog/status';
-import { FEATURE_BIT, FINISH_BIT, buildingOf, type Item } from '~/lib/catalog/view';
+import { FEATURE_BIT, FINISH_BIT, buildingOf, glue, type Item } from '~/lib/catalog/view';
 import type { ClientCatalog, ProjectId } from '~/types/catalog';
 
 /** Конфиг страницы для карточек (data-json острова) */
@@ -13,14 +13,15 @@ export interface CardCfg {
   fb: Partial<Record<ProjectId, number>>;
   /** Ветка строки вида → href символа спрайта */
   vi: Record<string, string>;
+  /** Бейджи, которые на этой посадочной говорят то же, что пресет («Терраса» на «С террасой») — не рисуем */
+  nb?: string[];
 }
 
 /** Имя ♡ ⇄ (20 §20.21): «Добавить в избранное: кв. 118» · «Сравнить: таунхаус 5»; состояние — aria-pressed */
 export const actName = (act: string, id: string, townhouse: boolean) =>
   `${act === 'fav' ? 'Добавить в избранное' : 'Сравнить'}: ${townhouse ? 'таунхаус' : 'кв.'} ${id.slice(id.lastIndexOf('-') + 1)}`;
 
-/** «·» не начинает строку: неразрывный пробел перед разделителем (30 §30.9.2 строки 320–390) */
-export const glue = (s: string) => s.replaceAll(' · ', ' · ');
+export { glue } from '~/lib/catalog/view';
 
 // ── Бейджи строки (30 §30.10) = badgesFor() SSR: «Бронь» → акция → «С отделкой» → «Терраса»/«Сад», не больше двух ──
 
@@ -72,7 +73,8 @@ export function cardNode(
   cfg: CardCfg,
   pressed: { fav: ReadonlySet<string>; cmp: ReadonlySet<string> },
 ): HTMLLIElement {
-  const { slots, badges } = rowCard(c, it, cfg.fb);
+  const { slots, badges: all } = rowCard(c, it, cfg.fb);
+  const badges = cfg.nb?.length ? all.filter((b) => !cfg.nb?.includes(b.text)) : all;
   const li = tpl.content.firstElementChild?.cloneNode(true) as HTMLLIElement;
   const art = li.querySelector('article') as HTMLElement;
   art.dataset.lot = it.id;
@@ -119,4 +121,20 @@ export function cardNode(
     b.setAttribute('aria-pressed', String((b.dataset.act === 'fav' ? pressed.fav : pressed.cmp).has(it.id)));
   }
   return li;
+}
+
+let kept = false;
+/**
+ * Позиция выдачи — в history.state перед уходом (переход по ссылке, закрытие вкладки), когда «Показано» больше
+ * страницы: возврат без bfcache дорисует выдачу и вернёт её (back.ts). Ставят more.ts и render.ts — один раз
+ */
+export function keepY() {
+  if (kept) return;
+  kept = true;
+  const save = () => {
+    const st = history.state as { shown?: number } | null;
+    if ((st?.shown ?? 0) > 24) history.replaceState({ ...st, y: Math.round(scrollY) }, '');
+  };
+  addEventListener('pagehide', save);
+  document.addEventListener('click', (e) => (e.target as Element).closest?.('a[href]') && save(), true);
 }

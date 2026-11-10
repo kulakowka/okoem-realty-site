@@ -2,9 +2,11 @@
 // catalog.<hash>.json, результат — классы ячеек `c--match` / `c--miss` у `td[data-lot]` свободных и брони (проданные
 // не трогаем), счётчик «Подходит {n}» и событие `lot-filter:change` {ids, n} на острове (лот — легенда «рамка 2»).
 // Разметку даёт ChessFilter.astro (catalog), таблицу — lot. Свои ключи query — rooms, price, view (замена url-state:
-// её грамматика и пресеты шахматке не нужны); чужие (`cell` «В ячейке» 20 §20.11 и прочие) остаются на месте.
+// её грамматика и пресеты шахматке не нужны); чужие (`cell` «В ячейке» 20 §20.11 и прочие) остаются на месте. Сбой
+// JSON — строка ошибки D91 п. 3 с [Повторить] и чипы aria-disabled, без необработанного reject (ревью r1 spec P2-8).
 import { load } from './data';
-import { select, state, type FilterState, type Range } from '~/lib/catalog/filter';
+import type { Range } from '~/lib/catalog/filter';
+import type { Item } from '~/lib/catalog/view';
 import type { ProjectId } from '~/types/catalog';
 import type { LotFilter } from './islands/lot-filter';
 
@@ -66,6 +68,18 @@ export function chessSearch(search: string, s: ChessState): string {
   return out.toString().replace(/%2C/g, ',');
 }
 
+/**
+ * Лот подходит под фильтр шахматки — та же правда, что select(scope, state({reserved: true, rooms, view, price})) движка
+ * выдачи (тест на всех лотах): квартиры, «4+» = 4 комнаты и больше, «Вид дальше 5 км» — горизонт > 5 км, бронь — в
+ * шахматке. Без filter.ts: граф mode="chess" ≤ 4,5 КБ (§7.3 Ж, ревью r1 perf P0-4)
+ */
+export const chessMatch = (it: Item, s: ChessState) =>
+  it.kind === 'flat' &&
+  (!s.rooms.length || s.rooms.includes(Math.min(it.rooms, 4))) &&
+  (s.price.min === undefined || it.price >= s.price.min) &&
+  (s.price.max === undefined || it.price <= s.price.max) &&
+  (!s.view.length || it.hz > 50);
+
 const num = (v: string, k = 1) => {
   const x = Number(v.replace(/\s/g, '').replace(',', '.'));
   return v.trim() && Number.isFinite(x) && x >= 0 ? Math.round(x * k) : undefined;
@@ -100,12 +114,23 @@ export function start(root: LotFilter) {
     put('price-max', s.price.max);
   };
 
-  async function apply() {
-    const data = await load(false, root.res);
+  const err = root.querySelector<HTMLElement>('.flt-error');
+  const lock = (on: boolean) => {
+    if (err) err.hidden = !on;
+    for (const i of form.querySelectorAll('input[type=checkbox]'))
+      on ? i.setAttribute('aria-disabled', 'true') : i.removeAttribute('aria-disabled');
+  };
+  async function apply(again = false) {
+    let data;
+    try {
+      data = await load(again, again ? undefined : root.res);
+      lock(false);
+    } catch {
+      return lock(true);
+    }
     const scope = data.items.filter((it) => it.zhk === cfg.z && (cfg.k === null || it.korpus === cfg.k));
     const active = on(s);
-    const st: FilterState = state({ reserved: true, rooms: s.rooms, view: s.view, price: s.price });
-    const ids = new Set(select(scope, st, data.promos).map((it) => it.id));
+    const ids = new Set(scope.filter((it) => chessMatch(it, s)).map((it) => it.id));
     for (const td of document.querySelectorAll<HTMLElement>('td[data-lot]')) {
       const id = td.dataset.lot ?? '';
       td.classList.toggle('c--match', active && ids.has(id));
@@ -130,7 +155,13 @@ export function start(root: LotFilter) {
     e.preventDefault();
     change();
   });
-  form.addEventListener('change', change);
+  form.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    // сбой JSON: чип фокусируется, но не выбирается (aria-disabled, D91 п. 3)
+    if (t.getAttribute('aria-disabled') === 'true') t.checked = !t.checked;
+    else change();
+  });
   form.addEventListener('reset', () => requestAnimationFrame(change));
+  root.addEventListener('click', (e) => (e.target as Element).closest('.flt-retry') && void apply(true));
   if (on(s) || root.touched.size) void apply();
 }

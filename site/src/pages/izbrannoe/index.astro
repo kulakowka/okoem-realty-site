@@ -1,6 +1,7 @@
 ---
-// T29 Избранное /izbrannoe/ (§4.1 n, 20 §20.21): Text hero — крошки → H1 → «Квартиры {n} · Сравнение {m}»; Dz + Dp — у
-// списка (строки — очереди отмеченных); список fav.v1 рисует <fav-list> после загрузки JSON (LCP — h1 или Dz, D113). ?ids= — подборка
+// T29 Избранное /izbrannoe/ (§4.1 n, 20 §20.21): Text hero — крошки → H1 → «Квартиры {n} · Сравнение {m}» → Dp (над
+// списком и в 1Э: LCP — h1 или Dp с первой отрисовки, а не текст «Пусто» или план карточки после острова, D113); Dz —
+// у списка (строки — очереди отмеченных); список fav.v1 рисует <fav-list> после загрузки JSON. ?ids= — подборка
 // по ссылке. Бар `catalog`: на T29 Primary — «Записаться»; запись на показ — диалог `viewing` с context.favorites.
 import '~/styles/catalog/critical/listing.css';
 import catalogCss from '~/styles/catalog/catalog.css?url';
@@ -9,7 +10,8 @@ import Head from '~/components/seo/Head.astro';
 import TextHero from '~/components/catalog/TextHero.astro';
 import FavTabs from '~/components/catalog/FavTabs.astro';
 import FavList from '~/components/catalog/FavList.astro';
-import { ITEMS, cardConfig, queueOrder, viewOf } from '~/components/catalog/page';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import { CATALOG_URL, ITEMS, cardConfig, queueOrder, viewOf } from '~/components/catalog/page';
 import { cardOf } from '~/components/catalog/card';
 import { crumbs, h1Text, meta } from '~/lib/seo';
 
@@ -25,7 +27,8 @@ if (!first) throw new Error('[T29] каталог пуст');
   <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
   <TextHero slot="hero" crumbs={crumbs(path)} h1={pm.h1}>
     <FavTabs current="izbrannoe" />
+    <Disclaimer slot="legal" kind="price" />
   </TextHero>
   <link rel="stylesheet" href={catalogCss} />
-  <FavList mode="fav" json={JSON.stringify(cfg)} proto={cardOf(viewOf(first.id))} queues={queues} />
+  <FavList mode="fav" json={JSON.stringify({ ...cfg, j: CATALOG_URL })} proto={cardOf(viewOf(first.id))} queues={queues} />
 </Base>

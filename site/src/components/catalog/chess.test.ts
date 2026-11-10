@@ -1,7 +1,9 @@
 // Query шахматки T09 (D91 п. 7, 20 §20.11): свои ключи rooms, price, view; чужие (cell и прочие) остаются на месте.
 import { describe, expect, it } from 'vitest';
 import { normalize, parse } from '~/lib/query';
-import { chessFrom, chessSearch } from './chess';
+import { chessFrom, chessMatch, chessSearch, type ChessState } from './chess';
+import { select, state } from '~/lib/catalog/filter';
+import { ITEMS, PROMOS } from './page';
 
 describe('query шахматки', () => {
   it('разбор: грамматика своих ключей, мусор — прочь', () => {
@@ -27,5 +29,24 @@ describe('query шахматки', () => {
         const out = chessSearch(q, s);
         expect(out, `${q} ${JSON.stringify(s)}`).toBe(normalize(parse(out)));
       }
+  });
+});
+
+describe('совпадение ячеек = фильтр выдачи', () => {
+  it('chessMatch = select(state({reserved: true, …})) на всех лотах', () => {
+    const states: ChessState[] = [
+      { rooms: [], view: [], price: {} },
+      { rooms: [2], view: [], price: {} },
+      { rooms: [0, 4], view: [], price: { max: 30e6 } },
+      { rooms: [], view: ['far'], price: { min: 15e6 } },
+      { rooms: [1, 3], view: ['far'], price: { min: 12e6, max: 40e6 } },
+    ];
+    for (const s of states) {
+      const want = new Set(
+        select(ITEMS, state({ reserved: true, rooms: s.rooms, view: s.view, price: s.price }), PROMOS).map((it) => it.id),
+      );
+      const got = new Set(ITEMS.filter((it) => chessMatch(it, s)).map((it) => it.id));
+      expect(got, JSON.stringify(s)).toEqual(want);
+    }
   });
 });

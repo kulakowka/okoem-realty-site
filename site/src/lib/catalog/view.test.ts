@@ -7,7 +7,7 @@ import { loadCatalog } from './load.ts';
 import { badgesFor, lotSlots, slotLotOf } from './status.ts';
 import { rowBadges, rowCard, type CardCfg } from '../../components/catalog/cards.ts';
 import * as data from '../../types/catalog.ts';
-import { FEATURES, FINISH_IDS, PROJECT_IDS, VIEW_IDS, decode } from './view.ts';
+import { FEATURES, FINISH_IDS, PROJECT_IDS, VIEW_IDS, FEATURE_BIT, VIEW_BIT, decode } from './view.ts';
 
 const cat = loadCatalog(legendAt(ANCHOR));
 const c = clientCatalog(cat);
@@ -48,6 +48,12 @@ describe('decode', () => {
       expect(it.ready).toBe(v.readyQuarter);
       expect(FINISH_IDS[it.fin]).toBe(v.finish);
       expect(it.hz).toBe(Math.round(v.view.horizonKm * 10));
+      // колонки vw и ft читают фильтр и B19 (texts.ts): мутация клиентского JSON не проходит (ящик data r1 adversary)
+      expect(it.vw, `${it.id} vw`).toBe(v.views.reduce((m, x) => m | (1 << VIEW_BIT[x]), 0));
+      expect(it.ft, `${it.id} ft`).toBe(v.features.reduce((m, x) => m | (1 << FEATURE_BIT[x]), 0));
+      // pm — бит акции лота в dict.pm (чип и фильтр «Акция»)
+      const pm = c.dict.pm.findIndex((p) => p[0] === v.promo?.slug);
+      expect(it.pm, `${it.id} pm`).toBe(pm < 0 ? 0 : 1 << pm);
     }
   });
 });

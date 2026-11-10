@@ -1,8 +1,8 @@
 ---
 // LotCard (§7.3 Г, 30 §30.9.2): row 328 × ≥ 136 (только ♡) · tile 270–310 × ≈ 400 (♡ ⇄, «Рассчитать платёж») ·
 // compact 240 (без ₽/м² и HorizonMeter, ♡). Слоты data-slot = lotSlots(), бейджей ≤ 2 (badgesFor), корень — zhk--{id},
-// цена — [data-price][data-queue]; Dz — у контейнера (D89 п. 7). Клиент клонирует <template id="tpl-lot-{variant}">
-// (LotTemplate.astro) — та же разметка LotCardView.
+// цена — [data-price][data-queue]; Dz — у контейнера (D89 п. 7). Клиент клонирует <template id="tpl-lot-tile">
+// (LotFilter.astro, FavList.astro) — та же разметка LotCardView.
 import type { LotCardProps } from '~/types/contracts';
 import { cardOf } from './card';
 import LotCardView from './LotCardView.astro';

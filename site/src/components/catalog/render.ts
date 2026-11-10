@@ -1,49 +1,24 @@
 // Вид выдачи <lot-filter> (20 §20.8.1–20.8.4): карточки (клон <template id="tpl-lot-tile">, ≤ 24 за кадр), квиз —
-// 9-я ячейка, «Найдено {n}», «Показано {k} из {n}», «Применённые», «Пусто» с ослаблениями, строки Dz по очередям
-// выдачи (движок только удаляет строки, 20 §20.8.3). Чанк — с первой перерисовкой или «Показать ещё».
+// 9-я ячейка, «Найдено {n}», «Показано {k} из {n}», «Применённые», полоса (группа задана — инверсия и счётчик, пресет
+// посадочной тоже), «Пусто» с ослаблениями, строки Dz по очередям выдачи (движок только удаляет строки, 20 §20.8.3).
+// Перерисовка без ввода (заход с ?, возврат «Показано») строки Dz не трогает: сдвиг hero без ввода — это CLS (T15q,
+// ревью r1 perf P0-1); их снимет первая перерисовка по вводу. Чанк — с первой перерисовкой или «Показать ещё».
 import { yieldToMain } from './data';
 import { relax, type Group } from '~/lib/catalog/filter';
-import { cardNode, listIds } from './cards';
+import { cardNode, keepY, listIds } from './cards';
 import { buildingOf } from '~/lib/catalog/view';
 import { pruneDz } from './dz-live';
-import { groupText } from './chips';
+import { barCount, label, type BarGroup } from './chips';
 import type { Ctx } from './engine';
 
 const PAGE = 24;
 let quiz: Element | null | undefined; // 9-я ячейка (T15, T16): узел переживает перерисовки
 let held = true; // заход с ?: обёртка держит высоту SSR до первого ввода (CLS 0)
 
-// ── Подписи: свои слова (chips.ts) или текст метки формы без счётчика (метка: <input> · текст · <span>n</span>) ──
 const RANGE: Partial<Record<Group, string>> = { price: 'цену', area: 'площадь', floor: 'этаж' };
-function labelOf(c: Ctx, name: string, value: string): string {
-  const l = c.root
-    .querySelector<HTMLTemplateElement>('#tpl-filters')
-    ?.content.querySelector(`input[name="${name}[]"][value="${value}"]`)?.parentElement;
-  const t = l
-    ? [...l.childNodes]
-        .filter((n) => n.nodeType === 3)
-        .map((n) => n.textContent)
-        .join('')
-        .trim()
-    : '';
-  return t || value;
-}
-/** Подпись группы для чипа, ослабления и sticky-сводки */
-export function label(c: Ctx, g: Group): string {
-  const s = c.s;
-  const v: Partial<Record<Group, readonly (string | number)[]>> = {
-    zhk: s.zhk,
-    korpus: s.korpus,
-    ready: s.ready,
-    finish: s.finish,
-    view: s.view,
-    feat: s.feat,
-    promo: s.promo ? [s.promo] : [],
-  };
-  return groupText(s, g) ?? (v[g] ?? []).map((x) => labelOf(c, g, String(x))).join(', ');
-}
 
-export async function render(c: Ctx, append = false) {
+/** auto — перерисовка без ввода пользователя (boot движка): строки Dz остаются как в SSR */
+export async function render(c: Ctx, append = false, auto = false) {
   if (!c.data) return;
   const root = c.root;
   const list = root.querySelector('.cat-results') as HTMLOListElement;
@@ -52,6 +27,9 @@ export async function render(c: Ctx, append = false) {
   const n = all.length;
   quiz ??= list.querySelector('.cat-quiz');
   const ssrH = box.offsetHeight;
+  // возврат без bfcache на заходе с «?»: позиция до дорисовки (чанк back — только на этом пути)
+  const back = auto && c.shown > PAGE ? await import('./back') : null;
+  const before = back?.markY();
   if (!append) list.replaceChildren();
   c.rendered = c.url();
   list.classList.add('is-live');
@@ -88,18 +66,24 @@ export async function render(c: Ctx, append = false) {
     c.param('empty_result', { q: c.url() });
   }
   chips(c);
-  dz(c, all);
+  if (!auto) dz(c, all);
   // «Ещё 2 таунхауса — в ЖК …» — про выдачу SSR; с фильтрами (ЖК, комнаты…) подсказка уже не о ней
   const th = root.querySelector<HTMLElement>('.flt-th');
   if (th) th.hidden = !c.pristine();
-  // высота: заход с ? (T15q) — не меньше SSR, пока низ ниже окна (сдвиг вне вьюпорта не идёт в CLS), но не больше
-  // «Пусто» + экран: пустоты в несколько экранов нет; дальше — по содержимому (20 §20.8.3)
+  // высота: заход с ? (T15q) — низ выдачи не выше низа окна, пока не было ввода: блоки под ней остаются за краем
+  // экрана, а сдвиг вне вьюпорта в CLS не идёт; не больше SSR и без экрана пустоты под «Пусто» (ревью r1 design P2-2);
+  // дальше — по содержимому (20 §20.8.3)
   if (!append) {
     box.style.minBlockSize = '';
-    if (q && held && box.offsetHeight < ssrH) box.style.minBlockSize = `${Math.min(ssrH, box.offsetHeight + innerHeight)}px`;
+    const h = box.offsetHeight;
+    const fold = innerHeight - box.getBoundingClientRect().top;
+    if (q && held && h < ssrH && h < fold) box.style.minBlockSize = `${Math.min(ssrH, Math.ceil(fold))}px`;
     else held = false;
   }
   c.writeUrl();
+  // «Показано» больше страницы — позиция перед уходом; возврат без bfcache (заход с «?») — позиция после дорисовки
+  if (c.shown > PAGE) keepY();
+  if (back && before) back.restoreY(before);
   root.dispatchEvent(new Event('lot-filter:render'));
 }
 
@@ -123,17 +107,17 @@ function chips(c: Ctx) {
   applied.hidden = !groups.length;
   const bar = new Set<string>();
   for (const b of root.querySelectorAll<HTMLButtonElement>('.flt-bar__btn')) {
-    const g = b.value as Group;
-    if (g === ('far' as Group)) b.setAttribute('aria-pressed', String(c.s.view.includes('far')));
+    const g = b.value;
+    if (g === 'far') b.setAttribute('aria-pressed', String(c.s.view.includes('far')));
     else if (g) {
       bar.add(g);
-      const on = groups.includes(g);
-      b.classList.toggle('is-on', on);
+      // задана своим фильтром или пресетом посадочной (20 §20.8.3) — инверсия и число значений (диапазон — 1)
+      const k = barCount(c.s, g as BarGroup);
+      b.classList.toggle('is-on', k > 0);
       const n = b.querySelector<HTMLElement>('.flt-bar__n');
-      const picked = (c.s as unknown as Record<string, unknown>)[g];
       if (n) {
-        n.hidden = !on;
-        n.textContent = String(Array.isArray(picked) ? picked.length || 1 : 1); // диапазон — 1
+        n.hidden = !k;
+        n.textContent = String(k);
       }
     }
   }

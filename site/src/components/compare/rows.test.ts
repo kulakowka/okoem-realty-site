@@ -39,8 +39,8 @@ describe('cmpData', () => {
   it('открытые пространства: «Терраса 14,2 м² · лоджия 4,1 м²», пусто — «Нет»', () => {
     expect(
       outdoorText([
-        { type: 'terrace', area: 14.2, k: 0.3 },
-        { type: 'loggia', area: 4.1, k: 0.5 },
+        { type: 'terrace', area: 14.2, k: 0.3, part: 1 },
+        { type: 'loggia', area: 4.1, k: 0.5, part: 1 },
       ]),
     ).toBe(`Терраса ${area(14.2)} · лоджия ${area(4.1)}`);
     expect(outdoorText([])).toBe('Нет');

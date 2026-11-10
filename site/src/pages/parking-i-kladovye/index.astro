@@ -1,7 +1,7 @@
 ---
-// T26 Паркинг и кладовые /parking-i-kladovye/ (§4.1, 20 §20.18, D25): Text hero без оговорок (цен в нём нет; LCP —
-// h1, D113) → карточки ЖК (агрегаты очередей,
-// цены с НДС, чип oy-parking-30, Dz) + Dp → B14 `parking`. Конец акций паркинга — в Base dates.end: чип с data-end
+// T26 Паркинг и кладовые /parking-i-kladovye/ (§4.1, 20 §20.18, D25): Text hero — крошки и H1, без лида (его нет в
+// 20 §20.18; лид в 3 строки был LCP-узлом вместо H1, ревью r1 perf P0-3) и без оговорок (цен в нём нет) → плиты ЖК
+// (агрегаты очередей, цены с НДС, чип oy-parking-30, Dz) + Dp → B14 `parking`. Конец акций паркинга — в Base dates.end: чип с data-end
 // скрывает предохранитель дат после конца (D83, 70 §70.6.4).
 import '~/styles/catalog/critical/listing.css';
 import catalogCss from '~/styles/catalog/catalog.css?url';
@@ -22,12 +22,7 @@ const ends = activeOffers()
 
 <Base page="ui" barProfile="default" dates={{ end: ends }}>
   <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
-  <TextHero
-    slot="hero"
-    crumbs={crumbs(path)}
-    h1={pm.h1}
-    lede="Машино-места в подземных паркингах и кладовые в жилых комплексах «Окоёма». Цены указаны с НДС."
-  />
+  <TextHero slot="hero" crumbs={crumbs(path)} h1={pm.h1} />
   <link rel="stylesheet" href={catalogCss} />
   <ParkingList />
   {/* TODO(content): B13 — <Faq refs={[34]} /> (20 §20.18), alt */}

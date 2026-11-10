@@ -2,6 +2,8 @@
 // Малый остаток (20 §20.8.5; `sg`, `sl` — в продаже ≤ 24): все лоты в SSR без полосы, шторки, JSON и «Ещё»;
 // группы H2 «3 спальни · 5 квартир» по спальням, внутри — по планировке и цене; таунхаусы — последней группой.
 // Группа — не <section>: цены карточек ищут Dz в ближайшей section ([legal-zhk]), а он — в HeroUi над списком.
+// ≥ 64em — одна сетка 3/4 колонки: заголовок группы — плитка в потоке карточек, без пустых хвостов рядов у групп из
+// 1–3 лотов (sosnovaya-gryada: 13 лотов в 5 группах шли рядами 1 / 4 + 3 / 4 + 1 / 1 / 3, ревью r1 design P2-7).
 import type { SmallGroup } from './page';
 import { cardOf } from './card';
 import LotCardView from './LotCardView.astro';
@@ -18,7 +20,10 @@ let k = 0;
   {groups.map((g) => (
     <div class="cat-small__g">
       <h2 class="cat-small__h" id={`g-${g.id}`}>
-        {tp(g.title)} <span class="cat-small__n">· {tp(g.count)}</span>
+        {tp(g.title)}{' '}
+        <span class="cat-small__n">
+          <span class="cat-small__sep">·</span> {tp(g.count)}
+        </span>
       </h2>
       <ol class="cat-results" role="list">
         {g.lots.map((lot) => (

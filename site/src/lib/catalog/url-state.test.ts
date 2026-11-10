@@ -1,7 +1,7 @@
 // URL-состояние (20 §20.8.3, 50 §50.2): разбор и нормализация, пресеты, уход с посадочной, группы, carry {path, q}.
 import { describe, expect, it } from 'vitest';
 import { state } from './filter.ts';
-import { activeGroups, carryQuery, clearGroup, fromSearch, leavePreset, presetOf, search } from './url-state.ts';
+import { activeGroups, clearGroup, fromSearch, leavePreset, presetOf, search } from './url-state.ts';
 
 const FAM = 18_750_000;
 
@@ -62,20 +62,5 @@ describe('группы', () => {
     expect(activeGroups(s, preset)).toEqual(['korpus', 'floor']);
     expect(clearGroup(s, 'floor', preset).notFirst).toBe(false);
     expect(clearGroup(state({ rooms: [3] }), 'rooms', preset).rooms).toEqual([2]);
-  });
-});
-
-describe('carry {path, q} (20 §20.21)', () => {
-  const at = '/zhk/tihiy-zaton/kvartiry/';
-  it('только свой путь; q — строка или объект data-carry; невалидное отброшено', () => {
-    expect(carryQuery(JSON.stringify({ path: at, q: 'korpus=4&foo=1&price=-30' }), at)).toEqual({ korpus: '4', price: '-30' });
-    expect(carryQuery(JSON.stringify({ path: at, q: { korpus: 4 } }), at)).toEqual({ korpus: '4' });
-    expect(carryQuery(JSON.stringify({ path: '/kvartiry/', q: 'korpus=4' }), at)).toBeNull();
-    expect(carryQuery(JSON.stringify({ path: at, q: 'rooms=9' }), at)).toBeNull();
-  });
-  it('мусор и пусто — null', () => {
-    expect(carryQuery('не json', at)).toBeNull();
-    expect(carryQuery(null, at)).toBeNull();
-    expect(carryQuery('{"korpus":"4"}', at)).toBeNull();
   });
 });

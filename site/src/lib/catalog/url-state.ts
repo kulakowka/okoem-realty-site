@@ -204,27 +204,3 @@ export function clearGroup(s: FilterState, g: Group, preset: Partial<FilterState
   else r[g] = structuredClone(b[g]);
   return out;
 }
-
-// ── Перенос фильтра ссылкой без «?» (20 §20.8.3, §20.21, 50 §50.2 п. 1): <a href data-carry='{"korpus":"4"}'> →
-//    sessionStorage `carry` = {path, q} (пишет frame core по клику); выдача применяет его только на своём пути ──
-
-export const CARRY_KEY = 'carry';
-/** Query из `carry` {path, q}: только для `path` этой страницы; `q` — строка query (или объект ключ → значение
- *  атрибута data-carry); невалидное и чужой путь — null */
-export function carryQuery(json: string | null | undefined, path: string): Query | null {
-  if (!json) return null;
-  try {
-    const o = JSON.parse(json) as { path?: unknown; q?: unknown };
-    if (o?.path !== path) return null;
-    const q =
-      typeof o.q === 'string'
-        ? o.q
-        : o.q && typeof o.q === 'object'
-          ? new URLSearchParams(Object.entries(o.q).map(([k, v]) => [k, String(v)])).toString()
-          : '';
-    const out = parse(q);
-    return Object.keys(out).length ? out : null;
-  } catch {
-    return null;
-  }
-}

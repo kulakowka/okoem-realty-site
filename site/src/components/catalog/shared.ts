@@ -62,7 +62,8 @@ export function t29(
   view: () => Promise<ListView>,
 ): void {
   const run = () => {
-    const res = loadData().then((d) => d.request()); // чанк data — и так зависимость вида: JSON без лесенки
+    // запрос оболочки (отметки были при подключении) или свой: чанк data — и так зависимость вида, JSON без лесенки
+    const res = (root as { res?: Promise<Response> }).res ?? loadData().then((d) => d.request());
     res.catch(() => {}); // сбой покажет вид (fav--error)
     void view().then((m) => m.mount(root, res));
   };
