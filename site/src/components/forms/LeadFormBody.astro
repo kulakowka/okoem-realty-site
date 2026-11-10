@@ -468,8 +468,8 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
   </template>
   <template class="lead__done">
     <div class="lead__ok">
-      {/* заголовок — как H1 T29 («Заявка принята»), демо-оговорка — абзацем; прод-показ: с днём (y) или без (n) */}
-      <p class="lead__ok-h" tabindex="-1">
+      {/* заголовок — уровня формы (её H2 скрыт успехом), демо-оговорка — абзацем; прод-показ: с днём (y) или без (n) */}
+      <H class="lead__ok-h" tabindex="-1">
         <Icon name="circle-check" />
         {ok.none ? (
           <span>
@@ -479,7 +479,7 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
         ) : (
           <span>{tp(ok.title)}</span>
         )}
-      </p>
+      </H>
       {ok.text &&
         (ok.after && waitStart ? (
           <Fragment>

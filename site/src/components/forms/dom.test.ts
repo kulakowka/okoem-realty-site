@@ -222,7 +222,7 @@ describe('формы в DOM (Chrome)', () => {
     const form = await c.renderToString(LeadForm, { props: { form: 'viewing', place: 'page', mode: 'inline', id: 'zayavka' } });
     await load(form);
     await page.locator('#zayavka .lead__more > summary').click();
-    await expect.poll(() => page.locator('#zayavka .lead__days[data-week]').count()).toBe(1);
+    await expect.poll(() => page.locator('#zayavka .lead__days.lead__days--week').count()).toBe(1);
     const r = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLInputElement>('#zayavka [name="day"]')].map((x) => [
         Number(x.value),

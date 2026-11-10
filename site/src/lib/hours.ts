@@ -91,8 +91,8 @@ export const weekDays = (now: Date | number, h: Hours): [number, string][] =>
 export function dayChips(root: ParentNode, now: Date | number = Date.now()): void {
   const row = root.querySelector('.lead__days');
   const air = document.querySelector<HTMLElement>('.write__air')?.dataset.json;
-  if (!row || !air || row.hasAttribute('data-week')) return;
-  row.setAttribute('data-week', '');
+  if (!row || !air || row.classList.contains('lead__days--week')) return;
+  row.classList.add('lead__days--week');
   for (const [wd, date] of weekDays(now, JSON.parse(air) as Hours)) {
     const chip = row.querySelector(`[value="${wd}"]`)?.parentElement;
     const [s, vh] = chip?.querySelectorAll('span') ?? [];

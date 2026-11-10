@@ -430,17 +430,18 @@
       opacity: 0;
     }
   }
-  /* «Заявка принята» — голосом H2 страницы (30 §30.4.3): .page--ui — Onest, .page--show — SS4. Шрифт уже на странице:
-     от нажатия до успеха — 0 запросов, и SS4-файла тоже (§6.5 [forms-consent], ревью r2 spec P1-2); circle-check — по
-     первой строке */
-  .lead__ok-h {
+  /* «Заявка принята» — заголовок уровня формы (h2/h3): семейство и вес — от заголовков страницы и диалога (.page--ui —
+     Onest 500, витрина — SS4 400, #lead — Onest), кегль — --fs-h4. Шрифт уже на странице: от нажатия до успеха —
+     0 запросов, и SS4-файла на T27 тоже (§6.5 [forms-consent], ревью r2 spec P1-2); circle-check — по первой строке */
+  .lead__ok > .lead__ok-h {
     display: flex;
     gap: var(--space-3);
     align-items: start;
-    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
-  }
-  .page--show .lead__ok-h {
-    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    margin: 0;
+    padding: 0;
+    font-size: var(--fs-h4);
+    line-height: var(--lh-h4);
+    letter-spacing: 0;
   }
   .lead__ok-h > svg {
     flex: none;
