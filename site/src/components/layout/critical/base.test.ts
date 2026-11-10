@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { transform } from 'lightningcss';
 import { describe, expect, it } from 'vitest';
 import { brotliCompressSync, constants } from 'node:zlib';
-import { CSS_TARGETS } from '../../scripts/postbuild.mjs';
+import { CSS_TARGETS } from '../../../../scripts/postbuild.mjs';
 
 /** Предел базы, Б br; сейчас ≈ 6,8 КБ */
 const BASE_MAX = 6_900;
@@ -15,7 +15,7 @@ const FILES = ['reset', 'tokens', 'fonts', 'base', 'layout', 'utilities'];
 const minified = (name: string) =>
   transform({
     filename: `${name}.css`,
-    code: readFileSync(new URL(`./${name}.css`, import.meta.url)),
+    code: readFileSync(new URL(`../../../styles/${name}.css`, import.meta.url)),
     minify: true,
     targets: CSS_TARGETS,
   }).code.toString();
