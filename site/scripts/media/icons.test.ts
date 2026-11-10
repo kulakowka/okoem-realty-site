@@ -1,5 +1,5 @@
 // Иконки и фавиконы (30 §30.15–30.16.2, D77): набор 95, разбор файлов, символы спрайта, файлы в git = сборке.
-import { readdirSync, readFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -29,6 +29,11 @@ const files = new Map(
     .map((f) => [f.slice(0, -4), readFileSync(join(DIR, f), 'utf8')]),
 );
 const sprite = readFileSync(join(SITE, 'src/assets/media/icons.svg'), 'utf8');
+/**
+ * В worktree других зон `src/assets/media` — симлинк на main (zone.sh setup): файлы иконок и спрайт там — main, а набор
+ * и сборщик — их ветки; сверку «файлы = набор = спрайт» держит только своя копия (входящие qa-gates 04.11)
+ */
+const SHARED = lstatSync(join(SITE, 'src/assets/media')).isSymbolicLink();
 
 describe('набор 30 §30.15', () => {
   it('95 = 78 Lucide + 14 своих + 3 бренда, без дублей', () => {
@@ -41,7 +46,7 @@ describe('набор 30 §30.15', () => {
   it('иконки вьюера плана (просьба lot) и 5 символов 1Э — в наборе', () => {
     for (const n of ['maximize-2', 'zoom-in', 'zoom-out', ...INLINE]) expect(ICONS).toContain(n);
   });
-  it('файлы — ровно набор без псевдонимов; Lucide — копия lucide-static 1.66.0 как есть', () => {
+  it.skipIf(SHARED)('файлы — ровно набор без псевдонимов; Lucide — копия lucide-static 1.66.0 как есть', () => {
     expect([...files.keys()].sort()).toEqual(ICONS.filter((n) => !ALIAS[n]).sort());
     for (const n of ICONS.filter((i) => sourceOf(i) === 'lucide'))
       expect(files.get(n), n).toBe(readFileSync(join(SITE, 'node_modules/lucide-static/icons', `${n}.svg`), 'utf8'));
@@ -99,7 +104,7 @@ describe('parseIcon / symbolOf', () => {
     expect(() => parseIcon('<svg viewBox="0 0 24 24"><g><path d="M0 0"/></g></svg>', 'a')).toThrow(/<g>/);
     expect(() => parseIcon('<svg viewBox="0 0 24 24"></svg>', 'a')).toThrow(/пустая/);
   });
-  it('buildSprite: нет файла или лишний — ошибка', () => {
+  it.skipIf(SHARED)('buildSprite: нет файла или лишний — ошибка', () => {
     const less = new Map(files);
     less.delete('horizon');
     expect(() => buildSprite(less)).toThrow(/нет файлов: horizon/);
@@ -107,7 +112,7 @@ describe('parseIcon / symbolOf', () => {
   });
 });
 
-describe('спрайт src/assets/media/icons.svg', () => {
+describe.skipIf(SHARED)('спрайт src/assets/media/icons.svg', () => {
   it('= сборке из файлов (build-icons.mjs запускали после правки)', () => {
     expect(sprite).toBe(buildSprite(files));
   });
@@ -124,10 +129,19 @@ describe('спрайт src/assets/media/icons.svg', () => {
     expect(BRAND_FIELD).toEqual({ telegram: 20, vk: 19 });
     expect(symbols.get('telegram')).toContain('viewBox="-2.4 -2.4 28.8 28.8"');
     expect(symbols.get('max')?.replace('i-max', 'i-message-circle')).toBe(symbols.get('message-circle'));
-    expect(symbols.get('mcd')).toContain('<path d="M2 12h20"');
-    expect(symbols.get('mcd')?.match(/r="1.75" fill="currentColor"/g)).toHaveLength(3);
     expect(symbols.get('facade-select')?.match(/<rect/g)).toHaveLength(4);
     expect(MIN_SIZE).toEqual({ 'trade-in': 20, storage: 20 });
+  });
+  it('ревью r1 10.11 P2-5: mcd — линия с двумя полыми станциями (не «•••»), elevator — две створки и ▲▼ над ними', () => {
+    const symbols = symbolsOf(sprite);
+    const mcd = symbols.get('mcd') ?? '';
+    expect(mcd.match(/<circle [^>]*r="2.75"/g)).toHaveLength(2);
+    expect(mcd).not.toMatch(/fill="currentColor"/); // станции полые: на 16 px просвет ≈ 2,2 px
+    expect(mcd.match(/<path /g)).toHaveLength(3); // хвосты и перегон
+    const lift = symbols.get('elevator') ?? '';
+    expect(lift.match(/fill="currentColor" stroke="none"/g)).toHaveLength(2); // ▲▼ залиты — на 16 px не тают
+    expect(lift).toContain('<rect x="4.5" y="9.5" width="15" height="12" rx="1"');
+    expect(lift).toContain('<path d="M12 9.5v12"'); // шов створок
   });
   it('horizon (ревью P2-14): кольцо знака, рассечённое горизонтом, без засечки-«зонта»', () => {
     expect(symbolsOf(sprite).get('horizon')).toContain('<circle cx="12" cy="11" r="7"');

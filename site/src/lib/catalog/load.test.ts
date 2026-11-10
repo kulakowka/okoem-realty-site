@@ -6,7 +6,7 @@ import { ANCHOR, legendAt } from '../legend.ts';
 import { company } from '../../data/company.ts';
 import { Company, Documents, IDENTITY, Market, Offers, Root, withLegend } from '../../types/catalog.ts';
 import { BUILDINGS, LAYOUTS } from '../../data/catalog.config.ts';
-import { DATA_DIR, isUnit, loadCatalog, updatedAtOf } from './load.ts';
+import { DATA_DIR, isUnit, loadCatalog, promoPriceDates, updatedAtOf } from './load.ts';
 import { invariants } from './schema.ts';
 import { legendSync } from './indexes.ts';
 
@@ -99,7 +99,20 @@ describe('каталог на anchor', () => {
     const tzFree = cat.lots.find((x) => x.id.startsWith('tz-') && x.inSale && x.statusDate < '2026-10-04' && !x.promoIds.length);
     expect(tzFree?.updatedAt).toBe('2026-10-04'); // последний шаг цены очереди
   });
-  it('updatedAt (D93): max(statusDate, шаг цены очереди, старт идущей акции) ≤ asOf — у всех лотов своим расчётом', () => {
+  it('акция в updatedAt: старт и конец + 1 — края 0 / конец / конец + 1 / позже (prod: после акции цена вернулась)', () => {
+    const o = [{ id: 'a', start: '2026-11-10', end: '2026-12-31' }];
+    expect(promoPriceDates(['a'], o)).toEqual(['2026-11-10', '2027-01-01']);
+    expect(promoPriceDates(['nope'], o)).toEqual([]);
+    const at = (asOf: string) => updatedAtOf('2026-09-01', promoPriceDates(['a'], o), asOf);
+    expect([at('2026-11-09'), at('2026-11-10'), at('2026-12-31'), at('2027-01-01'), at('2027-03-01')]).toEqual([
+      '2026-09-01', // до старта — статус
+      '2026-11-10', // старт в день эпохи — в счёт
+      '2026-11-10', // последний день акции — ещё старт
+      '2027-01-01', // день после конца — цена вернулась
+      '2027-01-01', // и дальше не откатывается назад
+    ]);
+  });
+  it('updatedAt (D93): max(statusDate, шаг цены очереди, старт и конец + 1 акций) ≤ asOf — у всех лотов своим расчётом', () => {
     // края updatedAtOf(): дата в день эпохи — в счёт, на день позже — нет; статус позже шага — статус
     expect(updatedAtOf('2026-09-01', ['2026-06-07', '2026-10-04'], '2026-11-01')).toBe('2026-10-04');
     expect(updatedAtOf('2026-09-01', ['2026-11-01'], '2026-11-01')).toBe('2026-11-01');
@@ -109,7 +122,8 @@ describe('каталог на anchor', () => {
     for (const c of [cat, later]) {
       const bad = c.lots.flatMap((l) => {
         const ph = c.phases.find((p) => p.id === l.phaseId)!;
-        const promo = c.offers.filter((o) => l.promoIds.includes(o.id) && o.start <= c.asOf && c.asOf <= o.end).map((o) => o.start);
+        const next = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+        const promo = c.offers.filter((o) => l.promoIds.includes(o.id)).flatMap((o) => [o.start, next(o.end)]);
         const want = [l.statusDate, ...ph.priceSteps.map((s) => s.date), ...promo]
           .filter((d) => d <= c.asOf)
           .sort()
@@ -128,8 +142,9 @@ describe('каталог на anchor', () => {
     const want = (u: (typeof units)[number]) => LAYOUTS[u.layoutId]!.ceiling ?? bld.get(u.buildingId)!.ceiling;
     expect(units.filter((u) => u.ceiling !== want(u)).map((u) => u.id)).toEqual([]);
     expect(units.filter((u) => u.features.includes('highCeiling') !== want(u) >= 3.15).map((u) => u.id)).toEqual([]);
-    // края буквально: ПХ L17 — 3,2 и в корпусах 3,0, и в 3,15; корпуса ровно 3,15 (СГ к9–к14, ТЗ к4–к6) — высокий потолок
-    expect([...new Set(units.filter((u) => u.layoutId === 'L17').map((u) => u.ceiling))]).toEqual([3.2]);
+    // края буквально: ПХ L17 — 3,15 (SPEC §2 Б «ТЗ 3,0–3,15», не 3,2 из 10 §10.6) и в корпусах 3,0, и в 3,15; корпуса
+    // ровно 3,15 (СГ к9–к14, ТЗ к4–к6) — высокий потолок
+    expect([...new Set(units.filter((u) => u.layoutId === 'L17').map((u) => u.ceiling))]).toEqual([3.15]);
     expect(new Set(units.filter((u) => u.layoutId === 'L17').map((u) => bld.get(u.buildingId)!.ceiling))).toEqual(new Set([3, 3.15]));
     const at315 = units.filter((u) => u.ceiling === 3.15);
     expect(at315.length).toBeGreaterThan(100);

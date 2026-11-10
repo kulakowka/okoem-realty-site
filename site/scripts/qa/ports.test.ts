@@ -72,6 +72,23 @@ describe('порты: CLI на нарочно сломанных страниц�
         `<main><table style="width:60px"><tr><th style="font:16px/20px sans-serif">Площадь кухни и гостиной с террасой, м²</th><td>12</td></tr></table></main>`,
       ),
       '/hyphen-bad/': page(`<main><p style="width:110px;font:16px/20px sans-serif">Квартира-студия и пентхаус-резиденция</p></main>`),
+      // мета-строка из span: «·» переносится в начало строки — [sep-lead]; в конце строки и первым в блоке — норма
+      '/sep-bad/': page(
+        `<main><p class="where" style="width:200px;font:16px/20px sans-serif"><span style="display:inline-block;width:200px">Красногорск</span> <span>· 12 км от МКАД</span></p>
+        <p class="ok" style="width:200px;font:16px/20px sans-serif">Красногорск ·<br>12 км от МКАД</p><p>— реплика с тире</p></main>`,
+      ),
+      // ревью qa r3 P2-13: «—» в span, flex-wrap (элементы — свои блоки), ::before в flex-строке; норма — ::before у первого
+      // в блоке и «·» в конце строки псевдоэлементом
+      '/sep-more/': page(
+        `<main style="font:16px/20px sans-serif">
+        <p style="width:200px"><span style="display:inline-block;width:200px">Срок сдачи</span> <span>— IV кв. 2027</span></p>
+        <p class="flex" style="display:flex;flex-wrap:wrap;width:200px;gap:0 4px;margin:0"><span style="width:200px">Красногорск</span><span>· 12 км</span></p>
+        <ul class="meta"><li class="a">Тихий затон</li><li class="b">Красногорск</li></ul>
+        <ul class="list"><li>первый пункт</li></ul>
+        <p style="width:200px"><span class="end">Красногорск</span> <span>12 км от МКАД, Новорижское</span></p></main>`,
+        `<style>.meta{display:flex;flex-wrap:wrap;width:200px;gap:0 4px;list-style:none;margin:0;padding:0}.meta .a{width:200px}
+        .meta li+li::before{content:"·\\00a0"}.list li::before{content:"— "}.end::after{content:" ·"}</style>`,
+      ),
     });
   }, 30_000);
   afterAll(() => fx?.stop());
@@ -91,6 +108,22 @@ describe('порты: CLI на нарочно сломанных страниц�
     const r = await cli('hyphen', fx.base, '/hyphen-bad/', '--widths', '360', '--json', '/dev/stdout');
     expect(r.code).toBe(1);
     expect(r.stdout).toMatch(/\[hyphen\] «(Квартира-студия|пентхаус-резиденция)» в p/);
+  }, 60_000);
+  it('hyphen [sep-lead]: «·» первым в строке блока — код 1; в конце строки и первым в блоке — нет (просьба complex)', async () => {
+    const r = await cli('hyphen', fx.base, '/sep-bad/', '--widths', '360', '--json', '/dev/stdout');
+    expect(r.code).toBe(1);
+    const errs = (JSON.parse(r.stdout.slice(r.stdout.indexOf('{'))) as { errors: string[] }).errors;
+    expect(errs).toEqual([expect.stringMatching(/^\[sep-lead\] «· 12 км от МКАД» в начале строки — span · 360x800 \/sep-bad\/$/)]);
+  }, 60_000);
+  it('hyphen [sep-lead]: «—», flex-wrap и ::before в начале строки — ошибки; ::before первым в блоке и ::after в конце — нет', async () => {
+    const r = await cli('hyphen', fx.base, '/sep-more/', '--widths', '360', '--json', '/dev/stdout');
+    expect(r.code).toBe(1);
+    const errs = (JSON.parse(r.stdout.slice(r.stdout.indexOf('{'))) as { errors: string[] }).errors;
+    expect(errs).toEqual([
+      '[sep-lead] «— IV кв. 2027» в начале строки — span · 360x800 /sep-more/',
+      '[sep-lead] «· 12 км» в начале строки — span · 360x800 /sep-more/',
+      '[sep-lead] «·» (::before) в начале строки — li.b · 360x800 /sep-more/',
+    ]);
   }, 60_000);
   it('photocontrast: светлый текст на белом кадре — код 1, тёмный — 0', async () => {
     const bad = await cli('photocontrast', fx.base, '/hero-bad/', '--sizes', '1280x720');

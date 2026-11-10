@@ -17,7 +17,8 @@ SLUGS=($(sed -n 's/^    slug: \([a-z-]*\)$/\1/p' "$SITE/src/data/projects.yaml")
 shopt -s nullglob
 files=()
 for p in "${SLUGS[@]}" okoem; do files+=("$DIST"/_astro/"$p"-*.jpg "$DIST"/_astro/"$p"-*.avif); done
-files+=("$DIST"/og/zhk-*.jpg "$DIST"/og/default.jpg)
+# OG — glob, не литерал: без make-og в prebuild папки og/ в сборке нет (nullglob убирает ненайденное)
+files+=("$DIST"/og/zhk-*.jpg "$DIST"/og/defaul[t].jpg)
 (( ${#files[@]} )) || { echo "· iptc-dist: кадров нет"; exit 0; }
 exiftool -q -q -overwrite_original -api Compact=NoPadding,NoIndent,Shorthand \
   -XMP-iptcExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia" "${files[@]}"

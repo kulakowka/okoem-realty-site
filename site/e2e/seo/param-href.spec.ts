@@ -4,7 +4,7 @@
 // причиной (convert не сдан). Проекты chromium-412 и chromium-1440.
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures.ts';
-import { distPages } from '../legal/legal-ctx.ts';
+import { distPages, onlyIn } from '../legal/legal-ctx.ts';
 
 /** Внутренние ссылки с query под узлом (и в его открытых теневых шаблонах нет — только живой DOM) */
 const paramHrefs = (root: Locator) =>
@@ -43,7 +43,7 @@ async function walkQuiz(page: Page, q: Locator) {
 }
 
 test.describe('[param-href] клиентский рендер без «?» во внутренних ссылках', () => {
-  test.beforeEach(({}, info) => test.skip(!['chromium-412', 'chromium-1440'].includes(info.project.name), 'chromium-412 и chromium-1440'));
+  test.beforeEach(({}, info) => onlyIn(info, 'chromium-412', 'chromium-1440'));
 
   test('результат квиза', async ({ page }) => {
     test.skip(!QUIZ, 'в сборке нет кнопки квиза (convert не сдан)');

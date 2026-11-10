@@ -1,6 +1,6 @@
 // Ожидаемые H1 эталонов (D120): meta(t, ctx) с контекстом из published() — путь (нормативный meta() core, фаза 1) и
 // проекции data (заглушка) — так страницы зон обязаны звать meta().
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getCatalog } from '../../src/lib/catalog/load.ts';
@@ -40,11 +40,19 @@ export function expectedH1(path: string, t: string): string | null {
   return h1Text(meta(pub.t, ctx).h1);
 }
 
-/** Файлы сборки (пути от корня через «/») */
-export const distFiles = () =>
-  readdirSync(DIST, { withFileTypes: true, recursive: true })
+/**
+ * Файлы сборки (пути от корня через «/»). Сборки нет: при `playwright test --list` (known.test qa) — пусто, иначе ошибка —
+ * неверный OUT_DIR не даёт тихо 0 тестов (ревью r2·10.11)
+ */
+export function distFiles(): string[] {
+  if (!existsSync(DIST)) {
+    if (process.argv.includes('--list')) return [];
+    throw new Error(`e2e/seo: нет сборки ${DIST} (OUT_DIR) — соберите или задайте OUT_DIR`);
+  }
+  return readdirSync(DIST, { withFileTypes: true, recursive: true })
     .filter((e) => e.isFile())
     .map((e) => relative(DIST, join(e.parentPath, e.name)).split(sep).join('/'));
+}
 
 /** Эталоны templates.json, чья страница есть в сборке; pending — только диагностика */
 export function referencePages() {

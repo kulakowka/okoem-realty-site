@@ -20,13 +20,20 @@ import { genplanAlt, genplanFileRefs, genplanSize } from '~/lib/plan/genplan';
 import { LOCATION_IDS, LOCATION_SIZE, locationAlt, locationPins, locationSvg } from '~/lib/plan/location';
 import { getCatalog } from '~/lib/catalog/load';
 import { LAYOUTS } from '~/data/catalog.config';
-import { planFile, planMarkers, planThumbSize, planTitle, readyLayouts, roseAngle } from '~/lib/plan';
+import { planFile, planMarkers, planSvg, planThumbSize, planTitle, readyLayouts, roseAngle } from '~/lib/plan';
+import { floorSvg } from '~/lib/plan/floor';
+import { genplanSvg } from '~/lib/plan/genplan';
 import { planAreas, checkPlan } from '~/lib/plan/check';
 import { planFileRefs } from '~/lib/plan/files-catalog';
 import { renderPlan } from '~/lib/plan/render';
 import { scaffold } from '~/lib/plan/scaffold';
 import { formatNumber } from '~/lib/format';
 
+/**
+ * Второй экземпляр рисунка на витрине — с префиксом id (как z- у вьюера lot): иначе бокс 755 брал <pattern> и <title>
+ * бокса 328 — мелкую штриховку ≥ 480 не проверить (ревью plans r1 P2-8)
+ */
+const uniq = (html: string, p: string) => html.replace(/(id="|url\(#|aria-labelledby=")/g, `$1${p}-`);
 const part = Astro.url.searchParams.get('s');
 const showMaps = part !== 'plans';
 const showPlans = part !== 'maps';
@@ -111,7 +118,7 @@ const drafts = Object.keys(LAYOUTS)
             </div>
           </div>
           <div class="plan-dev__wide plan-dev__map">
-            <GenplanSvg zhk={zk} variant="full" />
+            <Fragment set:html={uniq(genplanSvg(zk, { mode: 'inline' }), 'w')} />
           </div>
           <div class="plan-dev__files">
             {gpFiles
@@ -143,7 +150,7 @@ const drafts = Object.keys(LAYOUTS)
             </div>
             <div class="plan-dev__desk">
               <div class="plan-dev__panel plan-dev__panel--4x3">
-                <FloorScheme section={f.section} floor={f.floor} highlight={f.highlight} />
+                <Fragment set:html={uniq(floorSvg(f.section, f.floor, f.highlight), 'd')} />
               </div>
             </div>
           </div>
@@ -158,14 +165,14 @@ const drafts = Object.keys(LAYOUTS)
               <Fragment set:html={locationSvg(id, { mode: 'inline' })} />
             </div>
             <div class="plan-dev__desk plan-dev__map plan-dev__map--4x3">
-              <Fragment set:html={locationSvg(id, { mode: 'inline' })} />
+              <Fragment set:html={uniq(locationSvg(id, { mode: 'inline' }), 'd')} />
             </div>
             <div class="plan-dev__mob plan-dev__map plan-dev__map--4x3">
               <LocationScheme zhk={id} variant="full" />
             </div>
           </div>
           <div class="plan-dev__map plan-dev__map--21x9">
-            <Fragment set:html={locationSvg(id, { mode: 'inline' })} />
+            <Fragment set:html={uniq(locationSvg(id, { mode: 'inline' }), 'w')} />
           </div>
         </article>
       ))}
@@ -218,7 +225,7 @@ const drafts = Object.keys(LAYOUTS)
             </div>
             <div class="plan-dev__desk plan-view">
               <div class="plan-box plan-box--4x3">
-                <PlanSvg layout={id} mode="inline" level={g.level} north={roseAngle(160, 0, false)} />
+                <Fragment set:html={uniq(planSvg(id, { mode: 'inline', level: g.level, north: roseAngle(160, 0, false) }), 'd')} />
               </div>
               <div class="plan-dev__tools">
                 <Chip type="checkbox" name="plan-furn" value="1" checked>

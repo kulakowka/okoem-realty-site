@@ -1,7 +1,8 @@
 // axe в состоянии «cookie» (SPEC §6.2): строка согласия есть только в сборке с PUBLIC_YM_ID (`dist-ym`), поэтому спек
 // идёт шагом 8 verify (`consent`, QA_YM=1) рядом с e2e/legal/consent.spec.ts; в обычном прогоне — пропуск по сборке.
 // 390 и 1440: строка видна, её фокус и кнопки — 0 нарушений; эталоны — сданные (pending — предупреждением, D112).
-// Фокус не под cookie (§6.2, 2.4.11; ревью qa r2 P1-18): 360 и 412 — Tab по шапке и выборка по main, пока строка видна.
+// Фокус не под cookie (§6.2, 2.4.11; ревью qa r2 P1-18): 360 и 412 — Tab по шапке и выборка по main, пока строка видна;
+// и центр не под слоем, и низ кольца не ниже верха строки (просьба core r2 design).
 import type { Page } from '@playwright/test';
 import { axe, verdict } from './axe.ts';
 import { expect, test } from './fixtures.ts';
@@ -37,6 +38,22 @@ test.describe('axe', () => {
     });
 });
 
+/**
+ * Низ фокуса с кольцом (outline) ниже верха строки согласия — кольцо под cookie (просьба core r2 design: на 404 360/390
+ * «Квартиры» видно 60 из 102 px; точечная проверка focusProbe этого не видит). Элемент внутри cookie — не в счёт
+ */
+function underCookie(): string {
+  const a = document.activeElement as HTMLElement | null;
+  const c = document.querySelector('.cookie');
+  if (!a || a === document.body || !c || c.contains(a) || !c.checkVisibility()) return '';
+  const cs = getComputedStyle(a);
+  const ext = cs.outlineStyle !== 'none' ? Math.max(0, (parseFloat(cs.outlineOffset) || 0) + (parseFloat(cs.outlineWidth) || 0)) : 0;
+  const r = a.getBoundingClientRect();
+  const top = c.getBoundingClientRect().top;
+  if (r.top >= innerHeight || r.bottom <= 0 || r.bottom + ext <= top + 0.5) return '';
+  return `кольцо фокуса под cookie: низ ${Math.round(r.bottom + ext)} > верх строки ${Math.round(top)}: ${a.outerHTML.slice(0, 80).replace(/\s+/g, ' ')}`;
+}
+
 test.describe('фокус не под cookie', () => {
   test.beforeEach(({}, info) => only(info, 'chromium-360', 'chromium-412'));
   for (const key of KEYS)
@@ -47,6 +64,8 @@ test.describe('фокус не под cookie', () => {
       const check = async () => {
         const r = await page.evaluate(focusProbe);
         if (r?.by) bad.push(`фокус перекрыт ${r.by}: ${r.id}`);
+        const low = await page.evaluate(underCookie);
+        if (low) bad.push(low);
       };
       for (let i = 0; i < 20; i++) {
         await page.keyboard.press('Tab');

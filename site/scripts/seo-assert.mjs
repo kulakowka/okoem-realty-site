@@ -752,6 +752,8 @@ export function baseContext(o = {}) {
     zone: o.zone ?? null,
     /** @type {((rel: string) => string | null) | null} */
     ownerOfFile: o.ownerOfFile ?? null,
+    /** Заглушки чужих зон (D125, loadStubs): нарушение внутри — △ до интеграции */
+    stubs: o.stubs ?? [],
     /** Сданы ли файлы чужих зон: robots, sitemap, llms (core), feeds (data), og, favicon (media), content */
     ready: { robots: true, sitemap: true, llms: true, feeds: true, og: true, favicon: true, content: true, ...o.ready },
     /** Ожидания из данных (data): null — без сверки «одной правды» */
@@ -781,7 +783,11 @@ export function siteDemo(arg, root = SITE_DIR) {
   return m ? m[1] === 'true' : true;
 }
 
-/** Интеграция (все шаблоны сданы, кроме своих зоны zone) по templates.json и zones.json рабочей копии root */
+/**
+ * Интеграция (все шаблоны сданы, кроме своих зоны zone) по templates.json и zones.json рабочей копии root
+ * @param {string} [root]
+ * @param {string} [zone]
+ */
 export function isIntegrated(root = SITE_DIR, zone = undefined) {
   const json = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
   const own = zone ? (loadZones(json('scripts/zones.json'))[zone]?.templates ?? []) : [];
@@ -794,6 +800,102 @@ export function epochOf(root = SITE_DIR) {
   if (env) return env;
   const f = join(root, 'seo/epoch.lock');
   return (existsSync(f) && /\d{4}-\d{2}-\d{2}/.exec(readFileSync(f, 'utf8'))?.[0]) || EPOCH_DEFAULT;
+}
+
+/**
+ * Корни компонентов §7.3 Г, которые рисуют чужие зоны (D125): нарушение внутри заглушки (файл с меткой §7.4 «TODO» + «(z)» в --root)
+ * зона-сдатчик своим кодом не исправит — △ «заглушка z», на интеграции — ✗. Источник — по шаблону страницы (ревью r3·10.11:
+ * не по DOM): `ts` — шаблоны, где блок рисует этот файл (<Raschet> — лот и планировка; Г1 T23a — свой блок content);
+ * `for` — файл другой зоны стоит заглушкой компонента зоны `for` (content/GuideRaschet.astro с меткой §7.4 зоны buy вместо
+ * buy/MortgageSection.astro): заглушка `for` при любой зоне прогона, пока в файле метка
+ */
+export const STUB_ROOTS = [
+  { file: 'src/components/zhk/ZhkCard.astro', is: (x) => hasClass(x, 'zhk-card') },
+  { file: 'src/components/lot/PlanCard.astro', is: (x) => hasClass(x, 'plan-card') },
+  { file: 'src/components/catalog/LotCard.astro', is: (x) => hasClass(x, 'lot-card') },
+  {
+    file: 'src/components/buy/Raschet.astro',
+    ts: ['T07', 'T08', 'T08t'],
+    is: (x) => x.tag === 'section' && /^(?:raschet|rassrochka)$/.test(x.attrs.id ?? ''),
+  },
+  {
+    file: 'src/components/content/GuideRaschet.astro',
+    for: 'buy',
+    instead: 'buy/MortgageSection.astro',
+    ts: ['T23a'],
+    is: (x) => x.tag === 'section' && x.attrs.id === 'raschet',
+  },
+  // корень заглушки LeadForm — то, что она рисует (section.form); своя <form> зоны (фильтр, поиск, dock) — не заглушка
+  { file: 'src/components/forms/LeadForm.astro', is: (x) => x.tag === 'section' && hasClass(x, 'form') },
+];
+/**
+ * Заглушки чужих зон в рабочей копии root: файл из STUB_ROOTS, чей владелец по zones.json (z ≠ zone) ещё стоит в нём
+ * меткой §7.4 («TODO» + «(z)»). Метка третьей зоны в настоящем компоненте (media у ZhkCard) заглушкой его не делает.
+ * Запись с `for` — заглушка зоны `for` в файле другой зоны: по метке §7.4 этой зоны, при любой зоне прогона
+ * @param {string} [root]
+ * @param {string} [zone]
+ * @returns {{ file: string, owner: string, is: (x: any) => boolean, ts?: string[], instead?: string }[]}
+ */
+export function loadStubs(root = SITE_DIR, zone = undefined) {
+  const zf = [join(root, 'scripts/zones.json'), join(SITE_DIR, 'scripts/zones.json')].find((f) => existsSync(f));
+  const zones = zf ? loadZones(JSON.parse(readFileSync(zf, 'utf8'))) : {};
+  const out = [];
+  for (const s of STUB_ROOTS) {
+    const f = join(root, s.file);
+    if (!existsSync(f)) continue;
+    const owner = s.for ?? Object.keys(zones).find((z) => zones[z].test(s.file));
+    if (!owner || (!s.for && owner === zone)) continue;
+    const marks = new Set([...readFileSync(f, 'utf8').matchAll(/TODO\(([a-z][a-z-]*)\)/g)].map((m) => m[1]));
+    if (marks.has(owner)) out.push({ ...s, owner });
+  }
+  return out;
+}
+/**
+ * Причина △ для узла внутри заглушки или null; t — шаблон страницы: запись с `ts` — только на своих шаблонах
+ * @param {any} node
+ * @param {{ file: string, owner: string, is: (x: any) => boolean, ts?: string[], instead?: string }[]} stubs
+ * @param {string | null} [t]
+ */
+export function stubOf(node, stubs, t = null) {
+  if (!node || !stubs?.length) return null;
+  for (const s of stubs) {
+    if (s.ts && t && !s.ts.includes(t)) continue;
+    if (closest(node, s.is))
+      return `заглушка ${s.owner} (D125, ${s.file.replace('src/components/', '')}${s.instead ? ` вместо ${s.instead}` : ''})`;
+  }
+  return null;
+}
+
+/**
+ * Зона прогона e2e (verify --zone передаёт только QA_DELIVERED = эталоны зоны): QA_ZONE или зона, чьи эталоны zones.json —
+ * ровно QA_DELIVERED; без сдачи или у зоны без эталонов — null (main, интеграция: заглушки — любой чужой метки)
+ * @param {Record<string, string | undefined>} [env]
+ * @param {string} [root]
+ */
+export function zoneOfEnv(env = process.env, root = SITE_DIR) {
+  if (env.QA_ZONE?.trim()) return env.QA_ZONE.trim();
+  const keys = (env.QA_DELIVERED ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!keys.length) return null;
+  const zones = JSON.parse(readFileSync(join(root, 'scripts/zones.json'), 'utf8'));
+  const same = (list) => Array.isArray(list) && list.length === keys.length && list.every((k) => keys.includes(k));
+  return Object.keys(zones).find((z) => !z.startsWith('$') && same(zones[z]?.templates)) ?? null;
+}
+/**
+ * Заглушка чужой зоны (D125) у узлов pred статического HTML сборки — для e2e: причина △, если каждый живой узел pred (вне
+ * <template>) лежит в заглушке; узлов нет, хоть один вне заглушки или интеграция — null (проверка идёт)
+ * @param {string} html
+ * @param {(n: HNode) => boolean} pred
+ * @param {{ file: string, owner: string, is: (x: any) => boolean }[]} stubs — loadStubs()
+ * @param {boolean} [integrated]
+ * @param {string | null} [t] — шаблон страницы (templateOfPath)
+ */
+export function stubOfHtml(html, pred, stubs, integrated = false, t = null) {
+  if (integrated || !stubs.length) return null;
+  const why = findAll(parseHtml(html), (n) => pred(n) && !inTemplate(n)).map((n) => stubOf(n, stubs, t));
+  return why.length && why.every(Boolean) ? why[0] : null;
 }
 
 /** Реальный контекст: published(), lifecycle, landings, templates.json, данные data — из рабочей копии o.root */
@@ -819,6 +921,7 @@ export async function loadContext(o = {}) {
     delivered,
     integrated: isIntegrated(root, o.zone),
     ownerOfFile: (rel) => zoneNames.find((n) => zones[n].test(rel)) ?? null,
+    stubs: loadStubs(root, o.zone),
     ready: {
       robots: has('src/pages/robots.txt.ts'),
       sitemap: has('src/pages/sitemap.xml.ts'),
@@ -932,19 +1035,35 @@ export function lastmodRule({ idx, cat, root, epoch }) {
   };
 }
 
+/**
+ * @typedef {{ price: number, old: number | null, ppm: number, upgrades: number[], number?: number | string, area?: number,
+ *   floor?: number, floors?: number, korpus?: number, plot?: number | null }} LotFacts
+ */
 /** Ожидания из данных data (§7.3 А2): сводки выдачи, состояние ЖК, комнаты, концовки фидов */
 export async function loadData(root = SITE_DIR) {
   const idx = await importFrom(root, 'src/lib/catalog/indexes.ts');
   const { getCatalog } = await importFrom(root, 'src/lib/catalog/load.ts');
+  const { dateText } = await importFrom(root, 'src/lib/format.ts');
+  const status = await importFrom(root, 'src/lib/catalog/status.ts');
+  const { finishLabel } = await importFrom(root, 'src/lib/catalog/load.ts');
   const cat = getCatalog();
   const zhks = cat.projects.map((p) => idx.zhkView(p.id, cat)).filter((z) => z.saleState !== 'concept');
   const bySlug = new Map(zhks.map((z) => [z.slug, z]));
   const stats = (q) => {
-    const s = idx.lotStats(idx.lotsOf(q, cat), cat);
-    return { count: s.count, min: s.min };
+    const set = idx.lotsOf(q, cat);
+    const s = idx.lotStats(set, cat);
+    const th = set.filter((u) => u.kind === 'townhouse').length;
+    return { count: s.count, min: s.min, zhks: new Set(set.map((u) => u.projectId)).size, flats: set.length - th, th };
   };
+  /** URL лота — один lotView на лот за прогон */
+  const urls = new Map();
+  const lotUrl = (u) => urls.get(u.id) ?? urls.set(u.id, idx.lotView(u, cat).url).get(u.id);
+  /** @type {Map<string, LotFacts | null>} */
+  const prices = new Map();
   return {
     asOf: cat.asOf,
+    /** asOf текстом (dateText data, пробелы — обычные): «Цены на …», «… на {asOf}» в мете и llms.txt */
+    asOfText: norm(dateText(cat.asOf)),
     zhks: zhks.map((z) => ({ id: z.id, slug: z.slug, name: z.name, saleState: z.saleState })),
     zhk: (slug) => bySlug.get(slug) ?? null,
     /** «от X» и «N в продаже» выдачи страницы; null — у шаблона нет сводки */
@@ -956,6 +1075,55 @@ export async function loadData(root = SITE_DIR) {
       if (t === 'T15') return stats({});
       if (t === 'T16') return stats({ facet: params.facet ?? 'taunhausy' });
       return null;
+    },
+    /** Планировка (planView): состояние, «от X» — минимум свободных, freeCount */
+    planStats(id) {
+      const v = idx.planView(id, cat);
+      return { state: v.state, min: v.priceFrom, count: v.freeCount };
+    },
+    /**
+     * Лот (lotView): цена, старая, ₽/м², суммы опций отделки (20 §20.4) и факты описания T08 (№, площадь, этаж из, корпус
+     * или блок, участок); лота нет — null
+     */
+    lotPrice(id) {
+      if (!prices.has(id)) {
+        let v = null;
+        try {
+          v = idx.lotView(id, cat);
+        } catch {
+          /* лота нет в данных — не сверяем */
+        }
+        prices.set(
+          id,
+          v && {
+            price: v.price,
+            old: v.priceOld,
+            ppm: v.ppm,
+            upgrades: (v.upgrades ?? []).map((x) => x.total),
+            number: v.number,
+            area: v.area,
+            floor: v.floor,
+            floors: v.floors,
+            korpus: v.building?.n,
+            plot: v.plotArea ?? null,
+          },
+        );
+      }
+      return prices.get(id);
+    },
+    /** ZhkCard presale: счёт лотов очередей (квартиры + ТХ сайта) и цена со старта — zhkView; не presale — null */
+    presaleOf(slug) {
+      const z = bySlug.get(slug);
+      if (!z || z.saleState !== 'presale') return null;
+      return { count: z.counts.units + z.counts.townhouses, flats: z.counts.units, th: z.counts.townhouses, min: z.priceFrom };
+    },
+    /** Очереди ЖК в продаже (sale, built): сводка портфеля — [data-count] со всеми ими */
+    saleQueues: cat.phases.filter((ph) => ph.saleState === 'sale' || ph.saleState === 'built').map((ph) => ph.id),
+    /** Сводка ЖК × фасет («Сравнение ЖК» T02, T15, T16); facet null — весь ЖК */
+    zhkFacetStats(slug, facet) {
+      const z = bySlug.get(slug);
+      if (!z || (z.saleState !== 'sale' && z.saleState !== 'built')) return null;
+      return stats({ projectId: z.id, ...(facet ? { facet } : {}) });
     },
     /** Посадочная заново по данным: сколько лотов, доли, ЖК и корпуса (50 §50.4) */
     facetStats(row) {
@@ -984,6 +1152,25 @@ export async function loadData(root = SITE_DIR) {
       const v = pub?.ctx?.lot ? idx.lotView(String(pub.ctx.lot), cat) : pub?.ctx?.plan ? idx.planView(String(pub.ctx.plan), cat) : null;
       return v ? (v.studio ? STUDIO_ROOMS : v.roomsLegal) : undefined;
     },
+    /** Пути страниц лотов в продаже по запросу lotsOf (link-graph: «24 лота», «4 похожих»); facet вне данных — null */
+    lotPaths(q = {}) {
+      try {
+        return idx.lotsOf(q, cat).map((u) => lotUrl(u));
+      } catch {
+        return null;
+      }
+    },
+    /** Тип T05 планировки: studii, 1–4-komnatnye (4+ — 4-komnatnye); не квартира (ТХ, пентхаус) — null */
+    planTip(id) {
+      const v = idx.planView(id, cat);
+      if (v.format && v.format !== 'flat') return null;
+      return v.studio || v.roomsLegal === null ? 'studii' : `${Math.min(4, v.roomsLegal)}-komnatnye`;
+    },
+    /** Класс ЖК (Project.class) по слагу: «того же класса» в B12 (50 §50.12) */
+    zhkClass: (slug) => cat.projects.find((p) => p.slug === slug)?.class ?? null,
+    /** Строка вида (D66) и подпись отделки data — факты описания оффера YRL (feeds-assert) */
+    viewLine: status.viewLine,
+    finishLabel,
     idx,
     cat,
   };
@@ -1487,7 +1674,7 @@ export function checkPage(p, ctx, r) {
   walkJson(p.ld, (o) => typesOf(o).includes('AggregateOffer') && ao.push(o));
   const priceEl = find(p.main, (n) => n.attrs['data-price'] !== undefined && !inTemplate(n));
   const countEl = find(p.main, (n) => n.attrs['data-count'] !== undefined && !inTemplate(n));
-  const count = countEl ? Number(/\d[\d ]*/.exec(norm(textOf(countEl)))?.[0].replace(/ /g, '') ?? NaN) : undefined;
+  const count = countEl ? (countOf(textOf(countEl)) ?? NaN) : undefined;
   for (const o of ao) {
     if (!priceEl) E('jsonld-visible', 'AggregateOffer есть, [data-price] в <main> нет');
     else if (!priceMatches(priceOfText(textOf(priceEl)), Number(o.lowPrice)))
@@ -1505,12 +1692,363 @@ export function checkPage(p, ctx, r) {
       E('price-sync', `первый [data-price] «${textOf(priceEl)}» ≠ минимум свободных ${st.min}`);
     if (count !== undefined && count !== st.count) E('count-sync', `[data-count] ${count} ≠ в продаже ${st.count}`);
   }
+  // узел нарушения внутри заглушки чужой зоны (PlanCard lot, ZhkCard complex) — △ до интеграции (D125)
+  const S = (rule, msg, node) => r.add(rule, u, msg, pend ?? (ctx.integrated ? null : stubOf(node, ctx.stubs, p.t)));
+  if (ctx.data) oneTruth(p, ctx, E, st, S, (rule, msg) => r.warn(rule, u, msg));
   const rooms = ctx.data?.roomsOf(ctx.pubs?.get(u));
   if (rooms !== undefined)
     walkJson(p.ld, (o) => {
       if (o.numberOfRooms !== undefined && Number(o.numberOfRooms) !== rooms && (o['@id'] === `${own}#lot` || o['@id'] === `${own}#plan`))
         E('price-sync', `numberOfRooms ${o.numberOfRooms} ≠ roomsLegal ${rooms} (D21)`);
     });
+}
+
+const MONTHS_GEN = 'января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря';
+/** «… на 1 ноября 2026» — дата цен (asOf) в тексте */
+const AT_DATE = new RegExp(`(?<![\\p{L}])на (\\d{1,2} (?:${MONTHS_GEN}) \\d{4})`, 'gu');
+/** Число с разрядами через пробел («1 236»), не хвост другого числа («1 236» ≠ 236) и не дробная часть («9,8») */
+const NUM = String.raw`(?<!\d |[\d,])(\d{1,3}(?: \d{3})+|\d+)(?![\d,])`;
+const UNIT = String.raw`(?:квартир\p{L}*|таунхаус\p{L}*)`;
+const num = (s) => Number(s.replace(/ /g, ''));
+/** «N квартир и M таунхаусов» в любом порядке: сумма; одно слово дважды («N квартир и M квартир») — не пара */
+const PAIR = new RegExp(`${NUM} (квартир|таунхаус)\\p{L}* и ${NUM} (квартир|таунхаус)\\p{L}*`, 'u');
+/** Счётное выражение: число при существительном счёта — «N квартир», «N таунхаусов», «N в продаже», «N свободно», «N лотов» */
+const COUNTED = new RegExp(`${NUM} (?:${UNIT}|в продаже|свободн\\p{L}*|лот\\p{L}*|предложени\\p{L}*)`, 'gu');
+/**
+ * Пара «N квартир и M таунхаусов» строки (любой порядок, слова разные): {flats, th} или null
+ * @param {string} s
+ */
+export function pairOf(s) {
+  const m = PAIR.exec(norm(s));
+  if (!m || m[2] === m[4]) return null;
+  const [a, b] = [num(m[1]), num(m[3])];
+  return m[2] === 'квартир' ? { flats: a, th: b, at: m.index, text: m[0] } : { flats: b, th: a, at: m.index, text: m[0] };
+}
+/**
+ * Счётчик строки: первое счётное выражение — пара «N квартир и M таунхаусов» (сумма) или «N квартир», «N в продаже»,
+ * «N свободно» (число при существительном, ревью r3·10.11: «Корпус 2 · 45 в продаже» → 45, «в 3 ЖК 261 квартира» → 261);
+ * без существительного — единственное число строки («627»); иначе (чисел нет или несколько без существительного) —
+ * undefined: «не разобрано»
+ * @param {string} s
+ */
+export function countOf(s) {
+  const t = norm(s);
+  const pair = pairOf(t);
+  const first = new RegExp(COUNTED.source, 'u').exec(t);
+  if (pair && (!first || pair.at <= first.index)) return pair.flats + pair.th;
+  if (first) return num(first[1]);
+  const nums = [...t.matchAll(new RegExp(NUM, 'gu'))];
+  return nums.length === 1 ? num(nums[0][1]) : undefined;
+}
+/**
+ * «236 квартир», «625 квартир и 2 таунхауса», «2 таунхауса и 11 квартир», «52 квартиры в 2 ЖК», «4 в продаже» + «от 11,8
+ * млн ₽» или «до 18,75 млн ₽» (лимит программы: сверяется счётчик, не цена); между ними — «,», «:», тире, «по цене»; рубли —
+ * «₽», «руб.», «рублей» (ревью r3·10.11)
+ */
+const COUNT_FROM = new RegExp(
+  `${NUM} (?:${UNIT}(?: и ${NUM} ${UNIT})?(?: в (\\d+) ЖК)?(?: в продаже)?|в продаже)[,:]?(?: [—–-])?(?: по цен\\p{L}*)? (от|до) (\\d+(?:,\\d+)?) млн (?:₽|руб\\.|рубл\\p{L}*)`,
+  'u',
+);
+/**
+ * «{count} от|до {X} млн ₽» в строке: {count, zhks?, dir, price, mln} или null; price — только у «от» (минимум выдачи)
+ * @param {string} s
+ */
+export function countFrom(s) {
+  const m = COUNT_FROM.exec(norm(s));
+  if (!m) return null;
+  const [, a, b, zhks, dir, mln] = /** @type {string[]} */ (m);
+  return {
+    count: num(a) + (b ? num(b) : 0),
+    zhks: zhks ? Number(zhks) : undefined,
+    dir,
+    price: dir === 'от' ? { mln: Number(mln.replace(',', '.')) } : null,
+    mln,
+  };
+}
+/** В строке есть счёт и цена в млн, но countFrom её не разобрал — △ «не разобрано» (ревью r3·10.11) */
+export const countFromMissed = (s) => countFrom(s) === null && new RegExp(COUNTED.source, 'u').test(norm(s)) && /\d млн/u.test(norm(s));
+/** «Цена», «Цены», «цену» — словом, не «Ценность» */
+const PRICE_WORD = /(?<![\p{L}])[Цц]ен[аыуе]?(?![\p{L}])/gu;
+/** Дата «{число} {месяц} {год}» с границами числа: «11 ноября 2026» ≠ «1 ноября 2026» */
+const DATE_AT = new RegExp(`^(?<![\\d])(\\d{1,2} (?:${MONTHS_GEN}) \\d{4})(?![\\d])`, 'u');
+/**
+ * Даты цен Dz price: дата сразу после «Цены [слово] [на]» (ревью r3·10.11 — не подстрокой: дата вида «оценка … на 1
+ * ноября 2026» в той же Dz и «11 ноября» ⊃ «1 ноября» положительную проверку не проходят). «Цены на X» и «Цены 11 …» с
+ * датой не по формату («на 01.11.2025», «на ноябрь 2025») — запись с date: null; «цена может измениться» — не дата
+ * @param {string} t — norm-текст
+ * @returns {{ date: string | null, text: string }[]}
+ */
+export function priceDates(t) {
+  const out = [];
+  for (const m of t.matchAll(PRICE_WORD)) {
+    const rest = t.slice(m.index + m[0].length);
+    const head = /^(?: (?!на )(\p{L}+))?( на)? /u.exec(rest);
+    if (!head) continue;
+    const tail = rest.slice(head[0].length);
+    const date = DATE_AT.exec(tail);
+    if (!head[2] && !/^\d/.test(tail)) continue; // «цена может измениться», «Цены актуальны.» — не дата цен
+    const text = `${m[0]}${head[0]}${date ? date[1] : (tail.split(/[,;]|\.(?:\s|$)/)[0] ?? '').slice(0, 20)}`.trim();
+    out.push({ date: date ? date[1] : null, text });
+  }
+  return out;
+}
+/** Даты «на {дата}» в строке, которые ≠ asOf */
+const otherDates = (s, asOf) => [...norm(s).matchAll(AT_DATE)].map((m) => m[1]).filter((d) => d !== asOf);
+const inCard = (n) => !!closest(n, (x) => /(?:^|\s)(?:plan|lot|zhk)-card(?:\s|$)/.test(x.attrs.class ?? ''));
+const listAttr = (n, a) => (n?.attrs[a] ?? '').split(/\s+/).filter(Boolean);
+/** «323 тыс. ₽/м²» → 323 000 с точностью тысячи; «323 456 ₽/м²» → точно; иначе null */
+export function ppmOfText(s) {
+  const t = norm(s);
+  const k = /(\d[\d ]*\d|\d)\s*тыс\.?\s*₽\s?\/\s?м²/u.exec(t);
+  if (k) return { k: num(k[1]) };
+  const rub = /(\d[\d ]*\d|\d)\s*₽\s?\/\s?м²/u.exec(t);
+  return rub ? { rub: num(rub[1]) } : null;
+}
+/** Цена метра из текста = ppm лота: «тыс.» — Math.round(ppm / 1000) (ppmText data), рубли — точно */
+const ppmMatches = (txt, ppm) => !!txt && ('k' in txt ? txt.k === Math.round(ppm / 1000) : txt.rub === Math.round(ppm));
+const isPpm = (s) => /₽\s?\/\s?м²/u.test(norm(s));
+/** Суммы «… ₽» строки (разряды — одно число; «млн» — не сюда) */
+const rubsOf = (s) => [...norm(s).matchAll(new RegExp(`${NUM} ₽`, 'gu'))].map((m) => num(m[1]));
+
+/**
+ * «Одна правда» SPEC §6.4 сверх сводки выдачи ([price-sync], [count-sync], ревью r1·10.11, r2·10.11):
+ * - asOf: каждая Dz price несёт asOf (положительная проверка: «Цены на 01.11.2025», «на ноябрь», без года — ✗), «Цены …
+ *   на X» ≠ asOf; «на {дата}» в description с ценой, у счётчиков [data-count] (их абзац: «· цены на {asOf}», 70 §70.3.3) и
+ *   «По данным на {дата}» (статус лота, 70 §70.14.6);
+ * - description «{count} от|до {min} млн ₽» (+ «в N ЖК») — по выдаче страницы или планировки (T07); T08 — суммы ₽ = цене;
+ * - цена hero T07 — минимум свободных планировки; лот: каждая [data-price] с data-lot, строкой таблицы со ссылкой на лот
+ *   или в hero и баре T08 — по lotView (цена, старая, опции отделки; ₽/м² — ppm);
+ * - ZhkCard на любой странице — «от X», data-price, «N в продаже», data-count по сводке ЖК; сводка портфеля T01/T02
+ *   (data-queue всех очередей в продаже) — по всем лотам; «Сравнение ЖК» (cat-table--zhk) — строка ЖК × фасет страницы;
+ * - PlanCard где угодно — «от X» и «{freeCount} свободно»
+ */
+function oneTruth(p, ctx, E, st, S = (rule, msg) => E(rule, msg), W = (rule, msg) => E(rule, msg)) {
+  const d = ctx.data;
+  const pub = ctx.pubs?.get(p.path);
+  const asOf = d.asOfText;
+  const live = (n) => !inTemplate(n);
+  if (asOf) {
+    for (const dz of findAll(p.body, (n) => n.attrs['data-disclaimer'] === 'price' && live(n))) {
+      const t = norm(textOf(dz));
+      const dates = priceDates(t);
+      const bad = dates.find((x) => x.date !== asOf);
+      if (bad) S('price-sync', `Dz price «${bad.text}» ≠ asOf «${asOf}»`, dz);
+      else if (!dates.length) S('price-sync', `Dz price без даты цен «${asOf}» (asOf): «${t.slice(0, 60)}»`, dz);
+    }
+    if (/₽/.test(p.description ?? ''))
+      for (const x of otherDates(p.description, asOf)) E('price-sync', `description «на ${x}» ≠ asOf «${asOf}»`);
+    // счётчик и его абзац: «236 в продаже · цены на {asOf}»
+    for (const n of findAll(p.body, (x) => x.attrs['data-count'] !== undefined && live(x))) {
+      const block = closest(n, (x) => x.tag === 'p' || x.tag === 'li' || x.tag === 'td') ?? n;
+      for (const x of otherDates(textOf(block), asOf))
+        S('price-sync', `счётчик «${norm(textOf(block)).slice(0, 50)}»: «на ${x}» ≠ asOf «${asOf}»`, n);
+    }
+    for (const m of norm(textOf(p.main)).matchAll(/[Пп]о данным на (\d{1,2} \p{L}+ \d{4})/gu))
+      if (m[1] !== asOf) E('price-sync', `«${m[0]}» ≠ asOf «${asOf}» (70 §70.14.6)`);
+  }
+  const plan = p.t === 'T07' && pub?.ctx?.plan && d.planStats ? d.planStats(String(pub.ctx.plan)) : null;
+  const scope = plan ? (plan.state === 'sale' ? plan : null) : st;
+  const cf = countFrom(p.description ?? '');
+  if (cf && scope?.count) {
+    if (cf.price && !priceMatches(cf.price, scope.min))
+      E('price-sync', `description «от ${cf.mln} млн ₽» ≠ минимум свободных ${scope.min}`);
+    if (cf.count !== scope.count) E('count-sync', `description «${cf.count} …» ≠ в продаже ${scope.count}`);
+    if (cf.zhks !== undefined && scope.zhks !== undefined && cf.zhks !== scope.zhks)
+      E('count-sync', `description «в ${cf.zhks} ЖК» ≠ ЖК выдачи ${scope.zhks}`);
+  } else if (scope?.count && countFromMissed(p.description ?? ''))
+    W('count-sync', `description: счёт и цена не разобраны — «${norm(p.description ?? '').slice(0, 70)}»`);
+  // цена hero: T07 — от минимума свободных планировки
+  const hero = find(p.main, (n) => n.attrs['data-price'] !== undefined && live(n) && !inCard(n));
+  if (hero && plan?.min != null && plan.state !== 'soldout' && !priceMatches(priceOfText(textOf(hero)), plan.min))
+    S('price-sync', `цена планировки «${textOf(hero)}» ≠ минимум свободных ${plan.min}`, hero);
+  /** Лот по пути страницы (published().ctx.lot) */
+  const lotAt = (href) => ctx.pubs?.get(internalPath(href, p.path, ctx.site) ?? '')?.ctx?.lot;
+  // лот: каждая цена со ссылкой на лот — по lotView; на T08 — и hero, и бар (nav.mobile-bar вне <main>)
+  if (d.lotPrice) {
+    const own = (p.t === 'T08' || p.t === 'T08t') && pub?.ctx?.lot ? String(pub.ctx.lot) : null;
+    // шапка лота: секция hero (без секции — сам узел hero) и бар
+    const heroBox = own && hero ? (closest(hero, (x) => x.tag === 'section') ?? hero) : null;
+    const lotOf = (n) => {
+      const dl = closest(n, (x) => x.attrs['data-lot'] !== undefined)?.attrs['data-lot'];
+      if (dl) return { id: dl, head: false };
+      const row = closest(n, (x) => x.tag === 'tr');
+      for (const a of row ? findAll(row, (x) => x.tag === 'a' && !!x.attrs.href) : []) {
+        const id = lotAt(a.attrs.href);
+        if (id) return { id: String(id), head: false };
+      }
+      // карточка без data-lot (ревью r3·10.11): лот — по её единственной ссылке на страницу лота
+      const card = closest(n, (x) => x.tag === 'article' || x.tag === 'li' || /(?:^|[\s_-])card(?:\s|$)/.test(x.attrs.class ?? ''));
+      const ids = new Set(
+        card
+          ? findAll(card, (x) => x.tag === 'a' && !!x.attrs.href)
+              .map((a) => lotAt(a.attrs.href))
+              .filter(Boolean)
+          : [],
+      );
+      if (ids.size === 1) return { id: String([...ids][0]), head: false };
+      if (own && (closest(n, isBar) || (heroBox && closest(n, (x) => x === heroBox)))) return { id: own, head: true };
+      return null;
+    };
+    const firsts = new Set();
+    for (const n of findAll(p.body, (x) => x.attrs['data-price'] !== undefined && live(x) && !closest(x, (y) => hasClass(y, 'zhk-card')))) {
+      const ref = lotOf(n);
+      const v = ref ? d.lotPrice(ref.id) : null;
+      if (!ref || !v) continue;
+      const t = textOf(n);
+      const where = ref.head ? (closest(n, isBar) ? 'бар' : 'hero') : `лот ${ref.id}`;
+      if (isPpm(t)) {
+        if (v.ppm != null && !ppmMatches(ppmOfText(t), v.ppm)) S('price-sync', `${where}: «${norm(t)}» ≠ ppm ${v.ppm}`, n);
+        continue;
+      }
+      const old = !!closest(n, (x) => x.tag === 'del' || x.tag === 's') || /(?:^|[_-])old\b/.test(n.attrs.class ?? '');
+      const got = priceOfText(t);
+      // первая цена бара и hero — сама цена лота; прочие в шапке лота — цена, старая или опция отделки (20 §20.4)
+      const allowed = old ? [v.old] : ref.head && firsts.has(where) ? [v.price, v.old, ...(v.upgrades ?? [])] : [v.price];
+      if (!old) firsts.add(where);
+      if (!allowed.some((x) => x != null && priceMatches(got, x)))
+        S('price-sync', `${where}: «${norm(t)}» ≠ ${old ? `priceOld ${v.old}` : `price ${v.price}`} (lotView)`, n);
+    }
+    // факты лота в description и title T08 — по lotView (ревью r3·10.11): №, площадь, этаж из, корпус, участок, цена
+    const v = own ? d.lotPrice(own) : null;
+    if (v)
+      for (const [where, text] of [
+        ['description', p.description ?? ''],
+        ['title', p.title ?? ''],
+      ])
+        for (const msg of lotFactIssues(text, v)) E('price-sync', `${where}: ${msg} (lotView)`);
+  }
+  // ZhkCard на любой странице: сводка ЖК (sale, built); presale — квартиры и ТХ очередей и цена со старта (zhkView)
+  for (const card of findAll(p.main, (n) => hasClass(n, 'zhk-card') && live(n))) {
+    const slug = findAll(card, (n) => n.tag === 'a')
+      .map((a) => /^\/zhk\/([^/]+)\/$/.exec(internalPath(a.attrs.href ?? '', p.path, ctx.site) ?? '')?.[1])
+      .find(Boolean);
+    const zs = slug ? (d.statsFor('T03', { zhk: slug }) ?? d.presaleOf?.(slug) ?? null) : null;
+    if (!zs?.count) continue;
+    const what = `ZhkCard ${slug}`;
+    const price = find(card, (n) => n.attrs['data-price'] !== undefined);
+    if (price && zs.min != null) priceSync(price, zs.min, what, card);
+    const cnt = find(card, (n) => n.attrs['data-count'] !== undefined);
+    if (cnt) countSync(cnt, zs, what, card);
+  }
+  // сводка портфеля T01, T02: [data-count] hero (секция с H1) и [data-count] с очередями всех ЖК в продаже — все лоты
+  // («627 в продаже: 625 квартир и 2 таунхауса»); на T02 она обязательна (20 §20.6); у фасета T16 те же очереди, но
+  // счётчик — его выдача (сверяется выше по statsFor)
+  const total = (p.t === 'T01' || p.t === 'T02') && d.saleQueues?.length ? d.statsFor('T15', {}) : null;
+  if (total?.count) {
+    const h1 = find(p.main, (x) => x.tag === 'h1' && live(x));
+    const heroSec = h1 ? closest(h1, (x) => x.tag === 'section' || x.tag === 'header') : null;
+    const counter = (x) => x.attrs['data-count'] !== undefined && live(x) && !inCard(x);
+    const inHero = heroSec ? findAll(heroSec, counter) : [];
+    const all = findAll(p.main, (x) => counter(x) && d.saleQueues.every((q) => listAttr(x, 'data-queue').includes(q)));
+    if (p.t === 'T02' && !inHero.length) S('count-sync', 'сводка портфеля «{n} квартир в продаже» в hero не найдена (20 §20.6)', null);
+    for (const n of new Set([...inHero, ...all])) countSync(n, total, 'сводка портфеля', n);
+  }
+  // «Сравнение ЖК» (T02 — cat-table--zhk; T15, T16 — и строка таблицы со ссылкой на ЖК и [data-price], без класса — ревью
+  // r3·10.11): квартиры и «от X» выдачи страницы в этом ЖК; на T16 блок обязателен (20 §20.8.1 блок 6) — хоть одна строка
+  const facet = p.t === 'T16' ? (pub?.ctx?.facet ?? p.params.facet ?? 'taunhausy') : null;
+  if (d.zhkFacetStats && (p.t === 'T02' || p.t === 'T15' || p.t === 'T16')) {
+    const zhkOf = (tr) =>
+      findAll(tr, (x) => x.tag === 'a' && !!x.attrs.href)
+        .map((a) => internalPath(a.attrs.href, p.path, ctx.site) ?? '')
+        .map((ip) => (ZHK_LEVEL.has(ctx.pubs?.get(ip)?.t ?? templateOfPath(ip) ?? '') ? ip.split('/')[2] : null))
+        .find(Boolean);
+    // строка лота (ссылка на лот, data-lot) со ссылкой на ЖК — не «Сравнение ЖК»
+    const lotRow = (tr) =>
+      !!closest(tr, (x) => x.attrs['data-lot'] !== undefined) ||
+      !!find(tr, (x) => x.attrs['data-lot'] !== undefined || (x.tag === 'a' && !!x.attrs.href && !!lotAt(x.attrs.href)));
+    const isRow = (tr) =>
+      !!closest(tr, (y) => hasClass(y, 'cat-table--zhk')) ||
+      (p.t !== 'T02' && !lotRow(tr) && !!zhkOf(tr) && !!find(tr, (x) => x.attrs['data-price'] !== undefined));
+    let seen = 0;
+    for (const tr of findAll(p.main, (x) => x.tag === 'tr' && live(x) && isRow(x))) {
+      const slug = zhkOf(tr);
+      const zs = slug ? d.zhkFacetStats(slug, facet) : null;
+      if (!zs?.count) continue;
+      seen++;
+      const what = `«Сравнение ЖК» ${slug}`;
+      const cells = findAll(tr, (x) => x.tag === 'td');
+      const cnt = cells.find((x) => hasClass(x, 'cat-zk__n')) ?? cells.find((x) => /^\d[\d ]*$/.test(norm(textOf(x))));
+      if (cnt) countSync(cnt, zs, what, tr, 'квартир');
+      else S('count-sync', `${what}: нет ячейки с числом квартир`, tr);
+      const price = cells.find((x) => x.attrs['data-price'] !== undefined);
+      if (price) priceSync(price, zs.min, what, tr);
+      else S('price-sync', `${what}: нет ячейки [data-price] «от X»`, tr);
+    }
+    if (p.t === 'T16' && !seen)
+      S('count-sync', '«Сравнение ЖК» не распознано: нет строки ЖК со ссылкой, числом квартир и [data-price] (20 §20.8.1 блок 6)', null);
+  }
+  // PlanCard где угодно: «от X» и «{freeCount} свободно» — planView (у sale)
+  if (d.planStats)
+    for (const card of findAll(p.main, (n) => hasClass(n, 'plan-card') && live(n))) {
+      const href = find(card, (n) => n.tag === 'a')?.attrs.href ?? '';
+      const id = ctx.pubs?.get(href)?.ctx?.plan;
+      const ps = id ? d.planStats(String(id)) : null;
+      if (!ps || ps.state !== 'sale') continue;
+      const price = find(card, (n) => n.attrs['data-price'] !== undefined);
+      if (price && !priceMatches(priceOfText(textOf(price)), ps.min))
+        S('price-sync', `PlanCard ${id}: «${textOf(price)}» ≠ минимум свободных ${ps.min}`, card);
+      const free = new RegExp(`${NUM} свободн\\p{L}*`, 'u').exec(norm(textOf(card)));
+      if (!free || num(free[1]) !== ps.count) S('count-sync', `PlanCard ${id}: «${free?.[0] ?? '—'}» ≠ freeCount ${ps.count}`, card);
+    }
+
+  /** Цена блока: текст «от X» и числовой data-price — минимум */
+  function priceSync(n, min, what, node) {
+    if (!priceMatches(priceOfText(textOf(n)), min)) S('price-sync', `${what}: «${norm(textOf(n))}» ≠ минимум свободных ${min}`, node);
+    if (/^\d+$/.test(n.attrs['data-price'] ?? '') && Number(n.attrs['data-price']) !== min)
+      S('price-sync', `${what}: data-price=${n.attrs['data-price']} ≠ минимум свободных ${min}`, node);
+  }
+  /**
+   * Счётчик блока: число строки (countOf; не разобрано — △), пара «N квартир и M таунхаусов» — по видам, числовой
+   * data-count
+   */
+  function countSync(n, want, what, node, noun = 'счётчик') {
+    const t = norm(textOf(n));
+    const got = countOf(t);
+    if (got === undefined) W('count-sync', `${what}: ${noun} «${t}» не разобран`);
+    else if (got !== want.count) S('count-sync', `${what}: ${noun} «${t}» ≠ в продаже ${want.count}`, node);
+    const pair = pairOf(t);
+    if (pair && want.flats !== undefined && (pair.flats !== want.flats || pair.th !== want.th))
+      S('count-sync', `${what}: «${pair.text}» ≠ ${want.flats} квартир и ${want.th} таунхаусов`, node);
+    else if (pair && want.flats === undefined && pair.flats + pair.th !== want.count)
+      S('count-sync', `${what}: «${pair.text}» ≠ в продаже ${want.count}`, node);
+    if (/^\d+$/.test(n.attrs['data-count'] ?? '') && Number(n.attrs['data-count']) !== want.count)
+      S('count-sync', `${what}: data-count=${n.attrs['data-count']} ≠ в продаже ${want.count}`, node);
+  }
+}
+
+/** Шаблоны уровня ЖК: строка «Сравнения ЖК» ссылается на ЖК (T03), его выдачу (T04) или тип в нём (T05, T05t) */
+const ZHK_LEVEL = new Set(['T03', 'T04', 'T05', 'T05t']);
+/**
+ * Факты лота в тексте меты T08 (seo.ts t08): «№ N», «S м²», «F-й этаж из M», «корпус K» / «корп. K» / «блок K», «участок X
+ * сот.», «X млн ₽» — каждый найденный ≠ lotView — сообщение; суммы «… ₽» — цена или старая
+ * @param {string} s
+ * @param {LotFacts} v
+ * @returns {string[]}
+ */
+export function lotFactIssues(s, v) {
+  const t = norm(s);
+  const out = [];
+  const dec = (x) => Number(x.replace(',', '.'));
+  const no = /№ (\d+)/u.exec(t);
+  if (no && v.number != null && no[1] !== String(v.number)) out.push(`«№ ${no[1]}» ≠ № ${v.number}`);
+  const area = /(?<![\d,])(\d+(?:,\d+)?) м²/u.exec(t);
+  if (area && v.area != null && Math.abs(dec(area[1]) - v.area) > 0.051) out.push(`«${area[0]}» ≠ площадь ${v.area}`);
+  const floor = /(?<!\d)(\d+)-й этаж(?: из (\d+))?/u.exec(t);
+  if (floor && v.floor != null && Number(floor[1]) !== v.floor) out.push(`«${floor[1]}-й этаж» ≠ этаж ${v.floor}`);
+  if (floor?.[2] && v.floors != null && Number(floor[2]) !== v.floors) out.push(`«этаж из ${floor[2]}» ≠ этажей ${v.floors}`);
+  const k = /(?:корпус|корп\.|блок) (\d+)/u.exec(t);
+  if (k && v.korpus != null && Number(k[1]) !== v.korpus) out.push(`«${k[0]}» ≠ корпус ${v.korpus}`);
+  const plot = /участок (\d+(?:,\d+)?) сот/u.exec(t);
+  if (plot && v.plot != null && Math.abs(dec(plot[1]) - Math.round(v.plot / 10) / 10) > 1e-9)
+    out.push(`«участок ${plot[1]} сот.» ≠ ${Math.round(v.plot / 10) / 10}`);
+  const ok = (x) => x === v.price || x === v.old;
+  for (const m of t.matchAll(/(?<![\d,])(\d+(?:,\d+)?) млн ₽/gu)) {
+    const mln = dec(m[1]);
+    const near = (x) => x != null && (Math.abs(mln - Math.round(x / 1e5) / 10) < 1e-9 || Math.abs(mln - Math.ceil(x / 1e5) / 10) < 1e-9);
+    if (!near(v.price) && !near(v.old)) out.push(`«${m[0]}» ≠ price ${v.price}`);
+  }
+  for (const x of rubsOf(t)) if (!ok(x)) out.push(`«${x} ₽» ≠ price ${v.price}`);
+  return out;
 }
 
 // ═════════ правила сайта ═════════
@@ -1875,8 +2413,22 @@ export function checkLlms(txt, site, ctx, r) {
     for (const z of ctx.data.zhks) {
       const line = zhkLines.find((l) => l.includes(`/zhk/${z.slug}/`));
       if (!line) r.add('llms', at, `нет строки ЖК ${z.slug}`);
-      else if (!line.endsWith(ctx.data.idx.feedDescription(z.id, { demo: ctx.demo }, ctx.data.cat)))
-        r.add('llms', at, `строка ${z.slug} не кончается feedDescription() (D92)`);
+      else {
+        if (!line.endsWith(ctx.data.idx.feedDescription(z.id, { demo: ctx.demo }, ctx.data.cat)))
+          r.add('llms', at, `строка ${z.slug} не кончается feedDescription() (D92)`);
+        // «одна правда» (SPEC §6.4): «N в продаже от X» — сводка ЖК, «Цена на …» — asOf
+        const zs = ctx.data.statsFor?.('T03', { zhk: z.slug });
+        const cf = countFrom(line);
+        if (zs?.count && !cf) r.add('count-sync', at, `строка ${z.slug}: нет «{count} … от {min} млн ₽» (50 §50.11)`);
+        if (zs?.count && cf) {
+          if (!priceMatches(cf.price, zs.min))
+            r.add('price-sync', at, `строка ${z.slug}: «от ${cf.mln} млн ₽» ≠ минимум свободных ${zs.min}`);
+          if (cf.count !== zs.count) r.add('count-sync', at, `строка ${z.slug}: ${cf.count} ≠ в продаже ${zs.count}`);
+        }
+        if (ctx.data.asOfText)
+          for (const x of otherDates(line, ctx.data.asOfText))
+            r.add('price-sync', at, `строка ${z.slug}: «на ${x}» ≠ asOf «${ctx.data.asOfText}»`);
+      }
     }
   }
 }

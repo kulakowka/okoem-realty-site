@@ -36,7 +36,10 @@ export function feedResponse(xml: string, errors: string[], name: string): Respo
   return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8' } });
 }
 
-/** Рабочий prod (не демо): координаты разрешены (50 §50.6), ID Яндекса обязаны быть ненулевыми (10 §10.25) */
-export const feedProd = () => INDEXING_MODE === 'prod' && !SITE_DEMO;
-/** Координаты — только prod (50 §50.6) */
-export const coordsAllowed = feedProd;
+/**
+ * Рабочий prod (не демо): координаты разрешены (50 §50.6), ID Яндекса обязаны быть ненулевыми (10 §10.25).
+ * Демо в любом режиме — нет (D64: координат в демо нет). Параметры — для теста матрицы режим × демо
+ */
+export const feedProd = (mode: string | undefined = INDEXING_MODE, demo: boolean = SITE_DEMO): boolean => mode === 'prod' && !demo;
+/** Координаты — только prod вне демо (50 §50.6, D64) */
+export const coordsAllowed = (mode: string | undefined = INDEXING_MODE, demo: boolean = SITE_DEMO): boolean => feedProd(mode, demo);

@@ -1,7 +1,9 @@
 // seo-lock: формат lock, слияние без удаления, гейт [url-lock] — исчезнувший URL без 301, новый URL без строки.
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { HEADER, checkLock, formatLock, mergeLock, parseLock, pinnedEpoch } from './seo-lock.mjs';
 
@@ -78,5 +80,23 @@ describe('seo-lock', () => {
     expect(pinnedEpoch(undefined, join(dir, 'epoch.lock'))).toBe('2026-11-01');
     expect(pinnedEpoch(undefined, join(dir, 'none'))).toBeNull();
     expect(pinnedEpoch('завтра')).toBeNull();
+  });
+});
+
+describe('seo-lock CLI: --dist (ревью r1·10.11)', () => {
+  const SITE = fileURLToPath(new URL('..', import.meta.url));
+  const cli = (dist: string) =>
+    spawnSync(process.execPath, ['scripts/seo-lock.mjs', '--check', '--dist', dist], { cwd: SITE, encoding: 'utf8', timeout: 60_000 });
+  it('нет сборки — ✗ и код 1 и по абсолютному пути, и с опечаткой; абсолютный путь к сборке — берётся', () => {
+    const missing = join(tmpdir(), 'okoem-no-such-dist');
+    for (const d of [missing, 'dist-audti']) {
+      const r = cli(d);
+      expect(r.status, r.stdout).toBe(1);
+      expect(r.stdout).toMatch(/✗ \[seo-lock\] нет сборки в /);
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-lock-dist-'));
+    dirs.push(dir);
+    writeFileSync(join(dir, 'index.html'), '<!doctype html><title>x</title>');
+    expect(cli(dir).stdout).not.toMatch(/нет сборки/);
   });
 });
