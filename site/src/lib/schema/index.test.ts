@@ -1,6 +1,7 @@
 // JSON-LD по шаблонам 50 §50.9: [jsonld-id], [schema-req], [schema-ban], [jsonld-visible], [question], [nbsp]
 import { describe, expect, it } from 'vitest';
 import { BANNED, graph } from './index.ts';
+import { geo, sameAs } from './nodes.ts';
 import { published } from '../published.ts';
 import { h1Text, meta } from '../seo.ts';
 import { zhkBySlug } from '../../components/layout/chrome-data.ts';
@@ -87,6 +88,19 @@ describe('graph(): шаблоны ([schema-req])', () => {
     const org = byType(graph('T01', { path: '/', site: S, mode: 'prod' })['@graph'] as unknown as Node[], 'Organization');
     expect(org?.contactPoint).toMatchObject({ areaServed: ['RU-MOW', 'RU-MOS'] });
     expect(org).not.toHaveProperty('taxID');
+    expect(org).not.toHaveProperty('sameAs'); // в демо каналы — /o-proekte/#messendzhery (D84)
+  });
+  it('prod: sameAs — только внешние https-профили включённых каналов; geo — по точке офиса', () => {
+    expect(
+      sameAs({
+        max: { enabled: true, url: 'https://max.ru/okoem' },
+        vk: { enabled: false, url: 'https://vk.com/okoem' },
+        telegram: { url: 'https://t.me/okoem' },
+        demo: { enabled: true, url: '/o-proekte/#messendzhery' },
+      }),
+    ).toEqual(['https://max.ru/okoem', 'https://t.me/okoem']);
+    expect(geo({ lat: 55.75, lng: 37.62 })).toEqual({ geo: { '@type': 'GeoCoordinates', latitude: 55.75, longitude: 37.62 } });
+    expect(geo()).toEqual({});
   });
   it('T03 sale: RealEstateListing + AggregateOffer = «от» и «N в продаже» ЖК, seller — СЗ, ApartmentComplex, СЗ → #org', () => {
     const z = zhkBySlug('tihiy-zaton');

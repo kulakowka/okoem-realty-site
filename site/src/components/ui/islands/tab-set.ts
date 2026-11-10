@@ -8,8 +8,9 @@ class TabSet extends HTMLElement {
     this.addEventListener(
       'click',
       (e) => {
+        // вкладка вложенного <tab-set> — его, не наша: иначе снимаем выбор со всех своих вкладок
         const tab = (e.target as Element).closest<HTMLElement>('[role="tab"]');
-        if (tab && this.contains(tab)) this.select(tab);
+        if (tab && tab.closest('tab-set') === this) this.select(tab);
       },
       { signal },
     );

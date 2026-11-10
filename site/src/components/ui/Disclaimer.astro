@@ -5,6 +5,7 @@
 // .ad-body (70 §70.2.2 п. 4). Внешняя ссылка — rel noopener, ↗ и «(откроется в новой вкладке)»; пробелов в <a> нет.
 import type { DisclaimerProps } from '~/types/contracts';
 import { legend } from '~/lib/legend';
+import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import { MARKET_FETCHED_AT } from '../layout/chrome-data';
 import { disclosureFor } from '../buy/disclosure';
@@ -37,7 +38,7 @@ const author = PUBLIC_DEMO_AUTHOR_URL?.startsWith('https://') ? PUBLIC_DEMO_AUTH
       Демо-проект<span class="disclaimer__long">{tp(': компания «Окоём», её ЖК, цены и документы вымышлены')}</span>
       <span class="disclaimer__short"> · компания вымышленная</span> ·
     </span>
-    <a href="/o-proekte/">О проекте</a>
+    <a href={url.company('o-proekte')}>О проекте</a>
     {author && (
       <span class="disclaimer__long">
         {' · '}

@@ -1,0 +1,38 @@
+---
+// Строки «Написать» (80 §80.9): Позвонить → MAX → ВКонтакте → почта (текстом, без иконки — 30 §30.15) → [Перезвоните мне]. WriteSheet рисует их дважды:
+// в <template id="tpl-napisat"> (клон при первом открытии — вне каркаса 60 §60.14) и в <noscript> (без JS).
+import { phoneText, telHref } from '~/lib/phone';
+import Icon from '../ui/Icon.astro';
+import { company, SITE_DEMO } from '../layout/chrome-data';
+
+const ext = SITE_DEMO ? {} : { target: '_blank', rel: 'noopener' };
+---
+
+<ul class="write" role="list" data-place="napisat">
+  <li>
+    <a href={telHref(company.phone)}>
+      <Icon name="phone" />
+      {`Позвонить ${phoneText(company.phone)}`}
+    </a>
+  </li>
+  <li>
+    <a href={company.channels.max.url} data-msg={SITE_DEMO ? undefined : 'max'} {...ext}>
+      <Icon name="max" />
+      Написать в MAX
+    </a>
+  </li>
+  <li>
+    <a href={company.channels.vk.url} data-msg={SITE_DEMO ? undefined : 'vk'} {...ext}>
+      <Icon name="vk" />
+      Написать во ВКонтакте
+    </a>
+  </li>
+  <li>
+    <a href={`mailto:${company.email.sales}`}>Написать на почту</a>
+  </li>
+  <li>
+    <button class="write__cb" type="button" commandfor="lead" command="show-modal" value="callback">
+      Перезвоните мне
+    </button>
+  </li>
+</ul>

@@ -1,0 +1,270 @@
+/* /karta-sayta/ (20 §20.19): критический CSS только этой страницы — инлайн, не в site.css (ревью core r1 perf п. 1).
+   Hero: крошки → H1 → размерная строка (обычный регистр, 30 §30.4.3, D105); указатель — группа слева (sticky ≥ 64em),
+   ссылки колонками справа; мобайл — стопкой, планировки в две колонки. Без цен и счётчиков (D89 п. 6). */
+@layer layout {
+  /* .site-hero.site-hero--map: инлайн страницы может встать раньше layout.css каркаса — модификатор сильнее базы */
+  .site-hero.site-hero--map {
+    gap: var(--space-4);
+    padding-block: var(--space-2) var(--space-9);
+  }
+  .site-hero--map h1 {
+    margin-block-start: var(--space-4);
+  }
+  /* Размерная строка — пунктами (nowrap, «·» — ::after): строка не начинается с «·», а каждый пункт — свой
+     маленький блок, и LCP остаётся за H1 (D113: одним абзацем строка 14/20 в 2 строки больше .rest на 412) */
+  .site-map__dim {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    color: var(--stone-700);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    font-variant-numeric: tabular-nums lining-nums;
+    list-style: none;
+  }
+  .site-map__dim li {
+    white-space: nowrap;
+  }
+  .site-map__dim li:not(:last-child)::after {
+    content: '·' / '';
+    margin-inline: 0.4em; /* «·» — в конце строки при переносе, не в начале следующей */
+  }
+  /* якоря к группам < 64em: лента чипов до краёв окна — последний чип подглядывает из-за края, видно, что ряд едет
+     (на 390 «Компания» начиналась за краем ряда, ревью core r3 п. 17); поля страницы — внутри ленты */
+  .site-map__jump {
+    justify-self: stretch;
+    min-inline-size: 0;
+    margin-inline: calc(-1 * var(--page-margin));
+  }
+  .site-map__jump .chips {
+    max-inline-size: none;
+    margin-inline: 0;
+    padding-inline: var(--page-margin);
+    scroll-padding-inline: var(--page-margin);
+  }
+  @media (width >= 64em) {
+    .site-map__jump {
+      display: none;
+    }
+  }
+}
+@layer components {
+  /* Карта сайта /karta-sayta/ (20 §20.19): указатель — заголовок группы слева (sticky), ссылки колонками справа;
+     мобайл — стопкой, планировки в две колонки. Без цен и счётчиков (D89 п. 6) */
+  .site-map {
+    padding-block-end: var(--section-y);
+  }
+  .site-map__group {
+    display: grid;
+    gap: var(--space-5) var(--gutter);
+    align-items: start;
+    padding-block: var(--space-6) var(--space-9);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .site-map__head {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .site-map :is(h2, h3, h4, p) {
+    margin: 0;
+  }
+  .site-map__note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .site-map__links {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    columns: 14em auto;
+    column-gap: var(--gutter);
+  }
+  .site-map__links li {
+    padding-block: var(--space-1);
+    break-inside: avoid;
+  }
+  .site-map__links a {
+    text-decoration: none;
+    text-underline-offset: 0.2em;
+  }
+  /* < 64em — цель для пальца 40 (шаг строки 40 вместо 33; D102, ревью core r1 design п. 11) */
+  @media (width < 64em) {
+    .site-map__links li {
+      padding-block: 0;
+    }
+    .site-map__links a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 40px;
+    }
+  }
+  .site-map__links a:focus-visible {
+    text-decoration: underline 2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .site-map__links a:hover {
+      text-decoration: underline 2px;
+    }
+  }
+  .site-map__body {
+    display: grid;
+    gap: var(--space-9);
+  }
+  .site-map__zhk {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .site-map__zhk + .site-map__zhk {
+    padding-block-start: var(--space-8);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .site-map__zhk-head {
+    display: grid;
+    gap: var(--space-2);
+  }
+  /* имя ЖК — цель ≥ 44 (D102: строка 22 px была < 24) */
+  .site-map__zhk h3 a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-tap-chip);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .site-map__zhk h3 a:focus-visible {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .site-map__zhk h3 a:hover {
+      color: var(--color-link);
+    }
+  }
+  /* подпись колонки — 600 14/20 одной строкой, без капса (30 §30.4.3, D105): колонки не съезжают на 320 */
+  .site-map__label {
+    margin-block-end: var(--space-2);
+    color: var(--color-text);
+    font: 600 var(--fs-sm)/1.25rem var(--font-sans);
+    white-space: nowrap;
+  }
+  .site-map__cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-6) var(--gutter);
+  }
+  .site-map__cols .site-map__links {
+    columns: auto;
+  }
+  .site-map__cols .site-map__links--plans {
+    columns: 2;
+  }
+  /* планировка «Евродвушка 43,8 м²» — одной строкой; < 24.375em — одной колонкой (на 320 две рвали 26 ссылок) */
+  .site-map__links--plans a {
+    white-space: nowrap;
+  }
+  @media (width < 24.375em) {
+    .site-map__cols .site-map__links--plans {
+      columns: 1;
+    }
+  }
+  /* длинные строки (акции, новости) переносятся — между пунктами зазор, список не читается абзацем */
+  .site-map__links--long li + li {
+    margin-block-start: var(--space-2);
+  }
+  .site-map__wide {
+    grid-column: 1 / -1;
+  }
+  /* планировки ЖК: < 37.5em — <details> свёрнуты (строка 44 с шевроном, <h4> — для читалки); шире — подпись <h4>, как у
+     соседних колонок, ссылки раскрыты, summary нет. Без ::details-content (Chrome < 131, Safari < 18.4) — везде <details> */
+  .site-map__plans > details > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-block-size: var(--control-tap-chip);
+    font: 600 var(--fs-sm)/1.25rem var(--font-sans);
+    list-style: none;
+    cursor: pointer;
+  }
+  .site-map__plans summary::-webkit-details-marker {
+    display: none;
+  }
+  .site-map__plans summary::after {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    margin-inline-end: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    rotate: 45deg;
+    translate: 0 -3px;
+  }
+  .site-map__plans [open] > summary::after {
+    rotate: -135deg;
+    translate: 0 2px;
+  }
+  .site-map__plans > h4 {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @media (width >= 37.5em) {
+    .site-map__cols {
+      grid-template-columns: repeat(auto-fit, minmax(12em, 1fr));
+    }
+    .site-map__wide {
+      grid-column: span 2;
+    }
+    @supports selector(::details-content) {
+      .site-map__plans > h4 {
+        position: static;
+        inline-size: auto;
+        block-size: auto;
+        overflow: visible;
+        clip-path: none;
+      }
+      .site-map__plans > details > summary {
+        display: none;
+      }
+      .site-map__plans details::details-content {
+        content-visibility: visible;
+        block-size: auto;
+      }
+    }
+  }
+  @media (width >= 64em) {
+    .site-map__group {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      padding-block: var(--space-8) var(--space-10);
+    }
+    .site-map__head {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
+      grid-column: 1 / span 4;
+    }
+    .site-map__group > :not(.site-map__head) {
+      grid-column: 5 / -1;
+    }
+    /* три трека явно — вертикали одни у всех ЖК (auto-fit схлопывал пустой трек у ТЗ, ОЯ, СГ): планировки вторыми —
+       на два трека (их вторая колонка встаёт на третий), третьими (после типов квартир) — в свой трек одной колонкой */
+    .site-map__cols {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .site-map__wide:nth-child(3) {
+      grid-column: auto;
+    }
+    .site-map__cols .site-map__links--plans {
+      column-gap: var(--gutter);
+    }
+    .site-map__wide:nth-child(3) .site-map__links--plans {
+      columns: 1;
+    }
+  }
+}

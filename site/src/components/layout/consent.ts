@@ -20,6 +20,25 @@ export function readConsent(version: string, now = Date.now()): Consent | null {
   }
 }
 
+/** Было ли согласие на аналитику в любой редакции и в любой срок: тогда Метрика могла поставить _ym* */
+export function hadAnalytics(): boolean {
+  try {
+    return (JSON.parse(localStorage.getItem(KEY) ?? 'null') as Consent | null)?.analytics === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Решение с баннера: прошлое согласие читается до записи нового (повторный выбор в той же сессии — через
+ * «Настройки cookie»). true — отказ после согласия: нужен revokeAnalytics()
+ */
+export function commitConsent(version: string, analytics: boolean, now = Date.now()): boolean {
+  const had = hadAnalytics();
+  saveConsent(version, analytics, now);
+  return had && !analytics;
+}
+
 export function saveConsent(version: string, analytics: boolean, now = Date.now()): Consent {
   const c: Consent = { v: version, analytics, ts: new Date(now).toISOString() };
   try {
