@@ -4,11 +4,11 @@
 import type { Disclosure, DisclosureLine } from '~/types/contracts';
 import type { Promo, QueueLegal } from '~/types/catalog';
 import { tp } from '~/lib/typograf';
-import { dateText, formatNumber, NDASH } from '~/lib/format';
+import { formatNumber, NBSP, NDASH } from '~/lib/format';
 import { pluralForm, FORMS } from '~/lib/plural';
 import { legend } from '~/lib/legend';
 import { getCatalog } from '~/lib/catalog/load';
-import { getQueueLegal } from '~/lib/catalog/indexes';
+import { dateLong, getQueueLegal } from '~/lib/catalog/indexes';
 import { rateAfterOf, type MortgageTerms, type Prog } from '~/lib/mortgage';
 import type { PskRange } from '~/lib/psk';
 import { PROGRAMS, creditorOf, mortgageTerms, pskRanges } from './programs';
@@ -24,8 +24,8 @@ const span = (vs: number[]) => {
   const hi = Math.max(...vs);
   return lo === hi ? n(lo) : `${n(lo)}${NDASH}${n(hi)}`;
 };
-/** «1 ноября 2026 года» — {x:text} 70 */
-export const dateLong = (iso: string) => `${dateText(iso)} года`;
+/** «1 ноября 2026 года» — {x:text} 70 (токен data, одна запись на сайт) */
+export { dateLong };
 const years = (y: number) => `${y} ${pluralForm(y, FORMS.year)}`;
 /** «12, 15 или 18» */
 const orList = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} или ${xs.at(-1)}` : (xs[0] ?? ''));
@@ -104,8 +104,13 @@ function mortgageBody(prog: Prog, t: MortgageTerms): DisclosureLine[] {
     ];
   const f = t.family!;
   const { r, sy, after, afterNo } = familyRates(t);
+  // пара «3 — 8 %» не рвётся после тире: U+00A0 (typograf ставит его только перед тире)
   const steps = r.map((y, i) =>
-    i === 0 ? `1 ребёнок — ${n(y)} %` : i === r.length - 1 ? `${i + 1} и более — ${n(y)} % годовых` : `${i + 1} — ${n(y)} %`,
+    i === 0
+      ? `1 ребёнок —${NBSP}${n(y)} %`
+      : i === r.length - 1
+        ? `${i + 1} и более —${NBSP}${n(y)} % годовых`
+        : `${i + 1} —${NBSP}${n(y)} %`,
   );
   const region = PROGRAMS.programs.find((p) => p.id === 'family')!.eligibility.region;
   return [

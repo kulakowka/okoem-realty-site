@@ -15,7 +15,8 @@ interface Props {
 }
 const { zayavka = false } = Astro.props;
 
-/** Варианты: [value, подпись, aria-label] — «5+» читается «5 и более» (как в калькуляторе) */
+/** Варианты: [value, подпись, aria-label] — «Да» везде первым (автопереход по тапу: палец бьёт в ту же позицию);
+ *  «5+» читается «5 и более» (как в калькуляторе) */
 type Opt = readonly [string, string, string?];
 const Q: Record<(typeof FAM_ORDER)[number], { q: string; a: readonly Opt[] }> = {
   under7: {
@@ -38,8 +39,8 @@ const Q: Record<(typeof FAM_ORDER)[number], { q: string; a: readonly Opt[] }> = 
   pref: {
     q: 'Есть действующая льготная ипотека?',
     a: [
-      ['no', 'Нет'],
       ['yes', 'Да'],
+      ['no', 'Нет'],
     ],
   },
   spouse: {

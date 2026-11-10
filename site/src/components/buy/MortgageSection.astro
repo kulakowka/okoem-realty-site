@@ -3,11 +3,14 @@
 // → <mortgage-calc> (поля → результат .calc__res: .ad-psk-calc раньше платежа) → body (условия → кредитор → дата →
 // .ad-warn × 2). SSR — значения по умолчанию (CLS 0); раскрытие другой программы — в <template data-slot>: остров меняет
 // head и body только сменой программы. Один на странице: T18 ipoteka, semeynaya-ipoteka, Г1 (content), <Raschet> лота.
+// В печати секция скрыта — вместо неё строка CalcPrint (70 §70.15.5).
 import Disclaimer from '../ui/Disclaimer.astro';
+import CalcPrint from './CalcPrint.astro';
 import { calcMortgage, type MortgageInput, type Prog } from '~/lib/mortgage';
 import { mortgageDisclosure } from './disclosure';
 import { creditorOf, mortgageTerms } from './programs';
 import { calcView, type CalcConfig, type CalcIsland } from './calc-view';
+import { CALC_TEXTS } from './calc-texts';
 import { rubS } from './fmt';
 import { url } from '~/lib/routes';
 
@@ -56,7 +59,7 @@ const progs = (['market', 'family'] as const).filter((p) => programs.includes(p)
 const prog: Prog = Astro.props.prog && progs.includes(Astro.props.prog) ? Astro.props.prog : (progs.at(-1) ?? 'market');
 const downPct = Math.max(down0 ?? t.minDownPct, t.minDownPct);
 const cr = creditorOf(prog);
-const cfg: CalcConfig = { t, creditor: cr.name, label };
+const cfg: CalcConfig = { t, texts: CALC_TEXTS, creditor: cr.name, label };
 const x: MortgageInput = { price, downPct, termYears, prog, children, insurance: true };
 const r = calcMortgage(t, x);
 const { s, parts, budget, ctx } = calcView(cfg, x, r);
@@ -217,3 +220,4 @@ const ranges = [
     </template>
   ))}
 </section>
+<CalcPrint what="Расчёт ипотеки" id="raschet" />

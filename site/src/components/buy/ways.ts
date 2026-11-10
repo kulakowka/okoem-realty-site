@@ -18,6 +18,8 @@ export interface Step {
 export interface Sub {
   h: string;
   p: string[];
+  /** ссылка после абзацев раздела статьи (коммерческая ссылка статьи, 50 §50.13) */
+  more?: { text: string; href: string };
 }
 export interface Source {
   title: string;
@@ -95,12 +97,13 @@ export const HUB = () => ({
   final: { form: 'mortgage' as const, heading: 'Подберём способ покупки', context: { purchase: 'unknown' as const } },
 });
 
-/** Карточка способа оплаты — без чисел (70 §70.14.1) */
+/** Карточка способа оплаты — без чисел (70 §70.14.1); icon — символ спрайта «Покупка» (30 §30.15) */
 export interface WayCard {
   id: Way | 'cash' | 'matkap';
   title: string;
   text: string;
   href: string;
+  icon: string;
 }
 /** 8 карточек T17 (20 §20.15): «100 % оплата» → эскроу, 6 × T18 кроме эскроу, «Материнский капитал» → FAQ № 18 */
 export const WAY_CARDS = (): WayCard[] => [
@@ -109,50 +112,81 @@ export const WAY_CARDS = (): WayCard[] => [
     title: '100 % оплата',
     text: 'Вся сумма — на эскроу-счёт после регистрации ДДУ. Цена та же, что при ипотеке.',
     href: url.way('eskrou'),
+    icon: 'shield-check',
   },
   {
     id: 'ipoteka',
     title: 'Ипотека',
     text: 'Подадим заявку в несколько банков сразу и поможем с документами. Решение принимает банк.',
     href: url.way('ipoteka'),
+    icon: 'landmark',
   },
   {
     id: 'semeynaya-ipoteka',
     title: 'Семейная ипотека',
     text: 'Государственная программа для семей с детьми. Условия зависят от числа детей.',
     href: url.way('semeynaya-ipoteka'),
+    icon: 'stroller',
   },
   {
     id: 'rassrochka',
     title: 'Рассрочка',
     text: 'Платите частями до ввода дома, без банка. Цена — как при полной оплате.',
     href: url.way('rassrochka'),
+    icon: 'installment',
   },
   {
     id: 'trade-in',
     title: 'Обмен квартиры',
     text: 'Продадим вашу квартиру и зачтём деньги в покупку новой.',
     href: url.way('trade-in'),
+    icon: 'trade-in',
   },
   {
     id: 'matkap',
     title: 'Материнский капитал',
     text: 'Можно направить на взнос, погашение ипотеки или прямо в оплату ДДУ.',
     href: `${url.company('faq')}#q18`,
+    icon: 'wallet',
   },
   {
     id: 'bronirovanie',
     title: 'Бесплатная бронь',
     text: 'Снимем квартиру с продажи, пока вы решаете. Без задатка и платы за резерв.',
     href: url.way('bronirovanie'),
+    icon: 'lock',
   },
   {
     id: 'distancionno',
     title: 'Покупка без визита',
     text: 'Показ по видео, договор с электронной подписью и оплата без поездки в офис.',
     href: url.way('distancionno'),
+    icon: 'file-check',
   },
 ];
+
+/**
+ * B07 «Как купить» (20 §20.5 T01, §20.7 T03; 70 §70.3.6): способы очередей — без «100 %» и материнского капитала (это не
+ * страницы); рассрочка — при условиях очереди sale; бронь и покупка без визита — когда есть что бронировать (sale, built:
+ * у presale брони нет, `[presale]`). built — строка о ДКП без «эскроу» (`[built]`).
+ */
+export function buyWays(zhk?: string, cat = getCatalog(), installment = new Set<string>()) {
+  const phases = cat.phases.filter((p) => p.saleState !== 'concept' && (!zhk || p.projectId === zhk));
+  const building = phases.some((p) => p.saleState === 'sale' || p.saleState === 'presale');
+  const built = phases.some((p) => p.saleState === 'built');
+  const selling = phases.some((p) => p.saleState === 'sale' || p.saleState === 'built');
+  const cards = WAY_CARDS().filter(
+    (c) =>
+      c.id !== 'cash' &&
+      c.id !== 'matkap' &&
+      (c.id !== 'rassrochka' || phases.some((p) => installment.has(p.id))) &&
+      (selling || (c.id !== 'bronirovanie' && c.id !== 'distancionno')),
+  );
+  const builtText = built
+    ? `${building ? 'В сданных домах —' : 'Дом сдан:'} договор купли-продажи и ключи сразу. Условия рассрочки по ДКП — у менеджера.`
+    : null;
+  return { cards, building, builtText };
+}
 
 /** Эскроу — 600–900 слов с источником у каждого числа (D67, 50 §50.13); review: legal */
 const ESCROW_ARTICLE = (): Extract<WayBlock, { kind: 'article' }> => ({
@@ -209,8 +243,9 @@ const ESCROW_ARTICLE = (): Extract<WayBlock, { kind: 'article' }> => ({
     {
       h: 'Эскроу и ипотека',
       p: [
-        'При ипотеке банк-кредитор и банк-эскроу часто совпадают — так сделка проходит быстрее. Банк выдаёт кредит, деньги поступают на эскроу-счёт вместе с вашим взносом, а платежи по кредиту вы начинаете вносить сразу, не дожидаясь ввода дома. Залог прав по ДДУ регистрируют вместе с договором. С семейной ипотекой порядок тот же: льготные условия на работу эскроу-счёта не влияют.',
+        'При ипотеке банк-кредитор и банк-эскроу часто совпадают — так сделка проходит быстрее. Банк выдаёт кредит, деньги поступают на эскроу-счёт вместе с вашим взносом, а платежи по кредиту вы начинаете вносить сразу, не дожидаясь ввода дома. Залог прав по ДДУ регистрируют вместе с договором. С семейной ипотекой порядок тот же.',
       ],
+      more: { text: 'Ипотека: банки-партнёры и расчёт платежа', href: url.way('ipoteka') },
     },
     {
       h: 'Страхование',
@@ -345,9 +380,9 @@ export const WAY_TEXT = (): Record<Way, WayText> => ({
         kind: 'text',
         h: 'Как это устроено',
         p: [
-          'Рассрочку даёт застройщик жилого комплекса, а не банк. Проверки дохода нет, но есть график платежей. Его нужно соблюдать.',
-          'Все платежи вносятся на эскроу-счёт, как при обычной оплате по ДДУ. Последний платёж — до ввода дома.',
-          'Если платёж опоздал, по ДДУ начисляется неустойка. Если просрочки систематические, застройщик вправе расторгнуть договор в случаях, указанных в законе.',
+          'Рассрочку даёт застройщик, а не банк. Проверки дохода нет — есть график платежей.',
+          'Платежи вносятся на эскроу-счёт, как при оплате по ДДУ. Последний — до ввода дома.',
+          'За просрочку платежа ДДУ предусматривает неустойку — подробно в условиях расчёта ниже.',
         ],
       },
       { kind: 'raschet' },

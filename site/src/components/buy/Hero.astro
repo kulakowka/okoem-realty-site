@@ -1,14 +1,17 @@
 ---
 // Hero «Text» страниц buy (20 §20.1, §20.15–20.16; D85 п. 2): крошки → H1 (LCP-узел, templates.json) → лид → строка-
 // оговорка (дата условий; слот) → ◀ [data-hero-cta] (T17, T18; на T19, T20 ◀ нет — 20 §20.2.1). Чисел кредита нет.
-// Компактный — по координатам 1Э М 20 §20.15: первый блок начинается в первом экране. Слот lede — свой узел (статус
-// акции T20 с вариантами D83), after — блок под hero во всю ширину (правила акций T19). Стили — critical/hero.css.
+// Компактный — по координатам 1Э М 20 §20.15: первый блок начинается в первом экране. Кегль H1 — один на шаблон
+// (класс way-hero--t17…t20, critical/hero.css), не от длины текста: соседние страницы шаблона выглядят одинаково.
+// Слот lede — свой узел (статус акции T20 с вариантами D83). Стили — critical/hero.css.
 import type { Crumb } from '~/types/contracts';
 import Breadcrumbs from '../layout/Breadcrumbs.astro';
 import { h1Text, type H1Parts } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
 
 interface Props {
+  /** шаблон — кегль H1 и раскладка ≥ 64em (T20 — статус под H1, без 7/5) */
+  t: 'T17' | 'T18' | 'T19' | 'T20';
   /** crumbs(path) core (= BreadcrumbList) */
   crumbs: Crumb[];
   /** meta(t, {path}).h1 core */
@@ -17,18 +20,13 @@ interface Props {
   /** ◀ hero (§1.2 Б): ссылка-якорь или страница; ctx — data-ctx заявки (#zayavka), carry — фильтр выдачи */
   cta?: { label: string; href: string; ctx?: string; carry?: string };
 }
-const { crumbs, h1, lede, cta } = Astro.props;
-const text = h1Text(h1);
-/** короткий H1 (≤ 28 знаков: T17, T19, рассрочка, обмен, бронь) — кеглем крупнее: площадь H1 > лида и абзацев 1Э */
-const short = text.length <= 28;
-/** короткий со словом ≥ 11 знаков — < 390 шагом ниже (на 320 слово шире колонки) */
-const wide = short && Math.max(...text.split(/\s+/).map((w) => w.length)) >= 11;
+const { t, crumbs, h1, lede, cta } = Astro.props;
 const foot = Astro.slots.has('default') || !!cta;
 ---
 
 <Breadcrumbs items={crumbs} />
-<section class:list={['way-hero', 'container', short && 'way-hero--short', wide && 'way-hero--wide']} aria-labelledby="way-h1">
-  <h1 id="way-h1">{tp(text)}</h1>
+<section class:list={['way-hero', 'container', `way-hero--${t.toLowerCase()}`]} aria-labelledby="way-h1">
+  <h1 id="way-h1">{tp(h1Text(h1))}</h1>
   {lede ? <p class="way-hero__lede">{tp(lede)}</p> : <slot name="lede" />}
   {foot && (
     <div class="way-hero__foot">
@@ -40,5 +38,4 @@ const foot = Astro.slots.has('default') || !!cta;
       )}
     </div>
   )}
-  <slot name="after" />
 </section>

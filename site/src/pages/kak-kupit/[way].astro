@@ -28,7 +28,6 @@ import { isPublished } from '~/lib/published';
 import { url, WAYS, type Way } from '~/lib/routes';
 import { crumbs, meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
-import { PUBLIC_SITE_URL } from 'astro:env/client';
 import buyCss from '~/styles/buy/buy.css?url';
 import '~/styles/buy/critical/hero.css';
 
@@ -43,8 +42,6 @@ const m = meta('T18', { path });
 const cat = getCatalog();
 // цена примера: ипотека — «от» ЖК «Тихий затон», рассрочка — «от» очереди по умолчанию (её же срок и застройщик в head)
 const credit = way === 'ipoteka' || way === 'semeynaya-ipoteka';
-/** адрес для печатной строки вместо [data-ad] (70 §70.15.5) — как canonical у Head */
-const site = (PUBLIC_SITE_URL ?? Astro.site?.href ?? '').replace(/\/$/, '');
 const price = credit
   ? zhkView('tz').priceFrom
   : way === 'rassrochka'
@@ -76,7 +73,7 @@ const first = (i: number) => i === 0 && 'way-first';
 <Base page="ui" barProfile={w.bar}>
   <Head slot="head" {...m} />
   <Fragment slot="hero">
-    <Hero crumbs={crumbs(path)} h1={m.h1} lede={w.lede} cta={{ label: w.cta.label, href, ctx }}>
+    <Hero t="T18" crumbs={crumbs(path)} h1={m.h1} lede={w.lede} cta={{ label: w.cta.label, href, ctx }}>
       {note && <p class="way-hero__note">{tp(note)}</p>}
     </Hero>
   </Fragment>
@@ -97,7 +94,6 @@ const first = (i: number) => i === 0 && 'way-first';
           ) : (
             <InstallmentSection id="raschet" price={price} level={2} heading="Расчёт рассрочки" />
           )}
-          <p class="way-print">{`${credit ? 'Расчёт ипотеки' : 'Расчёт рассрочки'} — на странице ${site}${path}#raschet`}</p>
         </div>
       </div>
     ) : b.kind === 'escrow' ? (
@@ -193,6 +189,21 @@ const first = (i: number) => i === 0 && 'way-first';
                           <dd>{tp(x.escrow.map((z) => `ЖК «${z}»`).join(', '))}</dd>
                         </div>
                       )}
+                      {x.accredited.length > 0 && (
+                        <div>
+                          <dt>Аккредитация</dt>
+                          <dd>
+                            <ul class="way-bank__acc">
+                              {x.accredited.map((a) => (
+                                <li>
+                                  <span class="way-bank__where">{tp(a.where)}</span>
+                                  {tp(a.text)}
+                                </li>
+                              ))}
+                            </ul>
+                          </dd>
+                        </div>
+                      )}
                     </dl>
                   </li>
                 ))}
@@ -206,6 +217,11 @@ const first = (i: number) => i === 0 && 'way-first';
                     {x.p.map((p) => (
                       <p>{tp(p)}</p>
                     ))}
+                    {x.more && (
+                      <p>
+                        <a href={x.more.href}>{tp(x.more.text)}</a>
+                      </p>
+                    )}
                   </section>
                 ))}
                 <section class="way-article__src" aria-labelledby="razdel-src-h">

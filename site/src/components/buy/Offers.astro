@@ -15,9 +15,9 @@ const list = offersOf(zhk, limit);
 ---
 
 {list.length > 0 && (
-  <div class="offer-grid">
+  <div class:list={['offer-grid', `offer-grid--n${Math.min(list.length, 3)}`]}>
     {list.map((o) => (
-      <OfferCard offer={o} />
+      <OfferCard offer={o} cols={list.length === 3 ? 2 : 3} />
     ))}
   </div>
 )}

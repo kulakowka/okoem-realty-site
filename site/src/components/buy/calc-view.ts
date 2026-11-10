@@ -5,9 +5,23 @@ import { budgetMln, calcMortgage, type MortgageInput, type MortgageResult, type 
 import { pskOfPart } from '~/lib/psk';
 import { NB, num, pctS, plural, rubS, yearsS } from './fmt';
 
-/** Конфиг острова (data-json): условия, кредитор, подпись примера */
+/** Тексты с местами {0}, {1} (calc-texts.ts): подпись ПСК, названия программ, ошибки ввода */
+export interface CalcTexts {
+  /** подпись ПСК одной программы */
+  psk: string;
+  /** подпись ПСК договора комбо: {0} — номер, {1} — программа */
+  pskPart: string;
+  title: Record<Prog, string>;
+  /** выше maxLoan, сверх лимита без комбо, ниже минимума кредита или взноса: {0}, {1} — суммы */
+  'max-loan': string;
+  limit: string;
+  min: string;
+}
+
+/** Конфиг острова (data-json): условия, тексты, кредитор, подпись примера */
 export interface CalcConfig {
   t: MortgageTerms;
+  texts: CalcTexts;
   /** имя кредитора для строки договора комбо: «АО «Банк-партнёр» (демо)» (70 §70.4.5; лицензия — в body) */
   creditor: string;
   /** «кв. 118, корп. 4» или «квартира» */
@@ -39,6 +53,8 @@ export interface CalcView {
 }
 
 const month = (v: number) => `${rubS(v)}/мес`;
+/** «… до {0} …» → числа по местам */
+const fill = (t: string, ...v: string[]) => t.replace(/\{(\d)\}/g, (_, i: string) => v[+i] ?? '');
 
 /** Тексты по расчёту r (для SSR и острова) */
 export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = calcMortgage(c.t, x)): CalcView {
@@ -47,8 +63,7 @@ export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = ca
   const max = c.t.family?.tiers.length ?? 5;
   const s: CalcSlots = {};
   r.parts.forEach((p, i) => {
-    s[`h${i}`] =
-      `${two ? `Договор ${i + 1}, «${p.prog === 'family' ? 'Семейная' : 'Рыночная'} ипотека»: полная` : 'Полная'} стоимость кредита этого расчёта`;
+    s[`h${i}`] = two ? fill(c.texts.pskPart, `${i + 1}`, c.texts.title[p.prog]) : c.texts.psk;
     s[`psk${i}`] = `${num(pskOfPart(c.t, p, r.n, x.insurance), 3)}${NB}% годовых`; // перенос перед «годовых» — узкие экраны
     s[`pre${i}`] = two ? `${rubS(p.loan)} — ` : '';
     s[`pay${i}`] = month(p.pay);
@@ -64,10 +79,10 @@ export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = ca
   s.issue = !e
     ? ''
     : e.kind === 'max-loan'
-      ? `Семейная — при кредите до ${rubS(e.maxLoan)}. Увеличьте взнос до ${rubS(e.down)}.`
+      ? fill(c.texts['max-loan'], rubS(e.maxLoan), rubS(e.down))
       : e.kind === 'limit'
-        ? `Лимит программы — ${rubS(e.limit)}. Чтобы взять весь кредит по программе, увеличьте взнос до ${rubS(e.down)}.`
-        : `Кредит — от ${rubS(c.t.minLoan)}, первый взнос — от ${pctS(c.t.minDownPct)}.`;
+        ? fill(c.texts.limit, rubS(e.limit), rubS(e.down))
+        : fill(c.texts.min, rubS(c.t.minLoan), pctS(c.t.minDownPct));
   s.sum = two ? `Итого — ${month(r.pay)}` : '';
   s['sum-then'] = two && r.payAfter ? `первые ${yearsS(sy)}, затем ${month(r.payAfter)}` : '';
   s['down-v'] = `${pctS(x.downPct)} · ${rubS(r.down)}`;

@@ -1,13 +1,13 @@
-// Тексты результата калькуляторов (70 §70.4.5, §70.5) на эталонах 10 §10.18.5; набор чисел — fmt.test.ts
+// Тексты результата калькулятора ипотеки (70 §70.4.5) на эталонах 10 §10.18.5; набор чисел — fmt.test.ts, рассрочка — inst-view.test.ts
 import { describe, expect, it } from 'vitest';
 import { budget, calcMortgage } from '~/lib/mortgage';
 import { calcView, type CalcConfig } from './calc-view';
-import { instView } from './inst-view';
+import { CALC_TEXTS } from './calc-texts';
 import { TERMS } from './terms.fixture';
 
 const N = ' ';
 const G = (s: string) => s.replace(/ /g, ' '); // разряды
-const cfg: CalcConfig = { t: TERMS, creditor: 'АО «Банк-партнёр» (демо)', label: 'кв. 214, корп. 2' };
+const cfg: CalcConfig = { t: TERMS, texts: CALC_TEXTS, creditor: 'АО «Банк-партнёр» (демо)', label: 'кв. 214, корп. 2' };
 
 describe('calcView', () => {
   it('№ 19 комбо: два договора, ПСК частей, итог двумя периодами', () => {
@@ -70,20 +70,6 @@ describe('calcView', () => {
     }
     expect(calcView(cfg, { price: 12_480_000, downPct: 20, termYears: 20, prog: 'market', children: 1, insurance: true }).s.budget).toBe(
       `Покажу квартиры до 12,4${N}млн${N}₽`,
-    );
-  });
-});
-
-describe('instView', () => {
-  it('№ 11 поквартально: 6 ежеквартальных платежей, последний — до даты', () => {
-    const c = {
-      q: [{ id: 'tz-2', label: 'Тихий затон, 2-я очередь', start: '2026-11-01', max: 18, downMin: 30, ready: 'IV кв. 2027' }],
-      label: 'квартира',
-    };
-    const v = instView(c, { price: 25_000_000, downPct: 30, months: 18, step: 3, qi: 0 });
-    expect([v.pay, v.per, v.last, v.date]).toEqual([`${G('2 916 667')}${N}₽`, 'в квартал', `${G('2 916 665')}${N}₽`, `1${N}мая 2028 года`]);
-    expect(v.ex).toBe(
-      `Пример: квартира, ${G('25 000 000')}${N}₽. Первый взнос — 30${N}%, ${G('7 500 000')}${N}₽, после регистрации ДДУ. Остаток ${G('17 500 000')}${N}₽ — 6${N}ежеквартальных платежей по ${G('2 916 667')}${N}₽, последний — не позднее 1${N}мая 2028 года.`,
     );
   });
 });

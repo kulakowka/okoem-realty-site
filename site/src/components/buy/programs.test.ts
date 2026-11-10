@@ -1,6 +1,7 @@
 // mortgage-programs.json (10 §10.17): схема, ставки и лимиты = таблице, draft — вне MVP, кредитор; банки и квартиры T18
 import { describe, expect, it } from 'vitest';
-import { familyLimitPrice } from '~/lib/catalog/indexes';
+import { familyLimitPrice, getQueueLegal } from '~/lib/catalog/indexes';
+import { getCatalog } from '~/lib/catalog/load';
 import { PROGRAMS, creditorOf, familyLimitMln, familyLots, mortgageTerms, partnerBanks, pskRanges } from './programs';
 import { TERMS } from './terms.fixture';
 
@@ -37,6 +38,14 @@ describe('T18: банки-партнёры и квартиры под семей
     expect(b).toMatchObject({ name: 'АО «Банк-партнёр» (демо)', license: '№ 0000', programs: ['Рыночная ипотека', 'Семейная ипотека'] });
     expect(b!.escrow.length).toBeGreaterThan(0);
     expect(b!.escrow).not.toContain('Сосновая гряда'); // сдан — ДКП без эскроу
+  });
+  it('аккредитация домов (70 §70.4.1): «{bank} — дом аккредитован {date:text}» по очередям ddu, у сданных — нет', () => {
+    const [b] = partnerBanks();
+    const ddu = getCatalog().phases.filter((p) => p.saleState === 'sale' || p.saleState === 'presale');
+    expect(b!.accredited).toHaveLength(ddu.reduce((n, p) => n + getQueueLegal(p.id).accreditation.length, 0));
+    const tz1 = b!.accredited.find((a) => a.where === 'ЖК «Тихий затон», 1-я очередь');
+    expect(tz1?.text.replace(/\u00a0/g, ' ')).toBe('АО «Банк-партнёр» (демо) — дом аккредитован 26 апреля 2024 года');
+    expect(b!.accredited.some((a) => a.where.includes('Сосновая гряда'))).toBe(false);
   });
   it('порог — familyLimitPrice() data (18 750 000), подпись — как в мете T16', () => {
     expect(familyLimitPrice()).toBe(18_750_000);

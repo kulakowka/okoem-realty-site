@@ -53,7 +53,7 @@ const ctx = JSON.stringify({ purchase: 'installment', ...(lotId ? { lotId } : {}
         commandfor="lead"
         command="show-modal"
         value="callback"
-        data-place="lot"
+        data-place={lotId ? 'lot' : 'plan'}
         data-ctx={ctx}
       >
         Перезвоните мне

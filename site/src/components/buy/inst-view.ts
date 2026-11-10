@@ -2,7 +2,7 @@
 import { dateText } from '~/lib/format';
 import { schedule, type Schedule, type Step } from '~/lib/installment';
 import type { InstQueue } from './installment-terms';
-import { NB, pctS, plural, rubS } from './fmt';
+import { NB, pctS, plural, rubS } from './fmt?inst';
 
 export interface InstConfig {
   q: InstQueue[];

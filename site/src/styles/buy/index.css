@@ -44,10 +44,11 @@
     color: var(--ink-900);
   }
   /* Полосы ч. 2.1 и 3.1 (70 §70.4.6): во всю ширину секции, текст — ≥ 70 % высоты, кегль — --ad-warn-fs-{s|m|l} */
+  /* < 37.5em поля 12 (предел гейта): площадь полосы растёт без min-block-size; ≥ 37.5em — 8 (высота секции ≤ 900) */
   .ad-body .ad-warn {
     max-inline-size: none;
     margin-inline: calc(-1 * var(--calc-pad));
-    padding: var(--space-2) max(var(--calc-pad), 100% - 13em) var(--space-2) var(--calc-pad);
+    padding: var(--space-3) max(var(--calc-pad), 100% - 13em) var(--space-3) var(--calc-pad);
     background: var(--chalk-200);
     color: var(--ink-900);
     font: 600 var(--ad-warn-fs-s) / 1.33 var(--font-sans);
@@ -81,7 +82,12 @@
     font: 500 1rem/1.5rem var(--font-sans);
   }
 
-  /* Ползунок: зона 44, трек 4 chalk-300, заливка pine-700 — <progress> под range (без inline style), бегунок 24 + рамка 2 */
+  /* Ползунок: зона 44, трек 4 chalk-300, заливка pine-700 — <progress> под range (без inline style), бегунок 24 + рамка 2.
+     Поле — контейнер: в узкой колонке (поля в 2 колонки ≥ 72rem) значение у обоих ползунков — в строку с подписью, 14 px,
+     а не у одного в строку, у другого — переносом (высота секции ≤ 900 на 1440) */
+  .calc-range {
+    container-type: inline-size;
+  }
   .calc-range__head {
     display: flex;
     flex-wrap: wrap;
@@ -92,6 +98,15 @@
   .calc-range__val {
     font: 400 1rem/1.5rem var(--font-sans);
     color: var(--ink-900);
+  }
+  @container (inline-size < 20rem) {
+    .calc-range__head {
+      flex-wrap: nowrap;
+    }
+    .calc-range__val {
+      flex: none;
+      font-size: 0.875rem;
+    }
   }
   .calc-range__track {
     position: relative;
@@ -237,6 +252,34 @@
     color: var(--status-warn-fg);
     font: 400 0.875rem/1.25rem var(--font-sans);
   }
+  /* < 37.5em (D85 п. 3, 70 §70.4.6): результат — во всю ширину секции (строки длиннее — комбо короче на 6–8 строк),
+     интервалы плотнее; обязательный текст раскрытия не сокращаем */
+  @media (width < 37.5em) {
+    .calc {
+      gap: var(--space-4);
+    }
+    .calc__grid {
+      gap: var(--space-4);
+    }
+    .calc__in,
+    .calc__side {
+      gap: var(--space-3);
+    }
+    .calc__res {
+      gap: var(--space-3);
+      padding-block: var(--space-3);
+      margin-inline: calc(-1 * var(--calc-pad));
+      padding-inline: var(--calc-pad);
+      border-radius: 0;
+    }
+    .calc__k {
+      gap: var(--space-1);
+    }
+    .calc__k + .calc__k,
+    .calc__sum {
+      padding-block-start: var(--space-3);
+    }
+  }
   .calc__issue svg {
     flex: none;
     inline-size: 16px;
@@ -266,6 +309,15 @@
     margin: 0 0 0 auto;
     font: 400 1rem/1.5rem var(--font-sans);
     color: var(--ink-900);
+  }
+  /* 320: «подпись … значение» не помещается в строку — подпись над значением, оба влево, а не значение строкой ниже вправо */
+  @media (width < 24.375em) {
+    .calc__dl > div {
+      display: grid;
+    }
+    .calc__dl dd {
+      margin: 0;
+    }
   }
   .calc__act {
     display: flex;
@@ -311,6 +363,7 @@
       --calc-pad: var(--space-6);
     }
     .ad-body .ad-warn {
+      padding-block: var(--space-2);
       font-size: var(--ad-warn-fs-m);
     }
     .calc__dl {
@@ -416,6 +469,12 @@
     mortgage-calc.calc__grid {
       --calc-l: 5;
     }
+    .calc__res {
+      gap: var(--space-3);
+    }
+    .calc__k {
+      gap: var(--space-1);
+    }
     .calc__res:has(> [data-slot='k1']:not([hidden])) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: var(--space-6);
@@ -433,8 +492,12 @@
     .calc__sum .calc__then {
       white-space: nowrap;
     }
+    /* 4 колонки: абзацы переносятся между колонками — иначе самый длинный (ставки по детям) держит высоту секции */
     [data-ad='mortgage'] > .ad-body {
       columns: 4;
+    }
+    [data-ad='mortgage'] > .ad-body p:not(.ad-warn) {
+      break-inside: auto;
     }
   }
 
@@ -459,6 +522,7 @@
     block-size: 4px;
     border-radius: 2px;
     background: var(--chalk-200);
+    transition: background-color var(--dur-2) var(--ease-out);
   }
   .fam__bar .is-on {
     background: var(--pine-700);
@@ -535,6 +599,28 @@
   .fam.is-done :is(.fam__q, .fam__nav, .fam__top) {
     display: none;
   }
+  /* M23 (40 §40.7.6): шаг и итог проявляются за --dur-3 со сдвигом 8 px; reduce — мгновенно (ниже). Первый вопрос —
+     без входа: он виден с загрузки, а анимаций в 1Э нет (`[motion-1e]`) */
+  .fam__q.is-on:not(:first-of-type),
+  .fam__res {
+    transition:
+      opacity var(--dur-3) var(--ease-out),
+      translate var(--dur-3) var(--ease-out);
+  }
+  @starting-style {
+    .fam__q.is-on:not(:first-of-type),
+    .fam__res {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fam__bar li,
+    .fam__q.is-on,
+    .fam__res {
+      transition: none;
+    }
+  }
   @media (width >= 37.5em) {
     .fam {
       padding: var(--space-7);
@@ -565,7 +651,7 @@
   .offer__img img {
     block-size: 100%;
     object-fit: cover;
-    transition: scale var(--dur-4) var(--ease-out);
+    transition: scale var(--dur-6) var(--ease-emph);
   }
   /* тело — столбцом, «Условия акции» прижата к низу: в ряду карточек ссылки на одной линии */
   .offer__body {
@@ -601,22 +687,34 @@
     }
   }
   /* 3 карточки в 2 колонки (37.5–64em): первая — во всю ширину, кадр и текст рядом — без сироты с пустой половиной */
-  @media (width >= 37.5em) and (width < 64em) {
+  /* 3 карточки (T19, B15) — 2 колонки, первая во всю ширину: кадр 4:3 у верха ячейки, текст рядом. Без сироты с пустой
+     половиной, на 1024 карточки не 3 × 299 px, и первая — главный кадр экрана (LCP, img[data-lcp]: не делит площадь с
+     соседями). Прочее число карточек — 3 в ряд с 80em. sizes — OfferCard cols */
+  @media (width >= 37.5em) {
     .offer-grid--n3 > .offer:first-child {
       grid-column: 1 / -1;
       grid-template: none / repeat(2, minmax(0, 1fr));
-    }
-    .offer-grid--n3 > .offer:first-child .offer__img > * {
-      block-size: 100%;
+      align-items: start;
     }
   }
-  @media (width >= 64em) {
-    .offer-grid {
+  @media (width >= 80em) {
+    .offer-grid:not(.offer-grid--n3) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   .offer__more {
     margin-block-start: auto;
+  }
+  /* кликабельна вся карточка (::after ссылки) — кольцо 30 §30.6 у карточки, у самой ссылки — прозрачный outline (в
+     forced-colors его красит система); M6 (40 §40.5) — по :hover и фокусу ссылки */
+  .offer:has(.offer__more:focus-visible) {
+    outline: 2px solid var(--chalk-0);
+    outline-offset: 0;
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  .offer__more:focus-visible {
+    outline: 3px solid transparent;
+    box-shadow: none;
   }
   @media (hover: hover) and (pointer: fine) {
     .offer:hover {
@@ -626,6 +724,11 @@
   }
   @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
     .offer:hover .offer__img img {
+      scale: 1.03;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .offer:has(.offer__more:focus-visible) .offer__img img {
       scale: 1.03;
     }
   }
@@ -652,6 +755,32 @@
   }
   .offer-grid + .offer-empty {
     margin-block-start: var(--space-6);
+  }
+  /* правила акций T19 — под карточками, по линии горизонта; ≥ 64em — в 3 колонки */
+  .way-rules {
+    display: grid;
+    gap: var(--space-5);
+    margin: var(--space-8) 0 0;
+    padding: var(--space-6) 0 0;
+    border-block-start: 1px solid var(--color-horizon);
+    list-style: none;
+  }
+  .way-rules p {
+    margin: 0;
+  }
+  .way-rules__t {
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .way-rules__p {
+    max-inline-size: 26em;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  @media (width >= 64em) {
+    .way-rules {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
   }
 
   /* T20: условия <dl> — размер первой строкой крупнее, затем срок, на что, как получить, ограничения, организатор */
@@ -727,6 +856,13 @@
     font: 400 0.875rem/1.25rem var(--font-sans);
     color: var(--color-text-muted);
   }
+  /* подзаголовок внутри блока (H3 под H2 «ДДУ и эскроу», «Как устроены условия»): --fs-body 500 text-2 — не крупнее и
+     не жирнее H2 (.page--ui: H2 --fs-h4 500, H3 --fs-lead 600 — иерархию H2/H3 в токенах решает ядро) */
+  .way-sec__sub,
+  .way-prose h3 {
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+    color: var(--color-text-2);
+  }
   .way-sec__sub {
     margin: var(--space-4) 0 0;
   }
@@ -751,6 +887,16 @@
   .way-toc li::marker {
     color: var(--stone-700);
     font-variant-numeric: tabular-nums;
+  }
+  /* мобайл и планшет — пункт оглавления и источника 44 px (D102): ссылка блоком с полями 12 */
+  @media (width < 64em) {
+    :is(.way-toc ol, .way-article__src ul) {
+      gap: 0;
+    }
+    :is(.way-toc, .way-article__src) a {
+      display: inline-block;
+      padding-block: var(--space-3);
+    }
   }
   /* кадр ЖК на T20 между условиями и участниками (ниже 1Э, lazy) */
   .way-frame {
@@ -789,6 +935,7 @@
     .way-sec:not(.way-sec--aside) > .way-sec__head {
       position: sticky;
       inset-block-start: calc(var(--header-h) + var(--space-6));
+      align-self: start;
     }
     .way-sec--wide {
       grid-template-columns: minmax(0, 1fr);
@@ -838,7 +985,8 @@
     block-size: 100%;
     color: var(--color-text);
     text-decoration: none;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: center;
     gap: var(--space-2) var(--space-3);
     padding: var(--space-4) var(--space-4) var(--space-5);
     border: 1px solid var(--color-border);
@@ -848,18 +996,23 @@
       border-color var(--dur-2) var(--ease-out),
       background-color var(--dur-2) var(--ease-out);
   }
+  .way-card__icon {
+    inline-size: 24px;
+    block-size: 24px;
+    color: var(--pine-700);
+  }
   .way-card__t {
     margin: 0;
     font: 500 1.25rem/1.625rem var(--font-sans);
   }
   .way-card__p {
-    grid-column: 1 / -1;
+    grid-column: 2 / -1;
     margin: 0;
     font: 400 0.875rem/1.25rem var(--font-sans);
     color: var(--color-text-2);
   }
   .way-card__arrow {
-    grid-area: 1 / 2;
+    grid-area: 1 / 3;
     justify-self: end;
     color: var(--color-primary);
     transition: translate var(--dur-2) var(--ease-out);
@@ -884,19 +1037,27 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .way-card {
-      grid-template: auto 1fr auto / none;
+      grid-template: auto auto 1fr auto / none;
+      align-items: start;
       gap: var(--space-3);
       min-block-size: 11rem;
       padding: var(--space-5) var(--space-5) var(--space-4);
     }
+    .way-card__icon {
+      margin-block-end: var(--space-2);
+    }
+    .way-card__p,
     .way-card__arrow {
       grid-area: auto;
     }
   }
+  /* 3 в ряд — с 64em (B07 в колонке ЖК); 4 в ряд (T17) — с 80em: на 1024 плитка 218 px, «Семейная / ипотека» в 2 строки */
   @media (width >= 64em) {
     .way-cards--3 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+  }
+  @media (width >= 80em) {
     .way-cards--4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
@@ -958,6 +1119,18 @@
   .way-bank__dl dd {
     margin: 0;
   }
+  .way-bank__acc {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .way-bank__where {
+    display: block;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-muted);
+  }
 
   /* Статья эскроу (D67): разделы H3, абзацы ≤ 34em (≈ 62 знака), источники 14/20 */
   .way-article {
@@ -1004,12 +1177,32 @@
   .way-dz > [data-disclaimer] {
     margin: 0;
   }
-  /* мобайл — во всю ширину (палец), ≥ 37.5em — по содержимому */
+  /* мобайл — во всю ширину (палец), подпись переносится по центру (320: «Все квартиры под семейную ипотеку →»);
+     ≥ 37.5em — по содержимому */
   .way-lots__more {
     justify-self: stretch;
+    white-space: normal;
+    text-align: center;
   }
   .offer-scope__act > * {
     flex: 1 1 100%;
+  }
+  /* < 64em Primary экрана — у бара (T20: ◀ нет, бар виден всегда): CTA страницы .way-act — в облике Secondary
+     (20 §20.0 п. 1); ≥ 64em бара нет — Primary */
+  @media (width < 64em) {
+    .way-act {
+      --btn-bg: var(--chalk-0);
+      --btn-fg: var(--ink-900);
+      --btn-bd: var(--ink-900);
+    }
+    .way-act:active {
+      --btn-bg: var(--chalk-200);
+    }
+  }
+  @media (width < 64em) and (hover: hover) and (pointer: fine) {
+    .way-act:hover {
+      --btn-bg: var(--chalk-100);
+    }
   }
   @media (width >= 37.5em) {
     .way-lots__more {
@@ -1064,17 +1257,25 @@
       border-color: Highlight;
       background: Highlight;
     }
+    /* кольцо бегунка — box-shadow, его система снимает: у ползунка — outline (2.4.7, SPEC §6.2) */
+    .calc-range__track input:focus-visible {
+      outline: 3px solid CanvasText;
+      outline-offset: 2px;
+    }
+    .offer:has(.offer__more:focus-visible) {
+      outline: 3px solid CanvasText;
+    }
   }
 
-  /* печать (70 §70.15.5): [data-ad] скрыт, вместо него — строка с адресом расчёта */
-  .way-print {
+  /* печать (70 §70.15.5): [data-ad] скрыт, вместо него — строка CalcPrint с адресом расчёта */
+  .calc-print {
     display: none;
   }
   @media print {
     [data-ad] {
       display: none !important;
     }
-    .way-print {
+    .calc-print {
       display: block;
     }
   }

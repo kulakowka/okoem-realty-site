@@ -29,12 +29,15 @@ const offers = offersOf(undefined, 3, cat);
 const path = Astro.url.pathname;
 const m = meta('T17', { path });
 const ctx = JSON.stringify(hub.final.context);
+const dates = offerDates(offers, cat.asOf);
+/** после конца последней акции B15 пуст (D83): секцию с H2 и «Все акции» прячет предохранитель дат */
+const lastEnd = [...dates.end].sort().at(-1);
 ---
 
-<Base page="ui" barProfile="default" dates={offerDates(offers, cat.asOf)}>
+<Base page="ui" barProfile="default" dates={dates}>
   <Head slot="head" {...m} />
   <Fragment slot="hero">
-    <Hero crumbs={crumbs(path)} h1={m.h1} lede={hub.lede} cta={{ label: 'Подобрать способ покупки', href: '#zayavka', ctx }} />
+    <Hero t="T17" crumbs={crumbs(path)} h1={m.h1} lede={hub.lede} cta={{ label: 'Подобрать способ покупки', href: '#zayavka', ctx }} />
   </Fragment>
   <link rel="stylesheet" href={buyCss} />
   <section class="section way-first surface--alt" aria-labelledby="hub-ddu">
@@ -61,7 +64,7 @@ const ctx = JSON.stringify(hub.final.context);
     </div>
   </div>
   {offers.length > 0 && (
-    <section class="section" aria-labelledby="hub-offers">
+    <section class="section" aria-labelledby="hub-offers" data-before={lastEnd}>
       <div class="container way-sec way-sec--wide">
         <SecHead id="hub-offers" title="Особые условия" all={{ href: url.akcii(), label: 'Все акции' }} />
         <Offers />

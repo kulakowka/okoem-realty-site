@@ -56,7 +56,7 @@ const salesStart = scope.kind === 'plans' ? zhk.salesStart : null;
 /** старт продаж ВЛ после сборки — оба текста и обе кнопки (D83); уже прошёл — только «открыты» и звонок */
 const soonSales = salesStart && salesStart > cat.asOf ? salesStart : null;
 
-// D83: старт «скоро», конец — «Действует до» → «Акция завершена», лоты скрыты; старт продаж vl-1
+// D83: старт «скоро», конец — «Действует до» → «Акция завершилась», лоты скрыты; старт продаж vl-1
 const dates = {
   start: [...(state === 'soon' ? [o.start] : []), ...(soonSales ? [soonSales] : [])],
   end: live ? [o.end] : [],
@@ -84,7 +84,7 @@ const frame = {
   <Head slot="head" {...m} />
   <Fragment slot="hero">
     {/* ◀ на T20 нет (20 §20.2.1): действия — в блоке участников; срок — одной строкой статуса (D83), полный — в «Сроке» */}
-    <Hero crumbs={crumbs(path)} h1={m.h1}>
+    <Hero t="T20" crumbs={crumbs(path)} h1={m.h1}>
       <p class="way-hero__lede offer-status" slot="lede">
         {state === 'ended' ? (
           tp(ended)

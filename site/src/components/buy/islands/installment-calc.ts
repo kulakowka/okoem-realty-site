@@ -3,7 +3,7 @@
 // озвучка и параметр визита calc_change (80 §80.14, событие `param`, как param() convert).
 import type { Step } from '~/lib/installment';
 import { instView, type InstConfig } from '../inst-view';
-import { monthsS, num } from '../fmt';
+import { monthsS, num } from '../fmt?inst';
 
 const PRICE = [1e6, 5e8] as const;
 

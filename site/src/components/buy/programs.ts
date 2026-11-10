@@ -7,7 +7,7 @@ import { Market, MortgagePrograms } from '~/types/catalog';
 import type { MortgageTerms, Prog } from '~/lib/mortgage';
 import { pskRange, type PskRange } from '~/lib/psk';
 import { getCatalog, type Catalog } from '~/lib/catalog/load';
-import { familyLimitPrice, getQueueLegal, lotsOf, lotView } from '~/lib/catalog/indexes';
+import { dateLong, familyLimitPrice, getQueueLegal, lotsOf, lotView } from '~/lib/catalog/indexes';
 import { formatNumber } from '~/lib/format';
 
 export const PROGRAMS = MortgagePrograms.parse(raw);
@@ -63,7 +63,7 @@ let ranges: Record<Prog, PskRange> | undefined;
 /** Диапазоны ПСК программ (мемо): 560 + 112 расчётов сетки — один раз на сборку */
 export const pskRanges = () => (ranges ??= { market: pskRange(mortgageTerms(), 'market'), family: pskRange(mortgageTerms(), 'family') });
 
-/** Банки-партнёры T18 ipoteka (08b §2.1): кредитор программ и эскроу-агент очередей sale — по ЖК */
+/** Банки-партнёры T18 ipoteka (08b §2.1): кредитор программ, эскроу-агент очередей sale и аккредитация домов — по ЖК */
 export interface PartnerBank {
   name: string;
   license: string;
@@ -71,21 +71,34 @@ export interface PartnerBank {
   programs: string[];
   /** ЖК, где банк — эскроу-агент очередей sale */
   escrow: string[];
+  /** аккредитация (70 §70.4.1, вне [data-ad]): где — «ЖК «Тихий затон», 1-я очередь»; text — «{bank} — дом аккредитован {date:text}» */
+  accredited: { where: string; text: string }[];
 }
 export function partnerBanks(cat: Catalog = getCatalog()): PartnerBank[] {
   const out = new Map<string, PartnerBank>();
   const of = (name: string, license: string) =>
-    out.get(name) ?? (out.set(name, { name, license, programs: [], escrow: [] }), out.get(name)!);
+    out.get(name) ?? (out.set(name, { name, license, programs: [], escrow: [], accredited: [] }), out.get(name)!);
   for (const p of PROGRAMS.programs.filter((x) => x.status === 'active')) {
     const c = PROGRAMS.creditors.find((x) => x.id === p.creditorId);
     if (c) of(c.name, c.license).programs.push(p.title);
   }
   for (const z of cat.projects) {
-    for (const ph of cat.phases.filter((x) => x.projectId === z.id && x.saleState === 'sale')) {
-      const bank = getQueueLegal(ph.id, cat).escrowBank;
-      if (!bank) continue;
-      const b = of(bank.name, bank.license);
-      if (!b.escrow.includes(z.name)) b.escrow.push(z.name);
+    const phases = cat.phases.filter((x) => x.projectId === z.id && x.saleState !== 'concept');
+    for (const ph of phases) {
+      const q = getQueueLegal(ph.id, cat);
+      if (ph.saleState === 'sale' && q.escrowBank) {
+        const b = of(q.escrowBank.name, q.escrowBank.license);
+        if (!b.escrow.includes(z.name)) b.escrow.push(z.name);
+      }
+      // банк аккредитации — кредитор mortgage-programs.json (инвариант data): лицензия — из creditors
+      for (const a of q.accreditation) {
+        const c = PROGRAMS.creditors.find((x) => x.id === a.bankId);
+        if (!c) throw new Error(`programs: аккредитация ${ph.id} — банк ${a.bankId} не кредитор mortgage-programs.json`);
+        of(c.name, c.license).accredited.push({
+          where: `ЖК «${z.name}»${phases.length > 1 ? `, ${ph.n}-я очередь` : ''}`,
+          text: `${a.name} — дом аккредитован ${dateLong(a.date)}`,
+        });
+      }
     }
   }
   return [...out.values()];

@@ -2,7 +2,9 @@
 // кредита вне #raschet, карточки T17, статья эскроу 600–900 слов с источником у каждого числа.
 import { describe, expect, it } from 'vitest';
 import { WAYS, url } from '~/lib/routes';
-import { HUB, WAY_CARDS, WAY_TEXT, revisionText, type WayBlock, type WayText } from './ways';
+import { HUB, WAY_CARDS, WAY_TEXT, buyWays, revisionText, type WayBlock, type WayText } from './ways';
+import { installmentQueues } from './installment-terms';
+import { hasIcon } from '~/components/ui/icons';
 
 const T = WAY_TEXT();
 /** Все строки страницы вне #raschet */
@@ -110,6 +112,33 @@ describe('эскроу (D67, 50 §50.13)', () => {
     expect(a.sources.length).toBeGreaterThanOrEqual(3);
     for (const s of a.sources) expect(s.href).toMatch(/^https:\/\//);
   });
+  it('коммерческие ссылки статьи ≥ 2 (50 §50.13): ◀ в каталог и ссылка раздела «Эскроу и ипотека»', () => {
+    expect(T.eskrou.cta.to).toBe('catalog');
+    expect(a.sections.find((s) => s.h === 'Эскроу и ипотека')?.more?.href).toBe(url.way('ipoteka'));
+  });
   it('лимит страхования — «до 10 млн ₽» из market.json', () =>
     expect(a.sections.some((s) => s.p.some((p) => /до 10 млн ₽/.test(p)))).toBe(true));
+});
+
+describe('B07 BuyBlock по стадии очередей (70 §70.3.6)', () => {
+  const inst = new Set(installmentQueues().map((q) => q.id));
+  const ids = (zhk?: string) => buyWays(zhk, undefined, inst).cards.map((c) => c.id);
+  it('T01 — все способы-страницы, без «100 %» и материнского капитала', () => {
+    expect(ids()).toEqual(['ipoteka', 'semeynaya-ipoteka', 'rassrochka', 'trade-in', 'bronirovanie', 'distancionno']);
+  });
+  it('presale (ВЛ): нет брони и покупки без визита, рассрочки нет', () => {
+    expect(ids('vl')).not.toContain('bronirovanie');
+    expect(ids('vl')).not.toContain('distancionno');
+    expect(ids('vl')).not.toContain('rassrochka');
+  });
+  it('built (СГ): строка о ДКП без «эскроу», шагов эскроу нет', () => {
+    const b = buyWays('sl', undefined, inst);
+    expect(b.building).toBe(false);
+    expect(b.builtText).toMatch(/^Дом сдан: договор купли-продажи/u);
+    expect(b.builtText).not.toMatch(/эскроу/iu);
+    expect(b.cards.map((c) => c.id)).toContain('bronirovanie');
+  });
+  it('иконки карточек — из спрайта (30 §30.15)', () => {
+    for (const c of WAY_CARDS()) expect(hasIcon(c.icon), c.id).toBe(true);
+  });
 });

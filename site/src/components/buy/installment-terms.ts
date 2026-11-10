@@ -8,7 +8,8 @@ import { maxMonths, MIN_MONTHS } from '~/lib/installment';
 /** Очередь в калькуляторе рассрочки */
 export interface InstQueue {
   id: string;
-  /** «Тихий затон · 1-я очередь» — подпись в выборе ЖК (узкий <select>: без «ввода», он — подсказкой под полем) */
+  /** «Тихий затон, очередь 1» — подпись в выборе ЖК: узкий <select> (на 320 текст ≤ 194 px) — без «ввода», он подсказкой
+   *  под полем, и без «-я» */
   label: string;
   /** дата взноса: max(asOf, salesStart) */
   start: string;
@@ -30,7 +31,7 @@ export function installmentQueue(id: string, cat = getCatalog()): InstQueue | nu
   const several = cat.phases.filter((p) => p.projectId === ph.projectId && p.saleState !== 'concept').length > 1;
   return {
     id,
-    label: `${zhk?.name ?? ph.projectId}${several ? ` · ${ph.n}-я очередь` : ''}`,
+    label: `${zhk?.name ?? ph.projectId}${several ? `, очередь ${ph.n}` : ''}`,
     start,
     max,
     downMin: ph.installment.downMinPct,

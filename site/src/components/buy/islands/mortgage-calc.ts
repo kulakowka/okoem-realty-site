@@ -1,12 +1,13 @@
 // <mortgage-calc> (§7.3 Ж, intent, ≤ 3,4 КБ br; 70 §70.4.5, 40 §40.7.6): расчёт на вводе — мгновенно, без анимаций;
 // тексты — calc-view.ts (тот же модуль, что SSR) по data-slot. Состояние — в hash (replaceState через 400 мс), там же —
-// параметр визита calc_change; «Покажу квартиры до X» — calc_to_catalog (80 §80.14). Заход с hash: тронутые до загрузки
-// поля не трогаем; секция на экране, а ввод не в калькуляторе — hash ждёт первого касания (pointerdown, keydown, focusin,
-// click: повтор клика L1 после загрузки — тоже касание), смена программы меняет высоту раскрытия только во вводе.
-// Любой ввод (и FamilyCheck: поля + input) отменяет отложенный hash. head и body раскрытия — из <template> по программе.
+// параметр визита calc_change; «Покажу квартиры до X» — calc_to_catalog (80 §80.14). Заход с hash (без него — программа
+// квиза quiz.v1, 80 §80.12): тронутые до загрузки поля не трогаем; остров загрузило касание (активация, :active, фокус)
+// или секция вне экрана — применяем сразу; иначе (остров разбудил L1 без ввода, секция на экране) — на первом касании:
+// смена программы меняет высоту раскрытия только во вводе (CLS 0). Любой ввод (и FamilyCheck: поля + input) отменяет
+// отложенное состояние. head и body раскрытия — из <template> по программе.
 import type { Prog } from '~/lib/mortgage';
 import { calcView, type CalcIsland, type CalcView } from '../calc-view';
-import { readHash, writeHash, type CalcHash } from '../hash';
+import { quizHash, readHash, writeHash, type CalcHash } from '../hash';
 import { num } from '../fmt';
 
 /** Параметр визита (80 §80.14): событие `param`, как param() convert (lib/metrika) — без импорта */
@@ -18,7 +19,7 @@ class MortgageCalc extends HTMLElement {
   #price = 0;
   #prog = '';
   #timer = 0;
-  /** hash, отложенный до первого касания */
+  /** состояние hash или квиза, отложенное до первого касания */
   #h?: CalcHash;
   /** раскрытие по программе: [head, body] — текущее в DOM, другие — из <template data-slot> секции */
   #ad = new Map<string, Element[]>();
@@ -55,13 +56,16 @@ class MortgageCalc extends HTMLElement {
       },
       o,
     );
-    this.#h = readHash(location.hash); // пустой — касание только пересчитает
+    const h = readHash(location.hash);
+    this.#h = Object.keys(h).length ? h : readHash(quizHash()); // пустой — касание только пересчитает
     for (const ev of ['pointerdown', 'keydown', 'focusin', 'click']) this.addEventListener(ev, () => this.#hash(), { ...o, capture: true });
     this.#s
       .get('budget')
       ?.addEventListener('click', () => param('calc_to_catalog', { program: this.#v!.program, budget: this.#v!.budget }), o);
     const r = sec.getBoundingClientRect();
-    if (this.contains(document.activeElement) || r.bottom < 0 || r.top > innerHeight) this.#hash();
+    // касание, которое разбудило остров, своих pointerdown/click уже не даст (ползунок на тач — и focusin): оно — активация
+    // или :active, клавиатура — фокус
+    if (navigator.userActivation?.isActive || this.matches(':focus-within,:active') || r.bottom < 0 || r.top > innerHeight) this.#hash();
     else this.#update(false);
   }
 

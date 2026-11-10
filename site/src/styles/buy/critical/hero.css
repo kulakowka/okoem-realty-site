@@ -1,39 +1,51 @@
 /* Hero T17–T20 (20 §20.1 «Text», §20.15–20.16, D85 п. 2): без чисел кредита. Критический CSS — импорт страницы, инлайн
    в <head>: buy.css приходит после hero, и H1 из него менял бы размер после первой отрисовки (CLS).
-   Мобайл — компактный, по координатам 1Э М 20 §20.15: H1 → лид → строка-оговорка через 8, ◀ через 16; первый блок
-   начинается в первом экране. ≥ 64em — асимметрия 7/5 (30 §30.1 п. 3): H1 слева, лид и ◀ — справа у низа H1. */
+   Мобайл — компактный, по координатам 1Э М 20 §20.15: H1 → лид через 12, строка-оговорка и ◀ через 16; первый блок
+   начинается в первом экране. ≥ 64em — асимметрия 7/5 (30 §30.1 п. 3): H1 слева, лид и ◀ — справа у низа H1;
+   T20 — статус под H1 (правой колонке нечего держать). */
 @layer components {
   .way-hero {
+    container: hero / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;
-    gap: var(--space-2);
-    padding-block: var(--space-2) var(--space-8);
+    gap: var(--space-3);
+    padding-block: var(--space-2) var(--space-5);
   }
-  /* H1 — LCP-узел шаблона (templates.json: h1, D113): гротеск по шкале 30 §30.4.2 — < 64em --fs-h1, короткий
-     (≤ 28 знаков) — --fs-display; ≥ 64em — --fs-h2 и --fs-h1; < 390 — шагом ниже. Площадь H1 в 1Э 360–1440 больше лида и абзацев первого блока
-     (замер Chrome LCP); --fs-h1-ui (24) в 2 строки уступал им всем. Ширина — в em: ch зависит от шрифта (CLS) */
+  /* H1 — LCP-узел шаблона (templates.json: h1, D113). Кегль — один на шаблон, по шкале 30 §30.4.2 (решение ядра о
+     --fs-h1-text ждём): T17 (одна строка «Как купить квартиру») — --fs-display, T18 и T19 — --fs-h1, T20 (title акции
+     длиннее) — --fs-h1-ui < 37.5em, затем --fs-h2; < 360 — шагом ниже: на 320 (колонка 288) H1 T18 ≤ 3 строк.
+     H1 — LCP-узел: на 360–1440 его площадь больше лида и абзацев первого блока (они — ≤ 2 строк, ways.ts). ≥ 64em: T17 — --fs-h1, остальные — --fs-h2. Ширина — в em: ch зависит от шрифта */
   .way-hero h1 {
     max-inline-size: 17em;
     margin: 0;
     font: 500 var(--fs-h1) / var(--lh-h1) var(--font-sans);
     letter-spacing: -0.02em;
   }
-  .way-hero--short h1 {
+  .way-hero--t17 h1 {
     max-inline-size: 10em;
     font-size: var(--fs-display);
     line-height: var(--lh-display);
   }
-  /* < 390: на 320 (колонка 288) слово ≥ 11 знаков («застройщика») при 44 px и «в «Ольховом яре»» (неразрывно)
-     при 36 — шире колонки; такие H1 — шагом шкалы ниже */
-  @media (width < 24.375em) {
-    .way-hero--wide h1 {
-      font-size: var(--fs-h1);
-      line-height: var(--lh-h1);
-    }
-    .way-hero:not(.way-hero--short) h1 {
+  /* T20 < 37.5em — --fs-h1-ui (.page--ui, 30 §30.4.3): title акции до 60 знаков — ≤ 3 строк на 320–599 */
+  .way-hero--t20 h1 {
+    font-size: var(--fs-h1-ui);
+    line-height: var(--lh-h1-ui);
+    letter-spacing: -0.02em;
+  }
+  /* шаг ниже — по ширине колонки hero (< 20rem: окно < 360), а не по брейкпоинту 390: на 360 H1 крупнее лида и абзацев */
+  @container hero (inline-size < 20rem) {
+    .way-hero:is(.way-hero--t18, .way-hero--t19) h1 {
       font-size: var(--fs-h2);
       line-height: var(--lh-h2);
+      letter-spacing: -0.015em;
+    }
+  }
+  @media (width >= 37.5em) {
+    .way-hero--t20 h1 {
+      font-size: var(--fs-h2);
+      line-height: var(--lh-h2);
+      letter-spacing: -0.015em;
     }
   }
   .way-hero p {
@@ -58,7 +70,7 @@
   /* ◀ на узком экране — во всю колонку, длинная подпись переносится, а не вылезает за поле (320) */
   @media (width < 37.5em) {
     .way-hero__foot {
-      margin-block-start: var(--space-2);
+      margin-block-start: var(--space-1);
     }
     .way-hero__foot > [data-hero-cta] {
       justify-self: stretch;
@@ -71,28 +83,13 @@
   .way-first {
     padding-block-start: var(--section-y-lg);
   }
-  /* правила акций T19 — под лидом: три коротких пункта, 14/20 */
-  .way-rules {
-    display: grid;
-    gap: var(--space-4);
-    margin: var(--space-5) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .way-rules__t {
-    font: 500 1rem/1.5rem var(--font-sans);
-  }
-  .way-rules__p {
-    max-inline-size: 26em;
-    font: 400 0.875rem/1.25rem var(--font-sans);
-    color: var(--stone-700);
-  }
   @media (width >= 37.5em) {
     .way-hero {
+      gap: var(--space-4);
       padding-block: var(--space-4) var(--space-9);
     }
     .way-hero__foot {
-      margin-block-start: var(--space-3);
+      margin-block-start: var(--space-2);
     }
   }
   @media (width >= 64em) {
@@ -111,7 +108,7 @@
       line-height: var(--lh-h2);
       letter-spacing: -0.015em;
     }
-    .way-hero--short h1 {
+    .way-hero--t17 h1 {
       font-size: var(--fs-h1);
       line-height: var(--lh-h1);
       letter-spacing: -0.02em;
@@ -123,11 +120,17 @@
     .way-hero__foot {
       margin-block-start: 0;
     }
-    .way-rules {
-      grid-column: 1 / -1;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--gutter);
-      margin-block-start: var(--space-7);
+    /* T20: H1 и строка статуса — столбцом, hero короче на строку */
+    .way-hero--t20 {
+      grid-template: none / minmax(0, 1fr);
+      padding-block-end: var(--space-9);
+    }
+    .way-hero--t20 h1 {
+      grid-row: auto;
+      max-inline-size: 18em;
+    }
+    .way-hero--t20 .way-hero__lede {
+      grid-column: auto;
     }
   }
 }

@@ -3,8 +3,9 @@
 // <installment-calc> (поля → график) → body (0 ₽ разницы, эскроу, просрочка, дата). Только очереди sale; в <Raschet> —
 // #rassrochka, на T18 rassrochka — #raschet. Несколько очередей — выбор ЖК, раскрытие другой очереди — в <template>.
 import Disclaimer from '../ui/Disclaimer.astro';
+import CalcPrint from './CalcPrint.astro';
 import Icon from '../ui/Icon.astro';
-import { schedule, type Step } from '~/lib/installment';
+import { MIN_MONTHS, schedule, type Step } from '~/lib/installment';
 import { installmentDisclosure } from './disclosure';
 import { defaultQueue, installmentQueue, installmentQueues } from './installment-terms';
 import { instView, type InstConfig } from './inst-view';
@@ -38,7 +39,6 @@ const view = (x: NonNullable<typeof q0>) => {
 const r = q0 ? view(q0) : undefined;
 const H = `h${level}` as 'h2' | 'h3';
 const DOWN_MAX = 90;
-const MIN = 3;
 ---
 
 {q0 && r && (
@@ -114,8 +114,8 @@ const MIN = 3;
             </output>
           </div>
           <div class="calc-range__track">
-            <progress max={Math.max(q0.max - MIN, 1)} value={r.months - MIN} aria-hidden="true" />
-            <input id="i-months" type="range" name="months" min={MIN} max={q0.max} step="1" value={r.months} />
+            <progress max={Math.max(q0.max - MIN_MONTHS, 1)} value={r.months - MIN_MONTHS} aria-hidden="true" />
+            <input id="i-months" type="range" name="months" min={MIN_MONTHS} max={q0.max} step="1" value={r.months} />
           </div>
         </div>
         <fieldset class="field">
@@ -177,3 +177,4 @@ const MIN = 3;
     )}
   </section>
 )}
+{q0 && r && <CalcPrint what="Расчёт рассрочки" id={id} />}
