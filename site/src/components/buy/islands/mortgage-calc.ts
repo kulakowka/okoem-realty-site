@@ -12,7 +12,7 @@
 import type { Prog } from '~/lib/mortgage';
 import { calcView, type CalcIsland, type CalcView } from '../calc-view';
 import { quizHash, readHash, writeHash, type CalcHash } from '../hash';
-import { num } from '../fmt';
+import { PRICE, num } from '../fmt';
 
 /** Параметр визита (80 §80.14): событие `param`, как param() convert (lib/metrika) — без импорта */
 const param = (name: string, value: object) => document.dispatchEvent(new CustomEvent('param', { detail: { name, value } }));
@@ -125,11 +125,11 @@ class MortgageCalc extends HTMLElement {
   #update(save = true) {
     const f = this.#el('price');
     const raw = this.#num(f?.value);
-    const ok = raw >= 1e6 && raw <= 5e8;
+    const ok = raw >= PRICE[0] && raw <= PRICE[1];
     // пустое и вне 1–500 млн — последнее верное значение (10 §10.18.2). Ошибка у поля: верная цена снимает её сразу,
     // больше 500 млн — ставит сразу (дописыванием не исправить), меньше 1 млн — на change (ввод ещё идёт)
     if (ok) this.#price = raw;
-    if (f && (ok || raw > 5e8)) f.ariaInvalid = `${!ok}`;
+    if (f && (ok || raw > PRICE[1])) f.ariaInvalid = `${!ok}`;
     const x = {
       price: this.#price,
       downPct: +this.#val('down')!,

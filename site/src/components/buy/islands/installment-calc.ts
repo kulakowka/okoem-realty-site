@@ -6,9 +6,7 @@
 // aria-live — её текст. data-ctx «Обсудить рассрочку →» — по вводу.
 import type { Step } from '~/lib/installment';
 import { instView, type InstConfig } from '../inst-view';
-import { NB, monthsS, num } from '../fmt?inst';
-
-const PRICE = [1e6, 5e8] as const;
+import { NB, PRICE, monthsS, num } from '../fmt?inst';
 
 class InstallmentCalc extends HTMLElement {
   #ac?: AbortController;

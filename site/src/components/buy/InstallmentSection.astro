@@ -11,7 +11,7 @@ import { installmentDisclosure } from './disclosure';
 import { defaultQueue, installmentQueue, installmentQueues } from './installment-terms';
 import { instView, type InstConfig } from './inst-view';
 import { NB, monthsS, rubS } from './fmt';
-import { tp } from '~/lib/typograf';
+import { PRICE_ERR } from './calc-texts';
 
 interface Props {
   id?: 'rassrochka' | 'raschet';
@@ -106,7 +106,7 @@ const DOWN_MAX = 90;
             />
             <p class="field__err" id="i-price-err" data-slot="price-err">
               <Icon name="triangle-alert" />
-              {tp('Цена — от 1 до 500 млн ₽')}
+              {PRICE_ERR}
             </p>
           </div>
         )}

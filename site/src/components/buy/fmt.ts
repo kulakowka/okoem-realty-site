@@ -2,6 +2,9 @@
 // U+00A0, минус U+2212. Свой модуль: острову не нужны месяцы и прочее из format.ts; fmt.test.ts сверяет с formatNumber.
 export const NB = ' ';
 
+/** Пределы цены калькуляторов (10 §10.18.2): 1–500 млн ₽; вне — расчёт по последней верной цене, ошибка у поля */
+export const PRICE = [1e6, 5e8] as const;
+
 /** 1250000 → «1 250 000»; 4.5 при d = 3 → «4,500» */
 export function num(v: number, d?: number): string {
   const [i = '0', f] = (d === undefined ? String(Math.abs(v)) : Math.abs(v).toFixed(d)).split('.');

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { budget, calcMortgage } from '~/lib/mortgage';
 import { calcView, type CalcConfig } from './calc-view';
-import { CALC_TEXTS } from './calc-texts';
+import { CALC_TEXTS, PRICE_ERR } from './calc-texts';
 import { TERMS } from './terms.fixture';
 
 const N = ' ';
@@ -42,6 +42,8 @@ describe('calcView', () => {
     // ошибки ввода — из calc-texts (тексты острова)
     for (const t of Object.values(CALC_TEXTS).filter((t): t is string => typeof t === 'string')) expect(t, t).not.toMatch(SHORT);
   });
+  it('ошибка поля цены — пределы 10 §10.18.2 из PRICE (литерала в шаблонах нет)', () =>
+    expect(PRICE_ERR).toBe(`Цена${N}— от${N}1 до${N}500${N}млн${N}₽`));
   it('программа и data-ctx заявки: комбо — по числу договоров, дети — только у семейной', () => {
     const x = { price: 19_450_000, downPct: 20, termYears: 30, prog: 'family', children: 2, insurance: true } as const;
     const combo = calcView(cfg, x);

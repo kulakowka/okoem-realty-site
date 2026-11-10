@@ -11,10 +11,9 @@ import { calcMortgage, type MortgageInput, type Prog } from '~/lib/mortgage';
 import { mortgageDisclosure } from './disclosure';
 import { creditorOf, defaultProg, mortgageTerms } from './programs';
 import { calcView, type CalcConfig, type CalcIsland } from './calc-view';
-import { CALC_TEXTS } from './calc-texts';
+import { CALC_TEXTS, PRICE_ERR } from './calc-texts';
 import { rubS } from './fmt';
 import { url } from '~/lib/routes';
-import { tp } from '~/lib/typograf';
 
 interface Props {
   /** цена по умолчанию (T18) или цена лота */
@@ -144,7 +143,7 @@ const ranges = [
               строку показывает кит (.field__err), её же озвучивает aria-live */}
           <p class="field__err" id={`${uid}m-price-err`} data-slot="price-err">
             <Icon name="triangle-alert" />
-            {tp('Цена — от 1 до 500 млн ₽')}
+            {PRICE_ERR}
           </p>
         </div>
       )}
