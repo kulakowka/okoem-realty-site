@@ -43,6 +43,8 @@ export interface Item {
   kind: 'flat' | 'townhouse';
   /** roomsLegal; 0 — студия (D21) */
   rooms: number;
+  /** Спальни планировки (квиз — по bedrooms, D21) */
+  bedrooms: number;
   euro: boolean;
   levels: number;
   price: number;
@@ -94,6 +96,7 @@ export function decode(c: ClientCatalog): Item[] {
       korpus: b[2],
       kind: b[5] === 't' ? 'townhouse' : 'flat',
       rooms: fp[6],
+      bedrooms: fp[4],
       euro: fp[3] === 1,
       levels: fp[5],
       price,
@@ -126,5 +129,10 @@ export const FINISH_BIT: Readonly<Record<FinishId, number>> = Object.fromEntries
   number
 >;
 
-/** «·» не начинает строку (30 §30.9.2, строки 320–390): неразрывный пробел перед разделителем — карточки, сравнение */
-export const glue = (s: string) => s.replaceAll(' · ', '\u00a0· ');
+/**
+ * Строка карточки и сравнения (30 §30.9.2): «·» не начинает строку (320–390) — неразрывный пробел перед разделителем;
+ * неразрывный дефис «2‑комнатная» — обычный дефис + U+2060 (word joiner, как типограф core): в заголовке-ссылке
+ * postbuild не оборачивает его в span.nowrap — −6 узлов на карточку SSR (бюджет DOM 1 400, ревью r2 perf P2-3), а у
+ * клиента та же строка и тот же глиф дефиса
+ */
+export const glue = (s: string) => s.replaceAll(' · ', '\u00a0· ').replaceAll('\u2011', '-\u2060');

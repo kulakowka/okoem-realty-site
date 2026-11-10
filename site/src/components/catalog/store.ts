@@ -155,10 +155,14 @@ export function onStore(key: ListKey, cb: () => void): () => void {
   };
 }
 
-/** Снимок для ♡ по карточке (писателю — actions.ts core): id, цена из [data-price], планировка из src плана */
+/**
+ * Снимок для ♡ по карточке (писателю — actions.ts core): id, цена из [data-price], планировка из src плана — только
+ * своя `{zhk}-{plan}` (генплан `genplan-*`, локация `lokaciya-*`, чужой ЖК — мимо: ревью core r2 spec)
+ */
 export function favSnapshot(card: Element, id: string, now = Date.now()): FavItem {
   const price = Number(card.querySelector('[data-price]')?.textContent?.replace(/\D/g, '') ?? '');
   const plan = card.querySelector('img[src^="/plans/"], use[href^="/plans/"]');
   const fp = /\/plans\/(.+?)(?:-m)?\.svg(?:#plan)?$/.exec(plan?.getAttribute('src') ?? plan?.getAttribute('href') ?? '')?.[1];
-  return { id, t: now, ...(price > 0 ? { p: price } : {}), ...(fp ? { fp } : {}) };
+  const own = fp?.startsWith(`${id.slice(0, 2)}-`) ? fp : undefined;
+  return { id, t: now, ...(price > 0 ? { p: price } : {}), ...(own ? { fp: own } : {}) };
 }

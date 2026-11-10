@@ -43,3 +43,6 @@ export function load(again = false, pre?: Promise<Response>): Promise<Loaded> {
 /** Уступить главному потоку: выход шторки и ввод — раньше рендера (40 §40.7.1, INP) */
 export const yieldToMain = (): Promise<void> =>
   (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler?.yield?.() ?? new Promise((r) => setTimeout(r, 0));
+
+/** После ближайшей отрисовки: задача следующего кадра (rAF → setTimeout) — тяжёлое дело не делит кадр с прошлым */
+export const afterPaint = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));

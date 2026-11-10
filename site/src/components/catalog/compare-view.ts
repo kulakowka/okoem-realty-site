@@ -7,7 +7,7 @@ import { buildingOf, glue } from '~/lib/catalog/view';
 import { pruneDz } from './dz-live';
 import { cmp, onStore } from './store';
 import { lotLabel, tabs } from './shared';
-import { columns, oddCells, rows, type CmpData } from '../compare/rows';
+import { columns, rows, type CmpData } from '../compare/rows';
 
 interface Cfg {
   q: Record<string, string>;
@@ -120,13 +120,12 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
     const tbody = el('tbody');
     for (const r of rows(d.c, cfg.d, idx)) {
       const row = el('tr', r.same && idx.length > 1 ? 'cmp__r cmp__r--same' : 'cmp__r');
-      const odd = oddCells(r.cells);
       const th = el('th', undefined, r.label);
       th.scope = 'row';
       row.append(
         th,
         ...r.cells.map((v, k) => {
-          const td = el('td', odd[k] ? 'cmp__d' : undefined, v);
+          const td = el('td', undefined, v);
           if (r.price) {
             td.dataset.price = '';
             td.dataset.queue = cfg.q[buildingOf(cols[k]?.id ?? '')] ?? '';

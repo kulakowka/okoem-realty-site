@@ -5,7 +5,7 @@
 // Чип — метка + vh-чекбокс + счётчик (галочка — CSS): 3 узла вместо 5 у core <Chip> — бюджет DOM 1 400 (§6.1).
 // Группа флажков — имя `{ключ}[]` (одно имя на группу, html-validate form-dup-name); submit — «Показать» низа шторки
 // (`form=`, Enter в поле). Группу поповера ≥ 64em desk.ts узнаёт по id легенды `{id}-{ключ}`. Сортировка в шторке — только при узкой
-// полосе (< 24.5em: «Найдено» занимает ряд целиком, 20 §20.8.1).
+// полосе (< 24.375em: рядом с числом найденного длинный пункт сортировки не помещается, 20 §20.8.1).
 import { SORTS, SORT_LABELS } from '~/lib/catalog/filter';
 import type { CatalogModel } from './page';
 import { FEATURE_LABELS, FINISH_LABELS, TOP_FEATURES, VIEW_LABELS } from './labels';

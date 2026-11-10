@@ -9,6 +9,8 @@
 // группы полосы — поповер (desk.ts). Возврат «лот → назад» без bfcache: «Показано» и позиция — из history.state.
 // mode="chess" — шахматка T09: только намерение и придержанные клики.
 const PAGE = 24;
+/** После ближайшей отрисовки: задача следующего кадра (rAF → setTimeout) */
+const afterPaint = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r)));
 
 class LotFilter extends HTMLElement {
   /** Группа кнопки, открывшей шторку (легенда фокуса) */
@@ -37,11 +39,20 @@ class LotFilter extends HTMLElement {
     return (this.#more ??= import('../more')).then((m) => m.more(this, upto));
   }
 
-  /** Движок и JSON — параллельно, один раз; `view` — чанк вида, который понадобится сразу */
+  /**
+   * Движок и JSON — параллельно, один раз; `view` — чанки вида, которые понадобятся сразу. Перерисовка (заход с «?»,
+   * кнопки выдачи) — вид, url-state, карточки и подписи одной волной с движком: их статические зависимости (data,
+   * filter, status, format) уходят второй волной, а не третьей-четвёртой (ревью r2 perf P1-3: −1 RTT на T15q)
+   */
   go(view?: 'sheet' | 'render'): Promise<void> {
     this.#json();
     if (view === 'sheet') void import('../sheet');
-    else if (view === 'render') void import('../render');
+    else if (view === 'render') {
+      void import('../render');
+      void import('../url');
+      void import('../cards');
+      void import('../chips');
+    }
     return (this.#eng ??= (this.getAttribute('mode') === 'chess' ? import('../chess') : import('../engine')).then((m) => {
       m.start(this);
       this.#ready = true;
@@ -56,7 +67,10 @@ class LotFilter extends HTMLElement {
     /** Ввод в фильтрах, а не в карточках выдачи */
     const mine = (t: EventTarget | null) => t instanceof Element && this.contains(t) && !t.closest('.cat-results, .cat-quiz');
     const desk = matchMedia('(width >= 64em)');
-    for (const ev of ['pointerdown', 'focusin', 'keydown']) this.addEventListener(ev, (e) => mine(e.target) && go(), { passive: true });
+    // касание и фокус «Показать ещё» движок не будят: в SSR-состоянии её путь — без него (more.ts); с L1, будящим
+    // оболочку по idle, иначе первое же касание кнопки тянуло весь движок (more-24 13,8 КБ)
+    const intent = (t: EventTarget | null) => mine(t) && !(t as Element).closest('.cat-more');
+    for (const ev of ['pointerdown', 'focusin', 'keydown']) this.addEventListener(ev, (e) => intent(e.target) && go(), { passive: true });
     document.addEventListener(
       'click',
       (e) => {
@@ -86,16 +100,20 @@ class LotFilter extends HTMLElement {
     });
     if (chess) return;
 
-    // шторка: форма из шаблона и фокус — до движка (он догонит); toggle у <dialog> есть не везде — кадр после клика.
-    // Форма — задачей после кадра открытия: кадр нажатия только открывает шторку, ≈ 200 узлов формы считаются в
-    // следующем (LoAF ≤ 50, ревью r1 perf P0-5)
+    // шторка: форма из шаблона и фокус — оболочка (движок догонит); toggle у <dialog> есть не везде — кадр после клика.
+    // Кадры по одному делу (LoAF ≤ 50, ревью r2 perf P1-1): кадр нажатия только открывает шторку; форма (≈ 270 узлов) —
+    // отдельным кадром после вычисления модулей движка (ждём его ≤ 150 мс: на медленной сети форма не ждёт);
+    // запись состояния и фасеты — ещё кадром позже (engine.ts ждёт события lot-filter:form)
     const sheet = this.querySelector('dialog');
     const tpl = this.querySelector<HTMLTemplateElement>('#tpl-filters');
     let focused = false; // фокус на легенду — один раз за открытие (showModal уже поставил его на ✕)
     const fill = () => {
       if (!sheet?.open || !sheet.matches(':modal')) return;
       const body = sheet.querySelector('.flt-sheet__body');
-      if (tpl && body && !body.querySelector('form')) body.prepend(tpl.content.cloneNode(true));
+      if (tpl && body && !body.querySelector('form')) {
+        body.prepend(tpl.content.cloneNode(true));
+        this.dispatchEvent(new Event('lot-filter:form'));
+      }
       if (!focused) {
         focused = true;
         const lg = this.want ? sheet.querySelector<HTMLElement>(`#cat-form-${this.want}`) : null;
@@ -103,10 +121,17 @@ class LotFilter extends HTMLElement {
         lg?.scrollIntoView({ block: 'start' });
       }
     };
+    let pending = false;
     const opened = () => {
-      if (!sheet?.open || !sheet.matches(':modal')) return;
-      go('sheet');
-      setTimeout(fill);
+      if (pending || !sheet?.open || !sheet.matches(':modal')) return;
+      pending = true;
+      const eng = this.go('sheet').catch(() => {});
+      void Promise.race([eng, new Promise((r) => setTimeout(r, 150))])
+        .then(afterPaint)
+        .then(() => {
+          pending = false;
+          fill();
+        });
     };
     sheet?.addEventListener('toggle', opened);
     sheet?.addEventListener('close', () => (focused = false));

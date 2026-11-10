@@ -5,7 +5,7 @@
 // пресеты, «Применённые») — когда состояние уходит от SSR или заход с ?. Так «открыть шторку» не тянет слоты карточек
 // и URL, а «Показать ещё» в состоянии SSR и вовсе обходится без движка (more.ts) — §7.3 Ж: ≤ 8 КБ на сценарий.
 // Любое закрытие шторки = «Показать» (D91 п. 2): выход шторки → yieldToMain → рендер → фокус на H2 «Найдено».
-import { load, yieldToMain, type Loaded } from './data';
+import { afterPaint, load, yieldToMain, type Loaded } from './data';
 import { ordered, select, state, type FilterState, type Group } from '~/lib/catalog/filter';
 import type { LandingRef } from '~/lib/catalog/url-state';
 import { pluralForm } from '~/lib/plural';
@@ -181,9 +181,18 @@ export function start(root: LotFilter) {
       c.form.lock(failed);
       return c.form;
     });
+  // запись состояния в форму и фасеты — кадром после вставки формы оболочкой (LoAF ≤ 50, ревью r2 perf P1-1): кадр
+  // вычисления модулей движка, кадр формы и кадр записи — разные
+  const formIn = () =>
+    sheet.querySelector('form')
+      ? Promise.resolve()
+      : new Promise<void>((r) => root.addEventListener('lot-filter:form', () => r(), { once: true }));
   const opened = () => {
     if (!sheet.open || !sheet.matches(':modal')) return;
-    void bindForm().then((f) => f.facets());
+    void formIn()
+      .then(afterPaint)
+      .then(bindForm)
+      .then((f) => f.facets());
     if (!pushed) {
       history.pushState({ ...(history.state as object), sheet: 1 }, '', location.href);
       pushed = true;
@@ -243,15 +252,24 @@ export function start(root: LotFilter) {
     c.s = { ...c.s, sort: sort.value as FilterState['sort'] };
     void apply();
   });
-  // ≥ 64em — поповеры групп и sticky-сводка; клик по группе до загрузки чанка ждёт его
+  // ≥ 64em — поповеры групп и sticky-сводка (desk.ts): чанк — по первому клику группы или когда полоса ушла из окна
+  // (сводке пора показаться), а не при старте — заход с «?» на десктопе его не тянет (ревью r2 perf P0-1)
   if (matchMedia('(width >= 64em)').matches) {
     const loadDesk = () => import('./desk');
-    const desk = loadDesk().then((m) => m.start(c));
+    let desk: Promise<void> | undefined;
+    const deskUp = () => (desk ??= loadDesk().then((m) => m.start(c)));
     root.pop = (g, b) =>
-      void desk.then(
-        () => root.pop?.(g, b),
+      void deskUp().then(
+        () => root.pop?.(g, b), // start() поставил свой поповер
         () => sheet.showModal(),
       );
+    const io = new IntersectionObserver(([e]) => {
+      if (e && !e.isIntersecting) {
+        io.disconnect();
+        void deskUp();
+      }
+    });
+    io.observe(root.querySelector('.flt-bar') as HTMLElement);
   }
 
   // ── Данные: сбой — строка ошибки (и в шторке), кнопки полосы и чипы aria-disabled, SSR остаётся (D91 п. 3) ──

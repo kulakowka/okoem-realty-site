@@ -58,5 +58,13 @@ async function step(root: LotFilter, upto?: number) {
   history.replaceState({ ...(history.state as object), shown }, '');
   keepY();
   if (back && before) back.restoreY(before);
+  // клик «Ещё» (не дорисовка возврата): фокус — на первую новую карточку, как у движка (ревью r2 design P2-7)
+  else if (!upto) {
+    const li = list.querySelectorAll<HTMLElement>('.cat-results__li')[from];
+    if (li) {
+      li.tabIndex = -1;
+      li.focus({ preventScroll: true });
+    }
+  }
   root.dispatchEvent(new Event('lot-filter:render'));
 }

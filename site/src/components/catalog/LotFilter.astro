@@ -124,7 +124,8 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
 
   <div class="flt-head container">
     <h2 class="flt-found" id="found" tabindex="-1">
-      Найдено <span class="flt-found__n">{flats(m.found)}</span>
+      <span class="flt-found__w">Найдено</span>
+      <span class="flt-found__n">{flats(m.found)}</span>
     </h2>
     <label class="flt-sort">
       <span class="vh">Сортировка</span>
@@ -169,13 +170,13 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
             <li class="cat-quiz surface--dark">
               <h3>{tp('Не знаете, с чего начать?')}</h3>
               <p>{tp('Ответьте на несколько вопросов — подборка появится сразу, без телефона')}</p>
-              <button class="btn btn--on-dark" type="button" commandfor="quiz" command="show-modal" data-place="catalog">
+              <button class="btn btn--on-dark" type="button" commandfor="quiz" command="show-modal" data-quiz data-place="catalog">
                 Подобрать квартиру
               </button>
             </li>
           )}
           <li class="cat-results__li">
-            <LotCardView card={cardOf(lot)} variant="tile" showZhk={showZhk} eager={i < 4} hide={m.hideBadges} />
+            <LotCardView card={cardOf(lot)} variant="tile" showZhk={showZhk} eager={i < 4} first={i === 0} hide={m.hideBadges} />
           </li>
         </>
       ))}
@@ -202,14 +203,14 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
         <div class="cat-quiz cat-empty__quiz surface--dark">
           <h3>{tp('Подберём по вашим условиям')}</h3>
           <p>{tp('Несколько вопросов о бюджете и планировке — подборка появится сразу, без телефона')}</p>
-          <button class="btn btn--on-dark" type="button" commandfor="quiz" command="show-modal" data-place="empty">
+          <button class="btn btn--on-dark" type="button" commandfor="quiz" command="show-modal" data-quiz data-place="empty">
             Подобрать квартиру
           </button>
         </div>
       )}
     </div>
     <div class="cat-more" hidden={m.found <= PAGE}>
-      <p class="cat-more__n num">
+      <p class="cat-more__n num" role="status">
         Показано {first.length} из {m.found}
       </p>
       <button class="btn btn--secondary cat-more__btn" type="button">

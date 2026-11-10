@@ -117,4 +117,14 @@ describe('favSnapshot', () => {
     });
     expect(favSnapshot(card('', ''), 'x', 1)).toEqual({ id: 'x', t: 1 });
   });
+  it('генплан, локация и чужой ЖК — без fp (ссылка проданной не ведёт на 404)', async () => {
+    const { favSnapshot } = await load();
+    const card = (src: string) =>
+      ({
+        querySelector: (sel: string) =>
+          sel === '[data-price]' ? { textContent: '1 ₽' } : { getAttribute: (a: string) => (a === 'src' ? src : null) },
+      }) as unknown as Element;
+    for (const src of ['/plans/genplan-tz-k1.svg', '/plans/lokaciya-tz.svg', '/plans/sg-2e-64m.svg'])
+      expect(favSnapshot(card(src), 'tz-k4-118', 1)).toEqual({ id: 'tz-k4-118', t: 1, p: 1 });
+  });
 });

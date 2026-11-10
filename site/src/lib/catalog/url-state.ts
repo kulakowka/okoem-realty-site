@@ -3,7 +3,20 @@
 // перенос фильтра `carry` (20 §20.21). Чистые функции: читают SSR, движок <lot-filter> и тесты. Подписи чипов — в
 // components/catalog/chips.ts: они тянут format.ts, а этот модуль — в каждом клиентском графе выдачи.
 import { normalize, parse, type Query } from '../query.ts';
-import { EMPTY, SORTS, state, type FilterState, type Group, type Range, type ReadyKey, type Sort, type ViewKey } from './filter.ts';
+import {
+  EMPTY,
+  SORTS,
+  STEP,
+  down,
+  state,
+  up,
+  type FilterState,
+  type Group,
+  type Range,
+  type ReadyKey,
+  type Sort,
+  type ViewKey,
+} from './filter.ts';
 import { FEATURES, FINISH_IDS, PROJECT_IDS, VIEW_IDS } from './view.ts';
 import type { Feature } from '../../types/catalog.ts';
 
@@ -31,9 +44,10 @@ function range(v: string | undefined, k = 1): Range {
 }
 /** Число цены в query: миллионы с одной цифрой после точки, без «.0» */
 const mlnQ = (rub: number) => String(Math.round(rub / 1e5) / 10);
-function rangeQ(r: Range, f: (n: number) => string = String): string | undefined {
+/** «от» — вниз, «до» — вверх по шагу грамматики: адрес не уже выдачи, что обещала шторка (ревью r2 spec P2-1) */
+function rangeQ(r: Range, step: number, f: (n: number) => string = String): string | undefined {
   if (r.min === undefined && r.max === undefined) return undefined;
-  return `${r.min === undefined ? '' : f(r.min)}-${r.max === undefined ? '' : f(r.max)}`;
+  return `${r.min === undefined ? '' : f(down(r.min, step))}-${r.max === undefined ? '' : f(up(r.max, step))}`;
 }
 
 /** Query → состояние; неизвестное и невалидное уже отброшено parse() */
@@ -42,6 +56,7 @@ export function fromQuery(q: Query, base: FilterState = state()): FilterState {
   if (q.zhk) s.zhk = oneOf(PROJECT_IDS, list(q.zhk));
   if (q.korpus) s.korpus = nums(q.korpus);
   if (q.rooms) s.rooms = nums(q.rooms);
+  if (q.bedrooms) s.bedrooms = nums(q.bedrooms);
   if (q.euro) s.euro = true;
   if (q.price) s.price = range(q.price, MLN);
   if (q.area) s.area = range(q.area);
@@ -73,9 +88,10 @@ export function toQuery(s: Partial<FilterState>): Query {
   set('zhk', s.zhk?.join(','));
   set('korpus', s.korpus?.join(','));
   set('rooms', s.rooms?.join(','));
+  set('bedrooms', s.bedrooms?.join(','));
   if (s.euro) q.euro = '1';
-  if (s.price) set('price', rangeQ(s.price, mlnQ));
-  if (s.area) set('area', rangeQ(s.area));
+  if (s.price) set('price', rangeQ(s.price, STEP.price, mlnQ));
+  if (s.area) set('area', rangeQ(s.area, STEP.area));
   const etazh = [
     ...(s.floor && (s.floor.min !== undefined || s.floor.max !== undefined) ? [`${s.floor.min ?? 1}-${s.floor.max ?? 99}`] : []),
     ...(s.notFirst ? ['not-first'] : []),
@@ -176,6 +192,7 @@ export function activeGroups(s: FilterState, preset: Partial<FilterState> = {}):
     zhk: !same(s.zhk, base.zhk),
     korpus: !same(s.korpus, base.korpus),
     rooms: !same(s.rooms, base.rooms),
+    bedrooms: !same(s.bedrooms, base.bedrooms),
     euro: s.euro !== base.euro,
     price: !same(s.price, base.price),
     area: !same(s.area, base.area),

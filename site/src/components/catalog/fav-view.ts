@@ -12,6 +12,7 @@ import { lotLabel, sharePath, sharedIds, tabs } from './shared';
 import { toast } from '../layout/frame/toast';
 import { url } from '~/lib/routes';
 import type { Item } from '~/lib/catalog/view';
+import type { ClientCatalog } from '~/types/catalog';
 
 const $ = <T extends Element = HTMLElement>(root: ParentNode, sel: string) => root.querySelector<T>(sel) as T;
 const idsOf = (l: { all(): { id: string }[] }) => new Set(l.all().map((x) => x.id));
@@ -61,17 +62,12 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
   function goneRow(x: FavItem, d: Loaded): HTMLLIElement {
     const li = tplGone.content.firstElementChild?.cloneNode(true) as HTMLLIElement;
     const zk = d.c.dict.zk.find((z) => z[0] === x.id.slice(0, 2));
-    $(li, '.fav__g-t').textContent = x.l ?? `${lotLabel(x.id)}${zk ? ` · ${zk[3]}` : ''}`;
+    $(li, '.fav__g-t').textContent = x.l ?? `${lotLabel(x.id)}${zk ? `\u00a0· ${zk[3]}` : ''}`;
     const a = $<HTMLAnchorElement>(li, '.fav__g-a');
-    // снимок из чужой версии или битый fp: url.plan() бросает — строка остаётся, ссылка — на планировки ЖК (T06),
-    // а не весь список в «Не получилось загрузить» (ревью r1 spec P2-7)
-    let plan: string | null = null;
-    try {
-      if (zk && x.fp) plan = url.plan({ zhk: zk[1], slug: x.fp.slice(3) });
-    } catch {
-      plan = null;
-    }
-    if (plan) a.href = plan;
+    // планировка снимка — только та, что есть в каталоге этого ЖК (dict.fp); иначе (снимок чужой версии, генплан,
+    // локация, чужой ЖК — url.plan() слаг не сверяет) — планировки ЖК (T06), а не 404 (ревью core r2 spec)
+    const plan = zk ? planOf(d.c, x) : null;
+    if (zk && plan) a.href = url.plan({ zhk: zk[1], slug: plan });
     else if (zk) {
       a.href = url.plans({ slug: zk[1] });
       a.textContent = `Планировки ЖК «${zk[3]}»`;
@@ -170,4 +166,12 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
   root.addEventListener('click', (e) => (e.target as Element).closest?.('[data-act]') && setTimeout(sync));
   addEventListener('pageshow', (e) => e.persisted && render());
   void fetchData(); // счётчики вкладок и «Пусто» — до загрузки этого модуля (shared.ts t29)
+}
+
+/** Слаг планировки снимка ♡, если она есть в каталоге его ЖК: fp `{zhk}-{slug}` (зеркальная — с «-m») */
+export function planOf(c: Pick<ClientCatalog, 'dict'>, x: Pick<FavItem, 'id' | 'fp'>): string | null {
+  const zhk = x.id.slice(0, 2);
+  const fp = x.fp?.replace(/-m$/, '');
+  if (!fp?.startsWith(`${zhk}-`)) return null;
+  return c.dict.fp.some((f) => f[0] === fp) ? fp.slice(zhk.length + 1) : null;
 }

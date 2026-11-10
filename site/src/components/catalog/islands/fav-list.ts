@@ -22,7 +22,12 @@ customElements.define(
           this.res = fetch(j, { signal: AbortSignal.timeout(8000), credentials: 'same-origin' });
           this.res.catch(() => {}); // сбой покажет вид (fav--error)
         }
-        void (cmp ? import('../compare-view') : import('../fav-view'));
+        // вид и format одной волной: status → format иначе шёл бы ещё одним кругом сети (fav-format.ts)
+        if (cmp) void import('../compare-view');
+        else {
+          void import('../fav-view');
+          void import('../fav-format');
+        }
       }
       const m = cmp ? import('../compare') : import('../fav');
       void m.then((x) => x.start(this));

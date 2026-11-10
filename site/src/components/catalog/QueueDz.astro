@@ -1,14 +1,20 @@
 ---
 // Dz выдачи (70 §70.2.2 п. 4, §70.3.3): корень p.disclaimer[data-disclaimer="zhk"][data-queues] — как <Disclaimer> core,
 // текст — dzOf() (= zhkText побуквенно); строки застройщиков и сданных ЖК — span[data-queues]: их удаляет движок
-// по очередям текущей выдачи (20 §20.8.3). TODO(core): <Disclaimer kind="zhk" queues lines> — см. dz.ts.
+// по очередям текущей выдачи (20 §20.8.3). С `zhk` — Dz блока ЖК (сводки, плиты T25/T26): «№ …» разрешения одним куском
+// (.nowrap, [hyphen]), чего у <Disclaimer> core пока нет. TODO(core): <Disclaimer kind="zhk" queues lines> — см. dz.ts.
 import { dzHtml, dzOf } from './dz';
+import { queuesOf } from '../layout/chrome-data';
+import type { ProjectId } from '~/types/catalog';
 
 interface Props {
-  queues: readonly string[];
+  /** Очереди выдачи; или `zhk` — все очереди ЖК (= <Disclaimer kind="zhk" zhk> core, текст тот же — тест dz) */
+  queues?: readonly string[];
+  zhk?: ProjectId;
   class?: string;
 }
-const { queues, class: cls } = Astro.props;
+const { zhk, class: cls } = Astro.props;
+const queues = Astro.props.queues ?? (zhk ? queuesOf(zhk).map((q) => q.id) : []);
 ---
 
 <p

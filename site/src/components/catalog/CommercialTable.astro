@@ -1,10 +1,12 @@
 ---
 // Блок T25 «Помещения в продаже» (20 §20.18, 30 §30.9.3, D24): сводка по ЖК («{n} помещений · {м²} · от X с НДС»)
-// → таблица по ЖК (tbody на ЖК, внутри — по цене): № и назначение (sticky < 37.5em) · цена с НДС (вторая,
-// 30 §30.7.5) · м² · ₽/м² · потолок · вход · мокрая точка · кВт · статус · [Обсудить] → #zayavka {unit} → Dz ЖК + Dp.
+// → таблица по ЖК (tbody на ЖК, внутри — по цене), столбцы — порядок 20 §20.18: № и корпус, назначение · м² · потолок ·
+// вход · мокрая точка · кВт · цена с НДС · ₽/м² · статус · [Обсудить] → #zayavka {unit} → Dz ЖК + Dp (ревью r2 spec P2-8).
 // Цена и ₽/м² — [data-price][data-queue], счётчик — [data-count][data-queue]: Dz тех же очередей — в этой же section.
 // < 64em строки — карточки (№ и назначение · [Обсудить] · цена с НДС · м² · ₽/м² · остальное с подписями CSS, 37.5–64em
-// — по две в ряд): ни обреза чисел, ни заявки в 10-м столбце за прокруткой (ревью r1 design P1-8, P2-8); ≥ 64em — таблица.
+// — по две в ряд; порядок карточки — order в CSS): ни обреза чисел, ни заявки в 10-м столбце за прокруткой (ревью r1
+// design P1-8, P2-8); ≥ 64em — таблица. Значения ячеек — set:text: без пробелов вокруг числа (единицы карточки — ::after,
+// двойной пробел «30 609 280  ₽», ревью r2 design P2-4).
 import { premisesOf } from '~/lib/catalog/indexes';
 import { area, formatNumber, fromMln } from '~/lib/format';
 import { plural, pluralForm } from '~/lib/plural';
@@ -12,6 +14,7 @@ import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import { ZHK_ORDER } from '../layout/chrome-data';
 import Disclaimer from '../ui/Disclaimer.astro';
+import QueueDz from './QueueDz.astro';
 import type { PremisesView } from '~/types/catalog';
 
 const all = premisesOf();
@@ -68,13 +71,7 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
           <tr>
             <th scope="col">Помещение</th>
             <th scope="col" class="cat-table__n">
-              Цена с&nbsp;НДС, ₽
-            </th>
-            <th scope="col" class="cat-table__n">
               Площадь, м²
-            </th>
-            <th scope="col" class="cat-table__n">
-              ₽/м²
             </th>
             <th scope="col" class="cat-table__n">
               Потолок, м
@@ -83,6 +80,12 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
             <th scope="col">Мокрая точка</th>
             <th scope="col" class="cat-table__n">
               Мощность, кВт
+            </th>
+            <th scope="col" class="cat-table__n">
+              Цена с&nbsp;НДС, ₽
+            </th>
+            <th scope="col" class="cat-table__n">
+              ₽/м²
             </th>
             <th scope="col">Статус</th>
             <th scope="col">
@@ -103,18 +106,14 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
                   <span class="comm__u">{tp(unit(p))}</span>
                   <span class="comm__use">{tp(purposes(p))}</span>
                 </th>
-                <td class="cat-table__n comm__price" data-price data-queue={p.queue.id}>
-                  {formatNumber(p.price)}
-                </td>
-                <td class="cat-table__n comm__a">{formatNumber(p.area)}</td>
-                <td class="cat-table__n comm__ppm" data-price data-queue={p.queue.id}>
-                  {formatNumber(p.ppm)}
-                </td>
-                <td class="cat-table__n comm__x comm__ceil">{dec1(p.ceiling)}</td>
-                <td class="comm__x comm__in">{p.entrance === 'street' ? 'с улицы' : 'с улицы и со двора'}</td>
-                <td class="comm__x comm__wet">{p.wetPoint ? 'есть' : 'нет'}</td>
-                <td class="cat-table__n comm__x comm__kw">{p.powerKw}</td>
-                <td class="comm__x comm__st">{p.status === 'reserved' ? 'Забронировано' : 'Свободно'}</td>
+                <td class="cat-table__n comm__a" set:text={formatNumber(p.area)} />
+                <td class="cat-table__n comm__x comm__ceil" set:text={dec1(p.ceiling)} />
+                <td class="comm__x comm__in" set:text={p.entrance === 'street' ? 'с улицы' : 'с улицы и со двора'} />
+                <td class="comm__x comm__wet" set:text={p.wetPoint ? 'есть' : 'нет'} />
+                <td class="cat-table__n comm__x comm__kw" set:text={String(p.powerKw)} />
+                <td class="cat-table__n comm__price" data-price data-queue={p.queue.id} set:text={formatNumber(p.price)} />
+                <td class="cat-table__n comm__ppm" data-price data-queue={p.queue.id} set:text={formatNumber(p.ppm)} />
+                <td class="comm__x comm__st" set:text={p.status === 'reserved' ? 'Забронировано' : 'Свободно'} />
                 <td class="comm__act">
                   <a
                     class="btn btn--secondary btn--s"
@@ -134,7 +133,7 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
     </div>
     <div class="cat-sec__legal">
       {groups.map((g) => (
-        <Disclaimer kind="zhk" zhk={g.id} />
+        <QueueDz zhk={g.id} />
       ))}
       <Disclaimer kind="price" variant="short" />
     </div>

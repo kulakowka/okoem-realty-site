@@ -49,6 +49,13 @@
     font: 400 var(--fs-body) / var(--lh-body) var(--font-sans);
     text-wrap: pretty;
   }
+  /* < 600 лид Text hero (T25) — мельче H1 по площади: LCP-узел — h1 (D113), а не лид (ревью r2 spec P2-7) */
+  @media (width < 37.5em) {
+    .cat-hero--text .cat-hero__lede {
+      font-size: var(--fs-sm);
+      line-height: var(--lh-sm);
+    }
+  }
   /* Вкладки T29 «Квартиры {n} · Сравнение {m}» (20 §20.21) — вид <Tabs> кита (30 §30.7.2): полоса 2 px pine-700 у
      текущей, одна строка и на 320; место под число — всегда (CLS 0 при записи счётчика) */
   .fav-tabs ul {
@@ -87,6 +94,18 @@
     .cat-hero__legal {
       grid-template-columns: repeat(2, minmax(0, 40em));
       gap: var(--space-6);
+    }
+  }
+  /* ≥ 80em Dz — 8/12 в две колонки по мере (≈ 45 знаков), Dp — 4/12: шесть строк застройщиков T15/T16 становятся
+     тремя, цены выдачи ближе к 1Э (ревью r2 design P2-2); строка — не длиннее меры кита */
+  @media (width >= 80em) {
+    .cat-hero:not(.cat-hero--text) .cat-hero__legal {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+    .cat-hero:not(.cat-hero--text) .cat-hero__legal > [data-disclaimer='zhk'] {
+      max-inline-size: none;
+      column-gap: var(--space-6);
+      columns: 2;
     }
   }
 }

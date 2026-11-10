@@ -14,6 +14,7 @@ import type { CardData } from './card';
 import { hasIcon } from '../ui/icons';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
+import { crumbLabel, landingLinks } from './page';
 
 interface Props {
   mode: 'fav' | 'cmp';
@@ -27,6 +28,7 @@ interface Props {
 const { mode, json, proto, queues } = Astro.props;
 const cmp = mode === 'cmp';
 const ic = (name: string) => hasIcon(name);
+const picks = cmp ? [] : landingLinks('T16');
 ---
 
 <fav-list class:list={['fav', 'container', cmp && 'cmp']} data-load="idle" data-json={json} mode={cmp ? 'cmp' : undefined}>
@@ -129,6 +131,23 @@ const ic = (name: string) => hasIcon(name);
     <a class="btn btn--secondary" href={url.kvartiry()}>
       Выбрать квартиру
     </a>
+    {/* маршруты дальше — подборки T16 (ревью r2 design P2-9): пустой список не тупик */}
+    {!cmp && picks.length > 0 && (
+      <nav class="fav__picks" aria-labelledby="fav-picks">
+        <h2 class="fav__picks-h" id="fav-picks">
+          Подборки
+        </h2>
+        <ul class="cat-chips" role="list">
+          {picks.map((l) => (
+            <li>
+              <a class="chip" href={l.path}>
+                {tp(crumbLabel(l.facet))}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )}
   </div>
   <div class="fav__nostore">
     <Icon name="info" />

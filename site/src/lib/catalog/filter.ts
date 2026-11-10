@@ -29,6 +29,8 @@ export interface FilterState {
   korpus: number[];
   /** roomsLegal: 0 — студия, 4 — «4+» */
   rooms: number[];
+  /** Спальни (резерв query 20 §20.8.2, ссылка квиза «Ещё N в каталоге», 80 §80.10): 4 — «4+»; группы в форме нет */
+  bedrooms: number[];
   /** Только евроформат */
   euro: boolean;
   /** ₽ */
@@ -56,6 +58,7 @@ export const EMPTY: Readonly<FilterState> = Object.freeze({
   zhk: [],
   korpus: [],
   rooms: [],
+  bedrooms: [],
   euro: false,
   price: {},
   area: {},
@@ -75,11 +78,21 @@ export const EMPTY: Readonly<FilterState> = Object.freeze({
 
 export const state = (s: Partial<FilterState> = {}): FilterState => ({ ...structuredClone(EMPTY), ...s });
 
+/**
+ * Шаг грамматики диапазонов (lib/query.ts): цена — 0,1 млн ₽, площадь и этаж — 1. Ввод шторки округляется «от» —
+ * вниз, «до» — вверх (sheet.ts), запись в URL — так же (url-state): «Показать N» = выдача по адресу (ревью r2 spec
+ * P2-1). Точный пресет («до 18,75 млн ₽» семейной) шаг 0,1 огрубляет до 18,8 — два знака в грамматике цены — у core
+ */
+export const STEP = { price: 1e5, area: 1, floor: 1 } as const;
+export const down = (x: number, step: number) => Math.round(Math.floor(x / step + 1e-9) * step);
+export const up = (x: number, step: number) => Math.round(Math.ceil(x / step - 1e-9) * step);
+
 /** Группа фильтра — единица «ИЛИ внутри»: для фасетов и чипов «Применённые» */
 export const GROUPS = [
   'zhk',
   'korpus',
   'rooms',
+  'bedrooms',
   'euro',
   'price',
   'area',
@@ -101,6 +114,7 @@ export interface Compiled {
   zhk: ReadonlySet<ProjectId>;
   korpus: ReadonlySet<number>;
   rooms: ReadonlySet<number>;
+  bedrooms: ReadonlySet<number>;
   ready: ReadonlySet<string>;
   levels: ReadonlySet<number>;
   finish: number;
@@ -120,6 +134,7 @@ export function compile(s: FilterState, promos: readonly string[]): Compiled {
     zhk: new Set(s.zhk),
     korpus: new Set(s.korpus),
     rooms: new Set(s.rooms),
+    bedrooms: new Set(s.bedrooms),
     ready: new Set(s.ready),
     levels: new Set(s.levels),
     finish: mask(s.finish.map((f) => FINISH_BIT[f])),
@@ -145,6 +160,8 @@ export function pass(it: Item, c: Compiled, g: Group): boolean {
       return !c.korpus.size || c.korpus.has(it.korpus);
     case 'rooms':
       return !c.rooms.size || c.rooms.has(roomsKey(it));
+    case 'bedrooms':
+      return !c.bedrooms.size || c.bedrooms.has(Math.min(it.bedrooms, 4));
     case 'euro':
       return !s.euro || it.euro;
     case 'price':

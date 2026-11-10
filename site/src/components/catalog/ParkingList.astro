@@ -13,6 +13,7 @@ import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import { ZHK, queuesOf } from '../layout/chrome-data';
 import Disclaimer from '../ui/Disclaimer.astro';
+import QueueDz from './QueueDz.astro';
 import Icon from '../ui/Icon.astro';
 import { hasIcon } from '../ui/icons';
 
@@ -112,7 +113,7 @@ const ctx = (name: string, id: string) => JSON.stringify({ zhk: id, label: `Ма
                 )}
               </dl>
             )}
-            <Disclaimer kind="zhk" zhk={c.z.id} />
+            <QueueDz zhk={c.z.id} />
             {/* [Получить список] — последней строкой плиты: у всех плит на одной линии */}
             {!c.presale && (
               <a

@@ -13,6 +13,7 @@ import { TIP, url, type Tip } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import { ZHK, zhkById } from '../layout/chrome-data';
 import Disclaimer from '../ui/Disclaimer.astro';
+import QueueDz from './QueueDz.astro';
 import Icon from '../ui/Icon.astro';
 import FinalBlock from './FinalBlock.astro';
 import PlanCard from '../lot/PlanCard.astro';
@@ -162,7 +163,7 @@ for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' 
         ))}
       </div>
       <div class="cat-sec__legal">
-        <Disclaimer kind="zhk" zhk={z.id} />
+        <QueueDz zhk={z.id} />
         <Disclaimer kind="price" variant="short" />
       </div>
     </div>
@@ -214,7 +215,7 @@ for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' 
       </div>
       <div class="cat-sec__legal">
         {compare.map((r) => (
-          <Disclaimer kind="zhk" zhk={r.z.id} />
+          <QueueDz zhk={r.z.id} />
         ))}
         <Disclaimer kind="price" variant="short" />
       </div>

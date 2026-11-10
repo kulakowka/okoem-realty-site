@@ -79,10 +79,15 @@ export const dzText = (d: Dz) =>
 // ── HTML строк (set:html: пробелы и разделители — ровно как в тексте, форматтер разметки их не трогает) ──
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/**
+ * Номер разрешения «№ 50-00-000103-2025» — одним куском (.nowrap): иначе строка рвётся на дефисе ([hyphen], ревью r2
+ * spec P1-2). Текст тот же, что у zhkText (тест побуквенный), меняется только разметка
+ */
+const text = (s: string) => esc(s).replace(/№[\s\u00a0][\d-]+/gu, (m) => `<span class="nowrap">${m}</span>`);
 /** Внешняя ссылка — как ExtLink core (70 §70.2.2 п. 5): noopener, новая вкладка, vh-пояснение, без пробелов внутри */
 const link = (p: { href: string; text: string }) =>
   `<a href="${esc(p.href)}" rel="noopener" target="_blank">${esc(p.text)}<span class="vh"> (откроется в новой вкладке)</span></a>`;
-const parts = (ps: readonly Part[]) => ps.map((p) => (typeof p === 'string' ? esc(p) : link(p))).join('');
+const parts = (ps: readonly Part[]) => ps.map((p) => (typeof p === 'string' ? text(p) : link(p))).join('');
 
 /** Содержимое p.disclaimer: строки — span.dz-g / span.dz-i с data-queues */
 export function dzHtml(d: Dz): string {
@@ -91,7 +96,7 @@ export function dzHtml(d: Dz): string {
     .map(
       (g) =>
         `<span class="dz-g" data-queues="${g.queues.join(' ')}">${esc(g.head)}${g.items
-          .map((i) => `<span class="dz-i" data-queues="${i.queues.join(' ')}">${esc(i.text)}</span>`)
+          .map((i) => `<span class="dz-i" data-queues="${i.queues.join(' ')}">${text(i.text)}</span>`)
           .join('')}${parts(g.tail)}</span>`,
     )
     .join('');

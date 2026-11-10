@@ -91,7 +91,7 @@ export const viewOf = (id: string): LotView => {
   return v;
 };
 
-const landingLinks = (t: 'T05' | 'T16', zhk?: ProjectId): LandingLink[] =>
+export const landingLinks = (t: 'T05' | 'T16', zhk?: ProjectId): LandingLink[] =>
   published()
     .filter((p) => p.t === t && (!zhk || p.ctx.zhk === zhk))
     .map((p) => ({ path: p.path, facet: String(p.ctx.facet), label: p.label, zhk: p.ctx.zhk }));
@@ -191,13 +191,14 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
     o: ordered(found, round, PAGE / ZHK_ROUND.length).map((it) => it.i),
   };
   const withReserved = select(scope, { ...s, reserved: true }, PROMOS);
-  // ТХ области, которых нет в выдаче квартир (kind в форме — резерв, 20 §20.8.2): ссылка на группу малого остатка ЖК
+  // ТХ области, которых нет в выдаче квартир (kind в форме — резерв, 20 §20.8.2): посадочная таунхаусов ЖК (T05t), если
+  // опубликована, иначе — выдача ЖК (там ТХ — группой малого остатка); без межстраничного якоря вне §7.3 Д
   const houses =
     s.kind === 'flat' && !small
       ? [...new Set(saleTh.map((it) => it.zhk))].flatMap((id) => {
           const zz = zhkById(id);
           const n = saleTh.filter((it) => it.zhk === id).length;
-          return zz && n ? [{ n, zhk: zz, href: `${url.catalog(zz)}#g-taunhausy` }] : [];
+          return zz && n ? [{ n, zhk: zz, href: ifPublished(url.townhouses(zz)) ?? url.catalog(zz) }] : [];
         })
       : [];
   return {

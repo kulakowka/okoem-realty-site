@@ -7,7 +7,8 @@ import { loadCatalog } from './load.ts';
 import { badgesFor, lotSlots, slotLotOf } from './status.ts';
 import { rowBadges, rowCard, type CardCfg } from '../../components/catalog/cards.ts';
 import * as data from '../../types/catalog.ts';
-import { FEATURES, FINISH_IDS, PROJECT_IDS, VIEW_IDS, FEATURE_BIT, VIEW_BIT, decode } from './view.ts';
+import { FEATURES, FINISH_IDS, PROJECT_IDS, VIEW_IDS, FEATURE_BIT, VIEW_BIT, decode, glue } from './view.ts';
+import { fixHyphens } from '../../../scripts/postbuild.mjs';
 
 const cat = loadCatalog(legendAt(ANCHOR));
 const c = clientCatalog(cat);
@@ -68,5 +69,14 @@ describe('карточка строки = SSR', () => {
   });
   it('слоты rowCard = lotSlots(slotLotOf(LotView))', () => {
     for (const it of items) expect(rowCard(c, it, fb).slots, it.id).toEqual(lotSlots(slotLotOf(lotView(it.id, cat))));
+  });
+});
+
+describe('glue (строка карточки)', () => {
+  it('«·» не начинает строку; неразрывный дефис — обычный + U+2060, postbuild не добавляет узлов в заголовок-ссылку', () => {
+    const t = glue('2\u2011комнатная (евро\u20113) · 64,8 м²');
+    expect(t).toBe('2-\u2060комнатная (евро-\u20603)\u00a0· 64,8 м²');
+    const h = `<html><body><h3><a href="/">${t}</a></h3></body></html>`;
+    expect(fixHyphens(h)).toBe(h);
   });
 });

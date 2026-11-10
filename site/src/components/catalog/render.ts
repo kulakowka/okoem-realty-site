@@ -1,8 +1,10 @@
 // Вид выдачи <lot-filter> (20 §20.8.1–20.8.4): карточки (клон <template id="tpl-lot-tile">, ≤ 24 за кадр), квиз —
 // 9-я ячейка, «Найдено {n}», «Показано {k} из {n}», «Применённые», полоса (группа задана — инверсия и счётчик, пресет
 // посадочной тоже), «Пусто» с ослаблениями, строки Dz по очередям выдачи (движок только удаляет строки, 20 §20.8.3).
-// Перерисовка без ввода (заход с ?, возврат «Показано») строки Dz не трогает: сдвиг hero без ввода — это CLS (T15q,
-// ревью r1 perf P0-1); их снимет первая перерисовка по вводу. Чанк — с первой перерисовкой или «Показать ещё».
+// Перерисовка без ввода (заход с ?, возврат «Показано») снимает лишние строки Dz сразу, но абзац Dz держит прежнюю
+// высоту (min-block-size) до первого ввода: сдвиг hero без ввода — это CLS (T15q, ревью r2 spec P2-2). Пока открыт
+// поповер или шторка, строки Dz не трогаем — полоса с поповером не уезжает из-под пальца (ревью r2 design P1-2), их
+// снимает закрытие. Чанк — с первой перерисовкой или «Показать ещё».
 import { yieldToMain } from './data';
 import { relax, type Group } from '~/lib/catalog/filter';
 import { cardNode, keepY, listIds } from './cards';
@@ -66,7 +68,7 @@ export async function render(c: Ctx, append = false, auto = false) {
     c.param('empty_result', { q: c.url() });
   }
   chips(c);
-  if (!auto) dz(c, all);
+  dz(c, auto, all);
   // «Ещё 2 таунхауса — в ЖК …» — про выдачу SSR; с фильтрами (ЖК, комнаты…) подсказка уже не о ней
   const th = root.querySelector<HTMLElement>('.flt-th');
   if (th) th.hidden = !c.pristine();
@@ -84,7 +86,18 @@ export async function render(c: Ctx, append = false, auto = false) {
   // «Показано» больше страницы — позиция перед уходом; возврат без bfcache (заход с «?») — позиция после дорисовки
   if (c.shown > PAGE) keepY();
   if (back && before) back.restoreY(before);
+  // «Показать ещё»: фокус — на первую новую карточку (кнопка уехала на 24 карточки вниз, 2.4.3), «Показано k из n» —
+  // живая область (ревью r2 design P2-7)
+  if (append && !auto) focusFirst(list, from);
   root.dispatchEvent(new Event('lot-filter:render'));
+}
+
+/** Первая карточка пачки «Ещё» (с индекса `from` среди карточек) — в фокус без прокрутки */
+export function focusFirst(list: HTMLElement, from: number) {
+  const li = list.querySelectorAll<HTMLElement>('.cat-results__li')[from];
+  if (!li) return;
+  li.tabIndex = -1;
+  li.focus({ preventScroll: true });
 }
 
 // ── «Применённые», полоса, «Пусто» ──
@@ -154,8 +167,31 @@ function emptyState(c: Ctx) {
   if (cb) cb.dataset.ctx = JSON.stringify({ label: `Подбор: ${active.map((g) => label(c, g)).join(', ')}` });
 }
 
-/** Строки Dz HeroUi — только очередей выдачи; пустая выдача — все строки пресета (цены hero остаются) */
-function dz(c: Ctx, all: readonly { id: string }[]) {
-  const p = document.querySelector('.cat-hero [data-disclaimer="zhk"]');
-  if (p) pruneDz(p, new Set(all.map((it) => c.cfg.q[buildingOf(it.id)] ?? '')));
+let dzLater = false;
+/**
+ * Строки Dz HeroUi — только очередей выдачи; пустая выдача — все строки пресета (цены hero остаются). auto (без
+ * ввода) — блок держит высоту до первого ввода; открыт поповер или шторка — после закрытия
+ */
+function dz(c: Ctx, auto: boolean, all: readonly { id: string }[] = c.results()) {
+  const p = document.querySelector<HTMLElement>('.cat-hero [data-disclaimer="zhk"]');
+  if (!p) return;
+  const sheet = c.root.querySelector('dialog') as HTMLDialogElement;
+  if (sheet.open) {
+    if (!dzLater) {
+      dzLater = true;
+      sheet.addEventListener(
+        'close',
+        () => {
+          dzLater = false;
+          dz(c, false);
+        },
+        { once: true },
+      );
+    }
+    return;
+  }
+  // высоту держит сам абзац Dz (новый узел pruneDz): Dp рядом с ним и блоки ниже не сдвигаются
+  const h = p.getBoundingClientRect().height;
+  const d = pruneDz(p, new Set(all.map((it) => c.cfg.q[buildingOf(it.id)] ?? ''))) as HTMLElement;
+  if (auto) d.style.minBlockSize = `${h}px`;
 }

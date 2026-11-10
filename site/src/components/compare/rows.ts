@@ -128,13 +128,3 @@ export function rows(c: ClientCatalog, d: CmpData, idx: readonly number[]): CmpR
     row('Статус', (l) => (l.sl.status === 'reserved' ? 'Забронирована' : 'Свободна')),
   ];
 }
-
-/** «Только различия»: ячейки, отличные от значения большинства строки; большинства нет (все разные) — ни одной */
-export function oddCells(cells: readonly string[]): boolean[] {
-  const n = new Map<string, number>();
-  for (const v of cells) n.set(v, (n.get(v) ?? 0) + 1);
-  const top = Math.max(...n.values());
-  const mode = [...n].filter(([, k]) => k === top);
-  if (top < 2 || mode.length > 1) return cells.map(() => false);
-  return cells.map((v) => v !== mode[0]?.[0]);
-}

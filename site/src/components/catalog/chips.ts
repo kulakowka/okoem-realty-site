@@ -34,6 +34,13 @@ export function groupText(s: FilterState, g: Group): string | null {
   switch (g) {
     case 'rooms':
       return s.rooms.length ? roomsText(s.rooms) : null;
+    case 'bedrooms':
+      return s.bedrooms.length
+        ? `Спальни: ${[...s.bedrooms]
+            .sort((x, y) => x - y)
+            .map((x) => (x >= 4 ? '4+' : String(x)))
+            .join(', ')}`
+        : null;
     case 'euro':
       return s.euro ? 'Евроформат' : null;
     case 'price':

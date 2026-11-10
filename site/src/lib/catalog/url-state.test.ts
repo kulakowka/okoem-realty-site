@@ -21,6 +21,18 @@ describe('query ↔ состояние', () => {
     expect(fromSearch('?feat=two-baths').feat).toEqual(['twoBaths']);
     expect(fromSearch('?price=abc&rooms=9').rooms).toEqual([]);
   });
+  it('диапазоны по шагу грамматики: «от» — вниз, «до» — вверх (выдача по адресу не уже обещанной)', () => {
+    expect(search(state({ price: { min: 12_350_000, max: 18_750_000 } }))).toBe('price=12.3-18.8');
+    expect(search(state({ area: { min: 45.5, max: 60.2 } }))).toBe('area=45-61');
+    expect(search(state({ price: { min: 10_000_000 } }))).toBe('price=10-');
+  });
+  it('спальни из квиза (80 §80.10): bedrooms ↔ состояние, группа активна и сбрасывается', () => {
+    const s = fromSearch('?bedrooms=2&price=14-18&ready=2027');
+    expect([s.bedrooms, s.price, s.ready]).toEqual([[2], { min: 14e6, max: 18e6 }, ['2027']]);
+    expect(search(s)).toBe('bedrooms=2&price=14-18&ready=2027');
+    expect(activeGroups(s)).toContain('bedrooms');
+    expect(clearGroup(s, 'bedrooms').bedrooms).toEqual([]);
+  });
   it('этаж «от» без «до» пишется полным диапазоном грамматики', () => {
     expect(search(state({ floor: { min: 3 } }))).toBe('etazh=3-99');
   });

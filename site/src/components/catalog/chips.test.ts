@@ -21,6 +21,7 @@ describe('подписи групп', () => {
     expect(groupText(state({ notFirst: true }), 'floor')).toBe('Не первый');
     expect(groupText(state({ euro: true, reserved: true }), 'euro')).toBe('Евроформат');
     expect(groupText(state({ reserved: true }), 'reserved')).toBe('С бронью');
+    expect(groupText(state({ bedrooms: [4, 2] }), 'bedrooms')).toBe('Спальни: 2, 4+');
     expect(groupText(state(), 'price')).toBeNull();
     expect(groupText(state({ zhk: ['tz'] }), 'zhk')).toBeNull();
   });

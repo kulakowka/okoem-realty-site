@@ -26,7 +26,13 @@
   @media (width < 37.5em) {
     .cat-results__li:nth-child(n + 5):not(.fav__i) {
       content-visibility: auto;
-      contain-intrinsic-size: auto 148px;
+      contain-intrinsic-size: auto 160px;
+    }
+  }
+  /* < 390 строка чаще в две строки названия и с бейджем под ценой: 168–200 (ревью r2 perf P2-1) */
+  @media (width < 24.375em) {
+    .cat-results__li:nth-child(n + 5):not(.fav__i) {
+      contain-intrinsic-size: auto 176px;
     }
   }
   @media (width >= 37.5em) {
@@ -76,7 +82,9 @@
     .cat-results .lot-card--tile .lot-card__price {
       font: 600 1.125rem/1.5rem var(--font-sans);
     }
+    /* order 2 — после бейджа (он под ценой, ниже) */
     .cat-results .lot-card--tile :is(.lot-card__place, .lot-card__keys, .lot-card__view) {
+      order: 2;
       margin: 0;
       line-height: 1.125rem;
       text-wrap: balance;
@@ -85,9 +93,13 @@
       inset: var(--space-1) var(--space-1) auto auto;
       border-color: transparent;
     }
+    /* бейдж — строкой под ценой в колонке текста, а не поверх плана: «−5 % · до 01.03.2027» (146 px) шире плана и
+       закрывал название (ревью r2 design P1-1). order — только вид: в DOM он до заголовка, как у плитки */
     .cat-results .lot-card--tile .lot-card__badges {
-      inset: var(--space-4) auto auto var(--space-4);
-      max-inline-size: 104px;
+      position: static;
+      order: 1;
+      max-inline-size: none;
+      margin-block: var(--space-1) var(--space-1);
     }
     .cat-results .lot-card--tile .lot-card__badges > * + * {
       display: none;
@@ -100,9 +112,6 @@
     .cat-results .lot-card--tile .lot-card__plan {
       inline-size: 88px;
       block-size: 77px;
-    }
-    .cat-results .lot-card--tile .lot-card__badges {
-      max-inline-size: 80px;
     }
   }
   @media (width >= 37.5em) {
@@ -393,9 +402,10 @@
   }
 
   /* ── «Найдено {n}» + сортировка, «Применённые», ошибка JSON ── */
-  /* один ряд 44 (20 §20.8.1): «Найдено {n}» не переносится, сортировка отдаёт ширину (select сжимается с многоточием)
-     — ряд не шире контейнера ни на одной ширине (ревью r1 P0: 390–412 давали scrollWidth 413). < 390 — сортировка в
-     шторке; на 390 «Найдено 625 квартир» 16/600 и «Сначала дешевле» помещаются целиком */
+  /* один ряд 44 (20 §20.8.1): «Найдено {n}» не переносится, сортировка отдаёт ширину (select по выбранному пункту) —
+     ряд не шире контейнера ни на одной ширине (ревью r1 P0: 390–412 давали scrollWidth 413). < 600 слово «Найдено» —
+     только для чтения с экрана: «261 квартира» под полосой фильтров читается так же, а самый длинный пункт сортировки
+     («Сначала высокие этажи», 206 px) помещается целиком от 360 (ревью r2 design P2-1); < 390 — сортировка в шторке */
   .flt-head {
     display: flex;
     align-items: center;
@@ -428,6 +438,10 @@
   .flt-sort__box {
     display: block;
   }
+  /* шеврон — по центру select 44 (у кита core inset 16 — под поле 52; ревью r2 design P2-8) */
+  .flt-sort__box svg {
+    inset-block-start: calc(50% - 10px);
+  }
   .flt-sort__box .flt-sort__sel {
     inline-size: 100%;
     min-block-size: var(--control-tap-chip);
@@ -444,6 +458,13 @@
       max-inline-size: 100%;
     }
   }
+  /* ≥ 64em ряд ниже (68 → 56): первые цены выдачи ближе к 1Э (диагностика 20 §20.8.1, ревью r2 design P2-2) */
+  @media (width >= 64em) {
+    .flt-head {
+      min-block-size: 56px;
+      padding-block: var(--space-1);
+    }
+  }
   @media (width >= 37.5em) {
     .flt-found {
       font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
@@ -458,6 +479,16 @@
   }
   .flt-g--sort {
     display: none;
+  }
+  @media (width < 37.5em) {
+    .flt-found__w {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
   @media (width < 24.375em) {
     .flt-head .flt-sort {
@@ -529,7 +560,8 @@
   .cat-below {
     margin-block: var(--space-2) var(--space-4);
   }
-  html:not(.js) :is(.flt-bar, .flt-sort, .cat-more__btn, .flt--chess, .flt-reset) {
+  /* без JS (20 §20.23): фильтры, ♡ ⇄ и квиз скрыты — работают SSR-выдача, посадочные и ссылки */
+  html:not(.js) :is(.flt-bar, .flt-sort, .cat-more__btn, .flt--chess, .flt-reset, .lot-card__act, .cat-quiz) {
     display: none;
   }
   /* Фильтр шахматки T09 (ChessFilter): строка групп над таблицей */
@@ -588,7 +620,7 @@
     content: 'Загружаем фильтры…';
     color: var(--color-text-muted);
     visibility: hidden; /* форма встаёт кадром позже открытия — строка только при долгом ожидании */
-    animation: cat-q-show 0s 300ms forwards;
+    animation: cat-q-show 0s calc(var(--dur-5) / 2) forwards;
   }
   html:not(.js) .flt-nojs {
     display: block;
@@ -630,23 +662,52 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
-  /* длинный чип (акция «Скидка на квартиры с террасой в «Тихом затоне»») переносится: шторка не шире экрана на 320 */
+  /* длинный чип (акция «Скидка на квартиры с террасой в «Тихом затоне»») переносится: шторка не шире экрана на 320;
+     слева — место под ✓ (ниже) */
   .flt-g__chips .flt-chip {
     gap: var(--space-2);
     max-inline-size: 100%;
     padding-block: var(--space-2);
+    padding-inline-start: var(--space-3);
     white-space: normal;
     text-align: start;
   }
-  /* галочка выбранного — CSS (30 §30.7.2), без узла иконки */
-  .flt-chip:has(:checked)::before {
+  /* недоступный чип (ноль фасета или сбой JSON — aria-disabled) выглядит недоступным: тап по нему ничего не делает
+     (ревью r2 design P2-3); вид — как .chip--zero кита */
+  .flt-chip:has(> input[aria-disabled='true']):not(:has(:checked)) {
+    border-color: var(--chalk-300);
+    color: var(--stone-700);
+  }
+  /* группы шторки ниже её первого экрана — content-visibility: кадр вставки формы не считает стиль и раскладку
+     скрытого (LoAF открытия ≤ 50, ревью r2 perf P1-1); тело шторки прокручивается — группы считаются по мере показа */
+  .flt-sheet:modal .flt-form > .flt-g:nth-of-type(n + 5) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 152px;
+  }
+  /* галочка выбранного — CSS (30 §30.7.2), без узла иконки; место под неё есть всегда (40 §40.7.1: opacity и scale) —
+     выбор не расширяет чип и не перестраивает ряд под пальцем (поповер ≥ 64em, ревью r2 design P1-2) */
+  .flt-chip::before {
     content: '';
+    flex: none;
     inline-size: 10px;
     block-size: 5px;
     margin-block-start: -3px;
     border-block-end: 2px solid currentColor;
     border-inline-start: 2px solid currentColor;
+    opacity: 0;
     rotate: -45deg;
+    scale: 0.6;
+  }
+  .flt-chip:has(:checked)::before {
+    opacity: 1;
+    scale: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .flt-chip::before {
+      transition:
+        opacity var(--dur-1) var(--ease-out),
+        scale var(--dur-1) var(--ease-out);
+    }
   }
   .flt-chip > span::before {
     content: '·\00a0' / '';
@@ -1122,9 +1183,61 @@
   .fav__skel > span {
     block-size: 136px;
   }
+  /* скелетон — по виду списка: строки 180 (≥ 64em — в две колонки); сравнение — колонки таблицы */
   @media (width >= 37.5em) {
     .fav__skel > span {
+      block-size: 180px;
+    }
+    .cmp .fav__skel > span {
       block-size: 400px;
+    }
+    .fav__box .fav__skel {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (width >= 64em) {
+    .fav__box .fav__skel {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  /* ≥ 600 избранное — список строками (план 168 × 147 слева, текст справа; ≥ 64em — две колонки): сохранённое
+     читается списком, а не витриной, и план карточки клиента (≈ 20 тыс. px²) меньше Dp hero — LCP-узел не зависит от
+     JS (ревью r2 perf P1-2). < 600 — та же строка выдачи (выше) */
+  @media (width >= 37.5em) {
+    .fav__list.cat-results {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .fav__list .lot-card--tile {
+      grid-template-columns: 168px minmax(0, 1fr);
+      column-gap: var(--space-5);
+    }
+    .fav__list .lot-card--tile > :not(.lot-card__plan, .lot-card__act) {
+      grid-column: 2;
+    }
+    .fav__list .lot-card--tile .lot-card__plan {
+      grid-row: 1 / span 9;
+      inline-size: 168px;
+      block-size: 147px;
+      margin: 0;
+      padding: var(--space-2);
+      object-position: center;
+    }
+    .fav__list .lot-card--tile .lot-card__h {
+      padding-inline-end: 52px;
+    }
+    .fav__list .lot-card--tile .lot-card__badges {
+      position: static;
+      order: 1;
+      max-inline-size: none;
+      margin-block: var(--space-2) 0;
+    }
+    .fav__list .lot-card--tile :is(.lot-card__place, .lot-card__view, .lot-card__keys, .lot-card__calc) {
+      order: 2;
+    }
+  }
+  @media (width >= 64em) {
+    .fav__list.cat-results {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   /* карточка + строка «Свободна · [Сравнить]»: ⇄ карточки здесь не нужен — отметка «Сравнить» под ней */
@@ -1227,6 +1340,15 @@
   .fav__nostore p + p {
     margin-block-start: calc(-1 * var(--space-3));
     color: var(--color-text-muted);
+  }
+  .fav__picks {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-start: var(--space-4);
+  }
+  .fav__picks-h {
+    margin: 0;
+    font: 600 1rem/1.5rem var(--font-sans);
   }
   .fav__heart {
     display: inline-block;
@@ -1375,10 +1497,12 @@
   .cmp--diff .cmp__r--same {
     display: none;
   }
-  /* «Только различия»: выделена ячейка, отличная от большинства в строке; все разные — без выделения (строка и так
-     осталась одна из различающихся) — ревью r1 design P2-19 */
-  .cmp--diff .cmp__d {
+  /* «Только различия»: остаются строки с различием, у каждой выделена подпись (pine-50 + 600) — одинаково при 2 и 4
+     квартирах; «нестандартную» ячейку не выделяем: при 2 квартирах её нет, при 4 она выделяла не то (ревью r2 design
+     P2-5) */
+  .cmp--diff .cmp__r > th {
     background: var(--pine-50);
+    color: var(--ink-900);
     font-weight: 600;
   }
   @media (hover: hover) and (pointer: fine) {
@@ -1441,11 +1565,12 @@
       padding-block: 0 var(--space-4);
       border-block-end-color: var(--ink-900);
     }
+    /* подпись строки — 500 13/16 stone-700 строчными: капс по 30 §30.4.3 — только eyebrow, бейджи и метка ИИ (ревью
+       r2 design P2-6) */
     .cmp__t tbody th {
       grid-column: 1 / -1;
-      font: 500 0.75rem/1rem var(--font-sans);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      color: var(--stone-700);
+      font: 500 0.8125rem/1rem var(--font-sans);
     }
     .cmp__t tbody td {
       font-size: 0.9375rem;
@@ -1458,7 +1583,7 @@
     .cmp__price {
       font-size: 1rem;
     }
-    .cmp--diff .cmp__d {
+    .cmp--diff .cmp__r > th {
       margin-inline: calc(-1 * var(--space-2));
       padding-inline: var(--space-2);
       border-radius: var(--r-control);
@@ -1511,8 +1636,22 @@
   .park__zk > article > * {
     margin: 0;
   }
+  /* имена ЖК и крупные числа плит — антиквой (30 §30.1 п. 4: «SS4 — имена ЖК, крупные цифры»; ревью r2 design P2-9):
+     сводка T25 и плиты T26 читаются витриной, а не админ-таблицей */
   :is(.comm__zk-h, .park__h) {
-    font: 600 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+    font: 400 var(--fs-price) / var(--lh-price) var(--font-serif);
+    letter-spacing: -0.005em;
+  }
+  .park__big {
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    font-variant-numeric: lining-nums;
+  }
+  /* первый блок под Text hero на узком — заголовок не крупнее H1 (LCP — h1 или Dz, D113; ревью r2 spec P2-7) */
+  @media (width < 37.5em) {
+    :is(.comm, .park) .cat-sec__h {
+      margin-block-end: var(--space-4);
+      font: 600 1rem/1.5rem var(--font-sans);
+    }
   }
   :is(.comm__zk-h, .park__h) a {
     color: inherit;
@@ -1601,9 +1740,6 @@
   }
   .park__i dd {
     margin: 0;
-  }
-  .park__big {
-    font: 600 var(--fs-price) / var(--lh-price) var(--font-sans);
   }
   .park__p {
     white-space: normal;
@@ -1703,7 +1839,7 @@
     .cmp__diff input:checked::before {
       background: HighlightText;
     }
-    .cmp--diff .cmp__d {
+    .cmp--diff .cmp__r > th {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }

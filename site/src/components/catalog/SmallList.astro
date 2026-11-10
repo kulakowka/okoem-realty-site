@@ -28,7 +28,7 @@ let k = 0;
       <ol class="cat-results" role="list">
         {g.lots.map((lot) => (
           <li class="cat-results__li">
-            <LotCardView card={cardOf(lot)} variant="tile" eager={k++ < 4} />
+            <LotCardView card={cardOf(lot)} variant="tile" first={k === 0} eager={k++ < 4} />
           </li>
         ))}
       </ol>

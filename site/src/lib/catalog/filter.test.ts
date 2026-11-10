@@ -5,7 +5,7 @@ import { ANCHOR, legendAt } from '../legend.ts';
 import { clientCatalog } from '../../../scripts/catalog/client-json.ts';
 import { lotsOf } from './indexes.ts';
 import { loadCatalog } from './load.ts';
-import { compare, roundRobin, select, state, type FilterState } from './filter.ts';
+import { STEP, compare, down, roundRobin, select, state, up, type FilterState } from './filter.ts';
 import { presetOf } from './url-state.ts';
 import { decode, type Item } from './view.ts';
 import type { ProjectId } from '../../types/catalog.ts';
@@ -57,6 +57,20 @@ describe('группы', () => {
     const euro = run({ rooms: [1], euro: true });
     expect(euro.length).toBeGreaterThan(0);
     expect(euro.every((it) => it.euro && it.rooms === 1)).toBe(true);
+  });
+  it('спальни (квиз, 80 §80.10): по спальням планировки, «4+» = 4 и больше; = Item.bedrooms строки JSON', () => {
+    const two = run({ bedrooms: [2] });
+    expect(two.length).toBeGreaterThan(0);
+    expect(two.every((it) => it.bedrooms === 2)).toBe(true);
+    expect(run({ bedrooms: [4] }).every((it) => it.bedrooms >= 4)).toBe(true);
+    const k = c.cols.indexOf('fp');
+    for (const it of items) expect(it.bedrooms).toBe(c.dict.fp[c.rows[it.i]?.[k] ?? -1]?.[4]);
+  });
+  it('шаг грамматики: «от» — вниз, «до» — вверх', () => {
+    expect([down(12_350_000, STEP.price), up(18_750_000, STEP.price), down(45.5, STEP.area), up(60.2, STEP.area)]).toEqual([
+      12_300_000, 18_800_000, 45, 61,
+    ]);
+    expect([down(12_300_000, STEP.price), up(12_300_000, STEP.price)]).toEqual([12_300_000, 12_300_000]);
   });
   it('цена, площадь, этаж — границы включительно; не первый, не последний', () => {
     const r = run({ price: { min: 15e6, max: 30e6 }, area: { min: 60 } });

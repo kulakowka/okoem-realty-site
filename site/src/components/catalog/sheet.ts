@@ -2,14 +2,14 @@
 // (ноль — aria-disabled, фокусируется), «Показать {n}» и role=status (debounce 300). Форму из <template id="tpl-filters">
 // обычно уже вставила оболочка; изменения до движка (touched) ложатся поверх состояния URL. Чанк — по открытию шторки.
 import { counts, type Counts } from '~/lib/catalog/facets';
-import { state, type FilterState, type Range } from '~/lib/catalog/filter';
+import { STEP, down, state, up, type FilterState, type Range } from '~/lib/catalog/filter';
 import type { ProjectId } from '~/types/catalog';
 import type { Ctx, Form } from './engine';
 
-/** «15,5» → 15 500 000 (цена в млн) · «60» → 60; пусто и мусор — undefined */
+/** «15,5» → 15 500 000 (цена в млн) · «45,5» → 45,5 (шаг грамматики — потом, readRange); пусто и мусор — undefined */
 export const num = (v: string, k = 1) => {
   const x = Number(v.replace(/\s/g, '').replace(',', '.'));
-  return v.trim() && Number.isFinite(x) && x >= 0 ? Math.round(x * k) : undefined;
+  return v.trim() && Number.isFinite(x) && x >= 0 ? Math.round(x * k * 100) / 100 : undefined;
 };
 const fmt = (n: number | undefined, k = 1) => (n === undefined ? '' : String(n / k).replace('.', ','));
 /** aria-disabled="true" — фокусируется, но не выбирается (ноль фасета, сбой JSON) */
@@ -61,12 +61,19 @@ export function bind(c: Ctx): Form {
     const sort = field('sort');
     if (sort) sort.value = s.sort;
   }
-  /** Диапазон «от–до»; «от» > «до» — ошибка у полей (aria-invalid + текст), значение группы не меняем */
-  const readRange = (name: string, k = 1): Range | null => {
+  /**
+   * Диапазон «от–до» по шагу грамматики: «от» — вниз, «до» — вверх, как запишет URL — «Показать N» = «Найдено N»
+   * после перехода (ревью r2 spec P2-1). Группу не трогали — как есть: точный пресет «до 18,75» не огрубляется и не
+   * уводит с посадочной. «от» > «до» — ошибка у полей (aria-invalid + текст), значение группы не меняем
+   */
+  const readRange = (name: 'price' | 'area' | 'floor', k = 1): Range | null => {
     const a = field(`${name}-min`);
     const b = field(`${name}-max`);
-    const lo = num(a?.value ?? '', k);
-    const hi = num(b?.value ?? '', k);
+    const cur = c.s[name];
+    const raw = [num(a?.value ?? '', k), num(b?.value ?? '', k)] as const;
+    const same = raw[0] === cur.min && raw[1] === cur.max;
+    const lo = raw[0] === undefined || same ? raw[0] : down(raw[0], STEP[name]);
+    const hi = raw[1] === undefined || same ? raw[1] : up(raw[1], STEP[name]);
     const bad = lo !== undefined && hi !== undefined && lo > hi;
     for (const x of [a, b]) x?.setAttribute('aria-invalid', String(bad));
     form.querySelector(`[id$="-${name}-err"]`)?.toggleAttribute('hidden', !bad);
@@ -138,7 +145,13 @@ export function bind(c: Ctx): Form {
     c.warm();
   }
   form.addEventListener('input', onInput);
-  form.addEventListener('change', onInput);
+  form.addEventListener('change', (e) => {
+    onInput(e);
+    // поле диапазона — округлённое значение состояния (его и запишет URL): «45,5» в «от площади» → «45»
+    const t = e.target as HTMLInputElement;
+    const g = /^(price|area|floor)-(?:min|max)$/.exec(t.name)?.[1] as 'price' | 'area' | 'floor' | undefined;
+    if (g && t.getAttribute('aria-invalid') !== 'true') setRange(g, c.s[g], g === 'price' ? 1e6 : 1);
+  });
   // Enter в поле цены — как «Показать»: закрыть шторку (close применит)
   form.addEventListener('submit', (e) => {
     e.preventDefault();

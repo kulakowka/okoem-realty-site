@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ZHK_ORDER, queuesOf } from '../layout/chrome-data';
 import { zhkText } from '../ui/disclaimer';
 import { getQueueLegal } from '../layout/chrome-data';
-import { dzOf, dzText, partsText } from './dz';
+import { dzHtml, dzOf, dzText, partsText } from './dz';
 
 const ALL = ZHK_ORDER.flatMap((z) => queuesOf(z).map((q) => q.id));
 /** Все непустые подмножества (порядок ZHK_ORDER) */
@@ -21,5 +21,20 @@ describe('Dz строками', () => {
       ['tz-1 tz-2', 'oy-1'],
       ['sl-1', 'sg-1'],
     ]);
+  });
+  it('номер разрешения «№ …» — одним куском (.nowrap), текст HTML = текст Dz', () => {
+    for (const ids of [['tz-1', 'oy-1', 'sl-1', 'sg-1'], ['sg-1', 'sg-2'], ['sl-1']]) {
+      const d = dzOf(ids);
+      const html = dzHtml(d);
+      const nums = [...dzText(d).matchAll(/№[\s\u00a0][\d-]+/gu)].map((m) => m[0]);
+      expect(nums.length, ids.join(' ')).toBeGreaterThan(0);
+      for (const n of nums) expect(html).toContain(`<span class="nowrap">${n}</span>`);
+      const plain = html
+        .replace(/<span class="vh">[^<]*<\/span>/g, '')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&quot;/g, '"')
+        .replace(/&amp;/g, '&');
+      expect(plain).toBe(dzText(d));
+    }
   });
 });
