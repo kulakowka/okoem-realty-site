@@ -7,7 +7,7 @@
 // === null`. [vt] — 1440, `no-preference`: клик по ZhkCard T01 → T03 — viewTransition ≠ null, без ошибок консоли.
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { eachTemplate, need, only, run, visit } from './helpers.ts';
+import { eachTemplate, need, only, requirePage, run, visit } from './helpers.ts';
 
 test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440'));
 
@@ -194,6 +194,7 @@ test.describe('[motion-reduce] действия (40 §40.12 п. 4)', () => {
     await page.addInitScript(motionLog);
     await visit(page, 'T01');
     const card = await need(page, 'main a[href^="/zhk/"][href$="/"]:not([href="/zhk/"])', 'нет карточки ЖК на главной');
+    await requirePage(page, (await card.getAttribute('href'))!); // T03 цели нет в сборке — по сдаче (заглушка «/» в main)
     await Promise.all([page.waitForURL(/\/zhk\/[a-z-]+\/$/), card.click()]);
     await page.waitForFunction(() => !!(window as unknown as { __vt?: string }).__vt, null, { timeout: 5_000 });
     expect(await page.evaluate(() => (window as unknown as { __vt?: string }).__vt)).toBe('null');
@@ -207,6 +208,7 @@ test.describe('[vt] cross-document VT (40 §40.12 п. 7)', () => {
     await page.addInitScript(motionLog);
     await visit(page, 'T01');
     const card = await need(page, 'main a[href^="/zhk/"][href$="/"]:not([href="/zhk/"])', 'нет карточки ЖК на главной');
+    await requirePage(page, (await card.getAttribute('href'))!); // T03 цели нет в сборке — по сдаче (заглушка «/» в main)
     await Promise.all([page.waitForURL(/\/zhk\/[a-z-]+\/$/), card.click()]);
     await page.waitForFunction(() => !!(window as unknown as { __vt?: string }).__vt, null, { timeout: 5_000 });
     expect(await page.evaluate(() => (window as unknown as { __vt?: string }).__vt)).toBe('vt');
