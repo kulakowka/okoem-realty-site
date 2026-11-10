@@ -2,6 +2,7 @@
 // и равен meta().h1 (полный: main + rest). Эталон pending (D112) — диагностика: аннотация вместо провала.
 import { expect, test } from '../fixtures.ts';
 import { match } from '../../src/lib/routes.ts';
+import { onlyIn } from '../legal/legal-ctx.ts';
 import { expectedH1, referencePages } from './meta-ctx.ts';
 
 const PROJECTS = new Set(['chromium-360', 'chromium-1440']); // H1 по строкам на узком и широком; WebKit — e2e qa
@@ -15,7 +16,7 @@ const norm = (s: string) =>
 
 for (const e of referencePages()) {
   test(`${e.key} ${e.url}: видимый H1 = meta().h1`, async ({ page }, info) => {
-    test.skip(!PROJECTS.has(info.project.name), 'только chromium-360 и chromium-1440');
+    onlyIn(info, ...PROJECTS);
     const path = e.url.split('?')[0];
     const t = path === '/404.html' ? 'T29e' : (match(path)?.route.t ?? e.t);
     const want = expectedH1(path, t);
