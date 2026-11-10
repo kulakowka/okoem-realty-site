@@ -9,6 +9,7 @@ import {
   cropsOf,
   masterId,
   masterSrc,
+  needsSky,
   ogVolumes,
   PLACE_RULE,
   PLACES,
@@ -16,6 +17,7 @@ import {
   recipeOf,
   recordsOf,
   SKIP_KINDS,
+  skyTopRow,
   sortManifest,
   stepOf,
   suffixOf,
@@ -79,7 +81,13 @@ describe('media-manifest.json', () => {
       const keys = Object.keys(site).filter((k) => masterId(k) === id && k !== id);
       expect(keys.map(suffixOf).sort(), id).toEqual(cropsOf({ id, crops }, r.w, r.h).sort());
       const recipes = Object.fromEntries(keys.map((k) => [suffixOf(k), recipeOf(site[k]!.src)]));
-      const passport = { volumes: p?.volumes, cropFocus: p?.cropFocus, cropZoom: p?.cropZoom };
+      const passport = {
+        volumes: p?.volumes,
+        cropFocus: p?.cropFocus,
+        cropZoom: p?.cropZoom,
+        ogRetouch: p?.ogRetouch,
+        importRetouch: p?.importRetouch,
+      };
       for (const [k, want] of recordsOf({ ...s, ...r, id, crops, ...passport }, r, recipes)) expect(site[k], k).toEqual(want);
     }
   });
@@ -141,6 +149,60 @@ describe('media-manifest.json', () => {
       for (const box of t03.boxes)
         expect(top, `${id}~21x9 в ${box.w} × ${box.h}`).toBeGreaterThanOrEqual(Math.max(72 / box.h, 0.22) + 0.025 - 1e-3);
     }
+  });
+  // Пересчёт плиты T03 ≥ 64em независимо от решателя (ревью r3 P1-1): бокс не уже кропа — виден весь кроп, фокус
+  // не помогает; главный объём правее кромки плиты с полем 2,5 % при фокусе записи и после шага шаблона
+  it.each([
+    [1536, 688, 0.415],
+    [1600, 686, 0.413],
+    [1920, 823, 0.428],
+  ])('≥ 64em T03, бокс %d × %d (плита %d): главный объём правее плиты', (w, h, plate) => {
+    for (const id of frames.filter((x) => site[x]!.kind === 'ext')) {
+      const m = site[id]!;
+      const r = site[`${id}~21x9`]!;
+      const b = boxOfRecord(m, '21x9', r);
+      const main = passports.get(id)!.volumes!.main!;
+      const k = Math.min(1, w / h / (b.w / b.h)); // видимая доля ширины кропа
+      for (const fx of [r.focus[0], stepOf(r.focus[0])]) {
+        const a = fx * (1 - k);
+        const px = (x: number) => (((x * m.w - b.x) / b.w - a) / k) * w; // px бокса от его левого края
+        expect(px(main[0]), `${id}~21x9 fx ${fx}: главный объём с ${Math.round(px(main[0]))} px`).toBeGreaterThanOrEqual(
+          (plate + PLACE_RULE.platePad) * w - 0.5,
+        );
+        expect(px(main[1]), `${id}~21x9 fx ${fx}: правый край главного`).toBeLessThanOrEqual((1 - PLACE_RULE.platePad) * w + 0.5);
+      }
+    }
+  });
+  it('небо skyTop — только местам под шапкой и текстом: прочие кропы — из исходной области кадра (ревью r3 P2-1)', () => {
+    const sky = frames.filter((id) => passports.get(id)?.importRetouch?.skyTop);
+    expect(sky.sort()).toEqual(['oy-EXT', 'sl-EXT', 'tz-EXT', 'vl-EXT']);
+    for (const id of sky) {
+      const m = site[id]!;
+      const top = skyTopRow(m.h, passports.get(id)!.importRetouch!.skyTop);
+      expect(top, id).toBeGreaterThan(0.15 * m.h);
+      for (const k of Object.keys(site).filter((x) => masterId(x) === id && x !== id)) {
+        const s = suffixOf(k)!;
+        const b = boxOfRecord(m, s, site[k]!);
+        if (needsSky(s)) continue;
+        expect(b.y, `${k}: верх кропа ниже неба`).toBeGreaterThanOrEqual(top);
+      }
+      // обложка ~16x9 — исходный кадр без неба
+      expect(boxOfRecord(m, '16x9', site[`${id}~16x9`]!).h, `${id}~16x9`).toBeGreaterThanOrEqual(m.h - top - 1);
+    }
+  });
+  it('--budget меряет каждый кроп мест: кроме псевдонимов мастера, ~1x1 (JSON-LD) и ~og (make-og) — строка в budget.json', () => {
+    const rows = JSON.parse(read('../../../media/qa/budget.json')) as { key: string; place: string }[];
+    const measured = new Set(rows.map((r) => r.key));
+    const missing = Object.keys(site).filter(
+      (k) => k.includes('~') && site[k]!.src !== site[masterId(k)]!.src && !/~(1x1|og)$/.test(k) && !measured.has(k),
+    );
+    expect(missing).toEqual([]);
+    // кроп стройки ~16x9 (месяц-дубль, ревью r3 perf P1-1) — на месте «стройка» и «стройка LCP»
+    for (const id of frames.filter((x) => site[x]!.kind === 'build'))
+      expect(
+        rows.filter((r) => r.key === `${id}~16x9`).map((r) => r.place),
+        `${id}~16x9`,
+      ).toEqual(expect.arrayContaining(['стройка', 'стройка LCP']));
   });
   it('стройка: alt называет месяц хода строительства, к которому привязан кадр (construction[].media), alt разные', () => {
     const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];

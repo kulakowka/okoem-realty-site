@@ -10,6 +10,7 @@ import {
   checkManifest,
   cropBox,
   CROP_CODEC,
+  cropPlan,
   CROP_JPEG,
   cropSrc,
   cropsOf,
@@ -21,6 +22,7 @@ import {
   keyAlpha,
   keyMask,
   masterSrc,
+  needsSky,
   originOf,
   phCell,
   OG_PLATE,
@@ -34,12 +36,15 @@ import {
   placeholderRecords,
   placeIssues,
   roofLine,
+  SKY_SEAM,
+  skyTopRow,
   stepOf,
   recipeOf,
   recordsOf,
   slugOf,
   sortManifest,
   volumeIssues,
+  zoomBelow,
   type FactFrame,
   type Focus,
   type ShotItem,
@@ -499,16 +504,80 @@ describe('масштаб кропа и места hero / OG (ревью r1 10.11
     expect(roof).toBeGreaterThanOrEqual(56 + 0.025 * 222);
     expect(placeIssues('m115', 2560, 1707, b, tz, [0.5, 0.54])).toEqual([expect.stringMatching(/^\[crop-roof\] кровля под шапкой/)]);
   });
-  it('21x9 ≥ 64em: бокс места уже кропа — фокус не спасает, кроп сдвигается вверх (fitBox), плита — fx по шагу', () => {
+  it('21x9 ≥ 64em: бокс места уже кропа — фокус не спасает, кроп сдвигается вверх (fitBox)', () => {
     // sl-EXT 3:2: кровля 0,25; бокс 21:9 по фокусу 0,515 — y 331, кровля на 8,7 % кадра
     const plain = cropBox(2560, 1707, '21x9', [0.56, 0.515]);
-    expect(placeIssues('21x9', 2560, 1707, plain, sl, [0, 0.5])).toEqual([expect.stringMatching(/^\[crop-roof\] кровля 8\.7 %/)]);
+    expect(placeIssues('21x9', 2560, 1707, plain, sl, [0, 0.5])[0]).toMatch(/^\[crop-roof\] кровля 8\.7 %/);
     const b = fitBox(2560, 1707, '21x9', [0.56, 0.515], sl);
     expect(b.y).toBe(Math.floor(0.25 * 1707 - 0.245 * 1097));
-    const f = placeFocus('21x9', 2560, 1707, b, [0.56, 0.5], sl);
-    expect(f[0]).toBe(0); // дом правее плиты при fx ≤ 0,127 — шаг 25 % внутри только 0
+  });
+  it('плита T03 — и в боксе не уже кропа: виден весь кроп, фокус не спасает (ревью r3 P1-1)', () => {
+    const t03 = PLACES.find((p) => p.crop === '21x9')!.boxes;
+    expect(t03.map((p) => [p.w, p.h, p.plate])).toEqual(
+      expect.arrayContaining([
+        [1536, 688, 0.415],
+        [1600, 686, 0.413],
+        [1920, 823, 0.428],
+      ]),
+    );
+    // sl во всю ширину мастера: корпус с 0,371 — под плитой 1920 × 823 (0,428 + поле) при любом x фокуса
+    const full = fitBox(2560, 1707, '21x9', [0.56, 0.515], sl);
+    expect(placeIssues('21x9', 2560, 1707, full, sl, [0, 0.5])).toEqual([
+      expect.stringMatching(/^\[crop-plate\] hero T03 ≥ 64em при любом фокусе.*под плитой 1920 × 823/),
+    ]);
+    // zoom 0,815: решатель ставит кроп к левому краю мастера — корпус правее плиты во всех боксах, fx — по шагу 25 %
+    const b = fitBox(2560, 1707, '21x9', [0.56, 0.515], sl, 0.815);
+    expect([b.x < 10, b.w, b.h]).toEqual([true, 2086, 894]);
+    const f = placeFocus('21x9', 2560, 1707, b, focusInCrop([0.56, 0.515], 2560, 1707, b), sl);
+    expect(stepOf(f[0])).toBe(0.5);
     expect(placeIssues('21x9', 2560, 1707, b, sl, f)).toEqual([]);
-    expect(placeIssues('21x9', 2560, 1707, b, sl, [0.126, 0.5])).toEqual([expect.stringMatching(/^\[crop-plate\].*шаг 0\.25/)]);
+    // высокая плита (1280 × 714): видна полоса 0,77 кропа — при fx 0 корпус уходит за правый край бокса
+    expect(placeIssues('21x9', 2560, 1707, b, sl, [0, f[1]])).toEqual([
+      expect.stringMatching(/^\[crop-plate\] hero T03 ≥ 64em при fx 0 .*за правым краем бокса 1280 × 714/),
+    ]);
+  });
+  it('плита T03: сосед у кромки — под плитой или ≥ 15 % бокса; стена к стене с главным — полоса в два поля (ревью r3 P2-5)', () => {
+    // sg-EXT 16:9: ближний 0,3–0,519 — у кромки 1600 × 686 полоса 11 % при любом фокусе
+    const sg: Volumes = { main: [0.564, 0.889], top: 0.247, near: [[0.3, 0.519]] };
+    const full = fitBox(2560, 1429, '21x9', [0.62, 0.52], sg);
+    expect(placeIssues('21x9', 2560, 1429, full, sg, [0.62, 0.6])).toEqual([
+      expect.stringMatching(/при любом фокусе.*обрубок 0\.3–0\.519 у кромки плиты 1600 × 686 \(плита 0\.413\): 11 %/),
+    ]);
+    // zoom 0,8: решатель сдвигает кроп — ближний под плитой во всех боксах 21 : 9, главный правее с полем
+    const b = fitBox(2560, 1429, '21x9', [0.62, 0.52], sg, 0.8);
+    expect(b.x + 0.413 * b.w).toBeGreaterThanOrEqual((0.519 + 0.004) * 2560 - 1);
+    const f = placeFocus('21x9', 2560, 1429, b, focusInCrop([0.62, 0.52], 2560, 1429, b), sg);
+    expect(placeIssues('21x9', 2560, 1429, b, sg, f)).toEqual([]);
+    // сосед вплотную к главному (sl К2): полоса у кромки не шире двух полей — поле главного; тот же сосед с зазором — обрубок
+    const box = { x: 0, y: 0, w: 2086, h: 894 };
+    expect(placeIssues('21x9', 2560, 1707, box, { main: [0.371, 0.696], near: [[0.175, 0.371]] }, [0.5, 0.5])).toEqual([]);
+    expect(placeIssues('21x9', 2560, 1707, box, { main: [0.371, 0.696], near: [[0.175, 0.36]] }, [0.5, 0.5])).toEqual([
+      expect.stringMatching(/обрубок 0\.175–0\.36 у кромки плиты/),
+    ]);
+  });
+  it('небо skyTop — местам под шапкой и текстом; прочие кропы — ниже неба, масштаб — чтобы поместились (ревью r3 P2-1)', () => {
+    const top = skyTopRow(1707, 0.1946);
+    expect(top).toBe(Math.ceil((1707 * 0.1946) / 1.1946) + SKY_SEAM);
+    expect([needsSky('m115'), needsSky('3x2'), needsSky('21x9'), needsSky('og'), needsSky('4x3'), needsSky('16x9')]).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    const f = { focus: [0.68, 0.52] as Focus, importRetouch: { skyTop: 0.1946 } };
+    const c16 = cropPlan(f, 2560, 1707, '16x9');
+    const w16 = Math.round((1707 - top) * (16 / 9));
+    expect(c16.box).toEqual({ x: 2560 - w16, y: top, w: w16, h: 1707 - top }); // фокус x 0,68 — к правому краю
+    expect(c16.shifted).toBe(true);
+    for (const s of ['4x3', '4x5', '1x1', '5x3'] as const) {
+      const { box } = cropPlan(f, 2560, 1707, s);
+      expect([box.y >= top, box.y + box.h <= 1707], s).toEqual([true, true]);
+    }
+    expect(cropPlan(f, 2560, 1707, 'm115').box.h).toBe(1707); // hero — с небом
+    expect(cropPlan({ focus: [0.68, 0.52] }, 2560, 1707, '4x3').box.h).toBe(1707); // без неба — как раньше
+    expect(zoomBelow(2560, 1707, '4x3', 0)).toBe(1);
   });
   it('мастер в месте T01 ≥ 64em: только проверка фокуса кадра; другие кадры — не в месте', () => {
     const vl: Volumes = { main: [0.598, 0.961], top: 0.349 };

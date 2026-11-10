@@ -1,6 +1,7 @@
 // Ретушь при импорте (ревью r1 10.11 P1-1, P2-1): маски фигур, гармоническая заливка, зерно, клон, небо сверху.
 import { describe, expect, it } from 'vitest';
 import { rng } from './lib.ts';
+import { srgbToLab } from './video.ts';
 import {
   applyRetouch,
   extendSky,
@@ -149,6 +150,27 @@ describe('extendSky', () => {
     const row = (im: Raster, y: number) => Array.from({ length: im.w }, (_, x) => at(im, x, y)).reduce((a, b) => a + b, 0) / im.w;
     expect(Math.abs(row(out, 24) - row(out, 25))).toBeLessThan(2);
     expect(row(out, 0)).toBeLessThan(row(out, 25));
+  });
+  it('без вертикальных полос: max ΔE76 средних столбцов через 32 px в достроенном ≤ в исходном небе (ревью r3 P2-1)', () => {
+    // свечение слева снизу — изофоты дугой по диагонали, зерно σ 0,8; замер — как у ревью: синтез на 15–70 % своей
+    // высоты, исходник — 30 % высоты под швом (rt1: 0,56 против 0,43 — полосы)
+    const [w, h] = [960, 420];
+    const glow = (x: number, y: number) => 210 + 40 * Math.exp(-(x ** 2 + (y - 1.3 * h) ** 2) / (2 * (0.55 * w) ** 2));
+    const img = raster(w, h, glow, 0.8, 'glow');
+    const rows = Math.round(0.1946 * h);
+    const out = extendSky(img, rows, 'vl-EXT');
+    const colDE = (im: Raster, y0: number, y1: number, gap = 32) => {
+      const cols = Array.from({ length: im.w }, (_, x) => {
+        const s = [0, 0, 0];
+        for (let y = y0; y < y1; y++) for (let k = 0; k < 3; k++) s[k]! += im.data[(y * im.w + x) * 3 + k]! / (y1 - y0);
+        return srgbToLab(...(s as [number, number, number]));
+      });
+      return Math.max(...cols.slice(gap).map((c, x) => Math.hypot(...c.map((v, k) => v - cols[x]![k]!))));
+    };
+    const synth = colDE(out, Math.round(0.15 * rows), Math.round(0.7 * rows));
+    const orig = colDE(out, rows, rows + Math.round(0.3 * h));
+    expect(synth).toBeGreaterThan(0); // градиент неба продолжается, а не заливается ровным тоном
+    expect(synth).toBeLessThanOrEqual(orig);
   });
   it('верх кадра не небо (дерево касается края) — ошибка, достраивать нечего', () => {
     const img = raster(200, 100, (x, y) => (y < 10 && x > 100 ? 40 : 210), 1);

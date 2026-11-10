@@ -118,12 +118,31 @@
     "limit": 160
   },
   {
+    "key": "G-OFFICE~21x9",
+    "place": "офис полоса 21:9",
+    "width": 1920,
+    "q": 50,
+    "kb": 45.7,
+    "limit": 150,
+    "pending": "core",
+    "lab": true
+  },
+  {
     "key": "G-OFFICE~3x2",
     "place": "OfferCard 3:2-форма",
     "width": 540,
     "q": 50,
     "kb": 9.5,
     "limit": 45
+  },
+  {
+    "key": "G-OFFICE~3x2",
+    "place": "офис 3:2 · lab",
+    "width": 720,
+    "q": 50,
+    "kb": 13.9,
+    "limit": 45,
+    "lab": true
   },
   {
     "key": "G-OFFICE~3x2",
@@ -291,6 +310,30 @@
     "limit": 60
   },
   {
+    "key": "oy-BUILD-1~16x9",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 51.5,
+    "limit": 60
+  },
+  {
+    "key": "oy-BUILD-1",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 13.3,
+    "limit": 42
+  },
+  {
+    "key": "oy-BUILD-1~16x9",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 13.3,
+    "limit": 42
+  },
+  {
     "key": "oy-BUILD-1~4x3",
     "place": "NewsCard 4:3",
     "width": 540,
@@ -372,6 +415,30 @@
     "q": 50,
     "kb": 47.5,
     "limit": 60
+  },
+  {
+    "key": "oy-BUILD-2~16x9",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 47.5,
+    "limit": 60
+  },
+  {
+    "key": "oy-BUILD-2",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 12.6,
+    "limit": 42
+  },
+  {
+    "key": "oy-BUILD-2~16x9",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 12.6,
+    "limit": 42
   },
   {
     "key": "oy-BUILD-2~4x3",
@@ -457,6 +524,30 @@
     "limit": 60
   },
   {
+    "key": "oy-BUILD-3~16x9",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 57.6,
+    "limit": 60
+  },
+  {
+    "key": "oy-BUILD-3",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 13.5,
+    "limit": 42
+  },
+  {
+    "key": "oy-BUILD-3~16x9",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 15.9,
+    "limit": 42
+  },
+  {
     "key": "oy-BUILD-3~4x3",
     "place": "NewsCard 4:3",
     "width": 540,
@@ -538,6 +629,30 @@
     "q": 50,
     "kb": 57.5,
     "limit": 60
+  },
+  {
+    "key": "oy-BUILD-4~16x9",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 57.5,
+    "limit": 60
+  },
+  {
+    "key": "oy-BUILD-4",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 14.7,
+    "limit": 42
+  },
+  {
+    "key": "oy-BUILD-4~16x9",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 14.7,
+    "limit": 42
   },
   {
     "key": "oy-BUILD-4~4x3",
@@ -635,7 +750,7 @@
     "place": "hero T01 desk",
     "width": 1920,
     "q": 45,
-    "kb": 80.4,
+    "kb": 80,
     "limit": 150
   },
   {
@@ -651,7 +766,7 @@
     "place": "ZhkCard feature mob",
     "width": 1080,
     "q": 50,
-    "kb": 65.5,
+    "kb": 79,
     "limit": 90
   },
   {
@@ -667,7 +782,7 @@
     "place": "ZhkCard feature desk",
     "width": 1080,
     "q": 50,
-    "kb": 34.9,
+    "kb": 37.9,
     "limit": 90
   },
   {
@@ -692,7 +807,7 @@
     "place": "ZhkCard grid",
     "width": 540,
     "q": 50,
-    "kb": 19.8,
+    "kb": 23.7,
     "limit": 40
   },
   {
@@ -700,7 +815,7 @@
     "place": "ZhkCard menu",
     "width": 320,
     "q": 50,
-    "kb": 5.6,
+    "kb": 6.6,
     "limit": 12
   },
   {
@@ -708,7 +823,7 @@
     "place": "лента · сетка T13 4:5 · lab",
     "width": 720,
     "q": 50,
-    "kb": 31.5,
+    "kb": 39.5,
     "limit": 40,
     "lab": true
   },
@@ -717,7 +832,7 @@
     "place": "сетка T13 3:2 крупная",
     "width": 1440,
     "q": 50,
-    "kb": 59.1,
+    "kb": 59.2,
     "limit": 160,
     "pending": "core",
     "lab": true
@@ -727,7 +842,7 @@
     "place": "сетка T13 панорама 21:9",
     "width": 1440,
     "q": 50,
-    "kb": 45.6,
+    "kb": 45.7,
     "limit": 160,
     "pending": "core",
     "lab": true
@@ -737,7 +852,7 @@
     "place": "лайтбокс T13",
     "width": 2560,
     "q": 42,
-    "kb": 113.5,
+    "kb": 113.4,
     "limit": 260
   },
   {
@@ -745,7 +860,7 @@
     "place": "NewsCard 4:3",
     "width": 540,
     "q": 50,
-    "kb": 13,
+    "kb": 14.8,
     "limit": 45
   },
   {
@@ -753,7 +868,7 @@
     "place": "NewsCard 4:3 · lab",
     "width": 720,
     "q": 50,
-    "kb": 20.1,
+    "kb": 24.4,
     "limit": 45,
     "lab": true
   },
@@ -762,7 +877,7 @@
     "place": "строка 96 × 72",
     "width": 240,
     "q": 50,
-    "kb": 3.6,
+    "kb": 4.6,
     "limit": 12
   },
   {
@@ -770,7 +885,7 @@
     "place": "обложка T22/T23",
     "width": 1440,
     "q": 45,
-    "kb": 46.1,
+    "kb": 48.4,
     "limit": 120
   },
   {
@@ -778,7 +893,7 @@
     "place": "обложка T22/T23 LCP",
     "width": 768,
     "q": 45,
-    "kb": 15.4,
+    "kb": 16.1,
     "limit": 42
   },
   {
@@ -786,7 +901,7 @@
     "place": "первая карточка ленты LCP",
     "width": 720,
     "q": 45,
-    "kb": 16.5,
+    "kb": 20,
     "limit": 42
   },
   {
@@ -794,7 +909,7 @@
     "place": "первая карточка ленты LCP desk",
     "width": 1440,
     "q": 45,
-    "kb": 54.8,
+    "kb": 67.4,
     "limit": 150
   },
   {
@@ -802,7 +917,7 @@
     "place": "кадр в статье T23a",
     "width": 1320,
     "q": 50,
-    "kb": 49.9,
+    "kb": 50,
     "limit": 120,
     "pending": "core",
     "lab": true
@@ -1846,7 +1961,7 @@
     "place": "hero T03 desk",
     "width": 1920,
     "q": 45,
-    "kb": 72.4,
+    "kb": 71,
     "limit": 150
   },
   {
@@ -1930,7 +2045,7 @@
     "place": "сетка T13 панорама 21:9",
     "width": 1440,
     "q": 50,
-    "kb": 53.1,
+    "kb": 52.8,
     "limit": 160,
     "pending": "core",
     "lab": true
@@ -2699,7 +2814,7 @@
     "place": "hero T01 desk",
     "width": 1920,
     "q": 45,
-    "kb": 90,
+    "kb": 90.1,
     "limit": 150
   },
   {
@@ -2707,7 +2822,7 @@
     "place": "hero T03 desk",
     "width": 1920,
     "q": 45,
-    "kb": 48,
+    "kb": 28,
     "limit": 150
   },
   {
@@ -2715,7 +2830,7 @@
     "place": "ZhkCard feature mob",
     "width": 1080,
     "q": 50,
-    "kb": 68.5,
+    "kb": 79.5,
     "limit": 90
   },
   {
@@ -2723,7 +2838,7 @@
     "place": "ZhkCard feature tab",
     "width": 1080,
     "q": 50,
-    "kb": 37.3,
+    "kb": 37.2,
     "limit": 90
   },
   {
@@ -2731,7 +2846,7 @@
     "place": "ZhkCard feature desk",
     "width": 1080,
     "q": 50,
-    "kb": 34.4,
+    "kb": 41.8,
     "limit": 90
   },
   {
@@ -2747,7 +2862,7 @@
     "place": "ZhkCard grid mob · lab",
     "width": 720,
     "q": 50,
-    "kb": 17.7,
+    "kb": 17.8,
     "limit": 40,
     "lab": true
   },
@@ -2756,7 +2871,7 @@
     "place": "ZhkCard grid",
     "width": 540,
     "q": 50,
-    "kb": 18.7,
+    "kb": 22.8,
     "limit": 40
   },
   {
@@ -2764,7 +2879,7 @@
     "place": "ZhkCard menu",
     "width": 320,
     "q": 50,
-    "kb": 5.9,
+    "kb": 6.5,
     "limit": 12
   },
   {
@@ -2772,7 +2887,7 @@
     "place": "лента · сетка T13 4:5 · lab",
     "width": 720,
     "q": 50,
-    "kb": 30.8,
+    "kb": 38.6,
     "limit": 40,
     "lab": true
   },
@@ -2781,7 +2896,7 @@
     "place": "сетка T13 3:2 крупная",
     "width": 1440,
     "q": 50,
-    "kb": 64.6,
+    "kb": 64.7,
     "limit": 160,
     "pending": "core",
     "lab": true
@@ -2791,7 +2906,7 @@
     "place": "сетка T13 панорама 21:9",
     "width": 1440,
     "q": 50,
-    "kb": 35.7,
+    "kb": 22,
     "limit": 160,
     "pending": "core",
     "lab": true
@@ -2801,7 +2916,7 @@
     "place": "лайтбокс T13",
     "width": 2560,
     "q": 42,
-    "kb": 134.8,
+    "kb": 135,
     "limit": 260
   },
   {
@@ -2809,7 +2924,7 @@
     "place": "NewsCard 4:3",
     "width": 540,
     "q": 50,
-    "kb": 13.5,
+    "kb": 15.2,
     "limit": 45
   },
   {
@@ -2817,7 +2932,7 @@
     "place": "NewsCard 4:3 · lab",
     "width": 720,
     "q": 50,
-    "kb": 21.2,
+    "kb": 24.5,
     "limit": 45,
     "lab": true
   },
@@ -2826,7 +2941,7 @@
     "place": "строка 96 × 72",
     "width": 240,
     "q": 50,
-    "kb": 3.9,
+    "kb": 4.5,
     "limit": 12
   },
   {
@@ -2834,7 +2949,7 @@
     "place": "обложка T22/T23",
     "width": 1440,
     "q": 45,
-    "kb": 45,
+    "kb": 52.3,
     "limit": 120
   },
   {
@@ -2842,7 +2957,7 @@
     "place": "обложка T22/T23 LCP",
     "width": 768,
     "q": 45,
-    "kb": 14.9,
+    "kb": 16.9,
     "limit": 42
   },
   {
@@ -2850,7 +2965,7 @@
     "place": "первая карточка ленты LCP",
     "width": 720,
     "q": 45,
-    "kb": 17.4,
+    "kb": 20.2,
     "limit": 42
   },
   {
@@ -2858,7 +2973,7 @@
     "place": "первая карточка ленты LCP desk",
     "width": 1440,
     "q": 45,
-    "kb": 59.3,
+    "kb": 74.6,
     "limit": 150
   },
   {
@@ -3548,6 +3663,30 @@
     "limit": 60
   },
   {
+    "key": "tz-BUILD-2~16x9",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 47.7,
+    "limit": 60
+  },
+  {
+    "key": "tz-BUILD-2",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 13.9,
+    "limit": 42
+  },
+  {
+    "key": "tz-BUILD-2~16x9",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 13.9,
+    "limit": 42
+  },
+  {
     "key": "tz-BUILD-2~4x3",
     "place": "NewsCard 4:3",
     "width": 540,
@@ -3629,6 +3768,30 @@
     "q": 50,
     "kb": 54.6,
     "limit": 60
+  },
+  {
+    "key": "tz-BUILD-3~16x9",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 54.6,
+    "limit": 60
+  },
+  {
+    "key": "tz-BUILD-3",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 15.4,
+    "limit": 42
+  },
+  {
+    "key": "tz-BUILD-3~16x9",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 15.4,
+    "limit": 42
   },
   {
     "key": "tz-BUILD-3~4x3",
@@ -3714,6 +3877,30 @@
     "limit": 60
   },
   {
+    "key": "tz-BUILD-4~16x9",
+    "place": "стройка",
+    "width": 1440,
+    "q": 50,
+    "kb": 53.1,
+    "limit": 60
+  },
+  {
+    "key": "tz-BUILD-4",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 15.3,
+    "limit": 42
+  },
+  {
+    "key": "tz-BUILD-4~16x9",
+    "place": "стройка LCP",
+    "width": 720,
+    "q": 45,
+    "kb": 17.5,
+    "limit": 42
+  },
+  {
     "key": "tz-BUILD-4~4x3",
     "place": "NewsCard 4:3",
     "width": 540,
@@ -3751,7 +3938,7 @@
     "place": "обложка T22/T23",
     "width": 1440,
     "q": 45,
-    "kb": 53.9,
+    "kb": 44.6,
     "limit": 120
   },
   {
@@ -3759,7 +3946,7 @@
     "place": "обложка T22/T23 LCP",
     "width": 768,
     "q": 45,
-    "kb": 20.3,
+    "kb": 18.9,
     "limit": 42
   },
   {
@@ -3801,7 +3988,7 @@
     "place": "hero tab",
     "width": 768,
     "q": 45,
-    "kb": 14.7,
+    "kb": 14.8,
     "limit": 42
   },
   {
@@ -3809,7 +3996,7 @@
     "place": "hero T01 desk",
     "width": 1920,
     "q": 45,
-    "kb": 66.5,
+    "kb": 66.8,
     "limit": 150
   },
   {
@@ -3817,7 +4004,7 @@
     "place": "hero T03 desk",
     "width": 1920,
     "q": 45,
-    "kb": 54.4,
+    "kb": 54.3,
     "limit": 150
   },
   {
@@ -3825,7 +4012,7 @@
     "place": "ZhkCard feature mob",
     "width": 1080,
     "q": 50,
-    "kb": 65.7,
+    "kb": 72.8,
     "limit": 90
   },
   {
@@ -3833,7 +4020,7 @@
     "place": "ZhkCard feature tab",
     "width": 1080,
     "q": 50,
-    "kb": 30.5,
+    "kb": 30.6,
     "limit": 90
   },
   {
@@ -3841,7 +4028,7 @@
     "place": "ZhkCard feature desk",
     "width": 1080,
     "q": 50,
-    "kb": 30.4,
+    "kb": 34.2,
     "limit": 90
   },
   {
@@ -3866,7 +4053,7 @@
     "place": "ZhkCard grid",
     "width": 540,
     "q": 50,
-    "kb": 20.7,
+    "kb": 23.4,
     "limit": 40
   },
   {
@@ -3874,7 +4061,7 @@
     "place": "ZhkCard menu",
     "width": 320,
     "q": 50,
-    "kb": 5.5,
+    "kb": 7,
     "limit": 12
   },
   {
@@ -3882,7 +4069,7 @@
     "place": "лента · сетка T13 4:5 · lab",
     "width": 720,
     "q": 50,
-    "kb": 32.9,
+    "kb": 37.7,
     "limit": 40,
     "lab": true
   },
@@ -3891,7 +4078,7 @@
     "place": "сетка T13 3:2 крупная",
     "width": 1440,
     "q": 50,
-    "kb": 49.1,
+    "kb": 49.3,
     "limit": 160,
     "pending": "core",
     "lab": true
@@ -3901,7 +4088,7 @@
     "place": "сетка T13 панорама 21:9",
     "width": 1440,
     "q": 50,
-    "kb": 40.6,
+    "kb": 40.7,
     "limit": 160,
     "pending": "core",
     "lab": true
@@ -3911,7 +4098,7 @@
     "place": "лайтбокс T13",
     "width": 2560,
     "q": 42,
-    "kb": 91.8,
+    "kb": 92.1,
     "limit": 260
   },
   {
@@ -3919,7 +4106,7 @@
     "place": "NewsCard 4:3",
     "width": 540,
     "q": 50,
-    "kb": 12.2,
+    "kb": 15.6,
     "limit": 45
   },
   {
@@ -3927,7 +4114,7 @@
     "place": "NewsCard 4:3 · lab",
     "width": 720,
     "q": 50,
-    "kb": 18.8,
+    "kb": 24,
     "limit": 45,
     "lab": true
   },
@@ -3936,7 +4123,7 @@
     "place": "строка 96 × 72",
     "width": 240,
     "q": 50,
-    "kb": 3.7,
+    "kb": 4.7,
     "limit": 12
   },
   {
@@ -3944,7 +4131,7 @@
     "place": "обложка T22/T23",
     "width": 1440,
     "q": 45,
-    "kb": 40.3,
+    "kb": 41.5,
     "limit": 120
   },
   {
@@ -3952,7 +4139,7 @@
     "place": "обложка T22/T23 LCP",
     "width": 768,
     "q": 45,
-    "kb": 14.5,
+    "kb": 15.3,
     "limit": 42
   },
   {
@@ -3960,7 +4147,7 @@
     "place": "первая карточка ленты LCP",
     "width": 720,
     "q": 45,
-    "kb": 15.7,
+    "kb": 20,
     "limit": 42
   },
   {
@@ -3968,7 +4155,7 @@
     "place": "первая карточка ленты LCP desk",
     "width": 1440,
     "q": 45,
-    "kb": 49.2,
+    "kb": 63.6,
     "limit": 150
   },
   {
@@ -3976,7 +4163,7 @@
     "place": "кадр в статье T23a",
     "width": 1320,
     "q": 50,
-    "kb": 42.4,
+    "kb": 42.6,
     "limit": 120,
     "pending": "core",
     "lab": true
@@ -5211,7 +5398,7 @@
     "place": "hero mob",
     "width": 768,
     "q": 45,
-    "kb": 24.3,
+    "kb": 24.2,
     "limit": 42
   },
   {
@@ -5235,7 +5422,7 @@
     "place": "hero T03 desk",
     "width": 1920,
     "q": 45,
-    "kb": 55.2,
+    "kb": 55.3,
     "limit": 150
   },
   {
@@ -5243,7 +5430,7 @@
     "place": "ZhkCard feature mob",
     "width": 1080,
     "q": 50,
-    "kb": 70.3,
+    "kb": 77,
     "limit": 90
   },
   {
@@ -5251,7 +5438,7 @@
     "place": "ZhkCard feature tab",
     "width": 1080,
     "q": 50,
-    "kb": 39.1,
+    "kb": 39.2,
     "limit": 90
   },
   {
@@ -5259,7 +5446,7 @@
     "place": "ZhkCard feature desk",
     "width": 1080,
     "q": 50,
-    "kb": 36.6,
+    "kb": 42.7,
     "limit": 90
   },
   {
@@ -5284,7 +5471,7 @@
     "place": "ZhkCard grid",
     "width": 540,
     "q": 50,
-    "kb": 21.8,
+    "kb": 24.9,
     "limit": 40
   },
   {
@@ -5292,7 +5479,7 @@
     "place": "ZhkCard menu",
     "width": 320,
     "q": 50,
-    "kb": 6.1,
+    "kb": 7.3,
     "limit": 12
   },
   {
@@ -5300,7 +5487,7 @@
     "place": "лента · сетка T13 4:5 · lab",
     "width": 720,
     "q": 50,
-    "kb": 34.9,
+    "kb": 40.1,
     "limit": 40,
     "lab": true
   },
@@ -5329,7 +5516,7 @@
     "place": "лайтбокс T13",
     "width": 2560,
     "q": 42,
-    "kb": 113.8,
+    "kb": 114.3,
     "limit": 260
   },
   {
@@ -5337,7 +5524,7 @@
     "place": "NewsCard 4:3",
     "width": 540,
     "q": 50,
-    "kb": 14.3,
+    "kb": 17.3,
     "limit": 45
   },
   {
@@ -5345,7 +5532,7 @@
     "place": "NewsCard 4:3 · lab",
     "width": 720,
     "q": 50,
-    "kb": 22.3,
+    "kb": 27.3,
     "limit": 45,
     "lab": true
   },
@@ -5354,7 +5541,7 @@
     "place": "строка 96 × 72",
     "width": 240,
     "q": 50,
-    "kb": 4,
+    "kb": 4.9,
     "limit": 12
   },
   {
@@ -5362,7 +5549,7 @@
     "place": "обложка T22/T23",
     "width": 1440,
     "q": 45,
-    "kb": 46.4,
+    "kb": 53.5,
     "limit": 120
   },
   {
@@ -5370,7 +5557,7 @@
     "place": "обложка T22/T23 LCP",
     "width": 768,
     "q": 45,
-    "kb": 16.2,
+    "kb": 18.3,
     "limit": 42
   },
   {
@@ -5378,7 +5565,7 @@
     "place": "первая карточка ленты LCP",
     "width": 720,
     "q": 45,
-    "kb": 18.5,
+    "kb": 22.5,
     "limit": 42
   },
   {
@@ -5386,7 +5573,7 @@
     "place": "первая карточка ленты LCP desk",
     "width": 1440,
     "q": 45,
-    "kb": 58,
+    "kb": 73.5,
     "limit": 150
   },
   {
@@ -5394,7 +5581,7 @@
     "place": "кадр в статье T23a",
     "width": 1320,
     "q": 50,
-    "kb": 55.3,
+    "kb": 55.4,
     "limit": 120,
     "pending": "core",
     "lab": true

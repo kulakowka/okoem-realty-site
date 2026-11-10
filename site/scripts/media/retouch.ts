@@ -17,7 +17,7 @@ export interface Retouch {
   skyTop?: number;
 }
 /** Версия алгоритма — в метке импорта: смена ретуши перекодирует мастер */
-export const RETOUCH_V = 'rt1';
+export const RETOUCH_V = 'rt2';
 export const retouchKey = (r: Retouch | undefined) =>
   r
     ? createHash('sha256')
@@ -247,13 +247,45 @@ export function fillShapes(img: Raster, shapes: readonly Shape[], seed: string):
 }
 
 /**
- * Небо сверху: `rows` новых строк. По столбцу — среднее двух половин верхней полосы (сглажено по x), наклон
- * продолжается с затуханием, плюс зерно полосы. Полоса не небо (σ остатка ≥ `maxSigma`) — ошибка: достраивать нечего.
+ * Модель неба (ревью r3 P2-1): `band` — половина полосы модели (доля высоты исходника); σ сглаживания по x — `tone`
+ * у тона и `slope` у наклона (доли ширины): каждый столбец, продолженный сам по себе, давал вертикальные полосы;
+ * `fade` — доля контраста по x, которую небо теряет к верху достроенного (свечение слабеет вверх, изофоты идут дугой,
+ * а не столбом); `dither` — ±уровня до округления в 8 бит: без него гладкий градиент ложится ступенями
+ */
+export const SKY = { band: 0.04, tone: 0.035, slope: 0.07, fade: 0.6, dither: 0.5 } as const;
+
+/** Гаусс по x (столбцы × каналы), края — отражением */
+function gaussX(a: Float64Array, w: number, ch: number, sigma: number): Float64Array {
+  const R = Math.max(1, Math.ceil(3 * sigma));
+  const kern = Float64Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * sigma * sigma)));
+  const out = new Float64Array(a.length);
+  for (let x = 0; x < w; x++)
+    for (let k = 0; k < ch; k++) {
+      let s = 0;
+      let n = 0;
+      for (let d = -R; d <= R; d++) {
+        let q = x + d;
+        if (q < 0) q = -q - 1;
+        if (q >= w) q = 2 * w - q - 1;
+        q = clamp(q, 0, w - 1);
+        const kw = kern[d + R] ?? 0;
+        s += (a[q * ch + k] ?? 0) * kw;
+        n += kw;
+      }
+      out[x * ch + k] = s / n;
+    }
+  return out;
+}
+
+/**
+ * Небо сверху: `rows` новых строк. Модель — тон и наклон верхней полосы по столбцам, сглаженные по x (`SKY`); наклон
+ * продолжается с затуханием, контраст по x гаснет к верху, плюс зерно полосы и дизеринг. Полоса не небо (σ остатка
+ * ≥ `maxSigma`) — ошибка: достраивать нечего.
  */
 export function extendSky(img: Raster, rows: number, seed: string, maxSigma = 6): Raster {
   const { data, w, h, ch } = img;
-  const band = 2 * Math.max(4, Math.round(h * 0.02)); // чётная: половины поровну
-  const half = band / 2;
+  const half = Math.max(4, Math.round(h * SKY.band));
+  const band = 2 * half; // чётная: половины поровну
   const top = new Float64Array(w * ch);
   const low = new Float64Array(w * ch);
   for (let y = 0; y < band; y++)
@@ -261,28 +293,15 @@ export function extendSky(img: Raster, rows: number, seed: string, maxSigma = 6)
       for (let k = 0; k < ch; k++) {
         const v = data[(y * w + x) * ch + k] ?? 0;
         if (y < half) top[x * ch + k] = (top[x * ch + k] ?? 0) + v / half;
-        else low[x * ch + k] = (low[x * ch + k] ?? 0) + v / (band - half);
+        else low[x * ch + k] = (low[x * ch + k] ?? 0) + v / half;
       }
-  // сглаживание по x: окно 2 % ширины — без полос от зерна
-  const R = Math.max(2, Math.round(w * 0.02));
-  const smooth = (a: Float64Array) => {
-    const out = new Float64Array(a.length);
-    for (let x = 0; x < w; x++)
-      for (let k = 0; k < ch; k++) {
-        let s = 0;
-        let n = 0;
-        for (let d = -R; d <= R; d++) {
-          const q = x + d;
-          if (q >= 0 && q < w) {
-            s += a[q * ch + k] ?? 0;
-            n++;
-          }
-        }
-        out[x * ch + k] = s / n;
-      }
-    return out;
-  };
-  const [t, l] = [smooth(top), smooth(low)];
+  const [t, l] = [gaussX(top, w, ch, SKY.tone * w), gaussX(low, w, ch, SKY.tone * w)];
+  const slope = gaussX(
+    Float64Array.from(t, (v, i) => (v - (l[i] ?? 0)) / half),
+    w,
+    ch,
+    SKY.slope * w,
+  );
   // σ полосы относительно гладкой модели — небо ли это
   let sq = 0;
   for (let y = 0; y < band; y++)
@@ -309,14 +328,23 @@ export function extendSky(img: Raster, rows: number, seed: string, maxSigma = 6)
   const out = new Float32Array(w * H * ch);
   out.set(data, rows * w * ch);
   const r = rng(seed);
+  const field = new Float64Array(w * ch);
+  const mean = new Float64Array(ch);
   for (let y = 0; y < rows; y++) {
     const d = rows - y; // строк над исходным верхом
     const lift = half * (1 - Math.exp(-(d + half / 2) / half)); // наклон с затуханием: не уходит в пересвет
+    const keep = 1 - SKY.fade * (d / rows); // доля контраста по x на этой высоте
+    mean.fill(0);
+    for (let i = 0; i < field.length; i++) {
+      field[i] = (t[i] ?? 0) + (slope[i] ?? 0) * lift;
+      mean[i % ch] = (mean[i % ch] ?? 0) + (field[i] ?? 0) / w;
+    }
     for (let x = 0; x < w; x++) {
       const g = Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r());
       for (let k = 0; k < ch; k++) {
-        const slope = ((t[x * ch + k] ?? 0) - (l[x * ch + k] ?? 0)) / half;
-        out[(y * w + x) * ch + k] = clamp((t[x * ch + k] ?? 0) + slope * lift + g * (sigma[k] ?? 0), 0, 255);
+        const m = mean[k] ?? 0;
+        const v = m + ((field[x * ch + k] ?? 0) - m) * keep + g * (sigma[k] ?? 0) + (2 * r() - 1) * SKY.dither;
+        out[(y * w + x) * ch + k] = clamp(v, 0, 255);
       }
     }
   }

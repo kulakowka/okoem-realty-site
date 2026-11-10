@@ -252,7 +252,7 @@ async function weightsOf(master, f, { boxOf, cover = false, recipes = {}, only =
   const { width: W, height: H } = await sharp(master).metadata();
   const masterSha = cache ? sha256(master) : '';
   const out = [];
-  for (const p of budgetPlan(f.kind, new Set(cropsOf(f, W, H)), { cover })) {
+  for (const p of budgetPlan(f.kind, new Set(cropsOf(f, W, H)), { cover, id: f.id })) {
     if (only !== undefined && p.suffix !== only) continue;
     const b = p.suffix ? boxOf(p.suffix, W, H) : null;
     const whole = !b || isWhole(W, H, b);
@@ -394,7 +394,7 @@ function masterBytes(site, id, cache) {
   return buf;
 }
 
-/** Кадр в виде записи факта — из манифеста сайта (кропы — по ключам `{id}~…`) + паспорт (объёмы, cropFocus) */
+/** Кадр в виде записи факта — из манифеста сайта (кропы — по ключам `{id}~…`) + паспорт (объёмы, cropFocus, небо) */
 const frameFrom = (site, id, passport = {}) => ({
   ...site[id],
   id,
@@ -402,16 +402,24 @@ const frameFrom = (site, id, passport = {}) => ({
   cropFocus: passport.cropFocus,
   cropZoom: passport.cropZoom,
   ogRetouch: passport.ogRetouch,
+  importRetouch: passport.importRetouch,
   crops: Object.keys(site)
     .filter((k) => k.startsWith(`${id}~`))
     .map(suffixOf),
 });
-/** Паспорта кадров `media/manifest.json`: объёмы, фокусы и масштаб кропов, заливка OG по id */
+/** Паспорта кадров `media/manifest.json`: объёмы, фокусы и масштаб кропов, заливка OG, небо (исходная область) по id */
 const passportsOf = (fact) =>
   new Map(
     fact.frames.map((f) => [
       f.id,
-      { volumes: f.volumes, cropFocus: f.cropFocus, cropZoom: f.cropZoom, ogRetouch: f.ogRetouch, sameAs: f.sameAs },
+      {
+        volumes: f.volumes,
+        cropFocus: f.cropFocus,
+        cropZoom: f.cropZoom,
+        ogRetouch: f.ogRetouch,
+        importRetouch: f.importRetouch,
+        sameAs: f.sameAs,
+      },
     ]),
   );
 /** Бокс кропа по записям манифеста сайта (сдвиг — из имени файла) */
