@@ -3,12 +3,13 @@
 // прошедших дат «в будущем» нет: [data-before="d"] при d ≤ сегодня (МСК) скрыт, [data-after="d"] — показан; истёкшие
 // [data-end] скрыты (кроме T20), html несёт started-/ended-; CLS ≤ 0,01. До даты — наоборот. Эталоны T01, T03 vl,
 // T07 presale, T19, T20 — все, через requireEtalon (сданный без страницы или без дат — ✗, pending — skip); прочие
-// страницы с датами — до 6. Один проект — chromium-1440.
+// страницы с датами — до 6, одним тестом на момент (заголовки не зависят от сборки). Один проект — chromium-1440.
 import { expect, test } from '../fixtures.ts';
+import type { Page } from '@playwright/test';
 import { getCatalog } from '../../src/lib/catalog/load.ts';
 import { publishedOffers } from '../../src/lib/catalog/indexes.ts';
 import { epochOf } from '../../scripts/seo-assert.mjs';
-import { etalons, pagesFor, requireEtalon } from './legal-ctx.ts';
+import { etalons, onlyIn, pagesFor, requireEtalon } from './legal-ctx.ts';
 
 const EPOCH = epochOf(); // одна эпоха гейтов: LEGEND_EPOCH → seo/epoch.lock → 2026-11-01
 const cat = getCatalog();
@@ -59,34 +60,53 @@ function fuse(today: string) {
   return bad;
 }
 
+/** Часы и счётчик CLS страницы — до первой загрузки (init-скрипт работает на каждой навигации) */
+async function prepare(page: Page, at: string) {
+  await page.clock.setFixedTime(new Date(at));
+  await page.addInitScript(() => {
+    (window as unknown as { __cls: number }).__cls = 0;
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
+        if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+}
+/** Предохранитель на странице url в момент at: даты, истёкшие [data-end], CLS после прокрутки; URL — в тексте ошибки */
+async function checkFuse(page: Page, url: string, at: string) {
+  await page.goto(url, { waitUntil: 'load' });
+  const today = new Date(Date.parse(at) + 3 * 3600e3).toISOString().slice(0, 10);
+  const ended = url.startsWith('/akcii/') && url !== '/akcii/';
+  expect.soft(await page.evaluate(fuse, today), `${url} @ ${today}`).toEqual([]);
+  if (!ended)
+    for (const el of await page.locator('[data-end]').all()) {
+      const ends = ((await el.getAttribute('data-end')) ?? '').split(/\s+/).filter(Boolean);
+      if (ends.length && ends.every((d) => d < today))
+        expect.soft(await el.isVisible(), `${url}: [data-end="${ends.join(' ')}"] истекла, но видна`).toBe(false);
+    }
+  await page.mouse.wheel(0, 20000);
+  // CLS — после прокрутки: ждём, пока отрисуется (два кадра), а не фиксированную паузу
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect.soft(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), `${url}: CLS`).toBeLessThanOrEqual(0.01);
+}
+
+// Заголовки тестов не зависят от сборки (ревью qa r2): эталон — «{ключ} · {момент}», прочие страницы — один тест на
+// момент; URL — в тексте ошибки. Иначе запись known.json на сборке другой зоны становится сиротой (orphanKnown)
 test.describe('[fuse] даты в будущем не прошли', () => {
-  test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium-1440', 'один проект'));
-  for (const { url, etalon } of pages)
+  test.beforeEach(({}, info) => onlyIn(info, 'chromium-1440'));
+  for (const { url, etalon } of pages.filter((x) => x.etalon))
     for (const m of MOMENTS)
-      test(`${etalon ? `${etalon.key} ` : ''}${url} · ${m.name}`, async ({ page }) => {
+      test(`${etalon!.key} · ${m.name}`, async ({ page }) => {
         const why = requireEtalon(etalon, url, DATED, 'дат data-before/data-after/data-end');
         test.skip(!!why, why ?? '');
-        await page.clock.setFixedTime(new Date(m.at));
-        await page.addInitScript(() => {
-          (window as unknown as { __cls: number }).__cls = 0;
-          new PerformanceObserver((l) => {
-            for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
-              if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
-          }).observe({ type: 'layout-shift', buffered: true });
-        });
-        await page.goto(url, { waitUntil: 'load' });
-        const today = new Date(Date.parse(m.at) + 3 * 3600e3).toISOString().slice(0, 10);
-        const ended = url.startsWith('/akcii/') && url !== '/akcii/';
-        expect(await page.evaluate(fuse, today), `${url} @ ${today}`).toEqual([]);
-        if (!ended)
-          for (const el of await page.locator('[data-end]').all()) {
-            const ends = ((await el.getAttribute('data-end')) ?? '').split(/\s+/).filter(Boolean);
-            if (ends.length && ends.every((d) => d < today))
-              expect.soft(await el.isVisible(), `[data-end="${ends.join(' ')}"] истекла, но видна`).toBe(false);
-          }
-        await page.mouse.wheel(0, 20000);
-        // CLS — после прокрутки: ждём, пока отрисуется (два кадра), а не фиксированную паузу
-        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-        expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), `${url}: CLS`).toBeLessThanOrEqual(0.01);
+        await prepare(page, m.at);
+        await checkFuse(page, url, m.at);
       });
+  const others = pages.filter((x) => !x.etalon).map((x) => x.url);
+  for (const m of MOMENTS)
+    test(`прочие страницы с датами (до 6) · ${m.name}`, async ({ page }) => {
+      test.skip(!others.length, 'в сборке нет других страниц с data-before/data-after/data-end');
+      test.slow(); // до 6 страниц в одном тесте
+      await prepare(page, m.at);
+      for (const url of others) await checkFuse(page, url, m.at);
+    });
 });

@@ -30,7 +30,10 @@ export function contrast(/** @type {Rgba} */ top, /** @type {Rgba} */ bg) {
 }
 
 /**
- * Полосы кольца в фокусе: outline (если сменился) и внешние тени без размытия, видимая толщина каждой
+ * Полосы кольца в фокусе: outline (если сменился) и внешние тени без размытия, видимая толщина каждой.
+ * Порядок рисования: outline поверх всех теней, первая тень списка — поверх следующих. Видимая часть тени i — кольцо
+ * от max(spread_j, j < i) до spread_i без участка под outline (зазор offset до него и снаружи — отдельные полосы, в
+ * счёт идёт большая): «зазор + кольцо» `0 0 0 2px paper, 0 0 0 4px ink` — ink виден 2 px, а не 4 (ревью qa r2 P2-14)
  * @param {RingStyle} f — в фокусе
  * @param {RingStyle} p — без фокуса
  * @returns {{ kind: 'outline' | 'shadow', px: number, color: Rgba }[]}
@@ -41,15 +44,21 @@ export function ringBands(f, p) {
   const outlineNew =
     outline && (p.outlineStyle === 'none' || p.outlineWidth !== f.outlineWidth || p.outlineColor.join() !== f.outlineColor.join());
   if (outlineNew) bands.push({ kind: /** @type {const} */ ('outline'), px: f.outlineWidth, color: f.outlineColor });
-  if (f.shadow !== p.shadow)
+  if (f.shadow !== p.shadow) {
+    const o = outline ? Math.max(0, f.outlineOffset) : 0;
+    const w = outline ? f.outlineWidth : 0;
+    let top = 0; // внешний край теней выше по списку: они закрывают всё до него
     for (const s of f.shadows) {
       if (s.inset || s.spread <= 0 || s.blur > 0.5) continue; // размытая тень — не кольцо
-      // outline рисуется поверх тени: видна часть тени до outline (зазор offset) и снаружи него
-      const o = outline ? Math.max(0, f.outlineOffset) : 0;
-      const w = outline ? f.outlineWidth : 0;
-      const px = outline ? Math.max(Math.min(s.spread, o), s.spread - o - w) : s.spread;
+      const from = top;
+      top = Math.max(top, s.spread);
+      if (s.spread <= from) continue;
+      // [from, spread] без [o, o + w]: до outline и снаружи него — две полосы
+      const pieces = outline ? [Math.min(s.spread, o) - from, s.spread - Math.max(from, o + w)] : [s.spread - from];
+      const px = Math.max(0, ...pieces);
       if (px > 0) bands.push({ kind: /** @type {const} */ ('shadow'), px, color: s.color });
     }
+  }
   return bands;
 }
 

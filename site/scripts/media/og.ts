@@ -6,6 +6,10 @@ export const OG_H = 630;
 /** Безопасная зона 30 §30.16.3: всё важное — внутри (мессенджеры режут края по-разному) */
 export const SAFE = { x0: 60, x1: 1140, y0: 45, y1: 585 } as const;
 export const OG_MAX_BYTES = 120 * 1024;
+/** Кадр под плитой (30 §30.16.3): `zhk-*` — `{zhk}-EXT`, default — `vl-EXT`; кроп `~og` манифеста (бокс и сдвиг — его) */
+export const OG_FRAME = { default: 'vl-EXT', zhk: (zhk: string) => `${zhk}-EXT` } as const;
+/** Плита `zhk-*` и default: x 0–520 (30 §30.16.3) — край для `[crop-plate]` и раскладки */
+export const PLATE_W = 520;
 export const OG_QUALITY = [82, 78, 74] as const;
 
 /** Шрифт для раскладки: ширина строки в px при размере `size` и проверка глифов подмножества */
@@ -147,7 +151,6 @@ export const wordmarkBox = (aspect: number): Box => ({ x: SAFE.x0, y: 69 - WORDM
 export const OG_LINE = { rule: 2, ring: 3, ringOpacity: 0.7 } as const;
 
 const TEXT_X = SAFE.x0;
-const PLATE_W = 520;
 const PLATE_TEXT_MAX = 480 - TEXT_X;
 /** Нижний блок оговорок: последняя базовая линия так, чтобы вынос кончался на y 585 */
 const notesBlock = (notes: string[], s: Style): TextLine[] => {

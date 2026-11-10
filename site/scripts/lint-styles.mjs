@@ -17,8 +17,9 @@
 // как фронтматтер): `style=`/`on…=` после `>` в выражении атрибута, `<STYLE>`, spread и строки-ключи не проходят мимо
 // (ревью qa r1 P2-27). Не разобралось — запасной разбор регэкспами.
 import { parse } from '@astrojs/compiler-rs';
+import { transform } from 'lightningcss';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyKnown } from './qa/known.mjs';
 import { loadZones, ownersOf } from './zone-guard.mjs';
@@ -113,7 +114,7 @@ function checkDecl(text, line, stack, errors, tokens) {
 const hexIn = (s) => /(?<![\w&#])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])|\b(?:rgba?|hsla?)\(/.test(s);
 
 /** Обход AST (ESTree + JSX): fn для каждого узла с type */
-function walkAst(node, fn) {
+export function walkAst(node, fn) {
   if (!node || typeof node !== 'object') return;
   if (Array.isArray(node)) {
     for (const n of node) walkAst(n, fn);
@@ -131,7 +132,7 @@ const jsxName = (n) =>
         ? `${jsxName(n.object)}.${n.property.name}`
         : '';
 /** Имя свойства: `a.b` → b, `a["b"]` и a[`b`] → b; вычисляемое — null */
-const memberName = (m) => {
+export const memberName = (m) => {
   if (!m.computed) return m.property?.name ?? null;
   if (m.property?.type === 'Literal') return String(m.property.value);
   if (m.property?.type === 'TemplateLiteral' && !m.property.expressions.length) return m.property.quasis[0]?.value?.cooked ?? null;
@@ -181,7 +182,7 @@ function sinksAst(ast, src, shift = 0) {
 }
 
 /** Код .ts/.mjs/.js — как фронтматтер (oxc разбирает TS); строка `---` в коде ломает обёртку — тогда регэкспы */
-function parseCode(code) {
+export function parseCode(code) {
   if (/^---\s*$/m.test(code)) return null;
   try {
     const r = parse(`---\n${code}\n---\n`, { position: true });
@@ -331,9 +332,366 @@ export function lintAll() {
   return out;
 }
 
+// ═════════ [motion-css]: CSS сборки (40 §40.12 п. 1, §40.11.2; 30 §30.18) ═════════
+// Вход — то, что уходит в браузер: `_astro/**/*.css` и инлайн-критические <style> страниц (без повторов). Разбор —
+// lightningcss (AST со вложенностью и @media): контекст `prefers-reduced-motion` — по предкам правила, а не по тексту.
+// Зона в сообщении — по префиксу класса субъекта селектора (zones.json css); ключ known.json — без хеша файла.
+
+/** Сдвиг, масштаб, поворот (40 §40.1 п. 4): переход или анимация с ними — только в no-preference */
+const MOVE = new Set(['transform', 'translate', 'scale', 'rotate']);
+/** Малые цвета и SVG (40 §40.11.2): background-color, color, border-*-color, outline-color, text-decoration-*, fill, stroke */
+const COLOR_PROP =
+  /^(?:background-color|color|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?-color|outline-color|text-decoration-(?:color|thickness)|fill|stroke)$/;
+/** Дискретные: только allow-discrete или 0s */
+const DISCRETE = new Set(['display', 'overlay', 'visibility', 'content-visibility']);
+/** Анимируемое свойство (40 §40.11.2); block-size — только у ::details-content */
+export const animatable = (/** @type {string} */ p, sel = '') =>
+  MOVE.has(p) || p === 'opacity' || COLOR_PROP.test(p) || DISCRETE.has(p) || (p === 'block-size' && sel.includes('::details-content'));
+/** Слова шорткатов transition/animation, которые не свойство и не имя кадров */
+const EASING_KW = ['ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear', 'step-start', 'step-end'];
+const GLOBAL_KW = ['initial', 'inherit', 'unset', 'revert', 'revert-layer'];
+const TRANSITION_KW = new Set([...EASING_KW, ...GLOBAL_KW, 'allow-discrete', 'normal']);
+const ANIMATION_KW = new Set([
+  ...EASING_KW,
+  ...GLOBAL_KW,
+  'infinite',
+  'normal',
+  'reverse',
+  'alternate',
+  'alternate-reverse',
+  'none',
+  'forwards',
+  'backwards',
+  'both',
+  'running',
+  'paused',
+  'auto',
+]);
+/** Спиннер (`spin`, у зон — `lead-spin`): поворот вне no-preference и 800ms разрешены (40 §40.12 п. 1) */
+const SPIN = /(?:^|-)spin$/;
+/** Ширины (30 §30.18: `100vw` в ширинах — overflow) и высоты (vh у hero и шторок → svh/dvh) */
+const WIDTH_PROP = /^(?:(?:min-|max-)?(?:width|inline-size)|flex-basis|flex|grid-template-columns)$/;
+const HEIGHT_PROP = /^(?:(?:min-|max-)?(?:height|block-size))$/;
+/** Hero и шторки по классу субъекта: .hero, .hero__media, .zhk-hero, .sheet__body (не .hero-passed — это <html>) */
+const HERO = /(?:^|[-_])hero(?:$|__|-(?!passed))/;
+const SHEET = /(?:^|[-_])sheet(?:$|[-_])/;
+
+/** @typedef {{ type: string, value?: any }} Tok — токен непарсенного значения lightningcss */
+/** @typedef {{ property: string, value: any }} Decl */
+
+/** Имя свойства декларации lightningcss: разобранное, `unparsed` (с var()) и `custom` (--x и незнакомые) */
+const declName = (/** @type {Decl} */ d) =>
+  d.property === 'unparsed' ? d.value.propertyId.property : d.property === 'custom' ? d.value.name : d.property;
+/** Токены непарсенного значения (или null) */
+const tokensOf = (/** @type {Decl} */ d) => (d.property === 'unparsed' || d.property === 'custom' ? d.value.value : null);
+/** Деление токенов по запятым верхнего уровня */
+const groups = (/** @type {Tok[]} */ toks) => {
+  /** @type {Tok[][]} */
+  const out = [[]];
+  for (const t of toks) {
+    if (t.type === 'token' && t.value?.type === 'comma') out.push([]);
+    else out.at(-1)?.push(t);
+  }
+  return out.filter((g) => g.some((t) => !(t.type === 'token' && t.value?.type === 'white-space')));
+};
+const idents = (/** @type {Tok[]} */ g) =>
+  g.filter((t) => t.type === 'token' && t.value?.type === 'ident').map((t) => String(t.value.value));
+const hasVar = (/** @type {Tok[]} */ g) => g.some((t) => t.type === 'var' || t.type === 'env');
+/** Время в мс из узла {type: milliseconds|seconds, value} */
+const msOf = (/** @type {any} */ t) => (t?.type === 'seconds' ? t.value * 1000 : t?.type === 'milliseconds' ? t.value : null);
+
+/** Все вложенные объекты значения (глубокий обход JSON lightningcss) */
+function* nodes(/** @type {any} */ v) {
+  if (!v || typeof v !== 'object') return;
+  yield v;
+  for (const x of Array.isArray(v) ? v : Object.values(v)) yield* nodes(x);
+}
+/** Литералы времени ≠ 0 (мс) и cubic-bezier( в значении декларации */
+export function literalsOf(/** @type {any} */ value) {
+  /** @type {number[]} */
+  const ms = [];
+  let bezier = false;
+  for (const n of nodes(value)) {
+    const t = msOf(n);
+    if (t !== null && typeof n.value === 'number' && t !== 0) ms.push(Math.round(t * 1000) / 1000);
+    if (n.type === 'cubic-bezier' || (n.type === 'function' && n.value?.name === 'cubic-bezier')) bezier = true;
+  }
+  return { ms, bezier };
+}
+
+/**
+ * Свойства переходов декларации: [{ prop, discrete, zero }] (prop «all» — явный all или группа без свойства и без var())
+ * @param {Decl} d
+ */
+export function transitionsOf(d) {
+  const name = declName(d);
+  const toks = tokensOf(d);
+  if (name === 'transition-property')
+    return toks
+      ? groups(toks).flatMap((g) =>
+          idents(g)
+            .filter((x) => !GLOBAL_KW.includes(x))
+            .map((prop) => ({ prop, discrete: false, zero: false })),
+        )
+      : (d.value ?? [])
+          .map((/** @type {any} */ x) => ({ prop: String(x.property ?? x), discrete: false, zero: false }))
+          .filter((/** @type {{ prop: string }} */ t) => t.prop !== 'none');
+  if (name !== 'transition') return [];
+  if (!toks)
+    return (d.value ?? [])
+      .map((/** @type {any} */ x) => ({
+        prop: String(x.property?.property ?? 'all'),
+        discrete: x.behavior === 'allow-discrete',
+        zero: msOf(x.duration) === 0,
+      }))
+      .filter((/** @type {{ prop: string }} */ t) => t.prop !== 'none');
+  return groups(toks).flatMap((g) => {
+    const words = idents(g);
+    const prop = words.find((w) => !TRANSITION_KW.has(w)) ?? (hasVar(g) ? null : 'all');
+    if (!prop || prop === 'none') return [];
+    // длительность — первое время или var() группы (второе — задержка)
+    const dur = g.find((t) => t.type === 'time' || t.type === 'var');
+    return [{ prop, discrete: words.includes('allow-discrete'), zero: dur?.type === 'time' && msOf(dur.value) === 0 }];
+  });
+}
+
+/** Имена ключевых кадров в animation / animation-name */
+export function animationNames(/** @type {Decl} */ d) {
+  const name = declName(d);
+  const toks = tokensOf(d);
+  if (name !== 'animation' && name !== 'animation-name') return [];
+  if (toks)
+    return groups(toks).flatMap((g) =>
+      idents(g)
+        .filter((w) => !ANIMATION_KW.has(w))
+        .slice(0, 1),
+    );
+  const list = Array.isArray(d.value) ? d.value : [d.value];
+  return list
+    .map((/** @type {any} */ x) => (name === 'animation' ? x?.name : x))
+    .map((/** @type {any} */ n) => (n?.type === 'ident' || n?.type === 'string' ? String(n.value) : null))
+    .filter((/** @type {string | null} */ n) => !!n && n !== 'none');
+}
+
+/** prefers-reduced-motion в @media: 'np' (все запросы no-preference), 'reduce' (все reduce), иначе null */
+export function motionMedia(/** @type {any} */ query) {
+  const kinds = (query?.mediaQueries ?? []).map((/** @type {any} */ mq) => {
+    const s = JSON.stringify(mq);
+    if (mq.qualifier === 'not' || s.includes('"type":"not"')) return null;
+    if (s.includes('"name":"prefers-reduced-motion","value":{"type":"ident","value":"no-preference"}')) return 'np';
+    if (s.includes('"name":"prefers-reduced-motion","value":{"type":"ident","value":"reduce"}')) return 'reduce';
+    return null;
+  });
+  return kinds.length && kinds.every((/** @type {string | null} */ k) => k === kinds[0]) ? kinds[0] : null;
+}
+
+/** Разбор CSS lightningcss → AST (правила); ошибка разбора — исключение */
+function parseSheet(/** @type {string} */ css, /** @type {string} */ filename) {
+  /** @type {any} */
+  let sheet = null;
+  transform({ filename, code: Buffer.from(css), errorRecovery: true, visitor: { StyleSheet: (s) => void (sheet = s) } });
+  return /** @type {any[]} */ (sheet?.rules ?? []);
+}
+
+/** Обход правил с контекстом: селекторы предков, motion-контекст @media */
+function walkCss(/** @type {any[]} */ rules, /** @type {string[]} */ lines, ctx, /** @type {(x: any) => void} */ fn) {
+  for (const r of rules) {
+    const v = r.value;
+    if (r.type === 'style') {
+      const line = lines[v.loc.line] ?? '';
+      const at = v.loc.column - 1;
+      const sel = line
+        .slice(at, line.indexOf('{', at) < 0 ? undefined : line.indexOf('{', at))
+        .replace(/\s+/g, ' ')
+        .trim();
+      const c = { ...ctx, sel: [...ctx.sel, sel] };
+      fn({ kind: 'style', ctx: c, decls: [...(v.declarations?.declarations ?? []), ...(v.declarations?.importantDeclarations ?? [])] });
+      walkCss(v.rules ?? [], lines, c, fn);
+    } else if (r.type === 'nested-declarations')
+      fn({ kind: 'style', ctx, decls: [...(v.declarations?.declarations ?? []), ...(v.declarations?.importantDeclarations ?? [])] });
+    else if (r.type === 'media') {
+      const m = motionMedia(v.query);
+      walkCss(v.rules ?? [], lines, { ...ctx, np: ctx.np || m === 'np', reduce: ctx.reduce || m === 'reduce' }, fn);
+    } else if (r.type === 'keyframes') fn({ kind: 'keyframes', ctx, rule: v });
+    else if (r.type === 'view-transition') fn({ kind: 'vt', ctx });
+    else if (Array.isArray(v?.rules)) walkCss(v.rules, lines, ctx, fn);
+  }
+}
+
+/** Имя кадров lightningcss → строка */
+const kfName = (/** @type {any} */ n) => String(n?.value ?? n);
+/** Свойства в ключевых кадрах */
+const kfProps = (/** @type {any} */ kf) =>
+  new Set(
+    kf.keyframes.flatMap((/** @type {any} */ k) =>
+      [...(k.declarations?.declarations ?? []), ...(k.declarations?.importantDeclarations ?? [])].map(declName),
+    ),
+  );
+
+/**
+ * Ключевые кадры CSS: имя → свойства (для проверки animation в других файлах сборки)
+ * @param {string} css
+ */
+export function keyframesOf(css) {
+  /** @type {Map<string, Set<string>>} */
+  const out = new Map();
+  walkCss(parseSheet(css, 'kf.css'), css.split('\n'), { sel: [], np: false, reduce: false }, (x) => {
+    if (x.kind === 'keyframes') out.set(kfName(x.rule.name), new Set([...(out.get(kfName(x.rule.name)) ?? []), ...kfProps(x.rule)]));
+  });
+  return out;
+}
+
+/** Классы субъекта (последнего составного) селектора */
+const subjectClasses = (/** @type {string} */ sel) =>
+  [
+    ...((sel.split(',').at(-1) ?? '')
+      .replace(/\([^()]*\)/g, '')
+      .split(/[\s>+~]+/)
+      .filter(Boolean)
+      .at(-1)
+      ?.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g) ?? []),
+  ].map((m) => m[1]);
+
+/**
+ * Нарушения [motion-css] в одном CSS
+ * @param {string} css
+ * @param {{ where: string, inline?: boolean, keyframes?: Map<string, Set<string>>, tokens?: Set<string>, zones?: Record<string, { css?: string[] }> }} o
+ *   where — подпись файла (`/_astro/site.X.css` или `inline`); inline — инлайн-критический CSS (место VT);
+ *   keyframes — кадры всей сборки; tokens — декларации tokens.css «--имя=значение» (литералы разрешены только там)
+ * @returns {string[]}
+ */
+export function motionCss(css, { where, inline = false, keyframes, tokens = new Set(), zones = {} }) {
+  /** @type {any[]} */
+  let rules;
+  try {
+    rules = parseSheet(css, where);
+  } catch (e) {
+    return [`[motion-css] ${where}: lightningcss не разобрал — ${String(/** @type {Error} */ (e).message).split('\n')[0]}`];
+  }
+  const kf = keyframes ?? keyframesOf(css);
+  const out = new Set();
+  // зона — по классу субъекта, иначе по ближайшему классу левее (`.offer__img img` — buy), без классов — каркас core
+  const zoneOf = (/** @type {string} */ sel) => {
+    const all = [...sel.replace(/:(?:is|where|not|has)\([^()]*\)/g, '').matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((m) => m[1]).reverse();
+    for (const c of [...subjectClasses(sel), ...all]) {
+      if (FREE_CLASS.test(c)) continue;
+      const o = classOwner(c, zones);
+      if (o) return o.zone;
+    }
+    return 'core';
+  };
+  walkCss(rules, css.split('\n'), { sel: [], np: false, reduce: false }, (x) => {
+    const sel = x.ctx.sel.join(' ');
+    const add = (/** @type {string} */ what) => out.add(`[motion-css] ${where} «${sel}»: ${what} (${zoneOf(sel)})`);
+    if (x.kind === 'keyframes') {
+      const name = kfName(x.rule.name);
+      for (const p of kfProps(x.rule)) if (!animatable(p)) out.add(`[motion-css] ${where} @keyframes ${name}: ${p} — вне 40 §40.11.2`);
+      return;
+    }
+    if (x.kind === 'vt') {
+      if (!inline) out.add(`[motion-css] ${where} @view-transition: только в инлайн-критическом CSS (40 §40.8.1)`);
+      if (!x.ctx.np) out.add(`[motion-css] ${where} @view-transition: вне @media (prefers-reduced-motion: no-preference)`);
+      return;
+    }
+    if (sel.includes('::view-transition') && !inline) add('::view-transition-* — только в инлайн-критическом CSS (40 §40.8.1)');
+    const names = x.decls.flatMap(animationNames);
+    const spin = names.some((n) => SPIN.test(n));
+    const behavior = x.decls.some(
+      (/** @type {Decl} */ d) => declName(d) === 'transition-behavior' && JSON.stringify(d.value).includes('allow-discrete'),
+    );
+    const subj = subjectClasses(sel);
+    const heroOrSheet = subj.some((c) => HERO.test(c) || SHEET.test(c));
+    const lcp = subj.some((c) => HERO.test(c)) || /\[data-lcp\]|(?:^|[\s>+~])h1(?![\w-])/.test(x.ctx.sel.at(-1) ?? '');
+    for (const d of x.decls) {
+      const name = declName(d);
+      const json = JSON.stringify(d.value);
+      if (name === 'will-change') add('will-change (статический — 40 §40.1, 30 §30.18)');
+      if (name === 'backdrop-filter') add('backdrop-filter (30 §30.18)');
+      if (name === 'filter' && /"(?:type|name)":"blur"/.test(json)) add('filter: blur (30 §30.18)');
+      if (name === 'mix-blend-mode' && !/^"?normal"?$/.test(json) && !json.includes('"normal"')) add('mix-blend-mode (30 §30.18)');
+      if (WIDTH_PROP.test(name) && /"unit":"vw","value":100\b/.test(json)) add(`100vw в ${name} (30 §30.18: overflow)`);
+      if (heroOrSheet && HEIGHT_PROP.test(name) && json.includes('"unit":"vh"')) add(`vh в ${name} у hero/шторки — svh/dvh (30 §30.18)`);
+      if (lcp && name === 'content-visibility' && !json.includes('visible')) add('content-visibility у LCP и в 1Э (30 §30.18)');
+      if (lcp && /^background(?:-image)?$/.test(name) && json.includes('"type":"url"')) add('CSS-фон у LCP (30 §30.18)');
+      for (const t of transitionsOf(d)) {
+        if (t.prop === 'all') add('transition: all (40 §40.1)');
+        else if (!animatable(t.prop, sel)) add(`transition ${t.prop} — вне 40 §40.11.2`);
+        else if (MOVE.has(t.prop) && !x.ctx.np) add(`transition ${t.prop} вне @media (prefers-reduced-motion: no-preference)`);
+        else if (DISCRETE.has(t.prop) && !t.discrete && !t.zero && !behavior) add(`transition ${t.prop} без allow-discrete или 0s`);
+      }
+      for (const n of animationNames(d)) {
+        const props = kf.get(n);
+        if (!SPIN.test(n) && props && [...props].some((p) => MOVE.has(p)) && !x.ctx.np)
+          add(`animation ${n} (сдвиг, масштаб, поворот) вне @media (prefers-reduced-motion: no-preference)`);
+      }
+      // литералы времени и кривых — только tokens.css; 0s везде, .01ms и 150ms в reduce, 800ms у spin
+      const lit = literalsOf(d.value);
+      if (name.startsWith('--') && tokens.has(tokenKey(name, lit))) continue;
+      const bad = lit.ms.filter((ms) => !((x.ctx.reduce && (ms === 0.01 || ms === 150)) || (spin && ms === 800)));
+      if (bad.length) add(`литерал ${bad[0]}ms в ${name} — вне tokens.css (40 §40.2)`);
+      if (lit.bezier) add(`литерал cubic-bezier( в ${name} — вне tokens.css (40 §40.2)`);
+    }
+  });
+  return [...out];
+}
+
+/** Ключ токена: имя и его литералы (мс, кривая) — `.12s` минификатора и `120ms` tokens.css совпадают */
+const tokenKey = (/** @type {string} */ name, /** @type {{ ms: number[], bezier: boolean }} */ lit) =>
+  `${name}=${lit.ms.join(',')}${lit.bezier ? '|cubic-bezier' : ''}`;
+
+/** Декларации tokens.css «--имя=литералы» (литералы времени и кривых разрешены только в них) */
+export function tokenDecls(/** @type {string} */ css) {
+  const out = new Set();
+  walkCss(parseSheet(css, 'tokens.css'), css.split('\n'), { sel: [], np: false, reduce: false }, (x) => {
+    if (x.kind === 'style') for (const d of x.decls) if (declName(d).startsWith('--')) out.add(tokenKey(declName(d), literalsOf(d.value)));
+  });
+  return out;
+}
+
+/**
+ * [motion-css] по сборке: файлы `_astro/**.css` и инлайн <style> страниц (одинаковые блоки — один раз)
+ * @param {string} dist
+ * @param {{ tokensCss?: string, zones?: Record<string, { css?: string[] }> }} [o]
+ */
+export function motionCssDist(dist, { tokensCss = readFileSync(join(SITE, 'src/styles/tokens.css'), 'utf8'), zones = loadZones() } = {}) {
+  const files = readdirSync(dist, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile() && /\.(?:css|html)$/.test(e.name))
+    .map((e) => join(e.parentPath, e.name));
+  /** @type {{ where: string, css: string, inline: boolean }[]} */
+  const sheets = [];
+  const seen = new Set();
+  for (const f of files) {
+    const text = readFileSync(f, 'utf8');
+    if (f.endsWith('.css')) sheets.push({ where: `/${relative(dist, f).replace(/\\/g, '/')}`, css: text, inline: false });
+    else
+      for (const m of text.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g))
+        if (!seen.has(m[1])) (seen.add(m[1]), sheets.push({ where: 'inline', css: m[1], inline: true }));
+  }
+  /** @type {Map<string, Set<string>>} */
+  const keyframes = new Map();
+  for (const s of sheets) {
+    try {
+      for (const [k, v] of keyframesOf(s.css)) keyframes.set(k, new Set([...(keyframes.get(k) ?? []), ...v]));
+    } catch {
+      /* ошибку разбора покажет motionCss */
+    }
+  }
+  const tokens = tokenDecls(tokensCss);
+  return [...new Set(sheets.flatMap((s) => motionCss(s.css, { ...s, keyframes, tokens, zones })))];
+}
+
 if (import.meta.main) {
   const argv = process.argv.slice(2);
   const ji = argv.indexOf('--json');
+  const di = argv.indexOf('--dist');
+  if (di >= 0) {
+    // [motion-css] по сборке (verify, шаг 4): известные — в гейте verify (known.json «motion»)
+    const issues = motionCssDist(resolve(argv[di + 1]));
+    for (const e of issues) console.log(`✗ ${e}`);
+    console.log(`motion-css: нарушений ${issues.length}`);
+    if (ji >= 0) writeFileSync(argv[ji + 1], JSON.stringify({ errors: issues }, null, 2));
+    process.exit(issues.length ? 1 : 0);
+  }
   const issues = lintAll();
   const r = applyKnown('lint-styles', issues);
   for (const e of r.errors) console.log(`✗ ${e}`);
