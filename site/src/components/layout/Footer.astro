@@ -3,7 +3,8 @@
 // < 64em — <details>, «Связь» первая и открыта. Ссылки — только опубликованное; ИНН и ОГРН нет (D32).
 // Юр. полоса (70 §70.14.5): Dz Г → агент застройщиков → price full → render → demo footer → Правовая информация ·
 // Политика · Файлы cookie · Доступность · Карта сайта · [Настройки cookie] (при ID) · Новости в Telegram → © {founded}–{год}.
-// Каркас ≤ 450 узлов ([chrome-dom]): шевроны колонок — CSS, мессенджеры — текстом.
+// Каркас ≤ 450 узлов ([chrome-dom]): шевроны колонок — CSS, мессенджеры — текстом без списка, павильоны — строками
+// одного <p> (pre-line), «Связь» — без обёрток групп (раскладка — сеткой), «Настройки cookie» — в последнем пункте ряда (порядок 70 §70.14.5).
 import { PUBLIC_YM_ID } from 'astro:env/client';
 import { hoursLegal, hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
@@ -51,35 +52,25 @@ const channels = [
       <details class="ftr__col ftr__col--contact" open>
         <summary>Связь</summary>
         <div class="ftr__contact">
-          <div>
-            <a class="ftr__tel num" href={telHref(company.phone)}>
-              {phoneText(company.phone)}
-            </a>
-            <a class="ftr__mail" href={`mailto:${company.email.sales}`}>
-              {company.email.sales}
-            </a>
-            {main && <p class="ftr__addr">{tp(`${main.address}, ${hoursText(company.hours)}`)}</p>}
-            <ul class="ftr__offices" role="list">
-              {offices.map((o) => (
-                <li>{tp(o.name)}</li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <Cta class="btn btn--on-dark ftr__cta" {...cta.attrs}>
-              Записаться на показ
-            </Cta>
-            <button class="ftr__btn" type="button" commandfor="napisat" command="show-modal" data-place="footer">
-              Написать или позвонить
-            </button>
-            <ul class="ftr__channels" role="list">
-              {channels.map((c) => (
-                <li>
-                  <a href={c.href}>{c.label}</a>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <a class="ftr__tel num" href={telHref(company.phone)}>
+            {phoneText(company.phone)}
+          </a>
+          <a class="ftr__mail" href={`mailto:${company.email.sales}`}>
+            {company.email.sales}
+          </a>
+          {main && <p class="ftr__addr">{tp(`${main.address}, ${hoursText(company.hours)}`)}</p>}
+          <p class="ftr__offices">{offices.map((o) => tp(o.name)).join('\n')}</p>
+          <Cta class="btn btn--on-dark ftr__cta" {...cta.attrs}>
+            Записаться на показ
+          </Cta>
+          <button class="ftr__btn" type="button" commandfor="napisat" command="show-modal" data-place="footer">
+            Написать или позвонить
+          </button>
+          <p class="ftr__channels">
+            {channels.map((c) => (
+              <a href={c.href}>{c.label}</a>
+            ))}
+          </p>
         </div>
       </details>
       {cols.map((c) => (
@@ -110,18 +101,16 @@ const channels = [
       <Disclaimer kind="render" variant="footer" />
       {SITE_DEMO && <Disclaimer kind="demo" variant="footer" />}
       <ul class="ftr__links" role="list">
-        {legal.map((l) => (
+        {legal.map((l, i) => (
           <li>
             <a href={l.href}>{l.label}</a>
+            {PUBLIC_YM_ID && i === legal.length - 1 && (
+              <button class="ftr__btn ftr__cookie" type="button">
+                Настройки cookie
+              </button>
+            )}
           </li>
         ))}
-        {PUBLIC_YM_ID && (
-          <li>
-            <button class="ftr__btn ftr__cookie" type="button">
-              Настройки cookie
-            </button>
-          </li>
-        )}
         <li>
           <a href={company.channels.telegram.url}>Новости в Telegram</a>
         </li>

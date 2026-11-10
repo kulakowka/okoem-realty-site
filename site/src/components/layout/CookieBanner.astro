@@ -1,10 +1,13 @@
 ---
 // Cookie-баннер (D42, 70 §70.11, 30 §30.8): только при PUBLIC_YM_ID; в демо его нет. Сразу, в слоте бара (≤ 64),
-// стили — в критическом CSS (layout.css); кнопки равного веса. Решение помнит consent.v1; L0 ставит html.consent-set.
+// стили — в критическом CSS (layout.css); кнопки равного веса — прямо в баннере, без обёртки (каркас ≤ 450 узлов).
+// Решение помнит consent.v1 (версия — legalVer('cookies') в Base); L0 ставит html.consent-set.
 // Остров <cookie-banner data-load="idle"> ≤ 0,85 КБ. ≥ 64em текст 70 §70.11 — тремя блоками ≤ 2 строк: ни один не крупнее
 // H1 (LCP-узел — h1, D113; одним абзацем 326 × 100 обгонял H1 карты сайта, ревью r2 perf п. 3).
+import { url } from '~/lib/routes';
+
 interface Props {
-  /** cookies@{version} из src/content/legal/cookies.md — TODO(content) */
+  /** cookies@{version} из src/content/legal/cookies.md */
   version: string;
 }
 const { version } = Astro.props;
@@ -16,15 +19,13 @@ const { version } = Astro.props;
     <span class="cookie__long cookie__line">Мы используем cookie: обязательные — чтобы сайт работал,</span>
     <span class="cookie__long cookie__line">аналитические — чтобы понимать, какие страницы полезны.</span>
     <span class="cookie__long">Яндекс Метрику включим, только если вы согласитесь.</span>
-    <a href="/pravovaya-informaciya/cookies/">Подробнее</a>
+    <a href={url.legalDoc('cookies')}>Подробнее</a>
   </p>
-  <div class="cookie__actions">
-    <button class="btn btn--secondary" type="button" value="1">
-      Принять<span class="cookie__long">{' все'}</span>
-    </button>
-    <button class="btn btn--secondary" type="button" value="0">
-      <span class="cookie__short">Отклонить</span>
-      <span class="cookie__long">Только обязательные</span>
-    </button>
-  </div>
+  <button class="btn btn--secondary" type="button" value="1">
+    Принять<span class="cookie__long">{' все'}</span>
+  </button>
+  <button class="btn btn--secondary" type="button" value="0">
+    <span class="cookie__short">Отклонить</span>
+    <span class="cookie__long">Только обязательные</span>
+  </button>
 </cookie-banner>

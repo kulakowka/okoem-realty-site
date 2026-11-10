@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "astro dev --port ${DEV_PORT:-$(node scripts/qa/port.mjs --dev)}",
-    "prebuild": "node scripts/build-tokens.mjs --check && node scripts/plans/derive.mjs --check && node scripts/plans/scaffold.mjs --check && node scripts/catalog/check.mjs && node scripts/catalog/client.mjs && node scripts/docs/make-pdf.mjs && node scripts/catalog/landings.mjs --check && node scripts/media/placeholders.mjs && node scripts/media/import-media.mjs --crops && node scripts/media/make-og.mjs --cached",
+    "prebuild": "node scripts/build-tokens.mjs --check && node scripts/plans/derive.mjs --check && node scripts/plans/scaffold.mjs --check && node scripts/plans/genplan.mjs --check && node scripts/catalog/check.mjs && node scripts/catalog/client.mjs && node scripts/docs/make-pdf.mjs && node scripts/catalog/landings.mjs --check && node scripts/media/placeholders.mjs && node scripts/media/import-media.mjs --crops && node scripts/media/make-og.mjs --cached",
     "build": "astro build",
     "check": "astro check",
     "tokens": "node scripts/build-tokens.mjs",

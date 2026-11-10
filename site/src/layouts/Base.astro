@@ -1,6 +1,7 @@
 ---
 // Каркас страницы (§7.3 Г, 60 §60.5, 20 §20.2.1). Слоты рендерятся до <head>: <Img priority> кладёт preload LCP в
-// Astro.locals. Порядок <head>: charset → viewport → CSP-meta (Astro) → L0 → слот head (<Head>) → preload → крит. CSS.
+// Astro.locals. Порядок <head>: charset → viewport → CSP-meta (Astro) → L0 → слот head (<Head>) → preload → крит. CSS
+// (+ по месту — postbuild 2b: critical/hero.css страницам с ◀ или фото-hero, critical/site-hero.css — со .site-hero).
 // <body>: DemoBar (skip-link) → шапка → подменю ЖК → [data-nosnippet] (бар, cookie) → <main> (hero → site.css →
 // контент) → футер → #lead → #napisat → <template id="tpl-menu"> → L1. Мега-меню и футер — в DOM всегда (D77).
 // T03: подменю — после hero (20 §20.2.5 «T03 — под hero»): ≥ 64em полоса встаёт под кадр, < 64em она fixed.
@@ -99,7 +100,14 @@ const preload = Astro.locals.preload ?? [];
   </head>
   <body class:list={[`page--${page}`, zhk && `zhk--${zhk.id}`, zhk && 'has-subnav']}>
     <DemoBar />
-    <Header over={over} ctaFixed={t === 'T07' || t === 'T08' || t === 'T08t'} showroom={zhk?.id === 'vl'} quiz={quiz} viewing={viewing} />
+    <Header
+      over={over}
+      ctaFixed={t === 'T07' || t === 'T08' || t === 'T08t'}
+      primary={!heroCta}
+      showroom={zhk?.id === 'vl'}
+      quiz={quiz}
+      viewing={viewing}
+    />
     {zhk && !subnavAfterHero && <SubNav zhk={zhk} path={path} viewing={viewing} />}
     <div data-nosnippet>
       <p class="u-print">{print}</p>

@@ -39,12 +39,19 @@ const wait: Record<string, () => Promise<unknown>> = {
 };
 const ok = new Set<string>();
 const isl = (t: EventTarget | null) => (t as Element | null)?.closest?.<HTMLElement>('[data-load]');
+const tpl = (id: string) => $(`tpl-${id}`) as HTMLTemplateElement | null;
+// #menu — в конец <body> (D77): клон 143 узлов — до click (pointerdown, keydown на ≡), у click остаётся showModal (INP)
+const menu = (t: EventTarget | null) => {
+  const m = tpl('menu');
+  if (m && !$('menu') && (t as Element | null)?.closest?.('[commandfor=menu]')) document.body.append(m.content.cloneNode(true));
+};
 for (const ev of ['pointerdown', 'focusin', 'keydown'])
   // pointerdown покрывает касание
   addEventListener(
     ev,
     (e) => {
       void frame();
+      if (ev !== 'focusin') menu(e.target);
       const el = isl(e.target);
       if (el) up(el.localName);
     },
@@ -56,10 +63,10 @@ addEventListener(
     const t = e.target as Element;
     const b = t.closest?.<HTMLElement>('[commandfor]');
     const id = b?.getAttribute('commandfor') ?? '';
-    // #menu — в конец <body> (D77); строки #napisat — на месте шаблона: диалог уже в DOM
-    const tpl = $(`tpl-${id}`) as HTMLTemplateElement | null;
-    if (id === 'menu' && !$('menu') && tpl) document.body.append(tpl.content.cloneNode(true));
-    if (id === 'napisat') tpl?.replaceWith(tpl.content.cloneNode(true));
+    menu(t); // клик без pointerdown/keydown (голосовое управление, click() скринридера)
+    // строки #napisat — на месте шаблона: диалог уже в DOM
+    const n = tpl(id);
+    if (id === 'napisat') n?.replaceWith(n.content.cloneNode(true));
     if (b && wait[id] && !ok.has(id)) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -85,6 +92,13 @@ document.querySelectorAll('.q [data-load="query"]').forEach((el) => up(el.localN
 // #prog=… (заход с параметрами калькулятора): остров сразу — он не трогает тронутые до загрузки поля, а на экране без
 // ввода ждёт первого касания (CLS 0, ревью buy r1 perf P1-1 закрыт buy; e2e на CLS — qa)
 if (/^#prog=/.test(location.hash)) up('mortgage-calc');
+// глубокая ссылка на <details id> (FAQ /faq/#q16, чипы тем): открыть ответ — по входу и hashchange (ящик content)
+const hash = () => {
+  const d = $(location.hash.slice(1));
+  if (d instanceof HTMLDetailsElement) d.open = true;
+};
+hash();
+addEventListener('hashchange', hash);
 // крошки на мобайле — прокрутка к концу (30 §30.7.5): текущая страница в поле зрения с первой отрисовки
 document.querySelectorAll('.crumbs ol').forEach((o) => (o.scrollLeft = o.scrollWidth));
 const start = () =>

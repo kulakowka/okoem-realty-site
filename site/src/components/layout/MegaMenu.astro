@@ -6,7 +6,9 @@
 // бейдж стадии; ссылки «Все проекты · Коммерческая · Паркинг» — после карточек (64–79.99em — шестая ячейка 3 × 2).
 // Прочие группы — слева название группы, обзорная ссылка и CTA (у «Квартир» — «Подобрать квартиру»), справа колонки
 // с подписью (columns()). Каркас ≤ 450 узлов ([chrome-dom]): панель — сама контейнер и сетка (без обёрток), подпись
-// колонки — aria-label списка, видимая через ::before (alt ""), стрелки — «→» в ::after.
+// колонки — aria-label списка, видимая через ::before (alt ""), стрелки — «→» в ::after. Пункты «при нехватке»
+// («Акции», «Стройка», D116) — строками слева под обзорной ссылкой, не в чужой колонке; в колонке «В жилом комплексе» —
+// «ЖК «{name}»» (полная подпись — aria-label, футер и #menu; ревью core r2 design п. 3).
 import { tp } from '~/lib/typograf';
 import { url } from '~/lib/routes';
 import ZhkCard from '../zhk/ZhkCard.astro';
@@ -20,7 +22,7 @@ interface Props {
 const { group: g, quiz } = Astro.props;
 const [overview, ...rest] = g.links;
 // «при нехватке» (D88 п. 1): пункт виден в группе, пока его нет в верхнем уровне шапки
-const narrow = (l: NavLink) => [l.narrow && 'mega__narrow', l.wide === 80 && 'mega__narrow--80'];
+const narrow = (l: NavLink) => ['mega__overview', 'mega__narrow', l.wide === 80 && 'mega__narrow--80'];
 ---
 
 <div class:list={['mega', `mega--${g.key}`]} id={`mega-${g.key}`} hidden>
@@ -49,6 +51,13 @@ const narrow = (l: NavLink) => [l.narrow && 'mega__narrow', l.wide === 80 && 'me
           {overview.label === g.label ? `${g.label} «Окоём»` : overview.label}
         </a>
       )}
+      {rest
+        .filter((l) => l.narrow)
+        .map((l) => (
+          <a class:list={narrow(l)} href={l.href}>
+            {l.label}
+          </a>
+        ))}
       {g.key === 'kvartiry' &&
         (quiz ? (
           <button class="btn btn--secondary mega__cta" type="button" commandfor="quiz" command="show-modal" data-quiz data-place="header">
@@ -60,11 +69,13 @@ const narrow = (l: NavLink) => [l.narrow && 'mega__narrow', l.wide === 80 && 'me
           </a>
         ))}
       <div class="mega__cols">
-        {columns(rest).map((c) => (
+        {columns(rest.filter((l) => !l.narrow)).map((c) => (
           <ul class="mega__links" role="list" aria-label={c.sec}>
             {c.links.map((l) => (
-              <li class:list={narrow(l)}>
-                <a href={l.href}>{tp(l.label)}</a>
+              <li>
+                <a href={l.href} aria-label={l.short && l.label}>
+                  {tp(l.short ?? l.label)}
+                </a>
               </li>
             ))}
           </ul>

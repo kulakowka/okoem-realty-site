@@ -15,6 +15,8 @@ export interface NavLink {
   wide?: 80 | 100;
   /** Колонка мега-меню (подпись над столбцом); без подписи — обзорная ссылка группы слева; #menu и футер — плоско */
   sec?: string;
+  /** Подпись в колонке мега-меню, когда подпись колонки уже говорит остальное; полная — aria-label, #menu и футер */
+  short?: string;
 }
 export interface NavGroup {
   key: 'proekty' | 'kvartiry' | 'pokupka' | 'o-kompanii';
@@ -54,7 +56,12 @@ export function groups(): NavGroup[] {
         { href: url.kvartiry(), label: 'Все квартиры' },
         // T16 ≤ 6 (20 §20.2.3): комнатность и самые большие подборки, порядок — KV_FACET
         ...topFacets(6).map((p) => ({ href: p.path, label: p.label, sec: 'Подборки' })),
-        ...sale.map((z) => ({ href: url.catalog(z), label: `Квартиры в ЖК «${z.name}»`, sec: 'В жилом комплексе' })),
+        ...sale.map((z) => ({
+          href: url.catalog(z),
+          label: `Квартиры в ЖК «${z.name}»`,
+          short: `ЖК «${z.name}»`,
+          sec: 'В жилом комплексе',
+        })),
         ...ZHK.filter((z) => z.gates.chess).map((z) => ({ href: url.chess(z), label: `Шахматка «${z.name}»`, sec: 'Шахматки' })),
       ]),
     },

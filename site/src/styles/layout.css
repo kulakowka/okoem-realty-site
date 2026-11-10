@@ -126,17 +126,13 @@
     translate: 0;
   }
 
-  /* Шапка (D88 п. 1): sticky; над фото-hero прозрачная до hero-passed */
+  /* Шапка (D88 п. 1): sticky; над фото-hero прозрачная до hero-passed — critical/hero.css (postbuild — страницам с ◀) */
   .site-header {
     position: sticky;
     inset-block-start: 0;
     z-index: var(--z-header);
     background: var(--color-bg);
     border-block-end: 1px solid var(--chalk-300);
-  }
-  html:not(.hero-passed) .site-header--over {
-    background: transparent;
-    border-block-end-color: transparent;
   }
   .sprite {
     position: absolute;
@@ -271,11 +267,6 @@
     .hdr__wide,
     .hdr__cta-tail {
       display: none;
-    }
-    html.hero-passed .hdr__cta:not(.hdr__cta--fixed) {
-      --btn-bg: var(--color-primary);
-      --btn-fg: var(--color-on-primary);
-      --btn-bd: var(--color-primary);
     }
   }
   /* ≥ 80em (D116, [header-fit] 1280): меню 16/24 через 24, «Акции» в верхнем уровне, ⇄; «Стройка», «Написать»
@@ -462,16 +453,8 @@
     }
   }
 
-  /* Служебный hero core: 404, /karta-sayta/, временная главная фазы 0 */
-  .site-hero {
-    display: grid;
-    justify-items: start;
-    gap: var(--space-5);
-    padding-block: var(--space-8) var(--space-9);
-  }
-  .site-hero .disclaimer {
-    max-inline-size: var(--measure);
-  }
+  /* Служебный hero .site-hero (404, карта, тексты content, контакты convert) — critical/site-hero.css: postbuild кладёт
+     его в инлайн только страницам с ним, лоты не платят (ревью core r2 perf п. 5) */
   /* Крошки (30 §30.7.5): одна строка со скроллом к концу; внутри другого контейнера свой .container не отступает
      второй раз (ревью P2-8) */
   :where(.container) .crumbs {
@@ -649,14 +632,16 @@
     visibility: hidden;
   }
 
-  /* Cookie (D42): только при PUBLIC_YM_ID; < 64em — в слоте бара ≤ 64, ≥ 64em — карточка 360 слева снизу */
+  /* Cookie (D42): только при PUBLIC_YM_ID; < 64em — в слоте бара ≤ 64, ≥ 64em — карточка 360 слева снизу.
+     Текст и две кнопки — сеткой самого баннера (без обёртки кнопок); кнопки одной ширины — min-inline-size */
   .cookie {
     position: fixed;
     inset: auto 0 0;
     z-index: var(--z-dock);
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-1);
     max-block-size: var(--cookie-max);
     padding: 4px 8px max(4px, env(safe-area-inset-bottom));
     background: var(--chalk-0);
@@ -664,24 +649,21 @@
     box-shadow: var(--shadow-1);
   }
   .cookie__text {
-    flex: 1;
+    margin-inline-end: var(--space-1);
     font: 400 0.75rem/1rem var(--font-sans);
   }
-  .cookie__actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-1);
-  }
-  .cookie__actions .btn {
+  .cookie .btn {
     gap: 0;
+    min-inline-size: 7rem;
     padding-inline: var(--space-3);
   }
   /* « все» у «Принять» — flex-элемент кнопки: pre сохраняет пробел из DOM (без обёртки, каркас ≤ 450 узлов) */
-  .cookie__actions .cookie__long {
+  .cookie .btn .cookie__long {
     white-space: pre;
   }
   @media (width < 24.375em) {
-    .cookie__actions .btn {
+    .cookie .btn {
+      min-inline-size: 5.75rem;
       padding-inline: var(--space-2);
       font-size: 0.875rem;
     }
@@ -714,7 +696,7 @@
   @media (width >= 64em) {
     .cookie {
       inset: auto auto 24px 24px;
-      flex-direction: column;
+      grid-template-columns: 1fr;
       align-items: stretch;
       inline-size: 360px;
       max-block-size: none;
@@ -723,13 +705,12 @@
       border-radius: var(--r-card);
     }
     /* 14/18 и три блока текста 70 §70.11: ни один не крупнее H1 карты сайта на 1350 (LCP-узел — h1, D113) */
+    /* «Принять все» и «Только обязательные» — равные (D42): в столбик по ширине карточки, под текстом через 8 */
     .cookie__text {
+      margin: 0 0 var(--space-1);
       font-size: 0.875rem;
       line-height: 1.125rem;
       text-wrap: balance; /* блоки — по две ровные строки, без висящего «сайт работал,» */
-    }
-    .cookie__actions {
-      grid-template-columns: 1fr; /* «Принять все» и «Только обязательные» — равные (D42): в столбик по ширине карточки */
     }
     .cookie__long {
       display: inline;

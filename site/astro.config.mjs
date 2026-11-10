@@ -4,7 +4,7 @@ import { defineConfig, envField as f } from 'astro/config';
 import { existsSync, readFileSync } from 'node:fs';
 import { satteri } from '@astrojs/markdown-satteri';
 import { headingTextNormalize } from './src/lib/heading-ids.mjs';
-import postbuild from './scripts/postbuild.mjs';
+import postbuild, { CSS_TARGETS, OPT_CSS, OPT_DIR } from './scripts/postbuild.mjs';
 import noPreloadHelper from './scripts/no-preload-helper.mjs';
 import { cspSources, DOMAIN } from './hosting.config.mjs';
 
@@ -37,6 +37,16 @@ const inject = (name, on, rs) => ({
     },
   },
 });
+/** `astro dev`: CSS по месту (critical/{hero,site-hero}.css) — к layout.css, как у сборки их кладёт postbuild (шаг 2b) */
+const devOptCss = {
+  name: 'okoem:opt-css',
+  apply: 'serve',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.split('?')[0].endsWith('/src/styles/layout.css')) return;
+    return `${code}\n${OPT_CSS.map((o) => readFileSync(new URL(o.file, OPT_DIR), 'utf8')).join('\n')}`;
+  },
+};
 const en = (context, values, def) => f.enum({ access: 'public', context, values, default: def });
 const str = (context) => f.string({ access: 'public', context, optional: true });
 const ZONES = ['core', 'data', 'plans', 'catalog', 'lot', 'complex', 'buy', 'convert', 'content', 'media', 'qa-gates'];
@@ -104,17 +114,17 @@ export default defineConfig({
     },
   },
   vite: {
-    plugins: [noPreloadHelper()],
+    plugins: [noPreloadHelper(), devOptCss],
     cacheDir: E.VITE_CACHE_DIR ?? './.cache/vite',
     server: { fs: { allow: ['.', E.OKOEM_ROOT ?? '..'] } }, // медиа worktree — симлинк на main (60 §60.18)
     css: {
       transformer: 'lightningcss',
-      lightningcss: {
-        targets: { chrome: 123 << 16, edge: 123 << 16, firefox: 125 << 16, safari: (17 << 16) | (4 << 8), ios_saf: (17 << 16) | (4 << 8) },
-      },
+      lightningcss: { targets: CSS_TARGETS },
     },
     build: {
       cssMinify: 'lightningcss',
+      // карты без ссылки в коде — только аудит: доли L2 по модулям ([frame], D107, budget.mjs); в demo/prod их нет
+      sourcemap: ENV === 'audit' ? 'hidden' : false,
       modulePreload: false,
       assetsInlineLimit: (file) => (/\.(css|json|woff2|svg)$/.test(file) ? false : undefined),
     },

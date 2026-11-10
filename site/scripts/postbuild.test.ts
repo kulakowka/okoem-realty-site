@@ -7,6 +7,8 @@ import {
   LAYER_ORDER,
   injectFuse,
   injectLayerOrder,
+  injectOptCss,
+  optCss,
   inlineBoot,
   mainJpegs,
   orphans,
@@ -134,6 +136,26 @@ describe('postbuild: порядок слоёв (шаг 0b, §7.3 В)', () => {
     expect(out).toContain(`<style>${LAYER_ORDER}@layer components{.a{}}</style>`);
     expect(injectLayerOrder(out)).toBe(out);
     expect(injectLayerOrder('<html><head></head><body></body></html>')).toContain(`<style>${LAYER_ORDER}</style></head>`);
+  });
+});
+
+describe('postbuild: CSS по месту (шаг 2b, ревью core r2 perf п. 5)', () => {
+  const head = (body: string) => injectLayerOrder(`<html><head><style>.b{}</style></head><body>${body}</body></html>`);
+  const css = (f: string) => `/*${f}*/`;
+  it('◀ или фото-hero — hero.css, .site-hero — site-hero.css; сразу за строкой порядка слоёв', () => {
+    expect(injectOptCss(head('<a data-hero-cta href="/">x</a>'), css)).toContain(`<style>${LAYER_ORDER}/*hero.css*/.b{}`);
+    expect(injectOptCss(head('<header class="site-header site-header--over">'), css)).toContain('/*hero.css*/');
+    expect(injectOptCss(head('<div class="site-hero site-hero--map container">'), css)).toContain(`${LAYER_ORDER}/*site-hero.css*/`);
+    expect(injectOptCss(head('<section class="site-hero container"><a data-hero-cta>'), css)).toContain('/*hero.css*//*site-hero.css*/');
+  });
+  it('лот (без ◀ и служебного hero) — без них; site-hero-xxx и text — не совпадение', () => {
+    const lot = head('<header class="site-header"><a class="btn hdr__cta hdr__cta--fixed">x</a></header><p>site-hero</p>');
+    expect(injectOptCss(lot, css)).toBe(lot);
+    expect(injectOptCss(head('<div class="site-hero__eyebrow">'), css)).not.toContain('site-hero.css');
+  });
+  it('модули минифицируются в слое layout: hero — прозрачная шапка и CTA по hero-passed', () => {
+    expect(optCss('hero.css')).toMatch(/^@layer layout\{html:not\(\.hero-passed\) \.site-header--over\{/);
+    expect(optCss('site-hero.css')).toMatch(/^@layer layout\{\.site-hero\{/);
   });
 });
 

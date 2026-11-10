@@ -30,6 +30,16 @@
     content: '·' / '';
     margin-inline: 0.4em; /* «·» — в конце строки при переносе, не в начале следующей */
   }
+  /* якоря к группам < 64em: лента чипов во всю ширину (hero — start-сетка) */
+  .site-map__jump {
+    justify-self: stretch;
+    min-inline-size: 0;
+  }
+  @media (width >= 64em) {
+    .site-map__jump {
+      display: none;
+    }
+  }
 }
 @layer components {
   /* Карта сайта /karta-sayta/ (20 §20.19): указатель — заголовок группы слева (sticky), ссылки колонками справа;
@@ -161,12 +171,53 @@
   .site-map__wide {
     grid-column: 1 / -1;
   }
+  /* планировки ЖК — <details>: < 37.5em свёрнуты (строка 44 с шевроном), шире — раскрыты, подпись не нажимается */
+  .site-map__plans > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-block-size: var(--control-tap-chip);
+    list-style: none;
+    cursor: pointer;
+  }
+  .site-map__plans > summary::-webkit-details-marker {
+    display: none;
+  }
+  .site-map__plans > summary::after {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    margin-inline-end: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    rotate: 45deg;
+    translate: 0 -3px;
+  }
+  .site-map__plans[open] > summary::after {
+    rotate: -135deg;
+    translate: 0 2px;
+  }
+  .site-map__plans .site-map__label {
+    margin: 0;
+  }
   @media (width >= 37.5em) {
     .site-map__cols {
       grid-template-columns: repeat(auto-fit, minmax(12em, 1fr));
     }
     .site-map__wide {
       grid-column: span 2;
+    }
+    .site-map__plans > summary {
+      min-block-size: auto;
+      margin-block-end: var(--space-2);
+      pointer-events: none;
+    }
+    .site-map__plans > summary::after {
+      display: none;
+    }
+    .site-map__plans::details-content {
+      content-visibility: visible;
+      block-size: auto;
     }
   }
   @media (width >= 64em) {

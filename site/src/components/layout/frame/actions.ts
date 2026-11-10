@@ -1,22 +1,27 @@
 // [data-act] (§7.3 Е): fav · cmp · share · copy · print; счётчики ♡ ⇄ в шапке и баре; pageshow.persisted — пересчёт.
 // Формат хранилища — 80 §80.12: `{v:1, items:[{id, t, …}]}`, новые первыми, ≤ 50 / 4; старый массив id читается;
-// запись шлёт `store:change` (его слушают <fav-list> и <lot-filter>), чужая вкладка — `storage`.
-// Тост и print · copy · share — динамическим импортом по первому вызову (L2 core ≤ 2,6 КБ br, D107). [data-carry] — фильтр
-// в query ссылки.
-// Снимок ♡ {p, fp} (как favSnapshot catalog) дописывает чанк acts. Ключи и формат = fav/cmp из lib/storage.ts convert —
-// после его синка в main писатель переходит на них (заметки core, «Заглушки»).
-const toast = (...a: Parameters<typeof import('./toast').toast>) => void import('./toast').then((m) => m.toast(...a));
+// запись шлёт `store:change` (его слушают <fav-list> и <lot-filter>), чужая вкладка — `storage`. Запись не удалась —
+// <html data-store="0"> и состояние в памяти вкладки (♡ нажимается, счётчики скрыты).
+// Снимок ♡ {p, l, fp} и print · copy · share — чанком acts по клику, тост — параллельно ему (один RTT, D107).
+// [data-carry] — фильтр в query ссылки.
+// Ключи и формат = fav/cmp из lib/storage.ts convert: после его синка в main писатель переходит на них (заметки core).
+import type { FavItem } from './acts';
+
 const acts = () => import('./acts');
+const toastMod = () => import('./toast');
+const toast = (...a: Parameters<typeof import('./toast').toast>) => void toastMod().then((m) => m.toast(...a));
 
 const KEYS = { fav: 'fav.v1', cmp: 'cmp.v1' } as const;
 const LIMIT = { fav: 50, cmp: 4 } as const;
 type Kind = keyof typeof KEYS;
-interface Item {
-  id: string;
-  t: number;
-}
+type Item = FavItem;
+
+/** Состояние, которое не удалось записать (приватный режим, квота): читается вместо хранилища */
+const mem: Partial<Record<Kind, Item[]>> = {};
 
 const read = (k: Kind): Item[] => {
+  const m = mem[k];
+  if (m) return m;
   try {
     const v: unknown = JSON.parse(localStorage.getItem(KEYS[k]) ?? 'null');
     if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string').map((id) => ({ id, t: 0 })); // до v1
@@ -29,10 +34,12 @@ const read = (k: Kind): Item[] => {
 const write = (k: Kind, items: Item[]) => {
   try {
     localStorage.setItem(KEYS[k], JSON.stringify({ v: 1, items }));
-    dispatchEvent(new CustomEvent('store:change', { detail: { key: KEYS[k] } }));
+    delete mem[k];
   } catch {
+    mem[k] = items;
     document.documentElement.dataset.store = '0'; // хранилище недоступно (80 §80.12)
   }
+  dispatchEvent(new CustomEvent('store:change', { detail: { key: KEYS[k] } }));
 };
 
 /** Счётчики «♡ {n}» и «⇄ {n}»: при 0 — без числа */
@@ -67,14 +74,22 @@ function toggle(k: Kind, id: string, b: HTMLElement) {
   const was = items.some((x) => x.id === id);
   if (!was && items.length >= LIMIT[k]) return toast(FULL[k]);
   write(k, was ? items.filter((x) => x.id !== id) : [{ id, t: Date.now() }, ...items]);
-  counts();
   // параметр визита (80 §80.14): fav_add · fav_remove · cmp_add — Метрика convert слушает `param`
   const name = k === 'fav' ? (was ? 'fav_remove' : 'fav_add') : was ? '' : 'cmp_add';
   if (name) document.dispatchEvent(new CustomEvent('param', { detail: { name, value: { lot: id } } }));
   if (was) return;
   pop([b, ...document.querySelectorAll(`.hdr__n--${k}, .bar__n--${k}`)]);
-  // снимок ♡ и тост с [Открыть] → ♡ шапки (/izbrannoe/) — чанком acts
-  if (k === 'fav') void acts().then((m) => m.added(b, id, document.querySelector('.hdr__n--fav')?.closest('a')?.getAttribute('href')));
+  if (k !== 'fav') return;
+  // снимок ♡ и тост с [Открыть] → ♡ шапки (/izbrannoe/): чанки acts и toast — параллельно
+  void Promise.all([acts(), toastMod()]).then(([m]) => {
+    const list = read('fav');
+    if (list.some((x) => x.id === id))
+      write(
+        'fav',
+        list.map((x) => (x.id === id ? m.snap(b, id, x.t) : x)),
+      );
+    m.added(document.querySelector('.hdr__n--fav')?.closest('a')?.getAttribute('href'));
+  });
 }
 
 /**
@@ -99,7 +114,7 @@ export function initActions() {
     if (!b) return;
     const act = b.dataset.act;
     if ((act === 'fav' || act === 'cmp') && b.dataset.lot) toggle(act, b.dataset.lot, b);
-    else if (act) void acts().then((m) => m.run(act)); // print · copy · share — чанком по клику
+    else if (act) void Promise.all([acts(), act !== 'print' && toastMod()]).then(([m]) => m.run(act)); // print · copy · share
   });
   addEventListener('pageshow', (e) => e.persisted && counts());
   addEventListener('store:change', counts);

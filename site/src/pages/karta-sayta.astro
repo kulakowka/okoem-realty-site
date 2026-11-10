@@ -4,6 +4,8 @@
 // и T09k, без цен и счётчиков. Указатель: заголовок группы слева, ссылки колонками справа (≥ 64em), мобайл — стопкой.
 // CSS страницы — критический инлайн (critical/site-map.css), не в site.css. Шапки групп — <div>, не <header>: ссылки
 // на обзоры ЖК в <header> гейт [link-graph] считает каркасом, а не телом карты (ревью complex).
+// < 64em — строка якорей-чипов под H1 к группам, < 37.5em — планировки ЖК в <details> (ссылки в DOM): на 320 карта
+// была 11,7 экрана, до «Покупки» — 7 экранов без навигации (ревью core r2 design п. 9).
 import '~/components/layout/critical/site-map.css';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
@@ -32,19 +34,23 @@ const dim = [
 ];
 
 interface Group {
+  key: string;
   title: string;
+  /** Подпись якоря-чипа под H1 */
+  chip: string;
   note?: string;
   links: MapLink[];
   /** Строки в 2–3 строки (заголовки акций и статей) — с зазором между пунктами */
   long?: boolean;
 }
 const groups: Group[] = [
-  { title: 'Подборки квартир', note: 'По всем жилым комплексам', links: map.facets },
-  { title: 'Покупка', note: 'Способы оплаты и сделка', links: map.ways },
-  { title: 'Акции', links: map.offers, long: true },
-  { title: 'Новости и журнал', links: map.media, long: true },
-  { title: 'Компания', note: 'О нас, контакты и правовая информация', links: map.company },
+  { key: 'podborki', title: 'Подборки квартир', chip: 'Подборки', note: 'По всем жилым комплексам', links: map.facets },
+  { key: 'pokupka', title: 'Покупка', chip: 'Покупка', note: 'Способы оплаты и сделка', links: map.ways },
+  { key: 'akcii', title: 'Акции', chip: 'Акции', links: map.offers, long: true },
+  { key: 'media', title: 'Новости и журнал', chip: 'Новости', links: map.media, long: true },
+  { key: 'kompaniya', title: 'Компания', chip: 'Компания', note: 'О нас, контакты и правовая информация', links: map.company },
 ].filter((g) => g.links.length);
+const jump = [{ href: '#map-zhk', label: 'ЖК' }, ...groups.map((g) => ({ href: `#map-${g.key}`, label: g.chip }))];
 ---
 
 <Base page="ui" barProfile="default">
@@ -59,6 +65,17 @@ const groups: Group[] = [
         <li>{tp(d)}</li>
       ))}
     </ul>
+    <nav class="site-map__jump" aria-label="Группы карты сайта">
+      <ul class="chips" role="list">
+        {jump.map((j) => (
+          <li>
+            <a class="chip" href={j.href}>
+              {j.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   </div>
   <div class="site-map container">
     <section class="site-map__group" aria-labelledby="map-sections">
@@ -118,8 +135,10 @@ const groups: Group[] = [
                     </ul>
                   </div>
                 )}
-                <div class="site-map__wide">
-                  <h4 class="site-map__label">{tp('Планировки')}</h4>
+                <details class="site-map__wide site-map__plans">
+                  <summary>
+                    <h4 class="site-map__label">{tp('Планировки')}</h4>
+                  </summary>
                   <ul class="site-map__links site-map__links--plans" role="list">
                     {z.plans.map((l) => (
                       <li>
@@ -127,7 +146,7 @@ const groups: Group[] = [
                       </li>
                     ))}
                   </ul>
-                </div>
+                </details>
               </div>
             </article>
           );
@@ -135,10 +154,10 @@ const groups: Group[] = [
       </div>
     </section>
 
-    {groups.map((g, i) => (
-      <section class="site-map__group" aria-labelledby={`map-g${i}`}>
+    {groups.map((g) => (
+      <section class="site-map__group" aria-labelledby={`map-${g.key}`}>
         <div class="site-map__head">
-          <h2 id={`map-g${i}`}>{tp(g.title)}</h2>
+          <h2 id={`map-${g.key}`}>{tp(g.title)}</h2>
           {g.note && <p class="site-map__note">{tp(g.note)}</p>}
         </div>
         <ul class:list={['site-map__links', g.long && 'site-map__links--long']} role="list">

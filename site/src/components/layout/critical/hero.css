@@ -1,0 +1,18 @@
+/* Шапка над hero с ◀ (D88 п. 1, 40 §40.6.4): postbuild (шаг 2b) кладёт в инлайн только страницам с [data-hero-cta]
+   или фото-hero, лоты и прочие не платят за эти байты (инлайн T08 — 99 % из 9 КБ, ревью core r2 perf п. 5).
+   Без ◀ CTA шапки сразу Primary классом (Header), html.hero-passed ставит SSR. */
+@layer layout {
+  /* над фото-hero T01/T03 шапка прозрачная до ухода ◀ */
+  html:not(.hero-passed) .site-header--over {
+    background: transparent;
+    border-block-end-color: transparent;
+  }
+  /* ≥ 64em CTA шапки — Secondary, пока ◀ на экране; ушёл вверх — Primary (кроме T07, T08, T08t) */
+  @media (width >= 64em) {
+    html.hero-passed .hdr__cta:not(.hdr__cta--fixed) {
+      --btn-bg: var(--color-primary);
+      --btn-fg: var(--color-on-primary);
+      --btn-bd: var(--color-primary);
+    }
+  }
+}

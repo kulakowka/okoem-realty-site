@@ -4,6 +4,9 @@
 //   IO на [data-hero-cta]: доля ≥ 0,99 → html.cta-in-view (бар спрятан); ушёл вверх → html.hero-passed (CTA шапки — Primary).
 //   Мега-меню: disclosure aria-expanded, панель — в <li> за кнопкой; hover-intent 150/300 мс при (hover: hover);
 //   Esc, уход фокуса из шапки и фокус на другом пункте закрывают.
+//   «При нехватке» в рантайме (D88 п. 1, WCAG 1.4.12): ряд ≥ 64em шире себя (межбуквенные, крупный шрифт) — ступени
+//   .is-fit-1…4 на .site-header (накопительно): хвост CTA → «Написать» → «Акции» и «Стройка» в «О компании ▾» →
+//   номер текстом — иконкой ☎ (как < 64em).
 import { syncDock } from './mobilebar';
 
 const root = document.documentElement;
@@ -60,6 +63,21 @@ export function initHeader() {
     ).observe(cta);
   }
   initMega(header);
+  initFit(header, desk);
+}
+
+/** Ступени «при нехватке»: с нуля, пока ряд .hdr шире себя (≤ 4 замеров на изменение размера пункта или окна) */
+function initFit(header: HTMLElement, desk: MediaQueryList) {
+  const row = header.querySelector<HTMLElement>('.hdr');
+  if (!row) return;
+  const steps = ['is-fit-1', 'is-fit-2', 'is-fit-3', 'is-fit-4'];
+  const fit = () => {
+    header.classList.remove(...steps);
+    if (desk.matches) for (const c of steps) if (row.scrollWidth > row.clientWidth) header.classList.add(c);
+  };
+  // размер самого ряда не меняется от межбуквенных — смотрим и на пункты (конечное состояние то же — без цикла RO)
+  const ro = new ResizeObserver(fit);
+  for (const el of [row, ...row.children]) ro.observe(el);
 }
 
 function initMega(header: HTMLElement) {

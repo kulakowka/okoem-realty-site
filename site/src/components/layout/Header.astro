@@ -18,13 +18,15 @@ interface Props {
   over: boolean;
   /** CTA всегда Secondary — у страницы своя sticky-кнопка (T07, T08, T08t) */
   ctaFixed: boolean;
+  /** Без ◀ в hero CTA ≥ 64em сразу Primary (с ◀ — Secondary до html.hero-passed, critical/hero.css) */
+  primary: boolean;
   /** На /zhk/vysokiy-lug/** CTA ведёт в демонстрационный зал (D9) */
   showroom: boolean;
   quiz: boolean;
   /** «Записаться» — диалог, якорь или ссылка (80 §80.1) */
   viewing: ViewingTo;
 }
-const { over, ctaFixed, showroom, quiz, viewing } = Astro.props;
+const { over, ctaFixed, primary, showroom, quiz, viewing } = Astro.props;
 const tel = telHref(company.phone);
 const cta = viewingCta(viewing, 'header', showroom ? '{"format":"showroom"}' : undefined);
 const Cta = cta.tag;
@@ -80,7 +82,7 @@ const Cta = cta.tag;
       <span class="hdr__n hdr__n--cmp" hidden></span>
     </a>
     <Cta
-      class:list={['btn', 'btn--secondary', 'hdr__cta', ctaFixed && 'hdr__cta--fixed']}
+      class:list={['btn', primary && !ctaFixed ? 'btn--primary' : 'btn--secondary', 'hdr__cta', ctaFixed && 'hdr__cta--fixed']}
       {...cta.attrs}
       aria-label={showroom ? 'Записаться в демонстрационный зал' : 'Записаться на показ'}
     >

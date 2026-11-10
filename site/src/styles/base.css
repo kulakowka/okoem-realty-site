@@ -318,7 +318,9 @@
   }
   .tabs__tab {
     min-block-size: var(--control-tap);
+    min-inline-size: var(--control-tap); /* «Вид», «План» — цель 48 × 48 (D102) */
     padding-inline: var(--space-1);
+    text-align: center;
     color: var(--stone-700);
     font: 500 1rem/1.5rem var(--font-sans);
     white-space: nowrap;

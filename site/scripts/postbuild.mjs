@@ -8,6 +8,9 @@
 //     JSON-LD и атрибутах — обычный дефис, U+2060 убираем.
 //  2. Предохранитель дат (D83): правило вне слоёв в первый инлайн-<style> по data-start/data-end этой <html>:
 //     data-before/data-after и [data-end="{d}"] (чипы, карточки и [data-ad="offer"] акций, 70 §70.6.4) после конца.
+//  2b. CSS по месту (ревью core r2 perf п. 5): components/layout/critical/{hero,site-hero}.css — в инлайн только страниц,
+//     где есть ◀ / фото-hero или служебный .site-hero (лоты не платят); в `astro dev` их дописывает к layout.css плагин
+//     okoem:opt-css (astro.config). <style> в .astro запрещён ([no-style]) — поэтому здесь.
 //  3. CSP по странице: хеши только своих инлайн-скриптов (L0, L1, speculationrules) и <style>.
 //  4. modulepreload статических зависимостей внешних точек входа (глубина цепочки ≤ 2).
 //  5. Неиспользуемые оригиналы кадров: Astro копирует в _astro/ каждый импортированный мастер и кроп, даже если страница
@@ -20,10 +23,12 @@
 //     крошек; ревью complex r1 design). В _astro/*.css и инлайн-<style> — обратно в шорткат + longhand.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
+import { transform } from 'lightningcss';
 import { match } from '../src/lib/routes.ts';
 
 const sha = (s) => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
@@ -203,6 +208,39 @@ export function injectFuse(html) {
   return html.replace('</head>', `<style>${css}</style></head>`);
 }
 
+// ── 2b. CSS по месту ──
+/** Цели lightningcss — одни у Vite (astro.config) и у CSS по месту */
+export const CSS_TARGETS = {
+  chrome: 123 << 16,
+  edge: 123 << 16,
+  firefox: 125 << 16,
+  safari: (17 << 16) | (4 << 8),
+  ios_saf: (17 << 16) | (4 << 8),
+};
+/** Критический CSS не всем страницам: шапка над hero с ◀ (прозрачная, CTA Primary по hero-passed) и служебный hero */
+export const OPT_CSS = [
+  { file: 'hero.css', test: (/** @type {string} */ html) => /\sdata-hero-cta[\s>=]|\ssite-header--over[\s"]/.test(html) },
+  { file: 'site-hero.css', test: (/** @type {string} */ html) => /\sclass="(?:[^"]*\s)?site-hero[\s"]/.test(html) },
+];
+export const OPT_DIR = new URL('../src/components/layout/critical/', import.meta.url);
+const optMin = new Map();
+/** Минифицированный модуль (как у Vite: lightningcss, те же цели) */
+export function optCss(file) {
+  if (!optMin.has(file))
+    optMin.set(
+      file,
+      transform({ filename: file, code: readFileSync(new URL(file, OPT_DIR)), minify: true, targets: CSS_TARGETS }).code.toString(),
+    );
+  return optMin.get(file);
+}
+/** Сразу за строкой порядка слоёв первого инлайн-<style> (раньше неё @layer layout переставил бы слои) */
+export function injectOptCss(html, css = optCss) {
+  const add = OPT_CSS.filter((o) => o.test(html))
+    .map((o) => css(o.file))
+    .join('');
+  return add && html.includes(LAYER_ORDER) ? html.replace(LAYER_ORDER, LAYER_ORDER + add) : html;
+}
+
 // ── 3. CSP ──
 export function pageHashes(html) {
   const scripts = new Set();
@@ -310,6 +348,7 @@ export default function postbuild() {
           html = injectLayerOrder(html);
           html = fixHyphens(html);
           html = injectFuse(html);
+          html = injectOptCss(html);
           html = fixStyles(html);
           html = rewriteCsp(html);
           html = await addModulepreload(html, deps);
@@ -322,7 +361,7 @@ export default function postbuild() {
         // (ревью buy r2 design п. 7) — роняем сборку, а не выпускаем битый остров
         const users = [...code].filter(([f, src]) => !gone.includes(f) && gone.some((e) => src.includes(`./${e}`)));
         if (users.length) throw new Error(`[boot-inline] чанки импортируют встроенную точку входа L1: ${users.map(([f]) => f).join(', ')}`);
-        await Promise.all(gone.map((e) => rm(join(astro, e), { force: true })));
+        await Promise.all(gone.flatMap((e) => [e, `${e}.map`].map((f) => rm(join(astro, f), { force: true }))));
         for (const e of await readdir(astro).catch(() => []))
           if (e.endsWith('.css')) {
             const css = await readFile(join(astro, e), 'utf8');

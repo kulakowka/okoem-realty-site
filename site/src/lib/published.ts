@@ -304,6 +304,7 @@ function zhkPages(z: ZhkView, rows: readonly LandingRow[], lock: ReadonlyMap<str
     out.push({ ...pub('T04', url.catalog(ref), L.T04, ctx), lastmod: maxDate([...updatedAts(lotsOf({ projectId: z.id })), text], cap) });
   for (const r of rows.filter((x) => x.zhk === z.id)) {
     const set = r.t === 'T05t' ? lotsOf({ projectId: z.id, kind: 'townhouse' }) : lotsOf({ projectId: z.id, tip: r.facet as Tip });
+    if (!set.length) continue; // гейт landing на asOf (50 §50.3): строка файла без лотов на эпохе сборки не публикуется
     out.push({ ...pub(r.t, r.path, facetLabel(r.facet), { ...ctx, facet: r.facet }), lastmod: maxDate([...updatedAts(set), text], cap) });
   }
   out.push(pub('T06', url.plans(ref), L.T06, ctx));
@@ -370,13 +371,12 @@ function compute(): Pub[] {
     { ...pub('T15', url.kvartiry(), LABELS.T15), lastmod: maxDate([...updatedAts(free), textDate('pages/kvartiry/index.md')], cap) },
     ...rows
       .filter((r) => r.t === 'T16')
-      .map((r) => ({
+      .map((r) => [r, lotsOf({ facet: r.facet })] as const)
+      .filter(([, set]) => set.length) // гейт landing на asOf: sdacha-{год}, ушедшая с эпохой, — без страницы (301 — re-anchor)
+      .map(([r, set]) => ({
         ...pub('T16', r.path, facetLabel(r.facet), { facet: r.facet }),
         // текст подборки сдачи — один на все годы: pages/kvartiry/sdacha.md
-        lastmod: maxDate(
-          [...updatedAts(lotsOf({ facet: r.facet })), textDate(`pages/kvartiry/${/^sdacha-\d{4}$/.test(r.facet) ? 'sdacha' : r.facet}.md`)],
-          cap,
-        ),
+        lastmod: maxDate([...updatedAts(set), textDate(`pages/kvartiry/${/^sdacha-\d{4}$/.test(r.facet) ? 'sdacha' : r.facet}.md`)], cap),
       })),
     pub('T17', url.kakKupit(), LABELS.T17),
     ...WAYS.map((w) => ({ ...pub('T18', url.way(w), WAY_LABELS[w]), lastmod: maxDate([mortgageAsOf()], cap) })),
