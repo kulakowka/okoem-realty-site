@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { parse as parseYaml } from 'yaml';
 import { delivered, distFile, loadTemplates, pendingAt, templateOf, zoneDone } from '../scripts/qa/templates.mjs';
 import { ownersOf } from '../scripts/qa/verify-lib.mjs';
 import { expect as qaExpect, isFixture, test as qaTest } from './fixtures.ts';
@@ -72,8 +73,14 @@ export function tpl(key: string): Template {
 export const urlOf = (keyOrUrl: string) => (keyOrUrl.startsWith('/') ? keyOrUrl : tpl(keyOrUrl).url);
 export { templateOf };
 
-/** Проекты спека: остальные — skip (машина общая, 5 проектов × спеки) */
+/**
+ * Проекты спека: остальные — skip (машина общая, 5 проектов × спеки). Имя не из playwright.config — ошибка: опечатка
+ * молча выключала тест во всех проектах (ревью qa r2 P2-13)
+ */
 export function only(info: TestInfo, ...projects: string[]): void {
+  const known = new Set(info.config.projects.map((p) => p.name));
+  const typo = projects.filter((p) => !known.has(p));
+  if (typo.length) throw new Error(`only(): нет проекта ${typo.join(', ')} в playwright.config (есть: ${[...known].join(', ')})`);
   if (!projects.includes(info.project.name)) qaSkip('project', `спек — только ${projects.join(', ')}`);
 }
 
@@ -235,9 +242,23 @@ export const hasDeep = (page: Page, selector: string) =>
     return seek(document);
   }, selector);
 
-/** Ждёт работы другой зоны вне эталонов (файлы V1 у media): skip с причиной «ждёт: …» — белый список qa/e2e-report */
-export function waitsFor(cond: boolean, why: string): void {
-  if (cond) qaSkip('waits', `ждёт: ${why}`);
+/** ЖК легенды (src/data/projects.yaml): набор тестов «по всем ЖК» — из данных, а не из каталога сборки (ревью qa r2 P2-15) */
+export const PROJECTS: readonly { id: string; slug: string }[] = (
+  parseYaml(readFileSync(new URL('../src/data/projects.yaml', import.meta.url), 'utf8')) as { projects: { id: string; slug: string }[] }
+).projects.map(({ id, slug }) => ({ id, slug }));
+
+const MEDIA = JSON.parse(readFileSync(new URL('../src/data/media-manifest.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+/** id в манифесте медиа (`src/data/media-manifest.json` — сдача media): кадр или видео уже выпущены */
+export const inMediaManifest = (id: string): boolean => Object.hasOwn(MEDIA, id);
+
+/**
+ * Нет файла media (V1): пока id нет в media-manifest — skip с основанием `media:id` (отчёт сверяет его с манифестом),
+ * после выпуска — провал. У media нет эталонов в zones.json, zoneDone('media') всегда «сдана» — awaitZone тут не годится
+ * (ревью qa r2 P2-13: основание `waits` ни с чем не сверялось)
+ */
+export function awaitMedia(id: string, why: string): never {
+  if (!inMediaManifest(id)) qaSkip(`media:${id}`, `${why} — ${id} нет в media-manifest (media)`);
+  throw new Error(`${why}, хотя ${id} в media-manifest`);
 }
 
 /** Нет элемента зоны (остров на чужой странице, каркас core): зона не сдана — skip, сдана — провал */

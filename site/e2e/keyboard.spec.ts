@@ -1,7 +1,8 @@
 // Клавиатура (SPEC §6.2, D80, D102, 2.4.1/2.4.7/2.4.11): первый Tab — skip-link внутри `.demo-bar`, Enter — в `#main`;
 // видимый фокус: кольцо появляется только в фокусе, ≥ 3 px и ≥ 3:1 к фону (qa/ring-lib.mjs), не под шапкой, подменю,
 // баром, cookie — шапка Tab-ом и выборка по всему main; мега-меню: Tab после Enter на «Проекты» — в его панель;
-// путь «каталог → шахматка → лот → запись на показ» без мыши (ячейка с клавиатуры — сразу на лот, 20 §20.11).
+// путь «каталог → шахматка → лот → запись на показ» без мыши (ячейка с клавиатуры — сразу на лот, 20 §20.11), CLS без
+// ввода на нём — 0 (80 §80.17 п. 11).
 // Тест на эталон (ревью qa r2 P1-13); эталон pending со страницей — нарушения предупреждением (D112).
 import type { Page, TestInfo } from '@playwright/test';
 import { ringVerdict, type RingStyle } from '../scripts/qa/ring-lib.mjs';
@@ -15,16 +16,27 @@ test.beforeEach(({}, info) => only(info, 'chromium-1440', 'chromium-412', 'webki
 /** WebKit без «tabsToLinks» Tab пропускает ссылки — как Safari, им ходят Option+Tab */
 const tab = (page: Page, info: TestInfo) => page.keyboard.press(info.project.name.startsWith('webkit') ? 'Alt+Tab' : 'Tab');
 
-/** Прокрутка к фокусу закончилась (scroll-behavior: smooth) и доиграли переходы слоёв (шапка прячется и выезжает) */
+/**
+ * Прокрутка к фокусу закончилась — окна и прокручиваемых предков фокуса (track-focus core ведёт ленту `.chips`,
+ * `.u-track` плавным scrollIntoView ≈ 300 мс: замер на середине давал «кольцо срезано» — просьба complex r1) — и доиграли
+ * переходы слоёв (шапка прячется и выезжает)
+ */
 const scrollIdle = (page: Page) =>
   page.evaluate(async () => {
+    const boxes: Element[] = [];
+    for (let el = document.activeElement?.parentElement; el && el !== document.body; el = el.parentElement)
+      if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight) boxes.push(el);
+    const pos = () => [scrollX, scrollY, ...boxes.flatMap((b) => [b.scrollLeft, b.scrollTop])].join();
     await new Promise<void>((done) => {
-      let y = scrollY;
+      let last = pos();
       let still = 0;
+      let n = 0;
       const tick = () => {
-        if (scrollY === y) still++;
-        else ((y = scrollY), (still = 0));
-        if (still > 3) done();
+        const now = pos();
+        if (now === last) still++;
+        else ((last = now), (still = 0));
+        if (still > 3 || ++n > 180)
+          done(); // 4 кадра покоя; не дольше ≈ 3 с
         else requestAnimationFrame(tick);
       };
       tick();
@@ -48,6 +60,13 @@ function ringProbe(): {
 } | null {
   const a = document.activeElement as HTMLElement | null;
   if (!a || a === document.body) return null;
+  // элемент в горизонтальной ленте (overflow-x ≠ visible) за краем прокрутки — как Tab: лента к нему (nearest, сразу),
+  // иначе фокус выборки `preventScroll` давал ложное «кольцо срезано справа» (просьба content: /faq/ чипы тем на 412)
+  for (let el = a.parentElement; el && el !== document.body; el = el.parentElement)
+    if (getComputedStyle(el).overflowX !== 'visible' && el.scrollWidth > el.clientWidth) {
+      a.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      break;
+    }
   // скрытый контрол (`input.vh` в чипе) — кольцо рисует его подпись: меряем её
   const r0 = a.getBoundingClientRect();
   const t = (r0.width < 4 || r0.height < 4 ? (a.closest('label') ?? a.parentElement) : a) as HTMLElement;
@@ -274,7 +293,70 @@ for (const w of [1024, 1440])
     }
   });
 
-test('путь без мыши: каталог ЖК → шахматка → лот → запись на показ', async ({ page }, info) => {
+// низ мега-панели в окне на низких ноутбуках (просьба core r2 design): 28 px DemoBar прокруткой панели не доставались
+for (const [w, h] of [
+  [1024, 700],
+  [1180, 740],
+] as const)
+  test(`мега-меню ${w}×${h}: низ каждой панели в окне`, async ({ page }, info) => {
+    only(info, 'chromium-1440');
+    await page.setViewportSize({ width: w, height: h });
+    await visit(page, 'T29e');
+    const btns = page.locator('.hdr__item--more[aria-controls]');
+    if (!(await btns.count())) notDelivered(page.url(), '.hdr__item--more: нет кнопки мега-меню', 'core');
+    const out: string[] = [];
+    for (let i = 0; i < (await btns.count()); i++) {
+      const btn = btns.nth(i);
+      if (!(await btn.isVisible())) continue;
+      await btn.click();
+      await expect(btn).toHaveAttribute('aria-expanded', 'true');
+      const id = (await btn.getAttribute('aria-controls'))!;
+      await page.waitForTimeout(400); // --dur-3 входа панели
+      const r = await page.evaluate((x) => {
+        const el = document.getElementById(x)!;
+        // прокручиваемая панель: низ содержимого достижим прокруткой — меряем её бокс, иначе — бокс панели
+        return { bottom: Math.round(el.getBoundingClientRect().bottom), vh: innerHeight };
+      }, id);
+      if (r.bottom > r.vh) out.push(`#${id}: низ ${r.bottom} > окно ${r.vh}`);
+      await page.keyboard.press('Escape');
+    }
+    expect(out, out[0] ?? '').toEqual([]);
+  });
+
+/**
+ * CLS без ввода по страницам пути (80 §80.17 п. 11 «CLS = 0»): layout-shift без hadRecentInput копится в sessionStorage
+ * (переживает переходы пути), со сдвинутым узлом; WebKit layout-shift не знает — там пусто
+ */
+function clsRecorder() {
+  try {
+    if (!PerformanceObserver.supportedEntryTypes?.includes('layout-shift')) return;
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries() as (PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+        sources?: { node?: Node | null }[];
+      })[]) {
+        if (e.hadRecentInput || !e.value) continue;
+        const all = JSON.parse(sessionStorage.getItem('qa:cls') ?? '{}') as Record<string, { cls: number; nodes: string[] }>;
+        const x = (all[location.pathname] ??= { cls: 0, nodes: [] });
+        x.cls += e.value;
+        for (const src of e.sources ?? []) {
+          const n = src.node instanceof Element ? src.node : src.node?.parentElement;
+          if (n)
+            x.nodes = [
+              ...new Set([...x.nodes, `${n.localName}${n.id ? `#${n.id}` : ''}${n.classList[0] ? `.${n.classList[0]}` : ''}`]),
+            ].slice(0, 5);
+        }
+        sessionStorage.setItem('qa:cls', JSON.stringify(all));
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  } catch {
+    /* без хранилища — без замера */
+  }
+}
+
+test('путь без мыши: каталог ЖК → шахматка → лот → запись на показ; CLS без ввода = 0', async ({ page }, info) => {
+  await page.addInitScript(clsRecorder);
   await visit(page, 'T04:tz');
   for (const k of ['T09', 'T08:free']) await requirePage(page, k);
   /** Tab до элемента по селектору (≤ 150 шагов) и Enter */
@@ -293,5 +375,22 @@ test('путь без мыши: каталог ЖК → шахматка → л�
   await expect(page).toHaveURL(/\/(kvartira|taunhaus)\//);
   expect(await isOpen(page, 'cell-preview'), 'превью с клавиатуры не открывается').toBe(false);
   await go('[commandfor="lead"][value="viewing"]');
-  await expect.poll(() => isOpen(page, 'lead')).toBe(true);
+  // Enter с первого раза — отдельный тест каркаса core («клавиатура с первого раза», known.json core); здесь мерим CLS
+  // пути, поэтому второй Enter — с предупреждением, а не провал пути (склейка lot + convert + catalog, ревью qa r3 P2-8)
+  if (
+    !(await expect
+      .poll(() => isOpen(page, 'lead'), { timeout: 2_000 })
+      .toBe(true)
+      .then(
+        () => true,
+        () => false,
+      ))
+  ) {
+    info.annotations.push({ type: 'warning', description: '#lead открылся со второго Enter (каркас core: «клавиатура с первого раза»)' });
+    await page.keyboard.press('Enter');
+    await expect.poll(() => isOpen(page, 'lead')).toBe(true);
+  }
+  await page.waitForTimeout(500); // шторка доехала
+  const shifts = await page.evaluate(() => JSON.parse(sessionStorage.getItem('qa:cls') ?? '{}') as Record<string, unknown>);
+  expect(shifts, `сдвиги раскладки без ввода на пути (80 §80.17 п. 11): ${JSON.stringify(shifts)}`).toEqual({});
 });
