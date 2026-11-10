@@ -210,6 +210,10 @@
     border-block-start: 1px solid var(--color-border); /* не горизонт stone-600 — на .page--ui только тонкие линии (30 §30.1 п. 1) */
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
+    /* TODO(buy): ставки по числу детей в Dm («1 ребёнок — 12 %, 2 — 10 %, …») типограф core склеивает «, 2» в одну
+       неразрывную цепочку 405 px — шире колонки 288 на 320 (overflow после синка buy). До правки текста — перенос внутри
+       цепочки, а не горизонтальная прокрутка страницы (1.4.10) */
+    overflow-wrap: anywhere;
   }
   .guide-raschet > * {
     margin: 0;
