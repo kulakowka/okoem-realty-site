@@ -1,0 +1,149 @@
+---
+// «Подходит ли семейная» (D52, 80 §80.11, тексты — 70 §70.4.7): 4 вопроса без формы и без чисел кредита, вне [data-ad].
+// <family-check data-load="intent">: шаг за шагом, автопереход только после выбора указателем (40 §40.7.6), результат —
+// из <template data-slot>, кнопки — famActions() (family.ts). fit → #prog=family&children={N} и фокус в #raschet;
+// not_fit → рыночная, [Подобрать программу] → #zayavka; «льготная уже есть» — в расчёте программа скрыта до «Пройти
+// заново» (10 §10.18.2). Без JS вопросы скрыты: ответ даёт менеджер (B14).
+import Icon from '../ui/Icon.astro';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { FAM_ORDER, famActions, type FamActionId, type FamVerdict } from './family';
+import { writeHash } from './hash';
+
+interface Props {
+  /** на странице есть форма #zayavka (B14) — кнопка [Подобрать программу] */
+  zayavka?: boolean;
+}
+const { zayavka = false } = Astro.props;
+
+/** Варианты: [value, подпись, aria-label] — порядок 80 §80.11: в вопросе 3 «Нет · Да» — «Да» там = not_fit, и тап
+ *  «по привычке» в первую позицию при автопереходе не уводит в отказ; «5+» читается «5 и более» (как в калькуляторе) */
+type Opt = readonly [string, string, string?];
+const Q: Record<(typeof FAM_ORDER)[number], { q: string; a: readonly Opt[] }> = {
+  under7: {
+    q: 'Есть ребёнок младше 7 лет или ребёнок с инвалидностью?',
+    a: [
+      ['yes', 'Да'],
+      ['no', 'Нет'],
+    ],
+  },
+  children: {
+    q: 'Сколько детей в семье?',
+    a: [
+      ['1', '1'],
+      ['2', '2'],
+      ['3', '3'],
+      ['4', '4'],
+      ['5', '5+', '5 и более'],
+    ],
+  },
+  pref: {
+    q: 'Есть действующая льготная ипотека?',
+    a: [
+      ['no', 'Нет'],
+      ['yes', 'Да'],
+    ],
+  },
+  spouse: {
+    q: 'Оба супруга готовы стать созаёмщиками?',
+    a: [
+      ['yes', 'Да'],
+      ['no', 'Нет'],
+      ['single', 'Не состою в браке'],
+    ],
+  },
+};
+
+const R: Record<FamVerdict, string> = {
+  'no-child': 'Семейная ипотека не подойдёт: нужен ребёнок младше 7 лет или ребёнок с инвалидностью.',
+  pref: 'Семейная ипотека — одна на семью. Если она уже есть, новую не дадут.',
+  spouse: 'Супруг должен стать созаёмщиком, кроме супруга без гражданства России. Обсудите это с менеджером.',
+  fit: 'Похоже, вы подходите под программу. Ставка и лимит зависят от числа детей — их и полную стоимость кредита покажет калькулятор ниже. Окончательно решает банк.',
+};
+const market = writeHash({ prog: 'market', down: 20, term: 30 }).replace(/&.*$/, '');
+const pick = JSON.stringify({ purchase: 'family' });
+const LABEL: Record<FamActionId, string> = {
+  'calc-family': 'Рассчитать платёж',
+  'calc-market': 'Рассчитать по рыночной программе',
+  pick: 'Подобрать программу',
+  ways: 'Другие способы покупки',
+  again: 'Пройти заново',
+};
+---
+
+<family-check class="fam" data-load="intent">
+  <div class="fam__top">
+    <ol class="fam__bar" aria-hidden="true">
+      {FAM_ORDER.map((_, i) => (
+        <li class:list={[i === 0 && 'is-on']} />
+      ))}
+    </ol>
+    <p class="fam__step" data-slot="step">
+      Шаг 1 из {FAM_ORDER.length}
+    </p>
+  </div>
+  {FAM_ORDER.map((name, i) => (
+    <fieldset class:list={['fam__q', i === 0 && 'is-on']} data-slot={name}>
+      <legend class="fam__legend" tabindex="-1">
+        {tp(Q[name].q)}
+      </legend>
+      <div class:list={['fam__opts', Q[name].a.length > 3 && 'fam__opts--row']}>
+        {Q[name].a.map(([value, label, aria]) => (
+          <label class="choice">
+            <input type="radio" name={`fam-${name}`} value={value} aria-label={aria} />
+            {tp(label)}
+            <Icon name="check" />
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  ))}
+  <div class="fam__nav">
+    <button class="btn btn--tertiary" type="button" data-slot="back" hidden>
+      Назад
+    </button>
+    <button class="btn btn--primary" type="button" data-slot="next">
+      Далее
+    </button>
+  </div>
+  <p class="fam__nojs">
+    {tp('Проверка работает с JavaScript. Условия программы — выше, а подходит ли она вашей семье, подскажет менеджер.')}
+    {zayavka && (
+      <>
+        {' '}
+        <a href="#zayavka" data-place="kak-kupit" data-ctx={pick}>
+          Подобрать программу
+        </a>
+      </>
+    )}
+  </p>
+  <div class="fam__res" data-slot="res" hidden></div>
+  {(Object.keys(R) as FamVerdict[]).map((v) => (
+    <template data-slot={`r-${v}`}>
+      <p class="fam__verdict" tabindex="-1">
+        {tp(R[v])}
+      </p>
+      <div class="fam__act">
+        {famActions(v, zayavka).map(({ id, tone }) =>
+          id === 'again' ? (
+            <button class="btn btn--tertiary" type="button" data-slot="again">
+              {LABEL[id]}
+            </button>
+          ) : id === 'pick' ? (
+            <a class={`btn btn--${tone}`} href="#zayavka" data-place="kak-kupit" data-ctx={pick}>
+              {LABEL[id]}
+            </a>
+          ) : id === 'ways' ? (
+            <a class={`btn btn--${tone}`} href={url.kakKupit()}>
+              {LABEL[id]}
+            </a>
+          ) : (
+            <a class={`btn btn--${tone}`} href={id === 'calc-family' ? '#raschet' : market} data-slot="calc">
+              {LABEL[id]}
+            </a>
+          ),
+        )}
+      </div>
+    </template>
+  ))}
+</family-check>

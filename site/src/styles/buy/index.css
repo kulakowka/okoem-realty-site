@@ -1,2 +1,1293 @@
-/* buy (§7.2): калькуляторы, .ad-*, рассрочка, эскроу, акции — вход buy.css.
-   TODO(buy): стили зоны. */
+/* buy (§7.2, 30 §30.12–30.13.3, 40 §40.7.6): калькуляторы ипотеки и рассрочки, раскрытие .ad-*, «Подходит ли семейная»,
+   эскроу, акции, страницы «Как купить». Вход — buy.css (≤ 5 КБ br, D76). В [data-ad] нет order, grid-area, *-reverse:
+   порядок на экране = порядку в DOM (ядро §6.5). Кегли .ad-psk* — токены --ad-psk, --ad-result; цифр крупнее и
+   жирнее в своей части нет (D85 п. 1): поля и сводка — 400–500 ≤ 16 px, результат — 400 ≤ --ad-result. */
+@import './steps.css';
+
+@layer components {
+  /* Секция расчёта: chalk-0, рамка chalk-300, радиус 8, поля 16 / 24 */
+  .calc {
+    --calc-pad: var(--space-4);
+    container: calc / inline-size; /* раскладка расчёта — по ширине секции: T18, <Raschet> лота, Г1 в колонке статьи */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding: var(--calc-pad);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .calc__h {
+    margin: 0;
+  }
+  .ad-head,
+  .ad-body {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: none;
+  }
+  :is(.ad-head, .ad-body) p {
+    margin: 0;
+    max-inline-size: var(--measure);
+  }
+  .ad-psk {
+    font: var(--ad-psk);
+    color: var(--ink-900);
+  }
+  .ad-rates,
+  .ad-who {
+    font: 500 1rem/1.5rem var(--font-sans);
+    color: var(--ink-800);
+  }
+  .ad-title {
+    font-weight: 600;
+    color: var(--ink-900);
+  }
+  /* Полосы ч. 2.1 и 3.1 (70 §70.4.6): во всю ширину секции, текст — ≥ 70 % высоты, кегль — --ad-warn-fs-{s|m|l} */
+  /* < 37.5em поля 12 (предел гейта): площадь полосы растёт без min-block-size; ≥ 37.5em — 8 (высота секции ≤ 900) */
+  .ad-body .ad-warn {
+    max-inline-size: none;
+    margin-inline: calc(-1 * var(--calc-pad));
+    padding: var(--space-3) max(var(--calc-pad), 100% - 13em) var(--space-3) var(--calc-pad);
+    background: var(--chalk-200);
+    color: var(--ink-900);
+    font: 600 var(--ad-warn-fs-s) / 1.33 var(--font-sans);
+  }
+  .ad-body :not(.ad-warn) + .ad-warn {
+    margin-block-start: var(--space-3);
+  }
+
+  /* Поля → результат; ≥ 64em — 7 / 5, результат липкий (30 §30.13.3) */
+  .calc__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr); /* колонка не шире секции: сегменты и поля на 320 */
+    gap: var(--space-6);
+  }
+  .calc__in {
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+  }
+  .calc__ins {
+    padding-block: var(--space-1);
+  }
+  .calc__fix {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin: 0;
+    padding-block-end: var(--space-3);
+    border-block-end: 1px solid var(--chalk-300);
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+
+  /* Ползунок: зона 44, трек 4 chalk-300, заливка pine-700 — <progress> под range (без inline style), бегунок 24 + рамка 2.
+     Поле — контейнер: в узкой колонке (поля в 2 колонки ≥ 72rem) значение у обоих ползунков — в строку с подписью, 14 px,
+     а не у одного в строку, у другого — переносом (высота секции ≤ 900 на 1440) */
+  .calc-range {
+    container-type: inline-size;
+  }
+  .calc-range__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+  }
+  .calc-range__val {
+    font: 400 1rem/1.5rem var(--font-sans);
+    color: var(--ink-900);
+  }
+  @container (inline-size < 20rem) {
+    .calc-range__head {
+      flex-wrap: nowrap;
+    }
+    .calc-range__val {
+      flex: none;
+      font-size: 0.875rem;
+    }
+  }
+  .calc-range__track {
+    position: relative;
+    block-size: var(--control-tap-chip);
+  }
+  .calc-range__track progress {
+    position: absolute;
+    inset: 20px 12px auto;
+    inline-size: calc(100% - 24px);
+    block-size: 4px;
+    appearance: none;
+    border: 0;
+    border-radius: 2px;
+    background: var(--chalk-300);
+    color: var(--pine-700);
+  }
+  .calc-range__track progress::-webkit-progress-bar {
+    border-radius: 2px;
+    background: var(--chalk-300);
+  }
+  .calc-range__track progress::-webkit-progress-value {
+    border-radius: 2px;
+    background: var(--pine-700);
+  }
+  .calc-range__track progress::-moz-progress-bar {
+    border-radius: 2px;
+    background: var(--pine-700);
+  }
+  .calc-range__track input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    margin: 0;
+    appearance: none;
+    background: none;
+    cursor: pointer;
+  }
+  .calc-range__track input::-webkit-slider-runnable-track {
+    block-size: var(--control-tap-chip);
+    background: none;
+  }
+  .calc-range__track input::-webkit-slider-thumb {
+    margin-block-start: 10px;
+    inline-size: 24px;
+    block-size: 24px;
+    appearance: none;
+    border: 2px solid var(--pine-700);
+    border-radius: 50%;
+    background: var(--chalk-0);
+  }
+  .calc-range__track input::-moz-range-thumb {
+    inline-size: 20px;
+    block-size: 20px;
+    border: 2px solid var(--pine-700);
+    border-radius: 50%;
+    background: var(--chalk-0);
+  }
+  /* фокус — кольцо base.css (30 §30.6) у самого ползунка, по зоне касания 44: на бегунке (псевдоэлемент) его не видят
+     ни forced-colors, ни проверка 2.4.7 по элементу (e2e keyboard «фокус виден») */
+
+  /* Результат: .ad-psk-calc раньше платежа, оба — --ad-result 400; подписи и сводка — 400 ≤ 16 px */
+  .calc__side {
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+  }
+  .calc__res {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    border-radius: var(--r-card);
+    background: var(--chalk-50);
+  }
+  .calc__k {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .calc__k + .calc__k,
+  .calc__sum {
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  :is(.ad-psk-calc, .calc__pay, .calc__cr, .calc__sum, .calc__ex) {
+    margin: 0;
+  }
+  .ad-psk-calc,
+  .calc__big {
+    font: var(--ad-result);
+    color: var(--ink-900);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .calc__lbl {
+    display: block;
+    margin-block-end: var(--space-1);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  .calc__big {
+    display: block;
+  }
+  .calc__pre,
+  .calc__then {
+    font: 400 1rem/1.5rem var(--font-sans);
+    color: var(--ink-800);
+  }
+  .calc__pay--inst .calc__big {
+    display: inline;
+  }
+  /* комбо (два договора): платёж договора — строкой «L ₽ — P ₽/мес, с 16-го года — P′», крупно — ПСК и «Итого» */
+  .calc__res:has([data-slot='k1']:not([hidden])) .calc__k .calc__big {
+    display: inline;
+    font: 400 1rem/1.5rem var(--font-sans);
+  }
+  .calc__sum .calc__then {
+    display: block;
+  }
+  .calc__cr,
+  .calc__ex {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  .calc__issue {
+    display: flex;
+    gap: var(--space-2);
+    align-items: start;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--r-control);
+    background: var(--status-warn-bg);
+    color: var(--status-warn-fg);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  /* < 37.5em (D85 п. 3, 70 §70.4.6): результат — во всю ширину секции (строки длиннее — комбо короче на 6–8 строк),
+     интервалы плотнее; обязательный текст раскрытия не сокращаем */
+  @media (width < 37.5em) {
+    .calc {
+      gap: var(--space-4);
+    }
+    .calc__grid {
+      gap: var(--space-4);
+    }
+    .calc__in,
+    .calc__side {
+      gap: var(--space-3);
+    }
+    .calc__res {
+      gap: var(--space-3);
+      padding-block: var(--space-3);
+      margin-inline: calc(-1 * var(--calc-pad));
+      padding-inline: var(--calc-pad);
+      border-radius: 0;
+    }
+    .calc__k {
+      gap: var(--space-1);
+    }
+    .calc__k + .calc__k,
+    .calc__sum {
+      padding-block-start: var(--space-3);
+    }
+  }
+  .calc__issue svg {
+    flex: none;
+    inline-size: 16px;
+    block-size: 16px;
+    margin-block-start: 2px;
+  }
+  /* график рассрочки: мобайл — строки «подпись … значение», как чек; ≥ 37.5em — ячейки в 2 колонки */
+  .calc__dl {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .calc__dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+  }
+  .calc__dl dt {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  .calc__dl dd {
+    margin: 0 0 0 auto;
+    font: 400 1rem/1.5rem var(--font-sans);
+    color: var(--ink-900);
+  }
+  /* 320: «подпись … значение» не помещается в строку — подпись над значением, оба влево, а не значение строкой ниже вправо */
+  @media (width < 24.375em) {
+    .calc__dl > div {
+      display: grid;
+    }
+    .calc__dl dd {
+      margin: 0;
+    }
+  }
+  /* Действия расчёта (20 §20.15): [Подобрать программу] — Secondary (< 37.5em во всю ширину), «Покажу квартиры до X →»
+     и «Обсудить рассрочку →» — Tertiary по содержимому. В ряд, если помещаются, иначе ссылка строкой ниже: две равные
+     кнопки разной ширины столбцом («лесенка» на 1024) больше не встают */
+  .calc__act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+  }
+  .calc__act > * {
+    min-inline-size: 0;
+    white-space: normal;
+  }
+  .calc__act > .calc__main {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+  /* D85 п. 1: «до 11,7 млн ₽» рядом с результатом — не жирнее .ad-psk-calc (400) */
+  .calc__budget {
+    font-weight: 400;
+  }
+  /* 320 (колонка расчёта 256): подпись со стрелкой переносилась, стрелка уезжала к правому краю — стрелку прячем */
+  @container calc (inline-size < 17.5rem) {
+    .calc__budget svg {
+      display: none;
+    }
+  }
+  /* без JS поля не считают: пометка над полями, пример — значения SSR */
+  .calc__nojs {
+    margin: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  html.js .calc__nojs {
+    display: none;
+  }
+
+  /* <Raschet> лота: H2 и вкладки снаружи секций */
+  .calc-box {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .calc-box__h {
+    margin: 0;
+  }
+  .calc-box__note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+  }
+
+  @media (width >= 37.5em) {
+    .calc {
+      --calc-pad: var(--space-6);
+    }
+    .ad-body .ad-warn {
+      padding-block: var(--space-2);
+      font-size: var(--ad-warn-fs-m);
+    }
+    .calc__dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3) var(--space-4);
+    }
+    .calc__dl > div {
+      display: block;
+    }
+    .calc__act > .calc__main {
+      flex: 0 0 auto;
+    }
+    .calc__dl dd {
+      margin: 0;
+    }
+    .calc__in {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-4) var(--space-5);
+    }
+    .calc__in > fieldset,
+    .calc__in > :is(.calc__fix, .calc__q) {
+      grid-column: 1 / -1;
+    }
+    .calc__ins {
+      align-self: end;
+    }
+  }
+  @media (width >= 64em) {
+    .calc__grid {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: var(--gutter);
+      align-items: start;
+    }
+    .calc__side {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
+    }
+    /* высота секции ≤ 900 (70 §70.4.6): программа и дети — в один ряд, строки head — во всю ширину секции */
+    mortgage-calc > .calc__in > fieldset {
+      grid-column: auto;
+    }
+    .calc {
+      gap: var(--space-4);
+    }
+    .ad-head p {
+      max-inline-size: none;
+    }
+    /* условия — в две колонки (высота секции ≤ 900, 70 §70.4.6); полосы — во всю ширину */
+    .ad-body {
+      display: block;
+      columns: 2;
+      column-gap: var(--gutter);
+    }
+    .ad-body p {
+      break-inside: avoid;
+      margin-block-end: var(--space-2);
+    }
+    .ad-body > :last-child {
+      margin-block-end: 0;
+    }
+    .ad-body .ad-title {
+      break-after: avoid;
+    }
+    /* полосы — во всю ширину под колонками, текст — в две строки: секция ≤ 900, и каждая всё равно ≥ 5 % её площади */
+    .ad-body .ad-warn {
+      column-span: all;
+      padding-inline-end: max(var(--calc-pad), 100% - 22em);
+      font-size: var(--ad-warn-fs-l);
+    }
+  }
+
+  /* Секция от 56rem (T18 и лот ≥ 64em): поля и кнопки слева, результат справа. Float, не grid: в [data-ad] нет
+     grid-area и grid-row (порядок DOM — поля → результат → кнопки, §6.5), а кнопкам не нужно ждать низа результата —
+     в комбо он выше полей. От 72rem (окно ≈ 1330+) — 5 / 7: договоры комбо рядом (ПСК в строку), дети — по 45 px,
+     итог одной строкой, условия в 4 колонки — худшее состояние (два договора) ≤ 900 на 1440 (70 §70.4.6, D85 п. 3). */
+  @container calc (inline-size >= 56rem) {
+    mortgage-calc.calc__grid {
+      --calc-l: 7;
+      display: flow-root;
+    }
+    mortgage-calc > .calc__side {
+      display: contents;
+    }
+    mortgage-calc > .calc__in,
+    mortgage-calc .calc__act {
+      float: inline-start;
+      clear: inline-start;
+      inline-size: calc((100% - var(--gutter)) * var(--calc-l) / 12);
+    }
+    mortgage-calc .calc__act {
+      margin-block-start: var(--space-6);
+    }
+    mortgage-calc .calc__res {
+      float: inline-end;
+      inline-size: calc((100% - var(--gutter)) * (12 - var(--calc-l)) / 12);
+    }
+  }
+  @container calc (inline-size >= 72rem) {
+    mortgage-calc.calc__grid {
+      --calc-l: 5;
+    }
+    .calc__res {
+      gap: var(--space-3);
+    }
+    .calc__k {
+      gap: var(--space-1);
+    }
+    .calc__res:has(> [data-slot='k1']:not([hidden])) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-6);
+    }
+    .calc__res > :not(.calc__k) {
+      grid-column: 1 / -1;
+    }
+    .calc__res .calc__k + .calc__k {
+      padding-block-start: 0;
+      border-block-start: 0;
+    }
+    .calc__sum :is(.calc__big, .calc__then) {
+      display: inline;
+    }
+    .calc__sum .calc__then {
+      white-space: nowrap;
+    }
+    /* 4 колонки; абзац целиком в одной колонке (break-inside: avoid от 64em) — фраза условий не рвётся посреди
+       «на 1 п. п. │ выше» (ревью r3 design P2-4): комбо на 1440 — ≤ 900 и так */
+    [data-ad='mortgage'] > .ad-body {
+      columns: 4;
+    }
+  }
+
+  /* «Подходит ли семейная» (30 §30.13.3): прогресс 4 px сегментами, вопрос --fs-h4, радио-карточки; без JS — все вопросы */
+  .fam {
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-4);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .fam__bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fam__bar li {
+    block-size: 4px;
+    border-radius: 2px;
+    background: var(--chalk-200);
+    transition: background-color var(--dur-2) var(--ease-out); /* цвет ≤ --dur-2 — можно и в reduce (40 §40.3) */
+  }
+  .fam__bar .is-on {
+    background: var(--pine-700);
+  }
+  .fam__step {
+    margin: var(--space-2) 0 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  .fam__q {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .fam__legend {
+    margin-block-end: var(--space-4);
+    padding: 0;
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .fam__opts {
+    display: grid;
+    gap: var(--space-2);
+  }
+  /* число детей — 5 плиток в ряд: «5+» читается «5 и более» (aria-label) */
+  .fam__opts--row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .fam__opts--row label {
+    justify-content: center;
+    text-align: center;
+  }
+  .fam__opts--row svg {
+    display: none;
+  }
+  .fam__nav {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .fam__nav [data-slot='next'] {
+    margin-inline-start: auto;
+  }
+  .fam__verdict {
+    margin: 0;
+    font: 500 1.25rem/1.75rem var(--font-sans);
+  }
+  .fam__res {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .fam__act {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    align-items: center;
+  }
+  /* без JS проверка не работает: вопросы скрыты, вместо них — строка со ссылкой на заявку */
+  .fam__nojs {
+    margin: 0;
+    font: 400 1rem/1.5rem var(--font-sans);
+  }
+  html.js .fam__nojs,
+  html:not(.js) :is(.fam__q, .fam__nav, .fam__top) {
+    display: none;
+  }
+  html.js .fam__q:not(.is-on),
+  .fam.is-done :is(.fam__q, .fam__nav, .fam__top) {
+    display: none;
+  }
+  /* M23 (40 §40.7.6): шаг и итог проявляются за --dur-3 со сдвигом 8 px — только по согласию (no-preference): в reduce
+     ни перехода, ни @starting-style, шаг — мгновенно (D102, 40 §40.3). Первый вопрос — без входа: он виден с загрузки,
+     а анимаций в 1Э нет (`[motion-1e]`) */
+  @media (prefers-reduced-motion: no-preference) {
+    .fam__q.is-on:not(:first-of-type),
+    .fam__res {
+      transition:
+        opacity var(--dur-3) var(--ease-out),
+        translate var(--dur-3) var(--ease-out);
+    }
+    @starting-style {
+      .fam__q.is-on:not(:first-of-type),
+      .fam__res {
+        opacity: 0;
+        translate: 0 8px;
+      }
+    }
+  }
+  @media (width >= 37.5em) {
+    .fam {
+      padding: var(--space-7);
+    }
+  }
+
+  /* Карточка акции (30 §30.9.3): кадр 4:3 → чип → заголовок 500 20/26 → срок → Do + Dz → «Условия акции» */
+  /* колонка — не шире карточки (minmax 0): чип и Do с неразрывными пробелами переносятся, а не режутся overflow */
+  .offer {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    overflow: hidden;
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    transition:
+      border-color var(--dur-2) var(--ease-out),
+      background-color var(--dur-2) var(--ease-out);
+  }
+  .offer__img {
+    overflow: hidden;
+  }
+  .offer__img > * {
+    aspect-ratio: 4 / 3;
+  }
+  .offer__img img {
+    block-size: 100%;
+    object-fit: cover;
+  }
+  /* тело — столбцом, «Условия акции» прижата к низу: в ряду карточек ссылки на одной линии */
+  .offer__body {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    padding: var(--space-4) var(--space-4) var(--space-5);
+  }
+  .offer__chips * {
+    white-space: normal;
+  }
+  .offer__chips,
+  .offer__t,
+  .offer__when {
+    margin: 0;
+  }
+  .offer__t {
+    font: 500 1.25rem/1.625rem var(--font-sans);
+  }
+  .offer__when {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--ink-800);
+  }
+  .offer-grid {
+    display: grid;
+    gap: var(--gutter);
+  }
+  @media (width >= 37.5em) {
+    .offer-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  /* 3 карточки в 2 колонки (37.5–64em): первая — во всю ширину, кадр и текст рядом — без сироты с пустой половиной */
+  /* 3 карточки (T19, B15) — 2 колонки, первая во всю ширину: кадр 4:3 у верха ячейки, текст рядом. Без сироты с пустой
+     половиной, на 1024 карточки не 3 × 299 px, и первая — главный кадр экрана (LCP, img[data-lcp]: не делит площадь с
+     соседями). Прочее число карточек — 3 в ряд с 80em. sizes — OfferCard cols */
+  @media (width >= 37.5em) {
+    .offer-grid--n3 > .offer:first-child {
+      grid-column: 1 / -1;
+      grid-template: none / repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+  @media (width >= 80em) {
+    .offer-grid:not(.offer-grid--n3) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .offer__more {
+    margin-block-start: auto;
+  }
+  /* кликабельна вся карточка (::after ссылки): кольцо 30 §30.6 — у самой ссылки (base.css; 2.4.7 по фокусному элементу),
+     карточка с фокусом внутри — как при hover; M6 (40 §40.5) — по :hover и фокусу ссылки */
+  .offer:has(.offer__more:focus-visible) {
+    border-color: var(--color-primary);
+    background: var(--chalk-50);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .offer:hover {
+      border-color: var(--color-primary);
+      background: var(--chalk-50);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .offer:hover .offer__img img {
+      scale: 1.03;
+    }
+  }
+  /* зум кадра — только по согласию (40 §40.1 п. 4, D102): в reduce нет ни перехода, ни масштаба — сбрасывать нечего */
+  @media (prefers-reduced-motion: no-preference) {
+    .offer__img img {
+      transition: scale var(--dur-6) var(--ease-emph);
+    }
+    .offer:has(.offer__more:focus-visible) .offer__img img {
+      scale: 1.03;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .offer {
+      transition: none;
+    }
+  }
+  .offer__more::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .offer-empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+  }
+  .offer-empty__t {
+    margin: 0;
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
+  }
+  .offer-grid + .offer-empty {
+    margin-block-start: var(--space-6);
+  }
+  /* правила акций T19 — под карточками, по линии горизонта; ≥ 64em — в 3 колонки */
+  .way-rules {
+    display: grid;
+    gap: var(--space-5);
+    margin: var(--space-8) 0 0;
+    padding: var(--space-6) 0 0;
+    border-block-start: 1px solid var(--color-border); /* горизонт — только у приёмов 30 §30.1 п. 1 */
+    list-style: none;
+  }
+  .way-rules p {
+    margin: 0;
+  }
+  .way-rules__t {
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .way-rules__p {
+    max-inline-size: 26em;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  @media (width >= 64em) {
+    .way-rules {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
+  }
+
+  /* T20: условия <dl> — размер первой строкой крупнее, затем срок, на что, как получить, ограничения, организатор */
+  .offer-terms__dl {
+    display: grid;
+    margin: 0;
+  }
+  .offer-terms__dl > div {
+    display: grid;
+    gap: var(--space-1) var(--gutter);
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .offer-terms__dl dt {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-muted);
+  }
+  .offer-terms__dl dd {
+    margin: 0;
+  }
+  .offer-terms__dl > div:first-child dd {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .offer-scope__start {
+    margin: 0 0 var(--space-6);
+    font-weight: 500;
+  }
+  /* T20: Primary экрана — у бара (< 64em) и у шапки (≥ 64em, hero-passed с первой отрисовки), поэтому главное действие
+     блока — Secondary, на мобайле во всю ширину; остальные — Tertiary со стрелкой по содержимому (20 §20.0 п. 1) */
+  .offer-scope__act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-7) 0 0;
+  }
+  .offer-scope__main {
+    flex: 1 1 100%;
+  }
+  @media (width >= 37.5em) {
+    .offer-terms__dl > div {
+      grid-template-columns: 11rem minmax(0, 1fr);
+      align-items: baseline;
+    }
+  }
+
+  /* Блоки «Как купить» (20 §20.15): ≥ 64em — заголовок 4/12 слева (липкий), содержимое 8/12; wide — заголовок над
+     содержимым во всю ширину; aside — текст 5/12 и виджет 7/12. Мобайл — стопка. Фон — классы surface страницы */
+  .way-sec {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .way-sec__head,
+  .way-sec__body {
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+  .way-sec__h,
+  .way-sec__lede,
+  .way-sec__meta,
+  .way-sec__note {
+    margin: 0;
+  }
+  .way-sec__all {
+    justify-self: start;
+  }
+  .way-sec__lede {
+    max-inline-size: 34em;
+    color: var(--color-text-2);
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
+  }
+  .way-sec__meta,
+  .way-sec__note {
+    max-inline-size: var(--measure);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-muted);
+  }
+  /* подзаголовок внутри блока (H3 под H2 «ДДУ и эскроу», «Как устроены условия»): --fs-body 500 text-2 — не крупнее и
+     не жирнее H2 (.page--ui: H2 --fs-h4 500, H3 --fs-lead 600 — иерархию H2/H3 в токенах решает ядро) */
+  .way-sec__sub,
+  .way-prose h3 {
+    font: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+    color: var(--color-text-2);
+  }
+  .way-sec__sub {
+    margin: var(--space-4) 0 0;
+  }
+  /* плашка демо под «Редакция …» (бронь, 70 §70.13): видна сразу, а не мелким текстом в конце */
+  .way-demo {
+    justify-self: start;
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--r-control);
+    background: var(--status-warn-bg);
+    color: var(--status-warn-fg);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+  }
+  /* оглавление статьи эскроу: якоря разделов; ≥ 64em — в липкой колонке заголовка */
+  .way-toc ol {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding-inline-start: 1.25em;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .way-toc li::marker {
+    color: var(--stone-700);
+    font-variant-numeric: tabular-nums;
+  }
+  /* ссылки оглавления и источников — блоком с полями: цель ≥ 24 (D102 п. 2) — ≥ 64em 20 + 2 × 3, мобайл и планшет —
+     44 (поля 12). Блоком, а не inline-block: маркер li встаёт на базовую линию первой строки ссылки, а не последней */
+  :is(.way-toc, .way-article__src) a {
+    display: block;
+    padding-block: 3px;
+  }
+  @media (width < 64em) {
+    :is(.way-toc ol, .way-article__src ul) {
+      gap: 0;
+    }
+    :is(.way-toc, .way-article__src) a {
+      padding-block: var(--space-3);
+    }
+  }
+  /* сноска под расчётом T18 (вне [data-ad]): rassrochka — «В сданных домах условия рассрочки по ДКП — у менеджера.» */
+  .way-raschet__note {
+    max-inline-size: var(--measure);
+    margin: var(--space-5) 0 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-muted);
+  }
+  /* T17: текст ДДУ и эскроу — после шагов и строки о сроках, отдельным абзацем блока */
+  .way-sec__note + .way-prose {
+    margin-block-start: var(--space-5);
+  }
+  .way-prose {
+    display: grid;
+    gap: var(--space-4);
+    max-inline-size: 38em;
+  }
+  .way-prose :is(p, h3) {
+    margin: 0;
+  }
+  .way-prose h3 {
+    margin-block-start: var(--space-3);
+  }
+  @media (width >= 37.5em) and (width < 64em) {
+    .way-toc ol {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+  }
+  @media (width >= 64em) {
+    .way-sec {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      gap: var(--gutter);
+    }
+    /* липкая — только шапка колонки 4/12; у wide шапка над содержимым и без фона — прилипнув, легла бы на него */
+    .way-sec:not(.way-sec--aside, .way-sec--wide) > .way-sec__head {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
+      align-self: start;
+    }
+    .way-sec--wide {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-7);
+    }
+    .way-sec--aside {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+  }
+
+  /* Список с горизонтом: пункт — линия chalk-300 сверху и короткий штрих pine */
+  .way-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-inline-size: 38em;
+  }
+  .way-list li {
+    position: relative;
+    padding: var(--space-4) 0 var(--space-4) var(--space-7);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .way-list li::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--space-4) + 0.75em) auto auto 0;
+    inline-size: var(--space-4);
+    border-block-start: 2px solid var(--pine-700);
+  }
+
+  /* Карточки способов оплаты: без чисел; карточка — ссылка целиком; ≥ 37.5em — 2 колонки, ≥ 64em — 3 или 4 */
+  .way-cards {
+    display: grid;
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* мобайл — строкой: название и стрелка в одной строке, текст под ними; ≥ 37.5em — плитка со стрелкой внизу */
+  .way-card {
+    position: relative;
+    display: grid;
+    block-size: 100%;
+    color: var(--color-text);
+    text-decoration: none;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-4) var(--space-4) var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
+    background: var(--color-surface);
+    transition:
+      border-color var(--dur-2) var(--ease-out),
+      background-color var(--dur-2) var(--ease-out);
+  }
+  .way-card__icon {
+    inline-size: 24px;
+    block-size: 24px;
+    color: var(--pine-700);
+  }
+  .way-card__t {
+    margin: 0;
+    font: 500 1.25rem/1.625rem var(--font-sans);
+  }
+  .way-card__p {
+    grid-column: 2 / -1;
+    margin: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-2);
+  }
+  .way-card__arrow {
+    grid-area: 1 / 3;
+    justify-self: end;
+    color: var(--color-primary);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .way-card:hover {
+      border-color: var(--color-primary);
+      background: var(--pine-50);
+    }
+  }
+  /* M6 (40 §40.7.5): стрелка 4 px за --dur-2 — только по согласию; в reduce не сдвигается совсем, цвет — без перехода */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .way-card__arrow {
+      transition: translate var(--dur-2) var(--ease-out);
+    }
+    .way-card:is(:hover, :focus-visible) .way-card__arrow {
+      translate: var(--space-1) 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .way-card {
+      transition: none;
+    }
+  }
+  @media (width >= 37.5em) {
+    .way-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .way-card {
+      grid-template: auto auto 1fr auto / none;
+      align-items: start;
+      gap: var(--space-3);
+      min-block-size: 11rem;
+      padding: var(--space-5) var(--space-5) var(--space-4);
+    }
+    .way-card__icon {
+      margin-block-end: var(--space-2);
+    }
+    .way-card__p,
+    .way-card__arrow {
+      grid-area: auto;
+    }
+  }
+  /* 3 в ряд — с 64em (B07 в колонке ЖК); 4 в ряд (T17) — с 80em: на 1024 плитка 218 px, «Семейная / ипотека» в 2 строки */
+  @media (width >= 64em) {
+    .way-cards--3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 80em) {
+    .way-cards--4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* B07 «Как купить» на T01/T03: карточки → built → эскроу (H3) → действия */
+  .way-buy {
+    display: grid;
+    gap: var(--space-8);
+  }
+  .way-buy__built,
+  .way-buy__act {
+    margin: 0;
+  }
+  .way-buy__built {
+    max-inline-size: var(--measure);
+  }
+  .way-buy__act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  /* Банки-партнёры T18 ipoteka */
+  .way-banks {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .way-bank {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
+    background: var(--color-surface);
+  }
+  .way-bank__name,
+  .way-bank__lic,
+  .way-bank__dl {
+    margin: 0;
+  }
+  .way-bank__name {
+    font: 500 1.25rem/1.75rem var(--font-sans);
+  }
+  .way-bank__lic,
+  .way-bank__dl dt {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-muted);
+  }
+  .way-bank__dl {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-start: var(--space-3);
+  }
+  .way-bank__dl dd {
+    margin: 0;
+  }
+  .way-bank__acc {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .way-bank__where {
+    display: block;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--color-text-muted);
+  }
+
+  /* Статья эскроу (D67): разделы H3, абзацы ≤ 34em (≈ 62 знака), источники 14/20 */
+  .way-article {
+    display: grid;
+    gap: var(--space-7);
+    max-inline-size: 34em;
+  }
+  .way-article__sec,
+  .way-article__src {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .way-article :is(h3, p, ul) {
+    margin: 0;
+  }
+  .way-article__src {
+    padding-block-start: var(--space-5);
+    border-block-start: 1px solid var(--color-border);
+  }
+  /* коммерческая ссылка раздела (50 §50.13) — Tertiary со стрелкой строкой (inline, не flex): при переносе стрелка идёт
+     за последним словом, а не у правого края колонки; зона касания — 48 (строка 24 + поля 12) */
+  .way-article__more > a {
+    display: inline;
+    padding-block: var(--space-3);
+    white-space: normal;
+    vertical-align: baseline;
+  }
+  .way-article__tail {
+    white-space: nowrap;
+  }
+  .way-article__tail svg {
+    display: inline-block;
+    margin-inline-start: var(--space-2); /* как gap кнопки */
+    vertical-align: -0.125em;
+  }
+  /* ↗ текстом: иконка-<svg> после длинного названия переносилась отдельной строкой */
+  .way-article__src a::after {
+    content: '\00a0\2197';
+  }
+  .way-article__src ul {
+    display: grid;
+    gap: var(--space-1);
+    padding-inline-start: 1.1em;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+
+  /* Квартиры T18 semeynaya-ipoteka и T20: LotCard (catalog.css) сеткой; Dz и Dp — под сеткой */
+  .way-lots__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr));
+    gap: var(--gutter);
+    margin-block-end: var(--space-5);
+  }
+  /* Dz под карточками — одним блоком: строки через 8 px, а не через gap секции */
+  .way-dz {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: var(--measure);
+  }
+  .way-dz > [data-disclaimer] {
+    margin: 0;
+  }
+  /* мобайл — во всю ширину (палец), подпись переносится по центру (320: «Все квартиры под семейную ипотеку →»);
+     ≥ 37.5em — по содержимому */
+  .way-lots__more {
+    justify-self: stretch;
+    white-space: normal;
+    text-align: center;
+  }
+  /* 320–389: поля 16 вместо 20 — «Квартиры под семейную ипотеку →» одной строкой с 360; на 320 — две ровные строки */
+  @media (width < 24.375em) {
+    .way-lots__more {
+      padding-inline: var(--space-4);
+      text-wrap: balance;
+    }
+  }
+  @media (width >= 37.5em) {
+    .way-lots__more {
+      justify-self: start;
+    }
+    .offer-scope__main {
+      flex: 0 0 auto;
+    }
+  }
+
+  /* D102 п. 2: зона касания кнопок ≥ 48 — у Tertiary кита 44 (--control-tap-chip, вопрос core), в блоках зоны — 48 */
+  :is(
+    .offer__more,
+    .way-sec__all,
+    .offer-scope__act > *,
+    .fam__nav > *,
+    .fam__act > *,
+    .way-buy__act > *,
+    .calc-box__note > *,
+    .calc__act > *
+  ) {
+    min-block-size: var(--control-tap);
+  }
+
+  /* B13 до content и B14 до convert — заглушки; форма — 8/12 */
+  .way-faq {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .way-faq :is(h2, ul) {
+    margin: 0;
+  }
+  .way-faq__refs {
+    display: grid;
+    gap: var(--space-2);
+    padding-inline-start: 1.1em;
+  }
+  .way-faq > a {
+    justify-self: start;
+  }
+  .way-final > * {
+    max-inline-size: 48rem;
+  }
+
+  /* forced-colors: фоны трека, заливки и сегментов прогресса система снимает — трек рамкой, заливка и шаги «Highlight» */
+  @media (forced-colors: active) {
+    .calc-range__track progress {
+      border: 1px solid CanvasText;
+      forced-color-adjust: none;
+      background: Canvas;
+    }
+    .calc-range__track progress::-webkit-progress-bar {
+      background: Canvas;
+    }
+    .calc-range__track progress::-webkit-progress-value {
+      background: Highlight;
+    }
+    .calc-range__track progress::-moz-progress-bar {
+      background: Highlight;
+    }
+    .fam__bar li {
+      border: 1px solid CanvasText;
+    }
+    .fam__bar .is-on {
+      forced-color-adjust: none;
+      border-color: Highlight;
+      background: Highlight;
+    }
+    /* фон полос система снимает — граница держит их отдельно от условий (70 §70.4.6) */
+    .ad-body .ad-warn {
+      border-block: 1px solid CanvasText;
+    }
+    /* тень кольца система снимает — у ползунка outline 3 px (2.4.7, SPEC §6.2) */
+    .calc-range__track input:focus-visible {
+      outline: 3px solid CanvasText;
+      outline-offset: 2px;
+    }
+  }
+
+  /* печать (70 §70.15.5): [data-ad] скрыт, вместо него — строка CalcPrint с адресом расчёта */
+  .calc-print {
+    display: none;
+  }
+  @media print {
+    [data-ad] {
+      display: none !important;
+    }
+    .calc-print {
+      display: block;
+    }
+  }
+}
