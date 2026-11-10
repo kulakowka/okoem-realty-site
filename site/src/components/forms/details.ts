@@ -42,8 +42,8 @@ export function fit(f: HTMLFormElement, h?: H, now = Date.now()): void {
     if (!z || !ok(z))
       (zk.find((x) => x.value === picked.get(f) && ok(x)) ?? zk.find((x) => !x.value && ok(x)) ?? zk.find(ok))!.checked = true;
   }
-  const day = f.querySelector<HTMLInputElement>('[name=day]:checked');
   if (!h) return;
+  const day = f.querySelector<HTMLInputElement>('[name=day]:checked');
   const hs = h.pageHours();
   for (const s of $$(f, '[name=slot]')) {
     s.disabled = !!day && h.slotDate(+day.value, s.value, now, hs) !== h.slotDate(+day.value, undefined, now, hs);

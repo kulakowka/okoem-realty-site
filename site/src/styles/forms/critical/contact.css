@@ -64,6 +64,13 @@
     justify-self: stretch;
     margin-block-start: var(--space-3); /* под ◀ — отдельным блоком, не продолжением кнопки */
   }
+  /* < 64em карточка — блоком под hero: до следующей секции — ритм секции (как полоса офиса отдельной секцией); на
+     высоких телефонах (430 × 932) H2 павильонов иначе входил в 1Э и становился LCP */
+  @media (width < 64em) {
+    .contact-split {
+      padding-block-end: calc(var(--space-9) + var(--section-y));
+    }
+  }
   @media (width >= 64em) {
     .contact-split {
       grid-template-columns: repeat(12, minmax(0, 1fr));
