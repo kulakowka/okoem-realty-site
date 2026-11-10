@@ -16,6 +16,7 @@
 | stylelint · `lint-styles` · prettier | ✅ · ✅ 0 · ✅ |
 | `zone-guard core` | ✅ чисто |
 | Сборка зоны | ✅ 3 страницы; L1 **1 113 Б br** (было 1 184) · frame **2 374** (было 2 514) + чанк `acts` 579 (по клику ♡ / ↗ / 🖨) · `site.css` **5 191** (было 5 358; без кита −214, футер планшета и кольцо +47) · инлайн-CSS база **6 877** (+47: кольцо на тёмном, поля номера, cookie планшета) · HTML 404 16,3 / карта 17,8 КБ br |
+| accept (`3e31cfa`) | ❌ только чужие гейты шага 4 (строка accept внизу); `--keep-going`: e2e 51 / 0, LH 100 (карта LCP 933, 404 — 946), overflow, transfer ✅ |
 | Глазами (Chrome) | ✅ кольцо: футер 390/1440 и `#menu` 390 — целое, 3 px светлое снаружи; футер 360/768/1024/1440; шапка 1440/1600 (номер 48, «Написать» через 32); карта сайта 1440 — вертикали 509/806/1103 у всех 5 ЖК; cookie 768 до и после согласия = ряд бара (144–624); `/dev/core/` в `astro dev` — диалог по центру (440, 374), первый слой — `reset`; `reduce` — 0 анимаций на карте |
 
 ### По находкам (ревью r1, 10.11)
@@ -554,3 +555,5 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 - accept 2026-11-03 23:34 · `5c0214f` · verify --zone core: ❌ красный (dist-report/verify.md) — только `seo-assert` (20) и `link-graph` (8): T27 других зон нет в `dist`, а `deliveredFn()` qa считает T27 сданным по `karta-sayta` (просьба qa); `--keep-going` — остальное ✅, LH 100
 
 - accept 2026-11-04 01:41 · `6d0a9c8` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-10 12:21 · `3e31cfa` · verify --zone core: ❌ красный (dist-report/verify.md) — свои гейты зелёные; красные чужие: `seo-assert` 20 и `link-graph` 8 — T27 других зон, `deliveredFn()` считает T27 сданным по `karta-sayta` (исправлено qa-gates `c564946`, не в `main`), `lint-content` 2 — `[latin]` «vl-EXT» в `scripts/media/og.config.mjs` (media ↔ qa-gates). `--keep-going`: e2e ✓ 51 / ✗ 0 (motion.spec — маска крошек), LH 100 × 4 карта (LCP 933, TBT 0, CLS 0) · 100 × 3 404 (LCP 946), overflow, transfer, glyphs ✅
