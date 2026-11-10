@@ -499,6 +499,10 @@
       padding: var(--space-4) 0;
       border-block-start: 1px solid var(--color-border);
     }
+    /* значения длиннее строки (md.ts `LONG_CELL`) — поля одним столбцом */
+    .prose__table--long tr {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .prose__table tbody th,
     .prose__table tr:not(:has(.prose__lbl)) > td {
       grid-column: 1 / -1;

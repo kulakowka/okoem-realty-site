@@ -1,6 +1,6 @@
 // Конвейер текстов: Markdown-подмножество, токены, ссылки-ключи, секции ЖК, словари данных.
 import { describe, expect, it } from 'vitest';
-import { htmlText, mdToHtml } from './md.ts';
+import { LONG_CELL, htmlText, mdToHtml } from './md.ts';
 import { fill, n, t, tokenKeys, type Dict } from './tokens.ts';
 import { publishedOrParent, renderMd, resolveRef, splitLead, wordsOf } from './render.ts';
 import { splitSections, facetPageId } from './texts.ts';
@@ -63,6 +63,11 @@ describe('mdToHtml', () => {
     expect(three).not.toMatch(/tabindex/);
     const two = mdToHtml('| Сведения | Значение |\n|---|---|\n| а | б |\n: Т', o);
     expect(two).toContain('<td role="cell">б</td>');
+    // значение длиннее LONG_CELL (адрес ссылки не в счёт) — карточка в один столбец полей
+    const long = mdToHtml(`| Цель | Основание | Срок |\n|---|---|---|\n| а | ${'б'.repeat(LONG_CELL + 1)} | в |\n: Т`, o);
+    expect(long).toContain('<div class="prose__table prose__table--long"><table');
+    const link = mdToHtml(`| Цель | Основание | Срок |\n|---|---|---|\n| а | [б](${'x'.repeat(80)}) | в |\n: Т`, o);
+    expect(link).toContain('<div class="prose__table"><table');
   });
   it('версии «до / после даты» (D83): `:::before {token}` — атрибут у блока, без текста — ошибка', () => {
     expect(md(':::before {offer.endIso}\nДо конца.\n\n:::after {offer.endIso}\n- после')).toBe(

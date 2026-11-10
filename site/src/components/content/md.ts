@@ -71,6 +71,8 @@ const cells = (line: string) =>
     .split('|')
     .map((c) => c.trim());
 
+/** Знаков в ячейке исходника, после которых таблица-карточка — в один столбец полей */
+export const LONG_CELL = 60;
 /**
  * Таблица «| a | b |» + строка «|---|---|» + строки; «: Подпись» после таблицы (последней строкой или отдельным блоком
  * через пустую строку) — подпись над таблицей, её имя. Таблица-карточка (статьи и юр. документы, content/index.css):
@@ -102,9 +104,16 @@ function table(lines: string[], o: MdOptions, n: number): string {
     )
     .join('');
   const id = `tablica-${n}`;
+  // значение длиннее строки (цели и основания Политики) — карточка в один столбец: в столбце 8.5rem цепочка с U+00A0
+  // («1 ст. 18 Федерального») шире ячейки на 320; короткие значения (Г4, отделка) — по 2–4 в ряд
+  const long = rows.some((row) =>
+    cells(row)
+      .slice(1)
+      .some((c) => c.replace(/\]\([^)]*\)/g, ']').length > LONG_CELL),
+  );
   // таблица-карточка не прокручивается ни на какой ширине: области прокрутки с фокусом нет — нет и лишней остановки Tab,
   // а высокий блок не уходит под липкую шапку (2.4.11)
-  return `<figure class="prose__fig"><figcaption id="${id}" class="prose__cap">${inline(caption, o)}</figcaption><div class="prose__table"><table${r('table')} aria-labelledby="${id}"><thead${r('rowgroup')}><tr${r('row')}>${th}</tr></thead><tbody${r('rowgroup')}>${tr}</tbody></table></div></figure>`;
+  return `<figure class="prose__fig"><figcaption id="${id}" class="prose__cap">${inline(caption, o)}</figcaption><div class="prose__table${long ? ' prose__table--long' : ''}"><table${r('table')} aria-labelledby="${id}"><thead${r('rowgroup')}><tr${r('row')}>${th}</tr></thead><tbody${r('rowgroup')}>${tr}</tbody></table></div></figure>`;
 }
 
 /** Строка версии блока: `:::before {token}` / `:::after {token}` (токен даты ISO) */
