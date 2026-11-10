@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { criticalBytes, lcpMatches, median, summarize, verdict } from './lh-summary.mjs';
+import { criticalBytes, lcpMatches, lcpResource, median, runFault, summarize, verdict } from './lh-summary.mjs';
 
 /** Минимальный отчёт LH 13 */
 const lhr = (
-  o: { perf?: number; seo?: number; cls?: number; lcpAt?: number; snippet?: string; reqs?: object[]; console?: number } = {},
+  o: {
+    perf?: number;
+    seo?: number;
+    cls?: number;
+    lcpAt?: number;
+    snippet?: string;
+    reqs?: object[];
+    console?: number;
+    parts?: Record<string, number>;
+  } = {},
 ) => ({
   categories: {
     performance: { score: o.perf ?? 1 },
@@ -18,7 +27,14 @@ const lhr = (
     'cumulative-layout-shift': { numericValue: o.cls ?? 0 },
     metrics: { details: { items: [{ observedLargestContentfulPaint: o.lcpAt ?? 500 }] } },
     'network-requests': { details: { items: o.reqs ?? [] } },
-    'lcp-breakdown-insight': { details: { items: [{ type: 'node', selector: 'main > h1', snippet: o.snippet ?? '<h1 class="x">' }] } },
+    'lcp-breakdown-insight': {
+      details: {
+        items: [
+          { type: 'table', items: Object.entries(o.parts ?? {}).map(([subpart, duration]) => ({ subpart, duration })) },
+          { type: 'node', selector: 'main > h1', snippet: o.snippet ?? '<h1 class="x">' },
+        ],
+      },
+    },
     'errors-in-console': { details: { items: Array.from({ length: o.console ?? 0 }, () => ({})) } },
     'inspector-issues': { details: { items: [] } },
   },
@@ -63,6 +79,43 @@ describe('criticalBytes (п. 6)', () => {
   });
 });
 
+describe('lcpResource и [lcp-weight] (§6.1, D76: ≤ 42 / 150 КБ)', () => {
+  const img = (url: string, end: number, kb: number) => ({
+    url: `https://localhost:4410/_astro/${url}`,
+    resourceType: 'Image',
+    mimeType: 'image/avif',
+    networkEndTime: end,
+    transferSize: kb * 1024,
+  });
+  const snippet = '<img src="/_astro/vl-EXT.C8lfW_j-_Z2nG8Al.jpg" width="2560" data-lcp>';
+  // кадр из <source> (кроп ~m115), а не jpg из src; соседний кадр-«обманка» тяжелее
+  const reqs = [
+    img('vl-EXT~m115.zqsO_Z6jQFg.avif', 120, 38),
+    img('vl-EXT~m115.zqsO_2tKxoc.avif', 900, 60),
+    img('tz-AER.x_1.avif', 118, 90),
+  ];
+  it('запрос LCP-картинки: тот же кадр, ближе всего к концу загрузки из подчастей', () => {
+    const r = lcpResource(lhr({ snippet, reqs, parts: { timeToFirstByte: 20, resourceLoadDelay: 40, resourceLoadDuration: 58 } }));
+    expect(r).toEqual({ url: 'https://localhost:4410/_astro/vl-EXT~m115.zqsO_Z6jQFg.avif', bytes: 38 * 1024 });
+    expect(lcpResource(lhr({ snippet: '<h1 class="x">', reqs }))).toBeNull();
+  });
+  it('тяжелее 42 КБ на mobile — ошибка; 150 на desktop; картинка без запроса — ошибка', () => {
+    const at = (kb: number, form: 'mobile' | 'desktop') =>
+      verdict(summarize(lhr({ snippet, reqs: [img('vl-EXT.a_b.avif', 100, kb)], lcpAt: 500 })), { form, cats: ['performance'] });
+    expect(at(38, 'mobile')).toEqual([]);
+    expect(at(60, 'mobile')).toEqual(['[lcp-weight] 60.0 КБ > 42: /_astro/vl-EXT.a_b.avif']);
+    expect(at(60, 'desktop')).toEqual([]);
+    expect(at(151, 'desktop')).toEqual(['[lcp-weight] 151.0 КБ > 150: /_astro/vl-EXT.a_b.avif']);
+    // граница — «≤»: ровно 42 / 150 КБ — в бюджете, на 1 КБ больше — ошибка (мутант `>` → `>=`, ревью qa r2 P2-25)
+    expect(at(42, 'mobile')).toEqual([]);
+    expect(at(43, 'mobile')).toEqual(['[lcp-weight] 43.0 КБ > 42: /_astro/vl-EXT.a_b.avif']);
+    expect(at(150, 'desktop')).toEqual([]);
+    expect(verdict(summarize(lhr({ snippet, reqs: [] })), { form: 'mobile', cats: ['performance'] })).toEqual([
+      '[lcp-weight] LCP — картинка, запрос не найден в network-requests',
+    ]);
+  });
+});
+
 describe('verdict', () => {
   const v = (o: Parameters<typeof lhr>[0], extra: Partial<Parameters<typeof verdict>[1]> = {}) =>
     verdict(summarize(lhr(o)), { form: 'mobile', cats: ['performance', 'accessibility', 'best-practices', 'seo'], lcp: 'h1', ...extra });
@@ -92,5 +145,16 @@ describe('median (п. 4)', () => {
     expect(median([run(1, 900), run(0.98, 800), run(1, 1000)])?.s).toEqual({ scores: { performance: 1 }, lcp: 1000 });
     expect(median([run(1, 900)])?.s.lcp).toBe(900);
     expect(median([])).toBeUndefined();
+  });
+});
+
+describe('runFault: сбойный прогон LH — повтор, не медиана (ревью core r1 perf)', () => {
+  it('runtimeError, LCP не измерен, Performance 0 — сбой; обычный прогон — нет', () => {
+    expect(runFault({ runtimeError: { code: 'NO_LCP' } }, { scores: { performance: 0 }, lcp: NaN })).toBe('runtimeError NO_LCP');
+    expect(runFault({}, { scores: { performance: 0.4 }, lcp: NaN })).toBe('LCP не измерен');
+    expect(runFault({}, { scores: { performance: 0 }, lcp: 900 })).toBe('Performance 0');
+    expect(runFault({}, { scores: { performance: 1 }, lcp: 900 })).toBe('');
+    // closed SEO-прогон без performance — не сбой
+    expect(runFault({}, { scores: { seo: 1 }, lcp: NaN })).toBe('');
   });
 });

@@ -1,5 +1,6 @@
-// Общее для e2e/legal/** (70 §70.19 п. 4): сборка OUT_DIR, страницы по признаку в HTML, эталоны templates.json.
-// Спеки идут по тому, что есть в сборке: нет страниц с признаком — skip с причиной (шаблон ещё не сдан, D112).
+// Общее для e2e/legal/** (70 §70.19 п. 4): сборка OUT_DIR, эталоны 70 §70.4.8 и templates.json, сдача шаблонов (D112).
+// Эталон проверяется всегда: нет страницы или признака у сданного шаблона — ✗, skip — только у pending. Прочие страницы с
+// признаком — в пределах лимита. Сдано: запись templates.json без pending или ключ из QA_DELIVERED (verify --zone).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,26 +25,77 @@ export function distPages(): { path: string; html: string }[] {
   }
   return cache;
 }
+export const htmlOf = (path: string) => distPages().find((p) => p.path === path)?.html ?? null;
 
+type Entry = { key: string; t: string; url: string; variant: string; pending?: boolean };
+const entries = (): Entry[] => loadTemplates() as Entry[];
+/** Ключи, сданные в этом прогоне: QA_DELIVERED (verify --zone передаёт templates зоны) */
+const deliveredKeys = () =>
+  (process.env.QA_DELIVERED ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/** Эталон: ключ, URL и сдан ли шаблон */
+export interface Etalon {
+  key: string;
+  url: string;
+  delivered: boolean;
+}
 /**
- * Страницы с признаком: сначала эталоны templates.json (по порядку), потом прочие; не больше limit
- * @param test — признак по HTML
+ * Эталоны по ключам (`T07:sale`, `T18`) из templates.json; `extra` — эталоны 70 §70.4.8 без записи (T18 ipoteka, Г1):
+ * сданы вместе с шаблоном
  */
-export function pagesWith(test: (html: string) => boolean, limit = 6): string[] {
-  const all = distPages().filter((p) => test(p.html));
-  const etalons = loadTemplates().map((e: { url: string }) => e.url);
-  const first = etalons.filter((u: string) => all.some((p) => p.path === u));
-  const rest = all.map((p) => p.path).filter((p) => !first.includes(p));
-  return [...new Set([...first, ...rest])].slice(0, limit);
+export function etalons(keys: string[], extra: { key: string; t: string; url: string }[] = []): Etalon[] {
+  const all = entries();
+  const own = deliveredKeys();
+  const done = (e: Entry) => !e.pending || own.includes(e.key) || own.includes(e.t) || own.includes(`${e.t}:${e.variant}`);
+  const out: Etalon[] = all
+    .filter((e) => keys.includes(e.key) || keys.includes(e.t) || keys.includes(`${e.t}:${e.variant}`))
+    .map((e) => ({ key: e.key, url: e.url, delivered: done(e) }));
+  for (const x of extra) {
+    const same = all.filter((e) => e.t === x.t);
+    out.push({ key: x.key, url: x.url, delivered: same.length > 0 && same.some(done) });
+  }
+  return out;
 }
 
-/** Эталоны шаблонов (T01, T03:vl…), которые есть в сборке */
+/** Эталоны, которые есть в сборке (для спеков без требования «признак обязателен») */
 export function etalonsIn(keys: string[]): { key: string; url: string }[] {
   const have = new Set(distPages().map((p) => p.path));
-  return loadTemplates()
-    .filter((e: { key: string; t: string }) => keys.includes(e.key) || keys.includes(e.t))
-    .filter((e: { url: string }) => have.has(e.url))
-    .map((e: { key: string; url: string }) => ({ key: e.key, url: e.url }));
+  return etalons(keys).filter((e) => have.has(e.url));
+}
+
+/**
+ * Страницы спека: все эталоны (без лимита) + прочие страницы с признаком до limit.
+ * Эталон: { url, need } — need: «признак обязателен» (шаблон сдан); проверку делает спек через requireEtalon()
+ */
+export function pagesFor(test: (html: string, path: string) => boolean, list: Etalon[], limit = 6): { url: string; etalon?: Etalon }[] {
+  const urls = new Set(list.map((e) => e.url));
+  const rest = distPages()
+    .filter((p) => !urls.has(p.path) && test(p.html, p.path))
+    .map((p) => ({ url: p.path }))
+    .slice(0, limit);
+  return [...list.map((e) => ({ url: e.url, etalon: e })), ...rest];
+}
+
+/**
+ * Эталон годен к проверке: страница есть и несёт признак. Сданный шаблон без страницы или признака — ошибка (бросает),
+ * pending — `skip` с причиной
+ * @returns причина пропуска или null
+ */
+export function requireEtalon(e: Etalon | undefined, url: string, test: (html: string) => boolean, what: string): string | null {
+  const html = htmlOf(url);
+  if (!e) return html && test(html) ? null : `нет ${what}`;
+  if (!html) {
+    if (e.delivered) throw new Error(`эталон ${e.key} ${url}: страницы нет в сборке, шаблон сдан (D112)`);
+    return `эталон ${e.key} не сдан (pending) — страницы нет`;
+  }
+  if (!test(html)) {
+    if (e.delivered) throw new Error(`эталон ${e.key} ${url}: нет ${what}, шаблон сдан (70 §70.4.8)`);
+    return `эталон ${e.key} не сдан (pending) — нет ${what}`;
+  }
+  return null;
 }
 
 /** Текст страницы без [data-ad] — для AD_RE вне блока раскрытия */
@@ -56,3 +108,9 @@ export const textOutsideAd = (page: Page) =>
 
 /** Ширины раскрытия (70 §70.4.8) */
 export const WIDTHS = [360, 390, 768, 1280, 1440];
+/** Эталоны ипотеки 70 §70.4.8: T07 sale/presale, T08 tz-k4 и sl, T08t, T18 semeynaya-ipoteka и ipoteka, Г1 */
+export const MORTGAGE_KEYS = ['T07:sale', 'T07:presale', 'T08:free', 'T08:sl-free', 'T08t:free', 'T18:semeynaya-ipoteka'];
+export const MORTGAGE_EXTRA = [
+  { key: 'T18:ipoteka', t: 'T18', url: '/kak-kupit/ipoteka/' },
+  { key: 'Г1', t: 'T23a', url: '/zhurnal/semeynaya-ipoteka-s-1-oktyabrya-2026/' },
+];
