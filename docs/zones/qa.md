@@ -2,6 +2,68 @@
 
 > Гейты §6 одним прогоном (`verify`), владение файлами (`zones.json`, `zone-guard`), эталоны (`templates.json`), LH, раскладка, бюджеты, скриншоты. Ядро — `docs/spec/SPEC.md` §6, §7.2; модуль — `docs/spec/60-tech.md` §60.14–60.16, §60.18–60.19. Пути — от `site/`. Порт зоны — 4410.
 
+## Фаза 1 · ревью r2 (10.11.2026) — правки
+
+Отчёты: `docs/reviews/zone-qa-r2-spec.md`, `docs/reviews/zone-qa-r2-adversary.md` (19 находок: 4 P1, 15 P2). main подтянут (`80708ea`, синк plans). P1 — 4 из 4, P2 — 15 из 15 (п. 8 — рассрочка отклонена по D50, п. 13 — V1 иначе, чем предложено; аргументы ниже). Код — `0675e0b`, `44a780e` (метка в комментарии), `b901c97` («#lead с бара»).
+
+### Прогоны
+
+| Проверка | Итог |
+|---|---|
+| `slot.sh … zone.sh accept qa` | ✅ зелёный, `b901c97`, 469 с: ошибок 0; известных — `lint` 6, `lint-content` 2, `e2e` 27 (все core, как в r1); e2e 27 спеков — ✓ 107 · ✗ 27 (known) · skip 4 501; unit 3 026 из 3 029; сборка — в `.builds/qa.next` → `.builds/qa` (п. 17). До него `44a780e` ❌ `e2e` 2: «#lead с бара» на «/» с owner core — у T01 в баре «Подобрать квартиру», а не #lead (80 §80.1), раньше тест молча уходил в skip по T01; теперь — только при сданном convert (страница с формой показа) |
+| `astro check` | ✅ 363 файла, 0 / 0 / 0 |
+| vitest (VITEST_FAILS) | ✅ 84 файла, 3 026 из 3 029 (3 skip — чужие `skipIf`), инверсий `.fails` 0 |
+| `zone-guard qa` | ✅ 38 файлов, меток 0 |
+| `catalog.spec` по копии `.builds/catalog` (14:40), QA_DELIVERED catalog, 412 + 1440 | ✅ 17 из 20, ✗ 0 (skip 3: «Ещё 24» — лот не в сборке, ≥ 64em на 412); было ✗ 6 из 14. Axe «шторка фильтров» и `filters-open` T04, T15q × 412/1440 — ✓ 6 |
+| `chess`, `states`, `fav`, `lot` по копии `.builds/lot` (13:27), QA_DELIVERED lot | новые ✓: статус не только цветом (412, 1440, iPhone), каждая свободная ячейка в `#spisok`, генпланы 5 ЖК из данных, soldout, нет хранилища (T08, T29e). ✗ — WebKit «подписи инлайн-плана» (сборка lot со старым plans, ревью plans r2: влить main) и ♡ T08 до правки (`fav.v1` — список id каркаса → теперь skip до сдачи convert) |
+| `dialogs`, `layers` по копии `.builds/convert`, QA_DELIVERED convert | новые ✓: partner без согласия клиента и ИНН из 11 цифр (412, 1440), ранний клик с owner core, `cta-in-view` на T27 (kontakty, partneram — ◀ в SSR). Прежние ✗ core (closedby, правило ◇, клавиатура с первого раза) — как в known.json |
+| `first-screen` 360×640 по `.builds/complex` (14:32) и `.builds/lot` | `[page-length]`: T01 14 703 (+34 %), T03 tz 15 433, sl 13 905, vl 14 376; T08 8 461–8 541, T08t 8 596–8 635 — 10 записей known.json `layout` на core |
+| `hyphen` `[sep-lead]` 320/360/390 по сборкам complex, catalog, lot, buy, content, convert | complex 0 своих, catalog 2, lot 26, buy 2, content 0; core — метка ИИ (T01, T13), HorizonMeter (T08), `/karta-sayta/` → known.json core + inbox зон |
+
+### Ревью r2: по находкам
+
+| № | Находка | Итог |
+|---|---|---|
+| 1 | P1 `catalog.spec` ✗ 6 из 14 на сданной сборке catalog | ✅ `scenarios.ts` `openDialog(id, { whole })`: `filter-open` — открывающая кнопка без `value` или с `value=""` (вся шторка: «Фильтры» бара, «Ещё» полосы), close/request-close исключены; кнопка группы в тесте поповера — `[value]:not([value=""])`. Статус ошибки JSON — `main` → видимый узел (строка и в шторке, и над выдачей) + проверка над выдачей после Esc. Опыт — «Прогоны» |
+| 2 | P1 нет гейта длины на 360 | ✅ `[page-length]` в `first-screen` на 360×640: `PAGE_LENGTH` T01 11 000, T03 12 000, T08/T08t 8 000 (`judgeLength`, ключ без замера, замер — предупреждением). Записи known.json `layout` — на **core** (не complex/lot): обе зоны своё сжали и ждут D ядра (inbox core — lot «длина T08», complex этап 2 п. 4, «T08 со всеми боевыми»); с записью на зоне их accept был бы красным без выхода. Тесты: вердикт + CLI на фикстуре (T01 11 500 px при QA_DELIVERED) |
+| 3 | P2 20 §20.25 п. 6, 8, 10 без сценариев | ✅ `layers.spec` «бар скрыт при .cta-in-view и возвращается, когда ◀ ушёл» (тест на эталон, 360); `catalog.spec` «смена пресета T16 2 → 3-комн.: уход, ЖК — в query, новый пресет выбран», «пустой фильтр `?price=-1`: заголовок, 1–3 ослабления «→ n», [Сбросить фильтры]»; новый `states.spec`: нет хранилища (init-скрипт: `localStorage`/`sessionStorage` бросают) — T29e без ошибок консоли и счётчиков, T08 ♡ → `data-store="0"`, память — после сдачи convert; soldout — «Нет в продаже» без цены и в конце на T06 всех ЖК (из projects.yaml), sold-ячейка без ссылки; нет акций — часы после последнего `data-end` T19 → «Сейчас акций нет», подписка, карточек 0 |
+| 4 | P2 80 §80.17 п. 4, 7, 11 | ✅ `dialogs.spec`: черновик `#lead` переживает Esc (имя, телефон на месте, согласие снято); partner без `clientConsent` — ошибка у поля и 0 `lead:stub`; ИНН 11 цифр — «ИНН — 10 или 12 цифр», 0 заявок. `keyboard.spec`: путь «каталог → шахматка → лот → показ» копит layout-shift без ввода в sessionStorage по страницам — `{}` (CLS = 0), со сдвинутыми узлами в сообщении |
+| 5 | P2 `[dialog]` не ошибка после сдачи convert | ✅ `dialogVerdict(d, { convert })`: «не открылся», «нет кнопки», «нет ни ◇, ни ссылки» — предупреждения до `zoneDone('convert')`, ошибки после; кнопка вне окна — всегда ошибка. Тест + CLI на фикстуре |
+| 6 | P2 элементы core на «/» без owner | ✅ `dialogs.spec`: ранний клик ×2 и «клавиатура с первого раза» (#lead) — `LEAD_OWNER` (owner core), «возврат фокуса с бара» «Написать» — owner core; «#lead с бара» — только при сданном convert (на «/» бар T01 — «Подобрать квартиру», #lead там нет по 80 §80.1 — опыт первого accept), owner convert; кнопка квиза T01 — по шаблону страницы |
+| 7 | P2 §6.2 `aria-labelledby` не проверяется | ✅ `[contract]` dist: у `dialog#{DIALOG_IDS}` (и в `<template>`) и `#cell-preview` — `aria-labelledby` на узел **внутри** (нет, нет узла, вне диалога, на себя — ошибки). Сборки catalog, lot, convert, buy, complex, content, core — 0 нарушений. Тест на 6 случаев |
+| 8 | P2 e2e слабее заголовков | ✅ `chess.spec`: у каждой `td.c--*` подпись статуса (текст с `.vh`, aria-label, title) и у разных статусов нет общего «рисунка без цвета» (стиль рамки, видимый текст, псевдоэлементы с картинкой/рамкой); каждая свободная ячейка — ссылкой в `#spisok` (20 §20.11 п. 5 — список свободных). `calc.spec` комбо — «Покажу квартиры до X» и `data-carry`. ◐ Рассрочка — **отклонено**: D50 «внутри ипотеки — «Покажу квартиры до X»», формула 10 §10.18.4 только ипотечная, у `installment-calc` слота `budget` нет |
+| 9 | P2 DoD п. 8 «нет следа донора» без гейта | ✅ гейт `todo` (полный прогон) — второй маркер (путь проекта «Сажень», собран из частей, как `TODO(`), своя подпись в ошибке; тест |
+| 10 | P2 входящие media | ✅ гейт `img`: ошибка — только `!lab && !pending`, `pending` — «предел ждёт {зона}», счётчики в note. Записи `[latin] og.config` — ждут merge zone/media в main (там ещё `frame: 'vl-EXT'`, `be279e3`), ответ — inbox media |
+| 11 | P1 инверсия обходом | ✅ e2e: `t.expectedStatus === 'failed'` или аннотация `fail` — ошибка во **всех** спеках (qa-gates тоже), `fixme` — у qa. unit: репортёр `scripts/qa/vitest-fails.mjs` (`testCase.options.fails`) → `VITEST_FAILS`; в файлах qa — ошибка, чужие — предупреждение; сверка с «N expected fail» vitest (нет отчёта или меньше — ошибка); регэксп `INVERTED` удалён. Тесты: 3 обхода + прямой вызов на живом vitest (`vitest-fails.test.ts`), JSON e2e с `expectedStatus` без аннотаций, `test.fail` в `legal/` |
+| 12 | P1 `known.test.ts` `--list` зависит от сборки | ✅ тест убран из unit: сирот ловит `orphanKnown` по настоящему прогону в гейтах `e2e` и `consent` (п. 15); вариант с фикстурой отклонён — спеки qa-gates читают dist при сборе, набор тестов всё равно от сборки |
+| 13 | P2 основания `project`/`waits`/`ym` не сверяются | ✅ `only()` сверяет имена с `info.config.projects` (опечатка — провал); skip по `project` во всех проектах прогона — ошибка «не идёт нигде»; `ym` — ошибка в прогоне по dist-ym; `waits` удалено (неизвестное основание). V1 — **не `awaitZone('media')`**: у media нет эталонов в zones.json, `zoneDone('media')` всегда «сдана», тест был бы красным сразу. Вместо — `awaitMedia('V1')`: основание `media:V1`, отчёт сверяет с `media-manifest.json` (id есть — skip уже ошибка) |
+| 14 | P2 `ringBands` складывает наложенные тени | ✅ видимая часть тени i — от `max(spread_j, j < i)` до `spread_i` без участка под outline (две полосы — большая). Тесты: «зазор + кольцо» (ink 2 px — провал), 1 + 2 px одного цвета (видно 2), нижняя уже верхней, outline с отступом |
+| 15 | P2 набор тестов по файлам сборки | ✅ `GENPLANS` — `PROJECTS` из `projects.yaml` (helpers) + `src/data/genplan/{id}.json`; `orphanKnown` — и в гейте `consent` по `known.consent` |
+| 16 | P2 повтор сбойного LH не виден | ✅ `lh.mjs` пишет `faults: [причины]` в каждую строку summary.jsonl (и при падении); `lhFaults()` по всем строкам эталона × формы: предупреждение «сбоев LH k: … — причины», в полном прогоне ≥ 2 — ошибка (pending — диагностика); note — «сбойных прогонов n». Тест |
+| 17 | P2 `.builds/<z>` пересобирается на месте | ✅ `zone.sh build\|accept` собирают в `.builds/<z>.next`, `publish()` — два rename (без `index.html` — старая сборка не трогается), `.next` чистится trap; `serve` — только при `index.html`. Опыт этого прогона: `.builds/complex` и `.builds/catalog` пересобирались во время замеров — копии через `cp -c` |
+| 18 | P2 4 мутанта из 19 | ✅ `INVERTED` удалён (п. 11); `riskLots` — кейс «самая длинная цена при коротких .main/.rest»; `hasAdHtml` — `offer`, `compare`, не-section — не цель; `mergedZones` — «Merge branch 'zone/<z>'» фазы 2 и «revert: Sync …», «Merge branch 'main' into zone/…» — нет; `bfcache.spec` `allowErrors` — фикстурой по проекту (только chromium-412) |
+| 19 | P2 входящие buy, media, complex | ✅ T19 `lcp: "h1, img[data-lcp]"`; media — п. 10; `[sep-lead]` — в `hyphen.mjs` (гейт `layout`) на 320/360/390: «·»/«—» первым видимым знаком строки внутри блока (блок — ближайший не-inline предок, предыдущий знак — и в соседних узлах); тест на фикстуре |
+
+### Входящие (10.11, после r1)
+
+| От | Просьба | Ответ |
+|---|---|---|
+| media (`--budget --json`) | снять 2 записи `[latin]`, читать `pending` в `img` | ✅ `pending`; записи — после merge zone/media (inbox media) |
+| buy | T19 `lcp` | ✅ `"h1, img[data-lcp]"` |
+| ревью complex r1 design | `[sep-lead]` | ✅ `hyphen.mjs` 320/360/390; места зон — inbox complex, lot, catalog, buy; каркас — known.json core + inbox core |
+| lot | html-validate JSON обрезан | ✅ сделано в r1 (`-f json=…`, ревью r2 подтвердило) |
+| ревью media r2 perf | кеш трансформов vitest и `import.meta.glob` | ✅ `vitest.config.ts` `fsModuleCache: false` (цена — трансформ с нуля: полный unit 98 с при load 40–90) |
+| ревью core r2 spec | e2e снимка ♡ с лота | ✅ `fav.spec` «♡ на лоте T08»: `p` = цена `[data-price]`, `fp` (если пишется) — не `genplan-`/`lokaciya-`, = `{zhk}-{слаг T07 из крошек}`; пока `fav.v1` не `{v:1, items}` — skip до сдачи convert |
+| qa-gates (`seo-mode`), complex (photocontrast), lot (шахматка) | — | ✅ отвечено в r1 (ниже) |
+
+### Отклонения и что осталось
+
+- **Рассрочка «Покажу квартиры до X»** — нет по D50 (п. 8).
+- **V1** — по манифесту media, а не `awaitZone` (п. 13).
+- **Длина страниц** — 10 записей known.json на core до D ядра; после D — правка нормы (`PAGE_LENGTH`) или записи на зоны.
+- **Не прогнаны на живой сборке**: черновик `#lead` после Esc и CLS пути клавиатуры — нужна сборка с convert + catalog + lot вместе (включатся при сдаче; до того skip по шаблонам).
+- **Наблюдение** (не правка qa): на копии `.builds/convert` «возврат фокуса с бара, ✕» для `#lead` на T27:kontakty (chromium-360) ✗ — и до правок; у `#napisat` то же известно (core).
+
 ## Фаза 1 · ревью r1 (10.11.2026) — правки
 
 Отчёты: `docs/reviews/zone-qa-r1-spec.md`, `docs/reviews/zone-qa-r1-adversary.md` (перезапуск 10.11: 20 находок — 2 P0, 5 P1, 13 P2). Работа прерванного запуска 04.11 (правки ревью r2, 44 пути) закоммичена контрольной точкой `2c9b01d`, main подтянут (`b234f30`, plans). Все P0 и P1 сделаны, P2 — 13 из 13.
@@ -484,3 +546,5 @@ Worktree во временной папке, ветка от `main`. Комми�
 - accept 2026-11-10 12:12 · `c68f040` · verify --zone qa: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-10 12:25 · `b95211c` · verify --zone qa: ✅ зелёный (dist-report/verify.md)
+
+- accept 2026-11-10 14:15 · `b901c97` · verify --zone qa: ✅ зелёный (dist-report/verify.md)
