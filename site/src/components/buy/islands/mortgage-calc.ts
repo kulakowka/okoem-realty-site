@@ -79,7 +79,7 @@ class MortgageCalc extends HTMLElement {
     for (const ev of ['pointerdown', 'keydown', 'focusin', 'click']) this.addEventListener(ev, () => this.#hash(), { ...o, capture: true });
     this.#s
       .get('budget')
-      ?.parentElement!.addEventListener('click', () => param('calc_to_catalog', { program: this.#v!.program, budget: this.#v!.budget }), o);
+      ?.addEventListener('click', () => param('calc_to_catalog', { program: this.#v!.program, budget: this.#v!.budget }), o);
     const r = sec.getBoundingClientRect();
     // касание, которое разбудило остров, своих pointerdown/click уже не даст (ползунок на тач — и focusin): оно — активация
     // или :active, клавиатура — фокус; пришли позже окна ввода — ждём следующего касания
@@ -160,8 +160,8 @@ class MortgageCalc extends HTMLElement {
     }
     slot('k0')!.hidden = v.parts < 1;
     slot('k1')!.hidden = slot('k2')!.hidden = v.parts < 2;
-    // «Покажу квартиры до X →»: подпись — слот, ссылка — его родитель (стрелка — иконкой рядом)
-    const b = slot('budget')?.parentElement;
+    // «Покажу квартиры до X →»: ссылка [data-slot="budget"] (подпись — слот budget-t, рядом стрелка-иконка)
+    const b = slot('budget');
     if (b) {
       b.hidden = !v.budget;
       b.dataset.carry = JSON.stringify({ price: `-${v.budget}` });

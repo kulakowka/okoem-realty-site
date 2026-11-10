@@ -99,7 +99,8 @@ export function calcView(c: CalcConfig, x: MortgageInput, r: MortgageResult = ca
   s.ex = `Пример: ${c.label}, ${rubS(x.price)}; взнос ${pctS(x.downPct)}${NB}— ${rubS(r.down)}, кредит ${rubS(r.loan)} на${NB}${yearsS(x.termYears)}${kids}, ${x.insurance ? `со${NB}страхованием жизни` : 'без страхования'}.`;
   // «до X»: budget() от платежа этого расчёта возвращает его же цену с точностью до округления платежа (10 §10.18.4)
   const b = e ? 0 : budgetMln(x.price);
-  s.budget = b ? `Покажу квартиры до${NB}${num(b)}${NB}млн${NB}₽` : '';
+  // подпись ссылки «Покажу квартиры до X →» (слот budget-t — внутри ссылки [data-slot="budget"], рядом стрелка-иконка)
+  s['budget-t'] = b ? `Покажу квартиры до${NB}${num(b)}${NB}млн${NB}₽` : '';
   const program = two ? 'combo' : x.prog;
   const fam = x.prog === 'family';
   const ctx: LeadContext = {

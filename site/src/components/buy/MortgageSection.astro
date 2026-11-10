@@ -215,10 +215,11 @@ const ranges = [
             <a
               class="btn btn--tertiary calc__budget"
               href={url.kvartiry()}
+              data-slot="budget"
               data-carry={JSON.stringify({ price: `-${budget}` })}
               hidden={!budget}
             >
-              <span data-slot="budget">{s.budget}</span>
+              <span data-slot="budget-t">{s['budget-t']}</span>
               <Icon name="arrow-right" />
             </a>
           )}

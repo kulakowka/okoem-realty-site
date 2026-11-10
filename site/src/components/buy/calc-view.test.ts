@@ -72,7 +72,7 @@ describe('calcView', () => {
       { ...cfg, t: { ...TERMS, combo: false } },
       { price: 19_450_000, downPct: 20, termYears: 30, prog: 'family', children: 1, insurance: true },
     );
-    expect([v.parts, v.budget, v.s.budget]).toEqual([0, 0, '']);
+    expect([v.parts, v.budget, v.s['budget-t']]).toEqual([0, 0, '']);
     expect(v.s.issue).toBe(
       `Лимит программы${N}— ${G('12 000 000')}${N}₽. Чтобы взять весь кредит по${N}программе, увеличьте взнос до${N}${G('7 450 000')}${N}₽.`,
     );
@@ -88,8 +88,8 @@ describe('calcView', () => {
       expect(Math.abs(budget(TERMS, { ...x, pay: calcMortgage(TERMS, x).pay }) - price)).toBeLessThanOrEqual(100); // ±0,5 ₽/мес × pv
       expect(v.budget).toBe(Math.floor(price / 1e5) / 10);
     }
-    expect(calcView(cfg, { price: 12_480_000, downPct: 20, termYears: 20, prog: 'market', children: 1, insurance: true }).s.budget).toBe(
-      `Покажу квартиры до${N}12,4${N}млн${N}₽`,
-    );
+    expect(
+      calcView(cfg, { price: 12_480_000, downPct: 20, termYears: 20, prog: 'market', children: 1, insurance: true }).s['budget-t'],
+    ).toBe(`Покажу квартиры до${N}12,4${N}млн${N}₽`);
   });
 });
