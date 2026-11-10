@@ -12,12 +12,14 @@ import {
   isNarrow,
   isOpen,
   need,
+  notDelivered,
   only,
-  presentTemplates,
+  eachTemplate,
   readLocal,
   requireConvert,
   urlOf,
   visit,
+  zoneDelivered,
 } from './helpers.ts';
 
 /** Открыть диалог кнопкой команды (с клавиатуры — WebKit не фокусирует кнопку по клику); вернуть кнопку */
@@ -135,10 +137,10 @@ async function viewingForm(page: Page, where: 'page' | 'dialog') {
     await visit(page, 'T27:zapis-na-prosmotr');
     return need(page, 'main form:has([name="lead"][value^="viewing"])', 'нет inline-формы показа — convert не сдан');
   }
-  let key: string | undefined;
-  for (const k of WITH_VIEWING) if (await exists(page, urlOf(k))) key ??= k;
-  test.skip(!key, `нет сданного эталона с шаблоном viewing (${WITH_VIEWING.join(', ')})`);
-  await visit(page, key!);
+  let found: string | undefined;
+  for (const k of WITH_VIEWING) if (await exists(page, urlOf(k))) found ??= k;
+  const key = found ?? notDelivered(urlOf(WITH_VIEWING[0]), `нет эталона с шаблоном viewing (${WITH_VIEWING.join(', ')})`);
+  await visit(page, key);
   await openBy(page, '[commandfor="lead"][value="viewing"]', 'lead');
   const form = await leadForm(page);
   await expect(form.locator('[name="lead"]'), `${key}: ◇ «Записаться на показ» → форма viewing`).toHaveValue(/^viewing/);
@@ -205,20 +207,20 @@ for (const where of ['page', 'dialog'] as const)
     });
   });
 
-test('правило «Записаться на показ» (80 §80.1): ◇ только при форме viewing на странице', async ({ page }, info) => {
+eachTemplate('правило «Записаться на показ» (80 §80.1): ◇ только при форме viewing на странице', async ({ page, e, bad, info }) => {
   only(info, 'chromium-1440');
-  const bad: string[] = [];
-  const warn: string[] = [];
-  for (const e of await presentTemplates(page, 4_000)) {
-    await page.goto(e.url);
-    const btn = await page.locator('[commandfor="lead"][value="viewing"]').count();
-    // форма viewing — inline или в шаблоне `#lead` (§80.2.1)
-    if (btn && !(await hasDeep(page, 'form [name="lead"][value^="viewing"]')))
-      (e.pending ? warn : bad).push(`${e.key} ${e.url}: ${btn} кнопок ◇ viewing без формы`);
-  }
-  for (const w of warn) info.annotations.push({ type: 'warning', description: `pending: ${w}` });
-  expect(bad, 'иначе ссылка /zapis-na-prosmotr/ (шапка, меню, футер, бар)').toEqual([]);
+  await page.goto(e.url);
+  const btn = await page.locator('[commandfor="lead"][value="viewing"]').count();
+  // форма viewing — inline или в шаблоне `#lead` (§80.2.1); иначе ссылка /zapis-na-prosmotr/ (шапка, меню, футер, бар)
+  if (btn && !(await hasDeep(page, 'form [name="lead"][value^="viewing"]'))) bad.push(`${btn} кнопок ◇ viewing без формы`);
 });
+
+/**
+ * Страница с формой показа в #lead: после сдачи convert ◇ без формы ведёт на /zapis-na-prosmotr/ (80 §80.1, open.ts),
+ * а #lead не открывается — ранний клик и клавиатуру меряем на /kontakty/ (шаблон viewing; просьба convert); до сдачи —
+ * заглушка каркаса на главной
+ */
+const LEAD_PAGE = () => (zoneDelivered('convert') ? 'T27:kontakty' : '/');
 
 test.describe('ранний клик (D46)', () => {
   test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440'));
@@ -226,7 +228,7 @@ test.describe('ранний клик (D46)', () => {
   test('CPU × 4: клик до frame → диалог ≤ 1 с', async ({ page }) => {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    await visit(page, '/', { wait: 'domcontentloaded' });
+    await visit(page, LEAD_PAGE(), { wait: 'domcontentloaded' });
     const btn = await need(page, '[commandfor="lead"][value="viewing"]');
     const t0 = Date.now();
     await btn.click({ noWaitAfter: true });
@@ -239,7 +241,7 @@ test.describe('ранний клик (D46)', () => {
       await new Promise((ok) => setTimeout(ok, 3_000));
       await r.continue().catch(() => {});
     });
-    await visit(page, '/', { wait: 'domcontentloaded' });
+    await visit(page, LEAD_PAGE(), { wait: 'domcontentloaded' });
     const btn = await need(page, '[commandfor="lead"][value="viewing"]');
     const t0 = Date.now();
     await btn.click({ noWaitAfter: true });
@@ -300,7 +302,7 @@ test.describe('клавиатура с первого раза', () => {
   test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440', 'webkit-1440'));
 
   for (const [id, url] of [
-    ['lead', '/'],
+    ['lead', LEAD_PAGE()],
     ['quiz', 'T01'],
   ] as const)
     for (const key of ['Enter', ' '] as const)
@@ -323,7 +325,7 @@ test.describe('возврат фокуса с бара (360, no-preference)', ()
     for (const how of ['Esc', '✕'] as const)
       test(`#${id} с бара, закрыть ${how} → фокус на кнопке бара (2.4.3)`, async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
-        await visit(page, '/');
+        await visit(page, id === 'lead' ? LEAD_PAGE() : '/');
         await page.evaluate(() => scrollTo(0, 900));
         await page.waitForTimeout(400);
         const btn = await need(page, `[commandfor="${id}"][command="show-modal"][data-place="bar"]`, 'бара с кнопкой нет');
@@ -339,7 +341,7 @@ test.describe('возврат фокуса с бара (360, no-preference)', ()
 test('мобильный бар: «Написать» открывает шторку снизу', async ({ page }, info) => {
   only(info, 'chromium-360', 'chromium-412', 'webkit-iphone');
   await visit(page, '/');
-  test.skip(!isNarrow(page), 'шторка — < 37.5em');
+  expect(isNarrow(page), 'проекты спека — < 37.5em').toBe(true);
   await openBy(page, '[commandfor="napisat"][data-place="bar"]', 'napisat');
   const box = (await page.locator('#napisat').boundingBox())!;
   const vh = page.viewportSize()!.height;

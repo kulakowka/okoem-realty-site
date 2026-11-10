@@ -1,11 +1,13 @@
 // Клавиатура (SPEC §6.2, D80, D102, 2.4.1/2.4.7/2.4.11): первый Tab — skip-link внутри `.demo-bar`, Enter — в `#main`;
 // видимый фокус: кольцо появляется только в фокусе, ≥ 3 px и ≥ 3:1 к фону (qa/ring-lib.mjs), не под шапкой, подменю,
-// баром, cookie; путь «каталог → шахматка → лот → запись на показ» без мыши (ячейка с клавиатуры — сразу на лот,
-// 20 §20.11). Эталон pending со страницей — нарушения предупреждением (D112).
+// баром, cookie — шапка Tab-ом и выборка по всему main; мега-меню: Tab после Enter на «Проекты» — в его панель;
+// путь «каталог → шахматка → лот → запись на показ» без мыши (ячейка с клавиатуры — сразу на лот, 20 §20.11).
+// Тест на эталон (ревью qa r2 P1-13); эталон pending со страницей — нарушения предупреждением (D112).
 import type { Page, TestInfo } from '@playwright/test';
 import { ringVerdict, type RingStyle } from '../scripts/qa/ring-lib.mjs';
 import { expect, test } from './fixtures.ts';
-import { isOpen, only, presentTemplates, requirePage, visit, type Template } from './helpers.ts';
+import { eachTemplate, isOpen, notDelivered, only, requirePage, visit } from './helpers.ts';
+import { focusPick, focusProbe, sampleMain } from './focus.ts';
 import { scenario, warmUp } from './scenarios.ts';
 
 test.beforeEach(({}, info) => only(info, 'chromium-1440', 'chromium-412', 'webkit-1440'));
@@ -90,9 +92,10 @@ function ringProbe(): { f: RingStyle; p: RingStyle; bg: [number, number, number,
   const p = read();
   a.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
   t.style.transition = tr;
-  // фон: ближайший предок с непрозрачным background-color; картинка по пути — контраст не меряем
+  // фон: ближайший предок с непрозрачным background-color; картинка по пути — контраст не меряем. Кольцо внутрь
+  // (outline-offset < 0, ревью qa r2 P2-24) лежит на фоне самого элемента — с него и начинаем
   let bg: [number, number, number, number] | null = null;
-  for (let el: Element | null = t.parentElement; el; el = el.parentElement) {
+  for (let el: Element | null = f.outlineOffset < 0 ? t : t.parentElement; el; el = el.parentElement) {
     const cs = getComputedStyle(el);
     if (cs.backgroundImage !== 'none' || el.matches('picture, img, video')) break;
     const c = rgba(cs.backgroundColor);
@@ -105,65 +108,82 @@ function ringProbe(): { f: RingStyle; p: RingStyle; bg: [number, number, number,
   return { f, p, bg: bg && bg[3] > 0.9 ? bg : null };
 }
 
-function report(info: TestInfo, bad: { e: Template; msg: string }[]) {
-  for (const b of bad.filter((x) => x.e.pending)) info.annotations.push({ type: 'warning', description: `${b.e.key} pending: ${b.msg}` });
-  expect(bad.filter((x) => !x.e.pending).map((x) => `${x.e.key} ${x.e.url}: ${x.msg}`)).toEqual([]);
+/** Кольцо и перекрытие активного элемента → нарушения */
+async function checkFocus(page: Page, bad: string[]) {
+  const r = await page.evaluate(focusProbe);
+  if (!r) return;
+  const ring = await page.evaluate(ringProbe);
+  const why = ring && ringVerdict(ring.f, ring.p, ring.bg);
+  if (why) bad.push(`${why}: ${r.id}`);
+  if (r.by) bad.push(`фокус перекрыт ${r.by}: ${r.id}`);
 }
 
-test('первый Tab — skip-link в .demo-bar, Enter — #main (D80, [demo-first])', async ({ page }, info) => {
-  const bad: { e: Template; msg: string }[] = [];
-  for (const e of await presentTemplates(page, 5_000)) {
-    await page.goto(e.url);
-    await tab(page, info);
-    const r = await page.evaluate(() => {
-      const a = document.activeElement as HTMLElement | null;
-      const r = a?.getBoundingClientRect();
-      return {
-        skip: !!a?.matches('body > .demo-bar:first-child > a.skip-link:first-child[href="#main"]'),
-        seen: !!r && r.width > 0 && r.bottom > 0 && r.top < innerHeight,
-      };
-    });
-    if (!r.skip) bad.push({ e, msg: 'первый фокус — не skip-link .demo-bar' });
-    else if (!r.seen) bad.push({ e, msg: 'skip-link в фокусе не виден' });
-    await page.keyboard.press('Enter');
-    const inMain = await page.evaluate(() => document.activeElement?.closest('#main') !== null || location.hash === '#main');
-    if (!inMain) bad.push({ e, msg: 'Enter на skip-link не ведёт в #main' });
-  }
-  report(info, bad);
+eachTemplate('первый Tab — skip-link в .demo-bar, Enter — #main (D80, [demo-first])', async ({ page, e, bad, info }) => {
+  await page.goto(e.url);
+  await tab(page, info);
+  const r = await page.evaluate(() => {
+    const a = document.activeElement as HTMLElement | null;
+    const r = a?.getBoundingClientRect();
+    return {
+      skip: !!a?.matches('body > .demo-bar:first-child > a.skip-link:first-child[href="#main"]'),
+      seen: !!r && r.width > 0 && r.bottom > 0 && r.top < innerHeight,
+    };
+  });
+  if (!r.skip) bad.push('первый фокус — не skip-link .demo-bar');
+  else if (!r.seen) bad.push('skip-link в фокусе не виден');
+  await page.keyboard.press('Enter');
+  const inMain = await page.evaluate(() => document.activeElement?.closest('#main') !== null || location.hash === '#main');
+  if (!inMain) bad.push('Enter на skip-link не ведёт в #main');
 });
 
-test('фокус виден (кольцо ≥ 3 px, ≥ 3:1) и не перекрыт sticky-слоями — 40 шагов Tab (2.4.7, 2.4.11, D102)', async ({ page }, info) => {
-  const bad: { e: Template; msg: string }[] = [];
-  for (const e of await presentTemplates(page, 25_000)) {
+/** Шагов Tab от начала страницы (шапка, подменю, начало main) и выборка фокусируемого в main до конца страницы */
+const HEAD_TABS = 25;
+const MAIN_SAMPLE = 15;
+
+eachTemplate(
+  'фокус виден (кольцо ≥ 3 px, ≥ 3:1) и не перекрыт sticky-слоями — шапка и выборка по всему main (2.4.7, 2.4.11, D102)',
+  async ({ page, e, bad, info }) => {
     await page.goto(e.url);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < HEAD_TABS; i++) {
       await tab(page, info);
       await scrollIdle(page);
-      const r = await page.evaluate(() => {
-        const f = document.activeElement as HTMLElement | null;
-        if (!f || f === document.body || f.closest('dialog, [popover]')) return null;
-        // скрытый контрол (`input.vh` в чипе) виден подписью — её и проверяем на перекрытие
-        const r0 = f.getBoundingClientRect();
-        const a = (r0.width < 4 || r0.height < 4 ? (f.closest('label') ?? f.parentElement) : f) as HTMLElement;
-        const box = a.getBoundingClientRect();
-        if (!box.width || !box.height) return { id: a.outerHTML.slice(0, 80), hidden: false, by: '' };
-        const x = Math.min(Math.max(box.left + box.width / 2, 0), innerWidth - 1);
-        const y = Math.min(Math.max(box.top + Math.min(box.height / 2, 12), 0), innerHeight - 1);
-        const hit = document.elementFromPoint(x, y);
-        // внутри SVG (генплан) центр bbox ссылки может прийтись на фон той же схемы — это не слой поверх
-        const sameSvg = !!hit && !!a.closest('svg') && hit.closest('svg') === a.closest('svg');
-        const hidden = !!hit && !a.contains(hit) && !hit.contains(a) && !sameSvg;
-        return { id: a.outerHTML.slice(0, 80).replace(/\s+/g, ' '), hidden, by: hidden ? hit!.outerHTML.slice(0, 60) : '' };
-      });
-      if (!r) continue;
-      const ring = await page.evaluate(ringProbe);
-      const why = ring && ringVerdict(ring.f, ring.p, ring.bg);
-      if (why) bad.push({ e, msg: `${why}: ${r.id}` });
-      if (r.hidden) bad.push({ e, msg: `фокус перекрыт ${r.by}: ${r.id}` });
+      await checkFocus(page, bad);
     }
-  }
-  report(info, bad);
-});
+    // 40 Tab почти не выходили за шапку (ревью qa r2 P2-24): равномерная выборка фокусируемого main до конца страницы —
+    // фокус на предыдущем элементе без прокрутки и Tab: браузер ведёт и прокручивает фокус, как с клавиатуры
+    const n = await page.evaluate(sampleMain, MAIN_SAMPLE);
+    for (let i = 0; i < n; i++) {
+      const ok = await page.evaluate(focusPick, String(i));
+      if (!ok) continue;
+      await tab(page, info);
+      await scrollIdle(page);
+      await checkFocus(page, bad);
+    }
+  },
+  { timeout: 90_000 },
+);
+
+for (const w of [1024, 1440])
+  test(`мега-меню ${w}: Enter на «Проекты» → Tab — в панель этой кнопки (2.4.3, ревью core r2 design)`, async ({ page }, info) => {
+    only(info, 'chromium-1440', 'webkit-1440');
+    await page.setViewportSize({ width: w, height: 900 });
+    await visit(page, '/');
+    const btns = page.locator('.hdr__item--more[aria-controls]');
+    if (!(await btns.count())) notDelivered(page.url(), '.hdr__item--more: нет кнопки мега-меню');
+    const n = await btns.count();
+    for (let i = 0; i < n; i++) {
+      const btn = btns.nth(i);
+      if (!(await btn.isVisible())) continue;
+      const panel = await btn.getAttribute('aria-controls');
+      await btn.focus();
+      await page.keyboard.press('Enter');
+      await expect(btn, 'Enter раскрывает панель').toHaveAttribute('aria-expanded', 'true');
+      await tab(page, info);
+      const at = await page.evaluate(() => document.activeElement?.closest('.mega')?.id ?? document.activeElement?.outerHTML.slice(0, 80));
+      expect(at, `Tab после Enter на кнопке ${i + 1} — в #${panel}, а не по шапке`).toBe(panel);
+      await page.keyboard.press('Escape');
+    }
+  });
 
 test('путь без мыши: каталог ЖК → шахматка → лот → запись на показ', async ({ page }, info) => {
   await visit(page, 'T04:tz');

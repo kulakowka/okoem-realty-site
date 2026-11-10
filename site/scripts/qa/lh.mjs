@@ -4,7 +4,7 @@
 //   · аргумент — ключ эталона (T08, T27:kontakty, all) или URL; у эталона сверяется [lcp-element] (п. 10);
 //   · `fixture` эталона — localStorage из e2e/fixture-data.ts до замера (qa/lh-fixture.mjs, холодный кеш);
 //   · один Chrome за раз — lock ${TMPDIR}/okoem-lh.lock (LH_LOCK), мёртвый PID снимается; перед серией — прогрев;
-//   · --runs N: медиана по Performance, при равенстве — по LCP (п. 4);
+//   · --runs N: медиана по Performance, при равенстве — по LCP (п. 4); в строке — runs n/N (часть прогонов упала);
 //   · порог (п. 5–7): категории ≥ 0,995 (404 — без SEO), CLS ≤ 0,01, критические байты mobile ≤ 130 / desktop ≤ 300 КБ,
 //     LCP-узел = templates.json.lcp, пустые errors-in-console и inspector-issues;
 //   · вывод (п. 11): <outdir>/<form>/<key>.json (медианный прогон) + строка в <outdir>/summary.jsonl. Провал — код 1;
@@ -117,12 +117,13 @@ try {
         lcpOk: !errors.some((e) => e.startsWith('[lcp-element]')),
         errors,
         runs: done.map((d) => ({ perf: d.s.scores.performance, lcp: d.s.lcp, cls: d.s.cls })),
+        runsAsked: runs, // медиана по неполной серии (сбои LH) — видна в verify: runs n/N
       };
       appendFileSync(join(out, 'summary.jsonl'), `${JSON.stringify(line)}\n`);
       const sc = its.map((k) => `${k.slice(0, 4)} ${Math.round((med.s.scores[k] ?? 0) * 100)}`).join(' · ');
       const kb = med.s.critical == null ? '—' : (med.s.critical / 1024).toFixed(1);
       console.log(
-        `${errors.length ? '✗' : '✓'} ${form.padEnd(7)} ${it.key.padEnd(10)} ${it.url}  ${sc} · LCP ${med.s.lcp} · TBT ${med.s.tbt} · CLS ${med.s.cls} · крит. ${kb} КБ${runs > 1 ? ` · ×${done.length}` : ''}`,
+        `${errors.length ? '✗' : '✓'} ${form.padEnd(7)} ${it.key.padEnd(10)} ${it.url}  ${sc} · LCP ${med.s.lcp} · TBT ${med.s.tbt} · CLS ${med.s.cls} · крит. ${kb} КБ${runs > 1 ? ` · runs ${done.length}/${runs}` : ''}`,
       );
       if (errors.length || med.s.fails.length) console.log(`   ${[...errors, ...med.s.fails].join(' ')}`);
     }

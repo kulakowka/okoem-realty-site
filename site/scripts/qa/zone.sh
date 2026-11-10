@@ -22,6 +22,13 @@ node -e "const z=require('$ROOT/site/scripts/zones.json'); if(!z['$Z']||typeof z
   { echo "zone.sh: нет зоны «$Z» в scripts/zones.json"; exit 2; }
 PORT=$(node -e "console.log(require('$ROOT/site/scripts/zones.json')['$Z'].port)")
 need_wt() { [[ -d $WT/site ]] || { echo "zone.sh: нет $WT — сначала setup"; exit 1; }; }
+# мастера медиа — симлинком на main, а манифест и scripts/media — из ветки: отставшая ветка падала бы на prebuild
+# ложной подсказкой «LFS-указатель?» (ревью core r2 spec) — проверяем до сборки
+media_fresh() {
+  [[ $Z == media ]] && return 0
+  git -C "$WT" diff --quiet main -- site/src/data/media-manifest.json site/scripts/media ||
+    { echo "zone.sh: ветка zone/$Z отстала от main по media (media-manifest.json, scripts/media) — git -C $WT merge main"; exit 1; }
+}
 
 case $CMD in
   setup)
@@ -56,6 +63,7 @@ case $CMD in
     ;;
   build)
     need_wt
+    media_fresh
     cd "$WT/site"
     OKOEM_ROOT=$ROOT OUT_DIR=$OUT PUBLIC_SITE_ENV=audit INDEXING_MODE=open LEGEND_EPOCH=2026-11-01 PUBLIC_YM_ID= npm run build
     ;;
@@ -73,6 +81,7 @@ case $CMD in
     ;;
   accept)
     need_wt
+    media_fresh
     cd "$WT/site"
     set +e
     OKOEM_ROOT=$ROOT OUT_DIR=$OUT node scripts/verify.mjs --zone "$Z" --port "$PORT"

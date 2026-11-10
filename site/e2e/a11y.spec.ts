@@ -50,6 +50,14 @@ const wakeCalc = async (page: Page, tag: string) => {
 const STATES: State[] = [
   { name: 'шторка фильтров', key: 'T15', open: async (p) => (await run(p, 'filter-open'), dialog('filters')(p)) },
   {
+    // ≥ 100em шапка показывает CTA целиком: хвост «на показ» без пробела давал label-content-name-mismatch (ревью core r2 design)
+    name: 'каркас на 1600 (≥ 100em)',
+    key: 'T29e',
+    projects: ['chromium-1440'],
+    before: (p) => p.setViewportSize({ width: 1600, height: 900 }),
+    open: async () => 'body',
+  },
+  {
     name: 'мега-меню',
     key: 'T29e',
     projects: ['chromium-1440'],
@@ -202,15 +210,24 @@ const STATES: State[] = [
   },
 ];
 
+/**
+ * Вкладка медиа лота (`tab-set`, 30 §30.14): клик по вкладке «Этаж» или «Генплан» — axe по всему `.lot-media` (ревью plans r2
+ * design: на «Этаже» подписи ячеек ≥ 480 px расходятся с aria-label — `label-content-name-mismatch`)
+ */
+function tabState(panel: 'floor' | 'genplan') {
+  return async (p: Page) => {
+    const tab = await need(p, `tab-set [role="tab"][aria-controls$="${panel}-panel"]`);
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    return (await p.locator('.lot-media').count()) ? '.lot-media' : 'tab-set';
+  };
+}
+
 /** Состояния эталонов из templates.json `states` (STATE_IDS) */
 const TEMPLATE_STATES: Record<string, (page: Page) => Promise<string | undefined>> = {
   'filters-open': async (p) => (await run(p, 'filter-open'), dialog('filters')(p)),
-  'tab-floor': async (p) => {
-    const tab = await need(p, 'tab-set [role="tab"][aria-controls$="floor-panel"]');
-    await tab.click();
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
-    return 'tab-set';
-  },
+  'tab-floor': tabState('floor'),
+  'tab-genplan': tabState('genplan'),
 };
 
 for (const s of STATES)

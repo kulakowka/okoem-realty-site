@@ -1,10 +1,12 @@
 // Общее для спеков e2e: эталоны templates.json, «шаблон не сдан», проекты, хранилища, ожидания.
 // Нет страницы в сборке или элемента контракта: шаблон pending — test.skip с причиной (зона ещё не сдала, D112);
 // шаблон сдан (pending снят или QA_DELIVERED от verify --zone) — провал с причиной: регресс сдачи не прячется в skip.
-import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { delivered, loadTemplates, pendingAt, templateOf, zoneDone } from '../scripts/qa/templates.mjs';
+import { delivered, distFile, loadTemplates, pendingAt, templateOf, zoneDone } from '../scripts/qa/templates.mjs';
+import { expect as qaExpect, isFixture, test as qaTest } from './fixtures.ts';
 import { play, prepare, scenario, ScenarioSkip, warmUp, type ScenarioId } from './scenarios.ts';
 
 export interface Template {
@@ -69,21 +71,50 @@ export function exists(page: Page, url: string): Promise<boolean> {
   return p;
 }
 
+/** Сборка под сервером видна файлам (verify передаёт OUT_DIR): наличие страницы — без запроса и без вкладки */
+const DIST_READY = existsSync(join(DIST, 'index.html'));
+
+export interface EachArgs {
+  page: Page;
+  e: Template;
+  /** Нарушения эталона: у сданного — провал теста, у pending — предупреждения (D112) */
+  bad: string[];
+  info: TestInfo;
+}
+
 /**
- * Эталоны, чьи страницы есть в сборке; тайм-аут теста — по их числу (обход всех эталонов на общей машине: WebKit и
- * 40 шагов Tab — до 20 с на страницу). `pending: false` — только сданные. Сданного эталона нет в сборке — провал.
+ * Тест на каждый эталон templates.json (ревью qa r2 P1-13): ключ храповика known.json — «эталон: заголовок [проект]»,
+ * одна запись не глушит нарушения других эталонов, noConsole — тоже по странице. Нет страницы: pending — skip
+ * «шаблон не сдан», сдан — провал. Эталон с `fixture` — хранилище до загрузки (T29). fn открывает страницу сам.
  */
-export async function presentTemplates(page: Page, msPerPage: number, o: { pending?: false } = {}): Promise<Template[]> {
-  const out: Template[] = [];
-  const lost: string[] = [];
+export function eachTemplate(
+  title: string,
+  fn: (a: EachArgs) => Promise<void>,
+  o: { filter?: (e: Template) => boolean; timeout?: number } = {},
+): void {
   for (const e of TEMPLATES) {
-    if (o.pending === false && e.pending) continue;
-    if (await exists(page, e.url)) out.push(e);
-    else if (!e.pending) lost.push(`${e.key} ${e.url}`);
+    if (o.filter && !o.filter(e)) continue;
+    const name = `${e.key}: ${title}`;
+    // страницы нет в сборке — тест без вкладки: skip у pending, провал у сданного
+    if (DIST_READY && !existsSync(distFile(DIST, e.url))) {
+      qaTest(name, () => notDelivered(e.url, `${e.key}: ${e.url} нет в сборке`));
+      continue;
+    }
+    qaTest.describe(() => {
+      if (e.fixture && isFixture(e.fixture)) qaTest.use({ fixture: e.fixture });
+      qaTest(name, async ({ page }, info) => {
+        if (o.timeout) qaTest.setTimeout(o.timeout);
+        await requirePage(page, e.url);
+        const bad: string[] = [];
+        await fn({ page, e, bad, info });
+        if (e.pending) {
+          for (const b of bad) info.annotations.push({ type: 'warning', description: `${e.key} pending: ${b}` });
+          return;
+        }
+        qaExpect(bad, `${e.key} ${e.url}: ${bad[0] ?? ''}`).toEqual([]);
+      });
+    });
   }
-  if (lost.length) throw new Error(`сданных эталонов нет в сборке: ${lost.join(', ')}`);
-  test.setTimeout(30_000 + out.length * msPerPage);
-  return out;
 }
 
 /** Нет страницы: pending — skip «шаблон не сдан», сдан — провал */
@@ -169,6 +200,11 @@ export const hasDeep = (page: Page, selector: string) =>
       !!root.querySelector(sel) || [...root.querySelectorAll('template')].some((t) => seek(t.content));
     return seek(document);
   }, selector);
+
+/** Ждёт работы другой зоны вне эталонов (файлы V1 у media): skip с причиной «ждёт: …» — белый список qa/e2e-report */
+export function waitsFor(cond: boolean, why: string): void {
+  test.skip(cond, `ждёт: ${why}`);
+}
 
 /** Нет острова зоны на чужой странице: зона не сдана — skip (заглушка core), сдана — провал */
 export function awaitZone(zone: string, why: string): never {

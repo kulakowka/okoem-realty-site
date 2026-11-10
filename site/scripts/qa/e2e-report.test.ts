@@ -51,7 +51,7 @@ const report = {
             {
               projectName: 'chromium-412',
               status: 'skipped',
-              results: [{ status: 'skipped', annotations: [{ type: 'skip', description: 'шаблон не сдан' }] }],
+              results: [{ status: 'skipped', annotations: [{ type: 'skip', description: 'T04:tz: нет — шаблон не сдан' }] }],
             },
           ],
         },
@@ -71,9 +71,9 @@ describe('qa/e2e-report: JSON Playwright → ошибки и предупреж�
       '[e2e:why] dialogs.spec.ts › заявка (#lead) › Esc и фокус [chromium-1440]: Expected: true',
       '[e2e] нестабилен: dialogs.spec.ts › заявка (#lead) › Esc и фокус [webkit-1440]',
       '[e2e] T04:tz pending: y=900: div.bar + section.cookie',
-      '[e2e:skip] шаблон не сдан × 1',
+      '[e2e:skip] T04:tz: нет — шаблон не сдан × 1',
     ]);
-    expect(r.skips).toEqual([{ why: 'шаблон не сдан', n: 1 }]);
+    expect(r.skips).toEqual([{ why: 'T04:tz: нет — шаблон не сдан', n: 1 }]);
     expect(r.stats).toEqual({ passed: 3, failed: 1, skipped: 2, flaky: 1 });
   });
   it('ошибки прогона вне тестов и прерванные тесты — ошибки; отбор проектов в сводку skip не идёт', () => {
@@ -111,5 +111,49 @@ describe('qa/e2e-report: JSON Playwright → ошибки и предупреж�
     expect(firstLine('\u001b[2mError: expect(x).toBe(y)\u001b[22m\nCall log:\n  Timeout 7000ms')).toBe('Timeout 7000ms');
     expect(firstLine(`Error: ${'я'.repeat(300)}`)).toHaveLength(200);
     expect(firstLine(undefined)).toBe('');
+  });
+});
+
+describe('qa/e2e-report: строгость (ревью qa r2 P1-15, P2-26)', () => {
+  const skipped = (file: string, why?: string) => ({
+    suites: [
+      {
+        title: file,
+        file,
+        specs: [
+          {
+            title: 'тест',
+            file,
+            tests: [
+              {
+                projectName: 'chromium-412',
+                status: 'skipped',
+                results: [{ status: 'skipped', annotations: why ? [{ type: 'skip', description: why }] : [] }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  it('skip спека qa с причиной вне белого списка (и без причины) — ошибка; helpers.ts и qa-gates — нет', () => {
+    expect(summarizeE2E(skipped('layers.spec.ts', 'бара нет на этой ширине')).errors).toEqual([
+      '[e2e] skip вне белого списка helpers.ts: layers.spec.ts › тест [chromium-412]: бара нет на этой ширине',
+    ]);
+    expect(summarizeE2E(skipped('nojs.spec.ts')).errors).toHaveLength(1);
+    for (const why of [
+      '/: нет — шаблон не сдан',
+      'сценарий form — convert не сдан (заглушка core)',
+      'спек — только chromium-1440',
+      'ждёт: V1 (media)',
+    ])
+      expect(summarizeE2E(skipped('a.spec.ts', why)).errors).toEqual([]);
+    expect(summarizeE2E(skipped('legal/forms.spec.ts', 'в сборке нет форм convert')).errors).toEqual([]);
+  });
+  it('нестабильный: в зоне — предупреждение, в полном прогоне — ошибка', () => {
+    expect(summarizeE2E(report).errors).not.toContain('[e2e] нестабилен: dialogs.spec.ts › заявка (#lead) › Esc и фокус [webkit-1440]');
+    expect(summarizeE2E(report, { strict: true }).errors).toContain(
+      '[e2e] нестабилен: dialogs.spec.ts › заявка (#lead) › Esc и фокус [webkit-1440]',
+    );
   });
 });

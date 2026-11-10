@@ -329,6 +329,27 @@ export function checkPage({ url, html, t, css, fonts, fontBudget, cssText = new 
   return { url, t, html: htmlBr, dom, depth, chrome, css: cssTotal, inlineCss: inlineBr, fonts: fontSum, errors, warnings };
 }
 
+/** Файлы V1 (§6.1, D95): кодек → предел, МБ (encode-video media проверяет при кодировании, гейт — по сборке) */
+export const VIDEO_BUDGET = { 'h264-1080': 1.5, 'av1-1080': 0.9 };
+
+/**
+ * [video] dist/video/*.mp4 по пределам §6.1; имя вне §7.3 З — [contract]
+ * @param {string} videoDir
+ * @returns {string[]}
+ */
+export function checkVideo(videoDir) {
+  if (!existsSync(videoDir)) return [];
+  const errors = [];
+  for (const f of readdirSync(videoDir).filter((x) => x.endsWith('.mp4'))) {
+    const codec = /\.((?:h264|av1)-1080)\.mp4$/.exec(f)?.[1];
+    const limit = codec ? VIDEO_BUDGET[/** @type {keyof typeof VIDEO_BUDGET} */ (codec)] : undefined;
+    const mb = statSync(join(videoDir, f)).size / (KB * KB);
+    if (limit === undefined) errors.push(`[video] /video/${f}: кодек вне ${Object.keys(VIDEO_BUDGET).join(' · ')}`);
+    else if (mb > limit) errors.push(`[video] /video/${f}: ${mb.toFixed(2)} МБ > ${limit} (§6.1)`);
+  }
+  return errors;
+}
+
 /** Проверки по всему _astro: [frame] L2 и cookie, [island] острова с import(), [client-deps] */
 export function checkAssets(astroDir, islands) {
   const errors = [];
@@ -402,7 +423,12 @@ export async function runBudget(dist, { templates = true } = {}) {
       .sort((a, b) => b[k] - a[k])
       .slice(0, 10)
       .map((p) => ({ url: p.url, t: p.t, [k]: p[k] }));
-  const errors = [...pages.flatMap((p) => p.errors.map((e) => `${e} · ${p.url}`)), ...assets.errors, ...tpl.errors];
+  const errors = [
+    ...pages.flatMap((p) => p.errors.map((e) => `${e} · ${p.url}`)),
+    ...assets.errors,
+    ...checkVideo(join(dist, 'video')),
+    ...tpl.errors,
+  ];
   const warnings = [...pages.flatMap((p) => p.warnings.map((e) => `${e} · ${p.url}`)), ...tpl.warnings];
   return { dist, pages: pages.length, errors, warnings, layers: assets.layers, top: { html: top('html'), dom: top('dom') }, list: pages };
 }

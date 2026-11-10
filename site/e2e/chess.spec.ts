@@ -1,6 +1,6 @@
 // Шахматка T09 (SPEC §6.7, D91 п. 6–7, 20 §20.11, 30 §30.14.4, 40 §40.7.2): превью ячейки `#cell-preview` — только
 // касание ((pointer: coarse): chromium-412, webkit-iphone) — немодальное, фокус на заголовок, Esc — на ячейку, повторный
-// тап по той же ячейке — лот; мышь и клавиатура (chromium-1440) — сразу на лот; фильтр `lot-filter[mode="chess"]` —
+// тап по той же ячейке — лот, по другой — новое содержимое превью; мышь и клавиатура (chromium-1440) — сразу на лот; фильтр `lot-filter[mode="chess"]` —
 // `c--match`/`c--miss`; дубль-список `#spisok` (§6.2). Без JS — e2e/nojs.
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
@@ -47,6 +47,28 @@ test.describe('касание — превью', () => {
     expect(await isOpen(page, 'cell-preview'), 'превью остаётся открытым при прокрутке').toBe(true);
     await page.locator('#cell-preview button[aria-label*="Закрыть"], #cell-preview button[popovertarget="cell-preview"]').first().tap();
     await expect.poll(() => isOpen(page, 'cell-preview')).toBe(false);
+  });
+
+  test('тап по другой ячейке — превью той же панелью с новым № (20 §20.11)', async ({ page }) => {
+    await visit(page, 'T09');
+    await warm(page);
+    const cells = page.locator(FREE).filter({ visible: true });
+    if ((await cells.count()) < 2) await need(page, `${FREE} >> nth=1`, 'меньше двух свободных ячеек');
+    const num = () =>
+      page
+        .locator('#cell-preview')
+        .getByText(/№\s*\d+/)
+        .first()
+        .textContent();
+    await cells.nth(0).tap();
+    await expect.poll(() => isOpen(page, 'cell-preview')).toBe(true);
+    const first = await num();
+    const second = cells.nth(1);
+    await second.scrollIntoViewIfNeeded();
+    await second.tap();
+    await expect.poll(() => isOpen(page, 'cell-preview'), { message: 'превью не закрылось и не ушло на лот' }).toBe(true);
+    await expect.poll(num, { message: 'новый № в превью' }).not.toBe(first);
+    await expect(page, 'вторая ячейка с первого тапа — превью, а не лот').toHaveURL(/\/shahmatka\//);
   });
 
   test('повторный тап по той же ячейке → страница лота', async ({ page }) => {

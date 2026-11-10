@@ -45,4 +45,19 @@ describe('qa/ring-lib: кольцо фокуса ≥ 3 px и ≥ 3:1 (§6.2)', (
     // на фото (фон неизвестен) — только толщина
     expect(ringVerdict(pale, none, null)).toBeNull();
   });
+  it('размытая тень — не кольцо: blur ≤ 0,5 px ещё полоса, 0,6 px и больше — нет (мутант 0,5 → 50, ревью qa r2 P2-25)', () => {
+    const ring = (blur: number): RingStyle => ({
+      ...none,
+      shadow: `ink 0 0 ${blur}px 4px`,
+      shadows: [{ inset: false, x: 0, y: 0, blur, spread: 4, color: INK }],
+    });
+    expect(ringVerdict(ring(0), none, CHALK)).toBeNull();
+    expect(ringVerdict(ring(0.5), none, CHALK)).toBeNull();
+    expect(ringVerdict(ring(0.6), none, CHALK)).toMatch(/нет кольца/);
+    expect(ringVerdict(ring(8), none, CHALK)).toMatch(/нет кольца/);
+  });
+  it('внутренняя (inset) тень — не кольцо снаружи', () => {
+    const inset = { ...none, shadow: 'inset', shadows: [{ inset: true, x: 0, y: 0, blur: 0, spread: 4, color: INK }] };
+    expect(ringVerdict(inset, none, CHALK)).toMatch(/нет кольца/);
+  });
 });

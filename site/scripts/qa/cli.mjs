@@ -2,6 +2,7 @@
 // разбор аргументов, цели проверки (ключи templates.json, URL, файл со списком), Chrome stable через Playwright, контексты.
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { FIXTURES, isFixture } from '../../e2e/fixture-data.ts';
 import { delivered, loadTemplates, selectTemplates, templateOf } from './templates.mjs';
 
 export { delivered };
@@ -94,6 +95,33 @@ export function context(browser, w, h, extra = {}) {
   });
 }
 
+/**
+ * localStorage фикстуры эталона (§6.1: T29 «с фикстурой 2 лотов», 60 §60.15.3 `fixture`); без фикстуры — пусто
+ * @param {{ fixture?: string }} it
+ * @returns {Record<string, unknown>}
+ */
+export const fixtureOf = (it) => (it.fixture && isFixture(it.fixture) ? FIXTURES[it.fixture].local : {});
+
+/**
+ * Хранилище эталона до первого скрипта страницы (ревью qa r2 P1-2): чистое + фикстура. Один раз на вкладку (метка в
+ * sessionStorage): контекст бывает общим на ширину — фикстура не протекает в следующий эталон, а переходы внутри
+ * сценария не сбрасывают ввод
+ * @param {import('playwright').Page} page
+ * @param {{ fixture?: string }} it
+ */
+export async function seed(page, it) {
+  await page.addInitScript((local) => {
+    try {
+      if (sessionStorage.getItem('qa:seed')) return;
+      sessionStorage.setItem('qa:seed', '1');
+      localStorage.clear();
+      for (const [k, v] of Object.entries(local)) localStorage.setItem(k, JSON.stringify(v));
+    } catch {
+      /* хранилище недоступно (opaque origin) */
+    }
+  }, fixtureOf(it));
+}
+
 /** Итог гейта для verify: {errors, warnings, ...} в файл --json */
 export function writeReport(/** @type {string | undefined} */ file, /** @type {object} */ data) {
   if (file) writeFileSync(file, JSON.stringify(data, null, 2));
@@ -104,7 +132,7 @@ export const line = (/** @type {'ok' | 'warn' | 'fail'} */ s, /** @type {string}
   console.log(`${{ ok: '✓', warn: '△', fail: '✗' }[s]} ${text}`);
 
 /**
- * Обход страниц: окна × цели, новая вкладка на каждую страницу; fn(page, target, [w, h]) → строки ошибок.
+ * Обход страниц: окна × цели, новая вкладка на каждую страницу (с хранилищем эталона — seed); fn(page, target, [w, h]) → строки ошибок.
  * Страница с ответом ≥ 400 — ошибка (pending — пропуск). Итог — {checked, errors, warnings}: ошибки pending — предупреждения.
  * @param {import('playwright').Browser} browser
  * @param {readonly (readonly [number, number])[]} sizes
@@ -120,6 +148,7 @@ export async function eachPage(browser, sizes, items, fn, extra = {}) {
     const ctx = await context(browser, size[0], size[1], extra);
     for (const it of items) {
       const page = await ctx.newPage();
+      await seed(page, it); // фикстура эталона (T29 — cmp-2, fav-2): иначе гейт меряет пустую страницу
       const tag = `${size[0]}x${size[1]} ${it.key}${it.key === it.url ? '' : ` ${it.url}`}`;
       try {
         const res = await page.goto(it.url.startsWith('http') ? it.url : `${extra.baseURL ?? ''}${it.url}`, { waitUntil: 'load' });

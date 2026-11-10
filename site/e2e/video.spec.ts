@@ -1,10 +1,10 @@
 // Hero-видео V1 (SPEC §6.1, D39, 40 §40.9): только T01 ≥ 64em, только по клику ▶; до клика, < 64em, при `reduce`,
 // `saveData` и 2g/3g — ни кнопки, ни запросов `/video/`; кнопка 44 × 44 с `aria-pressed`, ⏸ останавливает (2.2.2);
 // 3 цикла → кроссфейд в `<picture>` и пауза; файлы отдаются Range → 206.
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures.ts';
-import { DIST, need, needAttached, only, visit } from './helpers.ts';
+import { DIST, need, needAttached, only, visit, waitsFor } from './helpers.ts';
 
 const videoReqs = (page: import('@playwright/test').Page) => {
   const out: string[] = [];
@@ -86,7 +86,10 @@ test('файлы /video/*.mp4 — Range → 206', async ({ request }, info) => {
   } catch {
     /* каталога нет */
   }
-  test.skip(!files.length, `в ${DIST}/video нет mp4 — V1 не сдан (media)`);
+  // страница ссылается на /video/, а файлов нет — провал; ссылок нет — V1 ещё не в сборке (media)
+  if (!files.length && /\/video\/v1\./.test(readFileSync(join(DIST, 'index.html'), 'utf8')))
+    throw new Error(`главная ссылается на /video/v1.*, а в ${DIST}/video нет mp4`);
+  waitsFor(!files.length, `V1 в сборке (${DIST}/video нет mp4, media)`);
   for (const f of files) {
     const r = await request.get(`/video/${f}`, { headers: { Range: 'bytes=0-1023' } });
     expect(r.status(), f).toBe(206);

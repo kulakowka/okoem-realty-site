@@ -34,7 +34,7 @@
     "url": "/zhk/tihiy-zaton/kvartira/k4-118/",
     "variant": "free",
     "lcp": "h1, [data-price], [data-disclaimer]",
-    "states": ["tab-floor"],
+    "states": ["tab-floor", "tab-genplan"],
     "pending": true
   },
   {

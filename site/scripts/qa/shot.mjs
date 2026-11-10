@@ -4,7 +4,9 @@
 //   · без аргументов — все эталоны templates.json; страница с 404 (pending) — пропуск;
 //   · --viewport — только первый экран; --selector — снимок элемента;
 //   · --forced — forced-colors: active + тёмная схема (ревью plans r1 design: стены и плашки планов, генплана, локации);
-//   · вывод: <outdir>/<key>@<w>.png + <outdir>/shots.json (вход qa/sheet.mjs).
+//   · страница целиком — без фиксированных слоев (бар, cookie, превью впечатались бы посреди страницы — ревью qa r2
+//     P2-23) плюс отдельный кадр первого экрана как есть (<key>@<w>-1e.png);
+//   · вывод: <outdir>/<key>@<w>.png (+ -1e.png) + <outdir>/shots.json (вход qa/sheet.mjs).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -85,14 +87,27 @@ try {
         scrollTo(0, 0);
       });
       await page.waitForTimeout(300);
-      const file = `${it.key.replace(/[:/]/g, '-')}@${w}${forced ? '-forced' : ''}.png`;
+      const stem = `${it.key.replace(/[:/]/g, '-')}@${w}${forced ? '-forced' : ''}`;
+      const file = `${stem}.png`;
+      let first = null;
       if (selector)
         await page
           .locator(selector)
           .first()
           .screenshot({ path: join(out, file) });
-      else await page.screenshot({ path: join(out, file), fullPage: !viewportOnly });
-      shots.push({ key: it.key, url: it.url, w, status, file });
+      else if (viewportOnly) await page.screenshot({ path: join(out, file) });
+      else {
+        // 1Э — как видит человек (шапка, бар, cookie); затем страница целиком без фиксированных слоёв
+        first = `${stem}-1e.png`;
+        await page.screenshot({ path: join(out, first) });
+        await page.evaluate(() => {
+          for (const el of document.querySelectorAll('body *'))
+            if (getComputedStyle(el).position === 'fixed')
+              /** @type {HTMLElement} */ (el).style.setProperty('visibility', 'hidden', 'important');
+        });
+        await page.screenshot({ path: join(out, file), fullPage: true });
+      }
+      shots.push({ key: it.key, url: it.url, w, status, file, first });
       console.log(`✓ ${w} ${it.key} ${it.url}  → ${file}`);
       await page.close();
     }

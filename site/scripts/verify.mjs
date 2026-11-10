@@ -31,7 +31,7 @@ import { summarizeE2E } from './qa/e2e-report.mjs';
 import { loadKnown } from './qa/known.mjs';
 import { contractIssues, distIssues } from './qa/contract.mjs';
 import { portOf } from './qa/port.mjs';
-import { distFile, loadTemplates, selectTemplates } from './qa/templates.mjs';
+import { distFile, loadTemplates, pendingAt, selectTemplates, templateOf, zoneDone } from './qa/templates.mjs';
 import {
   awaitedFn,
   dirtyIssues,
@@ -39,6 +39,7 @@ import {
   integrationIssues,
   lastRows,
   lhExpected,
+  lhPartial,
   lhMissing,
   pickTemplates,
   scriptMarks,
@@ -46,6 +47,8 @@ import {
   tail,
   templateIssues,
   todoIssues,
+  unknownIds,
+  zoneUrls,
 } from './qa/verify-lib.mjs';
 import { loadZones } from './zone-guard.mjs';
 
@@ -78,6 +81,53 @@ const VERSIONS = {
   'web-vitals': '6.2.3',
 };
 const STEPS = { 1: 'env', 2: 'static', 3: 'build', 4: 'dist', 5: 'serve', 6: 'browser', 7: 'closed', 8: 'ym', 9: 'report' };
+/** Все id гейтов (шапка файла): --only/--skip — только из них и lh:<эталон> */
+const GATE_IDS = [
+  'env',
+  'check',
+  'lint',
+  'lint-styles',
+  'lint-content',
+  'contrast',
+  'unit',
+  'zone-guard',
+  'todo',
+  'mutate',
+  'contract',
+  'build',
+  'templates',
+  'html-validate',
+  'budget',
+  'img',
+  'seo-assert',
+  'url-lock',
+  'lint-ads',
+  'feeds-assert',
+  'link-graph',
+  'uniqueness',
+  'iptc',
+  'media',
+  'ad-area',
+  'links',
+  'overflow-360',
+  'layout',
+  'e2e',
+  'transfer',
+  'inp',
+  'glyphs',
+  'photocontrast',
+  'lh',
+  'shots',
+  'lh-closed',
+  'seo-mode',
+  'lh-ym',
+  'ym-diag',
+  'consent',
+  'pdf-check',
+  'storage-check',
+  'integration',
+  'serve',
+];
 
 // ── аргументы ──
 const argv = process.argv.slice(2);
@@ -105,6 +155,14 @@ const list = (v) =>
 const only = list(opt('--only'));
 const skip = new Set(list(opt('--skip')));
 const zones = loadZones();
+// опечатка в --only/--skip сняла бы гейт молча («✓ verify зелёный» без гейтов; deploy-demo.sh собирает --only списком)
+{
+  const bad = unknownIds([...only, ...skip], GATE_IDS, loadTemplates());
+  if (bad.length) {
+    console.error(`verify: неизвестные id гейтов: ${bad.join(', ')} (известные: ${GATE_IDS.join(' ')}, lh:<эталон>)`);
+    process.exit(2);
+  }
+}
 if (zone && !zones[zone]) throw new Error(`verify: нет зоны «${zone}»`);
 if (!['open', 'closed'].includes(mode)) throw new Error(`verify: --mode ${mode}`);
 const runsArg = opt('--runs');
@@ -187,7 +245,7 @@ async function gate(step, id, fn) {
   } catch (e) {
     r = { errors: [`[${id}] ${e.message.split('\n')[0]}`] };
   }
-  const res = gateResult(step, id, r, known, { ms: Date.now() - t0, full });
+  const res = gateResult(step, id, r, known, { ms: Date.now() - t0, full, zone });
   results.push(res);
   if (res.status === 'skip') {
     console.log(`–  [${step}] ${id.padEnd(13)} skip: ${res.note}`);
@@ -287,6 +345,8 @@ const stampOf = (/** @type {string} */ out) => {
   mkdirSync(join(SITE, '.cache', 'qa-build'), { recursive: true });
   return join(SITE, '.cache', 'qa-build', `${relative(SITE, resolve(SITE, out)).replace(/[\\/.]+/g, '_') || 'site'}.json`);
 };
+/** Сборки этого прогона (out → env): грязное дерево не даёт свежего штампа, но собранное здесь же — свежее (ревью qa r2 P2-21) */
+const builtNow = new Map();
 /** Сборка профиля audit в out; штамп `{sha, dirty, env}` — чтобы готовую сборку варианта не взять с чужого коммита */
 async function build(id, out, env = {}) {
   const before = gitDiff();
@@ -296,6 +356,7 @@ async function build(id, out, env = {}) {
   if (!r.code) {
     const g = gitState();
     writeFileSync(stampOf(out), JSON.stringify({ sha: g.sha, dirty: g.dirty, env }));
+    builtNow.set(out, JSON.stringify(Object.entries(env).sort()));
   }
   return { errors };
 }
@@ -303,7 +364,9 @@ async function build(id, out, env = {}) {
 async function variantBuild(id, out, env) {
   const d = join(SITE, out);
   const g = gitState();
-  if (existsSync(join(d, 'index.html')) && stampFresh(readJson(stampOf(out)), { sha: g.sha, dirty: g.dirty, env })) return { errors: [] };
+  const ready = existsSync(join(d, 'index.html'));
+  if (ready && builtNow.get(out) === JSON.stringify(Object.entries(env).sort())) return { errors: [] };
+  if (ready && stampFresh(readJson(stampOf(out)), { sha: g.sha, dirty: g.dirty, env })) return { errors: [] };
   return build(id, out, env);
 }
 
@@ -367,6 +430,7 @@ async function lighthouse(id, out, entries, { forms, cats, runsN = runs }) {
   }
   // каждый ожидаемый эталон × форма — с замером: упавший на середине серии LH не даёт «зелёных» пропусков (P0-3)
   for (const m of lhMissing(expected, rows)) (pendingKey.get(m.split(' ')[3]) ? warnings : errors).push(m);
+  warnings.push(...lhPartial(rows));
   return {
     errors,
     warnings,
@@ -459,7 +523,8 @@ await gate(2, 'lint-content', async () =>
 );
 await gate(2, 'unit', async () => {
   const f = join(REPORT, 'vitest.json');
-  const r = await sh('unit', 'npx', ['vitest', 'run'], { env: { VITEST_JSON: f } });
+  // CI=1: vitest allowOnly = false — `it.only` не гасит молча остальные тесты файла (ревью qa r2 P1-15)
+  const r = await sh('unit', 'npx', ['vitest', 'run', '--allowOnly=false'], { env: { VITEST_JSON: f, CI: '1' } });
   const j = readJson(f);
   if (!j) return { errors: [`[vitest] → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`] };
   const errors = j.testResults.flatMap((t) =>
@@ -586,9 +651,13 @@ if (!stop(1) && !stop(2) && !stop(3)) {
   // D112: сданный эталон (в --zone — свои зоны) без страницы в сборке — ошибка, а не «вне прогона» (ревью qa r1 P0-2)
   await gate(4, 'templates', () => {
     if (!distOk) return missingDist();
-    const errors = templateIssues(templates, (e) => exists(e), { zone, own });
+    const { errors, warnings } = templateIssues(templates, (e) => exists(e), { zone, own });
     const present = templates.filter((e) => exists(e)).length;
-    return { errors, note: `эталонов в dist ${present} из ${templates.length}${zone ? `, своих у ${zone} ${ownKeys.size}` : ''}` };
+    return {
+      errors,
+      warnings,
+      note: `эталонов в dist ${present} из ${templates.length}${zone ? `, своих у ${zone} ${ownKeys.size}` : ''}`,
+    };
   });
   await gate(4, 'html-validate', async () => {
     if (!distOk) return missingDist();
@@ -681,7 +750,12 @@ if (!stop(1) && !stop(2) && !stop(3)) {
   });
   await gate(4, 'contract', () => {
     if (!distOk) return missingDist();
-    return { errors: distIssues(dist), note: 'dist: data-*, острова, цели команд, closedby, классы <html>, варианты, пути §7.3 З' };
+    // формы #lead по value — когда convert сдан (до того #lead — заглушка каркаса; ревью core r2)
+    const leads = zoneDone('convert', templates);
+    return {
+      errors: distIssues(dist, { leads }),
+      note: `dist: data-*, острова, цели команд, closedby, классы <html>, варианты, пути §7.3 З${leads ? ', формы #lead по value' : ''}`,
+    };
   });
 }
 
@@ -729,23 +803,34 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
     });
     await gate(6, 'overflow-360', async () => {
       const f = join(REPORT, 'overflow.json');
-      const scope = zone ? pick(zoneTemplates()).map((e) => e.url) : urls;
+      // §6.7: все URL на 320/360/390; --zone — URL маршрутов зоны (routes.ts × zones.json, ревью qa r2 P1-17) на 320/360,
+      // массовый шаблон (T08 — 717 лотов) — выборкой; шторки #filters, #lead, #menu, #napisat — на URL эталонов
+      const zs = zone ? zoneUrls(urls, zone, zones, templates, templateOf) : null;
+      const scope = zs ? zs.urls : urls;
       if (!scope.length) return { skip: 'нет страниц зоны в dist' };
+      const widths = full || only.includes('overflow-360') ? '320,360,390' : '320,360';
       writeFileSync(join(REPORT, 'overflow-urls.txt'), `${scope.join('\n')}\n`);
       const r = await sh('overflow-360', process.execPath, [
         'scripts/qa/overflow.mjs',
         base,
         join(REPORT, 'overflow-urls.txt'),
-        full ? '320,360,390' : '320,360',
+        widths,
+        '--dialogs',
         '--json',
         f,
       ]);
       const j = readJson(f);
       if (!j) return { errors: [`[overflow] → ${r.code}: ${tail(r.out, 2).join(' ⏎ ')}`] };
       const bad = j.bad.filter((b) => b.problems.length);
+      const to = (b) => (pendingAt(templates, b.url) ? warnings : errors);
+      const errors = [];
+      const warnings = [];
+      for (const b of bad)
+        to(b).push(`[overflow] ${b.w} ${b.url}: ${b.problems.join('; ')}${pendingAt(templates, b.url) ? ' (pending, диагностика)' : ''}`);
       return {
-        errors: bad.map((b) => `[overflow] ${b.w} ${b.url}: ${b.problems.join('; ')}`),
-        note: `${j.checked} проверок (${scope.length} URL)`,
+        errors,
+        warnings,
+        note: `${j.checked} проверок (${scope.length} URL × ${widths})${zs?.sampled.length ? `; выборка ${zs.sampled.join(', ')}` : ''}`,
       };
     });
     await gate(6, 'layout', async () => {
@@ -759,12 +844,40 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
         const to = (e, msg) => (pendingUrl.get(e) ? warnings : errors).push(`${msg}${pendingUrl.get(e) ? ' (pending, диагностика)' : ''}`);
         writeFileSync(join(REPORT, 'layout-urls.txt'), `${set.map((e) => e.url).join('\n')}\n`);
         const fo = join(REPORT, 'layout-overflow.json');
-        await sh('layout', process.execPath, ['scripts/qa/overflow.mjs', base, join(REPORT, 'layout-urls.txt'), WIDE, '900', '--json', fo]);
+        // 768–1600 + [mid-word] (ревью complex r1, content r1 design: разрыв слова в H1–H3 и заголовках карточек на 1024–1280)
+        await sh('layout', process.execPath, [
+          'scripts/qa/overflow.mjs',
+          base,
+          join(REPORT, 'layout-urls.txt'),
+          WIDE,
+          '900',
+          '--words',
+          '--json',
+          fo,
+        ]);
         for (const b of readJson(fo)?.bad.filter((x) => x.problems.length) ?? [])
           to(b.url, `[overflow] ${b.w} ${b.url}: ${b.problems.join('; ')}`);
         const fh = join(REPORT, 'h1-lines.json');
-        await sh('layout', process.execPath, ['scripts/qa/h1-lines.mjs', base, ...keys, '--json', fh]);
+        // + лоты с самым длинным H1 сборки (§6.7 «на лоте — по самым длинным nom», ревью qa r2 P2-4)
+        await sh('layout', process.execPath, ['scripts/qa/h1-lines.mjs', base, ...keys, '--dist', dist, '--longest', '2', '--json', fh]);
         for (const b of readJson(fh)?.bad ?? []) to(b.url, `[h1-lines] ${b.w} ${b.key}: ${b.problems.join('; ')}`);
+      }
+      if (!full && !only.includes('layout')) {
+        // --zone: [mid-word] на ноутбуках (1024, 1280) по своим эталонам — заголовки рвутся посреди слова в узкой плите
+        writeFileSync(join(REPORT, 'layout-urls.txt'), `${set.map((e) => e.url).join('\n')}\n`);
+        const fw = join(REPORT, 'layout-words.json');
+        await sh('layout', process.execPath, [
+          'scripts/qa/overflow.mjs',
+          base,
+          join(REPORT, 'layout-urls.txt'),
+          '1024,1280',
+          '900',
+          '--words',
+          '--json',
+          fw,
+        ]);
+        for (const b of readJson(fw)?.bad.filter((x) => x.problems.length) ?? [])
+          errors.push(`[overflow] ${b.w} ${b.url}: ${b.problems.join('; ')}`);
       }
       // D98 п. 4: инварианты 1Э на 11 окнах, [bar-fit], [header-fit], диалог показа; координаты 20 — диагностика
       const fs = await qaJson('layout', ['scripts/qa/first-screen.mjs', base, ...keys], 'first-screen');
@@ -779,7 +892,7 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
       return {
         errors,
         warnings,
-        note: `${set.length} эталонов: first-screen × 11 окон, crumbs, cells, hyphen и цена 320–412${full ? `; overflow × ${WIDE}, h1-lines` : ''}`,
+        note: `${set.length} эталонов: first-screen × 11 окон, crumbs, cells, hyphen и цена 320–412, [mid-word] ${full || only.includes('layout') ? `× ${WIDE}; overflow × ${WIDE}, h1-lines` : '1024, 1280'}`,
       };
     });
     await gate(6, 'e2e', async () => {
@@ -791,11 +904,12 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
       const f = join(REPORT, 'e2e.json');
       rmSync(f, { force: true });
       // QA_DELIVERED: свои эталоны зоны — сданные и в e2e (нет элемента — провал, нарушения axe — ошибки; P1-8, P1-22)
-      const r = await sh('e2e', 'npx', ['playwright', 'test', '--reporter=line,json'], {
-        env: { BASE_URL: base, OUT_DIR: dist, PLAYWRIGHT_JSON_OUTPUT_FILE: f, ...deliveredEnv },
+      // --forbid-only и CI=1: `test.only` не делает зелёным прогон из 2 тестов (ревью qa r2 P1-15)
+      const r = await sh('e2e', 'npx', ['playwright', 'test', '--forbid-only', '--reporter=line,json'], {
+        env: { BASE_URL: base, OUT_DIR: dist, PLAYWRIGHT_JSON_OUTPUT_FILE: f, CI: '1', ...deliveredEnv },
       });
       if (!existsSync(f)) return { errors: [`[e2e] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`] };
-      const { errors, warnings, stats } = summarizeE2E(JSON.parse(readFileSync(f, 'utf8')));
+      const { errors, warnings, stats } = summarizeE2E(JSON.parse(readFileSync(f, 'utf8')), { strict: full });
       // ненулевой код без упавших тестов и ошибок прогона в отчёте — провал вне отчёта (ревью qa r1 P2-28)
       if (r.code && !stats.failed && !errors.length) errors.push(`[e2e] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`);
       return {
@@ -969,19 +1083,28 @@ await gate(8, 'consent', async () => {
   try {
     const f = join(REPORT, 'e2e-consent.json');
     rmSync(f, { force: true });
-    // + axe состояния «cookie» (§6.2): строка согласия есть только в dist-ym (e2e/cookie.spec.ts, QA_YM=1)
+    // + состояние «cookie» (§6.2, §6.7): строка согласия есть только в dist-ym (QA_YM=1) — axe и фокус не под cookie
+    // (e2e/cookie.spec.ts), один нижний слой «бар · cookie» и cookie в слоте бара (e2e/layers.spec.ts; ревью qa r2 P1-18)
     const r = await sh(
       'consent',
       'npx',
-      ['playwright', 'test', 'e2e/legal/consent.spec.ts', 'e2e/cookie.spec.ts', '--reporter=line,json'],
+      [
+        'playwright',
+        'test',
+        'e2e/legal/consent.spec.ts',
+        'e2e/cookie.spec.ts',
+        'e2e/layers.spec.ts',
+        '--forbid-only',
+        '--reporter=line,json',
+      ],
       {
-        env: { BASE_URL: base, OUT_DIR: 'dist-ym', PLAYWRIGHT_JSON_OUTPUT_FILE: f, QA_YM: '1', ...deliveredEnv },
+        env: { BASE_URL: base, OUT_DIR: join(SITE, 'dist-ym'), PLAYWRIGHT_JSON_OUTPUT_FILE: f, QA_YM: '1', CI: '1', ...deliveredEnv },
       },
     );
     if (!existsSync(f)) return { errors: [`[consent] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`] };
-    const { errors, warnings, stats } = summarizeE2E(JSON.parse(readFileSync(f, 'utf8')));
+    const { errors, warnings, stats } = summarizeE2E(JSON.parse(readFileSync(f, 'utf8')), { strict: full });
     if (r.code && !stats.failed && !errors.length) errors.push(`[consent] playwright test → ${r.code}: ${tail(r.out, 3).join(' ⏎ ')}`);
-    return { errors, warnings, note: `consent + cookie axe: ✓ ${stats.passed} · ✗ ${stats.failed} · skip ${stats.skipped}` };
+    return { errors, warnings, note: `consent, cookie (axe, фокус), слои: ✓ ${stats.passed} · ✗ ${stats.failed} · skip ${stats.skipped}` };
   } finally {
     await stopServer();
   }
@@ -1058,12 +1181,12 @@ function markdown(r) {
     out.push(
       '## Lighthouse',
       '',
-      '| Режим | Эталон | URL | Форма | P | A | BP | SEO | LCP, мс | TBT | CLS | Крит., КБ | LCP-узел | Итог |',
-      '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+      '| Режим | Эталон | URL | Форма | P | A | BP | SEO | LCP, мс | TBT | CLS | Крит., КБ | LCP-узел | Прогоны | Итог |',
+      '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
     );
     for (const l of r.lh)
       out.push(
-        `| ${l.mode} | ${l.key}${l.pending ? ' (pending)' : ''} | ${l.url} | ${l.form} | ${pct(l.scores.performance)} | ${pct(l.scores.accessibility)} | ${pct(l.scores['best-practices'])} | ${pct(l.scores.seo)} | ${l.lcp ?? '—'} | ${l.tbt ?? '—'} | ${l.cls ?? '—'} | ${l.critical == null ? '—' : (l.critical / 1024).toFixed(1)} | ${esc(l.lcpElement ?? '—').slice(0, 60)} | ${l.errors.length ? `${l.pending ? '⚠️ диагностика:' : '❌'} ${esc(l.errors.join('; '))}` : '✅'} |`,
+        `| ${l.mode} | ${l.key}${l.pending ? ' (pending)' : ''} | ${l.url} | ${l.form} | ${pct(l.scores.performance)} | ${pct(l.scores.accessibility)} | ${pct(l.scores['best-practices'])} | ${pct(l.scores.seo)} | ${l.lcp ?? '—'} | ${l.tbt ?? '—'} | ${l.cls ?? '—'} | ${l.critical == null ? '—' : (l.critical / 1024).toFixed(1)} | ${esc(l.lcpElement ?? '—').slice(0, 60)} | ${l.runs?.length ?? 0}/${l.runsAsked ?? 1} | ${l.errors.length ? `${l.pending ? '⚠️ диагностика:' : '❌'} ${esc(l.errors.join('; '))}` : '✅'} |`,
       );
     out.push('');
   }

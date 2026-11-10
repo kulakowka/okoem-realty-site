@@ -2,7 +2,7 @@
 // шахматка — ячейки-ссылки на лоты; `tel:` виден на каждом эталоне; формы — `disabled` + `<noscript>` с номером;
 // `#lead` открывается нативно с номером; `[data-reveal]` виден. Chromium: Invoker Commands нативные.
 import { expect, test } from './fixtures.ts';
-import { LOT_LINK, exists, need, only, presentTemplates, visit } from './helpers.ts';
+import { LOT_LINK, eachTemplate, exists, need, only, visit } from './helpers.ts';
 
 test.use({ javaScriptEnabled: false });
 test.beforeEach(({}, info) => only(info, 'chromium-360', 'chromium-1440'));
@@ -27,9 +27,8 @@ test('T09: шахматка без JS — ячейки свободных ква
   await expect(cell).toHaveAttribute('href', /\/(kvartira|taunhaus)\//);
 });
 
-test('tel: виден в шапке или баре на каждом сданном эталоне', async ({ page }) => {
-  const miss: string[] = [];
-  for (const e of await presentTemplates(page, 4_000, { pending: false })) {
+eachTemplate('tel: виден в шапке или баре без JS (D88)', async ({ page, e, bad }) => {
+  {
     await page.goto(e.url);
     // в шапке (≥ 64em — номером, D88) или в фиксированном баре (< 64em)
     const seen = await page.evaluate(() =>
@@ -41,9 +40,8 @@ test('tel: виден в шапке или баре на каждом сданн
         return false;
       }),
     );
-    if (!seen) miss.push(`${e.key} ${e.url}`);
+    if (!seen) bad.push('нет номера текстом-ссылкой в шапке или баре');
   }
-  expect(miss, 'номер текстом-ссылкой без JS (D88)').toEqual([]);
 });
 
 test('форма показа без JS: кнопка disabled, <noscript> с номером', async ({ page }) => {
@@ -61,16 +59,14 @@ test('#lead без JS: нативно, «Перезвоним вам» с ном
   await expect(page.locator('#lead a[href^="tel:+7"]').first()).toBeVisible();
 });
 
-test('[data-reveal] виден без JS (40 §40.3)', async ({ page }) => {
-  const hidden: string[] = [];
-  for (const e of await presentTemplates(page, 4_000, { pending: false })) {
+eachTemplate('[data-reveal] виден без JS (40 §40.3)', async ({ page, e, bad }) => {
+  {
     await page.goto(e.url);
     const n = await page
       .locator('[data-reveal]')
       .evaluateAll(
         (els) => els.filter((el) => getComputedStyle(el).opacity !== '1' || getComputedStyle(el).visibility === 'hidden').length,
       );
-    if (n) hidden.push(`${e.key}: ${n}`);
+    if (n) bad.push(`скрытых [data-reveal]: ${n}`);
   }
-  expect(hidden).toEqual([]);
 });

@@ -51,7 +51,7 @@ describe('qa/contract: канон §7.3 по dist', () => {
     <lot-filter data-load="idle"></lot-filter><a class="zhk-card zhk-card--feature zhk--tz" href="/zhk/tihiy-zaton/">ЖК</a>
     <p class="disclaimer disclaimer--zhk disclaimer--short" data-disclaimer="zhk" data-queues="tz-1">СЗ</p>
     <img src="/plans/tz-3e-72m-m.svg" alt=""><meta property="og:image" content="https://localhost/og/zhk-tihiy-zaton.jpg">
-    <svg><use href="/_astro/icons.DlyUAnOE.svg#i-heart"></use><use href="#brand-wordmark"></use></svg>
+    <svg><use href="/_astro/icons.DlyUAnOE.svg#i-heart"></use><use href="#brand-wordmark"></use><use href="/plans/tz-3e-72m.svg#plan"></use></svg>
     <section id="cell-preview" popover="manual"></section></main></body></html>`;
   it('страница по канону — без нарушений', () => expect(checkHtml('/x/', ok)).toEqual([]));
   it('нарочно сломанная страница: каждое правило — своя ошибка', () => {
@@ -75,9 +75,30 @@ describe('qa/contract: канон §7.3 по dist', () => {
       '[contract] /b/ <a>: .lot-card--big — вариант вне row·tile·compact',
       '[contract] /b/ <a>: .zhk--xx — вариант вне sg·sl·tz·oy·vl',
       '[contract] /b/ <img>: /plans/plan-tz.svg — путь вне §7.3 З',
-      '[contract] /b/ <use>: <use href="/sprite.svg#heart"> — не спрайт иконок §7.3 З',
+      '[contract] /b/ <use>: <use href="/sprite.svg#heart"> — не спрайт иконок и не символ плана §7.3 З',
       '[contract] /b/ <div#cell-preview>: #cell-preview — <section popover="manual"> (§7.3 Д)',
       '[contract] /b/: нет <main id="main"> (цель skip-link, §7.3 Д)',
+    ]);
+  });
+  it('data-kind — канон D105: article[data-kind="guide"]; news и чужой элемент — ошибки (ревью qa r2 P1-1)', () => {
+    const m = (b: string) => `<html lang="ru"><body><main id="main">${b}</main></body></html>`;
+    expect(checkHtml('/g/', m('<article data-kind="guide"><h1>Г4</h1></article>'))).toEqual([]);
+    expect(checkHtml('/n/', m('<article data-kind="news"></article><div data-kind="guide"></div>'))).toEqual([
+      '[contract] /n/ <article>: data-kind="news" — не из guide',
+      '[contract] /n/ <div>: data-kind — только на <article> (§7.3 Е)',
+    ]);
+  });
+  it('--leads: у [commandfor=lead][value=X] есть форма X (шаблон или inline); callback и viewing (80 §80.1) — нет (ревью core r2)', () => {
+    const m = (b: string) =>
+      `<html lang="ru"><body><main id="main"><dialog id="lead" closedby="closerequest"></dialog>${b}</main></body></html>`;
+    const page =
+      m(`<button commandfor="lead" command="show-modal" value="viewing">П</button><button commandfor="lead" command="show-modal" value="viewing">П2</button>
+      <button commandfor="lead" command="show-modal" value="mortgage">И</button><button commandfor="lead" command="show-modal" value="mortgage">И2</button>
+      <button commandfor="lead" command="show-modal" value="callback">З</button><button commandfor="lead" command="show-modal" value="lot">Л</button>
+      <lead-form class="lead lead--lot" data-load="intent"></lead-form>`);
+    expect(checkHtml('/l/', page)).toEqual([]); // до сдачи convert — не проверяется
+    expect(checkHtml('/l/', page, { leads: true })).toEqual([
+      '[contract] /l/ <button>: [commandfor="lead"][value="mortgage"] — на странице нет формы mortgage (template#tpl-lead-mortgage или lead-form.lead--mortgage)',
     ]);
   });
   it('сборка: имена файлов /og/ и /plans/ — по §7.3 З', () => {

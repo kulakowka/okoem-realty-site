@@ -11,7 +11,7 @@ export const TEMPLATES_FILE = fileURLToPath(new URL('../../src/data/templates.js
 export const LCP = ['img[data-lcp]', 'h1', '[data-price]', '[data-disclaimer]'];
 const lcpOk = (v) => typeof v === 'string' && v.split(',').every((x) => LCP.includes(x.trim()));
 /** Состояния эталона (`states`): a11y меряет axe в каждом (e2e/a11y.spec.ts), first-screen — нет (это не 1Э) */
-export const STATE_IDS = ['filters-open', 'tab-floor'];
+export const STATE_IDS = ['filters-open', 'tab-floor', 'tab-genplan'];
 
 /** @typedef {{ t: string, url: string, variant: string, lcp: string, states?: string[], fixture?: string, pending?: boolean }} TemplateEntry */
 /** @typedef {TemplateEntry & { key: string }} Template */

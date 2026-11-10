@@ -4,7 +4,10 @@
 //   · страницы — эталоны/URL; по умолчанию — эталоны с расчётом (T07, T08, T08t, T18 из templates.json) и Г1 (§6.5,
 //     70 §70.4.8): сданный (QA_DELIVERED) без страницы или без section[data-ad] — ошибка, pending — пропуск;
 //     --all — все HTML сборки с section[data-ad] (вне CI: 717 лотов × 5 ширин × 3 состояния — часы);
-//   · ширины 360, 390, 768, 1280, 1440; состояния — SSR и худшие по hash калькулятора (комбо, комбо + ошибка взноса);
+//   · ширины 360, 390, 768, 1280, 1440; состояния — SSR и худшие вводом после фокуса (ревью buy r2: hash цену не задаёт,
+//     `down=0` вне грамматики): «Семейная», 1 ребёнок, минимальный взнос, цена 25 млн (два договора) и 60 млн (лимит
+//     рыночной); на странице с полем цены и семейной программой комбо (оба договора) — предусловие, иначе «состояние
+//     не достигнуто»;
 //   · проверка (CI): каждая .ad-warn — во всю ширину секции, площадь ≥ 5 % секции, padding-block ≤ 12, текст ≥ 70 % высоты
 //     полосы, без min-block-size; секция ≤ 1 400 px на 360 и ≤ 900 на 1440; у mortgage — обе фразы 70; ad.warnFs ∈ {18, 20, 24};
 //   · --write (вне CI): наименьший кегль {18, 20, 24} по группам s · m · l (< 37.5em · 37.5–64em · ≥ 64em), при котором
@@ -26,11 +29,64 @@ export const SHARE = 0.05;
 export const PAD_MAX = 12;
 export const FILL = 0.7;
 export const HEIGHT_MAX = { 360: 1400, 1440: 900 };
-/** Худшие состояния калькулятора (hash, SPEC §4.1): программа комбо, комбо с ошибкой взноса */
-export const STATES = ['', '#prog=combo', '#prog=combo&down=0'];
+/**
+ * Состояния калькулятора (70 §70.4.6): SSR и худшие — вводом после фокуса. Цена 25 млн при минимальном взносе даёт
+ * кредит сверх лимита семейной (12 млн) — два договора (комбо, предусловие), 60 млн — лимит рыночной (maxLoan)
+ * @type {readonly { id: string, price?: number, combo?: boolean }[]}
+ */
+export const STATES = [{ id: 'ssr' }, { id: 'combo', price: 25_000_000, combo: true }, { id: 'max', price: 60_000_000 }];
 export const PHRASES = ['Изучите все условия кредита (займа)', 'Оценивайте свои финансовые возможности и риски'];
 /** Группа брейкпоинта токена --ad-warn-fs-{s|m|l} */
 export const groupOf = (/** @type {number} */ w) => (w < 600 ? 's' : w < 1024 ? 'm' : 'l');
+
+/** Острова расчёта §7.3 Ж внутри section[data-ad] */
+const CALCS = ['mortgage-calc', 'installment-calc'];
+
+/**
+ * Худшее состояние вводом (в странице, после фокуса и define острова): цена, «Семейная» и 1 ребёнок, взнос — минимум.
+ * Предусловие комбо — поле цены и семейная программа есть: тогда видны оба договора ([data-slot="k0"], `k1`).
+ * @param {import('playwright').Page} page
+ * @param {{ id: string, price?: number, combo?: boolean }} st
+ * @returns {Promise<{ need: boolean, reached: boolean, calc: string | null }>}
+ */
+export async function applyState(page, st) {
+  const calc = page.locator(CALCS.map((c) => `section[data-ad] ${c}`).join(', ')).first();
+  if (!(await calc.count())) return { need: false, reached: false, calc: null };
+  const tag = await calc.evaluate((el) => el.localName);
+  // остров грузится по намерению (data-load="intent"): фокус на поле → import() → define
+  await calc
+    .locator('input')
+    .first()
+    .focus({ timeout: 2_000 })
+    .catch(() => {});
+  await page.waitForFunction((t) => !!customElements.get(t), tag, { timeout: 5_000 }).catch(() => {});
+  const radio = async (/** @type {string} */ sel) => {
+    const r = calc.locator(sel).first();
+    if (await r.count()) await r.check({ force: true, timeout: 2_000 }).catch(() => {});
+    return (await r.count()) > 0;
+  };
+  const family = await radio('input[type="radio"][name$="prog"][value="family"]');
+  await radio('input[type="radio"][name$="children"][value="1"]');
+  const price = calc.locator('input[name$="price"]:not([type="hidden"])').first();
+  const hasPrice = (await price.count()) > 0;
+  if (st.price && hasPrice) await price.fill(String(st.price));
+  // взнос — минимум ползунка (input → пересчёт острова)
+  await calc.locator('input[type="range"][name$="down"]').evaluateAll((els) => {
+    for (const el of /** @type {HTMLInputElement[]} */ (els)) {
+      el.value = el.min;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  await page.waitForTimeout(600);
+  const reached = await calc.evaluate((el) => {
+    const sec = el.closest('section[data-ad]') ?? el;
+    return (
+      [...sec.querySelectorAll('[data-slot="k0"], [data-slot="k1"]')].filter((k) => !(/** @type {HTMLElement} */ (k).hidden)).length >= 2
+    );
+  });
+  return { need: !!st.combo && tag === 'mortgage-calc' && hasPrice && family, reached, calc: tag };
+}
 
 /**
  * Замер секций [data-ad] в странице (сериализуется Playwright)
@@ -174,23 +230,27 @@ if (import.meta.main) {
         for (const it of items)
           for (const st of STATES) {
             const page = await ctx.newPage();
-            await page.goto(base + it.url + st, { waitUntil: 'load' });
+            await page.goto(base + it.url, { waitUntil: 'load' });
             if (fs) await page.addStyleTag({ content: `:root{--ad-warn-fs-${g}:${fs / 16}rem !important}` });
-            // калькулятор читает hash в connectedCallback, а остров грузится по намерению: фокус на поле будит его
-            // (просьба buy) — иначе состояния `#prog=…` меряли бы тот же SSR
-            if (st)
-              await page
-                .locator('mortgage-calc input, installment-calc input')
-                .first()
-                .focus({ timeout: 2_000 })
-                .catch(() => {});
-            await page.waitForTimeout(st ? 800 : 200);
+            const tag = `${w} ${it.key} ${st.id}${fs ? ` · ${fs}px` : ''}`;
+            if (st.price) {
+              const r = await applyState(page, st);
+              // предусловие: на странице с полем цены и «Семейной» худшее состояние — два договора (ревью buy r2 P0-1)
+              if (r.need && !r.reached && !fs)
+                (it.pending ? warnings : errors).push(
+                  `[ad-area] ${it.key} ${it.url}: состояние «${st.id}» (цена ${st.price}, «Семейная», минимальный взнос) не достигнуто — нет двух договоров [data-slot="k0"], [data-slot="k1"] · ${w}`,
+                );
+              if (!r.calc) {
+                await page.close();
+                continue; // без калькулятора худшее состояние = SSR
+              }
+            } else await page.waitForTimeout(200);
             const secs = await page.evaluate(probeAd);
             // у эталона с расчётом нет секции — регресс, а не «страниц нет» (сданный — ошибка)
-            if (!secs.length && !fs && !st)
+            if (!secs.length && !fs && !st.price)
               (it.pending ? warnings : errors).push(`[ad-area] ${it.key} ${it.url}: нет section[data-ad] · ${w}`);
             for (const s of secs) {
-              const e = judgeAd(s, w).map((x) => `${x} · ${w} ${it.key}${st}${fs ? ` · ${fs}px` : ''}`);
+              const e = judgeAd(s, w).map((x) => `${x} · ${tag}`);
               if (fs) fits[g][fs] = (fits[g][fs] ?? true) && !e.some((x) => x.includes('площади секции'));
               else (it.pending ? warnings : errors).push(...e);
             }

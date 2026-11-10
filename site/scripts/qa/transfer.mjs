@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Трафик, DOM после load и JS по слоям (SPEC §6.1, D46, D76, 60 §60.14). usage:
 //   node scripts/qa/transfer.mjs <base> [T01 T15 /url … | urls.txt] [--form mobile|desktop|both] [--no-intent] [--json file]
-//   · окна: mobile 412 × 823 DPR 1,75 (touch), desktop 1440 × 900; каждый замер — новый контекст (холодный кеш);
+//   · окна: mobile 412 × 823 DPR 1,75 (touch), desktop 1440 × 900; каждый замер — новый контекст (холодный кеш),
+//     хранилище — фикстура эталона (`fixture`, §6.1: T29 с 2 лотами), иначе пустое;
 //   · старт: JS (внешний по проводу + br инлайн-скриптов L0/L1) до тишины сети — 3 с после load и 0 запросов в полёте;
 //     DOM — document.getElementsByTagName('*') в этот момент (содержимое <template> не входит);
 //   · трафик до футера: прокрутка 400 px / 100 мс, без видео; шрифты; сторонние хосты; CLS по окнам сессии;
@@ -11,7 +12,7 @@
 //   · бюджеты и вердикт — qa/transfer-lib.mjs (T15q — по T15); эталон pending — всё предупреждениями.
 // --json: {checked, errors[], warnings[], rows[]}; код 1 — есть ошибки.
 import { brotliCompressSync, constants } from 'node:zlib';
-import { args, context, launch, line, targets, writeReport } from './cli.mjs';
+import { args, context, launch, line, seed, targets, writeReport } from './cli.mjs';
 import { delivered, loadTemplates, zoneDone } from './templates.mjs';
 import { clsOf, intentOf, isQuery, judge, kindOf, splitQuery, summarize } from './transfer-lib.mjs';
 import { staticImports } from '../budget.mjs';
@@ -44,15 +45,17 @@ const SHIFTS = () => {
 };
 
 /**
- * Страница под CDP: запросы с фазой, ожидание тишины сети
+ * Страница под CDP: запросы с фазой, ожидание тишины сети; хранилище — фикстура эталона до goto (T29 — cmp-2, fav-2)
  * @param {import('playwright').Browser} browser
  * @param {'mobile' | 'desktop'} form
+ * @param {import('./cli.mjs').Target} it
  */
-async function open(browser, form) {
+async function open(browser, form, it) {
   const { w, h, dpr } = WINDOW[form];
   const ctx = await context(browser, w, h, { deviceScaleFactor: dpr, isMobile: form === 'mobile', hasTouch: form === 'mobile' });
   await ctx.addInitScript(SHIFTS);
   const page = await ctx.newPage();
+  await seed(page, it);
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Network.enable');
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
@@ -134,7 +137,7 @@ try {
   for (const it of targets(rest)) {
     for (const form of forms) {
       const tag = `${it.key} ${form}`;
-      const o = await open(browser, form);
+      const o = await open(browser, form, it);
       const res = await o.page.goto(base + it.url, { waitUntil: 'load' }).catch((e) => e);
       if (!res || res instanceof Error || res.status() >= 400) {
         (it.pending ? warnings : errors).push(`[transfer] ${tag}: ${res instanceof Error ? res.message.split('\n')[0] : res?.status()}`);
@@ -175,7 +178,7 @@ try {
       const skipped = [];
       if (form === 'mobile' && !noIntent)
         for (const s of scenariosFor(it.key, it.t)) {
-          const p = await open(browser, form);
+          const p = await open(browser, form, it);
           try {
             await p.page.goto(base + it.url, { waitUntil: 'load' });
             await settle(p);

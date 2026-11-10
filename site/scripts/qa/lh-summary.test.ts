@@ -106,6 +106,10 @@ describe('lcpResource и [lcp-weight] (§6.1, D76: ≤ 42 / 150 КБ)', () => {
     expect(at(60, 'mobile')).toEqual(['[lcp-weight] 60.0 КБ > 42: /_astro/vl-EXT.a_b.avif']);
     expect(at(60, 'desktop')).toEqual([]);
     expect(at(151, 'desktop')).toEqual(['[lcp-weight] 151.0 КБ > 150: /_astro/vl-EXT.a_b.avif']);
+    // граница — «≤»: ровно 42 / 150 КБ — в бюджете, на 1 КБ больше — ошибка (мутант `>` → `>=`, ревью qa r2 P2-25)
+    expect(at(42, 'mobile')).toEqual([]);
+    expect(at(43, 'mobile')).toEqual(['[lcp-weight] 43.0 КБ > 42: /_astro/vl-EXT.a_b.avif']);
+    expect(at(150, 'desktop')).toEqual([]);
     expect(verdict(summarize(lhr({ snippet, reqs: [] })), { form: 'mobile', cats: ['performance'] })).toEqual([
       '[lcp-weight] LCP — картинка, запрос не найден в network-requests',
     ]);

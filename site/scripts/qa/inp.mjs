@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { args, context, launch, line, targets, writeReport } from './cli.mjs';
+import { args, context, launch, line, seed, targets, writeReport } from './cli.mjs';
 import { judge, observers, RUNS, windowInp, windowLoaf } from './inp-lib.mjs';
 import { acquireLock, releaseLock } from './lock.mjs';
 import { delivered, loadTemplates, zoneDone } from './templates.mjs';
@@ -63,6 +63,7 @@ async function once(browser, { it, s }, vitals = false) {
   if (vitals) await ctx.addInitScript({ content: WEB_VITALS });
   await ctx.addInitScript(observers);
   const page = await ctx.newPage();
+  await seed(page, it); // фикстура эталона (T29)
   try {
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });

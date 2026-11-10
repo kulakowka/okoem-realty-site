@@ -4,27 +4,42 @@
 //   node scripts/qa/h1-lines.mjs <base> [T01 T03:tz /url … | urls.txt]   — по умолчанию все эталоны, ширины 360 / 390 / 412
 //   WIDTHS="360 1440" MAX="360:4 1440:3" — плюс провал, если строк больше MAX
 //   FALLBACK="SS4 Fallback T" — какой фолбэк проверять (по умолчанию «SS4 Fallback» = Georgia)
+//   --dist <dir> --longest N — плюс N лотов (T08, T08t) с самым длинным H1 сборки (§6.7 «на лоте — по самым длинным
+//     nom»: H1 лота = TYPE.nom из lib/morph.ts + «№ …» — берём готовый текст страницы, а не повторяем сборку H1);
 //   --json <file> — итог для verify. Страница с 404 (pending) — пропуск.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { longestLots } from './h1-lib.mjs';
 import { loadTemplates, selectTemplates } from './templates.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const argv = process.argv.slice(2);
-const ji = argv.indexOf('--json');
-const json = ji < 0 ? undefined : argv.splice(ji, 2)[1];
+const take = (/** @type {string} */ name) => {
+  const i = argv.indexOf(name);
+  return i < 0 ? undefined : argv.splice(i, 2)[1];
+};
+const json = take('--json');
+const distArg = take('--dist');
+const longest = Number(take('--longest') ?? 0);
 const [base, ...rest] = argv;
 if (!base) {
   console.error('usage: node scripts/qa/h1-lines.mjs <base> [T01 /url … | urls.txt] [--json file]');
   process.exit(2);
 }
 const all = loadTemplates();
+
 const fromFile = rest.length === 1 && existsSync(rest[0]) ? readFileSync(rest[0], 'utf8').trim().split('\n').filter(Boolean) : null;
 const items = (fromFile ?? rest).length
   ? (fromFile ?? rest).flatMap((a) => (a.startsWith('/') ? [{ key: a, url: a }] : selectTemplates(all, [a])))
   : all;
+if (distArg && longest > 0) {
+  const lots = longestLots(resolve(distArg), longest).filter((x) => !items.some((e) => e.url === x.url));
+  for (const x of lots) console.log(`  + ${x.key} ${x.url} «${x.h1}» (${x.h1.length} зн.)`);
+  items.push(...lots);
+}
 const widths = (process.env.WIDTHS ?? '360 390 412').split(' ').map(Number);
 const MAX = Object.fromEntries(
   (process.env.MAX ?? '')

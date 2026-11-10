@@ -1,6 +1,8 @@
 // Обрезка и переполнение по ширине (SPEC §6.7; порт qa/overflow.mjs «Сажени» 🔧). usage:
-//   node overflow.mjs <base> <urls.txt | /path/> <widths> [height] [--words] [--shots <dir>]
+//   node overflow.mjs <base> <urls.txt | /path/,…> <widths> [height] [--words] [--dialogs] [--jobs N] [--shots <dir>] [--json file]
 //     widths — одна или несколько через запятую: 320,360,390,414 (по умолчанию высота 800)
+// Каждый URL — в свежем контексте (ревью content r1 spec: в длинном общем контексте переполнение Н3/Н4 пряталось),
+// хранилище — фикстура эталона по URL (T29 — cmp-2, fav-2), замер — после document.fonts.ready и прогона до низа.
 // Проверки (провал → код выхода 1):
 //   1. Поэлементный скан: элемент выходит за вьюпорт (rect.right > vw + 1 или left < −1) и НЕ обрезан предком
 //      с overflow-x ≠ visible, который сам в вьюпорте. Раньше сравнивали только scrollWidth — при body { overflow-x: clip }
@@ -8,14 +10,17 @@
 //      Печатаются внешние нарушители (у которых родитель в вьюпорте), до 6 на страницу.
 //   2. Full-page шире вьюпорта (Page.getLayoutMetrics → cssContentSize) и scrollWidth > innerWidth — провал;
 //      --shots сохраняет такой скриншот.
-//   3. --words: слова в h1–h3, разорванные между строками без дефиса (overflow-wrap: break-word в узкой колонке,
-//      #4). Запускать на 768, 820, 1024.
+//   3. --words [mid-word]: слова в h1–h3 и заголовках карточек (.news-card__title, .zhk-card__name, .lot-card__h),
+//      разорванные между строками без дефиса (overflow-wrap: break-word в узкой колонке; ревью complex r1 и content r1
+//      design — 1024 и 1280).
+//   4. --dialogs (только URL эталонов templates.json): открытые шторки #filters, #lead, #menu, #napisat — первой видимой
+//      кнопкой команды; `dialog[open]` в окне, scrollWidth ≤ clientWidth у него и у .sheet__body (ревью catalog r1 design).
 // Плюс ошибки консоли, pageerror и ответы ≥ 400 (в вывод; гейт — [no-console] e2e и LH).
-// --json <file> — итог для verify: {checked, failed, bad: [{w, url, problems[], errs[]}]}.
+// --jobs — страниц параллельно (по умолчанию 4: машина общая). --json <file> — итог для verify:
+// {checked, failed, bad: [{w, url, problems[], errs[]}]}.
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+import { launch, seed } from './cli.mjs';
+import { loadTemplates } from './templates.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -26,32 +31,131 @@ const flag = (name) => {
   return v && !v.startsWith('--') ? v : true;
 };
 const words = !!flag('--words');
+const dialogs = !!flag('--dialogs');
 const shots = flag('--shots');
 const json = flag('--json');
+const jobs = Math.max(1, Number(flag('--jobs') ?? 4) || 4);
 const [base, list, widthsArg = '360', h = '800'] = args;
 if (!base || !list) {
-  console.error('usage: node overflow.mjs <base> <urls.txt | /path/> <widths> [height] [--words] [--shots <dir>]');
+  console.error('usage: node overflow.mjs <base> <urls.txt | /path/> <widths> [height] [--words] [--dialogs] [--jobs N] [--shots <dir>]');
   process.exit(2);
 }
 const urls = existsSync(list) ? readFileSync(list, 'utf8').trim().split('\n').filter(Boolean) : list.split(',');
 const widths = String(widthsArg).split(',').map(Number);
 if (shots && typeof shots === 'string') mkdirSync(shots, { recursive: true });
+/** Эталон по URL: фикстура хранилища и право на состояния шторок */
+const byUrl = new Map(loadTemplates().map((e) => [e.url, e]));
+/** Шторки и диалоги 30 §30.2 (§7.3 Д), открываемые кнопкой команды */
+const SHEETS = ['filters', 'lead', 'menu', 'napisat'];
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+/** Скан страницы (в браузере): внешние нарушители ширины и разрывы слов */
+function scan(/** @type {boolean} */ checkWords) {
+  const vw = document.documentElement.clientWidth;
+  const inView = (r) => r.right <= vw + 1 && r.left >= -1;
+  const out = [];
+  for (const el of document.querySelectorAll('body *')) {
+    const rc = el.getBoundingClientRect();
+    if (rc.width === 0 || rc.height === 0 || inView(rc)) continue;
+    if (el.closest('dialog:not([open]), [hidden], .vh, .sprite, .skip-link, [popover]:not(:popover-open), template')) continue;
+    // спрятанное за левым краем намеренно (honeypot форм: inert + aria-hidden, left −10000 px) — не обрезка
+    if (rc.right <= 0 && (el.closest('[inert], [aria-hidden="true"]') || rc.width <= 1)) continue;
+    const cs = getComputedStyle(el);
+    if (cs.position === 'fixed' || cs.visibility === 'hidden' || cs.display === 'contents') continue;
+    let a = el.parentElement;
+    let clipped = false;
+    while (a && a !== document.documentElement) {
+      if (a !== document.body && getComputedStyle(a).overflowX !== 'visible' && inView(a.getBoundingClientRect())) {
+        clipped = true;
+        break;
+      }
+      a = a.parentElement;
+    }
+    if (clipped) continue;
+    const par = el.parentElement;
+    if (par && par !== document.body && !inView(par.getBoundingClientRect())) continue; // только внешний нарушитель
+    const cls = String(el.className?.baseVal ?? el.className ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .join('.');
+    out.push(
+      `${el.tagName.toLowerCase()}${cls ? '.' + cls : ''} L${Math.round(rc.left)} R${Math.round(rc.right)} y${Math.round(rc.top + scrollY)}`,
+    );
+  }
+  const broken = [];
+  if (checkWords) {
+    const range = document.createRange();
+    for (const hd of document.querySelectorAll('main :is(h1, h2, h3, .news-card__title, .zhk-card__name, .lot-card__h)')) {
+      if (!hd.getClientRects().length || hd.closest('.vh, [hidden]')) continue;
+      const walker = document.createTreeWalker(hd, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const n = walker.currentNode;
+        const t = n.textContent ?? '';
+        for (const m of t.matchAll(/[^\s  ]+/g)) {
+          if (m[0].length < 4) continue;
+          range.setStart(n, m.index);
+          range.setEnd(n, m.index + m[0].length);
+          const tops = new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top)));
+          if (tops.size < 2) continue;
+          // перенос по дефису или мягкому переносу — допустим; разрыв посреди слова без знака — нет
+          if (/[-‐­]/.test(m[0])) continue;
+          const cls = typeof hd.className === 'string' && hd.className ? `.${hd.className.trim().split(/\s+/)[0]}` : '';
+          broken.push(`${hd.tagName.toLowerCase()}${cls} «${m[0]}»`);
+        }
+      }
+    }
+  }
+  return { vw, out: out.slice(0, 6), more: Math.max(0, out.length - 6), broken: [...new Set(broken)].slice(0, 6) };
+}
+
+/** Открытая шторка (в браузере): в окне, без горизонтального скролла у неё и тела */
+function sheetProbe(/** @type {string} */ id) {
+  const d = document.getElementById(id);
+  if (!d || !(d instanceof HTMLDialogElement ? d.open : d.matches(':popover-open'))) return null;
+  const vw = document.documentElement.clientWidth;
+  const r = d.getBoundingClientRect();
+  const p = [];
+  if (r.left < -1 || r.right > vw + 1) p.push(`#${id} L${Math.round(r.left)} R${Math.round(r.right)} > ${vw}`);
+  for (const el of [d, ...d.querySelectorAll('.sheet__body')])
+    if (el.scrollWidth > el.clientWidth + 1)
+      p.push(`#${id}${el === d ? '' : ' .sheet__body'} scrollWidth ${el.scrollWidth} > ${el.clientWidth}`);
+  return p;
+}
+
+/** Ожидание отрисовки: шрифты (swap меняет ширину строк) и прогон до низа — reveal, lazy-картинки, content-visibility */
+async function settle(page) {
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += 600) {
+      scrollTo(0, y);
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    scrollTo(0, 0);
+  });
+  await page.waitForTimeout(300);
+}
+
+const browser = await launch();
 let failed = 0;
 let checked = 0;
 const report = [];
-for (const w of widths) {
+
+/** Одна страница на одной ширине — свежий контекст */
+async function check(/** @type {number} */ w, /** @type {string} */ u) {
+  const mobile = w < 768;
   const ctx = await browser.newContext({
     viewport: { width: w, height: +h },
     locale: 'ru-RU',
+    timezoneId: 'Europe/Moscow',
     ignoreHTTPSErrors: true,
     deviceScaleFactor: 1,
-    isMobile: w < 768,
-    hasTouch: w < 768,
+    isMobile: mobile,
+    hasTouch: mobile,
   });
-  for (const u of urls) {
+  try {
     const page = await ctx.newPage();
+    const tpl = byUrl.get(u);
+    await seed(page, tpl ?? {});
     const errs = [];
     page.on('console', (m) => {
       if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 160));
@@ -61,72 +165,8 @@ for (const w of widths) {
       if (r.status() >= 400 && !r.url().includes('favicon')) errs.push(r.status() + ' ' + r.url().slice(0, 120));
     });
     await page.goto(base + u, { waitUntil: 'load' });
-    // прогон до низа: reveal, lazy-картинки, content-visibility
-    await page.evaluate(async () => {
-      for (let y = 0; y < document.body.scrollHeight; y += 600) {
-        scrollTo(0, y);
-        await new Promise((r) => setTimeout(r, 30));
-      }
-      scrollTo(0, 0);
-    });
-    await page.waitForTimeout(300);
-    const res = await page.evaluate((checkWords) => {
-      const vw = document.documentElement.clientWidth;
-      const inView = (r) => r.right <= vw + 1 && r.left >= -1;
-      const out = [];
-      for (const el of document.querySelectorAll('body *')) {
-        const rc = el.getBoundingClientRect();
-        if (rc.width === 0 || rc.height === 0 || inView(rc)) continue;
-        if (el.closest('dialog:not([open]), [hidden], .vh, .sprite, .skip-link, [popover]:not(:popover-open), template')) continue;
-        // спрятанное за левым краем намеренно (honeypot форм: inert + aria-hidden, left −10000 px) — не обрезка
-        if (rc.right <= 0 && (el.closest('[inert], [aria-hidden="true"]') || rc.width <= 1)) continue;
-        const cs = getComputedStyle(el);
-        if (cs.position === 'fixed' || cs.visibility === 'hidden' || cs.display === 'contents') continue;
-        let a = el.parentElement;
-        let clipped = false;
-        while (a && a !== document.documentElement) {
-          if (a !== document.body && getComputedStyle(a).overflowX !== 'visible' && inView(a.getBoundingClientRect())) {
-            clipped = true;
-            break;
-          }
-          a = a.parentElement;
-        }
-        if (clipped) continue;
-        const par = el.parentElement;
-        if (par && par !== document.body && !inView(par.getBoundingClientRect())) continue; // только внешний нарушитель
-        const cls = String(el.className?.baseVal ?? el.className ?? '')
-          .split(' ')
-          .filter(Boolean)
-          .slice(0, 2)
-          .join('.');
-        out.push(
-          `${el.tagName.toLowerCase()}${cls ? '.' + cls : ''} L${Math.round(rc.left)} R${Math.round(rc.right)} y${Math.round(rc.top + scrollY)}`,
-        );
-      }
-      const broken = [];
-      if (checkWords) {
-        const range = document.createRange();
-        for (const hd of document.querySelectorAll('main h1, main h2, main h3')) {
-          if (!hd.getClientRects().length) continue;
-          const walker = document.createTreeWalker(hd, NodeFilter.SHOW_TEXT);
-          while (walker.nextNode()) {
-            const n = walker.currentNode;
-            const t = n.textContent;
-            for (const m of t.matchAll(/[^\s  ]+/g)) {
-              if (m[0].length < 4) continue;
-              range.setStart(n, m.index);
-              range.setEnd(n, m.index + m[0].length);
-              const tops = new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top)));
-              if (tops.size < 2) continue;
-              // перенос по дефису или мягкому переносу — допустим; разрыв посреди слова без знака — нет
-              if (/[-‐­]/.test(m[0])) continue;
-              broken.push(`${hd.tagName.toLowerCase()} «${m[0]}»`);
-            }
-          }
-        }
-      }
-      return { vw, out: out.slice(0, 6), more: Math.max(0, out.length - 6), broken: broken.slice(0, 6) };
-    }, words);
+    await settle(page);
+    const res = await page.evaluate(scan, words);
     const cdp = await ctx.newCDPSession(page);
     const metrics = await cdp.send('Page.getLayoutMetrics');
     const contentW = Math.round(metrics.cssContentSize?.width ?? metrics.contentSize.width);
@@ -134,22 +174,60 @@ for (const w of widths) {
     const wide = contentW > res.vw + 1 || sw > 0;
     if (wide && typeof shots === 'string')
       await page.screenshot({ path: `${shots}/wide-${w}${u.replace(/\//g, '_')}.png`, fullPage: true });
-    const bad = res.out.length > 0 || wide || res.broken.length > 0;
+    const sheets = [];
+    if (dialogs && tpl)
+      for (const id of SHEETS) {
+        const btn = page
+          .locator(`[commandfor="${id}"]:is([command="show-modal"], [command="show-popover"], :not([command]))`)
+          .filter({ visible: true });
+        if (!(await btn.count())) continue;
+        await btn
+          .first()
+          .click({ timeout: 3_000 })
+          .catch(() => {});
+        await page.waitForTimeout(400); // въезд шторки и вставка формы оболочкой
+        const p = await page.evaluate(sheetProbe, id);
+        if (p) sheets.push(...p);
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForTimeout(150);
+      }
+    const bad = res.out.length > 0 || wide || res.broken.length > 0 || sheets.length > 0;
     checked++;
     if (bad) failed++;
     const parts = [];
     if (wide) parts.push(`FULL-PAGE ${contentW} > ${res.vw}`);
     if (res.out.length) parts.push(`OVERFLOW ${res.out.join(' | ')}${res.more ? ` (+${res.more})` : ''}`);
-    if (res.broken.length) parts.push(`WORDS ${res.broken.join(' | ')}`);
+    if (res.broken.length) parts.push(`[mid-word] ${res.broken.join(' | ')}`);
+    if (sheets.length) parts.push(`SHEET ${sheets.join(' | ')}`);
     if (bad || errs.length) report.push({ w, url: u, problems: parts, errs: [...new Set(errs)] });
     console.log(
       `${bad ? '✗' : '✓'} ${w} ${u}${parts.length ? ' ' + parts.join(' ; ') : ''}${errs.length ? '\n   ' + [...new Set(errs)].join('\n   ') : ''}`,
     );
-    await page.close();
+  } catch (e) {
+    checked++;
+    failed++;
+    report.push({ w, url: u, problems: [`ошибка замера: ${String(e).split('\n')[0]}`], errs: [] });
+    console.log(`✗ ${w} ${u} ошибка замера: ${String(e).split('\n')[0]}`);
+  } finally {
+    await ctx.close();
   }
-  await ctx.close();
 }
-await browser.close();
-console.log(`итого: ${failed} из ${checked} с нарушениями${words ? ' (вкл. --words)' : ''}`);
+
+try {
+  const queue = widths.flatMap((w) => urls.map((u) => /** @type {const} */ ([w, u])));
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(jobs, queue.length) }, async () => {
+      while (next < queue.length) {
+        const [w, u] = queue[next++];
+        await check(w, u);
+      }
+    }),
+  );
+} finally {
+  await browser.close();
+}
+report.sort((a, b) => a.w - b.w || a.url.localeCompare(b.url));
+console.log(`итого: ${failed} из ${checked} с нарушениями${words ? ' (вкл. [mid-word])' : ''}${dialogs ? ' (вкл. шторки)' : ''}`);
 if (typeof json === 'string') writeFileSync(json, JSON.stringify({ checked, failed, bad: report }, null, 2));
 process.exit(failed ? 1 : 0);

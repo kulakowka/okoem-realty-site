@@ -1,9 +1,12 @@
 // Лот T08 (SPEC §6.7, 20 §20.10, 30 §30.16): печать (каркас скрыт, H1, цена, план с высотой > 0, Dz — на листе), вьюер
 // плана — зум кнопкой и pinch двумя пальцами через CDP (Chromium touch), Esc закрывает; подписи инлайн-плана — каждая
-// внутри своего помещения в WebKit 1440 и 768 (ревью plans r1 design: при --plan-k < 1 подписи съезжали в чужие комнаты).
+// внутри своего помещения в WebKit 1440 и 768 (ревью plans r1 design: при --plan-k < 1 подписи съезжали в чужие комнаты);
+// генпланы T10 всех ЖК: фигура ссылки дома не закрыта чужой ссылкой (плашкой) на 600 / 704 / 800 (ревью plans r2 design).
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { isOpen, need, only, presentTemplates, run, visit, type Template } from './helpers.ts';
+import { DIST, eachTemplate, isOpen, isPending, need, only, requirePage, run, urlOf, visit } from './helpers.ts';
 
 /** План во вьюере — инлайн `svg.plan` (D77) или файл `/plans/` (иконки диалога — не план) */
 const PLAN = '#plan-viewer :is(svg.plan, img[src*="/plans/"])';
@@ -106,14 +109,79 @@ const strayLabels = (page: Page) =>
   });
 
 for (const w of [1440, 768])
-  test(`инлайн-план: подписи внутри своих помещений — ${w} (WebKit, Chromium)`, async ({ page }, info) => {
-    only(info, 'webkit-1440', 'chromium-1440');
-    await page.setViewportSize({ width: w, height: w === 768 ? 1024 : 900 });
-    const bad: { e: Template; msg: string }[] = [];
-    for (const e of (await presentTemplates(page, 5_000)).filter((x) => ['T07', 'T08', 'T08t'].includes(x.t))) {
+  eachTemplate(
+    `инлайн-план: подписи внутри своих помещений — ${w} (WebKit, Chromium)`,
+    async ({ page, e, bad, info }) => {
+      only(info, 'webkit-1440', 'chromium-1440');
+      await page.setViewportSize({ width: w, height: w === 768 ? 1024 : 900 });
       await page.goto(e.url);
-      for (const m of await strayLabels(page)) bad.push({ e, msg: m });
+      bad.push(...(await strayLabels(page)));
+    },
+    { filter: (x) => ['T07', 'T08', 'T08t'].includes(x.t) },
+  );
+
+/** Генпланы сборки (T10 всех ЖК): у эталона один ЖК, а перекрытие было на «Сосновой гряде» (ревью plans r2 design) */
+const GENPLANS = (() => {
+  try {
+    return readdirSync(join(DIST, 'zhk'))
+      .filter((z) => existsSync(join(DIST, 'zhk', z, 'genplan', 'index.html')))
+      .map((z) => `/zhk/${z}/genplan/`);
+  } catch {
+    return [urlOf('T10')];
+  }
+})();
+
+/** Доля точек фигуры каждой ссылки генплана, где сверху чужая ссылка (сетка 6 px внутри заливки дома или участка) */
+const coveredLinks = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    const links = [...document.querySelectorAll<SVGAElement>('a.plan-gp-a')];
+    for (const a of links) {
+      const shapes = [...a.querySelectorAll<SVGGeometryElement>('.plan-gp-b, .plan-gp-u')];
+      let inside = 0;
+      let foreign = 0;
+      for (const sh of shapes) {
+        const box = sh.getBoundingClientRect();
+        const ctm = sh.getScreenCTM();
+        const svg = sh.ownerSVGElement;
+        if (!ctm || !svg || !box.width || !box.height) continue;
+        const inv = ctm.inverse();
+        for (let x = box.left + 3; x < box.right; x += 6)
+          for (let y = box.top + 3; y < box.bottom; y += 6) {
+            if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+            const p = new DOMPoint(x, y).matrixTransform(inv);
+            if (!sh.isPointInFill(p)) continue;
+            inside++;
+            const hit = document.elementFromPoint(x, y)?.closest<Element>('a');
+            if (hit && hit !== a) foreign++;
+          }
+      }
+      if (inside && foreign / inside > 0.02)
+        out.push(
+          `${a.getAttribute('aria-label') ?? a.getAttribute('href')}: закрыта чужой ссылкой на ${Math.round((foreign / inside) * 100)} %`,
+        );
     }
-    for (const b of bad.filter((x) => x.e.pending)) info.annotations.push({ type: 'warning', description: `${b.e.key} pending: ${b.msg}` });
-    expect(bad.filter((x) => !x.e.pending).map((x) => `${x.e.key} ${x.e.url}: ${x.msg}`)).toEqual([]);
+    return out;
+  });
+
+for (const url of GENPLANS)
+  test(`генплан ${url}: фигура каждой ссылки не закрыта чужой ссылкой — 600, 704, 800`, async ({ page }, info) => {
+    only(info, 'chromium-1440');
+    await requirePage(page, url);
+    const bad: string[] = [];
+    for (const w of [600, 704, 800]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.goto(url);
+      await page
+        .locator('a.plan-gp-a')
+        .first()
+        .scrollIntoViewIfNeeded()
+        .catch(() => {});
+      for (const m of await coveredLinks(page)) bad.push(`${w}: ${m}`);
+    }
+    if (isPending(url)) {
+      for (const b of bad) info.annotations.push({ type: 'warning', description: `${url} pending: ${b}` });
+      return;
+    }
+    expect(bad, bad[0] ?? '').toEqual([]);
   });

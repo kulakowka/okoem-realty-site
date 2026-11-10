@@ -49,12 +49,16 @@ export interface Scenario {
 
 const TIMEOUT = 5_000;
 
-/** Первый видимый элемент по селектору; нет — ScenarioSkip */
+/** Первый видимый элемент по селектору, с ожиданием до TIMEOUT (форму шторки вставляют после открытия — ревью catalog r1
+ *  perf); нет — ScenarioSkip */
 async function need(page: Page, selector: string): Promise<Locator> {
-  const all = page.locator(selector);
-  const n = await all.count();
-  for (let i = 0; i < n; i++) if (await all.nth(i).isVisible()) return all.nth(i);
-  throw new ScenarioSkip(`нет видимого ${selector}`);
+  const first = page.locator(selector).filter({ visible: true }).first();
+  try {
+    await first.waitFor({ state: 'visible', timeout: TIMEOUT });
+  } catch {
+    throw new ScenarioSkip(`нет видимого ${selector}`);
+  }
+  return first;
 }
 const waitFor =
   (page: Page, selector: string, state: 'visible' | 'attached' = 'attached') =>
@@ -143,7 +147,10 @@ export const SCENARIOS: readonly Scenario[] = [
     owner: 'lot',
     warm: warmIsland('chess-grid select[name="cell"], chess-grid button, chess-grid a', ['chess-grid']),
     async act(page) {
-      await (await need(page, 'main td.c--free a')).click();
+      // §6.1 «тап»: в touch-контексте — касание (pointerType touch), иначе клик (e2e 1440 — сразу на лот)
+      const cell = await need(page, 'main td.c--free a');
+      if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await cell.tap();
+      else await cell.click();
       return opened(page, 'cell-preview');
     },
   },

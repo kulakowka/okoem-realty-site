@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   checkPage,
+  checkVideo,
   chunkGraph,
   dynamicImports,
   islandIssues,
@@ -212,5 +213,26 @@ describe('budget: острова §7.3 Ж с import() (ревью qa r1 P1-4, P1
       '[island] lead-form: 7.35 КБ > 6 (оболочка 5.65 + import() payload 1.70; режимы: payload 1.70)',
     ]);
     expect(islandIssues('mortgage-calc', g(3.33, {}), 3.4)).toEqual([]);
+  });
+});
+
+describe('budget [video]: файлы V1 в dist по §6.1 (ревью qa r2 P2-9)', () => {
+  it('h264-1080 ≤ 1,5 МБ, av1-1080 ≤ 0,9 МБ; чужой кодек — ошибка; нет каталога — нечего проверять', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-video-'));
+    try {
+      const v = join(dir, 'video');
+      mkdirSync(v);
+      const mb = (n: number) => Buffer.alloc(Math.round(n * 1024 * 1024));
+      writeFileSync(join(v, 'v1.0123abcd.h264-1080.mp4'), mb(1.4));
+      writeFileSync(join(v, 'v1.0123abcd.av1-1080.mp4'), mb(0.95));
+      writeFileSync(join(v, 'v1.0123abcd.vp9-720.mp4'), mb(0.1));
+      expect(checkVideo(v).sort()).toEqual([
+        '[video] /video/v1.0123abcd.av1-1080.mp4: 0.95 МБ > 0.9 (§6.1)',
+        '[video] /video/v1.0123abcd.vp9-720.mp4: кодек вне h264-1080 · av1-1080',
+      ]);
+      expect(checkVideo(join(dir, 'нет'))).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

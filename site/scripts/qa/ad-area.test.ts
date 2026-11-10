@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { adTargets, G1, groupOf, judgeAd, pagesWithAd, PHRASES } from './ad-area.mjs';
+import { adTargets, G1, groupOf, judgeAd, pagesWithAd, PHRASES, STATES } from './ad-area.mjs';
 import { loadTemplates } from './templates.mjs';
 import { page } from './fixture-dist.ts';
 
@@ -95,5 +95,62 @@ describe('ad-area: цели по умолчанию — эталоны с рас
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }, 180_000);
+});
+
+describe('ad-area: худшее состояние — вводом, предусловие «два договора» (ревью qa r2 P0-12)', () => {
+  // остров-макет: цена > 12 млн при «Семейной» — второй договор k1 и длинный расчёт (полосы < 5 %);
+  // grow=false — остров «ломается»: второй договор не появляется (состояние не достигнуто)
+  const calcPage = (grow: boolean) =>
+    page(`<style>body{margin:0;font:16px/24px sans-serif}section{padding:16px}.ad-warn{margin:0;padding:6px 0;font:600 12px/16px sans-serif}
+      [data-slot="k1"] p{height:1200px}</style>
+      <main><section id="raschet" data-ad="mortgage"><mortgage-calc data-load="intent">
+        <label><input type="radio" name="m-prog" value="market">Рыночная</label>
+        <label><input type="radio" name="m-prog" value="family" checked>Семейная</label>
+        <label><input type="radio" name="m-children" value="1">1</label><label><input type="radio" name="m-children" value="2" checked>2</label>
+        <input type="text" name="m-price" value="11 767 460"><input type="range" name="m-down" min="20" max="90" value="30">
+      </mortgage-calc><div data-slot="k0"><p>Договор 1</p></div><div data-slot="k1" hidden><p>Договор 2</p></div>
+      <p class="ad-warn">${PHRASES[0]}</p><p class="ad-warn">${PHRASES[1]}</p></section></main>
+      <script>customElements.define('mortgage-calc', class extends HTMLElement { connectedCallback() {
+        this.addEventListener('input', () => {
+          const price = Number(this.querySelector('[name$="price"]').value.replace(/\\D/g, ''));
+          const family = this.querySelector('[name$="prog"][value="family"]').checked;
+          document.querySelector('[data-slot="k1"]').hidden = !(${grow} && family && price > 15e6);
+        });
+      } });</script>`);
+  const withDist = async (html: string, fn: (dir: string) => Promise<void>) => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-ad-'));
+    try {
+      writeFileSync(join(dir, 'index.html'), page('<main><h1>Главная</h1></main>'));
+      writeFileSync(join(dir, '404.html'), page('<h1>404</h1>'));
+      mkdirSync(join(dir, 'kak-kupit', 'semeynaya-ipoteka'), { recursive: true });
+      writeFileSync(join(dir, 'kak-kupit', 'semeynaya-ipoteka', 'index.html'), html);
+      await fn(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const cli = (dir: string) =>
+    run(process.execPath, ['scripts/qa/ad-area.mjs', '--dist', dir, '/kak-kupit/semeynaya-ipoteka/'], {
+      env: { ...process.env, QA_DELIVERED: 'T18' },
+    }).catch((e) => e);
+  it('состояния: SSR и две цены сверх лимита семейной (не hash: `down=0` вне грамматики)', () =>
+    expect(STATES.map((s) => s.price ?? 0)).toEqual([0, 25_000_000, 60_000_000]));
+  it('комбо достигнуто вводом цены: полосы < 5 % видны в состоянии combo, SSR — в норме', async () => {
+    await withDist(calcPage(true), async (dir) => {
+      const r = await cli(dir);
+      expect(r.code).toBe(1);
+      expect(r.stdout).toMatch(/✗ \[ad-area\] mortgage \.ad-warn 1 .*площади секции < 5 % · 360 T18:semeynaya-ipoteka combo/);
+      expect(r.stdout).not.toMatch(/площади секции < 5 % · 360 T18:semeynaya-ipoteka ssr/);
+      expect(r.stdout).not.toMatch(/не достигнуто/);
+    });
+  }, 180_000);
+  it('второй договор не появился — ошибка «состояние не достигнуто», а не зелёный SSR', async () => {
+    await withDist(calcPage(false), async (dir) => {
+      const r = await cli(dir);
+      expect(r.code).toBe(1);
+      expect(r.stdout).toMatch(/✗ \[ad-area\] T18:semeynaya-ipoteka \/kak-kupit\/semeynaya-ipoteka\/: состояние «combo» .* не достигнуто/);
+      expect(r.stdout).not.toMatch(/площади секции/);
+    });
   }, 180_000);
 });

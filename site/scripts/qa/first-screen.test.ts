@@ -94,10 +94,11 @@ describe('first-screen: вердикт инвариантов D98 п. 4', () => 
 
 describe('first-screen: замер в браузере на нарочно сломанных страницах', () => {
   let browser: Browser;
+  // общая машина (load 80+): запуск и закрытие Chrome — до минуты (просьба синхронизации, dc08b67)
   beforeAll(async () => {
     browser = await launch();
-  }, 30_000);
-  afterAll(() => browser?.close());
+  }, 90_000);
+  afterAll(() => browser?.close(), 90_000);
 
   const measure = async (html: string, w = 360, h = 640, wait = 300) => {
     const ctx = await context(browser, w, h, { reducedMotion: 'no-preference' });

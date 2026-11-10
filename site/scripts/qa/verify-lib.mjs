@@ -1,7 +1,7 @@
 // Чистые функции оркестровки verify.mjs (60 §60.15.2; ревью qa r1 P1-11): выборка эталонов и сданные без страницы,
 // итог гейта с known.json и skip, разбор вывода скриптов, сверка серии LH с ожидаемым набором, грязное дерево, метки
 // заглушек §7.4, строгость интеграции, штамп сборки. Тесты — verify-lib.test.ts (опыты ревью — готовые кейсы).
-import { applyKnown, knownCount } from './known.mjs';
+import { applyKnown, entryOf, knownCount } from './known.mjs';
 import { selectTemplates } from './templates.mjs';
 
 /** @typedef {import('./templates.mjs').Template} Template */
@@ -27,15 +27,95 @@ export function pickTemplates(templates, specs, exists) {
 }
 
 /**
- * Гейт [templates] verify: сданный эталон без страницы в dist — ошибка; у своих эталонов зоны — с пометкой зоны
+ * Гейт [templates] verify: сданный эталон без страницы в dist — ошибка; у своих эталонов зоны — с пометкой зоны;
+ * pending со страницей — предупреждение «снять pending» (зона влита в main, а её страницы — всё ещё диагностика;
+ * ревью qa r2 P2-22)
  * @param {Template[]} templates — с учётом сдачи зоны (pending снят у своих)
  * @param {(e: Template) => boolean} exists
  * @param {{ zone?: string, own?: (e: Template) => boolean }} [o]
+ * @returns {{ errors: string[], warnings: string[] }}
  */
 export function templateIssues(templates, exists, { zone, own = () => false } = {}) {
-  return templates
-    .filter((e) => !e.pending && !exists(e))
-    .map((e) => `[templates] ${e.key} ${e.url}: ${zone && own(e) ? `сдан зоной ${zone}` : 'сдан'}, нет в dist`);
+  return {
+    errors: templates
+      .filter((e) => !e.pending && !exists(e))
+      .map((e) => `[templates] ${e.key} ${e.url}: ${zone && own(e) ? `сдан зоной ${zone}` : 'сдан'}, нет в dist`),
+    warnings: templates
+      .filter((e) => e.pending && exists(e))
+      .map((e) => `[templates] ${e.key} ${e.url}: страница есть — снять pending после сдачи зоны (D112)`),
+  };
+}
+
+/**
+ * Неизвестные id в --only/--skip (ревью qa r2 P2-20): опечатка не должна снимать гейт молча; `lh:<эталон>` — эталон
+ * templates.json
+ * @param {readonly string[]} ids
+ * @param {readonly string[]} gates
+ * @param {Template[]} templates
+ */
+export function unknownIds(ids, gates, templates) {
+  return ids.filter((id) => {
+    if (gates.includes(id)) return false;
+    if (!id.startsWith('lh:')) return true;
+    try {
+      return !selectTemplates(templates, [id.slice(3)]).length;
+    } catch {
+      return true;
+    }
+  });
+}
+
+/**
+ * Зона-владелец шаблона или эталона по zones.json[z].templates (ключ `T08:free`, шаблон `T08` или `T27:kontakty`)
+ * @param {Record<string, { templates?: string[] }>} zones
+ * @param {{ key?: string, t: string, variant?: string }} e
+ */
+export const ownersOf = (zones, e) =>
+  Object.entries(zones)
+    .filter(([, z]) => (z.templates ?? []).some((k) => k === e.key || k === e.t || k === `${e.t}:${e.variant}`))
+    .map(([name]) => name);
+
+/**
+ * URL сборки, чей маршрут — зоны z (overflow в --zone, §6.7; ревью qa r2 P1-17): URL эталона — по его ключу; иначе
+ * шаблон routes.ts, если им владеет ровно одна зона (T27, T29 — варианты разных зон: только их эталоны). Шаблон, у
+ * которого страниц больше cap (T08 — 717 лотов), — равномерная выборка cap плюс эталоны; полный прогон мерит все URL.
+ * @param {readonly string[]} urls — все URL dist
+ * @param {string} zone
+ * @param {Record<string, { templates?: string[] }>} zones
+ * @param {Template[]} templates
+ * @param {(url: string) => string | null} templateOf — routes.ts
+ * @param {number} [cap]
+ * @returns {{ urls: string[], sampled: string[] }} sampled — «T08: 60 из 717»
+ */
+export function zoneUrls(urls, zone, zones, templates, templateOf, cap = 60) {
+  const byUrl = new Map(templates.map((e) => [e.url, e]));
+  /** @type {Map<string, string[]>} шаблон → URL зоны */
+  const byT = new Map();
+  const pinned = new Set();
+  for (const u of urls) {
+    const e = byUrl.get(u);
+    if (e) {
+      if (ownersOf(zones, e).includes(zone)) pinned.add(u);
+      continue;
+    }
+    const t = templateOf(u);
+    if (!t) continue;
+    const owners = Object.entries(zones)
+      .filter(([, z]) => (z.templates ?? []).some((k) => k === t || k.startsWith(`${t}:`)))
+      .map(([name]) => name);
+    if (owners.length === 1 && owners[0] === zone) byT.set(t, [...(byT.get(t) ?? []), u]);
+  }
+  const out = new Set(pinned);
+  const sampled = [];
+  for (const [t, list] of byT) {
+    const sorted = [...list].sort();
+    if (sorted.length <= cap) sorted.forEach((u) => out.add(u));
+    else {
+      for (let i = 0; i < cap; i++) out.add(sorted[Math.floor((i * sorted.length) / cap)]);
+      sampled.push(`${t}: ${cap} из ${sorted.length}`);
+    }
+  }
+  return { urls: [...out].sort(), sampled };
 }
 
 /**
@@ -48,21 +128,34 @@ export const awaitedFn = (templates) => (/** @type {string} */ path, /** @type {
     : templates.some((e) => e.t === t && e.pending);
 
 /**
- * Итог гейта: known.json делит ошибки, skip — только без ошибок (иначе ошибки пропуска терялись бы; ревью qa r1 P1-6в)
+ * Итог гейта: known.json делит ошибки, skip — только без ошибок (иначе ошибки пропуска терялись бы; ревью qa r1 P1-6в).
+ * `--zone z` (D112: свои сданные — строго; ревью qa r2 P1-14): записи known.json владельца z — ошибки «известно, но
+ * твоё», исчезнувшие свои записи — предупреждения «убрать»; в полном прогоне — исчезнувшие все.
  * @param {number} step
  * @param {string} id
  * @param {GateOut} r
  * @param {import('./known.mjs').Known} known
- * @param {{ ms?: number, full?: boolean }} [o] — full: исчезнувшие записи known.json — предупреждения «убрать»
+ * @param {{ ms?: number, full?: boolean, zone?: string }} [o]
  * @returns {GateResult}
  */
-export function gateResult(step, id, r, known, { ms = 0, full = false } = {}) {
+export function gateResult(step, id, r, known, { ms = 0, full = false, zone } = {}) {
   if (r.skip && !(r.errors ?? []).length)
     return { step, id, status: 'skip', ms, errors: [], warnings: r.warnings ?? [], known: [], note: r.skip };
   const k = applyKnown(id, r.errors ?? [], known);
-  const warnings = [...(r.warnings ?? []), ...(full ? k.stale.map((s) => `исправлено? убрать или уменьшить в known.json: ${s}`) : [])];
-  const status = k.errors.length ? 'fail' : warnings.length || k.known.length ? 'warn' : 'ok';
-  return { step, id, status, ms, errors: k.errors, warnings, known: k.known, note: r.note ?? r.skip ?? '' };
+  const mine = (/** @type {string} */ z) => !!zone && z === zone;
+  const errors = [
+    ...k.errors,
+    ...k.known.filter((x) => mine(x.zone)).map((x) => `${x.e} (известно в known.json, но это зона ${zone} — исправить до сдачи)`),
+  ];
+  const ownerOf = (/** @type {string} */ s) => {
+    const v = known[id]?.[s.replace(/ \(n \d+ → \d+\)$/, '')];
+    return v ? entryOf(v).zone : '';
+  };
+  const stale = k.stale.filter((s) => full || mine(ownerOf(s)));
+  const warnings = [...(r.warnings ?? []), ...stale.map((s) => `исправлено? убрать или уменьшить в known.json: ${s}`)];
+  const others = k.known.filter((x) => !mine(x.zone));
+  const status = errors.length ? 'fail' : warnings.length || others.length ? 'warn' : 'ok';
+  return { step, id, status, ms, errors, warnings, known: others, note: r.note ?? r.skip ?? '' };
 }
 
 /**
@@ -112,6 +205,15 @@ export function lhMissing(expected, rows) {
     .filter((x) => !got.has(`${x.form}|${x.key}`))
     .map((x) => `[lh] нет замера ${x.key} ${x.form} (сбой Lighthouse? dist-report/logs)`);
 }
+
+/**
+ * Медиана LH по неполной серии (ревью qa r2 P2-26): из × 3 упали 2 — «медиана» из одного прогона без пометки
+ * @param {{ key: string, form: string, runs?: unknown[], runsAsked?: number, crash?: string }[]} rows
+ */
+export const lhPartial = (rows) =>
+  rows
+    .filter((r) => !r.crash && (r.runsAsked ?? 1) > (r.runs?.length ?? 0))
+    .map((r) => `[lh] ${r.key} ${r.form}: медиана по ${r.runs?.length ?? 0} из ${r.runsAsked} прогонов (сбои Lighthouse)`);
 
 /**
  * Сдача по грязному дереву (ревью qa r1 P1-9): `git status --porcelain` рабочей копии зоны — кроме своей заметки

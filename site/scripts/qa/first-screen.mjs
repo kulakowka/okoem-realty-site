@@ -11,7 +11,7 @@
 //   · эталон pending — всё предупреждениями (диагностика); координаты 20 — first-screen.coords.json, > 24 px — diag.
 // --json: {checked, errors[], warnings[], diag[]} для verify; код 1 — есть ошибки.
 import { readFileSync } from 'node:fs';
-import { args, context, launch, line, targets, VIEWPORTS_1E, writeReport } from './cli.mjs';
+import { args, context, launch, line, seed, targets, VIEWPORTS_1E, writeReport } from './cli.mjs';
 import { match } from '../../src/lib/routes.ts';
 import {
   BAR_FIT_WIDTHS,
@@ -55,6 +55,7 @@ try {
     await ctx.addInitScript(recordMotion);
     for (const it of items) {
       const page = await ctx.newPage();
+      await seed(page, it); // фикстура эталона (T29)
       let video = 0;
       page.on('request', (r) => /\/video\//.test(new URL(r.url()).pathname) && video++);
       const res = await page.goto(base + it.url, { waitUntil: 'load' }).catch((e) => e);
