@@ -12,6 +12,18 @@ import { ratio } from './contrast.mjs';
 
 /** Участки текста поверх видимых картинок в окне (сериализуется Playwright) */
 export function probeRuns() {
+  /** Над текстом в точке — слой position: fixed | sticky, не содержащий текст (стек elementsFromPoint до самого текста) */
+  const underLayer = (/** @type {Element} */ el, /** @type {number} */ x, /** @type {number} */ y) => {
+    for (const s of document.elementsFromPoint(x, y)) {
+      if (s === el || el.contains(s) || s.contains(el)) return false;
+      for (let a = /** @type {Element | null} */ (s); a; a = a.parentElement)
+        if (/^(?:fixed|sticky)$/.test(getComputedStyle(a).position)) {
+          if (!a.contains(el)) return true;
+          break;
+        }
+    }
+    return false;
+  };
   const vh = innerHeight;
   const imgs = [...document.querySelectorAll('img')]
     .filter((i) => i.getClientRects().length && getComputedStyle(i).visibility !== 'hidden')
@@ -30,6 +42,9 @@ export function probeRuns() {
     range.selectNodeContents(n);
     for (const r of range.getClientRects()) {
       if (r.width < 4 || r.bottom < 0 || r.top > vh) continue;
+      // текст под фиксированным слоем (бар, шапка, подменю) пользователь сейчас не видит: в снимке «фон» — сам слой
+      // (просьба complex 10.11: метка ИИ T11 под MobileBar на 360 × 740)
+      if (underLayer(el, r.left + r.width / 2, Math.min(vh - 1, Math.max(0, r.top + r.height / 2)))) continue;
       const over = imgs.some((i) => {
         const w = Math.min(r.right, i.right) - Math.max(r.left, i.left);
         const h = Math.min(r.bottom, i.bottom) - Math.max(r.top, i.top);

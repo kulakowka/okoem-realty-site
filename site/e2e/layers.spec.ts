@@ -1,8 +1,12 @@
-// Нижний слой (SPEC §6.7, D88): внизу экрана один фиксированный слой — бар · cookie · превью ячейки; `dialog[open]`
-// прячет бар; на T04, T08, T09 бар виден с первой отрисовки. Слои ищем по геометрии, а не по классам зон.
-import type { Page, TestInfo } from '@playwright/test';
+// Нижний слой (SPEC §6.7, D88, 20 §20.2.7 «Видимость», 40 §40.6.4): внизу экрана один фиксированный слой — бар · cookie ·
+// превью ячейки; `dialog[open]` и фокус в текстовом поле прячут бар; на T04, T08, T09 бар виден с первой отрисовки;
+// cookie (dist-ym, verify шаг 8, QA_YM=1) встаёт в слот бара, после ответа слот — бару. Слои ищем по геометрии, а не по
+// классам зон. Тест на эталон (ревью qa r2 P1-13): запись known.json не глушит другие эталоны.
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { isOpen, need, only, presentTemplates, run, visit, type Template } from './helpers.ts';
+import { TEMPLATES, eachTemplate, exists, isOpen, need, notDelivered, only, qaSkip, run, settle, urlOf, visit } from './helpers.ts';
+
+const YM = process.env.QA_YM === '1';
 
 test.beforeEach(({}, info) => only(info, 'chromium-360', 'chromium-412', 'webkit-iphone'));
 
@@ -22,33 +26,54 @@ const bottomLayers = (page: Page) =>
     return out.map((el) => `${el.localName}${el.id ? `#${el.id}` : ''}.${[...el.classList].join('.')}`);
   });
 
-function report(info: TestInfo, bad: { e: Template; msg: string }[]) {
-  for (const b of bad.filter((x) => x.e.pending)) info.annotations.push({ type: 'warning', description: `${b.e.key} pending: ${b.msg}` });
-  expect(bad.filter((x) => !x.e.pending).map((x) => `${x.e.key} ${x.e.url}: ${x.msg}`)).toEqual([]);
+/** Бар на прокрутке (D88: виден без .cta-in-view); нет — у сданного шаблона провал */
+async function barShown(page: Page) {
+  await page.evaluate(() => scrollTo(0, 900));
+  await page.waitForTimeout(300);
+  const l = await bottomLayers(page);
+  if (!l.length) notDelivered(page.url(), 'нет бара на прокрутке (D88, 20 §20.2.7)', 'core'); // бар — каркас core
+  return l;
 }
 
-test('внизу — не больше одного фиксированного слоя (после загрузки и прокрутки)', async ({ page }, info) => {
-  const bad: { e: Template; msg: string }[] = [];
-  for (const e of await presentTemplates(page, 5_000)) {
+eachTemplate(
+  'внизу — не больше одного фиксированного слоя (после загрузки и прокрутки)',
+  async ({ page, e, bad }) => {
     await page.goto(e.url);
     for (const y of [0, 900, 2400]) {
       await page.evaluate((v) => scrollTo(0, v), y);
       await page.waitForTimeout(250);
       const l = await bottomLayers(page);
-      if (l.length > 1) bad.push({ e, msg: `y=${y}: ${l.join(' + ')}` });
+      if (l.length > 1) bad.push(`y=${y}: ${l.join(' + ')}`);
     }
-  }
-  report(info, bad);
-});
+  },
+  { timeout: 40_000 },
+);
 
 test('dialog[open] прячет бар («Написать»)', async ({ page }) => {
   await visit(page, '/');
-  await page.evaluate(() => scrollTo(0, 900));
-  await page.waitForTimeout(300);
-  test.skip(!(await bottomLayers(page)).length, 'бара нет на этой ширине');
-  await (await need(page, '[commandfor="napisat"][command="show-modal"]')).click();
+  await barShown(page);
+  await (await need(page, '[commandfor="napisat"][command="show-modal"]', { owner: 'core' })).click();
   await expect.poll(() => isOpen(page, 'napisat')).toBe(true);
   await expect.poll(() => bottomLayers(page), { message: 'бар скрыт под открытым диалогом (D88)' }).toEqual([]);
+});
+
+/** Эталоны с текстовым полем в main: форма показа, калькулятор, контакты */
+const WITH_FIELD = ['T27:zapis-na-prosmotr', 'T18:semeynaya-ipoteka', 'T27:kontakty'];
+const FIELD = 'main :is(input:is([type="text"], [type="tel"], [type="email"], [type="search"], :not([type])), textarea)';
+
+test('фокус в текстовом поле прячет бар (экранная клавиатура, 40 §40.6.4)', async ({ page }) => {
+  let found: string | undefined;
+  for (const k of WITH_FIELD) if (!found && (await exists(page, urlOf(k)))) found = k;
+  const key = found ?? notDelivered(urlOf(WITH_FIELD[0]), `нет эталона с текстовым полем (${WITH_FIELD.join(', ')})`);
+  await visit(page, key);
+  await barShown(page);
+  const field = await need(page, FIELD, 'нет текстового поля в main');
+  await field.focus();
+  await settle(page);
+  await expect.poll(() => bottomLayers(page), { message: `${key}: бар скрыт, пока фокус в поле` }).toEqual([]);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => scrollBy(0, 200));
+  await expect.poll(async () => (await bottomLayers(page)).length, { message: 'фокус ушёл — бар вернулся' }).toBe(1);
 });
 
 for (const key of ['T04:tz', 'T08:free', 'T09'])
@@ -61,7 +86,33 @@ for (const key of ['T04:tz', 'T08:free', 'T09'])
 test('T09: превью ячейки — в слоте бара, бар скрыт', async ({ page }) => {
   await visit(page, 'T09');
   await run(page, 'chess-cell');
+  await settle(page); // въезд превью (opacity) и уход бара доиграны
   const l = await bottomLayers(page);
   expect(l, 'один слой — превью').toHaveLength(1);
   expect(l[0]).toMatch(/#cell-preview/);
+});
+
+test.describe('cookie в слоте бара (dist-ym)', () => {
+  test.beforeEach(() => {
+    if (!YM) qaSkip('ym', 'cookie — только по сборке dist-ym (verify шаг 8, QA_YM=1)');
+  });
+
+  for (const key of ['T29e', 'T27:karta-sayta', 'T01'])
+    test(`${key}: до ответа — один слой cookie, после «Принять» — бар`, async ({ page }) => {
+      const e = TEMPLATES.find((x) => x.key === key)!;
+      await visit(page, e.url);
+      const cookie = page.locator('.cookie');
+      await expect(cookie, 'строка согласия при первом визите (D42)').toBeVisible({ timeout: 10_000 });
+      for (const y of [0, 900]) {
+        await page.evaluate((v) => scrollTo(0, v), y);
+        await page.waitForTimeout(300);
+        const l = await bottomLayers(page);
+        expect(l, `y=${y}: один нижний слой — cookie (40 §40.4 п. 5)`).toHaveLength(1);
+        expect(l[0]).toMatch(/cookie/);
+      }
+      await (await need(page, '.cookie button:has-text("Принять")')).click();
+      await expect(cookie).toBeHidden();
+      await page.evaluate(() => scrollBy(0, 200));
+      await expect.poll(async () => (await bottomLayers(page)).filter((x) => !/cookie/.test(x)).length, { message: 'слот — бару' }).toBe(1);
+    });
 });

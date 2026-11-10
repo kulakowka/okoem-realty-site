@@ -1,5 +1,6 @@
-// Эталоны src/data/templates.json (D98, §7.3 А6, 60 §60.15.3): ключи, выборка, гейт [templates].
+// Эталоны src/data/templates.json (D98, §7.3 А6, 60 §60.15.3): ключи, выборка, сдача, гейт [templates].
 // Запись: {t, url, variant, lcp, states?, fixture?, pending?}; pending — шаблон зона ещё не сдала (URL — план).
+// Сдача зоны (verify --zone, D112): QA_DELIVERED="T04:tz,T05" снимает pending у этих ключей и шаблонов.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,8 @@ export const TEMPLATES_FILE = fileURLToPath(new URL('../../src/data/templates.js
 /** Селекторы LCP-узла (D98 п. 3, D113): один или список через запятую */
 export const LCP = ['img[data-lcp]', 'h1', '[data-price]', '[data-disclaimer]'];
 const lcpOk = (v) => typeof v === 'string' && v.split(',').every((x) => LCP.includes(x.trim()));
+/** Состояния эталона (`states`): a11y меряет axe в каждом (e2e/a11y.spec.ts), first-screen — нет (это не 1Э) */
+export const STATE_IDS = ['filters-open', 'tab-floor', 'tab-genplan'];
 
 /** @typedef {{ t: string, url: string, variant: string, lcp: string, states?: string[], fixture?: string, pending?: boolean }} TemplateEntry */
 /** @typedef {TemplateEntry & { key: string }} Template */
@@ -25,13 +28,14 @@ export function loadTemplates(list = JSON.parse(readFileSync(TEMPLATES_FILE, 'ut
 }
 
 /**
- * Выборка по спискам `T08`, `T27:kontakty`, `all`; неизвестный ключ — ошибка
+ * Выборка по спискам `T08`, `T27:kontakty`, `all`; пустой список — ни одного (у зоны нет эталонов), все — только `all`;
+ * неизвестный ключ — ошибка
  * @param {Template[]} entries
  * @param {readonly string[]} specs
  * @returns {Template[]}
  */
 export function selectTemplates(entries, specs) {
-  if (!specs.length || specs.includes('all')) return entries;
+  if (specs.includes('all')) return entries;
   const out = new Set();
   for (const s of specs) {
     const hit = entries.filter((e) => e.key === s || e.t === s || `${e.t}:${e.variant}` === s);
@@ -53,7 +57,56 @@ export function distFile(dist, url) {
 
 /** Шаблон URL по routes.ts; `T15q` — заход с `?`, сверяется без суффикса */
 export const templateOf = (/** @type {string} */ url) => match(url)?.route.t ?? null;
-const base = (/** @type {string} */ t) => t.replace(/q$/, '');
+/** Шаблон без суффикса захода с `?` (`T15q` → `T15`): бюджеты, routes.ts */
+export const base = (/** @type {string} */ t) => t.replace(/q$/, '');
+
+/**
+ * Сданные эталоны: QA_DELIVERED="T04:tz,T05" снимает pending у этих ключей и шаблонов — их провалы становятся ошибками
+ * @template {Template} E
+ * @param {E[]} entries
+ * @returns {E[]}
+ */
+export function delivered(entries, env = process.env) {
+  const keys = new Set(
+    (env.QA_DELIVERED ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+  return keys.size
+    ? entries.map((e) => (keys.has(e.key) || keys.has(e.t) || keys.has(`${e.t}:${e.variant}`) ? { ...e, pending: false } : e))
+    : entries;
+}
+
+const ZONES_FILE = fileURLToPath(new URL('../zones.json', import.meta.url));
+/**
+ * Зона сдала все свои эталоны (zones.json `templates`, с учётом QA_DELIVERED): её острова и хуки на чужих страницах —
+ * уже не заглушки core; зона без эталонов — сдана
+ * @param {string} zone
+ * @param {readonly Template[]} entries — после delivered()
+ */
+let zonesCache = /** @type {Record<string, { templates?: string[] }> | null} */ (null);
+export function zoneDone(zone, entries) {
+  zonesCache ??= JSON.parse(readFileSync(ZONES_FILE, 'utf8'));
+  const z = zonesCache?.[zone];
+  const own = new Set(z?.templates ?? []);
+  return entries.filter((e) => own.has(e.key) || own.has(e.t) || own.has(`${e.t}:${e.variant}`)).every((e) => !e.pending);
+}
+
+/**
+ * Ждёт ли страница сдачи: эталон с этим URL (путь + query) — по нему; иначе по шаблону routes.ts — pending любой его
+ * записи (T27: варианты разных зон). URL вне эталонов и шаблонов — сдан (строго: пропуска нет)
+ * @param {readonly Template[]} entries
+ * @param {string} url путь или путь?query
+ */
+export function pendingAt(entries, url) {
+  const [path, query = ''] = url.split('#')[0].split('?');
+  const exact = entries.find((e) => e.url === (query ? `${path}?${query}` : path));
+  if (exact) return !!exact.pending;
+  const t = templateOf(path);
+  const same = t ? entries.filter((e) => base(e.t) === t) : [];
+  return same.some((e) => e.pending);
+}
 
 /**
  * Гейт [templates] (60 §60.15.3): схема записи, match(url).t = t, URL есть в dist.
@@ -70,13 +123,15 @@ export function checkTemplates(entries, dist) {
     const at = `${e.key} ${e.url}`;
     if (!/^T\d{2}[a-z]?$/.test(e.t) || !e.url?.startsWith('/') || !e.variant) errors.push(`[templates] ${at}: схема записи`);
     if (!lcpOk(e.lcp)) errors.push(`[templates] ${at}: lcp «${e.lcp}» вне ${LCP.join(' · ')}`);
+    for (const st of e.states ?? [])
+      if (!STATE_IDS.includes(st)) errors.push(`[templates] ${at}: состояние «${st}» вне ${STATE_IDS.join(' · ')}`);
     if (urls.has(e.url)) errors.push(`[templates] ${at}: URL повторяется`);
     urls.add(e.url);
     const t = templateOf(e.url);
     if (t !== base(e.t)) errors.push(`[templates] ${at}: match(url).t = ${t ?? '—'}`);
     if (!dist) continue;
     const has = existsSync(distFile(dist, e.url));
-    if (!has && !e.pending) errors.push(`[templates] ${at}: нет в dist`);
+    if (!has && !e.pending) errors.push(`[templates] ${at}: сдан, нет в dist`);
     if (has && e.pending) warnings.push(`[templates] ${at}: страница есть — снять pending после сдачи зоны`);
   }
   return { errors, warnings };
