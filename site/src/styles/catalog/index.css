@@ -150,7 +150,9 @@
     vertical-align: 0.05em;
   }
   @media (prefers-reduced-motion: no-preference) {
-    .cat-results.is-live > * {
+    /* только новые карточки клиента по вводу (.is-in): SSR-карточки и перерисовка без ввода (заход с «?», возврат) —
+       без анимации, в 1Э без ввода анимаций нет (D98 п. 4, [motion-1e]); «Ещё» не перезапускает fade у прежних */
+    .cat-results > .is-in {
       animation: cat-fade var(--dur-2) var(--ease-out) both;
     }
   }
@@ -265,6 +267,11 @@
     transition:
       background-color var(--dur-1) var(--ease-out),
       color var(--dur-1) var(--ease-out);
+  }
+  /* перерисовка без ввода (заход с «?») — инверсия кнопок и чипы «Применённые» без перехода: в 1Э без ввода анимаций
+     нет (D98 п. 4, [motion-1e]) */
+  .flt.is-still :is(.flt-bar__btn, .flt-x) {
+    transition: none;
   }
   .flt-bar__btn svg {
     inline-size: 16px;
@@ -593,6 +600,10 @@
   }
   /* «Показать 236 квартир» сжимается: кнопка — inline-flex из двух частей (текст и число), переносится между ними,
      иначе min-content подвала раздвигает шторку шире экрана на 320 (ревью r1 design P1-3) */
+  /* цель касания кнопки ≥ 48 (D102): «Сбросить» — текстовая кнопка, но высотой с «Показать» */
+  .flt-sheet__foot .flt-reset {
+    min-block-size: var(--control-tap);
+  }
   .flt-sheet__foot .flt-show {
     flex: 1;
     flex-wrap: wrap;

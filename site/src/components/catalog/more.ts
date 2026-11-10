@@ -42,13 +42,15 @@ async function step(root: LotFilter, upto?: number) {
   // возврат без bfcache: позиция до дорисовки — её сравнит restoreY (чанк только на этом пути)
   const back = upto ? await import('./back') : null;
   const before = back?.markY();
-  list.classList.add('is-live');
   for (let k = from; k < to; k += PAGE) {
     if (k > from) await yieldToMain();
     const frag = document.createDocumentFragment();
     for (const i of cfg.o.slice(k, Math.min(to, k + PAGE))) {
       const it = data.items[i];
-      if (it) frag.append(cardNode(tpl, data.c, it, cfg, pressed));
+      if (!it) continue;
+      const li = cardNode(tpl, data.c, it, cfg, pressed);
+      if (!upto) li.classList.add('is-in'); // fade — пачке по клику, не дорисовке возврата
+      frag.append(li);
     }
     list.append(frag);
   }

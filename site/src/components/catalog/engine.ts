@@ -211,7 +211,14 @@ export function start(root: LotFilter) {
     // уход с посадочной из записи шторки — replace: «назад» ведёт на посадочную, а не на её копию
     if (to) return location.replace(to);
     pushed = false;
+    // «назад» по записи шторки браузер завершает возвратом прокрутки к месту открытия — фокус и прокрутка к «Найдено»
+    // после неё, иначе страница уезжала обратно наверх (D91 п. 2); popstate может не прийти — страховка 400 мс
+    const popped = new Promise<void>((r) => {
+      addEventListener('popstate', () => r(), { once: true });
+      setTimeout(r, 400);
+    });
     history.back(); // запись шторки; URL выдачи вернёт popstate ниже
+    await popped;
     void apply(true);
   });
   addEventListener('popstate', () => {

@@ -2,7 +2,7 @@
 // Блок T26 «Машино-места и кладовые» (20 §20.18, 30 §30.9.3, D25): карточка на ЖК — агрегаты очередей parking()/
 // storage() data: «{free} из {count} в продаже, {priceFrom}–{priceTo} ₽ с НДС» · «Кладовые: {free}, от {priceFrom} ₽
 // с НДС» · чип акции oy-parking-30 у машино-мест (ссылка на правила, data-end, 70 §70.6.3) · Dz ЖК · [Получить список]
-// → #zayavka. Плиты стопкой: < 64em — карточка, ≥ 64em — строка «ЖК · места · кладовые · заявка» (5 ЖК без сирот).
+// → #zayavka (Dp — в hero страницы: LCP-узел на узких, ревью r2 spec P2-7). Плиты стопкой: < 64em — карточка, ≥ 64em — строка «ЖК · места · кладовые · заявка» (5 ЖК без сирот).
 // presale (ВЛ = vl-1, D82) — только «Со старта продаж: {count} машино-мест и {n} кладовых», без цен и заявки.
 import { activeOffers, parking, storage } from '~/lib/catalog/indexes';
 import { promoChip } from '~/lib/catalog/status';
@@ -12,7 +12,6 @@ import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import { ZHK, queuesOf } from '../layout/chrome-data';
-import Disclaimer from '../ui/Disclaimer.astro';
 import QueueDz from './QueueDz.astro';
 import Icon from '../ui/Icon.astro';
 import { hasIcon } from '../ui/icons';
@@ -117,7 +116,7 @@ const ctx = (name: string, id: string) => JSON.stringify({ zhk: id, label: `Ма
             {/* [Получить список] — последней строкой плиты: у всех плит на одной линии */}
             {!c.presale && (
               <a
-                class="btn btn--secondary btn--s park__cta"
+                class="btn btn--secondary park__cta"
                 href="#zayavka"
                 data-place="parking"
                 data-ctx={ctx(c.z.name, c.z.id)}
@@ -130,8 +129,5 @@ const ctx = (name: string, id: string) => JSON.stringify({ zhk: id, label: `Ма
         </li>
       ))}
     </ul>
-    <div class="cat-sec__legal">
-      <Disclaimer kind="price" variant="short" />
-    </div>
   </div>
 </section>

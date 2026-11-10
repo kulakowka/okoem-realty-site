@@ -3,13 +3,17 @@
 const pristine = new WeakMap<Element, Element>();
 /**
  * Строки Dz (QueueDz) — только очередей `live` (20 §20.8.3: клиент только удаляет строки); пусто — все строки SSR.
- * Строки снимаются с копии исходного Dz: при расширении выдачи вернутся. Возвращает новый узел Dz.
+ * Строки снимаются с копии исходного Dz (при расширении выдачи вернутся), узел Dz — тот же: на T15q он LCP-узел, и
+ * замена узла давала «LCP-узел удалён из DOM» ([lcp], ревью r2). Возвращает этот же узел.
  */
 export function pruneDz(p: Element, live: ReadonlySet<string>): Element {
-  if (!p.querySelector('.dz-i')) return p;
-  const proto = pristine.get(p) ?? p.cloneNode(true);
+  let proto = pristine.get(p);
+  if (!proto) {
+    if (!p.querySelector('.dz-i')) return p;
+    proto = p.cloneNode(true) as Element;
+    pristine.set(p, proto);
+  }
   const d = proto.cloneNode(true) as HTMLElement;
-  pristine.set(d, proto as Element);
   const qs = (el: HTMLElement) => (el.dataset.queues ?? '').split(' ');
   if (live.size) for (const i of d.querySelectorAll<HTMLElement>('.dz-i')) if (!qs(i).some((q) => live.has(q))) i.remove();
   const keep: string[] = [];
@@ -25,7 +29,7 @@ export function pruneDz(p: Element, live: ReadonlySet<string>): Element {
   }
   const head = d.querySelector('.dz-g')?.firstChild as Text | null;
   if (head) head.data = head.data.trimStart();
-  d.dataset.queues = keep.join(' ');
-  p.replaceWith(d);
-  return d;
+  p.replaceChildren(...d.childNodes);
+  (p as HTMLElement).dataset.queues = keep.join(' ');
+  return p;
 }

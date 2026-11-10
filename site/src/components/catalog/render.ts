@@ -34,7 +34,6 @@ export async function render(c: Ctx, append = false, auto = false) {
   const before = back?.markY();
   if (!append) list.replaceChildren();
   c.rendered = c.url();
-  list.classList.add('is-live');
   const tpl = root.querySelector('#tpl-lot-tile') as HTMLTemplateElement;
   const pressed = { fav: listIds('fav.v1'), cmp: listIds('cmp.v1') };
   const from = append ? list.querySelectorAll('.cat-results__li').length : 0;
@@ -42,7 +41,11 @@ export async function render(c: Ctx, append = false, auto = false) {
   for (let k = from; k < to; k += PAGE) {
     if (k > from) await yieldToMain();
     const frag = document.createDocumentFragment();
-    for (const it of all.slice(k, Math.min(to, k + PAGE))) frag.append(cardNode(tpl, c.data.c, it, c.cfg, pressed));
+    for (const it of all.slice(k, Math.min(to, k + PAGE))) {
+      const li = cardNode(tpl, c.data.c, it, c.cfg, pressed);
+      if (!auto) li.classList.add('is-in'); // fade — только карточкам по вводу (40 §40.7.1)
+      frag.append(li);
+    }
     list.append(frag);
   }
   if (quiz) {
@@ -67,7 +70,7 @@ export async function render(c: Ctx, append = false, auto = false) {
     emptyState(c);
     c.param('empty_result', { q: c.url() });
   }
-  chips(c);
+  chips(c, auto);
   dz(c, auto, all);
   // «Ещё 2 таунхауса — в ЖК …» — про выдачу SSR; с фильтрами (ЖК, комнаты…) подсказка уже не о ней
   const th = root.querySelector<HTMLElement>('.flt-th');
@@ -101,8 +104,13 @@ export function focusFirst(list: HTMLElement, from: number) {
 }
 
 // ── «Применённые», полоса, «Пусто» ──
-function chips(c: Ctx) {
+/** auto (без ввода, T15q): инверсия кнопок полосы и чипы — без перехода, в 1Э анимаций без ввода нет (D98 п. 4) */
+function chips(c: Ctx, auto = false) {
   const root = c.root;
+  if (auto) {
+    root.classList.add('is-still');
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('is-still')));
+  }
   const groups = c.u?.activeGroups(c.s, c.cfg.p) ?? [];
   const applied = root.querySelector('.flt-applied') as HTMLElement;
   const x = root.querySelector('#tpl-flt-x') as HTMLTemplateElement;
@@ -190,8 +198,8 @@ function dz(c: Ctx, auto: boolean, all: readonly { id: string }[] = c.results())
     }
     return;
   }
-  // высоту держит сам абзац Dz (новый узел pruneDz): Dp рядом с ним и блоки ниже не сдвигаются
+  // высоту держит сам абзац Dz (узел тот же — LCP-узел T15q): Dp рядом с ним и блоки ниже не сдвигаются до ввода
   const h = p.getBoundingClientRect().height;
-  const d = pruneDz(p, new Set(all.map((it) => c.cfg.q[buildingOf(it.id)] ?? ''))) as HTMLElement;
-  if (auto) d.style.minBlockSize = `${h}px`;
+  pruneDz(p, new Set(all.map((it) => c.cfg.q[buildingOf(it.id)] ?? '')));
+  p.style.minBlockSize = auto ? `${h}px` : '';
 }
