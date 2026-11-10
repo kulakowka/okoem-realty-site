@@ -9,7 +9,7 @@
 | Проверка                                                                   | Итог                                                                                                                                                                               |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `astro check` · vitest                                                     | ✅ 0 · 0 · 0 (381 файл); весь набор 1 982 ✓ · 3 skip (83 файла), зоны — 68                                                                                                         |
-| `zone-guard lot` · prettier · stylelint · `lint-styles` · `[contract]` src | ✅ чисто (57 файлов, меток TODO 14, ждут зону 0)                                                                                                                                   |
+| `zone-guard lot` · prettier · stylelint · `lint-styles` · `[contract]` src | ✅ чисто (57 файлов, меток TODO 13, ждут зону 0)                                                                                                                                   |
 | Сборка зоны (open)                                                         | ✅ 745 страниц                                                                                                                                                                     |
 | `budget`                                                                   | ✅ ошибок 0; T08 инлайн-CSS ≤ 9 169 Б (≤ 9 216), T09 HTML ≤ 21,9 КБ, DOM ≤ 1 230; T10 ≤ 21,5 КБ, DOM ≤ 971; △ T07 `vl taunhaus-284m` 25,6 > 25 КБ (предупреждение D76)             |
 | `uniqueness`                                                               | ✅ ошибок 0, минимум 0,41 (`vl taunhaus-196m` × `284m`)                                                                                                                            |
@@ -27,12 +27,16 @@
 - **1Э десктопа T07, T08 (`first-screen [cta]`):** ≥ 64em ◀ — сразу под ценой, Dz + Dp и ↗ 🖨 — под ним (CSS `order`; в DOM Dz сразу после цены — D89 п. 7, `[dz]` ✓; мобайл — порядок 20 §20.10.1). Подпись «Сообщить, если освободится» ≥ 37.5em — строкой.
 - **Остров шахматки:** `visible` + `data-media="(pointer: coarse)"` (предложение core r1) проверен — `inp` `chess-cell` ✓ без прогрева, но `[contract]` по dist (таблица §7.3 Ж: `intent`) — 12 ошибок; оставлен `intent`, решение — у ядра (просьба core).
 
+**accept `0e60ebe` (10.11, 2 ч 41 мин): ❌ красный — 7 гейтов, все чужие.** Свои шаги 1–3 ✅: `check` 0/0/0, `lint` (известных 6 core), `contrast`, `lint-styles`, `lint-content --src`, `unit` 1 982 / 1 985, `zone-guard` (57 файлов), `[contract]` src и dist, сборка 745 страниц; `budget`, `uniqueness`, `url-lock`, `media`, `feeds-assert`, `pdf-check` — без ошибок. Браузерные гейты (шаг 6) accept после красного шага 4 не запускает — они прогнаны отдельно (`verify --zone lot --dist .builds/lot --only overflow-360,layout,transfer,inp,glyphs,lh`, таблица выше; `inp` ✅ — с островом `visible`, на `intent` — холодный тап, см. ниже). `ad-area` в `main` обходит все 717 страниц с `section[data-ad]` × 5 ширин × 3 состояния — 9 417 с, 12 906 ошибок «`.ad-warn` уже секции», все — заглушка `<Raschet>` buy.
+
 ### Красное в verify по `.builds/lot` — чужое (`main` на 10.11)
 
 - `seo-assert` (core, исправлено в `zone/core` r1): 670 `[canonical]` у T08/T08t (Head — self, не `Pub.canonical`), 670 `[schema-req]` WebPage, 57 `[price-sync]` студий.
 - `lint-ads` (6 899): `[data-price]` без `data-queue` — заглушки `LotCard compact` (catalog: очередь на `article`) и `ZhkCard` (complex); `[ad-dom]` — заглушка `<Raschet>` (buy); «цена в `nav`» — бар (qa-gates r1 в ветке).
 - `ad-area` (по всем 717 страницам с `section[data-ad]` — ≈ 11 500 загрузок, > 1,5 ч): по эталонам T07/T08/T08t — «`.ad-warn` уже секции» на 768/1280/1440 — заглушка `<Raschet>` buy.
 - `link-graph` 9: `/karta-sayta/`, `/404.html` → страницы других зон, которых нет в сборке.
+- `html-validate`: 742 — все `popover` без значения в подменю ЖК (`SubNav` core, в r1 — `auto`); в verify гейт падает раньше — «Unterminated string in JSON»: вывод html-validate > 64 КБ режется в пайпе (qa: писать отчёт в файл, как `budget`).
+- `iptc` 244 (кадры media без XMP `trainedAlgorithmicMedia`), `lint-content` 4 (`/404.html`, `llms.txt` — core; `og.config.mjs` — media).
 - `layout [hyphen]` 40: «№ 50-00-000101-2022» в `p.disclaimer` (типограф `<Disclaimer>` core).
 - e2e (8 спеков, 98 ✓ · 15 ✗): `chess.spec`/`a11y` `main` этапа 2 ждут превью от Enter и мыши на 1440 (20 §20.11 — переход на лот; в `zone/qa` r1 исправлено); касание на холодной странице без прогрева — до решения ядра по острову; `legal/print.spec` 1440 — `.demo-bar` в печати (core).
 
@@ -245,3 +249,5 @@ DEV_PORT=4311 npm run dev                                             # витр
 - **10.11 — qa-gates r1/r2:** бар — ✅ (их правка); `[must-link]` похожих ТХ ✅ (3 из 3); canonical — Head core; PDF `/files/dokumenty/**` — после влития data в сборке есть.
 - **10.11 — plans r1/r2:** `reserved` на T10 ✅; фраза D10 vl-2 — в списке (и в SVG plans); роза — вызов не менялся; путь к ТХ ВЛ — строки планировок ТХ ✅; панель «Генплан» T08 — поле 16 ✅; `label-content-name-mismatch` `.plan-fl > a` — у plans (`FloorScheme`).
 - **10.11 — convert, catalog:** к сведению (формы T08 — контракт кнопок прежний; query шахматки и первый клик по чипу — исполнено).
+
+- accept 2026-11-10 15:07 · `0e60ebe` · verify --zone lot: ❌ красный (dist-report/verify.md)
