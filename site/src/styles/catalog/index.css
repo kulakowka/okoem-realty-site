@@ -1657,6 +1657,17 @@
     font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
     font-variant-numeric: lining-nums;
   }
+  /* < 600 число — своей строкой над подписью («290» / «из 490 в продаже»): строка не крупнее H1, и LCP-узел на
+     320–375 — H1, а не число первой плиты (D113, ревью r2 spec P2-7) */
+  @media (width < 37.5em) {
+    .park__big {
+      display: block;
+    }
+    :is(.comm__zk-h, .park__h) {
+      font-size: 1.25rem;
+      line-height: 1.5rem;
+    }
+  }
   /* первый блок под Text hero на узком — заголовок не крупнее H1 (LCP — h1 или Dz, D113; ревью r2 spec P2-7) */
   @media (width < 37.5em) {
     :is(.comm, .park) .cat-sec__h {
