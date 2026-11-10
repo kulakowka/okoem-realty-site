@@ -3,11 +3,13 @@
 // вместо двух строк — где влезает; номер уменьшается в тесном помещении; роза — игла с «С» над остриём.
 import { describe, expect, it } from 'vitest';
 import type { PlanFile, PlanGeometry } from '../../types/catalog.ts';
-import { largestRect, rectH, rectInside, rectsOverlap, rectW } from './geometry.ts';
+import { bbox, largestRect, rectH, rectInside, rectsOverlap, rectW } from './geometry.ts';
 import { planIds, readPlan } from './files.ts';
-import { layoutLabels, markerMin, PAD_PX, scaleBox, showClass } from './labels.ts';
+import { layoutLabels, markerMin, outdoorId, PAD_PX, scaleBox, showClass } from './labels.ts';
 import { inlineLabels, renderPlan, roseBox, ROSE } from './render.ts';
-import { inlineFs, LABEL_PX, PLAN_K } from './scale.ts';
+import { LABEL_PX, PLAN_K, PLAN_K_FROM, planFs, viewLevel } from './scale.ts';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { swingRects } from './walls.ts';
 
 const plan = (id: string) => readPlan(id) as PlanFile;
@@ -15,9 +17,9 @@ const levels = planIds().flatMap((id) => plan(id).levels.map((g) => [id, g.level
 
 describe.each(levels)('подписи %s, уровень %i', (id, level) => {
   const f = plan(id);
-  const g = f.levels.find((x) => x.level === level) as PlanGeometry;
+  const g = viewLevel(f.levels.find((x) => x.level === level) as PlanGeometry).g;
   const lab = inlineLabels(f, level);
-  const scale = LABEL_PX / inlineFs(g);
+  const scale = LABEL_PX / planFs(f.levels);
   it('диапазоны видимости подряд, у помещения при каждом k — один элемент или «без подписи»', () => {
     const els = [...lab.labels, ...lab.markers, ...lab.bare];
     for (const e of els) expect(() => showClass(e.show)).not.toThrow();
@@ -35,8 +37,10 @@ describe.each(levels)('подписи %s, уровень %i', (id, level) => {
       PLAN_K.forEach((k, bit) => {
         if (!(l.show & (1 << bit))) return;
         const box = scaleBox(l.box, k, l.origin);
-        const room = g.rooms.find((r) => r.id === l.room) as PlanGeometry['rooms'][number];
-        expect(rectInside(box, largestRect(room.poly), 1), `${l.room} k=${k}`).toBe(true);
+        const room = g.rooms.find((r) => r.id === l.room);
+        const out = (g.outdoor ?? []).find((_, i) => outdoorId(i) === l.room);
+        const area = room ? largestRect(room.poly) : bbox((out as NonNullable<typeof out>).poly);
+        expect(rectInside(box, area, 1), `${l.room} k=${k}`).toBe(true);
         expect(swings.some((z) => rectsOverlap(z, box))).toBe(false);
       });
   });
@@ -78,12 +82,14 @@ describe('подписи: правила вариантов', () => {
   });
   const scale = 0.03; // px на мм: «Кухня-гостиная» 12 px ≈ 3 000 мм
   const fs = LABEL_PX / scale;
+  const bitOf = (k: number) => 1 << PLAN_K.indexOf(k as never);
   it('две строки при k = 1, одна строка при 0,45, если влезает (D110 п. 4)', () => {
     const lab = layoutLabels(room(3000, 3000), { fs, scale });
     const one = lab.labels.find((l) => l.lines.length === 1);
     const two = lab.labels.find((l) => l.lines.length === 2);
-    expect(two?.show).toBe(1);
-    expect(one && one.show & 4).toBeTruthy();
+    expect(two && two.show & bitOf(1)).toBeTruthy();
+    expect(two && two.show & bitOf(0.62)).toBeFalsy();
+    expect(one && one.show & bitOf(0.45)).toBeTruthy();
     expect(lab.markers).toEqual([]);
   });
   it('подпись обходит квадрат открывания двери, не влезает — номер', () => {
@@ -92,7 +98,7 @@ describe('подписи: правила вариантов', () => {
     const sw = swingRects(g)[0];
     for (const l of lab.labels) expect(rectsOverlap(scaleBox(l.box, 1, l.origin), sw as never)).toBe(false);
     const tiny = layoutLabels(room(1300, 1300), { fs, scale });
-    expect(tiny.labels.filter((l) => l.show & 1)).toEqual([]);
+    expect(tiny.labels.filter((l) => l.show & bitOf(1))).toEqual([]);
     expect(tiny.markers[0]?.show).toBeDefined();
   });
   it('поле 2 px вмещает подложку', () => {
@@ -101,6 +107,24 @@ describe('подписи: правила вариантов', () => {
     const l = lab.labels[0];
     expect(l && rectW(l.box) * scale).toBeGreaterThan(2 * PAD_PX);
     expect(l && rectH(l.box) * scale).toBeGreaterThan(2 * PAD_PX);
+  });
+});
+
+describe('диапазоны видимости (ревью plans r1 P2-3)', () => {
+  it('классы plan-v-* по битам подряд: x · n · m · w', () => {
+    expect(showClass(1)).toBe('plan-v-x');
+    expect(showClass(6)).toBe('plan-v-nm');
+    expect(showClass(12)).toBe('plan-v-mw');
+    expect(showClass(15)).toBe('');
+    expect(() => showClass(5)).toThrow();
+  });
+  it('plan.css: --plan-k по порогам PLAN_K_FROM; каждый класс скрыт вне своих диапазонов', () => {
+    const css = readFileSync(fileURLToPath(new URL('../../styles/plans/critical/plan.css', import.meta.url)), 'utf8');
+    PLAN_K_FROM.slice(1).forEach((from, i) => {
+      const block = css.split(`@container plan (min-width: ${from}px) {`)[1]?.split('\n  }\n')[0] ?? '';
+      expect(block, `${from}`).toContain(`--plan-k: ${PLAN_K[i + 1]};`);
+    });
+    expect(css).toContain(`--plan-k: ${PLAN_K[0]};`);
   });
 });
 

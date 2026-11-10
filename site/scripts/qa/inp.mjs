@@ -4,20 +4,23 @@
 //   · Chrome stable 412 × 823 touch DPR 1,75, CPU × 4 (CDP); замер — Event Timing и LoAF (qa/inp-lib.mjs observers);
 //     web-vitals attribution (addInitScript, bypassCSP — только здесь) — отдельным прогоном у провалившегося сценария:
 //     его наблюдатели под CPU × 4 сами удлиняют кадр взаимодействия (тривиальный клик 56 → 128 мс);
-//   · сценарии с полем inp в e2e/scenarios.ts: filter-open, chip-2k, show-n, more-24 (T15), chess-cell (T09),
-//     calc-slider (T18), plan-open (T08); pre — без замера; окно — от act() до +1 с, ответ UI (ready) — после окна;
+//   · сценарии с полем inp в e2e/scenarios.ts: filter-open, chip-2k, show-n, more-24 (T15), chess-cell (T09k — ТЗ К4,
+//     самая тяжёлая), calc-slider (T18), plan-open (T08); pre и warm (прогрев острова) — без замера; окно — от act()
+//     до +1 с, ответ UI (ready) — после окна;
 //   · scroll:T01, scroll:T03:tz, scroll:T15 — LoAF на прокрутке до футера (400 px / 100 мс);
-//   · медиана × runs; нет страницы или элемента — пропуск (шаблон не сдан); эталон pending — предупреждения;
+//   · медиана × runs; нет страницы или элемента: эталон pending — пропуск (шаблон не сдан), сдан — ошибка [scenario];
+//     эталон pending — предупреждения;
 //   · --url — мерить сценарии на другом URL (зона проверяет свою страницу до записи в templates.json);
 //   · один замерный Chrome на машину — qa/lock.mjs (как LH).
 // --json: {errors[], warnings[], rows[]}; код 1 — есть ошибки.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { args, context, launch, line, targets, writeReport } from './cli.mjs';
+import { args, context, launch, line, seed, targets, writeReport } from './cli.mjs';
 import { judge, observers, RUNS, windowInp, windowLoaf } from './inp-lib.mjs';
 import { acquireLock, releaseLock } from './lock.mjs';
-import { prepare, SCENARIOS, ScenarioSkip } from '../../e2e/scenarios.ts';
+import { delivered, loadTemplates, zoneDone } from './templates.mjs';
+import { prepare, SCENARIOS, ScenarioSkip, warmUp } from '../../e2e/scenarios.ts';
 
 const require = createRequire(import.meta.url);
 // IIFE рядом с CJS-сборкой (путь dist/ закрыт полем exports пакета); init-скрипт Playwright исполняется в своей
@@ -60,6 +63,7 @@ async function once(browser, { it, s }, vitals = false) {
   if (vitals) await ctx.addInitScript({ content: WEB_VITALS });
   await ctx.addInitScript(observers);
   const page = await ctx.newPage();
+  await seed(page, it); // фикстура эталона (T29)
   try {
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -67,6 +71,7 @@ async function once(browser, { it, s }, vitals = false) {
     if (!res || res.status() >= 400) throw new ScenarioSkip(`${it.url} → ${res?.status()}`);
     await page.waitForTimeout(3000); // L2 и острова по idle (D46)
     if (s) await prepare(page, s);
+    if (s) await warmUp(page, s); // остров определён: меряем его ответ, а не нативный контрол (ревью buy r1 perf)
     await page.waitForTimeout(300);
     const t0 = await page.evaluate(() => performance.now());
     /** @type {import('../../e2e/scenarios.ts').Ready | null} */
@@ -97,6 +102,7 @@ async function once(browser, { it, s }, vitals = false) {
 const errors = [];
 const warnings = [];
 const rows = [];
+const entries = delivered(loadTemplates()); // сдача зон хуков (QA_DELIVERED)
 await acquireLock();
 const browser = await launch();
 try {
@@ -112,8 +118,11 @@ try {
         else ((job.it.pending ? warnings : errors).push(`[inp] ${tag}: ${String(e).split('\n')[0]}`), (skip = 'ошибка'));
       }
     if (skip) {
+      // нет страницы или хука у сданного эталона — ошибка, а не тихий пропуск (ревью qa r1 P0-1)
+      const waits = job.it.pending || (!!job.s && !zoneDone(job.s.owner, entries));
+      if (skip !== 'ошибка' && !waits) errors.push(`[scenario] ${tag}: хук не найден — ${skip}`);
       rows.push({ id: job.id, key: job.it.key, url: job.it.url, skip });
-      line('warn', `${tag} — пропуск: ${skip}`);
+      line(waits || skip === 'ошибка' ? 'warn' : 'fail', `${tag} — ${waits ? 'пропуск' : 'ошибка'}: ${skip}`);
       continue;
     }
     const j = judge(job.id, done, { inp: !!job.s });

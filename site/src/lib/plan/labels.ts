@@ -1,23 +1,23 @@
 // Подписи помещений (30 §30.14.1, D90, D110 п. 4): только название, Onest 500, в наибольшем прямоугольнике
-// помещения. Для каждого --plan-k (1 · 0,62 · 0,45) — лучшая форма: строка → две строки по дефису или пробелу
+// помещения. Для каждого --plan-k (1,16 · 1 · 0,62 · 0,45) — лучшая форма: строка → две строки по дефису или пробелу
 // («Кухня-» / «гостиная») → номер 600 в круге 20 px (строка — в HTML-экспликации). Форма «влезает», если её блок
 // с полем и подложкой стоит внутри помещения и не заходит в квадраты открывания дверей (ревью фундамента P2-15);
 // мебель — мягкое препятствие (подложка перекрывает её линии). Стала доступна лучшая форма при меньшем k — новый
 // элемент со своим диапазоном видимости `show`, прежний в этом диапазоне скрыт (CSS — plan.css, классы plan-v-*).
 // Метрики — TTF через fontkit (D75): решение одинаково на сборке, в тесте и в PNG.
 import type { PlanGeometry } from '../../types/catalog.ts';
-import { inflate, largestRect, rectCenter, rectH, rectsOverlap, rectW, type Rect } from './geometry.ts';
+import { bbox, inflate, largestRect, rectCenter, rectH, rectsOverlap, rectW, type Rect } from './geometry.ts';
 import { measure } from './fonts.ts';
 import { symbolRect } from './symbols.ts';
 import { swingRects } from './walls.ts';
 import { PLAN_K } from './scale.ts';
 
 /**
- * Диапазоны контейнера, где элемент виден: бит i — PLAN_K[i] (1 — < 480 px, 2 — 480–719, 4 — ≥ 720).
- * Подряд идущие биты: 1, 3, 7, 2, 6, 4.
+ * Диапазоны контейнера, где элемент виден: бит i — PLAN_K[i] (1 — < 290 px, 2 — 290–479, 4 — 480–719, 8 — ≥ 720).
+ * Биты идут подряд (1, 3, 7, 15, 2, 6, 14, 4, 12, 8).
  */
 export type Show = number;
-export const SHOW_ALL: Show = 7;
+export const SHOW_ALL: Show = (1 << PLAN_K.length) - 1;
 /** Поле вокруг строки, px (30 §30.14.1) */
 export const PAD_PX = 2;
 /** Половина подложки подписи: stroke-width 3 px, non-scaling (plan.css) */
@@ -76,7 +76,18 @@ export interface LabelOptions {
    * не влезла и так — подписи нет. Инлайн — номер в круге (30 §30.14.1), варианты по --plan-k.
    */
   fallback?: 'marker' | 'fit';
+  /** названия наружного по типу — подпись на штриховке (OUTDOOR_NAME); нет — наружное без подписи */
+  outdoorNames?: Readonly<Partial<Record<OutdoorType, string>>>;
 }
+
+type OutdoorType = NonNullable<PlanGeometry['outdoor']>[number]['type'];
+/** Название наружного на плане — как строка экспликации lot */
+export const OUTDOOR_NAME: Readonly<Record<OutdoorType, string>> = {
+  loggia: 'Лоджия',
+  balcony: 'Балкон',
+  terrace: 'Терраса',
+  garden: 'Сад',
+};
 
 /** Прямоугольник строки и базовая линия: центр прописных — в cy, блок — от верха прописных до нижних выносных */
 export function textBox(text: string, fs: number, cx: number, cy: number, weight: 500 | 600 = 500): { box: Rect; base: number } {
@@ -162,7 +173,7 @@ function pick(forms: readonly Form[], area: Rect, k: number, pad: number, hard: 
     const bw = (w + 2 * pad) * k;
     const bh = (h + 2 * pad) * k;
     if (bw > rectW(area) || bh > rectH(area)) continue;
-    const spot = bestSpot(area, bw, bh, hard, soft);
+    const spot = bestSpot(area, bw, bh, hard, soft, k);
     if (spot.hard === 0) return { f, rank, spot, k };
   }
   return null;
@@ -204,7 +215,8 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
     // 20 px, в тесном помещении — меньше (до 14 px, у двузначного — 18 px); не влез и такой — без подписи при этом k
     const fs = forms(o.fs, false);
     const side = Math.min(rectW(area), rectH(area));
-    type El = { kind: 'label'; p: Pick; show: Show } | { kind: 'marker'; r: number; show: Show } | { kind: 'none'; show: Show };
+    // у номера k — наибольший в его диапазоне (тот, при котором он появился): место — под круг 2r·k
+    type El = { kind: 'label'; p: Pick; show: Show } | { kind: 'marker'; r: number; k: number; show: Show } | { kind: 'none'; show: Show };
     const els: El[] = [];
     PLAN_K.forEach((k, i) => {
       const bit = 1 << i;
@@ -214,7 +226,7 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
       const prev = els.at(-1);
       if (p && (!prev || prev.kind !== 'label' || p.rank < prev.p.rank)) els.push({ kind: 'label', p, show: bit });
       else if (prev && (prev.kind === 'label' || prev.kind === 'marker')) prev.show |= bit;
-      else if (markerOk) els.push({ kind: 'marker', r, show: bit });
+      else if (markerOk) els.push({ kind: 'marker', r, k, show: bit });
       else if (prev) prev.show |= bit;
       else els.push({ kind: 'none', show: bit });
     });
@@ -227,7 +239,7 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
         labels.push(toLabel(room, el.p, el.show));
         continue;
       }
-      const d = 2 * el.r;
+      const d = 2 * el.r * el.k;
       const s = bestSpot(area, Math.min(d, rectW(area)), Math.min(d, rectH(area)), hard, soft);
       const [cx, cy] = s.at;
       const t = textBox(String(markers.length + 1), o.fs, cx, cy, 600);
@@ -243,8 +255,31 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
       });
     }
   }
+
+  // наружное (ревью plans r1 P2-2): название на штриховке — где влезает строка; номера нет, строка — в экспликации
+  (g.outdoor ?? []).forEach((od, i) => {
+    const name = o.outdoorNames?.[od.type];
+    if (!name) return;
+    const area = bbox(od.poly);
+    const f = [form([name], o.fs)];
+    if (png) {
+      const p = pick(f, area, 1, pad, hard, []);
+      if (p) labels.push(place(outdoorId(i), name, p.f, p.spot.at[0], p.spot.at[1], 1, o.fs, pad, SHOW_ALL));
+      return;
+    }
+    let cur: Label | null = null;
+    PLAN_K.forEach((k, bit) => {
+      const p = pick(f, area, k, pad, hard, []);
+      if (!p) return;
+      if (cur) cur.show |= 1 << bit;
+      else labels.push((cur = place(outdoorId(i), name, p.f, p.spot.at[0], p.spot.at[1], k, o.fs, pad, 1 << bit)));
+    });
+  });
   return { fs: o.fs, labels, markers, bare };
 }
+
+/** id подписи наружного в раскладке: «out-0» — по индексу в g.outdoor */
+export const outdoorId = (i: number) => `out-${i}`;
 
 const overlapArea = (a: Rect, b: Rect) =>
   Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
@@ -252,9 +287,12 @@ const hits = (box: Rect, rs: readonly Rect[]) => rs.reduce((s, r) => s + (rectsO
 
 /**
  * Центр блока w × h внутри area: без дверей (наименьшее наложение, если без него нельзя), затем баланс мебели под
- * подписью и близости к центру — подложка перекрывает линии мебели, а прижатая к стене подпись читается хуже
+ * подписью и близости к центру — подложка перекрывает линии мебели, а прижатая к стене подпись читается хуже. При
+ * k < 0,5 (бокс ≥ 720) места много: мебель весит вчетверо больше — подпись уходит с кровати и стола к стене (ревью
+ * plans r1 P2-1)
  */
-function bestSpot(area: Rect, w: number, h: number, hard: readonly Rect[], soft: readonly Rect[]): Spot {
+function bestSpot(area: Rect, w: number, h: number, hard: readonly Rect[], soft: readonly Rect[], k = 1): Spot {
+  const softW = k < 0.5 ? 8 : 2;
   const [cx, cy] = rectCenter(area);
   const fx = Math.max(0, rectW(area) - w) / 2;
   const fy = Math.max(0, rectH(area) - h) / 2;
@@ -270,7 +308,7 @@ function bestSpot(area: Rect, w: number, h: number, hard: readonly Rect[], soft:
       const hh = hits(box, hard);
       if (hh > best.hard) continue;
       const ss = hits(box, soft);
-      const cost = (2 * ss) / boxArea + Math.hypot(i / steps, j / steps);
+      const cost = (softW * ss) / boxArea + Math.hypot(i / steps, j / steps);
       if (hh < best.hard || cost < bestCost - 1e-9) {
         best = { at: [x, y], hard: hh, soft: ss };
         bestCost = cost;
@@ -279,16 +317,19 @@ function bestSpot(area: Rect, w: number, h: number, hard: readonly Rect[], soft:
   return best;
 }
 
-/** Масштаб блока подписи вокруг origin (по умолчанию — центр) при --plan-k = k: проверка при k = 1 · 0,62 · 0,45 */
+/** Масштаб блока подписи вокруг origin (по умолчанию — центр) при --plan-k = k: проверка при каждом k из PLAN_K */
 export function scaleBox(b: Rect, k: number, origin: readonly [number, number] = rectCenter(b)): Rect {
   const [ox, oy] = origin;
   return { x0: ox + (b.x0 - ox) * k, x1: ox + (b.x1 - ox) * k, y0: oy + (b.y0 - oy) * k, y1: oy + (b.y1 - oy) * k };
 }
 
-/** Класс диапазона видимости инлайна (plan.css): 7 — без класса */
+/** Буквы диапазонов в классах plan-v-*: x — < 290, n — 290–479, m — 480–719, w — ≥ 720 */
+const RANGE = 'xnmw';
+/** Класс диапазона видимости инлайна (plan.css): «plan-v-nm» — 290–719; все диапазоны — без класса */
 export function showClass(show: Show): string {
-  const c: Readonly<Record<number, string>> = { 1: 'plan-v-n', 3: 'plan-v-nm', 2: 'plan-v-m', 6: 'plan-v-mw', 4: 'plan-v-w', 7: '' };
-  const v = c[show];
-  if (v === undefined) throw new Error(`plan: диапазон подписи ${show} не подряд`);
-  return v;
+  const bits = [...RANGE].map((_, i) => (show >> i) & 1);
+  const first = bits.indexOf(1);
+  const last = bits.lastIndexOf(1);
+  if (show <= 0 || show > SHOW_ALL || bits.slice(first, last + 1).includes(0)) throw new Error(`plan: диапазон подписи ${show} не подряд`);
+  return show === SHOW_ALL ? '' : `plan-v-${RANGE.slice(first, last + 1)}`;
 }

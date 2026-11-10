@@ -1,0 +1,260 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { loadTemplates } from './templates.mjs';
+import {
+  awaitedFn,
+  dirtyIssues,
+  gateResult,
+  integrationIssues,
+  lastRows,
+  lhExpected,
+  lhMissing,
+  lhPartial,
+  mergedZones,
+  pickTemplates,
+  scriptMarks,
+  stampFresh,
+  templateIssues,
+  todoIssues,
+  unitIssues,
+  unknownIds,
+  zoneUrls,
+} from './verify-lib.mjs';
+
+const list = loadTemplates([
+  { t: 'T01', url: '/', variant: 'main', lcp: 'img[data-lcp]', pending: true },
+  { t: 'T07', url: '/zhk/tz/planirovki/a/', variant: 'sale', lcp: 'h1' },
+  { t: 'T07', url: '/zhk/vl/planirovki/b/', variant: 'presale', lcp: 'h1' },
+  { t: 'T27', url: '/karta-sayta/', variant: 'karta-sayta', lcp: 'h1' },
+  { t: 'T27', url: '/faq/', variant: 'faq', lcp: 'h1', pending: true },
+  { t: 'T29e', url: '/404.html', variant: '404', lcp: 'h1' },
+]);
+const has = (urls: string[]) => (e: { url: string }) => urls.includes(e.url);
+
+describe('qa/verify-lib: оркестровка verify (ревью qa r1)', () => {
+  it('P0-2: сданный эталон зоны без страницы — ошибка [templates], а не «вне прогона»', () => {
+    // опыт ревью: verify --zone lot на сборке без страниц lot → зелёный
+    const exists = has(['/karta-sayta/', '/404.html']);
+    const p = pickTemplates(list, ['T07'], exists);
+    expect(p.run).toEqual([]);
+    expect(p.missing.map((e) => e.key)).toEqual(['T07:sale', 'T07:presale']);
+    expect(p.skipped).toEqual([
+      'T07:sale /zhk/tz/planirovki/a/ — сдан, нет в dist',
+      'T07:presale /zhk/vl/planirovki/b/ — сдан, нет в dist',
+    ]);
+    expect(templateIssues(list, exists, { zone: 'lot', own: (e) => e.t === 'T07' })).toEqual({
+      errors: [
+        '[templates] T07:sale /zhk/tz/planirovki/a/: сдан зоной lot, нет в dist',
+        '[templates] T07:presale /zhk/vl/planirovki/b/: сдан зоной lot, нет в dist',
+      ],
+      warnings: [],
+    });
+    // ревью qa r2 P2-22: pending со страницей — «снять pending», но только если зона-владелец влита (ревью qa r1 P2-15:
+    // каркас core «/» есть в каждой сборке, а T01 — complex, не влит)
+    const all = has(['/', '/faq/', '/karta-sayta/', '/404.html', '/zhk/tz/planirovki/a/', '/zhk/vl/planirovki/b/']);
+    expect(templateIssues(list, all).warnings).toEqual([]);
+    const merged = mergedZones(
+      'Sync zone/content into main (phase 1)\nSync zone/qa into main (phase 1)\nqa: Sync zone/complex — не синк\n',
+    );
+    expect([...merged]).toEqual(['content', 'qa']);
+    const owner = (e: { t: string }) => (e.t === 'T01' ? 'complex' : e.t === 'T27' ? 'content' : 'lot');
+    expect(templateIssues(list, all, { ownerMerged: (e) => merged.has(owner(e)) }).warnings).toEqual([
+      '[templates] T27:faq /faq/: зона-владелец влита, страница есть — снять pending (D112)',
+    ]);
+    // pending без страницы — пропуск
+    expect(pickTemplates(list, ['T01'], exists).missing).toEqual([]);
+    // у зоны без эталонов — пусто, а не все (P2-11)
+    expect(pickTemplates(list, [], exists).run).toEqual([]);
+  });
+  it('awaited: цель ссылки — по URL эталона, иначе по шаблону', () => {
+    const aw = awaitedFn(list);
+    expect(aw('/karta-sayta/', 'T27')).toBe(false);
+    expect(aw('/faq/', 'T27')).toBe(true);
+    expect(aw('/o-kompanii/', 'T27')).toBe(true);
+    expect(aw('/zhk/tz/planirovki/c/', 'T07')).toBe(false);
+  });
+  it('P1-6в: skip с ошибками — не skip (ошибки не теряются); known.json делит ошибки', () => {
+    const known = { lint: { '[prettier] a.json': 'core' } };
+    expect(gateResult(4, 'ad-area', { skip: 'нет страниц', errors: ['[ad-area] tokens.json ad.warnFs.s = 17'] }, known).status).toBe(
+      'fail',
+    );
+    expect(gateResult(4, 'ad-area', { skip: 'нет страниц' }, known)).toMatchObject({ status: 'skip', note: 'нет страниц' });
+    const r = gateResult(2, 'lint', { errors: ['[prettier] a.json', '[prettier] b.json'] }, known, { full: true });
+    expect(r).toMatchObject({ status: 'fail', errors: ['[prettier] b.json'], known: [{ e: '[prettier] a.json', zone: 'core' }] });
+    expect(gateResult(2, 'lint', { errors: [] }, known, { full: true }).warnings).toEqual([
+      'исправлено? убрать или уменьшить в known.json: [prettier] a.json',
+    ]);
+  });
+  it('r2 P1-14: --zone z — свои записи known.json — ошибки, свои исчезнувшие — «убрать»; чужие — известные', () => {
+    const known = {
+      lint: {
+        '[stylelint] zhk/index.css place-self': 'complex',
+        '[stylelint] layout.css dup': { zone: 'core', n: 1 },
+        '[stylelint] zhk/old.css gone': 'complex',
+        '[stylelint] ui.css gone': 'core',
+      },
+    };
+    const errs = ['[stylelint] zhk/index.css place-self', '[stylelint] layout.css dup'];
+    const z = gateResult(2, 'lint', { errors: errs }, known, { zone: 'complex' });
+    expect(z.status).toBe('fail');
+    expect(z.errors).toEqual(['[stylelint] zhk/index.css place-self (известно в known.json, но это зона complex — исправить до сдачи)']);
+    expect(z.known).toEqual([{ e: '[stylelint] layout.css dup', zone: 'core' }]);
+    expect(z.warnings).toEqual(['исправлено? убрать или уменьшить в known.json: [stylelint] zhk/old.css gone']);
+    // чужая зона: те же нарушения — известные, без своих stale
+    const c = gateResult(2, 'lint', { errors: errs }, known, { zone: 'buy' });
+    expect(c).toMatchObject({ status: 'warn', errors: [], warnings: [] });
+    expect(c.known).toHaveLength(2);
+  });
+  it('r2 P1-17: overflow в --zone — URL маршрутов зоны (эталоны + шаблон одной зоны), массовый шаблон — выборкой', () => {
+    const zones = {
+      lot: { templates: ['T07', 'T08'] },
+      core: { templates: ['T27:karta-sayta', 'T29e'] },
+      content: { templates: ['T27:faq', 'T22'] },
+    };
+    const tOf = (u: string) =>
+      u.startsWith('/kv/') ? 'T08' : u.startsWith('/zhk/') ? 'T07' : u.startsWith('/novosti/') ? 'T22' : u === '/404.html' ? 'T29e' : 'T27';
+    const lots = Array.from({ length: 10 }, (_, i) => `/kv/${String(i).padStart(2, '0')}/`);
+    const urls = [
+      '/',
+      '/404.html',
+      '/karta-sayta/',
+      '/faq/',
+      '/o-nas/',
+      '/zhk/tz/planirovki/a/',
+      '/zhk/tz/planirovki/c/',
+      ...lots,
+      '/novosti/a/',
+    ];
+    const tpl = [...list, { key: 'T08', t: 'T08', url: '/kv/03/', variant: 'free', lcp: 'h1' }];
+    const r = zoneUrls(urls, 'lot', zones, tpl, tOf, 4);
+    expect(r.sampled).toEqual(['T08: 4 из 9']);
+    expect(r.urls).toEqual(['/kv/00/', '/kv/02/', '/kv/03/', '/kv/05/', '/kv/07/', '/zhk/tz/planirovki/a/', '/zhk/tz/planirovki/c/']);
+    // T27 — варианты разных зон: только свои эталоны; чужой шаблон — нет
+    expect(zoneUrls(urls, 'content', zones, tpl, tOf).urls).toEqual(['/faq/', '/novosti/a/']);
+    expect(zoneUrls(urls, 'core', zones, tpl, tOf).urls).toEqual(['/404.html', '/karta-sayta/']);
+    // ревью qa r1 P2-16: к выборке — лоты риска (длинные H1, адрес, цена), только маршруты зоны; чужие — нет
+    const risk = zoneUrls(urls, 'lot', zones, tpl, tOf, 4, ['/kv/09/', '/kv/00/', '/novosti/a/']);
+    expect(risk.sampled).toEqual(['T08: 4 из 9 + риск 1']);
+    expect(risk.urls).toContain('/kv/09/');
+    expect(risk.urls).not.toContain('/novosti/a/');
+  });
+  it('r1 P1-10: unit — код ≠ 0 без упавших в JSON, skip/todo и it.fails в файлах qa — ошибки', () => {
+    const j = (assertions: { status: string; fullName: string }[], name = '/s/scripts/qa/a.test.ts') => ({
+      testResults: [{ name, status: 'passed', assertionResults: assertions }],
+    });
+    const o = { rel: (f: string) => f.replace('/s/', ''), mine: (f: string) => f.startsWith('scripts/qa/') };
+    // опыт ревью: throw в setTimeout — vitest код 1, а JSON success: true, numFailedTests 0
+    expect(unitIssues(j([{ status: 'passed', fullName: 'x' }]), { ...o, code: 1, out: 'Errors  1 error' })).toEqual([
+      '[vitest] → 1 без упавших тестов в JSON (необработанная ошибка?): Errors  1 error',
+    ]);
+    expect(unitIssues(j([{ status: 'failed', fullName: 'x' }]), { ...o, code: 1 })).toEqual(['[vitest] scripts/qa/a.test.ts › x']);
+    expect(
+      unitIssues(
+        j([
+          { status: 'skipped', fullName: 's' },
+          { status: 'todo', fullName: 't' },
+        ]),
+        o,
+      ),
+    ).toEqual(['[vitest] skipped в файле зоны: scripts/qa/a.test.ts › s', '[vitest] todo в файле зоны: scripts/qa/a.test.ts › t']);
+    // чужой файл со skipIf (нет poppler) — не ошибка
+    expect(unitIssues(j([{ status: 'skipped', fullName: 's' }], '/s/scripts/lint-content.test.ts'), o)).toEqual([]);
+    // it.fails в JSON — passed: ловим по исходнику файла зоны
+    const read = () => "it.fails('инверсия', () => expect(1).toBe(2));\ntest.concurrent.fails('ещё', () => {});";
+    expect(unitIssues(j([{ status: 'passed', fullName: 'инверсия' }]), { ...o, read })).toEqual([
+      '[vitest] инверсия .fails в файле зоны: scripts/qa/a.test.ts × 2',
+    ]);
+    // упоминание в строке или комментарии (как в этом файле) — не инверсия
+    expect(
+      unitIssues(j([{ status: 'passed', fullName: 'x' }]), { ...o, read: () => "// it.fails — опыт\nconst s = 'it.fails(1)';" }),
+    ).toEqual([]);
+    expect(unitIssues(null, { code: 2, out: 'boom' })).toEqual(['[vitest] → 2: boom']);
+  });
+  it('r2 P2-20: GATE_IDS verify = все объявленные гейты (gate, gatesScript, variant)', () => {
+    const src = readFileSync(new URL('../verify.mjs', import.meta.url), 'utf8');
+    const ids = [...(/const GATE_IDS = \[([\s\S]*?)\];/.exec(src)?.[1] ?? '').matchAll(/'([\w:-]+)'/g)].map((m) => m[1]);
+    const used = [...src.matchAll(/(?:gate\(\d, |gatesScript\(|variant\(\d, )'([\w:-]+)'/g)].map((m) => m[1]);
+    expect([...new Set(used)].filter((x) => !ids.includes(x))).toEqual([]);
+    expect(ids.filter((x) => x !== 'serve' && !used.includes(x))).toEqual([]);
+  });
+  it('r2 P2-20: опечатка в --only/--skip — неизвестный id (verify выходит с кодом 2)', () => {
+    const gates = ['html-validate', 'lh', 'e2e'];
+    expect(unknownIds(['html-validate', 'e2e', 'lh:T29e', 'lh:T07'], gates, list)).toEqual([]);
+    expect(unknownIds(['html-valdate', 'lh:T99', 'lh:'], gates, list)).toEqual(['html-valdate', 'lh:T99', 'lh:']);
+  });
+  it('разбор вывода скрипта: ✗ и △, код без ✗ — хвостом', () => {
+    expect(scriptMarks('seo', '  ✗ a\n△ b\nok', 1)).toEqual({ errors: ['[seo] a'], warnings: ['[seo] b'] });
+    expect(scriptMarks('seo', 'x\nboom', 3).errors).toEqual(['[seo] → 3: x ⏎ boom']);
+  });
+  it('P0-3: LH упал на середине — недостающие эталон × форма — ошибки', () => {
+    const entries = list.filter((e) => ['T29e', 'T27:karta-sayta', 'T07:sale'].includes(e.key));
+    const exp = lhExpected(entries, ['mobile', 'desktop'], { zone: true, desktop: new Set(['T07']) });
+    expect(exp).toEqual([
+      { key: 'T07:sale', form: 'mobile' },
+      { key: 'T27:karta-sayta', form: 'mobile' },
+      { key: 'T29e', form: 'mobile' },
+      { key: 'T07:sale', form: 'desktop' },
+    ]);
+    // опыт ревью: заглушка lh.mjs — 1 строка и исключение
+    const rows = lastRows([
+      { key: 'T29e', form: 'mobile', errors: ['[cls] 0.02'] },
+      { key: 'T29e', form: 'mobile', errors: [] },
+    ]);
+    expect(rows).toEqual([{ key: 'T29e', form: 'mobile', errors: [] }]);
+    expect(lhMissing(exp, rows)).toEqual([
+      '[lh] нет замера T07:sale mobile (сбой Lighthouse? dist-report/logs)',
+      '[lh] нет замера T27:karta-sayta mobile (сбой Lighthouse? dist-report/logs)',
+      '[lh] нет замера T07:sale desktop (сбой Lighthouse? dist-report/logs)',
+    ]);
+  });
+  it('r2 P2-26: медиана LH по неполной серии — предупреждение runs n/N (в полном прогоне verify делает её ошибкой)', () => {
+    const rows = [
+      { key: 'T01', form: 'mobile', runs: [{}, {}, {}], runsAsked: 3 },
+      { key: 'T07', form: 'mobile', runs: [{}], runsAsked: 3 },
+      { key: 'T08', form: 'mobile', runs: [], runsAsked: 3, crash: 'PROTOCOL_TIMEOUT' },
+      { key: 'T09', form: 'mobile', runs: [{}] },
+    ];
+    expect(lhPartial(rows)).toEqual(['[lh] T07 mobile: медиана по 1 из 3 прогонов (сбои Lighthouse)']);
+  });
+  it('P1-9: грязное дерево — ошибка, кроме своей заметки зоны', () => {
+    expect(dirtyIssues(' M docs/zones/qa.md\n M site/scripts/budget.mjs\n?? site/x.tmp\n', 'qa')).toEqual([
+      '[zone-guard] незакоммичено: M site/scripts/budget.mjs — сдача только по коммиту',
+      '[zone-guard] незакоммичено: ?? site/x.tmp — сдача только по коммиту',
+    ]);
+    expect(dirtyIssues('', 'qa')).toEqual([]);
+    // исключается только своя заметка: чужая заметка, спецификация и ревью — грязь (мутант «весь docs/», ревью qa r2)
+    expect(dirtyIssues(' M docs/zones/core.md\n M docs/spec/SPEC.md\n?? docs/reviews/zone-qa-r3.md\n', 'qa')).toEqual([
+      '[zone-guard] незакоммичено: M docs/zones/core.md — сдача только по коммиту',
+      '[zone-guard] незакоммичено: M docs/spec/SPEC.md — сдача только по коммиту',
+      '[zone-guard] незакоммичено: ?? docs/reviews/zone-qa-r3.md — сдача только по коммиту',
+    ]);
+    expect(dirtyIssues(' M docs/zones/qa.md.bak\n', 'qa')).toHaveLength(1);
+  });
+  it('P1-8: полный прогон — метки заглушек, pending и known.json — ошибки интеграции', () => {
+    expect(todoIssues('site/src/a.astro:2\nsite/src/b.ts:1\n')).toEqual([
+      '[todo] site/src/a.astro: меток 2',
+      '[todo] site/src/b.ts: меток 1',
+    ]);
+    const errs = integrationIssues(list, { e2e: { '[e2e] x': 'core' }, iptc: { '[iptc] y': { zone: 'core', n: 3 } }, env: {} });
+    expect(errs).toEqual([
+      '[integration] T01 /: pending — шаблон не сдан',
+      '[integration] T27:faq /faq/: pending — шаблон не сдан',
+      '[integration] known.json e2e: [e2e] x (core)',
+      '[integration] known.json iptc: [iptc] y (core × 3)',
+    ]);
+    expect(
+      integrationIssues(
+        list.filter((e) => !e.pending),
+        { env: {} },
+      ),
+    ).toEqual([]);
+  });
+  it('P2-14: готовая сборка варианта — только со штампом того же чистого коммита и профиля', () => {
+    const now = { sha: 'abc', dirty: false, env: { INDEXING_MODE: 'closed' } };
+    expect(stampFresh({ sha: 'abc', dirty: false, env: { INDEXING_MODE: 'closed' } }, now)).toBe(true);
+    expect(stampFresh(null, now)).toBe(false);
+    expect(stampFresh({ sha: 'old', dirty: false, env: now.env }, now)).toBe(false);
+    expect(stampFresh({ sha: 'abc', dirty: false, env: now.env }, { ...now, dirty: true })).toBe(false);
+    expect(stampFresh({ sha: 'abc', dirty: false, env: { PUBLIC_YM_ID: 'test' } }, now)).toBe(false);
+  });
+});

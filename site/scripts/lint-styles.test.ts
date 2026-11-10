@@ -111,3 +111,52 @@ describe('[no-sink] и [css-import]', () => {
     );
   });
 });
+
+describe('AST вместо регэкспов: обходы ревью qa r1 P2-27 (10 из 10)', () => {
+  it('шаблон: style= и on…= после `>` в выражении, <STYLE>, spread, вложенный JSX', () => {
+    const t = [
+      '<div data-x={a > b} style="color:red">1</div>',
+      '<p data-y={a > b} onclick="x()">2</p>',
+      '<STYLE>p{}</STYLE>',
+      '<p {...{ style: "x" }}>3</p>',
+      '<p {...{ onclick: "y()" }}>4</p>',
+      '{ok && <b style="z">5</b>}',
+      '<Card onlyMobile title="без ложных on…" />',
+    ].join('\n');
+    expect(lintAstroTemplate(t)).toEqual([
+      '[no-style] 1: style=',
+      '[no-sink] 2: onclick=',
+      '[no-style] 3: <style>',
+      '[no-style] 4: {...{style}}',
+      '[no-sink] 5: {...{onclick}}',
+      '[no-style] 6: style=',
+    ]);
+  });
+  it('код: el["innerHTML"]=, setHTMLUnsafe, parseHTMLUnsafe, createContextualFragment, таймер строкой, Function', () => {
+    const code = [
+      'el["innerHTML"] = s;',
+      'el[`outerHTML`] += s;',
+      'el.setHTMLUnsafe(s);',
+      'Document.parseHTMLUnsafe(s);',
+      'range.createContextualFragment(s);',
+      'setTimeout("go()", 10);',
+      'setTimeout(() => go(), 10);',
+      'const f = Function("a");',
+      'document.writeln("x");',
+      'const t: string = `ok`;',
+    ].join('\n');
+    expect(lintSinks(code)).toEqual([
+      '[no-sink] 1: .innerHTML =',
+      '[no-sink] 2: .outerHTML +=',
+      '[no-sink] 3: .setHTMLUnsafe(',
+      '[no-sink] 4: .parseHTMLUnsafe(',
+      '[no-sink] 5: .createContextualFragment(',
+      '[no-sink] 6: setTimeout(строка)',
+      '[no-sink] 8: Function(',
+      '[no-sink] 9: document.writeln(',
+    ]);
+  });
+  it('<script> шаблона — по AST', () => {
+    expect(lintAstroTemplate('<p>x</p>\n<script>\n  el["innerHTML"] = 1;\n</script>')).toEqual(['[no-sink] 3: .innerHTML =']);
+  });
+});
