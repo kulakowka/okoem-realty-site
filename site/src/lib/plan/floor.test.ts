@@ -1,8 +1,8 @@
 // <FloorScheme> (30 §30.14.2, §30.3.3, D65, D77): схема каждого этажа каждой секции и каждого блока ТХ строится,
 // позиции = лоты этажа, ячейки не пересекаются и лежат в контуре, номер влезает, текущая — одна, ≈ 50 узлов.
 import { describe, expect, it } from 'vitest';
-import { getCatalog } from '../catalog/load.ts';
-import { blockModel, FLOOR_BOX, floorModel, floorSvg, type FloorRect } from './floor.ts';
+import { getCatalog, isUnit } from '../catalog/load.ts';
+import { blockModel, FLOOR_BOX, floorModel, floorSvg, roomsShort, type FloorRect } from './floor.ts';
 import { measure } from './fonts.ts';
 
 const cat = getCatalog();
@@ -63,6 +63,29 @@ describe('схемы этажей', () => {
       expect(classes.every((c) => c.startsWith('plan'))).toBe(true);
     }
     expect(max).toBeLessThanOrEqual(70);
+  });
+  it('вторая строка — комнаты по roomsLegal (D21): «1к» у евро-2, «ст» у студии, площадь с «м²» (все этажи)', () => {
+    let euro = 0;
+    for (const [s, f] of floors)
+      for (const c of floorModel(s, f, undefined, cat).cells) {
+        const u = cat.lots.find((l) => l.id === c.lotId);
+        if (!u || !isUnit(u)) throw new Error(c.lotId);
+        expect(c.detail, c.lotId).toMatch(new RegExp(`^${roomsShort(u.roomsLegal)} · [\\d,]+ м²$`));
+        if (u.euro) euro++;
+      }
+    expect(euro).toBeGreaterThan(1000);
+    const c114 = floorModel('tz-k4-s3', 4, undefined, cat).cells.find((x) => x.number === 114);
+    expect(c114?.detail).toMatch(/^1к · /);
+  });
+  it('ссылка: кольцо фокуса под ячейкой (plan-fl-f — первым в <a>); порядок обхода — по месту (ряд, затем x)', () => {
+    for (const [s, f] of floors.slice(0, 60)) {
+      const svg = floorSvg(s, f);
+      for (const a of svg.matchAll(/<a class="plan-fl-a"[^>]*>(<rect[^>]*>)/g)) expect(a[1]).toContain('class="plan-fl-f"');
+      const m = floorModel(s, f, undefined, cat);
+      const order = [...svg.matchAll(/<rect class="plan-fl-c[^"]*" x="([\d.]+)" y="([\d.]+)"/g)].map((x) => [Number(x[2]), Number(x[1])]);
+      expect(order).toEqual([...order].sort((p, q) => (p[0] as number) - (q[0] as number) || (p[1] as number) - (q[1] as number)));
+      expect(order).toHaveLength(m.cells.length);
+    }
   });
   it('aria-label ссылки: «118 — 3-комн., 72,1 м², свободна»', () => {
     const c = floorModel('tz-k4-s3', 4, undefined, cat).cells.find((x) => x.lotId === 'tz-k4-118')!;

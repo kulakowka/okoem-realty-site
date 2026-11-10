@@ -7,7 +7,12 @@ import type { PlanFile } from '../../types/catalog.ts';
 import { FONT_FILES } from './fonts.ts';
 import { planIds, readPlan } from './files.ts';
 import { renderPng } from './png.ts';
+import { getCatalog, isUnit } from '../catalog/load.ts';
+import { rumb, SIDE_OFFSET } from '../catalog/status.ts';
+import { OUTDOOR_NAME } from './labels.ts';
 import { THUMB_SYMBOL, inlineLabels, mirrorGeometry, renderPlan, roseAngle, thumbSize } from './render.ts';
+import { BOX, fit, LABEL_PX, OUT_CUT, planFs, planRect, THUMB, viewLevel } from './scale.ts';
+import { bbox } from './geometry.ts';
 
 const ids = planIds();
 const plan = (id: string) => readPlan(id) as PlanFile;
@@ -30,8 +35,11 @@ describe.each(levels)('инлайн %s, уровень %i', (id, level) => {
     expect(classes.every((c) => c.startsWith('plan'))).toBe(true);
     expect(svg).not.toMatch(/style[=>]/);
   });
-  it('подписи — только названия помещений, номера и размеры (D90: площадей нет)', () => {
-    const names = new Set(plan(id).levels.flatMap((g) => g.rooms.map((r) => r.name)));
+  it('подписи — только названия помещений и наружного, номера и размеры (D90: площадей нет)', () => {
+    const names = new Set([
+      ...plan(id).levels.flatMap((g) => g.rooms.map((r) => r.name)),
+      ...plan(id).levels.flatMap((g) => (g.outdoor ?? []).map((o) => OUTDOOR_NAME[o.type])),
+    ]);
     for (const t of texts(svg)) {
       const ok =
         names.has(t) || [...names].some((n) => n.startsWith(t) || n.endsWith(t)) || /^\d+$/.test(t) || /^[\d,]+\sм$/.test(t) || t === 'С';
@@ -72,6 +80,62 @@ describe('миниатюра /plans/*.svg (30 §30.14.1)', () => {
   });
 });
 
+describe('чертёж лота (ревью plans r1 P1-1, P1-2)', () => {
+  const share = (f: PlanFile) => {
+    const k = LABEL_PX / planFs(f.levels);
+    const o = bbox((f.levels[0] as PlanFile['levels'][number]).outline);
+    return ((o.x1 - o.x0) * (o.y1 - o.y0) * k * k) / ((BOX.w - 2 * BOX.pad) * (BOX.h - 2 * BOX.pad));
+  };
+  it.each(ids)('%s: один viewBox и масштаб у всех уровней; контур ≥ 45 % поля бокса у лотов с обрезанным наружным', (id) => {
+    const f = plan(id);
+    const boxes = f.levels.map((g) => renderPlan(f, { mode: 'inline', level: g.level }).match(/viewBox="([^"]+)"/)?.[1]);
+    expect(new Set(boxes).size).toBe(1);
+    const cut = f.levels.some((g) => viewLevel(g).cut.some(Boolean));
+    expect(share(f)).toBeGreaterThanOrEqual(cut ? 0.45 : 0.35);
+  });
+  it.each(ids.filter((id) => plan(id).levels.some((g) => (g.outdoor ?? []).some((o) => bbox(o.poly).y1 - bbox(o.poly).y0 > OUT_CUT.min))))(
+    '%s: глубокое наружное обрезано до OUT_CUT.keep, дальний край — линия обрыва, подпись на штриховке',
+    (id) => {
+      const f = plan(id);
+      const v = viewLevel(f.levels[0] as PlanFile['levels'][number]);
+      const i = v.cut.indexOf(true);
+      const b = bbox((v.g.outdoor ?? [])[i]?.poly ?? []);
+      expect(Math.min(b.x1 - b.x0, b.y1 - b.y0)).toBe(OUT_CUT.keep);
+      const svg = renderPlan(f, { mode: 'inline' });
+      expect(svg).toMatch(/<path class="plan-out-l" d="[^"]*L[^"]*"/);
+      expect(svg).toContain(`plan-label--out`);
+    },
+  );
+  it.each(ids.filter((id) => plan(id).levels.some((g) => g.outdoor?.length)))(
+    '%s: миниатюра — штриховка «/» покрывает наружное целиком',
+    (id) => {
+      const f = plan(id);
+      const svg = renderPlan(f, { mode: 'thumb' });
+      const k = fit(planRect(f.levels), THUMB.w, THUMB.h); // px на мм
+      const step = 6 / k / 10; // шаг штриховки, единицы
+      const d = svg.match(/<path d="([^"]+)" fill="none" stroke="#D2CDC1"/)?.[1] ?? '';
+      const segs = [...d.matchAll(/M(-?\d+) (-?\d+)L(-?\d+) (-?\d+)/g)].map(
+        (m) => m.slice(1, 5).map(Number) as [number, number, number, number],
+      );
+      expect(segs.length).toBeGreaterThan(0);
+      for (const [x1, y1, x2, y2] of segs) expect(Math.sign(x2 - x1)).toBe(-Math.sign(y2 - y1) || Math.sign(x2 - x1)); // «/»: x растёт — y падает
+      const dist = (px: number, py: number) =>
+        Math.min(
+          ...segs.map(([x1, y1, x2, y2]) => {
+            const [dx, dy] = [x2 - x1, y2 - y1];
+            const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1)));
+            return Math.hypot(px - x1 - t * dx, py - y1 - t * dy);
+          }),
+        );
+      for (const od of viewLevel(f.levels[0] as PlanFile['levels'][number]).g.outdoor ?? []) {
+        const b = bbox(od.poly);
+        for (let x = b.x0 + 250; x < b.x1 - 250; x += 500)
+          for (let y = b.y0 + 250; y < b.y1 - 250; y += 500) expect(dist(x / 10, y / 10), `${id} (${x}, ${y})`).toBeLessThanOrEqual(step);
+      }
+    },
+  );
+});
+
 describe('зеркало, роза, детерминизм', () => {
   it('зеркальная: подписи на отражённых местах, петли дверей на горизонтальных стенах меняются', () => {
     const f = plan('L04');
@@ -83,11 +147,29 @@ describe('зеркало, роза, детерминизм', () => {
     const dst = g.openings.filter((o) => o.hinge && o.axis === 'h');
     expect(dst.map((o) => o.hinge)).toEqual(src.map((o) => (o.hinge === 'start' ? 'end' : 'start')));
   });
-  it('роза: −(азимут + поворот), у зеркальной — со знаком плюс', () => {
+  it('роза: −(азимут + поворот) и у зеркальной — чертёж -m уже отзеркален (ревью plans r1 P1-1)', () => {
     expect(roseAngle(160, 0, false)).toBe(200);
-    expect(roseAngle(160, 90, true)).toBe(250);
+    expect(roseAngle(160, 90, true)).toBe(110);
+    expect(roseAngle(120, 0, true)).toBe(roseAngle(120, 0, false));
+    expect(roseAngle(0, 0)).toBe(0);
     expect(renderPlan(plan('L03'), { mode: 'inline', north: 200 })).toContain('rotate(200 ');
     expect(renderPlan(plan('L03'), { mode: 'inline' })).not.toContain('plan-rose');
+  });
+  it('роза согласована с orientation лота: окна чертежа (-m — с зеркалом) по розе дают румбы фасадов (все лоты)', () => {
+    const cat = getCatalog();
+    const MIR: Readonly<Record<string, string>> = { L: 'R', R: 'L' };
+    const units = cat.lots.filter(isUnit);
+    expect(units.filter((u) => u.mirrored).length).toBeGreaterThan(100);
+    for (const u of units) {
+      const b = cat.buildings.find((x) => x.id === u.buildingId);
+      const p = cat.projects.find((x) => x.id === u.projectId);
+      const az = b?.azimuthDeg ?? (p?.views.azimuthDeg as number);
+      const north = roseAngle(az, u.rotationDeg, u.mirrored);
+      // верх чертежа смотрит на −north; сторона s чертежа — на −north + SIDE_OFFSET[s]
+      const drawn = [...(cat.layouts[u.layoutId]?.win ?? '')].map((c) => (u.mirrored ? (MIR[c] ?? c) : c));
+      const rumbs = [...new Set(drawn.map((s) => rumb(-north + (SIDE_OFFSET[s] ?? 0))))].sort();
+      expect(rumbs, u.id).toEqual([...new Set(u.orientation)].sort());
+    }
   });
   it('повтор — та же строка (мемо по объекту файла)', () => {
     const f = structuredClone(plan('L05'));
