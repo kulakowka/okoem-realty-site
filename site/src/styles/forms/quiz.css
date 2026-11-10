@@ -2,7 +2,10 @@
    (.dlg кита + .quiz): < 37.5em — на весь экран; шире — 720 по центру, высота по содержимому (не меньше 480,
    не больше 760) — шаг не тонет в пустоте; строки — шапка (прогресс сегментами 4 px), тело с прокруткой, низ
    (навигация шага или кнопки заявки результата). Ответы — радио-карточки кита (.choice), результат — карточки
-   строкой (план 112 + текст, 30 §30.13.3 «по ширине»). VIP — SS4 в заголовке и в блоке «Скоро». */
+   строкой (план 112 + текст, 30 §30.13.3 «по ширине»). VIP — SS4 в заголовке и в блоке «Скоро».
+   Не в site.css: CSS страниц с квизом (T01 — complex, T15/T16 — catalog; 60 §60.7) — импорт страницы может встать
+   в инлайн раньше reset.css, поэтому первой строкой — порядок слоёв, как в critical/*.css. */
+@layer reset, tokens, base, layout, components, utilities;
 @layer components {
   .quiz-block {
     padding-block: var(--section-y);
@@ -11,18 +14,15 @@
     display: grid;
     gap: var(--space-6);
   }
+  /* заголовок — SectionHeader каркаса (горизонт, eyebrow, H2, лид); отступ под ним — gap блока */
   .quiz-block__text {
-    display: grid;
-    gap: var(--space-3);
     max-inline-size: var(--measure);
   }
-  .quiz-block__text > *,
-  .quiz-block__go > * {
+  .quiz-block__text > header {
     margin: 0;
   }
-  .quiz-block__text p {
-    color: var(--color-text-2);
-    font: 400 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  .quiz-block__go > * {
+    margin: 0;
   }
   .quiz-block__go {
     display: grid;
@@ -184,7 +184,9 @@
   .quiz-step--family .quiz-step__opt {
     justify-content: center;
   }
-  .quiz-step--family .quiz-step__opt svg {
+  /* галочка кита (.choice:has(:checked) .icon, 0,3,0) сдвигала цифру — гасим и у выбранной (ревью r1 design P2-8) */
+  .quiz-step--family .quiz-step__opt svg,
+  .quiz-step--family .quiz-step__opt:has(:checked) svg {
     display: none;
   }
   .quiz-step__note,
@@ -311,6 +313,13 @@
   .quiz-res__status:empty {
     display: none;
   }
+  /* «Отправить близким» без navigator.share: «Скопировать ссылку · Telegram · ВКонтакте» (80 §80.9) */
+  .quiz-res__sh:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-5);
+    margin: 0;
+  }
   .quiz-res__restart {
     justify-self: start;
   }
@@ -394,9 +403,10 @@
     }
   }
   @media (width >= 64em) {
+    /* текст и чипы — от верха (ревью r1 design P2-18): первый вопрос на линии заголовка */
     .quiz-block__in {
       grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-      align-items: end;
+      align-items: start;
       column-gap: var(--gutter);
     }
     .quiz-step--budget .quiz-step__opts {

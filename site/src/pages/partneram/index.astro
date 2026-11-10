@@ -60,7 +60,7 @@ const steps = [
 const facts = [
   [plural(fixDays, FORMS.day), 'с подтверждения заявки'],
   [plural(fixAfterViewingDays, FORMS.day), 'после показа клиенту'],
-  [`до ${maxPct} %`, 'от цены договора'],
+  [`до ${formatNumber(maxPct)} %`, 'от цены договора'],
 ] as const;
 ---
 

@@ -6,7 +6,9 @@
 // «Что взять с собой» и «Можно показ по видео» — ниже формы, вне первого экрана десктопа (ревью r1 perf P0-3: на
 // 1350–1920 они перебивали h1). Форма `viewing` (inline, place="page", #zayavka, без своего H2 — его роль у H1;
 // клону в #lead open.ts даёт H2) — первым блоком после hero, не в слоте: кит полей — в site.css, а он после слота
-// hero. Кнопка формы — ◀ (data-hero-cta, бар прячется). Сбоку — офисы продаж (company.salesOffices) и часы. Бар — default.
+// hero. Кнопка формы — ◀ (data-hero-cta, бар прячется). Сбоку — офисы продаж (company.salesOffices) и часы. «Перед
+// показом» — два абзаца и кадр офиса G-OFFICE (4:5 колонкой 4/12, < 64em — 3:2; lazy, ревью r1 design P1-1); с 64em
+// секция начинается не выше первого экрана 1920 × 1080 (ревью r1 perf P2-4: абзац и кадр не спорят с h1). Бар — default.
 import '~/styles/forms/critical/contact.css';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
@@ -14,7 +16,9 @@ import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import LeadForm from '~/components/forms/LeadForm.astro';
 import { t27Meta } from '~/components/forms/page-meta';
 import Icon from '~/components/ui/Icon.astro';
+import Img from '~/components/ui/Img.astro';
 import { company } from '~/components/layout/chrome-data';
+import { OFFICE_IMG } from '~/components/forms/office-img';
 import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
@@ -75,6 +79,9 @@ const offices = company.salesOffices;
           'Покажем квартиру, двор и вид из окон по видео в MAX, Телемосте или VK Звонках — удобно, если вы в другом городе. Выберите «Онлайн» в формате показа.',
         )}
       </p>
+    </div>
+    <div class="contact-tips__img">
+      <Img id="G-OFFICE" sizes={OFFICE_IMG.tips} />
     </div>
   </section>
 </Base>

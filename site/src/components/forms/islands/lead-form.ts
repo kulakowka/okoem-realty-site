@@ -5,9 +5,12 @@
 // Делегирование на <lead-form>: клоны форм (диалог, сегменты) обслуживаются без повторной привязки. Контекст кнопки
 // (тексты, чип, формат, VIP) применяет open.ts до вставки клона — остров его не перерисовывает.
 // Отправка — две ступени (ревью r1 perf P0-2, P1-1): остров открывается без lib/hours, lib/storage и текстов; чанк
-// payload (сборка, транспорт, тексты 70 §70.14.6) грузится на первом вводе или отправке, hours — на отправке. Оба без
-// зависимостей. Хранилища — тем же форматом, что lib/storage.ts (JSON, try/catch), но без его чанка: ключи form:*,
-// msg:code сессионные, памяти вкладки вне страницы у них и так нет; attr.v1 читает payload (attrOf).
+// send (сборка, транспорт, тексты 70 §70.14.6) грузится на первом вводе или отправке. Часы (lib/hours) в демо нужны
+// только показу с выбранным днём (дата слота, «Вы выбрали») — грузятся на выборе дня; в проде — на первом вводе
+// ({when} успеха). Оба чанка без зависимостей и к нажатию «Отправить» уже есть (stub — 0 запросов при отправке).
+// Хранилища — тем же форматом, что lib/storage.ts (JSON, try/catch), но без его чанка: ключи form:* сессионные,
+// памяти вкладки вне страницы у них и так нет; attr.v1 читает payload (attrOf). Префилл и черновик — при пробуждении
+// острова (первый pointerdown/focusin в форме, L1): если фокус уже в поле имени или телефона, поля не сворачиваются.
 // Цели и параметры — DOM-событиями (их слушает lib/metrika.ts после согласия).
 import { applyMask, phoneError, phoneOf, phonePretty, PHONE_CODES } from '~/lib/mask';
 import { leadCode } from '~/lib/code';
@@ -16,11 +19,14 @@ import type { FormId, LeadContext } from '~/types/contracts';
 import type { Values } from '../payload';
 import type { Provider } from '../submit';
 import type { MsgKey } from '../texts';
+import { DEMO } from '../demo';
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Texts = Record<MsgKey, string>;
 interface State {
   t0: number;
+  /** Нажатие «Отправить» (окно ввода для CLS успеха) */
+  t1?: number;
   started?: boolean;
   done?: boolean;
   code?: string;
@@ -36,10 +42,10 @@ const TPL = document.getElementById('tpl-lead-err') as HTMLTemplateElement | nul
 /** Ключ текста «пусто» по имени поля (70 §70.14.6); телефон — lib/mask.ts */
 const EMPTY: Record<string, MsgKey> = {
   name: 'nameEmpty',
-  clientName: 'nameEmpty',
+  clientName: 'clientNameEmpty',
   email: 'emailEmpty',
   agency: 'agency',
-  inn: 'inn',
+  inn: 'innEmpty',
   consent_pd: 'consentPd',
   clientConsent: 'clientConsent',
 };
@@ -122,7 +128,10 @@ function message(x: Field, f: HTMLFormElement): MsgKey | '' {
   const empty = (): MsgKey =>
     x.name === 'consent_ad' ? (lead(f)[0] === 'subscribe' ? 'consentAdSubscribe' : 'consentAdWaitlist') : (EMPTY[x.name] ?? 'required');
   if (x instanceof HTMLInputElement && x.type === 'checkbox') return x.required && !x.checked ? empty() : '';
-  if (x.type === 'tel') return phoneError(v, x.name === 'phone' ? (named<HTMLSelectElement>(f, 'phoneCode')?.value ?? '') : '', x.required);
+  if (x.type === 'tel') {
+    const e = phoneError(v, x.name === 'phone' ? (named<HTMLSelectElement>(f, 'phoneCode')?.value ?? '') : '', x.required);
+    return e === 'phoneEmpty' && x.name === 'clientPhone' ? 'clientPhoneEmpty' : e;
+  }
   if (!v) return x.required ? empty() : '';
   const n = Number(v.replace(',', '.'));
   const bad: Record<string, boolean> = {
@@ -180,6 +189,7 @@ function prefill(f: HTMLFormElement) {
   phone.value = phonePretty(c.phone);
   if ((name && message(name, f)) || message(phone, f)) return;
   const boxes = [name, phone].flatMap((x) => (x ? [x.closest<HTMLElement>('.field')!] : []));
+  if (boxes.some((b) => b.contains(document.activeElement))) return; // остров проснулся от фокуса в поле — не прячем его
   boxes.forEach((b) => b.classList.add('lead__who'));
   line.firstElementChild!.textContent = [c.name, phone.value].filter(Boolean).join(', ');
   line.hidden = false;
@@ -262,14 +272,16 @@ async function send(lf: HTMLElement, f: HTMLFormElement) {
   btn.setAttribute('aria-disabled', 'true');
   btn.setAttribute('aria-busy', 'true');
   status(f);
-  const [S, hours] = await Promise.all([sender(), clock()]);
-  await S.send(lf, f, { s: st(f), lead: lead(f), ctx: ctxOf(f), values: values(f), leadCode, phoneOf, leadGoal, hours });
+  const v = values(f);
+  const [S, hours] = await Promise.all([sender(), !DEMO || v.day ? clock() : undefined]);
+  await S.send(lf, f, { s: st(f), lead: lead(f), ctx: ctxOf(f), values: v, leadCode, phoneOf, leadGoal, hours });
 }
 
 /** Сводка (70 §70.14.6): «Проверьте N полей: Имя, Телефон»; больше трёх — первое и «и ещё N» */
 async function submit(lf: HTMLElement, f: HTMLFormElement) {
   const s = st(f);
   if (s.done || f.querySelector('[aria-busy]')) return;
+  s.t1 = performance.now();
   const bad = fields(f).filter((x) => x.type !== 'radio' && message(x, f));
   if (!bad.length) return void send(lf, f);
   const [t, { summaryText }] = await Promise.all([texts(), sender()]);
@@ -338,8 +350,8 @@ class LeadForm extends HTMLElement {
     if (!s.started) {
       s.started = true;
       emit('goal', { name: 'form_start', params: { form: lead(f)[0], place: f.dataset.place || 'page' } });
-      void texts(); // вторая ступень и часы — заранее: при отправке stub не делает ни одного запроса (80 §80.18)
-      void clock();
+      void texts(); // вторая ступень (и в проде часы) — заранее: при отправке stub не делает ни одного запроса (80 §80.18)
+      if (!DEMO) void clock();
     }
     if (x instanceof HTMLInputElement && x.type === 'tel') applyMask(x, (e as InputEvent).inputType, intl.has(x));
     s.dirty.add(x);
@@ -351,6 +363,7 @@ class LeadForm extends HTMLElement {
     const x = e.target as HTMLInputElement;
     const f = x.closest('form');
     if (!f) return this.#segment(x);
+    if (x.name === 'day') void clock(); // демо: часы нужны только показу с днём
     if (x.name === 'phoneCode') {
       const ph = named(f, 'phone')!;
       if (x.value) intl.add(ph);

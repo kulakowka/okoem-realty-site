@@ -1,14 +1,18 @@
-// Часть frame L2 зоны convert (§7.3 Ж, ≤ 0,8 КБ br, 80 §80.2.2–80.2.3, §80.9): command у #lead и ссылки #zayavka →
-// open.ts (чанк грузится на первом признаке присутствия — указатель, клавиша, прокрутка), submit до острова (ждём его
-// → requestSubmit()), кнопки без JS снимаем с disabled; tel: — копия на десктопе (текст ссылки — чанк links.ts),
-// почта и Telegram — click_messenger, [data-msg] — messenger_code и код в адресе (до перехода, синхронно); #napisat —
-// строки из <template> и «Сейчас на связи» (после кадра открытия); attr (idle) и Метрика (согласие); #podbor — квиз.
-// Остров lead-form грузит L1 (boot) по намерению; frame будит его тем же focusin, если в сессии есть контакт или
-// черновик (префилл, 3.3.7). import() — только чанков без зависимостей и через функцию-«шлюз» (без `.then` в том же
-// выражении): иначе Vite оставляет __vitePreload с __vite__mapDeps, а плагин core (no-preload-helper) его не снимает.
+// Часть frame L2 зоны convert (§7.3 Ж, ≤ 0,8 КБ br, 80 §80.2.2–80.2.3, §80.9). Чанки — по намерению, не на старте и
+// не на любой прокрутке (ревью r1 perf P1-1): open.ts (◇ #lead, ссылка #zayavka этой страницы) — на pointerover или
+// focusin такой кнопки (касание: pointerover приходит раньше pointerdown) — к клику он в кеше; строки #napisat из
+// <template> и чанк часов — так же на кнопке «Написать» (в кадре клика остаётся только showModal, P2-2). Submit до
+// острова — ждём его → requestSubmit(); кнопки без JS — снимаем disabled; tel: — копия на десктопе (текст ссылки —
+// чанк links.ts), почта и Telegram — click_messenger; «Сейчас на связи» — после кадра открытия; attr — idle, Метрика —
+// после согласия; #podbor — квиз. [data-msg] (messenger_code и код заявки msg:code в адресе до перехода; ключ пишет
+// lead-form на успехе — 80 §80.12, frame только читает) — только прод: в демо таких ссылок нет (D84), ветку вырезает
+// константа DEMO.
+// Остров lead-form грузит L1 по первому pointerdown/focusin в форме: префилл и черновик (3.3.7) — там же, без idle.
+// import() — только чанков без зависимостей и через функцию-«шлюз» (без `.then` в том же выражении): иначе Vite
+// оставляет __vitePreload с __vite__mapDeps, а плагин core (no-preload-helper) его не снимает.
 import { PUBLIC_YM_ID } from 'astro:env/client';
 import { goal } from '../layout/frame/goal';
-import { leadCode } from '~/lib/code';
+import { DEMO } from './demo';
 import { msgHref } from './msg';
 
 const open = () => import('./open');
@@ -23,28 +27,42 @@ const fillWrite = () => {
   const t = document.getElementById('tpl-napisat') as HTMLTemplateElement | null;
   t?.replaceWith(t.content.cloneNode(true));
 };
+/** Кнопка, открывающая #napisat */
+const W = '[commandfor="napisat"][command="show-modal"]';
+/** Ссылка #zayavka на эту же страницу */
+const zayavka = (t: Element) => {
+  const a = t.closest?.<HTMLAnchorElement>('a[href*="#zayavka"]');
+  return a?.pathname === location.pathname ? a : null;
+};
 
-/** Код обращения в мессенджере (80 §80.9): msg:code вкладки (после заявки — её код; формат lib/storage.ts — JSON) или новый */
+/** Код обращения (80 §80.9, §80.12, прод): msg:code вкладки — код последней заявки (JSON lib/storage.ts); нет — '' */
 function msgCode(): string {
-  let c = '';
   try {
-    c = JSON.parse(sessionStorage.getItem('msg:code') ?? '""') as string;
-    if (!c) sessionStorage.setItem('msg:code', JSON.stringify((c = leadCode())));
-  } catch {}
-  return c || leadCode();
+    return (JSON.parse(sessionStorage.getItem('msg:code') ?? '""') as string) || '';
+  } catch {
+    return '';
+  }
 }
 
 export function initForms(): void {
+  /** Кнопка, открывшая #napisat: после #lead из «Перезвоните мне» фокус возвращается на неё (open.ts закрывает шторку) */
+  let wby: HTMLElement | null = null;
   document.querySelectorAll<HTMLButtonElement>('[data-nojs-off]').forEach((b) => (b.disabled = false));
   if ((document.getElementById('napisat') as HTMLDialogElement | null)?.open) fillWrite(); // открыли до frame
   // #podbor при заходе или по ссылке на странице с квизом (80 §80.10.1): будим <quiz-flow> через L1 — он откроет #quiz
   const podbor = () => location.hash === '#podbor' && document.querySelector('quiz-flow')?.dispatchEvent(new FocusEvent('focusin'));
   podbor();
   addEventListener('hashchange', podbor);
-  // open.ts заранее: человек уже здесь (ранний клик разбудил frame) или подаёт признаки — до нажатия кнопки
-  if (navigator.userActivation?.hasBeenActive) void open();
-  for (const ev of ['pointermove', 'pointerdown', 'keydown', 'scroll'])
-    addEventListener(ev, () => void open(), { capture: true, passive: true, once: true });
+  const intent = (e: Event) => {
+    const t = e.target as Element;
+    if (t.closest?.('[commandfor="lead"]') || zayavka(t)) void open();
+    else if (t.closest?.(W)) {
+      fillWrite();
+      void hours();
+    }
+  };
+  document.addEventListener('pointerover', intent, { capture: true, passive: true });
+  document.addEventListener('focusin', intent, true);
   document.addEventListener(
     'click',
     (e) => {
@@ -53,10 +71,13 @@ export function initForms(): void {
       if (b) {
         e.preventDefault();
         e.stopPropagation();
+        if (b.closest('#napisat')) document.getElementById('lead')!.addEventListener('close', () => wby?.focus(), { once: true });
         return void open().then((m) => m.openLead(b));
       }
-      if (t.closest?.('[commandfor="napisat"]')) {
-        fillWrite(); // capture-фаза: до нативного command — шторка открывается уже со строками
+      const wb = t.closest?.(W);
+      if (wb) {
+        wby = wb;
+        fillWrite(); // capture-фаза: до нативного command (обычно строки уже вставил pointerover)
         void hours().then((h) =>
           later(() => {
             const s = document.querySelector<HTMLElement>('.write__air')!;
@@ -80,11 +101,12 @@ export function initForms(): void {
           );
         }
       } else if (a.protocol === 'mailto:') goal('click_messenger', { channel: 'email', place });
-      else if (a.dataset.msg) {
+      else if (!DEMO && a.dataset.msg) {
         goal('messenger_code', { channel: a.dataset.msg, place });
-        a.href = msgHref(a.href, a.dataset.msg, msgCode()); // capture: до перехода
+        const c = msgCode();
+        if (c) a.href = msgHref(a.href, a.dataset.msg, c); // capture: до перехода
       } else if (a.hostname === 't.me') goal('click_messenger', { channel: 'telegram', place });
-      else if (a.hash === '#zayavka' && a.pathname === location.pathname) void open().then((m) => m.toZayavka(a));
+      else if (zayavka(a)) void open().then((m) => m.toZayavka(a));
     },
     true,
   );
@@ -99,14 +121,7 @@ export function initForms(): void {
     },
     true,
   );
-  (window.requestIdleCallback ?? setTimeout)(() => {
-    void attr().then((m) => m.captureAttr());
-    try {
-      const lf = document.querySelector('lead-form');
-      if (lf && (sessionStorage.getItem('form:contact') || sessionStorage.getItem('form:draft')))
-        lf.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    } catch {}
-  });
+  (window.requestIdleCallback ?? setTimeout)(() => void attr().then((m) => m.captureAttr()));
   if (PUBLIC_YM_ID) {
     const load = () => void metrika().then((m) => m.loadMetrika(PUBLIC_YM_ID!));
     document.addEventListener('consent', (e) => (e as CustomEvent<{ analytics: boolean }>).detail.analytics && load());

@@ -1,9 +1,10 @@
 ---
 // B14 «Офис и запись» (80 §80.2.1, 20 §20.3, D89 п. 4) — финал страницы, якорь #zayavka, место заявки — final.
-// `viewing`, `waitlist`: карточка офиса 5/12 (имя SS4, адрес, часы, номер, → /kontakty/#marshrut; ЖК presale —
-// демонстрационный зал, подпись D9 до и после старта продаж и [Записаться в демонстрационный зал]) + <LeadForm
-// mode="inline" id="zayavka"> 7/12; прочие формы — форма 8/12, справа ≥ 64em — слот `aside` (условия, контакт).
-// Фон — столбец «Фон» 20 (`surface`); на `dark` форма — светлая карточка (поля кита — на светлом).
+// `viewing`, `waitlist`: карточка офиса 5/12 (кадр G-OFFICE 3:2 — 90 §90.8.2, lazy: B14 всегда ниже первого экрана;
+// имя SS4, адрес, часы, номер, → /kontakty/#marshrut; ЖК presale — демонстрационный зал, подпись D9 до и после
+// старта продаж и [Записаться в демонстрационный зал]) + <LeadForm mode="inline" id="zayavka"> 7/12; прочие формы —
+// форма 8/12, справа ≥ 64em — слот `aside` (условия, контакт; ниже 64em его нет: повторял бы страницу, ревью r1
+// design P2-10). Фон — столбец «Фон» 20 (`surface`); на `dark` форма — светлая карточка (поля кита — на светлом).
 import type { FormId, LeadContext, Place, ZhkId } from '~/types/contracts';
 import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
@@ -11,8 +12,10 @@ import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import { company, zhkById } from '../layout/chrome-data';
 import Icon from '../ui/Icon.astro';
+import Img from '../ui/Img.astro';
 import LeadForm from './LeadForm.astro';
 import { showroomSub } from './forms.config';
+import { OFFICE_IMG } from './office-img';
 
 interface Props {
   form: FormId;
@@ -49,6 +52,7 @@ const aside = !withOffice && Astro.slots.has('aside');
   <div class="container lead-final__in">
     {withOffice && (
       <div class="lead-final__office">
+        <Img id="G-OFFICE" sizes={OFFICE_IMG.card} class="lead-final__img" />
         <p class="lead-final__eyebrow">{office.showroom ? 'Демонстрационный зал' : 'Офис и запись'}</p>
         <p class="lead-final__name">{tp(office.name)}</p>
         <address class="lead-final__addr">{tp(office.address)}</address>

@@ -35,11 +35,21 @@ describe('forms.config (80 §80.4, 70 §70.14.6)', () => {
     expect(sp(textsFor('partner').note)).toBe('Фиксация — 30 дней, после показа — 90');
     expect(textsFor('subscribe').button).toBe('Подписаться на новости «Окоёма»');
   });
-  it('успех: демо без кода (D86 п. 4), бронь — «не оформляется»', () => {
-    expect(okTexts('viewing', { demo: true }).title).toBe('Это демо: заявка никуда не ушла.');
-    expect(okTexts('lot', { demo: true, intent: 'book' }).title).toBe('Это демо: бронь не оформляется.');
+  it('успех: заголовок «Заявка принята» как H1 T29, демо-оговорка 70 — абзацем; без кода (D86 п. 4)', () => {
+    const v = okTexts('viewing', { demo: true });
+    expect(v.title).toBe('Заявка принята');
+    expect(v.text).toBe('Это демо: заявка никуда не ушла. В настоящем проекте здесь был бы номер заявки и время звонка.');
+    expect(v.choice).toBe('Вы выбрали: {choice}.');
+    expect(okTexts('callback', { demo: true }).choice).toBeUndefined();
+    const b = okTexts('lot', { demo: true, intent: 'book' });
+    expect(b.text).toMatch(/^Это демо: бронь не оформляется\. Бронь начинает действовать/);
     expect(JSON.stringify(okTexts('callback', { demo: true }))).not.toMatch(/\{code\}/);
     expect(okTexts('callback', { demo: false }).title).toMatch(/\{code\}/);
+  });
+  it('успех показа в проде (70 §70.14.6, 80 §80.5): день, слот, место; без дня — «…и предложит время»', () => {
+    const v = okTexts('viewing', { demo: false });
+    expect(`${v.title} ${v.text}`).toBe('Готово, вы записаны: {choice}. Менеджер позвонит подтвердить время — {when}');
+    expect(`${v.none?.title} ${v.none?.text}`).toBe('Готово, вы записаны. Менеджер позвонит и предложит время — {when}');
   });
   it('сводка ошибок: поле · поля · полей', () => {
     expect([1, 2, 5, 11, 21, 22].map((n) => summaryText(n, MSG.summary))).toEqual([

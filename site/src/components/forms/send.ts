@@ -1,11 +1,16 @@
 // Вторая ступень острова lead-form (80 §80.5, 70 §70.14.6; ревью r1 perf P0-2, P1-1) — чанк по первому вводу или
-// отправке: тексты ошибок и сводки, сборка LeadPayload (payload.ts), транспорт (submit.ts), «Отправляем…», успех с
-// CLS 0 (min-block-size формы, «Что дальше»), ошибка с [Повторить] тем же кодом, form:contact, msg:code, цель успеха.
-// Функции lib, которые есть в острове (маска, код, цель), и часы (чанк hours) — аргументами: у чанка нет
-// зависимостей (60 §60.8.1).
+// отправке: тексты ошибок и сводки, сборка LeadPayload (payload.ts), транспорт (submit.ts), «Отправляем…», успех,
+// ошибка с [Повторить] тем же кодом, form:contact, цель успеха; msg:code — только в проде (80 §80.12, D84).
+// Успех — на месте формы: заголовок «Заявка принята» и фокус на нём; резерв высоты (min-block-size) — только если
+// ответ пришёл позже окна ввода (500 мс от нажатия, hadRecentInput): иначе форма сжимается сразу, вне CLS, и пустого
+// поля под успехом нет (ревью r1 design P2-6). Скрытые успехом дети формы помечены классом lead__hid — клон в #lead
+// их вернёт.
+// Функции lib, которые есть в острове (маска, код, цель), и часы (чанк hours; в демо — только у показа с выбранным
+// днём) — аргументами: у чанка нет зависимостей (60 §60.8.1).
 import type { FormId, LeadContext, Place } from '~/types/contracts';
 import type { phoneOf } from '~/lib/mask';
 import type * as Hours from '~/lib/hours';
+import { DEMO } from './demo';
 import { attrOf, buildPayload, DOCS, paramsFor, type Values } from './payload';
 import { submitLead, type Provider } from './submit';
 import { MSG } from './texts';
@@ -16,6 +21,8 @@ export interface SendState {
   t0: number;
   done?: boolean;
   code?: string;
+  /** performance.now() нажатия «Отправить» */
+  t1?: number;
 }
 export interface SendDeps {
   s: SendState;
@@ -25,9 +32,19 @@ export interface SendDeps {
   leadCode: () => string;
   phoneOf: typeof phoneOf;
   leadGoal: (form: FormId, intent?: 'book' | 'notify') => string;
-  hours: typeof Hours;
+  /** Часы: прод — всегда ({when}); демо — показ с выбранным днём (дата слота, «Вы выбрали») */
+  hours?: typeof Hours;
 }
 
+/** {place} прод-успеха показа по формату (70 §70.14.6); в демо успех без места */
+const PLACE: Record<string, string> = {
+  office: 'офис продаж',
+  site: 'павильон в ЖК',
+  showroom: 'демонстрационный зал',
+  online: 'онлайн по видео',
+};
+/** Окно hadRecentInput (CLS): сдвиг раньше — не в счёт */
+const INPUT_MS = 450;
 const root = document.documentElement;
 const json = <T>(area: 'sessionStorage' | 'localStorage', k: string): T | null => {
   try {
@@ -50,14 +67,18 @@ function fill(f: HTMLFormElement, cls: string, vals: Record<string, string>): HT
   return node;
 }
 
-/** «онлайн, суббота, 7 ноября, 13–16» — день или интервал выбраны; формат — подпись радио, дата — как в заявке */
-function chosen(f: HTMLFormElement, v: Values, date: string | undefined, dayLong: (d: string) => string): string {
+/**
+ * Выбор показа для успеха (70 §70.14.6): демо — «онлайн, суббота, 7 ноября, 13–16» (выбран день или интервал);
+ * прод — «суббота, 7 ноября, 13:00–16:00, офис продаж» (только с днём; место — по формату)
+ */
+function chosen(f: HTMLFormElement, v: Values, date: string | undefined, H?: typeof Hours): string {
   const slot = v.slot?.[0];
-  if (!date && !slot) return '';
-  const fmt = f.querySelector('[name=format]:checked')?.parentElement?.textContent?.trim() ?? '';
-  return [fmt && fmt[0]!.toLowerCase() + fmt.slice(1), date && dayLong(date).replace(/ (?=\D+$)/, ' '), slot?.replace('-', '–')]
-    .filter(Boolean)
-    .join(', ');
+  const day = date && H ? H.dayLong(date).replace(/ (?=\D+$)/, ' ') : '';
+  const fmt = f.querySelector<HTMLInputElement>('[name=format]:checked');
+  if (!DEMO) return day && [day, slot?.replace(/(\d+)-(\d+)/, '$1:00–$2:00'), PLACE[fmt?.value ?? '']].filter(Boolean).join(', ');
+  if (!day && !slot) return '';
+  const t = fmt?.parentElement?.textContent?.trim() ?? '';
+  return [t && t[0]!.toLowerCase() + t.slice(1), day, slot?.replace('-', '–')].filter(Boolean).join(', ');
 }
 
 export async function send(lf: HTMLElement, f: HTMLFormElement, d: SendDeps): Promise<void> {
@@ -90,7 +111,7 @@ export async function send(lf: HTMLElement, f: HTMLFormElement, d: SendDeps): Pr
       fillMs: performance.now() - s.t0,
       hours: h,
     },
-    { phoneOf: d.phoneOf, slotDate: H.slotDate },
+    { phoneOf: d.phoneOf, slotDate: H?.slotDate },
   );
   const mailto = document.querySelector<HTMLAnchorElement>('a[href^="mailto:"]')?.href.slice(7).split('?')[0];
   const r = await submitLead(p, { provider, endpoint: f.action, mailto });
@@ -107,7 +128,7 @@ export async function send(lf: HTMLElement, f: HTMLFormElement, d: SendDeps): Pr
   }
   s.done = true;
   if (p.phone) ssSet('form:contact', { name: p.name, phone: p.phone });
-  ssSet('msg:code', r.code); // мессенджер после заявки — с её кодом (80 §80.9)
+  if (!DEMO) ssSet('msg:code', r.code); // мессенджер после заявки — с её кодом (80 §80.9, §80.12: только прод)
   const all = json<Record<string, Values>>('sessionStorage', 'form:draft');
   if (all?.[form]) {
     delete all[form];
@@ -116,11 +137,15 @@ export async function send(lf: HTMLElement, f: HTMLFormElement, d: SendDeps): Pr
   document.dispatchEvent(
     new CustomEvent('goal', { detail: { name: d.leadGoal(form, intent), params: paramsFor(p, ctx.quizLots ? 'quiz' : undefined) } }),
   );
-  const choice = form === 'viewing' ? chosen(f, v, p.viewing?.date, H.dayLong) : '';
-  const ok = fill(f, 'lead__done', { code: r.code, when: H.whenText(now, h), email: p.email ?? '', choice });
-  if (!choice) ok.querySelector('.lead__ok-c')?.remove();
-  f.style.minBlockSize = `${f.offsetHeight}px`;
-  for (const c of f.children) (c as HTMLElement).hidden = true;
+  const choice = form === 'viewing' ? chosen(f, v, p.viewing?.date, H) : '';
+  const ok = fill(f, 'lead__done', { code: r.code, when: H?.whenText(now, h) ?? '', email: p.email ?? '', choice });
+  ok.querySelectorAll(choice ? '.lead__ok-n' : '.lead__ok-y').forEach((e) => e.remove());
+  if (performance.now() - (s.t1 ?? 0) > INPUT_MS) f.style.minBlockSize = `${f.offsetHeight}px`;
+  for (const c of f.children as HTMLCollectionOf<HTMLElement>)
+    if (!c.hidden) {
+      c.hidden = true;
+      c.classList.add('lead__hid');
+    }
   f.append(ok);
   ok.querySelector<HTMLElement>('.lead__ok-h')?.focus();
 }

@@ -1,8 +1,8 @@
 /* <LeadForm>, #lead, B14 (80 §80.2–80.8, 30 §30.7.2, 40 §40.7.6). Поля и выбор — кит core (.field, .check, .seg,
    .fold, .status): здесь только раскладка форм зоны (префикс lead), без классов чужих зон — через структуру.
    Первый экран диалога показа (D86 п. 3, first-screen): кнопка видна на 360×640 и 375×553 с чипом лота —
-   поэтому шаги 12–16, согласия 14/20, ссылка согласия под текстом с зоной 44 без своей высоты, «другая страна» —
-   в строке лейбла телефона. */
+   поэтому шаги 12–16, согласия 14/20 и «Текст согласия ↗» в той же строке, «другая страна» — в строке лейбла
+   телефона, код страны — в строке с номером. */
 @layer components {
   .lead {
     display: block;
@@ -49,6 +49,10 @@
   :is(.lead--vip, .lead--far) .lead__tr {
     display: flex;
   }
+  /* VIP — голос SS4, как заголовок VIP-результата квиза (ревью r1 design P2-13) */
+  .lead--vip:not(.lead--showroom) > .lead__h {
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+  }
 
   /* Чип контекста: лот · планировка · подборка · label; ✕ — цель 44 */
   .lead__ctx {
@@ -94,17 +98,39 @@
     gap: var(--space-4);
     align-items: start; /* «Номер другой страны» растит колонку телефона, не поле рядом (ревью r1 design P1-5) */
   }
-  /* «Номер другой страны» — в строке лейбла справа (и раскрытая); код страны — <select> перед полем номера */
+  /* «Номер другой страны» — в строке лейбла справа (и раскрытая); узкое поле (partner 1/2 на 600–1024, ревью r1
+     design P1-4) — ссылкой под полем, не поверх лейбла. Код страны — <select> 7rem в строке с номером, ошибка — под
+     обоими (P2-16) */
   .lead__fields > :has(> .lead__cc) {
     position: relative;
+    container-type: inline-size;
   }
   .lead__cc {
     position: absolute;
     inset: 0 0 auto auto;
     font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
+  @container (width < 17rem) {
+    .lead__cc {
+      position: static;
+      order: 9;
+    }
+  }
+  .lead__fields > :has(> .lead__code) {
+    grid-template-columns: 7rem minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+  .lead__fields > :has(> .lead__code) > :not(.lead__code, input) {
+    grid-column: 1 / -1;
+  }
+  /* компактный select кода: шеврон — двумя градиентами (иконка спрайта острову недоступна) */
   .lead__code {
-    margin-block-end: var(--space-2);
+    padding-inline: var(--space-3) 28px;
+    background:
+      linear-gradient(45deg, transparent 50%, currentColor 50%) right 16px top 50% / 6px 6px no-repeat,
+      linear-gradient(-45deg, transparent 50%, currentColor 50%) right 10px top 50% / 6px 6px no-repeat,
+      var(--chalk-0);
+    text-overflow: ellipsis;
   }
   .lead__cc > summary {
     position: relative;
@@ -123,34 +149,42 @@
     inset: -12px -8px;
   }
 
-  /* Согласия 14/20: чекбокс 24, текст рядом, «Текст согласия ↗» — под текстом, зона 44 без своей высоты */
+  /* Согласия 14/20: чекбокс 24 слева, текст строкой, «· Текст согласия ↗» — в той же строке, что конец текста (вне
+     <label>, D86; ревью r1 design P2-5: −24 px на согласие), зона ссылки 28 без своей высоты */
   .lead__agrees {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-1);
+  }
+  .lead__agree {
+    position: relative;
+    display: block;
+    min-block-size: 24px;
+    padding-inline-start: 36px;
+    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
   .lead__agree > label {
-    display: grid;
-    grid-template-columns: 24px 1fr;
-    gap: var(--space-3);
-    min-block-size: 24px;
-    padding-block: 0;
-    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+    display: inline;
+    min-block-size: 0;
+    padding: 0;
+    font: inherit;
     cursor: pointer;
   }
-  .lead__doc {
-    justify-self: start;
-    margin-inline-start: 36px;
-    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+  .lead__agree > label > input {
+    position: absolute;
+    inset: -2px auto auto 0;
+  }
+  .lead__agree > p {
+    margin-block-start: var(--space-1);
   }
   .lead__doc > a {
     position: relative;
     color: var(--color-link);
+    white-space: nowrap;
   }
-  /* зона 32: вниз — в промежуток до следующего согласия, вверх — не на текст своего (ревью r1 design P2-20) */
   .lead__doc > a::before {
     content: '';
     position: absolute;
-    inset: -4px -4px -8px;
+    inset: -4px;
   }
   :is(.lead__doc, .lead__policy) svg {
     display: inline-block;
@@ -243,6 +277,7 @@
     border-block-start: 1px solid var(--chalk-300);
   }
   .lead__more-in {
+    container-type: inline-size; /* чипы дня 4 + 3 — по ширине формы (ниже) */
     display: grid;
     gap: var(--space-5);
     padding-block: var(--space-2) var(--space-4);
@@ -300,8 +335,12 @@
   .lead__days > .lead__pick {
     min-block-size: 56px;
   }
-  /* < 24.375em семь чипов дня уже 44 — два ряда, 4 + 3 (30 §30.7.2: чип дня 48 × 56; ревью r1 design P2-20) */
-  @media (width < 24.375em) {
+  .lead__slots > .lead__pick {
+    min-block-size: var(--control-tap); /* 44 (30 §30.7.2; ревью r1 design P2-15) */
+  }
+  /* семь чипов дня в ряд — только когда каждый ≥ 48 (30 §30.7.2: 48 × 56), иначе 4 + 3 — по ширине формы, не окна:
+     карточка страницы 390–430 уже окна */
+  @container (width < 27em) {
     .lead__days {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
@@ -346,13 +385,19 @@
       opacity: 0;
     }
   }
-  .lead__ok > svg {
-    inline-size: 40px;
-    block-size: 40px;
-    color: var(--status-ok-fg);
-  }
+  /* «Заявка принята» — SS4, как H1 T29 той же заявки, circle-check рядом с первой строкой (ревью r1 design P2-6) */
   .lead__ok-h {
-    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+    display: flex;
+    gap: var(--space-3);
+    align-items: start;
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+  }
+  .lead__ok-h > svg {
+    flex: none;
+    inline-size: 32px;
+    block-size: 32px;
+    margin-block-start: calc((var(--lh-h3s) - 32px) / 2);
+    color: var(--status-ok-fg);
   }
   .lead__ok > p {
     margin: 0;
@@ -399,6 +444,13 @@
     margin: var(--space-3) 0 0;
   }
 
+  /* Допы брони — одной строкой (ревью r1 design P2-17) */
+  .lead__adds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+  }
+
   /* Сегменты T01 B14: без JS — ссылки, с JS — радио */
   .lead__segs {
     margin-block-end: var(--space-5);
@@ -428,9 +480,22 @@
     .lead__fields > :not(:has([name='name'], [name='phone'], [name='clientName'], [name='clientPhone'], [name='agency'], [name='inn'])) {
       grid-column: 1 / -1;
     }
-    /* partner: «Агентство» и ИНН (10–12 цифр) — одной строкой, ИНН — 3/8 (ревью r1 design P2-16) */
+    /* partner: «Агентство» 5/8 + ИНН 3/8 (10–12 цифр), пары «имя + телефон» — поровну: телефону с «Номер другой
+       страны» нужна половина (ревью r1 design P1-4) */
     .lead--partner .lead__fields {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+    .lead--partner .lead__fields > * {
+      grid-column: span 4;
+    }
+    .lead--partner .lead__fields > :has([name='agency']) {
+      grid-column: span 5;
+    }
+    .lead--partner .lead__fields > :has([name='inn']) {
+      grid-column: span 3;
+    }
+    .lead--partner .lead__fields > :has([name='zhk']) {
+      grid-column: 1 / -1;
     }
   }
 
@@ -534,6 +599,23 @@
     color: var(--color-text-2);
     font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
   }
+  /* кадр офиса 3:2 над именем (90 §90.8.2) */
+  .lead-final__img {
+    display: block;
+    justify-self: stretch;
+    overflow: hidden;
+    margin-block-end: var(--space-2);
+    border-radius: var(--r-card);
+  }
+  .lead-final__img img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+  /* слот aside (условия, контакт) — только ≥ 64em рядом с формой: ниже он повторял страницу (ревью r1 design P2-10) */
+  .lead-final__aside {
+    display: none;
+  }
   .lead-final--dark .lead-final__form {
     --color-text: var(--ink-900);
     --color-text-2: var(--ink-800);
@@ -561,6 +643,7 @@
     }
     /* прочие формы — 8/12, справа — слот aside (условия, контакт), липкий */
     .lead-final__aside {
+      display: block;
       position: sticky;
       inset-block-start: calc(var(--header-h) + var(--space-6));
       align-self: start;

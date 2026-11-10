@@ -1,19 +1,22 @@
-// Открытие #lead и переход к #zayavka (80 §80.2.2) — чанк frame форм без зависимостей (обёртку __vitePreload плагин
-// core снимает только у таких чанков). frame грузит его на первом признаке присутствия (указатель, клавиша, прокрутка):
-// к нажатию кнопки он обычно уже есть, и showModal не ждёт сети; «старт» страницы при этом не растёт.
+// Открытие #lead и переход к #zayavka (80 §80.2.2) — чанк frame форм без зависимостей рантайма (обёртку __vitePreload
+// плагин core снимает только у таких чанков). frame грузит его по намерению: pointerover или focusin кнопки ◇ #lead
+// или ссылки #zayavka этой страницы (ревью r1 perf P1-1: не на любой прокрутке) — к клику он обычно уже в кеше.
 // Клон: <template id="tpl-lead-{form}">, иначе inline-форма той же `form` (id → `lead-…`, обёрнута в свой
-// <lead-form>), для callback — шаблон самого #lead. Формы нужной `form` на странице нет — «Перезвоним вам» с чипом
-// намерения («Запись на показ»): по 80 §80.1 такие кнопки — ссылки (правило core, cta.ts), это страховка; переход со
-// страницы здесь ломал бы проверки диалога (first-screen [dialog], e2e раннего клика).
+// <lead-form>; чистая — без успеха, ошибок и префилла: после заявки в B14 вторая из ◇ возможна, ревью r1 spec P1-1),
+// для callback — шаблон самого #lead. Формы нужной `form` на странице нет — «Перезвоним вам» с чипом намерения
+// («Запись на показ»): по 80 §80.1 такие кнопки — ссылки (правило core, cta.ts), это страховка.
 // До вставки (остров ещё не видел клон): data-ctx источника главнее SSR — apply() ставит классы варианта формы
-// (lead--showroom · vip · prices · far · after: тексты уже в разметке, выбирает CSS), ЖК и формат, сегмент vip, чип.
-// Затем закрыть #napisat, showModal(), разбудить остров через L1 (focusin внутри [data-load]).
+// (lead--showroom · vip · prices · far · after: тексты уже в разметке, выбирает CSS), ЖК, формат и программу
+// (mortgage: калькулятор и способ покупки), сегмент vip, чип. Затем закрыть #napisat (фокус после #lead вернёт frame —
+// на кнопку, открывшую шторку), showModal(), разбудить остров через L1 (focusin внутри [data-load]).
 import type { FormJson } from './forms.config';
 import type { LeadContext } from '~/types/contracts';
+import { programOf } from './program';
 
 let cb: Element | null | undefined;
 const $ = (id: string) => document.getElementById(id);
 const mk = (tag: string, cls: string) => Object.assign(document.createElement(tag), { className: cls });
+const all = <T extends Element = HTMLElement>(n: ParentNode, s: string) => n.querySelectorAll<T>(s);
 /** Чип по контексту кнопки (80 §80.7): «3 квартиры из избранного» */
 const APT = ['квартира', 'квартиры', 'квартир'];
 const FROM = { favorites: 'из избранного', compare: 'из сравнения', quizLots: 'из подборки' } as const;
@@ -50,10 +53,12 @@ export function apply(lf: HTMLElement, src: HTMLElement, extra?: LeadContext): v
   cl.toggle('lead--prices', x.topic === 'prices');
   cl.toggle('lead--far', !!j.far?.includes(zk));
   cl.toggle('lead--after', !!j.sr && Date.now() >= Date.parse(`${j.sr}T00:00:00+03:00`)); // подпись зала D9
-  f.querySelectorAll('.lead__z').forEach((e) => (e.textContent = j.z?.[zk] ?? e.textContent));
+  all(f, '.lead__z').forEach((e) => (e.textContent = j.z?.[zk] ?? e.textContent));
+  // радио формы по контексту источника: формат и ЖК показа, программа ипотеки (калькулятор {calc, purchase}, P2-3)
   for (const [k, v] of [
     ['format', x.format],
     ['zhk', x.zhk],
+    ['program', (s.calc || s.purchase) && programOf(x)],
   ]) {
     const r = v && f.querySelector<HTMLInputElement>(`[name=${k}][value="${v}"]`);
     if (r) r.checked = true;
@@ -63,7 +68,7 @@ export function apply(lf: HTMLElement, src: HTMLElement, extra?: LeadContext): v
   for (const k of ['favorites', 'compare', 'quizLots'] as const) {
     const n = s[k]?.length ?? 0;
     if (!chip && n)
-      chip = `${n} ${APT[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2]} ${FROM[k]}`;
+      chip = `${n} ${APT[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2]} ${FROM[k]}`;
   }
   if (!chip && s.topic === 'prices') chip = `Планировки и цены «${j.z?.[zk] ?? j.z?.['']}»`;
   if (chip) {
@@ -77,16 +82,37 @@ export function apply(lf: HTMLElement, src: HTMLElement, extra?: LeadContext): v
   c.value = JSON.stringify(x);
 }
 
-/** Клон inline-формы для #lead: только её <form> в своём <lead-form>, id `{p}-…` → `lead-…`, без ошибок ввода */
-function cloneInline(fm: HTMLFormElement, f: string): HTMLElement {
+/**
+ * Клон inline-формы для #lead: только её <form> в своём <lead-form>, id `{p}-…` → `lead-…`. Форма — как до ввода:
+ * без успеха (дети, скрытые им, — .lead__hid), резерва высоты, сводки, ошибок полей, префилла строкой и кода другой страны
+ */
+export function cloneInline(fm: HTMLFormElement, f: string): HTMLElement {
   const node = fm.cloneNode(true) as HTMLFormElement;
   const p = (node.elements.namedItem('ctx') as HTMLElement).id.slice(0, -3);
-  for (const el of node.querySelectorAll('*'))
+  for (const el of all(node, '*'))
     for (const a of ['id', 'for', 'aria-describedby']) {
       const v = el.getAttribute(a);
       if (v) el.setAttribute(a, v.replaceAll(p, 'lead-'));
     }
-  node.querySelectorAll('.field__err').forEach((e) => e.remove());
+  all(node, '.lead__ok,.field__err,.lead__code').forEach((e) => e.remove());
+  all(node, '.lead__hid').forEach((e) => {
+    e.hidden = false;
+    e.classList.remove('lead__hid');
+  });
+  all(node, '[aria-invalid]').forEach((e) => e.removeAttribute('aria-invalid'));
+  all(node, '[aria-describedby]').forEach((e) => {
+    const v = e
+      .getAttribute('aria-describedby')!
+      .split(' ')
+      .filter((x) => !x.endsWith('-err'));
+    if (v.length) e.setAttribute('aria-describedby', v.join(' '));
+    else e.removeAttribute('aria-describedby');
+  });
+  all(node, '.lead__who').forEach((e) => e.classList.remove('lead__who'));
+  node.querySelector('.lead__status')?.replaceChildren();
+  const me = node.querySelector<HTMLElement>('.lead__me');
+  if (me) me.hidden = true;
+  node.removeAttribute('style');
   node.hidden = false;
   node.reset();
   const lf = mk('lead-form', `lead lead--${f}`);
@@ -113,9 +139,9 @@ export function openLead(src?: HTMLElement): void {
     h.textContent = json<FormJson>(form.dataset.json).h ?? '';
   }
   if (src) apply(node, src, miss ? { label: f === 'viewing' ? 'Запись на показ' : src.textContent!.trim() } : undefined);
-  node.querySelectorAll<HTMLButtonElement>('[data-nojs-off]').forEach((b) => (b.disabled = false));
+  all<HTMLButtonElement>(node, '[data-nojs-off]').forEach((b) => (b.disabled = false));
   slot.replaceChildren(node);
-  ($('napisat') as HTMLDialogElement | null)?.close();
+  ($('napisat') as HTMLDialogElement | null)?.close(); // «Перезвоните мне» из шторки: один модальный слой
   d.showModal();
   wake(node);
 }
@@ -125,6 +151,6 @@ export function toZayavka(a: HTMLElement): void {
   const lf = $('zayavka');
   if (!lf) return;
   apply(lf, a);
-  const el = [...lf.querySelectorAll<HTMLInputElement>('form:not([hidden]) .field__input')].find((x) => !x.value);
+  const el = [...all<HTMLInputElement>(lf, 'form:not([hidden]) .field__input')].find((x) => !x.value);
   requestAnimationFrame(() => el?.focus({ preventScroll: true }));
 }

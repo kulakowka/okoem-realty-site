@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { company } from '../data/company';
 import { lotsOf, lotView, parking } from './catalog/indexes';
 import { zhkView } from './catalog/indexes';
-import { isVip, kindOf, match, quizBuckets, quizProgram, quizTokens, type MatchLot, type ZhkInfo } from './match';
+import { inCatalog, isVip, kindOf, match, quizBuckets, quizProgram, quizTokens, type MatchLot, type ZhkInfo } from './match';
+import { catalogQuery } from '../components/quiz/quiz.config';
 import type { QuizAnswers } from './storage';
 
 // Каталог клиента в форме MatchLot: те же лоты, что в catalog.<hash>.json (страница есть, sale/built)
@@ -130,5 +131,31 @@ describe('quizProgram и quizTokens (D52)', () => {
     const t = quizTokens({ who: 'family', pay: 'family', kids: 3, budget: [15e6, 25e6], want: ['view'] });
     expect(t).toEqual(['who:family', 'pay:family', 'budget:15-25', 'want:view']);
     expect(quizTokens({ budget: [80e6, null] })).toEqual(['budget:80-']);
+  });
+});
+
+describe('inCatalog — [Ещё N в каталоге] по query квиза (ревью r1 spec P2-4)', () => {
+  const q = (a: QuizAnswers, zhk?: string) => catalogQuery(a, zhk);
+  const flat = (l: MatchLot) => l.free && !/^(taunhaus|siti-villa)/.test(l.plan.slice(l.zhk.length + 1));
+  it('пустой query — все свободные квартиры (без таунхаусов)', () => {
+    expect(inCatalog(LOTS, {})).toBe(LOTS.filter(flat).length);
+    expect(inCatalog(LOTS, {})).toBeGreaterThan(0);
+  });
+  it('спальни — ровно («4» — четыре и больше), цена — в млн включительно, срок, ЖК', () => {
+    const [lo, hi] = buckets[1]!;
+    const a: QuizAnswers = { bed: '2', budget: [lo, hi], ready: 'built' };
+    const want = LOTS.filter((l) => flat(l) && l.bedrooms === 2 && l.price >= lo && l.price <= hi! && l.built).length;
+    expect(inCatalog(LOTS, q(a))).toBe(want);
+    expect(inCatalog(LOTS, q({ bed: '4' }))).toBe(LOTS.filter((l) => flat(l) && l.bedrooms >= 4).length);
+    expect(inCatalog(LOTS, q({}, 'oy'))).toBe(LOTS.filter((l) => flat(l) && l.zhk === 'oy').length);
+  });
+  it('лоты подборки, не попавшие в query (±1 спальня, бюджет × 1,1), «Ещё N» не уменьшают', () => {
+    const a: QuizAnswers = { who: 'couple', bed: '2', budget: buckets[1]!, ready: 'any' };
+    const r = run(a);
+    expect(r.lots.length).toBeGreaterThan(0);
+    expect(inCatalog(r.lots, q(a))).toBeLessThanOrEqual(r.lots.length);
+    expect(inCatalog(r.lots, q(a))).toBe(
+      r.lots.filter((l) => flat(l) && l.bedrooms === 2 && l.price <= buckets[1]![1]! && l.price >= buckets[1]![0]).length,
+    );
   });
 });

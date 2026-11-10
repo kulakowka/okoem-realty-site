@@ -61,11 +61,19 @@ describe('lib/lead.ts + buildPayload (80 §80.6.2, §80.17)', () => {
     const r = ok(form);
     expect(r.success, JSON.stringify(r.error?.issues)).toBe(true);
   });
-  it.each(FORM_IDS)('%s: без обязательного поля — отказ', (form) => {
-    const req = FORMS[form].required[0]!;
+  // каждое обязательное поле каждой из 12 форм (ревью r1 spec P2-8: раньше — только первое)
+  it.each(FORM_IDS.flatMap((form) => FORMS[form].required.map((f) => [form, f] as const)))('%s без «%s» — отказ', (form, f) => {
     const v = filled(form);
-    delete v[req];
+    delete v[f];
     expect(ok(form, v).success).toBe(false);
+  });
+  it('label любого источника ≤ 80 (D59): длинный чип обрезается с «…» и проходит схему', () => {
+    const label = `Подбор: ${'Для семьи с детьми, Две спальни, Семейная ипотека, '.repeat(3)}`;
+    const p = buildPayload(filled('callback'), meta('callback', { ctx: { label } }));
+    expect(p.label!.length).toBeLessThanOrEqual(80);
+    expect(p.label!.endsWith('…')).toBe(true);
+    expect(schema.safeParse(p).success).toBe(true);
+    expect(buildPayload(filled('callback'), meta('callback', { ctx: { label: 'Запись на показ' } })).label).toBe('Запись на показ');
   });
   it('subscribe и waitlist без consent_ad — отказ; прочие — можно', () => {
     for (const form of ['subscribe', 'waitlist'] as const) {

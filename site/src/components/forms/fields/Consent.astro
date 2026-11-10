@@ -1,6 +1,7 @@
 ---
-// Согласие (70 §70.10.3, D86, [forms-consent]): чекбокс 24 в зоне 48 без checked, текст — <label>; «Текст согласия ↗» —
-// вне <label>, цель 44, новая вкладка. Префилл согласия не отмечает.
+// Согласие (70 §70.10.3, D86, [forms-consent]): чекбокс 24 без checked, текст — <label>; «Текст согласия ↗» — вне
+// <label>, но в той же строке, что конец текста (ревью r1 design P2-5: −24 px на согласие в первом экране), зона 32,
+// новая вкладка. Префилл согласия не отмечает.
 import ExtLink from '../../ui/ExtLink.astro';
 
 interface Props {
@@ -20,6 +21,7 @@ const { id, name, label, href, required = false } = Astro.props;
   </label>
   {href && (
     <span class="lead__doc">
+      {' · '}
       <ExtLink href={href} text="Текст согласия" icon="arrow-up-right" />
     </span>
   )}

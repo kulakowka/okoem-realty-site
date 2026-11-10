@@ -36,31 +36,31 @@ const NB = '\u00a0';
 const WJ = '\u2060';
 
 const WHO: Opt[] = [
-  { v: 'family', t: 'Для семьи с детьми' },
-  { v: 'couple', t: 'Для себя или пары' },
-  { v: 'parents', t: 'Для родителей' },
-  { v: 'invest', t: 'Для вложения средств' },
+  { v: 'family', t: 'Для семьи с детьми' },
+  { v: 'couple', t: 'Для себя или пары' },
+  { v: 'parents', t: 'Для родителей' },
+  { v: 'invest', t: 'Для вложения средств' },
 ];
 const BED: Opt[] = [
   { v: '1', t: 'Одна спальня' },
   { v: '2', t: 'Две спальни' },
   { v: '3', t: 'Три спальни' },
-  { v: '4', t: '4 и больше' },
-  { v: 'premium', t: 'Пентхаус, дом на крыше или таунхаус' },
-  { v: 'any', t: 'Пока не знаю' },
+  { v: '4', t: '4 и больше' },
+  { v: 'premium', t: 'Пентхаус, дом на крыше или таунхаус' },
+  { v: 'any', t: 'Пока не знаю' },
 ];
 const PAY: Opt[] = [
   { v: 'mortgage', t: 'Ипотека' },
   { v: 'family', t: 'Семейная ипотека' },
   { v: 'installment', t: 'Рассрочка' },
-  { v: 'cash', t: 'Без кредита' },
+  { v: 'cash', t: 'Без кредита' },
   { v: 'tradein', t: 'Обмен своей квартиры' },
-  { v: 'unknown', t: 'Ещё не решили' },
+  { v: 'unknown', t: 'Ещё не решили' },
 ];
 const PAY_PREMIUM: Opt[] = [
-  { v: 'cash', t: 'Без кредита' },
+  { v: 'cash', t: 'Без кредита' },
   { v: 'tradein', t: 'Обмен своей квартиры' },
-  { v: 'manager', t: 'Обсудим с менеджером' },
+  { v: 'manager', t: 'Обсудим с менеджером' },
 ];
 const KIDS: Opt[] = ['1', '2', '3', '4'].map((v) => ({ v, t: v })).concat({ v: '5', t: '5+' }); // «5 и больше» — строкой из пяти
 const YES_NO: Opt[] = [
@@ -68,12 +68,12 @@ const YES_NO: Opt[] = [
   { v: '0', t: 'Нет' },
 ];
 const WANT: Opt[] = [
-  { v: 'view', t: 'Вид на лес или воду' },
-  { v: 'terrace', t: 'Терраса или сад' },
+  { v: 'view', t: 'Вид на лес или воду' },
+  { v: 'terrace', t: 'Терраса или сад' },
   { v: 'high', t: 'Высокий этаж' },
-  { v: 'master', t: 'Мастер-спальня' },
-  { v: 'finish', t: 'С отделкой' },
-  { v: 'parking', t: 'Машино-место в ЖК' },
+  { v: 'master', t: 'Мастер‑спальня' },
+  { v: 'finish', t: 'С отделкой' },
+  { v: 'parking', t: 'Машино‑место в ЖК' },
   { v: 'school', t: 'Школа рядом' },
 ];
 
@@ -81,17 +81,20 @@ const WANT: Opt[] = [
 export const QT = {
   next: 'Далее',
   show: 'Показать подборку',
-  step: 'Шаг {n} из {N}',
+  step: 'Шаг {n} из {N}',
   resumeH: 'Продолжим подбор?',
-  resume: 'Продолжить с шага {n}',
+  resume: 'Продолжить с шага {n}',
   restart: 'Начать заново',
-  noFamily: 'Семейная ипотека не подойдёт: нужен ребёнок младше 7 лет или ребёнок с инвалидностью. Посчитаем по рыночной программе',
+  noFamily: 'Семейная ипотека не подойдёт: нужен ребёнок младше 7 лет или ребёнок с инвалидностью. Посчитаем по рыночной программе',
   loading: 'Подбираем…',
-  error: 'Не получилось подобрать.',
+  error: 'Не получилось подобрать.',
   open: 'Открыть каталог',
   retry: 'Повторить',
-  saved: 'Сохранено в избранном',
+  saved: 'Сохранено в избранном',
   copied: 'Ссылка скопирована',
+  /** fav.v1 полон (80 §80.12: 50) — как тост ♡ каркаса */
+  full: 'В избранном уже 50 квартир',
+  copyFail: 'Не получилось скопировать ссылку',
 } as const;
 
 /** «до 15 млн ₽» · «15–19 млн ₽» · «от 120 млн ₽» */
@@ -110,24 +113,24 @@ export function parseBudget(v: string): [number, number | null] {
 /** Шаги по ответам: 3а — при pay=family; варианты pay — по bed; бюджет и годы — из каталога */
 export function stepsFor(a: QuizAnswers, d: QuizData): Step[] {
   const steps: Step[] = [
-    { id: 'who', name: 'who', q: 'Для кого квартира?', opts: WHO },
-    { id: 'bed', name: 'bed', q: 'Сколько нужно спален?', hint: 'Кухня-гостиная — не спальня', opts: BED },
-    { id: 'pay', name: 'pay', q: 'Как планируете покупать?', opts: a.bed === 'premium' ? PAY_PREMIUM : PAY },
+    { id: 'who', name: 'who', q: 'Для кого квартира?', opts: WHO },
+    { id: 'bed', name: 'bed', q: 'Сколько нужно спален?', hint: 'Кухня‑гостиная — не спальня', opts: BED },
+    { id: 'pay', name: 'pay', q: 'Как планируете покупать?', opts: a.bed === 'premium' ? PAY_PREMIUM : PAY },
   ];
   if (a.pay === 'family' && a.bed !== 'premium')
     steps.push({
       id: 'family',
       name: 'kids',
-      q: 'Сколько у вас детей?',
+      q: 'Сколько у вас детей?',
       opts: KIDS,
-      sub: { name: 'under7', q: 'Есть ребёнок младше 7 лет или ребёнок с инвалидностью?', opts: YES_NO },
+      sub: { name: 'under7', q: 'Есть ребёнок младше 7 лет или ребёнок с инвалидностью?', opts: YES_NO },
     });
   steps.push(
     {
       id: 'budget',
       name: 'budget',
-      q: 'Какой у вас бюджет?',
-      hint: 'Цена квартиры целиком. Платёж посчитаем на странице квартиры',
+      q: 'Какой у вас бюджет?',
+      hint: 'Цена квартиры целиком. Платёж посчитаем на странице квартиры',
       opts: d.buckets.map((b) => ({ v: budgetValue(b), t: budgetText(b) })),
     },
     {
@@ -137,10 +140,10 @@ export function stepsFor(a: QuizAnswers, d: QuizData): Step[] {
       opts: [
         { v: 'built', t: 'Дом уже сдан' },
         ...d.years.map((y) => ({ v: String(y), t: `Сдача в${NB}${y}${NB}году` })),
-        { v: 'any', t: 'Не важно' },
+        { v: 'any', t: 'Не важно' },
       ],
     },
-    { id: 'want', name: 'want', q: 'Что важно?', hint: 'Можно выбрать до трёх', opts: WANT, max: 3, optional: true },
+    { id: 'want', name: 'want', q: 'Что важно?', hint: 'Можно выбрать до трёх', opts: WANT, max: 3, optional: true },
   );
   return steps;
 }
@@ -183,7 +186,7 @@ export function apply(s: Step, a: QuizAnswers, name: string, values: string[]): 
 /** Подписи ответов для строки «Ваши ответы» результата */
 export function summary(a: QuizAnswers): string[] {
   const t = (opts: readonly Opt[], v?: string) => opts.find((o) => o.v === v)?.t;
-  const bed = a.bed === 'premium' ? 'Пентхаус или таунхаус' : a.bed === 'any' ? undefined : t(BED, a.bed);
+  const bed = a.bed === 'premium' ? 'Пентхаус или таунхаус' : a.bed === 'any' ? undefined : t(BED, a.bed);
   const ready = a.ready === 'built' ? 'Дом сдан' : a.ready && a.ready !== 'any' ? `Сдача в${NB}${a.ready}` : undefined;
   return [
     t(WHO, a.who),

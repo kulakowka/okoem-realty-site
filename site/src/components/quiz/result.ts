@@ -3,7 +3,7 @@
 // P0-1: открытие квиза — только остров). Только модули, которых нет в самом острове (match, lots, слоты карточки):
 // тексты шагов и хранилище остров передаёт аргументами — у чанка нет общих с островом зависимостей (обёртку
 // __vitePreload с __vite__mapDeps плагин core пока не снимает). Ссылки на лот — шаблоны SSR (card.ts), без routes.
-import { match, quizProgram, quizTokens, wantHits, type MatchResult, type ZhkInfo } from '~/lib/match';
+import { inCatalog, match, quizProgram, quizTokens, wantHits, type MatchResult, type ZhkInfo } from '~/lib/match';
 import { cardSlots, type CardSlots, type LotHrefs } from './card';
 import { pluralForm } from '~/lib/plural';
 import type { QuizAnswers, QuizState } from '~/lib/storage';
@@ -45,25 +45,25 @@ export interface RenderOut {
 
 /** Тексты результата (70 §70.14.6) */
 const RT = {
-  found: 'Подобрали {n} из {N}',
+  found: 'Подобрали {n} из {N}',
   foundAll: 'Подобрали {n}',
   none: 'Подходящих квартир сейчас нет',
-  mortgage: 'Платёж по выбранной программе посчитаем на странице квартиры',
-  invest: 'На странице квартиры — характеристики и документы',
-  more: 'Ещё {n} в каталоге',
+  mortgage: 'Платёж по выбранной программе посчитаем на странице квартиры',
+  invest: 'На странице квартиры — характеристики и документы',
+  more: 'Ещё {n} в каталоге',
   open: 'Открыть каталог',
 } as const;
-const RELAX = { budget: 'Бюджет +10 %', ready: 'Срок сдачи +2 квартала', bed: 'Спальни ±2', want: 'Без «Что важно»' } as const;
+const RELAX = { budget: 'Бюджет +10 %', ready: 'Срок сдачи +2 квартала', bed: 'Спальни ±2', want: 'Без «Что важно»' } as const;
 /** Бейджи совпадений «Что важно» (≤ 3 на карточке) */
 const HIT: Readonly<Record<string, string>> = {
-  water: 'Вид на воду',
-  forest: 'Вид на лес',
+  water: 'Вид на воду',
+  forest: 'Вид на лес',
   terrace: 'Терраса',
   garden: 'Сад',
   high: 'Высокий этаж',
-  master: 'Мастер-спальня',
-  finish: 'С отделкой',
-  parking: 'Машино-место',
+  master: 'Мастер‑спальня',
+  finish: 'С отделкой',
+  parking: 'Машино‑место',
   school: 'Школа рядом',
 };
 
@@ -83,6 +83,11 @@ export async function load(src: string): Promise<Data> {
   }
 }
 
+/** Чип «Перезвоните мне» пустого результата: ответы строкой, не длиннее label заявки (D59: ≤ 80; ревью r1 spec P1-2) */
+export function callLabel(answers: readonly string[]): string {
+  const s = `Подбор: ${answers.join(', ')}`;
+  return s.length > 80 ? `${s.slice(0, 79).trimEnd()}…` : s;
+}
 const sub = (s: string, o: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(o[k] ?? ''));
 const plural = (n: number, f: readonly [string, string, string]) => `${n} ${pluralForm(n, f)}`;
 function el(tag: string, cls: string, text: string): HTMLElement {
@@ -154,21 +159,36 @@ export function render(o: RenderIn): RenderOut {
   };
   $('.quiz-res__send').dataset.ctx = JSON.stringify({ ...ctx, quiz: quizTokens(a) });
   for (const s of ['.quiz-res__vip', '.quiz-res__show']) $(s).dataset.ctx = JSON.stringify(ctx);
-  $('.quiz-res__call').dataset.ctx = JSON.stringify({ label: `Подбор: ${o.answers.join(', ')}`.slice(0, 120) });
+  $('.quiz-res__call').dataset.ctx = JSON.stringify({ label: callLabel(o.answers) });
   const drop = (s: string) => $(s).remove();
-  if (!n) ['.quiz-res__vip', '.quiz-res__send', '.quiz-res__show', '.quiz-res__fav', '.quiz-res__share'].forEach(drop);
-  else {
+  if (!n) {
+    // пусто (ревью r1 design P2-9): без плашки ослабления и Dz цены; [Перезвоните мне] — Primary, [Изменить ответы] —
+    // Secondary рядом с ней (из строки ответов)
+    [
+      '.quiz-res__vip',
+      '.quiz-res__send',
+      '.quiz-res__show',
+      '.quiz-res__fav',
+      '.quiz-res__share',
+      '.quiz-res__relax',
+      '.quiz-res__dz',
+    ].forEach(drop);
+    $('.quiz-res__acts').append(Object.assign($('.quiz-res__edit'), { className: 'btn btn--secondary quiz-res__edit' }));
+  } else {
     drop('.quiz-res__call');
     if (r.vip) {
       drop('.quiz-res__show');
       $('.quiz-res__send').classList.replace('btn--primary', 'btn--secondary');
     } else drop('.quiz-res__vip');
   }
-  // [Ещё N в каталоге]: href без query ([param-href], 80 §80.10.4) — query остров добавит по клику (data-json)
+  // [Ещё N в каталоге]: N — сколько ещё квартир покажет каталог по тому же query (ревью r1 spec P2-4: не пул match(),
+  // который шире — ±1 спальня, бюджет ×1,1); href без query ([param-href], 80 §80.10.4) — query остров добавит по клику
   const cat = $<HTMLAnchorElement>('.quiz-res__cat');
   cat.href = o.cat;
-  if (r.count > n) {
-    cat.textContent = sub(RT.more, { n: r.count - n });
+  const q = Object.fromEntries(new URLSearchParams(o.query));
+  const more = inCatalog(o.d.lots, q) - inCatalog(r.lots, q);
+  if (more > 0) {
+    cat.textContent = sub(RT.more, { n: more });
     if (o.query) cat.dataset.json = JSON.stringify(o.query);
   } else cat.textContent = RT.open;
   if (r.vip) root.classList.add('quiz-res--vip');

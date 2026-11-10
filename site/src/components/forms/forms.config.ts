@@ -296,22 +296,45 @@ export function formCtx(form: FormId, context: LeadContext = {}): FormCtx {
   };
 }
 
+/** Заголовок успеха — как H1 T29 той же заявки (ревью r1 design P2-6); демо-оговорка 70 — абзацем под ним */
+export const OK_H = 'Заявка принята';
+
+export interface OkTexts {
+  title: string;
+  text?: string;
+  /** waitlist после старта продаж (D83) */
+  after?: string;
+  /** Показ с выбранным днём: демо — «Вы выбрали: {choice}.», прод — заголовок с днём, слотом и местом */
+  choice?: string;
+  /** Прод-показ без дня (80 §80.5): «…и предложит время» */
+  none?: { title: string; text: string };
+}
+
 /**
- * Тексты успеха (70 §70.14.6, D86 п. 4): демо — без кода; прод — с плейсхолдерами {code} {when} {email}, их
- * подставляет остров. «Вы выбрали: {choice}.» у показа — отдельной строкой (нет выбора — строки нет).
+ * Тексты успеха (70 §70.14.6, D86 п. 4): демо — без кода; прод — с плейсхолдерами {code} {when} {email} {choice}, их
+ * подставляет остров. Показ: демо — строка «Вы выбрали: {choice}.» (нет выбора — строки нет); прод — «Готово, вы
+ * записаны: {day}, {slot}, {place}…», без дня — `none`.
  */
-export function okTexts(
-  form: FormId,
-  o: { intent?: 'book' | 'notify'; demo: boolean; lot?: LotView; zhk?: ZhkView },
-): { title: string; text?: string; after?: string } {
+export function okTexts(form: FormId, o: { intent?: 'book' | 'notify'; demo: boolean; lot?: LotView; zhk?: ZhkView }): OkTexts {
   if (o.demo)
     return o.intent === 'book'
-      ? { title: 'Это демо: бронь не оформляется.', text: 'Бронь начинает действовать, когда менеджер подтверждает её по телефону.' }
-      : { title: 'Это демо: заявка никуда не ушла.', text: 'В настоящем проекте здесь был бы номер заявки и время звонка.' };
+      ? {
+          title: 'Заявка на бронь принята',
+          text: 'Это демо: бронь не оформляется. Бронь начинает действовать, когда менеджер подтверждает её по телефону.',
+        }
+      : {
+          title: OK_H,
+          text: 'Это демо: заявка никуда не ушла. В настоящем проекте здесь был бы номер заявки и время звонка.',
+          choice: form === 'viewing' ? 'Вы выбрали: {choice}.' : undefined,
+        };
   const generic = { title: 'Готово. Заявка № {code}.', text: 'Менеджер позвонит в рабочее время — {when}' };
   switch (form) {
     case 'viewing':
-      return { title: 'Готово, вы записаны.', text: 'Менеджер позвонит подтвердить время — {when}' };
+      return {
+        title: 'Готово, вы записаны: {choice}.',
+        text: 'Менеджер позвонит подтвердить время — {when}',
+        none: { title: 'Готово, вы записаны.', text: 'Менеджер позвонит и предложит время — {when}' },
+      };
     case 'lot':
       return o.intent === 'notify'
         ? { title: 'Готово. Позвоним, если бронь снимут' }

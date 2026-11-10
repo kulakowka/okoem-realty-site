@@ -10,10 +10,10 @@ import type { Channel } from '~/lib/attr';
 import type { phoneOf } from '~/lib/mask';
 import type { slotDate, Hours } from '~/lib/hours';
 
-/** Функции lib, которые сборке нужны (передаёт остров) */
+/** Функции lib, которые сборке нужны (передаёт остров); часов в демо нет, пока у показа не выбран день */
 export interface PayloadLib {
   phoneOf: typeof phoneOf;
-  slotDate: typeof slotDate;
+  slotDate?: typeof slotDate;
 }
 
 /** Значения формы: имя поля → непустые значения (FormData без пустых строк) */
@@ -75,6 +75,8 @@ export function buildPayload(v: Values, m: Meta, { phoneOf, slotDate }: PayloadL
   if (m.intent) p.intent = m.intent;
   for (const k of ['topic', 'label', 'korpus', 'lotId', 'lotPrice', 'lotStatus', 'plan', 'unit', 'purchase', 'calc'] as const)
     if (c[k] !== undefined) (p as Record<string, unknown>)[k] = c[k];
+  // чип любого источника (кнопка, квиз, сегмент) — не длиннее схемы (D59: label ≤ 80), иначе endpoint ответит 422
+  if (c.label) p.label = c.label.length > 80 ? `${c.label.slice(0, 79).trimEnd()}…` : c.label;
   for (const k of ['quiz', 'quizLots', 'favorites', 'compare'] as const) if (c[k]?.length) p[k] = c[k];
   const zk = c.zhk ?? one('zhk');
   if (zk && ZK.has(zk)) p.complex = zk as ZhkId;
@@ -91,7 +93,7 @@ export function buildPayload(v: Values, m: Meta, { phoneOf, slotDate }: PayloadL
     const slot = one('slot') as NonNullable<LeadPayload['viewing']>['slot'];
     p.viewing = { format: FORMATS.has(format) ? format : 'office' };
     if (format === 'online' && APPS.has(one('app') ?? '')) p.viewing.app = one('app') as 'max';
-    if (day >= 1 && day <= 7) p.viewing.date = slotDate(day, slot, m.now, m.hours);
+    if (day >= 1 && day <= 7 && slotDate) p.viewing.date = slotDate(day, slot, m.now, m.hours);
     if (slot) p.viewing.slot = slot;
     if (one('transfer')) p.viewing.transfer = true;
   }

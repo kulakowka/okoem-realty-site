@@ -9,7 +9,9 @@ import { leadSchema } from '../../lib/lead';
 import { leadRules } from '../forms/forms.config';
 import type { QuizAnswers } from '../../lib/storage';
 import type { ClientCatalog } from '../../types/catalog';
+import { tp } from '../../lib/typograf';
 import {
+  QT,
   answered,
   apply,
   budgetText,
@@ -23,6 +25,7 @@ import {
 } from './quiz.config';
 import { quizData, quizLots } from './lots';
 import { cardSlots } from './card';
+import { callLabel } from './result';
 import { lotHrefs } from './hrefs';
 
 const cat = catalogJson as unknown as ClientCatalog;
@@ -130,8 +133,8 @@ describe('подписи и ссылка в каталог', () => {
   });
   it('ответы строкой; «не знаю» и «не важно» не показываем', () => {
     const a: QuizAnswers = { who: 'couple', bed: 'any', pay: 'cash', budget: [15e6, 19e6], ready: 'any', want: ['view'] };
-    expect(summary(a)).toEqual(['Для себя или пары', 'Без кредита', budgetText([15e6, 19e6]), 'Вид на лес или воду']);
-    expect(summary({ bed: 'premium', ready: '2027' })).toEqual(['Пентхаус или таунхаус', 'Сдача в\u00a02027']);
+    expect(summary(a)).toEqual([tp('Для себя или пары'), tp('Без кредита'), budgetText([15e6, 19e6]), tp('Вид на лес или воду')]);
+    expect(summary({ bed: 'premium', ready: '2027' })).toEqual([tp('Пентхаус или таунхаус'), 'Сдача в\u00a02027']);
   });
   it('query каталога проходит грамматику lib/query.ts без потерь', () => {
     const cases: [QuizAnswers, string | undefined, string][] = [
@@ -144,6 +147,36 @@ describe('подписи и ссылка в каталог', () => {
       expect(s).toBe(q);
       expect(normalize(parse(s))).toBe(s);
     }
+  });
+});
+
+describe('типографика текстов квиза (ревью r1 design P2-7)', () => {
+  it('вопросы, подсказки, варианты и служебные строки — уже после tp(): предлог не висит в конце строки', () => {
+    const steps = [...stepsFor({ pay: 'family' }, DATA), ...stepsFor({ bed: 'premium' }, DATA)];
+    const texts = [
+      ...steps.flatMap((s) => [s.q, s.hint ?? '', ...s.opts.map((o) => o.t), s.sub?.q ?? '', ...(s.sub?.opts.map((o) => o.t) ?? [])]),
+      ...Object.values(QT),
+    ].filter(Boolean);
+    for (const t of texts) expect(tp(t), t).toBe(t);
+    expect(stepsFor({ pay: 'family' }, DATA).find((s) => s.id === 'family')?.sub?.q).toContain('с\u00a0инвалидностью');
+  });
+});
+
+describe('[Перезвоните мне] пустого результата', () => {
+  it('label из ответов — ≤ 80 знаков (D59) и проходит схему callback даже при 8 ответах', () => {
+    const a: QuizAnswers = {
+      who: 'family',
+      bed: '2',
+      pay: 'family',
+      budget: [...DATA.buckets[1]!],
+      ready: String(DATA.years[0] ?? 2027) as QuizAnswers['ready'],
+      want: ['view', 'terrace', 'master'],
+    };
+    const label = callLabel(summary(a));
+    expect(summary(a).length).toBe(8);
+    expect(label.length).toBeLessThanOrEqual(80);
+    expect(label.endsWith('…')).toBe(true);
+    expect(callLabel(['Для семьи с детьми'])).toBe('Подбор: Для семьи с детьми');
   });
 });
 

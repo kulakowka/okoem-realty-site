@@ -1,6 +1,6 @@
-/* convert (§7.2, 60 §60.7): формы, «Написать», квиз — вход site.css (≤ 2,5 КБ br, 80 §80.0). Поля и выбор — кит
-   core (ui.css); здесь — раскладка зоны с префиксами lead, write, quiz (zones.json). Страницы зоны (contact-*) —
-   critical/contact.css, импорт в pages/. */
+/* convert (§7.2, 60 §60.7): формы и «Написать» — вход site.css (≤ 2,5 КБ br, 80 §80.0). Поля и выбор — кит core
+   (ui.css); здесь — раскладка зоны с префиксами lead, write (zones.json). Страницы зоны (contact-*) —
+   critical/contact.css, импорт в pages/. Квиз (quiz.css) — не здесь: #quiz только на T01, T15, T16 — его
+   подключают их страницы (ревью r1 perf P2-1, решение core: просьбы catalog и complex). */
 @import './forms.css';
 @import './napisat.css';
-@import './quiz.css';

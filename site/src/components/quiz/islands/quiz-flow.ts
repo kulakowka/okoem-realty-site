@@ -308,10 +308,16 @@ class QuizFlow extends HTMLElement {
       this.#save();
     } else if (c.contains('quiz-res__retry')) void this.#result();
     else if (c.contains('quiz-res__fav')) {
-      for (const f of this.#res?.fav ?? []) fav.add({ ...f, t: Date.now() });
-      b!.disabled = true;
-      this.#status(QT.saved);
+      // ♡ подборки: fav.v1 полон — так и пишем, кнопка остаётся (ревью r1 spec P2-5)
+      const full = (this.#res?.fav ?? []).map((f) => fav.add({ ...f, t: Date.now() })).includes('full');
+      b!.disabled = !full;
+      this.#status(full ? QT.full : QT.saved);
     } else if (c.contains('quiz-res__share')) this.#share();
+    else if (c.contains('quiz-res__copy'))
+      void navigator.clipboard?.writeText(this.#link()).then(
+        () => this.#status(QT.copied),
+        () => this.#status(QT.copyFail),
+      );
   }
 
   async #result() {
@@ -358,11 +364,21 @@ class QuizFlow extends HTMLElement {
     }
   }
 
-  #share() {
+  /** /izbrannoe/?ids=… подборки */
+  #link() {
     const ids = (this.#res?.fav ?? []).map((f) => f.id.replace('-', '/'));
-    const u = `${location.origin}${this.#cfg.fav}?ids=${ids.join(',')}`;
-    if (navigator.share) void navigator.share({ url: u, title: 'Подборка квартир' }).catch(() => {});
-    else void navigator.clipboard?.writeText(u).then(() => this.#status(QT.copied));
+    return `${location.origin}${this.#cfg.fav}?ids=${ids.join(',')}`;
+  }
+
+  /** «Отправить близким» (80 §80.9): navigator.share, иначе — «Скопировать ссылку», Telegram, ВКонтакте (шаринг) */
+  #share() {
+    const u = this.#link();
+    if (navigator.share) return void navigator.share({ url: u, title: 'Подборка квартир' }).catch(() => {});
+    const box = this.querySelector<HTMLElement>('.quiz-res__sh');
+    if (!box) return;
+    box.querySelectorAll('a').forEach((a) => (a.href = `${a.href.split('?')[0]}?url=${encodeURIComponent(u)}`));
+    box.hidden = false;
+    box.querySelector('button')?.focus();
   }
 
   #status(text: string) {

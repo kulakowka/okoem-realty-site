@@ -53,6 +53,8 @@ const PREMIUM_SLUG = /^(penthaus|dom-na-kryshe|taunhaus|siti-villa)/;
 export const kindOf = (l: Pick<MatchLot, 'plan' | 'zhk' | 'features'>): 'premium' | 'flat' =>
   PREMIUM_SLUG.test(l.plan.slice(l.zhk.length + 1)) || l.features.includes('penthouse') ? 'premium' : 'flat';
 
+// TODO(data): после влития zone/data в main — корзины из data (`quizBuckets()` во frontmatter Quiz.astro, та же буква
+// 80 §80.10.2), эту копию удалить (просьба data, ответ — docs/zones/convert.md «Входящие»)
 /**
  * Корзины бюджета: P20…P80 цен свободных (nearest-rank, шаг 20), до 30 млн — округление до 1 млн, выше — до 5;
  * границы = unique(sort(квантили ∪ {50, 80, 120} млн)), без границ < 1,15 × предыдущей и выше максимума.
@@ -177,6 +179,29 @@ export function match<L extends MatchLot>(i: MatchInput<L>): MatchResult<L> {
     if (other) top[5] = other;
   }
   return { lots: top.map((x) => x.l), count: pool.length, vip, relaxed };
+}
+
+const TOWNHOUSE = /^(taunhaus|siti-villa)/;
+
+/**
+ * Сколько квартир покажет каталог по query квиза (catalogQuery(): zhk, bedrooms, price, ready) — как выдача по
+ * умолчанию: свободные, квартиры (не таунхаусы), спальни «4» — 4 и больше, цена в млн включительно, срок — «built»
+ * или год ввода. Для [Ещё N в каталоге] (80 §80.10.4): N не обещает лотов, которых по ссылке не будет
+ */
+export function inCatalog(lots: readonly MatchLot[], q: Readonly<Record<string, string>>): number {
+  const [lo = '', hi = ''] = (q.price ?? '').split('-');
+  const beds = q.bedrooms?.split(',').map(Number);
+  const ready = q.ready?.split(',');
+  return lots.filter(
+    (l) =>
+      l.free &&
+      !TOWNHOUSE.test(l.plan.slice(l.zhk.length + 1)) &&
+      (!q.zhk || q.zhk.split(',').includes(l.zhk)) &&
+      (!beds || beds.includes(Math.min(l.bedrooms, 4))) &&
+      (!lo || l.price >= Number(lo) * MLN) &&
+      (!hi || l.price <= Number(hi) * MLN) &&
+      (!ready || ready.includes(l.built ? 'built' : (l.ready ?? '').slice(0, 4))),
+  ).length;
 }
 
 /** Программа для калькулятора (D52): under7 — только здесь, в память; в quiz.v1 и заявку не пишется */

@@ -11,3 +11,11 @@ describe('msgHref (80 §80.9): код обращения в адресе мес�
     expect(new URL(msgHref('https://max.ru/b', 'max', 'A'.repeat(200))).searchParams.get('start')).toHaveLength(128);
   });
 });
+
+describe('DEMO клиента = site.demo каркаса (D84)', () => {
+  it('константа demo.ts совпадает с SITE_DEMO chrome-data: ветки «только прод» вырезаются ровно в демо', async () => {
+    const { DEMO } = await import('./demo');
+    const { SITE_DEMO } = await import('../layout/chrome-data');
+    expect(DEMO).toBe(SITE_DEMO);
+  });
+});

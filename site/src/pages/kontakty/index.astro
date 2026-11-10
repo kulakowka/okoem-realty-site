@@ -1,11 +1,13 @@
 ---
 // T27 /kontakty/ (§4.1, 20 §20.19, 80 §80.1, §80.9, D64, D81): hero — крошки, H1 meta('T27') .main «Контакты» +
-// .rest в 2–3 строки (LCP — h1 и на 1024–1920: с 64em .rest крупнее — contact-h1) и номер ◀ (`tel:`, бар прячется).
-// Ниже — офис продаж (имя SS4, как в B14; адрес, часы, телефон, почта текстом, MAX, ВК, «Написать или позвонить» →
-// #napisat) и «Как добраться» #marshrut (схема портфеля, демо — без точного адреса, ссылки Яндекс Карт нет), павильоны
-// ТЗ, ОЯ и демонстрационный зал ВЛ (company.salesOffices; зал — запись ◇ `viewing` showroom), строка «Сайт и офис
-// продаж — … (агент застройщиков)» после Dz застройщиков (D81) и B14 `callback` (место final, сбоку — «Или позвоните
-// сами»). Бар — профиль kontakty. JSON-LD — graph('T27') по пути (ContactPage, RealEstateAgent).
+// .rest в 2–3 строки и номер ◀ (`tel:`, бар прячется). LCP — h1 на всех ширинах (ревью r1 perf P0-1): в первом
+// экране только hero и полоса офиса продаж (имя SS4, как в B14; адрес, часы — слева; телефон, почта текстом, MAX, ВК,
+// «Написать или позвонить» → #napisat — справа), с 37.5em .rest — SS4 H3s (крупнее абзацев и H2 ниже). Схема
+// (lazy, plans) — ниже первого экрана: после павильонов ТЗ, ОЯ и зала ВЛ (company.salesOffices; зал — запись ◇
+// `viewing` showroom). «Как добраться» #marshrut: схема портфеля 4:3 целиком + список пинов (номер в кружке цвета ЖК →
+// страница ЖК, «●» — офис продаж; ревью r1 design P1-2), демо — без точного адреса и Яндекс Карт; кадр офиса G-OFFICE
+// 21:9 (lazy, метка ИИ — <Img>); строка «Сайт и офис продаж — … (агент застройщиков)» после Dz застройщиков (D81) и
+// B14 `callback` (место final, сбоку ≥ 64em — «Или позвоните сами»). Бар — kontakty. JSON-LD — graph('T27').
 import '~/styles/forms/critical/contact.css';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
@@ -15,9 +17,12 @@ import { t27Meta } from '~/components/forms/page-meta';
 import LocationScheme from '~/components/location/LocationScheme.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
 import Icon from '~/components/ui/Icon.astro';
+import Img from '~/components/ui/Img.astro';
 import { company, SITE_DEMO, zhkById } from '~/components/layout/chrome-data';
+import { OFFICE_IMG } from '~/components/forms/office-img';
 import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
+import { locationPins } from '~/lib/plan/location';
 import { isPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
@@ -34,13 +39,18 @@ const main = company.salesOffices.find((o) => o.id === 'office-main')!;
 const points = company.salesOffices.filter((o) => o.id !== main.id);
 const ext = SITE_DEMO ? {} : { target: '_blank', rel: 'noopener' };
 const rekvizity = `${url.company('o-kompanii')}#rekvizity`;
+// Список пинов схемы портфеля — номер и цвет ЖК, как на схеме (LocationScheme: «+ HTML-список у страницы»)
+const pins = locationPins('portfolio').flatMap((p) => {
+  const z = p.n && p.zhk ? zhkById(p.zhk) : undefined;
+  return z ? [{ n: p.n!, z }] : [];
+});
 ---
 
 <Base page="ui" barProfile="kontakty" leadForms={['viewing']}>
   <Head slot="head" {...m} h1={h1} jsonld={jsonld} />
   <section class="site-hero container" slot="hero">
     <Breadcrumbs items={[{ label: 'Главная', href: url.home() }, { label: 'Контакты' }]} />
-    <h1 class="contact-h1">
+    <h1 class="contact-h1 contact-h1--l">
       <span class="main">{tp(h1.main)}</span> <span class="rest">{tp(h1.rest)}</span>
     </h1>
     <a class="btn btn--primary btn--l" href={telHref(company.phone)} data-hero-cta data-place="kontakty">
@@ -51,14 +61,16 @@ const rekvizity = `${url.company('o-kompanii')}#rekvizity`;
 
   <section class="contact-main container" aria-labelledby="kontakty-office" data-place="kontakty">
     <div class="contact-office">
-      <h2 class="contact-office__name" id="kontakty-office">
-        {tp(main.name)}
-      </h2>
-      <address class="contact-office__addr">{tp(main.address)}</address>
-      <p class="contact-office__hours">
-        <Icon name="clock" />
-        {Hours}
-      </p>
+      <div class="contact-office__id">
+        <h2 class="contact-office__name" id="kontakty-office">
+          {tp(main.name)}
+        </h2>
+        <address class="contact-office__addr">{tp(main.address)}</address>
+        <p class="contact-office__hours">
+          <Icon name="clock" />
+          {Hours}
+        </p>
+      </div>
       <ul class="contact-office__list" role="list">
         <li>
           <a class="num" href={telHref(company.phone)}>
@@ -87,11 +99,70 @@ const rekvizity = `${url.company('o-kompanii')}#rekvizity`;
         Написать или позвонить
       </button>
     </div>
-    <div class="contact-route" id="marshrut">
-      <h2>Как добраться</h2>
-      <div class="contact-route__map">
-        <LocationScheme zhk="portfolio" variant="portfolio" />
-      </div>
+  </section>
+
+  <section class="contact-points container" aria-labelledby="kontakty-points">
+    <h2 id="kontakty-points">Павильоны в ЖК и демонстрационный зал</h2>
+    <ul class="contact-points__list" role="list">
+      {points.map((o) => {
+        const z = zhkById(o.projectIds[0] as ZhkId);
+        return (
+          <li class:list={['contact-point', z && `zhk--${z.id}`]}>
+            <div class="contact-point__txt">
+              {z && (
+                <a class="contact-point__zhk" href={url.zhk(z)}>
+                  {tp(`ЖК «${z.name}»`)}
+                </a>
+              )}
+              <h3>{tp(o.name)}</h3>
+              <p>{tp(o.address)}</p>
+              <p class="contact-point__hours">
+                <Icon name="clock" />
+                {Hours}
+              </p>
+            </div>
+            {o.showroom && z && (
+              <button
+                class="btn btn--secondary contact-point__btn"
+                type="button"
+                commandfor="lead"
+                command="show-modal"
+                value="viewing"
+                data-place="kontakty"
+                data-ctx={JSON.stringify({ zhk: z.id, format: 'showroom' })}
+              >
+                {tp('Записаться в демонстрационный зал')}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+
+  <section class="contact-route container" id="marshrut" aria-labelledby="kontakty-route">
+    <h2 id="kontakty-route">Как добраться</h2>
+    <div class="contact-route__map">
+      <LocationScheme zhk="portfolio" variant="portfolio" />
+    </div>
+    <div class="contact-route__text">
+      <ol class="contact-route__pins" role="list" aria-label="Обозначения на схеме">
+        {pins.map(({ n, z }) => (
+          <li class={`zhk--${z.id}`}>
+            <span class="contact-route__n" aria-hidden="true">
+              {n}
+            </span>
+            <a href={url.zhk(z)}>
+              <span class="vh">{`${n} — `}</span>
+              {tp(`ЖК «${z.name}»`)}
+            </a>
+          </li>
+        ))}
+        <li>
+          <span class="contact-route__n contact-route__n--o" aria-hidden="true"></span>
+          <span>{tp(main.name)}</span>
+        </li>
+      </ol>
       <p class="contact-route__note">Район на карте · демо, точного адреса нет</p>
       <div class="contact-route__ways">
         <div>
@@ -110,42 +181,9 @@ const rekvizity = `${url.company('o-kompanii')}#rekvizity`;
     </div>
   </section>
 
-  <section class="contact-points container" aria-labelledby="kontakty-points">
-    <h2 id="kontakty-points">Павильоны в ЖК и демонстрационный зал</h2>
-    <ul class="contact-points__list" role="list">
-      {points.map((o) => {
-        const z = zhkById(o.projectIds[0] as ZhkId);
-        return (
-          <li class:list={['contact-point', z && `zhk--${z.id}`]}>
-            {z && (
-              <a class="contact-point__zhk" href={url.zhk(z)}>
-                ЖК «{z.name}»
-              </a>
-            )}
-            <h3>{tp(o.name)}</h3>
-            <p>{tp(o.address)}</p>
-            <p class="contact-point__hours">
-              <Icon name="clock" />
-              {Hours}
-            </p>
-            {o.showroom && z && (
-              <button
-                class="btn btn--secondary contact-point__btn"
-                type="button"
-                commandfor="lead"
-                command="show-modal"
-                value="viewing"
-                data-place="kontakty"
-                data-ctx={JSON.stringify({ zhk: z.id, format: 'showroom' })}
-              >
-                Записаться в демонстрационный зал
-              </button>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  </section>
+  <div class="contact-photo container">
+    <Img id="G-OFFICE" sizes={OFFICE_IMG.band} />
+  </div>
 
   <section class="contact-legal container" aria-label="Застройщики и агент">
     <Disclaimer kind="zhk" />

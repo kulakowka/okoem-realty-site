@@ -21,6 +21,7 @@ import Icon from '../ui/Icon.astro';
 import Consent from './fields/Consent.astro';
 import Input from './fields/Input.astro';
 import ViewingDetails from './fields/ViewingDetails.astro';
+import { programOf } from './program';
 import {
   CONTINUE_MAX,
   FORMS,
@@ -67,7 +68,7 @@ const n = (ids?: string[]) => ids?.length ?? 0;
 const chip = !def.chip
   ? undefined
   : lot
-    ? `Кв. ${lot.number}, корп. ${lot.building.n} · ${lot.titleShort} · ${rub(lot.price)}`
+    ? [`Кв. ${lot.number}, корп. ${lot.building.n}`, lot.titleShort, rub(lot.price)].join('\u00a0· ') // « ·» не начинает строку
     : plan
       ? `Планировка ${plan.titleShort}`
       : n(ctx.favorites)
@@ -84,7 +85,7 @@ const startChip = waitStart && zhk ? `Старт продаж «${zhk.name}»` :
 // Допы брони (D25): только при свободных машино-местах и кладовых ЖК
 const addons =
   def.fields.includes('addons') && ctx.zhk ? { parking: parking(ctx.zhk).free > 0, storage: storage(ctx.zhk).free > 0 } : undefined;
-const program = ctx.calc?.program === 'family' || ctx.purchase === 'family' ? 'family' : ctx.calc?.program ? 'market' : 'unknown';
+const program = programOf(ctx);
 // Провайдер endpoint (P1): без JS — POST urlencoded на адрес функции → 303 /spasibo/ (80 §80.2.4)
 const endpoint = PUBLIC_FORM_PROVIDER === 'endpoint' ? PUBLIC_FORM_ENDPOINT : undefined;
 // Страница записи: кнопка формы — ◀ страницы (20 §20.19), бар прячется, пока она в кадре
@@ -350,16 +351,19 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
             <legend class="field__label">
               Дополнительно <span class="field__opt">(необязательно)</span>
             </legend>
-            {addons.parking && (
-              <label class="check">
-                <input type="checkbox" name="addon" value="parking" />+ машино-место
-              </label>
-            )}
-            {addons.storage && (
-              <label class="check">
-                <input type="checkbox" name="addon" value="storage" />+ кладовая
-              </label>
-            )}
+            {/* одной строкой: кнопка брони — ближе к первому экрану 360 × 640 (ревью r1 design P2-17) */}
+            <div class="lead__adds">
+              {addons.parking && (
+                <label class="check">
+                  <input type="checkbox" name="addon" value="parking" />+ машино-место
+                </label>
+              )}
+              {addons.storage && (
+                <label class="check">
+                  <input type="checkbox" name="addon" value="storage" />+ кладовая
+                </label>
+              )}
+            </div>
           </fieldset>
         );
       return null;
@@ -420,7 +424,7 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
         {intent === 'book' && (
           <Fragment>
             {' · '}
-            <a href={url.way('bronirovanie')}>Условия брони</a>
+            <a href={url.way('bronirovanie')}>Условия брони →</a>
           </Fragment>
         )}
       </p>
@@ -461,9 +465,17 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
   </template>
   <template class="lead__done">
     <div class="lead__ok">
-      <Icon name="circle-check" />
+      {/* заголовок — как H1 T29 («Заявка принята»), демо-оговорка — абзацем; прод-показ: с днём (y) или без (n) */}
       <p class="lead__ok-h" tabindex="-1">
-        {tp(ok.title)}
+        <Icon name="circle-check" />
+        {ok.none ? (
+          <span>
+            <span class="lead__ok-y">{tp(ok.title)}</span>
+            <span class="lead__ok-n">{tp(ok.none.title)}</span>
+          </span>
+        ) : (
+          <span>{tp(ok.title)}</span>
+        )}
       </p>
       {ok.text &&
         (ok.after && waitStart ? (
@@ -471,10 +483,15 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
             <p data-before={waitStart}>{tp(ok.text)}</p>
             <p data-after={waitStart}>{tp(ok.after)}</p>
           </Fragment>
+        ) : ok.none ? (
+          <p>
+            <span class="lead__ok-y">{tp(ok.text)}</span>
+            <span class="lead__ok-n">{tp(ok.none.text)}</span>
+          </p>
         ) : (
           <p>{tp(ok.text)}</p>
         ))}
-      {form === 'viewing' && <p class="lead__ok-c">{'Вы выбрали: {choice}.'}</p>}
+      {ok.choice && <p class="lead__ok-y">{ok.choice}</p>}
       <div class="lead__next">
         <p class="lead__next-h">Что дальше</p>
         <ul role="list">
