@@ -1,0 +1,32 @@
+---
+// B12 «Другие проекты» (20 §20.3, 50 §50.12): 2–3 ZhkCard compact — сначала того же класса, затем по портфелю.
+import type { ZhkView } from '~/types/catalog';
+import { url } from '~/lib/routes';
+import SectionHeader from '../ui/SectionHeader.astro';
+import ZhkCard from './ZhkCard.astro';
+import { othersOf } from './overview';
+
+interface Props {
+  zhk: ZhkView;
+  surface: 'base' | 'alt';
+}
+const { zhk, surface } = Astro.props;
+const list = othersOf(zhk);
+const hid = `zhk-oth-${zhk.id}`;
+---
+
+{list.length > 0 && (
+  <section class:list={['zhk-oth', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+    <div class="container">
+      <SectionHeader id={hid} eyebrow="Проекты" title="Другие проекты" all={{ href: url.zhkList(), label: 'Все жилые комплексы' }} />
+    </div>
+    {/* M1 — у ряда целиком: в snap-ряду < 64em карточки за правым краем не пересекают окно, каскад по li их не раскрыл бы */}
+    <ul class="zhk-snap zhk-snap--3 u-track" role="list" data-reveal="up">
+      {list.map((z) => (
+        <li>
+          <ZhkCard zhk={z} variant="compact" />
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

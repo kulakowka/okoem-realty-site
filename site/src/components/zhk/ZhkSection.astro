@@ -1,0 +1,74 @@
+---
+// B04 «Текст» одной секцией по id ЖК (20 §20.3): текст content/zhk (zhkText, D94) + кадры 90 §90.8.2 + у «Архитектуры» —
+// «Класс в цифрах». Для T03 и чужих страниц (lot: T07 блок 5 «Отделка» — `<ZhkSection zhk section="finish" hLevel={2} />`).
+import type { ProjectId } from '~/types/catalog';
+import { zhkView } from '~/lib/catalog/indexes';
+import { manifest } from '~/lib/images';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { zhkText } from '../content/content';
+import type { ZhkSection } from '../content/schema';
+import { galleryFrames } from './gallery';
+import { classRows, textFrames } from './overview';
+import TextBlock from './TextBlock.astro';
+
+interface Props {
+  zhk: ProjectId;
+  section: ZhkSection;
+  surface?: 'base' | 'alt';
+  /** Кадр слева на ≥ 64em (чередование T03) */
+  flip?: boolean;
+  hLevel?: 2 | 3;
+  /** Якорь секции; по умолчанию — слаг секции */
+  id?: string;
+  /** Карточка snap-ряда «Архитектура · Отделка · Сервис» T03 < 37.5em (TextBlock card) */
+  card?: boolean;
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
+  /** < 37.5em — лид-абзац и «Читать полностью» (T03, D131); карточка трио сворачивается всегда */
+  fold?: boolean;
+}
+const { zhk, section, surface = 'base', flip = false, hLevel = 2, id, card = false, line = true, fold = card } = Astro.props;
+/** H2 и eyebrow секций (20 §20.7) и якоря */
+const HEAD: Record<ZhkSection, { title: string; eyebrow: string; id: string }> = {
+  concept: { title: 'Концепция', eyebrow: 'Идея', id: 'koncepciya' },
+  yard: { title: 'Двор и холлы', eyebrow: 'Двор', id: 'dvor' },
+  architecture: { title: 'Архитектура', eyebrow: 'Дома', id: 'arhitektura' },
+  finish: { title: 'Отделка', eyebrow: 'Внутри', id: 'otdelka' },
+  service: { title: 'Сервис', eyebrow: 'Управление', id: 'servis' },
+};
+const head = HEAD[section];
+const text = await zhkText(zhk);
+const frames = textFrames(zhk, (f) => !!manifest[f])[section];
+const z = zhkView(zhk);
+const spec = section === 'architecture' ? classRows(z) : [];
+const href = ifPublished(url.gallery(z));
+const gallery = href ? { href, ids: new Set(galleryFrames(manifest, zhk).map((f) => f.id)) } : undefined;
+---
+
+<TextBlock
+  id={id ?? head.id}
+  eyebrow={head.eyebrow}
+  title={head.title}
+  html={text.sections[section].html}
+  frames={frames}
+  surface={surface}
+  flip={flip}
+  hLevel={hLevel}
+  gallery={gallery}
+  card={card}
+  line={line}
+  fold={fold}
+>
+  {spec.length > 0 && (
+    <dl class="zhk-txt__spec">
+      {spec.map((r) => (
+        <div>
+          <dt>{tp(r.dt)}</dt>
+          <dd class="num">{tp(r.dd)}</dd>
+        </div>
+      ))}
+    </dl>
+  )}
+</TextBlock>

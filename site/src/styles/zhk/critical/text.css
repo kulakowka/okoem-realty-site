@@ -1,0 +1,137 @@
+/* Текстовый hero complex — критический CSS T02, T11–T14, T24, /dokumenty/ (инлайн; 60 §60.7, 30 §30.13.1): крошки →
+   H1 → лид и счётчик → Dz → действие; шапка непрозрачная. Правил кадра (hero.css) здесь нет: текстовые страницы за них
+   не платят (ревью complex r1 perf). Страничное ниже 1Э — build.css, docs.css, gallery.css, lokaciya.css. */
+@import './hero-base.css';
+
+@layer components {
+  .hero--text {
+    padding-block: var(--space-5) 0;
+  }
+  .hero--text .hero__plate {
+    padding-block-end: 0;
+  }
+  .hero--text .hero__ctas {
+    margin-block: var(--space-5);
+  }
+
+  /* Строка «Обновлено …» (T11) и «Первоисточник — наш.дом.рф» (T14, /dokumenty/) */
+  .build-meta {
+    margin-block-start: var(--space-4);
+    font-weight: 500;
+  }
+  .build-meta span {
+    display: block;
+  }
+  .build-meta span + span {
+    margin-block-start: var(--space-1);
+    color: var(--color-text-2);
+    font-weight: 400;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .docs-src {
+    margin-block-start: var(--space-4);
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .docs-src p {
+    max-inline-size: 36rem;
+  }
+  .docs-src p + p {
+    margin-block-start: var(--space-1);
+  }
+  :is(.docs-src, .build-src) svg {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-start: 2px;
+    vertical-align: -0.1em;
+  }
+
+  /* Хаб раздела (T24, /dokumenty/): H1 SS4 --fs-h1 (30 §30.4, как у T02) — LCP-узел (templates.json), под ним лид и
+     табло ЖК или чипы-якоря; низ hero — линия горизонта (30 §30.1 п. 1) */
+  .hero--hub {
+    padding-block-end: var(--space-9);
+    border-block-end: 1px solid var(--color-horizon);
+  }
+  .hero--hub .hero__h1 {
+    font: 400 var(--fs-h1) / var(--lh-h1) var(--font-serif);
+    letter-spacing: -0.015em;
+  }
+  /* < 37.5em — --fs-display (та же шкала): «Ход строительства» в 36 px — одна строка, площадью меньше лида 18/26, и LCP
+     уходил с H1 на абзац (замер 360 × 640: лид 23,5 тыс. px² против H1 ≈ 12) */
+  @media (width < 37.5em) {
+    .hero--hub .hero__h1 {
+      font-size: var(--fs-display);
+      line-height: var(--lh-display);
+    }
+  }
+  /* первое слово — своей строкой на всех ширинах: число строк и место хвоста H1 не зависят от подмены шрифта
+     (CLS 0; desktop /dokumenty/ — 0,0015 от сдвига хвоста в строке, ревью r1 perf P2-5) */
+  .hero__h1-tail {
+    display: block;
+  }
+  .build-lede {
+    max-inline-size: 36rem;
+    margin-block-start: var(--space-5);
+    color: var(--color-text-2);
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
+  }
+  .docs-nav {
+    margin-block-start: var(--space-6);
+  }
+  .docs-nav__br {
+    display: none;
+  }
+  /* T02: чипы стадий — последними в hero (< 64em — под Dz, ≥ 64em — под ◀); снизу 8 px полем, не margin — кольцо
+     фокуса не срезает hero (overflow: clip не держит margin последнего ребёнка — он схлопывался наружу, e2e keyboard) */
+  .zhk-filter {
+    min-inline-size: 0; /* у fieldset по умолчанию min-content — ряд чипов выдавливал страницу */
+    margin: var(--space-6) 0 0;
+    padding: 0 0 var(--space-2);
+    border: 0;
+  }
+  /* фокус в ленте чипов (track-focus core, inline: nearest) — с полем под кольцо 5 px (30 §30.6) */
+  .docs-nav a {
+    scroll-margin-inline: var(--space-3);
+  }
+  @media (width >= 64em) {
+    .hero--hub {
+      padding-block-end: var(--space-10);
+    }
+    /* T02: H1 во всю ширину, под ним лид, ◀ и чипы — 7/12, Dz + Dp — 5/12 справа (длинная Dz не толкает портфель из 1Э;
+       чипы — в пустоту под ◀, ревью r2 design P2-6) */
+    .hero__plate--split {
+      display: grid;
+      grid-template: auto auto auto auto 1fr / minmax(0, 7fr) minmax(0, 5fr);
+      align-items: start;
+      column-gap: var(--gutter);
+    }
+    .hero__plate--split > * {
+      grid-column: 1;
+    }
+    .hero__plate--split > .zhk-filter {
+      margin-block-start: 0;
+    }
+    .hero__plate--split > .hero__h1 {
+      grid-column: 1 / -1;
+    }
+    .hero__plate--split > .hero__legal {
+      grid-area: 2 / 2 / span 4;
+      margin-block-start: var(--space-2); /* + поле Dz 12 — вровень с лидом */
+      padding-inline-start: var(--space-8);
+    }
+    /* чипы-якоря /dokumenty/ — в две строки, а не обрезанной лентой без маски (ревью r1 design P2-26): ЖК — первой,
+       «Типовые договоры · Гарантии» — второй (на 1024 «Гарантии» оставались одни, ревью r2 design P2-9б) */
+    .docs-nav > div {
+      flex-wrap: wrap;
+    }
+    .docs-nav__br {
+      display: block;
+      flex-basis: 100%;
+      margin-block-start: calc(-1 * var(--space-2)); /* пустая строка переноса не добавляет второй gap */
+    }
+  }
+}

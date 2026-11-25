@@ -1,0 +1,74 @@
+---
+// B02 «Горизонт» (20 §20.3, 30 §30.11 block, D48, D66, D89 п. 1): 5/12 — число SS4 (HorizonMeter block, core), шкалы
+// полос «1–2 эт. · 8 км» (svg.hm__bar — исключение [svg-inline], D114; рисование M26), «3,57·√h», оговорка; 7/12 —
+// кадр {zhk}-VIEW-{side}-high (< 37.5em — ~win-3x2 сверху, иначе ~win-21x9) с меткой ИИ и подписью. T01 — по vl на
+// dark со ссылкой на T03#gorizont; T03 — на tint, id «gorizont». У ЖК с горизонтом < 1 км — H2 «Что за окном».
+import type { ZhkView } from '~/types/catalog';
+import { manifest } from '~/lib/images';
+import { tp } from '~/lib/typograf';
+import HorizonMeter from '../ui/HorizonMeter.astro';
+import Icon from '../ui/Icon.astro';
+import Img from '../ui/Img.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { fillWidth } from '../ui/horizon';
+import { bandLine, namePrep, zhkHorizon } from './data';
+import { VIEW } from './presets';
+
+interface Props {
+  zhk: ZhkView;
+  surface: 'dark' | 'tint';
+  /** Ссылка «Вид в «{name}»» → T03#gorizont (T01) */
+  link?: boolean;
+  id?: string;
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
+}
+const { zhk, surface, link = false, id, line = true } = Astro.props;
+const h = zhkHorizon(zhk.id);
+// «Что за окном» без числа и шкал — только если горизонт < 1 км на всех полосах (30 §30.11, D134 п. 8)
+const far = h.main.horizonKm >= 1 || h.bands.some((b) => b.view.horizonKm >= 1);
+const frame = `${zhk.id}-VIEW-${h.side}-high`;
+const caption = manifest[`${frame}~win-21x9`]?.caption ?? manifest[frame]?.caption;
+const title = far ? 'Сколько видно из окон' : 'Что за окном';
+const hid = `${id ?? `hz-${zhk.id}`}-h`;
+// √ нет в Onest (просьба core, отложено до пересборки шрифтов): корень — системным шрифтом, остальное — Onest
+const ROOT = '√';
+const FORMULA = [tp('Дальность горизонта ≈ 3,57·'), ROOT, tp('h км, где h — высота глаз над землёй в метрах')];
+---
+
+<section
+  class:list={['zhk-hz', `zhk-hz--${surface}`, 'section', !id && 'section--cv', `surface--${surface}`, `zhk--${zhk.id}`]}
+  id={id}
+  aria-labelledby={hid}
+>
+  <div class="container zhk-hz__grid">
+    <figure class="zhk-hz__frame" data-reveal="frame">
+      <Img id={frame} sizes={VIEW} />
+      {caption && <figcaption class="zhk-hz__caption">{tp(caption)}</figcaption>}
+    </figure>
+    <div class="zhk-hz__meter">
+      <SectionHeader id={hid} eyebrow="Вид" title={title} line={line} />
+      <HorizonMeter view={h.main} variant="block" />
+      {far && (
+        <ul class="zhk-hz__bands num" role="list">
+          {h.bands.map((b) => (
+            <li>
+              <span class="zhk-hz__band">{tp(bandLine(b))}</span>
+              <svg class="hm__bar" viewBox="0 0 240 8" width="240" height="8" aria-hidden="true">
+                <rect class="hm__track" width="240" height="8" />
+                <rect class="hm__fill" width={fillWidth(b.view.horizonKm)} height="8" data-reveal="draw" />
+              </svg>
+            </li>
+          ))}
+        </ul>
+      )}
+      {far && <p class="zhk-hz__formula">{FORMULA.map((x) => (x === ROOT ? <span class="zhk-hz__root">{ROOT}</span> : x))}</p>}
+      {link && (
+        <a class="btn btn--tertiary zhk-hz__link" href={`${zhk.url}#gorizont`}>
+          {tp(`Вид в «${namePrep(zhk.name)}»`)}
+          <Icon name="arrow-right" />
+        </a>
+      )}
+    </div>
+  </div>
+</section>

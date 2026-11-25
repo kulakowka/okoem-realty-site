@@ -1,8 +1,213 @@
-/* complex (§7.2, 60 §60.7): ZhkCard, «Паспорт», «Горизонт», GalleryStrip, стройка, документы — вход site.css.
-   TODO(complex): до сдачи зоны — только вариант ZhkCard menu из мега-меню каркаса (кадр 4:3, имя, где, стадия). */
+/* complex (§7.2, 60 §60.7): ZhkCard × 5, портфель, «Горизонт», «Паспорт», «Где мы строим», подборки, стройка, сравнение
+   и блоки-заглушки соседей на T01/T02 — вход site.css (<link> после hero). Hero — zhk/critical/hero.css (инлайн).
+   Только @layer components и префиксы зоны (zhk, hero, pass, build, docs, gal); классы core — только в разметке. */
 @layer components {
+  /* ── Ритм секций (30 §30.3.2): первая после hero с кадром и после dark — --section-y-lg (в <main> между hero и
+     контентом — <link> site.css каркаса) ── */
+  :is(.hero--home, .hero--zhk) + link + section,
+  .zhk-hz--dark + section {
+    padding-block-start: var(--section-y-lg);
+  }
+
+  /* ── ZhkCard (30 §30.9.1) ── */
+  .zhk-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    color: var(--color-text);
+  }
+  .zhk-card__frame {
+    position: relative;
+    overflow: clip;
+    aspect-ratio: 3 / 2;
+    background: var(--color-surface-alt);
+  }
+  .zhk-card__media,
+  .zhk-card__media picture {
+    display: block;
+    block-size: 100%;
+  }
+  .zhk-card__media img {
+    block-size: 100%;
+    object-fit: cover;
+  }
+  .zhk-card__badges {
+    position: absolute;
+    inset: var(--space-3) var(--space-3) auto auto;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: var(--space-1);
+    margin: 0;
+  }
+  .zhk-card__promo {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 24px;
+    padding: 0 var(--space-2);
+    border-radius: var(--r-badge);
+    background: var(--copper-600);
+    color: var(--chalk-0);
+    font: 500 var(--fs-xs) / 1rem var(--font-sans);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .zhk-card__promo::before {
+    content: '';
+    position: absolute;
+    inset: -12px -4px; /* зона касания ≥ 44 */
+  }
+  .zhk-card__body {
+    min-inline-size: 0;
+  }
+  .zhk-card__name {
+    margin: var(--space-4) 0 0;
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    letter-spacing: -0.01em;
+  }
+  .zhk-card__link,
+  .docs__link {
+    color: inherit;
+    text-decoration: none;
+  }
+  /* Растяжка (20 §20.4): вся карточка — ссылка на T03 (DocCard tile — на документ T14); CTA, акция, Dz, PDF — над ней */
+  .zhk-card__link::after,
+  .docs__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  .zhk-card__slogan {
+    margin: var(--space-1) 0 0;
+    color: var(--zhk-fg);
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .zhk-card__where,
+  .zhk-card__queues {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .zhk-card__where + p {
+    margin-block-start: var(--space-2);
+  }
+  .zhk-card__facts {
+    margin: var(--space-3) 0 0;
+    font: 500 1.125rem/1.5rem var(--font-sans);
+  }
+  .zhk-card__facts > span:not(.zhk-card__sep) {
+    white-space: nowrap;
+  }
+  .zhk-card__sep {
+    color: var(--stone-600);
+  }
+  /* площади — своей строкой, «от … · N в продаже» — второй: разделитель не повисает в конце строки */
+  .zhk-card__facts > span:first-child {
+    display: block;
+  }
+  .zhk-card__facts > span:first-child + .zhk-card__sep {
+    display: none;
+  }
+  .zhk-card__facts--stack {
+    display: grid;
+  }
+  .zhk-card__facts--stack > span:not(.zhk-card__sep) {
+    white-space: normal;
+  }
+  .zhk-card__facts--stack .zhk-card__sep {
+    display: none;
+  }
+  .zhk-card__cta {
+    position: relative;
+    z-index: 2;
+    justify-self: start;
+    margin-block-start: var(--space-4);
+  }
+  .zhk-card__legal {
+    display: grid;
+    gap: var(--space-1);
+    margin-block-start: var(--space-4);
+  }
+  .zhk-card__legal a {
+    position: relative;
+    z-index: 2;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .zhk-card:has(.zhk-card__link:hover) .zhk-card__link {
+      text-decoration: underline 1px;
+      text-underline-offset: 0.12em;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      /* M6: фото 1.03 за --dur-6 (40 §40.5) */
+      .zhk-card__media img {
+        transition: scale var(--dur-6) var(--ease-emph);
+      }
+      .zhk-card:has(.zhk-card__link:hover) .zhk-card__media img {
+        scale: 1.03;
+      }
+    }
+  }
+
+  /* feature: < 37.5em ~4x5 · 37.5–64em мастер 16:9 · ≥ 64em ~5x3 на 2 колонки, высота = кадру grid */
+  .zhk-card--feature .zhk-card__frame {
+    aspect-ratio: 4 / 5;
+  }
+  .zhk-card--compact .zhk-card__name {
+    margin-block-start: var(--space-3);
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+    letter-spacing: 0;
+  }
+  .zhk-card--compact .zhk-card__facts {
+    margin-block-start: var(--space-2);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+  }
+  .zhk-card--compact .zhk-card__cta {
+    margin-block-start: var(--space-2);
+  }
+  @media (width >= 37.5em) {
+    .zhk-card--feature .zhk-card__frame {
+      aspect-ratio: 16 / 9;
+    }
+    .zhk-card--grid .zhk-card__frame {
+      aspect-ratio: 4 / 5;
+    }
+    /* list: кадр 1/2 (≥ 64em — 5/12) слева, текст справа; ряды текста — в колонке 2 */
+    .zhk-card--list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .zhk-card--list > .zhk-card__frame {
+      grid-column: 1;
+      grid-row: 1 / span 12;
+      align-self: start;
+    }
+    .zhk-card--list > :not(.zhk-card__frame) {
+      grid-column: 2;
+    }
+    .zhk-card--list .zhk-card__name {
+      margin-block-start: 0;
+    }
+  }
+  @media (width >= 64em) {
+    .zhk-card--list {
+      grid-template-columns: 5fr 7fr;
+    }
+    .zhk-card--list > :not(.zhk-card__frame) {
+      max-inline-size: 36rem;
+      margin-inline-start: var(--space-7);
+    }
+  }
+
+  /* menu (D89 п. 6): кадр 4:3, имя, где, стадия — без цен, счётчиков и Dz */
+  /* колонка minmax(0, 1fr): nowrap-бейдж не распирает ячейку мега-меню на 64–79.99em (ревью core r1, P1-3) */
   .zhk-card--menu {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto 1fr auto;
     gap: var(--space-1);
     block-size: 100%;
@@ -19,16 +224,928 @@
     block-size: 100%;
     object-fit: cover;
   }
-  .zhk-card__name {
+  .zhk-card__name:where(span) {
+    margin: 0;
     font: 500 1rem/1.5rem var(--font-sans);
   }
-  .zhk-card__where {
-    color: var(--stone-700);
+  .zhk-card--menu .zhk-card__where {
+    margin: 0;
+  }
+  .zhk-card--menu > :last-child {
+    place-self: end start;
+  }
+
+  /* ── Портфель T01 «1 + 4» (30 §30.9.1): ≥ 64em feature на колонки 1–2 + grid, ниже 3 × grid; 37.5–64em feature во
+     всю ширину + 2 × 2; мобайл — стопка ── */
+  .zhk-pf__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-9) var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    container-type: inline-size;
+  }
+  @media (width >= 37.5em) {
+    /* ряды карточки (кадр · текст · CTA · Dz) — subgrid ряда сетки: CTA и Dz соседей на одной высоте; между рядами
+       карточек — поле li, не row-gap (он лёг бы и между рядами внутри карточки) */
+    .zhk-pf__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: 0;
+      margin-block-end: calc(-1 * var(--space-9));
+    }
+    .zhk-pf__grid > li {
+      display: grid;
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+      padding-block-end: var(--space-9);
+    }
+    .zhk-pf__grid .zhk-card {
+      grid-row: 1 / -1;
+      grid-template-rows: subgrid;
+    }
+    .zhk-pf__grid .zhk-card__cta {
+      align-self: start;
+    }
+    .zhk-pf__feature {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (width >= 64em) {
+    .zhk-pf__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .zhk-pf__feature {
+      grid-column: 1 / 3;
+    }
+    /* высота кадра feature = кадру grid 4:5 в колонке 1/3 */
+    .zhk-pf__feature .zhk-card__frame {
+      aspect-ratio: auto;
+      block-size: calc((100cqi - 2 * var(--gutter)) / 3 * 1.25);
+    }
+  }
+
+  /* ── Портфель T02: фильтр стадий на :has() без JS (20 §20.6 блок 1; чипы — последними в hero), list стопкой через 48 ── */
+  .zhk-pf {
+    padding-block-start: var(--space-7);
+  }
+  .zhk-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-9);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  main:has([name='stage'][value='sale']:checked) .zhk-list > :not(.zhk-list__item--sale),
+  main:has([name='stage'][value='built']:checked) .zhk-list > :not(.zhk-list__item--built),
+  main:has([name='stage'][value='presale']:checked) .zhk-list > :not(.zhk-list__item--presale) {
+    display: none;
+  }
+
+  /* ── B02 «Горизонт» (30 §30.11 block): 5/12 шкалы · 7/12 кадр; мобайл — кадр сверху ── */
+  .zhk-hz__grid {
+    display: grid;
+    gap: var(--space-7);
+  }
+  .zhk-hz__frame {
+    margin: 0;
+  }
+  .zhk-hz__caption {
+    margin-block-start: var(--space-3);
+    color: var(--color-text-muted);
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
-  .zhk-card--menu > :last-child {
+  .zhk-hz__meter > header {
+    align-self: stretch;
+    margin-block-end: var(--space-5);
+  }
+  .zhk-hz__bands {
+    display: grid;
+    gap: var(--space-4);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .zhk-hz__bands li {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .zhk-hz__band {
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .zhk-hz__formula {
+    order: 2;
+    margin-block-start: var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+  }
+  .zhk-hz__root {
+    font-family: 'Cambria Math', 'STIX Two Math', 'Segoe UI Symbol', system-ui, sans-serif;
+  }
+  .zhk-hz__link {
+    order: 4;
+    margin-block-start: var(--space-5);
+    color: var(--color-text);
+  }
+  /* Порядок 30 §30.11 block: число → шкалы полос → «3,57·√h» → оговорка; оговорку рисует HorizonMeter (core) вместе
+     с числом — раскрываем его обёртку в колонку и ставим оговорку после формулы */
+  .zhk-hz__meter {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .zhk-hz__meter > div {
+    display: contents;
+  }
+  .zhk-hz__meter > div > p:last-child {
+    order: 3;
+    margin-block-start: var(--space-2);
+  }
+  @media (width >= 64em) {
+    .zhk-hz__grid {
+      grid-template-columns: 5fr 7fr;
+      align-items: center;
+      gap: var(--space-9) var(--gutter);
+    }
+    .zhk-hz__frame {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .zhk-hz__meter {
+      grid-column: 1;
+      grid-row: 1;
+      padding-inline-end: var(--space-7);
+    }
+  }
+
+  /* ── B01 «Паспорт» (30 §30.13.2): 6 фактов SS4 + <dl>; ≥ 64em 6 × 2/12 с разделителями --zhk-line ── */
+  .pass__facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pass__fact {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--zhk-line);
+  }
+  .pass__value {
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+  }
+  .pass__label {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .pass__rows {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-8) 0 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .pass__rows div {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    gap: var(--space-3);
+  }
+  .pass__rows dt {
+    color: var(--color-text-muted);
+  }
+  .pass__rows dd {
+    margin: 0;
+  }
+  @media (width >= 64em) {
+    /* 64–80em — 3 × 2 («3,0–3,2 м» не упирается в разделитель), шире — 6 × 2/12 */
+    .pass__facts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .pass__fact {
+      padding: 0 var(--space-4);
+      border-block-start: 0;
+      border-inline-start: 1px solid var(--zhk-line);
+    }
+    .pass__rows {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
+    .pass__rows div {
+      grid-template-columns: 1fr;
+      gap: var(--space-1);
+    }
+  }
+  @media (width >= 80em) {
+    .pass__facts {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  /* ── «Где мы строим» (D64): список + схема портфеля файлом ── */
+  .zhk-geo__grid {
+    display: grid;
+    gap: var(--space-8);
+  }
+  .zhk-geo__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .zhk-geo__row {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-4);
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  .zhk-geo__row:first-child {
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .zhk-geo__name {
     justify-self: start;
-    align-self: end;
+    color: var(--color-text);
+    font: 500 1.125rem/1.5rem var(--font-sans);
+    text-decoration: none;
+  }
+  /* номер пина схемы портфеля — кружок как пин файла: тинт ЖК, обводка и цифра — --zhk-fg */
+  .zhk-geo__n {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    margin-inline-end: var(--space-2);
+    border: 2px solid var(--zhk-fg);
+    border-radius: var(--r-pill);
+    background: var(--zhk-tint);
+    color: var(--zhk-fg);
+    font: 600 0.8125rem/1 var(--font-sans);
+  }
+  .zhk-geo__where {
+    color: var(--color-text-2);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .zhk-geo__maps {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .zhk-geo__maps a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: 24px;
+    color: var(--color-link);
+  }
+  .zhk-geo__maps svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  .zhk-geo__note {
+    margin-block-start: var(--space-4);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    max-inline-size: var(--measure);
+  }
+  .zhk-geo__map {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    padding: var(--space-5);
+    background: var(--color-surface-alt);
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+  .zhk-geo__map img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .zhk-geo__name:hover {
+      text-decoration: underline 1px;
+      text-underline-offset: 0.15em;
+    }
+  }
+  @media (width >= 37.5em) {
+    .zhk-geo__row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      column-gap: var(--space-4);
+    }
+    .zhk-geo__where {
+      grid-column: 1;
+    }
+    .zhk-geo__maps {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: center;
+    }
+  }
+  @media (width >= 64em) {
+    .zhk-geo__grid {
+      grid-template-columns: 5fr 7fr;
+      align-items: start;
+      gap: var(--gutter);
+    }
+    .zhk-geo__text {
+      padding-inline-end: var(--space-7);
+    }
+  }
+
+  /* ── Подборки (20 §20.5 блок 5): плитки-ссылки без чисел, М 2 × 3, Д 3 × 2 ── */
+  .zhk-sets__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .zhk-sets__tile {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: var(--space-2);
+    block-size: 100%;
+    min-block-size: 9rem;
+    padding: var(--space-4);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .zhk-sets__label {
+    font: 500 1rem/1.375rem var(--font-sans);
+  }
+  .zhk-sets__note {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .zhk-sets__tile svg {
+    justify-self: end;
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--pine-700);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .zhk-sets__tile {
+      transition: border-color var(--dur-2) var(--ease-out);
+    }
+    .zhk-sets__tile:hover {
+      border-color: var(--stone-600);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .zhk-sets__tile svg {
+        transition: translate var(--dur-2) var(--ease-out);
+      }
+      .zhk-sets__tile:hover svg {
+        translate: 4px 0;
+      }
+    }
+  }
+  @media (width >= 37.5em) {
+    .zhk-sets__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .zhk-sets__tile {
+      min-block-size: 10rem;
+      padding: var(--space-6);
+    }
+    .zhk-sets__label {
+      font-size: var(--fs-h4);
+      line-height: var(--lh-h4);
+    }
+  }
+
+  /* ── B08 «Ход строительства» (30 §30.13.2): кадр 16:9, полосы «К1 · 72 % · каркас 9/9» ── */
+  .build__grid {
+    display: grid;
+    gap: var(--space-9) var(--gutter);
+  }
+  .build__item {
+    display: grid;
+    align-content: start;
+  }
+  /* метка ИИ «ИИ-изображение, не реальная съёмка» на 320 шире кадра — переносим (бейдж core — nowrap) */
+  .build__media > span {
+    max-inline-size: calc(100% - 2 * var(--space-3));
+    white-space: normal;
+  }
+  .build__name {
+    margin: var(--space-4) 0 0;
+  }
+  .build__name a {
+    color: inherit;
+  }
+  .build__date {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .build__rows {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--gutter);
+    margin: var(--space-5) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .build__row {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .build__bar {
+    inline-size: 100%;
+    block-size: 8px;
+  }
+  /* этап — своей строкой: «инженерные системы» в колонке 360 не рвёт «К1 · 74 %» */
+  .build__st {
+    display: block;
+    color: var(--color-text-muted);
+  }
+  .build__track {
+    fill: var(--chalk-200);
+  }
+  .build__fill {
+    fill: var(--pine-700);
+  }
+  /* forced-colors не меняет SVG-заливки: pine-700 на чёрном ≈ 2 : 1, яркий остаток читался как готовность (ревью r3
+     design P2-3) */
+  @media (forced-colors: active) {
+    .build__track {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+    .build__fill {
+      fill: CanvasText;
+    }
+  }
+  .build__more {
+    justify-self: start;
+    margin-block-start: var(--space-4);
+  }
+  .build__note {
+    margin-block-start: var(--space-7);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    max-inline-size: var(--measure);
+  }
+  /* < 64em два ЖК — snap-рядом шириной 85 % (T01: −0,6 тыс. px на 360); фокус — ссылки имён ЖК */
+  @media (width < 64em) {
+    .build__grid:has(> :nth-child(2)) {
+      grid-auto-flow: column;
+      grid-auto-columns: min(85%, 26rem);
+      margin: -6px calc(-1 * var(--page-margin));
+      padding: 6px var(--page-margin);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--page-margin);
+      scrollbar-width: none;
+    }
+    .build__grid > * {
+      scroll-snap-align: start;
+      scroll-margin-inline: var(--page-margin);
+    }
+  }
+  @media (width >= 64em) {
+    .build__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* ── Блоки соседей в секциях зоны (B07 + B15 buy, B13 content) ── */
+  /* B14 LeadFinal convert на dark: подпись зала (--color-text-2) не переопределена поверхностью — до правки convert/core */
+  .zhk-b14 {
+    --color-text-2: var(--night-muted);
+
+    display: contents;
+  }
+  /* T01 блок 7: B15 под B07 в той же секции — H3 «Особые условия» */
+  .zhk-buy__offers {
+    display: grid;
+    gap: var(--space-5);
+    justify-items: start;
+    margin-block-start: var(--space-9);
+  }
+  .zhk-buy__offers > .zhk-otrack {
+    justify-self: stretch;
+  }
+  .zhk-buy__h3 {
+    margin: 0;
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  /* B15 (OfferCard buy в ряду зоны .zhk-otrack, сетка ≥ 37.5em — .offer-grid buy): < 37.5em — snap-полосой, как блоки
+     10–12 T03 (D131: длина на 360 — три карточки с Do стопкой давали 2 400 px на T01); ссылки внутри — полоса в Tab */
+  @media (width < 37.5em) {
+    div.zhk-otrack {
+      display: flex;
+      gap: var(--gutter);
+      margin-inline: calc(-1 * var(--page-margin));
+      padding: 6px var(--page-margin);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--page-margin);
+      scrollbar-width: none;
+    }
+    div.zhk-otrack:has(:focus-visible) {
+      scroll-snap-type: none;
+    }
+    .zhk-otrack > * {
+      flex: 0 0 min(85%, 26rem);
+      scroll-snap-align: start;
+    }
+    /* одна акция (T03) — во всю ширину: в полосе 85 % текст Do на 279 px давал +120 px высоты (D131) */
+    .zhk-otrack > :only-child {
+      flex-basis: 100%;
+    }
+  }
+  /* Dz + Dp B13 T03 (ZhkFaq): под списком вопросов, в колонке списка ≥ 64em */
+  .zhk-faq__legal {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: 52rem;
+  }
+  @media (width >= 64em) {
+    .zhk-faq__legal {
+      grid-column: 5 / -1;
+    }
+  }
+}
+
+/* ── T03 «Обзор ЖК», T12 «Локация», T13 «Галерея» (20 §20.7, §20.14; 30 §30.13.2–3) ── */
+@layer components {
+  /* Общие: две колонки 5/12 + 7/12 (--wide — широкая первой), строки «что · сколько», схема 4:3, примечание, число */
+  .zhk-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+  .zhk-rows {
+    margin: var(--space-5) 0;
+    padding: 0;
+    list-style: none;
+  }
+  .zhk-rows li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+  }
+  .zhk-rows li:first-child {
+    border-block-start: 1px solid var(--color-border);
+  }
+  .zhk-rows li > :last-child:not(:first-child) {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+  }
+  .zhk-rows a {
+    color: var(--color-text);
+  }
+  /* бокс схемы: белое поле без «линейки» заглушки, SVG вписан (ревью r1 design P2-6) */
+  .zhk-map {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    background: var(--chalk-0);
+  }
+  .zhk-map img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+  }
+  .zhk-note {
+    margin-block: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    max-inline-size: var(--measure);
+  }
+  .zhk-stat {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    margin-block: var(--space-5) var(--space-2);
+    font-weight: 500;
+  }
+  .zhk-stat__v {
+    color: var(--zhk-fg);
+    font: 400 var(--fs-stat) / var(--lh-stat) var(--font-serif);
+  }
+  /* Лента: < 64em — scroll-snap 85 %, ≥ 64em — 3 или 4 колонки (лишние скрыты, lazy их не грузит). Клавиатура (30 §30.6):
+     поле 6 px под кольцо, при фокусе snap снят — mandatory не возвращает ряд к полускрытому элементу */
+  .zhk-snap {
+    display: flex;
+    gap: var(--gutter);
+    margin: var(--space-5) 0 var(--space-3);
+    padding: 6px var(--page-margin);
+    overflow-x: auto;
+    list-style: none;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--page-margin);
+    scrollbar-width: none;
+  }
+  .zhk-snap:has(:focus-visible),
+  .build__grid:has(:focus-visible) {
+    scroll-snap-type: none;
+  }
+  .zhk-snap li {
+    flex: 0 0 min(85%, 26rem);
+    scroll-snap-align: start;
+    scroll-margin-inline: var(--page-margin);
+  }
+  .zhk-snap > li > :is(a, span),
+  .zhk-snap picture {
+    display: block;
+  }
+
+  /* B04 «Текст»: проза 66ch + кадр (два — второй меньше, < 37.5em скрыт; у каждого своя подпись) + «Класс в цифрах» */
+  .zhk-txt__prose p {
+    margin-block-end: var(--space-4);
+    color: var(--color-text-2);
+    max-inline-size: var(--measure);
+  }
+  .zhk-txt__media {
+    display: grid;
+    align-items: start;
+    gap: var(--gutter);
+  }
+  .zhk-txt__media figure {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .zhk-txt__media figcaption {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .zhk-txt__media figure > a {
+    display: block;
+  }
+  .zhk-txt__media--2 > :nth-child(2) {
+    display: none;
+  }
+  .zhk-txt__spec {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--gutter);
+    margin: var(--space-6) 0 0;
+  }
+  .zhk-txt__spec div {
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--zhk-line);
+  }
+  .zhk-txt__spec dt {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+  }
+  .zhk-txt__spec dd {
+    margin: 0;
+    font-weight: 500;
+  }
+
+  /* B05: строка корпуса с шахматкой — ссылка-растяжка; < 37.5em — 2 колонки (имя над строкой) */
+  .zhk-gp .zhk-rows li {
+    position: relative;
+  }
+  .zhk-gp .zhk-rows a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  @media (width < 37.5em) {
+    .zhk-gp .zhk-rows {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .zhk-gp .zhk-rows li {
+      flex-direction: column;
+      justify-content: start;
+    }
+    .zhk-gp .zhk-rows li:nth-child(2) {
+      border-block-start: 1px solid var(--color-border);
+    }
+  }
+
+  /* B05: вложенная очередь concept — рамка, без цифр */
+  .zhk-gp__concept {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    margin-block-start: var(--space-7);
+    padding: var(--space-6);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--r-card);
+  }
+  .zhk-gp__concept button {
+    white-space: normal;
+  }
+  .zhk-gp__concept h3 {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+
+  /* B10 «Документы»: карточки лентой (≥ 64em — 4 колонки) */
+  .docs__card {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .docs__card > svg {
+    inline-size: 24px;
+    block-size: 24px;
+    color: var(--zhk-fg);
+  }
+  .docs__title {
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .docs__meta {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .docs__src svg {
+    display: inline-block;
+    inline-size: 16px;
+    block-size: 16px;
+    margin-inline-start: var(--space-1);
+    vertical-align: -0.15em;
+  }
+  /* бейдж «Образец · демо» — одна рамка: строчный рвался на две (B10 на 360, ревью r3 design P2-1) */
+  .docs__tag {
+    display: inline-block;
+    justify-self: start;
+    padding: 0 var(--space-2);
+    white-space: nowrap;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--r-badge);
+    font: 500 var(--fs-xs) / 1.25rem var(--font-sans);
+  }
+
+  @media (width >= 37.5em) {
+    .zhk-txt__media--2 {
+      grid-template-columns: 3fr 2fr;
+    }
+    .zhk-txt__media--2 > :nth-child(2) {
+      display: grid;
+    }
+    .zhk-snap li {
+      flex-basis: min(45%, 26rem);
+    }
+  }
+  /* С 48rem (секция-контейнер во всю ширину; медиазапросы — только 37.5 · 64 · 80em; em у контейнера — его кегль, поэтому
+     rem) — две колонки 1/2 + 1/2: планшет
+     одной колонкой был длиннее телефона (ТЗ 768 — 17 745 px, ревью r2 design P2-7); ≥ 64em — 5/12 + 7/12. --wide: кадр
+     или схема — слева (DOM — текст первым у B04 flip, B05 и B06). Карточки трио < 37.5em уже 48em — одной колонкой */
+  :has(> .zhk-split) {
+    container-type: inline-size;
+  }
+  @container (width >= 48rem) {
+    .zhk-split {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center;
+      gap: var(--space-7);
+    }
+    .zhk-split--wide > :is(.zhk-map, .zhk-txt__media) {
+      order: -1;
+    }
+    /* пара B04: первый кадр — во всю колонку (как «Двор»), второй — под ним на 7/12 справа */
+    .zhk-txt__media--2 {
+      grid-template-columns: 5fr 7fr;
+    }
+    .zhk-txt__media--2 > :first-child {
+      grid-column: 1 / -1;
+    }
+    .zhk-txt__media--2 > :nth-child(2) {
+      grid-column: 2;
+    }
+  }
+  @media (width >= 64em) {
+    .zhk-split {
+      grid-template-columns: 5fr 7fr;
+      gap: var(--gutter);
+    }
+    .zhk-split:not(.zhk-split--wide) > :first-child {
+      padding-inline-end: var(--space-8);
+    }
+    .zhk-split--wide {
+      grid-template-columns: 7fr 5fr;
+    }
+    .zhk-split--wide > :not(.zhk-map, .zhk-txt__media) {
+      padding-inline: var(--space-8) 0;
+    }
+    .zhk-txt__spec {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .zhk-snap {
+      display: grid;
+      inline-size: var(--container);
+      margin-inline: auto;
+      padding: 0;
+      overflow: visible;
+    }
+    .zhk-snap--4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .zhk-snap--3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .zhk-snap--4 li:nth-child(n + 5) {
+      display: none;
+    }
+    .build--one .build__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .build--one .build__item {
+      grid-template-columns: 7fr 5fr;
+      grid-template-rows: auto auto auto 1fr;
+      column-gap: var(--gutter);
+    }
+    .build--one .build__media {
+      grid-row: 1 / -1;
+    }
+    .build--one .build__item > :not(.build__media) {
+      padding-inline-start: var(--space-8);
+    }
+  }
+  /* B04 без кадра («Архитектура» без th/roof/det, ревью r2 design P2-3): с 48em — текст слева, «Класс в цифрах» справа
+     на месте кадра, значения — SS4 */
+  @container (width >= 48rem) {
+    .zhk-split.zhk-split--solo {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .zhk-split.zhk-split--solo > .zhk-txt__body {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center;
+      column-gap: var(--space-7);
+      padding: 0;
+    }
+    .zhk-split--solo .zhk-txt__body > * {
+      grid-column: 1;
+    }
+    .zhk-split--solo .zhk-txt__spec {
+      grid-area: 1 / 2 / span 2;
+      margin: 0;
+    }
+    .zhk-split--solo .zhk-txt__spec dd {
+      font: 400 var(--fs-h4) / var(--lh-h4) var(--font-serif);
+    }
+  }
+  @media (width >= 64em) {
+    .zhk-split.zhk-split--solo > .zhk-txt__body {
+      grid-template-columns: 5fr 7fr;
+      column-gap: calc(var(--gutter) + var(--space-8));
+    }
+  }
+}
+
+/* DocCard: действия («Скачать PDF», «На наш.дом.рф ↗») — B10 на T03; T14 и /dokumenty/ — zhk/critical/docs.css */
+@layer components {
+  .docs__acts {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    margin-block-start: var(--space-3);
+    font-weight: 500;
+  }
+  .docs__acts a:not(.docs__pdf) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: var(--control-tap-min);
+    color: var(--color-link);
+  }
+  .docs__acts svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  /* «Скачать PDF» — Secondary S 40: зона касания 52 (поле ::before 6 вместо 4 кита; между строками действий 8 — соседа
+     не задевает), D102 п. 2 ≥ 48 и с округлением замера */
+  .docs__pdf::before {
+    inset: -6px 0;
   }
 }

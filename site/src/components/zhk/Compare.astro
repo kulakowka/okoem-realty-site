@@ -1,0 +1,108 @@
+---
+// T02 блок 3 «Сравнение проектов» (20 §20.6, 30 §30.7.5): класс · направление и км · этажность · потолки ·
+// отделка · стадия · квартир · от, млн ₽ · ₽/м² от (ВЛ — «со старта продаж» в обеих ценах); ЖК — первая колонка
+// (sticky), цена — вторая (Решение 32: на 360 цена видна без прокрутки таблицы); Dz строкой на каждый ЖК + Dp в той же
+// <section> ([legal-zhk]). Таблица — кит core .data-table (D115; CSS — critical/t02.css): figure со скроллом и фокусом
+// (не section: [legal-zhk] ищет Dz в ближайшей section).
+import type { ZhkView } from '~/types/catalog';
+import { mln, ppmText } from '~/lib/format';
+import { finishLabel } from '~/lib/catalog/load';
+import { zhkFacts } from '~/lib/catalog/indexes';
+import { tp } from '~/lib/typograf';
+import Disclaimer from '../ui/Disclaimer.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { stage } from '../layout/nav';
+import { CLASS_LABEL, cardModel, ceilingText } from './data';
+import { SALES_OPEN_SHORT } from './overview';
+
+interface Props {
+  list: readonly ZhkView[];
+}
+const { list } = Astro.props;
+const rows = list.map((z) => {
+  const f = zhkFacts(z.id);
+  return {
+    z,
+    queues: cardModel(z).queues,
+    presale: z.saleState === 'presale',
+    stage: stage(z),
+    units: f.townhouses ? `${f.units} + ${f.townhouses} ТХ` : `${f.units}`,
+    cells: [
+      CLASS_LABEL[z.class],
+      `${z.highway}, ${z.km} км`,
+      f.floors[0] === f.floors[1] ? `${f.floors[0]}` : `${f.floors[0]}–${f.floors[1]}`,
+      ceilingText(f.ceiling),
+      finishLabel(z.finish),
+    ],
+  };
+});
+// Стадия — парой D83 у presale (T02 кладёт salesStarts() в Base dates)
+const HEAD = ['Класс', 'Направление', 'Этажей', 'Потолки', 'Отделка', 'Стадия', 'Квартир'];
+/** presale: цена и ₽/м² — «со старта продаж» (20 §20.6, 70 §70.3.1), строкой над числом */
+const FROM = tp('со старта продаж');
+---
+
+<section class="zhk-cmp section surface--alt" aria-labelledby="zhk-cmp-h">
+  <div class="container">
+    <SectionHeader id="zhk-cmp-h" eyebrow="Сравнение" title="Сравнение проектов" />
+    <figure class="data-table zhk-cmp__wrap" tabindex="0" aria-label="Таблица сравнения проектов">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Жилой комплекс</th>
+            <th scope="col">От, млн ₽</th>
+            <th scope="col">От, тыс. ₽/м²</th>
+            {HEAD.map((h) => (
+              <th scope="col">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr class={`zhk--${r.z.id}`}>
+              <th scope="row">
+                <a href={r.z.url}>ЖК «{r.z.name}»</a>
+              </th>
+              <td class="num">
+                {r.z.priceFrom !== null && [
+                  r.presale && <span class="zhk-cmp__from">{FROM}</span>,
+                  <span data-price={r.z.priceFrom} data-queue={r.queues}>
+                    {mln(r.z.priceFrom)}
+                  </span>,
+                ]}
+              </td>
+              <td class="num">
+                {r.z.ppmFrom !== null && [
+                  r.presale && <span class="zhk-cmp__from">{FROM}</span>,
+                  <span data-price={r.z.ppmFrom} data-queue={r.queues}>
+                    {tp(ppmText(r.z.ppmFrom).replace(/\s*тыс\.\s*₽\/м²$/u, ''))}
+                  </span>,
+                ]}
+              </td>
+              {r.cells.map((c) => (
+                <td>{tp(c)}</td>
+              ))}
+              <td>
+                {r.stage.kind === 'brand' && r.stage.date ? (
+                  <>
+                    <span data-before={r.stage.date}>{tp(r.stage.text)}</span>
+                    <span data-after={r.stage.date}>{tp(SALES_OPEN_SHORT)}</span>
+                  </>
+                ) : (
+                  tp(r.stage.text)
+                )}
+              </td>
+              <td>{tp(r.units)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+    <div class="zhk-cmp__legal">
+      {list.map((z) => (
+        <Disclaimer kind="zhk" zhk={z.id} />
+      ))}
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </div>
+</section>
