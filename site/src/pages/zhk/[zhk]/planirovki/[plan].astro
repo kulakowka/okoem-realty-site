@@ -259,7 +259,8 @@ const ends = [
           {floors}
           {heroType && <a href={heroType.href}>{heroType.text}&nbsp;→</a>}
           {m.raschet && <a href="#raschet">Рассчитать платёж&nbsp;↓</a>}
-          {state === 'soldout' && <a href="#lot-similar-h">Похожие планировки&nbsp;↓</a>}
+          {/* «Похожие планировки ↓» (20 §20.9) якорем нельзя: у блока 6 нет якоря в §7.3 Д ([contract]) — ведём на T06 */}
+          {state === 'soldout' && <a href={url.plans(zhk)}>Все планировки ЖК</a>}
         </p>
       </div>
       <div class="lot-hero__plan">
