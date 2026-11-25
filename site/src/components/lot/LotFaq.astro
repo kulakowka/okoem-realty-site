@@ -21,8 +21,10 @@ const surface = Astro.props.surface === 'alt' ? 'alt' : 'base';
 <Faq refs={refs} surface={surface} id="lot-faq-h" />
 {price && (
   <div class:list={['lot-faq-dp', surface === 'alt' && 'surface--alt']}>
-    <div class="container lot-legal">
-      <Disclaimer kind="price" variant="short" />
+    <div class="container lot-faq-dp__in">
+      <div class="lot-legal">
+        <Disclaimer kind="price" variant="short" />
+      </div>
     </div>
   </div>
 )}

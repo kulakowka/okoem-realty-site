@@ -303,6 +303,17 @@
     margin-block-start: calc(var(--space-5) - var(--section-y));
     padding-block-end: var(--section-y);
   }
+  /* ≥ 64em — под списком вопросов (сетка <Faq>: заголовок 4/12, список 5 / -1) */
+  @media (min-width: 64em) {
+    .lot-faq-dp__in {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .lot-faq-dp .lot-legal {
+      grid-column: 5 / -1;
+    }
+  }
 
   /* ── B14 T06, T07 presale, T10 — LeadFinal convert на dark (80 §80.2, ревью lot r2 spec P1-3): подпись зала
      (--color-text-2) поверхность пока не переопределяет — до правки core (D143), как у complex ── */
