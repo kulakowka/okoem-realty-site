@@ -9,12 +9,14 @@
 | Проверка | Итог |
 | --- | --- |
 | `astro check` · vitest зоны (catalog, compare, lib/catalog, quiz) | ✅ 0/0/0 (673 файла) · 280 тестов; новые: «от X» клиента = `fromMln()` SSR на всех ценах каталога и на 1 500 значениях поля «Цена» (`chips.test`), порядок чипов подборок = `KV_FACET` (`page.test`), счётчик группы «5 квартир в продаже · 2 в брони» |
-| `zone-guard` · prettier · stylelint · lint-styles · `[contract]` src/dist | ✅ 87 файлов, TODO 24 (ждут зону 1) · 0 · 0 · 0 · ✅ ✅ |
+| `zone-guard` · prettier · stylelint · lint-styles · `[contract]` src/dist | ✅ 87 файлов, TODO 20 (ждут зону 1; было 24 — 6 устаревших сняты, `TODO(core)` тоста — новая) · 0 · 0 · 0 · ✅ ✅ |
 | `budget` (D127, D129) | ✅ граф движка **17,93 КБ** (18 360 из 18 432 Б; r3 — 17,90) — с фактами hero (S P1-1) и отложенным Dz (D P2-1); оплачено: подсказки «Пусто» — SSR (`:empty`), строка ошибки шторки — из `<template id="tpl-filters">`, а не клоном; `fav-view` 8,85, `compare-view` 8,74 ≤ 10; общий чанк `format` не вырос (`installment-calc` buy 2,50 ≤ 2,5). `catalog.css` 4,64 КБ br. DOM △: T15 1 458, T16 1 371–1 429, `s-terrasoy` T05 1 400 (B13 + текст content, ошибка — от 1 610) |
 | LH desktop × 1, 10 эталонов (`lh.mjs --form desktop`) | ✅ 10 × 100/100/100/100, **`[lcp-element]` ✓ на всех** (T15, T15q, T16 — `p[data-disclaimer]`), LCP 247–323 мс, CLS 0, TBT 0, крит. 64–106 КБ |
 | 1Э Д 1280 × 800 (D139 п. 3): цена первого ряда | ✅ T15 770–792 · T16 726–748 · T04 tz 761 · T05 tz 783; Dz T15 1280 — 106 px (было 149) |
-| `inp` T15 (CPU × 4, × 5, две серии, load 5,8) | ⚠ `filter-open` LoAF 0 и 50 (порог 50), INP 56–64; `chip-2k` 0, `show-n` 0, `more-24` 0 — см. P P1-1 |
+| `inp` T15 (CPU × 4) | ✅ в verify (× 3): `filter-open` INP 56 · LoAF 0 (прогоны 108 / 0 / 0), `chip-2k` 48 · 0, `show-n` 40 · 0, `more-24` 40 · 0, прокрутка 0; свои серии × 5 при load 5,8 — LoAF 0 и 50 — см. P P1-1 |
 | `uniqueness` | ❌ только `[text]` × 4 — `sg` × тип 0,51–0,55 (B13 в группе из 3 страниц, см. S P0-1); остальные пары ≥ 0,6; △ `[words]` × 24 — выше максимума (T05 508–731 > 500, T16 783–956 > 700) |
+| `zone.sh accept catalog` (`eab1215`) | ❌ 1-й: шаг 2 `unit` — `make-pdf` «детерминизм» (кеш `.cache/pdf` рабочей копии от старого Chrome; `make-pdf.mjs --force` пересобрал его, файлы вне git) → 2-й: шаги 1–3 ✅ (unit 4 691 из 4 700), шаг 4 ❌ `uniqueness` (`[text]` sg × 4 — методика, просьба qa-gates) и `motion` (`.quiz__bar i` — convert); остальное шага 4 ✅/△ |
+| `verify --zone catalog --skip unit --keep-going` (тот же код, 8 280 с, load 9–10) | ✅ LH mobile 10 из 10, `inp` 5 сценариев, `glyphs`, `photocontrast`, `contract` dist. `transfer` — старт T29 13,999 / 13,551 ≤ 14, T04–T16 5,5–7,1, DOM T15 1 438 / T15q 1 445 △; ✗ только методика qa: T04:sl × 4 «хук не найден» (малый остаток без фильтра, D139 п. 7), `show-n` T05/T16 22,2 (смена пресета — переход). ✗ `overflow` 8 — «SHEET #menu» T04/T05 ТЗ (qa, с r2). ✗ `layout` 6 — `LeadFinal` convert (`[sep-lead]` `lead__doc` × 3, `[hyphen]` «Машино-место» × 3). ✗ e2e ✓ 1 449 · ✗ 70: свои 2 — `route.abort` 412/1440 (копия строки ошибки в уезжающей шторке оставалась в дереве доступности → `visibility: hidden` у закрытой, повтор 2 из 2 ✓, `catalog.spec` + `fav.spec` 27 из 27 ✓); чужие и методика — кольцо `a.lot-card__a` через `:has()` 22 (qa), квиз 15 + axe квиза 4 + `param-href` 4 (convert/qa), ⇄ в строке < 600 × 4 (тест против 30 §30.9.2), axe ♡ ⇄ шапки 3 (core, D134), цели касания T02/T03/T18 × 6 (тайм-аут, complex/buy), `dialogs` 6 и `layers` 3 (convert/core), `calc` 1 (View Transition, buy/core) |
 
 ### По находкам
 
@@ -38,7 +40,7 @@
 | D P2-7 | «№ 101 · 36 м²» против 35,8 | ✅ площадь с десятыми, как в строке «Площадь» |
 | D P2-8 | 1Э М: Dz + Dp ≈ 300 px | ⏳ отклонено в зоне: Dp «полный» обязателен над выдачей (70 §70.2.3), кегль ≥ 14/20 (70 §70.2.2 п. 2); сжать — только строками Dz (D138 `lines` у core, повтор). На десктопе Dz стал ниже на 43 px |
 | D P2-9 | Ветка отстала | ✅ merge `main` (`d192d4f`) |
-| P P1-1 | LoAF `filter-open` | ⚠ частично: B13 — под `content-visibility` (обёртка `.cat-faq`), сейчас медиана 0 и 50 при пороге 50; кадр — пересчёт стиля `showModal`, остаток — методика замера (`locator.click`, задачи CDP; касанием ≤ 50 у ревьюера) — просьба qa |
+| P P1-1 | LoAF `filter-open` | ✅ в verify (медиана 0, прогоны 108 / 0 / 0), но на пороге: B13 — под `content-visibility` (обёртка `.cat-faq`); свои серии × 5 под нагрузкой — 0 и 50. Кадр — пересчёт стиля `showModal`, остаток — методика (`locator.click` и задачи CDP в кадре; касанием ≤ 50 у ревьюера) — просьба qa |
 | P P1-2 | Запас старта T29 13 Б | отклонено с аргументом: старт не вырос (`fav-view` 8,85, как в r3) и в бюджете; «лёгкие слоты» сняли бы с плитки избранного строку вида и ключи (паритет карточки 30 §30.9.2, 20 §20.21) или повторили бы `status`. Рост — от каркаса core (D126, D130): просьба core считать его против старта T29 |
 | P P2-1 | `replaceState` после записи в DOM | ✅ URL — до `replaceChildren` |
 | P P2-2 | DOM > 1 400 | △ +B13 и текст content (обязательны): T15 1 458 — предупреждение (ошибка от 1 610); экономия — подсказки «Пусто» и строка ошибки шторки в шаблонах |
@@ -586,3 +588,7 @@ bash scripts/qa/zone.sh dev catalog                                      # ви�
 - accept 2026-11-25 18:27 · `73cde57` · verify --zone catalog: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-25 19:08 · `3c5529f` · verify --zone catalog: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-25 21:31 · `eab1215` · verify --zone catalog: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-25 21:34 · `eab1215` · verify --zone catalog: ❌ красный (dist-report/verify.md)

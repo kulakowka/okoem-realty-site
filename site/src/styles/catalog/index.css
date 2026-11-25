@@ -657,6 +657,10 @@
     display: none;
   }
   /* в шторке — низом тела над «Сбросить · Показать», видна при любой прокрутке тела (ревью r1 design P2-1) */
+  /* закрытая (и уезжающая) шторка копию не показывает: вне дерева доступности сразу, «Повторить» — одна, над выдачей */
+  .flt-sheet:not([open]) .flt-error {
+    visibility: hidden;
+  }
   .flt-sheet .flt-error {
     position: sticky;
     inset-block-end: 0;
