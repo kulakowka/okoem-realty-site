@@ -1,0 +1,820 @@
+/* lot.css — вход <link> на T06, T07, T08, T08t, T10 (D129: ≤ 3 КБ br, только стили lot, только T06–T10; <link> после
+   hero, как catalog.css). Критическое 1Э — lot/critical/*.css у страниц; PlanCard — в catalog.css (lot/index.css).
+   Здесь — блоки ниже 1Э, вьюер плана, скрытые до клика панели вкладок T08 и печать. Шахматка (chess.css) — инлайном
+   T09: ей нужен только отступ .lot-legal. */
+@import './expl.css';
+
+@layer components {
+  /* Из критического T07, T08 (инлайн ≤ 9 КБ br): состояния после загрузки и черновой план (D110) */
+  .lot-act[aria-pressed='true'] {
+    color: var(--copper-600);
+  }
+  .lot-act[data-act='fav'][aria-pressed='true'] svg {
+    fill: currentColor;
+  }
+  /* кольцо пункта сегмента — внутрь 3 px, цветом против своего фона: ink на chalk-0, chalk-0 на выбранном ink-900 (pine
+     2 px на ink давал 1,64:1 — e2e keyboard T08t) */
+  .lot-seg__i:has(:focus-visible) {
+    outline: 3px solid var(--ink-900);
+    outline-offset: -3px;
+  }
+  .lot-seg__i:has(:checked:focus-visible) {
+    outline-color: var(--chalk-0);
+  }
+  /* Черновой план (D110): площадей нет — только расшифровка номеров */
+  .lot-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    list-style: none;
+  }
+  .lot-marks li {
+    display: flex;
+    align-items: center;
+  }
+
+  /* ── Шапка блока, сетки карточек ── */
+  .lot-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-5);
+    margin-block-end: var(--space-6);
+  }
+  /* «Все …» в шапке блока переносится на 320 (имя ЖК длинное) */
+  .lot-head__more {
+    white-space: normal;
+    text-align: start;
+  }
+  /* ссылки-кнопки блоков — цель 48 (D102: кнопки ≥ 48; у .btn--tertiary core — 44) */
+  :is(.lot-head__more, .lot-about__all, .lot-addons__more) {
+    min-block-size: var(--control-tap);
+  }
+  .lot-head__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+  }
+  /* строка состава над «Особенностями» T07: текст страницы, не шапка блока (uniqueness считает только его) */
+  .lot-feats__lede,
+  .lot-head__lede {
+    color: var(--stone-700);
+    font: 400 var(--fs-body)/var(--lh-body) var(--font-sans);
+  }
+  .lot-feats__lede {
+    max-inline-size: var(--measure);
+    margin-block: calc(-1 * var(--space-3)) var(--space-6);
+  }
+  .lot-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lot-grid--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* B20 брони в сетке hero (ниже 1Э): < 64em — до «Характеристик», ≥ 64em — строкой под ними во всю ширину; без этих
+     правил (до catalog.css) — авторазмещение в 4-й ряд, тоже ниже 1Э */
+  .lot-top__sim {
+    min-inline-size: 0;
+    margin-block-start: var(--space-9);
+  }
+  /* похожие ТХ другого ЖК — группой: подпись ЖК над своей сеткой */
+  .lot-similar__zhk {
+    margin-block: var(--space-7) var(--space-4);
+    color: var(--stone-700);
+    font: 500 var(--fs-sm)/var(--lh-sm) var(--font-sans);
+  }
+  .lot-sub {
+    margin-block: var(--space-9) var(--space-5);
+  }
+  .lot-legal {
+    margin-block-start: var(--space-6);
+  }
+  .lot-hero .lot-legal {
+    margin-block-start: 0;
+  }
+
+  /* ── «Свободные квартиры» T07, «На других этажах» T08: ≥ 37.5em — таблица кита, цена — правой колонкой tnum;
+     < 37.5em — строки 56 «К5 · кв. 55 … цена ›» + «эт. 7 · вид» (те же ячейки «Этаж» и «Вид»: своей ячейки-дубля нет —
+     DOM T07 ≤ 1 200, ревью lot final perf P1-1), первые 8 и «Показать ещё» (чекбокс, 0 JS; .lot-fold — и у документов) ── */
+  .lot-lots__wrap {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+  .lot-lots__t {
+    inline-size: 100%;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .lot-lots__t :is(th, td) {
+    block-size: 56px;
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--chalk-300);
+    font-weight: 400;
+    text-align: start;
+    white-space: nowrap;
+  }
+  .lot-lots__t thead th {
+    color: var(--stone-700);
+    font-weight: 500;
+  }
+  /* числа — вправо, под заголовком «Цена» (30 §30.7.5): (0,2,0) сильнее :is(th, td) таблицы (ревью lot r2 design P1-3) */
+  .lot-lots__t :is(.lot-lots__num, .lot-lots__price) {
+    text-align: end;
+  }
+  .lot-lots__row {
+    position: relative;
+  }
+  .lot-lots__no a {
+    font-weight: 600;
+    color: var(--ink-900);
+    text-decoration: none;
+  }
+  .lot-lots__t .lot-lots__price {
+    font-weight: 600;
+  }
+  .lot-lots__view {
+    color: var(--stone-700);
+  }
+  .lot-lots__t .lot-lots__view {
+    white-space: normal;
+  }
+  .lot-show {
+    display: none;
+  }
+  .lot-lots__more {
+    margin-block-start: var(--space-5);
+    color: var(--color-text-2);
+  }
+  @media (width < 37.5em) {
+    /* строки — блоки во всю ширину, прокрутки нет: кольцо фокуса ссылки строки не срезается краем обёртки */
+    .lot-lots__wrap {
+      overflow: visible;
+    }
+    .lot-lots .lot-lots__t,
+    .lot-lots .lot-lots__t tbody {
+      display: block;
+    }
+    /* строка — ссылка на лот: шеврон › stone-600 и отклик касания chalk-100, как у #spisok T09 и строк T10 (ревью lot
+       final design P2-1) */
+    .lot-lots .lot-lots__row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto 8px;
+      grid-template-areas: 'no no price go' 'fl vw st go';
+      align-items: baseline;
+      gap: 0 var(--space-2);
+      min-block-size: 56px;
+      padding-block: var(--space-2);
+      border-block-end: 1px solid var(--chalk-300);
+    }
+    .lot-lots .lot-lots__row::after {
+      content: '';
+      grid-area: go;
+      align-self: center;
+      inline-size: 8px;
+      block-size: 8px;
+      box-shadow: inset -1.5px 1.5px var(--stone-600);
+      rotate: 45deg;
+    }
+    .lot-lots__row:active {
+      background: var(--chalk-100);
+    }
+    .lot-lots .lot-lots__row > * {
+      display: block;
+      block-size: auto;
+      padding: 0;
+      border: 0;
+      font-size: 1rem;
+      line-height: 1.5rem;
+    }
+    .lot-lots .lot-lots__t thead {
+      display: none;
+    }
+    .lot-lots .lot-lots__no {
+      grid-area: no;
+    }
+    .lot-lots .lot-lots__price {
+      grid-area: price;
+    }
+    .lot-lots .lot-lots__st {
+      grid-area: st;
+      justify-self: end;
+    }
+    .lot-lots .lot-lots__k {
+      grid-area: fl;
+      color: var(--stone-700);
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+    .lot-lots .lot-lots__view {
+      grid-area: vw;
+    }
+    .lot-lots__k:not(.lot-lots__view)::before {
+      content: 'эт.\a0';
+    }
+    .lot-lots__view::before {
+      content: '·\a0';
+    }
+    .lot-fold:not(:has(.lot-tog:checked)) .lot-more,
+    .lot-show:has(:checked) .lot-show__m,
+    .lot-show:not(:has(:checked)) .lot-show__l {
+      display: none;
+    }
+    .lot-show {
+      display: inline-flex;
+      margin-block-start: var(--space-4);
+    }
+    /* чекбокс — во всю кнопку, кольцо фокуса — его (кит: белое 2 + ink 3) */
+    .lot-tog {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      border-radius: inherit;
+      appearance: none;
+      cursor: pointer;
+    }
+    .lot-tog:focus-visible {
+      outline: 2px solid var(--chalk-0);
+      box-shadow: 0 0 0 5px var(--ink-900);
+    }
+  }
+
+  /* ── «Особенности» ── */
+  .lot-feats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lot-feats__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding: var(--space-5) var(--space-5) var(--space-6);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .lot-feats__i {
+    font: 600 0.8125rem/1rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    color: var(--zhk-fg);
+  }
+  .lot-feats__d {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+
+  /* ── «Отделка» ── */
+  .lot-finish__in {
+    display: grid;
+    gap: var(--space-6);
+  }
+  .lot-finish__text {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    max-inline-size: var(--measure);
+  }
+  .lot-finish__label {
+    color: var(--zhk-fg);
+    font: 600 var(--fs-lead)/var(--lh-lead) var(--font-sans);
+  }
+  .lot-finish__img {
+    overflow: clip;
+    border-radius: var(--r-card);
+  }
+
+  /* ── Текст T06 (B19) ── */
+  .lot-text__in {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .lot-text__body {
+    display: grid;
+    gap: var(--space-4);
+    max-inline-size: var(--measure);
+    color: var(--color-text-2);
+  }
+
+  /* ── B13 — <Faq> content; Dp T08 — строкой в нижнем поле блока, на его фоне (20 §20.10.2 блок 9) ── */
+  .lot-faq-dp {
+    margin-block-start: calc(var(--space-5) - var(--section-y));
+    padding-block-end: var(--section-y);
+  }
+
+  /* ── B14 T06, T07 presale, T10 — LeadFinal convert на dark (80 §80.2, ревью lot r2 spec P1-3): подпись зала
+     (--color-text-2) поверхность пока не переопределяет — до правки core (D143), как у complex ── */
+  .lot-b14 {
+    --color-text-2: var(--night-muted);
+
+    display: contents;
+  }
+
+  /* ── Лот T08: панели вкладок «Этаж», «Генплан», «Вид» (D65) — скрыты до клика (с JS видна только «План»), поэтому
+     не в критическом CSS; бокс панели — lot/critical/lot.css ── */
+  .lot-media__box--scheme,
+  .lot-media__box--genplan {
+    display: grid;
+    place-items: center;
+    padding: var(--space-4) var(--space-4) var(--space-9);
+    background: var(--chalk-50);
+    text-align: center;
+  }
+  /* схема этажа вписана в бокс: contain: size держит бокс, схема — не выше его поля */
+  .lot-media__box--scheme > :first-child {
+    min-block-size: 0;
+    max-block-size: 100%;
+  }
+  .lot-media__cap {
+    position: absolute;
+    inset: auto var(--space-4) var(--space-3);
+    color: var(--stone-700);
+    font: 400 0.75rem/1rem var(--font-sans);
+    text-align: start;
+  }
+  .lot-media__gp {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: var(--space-4);
+    object-fit: contain;
+  }
+  /* файл генплана корпуса — ссылка во весь бокс, плашка «Генплан ЖК →» в свободном углу файла */
+  .lot-media__gpa {
+    position: absolute;
+    inset: 0;
+    color: var(--ink-900);
+    text-decoration: none;
+  }
+  /* [Генплан ЖК →] — Secondary 48 кита справа в полосе под боксом, как [⛶] у плана (у файла — span в ссылке-боксе): поверх
+     файла плашка закрывала линейку «50 м» */
+  .lot-media__box--genplan {
+    overflow: visible;
+  }
+  .lot-media__go,
+  .lot-media__more {
+    position: absolute;
+    inset: calc(100% + var(--space-1)) 0 auto auto;
+  }
+  /* кольцо кита внутрь бокса (снаружи его срезает край панели): ink 3 по краю + chalk 2 */
+  .lot-media__gpa:focus-visible {
+    outline: none;
+    box-shadow:
+      inset 0 0 0 3px var(--ink-900),
+      inset 0 0 0 5px var(--chalk-0);
+  }
+  .lot-media__k {
+    font: 600 var(--fs-price)/var(--lh-price) var(--font-sans);
+  }
+  .lot-media__sub {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  /* «Вид»: мобайл — ~win-3x2 во весь бокс, подпись B02 поверх сверху (скрим); ≥ 37.5em — ~win-21x9 целиком по ширине,
+     подпись и шкала HorizonMeter под ним (30 §30.13.4); шкала в «Характеристиках» тогда скрыта */
+  .lot-media__fig {
+    margin: 0;
+  }
+  .lot-media__img,
+  .lot-media__img picture {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .lot-media__img img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+  /* мобайл — сверху: снизу слева метка ИИ кадра (Img core) */
+  .lot-media__vcap {
+    position: absolute;
+    inset: 0 0 auto;
+    padding: var(--space-2) var(--space-3) var(--space-5);
+    background: linear-gradient(color-mix(in sRGB, var(--pine-950) 72%, transparent), transparent);
+    color: var(--chalk-0);
+    font: 400 0.75rem/1rem var(--font-sans);
+  }
+  .lot-media__hm {
+    display: none;
+  }
+
+  /* ── Лот T08: B20 — мобайл snap-ряд, ≥ 64em — 4 в ряд (30 §30.13.4) ── */
+  @media (width < 64em) {
+    /* поле 6 сверху и снизу — под кольцо фокуса карточки (30 §30.6: контейнер с overflow); proximity — фокус с клавиатуры
+       не отбрасывается привязкой к краю (кольцо срезалось справа на 23 px) */
+    .lot-similar__list {
+      display: flex;
+      gap: var(--gutter);
+      margin: -6px calc(-1 * var(--space-4));
+      padding: 6px var(--space-4);
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: var(--space-4);
+      scrollbar-width: none;
+    }
+    .lot-similar__list > li {
+      flex: 0 0 min(240px, 76%);
+      scroll-snap-align: start;
+    }
+    /* фокус с клавиатуры — без привязки (как .zhk-snap complex): прокрутка к карточке «nearest» короче шага, и привязка
+       возвращала ленту к первой — кольцо второй срезано справа на 23–91 px (e2e keyboard 412, final) */
+    .lot-similar__list:has(:focus-visible) {
+      scroll-snap-type: none;
+    }
+  }
+
+  /* ── Лот: «Паркинг и кладовые» ── */
+  /* мобайл — карточки стопкой: диапазон цен [data-price] не переносится (base.css), в пол-ширины 360 не влезает */
+  .lot-addons__list {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* мобайл — строкой: число слева на две строки, подпись и цена справа (карточка 120 → 76: длина T08 на 360, D131, ревью
+     lot r3 spec P1-2); ≥ 37.5em — карточки в 2 колонки, число сверху */
+  .lot-addons__item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0 var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .lot-addons__n {
+    grid-row: span 2;
+    font: 600 var(--fs-h3s)/var(--lh-h3s) var(--font-sans);
+    color: var(--zhk-fg);
+  }
+  /* «из 240» — под числом: колонка числа узкая, подпись и цена справа — строкой (на 360 шли в 4 строки) */
+  .lot-addons__of {
+    display: block;
+    color: var(--stone-700);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-addons__t {
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .lot-addons__p {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-addons__more {
+    margin-block-start: var(--space-5);
+  }
+
+  /* ── Лот: «О ЖК» · «Документы очереди» ── */
+  .lot-about__in {
+    display: grid;
+    gap: var(--space-9);
+  }
+  .lot-about__h {
+    margin-block-end: var(--space-5);
+  }
+  .lot-docs {
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--chalk-300);
+    list-style: none;
+  }
+  .lot-docs__item {
+    position: relative;
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-4);
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  .lot-docs__a {
+    color: var(--ink-900);
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .lot-docs__meta {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-docs__src svg {
+    display: inline;
+    inline-size: 16px;
+    block-size: 16px;
+    margin-inline-start: 2px;
+    vertical-align: -2px;
+  }
+  .lot-docs__src {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+    margin-block-start: var(--space-4);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lot-lots__row:hover {
+      background: var(--chalk-0);
+    }
+    .lot-media__gpa:hover .lot-media__go {
+      border-color: var(--ink-900);
+    }
+    /* ссылка растянута на весь пункт (u-stretch): наведение на строку — это наведение на неё */
+    .lot-docs__a:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+
+  /* «Вид» ≥ 37.5em, сетки и «Паркинг» */
+  @media (min-width: 37.5em) {
+    .lot-media__box--view {
+      background: var(--chalk-50);
+    }
+    .lot-media__fig .lot-media__img {
+      position: relative;
+      aspect-ratio: 21 / 9;
+    }
+    .lot-media__vcap {
+      position: static;
+      padding: var(--space-2) var(--space-4) 0;
+      background: none;
+      color: var(--stone-700);
+    }
+    .lot-media__hm {
+      display: block;
+      padding: var(--space-3) var(--space-4);
+    }
+    .lot-feats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .lot-grid--3 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .lot-addons__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
+    .lot-addons__item {
+      grid-template-columns: none;
+      align-content: start;
+      gap: var(--space-1);
+      padding: var(--space-5) var(--space-5) var(--space-6);
+    }
+    .lot-addons__n {
+      grid-row: auto;
+    }
+    .lot-addons__of {
+      display: inline;
+      font: 500 var(--fs-lead)/var(--lh-lead) var(--font-sans);
+    }
+  }
+  /* ≥ 64em: B20 брони — в левой колонке под «Характеристиками», 2 × 2 (во всю ширину её карточки заезжали под sticky-сводку,
+     e2e keyboard «фокус перекрыт .lot-top__buy»); Dp B13 — под списком вопросов (сетка <Faq>: заголовок 4/12, список
+     5 / -1); «На других этажах» — таблица 8/12 */
+  @media (min-width: 64em) {
+    .lot-top__sim {
+      grid-area: 4 / 1 / auto / span 7;
+    }
+    .lot-top__sim .lot-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .lot-faq-dp__in {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .lot-faq-dp .lot-legal {
+      grid-column: 5 / -1;
+    }
+    .lot-floors .lot-lots__wrap {
+      max-inline-size: calc(8 / 12 * 100%);
+    }
+    .lot-head {
+      margin-block-end: var(--space-7);
+    }
+    .lot-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .lot-grid--3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .lot-feats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .lot-finish__in,
+    .lot-text__in {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .lot-finish__text {
+      grid-column: 1 / span 5;
+    }
+    .lot-finish__img {
+      grid-column: 6 / -1;
+    }
+    .lot-text__in h2 {
+      grid-column: 1 / span 4;
+    }
+    .lot-text__body {
+      grid-column: 5 / -1;
+    }
+    .lot-addons__list {
+      max-inline-size: calc(8 / 12 * 100%);
+    }
+    .lot-about__in {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .lot-about__zhk {
+      grid-column: 1 / span 4;
+    }
+    .lot-about__docs {
+      grid-column: 6 / -1;
+    }
+  }
+
+  /* ── Вьюер плана #plan-viewer (D45, 30 §30.14.1, 40 §40.7.3): весь экран chalk-50, вход — только opacity. Без JS
+     [⛶] скрыт: нативный commandfor открыл бы пустой диалог — план в него кладёт остров (ревью lot final spec P2-4) ── */
+  html:not(.js) .lot-plan__zoom {
+    display: none;
+  }
+  .viewer {
+    inline-size: 100%;
+    block-size: 100dvh;
+    margin: 0;
+    background: var(--chalk-50);
+    color: var(--ink-900);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  .viewer::backdrop {
+    background: var(--chalk-50);
+  }
+  .viewer__in {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    block-size: 100%;
+  }
+  .viewer__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 't x' 'c c';
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-1) var(--space-3) var(--space-4);
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  .viewer__title {
+    grid-area: t;
+    overflow: hidden;
+    font: 500 1rem/1.5rem var(--font-sans);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .viewer__x {
+    grid-area: x;
+  }
+  .viewer__ctrl {
+    grid-area: c;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  /* подвал — одной строкой и на 320: масштаб 12/16 сжимается первым */
+  .viewer__tools {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom)) var(--space-4);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  /* ≥ 64em и низкое окно (640 × 360): тумблеры — в строке заголовка */
+  @media (min-width: 64em), (max-height: 30em) {
+    .viewer__head {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas: 't c x';
+      padding-block-end: var(--space-1);
+    }
+  }
+  /* низкое окно: кнопки масштаба — плавающими над холстом, холст — на всю высоту под заголовком */
+  @media (max-height: 30em) {
+    .viewer__tools {
+      position: absolute;
+      inset: auto var(--space-2) var(--space-2) auto;
+      padding: 0;
+      border: 0;
+    }
+    .viewer__out {
+      display: none;
+    }
+  }
+  /* тумблеры — чипы кита (.chip: 44, капсула, иконка 16), как «Мебель», «Размеры» на странице; включён — pine-50 + рамка
+     pine-700 */
+  .viewer__ctrl [aria-pressed='true'] {
+    border-color: var(--pine-700);
+    background: var(--pine-50);
+  }
+  /* ✓ у включённого — как у чипа «Мебель» на странице: один язык выбора и второй признак в forced-colors (ревью lot r2
+     design P2-7, P1-6) */
+  .viewer__check {
+    display: none;
+  }
+  .viewer__ctrl [aria-pressed='true'] .viewer__check {
+    display: block;
+  }
+  /* contain: strict — кадр открытия не пересчитывает раскладку страницы за холстом (LoAF plan-open, ревью lot r2 perf
+     P2-2); размер холсту даёт строка сетки диалога */
+  .viewer__canvas {
+    position: relative;
+    contain: strict;
+    overflow: hidden;
+    touch-action: none;
+    cursor: grab;
+  }
+  .viewer__canvas:active {
+    cursor: grabbing;
+  }
+  .viewer__stage {
+    position: absolute;
+    inset: 0;
+    container: plan / inline-size;
+    transform-origin: 50% 50%;
+  }
+  .viewer__out {
+    min-inline-size: 0;
+    margin-inline-end: auto;
+    overflow: hidden;
+    color: var(--stone-700);
+    font: 400 0.75rem/1rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .viewer {
+      opacity: 0;
+      transition:
+        opacity var(--dur-2) var(--ease-in),
+        overlay var(--dur-2) allow-discrete,
+        display var(--dur-2) allow-discrete;
+    }
+    .viewer[open] {
+      opacity: 1;
+      transition-timing-function: var(--ease-out);
+    }
+    @starting-style {
+      .viewer[open] {
+        opacity: 0;
+      }
+    }
+    .viewer__stage.is-animating {
+      transition: transform var(--dur-2) var(--ease-out);
+    }
+  }
+
+  /* ── Печать (D63, 30 §30.6): T07, T08 — hero (H1, мета, план, экспликация, характеристики, цена + Dz + Dp), блоки после
+     hero (всё после него в main) и [data-ad] скрыты (20 §20.10.4); вместо расчёта — строка .lot-print (70 §70.15.5) ── */
+  @media print {
+    :is(.lot-top, .lot-hero--plan) ~ *,
+    .lot-top__sim,
+    .lot-plan__bar,
+    .viewer,
+    .lot-plans__filter,
+    .lot-plans__cta,
+    .lot-meta__acts,
+    .lot-cta,
+    .lot-cta__note,
+    .lot-tools,
+    .lot-price__sub a,
+    .lot-media [role='tablist'],
+    .lot-media [role='tabpanel']:not(:has(.lot-plan)),
+    [data-ad] {
+      display: none;
+    }
+    .lot-hero__aside,
+    .lot-top__buy {
+      position: static;
+    }
+    .lot-media [role='tabpanel']:has(.lot-plan) {
+      display: block;
+    }
+    .lot-media__box {
+      break-inside: avoid;
+    }
+    .lot-print {
+      display: block;
+      margin-block-start: var(--space-2);
+    }
+  }
+}

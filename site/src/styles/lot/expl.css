@@ -1,0 +1,56 @@
+/* Экспликация T07 и T08 (D90 п. 2, 30 §30.14.1): 14/20 tnum, строки 44, номер — как кружок на плане. T07 — инлайн
+   (critical/plan.css: таблица в 1Э под планом), T08 — в «Характеристиках» ниже 1Э, через lot/index.css (catalog.css). */
+@layer components {
+  /* Экспликация: 14/20 tnum, строки 44, номер — как кружок на плане */
+  .lot-expl {
+    inline-size: 100%;
+    max-inline-size: 30rem;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .lot-expl caption {
+    padding-block-end: var(--space-2);
+    font: 500 1rem/1.5rem var(--font-sans);
+    text-align: start;
+  }
+  .lot-expl :is(th, td) {
+    block-size: 44px;
+    padding: var(--space-2) 0;
+    border-block-end: 1px solid var(--chalk-300);
+    font-weight: 400;
+    text-align: start;
+    vertical-align: middle;
+  }
+  .lot-expl td {
+    padding-inline-start: var(--space-3);
+    text-align: end;
+    white-space: nowrap;
+  }
+  .lot-expl__n {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 20px;
+    block-size: 20px;
+    margin-inline-end: var(--space-2);
+    border: 1px solid var(--ink-800);
+    border-radius: 50%;
+    font: 600 0.75rem/1 var(--font-sans);
+    vertical-align: -4px;
+  }
+  .lot-expl__n--none {
+    border-color: transparent;
+  }
+  .lot-expl__k {
+    color: var(--stone-700);
+  }
+  .lot-expl .lot-expl__lvl :is(th, td) {
+    block-size: auto;
+    padding-block: var(--space-4) var(--space-1);
+    color: var(--stone-700);
+    font-weight: 500;
+  }
+  .lot-expl tfoot :is(th, td) {
+    border-block-end: 0;
+    font-weight: 600;
+  }
+}

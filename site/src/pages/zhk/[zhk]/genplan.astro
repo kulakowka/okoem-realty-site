@@ -1,0 +1,213 @@
+---
+// T10 «Генплан» `/zhk/{zhk}/genplan/` (SPEC §4.1, 20 §20.12, D29, D44, D77, D82, D94): крошки → <genplan-map>: HeroUi
+// (H1, сводка, Dz) · <GenplanSvg full> инлайн · список корпусов (HTML-дубль; ≥ 64em — схема 7/12 слева под крошками, H1 и
+// список 5/12 справа, как T07/T08) → раскрытия `#k{n}` (sg, sl — этажи и квартиры
+// `#k{n}-e{m}`; vl — планировки дома) → текст из данных → B13 q2, q26 → B14 на dark (presale — зал + waitlist).
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import lotCss from '~/styles/lot/lot.css?url';
+import type { GetStaticPaths } from 'astro';
+// Критический CSS 1Э: сначала lot (первой строкой задаёт порядок @layer), затем plans — инлайн-схема <GenplanSvg full>
+import '~/styles/lot/critical/genplan.css';
+import '~/styles/plans/critical/genplan.css';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import GenplanSvg from '~/components/genplan/GenplanSvg.astro';
+import PlanCard from '~/components/lot/PlanCard.astro';
+import LotPara from '~/components/lot/LotPara.astro';
+import LotFaq from '~/components/lot/LotFaq.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
+import { genplanPage, soldLine } from '~/components/lot/genplan-page';
+import { genplanSize } from '~/lib/plan/genplan';
+import { dotNb, lotsWhat, surfaceAt, surfaceClass } from '~/components/lot/plans';
+import { zhkBySlug } from '~/components/layout/chrome-data';
+import { NBSP, dateText } from '~/lib/format';
+import { FORMS, plural } from '~/lib/plural';
+import { published } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { crumbs, h1Text, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+import type { LeadContext } from '~/types/contracts';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T10')
+    .map((p) => ({ params: { zhk: p.path.split('/')[2] } }))) satisfies GetStaticPaths;
+
+const z = zhkBySlug(Astro.params.zhk ?? '');
+if (!z) throw new Error(`T10: нет ЖК ${Astro.params.zhk}`);
+const m = genplanPage(z.id);
+const { zhk } = m;
+const presale = m.mode === 'presale';
+const path = url.genplan(zhk);
+// title, description, H1 и крошки — SEO-слой core (D79); JSON-LD — Head (graph(t, {path}))
+const pm = meta('T10', { path });
+const zq = zhk.queues.join(' ');
+const start = zhk.salesStart ?? undefined;
+const lead: LeadContext = { zhk: zhk.id };
+const th = zhk.counts.freeTownhouses;
+const sold = soldLine(m.rows);
+// пропорция файла генплана — ширина рамки ≥ 64em по высоте окна (critical/genplan.css)
+const gs = genplanSize(zhk.id);
+const mapRatio = gs.w / gs.h <= 1.1 ? '1x1' : gs.w / gs.h <= 1.35 ? '5x4' : '3x2';
+const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' || r.short.startsWith('Д')) ? 'Дома' : 'Корпуса';
+---
+
+<Base page="ui" barProfile="zhk" leadForms={presale ? ['viewing'] : []} leadContext={lead} dates={start ? { start: [start] } : undefined}>
+  <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
+  <section class="lot-gp-hero container" slot="hero">
+    <Breadcrumbs items={crumbs(path)} />
+    <genplan-map class="lot-gp" data-load="intent">
+      <div class="lot-gp__head">
+        <h1>
+          <span class="main">{tp(pm.h1.main)}</span>
+          {pm.h1.rest && <span class="rest">{tp(pm.h1.rest)}</span>}
+        </h1>
+        <p class="lot-gp-hero__sum num">
+          {dotNb(tp(m.summary))}&nbsp;·{' '}
+          {presale ? (
+            <>
+              <span data-before={start}>{tp(`старт${NBSP}продаж ${dateText(start ?? '')}`)}</span>
+              <span data-after={start}>{tp('продажи 1-й очереди открыты')}</span>
+            </>
+          ) : // «{free} квартир в продаже» (20 §20.12); с таунхаусами — состав после двоеточия ([data-count] — первым числом)
+          th > 0 ? (
+            <>
+              <span data-count data-queue={zq}>{`${m.free}${NBSP}в${NBSP}продаже:`}</span> {lotsWhat(m.free - th, th)}
+            </>
+          ) : (
+            <>
+              <span data-count data-queue={zq}>
+                {plural(m.free, FORMS.apartment)}
+              </span>{' '}
+              в&nbsp;продаже
+            </>
+          )}
+        </p>
+        <div class="lot-legal">
+          <Disclaimer kind="zhk" zhk={zhk.id} />
+        </div>
+      </div>
+      <div class:list={['lot-gp__map', `lot-gp__map--${mapRatio}`]}>
+        <GenplanSvg zhk={zhk.id} variant="full" />
+      </div>
+      <div class="lot-gp__side">
+        <h2 class="lot-gp__h" id="lot-gp-h">
+          {heading}
+        </h2>
+        <ul class="lot-gp__list" role="list" aria-labelledby="lot-gp-h">
+          {m.rows
+            .filter((r) => r.state !== 'sold')
+            .map((r) => (
+              // блок ТХ — якорь `#t{n}` (§7.3 Д, D141 п. 4): «Генплан ЖК» T08t ведёт к строке своего блока
+              <li
+                class:list={['lot-gp__row', `lot-gp__row--${r.state}`]}
+                id={r.kind === 'townhouseBlock' ? `t${r.n}` : undefined}
+                tabindex={r.kind === 'townhouseBlock' ? '-1' : undefined}
+                data-queue={r.queue}
+              >
+                {r.href ? (
+                  <a class="lot-gp__a" href={r.href}>
+                    {r.text}
+                    {r.from && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={r.from} />}
+                  </a>
+                ) : (
+                  <span class="lot-gp__a lot-gp__a--off">
+                    {r.text}
+                    {r.from && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={r.from} />}
+                  </span>
+                )}
+                {r.units.length > 0 && (
+                  <ul class="lot-gp__units" role="list">
+                    {r.units.map((u) => (
+                      <li>
+                        <a class="lot-gp__unit" href={u.href}>
+                          {u.text}
+                          {u.price && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={u.price} />}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          {sold && (
+            <li class="lot-gp__row lot-gp__row--sold">
+              <span class="lot-gp__a lot-gp__a--off">{sold}</span>
+            </li>
+          )}
+          {m.concept && (
+            <li class="lot-gp__row lot-gp__row--concept" data-queue-status="concept">
+              <span class="lot-gp__a lot-gp__a--off">
+                <span class="lot-gp__t">{tp('2-я очередь · проект на стадии проектирования. Продажи не ведутся.')}</span>
+              </span>
+            </li>
+          )}
+        </ul>
+        <div class="lot-legal">
+          <Disclaimer kind="zhk" zhk={zhk.id} />
+          {!presale && <Disclaimer kind="price" variant="short" />}
+        </div>
+      </div>
+    </genplan-map>
+  </section>
+
+  <link rel="stylesheet" href={catalogCss} />
+  <link rel="stylesheet" href={lotCss} />
+
+  {m.panels.map((p) => (
+    <section class="section lot-gp-k" id={p.id} tabindex="-1" aria-labelledby={`${p.id}-h`} data-queue={p.queue}>
+      <div class="container">
+        <h2 id={`${p.id}-h`}>{tp(p.title)}</h2>
+        {p.floors.map((f) => (
+          // этажи — сразу списками (без второго шага, ревью lot r1 P2-32); `#k{n}-e{m}` — якорь этажа (D29), :target — метка
+          <div class="lot-gp-e" id={f.id} tabindex="-1">
+            <h3 class="lot-gp-e__h">{f.label}</h3>
+            <ul class="lot-gp-e__list" role="list">
+              {f.lots.map((l) => (
+                <li>
+                  <a class="lot-gp-e__a" href={l.href}>
+                    {l.text}
+                    {l.price && <span class="lot-gp__p" data-price data-queue={p.queue} set:text={l.price} />}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        {p.plans.length > 0 && (
+          <ul class="lot-gp-k__plans" role="list">
+            {p.plans.map((plan) => (
+              <li>
+                <PlanCard plan={plan} variant="row" />
+              </li>
+            ))}
+          </ul>
+        )}
+        <div class="lot-legal">
+          <Disclaimer kind="zhk" zhk={zhk.id} queue={p.queue} />
+          <Disclaimer kind="price" variant="short" />
+        </div>
+      </div>
+    </section>
+  ))}
+
+  <section class:list={['section', 'lot-text', surfaceClass(surfaceAt(1))]} aria-labelledby="lot-gp-text-h">
+    <div class="container lot-text__in">
+      <h2 id="lot-gp-text-h">{tp(`Как устроен ЖК «${zhk.name}»`)}</h2>
+      <div class="lot-text__body">
+        {m.text.map((para) => (
+          <LotPara para={para} q={zq} />
+        ))}
+        <div class="lot-legal">
+          <Disclaimer kind="zhk" zhk={zhk.id} />
+        </div>
+      </div>
+    </div>
+  </section>
+  <LotFaq refs={[2, 26]} surface={surfaceAt(2)} />
+  <div class="lot-b14">
+    <LeadFinal form={presale ? 'waitlist' : 'viewing'} zhk={zhk.id} context={lead} surface="dark" />
+  </div>
+</Base>

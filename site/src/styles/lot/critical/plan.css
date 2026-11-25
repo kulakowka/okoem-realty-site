@@ -1,0 +1,107 @@
+/* T07 1Э (20 §20.9, 30 §30.13.4, §30.14.1): мобайл — стопкой в порядке DOM; ≥ 64em — план 7/12 слева, сводка 5/12
+   sticky справа. Бокс плана и экспликация — plan-box.css (общий с T08). */
+/* Порядок слоёв — первой строкой: чанк страницы идёт в инлайн-CSS раньше чанка Base, а повтор порядка из reset.css
+   минификатор убирает — без этой строки слой components оказался бы слабее base (просьба core) */
+@layer reset, tokens, base, layout, components, utilities;
+@import './head.css';
+@import './plan-box.css';
+@import './plan-lvls.css';
+@import '../expl.css';
+
+@layer components {
+  /* «Зеркально» (D20): тот же план отражён, подписи — обратно вокруг своего центра (читаются); клон вьюера — тоже */
+  .lot-plan__view:has(input[name='lot-mirror']:checked) :is(.lot-plan__svg, .viewer__stage) > svg {
+    scale: -1 1;
+  }
+  .lot-plan__view:has(input[name='lot-mirror']:checked) :is(.lot-plan__svg, .viewer__stage) > svg text {
+    transform-box: fill-box;
+    transform-origin: center;
+    scale: -1 1;
+  }
+  /* < 37.5em уровни ТХ — столбцом цифр слева сверху в боксе, план — правее (как T08t): строкой с чипами и [⛶] полоса
+     шла в 2–3 ряда на 320–360 (ревью lot r3 design P1-2); с 37.5em — «1 уровень» словом в полосе под боксом */
+  @media (width < 37.5em) {
+    .lot-seg__t {
+      display: none;
+    }
+    .lot-plan--lvls .lot-plan__view {
+      position: relative;
+    }
+    .lot-plan--lvls .lot-plan__lvls {
+      position: absolute;
+      inset: var(--space-2) auto auto var(--space-2);
+      z-index: var(--z-raised);
+      grid-auto-flow: row;
+    }
+    .lot-plan--lvls .lot-plan__svg > svg {
+      inset-inline-start: 62px;
+      inline-size: calc(100% - 62px - var(--space-4));
+    }
+  }
+  .lot-hero__plan {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+    margin-block-start: var(--space-3);
+  }
+  /* 37.5–64em (планшет-портрет): бокс 328:224 не ниже окна — [⛶] в окне 768 × 1024 (было 1 049) и 600 × 900; предел
+     шириной (подписи плана — по ширине бокса, как ≥ 64em), не уже 75vw: у альбомного телефона бокс и так ниже сгиба
+     (ревью lot final design P2-4; сетки 7/12 · 5/12 до 64em нет — брейкпоинта 48em в 30 §30.2 нет, а на 37.5em план 312) */
+  @media (min-width: 37.5em) and (width < 64em) {
+    .lot-hero__plan .lot-plan__view {
+      max-inline-size: max(75vw, calc((100svh - 37rem) * 1.46));
+    }
+  }
+
+  @media (min-width: 64em) {
+    .lot-hero__grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      align-items: start;
+      margin-block-start: var(--space-3);
+    }
+    .lot-hero__plan {
+      grid-column: 1 / span 7;
+      grid-row: 1;
+      margin-block-start: 0;
+    }
+    /* бокс 4:3 с полосой [Мебель] [⛶] под ним — не ниже окна (крошки, полоса 48 и поля ≈ 13rem): на 1366 × 657 и
+       1600 × 900 [⛶] был под сгибом (ревью lot r2 design P2-2); предел — шириной, подписи плана по ширине бокса */
+    .lot-hero__plan .lot-plan__view {
+      max-inline-size: calc((100svh - var(--demo-h) - var(--header-h) - var(--subnav-h) - 13rem) * 4 / 3);
+    }
+    .lot-hero__aside {
+      grid-column: 8 / -1;
+      grid-row: 1;
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
+      gap: var(--space-3);
+      padding-inline-start: var(--space-4);
+    }
+    .lot-sum {
+      gap: var(--space-1);
+      margin-block-start: var(--space-2);
+    }
+    .lot-cta {
+      justify-self: start;
+      margin-block-start: var(--space-3);
+    }
+    /* ◀ — под сводкой, Dz + Dp — ниже (CTA в окне 1280 × 720, first-screen [cta]); в DOM Dz сразу после цены */
+    .lot-hero__aside > .lot-cta {
+      order: 1;
+    }
+    .lot-hero__aside > .lot-sum__links {
+      order: 2;
+    }
+    .lot-hero__aside > .lot-legal {
+      order: 3;
+    }
+  }
+  /* H1 в колонке 5/12 на 64–80em — не больше 3 строк (30 §30.4.3; на 1024 было 4 у 34 из 50) */
+  @media (min-width: 64em) and (width < 80em) {
+    .lot-hero--plan h1 {
+      font-size: min(var(--fs-h1-ui), 1.75rem);
+    }
+  }
+}

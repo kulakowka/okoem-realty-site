@@ -1,0 +1,215 @@
+/* T10 1Э (20 §20.12, 30 §30.14.2, 40 §40.7.4): крошки → H1 → сводка → Dz → схема <GenplanSvg full> (CSS plans) и
+   список корпусов — HTML-дубль схемы; ≥ 64em — как T07/T08: схема 7/12 слева сразу под крошками, H1 · сводка · Dz и
+   список — 5/12 справа (схема в окне целиком, ревью lot final design P2-3). Раскрытия `#k{n}` — lot/genplan.css, тоже
+   инлайн (catalog.css сверх 8 КБ). */
+/* Порядок слоёв — первой строкой (см. lot/critical/plans.css) */
+@layer reset, tokens, base, layout, components, utilities;
+@import './head.css';
+@import '../genplan.css';
+
+@layer components {
+  .lot-gp-hero {
+    padding-block: var(--space-2) var(--section-y);
+  }
+  .lot-gp__head {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+  }
+  .lot-gp__head h1 .rest {
+    margin-block-start: var(--space-1);
+  }
+  /* отступ .lot-legal блоков (lot.css) приходит позже hero — здесь свой, иначе сдвиг (CLS) */
+  .lot-gp .lot-legal {
+    margin-block-start: 0;
+  }
+  .lot-gp-hero__sum {
+    font: 500 var(--fs-body)/var(--lh-body) var(--font-sans);
+    color: var(--color-text-2);
+  }
+
+  .lot-gp {
+    display: grid;
+    gap: var(--space-6) var(--gutter);
+    margin-block-start: var(--space-2);
+  }
+  /* схема в рамке, как бокс плана (ревью lot r1 P2-33): вода и край участка не обрезаны «в воздух» */
+  .lot-gp__map {
+    min-inline-size: 0;
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    overflow: clip;
+  }
+  .lot-gp__side {
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .lot-gp__h {
+    font: 600 var(--fs-h4)/var(--lh-h4) var(--font-sans);
+  }
+  .lot-gp__list,
+  .lot-gp__units {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lot-gp__list {
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .lot-gp__row {
+    border-block-end: 1px solid var(--chalk-300);
+    scroll-margin-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
+  }
+  /* блок ТХ по `#t{n}` (D141 п. 4, переход «Генплан ЖК» с T08t) — метка слева, как этаж `#k{n}-e{m}` */
+  .lot-gp__row:target {
+    outline: 0;
+    box-shadow: inset 2px 0 0 var(--pine-700);
+  }
+  /* Строка 48: «К2 · 9 этажей · 22 свободно» ↔ «от 15,1 млн ₽»; продан — серым без ссылки; concept — пунктир */
+  /* сетка: текст (переносится) · цена · › — шеврон не уходит строкой ниже (ревью lot r3 design P2-3) */
+  .lot-gp__a,
+  .lot-gp__unit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 10px;
+    align-items: center;
+    gap: 0 var(--space-3);
+    min-block-size: 48px;
+    padding: var(--space-2) var(--space-2);
+    color: var(--ink-900);
+    font: 500 var(--fs-sm)/var(--lh-sm) var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+    text-decoration: none;
+  }
+  .lot-gp__a--off {
+    color: var(--stone-700);
+    font-weight: 400;
+  }
+  .lot-gp__row--concept {
+    margin-block: var(--space-2);
+    border: 1px dashed var(--stone-600);
+    border-radius: var(--r-control);
+  }
+  /* дом ТХ — цель 48 (D102): путь к таунхаусу на мобиле, пины блоков на схеме мелкие */
+  .lot-gp__unit {
+    min-block-size: 48px;
+    padding-inline-start: var(--space-5);
+    font-weight: 400;
+  }
+  /* строка-ссылка — шеврон › stone-600 справа, как у этажей `#k{n}-e{m}` (ревью lot r3 design P2-3: корпуса ТЗ, ОЯ) */
+  :is(.lot-gp__a, .lot-gp__unit):is(a)::after {
+    content: '';
+    grid-column: 3;
+    inline-size: 8px;
+    block-size: 8px;
+    border: solid var(--stone-600);
+    border-width: 1.5px 1.5px 0 0;
+    rotate: 45deg;
+  }
+  /* цена справа и при переносе строки (длинная строка дома ТХ с бронью) */
+  .lot-gp__p {
+    grid-column: 2;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  /* пара схемы (is-active — остров: фокус, касание, hash; наведение на корпус — правила ниже): pine-50 + рамка 2 pine-700
+     (40 §40.7.4) */
+  .lot-gp__a.is-active,
+  .lot-gp__unit.is-active {
+    background: var(--pine-50);
+    box-shadow: inset 0 0 0 2px var(--pine-700);
+  }
+  /* фокус — кольцо кита (белое 2 + ink 3, 30 §30.6) поверх соседних строк */
+  :is(.lot-gp__a, .lot-gp__unit):is(a):focus-visible {
+    position: relative;
+    z-index: var(--z-raised);
+    background: var(--pine-50);
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lot-gp__a:is(a):hover,
+    .lot-gp__unit:hover {
+      background: var(--pine-50);
+      box-shadow: inset 0 0 0 2px var(--pine-700);
+    }
+  }
+  /* наведение на корпус схемы — строка списка (0 JS: остров по намерению наведение не поднимает, ревью lot r1 P1-17).
+     Пара — общий href: шахматка `…/shahmatka/`, `…/k{n}/` (tz, oy), раскрытие `#k{n}` (sg, sl, vl); номера — с запасом
+     к данным (тест genplan-page: правило есть на каждую строку). Строка → корпус — is-active острова (вид — CSS plans) */
+  @media (hover: hover) and (pointer: fine) {
+    .lot-gp:has(.lot-gp__map a[href$='/shahmatka/']:hover) .lot-gp__a[href$='/shahmatka/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k2/']:hover) .lot-gp__a[href$='/k2/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k3/']:hover) .lot-gp__a[href$='/k3/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k4/']:hover) .lot-gp__a[href$='/k4/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k5/']:hover) .lot-gp__a[href$='/k5/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k6/']:hover) .lot-gp__a[href$='/k6/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k7/']:hover) .lot-gp__a[href$='/k7/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k8/']:hover) .lot-gp__a[href$='/k8/'],
+    .lot-gp:has(.lot-gp__map a[href$='/k9/']:hover) .lot-gp__a[href$='/k9/'],
+    .lot-gp:has(.lot-gp__map a[href='#k1']:hover) .lot-gp__a[href='#k1'],
+    .lot-gp:has(.lot-gp__map a[href='#k2']:hover) .lot-gp__a[href='#k2'],
+    .lot-gp:has(.lot-gp__map a[href='#k3']:hover) .lot-gp__a[href='#k3'],
+    .lot-gp:has(.lot-gp__map a[href='#k4']:hover) .lot-gp__a[href='#k4'],
+    .lot-gp:has(.lot-gp__map a[href='#k5']:hover) .lot-gp__a[href='#k5'],
+    .lot-gp:has(.lot-gp__map a[href='#k6']:hover) .lot-gp__a[href='#k6'],
+    .lot-gp:has(.lot-gp__map a[href='#k7']:hover) .lot-gp__a[href='#k7'],
+    .lot-gp:has(.lot-gp__map a[href='#k8']:hover) .lot-gp__a[href='#k8'],
+    .lot-gp:has(.lot-gp__map a[href='#k9']:hover) .lot-gp__a[href='#k9'],
+    .lot-gp:has(.lot-gp__map a[href='#k10']:hover) .lot-gp__a[href='#k10'],
+    .lot-gp:has(.lot-gp__map a[href='#k11']:hover) .lot-gp__a[href='#k11'],
+    .lot-gp:has(.lot-gp__map a[href='#k12']:hover) .lot-gp__a[href='#k12'],
+    .lot-gp:has(.lot-gp__map a[href='#k13']:hover) .lot-gp__a[href='#k13'],
+    .lot-gp:has(.lot-gp__map a[href='#k14']:hover) .lot-gp__a[href='#k14'],
+    .lot-gp:has(.lot-gp__map a[href='#k15']:hover) .lot-gp__a[href='#k15'],
+    .lot-gp:has(.lot-gp__map a[href='#k16']:hover) .lot-gp__a[href='#k16'] {
+      background: var(--pine-50);
+      box-shadow: inset 0 0 0 2px var(--pine-700);
+    }
+  }
+  /* переход — только цвет фона: тень вне 40 §40.11.2 ([motion-css]) */
+  @media (prefers-reduced-motion: no-preference) {
+    .lot-gp__a,
+    .lot-gp__unit {
+      transition: background-color var(--dur-2) var(--ease-out);
+    }
+  }
+
+  @media (min-width: 64em) {
+    .lot-gp-hero {
+      padding-block-start: var(--space-4);
+    }
+    .lot-gp {
+      grid-template:
+        'm h' auto
+        'm s' 1fr / minmax(0, 7fr) minmax(0, 5fr);
+      align-items: start;
+    }
+    .lot-gp__head {
+      grid-area: h;
+    }
+    .lot-gp__side {
+      grid-area: s;
+    }
+    /* схема — сразу под крошками и не выше окна под ними (5,5rem — крошки и поле 16 снизу): рамка уже по пропорции файла
+       (класс — по viewBox), масштаб подписей plans (--map-s по ширине контейнера) верен; под H1 и Dz во всю ширину низ
+       схемы уходил под сгиб — 797–1 110 на 1024–1440 (ревью lot r2 design P2-3, final P2-3) */
+    .lot-gp__map {
+      --gp-h: calc(100svh - var(--demo-h) - var(--header-h) - var(--subnav-h) - 5.5rem);
+
+      grid-area: m;
+      justify-self: center;
+      inline-size: 100%;
+    }
+    .lot-gp__map--1x1 {
+      max-inline-size: var(--gp-h);
+    }
+    .lot-gp__map--5x4 {
+      max-inline-size: calc(var(--gp-h) * 1.25);
+    }
+    .lot-gp__map--3x2 {
+      max-inline-size: calc(var(--gp-h) * 1.48);
+    }
+  }
+}

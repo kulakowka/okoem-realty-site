@@ -1,0 +1,413 @@
+---
+// T07 «Планировка» (SPEC §4.1, 20 §20.9, §1.2 Б; варианты sale · presale · soldout): hero — H1 · сводка с ценой · Dz + Dp
+// · ◀ · план с экспликацией (≥ 64em — план 7/12 слева, сводка 5/12 sticky справа); дальше блоки 2–8 по варианту.
+// Страницы — из published() (D79), данные — planPage() поверх проекций data.
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import lotCss from '~/styles/lot/lot.css?url';
+import buyCss from '~/styles/buy/buy.css?url';
+import type { GetStaticPaths } from 'astro';
+import Base from '~/layouts/Base.astro';
+// Критический CSS: сначала lot (первой строкой задаёт порядок @layer), затем plans
+import '~/styles/lot/critical/plan.css';
+import '~/styles/plans/critical/plan.css';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Icon from '~/components/ui/Icon.astro';
+import Raschet from '~/components/buy/Raschet.astro';
+import LotCard from '~/components/catalog/LotCard.astro';
+import ZhkCard from '~/components/zhk/ZhkCard.astro';
+import PlanCard from '~/components/lot/PlanCard.astro';
+import LotPlan from '~/components/lot/LotPlan.astro';
+import LotExpl from '~/components/lot/LotExpl.astro';
+import PlanLots from '~/components/lot/PlanLots.astro';
+import PlanFeatures from '~/components/lot/PlanFeatures.astro';
+import LotFinish from '~/components/lot/LotFinish.astro';
+import LotFaq from '~/components/lot/LotFaq.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
+import LotPrintCalc from '~/components/lot/LotPrintCalc.astro';
+import { othersOf } from '~/components/zhk/overview';
+import { planPage } from '~/components/lot/plan-page';
+import { sotki } from '~/components/lot/lot-page';
+import { explicationOf, markerLegend } from '~/components/lot/explication';
+import { compositionText, faqRefs, freeText, placesText, surfaceAt, surfaceClass, typeHero, typeLanding } from '~/components/lot/plans';
+import { published } from '~/lib/published';
+import { activeOffers, lotView, lotsOf } from '~/lib/catalog/indexes';
+import { url } from '~/lib/routes';
+import { crumbs, h1Text, meta } from '~/lib/seo';
+import { dateText, mln } from '~/lib/format';
+import { typo } from '~/lib/catalog/status';
+import { tp } from '~/lib/typograf';
+import { plural } from '~/lib/plural';
+import type { LeadContext } from '~/types/contracts';
+import type { ProjectId } from '~/types/catalog';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T07')
+    .map((p) => {
+      const [, , zhk, , plan] = p.path.split('/');
+      return { params: { zhk, plan }, props: { id: String(p.ctx.plan) } };
+    })) satisfies GetStaticPaths;
+
+const { id } = Astro.props;
+const m = planPage(id);
+const { plan, zhk } = m;
+const state = plan.state;
+const expl = explicationOf(plan);
+// где квартиры планировки (дома, этажи, стороны света) — строка состава «Особенностей»: у каждой планировки своя
+const units = lotsOf({ floorPlanId: plan.id, scope: 'all' })
+  .filter((u) => u.saleState !== 'concept')
+  .map((u) => lotView(u));
+const places = placesText({
+  townhouse: units.some((v) => v.kind === 'townhouse'),
+  houses: units.map((v) => v.building.n),
+  dom: units.some((v) => /^Дом/.test(v.building.name)),
+  floors: units.map((v) => v.floor),
+  rumbs: units.flatMap((v) => v.orientation),
+  plots: units.flatMap((v) => (v.plotArea ? [v.plotArea] : [])),
+});
+const legend = expl ? [] : markerLegend(plan);
+// title, description, H1 и крошки — SEO-слой core по пути страницы (D79, D120); JSON-LD ставит Head — graph(t, {path})
+const pm = meta('T07', { path: plan.url });
+const lead: LeadContext = { zhk: zhk.id, plan: plan.id };
+const ctxAttr = JSON.stringify(lead);
+const start = plan.salesStart ?? undefined;
+const queue = m.queues.length === 1 ? m.queues[0] : undefined;
+const free = freeText(m.free, plan.format === 'townhouse'); // как в PlanCard (§7.3 Г, со склонением)
+// таунхаус — не этаж: «3 уровня · участок 2,9–3,4 сот.» (ревью lot final design P2-2, 70 §70.7)
+const plots = [
+  ...new Set(
+    units
+      .flatMap((v) => (v.plotArea ? [v.plotArea] : []))
+      .sort((a, b) => a - b)
+      .map(sotki),
+  ),
+];
+const floors =
+  plan.format === 'townhouse'
+    ? [
+        plural(m.levels.length, ['уровень', 'уровня', 'уровней']),
+        plots.length && `участок ${plots.length > 1 ? `${plots[0]}–${plots.at(-1)}` : plots[0]} сот.`,
+      ]
+        .filter(Boolean)
+        .join('\u00A0· ')
+    : m.floors && (m.floors.from === m.floors.to ? `${m.floors.from}-й этаж` : `этажи ${m.floors.from}–${m.floors.to}`);
+// «от … до …» — двумя неразрывными частями: на 320 перенос перед «до» (ревью lot r1 P1-7); одна цена (одна свободная
+// или все по одной цене) — без «от», как на T10 (ревью lot r2 design P2-5); presale — «от» цен со старта
+const priceParts =
+  m.price &&
+  (state === 'presale'
+    ? [`от ${mln(m.price.min)} млн ₽`]
+    : m.price.min === m.price.max
+      ? [`${mln(m.price.min)} млн ₽`]
+      : [`от ${mln(m.price.min)}`, `до ${mln(m.price.max)} млн ₽`]);
+
+// Блоки после hero по варианту (20 §20.9): фон — по позиции, tint и dark — на своих местах
+type Block = 'lots' | 'feats' | 'raschet' | 'finish' | 'similar' | 'more' | 'office';
+const blocks: Block[] = (
+  {
+    sale: ['lots', 'feats', 'raschet', 'finish', 'similar', 'more'],
+    presale: ['feats', 'raschet', 'finish', 'similar', 'more', 'office'],
+    soldout: ['feats', 'similar', 'more'],
+  } as const
+)[state].filter((b) => b !== 'raschet' || m.raschet) as Block[];
+// очередь сдана (ДКП): B04 — «заезжать после сделки», B13 — без q22/q23 «до ввода» (faqRefs)
+const built = m.lots.length ? m.lots.every((v) => v.queue.saleState === 'built') : zhk.saleState === 'built';
+const at = (b: Block) => surfaceAt(blocks.indexOf(b) + 1, b === 'raschet' ? 'tint' : b === 'office' ? 'dark' : undefined);
+const bg = (b: Block) => surfaceClass(at(b));
+// B12 (20 §20.3: 2–3 ZhkCard compact) — 2, выбор complex (othersOf: сначала того же класса): третья карточка — 29 узлов
+// и 0,27 КБ br, DOM T07 после боевой ZhkCard 1 244 > 1 200 (ревью lot final perf P1-1)
+const others = othersOf(zhk, 2);
+// T05 своего типа (50 §50.12 must-link): «Все 2-комнатные в ЖК …» — только если посадочная опубликована
+const typeLink = typeLanding(plan, zhk);
+// D139 п. 11: в сводке hero — «{n} {тип} в ЖК →» на T05 типа, нет T05 — на T04 ЖК (у presale ВЛ нет обоих)
+const heroType = typeHero(
+  plan,
+  zhk,
+  (tip) =>
+    lotsOf(
+      tip === 'townhouse'
+        ? { projectId: zhk.id, kind: 'townhouse' }
+        : tip
+          ? { projectId: zhk.id, tip }
+          : { projectId: zhk.id, kind: 'apartment' },
+    ).length,
+);
+// похожие ТХ других ЖК — группой с подписью ЖК; Dz — по каждому ЖК цен блока (70 §70.3.6), свой — первым
+const similarBy = [...Map.groupBy(m.similar, (p) => p.zhk.id).values()].map((plans) => ({ zhk: plans[0]!.zhk, plans }));
+// чужой ЖК с ценами одной очереди — Dz этой очереди (короче и точнее, D89 п. 7)
+const similarQ = new Map<ProjectId, Set<string>>();
+for (const [id, qs] of [
+  ...m.similar.map((p) => [p.zhk.id, p.queues] as const),
+  ...m.similarLots.map((v) => [v.zhk.id, [v.queue.id]] as const),
+])
+  if (id !== zhk.id) for (const q of qs) similarQ.set(id, (similarQ.get(id) ?? new Set()).add(q));
+const similarZhk = [
+  { id: zhk.id, queue: undefined },
+  ...[...similarQ].map(([id, qs]) => ({ id, queue: qs.size === 1 ? [...qs][0] : undefined })),
+];
+// концы акций чипов карточек (ZhkCard «Ещё ЖК», LotCard B20) — Base dates.end: предохранитель D83 прячет чип после end
+const shown = new Set(others.map((z) => z.id));
+const ends = [
+  ...new Set([
+    ...activeOffers()
+      .filter((o) => o.appliesTo.projectIds.some((id) => shown.has(id)))
+      .map((o) => o.end),
+    ...m.similarLots.flatMap((v) => (v.promo ? [v.promo.end] : [])),
+  ]),
+].sort();
+---
+
+<Base
+  page="ui"
+  barProfile={state === 'presale' ? 'presale' : 'zhk'}
+  leadForms={state === 'soldout' ? [] : ['viewing']}
+  leadContext={lead}
+  dates={{ start: start ? [start] : [], end: ends }}
+>
+  <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
+  <section class="lot-hero lot-hero--plan container" slot="hero">
+    <Breadcrumbs items={crumbs(plan.url)} />
+    <div class="lot-hero__grid">
+      <div class="lot-hero__aside">
+        <h1>
+          <span class="main">{tp(typo(pm.h1.main))}</span>
+          {pm.h1.rest && <span class="rest">{tp(pm.h1.rest)}</span>}
+        </h1>
+        {state === 'soldout' ? (
+          <p class="lot-sum">
+            <span class="lot-sum__price lot-sum__price--none">Нет в продаже</span>
+          </p>
+        ) : state === 'presale' ? (
+          <p class="lot-sum">
+            <span class="lot-sum__pre">Цена со старта продаж</span>
+            <span class="lot-sum__price" data-price data-queue={plan.queues.join(' ')}>
+              {priceParts?.map((t, i) => (
+                <>
+                  {i > 0 && ' '}
+                  <span>{tp(t)}</span>
+                </>
+              ))}
+            </span>
+            {start && (
+              <>
+                <span class="lot-sum__free" data-before={start}>
+                  {tp(`Старт продаж — ${dateText(start)}`)}
+                </span>
+                <span class="lot-sum__free" data-after={start}>
+                  {tp('Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж')}
+                </span>
+              </>
+            )}
+          </p>
+        ) : (
+          <p class="lot-sum">
+            <span class="lot-sum__price" data-price data-queue={plan.queues.join(' ')}>
+              {priceParts?.map((t, i) => (
+                <>
+                  {i > 0 && ' '}
+                  <span>{tp(t)}</span>
+                </>
+              ))}
+            </span>
+            <span class="lot-sum__free" data-count data-queue={plan.queues.join(' ')}>
+              {free}
+            </span>
+          </p>
+        )}
+        <div class="lot-legal">
+          <Disclaimer kind="zhk" zhk={zhk.id} queue={queue} />
+          {state !== 'soldout' && <Disclaimer kind="price" />}
+          {m.raschet && <LotPrintCalc path={plan.url} installment={m.raschet.installment} />}
+        </div>
+        <div class="lot-cta" data-hero-cta>
+          {state === 'sale' && (
+            <button
+              class="btn btn--primary btn--l"
+              type="button"
+              commandfor="lead"
+              command="show-modal"
+              value="viewing"
+              data-place="hero"
+              data-ctx={ctxAttr}
+            >
+              Записаться на показ
+            </button>
+          )}
+          {state === 'soldout' && (
+            <button
+              class="btn btn--primary btn--l"
+              type="button"
+              commandfor="lead"
+              command="show-modal"
+              value="callback"
+              data-place="hero"
+              data-ctx={ctxAttr}
+            >
+              Перезвоните мне
+            </button>
+          )}
+          {state === 'presale' && (
+            <>
+              <button
+                class="btn btn--primary btn--l"
+                type="button"
+                commandfor="lead"
+                command="show-modal"
+                value="waitlist"
+                data-place="hero"
+                data-ctx={ctxAttr}
+                data-before={start}
+              >
+                Сообщить о старте продаж
+              </button>
+              {start && (
+                <button
+                  class="btn btn--primary btn--l"
+                  type="button"
+                  commandfor="lead"
+                  command="show-modal"
+                  value="callback"
+                  data-place="hero"
+                  data-ctx={ctxAttr}
+                  data-after={start}
+                >
+                  Перезвоните мне
+                </button>
+              )}
+            </>
+          )}
+        </div>
+        <p class="lot-sum__links">
+          {floors}
+          {heroType && <a href={heroType.href}>{heroType.text}&nbsp;→</a>}
+          {m.raschet && <a href="#raschet">Рассчитать платёж&nbsp;↓</a>}
+          {/* «Похожие планировки ↓» (20 §20.9) якорем нельзя: у блока 6 нет якоря в §7.3 Д ([contract]) — ведём на T06 */}
+          {state === 'soldout' && <a href={url.plans(zhk)}>Все планировки ЖК</a>}
+        </p>
+      </div>
+      <div class="lot-hero__plan">
+        <LotPlan layoutId={plan.layoutId} levels={m.levels} mirror={m.mirrored ? 'toggle' : false} />
+        {expl ? (
+          <LotExpl expl={expl} />
+        ) : (
+          legend.length > 0 && (
+            <ul class="lot-marks" role="list" aria-label="Помещения с номерами на плане">
+              {legend.flatMap((l) =>
+                l.rows.map((r) => (
+                  <li>
+                    <span class="lot-expl__n">{r.n}</span>
+                    {legend.length > 1 || m.levels.length > 1 ? `${r.name}, ${l.level} уровень` : r.name}
+                  </li>
+                )),
+              )}
+            </ul>
+          )
+        )}
+      </div>
+    </div>
+  </section>
+
+  <link rel="stylesheet" href={catalogCss} />
+  <link rel="stylesheet" href={lotCss} />
+  {m.raschet && <link rel="stylesheet" href={buyCss} />}
+
+  {blocks.includes('lots') && (
+    <PlanLots
+      lots={m.lots}
+      shown={m.shown}
+      free={m.free}
+      chess={m.chess}
+      catalogHref={url.catalog(zhk)}
+      zhk={zhk.id}
+      queue={queue}
+      class={bg('lots')}
+    />
+  )}
+  <PlanFeatures items={m.features} lede={[compositionText(expl), places].filter(Boolean).join(' ')} class={bg('feats')} />
+  {m.raschet && (
+    <div class:list={['section', 'lot-raschet', bg('raschet')]}>
+      <div class="container">
+        <Raschet
+          price={m.raschet.price}
+          zhk={zhk.id}
+          queue={m.raschet.queue}
+          programs={m.raschet.installment ? undefined : ['market', 'family', 'combo']}
+        />
+      </div>
+    </div>
+  )}
+  {blocks.includes('finish') && <LotFinish zhk={zhk} built={built} class={bg('finish')} />}
+  <section class:list={['section', bg('similar')]} aria-labelledby="lot-similar-h">
+    <div class="container">
+      <header class="lot-head">
+        <h2 id="lot-similar-h">Похожие планировки</h2>
+        <p class="lot-head__links">
+          {typeLink && (
+            <a class="btn btn--tertiary lot-head__more" href={typeLink.href}>
+              {tp(typeLink.text)}
+            </a>
+          )}
+          <a class="btn btn--tertiary lot-head__more" href={url.plans(zhk)}>
+            {tp(`Все планировки ЖК «${zhk.name}»`)}
+          </a>
+        </p>
+      </header>
+      {similarBy.map((g) => (
+        <>
+          {g.zhk.id !== zhk.id && <p class="lot-similar__zhk">{tp(`В ЖК «${g.zhk.name}»`)}</p>}
+          <ul class="lot-grid" role="list">
+            {g.plans.map((p) => (
+              <li>
+                <PlanCard plan={p} variant="tile" />
+              </li>
+            ))}
+          </ul>
+        </>
+      ))}
+      {m.similarLots.length > 0 && (
+        <>
+          <h3 class="lot-sub">Похожие квартиры в продаже</h3>
+          <ul class="lot-grid" role="list">
+            {m.similarLots.map((v) => (
+              <li>
+                <LotCard lot={v} variant="compact" showZhk={v.zhk.id !== zhk.id} hLevel={4} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div class="lot-legal">
+        {similarZhk.map((d) => (
+          <Disclaimer kind="zhk" zhk={d.id} queue={d.queue} />
+        ))}
+        <Disclaimer kind="price" variant="short" />
+      </div>
+    </div>
+  </section>
+  <section class:list={['section', bg('more')]} aria-labelledby="lot-other-h">
+    <div class="container">
+      <header class="lot-head">
+        <h2 id="lot-other-h">Другие проекты</h2>
+        <a class="btn btn--tertiary lot-head__more" href={url.zhkList()}>
+          Все жилые комплексы
+          <Icon name="arrow-right" class="btn__arrow" />
+        </a>
+      </header>
+      <ul class="lot-grid lot-grid--3" role="list">
+        {others.map((z) => (
+          <li>
+            <ZhkCard zhk={z} variant="compact" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+  <LotFaq refs={faqRefs('T07', built ? 'built' : state === 'presale' ? 'presale' : 'sale')} surface={at('more')} />
+  {state === 'presale' && (
+    <div class="lot-b14">
+      <LeadFinal form="waitlist" zhk={zhk.id} context={lead} surface="dark" />
+    </div>
+  )}
+</Base>

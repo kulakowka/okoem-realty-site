@@ -1,2 +1,4 @@
-/* lot (§7.2): лот, PlanCard, вьюер, шахматка, генплан-страница — часть catalog.css.
-   TODO(lot): стили зоны. */
+/* lot → catalog.css (D129: catalog.css — catalog и plans, `LotCard`, `PlanCard`, миниатюры): здесь только PlanCard —
+   карточка планировки на чужих страницах (T03, T05, T16) и на T06, T07, T10. Стили страниц T06–T10 — lot.css (свой
+   <link> после hero, ≤ 3 КБ br), критическое 1Э — lot/critical/*.css. */
+@import './plan-card.css';

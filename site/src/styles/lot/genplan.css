@@ -1,0 +1,98 @@
+/* T10 ниже 1Э (20 §20.12, 40 §40.7.4, D29): раскрытия `#k{n}` — :target, 0 JS; этажи `#k{n}-e{m}` — сразу списками.
+   Вход панели по hash — opacity + 8px за --dur-2, выход мгновенный. Инлайн T10 (critical/genplan.css). */
+@layer components {
+  /* раскрытие — продолжение hero: фон base, линия сверху (две alt подряд с «Как устроен» — нет, 30 §30.3.2) */
+  .lot-gp-k {
+    display: none;
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .lot-gp-k:is(:target, :has(:target)) {
+    display: block;
+  }
+  .lot-gp-k h2 {
+    margin-block-end: var(--space-5);
+  }
+  .lot-gp-k__plans,
+  .lot-gp-e__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lot-gp-k__plans {
+    gap: var(--space-3);
+    margin-block-end: var(--space-5);
+  }
+  /* этажи — сразу списками; открытый по hash `#k{n}-e{m}` — метка слева и цвет заголовка */
+  .lot-gp-e {
+    margin-block-end: var(--space-6);
+    scroll-margin-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
+  }
+  .lot-gp-e__h {
+    margin-block-end: var(--space-2);
+    font: 600 var(--fs-sm)/var(--lh-sm) var(--font-sans);
+  }
+  .lot-gp-e:target .lot-gp-e__h {
+    color: var(--pine-700);
+  }
+  .lot-gp-e:target .lot-gp-e__list {
+    border-inline-start: 2px solid var(--pine-700);
+    padding-inline-start: var(--space-3);
+  }
+  .lot-gp-e__list {
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .lot-gp-e__a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    min-block-size: 56px;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--chalk-300);
+    color: var(--ink-900);
+    font: 400 var(--fs-sm)/var(--lh-sm) var(--font-sans);
+    text-decoration: none;
+  }
+  /* строка — ссылка на лот: шеврон › stone-600 справа и отклик касания chalk-100 (ревью lot r2 design P2-11) */
+  .lot-gp-e__a::after {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    margin-inline: var(--space-1) 2px;
+    border: solid var(--stone-600);
+    border-width: 1.5px 1.5px 0 0;
+    rotate: 45deg;
+  }
+  .lot-gp-e__a:active {
+    background: var(--chalk-100);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lot-gp-e__a:hover {
+      color: var(--pine-700);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lot-gp-k:is(:target, :has(:target)) {
+      transition:
+        opacity var(--dur-2) var(--ease-out),
+        translate var(--dur-2) var(--ease-out);
+    }
+    @starting-style {
+      .lot-gp-k:is(:target, :has(:target)) {
+        opacity: 0;
+        translate: 0 8px;
+      }
+    }
+  }
+  @media (min-width: 64em) {
+    .lot-gp-k__plans {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
+    .lot-gp-e__list {
+      max-inline-size: calc(8 / 12 * 100%);
+    }
+  }
+}

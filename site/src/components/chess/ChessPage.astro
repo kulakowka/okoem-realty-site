@@ -1,0 +1,215 @@
+---
+// Шахматка T09 / T09k (20 §20.11, 30 §30.14.4, 40 §40.7.2, D43, D44, D91): HeroUi (крошки, H1, Dz) → корпуса →
+// <chess-grid>: тулбар (пропуск, «В ячейке», фильтр catalog, «Списком») + легенда + <table> на секцию + Dp + #cell-preview
+// → «Свободные квартиры корпуса» #spisok → «О корпусе». SSR, 0 JS для навигации: ячейки — ссылки на лоты.
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import CellPreview from './CellPreview.astro';
+import LotPara from '~/components/lot/LotPara.astro';
+import { chessPage } from './chess';
+import { ChessFilter } from '~/components/lot/optional';
+import { genplanAlt, genplanSize, hasGenplanFile } from '~/lib/plan/genplan';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { crumbs, h1Text, meta } from '~/lib/seo';
+import { tp } from '~/lib/typograf';
+import type { ProjectId } from '~/types/catalog';
+
+interface Props {
+  zhk: ProjectId;
+  korpus: number;
+}
+const { korpus } = Astro.props;
+const m = chessPage(Astro.props.zhk, korpus);
+const { zhk, building: b, queue: q } = m;
+const path = url.chess(zhk, korpus);
+// title, description, H1 и крошки — SEO-слой core по пути (D79); JSON-LD — Head (graph(t, {path}))
+const pm = meta(korpus === 1 ? 'T09' : 'T09k', { path });
+const gp =
+  b.genplanFile && hasGenplanFile(b.genplanFile) ? { src: b.genplanFile, ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, b.id) } : null;
+const genplan = ifPublished(url.genplan(zhk));
+const catalog = ifPublished(url.catalog(zhk));
+const wide = (n: number) => n >= 8;
+/** Строк #spisok < 64em до «Показать все»: 68 строк — 3,8 тыс. px на 360 (ревью lot r2 design P2-10) */
+const LIST_FIRST = 12;
+---
+
+<Base page="ui" barProfile="zhk" leadForms={['viewing']} leadContext={{ zhk: zhk.id, korpus: String(korpus) }}>
+  <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
+  <section class="chess-hero container" slot="hero">
+    <Breadcrumbs items={crumbs(path)} />
+    <h1>
+      <span class="main">{tp(pm.h1.main)}</span>
+      {pm.h1.rest && <span class="rest">{tp(pm.h1.rest)}</span>}
+    </h1>
+    <div class="lot-legal">
+      <Disclaimer kind="zhk" zhk={zhk.id} queue={q} />
+    </div>
+    <nav class="chess-houses" aria-label="Корпуса">
+      <ul class="chess-houses__list" role="list">
+        {m.houses.map((h) =>
+          h.href ? (
+            <li>
+              <a class="chess-houses__a" href={h.href} aria-current={h.current ? 'page' : undefined}>
+                {h.label}
+              </a>
+            </li>
+          ) : (
+            <li>
+              <span class="chess-houses__a chess-houses__a--sold">{h.label}</span>
+            </li>
+          ),
+        )}
+      </ul>
+    </nav>
+  </section>
+  {/* D128: на касании остров приходит, когда шахматка видна (холодный первый тап — превью, а не лот); мышью — по
+       намерению L1 (pointerdown), без JS — ссылки на лоты (D43) */}
+  <chess-grid class="chess container" data-load="visible" data-media="(pointer: coarse)" slot="hero">
+    <a class="skip-link" href="#spisok">
+      Пропустить шахматку
+    </a>
+    <div class="chess-tools">
+      <label class="chess-tools__cell">
+        <span class="chess-tools__k">В ячейке</span>
+        <select class="chess-tools__sel" name="cell">
+          <option value="price" selected>
+            Цена в ячейке
+          </option>
+          <option value="area">Площадь в ячейке</option>
+        </select>
+      </label>
+      {ChessFilter && (
+        <button class="btn btn--secondary btn--s chess-tools__flt" type="button" aria-expanded="false" aria-controls="filters">
+          Фильтры<span class="chess-tools__n num"></span>
+        </button>
+      )}
+      <a class="btn btn--tertiary btn--s" href="#spisok">
+        Списком ↓
+      </a>
+    </div>
+    {ChessFilter && (
+      <div class="chess-flt" id="filters">
+        <ChessFilter zhk={zhk.id} korpus={korpus} />
+      </div>
+    )}
+    <ul class="chess-legend" role="list" aria-label="Обозначения">
+      <li class="chess-legend__i chess-legend__i--free">Свободна</li>
+      <li class="chess-legend__i chess-legend__i--reserved">Бронь</li>
+      <li class="chess-legend__i chess-legend__i--sold">Продана</li>
+      <li class="chess-legend__i chess-legend__i--closed">Не в продаже</li>
+      <li class="chess-legend__i chess-legend__i--match">Подходит</li>
+    </ul>
+    <div class="chess__secs" data-queue={q}>
+      {m.sections.map((s) => {
+        const table = (
+          <table class:list={['chess-t', `chess-t--n${s.cols}`]}>
+            <caption class="chess-t__cap">{s.caption}</caption>
+            <tbody>
+              {s.rows.map((r) => (
+                <tr>
+                  <th scope="row">{r.floor}</th>
+                  {r.cells.map((c) => (
+                    <td
+                      class={`c--${c.status}`}
+                      data-lot={c.link ? c.lotId : undefined}
+                      colspan={c.colspan > 1 ? c.colspan : undefined}
+                      rowspan={c.rowspan > 1 ? c.rowspan : undefined}
+                    >
+                      {c.link ? (
+                        // тип — текстом ссылки (600), число и .vh с единицами — своим [data-price] второй строкой: цена
+                        // в одну строку ([price-line] qa), без ::first-line (ревью lot r2 perf P0-2)
+                        <a href={c.link.href} data-json={JSON.stringify(c.link.data)}>
+                          {c.link.data[2]}
+                          <span class="chess-t__v" data-price data-queue={q}>
+                            {c.link.text}
+                            <span class="vh">{c.link.vh}</span>
+                          </span>
+                        </a>
+                      ) : (
+                        <span class="vh">{c.vh}</span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        );
+        return wide(s.cols) ? (
+          <figure class="chess-scroll" aria-label={s.caption} tabindex="0">
+            {table}
+          </figure>
+        ) : (
+          table
+        );
+      })}
+    </div>
+    <div class="lot-legal chess__legal">
+      <Disclaimer kind="price" variant="short" />
+    </div>
+    {m.preview && <CellPreview lot={m.preview} />}
+  </chess-grid>
+
+  <link rel="stylesheet" href={catalogCss} />
+
+  <section class="section surface--alt chess-list" id="spisok" tabindex="-1" aria-labelledby="chess-list-h" data-queue={q}>
+    <div class="container">
+      <h2 id="chess-list-h">{tp(`Свободные квартиры корпуса ${b.n}`)}</h2>
+      {m.list.length ? (
+        <ul class="chess-list__ul" role="list">
+          {m.list.map((r, i) => (
+            <li class:list={['chess-list__i', i >= LIST_FIRST && 'chess-list__i--more']}>
+              <a class="chess-list__a" href={r.href}>
+                {r.label}
+              </a>
+              {/* состав — своей колонкой (ведущий « · » не нужен), пробел — разделитель в тексте строки */}
+              <span class="chess-list__t">{` ${r.text}`}</span>
+              <span class="chess-list__p num" data-price data-queue={q} set:text={r.price} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{tp('Свободных квартир в корпусе сейчас нет.')}</p>
+      )}
+      {m.list.length > LIST_FIRST && (
+        // < 64em — первые 12 и «Показать все» (чекбокс поверх кнопки, подпись по :checked, 0 JS — как таблицы T07)
+        <label class="btn btn--secondary chess-list__show">
+          <input class="chess-list__tog" type="checkbox" />
+          <span class="chess-list__more-t">{`Показать все ${m.list.length}`}</span>
+          <span class="chess-list__less-t">Свернуть</span>
+        </label>
+      )}
+      <div class="lot-legal">
+        <Disclaimer kind="zhk" zhk={zhk.id} queue={q} />
+        <Disclaimer kind="price" variant="short" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section chess-about" aria-labelledby="chess-about-h">
+    <div class="container chess-about__in">
+      <div class="chess-about__text">
+        <h2 id="chess-about-h">{tp(`О корпусе ${b.n}`)}</h2>
+        {m.about.map((para) => (
+          <LotPara para={para} q={q} />
+        ))}
+        <p class="chess-about__links">
+          {genplan && <a href={genplan}>{tp(`Генплан ЖК «${zhk.name}»`)}</a>}
+          {catalog && (
+            <a href={catalog} data-carry={JSON.stringify({ korpus: String(b.n) })}>
+              {tp(`Все квартиры корпуса ${b.n}`)}
+            </a>
+          )}
+        </p>
+        <div class="lot-legal">
+          <Disclaimer kind="zhk" zhk={zhk.id} queue={q} />
+        </div>
+      </div>
+      {gp && <img class="chess-about__gp" src={gp.src} width={gp.w} height={gp.h} alt={gp.alt} loading="lazy" decoding="async" />}
+    </div>
+  </section>
+</Base>

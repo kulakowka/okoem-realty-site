@@ -1,0 +1,69 @@
+/* План 1Э T07 и T08 (30 §30.13.4, §30.14.1, 40 §40.7.3): бокс инлайн-плана, «Мебель» / «Размеры» — :has() без JS;
+   T08 (.lot-plan--box, план во весь бокс панели вкладок) — lot.css. Общая часть критических lot/critical/{plan,lot}.css.
+   Уровни ТХ — plan-lvls.css (T07, T08t: у квартир T08 уровней нет), экспликация — expl.css (T07 — инлайн, T08 — ниже
+   1Э, в catalog.css): инлайн T08 ≤ 9 КБ br (ревью lot r1 P0-1). */
+/* Порядок слоёв — и здесь: общий с другими страницами файл Vite выносит в отдельный чанк, а он встаёт в инлайн-CSS
+   первым, раньше чанка Base ([layer-order] budget) */
+@layer reset, tokens, base, layout, components, utilities;
+@layer components {
+  .lot-plan {
+    display: block;
+  }
+  /* печатная строка вместо расчёта [data-ad] (70 §70.15.5): только @media print (index.css) */
+  .lot-print {
+    display: none;
+  }
+  .lot-plan__view {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .lot-plan .lot-plan__box {
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+  }
+  /* Обёртки уровня и стороны — без своего бокса: план вписан абсолютно в .plan-box */
+  .lot-plan__lvl,
+  .lot-plan__svg {
+    display: contents;
+  }
+  .lot-plan__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: var(--space-2);
+  }
+  .lot-plan__zoom {
+    margin-inline-start: auto;
+  }
+  /* «Мебель», «Размеры» выбраны — pine-50 + рамка pine-700 (тише плана, как тумблеры вьюера) */
+  .lot-plan__chips > label:has(:checked) {
+    border-color: var(--pine-700);
+    background: var(--pine-50);
+    color: var(--ink-900);
+  }
+  /* цель клика — кнопка и подпись, не иконка: L1 повторяет ранний клик через target.click(), у SVG его нет */
+  .lot-plan__bar svg {
+    pointer-events: none;
+  }
+  .lot-plan__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  /* поля чипа 12: [Мебель] [Зеркально] [⛶] — одной полосой на 320 (296 → 280 из 288; ревью lot r3 design P1-2) */
+  .lot-plan__chips > label {
+    padding-inline: var(--space-3);
+  }
+  @media (width < 37.5em) {
+    .lot-plan__dims {
+      display: none;
+    }
+  }
+
+  @media (min-width: 64em) {
+    .lot-plan:not(.lot-plan--box) .lot-plan__box {
+      aspect-ratio: 4 / 3;
+    }
+  }
+}

@@ -1,0 +1,484 @@
+/* T09 1Э (20 §20.11, 30 §30.3.3, §30.14.4, 40 §40.7.2, D43): крошки → H1 → Dz → корпуса → тулбар → легенда → таблицы
+   секций. Всё в первом экране — критическое; превью, список и «О корпусе» — lot/chess.css (тоже инлайн, импорт ниже).
+   Классы статусов ячеек c--* — канон 30 §30.3.3 без префикса зоны: в селекторах — [class~=…] (просьба qa: префикс c). */
+/* Порядок слоёв — первой строкой (см. lot/critical/plans.css) */
+@layer reset, tokens, base, layout, components, utilities;
+@import './head.css';
+/* превью, #spisok и «О корпусе» — тоже инлайн: catalog.css общий для T04–T10 и сверх 8 КБ (ревью lot r1 P0-2) */
+@import '../chess.css';
+
+@layer components {
+  .chess-hero {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    padding-block: var(--space-2) var(--space-2);
+  }
+  .chess-hero h1 .rest {
+    margin-block-start: var(--space-1);
+  }
+  /* отступ .lot-legal блоков (lot/index.css) приходит позже hero — здесь свой, иначе сдвиг (CLS) */
+  .chess-hero .lot-legal {
+    margin-block-start: 0;
+  }
+
+  /* Корпуса: чипы-ссылки 48 × ≥ 52; текущий — заливка ink-900; продан — без ссылки, пунктир (D44) */
+  .chess-houses {
+    justify-self: stretch;
+    min-inline-size: 0;
+    margin-block-start: var(--space-1);
+  }
+  /* < 64em — один ряд чипов с прокруткой, как лента .chips core (сетка 3 × 2 съедала 104 px 1Э — ревью lot r2 design
+     P1-5); поле 6 — под кольцо фокуса; текущий корпус остров прокручивает в поле зрения */
+  .chess-houses__list {
+    display: flex;
+    gap: var(--space-2);
+    max-inline-size: calc(100% + 12px);
+    margin: -6px;
+    padding: 6px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 8px;
+    scrollbar-width: none;
+    list-style: none;
+  }
+  .chess-houses__list > li {
+    flex: none;
+    scroll-snap-align: start;
+  }
+  .chess-houses__a {
+    display: inline-flex;
+    inline-size: 100%;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 48px;
+    min-inline-size: 52px;
+    padding-inline: var(--space-3);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-control);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font: 500 0.9375rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .chess-houses__a[aria-current='page'] {
+    border-color: var(--ink-900);
+    background: var(--ink-900);
+    color: var(--chalk-0);
+  }
+  .chess-houses__a--sold {
+    border-style: dashed;
+    border-color: var(--stone-600);
+    background: transparent;
+    color: var(--stone-700);
+  }
+
+  /* Остров: тулбар 48, легенда 14/20, таблицы секций */
+  .chess {
+    display: block;
+    padding-block: var(--space-2) var(--section-y);
+  }
+  .chess-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 48px;
+  }
+  /* «В ячейке» — в тексте пунктов («Цена в ячейке»), подпись label — для чтения с экрана; поле 48 (тулбар 48, D102) */
+  .chess-tools__k {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .chess-tools__sel {
+    block-size: 48px;
+    padding: 0 var(--space-7) 0 var(--space-3);
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-control);
+    background:
+      linear-gradient(45deg, transparent 50%, var(--ink-900) 0) calc(100% - 17px) 50% / 6px 6px no-repeat,
+      linear-gradient(-45deg, transparent 50%, var(--ink-900) 0) calc(100% - 12px) 50% / 6px 6px no-repeat,
+      var(--chalk-0);
+    background-position-y: calc(50% - 2px);
+    color: var(--ink-900);
+    font: 500 0.9375rem/1.25rem var(--font-sans);
+    appearance: none;
+  }
+  /* Фильтр catalog — панель по кнопке «Фильтры · {n}» (30 §30.14.4); без JS скрыт вместе с кнопкой (D91 п. 1) */
+  .chess-flt {
+    display: none;
+    margin-block-start: var(--space-3);
+  }
+  .chess-flt.is-open {
+    display: block;
+  }
+  .chess-tools__n:empty {
+    display: none;
+  }
+  /* без JS «В ячейке» ничего не переключает — скрыт, как «Фильтры» (ревью lot r3 spec P2-4) */
+  html:not(.js) :is(.chess-tools__flt, .chess-tools__cell) {
+    display: none;
+  }
+
+  /* легенда — строкой 20 с 390 (ревью lot r2 design P1-5): образец 14, зазоры 3 / 8; уже — «Не в продаже» второй строкой:
+     подпись видна всегда (образец с title на касании не читается, ревью lot r3 design P2-2); ≥ 37.5em — 16 и 16 */
+  .chess-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--ink-800);
+  }
+  .chess-legend__i {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  /* образцы — как ячейки и в forced-colors (forced-color-adjust: none у обоих) */
+  .chess-legend__i::before {
+    content: '';
+    position: relative;
+    inline-size: 14px;
+    block-size: 14px;
+    border: 1px solid var(--pine-700);
+    border-radius: 2px;
+    background: var(--pine-50);
+    forced-color-adjust: none;
+  }
+  .chess-legend__i--reserved::before {
+    border-color: var(--stone-600);
+    background: var(--hatch), var(--status-warn-bg);
+  }
+  .chess-legend__i--sold::before {
+    border-color: transparent;
+    background:
+      linear-gradient(45deg, transparent calc(50% - 0.75px), var(--stone-600) 0 calc(50% + 0.75px), transparent 0) 50% / 10px 10px no-repeat,
+      linear-gradient(-45deg, transparent calc(50% - 0.75px), var(--stone-600) 0 calc(50% + 0.75px), transparent 0) 50% / 10px 10px
+        no-repeat,
+      var(--sold-100);
+  }
+  .chess-legend__i--closed::before {
+    border: 1px dashed var(--stone-600);
+    background: var(--chalk-50);
+  }
+  .chess-legend__i--match::before {
+    border-width: 2px;
+    background: transparent;
+  }
+  .chess-legend__i--match {
+    display: none;
+  }
+  .chess:has([class~='c--match']) .chess-legend__i--match {
+    display: inline-flex;
+  }
+
+  /* Таблицы: < 64em ширина ячейки min(48, (W − 32 − 3n)/n) — table-layout fixed по ширине, ≥ 64em — 56 (n ≥ 8 — 48) */
+  .chess__secs {
+    display: flex;
+    flex-flow: column;
+    gap: var(--space-6);
+    margin-block-start: var(--space-4);
+  }
+  .chess-t {
+    --n: 6;
+    table-layout: fixed;
+    inline-size: 100%;
+    min-inline-size: calc(38px + var(--n) * 35px);
+    max-inline-size: calc(38px + var(--n) * 51px);
+    border-collapse: separate;
+    border-spacing: 3px;
+    margin-inline: -3px;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .chess-t--n3 {
+    --n: 3;
+  }
+  .chess-t--n4 {
+    --n: 4;
+  }
+  .chess-t--n5 {
+    --n: 5;
+  }
+  .chess-t--n7 {
+    --n: 7;
+  }
+  .chess-t--n8 {
+    --n: 8;
+  }
+  .chess-t--n9 {
+    --n: 9;
+  }
+  .chess-t__cap {
+    caption-side: top;
+    padding: 0 3px var(--space-2);
+    text-align: start;
+    font: 600 1rem/1.5rem var(--font-sans);
+    color: var(--ink-900);
+  }
+  .chess-t th {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: var(--z-raised);
+    inline-size: 32px;
+    padding: 0;
+    background: var(--chalk-50);
+    color: var(--stone-700);
+    font: 600 0.8125rem/1rem var(--font-sans);
+    text-align: center;
+  }
+  .chess-t td {
+    position: relative;
+    box-sizing: border-box;
+    block-size: 44px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    color: var(--ink-900);
+    font: 400 0.75rem/1rem var(--font-sans);
+    text-align: center;
+    forced-color-adjust: none;
+  }
+  /* ссылка — на всю ячейку с рамкой: цель 44 по высоте (D102), не 42 */
+  .chess-t td > a {
+    position: relative;
+    z-index: var(--z-raised);
+    display: block;
+    margin: -1px;
+    padding-block: 6px;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: normal;
+  }
+  /* тип («2к») — текст ссылки 600, число — своим [data-price] второй строкой: цена в одну строку ([price-line] qa), а
+     ::first-line не нужен (пересчёт строк всех ячеек при касании — LoAF chess-cell, ревью lot r2 perf P0-2) */
+  .chess-t__v {
+    display: block;
+    color: var(--chess-fg, var(--ink-900));
+    font-weight: 400;
+  }
+
+  /* Статусы (30 §30.3.3): штриховка — только у брони; opacity не используем. Свободная — громче проданной: рамка 1,5 и
+     тип в ячейке pine-700 600 */
+  .chess-t [class~='c--free'] {
+    border-color: var(--pine-700);
+    background: var(--pine-50);
+    box-shadow: inset 0 0 0 0.5px var(--pine-700);
+  }
+  /* цвет типа — переменной ячейки: наведение и фокус меняют её у td (правило ::first-line с :has() пересчитывало строки
+     всех 146 ячеек — LoAF chess-cell 53–58, ревью lot r2 perf P0-2) */
+  .chess-t [class~='c--free'] > a {
+    color: var(--chess-num, var(--pine-700));
+  }
+  .chess-t [class~='c--reserved'] {
+    border-color: var(--stone-600);
+    background: var(--status-warn-bg);
+  }
+  .chess-t [class~='c--reserved']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--hatch);
+  }
+  /* замок 12 у брони: дужка и корпус */
+  .chess-t [class~='c--reserved'] > a::before,
+  .chess-t [class~='c--reserved'] > a::after {
+    content: '';
+    position: absolute;
+    inset-inline-end: 3px;
+    color: var(--ink-800);
+  }
+  .chess-t [class~='c--reserved'] > a::before {
+    inset-block-start: 2px;
+    inset-inline-end: 4px;
+    inline-size: 6px;
+    block-size: 5px;
+    border: 1.5px solid currentColor;
+    border-block-end: 0;
+    border-radius: 3px 3px 0 0;
+  }
+  .chess-t [class~='c--reserved'] > a::after {
+    inset-block-start: 6px;
+    inline-size: 8px;
+    block-size: 6px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+  .chess-t [class~='c--sold'] {
+    background: var(--sold-100);
+  }
+  .chess-t [class~='c--sold']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    inline-size: 12px;
+    block-size: 12px;
+    background:
+      linear-gradient(45deg, transparent calc(50% - 0.75px), var(--stone-600) 0 calc(50% + 0.75px), transparent 0),
+      linear-gradient(-45deg, transparent calc(50% - 0.75px), var(--stone-600) 0 calc(50% + 0.75px), transparent 0);
+  }
+  .chess-t [class~='c--closed'] {
+    border-style: dashed;
+    border-color: var(--stone-600);
+    background: var(--chalk-50);
+  }
+  /* Фильтр: подходит — рамка 2 pine-700; не подходит — --cell-muted, рамка chalk-300, stone-700, без штриховки */
+  .chess-t [class~='c--match'] {
+    border-color: var(--pine-700);
+    box-shadow: inset 0 0 0 1px var(--pine-700);
+  }
+  .chess-t [class~='c--miss'] {
+    border-color: var(--chalk-300);
+    background: var(--cell-muted);
+    color: var(--stone-700);
+  }
+  .chess-t [class~='c--miss']::before {
+    content: none;
+  }
+  .chess-t [class~='c--miss'] span::after {
+    content: ', не подходит под фильтр';
+  }
+  /* Ячейка открытого превью — кольцо 2 */
+  .chess-t td.is-cur {
+    outline: 2px solid var(--ink-900);
+    outline-offset: 1px;
+  }
+
+  /* Скролл секции — только если ячейка уже 32 (n ≥ 8 на 320): тени краёв фоном local, без JS */
+  /* figure, не section: section — граница блока цен для Dz ([legal-zhk]), а Dz у таблиц одна, над ними */
+  .chess-scroll {
+    margin: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    background:
+      linear-gradient(to right, var(--chalk-50) 30%, transparent) 0 0 / 24px 100% no-repeat local,
+      linear-gradient(to left, var(--chalk-50) 30%, transparent) 100% 0 / 24px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, color-mix(in sRGB, var(--pine-950) 12%, transparent), transparent) 0 0 / 8px 100% no-repeat
+        scroll,
+      radial-gradient(farthest-side at 100% 50%, color-mix(in sRGB, var(--pine-950) 12%, transparent), transparent) 100% 0 / 8px 100%
+        no-repeat scroll;
+  }
+  .chess-scroll .chess-t {
+    margin-inline: 0;
+  }
+  .chess .chess__legal {
+    margin-block-start: var(--space-4);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .chess-t [class~='c--free']:hover {
+      --chess-num: var(--chalk-0);
+      --chess-fg: var(--chalk-0);
+
+      border-color: var(--pine-700);
+      background: var(--pine-700);
+      color: var(--chalk-0);
+    }
+    .chess-t [class~='c--reserved']:hover {
+      box-shadow: inset 0 0 0 1px var(--pine-700);
+      border-color: var(--pine-700);
+    }
+    .chess-houses__a:not([aria-current]):hover {
+      border-color: var(--ink-900);
+    }
+  }
+  .chess-t [class~='c--free']:has(> a:focus-visible) {
+    --chess-num: var(--chalk-0);
+    --chess-fg: var(--chalk-0);
+
+    background: var(--pine-700);
+    color: var(--chalk-0);
+  }
+
+  /* 37.5–64em: секции рядом, если помещаются две (на 768 — не стопкой с пустой правой половиной) */
+  @media (min-width: 37.5em) {
+    .chess-legend {
+      column-gap: var(--space-4);
+    }
+    .chess-legend__i {
+      gap: 6px;
+    }
+    .chess-legend__i::before {
+      inline-size: 16px;
+      block-size: 16px;
+    }
+    .chess__secs {
+      flex-flow: row wrap;
+      align-items: flex-start;
+    }
+    .chess-t {
+      inline-size: calc(38px + var(--n) * 51px);
+      max-inline-size: 100%;
+    }
+    .chess-scroll {
+      max-inline-size: 100%;
+    }
+  }
+
+  @media (min-width: 64em) {
+    .chess-hero {
+      padding-block-start: var(--space-4);
+    }
+    /* тулбар и легенда — одной строкой (20 §20.11 1Э Д), прочее — во всю ширину */
+    .chess {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: var(--space-6);
+    }
+    .chess > :not(.chess-tools, .chess-legend) {
+      grid-column: 1 / -1;
+    }
+    .chess .chess-legend {
+      justify-content: end;
+      margin: 0;
+    }
+    /* сетка равных чипов: ширина — от сетки, не от текста — смена шрифта (swap) их не сдвигает */
+    .chess-houses__list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(5.5rem, max-content));
+      max-inline-size: none;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+    }
+    .chess__secs {
+      flex-flow: row wrap;
+      align-items: flex-start;
+      gap: var(--space-6);
+    }
+    .chess-t {
+      --w: 56px;
+      inline-size: calc(38px + var(--n) * (var(--w) + 3px));
+      min-inline-size: 0;
+      max-inline-size: none;
+    }
+    .chess-t--n8,
+    .chess-t--n9 {
+      --w: 48px;
+    }
+  }
+
+  /* выбранное — вторым признаком: заливку системные цвета съедают (30 §30.3.3, ревью lot r2 design P1-6) */
+  @media (forced-colors: active) {
+    .chess-t td.is-cur,
+    .chess-houses__a[aria-current] {
+      outline: 3px solid Highlight;
+    }
+    .chess-houses__a[aria-current] {
+      outline-offset: -3px;
+    }
+  }
+}

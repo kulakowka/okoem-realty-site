@@ -1,0 +1,117 @@
+/* PlanCard (30 §30.9.2, 40 M7): tile — бокс LotCard tile (chalk-0, радиус 8, рамка chalk-300, миниатюра 8:7 contain),
+   row — сетка 112 + текст. Hover: рамка stone-600, план scale 1.02 за --dur-4 (только мышь и без reduce). Подключают
+   T06 (критический plans.css) и catalog.css (T05, T10, «Похожие» T07). */
+@layer components {
+  .plan-card {
+    position: relative;
+    display: grid;
+    gap: var(--space-2);
+    align-content: start;
+    block-size: 100%;
+    padding: var(--space-3);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+  }
+  /* миниатюра вписана абсолютно: у бокса с aspect-ratio минимальная высота — по содержимому, высокий план растянул бы его */
+  .plan-card__fig {
+    position: relative;
+    aspect-ratio: 8 / 7;
+    margin-block-end: var(--space-1);
+    overflow: clip;
+  }
+  .plan-card__fig img {
+    position: absolute;
+    inset: var(--space-1);
+    inline-size: calc(100% - 2 * var(--space-1));
+    block-size: calc(100% - 2 * var(--space-1));
+    object-fit: contain;
+  }
+  /* заголовок плитки — не ниже двух строк: цены ряда на одной высоте (ревью lot r1 P2-31) */
+  .plan-card__title {
+    font: 500 1rem/1.375rem var(--font-sans);
+    text-wrap: pretty;
+  }
+  .plan-card--tile .plan-card__title {
+    min-block-size: 2.75rem;
+  }
+  /* масштаб миниатюр по площади: ≤ 45 · ≤ 65 · ≤ 90 м² — 70 · 80 · 90 % бокса; < 37.5em — во весь бокс: в плитке 137 px
+     план выходил 60–80 px (ревью lot r3 design P2-4) */
+  @media (min-width: 37.5em) {
+    .plan-card__fig--s1 img {
+      inset: 15%;
+      inline-size: 70%;
+      block-size: 70%;
+    }
+    .plan-card__fig--s2 img {
+      inset: 10%;
+      inline-size: 80%;
+      block-size: 80%;
+    }
+    .plan-card__fig--s3 img {
+      inset: 5%;
+      inline-size: 90%;
+      block-size: 90%;
+    }
+  }
+  .plan-card__title a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .plan-card__note {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .plan-card__price {
+    font-weight: 600;
+  }
+  .plan-card__free,
+  .plan-card__pre,
+  .plan-card.is-soldout .plan-card__note {
+    color: var(--stone-700);
+  }
+  /* presale — подпись строкой, цена 600 под ней, как у sale (ревью lot r3 design P2-4) */
+  .plan-card__free,
+  .plan-card__pre {
+    display: block;
+  }
+
+  .plan-card--row {
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: var(--space-3);
+    align-items: start;
+  }
+  .plan-card--row .plan-card__fig {
+    grid-row: 1 / span 3;
+    margin: 0;
+  }
+  .plan-card--row .plan-card__title {
+    font-weight: 600;
+    line-height: 1.25rem;
+  }
+
+  @media (min-width: 37.5em) {
+    .plan-card--tile {
+      padding: var(--space-4);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .plan-card:is(:hover, :focus-within) {
+      border-color: var(--stone-600);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .plan-card__fig img {
+      transition: scale var(--dur-4) var(--ease-out);
+    }
+    .plan-card:is(:hover, :focus-within) .plan-card__fig img {
+      scale: 1.02;
+    }
+  }
+  @media (forced-colors: active) {
+    .plan-card {
+      border-color: CanvasText;
+    }
+  }
+}

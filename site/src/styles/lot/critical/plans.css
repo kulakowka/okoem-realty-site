@@ -1,0 +1,94 @@
+/* T06 1Э (20 §20.9): hero, чипы комнат и сетка PlanCard (М × 2, 37.5em × 3, 80em × 4) стоят в первом экране.
+   Фильтр — радио-чипы и :has(), 0 JS: выбранная группа прячет карточки остальных. */
+/* Порядок слоёв — первой строкой: чанк страницы идёт в инлайн-CSS раньше чанка Base, а повтор порядка из reset.css
+   минификатор убирает — без этой строки слой components оказался бы слабее base (просьба core) */
+@layer reset, tokens, base, layout, components, utilities;
+@import './head.css';
+@import '../plan-card.css';
+
+@layer components {
+  .lot-plans {
+    padding-block-end: var(--section-y);
+  }
+  .lot-plans__filter {
+    min-inline-size: 0;
+    margin: 0 0 var(--space-5);
+    padding: 0;
+    border: 0;
+  }
+  .lot-plans__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* строки карточки (план · заголовок · цена) — общие на ряд (subgrid): цены ряда на одной высоте и при заголовке в 1 и в 3
+     строки (ревью lot r2 design P2-6) */
+  .lot-plans__item,
+  .lot-plans__item > .plan-card {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+  .lot-plans__item {
+    row-gap: 0;
+  }
+  .lot-plans:has(input[name='lot-rooms'][value='st']:checked) .lot-plans__item:not(.lot-plans__item--st),
+  .lot-plans:has(input[name='lot-rooms'][value='r1']:checked) .lot-plans__item:not(.lot-plans__item--r1),
+  .lot-plans:has(input[name='lot-rooms'][value='r2']:checked) .lot-plans__item:not(.lot-plans__item--r2),
+  .lot-plans:has(input[name='lot-rooms'][value='r3']:checked) .lot-plans__item:not(.lot-plans__item--r3),
+  .lot-plans:has(input[name='lot-rooms'][value='r4']:checked) .lot-plans__item:not(.lot-plans__item--r4),
+  .lot-plans:has(input[name='lot-rooms'][value='th']:checked) .lot-plans__item:not(.lot-plans__item--th) {
+    display: none;
+  }
+  .lot-plans__legal {
+    margin-block-start: var(--space-5);
+  }
+  .lot-plans__cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    margin-block-start: var(--space-7);
+    color: var(--color-text-2);
+  }
+  .lot-plans__cta p {
+    max-inline-size: 40ch;
+  }
+
+  @media (min-width: 37.5em) {
+    .lot-plans__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 64em) {
+    /* H1 и сводка — по верху: прижатый к низу H1 стоял на 60–80 px ниже сводки (ревью lot r3 design P2-5) */
+    .lot-hero--plans .lot-hero__aside {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: auto 1fr;
+      gap: var(--space-3) var(--gutter);
+      align-items: start;
+      margin-block-start: var(--space-3);
+    }
+    .lot-hero--plans h1 {
+      grid-column: 1 / span 7;
+      grid-row: 1 / span 2;
+      margin: 0;
+    }
+    .lot-hero--plans .lot-sum,
+    .lot-hero--plans .lot-legal {
+      grid-column: 8 / -1;
+    }
+  }
+  @media (min-width: 80em) {
+    .lot-plans__grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    /* 4n + 1 планировок (13 у СГ) — 5 в ряд: в последнем ряду не одна плитка-сирота */
+    .lot-plans__grid:has(> :nth-child(4n + 1):last-child) {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+}

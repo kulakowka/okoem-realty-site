@@ -1,0 +1,13 @@
+---
+// Цена в строке текста (B19 T06): [data-price][data-queue] без пробелов по краям внутри span — иначе перед знаком
+// препинания встаёт пробел («₽ .»); set:text — prettier не переносит текст на свои строки.
+interface Props {
+  /** Текст цены («от 11,8 млн ₽») */
+  v: string;
+  /** Очереди для [legal-zhk] (70 §70.3.6) */
+  q: string;
+}
+const { v, q } = Astro.props;
+---
+
+<span data-price data-queue={q} set:text={v} />

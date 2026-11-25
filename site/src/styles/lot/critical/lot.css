@@ -1,0 +1,377 @@
+/* T08, T08t 1Э (20 §20.10.1, 30 §30.13.4, D65): мобайл — стопкой в порядке DOM (H1 · мета · вкладки · бокс 328 × 224 ·
+   цена · Dz + Dp · CTA · характеристики); ≥ 64em — вкладки и характеристики 7/12 слева, H1 и сводка 5/12 справа,
+   сводка sticky до конца блока 2. Бокс плана и экспликация — plan-box.css (общий с T07); цена бара — тоже здесь:
+   бар lot виден с первой отрисовки (D53). */
+/* Порядок слоёв — первой строкой (см. plan.css, просьба core) */
+@layer reset, tokens, base, layout, components, utilities;
+@import './plan-box.css';
+
+@layer components {
+  .lot-top {
+    padding-block: var(--space-2) var(--space-9);
+  }
+  .lot-top__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-block-start: var(--space-2);
+  }
+  .lot-top__head {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .lot-top h1 .rest {
+    margin-block-start: var(--space-1);
+  }
+
+  /* Мета: статус · бейдж · вид (переносятся внутри своей ячейки) · ♡ ⇄ 44 справа — строка не растёт выше 44 */
+  .lot-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-tap-chip);
+  }
+  .lot-meta__info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+  }
+  .lot-meta__st {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--pine-700);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-meta__st::before {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .lot-meta__acts {
+    display: flex;
+    margin-inline-end: calc(-1 * var(--space-3));
+  }
+  .lot-act {
+    inline-size: var(--control-tap-chip);
+    min-block-size: var(--control-tap-chip);
+  }
+  :is(.lot-act, .lot-tools__i) {
+    border: 0;
+    background: none;
+    color: var(--ink-900);
+  }
+  /* иконка 20 — .btn .icon core; цель клика — кнопка (L1 повторяет ранний клик через target.click()) */
+  :is(.lot-act, .lot-tools__i) svg {
+    pointer-events: none;
+  }
+
+  /* Вкладки и бокс панели: один размер у всех панелей — цена под ним не прыгает (D65); contain: size — схема этажа
+     с подписью не растит бокс выше aspect-ratio (ревью lot r1 P1-2: цена сдвигалась на 11 / 5 / 2 px) */
+  .lot-top__media {
+    min-inline-size: 0;
+    margin-block-start: var(--space-1);
+  }
+  .lot-media [role='tablist'] {
+    gap: var(--space-5);
+  }
+  /* кольцо вкладки — внутрь (ink 3): ленту вкладок core прокручивает (overflow), внешнее кольцо 5 px она срезала (30 §30.6;
+     e2e keyboard — T08, T08t на 412 и 1440) */
+  .lot-media [role='tab']:focus-visible {
+    outline: 3px solid var(--ink-900);
+    outline-offset: -3px;
+    box-shadow: none;
+  }
+  /* Полоса 48 под боксом — у всех панелей: цена при смене вкладки не прыгает (D65) */
+  .lot-media [role='tabpanel'] {
+    padding-block: var(--space-2) calc(var(--control-tap) + var(--space-1));
+  }
+  .lot-media__box {
+    position: relative;
+    aspect-ratio: 328 / 224;
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    overflow: clip;
+    contain: size;
+  }
+  .lot-media__box--plan {
+    overflow: visible;
+  }
+  /* T08: план во весь бокс панели вкладки (D65); поле 8 < 37.5em — подписи ≥ 11,8 px на 360 (ревью lot r1 P1-1), дальше —
+     16 по 30 §30.14.1 (plans). «Мебель», «Размеры» и [⛶] — полосой 48 под боксом на всех ширинах: поверх плана они
+     закрывали 8–16 % помещений на 320–390 (ревью lot r2 design P1-1) и 7–36 % на 600–1600 (r3 design P1-1); уровни ТХ —
+     столбцом слева сверху в боксе (plan-lvls.css). Только T08 — у T07 своё */
+  .lot-plan--box,
+  .lot-plan--box :is(.lot-plan__view, .lot-plan__box, .lot-plan__bar) {
+    position: absolute;
+    inset: 0;
+  }
+  .lot-plan--box .lot-plan__view {
+    display: block;
+  }
+  .lot-plan--box .lot-plan__box {
+    aspect-ratio: auto;
+    border: 0;
+    background: none;
+  }
+  .lot-plan--box .lot-plan__bar {
+    z-index: var(--z-raised);
+    pointer-events: none;
+  }
+  .lot-plan--box .lot-plan__bar > * {
+    position: absolute;
+    inset-block: calc(100% + var(--space-1)) auto;
+    pointer-events: auto;
+  }
+  .lot-plan--box .lot-plan__zoom {
+    inset-inline-end: 0;
+  }
+  @media (width < 37.5em) {
+    .lot-plan--box .lot-plan__svg > svg {
+      inset: var(--space-2);
+      inline-size: calc(100% - 2 * var(--space-2));
+      block-size: calc(100% - 2 * var(--space-2));
+    }
+  }
+  /* Сводка: цена 24 → 32 600 tnum · ₽/м² и «Рассчитать» · отделка · Dz + Dp · CTA · ↗ 🖨 */
+  .lot-top__buy {
+    display: grid;
+    gap: var(--space-1);
+    align-content: start;
+    min-inline-size: 0;
+    margin-block-start: var(--space-3);
+  }
+  .lot-price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+  }
+  .lot-price__v {
+    font: 600 var(--fs-price)/var(--lh-price) var(--font-sans);
+    color: var(--ink-900);
+  }
+  .lot-price__old {
+    color: var(--stone-700);
+    font: 400 1rem/1.5rem var(--font-sans);
+  }
+  .lot-price__sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+  }
+  .lot-price__sub,
+  .lot-price__upg {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  /* «Рассчитать платёж ↓» — цель 24 по высоте (D102, ревью lot r2 design P2-9): поле
+     строчного элемента строку не растит */
+  .lot-price__sub a {
+    padding-block: 2px;
+    color: var(--ink-900);
+  }
+  .lot-legal {
+    display: grid;
+    gap: var(--space-1);
+    max-inline-size: var(--measure);
+  }
+  .lot-top__buy .lot-legal {
+    margin-block-start: var(--space-2);
+  }
+  .lot-top__buy .lot-cta {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-start: var(--space-4);
+  }
+  /* длинная подпись («Сообщить, если освободится») переносится на 320, а не распирает колонку */
+  .lot-cta__b {
+    min-inline-size: 0;
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  .lot-cta__note,
+  .lot-cta__state {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-cta__state {
+    color: var(--ink-900);
+  }
+  .lot-cta__state a {
+    color: inherit;
+  }
+  /* ↗ 🖨 48 и «Купить без визита» — одной строкой */
+  .lot-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-4);
+    margin-block-start: var(--space-2);
+    margin-inline-start: calc(-1 * var(--space-3));
+  }
+  .lot-tools__i,
+  .lot-tools__b {
+    min-block-size: var(--control-tap);
+  }
+  .lot-tools__i {
+    inline-size: var(--control-tap);
+  }
+  .lot-tools__i + .lot-tools__b {
+    margin-inline-start: calc(-1 * var(--space-2));
+  }
+
+  /* Блок 2 «Характеристики»: место, заголовок и строки dl — здесь. ≥ 64em блок в левой колонке hero и на 1280 × 1024,
+     1920 × 1080 виден в 1Э: из lot.css сетка dt/dd съезжала на 20 px (CLS 0,048, ревью lot r2 perf P0-1). Таблица
+     экспликации и B20 брони — lot.css: их верх стоит на месте, пока сетка не двигается */
+  .lot-top__info {
+    min-inline-size: 0;
+    margin-block-start: var(--space-8);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  .lot-info h2 {
+    margin-block-end: var(--space-5);
+  }
+  /* dl и экспликация — одной колонкой на всех ширинах: в две по ≈ 360 (≥ 64em, 7/12) и ≈ 350 (768) значения рвались на
+     2–3 строки (ревью lot r3 design P2-6); экспликация под dl — ниже 1Э и на 1280 × 1024 (её строки до lot.css — CLS 0,0022,
+     r3 perf P2-1) */
+  .lot-info__grid {
+    display: grid;
+    gap: var(--space-7);
+  }
+  .lot-specs {
+    display: grid;
+    margin: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .lot-specs__row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--space-3);
+    padding-block: 10px;
+    border-block-end: 1px solid var(--chalk-300);
+  }
+  .lot-specs dt {
+    color: var(--stone-700);
+  }
+  .lot-specs dd {
+    margin: 0;
+  }
+
+  /* Цена в баре lot (§1.2 А): 2 строки, ≥ 104 */
+  .lot-bar {
+    display: grid;
+    min-inline-size: 104px;
+    padding-inline-start: var(--space-2);
+  }
+  .lot-bar__p {
+    font: 600 0.9375rem/1.25rem var(--font-sans);
+    white-space: nowrap;
+  }
+  .lot-bar__s {
+    color: var(--stone-700);
+    font: 400 0.75rem/1rem var(--font-sans);
+    white-space: nowrap;
+  }
+
+  @media (min-width: 37.5em) {
+    .lot-top__buy .lot-cta {
+      grid-template-columns: auto auto;
+      justify-content: start;
+      align-items: center;
+    }
+    /* колонка ≥ 37.5em вмещает подпись строкой — без переноса «Сообщить, если / освободится»; кнопка — не уже подписи
+       с полями 28 (на 1024 текст 257 вылезал из кнопки 207 — ревью lot r2 design P1-2, perf P2-3) */
+    .lot-cta__b {
+      min-inline-size: max-content;
+      white-space: nowrap;
+    }
+    .lot-cta__note,
+    .lot-cta__state {
+      grid-column: 1 / -1;
+    }
+    /* «Сообщить» — одна кнопка: колонка одна (ревью lot r2 design P1-2) */
+    .lot-top__buy .lot-cta--one {
+      grid-template-columns: auto;
+    }
+    /* шкала вида — в панели «Вид» под кадром (30 §30.13.4) */
+    .lot-specs__row--tabbed {
+      display: none;
+    }
+  }
+
+  @media (min-width: 64em) {
+    .lot-top {
+      padding-block: var(--space-4) var(--space-10);
+    }
+    .lot-top__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: auto auto 1fr;
+      column-gap: var(--gutter);
+      align-items: start;
+      margin-block-start: var(--space-3);
+    }
+    .lot-top__head,
+    .lot-top__buy {
+      grid-column: 8 / -1;
+      padding-inline-start: var(--space-4);
+    }
+    .lot-top__head {
+      grid-row: 1;
+    }
+    .lot-top h1 .rest {
+      font-size: 1.25rem;
+      line-height: 1.75rem;
+    }
+    .lot-top__media {
+      grid-column: 1 / span 7;
+      grid-row: 1 / span 2;
+      margin-block-start: 0;
+    }
+    /* бокс 4:3, но не ниже окна: над ним плашка демо, шапка, подменю, крошки и вкладки (≈ 8rem), под ним полоса 48 + 4
+       и поле 1,5rem — [Мебель] [⛶] в окне на 1366 × 657, 1280 × 720 (ревью lot r2 design P2-2). Предел — шириной всей
+       панели: вкладки и бокс одной ширины, масштаб подписей плана (по ширине бокса) верен */
+    .lot-media__box {
+      aspect-ratio: 4 / 3;
+    }
+    .lot-media {
+      max-inline-size: calc((100svh - var(--demo-h) - var(--header-h) - var(--subnav-h) - 12.75rem) * 4 / 3);
+    }
+    .lot-top__buy {
+      grid-row: 2 / span 2;
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4));
+      margin-block-start: var(--space-4);
+    }
+    .lot-top__info {
+      grid-column: 1 / span 7;
+      grid-row: 3;
+      margin-block-start: var(--space-9);
+    }
+    .lot-price__upg {
+      display: none;
+    }
+    /* 64–80em: две кнопки в колонке 5/12 (≈ 363) не встают в ряд (≈ 418) — Primary во всю ширину, [Запросить бронь]
+       под ней */
+    .lot-top__buy .lot-cta:not(.lot-cta--one) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* ◀ — сразу под ценой, Dz + Dp и ↗ 🖨 — под ним: CTA в окне 1280 × 720 и 1366 × 657 (first-screen [cta]); в DOM
+       Dz по-прежнему сразу после цены (D89 п. 7), мобайл — в порядке DOM (20 §20.10.1) */
+    .lot-top__buy > :is(.lot-legal, .lot-tools) {
+      order: 1;
+    }
+  }
+  @media (min-width: 80em) {
+    .lot-top__buy .lot-cta:not(.lot-cta--one) {
+      grid-template-columns: auto auto;
+    }
+  }
+}

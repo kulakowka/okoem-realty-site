@@ -1,0 +1,265 @@
+/* T09 ниже 1Э (20 §20.11, 30 §30.14.4, 40 §40.7.2, §40.6.5): #cell-preview в слоте бара, «Свободные квартиры корпуса»
+   #spisok, «О корпусе». Инлайн T09 (critical/chess.css): catalog.css общий и сверх 8 КБ (ревью lot r1 P0-2). */
+@layer components {
+  /* Превью: немодальное, снизу во всю ширину, ≤ 40svh; ♡ и ✕ — справа сверху (30 §30.14.4) */
+  .cell-preview {
+    position: fixed;
+    inset: auto 0 0;
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: none;
+    max-block-size: 40svh;
+    margin: 0;
+    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--space-3);
+    border: 0;
+    border-block-start: 1px solid var(--chalk-300);
+    background: var(--chalk-0);
+    box-shadow: var(--shadow-1);
+    color: var(--ink-900);
+  }
+  /* сетка: заголовок во всю ширину (справа — ♡ ✕), ниже план 96 и цена · вид · CTA, Dz — строкой во всю ширину */
+  .cell-preview:popover-open {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: var(--space-1) var(--space-4);
+    align-items: start;
+  }
+  .cell-preview__body {
+    display: contents;
+  }
+  .cell-preview__plan {
+    grid-area: 2 / 1 / span 3;
+    inline-size: 96px;
+    block-size: 96px;
+    object-fit: contain;
+  }
+  .cell-preview__h {
+    grid-area: 1 / 1 / auto / -1;
+    min-block-size: 40px;
+    margin: 0;
+    padding-inline-end: 96px;
+    font: 500 1rem/1.25rem var(--font-sans);
+    color: var(--ink-900);
+    text-wrap: balance;
+  }
+  .cell-preview__h:focus {
+    outline: none;
+  }
+  .cell-preview__h:focus-visible {
+    outline: 3px solid var(--ink-900);
+    outline-offset: 2px;
+  }
+  .cell-preview__body > :not(.cell-preview__h, [data-disclaimer]) {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .cell-preview__price {
+    font: 600 1.125rem/1.5rem var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .cell-preview__go {
+    margin-block-start: var(--space-1);
+  }
+  /* Dz — 14/20, как везде (70 §70.2.2 п. 2; ревью lot r2 design P1-4): не сворачивается — в 40svh низкого окна виден
+     прокруткой превью; одной строкой — после <Disclaimer variant="line"> core (D139 п. 8) */
+  .cell-preview [data-disclaimer] {
+    grid-column: 1 / -1;
+    margin-block-start: var(--space-1);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .cell-preview__acts {
+    position: absolute;
+    inset-block-start: var(--space-1);
+    inset-inline-end: var(--space-1);
+    display: flex;
+  }
+  /* низкое окно (640 × 360): план 64, CTA справа от цены — всё в 40svh */
+  @media (max-height: 30em) {
+    .cell-preview:popover-open {
+      grid-template-columns: 64px minmax(0, 1fr) auto;
+    }
+    .cell-preview__h {
+      min-block-size: 0;
+    }
+    .cell-preview__plan {
+      grid-row-end: span 2;
+      inline-size: 64px;
+      block-size: 64px;
+    }
+    .cell-preview__body > .cell-preview__go {
+      grid-area: 2 / 3 / span 2;
+      align-self: center;
+      margin: 0;
+    }
+  }
+  @media (min-width: 37.5em) {
+    .cell-preview {
+      inset-inline: auto var(--space-4);
+      max-inline-size: 480px;
+      border: 1px solid var(--chalk-300);
+      border-radius: var(--r-card) var(--r-card) 0 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cell-preview {
+      translate: 0 100%;
+      transition:
+        translate var(--dur-2) var(--ease-in),
+        overlay var(--dur-2) allow-discrete,
+        display var(--dur-2) allow-discrete;
+    }
+    .cell-preview:popover-open {
+      translate: 0;
+      transition-duration: var(--dur-3);
+      transition-timing-function: var(--ease-sheet);
+    }
+    @starting-style {
+      .cell-preview:popover-open {
+        translate: 0 100%;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cell-preview {
+      transition:
+        opacity 150ms linear,
+        overlay 150ms allow-discrete,
+        display 150ms allow-discrete;
+    }
+    .cell-preview:not(:popover-open) {
+      opacity: 0;
+    }
+    @starting-style {
+      .cell-preview:popover-open {
+        opacity: 0;
+      }
+    }
+  }
+
+  /* #spisok — строки 56: «Кв. 118 · 2-комн. · 64,2 м² · эт. 7 · 18,4 млн ₽» */
+  .chess-list__ul {
+    display: grid;
+    margin: var(--space-6) 0 var(--space-5);
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  /* строка 56 — ссылка «Кв. N» растянута на всю строку. Сетка: номер 6.5ch tnum («Кв. 100» — 54 px) · состав · цена · ›: «Кв. 2» и «Кв. 100» —
+     состав с одного x, шеврон — признак ссылки, как у этажей T10 (ревью lot r3 design P2-3) */
+  .chess-list__i {
+    position: relative;
+    display: grid;
+    grid-template-columns: 6.5ch minmax(0, 1fr) auto 8px;
+    align-items: center;
+    gap: 0 var(--space-2);
+    min-block-size: 56px;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--chalk-300);
+    color: var(--ink-900);
+    font: 400 var(--fs-sm)/var(--lh-sm) var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .chess-list__i::after {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    border: solid var(--stone-600);
+    border-width: 1.5px 1.5px 0 0;
+    rotate: 45deg;
+  }
+  .chess-list__a,
+  .chess-list__p {
+    white-space: nowrap;
+  }
+  .chess-list__a {
+    color: inherit;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .chess-list__a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .chess-list__p {
+    font-weight: 600;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .chess-list__i:has(> a:hover) {
+      color: var(--pine-700);
+    }
+  }
+  /* < 64em — первые 12 строк и «Показать все» (как «Свободные квартиры» T07); ≥ 64em — весь список в 2–3 колонки */
+  .chess-list__show {
+    position: relative;
+    display: none;
+    margin-block-end: var(--space-5);
+  }
+  @media (width < 64em) {
+    .chess-list:not(:has(.chess-list__tog:checked)) .chess-list__i--more,
+    .chess-list__show:has(:checked) .chess-list__more-t,
+    .chess-list__show:not(:has(:checked)) .chess-list__less-t {
+      display: none;
+    }
+    .chess-list__show {
+      display: inline-flex;
+    }
+  }
+  .chess-list__tog {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    border-radius: inherit;
+    appearance: none;
+    cursor: pointer;
+  }
+  .chess-list__tog:focus-visible {
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  @media (min-width: 64em) {
+    .chess-list__ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+  }
+  @media (min-width: 80em) {
+    .chess-list__ul {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* «О корпусе»: текст ≤ 66ch и файл генплана корпуса; ≥ 64em — 7/5 */
+  .chess-about__in {
+    display: grid;
+    gap: var(--space-7);
+  }
+  .chess-about__text {
+    display: grid;
+    gap: var(--space-4);
+    max-inline-size: var(--measure);
+  }
+  .chess-about__text p {
+    font: 400 var(--fs-body)/var(--lh-body) var(--font-sans);
+  }
+  .chess-about__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+  }
+  .chess-about__gp {
+    inline-size: 100%;
+    block-size: auto;
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  @media (min-width: 64em) {
+    .chess-about__in {
+      grid-template-columns: 7fr 5fr;
+      align-items: start;
+    }
+  }
+}

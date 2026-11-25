@@ -1,0 +1,102 @@
+---
+// Блок 5 лота «Эта планировка на других этажах» (20 §20.10.2, D90 п. 3, 30 §30.13.4): таблица ≤ 8 строк по метрикам
+// .data-table (классы зоны — как «Свободные квартиры» T07; < 37.5em — «эт. 7» той же ячейки, у ТХ блок — в номере
+// «Т2 · ТХ 1»): квартира («К5 · кв. 55», если корпусов несколько) · этаж ·
+// (статус — только если есть бронь) · цена правой колонкой tnum + ссылка на T07; ТХ — «в других блоках». Dz + Dp у
+// таблицы с ценами (70 §70.2).
+import type { LotView } from '~/types/catalog';
+import Badge from '~/components/ui/Badge.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { rub } from '~/lib/format';
+import { FLOORS_MOBILE, lotNo } from './plans';
+import type { OthersWhere } from './lot-page';
+
+interface Props {
+  lots: LotView[];
+  /** Номер с корпусом: строки из нескольких корпусов */
+  multi: boolean;
+  th: boolean;
+  /** Где ещё эта планировка: на других этажах; у планировки одного этажа — в других секциях и корпусах */
+  where: OthersWhere;
+  planHref: string;
+  zhk: LotView['zhk']['id'];
+  class?: string;
+}
+const { lots, multi, th, where, planHref, zhk, class: cls } = Astro.props;
+const queues = [...new Set(lots.map((v) => v.queue.id))];
+const WHERE: Record<OthersWhere, string> = {
+  floors: 'на других этажах',
+  sections: 'в других секциях',
+  houses: 'в других корпусах',
+  both: 'в других корпусах и секциях',
+};
+const title = `Эта планировка ${th ? 'в других блоках' : WHERE[where]}`;
+const status = lots.some((v) => v.status === 'reserved');
+// < 37.5em — первые 3 строки и «Показать ещё» (чекбокс, 0 JS, как «Свободные квартиры» T07): 8 строк по 57 px — 847 px
+// блока, T08 на 360 — 10 939 из 11 000 (D131) при заглушке LotCard (ревью lot r3 spec P1-2); 4 строки — целиком
+const cut = lots.length > FLOORS_MOBILE + 1 ? FLOORS_MOBILE : lots.length;
+const hidden = lots.length - cut;
+---
+
+<section class:list={['section', 'lot-lots', 'lot-floors', cls]} aria-labelledby="lot-floors-h">
+  <div class="container">
+    <header class="lot-head">
+      <h2 id="lot-floors-h">{title}</h2>
+      <a class="btn btn--tertiary lot-head__more" href={planHref}>
+        {th ? 'Все таунхаусы планировки' : 'Все квартиры планировки'}
+        <Icon name="arrow-right" class="btn__arrow" />
+      </a>
+    </header>
+    <div class="lot-lots__wrap lot-fold">
+      <table class:list={['lot-lots__t', status && 'lot-lots__t--st']}>
+        <caption class="vh">{title}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{th ? 'Таунхаус' : 'Квартира'}</th>
+            {!th && <th scope="col">Этаж</th>}
+            {status && <th scope="col">Статус</th>}
+            <th scope="col" class="lot-lots__num">
+              Цена
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {lots.map((v, i) => (
+            <tr class:list={['lot-lots__row', i >= cut && 'lot-more']}>
+              <th scope="row" class="lot-lots__no">
+                <a class="u-stretch" href={v.url}>
+                  {lotNo(v, multi || th)}
+                </a>
+              </th>
+              {!th && <td class="lot-lots__k">{v.floor}</td>}
+              {status && (
+                <td class="lot-lots__st">
+                  {v.status === 'reserved' && (
+                    <Badge kind="warn" icon="lock">
+                      Бронь
+                    </Badge>
+                  )}
+                </td>
+              )}
+              <td class="lot-lots__price" data-price data-queue={v.queue.id}>
+                {rub(v.price)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {hidden > 0 && (
+        <label class="btn btn--secondary lot-show">
+          <input class="lot-tog" type="checkbox" />
+          <span class="lot-show__m">{`Показать ещё ${hidden}`}</span>
+          <span class="lot-show__l">Свернуть</span>
+        </label>
+      )}
+    </div>
+    <div class="lot-legal">
+      <Disclaimer kind="zhk" zhk={zhk} queue={queues.length === 1 ? queues[0] : undefined} />
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </div>
+</section>

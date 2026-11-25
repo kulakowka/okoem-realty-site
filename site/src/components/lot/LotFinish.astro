@@ -1,0 +1,35 @@
+---
+// B04 «Отделка» на T07, T08 (20 §20.3, §20.9 блок 5): отделка очереди из данных + кадр отделки или интерьера (ИИ). Строка —
+// по отделке и стадии (finishText): секция `finish` zhk/{slug}.md — 3 абзаца ≈ 90 слов на каждой из 670 T08 (длина на 360,
+// D131, и одинаковый текст на сотнях страниц); её место — T03 (complex).
+import type { ZhkView } from '~/types/catalog';
+import Img from '~/components/ui/Img.astro';
+import { finishLabel } from '~/lib/catalog/load';
+import { manifest } from '~/lib/images';
+import { INTERIOR } from './presets';
+import { finishText } from './plans';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  zhk: ZhkView;
+  /** Очередь сдана: «заезжать после сделки» — только так; строится — после ввода и акта приёмки (70 §70.7) */
+  built: boolean;
+  class?: string;
+}
+const { zhk, built, class: cls } = Astro.props;
+const label = finishLabel(zhk.finish);
+const frame = [`${zhk.id}-FIN-${zhk.finish === 'prefinish' ? 'pre' : zhk.finish === 'final' ? 'final' : 'shell'}`, `${zhk.id}-INT2`].find(
+  (id) => manifest[id],
+);
+---
+
+<section class:list={['section', 'lot-finish', cls]} aria-labelledby="lot-finish-h">
+  <div class="container lot-finish__in">
+    <div class="lot-finish__text">
+      <h2 id="lot-finish-h">Отделка</h2>
+      <p class="lot-finish__label">{tp(label)}</p>
+      <p>{tp(finishText(zhk.finish, built))}</p>
+    </div>
+    {frame && <Img id={frame} sizes={INTERIOR} class="lot-finish__img" />}
+  </div>
+</section>

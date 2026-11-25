@@ -1,0 +1,58 @@
+---
+// Экспликация T07 и T08 (D90 п. 2, 30 §30.14.1): T07 — номинал геометрии, T08 — площади лота (итог = area); номер
+// в кружке — как на плане, если подпись не влезла; уровни ТХ — группами с итогом уровня; наружное — засчитанной
+// площадью (`part`), исходная и коэффициент — подписью. Площади — до сотых (`round2`, нули справа не пишем): видимые
+// строки складываются в видимый итог (D90 п. 2, тест explText по тексту). Строки 44 (компактнее .data-table 56: план
+// и экспликация вместе в 1Э десктопа), стили — в критическом CSS.
+import { explText, type Explication } from './explication';
+
+interface Props {
+  expl: Explication;
+}
+const t = explText(Astro.props.expl);
+const multi = t.levels.length > 1;
+---
+
+<table class="lot-expl">
+  <caption>Экспликация</caption>
+  {t.levels.map((l) => (
+    <tbody>
+      {multi && (
+        // итог уровня — строкой группы (не colspan: иначе первая строка читается как подпись, axe table-fake-caption)
+        <tr class="lot-expl__lvl">
+          <th scope="rowgroup">{l.level} уровень</th>
+          <td>{l.sum}</td>
+        </tr>
+      )}
+      {l.rows.map((r) => (
+        <tr>
+          <th scope="row">
+            {r.n ? <span class="lot-expl__n">{r.n}</span> : <span class="lot-expl__n lot-expl__n--none" />}
+            {r.name}
+          </th>
+          <td>{r.area}</td>
+        </tr>
+      ))}
+    </tbody>
+  ))}
+  {t.outdoor.length > 0 && (
+    <tbody>
+      {t.outdoor.map((o) => (
+        <tr>
+          <th scope="row">
+            <span class="lot-expl__n lot-expl__n--none" />
+            {o.name}
+            <span class="lot-expl__k">&nbsp;· {o.note}</span>
+          </th>
+          <td>{o.area}</td>
+        </tr>
+      ))}
+    </tbody>
+  )}
+  <tfoot>
+    <tr>
+      <th scope="row">Общая площадь</th>
+      <td>{t.total}</td>
+    </tr>
+  </tfoot>
+</table>

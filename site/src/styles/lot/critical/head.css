@@ -1,0 +1,96 @@
+/* Hero планировок T06, T07 (20 §20.1 «Ui», §20.9; 30 §30.4.3): крошки → H1 .main/.rest → сводка → Dz + Dp → ◀.
+   Общая часть критических lot/critical/{plan,plans}.css — hero стоит в 1Э и рисуется до прихода site.css. */
+/* Порядок слоёв — и здесь: общий с другими страницами файл Vite выносит в отдельный чанк, а он встаёт в инлайн-CSS
+   первым, раньше чанка Base ([layer-order] budget) */
+@layer reset, tokens, base, layout, components, utilities;
+@layer components {
+  .lot-hero {
+    padding-block: var(--space-2) var(--space-8);
+  }
+  /* колонка — minmax(0, 1fr): nowrap-кнопка и цена не распирают её за поле страницы на 320 (ревью lot r1 P1-7) */
+  .lot-hero__aside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    justify-items: start;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .lot-hero h1 {
+    margin-block-end: var(--space-1);
+  }
+  .lot-hero h1 .rest {
+    margin-block-start: var(--space-1);
+  }
+
+  /* Сводка: цена 24→32 600 tnum, рядом — «N свободно», старт продаж */
+  .lot-sum {
+    display: grid;
+    gap: var(--space-1);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  /* «от 115,3 до 116,6 млн ₽» переносится перед «до», части — неразрывно */
+  .lot-sum__price {
+    color: var(--ink-900);
+    font: 600 var(--fs-price)/var(--lh-price) var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: normal;
+  }
+  .lot-sum__price > span {
+    white-space: nowrap;
+  }
+  .lot-sum__price--none {
+    color: var(--stone-700);
+  }
+  .lot-sum__pre {
+    color: var(--ink-900);
+    font-weight: 500;
+  }
+  .lot-sum--plans {
+    font: 500 var(--fs-body)/var(--lh-body) var(--font-sans);
+    color: var(--color-text-2);
+  }
+
+  .lot-legal {
+    display: grid;
+    gap: var(--space-1);
+    max-inline-size: var(--measure);
+  }
+  .lot-cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    justify-self: stretch;
+    margin-block-start: var(--space-1);
+  }
+  .lot-sum__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    color: var(--stone-700);
+  }
+  /* цель ссылки строки 14/20 — 24 по высоте (D102; ревью lot r2 design P2-9): поле строчного
+     элемента строку не растит */
+  .lot-sum__links a {
+    padding-block: 2px;
+  }
+
+  /* L-кнопка с длинной подписью («Сообщить о старте продаж») на 320–389 — в две строки, а не за поле */
+  @media (width < 24.375em) {
+    .lot-cta > button {
+      white-space: normal;
+      text-wrap: balance;
+    }
+  }
+  @media (min-width: 64em) {
+    .lot-hero {
+      padding-block: var(--space-4) var(--space-10);
+    }
+    .lot-hero h1 .rest {
+      font-size: 1.25rem;
+      line-height: 1.75rem;
+    }
+  }
+}

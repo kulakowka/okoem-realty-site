@@ -1,0 +1,29 @@
+---
+// Абзац текста из данных (B19 T06, «Как устроен ЖК» T10, «О корпусе» T09): цены — [data-price] (Price), фраза со сроком
+// старта продаж — обе версии парой data-before / data-after (D83, 20 §20.0 п. 9; после даты — формулировка 70 §70.3.5).
+import { tp } from '~/lib/typograf';
+import Price from './Price.astro';
+import { typeset, type Para } from './plans';
+
+interface Props {
+  para: Para;
+  /** Очереди цен для [legal-zhk] (70 §70.3.6) */
+  q: string;
+}
+const { para, q } = Astro.props;
+---
+
+<p>
+  {typeset(para, tp).map((part) =>
+    typeof part === 'string' ? (
+      part
+    ) : 'price' in part ? (
+      <Price v={part.price} q={q} />
+    ) : (
+      <Fragment>
+        <span data-before={part.date} set:text={part.before} />
+        <span data-after={part.date} set:text={part.after} />
+      </Fragment>
+    ),
+  )}
+</p>

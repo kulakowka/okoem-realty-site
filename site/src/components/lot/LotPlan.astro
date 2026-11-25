@@ -1,0 +1,132 @@
+---
+// План 1Э T07 и T08 (20 §20.9 блок 1, §20.10.2, 30 §30.14.1, D45, D65, D77): инлайн-<PlanSvg> в .plan-box; уровни ТХ —
+// сегмент радио, «Мебель» / «Размеры» / «Зеркально» — чекбоксы и :has() без JS (40 §40.7.3); [⛶] — <plan-viewer>
+// с <dialog id="plan-viewer"> внутри той же .plan-view: вьюер клонирует видимый план, уровень и слои ведут те же поля.
+// T07 — панель под боксом; T08 (inBox) — план во весь бокс панели вкладок 328 × 224 (D65: цена не прыгает), управление —
+// поверх плана в углах: уровни ТХ — слева сверху, «Мебель» / «Размеры» — слева снизу, [⛶] — справа снизу (роза plans —
+// справа сверху).
+// Без JS вьюер не нужен — план целиком в боксе.
+import PlanSvg from '~/components/plan/PlanSvg.astro';
+import Chip from '~/components/ui/Chip.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { planTitle } from '~/lib/plan';
+
+interface Props {
+  layoutId: string;
+  levels: number[];
+  /** T07: есть зеркальные лоты (D20) — переключатель «Зеркально» и обе стороны; T08: сторона самого лота */
+  mirror: 'toggle' | boolean;
+  /** Угол розы «С» — только у лота (у планировки ориентация не одна) */
+  north?: number;
+  /** Управление поверх бокса (T08) */
+  inBox?: boolean;
+}
+const { layoutId, levels, mirror, north, inBox = false } = Astro.props;
+const multi = levels.length > 1;
+const toggle = mirror === 'toggle';
+// «Зеркально» T07 — тот же инлайн-план, отражённый CSS (подписи — обратно, plan.css): второй корень на уровень удваивал
+// hero (ТХ ВЛ — 6 корней, 5 КБ br; ревью lot r1 P1-38); номера в кружках совпадают с экспликацией
+const side = toggle ? false : mirror;
+const title = planTitle(layoutId).replace(/,.*$/, '');
+---
+
+<plan-viewer class:list={['lot-plan', inBox && 'lot-plan--box', multi && 'lot-plan--lvls']} data-load="intent">
+  <div class="plan-view lot-plan__view">
+    <div class="plan-box lot-plan__box">
+      {levels.map((n) => (
+        <div class:list={['lot-plan__lvl', `lot-plan__lvl--${n}`]}>
+          <div class="lot-plan__svg">
+            <PlanSvg layout={layoutId} mode="inline" level={n} mirrored={side} north={north} />
+          </div>
+        </div>
+      ))}
+    </div>
+    <div class="lot-plan__bar">
+      {multi && (
+        <fieldset class="lot-seg lot-plan__lvls">
+          <legend class="vh">Уровень</legend>
+          {levels.map((n) => (
+            <label class="lot-seg__i">
+              <input class="vh" type="radio" name="plan-lvl" value={n} checked={n === 1} />
+              {n}
+              {!inBox && <span class="lot-seg__t">&nbsp;уровень</span>}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div class="lot-plan__chips">
+        <Chip type="checkbox" name="plan-furn" value="1" checked>
+          Мебель
+        </Chip>
+        <span class="lot-plan__dims">
+          <Chip type="checkbox" name="plan-dims" value="1">
+            Размеры
+          </Chip>
+        </span>
+        {toggle && (
+          <Chip type="checkbox" name="lot-mirror" value="1">
+            Зеркально
+          </Chip>
+        )}
+      </div>
+      <button
+        class="btn btn--secondary btn--icon lot-plan__zoom"
+        type="button"
+        commandfor="plan-viewer"
+        command="show-modal"
+        aria-label="Увеличить план"
+      >
+        <Icon name="maximize-2" />
+      </button>
+    </div>
+    <dialog id="plan-viewer" class="viewer" closedby="any" aria-labelledby="plan-viewer-h">
+      <div class="viewer__in">
+        <div class="viewer__head">
+          <h2 class="viewer__title" id="plan-viewer-h">
+            {title}
+          </h2>
+          <button class="btn btn--icon viewer__x" type="button" commandfor="plan-viewer" command="close" aria-label="Закрыть">
+            <Icon name="x" />
+          </button>
+          <div class="viewer__ctrl">
+            {multi &&
+              levels.map((n) => (
+                <button class="chip" type="button" value={`l${n}`} aria-pressed={n === 1 ? 'true' : 'false'}>
+                  <Icon name="check" class="viewer__check" />
+                  {n} уровень
+                </button>
+              ))}
+            <button class="chip" type="button" value="furn" aria-pressed="true">
+              <Icon name="check" class="viewer__check" />
+              Мебель
+            </button>
+            <button class="chip" type="button" value="dims" aria-pressed="false">
+              <Icon name="check" class="viewer__check" />
+              Размеры
+            </button>
+          </div>
+        </div>
+        <div
+          class="viewer__canvas"
+          tabindex="0"
+          role="group"
+          aria-label="План: щипок или колесо — масштаб, перетаскивание — сдвиг, клавиши + − 0 и стрелки"
+        >
+          <div class="viewer__stage"></div>
+        </div>
+        <div class="viewer__tools">
+          <output class="viewer__out">Масштаб 100&nbsp;%</output>
+          <button class="btn btn--secondary btn--icon" type="button" value="out" aria-label="Уменьшить">
+            <Icon name="zoom-out" />
+          </button>
+          <button class="btn btn--secondary btn--icon" type="button" value="in" aria-label="Увеличить">
+            <Icon name="zoom-in" />
+          </button>
+          <button class="btn btn--secondary" type="button" value="reset">
+            Сброс
+          </button>
+        </div>
+      </div>
+    </dialog>
+  </div>
+</plan-viewer>

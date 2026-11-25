@@ -1,0 +1,75 @@
+---
+// Блок 8 лота «О ЖК» · «Документы очереди» (20 §20.10.2, 70 §70.14.5): ZhkCard compact (complex) и 3 документа очереди
+// (строится — декларация, РНС, типовой ДДУ; сдан — разрешение на ввод, ДКП) строками «{title} · № {number} от {date} ·
+// PDF, {pages} стр. · Образец · демо» + все документы ЖК (T14) и первоисточник наш.дом.рф. < 37.5em из трёх — первый
+// и «Ещё 2 документа» (чекбокс, 0 JS, как строки таблиц): длина T08 на 360 ≤ 11 000 с боевыми ZhkCard и LotCard (D131,
+// ревью lot final spec P1-1); два — целиком.
+import type { DocumentItem, ZhkView } from '~/types/catalog';
+import ZhkCard from '~/components/zhk/ZhkCard.astro';
+import ExtLink from '~/components/ui/ExtLink.astro';
+import Icon from '~/components/ui/Icon.astro';
+import { dateText } from '~/lib/format';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { plural } from '~/lib/plural';
+import { tp } from '~/lib/typograf';
+import { dotNb } from './plans';
+
+interface Props {
+  zhk: ZhkView;
+  queue: number;
+  docs: DocumentItem[];
+  class?: string;
+}
+const { zhk, queue, docs, class: cls } = Astro.props;
+const all = ifPublished(url.docs(zhk));
+const eisgs = docs[0]?.eisgsUrl;
+const cut = docs.length > 2 ? 1 : docs.length;
+const hidden = docs.length - cut;
+---
+
+<section class:list={['section', 'lot-about', cls]} aria-labelledby="lot-about-h">
+  <div class="container lot-about__in">
+    <div class="lot-about__zhk">
+      <h2 id="lot-about-h" class="lot-about__h">
+        О ЖК
+      </h2>
+      <ZhkCard zhk={zhk} variant="compact" hLevel={3} />
+    </div>
+    {docs.length > 0 && (
+      <div class="lot-about__docs">
+        <h2 class="lot-about__h">{tp(`Документы ${queue}-й очереди`)}</h2>
+        <div class="lot-fold">
+          <ul class="lot-docs" role="list">
+            {docs.map((d, i) => (
+              <li class:list={['lot-docs__item', i >= cut && 'lot-more']}>
+                <a class="lot-docs__a u-stretch" href={d.file}>
+                  {tp(d.title)}
+                </a>
+                <p class="lot-docs__meta num">
+                  {dotNb(tp(`№ ${d.number} от ${dateText(d.date)} · PDF, ${d.pages} стр. · Образец · демо`))}
+                </p>
+              </li>
+            ))}
+          </ul>
+          {hidden > 0 && (
+            <label class="btn btn--secondary lot-show">
+              <input class="lot-tog" type="checkbox" />
+              <span class="lot-show__m">{`Ещё ${plural(hidden, ['документ', 'документа', 'документов'])}`}</span>
+              <span class="lot-show__l">Свернуть</span>
+            </label>
+          )}
+        </div>
+        <p class="lot-docs__src">
+          {all && (
+            <a class="btn btn--tertiary lot-about__all" href={all}>
+              Все документы ЖК
+              <Icon name="arrow-right" class="btn__arrow" />
+            </a>
+          )}
+          {eisgs && <ExtLink href={eisgs} text={'Первоисточник\u00a0— наш.дом.рф'} icon="external-link" />}
+        </p>
+      </div>
+    )}
+  </div>
+</section>

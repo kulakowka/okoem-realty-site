@@ -1,0 +1,30 @@
+---
+// B13 «Частые вопросы» на T06, T07, T08, T10 (20 §20.3, D89 п. 5) — <Faq> content: ответы faq.yaml через его конвейер
+// (токены компании, ссылки-ключи, типограф), `data-faq-ref`, без FAQPage, → /faq/. У T08 — Dp под вопросами (20 §20.10.2
+// блок 9): строкой в поле блока, на его фоне.
+import Faq from '~/components/content/Faq.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import type { Surface } from './plans';
+
+interface Props {
+  /** Номера общих вопросов faq.yaml */
+  refs: number[];
+  /** Dp под вопросами (T08) */
+  price?: boolean;
+  /** Фон по позиции блока (20 §20.0); B13 — base или alt */
+  surface: Surface;
+}
+const { refs, price = false } = Astro.props;
+const surface = Astro.props.surface === 'alt' ? 'alt' : 'base';
+---
+
+<Faq refs={refs} surface={surface} id="lot-faq-h" />
+{price && (
+  <div class:list={['lot-faq-dp', surface === 'alt' && 'surface--alt']}>
+    <div class="container lot-faq-dp__in">
+      <div class="lot-legal">
+        <Disclaimer kind="price" variant="short" />
+      </div>
+    </div>
+  </div>
+)}

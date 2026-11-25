@@ -1,0 +1,23 @@
+---
+// T08t «Таунхаус» `/zhk/{zhk}/taunhaus/t{blok}-{nomer}/` (SPEC §4.1, D22, 20 §20.10): free и reserved (D6) из
+// published() (D79); разметка — LotPage.
+import type { GetStaticPaths } from 'astro';
+// Критический CSS 1Э: сначала lot (первой строкой задаёт порядок @layer), затем plans
+import '~/styles/lot/critical/lot.css';
+import '~/styles/lot/critical/plan-lvls.css'; // уровни ТХ — только T08t (у квартир T08 их нет)
+import '~/styles/plans/critical/plan.css';
+import LotPage from '~/components/lot/LotPage.astro';
+import { published } from '~/lib/published';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T08t')
+    .map((p) => {
+      const [, , zhk, , lot] = p.path.split('/');
+      return { params: { zhk, lot }, props: { id: String(p.ctx.lot) } };
+    })) satisfies GetStaticPaths;
+
+const { id } = Astro.props;
+---
+
+<LotPage id={id} />
