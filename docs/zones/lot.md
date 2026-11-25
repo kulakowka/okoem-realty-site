@@ -2,6 +2,89 @@
 
 > Планировки T06–T07, лот T08/T08t, шахматка T09, генплан-страница T10; `PlanCard`, `<plan-viewer>`, `<chess-grid>` + `#cell-preview`, `<genplan-map>`. Ядро — SPEC §7.2–7.3, D45, D65, D77, D90, D110–D113; модули 20 §20.9–20.12, 30 §30.9.2, §30.13.4, §30.14, 40 §40.7.3. Порт — 4411, `astro dev` — 4311. Пути — от `site/`.
 
+## Ревью r2 (25.11.2026) — правки
+
+Влит `main` 72a0bbc (SPEC 1.4: D126–D143; в `main` — core, data, plans, media, qa, qa-gates, buy, convert, content). Отчёты: `docs/reviews/zone-lot-r2-{spec,design,perf}.md` — P0 4, P1 11, P2 24. Коммиты `978a178`…`fa9b0f1`.
+
+### Итог
+
+| Проверка | Итог |
+| --- | --- |
+| `astro check` · vitest | ✅ 0 · 0 · 0; зона — 83 теста (было 78): пара до / после старта ВЛ (T06, T10), «свободный дом», D135 в `typeset`, планировка одного этажа, вид B20; весь набор в accept — 4 490 из 4 501 (11 skip) |
+| `zone-guard lot` | ✅ 63 файла, меток TODO 17, ждут зону 0 |
+| `accept lot` (`fa9b0f1`) | ❌ только `lint-styles` — 4 × `[css-import] lot.css?url` (регулярка qa `URL_CSS` не знает четвёртый файл D129; одна строка — просьба в `inbox/qa.md`). Шаг 2 красный — дальше accept не идёт |
+| `verify --zone lot --keep-going` (`51c05ac`, 53 мин) | LH mobile 12 + desktop 6 — 100 × 4 все 18, TBT 0, CLS 0 (T08 desktop было 0,008–0,048); `inp` ✓ 2 сценария; `link-graph` 0 ✗ (было 37), `layout` lot 0 (было 419: `[price-line]` 416, T09 317 px), `contract`, `motion` ✓; e2e `keyboard`/`chess`/`lot` по T06–T10 после `fa9b0f1` — 100 ✓ 0 ✗. Красное — чужое: `html-validate` (`form-dup-name` `down` buy, `addon` convert), `lint-ads [price-attr]` (чип формы convert), `overflow-360` (`.ad-title` buy 454 px), `layout`/`e2e` (то же переполнение buy сбивает клики Playwright на 412; `#lead` convert; тесты qa) — всё передано |
+| `lot.css` (D129) | 3 012 Б br ≤ 3 072 (запас 60 — новые правила только с вычитанием); `catalog.css` зоны — 710 (`lot/index.css` = только PlanCard, 630) |
+| Инлайн-CSS | T08 8 836 · T08t 8 968 · T09 8 761 · T07 8 615 · T10 8 219 · T06 7 327 (≤ 9 216); прогноз T08 база + `lot/critical` + `plans/critical/plan.css` — 8 743, с cookie — 9 011; `lot/critical` 1 518 ≤ 1 760 (D129), `plans` 1 560 > 1 400 — просьба plans |
+| HTML · DOM | T08 ≤ 30,8 КБ (667 △ > 28, ошибка с 33,0; `#raschet` buy — 2,8 КБ); T07 ≤ 29,3 (6 △ > 28, D130); DOM T07 ≤ 1 200, T09k 1 316 (≤ 1 500; + `span` цены у 71 ячейки), T10 `sg` 1 083 △ (B14 — форма `LeadFinal`, 138 узлов) |
+
+### Спека (4 P1, 10 P2)
+
+| Находка | Итог |
+| --- | --- |
+| P1-1 тексты ВЛ без пары дат | ✅ `Part` `Dated` + `LotPara`: B19 T06 и «Как устроен» T10 — фраза старта парой `data-before`/`data-after` (после — 70 §70.3.5); тесты: одиночных «стартуют», «ещё не открыты», «начнём бронировать» нет |
+| P1-2 `[count-sync]` «1 свободен» | ✅ ТХ — «1 свободный дом», «2 свободных дома» (основа «свободн»; гейт не трогаем); T10 — так же |
+| P1-3 B14 — свой `LotOffice` | ✅ `LeadFinal` convert (`place="final"`, зал D9, `waitlist`/`viewing`) на T06, T07 `presale`, T10; `LotOffice` и его CSS сняты; подпись зала на `dark` — `.lot-b14 { --color-text-2 }` до правки core (D143) |
+| P1-4 холодный тап шахматки | ✅ D128: `data-load="visible" data-media="(pointer: coarse)"`; 320 × 568 касанием — превью, не лот |
+| P2-1 свой этаж в «на других этажах» | ✅ `sameLayoutOtherFloors()` data; у планировки одного этажа (1-й, ТХ: 37 лотов) — `sameLayoutElsewhere()`: «в других секциях / корпусах» (иначе `[must-link]`) |
+| P2-2 B20 T07 `soldout` ≠ T08 | ✅ оба — `similar()` data (D137) + фильтр вида поверх (D137 п. 3 в data ещё нет) |
+| P2-3 бар T10 ВЛ `presale` | ✅ `zhk` (§1.2 А) |
+| P2-4 «Похожие планировки ↓» якорем | ✗ отклонено: якоря блока 6 нет в §7.3 Д — `[contract]` красный (проверено); в hero — «Все планировки ЖК» → T06 |
+| P2-5 [Перезвоните мне] без `data-ctx` | ✅ ушло с `LotOffice` (форма `LeadFinal` берёт `context`) |
+| P2-6 лишний `tpl-lead-viewing` T10 | ✅ шаблон только у `presale` |
+| P2-7 `lot_view` | → core (D139 п. 10: шлёт frame по `main [data-lot]` — у ♡ hero он есть) |
+| P2-8 `#chess-flt` | ✅ `id="filters"`, `aria-controls="filters"` (§7.3 Д) |
+| P2-9 «Мебель» на сегменте 320 | ✅ < 37.5em «Мебель» и [⛶] — полосой под боксом |
+| P2-10 отставание от `main` | ✅ влит 72a0bbc |
+
+### Дизайн (6 P1, 11 P2)
+
+| Находка | Итог |
+| --- | --- |
+| P1-1 кнопки на плане T08 < 37.5em | ✅ полоса 48 под боксом (резерв у всех панелей — цена не прыгает, D65); перекрытие помещений 0 на 320–390 (снимки `tz-k4-118`, `sg-t2-1`) |
+| P1-2 CTA ≥ 37.5em | ✅ `min-inline-size: max-content`; «Сообщить» — одна колонка; 64–80em — стопкой во всю ширину; `scrollWidth = clientWidth` на 1024 (361/361) |
+| P1-3 цены таблиц | ✅ `.lot-lots__t :is(.lot-lots__num, .lot-lots__price)` (0,2,0): «Цена» и суммы — правый край 1 376 = 1 376 на 1440 |
+| P1-4 Dz превью 12/16 | ◐ 14/20, `scroll-padding`, `overscroll-behavior`; одной строкой — после `<Disclaimer variant="line">` core (D139 п. 8, в `main` нет) |
+| P1-5 T09 1Э | ✅ корпуса — лентой (104 → 48, текущий прокручен в центр), легенда — строкой (44 → 20; < 390 «Не в продаже» — `.vh` + `title`); первый этаж на 360 × 800 — 585 → 520 |
+| P1-6 forced-colors | ✅ `outline 3px Highlight` у уровня ТХ и текущего корпуса; ✓ у тумблеров вьюера |
+| P2-1 T10 строка → корпус | → core (D126: `pointerover` в L1 будит `genplan-map`); CSS по классам plans нарушил бы `[css-owner]` |
+| P2-2 [⛶] под сгибом | ✅ ширина панели от высоты окна (4:3): низ [⛶] T08 1366 × 657 — 626, T07 — 634, T07 1600 × 900 — 821 |
+| P2-3 схема T10 выше окна | ✅ рамка ≥ 64em по высоте окна (класс пропорции файла: 1:1, 5:4, 3:2) — масштаб подписей plans верен |
+| P2-4 «,0» в списках | ✅ `cellMln` в `#spisok` T09 и строках T10 |
+| P2-5 «от» при одной свободной | ✅ T07 hero и PlanCard — без «от» при одной цене |
+| P2-6 цены карточек T06 | ✅ `subgrid` (план · заголовок · цена) + 4n + 1 — 5 в ряд ≥ 80em |
+| P2-7 язык выбора | ◐ ✓ у тумблеров вьюера, как у чипа; сегмент уровней — ink-900 по 30 §30.7.2 (сегмент, не чип) |
+| P2-8 вьюер в портрете | ✗ отклонено: старт «вписать» показывает план целиком; «по высоте» прячет половину плана, поворот холста ломает розу и связь с планом страницы; щипок есть |
+| P2-9 «Рассчитать платёж ↓» | ✅ цель 24 (`padding-block: 2px`, строку не растит); то же у ссылок сводки T07 |
+| P2-10 `#spisok` 68 строк | ✅ < 64em — первые 12 + «Показать все 68» (чекбокс, 0 JS) |
+| P2-11 строки `#k{n}` T10 | ✅ шеврон › stone-600 и `:active` chalk-100; у блока ТХ с одним свободным цена не дублируется |
+| сверх ревью (e2e `keyboard` после влития `main`) | ✅ кольцо вкладок T08 — внутрь 3 px (ленту вкладок core прокручивает); B20 — поле 6 под кольцо и `proximity`; у брони ≥ 64em B20 — в левой колонке 2 × 2 (во всю ширину карточки уходили под sticky-сводку); кольцо сегмента уровней — 3 px цветом против фона |
+
+### Скорость (4 P0, 1 P1, 3 P2)
+
+| Находка | Итог |
+| --- | --- |
+| P0-1 desktop-CLS T08 | ✅ «Характеристики» — в `critical/lot.css` (`lot/critical` 1 324 → 1 518 Б br вместе с полосой и CTA, квота 1 760); LH desktop T08 × 4 эталона — CLS 0 |
+| P0-2 LoAF `chess-cell` | ✅ `::first-line` снят совсем: тип — текст ссылки 600, число — `span.chess-t__v [data-price]` (цвет — переменной ячейки); заодно `[price-line]` 0 (было 416 ✗) |
+| P0-3 a11y 96–97 на `dark` | ✅ `LeadFinal` — форма светлой карточкой; LH a11y 100 на T06, T07 `presale`, T10 |
+| P0-4 `catalog.css` 9 050 | ✅ D129: стили lot — свой `lot.css` (3 012); в `catalog.css` от lot — только PlanCard (630) |
+| P1-1 HTML T07/T08 | ◐ D130 (T07 = 28): 6 △ ≤ 29,3; T08 667 △ ≤ 30,8 (ошибка с 33,0) — вес соседей (`#raschet` 2,8 КБ, шаблоны форм 0,4) |
+| P2-1 DOM T10 `sg` | ◐ 1 083 △ (ошибка с 1 150): B14 по P1-3 — боевая форма |
+| P2-2 LoAF `plan-open` | ✅ `contain: strict` у холста вьюера |
+| P2-3 CTA брони | ✅ = дизайн P1-2 |
+
+### Решения ядра 25.11 (ящик)
+
+- **D128** ✅ · **D129** ✅ (`lot.css`; гейт `lint-styles` — qa) · **D130/D131** — пороги; длина T08 на 360 — в `layout` без ошибок lot.
+- **D134 п. 11** ◐ у T07 `presale` q3 (бронь) снят; вопрос о старте продаж — пишет content (просьба).
+- **D137** ✅ `similar()` + вид поверх · **D139 п. 11** ✅ «48 однокомнатных в ЖК →» в сводке T07 (нет T05 — T04, у `presale` нет обоих) · п. 5 — PlanCard `lcp` у первой плитки T06.
+- **Ждут соседей:** D138 (`PlanCardProps.priority`, `HorizonMeter reveal` — core; до них локальный тип и `HmStatic`), D139 п. 8 (core), D141 (файл генплана блока ТХ — plans и data; код вкладки готов), D142 (`~win-4x3` — media; до кропа — 21:9 целиком).
+- **B13** — `<Faq>` content (TODO(content) снят), Dp T08 — строкой под списком вопросов.
+
+### Передано (`.builds/inbox/`)
+
+qa — `URL_CSS` для `lot.css`, `form-dup-name` у группы чекбоксов, тесты `fav`/`motion`/кнопка бара; buy — `name="down"` дважды, `.ad-title` 454 px, «Банк-партнёр», кольцо радио; convert — `addon`, `[price-attr]` чипа, `lead__doc` `[sep-lead]`; catalog — `lot/index.css` оставить в `catalog.css`, `[sep-lead]` LotCard; plans — `.plan-fl*` из критического; data — D137 п. 3 и `genplanFile` ТХ; content — вопрос D134 п. 11; core — D138, D139 п. 8, `--color-text-2` на `dark`.
+
 ## Ревью r1 (10.11.2026) — правки
 
 Влит `main` (`77a2e06`: data r3 — B20 по букве, потолки; plans r1 `5e8ec6f` — схема этажа, генплан). Отчёты: `docs/reviews/zone-lot-r1-{spec,perf,design}.md` (43 находки: P0 2, P1 20, P2 21).
@@ -270,7 +353,8 @@ DEV_PORT=4311 npm run dev                                             # витр
 ## Заглушки и `TODO`
 
 - `TODO(catalog)` — `lot/optional.ts`: `ChessFilter` берётся `import.meta.glob` — в `main` его ещё нет, тулбар T09 до влития catalog — без кнопки «Фильтры» (без JS она скрыта и так); после влития подхватится без правок (проверено в спайке c).
-- `TODO(content)` — `LotFaq.astro` (T06, T07, T08, T10: q2, q3, q4, q12, q20, q22, q23, q26): после влития content — `<Faq refs surface>`, `LotFaq` удалить.
+- ~~`TODO(content)` — `LotFaq.astro`~~ — снято в r2: `LotFaq` — обёртка над `<Faq>` content (Dp T08 строкой под ним).
+- `TODO(core)` — `PlanCard.astro` (`PlanCardProps.priority`), `HmStatic.astro` (`<HorizonMeter reveal={false}>`): D138 принят, в `main` ещё нет.
 - `TODO(complex)` — `LotFinish.astro`: B04 — после влития complex `<ZhkSection section="finish">`.
 - Чужие заглушки на страницах: `<Raschet>` (buy), `<LeadForm>`/`LeadDialog` (convert), `ZhkCard compact` (complex), `LotCard compact` (catalog). plans влита: `<GenplanSvg full>`, `<FloorScheme>`, файлы генплана корпусов — боевые; иконки media — боевые (фолбэки `hasIcon()` сняты).
 
@@ -296,6 +380,7 @@ DEV_PORT=4311 npm run dev                                             # витр
 - **Этап 3, повтор — qa:** `chess-cell` и `chess.spec` по 20 §20.11 (в r1 есть) — до синхронизации e2e lot по `main` красные; холодный тап — до решения ядра.
 
 - **Ревью r1 (10.11) — core:** D по `catalog.css` (8 954 > 8 192 в склейке: лимит 9,5 при `site.css` 10,5 или свой `lot.css`); бюджет HTML T07 = 28 КБ, как T08; `chess-grid` — `visible` + `data-media` или повтор раннего тапа (напоминание); `genplan-map` — `pointerover`/`visible`; `PlanCardProps.priority?` и `HorizonMeter reveal={false}` в контракт; порядок фокуса T08 ≥ 64em (D89 п. 7); длина T08 на 360 (8 397–8 639).
+- **Ревью r2 (25.11):** qa — `URL_CSS` (`lot.css?url`, D129), `form-dup-name` группы чекбоксов, тесты `fav`/`motion`/бар; buy — `name="down"`, `.ad-title` 454 px, «Банк-партнёр», кольцо радио; convert — `addon`, `[price-attr]` чипа, `lead__doc`; catalog — `lot/index.css` (PlanCard) в `catalog.css` оставить, `[sep-lead]` `LotCard`; plans — `.plan-fl*` из критического (1 560 > 1 400), D141; data — D137 п. 3, `genplanFile` ТХ; content — вопрос D134 п. 11; core — D138, D139 п. 8, `--color-text-2` на `dark`.
 - **Ревью r1 — plans:** вынести схему этажа `.plan-fl*` из критического `plan.css` (−0,5 КБ br инлайна T07/T08); viewBox превью по стенам (необязательно). **qa:** `lcp` T06 + `img[data-lcp]`; e2e «Y цены на вкладках».
 
 ## Входящие
@@ -336,3 +421,11 @@ DEV_PORT=4311 npm run dev                                             # витр
 - accept 2026-11-10 18:37 · `9ff839f` · verify --zone lot: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-10 19:37 · `2373ec1` · verify --zone lot: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-10 21:17 · `49d12b6` · verify --zone lot: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-25 16:46 · `978a178` · verify --zone lot: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-25 17:47 · `51c05ac` · verify --zone lot: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-25 18:29 · `fa9b0f1` · verify --zone lot: ❌ красный (dist-report/verify.md)
