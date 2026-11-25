@@ -1,0 +1,63 @@
+---
+// B10 «Документы» (20 §20.3, 30 §30.9.3, 70 §70.14.5): 4 DocCard tile очередей сайта (ВЛ — vl-1, D82) → T14 и
+// «Проектные декларации — на наш.дом.рф ↗» (не built). Данные — docView() data; карточка — ссылка на документ T14
+// (`#{id}`), PDF — вторым действием, только если файл собран. Без T14 лента сама фокусируема (axe, как B09).
+import type { ZhkView } from '~/types/catalog';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import ExtLink from '../ui/ExtLink.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import DocCard from './DocCard.astro';
+import { eisgsHref, keyDocs } from './docs';
+
+interface Props {
+  zhk: ZhkView;
+  surface: 'base' | 'alt';
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
+}
+const { zhk, surface, line = true } = Astro.props;
+const docs = keyDocs(zhk);
+const ext = eisgsHref([zhk]);
+const all = ifPublished(url.docs(zhk));
+const built = zhk.saleState === 'built';
+// лида нет (ревью final spec P0-1, design P0-1): он пересказывал названия карточек ниже — общий текст T03 (uniqueness) и
+// 3 строки на 360
+const hid = `zhk-docs-${zhk.id}`;
+---
+
+{docs.length > 0 && (
+  <section class:list={['docs', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+    <div class="container">
+      <SectionHeader
+        line={line}
+        id={hid}
+        eyebrow="Проверка"
+        title="Документы"
+        all={all ? { href: all, label: `Все документы «${zhk.name}»` } : undefined}
+      />
+    </div>
+    {/* M1 — у ряда целиком (snap-ряд < 64em: карточки за правым краем окно не пересекают) */}
+    <ul
+      class="zhk-snap zhk-snap--4 u-track"
+      role="list"
+      data-reveal="up"
+      tabindex={all ? undefined : 0}
+      aria-label={all ? undefined : 'Документы'}
+    >
+      {docs.map((d) => (
+        <DocCard doc={d} href={all && `${all}#${d.id}`} />
+      ))}
+    </ul>
+    {!built && (
+      <p class="container docs__src">
+        {/* с именем ЖК: строка стоит на 3 из 5 T03 и с шапкой B12 давала общий текст пары (uniqueness, ревью final) */}
+        {tp(`Проектные декларации ЖК «${zhk.name}» — на`)}{' '}
+        <span class="nowrap">
+          <ExtLink href={ext} text="наш.дом.рф" icon="external-link" />
+        </span>
+      </p>
+    )}
+  </section>
+)}

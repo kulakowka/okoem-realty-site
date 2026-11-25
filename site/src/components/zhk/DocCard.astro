@@ -1,0 +1,65 @@
+---
+// DocCard (внутренний complex, 20 §20.3 B10, §20.14; 30 §30.9.3; 70 §70.14.5): «{title}» → «№ … от …» → «PDF · {size} ·
+// {pages} стр.» · «Образец · демо» → [Скачать PDF ({size})] · «На наш.дом.рф ↗». tile — B10 (лента T03), full — T14
+// (+ HTML-сводка 3–5 строк = первая страница PDF), row — `/dokumenty/` (строка списка, без сводки). «Скачать PDF» —
+// главное действие: Secondary S (40, зона 48), не строка 25 px. tile с `href` — заголовок-растяжка на документ T14
+// (`#{id}` у full): в snap-ленте B10 всегда есть фокусируемое (axe scrollable-region-focusable, ревью r1 P0), PDF — вторым.
+import { tp } from '~/lib/typograf';
+import { nowrapCodes } from '../content/typo';
+import ExtLink from '../ui/ExtLink.astro';
+import Icon from '../ui/Icon.astro';
+import { SEP } from './data';
+import type { DocCardModel } from './docs';
+
+interface Props {
+  doc: DocCardModel;
+  variant?: 'tile' | 'full' | 'row';
+  hLevel?: 3 | 4;
+  /** tile: документ со сводкой на T14 */
+  href?: string;
+}
+const { doc, variant = 'tile', hLevel = 3, href } = Astro.props;
+const H = `h${hLevel}` as 'h3' | 'h4';
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// номер документа — span.nowrap с обычными дефисами, без U+2011: номер копируют в поиск наш.дом.рф (D135); так же —
+// номера в строках сводки full (T14, ревью final spec P2-4)
+const no = nowrapCodes(esc(tp(doc.no)));
+---
+
+<li class:list={['docs__card', `docs__card--${variant}`]} id={variant === 'full' ? doc.id : undefined}>
+  {variant !== 'row' && <Icon name="file-check" />}
+  <H class="docs__title">
+    {href ? (
+      <a class="docs__link" href={href}>
+        {tp(doc.title)}
+      </a>
+    ) : (
+      tp(doc.title)
+    )}
+  </H>
+  <p class="docs__no num" set:html={no} />
+  <p class="docs__meta num">
+    {tp(doc.meta)}
+    <span class="docs__tag">{`Образец${SEP}демо`}</span>
+  </p>
+  {variant === 'full' && doc.summary.length > 0 && (
+    <dl class="docs__sum">
+      {doc.summary.map((r) => (
+        <div>
+          <dt>{tp(r.k)}</dt>
+          <dd set:html={nowrapCodes(esc(tp(r.v)))} />
+        </div>
+      ))}
+    </dl>
+  )}
+  {(doc.pdf || (variant !== 'tile' && doc.ext)) && (
+    <p class="docs__acts">
+      {doc.pdf && (
+        <a class="btn btn--secondary btn--s docs__pdf" href={doc.pdf.href} download>
+          {tp(`Скачать PDF (${doc.pdf.size})`)}
+        </a>
+      )}
+      {variant !== 'tile' && doc.ext && <ExtLink href={doc.ext} text="На наш.дом.рф" icon="external-link" />}
+    </p>
+  )}
+</li>

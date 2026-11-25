@@ -1,0 +1,61 @@
+---
+// B06 «Время в пути» (20 §20.3, 30 §30.13.2, D64): «35» SS4 --fs-stat + «мин до МКАД утром» → «вечером — 50» →
+// точки POI на машине и пешком → источник 12/16; рядом — LocationScheme файлом в боксе 4:3 (≥ 64em: схема 7/12 +
+// «Минуты» 5/12); → T12. 8 точек «утром / вечером» ждут данных (просьба data) — до них МКАД + POI. В DOM шапка — первой
+// (< 64em схема под текстом, не до H2), ≥ 64em схема слева — order в .zhk-split--wide.
+import type { ZhkView } from '~/types/catalog';
+import { NBSP } from '~/lib/format';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import LocationScheme from '../location/LocationScheme.astro';
+import Icon from '../ui/Icon.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { SEP } from './data';
+import { poiRows, roadNote } from './overview';
+
+interface Props {
+  zhk: ZhkView;
+  surface: 'base' | 'alt';
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
+}
+const { zhk, surface, line = true } = Astro.props;
+const rows = poiRows(zhk.id)
+  .filter((r) => r.mins > 0)
+  .toSorted((a, b) => Number(a.walk) - Number(b.walk) || a.mins - b.mins)
+  .slice(0, 4);
+const loc = ifPublished(url.location(zhk));
+const hid = `zhk-min-${zhk.id}`;
+---
+
+<section class:list={['zhk-min', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+  <div class="container zhk-split zhk-split--wide">
+    <div>
+      <SectionHeader id={hid} eyebrow="Дорога" title="Время в пути" line={line} />
+      <p class="zhk-stat">
+        <span class="zhk-stat__v num">{zhk.minsToMkad.am}</span>
+        <span>{tp('мин до МКАД утром')}</span>
+      </p>
+      <p class="zhk-note num">{tp(`Вечером обратно — ${zhk.minsToMkad.pm}${NBSP}мин${SEP}${zhk.highway}, ${zhk.km}${NBSP}км`)}</p>
+      <ul class="zhk-rows" role="list">
+        {rows.map((r) => (
+          <li>
+            <span>{tp(r.name)}</span>
+            <span class="num">{tp(r.time)}</span>
+          </li>
+        ))}
+      </ul>
+      <p class="zhk-note">{tp(`${roadNote(zhk)}.`)}</p>
+      {loc && (
+        <a class="btn btn--tertiary" href={loc}>
+          {tp(`Локация «${zhk.name}»`)}
+          <Icon name="arrow-right" />
+        </a>
+      )}
+    </div>
+    <div class="zhk-map">
+      <LocationScheme zhk={zhk.id} variant="full" />
+    </div>
+  </div>
+</section>

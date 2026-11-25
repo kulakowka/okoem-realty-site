@@ -1,0 +1,54 @@
+---
+// B05 «Генплан» (20 §20.3, D10, D82, 70 §70.3.5): GenplanSvg preview файлом (plans) + HTML-список корпусов → T10 и
+// шахматки корпусов; ВЛ — вложенная section[data-queue-status=concept]: H3 «2-я очередь», фраза D10, [Подписаться
+// на новости] ◇ subscribe — без цифр, дат, Dz и waitlist ([concept]). Строка корпуса с шахматкой — ссылка-
+// растяжка на всю строку (цель ≥ 44 по высоте строки, не 66 × 25 по имени).
+import type { ZhkView } from '~/types/catalog';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import GenplanSvg from '../genplan/GenplanSvg.astro';
+import ConceptNote from './ConceptNote.astro';
+import Icon from '../ui/Icon.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { genplanLede, houseRows } from './overview';
+
+interface Props {
+  zhk: ZhkView;
+  surface: 'base' | 'alt';
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
+}
+const { zhk, surface, line = true } = Astro.props;
+const rows = houseRows(zhk);
+const hid = `zhk-gp-${zhk.id}`;
+---
+
+<section class:list={['zhk-gp', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+  <div class="container zhk-split zhk-split--wide">
+    <div class="zhk-map">
+      <GenplanSvg zhk={zhk.id} variant="preview" />
+    </div>
+    <div class="zhk-gp__list">
+      <SectionHeader id={hid} eyebrow="Квартал" title="Генплан" line={line} lede={genplanLede(zhk)} />
+      <ol class="zhk-rows" role="list">
+        {rows.map((r) => (
+          <li>
+            {r.chess ? (
+              <a href={r.chess} aria-label={`${r.name} — шахматка`}>
+                {tp(r.name)}
+              </a>
+            ) : (
+              <span>{tp(r.name)}</span>
+            )}
+            <span class="num">{tp(r.line)}</span>
+          </li>
+        ))}
+      </ol>
+      <a class="btn btn--tertiary" href={url.genplan(zhk)}>
+        {tp(`Генплан «${zhk.name}»`)}
+        <Icon name="arrow-right" />
+      </a>
+      <ConceptNote zhk={zhk} id={`${hid}-c`} subscribe class="zhk-gp__concept" />
+    </div>
+  </div>
+</section>

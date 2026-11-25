@@ -1,0 +1,45 @@
+---
+// Очередь concept (D10, D82, 70 §70.3.5; ВЛ vl-2): section[data-queue-status=concept] — H «{n}-я очередь» и фраза D10,
+// на T03 (B05) — [Подписаться на новости] ◇ subscribe. Без цифр, дат, Dz и waitlist (гейт [concept]).
+// Где: B05 T03, T14, T24.
+import type { ZhkView } from '~/types/catalog';
+import { queuesText } from '~/lib/catalog/indexes';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  zhk: Pick<ZhkView, 'conceptQueues'>;
+  id: string;
+  hLevel?: 2 | 3;
+  /** Кнопка подписки ◇ subscribe (T03); на T14, T24 подписка — в финальном B14 */
+  subscribe?: boolean;
+  /** Самостоятельный блок страницы (T14) — содержимое в .container с классом `box` */
+  wrap?: boolean;
+  box?: string;
+  class?: string;
+}
+const { zhk, id, hLevel = 3, subscribe = false, wrap = false, box, class: cls } = Astro.props;
+const H = `h${hLevel}` as 'h2' | 'h3';
+const PHRASE = 'Проект на стадии проектирования. Продажи не ведутся.';
+const ns = zhk.conceptQueues.map((q) => Number(/-(\d+)$/.exec(q)?.[1])).filter(Number.isFinite);
+---
+
+{ns.length > 0 && (
+  <section class={cls} data-queue-status="concept" aria-labelledby={id}>
+    {wrap ? (
+      <div class:list={['container', box]}>
+        <H id={id}>{tp(queuesText(ns))}</H>
+        <p>{tp(PHRASE)}</p>
+      </div>
+    ) : (
+      <>
+        <H id={id}>{tp(queuesText(ns))}</H>
+        <p>{tp(PHRASE)}</p>
+      </>
+    )}
+    {subscribe && (
+      <button class="btn btn--secondary" type="button" commandfor="lead" command="show-modal" value="subscribe" data-place="zhk">
+        Подписаться на новости
+      </button>
+    )}
+  </section>
+)}

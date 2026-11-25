@@ -1,0 +1,38 @@
+---
+// B01 «Паспорт» (20 §20.3, 30 §30.13.2, D89 п. 3): tint; 6 фактов — значение SS4 --fs-h3s tnum + подпись 14/20;
+// ≥ 64em — 6 × 2/12 с разделителями --zhk-line, ниже — 2 × 3; под ними <dl> из 4 строк. Цен и «в продаже» нет — Dz не
+// нужен. Числа — zhkFacts() (ВЛ = vl-1).
+import type { ZhkView } from '~/types/catalog';
+import { tp } from '~/lib/typograf';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { passportOf } from './data';
+
+interface Props {
+  zhk: ZhkView;
+}
+const { zhk } = Astro.props;
+const p = passportOf(zhk);
+const hid = `pass-${zhk.id}`;
+---
+
+<section class:list={['pass', 'section', 'surface--tint']} aria-labelledby={hid}>
+  <div class="container">
+    <SectionHeader id={hid} eyebrow="Паспорт" title="Паспорт ЖК" />
+    <ul class="pass__facts" role="list">
+      {p.facts.map((f) => (
+        <li class="pass__fact">
+          <span class="pass__value num">{tp(f.value)}</span>
+          <span class="pass__label">{tp(f.label)}</span>
+        </li>
+      ))}
+    </ul>
+    <dl class="pass__rows">
+      {p.rows.map((r) => (
+        <div>
+          <dt>{tp(r.dt)}</dt>
+          <dd>{tp(r.dd)}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</section>

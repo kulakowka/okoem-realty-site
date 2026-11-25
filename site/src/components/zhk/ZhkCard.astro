@@ -1,40 +1,105 @@
 ---
-// TODO(complex): заглушка ZhkCard (§7.3 Г, 30 §30.9.1) — 5 вариантов: feature, grid, list, compact, menu. Кроме menu —
-// цена, счётчик, свой Dz, CTA «Выбрать квартиру» → T04 (у presale — «Планировки и цены»). Вариант menu — разметка
-// каркаса мега-меню (D89 п. 6): кадр 4:3 [320, 640], имя, «{шоссе} · {км} км», бейдж стадии; без цен и счётчиков.
+// ZhkCard (§7.3 Г, 30 §30.9.1, D89 п. 6): feature · grid · list · compact · menu. Корень — article.zhk--{id} (menu —
+// ссылка целиком). Кроме menu: кадр {zhk}-EXT (стадия → акция ↗, метка ИИ ↙) → H3 — растяжка на T03 → слоган →
+// где → HorizonMeter line → очереди → факты ([data-price], [data-count] с data-queue) → CTA (z 1) → Dz + Dp short.
+// compact — без слогана, вида и очередей, CTA Tertiary. menu — кадр 4:3, имя, «{шоссе} · {км} км», стадия; без цен,
+// счётчиков и Dz, бейдж без иконки (каркас ≤ 450 узлов: 9 узлов на карточку). Ряды сетки: кадр · текст · CTA · Dz —
+// 4 строки (subgrid у T01: CTA и Dz соседних карточек на одной высоте). Reveal кадра (M2) — feature и list, не у
+// LCP-кадра; grid на T01 входит каскадом группы (M1 на li страницы, вложение frame в up запрещено [motion-scope]).
 import type { ZhkCardProps } from '~/types/contracts';
 import { IMG } from '~/lib/images';
-import { fromMln } from '~/lib/format';
-import Badge from '../ui/Badge.astro';
+import { tp } from '~/lib/typograf';
+import Disclaimer from '../ui/Disclaimer.astro';
+import HorizonMeter from '../ui/HorizonMeter.astro';
+import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
 import { stage } from '../layout/nav';
+import { cardModel, pageDated, SEP, slogan, whereLine, zhkChip, zhkHorizon, type CardFact } from './data';
+import { ZHK_COMPACT4, ZHK_LIST } from './presets';
+import PromoChip from './PromoChip.astro';
+import StageBadge from './StageBadge.astro';
 
-type Props = ZhkCardProps;
-const { zhk, variant, hLevel = 3, priority = false } = Astro.props;
+/**
+ * `cols` — compact в сетке 4 колонки ≥ 64em (T15 catalog): sizes ¼ контейнера (ZHK_COMPACT4), не ⅓ — 360w вместо 540w.
+ * Принят D138 (contracts-v1.1, тип ZhkCardProps — core). Пропа `dated` нет (D138): пара D83 и чип — по странице
+ * (`pageDated`: T01, T02, T03 кладут даты карточек в Base dates; мега-меню и compact на чужих страницах — без пары)
+ */
+type Props = ZhkCardProps & { cols?: 3 | 4 };
+const { zhk, variant, hLevel = 3, priority = false, cols = 3 } = Astro.props;
+const dated = pageDated(Astro.url.pathname);
 const s = stage(zhk);
 const H = `h${hLevel}` as const;
+const name = `ЖК «${zhk.name}»`;
+const PRESET = {
+  feature: IMG.zhkFeature,
+  grid: IMG.zhkGrid,
+  list: ZHK_LIST,
+  compact: cols === 4 ? ZHK_COMPACT4 : IMG.zhkCompact,
+  menu: IMG.zhkMenu,
+};
+const show = variant === 'feature' || variant === 'list';
+const m = variant === 'menu' ? undefined : cardModel(zhk);
+// Акция ЖК — ссылка-чип на правила (70 §70.6.3, ст. 9): одна, идущая или ближайшая (`zhkChip`); после end её прячет
+// предохранитель D83 (страница передаёт end в Base dates.end — offerEnds()); где дат нет — чипа нет ([fuse])
+const chip = variant === 'menu' || !dated ? undefined : zhkChip(zhk.id);
+/** Атрибуты факта: цена и счётчик — с data-queue (предохранитель цен D69) */
+const data = (f: CardFact) =>
+  f.price !== undefined
+    ? { 'data-price': f.price, 'data-queue': m?.queues }
+    : f.count !== undefined
+      ? { 'data-count': f.count, 'data-queue': m?.queues }
+      : {};
 ---
 
 {variant === 'menu' ? (
   <a class:list={['zhk-card', 'zhk-card--menu', `zhk--${zhk.id}`]} href={zhk.url}>
     <Img id={`${zhk.id}-EXT`} sizes={IMG.zhkMenu} />
-    <span class="zhk-card__name">ЖК «{zhk.name}»</span>
-    <span class="zhk-card__where">
-      {zhk.highway} · {zhk.km}&nbsp;км
-    </span>
-    <Badge kind={s.kind} icon={s.icon}>
-      {s.text}
-    </Badge>
+    <span class="zhk-card__name">{name}</span>
+    <span class="zhk-card__where">{whereLine(zhk)}</span>
+    <StageBadge view={s} dated={dated} icon={false} />
   </a>
 ) : (
-  <article class:list={['zhk-card', `zhk-card--${variant}`, `zhk--${zhk.id}`]}>
-    <Img id={`${zhk.id}-EXT`} sizes={IMG.zhkCompact} priority={priority} />
-    <H>
-      <a href={zhk.url}>ЖК «{zhk.name}»</a>
-    </H>
-    <p>
-      {zhk.highway} · {zhk.km}&nbsp;км
-    </p>
-    {zhk.priceFrom !== null && <p data-price>{fromMln(zhk.priceFrom)}</p>}
-  </article>
+  m && (
+    <article class:list={['zhk-card', `zhk-card--${variant}`, `zhk--${zhk.id}`]}>
+      <div class="zhk-card__frame" data-reveal={show && !priority ? 'frame' : undefined}>
+        <Img id={`${zhk.id}-EXT`} sizes={PRESET[variant]} priority={priority} class="zhk-card__media" />
+        <p class="zhk-card__badges">
+          <StageBadge view={s} dated={dated} />
+          {chip && <PromoChip chip={chip} class="zhk-card__promo" />}
+        </p>
+      </div>
+      <div class="zhk-card__body">
+        <H class="zhk-card__name">
+          <a class="zhk-card__link" href={zhk.url}>
+            {name}
+          </a>
+        </H>
+        {variant !== 'compact' && <p class="zhk-card__slogan">{tp(slogan(zhk))}</p>}
+        <p class="zhk-card__where">{tp(`${whereLine(zhk)}${SEP}${zhk.locality}`)}</p>
+        {variant !== 'compact' && <HorizonMeter view={zhkHorizon(zhk.id).main} variant="line" />}
+        {variant !== 'compact' && m.queuesLine && <p class="zhk-card__queues">{m.queuesLine}</p>}
+        <p class:list={['zhk-card__facts', 'num', zhk.saleState === 'presale' && 'zhk-card__facts--stack']}>
+          {/* массив, а не фрагмент: пробел-узел между фактом и «·» с U+00A0 давал двойной пробел (ревью r3 spec P2-6) */}
+          {m.facts.map((f, i) => [
+            i > 0 && <span class="zhk-card__sep">{SEP}</span>,
+            f.lead ? <span>{[`${f.lead} `, <span {...data(f)}>{tp(f.text)}</span>]}</span> : <span {...data(f)}>{tp(f.text)}</span>,
+          ])}
+        </p>
+      </div>
+      {variant === 'compact' ? (
+        <a class="btn btn--tertiary zhk-card__cta" href={m.cta.href}>
+          {m.cta.label}
+          <Icon name="arrow-right" />
+        </a>
+      ) : (
+        <a class="btn btn--secondary zhk-card__cta" href={m.cta.href}>
+          {m.cta.label}
+        </a>
+      )}
+      <div class="zhk-card__legal">
+        <Disclaimer kind="zhk" zhk={zhk.id} />
+        <Disclaimer kind="price" variant="short" />
+      </div>
+    </article>
+  )
 )}

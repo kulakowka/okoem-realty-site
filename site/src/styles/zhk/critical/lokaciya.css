@@ -1,0 +1,67 @@
+/* «Локация» T12 — страничный CSS (инлайн после text.css; 20 §20.14): схема во всю ширину (< 64em 4:3, шире 21:9),
+   два числа дороги в ряд, вид точки над именем. В site.css не входит (доля complex, ревью r1 perf P1-1). */
+@layer components {
+  .zhk-loc__road {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-8);
+  }
+  .zhk-loc__kind {
+    display: block;
+    color: var(--color-text-muted);
+    font: 500 var(--fs-xs) / 1rem var(--font-sans);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  /* Значок точки — тот же, что у пина схемы (кружок chalk-0, обводка ink-800, значок 16): < 64em у пинов подписей нет, и
+     строка находит свой пин по значку (ревью final design P2-2) */
+  .zhk-loc__poi {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+  .zhk-loc__ic {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 28px;
+    block-size: 28px;
+    border: 1.5px solid var(--ink-800);
+    border-radius: 50%;
+    background: var(--chalk-0);
+    color: var(--ink-800);
+  }
+  .zhk-loc__icon {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  /* время, перенесённое под длинное имя, — от текста, а не от значка */
+  .zhk-loc__poi + .zhk-loc__t {
+    padding-inline-start: calc(28px + var(--space-3));
+  }
+  .zhk-loc__maps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-6);
+    margin-block: var(--space-5) 0;
+  }
+  .zhk-loc__maps .zhk-note {
+    margin: 0;
+  }
+  .zhk-loc__maps svg {
+    display: inline-block;
+    inline-size: 16px;
+    block-size: 16px;
+    margin-inline-start: var(--space-1);
+    vertical-align: -0.15em;
+  }
+  .zhk-map.zhk-map--wide {
+    margin-block-start: var(--space-6);
+  }
+  @media (width >= 64em) {
+    .zhk-map.zhk-map--wide {
+      aspect-ratio: 21 / 9;
+    }
+  }
+}

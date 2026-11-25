@@ -1,0 +1,151 @@
+---
+// T27 `/dokumenty/` (20 §20.14, §20.19; 70 §70.13, §70.14.5; D55, D63, D82): Text hero раздела — крошки → H1 (крупный:
+// LCP — h1, templates.json) → лид → «Первоисточник — наш.дом.рф ↗…» → чипы-якоря; по ЖК (порядок портфеля) H2 «ЖК
+// «…»» → очереди H3 → DocCard row (ВЛ — vl-1 и фраза D10 у vl-2; сданные — [data-queue-status=built]) · «Типовые
+// договоры» (образцы компании) · «Гарантии» (D55: ДДУ и ДКП) · B13 q2, q38 · [Перезвоните мне]. Бар default.
+import Base from '~/layouts/Base.astro';
+import '~/styles/zhk/critical/text.css'; // после Base: порядок @layer задаёт reset.css каркаса
+import '~/styles/zhk/critical/docs.css';
+import Head from '~/components/seo/Head.astro';
+import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
+import Chip from '~/components/ui/Chip.astro';
+import Icon from '~/components/ui/Icon.astro';
+import SectionHeader from '~/components/ui/SectionHeader.astro';
+import ConceptNote from '~/components/zhk/ConceptNote.astro';
+import DocCard from '~/components/zhk/DocCard.astro';
+import DocsSource from '~/components/zhk/DocsSource.astro';
+import HubTitle from '~/components/zhk/HubTitle.astro';
+import Faq from '~/components/content/Faq.astro';
+import { company } from '~/components/layout/chrome-data';
+import { portfolio } from '~/components/zhk/data';
+import { companyDocs, docGroups, eisgsHref } from '~/components/zhk/docs';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { graph } from '~/lib/schema';
+import { crumbs, meta } from '~/lib/seo';
+import { FORMS, plural } from '~/lib/plural';
+import { tp } from '~/lib/typograf';
+
+const path = url.company('dokumenty');
+const ctx = { path, page: 'dokumenty' as const };
+const m = meta('T27', ctx);
+const zhks = portfolio().map((z) => ({ z, groups: docGroups(z), all: ifPublished(url.docs(z)) }));
+const ext = eisgsHref(zhks.map(({ z }) => z));
+const samples = companyDocs();
+const w = company.warranty;
+const years = (n: number) => plural(n, FORMS.year);
+const word = (n: number) => years(n).replace(/^\d+\s/u, '');
+/** «не менее 3, 3 и 1 года»: родительный после «не менее» — «года» у 1, 21…, иначе «лет» (не plural — там именительный) */
+const gen = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'года' : 'лет');
+const [l1, l2, l3] = w.lawMin;
+// D55 дословно: «5 лет на дом, 3 года на оборудование, 2 года на отделку по договору (по закону — не менее 3, 3 и 1 года)»
+const d55 = `${years(w.structureYears)} на дом, ${years(w.equipmentYears)} на оборудование, ${years(w.finishYears)} на отделку по договору (по закону — не менее ${l1}, ${l2} и ${l3} ${gen(l3)})`;
+const dkp = `${years(w.structureYears)} на дом, ${years(w.equipmentYears)} на инженерное оборудование и ${years(w.finishYears)} на отделку.`;
+---
+
+<Base page="ui" barProfile="default" leadForms={['viewing']}>
+  <Head slot="head" {...m} jsonld={graph('T27', ctx)} />
+  <section slot="hero" class="hero hero--text hero--hub">
+    <Breadcrumbs items={crumbs(path)} />
+    <div class="hero__wrap container">
+      <div class="hero__plate">
+        <h1 class="hero__h1">
+          <HubTitle text={m.h1.main} />
+        </h1>
+        <DocsSource href={ext} />
+        <nav class="docs-nav" aria-label="Разделы страницы">
+          <div class="chips">
+            {zhks.map(({ z }) => (
+              <Chip type="link" href={`#docs-${z.id}`}>
+                {tp(`«${z.name}»`)}
+              </Chip>
+            ))}
+            <span class="docs-nav__br" aria-hidden="true"></span>
+            <Chip type="link" href="#docs-samples">
+              Типовые договоры
+            </Chip>
+            <Chip type="link" href="#docs-warranty">
+              Гарантии
+            </Chip>
+          </div>
+        </nav>
+      </div>
+    </div>
+  </section>
+
+  {zhks.map(({ z, groups, all }, i) => (
+    <section class:list={['docs', 'docs-zhk', 'section', i % 2 === 1 && 'surface--alt']} aria-labelledby={`docs-${z.id}`}>
+      <div class="container">
+        <SectionHeader id={`docs-${z.id}`} title={`ЖК «${z.name}»`} />
+        {groups.map((g) => (
+          <div class="docs-zhk__group" data-queue-status={g.status === 'built' ? 'built' : undefined}>
+            <h3 class="docs-zhk__h">{tp(g.title)}</h3>
+            <ul class="docs__list docs__list--rows" role="list">
+              {g.docs.map((d) => (
+                <DocCard doc={d} variant="row" hLevel={4} />
+              ))}
+            </ul>
+          </div>
+        ))}
+        <ConceptNote zhk={z} id={`docs-${z.id}-c`} class="docs-zhk__group docs-concept" />
+        {all && (
+          <a class="btn btn--tertiary docs-zhk__more" href={all}>
+            {tp(`Документы «${z.name}» со сводкой`)}
+            <Icon name="arrow-right" />
+          </a>
+        )}
+      </div>
+    </section>
+  ))}
+
+  <section class:list={['docs', 'section', zhks.length % 2 === 1 && 'surface--alt']} aria-labelledby="docs-samples">
+    <div class="container">
+      <SectionHeader
+        id="docs-samples"
+        title="Типовые договоры"
+        lede="Образцы, по которым мы работаем со всеми покупателями и жителями: бронь, приёмка и передача квартиры, управление домом."
+      />
+      <ul class="docs__list docs__list--rows" role="list">
+        {samples.map((d) => (
+          <DocCard doc={d} variant="row" />
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class:list={['docs-warranty', 'section', zhks.length % 2 === 0 && 'surface--alt']} aria-labelledby="docs-warranty">
+    <div class="container zhk-split">
+      <SectionHeader id="docs-warranty" title="Гарантии" />
+      <div>
+        <ul class="docs-warranty__list num" role="list">
+          <li>
+            <span class="docs-warranty__v">{w.structureYears}</span>
+            <span>{tp(`${word(w.structureYears)} — на дом`)}</span>
+          </li>
+          <li>
+            <span class="docs-warranty__v">{w.equipmentYears}</span>
+            <span>{tp(`${word(w.equipmentYears)} — на инженерное оборудование`)}</span>
+          </li>
+          <li>
+            <span class="docs-warranty__v">{w.finishYears}</span>
+            <span>{tp(`${word(w.finishYears)} — на отделку`)}</span>
+          </li>
+        </ul>
+        <p>{tp(`Гарантия по договору участия в долевом строительстве: ${d55}.`)}</p>
+        <p>{tp(`Гарантия застройщика по договору купли-продажи в сданных домах: ${dkp}`)}</p>
+      </div>
+    </div>
+  </section>
+
+  <Faq refs={[2, 38]} surface={zhks.length % 2 === 1 ? 'alt' : 'base'} />
+
+  <section class="docs-cta section surface--dark" aria-labelledby="docs-cta">
+    <div class="container docs-cta__in">
+      <h2 id="docs-cta">{tp('Остались вопросы по документам?')}</h2>
+      <p>{tp('Менеджер перезвонит, расскажет о договоре и пришлёт нужные документы.')}</p>
+      <button class="btn btn--on-dark btn--l" type="button" commandfor="lead" command="show-modal" value="callback" data-place="final">
+        Перезвоните мне
+      </button>
+    </div>
+  </section>
+</Base>
