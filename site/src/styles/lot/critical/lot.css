@@ -79,6 +79,13 @@
   .lot-media [role='tablist'] {
     gap: var(--space-5);
   }
+  /* кольцо вкладки — внутрь (ink 3): ленту вкладок core прокручивает (overflow), внешнее кольцо 5 px она срезала (30 §30.6;
+     e2e keyboard — T08, T08t на 412 и 1440) */
+  .lot-media [role='tab']:focus-visible {
+    outline: 3px solid var(--ink-900);
+    outline-offset: -3px;
+    box-shadow: none;
+  }
   .lot-media [role='tabpanel'] {
     padding-block: var(--space-2) 0;
   }
