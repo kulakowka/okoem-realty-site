@@ -1,0 +1,62 @@
+---
+// B21 GalleryStrip (D89 п. 2, 20 §20.3, 30 §30.13.3, 40 §40.7.7, 90 §90.15.6): 6 кадров по порядку T13 без {z}-EXT
+// (видов ≤ 2, все рубрики — stripFrames), без острова; < 64em — scroll-snap ряд 4:5 (85 %, с 37.5em — 45 %), ≥ 64em —
+// 4 × 3:2 (5–6-й скрыты, lazy их не грузит); кадр — ссылка на T13 с якорем id; «Все {n} изображений» → T13; Dr render
+// под лентой. Reveal — только у ленты целиком. Подпись манифеста — под своим кадром (мебель и отделка «за доплату», вид
+// «может отличаться», D82 у vl-AER; 90 §90.0 п. 8, ревью r2 spec P1-1).
+import type { ZhkView } from '~/types/catalog';
+import { manifest } from '~/lib/images';
+import { FORMS, plural } from '~/lib/plural';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import Disclaimer from '../ui/Disclaimer.astro';
+import Img from '../ui/Img.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { galleryFrames, stripFrames, stripPreset } from './gallery';
+import { pageFrames } from './overview';
+
+interface Props {
+  zhk: ZhkView;
+  surface?: 'base' | 'alt';
+}
+const { zhk, surface = 'base' } = Astro.props;
+const all = galleryFrames(manifest, zhk.id);
+const frames = stripFrames(
+  all,
+  zhk.id,
+  pageFrames(zhk.id, (id) => !!manifest[id]),
+);
+const gallery = ifPublished(url.gallery(zhk));
+const hid = `gal-strip-${zhk.id}`;
+---
+
+{frames.length > 0 && (
+  <section class:list={['gal-strip', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+    <div class="container">
+      <SectionHeader
+        id={hid}
+        eyebrow="Визуализации"
+        title="Галерея"
+        all={gallery ? { href: gallery, label: `Все ${plural(all.length, FORMS.image)}` } : undefined}
+      />
+    </div>
+    <ul class="zhk-snap zhk-snap--4 u-track" role="list" data-reveal="up">
+      {frames.map((f) => (
+        <li>
+          {gallery ? (
+            <a href={`${gallery}#${f.id}`}>
+              <Img id={f.id} sizes={stripPreset(manifest, f.id)} />
+            </a>
+          ) : (
+            <Img id={f.id} sizes={stripPreset(manifest, f.id)} />
+          )}
+          {f.caption && <p class="zhk-snap__cap">{tp(f.caption)}</p>}
+        </li>
+      ))}
+    </ul>
+    <div class="container">
+      <Disclaimer kind="render" />
+    </div>
+  </section>
+)}

@@ -1,0 +1,114 @@
+---
+// B03 «Квартиры в продаже» (20 §20.3, 50 §50.13 «Квартиры в ЖК», 80 §80.1): sale/built — лид цифрами, строки по типам
+// «3-комнатные · 41 · от … ₽» → T05 (нет посадочной — T04), «Все {n}» → T04, шахматка, генплан; [Прислать планировки и
+// цены] ◇ callback {topic: prices, label}. presale — H2 «Планировки», 6 PlanCard → T06. Dz + Dp short в секции.
+import type { ZhkView } from '~/types/catalog';
+import { fromMln } from '~/lib/format';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import type { LeadContext } from '~/types/contracts';
+import PlanCard from '../lot/PlanCard.astro';
+import Disclaimer from '../ui/Disclaimer.astro';
+import Icon from '../ui/Icon.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+import { aptLead, aptRows, featureLinks, freeWhat, presaleCopy, presalePlans } from './overview';
+import Parts from './Parts.astro';
+
+interface Props {
+  zhk: ZhkView;
+  surface?: 'base' | 'alt';
+}
+const { zhk, surface = 'base' } = Astro.props;
+const presale = zhk.saleState === 'presale';
+const q = zhk.queues.join(' ');
+const hid = `zhk-apt-${zhk.id}`;
+const rows = presale ? [] : aptRows(zhk);
+const plans = presale ? presalePlans(zhk) : [];
+const copy = presaleCopy(zhk); // лид до и после старта продаж (D83)
+const links = presale
+  ? []
+  : [
+      ...featureLinks(zhk),
+      { href: url.catalog(zhk), label: `Все ${freeWhat(zhk)} в продаже` },
+      ...(zhk.gates.chess && ifPublished(url.chess(zhk)) ? [{ href: url.chess(zhk), label: 'Шахматка' }] : []),
+      { href: url.genplan(zhk), label: 'Генплан' },
+    ];
+const prices: LeadContext = { zhk: zhk.id, topic: 'prices', label: `Планировки и цены «${zhk.name}»` };
+---
+
+<section class:list={['zhk-apt', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+  <div class="container">
+    {presale ? (
+      <>
+        <SectionHeader id={hid} eyebrow="Квартиры" title="Планировки" all={{ href: url.plans(zhk), label: 'Все планировки' }} />
+        <p class="zhk-apt__lead">
+          {copy ? (
+            <>
+              <span data-before={copy.plans.date}>{tp(copy.plans.before)}</span>
+              <span data-after={copy.plans.date}>{tp(copy.plans.after)}</span>
+            </>
+          ) : (
+            tp('Цены — со старта продаж.')
+          )}
+        </p>
+        <ul class="zhk-apt__plans" role="list">
+          {plans.map((p) => (
+            <li>
+              <PlanCard plan={p} variant="tile" />
+            </li>
+          ))}
+        </ul>
+      </>
+    ) : (
+      <>
+        <SectionHeader id={hid} eyebrow="Квартиры" title="Квартиры в продаже" />
+        <p class="zhk-apt__lead">
+          <Parts parts={aptLead(zhk)} queue={q} />
+        </p>
+        <ul class="zhk-apt__rows" role="list">
+          {rows.map((r) => (
+            <li>
+              <a class="zhk-apt__row" href={r.href}>
+                <span class="zhk-apt__type">{tp(r.label)}</span>
+                <span class="zhk-apt__n num">{tp(r.countText)}</span>
+                <span class="zhk-apt__price num" data-price={r.min} data-queue={q}>
+                  {fromMln(r.min)}
+                </span>
+                <Icon name="arrow-right" />
+              </a>
+            </li>
+          ))}
+        </ul>
+        <ul class="zhk-apt__more" role="list">
+          {links.map((l) => (
+            <li>
+              <a class="btn btn--tertiary" href={l.href}>
+                {tp(l.label)}
+                <Icon name="arrow-right" />
+              </a>
+            </li>
+          ))}
+        </ul>
+        <div class="zhk-apt__ask">
+          <p>{tp('Пришлём планировки и цены в MAX или СМС — менеджер подберёт квартиры под ваш запрос.')}</p>
+          <button
+            class="btn btn--secondary"
+            type="button"
+            commandfor="lead"
+            command="show-modal"
+            value="callback"
+            data-place="zhk"
+            data-ctx={JSON.stringify(prices)}
+          >
+            Прислать планировки и цены
+          </button>
+        </div>
+      </>
+    )}
+    <div class="zhk-apt__legal">
+      <Disclaimer kind="zhk" zhk={zhk.id} />
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </div>
+</section>

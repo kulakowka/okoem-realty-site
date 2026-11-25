@@ -1,0 +1,300 @@
+/* «Ход строительства» T11 и T24 — страничный CSS (инлайн после text.css; 20 §20.13, 30 §30.9.3, §30.13.2): табло
+   хаба, чипы месяцев, «Готовность корпусов», месяцы, «Фото стройки», «Строятся · Скоро · Сданы», «План и факт».
+   В site.css не входит (доля complex, ревью r1 perf P1-1); B08 на T01/T03 — index.css. */
+@layer components {
+  /* T24: табло ЖК в hero (1Э) */
+  .build-board {
+    margin: var(--space-8) 0 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--color-border);
+  }
+  .build-board__row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-4);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .build-board__name {
+    color: var(--color-text);
+    font: 500 var(--fs-body) / 1.5rem var(--font-sans);
+    text-decoration: none;
+  }
+  .build-board__name::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .build-board__state {
+    color: var(--color-text-muted);
+    text-align: end;
+  }
+  .build-board__row--building .build-board__state {
+    color: var(--zhk-fg);
+  }
+  .build-board__line,
+  .build-board__sub {
+    grid-column: 1 / -1;
+    color: var(--color-text-2);
+  }
+  .build-board__sub {
+    color: var(--color-text-muted);
+  }
+
+  /* T11: чипы-якоря месяцев под hero (30 §30.13.2) */
+  .build-nav {
+    margin-block-start: var(--space-5);
+  }
+
+  /* T11 блок 1: кадр последнего месяца 7/12 + полосы по очередям 5/12; мобайл — заголовок → кадр → полосы */
+  .build-now__grid,
+  .build-month__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .build-now__cover,
+  .build-month__media {
+    margin: 0;
+  }
+  :is(.build-now__cover, .build-now__head, .build-month__head) .zhk-note {
+    margin-block-end: 0;
+  }
+  .build-now__queues {
+    display: grid;
+    gap: var(--space-8);
+  }
+  /* шапка очереди: «2-я очередь · корпуса 4–6» переносится, процент — всегда справа */
+  .build-now__qhead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 var(--space-4);
+  }
+  .build-now__qh {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .build-now__pct {
+    color: var(--zhk-fg);
+    font: 500 var(--fs-h3s) / var(--lh-h3s) var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+  .build-now__ready {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+  }
+  .build-now__rows,
+  .build-month__rows {
+    margin: var(--space-5) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .build-now__rows {
+    display: grid;
+    gap: var(--space-4);
+  }
+  /* строка корпуса: «Корпус 1 · этап» слева, процент справа, полоса во всю ширину */
+  .build-now__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+  .build-now__k,
+  .build-now__v {
+    font-weight: 500;
+  }
+  .build-now__st {
+    color: var(--color-text-muted);
+  }
+  .build-now__row .build__bar {
+    grid-column: 1 / -1;
+  }
+
+  /* T11 месяцы: H2 — --fs-h4 (ниже H1, 30 §30.13.2), акцент — дата и проценты; заголовок и текст 5/12, кадр 7/12 */
+  .build-month__head h2 {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .build-month__head time {
+    color: var(--zhk-fg);
+    font-weight: 500;
+  }
+  .build-month__body > p {
+    max-inline-size: var(--measure);
+  }
+  .build-month__rows li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+  }
+  .build-month__rows li:first-child {
+    border-block-start: 1px solid var(--color-border);
+  }
+  .build-month__rows li > :last-child {
+    flex: none;
+    color: var(--zhk-fg);
+    font-weight: 500;
+  }
+  .build-src {
+    max-inline-size: var(--measure);
+  }
+  .build-src p {
+    margin-block-start: var(--space-4);
+  }
+
+  /* T24: «Скоро» (ВЛ без фото), «Сданы» — карточки-ссылки на T13, «План и факт» */
+  .build-soon__line {
+    margin-block: var(--space-2) var(--space-4);
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .build-soon__more {
+    margin-block-start: var(--space-5);
+  }
+  .build-soon__concept {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    padding: var(--space-6);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--r-card);
+  }
+  :is(.build-soon__concept, .build-done__item) h3 {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .build-done__list {
+    display: grid;
+    gap: var(--gutter);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .build-done__item {
+    position: relative;
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .build-done__item a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .build-done__item a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .build-done__item p {
+    color: var(--color-text-muted);
+  }
+  /* кадр готового ЖК шапкой карточки — до краёв, под ним заголовок-ссылка (растяжка — на всю карточку) */
+  .build-done__img {
+    display: block;
+    margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-6)) var(--space-3);
+    border-radius: var(--r-card) var(--r-card) 0 0;
+    overflow: clip;
+  }
+  .build-done__img img {
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+  }
+  .build-done__go {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block-start: var(--space-3);
+    color: var(--color-link);
+    font-weight: 500;
+  }
+  .build-done__go svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  .build-plan__grid {
+    display: grid;
+  }
+  .build-plan__grid .zhk-stat {
+    margin-block-start: 0;
+  }
+
+  @media (width >= 37.5em) {
+    .build-done__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64em) {
+    .build-board__row {
+      grid-template-columns: 16rem 10rem minmax(0, 1fr) minmax(0, 1.4fr);
+      align-items: baseline;
+      padding-block: var(--space-4);
+    }
+    .build-board__state {
+      text-align: start;
+    }
+    .build-board__line,
+    .build-board__sub {
+      grid-column: auto;
+    }
+    /* без строки готовности (ВЛ, СЛ, СГ) «ввод — …» — в своей 4-й колонке, как у ТЗ и ОЯ (ревью r1 design P2-9) */
+    .build-board__row:not(:has(.build-board__sub)) .build-board__line {
+      grid-column: 4;
+      color: var(--color-text-muted);
+    }
+    .build-now__grid {
+      grid-template-columns: 7fr 5fr;
+      grid-template-areas: 'cover head' 'cover queues';
+      align-items: start;
+      gap: var(--space-6) var(--gutter);
+    }
+    .build-now__head {
+      grid-area: head;
+    }
+    .build-now__cover {
+      grid-area: cover;
+    }
+    .build-now__queues {
+      grid-area: queues;
+    }
+    :is(.build-now__head, .build-now__queues) {
+      padding-inline-start: var(--space-7);
+    }
+    .build-plan__grid,
+    .build-month__grid {
+      grid-template-columns: 5fr 7fr;
+      column-gap: var(--gutter);
+    }
+    .build-month__grid {
+      row-gap: var(--space-5);
+      align-items: start;
+    }
+    .build-month__head {
+      grid-area: 1 / 1;
+    }
+    .build-month__media {
+      grid-area: 1 / 2 / 3;
+    }
+    .build-month__body {
+      grid-area: 2 / 1;
+      padding-inline-end: var(--space-7);
+    }
+    .build-month--text .build-month__body {
+      grid-area: 1 / 2;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .build-board__row:hover .build-board__name {
+      color: var(--color-link);
+    }
+  }
+}

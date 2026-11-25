@@ -1,0 +1,59 @@
+---
+// B13 T03 «Частые вопросы» (20 §20.7, 50 §50.13, D89 п. 5): вопросы — <FaqItem> content (разметка и CSS блока B13 —
+// .faq-block content), 6 шаблонов complex (zhkFaq) и ≤ 2 своих вопроса ЖК (zhkText().faq); их FAQPage ставит страница
+// (graph('T03', {faq})). Цены ответа — [data-price] с data-queue очередей ЖК; Dz + Dp — под списком в той же секции
+// (D89 п. 7) и не в <details>: оговорка не сворачивается (70 §70.2.2 п. 2). Секция своя, а не <Faq>: у Faq нет места для
+// оговорок (просьба content — слот `legal`; со слотом — вернуться к <Faq items>).
+import type { ZhkView } from '~/types/catalog';
+import { isPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import FaqItem from '../content/FaqItem.astro';
+import { nowrapCodes, tpv } from '../content/typo';
+import Disclaimer from '../ui/Disclaimer.astro';
+import Icon from '../ui/Icon.astro';
+import { partsHtml, type FaqQa } from './overview';
+
+interface Props {
+  zhk: ZhkView;
+  /** Вопросы-шаблоны complex (с ценами) */
+  items: FaqQa[];
+  /** Свои вопросы ЖК — HTML content */
+  own: { q: string; a: { html: string } }[];
+  surface?: 'base' | 'alt';
+}
+const { zhk, items, own, surface = 'base' } = Astro.props;
+const queue = zhk.queues.join(' ');
+const list = [
+  // номера разрешений — span.nowrap без U+2011 (D135, ревью final spec P2-4)
+  ...items.map((i) => ({ q: tpv(i.q), html: `<p>${nowrapCodes(partsHtml(i.a, queue))}</p>` })),
+  ...own.map((i) => ({ q: tpv(i.q), html: i.a.html })),
+];
+const priced = items.some((i) => i.a.some((p) => typeof p !== 'string'));
+const id = `zhk-faq-${zhk.id}`;
+const faqUrl = url.company('faq');
+---
+
+<section class:list={['section', 'faq-block', surface === 'alt' && 'surface--alt']} aria-labelledby={id}>
+  <div class="container faq-block__inner">
+    <h2 id={id} class="faq-block__title">
+      Частые вопросы
+    </h2>
+    <div class="faq-block__list">
+      {list.map((i) => (
+        <FaqItem q={i.q} html={i.html} />
+      ))}
+    </div>
+    {priced && (
+      <div class="zhk-faq__legal">
+        <Disclaimer kind="zhk" zhk={zhk.id} />
+        <Disclaimer kind="price" variant="short" />
+      </div>
+    )}
+    {isPublished(faqUrl) && (
+      <a class="faq-block__more" href={faqUrl}>
+        {tpv('Ещё вопросы о покупке')}
+        <Icon name="arrow-right" />
+      </a>
+    )}
+  </div>
+</section>

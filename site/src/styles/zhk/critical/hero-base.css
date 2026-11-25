@@ -1,0 +1,55 @@
+/* Hero complex — общее ядро (инлайн; 60 §60.7, 30 §30.13.1): плита, H1, кнопки, Dz. Входит в hero.css (кадр: T01,
+   T03) и text.css (текстовый hero: T02, T11–T14, T24, /dokumenty/). Отдельно не подключается. */
+@layer components {
+  .hero {
+    position: relative;
+    overflow: clip;
+  }
+  .hero__plate {
+    padding-block: var(--space-4) var(--space-7);
+  }
+  .hero__h1 {
+    margin: 0;
+  }
+  .hero__h1 .rest {
+    margin-block-start: var(--space-1);
+  }
+  .hero__ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-block-start: var(--space-5);
+  }
+  .hero__cta {
+    display: flex;
+    flex: 1 1 100%;
+  }
+  .hero__plate [data-disclaimer] {
+    margin-block-start: var(--space-2);
+  }
+  .hero__lede {
+    max-inline-size: 45rem;
+    margin-block-start: var(--space-5);
+    color: var(--color-text-2);
+    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+  }
+  @media (width >= 37.5em) {
+    .hero__ctas > :is(a, button) {
+      inline-size: auto;
+    }
+    .hero__cta {
+      flex: none;
+    }
+  }
+  @media (width >= 64em) {
+    .hero__h1 .rest {
+      margin-block-start: var(--space-2);
+    }
+    .hero__ctas {
+      margin-block-start: var(--space-6);
+    }
+    .hero__plate [data-disclaimer] {
+      margin-block-start: var(--space-3);
+    }
+  }
+}

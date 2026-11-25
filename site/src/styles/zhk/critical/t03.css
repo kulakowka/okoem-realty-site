@@ -1,0 +1,252 @@
+/* «Обзор ЖК» T03 — страничный CSS ниже 1Э (инлайн после hero.css; 20 §20.7, 20 §20.25 п. 11): что есть только на T03 и
+   держит длину на 360 (ревью r1 design P1-14). В site.css не входит (доля complex, ревью r1 perf P2-6). */
+@layer components {
+  /* B03 «Квартиры в продаже»: строки по типам — тип SS4, число, «от», → */
+  .zhk-apt__lead {
+    margin-block-end: var(--space-6);
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
+    max-inline-size: var(--measure);
+  }
+  .zhk-apt__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--color-border-strong);
+  }
+  .zhk-apt__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 16px;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .zhk-apt__type {
+    font: 400 var(--fs-h4) / var(--lh-h4) var(--font-serif);
+  }
+  .zhk-apt__n {
+    grid-row: 2;
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+  }
+  .zhk-apt__price {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .zhk-apt__row svg {
+    align-self: center;
+    inline-size: 16px;
+    color: var(--zhk-fg);
+  }
+  .zhk-apt__more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-6);
+    margin: var(--space-4) 0 var(--space-7);
+    padding: 0;
+    list-style: none;
+  }
+  /* «Все 11 квартир и 2 таунхауса в продаже» (СГ) — 335 px, шире колонки 288 на 320: переносим (кнопка core — nowrap) */
+  .zhk-apt__more a {
+    white-space: normal;
+  }
+  .zhk-apt__ask {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .zhk-apt__ask p {
+    max-inline-size: 44ch;
+  }
+  @media (width < 37.5em) {
+    .zhk-apt__ask {
+      gap: var(--space-3);
+      padding: var(--space-4) 0 0;
+      border-block-start: 1px solid var(--color-border);
+      border-radius: 0;
+      background: none;
+    }
+    .zhk-apt__ask p {
+      font-size: var(--fs-sm);
+      line-height: var(--lh-sm);
+    }
+  }
+  .zhk-apt__plans {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .zhk-apt__legal {
+    margin-block-start: var(--space-6);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .zhk-apt__row:hover .zhk-apt__type {
+      color: var(--zhk-fg);
+    }
+  }
+  @media (width >= 37.5em) {
+    .zhk-apt__plans {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64em) {
+    .zhk-apt__row {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr) 20px;
+      padding-block: var(--space-5);
+    }
+    .zhk-apt__n {
+      grid-row: auto;
+      font-size: 1rem;
+    }
+    .zhk-apt__ask {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+    .zhk-apt__plans {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  /* B04 «Читать полностью» (D131, ревью final design P1-2): < 37.5em — лид-абзац и summary в виде Tertiary с шевроном,
+     текст целиком — в SSR; ≥ 37.5em раскрыт через ::details-content и summary нет (как колонки футера core); без
+     ::details-content (Chrome < 131, Safari < 18.4) — summary остаётся, раскрытие нажатием */
+  /* relative — для .vh внутри: без него он позиционировался от корня по статической позиции в 3-й карточке трио и
+     расширял документ до 614 px на 360 (overflow) */
+  .zhk-more > summary {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-tap);
+    margin-block-start: calc(-1 * var(--space-2));
+    color: var(--color-text);
+    font-weight: 500;
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+    list-style: none;
+  }
+  .zhk-more > summary::-webkit-details-marker {
+    display: none;
+  }
+  .zhk-more > summary::after {
+    content: '';
+    inline-size: 7px;
+    block-size: 7px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    translate: 0 -2px;
+    rotate: 45deg;
+  }
+  .zhk-more[open] > summary {
+    margin-block-end: var(--space-2);
+  }
+  .zhk-more[open] > summary::after {
+    translate: 0 2px;
+    rotate: 225deg;
+  }
+  .zhk-more:not([open]) .zhk-more__close,
+  .zhk-more[open] .zhk-more__open {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .zhk-more > summary:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .zhk-more > summary::after {
+      transition:
+        rotate var(--dur-2) var(--ease-in-out),
+        translate var(--dur-2) var(--ease-in-out);
+    }
+  }
+  @media (width >= 37.5em) {
+    @supports selector(::details-content) {
+      .zhk-more > summary {
+        display: none;
+      }
+      .zhk-more::details-content {
+        content-visibility: visible;
+        block-size: auto;
+      }
+    }
+  }
+
+  /* B21: подпись манифеста — под своим кадром (мебель, отделка, вид из окна) */
+  .zhk-snap__cap {
+    margin-block-start: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+  }
+
+  @media (width < 37.5em) {
+    /* «Архитектура · Отделка · Сервис» — одна полоса: три секции карточками snap-ряда 85 % (стопкой — 2 900 px), одной
+       высоты. Ряд — region с tabindex: карточка без кадра-ссылки (СГ «Сервис», «Архитектура» без кадра) достижима
+       стрелками (ревью r2 spec P2-5); ≥ 37.5em ряд — display: contents и не фокусируется. При фокусе snap снят (30 §30.6) */
+    .zhk-trio {
+      display: flex;
+      gap: var(--gutter);
+      padding: var(--section-y) var(--page-margin);
+      overflow-x: auto;
+      background: var(--chalk-100);
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--page-margin);
+      scrollbar-width: none;
+    }
+    .zhk-trio:has(:focus-visible) {
+      scroll-snap-type: none;
+    }
+    .zhk-trio:focus-visible {
+      outline-offset: -4px;
+    }
+    /* «поквартирная с рекуперацией» шире колонки 98 px на 320 (ревью r2 design P2-4): перенос по слогам, иначе по букве */
+    .zhk-trio dd {
+      hyphens: auto;
+      hyphenate-limit-chars: 6 3 3; /* без хвоста в 2 буквы: «рекупераци-/ей» (ревью r3 design P2-4) */
+      overflow-wrap: break-word;
+    }
+    .zhk-trio > section {
+      flex: 0 0 min(85%, 26rem);
+      padding-block: var(--space-5);
+      border-radius: var(--r-card);
+      background: var(--chalk-0);
+      scroll-snap-align: start;
+      scroll-margin-inline: var(--page-margin);
+    }
+    /* «Концепция», «Двор»: у summary своё поле в 48 px — кадр ближе к тексту (40 → 24) */
+    .zhk-txt > .zhk-split {
+      gap: var(--space-6);
+    }
+    .zhk-trio .zhk-split {
+      gap: var(--space-5);
+    }
+    /* кадр — шапкой карточки; в карточке он единственное фокусируемое, порядок фокуса не меняется */
+    .zhk-trio .zhk-txt__media {
+      order: -1;
+    }
+    /* B03: число лотов типа — без подстрочника (оно в лиде и в выдаче по ссылке строки), строка — в одну линию */
+    .zhk-apt__n {
+      display: none;
+    }
+    /* B06: схема района — на T12 (ссылка «Локация» под «Минутами»), здесь только минуты и точки */
+    .zhk-min .zhk-map {
+      display: none;
+    }
+  }
+  @media (width >= 37.5em) {
+    .zhk-trio {
+      display: contents;
+    }
+  }
+}

@@ -1,0 +1,47 @@
+/* T02 «Сравнение проектов» — страничный CSS (инлайн после text.css; 20 §20.6, 30 §30.7.5): таблица — кит core
+   .data-table (D115, партиал вне site.css), здесь — только своё: ЖК первой колонкой (sticky < 37.5em на alt), цена
+   второй, Dz строками. В site.css не входит (ревью r3 spec P2-8, content r3 perf: доля zhk в склейке). */
+@import '../../../components/ui/kit/data-table.css';
+
+@layer components {
+  /* без поля у скроллера: sticky-колонка прилегает к краю; кольцо фокуса региона — внутрь */
+  .zhk-cmp__wrap {
+    margin: 0;
+  }
+  .zhk-cmp__wrap:focus-visible {
+    outline-offset: -3px;
+  }
+  .zhk-cmp__wrap thead th,
+  .zhk-cmp__wrap th[scope='row'] {
+    white-space: nowrap;
+  }
+  @media (width < 37.5em) {
+    .zhk-cmp__wrap :is(th, td):first-child {
+      z-index: 1;
+      background: var(--color-surface-alt);
+      box-shadow: inset -1px 0 var(--chalk-300); /* край колонки — подсказка скролла */
+    }
+  }
+  /* имя ЖК — ссылка 18 px высотой: зона касания +4 px со всех сторон (D102, ревью r1 design P2-26) */
+  .zhk-cmp__wrap th[scope='row'] a {
+    position: relative;
+    color: inherit;
+    font-weight: 500;
+  }
+  .zhk-cmp__wrap th[scope='row'] a::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .zhk-cmp__from {
+    display: block;
+    color: var(--stone-700);
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+  .zhk-cmp__legal {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-start: var(--space-5);
+  }
+}

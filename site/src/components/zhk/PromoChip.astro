@@ -1,0 +1,24 @@
+---
+// Чип акции на кадре ЖК (70 §70.6.3–70.6.4, D83): ссылка на правила T20 (ст. 9), прячется после end
+// (data-before = end); у не начавшейся — обе формы в SSR: «с {start}» до старта, «до {end}» со старта (data-* = start).
+// Даты — в Base dates страницы: end — offerEnds(), start — chipStarts() (гейт [fuse])
+import { url } from '~/lib/routes';
+import type { ZhkChip } from './data';
+
+interface Props {
+  chip: ZhkChip;
+  class: string;
+}
+const { chip, class: cls } = Astro.props;
+---
+
+<a class={cls} href={url.offer(chip.id)} data-end={chip.end} data-before={chip.end}>
+  {chip.before ? (
+    <>
+      <span data-before={chip.start}>{chip.before}</span>
+      <span data-after={chip.start}>{chip.after}</span>
+    </>
+  ) : (
+    chip.after
+  )}
+</a>

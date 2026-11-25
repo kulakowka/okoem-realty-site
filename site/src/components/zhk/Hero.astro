@@ -1,0 +1,87 @@
+---
+// Hero (30 §30.13.1, 20 §20.5, D38, D39; разметка 40 §40.9.1): первая section в <main>, reveal запрещён. Кадр — блоком на
+// всю ширину (спайк a: в контейнере по содержимому <img> до загрузки 0 × 0 → CLS). < 64em — кадр clamp(…) с горизонтом
+// по низу и текст под кадром; ≥ 64em — кадр max(640px, 88svh) (ЖК — 21:9) и плита chalk-50 на 6/12 (ЖК — 5/12) с
+// горизонтом от левого края вьюпорта. Видео V1 (только T01, ≥ 64em, по клику) — остров <hero-video>, если в манифесте
+// есть запись V1; иначе — тот же бокс <div> с <picture>. Стили — zhk/critical/hero.css (инлайн).
+import type { ZhkView } from '~/types/catalog';
+import { IMG, manifest } from '~/lib/images';
+import Icon from '../ui/Icon.astro';
+import Img from '../ui/Img.astro';
+import { focusX, focusY, videoOf } from './media';
+import { HERO_ZHK } from './presets';
+
+interface Props {
+  /** Кадр манифеста: `vl-EXT` */
+  frame: string;
+  variant: 'home' | 'zhk';
+  /** Видео V1 (только T01) */
+  video?: boolean;
+  /** Бейдж-ссылка ↘ на кадре: до и после даты (D83) */
+  badge?: { href: string; before: string; after?: string; date?: string };
+  /** Стадия ЖК (T03): `built` — ◀ над Dz < 37.5em (hero.css) */
+  stage?: ZhkView['saleState'];
+}
+const { frame, variant, video = false, badge, stage } = Astro.props;
+const preset = variant === 'home' ? IMG.heroHome : HERO_ZHK;
+// фокус кадра классами (inline style запрещён), по записи кропа, который показывает брейкпоинт (просьба media r1):
+// < 37.5em ~m115 (fy), 37.5–64em ~3x2 вниз (ty: бокс 1,93–2,27 : 1 режет кровлю), ≥ 64em ~21x9 у ЖК, мастер у главной
+// (fx, dy); нет записи кропа — фокус мастера; 50 % — по умолчанию, класса нет
+const at = (crop?: string) => (crop && manifest[`${frame}~${crop}`]?.focus) || manifest[frame]?.focus;
+const desk = at(variant === 'zhk' ? '21x9' : undefined);
+const fy = [
+  `hero__img--fy${focusY(at('m115'))}`,
+  `hero__img--ty${focusY(at('3x2'), true)}`,
+  `hero__img--fx${focusX(desk)}`,
+  `hero__img--dy${focusY(desk)}`,
+]
+  .filter((c) => !c.endsWith('50'))
+  .join(' ');
+const v1 = video ? videoOf(manifest) : undefined;
+const Media = v1 ? 'hero-video' : 'div';
+const mediaAttrs = v1 ? { 'data-load': 'idle', 'data-media': '(min-width: 64em)' } : {};
+---
+
+<section class:list={['hero', `hero--${variant}`, stage && `hero--${stage}`]}>
+  <Media class="hero__media" {...mediaAttrs}>
+    <Img id={frame} sizes={preset} priority class={`hero__img ${fy}`} />
+    {v1 && (
+      <>
+        <video
+          class:list={['hero__video', fy]}
+          width={v1.w}
+          height={v1.h}
+          muted
+          playsinline
+          preload="none"
+          disablepictureinpicture
+          {...{ disableremoteplayback: true }}
+          aria-hidden="true"
+          tabindex="-1"
+        />
+        <template>
+          <source src={v1.av1} type='video/mp4; codecs="av01.0.08M.08"' />
+          <source src={v1.h264} type='video/mp4; codecs="avc1.640028"' />
+        </template>
+        <button type="button" class="hero__vbtn" aria-pressed="false" hidden>
+          <Icon name="play" />
+          <Icon name="pause" />
+          <span class="vh">Фоновое видео</span>
+        </button>
+      </>
+    )}
+    {badge && (
+      <a class="hero__badge" href={badge.href}>
+        <span data-before={badge.after && badge.date}>{badge.before}</span>
+        {badge.after && <span data-after={badge.date}>{badge.after}</span>}
+        <Icon name="arrow-right" />
+      </a>
+    )}
+  </Media>
+  <div class="hero__wrap container">
+    <div class="hero__plate">
+      <slot />
+    </div>
+  </div>
+  <slot name="dock" />
+</section>

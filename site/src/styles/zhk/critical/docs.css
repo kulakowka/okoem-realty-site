@@ -1,0 +1,166 @@
+/* «Документы» T14 и /dokumenty/ — страничный CSS (инлайн после text.css; 20 §20.14, 30 §30.9.3, 70 §70.14.5):
+   группы очередей, DocCard full и row со сводкой, эскроу, гарантии D55, финал [Перезвоните мне]. DocCard tile (B10 на
+   T03) — index.css. В site.css не входит (доля complex, ревью r1 perf P1-1). */
+@layer components {
+  .docs__list {
+    display: grid;
+    gap: var(--gutter);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .docs__no {
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .docs__meta .docs__tag {
+    margin-inline-start: var(--space-2);
+    color: var(--color-text);
+  }
+  .docs__sum {
+    display: grid;
+    margin: var(--space-3) 0 0;
+    border-block-start: 1px solid var(--color-border);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .docs__sum div {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+  }
+  .docs__sum dt {
+    color: var(--color-text-muted);
+  }
+  .docs__sum dd {
+    margin: 0;
+  }
+  /* строки /dokumenty/: треки сетки одни на список — колонки «название · номер · файл · действия» не гуляют */
+  .docs__list--rows {
+    gap: 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+  /* инлайн-CSS идёт до site.css (тот же слой): перебиваем .docs__card специфичностью */
+  .docs__card.docs__card--row {
+    padding: var(--space-4) 0;
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
+    background: none;
+  }
+  .docs-zhk__group {
+    margin-block-start: var(--space-8);
+  }
+  /* < 37.5em «На наш.дом.рф ↗» — всегда второй строкой под «Скачать PDF»: при 360 одни строки шли в ряд, другие
+     переносили ссылку (рваный ритм /dokumenty/, ревью r3 design P2-6а) */
+  @media (width < 37.5em) {
+    /* специфичностью: инлайн идёт до site.css (.docs__acts — index.css, тот же слой) */
+    .docs__card .docs__acts {
+      flex-direction: column;
+      align-items: start;
+    }
+  }
+  .docs-zhk__h {
+    font: 500 var(--fs-body) / 1.5rem var(--font-sans);
+  }
+  .docs-zhk__group .docs__list {
+    margin-block-start: var(--space-3);
+  }
+  .docs-zhk__more {
+    margin-block-start: var(--space-6);
+    white-space: normal;
+  }
+  .docs-concept__box,
+  .docs-zhk .docs-concept {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    padding: var(--space-6);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--r-card);
+  }
+  .docs-concept :is(h2, h3) {
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+
+  /* /dokumenty/: гарантии крупными цифрами, финал на dark */
+  .docs-warranty__list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gutter);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+  .docs-warranty__list li {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .docs-warranty__v {
+    color: var(--zhk-fg);
+    font: 400 var(--fs-stat) / var(--lh-stat) var(--font-serif);
+  }
+  .docs-warranty p {
+    max-inline-size: var(--measure);
+  }
+  .docs-warranty p + p {
+    margin-block-start: var(--space-3);
+  }
+  .docs-cta__in {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+  }
+  .docs-cta__in p {
+    color: var(--night-muted);
+    max-inline-size: 36rem;
+  }
+
+  @media (width >= 24.375em) {
+    /* сводка документа: поле 2/5 и значение 3/5 */
+    .docs__sum div {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      gap: var(--space-3);
+    }
+  }
+  @media (width >= 64em) {
+    .docs__list:not(.docs__list--rows) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* нечётная последняя карточка — во всю ширину (без сироты в 2 колонки) */
+    .docs__list:not(.docs__list--rows) > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+    /* группа из одного документа: заголовок 5/12 слева, карточка 7/12 справа */
+    .docs--one .docs__in {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      align-items: start;
+      column-gap: var(--gutter);
+    }
+    .docs--one .docs__list {
+      grid-template-columns: minmax(0, 1fr);
+      margin-block-start: 0;
+    }
+    .docs__list--rows {
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr) auto;
+      column-gap: var(--gutter);
+    }
+    .docs__card.docs__card--row {
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      align-items: baseline;
+    }
+    .docs__card--row .docs__acts {
+      margin: 0;
+      justify-content: end;
+      white-space: nowrap;
+    }
+  }
+}
