@@ -535,3 +535,5 @@ bash scripts/qa/zone.sh dev catalog                                      # ви�
 - accept 2026-11-25 16:39 · `5af8c3b` · verify --zone catalog: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-25 18:27 · `73cde57` · verify --zone catalog: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-25 19:08 · `3c5529f` · verify --zone catalog: ❌ красный (dist-report/verify.md)
