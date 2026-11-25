@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { fixHyphens } from '../../../scripts/postbuild.mjs';
 import { manifest } from '~/lib/images';
 import { published } from '~/lib/published';
-import { galleryCount } from '../layout/chrome-data';
+import { galleryCount, zhkBySlug } from '../layout/chrome-data';
 import { FORMS, plural } from '~/lib/plural';
 import type { ProjectId } from '~/types/catalog';
 import T01 from '../../pages/index.astro';
@@ -165,19 +165,18 @@ describe('T03: срок ввода, шторки, клавиатура', () => {
 });
 
 describe('T03: блоки соседей (r3, D129, D134, D138)', () => {
-  test('B13: цена — в ответе с Dz своих очередей и Dp в той же <details> (D89 п. 7); вопросов 6 + свои ЖК ≤ 2', () => {
+  test('B13: Dz своих очередей и Dp — в секции цен, вне <details> (D89 п. 7, 70 §70.2.2 п. 2); вопросов 6 + свои ЖК ≤ 2', () => {
     for (const [zhk, html] of pages) {
       const faq = /<section class="section faq-block[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
       const items = blocks(faq, 'details');
       expect(items.length, zhk).toBeGreaterThanOrEqual(6);
       expect(items.length, zhk).toBeLessThanOrEqual(8);
-      const priced = items.filter((d) => /\sdata-price=/.test(d));
-      expect(priced.length, zhk).toBeGreaterThan(0);
-      for (const d of priced) {
-        const q = /data-price="\d+" data-queue="([^"]+)"/.exec(d)?.[1];
-        expect(d, zhk).toContain(`data-disclaimer="zhk" data-queues="${q}"`);
-        expect(d, zhk).toContain('data-disclaimer="price"');
-      }
+      const q = /data-price="\d+" data-queue="([^"]+)"/.exec(items.join(''))?.[1];
+      expect(q, zhk).toBe(zhkBySlug(zhk)?.queues.join(' '));
+      for (const d of items) expect(d, zhk).not.toContain('data-disclaimer');
+      const rest = items.reduce((t, d) => t.replace(d, ''), faq);
+      expect(rest, zhk).toContain(`data-disclaimer="zhk" data-queues="${q}"`);
+      expect(rest, zhk).toContain('data-disclaimer="price"');
     }
   });
   test('B07, B15 buy: buy.css после hero, B15 — секция с data-end = data-before, заглушек нет', () => {

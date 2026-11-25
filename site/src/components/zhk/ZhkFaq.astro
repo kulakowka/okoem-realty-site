@@ -1,10 +1,16 @@
 ---
-// B13 T03 «Частые вопросы» (20 §20.7, 50 §50.13, D89 п. 5): <Faq> content — 6 вопросов-шаблонов complex (zhkFaq) и ≤ 2
-// своих вопроса ЖК (zhkText().faq, content); их FAQPage ставит страница (graph('T03', {faq})). Цены ответа —
-// [data-price] с data-queue очередей ЖК, Dz + Dp — в том же ответе под ценой (D89 п. 7: в той же section и в той же
-// <details>, что цена — видна, когда видна цена): у Faq нет слота, разметку оговорок страница отдаёт слотом `legal`.
+// B13 T03 «Частые вопросы» (20 §20.7, 50 §50.13, D89 п. 5): вопросы — <FaqItem> content (разметка и CSS блока B13 —
+// .faq-block content), 6 шаблонов complex (zhkFaq) и ≤ 2 своих вопроса ЖК (zhkText().faq); их FAQPage ставит страница
+// (graph('T03', {faq})). Цены ответа — [data-price] с data-queue очередей ЖК; Dz + Dp — под списком в той же секции
+// (D89 п. 7) и не в <details>: оговорка не сворачивается (70 §70.2.2 п. 2). Секция своя, а не <Faq>: у Faq нет места для
+// оговорок (просьба content — слот `legal`; со слотом — вернуться к <Faq items>).
 import type { ZhkView } from '~/types/catalog';
-import Faq from '../content/Faq.astro';
+import { isPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
+import FaqItem from '../content/FaqItem.astro';
+import { tpv } from '../content/typo';
+import Disclaimer from '../ui/Disclaimer.astro';
+import Icon from '../ui/Icon.astro';
 import { partsHtml, type FaqQa } from './overview';
 
 interface Props {
@@ -17,14 +23,36 @@ interface Props {
 }
 const { zhk, items, own, surface = 'base' } = Astro.props;
 const queue = zhk.queues.join(' ');
-const legal = await Astro.slots.render('legal');
 const list = [
-  ...items.map((i) => {
-    const priced = i.a.some((p) => typeof p !== 'string');
-    return { q: i.q, a: { html: `<p>${partsHtml(i.a, queue)}</p>${priced ? legal : ''}` } };
-  }),
-  ...own,
+  ...items.map((i) => ({ q: tpv(i.q), html: `<p>${partsHtml(i.a, queue)}</p>` })),
+  ...own.map((i) => ({ q: tpv(i.q), html: i.a.html })),
 ];
+const priced = items.some((i) => i.a.some((p) => typeof p !== 'string'));
+const id = `zhk-faq-${zhk.id}`;
+const faqUrl = url.company('faq');
 ---
 
-<Faq items={list} id={`zhk-faq-${zhk.id}`} surface={surface} />
+<section class:list={['section', 'faq-block', surface === 'alt' && 'surface--alt']} aria-labelledby={id}>
+  <div class="container faq-block__inner">
+    <h2 id={id} class="faq-block__title">
+      Частые вопросы
+    </h2>
+    <div class="faq-block__list">
+      {list.map((i) => (
+        <FaqItem q={i.q} html={i.html} />
+      ))}
+    </div>
+    {priced && (
+      <div class="zhk-faq__legal">
+        <Disclaimer kind="zhk" zhk={zhk.id} />
+        <Disclaimer kind="price" variant="short" />
+      </div>
+    )}
+    {isPublished(faqUrl) && (
+      <a class="faq-block__more" href={faqUrl}>
+        {tpv('Все вопросы и ответы о покупке')}
+        <Icon name="arrow-right" />
+      </a>
+    )}
+  </div>
+</section>
