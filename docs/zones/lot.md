@@ -4,7 +4,7 @@
 
 ## Ревью r3 (25.11.2026) — правки
 
-`main` 72a0bbc уже влит (merge — «Already up to date»). Отчёты: `docs/reviews/zone-lot-r3-{spec,design,perf}.md` — P0 0, P1 6, P2 17. Коммит `8bc5fc8`. Замеры — сборка lot после правок (`.builds/lot`), скрипты — scratchpad `lot-r3fix/`.
+`main` 72a0bbc уже влит (merge — «Already up to date»). Отчёты: `docs/reviews/zone-lot-r3-{spec,design,perf}.md` — P0 0, P1 6, P2 17. Коммиты `8bc5fc8`, `9892302` (prettier). Замеры — сборка lot после правок (`.builds/lot`), скрипты — scratchpad `lot-r3fix/`.
 
 ### Итог
 
@@ -12,7 +12,7 @@
 | --- | --- |
 | `astro check` · vitest | ✅ 0 · 0 · 0; зона (lot, chess, critical) — 89 тестов (было 83): тексты по стадии ОЯ / СГ / СЛ |
 | `zone-guard lot` · `contract` | ✅ 63 файла, TODO 18, ждут зону 0 · ✅ src и dist |
-| `lint-styles` | ❌ только 4 × `[css-import] lot.css?url` — регулярка qa `URL_CSS` (D129, просьба в `inbox/qa.md` с r2); свои `[css-owner]` 0 |
+| `accept lot` (`9892302`) | ❌ только `lint-styles` — 4 × `[css-import] lot.css?url`: регулярка qa `URL_CSS` не знает файл D129 (просьба в `inbox/qa.md` с r2; `known.json` пополняет только qa). Остальное шага 2 зелёное: `check` 0 · 0 · 0, `lint` (prettier поправлен), `unit` 4 493 из 4 504 (11 skip), `zone-guard`, `contract`; шаг 2 красный — сборка и LH дальше не идут, `budget`, `contract --dist`, длина и кадры — отдельными прогонами ниже |
 | Длина T08/T08t на 360 после прокрутки (все 670) | max **10 939 → 10 600** (`tz k3-10`), > 11 000 — 0; с боевой `LotCard compact` (+≈ 224) ≈ 10 824 |
 | Кнопки плана на чертеже (`occl`) | **0 %** на 320–1600 у `sl k2-19`, `tz k4-118`, `oy k1-10`, `sg t2-1` (было 7–36 % ≥ 37.5em) |
 | Инлайн-CSS (демо) | T08t 8 968 → **8 933** (прод + cookie 257 → 9 190 ≤ 9 216) · T08 8 836 → 8 784 · T07 8 615 → 8 687 · T09 8 791 · T10 8 250; `lot/critical` T08t 1 757 → ≈ 1 718 (квота 1 760) |
@@ -493,3 +493,7 @@ DEV_PORT=4311 npm run dev                                             # витр
 - accept 2026-11-25 18:29 · `fa9b0f1` · verify --zone lot: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-25 18:33 · `d1eaf1c` · verify --zone lot: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-25 19:40 · `dabe228` · verify --zone lot: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-25 19:42 · `9892302` · verify --zone lot: ❌ красный (dist-report/verify.md)
