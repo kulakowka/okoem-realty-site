@@ -1,6 +1,6 @@
 ---
 // Шаблон выборщика CatalogPage (20 §20.8): T04, T05 (ЖК, пресет типа), T15, T16 (все ЖК, пресет подборки).
-// Base `.page--ui`, бар `catalog` (малый остаток — профиль `zhk` до бара core с SMALL_REMAINDER, TODO(core) ниже);
+// Base `.page--ui`, бар `catalog`; малый остаток T04, T05 (без #filters) — профиль `zhk` (D139 п. 7);
 // hero — HeroUi, первым <link> слота по умолчанию — catalog.css (D76), затем выдача и блоки. CSS импортирует
 // страница: критический critical/listing.css и catalog.css?url ([css-import]). Мета — meta(t, {path}), крошки —
 // crumbs(path), JSON-LD — graph(t, {path}) из Head (core, D120). Конец акций чипов — dates.end (D83). Посадочная из
@@ -29,8 +29,6 @@ const z = m.zhk;
 const tm = z && m.facet === 'taunhausy' ? 'T05t' : m.t;
 const pm = meta(tm, { path: m.path });
 const quiz = m.t === 'T15' || m.t === 'T16';
-// TODO(core): бар `catalog` сам выбирает «Записаться» на малом остатке (components/layout/bar.ts, ветка core, ревью
-// core r1) — когда он в main, профиль здесь — всегда `catalog`; до того `catalog` дал бы «Фильтры» без #filters
 const barProfile = m.small ? 'zhk' : 'catalog';
 ---
 

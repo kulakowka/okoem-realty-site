@@ -1,6 +1,7 @@
 // Общее избранного и сравнения (20 §20.21): старт движка (счётчики вкладок, пусто и нет хранилища), подборка по
 // ссылке ?ids= (QUERY_KEYS: `tz/k4-118`, ≤ 20), подпись лота по id. Его читают движки fav и compare.
 import { cmp, fav, onStore, storeOk, type StoredList } from './store';
+import type { ClientCatalog } from '~/types/catalog';
 
 export const MAX_SHARE = 20;
 const loadData = () => import('./data');
@@ -29,6 +30,12 @@ export function lotLabel(id: string): string {
   const m = /^[a-z]{2}-([kt])(\d+)-(\d+)$/.exec(id);
   if (!m) return id;
   return m[1] === 't' ? `Таунхаус ${m[3]}, блок ${m[2]}` : `Кв. ${m[3]}, корп. ${m[2]}`;
+}
+
+/** «Кв. 118, корп. 4 · Тихий затон» — `l` снимка ♡ (так пишет frame core) и строка проданной; ЖК вне каталога — без имени */
+export function snapLabel(id: string, c: Pick<ClientCatalog, 'dict'>): string {
+  const zk = c.dict.zk.find((z) => z[0] === id.slice(0, 2));
+  return zk ? `${lotLabel(id)} · ${zk[3]}` : lotLabel(id);
 }
 
 /** Счётчики «Квартиры {n} · Сравнение {m}»; нет хранилища — без чисел (80 §80.12) */
@@ -83,9 +90,7 @@ export function boot(
 ): boolean {
   tabs();
   onStore('fav.v1', () => tabs());
-  onStore('cmp.v1', () => tabs());
-  // TODO(core): actions.ts пишет мимо store:change — счётчики после его обработчика клика
-  document.addEventListener('click', (e) => (e.target as Element).closest?.('[data-act]') && setTimeout(tabs));
+  onStore('cmp.v1', () => tabs()); // ♡ ⇄ карточек пишет frame core (actions.ts) — тоже со store:change
   if (has || list.count()) return true;
   root.classList.add(storeOk() ? 'fav--empty' : 'fav--nostore');
   let woke = false;

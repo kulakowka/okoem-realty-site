@@ -72,7 +72,7 @@ const picks = cmp ? [] : landingLinks('T16');
 
   {!cmp && (
     <div class="fav__legal">
-      <QueueDz queues={queues} />
+      <QueueDz queues={queues} live />
     </div>
   )}
 
@@ -109,7 +109,7 @@ const picks = cmp ? [] : landingLinks('T16');
   <ul class="fav__gone" role="list" aria-label="Больше не продаются" />
   {cmp && (
     <div class="fav__legal">
-      <QueueDz queues={queues} />
+      <QueueDz queues={queues} live />
     </div>
   )}
 

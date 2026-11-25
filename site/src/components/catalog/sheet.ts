@@ -5,6 +5,7 @@ import { counts, type Counts } from '~/lib/catalog/facets';
 import { STEP, down, state, up, type FilterState, type Range } from '~/lib/catalog/filter';
 import type { ProjectId } from '~/types/catalog';
 import type { Ctx, Form } from './engine';
+import { afterPaint } from './data';
 
 /** «15,5» → 15 500 000 (цена в млн) · «45,5» → 45,5 (шаг грамматики — потом, readRange); пусто и мусор — undefined */
 export const num = (v: string, k = 1) => {
@@ -152,11 +153,12 @@ export function bind(c: Ctx): Form {
     const g = /^(price|area|floor)-(?:min|max)$/.exec(t.name)?.[1] as 'price' | 'area' | 'floor' | undefined;
     if (g && t.getAttribute('aria-invalid') !== 'true') setRange(g, c.s[g], g === 'price' ? 1e6 : 1);
   });
-  // Enter в поле цены — как «Показать»: закрыть шторку (close применит)
+  // «Показать» и Enter в поле цены — закрыть шторку (close применит). close() модального <dialog> — пересчёт стиля всей
+  // страницы (снимается inert, 22–29 мс под CPU × 4): кадром после нажатия, а не в нём (LoAF ≤ 50, ревью r3 perf P1-2)
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     c.s = read();
-    sheet.close();
+    void afterPaint().then(() => sheet.close());
   });
 
   // состояние URL → форма, затем ввод до движка поверх (оболочка держала touched)

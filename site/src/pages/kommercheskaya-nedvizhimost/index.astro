@@ -4,6 +4,7 @@
 // «Помещения в продаже»: сводка по ЖК + Dz, <table> (порядок ЖК → цена, «Цена с НДС, ₽», [Обсудить] → #zayavka
 // с context.unit), Dp → B14 `commercial`. Сортировки заголовками нет (острова нет, §7.3 Ж). Цифры — premisesOf() data.
 import '~/styles/catalog/critical/listing.css';
+import '~/styles/catalog/critical/comm.css';
 import catalogCss from '~/styles/catalog/catalog.css?url';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
@@ -27,5 +28,5 @@ const pm = meta('T25', { path });
   <link rel="stylesheet" href={catalogCss} />
   <CommercialTable />
   {/* TODO(content): B13 — <Faq refs={[35]} /> (20 §20.18), alt */}
-  <FinalBlock form="commercial" title="Коммерческое помещение" place="kommerciya" surface="tint" />
+  <FinalBlock form="commercial" title="Коммерческое помещение" surface="tint" />
 </Base>

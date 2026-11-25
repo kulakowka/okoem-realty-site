@@ -81,26 +81,45 @@
     color: var(--stone-700);
     font-variant-numeric: tabular-nums;
   }
+  /* ≥ 64em H1 — одной строкой, где влезает (1Э Д 20 §20.8.1: H1 148–192; D139 п. 3 — цена первого ряда плиток в
+     1Э 1280 × 800): мера H1 — в em, как и ниже */
   @media (width >= 64em) {
     .cat-hero {
-      gap: var(--space-4);
-      padding-block: var(--space-3) var(--space-6);
+      gap: var(--space-2);
+      padding-block: var(--space-2) var(--space-4);
+    }
+    .cat-hero__h1 {
+      max-inline-size: 30em;
     }
     .cat-hero__legal {
       grid-template-columns: repeat(2, minmax(0, 40em));
       gap: var(--space-6);
     }
   }
-  /* ≥ 80em Dz — 8/12 в две колонки по мере (≈ 45 знаков), Dp — 4/12: шесть строк застройщиков T15/T16 становятся
-     тремя, цены выдачи ближе к 1Э (ревью r2 design P2-2); строка — не длиннее меры кита */
+  /* ≥ 80em Dz — 8/12, Dp — 4/12: цены выдачи ближе к 1Э (ревью r2 design P2-2). Две колонки — только когда в Dz две
+     группы (застройщики · готовые дома, T15/T16): группа целиком в своей колонке, фраза не рвётся «…введён | в
+     эксплуатацию»; короткий текст одного ЖК (T04/T05, T15q после фильтра) — одной колонкой по мере кита, а не строкой
+     во второй колонке (ревью r3 design P1-2) */
   @media (width >= 80em) {
+    /* .rest H1 — в строку с .main, где влезает (T05, T16: «2-комнатные квартиры и евротрёшки в новостройках
+       Подмосковья»): строка hero меньше — цена первого ряда плиток в 1Э 1280 × 800 (D139 п. 3) */
+    .cat-hero__h1 :is(.main, .rest) {
+      display: inline;
+    }
+    .cat-hero__h1 .rest {
+      margin-inline-start: var(--space-1);
+    }
     .cat-hero:not(.cat-hero--text) .cat-hero__legal {
       grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     }
-    .cat-hero:not(.cat-hero--text) .cat-hero__legal > [data-disclaimer='zhk'] {
+    .cat-hero:not(.cat-hero--text) .cat-hero__legal > [data-disclaimer='zhk']:has(.cat-dz__g + .cat-dz__g) {
       max-inline-size: none;
       column-gap: var(--space-6);
       columns: 2;
+    }
+    [data-disclaimer='zhk']:has(.cat-dz__g + .cat-dz__g) .cat-dz__g {
+      display: block;
+      break-inside: avoid;
     }
   }
 }

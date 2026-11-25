@@ -1,7 +1,9 @@
 // Сравнение квартир /sravnenie/ (20 §20.21, 30 §30.9.3): колонки и строки таблицы из строки catalog.<hash>.json v3 +
 // дополнения страницы (экспликация, санузлы, потолок, открытые пространства — их нет в JSON выдачи). Чистые функции:
-// их читают SSR-страница (дополнения) и движок <fav-list mode="cmp">; тексты строк — lotSlots() и format.ts.
-import { lotSlots, slotLotOfRow } from '~/lib/catalog/status';
+// их читают SSR-страница (дополнения) и движок <fav-list mode="cmp">; тексты строк — слоты клиента (= lotSlots(), slots.ts)
+// и format.ts.
+import { slotLotOfRow } from '~/lib/catalog/status';
+import { slotsOf, type Hrefs } from '../catalog/cards';
 import { area, formatNumber, quarterText } from '~/lib/format';
 import { FINISH_LABELS } from '../catalog/labels';
 import type { ClientCatalog, LotView } from '~/types/catalog';
@@ -78,9 +80,9 @@ export function cmpData(c: ClientCatalog, lot: (id: string) => LotView): CmpData
 const dec = (n: number) => formatNumber(Math.round(n * 100) / 100);
 
 /** Колонки — лоты по индексам строк JSON */
-export function columns(c: ClientCatalog, idx: readonly number[]): CmpCol[] {
+export function columns(c: ClientCatalog, idx: readonly number[], h: Hrefs): CmpCol[] {
   return idx.map((i) => {
-    const s = lotSlots(slotLotOfRow(c, i));
+    const s = slotsOf(slotLotOfRow(c, i), h);
     const b = c.dict.b[c.rows[i]?.[c.cols.indexOf('b')] ?? -1];
     return { i, id: `${b?.[0]}-${c.rows[i]?.[c.cols.indexOf('n')]}`, title: s.titleShort, href: s.href, plan: s.plan, price: s.price };
   });
@@ -88,7 +90,7 @@ export function columns(c: ClientCatalog, idx: readonly number[]): CmpCol[] {
 
 /** Строки сравнения (20 §20.21): ЖК · корпус и этаж · комнаты по ДДУ · спальни · площади · санузлы · потолок ·
  *  терраса · отделка · вид · ввод · договор · цена · ₽/м² · статус */
-export function rows(c: ClientCatalog, d: CmpData, idx: readonly number[]): CmpRow[] {
+export function rows(c: ClientCatalog, d: CmpData, idx: readonly number[], h: Hrefs): CmpRow[] {
   const col = (name: (typeof c.cols)[number]) => c.cols.indexOf(name);
   const lots = idx.map((i) => {
     const r = c.rows[i] ?? [];
@@ -102,7 +104,7 @@ export function rows(c: ClientCatalog, d: CmpData, idx: readonly number[]): CmpR
     const kitchen = k10 < 0 ? k10 : k10 + (d.dl[i * 3 + 1] ?? 0);
     const ceiling = (d.b[r[col('b')] ?? -1] ?? 0) + (d.dl[i * 3 + 2] ?? 0);
     const opts = (zk?.[2] ?? []).map((o) => FINISH_LABELS[c.dict.fin[o] ?? 'none'].toLowerCase());
-    return { sl, s: lotSlots(sl), fp, b, living, kitchen, ceiling, baths, outdoor, opts, fin: c.dict.fin[r[col('fin')] ?? 0] ?? 'none' };
+    return { sl, s: slotsOf(sl, h), fp, b, living, kitchen, ceiling, baths, outdoor, opts, fin: c.dict.fin[r[col('fin')] ?? 0] ?? 'none' };
   });
   const row = (label: string, cell: (l: (typeof lots)[number]) => string, price = false): CmpRow => {
     const cells = lots.map(cell);

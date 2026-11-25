@@ -1,8 +1,12 @@
 // Карточка лота на клиенте (30 §30.9.2, 60 §60.8.3): клон <template id="tpl-lot-tile"> (разметка LotCardView) + слоты
-// textContent из lotSlots() — те же, что SSR (D18); бейджи строки = badgesFor() SSR. Общая для выдачи <lot-filter>
-// (render.ts) и избранного <fav-list>; граф фильтра её не тянет — slots и routes едут только с рендером.
-import { lotSlots, slotLotOfRow } from '~/lib/catalog/status';
-import { FEATURE_BIT, FINISH_BIT, buildingOf, glue, type Item } from '~/lib/catalog/view';
+// textContent — rowSlots() = lotSlots() SSR (D18, slots.ts); бейджи строки = badgesFor() SSR. Общая для выдачи
+// <lot-filter> (render.ts, more.ts) и избранного <fav-list>; граф фильтра её не тянет — слоты едут только с рендером.
+// Состояние выдачи (позиция в history.state, отметки ♡ ⇄ из хранилища) — back.ts: в путь T29 оно не входит.
+import { rowSlots, type Hrefs } from './slots';
+// слоты и шаблоны ссылок — через карточку: у slots.ts один читатель, и бандлер кладёт его в чанк карточки, а не
+// отдельным файлом (сравнение и строки проданных T29 берут их отсюда же)
+export { fill, slotsOf, type Hrefs } from './slots';
+import { FEATURE_BIT, FINISH_BIT, buildingOf, byOption, glue, type Item } from '~/lib/catalog/view';
 import type { ClientCatalog, ProjectId } from '~/types/catalog';
 
 /** Конфиг страницы для карточек (data-json острова) */
@@ -15,6 +19,10 @@ export interface CardCfg {
   vi: Record<string, string>;
   /** Бейджи, которые на этой посадочной говорят то же, что пресет («Терраса» на «С террасой») — не рисуем */
   nb?: string[];
+  /** Маска отделки состояния SSR (пресет «С отделкой»): «Ещё» без движка рисует «Отделка — опция» как SSR */
+  fm?: number;
+  /** Шаблоны ссылок слотов (url.* SSR) — объект url в клиент не едет (slots.ts) */
+  h: Hrefs;
 }
 
 /** Имя ♡ ⇄ (20 §20.21): «Добавить в избранное: кв. 118» · «Сравнить: таунхаус 5»; состояние — aria-pressed */
@@ -23,7 +31,8 @@ export const actName = (act: string, id: string, townhouse: boolean) =>
 
 export { glue } from '~/lib/catalog/view';
 
-// ── Бейджи строки (30 §30.10) = badgesFor() SSR: «Бронь» → акция → «С отделкой» → «Терраса»/«Сад», не больше двух ──
+// ── Бейджи строки (30 §30.10) = badgesFor() SSR: «Бронь» → акция → «С отделкой» → «Терраса»/«Сад», не больше двух;
+// при фильтре отделки лот, попавший в выдачу опцией, — «Отделка — опция» на месте отделки (20 §20.4, §20.8.2) ──
 
 export type CardBadgeKind = 'warn' | 'promo' | 'neutral';
 export interface CardBadge {
@@ -33,9 +42,18 @@ export interface CardBadge {
 const TERRACE = 1 << FEATURE_BIT.terrace;
 const GARDEN = 1 << FEATURE_BIT.garden;
 const FINAL = [FINISH_BIT.final, FINISH_BIT.design];
+/** Текст слота finish lotSlots() (тест: = слоту) */
+export const FINISH_OPTION = 'Отделка — опция';
 
-/** Бейджи строки клиента; promo — чип активной акции (dict.pm); fb — базовая отделка ЖК */
-export function rowBadges(c: ClientCatalog, it: Item, fb: CardCfg['fb']): CardBadge[] {
+/** «Отделка — опция» на место отделки: после «Бронь» и акции, вместо «С отделкой», до «Терраса»/«Сад»; ≤ 2 */
+export function withFinishOption<T extends { kind: string; text: string }>(badges: readonly T[], b: T): T[] {
+  const head = badges.filter((x) => x.kind === 'warn' || x.kind === 'promo');
+  const tail = badges.filter((x) => x.kind !== 'warn' && x.kind !== 'promo' && x.text !== 'С отделкой');
+  return [...head, b, ...tail].slice(0, 2);
+}
+
+/** Бейджи строки клиента; promo — чип активной акции (dict.pm); fb — базовая отделка ЖК; fm — маска фильтра отделки */
+export function rowBadges(c: ClientCatalog, it: Item, fb: CardCfg['fb'], fm = 0): CardBadge[] {
   const out: CardBadge[] = [];
   if (it.reserved) out.push({ kind: 'warn', text: 'Бронь' });
   const pm = it.pm ? c.dict.pm[Math.log2(it.pm & -it.pm)] : undefined;
@@ -45,35 +63,25 @@ export function rowBadges(c: ClientCatalog, it: Item, fb: CardCfg['fb']): CardBa
   // терраса и сад квартиры — outdoor планировки; у ТХ сад — это участок, бейджа нет (как badgesFor)
   if (it.kind === 'flat' && it.ft & TERRACE) out.push({ kind: 'neutral', text: 'Терраса' });
   else if (it.kind === 'flat' && it.ft & GARDEN) out.push({ kind: 'neutral', text: 'Сад' });
-  return out.slice(0, 2);
+  return it.fo && byOption(it.fin, fm) ? withFinishOption(out, { kind: 'neutral', text: FINISH_OPTION }) : out.slice(0, 2);
 }
 
 /** Карточка строки: слоты + бейджи */
-export const rowCard = (c: ClientCatalog, it: Item, fb: CardCfg['fb']) => ({
-  slots: lotSlots(slotLotOfRow(c, it.i)),
-  badges: rowBadges(c, it, fb),
+export const rowCard = (c: ClientCatalog, it: Item, cfg: Pick<CardCfg, 'fb' | 'h'>, fm = 0) => ({
+  slots: rowSlots(c, it.i, cfg.h),
+  badges: rowBadges(c, it, cfg.fb, fm),
 });
 
-/** id отмеченных ♡ / ⇄ из localStorage: `{v:1, items}` (80 §80.12) или массив id (frame core до lib/storage) */
-export function listIds(key: 'fav.v1' | 'cmp.v1'): Set<string> {
-  try {
-    const v = JSON.parse(localStorage.getItem(key) ?? 'null') as { items?: { id?: unknown }[] } | unknown[] | null;
-    const xs = Array.isArray(v) ? v : (v?.items ?? []).map((x) => x?.id);
-    return new Set(xs.filter((x): x is string => typeof x === 'string'));
-  } catch {
-    return new Set();
-  }
-}
-
-/** <li> с карточкой лота; ♡ ⇄ — aria-pressed по спискам */
+/** <li> с карточкой лота; ♡ ⇄ — aria-pressed по спискам; fm — маска фильтра отделки выдачи */
 export function cardNode(
   tpl: HTMLTemplateElement,
   c: ClientCatalog,
   it: Item,
   cfg: CardCfg,
   pressed: { fav: ReadonlySet<string>; cmp: ReadonlySet<string> },
+  fm = cfg.fm ?? 0,
 ): HTMLLIElement {
-  const { slots, badges: all } = rowCard(c, it, cfg.fb);
+  const { slots, badges: all } = rowCard(c, it, cfg, fm);
   const badges = cfg.nb?.length ? all.filter((b) => !cfg.nb?.includes(b.text)) : all;
   const li = tpl.content.firstElementChild?.cloneNode(true) as HTMLLIElement;
   const art = li.querySelector('article') as HTMLElement;
@@ -121,20 +129,4 @@ export function cardNode(
     b.setAttribute('aria-pressed', String((b.dataset.act === 'fav' ? pressed.fav : pressed.cmp).has(it.id)));
   }
   return li;
-}
-
-let kept = false;
-/**
- * Позиция выдачи — в history.state перед уходом (переход по ссылке, закрытие вкладки), когда «Показано» больше
- * страницы: возврат без bfcache дорисует выдачу и вернёт её (back.ts). Ставят more.ts и render.ts — один раз
- */
-export function keepY() {
-  if (kept) return;
-  kept = true;
-  const save = () => {
-    const st = history.state as { shown?: number } | null;
-    if ((st?.shown ?? 0) > 24) history.replaceState({ ...st, y: Math.round(scrollY) }, '');
-  };
-  addEventListener('pagehide', save);
-  document.addEventListener('click', (e) => (e.target as Element).closest?.('a[href]') && save(), true);
 }

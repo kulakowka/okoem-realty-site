@@ -3,6 +3,8 @@
 // компонент LotCardView (в шаблоне — прототип первой карточки, слоты переписывает движок), поэтому разметка
 // клиента и сервера совпадает по построению.
 import { badgesFor, lotSlots, slotLotOf, type LotSlots, type ViewLineKind } from '~/lib/catalog/status';
+import { withFinishOption } from './cards';
+import type { FilterState } from '~/lib/catalog/filter';
 import { zhkView } from '~/lib/catalog/indexes';
 import { viewLine } from '../ui/horizon';
 import { iconHref } from '../ui/icons';
@@ -31,15 +33,21 @@ const finishOf = (zhk: ProjectId) => {
   return f;
 };
 
-/** Карточка лота со страницей (free / reserved в sale / built) */
-export function cardOf(lot: LotView): CardData {
+/**
+ * Карточка лота со страницей (free / reserved в sale / built); `finish` — фильтр отделки выдачи: лот, который в неё
+ * попал опцией (своя отделка вне фильтра), получает «Отделка — опция» (20 §20.4, §20.8.2) — как rowBadges клиента
+ */
+export function cardOf(lot: LotView, finish: FilterState['finish'] = []): CardData {
   const view = viewLine(lot.view);
+  const slots = lotSlots(slotLotOf(lot));
+  const badges = badgesFor({ lot }, { baseFinish: finishOf(lot.zhk.id) });
+  const opt = finish.length > 0 && !finish.includes(lot.finish) && !!slots.finish;
   return {
     id: lot.id,
     queue: lot.queue.id,
     zhk: lot.zhk.id,
-    slots: lotSlots(slotLotOf(lot)),
-    badges: badgesFor({ lot }, { baseFinish: finishOf(lot.zhk.id) }),
+    slots,
+    badges: opt ? withFinishOption(badges, { kind: 'neutral', text: slots.finish }) : badges,
     viewIcon: view.icon,
   };
 }

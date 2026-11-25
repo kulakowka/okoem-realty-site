@@ -94,10 +94,35 @@ export function start(c: Ctx) {
   });
   sheet.addEventListener('change', () => pop && (clearTimeout(timer), void c.apply()));
   addEventListener('keydown', (e) => e.key === 'Escape' && close());
-  document.addEventListener('pointerdown', (e) => {
-    const t = e.target as Node;
-    if (pop && !sheet.contains(t) && !(t as Element).closest?.('.flt-bar__g')) close();
+  // Клавиатура (WCAG 2.4.3, 2.4.11; ревью r3 design P1-3): поповер стоит в DOM после всей полосы, и Tab из него уходил в
+  // сортировку и карточки, а сам он оставался открытым поверх них. Tab с последнего поля — закрыть (= применить) и
+  // фокус на следующую кнопку полосы; Shift+Tab с первого — на кнопку группы
+  const fields = () =>
+    [...sheet.querySelectorAll<HTMLElement>('input, select, textarea, button, a[href], [tabindex="0"]')].filter(
+      (el) => !(el as HTMLButtonElement).disabled && el.checkVisibility(),
+    );
+  sheet.addEventListener('keydown', (e) => {
+    if (!pop || e.key !== 'Tab' || !from) return;
+    const list = fields();
+    const at = document.activeElement as HTMLElement | null;
+    const btns = [...bar.querySelectorAll<HTMLElement>('.flt-bar__btn')];
+    if (e.shiftKey && (at === list[0] || at?.tagName === 'LEGEND' || !list.includes(at as HTMLElement))) {
+      e.preventDefault();
+      from.focus();
+    } else if (!e.shiftKey && at === list.at(-1)) {
+      e.preventDefault();
+      const next = btns[btns.indexOf(from) + 1] ?? root.querySelector<HTMLElement>('.flt-sort__sel');
+      close();
+      next?.focus();
+    }
   });
+  // касание или фокус мимо поповера (мышь, Tab из сводки) — закрыть; кнопки групп — мимо: смена группы идёт на месте
+  // (root.pop), без гонки close → back() и нового pushState
+  for (const ev of ['pointerdown', 'focusin'])
+    document.addEventListener(ev, (e) => {
+      const t = e.target as Element;
+      if (pop && !sheet.contains(t) && !t.closest?.('.flt-bar__g')) close();
+    });
   // ширина экрана упала ниже 64em — поповер закрыть (шторка — снизу)
   matchMedia('(width >= 64em)').addEventListener('change', close);
 

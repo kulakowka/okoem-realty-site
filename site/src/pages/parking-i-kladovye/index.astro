@@ -1,9 +1,10 @@
 ---
 // T26 Паркинг и кладовые /parking-i-kladovye/ (§4.1, 20 §20.18, D25): Text hero — крошки, H1 и Dp (без лида: его нет в
 // 20 §20.18; Dp — над плитами, как на T29: на 320–375 LCP-узел — Dp, а не крупное число первой плиты, ревью r2 spec
-// P2-7) → плиты ЖК (агрегаты очередей, цены с НДС, чип oy-parking-30, Dz) → B14 `parking`. Конец акций паркинга — в Base dates.end: чип с data-end
+// P2-7) → плиты ЖК (агрегаты очередей, цены с НДС, чип oy-parking-30, Dz; в слоте hero — с инлайн-CSS) → B14 `parking`. Конец акций паркинга — в Base dates.end: чип с data-end
 // скрывает предохранитель дат после конца (D83, 70 §70.6.4).
 import '~/styles/catalog/critical/listing.css';
+import '~/styles/catalog/critical/park.css';
 import catalogCss from '~/styles/catalog/catalog.css?url';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
@@ -26,8 +27,10 @@ const ends = activeOffers()
   <TextHero slot="hero" crumbs={crumbs(path)} h1={pm.h1}>
     <Disclaimer slot="legal" kind="price" variant="short" />
   </TextHero>
+  {/* плиты — в слоте hero, до site.css и catalog.css: их CSS — инлайн (critical/park.css), и Dz первой плиты (LCP-узел
+      на 412) рисуется с первой отрисовкой, а не после стилей (LCP 1 448 → FCP 784 под Slow 4G, ревью r3 perf P2-1) */}
+  <ParkingList slot="hero" />
   <link rel="stylesheet" href={catalogCss} />
-  <ParkingList />
   {/* TODO(content): B13 — <Faq refs={[34]} /> (20 §20.18), alt */}
-  <FinalBlock form="parking" title="Машино-места и кладовые" place="parking" surface="tint" />
+  <FinalBlock form="parking" title="Машино-места и кладовые" surface="tint" />
 </Base>

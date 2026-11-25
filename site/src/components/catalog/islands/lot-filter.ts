@@ -70,7 +70,10 @@ class LotFilter extends HTMLElement {
     // касание и фокус «Показать ещё» движок не будят: в SSR-состоянии её путь — без него (more.ts); с L1, будящим
     // оболочку по idle, иначе первое же касание кнопки тянуло весь движок (more-24 13,8 КБ)
     const intent = (t: EventTarget | null) => mine(t) && !(t as Element).closest('.cat-more');
-    for (const ev of ['pointerdown', 'focusin', 'keydown']) this.addEventListener(ev, (e) => intent(e.target) && go(), { passive: true });
+    // намерение будит движок задачей после события: fetch и import() не входят в кадр касания — кадр открытия шторки
+    // и так несёт пересчёт стиля всей страницы (showModal делает её inert, ревью r3 perf P1-1)
+    for (const ev of ['pointerdown', 'focusin', 'keydown'])
+      this.addEventListener(ev, (e) => intent(e.target) && setTimeout(() => go()), { passive: true });
     document.addEventListener(
       'click',
       (e) => {

@@ -3,9 +3,17 @@
 import { FEATURE_BIT, FINISH_BIT, VIEW_BIT, type Item } from './view.ts';
 import type { Feature, FinishId, ProjectId, ViewId } from '../../types/catalog.ts';
 
-export const SORTS = ['price-asc', 'price-desc', 'area-asc', 'area-desc', 'ppm-asc', 'etazh-desc', 'ready-asc'] as const;
+/**
+ * Сортировки (20 §20.8.2). `proj` — «По проектам» (D139 п. 2): только T15 и только без параметра `sort` (умолчание
+ * страницы, в URL не пишется; грамматика query его не знает) — по 6 самых дешёвых из ЖК по кругу, затем по цене;
+ * «Сначала дешевле» там — настоящий `price-asc`
+ */
+export const SORTS = ['proj', 'price-asc', 'price-desc', 'area-asc', 'area-desc', 'ppm-asc', 'etazh-desc', 'ready-asc'] as const;
 export type Sort = (typeof SORTS)[number];
+/** Сортировки страницы: «По проектам» — только T15 */
+export const sortsOf = (t: string): readonly Sort[] => (t === 'T15' ? SORTS : SORTS.filter((x) => x !== 'proj'));
 export const SORT_LABELS: Readonly<Record<Sort, string>> = {
+  proj: 'По проектам',
   'price-asc': 'Сначала дешевле',
   'price-desc': 'Сначала дороже',
   'area-asc': 'Площадь ↑',
@@ -197,6 +205,7 @@ export function test(it: Item, c: Compiled, skip?: Group): boolean {
 }
 
 const KEY: Readonly<Record<Sort, (it: Item) => number | string>> = {
+  proj: (it) => it.price, // круг ЖК — ordered(); остальное — по цене
   'price-asc': (it) => it.price,
   'price-desc': (it) => -it.price,
   'area-asc': (it) => it.area,
@@ -224,8 +233,8 @@ export function select(items: readonly Item[], s: FilterState, promos: readonly 
 }
 
 /**
- * Порядок выдачи страницы: с кругом (T15 без фильтров, D91 п. 4) — сначала roundRobin, затем остальные в порядке
- * сортировки; без круга — как есть. `found` — уже отсортированная выдача (select)
+ * Порядок выдачи страницы: с кругом («По проектам» T15, D91 п. 4, D139 п. 2) — сначала roundRobin, затем остальные в
+ * порядке цены; без круга — как есть. `found` — уже отсортированная выдача (select)
  */
 export function ordered(found: readonly Item[], round: readonly ProjectId[] | null, per: number): Item[] {
   if (!round) return [...found];

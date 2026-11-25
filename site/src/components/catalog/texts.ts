@@ -112,11 +112,14 @@ export interface TextOptions {
   spacious?: boolean;
 }
 
+/** Планировок в списке B19: остальные — в фильтре или группах выше (13 позиций абзацем не читались, ревью r3 design P2-13) */
+const PLANS_SHOWN = 5;
+
 /**
- * Планировки выдачи — до 6 самых частых: «2-комн. (евро-3) · 64,8 м² — 5 квартир, этажи 2–8» (своё у каждой
- * подборки); withZhk — с именем ЖК (подборки по всем ЖК)
+ * Планировки выдачи списком — 5 самых частых: «2-комн. (евро-3) · 64,8 м² — 5 квартир, этажи 2–8» (своё у каждой
+ * подборки); withZhk — с именем ЖК (подборки по всем ЖК); spacious — по площади, от большей; rest — где остальные
  */
-function plansText(items: readonly Item[], withZhk = false, spacious = false): string {
+function plansList(items: readonly Item[], rest: string, withZhk = false, spacious = false): PlansList {
   const by = new Map<string, { title: string; n: number; floors: number[]; area: number }>();
   for (const it of items) {
     const v = viewOf(it.id);
@@ -126,19 +129,30 @@ function plansText(items: readonly Item[], withZhk = false, spacious = false): s
     x.floors.push(it.floor);
     by.set(v.plan.floorPlanId, x);
   }
-  const top = [...by.values()].sort((a, b) => (spacious ? b.area - a.area : b.n - a.n) || b.n - a.n).slice(0, 6);
-  return top
-    .map(
+  const all = [...by.values()].sort((a, b) => (spacious ? b.area - a.area : b.n - a.n) || b.n - a.n);
+  const more = all.length - PLANS_SHOWN;
+  return {
+    items: all.slice(0, PLANS_SHOWN).map(
       (p) =>
         // «·» не начинает строку ([sep-lead] 320–390); перед «—» — то же в CatalogBlocks (после типографа)
         `${glue(p.title)}\u00a0— ${pl(p.n, FLAT)}${p.floors.length > 1 ? `, этажи ${span(Math.min(...p.floors), Math.max(...p.floors))}` : `, этаж ${p.floors[0]}`}`,
-    )
-    .join('; ');
+    ),
+    ...(more > 0 ? { more: `ещё ${pl(more, FORMS.layout)} — ${rest}` } : {}),
+  };
+}
+
+/** Список планировок B19 под абзацем `after` (индекс в paragraphs) */
+export interface PlansList {
+  items: string[];
+  /** «ещё 8 планировок — в фильтре выше» */
+  more?: string;
 }
 
 export interface CatalogText {
   title: string;
   paragraphs: string[];
+  /** Планировки списком — после абзаца с индексом `after` */
+  plans?: PlansList & { after: number };
 }
 
 /** B19 страницы ЖК (T04, T05): free — свободные лоты пресета; filter — есть фильтр (не малый остаток) */
@@ -158,19 +172,23 @@ export function zhkText(
   if (typeLabel) {
     // T05: своё у выборки — площади комнат, этажи и сроки, планировки; место, корпуса, отделка — в тексте T04
     const rooms = roomsLine(s);
+    const lead = [
+      `${pl(free.length, FLAT)} площадью ${s.area}${rooms ? `: ${rooms}` : ''}.`,
+      ...(o.types && s.types ? [`По типам — ${s.types}.`] : []),
+      // «готовые — в сданных домах» у сданного ЖК — слова T04, у выборки — только этажи
+      `Этажи — ${s.floors}${s.ready && !free.every((it) => it.built) ? `; ${s.ready}` : ''}.`,
+    ];
     return {
       // без имени ЖК и «что в продаже»: эти слова — у H1 и текста T04, выборки ЖК отличались бы одним числом
       title: `${typeLabel}: планировки и этажи`,
       paragraphs: [
-        `${pl(free.length, FLAT)} площадью ${s.area}${rooms ? `: ${rooms}` : ''}.`,
-        ...(o.types && s.types ? [`По типам — ${s.types}.`] : []),
-        // «готовые — в сданных домах» у сданного ЖК — слова T04, у выборки — только этажи
-        `Этажи — ${s.floors}${s.ready && !free.every((it) => it.built) ? `; ${s.ready}` : ''}.`,
-        `В выдаче ${pl(s.plans, FORMS.layout)}${s.euro ? `, из них ${pl(s.euro, FLAT)} в евроформате — с кухней-гостиной` : ''}: ${plansText(free, false, o.spacious)}.`,
+        ...lead,
+        `В выдаче ${pl(s.plans, FORMS.layout)}${s.euro ? `, из них ${pl(s.euro, FLAT)} в евроформате — с кухней-гостиной` : ''}; ${o.spacious ? 'по площади, от большей' : 'чаще всего'}:`,
         ...(s.views ? [`Вид из окон — оценка по рельефу: ${s.views}.`] : []),
         ...(s.feats ? [`Среди свободных — ${s.feats}.`] : []),
         ...(filter ? [HOW] : []),
       ],
+      plans: { after: lead.length, ...plansList(free, filter ? 'в фильтре выше' : 'в списке выше', false, o.spacious) },
     };
   }
   return {
@@ -178,12 +196,14 @@ export function zhkText(
     paragraphs: [
       `«${z.name}» ${z.seo.place.prep} — ${place}, ${z.km} км от МКАД. Сейчас в продаже ${pl(free.length, FLAT)} площадью ${s.area}: ${s.types}.`,
       `${what[0]?.toUpperCase()}${what.slice(1)} — в ${pl(korpus.length, ['корпусе', 'корпусах', 'корпусах'])} высотой ${list(heights.map(String))} этажей, на этажах ${s.floors}; ${s.ready}. Отделка — ${FINISH_LABELS[z.finish].toLowerCase()}, потолки ${ceiling} м.`,
-      // малый остаток: все лоты — в группах над текстом, список планировок повторил бы их и тексты выборок ЖК
-      `В выдаче ${pl(s.plans, FORMS.layout)}${s.euro ? `, из них ${pl(s.euro, FLAT)} в евроформате — с кухней-гостиной` : ''}${filter ? `: ${plansText(free)}` : ''}.`,
+      // малый остаток — тоже со списком: группы выше — карточки по спальням, список — планировки с числом и этажами
+      // (у sg и sl без него было 121–125 слов при норме ≥ 150, ревью r3 spec P2-6)
+      `В выдаче ${pl(s.plans, FORMS.layout)}${s.euro ? `, из них ${pl(s.euro, FLAT)} в евроформате — с кухней-гостиной` : ''}; чаще всего:`,
       ...(s.views ? [`Вид из окон — оценка по рельефу: ${s.views}.`] : []),
       ...(s.feats ? [`Среди свободных — ${s.feats}.`] : []),
       ...(filter ? [HOW] : []),
     ],
+    plans: { after: 2, ...plansList(free, filter ? 'в фильтре выше' : 'в списке выше') },
   };
 }
 
@@ -205,16 +225,20 @@ export function portfolioText(
   if (typeLabel) {
     // T16: строки ЖК — в таблице «Сравнение ЖК» этой же страницы; в тексте — площади комнат и планировки подборки
     const rooms = roomsLine(s);
+    const lead = [
+      `Сейчас в продаже ${pl(free.length, FLAT)} площадью ${s.area} в ${pl(per.length, ['жилом комплексе', 'жилых комплексах', 'жилых комплексах'])} в Подмосковье${rooms ? `; ${rooms}` : ''}. Этажи — ${s.floors}${s.ready ? `; ${s.ready}` : ''}.`,
+      ...(o.types && s.types ? [`По типам — ${s.types}.`] : []),
+    ];
     return {
       title: `${typeLabel}: где и сколько`,
       paragraphs: [
-        `Сейчас в продаже ${pl(free.length, FLAT)} площадью ${s.area} в ${pl(per.length, ['жилом комплексе', 'жилых комплексах', 'жилых комплексах'])} в Подмосковье${rooms ? `; ${rooms}` : ''}. Этажи — ${s.floors}${s.ready ? `; ${s.ready}` : ''}.`,
-        ...(o.types && s.types ? [`По типам — ${s.types}.`] : []),
-        `Всего в выдаче ${pl(s.plans, FORMS.layout)}${s.euro ? `, ${pl(s.euro, FLAT)} — в евроформате` : ''}; ${o.spacious ? 'по площади, от большей:' : 'чаще всего встречаются'} ${plansText(free, true, o.spacious)}.`,
+        ...lead,
+        `Всего в выдаче ${pl(s.plans, FORMS.layout)}${s.euro ? `, ${pl(s.euro, FLAT)} — в евроформате` : ''}; ${o.spacious ? 'по площади, от большей' : 'чаще всего встречаются'}:`,
         ...(s.views ? [`Вид из окон — оценка по рельефу: ${s.views}.`] : []),
         ...(s.feats ? [`Среди свободных — ${s.feats}.`] : []),
         HOW,
       ],
+      plans: { after: lead.length, ...plansList(free, 'в фильтре выше', true, o.spacious) },
     };
   }
   return {

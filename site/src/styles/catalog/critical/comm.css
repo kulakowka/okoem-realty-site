@@ -1,0 +1,185 @@
+/* Критический CSS T25 «Коммерческая недвижимость» (20 §20.18; 60 §60.7 — <zone>/critical/<шаблон>.css, инлайн только
+   этой страницы): сводка по ЖК, Dz под ней, таблица помещений (вид — .cat-table кита выдачи в catalog.css) и её
+   карточки < 64em. Был в catalog.css и грузился на всех T04–T10, T15, T16 (ревью r3 perf P2-3). */
+@layer reset, tokens, base, layout, components, utilities;
+@layer components {
+  /* первый блок после Text hero — без полного отступа секции: hero уже дал воздух */
+  .comm {
+    padding-block-start: var(--space-4);
+  }
+  /* сводка (2–4 ЖК): auto-fit — карточки делят ряд, пустых колонок нет */
+  .comm__sum {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .comm__zk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-2);
+    block-size: 100%;
+    padding: var(--space-6);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    box-shadow: inset 0 4px 0 var(--zhk-line);
+  }
+  .comm__zk > * {
+    margin: 0;
+  }
+  /* Dz — под сводкой, таблица — под ним (20 §20.18) */
+  .comm .comm__legal {
+    margin-block: var(--space-4) var(--space-8);
+  }
+  /* имена ЖК — антиквой (30 §30.1 п. 4: «SS4 — имена ЖК, крупные цифры»; ревью r2 design P2-9): сводка читается
+     витриной, а не админ-таблицей */
+  .comm__zk-h {
+    font: 400 var(--fs-price) / var(--lh-price) var(--font-serif);
+    letter-spacing: -0.005em;
+  }
+  .comm__zk-h a {
+    color: inherit;
+    text-decoration: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .comm__zk-h a:hover {
+      text-decoration: underline;
+    }
+  }
+  /* < 600 — заголовки не крупнее H1 (LCP — h1 или Dz, D113; ревью r2 spec P2-7) */
+  @media (width < 37.5em) {
+    .comm__zk-h {
+      font-size: 1.25rem;
+      line-height: 1.5rem;
+    }
+    .comm .cat-sec__h {
+      margin-block-end: var(--space-4);
+      font: 600 1rem/1.5rem var(--font-sans);
+    }
+  }
+  .comm__zk-n {
+    color: var(--color-text-muted);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .comm__zk-p {
+    font: 600 var(--fs-price) / var(--lh-price) var(--font-sans);
+  }
+  .comm__table :is(th, td) {
+    vertical-align: middle;
+  }
+  .comm__u,
+  .comm__use {
+    display: block;
+  }
+  .comm__use {
+    color: var(--color-text-muted);
+    font-weight: 400;
+  }
+  .comm__price {
+    font-weight: 600;
+  }
+  /* строка ЖК во всю ширину таблицы: липнет подпись, а не ячейка (иначе она шириной с таблицу); отделена отступом и
+     кеглем — тёмных линий-разделителей нет (30 §30.1 п. 1, ревью r3 design P2-9) */
+  .cat-table tbody .comm__g th {
+    position: static;
+  }
+  .comm__g th > span {
+    position: sticky;
+    inset-inline-start: var(--space-3);
+  }
+  .cat-table .comm__g th {
+    block-size: 56px;
+    padding-block: var(--space-6) var(--space-2);
+    color: var(--ink-900);
+    font: 600 1rem/1.5rem var(--font-sans);
+  }
+  /* ≥ 64em — таблица: «Обсудить →» Tertiary в строке, строка подсвечивается под курсором; 64–90em десять столбцов
+     шире контейнера — действие липнет справа, заявка без прокрутки вбок (ревью r1 design P2-8) */
+  @media (width >= 64em) {
+    .comm__table :is(.comm__act, thead th:last-child) {
+      position: sticky;
+      inset-inline-end: 0;
+      z-index: 1;
+      background: var(--color-bg);
+    }
+    .comm__go {
+      font-size: 0.875rem;
+    }
+  }
+  @media (width >= 64em) and (hover: hover) and (pointer: fine) {
+    .comm__table tbody tr:not(.comm__g):hover > * {
+      background: var(--chalk-50);
+    }
+  }
+  /* < 64em — строка-карточка (вид — .cat-table--cards): «Обсудить» — Secondary, единицы и подписи — CSS */
+  @media (width < 64em) {
+    .cat-table--cards .comm__act {
+      flex: none;
+      order: 2;
+      align-self: center;
+    }
+    .cat-table--cards .comm__go {
+      --btn-bg: var(--chalk-0);
+      --btn-bd: var(--ink-900);
+      padding-inline: 20px;
+      text-decoration: none;
+    }
+    .cat-table--cards .comm__go svg {
+      display: none;
+    }
+    .cat-table--cards .comm__x {
+      order: 5;
+    }
+    .cat-table--cards .comm__st {
+      flex: 1 0 100%;
+      order: 6;
+    }
+    .comm__price::after {
+      content: '\00a0₽ с\00a0НДС';
+      font-weight: 400;
+    }
+    .comm__a::after {
+      content: '\00a0м² ·';
+    }
+    .comm__ppm::after {
+      content: '\00a0₽/м² ·';
+    }
+    .comm__ceil::before {
+      content: 'потолок\00a0';
+    }
+    .comm__ceil::after {
+      content: '\00a0м ·';
+    }
+    .comm__in::before {
+      content: 'вход ';
+    }
+    .comm__in::after,
+    .comm__wet::after {
+      content: ' ·';
+    }
+    .comm__wet::before {
+      content: 'мокрая точка ';
+    }
+    .comm__kw::after {
+      content: '\00a0кВт';
+    }
+    .cat-table--cards tbody .comm__g th {
+      padding-block: var(--space-7) var(--space-1);
+      border: 0;
+    }
+  }
+  @media (width >= 37.5em) and (width < 64em) {
+    .cat-table--cards .comm__g {
+      grid-column: 1 / -1;
+    }
+  }
+  @media print {
+    .comm__table td:last-child {
+      display: none;
+    }
+  }
+}

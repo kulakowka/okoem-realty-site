@@ -1,7 +1,9 @@
 ---
 // Блок T25 «Помещения в продаже» (20 §20.18, 30 §30.9.3, D24): сводка по ЖК («{n} помещений · {м²} · от X с НДС»)
 // → таблица по ЖК (tbody на ЖК, внутри — по цене), столбцы — порядок 20 §20.18: № и корпус, назначение · м² · потолок ·
-// вход · мокрая точка · кВт · цена с НДС · ₽/м² · статус · [Обсудить] → #zayavka {unit} → Dz ЖК + Dp (ревью r2 spec P2-8).
+// вход · мокрая точка · кВт · цена с НДС · ₽/м² · статус · «Обсудить →» → #zayavka {unit} · Dp; Dz ЖК — под сводкой
+// (20 §20.18, ревью r3 design P2-12). В строке таблицы ≥ 64em — Tertiary со стрелкой и подсветка строки, в карточке
+// < 64em — вид Secondary (колонка из 19 Secondary выглядела админкой).
 // Цена и ₽/м² — [data-price][data-queue], счётчик — [data-count][data-queue]: Dz тех же очередей — в этой же section.
 // < 64em строки — карточки (№ и назначение · [Обсудить] · цена с НДС · м² · ₽/м² · остальное с подписями CSS, 37.5–64em
 // — по две в ряд; порядок карточки — order в CSS): ни обреза чисел, ни заявки в 10-м столбце за прокруткой (ревью r1
@@ -15,6 +17,7 @@ import { tp } from '~/lib/typograf';
 import { ZHK_ORDER } from '../layout/chrome-data';
 import Disclaimer from '../ui/Disclaimer.astro';
 import QueueDz from './QueueDz.astro';
+import Icon from '../ui/Icon.astro';
 import type { PremisesView } from '~/types/catalog';
 
 const all = premisesOf();
@@ -60,6 +63,12 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
         </li>
       ))}
     </ul>
+    {/* Dz — сразу под сводкой (20 §20.18 «сводка по ЖК + Dz · <table>»): на 390 цены сводки не в 2 500 px от Dz */}
+    <div class="cat-sec__legal comm__legal">
+      {groups.map((g) => (
+        <QueueDz zhk={g.id} />
+      ))}
+    </div>
 
     {/* < 64em строки — карточки, прокрутки нет; ≥ 64em прокрутка вбок (если не влезла) идёт фокусом по [Обсудить] —
         без role="region" и tabindex: <section> вместо div увёл бы цены из блока с Dz ([legal-zhk]), а div[role=region] —
@@ -116,13 +125,14 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
                 <td class="comm__x comm__st" set:text={p.status === 'reserved' ? 'Забронировано' : 'Свободно'} />
                 <td class="comm__act">
                   <a
-                    class="btn btn--secondary"
+                    class="btn btn--tertiary comm__go"
                     href="#zayavka"
                     data-place="kommerciya"
                     data-ctx={ctx(p)}
                     aria-label={tp(`Обсудить помещение ${unit(p)}, ЖК «${p.zhk.name}»`)}
                   >
                     Обсудить
+                    <Icon name="arrow-right" />
                   </a>
                 </td>
               </tr>
@@ -132,9 +142,6 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
       </table>
     </div>
     <div class="cat-sec__legal">
-      {groups.map((g) => (
-        <QueueDz zhk={g.id} />
-      ))}
       <Disclaimer kind="price" variant="short" />
     </div>
   </div>

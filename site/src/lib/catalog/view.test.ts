@@ -5,9 +5,12 @@ import { clientCatalog } from '../../../scripts/catalog/client-json.ts';
 import { lotView, zhkView } from './indexes.ts';
 import { loadCatalog } from './load.ts';
 import { badgesFor, lotSlots, slotLotOf } from './status.ts';
-import { rowBadges, rowCard, type CardCfg } from '../../components/catalog/cards.ts';
+import { FINISH_OPTION, rowBadges, rowCard, type CardCfg } from '../../components/catalog/cards.ts';
+import { cardOf } from '../../components/catalog/card.ts';
+import { HREFS } from '../../components/catalog/page.ts';
+import type { FinishId } from '../../types/catalog.ts';
 import * as data from '../../types/catalog.ts';
-import { FEATURES, FINISH_IDS, PROJECT_IDS, VIEW_IDS, FEATURE_BIT, VIEW_BIT, decode, glue } from './view.ts';
+import { FEATURES, FINISH_IDS, PROJECT_IDS, VIEW_IDS, FEATURE_BIT, VIEW_BIT, decode, finishMask, glue } from './view.ts';
 import { fixHyphens } from '../../../scripts/postbuild.mjs';
 
 const cat = loadCatalog(legendAt(ANCHOR));
@@ -67,8 +70,25 @@ describe('карточка строки = SSR', () => {
       expect(rowBadges(c, it, fb), it.id).toEqual(ssr);
     }
   });
+  it('«Отделка — опция» при фильтре отделки (20 §20.4, §20.8.2): клиент = cardOf SSR, текст = слот finish', () => {
+    let n = 0;
+    for (const finish of [['final'], ['final', 'design'], ['prefinish']] as FinishId[][]) {
+      const fm = finishMask(finish);
+      for (const it of items) {
+        const v = lotView(it.id, cat);
+        const ssr = cardOf(v, finish).badges.map(({ kind, text }) => ({ kind, text }));
+        expect(rowBadges(c, it, fb, fm), `${it.id} ${finish}`).toEqual(ssr);
+        if (ssr.some((b) => b.text === FINISH_OPTION)) {
+          n++;
+          expect(lotSlots(slotLotOf(v)).finish).toBe(FINISH_OPTION);
+          expect(finish).not.toContain(v.finish);
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(200); // ТЗ с предчистовой и СЛ без отделки при finish=final (ревью r3 spec P1-3)
+  });
   it('слоты rowCard = lotSlots(slotLotOf(LotView))', () => {
-    for (const it of items) expect(rowCard(c, it, fb).slots, it.id).toEqual(lotSlots(slotLotOf(lotView(it.id, cat))));
+    for (const it of items) expect(rowCard(c, it, { fb, h: HREFS }).slots, it.id).toEqual(lotSlots(slotLotOf(lotView(it.id, cat))));
   });
 });
 

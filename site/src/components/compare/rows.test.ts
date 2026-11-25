@@ -6,7 +6,11 @@ import { lotView } from '~/lib/catalog/indexes';
 import { lotSlots, slotLotOf } from '~/lib/catalog/status';
 import { area, formatNumber } from '~/lib/format';
 import type { ClientCatalog } from '~/types/catalog';
-import { cmpData, columns, outdoorText, rows } from './rows';
+import { cmpData, columns as cols0, outdoorText, rows as rows0 } from './rows';
+import { HREFS } from '../catalog/page';
+
+const columns = (c: ClientCatalog, idx: readonly number[]) => cols0(c, idx, HREFS);
+const rows = (c: ClientCatalog, dd: Parameters<typeof rows0>[1], idx: readonly number[]) => rows0(c, dd, idx, HREFS);
 
 const c = raw as unknown as ClientCatalog;
 const d = cmpData(c, (id) => lotView(id));

@@ -1,17 +1,20 @@
 // Вид сравнения <fav-list mode="cmp"> (20 §20.21, 30 §30.9.3; ставит compare.ts): cmp.v1 (≤ 4) → <table>: колонка
 // признаков, шапка — план 96, название, цена, ✕ (sticky, высота → --sticky-extra); «Только различия» прячет
-// одинаковые строки и выделяет разные. < 37.5em — две колонки, лоты выбирают два <select>. Нет в JSON — строка
-// «больше не продаётся».
+// одинаковые строки, а в обычном виде выделяет подписи строк с различием. < 37.5em — две колонки, лоты выбирают два
+// <select>. Нет в JSON — строка «… · ЖК — больше не продаётся» и «Планировки ЖК «…»» (T06). Есть отметки — оболочка
+// зовёт start() этого модуля сразу, пусто — compare.ts.
 import { load, type Loaded } from './data';
 import { buildingOf, glue } from '~/lib/catalog/view';
 import { pruneDz } from './dz-live';
 import { cmp, onStore } from './store';
-import { lotLabel, tabs } from './shared';
+import { lotLabel, snapLabel, t29, tabs } from './shared';
 import { columns, rows, type CmpData } from '../compare/rows';
+import { fill, type Hrefs } from './cards';
 
 interface Cfg {
   q: Record<string, string>;
   d: CmpData;
+  h: Hrefs;
 }
 const $ = <T extends Element = HTMLElement>(root: ParentNode, sel: string) => root.querySelector<T>(sel) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
@@ -75,7 +78,14 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
         .filter((id) => !index.has(id))
         .map((id) => {
           const li = tplGone.content.firstElementChild?.cloneNode(true) as HTMLLIElement;
-          $(li, '.fav__g-t').textContent = lotLabel(id);
+          // как строка избранного: ЖК в подписи, ссылка — планировки ЖК (T06), а не общий каталог (ревью r3 spec P2-4)
+          const zk = d.c.dict.zk.find((z) => z[0] === id.slice(0, 2));
+          $(li, '.fav__g-t').textContent = snapLabel(id, d.c).replace(' · ', '\u00a0· ');
+          const a = $<HTMLAnchorElement>(li, '.fav__g-a');
+          if (zk) {
+            a.href = fill(cfg.h.ps, { z: zk[1] });
+            a.textContent = `Планировки ЖК «${zk[3]}»`;
+          } else a.remove();
           const b = $<HTMLButtonElement>(li, '.fav__x');
           b.value = id;
           b.setAttribute('aria-label', `Убрать из сравнения: ${lotLabel(id).toLowerCase()}`);
@@ -111,14 +121,14 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
         );
       });
     const idx = shownIds.map((id) => index.get(id) ?? 0);
-    const cols = columns(d.c, idx);
+    const cols = columns(d.c, idx, cfg.h);
     const tr = el('tr');
     const corner = el('td', 'cmp__corner');
     tr.append(corner, ...cols.map(head));
     const thead = el('thead');
     thead.append(tr);
     const tbody = el('tbody');
-    for (const r of rows(d.c, cfg.d, idx)) {
+    for (const r of rows(d.c, cfg.d, idx, cfg.h)) {
       const row = el('tr', r.same && idx.length > 1 ? 'cmp__r cmp__r--same' : 'cmp__r');
       const th = el('th', undefined, r.label);
       th.scope = 'row';
@@ -196,3 +206,6 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
   addEventListener('pageshow', (e) => e.persisted && render());
   void fetchData(); // счётчики вкладок и «Пусто» — до загрузки этого модуля (shared.ts t29)
 }
+
+/** Старт <fav-list mode="cmp"> с отметками (оболочка зовёт его вместо compare.ts) */
+export const start = (root: HTMLElement) => t29(root, cmp, 'cmp.v1', false, () => Promise.resolve({ mount }));

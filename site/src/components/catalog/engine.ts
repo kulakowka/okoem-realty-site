@@ -8,7 +8,6 @@
 import { afterPaint, load, yieldToMain, type Loaded } from './data';
 import { ordered, select, state, type FilterState, type Group } from '~/lib/catalog/filter';
 import type { LandingRef } from '~/lib/catalog/url-state';
-import { pluralForm } from '~/lib/plural';
 import type { Item } from '~/lib/catalog/view';
 import type { ProjectId } from '~/types/catalog';
 import type { CardCfg } from './cards';
@@ -25,7 +24,7 @@ export interface Config extends CardCfg {
   pa: string;
   /** Опубликованные посадочные области с пресетами — уход с пресета */
   l: LandingRef[];
-  /** Круг ЖК T15 без фильтров (D91 п. 4) */
+  /** Круг ЖК T15 — сортировка «По проектам» (D91 п. 4, D139 п. 2) */
   rr: ProjectId[] | null;
   /** Порядок SSR-выдачи (индексы строк JSON) — «Показать ещё» без движка (more.ts) */
   o: number[];
@@ -72,6 +71,13 @@ export interface Ctx {
 export const PAGE = 24;
 const FLATS = ['квартира', 'квартиры', 'квартир'] as const;
 const HOUSES = ['таунхаус', 'таунхауса', 'таунхаусов'] as const;
+/**
+ * Форма слова к целому n — правила русского языка браузера (= pluralForm() core на целых, тест engine.test): без чанка
+ * plural, который движок делил бы с квизом convert
+ */
+const PR = new Intl.PluralRules('ru');
+export const plural = (n: number, forms: readonly [string, string, string]) =>
+  forms[({ one: 0, few: 1 } as Record<string, number>)[PR.select(n)] ?? 2];
 /** «Показано» из history.state (возврат «лот → назад», bfcache): не меньше страницы */
 export const shownOf = (st: unknown) => Math.max(PAGE, Number((st as { shown?: unknown } | null)?.shown) || PAGE);
 
@@ -107,9 +113,9 @@ export function start(root: LotFilter) {
     rendered: path,
     form: null,
     u: null,
-    flats: (n) => `${n} ${pluralForm(n, forms)}`,
+    flats: (n) => `${n} ${plural(n, forms)}`,
     scope: () => (c.data ? (cfg.z ? c.data.items.filter((it) => it.zhk === cfg.z) : c.data.items) : []),
-    results: () => (c.data ? ordered(select(c.scope(), c.s, c.data.promos), c.pristine() ? cfg.rr : null, PAGE / 4) : []),
+    results: () => (c.data ? ordered(select(c.scope(), c.s, c.data.promos), c.s.sort === 'proj' ? cfg.rr : null, PAGE / 4) : []),
     url: () => {
       const q = c.u?.search(c.s, pc);
       return q ? `${path}?${q}` : path;
@@ -125,10 +131,18 @@ export function start(root: LotFilter) {
       void loadCards();
     },
   };
-  // состояние из URL: перенос фильтра ссылкой (data-carry) frame core пишет в query — заход с «?» (html.q)
+  // состояние из URL: перенос фильтра ссылкой (data-carry) frame core пишет в query — заход с «?» (html.q). Query против
+  // пресета посадочной (/kvartiry/2-komnatnye/?rooms=3) — на посадочную нового значения, как при смене пресета вводом:
+  // H1 «2-комнатные» над трёхкомнатными не показываем (20 §20.8.3, ревью r3 spec P2-5)
+  let leaving = false; // уход на посадочную: выдачу не перерисовываем
   const fromUrl = location.search
     ? url().then((u) => {
         c.s = u.fromSearch(location.search, pc);
+        const to = away();
+        if (to) {
+          leaving = true;
+          return location.replace(to);
+        }
         c.form?.write();
       })
     : null;
@@ -164,7 +178,9 @@ export function start(root: LotFilter) {
       c.param('catalog_filter', { q: c.u?.search(c.s, pc) });
     }
     if (focus) {
-      await yieldToMain(); // фокус и прокрутка — следующим кадром после рендера (LoAF)
+      // фокус и прокрутка — кадром после отрисовки выдачи: раскладку новых карточек уже посчитал кадр, а не
+      // принудительное чтение в нём же (LoAF «Показать N» 60–70 → два кадра, ревью r3 perf P1-2)
+      await afterPaint();
       found.focus({ preventScroll: true });
       found.scrollIntoView({ block: 'start' });
     }
@@ -312,6 +328,7 @@ export function start(root: LotFilter) {
     try {
       c.data = await load(again, root.res);
       await fromUrl;
+      if (leaving) return;
       if (urlMod) await urlMod; // ввод до данных (сортировка, шторка) уже в c.s — сравнить URL можно только с url-state
       lock(false);
       // SSR-выдача уже та (в т. ч. после «Ещё» без движка) — не перерисовываем

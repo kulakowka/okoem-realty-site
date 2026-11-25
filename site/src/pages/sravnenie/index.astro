@@ -4,6 +4,7 @@
 // потолки — их нет в JSON).
 // Бар `default`; запись на показ — диалог `viewing` с context.compare. Эталон LH — фикстура cmp-2 (templates.json).
 import '~/styles/catalog/critical/listing.css';
+import '~/styles/catalog/critical/fav.css';
 import catalogCss from '~/styles/catalog/catalog.css?url';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
@@ -22,7 +23,7 @@ const cfg = cardConfig();
 const queues = queueOrder(Object.values(cfg.q));
 const first = ITEMS[0];
 if (!first) throw new Error('[T29] каталог пуст');
-const json = JSON.stringify({ q: cfg.q, d: cmpData(CATALOG, viewOf), j: CATALOG_URL });
+const json = JSON.stringify({ q: cfg.q, d: cmpData(CATALOG, viewOf), h: cfg.h, j: CATALOG_URL });
 ---
 
 <Base page="ui" barProfile="default" leadForms={['viewing']}>

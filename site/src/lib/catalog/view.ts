@@ -129,6 +129,14 @@ export const FINISH_BIT: Readonly<Record<FinishId, number>> = Object.fromEntries
   number
 >;
 
+/** Маска значений фильтра отделки (биты FINISH_IDS) */
+export const finishMask = (f: readonly FinishId[]) => f.reduce((m, x) => m | (1 << FINISH_BIT[x]), 0);
+/**
+ * Лот в выдаче с фильтром отделки — только опцией (20 §20.8.2: `finish=final` пускает лоты, где чистовая — опция): его
+ * своя отделка вне фильтра. Тогда на карточке — бейдж «Отделка — опция» (20 §20.4)
+ */
+export const byOption = (fin: number, mask: number) => mask !== 0 && ((1 << fin) & mask) === 0;
+
 /**
  * Строка карточки и сравнения (30 §30.9.2): «·» не начинает строку (320–390) — неразрывный пробел перед разделителем;
  * неразрывный дефис «2‑комнатная» — обычный дефис + U+2060 (word joiner, как типограф core): в заголовке-ссылке

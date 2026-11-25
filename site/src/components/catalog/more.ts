@@ -3,7 +3,8 @@
 // только JSON и карточки (§7.3 Ж). Пачка ≤ 24 узла за кадр, «Показано» — в history.state (тот же ключ, что у движка:
 // он продолжит с этого места). Возврат «лот → назад» без bfcache — дорисовка до «Показано» из history.state.
 import { load, yieldToMain } from './data';
-import { cardNode, keepY, listIds, type CardCfg } from './cards';
+import { cardNode, type CardCfg } from './cards';
+import { focusFirst, keepY, markY, pressedIds, restoreY } from './back';
 import type { LotFilter } from './islands/lot-filter';
 
 interface Cfg extends CardCfg {
@@ -38,10 +39,9 @@ async function step(root: LotFilter, upto?: number) {
   const from = list.querySelectorAll('.cat-results__li').length;
   const shown = nextShown(from + quiz, upto);
   const to = Math.min(n, shown - quiz);
-  const pressed = { fav: listIds('fav.v1'), cmp: listIds('cmp.v1') };
-  // возврат без bfcache: позиция до дорисовки — её сравнит restoreY (чанк только на этом пути)
-  const back = upto ? await import('./back') : null;
-  const before = back?.markY();
+  const pressed = pressedIds();
+  // возврат без bfcache: позиция до дорисовки — её сравнит restoreY
+  const before = upto ? markY() : null;
   for (let k = from; k < to; k += PAGE) {
     if (k > from) await yieldToMain();
     const frag = document.createDocumentFragment();
@@ -59,14 +59,8 @@ async function step(root: LotFilter, upto?: number) {
   (box.querySelector('.cat-more__n') as HTMLElement).textContent = `Показано ${to} из ${n}`;
   history.replaceState({ ...(history.state as object), shown }, '');
   keepY();
-  if (back && before) back.restoreY(before);
+  if (before) restoreY(before);
   // клик «Ещё» (не дорисовка возврата): фокус — на первую новую карточку, как у движка (ревью r2 design P2-7)
-  else if (!upto) {
-    const li = list.querySelectorAll<HTMLElement>('.cat-results__li')[from];
-    if (li) {
-      li.tabIndex = -1;
-      li.focus({ preventScroll: true });
-    }
-  }
+  else if (!upto) focusFirst(list, from);
   root.dispatchEvent(new Event('lot-filter:render'));
 }

@@ -75,7 +75,8 @@ export function fromQuery(q: Query, base: FilterState = state()): FilterState {
   if (q.levels) s.levels = nums(q.levels);
   if (q.status === 'reserved') s.reserved = true;
   if (q.promo) s.promo = q.promo;
-  if (q.sort && (SORTS as readonly string[]).includes(q.sort)) s.sort = q.sort as Sort;
+  // «По проектам» — только умолчание T15, параметром не бывает
+  if (q.sort && q.sort !== 'proj' && (SORTS as readonly string[]).includes(q.sort)) s.sort = q.sort as Sort;
   return s;
 }
 

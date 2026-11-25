@@ -6,10 +6,11 @@
 // Группа флажков — имя `{ключ}[]` (одно имя на группу, html-validate form-dup-name); submit — «Показать» низа шторки
 // (`form=`, Enter в поле). Группу поповера ≥ 64em desk.ts узнаёт по id легенды `{id}-{ключ}`. Сортировка в шторке — только при узкой
 // полосе (< 24.375em: рядом с числом найденного длинный пункт сортировки не помещается, 20 §20.8.1).
-import { SORTS, SORT_LABELS } from '~/lib/catalog/filter';
+import { SORT_LABELS, sortsOf } from '~/lib/catalog/filter';
 import type { CatalogModel } from './page';
 import { FEATURE_LABELS, FINISH_LABELS, TOP_FEATURES, VIEW_LABELS } from './labels';
 import { formatNumber, mln } from '~/lib/format';
+import { tp } from '~/lib/typograf';
 import { zhkById } from '../layout/chrome-data';
 import Icon from '../ui/Icon.astro';
 import type { ProjectId } from '~/types/catalog';
@@ -81,7 +82,7 @@ if (o.promo.length)
     title: 'Акция',
     chips: o.promo.map((p) => {
       const title = m.promos.find((x) => x.id === p)?.title ?? p;
-      return chip('promo', p, title, by.promo.get(p) ?? 0, s.promo === p);
+      return chip('promo', p, tp(title), by.promo.get(p) ?? 0, s.promo === p); // «в» не висит в конце строки
     }),
   });
 const ph = (n: number) => mln(n);
@@ -101,7 +102,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
     </legend>
     <span class="field__select">
       <select class="field__input" name="sort" aria-labelledby={`${id}-sort`}>
-        {SORTS.map((v) => (
+        {sortsOf(m.t).map((v) => (
           <option value={v} selected={v === m.sort}>
             {SORT_LABELS[v]}
           </option>

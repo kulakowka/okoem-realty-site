@@ -7,14 +7,15 @@ import { activeOffers, lotView } from '~/lib/catalog/indexes';
 import { counts, options, type Counts, type Options } from '~/lib/catalog/facets';
 import { compile, ordered, select, state, test, type FilterState, type Sort } from '~/lib/catalog/filter';
 import { presetOf } from '~/lib/catalog/url-state';
-import { decode, type Item } from '~/lib/catalog/view';
+import { decode, finishMask, type Item } from '~/lib/catalog/view';
 import { FINISH_IDS, type ClientCatalog, type LotView, type ProjectId, type ZhkView } from '~/types/catalog';
 import { facetLabel, ifPublished, pageCtx, pubOf, published } from '~/lib/published';
 import { url, type Tip } from '~/lib/routes';
 import { ZHK_ORDER, queuesOf, zhkById } from '../layout/chrome-data';
-import { pluralForm, FORMS } from '~/lib/plural';
+import { pluralForm, FORMS, type PluralForms } from '~/lib/plural';
 import { viewIcons } from './card';
 import type { CardCfg } from './cards';
+import type { Hrefs } from './slots';
 
 export const CATALOG = raw as unknown as ClientCatalog;
 export const ITEMS = decode(CATALOG);
@@ -103,6 +104,17 @@ export const queueOrder = (ids: Iterable<string>) => {
   return QUEUE_ORDER.filter((id) => set.has(id));
 };
 
+/**
+ * Счётчик группы малого остаток в тех же единицах, что hero («13 в продаже» — свободные): «5 квартир, 2 в брони»,
+ * только бронь — «2 квартиры в брони» (ревью r3 spec P2-2)
+ */
+export function groupCount(lots: readonly Pick<LotView, 'status'>[], forms: PluralForms): string {
+  const res = lots.filter((l) => l.status === 'reserved').length;
+  const free = lots.length - res;
+  if (!free) return `${res} ${pluralForm(res, forms)} в брони`;
+  return `${free} ${pluralForm(free, forms)}${res ? `, ${res} в брони` : ''}`;
+}
+
 /** Малый остаток: группы по спальням (студии первыми), таунхаусы — последней группой; внутри — планировка, цена */
 function smallGroups(items: readonly Item[]): SmallGroup[] {
   const lots = items.map((it) => viewOf(it.id));
@@ -117,7 +129,7 @@ function smallGroups(items: readonly Item[]): SmallGroup[] {
     return {
       id: `spalni-${b}`,
       title: b === 0 ? 'Студии' : `${b} ${pluralForm(b, ['спальня', 'спальни', 'спален'])}`,
-      count: `${list.length} ${pluralForm(list.length, FORMS.apartment)}`,
+      count: groupCount(list, FORMS.apartment),
       lots: list,
     };
   });
@@ -125,19 +137,42 @@ function smallGroups(items: readonly Item[]): SmallGroup[] {
     groups.push({
       id: 'taunhausy',
       title: 'Таунхаусы',
-      count: `${th.length} ${pluralForm(th.length, FORMS.townhouse)}`,
+      count: groupCount(th, FORMS.townhouse),
       lots: th,
     });
   return groups;
 }
 
-/** Конфиг карточек клиента (cards.ts) по области: корпус → очередь, базовая отделка ЖК, иконки строки вида */
+/**
+ * Отделка, которая ничего не сужает (у каждого значения счётчик = выдаче: чистовая — опция у всех лотов, T04 tz), —
+ * группы нет (дух 20 §20.8.2 «пустые не выводим», ревью r3 design P2-11); выбранное значение группу держит. Срок и
+ * корпус у лота одни — их значения выдачу делят всегда
+ */
+export function narrow(o: Options, k: Counts, s: FilterState, found: number): Options {
+  const still = !s.finish.length && o.finish.every((f) => (k.by.finish.get(f) ?? 0) === found);
+  return still ? { ...o, finish: [] } : o;
+}
+
+/** Шаблон ссылки на лот: url.lot() с числами-метками корпуса и номера → `{k}`, `{n}` */
+const lotHref = (kind: 'apartment' | 'townhouse') =>
+  url.lot({ zhk: '{z}', kind, korpus: 7071, number: 8081 }).replace('7071', '{k}').replace('8081', '{n}');
+/** Шаблоны ссылок слотов клиента (slots.ts): url.* core с метками — объект url в клиент не едет */
+export const HREFS: Hrefs = {
+  a: lotHref('apartment'),
+  t: lotHref('townhouse'),
+  o: url.offer('{s}'),
+  p: url.plan({ zhk: '{z}', slug: '{s}' }),
+  ps: url.plans({ slug: '{z}' }),
+};
+
+/** Конфиг карточек клиента (cards.ts) по области: корпус → очередь, базовая отделка ЖК, иконки строки вида, ссылки */
 export function cardConfig(scope: readonly Item[] = ITEMS): CardCfg {
   const buildings = [...new Set(scope.map((it) => it.b))];
   return {
     q: Object.fromEntries(buildings.map((b) => [CATALOG.dict.b[b]?.[0], viewOf((scope.find((x) => x.b === b) as Item).id).queue.id])),
     fb: Object.fromEntries([...new Set(scope.map((it) => it.zhk))].map((z) => [z, FINISH_IDS.indexOf(zhkById(z)?.finish ?? 'none')])),
     vi: viewIcons(),
+    h: HREFS,
   };
 }
 
@@ -153,7 +188,8 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
   if ((t === 'T04' || t === 'T05') && !zhk) throw new Error(`[catalog] ${t} без ЖК`);
   const scope = zhk ? ITEMS.filter((it) => it.zhk === zhk.id) : ITEMS;
   const preset = o.facet ? presetOf(o.facet, CATALOG.fam) : {};
-  const sort: Sort = 'price-asc';
+  // T15 без параметра — «По проектам» (круг ЖК, D139 п. 2); посадочные и выдачи ЖК — по цене (D91 п. 4)
+  const sort: Sort = t === 'T15' ? 'proj' : 'price-asc';
   const s = state({ ...preset, sort });
   const found = select(scope, s, PROMOS);
   const saleTh = s.kind === 'townhouse' ? found : select(scope, { ...s, kind: 'townhouse' }, PROMOS);
@@ -161,7 +197,7 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
   // T05t /zhk/{zhk}/taunhausy/ — свой маршрут, не TIP (§4.1)
   const zpath = (z: ZhkView) => (o.facet === 'taunhausy' ? url.townhouses(z) : o.facet ? url.tip(z, o.facet as Tip) : url.catalog(z));
   const path = zhk ? zpath(zhk) : o.facet ? url.facet(o.facet) : url.kvartiry();
-  const round = t === 'T15' ? ZHK_ROUND : null;
+  const round = sort === 'proj' ? ZHK_ROUND : null;
   const first = ordered(found, round, PAGE / ZHK_ROUND.length)
     .slice(0, PAGE)
     .map((it) => viewOf(it.id));
@@ -185,11 +221,13 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
     l: o.facet ? landings.map(({ path: p, facet }) => ({ path: p, p: presetOf(facet, CATALOG.fam) })) : [],
     ...cardConfig(scope),
     ...(hideBadges.length ? { nb: hideBadges } : {}),
+    ...(s.finish.length ? { fm: finishMask(s.finish) } : {}),
     rr: round,
     j: CATALOG_URL,
     // порядок SSR-выдачи — «Показать ещё» без движка (more.ts)
     o: ordered(found, round, PAGE / ZHK_ROUND.length).map((it) => it.i),
   };
+  const facetCounts = counts(scope, s, PROMOS);
   const withReserved = select(scope, { ...s, reserved: true }, PROMOS);
   // ТХ области, которых нет в выдаче квартир (kind в форме — резерв, 20 §20.8.2): посадочная таунхаусов ЖК (T05t), если
   // опубликована, иначе — выдача ЖК (там ТХ — группой малого остатка); без межстраничного якоря вне §7.3 Д
@@ -213,8 +251,8 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
     found: found.length,
     first,
     small: small ? smallGroups(smallItems) : null,
-    options: options(scope, PROMOS, ZHK_ROUND),
-    counts: counts(scope, s, PROMOS),
+    options: narrow(options(scope, PROMOS, ZHK_ROUND), facetCounts, s, found.length),
+    counts: facetCounts,
     inSale: { flats: flats.length, townhouses: saleTh.length, min: found.length ? Math.min(...found.map((it) => it.price)) : null },
     queues: queueOrder(withReserved.map((it) => config.q[CATALOG.dict.b[it.b]?.[0] ?? ''] ?? '')),
     houses,

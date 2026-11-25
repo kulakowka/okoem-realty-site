@@ -36,3 +36,18 @@ describe('B19', () => {
     expect(t15.paragraphs.filter((p) => p.startsWith('«')).length).toBeGreaterThan(1);
   });
 });
+
+describe('B19: планировки списком', () => {
+  it('не больше пяти частых и «ещё N — в фильтре выше» (ревью r3 design P2-13); малый остаток — «в списке выше»', () => {
+    const z = zhkById('tz')!;
+    const t04 = zhkText(z, free(catalogPage('T04', { zhk: 'tz' })), undefined, true);
+    expect(t04.plans?.items.length).toBeLessThanOrEqual(5);
+    expect(t04.plans?.more).toMatch(/^ещё \d+ планиров\S+ — в фильтре выше$/);
+    expect(t04.paragraphs[t04.plans?.after ?? -1]).toMatch(/чаще всего:$/);
+    const sg = zhkById('sg')!;
+    const small = zhkText(sg, free(catalogPage('T04', { zhk: 'sg' })), undefined, false);
+    expect(small.plans?.items.length).toBeGreaterThan(0);
+    const words = [...small.paragraphs, ...(small.plans?.items ?? []), small.plans?.more ?? ''].join(' ').split(/\s+/).length;
+    expect(words).toBeGreaterThanOrEqual(150); // 20 §20.8.1 блок 8: T04 ≥ 150 (было 125, ревью r3 spec P2-6)
+  });
+});

@@ -14,7 +14,7 @@ import LotCardView from './LotCardView.astro';
 import { cardOf } from './card';
 import FilterForm from './FilterForm.astro';
 import Icon from '../ui/Icon.astro';
-import { SORTS, SORT_LABELS } from '~/lib/catalog/filter';
+import { SORT_LABELS, sortsOf } from '~/lib/catalog/filter';
 import { dateText } from '~/lib/format';
 import { legend } from '~/lib/legend';
 import { FORMS, pluralForm } from '~/lib/plural';
@@ -66,10 +66,8 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
           value={b.value}
         >
           {b.label}
-          <span class="flt-bar__n" hidden={!on(b.value)}>
-            {on(b.value) || ''}
-          </span>
-          <Icon name="chevron-down" />
+          {/* счётчик — только у заданной группы (движок добавит его сам); шеврон — CSS: −3 узла на кнопку (DOM 1 400) */}
+          {on(b.value) > 0 && <span class="flt-bar__n">{on(b.value)}</span>}
         </button>
       ))}
       {/* [Ещё · {n}] [Вид дальше 5 км] — порядок 20 §20.8.1 */}
@@ -131,7 +129,7 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
       <span class="vh">Сортировка</span>
       <span class="field__select flt-sort__box">
         <select class="field__input flt-sort__sel" name="sort">
-          {SORTS.map((v) => (
+          {sortsOf(m.t).map((v) => (
             <option value={v} selected={v === m.sort}>
               {SORT_LABELS[v]}
             </option>
@@ -176,39 +174,50 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
             </li>
           )}
           <li class="cat-results__li">
-            <LotCardView card={cardOf(lot)} variant="tile" showZhk={showZhk} eager={i < 4} first={i === 0} hide={m.hideBadges} />
+            <LotCardView
+              card={cardOf(lot, m.state.finish)}
+              variant="tile"
+              showZhk={showZhk}
+              eager={i < 4}
+              first={i === 0}
+              hide={m.hideBadges}
+            />
           </li>
         </>
       ))}
     </ol>
-    <div class="cat-empty" hidden>
-      <Icon name="search" />
-      <h2 class="cat-empty__h">{tp('Таких квартир сейчас нет')}</h2>
-      <p class="cat-empty__hint">{tp('Уберите один из фильтров:')}</p>
-      <ul class="cat-empty__relax" role="list"></ul>
-      <div class="cat-empty__acts">
-        <button class="btn btn--secondary flt-reset-all" type="button">
-          Сбросить фильтры
-        </button>
-        <button class="btn btn--tertiary" type="button" commandfor="lead" command="show-modal" value="callback" data-place="empty">
-          Перезвоните мне
-        </button>
-        {!quiz && (
-          <a class="btn btn--tertiary" href={`${url.kvartiry()}#podbor`}>
-            Подобрать квартиру
-          </a>
+    {/* «Пусто» (20 §20.8.4) — <template>: движок вставляет его при пустой выдаче (render.ts); скрытым в DOM он стоил
+        14 узлов каждой выдаче (бюджет 1 400, §6.1; ревью r3 perf P2-4) */}
+    <template id="tpl-cat-empty">
+      <div class="cat-empty">
+        <Icon name="search" />
+        <h2 class="cat-empty__h">{tp('Таких квартир сейчас нет')}</h2>
+        <p class="cat-empty__hint">{tp('Уберите один из фильтров:')}</p>
+        <ul class="cat-empty__relax" role="list"></ul>
+        <div class="cat-empty__acts">
+          <button class="btn btn--secondary flt-reset-all" type="button">
+            Сбросить фильтры
+          </button>
+          <button class="btn btn--tertiary" type="button" commandfor="lead" command="show-modal" value="callback" data-place="empty">
+            Перезвоните мне
+          </button>
+          {!quiz && (
+            <a class="btn btn--tertiary" href={`${url.kvartiry()}#podbor`}>
+              Подобрать квартиру
+            </a>
+          )}
+        </div>
+        {quiz && (
+          <div class="cat-quiz cat-empty__quiz surface--dark">
+            <h3>{tp('Подберём по вашим условиям')}</h3>
+            <p>{tp('Несколько вопросов о бюджете и планировке — подборка появится сразу, без телефона')}</p>
+            <button class="btn btn--on-dark" type="button" commandfor="quiz" command="show-modal" data-quiz data-place="empty">
+              Подобрать квартиру
+            </button>
+          </div>
         )}
       </div>
-      {quiz && (
-        <div class="cat-quiz cat-empty__quiz surface--dark">
-          <h3>{tp('Подберём по вашим условиям')}</h3>
-          <p>{tp('Несколько вопросов о бюджете и планировке — подборка появится сразу, без телефона')}</p>
-          <button class="btn btn--on-dark" type="button" commandfor="quiz" command="show-modal" data-quiz data-place="empty">
-            Подобрать квартиру
-          </button>
-        </div>
-      )}
-    </div>
+    </template>
     <div class="cat-more" hidden={m.found <= PAGE}>
       <p class="cat-more__n num" role="status">
         Показано {first.length} из {m.found}

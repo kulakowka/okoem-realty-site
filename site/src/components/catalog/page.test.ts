@@ -3,7 +3,8 @@
 // таунхаусов, счётчики — только ТХ.
 import { describe, expect, it } from 'vitest';
 import landings from '../../../seo/landings.json';
-import { catalogPage, heroFacts } from './page';
+import { catalogPage, groupCount, heroFacts } from './page';
+import { FORMS } from '~/lib/plural';
 import { pageCtx, published } from '~/lib/published';
 import { url } from '~/lib/routes';
 import type { ProjectId } from '~/types/catalog';
@@ -52,6 +53,31 @@ describe('HeroUi и выдача', () => {
       expect(thPreset ? f.townhouses : f.flats, `${p.path}: «Найдено»`).toBe(m.found);
       // T15 без query — круг ЖК, а не самые дешёвые: «от X» = минимум выдачи
       expect(f.min, `${p.path}: «от X»`).toBe(m.inSale.min);
+    }
+  });
+});
+
+describe('малый остаток и форма', () => {
+  it('счётчик группы — в единицах hero: свободные, бронь — отдельно (ревью r3 spec P2-2)', () => {
+    const l = (n: number, r: number) => [...Array(n).fill({ status: 'free' }), ...Array(r).fill({ status: 'reserved' })];
+    expect(groupCount(l(5, 2), FORMS.apartment)).toBe('5 квартир, 2 в брони');
+    expect(groupCount(l(1, 0), FORMS.apartment)).toBe('1 квартира');
+    expect(groupCount(l(0, 2), FORMS.townhouse)).toBe('2 таунхауса в брони');
+    // сумма свободных в группах = «N в продаже» hero
+    const m = catalogPage('T04', { zhk: 'sg' });
+    const free = (m.small ?? []).flatMap((g) => g.lots).filter((x) => x.status === 'free').length;
+    expect(free).toBe(m.inSale.flats + m.inSale.townhouses);
+  });
+  it('отделка, которая не сужает выдачу (у всех значений счётчик = выдаче), — группы нет', () => {
+    for (const zhk of ['tz', 'oy', 'sl', 'sg', 'vl'] as ProjectId[]) {
+      let m;
+      try {
+        m = catalogPage('T04', { zhk });
+      } catch {
+        continue; // presale — без выдачи
+      }
+      const all = m.options.finish.every((f) => m.counts.by.finish.get(f) === m.found);
+      expect(m.options.finish.length > 0 && all, zhk).toBe(false);
     }
   });
 });

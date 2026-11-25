@@ -12,6 +12,14 @@ describe('query ↔ состояние', () => {
     expect(search(s)).toBe('zhk=oy,tz&rooms=2,3&price=-30&view=far');
     expect(fromSearch('?zhk=tz&rooms=2')).toMatchObject({ zhk: ['tz'], rooms: [2], sort: 'price-asc' });
   });
+  it('T15: «По проектам» — умолчание без параметра; «Сначала дешевле» — в URL (D139 п. 2)', () => {
+    const t15 = { sort: 'proj' as const };
+    expect(fromSearch('?zhk=tz', t15).sort).toBe('proj');
+    expect(fromSearch('?sort=price-asc', t15).sort).toBe('price-asc');
+    expect(search(state({ sort: 'price-asc' }), t15)).toBe('sort=price-asc');
+    expect(search(state({ sort: 'proj' }), t15)).toBe('');
+    expect(fromSearch('?sort=proj').sort).toBe('price-asc'); // параметром не бывает
+  });
   it('идемпотентно; умолчания, мусор и рекламные ключи — прочь', () => {
     const q =
       'price=15.5-30&area=60-&etazh=3-9,not-last&ready=2027,built&feat=two-baths,terrace&sort=price-asc&kind=flat&utm_source=x&foo=1';

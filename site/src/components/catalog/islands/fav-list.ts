@@ -1,8 +1,9 @@
 // <fav-list> (§7.3 Ж, data-load idle, T29): оболочка избранного и сравнения — тег = файл, движки вне islands/ (D121):
 // ../fav — список fav.v1, ../compare — таблица cmp.v1 (mode="cmp"). Без статических импортов и с import() отдельным
 // выражением: иначе в остров и L1 попадает обёртка предзагрузки зависимостей (no-preload-helper).
-// Отметки в хранилище (или подборка ?ids=) — вид списка и catalog.json тем же моментом, что и старт: без лесенки
-// «старт → вид → JSON» (ревью r1 perf P1-2); пусто — только старт (счётчики и «Пусто», без графа выдачи).
+// Отметки в хранилище (или подборка ?ids=) — сразу вид списка (его start(): счётчики, «Пусто», монтаж) и catalog.json
+// тем же моментом: без лесенки «старт → вид → JSON» (ревью r1 perf P1-2) и без чанка старта (ревью r3 perf P0-1);
+// пусто — только старт fav.ts / compare.ts (счётчики и «Пусто», без графа выдачи).
 customElements.define(
   'fav-list',
   class FavList extends HTMLElement {
@@ -23,13 +24,9 @@ customElements.define(
           this.res.catch(() => {}); // сбой покажет вид (fav--error)
         }
         // вид и format одной волной: status → format иначе шёл бы ещё одним кругом сети (fav-format.ts)
-        if (cmp) void import('../compare-view');
-        else {
-          void import('../fav-view');
-          void import('../fav-format');
-        }
+        if (!cmp) void import('../fav-format');
       }
-      const m = cmp ? import('../compare') : import('../fav');
+      const m = has ? (cmp ? import('../compare-view') : import('../fav-view')) : cmp ? import('../compare') : import('../fav');
       void m.then((x) => x.start(this));
     }
   },

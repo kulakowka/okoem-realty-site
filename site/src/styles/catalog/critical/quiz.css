@@ -1,0 +1,4 @@
+/* Квиз convert на T15 и T16 (80 §80.10; #quiz — только T01, T15, T16, решение core — не в site.css): CSS диалога и
+   QuizCard — инлайн этих двух страниц, как critical/t01.css у complex (60 §60.7: инлайн ≤ 9 КБ br — с ним ≈ 8,3).
+   В catalog.css он грузился бы и на T04–T10, T25, T26, T29, где квиза нет. */
+@import '../../forms/quiz.css';
