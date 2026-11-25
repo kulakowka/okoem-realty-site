@@ -5,7 +5,7 @@
 // продаж от …», soldout «Нет в продаже». ≤ 14 узлов; Dz — у контейнера.
 // tile — карточка сетки (T06, «Похожие»), row — строка 112 + текст (узкие колонки).
 import type { PlanCardProps } from '~/types/contracts';
-import { fromMln } from '~/lib/format';
+import { NBSP, fromMln, mln } from '~/lib/format';
 import { planThumbSize } from '~/lib/plan';
 import { typo } from '~/lib/catalog/status';
 import { dotNb, freeText } from './plans';
@@ -18,7 +18,7 @@ const { w, h } = planThumbSize(plan.layoutId);
 // общий масштаб миниатюр по площади (ревью lot r1 P2-31): студия не рисуется размером евро-3
 const scale = plan.areaNominal <= 45 ? 's1' : plan.areaNominal <= 65 ? 's2' : plan.areaNominal <= 90 ? 's3' : null;
 const queues = plan.queues.join(' '); // [legal-zhk]: Dz контейнера покрывает очереди цены (70 §70.3.6)
-// §7.3 Г «{freeCount} свободно» — со склонением, как T10: «1 свободна», «3 свободны», таунхаус — «1 свободен»
+// §7.3 Г «{freeCount} свободно» — со склонением, как T10: «1 свободна», «3 свободны», таунхаус — «1 свободный дом»
 const free = freeText(plan.freeCount, plan.format === 'townhouse');
 ---
 
@@ -52,7 +52,7 @@ const free = freeText(plan.freeCount, plan.format === 'townhouse');
   ) : (
     <p class="plan-card__note">
       <span class="plan-card__price" data-price data-queue={queues}>
-        {fromMln(plan.priceFrom)}
+        {plan.priceTo === plan.priceFrom ? `${mln(plan.priceFrom)}${NBSP}млн${NBSP}₽` : fromMln(plan.priceFrom)}
       </span>{' '}
       <span class="plan-card__free">{free}</span>
     </p>

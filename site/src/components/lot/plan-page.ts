@@ -2,7 +2,7 @@
 // расчёт, похожие — из проекций data (planView, lotView, zhkView). Сырые Lot и Project страница не читает.
 // Похожие — свои (plans.ts: добор до 4 ближайшими, таунхаусы с таунхаусами), не similarPlans() data: у него нет добора.
 // Квартиры — из своего ЖК; таунхаусы — из всех ЖК (50 §50.12: пул того же рода, в ЖК их по 2), сначала свой ЖК.
-import { lotView, lotsOf, planView, plansOf, zhkView } from '../../lib/catalog/indexes.ts';
+import { lotView, lotsOf, planView, plansOf, similar, zhkView } from '../../lib/catalog/indexes.ts';
 import { ifPublished } from '../../lib/published.ts';
 import { url } from '../../lib/routes.ts';
 import { PROJECT_IDS, type LotView, type PlanView, type ZhkView } from '../../types/catalog.ts';
@@ -93,15 +93,11 @@ export function planPage(fpId: string): PlanPage {
   };
 }
 
-/** B20 для распроданной планировки (20 §20.3): тот же ЖК и площадь ±15 % → тот же roomsLegal в других ЖК → тот же
- *  ЖК → любые; внутри ступени — ближе по площади. Только в продаже */
+/** B20 распроданной планировки (20 §20.3, D137 п. 3): similar() data — та же функция, что у T08 (ревью lot r2 spec
+ *  P2-2); образец — проданный лот планировки, ближайший к номиналу по площади */
 export function similarLotsOf(plan: PlanView, n = SIMILAR_N): LotView[] {
-  const near = (v: LotView) => Math.abs(v.area / plan.areaNominal - 1);
-  const own = (v: LotView) => v.zhk.id === plan.zhk.id;
-  const tier = (v: LotView) =>
-    own(v) && near(v) <= 0.15 ? 0 : !own(v) && v.roomsLegal === plan.roomsLegal && v.studio === plan.studio ? 1 : own(v) ? 2 : 3;
-  return lotsOf({ kind: plan.format === 'townhouse' ? 'townhouse' : 'apartment' })
-    .map((u) => lotView(u))
-    .sort((a, b) => tier(a) - tier(b) || near(a) - near(b) || byPrice(a, b))
-    .slice(0, n);
+  const ref = lotsOf({ floorPlanId: plan.id, scope: 'all' })
+    .filter((u) => u.saleState !== 'concept')
+    .sort((a, b) => Math.abs(a.area - plan.areaNominal) - Math.abs(b.area - plan.areaNominal) || (a.id < b.id ? -1 : 1))[0];
+  return ref ? similar(ref, n).map((u) => lotView(u)) : [];
 }

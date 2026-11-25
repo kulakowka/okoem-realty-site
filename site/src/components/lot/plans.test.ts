@@ -142,6 +142,20 @@ describe('текст T06 (D94 п. 5)', () => {
   });
 });
 
+describe('тексты presale и срок старта (D83, ревью lot r2 spec P1-1)', () => {
+  const ONCE = /стартуют|ещё не открыт|начнём бронировать|откроются/;
+  it('B19 T06 ВЛ: фраза о старте — только парой до / после, после даты — «открыты»', () => {
+    const v = zhkView('vl');
+    const paras = plansText({ ...v, finishLabel: finishLabel(v.finish) }, plansOf('vl'));
+    const parts = paras.flat();
+    expect(parts.filter((p): p is string => typeof p === 'string').join(' ')).not.toMatch(ONCE);
+    const dated = parts.filter((p) => typeof p !== 'string' && 'date' in p);
+    expect(dated).toHaveLength(1);
+    expect(dated[0]).toMatchObject({ date: v.salesStart, after: expect.stringMatching(/открыты/) });
+    expect((dated[0] as { after: string }).after).not.toMatch(ONCE);
+  });
+});
+
 describe('фоны блоков (20 §20.0)', () => {
   it('hero — base, дальше alt/base; tint и dark — на месте', () => {
     expect([0, 1, 2, 3, 4].map((i) => surfaceAt(i, i === 3 ? 'tint' : undefined))).toEqual(['base', 'alt', 'base', 'tint', 'base']);
@@ -156,6 +170,12 @@ describe('typeset (B19)', () => {
     expect(out[1]).toEqual({ price: 'от 12 млн ₽' });
     expect(String(out[0]).endsWith(' ')).toBe(true);
     expect(String(out[2]).startsWith('.')).toBe(true);
+  });
+  it('пара до / после старта — частью, типограф — внутри каждой версии', async () => {
+    const { tp } = await import('../../lib/typograf.ts');
+    const out = typeset([{ before: 'Старт — 14 ноября', after: 'Продажи открыты', date: '2026-11-14' }, ' и текст'], tp);
+    expect(out[0]).toEqual({ before: tp('Старт — 14 ноября'), after: 'Продажи открыты', date: '2026-11-14' });
+    expect(out[1]).toMatch(/^\sи\sтекст$/);
   });
 });
 
@@ -202,12 +222,14 @@ describe('строка состава «Особенностей» T07 (uniquene
 describe('тексты списков и карточек (ревью lot r1)', () => {
   const NB = ' ';
   const all = PROJECT_IDS.flatMap((z) => plansOf(z));
-  it('freeText: склонение, как T10; таунхаус — «свободен» (§7.3 Г со склонением)', () => {
+  it('freeText: склонение, как T10; таунхаус — «свободный дом» ([count-sync]: «N свободн…», §7.3 Г)', () => {
     expect(freeText(1)).toBe(`1${NB}свободна`);
     expect(freeText(3)).toBe(`3${NB}свободны`);
     expect(freeText(5)).toBe(`5${NB}свободно`);
     expect(freeText(21)).toBe(`21${NB}свободна`);
-    expect(freeText(1, true)).toBe(`1${NB}свободен`);
+    expect(freeText(1, true)).toBe(`1${NB}свободный дом`);
+    expect(freeText(2, true)).toBe(`2${NB}свободных дома`);
+    for (const n of [1, 2, 5, 21]) for (const th of [false, true]) expect(freeText(n, th)).toMatch(/^\d+\sсвободн\p{L}*/u);
   });
 
   it('lotsWhat: квартиры и таунхаусы раздельно (70 §70.7)', () => {

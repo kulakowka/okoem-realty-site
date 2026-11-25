@@ -12,6 +12,8 @@
     margin: 0;
     padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
     overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--space-3);
     border: 0;
     border-block-start: 1px solid var(--chalk-300);
     background: var(--chalk-0);
@@ -61,10 +63,12 @@
   .cell-preview__go {
     margin-block-start: var(--space-1);
   }
+  /* Dz — 14/20, как везде (70 §70.2.2 п. 2; ревью lot r2 design P1-4): не сворачивается — в 40svh низкого окна виден
+     прокруткой превью; одной строкой — после <Disclaimer variant="line"> core (D139 п. 8) */
   .cell-preview [data-disclaimer] {
     grid-column: 1 / -1;
     margin-block-start: var(--space-1);
-    font: 400 0.75rem/1rem var(--font-sans);
+    font: 400 0.875rem/1.25rem var(--font-sans);
   }
   .cell-preview__acts {
     position: absolute;
@@ -175,6 +179,34 @@
     .chess-list__i:has(> a:hover) {
       color: var(--pine-700);
     }
+  }
+  /* < 64em — первые 12 строк и «Показать все» (как «Свободные квартиры» T07); ≥ 64em — весь список в 2–3 колонки */
+  .chess-list__show {
+    position: relative;
+    display: none;
+    margin-block-end: var(--space-5);
+  }
+  @media (width < 64em) {
+    .chess-list:not(:has(.chess-list__tog:checked)) .chess-list__i--more,
+    .chess-list__show:has(:checked) .chess-list__more-t,
+    .chess-list__show:not(:has(:checked)) .chess-list__less-t {
+      display: none;
+    }
+    .chess-list__show {
+      display: inline-flex;
+    }
+  }
+  .chess-list__tog {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    border-radius: inherit;
+    appearance: none;
+    cursor: pointer;
+  }
+  .chess-list__tog:focus-visible {
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
   }
   @media (min-width: 64em) {
     .chess-list__ul {

@@ -8,9 +8,8 @@ import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
 import CellPreview from './CellPreview.astro';
-import Price from '~/components/lot/Price.astro';
+import LotPara from '~/components/lot/LotPara.astro';
 import { chessPage } from './chess';
-import { typeset } from '~/components/lot/plans';
 import { ChessFilter } from '~/components/lot/optional';
 import { genplanAlt, genplanSize, hasGenplanFile } from '~/lib/plan/genplan';
 import { ifPublished } from '~/lib/published';
@@ -34,6 +33,8 @@ const gp =
 const genplan = ifPublished(url.genplan(zhk));
 const catalog = ifPublished(url.catalog(zhk));
 const wide = (n: number) => n >= 8;
+/** Строк #spisok < 64em до «Показать все»: 68 строк — 3,8 тыс. px на 360 (ревью lot r2 design P2-10) */
+const LIST_FIRST = 12;
 ---
 
 <Base page="ui" barProfile="zhk" leadForms={['viewing']} leadContext={{ zhk: zhk.id, korpus: String(korpus) }}>
@@ -65,7 +66,9 @@ const wide = (n: number) => n >= 8;
       </ul>
     </nav>
   </section>
-  <chess-grid class="chess container" data-load="intent" slot="hero">
+  {/* D128: на касании остров приходит, когда шахматка видна (холодный первый тап — превью, а не лот); мышью — по
+       намерению L1 (pointerdown), без JS — ссылки на лоты (D43) */}
+  <chess-grid class="chess container" data-load="visible" data-media="(pointer: coarse)" slot="hero">
     <a class="skip-link" href="#spisok">
       Пропустить шахматку
     </a>
@@ -80,7 +83,7 @@ const wide = (n: number) => n >= 8;
         </select>
       </label>
       {ChessFilter && (
-        <button class="btn btn--secondary btn--s chess-tools__flt" type="button" aria-expanded="false" aria-controls="chess-flt">
+        <button class="btn btn--secondary btn--s chess-tools__flt" type="button" aria-expanded="false" aria-controls="filters">
           Фильтры<span class="chess-tools__n num"></span>
         </button>
       )}
@@ -89,7 +92,7 @@ const wide = (n: number) => n >= 8;
       </a>
     </div>
     {ChessFilter && (
-      <div class="chess-flt" id="chess-flt">
+      <div class="chess-flt" id="filters">
         <ChessFilter zhk={zhk.id} korpus={korpus} />
       </div>
     )}
@@ -97,7 +100,9 @@ const wide = (n: number) => n >= 8;
       <li class="chess-legend__i chess-legend__i--free">Свободна</li>
       <li class="chess-legend__i chess-legend__i--reserved">Бронь</li>
       <li class="chess-legend__i chess-legend__i--sold">Продана</li>
-      <li class="chess-legend__i chess-legend__i--closed">Не в продаже</li>
+      <li class="chess-legend__i chess-legend__i--closed" title="Не в продаже">
+        <span class="chess-legend__t">Не в продаже</span>
+      </li>
       <li class="chess-legend__i chess-legend__i--match">Подходит</li>
     </ul>
     <div class="chess__secs" data-queue={q}>
@@ -153,8 +158,8 @@ const wide = (n: number) => n >= 8;
       <h2 id="chess-list-h">{tp(`Свободные квартиры корпуса ${b.n}`)}</h2>
       {m.list.length ? (
         <ul class="chess-list__ul" role="list">
-          {m.list.map((r) => (
-            <li class="chess-list__i">
+          {m.list.map((r, i) => (
+            <li class:list={['chess-list__i', i >= LIST_FIRST && 'chess-list__i--more']}>
               <a class="chess-list__a" href={r.href}>
                 {r.label}
               </a>
@@ -165,6 +170,14 @@ const wide = (n: number) => n >= 8;
         </ul>
       ) : (
         <p>{tp('Свободных квартир в корпусе сейчас нет.')}</p>
+      )}
+      {m.list.length > LIST_FIRST && (
+        // < 64em — первые 12 и «Показать все» (чекбокс поверх кнопки, подпись по :checked, 0 JS — как таблицы T07)
+        <label class="btn btn--secondary chess-list__show">
+          <input class="chess-list__tog" type="checkbox" />
+          <span class="chess-list__more-t">{`Показать все ${m.list.length}`}</span>
+          <span class="chess-list__less-t">Свернуть</span>
+        </label>
       )}
       <div class="lot-legal">
         <Disclaimer kind="zhk" zhk={zhk.id} queue={q} />
@@ -178,7 +191,7 @@ const wide = (n: number) => n >= 8;
       <div class="chess-about__text">
         <h2 id="chess-about-h">{tp(`О корпусе ${b.n}`)}</h2>
         {m.about.map((para) => (
-          <p>{typeset(para, tp).map((part) => (typeof part === 'string' ? part : <Price v={part.price} q={q} />))}</p>
+          <LotPara para={para} q={q} />
         ))}
         <p class="chess-about__links">
           {genplan && <a href={genplan}>{tp(`Генплан ЖК «${zhk.name}»`)}</a>}

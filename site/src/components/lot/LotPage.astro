@@ -5,6 +5,7 @@
 // (сводка — sticky до конца блока 2). Дальше — блоки 3–9 по 20 §20.10.2; у reserved B20 — сразу после hero.
 // Бар lot: цена — слот страницы (D53). Данные — lotPage() поверх проекций data. Критический CSS импортирует страница.
 import catalogCss from '~/styles/catalog/catalog.css?url';
+import lotCss from '~/styles/lot/lot.css?url';
 import buyCss from '~/styles/buy/buy.css?url';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
@@ -64,7 +65,8 @@ const order: Block[] = free
 const blocks = order.filter(
   (b) => (b !== 'others' || m.others.length > 0) && (b !== 'similar' || m.similar.length > 0) && (b !== 'addons' || m.addons),
 );
-const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'raschet' ? 'tint' : undefined));
+const at = (b: Block) => surfaceAt(blocks.indexOf(b) + 1, b === 'raschet' ? 'tint' : undefined);
+const bg = (b: Block) => surfaceClass(at(b));
 ---
 
 <Base page="ui" barProfile="lot" leadForms={['viewing', 'lot']} leadContext={m.lead} dates={{ end: m.ends }}>
@@ -161,7 +163,7 @@ const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'ra
         <div class="lot-legal">
           <Disclaimer kind="zhk" zhk={zhk.id} queue={lot.queue.id} />
           <Disclaimer kind="price" />
-          <LotPrintCalc path={lot.url} />
+          <LotPrintCalc path={lot.url} installment={!m.raschet.built} />
         </div>
         {free ? (
           <div class="lot-cta" data-hero-cta>
@@ -192,7 +194,7 @@ const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'ra
             <p class="lot-cta__note">{`Бесплатно\u00A0· ${plural(company.sales.bookingHours, FORMS.hour)} после звонка менеджера`}</p>
           </div>
         ) : (
-          <div class="lot-cta" data-hero-cta>
+          <div class="lot-cta lot-cta--one" data-hero-cta>
             <p class="lot-cta__state">
               {tp(`По данным на ${asOf} ${what} ${th ? 'забронирован' : 'забронирована'}.`)}{' '}
               <a href={plan.url}>Похожие — в этой планировке</a>
@@ -233,6 +235,7 @@ const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'ra
   </section>
 
   <link rel="stylesheet" href={catalogCss} />
+  <link rel="stylesheet" href={lotCss} />
   <link rel="stylesheet" href={buyCss} />
 
   {blocks.map((b) =>
@@ -259,7 +262,7 @@ const bg = (b: Block) => surfaceClass(surfaceAt(blocks.indexOf(b) + 1, b === 'ra
     ) : b === 'about' ? (
       <LotAbout zhk={zhk} queue={lot.queue.n} docs={m.docs} class={bg(b)} />
     ) : (
-      <LotFaq refs={[...LOT_FAQ]} price class={bg(b)} />
+      <LotFaq refs={[...LOT_FAQ]} price surface={at(b)} />
     ),
   )}
 </Base>

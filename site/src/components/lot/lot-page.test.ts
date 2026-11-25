@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lotView, lotsOf } from '../../lib/catalog/indexes.ts';
 import { published } from '../../lib/published.ts';
-import { OTHERS_MAX, SIMILAR_N, lotPage, otherFloors, similarLots, sotki, specsOf } from './lot-page.ts';
+import { OTHERS_MAX, SIMILAR_N, lotPage, sotki, specsOf } from './lot-page.ts';
 
 const deps = { hasFrame: (id: string) => id.startsWith('tz-VIEW-') };
 const pages = published().filter((p) => p.t === 'T08' || p.t === 'T08t');
@@ -79,30 +79,23 @@ describe('lotPage (T08, T08t, 20 §20.10)', () => {
     expect(s.some((r) => r.k.startsWith('Комнат'))).toBe(false);
   });
 
-  it('другие этажи: та же планировка, ≤ 8, без самого лота, по корпусу и этажу', () => {
-    const v = lotView('tz-k4-118');
-    const o = otherFloors(v);
-    expect(o.length).toBeGreaterThan(0);
-    expect(o.length).toBeLessThanOrEqual(OTHERS_MAX);
-    expect(o.every((u) => u.plan.floorPlanId === v.plan.floorPlanId && u.id !== v.id && u.hasPage)).toBe(true);
-    expect(o.some((u) => u.building.id === v.building.id)).toBe(true);
-    const key = (u: (typeof o)[number]) => u.building.n * 1000 + u.floor;
-    expect(o.map(key)).toEqual([...o.map(key)].sort((a, b) => a - b));
+  it('другие этажи — sameLayoutOtherFloors data: та же планировка, ≤ 8, этаж ≠ свой, по этажу (ревью lot r2 spec P2-1)', () => {
+    const m = lotPage('tz-k4-118', deps);
+    const v = m.lot;
+    expect(m.others.length).toBeGreaterThan(0);
+    expect(m.others.length).toBeLessThanOrEqual(OTHERS_MAX);
+    expect(m.others.every((u) => u.plan.floorPlanId === v.plan.floorPlanId && u.id !== v.id && u.hasPage && u.floor !== v.floor)).toBe(
+      true,
+    );
+    expect(m.others.map((u) => u.floor)).toEqual([...m.others.map((u) => u.floor)].sort((a, b) => a - b));
   });
 
-  it('B20: в продаже, тот же вид лота, сначала свой ЖК ± 15 % площади и ± 20 % цены', () => {
-    const v = lotView('tz-k4-118');
-    const s = similarLots(v);
-    expect(s).toHaveLength(SIMILAR_N);
-    expect(s.every((u) => u.inSale && u.kind === v.kind && u.id !== v.id)).toBe(true);
-    expect(s[0]?.zhk.id).toBe('tz');
-    expect(Math.abs((s[0]?.area ?? 0) / v.area - 1)).toBeLessThanOrEqual(0.15);
-    const th = similarLots(lotView('sg-t2-1'));
-    expect(th.length).toBeGreaterThan(0);
-    expect(th.every((u) => u.kind === 'townhouse')).toBe(true);
-    // сданный ЖК: добор только из сданных ЖК ([built], 70 §70.3.6)
-    const sl = similarLots(lotView('sl-k2-19'));
-    expect(sl.every((u) => u.zhk.id === 'sl' || u.zhk.id === 'sg')).toBe(true);
+  it('B20 — similar() data (D137 п. 3): 4 в продаже, без самого лота, сначала свой ЖК ± 15 % площади и ± 20 % цены', () => {
+    const m = lotPage('tz-k4-118', deps);
+    expect(m.similar).toHaveLength(SIMILAR_N);
+    expect(m.similar.every((u) => u.inSale && u.id !== m.lot.id)).toBe(true);
+    expect(m.similar[0]?.zhk.id).toBe('tz');
+    expect(Math.abs((m.similar[0]?.area ?? 0) / m.lot.area - 1)).toBeLessThanOrEqual(0.15);
   });
 
   it('контекст формы и расчёт: цена и очередь лота; built — только ипотека', () => {

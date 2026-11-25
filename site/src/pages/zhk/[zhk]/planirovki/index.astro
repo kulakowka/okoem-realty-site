@@ -3,6 +3,7 @@
 // по комнатам и площади, soldout в конце, у ВЛ все presale; sale/built — [Прислать планировки и цены] (callback, prices)
 // · B19 из данных (≥ 120 слов, D94 п. 5) · B13 q20, q22, q23 · B14 на dark (presale — зал + waitlist).
 import catalogCss from '~/styles/catalog/catalog.css?url';
+import lotCss from '~/styles/lot/lot.css?url';
 import type { GetStaticPaths } from 'astro';
 import Base from '~/layouts/Base.astro';
 // Критический CSS (первой строкой задаёт порядок @layer)
@@ -12,11 +13,11 @@ import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Chip from '~/components/ui/Chip.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
 import PlanCard from '~/components/lot/PlanCard.astro';
-import Price from '~/components/lot/Price.astro';
+import LotPara from '~/components/lot/LotPara.astro';
 import LotFaq from '~/components/lot/LotFaq.astro';
-import LotOffice from '~/components/lot/LotOffice.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { zhkBySlug } from '~/components/layout/chrome-data';
-import { dotNb, groupsOf, plansText, roomGroup, sortPlans, surfaceAt, surfaceClass, typeset } from '~/components/lot/plans';
+import { dotNb, groupsOf, plansText, roomGroup, sortPlans, surfaceAt, surfaceClass } from '~/components/lot/plans';
 import { plansOf } from '~/lib/catalog/indexes';
 import { finishLabel } from '~/lib/catalog/load';
 import { area } from '~/lib/format';
@@ -119,13 +120,14 @@ const prices: LeadContext = { zhk: zhk.id, topic: 'prices', label: `Планир
   </section>
 
   <link rel="stylesheet" href={catalogCss} />
+  <link rel="stylesheet" href={lotCss} />
 
   <section class:list={['section', 'lot-text', surfaceClass(surfaceAt(1))]} aria-labelledby="lot-text-h">
     <div class="container lot-text__in">
       <h2 id="lot-text-h">{tp(`Как устроены квартиры в ЖК «${zhk.name}»`)}</h2>
       <div class="lot-text__body">
         {text.map((para) => (
-          <p>{typeset(para, tp).map((part) => (typeof part === 'string' ? part : <Price v={part.price} q={zq} />))}</p>
+          <LotPara para={para} q={zq} />
         ))}
         <div class="lot-legal">
           <Disclaimer kind="zhk" zhk={zhk.id} />
@@ -134,6 +136,8 @@ const prices: LeadContext = { zhk: zhk.id, topic: 'prices', label: `Планир
       </div>
     </div>
   </section>
-  <LotFaq refs={[20, 22, 23]} class={surfaceClass(surfaceAt(2))} />
-  <LotOffice zhk={zhk} form={presale ? 'waitlist' : 'viewing'} context={lead} />
+  <LotFaq refs={[20, 22, 23]} surface={surfaceAt(2)} />
+  <div class="lot-b14">
+    <LeadFinal form={presale ? 'waitlist' : 'viewing'} zhk={zhk.id} context={lead} surface="dark" />
+  </div>
 </Base>

@@ -9,6 +9,7 @@ import { FORMS, plural, pluralForm, type PluralForms } from '../../lib/plural.ts
 import type { BuildingView, LotView, PlanView, ProjectId, ZhkView } from '../../types/catalog.ts';
 import { shortName } from '../../lib/plan/genplan.ts';
 import { cellType, typeLong } from '../chess/cell.ts';
+import { cellMln } from '../chess/chess.ts';
 import { FREE_FORMS, dotNb, type Para } from './plans.ts';
 
 const NBSP = ' ';
@@ -79,7 +80,9 @@ export interface GenplanPage {
 export { shortName };
 
 const m2 = (x: number) => `${formatNumber(x, { decimals: x % 1 ? 1 : 0 })}${NBSP}м²`;
-const price = (x: number) => `${mln(x)}${NBSP}млн${NBSP}₽`;
+/** Цены списков — с «,0» (cellMln, как в ячейках шахматки): правый край колонки ровный — «22,0» рядом с «22,1» (ревью
+ *  lot r2 design P2-4) */
+const price = (x: number) => `${cellMln(x)}${NBSP}млн${NBSP}₽`;
 /** Квартира «Кв. 12 · 2-комн. · 64,2 м²»; дом ТХ — «Т2-1 · 236 м² · 6,5 сот.» (20 §20.12, как aria схемы plans) */
 const lotRow = (v: LotView, short = ''): GpLotRow => {
   const text =
@@ -134,7 +137,8 @@ function rowOf(b: BuildingView, mode: GpMode, cat: Catalog): GpRow {
     href,
     text: dotNb(text),
     // одна свободная — её цена, без «от» (ревью lot r1 P2-32)
-    from: state === 'sale' && b.priceFrom !== null ? `${free === 1 ? '' : `от${NBSP}`}${price(b.priceFrom)}` : null,
+    // у блока ТХ с одним свободным цена — в строке его дома: в строке блока она повторялась (ревью lot r2 design P2-11)
+    from: state === 'sale' && b.priceFrom !== null && !(th && free === 1) ? `${free === 1 ? '' : `от${NBSP}`}${price(b.priceFrom)}` : null,
     units,
   };
 }
@@ -227,10 +231,24 @@ export function genplanText(z: ZhkView, rows: readonly GpRow[], mode: GpMode, ca
       'Дворы, проезды и входы на схеме показаны условно; точное расположение — в проектной документации.',
   ]);
   if (mode === 'presale')
+    // срок старта — парой до / после (D83, 70 §70.3.5): после даты — «открыты», как hero и B14
     out.push([
-      `Продажи 1-й очереди стартуют ${dateText(z.salesStart ?? '')}: до старта открыты планировки с ценами со старта продаж и ` +
-        'запись в демонстрационный зал. Дом в списке раскрывает его планировки — у каждой своя страница с планом и ' +
-        'экспликацией. 2-я очередь показана на схеме условно: проект на стадии проектирования, продажи не ведутся.',
+      ...(z.salesStart
+        ? [
+            {
+              before:
+                `Продажи 1-й очереди стартуют ${dateText(z.salesStart)}: до старта открыты планировки с ценами со старта ` +
+                'продаж и запись в демонстрационный зал.',
+              after:
+                'Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж; в демонстрационном зале — макет, ' +
+                'материалы отделки и вид с участка.',
+              date: z.salesStart,
+            },
+            ' ',
+          ]
+        : []),
+      'Дом в списке раскрывает его планировки — у каждой своя страница с планом, экспликацией и ценой со старта ' +
+        'продаж. 2-я очередь показана на схеме условно: проект на стадии проектирования, продажи не ведутся.',
     ]);
   else {
     const th = z.counts.freeTownhouses;

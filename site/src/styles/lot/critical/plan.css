@@ -44,6 +44,11 @@
       grid-row: 1;
       margin-block-start: 0;
     }
+    /* бокс 4:3 с полосой [Мебель] [⛶] под ним — не ниже окна (крошки, полоса 48 и поля ≈ 13rem): на 1366 × 657 и
+       1600 × 900 [⛶] был под сгибом (ревью lot r2 design P2-2); предел — шириной, подписи плана по ширине бокса */
+    .lot-hero__plan .lot-plan__view {
+      max-inline-size: calc((100svh - var(--demo-h) - var(--header-h) - var(--subnav-h) - 13rem) * 4 / 3);
+    }
     .lot-hero__aside {
       grid-column: 8 / -1;
       grid-row: 1;

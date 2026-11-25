@@ -1,14 +1,17 @@
 ---
-// Печатная строка вместо расчёта (70 §70.15.5, D85 п. 7): [data-ad] в печати скрыт — на его месте «Расчёт ипотеки —
-// на странице {url}#raschet». На экране скрыта (lot/critical/plan-box.css), в печати — index.css. Адрес — как canonical
-// у Head: PUBLIC_SITE_URL + путь страницы. TODO(buy): боевой <Raschet> ставит ту же строку сам (MortgageSection,
-// buy/CalcPrint.astro) — после влития buy компонент снять, иначе в печати две строки.
+// Печатная строка вместо расчёта (70 §70.15.5, D85 п. 7): [data-ad] в печати скрыт — в hero «Расчёт ипотеки — на странице
+// {url}#raschet» (и рассрочки, если она есть). На экране скрыта (lot/critical/plan-box.css), в печати — lot.css. Строки
+// <Raschet> buy (CalcPrint) в печати не видны: блоки после hero лот и планировка не печатают (20 §20.10.4) — дублей нет.
+// Адрес — как canonical у Head: PUBLIC_SITE_URL + путь страницы.
 import { PUBLIC_SITE_URL } from 'astro:env/client';
 
 interface Props {
   path: string;
+  /** Есть рассрочка (#rassrochka) */
+  installment?: boolean;
 }
-const site = (PUBLIC_SITE_URL ?? Astro.site?.href ?? 'https://localhost').replace(/\/$/, '');
+const { path, installment = false } = Astro.props;
+const at = `${(PUBLIC_SITE_URL ?? Astro.site?.href ?? 'https://localhost').replace(/\/$/, '')}${path}`;
 ---
 
-<p class="lot-print">{`Расчёт ипотеки — на странице ${site}${Astro.props.path}#raschet`}</p>
+<p class="lot-print">{`Расчёт ипотеки — на странице ${at}#raschet${installment ? `; рассрочки — ${at}#rassrochka` : ''}`}</p>

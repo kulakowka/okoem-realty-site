@@ -165,5 +165,22 @@
       align-items: start;
       gap: var(--gutter);
     }
+    /* схема — не выше окна под шапкой и подменю: рамка уже по пропорции файла (класс — по viewBox), масштаб подписей plans
+       (--map-s по ширине контейнера) верен; на 1440 × 900 дома СГ уходили под сгиб (ревью lot r2 design P2-3) */
+    .lot-gp__map {
+      --gp-h: calc(100svh - var(--demo-h) - var(--header-h) - var(--subnav-h) - var(--space-7));
+
+      justify-self: center;
+      inline-size: 100%;
+    }
+    .lot-gp__map--1x1 {
+      max-inline-size: var(--gp-h);
+    }
+    .lot-gp__map--5x4 {
+      max-inline-size: calc(var(--gp-h) * 1.25);
+    }
+    .lot-gp__map--3x2 {
+      max-inline-size: calc(var(--gp-h) * 1.48);
+    }
   }
 }

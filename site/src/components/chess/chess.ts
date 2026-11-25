@@ -150,7 +150,7 @@ const listRow = (v: LotView): ListRow => ({
   href: v.url,
   label: `Кв.${NBSP}${v.number}`,
   text: `${NBSP}· ${typeLong(cellType(v.roomsLegal)).replace('\u2011', '-')}${NBSP}· ${dec1(v.area)}${NBSP}м²${NBSP}· эт.${NBSP}${v.floor}`,
-  price: `${mln(v.price)}${NBSP}млн${NBSP}₽`,
+  price: `${cellMln(v.price)}${NBSP}млн${NBSP}₽`, // с «,0», как в ячейках: колонка цен ровная (ревью lot r2 design P2-4)
 });
 
 /** «О корпусе» (50 §50.13, D94 п. 5): факты корпуса, цены свободных и как читать шахматку — ≥ 80 слов */

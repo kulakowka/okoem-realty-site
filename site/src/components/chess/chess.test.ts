@@ -121,7 +121,7 @@ describe('chessPage (T09, T09k, D44)', () => {
       const m = chessPage(p.ctx.zhk === 'tz' ? 'tz' : 'oy', korpusOf(p.path));
       const words = m.about
         .flat()
-        .map((x) => (typeof x === 'string' ? x : x.price))
+        .map((x) => (typeof x === 'string' ? x : 'price' in x ? x.price : x.after))
         .join(' ')
         .split(/[^\p{L}\d]+/u)
         .filter(Boolean).length;

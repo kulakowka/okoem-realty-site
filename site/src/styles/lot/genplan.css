@@ -55,6 +55,19 @@
     font: 400 var(--fs-sm)/var(--lh-sm) var(--font-sans);
     text-decoration: none;
   }
+  /* строка — ссылка на лот: шеврон › stone-600 справа и отклик касания chalk-100 (ревью lot r2 design P2-11) */
+  .lot-gp-e__a::after {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    margin-inline: var(--space-1) 2px;
+    border: solid var(--stone-600);
+    border-width: 1.5px 1.5px 0 0;
+    rotate: 45deg;
+  }
+  .lot-gp-e__a:active {
+    background: var(--chalk-100);
+  }
   @media (hover: hover) and (pointer: fine) {
     .lot-gp-e__a:hover {
       color: var(--pine-700);

@@ -2,7 +2,7 @@
 // группы комнат для чипов, порядок выдачи, похожие, «Особенности», текст T06 из данных (D94 п. 5), фоны блоков.
 // Числа и тексты легенды — только из данных; цены — частью Part, страница рисует их в [data-price] (D105).
 import { FORMS, plural } from '../../lib/plural.ts';
-import { area, fromMln } from '../../lib/format.ts';
+import { area, dateText, fromMln } from '../../lib/format.ts';
 import type { Feature, LotView, PlanView, ZhkView } from '../../types/catalog.ts';
 import { ifPublished } from '../../lib/published.ts';
 import { url, type Tip, type ZhkRef } from '../../lib/routes.ts';
@@ -10,8 +10,10 @@ import { url, type Tip, type ZhkRef } from '../../lib/routes.ts';
 // ── Группы комнат (чипы T06, D21: по roomsLegal; таунхаусы — отдельно) ──
 
 const FREE_F = ['свободна', 'свободны', 'свободно'] as const;
-const FREE_M = ['свободен', 'свободны', 'свободно'] as const;
-/** «1 свободна», «22 свободны», «5 свободно»; таунхаус — «1 свободен» (как T10; §7.3 Г «{freeCount} свободно» — со склонением) */
+/** Таунхаус — «1 свободный дом»: краткое «свободен» не ловит счётное выражение [count-sync] (`\d+ свободн\p{L}*`),
+ *  а «1 свободно» без существительного не по-русски (ревью lot r2 spec P1-2) */
+const FREE_M = ['свободный дом', 'свободных дома', 'свободных домов'] as const;
+/** «1 свободна», «22 свободны», «5 свободно»; таунхаус — «1 свободный дом» (§7.3 Г «{freeCount} свободно» — со склонением) */
 export const freeText = (n: number, townhouse = false) => plural(n, townhouse ? FREE_M : FREE_F);
 /** Формы «свободна» — T10 склоняет так же */
 export const FREE_FORMS = { f: FREE_F, m: FREE_M } as const;
@@ -32,6 +34,40 @@ export function typeLanding(
   if (!what) return null;
   const href = ifPublished(tip ? url.tip(zhk, tip) : url.townhouses(zhk)) ?? null;
   return href ? { href, text: `Все ${what} в ЖК «${zhk.name}»` } : null;
+}
+
+const TYPE_FORMS = {
+  studii: ['студия', 'студии', 'студий'],
+  '1-komnatnye': ['однокомнатная', 'однокомнатные', 'однокомнатных'],
+  '2-komnatnye': ['двухкомнатная', 'двухкомнатные', 'двухкомнатных'],
+  '3-komnatnye': ['трёхкомнатная', 'трёхкомнатные', 'трёхкомнатных'],
+  '4-komnatnye': ['квартира от 4 комнат', 'квартиры от 4 комнат', 'квартир от 4 комнат'],
+} as const satisfies Partial<Record<Tip, readonly [string, string, string]>>;
+
+/** T05 типа планировки: тег выдачи по roomsLegal (D21; 4+ — `4-komnatnye`), таунхаус — `townhouse`, иначе null */
+export function typeTip(p: Pick<PlanView, 'studio' | 'roomsLegal' | 'format'>): keyof typeof TYPE_FORMS | 'townhouse' | null {
+  if (p.format === 'townhouse') return 'townhouse';
+  if (p.studio) return 'studii';
+  return p.roomsLegal ? (`${Math.min(p.roomsLegal, 4)}-komnatnye` as keyof typeof TYPE_FORMS) : null;
+}
+
+/**
+ * Сводка hero T07 → «T05 типа» (D139 п. 11, 50 §50.12 must-link): «38 двухкомнатных в ЖК →»; T05 нет в published() —
+ * «412 квартир в ЖК →» на T04 ЖК; нет и его (presale: ссылок на kvartiry/ нет, 70 §70.3.5) или в продаже 0 — null.
+ * `count` — свободных лотов типа (T05) или всего ЖК (T04)
+ */
+export function typeHero(
+  p: Pick<PlanView, 'studio' | 'roomsLegal' | 'format'>,
+  zhk: ZhkRef,
+  count: (tip: Tip | 'townhouse' | null) => number,
+): { href: string; text: string } | null {
+  const tip = typeTip(p);
+  const own = tip && ifPublished(tip === 'townhouse' ? url.townhouses(zhk) : url.tip(zhk, tip));
+  const n = own ? count(tip) : 0;
+  if (own && n > 0) return { href: own, text: `${plural(n, tip === 'townhouse' ? FORMS.townhouse : TYPE_FORMS[tip!])} в ЖК` };
+  const all = ifPublished(url.catalog(zhk));
+  const m = all ? count(null) : 0;
+  return all && m > 0 ? { href: all, text: `${plural(m, FORMS.apartment)} в ЖК` } : null;
 }
 
 /** Строк списка квартир на мобайле до «Показать ещё» (ревью lot r1 P2-30: 24 одинаковые строки ≈ 1 500 px) */
@@ -254,7 +290,13 @@ export function placesText(o: {
 // ── Текст T06 из данных (B19, ≥ 120 слов, D94 п. 5) ──
 
 /** Кусок абзаца: текст или цена (страница рисует её в [data-price]) */
-export type Part = string | { price: string };
+/** Фраза со сроком старта продаж (D83, 20 §20.0 п. 9): обе версии в SSR, `data-before` / `data-after` по `date` */
+export interface Dated {
+  before: string;
+  after: string;
+  date: string;
+}
+export type Part = string | { price: string } | Dated;
 export type Para = Part[];
 
 const and = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} и ${xs.at(-1)}`);
@@ -273,7 +315,7 @@ export function plansMix(plans: readonly Pick<PlanView, 'studio' | 'roomsLegal' 
   return and(parts);
 }
 
-type TextZhk = Pick<ZhkView, 'name' | 'saleState' | 'ceiling'> & { finishLabel: string };
+type TextZhk = Pick<ZhkView, 'name' | 'saleState' | 'ceiling'> & Partial<Pick<ZhkView, 'salesStart'>> & { finishLabel: string };
 type TextPlan = Pick<
   PlanView,
   'studio' | 'roomsLegal' | 'format' | 'euro' | 'areaNominal' | 'state' | 'priceFrom' | 'freeCount' | 'features'
@@ -295,10 +337,20 @@ export function plansText(z: TextZhk, plans: readonly TextPlan[]): Para[] {
   const priced = plans.filter((p) => p.priceFrom !== null);
   const min = priced.length ? Math.min(...priced.map((p) => p.priceFrom as number)) : null;
   if (z.saleState === 'presale') {
+    // срок старта — парой до / после (D83): демо смотрят неделями, «ещё не открыты» после даты противоречит B14 и hero
     out.push([
-      'Продажи первой очереди ещё не открыты. Квартиры начнём бронировать со старта продаж, а пока в карточках — цены, с которых он начнётся: ',
-      ...(min !== null ? [{ price: fromMln(min) }, '. '] : []),
-      'Записаться в демонстрационный зал можно уже сейчас — там макет, материалы отделки и вид с участка.',
+      ...(z.salesStart
+        ? [
+            {
+              before: `Продажи первой очереди ещё не открыты: квартиры начнём бронировать со старта продаж — ${dateText(z.salesStart)}.`,
+              after: 'Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж.',
+              date: z.salesStart,
+            },
+            ' ',
+          ]
+        : []),
+      ...(min !== null ? ['В карточках — цены со старта продаж: ', { price: fromMln(min) }, '. '] : []),
+      'В демонстрационном зале — макет, материалы отделки и вид с участка.',
     ]);
   } else {
     const free = plans.reduce((s, p) => s + p.freeCount, 0);
@@ -333,13 +385,15 @@ export function plansText(z: TextZhk, plans: readonly TextPlan[]): Para[] {
 }
 
 /** Слова для [words] (50 §50.13): буквенно-цифровые последовательности */
+const words = (s: string) => s.split(/[^\p{L}\d]+/u).filter(Boolean).length;
+/** Слова видимого текста; у пары до / после старта — меньшая версия (видна одна из них) */
 export const wordCount = (paras: readonly Para[]) =>
   paras
     .flat()
-    .map((p) => (typeof p === 'string' ? p : p.price))
-    .join(' ')
-    .split(/[^\p{L}\d]+/u)
-    .filter(Boolean).length;
+    .reduce(
+      (n, p) => n + (typeof p === 'string' ? words(p) : 'price' in p ? words(p.price) : Math.min(words(p.before), words(p.after))),
+      0,
+    );
 
 // ── Фоны блоков (20 §20.0, D89 п. 4): hero — base, дальше alt/base по позиции; tint и dark — на своих блоках ──
 
@@ -351,11 +405,15 @@ export const surfaceClass = (s: Surface) => (s === 'base' ? undefined : `surface
 
 /** Абзац через типограф целиком (пробелы у цен не теряются): цены — метками U+E000…U+E001, затем обратно в части */
 export function typeset(para: Para, tp: (s: string) => string): Part[] {
-  const prices = para.filter((p): p is { price: string } => typeof p !== 'string');
+  const objs = para.filter((p): p is Exclude<Part, string> => typeof p !== 'string');
   let i = 0;
-  const s = tp(para.map((p) => (typeof p === 'string' ? p : `${i++}`)).join(''));
+  const s = tp(para.map((p) => (typeof p === 'string' ? p : `\uE000${i++}\uE001`)).join(''));
   return s
-    .split(/(\d+)/)
-    .map((x, j) => (j % 2 ? (prices[Number(x)] as { price: string }) : x))
+    .split(/\uE000(\d+)\uE001/)
+    .map((x, j): Part => {
+      if (!(j % 2)) return x;
+      const o = objs[Number(x)] as Exclude<Part, string>;
+      return 'price' in o ? o : { ...o, before: tp(o.before), after: tp(o.after) };
+    })
     .filter((x) => x !== '');
 }

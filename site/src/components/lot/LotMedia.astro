@@ -33,7 +33,7 @@ const gp = m.genplan ? { ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, lot.bui
 
 <div class="lot-media">
   <Tabs label={`${what}: план и расположение`} prefix="lt" items={m.tabs}>
-    <div slot="plan" class="lot-media__box">
+    <div slot="plan" class="lot-media__box lot-media__box--plan">
       <LotPlan layoutId={lot.plan.layoutId} levels={m.levels} mirror={lot.plan.mirrored} north={m.north} inBox />
     </div>
     {m.th ? (

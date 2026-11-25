@@ -24,6 +24,17 @@
     padding: 0;
     list-style: none;
   }
+  /* строки карточки (план · заголовок · цена) — общие на ряд (subgrid): цены ряда на одной высоте и при заголовке в 1 и в 3
+     строки (ревью lot r2 design P2-6) */
+  .lot-plans__item,
+  .lot-plans__item > .plan-card {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+  .lot-plans__item {
+    row-gap: 0;
+  }
   .lot-plans:has(input[name='lot-rooms'][value='st']:checked) .lot-plans__item:not(.lot-plans__item--st),
   .lot-plans:has(input[name='lot-rooms'][value='r1']:checked) .lot-plans__item:not(.lot-plans__item--r1),
   .lot-plans:has(input[name='lot-rooms'][value='r2']:checked) .lot-plans__item:not(.lot-plans__item--r2),
@@ -76,6 +87,10 @@
   @media (min-width: 80em) {
     .lot-plans__grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    /* 4n + 1 планировок (13 у СГ) — 5 в ряд: в последнем ряду не одна плитка-сирота */
+    .lot-plans__grid:has(> :nth-child(4n + 1):last-child) {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
     }
   }
 }

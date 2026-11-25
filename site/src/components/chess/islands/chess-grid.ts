@@ -1,4 +1,5 @@
-// <chess-grid> (§7.3 Ж, data-load intent, ≤ 3 КБ br; 20 §20.11, 30 §30.14.4, 40 §40.7.2, D91 п. 6): шахматка T09.
+// <chess-grid> (§7.3 Ж, ≤ 3 КБ br; 20 §20.11, 30 §30.14.4, 40 §40.7.2, D91 п. 6): шахматка T09. Загрузка (D128) —
+// data-load visible + data-media «(pointer: coarse)»: на касании — когда видна, мышью — намерение L1.
 //   · открытие превью — параметр визита chess_cell_open (80 §80.14), ячейка прокручивается над превью;
 //   · касание ячейки (тип — pointerType клика или последнего pointerdown; при (pointer: coarse) — любой указатель) —
 //     немодальное #cell-preview со слотами из data-json ячейки, фокус на заголовок; другая ячейка — смена содержимого,
@@ -56,6 +57,13 @@ customElements.define(
       if (m !== 'price') {
         if (sel) sel.value = m;
         this.#mode(m, early);
+      }
+      // лента корпусов < 64em: текущий — в поле зрения (scrollLeft ленты, не scrollIntoView — страница не прыгает)
+      const cur = document.querySelector<HTMLElement>('.chess-houses [aria-current]');
+      const row = cur?.closest('ul');
+      if (cur && row && row.scrollWidth > row.clientWidth) {
+        const [c, r] = [cur.getBoundingClientRect(), row.getBoundingClientRect()];
+        row.scrollLeft += c.left - r.left - (r.width - c.width) / 2;
       }
     }
 

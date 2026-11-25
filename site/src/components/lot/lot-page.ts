@@ -10,10 +10,12 @@ import {
   lotsOf,
   parking,
   planView,
+  sameLayoutOtherFloors,
+  similar as similarTo,
   storage,
   zhkView,
 } from '../../lib/catalog/indexes.ts';
-import { finishLabel } from '../../lib/catalog/load.ts';
+import { finishLabel, type Unit } from '../../lib/catalog/load.ts';
 import { area, dateText, formatNumber, quarterText } from '../../lib/format.ts';
 import { plural } from '../../lib/plural.ts';
 import { roseAngle } from '../../lib/plan/index.ts';
@@ -21,8 +23,8 @@ import type { DocumentItem, FinishId, LotView, PlanView, Rumb, ZhkView } from '.
 import type { LeadContext } from '../../types/contracts.ts';
 import { explicationOf, type Explication } from './explication.ts';
 
-/** Строк «Эта планировка на других этажах» (D90 п. 3: ≤ 8; 6 — длина страницы на 360, 20 §20.10.2) и похожих B20 */
-export const OTHERS_MAX = 6;
+/** Строк «Эта планировка на других этажах» (D90 п. 3, sameLayoutOtherFloors data — ≤ 8) и похожих B20 (D90 п. 3 — 4) */
+export const OTHERS_MAX = 8;
 export const SIMILAR_N = 4;
 /** FAQ лота (20 §20.10.2 блок 9) */
 export const LOT_FAQ = [3, 4, 12, 23] as const;
@@ -57,7 +59,7 @@ export interface LotPage {
   genplan: string | null;
   specs: Spec[];
   expl: Explication | null;
-  /** Та же планировка в других квартирах (≤ OTHERS_MAX, по этажу); корпус — колонкой, если их несколько */
+  /** Та же планировка на других этажах (sameLayoutOtherFloors data: ≤ OTHERS_MAX, по этажу); корпус — в номере, если их несколько */
   others: LotView[];
   othersMulti: boolean;
   similar: LotView[];
@@ -115,7 +117,6 @@ export const levelsText = (n: number) => plural(n, LEVEL_FORMS);
 const dec = (n: number) => formatNumber(n);
 /** Сотки участка до десятых — как в H1 и description core (50 §50.8): 308 м² → «3,1» */
 export const sotki = (m2: number) => formatNumber(Math.round(m2 / 10) / 10);
-const byPrice = (a: LotView, b: LotView) => a.price - b.price || (a.id < b.id ? -1 : 1);
 
 /** Характеристики (20 §20.10.2 блок 2): площади, комнаты, санузлы, потолок, наружное, окна, отделка, вид, место, сроки */
 export function specsOf(v: LotView, o: { contract: 'ddu' | 'dkp'; developer: string; builtDate: string | null }): Spec[] {
@@ -161,47 +162,12 @@ export function specsOf(v: LotView, o: { contract: 'ddu' | 'dkp'; developer: str
   return rows;
 }
 
-/** B20 (20 §20.3): в продаже, тот же вид лота; тот же ЖК, площадь ± 15 %, цена ± 20 %; меньше n — добор тем же
- *  roomsLegal из других ЖК, затем любые из своего ЖК (ТХ мало); внутри ступени — ближе по цене. У сданного ЖК
- *  добор — только из сданных: на странице сданного дома нет проектных деклараций и эскроу (70 §70.3.6, [built]) */
-export function similarLots(v: LotView, n = SIMILAR_N): LotView[] {
-  const near = (u: LotView) => Math.abs(u.price - v.price);
-  const states = new Map<string, boolean>(); // zhkView() на каждого кандидата — дорого: 670 страниц × пул
-  const built = (z: LotView['zhk']['id']) => {
-    let b = states.get(z);
-    if (b === undefined) states.set(z, (b = zhkView(z).saleState === 'built'));
-    return b;
-  };
-  const onlyBuilt = built(v.zhk.id);
-  const pool = lotsOf()
-    .map((u) => lotView(u))
-    .filter((u) => u.id !== v.id && (!onlyBuilt || u.zhk.id === v.zhk.id || built(u.zhk.id)));
-  const own = (u: LotView) => u.zhk.id === v.zhk.id && u.kind === v.kind;
-  const tier = (u: LotView) =>
-    own(u) && Math.abs(u.area / v.area - 1) <= 0.15 && Math.abs(u.price / v.price - 1) <= 0.2
-      ? 0
-      : u.zhk.id !== v.zhk.id && u.kind === v.kind && u.roomsLegal === v.roomsLegal && u.studio === v.studio
-        ? 1
-        : own(u)
-          ? 2
-          : 3;
-  return pool
-    .filter((u) => tier(u) < 3)
-    .sort((a, b) => tier(a) - tier(b) || near(a) - near(b) || byPrice(a, b))
-    .slice(0, n);
-}
-
-/** «Эта планировка на других этажах» (D90 п. 3): та же FloorPlan со страницей; сначала свой корпус и ближние этажи,
- *  в таблице — по корпусу и этажу */
-export function otherFloors(v: LotView, n = OTHERS_MAX): LotView[] {
-  const dist = (u: LotView) => (u.building.id === v.building.id ? 0 : 1000) + Math.abs(u.floor - v.floor);
-  return lotsOf({ floorPlanId: v.plan.floorPlanId, scope: 'pages' })
-    .map((u) => lotView(u))
-    .filter((u) => u.id !== v.id)
-    .sort((a, b) => dist(a) - dist(b) || a.number - b.number)
-    .slice(0, n)
-    .sort((a, b) => a.building.n - b.building.n || a.floor - b.floor || a.number - b.number);
-}
+/** Сырой лот (Unit) по проекции — для функций выдачи data (similar, sameLayoutOtherFloors берут Unit) */
+const unitOf = (v: LotView): Unit => {
+  const u = lotsOf({ floorPlanId: v.plan.floorPlanId, scope: 'all' }).find((x) => x.id === v.id);
+  if (!u) throw new Error(`lotPage: нет лота ${v.id} в выдаче data`);
+  return u;
+};
 
 /** Модель T08/T08t по id лота (`tz-k4-118`) */
 export function lotPage(id: string, deps: LotPageDeps): LotPage {
@@ -226,8 +192,10 @@ export function lotPage(id: string, deps: LotPageDeps): LotPage {
   const p = parking({ phaseId: lot.queue.id });
   const s = storage({ phaseId: lot.queue.id });
   const addons = p.free || s.free ? { parking: p.free ? p : null, storage: s.free ? s : null } : null;
-  const others = otherFloors(lot);
-  const similar = similarLots(lot);
+  // B20 и «на других этажах» — только функции data (10 §10.26 «только отсюда», D137 п. 3; ревью lot r2 spec P2-1, P2-2)
+  const unit = unitOf(lot);
+  const others = sameLayoutOtherFloors(unit).map((u) => lotView(u));
+  const similar = similarTo(unit, SIMILAR_N).map((u) => lotView(u));
   const opt = lot.finishOptions.find((f) => f.total > lot.price);
   const ends = [
     ...activeOffers()

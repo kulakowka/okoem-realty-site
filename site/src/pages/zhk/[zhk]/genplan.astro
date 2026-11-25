@@ -3,6 +3,7 @@
 // <genplan-map>: <GenplanSvg full> инлайн + список корпусов (HTML-дубль) → раскрытия `#k{n}` (sg, sl — этажи и квартиры
 // `#k{n}-e{m}`; vl — планировки дома) → текст из данных → B13 q2, q26 → B14 на dark (presale — зал + waitlist).
 import catalogCss from '~/styles/catalog/catalog.css?url';
+import lotCss from '~/styles/lot/lot.css?url';
 import type { GetStaticPaths } from 'astro';
 // Критический CSS 1Э: сначала lot (первой строкой задаёт порядок @layer), затем plans — инлайн-схема <GenplanSvg full>
 import '~/styles/lot/critical/genplan.css';
@@ -13,11 +14,12 @@ import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
 import GenplanSvg from '~/components/genplan/GenplanSvg.astro';
 import PlanCard from '~/components/lot/PlanCard.astro';
-import Price from '~/components/lot/Price.astro';
+import LotPara from '~/components/lot/LotPara.astro';
 import LotFaq from '~/components/lot/LotFaq.astro';
-import LotOffice from '~/components/lot/LotOffice.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { genplanPage, soldLine } from '~/components/lot/genplan-page';
-import { dotNb, lotsWhat, surfaceAt, surfaceClass, typeset } from '~/components/lot/plans';
+import { genplanSize } from '~/lib/plan/genplan';
+import { dotNb, lotsWhat, surfaceAt, surfaceClass } from '~/components/lot/plans';
 import { zhkBySlug } from '~/components/layout/chrome-data';
 import { NBSP, dateText } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
@@ -45,16 +47,13 @@ const start = zhk.salesStart ?? undefined;
 const lead: LeadContext = { zhk: zhk.id };
 const th = zhk.counts.freeTownhouses;
 const sold = soldLine(m.rows);
+// пропорция файла генплана — ширина рамки ≥ 64em по высоте окна (critical/genplan.css)
+const gs = genplanSize(zhk.id);
+const mapRatio = gs.w / gs.h <= 1.1 ? '1x1' : gs.w / gs.h <= 1.35 ? '5x4' : '3x2';
 const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' || r.short.startsWith('Д')) ? 'Дома' : 'Корпуса';
 ---
 
-<Base
-  page="ui"
-  barProfile={presale ? 'presale' : 'zhk'}
-  leadForms={['viewing']}
-  leadContext={lead}
-  dates={start ? { start: [start] } : undefined}
->
+<Base page="ui" barProfile="zhk" leadForms={presale ? ['viewing'] : []} leadContext={lead} dates={start ? { start: [start] } : undefined}>
   <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
   <section class="lot-gp-hero container" slot="hero">
     <Breadcrumbs items={crumbs(path)} />
@@ -88,7 +87,7 @@ const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' 
     </div>
   </section>
   <genplan-map class="lot-gp container" data-load="intent" slot="hero">
-    <div class="lot-gp__map">
+    <div class:list={['lot-gp__map', `lot-gp__map--${mapRatio}`]}>
       <GenplanSvg zhk={zhk.id} variant="full" />
     </div>
     <div class="lot-gp__side">
@@ -146,6 +145,7 @@ const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' 
   </genplan-map>
 
   <link rel="stylesheet" href={catalogCss} />
+  <link rel="stylesheet" href={lotCss} />
 
   {m.panels.map((p) => (
     <section class="section lot-gp-k" id={p.id} tabindex="-1" aria-labelledby={`${p.id}-h`} data-queue={p.queue}>
@@ -189,7 +189,7 @@ const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' 
       <h2 id="lot-gp-text-h">{tp(`Как устроен ЖК «${zhk.name}»`)}</h2>
       <div class="lot-text__body">
         {m.text.map((para) => (
-          <p>{typeset(para, tp).map((part) => (typeof part === 'string' ? part : <Price v={part.price} q={zq} />))}</p>
+          <LotPara para={para} q={zq} />
         ))}
         <div class="lot-legal">
           <Disclaimer kind="zhk" zhk={zhk.id} />
@@ -197,6 +197,8 @@ const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' 
       </div>
     </div>
   </section>
-  <LotFaq refs={[2, 26]} class={surfaceClass(surfaceAt(2))} />
-  <LotOffice zhk={zhk} form={presale ? 'waitlist' : 'viewing'} context={lead} />
+  <LotFaq refs={[2, 26]} surface={surfaceAt(2)} />
+  <div class="lot-b14">
+    <LeadFinal form={presale ? 'waitlist' : 'viewing'} zhk={zhk.id} context={lead} surface="dark" />
+  </div>
 </Base>

@@ -58,6 +58,15 @@ describe('genplanPage (T10, 20 §20.12)', () => {
     }
     expect(genplanPage('tz').panels).toEqual([]);
   });
+  it('текст ВЛ: срок старта — только парой до / после (D83, ревью lot r2 spec P1-1)', () => {
+    const parts = genplanPage('vl').text.flat();
+    const ONCE = /стартуют|ещё не открыт|начнём бронировать/;
+    expect(parts.filter((p): p is string => typeof p === 'string').join(' ')).not.toMatch(ONCE);
+    const dated = parts.filter((p) => typeof p !== 'string' && 'date' in p) as { before: string; after: string }[];
+    expect(dated).toHaveLength(1);
+    expect(dated[0]!.before).toMatch(/стартуют/);
+    expect(dated[0]!.after).toMatch(/открыты/);
+  });
 
   it('сводка и счётчик — «одна правда» с ZhkView; ТХ сг — строками на лоты', () => {
     for (const z of ids) expect(genplanPage(z as 'tz').free).toBe(zhkView(z as 'tz').counts.free);
@@ -77,7 +86,7 @@ describe('genplanPage (T10, 20 §20.12)', () => {
     for (const z of ids) {
       const m = genplanPage(z as 'tz');
       expect(wordCount(m.text)).toBeGreaterThanOrEqual(120);
-      if (m.mode === 'presale') expect(m.text.flat().some((x) => typeof x !== 'string')).toBe(false);
+      if (m.mode === 'presale') expect(m.text.flat().some((x) => typeof x !== 'string' && 'price' in x)).toBe(false);
     }
   });
 
