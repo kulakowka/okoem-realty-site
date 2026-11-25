@@ -109,14 +109,16 @@ describe('first-screen: вердикт инвариантов D98 п. 4', () => 
 describe('first-screen: [page-length] и [dialog] (ревью qa r2 P1-2, P2-5)', () => {
   it('[page-length] 20 §20.25 п. 11: норма по шаблону, ключ без замера, замер — предупреждением', () => {
     const at = (t: string | null, docH: number) => judgeLength({ ...good(), docH }, t);
-    expect(at('T01', 11_000)).toEqual({ errors: [], warnings: [] }); // ровно норма
-    expect(at('T01', 14_749)).toEqual({
-      errors: ['[page-length] T01 на 360: длина больше 11 000 px'],
-      warnings: ['[page-length] T01 на 360: 14 749 px (+34 %, норма 11 000)'],
+    expect(at('T01', 15_500)).toEqual({ errors: [], warnings: [] }); // ровно норма (D131)
+    expect(at('T01', 14_749)).toEqual({ errors: [], warnings: [] });
+    expect(at('T01', 17_050)).toEqual({
+      errors: ['[page-length] T01 на 360: длина больше 15 500 px'],
+      warnings: ['[page-length] T01 на 360: 17 050 px (+10 %, норма 15 500)'],
     });
-    expect(at('T03', 12_001).errors).toEqual(['[page-length] T03 на 360: длина больше 12 000 px']);
-    expect(at('T08', 8_541).errors).toEqual(['[page-length] T08 на 360: длина больше 8 000 px']);
-    expect(at('T08t', 8_635).errors).toHaveLength(1);
+    expect(at('T03', 16_501).errors).toEqual(['[page-length] T03 на 360: длина больше 16 500 px']);
+    expect(at('T08', 11_309).errors).toEqual(['[page-length] T08 на 360: длина больше 11 000 px']);
+    expect(at('T08t', 8_635).errors).toHaveLength(0);
+    expect(at('T08t', 11_001).errors).toHaveLength(1);
     expect(at('T07', 20_000).errors).toEqual([]); // нормы нет
     expect(at(null, 20_000).errors).toEqual([]);
   });
@@ -145,7 +147,7 @@ describe('first-screen: [page-length] и [dialog] (ревью qa r2 P1-2, P2-5)'
     ]);
   });
   it('храповик [page-length] с величиной (ревью qa r3 P2-3): рост сверх max + 2 % — ошибка, запись без max — ошибка', () => {
-    const e = '[page-length] T01 на 360: длина больше 11 000 px · 360x640 T01 /';
+    const e = '[page-length] T01 на 360: длина больше 15 500 px · 360x640 T01 /';
     const known = { [keyOf(e)]: { zone: 'core', n: 1, max: 14_703 } };
     expect(lengthGrowth([e], 14_703, known, keyOf)).toEqual([]);
     expect(lengthGrowth([e], 14_997, known, keyOf)).toEqual([]); // ровно +2 %
@@ -252,7 +254,7 @@ describe('first-screen: замер в браузере на нарочно сл�
   }, 20_000);
 
   it('CLI: [page-length] на 360×640 у сданного T01 и [dialog] при сданном convert (фикстура)', async () => {
-    const long = page(`<main><section><h1>Главная</h1><a data-hero-cta href="/">Выбрать</a></section><div style="height:11500px"></div>
+    const long = page(`<main><section><h1>Главная</h1><a data-hero-cta href="/">Выбрать</a></section><div style="height:16000px"></div>
       <button type="button" commandfor="lead" command="show-modal" value="viewing">Записаться</button><dialog id="lead"><p>заглушка</p></dialog></main>`);
     const fx = await fixtureDist({ '/': long });
     const env = { ...process.env, QA_DELIVERED: 'T01,T27:kontakty,T27:zapis-na-prosmotr,T27:partneram,T29:spasibo' };
@@ -261,7 +263,7 @@ describe('first-screen: замер в браузере на нарочно сл�
         (e) => e,
       );
       expect(r.code).toBe(1);
-      expect(r.stdout).toMatch(/✗ 360x640 T01 \/ — .*\[page-length\] T01 на 360: длина больше 11 000 px/);
+      expect(r.stdout).toMatch(/✗ 360x640 T01 \/ — .*\[page-length\] T01 на 360: длина больше 15 500 px/);
       expect(r.stdout).toMatch(/\[dialog\] (?:#lead не открылся|в #lead нет кнопки отправки)/);
     } finally {
       await fx.stop();

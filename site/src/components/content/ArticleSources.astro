@@ -1,0 +1,49 @@
+---
+// Источники статьи (50 §50.13: «источник у каждого числа»; §7.3 А1 GuideItem.sources): в тексте источник назван у
+// числа словами, здесь — полный список: документ, что из него взято, дата сверки, ссылка ↗. Даты: у гайда рынка
+// (market: true) — литералом, у прочих — дата легенды со сдвигом эпохи (D7).
+import type { Source } from '~/types/catalog';
+import { legend } from '~/lib/legend';
+import { dateText } from '~/lib/format';
+import { nowrapCodes, tpv } from './typo';
+import { iconHref } from '../ui/icons';
+
+interface Props {
+  sources: Source[];
+  market: boolean;
+}
+const { sources, market } = Astro.props;
+const l = legend();
+// Название документа — шифр, а не сумма: «СП 54.13330.2022» без разрядов типографа
+const code = (t: string) => tpv(t).replace(/(\d)\u202f(?=\d)/g, '$1');
+const items = sources.map((s) => ({ ...s, title: code(s.title), date: dateText(market ? s.asOf : l.d(s.asOf)) }));
+// Внешняя ссылка как ExtLink core, но последнее слово и «↗» — в nowrap: иконка не уходит одна на новую строку
+const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const icon = `<svg class="icon" aria-hidden="true"><use href="${iconHref('arrow-up-right')}"></use></svg>`;
+const ext = (href: string, text: string) => {
+  const i = text.lastIndexOf(' ');
+  const [head, last] = i < 0 ? ['', text] : [text.slice(0, i + 1), text.slice(i + 1)];
+  return `<a href="${esc(href)}" rel="noopener" target="_blank">${nowrapCodes(esc(head))}<span class="nowrap">${esc(last)}${icon}</span><span class="vh"> (откроется в новой вкладке)</span></a>`;
+};
+// «Что взято»: номер решения «№ 25-67381-01850-Р» не рвётся по дефисам (SPEC §6.7, ревью r3 P1-2)
+const meta = (s: Source & { date: string }) =>
+  nowrapCodes(esc(tpv(`${s.method ? `${s.method[0]?.toUpperCase()}${s.method.slice(1)}. ` : ''}Сверено на ${s.date}.`)));
+---
+
+<section class="guide-src" aria-labelledby="guide-src-h">
+  <h2 id="guide-src-h" class="guide-src__title">
+    Источники
+  </h2>
+  <ol class="guide-src__list">
+    {items.map((s) => (
+      <li>
+        {s.url ? (
+          <p class="guide-src__name" set:html={ext(s.url, s.title)} />
+        ) : (
+          <p class="guide-src__name" set:html={nowrapCodes(esc(s.title))} />
+        )}
+        <p class="guide-src__meta" set:html={meta(s)} />
+      </li>
+    ))}
+  </ol>
+</section>

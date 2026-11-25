@@ -1,0 +1,36 @@
+---
+// B16 «Новости» (20 §20.3, 30 §30.9.3): 3 последних NewsCard → T22 и «Все новости» → T21. `zhk` — сначала новости
+// этого ЖК (T03), недостающие — свежие общие. Фон — `surface` (столбец «Фон» 20). Цен в карточках нет — Dz не нужен.
+import type { ZhkId } from '~/types/contracts';
+import { url } from '~/lib/routes';
+import SectionHeader from '../ui/SectionHeader.astro';
+import NewsCard from './NewsCard.astro';
+import { newsArticles } from './content';
+
+interface Props {
+  surface?: 'base' | 'alt';
+  zhk?: ZhkId;
+  /** Eyebrow — только на `.page--show` (D89 п. 4) */
+  eyebrow?: string;
+  id?: string;
+}
+const { surface = 'alt', zhk, eyebrow, id = 'novosti-blok' } = Astro.props;
+const all = await newsArticles();
+const own = zhk ? all.filter((a) => a.projectIds.includes(zhk)) : [];
+const items = [...own, ...all.filter((a) => !own.includes(a))].slice(0, 3);
+---
+
+{items.length > 0 && (
+  <section class:list={['section', 'news-block', surface === 'alt' && 'surface--alt']} aria-labelledby={id}>
+    <div class="container">
+      <SectionHeader id={id} eyebrow={eyebrow} title="Новости" all={{ href: url.news(), label: 'Все новости' }} />
+      <ul class="news-list news-list--block" role="list">
+        {items.map((a, i) => (
+          <li class="news-list__item">
+            <NewsCard article={a} lead={i === 0} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+)}

@@ -1,0 +1,8 @@
+---
+// T21 /novosti/ — первая страница ленты (20 §20.17); разметка — NewsPage (content).
+import NewsPage from '~/components/content/NewsPage.astro';
+import '~/styles/content/critical/feed.css'; // порядок @layer — первой строкой файла
+import '~/styles/content/critical/kit-pager.css'; // партиал кита core вне site.css (D76, D115)
+---
+
+<NewsPage page={1} />

@@ -1,0 +1,245 @@
+/* Статья журнала T23a — критический CSS (инлайн; 20 §20.17): оглавление, коммерческие ссылки, источники, расчёт Г1,
+   «Подходящие квартиры». Только для T23a — вне site.css (бюджет 12 КБ br, ревью core r1 perf). */
+@layer components {
+  /* ── Журнал: оглавление, коммерческие ссылки, источники, расчёт Г1, подходящие квартиры, призыв ── */
+  .guide-toc--m {
+    border-block: 1px solid var(--color-border);
+  }
+  .guide-toc__sum {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-block-size: 56px;
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+  }
+  .guide-toc__sum::-webkit-details-marker {
+    display: none;
+  }
+  .guide-toc__n {
+    color: var(--color-text-muted);
+  }
+  .guide-toc__list {
+    display: grid;
+    margin: 0;
+    padding: 0 0 var(--space-4);
+    list-style: none;
+    counter-reset: razdel;
+  }
+  .guide-toc__list a {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: baseline;
+    min-block-size: var(--control-tap);
+    padding-block: var(--space-2);
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    text-decoration: none;
+  }
+  /* номер раздела — счётчиком; пустая альтернатива: в имя ссылки «01» не попадает (раньше — span aria-hidden) */
+  .guide-toc__list a::before {
+    content: counter(razdel, decimal-leading-zero) / '';
+    counter-increment: razdel;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .guide-toc--d {
+    display: none;
+  }
+  /* «Содержание ↑» перед разделом (ArticleProse, `toc`): к оглавлению под лидом без прокрутки всей статьи, цель 44 px */
+  .prose__up {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    inline-size: fit-content;
+    min-block-size: var(--control-tap-chip);
+    margin-inline-start: auto;
+    color: var(--color-link);
+    font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
+    text-decoration: none;
+  }
+  .prose__up svg {
+    inline-size: 16px;
+    block-size: 16px;
+    rotate: 180deg;
+  }
+  .prose > .prose__up + h2 {
+    margin-block-start: var(--space-6);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .guide-toc__list a:hover {
+      color: var(--color-link);
+    }
+  }
+  @media (width >= 64em) {
+    .guide-toc--m,
+    .prose__up {
+      display: none;
+    }
+    .prose > .prose__up + h2 {
+      margin-block-start: var(--space-10);
+    }
+    .guide-toc--d {
+      display: grid;
+      gap: var(--space-3);
+    }
+    .guide-toc--d .guide-toc__list {
+      border-block-start: 1px solid var(--color-border);
+    }
+    .guide-toc--d .guide-toc__list a {
+      min-block-size: 0;
+      border-block-end: 1px solid var(--color-border);
+    }
+  }
+  /* «Коротко» после вступления (`:::kratko`): 3–4 тезиса на светлой плашке с полосой — читатель видит суть до разделов */
+  .prose__short {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-6);
+    border-inline-start: 3px solid var(--color-primary);
+    background: var(--color-surface-alt);
+  }
+  .prose__short-t {
+    margin: 0;
+    color: var(--color-text);
+    font: 600 var(--fs-body) / var(--lh-body) var(--font-sans);
+  }
+  .prose__short ul {
+    margin: 0;
+    color: var(--color-text);
+  }
+  /* Кадр в тексте (`:::frame`): на всю колонку текста, подпись под ним */
+  .prose__frame {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-6) 0 var(--space-2);
+  }
+  .prose__frame-img {
+    overflow: clip;
+    aspect-ratio: 3 / 2;
+    border-radius: var(--r-card);
+  }
+  .prose__frame-img img {
+    block-size: 100%;
+    object-fit: cover;
+  }
+  .prose__frame > .prose__cap {
+    padding-block-end: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  .guide-money {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .guide-money__list {
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--color-border);
+    list-style: none;
+  }
+  .guide-money__list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: 56px;
+    border-block-end: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .guide-money__list svg {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .guide-money__list a:hover {
+      color: var(--color-link);
+    }
+  }
+  .guide-src {
+    display: grid;
+    gap: var(--space-4);
+    max-inline-size: var(--measure);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .guide-src__title {
+    margin: 0;
+  }
+  .guide-src__list {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding-inline-start: 1.5em;
+  }
+  .guide-src__list p {
+    margin: 0;
+  }
+  /* иконка «↗» внешней ссылки — в строке, а не отдельным блоком под названием (svg по reset — block) */
+  .guide-src__name svg {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-start: 2px;
+    vertical-align: -1px;
+  }
+  .guide-src__name {
+    font-weight: 500;
+  }
+  /* цель ссылки ≥ 24 px по высоте (D102): поля строчного бокса, строка не раздвигается */
+  .guide-src__name a {
+    padding-block: 3px;
+  }
+  .guide-src__meta {
+    color: var(--color-text-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+  /* раскрытие Dm — во всю ширину секции (ad-area: предупреждения ≥ 5 % площади и во всю ширину, 70 §70.4.2) */
+  .guide-raschet {
+    display: grid;
+    gap: var(--space-4);
+    max-inline-size: var(--measure); /* = ширине оговорки (.disclaimer — 66ch кеглем 14/20): Dm во всю ширину секции */
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border); /* не горизонт stone-600 — на .page--ui только тонкие линии (30 §30.1 п. 1) */
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    /* TODO(buy): ставки по числу детей в Dm («1 ребёнок — 12 %, 2 — 10 %, …») типограф core склеивает «, 2» в одну
+       неразрывную цепочку 405 px — шире колонки 288 на 320 (overflow после синка buy). До правки текста — перенос внутри
+       цепочки, а не горизонтальная прокрутка страницы (1.4.10) */
+    overflow-wrap: anywhere;
+  }
+  .guide-raschet > * {
+    margin: 0;
+  }
+  .guide-raschet__go {
+    justify-self: start;
+  }
+  .guide-lots {
+    padding-block: var(--section-y);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .guide-lots__list {
+    display: grid;
+    gap: var(--space-5) var(--gutter);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+  .guide-lots__legal {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: var(--measure);
+  }
+  @media (width >= 37.5em) {
+    .guide-lots__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}

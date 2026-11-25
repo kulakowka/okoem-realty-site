@@ -33,7 +33,7 @@ import { match } from '../src/lib/routes.ts';
 
 const sha = (s) => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
 export const brSize = (s) => brotliCompressSync(Buffer.from(s), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
-export const BOOT_MAX = 1.2 * 1024; // D107: карта 14 островов import.meta.glob — 1 065 Б br
+export const BOOT_MAX = 1.3 * 1024; // D107, D126: карта 14 островов + pointerover и отклик радио intent (квота cookie 0,85 → 0,75)
 /** Канон порядка слоёв (§7.3 В, base.css) — первым правилом инлайн-CSS страницы */
 export const LAYER_ORDER = '@layer reset,tokens,base,layout,components,utilities;';
 

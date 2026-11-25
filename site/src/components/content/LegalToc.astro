@@ -1,0 +1,50 @@
+---
+// Оглавление документа T28d (20 §20.20: при ≥ 4 разделах «## »): мобайл — <details> перед текстом, ≥ 64em — липкая
+// колонка справа (variant). Номера разделов — в самих заголовках («1. Общие положения»), якоря — `#razdel-{n}` (md.ts).
+import Icon from '~/components/ui/Icon.astro';
+import { pluralForm } from '~/lib/plural';
+import { tpv } from './typo';
+import { TOC_MIN } from './md';
+
+interface Props {
+  headings: { id: string; text: string }[];
+  variant: 'mobile' | 'desktop';
+}
+const { headings, variant } = Astro.props;
+const id = `legal-toc-${variant}`;
+const count = `${headings.length} ${pluralForm(headings.length, ['раздел', 'раздела', 'разделов'])}`;
+---
+
+{headings.length >= TOC_MIN && (
+  <nav class:list={['legal-toc', `legal-toc--${variant === 'mobile' ? 'm' : 'd'}`]} aria-labelledby={id}>
+    {variant === 'mobile' ? (
+      <details class="legal-toc__box">
+        <summary class="legal-toc__sum">
+          <span id={id}>Содержание</span>
+          <span class="legal-toc__n">{count}</span>
+          <Icon name="chevron-down" class="legal-toc__chev" />
+        </summary>
+        <ol class="legal-toc__list" role="list">
+          {headings.map((h) => (
+            <li>
+              <a href={`#${h.id}`}>{tpv(h.text)}</a>
+            </li>
+          ))}
+        </ol>
+      </details>
+    ) : (
+      <>
+        <h2 id={id} class="legal-toc__title">
+          Содержание
+        </h2>
+        <ol class="legal-toc__list" role="list">
+          {headings.map((h) => (
+            <li>
+              <a href={`#${h.id}`}>{tpv(h.text)}</a>
+            </li>
+          ))}
+        </ol>
+      </>
+    )}
+  </nav>
+)}

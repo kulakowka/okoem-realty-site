@@ -63,6 +63,48 @@ describe('budget: страница каркаса', () => {
     expect(check('T29', page({ links: ['site.a1', 'catalog.b2'] })).errors).toEqual([]);
     expect(check('T02', page({ links: ['site.a1', 'other.d4'] })).errors).toEqual(['[css-set] посторонний CSS /_astro/other.d4.css']);
   });
+  it('[css-set] D129: lot.css — только T06–T10; catalog.css разрешён на T18, T20; buy.css — на T01, T03, T14', () => {
+    const lotCss = new Map([...css, ['/_astro/lot.e5.css', 2.5 * 1024]]);
+    const chk = (t: string, html: string) => checkPage({ url: '/x/', html, t, css: lotCss, fonts, fontBudget });
+    expect(chk('T07', page({ links: ['site.a1', 'catalog.b2', 'lot.e5'] })).errors).toEqual([]);
+    expect(chk('T07', page({ links: ['site.a1', 'catalog.b2'] })).errors).toEqual([]); // разрешён, не обязателен
+    expect(chk('T04', page({ links: ['site.a1', 'catalog.b2', 'lot.e5'] })).errors).toEqual(['[css-set] лишний lot.css']);
+    expect(check('T20', page({ links: ['site.a1', 'catalog.b2', 'buy.c3'] })).errors).toEqual([]);
+    expect(check('T18', page({ links: ['site.a1', 'catalog.b2', 'buy.c3'] })).errors).toEqual([]);
+    for (const t of ['T01', 'T03', 'T14']) expect(check(t, page({ links: ['site.a1', 'buy.c3'] })).errors).toEqual([]);
+    expect(check('T13', page({ links: ['site.a1', 'buy.c3'] })).errors).toEqual(['[css-set] лишний buy.css']);
+  });
+  it('[css] D129: на странице ≤ 25, на T06–T10 ≤ 28', () => {
+    const big = new Map([
+      ['/_astro/site.a1.css', 12 * 1024],
+      ['/_astro/catalog.b2.css', 8 * 1024],
+      ['/_astro/lot.e5.css', 3 * 1024],
+      ['/_astro/buy.c3.css', 4.5 * 1024],
+    ]);
+    const chk = (t: string, links: string[]) =>
+      checkPage({
+        url: '/x/',
+        html: page({ links, main: '<section id="raschet" data-ad="mortgage"></section>' }),
+        t,
+        css: big,
+        fonts,
+        fontBudget,
+      }).errors;
+    expect(chk('T08', ['site.a1', 'catalog.b2', 'lot.e5', 'buy.c3'])).toEqual([]); // 27,5
+    expect(chk('T18', ['site.a1', 'catalog.b2', 'buy.c3'])).toEqual([]); // 24,5
+    big.set('/_astro/buy.c3.css', 5.5 * 1024);
+    expect(chk('T18', ['site.a1', 'catalog.b2', 'buy.c3'])).toEqual(['[css] buy.css 5.5 КБ > 5', '[css] на странице 25.5 КБ > 25']);
+  });
+  it('HTML D130: T07 ≤ 28; T22, T23a с #raschet ≤ 28, без него — 25', () => {
+    expect(PAGE_BUDGET.T07[0]).toBe(28);
+    const fat = `<p>${Array.from({ length: 6250 }, (_, i) => (i * 2654435761) % 1e9).join(' ')}</p>`;
+    const kb = check('T23a', page({ main: fat })).html / 1024;
+    expect(kb).toBeGreaterThan(25);
+    expect(kb).toBeLessThan(28);
+    expect(check('T23a', page({ main: fat })).warnings.some((w) => w.startsWith('[html]'))).toBe(true);
+    const withRaschet = page({ links: ['site.a1', 'buy.c3'], main: `${fat}<section id="raschet" data-ad="mortgage"></section>` });
+    expect(check('T23a', withRaschet).warnings.filter((w) => w.startsWith('[html]'))).toEqual([]);
+  });
   it('[preload]: ≤ 2 шрифтов на вьюпорт; media не пересекаются', () => {
     const font = (m = '') => `<link rel="preload" as="font" href="/fonts/a.woff2"${m ? ` media="${m}"` : ''}>`;
     expect(check('T02', page({ head: font() + font('(min-width: 64em)') })).errors).toEqual([]);
@@ -200,8 +242,24 @@ describe('budget: острова §7.3 Ж с import() (ревью qa r1 P1-4, P1
     expect(g.modes.engine.files.sort()).toEqual(['data.D.js', 'engine.C.js', 'extra.E.js']);
     expect(g.modes.chess.files.sort()).toEqual(['chess.B.js', 'data.D.js']);
     expect(g.files).not.toContain('frame.F.js');
+    expect(Object.keys(g.fileBr).sort()).toEqual(['chess.B.js', 'data.D.js', 'engine.C.js', 'extra.E.js', 'lot-filter.A.js']);
   });
-  it('[island]: lot-filter — оболочка ≤ 3, движок ≤ 5, chess ≤ 4,5; прочие — оболочка + худший режим ≤ бюджета', () => {
+  it('граф движка lot-filter — уникальные файлы режимов: общий чанк один раз (ревью catalog r3 perf)', () => {
+    const fileBr = { 'shell.js': 1024, 'a.js': 4096, 'b.js': 4096, 'shared.js': 8192 };
+    const mode = (files: string[]) => ({ files, br: files.reduce((x, f) => x + fileBr[f as keyof typeof fileBr], 0) });
+    const g = {
+      files: [],
+      br: 0,
+      static: { files: ['shell.js'], br: 1024 },
+      modes: { a: mode(['a.js', 'shared.js']), b: mode(['b.js', 'shared.js']) },
+      fileBr,
+    };
+    expect(islandIssues('lot-filter', g, 8)).toEqual([]); // 4 + 4 + 8 = 16 ≤ 18, а сумма режимов — 24
+    fileBr['shared.js'] = 11 * 1024;
+    const g2 = { ...g, modes: { a: mode(['a.js', 'shared.js']), b: mode(['b.js', 'shared.js']) } };
+    expect(islandIssues('lot-filter', g2, 8)).toEqual(['[island] lot-filter: граф движка 19.00 КБ > 18 (a 15.00 + b 15.00)']);
+  });
+  it('[island]: lot-filter — оболочка ≤ 3, граф движка ≤ 18, chess ≤ 4,5; прочие — оболочка + худший режим ≤ бюджета', () => {
     const g = (shell: number, modes: Record<string, number>) => ({
       files: [],
       br: 0,
@@ -209,15 +267,26 @@ describe('budget: острова §7.3 Ж с import() (ревью qa r1 P1-4, P1
       modes: Object.fromEntries(Object.entries(modes).map(([k, v]) => [k, { files: [], br: v * 1024 }])),
     });
     expect(islandIssues('lot-filter', g(0.3, { engine: 4.9, chess: 4.1 }), 8)).toEqual([]);
-    expect(islandIssues('lot-filter', g(0.31, { engine: 13.42, chess: 9.21 }), 8)).toEqual([
-      '[island] lot-filter: движок 13.42 КБ > 5 (engine 13.42)',
-      '[island] lot-filter mode="chess": 9.52 КБ > 4.5 (оболочка 0.31 + chess 9.21)',
+    // D127: граф движка 16,9 (замер catalog r3) — в пределе 18
+    expect(islandIssues('lot-filter', g(1.25, { engine: 10.2, view: 6.7, chess: 2.52 }), 8)).toEqual([]);
+    expect(islandIssues('lot-filter', g(3.1, { engine: 13.42, more: 5, chess: 9.21 }), 8)).toEqual([
+      '[island] lot-filter: оболочка 3.10 КБ > 3',
+      '[island] lot-filter: граф движка 18.42 КБ > 18 (engine 13.42 + more 5.00)',
+      '[island] lot-filter mode="chess": 12.31 КБ > 4.5 (оболочка 3.10 + chess 9.21)',
     ]);
     // ревью convert r1: lead-form 5,65 + payload 1,70 — в отчёте было 5,65
     expect(islandIssues('lead-form', g(5.65, { payload: 1.7 }), 6)).toEqual([
       '[island] lead-form: 7.35 КБ > 6 (оболочка 5.65 + import() payload 1.70; режимы: payload 1.70)',
     ]);
     expect(islandIssues('mortgage-calc', g(3.33, {}), 3.4)).toEqual([]);
+    // D127: ступенями — оболочка и каждый режим порознь (quiz-flow 5,00 + result 5,78; fav-list 0,32 + вид 9,2)
+    expect(islandIssues('quiz-flow', g(5, { result: 5.78 }), 6)).toEqual([]);
+    expect(islandIssues('fav-list', g(0.32, { view: 9.2, compare: 8 }), 3)).toEqual([]);
+    expect(islandIssues('quiz-flow', g(6.2, { result: 6.5 }), 6)).toEqual([
+      '[island] quiz-flow: оболочка 6.20 КБ > 6',
+      '[island] quiz-flow: режим result 6.50 КБ > 6 (D127)',
+    ]);
+    expect(islandIssues('fav-list', g(0.32, { view: 10.4 }), 3)).toEqual(['[island] fav-list: режим view 10.40 КБ > 10 (D127)']);
   });
 });
 
