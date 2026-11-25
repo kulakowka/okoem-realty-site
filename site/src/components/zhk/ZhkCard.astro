@@ -14,21 +14,19 @@ import HorizonMeter from '../ui/HorizonMeter.astro';
 import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
 import { stage } from '../layout/nav';
-import { cardModel, SEP, slogan, whereLine, zhkChip, zhkHorizon, type CardFact } from './data';
+import { cardModel, pageDated, SEP, slogan, whereLine, zhkChip, zhkHorizon, type CardFact } from './data';
 import { ZHK_COMPACT4, ZHK_LIST } from './presets';
 import PromoChip from './PromoChip.astro';
 import StageBadge from './StageBadge.astro';
 
 /**
- * Сверх §7.3 (TODO(core): ратифицировать в ZhkCardProps, contracts-v1.N — core r2 берёт вариант (а)):
- * - `dated` — страница кладёт salesStarts() и chipStarts() в Base dates.start: бейдж «Старт продаж» и чип не начавшейся
- *   акции рисуются парой версий D83. По умолчанию — у feature, grid, list (только T01, T02); compact стоит и на страницах
- *   соседей, где стартов в dates нет ([fuse]), menu — в каркасе каждой страницы;
- * - `cols` — compact в сетке 4 колонки ≥ 64em (T15 catalog): sizes ¼ контейнера (ZHK_COMPACT4), не ⅓ — 360w вместо 540w
+ * `cols` — compact в сетке 4 колонки ≥ 64em (T15 catalog): sizes ¼ контейнера (ZHK_COMPACT4), не ⅓ — 360w вместо 540w.
+ * Принят D138 (contracts-v1.1, тип ZhkCardProps — core). Пропа `dated` нет (D138): пара D83 и чип — по странице
+ * (`pageDated`: T01, T02, T03 кладут даты карточек в Base dates; мега-меню и compact на чужих страницах — без пары)
  */
-type Props = ZhkCardProps & { dated?: boolean; cols?: 3 | 4 };
+type Props = ZhkCardProps & { cols?: 3 | 4 };
 const { zhk, variant, hLevel = 3, priority = false, cols = 3 } = Astro.props;
-const dated = Astro.props.dated ?? (variant !== 'compact' && variant !== 'menu');
+const dated = pageDated(Astro.url.pathname);
 const s = stage(zhk);
 const H = `h${hLevel}` as const;
 const name = `ЖК «${zhk.name}»`;
@@ -42,8 +40,8 @@ const PRESET = {
 const show = variant === 'feature' || variant === 'list';
 const m = variant === 'menu' ? undefined : cardModel(zhk);
 // Акция ЖК — ссылка-чип на правила (70 §70.6.3, ст. 9): одна, идущая или ближайшая (`zhkChip`); после end её прячет
-// предохранитель D83 (страница передаёт end в Base dates.end — offerEnds())
-const chip = variant === 'menu' ? undefined : zhkChip(zhk.id, dated);
+// предохранитель D83 (страница передаёт end в Base dates.end — offerEnds()); где дат нет — чипа нет ([fuse])
+const chip = variant === 'menu' || !dated ? undefined : zhkChip(zhk.id);
 /** Атрибуты факта: цена и счётчик — с data-queue (предохранитель цен D69) */
 const data = (f: CardFact) =>
   f.price !== undefined
@@ -58,7 +56,7 @@ const data = (f: CardFact) =>
     <Img id={`${zhk.id}-EXT`} sizes={IMG.zhkMenu} />
     <span class="zhk-card__name">{name}</span>
     <span class="zhk-card__where">{whereLine(zhk)}</span>
-    <StageBadge view={s} dated={false} icon={false} />
+    <StageBadge view={s} dated={dated} icon={false} />
   </a>
 ) : (
   m && (

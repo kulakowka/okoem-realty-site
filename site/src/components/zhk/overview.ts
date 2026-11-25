@@ -8,12 +8,27 @@ import { areaRange, dateLegal, dayMonth, fromMln, mln, NBSP, quarterText } from 
 import { FORMS, plural } from '~/lib/plural';
 import { facetLabel, ifPublished } from '~/lib/published';
 import { url, type Tip } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
 import type { Poi, ProjectId, Promo, ViewId, ZhkView } from '~/types/catalog';
 import { byHighway, finishWith, houseForms, portfolio, quartersText, queueReady, SEP, zhkHorizon } from './data';
 
 /** Текст с ценами: строки — как есть, `{price}` — `<span data-price>` (D105, [price-attr]) */
 export type Part = string | { price: number; text: string };
 export const partsText = (ps: readonly Part[]) => ps.map((p) => (typeof p === 'string' ? p : p.text)).join('');
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/**
+ * Текст с ценами — HTML ответа для <Faq> content (как Parts.astro): строки — tp() с краевыми пробелами (движок их
+ * срезает), цены — `<span data-price data-queue>` (D105, 70 §70.3.6) без пробелов внутри
+ */
+export function partsHtml(ps: readonly Part[], queue: string): string {
+  return ps
+    .map((p) => {
+      if (typeof p !== 'string') return `<span data-price="${p.price}" data-queue="${esc(queue)}">${esc(p.text)}</span>`;
+      const [, a = '', body = '', b = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(p) ?? [];
+      return esc(`${a}${body ? tp(body) : ''}${b}`);
+    })
+    .join('');
+}
 const money = (n: number): Part => ({ price: n, text: fromMln(n) });
 
 const Z = (z: Pick<ZhkView, 'name'>) => `ЖК «${z.name}»`;

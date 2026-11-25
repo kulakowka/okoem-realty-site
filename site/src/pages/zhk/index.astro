@@ -16,7 +16,7 @@ import Disclaimer from '~/components/ui/Disclaimer.astro';
 import ZhkCard from '~/components/zhk/ZhkCard.astro';
 import Compare from '~/components/zhk/Compare.astro';
 import GeoBlock from '~/components/zhk/GeoBlock.astro';
-import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
+import Faq from '~/components/content/Faq.astro';
 import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { chipStarts, offerEnds, portfolio, salesStarts } from '~/components/zhk/data';
 import { lotsWhat } from '~/components/zhk/overview';
@@ -97,6 +97,6 @@ const states = new Set(list.map((z) => z.saleState));
   </section>
   <Compare list={list} />
   <GeoBlock />
-  <FaqBlock refs={[2, 29, 38]} surface="alt" />
+  <Faq refs={[2, 29, 38]} surface="alt" />
   <LeadFinal form="viewing" heading="Запись на показ" surface="dark" />
 </Base>

@@ -23,6 +23,7 @@ import {
   namePrep,
   natureFact,
   offerEnds,
+  pageDated,
   passportOf,
   portfolio,
   portfolioOrder,
@@ -114,7 +115,7 @@ describe('cardModel', () => {
     expect(m.facts[0]!.lead).toBe('Цена со старта продаж'); // вне [data-price]: цена — одной строкой
     expect(nb(m.facts[0]!.text)).toMatch(/^от \d+,\d млн ₽$/);
     expect(m.facts[0]!.price).toBe(z.priceFrom);
-    expect({ ...m.facts[1], text: nb(m.facts[1]!.text) }).toEqual({ text: '90 квартир и 12 таунхаусов со старта продаж', count: 102 });
+    expect({ ...m.facts[1], text: nb(m.facts[1]!.text) }).toEqual({ text: '90 квартир и 12 таунхаусов в 1-й очереди', count: 102 });
     expect(m.cta).toEqual({ label: 'Планировки и цены', href: '/zhk/vysokiy-lug/planirovki/' });
   });
   test('sale: площади · от … · N в продаже, CTA → T04, очереди блока', () => {
@@ -197,6 +198,11 @@ describe('подборки и ссылки', () => {
       if (c.before) expect(chipStarts()).toContain(c.start);
     }
   });
+  test('пара D83 и чип — только на T01, T02, T03: их Base dates несут даты карточек (D138, [fuse])', () => {
+    for (const p of ['/', '/zhk/', '/zhk/tihiy-zaton/', '/zhk/vysokiy-lug/']) expect(pageDated(p), p).toBe(true);
+    for (const p of ['/zhk/tihiy-zaton/galereya/', '/novosti/', '/o-kompanii/', '/kvartiry/', '/hod-stroitelstva/'])
+      expect(pageDated(p), p).toBe(false);
+  });
   test('чип акции (D83, 70 §70.6.4 п. 2): идущая — «до …», не начавшаяся — пара «с …» / «до …»', () => {
     const asOf = getCatalog().asOf;
     for (const z of portfolio()) {
@@ -213,8 +219,6 @@ describe('подборки и ссылки', () => {
         expect(c!.before).toBeUndefined();
       } else {
         expect(c!.before).toMatch(/· с \d{2}\.\d{2}\.\d{4}$/);
-        // compact на страницах соседей — только идущие: стартов в их Base dates нет
-        expect(zhkChip(z.id, false)).toBeUndefined();
       }
     }
     // ВЛ (presale): «−3 % · с 14.11.2026» до старта — та же дата, что старт продаж

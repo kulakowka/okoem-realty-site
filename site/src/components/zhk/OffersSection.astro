@@ -1,0 +1,34 @@
+---
+// B15 «Особые условия» T03 (20 §20.3, §20.7 блок 14; D54, D83): секция страницы вокруг ряда OfferCard buy (OfferTrack) — ≤ 3 акции ЖК
+// (идут, затем скоро; кадр, promo, Do и Dz — у карточки). Пусто — блока нет: и в сборке, и после конца последней акции
+// (секция с data-end = data-before = offersLastEnd(zhk), 70 §70.6.4 п. 1). Даты акций (offerDates) и buy.css — у страницы.
+import type { ZhkView } from '~/types/catalog';
+import { url } from '~/lib/routes';
+import OfferTrack from './OfferTrack.astro';
+import { offersLastEnd } from '../buy/offers';
+import SectionHeader from '../ui/SectionHeader.astro';
+
+interface Props {
+  zhk: ZhkView;
+  surface?: 'base' | 'alt';
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
+}
+const { zhk, surface = 'base', line = true } = Astro.props;
+const last = offersLastEnd(zhk.id);
+const hid = `zhk-offers-${zhk.id}`;
+---
+
+{last && (
+  <section
+    class:list={['zhk-offers', 'section', 'section--cv', surface === 'alt' && 'surface--alt']}
+    aria-labelledby={hid}
+    data-end={last}
+    data-before={last}
+  >
+    <div class="container">
+      <SectionHeader id={hid} eyebrow="Акции" title="Особые условия" line={line} all={{ href: url.akcii(), label: 'Все акции' }} />
+      <OfferTrack zhk={zhk.id} />
+    </div>
+  </section>
+)}

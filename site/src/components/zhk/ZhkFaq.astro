@@ -1,0 +1,30 @@
+---
+// B13 T03 «Частые вопросы» (20 §20.7, 50 §50.13, D89 п. 5): <Faq> content — 6 вопросов-шаблонов complex (zhkFaq) и ≤ 2
+// своих вопроса ЖК (zhkText().faq, content); их FAQPage ставит страница (graph('T03', {faq})). Цены ответа —
+// [data-price] с data-queue очередей ЖК, Dz + Dp — в том же ответе под ценой (D89 п. 7: в той же section и в той же
+// <details>, что цена — видна, когда видна цена): у Faq нет слота, разметку оговорок страница отдаёт слотом `legal`.
+import type { ZhkView } from '~/types/catalog';
+import Faq from '../content/Faq.astro';
+import { partsHtml, type FaqQa } from './overview';
+
+interface Props {
+  zhk: ZhkView;
+  /** Вопросы-шаблоны complex (с ценами) */
+  items: FaqQa[];
+  /** Свои вопросы ЖК — HTML content */
+  own: { q: string; a: { html: string } }[];
+  surface?: 'base' | 'alt';
+}
+const { zhk, items, own, surface = 'base' } = Astro.props;
+const queue = zhk.queues.join(' ');
+const legal = await Astro.slots.render('legal');
+const list = [
+  ...items.map((i) => {
+    const priced = i.a.some((p) => typeof p !== 'string');
+    return { q: i.q, a: { html: `<p>${partsHtml(i.a, queue)}</p>${priced ? legal : ''}` } };
+  }),
+  ...own,
+];
+---
+
+<Faq items={list} id={`zhk-faq-${zhk.id}`} surface={surface} />

@@ -25,7 +25,8 @@ interface Props {
 }
 const { zhk, surface, link = false, id, line = true } = Astro.props;
 const h = zhkHorizon(zhk.id);
-const far = h.main.horizonKm >= 1;
+// «Что за окном» без числа и шкал — только если горизонт < 1 км на всех полосах (30 §30.11, D134 п. 8)
+const far = h.main.horizonKm >= 1 || h.bands.some((b) => b.view.horizonKm >= 1);
 const frame = `${zhk.id}-VIEW-${h.side}-high`;
 const caption = manifest[`${frame}~win-21x9`]?.caption ?? manifest[frame]?.caption;
 const title = far ? 'Сколько видно из окон' : 'Что за окном';

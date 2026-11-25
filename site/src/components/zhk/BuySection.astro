@@ -1,0 +1,43 @@
+---
+// B07 «Как купить» (20 §20.3, §20.5 блок 7, §20.7): секция и заголовок страницы вокруг BuyBlock buy — способы покупки
+// очередей без чисел → T18, «Как работает эскроу-счёт» (не у built), «Рассчитать платёж», «Все способы покупки». T01 —
+// способы всех очередей и B15 в той же секции (20 §20.5 блок 7 «B07 + B15»: H3 «Особые условия», ≤ 3 OfferCard, прячется
+// после конца последней акции — data-end/before = offersLastEnd), T03 — B15 отдельным блоком (OffersSection). buy.css и
+// даты акций (offerDates) кладёт страница (D129, D83).
+import type { ZhkView } from '~/types/catalog';
+import { url } from '~/lib/routes';
+import BuyBlock from '../buy/BuyBlock.astro';
+import OfferTrack from './OfferTrack.astro';
+import { offersLastEnd } from '../buy/offers';
+import Icon from '../ui/Icon.astro';
+import SectionHeader from '../ui/SectionHeader.astro';
+
+interface Props {
+  zhk?: ZhkView;
+  surface?: 'base' | 'alt';
+  /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
+  line?: boolean;
+}
+const { zhk, surface = 'base', line = true } = Astro.props;
+const hid = zhk ? `zhk-buy-${zhk.id}` : 'zhk-buy-h';
+const last = zhk ? undefined : offersLastEnd();
+---
+
+<section class:list={['zhk-buy', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+  <div class="container">
+    <SectionHeader id={hid} eyebrow="Покупка" title="Как купить" lede="Цена одна при любом способе оплаты." line={line} />
+    <BuyBlock zhk={zhk?.id} />
+    {last && (
+      <div class="zhk-buy__offers" data-end={last} data-before={last}>
+        <h3 class="zhk-buy__h3" id="zhk-buy-offers">
+          Особые условия
+        </h3>
+        <OfferTrack />
+        <a class="btn btn--tertiary" href={url.akcii()}>
+          Все акции
+          <Icon name="arrow-right" />
+        </a>
+      </div>
+    )}
+  </div>
+</section>

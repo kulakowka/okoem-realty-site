@@ -1,6 +1,6 @@
 // <gallery-view> — лайтбокс T13 (§7.3 Ж: intent, ≤ 1,5 КБ br; 40 §40.7.7, 30 §30.13.3). SSR: сетка кнопок-кадров
 // .gal__btn и <template> с <dialog class="gal__dlg"> (лента мастеров 1440/2560, ‹ ›, ✕ — form[method=dialog],
-// «3 / 12»); атрибутов вне §7.3 Е нет — кадр по порядку кнопки, рубрика — класс gal__slide--{id}. По клику — клон
+// «3 / 12» на экране, «Фото 3 из 12» — aria-label и текст живой области, D134 п. 8); атрибутов вне §7.3 Е нет — кадр по порядку кнопки, рубрика — класс gal__slide--{id}. По клику — клон
 // внутрь острова (верхний слой, хук qa «gallery-view dialog[open]»), showModal(), кадр — в начало ленты сразу; клики
 // и клавиши всплывают к острову; ‹ › — scrollIntoView (smooth только при no-preference), ← → с
 // клавиатуры, счётчик — IO в ленте, порог 0,6. Рубрика чипов (:checked) — только её кадры. Pinch нативный, автопрокрутки
@@ -9,7 +9,7 @@ const motionOK = () => matchMedia('(prefers-reduced-motion: no-preference)').mat
 
 class GalleryView extends HTMLElement {
   private dlg?: HTMLDialogElement;
-  private count?: Element;
+  private count?: HTMLElement;
   private items: HTMLElement[] = [];
   private cur = 0;
 
@@ -40,7 +40,7 @@ class GalleryView extends HTMLElement {
     const dlg = src.cloneNode(true) as HTMLDialogElement;
     this.append(dlg);
     const track = dlg.querySelector('ul')!;
-    this.count = dlg.querySelector('[aria-live]')!;
+    this.count = dlg.querySelector<HTMLElement>('[role=status]')!;
     const io = new IntersectionObserver(
       (es) => {
         for (const x of es) if (x.isIntersecting) this.mark(this.visible().indexOf(x.target as HTMLElement));
@@ -52,11 +52,16 @@ class GalleryView extends HTMLElement {
     return dlg;
   }
 
-  /** Текущий кадр и счётчик «3 / 12» */
+  /** Текущий кадр и счётчик: «3 / 12» на экране, «Фото 3 из 12» — имя и текст для чтения */
   private mark(i: number) {
     const n = this.visible().length;
+    const c = this.count;
     this.cur = i;
-    if (this.count) this.count.textContent = `${i + 1} / ${n}`;
+    if (!c) return;
+    const t = `Фото ${i + 1} из ${n}`;
+    c.ariaLabel = t;
+    c.firstElementChild!.textContent = `${i + 1} / ${n}`;
+    c.lastElementChild!.textContent = t;
   }
 
   private visible() {

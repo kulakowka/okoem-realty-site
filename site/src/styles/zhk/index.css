@@ -726,162 +726,53 @@
     }
   }
 
-  /* ── Заглушки блоков соседей на T01/T03 (TODO: buy, content) ── */
+  /* ── Блоки соседей в секциях зоны (B07 + B15 buy, B13 content) ── */
   /* B14 LeadFinal convert на dark: подпись зала (--color-text-2) не переопределена поверхностью — до правки convert/core */
   .zhk-b14 {
     --color-text-2: var(--night-muted);
 
     display: contents;
   }
-  .zhk-buy__ways {
-    display: grid;
-    margin: 0 0 var(--space-5);
-    padding: 0;
-    list-style: none;
-  }
-  .zhk-buy__way {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    min-block-size: 56px;
-    border-block-end: 1px solid var(--chalk-300);
-    color: var(--color-text);
-    font: 500 1rem/1.5rem var(--font-sans);
-    text-decoration: none;
-  }
-  .zhk-buy__way svg {
-    flex: none;
-    inline-size: 20px;
-    block-size: 20px;
-    color: var(--pine-700);
-  }
+  /* T01 блок 7: B15 под B07 в той же секции — H3 «Особые условия» */
   .zhk-buy__offers {
-    margin-block-start: var(--space-8);
-  }
-  @media (width >= 37.5em) {
-    .zhk-buy__ways {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: var(--gutter);
-    }
-  }
-  @media (width >= 64em) {
-    .zhk-buy__ways {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-  .zhk-buy__offers h3 {
-    margin: 0 0 var(--space-3);
-  }
-  .zhk-trust__facts {
     display: grid;
-    gap: var(--space-7) var(--gutter);
-    margin: 0 0 var(--space-6);
-    padding: 0;
-    list-style: none;
-  }
-  .zhk-trust__facts li {
-    display: grid;
-    align-content: start;
-    gap: var(--space-2);
-    padding-block-start: var(--space-4);
-    border-block-start: 1px solid var(--chalk-300);
-  }
-  .zhk-trust__value {
-    font: 400 var(--fs-stat) / var(--lh-stat) var(--font-serif);
-  }
-  .zhk-trust__label {
-    color: var(--color-text-2);
-    max-inline-size: 22rem;
-  }
-  .zhk-news__grid {
-    display: grid;
-    gap: var(--space-7) var(--gutter);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .zhk-news__card {
-    position: relative;
-    display: grid;
-    align-content: start;
-  }
-  .zhk-news__media {
-    aspect-ratio: 4 / 3;
-    overflow: clip;
-  }
-  .zhk-news__media picture,
-  .zhk-news__media img {
-    display: block;
-    block-size: 100%;
-    object-fit: cover;
-  }
-  .zhk-news__meta {
-    margin: var(--space-3) 0 0;
-    color: var(--color-text-muted);
-    font-size: var(--fs-xs);
-    line-height: var(--lh-xs);
-  }
-  .zhk-news__title {
-    margin: var(--space-1) 0 0;
-    font: 500 1.25rem/1.625rem var(--font-sans);
-  }
-  .zhk-news__title a {
-    color: inherit;
-    text-decoration: none;
-  }
-  .zhk-news__title a::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
-  @media (width < 37.5em) {
-    /* мобайл: первая — 4:3, остальные строкой 96 × 72 (30 §30.9.3) */
-    .zhk-news__grid li:not(:first-child) .zhk-news__card {
-      grid-template-columns: 96px minmax(0, 1fr);
-      column-gap: var(--space-3);
-    }
-    .zhk-news__grid li:not(:first-child) .zhk-news__media {
-      grid-row: 1 / span 2;
-    }
-    .zhk-news__grid li:not(:first-child) .zhk-news__meta {
-      margin-block-start: 0;
-    }
-    .zhk-news__grid li:not(:first-child) .zhk-news__title {
-      font-size: 1rem;
-      line-height: 1.375rem;
-    }
-  }
-  @media (width >= 37.5em) {
-    .zhk-news__grid,
-    .zhk-trust__facts {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-  .zhk-faq__grid {
-    display: grid;
-    align-items: start;
     gap: var(--space-5);
+    justify-items: start;
+    margin-block-start: var(--space-9);
   }
-  .zhk-faq__list details {
-    border-block-end: 1px solid var(--chalk-300);
+  .zhk-buy__offers > .zhk-otrack {
+    justify-self: stretch;
   }
-  .zhk-faq__list details:first-child {
-    border-block-start: 1px solid var(--chalk-300);
+  .zhk-buy__h3 {
+    margin: 0;
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
   }
-  .zhk-faq__list p {
-    margin: 0 0 var(--space-4);
-    color: var(--color-text-2);
-    max-inline-size: var(--measure);
-  }
-  @media (width >= 64em) {
-    .zhk-faq__grid {
-      grid-template-columns: 5fr 7fr;
+  /* B15 (OfferCard buy в ряду зоны .zhk-otrack, сетка ≥ 37.5em — .offer-grid buy): < 37.5em — snap-полосой, как блоки
+     10–12 T03 (D131: длина на 360 — три карточки с Do стопкой давали 2 400 px на T01); ссылки внутри — полоса в Tab */
+  @media (width < 37.5em) {
+    div.zhk-otrack {
+      display: flex;
       gap: var(--gutter);
+      margin-inline: calc(-1 * var(--page-margin));
+      padding: 6px var(--page-margin);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--page-margin);
+      scrollbar-width: none;
     }
-    .zhk-faq__grid > header {
-      padding-inline-end: var(--space-7);
+    div.zhk-otrack:has(:focus-visible) {
+      scroll-snap-type: none;
     }
+    .zhk-otrack > * {
+      flex: 0 0 min(85%, 26rem);
+      scroll-snap-align: start;
+    }
+  }
+  /* Dz + Dp в ответе B13 T03 с ценой (ZhkFaq): под ответом, кегль оговорок */
+  .zhk-faq__legal {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-start: var(--space-3);
   }
 }
 
@@ -1100,28 +991,6 @@
     border: 1px solid var(--color-border-strong);
     border-radius: var(--r-badge);
     font: 500 var(--fs-xs) / 1.25rem var(--font-sans);
-  }
-
-  /* B15, B13, B14, B07 — дополнения */
-  .zhk-offers__item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 20px;
-    gap: var(--space-1) var(--space-3);
-    padding-block: var(--space-3);
-  }
-  .zhk-offers__item svg {
-    grid-area: 1 / 2 / 3;
-  }
-  .zhk-offers__when {
-    color: var(--color-text-muted);
-    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
-  }
-  .zhk-faq__legal {
-    margin-block-start: var(--space-5);
-  }
-  .zhk-buy__note {
-    color: var(--color-text-muted);
-    max-inline-size: 44ch;
   }
 
   @media (width >= 37.5em) {

@@ -2,13 +2,13 @@
 // порядок портфеля, паспорт вида ЖК по полосам, факты карточки, «Где мы строим», подборки (стройка — construction.ts). Компоненты zhk/**
 // читают только отсюда и из каркаса (chrome-data); сырые Lot/Project — нет. ВЛ на сайте — vl-1 (D82).
 import { finishLabel, getCatalog } from '~/lib/catalog/load';
-import { activeOffers, andList, buildingsOf, chipOffers, getQueueLegal, lotStats, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
+import { andList, buildingsOf, chipOffers, getQueueLegal, lotStats, lotView, lotsOf, zhkFacts } from '~/lib/catalog/indexes';
 import { isNature, promoChip, promoChips } from '~/lib/catalog/status';
 import { areaRange, fromMln, km, NBSP, quarterText } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
 import { locationPins } from '~/lib/plan/location';
 import { facetLabel, published, type Pub } from '~/lib/published';
-import { url } from '~/lib/routes';
+import { match, url } from '~/lib/routes';
 import { ZHK } from '../layout/chrome-data';
 import type { Band, FinishId, LotView, ProjectId, SaleState, ViewId, ZhkView } from '~/types/catalog';
 
@@ -161,7 +161,8 @@ export function cardModel(z: ZhkView): CardModel {
       queuesLine,
       facts: [
         ...(z.priceFrom !== null ? [{ lead: 'Цена со старта продаж', text: fromMln(z.priceFrom), price: z.priceFrom }] : []),
-        { text: `${what} со старта продаж`, count: total },
+        // D134 п. 6: «{n} квартир и {m} таунхаусов в 1-й очереди» (числа — vl-1, D82)
+        { text: `${what} в${NBSP}1-й очереди`, count: total },
       ],
       cta: { label: 'Планировки и цены', href: url.plans(z) },
     };
@@ -315,11 +316,11 @@ export interface ZhkChip {
 }
 /**
  * Одна акция ЖК: идущая (раньше начавшаяся — первой), иначе ближайшая не начавшаяся — парой до/после старта
- * (`promoChips`, D83). `upcoming: false` — только идущие: карточка на страницах соседей, где в `Base dates` нет стартов
+ * (`promoChips`, D83). Даты чипа (конец, старт) страница кладёт в Base dates — `offerEnds()`, `chipStarts()`
  */
-export function zhkChip(zhk: ProjectId, upcoming = true): ZhkChip | undefined {
+export function zhkChip(zhk: ProjectId): ZhkChip | undefined {
   const on = getCatalog().asOf;
-  const o = (upcoming ? chipOffers() : activeOffers())
+  const o = chipOffers()
     .filter((x) => x.appliesTo.projectIds.includes(zhk))
     .toSorted((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end))[0];
   if (!o) return undefined;
@@ -334,6 +335,15 @@ export const offerEnds = (): string[] => [...new Set(portfolioChips().map((c) =>
 export const chipStarts = (): string[] => [...new Set(portfolioChips().flatMap((c) => (c.before ? [c.start] : [])))].sort();
 /** Старты продаж presale-ЖК портфеля — Base dates.start (бейдж-ссылка hero, B14) */
 export const salesStarts = (): string[] => portfolio().flatMap((z) => (z.saleState === 'presale' && z.salesStart ? [z.salesStart] : []));
+/**
+ * Шаблоны, чьи страницы кладут даты карточек ЖК в Base dates — `salesStarts()`, `chipStarts()`, `offerEnds()`: T01, T02,
+ * T03. Там `ZhkCard` рисует бейдж «Старт продаж» парой D83 и чип акции (он прячется после end). На прочих страницах
+ * (мега-меню каркаса, `compact` на T15, T22, `/o-kompanii/`) этих дат в `<html data-start/end>` нет, и пара или чип дали
+ * бы `[fuse]` — бейдж одной версией, без чипа. Пропа `dated` нет (D138): когда `Base` положит даты на каждой странице
+ * (D138, core), здесь — `true` для всех путей
+ */
+const DATED_T: ReadonlySet<string> = new Set(['T01', 'T02', 'T03']);
+export const pageDated = (path: string): boolean => DATED_T.has(match(path)?.route.t ?? '');
 
 // ── Срок ввода по очередям (70 §70.7: срок по проектной декларации — у очереди, ревью r2 spec P1-2) ──
 

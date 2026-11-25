@@ -15,7 +15,7 @@ import ConceptNote from '~/components/zhk/ConceptNote.astro';
 import DocCard from '~/components/zhk/DocCard.astro';
 import DocsSource from '~/components/zhk/DocsSource.astro';
 import HubTitle from '~/components/zhk/HubTitle.astro';
-import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
+import Faq from '~/components/content/Faq.astro';
 import { company } from '~/components/layout/chrome-data';
 import { portfolio } from '~/components/zhk/data';
 import { companyDocs, docGroups, eisgsHref } from '~/components/zhk/docs';
@@ -137,7 +137,7 @@ const dkp = `${years(w.structureYears)} на дом, ${years(w.equipmentYears)} 
     </div>
   </section>
 
-  <FaqBlock refs={[2, 38]} eyebrow={false} surface={zhks.length % 2 === 1 ? 'alt' : 'base'} />
+  <Faq refs={[2, 38]} surface={zhks.length % 2 === 1 ? 'alt' : 'base'} />
 
   <section class="docs-cta section surface--dark" aria-labelledby="docs-cta">
     <div class="container docs-cta__in">

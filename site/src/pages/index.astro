@@ -2,7 +2,8 @@
 // T01 Главная (20 §20.5, §1.2 Б, D89): hero «Высокий луг» → 5 ЖК «1 + 4» → «Сколько видно из окон» (dark) → «Где мы
 // строим» → подборки → квиз → «Как купить» → доверие → стройка ТЗ и ОЯ → новости → FAQ → «Офис и запись». ◀ [Выбрать
 // квартиру] → T15, Secondary [Подобрать квартиру] (#quiz), бар home. Лотов на главной нет. Hero — критический CSS.
-// Линия горизонта (30 §30.1 п. 1, ≤ 6): ЖК, «Где мы строим», подборки, квиз (QuizBlock convert), «Как купить», стройка.
+// Линия горизонта (30 §30.1 п. 1, ≤ 6): ЖК, «Где мы строим», подборки, квиз (QuizBlock convert), доверие и новости
+// (B18, B16 content). Блоки соседей: B17 convert, B07 + B15 buy (buy.css после hero, D129), B18, B16, B13 content.
 import Base from '~/layouts/Base.astro';
 import '~/styles/zhk/critical/hero.css'; // после Base: порядок @layer задаёт reset.css каркаса
 import '~/styles/zhk/critical/t01.css';
@@ -20,10 +21,13 @@ import GeoBlock from '~/components/zhk/GeoBlock.astro';
 import Collections from '~/components/zhk/Collections.astro';
 import BuildBlock from '~/components/zhk/BuildBlock.astro';
 import QuizBlock from '~/components/quiz/QuizBlock.astro';
-import BuyBlock from '~/components/zhk/stub/BuyBlock.astro';
-import TrustBlock from '~/components/zhk/stub/TrustBlock.astro';
-import NewsBlock from '~/components/zhk/stub/NewsBlock.astro';
-import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
+import BuySection from '~/components/zhk/BuySection.astro';
+import TrustBlock from '~/components/content/TrustBlock.astro';
+import NewsBlock from '~/components/content/NewsBlock.astro';
+import Faq from '~/components/content/Faq.astro';
+import { offerDates, offersOf } from '~/components/buy/offers';
+import { getCatalog } from '~/lib/catalog/load';
+import buyCss from '~/styles/buy/buy.css?url';
 import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { chipStarts, heroChips, homeH1Rest, offerEnds, portfolio, salesStarts } from '~/components/zhk/data';
 import { SALES_OPEN_SHORT } from '~/components/zhk/overview';
@@ -46,9 +50,15 @@ const start = first.salesStart ?? undefined;
 const sale = list.filter((z) => z.saleState === 'sale' || z.saleState === 'built');
 const UP = ['up', 'up-1', 'up-2', 'up-3'] as const; // M1: 4 карточки grid каскадом (40 §40.5)
 const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн ₽ — ключ price=-N (50 §50.2)
+// Даты D83 ([fuse]): старты продаж и чипы портфеля (ZhkCard, бейдж hero), акции B15 (offerDates buy)
+const od = offerDates(offersOf(), getCatalog().asOf);
+const dates = {
+  start: [...new Set([...salesStarts(), ...chipStarts(), ...od.start])],
+  end: [...new Set([...offerEnds(), ...od.end])].sort(),
+};
 ---
 
-<Base page="show" barProfile="home" leadForms={['mortgage']} dates={{ start: [...salesStarts(), ...chipStarts()], end: offerEnds() }}>
+<Base page="show" barProfile="home" leadForms={['mortgage']} dates={dates}>
   <Head slot="head" {...m} jsonld={graph('T01', { path })} />
   <Hero
     slot="hero"
@@ -131,6 +141,7 @@ const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн 
     </form>
   </Hero>
 
+  <link rel="stylesheet" href={buyCss} />
   <section class="zhk-pf section" aria-labelledby="zhk-pf-h">
     <div class="container">
       <SectionHeader
@@ -156,11 +167,12 @@ const DOCK_PRICES = [15, 20, 30, 50, 80] as const; // «Цена до», млн 
   <GeoBlock />
   <Collections />
   <QuizBlock surface="tint" />
-  <BuyBlock />
-  <TrustBlock line={false} />
-  <BuildBlock zhk={['tz', 'oy']} />
-  <NewsBlock line={false} />
-  <FaqBlock refs={[1, 3, 9, 14, 29, 37]} line={false} />
+  {/* линия горизонта ≤ 6 (30 §30.1 п. 1): у B18 и B16 content она всегда — «Как купить» и стройка без неё */}
+  <BuySection line={false} />
+  <TrustBlock surface="alt" />
+  <BuildBlock zhk={['tz', 'oy']} line={false} />
+  <NewsBlock surface="alt" />
+  <Faq refs={[1, 3, 9, 14, 29, 37]} surface="base" />
   <LeadFinal form="viewing" heading="Записаться на показ или консультацию" segments={['viewing', 'callback', 'mortgage']} surface="alt" />
   <Quiz />
 </Base>

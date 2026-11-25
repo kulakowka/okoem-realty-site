@@ -15,6 +15,18 @@ import T03 from '../../pages/zhk/[zhk]/index.astro';
 import T13 from '../../pages/zhk/[zhk]/galereya.astro';
 import T24 from '../../pages/hod-stroitelstva/index.astro';
 
+// Коллекции content (тексты ЖК B04, FAQ, новости) — с диска тем же разбором и схемами (content/fs.ts): хранилища контента
+// Astro в vitest нет
+vi.mock('astro:content', async () => {
+  const fs = await import('../content/fs');
+  const md = { zhk: fs.zhkEntries, pages: fs.pageEntries, news: fs.newsEntries, guides: fs.guideEntries, legal: fs.legalEntries };
+  const all = (c: string) => (c === 'faq' ? fs.faqEntries().map((data) => ({ id: data.id, data })) : (md[c as keyof typeof md]?.() ?? []));
+  return {
+    getCollection: async (c: string) => all(c),
+    getEntry: async (c: string, id: string) => all(c).find((e) => e.id === id),
+  };
+});
+
 // Кодирование кадров — не предмет теста: render() без файлов (кропы пишет prebuild), записи манифеста — те же (frameOf
 // бросает [img-crop] на кадр без записи, как в сборке)
 vi.mock('~/lib/images', async (load) => {
@@ -152,6 +164,43 @@ describe('T03: срок ввода, шторки, клавиатура', () => {
   });
 });
 
+describe('T03: блоки соседей (r3, D129, D134, D138)', () => {
+  test('B13: цена — в ответе с Dz своих очередей и Dp в той же <details> (D89 п. 7); вопросов 6 + свои ЖК ≤ 2', () => {
+    for (const [zhk, html] of pages) {
+      const faq = /<section class="section faq-block[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+      const items = blocks(faq, 'details');
+      expect(items.length, zhk).toBeGreaterThanOrEqual(6);
+      expect(items.length, zhk).toBeLessThanOrEqual(8);
+      const priced = items.filter((d) => /\sdata-price=/.test(d));
+      expect(priced.length, zhk).toBeGreaterThan(0);
+      for (const d of priced) {
+        const q = /data-price="\d+" data-queue="([^"]+)"/.exec(d)?.[1];
+        expect(d, zhk).toContain(`data-disclaimer="zhk" data-queues="${q}"`);
+        expect(d, zhk).toContain('data-disclaimer="price"');
+      }
+    }
+  });
+  test('B07, B15 buy: buy.css после hero, B15 — секция с data-end = data-before, заглушек нет', () => {
+    for (const [zhk, html] of pages) {
+      // site.css каркаса и buy.css — оба после hero (в контейнере vitest адреса ?url пустые — считаем <link>)
+      const after = html.slice(html.indexOf('</h1>'));
+      expect(after.match(/<link rel="stylesheet"/g)?.length, zhk).toBe(2);
+      expect(html, zhk).toContain('class="way-buy"');
+      expect(html, zhk).not.toMatch(/zhk-buy__way\b|zhk-faq__list|zhk-offers__item/);
+      const b15 = /<section class="zhk-offers[^>]*>/.exec(html)?.[0];
+      if (b15) expect(/data-end="([^"]+)" data-before="\1"/.test(b15), zhk).toBe(true);
+    }
+  });
+  test('B02: «Что за окном» — только если горизонт < 1 км на всех полосах (30 §30.11, D134 п. 8)', () => {
+    for (const [zhk, html] of pages) {
+      const hz = /<section[^>]+id="gorizont"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+      const bands = [...hz.matchAll(/class="zhk-hz__band">([^<]*)</g)].map((m) => m[1]!);
+      const title = text(/<h2[\s\S]*?<\/h2>/.exec(hz)?.[0] ?? '');
+      expect(title.includes('Что за окном'), zhk).toBe(bands.length === 0);
+    }
+  });
+});
+
 describe('T13, T02, T01, T24', () => {
   test('плиток T13 = galleryCount() = «Все N» B21 и чип «Все» (двойники same-as.json — без плиты, ревью r3 spec P1-1)', async () => {
     for (const [slug, t03] of pages) {
@@ -163,6 +212,12 @@ describe('T13, T02, T01, T24', () => {
       expect(sp(t13), slug).toContain(sp(`${plural(n, FORMS.image)} ЖК`));
       expect(sp(t03), slug).toContain(sp(`Все ${plural(n, FORMS.image)}`));
     }
+  });
+  test('T13: счётчик лайтбокса — «3 / 18» на экране, «Фото 3 из 18» — имя и текст живой области (D134 п. 8)', async () => {
+    const html = await c.renderToString(GALLERY_PAGE, { params: { zhk: 'tihiy-zaton' } });
+    expect(html).toMatch(
+      /<p class="gal__count num" role="status" aria-label="Фото">\s*<span aria-hidden="true"><\/span>\s*<span class="vh"><\/span>\s*<\/p>/,
+    );
   });
   test('T13: лид без склейки «изображенийЖК» (ревью r2 design P1-1); подсказка — до сетки', async () => {
     const html = await c.renderToString(GALLERY_PAGE, { params: { zhk: 'tihiy-zaton' } });

@@ -28,28 +28,18 @@ import DocsBlock from '~/components/zhk/DocsBlock.astro';
 import Others from '~/components/zhk/Others.astro';
 import Parts from '~/components/zhk/Parts.astro';
 import PromoChip from '~/components/zhk/PromoChip.astro';
-import BuyBlock from '~/components/zhk/stub/BuyBlock.astro';
-import OffersBlock from '~/components/zhk/stub/OffersBlock.astro';
-import FaqBlock from '~/components/zhk/stub/FaqBlock.astro';
+import BuySection from '~/components/zhk/BuySection.astro';
+import OffersSection from '~/components/zhk/OffersSection.astro';
+import ZhkFaq from '~/components/zhk/ZhkFaq.astro';
 import LeadFinal from '~/components/forms/LeadFinal.astro';
-import { zhkText } from '~/components/zhk/stub/content';
+import { offerDates, offersOf } from '~/components/buy/offers';
+import { zhkText } from '~/components/content/content';
 import { zhkBySlug } from '~/components/layout/chrome-data';
 import { lastBuild } from '~/components/zhk/construction';
 import { builtYears, chipStarts, offerEnds, salesStarts, zhkChip } from '~/components/zhk/data';
 import { keyDocs } from '~/components/zhk/docs';
 import { stripFrames, galleryFrames } from '~/components/zhk/gallery';
-import {
-  h1Zhk,
-  heroFacts,
-  heroStage,
-  offersOf,
-  pageFrames,
-  partsText,
-  surfaces,
-  whereHero,
-  zhkFaq,
-  type T03Block,
-} from '~/components/zhk/overview';
+import { h1Zhk, heroFacts, heroStage, pageFrames, partsText, surfaces, whereHero, zhkFaq, type T03Block } from '~/components/zhk/overview';
 import { getCatalog } from '~/lib/catalog/load';
 import { jpeg, manifest } from '~/lib/images';
 import { published } from '~/lib/published';
@@ -58,6 +48,7 @@ import { graph } from '~/lib/schema';
 import { meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
 import type { LeadContext } from '~/types/contracts';
+import buyCss from '~/styles/buy/buy.css?url';
 
 export const getStaticPaths = (() =>
   published()
@@ -85,7 +76,7 @@ const caption = z.conceptQueues.length ? manifest[`${z.id}-EXT`]?.caption : unde
 
 // Блоки и фоны
 const strip = stripFrames(galleryFrames(manifest, z.id), z.id, pageFrames(z.id, has));
-const offers = offersOf(z);
+const offers = offersOf(z.id); // B15 — Offers buy (≤ 3: идут, затем скоро)
 const build = z.saleState === 'sale' && lastBuild(z.id, has) !== null;
 const present = new Set<T03Block>([
   'B01',
@@ -111,7 +102,8 @@ const bg = surfaces(present);
 const s = (id: T03Block) => (bg.get(id) === 'alt' ? 'alt' : 'base');
 
 // FAQ ЖК: 6 шаблонов + ≤ 2 своих (content), видимый текст = FAQPage
-const faq = [...zhkFaq(z), ...text.faq.slice(0, 2).map((f) => ({ q: f.q, a: [f.a.text] }))];
+const own = text.faq.slice(0, 2);
+const faq = [...zhkFaq(z), ...own.map((f) => ({ q: f.q, a: [f.a.text] }))];
 // JSON-LD: 1–3 JPEG 1440w (EXT, AER, YARD) тем же getImage, что у <Img>; FAQPage = видимым <details>
 const images = await Promise.all(
   ['EXT', 'AER', 'YARD']
@@ -121,18 +113,12 @@ const images = await Promise.all(
 );
 const schemaCtx = { path, images, faq: faq.map((f) => ({ q: f.q, a: partsText(f.a) })) };
 
-// Даты предохранителя D83 (postbuild [fuse] — все data-before/after): старт продаж; старты и концы акций — свои (B15),
-// чип hero и чипы ZhkCard в «Других проектах» (chipStarts, offerEnds — по портфелю, с чипом hero)
-// старты продаж портфеля — и свой (hero, B03, B14), и бейдж «Старт продаж» парой в «Других проектах» (ZhkCard dated)
-const starts = [
-  ...new Set([
-    ...salesStarts(),
-    ...(presale && z.salesStart ? [z.salesStart] : []),
-    ...offers.filter((o) => o.start > asOf).map((o) => o.start),
-    ...chipStarts(),
-  ]),
-];
-const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
+// Даты предохранителя D83 (postbuild [fuse] — все data-before/after): старты продаж портфеля — свой (hero, B03, B14) и
+// бейдж «Старт продаж» парой в «Других проектах» и мега-меню (pageDated); старты и концы акций B15 (offerDates buy);
+// чип hero и чипы ZhkCard (chipStarts, offerEnds — по портфелю, с чипом hero)
+const od = offerDates(offers, asOf);
+const starts = [...new Set([...salesStarts(), ...(presale && z.salesStart ? [z.salesStart] : []), ...od.start, ...chipStarts()])];
+const ends = [...new Set([...od.end, ...offerEnds()])].sort();
 ---
 
 <Base
@@ -230,6 +216,7 @@ const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
     {caption && <p class="hero__caption">{tp(caption)}</p>}
   </Hero>
 
+  <link rel="stylesheet" href={buyCss} />
   <Passport zhk={z} />
   <Apartments zhk={z} surface={s('B03')} />
   <HorizonBlock zhk={z} surface="tint" id="gorizont" line={false} />
@@ -245,15 +232,20 @@ const ends = [...new Set([...offers.map((o) => o.end), ...offerEnds()])].sort();
     <ZhkSection zhk={z.id} section="finish" surface={s('finish')} flip card line={false} />
     <ZhkSection zhk={z.id} section="service" surface={s('service')} card line={false} />
   </section>
-  <BuyBlock zhk={z} surface={s('B07')} />
-  <OffersBlock zhk={z} surface={s('B15')} line={false} />
+  <BuySection zhk={z} surface={s('B07')} />
+  <OffersSection zhk={z} surface={s('B15')} line={false} />
   {build && <BuildBlock zhk={[z.id]} surface={s('B08')} line={false} />}
   {built && <PhotoBlock zhk={z} surface={s('B08')} line={false} />}
   <DocsBlock zhk={z} surface={s('B10')} line={false} />
   <Others zhk={z} surface={s('B12')} />
-  <FaqBlock items={faq} zhk={z} surface={s('B13')} more="Ещё вопросы о покупке" line={false} />
-  {/* TODO(convert): .lead-final__sub (подпись зала D9) на dark — --color-text-2 ink-800 на pine-900 (≈ 1,3 : 1); до правки
-      convert/core обёртка (display: contents) задаёт --color-text-2 тёмной поверхности */}
+  <ZhkFaq zhk={z} items={zhkFaq(z)} own={own} surface={s('B13')}>
+    <div slot="legal" class="zhk-faq__legal">
+      <Disclaimer kind="zhk" zhk={z.id} />
+      <Disclaimer kind="price" variant="short" />
+    </div>
+  </ZhkFaq>
+  {/* TODO(core): .lead-final__sub (подпись зала D9) на dark — --color-text-2 ink-800 на pine-900 (≈ 1,3 : 1); до
+      --color-text-2 в .surface--dark (D143, core) обёртка (display: contents) задаёт --color-text-2 тёмной поверхности */}
   <div class="zhk-b14">
     <LeadFinal form={presale ? 'waitlist' : 'viewing'} zhk={z.id} surface="dark" />
   </div>
