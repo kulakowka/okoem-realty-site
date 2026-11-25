@@ -2391,7 +2391,8 @@ export function checkRobots(txt, ctx, r) {
 
 export function checkLlms(txt, site, ctx, r) {
   const at = '/llms.txt';
-  if (Buffer.byteLength(txt) > 4096) r.add('llms', at, `${(Buffer.byteLength(txt) / 1024).toFixed(1)} КБ > 4`);
+  // D140: ≤ 8 КБ (байты UTF-8) — строки ЖК с feedDescription() и разделы T16, T18 обязательны (50 §50.11)
+  if (Buffer.byteLength(txt) > 8192) r.add('llms', at, `${(Buffer.byteLength(txt) / 1024).toFixed(1)} КБ > 8`);
   if (!txt.startsWith('# Окоём\n')) r.add('llms', at, 'первая строка ≠ «# Окоём»');
   if (ctx.demo && !txt.includes('> Демо-проект: компания, ЖК и цены вымышлены.'))
     r.add('llms', at, 'нет «> Демо-проект: компания, ЖК и цены вымышлены.»');

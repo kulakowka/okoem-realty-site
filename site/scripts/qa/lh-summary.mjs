@@ -76,8 +76,9 @@ export function lcpResource(lhr) {
 }
 
 /**
- * Совпадает ли узел LCP с селектором templates.json: `img[data-lcp]` · `h1` · `[data-price]` (§7.3 А6).
- * LH отдаёт снимок открывающего тега (`<h1 class="…">`) — сверяем тег и атрибуты по нему. Селектор-тег засчитывает
+ * Совпадает ли узел LCP с селектором templates.json: `img[data-lcp]` · `h1` · `[data-price]` · `[data-disclaimer]` ·
+ * `.lede` (§7.3 А6, D113, D133). LH отдаёт снимок открывающего тега (`<h1 class="…">`) — сверяем тег, классы и атрибуты
+ * по нему. Селектор-тег засчитывает
  * и потомка: у H1-split (`.main`, `.rest` — блоки) LCP-узлом Chrome считает `span.main` (спайк a, фаза 0).
  * @param {string} selector
  * @param {string} snippet
@@ -87,14 +88,22 @@ export function lcpMatches(selector, snippet, path = '') {
   // список «h1, [data-disclaimer]» (D113): узел подходит под любой из селекторов
   const list = selector.split(',').map((x) => x.trim());
   if (list.length > 1) return list.some((x) => lcpMatches(x, snippet, path));
-  const m = /^([a-z][a-z0-9-]*)?((?:\[[a-z-]+\])*)$/.exec(selector);
-  if (!m) throw new Error(`lcp: неподдержанный селектор «${selector}»`);
-  if (m[1] && !m[2] && path.split(',').slice(0, -1).includes(m[1].toUpperCase())) return true;
+  const m = /^([a-z][a-z0-9-]*)?((?:\.[a-z][\w-]*)*)((?:\[[a-z-]+\])*)$/.exec(selector);
+  if (!m || !(m[1] || m[2] || m[3])) throw new Error(`lcp: неподдержанный селектор «${selector}»`);
+  if (m[1] && !m[2] && !m[3] && path.split(',').slice(0, -1).includes(m[1].toUpperCase())) return true;
   const open = /^<([a-z][a-z0-9-]*)([^>]*)>?/i.exec(snippet.trim());
   if (!open) return false;
   const [, tag, attrs] = open;
   if (m[1] && tag.toLowerCase() !== m[1]) return false;
-  const need = [...m[2].matchAll(/\[([a-z-]+)\]/g)].map((x) => x[1]);
+  const classes = (/(?:^|\s)class="([^"]*)"/.exec(attrs)?.[1] ?? '').split(/\s+/);
+  if (
+    !m[2]
+      .split('.')
+      .filter(Boolean)
+      .every((c) => classes.includes(c))
+  )
+    return false;
+  const need = [...m[3].matchAll(/\[([a-z-]+)\]/g)].map((x) => x[1]);
   return need.every((a) => new RegExp(`(?:^|\\s)${a}(?:[\\s=]|$)`).test(attrs));
 }
 

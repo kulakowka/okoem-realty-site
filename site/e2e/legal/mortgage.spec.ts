@@ -11,7 +11,7 @@
 // label, legend — 70 §70.4.2 «поля»), .ad-psk-calc ≥ узлов результата и раньше платежа; .ad-psk = pskRange() (контракт
 // data, 70 §70.4.3) и не меняется от ввода в той же программе; кредитор, дата; пересчёт — ждём, пока замер не перестанет
 // меняться; .ad-warn × 2: каждая во всю ширину секции, ≥ 5 % площади, padding-block ≤ 12, строки ≥ 70 % высоты, без
-// min-block-size; высота худшего состояния ≤ 1 400 (360) и ≤ 900 (1440); нет order, grid-area, *-reverse; вне [data-ad]
+// min-block-size; высота худшего состояния ≤ 2 500 (360, D132) и ≤ 900 (1440); нет order, grid-area, *-reverse; вне [data-ad]
 // нет AD_RE. Сданный эталон без блока — ✗; pending — skip; блок в заглушке чужой зоны (<Raschet> buy на лоте, Г1 —
 // content/GuideRaschet вместо buy/MortgageSection, D125) — skip до интеграции.
 // Один проект (chromium-1440, onlyIn) — ширины перебираем.
@@ -357,7 +357,7 @@ test.describe('[ad-disclosure] раскрытие ипотеки', () => {
         const at = `${url} @${w}`;
         const m = await page.evaluate(measure);
         checkM(m, at, await progOf(page));
-        if (w === 360) expect.soft(m.height, `${at}: высота блока ${Math.round(m.height)} (70 §70.4.6)`).toBeLessThanOrEqual(1400);
+        if (w === 360) expect.soft(m.height, `${at}: высота блока ${Math.round(m.height)} (70 §70.4.6, D132)`).toBeLessThanOrEqual(2500);
         if (w === 1440) expect.soft(m.height, `${at}: высота блока ${Math.round(m.height)} (70 §70.4.6)`).toBeLessThanOrEqual(900);
         expect
           .soft(
@@ -412,8 +412,8 @@ test.describe('[ad-disclosure] раскрытие ипотеки', () => {
           if (!full && m) break; // промежуточная ширина: первое измеренное худшее
         }
         expect.soft(worst.state, `${url} @${w}: ни одно худшее состояние (${WORST.join(', ')}) не измерено`).not.toBe('');
-        if (!full) continue; // предел высоты 70 §70.4.6 — только 360 (≤ 1 400) и 1440 (≤ 900)
-        const max = w === 360 ? 1400 : 900;
+        if (!full) continue; // предел высоты 70 §70.4.6 — только 360 (≤ 2 500, D132) и 1440 (≤ 900)
+        const max = w === 360 ? 2500 : 900;
         expect
           .soft(worst.h, `${url} @${w}: худшее состояние «${worst.state}» — ${Math.round(worst.h)} px > ${max} (70 §70.4.6)`)
           .toBeLessThanOrEqual(max);

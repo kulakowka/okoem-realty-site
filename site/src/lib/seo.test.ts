@@ -345,13 +345,13 @@ describe('файлы индексации (50 §50.11)', () => {
     expect(xml.match(/<image:image>/g)).toHaveLength(10);
     expect(xml).not.toMatch(/changefreq|priority/);
   });
-  it('llms.txt: демо-строка, 5 ЖК с концовкой feedDescription, только опубликованное, ≤ 4 096 байт, без ставок', () => {
+  it('llms.txt: демо-строка, 5 ЖК с концовкой feedDescription, только опубликованное, ≤ 8 192 байт (D140), без ставок', () => {
     const txt = llmsTxt(site, 'open', { feedDescription: (z) => feedDescription(z, { demo: true }) });
     expect(txt.startsWith('# Окоём\n\n> Демо-проект: компания, ЖК и цены вымышлены.\n')).toBe(true);
     expect(txt.match(/^- \[ЖК «/gm)).toHaveLength(5);
     expect(txt).toContain('Проектная декларация — на наш.дом.рф.');
     expect(txt).toMatch(/\[ЖК «Высокий луг»\]\([^)]+\): .*старт продаж 14 ноября 2026/);
-    expect(Buffer.byteLength(txt, 'utf8')).toBeLessThanOrEqual(4096); // ≤ 4 КБ — байты (гейт [llms] qa-gates), домен демо
+    expect(Buffer.byteLength(txt, 'utf8')).toBeLessThanOrEqual(8192); // ≤ 8 КБ — байты (гейт [llms] qa-gates, D140), домен демо
     const local = llmsTxt('https://localhost', 'open', { feedDescription: (z) => feedDescription(z, { demo: true }) });
     // D37: «обмен квартиры (трейд-ин)»; одно число этажей — «по 4 этажа», диапазон — «7–9 этажей»
     expect(txt).toMatch(
@@ -360,12 +360,17 @@ describe('файлы индексации (50 §50.11)', () => {
     expect(txt).toContain('3 дома по 4 этажа;');
     expect(txt).toContain('6 корпусов 7–9 этажей;');
     // необязательное — по важности, пока влезает (пояснения T17, T15, контакты, строки T18 и T16): на localhost — больше
-    expect(Buffer.byteLength(local, 'utf8')).toBeLessThanOrEqual(4096);
+    expect(Buffer.byteLength(local, 'utf8')).toBeLessThanOrEqual(8192);
     expect(local).toMatch(/\]\([^)]+\/kvartiry\/\): все в продаже; подборки по комнатам и сроку сдачи\n/);
     const subs = (s: string, re: RegExp) => [...s.matchAll(re)].map((m) => m[1]);
     for (const s of [txt, local]) {
       const ways = subs(s, /\]\([^)]+(\/kak-kupit\/[a-z-]+\/)\)$/gm);
-      expect(ways).toEqual(pages.filter((p) => p.t === 'T18' && ways.includes(p.path)).map((p) => p.path));
+      expect([...ways].sort()).toEqual(
+        pages
+          .filter((p) => p.t === 'T18' && ways.includes(p.path))
+          .map((p) => p.path)
+          .sort(),
+      );
       // без перескока (ревью r2): строки T18 — префикс порядка WAYS, короткая «Рассрочка» не вытесняет «Семейную»
       const all = WAYS.map((w) => url.way(w)).filter((p) => pages.some((x) => x.path === p));
       expect(ways).toEqual(all.slice(0, ways.length));

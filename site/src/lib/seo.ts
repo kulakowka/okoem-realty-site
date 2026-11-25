@@ -1073,8 +1073,8 @@ export const CLASS_LABEL: Readonly<Record<ZhkView['class'], string>> = {
   business_plus: 'бизнес-класс',
   premium: 'премиум-класс',
 };
-/** Потолок llms.txt (50 §50.11 «≤ 4 КБ»; гейт [llms] считает байты UTF-8) */
-export const LLMS_MAX = 4096;
+/** Потолок llms.txt (50 §50.11, D140: ≤ 8 КБ; гейт [llms] считает байты UTF-8) */
+export const LLMS_MAX = 8192;
 /** Способы покупки словами для строки T17 в llms.txt (D37: «обмен квартиры (трейд-ин)») */
 const WAY_SHORT: Record<Way, string> = {
   ipoteka: 'ипотека',
