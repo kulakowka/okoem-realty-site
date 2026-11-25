@@ -429,3 +429,5 @@ DEV_PORT=4311 npm run dev                                             # витр
 - accept 2026-11-25 17:47 · `51c05ac` · verify --zone lot: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-25 18:29 · `fa9b0f1` · verify --zone lot: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-25 18:33 · `d1eaf1c` · verify --zone lot: ❌ красный (dist-report/verify.md)
