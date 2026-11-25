@@ -62,6 +62,8 @@ export interface LotPage {
   /** Та же планировка на других этажах (sameLayoutOtherFloors data: ≤ OTHERS_MAX, по этажу); корпус — в номере, если их несколько */
   others: LotView[];
   othersMulti: boolean;
+  /** Заголовок таблицы: «на других этажах»; планировка только на одном этаже (1-й, ТХ) — другие секции, корпуса, блоки */
+  othersWhere: OthersWhere;
   similar: LotView[];
   /** Паркинг и кладовые очереди (D25); нет ни того, ни другого — null */
   addons: { parking: Agg | null; storage: Agg | null } | null;
@@ -162,6 +164,23 @@ export function specsOf(v: LotView, o: { contract: 'ddu' | 'dkp'; developer: str
   return rows;
 }
 
+export type OthersWhere = 'floors' | 'sections' | 'houses' | 'both';
+/**
+ * Та же планировка, когда на других этажах её нет (1-й этаж с садом, ТХ — этаж один; sameLayoutOtherFloors data пуст):
+ * другие секции, корпуса и блоки — по корпусу и номеру, ≤ 8 (D90 п. 3; [must-link] link-graph: строка есть, если есть
+ * такие лоты). Без него у 37 лотов таблицы не было вовсе (ревью lot r2 spec P2-1 после перехода на data)
+ */
+export function sameLayoutElsewhere(u: Unit): Unit[] {
+  return lotsOf({ floorPlanId: u.floorPlanId, scope: 'pages' })
+    .filter((x) => x.id !== u.id)
+    .sort((a, b) => Number(a.buildingId !== u.buildingId) - Number(b.buildingId !== u.buildingId) || a.number - b.number)
+    .slice(0, OTHERS_MAX);
+}
+const othersWhere = (v: LotView, xs: readonly LotView[]): OthersWhere => {
+  const own = xs.filter((x) => x.building.id === v.building.id).length;
+  return own === xs.length ? 'sections' : own ? 'both' : 'houses';
+};
+
 /** Сырой лот (Unit) по проекции — для функций выдачи data (similar, sameLayoutOtherFloors берут Unit) */
 const unitOf = (v: LotView): Unit => {
   const u = lotsOf({ floorPlanId: v.plan.floorPlanId, scope: 'all' }).find((x) => x.id === v.id);
@@ -194,7 +213,8 @@ export function lotPage(id: string, deps: LotPageDeps): LotPage {
   const addons = p.free || s.free ? { parking: p.free ? p : null, storage: s.free ? s : null } : null;
   // B20 и «на других этажах» — только функции data (10 §10.26 «только отсюда», D137 п. 3; ревью lot r2 spec P2-1, P2-2)
   const unit = unitOf(lot);
-  const others = sameLayoutOtherFloors(unit).map((u) => lotView(u));
+  const floors = sameLayoutOtherFloors(unit);
+  const others = (floors.length ? floors : sameLayoutElsewhere(unit)).map((u) => lotView(u));
   const similar = similarTo(unit, SIMILAR_N).map((u) => lotView(u));
   const opt = lot.finishOptions.find((f) => f.total > lot.price);
   const ends = [
@@ -222,6 +242,7 @@ export function lotPage(id: string, deps: LotPageDeps): LotPage {
     ),
     others,
     othersMulti: new Set([lot.building.id, ...others.map((u) => u.building.id)]).size > 1,
+    othersWhere: floors.length ? 'floors' : othersWhere(lot, others),
     similar,
     addons,
     docs: DOC_TYPES[legal.contract].flatMap((t) => documentsOf({ phaseId: lot.queue.id, types: [t] }).slice(0, 1)),

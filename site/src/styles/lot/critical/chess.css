@@ -265,24 +265,28 @@
     margin: -1px;
     padding-block: 6px;
     color: inherit;
+    font-weight: 600;
     text-decoration: none;
-    white-space: pre-line;
     overflow-wrap: normal;
   }
-  .chess-t td > a::first-line {
-    font-weight: 600;
+  /* тип («2к») — текст ссылки 600, число — своим [data-price] второй строкой: цена в одну строку ([price-line] qa), а
+     ::first-line не нужен (пересчёт строк всех ячеек при касании — LoAF chess-cell, ревью lot r2 perf P0-2) */
+  .chess-t__v {
+    display: block;
+    color: var(--chess-fg, var(--ink-900));
+    font-weight: 400;
   }
 
   /* Статусы (30 §30.3.3): штриховка — только у брони; opacity не используем. Свободная — громче проданной: рамка 1,5 и
-     первая строка pine-700 600 */
+     тип в ячейке pine-700 600 */
   .chess-t [class~='c--free'] {
     border-color: var(--pine-700);
     background: var(--pine-50);
     box-shadow: inset 0 0 0 0.5px var(--pine-700);
   }
-  /* цвет номера — переменной ячейки: наведение и фокус меняют её у td, а не правило ::first-line с :has() — то
-     пересчитывало строки всех 146 ячеек (LoAF chess-cell 53–58, ревью lot r2 perf P0-2) */
-  .chess-t [class~='c--free'] > a::first-line {
+  /* цвет типа — переменной ячейки: наведение и фокус меняют её у td (правило ::first-line с :has() пересчитывало строки
+     всех 146 ячеек — LoAF chess-cell 53–58, ревью lot r2 perf P0-2) */
+  .chess-t [class~='c--free'] > a {
     color: var(--chess-num, var(--pine-700));
   }
   .chess-t [class~='c--reserved'] {
@@ -386,6 +390,7 @@
   @media (hover: hover) and (pointer: fine) {
     .chess-t [class~='c--free']:hover {
       --chess-num: var(--chalk-0);
+      --chess-fg: var(--chalk-0);
 
       border-color: var(--pine-700);
       background: var(--pine-700);
@@ -401,6 +406,7 @@
   }
   .chess-t [class~='c--free']:has(> a:focus-visible) {
     --chess-num: var(--chalk-0);
+    --chess-fg: var(--chalk-0);
 
     background: var(--pine-700);
     color: var(--chalk-0);

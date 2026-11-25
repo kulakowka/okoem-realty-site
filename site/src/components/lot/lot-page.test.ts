@@ -90,6 +90,18 @@ describe('lotPage (T08, T08t, 20 §20.10)', () => {
     expect(m.others.map((u) => u.floor)).toEqual([...m.others.map((u) => u.floor)].sort((a, b) => a - b));
   });
 
+  it('планировка одного этажа (1-й, ТХ): другие секции и корпуса — таблица не пуста ([must-link] link-graph)', () => {
+    for (const id of ['oy-k3-2', 'sg-k10-4', 'sg-t2-1']) {
+      const m = lotPage(id, deps);
+      expect(m.others.length, id).toBeGreaterThan(0);
+      expect(m.others.length).toBeLessThanOrEqual(OTHERS_MAX);
+      expect(m.others.every((u) => u.plan.floorPlanId === m.lot.plan.floorPlanId && u.id !== id)).toBe(true);
+    }
+    expect(lotPage('oy-k3-2', deps).othersWhere).toBe('both');
+    expect(lotPage('sg-k10-4', deps).othersWhere).toBe('houses');
+    expect(lotPage('tz-k4-118', deps).othersWhere).toBe('floors');
+  });
+
   it('B20 — similar() data (D137 п. 3): 4 в продаже, без самого лота, сначала свой ЖК ± 15 % площади и ± 20 % цены', () => {
     const m = lotPage('tz-k4-118', deps);
     expect(m.similar).toHaveLength(SIMILAR_N);

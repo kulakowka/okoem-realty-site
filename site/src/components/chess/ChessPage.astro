@@ -122,9 +122,14 @@ const LIST_FIRST = 12;
                       rowspan={c.rowspan > 1 ? c.rowspan : undefined}
                     >
                       {c.link ? (
-                        <a href={c.link.href} data-price data-queue={q} data-json={JSON.stringify(c.link.data)}>
-                          {c.link.text}
-                          <span class="vh">{c.link.vh}</span>
+                        // тип — текстом ссылки (600), число и .vh с единицами — своим [data-price] второй строкой: цена
+                        // в одну строку ([price-line] qa), без ::first-line (ревью lot r2 perf P0-2)
+                        <a href={c.link.href} data-json={JSON.stringify(c.link.data)}>
+                          {c.link.data[2]}
+                          <span class="chess-t__v" data-price data-queue={q}>
+                            {c.link.text}
+                            <span class="vh">{c.link.vh}</span>
+                          </span>
                         </a>
                       ) : (
                         <span class="vh">{c.vh}</span>

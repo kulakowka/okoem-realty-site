@@ -407,7 +407,9 @@ export const surfaceClass = (s: Surface) => (s === 'base' ? undefined : `surface
 export function typeset(para: Para, tp: (s: string) => string): Part[] {
   const objs = para.filter((p): p is Exclude<Part, string> => typeof p !== 'string');
   let i = 0;
-  const s = tp(para.map((p) => (typeof p === 'string' ? p : `\uE000${i++}\uE001`)).join(''));
+  // D135: после запятой перед числом — обычный пробел (перенос после запятой — норма); типограф core пока ставит U+00A0,
+  // и «9 этажей, 3 секции, 68 из 146 в продаже» T09 не переносилась — 317 px на 320 (снимется с правкой tp())
+  const s = tp(para.map((p) => (typeof p === 'string' ? p : `\uE000${i++}\uE001`)).join('')).replace(/,\u00A0(?=\d)/g, ', ');
   return s
     .split(/\uE000(\d+)\uE001/)
     .map((x, j): Part => {

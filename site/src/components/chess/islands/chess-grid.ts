@@ -128,7 +128,8 @@ customElements.define(
       for (const a of this.querySelectorAll<HTMLAnchorElement>('td[data-lot] > a')) {
         const d = dataOf(a);
         const st = a.parentElement?.classList.contains('c--reserved') ? 'reserved' : 'free';
-        if (a.firstChild) a.firstChild.textContent = cellText(d, m);
+        const v = a.querySelector('.chess-t__v')?.firstChild;
+        if (v) v.textContent = cellText(d, m);
         const vh = a.querySelector('.vh');
         if (vh) vh.textContent = cellVh(d, m, st);
       }

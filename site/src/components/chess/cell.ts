@@ -33,8 +33,8 @@ export const cellType = (roomsLegal: number | null) => (roomsLegal ? `${roomsLeg
 /** «2к» → «2-комн.», «ст» → «Студия» */
 export const typeLong = (t: string) => (t === 'ст' ? 'Студия' : `${t.slice(0, -1)}${NBHY}комн.`);
 
-/** Видимый текст ячейки: две строки (`white-space: pre-line`, первая — 600 через ::first-line) */
-export const cellText = (d: CellData, mode: CellMode) => `${d[2]}\n${mode === 'area' ? d[3] : d[4]}`;
+/** Видимое число ячейки — span.chess-t__v под типом «2к» (текст ссылки): цена в млн или площадь */
+export const cellText = (d: CellData, mode: CellMode) => (mode === 'area' ? d[3] : d[4]);
 
 /** `.vh` ячейки: единицы видимого числа, номер, второе число и статус (2.5.3 — имя начинается с видимого текста) */
 export const cellVh = (d: CellData, mode: CellMode, status: CellStatus) =>

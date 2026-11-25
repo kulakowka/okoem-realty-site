@@ -254,7 +254,7 @@ const bg = (b: Block) => surfaceClass(at(b));
     ) : b === 'finish' ? (
       <LotFinish zhk={zhk} class={bg(b)} />
     ) : b === 'others' ? (
-      <LotFloors lots={m.others} multi={m.othersMulti} th={th} planHref={plan.url} zhk={zhk.id} class={bg(b)} />
+      <LotFloors lots={m.others} multi={m.othersMulti} th={th} where={m.othersWhere} planHref={plan.url} zhk={zhk.id} class={bg(b)} />
     ) : b === 'similar' ? (
       <LotSimilar lots={m.similar} th={th} zhk={zhk} class={bg(b)} />
     ) : b === 'addons' && m.addons ? (

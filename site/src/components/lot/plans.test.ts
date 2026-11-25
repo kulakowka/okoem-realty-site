@@ -171,6 +171,12 @@ describe('typeset (B19)', () => {
     expect(String(out[0]).endsWith(' ')).toBe(true);
     expect(String(out[2]).startsWith('.')).toBe(true);
   });
+  it('после запятой перед числом — обычный пробел (D135): строка о корпусе переносится на 320', async () => {
+    const { tp } = await import('../../lib/typograf.ts');
+    const [out] = typeset(['Корпус 4: 9 этажей, 3 секции, 68 из 146 в продаже, ввод IV кв. 2027.'], tp);
+    expect(out).toMatch(/этажей, 3/);
+    expect(out).toMatch(/секции, 68/);
+  });
   it('пара до / после старта — частью, типограф — внутри каждой версии', async () => {
     const { tp } = await import('../../lib/typograf.ts');
     const out = typeset([{ before: 'Старт — 14 ноября', after: 'Продажи открыты', date: '2026-11-14' }, ' и текст'], tp);

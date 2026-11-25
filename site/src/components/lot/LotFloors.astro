@@ -9,19 +9,28 @@ import Disclaimer from '~/components/ui/Disclaimer.astro';
 import Icon from '~/components/ui/Icon.astro';
 import { rub } from '~/lib/format';
 import { lotNo } from './plans';
+import type { OthersWhere } from './lot-page';
 
 interface Props {
   lots: LotView[];
   /** Номер с корпусом: строки из нескольких корпусов */
   multi: boolean;
   th: boolean;
+  /** Где ещё эта планировка: на других этажах; у планировки одного этажа — в других секциях и корпусах */
+  where: OthersWhere;
   planHref: string;
   zhk: LotView['zhk']['id'];
   class?: string;
 }
-const { lots, multi, th, planHref, zhk, class: cls } = Astro.props;
+const { lots, multi, th, where, planHref, zhk, class: cls } = Astro.props;
 const queues = [...new Set(lots.map((v) => v.queue.id))];
-const title = th ? 'Эта планировка в других блоках' : 'Эта планировка на других этажах';
+const WHERE: Record<OthersWhere, string> = {
+  floors: 'на других этажах',
+  sections: 'в других секциях',
+  houses: 'в других корпусах',
+  both: 'в других корпусах и секциях',
+};
+const title = `Эта планировка ${th ? 'в других блоках' : WHERE[where]}`;
 const status = lots.some((v) => v.status === 'reserved');
 ---
 

@@ -45,8 +45,8 @@ describe('sectionGrid: этажи сверху вниз, двухуровнев�
 describe('ячейка: тексты SSR = тексты острова (cell.ts)', () => {
   const d: CellData = [118, 7, '2к', '64,2', '18,4', '18 412 000 ₽', 'tz-3e-72m-m', 'waves', 'Вода в 300 м'];
   it('видимый текст — две строки; .vh — единицы, номер, второе число, статус', () => {
-    expect(cellText(d, 'price')).toBe('2к\n18,4');
-    expect(cellText(d, 'area')).toBe('2к\n64,2');
+    expect(cellText(d, 'price')).toBe('18,4');
+    expect(cellText(d, 'area')).toBe('64,2');
     expect(cellVh(d, 'price', 'free')).toBe(' млн ₽, кв. 118, 64,2 м², свободна');
     expect(cellVh(d, 'area', 'reserved')).toBe(' м², кв. 118, 18,4 млн ₽, забронирована');
     expect(previewTitle(d)).toBe('№\u00a0118\u00a0· 2\u2011комн.\u00a0· 64,2\u00a0м²\u00a0· эт.\u00a07');
