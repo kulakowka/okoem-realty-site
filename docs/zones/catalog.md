@@ -9,7 +9,7 @@
 | Проверка | Итог |
 | --- | --- |
 | `astro check` · vitest зоны (catalog, compare, lib/catalog, quiz) | ✅ 0/0/0 (673 файла) · 280 тестов; новые: «от X» клиента = `fromMln()` SSR на всех ценах каталога и на 1 500 значениях поля «Цена» (`chips.test`), порядок чипов подборок = `KV_FACET` (`page.test`), счётчик группы «5 квартир в продаже · 2 в брони» |
-| `zone-guard` · prettier · stylelint · lint-styles · `[contract]` src/dist | ✅ 87 файлов, TODO 20 (ждут зону 1; было 24 — 6 устаревших сняты, `TODO(core)` тоста — новая) · 0 · 0 · 0 · ✅ ✅ |
+| `zone-guard` · prettier · stylelint · lint-styles · `[contract]` src/dist | ✅ 87 файлов, TODO 20 в коде (ждут зону 1; было 24 — 6 устаревших сняты, метка core у тоста — новая) · 0 · 0 · 0 · ✅ ✅ |
 | `budget` (D127, D129) | ✅ граф движка **17,93 КБ** (18 360 из 18 432 Б; r3 — 17,90) — с фактами hero (S P1-1) и отложенным Dz (D P2-1); оплачено: подсказки «Пусто» — SSR (`:empty`), строка ошибки шторки — из `<template id="tpl-filters">`, а не клоном; `fav-view` 8,85, `compare-view` 8,74 ≤ 10; общий чанк `format` не вырос (`installment-calc` buy 2,50 ≤ 2,5). `catalog.css` 4,64 КБ br. DOM △: T15 1 458, T16 1 371–1 429, `s-terrasoy` T05 1 400 (B13 + текст content, ошибка — от 1 610) |
 | LH desktop × 1, 10 эталонов (`lh.mjs --form desktop`) | ✅ 10 × 100/100/100/100, **`[lcp-element]` ✓ на всех** (T15, T15q, T16 — `p[data-disclaimer]`), LCP 247–323 мс, CLS 0, TBT 0, крит. 64–106 КБ |
 | 1Э Д 1280 × 800 (D139 п. 3): цена первого ряда | ✅ T15 770–792 · T16 726–748 · T04 tz 761 · T05 tz 783; Dz T15 1280 — 106 px (было 149) |
@@ -592,3 +592,5 @@ bash scripts/qa/zone.sh dev catalog                                      # ви�
 - accept 2026-11-25 21:31 · `eab1215` · verify --zone catalog: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-25 21:34 · `eab1215` · verify --zone catalog: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-25 23:56 · `1f0a6e1` · verify --zone catalog: ❌ красный (dist-report/verify.md)
