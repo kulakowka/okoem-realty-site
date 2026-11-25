@@ -24,7 +24,9 @@ interface Props {
 }
 const { m } = Astro.props;
 const { lot, zhk } = m;
-const genplanHref = ifPublished(url.genplan(zhk));
+const gpPage = ifPublished(url.genplan(zhk));
+// у таунхауса — к строке своего блока `#t{n}` на T10 (§7.3 Д, D141 п. 4)
+const genplanHref = gpPage && m.th ? `${gpPage}#t${lot.building.n}` : gpPage;
 const what = m.th ? `Таунхаус № ${lot.number}` : `Квартира № ${lot.number}`;
 const place = m.th ? `${lot.building.name}` : `Корпус ${lot.building.n}`;
 const viewCap = m.viewFrame ? (manifest[`${m.viewFrame}~win-21x9`]?.caption ?? manifest[m.viewFrame]?.caption) : undefined;
@@ -50,13 +52,13 @@ const gp = m.genplan ? { ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, lot.bui
     {m.genplan && gp ? (
       <div slot="genplan" class="lot-media__box lot-media__box--genplan lot-media__box--file">
         {genplanHref ? (
-          // файл во весь бокс (поле 16, не 48 — номера корпусов крупнее), весь бокс — ссылка на генплан ЖК; плашка
-          // «Генплан ЖК →» — в правом нижнем углу: там у файлов plans нет подписей (роза — справа сверху, линейка — слева)
+          // файл во весь бокс (поле 16, не 48 — номера корпусов крупнее), весь бокс — ссылка на генплан ЖК; [Генплан ЖК →]
+          // — справа в полосе под боксом (как [⛶] плана): поверх файла закрывала линейку
           <a class="lot-media__gpa" href={genplanHref}>
             <img class="lot-media__gp" src={m.genplan} width={gp.w} height={gp.h} loading="lazy" decoding="async" alt={tp(gp.alt)} />
-            <span class="lot-media__go">
+            <span class="btn btn--secondary lot-media__go">
               Генплан ЖК
-              <Icon name="arrow-right" class="lot-media__go-i" />
+              <Icon name="arrow-right" class="btn__arrow" />
             </span>
           </a>
         ) : (

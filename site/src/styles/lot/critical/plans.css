@@ -64,24 +64,22 @@
     }
   }
   @media (min-width: 64em) {
+    /* H1 и сводка — по верху: прижатый к низу H1 стоял на 60–80 px ниже сводки (ревью lot r3 design P2-5) */
     .lot-hero--plans .lot-hero__aside {
       grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: auto 1fr;
       gap: var(--space-3) var(--gutter);
-      align-items: end;
+      align-items: start;
       margin-block-start: var(--space-3);
     }
     .lot-hero--plans h1 {
       grid-column: 1 / span 7;
       grid-row: 1 / span 2;
-      align-self: end;
       margin: 0;
     }
     .lot-hero--plans .lot-sum,
     .lot-hero--plans .lot-legal {
       grid-column: 8 / -1;
-    }
-    .lot-hero--plans .lot-legal {
-      align-self: start;
     }
   }
   @media (min-width: 80em) {

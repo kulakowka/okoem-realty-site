@@ -72,6 +72,8 @@ export function typeHero(
 
 /** Строк списка квартир на мобайле до «Показать ещё» (ревью lot r1 P2-30: 24 одинаковые строки ≈ 1 500 px) */
 export const LOTS_MOBILE = 8;
+/** «Эта планировка на других этажах» T08 < 37.5em — первые 3 строки (D131: длина T08 на 360 ≤ 11 000 с боевой LotCard) */
+export const FLOORS_MOBILE = 3;
 /** Номер в списках T07/T08: «Кв. 55»; из нескольких корпусов — «К5 · кв. 55», у ТХ — «Т2 · ТХ 1» */
 export function lotNo(v: Pick<LotView, 'kind' | 'number' | 'building'>, multi: boolean): string {
   const th = v.kind === 'townhouse';
@@ -188,8 +190,10 @@ export function planFeatures(p: FeatureInput): PlanFeature[] {
   const outdoorOf = (type: 'terrace' | 'garden') => p.outdoor.find((o) => o.type === type);
   for (const f of p.features) {
     const o = f === 'terrace' ? outdoorOf('terrace') : f === 'garden' ? outdoorOf('garden') : undefined;
+    // сад таунхауса — «у дома», не «у квартиры» (ревью lot r3 spec P2-3)
+    const base = f === 'garden' && p.format === 'townhouse' ? { ...FEATURE.garden, text: 'Участок у дома с выходом из гостиной' } : FEATURE[f];
     if (f === 'twoLevel' && p.levels === 3) add(THREE_LEVELS);
-    else add(o ? { ...FEATURE[f], title: `${FEATURE[f].title} ${area(o.area)}` } : FEATURE[f]);
+    else add(o ? { ...base, title: `${base.title} ${area(o.area)}` } : base);
   }
   if (p.bathrooms >= 2 && !p.features.includes('twoBaths')) add(FEATURE.twoBaths);
   for (const o of p.outdoor)
@@ -378,10 +382,33 @@ export function plansText(z: TextZhk, plans: readonly TextPlan[]): Para[] {
     ]);
   const [c1, c2] = z.ceiling;
   out.push([
-    `${z.finishLabel} — в цене квартиры; потолки ${c1 === c2 ? `${dec(c1)} м` : `от ${dec(c1)} до ${dec(c2)} м`}. ` +
-      'Площадь в карточке — проектная; после обмеров готового дома она может немного измениться, и тогда цену пересчитают по цене метра из договора.',
+    `${z.finishLabel} — в цене квартиры; потолки ${c1 === c2 ? `${dec(c1)} м` : `от ${dec(c1)} до ${dec(c2)} м`}. ` + areaNote(z.saleState),
   ]);
   return out;
+}
+
+/** Площадь по стадии (70 §70.7 «Площадь», «Готовый»): строится — по проекту, обмеры после ввода, пересчёт по цене м² из ДДУ;
+ *  сдан — по обмерам, договор купли-продажи (ревью lot r3 spec P1-1: СГ и СЛ обещали перерасчёт) */
+export const areaNote = (state: ZhkView['saleState']) =>
+  state === 'built'
+    ? 'Дома уже введены в эксплуатацию: площадь в карточке — по обмерам готовой квартиры, и цена в договоре купли-продажи окончательная.'
+    : 'Площадь в карточке — по проекту; итоговую определят обмеры после ввода дома, и цену пересчитают по цене метра из договора.';
+
+/** B04 «Отделка» T07, T08 (20 §20.3 B04): строка по отделке и стадии — «заезжать после сделки» только у сданной очереди;
+ *  у строящейся — после ввода и акта приёмки (70 §70.7 «Срок», «Готовый»; ревью lot r3 spec P1-1: 402 страницы ОЯ) */
+export function finishText(finish: ZhkView['finish'], built: boolean): string {
+  switch (finish) {
+    case 'none':
+      return 'Квартиры передаются без отделки: выровненные стены и полы, разводка инженерных систем. Ремонт можно сделать по своему проекту — перегородки и мокрые зоны уже на местах.';
+    case 'prefinish':
+      return 'Стяжка пола, штукатурка стен, разводка электрики и сантехники. Остаётся чистовой слой — обои или краска, напольное покрытие, двери и сантехника.';
+    case 'final':
+      return built
+        ? 'Стены, полы, двери и сантехника готовы — можно заезжать после сделки. Палитру материалов выбирают в офисе продаж.'
+        : 'Стены, полы, двери и сантехника будут готовы к передаче ключей — после акта приёмки можно заезжать. Палитру материалов выбирают в офисе продаж.';
+    case 'design':
+      return 'По проекту бюро: материалы и цвета подобраны под архитектуру дома, мебель кухни — в составе отделки.';
+  }
 }
 
 /** Слова для [words] (50 §50.13): буквенно-цифровые последовательности */

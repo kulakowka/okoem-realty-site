@@ -45,7 +45,7 @@ export interface HouseChip {
   href: string | null;
   current: boolean;
 }
-/** Строка #spisok: ссылка «Кв. 118» + « · 2-комн. · 64,2 м² · эт. 7» + цена «18,4 млн ₽» колонкой справа */
+/** Строка #spisok: ссылка «Кв. 118» + «2-комн. · 64,2 м² · эт. 7» своей колонкой + цена «18,4 млн ₽» колонкой справа */
 export interface ListRow {
   href: string;
   label: string;
@@ -149,7 +149,7 @@ export function sectionGrid(units: readonly LotView[]): { cols: number; rows: Ch
 const listRow = (v: LotView): ListRow => ({
   href: v.url,
   label: `Кв.${NBSP}${v.number}`,
-  text: `${NBSP}· ${typeLong(cellType(v.roomsLegal)).replace('\u2011', '-')}${NBSP}· ${dec1(v.area)}${NBSP}м²${NBSP}· эт.${NBSP}${v.floor}`,
+  text: `${typeLong(cellType(v.roomsLegal)).replace('\u2011', '-')}${NBSP}· ${dec1(v.area)}${NBSP}м²${NBSP}· эт.${NBSP}${v.floor}`,
   price: `${cellMln(v.price)}${NBSP}млн${NBSP}₽`, // с «,0», как в ячейках: колонка цен ровная (ревью lot r2 design P2-4)
 });
 

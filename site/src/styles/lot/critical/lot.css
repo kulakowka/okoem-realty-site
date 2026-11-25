@@ -86,8 +86,9 @@
     outline-offset: -3px;
     box-shadow: none;
   }
+  /* Полоса 48 под боксом — у всех панелей: цена при смене вкладки не прыгает (D65) */
   .lot-media [role='tabpanel'] {
-    padding-block: var(--space-2) 0;
+    padding-block: var(--space-2) calc(var(--control-tap) + var(--space-1));
   }
   .lot-media__box {
     position: relative;
@@ -98,9 +99,13 @@
     overflow: clip;
     contain: size;
   }
-  /* T08: план во весь бокс панели вкладки (D65; подписи ≥ 11,8 px на 360 — ревью lot r1 P1-1), управление — поверх
-     плана в углах, чипы — на подложке подписей плана (--label-bg): уровни ТХ — слева сверху, чипы — слева снизу, [⛶] —
-     справа снизу. Только T08 (у T07 управление под боксом) — здесь, не в общем plan-box.css */
+  .lot-media__box--plan {
+    overflow: visible;
+  }
+  /* T08: план во весь бокс панели вкладки (D65); поле 8 < 37.5em — подписи ≥ 11,8 px на 360 (ревью lot r1 P1-1), дальше —
+     16 по 30 §30.14.1 (plans). «Мебель», «Размеры» и [⛶] — полосой 48 под боксом на всех ширинах: поверх плана они
+     закрывали 8–16 % помещений на 320–390 (ревью lot r2 design P1-1) и 7–36 % на 600–1600 (r3 design P1-1); уровни ТХ —
+     столбцом слева сверху в боксе (plan-lvls.css). Только T08 — у T07 своё */
   .lot-plan--box,
   .lot-plan--box :is(.lot-plan__view, .lot-plan__box, .lot-plan__bar) {
     position: absolute;
@@ -114,50 +119,23 @@
     border: 0;
     background: none;
   }
-  .lot-plan--box .lot-plan__svg > svg {
-    inset: var(--space-2);
-    inline-size: calc(100% - 2 * var(--space-2));
-    block-size: calc(100% - 2 * var(--space-2));
-  }
   .lot-plan--box .lot-plan__bar {
     z-index: var(--z-raised);
-    inset: var(--space-2);
     pointer-events: none;
   }
   .lot-plan--box .lot-plan__bar > * {
     position: absolute;
-    inset-block-end: 0;
+    inset-block: calc(100% + var(--space-1)) auto;
     pointer-events: auto;
   }
   .lot-plan--box .lot-plan__zoom {
     inset-inline-end: 0;
   }
-  .lot-plan--box .lot-plan__chips {
-    border-radius: var(--r-pill);
-    background: var(--label-bg);
-  }
-  .lot-plan--box .lot-plan__chips > label {
-    padding-inline: var(--space-3);
-  }
-  /* < 37.5em: «Мебель» и [⛶] — полосой 48 под боксом: поверх плана 328 × 224 они закрывали 8–16 % помещений и номера
-     экспликации (ревью lot r2 design P1-1). Место полосы держат все панели — цена при смене вкладки не прыгает (D65);
-     уровни ТХ — столбцом слева в боксе (у планов ТХ поля по бокам) */
   @media (width < 37.5em) {
-    .lot-media [role='tabpanel'] {
-      padding-block-end: calc(var(--control-tap) + var(--space-1));
-    }
-    .lot-media__box--plan {
-      overflow: visible;
-    }
-    .lot-plan--box .lot-plan__bar > :not(.lot-plan__lvls) {
-      inset-block: calc(100% + var(--space-2) + var(--space-1)) auto;
-    }
-    .lot-plan--box .lot-plan__chips {
-      inset-inline-start: calc(-1 * var(--space-2));
-      background: none;
-    }
-    .lot-plan--box .lot-plan__zoom {
-      inset-inline-end: calc(-1 * var(--space-2));
+    .lot-plan--box .lot-plan__svg > svg {
+      inset: var(--space-2);
+      inline-size: calc(100% - 2 * var(--space-2));
+      block-size: calc(100% - 2 * var(--space-2));
     }
   }
   /* Сводка: цена 24 → 32 600 tnum · ₽/м² и «Рассчитать» · отделка · Dz + Dp · CTA · ↗ 🖨 */
@@ -261,10 +239,12 @@
   .lot-info h2 {
     margin-block-end: var(--space-5);
   }
+  /* dl и экспликация — одной колонкой на всех ширинах: в две по ≈ 360 (≥ 64em, 7/12) и ≈ 350 (768) значения рвались на
+     2–3 строки (ревью lot r3 design P2-6); экспликация под dl — ниже 1Э и на 1280 × 1024 (её строки до lot.css — CLS 0,0022,
+     r3 perf P2-1) */
   .lot-info__grid {
     display: grid;
     gap: var(--space-7);
-    align-items: start;
   }
   .lot-specs {
     display: grid;
@@ -321,9 +301,6 @@
     .lot-top__buy .lot-cta--one {
       grid-template-columns: auto;
     }
-    .lot-info__grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
     /* шкала вида — в панели «Вид» под кадром (30 §30.13.4) */
     .lot-specs__row--tabbed {
       display: none;
@@ -358,14 +335,14 @@
       grid-row: 1 / span 2;
       margin-block-start: 0;
     }
-    /* бокс 4:3, но не ниже окна: над ним плашка демо, шапка, подменю, крошки и вкладки (≈ 8rem) + поле 1,5rem — [Мебель]
-       [⛶] в окне и на 1366 × 657 (низ 636), 1280 × 720 (ревью lot r2 design P2-2). Предел — шириной всей панели: вкладки
-       и бокс одной ширины, масштаб подписей плана (по ширине бокса) верен */
+    /* бокс 4:3, но не ниже окна: над ним плашка демо, шапка, подменю, крошки и вкладки (≈ 8rem), под ним полоса 48 + 4
+       и поле 1,5rem — [Мебель] [⛶] в окне на 1366 × 657, 1280 × 720 (ревью lot r2 design P2-2). Предел — шириной всей
+       панели: вкладки и бокс одной ширины, масштаб подписей плана (по ширине бокса) верен */
     .lot-media__box {
       aspect-ratio: 4 / 3;
     }
     .lot-media {
-      max-inline-size: calc((100svh - var(--demo-h) - var(--header-h) - var(--subnav-h) - 9.5rem) * 4 / 3);
+      max-inline-size: calc((100svh - var(--demo-h) - var(--header-h) - var(--subnav-h) - 12.75rem) * 4 / 3);
     }
     .lot-top__buy {
       grid-row: 2 / span 2;

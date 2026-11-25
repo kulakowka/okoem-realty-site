@@ -51,6 +51,10 @@
     gap: var(--space-2);
     min-inline-size: 0;
   }
+  /* поля чипа 12: [Мебель] [Зеркально] [⛶] — одной полосой на 320 (296 → 280 из 288; ревью lot r3 design P1-2) */
+  .lot-plan__chips > label {
+    padding-inline: var(--space-3);
+  }
   @media (width < 37.5em) {
     .lot-plan__dims {
       display: none;

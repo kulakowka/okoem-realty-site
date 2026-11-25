@@ -28,9 +28,12 @@
     background: var(--stone-600);
     overflow: clip;
   }
+  /* flex, не grid: цифра и «уровень» — одной строкой (в сетке это две ячейки — «1 / уровень» в 2 строки, ревью lot r3
+     design P1-2) */
   .lot-seg__i {
-    display: grid;
-    place-content: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     min-block-size: 46px;
     padding-inline: var(--space-3);
     background: var(--chalk-0);
@@ -49,9 +52,16 @@
       outline-offset: -3px;
     }
   }
-  /* T08t: сегмент — столбцом слева во весь рост бокса (у плана ТХ поля по бокам), «Мебель» — слева снизу */
-  .lot-plan--box .lot-plan__lvls {
+  /* T08t: сегмент — столбцом цифр слева сверху в боксе, «Мебель» и [⛶] — полосой под боксом (lot.css). План — правее
+     столбца (8 + 46 + 8), поле 16 сверху, снизу и справа: касался рамки сверху, поля 62–133 слева и 106–274 справа (ревью
+     lot r3 design P2-1) */
+  .lot-plan--box .lot-plan__bar > .lot-plan__lvls {
     grid-auto-flow: row;
-    inset-block: 0 auto;
+    inset: var(--space-2) auto auto var(--space-2);
+  }
+  .lot-plan--box.lot-plan--lvls .lot-plan__svg > svg {
+    inset: var(--space-4) auto auto 62px;
+    inline-size: calc(100% - 62px - var(--space-4));
+    block-size: calc(100% - 2 * var(--space-4));
   }
 }

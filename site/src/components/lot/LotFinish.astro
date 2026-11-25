@@ -1,26 +1,23 @@
 ---
-// B04 «Отделка» на T07 (20 §20.3, §20.9 блок 5): отделка очереди из данных + кадр отделки или интерьера (ИИ).
-// TODO(complex): текст секции `finish` из src/content/zhk/{slug}.md (D94; блок B04 — complex) вместо строки из данных.
+// B04 «Отделка» на T07, T08 (20 §20.3, §20.9 блок 5): отделка очереди из данных + кадр отделки или интерьера (ИИ). Строка —
+// по отделке и стадии (finishText): секция `finish` zhk/{slug}.md — 3 абзаца ≈ 90 слов на каждой из 670 T08 (длина на 360,
+// D131, и одинаковый текст на сотнях страниц); её место — T03 (complex).
 import type { ZhkView } from '~/types/catalog';
 import Img from '~/components/ui/Img.astro';
 import { finishLabel } from '~/lib/catalog/load';
 import { manifest } from '~/lib/images';
 import { INTERIOR } from './presets';
+import { finishText } from './plans';
 import { tp } from '~/lib/typograf';
 
 interface Props {
   zhk: ZhkView;
+  /** Очередь сдана: «заезжать после сделки» — только так; строится — после ввода и акта приёмки (70 §70.7) */
+  built: boolean;
   class?: string;
 }
-const { zhk, class: cls } = Astro.props;
+const { zhk, built, class: cls } = Astro.props;
 const label = finishLabel(zhk.finish);
-const TEXT: Record<ZhkView['finish'], string> = {
-  none: 'Квартиры сдаются без отделки: выровненные стены и полы, разводка инженерных систем. Ремонт можно сделать по своему проекту — перегородки и мокрые зоны уже на местах.',
-  prefinish:
-    'Стяжка пола, штукатурка стен, разводка электрики и сантехники. Остаётся чистовой слой — обои или краска, напольное покрытие, двери и сантехника.',
-  final: 'Стены, полы, двери и сантехника готовы — можно заезжать после сделки. Палитру материалов выбирают в офисе продаж.',
-  design: 'По проекту бюро: материалы и цвета подобраны под архитектуру дома, мебель кухни — в составе отделки.',
-};
 const frame = [`${zhk.id}-FIN-${zhk.finish === 'prefinish' ? 'pre' : zhk.finish === 'final' ? 'final' : 'shell'}`, `${zhk.id}-INT2`].find(
   (id) => manifest[id],
 );
@@ -31,7 +28,7 @@ const frame = [`${zhk.id}-FIN-${zhk.finish === 'prefinish' ? 'pre' : zhk.finish 
     <div class="lot-finish__text">
       <h2 id="lot-finish-h">Отделка</h2>
       <p class="lot-finish__label">{tp(label)}</p>
-      <p>{tp(TEXT[zhk.finish])}</p>
+      <p>{tp(finishText(zhk.finish, built))}</p>
     </div>
     {frame && <Img id={frame} sizes={INTERIOR} class="lot-finish__img" />}
   </div>

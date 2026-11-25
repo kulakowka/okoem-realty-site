@@ -121,15 +121,17 @@
   .chess-tools__n:empty {
     display: none;
   }
-  html:not(.js) .chess-tools__flt {
+  /* без JS «В ячейке» ничего не переключает — скрыт, как «Фильтры» (ревью lot r3 spec P2-4) */
+  html:not(.js) :is(.chess-tools__flt, .chess-tools__cell) {
     display: none;
   }
 
-  /* легенда — одной строкой 20 на телефоне (ревью lot r2 design P1-5): образец 14, зазоры 4 / 6; ≥ 37.5em — 16 и 16 */
+  /* легенда — строкой 20 с 390 (ревью lot r2 design P1-5): образец 14, зазоры 3 / 8; уже — «Не в продаже» второй строкой:
+     подпись видна всегда (образец с title на касании не читается, ревью lot r3 design P2-2); ≥ 37.5em — 16 и 16 */
   .chess-legend {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1) 6px;
+    gap: var(--space-1) var(--space-2);
     margin: var(--space-2) 0 0;
     padding: 0;
     list-style: none;
@@ -139,7 +141,7 @@
   .chess-legend__i {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-1);
+    gap: 3px;
   }
   /* образцы — как ячейки и в forced-colors (forced-color-adjust: none у обоих) */
   .chess-legend__i::before {
@@ -174,18 +176,6 @@
   }
   .chess-legend__i--match {
     display: none;
-  }
-  /* < 390: «Не в продаже» — для чтения с экрана и подсказкой title, образец остаётся: иначе легенда — в 2 строки (ревью
-     lot r2 design P1-5) */
-  @media (width < 24.375em) {
-    .chess-legend__t {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
   }
   .chess:has([class~='c--match']) .chess-legend__i--match {
     display: inline-flex;

@@ -44,8 +44,8 @@ const free = freeText(plan.freeCount, plan.format === 'townhouse');
     <p class="plan-card__note">Нет в продаже</p>
   ) : plan.state === 'presale' ? (
     <p class="plan-card__note">
-      Цена со старта продаж{' '}
-      <span data-price data-queue={queues}>
+      <span class="plan-card__pre">Цена со старта продаж</span>{' '}
+      <span class="plan-card__price" data-price data-queue={queues}>
         {fromMln(plan.priceFrom)}
       </span>
     </p>

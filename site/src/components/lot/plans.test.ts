@@ -4,7 +4,9 @@ import { finishLabel } from '../../lib/catalog/load.ts';
 import { PROJECT_IDS, type PlanView } from '../../types/catalog.ts';
 import {
   compositionText,
+  areaNote,
   dotNb,
+  finishText,
   freeText,
   groupsOf,
   lotNo,
@@ -153,6 +155,37 @@ describe('тексты presale и срок старта (D83, ревью lot r2 
     expect(dated).toHaveLength(1);
     expect(dated[0]).toMatchObject({ date: v.salesStart, after: expect.stringMatching(/открыты/) });
     expect((dated[0] as { after: string }).after).not.toMatch(ONCE);
+  });
+});
+
+describe('тексты по стадии: отделка B04 и площадь B19 (70 §70.7, ревью lot r3 spec P1-1)', () => {
+  const MOVE = /заезжать после сделки/;
+  const PROJECTED = /по проекту|пересчита|после ввода/;
+  it('ОЯ строится: отделка — после ввода и акта приёмки, площадь — по проекту с пересчётом', () => {
+    const v = zhkView('oy');
+    expect(v.saleState).not.toBe('built');
+    expect(finishText(v.finish, false)).not.toMatch(MOVE);
+    expect(finishText(v.finish, false)).toMatch(/акта приёмки/);
+    const text = plansText({ ...v, finishLabel: finishLabel(v.finish) }, plansOf('oy')).flat().filter((p) => typeof p === 'string').join(' ');
+    expect(text).toMatch(PROJECTED);
+  });
+  it('СГ и СЛ сданы: «заезжать после сделки» можно, площадь — по обмерам, без «проектная» и пересчёта', () => {
+    for (const z of ['sg', 'sl'] as const) {
+      const v = zhkView(z);
+      expect(v.saleState, z).toBe('built');
+      const text = plansText({ ...v, finishLabel: finishLabel(v.finish) }, plansOf(z)).flat().filter((p) => typeof p === 'string').join(' ');
+      expect(text, z).not.toMatch(PROJECTED);
+      expect(text, z).toMatch(/по обмерам/);
+      // [built] (70 §70.3.6): в блоках сданного нет «эскроу», «проектная декларация», «срок ввода»
+      expect(text, z).not.toMatch(/эскроу|проектная декларация|срок ввода/i);
+    }
+    expect(finishText('final', true)).toMatch(MOVE);
+    expect(finishText(zhkView('sl').finish, true)).not.toMatch(/сдаются/);
+  });
+  it('у строящегося и presale — по проекту', () => {
+    expect(areaNote('sale')).toMatch(PROJECTED);
+    expect(areaNote('presale')).toMatch(PROJECTED);
+    expect(areaNote('built')).not.toMatch(PROJECTED);
   });
 });
 

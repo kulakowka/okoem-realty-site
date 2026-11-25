@@ -314,7 +314,15 @@ const ends = [
       </div>
     </div>
   )}
-  {blocks.includes('finish') && <LotFinish zhk={zhk} class={bg('finish')} />}
+  {
+    blocks.includes('finish') && (
+      <LotFinish
+        zhk={zhk}
+        built={m.lots.length ? m.lots.every((v) => v.queue.saleState === 'built') : zhk.saleState === 'built'}
+        class={bg('finish')}
+      />
+    )
+  }
   <section class:list={['section', bg('similar')]} aria-labelledby="lot-similar-h">
     <div class="container">
       <header class="lot-head">

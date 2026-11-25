@@ -6,6 +6,7 @@ import type { LotView, ZhkView } from '~/types/catalog';
 import LotCard from '~/components/catalog/LotCard.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
 import Icon from '~/components/ui/Icon.astro';
+import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 
@@ -17,14 +18,19 @@ interface Props {
   class?: string;
 }
 const { lots, th, zhk, inHero = false, class: cls } = Astro.props;
+// таунхаус — на посадочную таунхаусов ЖК (T05t), а не «Все квартиры» (ревью lot r3 spec P2-3); нет T05t — каталог ЖК
+const thHref = th ? ifPublished(url.townhouses(zhk)) : null;
+const more = thHref
+  ? { href: thHref, text: `Все таунхаусы ЖК «${zhk.name}»` }
+  : { href: url.catalog(zhk), text: th ? `Каталог ЖК «${zhk.name}»` : `Все квартиры ЖК «${zhk.name}»` };
 ---
 
 <section class:list={['lot-similar', inHero ? 'lot-top__sim' : ['section', cls]]} aria-labelledby="lot-similar-h">
   <div class:list={[!inHero && 'container']}>
     <header class="lot-head">
       <h2 id="lot-similar-h">{th ? 'Похожие таунхаусы' : 'Похожие квартиры'}</h2>
-      <a class="btn btn--tertiary lot-head__more" href={url.catalog(zhk)}>
-        {tp(`Все квартиры ЖК «${zhk.name}»`)}
+      <a class="btn btn--tertiary lot-head__more" href={more.href}>
+        {tp(more.text)}
         <Icon name="arrow-right" class="btn__arrow" />
       </a>
     </header>

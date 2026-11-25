@@ -8,7 +8,7 @@ import Badge from '~/components/ui/Badge.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
 import Icon from '~/components/ui/Icon.astro';
 import { rub } from '~/lib/format';
-import { lotNo } from './plans';
+import { FLOORS_MOBILE, lotNo } from './plans';
 import type { OthersWhere } from './lot-page';
 
 interface Props {
@@ -32,6 +32,10 @@ const WHERE: Record<OthersWhere, string> = {
 };
 const title = `Эта планировка ${th ? 'в других блоках' : WHERE[where]}`;
 const status = lots.some((v) => v.status === 'reserved');
+// < 37.5em — первые 3 строки и «Показать ещё» (чекбокс, 0 JS, как «Свободные квартиры» T07): 8 строк по 57 px — 847 px
+// блока, T08 на 360 — 10 939 из 11 000 (D131) при заглушке LotCard (ревью lot r3 spec P1-2); 4 строки — целиком
+const cut = lots.length > FLOORS_MOBILE + 1 ? FLOORS_MOBILE : lots.length;
+const hidden = lots.length - cut;
 ---
 
 <section class:list={['section', 'lot-lots', 'lot-floors', cls]} aria-labelledby="lot-floors-h">
@@ -39,7 +43,7 @@ const status = lots.some((v) => v.status === 'reserved');
     <header class="lot-head">
       <h2 id="lot-floors-h">{title}</h2>
       <a class="btn btn--tertiary lot-head__more" href={planHref}>
-        Все квартиры планировки
+        {th ? 'Все таунхаусы планировки' : 'Все квартиры планировки'}
         <Icon name="arrow-right" class="btn__arrow" />
       </a>
     </header>
@@ -57,8 +61,8 @@ const status = lots.some((v) => v.status === 'reserved');
           </tr>
         </thead>
         <tbody>
-          {lots.map((v) => (
-            <tr class="lot-lots__row">
+          {lots.map((v, i) => (
+            <tr class:list={['lot-lots__row', i >= cut && 'lot-lots__row--more']}>
               <th scope="row" class="lot-lots__no">
                 <a class="u-stretch" href={v.url}>
                   {lotNo(v, multi || th)}
@@ -82,6 +86,13 @@ const status = lots.some((v) => v.status === 'reserved');
           ))}
         </tbody>
       </table>
+      {hidden > 0 && (
+        <label class="btn btn--secondary lot-lots__show">
+          <input class="lot-lots__tog" type="checkbox" />
+          <span class="lot-lots__more-t">{`Показать ещё ${hidden}`}</span>
+          <span class="lot-lots__less-t">Свернуть</span>
+        </label>
+      )}
     </div>
     <div class="lot-legal">
       <Disclaimer kind="zhk" zhk={zhk} queue={queues.length === 1 ? queues[0] : undefined} />

@@ -252,7 +252,7 @@ const bg = (b: Block) => surfaceClass(at(b));
         </div>
       </div>
     ) : b === 'finish' ? (
-      <LotFinish zhk={zhk} class={bg(b)} />
+      <LotFinish zhk={zhk} built={lot.queue.saleState === 'built'} class={bg(b)} />
     ) : b === 'others' ? (
       <LotFloors lots={m.others} multi={m.othersMulti} th={th} where={m.othersWhere} planHref={plan.url} zhk={zhk.id} class={bg(b)} />
     ) : b === 'similar' ? (

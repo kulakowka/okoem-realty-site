@@ -4,6 +4,7 @@
   /* Экспликация: 14/20 tnum, строки 44, номер — как кружок на плане */
   .lot-expl {
     inline-size: 100%;
+    max-inline-size: 30rem;
     font: 400 0.875rem/1.25rem var(--font-sans);
     font-variant-numeric: tabular-nums lining-nums;
   }

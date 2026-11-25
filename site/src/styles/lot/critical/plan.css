@@ -18,10 +18,24 @@
     transform-origin: center;
     scale: -1 1;
   }
-  /* «1 уровень» — словом с 37.5em (T08t — столбец цифр поверх плана, без слова) */
+  /* < 37.5em уровни ТХ — столбцом цифр слева сверху в боксе, план — правее (как T08t): строкой с чипами и [⛶] полоса
+     шла в 2–3 ряда на 320–360 (ревью lot r3 design P1-2); с 37.5em — «1 уровень» словом в полосе под боксом */
   @media (width < 37.5em) {
     .lot-seg__t {
       display: none;
+    }
+    .lot-plan--lvls .lot-plan__view {
+      position: relative;
+    }
+    .lot-plan--lvls .lot-plan__lvls {
+      position: absolute;
+      inset: var(--space-2) auto auto var(--space-2);
+      z-index: var(--z-raised);
+      grid-auto-flow: row;
+    }
+    .lot-plan--lvls .lot-plan__svg > svg {
+      inset-inline-start: 62px;
+      inline-size: calc(100% - 62px - var(--space-4));
     }
   }
   .lot-hero__plan {
@@ -74,9 +88,6 @@
     }
     .lot-hero__aside > .lot-legal {
       order: 3;
-    }
-    .lot-expl {
-      max-inline-size: 30rem;
     }
   }
   /* H1 в колонке 5/12 на 64–80em — не больше 3 строк (30 §30.4.3; на 1024 было 4 у 34 из 50) */

@@ -370,22 +370,15 @@
     color: var(--ink-900);
     text-decoration: none;
   }
-  .lot-media__go {
-    position: absolute;
-    inset: auto var(--space-2) var(--space-2) auto;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    min-block-size: 32px;
-    padding-inline: var(--space-3) var(--space-2);
-    border: 1px solid var(--chalk-300);
-    border-radius: var(--r-control);
-    background: var(--chalk-0);
-    font: 500 0.8125rem/1rem var(--font-sans);
+  /* [Генплан ЖК →] — Secondary 48 кита справа в полосе под боксом, как [⛶] у плана (у файла — span в ссылке-боксе): поверх
+     файла плашка закрывала линейку «50 м» */
+  .lot-media__box--genplan {
+    overflow: visible;
   }
-  .lot-media__go-i {
-    inline-size: 16px;
-    block-size: 16px;
+  .lot-media__go,
+  .lot-media__more {
+    position: absolute;
+    inset: calc(100% + var(--space-1)) 0 auto auto;
   }
   /* кольцо кита внутрь бокса (снаружи его срезает край панели): ink 3 по краю + chalk 2 */
   .lot-media__gpa:focus-visible {
@@ -405,11 +398,6 @@
   .lot-media__sub {
     color: var(--stone-700);
     font: 400 0.875rem/1.25rem var(--font-sans);
-  }
-  .lot-media__more {
-    position: absolute;
-    inset: auto var(--space-2) var(--space-2) auto;
-    background: var(--chalk-0);
   }
   /* «Вид»: мобайл — ~win-3x2 во весь бокс, подпись B02 поверх сверху (скрим); ≥ 37.5em — ~win-21x9 целиком по ширине,
      подпись и шкала HorizonMeter под ним (30 §30.13.4); шкала в «Характеристиках» тогда скрыта */
@@ -495,21 +483,27 @@
     padding: 0;
     list-style: none;
   }
+  /* мобайл — строкой: число слева на две строки, подпись и цена справа (карточка 120 → 76: длина T08 на 360, D131, ревью
+     lot r3 spec P1-2); ≥ 37.5em — карточки в 2 колонки, число сверху */
   .lot-addons__item {
     display: grid;
-    align-content: start;
-    gap: var(--space-1);
-    padding: var(--space-4) var(--space-4) var(--space-5);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0 var(--space-4);
+    padding: var(--space-3) var(--space-4);
     border-radius: var(--r-card);
     background: var(--chalk-0);
   }
   .lot-addons__n {
+    grid-row: span 2;
     font: 600 var(--fs-h3s)/var(--lh-h3s) var(--font-sans);
     color: var(--zhk-fg);
   }
+  /* «из 240» — под числом: колонка числа узкая, подпись и цена справа — строкой (на 360 шли в 4 строки) */
   .lot-addons__of {
+    display: block;
     color: var(--stone-700);
-    font: 500 var(--fs-lead)/var(--lh-lead) var(--font-sans);
+    font: 500 0.875rem/1.25rem var(--font-sans);
   }
   .lot-addons__t {
     font: 500 1rem/1.5rem var(--font-sans);
@@ -584,7 +578,17 @@
       gap: var(--gutter);
     }
     .lot-addons__item {
+      grid-template-columns: none;
+      align-content: start;
+      gap: var(--space-1);
       padding: var(--space-5) var(--space-5) var(--space-6);
+    }
+    .lot-addons__n {
+      grid-row: auto;
+    }
+    .lot-addons__of {
+      display: inline;
+      font: 500 var(--fs-lead)/var(--lh-lead) var(--font-sans);
     }
   }
   @media (min-width: 64em) {
@@ -791,6 +795,7 @@
     .lot-plans__cta,
     .lot-meta__acts,
     .lot-cta,
+    .lot-cta__note,
     .lot-tools,
     .lot-price__sub a,
     .lot-media [role='tablist'],

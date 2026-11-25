@@ -36,21 +36,24 @@
   .plan-card--tile .plan-card__title {
     min-block-size: 2.75rem;
   }
-  /* масштаб миниатюр по площади: ≤ 45 · ≤ 65 · ≤ 90 м² — 70 · 80 · 90 % бокса */
-  .plan-card__fig--s1 img {
-    inset: 15%;
-    inline-size: 70%;
-    block-size: 70%;
-  }
-  .plan-card__fig--s2 img {
-    inset: 10%;
-    inline-size: 80%;
-    block-size: 80%;
-  }
-  .plan-card__fig--s3 img {
-    inset: 5%;
-    inline-size: 90%;
-    block-size: 90%;
+  /* масштаб миниатюр по площади: ≤ 45 · ≤ 65 · ≤ 90 м² — 70 · 80 · 90 % бокса; < 37.5em — во весь бокс: в плитке 137 px
+     план выходил 60–80 px (ревью lot r3 design P2-4) */
+  @media (min-width: 37.5em) {
+    .plan-card__fig--s1 img {
+      inset: 15%;
+      inline-size: 70%;
+      block-size: 70%;
+    }
+    .plan-card__fig--s2 img {
+      inset: 10%;
+      inline-size: 80%;
+      block-size: 80%;
+    }
+    .plan-card__fig--s3 img {
+      inset: 5%;
+      inline-size: 90%;
+      block-size: 90%;
+    }
   }
   .plan-card__title a {
     color: inherit;
@@ -64,10 +67,13 @@
     font-weight: 600;
   }
   .plan-card__free,
+  .plan-card__pre,
   .plan-card.is-soldout .plan-card__note {
     color: var(--stone-700);
   }
-  .plan-card__free {
+  /* presale — подпись строкой, цена 600 под ней, как у sale (ревью lot r3 design P2-4) */
+  .plan-card__free,
+  .plan-card__pre {
     display: block;
   }
 

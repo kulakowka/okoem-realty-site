@@ -100,9 +100,7 @@ const LIST_FIRST = 12;
       <li class="chess-legend__i chess-legend__i--free">Свободна</li>
       <li class="chess-legend__i chess-legend__i--reserved">Бронь</li>
       <li class="chess-legend__i chess-legend__i--sold">Продана</li>
-      <li class="chess-legend__i chess-legend__i--closed" title="Не в продаже">
-        <span class="chess-legend__t">Не в продаже</span>
-      </li>
+      <li class="chess-legend__i chess-legend__i--closed">Не в продаже</li>
       <li class="chess-legend__i chess-legend__i--match">Подходит</li>
     </ul>
     <div class="chess__secs" data-queue={q}>
@@ -168,7 +166,8 @@ const LIST_FIRST = 12;
               <a class="chess-list__a" href={r.href}>
                 {r.label}
               </a>
-              {r.text}
+              {/* состав — своей колонкой (ведущий « · » не нужен), пробел — разделитель в тексте строки */}
+              <span class="chess-list__t">{` ${r.text}`}</span>
               <span class="chess-list__p num" data-price data-queue={q} set:text={r.price} />
             </li>
           ))}

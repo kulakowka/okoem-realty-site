@@ -147,18 +147,31 @@
     list-style: none;
     border-block-start: 1px solid var(--chalk-300);
   }
-  /* строка 56 — ссылка «Кв. N» растянута на всю строку; nowrap — «2-комн.» не рвётся на дефисе */
+  /* строка 56 — ссылка «Кв. N» растянута на всю строку. Сетка: номер 6.5ch tnum («Кв. 100» — 54 px) · состав · цена · ›: «Кв. 2» и «Кв. 100» —
+     состав с одного x, шеврон — признак ссылки, как у этажей T10 (ревью lot r3 design P2-3) */
   .chess-list__i {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 6.5ch minmax(0, 1fr) auto 8px;
     align-items: center;
-    gap: 0 var(--space-1);
+    gap: 0 var(--space-2);
     min-block-size: 56px;
     padding-block: var(--space-2);
     border-block-end: 1px solid var(--chalk-300);
     color: var(--ink-900);
     font: 400 var(--fs-sm)/var(--lh-sm) var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .chess-list__i::after {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    border: solid var(--stone-600);
+    border-width: 1.5px 1.5px 0 0;
+    rotate: 45deg;
+  }
+  .chess-list__a,
+  .chess-list__p {
     white-space: nowrap;
   }
   .chess-list__a {
@@ -172,7 +185,6 @@
     inset: 0;
   }
   .chess-list__p {
-    margin-inline-start: auto;
     font-weight: 600;
   }
   @media (hover: hover) and (pointer: fine) {

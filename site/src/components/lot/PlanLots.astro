@@ -26,10 +26,15 @@ interface Props {
 }
 const { lots, shown, free, chess, catalogHref, zhk, queue, class: cls } = Astro.props;
 const reserved = lots.length - free;
+// таунхаус — «дом», не «квартира» (ревью lot r3 spec P2-3; [count-sync] — основа «свободн», как freeText)
+const th = shown.some((v) => v.kind === 'townhouse') || lots.some((v) => v.kind === 'townhouse');
 const multi = new Set(shown.map((v) => v.building.id)).size > 1;
 const status = shown.some((v) => v.status === 'reserved');
 const floor = (v: LotView) => (v.floorTo ? `${v.floor}–${v.floorTo}` : String(v.floor));
-const lede = [plural(free, ['свободная квартира', 'свободные квартиры', 'свободных квартир']), reserved ? `${reserved} в брони` : '']
+const lede = [
+  plural(free, th ? ['свободный дом', 'свободных дома', 'свободных домов'] : ['свободная квартира', 'свободные квартиры', 'свободных квартир']),
+  reserved ? `${reserved} в брони` : '',
+]
   .filter(Boolean)
   .join(' · ');
 const rest = lots.length - shown.length;
@@ -38,21 +43,21 @@ const hidden = shown.length - LOTS_MOBILE;
 const chessLinks = chess.map((c) => `<a href="${c.href}">корпус&nbsp;${c.n}</a>`).join(', ');
 // «Ещё N квартир с этой планировкой — в шахматке: корпус 4, корпус 5» (href — routes.ts, текст — tp)
 const moreHtml =
-  tp(`Ещё ${plural(rest, FORMS.apartment)} с этой планировкой`) +
-  (chess.length ? `&nbsp;— в шахматке: ${chessLinks}` : catalogHref ? `&nbsp;— <a href="${catalogHref}">в каталоге квартир ЖК</a>` : '');
+  tp(`Ещё ${plural(rest, th ? FORMS.townhouse : FORMS.apartment)} с этой планировкой`) +
+  (chess.length ? `&nbsp;— в шахматке: ${chessLinks}` : catalogHref ? `&nbsp;— <a href="${catalogHref}">в каталоге ${th ? "" : "квартир "}ЖК</a>` : '');
 ---
 
 <section class:list={['section', 'lot-lots', cls]} aria-labelledby="lot-lots-h">
   <div class="container">
     <header class="lot-head">
-      <h2 id="lot-lots-h">Свободные квартиры</h2>
+      <h2 id="lot-lots-h">{th ? 'Свободные таунхаусы' : 'Свободные квартиры'}</h2>
       <p class="lot-head__lede">{tp(lede)}</p>
     </header>
     <div class="lot-lots__wrap">
       <table class:list={['lot-lots__t', status && 'lot-lots__t--st']}>
         <thead>
           <tr>
-            <th scope="col">Квартира</th>
+            <th scope="col">{th ? 'Таунхаус' : 'Квартира'}</th>
             <th scope="col">Этаж</th>
             <th scope="col">Вид из окон</th>
             {status && <th scope="col">Статус</th>}

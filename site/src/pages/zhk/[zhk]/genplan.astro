@@ -98,7 +98,13 @@ const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' 
         {m.rows
           .filter((r) => r.state !== 'sold')
           .map((r) => (
-            <li class:list={['lot-gp__row', `lot-gp__row--${r.state}`]} data-queue={r.queue}>
+            // блок ТХ — якорь `#t{n}` (§7.3 Д, D141 п. 4): «Генплан ЖК» T08t ведёт к строке своего блока
+            <li
+              class:list={['lot-gp__row', `lot-gp__row--${r.state}`]}
+              id={r.kind === 'townhouseBlock' ? `t${r.n}` : undefined}
+              tabindex={r.kind === 'townhouseBlock' ? '-1' : undefined}
+              data-queue={r.queue}
+            >
               {r.href ? (
                 <a class="lot-gp__a" href={r.href}>
                   {r.text}
