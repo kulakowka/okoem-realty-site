@@ -138,13 +138,17 @@ export function docGroups(z: Pick<ZhkView, 'id' | 'queues'>): DocGroup[] {
     const ids = g.queues.map((q) => q.id);
     const shared = g.queues.length > 1 && ids.every((q) => covered(q, key));
     const hs = housesText(houses.filter((b) => ids.includes(b.queue.id)));
+    // номер — с соседним словом через U+00A0: «1-я очередь», «корпуса 1 и 2» не рвутся на 320–390 (ревью final design P2-4)
     const title = shared
       ? `Общие для ${g.queues.length === 2 ? 'обеих' : 'всех'} очередей`
-      : [queuesText(ns), hs, stageText(g.queues, z)].join(SEP);
+      : [queuesText(ns), hs, stageText(g.queues, z)].map(glueNum).join(SEP);
     const s = g.queues[0]!.saleState;
     return { id: key, title, status: s, queues: ids, docs: g.docs.toSorted(byOrder).map(docCard) };
   });
 }
+
+/** «1-я очередь», «корпуса 1 и 2», «сдана в 2025»: номер не отрывается от слова (U+00A0) */
+const glueNum = (s: string) => s.replace(/(\d-[яйео]) (?=\p{L})/gu, '$1\u00A0').replace(/(\p{L}) (?=\d)/gu, '$1\u00A0');
 
 /** Банк эскроу очередей ЖК (EscrowSteps T14): у очередей сайта один банк — его имя; built — null */
 export function escrowBank(z: Pick<ZhkView, 'id' | 'queues' | 'saleState'>): string | null {

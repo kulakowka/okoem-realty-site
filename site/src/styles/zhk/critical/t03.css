@@ -116,6 +116,72 @@
     }
   }
 
+  /* B04 «Читать полностью» (D131, ревью final design P1-2): < 37.5em — лид-абзац и summary в виде Tertiary с шевроном,
+     текст целиком — в SSR; ≥ 37.5em раскрыт через ::details-content и summary нет (как колонки футера core); без
+     ::details-content (Chrome < 131, Safari < 18.4) — summary остаётся, раскрытие нажатием */
+  /* relative — для .vh внутри: без него он позиционировался от корня по статической позиции в 3-й карточке трио и
+     расширял документ до 614 px на 360 (overflow) */
+  .zhk-more > summary {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-tap);
+    margin-block-start: calc(-1 * var(--space-2));
+    color: var(--color-text);
+    font-weight: 500;
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+    list-style: none;
+  }
+  .zhk-more > summary::-webkit-details-marker {
+    display: none;
+  }
+  .zhk-more > summary::after {
+    content: '';
+    inline-size: 7px;
+    block-size: 7px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    translate: 0 -2px;
+    rotate: 45deg;
+  }
+  .zhk-more[open] > summary {
+    margin-block-end: var(--space-2);
+  }
+  .zhk-more[open] > summary::after {
+    translate: 0 2px;
+    rotate: 225deg;
+  }
+  .zhk-more:not([open]) .zhk-more__close,
+  .zhk-more[open] .zhk-more__open {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .zhk-more > summary:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .zhk-more > summary::after {
+      transition:
+        rotate var(--dur-2) var(--ease-in-out),
+        translate var(--dur-2) var(--ease-in-out);
+    }
+  }
+  @media (width >= 37.5em) {
+    @supports selector(::details-content) {
+      .zhk-more > summary {
+        display: none;
+      }
+      .zhk-more::details-content {
+        content-visibility: visible;
+        block-size: auto;
+      }
+    }
+  }
+
   /* B21: подпись манифеста — под своим кадром (мебель, отделка, вид из окна) */
   .zhk-snap__cap {
     margin-block-start: var(--space-2);
@@ -157,6 +223,10 @@
       background: var(--chalk-0);
       scroll-snap-align: start;
       scroll-margin-inline: var(--page-margin);
+    }
+    /* «Концепция», «Двор»: у summary своё поле в 48 px — кадр ближе к тексту (40 → 24) */
+    .zhk-txt > .zhk-split {
+      gap: var(--space-6);
     }
     .zhk-trio .zhk-split {
       gap: var(--space-5);

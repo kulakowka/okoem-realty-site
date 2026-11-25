@@ -240,11 +240,14 @@ export const mapsHref = (z: Pick<ZhkView, 'highway' | 'km'>) =>
   `https://yandex.ru/maps/?text=${encodeURIComponent(`${z.highway}, ${z.km} км`)}`;
 export function geoRows(): GeoRow[] {
   const pins = new Map(locationPins('portfolio').flatMap((p) => (p.zhk && p.n !== null ? [[p.zhk, p.n] as const] : [])));
-  return portfolio().map((z) => {
-    const n = pins.get(z.id);
-    if (n === undefined) throw new Error(`[geo] нет пина ЖК ${z.id} на схеме портфеля`);
-    return { zhk: z, n, where: whereLine(z), am: z.minsToMkad.am, maps: mapsHref(z) };
-  });
+  // строки — по номеру пина (нумерованный список 1…5, а не 5 · 3 · 4 · 2 · 1 порядка портфеля; ревью final design P2-1)
+  return portfolio()
+    .map((z) => {
+      const n = pins.get(z.id);
+      if (n === undefined) throw new Error(`[geo] нет пина ЖК ${z.id} на схеме портфеля`);
+      return { zhk: z, n, where: whereLine(z), am: z.minsToMkad.am, maps: mapsHref(z) };
+    })
+    .toSorted((a, b) => a.n - b.n);
 }
 
 // ── Подборки (T01 блок 5, hero-чипы): только опубликованные T16, без чисел ──
@@ -370,7 +373,7 @@ export function quartersText(qs: readonly string[]): string {
 export function readyByQueue(z: Pick<ZhkView, 'queues'>): string {
   const qs = queueReady(z);
   if (qs.length < 2) return qs[0] ? quarterText(qs[0].quarter) : '';
-  return qs.map((q, i) => `${q.n}-я${i === 0 ? ' очередь' : ''} — ${quarterText(q.quarter)}`).join(', ');
+  return qs.map((q, i) => `${q.n}-я${i === 0 ? `${NBSP}очередь` : ''} — ${quarterText(q.quarter)}`).join(', ');
 }
 
 // ── «Паспорт» B01 (20 §20.3, 30 §30.13.2, D89 п. 3): 6 фактов + <dl> из 4 строк; цен и «в продаже» нет ──

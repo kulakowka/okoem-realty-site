@@ -21,6 +21,8 @@ import { SEP } from '~/components/zhk/data';
 import { locationOf, poiTag } from '~/components/zhk/location';
 import { poiSource } from '~/components/zhk/overview';
 import { NBSP } from '~/lib/format';
+import { POI_ICON } from '~/lib/plan/location';
+import Icon from '~/components/ui/Icon.astro';
 import { published } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { graph } from '~/lib/schema';
@@ -132,13 +134,23 @@ const { intro, road, nature, daily, transport, note } = loc.text;
       </div>
       <ul class="zhk-rows" role="list">
         <li>
-          <span>{tp(`На машине — ${z.highway}`)}</span>
-          <span class="num">{tp(`${z.km}${NBSP}км до МКАД`)}</span>
+          <span class="zhk-loc__poi">
+            <span class="zhk-loc__ic">
+              <Icon name="car" class="zhk-loc__icon" />
+            </span>
+            <span>{tp(`На машине — ${z.highway}`)}</span>
+          </span>
+          <span class="num zhk-loc__t">{tp(`${z.km}${NBSP}км до МКАД`)}</span>
         </li>
         {loc.transport.map((r) => (
           <li>
-            <span>{tp(r.name)}</span>
-            <span class="num">{tp(r.time)}</span>
+            <span class="zhk-loc__poi">
+              <span class="zhk-loc__ic">
+                <Icon name={POI_ICON[r.kind]} class="zhk-loc__icon" />
+              </span>
+              <span>{tp(r.name)}</span>
+            </span>
+            <span class="num zhk-loc__t">{tp(r.time)}</span>
           </li>
         ))}
       </ul>
@@ -156,11 +168,16 @@ const { intro, road, nature, daily, transport, note } = loc.text;
         <ul class="zhk-rows" role="list">
           {loc.walk.map((r) => (
             <li>
-              <span>
-                {poiTag(r) && <span class="zhk-loc__kind">{tp(poiTag(r) ?? '')}</span>}
-                {tp(r.name)}
+              <span class="zhk-loc__poi">
+                <span class="zhk-loc__ic">
+                  <Icon name={POI_ICON[r.kind]} class="zhk-loc__icon" />
+                </span>
+                <span>
+                  {poiTag(r) && <span class="zhk-loc__kind">{tp(poiTag(r) ?? '')}</span>}
+                  {tp(r.name)}
+                </span>
               </span>
-              <span class="num">{tp(r.time)}</span>
+              <span class="num zhk-loc__t">{tp(r.time)}</span>
             </li>
           ))}
         </ul>

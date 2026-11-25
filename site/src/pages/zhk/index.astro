@@ -1,6 +1,8 @@
 ---
 // T02 Портфель (20 §20.6, §1.2 Б): текстовый hero (крошки → H1 → «{n} квартир в продаже» → ◀ [Выбрать квартиру] → T15
-// → Dz всех очередей + Dp; длинная Dz «Г» — под ◀, чтобы ◀ была в 1Э 360 × 640; ≥ 64em — справа 5/12 от лида и ◀) →
+// → Dz всех очередей + Dp; длинная Dz «Г» — под ◀, чтобы ◀ была в 1Э 360 × 640; ≥ 64em — справа 5/12 от лида и ◀).
+// D134 п. 7 (Dz одной строкой) ⏸: `lint-ads [legal-zhk]` ищет Dz всех очередей сводки в её <section> и сверяет текст
+// каждой Dz с шаблонами А–Г — строка не проходит (✗ на /zhk/), правка у qa-gates →
 // чипы стадий (радио + :has(), 0 JS; в DOM — последними в hero: ≥ 64em встают под ◀ в левую колонку, и первая карточка
 // поднимается в 1Э на ≈ 150 px, ревью r2 design P2-6) → 5 × ZhkCard list в порядке T01 (первая — priority: на ≥ 64em
 // её кадр в 1Э и крупнее H1, ревью r2 perf P0-1) → «Сравнение проектов» → «Где мы строим» → FAQ q2, q29, q38 → «Офис и
@@ -42,6 +44,8 @@ const STAGES = [
   ['presale', 'Скоро'],
 ] as const;
 const states = new Set(list.map((z) => z.saleState));
+// счётчик чипа — проектов стадии (ревью final design P1-1: обратная связь фильтра — число у чипа)
+const count = (v: string) => (v === 'all' ? list.length : list.filter((z) => z.saleState === v).length);
 ---
 
 <Base page="show" barProfile="zhk" leadForms={[]} dates={{ start: [...salesStarts(), ...chipStarts()], end: offerEnds() }}>
@@ -71,7 +75,7 @@ const states = new Set(list.map((z) => z.saleState));
           <legend class="vh">Показать проекты</legend>
           <div class="chips">
             {STAGES.filter(([v]) => v === 'all' || states.has(v)).map(([v, label]) => (
-              <Chip type="radio" name="stage" value={v} checked={v === 'all'}>
+              <Chip type="radio" name="stage" value={v} checked={v === 'all'} count={count(v)}>
                 {label}
               </Chip>
             ))}

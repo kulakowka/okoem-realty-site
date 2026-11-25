@@ -22,6 +22,8 @@ const docs = keyDocs(zhk);
 const ext = eisgsHref([zhk]);
 const all = ifPublished(url.docs(zhk));
 const built = zhk.saleState === 'built';
+// лида нет (ревью final spec P0-1, design P0-1): он пересказывал названия карточек ниже — общий текст T03 (uniqueness) и
+// 3 строки на 360
 const hid = `zhk-docs-${zhk.id}`;
 ---
 
@@ -33,11 +35,6 @@ const hid = `zhk-docs-${zhk.id}`;
         id={hid}
         eyebrow="Проверка"
         title="Документы"
-        lede={
-          built
-            ? 'Разрешение на ввод и образец договора купли-продажи.'
-            : 'Разрешение на строительство, проектная декларация и права на землю.'
-        }
         all={all ? { href: all, label: `Все документы «${zhk.name}»` } : undefined}
       />
     </div>
@@ -55,7 +52,8 @@ const hid = `zhk-docs-${zhk.id}`;
     </ul>
     {!built && (
       <p class="container docs__src">
-        {tp('Проектные декларации — на')}{' '}
+        {/* с именем ЖК: строка стоит на 3 из 5 T03 и с шапкой B12 давала общий текст пары (uniqueness, ревью final) */}
+        {tp(`Проектные декларации ЖК «${zhk.name}» — на`)}{' '}
         <span class="nowrap">
           <ExtLink href={ext} text="наш.дом.рф" icon="external-link" />
         </span>

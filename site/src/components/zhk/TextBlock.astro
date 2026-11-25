@@ -1,5 +1,7 @@
 ---
 // B04 «Текст» (20 §20.3, §20.7): секция content/zhk 80–200 слов + 0–2 кадра (каждый — figure со своей подписью);
+// `fold` (T03: концепция, двор, трио) — < 37.5em лид-абзац, остальное — в <details> «Читать полностью» (текст в SSR, ≥ 37.5em
+// раскрыт через ::details-content, t03.css; длина на 360 — D131, ревью final design P1-2);
 // с 48rem (контейнер секции) — текст и кадр в две колонки (≥ 64em — 5/12 + 7/12), сторона чередуется (flip); < 37.5em —
 // кадр ~4x5 сверху (интерьер, двор), шире — 3:2 (IMG.interior); без кадра (`--solo`) с 48rem справа — «Класс в цифрах»
 // — слот (Архитектура). Подпись — caption манифеста (мебель, отделка, D82). Кадр — ссылка на него в T13 (`gallery`, как
@@ -9,6 +11,7 @@ import { manifest } from '~/lib/images';
 import { tp } from '~/lib/typograf';
 import Img from '../ui/Img.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
+import { foldHtml } from './overview';
 import { textPreset } from './presets';
 
 interface Props {
@@ -26,8 +29,24 @@ interface Props {
   card?: boolean;
   /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
   line?: boolean;
+  /** < 37.5em — лид-абзац и «Читать полностью» (стили — t03.css) */
+  fold?: boolean;
 }
-const { id, eyebrow, title, html, frames, surface, flip = false, hLevel = 2, gallery, card = false, line = true } = Astro.props;
+const {
+  id,
+  eyebrow,
+  title,
+  html,
+  frames,
+  surface,
+  flip = false,
+  hLevel = 2,
+  gallery,
+  card = false,
+  line = true,
+  fold = false,
+} = Astro.props;
+const parts = fold ? foldHtml(html) : null;
 const hid = `${id}-h`;
 const shown = frames.filter((f) => manifest[f]).slice(0, 2);
 const preset = (f: string, i: number) => textPreset(manifest, f, shown.length > 1 ? 2 : 1, i === 0 ? 0 : 1, card);
@@ -45,7 +64,21 @@ const pair = frame.length > 1;
   <div class:list={['container', 'zhk-split', flip && 'zhk-split--wide', !frame.length && 'zhk-split--solo']}>
     <div class="zhk-txt__body">
       <SectionHeader id={hid} eyebrow={eyebrow} title={title} hLevel={hLevel} line={line} />
-      <div class="zhk-txt__prose" set:html={html} />
+      {parts ? (
+        <div class="zhk-txt__prose">
+          <Fragment set:html={parts.lead} />
+          <details class="zhk-more">
+            <summary>
+              <span class="zhk-more__open">Читать полностью</span>
+              <span class="zhk-more__close">Свернуть</span>
+              <span class="vh"> — {title}</span>
+            </summary>
+            <Fragment set:html={parts.rest} />
+          </details>
+        </div>
+      ) : (
+        <div class="zhk-txt__prose" set:html={html} />
+      )}
       <slot />
     </div>
     {frame.length > 0 && (

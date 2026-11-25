@@ -13,6 +13,7 @@ import T01 from '../../pages/index.astro';
 import T02 from '../../pages/zhk/index.astro';
 import T03 from '../../pages/zhk/[zhk]/index.astro';
 import T13 from '../../pages/zhk/[zhk]/galereya.astro';
+import T14 from '../../pages/zhk/[zhk]/dokumenty.astro';
 import T24 from '../../pages/hod-stroitelstva/index.astro';
 
 // Коллекции content (тексты ЖК B04, FAQ, новости) — с диска тем же разбором и схемами (content/fs.ts): хранилища контента
@@ -71,6 +72,7 @@ const frameIds = (block: string) => [...block.matchAll(/href="[^"]*\/galereya\/#
 type Page = Parameters<AstroContainer['renderToString']>[0];
 const ZHK_PAGE = T03 as unknown as Page;
 const GALLERY_PAGE = T13 as unknown as Page;
+const DOCS_PAGE = T14 as unknown as Page;
 
 const slugs = published()
   .filter((p) => p.t === 'T03')
@@ -200,6 +202,35 @@ describe('T03: блоки соседей (r3, D129, D134, D138)', () => {
       }
     expect(n).toBeGreaterThanOrEqual(10);
   });
+  test('B13: номера разрешений в ответах — span.nowrap без U+2011 (D135, ревью final spec P2-4); ссылка «Ещё вопросы о покупке»', () => {
+    let n = 0;
+    for (const [zhk, html] of pages) {
+      const faq = /<section class="section faq-block[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+      expect(text(faq), zhk).toContain('Ещё вопросы о покупке');
+      // ответы — до оговорок под списком (номера в <Disclaimer> — core, D135)
+      const answers = faq.split('zhk-faq__legal')[0] ?? '';
+      for (const m of answers.matchAll(/№(?:\s|&nbsp;|\u00a0)*(<span class="nowrap">[^<]*<\/span>|[\d\u2011-]+)/g)) {
+        n++;
+        expect(m[1], zhk).toMatch(/^<span class="nowrap">[\d-]+<\/span>$/);
+      }
+    }
+    expect(n).toBeGreaterThanOrEqual(2); // СЛ — одно разрешение, СГ — два
+  });
+  test('B04 «Читать полностью» < 37.5em (D131): трио — всегда, «Концепция» и «Двор» — кроме built; лид — вне <details>', () => {
+    for (const [zhk, html] of pages) {
+      const built = /hero--built/.test(html);
+      for (const id of ['koncepciya', 'dvor', 'arhitektura', 'otdelka', 'servis']) {
+        const sec = new RegExp(`<section[^>]+id="${id}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
+        const folded = sec.includes('<details class="zhk-more">');
+        const want = !(built && (id === 'koncepciya' || id === 'dvor'));
+        expect(folded, `${zhk} #${id}`).toBe(want);
+        if (!folded) continue;
+        const prose = /<div class="zhk-txt__prose">([\s\S]*?)<details/.exec(sec)?.[1] ?? '';
+        expect(prose.match(/<p[\s>]/g)?.length, `${zhk} #${id}: лид`).toBe(1);
+        expect(sec, `${zhk} #${id}`).toMatch(/<summary>[\s\S]*Читать полностью[\s\S]*<span class="vh"> — /);
+      }
+    }
+  });
   test('B02: «Что за окном» — только если горизонт < 1 км на всех полосах (30 §30.11, D134 п. 8)', () => {
     for (const [zhk, html] of pages) {
       const hz = /<section[^>]+id="gorizont"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
@@ -244,6 +275,28 @@ describe('T13, T02, T01, T24', () => {
     // шаблон формы показа — только без inline-формы viewing (20 §20.2.1; каркас ставит его сам, страница — leadForms [])
     if (/<form[^>]*>[\s\S]*?name="lead"[^>]*value="viewing/.test(html)) expect(html).not.toContain('tpl-lead-viewing');
     expect(html.indexOf('name="stage"')).toBeLessThan(html.indexOf('class="zhk-pf'));
+  });
+  test('T14: номера в сводке DocCard full — span.nowrap без U+2011 (D135, ревью final spec P2-4); заголовки групп — номер с U+00A0', async () => {
+    let n = 0;
+    for (const zhk of slugs) {
+      const html = await c.renderToString(DOCS_PAGE, { params: { zhk } });
+      for (const m of html.matchAll(/<dd>([\s\S]*?)<\/dd>/g)) {
+        if (!/\d[\d\u2011-]*[\u2011-]\d+[\u2011-]\d/.test(m[1]!)) continue;
+        n++;
+        expect(m[1], zhk).not.toMatch(/\d+(?:\u2011\d+){2,}/); // «1‑я» (U+2011 tp) — не номер
+        expect(m[1], zhk).toMatch(/<span class="nowrap">[\d-]+<\/span>/);
+      }
+      for (const h of html.match(/\d-я очеред/g) ?? []) expect(h, zhk).toBe('never'); // «1-я очередь» — только через U+00A0
+    }
+    expect(n).toBeGreaterThanOrEqual(5);
+  });
+  test('T02: чипы стадий — с числом проектов (ревью final design P1-1: обратная связь фильтра без JS)', async () => {
+    const html = await c.renderToString(T02);
+    const hero = /<section[^>]*class="hero hero--text[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+    const chips = [...hero.matchAll(/<label class="chip[^"]*">[\s\S]*?<\/label>/g)].map((m) => text(m[0]).replace(/\s+/g, ' ').trim());
+    expect(chips[0]).toMatch(/^Все · 5$/);
+    expect(chips.length).toBeGreaterThanOrEqual(3);
+    expect(chips.every((t) => / · \d+$/.test(t))).toBe(true);
   });
   test('ZhkCard: перед «·» в фактах — один U+00A0, без пробела-узла (ревью r3 spec P2-6)', async () => {
     const htmls = [await c.renderToString(T01), await c.renderToString(T02), pages.get('tihiy-zaton') ?? ''];

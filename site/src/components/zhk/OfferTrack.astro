@@ -11,12 +11,16 @@ interface Props {
 }
 const list = offersOf(Astro.props.zhk);
 const n = Math.min(list.length, 3);
+// одна акция ≥ 37.5em — та же широкая раскладка, что у первой из трёх (кадр слева, текст справа): карточкой в треть ряда
+// она оставляла ⅔ пустыми (ревью final design P2-3). Модификатор широкой первой карточки у buy — `--n3`; просьба buy —
+// общий `--wide` (inbox/buy.md)
+const wide = n === 1 || n === 3;
 ---
 
 {n > 0 && (
-  <div class:list={['offer-grid', `offer-grid--n${n}`, 'zhk-otrack']}>
+  <div class:list={['offer-grid', wide ? 'offer-grid--n3' : `offer-grid--n${n}`, 'zhk-otrack']}>
     {list.map((o) => (
-      <OfferCard offer={o} cols={n === 3 ? 2 : 3} />
+      <OfferCard offer={o} cols={wide ? 2 : 3} />
     ))}
   </div>
 )}

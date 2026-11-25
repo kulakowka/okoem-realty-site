@@ -10,7 +10,7 @@ import GenplanSvg from '../genplan/GenplanSvg.astro';
 import ConceptNote from './ConceptNote.astro';
 import Icon from '../ui/Icon.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
-import { houseRows, housesText } from './overview';
+import { genplanLede, houseRows } from './overview';
 
 interface Props {
   zhk: ZhkView;
@@ -29,13 +29,7 @@ const hid = `zhk-gp-${zhk.id}`;
       <GenplanSvg zhk={zhk.id} variant="preview" />
     </div>
     <div class="zhk-gp__list">
-      <SectionHeader
-        id={hid}
-        eyebrow="Квартал"
-        title="Генплан"
-        line={line}
-        lede={`${housesText(zhk)}, двор и благоустройство — на одной схеме.`}
-      />
+      <SectionHeader id={hid} eyebrow="Квартал" title="Генплан" line={line} lede={genplanLede(zhk)} />
       <ol class="zhk-rows" role="list">
         {rows.map((r) => (
           <li>

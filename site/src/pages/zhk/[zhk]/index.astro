@@ -99,6 +99,10 @@ const present = new Set<T03Block>([
   ...(keyDocs(z).length ? (['B10'] as const) : []),
 ]);
 const bg = surfaces(present);
+// «Читать полностью» < 37.5em (D131, длина на 360): трио — всегда; «Концепция» и «Двор» — кроме built. Текст в <details>
+// не считается в 900–1500 слов T03 (50 §50.13): у СЛ со свёрнутыми B04 видимых слов 855, а built и без того короче нормы
+// (нет B08 стройки, B15, эскроу B07) — Решение 42
+const fold = !built;
 const s = (id: T03Block) => (bg.get(id) === 'alt' ? 'alt' : 'base');
 
 // FAQ ЖК: 6 шаблонов + ≤ 2 своих (content), видимый текст = FAQPage
@@ -220,9 +224,9 @@ const ends = [...new Set([...od.end, ...offerEnds()])].sort();
   <Passport zhk={z} />
   <Apartments zhk={z} surface={s('B03')} />
   <HorizonBlock zhk={z} surface="tint" id="gorizont" line={false} />
-  <ZhkSection zhk={z.id} section="concept" surface={s('concept')} />
+  <ZhkSection zhk={z.id} section="concept" surface={s('concept')} fold={fold} />
   <GenplanBlock zhk={z} surface={s('B05')} line={false} />
-  <ZhkSection zhk={z.id} section="yard" surface={s('yard')} flip line={false} />
+  <ZhkSection zhk={z.id} section="yard" surface={s('yard')} flip line={false} fold={fold} />
   {strip.length > 0 && <GalleryStrip zhk={z} surface={s('B21')} />}
   <Minutes zhk={z} surface={s('B06')} line={false} />
   {/* < 37.5em — одна полоса snap-рядом из трёх карточек (длина на 360, t03.css; section с именем — region, в Tab:

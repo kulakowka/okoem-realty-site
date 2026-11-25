@@ -288,13 +288,23 @@ export function houseRows(z: ZhkView): HouseRow[] {
     return { name, line: sale && free ? `${line}${SEP}${free}${NBSP}в${NBSP}продаже` : line, chess };
   });
 }
-/** «6 корпусов» / «3 дома и 3 блока таунхаусов» — подпись генплана */
-export function housesText(z: ZhkView): string {
+
+/**
+ * Лид B05: «6 корпусов в 7–9 этажей, двор и благоустройство — на одной схеме.»; с таунхаусами — «14 домов в 4–5 этажей,
+ * 9 блоков таунхаусов, …». Этажность — данные ЖК: у ТЗ и ОЯ по 6 корпусов, и лид без неё был общим текстом пары
+ * (uniqueness, ревью final spec P0-1)
+ */
+export function genplanLede(z: ZhkView): string {
   const bs = buildingsOf(z.id);
-  const houses = bs.filter((b) => b.kind === 'house').length;
-  const blocks = bs.length - houses;
-  const h = plural(houses, houseForms(z.id));
-  return blocks ? `${h} и ${plural(blocks, ['блок', 'блока', 'блоков'])} таунхаусов` : h;
+  const hs = bs.filter((b) => b.kind === 'house');
+  const blocks = bs.length - hs.length;
+  const fl = hs.map((b) => b.floors);
+  const [lo, hi] = [Math.min(...fl), Math.max(...fl)];
+  const houses = hs.length
+    ? `${plural(hs.length, houseForms(z.id))} в${NBSP}${lo === hi ? lo : `${lo}–${hi}`}${NBSP}${plural(hi, FORMS.floor).replace(/^\S+\s/, '')}`
+    : '';
+  const th = blocks ? plural(blocks, ['блок', 'блока', 'блоков']) + ' таунхаусов' : '';
+  return `${[houses, th].filter(Boolean).join(', ')}, двор и благоустройство — на одной схеме.`;
 }
 
 // ── B06 «Время в пути» и T12: МКАД утром/вечером + точки POI (D64; 8 точек — просьба data) ──
@@ -374,24 +384,32 @@ function readyAnswer(z: ZhkView): string {
     // «разрешение» — по числу разрешений (у СЛ одно на оба корпуса, ревью r3 spec P2-4)
     return `Дома уже введены в эксплуатацию (${rves.length > 1 ? 'разрешения' : 'разрешение'} ${rves.join(', ')}). Квартиры продаём по договору купли-продажи, ключи — сразу после сделки.`;
   }
+  // без слов-связок между сроками (ревью final spec P0-1): у ТЗ и ОЯ сроки соседних очередей совпадают, и «2-я очередь —
+  // ввод IV кв. 2027, передача ключей по ДДУ — …» давала одинаковые шинглы пары
   const many = qs.length > 1;
   const lines = qs.map(
-    (q) =>
-      `${many ? `${q.n}-я очередь — ` : ''}ввод ${quarterText(q.readyQuarter)}${q.keysByDdu ? `, передача ключей по ДДУ — ${quarterText(q.keysByDdu)}` : ''}`,
+    (q, i) =>
+      `${many ? `${q.n}-я${i === 0 ? ' очередь' : ''} — ` : ''}${quarterText(q.readyQuarter)}${q.keysByDdu ? ` (ключи${i === 0 ? ' по ДДУ' : ''} — ${quarterText(q.keysByDdu)})` : ''}`,
   );
   const tail = z.saleState === 'presale' && z.salesStart ? ` Старт продаж — ${dateLegal(z.salesStart)}.` : '';
   const concept = z.conceptQueues.length ? ' 2-я очередь — на стадии проектирования, продажи не ведутся.' : '';
-  return `Срок ввода — по проектной декларации: ${lines.join('; ')}.${concept}${tail}`;
+  return `Ввод по проектной декларации: ${lines.join('; ')}.${concept}${tail}`;
 }
+
+/** Офис ЖК в предложном падеже: «павильоне продаж «Тихий затон»» (FAQ: образцы отделки, бронь) */
+const officeAt = (z: Pick<ZhkView, 'office' | 'name'>): string =>
+  z.office.kind === 'showroom'
+    ? `демонстрационном зале «${z.name}»`
+    : z.office.kind === 'pavilion'
+      ? `павильоне продаж «${z.name}»`
+      : 'центральном офисе продаж';
 
 function finishAnswer(z: ZhkView): string {
   const ups = z.finishUpgrades;
   const opt = ups.length
     ? ` За доплату — ${ups.map((u) => finishLabel(u).toLowerCase()).join(' или ')}: стоимость указана в карточке квартиры.`
     : '';
-  return `Квартиры передаются ${finishWith(z.finish)}.${opt} Образцы — в ${
-    z.office.kind === 'showroom' ? 'демонстрационном зале' : z.office.kind === 'pavilion' ? 'павильоне продаж' : 'офисе продаж'
-  }.`;
+  return `Квартиры передаются ${finishWith(z.finish)}.${opt} Образцы — в ${officeAt(z)}.`;
 }
 
 function priceAnswer(z: ZhkView): Part[] {
@@ -408,17 +426,19 @@ function priceAnswer(z: ZhkView): Part[] {
     money(z.priceFrom),
     ' до ',
     { price: z.priceTo, text: `${mln(z.priceTo)}${NBSP}млн${NBSP}₽` },
-    // рассрочки у сданных нет (D50, 70 §70.3.1): ДКП — сразу или в ипотеку
-    `. Цена одна при любом способе оплаты — ${z.saleState === 'built' ? 'сразу или в ипотеку' : 'сразу, в ипотеку или в рассрочку'}.`,
+    // способы — в ответе «Как купить» и B07 (у сданных — без рассрочки, D50): здесь одна фраза на всех T03 (50 §50.13)
+    '. Цена одна при любом способе оплаты.',
   ];
 }
 
 function buyAnswer(z: ZhkView): string {
   if (z.saleState === 'built')
-    return 'По договору купли-продажи: полной оплатой, в ипотеку или с обменом вашей квартиры. Бронь бесплатная, ключи — после сделки.';
+    return `По договору купли-продажи: полной оплатой, в ипотеку или с обменом вашей квартиры. Бронь бесплатная — в ${officeAt(z)}, ключи — после сделки.`;
   if (z.saleState === 'presale')
-    return `Бронь — со старта продаж${z.salesStart ? `, ${dateLegal(z.salesStart)}` : ''}; покупка — по ДДУ с оплатой через эскроу-счёт. В демонстрационном зале — макет, материалы и вид с участка: запишитесь на показ.`;
-  return 'По договору участия в долевом строительстве, оплата — через эскроу-счёт в банке. Способы — полная оплата, ипотека, рассрочка от застройщика и обмен квартиры; их можно сочетать. Бронь бесплатная.';
+    return `Бронь — со старта продаж${z.salesStart ? `, ${dateLegal(z.salesStart)}` : ''}; покупка — по ДДУ с оплатой через эскроу-счёт. В ${officeAt(z)} — макет, материалы и вид с участка: запишитесь на показ.`;
+  // данные ЖК между фиксированными оборотами (сроки ввода, офис): шаблонный ответ давал ТЗ × ОЯ 23 общих шингла из 361
+  // (ревью final spec P0-1); способы — короче, подробно — в B07 этой же страницы
+  return `Деньги — на эскроу-счёте до ввода домов, ${quartersText(queueReady(z).map((q) => q.quarter))}; договор — ДДУ. Бронь бесплатная — в ${officeAt(z)}; там же оформим ипотеку, рассрочку от застройщика или обмен квартиры.`;
 }
 
 /** 6 вопросов ЖК (50 §50.13): сдача · цены · отделка · дорога · школы и сады · как купить */
@@ -432,21 +452,37 @@ export function zhkFaq(z: ZhkView): FaqQa[] {
     {
       q: `Сколько ехать от ${n} до МКАД?`,
       a: [
-        `${z.km}${NBSP}км ${byHighway(z.highway)}: утром около ${z.minsToMkad.am}${NBSP}мин, вечером — около ${z.minsToMkad.pm}. Это оценка по Яндекс Картам на ${dateLegal(z.minsToMkad.asOf)}, не гарантия.`,
+        `Утром около ${z.minsToMkad.am}${NBSP}мин, вечером — около ${z.minsToMkad.pm}: ${z.km}${NBSP}км ${byHighway(z.highway)}. Это оценка по Яндекс Картам на ${dateLegal(z.minsToMkad.asOf)}, не гарантия.`,
       ],
     },
     {
       q: `Какие школы и детские сады рядом с ${n}?`,
       a: [
         kids.length
-          ? `${kids.join('; ').replace(/^./, (c) => c.toUpperCase())}. Это оценка, не замер${
-              z.saleState === 'built' ? '.' : '; новые сады и школы называем, только если они есть в проектной декларации.'
+          ? // строящиеся: оговорка о декларации — с именем ЖК (ревью final spec P0-1: одна фраза на ТЗ, ОЯ, ВЛ давала 16
+            // общих шинглов пары); у сданных декларации нет ([built], 70)
+            `${kids.join('; ').replace(/^./, (c) => c.toUpperCase())}. Это оценка, не замер${
+              z.saleState === 'built' ? '.' : `; новые сады и школы ${n} — только из проектной декларации.`
             }`
           : 'Расстояния до школ и садов — на странице «Локация», с источником и датой оценки.',
       ],
     },
     { q: `Как купить квартиру в ${n}?`, a: [buyAnswer(z)] },
   ];
+}
+
+// ── B04 «Читать полностью» (T03 < 37.5em, D131): лид-абзац и остальное ──
+
+/**
+ * Делит HTML секции content/zhk на первый блок верхнего уровня (лид) и остальное — для `<details>` TextBlock `fold`.
+ * Один блок — `null` (сворачивать нечего). Блоки — `<p>`, `<ul>`, `<ol>`, `<blockquote>` (рендер content — без вложенных
+ * одноимённых тегов)
+ */
+export function foldHtml(html: string): { lead: string; rest: string } | null {
+  const m = /^\s*<(p|ul|ol|blockquote)\b[^>]*>[\s\S]*?<\/\1>/.exec(html);
+  if (!m) return null;
+  const rest = html.slice(m[0].length).trim();
+  return rest ? { lead: m[0].trim(), rest } : null;
 }
 
 // ── B04 «Архитектура»: «Класс в цифрах» (01 §5.4) — ZhkView.classSpec ──

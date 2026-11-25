@@ -13,6 +13,32 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
+  /* Значок точки — тот же, что у пина схемы (кружок chalk-0, обводка ink-800, значок 16): < 64em у пинов подписей нет, и
+     строка находит свой пин по значку (ревью final design P2-2) */
+  .zhk-loc__poi {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+  .zhk-loc__ic {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 28px;
+    block-size: 28px;
+    border: 1.5px solid var(--ink-800);
+    border-radius: 50%;
+    background: var(--chalk-0);
+    color: var(--ink-800);
+  }
+  .zhk-loc__icon {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  /* время, перенесённое под длинное имя, — от текста, а не от значка */
+  .zhk-loc__poi + .zhk-loc__t {
+    padding-inline-start: calc(28px + var(--space-3));
+  }
   .zhk-loc__maps {
     display: flex;
     flex-wrap: wrap;

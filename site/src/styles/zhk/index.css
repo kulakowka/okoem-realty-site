@@ -767,6 +767,10 @@
       flex: 0 0 min(85%, 26rem);
       scroll-snap-align: start;
     }
+    /* одна акция (T03) — во всю ширину: в полосе 85 % текст Do на 279 px давал +120 px высоты (D131) */
+    .zhk-otrack > :only-child {
+      flex-basis: 100%;
+    }
   }
   /* Dz + Dp B13 T03 (ZhkFaq): под списком вопросов, в колонке списка ≥ 64em */
   .zhk-faq__legal {

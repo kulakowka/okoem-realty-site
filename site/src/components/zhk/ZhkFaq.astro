@@ -8,7 +8,7 @@ import type { ZhkView } from '~/types/catalog';
 import { isPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import FaqItem from '../content/FaqItem.astro';
-import { tpv } from '../content/typo';
+import { nowrapCodes, tpv } from '../content/typo';
 import Disclaimer from '../ui/Disclaimer.astro';
 import Icon from '../ui/Icon.astro';
 import { partsHtml, type FaqQa } from './overview';
@@ -24,7 +24,8 @@ interface Props {
 const { zhk, items, own, surface = 'base' } = Astro.props;
 const queue = zhk.queues.join(' ');
 const list = [
-  ...items.map((i) => ({ q: tpv(i.q), html: `<p>${partsHtml(i.a, queue)}</p>` })),
+  // номера разрешений — span.nowrap без U+2011 (D135, ревью final spec P2-4)
+  ...items.map((i) => ({ q: tpv(i.q), html: `<p>${nowrapCodes(partsHtml(i.a, queue))}</p>` })),
   ...own.map((i) => ({ q: tpv(i.q), html: i.a.html })),
 ];
 const priced = items.some((i) => i.a.some((p) => typeof p !== 'string'));
@@ -50,7 +51,7 @@ const faqUrl = url.company('faq');
     )}
     {isPublished(faqUrl) && (
       <a class="faq-block__more" href={faqUrl}>
-        {tpv('Все вопросы и ответы о покупке')}
+        {tpv('Ещё вопросы о покупке')}
         <Icon name="arrow-right" />
       </a>
     )}

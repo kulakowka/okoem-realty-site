@@ -26,8 +26,10 @@ interface Props {
   card?: boolean;
   /** Линия горизонта над заголовком (30 §30.1 п. 1: ≤ 6 на странице — выбирает шаблон) */
   line?: boolean;
+  /** < 37.5em — лид-абзац и «Читать полностью» (T03, D131); карточка трио сворачивается всегда */
+  fold?: boolean;
 }
-const { zhk, section, surface = 'base', flip = false, hLevel = 2, id, card = false, line = true } = Astro.props;
+const { zhk, section, surface = 'base', flip = false, hLevel = 2, id, card = false, line = true, fold = card } = Astro.props;
 /** H2 и eyebrow секций (20 §20.7) и якоря */
 const HEAD: Record<ZhkSection, { title: string; eyebrow: string; id: string }> = {
   concept: { title: 'Концепция', eyebrow: 'Идея', id: 'koncepciya' },
@@ -57,6 +59,7 @@ const gallery = href ? { href, ids: new Set(galleryFrames(manifest, zhk).map((f)
   gallery={gallery}
   card={card}
   line={line}
+  fold={fold}
 >
   {spec.length > 0 && (
     <dl class="zhk-txt__spec">

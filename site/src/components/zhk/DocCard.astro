@@ -21,7 +21,8 @@ interface Props {
 const { doc, variant = 'tile', hLevel = 3, href } = Astro.props;
 const H = `h${hLevel}` as 'h3' | 'h4';
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-// номер документа — span.nowrap с обычными дефисами, без U+2011: номер копируют в поиск наш.дом.рф (D135)
+// номер документа — span.nowrap с обычными дефисами, без U+2011: номер копируют в поиск наш.дом.рф (D135); так же —
+// номера в строках сводки full (T14, ревью final spec P2-4)
 const no = nowrapCodes(esc(tp(doc.no)));
 ---
 
@@ -46,7 +47,7 @@ const no = nowrapCodes(esc(tp(doc.no)));
       {doc.summary.map((r) => (
         <div>
           <dt>{tp(r.k)}</dt>
-          <dd>{tp(r.v)}</dd>
+          <dd set:html={nowrapCodes(esc(tp(r.v)))} />
         </div>
       ))}
     </dl>

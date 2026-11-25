@@ -281,9 +281,15 @@ describe('«Паспорт»', () => {
 });
 
 describe('«Где мы строим»: номер пина (ревью r3 spec P2-7)', () => {
-  test('строки — в порядке портфеля, номер = пин ЖК на схеме портфеля; номера 1…5 без повторов', () => {
+  test('строки — по номеру пина 1…5, номер = пин ЖК на схеме портфеля', () => {
     const rows = geoRows();
-    expect(rows.map((r) => r.zhk.id)).toEqual(portfolio().map((z) => z.id));
+    // строки — по номеру пина, все ЖК портфеля по разу (ревью final design P2-1)
+    expect(rows.map((r) => r.zhk.id).toSorted()).toEqual(
+      portfolio()
+        .map((z) => z.id)
+        .toSorted(),
+    );
+    expect(rows.map((r) => r.n)).toEqual([1, 2, 3, 4, 5]);
     const pins = new Map(locationPins('portfolio').flatMap((p) => (p.zhk ? [[p.zhk, p.n]] : [])));
     for (const r of rows) expect(r.n, r.zhk.id).toBe(pins.get(r.zhk.id));
     expect(rows.map((r) => r.n).toSorted()).toEqual([1, 2, 3, 4, 5]);

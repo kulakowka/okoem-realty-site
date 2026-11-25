@@ -32,6 +32,8 @@ import {
   lotsWhat,
   presaleCopy,
   featureLinks,
+  foldHtml,
+  genplanLede,
   classRows,
   H1_NAME_FIT,
   h1Zhk,
@@ -184,7 +186,9 @@ describe('B13 FAQ ЖК (50 §50.13): 6 шаблонов', () => {
         .join(' ');
       expect(built).not.toMatch(/эскроу|проектн\S* деклар|срок ввода|рассрочк/i);
     }
-    expect(partsText(zhkFaq(tz)[1]!.a)).toMatch(/рассрочк/);
+    // способы оплаты строящегося — в ответе «Как купить» (цена — одной фразой на всех T03, ревью final spec P0-1)
+    expect(partsText(zhkFaq(tz)[5]!.a)).toMatch(/рассрочк/);
+    expect(partsText(zhkFaq(tz)[1]!.a)).toMatch(/Цена одна при любом способе оплаты\.$/);
     expect(partsText(zhkFaq(vl)[1]!.a)).toMatch(/со старта продаж/);
   });
   test('тексты шаблонов: шоссе в дательном, отделка творительным, дорога — с датой оценки (70 §70.7)', () => {
@@ -199,6 +203,29 @@ describe('B13 FAQ ЖК (50 §50.13): 6 шаблонов', () => {
     expect(all(tz)).toContain('с предчистовой отделкой');
     expect(all(tz)).toMatch(/по Яндекс Картам на \d+ \S+ 20\d\d\sгода, не гарантия/);
     expect(nb(roadNote(tz))).toMatch(/^Яндекс Карты, .+ — оценка на \d+ \S+ 20\d\d года, не гарантия$/);
+  });
+});
+
+describe('B04 «Читать полностью», B05 лид (D131, ревью final)', () => {
+  test('foldHtml: лид — первый блок, остальное — в details; один блок — null', () => {
+    expect(foldHtml('<p>А</p>\n<p>Б</p><ul><li>В</li></ul>')).toEqual({ lead: '<p>А</p>', rest: '<p>Б</p><ul><li>В</li></ul>' });
+    expect(foldHtml('<p class="x">А <a href="#">a</a></p><p>Б</p>')?.lead).toBe('<p class="x">А <a href="#">a</a></p>');
+    expect(foldHtml('<p>А</p>')).toBeNull();
+    expect(foldHtml('текст без блоков')).toBeNull();
+  });
+  test('genplanLede: этажность — данными ЖК (ТЗ и ОЯ по 6 корпусов — лиды разные), таунхаусы — блоками', () => {
+    expect(nb(genplanLede(tz))).toBe('6 корпусов в 7–9 этажей, двор и благоустройство — на одной схеме.');
+    expect(nb(genplanLede(zhkView('oy')))).toBe('6 корпусов в 6–9 этажей, двор и благоустройство — на одной схеме.');
+    expect(nb(genplanLede(vl))).toMatch(/^3 дома в 4 этажа, 3 блока таунхаусов, двор/);
+  });
+  test('FAQ строящихся: данные ЖК в ответах — сроки, офис; у сданных — без декларации', () => {
+    const buy = nb(partsText(zhkFaq(tz)[5]!.a));
+    expect(buy).toContain('II и IV кв. 2027');
+    expect(buy).toContain('в павильоне продаж «Тихий затон»');
+    expect(nb(partsText(zhkFaq(tz)[4]!.a))).toContain('новые сады и школы ЖК «Тихий затон» — только из проектной декларации');
+    expect(nb(partsText(zhkFaq(zhkView('oy'))[0]!.a))).toBe(
+      'Ввод по проектной декларации: 1-я очередь — IV кв. 2027 (ключи по ДДУ — I кв. 2028); 2-я — III кв. 2028 (ключи — IV кв. 2028).',
+    );
   });
 });
 

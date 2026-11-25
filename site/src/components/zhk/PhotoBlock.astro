@@ -58,6 +58,9 @@ const linked = ids.every((id) => href(id));
         );
       })}
     </ul>
-    <p class="container zhk-note">{tp('В демо кадры созданы нейросетью. В настоящем проекте здесь — фото готового квартала.')}</p>
+    {/* демо-текст (70 §70.15.3, как подпись стройки) — оговорка data-disclaimer="demo" */}
+    <p class="container zhk-note" data-disclaimer="demo">
+      {tp('В демо кадры созданы нейросетью. В настоящем проекте здесь — фото готового квартала.')}
+    </p>
   </section>
 )}
