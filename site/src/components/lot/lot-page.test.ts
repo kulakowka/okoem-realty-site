@@ -108,6 +108,15 @@ describe('lotPage (T08, T08t, 20 §20.10)', () => {
     expect(m.similar.every((u) => u.inSale && u.id !== m.lot.id)).toBe(true);
     expect(m.similar[0]?.zhk.id).toBe('tz');
     expect(Math.abs((m.similar[0]?.area ?? 0) / m.lot.area - 1)).toBeLessThanOrEqual(0.15);
+    // тот же вид (D137 п. 3): у 5-комн. СЛ — без ТХ, у ТХ — только ТХ
+    for (const id of ['sl-k1-5', 'sl-k2-16', 'sg-t2-1']) {
+      const x = lotPage(id, deps);
+      expect(x.similar.length, id).toBeGreaterThan(0);
+      expect(
+        x.similar.every((u) => u.kind === x.lot.kind),
+        id,
+      ).toBe(true);
+    }
   });
 
   it('контекст формы и расчёт: цена и очередь лота; built — только ипотека', () => {

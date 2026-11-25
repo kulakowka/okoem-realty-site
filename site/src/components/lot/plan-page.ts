@@ -7,6 +7,7 @@ import { ifPublished } from '../../lib/published.ts';
 import { url } from '../../lib/routes.ts';
 import { PROJECT_IDS, type LotView, type PlanView, type ZhkView } from '../../types/catalog.ts';
 import { planFeatures, similarPlans, sortPlans, type PlanFeature } from './plans.ts';
+import { sameKind } from './lot-page.ts';
 
 /** Строк в «Свободных квартирах» (20 §20.9 блок 2): больше — первые 24 по цене + шахматки корпусов */
 export const LOTS_MAX = 24;
@@ -99,5 +100,5 @@ export function similarLotsOf(plan: PlanView, n = SIMILAR_N): LotView[] {
   const ref = lotsOf({ floorPlanId: plan.id, scope: 'all' })
     .filter((u) => u.saleState !== 'concept')
     .sort((a, b) => Math.abs(a.area - plan.areaNominal) - Math.abs(b.area - plan.areaNominal) || (a.id < b.id ? -1 : 1))[0];
-  return ref ? similar(ref, n).map((u) => lotView(u)) : [];
+  return ref ? sameKind(ref, similar(ref, Infinity), n).map((u) => lotView(u)) : [];
 }

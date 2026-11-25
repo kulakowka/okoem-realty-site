@@ -181,6 +181,14 @@ const othersWhere = (v: LotView, xs: readonly LotView[]): OthersWhere => {
   return own === xs.length ? 'sections' : own ? 'both' : 'houses';
 };
 
+/**
+ * D137 п. 3: «тот же вид во всех ступенях» (квартира ↔ квартира, ТХ ↔ ТХ), < 4 — сколько нашлось. В similar() data
+ * (main 72a0bbc) условия вида ещё нет — фильтр поверх её порядка; после правки data он ничего не меняет ([must-link]
+ * link-graph «4 похожих того же рода»: у 5-комн. СЛ в B20 был ТХ СГ)
+ */
+export const sameKind = (u: Pick<Unit, 'kind'>, xs: readonly Unit[], n = SIMILAR_N): Unit[] =>
+  xs.filter((x) => x.kind === u.kind).slice(0, n);
+
 /** Сырой лот (Unit) по проекции — для функций выдачи data (similar, sameLayoutOtherFloors берут Unit) */
 const unitOf = (v: LotView): Unit => {
   const u = lotsOf({ floorPlanId: v.plan.floorPlanId, scope: 'all' }).find((x) => x.id === v.id);
@@ -215,7 +223,7 @@ export function lotPage(id: string, deps: LotPageDeps): LotPage {
   const unit = unitOf(lot);
   const floors = sameLayoutOtherFloors(unit);
   const others = (floors.length ? floors : sameLayoutElsewhere(unit)).map((u) => lotView(u));
-  const similar = similarTo(unit, SIMILAR_N).map((u) => lotView(u));
+  const similar = sameKind(unit, similarTo(unit, Infinity)).map((u) => lotView(u));
   const opt = lot.finishOptions.find((f) => f.total > lot.price);
   const ends = [
     ...activeOffers()
