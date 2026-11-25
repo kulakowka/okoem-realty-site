@@ -13,6 +13,7 @@ import '~/styles/plans/critical/plan.css';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
+import Icon from '~/components/ui/Icon.astro';
 import Raschet from '~/components/buy/Raschet.astro';
 import LotCard from '~/components/catalog/LotCard.astro';
 import ZhkCard from '~/components/zhk/ZhkCard.astro';
@@ -25,10 +26,11 @@ import LotFinish from '~/components/lot/LotFinish.astro';
 import LotFaq from '~/components/lot/LotFaq.astro';
 import LeadFinal from '~/components/forms/LeadFinal.astro';
 import LotPrintCalc from '~/components/lot/LotPrintCalc.astro';
-import { ZHK } from '~/components/layout/chrome-data';
+import { othersOf } from '~/components/zhk/overview';
 import { planPage } from '~/components/lot/plan-page';
+import { sotki } from '~/components/lot/lot-page';
 import { explicationOf, markerLegend } from '~/components/lot/explication';
-import { compositionText, freeText, placesText, surfaceAt, surfaceClass, typeHero, typeLanding } from '~/components/lot/plans';
+import { compositionText, faqRefs, freeText, placesText, surfaceAt, surfaceClass, typeHero, typeLanding } from '~/components/lot/plans';
 import { published } from '~/lib/published';
 import { activeOffers, lotView, lotsOf } from '~/lib/catalog/indexes';
 import { url } from '~/lib/routes';
@@ -36,6 +38,7 @@ import { crumbs, h1Text, meta } from '~/lib/seo';
 import { dateText, mln } from '~/lib/format';
 import { typo } from '~/lib/catalog/status';
 import { tp } from '~/lib/typograf';
+import { plural } from '~/lib/plural';
 import type { LeadContext } from '~/types/contracts';
 import type { ProjectId } from '~/types/catalog';
 
@@ -72,7 +75,24 @@ const ctxAttr = JSON.stringify(lead);
 const start = plan.salesStart ?? undefined;
 const queue = m.queues.length === 1 ? m.queues[0] : undefined;
 const free = freeText(m.free, plan.format === 'townhouse'); // как в PlanCard (§7.3 Г, со склонением)
-const floors = m.floors && (m.floors.from === m.floors.to ? `${m.floors.from}-й этаж` : `этажи ${m.floors.from}–${m.floors.to}`);
+// таунхаус — не этаж: «3 уровня · участок 2,9–3,4 сот.» (ревью lot final design P2-2, 70 §70.7)
+const plots = [
+  ...new Set(
+    units
+      .flatMap((v) => (v.plotArea ? [v.plotArea] : []))
+      .sort((a, b) => a - b)
+      .map(sotki),
+  ),
+];
+const floors =
+  plan.format === 'townhouse'
+    ? [
+        plural(m.levels.length, ['уровень', 'уровня', 'уровней']),
+        plots.length && `участок ${plots.length > 1 ? `${plots[0]}–${plots.at(-1)}` : plots[0]} сот.`,
+      ]
+        .filter(Boolean)
+        .join('\u00A0· ')
+    : m.floors && (m.floors.from === m.floors.to ? `${m.floors.from}-й этаж` : `этажи ${m.floors.from}–${m.floors.to}`);
 // «от … до …» — двумя неразрывными частями: на 320 перенос перед «до» (ревью lot r1 P1-7); одна цена (одна свободная
 // или все по одной цене) — без «от», как на T10 (ревью lot r2 design P2-5); presale — «от» цен со старта
 const priceParts =
@@ -92,9 +112,13 @@ const blocks: Block[] = (
     soldout: ['feats', 'similar', 'more'],
   } as const
 )[state].filter((b) => b !== 'raschet' || m.raschet) as Block[];
+// очередь сдана (ДКП): B04 — «заезжать после сделки», B13 — без q22/q23 «до ввода» (faqRefs)
+const built = m.lots.length ? m.lots.every((v) => v.queue.saleState === 'built') : zhk.saleState === 'built';
 const at = (b: Block) => surfaceAt(blocks.indexOf(b) + 1, b === 'raschet' ? 'tint' : b === 'office' ? 'dark' : undefined);
 const bg = (b: Block) => surfaceClass(at(b));
-const others = ZHK.filter((z) => z.id !== zhk.id).slice(0, 3);
+// B12 (20 §20.3: 2–3 ZhkCard compact) — 2, выбор complex (othersOf: сначала того же класса): третья карточка — 29 узлов
+// и 0,27 КБ br, DOM T07 после боевой ZhkCard 1 244 > 1 200 (ревью lot final perf P1-1)
+const others = othersOf(zhk, 2);
 // T05 своего типа (50 §50.12 must-link): «Все 2-комнатные в ЖК …» — только если посадочная опубликована
 const typeLink = typeLanding(plan, zhk);
 // D139 п. 11: в сводке hero — «{n} {тип} в ЖК →» на T05 типа, нет T05 — на T04 ЖК (у presale ВЛ нет обоих)
@@ -314,13 +338,7 @@ const ends = [
       </div>
     </div>
   )}
-  {blocks.includes('finish') && (
-    <LotFinish
-      zhk={zhk}
-      built={m.lots.length ? m.lots.every((v) => v.queue.saleState === 'built') : zhk.saleState === 'built'}
-      class={bg('finish')}
-    />
-  )}
+  {blocks.includes('finish') && <LotFinish zhk={zhk} built={built} class={bg('finish')} />}
   <section class:list={['section', bg('similar')]} aria-labelledby="lot-similar-h">
     <div class="container">
       <header class="lot-head">
@@ -372,6 +390,10 @@ const ends = [
     <div class="container">
       <header class="lot-head">
         <h2 id="lot-other-h">Другие проекты</h2>
+        <a class="btn btn--tertiary lot-head__more" href={url.zhkList()}>
+          Все жилые комплексы
+          <Icon name="arrow-right" class="btn__arrow" />
+        </a>
       </header>
       <ul class="lot-grid lot-grid--3" role="list">
         {others.map((z) => (
@@ -382,8 +404,7 @@ const ends = [
       </ul>
     </div>
   </section>
-  {/* presale: q3 о брони — нет (70 §70.3.1: брони до старта нет); вопрос о старте продаж (D134 п. 11) пишет content */}
-  <LotFaq refs={state === 'presale' ? [22, 23] : [3, 22, 23]} surface={at('more')} />
+  <LotFaq refs={faqRefs('T07', built ? 'built' : state === 'presale' ? 'presale' : 'sale')} surface={at('more')} />
   {state === 'presale' && (
     <div class="lot-b14">
       <LeadFinal form="waitlist" zhk={zhk.id} context={lead} surface="dark" />

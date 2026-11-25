@@ -29,6 +29,7 @@ const d = cellData(lot);
     <a class="btn btn--primary cell-preview__go" href={lot.url}>
       Открыть квартиру
     </a>
+    {/* TODO(core): <Disclaimer variant="line"> (D139 п. 8) — Dz превью одной строкой; пока 4 строки на 320 */}
     <Disclaimer kind="zhk" zhk={lot.zhk.id} queue={lot.queue.id} />
   </div>
   <div class="cell-preview__acts">

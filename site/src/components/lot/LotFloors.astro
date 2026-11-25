@@ -1,6 +1,7 @@
 ---
 // Блок 5 лота «Эта планировка на других этажах» (20 §20.10.2, D90 п. 3, 30 §30.13.4): таблица ≤ 8 строк по метрикам
-// .data-table (классы зоны — как «Свободные квартиры» T07): квартира («К5 · кв. 55», если корпусов несколько) · этаж ·
+// .data-table (классы зоны — как «Свободные квартиры» T07; < 37.5em — «эт. 7» той же ячейки, у ТХ блок — в номере
+// «Т2 · ТХ 1»): квартира («К5 · кв. 55», если корпусов несколько) · этаж ·
 // (статус — только если есть бронь) · цена правой колонкой tnum + ссылка на T07; ТХ — «в других блоках». Dz + Dp у
 // таблицы с ценами (70 §70.2).
 import type { LotView } from '~/types/catalog';
@@ -47,7 +48,7 @@ const hidden = lots.length - cut;
         <Icon name="arrow-right" class="btn__arrow" />
       </a>
     </header>
-    <div class="lot-lots__wrap">
+    <div class="lot-lots__wrap lot-fold">
       <table class:list={['lot-lots__t', status && 'lot-lots__t--st']}>
         <caption class="vh">{title}</caption>
         <thead>
@@ -62,14 +63,13 @@ const hidden = lots.length - cut;
         </thead>
         <tbody>
           {lots.map((v, i) => (
-            <tr class:list={['lot-lots__row', i >= cut && 'lot-lots__row--more']}>
+            <tr class:list={['lot-lots__row', i >= cut && 'lot-more']}>
               <th scope="row" class="lot-lots__no">
                 <a class="u-stretch" href={v.url}>
                   {lotNo(v, multi || th)}
                 </a>
               </th>
               {!th && <td class="lot-lots__k">{v.floor}</td>}
-              <td class="lot-lots__meta">{th ? `блок ${v.building.n}` : `эт. ${v.floor}`}</td>
               {status && (
                 <td class="lot-lots__st">
                   {v.status === 'reserved' && (
@@ -87,10 +87,10 @@ const hidden = lots.length - cut;
         </tbody>
       </table>
       {hidden > 0 && (
-        <label class="btn btn--secondary lot-lots__show">
-          <input class="lot-lots__tog" type="checkbox" />
-          <span class="lot-lots__more-t">{`Показать ещё ${hidden}`}</span>
-          <span class="lot-lots__less-t">Свернуть</span>
+        <label class="btn btn--secondary lot-show">
+          <input class="lot-tog" type="checkbox" />
+          <span class="lot-show__m">{`Показать ещё ${hidden}`}</span>
+          <span class="lot-show__l">Свернуть</span>
         </label>
       )}
     </div>

@@ -1,5 +1,7 @@
 /* T10 1Э (20 §20.12, 30 §30.14.2, 40 §40.7.4): крошки → H1 → сводка → Dz → схема <GenplanSvg full> (CSS plans) и
-   список корпусов — HTML-дубль схемы. Раскрытия `#k{n}` — lot/genplan.css, тоже инлайн (catalog.css сверх 8 КБ). */
+   список корпусов — HTML-дубль схемы; ≥ 64em — как T07/T08: схема 7/12 слева сразу под крошками, H1 · сводка · Dz и
+   список — 5/12 справа (схема в окне целиком, ревью lot final design P2-3). Раскрытия `#k{n}` — lot/genplan.css, тоже
+   инлайн (catalog.css сверх 8 КБ). */
 /* Порядок слоёв — первой строкой (см. lot/critical/plans.css) */
 @layer reset, tokens, base, layout, components, utilities;
 @import './head.css';
@@ -7,16 +9,18 @@
 
 @layer components {
   .lot-gp-hero {
+    padding-block: var(--space-2) var(--section-y);
+  }
+  .lot-gp__head {
     display: grid;
     gap: var(--space-2);
     justify-items: start;
-    padding-block: var(--space-2) var(--space-5);
   }
-  .lot-gp-hero h1 .rest {
+  .lot-gp__head h1 .rest {
     margin-block-start: var(--space-1);
   }
-  /* отступ .lot-legal блоков (lot/index.css) приходит позже hero — здесь свой, иначе сдвиг (CLS) */
-  :is(.lot-gp-hero, .lot-gp) .lot-legal {
+  /* отступ .lot-legal блоков (lot.css) приходит позже hero — здесь свой, иначе сдвиг (CLS) */
+  .lot-gp .lot-legal {
     margin-block-start: 0;
   }
   .lot-gp-hero__sum {
@@ -26,8 +30,8 @@
 
   .lot-gp {
     display: grid;
-    gap: var(--space-7);
-    padding-block-end: var(--section-y);
+    gap: var(--space-6) var(--gutter);
+    margin-block-start: var(--space-2);
   }
   /* схема в рамке, как бокс плана (ревью lot r1 P2-33): вода и край участка не обрезаны «в воздух» */
   .lot-gp__map {
@@ -177,15 +181,24 @@
       padding-block-start: var(--space-4);
     }
     .lot-gp {
-      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      grid-template:
+        'm h' auto
+        'm s' 1fr / minmax(0, 7fr) minmax(0, 5fr);
       align-items: start;
-      gap: var(--gutter);
     }
-    /* схема — не выше окна под шапкой и подменю: рамка уже по пропорции файла (класс — по viewBox), масштаб подписей plans
-       (--map-s по ширине контейнера) верен; на 1440 × 900 дома СГ уходили под сгиб (ревью lot r2 design P2-3) */
+    .lot-gp__head {
+      grid-area: h;
+    }
+    .lot-gp__side {
+      grid-area: s;
+    }
+    /* схема — сразу под крошками и не выше окна под ними (5,5rem — крошки и поле 16 снизу): рамка уже по пропорции файла
+       (класс — по viewBox), масштаб подписей plans (--map-s по ширине контейнера) верен; под H1 и Dz во всю ширину низ
+       схемы уходил под сгиб — 797–1 110 на 1024–1440 (ревью lot r2 design P2-3, final P2-3) */
     .lot-gp__map {
-      --gp-h: calc(100svh - var(--demo-h) - var(--header-h) - var(--subnav-h) - var(--space-7));
+      --gp-h: calc(100svh - var(--demo-h) - var(--header-h) - var(--subnav-h) - 5.5rem);
 
+      grid-area: m;
       justify-self: center;
       inline-size: 100%;
     }

@@ -91,16 +91,16 @@ const title = planTitle(layoutId).replace(/,.*$/, '');
           <div class="viewer__ctrl">
             {multi &&
               levels.map((n) => (
-                <button class="viewer__tog" type="button" value={`l${n}`} aria-pressed={n === 1 ? 'true' : 'false'}>
+                <button class="chip" type="button" value={`l${n}`} aria-pressed={n === 1 ? 'true' : 'false'}>
                   <Icon name="check" class="viewer__check" />
                   {n} уровень
                 </button>
               ))}
-            <button class="viewer__tog" type="button" value="furn" aria-pressed="true">
+            <button class="chip" type="button" value="furn" aria-pressed="true">
               <Icon name="check" class="viewer__check" />
               Мебель
             </button>
-            <button class="viewer__tog" type="button" value="dims" aria-pressed="false">
+            <button class="chip" type="button" value="dims" aria-pressed="false">
               <Icon name="check" class="viewer__check" />
               Размеры
             </button>

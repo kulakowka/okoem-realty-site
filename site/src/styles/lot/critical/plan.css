@@ -44,6 +44,14 @@
     min-inline-size: 0;
     margin-block-start: var(--space-3);
   }
+  /* 37.5–64em (планшет-портрет): бокс 328:224 не ниже окна — [⛶] в окне 768 × 1024 (было 1 049) и 600 × 900; предел
+     шириной (подписи плана — по ширине бокса, как ≥ 64em), не уже 75vw: у альбомного телефона бокс и так ниже сгиба
+     (ревью lot final design P2-4; сетки 7/12 · 5/12 до 64em нет — брейкпоинта 48em в 30 §30.2 нет, а на 37.5em план 312) */
+  @media (min-width: 37.5em) and (width < 64em) {
+    .lot-hero__plan .lot-plan__view {
+      max-inline-size: max(75vw, calc((100svh - 37rem) * 1.46));
+    }
+  }
 
   @media (min-width: 64em) {
     .lot-hero__grid {

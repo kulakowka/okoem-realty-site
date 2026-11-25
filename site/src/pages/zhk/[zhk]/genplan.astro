@@ -1,6 +1,7 @@
 ---
-// T10 «Генплан» `/zhk/{zhk}/genplan/` (SPEC §4.1, 20 §20.12, D29, D44, D77, D82, D94): HeroUi (H1, сводка, Dz) →
-// <genplan-map>: <GenplanSvg full> инлайн + список корпусов (HTML-дубль) → раскрытия `#k{n}` (sg, sl — этажи и квартиры
+// T10 «Генплан» `/zhk/{zhk}/genplan/` (SPEC §4.1, 20 §20.12, D29, D44, D77, D82, D94): крошки → <genplan-map>: HeroUi
+// (H1, сводка, Dz) · <GenplanSvg full> инлайн · список корпусов (HTML-дубль; ≥ 64em — схема 7/12 слева под крошками, H1 и
+// список 5/12 справа, как T07/T08) → раскрытия `#k{n}` (sg, sl — этажи и квартиры
 // `#k{n}-e{m}`; vl — планировки дома) → текст из данных → B13 q2, q26 → B14 на dark (presale — зал + waitlist).
 import catalogCss from '~/styles/catalog/catalog.css?url';
 import lotCss from '~/styles/lot/lot.css?url';
@@ -57,98 +58,100 @@ const heading = zhk.format === 'club' && m.rows.every((r) => r.kind !== 'house' 
   <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
   <section class="lot-gp-hero container" slot="hero">
     <Breadcrumbs items={crumbs(path)} />
-    <h1>
-      <span class="main">{tp(pm.h1.main)}</span>
-      {pm.h1.rest && <span class="rest">{tp(pm.h1.rest)}</span>}
-    </h1>
-    <p class="lot-gp-hero__sum num">
-      {dotNb(tp(m.summary))}&nbsp;·{' '}
-      {presale ? (
-        <>
-          <span data-before={start}>{tp(`старт${NBSP}продаж ${dateText(start ?? '')}`)}</span>
-          <span data-after={start}>{tp('продажи 1-й очереди открыты')}</span>
-        </>
-      ) : // «{free} квартир в продаже» (20 §20.12); с таунхаусами — состав после двоеточия ([data-count] — первым числом)
-      th > 0 ? (
-        <>
-          <span data-count data-queue={zq}>{`${m.free}${NBSP}в${NBSP}продаже:`}</span> {lotsWhat(m.free - th, th)}
-        </>
-      ) : (
-        <>
-          <span data-count data-queue={zq}>
-            {plural(m.free, FORMS.apartment)}
-          </span>{' '}
-          в&nbsp;продаже
-        </>
-      )}
-    </p>
-    <div class="lot-legal">
-      <Disclaimer kind="zhk" zhk={zhk.id} />
-    </div>
-  </section>
-  <genplan-map class="lot-gp container" data-load="intent" slot="hero">
-    <div class:list={['lot-gp__map', `lot-gp__map--${mapRatio}`]}>
-      <GenplanSvg zhk={zhk.id} variant="full" />
-    </div>
-    <div class="lot-gp__side">
-      <h2 class="lot-gp__h" id="lot-gp-h">
-        {heading}
-      </h2>
-      <ul class="lot-gp__list" role="list" aria-labelledby="lot-gp-h">
-        {m.rows
-          .filter((r) => r.state !== 'sold')
-          .map((r) => (
-            // блок ТХ — якорь `#t{n}` (§7.3 Д, D141 п. 4): «Генплан ЖК» T08t ведёт к строке своего блока
-            <li
-              class:list={['lot-gp__row', `lot-gp__row--${r.state}`]}
-              id={r.kind === 'townhouseBlock' ? `t${r.n}` : undefined}
-              tabindex={r.kind === 'townhouseBlock' ? '-1' : undefined}
-              data-queue={r.queue}
-            >
-              {r.href ? (
-                <a class="lot-gp__a" href={r.href}>
-                  {r.text}
-                  {r.from && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={r.from} />}
-                </a>
-              ) : (
-                <span class="lot-gp__a lot-gp__a--off">
-                  {r.text}
-                  {r.from && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={r.from} />}
-                </span>
-              )}
-              {r.units.length > 0 && (
-                <ul class="lot-gp__units" role="list">
-                  {r.units.map((u) => (
-                    <li>
-                      <a class="lot-gp__unit" href={u.href}>
-                        {u.text}
-                        {u.price && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={u.price} />}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        {sold && (
-          <li class="lot-gp__row lot-gp__row--sold">
-            <span class="lot-gp__a lot-gp__a--off">{sold}</span>
-          </li>
-        )}
-        {m.concept && (
-          <li class="lot-gp__row lot-gp__row--concept" data-queue-status="concept">
-            <span class="lot-gp__a lot-gp__a--off">
-              <span class="lot-gp__t">{tp('2-я очередь · проект на стадии проектирования. Продажи не ведутся.')}</span>
-            </span>
-          </li>
-        )}
-      </ul>
-      <div class="lot-legal">
-        <Disclaimer kind="zhk" zhk={zhk.id} />
-        {!presale && <Disclaimer kind="price" variant="short" />}
+    <genplan-map class="lot-gp" data-load="intent">
+      <div class="lot-gp__head">
+        <h1>
+          <span class="main">{tp(pm.h1.main)}</span>
+          {pm.h1.rest && <span class="rest">{tp(pm.h1.rest)}</span>}
+        </h1>
+        <p class="lot-gp-hero__sum num">
+          {dotNb(tp(m.summary))}&nbsp;·{' '}
+          {presale ? (
+            <>
+              <span data-before={start}>{tp(`старт${NBSP}продаж ${dateText(start ?? '')}`)}</span>
+              <span data-after={start}>{tp('продажи 1-й очереди открыты')}</span>
+            </>
+          ) : // «{free} квартир в продаже» (20 §20.12); с таунхаусами — состав после двоеточия ([data-count] — первым числом)
+          th > 0 ? (
+            <>
+              <span data-count data-queue={zq}>{`${m.free}${NBSP}в${NBSP}продаже:`}</span> {lotsWhat(m.free - th, th)}
+            </>
+          ) : (
+            <>
+              <span data-count data-queue={zq}>
+                {plural(m.free, FORMS.apartment)}
+              </span>{' '}
+              в&nbsp;продаже
+            </>
+          )}
+        </p>
+        <div class="lot-legal">
+          <Disclaimer kind="zhk" zhk={zhk.id} />
+        </div>
       </div>
-    </div>
-  </genplan-map>
+      <div class:list={['lot-gp__map', `lot-gp__map--${mapRatio}`]}>
+        <GenplanSvg zhk={zhk.id} variant="full" />
+      </div>
+      <div class="lot-gp__side">
+        <h2 class="lot-gp__h" id="lot-gp-h">
+          {heading}
+        </h2>
+        <ul class="lot-gp__list" role="list" aria-labelledby="lot-gp-h">
+          {m.rows
+            .filter((r) => r.state !== 'sold')
+            .map((r) => (
+              // блок ТХ — якорь `#t{n}` (§7.3 Д, D141 п. 4): «Генплан ЖК» T08t ведёт к строке своего блока
+              <li
+                class:list={['lot-gp__row', `lot-gp__row--${r.state}`]}
+                id={r.kind === 'townhouseBlock' ? `t${r.n}` : undefined}
+                tabindex={r.kind === 'townhouseBlock' ? '-1' : undefined}
+                data-queue={r.queue}
+              >
+                {r.href ? (
+                  <a class="lot-gp__a" href={r.href}>
+                    {r.text}
+                    {r.from && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={r.from} />}
+                  </a>
+                ) : (
+                  <span class="lot-gp__a lot-gp__a--off">
+                    {r.text}
+                    {r.from && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={r.from} />}
+                  </span>
+                )}
+                {r.units.length > 0 && (
+                  <ul class="lot-gp__units" role="list">
+                    {r.units.map((u) => (
+                      <li>
+                        <a class="lot-gp__unit" href={u.href}>
+                          {u.text}
+                          {u.price && <span class="lot-gp__p" data-price data-queue={r.queue} set:text={u.price} />}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          {sold && (
+            <li class="lot-gp__row lot-gp__row--sold">
+              <span class="lot-gp__a lot-gp__a--off">{sold}</span>
+            </li>
+          )}
+          {m.concept && (
+            <li class="lot-gp__row lot-gp__row--concept" data-queue-status="concept">
+              <span class="lot-gp__a lot-gp__a--off">
+                <span class="lot-gp__t">{tp('2-я очередь · проект на стадии проектирования. Продажи не ведутся.')}</span>
+              </span>
+            </li>
+          )}
+        </ul>
+        <div class="lot-legal">
+          <Disclaimer kind="zhk" zhk={zhk.id} />
+          {!presale && <Disclaimer kind="price" variant="short" />}
+        </div>
+      </div>
+    </genplan-map>
+  </section>
 
   <link rel="stylesheet" href={catalogCss} />
   <link rel="stylesheet" href={lotCss} />

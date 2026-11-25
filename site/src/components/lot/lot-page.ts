@@ -26,8 +26,6 @@ import { explicationOf, type Explication } from './explication.ts';
 /** Строк «Эта планировка на других этажах» (D90 п. 3, sameLayoutOtherFloors data — ≤ 8) и похожих B20 (D90 п. 3 — 4) */
 export const OTHERS_MAX = 8;
 export const SIMILAR_N = 4;
-/** FAQ лота (20 §20.10.2 блок 9) */
-export const LOT_FAQ = [3, 4, 12, 23] as const;
 
 export type LotTabId = 'plan' | 'floor' | 'plot' | 'genplan' | 'view';
 export interface LotTab {
@@ -209,6 +207,7 @@ export function lotPage(id: string, deps: LotPageDeps): LotPage {
   const built = lot.queue.saleState === 'built';
   const viewId = `${zhk.id}-VIEW-${lot.view.side}-${lot.view.band}`;
   const viewFrame = deps.hasFrame(viewId) ? viewId : null;
+  // TODO(plans): файл блока ТХ /plans/genplan-{zhk}-t{n}.svg (D141) — у T08t вкладка «Генплан» появится сама
   const genplan = building.genplanFile && deps.hasGenplan?.(building.genplanFile) ? building.genplanFile : null;
   const tabs: LotTab[] = [
     { id: 'plan', label: 'План' },

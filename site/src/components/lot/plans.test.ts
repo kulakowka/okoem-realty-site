@@ -6,6 +6,7 @@ import {
   compositionText,
   areaNote,
   dotNb,
+  faqRefs,
   finishText,
   freeText,
   groupsOf,
@@ -19,6 +20,7 @@ import {
   similarPlans,
   sortPlans,
   surfaceAt,
+  typeHero,
   typeLanding,
   typeset,
   wordCount,
@@ -188,6 +190,35 @@ describe('тексты по стадии: отделка B04 и площадь B
     expect(finishText('final', true)).toMatch(MOVE);
     expect(finishText(zhkView('sl').finish, true)).not.toMatch(/сдаются/);
   });
+  it('B19 СГ: свободные таунхаусы — не «квартиры»; «Без отделки» — не «в цене квартиры» (ревью lot final spec P2-1, P2-2)', () => {
+    const text = (z: 'sg' | 'sl') =>
+      plansText({ ...zhkView(z), finishLabel: finishLabel(zhkView(z).finish) }, plansOf(z))
+        .flat()
+        .filter((p) => typeof p === 'string')
+        .join(' ');
+    const th = plansOf('sg')
+      .filter((p) => p.format === 'townhouse')
+      .reduce((s, p) => s + p.freeCount, 0);
+    expect(th).toBeGreaterThan(0);
+    expect(text('sg')).toMatch(new RegExp(`в продаже \\d+\\sквартир\\S* и\\s${th}\\sтаунхаус`));
+    for (const z of ['sg', 'sl'] as const) expect(text(z)).not.toMatch(/Без отделки — в цене/);
+    if (zhkView('sl').finish === 'none') expect(text('sl')).toMatch(/передаются без отделки/);
+    // у сданной чистовой выбирать палитру нечего
+    expect(finishText('final', true)).not.toMatch(/Палитр/);
+  });
+  it('B13 по стадии: у сданных нет q22 «до ввода» и q23 «по ДДУ» (ревью lot final spec P1-2), presale T07 — без q3', () => {
+    for (const t of ['T06', 'T07', 'T08'] as const) {
+      expect(faqRefs(t, 'built'), t).not.toEqual(expect.arrayContaining([22]));
+      expect(faqRefs(t, 'built'), t).not.toEqual(expect.arrayContaining([23]));
+      expect(faqRefs(t, 'built'), t).toContain(24);
+      expect(faqRefs(t, 'built').length, t).toBe(faqRefs(t, 'sale').length);
+    }
+    // буква 20 §20.9, §20.10.2 — у строящихся
+    expect(faqRefs('T06', 'sale')).toEqual([20, 22, 23]);
+    expect(faqRefs('T07', 'sale')).toEqual([3, 22, 23]);
+    expect(faqRefs('T08', 'sale')).toEqual([3, 4, 12, 23]);
+    expect(faqRefs('T07', 'presale')).not.toContain(3);
+  });
   it('у строящегося и presale — по проекту', () => {
     expect(areaNote('sale')).toMatch(PROJECTED);
     expect(areaNote('presale')).toMatch(PROJECTED);
@@ -292,6 +323,14 @@ describe('тексты списков и карточек (ревью lot r1)', 
     expect(lotNo(v('apartment', 5), false)).toBe(`Кв.${NB}55`);
     expect(lotNo(v('apartment', 5), true)).toBe(`К5${NB}· кв.${NB}55`);
     expect(lotNo(v('townhouse', 2), true)).toBe(`Т2${NB}· ТХ${NB}55`);
+  });
+
+  it('typeHero: таунхаус без T05t — «N таунхаусов в ЖК» на T04, не «квартир» (ревью lot final design P2-2)', () => {
+    const sg = zhkView('sg');
+    const thPlan = all.find((p) => p.zhk.id === 'sg' && p.format === 'townhouse')!;
+    const r = typeHero(thPlan, sg, (tip) => (tip === 'townhouse' ? 2 : tip ? 5 : 11));
+    expect(r?.text).toBe(`2${NB}таунхауса в ЖК`);
+    expect(r?.href).toBe('/zhk/sosnovaya-gryada/kvartiry/');
   });
 
   it('typeLanding: T05 типа планировки (50 §50.12) — только опубликованная посадочная', () => {

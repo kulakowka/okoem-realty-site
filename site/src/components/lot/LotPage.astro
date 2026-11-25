@@ -27,10 +27,10 @@ import LotPrintCalc from './LotPrintCalc.astro';
 import { company } from '~/components/layout/chrome-data';
 import { hasGenplanFile } from '~/lib/plan/genplan';
 import { FORMS, plural } from '~/lib/plural';
-import { LOT_FAQ, lotPage } from './lot-page';
-import { surfaceAt, surfaceClass } from './plans';
+import { lotPage } from './lot-page';
+import { faqRefs, surfaceAt, surfaceClass } from './plans';
 import { badgesFor, typo } from '~/lib/catalog/status';
-import { dateText, ppmText, rub } from '~/lib/format';
+import { dateLegal, ppmText, rub } from '~/lib/format';
 import { manifest } from '~/lib/images';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
@@ -54,7 +54,8 @@ const badge = badgesFor({ lot }, { baseFinish: zhk.finish }).find((b) => b.kind 
 const promo = badge?.kind === 'promo' && lot.promo ? lot.promo : null;
 const remote = ifPublished(url.way('distancionno'));
 const what = th ? 'таунхаус' : 'квартира';
-const asOf = dateText(lot.view.asOf);
+// {asOf:text} 70 §70.14.6 — «1 ноября 2026 года», как Dp рядом (ревью lot final spec P2-3)
+const asOf = dateLegal(lot.view.asOf);
 
 // Блоки после hero (20 §20.10.2): фон — по позиции, tint у расчёта — на месте; reserved — B20 сразу после hero
 // (20 §20.10.4) — в сетке hero (LotSimilar inHero): на мобайле до «Характеристик», а не через 1 300 px после них
@@ -262,7 +263,7 @@ const bg = (b: Block) => surfaceClass(at(b));
     ) : b === 'about' ? (
       <LotAbout zhk={zhk} queue={lot.queue.n} docs={m.docs} class={bg(b)} />
     ) : (
-      <LotFaq refs={[...LOT_FAQ]} price surface={at(b)} />
+      <LotFaq refs={faqRefs('T08', m.built ? 'built' : 'sale')} price surface={at(b)} />
     ),
   )}
 </Base>

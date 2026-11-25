@@ -54,7 +54,8 @@ export function typeTip(p: Pick<PlanView, 'studio' | 'roomsLegal' | 'format'>): 
 /**
  * Сводка hero T07 → «T05 типа» (D139 п. 11, 50 §50.12 must-link): «38 двухкомнатных в ЖК →»; T05 нет в published() —
  * «412 квартир в ЖК →» на T04 ЖК; нет и его (presale: ссылок на kvartiry/ нет, 70 §70.3.5) или в продаже 0 — null.
- * `count` — свободных лотов типа (T05) или всего ЖК (T04)
+ * Таунхаус без T05t — «2 таунхауса в ЖК →» на T04 (у СГ они там последней группой, 20 §20.8): не «квартир» (70 §70.7,
+ * ревью lot final design P2-2). `count` — свободных лотов типа (T05), таунхаусов или квартир ЖК (T04)
  */
 export function typeHero(
   p: Pick<PlanView, 'studio' | 'roomsLegal' | 'format'>,
@@ -66,8 +67,9 @@ export function typeHero(
   const n = own ? count(tip) : 0;
   if (own && n > 0) return { href: own, text: `${plural(n, tip === 'townhouse' ? FORMS.townhouse : TYPE_FORMS[tip!])} в ЖК` };
   const all = ifPublished(url.catalog(zhk));
-  const m = all ? count(null) : 0;
-  return all && m > 0 ? { href: all, text: `${plural(m, FORMS.apartment)} в ЖК` } : null;
+  const th = tip === 'townhouse';
+  const m = all ? count(th ? tip : null) : 0;
+  return all && m > 0 ? { href: all, text: `${plural(m, th ? FORMS.townhouse : FORMS.apartment)} в ЖК` } : null;
 }
 
 /** Строк списка квартир на мобайле до «Показать ещё» (ревью lot r1 P2-30: 24 одинаковые строки ≈ 1 500 px) */
@@ -320,7 +322,7 @@ export function plansMix(plans: readonly Pick<PlanView, 'studio' | 'roomsLegal' 
   return and(parts);
 }
 
-type TextZhk = Pick<ZhkView, 'name' | 'saleState' | 'ceiling'> & Partial<Pick<ZhkView, 'salesStart'>> & { finishLabel: string };
+type TextZhk = Pick<ZhkView, 'name' | 'saleState' | 'ceiling' | 'finish'> & Partial<Pick<ZhkView, 'salesStart'>> & { finishLabel: string };
 type TextPlan = Pick<
   PlanView,
   'studio' | 'roomsLegal' | 'format' | 'euro' | 'areaNominal' | 'state' | 'priceFrom' | 'freeCount' | 'features'
@@ -358,10 +360,11 @@ export function plansText(z: TextZhk, plans: readonly TextPlan[]): Para[] {
       'В демонстрационном зале — макет, материалы отделки и вид с участка.',
     ]);
   } else {
-    const free = plans.reduce((s, p) => s + p.freeCount, 0);
+    // таунхаусы — не «квартиры» (70 §70.7; ревью lot final spec P2-1: «13 квартир», из них 2 — дома)
+    const free = (th: boolean) => plans.reduce((s, p) => s + ((p.format === 'townhouse') === th ? p.freeCount : 0), 0);
     const sale = plans.filter((p) => p.state === 'sale').length;
     out.push([
-      `Сейчас в продаже ${plural(free, FORMS.apartment)} по ${plural(sale, ['планировке', 'планировкам', 'планировкам'])}, цены — `,
+      `Сейчас в продаже ${lotsWhat(free(false), free(true))} по ${plural(sale, ['планировке', 'планировкам', 'планировкам'])}, цены — `,
       ...(min !== null ? [{ price: fromMln(min) }] : []),
       '. ' +
         (sale < n
@@ -382,9 +385,9 @@ export function plansText(z: TextZhk, plans: readonly TextPlan[]): Para[] {
         'Площадь террасы и сада входит в общую с понижающим коэффициентом — он указан в экспликации.',
     ]);
   const [c1, c2] = z.ceiling;
-  out.push([
-    `${z.finishLabel} — в цене квартиры; потолки ${c1 === c2 ? `${dec(c1)} м` : `от ${dec(c1)} до ${dec(c2)} м`}. ` + areaNote(z.saleState),
-  ]);
+  // «Без отделки — в цене квартиры» смысла не имеет (ревью lot final spec P2-2)
+  const fin = z.finish === 'none' ? 'Квартиры передаются без отделки' : `${z.finishLabel} — в цене квартиры`;
+  out.push([`${fin}; потолки ${c1 === c2 ? `${dec(c1)} м` : `от ${dec(c1)} до ${dec(c2)} м`}. ` + areaNote(z.saleState)]);
   return out;
 }
 
@@ -404,12 +407,28 @@ export function finishText(finish: ZhkView['finish'], built: boolean): string {
     case 'prefinish':
       return 'Стяжка пола, штукатурка стен, разводка электрики и сантехники. Остаётся чистовой слой — обои или краска, напольное покрытие, двери и сантехника.';
     case 'final':
+      // у сданной очереди отделка уже сделана — выбирать палитру нечего (ревью lot final spec P2-2)
       return built
-        ? 'Стены, полы, двери и сантехника готовы — можно заезжать после сделки. Палитру материалов выбирают в офисе продаж.'
+        ? 'Стены, полы, двери и сантехника уже готовы — можно заезжать после сделки.'
         : 'Стены, полы, двери и сантехника будут готовы к передаче ключей — после акта приёмки можно заезжать. Палитру материалов выбирают в офисе продаж.';
     case 'design':
       return 'По проекту бюро: материалы и цвета подобраны под архитектуру дома, мебель кухни — в составе отделки.';
   }
+}
+
+/**
+ * B13 по шаблону (20 §20.9 T06 q20, q22, q23 · T07 q3, q22, q23; §20.10.2 T08 q3, q4, q12, q23) и стадии. У сданных
+ * (ДКП, площадь по обмерам) q22 «до ввода дома» и q23 «пересчитают по цене м² из ДДУ» спорят с B19 и «Ввод и ключи» той
+ * же страницы (70 §70.7 «Готовый») — вместо них q12 «Что входит в цену» и q24 «Когда можно начинать ремонт?» (ревью lot
+ * final spec P1-2; буква — D у ядра). T07 `presale` — без q3: брони до старта нет (70 §70.3.1, D134 п. 11)
+ */
+export function faqRefs(t: 'T06' | 'T07' | 'T08', stage: 'built' | 'presale' | 'sale'): number[] {
+  const built = stage === 'built';
+  if (t === 'T08') return [3, 4, 12, built ? 24 : 23];
+  const tail = built ? [12, 24] : [22, 23];
+  // TODO(content): вопрос о старте продаж и листе ожидания (D134 п. 11) — номер в faq.yaml, у presale вместо q3
+  if (t === 'T07') return stage === 'presale' ? tail : [3, ...tail];
+  return [20, ...tail];
 }
 
 /** Слова для [words] (50 §50.13): буквенно-цифровые последовательности */

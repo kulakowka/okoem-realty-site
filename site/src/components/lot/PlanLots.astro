@@ -1,7 +1,8 @@
 ---
 // «Свободные квартиры» T07 (20 §20.9 блок 2): таблица по метрикам кита core (классы зоны — [contract] читает класс кита
 // как data-атрибут, просьба qa): квартира («К5 · кв. 55», если корпусов несколько) · этаж · вид · (статус — только если
-// есть бронь) · цена правой колонкой tnum; < 37.5em — строки 56 «К5 · кв. 55 … цена» + «эт. 7 · вид», первые 8 и
+// есть бронь) · цена правой колонкой tnum; < 37.5em — строки 56 «К5 · кв. 55 … цена ›» + «эт. 7 · вид» (те же ячейки
+// «Этаж» и «Вид», подпись «эт.» — CSS: дубль-ячейка стоила 24 узла DOM, ревью lot final perf P1-1), первые 8 и
 // «Показать ещё» (чекбокс и :has(), 0 JS). Строка — ссылка на лот. > 24 — первые 24 по цене и шахматки корпусов.
 // Dz + Dp — в секции (D89 п. 7).
 import type { LotView } from '~/types/catalog';
@@ -60,7 +61,7 @@ const moreHtml =
       <h2 id="lot-lots-h">{th ? 'Свободные таунхаусы' : 'Свободные квартиры'}</h2>
       <p class="lot-head__lede">{tp(lede)}</p>
     </header>
-    <div class="lot-lots__wrap">
+    <div class="lot-lots__wrap lot-fold">
       <table class:list={['lot-lots__t', status && 'lot-lots__t--st']}>
         <thead>
           <tr>
@@ -75,7 +76,7 @@ const moreHtml =
         </thead>
         <tbody>
           {shown.map((v, i) => (
-            <tr class:list={['lot-lots__row', i >= LOTS_MOBILE && 'lot-lots__row--more']}>
+            <tr class:list={['lot-lots__row', i >= LOTS_MOBILE && 'lot-more']}>
               <th scope="row" class="lot-lots__no">
                 <a class="u-stretch" href={v.url}>
                   {lotNo(v, multi)}
@@ -83,7 +84,6 @@ const moreHtml =
               </th>
               <td class="lot-lots__k">{floor(v)}</td>
               <td class="lot-lots__k lot-lots__view">{viewLine(v.view)}</td>
-              <td class="lot-lots__meta">{tp(`эт. ${floor(v)} · ${viewLine(v.view)}`)}</td>
               {status && (
                 <td class="lot-lots__st">
                   {v.status === 'reserved' && (
@@ -102,10 +102,10 @@ const moreHtml =
       </table>
       {hidden > 0 && (
         // переключатель — чекбокс поверх кнопки (своё кольцо фокуса), подпись меняется по :checked (0 JS)
-        <label class="btn btn--secondary lot-lots__show">
-          <input class="lot-lots__tog" type="checkbox" />
-          <span class="lot-lots__more-t">{`Показать ещё ${hidden}`}</span>
-          <span class="lot-lots__less-t">Свернуть</span>
+        <label class="btn btn--secondary lot-show">
+          <input class="lot-tog" type="checkbox" />
+          <span class="lot-show__m">{`Показать ещё ${hidden}`}</span>
+          <span class="lot-show__l">Свернуть</span>
         </label>
       )}
     </div>
