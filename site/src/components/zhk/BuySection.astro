@@ -3,7 +3,8 @@
 // очередей без чисел → T18, «Как работает эскроу-счёт» (не у built), «Рассчитать платёж», «Все способы покупки». T01 —
 // способы всех очередей и B15 в той же секции (20 §20.5 блок 7 «B07 + B15»: H3 «Особые условия», ≤ 3 OfferCard, прячется
 // после конца последней акции — data-end/before = offersLastEnd), T03 — B15 отдельным блоком (OffersSection). buy.css и
-// даты акций (offerDates) кладёт страница (D129, D83).
+// даты акций (offerDates) кладёт страница (D129, D83). Без .section--cv: блок buy выше 800 px intrinsic — при пропуске
+// отрисовки его кнопки «наезжали» на следующую секцию (axe target-size: «Рассчитать платёж» поверх ссылок B18, LH 97)
 import type { ZhkView } from '~/types/catalog';
 import { url } from '~/lib/routes';
 import BuyBlock from '../buy/BuyBlock.astro';
@@ -23,7 +24,7 @@ const hid = zhk ? `zhk-buy-${zhk.id}` : 'zhk-buy-h';
 const last = zhk ? undefined : offersLastEnd();
 ---
 
-<section class:list={['zhk-buy', 'section', 'section--cv', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
+<section class:list={['zhk-buy', 'section', surface === 'alt' && 'surface--alt']} aria-labelledby={hid}>
   <div class="container">
     <SectionHeader id={hid} eyebrow="Покупка" title="Как купить" lede="Цена одна при любом способе оплаты." line={line} />
     <BuyBlock zhk={zhk?.id} />
