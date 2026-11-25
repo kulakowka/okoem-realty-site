@@ -85,12 +85,12 @@
   .docs-nav__br {
     display: none;
   }
-  /* T02: чипы стадий — последними в hero (< 64em — под Dz, ≥ 64em — под ◀); снизу 8 px — кольцо фокуса не срезает
-     hero (overflow: clip) */
+  /* T02: чипы стадий — последними в hero (< 64em — под Dz, ≥ 64em — под ◀); снизу 8 px полем, не margin — кольцо
+     фокуса не срезает hero (overflow: clip не держит margin последнего ребёнка — он схлопывался наружу, e2e keyboard) */
   .zhk-filter {
     min-inline-size: 0; /* у fieldset по умолчанию min-content — ряд чипов выдавливал страницу */
-    margin: var(--space-6) 0 var(--space-2);
-    padding: 0;
+    margin: var(--space-6) 0 0;
+    padding: 0 0 var(--space-2);
     border: 0;
   }
   /* фокус в ленте чипов (track-focus core, inline: nearest) — с полем под кольцо 5 px (30 §30.6) */
