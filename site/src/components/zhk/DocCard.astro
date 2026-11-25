@@ -5,6 +5,7 @@
 // главное действие: Secondary S (40, зона 48), не строка 25 px. tile с `href` — заголовок-растяжка на документ T14
 // (`#{id}` у full): в snap-ленте B10 всегда есть фокусируемое (axe scrollable-region-focusable, ревью r1 P0), PDF — вторым.
 import { tp } from '~/lib/typograf';
+import { nowrapCodes } from '../content/typo';
 import ExtLink from '../ui/ExtLink.astro';
 import Icon from '../ui/Icon.astro';
 import { SEP } from './data';
@@ -19,6 +20,9 @@ interface Props {
 }
 const { doc, variant = 'tile', hLevel = 3, href } = Astro.props;
 const H = `h${hLevel}` as 'h3' | 'h4';
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// номер документа — span.nowrap с обычными дефисами, без U+2011: номер копируют в поиск наш.дом.рф (D135)
+const no = nowrapCodes(esc(tp(doc.no)));
 ---
 
 <li class:list={['docs__card', `docs__card--${variant}`]} id={variant === 'full' ? doc.id : undefined}>
@@ -32,7 +36,7 @@ const H = `h${hLevel}` as 'h3' | 'h4';
       tp(doc.title)
     )}
   </H>
-  <p class="docs__no num">{tp(doc.no)}</p>
+  <p class="docs__no num" set:html={no} />
   <p class="docs__meta num">
     {tp(doc.meta)}
     <span class="docs__tag">{`Образец${SEP}демо`}</span>

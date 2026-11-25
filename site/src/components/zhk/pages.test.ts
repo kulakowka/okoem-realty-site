@@ -190,6 +190,16 @@ describe('T03: блоки соседей (r3, D129, D134, D138)', () => {
       if (b15) expect(/data-end="([^"]+)" data-before="\1"/.test(b15), zhk).toBe(true);
     }
   });
+  test('B10: номер документа — span.nowrap с обычными дефисами, без U+2011 (D135: номер копируют в поиск наш.дом.рф)', () => {
+    let n = 0;
+    for (const [zhk, html] of pages)
+      for (const m of html.matchAll(/<p class="docs__no num">([\s\S]*?)<\/p>/g)) {
+        n++;
+        expect(m[1], zhk).not.toContain('\u2011');
+        expect(m[1], zhk).toMatch(/<span class="nowrap">[\d-]+<\/span>/);
+      }
+    expect(n).toBeGreaterThanOrEqual(10);
+  });
   test('B02: «Что за окном» — только если горизонт < 1 км на всех полосах (30 §30.11, D134 п. 8)', () => {
     for (const [zhk, html] of pages) {
       const hz = /<section[^>]+id="gorizont"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
