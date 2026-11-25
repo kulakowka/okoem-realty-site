@@ -1,0 +1,17 @@
+---
+// T16 /taunhausy/ (§4.1: правило T16, kind = townhouse; MVP — не проходит пороги D94, страницы нет): только если
+// опубликована в published().
+import type { GetStaticPaths } from 'astro';
+import '~/styles/catalog/critical/listing.css';
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import CatalogPage from '~/components/catalog/CatalogPage.astro';
+import { catalogPage } from '~/components/catalog/page';
+import { published } from '~/lib/published';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T16' && p.path === '/taunhausy/')
+    .map(() => ({ params: { index: undefined } }))) satisfies GetStaticPaths;
+---
+
+<CatalogPage m={catalogPage('T16', { facet: 'taunhausy' })} css={catalogCss} />

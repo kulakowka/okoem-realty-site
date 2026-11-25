@@ -1,0 +1,27 @@
+---
+// Dz выдачи (70 §70.2.2 п. 4, §70.3.3): корень p.disclaimer[data-disclaimer="zhk"][data-queues] — как <Disclaimer> core,
+// текст — dzOf() (= zhkText побуквенно); строки застройщиков и сданных ЖК — span[data-queues]: их удаляет движок
+// по очередям текущей выдачи (20 §20.8.3). С `zhk` — Dz блока ЖК (сводки, плиты T25/T26): «№ …» разрешения одним куском
+// (.nowrap, [hyphen]), чего у <Disclaimer> core пока нет. `live` — Dz, который снимает клиент (hero выдачи, T29): сразу
+// за абзацем — <template> с текстом «один ЖК» каждой строки (dz-live.ts; data-* вне §7.3 Е не нужны).
+// TODO(core): <Disclaimer kind="zhk" queues lines> (D138) — см. dz.ts.
+import { dzHtml, dzOf, dzOneHtml } from './dz';
+import { queuesOf } from '../layout/chrome-data';
+import type { ProjectId } from '~/types/catalog';
+
+interface Props {
+  /** Очереди выдачи; или `zhk` — все очереди ЖК (= <Disclaimer kind="zhk" zhk> core, текст тот же — тест dz) */
+  queues?: readonly string[];
+  zhk?: ProjectId;
+  /** Строки снимает клиент: <template> с текстом «один ЖК» строк сразу за абзацем */
+  live?: boolean;
+  class?: string;
+}
+const { zhk, live, class: cls } = Astro.props;
+const queues = Astro.props.queues ?? (zhk ? queuesOf(zhk).map((q) => q.id) : []);
+const dz = dzOf(queues);
+const ones = live ? dzOneHtml(dz) : '';
+---
+
+<p class:list={['disclaimer', 'disclaimer--zhk', cls]} data-disclaimer="zhk" data-queues={queues.join(' ')} set:html={dzHtml(dz)} />
+{ones && <template set:html={ones} />}

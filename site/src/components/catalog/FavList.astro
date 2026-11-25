@@ -1,0 +1,217 @@
+---
+// Остров <fav-list> T29 (20 §20.21, §7.3 Ж): SSR — каркас состояний без лотов (fav.v1 и cmp.v1 живут только в браузере);
+// вид состояния — класс корня от движка: fav--list · fav--empty · fav--nostore · fav--error (+ fav--shared, fav--wait,
+// cmp--diff, cmp--pick, cmp--one). Место под список — до низа экрана: футер ниже 1Э в любом состоянии, список из
+// localStorage его не выталкивает (CLS 0, ревью r1 perf P0-2); без JS — строка про JavaScript.
+// mode="cmp" — сравнение: «Только различия», два <select> узкого экрана, <table>; иначе — карточки (h2: над списком
+// T29 других H2 нет, heading-order) и строки снимков. Dp — в hero страницы (LCP — h1 или Dp, D113), Dz — первым блоком
+// острова, сразу за Dp (20 §20.21, 70 §70.2.3): строки — только очередей отмеченных (движок удаляет лишние); у пустого
+// списка цен нет — нет и Dz.
+// Тексты «Пусто» и «нет хранилища» — абзацами основного кегля: позже hero и меньше Dp по площади (не LCP-узел).
+import Icon from '../ui/Icon.astro';
+import QueueDz from './QueueDz.astro';
+import LotCardView from './LotCardView.astro';
+import type { CardData } from './card';
+import { hasIcon } from '../ui/icons';
+import { url } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { crumbLabel, landingLinks } from './page';
+
+interface Props {
+  mode: 'fav' | 'cmp';
+  /** data-json движка */
+  json: string;
+  /** Прототип <template id="tpl-lot-tile"> (fav) */
+  proto?: CardData;
+  /** Очереди всех лотов JSON — строки Dz списка */
+  queues: string[];
+}
+const { mode, json, proto, queues } = Astro.props;
+const cmp = mode === 'cmp';
+const ic = (name: string) => hasIcon(name);
+const picks = cmp ? [] : landingLinks('T16');
+---
+
+<fav-list class:list={['fav', 'container', cmp && 'cmp']} data-load="idle" data-json={json} mode={cmp ? 'cmp' : undefined}>
+  <p class="fav__nojs">
+    {tp(cmp ? 'Сравнение работает с включённым JavaScript.' : 'Избранное работает с включённым JavaScript.')}
+    <a href={url.kvartiry()}>Все квартиры в продаже</a>
+  </p>
+
+  {/* Dz — сразу за Dp hero (70 §70.2.3: рядом, подряд; Dp держит LCP — Dz после него, ревью final spec P2-3) */}
+  <div class="fav__legal">
+    <QueueDz queues={queues} live />
+  </div>
+
+  {!cmp && (
+    <div class="status status--info fav__shared">
+      <Icon name="info" />
+      <p>{tp('Подборка по ссылке. Сохраните её — квартиры появятся в вашем избранном.')}</p>
+      <button class="btn btn--secondary btn--s fav__save" type="button">
+        Сохранить себе
+      </button>
+    </div>
+  )}
+
+  <div class="fav__tools">
+    {cmp ? (
+      <label class="flt-switch cmp__diff">
+        <input type="checkbox" role="switch" />
+        Только различия
+      </label>
+    ) : (
+      <a class="btn btn--secondary fav__cmp" href={url.service('sravnenie')}>
+        Сравнить выбранные <span class="fav__cmp-n num" />
+      </a>
+    )}
+    {!cmp && (
+      <button class="btn btn--tertiary fav__tool fav__share" type="button">
+        {ic('share-2') && <Icon name="share-2" />}
+        <span class="fav__tool-t">Отправить близким</span>
+      </button>
+    )}
+    <button class="btn btn--tertiary fav__tool fav__print" type="button" data-act="print">
+      {ic('printer') && <Icon name="printer" />}
+      <span class="fav__tool-t">Распечатать</span>
+    </button>
+  </div>
+
+  {cmp ? (
+    <div class="cmp__box">
+      <div class="cmp__pick">
+        {['Слева', 'Справа'].map((k) => (
+          <label class="field">
+            <span class="field__label">{k}</span>
+            <span class="field__select">
+              <select class="field__input" />
+              <Icon name="chevron-down" />
+            </span>
+          </label>
+        ))}
+      </div>
+      <p class="cmp__hint">{tp('Добавьте ещё одну, чтобы сравнить')}</p>
+      <div class="cmp__wrap" />
+      <div class="fav__skel" aria-hidden="true">
+        <span class="skel" />
+        <span class="skel" />
+      </div>
+    </div>
+  ) : (
+    <div class="cat-list fav__box">
+      <ol class="cat-results cat-results--zk fav__list" role="list" aria-label="Квартиры в избранном" />
+      <div class="fav__skel" aria-hidden="true">
+        <span class="skel" />
+        <span class="skel" />
+        <span class="skel" />
+      </div>
+    </div>
+  )}
+  <ul class="fav__gone" role="list" aria-label="Больше не продаются" />
+
+  <div class="fav__empty">
+    <Icon name={cmp ? 'git-compare-arrows' : 'heart'} />
+    {cmp ? (
+      <p>{tp('Добавьте 2–4 квартиры кнопкой «Сравнить» — сравним площадь, этаж, отделку и цену.')}</p>
+    ) : (
+      <>
+        <p>
+          {tp('Здесь будут квартиры, которые вы')}{' '}
+          {/* без пробелов между иконкой, скрытым словом и точкой: «♡.» не рвётся и не отрывается от слова */}
+          <!-- prettier-ignore -->
+          <span class="nowrap">отметите&nbsp;<Icon name="heart" class="fav__heart" /><span class="vh">сердцем</span>.</span>
+        </p>
+        <p>{tp('Они хранятся только в этом браузере.')}</p>
+      </>
+    )}
+    <a class="btn btn--secondary" href={url.kvartiry()}>
+      Выбрать квартиру
+    </a>
+    {/* маршруты дальше — подборки T16 (ревью r2 design P2-9): пустой список не тупик */}
+    {!cmp && picks.length > 0 && (
+      <nav class="fav__picks" aria-labelledby="fav-picks">
+        <h2 class="fav__picks-h" id="fav-picks">
+          Подборки
+        </h2>
+        <ul class="cat-chips" role="list">
+          {picks.map((l) => (
+            <li>
+              <a class="chip" href={l.path}>
+                {tp(crumbLabel(l.facet))}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )}
+  </div>
+  <div class="fav__nostore">
+    <Icon name="info" />
+    <p>{tp('Браузер сейчас не даёт сохранять данные — так бывает в приватном окне.')}</p>
+    <p>{tp('Отметки «В избранное» и «Сравнить» пропадут при переходе между страницами.')}</p>
+    <a class="btn btn--secondary" href={url.kvartiry()}>
+      Выбрать квартиру
+    </a>
+  </div>
+  <div class="status status--warn fav__error" role="status">
+    <Icon name="triangle-alert" />
+    <p>{tp('Не получилось загрузить квартиры. Проверьте интернет и попробуйте ещё раз.')}</p>
+    <button class="btn btn--secondary btn--s fav__retry" type="button">
+      Повторить
+    </button>
+  </div>
+
+  <div class="fav__cta">
+    <button
+      class="btn btn--primary fav__cta-b"
+      type="button"
+      commandfor="lead"
+      command="show-modal"
+      value="viewing"
+      data-place={cmp ? 'sravnenie' : 'izbrannoe'}
+    >
+      Записаться на показ этих квартир
+    </button>
+  </div>
+
+  {!cmp && proto && (
+    <template id="tpl-lot-tile">
+      <li class="cat-results__li fav__i">
+        <LotCardView card={proto} variant="tile" showZhk blank hLevel={2} />
+        <p class="fav__foot">
+          <span class="fav__st" />
+          <button class="chip fav__pick" type="button" data-act="cmp" aria-pressed="false">
+            <Icon name="git-compare-arrows" />
+            Сравнить
+          </button>
+        </p>
+      </li>
+    </template>
+  )}
+  {cmp && (
+    <template id="tpl-cmp-h">
+      <th class="cmp__h" scope="col">
+        <img class="cmp__plan" src={proto?.slots.plan} width="96" height="84" alt="" decoding="async" />
+        <a class="cmp__a" href={url.kvartiry()}>
+          Квартира
+        </a>
+        <p class="cmp__price num" data-price />
+        <button class="btn btn--icon cmp__x" type="button" aria-label="Убрать из сравнения">
+          <Icon name="x" />
+        </button>
+      </th>
+    </template>
+  )}
+  <template id="tpl-fav-gone">
+    <li class="fav__g">
+      <p>
+        <span class="fav__g-t" /> — {tp('больше не продаётся')}
+      </p>
+      <a class="fav__g-a" href={url.kvartiry()}>
+        Похожие планировки
+      </a>
+      <button class="btn btn--icon fav__x" type="button" aria-label="Убрать">
+        <Icon name="x" />
+      </button>
+    </li>
+  </template>
+</fav-list>

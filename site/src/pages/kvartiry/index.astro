@@ -1,0 +1,11 @@
+---
+// T15 Каталог /kvartiry/ (§4.1, 20 §20.8): все ЖК sale/built; без query — по 6 дешёвых из каждого ЖК по кругу
+// (D91 п. 4); заход с ?фильтрами — T15q (html.q, выдачу рисует <lot-filter>, 60 §60.8.3).
+import '~/styles/catalog/critical/listing.css';
+import '~/styles/catalog/critical/quiz.css';
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import CatalogPage from '~/components/catalog/CatalogPage.astro';
+import { catalogPage } from '~/components/catalog/page';
+---
+
+<CatalogPage m={catalogPage('T15')} css={catalogCss} />

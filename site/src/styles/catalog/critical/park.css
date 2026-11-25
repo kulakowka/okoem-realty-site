@@ -1,0 +1,190 @@
+/* Критический CSS T26 «Паркинг и кладовые» (20 §20.18, D25; 60 §60.7 — <zone>/critical/<шаблон>.css, инлайн только
+   этой страницы): плиты ЖК — места и кладовые, чип акции, Dz, заявка. Был в catalog.css и грузился на всех T04–T10,
+   T15, T16 (ревью r3 perf P2-3). Плиты стоят в слоте hero и рисуются этим инлайном до site.css и catalog.css: здесь —
+   всё, что их раскладывает (ни один из файлов потом их не сдвигает). */
+@layer reset, tokens, base, layout, components, utilities;
+@layer components {
+  /* первый блок после Text hero — без полного отступа секции: hero уже дал воздух */
+  .park {
+    padding-block-start: var(--space-4);
+  }
+  /* то же, что .cat-sec__h в catalog.css: плиты рисуются до него (слот hero), с его приходом ничего не сдвигается */
+  .park .cat-sec__h {
+    margin: 0 0 var(--space-6);
+  }
+  /* 5 ЖК — плиты стопкой */
+  .park__list {
+    display: grid;
+    gap: var(--gutter);
+    margin: 0 0 var(--space-8);
+    padding: 0;
+    list-style: none;
+  }
+  .park__zk > article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-2);
+    block-size: 100%;
+    padding: var(--space-6);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    box-shadow: inset 0 4px 0 var(--zhk-line);
+  }
+  .park__zk > article > * {
+    margin: 0;
+  }
+  /* имена ЖК и крупные числа — антиквой (30 §30.1 п. 4: «SS4 — имена ЖК, крупные цифры»; ревью r2 design P2-9) */
+  .park__h {
+    font: 400 var(--fs-price) / var(--lh-price) var(--font-serif);
+    letter-spacing: -0.005em;
+  }
+  .park__h a {
+    color: inherit;
+    text-decoration: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .park__h a:hover {
+      text-decoration: underline;
+    }
+  }
+  .park__big {
+    font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    font-variant-numeric: lining-nums;
+  }
+  /* < 600 число — своей строкой над подписью («290» / «из 490 в продаже»), заголовки не крупнее H1: LCP-узел на
+     320–375 — H1, а не число первой плиты (D113, ревью r2 spec P2-7) */
+  @media (width < 37.5em) {
+    .park__big {
+      display: block;
+    }
+    .park__h {
+      font-size: 1.25rem;
+      line-height: 1.5rem;
+    }
+    .park .cat-sec__h {
+      margin-block-end: var(--space-4);
+      font: 600 1rem/1.5rem var(--font-sans);
+    }
+  }
+  .park__when {
+    color: var(--color-text-muted);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .park__dl {
+    display: grid;
+    gap: var(--space-4);
+    margin-block: var(--space-2);
+  }
+  .park__i {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--chalk-200);
+  }
+  .park__i dt {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-text-muted);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+  }
+  .park__i dt svg {
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--zhk-fg);
+  }
+  .park__i dd {
+    margin: 0;
+  }
+  .park__p {
+    white-space: normal;
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .park__soon {
+    font: 400 1rem/1.5rem var(--font-sans);
+  }
+  /* чип акции — Badge promo (30 §30.7.4): ссылка на правила; переносится на 320; цель касания 48 (D102: 24 + 2 × 12) */
+  .park__zk .park__offer {
+    position: relative;
+    justify-self: start;
+    max-inline-size: 100%;
+    white-space: normal;
+    text-decoration: none;
+  }
+  .park__zk .park__offer::before {
+    content: '';
+    position: absolute;
+    inset: -12px 0;
+  }
+  .park__offer-i {
+    padding-block-start: var(--space-2);
+  }
+  .park__zk .park__cta {
+    justify-self: start;
+    margin-block-start: var(--space-2);
+  }
+  /* ≥ 37.5em места и кладовые — в две колонки */
+  @media (width >= 37.5em) {
+    .park__dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+  }
+  /* 64–100em: имя и срок · [Получить список] — первой строкой, места и кладовые — во всю ширину плиты (в строку они
+     сжимались до 201 px: «290 из 490 в / продаже», бейдж в две строки — ревью r3 design P2-4); Dz — под ними */
+  @media (width >= 64em) {
+    .park__zk > article {
+      grid-template:
+        'h cta' auto
+        'w cta' auto
+        'dl dl' auto
+        'dz dz' auto / minmax(0, 1fr) auto;
+      column-gap: var(--space-7);
+      align-items: start;
+    }
+    .park__zk .park__h {
+      grid-area: h;
+    }
+    .park__zk .park__when {
+      grid-area: w;
+      align-self: start;
+    }
+    .park__zk :is(.park__dl, .park__soon) {
+      grid-area: dl;
+      margin-block: var(--space-2) 0;
+    }
+    .park__zk > article > .park__cta {
+      grid-area: cta;
+      place-self: start end;
+      margin: 0;
+    }
+    .park__zk > article > [data-disclaimer] {
+      grid-area: dz;
+      padding-block-start: var(--space-3);
+    }
+  }
+  /* ≥ 100em — строка: ЖК и срок · места · кладовые · заявка, Dz — под ней во всю ширину */
+  @media (width >= 100em) {
+    .park__zk > article {
+      grid-template:
+        'h dl cta' auto
+        'w dl cta' 1fr
+        'dz dz dz' auto / minmax(0, 4fr) minmax(0, 7fr) 10rem;
+    }
+    .park__zk :is(.park__dl, .park__soon) {
+      margin: 0;
+    }
+    .park__i {
+      padding-block-start: 0;
+      border: 0;
+    }
+  }
+  @media print {
+    .park__cta {
+      display: none;
+    }
+  }
+}

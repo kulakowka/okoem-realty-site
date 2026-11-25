@@ -1,0 +1,78 @@
+---
+// Витрина зоны catalog (только `astro dev`, /dev/catalog/; 30 §30.20 п. 4): LotCard × row · tile · compact ×
+// (квартира, евро, ТХ, зеркальная, акция, бронь), фильтр шахматки ChessFilter (mode="chess") над тестовой таблицей и
+// T05t «Таунхаусы ЖК» по правилу (≥ 3 ТХ в продаже; в MVP 0 страниц) — hero и малый остаток модели выборщика.
+import '~/styles/catalog/critical/listing.css';
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import LotCard from '~/components/catalog/LotCard.astro';
+import ChessFilter from '~/components/catalog/ChessFilter.astro';
+import CatalogHero from '~/components/catalog/CatalogHero.astro';
+import SmallList from '~/components/catalog/SmallList.astro';
+import { catalogPage } from '~/components/catalog/page';
+import { meta } from '~/lib/seo';
+import { lotsOf, lotView } from '~/lib/catalog/indexes';
+import type { LotView } from '~/types/catalog';
+
+const views = lotsOf({ scope: 'pages' }).map((u) => lotView(u));
+const pick = (label: string, f: (v: LotView) => boolean) => {
+  const v = views.find(f);
+  if (!v) throw new Error(`витрина catalog: нет лота «${label}»`);
+  return { label, v };
+};
+const cases = [
+  pick('Квартира', (v) => v.kind === 'apartment' && !v.euro && !v.studio && v.status === 'free' && !v.promo),
+  pick('Евроформат', (v) => v.euro && v.status === 'free'),
+  pick('Таунхаус', (v) => v.kind === 'townhouse'),
+  pick('Зеркальная', (v) => v.plan.mirrored && v.status === 'free'),
+  pick('Акция и терраса', (v) => !!v.promo && v.outdoor.some((o) => o.type === 'terrace')),
+  pick('Бронь', (v) => v.status === 'reserved'),
+];
+const chess = views.filter((v) => v.zhk.id === 'tz' && v.building.n === 4).slice(0, 24);
+const t05t = catalogPage('T05', { zhk: 'sg', facet: 'taunhausy' });
+const t05tH1 = meta('T05t', { label: 'Таунхаусы', zhk: { name: 'Сосновая гряда' } }).h1;
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" title="Витрина catalog | Окоём" description="Витрина зоны catalog: карточки лота в трёх вариантах и фильтр шахматки." />
+  <div class="cat-hero container" slot="hero">
+    <h1>Витрина catalog</h1>
+  </div>
+  <link rel="stylesheet" href={catalogCss} />
+  {(['tile', 'row', 'compact'] as const).map((variant) => (
+    <section class="section container">
+      <h2>LotCard {variant}</h2>
+      <div class="cat-list">
+        <ul class="cat-results" role="list">
+          {cases.map((c) => (
+            <li class="cat-results__li">
+              <p>{c.label}</p>
+              <LotCard lot={c.v} variant={variant} showZhk={variant !== 'row'} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  ))}
+  <section class="section container">
+    <h2>ChessFilter (корпус 4 «Тихого затона»)</h2>
+    <ChessFilter zhk="tz" korpus={4} />
+    <table>
+      <tbody>
+        <tr>
+          {chess.map((v) => (
+            <td data-lot={v.id}>
+              <a href={v.url}>{v.number}</a>
+            </td>
+          ))}
+        </tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="section">
+    <h2 class="container">T05t {t05t.path} (правило, MVP — 0 страниц)</h2>
+    <CatalogHero m={t05t} h1={t05tH1} crumbs={[{ label: 'Главная', href: '/' }, { label: 'Таунхаусы' }]} />
+    {t05t.small && <SmallList groups={t05t.small} />}
+  </section>
+</Base>

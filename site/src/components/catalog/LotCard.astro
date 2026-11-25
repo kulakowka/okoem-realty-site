@@ -1,23 +1,14 @@
 ---
-// TODO(catalog): заглушка LotCard (§7.3 Г, 30 §30.9.2) — row 328 × 136 (только ♡), tile 270–310 × ≈ 400 (♡ ⇄),
-// compact 240 (без ₽/м² и HorizonMeter); слоты data-slot = lotSlots(), клон <template id="tpl-lot-{variant}">,
-// бейджей ≤ 2, Dz — у контейнера выдачи. Здесь — минимальная разметка с контрактными пропсами, чтобы lot и complex
-// собирались до сдачи catalog.
+// LotCard (§7.3 Г, 30 §30.9.2): row 328 × ≥ 136 (только ♡) · tile 270–310 × ≈ 400 (♡ ⇄, «Рассчитать платёж») ·
+// compact 240 (без ₽/м² и HorizonMeter, ♡). Слоты data-slot = lotSlots(), бейджей ≤ 2 (badgesFor), корень — zhk--{id},
+// цена — [data-price][data-queue]; Dz — у контейнера (D89 п. 7). Клиент клонирует <template id="tpl-lot-tile">
+// (LotFilter.astro, FavList.astro) — та же разметка LotCardView.
 import type { LotCardProps } from '~/types/contracts';
-import { rub } from '~/lib/format';
+import { cardOf } from './card';
+import LotCardView from './LotCardView.astro';
 
 type Props = LotCardProps;
 const { lot, variant, showZhk = false, hLevel = 3 } = Astro.props;
-const H = `h${hLevel}` as const;
 ---
 
-<article class:list={['lot-card', `lot-card--${variant}`, `zhk--${lot.zhk.id}`]} data-lot={lot.id} data-queue={lot.queue.id}>
-  <H>
-    <a href={lot.url}>{lot.titleShort}</a>
-  </H>
-  {showZhk && <p>ЖК «{lot.zhk.name}»</p>}
-  <p>
-    {lot.floor}-й этаж · корпус {lot.building.n}
-  </p>
-  <p data-price>{rub(lot.price)}</p>
-</article>
+<LotCardView card={cardOf(lot)} variant={variant} showZhk={showZhk} hLevel={hLevel} />

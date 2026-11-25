@@ -1,0 +1,598 @@
+/* Критический CSS T29 «Избранное» и «Сравнение» (20 §20.21, 30 §30.9.3; 60 §60.7 — <zone>/critical/<шаблон>.css,
+   инлайн только этих двух страниц): список, строки «больше не продаётся», таблица сравнения. Был в catalog.css и
+   грузился на всех T04–T10, T15, T16 (ревью r3 perf P2-3). Инлайн стоит в каскаде раньше site.css и catalog.css: где
+   элемент несёт и класс кита слоя components (.status), селектор на класс специфичнее, иначе кит перебил бы его. */
+@layer reset, tokens, base, layout, components, utilities;
+@layer components {
+  @media (hover: hover) and (pointer: fine) {
+    .fav-tab:not([aria-current]):hover {
+      color: var(--ink-900);
+    }
+  }
+  .fav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-6);
+    padding-block: var(--space-2) var(--space-11);
+  }
+  /* место под список — до низа экрана (hero T29 выше 10rem на любой ширине): футер ниже 1Э во всех состояниях, и
+     таблица или карточки из localStorage его не выталкивают — сдвиг вне вьюпорта в CLS не идёт (ревью r1 perf P0-2) */
+  .js .fav {
+    min-block-size: calc(100svh - 10rem);
+  }
+  .fav__nojs {
+    margin: 0;
+  }
+  .js .fav__nojs,
+  .fav__legal,
+  .fav .fav__shared,
+  .fav__tools,
+  .fav__box,
+  .cmp__box,
+  .fav__gone,
+  .fav__empty,
+  .fav__nostore,
+  .fav .fav__error,
+  .fav__cta,
+  .fav__skel,
+  .cmp__pick,
+  .cmp__hint {
+    display: none;
+  }
+  .fav--list :is(.fav__box, .cmp__box),
+  .fav--wait :is(.fav__box, .cmp__box) {
+    display: block;
+  }
+  .fav--list :is(.fav__tools, .fav__cta),
+  .fav--shared .fav__shared,
+  .fav--error .fav__error {
+    display: flex;
+  }
+  .fav--list .fav__legal,
+  .fav--list .fav__gone:not(:empty),
+  .fav--wait .fav__skel,
+  .fav--empty .fav__empty,
+  .fav--nostore .fav__nostore,
+  .cmp--pick .cmp__pick {
+    display: grid;
+  }
+  .cmp--one .cmp__hint {
+    display: block;
+  }
+  /* инструменты — одной строкой (ревью r1 design P2-18): < 37.5em «Отправить» и «Распечатать» — иконками 44 */
+  .fav__tools {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+  }
+  @media (width < 37.5em) {
+    .fav__tools {
+      flex-wrap: nowrap;
+      gap: var(--space-2);
+    }
+    .fav__tools .fav__tool {
+      flex: none;
+      inline-size: var(--control-tap);
+      min-block-size: var(--control-tap);
+      padding: 0;
+      justify-content: center;
+    }
+    .fav__tool-t {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .fav__tools .fav__cmp {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
+  }
+  /* 320: «Сравнить выбранные · 2» — во всю строку, «Отправить» и «Распечатать» — под ней (ревью r3 design P2-7) */
+  @media (width < 24.375em) {
+    .fav__tools {
+      flex-wrap: wrap;
+    }
+    .fav__tools .fav__cmp {
+      flex-basis: 100%;
+    }
+  }
+  /* Dz списка — не шире Dp hero (≈ 600 px): площадь Dz, который появляется с JS, не больше Dp — LCP-узел T29 не
+     зависит от JS и на 1 350 (ревью r3 perf P2-2) */
+  .fav__legal {
+    gap: var(--space-2);
+    max-inline-size: 36rem;
+  }
+  /* Dz — первым блоком острова, вплотную за Dp hero (70 §70.2.3 «рядом, подряд»): поле — как между Dz и Dp в hero */
+  .fav > .fav__legal {
+    margin-block-start: calc(-1 * var(--space-4));
+  }
+  .fav--list .fav__legal {
+    display: grid;
+  }
+  .fav__tools svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  .fav__cmp-n:empty {
+    display: none;
+  }
+  .fav .fav__shared p {
+    flex: 1 1 16rem;
+  }
+  .fav__box {
+    padding: 0;
+  }
+  .fav__skel {
+    gap: var(--gutter);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  }
+  .fav__skel > span {
+    block-size: 136px;
+  }
+  /* скелетон — по виду списка: строки 180 (≥ 64em — в две колонки); сравнение — колонки таблицы */
+  @media (width >= 37.5em) {
+    .fav__skel > span {
+      block-size: 180px;
+    }
+    .cmp .fav__skel > span {
+      block-size: 400px;
+    }
+    .fav__box .fav__skel {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (width >= 64em) {
+    .fav__box .fav__skel {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  /* ≥ 600 избранное — список строками (план 168 × 147 слева, текст справа; ≥ 64em — две колонки): сохранённое
+     читается списком, а не витриной, и план карточки клиента (≈ 20 тыс. px²) меньше Dp hero — LCP-узел не зависит от
+     JS (ревью r2 perf P1-2). < 600 — та же строка выдачи (выше) */
+  @media (width >= 37.5em) {
+    .fav__list.cat-results {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .fav__list .lot-card--tile {
+      grid-template-columns: 168px minmax(0, 1fr);
+      column-gap: var(--space-5);
+    }
+    .fav__list .lot-card--tile > :not(.lot-card__plan, .lot-card__act) {
+      grid-column: 2;
+    }
+    .fav__list .lot-card--tile .lot-card__plan {
+      grid-row: 1 / span 9;
+      inline-size: 168px;
+      block-size: 147px;
+      margin: 0;
+      padding: var(--space-2);
+      object-position: center;
+    }
+    .fav__list .lot-card--tile .lot-card__h {
+      padding-inline-end: 52px;
+    }
+    .fav__list .lot-card--tile .lot-card__badges {
+      position: static;
+      order: 1;
+      max-inline-size: none;
+      margin-block: var(--space-2) 0;
+    }
+    .fav__list .lot-card--tile :is(.lot-card__place, .lot-card__view, .lot-card__keys, .lot-card__calc) {
+      order: 2;
+    }
+  }
+  @media (width >= 64em) {
+    .fav__list.cat-results {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  /* карточка + строка «Свободна · [Сравнить]»: ⇄ карточки здесь не нужен — отметка «Сравнить» под ней */
+  .fav__i {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: var(--space-2);
+  }
+  .fav__list .lot-card__cmp {
+    display: none;
+  }
+  .fav__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .fav__st {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--status-ok-fg);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+  }
+  .fav__st::before {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .fav__st:empty {
+    display: none;
+  }
+  .fav__foot .fav__pick[aria-pressed='true'] {
+    border-color: var(--ink-900);
+    background: var(--ink-900);
+    color: var(--chalk-0);
+  }
+  .fav__gone {
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fav__g {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .fav__g p {
+    margin: 0;
+  }
+  .fav__g-a {
+    grid-row: 2;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-tap-min);
+    color: var(--color-link);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+  }
+  .fav__g .fav__x {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+  .fav__empty,
+  .fav__nostore {
+    justify-items: start;
+    gap: var(--space-4);
+    max-inline-size: 36rem;
+    padding-block: var(--space-6);
+  }
+  .fav__empty > svg,
+  .fav__nostore > svg {
+    inline-size: 64px;
+    block-size: 64px;
+    padding: var(--space-4);
+    border-radius: 50%;
+    background: var(--pine-50);
+    color: var(--pine-700);
+  }
+  /* основной кегль и мера 26rem: абзац «Пусто» появляется после острова — он меньше Dp hero и не становится LCP-узлом
+     (ревью r1 perf P0-3) */
+  .fav__empty p,
+  .fav__nostore p {
+    max-inline-size: 26rem;
+    margin: 0;
+    font: 400 var(--fs-body) / var(--lh-body) var(--font-sans);
+    text-wrap: pretty;
+  }
+  .fav__empty p + p,
+  .fav__nostore p + p {
+    margin-block-start: calc(-1 * var(--space-3));
+    color: var(--color-text-muted);
+  }
+  .fav__picks {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-start: var(--space-4);
+  }
+  .fav__picks-h {
+    margin: 0;
+    font: 600 1rem/1.5rem var(--font-sans);
+  }
+  .fav__heart {
+    display: inline-block;
+    inline-size: 0.9em;
+    block-size: 0.9em;
+    vertical-align: -0.08em;
+    color: var(--pine-700);
+  }
+  .fav__cta {
+    padding-block-start: var(--space-2);
+  }
+  .fav__cta .fav__cta-b {
+    text-wrap: balance;
+  }
+  @media (width < 37.5em) {
+    .fav__cta .fav__cta-b {
+      inline-size: 100%;
+      white-space: normal;
+    }
+  }
+  /* 320: «Записаться на показ этих квартир» — одной строкой (ревью r1 design P2-11) */
+  @media (width < 24.375em) {
+    .fav__cta .fav__cta-b {
+      padding-inline: var(--space-3);
+      font-size: 0.9375rem;
+    }
+  }
+
+  /* Сравнение (30 §30.9.3): признаки 200 (sticky при прокрутке вбок), колонки поровну, ширина — по числу квартир
+     (2 квартиры не растягиваются на 1 280); «Только различия» — pine-50 + 600; ≥ 64em шапка липнет под шапкой сайта */
+  .cmp__pick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin-block-end: var(--space-4);
+  }
+  .cmp__hint {
+    margin: 0 0 var(--space-4);
+    color: var(--color-text-muted);
+  }
+  /* переключатель «Только различия»: дорожка 44 × 24, ручка 18 */
+  .cmp__diff input {
+    appearance: none;
+    position: relative;
+    flex: none;
+    inline-size: 44px;
+    block-size: 24px;
+    margin: 0;
+    border-radius: var(--r-pill);
+    background: var(--stone-600);
+    cursor: pointer;
+    transition: background-color var(--dur-1) var(--ease-out);
+  }
+  .cmp__diff input::before {
+    content: '';
+    position: absolute;
+    inset: 3px auto auto 3px;
+    inline-size: 18px;
+    block-size: 18px;
+    border-radius: 50%;
+    background: var(--chalk-0);
+  }
+  .cmp__diff input:checked {
+    background: var(--pine-700);
+  }
+  .cmp__diff input:checked::before {
+    translate: 20px 0;
+  }
+  /* сдвиг ручки — только в no-preference (40 §40.12 [motion-css]); цвет дорожки — везде */
+  @media (prefers-reduced-motion: no-preference) {
+    .cmp__diff input::before {
+      transition: translate var(--dur-2) var(--ease-out);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cmp__diff input {
+      transition: none;
+    }
+  }
+  .cmp__t {
+    inline-size: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .cmp__t--1 {
+    max-inline-size: calc(200px + 22rem);
+  }
+  .cmp__t--2 {
+    max-inline-size: calc(200px + 2 * 20rem);
+  }
+  .cmp__t--3 {
+    max-inline-size: calc(200px + 3 * 18rem);
+  }
+  .cmp__t :is(th, td) {
+    padding: var(--space-3);
+    border-block-end: 1px solid var(--chalk-300);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: break-word;
+    hyphens: manual; /* auto рвал «оп-ция», «солн-ца» на 320 (ревью r1 design P2-6) */
+  }
+  .cmp__t tbody th {
+    padding-inline-start: 0;
+    color: var(--color-text-muted);
+    font-weight: 500;
+  }
+  .cmp__t tbody td {
+    color: var(--ink-900);
+  }
+  .cmp__corner {
+    inline-size: 200px;
+  }
+  .cmp__t thead :is(th, td) {
+    padding-block: 0 var(--space-4);
+    background: var(--color-bg);
+  }
+  .cmp__h {
+    position: relative;
+  }
+  .cmp__plan {
+    display: block;
+    inline-size: min(96px, 100%);
+    block-size: auto;
+    aspect-ratio: 8 / 7;
+    margin-block-end: var(--space-3);
+    padding: var(--space-1);
+    object-fit: contain;
+    border-radius: var(--r-control);
+    background: var(--chalk-0);
+  }
+  .cmp__a {
+    display: block;
+    min-block-size: var(--control-tap-min);
+    padding-inline-end: var(--space-2);
+    color: var(--ink-900);
+    font: 500 1rem/1.375rem var(--font-sans);
+    text-decoration: none;
+    text-wrap: balance;
+  }
+  .cmp__price {
+    margin: var(--space-1) 0 0;
+    font: 600 1.125rem/1.5rem var(--font-sans);
+  }
+  .cmp__h .cmp__x {
+    position: absolute;
+    inset: calc(-1 * var(--space-2)) 0 auto auto;
+  }
+  .cmp--diff .cmp__r--same {
+    display: none;
+  }
+  /* Различия (30 §30.9.3): в обычном виде подпись строки с различием выделена (pine-50 + 600) — видно, где смотреть;
+     «Только различия» прячет одинаковые строки, и выделение снимается: различаются все оставшиеся (ревью r3 design
+     P2-8). Одна квартира — сравнивать не с чем, выделения нет */
+  .cmp:not(.cmp--diff, .cmp--one) .cmp__r:not(.cmp__r--same) > th {
+    background: var(--pine-50);
+    color: var(--ink-900);
+    font-weight: 600;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .cmp__a:hover {
+      text-decoration: underline;
+    }
+    .cmp__t tbody tr:hover > * {
+      background: var(--chalk-50);
+    }
+  }
+  /* 37.5–64em: 3–4 колонки не сжимаются — прокрутка вбок, признак липнет слева */
+  @media (width >= 37.5em) and (width < 64em) {
+    .cmp__wrap {
+      position: relative;
+      overflow-x: auto;
+    }
+    .cmp__t {
+      min-inline-size: calc(200px + 4 * 11rem);
+    }
+    .cmp__t:is(.cmp__t--1, .cmp__t--2) {
+      min-inline-size: 0;
+    }
+    /* липнет только там, где есть прокрутка вбок (3–4 колонки); 1–2 колонки помещаются — им незачем */
+    .cmp__t:where(:not(.cmp__t--1, .cmp__t--2)) :is(tbody th, .cmp__corner) {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: var(--color-bg);
+    }
+  }
+  @media (width >= 64em) {
+    .cmp__t thead :is(th, td) {
+      position: sticky;
+      inset-block-start: var(--header-h);
+      z-index: var(--z-sticky);
+    }
+  }
+  /* < 37.5em — две колонки, признак строкой над значениями (роли таблицы ставит движок) */
+  @media (width < 37.5em) {
+    .cmp__t,
+    .cmp__t :is(thead, tbody) {
+      display: block;
+    }
+    .cmp__t tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-1) var(--space-4);
+      padding-block: var(--space-3);
+      border-block-end: 1px solid var(--chalk-300);
+    }
+    .cmp__t :is(th, td),
+    .cmp__t thead :is(th, td) {
+      padding: 0;
+      border: 0;
+    }
+    .cmp__corner {
+      display: none;
+    }
+    .cmp__t thead tr {
+      padding-block: 0 var(--space-4);
+    }
+    /* подпись строки — 500 13/16 stone-700 строчными: капс по 30 §30.4.3 — только eyebrow, бейджи и метка ИИ (ревью
+       r2 design P2-6) */
+    .cmp__t tbody th {
+      grid-column: 1 / -1;
+      color: var(--stone-700);
+      font: 500 0.8125rem/1rem var(--font-sans);
+    }
+    .cmp__t tbody td {
+      font-size: 0.9375rem;
+      line-height: 1.375rem;
+    }
+    .cmp__a {
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+    .cmp__price {
+      font-size: 1rem;
+    }
+    /* подложка подписи выступает только влево: справа — край таблицы, иначе обёртка прокручивалась на 8 px и становилась
+       лишней остановкой Tab под баром (e2e keyboard r3) */
+    .cmp:not(.cmp--diff, .cmp--one) .cmp__r:not(.cmp__r--same) > th {
+      margin-inline-start: calc(-1 * var(--space-2));
+      padding-inline: var(--space-2);
+      border-radius: var(--r-control);
+    }
+    /* шапка двух колонок липнет под шапкой сайта: 17 строк не теряют, чья колонка (её высота — --sticky-extra) */
+    .cmp__t thead {
+      position: sticky;
+      inset-block-start: var(--header-h);
+      z-index: var(--z-sticky);
+      background: var(--color-bg);
+    }
+    .cmp__t thead .cmp__plan {
+      inline-size: 56px;
+      margin-block-end: var(--space-2);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .fav__foot .fav__pick[aria-pressed='true'] {
+      forced-color-adjust: none;
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
+    .fav-tab[aria-current] {
+      box-shadow: none;
+      border-block-end: 2px solid Highlight;
+    }
+    .cmp__diff input {
+      forced-color-adjust: none;
+      border: 1px solid CanvasText;
+      background: Canvas;
+    }
+    .cmp__diff input::before {
+      background: CanvasText;
+    }
+    .cmp__diff input:checked {
+      border-color: Highlight;
+      background: Highlight;
+    }
+    .cmp__diff input:checked::before {
+      background: HighlightText;
+    }
+    .cmp:not(.cmp--diff, .cmp--one) .cmp__r:not(.cmp__r--same) > th {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+  @media print {
+    :is(.fav__tools, .fav__cta, .fav__shared, .fav-tabs, .cmp__pick, .cmp__x, .fav__x, .fav__pick) {
+      display: none;
+    }
+    .cmp__t thead :is(th, td) {
+      position: static;
+    }
+  }
+}

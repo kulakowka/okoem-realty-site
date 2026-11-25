@@ -1,2 +1,1179 @@
-/* catalog (§7.2): выдача, LotCard, фильтры, избранное, сравнение, коммерция, паркинг — вход catalog.css.
-   TODO(catalog): стили зоны. */
+/* catalog (§7.2): выдача, LotCard, фильтры (вход catalog.css, ≤ 8 КБ br вместе с lot и plans, D76). Классы — префиксы
+   зоны (lot-card, cat, flt); классы core (chip, btn, field, sheet, status) задают вид в разметке, здесь — только свои.
+   Сетка выдачи — по вьюпорту (30 §30.5.1, 20 §20.8.4): < 600 — строки, 2 / 3 / 4 колонки — 600 / 1024 / 1280. Не
+   container query: em условия считается от кегля контейнера (--fs-body), а поля страницы растут скачком на 600 —
+   ширину контейнера ни один порог не переводит в «вьюпорт ≥ 600» (ревью r1 design P1-1). */
+@layer components {
+  /* ── Выдача (20 §20.8.4): container cards; SSR-карточки не анимируются, клиентские — fade (40 §40.7.1) ── */
+  .cat-list {
+    padding-block-end: var(--space-10);
+  }
+  .cat-results {
+    display: grid;
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cat-results__li {
+    min-inline-size: 0;
+  }
+  /* ниже 1Э — content-visibility (20 §20.8.4): стиль и раскладка невидимых карточек не считаются — showModal шторки
+     пересчитывает 726 элементов вместо 1 269 (LoAF ≤ 50, ревью r1 perf P0-5). Заглушка = настоящая высота: строка < 600
+     — ровно 148 (min-block-size ниже), плитка — по замеру; после первого показа — запомненная (auto). Так прыжок к «Ещё»
+     не двигает кнопку между pointerdown и click (ревью r1 perf P2-1 прошлого раунда). Плитки ≥ 600 — с 25-й ячейки:
+     у них высота от ширины колонки, а первая страница и так в пределах пары экранов */
+  @media (width < 37.5em) {
+    .cat-results__li:nth-child(n + 5):not(.fav__i) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 160px;
+    }
+  }
+  /* < 390 строка чаще в две строки названия и с бейджем под ценой: 168–200 (ревью r2 perf P2-1) */
+  @media (width < 24.375em) {
+    .cat-results__li:nth-child(n + 5):not(.fav__i) {
+      contain-intrinsic-size: auto 176px;
+    }
+  }
+  @media (width >= 37.5em) {
+    .cat-results__li:nth-child(n + 25):not(.fav__i) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 490px;
+    }
+  }
+  /* < 600 — плитка выдачи встаёт строкой (30 §30.9.2 row): план 112 × 98 (< 390 — 88 × 77), только ♡, бейдж ≤ 1 */
+  @media (width < 37.5em) {
+    /* содержимое — по центру строки: при 103 px текста в карточке 148 поля 12 и 33 давали «тяжёлый низ» (ревью final
+       design P2-3) */
+    .cat-results .lot-card--tile {
+      grid-template-columns: 112px minmax(0, 1fr);
+      align-content: center;
+      column-gap: var(--space-3);
+      min-block-size: 148px;
+      padding: var(--space-3);
+    }
+    .cat-results .lot-card--tile > :not(.lot-card__plan, .lot-card__badges, .lot-card__act) {
+      grid-column: 2;
+    }
+    .cat-results .lot-card--tile .lot-card__plan {
+      grid-row: 1 / span 6;
+      inline-size: 112px;
+      block-size: 98px;
+      margin: 0;
+      padding: var(--space-2);
+      object-position: center;
+    }
+    .cat-results .lot-card--tile .lot-card__h {
+      margin-block-end: var(--space-1);
+      font: 600 1rem/1.25rem var(--font-sans);
+      text-wrap: balance;
+    }
+    /* место под ♡ — распоркой в первой строке, а не полем всего заголовка: на 320 «2-комнатная (евро-3) · 75,9 м²»
+       укладывается в две строки (§30.9.2; было три, ревью r3 design P2-2). Иконка ♡ (у угла карточки) — на высоте
+       первой строки; её поле касания 48 (кнопка) шире распорки, но над текстом второй строки только прозрачный край */
+    .cat-results .lot-card--tile .lot-card__h::before {
+      content: '';
+      float: inline-end;
+      inline-size: 32px;
+      block-size: 1.25rem;
+    }
+    .cat-results .lot-card--tile .lot-card__t,
+    .cat-results .lot-card--tile :is(.lot-card__ppm, .lot-card__calc, .lot-card__cmp) {
+      display: none;
+    }
+    .cat-results .lot-card--tile .lot-card__ts {
+      display: inline;
+    }
+    .cat-results .lot-card--tile .lot-card__place--tile {
+      display: none;
+    }
+    .cat-results .lot-card--tile .lot-card__place--row {
+      display: block;
+    }
+    .cat-results .lot-card--tile .lot-card__price {
+      font: 600 1.125rem/1.5rem var(--font-sans);
+    }
+    /* order 2 — после бейджа (он под ценой, ниже) */
+    .cat-results .lot-card--tile :is(.lot-card__place, .lot-card__keys, .lot-card__view) {
+      order: 2;
+      margin: 0;
+      line-height: 1.125rem;
+      text-wrap: balance;
+    }
+    .cat-results .lot-card--tile .lot-card__fav {
+      inset: var(--space-1) var(--space-1) auto auto;
+      border-color: transparent;
+    }
+    /* бейдж — строкой под ценой в колонке текста, а не поверх плана: «−5 % · до 01.03.2027» (146 px) шире плана и
+       закрывал название (ревью r2 design P1-1). order — только вид: в DOM он до заголовка, как у плитки */
+    .cat-results .lot-card--tile .lot-card__badges {
+      position: static;
+      order: 1;
+      max-inline-size: none;
+      margin-block: var(--space-1) var(--space-1);
+    }
+    .cat-results .lot-card--tile .lot-card__badges > * + * {
+      display: none;
+    }
+  }
+  @media (width < 24.375em) {
+    .cat-results .lot-card--tile {
+      grid-template-columns: 88px minmax(0, 1fr);
+    }
+    /* < 390 вторая строка заголовка доходит до края колонки — под ♡ (нажатое — тёмный круг 40 px у угла, ревью final
+       design P2-2). Распорка на две строки дала бы три строки заголовка; вместо неё ♡ 36 (цель 44 — полем ::before) у
+       самого угла и заголовок на 4 px ниже: круг кончается выше букв второй строки */
+    .cat-results .lot-card--tile .lot-card__fav {
+      inset: 2px 2px auto auto;
+      inline-size: 36px;
+      block-size: 36px;
+    }
+    .cat-results .lot-card--tile .lot-card__h {
+      margin-block-start: 4px;
+    }
+    .cat-results .lot-card--tile .lot-card__plan {
+      inline-size: 88px;
+      block-size: 77px;
+    }
+  }
+  @media (width >= 37.5em) {
+    .cat-results {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64em) {
+    .cat-results {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 80em) {
+    .cat-results {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  /* смешанная выдача (T15, T16): чей лот — маркер под-темы ЖК у строки места и тон бокса плана (ревью r1 design P2-21) */
+  .cat-results--zk .lot-card__plan {
+    background: var(--zhk-tint);
+  }
+  /* имя ЖК — антиквой (30 §30.1 п. 4: «Антиква — витрина: имена ЖК»), строка места крупнее строки вида и срока
+     (ревью r1 design P2-13) */
+  .cat-results--zk .lot-card__place {
+    font: 400 0.9375rem/1.375rem var(--font-serif);
+    letter-spacing: 0.01em;
+  }
+  .cat-results--zk .lot-card__place::before {
+    content: '';
+    display: inline-block;
+    inline-size: 8px;
+    block-size: 8px;
+    margin-inline-end: 6px;
+    border-radius: 50%;
+    background: var(--zhk-fg);
+    vertical-align: 0.05em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* только новые карточки клиента по вводу (.is-in): SSR-карточки и перерисовка без ввода (заход с «?», возврат) —
+       без анимации, в 1Э без ввода анимаций нет (D98 п. 4, [motion-1e]); «Ещё» не перезапускает fade у прежних */
+    .cat-results > .is-in {
+      animation: cat-fade var(--dur-2) var(--ease-out) both;
+    }
+  }
+  /* Заход с ?фильтрами (T15q, 60 §60.8.3): место держит SSR, выдачу показывает движок; аварийно — через 2,5 с.
+     Скрыта вся обёртка выдачи (список, «Ещё», «Пусто»): ряд «Применённые» над ней появляется с рендером, и сдвиг
+     невидимого блока не идёт в CLS */
+  html.q .cat-list {
+    visibility: hidden;
+    animation: cat-q-show 0s calc(var(--dur-5) * 25 / 6) forwards;
+  }
+  .cat-results.is-wait .lot-card {
+    background: var(--chalk-100);
+  }
+
+  /* 9-я ячейка T15, T16 — квиз (30 §30.9.2): тёмная плитка бокса карточки */
+  .cat-quiz {
+    display: grid;
+    align-content: end;
+    justify-items: start;
+    gap: var(--space-3);
+    min-block-size: 100%;
+    padding: var(--space-6);
+    border-radius: var(--r-card);
+  }
+  .cat-quiz h3 {
+    margin: 0;
+    color: inherit;
+    font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+  }
+  .cat-quiz p {
+    margin: 0 0 var(--space-2);
+    color: var(--night-muted);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+
+  /* «Пусто» (20 §20.8.4): кит core .empty + ослабления «Убрать «до 20 млн ₽» → 36» */
+  .cat-empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+    padding-block: var(--space-7);
+  }
+  .cat-empty[hidden],
+  .cat-more[hidden] {
+    display: none;
+  }
+  .cat-empty > svg {
+    inline-size: 40px;
+    block-size: 40px;
+    color: var(--stone-700);
+  }
+  .cat-empty__h {
+    margin: 0;
+  }
+  .cat-empty__hint,
+  .cat-empty__none {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+  /* подсказка «Пусто» — по ослаблениям (render.ts их пишет в список): есть — «Уберите один из фильтров:», нет —
+     «Сбросьте фильтры или оставьте заявку…»; текст — SSR, движок строк не держит */
+  .cat-empty__relax:empty,
+  .cat-empty:has(.cat-empty__relax:empty) .cat-empty__hint,
+  .cat-empty:has(.cat-empty__relax:not(:empty)) .cat-empty__none {
+    display: none;
+  }
+  .cat-empty__quiz {
+    justify-self: stretch;
+    max-inline-size: 36rem;
+    min-block-size: 0;
+  }
+  .cat-empty__relax,
+  .cat-empty__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cat-more {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-3);
+    padding-block-start: var(--space-8);
+  }
+  .cat-more__n {
+    margin: 0;
+    color: var(--color-text-muted);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+
+  /* ── Полоса фильтров (20 §20.8.1, D91 п. 4): < 64em — 2–3 кнопки, ≥ 64em — + площадь, срок, вид, «Все» ── */
+  .flt-bar {
+    padding-block: var(--space-1) var(--space-2);
+  }
+  .flt-bar__row {
+    display: flex;
+    gap: var(--space-2);
+    margin: -8px;
+    padding: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .flt-bar__btn {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    min-block-size: var(--control-tap-chip);
+    padding-inline: var(--space-4) var(--space-3);
+    border: 1px solid var(--stone-600);
+    border-radius: var(--r-pill);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+    font: 500 0.875rem/1.25rem var(--font-sans);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-1) var(--ease-out),
+      color var(--dur-1) var(--ease-out);
+  }
+  /* перерисовка без ввода (заход с «?») — инверсия кнопок и чипы «Применённые» без перехода: в 1Э без ввода анимаций
+     нет (D98 п. 4, [motion-1e]) */
+  .flt.is-still :is(.flt-bar__btn, .flt-x) {
+    transition: none;
+  }
+  .flt-bar__btn svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  /* шеврон группы — CSS, а не <svg><use> кита (−2 узла на кнопку, DOM ≤ 1 400, §6.1): «V» 8 × 4 в поле 16, штрих 1,5 —
+     как chevron-down на 16 px */
+  .flt-bar__g::after {
+    flex: none;
+    inline-size: 5.5px;
+    block-size: 5.5px;
+    margin-inline: 5px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    content: '';
+    translate: 0 -1.5px;
+    rotate: 45deg;
+  }
+  /* группа задана (свой фильтр или пресет посадочной) и открытый поповер группы — инверсия (ревью r1 design P2-3, P2-4) */
+  .flt-bar__btn:is(.is-on, [aria-pressed='true'], [aria-expanded='true']) {
+    border-color: var(--ink-900);
+    background: var(--ink-900);
+    color: var(--chalk-0);
+  }
+  .flt-bar__btn[aria-expanded='true']::after {
+    translate: 0 1.5px;
+    rotate: 225deg;
+  }
+  .flt-bar__btn.is-on .flt-bar__n {
+    background: var(--pine-700);
+  }
+  /* счётчик — пузырь в углу: кнопка не меняет ширину, соседи не сдвигаются (CLS заход с ?, T15q) */
+  .flt-bar__n {
+    position: absolute;
+    inset: -4px -4px auto auto;
+    display: grid;
+    place-items: center;
+    min-inline-size: 20px;
+    block-size: 20px;
+    padding-inline: 5px;
+    border-radius: var(--r-pill);
+    background: var(--pine-700);
+    color: var(--chalk-0);
+    font: 600 0.75rem/1 var(--font-sans);
+    box-shadow: 0 0 0 2px var(--color-bg);
+  }
+  .flt-bar__n[hidden] {
+    display: none;
+  }
+  /* 320: «Проект · Комнаты · Цена» — в 288 без обреза края полосы (было 314, ревью r3 design P2-1) */
+  @media (width < 24.375em) {
+    .flt-bar__row {
+      gap: 6px;
+    }
+    .flt-bar__btn {
+      gap: 4px;
+      padding-inline: 12px 8px;
+    }
+  }
+  .flt-bar__btn--wide {
+    display: none;
+  }
+  /* < 64em «Ещё» — Primary бара («Фильтры»), в полосе — только группы; ≥ 64em «Ещё · {n}» — панель 440 */
+  .flt-bar__all {
+    display: none;
+    margin-inline-start: auto;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .flt-bar__btn:not(.is-on, [aria-pressed='true'], [aria-expanded='true']):hover {
+      border-color: var(--ink-900);
+    }
+  }
+  @media (width >= 64em) {
+    .flt-bar {
+      padding-block: var(--space-1) var(--space-2);
+    }
+    .flt-bar__btn--wide {
+      display: inline-flex;
+    }
+    .flt-bar__all {
+      display: inline-flex;
+      padding-inline: var(--space-4);
+    }
+  }
+  .flt-bar__btn[aria-disabled='true'] {
+    border-color: var(--chalk-300);
+    color: var(--stone-700);
+  }
+
+  /* ── Поповер группы ≥ 64em (20 §20.8.2): та же шторка, show() без модальности, под кнопкой полосы ── */
+  .flt {
+    position: relative;
+  }
+  .flt-sheet.flt-sheet--pop {
+    position: absolute;
+    z-index: var(--z-popover);
+    inset: auto;
+    inline-size: min(24rem, 100%);
+    block-size: auto;
+    max-block-size: min(32rem, 70dvh);
+    margin: 0;
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-1);
+    translate: none;
+  }
+  .flt-sheet.flt-sheet--pop :is(.flt-sheet__head, .flt-sheet__foot, .flt-nojs, .flt-error) {
+    display: none;
+  }
+  .flt-sheet.flt-sheet--pop .flt-sheet__body {
+    padding: var(--space-5);
+  }
+  .flt-sheet.flt-sheet--pop .flt-form {
+    gap: 0;
+  }
+
+  /* ── Sticky-сводка ≥ 64em (20 §20.8.1, D102): после ухода полосы, высота 56 — в --sticky-extra ── */
+  .flt-sum {
+    display: none;
+  }
+  @media (width >= 64em) {
+    /* под шапкой и подменю ЖК (T04, T05: всё ниже — на +56, 20 §20.8.1) */
+    .flt-sum {
+      position: fixed;
+      inset: calc(var(--header-h) + var(--subnav-h, 0px)) 0 auto;
+      z-index: var(--z-sticky);
+      display: block;
+      block-size: 56px;
+      border-block-end: 1px solid var(--chalk-300);
+      background: var(--color-bg);
+      translate: 0 -100%;
+      visibility: hidden;
+    }
+    .flt-sum.is-on {
+      translate: none;
+      visibility: visible;
+    }
+    .flt-sum__in {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      block-size: 100%;
+    }
+    .flt-sum__t {
+      margin: 0;
+      overflow: hidden;
+      font: 500 1rem/1.5rem var(--font-sans);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  @media (width >= 64em) and (prefers-reduced-motion: no-preference) {
+    .flt-sum {
+      transition:
+        translate var(--dur-2) var(--ease-out),
+        visibility var(--dur-2) allow-discrete;
+    }
+  }
+
+  /* ── «Найдено {n}» + сортировка, «Применённые», ошибка JSON ── */
+  /* один ряд 44 (20 §20.8.1): «Найдено {n}» не переносится, сортировка отдаёт ширину (select по выбранному пункту) —
+     ряд не шире контейнера ни на одной ширине (ревью r1 P0: 390–412 давали scrollWidth 413). < 600 слово «Найдено» —
+     только для чтения с экрана: «261 квартира» под полосой фильтров читается так же, а самый длинный пункт сортировки
+     («Сначала высокие этажи», 206 px) помещается целиком от 360 (ревью r2 design P2-1); < 390 — сортировка в шторке */
+  .flt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: 68px;
+    padding-block: var(--space-3);
+  }
+  .flt-found {
+    flex: none;
+    margin: 0;
+    font: 600 1rem/1.5rem var(--font-sans);
+    white-space: nowrap;
+    scroll-margin-block-start: calc(var(--header-h) + var(--subnav-h, 0px) + var(--space-4));
+  }
+  .flt-found:focus {
+    outline: none;
+  }
+  .flt-found__n {
+    display: inline-block;
+  }
+  /* заход с ?: число SSR не совпадает с выдачей — до рендера его не показываем */
+  html.q .flt-found__n {
+    visibility: hidden;
+  }
+  .flt-sort {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+  .flt-sort__box {
+    display: block;
+  }
+  /* шеврон — по центру select у кита core (calc(50% − 10px), 12 от края); поле — компактнее кита: < 600 место под
+     «Сначала высокие этажи» */
+  .flt-sort__box .flt-sort__sel {
+    inline-size: 100%;
+    min-block-size: var(--control-tap-chip);
+    padding-inline: 10px 34px;
+    overflow: hidden;
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* ширина select — по выбранному пункту, а не по самому длинному («Сначала высокие этажи») */
+  @supports (field-sizing: content) {
+    .flt-sort__sel {
+      field-sizing: content;
+      max-inline-size: 100%;
+    }
+  }
+  /* ≥ 64em ряд ниже (68 → 56): первые цены выдачи ближе к 1Э (диагностика 20 §20.8.1, ревью r2 design P2-2) */
+  @media (width >= 64em) {
+    .flt-head {
+      min-block-size: 56px;
+      padding-block: var(--space-1);
+    }
+  }
+  @media (width >= 37.5em) {
+    .flt-found {
+      font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
+    }
+    .flt-sort__box .flt-sort__sel {
+      padding-inline: var(--space-3) 40px; /* ≥ 600 места хватает: поле — как у кита по высоте 44 */
+    }
+    /* место под число: «236 квартир» → «1 квартира» не двигает сортировку */
+    .flt-found__n {
+      min-inline-size: 6.5em;
+    }
+  }
+  .flt-g--sort {
+    display: none;
+  }
+  /* ≥ 80em (1Э Д 1280 × 800, D139 п. 3): «Найдено · сортировка» — в строке полосы, справа, а не рядом 56 под ней: цена
+     первого ряда плиток T04, T05, T15, T16 — в первом экране. «Ещё» и «Вид дальше 5 км» — сразу за группами, справа
+     место под число и сортировку (полоса T15 на 1280 — 841 из 1 152) */
+  @media (width >= 80em) {
+    /* без JS полосы нет (D91 п. 1) — ряд «Найдено» остаётся на своём месте */
+    .js .flt-head {
+      position: absolute;
+      inset: var(--space-1) 0 auto;
+      min-block-size: var(--control-tap-chip);
+      padding-block: 0;
+      justify-content: flex-end;
+      pointer-events: none;
+    }
+    .js .flt-head > * {
+      pointer-events: auto;
+    }
+    .js .flt-found {
+      font: 600 1rem/1.5rem var(--font-sans);
+    }
+    .js .flt-found__w {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .flt-found__n {
+      min-inline-size: 0;
+    }
+    .flt-head .flt-sort {
+      max-inline-size: 14rem;
+    }
+    .flt-bar__row {
+      margin-inline-end: calc(19rem - 8px);
+    }
+    .flt-bar__all {
+      margin-inline-start: 0;
+    }
+    /* ссылка «Ещё N таунхаусов» — вплотную под кнопками полосы, но не на них (цель 24, axe target-size) */
+    .flt > .flt-bar {
+      padding-block-end: var(--space-1);
+    }
+    /* ритм 13 / 16 до полосы и плиток (было 5 / 12, ревью final design P2-5); цена первого ряда — в 1Э 1280 × 800 */
+    .flt > .flt-th {
+      margin-block: var(--space-1) var(--space-4);
+    }
+  }
+  @media (width < 37.5em) {
+    .flt-found__w {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  @media (width < 24.375em) {
+    .flt-head .flt-sort {
+      display: none;
+    }
+    .flt-g--sort {
+      display: grid;
+    }
+  }
+  .flt-th {
+    margin-block: calc(-1 * var(--space-2)) var(--space-3);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  /* цели ≥ 24 (D102 п. 2): ссылки-строки 18–21 px */
+  .flt-th a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-tap-min);
+  }
+  .flt-applied {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding-block-end: var(--space-4);
+  }
+  .flt-applied[hidden] {
+    display: none;
+  }
+  .flt-applied__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .flt-x svg {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @starting-style {
+      .flt-x {
+        opacity: 0;
+        scale: 0.96;
+      }
+    }
+    .flt-x {
+      transition:
+        opacity var(--dur-1) var(--ease-out),
+        scale var(--dur-1) var(--ease-out);
+    }
+  }
+  .flt-error {
+    margin-block-end: var(--space-4);
+  }
+  .flt-error[hidden] {
+    display: none;
+  }
+  /* в шторке — низом тела над «Сбросить · Показать», видна при любой прокрутке тела (ревью r1 design P2-1) */
+  /* закрытая (и уезжающая) шторка копию не показывает: вне дерева доступности сразу, «Повторить» — одна, над выдачей */
+  .flt-sheet:not([open]) .flt-error {
+    visibility: hidden;
+  }
+  .flt-sheet .flt-error {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: 0;
+  }
+  /* посадочная из lifecycle.below (20 §20.8.4) */
+  .cat-below {
+    margin-block: var(--space-2) var(--space-4);
+  }
+  /* без JS (20 §20.23): фильтры, ♡ ⇄ и квиз скрыты — работают SSR-выдача, посадочные и ссылки */
+  html:not(.js) :is(.flt-bar, .flt-sort, .cat-more__btn, .flt--chess, .flt-reset, .lot-card__act, .cat-quiz) {
+    display: none;
+  }
+  /* Фильтр шахматки T09 (ChessFilter): строка групп над таблицей */
+  .flt-chess {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-4) var(--space-6);
+  }
+  .flt-chess__n {
+    min-inline-size: 12ch;
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+
+  /* ── Шторка #filters (20 §20.8.2, 30 §30.7.3): < 37.5em снизу 92dvh, ≥ 37.5em — панель 440 справа ── */
+  .flt-sheet__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-6);
+    min-inline-size: 0;
+    padding-block: var(--space-2) var(--space-6);
+  }
+  .flt-sheet__foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    border-block-start: 1px solid var(--chalk-300);
+  }
+  /* «Показать 236 квартир» сжимается: кнопка — inline-flex из двух частей (текст и число), переносится между ними,
+     иначе min-content подвала раздвигает шторку шире экрана на 320 (ревью r1 design P1-3) */
+  /* цель касания кнопки ≥ 48 (D102): «Сбросить» — текстовая кнопка, но высотой с «Показать» */
+  .flt-sheet__foot .flt-reset {
+    min-block-size: var(--control-tap);
+  }
+  .flt-sheet__foot .flt-show {
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0 0.3em;
+    min-inline-size: 0;
+    padding-inline: var(--space-4);
+    white-space: normal;
+  }
+  /* 320–389: «Показать 236» одной строкой, слово — только для чтения с экрана (ревью r1 design P2-11) */
+  @media (width < 24.375em) {
+    .flt-show__w {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  .flt-nojs {
+    display: none;
+  }
+  /* шторку открыла кнопка бара до оболочки острова — форма встанет через ~1 запрос, до того — строка ожидания */
+  .js .flt-sheet__body:not(:has(.flt-form))::before {
+    content: 'Загружаем фильтры…';
+    color: var(--color-text-muted);
+    visibility: hidden; /* форма встаёт кадром позже открытия — строка только при долгом ожидании */
+    animation: cat-q-show 0s calc(var(--dur-5) / 2) forwards;
+  }
+  html:not(.js) .flt-nojs {
+    display: block;
+    margin: 0;
+  }
+  @media (width >= 37.5em) {
+    .flt-sheet {
+      inline-size: 440px;
+    }
+    /* панель на всю высоту: тело прокручивается, шапка и «Показать» на месте (у core .sheet__in — без предела) */
+    .flt-sheet > * {
+      max-block-size: 100dvh;
+    }
+  }
+  .flt-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+    min-inline-size: 0;
+  }
+  .flt-g {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .flt-g__lg {
+    padding: 0;
+    font: 600 1rem/1.5rem var(--font-sans);
+  }
+  .flt-g__lg:focus {
+    outline: none;
+    box-shadow: none;
+  }
+  .flt-g__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  /* длинный чип (акция «Скидка на квартиры с террасой в «Тихом затоне»») переносится: шторка не шире экрана на 320 */
+  .flt-g__chips .flt-chip {
+    max-inline-size: 100%;
+    padding-block: var(--space-2);
+    white-space: normal;
+    text-align: start;
+  }
+  /* поля чипа равные (24): ✓ стоит в левом, подпись по центру и у невыбранного (ревью r3 design P2-5); «·» перед
+     числом — с равными пробелами по бокам (неразрывными: число не уходит на строку отдельно) */
+  .flt-chip {
+    gap: 0;
+    padding-inline: var(--space-6);
+  }
+  /* недоступный чип (ноль фасета или сбой JSON — aria-disabled) выглядит недоступным: тап по нему ничего не делает
+     (ревью r2 design P2-3); вид — как .chip--zero кита */
+  .flt-chip:has(> input[aria-disabled='true']):not(:has(:checked)) {
+    border-color: var(--chalk-300);
+    color: var(--stone-700);
+  }
+  /* группы шторки ниже её первого экрана — content-visibility: кадр вставки формы не считает стиль и раскладку
+     скрытого (LoAF открытия ≤ 50, ревью r2 perf P1-1); тело шторки прокручивается — группы считаются по мере показа */
+  .flt-sheet:modal .flt-form > .flt-g:nth-of-type(n + 5) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 152px;
+  }
+  /* галочка выбранного — CSS (30 §30.7.2), без узла иконки; место под неё есть всегда (40 §40.7.1: opacity и scale) —
+     выбор не расширяет чип и не перестраивает ряд под пальцем (поповер ≥ 64em, ревью r2 design P1-2) */
+  .flt-chip::before {
+    content: '';
+    position: absolute;
+    inset-block-start: calc(50% - 4px);
+    inset-inline-start: 8px;
+    inline-size: 10px;
+    block-size: 5px;
+    border-block-end: 2px solid currentColor;
+    border-inline-start: 2px solid currentColor;
+    opacity: 0;
+    rotate: -45deg;
+    scale: 0.6;
+  }
+  .flt-chip:has(:checked)::before {
+    opacity: 1;
+    scale: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .flt-chip::before {
+      transition:
+        opacity var(--dur-1) var(--ease-out),
+        scale var(--dur-1) var(--ease-out);
+    }
+  }
+  .flt-chip > span::before {
+    content: '\00a0·\00a0' / '';
+  }
+  .flt-range {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .flt-err[hidden] {
+    display: none;
+  }
+  .flt-switch {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: var(--control-tap);
+    font: 400 1rem/1.5rem var(--font-sans);
+    cursor: pointer;
+  }
+  /* переключатель «Только различия» T29 (.cmp__diff) — свой, в инлайне fav.css: catalog.css идёт позже, и при равной
+     специфичности это правило сжимало его дорожку 44 × 24 до 24 × 24 (ревью final design P1-1) */
+  .flt-switch:not(.cmp__diff) input {
+    inline-size: 24px;
+    block-size: 24px;
+    margin: 0;
+    accent-color: var(--pine-700);
+  }
+  .flt-more > summary {
+    color: var(--ink-900);
+    font-size: 0.875rem;
+  }
+  .flt-more > summary svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+
+  /* ── Блоки 3–10 (20 §20.8.1) ── */
+  /* под выдачей — content-visibility: открытие шторки не пересчитывает их стиль (ревью r1 perf P0-5, B13 — final perf
+     P1-1); «Ещё» выше них. B14 (#zayavka) — без него: якорь (ревью r3 perf P0-2) */
+  .flt ~ :is(.cat-sec, .cat-faq) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 480px;
+  }
+  .cat-sec__h {
+    margin: 0 0 var(--space-6);
+  }
+  .cat-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* 1–3 ссылки ЖК: строками < 64em (768 — без «2 + 1», ревью r1 design P1-3), ≥ 64em — все в ряд */
+  .cat-links {
+    display: grid;
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (width >= 64em) {
+    .cat-links {
+      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    }
+  }
+  .cat-links__i {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-5);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+  }
+  .cat-links__i > svg {
+    grid-row: span 2;
+    color: var(--zhk-fg);
+  }
+  .cat-links__a {
+    color: var(--ink-900);
+    font: 600 1rem/1.5rem var(--font-sans);
+    text-decoration: none;
+  }
+  .cat-links__a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .cat-links__i p {
+    margin: 0;
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .cat-links__i:hover {
+      border-color: var(--stone-600);
+    }
+  }
+  /* Планировки типа (T05, 1–5 плиток): лента со снапом — сирот «3 + 2», «4 + 1» нет ни на одной ширине; ≥ 80em все
+     пять в ряд без прокрутки. Плитки — ссылки: прокрутка с клавиатуры идёт фокусом */
+  .cat-plans {
+    display: grid;
+    grid-auto-columns: minmax(15rem, 18rem);
+    grid-auto-flow: column;
+    justify-content: start;
+    gap: var(--gutter);
+    margin-inline: calc(-1 * var(--page-margin));
+    padding: 0 var(--page-margin) var(--space-3);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--page-margin);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+  }
+  .cat-plans > * {
+    scroll-snap-align: start;
+  }
+  /* ЖК T15 (4 карточки): 1 · 2 × 2 · 4 в ряд — без пустой колонки и «3 + 1» (ревью r1 design P1-3) */
+  .cat-zhk {
+    display: grid;
+    gap: var(--gutter);
+  }
+  @media (width >= 37.5em) {
+    .cat-zhk {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 64em) {
+    .cat-zhk {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  /* Сравнение ЖК (T16): вид — .data-table кита core (30 §30.7.5); свой класс — гейт [contract] принимает
+     «data-table» за атрибут data-* (просьба qa) */
+  /* positioned: vh-подписи ячеек (absolute) остаются в прокрутке, а не растягивают страницу */
+  /* прокрутка вбок видна: тени краёв (background-attachment: local, как у шахматки 40 §40.7.2) */
+  .cat-table {
+    position: relative;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    background:
+      linear-gradient(to right, var(--color-bg) 30%, transparent) left / 24px 100% no-repeat local,
+      linear-gradient(to left, var(--color-bg) 30%, transparent) right / 24px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, color-mix(in sRGB, var(--ink-900) 14%, transparent), transparent) left / 10px 100% no-repeat
+        scroll,
+      radial-gradient(farthest-side at 100% 50%, color-mix(in sRGB, var(--ink-900) 14%, transparent), transparent) right / 10px 100%
+        no-repeat scroll;
+  }
+  .cat-table table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .cat-table :is(th, td) {
+    block-size: 64px;
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--chalk-300);
+    text-align: start;
+    white-space: nowrap;
+  }
+  .cat-table thead th {
+    block-size: 48px;
+    color: var(--stone-700);
+    font-weight: 500;
+  }
+  .cat-table tbody th {
+    font-weight: 500;
+  }
+  .cat-table .cat-table__n {
+    text-align: end;
+  }
+  /* < 64em таблицы-карточки (T25, сравнение ЖК T16): строка — карточка, подписи колонок — CSS; 37.5–64em — две
+     карточки в ряд (у T25 десять столбцов с [Обсудить] в 10-м не помещались без прокрутки, ревью r1 design P2-8).
+     Порядок в карточке: № и назначение · [Обсудить] · цена · м² · ₽/м² · остальное · статус */
+  @media (width < 64em) {
+    .cat-table--cards {
+      overflow: visible;
+      background: none;
+    }
+    .cat-table--cards :is(table, tbody, tr, th, td) {
+      display: block;
+    }
+    .cat-table--cards thead {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .cat-table--cards tbody tr:not(.comm__g) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-1) var(--space-2);
+      padding-block: var(--space-4);
+      border-block-end: 1px solid var(--chalk-300);
+    }
+    .cat-table--cards tbody tr:not(.comm__g) > * {
+      block-size: auto;
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      text-align: start;
+    }
+    .cat-table--cards tbody th {
+      flex: 1 1 calc(100% - 128px);
+      font: 600 1rem/1.375rem var(--font-sans);
+    }
+    /* порядок по умолчанию — слабый (:where): свои order у [Обсудить] и строк «остального» его перебивают */
+    .cat-table--cards :where(td) {
+      order: 4;
+      color: var(--color-text-muted);
+      font-size: 0.875rem;
+    }
+    .cat-table--cards [data-price]:not(.comm__ppm) {
+      flex: 1 0 100%;
+      order: 3;
+      color: var(--ink-900);
+      font: 600 1.125rem/1.5rem var(--font-sans);
+    }
+    .cat-zk__n::after {
+      content: '\00a0кв. ·';
+    }
+    .cat-table--cards .cat-zk__ready {
+      flex: 1 0 100%;
+      order: 5;
+    }
+    /* подпись карточки — через двоеточие: тире в начале строки — [sep-lead] */
+    .cat-zk__ready::before {
+      content: 'Ввод: ';
+    }
+  }
+  @media (width >= 37.5em) and (width < 64em) {
+    .cat-table--cards tbody {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+  }
+  .cat-sec__legal {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-start: var(--space-6);
+  }
+  /* B19 — .prose content (мера 36em, ритм H3 и абзацев); список планировок — сразу под своим абзацем */
+  .cat-text p + .cat-text__plans {
+    margin-block-start: var(--space-2);
+  }
+  .cat-text__more {
+    color: var(--color-text-muted);
+    list-style: none;
+  }
+
+  /* Малый остаток (20 §20.8.5): группы по спальням */
+  .cat-small {
+    padding-block: var(--space-3) var(--space-10);
+  }
+  .cat-small__g + .cat-small__g {
+    margin-block-start: var(--space-9);
+  }
+  .cat-small__h {
+    margin: 0 0 var(--space-4);
+  }
+  .cat-small__n {
+    color: var(--color-text-muted);
+    font-weight: 400;
+  }
+  /* ≥ 64em — одна сетка: заголовок группы (антиква, 30 §30.1 п. 4) — первая колонка, его карточки — колонки справа
+     (subgrid): лишняя карточка группы переносится под карточки своей группы, а не в колонку заголовков (ревью r3 design
+     P2-10); заголовок — у верха ряда, рядом с первой карточкой; без линии-разделителя (30 §30.1 п. 1) — группу
+     отделяют отступ и кегль */
+  @media (width >= 64em) {
+    .cat-small {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--gutter);
+    }
+    .cat-small__g {
+      display: grid;
+      grid-template-columns: subgrid;
+      grid-column: 1 / -1;
+      align-items: start;
+    }
+    .cat-small__g + .cat-small__g {
+      margin-block-start: var(--space-6);
+    }
+    .cat-small__g > .cat-results {
+      grid-template-columns: subgrid;
+      grid-column: 2 / -1;
+    }
+    .cat-small__h {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      margin: 0;
+      padding-block-start: var(--space-4);
+      font: 400 var(--fs-h3s) / var(--lh-h3s) var(--font-serif);
+    }
+    .cat-small__n {
+      font: 400 1rem/1.5rem var(--font-sans);
+    }
+    .cat-small__sep {
+      display: none;
+    }
+  }
+  @media (width >= 80em) {
+    .cat-small {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* forced-colors (§6.2): выбранное — системным Highlight (ревью r1 P1-5); T29 — в critical/fav.css */
+  @media (forced-colors: active) {
+    .flt-bar__btn:is(.is-on, [aria-pressed='true'], [aria-expanded='true']),
+    .lot-card__act[aria-pressed='true'] {
+      forced-color-adjust: none;
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
+    .cat-results--zk .lot-card__place::before {
+      background: CanvasText;
+    }
+  }
+
+  @media print {
+    .lot-card__act {
+      display: none;
+    }
+  }
+}
+
+@keyframes cat-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cat-q-show {
+  to {
+    visibility: visible;
+  }
+}

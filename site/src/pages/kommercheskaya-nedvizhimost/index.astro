@@ -1,0 +1,33 @@
+---
+// T25 Коммерческая недвижимость /kommercheskaya-nedvizhimost/ (§4.1, 20 §20.18, D24): Text hero с лидом (LCP — h1,
+// D113; цен в hero нет — Dz ЖК с помещениями и Dp в блоке, D89 п. 7) → блок
+// «Помещения в продаже»: сводка по ЖК + Dz, <table> (порядок ЖК → цена, «Цена с НДС, ₽», [Обсудить] → #zayavka
+// с context.unit), Dp → B13 q35 (alt) → B14 `commercial`. Сортировки заголовками нет (острова нет, §7.3 Ж). Цифры — premisesOf() data.
+import '~/styles/catalog/critical/listing.css';
+import '~/styles/catalog/critical/comm.css';
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import TextHero from '~/components/catalog/TextHero.astro';
+import CommercialTable from '~/components/catalog/CommercialTable.astro';
+import FinalBlock from '~/components/catalog/FinalBlock.astro';
+import Faq from '~/components/content/Faq.astro';
+import { crumbs, h1Text, meta } from '~/lib/seo';
+
+const path = Astro.url.pathname;
+const pm = meta('T25', { path });
+---
+
+<Base page="ui" barProfile="default">
+  <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
+  <TextHero
+    slot="hero"
+    crumbs={crumbs(path)}
+    h1={pm.h1}
+    lede="Помещения на первых этажах со входом с улицы. Доход от аренды мы не обещаем."
+  />
+  <link rel="stylesheet" href={catalogCss} />
+  <CommercialTable />
+  <Faq refs={[35]} />
+  <FinalBlock form="commercial" surface="tint" />
+</Base>

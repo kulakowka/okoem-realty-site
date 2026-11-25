@@ -1,0 +1,265 @@
+---
+// Блок 2 выборщика (20 §20.8.2–20.8.4): остров <lot-filter> (data-load query: html.q, первый ввод в фильтрах, idle —
+// оболочка; движок — по намерению), внутри — полоса, шторка #filters с формой, sticky-сводка ≥ 64em, «Найдено {n}» +
+// сортировка, «Применённые», выдача (SSR 24), «Пусто», «Показать ещё 24», строка ошибки JSON (и в шторке) и
+// <template id="tpl-lot-tile">. Без JS: полоса, форма, сортировка, «Ещё» скрыты — работают SSR-выдача, посадочные и
+// ссылки (D91 п. 1); в шторке без JS — ссылки подборок. Форма — в <template id="tpl-filters">: оболочка вставляет её
+// при первом открытии (≈ 200 узлов вне DOM 1Э, бюджет 1 400, §6.1); состояние держит движок, форма — его вид.
+// Квиз-ячейка — внутри выдачи, но намерением выборщика не считается (оболочка не будит движок, ревью r1 perf P0-1).
+// Кнопки групп полосы — команда `#filters` (< 64em шторка с фокусом на легенде группы); ≥ 64em оболочка отменяет
+// команду и открывает поповер группы (desk.ts); «Ещё» — панель со всеми группами.
+import type { CatalogModel } from './page';
+import { PAGE } from './page';
+import LotCardView from './LotCardView.astro';
+import { cardOf } from './card';
+import FilterForm from './FilterForm.astro';
+import Icon from '../ui/Icon.astro';
+import { SORT_LABELS, sortsOf } from '~/lib/catalog/filter';
+import { dateText } from '~/lib/format';
+import { legend } from '~/lib/legend';
+import { FORMS, pluralForm } from '~/lib/plural';
+import { tp } from '~/lib/typograf';
+import { url } from '~/lib/routes';
+import { barCount, type BarGroup } from './chips';
+
+interface Props {
+  m: CatalogModel;
+}
+const { m } = Astro.props;
+const FORM = 'cat-form';
+const showZhk = !m.zhk;
+const quiz = m.t === 'T15' || m.t === 'T16';
+// 9-я ячейка — квиз (T15, T16 при > 8): карточек 23, ячеек 24 — сетки 2, 3, 4 без сирот (30 §30.9.1)
+const withQuiz = quiz && m.found > 8;
+const first = withQuiz ? m.first.slice(0, PAGE - 1) : m.first;
+// «Найдено 3 таунхауса» на T05t и /taunhausy/ (пресет kind) — как движок
+const forms = m.preset.kind === 'townhouse' ? FORMS.townhouse : FORMS.apartment;
+const flats = (n: number) => `${n}\u00a0${pluralForm(n, forms)}`;
+const o = m.options;
+type Btn = { value: BarGroup; label: string; wide?: boolean };
+const bar: Btn[] = [
+  ...(!m.zhk && o.zhk.length > 1 ? [{ value: 'zhk', label: 'Проект' } as const] : []),
+  ...(m.zhk && o.korpus.length >= 3 ? [{ value: 'korpus', label: 'Корпус' } as const] : []),
+  { value: 'rooms', label: 'Комнаты' },
+  { value: 'price', label: 'Цена' },
+  { value: 'area', label: 'Площадь', wide: true },
+  ...(o.ready.length > 1 ? [{ value: 'ready', label: 'Срок', wide: true } as const] : []),
+];
+const far = o.view.includes('far');
+// группа задана пресетом посадочной — кнопка выбрана с первой отрисовки (20 §20.8.3; движок ведёт то же по состоянию)
+const on = (g: BarGroup) => barCount(m.state, g);
+const asOf = dateText(legend().asOf());
+const errText = tp(`Не получилось обновить список. Показаны квартиры на ${asOf}`);
+// прототип <template>: настоящая первая карточка (валидная разметка: текст ссылки, src плана), движок переписывает слоты
+const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
+---
+
+<lot-filter class="flt" data-load="query" data-json={m.config} id={m.t === 'T15' ? 'podbor' : undefined}>
+  <div class="flt-bar container">
+    <div class="flt-bar__row" role="group" aria-label="Фильтры">
+      {bar.map((b) => (
+        <button
+          class:list={['flt-bar__btn', 'flt-bar__g', b.wide && 'flt-bar__btn--wide', on(b.value) > 0 && 'is-on']}
+          type="button"
+          commandfor="filters"
+          command="show-modal"
+          value={b.value}
+        >
+          {b.label}
+          {/* счётчик — только у заданной группы (движок добавит его сам); шеврон — CSS: −3 узла на кнопку (DOM 1 400) */}
+          {on(b.value) > 0 && <span class="flt-bar__n">{on(b.value)}</span>}
+        </button>
+      ))}
+      {/* [Ещё · {n}] [Вид дальше 5 км] — порядок 20 §20.8.1 */}
+      <button class="flt-bar__btn flt-bar__all" type="button" commandfor="filters" command="show-modal" value="">
+        <Icon name="sliders-horizontal" />
+        Ещё<span class="vh"> фильтры</span>
+        <span class="flt-bar__all-n num" />
+      </button>
+      {far && (
+        <button class="flt-bar__btn flt-bar__btn--wide flt-bar__far" type="button" aria-pressed="false" value="far">
+          <Icon name="horizon" />
+          Вид дальше 5&nbsp;км
+        </button>
+      )}
+    </div>
+  </div>
+
+  <dialog class="sheet flt-sheet" id="filters" closedby="any" aria-labelledby="filters-title">
+    <div class="sheet__in">
+      <div class="sheet__head flt-sheet__head">
+        <h2 id="filters-title" tabindex="-1">
+          Фильтры
+        </h2>
+        <button class="btn btn--icon" type="button" commandfor="filters" command="close" aria-label="Закрыть">
+          <Icon name="x" />
+        </button>
+      </div>
+      <div class="sheet__body flt-sheet__body">
+        {/* без JS — отсылка к блоку «Подборки» этой страницы, а не их копия: −2 узла на подборку (бюджет DOM 1 400);
+            якорь блока вне §7.3 Д — без ссылки */}
+        <p class="flt-nojs">
+          {tp(
+            m.landings.length > 0
+              ? 'Фильтр в этом браузере недоступен. Квартиры по типам — в подборках ниже на странице.'
+              : 'Фильтр в этом браузере недоступен. Квартиры — в списке ниже.',
+          )}
+        </p>
+      </div>
+      <div class="sheet__foot flt-sheet__foot">
+        <button class="btn btn--tertiary flt-reset" type="button">
+          Сбросить
+        </button>
+        {/* submit формы (Enter в поле — тот же «Показать»); пока форма не вставлена — команда close шторки */}
+        <button class="btn btn--primary btn--l flt-show" type="submit" form={FORM} commandfor="filters" command="close">
+          Показать <span class="flt-show__n num">{m.found}</span>
+          <span class="flt-show__w">{pluralForm(m.found, forms)}</span>
+        </button>
+        <p class="vh flt-live" role="status"></p>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="flt-head container">
+    <h2 class="flt-found" id="found" tabindex="-1">
+      <span class="flt-found__w">Найдено&nbsp;</span>
+      <span class="flt-found__n">{flats(m.found)}</span>
+    </h2>
+    <label class="flt-sort">
+      <span class="vh">Сортировка</span>
+      <span class="field__select flt-sort__box">
+        <select class="field__input flt-sort__sel" name="sort">
+          {sortsOf(m.t).map((v) => (
+            <option value={v} selected={v === m.sort}>
+              {SORT_LABELS[v]}
+            </option>
+          ))}
+        </select>
+        <Icon name="chevron-down" />
+      </span>
+    </label>
+  </div>
+  {m.houses.length > 0 && (
+    <p class="flt-th container">
+      {m.houses.map((h) => (
+        <a href={h.href}>{tp(`Ещё ${h.n} ${pluralForm(h.n, FORMS.townhouse)} — в ЖК «${h.zhk.name}»`)}</a>
+      ))}
+    </p>
+  )}
+  <div class="flt-applied container" hidden>
+    <ul class="flt-applied__list" role="list" aria-label="Применённые фильтры"></ul>
+    <button class="btn btn--tertiary btn--s flt-applied__reset" type="button">
+      Сбросить всё
+    </button>
+  </div>
+  <div class="status status--warn flt-error container" role="status" hidden>
+    <Icon name="triangle-alert" />
+    <p>{errText}</p>
+    <button class="btn btn--secondary btn--s flt-retry" type="button">
+      Повторить
+    </button>
+  </div>
+
+  <div class="cat-list container">
+    <ol class:list={['cat-results', showZhk && 'cat-results--zk']} aria-labelledby="found" role="list">
+      {first.map((lot, i) => (
+        <>
+          {withQuiz && i === 8 && (
+            <li class="cat-quiz surface--dark">
+              <h3>{tp('Не знаете, с чего начать?')}</h3>
+              <p>{tp('Ответьте на несколько вопросов — подборка появится сразу, без телефона')}</p>
+              <button class="btn btn--on-dark" type="button" commandfor="quiz" command="show-modal" data-quiz data-place="catalog">
+                Подобрать квартиру
+              </button>
+            </li>
+          )}
+          <li class="cat-results__li">
+            <LotCardView
+              card={cardOf(lot, m.state.finish)}
+              variant="tile"
+              showZhk={showZhk}
+              eager={i < 4}
+              first={i === 0}
+              hide={m.hideBadges}
+            />
+          </li>
+        </>
+      ))}
+    </ol>
+    {/* «Пусто» (20 §20.8.4) — <template>: движок вставляет его при пустой выдаче (render.ts); скрытым в DOM он стоил
+        14 узлов каждой выдаче (бюджет 1 400, §6.1; ревью r3 perf P2-4) */}
+    <template id="tpl-cat-empty">
+      <div class="cat-empty">
+        <Icon name="search" />
+        <h2 class="cat-empty__h">{tp('Таких квартир сейчас нет')}</h2>
+        <p class="cat-empty__hint">{tp('Уберите один из фильтров:')}</p>
+        <ul class="cat-empty__relax" role="list"></ul>
+        <p class="cat-empty__none">{tp('Сбросьте фильтры или оставьте заявку — подберём вручную.')}</p>
+        <div class="cat-empty__acts">
+          <button class="btn btn--secondary flt-reset-all" type="button">
+            Сбросить фильтры
+          </button>
+          <button class="btn btn--tertiary" type="button" commandfor="lead" command="show-modal" value="callback" data-place="empty">
+            Перезвоните мне
+          </button>
+          {!quiz && (
+            <a class="btn btn--tertiary" href={`${url.kvartiry()}#podbor`}>
+              Подобрать квартиру
+            </a>
+          )}
+        </div>
+        {quiz && (
+          <div class="cat-quiz cat-empty__quiz surface--dark">
+            <h3>{tp('Подберём по вашим условиям')}</h3>
+            <p>{tp('Несколько вопросов о бюджете и планировке — подборка появится сразу, без телефона')}</p>
+            <button class="btn btn--on-dark" type="button" commandfor="quiz" command="show-modal" data-quiz data-place="empty">
+              Подобрать квартиру
+            </button>
+          </div>
+        )}
+      </div>
+    </template>
+    <div class="cat-more" hidden={m.found <= PAGE}>
+      <p class="cat-more__n num" role="status">
+        Показано {first.length} из {m.found}
+      </p>
+      <button class="btn btn--secondary cat-more__btn" type="button">
+        Показать ещё 24
+      </button>
+    </div>
+  </div>
+  {/* ≥ 64em после ухода полосы (20 §20.8.1, D102): «2–3 комн. · до 30 млн ₽ · {n} квартир [Изменить]» — вставляет
+      desk.ts: на мобайле этих узлов в DOM нет (бюджет 1 400) */}
+  <template id="tpl-flt-sum">
+    <div class="flt-sum" inert>
+      <div class="container flt-sum__in">
+        <p class="flt-sum__t num">{flats(m.found)}</p>
+        <button class="btn btn--secondary btn--s" type="button" commandfor="filters" command="show-modal" value="">
+          Изменить
+        </button>
+      </div>
+    </div>
+  </template>
+  <template id="tpl-flt-x">
+    <li>
+      <button class="chip flt-x" type="button" aria-label="Убрать фильтр">
+        <Icon name="x" />
+      </button>
+    </li>
+  </template>
+  <template id="tpl-filters">
+    <FilterForm m={m} id={FORM} />
+    <div class="status status--warn flt-error" role="status" hidden>
+      <Icon name="triangle-alert" />
+      <p>{errText}</p>
+      <button class="btn btn--secondary btn--s flt-retry" type="button">
+        Повторить
+      </button>
+    </div>
+  </template>
+  <template id="tpl-lot-tile">
+    <li class="cat-results__li">
+      <LotCardView card={proto} variant="tile" showZhk={showZhk} blank />
+    </li>
+  </template>
+</lot-filter>

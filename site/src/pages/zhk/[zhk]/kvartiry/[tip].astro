@@ -1,0 +1,23 @@
+---
+// T05 ЖК × тип /zhk/{zhk}/kvartiry/{tip}/ (§4.1, D94): только строки seo/landings.json через published(); пресет —
+// фасет (50 §50.4), смена пресета уводит на посадочную нового значения или на T04 (20 §20.8.3).
+import type { GetStaticPaths } from 'astro';
+import '~/styles/catalog/critical/listing.css';
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import CatalogPage from '~/components/catalog/CatalogPage.astro';
+import { catalogPage } from '~/components/catalog/page';
+import { published } from '~/lib/published';
+import type { ProjectId } from '~/types/catalog';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T05')
+    .map((p) => {
+      const [, , zhk, , tip] = p.path.split('/');
+      return { params: { zhk, tip }, props: { id: p.ctx.zhk as ProjectId, facet: String(p.ctx.facet) } };
+    })) satisfies GetStaticPaths;
+
+const { id, facet } = Astro.props;
+---
+
+<CatalogPage m={catalogPage('T05', { zhk: id, facet })} css={catalogCss} />

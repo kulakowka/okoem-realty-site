@@ -1,0 +1,315 @@
+---
+// Блоки 3–10 выборщика (20 §20.8.1): подборки-ссылки (alt) · шахматка, генплан, планировки (T04, T05) · планировки
+// типа (T05, alt) · сравнение ЖК (T16) · жилые комплексы (T15) / тот же тип в других ЖК (T05) · текст B19 · запись
+// на показ B14 (T04, T05 — dark; T15, T16 — tint). Блок с ценой несёт свой Dz (D89 п. 7). B19 — рукописный текст
+// content (`hand`: лид первым абзацем, H3 разделов) и под ним сводка выдачи из данных (texts.ts); B13 — <Faq> content,
+// общие ответы faq.yaml (20 §20.8.1 блок 9: T04/T05 q3, q12, q20, q23; T15/T16 q3, q12, q14, q23), без FAQPage.
+import type { CatalogModel } from './page';
+import { PROMOS, ZHK_ROUND, crumbLabel, viewOf } from './page';
+import { portfolioText, zhkText } from './texts';
+import { select } from '~/lib/catalog/filter';
+import { planView } from '~/lib/catalog/indexes';
+import { areaRange, fromMln, quarterText } from '~/lib/format';
+import { facetLabel, ifPublished, pubOf } from '~/lib/published';
+import { TIP, url, type Tip } from '~/lib/routes';
+import { tp } from '~/lib/typograf';
+import { ZHK, zhkById } from '../layout/chrome-data';
+import Disclaimer from '../ui/Disclaimer.astro';
+import QueueDz from './QueueDz.astro';
+import Icon from '../ui/Icon.astro';
+import FinalBlock from './FinalBlock.astro';
+import PlanCard from '../lot/PlanCard.astro';
+import ZhkCard from '../zhk/ZhkCard.astro';
+import Faq from '../content/Faq.astro';
+import type { PlanView, ProjectId } from '~/types/catalog';
+
+interface Props {
+  m: CatalogModel;
+  /** Рукописный текст B19 (content): HTML и лид первым абзацем (у семейной лид — в hero, здесь тело) */
+  hand?: { html: string; lead: boolean };
+}
+const { m, hand } = Astro.props;
+const z = m.zhk;
+// B13 (20 §20.8.1 блок 9)
+const faqRefs = z ? [3, 12, 20, 23] : [3, 12, 14, 23];
+const free = select(m.scope, m.state, PROMOS);
+const typeLabel = m.facet ? facetLabel(m.facet) : undefined;
+
+// 4 · шахматка, генплан, планировки ЖК — только опубликованные
+const zlinks = z
+  ? [
+      {
+        href: ifPublished(url.chess(z)),
+        icon: 'layers',
+        title: 'Шахматка',
+        text: 'Все квартиры корпуса по этажам — свободные, в брони и проданные',
+      },
+      { href: ifPublished(url.genplan(z)), icon: 'map-pin', title: 'Генплан', text: 'Корпуса, двор и благоустройство на схеме участка' },
+      { href: ifPublished(url.plans(z)), icon: 'plan', title: 'Планировки', text: 'Все планировки с ценами и числом свободных квартир' },
+    ].filter((l) => l.href)
+  : [];
+
+// 5 · планировки типа (T05): планировки свободных лотов пресета
+const plans: PlanView[] =
+  m.t === 'T05' ? [...new Set(free.map((it) => viewOf(it.id).plan.floorPlanId))].map((id) => planView(id)).slice(0, 8) : [];
+
+// 6 · сравнение ЖК (T16) и 7 · тот же тип в других ЖК (T05); ЖК × тип есть только у TIP (§4.1)
+const isTip = !!m.facet && (TIP as readonly string[]).includes(m.facet);
+const rows = (ids: readonly ProjectId[]) =>
+  ids
+    .map((id) => ({ z: zhkById(id), items: free.filter((it) => it.zhk === id) }))
+    .filter((r) => r.z && r.items.length)
+    .map((r) => {
+      const zz = r.z!;
+      const a = r.items.map((it) => it.area);
+      const built = r.items.every((it) => it.built);
+      const quarters = [...new Set(r.items.filter((it) => !it.built).map((it) => it.ready))].sort();
+      const tip = isTip && pubOf(url.tip(zz, m.facet as Tip)) ? url.tip(zz, m.facet as Tip) : url.catalog(zz);
+      return {
+        z: zz,
+        href: tip,
+        n: r.items.length,
+        area: areaRange(Math.min(...a), Math.max(...a)),
+        from: Math.min(...r.items.map((it) => it.price)),
+        ready: built ? 'Дом сдан' : quarters.map(quarterText).join(', '),
+        queues: [...new Set(r.items.map((it) => viewOf(it.id).queue.id))].join(' '),
+      };
+    });
+const compare = m.t === 'T16' ? rows(ZHK_ROUND) : [];
+const sameType =
+  m.t === 'T05' && z && isTip
+    ? ZHK_ROUND.filter((id) => id !== z.id)
+        .map((id) => zhkById(id))
+        .flatMap((zz) => {
+          const path = zz && url.tip(zz, m.facet as Tip);
+          const p = path ? pubOf(path) : undefined;
+          return zz && p ? [{ z: zz, href: p.path }] : [];
+        })
+    : [];
+const sameFacet = m.t === 'T05' && m.facet ? pubOf(url.facet(m.facet)) : undefined;
+
+// 8 · текст B19
+// своё у вложенной выборки: у подборок не по комнатам (терраса, срок, семейная) — разбивка по типам и планировки по
+// площади, у подборок по комнатам — по частоте (ревью r1 spec P1-2)
+const byFeature = !!m.facet && !m.preset.rooms?.length;
+const opts = { types: byFeature, spacious: byFeature };
+const text = z ? zhkText(z, free, typeLabel, !m.small, opts) : portfolioText(free, ZHK_ROUND, typeLabel, opts);
+/**
+ * «·» и «—» не начинают строку ([sep-lead] 320–390): типограф ставит перед тире после «м²» обычный пробел. После запятой
+ * перед числом — обычный пробел (D135: перенос после запятой — норма): `tp()` в `main` склеивает перечисление
+ * «1 однокомнатная, 5 двухкомнатных, 4 трёхкомнатные» в строку шире 320 (лид B19 малого остатка — 476 px)
+ */
+const glueDash = (x: string) => x.replace(/ ([—·]) /g, '\u00a0$1 ').replace(/,\u00a0(?=\d)/g, ', ');
+const zhkCards = m.t === 'T15' ? ZHK.filter((x) => x.saleState === 'sale' || x.saleState === 'built') : [];
+
+// Фон: после выдачи (base) блоки чередуют alt/base по факту вывода — выпавший блок не ломает ритм (20 §20.0)
+const shown: [string, boolean][] = [
+  ['landings', m.landings.length > 0],
+  ['links', zlinks.length > 0],
+  ['plans', plans.length > 0],
+  ['compare', compare.length > 0],
+  ['zhk', zhkCards.length > 0],
+  ['same', sameType.length > 0 || !!sameFacet],
+  ['text', true],
+  ['faq', true],
+];
+const bg: Record<string, string | undefined> = {};
+let k = 0;
+for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' : undefined;
+// Блоки-списки ссылок (подборки, «Выбрать по-другому», «… в других ЖК») — <nav> с именем по H2: это навигация по
+// страницам, не текст выдачи (50 §50.13: объём и уникальность — без nav)
+---
+
+{m.landings.length > 0 && (
+  <nav class:list={['cat-sec', 'section', bg.landings]} aria-labelledby="podborki">
+    <div class="container">
+      <h2 class="cat-sec__h" id="podborki">
+        {z ? tp(`Подборки в ЖК «${z.name}»`) : 'Подборки'}
+      </h2>
+      <ul class="cat-chips" role="list">
+        {m.landings.map((l) => (
+          <li>
+            <a class="chip" href={l.path} aria-current={l.path === m.path ? 'page' : undefined}>
+              {tp(crumbLabel(l.facet))}
+            </a>
+          </li>
+        ))}
+        {m.facet && (
+          <li>
+            <a class="chip" href={z ? url.catalog(z) : url.kvartiry()}>
+              {z ? 'Все квартиры' : 'Все квартиры в продаже'}
+            </a>
+          </li>
+        )}
+      </ul>
+    </div>
+  </nav>
+)}
+
+{zlinks.length > 0 && z && (
+  <nav class:list={['cat-sec', 'section', bg.links]} aria-labelledby="o-zhk">
+    <div class="container">
+      <h2 class="cat-sec__h" id="o-zhk">
+        {tp(`Выбрать по-другому в ЖК «${z.name}»`)}
+      </h2>
+      <ul class="cat-links" role="list">
+        {zlinks.map((l) => (
+          <li class="cat-links__i">
+            <Icon name={l.icon} />
+            <a class="cat-links__a" href={l.href}>
+              {tp(l.title)}
+            </a>
+            <p>{tp(l.text)}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </nav>
+)}
+
+{plans.length > 0 && z && (
+  <section class:list={['cat-sec', 'section', bg.plans]} aria-labelledby="planirovki">
+    <div class="container">
+      <h2 class="cat-sec__h" id="planirovki">
+        {tp(`Планировки: ${typeLabel?.toLowerCase()}`)}
+      </h2>
+      <div class="cat-plans">
+        {plans.map((p) => (
+          <PlanCard plan={p} variant="tile" />
+        ))}
+      </div>
+      <div class="cat-sec__legal">
+        <QueueDz zhk={z.id} />
+        <Disclaimer kind="price" variant="short" />
+      </div>
+    </div>
+  </section>
+)}
+
+{compare.length > 0 && (
+  <section class:list={['cat-sec', 'section', bg.compare]} aria-labelledby="sravnenie-zhk">
+    <div class="container">
+      <h2 class="cat-sec__h" id="sravnenie-zhk">
+        {/* без фразы H1 подборки: она уже в H2 текста B19 ([kw-stuff] ≤ 1 в H2, D94 п. 6) */}
+        Сравнение жилых комплексов
+      </h2>
+      {/* колонки — 20 §20.8.1 блок 6: ЖК · квартир · площади · цена от · ввод; < 64em — карточки (ревью r1 design P1-8);
+          без role="region": прокрутки на узком экране нет, ссылки ЖК в строках — фокус (html-validate, ревью r1 spec P0-7) */}
+      <div class="cat-table cat-table--cards cat-table--zhk">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Жилой комплекс</th>
+              <th scope="col" class="cat-table__n">
+                Квартир
+              </th>
+              <th scope="col" class="cat-table__n">
+                Площади
+              </th>
+              <th scope="col" class="cat-table__n">
+                Цена от
+              </th>
+              <th scope="col">Ввод</th>
+            </tr>
+          </thead>
+          <tbody>
+            {compare.map((r) => (
+              <tr>
+                <th scope="row">
+                  <a href={r.href}>{tp(`«${r.z.name}»`)}</a>
+                </th>
+                <td class="cat-table__n cat-zk__n">{r.n}</td>
+                <td class="cat-table__n">{r.area}</td>
+                <td class="cat-table__n" data-price data-queue={r.queues}>
+                  {fromMln(r.from)}
+                </td>
+                <td class="cat-zk__ready">{r.ready}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="cat-sec__legal">
+        {compare.map((r) => (
+          <QueueDz zhk={r.z.id} />
+        ))}
+        <Disclaimer kind="price" variant="short" />
+      </div>
+    </div>
+  </section>
+)}
+
+{zhkCards.length > 0 && (
+  <section class:list={['cat-sec', 'section', bg.zhk]} aria-labelledby="zhk">
+    <div class="container">
+      <h2 class="cat-sec__h" id="zhk">
+        Жилые комплексы
+      </h2>
+      <div class="cat-zhk">
+        {zhkCards.map((x) => (
+          <ZhkCard zhk={x} variant="compact" cols={4} />
+        ))}
+      </div>
+    </div>
+  </section>
+)}
+
+{(sameType.length > 0 || sameFacet) && (
+  <nav class:list={['cat-sec', 'section', bg.same]} aria-labelledby="drugie">
+    <div class="container">
+      <h2 class="cat-sec__h" id="drugie">
+        {tp(`${typeLabel} в других ЖК`)}
+      </h2>
+      <ul class="cat-chips" role="list">
+        {sameType.map((x) => (
+          <li>
+            <a class="chip" href={x.href}>
+              {tp(`«${x.z.name}»`)}
+            </a>
+          </li>
+        ))}
+        {sameFacet && (
+          <li>
+            <a class="chip" href={sameFacet.path}>
+              {tp(`${typeLabel} во всех ЖК`)}
+            </a>
+          </li>
+        )}
+      </ul>
+    </div>
+  </nav>
+)}
+
+<section class:list={['cat-sec', 'section', 'cat-text', bg.text]} aria-labelledby="o-vydache">
+  <div class="container">
+    <h2 class="cat-sec__h" id="o-vydache">
+      {tp(text.title)}
+    </h2>
+    {/* одна колонка .prose (кит content): рукописный текст — лид первым абзацем и разделы H3, сводка — своим H3 тем же
+        ритмом; без текста content (T04) лид — первый абзац сводки */}
+    <div class:list={['prose', (hand?.lead ?? true) && 'prose--lead']}>
+      {hand && <Fragment set:html={hand.html} />}
+      {hand && <h3>Что сейчас в продаже</h3>}
+      {text.paragraphs.map((p, i) => (
+        <Fragment>
+          <p>{glueDash(tp(p))}</p>
+          {text.plans?.after === i && (
+            <ul class="cat-text__plans">
+              {text.plans.items.map((x) => (
+                <li>{glueDash(tp(x))}</li>
+              ))}
+              {text.plans.more && <li class="cat-text__more">{tp(text.plans.more)}</li>}
+            </ul>
+          )}
+        </Fragment>
+      ))}
+    </div>
+  </div>
+</section>
+
+{/* обёртка — content-visibility под выдачей (index.css): шторка не пересчитывает стиль B13 */}
+<div class="cat-faq">
+  <Faq refs={faqRefs} surface={bg.faq ? 'alt' : 'base'} />
+</div>
+
+<FinalBlock form="viewing" zhk={z?.id} context={z ? { zhk: z.id } : undefined} surface={z ? 'dark' : 'tint'} />

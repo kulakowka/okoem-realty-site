@@ -1,0 +1,27 @@
+---
+// Переключатель T29 «Квартиры {n} · Сравнение {m}» (20 §20.21): две ссылки, текущая — aria-current; числа пишет
+// <fav-list> из fav.v1 / cmp.v1 (место под число зарезервировано — CLS 0), без JS чисел нет.
+import { url } from '~/lib/routes';
+
+interface Props {
+  current: 'izbrannoe' | 'sravnenie';
+}
+const { current } = Astro.props;
+const tabs = [
+  { s: 'izbrannoe', label: 'Квартиры', n: 'fav' },
+  { s: 'sravnenie', label: 'Сравнение', n: 'cmp' },
+] as const;
+---
+
+<nav class="fav-tabs" aria-label="Избранное и сравнение">
+  <ul role="list">
+    {tabs.map((t) => (
+      <li>
+        <a class="fav-tab" href={url.service(t.s)} aria-current={t.s === current ? 'page' : undefined}>
+          {t.label}
+          <span class:list={['fav-tab__n', `fav-tab__n--${t.n}`, 'num']} />
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>

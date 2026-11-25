@@ -1,0 +1,31 @@
+---
+// Hero «Text» страниц catalog вне выборщика (20 §20.1: T25, T26, T29): крошки → H1 (.main · .rest) → лид ≤ 720 →
+// слот (вкладки T29, сводка T25) → Dz + Dp. Вид — критический listing.css (.cat-hero); LCP — h1 или Dz (D113).
+// Не <section>: [legal-zhk] ищет Dz в ближайшей section/dialog цены, цены страницы — ниже, в блоках и таблице.
+import type { Crumb } from '~/types/contracts';
+import type { H1Parts } from '~/lib/seo';
+import Breadcrumbs from '../layout/Breadcrumbs.astro';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  crumbs: Crumb[];
+  h1: H1Parts;
+  lede?: string;
+}
+const { crumbs, h1, lede } = Astro.props;
+---
+
+<div class="cat-hero cat-hero--text container">
+  <Breadcrumbs items={crumbs} />
+  <h1 class="cat-hero__h1">
+    <span class="main">{tp(h1.main)}</span>
+    {h1.rest && <span class="rest">{tp(h1.rest)}</span>}
+  </h1>
+  {lede && <p class="cat-hero__lede">{tp(lede)}</p>}
+  <slot />
+  {Astro.slots.has('legal') && (
+    <div class="cat-hero__legal">
+      <slot name="legal" />
+    </div>
+  )}
+</div>

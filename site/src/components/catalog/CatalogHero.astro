@@ -1,0 +1,55 @@
+---
+// Блок 1 выборщика HeroUi (20 §20.8.1): крошки → H1 (.main · .rest) → «{n} квартир в продаже · от X» → лид посадочной
+// (pod-semeynuyu-ipoteku, D85 п. 5: первый абзац текста content, порог — его [data-price][data-queue]) → Dz + Dp. Dz — строками по очередям SSR-выдачи пресета (QueueDz): движок удаляет
+// строки ЖК вне текущей выдачи. Не <section> и не <header>: [legal-zhk] ищет Dz в ближайшей section/dialog цены,
+// а выдача — ниже, в <lot-filter>; [data-count] в header запрещён. LCP — h1 или Dz (D113).
+import { heroFacts, type CatalogModel } from './page';
+import type { Crumb } from '~/types/contracts';
+import type { H1Parts } from '~/lib/seo';
+import Breadcrumbs from '../layout/Breadcrumbs.astro';
+import Disclaimer from '../ui/Disclaimer.astro';
+import QueueDz from './QueueDz.astro';
+import { NBSP, fromMln } from '~/lib/format';
+import { FORMS, pluralForm } from '~/lib/plural';
+import { tp } from '~/lib/typograf';
+
+interface Props {
+  m: CatalogModel;
+  h1: H1Parts;
+  crumbs: Crumb[];
+  /** Лид — HTML первого абзаца content (`<p>…</p>`) */
+  lede?: string;
+}
+const { m, h1, crumbs, lede } = Astro.props;
+const { flats, townhouses: th, count, min } = heroFacts(m);
+// «13 в продаже: 11 квартир и 2 таунхауса» (малый остаток с ТХ) · «236 квартир в продаже» · T05t — «3 таунхауса в продаже»
+const tail =
+  th && flats
+    ? `в продаже: ${flats}${NBSP}${pluralForm(flats, FORMS.apartment)} и ${th}${NBSP}${pluralForm(th, FORMS.townhouse)}`
+    : `${th ? pluralForm(th, FORMS.townhouse) : pluralForm(flats, FORMS.apartment)} в продаже`;
+const queues = m.queues.join(' ');
+const lead = lede?.replace(/^<p>|<\/p>$/g, '');
+---
+
+<div class="cat-hero container">
+  <Breadcrumbs items={crumbs} />
+  <h1 class="cat-hero__h1">
+    <span class="main">{tp(h1.main)}</span>
+    {h1.rest && <span class="rest">{tp(h1.rest)}</span>}
+  </h1>
+  <p class="cat-hero__facts num">
+    {/* без пробела перед концом факта: разделитель «·» (::after, неразрывный пробел) не отрывается от него */}
+    <!-- prettier-ignore -->
+    <span class="cat-hero__fact"><span data-count data-queue={queues}>{count}</span> {tp(tail)}</span>
+    {min !== null && (
+      <span class="cat-hero__fact" data-price data-queue={queues}>
+        {fromMln(min)}
+      </span>
+    )}
+  </p>
+  {lead && <p class="cat-hero__lede" set:html={lead} />}
+  <div class="cat-hero__legal">
+    <QueueDz queues={m.queues} live />
+    <Disclaimer kind="price" />
+  </div>
+</div>

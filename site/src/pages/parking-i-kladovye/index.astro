@@ -1,0 +1,38 @@
+---
+// T26 Паркинг и кладовые /parking-i-kladovye/ (§4.1, 20 §20.18, D25): Text hero — крошки, H1 и Dp (без лида: его нет в
+// 20 §20.18; Dp — над плитами, как на T29: на 320–375 LCP-узел — Dp, а не крупное число первой плиты, ревью r2 spec
+// P2-7) → плиты ЖК (агрегаты очередей, цены с НДС, чип oy-parking-30, Dz; в слоте hero — с инлайн-CSS) → B13 q34 (alt) →
+// B14 `parking`. Конец акций паркинга — в Base dates.end: чип с data-end
+// скрывает предохранитель дат после конца (D83, 70 §70.6.4).
+import '~/styles/catalog/critical/listing.css';
+import '~/styles/catalog/critical/park.css';
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import Base from '~/layouts/Base.astro';
+import Head from '~/components/seo/Head.astro';
+import TextHero from '~/components/catalog/TextHero.astro';
+import Disclaimer from '~/components/ui/Disclaimer.astro';
+import ParkingList from '~/components/catalog/ParkingList.astro';
+import FinalBlock from '~/components/catalog/FinalBlock.astro';
+import Faq from '~/components/content/Faq.astro';
+import { activeOffers } from '~/lib/catalog/indexes';
+import { crumbs, h1Text, meta } from '~/lib/seo';
+
+const path = Astro.url.pathname;
+const pm = meta('T26', { path });
+const ends = activeOffers()
+  .filter((o) => o.appliesTo.kinds.includes('parking'))
+  .map((o) => o.end);
+---
+
+<Base page="ui" barProfile="default" dates={{ end: ends }}>
+  <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
+  <TextHero slot="hero" crumbs={crumbs(path)} h1={pm.h1}>
+    <Disclaimer slot="legal" kind="price" variant="short" />
+  </TextHero>
+  {/* плиты — в слоте hero, до site.css и catalog.css: их CSS — инлайн (critical/park.css), и Dz первой плиты (LCP-узел
+      на 412) рисуется с первой отрисовкой, а не после стилей (LCP 1 448 → FCP 784 под Slow 4G, ревью r3 perf P2-1) */}
+  <ParkingList slot="hero" />
+  <link rel="stylesheet" href={catalogCss} />
+  <Faq refs={[34]} />
+  <FinalBlock form="parking" surface="tint" />
+</Base>

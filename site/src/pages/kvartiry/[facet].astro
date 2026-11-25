@@ -1,0 +1,19 @@
+---
+// T16 Подборка /kvartiry/{facet}/ (§4.1, D94): только строки seo/landings.json через published(); пресет — фасет.
+import type { GetStaticPaths } from 'astro';
+import '~/styles/catalog/critical/listing.css';
+import '~/styles/catalog/critical/quiz.css';
+import catalogCss from '~/styles/catalog/catalog.css?url';
+import CatalogPage from '~/components/catalog/CatalogPage.astro';
+import { catalogPage } from '~/components/catalog/page';
+import { published } from '~/lib/published';
+
+export const getStaticPaths = (() =>
+  published()
+    .filter((p) => p.t === 'T16' && p.path.startsWith('/kvartiry/'))
+    .map((p) => ({ params: { facet: String(p.ctx.facet) }, props: { facet: String(p.ctx.facet) } }))) satisfies GetStaticPaths;
+
+const { facet } = Astro.props;
+---
+
+<CatalogPage m={catalogPage('T16', { facet })} css={catalogCss} />

@@ -1,0 +1,123 @@
+/* Критический CSS страниц catalog (60 §60.7: T04, T05, T15, T16 — HeroUi; T25, T26, T29 — Text; инлайн, бюджет всего
+   инлайна ≤ 9 КБ br): крошки → H1 → факты или лид, вкладки T29 → Dz + Dp (LCP — h1 или Dz, D113). Всё ниже hero стоит
+   после <link> catalog.css и рисуется уже с ним.
+   Порядок слоёв — первой строкой: импорт страницы встаёт в инлайн раньше reset.css каркаса, и без неё components
+   оказался бы слабее reset (60 §60.7). */
+@layer reset, tokens, base, layout, components, utilities;
+@layer components {
+  .cat-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding-block: var(--space-2) var(--space-5);
+  }
+  /* мера — в em, а не в ch: ширина «0» у запасного шрифта и у Onest разная, и при подмене шрифта H1 и Dz
+     переносились по-другому — сдвиг hero на 46 px на десктопе T15q (CLS 0,057; ревью r1 perf P0-1) */
+  .cat-hero__h1 {
+    margin: 0;
+    max-inline-size: 18em;
+  }
+  /* разделитель «·» — в конце факта, приклеен неразрывным пробелом: при переносе он остаётся в конце строки и не
+     начинает следующую ([sep-lead]; точка в зазоре перед фактом, срезанная у края, гейт видел в начале строки) */
+  .cat-hero__facts {
+    margin: 0;
+    font: 500 1rem/1.5rem var(--font-sans);
+  }
+  .cat-hero__fact:not(:last-child)::after {
+    content: '\00a0·';
+    color: var(--stone-600);
+  }
+  .cat-hero__legal {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .cat-hero__lede {
+    margin: 0;
+    max-inline-size: 40rem;
+    color: var(--color-text-2);
+    font: 400 var(--fs-body) / var(--lh-body) var(--font-sans);
+    text-wrap: pretty;
+  }
+  /* < 600 лид Text hero (T25) — мельче H1 по площади: LCP-узел — h1 (D113), а не лид (ревью r2 spec P2-7) */
+  @media (width < 37.5em) {
+    .cat-hero--text .cat-hero__lede {
+      font-size: var(--fs-sm);
+      line-height: var(--lh-sm);
+    }
+  }
+  /* Вкладки T29 «Квартиры {n} · Сравнение {m}» (20 §20.21) — вид <Tabs> кита (30 §30.7.2): полоса 2 px pine-700 у
+     текущей, одна строка и на 320; место под число — всегда (CLS 0 при записи счётчика) */
+  .fav-tabs ul {
+    display: flex;
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    border-block-end: 1px solid var(--chalk-300);
+    list-style: none;
+  }
+  .fav-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-tap);
+    padding-inline: var(--space-1);
+    color: var(--stone-700);
+    font: 500 1rem/1.5rem var(--font-sans);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .fav-tab[aria-current] {
+    color: var(--ink-900);
+    box-shadow: inset 0 -2px var(--pine-700);
+  }
+  /* полоса текущей вкладки не гасит кольцо фокуса кита (тень 5 px ink, 30 §30.6) */
+  .fav-tab[aria-current]:focus-visible {
+    box-shadow:
+      inset 0 -2px var(--pine-700),
+      0 0 0 5px var(--ink-900);
+  }
+  .fav-tab__n {
+    min-inline-size: 1.5em;
+    color: var(--stone-700);
+    font-variant-numeric: tabular-nums;
+  }
+  /* ≥ 64em H1 — одной строкой, где влезает (1Э Д 20 §20.8.1: H1 148–192; D139 п. 3 — цена первого ряда плиток в
+     1Э 1280 × 800): мера H1 — в em, как и ниже */
+  @media (width >= 64em) {
+    .cat-hero {
+      gap: var(--space-2);
+      padding-block: var(--space-2) var(--space-4);
+    }
+    .cat-hero__h1 {
+      max-inline-size: 30em;
+    }
+    .cat-hero__legal {
+      grid-template-columns: repeat(2, minmax(0, 40em));
+      gap: var(--space-6);
+    }
+  }
+  /* ≥ 80em Dz — 8/12, Dp — 4/12: цены выдачи ближе к 1Э (ревью r2 design P2-2). Группы Dz (застройщики · готовые дома,
+     T15/T16) — каждая с новой строки переводом строки в потоке абзаца, а не колонками: блочная группа — свой текстовый
+     LCP-кандидат (span 387 × 149 на T15, T15q, T16 у 1280–1440 — [lcp-element] ✗, ревью final perf P0-1), строчная —
+     часть p[data-disclaimer]; фраза не рвётся по колонкам (ревью r3 design P1-2), абзац ниже колонок (1Э Д, D139 п. 3) */
+  @media (width >= 80em) {
+    /* .rest H1 — в строку с .main, где влезает (T05, T16: «2-комнатные квартиры и евротрёшки в новостройках
+       Подмосковья»): строка hero меньше — цена первого ряда плиток в 1Э 1280 × 800 (D139 п. 3) */
+    .cat-hero__h1 :is(.main, .rest) {
+      display: inline;
+    }
+    .cat-hero__h1 .rest {
+      margin-inline-start: var(--space-1);
+    }
+    .cat-hero:not(.cat-hero--text) .cat-hero__legal {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+    .cat-hero:not(.cat-hero--text) .cat-hero__legal > [data-disclaimer='zhk']:has(.cat-dz__g + .cat-dz__g) {
+      max-inline-size: none;
+    }
+    .cat-dz__g + .cat-dz__g::before {
+      content: '\A';
+      white-space: pre;
+    }
+  }
+}

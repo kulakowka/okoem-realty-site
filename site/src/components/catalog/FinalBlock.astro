@@ -1,0 +1,23 @@
+---
+// B14 страниц catalog (20 §20.3, 80 §80.2.1): <LeadFinal> convert — якорь #zayavka, место заявки final; `viewing` —
+// карточка офиса и форма, прочие формы — форма 8/12. T04, T05 — офис ЖК на `dark`; T15, T16, T25, T26 — центральный
+// офис на `tint`. Заголовок — свой у формы convert (70 §70.14.6: viewing «Запись на показ» и его варианты зала и VIP,
+// commercial «Коммерческое помещение», parking «Машино-места и кладовые»): заданный извне `heading` снимал варианты, и
+// у VIP (СЛ) H2 оставался пустым (axe empty-heading, e2e r3). Стили — forms.css (site.css), своих нет; блок вне content-visibility выдачи: это якорь
+// (60 §60.7 п. 5, ревью r3 perf P0-2).
+import type { FormId, LeadContext } from '~/types/contracts';
+import type { ProjectId } from '~/types/catalog';
+import LeadFinal from '../forms/LeadFinal.astro';
+
+interface Props {
+  form: Extract<FormId, 'viewing' | 'commercial' | 'parking'>;
+  /** Офис ЖК (T04, T05) — иначе центральный */
+  zhk?: ProjectId;
+  context?: LeadContext;
+  /** Фон: dark — только /zhk/** (20 §20.0) */
+  surface: 'dark' | 'tint';
+}
+const { form, zhk, context, surface } = Astro.props;
+---
+
+<LeadFinal form={form} zhk={zhk} context={context} surface={surface} />

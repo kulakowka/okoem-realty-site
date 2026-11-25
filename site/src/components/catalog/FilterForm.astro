@@ -1,0 +1,287 @@
+---
+// Форма фильтров (20 §20.8.2): <form role="search" method="get"> внутри шторки #filters; без JS скрыта (D91 п. 1).
+// Значения — из данных области (пустые не выводим), счётчик «Студия · 14» — фасет без своей группы, ноль —
+// aria-disabled (фокусируется). В группе — ИЛИ, между — И. Легенда группы — цель фокуса кнопки полосы (D91 п. 2).
+// Чип — метка + vh-чекбокс + счётчик (галочка — CSS): 3 узла вместо 5 у core <Chip> — бюджет DOM 1 400 (§6.1).
+// Группа флажков — имя `{ключ}[]` (одно имя на группу, html-validate form-dup-name); submit — «Показать» низа шторки
+// (`form=`, Enter в поле). Группу поповера ≥ 64em desk.ts узнаёт по id легенды `{id}-{ключ}`. Сортировка в шторке — только при узкой
+// полосе (< 24.375em: рядом с числом найденного длинный пункт сортировки не помещается, 20 §20.8.1).
+import { SORT_LABELS, sortsOf } from '~/lib/catalog/filter';
+import type { CatalogModel } from './page';
+import { FEATURE_LABELS, FINISH_LABELS, TOP_FEATURES, VIEW_LABELS } from './labels';
+import { formatNumber, mln } from '~/lib/format';
+import { tp } from '~/lib/typograf';
+import { zhkById } from '../layout/chrome-data';
+import Icon from '../ui/Icon.astro';
+import type { ProjectId } from '~/types/catalog';
+
+interface Props {
+  m: CatalogModel;
+  id: string;
+}
+const { m, id } = Astro.props;
+const o = m.options;
+const s = m.state;
+const by = m.counts.by;
+type Chip = { name: string; value: string; label: string; n: number; checked: boolean };
+const chip = (name: string, value: string | number, label: string, n: number, checked: boolean): Chip => ({
+  name: `${name}[]`,
+  value: String(value),
+  label,
+  n,
+  checked,
+});
+const zhkName = (z: ProjectId) => zhkById(z)?.name ?? z;
+const groups: { key: string; title: string; chips: Chip[]; more?: Chip[] }[] = [];
+if (!m.zhk && o.zhk.length > 1)
+  groups.push({
+    key: 'zhk',
+    title: 'Проект',
+    chips: o.zhk.map((z) => chip('zhk', z, zhkName(z), by.zhk.get(z) ?? 0, s.zhk.includes(z))),
+  });
+if (m.zhk && o.korpus.length > 1)
+  groups.push({
+    key: 'korpus',
+    title: 'Корпус',
+    chips: o.korpus.map((k) => chip('korpus', k, `Корпус ${k}`, by.korpus.get(String(k)) ?? 0, s.korpus.includes(k))),
+  });
+groups.push({
+  key: 'rooms',
+  title: 'Комнаты',
+  chips: o.rooms.map((r) =>
+    chip('rooms', r, r === 0 ? 'Студия' : r === 4 ? '4+' : String(r), by.rooms.get(String(r)) ?? 0, s.rooms.includes(r)),
+  ),
+});
+const tail: typeof groups = [];
+if (o.ready.length > 1)
+  tail.push({
+    key: 'ready',
+    title: 'Срок сдачи',
+    chips: o.ready.map((r) => chip('ready', r, r === 'built' ? 'Дом сдан' : `${r} год`, by.ready.get(r) ?? 0, s.ready.includes(r))),
+  });
+if (o.finish.length > 1)
+  tail.push({
+    key: 'finish',
+    title: 'Отделка',
+    chips: o.finish.map((f) => chip('finish', f, FINISH_LABELS[f], by.finish.get(f) ?? 0, s.finish.includes(f))),
+  });
+if (o.view.length)
+  tail.push({
+    key: 'view',
+    title: 'Вид из окон',
+    chips: o.view.map((v) => chip('view', v, VIEW_LABELS[v], by.view.get(v) ?? 0, s.view.includes(v))),
+  });
+if (o.feat.length) {
+  const all = o.feat.map((f) => chip('feat', f, FEATURE_LABELS[f], by.feat.get(f) ?? 0, s.feat.includes(f)));
+  const top = all.filter((c) => (TOP_FEATURES as readonly string[]).includes(c.value));
+  tail.push({ key: 'feat', title: 'Признаки', chips: top, more: all.filter((c) => !top.includes(c)) });
+}
+if (o.promo.length)
+  tail.push({
+    key: 'promo',
+    title: 'Акция',
+    chips: o.promo.map((p) => {
+      const title = m.promos.find((x) => x.id === p)?.title ?? p;
+      return chip('promo', p, tp(title), by.promo.get(p) ?? 0, s.promo === p); // «в» не висит в конце строки
+    }),
+  });
+const ph = (n: number) => mln(n);
+/** Значение поля цены — точно (пресет «до 18,75 млн ₽»): движок читает его обратно без округления */
+const exact = (n: number) => formatNumber(n / 1e6);
+const k = m.counts.flags;
+const range = (name: string, title: string, unit: string, lo: string, hi: string) => ({ name, title, unit, lo, hi });
+const price = range('price', 'Цена', 'млн ₽', ph(o.price[0]), ph(o.price[1]));
+const area = range('area', 'Площадь', 'м²', String(Math.floor(o.area[0])), String(Math.ceil(o.area[1])));
+const val = (n: number | undefined, f: (x: number) => string) => (n === undefined ? undefined : f(n));
+---
+
+<form class="flt-form" id={id} role="search" method="get" action={m.path} aria-label="Фильтры квартир" novalidate>
+  <fieldset class="flt-g flt-g--sort">
+    <legend class="flt-g__lg" id={`${id}-sort`} tabindex="-1">
+      Сортировка
+    </legend>
+    <span class="field__select">
+      <select class="field__input" name="sort" aria-labelledby={`${id}-sort`}>
+        {sortsOf(m.t).map((v) => (
+          <option value={v} selected={v === m.sort}>
+            {SORT_LABELS[v]}
+          </option>
+        ))}
+      </select>
+      <Icon name="chevron-down" />
+    </span>
+  </fieldset>
+  {groups.map((g) => (
+    <fieldset class="flt-g">
+      <legend class="flt-g__lg" id={`${id}-${g.key}`} tabindex="-1">
+        {g.title}
+      </legend>
+      <div class="flt-g__chips">
+        {g.chips.map((c) => (
+          <label class:list={['chip', 'flt-chip', !c.n && !c.checked && 'chip--zero']}>
+            <input
+              class="vh"
+              type="checkbox"
+              name={c.name}
+              value={c.value}
+              checked={c.checked}
+              aria-disabled={!c.n && !c.checked ? 'true' : undefined}
+            />
+            {c.label}
+            <span class="chip__n">{c.n}</span>
+          </label>
+        ))}
+      </div>
+      {g.key === 'rooms' && o.euro && (
+        <label class="flt-switch">
+          <input type="checkbox" name="euro" value="1" checked={s.euro} />
+          Только евроформат <span class="chip__n">{k.euro}</span>
+        </label>
+      )}
+    </fieldset>
+  ))}
+  {[price, area].map((r) => (
+    <fieldset class="flt-g">
+      <legend class="flt-g__lg" id={`${id}-${r.name}`} tabindex="-1">
+        {r.title}, {r.unit}
+      </legend>
+      <div class="flt-range">
+        <label class="field">
+          <span class="field__label">от</span>
+          <input
+            class="field__input num"
+            type="text"
+            name={`${r.name}-min`}
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder={r.lo}
+            value={val(s[r.name as 'price' | 'area'].min, r.name === 'price' ? exact : String)}
+            aria-describedby={`${id}-${r.name}-err`}
+          />
+        </label>
+        <label class="field">
+          <span class="field__label">до</span>
+          <input
+            class="field__input num"
+            type="text"
+            name={`${r.name}-max`}
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder={r.hi}
+            value={val(s[r.name as 'price' | 'area'].max, r.name === 'price' ? exact : String)}
+            aria-describedby={`${id}-${r.name}-err`}
+          />
+        </label>
+      </div>
+      <p class="field__err flt-err" id={`${id}-${r.name}-err`} hidden>
+        <Icon name="triangle-alert" />
+        «От» больше, чем «до»
+      </p>
+    </fieldset>
+  ))}
+  <fieldset class="flt-g">
+    <legend class="flt-g__lg" id={`${id}-floor`} tabindex="-1">
+      Этаж
+    </legend>
+    <div class="flt-range">
+      <label class="field">
+        <span class="field__label">с</span>
+        <input
+          class="field__input num"
+          type="text"
+          name="floor-min"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder={String(o.floor[0])}
+          value={val(s.floor.min, String)}
+          aria-describedby={`${id}-floor-err`}
+        />
+      </label>
+      <label class="field">
+        <span class="field__label">по</span>
+        <input
+          class="field__input num"
+          type="text"
+          name="floor-max"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder={String(o.floor[1])}
+          value={val(s.floor.max, String)}
+          aria-describedby={`${id}-floor-err`}
+        />
+      </label>
+    </div>
+    <p class="field__err flt-err" id={`${id}-floor-err`} hidden>
+      <Icon name="triangle-alert" />
+      «С» больше, чем «по»
+    </p>
+    <div class="flt-g__chips">
+      <label class="chip flt-chip">
+        <input class="vh" type="checkbox" name="etazh[]" value="not-first" checked={s.notFirst} />
+        Не первый <span class="chip__n">{k.notFirst}</span>
+      </label>
+      <label class="chip flt-chip">
+        <input class="vh" type="checkbox" name="etazh[]" value="not-last" checked={s.notLast} />
+        Не последний <span class="chip__n">{k.notLast}</span>
+      </label>
+    </div>
+  </fieldset>
+  {tail.map((g) => (
+    <fieldset class="flt-g">
+      <legend class="flt-g__lg" id={`${id}-${g.key}`} tabindex="-1">
+        {g.title}
+      </legend>
+      <div class="flt-g__chips">
+        {g.chips.map((c) => (
+          <label class:list={['chip', 'flt-chip', !c.n && !c.checked && 'chip--zero']}>
+            <input
+              class="vh"
+              type="checkbox"
+              name={c.name}
+              value={c.value}
+              checked={c.checked}
+              aria-disabled={!c.n && !c.checked ? 'true' : undefined}
+            />
+            {c.label}
+            <span class="chip__n">{c.n}</span>
+          </label>
+        ))}
+      </div>
+      {g.more && g.more.length > 0 && (
+        <details class="fold flt-more">
+          <summary>
+            Все признаки
+            <Icon name="chevron-down" />
+          </summary>
+          <div class="flt-g__chips">
+            {g.more.map((c) => (
+              <label class:list={['chip', 'flt-chip', !c.n && !c.checked && 'chip--zero']}>
+                <input
+                  class="vh"
+                  type="checkbox"
+                  name={c.name}
+                  value={c.value}
+                  checked={c.checked}
+                  aria-disabled={!c.n && !c.checked ? 'true' : undefined}
+                />
+                {c.label}
+                <span class="chip__n">{c.n}</span>
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
+    </fieldset>
+  ))}
+  {o.reserved && (
+    <fieldset class="flt-g">
+      <legend class="flt-g__lg" id={`${id}-reserved`} tabindex="-1">
+        Бронь
+      </legend>
+      <label class="flt-switch">
+        <input type="checkbox" name="status" value="reserved" checked={s.reserved} />
+        Показать забронированные <span class="chip__n">{k.reserved}</span>
+      </label>
+    </fieldset>
+  )}
+</form>
