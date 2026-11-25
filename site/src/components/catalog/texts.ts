@@ -119,7 +119,7 @@ const PLANS_SHOWN = 5;
  * Планировки выдачи списком — 5 самых частых: «2-комн. (евро-3) · 64,8 м² — 5 квартир, этажи 2–8» (своё у каждой
  * подборки); withZhk — с именем ЖК (подборки по всем ЖК); spacious — по площади, от большей; rest — где остальные
  */
-function plansList(items: readonly Item[], rest: string, withZhk = false, spacious = false): PlansList {
+function plansList(items: readonly Item[], rest: string, withZhk = false, spacious = false, byCount = false): PlansList {
   const by = new Map<string, { title: string; n: number; floors: number[]; area: number }>();
   for (const it of items) {
     const v = viewOf(it.id);
@@ -132,11 +132,12 @@ function plansList(items: readonly Item[], rest: string, withZhk = false, spacio
   const all = [...by.values()].sort((a, b) => (spacious ? b.area - a.area : b.n - a.n) || b.n - a.n);
   const more = all.length - PLANS_SHOWN;
   return {
-    items: all.slice(0, PLANS_SHOWN).map(
-      (p) =>
-        // «·» не начинает строку ([sep-lead] 320–390); перед «—» — то же в CatalogBlocks (после типографа)
-        `${glue(p.title)}\u00a0— ${pl(p.n, FLAT)}${p.floors.length > 1 ? `, этажи ${span(Math.min(...p.floors), Math.max(...p.floors))}` : `, этаж ${p.floors[0]}`}`,
-    ),
+    items: all.slice(0, PLANS_SHOWN).map((p) => {
+      const floors = p.floors.length > 1 ? `этажи ${span(Math.min(...p.floors), Math.max(...p.floors))}` : `этаж ${p.floors[0]}`;
+      // «·» не начинает строку ([sep-lead] 320–390); перед «—» — то же в CatalogBlocks (после типографа). byCount (T04) —
+      // число впереди: строки выборок ЖК (T05) не повторяются на T04 слово в слово ([text] ЖК × тип ≥ 0,6, ревью r3)
+      return byCount ? `${pl(p.n, FLAT)}\u00a0— ${glue(p.title)}, ${floors}` : `${glue(p.title)}\u00a0— ${pl(p.n, FLAT)}, ${floors}`;
+    }),
     ...(more > 0 ? { more: `ещё ${pl(more, FORMS.layout)} — ${rest}` } : {}),
   };
 }
@@ -203,7 +204,7 @@ export function zhkText(
       ...(s.feats ? [`Среди свободных — ${s.feats}.`] : []),
       ...(filter ? [HOW] : []),
     ],
-    plans: { after: 2, ...plansList(free, filter ? 'в фильтре выше' : 'в списке выше') },
+    plans: { after: 2, ...plansList(free, filter ? 'в фильтре выше' : 'в списке выше', false, false, true) },
   };
 }
 

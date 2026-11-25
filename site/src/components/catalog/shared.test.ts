@@ -1,7 +1,8 @@
 // Подборка по ссылке ?ids= (20 §20.21, QUERY_KEYS ids ≤ 20) и подпись лота по id.
 import { describe, expect, it } from 'vitest';
 import { GRAMMAR } from '~/lib/query';
-import { MAX_SHARE, fromShareId, lotLabel, sharePath, sharedIds, toShareId } from './shared';
+import { lotLabel } from './shared';
+import { MAX_SHARE, fromShareId, sharePath, sharedIds, toShareId } from './share';
 
 describe('ids', () => {
   it('id лота ↔ значение ids по грамматике query.ts', () => {

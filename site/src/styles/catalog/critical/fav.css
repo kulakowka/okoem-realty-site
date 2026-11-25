@@ -531,8 +531,10 @@
     .cmp__price {
       font-size: 1rem;
     }
+    /* подложка подписи выступает только влево: справа — край таблицы, иначе обёртка прокручивалась на 8 px и становилась
+       лишней остановкой Tab под баром (e2e keyboard r3) */
     .cmp:not(.cmp--diff, .cmp--one) .cmp__r:not(.cmp__r--same) > th {
-      margin-inline: calc(-1 * var(--space-2));
+      margin-inline-start: calc(-1 * var(--space-2));
       padding-inline: var(--space-2);
       border-radius: var(--r-control);
     }

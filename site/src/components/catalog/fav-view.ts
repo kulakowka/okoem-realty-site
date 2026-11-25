@@ -10,7 +10,8 @@ import { actName, cardNode, type CardCfg } from './cards';
 import { buildingOf } from '~/lib/catalog/view';
 import { pruneDz } from './dz-live';
 import { cmp, fav, onStore, type FavItem } from './store';
-import { sharedIds, t29, tabs } from './shared';
+import { t29, tabs } from './shared';
+import { sharePath, sharedIds } from './share';
 import type { ClientCatalog } from '~/types/catalog';
 
 const $ = <T extends Element = HTMLElement>(root: ParentNode, sel: string) => root.querySelector<T>(sel) as T;
@@ -131,8 +132,8 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
         void render();
       });
     } else if (b.classList.contains('fav__share')) {
-      const ids = [...shown];
-      void acts().then((m) => m.share(ids));
+      const path = sharePath(location.pathname, [...shown]);
+      void acts().then((m) => m.share(path));
     } else if (b.classList.contains('fav__retry')) void fetchData(true);
   });
   // новые отметки (другая вкладка, сохранение) — перерисовать; снятые — оставить карточку, обновить счётчики

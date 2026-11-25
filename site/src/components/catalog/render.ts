@@ -10,7 +10,7 @@
 import { yieldToMain } from './data';
 import { relax, type Group } from '~/lib/catalog/filter';
 import { cardNode } from './cards';
-import { focusFirst, keepY, markY, pressedIds, restoreY } from './back';
+import { focusFirst, pressedIds } from './pressed';
 import { buildingOf, finishMask } from '~/lib/catalog/view';
 import { barCount, label, type BarGroup } from './chips';
 import type { Ctx } from './engine';
@@ -35,8 +35,9 @@ export async function render(c: Ctx, append = false, auto = false) {
   // возврат без bfcache («Показано» больше страницы); остальные перерисовки («Показать N», ввод) раскладку не читают
   const hold = !append && q && held;
   const ssrH = hold ? box.offsetHeight : 0;
-  // возврат без bfcache на заходе с «?»: позиция до дорисовки
-  const before = auto && c.shown > PAGE ? markY() : null;
+  // возврат без bfcache на заходе с «?»: позиция до дорисовки (чанк more — только на этом пути)
+  const back = auto && c.shown > PAGE ? await import('./more') : null;
+  const before = back?.markY();
   if (!append) list.replaceChildren();
   c.rendered = c.url();
   const tpl = root.querySelector('#tpl-lot-tile') as HTMLTemplateElement;
@@ -94,8 +95,8 @@ export async function render(c: Ctx, append = false, auto = false) {
   }
   c.writeUrl();
   // «Показано» больше страницы — позиция перед уходом; возврат без bfcache (заход с «?») — позиция после дорисовки
-  if (c.shown > PAGE) keepY();
-  if (before) restoreY(before);
+  if (c.shown > PAGE) void import('./more').then((m) => m.keepY());
+  if (back && before) back.restoreY(before);
   // «Показать ещё»: фокус — на первую новую карточку (кнопка уехала на 24 карточки вниз, 2.4.3), «Показано k из n» —
   // живая область (ревью r2 design P2-7)
   if (append && !auto) focusFirst(list, from);

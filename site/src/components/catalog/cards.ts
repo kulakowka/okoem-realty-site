@@ -1,11 +1,10 @@
 // Карточка лота на клиенте (30 §30.9.2, 60 §60.8.3): клон <template id="tpl-lot-tile"> (разметка LotCardView) + слоты
 // textContent — rowSlots() = lotSlots() SSR (D18, slots.ts); бейджи строки = badgesFor() SSR. Общая для выдачи
 // <lot-filter> (render.ts, more.ts) и избранного <fav-list>; граф фильтра её не тянет — слоты едут только с рендером.
-// Состояние выдачи (позиция в history.state, отметки ♡ ⇄ из хранилища) — back.ts: в путь T29 оно не входит.
+// Состояние выдачи (отметки ♡ ⇄ — pressed.ts, позиция в history.state — more.ts) в путь T29 не входит.
 import { rowSlots, type Hrefs } from './slots';
-// слоты и шаблоны ссылок — через карточку: у slots.ts один читатель, и бандлер кладёт его в чанк карточки, а не
-// отдельным файлом (сравнение и строки проданных T29 берут их отсюда же)
-export { fill, slotsOf, type Hrefs } from './slots';
+// слоты — только через карточку: у slots.ts один читатель, и он в одном чанке с ней (выдача, избранное); сравнение
+// считает свои 7 полей (compare/rows.ts), строки проданных T29 (fav-acts) подставляют шаблоны сами
 import { FEATURE_BIT, FINISH_BIT, buildingOf, byOption, glue, type Item } from '~/lib/catalog/view';
 import type { ClientCatalog, ProjectId } from '~/types/catalog';
 

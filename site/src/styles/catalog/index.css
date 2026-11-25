@@ -521,7 +521,8 @@
      первого ряда плиток T04, T05, T15, T16 — в первом экране. «Ещё» и «Вид дальше 5 км» — сразу за группами, справа
      место под число и сортировку (полоса T15 на 1280 — 841 из 1 152) */
   @media (width >= 80em) {
-    .flt-head {
+    /* без JS полосы нет (D91 п. 1) — ряд «Найдено» остаётся на своём месте */
+    .js .flt-head {
       position: absolute;
       inset: var(--space-1) 0 auto;
       min-block-size: var(--control-tap-chip);
@@ -529,13 +530,13 @@
       justify-content: flex-end;
       pointer-events: none;
     }
-    .flt-head > * {
+    .js .flt-head > * {
       pointer-events: auto;
     }
-    .flt-found {
+    .js .flt-found {
       font: 600 1rem/1.5rem var(--font-sans);
     }
-    .flt-found__w {
+    .js .flt-found__w {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
@@ -555,8 +556,12 @@
     .flt-bar__all {
       margin-inline-start: 0;
     }
+    /* ссылка «Ещё N таунхаусов» — вплотную под кнопками полосы, но не на них (цель 24, axe target-size) */
+    .flt > .flt-bar {
+      padding-block-end: var(--space-1);
+    }
     .flt > .flt-th {
-      margin-block: calc(-1 * var(--space-3)) var(--space-2);
+      margin-block: calc(-1 * var(--space-1)) var(--space-2);
     }
   }
   @media (width < 37.5em) {

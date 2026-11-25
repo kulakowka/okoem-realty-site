@@ -97,11 +97,21 @@ class LotFilter extends HTMLElement {
       },
       true,
     );
+    // изменение поля — тоже намерение (выбор в списке без фокуса — автозаполнение, ассистивные технологии)
     this.addEventListener('change', (e) => {
       const t = e.target as HTMLInputElement;
-      if (!this.#ready && mine(t)) this.touched.set(t, t.type === 'checkbox' ? t.checked : t.value);
+      if (this.#ready || !mine(t)) return;
+      this.touched.set(t, t.type === 'checkbox' ? t.checked : t.value);
+      go();
     });
     if (chess) return;
+    // сортировку выбрали до подключения оболочки (L1 будит её по idle): событие ушло мимо — поле уже не SSR, остров
+    // читает его при подключении (D126) и будит движок
+    const sort = this.querySelector<HTMLSelectElement>('.flt-sort__sel');
+    if (sort?.selectedOptions[0]?.defaultSelected === false) {
+      this.touched.set(sort, sort.value);
+      go();
+    }
 
     // шторка: форма из шаблона и фокус — оболочка (движок догонит); toggle у <dialog> есть не везде — кадр после клика.
     // Кадры по одному делу (LoAF ≤ 50, ревью r2 perf P1-1): кадр нажатия только открывает шторку; форма (≈ 270 узлов) —

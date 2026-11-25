@@ -3,10 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import raw from '~/.generated/catalog.json';
 import { lotView } from '~/lib/catalog/indexes';
-import { lotSlots, slotLotOf } from '~/lib/catalog/status';
+import { lotSlots, slotLotOf, slotLotOfRow } from '~/lib/catalog/status';
 import { area, formatNumber } from '~/lib/format';
 import type { ClientCatalog } from '~/types/catalog';
-import { cmpData, columns as cols0, outdoorText, rows as rows0 } from './rows';
+import { cmpData, cmpSlots, columns as cols0, outdoorText, rows as rows0 } from './rows';
 import { HREFS } from '../catalog/page';
 
 const columns = (c: ClientCatalog, idx: readonly number[]) => cols0(c, idx, HREFS);
@@ -22,6 +22,16 @@ const find = (f: (v: ReturnType<typeof lotView>) => boolean) => {
   return i;
 };
 const value = (rs: ReturnType<typeof rows>, label: string) => rs.find((r) => r.label === label)?.cells;
+
+describe('cmpSlots', () => {
+  it(`= полям lotSlots() на всех ${c.rows.length} строках JSON`, () => {
+    for (let i = 0; i < c.rows.length; i++) {
+      const s = lotSlots(slotLotOfRow(c, i));
+      const { titleShort, href, plan, price, placeShort, view, ppm } = s;
+      expect(cmpSlots(slotLotOfRow(c, i), HREFS), String(i)).toEqual({ titleShort, href, plan, price, placeShort, view, ppm });
+    }
+  });
+});
 
 describe('cmpData', () => {
   it('по планировке dict.fp и корпусу dict.b (свойства не лота), сотни байт вместо 10 КБ', () => {

@@ -1,11 +1,44 @@
 // «Показать ещё 24» без движка (20 §20.8.4): выдача в состоянии SSR (чистый путь, без ввода) — порядок её лотов SSR уже
 // знает (data-json `o`: строки catalog.json в порядке выдачи), так что «Ещё» не тянет фильтр, URL-состояние и фасеты —
 // только JSON и карточки (§7.3 Ж). Пачка ≤ 24 узла за кадр, «Показано» — в history.state (тот же ключ, что у движка:
-// он продолжит с этого места). Возврат «лот → назад» без bfcache — дорисовка до «Показано» из history.state.
+// он продолжит с этого места). Возврат «лот → назад» без bfcache — дорисовка до «Показано» из history.state, позиция —
+// markY/restoreY/keepY ниже (их же зовёт render.ts чанком этого модуля: отдельный файл стоил бы графу движка, D127).
 import { load, yieldToMain } from './data';
 import { cardNode, type CardCfg } from './cards';
-import { focusFirst, keepY, markY, pressedIds, restoreY } from './back';
+import { focusFirst, pressedIds } from './pressed';
 import type { LotFilter } from './islands/lot-filter';
+
+// ── Позиция выдачи (20 §20.8.4, §20.25 п. 8): «Показано» и позиция в history.state; Chrome без bfcache восстанавливает
+// прокрутку до дорисовки — в блоки под короткой SSR-выдачей, а якорь прокрутки после дорисовки уводит страницу ещё
+// дальше; после дорисовки позиция возвращается, если пользователь её не трогал ──
+type St = { shown?: number; y?: number } | null;
+
+/** Прокрутка до дорисовки: её сравнит restoreY — пользователь не трогал страницу, если она там, где её поставил браузер */
+export const markY = () => ({ y: scrollY, max: document.documentElement.scrollHeight - innerHeight });
+
+/** После дорисовки до «Показано»: вернуть сохранённую позицию, если прокрутка — браузерная (или упёрлась в конец) */
+export function restoreY(before: { y: number; max: number }) {
+  const y = (history.state as St)?.y;
+  if (!y) return;
+  const browser = Math.abs(before.y - y) < 2 || before.y >= before.max - 2;
+  if (browser && Math.abs(scrollY - y) > 1) scrollTo(0, y);
+}
+
+let kept = false;
+/**
+ * Позиция выдачи — в history.state перед уходом (переход по ссылке, закрытие вкладки), когда «Показано» больше
+ * страницы: возврат без bfcache дорисует выдачу и вернёт её. Ставят «Ещё» и render.ts — один раз
+ */
+export function keepY() {
+  if (kept) return;
+  kept = true;
+  const save = () => {
+    const st = history.state as St;
+    if ((st?.shown ?? 0) > 24) history.replaceState({ ...st, y: Math.round(scrollY) }, '');
+  };
+  addEventListener('pagehide', save);
+  document.addEventListener('click', (e) => (e.target as Element).closest?.('a[href]') && save(), true);
+}
 
 interface Cfg extends CardCfg {
   /** Порядок SSR-выдачи: индексы строк catalog.json */

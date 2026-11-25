@@ -52,10 +52,13 @@ function write(key: ListKey, items: unknown[]) {
   }
 }
 
-/** Список с пределом (StoredList lib/storage) */
-export function storedList<T extends { id: string }>(key: ListKey, limit: number): StoredList<T> {
+/** Что зовёт T29 из списка (StoredList lib/storage): переключает ♡ ⇄ и чистит frame core — toggle и clear не нужны */
+export type T29List<T extends { id: string }> = Pick<StoredList<T>, 'all' | 'has' | 'count' | 'add' | 'remove'>;
+
+/** Список с пределом (подмножество StoredList lib/storage) */
+export function storedList<T extends { id: string }>(key: ListKey, limit: number): T29List<T> {
   const all = () => read<T>(key);
-  const list: StoredList<T> = {
+  return {
     all,
     has: (id) => all().some((x) => x.id === id),
     count: () => all().length,
@@ -71,16 +74,7 @@ export function storedList<T extends { id: string }>(key: ListKey, limit: number
         key,
         all().filter((x) => x.id !== id),
       ),
-    toggle(item) {
-      if (list.has(item.id)) {
-        list.remove(item.id);
-        return false;
-      }
-      return list.add(item) === 'added';
-    },
-    clear: () => write(key, []),
   };
-  return list;
 }
 
 export const fav = storedList<FavItem>('fav.v1', 50);

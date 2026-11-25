@@ -1,10 +1,9 @@
 // Сравнение квартир /sravnenie/ (20 §20.21, 30 §30.9.3): колонки и строки таблицы из строки catalog.<hash>.json v3 +
 // дополнения страницы (экспликация, санузлы, потолок, открытые пространства — их нет в JSON выдачи). Чистые функции:
-// их читают SSR-страница (дополнения) и движок <fav-list mode="cmp">; тексты строк — слоты клиента (= lotSlots(), slots.ts)
-// и format.ts.
-import { slotLotOfRow } from '~/lib/catalog/status';
-import { slotsOf, type Hrefs } from '../catalog/cards';
-import { area, formatNumber, quarterText } from '~/lib/format';
+// их читают SSR-страница (дополнения) и движок <fav-list mode="cmp">; тексты строк — функции data и format.ts.
+import { slotLotOfRow, typo, unitTitle, viewLine, type LotSlots, type SlotLot } from '~/lib/catalog/status';
+import type { Hrefs } from '../catalog/slots';
+import { NBSP, area, formatNumber, ppmText, quarterText, rub } from '~/lib/format';
 import { FINISH_LABELS } from '../catalog/labels';
 import type { ClientCatalog, LotView } from '~/types/catalog';
 
@@ -79,10 +78,33 @@ export function cmpData(c: ClientCatalog, lot: (id: string) => LotView): CmpData
 
 const dec = (n: number) => formatNumber(Math.round(n * 100) / 100);
 
+/**
+ * Слоты сравнения — те 7 полей lotSlots(), что нужны таблице (тест rows.test: равны lotSlots() на всех строках JSON).
+ * Своей функцией, а не slotsOf() выдачи: тот модуль делит чанк с карточкой выдачи и избранного, и старт T29
+ * «Сравнение» вёз бы лишний чанк (D127 ≤ 14)
+ */
+export type CmpSlots = Pick<LotSlots, 'titleShort' | 'href' | 'plan' | 'price' | 'placeShort' | 'view' | 'ppm'>;
+export function cmpSlots(l: SlotLot, h: Hrefs): CmpSlots {
+  const th = l.kind === 'townhouse';
+  const floors = th
+    ? `${l.levels} уровня · участок ${formatNumber(Math.round((l.plotArea ?? 0) / 10) / 10)}${NBSP}сот.`
+    : `эт.${NBSP}${l.floor}${l.floorTo ? `–${l.floorTo}` : ''}/${l.floors}`;
+  const v: Record<string, string> = { z: l.zhk.slug, k: String(l.korpus), n: String(l.number) };
+  return {
+    titleShort: typo(unitTitle(l, l.area, true)),
+    href: (th ? h.t : h.a).replace(/\{(\w)\}/g, (m, k: string) => v[k] ?? m),
+    plan: `/plans/${l.planFile}.svg`,
+    price: rub(l.price),
+    placeShort: `${th ? 'блок' : 'корп.'}${NBSP}${l.korpus} · ${floors}`,
+    view: viewLine(l.view),
+    ppm: ppmText(Math.round(l.price / l.area / 100) * 100),
+  };
+}
+
 /** Колонки — лоты по индексам строк JSON */
 export function columns(c: ClientCatalog, idx: readonly number[], h: Hrefs): CmpCol[] {
   return idx.map((i) => {
-    const s = slotsOf(slotLotOfRow(c, i), h);
+    const s = cmpSlots(slotLotOfRow(c, i), h);
     const b = c.dict.b[c.rows[i]?.[c.cols.indexOf('b')] ?? -1];
     return { i, id: `${b?.[0]}-${c.rows[i]?.[c.cols.indexOf('n')]}`, title: s.titleShort, href: s.href, plan: s.plan, price: s.price };
   });
@@ -104,7 +126,7 @@ export function rows(c: ClientCatalog, d: CmpData, idx: readonly number[], h: Hr
     const kitchen = k10 < 0 ? k10 : k10 + (d.dl[i * 3 + 1] ?? 0);
     const ceiling = (d.b[r[col('b')] ?? -1] ?? 0) + (d.dl[i * 3 + 2] ?? 0);
     const opts = (zk?.[2] ?? []).map((o) => FINISH_LABELS[c.dict.fin[o] ?? 'none'].toLowerCase());
-    return { sl, s: slotsOf(sl, h), fp, b, living, kitchen, ceiling, baths, outdoor, opts, fin: c.dict.fin[r[col('fin')] ?? 0] ?? 'none' };
+    return { sl, s: cmpSlots(sl, h), fp, b, living, kitchen, ceiling, baths, outdoor, opts, fin: c.dict.fin[r[col('fin')] ?? 0] ?? 'none' };
   });
   const row = (label: string, cell: (l: (typeof lots)[number]) => string, price = false): CmpRow => {
     const cells = lots.map(cell);

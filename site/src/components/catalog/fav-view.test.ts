@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest';
 import raw from '~/.generated/catalog.json';
 import type { ClientCatalog } from '~/types/catalog';
 import { known } from './fav-view';
-import { planOf } from './fav-acts';
-import { snapLabel } from './shared';
+import { planOf, snapLabel } from './fav-acts';
 
 const c = raw as unknown as ClientCatalog;
 const real = c.dict.fp.map((f) => f[0]).find((f) => f.startsWith('tz-')) as string;

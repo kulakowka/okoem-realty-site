@@ -7,9 +7,9 @@ import { load, type Loaded } from './data';
 import { buildingOf, glue } from '~/lib/catalog/view';
 import { pruneDz } from './dz-live';
 import { cmp, onStore } from './store';
-import { lotLabel, snapLabel, t29, tabs } from './shared';
+import { lotLabel, t29, tabs } from './shared';
 import { columns, rows, type CmpData } from '../compare/rows';
-import { fill, type Hrefs } from './cards';
+import type { Hrefs } from './slots';
 
 interface Cfg {
   q: Record<string, string>;
@@ -45,6 +45,7 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
   const tiny = matchMedia('(width < 24.375em)');
   let data: Loaded | null = null;
   let pick: string[] = []; // id лотов в колонках узкого экрана
+  let gen = 0; // перерисовка: строки проданных от прошлой не пишут поверх
 
   const state = (s: (typeof STATES)[number]) => {
     for (const c of STATES) root.classList.toggle(c, c === s);
@@ -73,25 +74,25 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
     const byId = new Map(d.items.map((it) => [it.id, it]));
     const index = new Map(d.items.map((it) => [it.id, it.i]));
     const live = ids.filter((id) => index.has(id));
-    gone.replaceChildren(
-      ...ids
-        .filter((id) => !index.has(id))
-        .map((id) => {
-          const li = tplGone.content.firstElementChild?.cloneNode(true) as HTMLLIElement;
-          // как строка избранного: ЖК в подписи, ссылка — планировки ЖК (T06), а не общий каталог (ревью r3 spec P2-4)
-          const zk = d.c.dict.zk.find((z) => z[0] === id.slice(0, 2));
-          $(li, '.fav__g-t').textContent = snapLabel(id, d.c).replace(' · ', '\u00a0· ');
-          const a = $<HTMLAnchorElement>(li, '.fav__g-a');
-          if (zk) {
-            a.href = fill(cfg.h.ps, { z: zk[1] });
-            a.textContent = `Планировки ЖК «${zk[3]}»`;
-          } else a.remove();
-          const b = $<HTMLButtonElement>(li, '.fav__x');
-          b.value = id;
-          b.setAttribute('aria-label', `Убрать из сравнения: ${lotLabel(id).toLowerCase()}`);
-          return li;
-        }),
-    );
+    // строки проданных (как у избранного: ЖК в подписи, ссылка — планировки ЖК T06, ревью r3 spec P2-4) — чанком
+    // fav-acts, только когда они есть: в старт T29 «Сравнение» не входят (D127 ≤ 14)
+    const lost = ids.filter((id) => !index.has(id));
+    const my = ++gen;
+    if (lost.length)
+      void import('./fav-acts').then(
+        (m) =>
+          my === gen &&
+          gone.replaceChildren(
+            ...m.goneRows(
+              tplGone,
+              lost.map((id) => ({ id, t: 0 })),
+              d,
+              cfg.h,
+              true,
+            ),
+          ),
+      );
+    else gone.replaceChildren();
     cta.dataset.ctx = JSON.stringify({ compare: live });
     const dz = root.querySelector('.fav__legal [data-disclaimer="zhk"]');
     if (dz) pruneDz(dz, new Set(live.map((id) => cfg.q[buildingOf(id)] ?? '')));
@@ -107,19 +108,11 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
     const two = narrow.matches && live.length > 2;
     root.classList.toggle('cmp--pick', two);
     const shownIds = two ? pick : live;
-    if (two)
-      picks.forEach((s, k) => {
-        s.replaceChildren(
-          ...live.map((id) => {
-            // коротко — узкий <select>: «№ 118 · 65 м²», на 320 — «№ 118» (иначе обрезана площадь)
-            const no = `№ ${id.slice(id.lastIndexOf('-') + 1)}`;
-            const o = el('option', undefined, tiny.matches ? no : `${no} · ${Math.round(byId.get(id)?.area ?? 0)} м²`);
-            o.value = id;
-            o.selected = id === pick[k];
-            return o;
-          }),
-        );
-      });
+    // выбор колонок (узкий экран, > 2 лотов) — чанком cmp-pick: в старт «Сравнения» с двумя лотами не входит (D127)
+    if (two) {
+      const at = [...pick];
+      void import('./cmp-pick').then((m) => m.fill(picks, live, at, byId, tiny.matches));
+    }
     const idx = shownIds.map((id) => index.get(id) ?? 0);
     const cols = columns(d.c, idx, cfg.h);
     const tr = el('tr');
