@@ -32,7 +32,10 @@ const multi = new Set(shown.map((v) => v.building.id)).size > 1;
 const status = shown.some((v) => v.status === 'reserved');
 const floor = (v: LotView) => (v.floorTo ? `${v.floor}–${v.floorTo}` : String(v.floor));
 const lede = [
-  plural(free, th ? ['свободный дом', 'свободных дома', 'свободных домов'] : ['свободная квартира', 'свободные квартиры', 'свободных квартир']),
+  plural(
+    free,
+    th ? ['свободный дом', 'свободных дома', 'свободных домов'] : ['свободная квартира', 'свободные квартиры', 'свободных квартир'],
+  ),
   reserved ? `${reserved} в брони` : '',
 ]
   .filter(Boolean)
@@ -44,7 +47,11 @@ const chessLinks = chess.map((c) => `<a href="${c.href}">корпус&nbsp;${c.n
 // «Ещё N квартир с этой планировкой — в шахматке: корпус 4, корпус 5» (href — routes.ts, текст — tp)
 const moreHtml =
   tp(`Ещё ${plural(rest, th ? FORMS.townhouse : FORMS.apartment)} с этой планировкой`) +
-  (chess.length ? `&nbsp;— в шахматке: ${chessLinks}` : catalogHref ? `&nbsp;— <a href="${catalogHref}">в каталоге ${th ? "" : "квартир "}ЖК</a>` : '');
+  (chess.length
+    ? `&nbsp;— в шахматке: ${chessLinks}`
+    : catalogHref
+      ? `&nbsp;— <a href="${catalogHref}">в каталоге ${th ? '' : 'квартир '}ЖК</a>`
+      : '');
 ---
 
 <section class:list={['section', 'lot-lots', cls]} aria-labelledby="lot-lots-h">

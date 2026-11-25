@@ -166,14 +166,20 @@ describe('тексты по стадии: отделка B04 и площадь B
     expect(v.saleState).not.toBe('built');
     expect(finishText(v.finish, false)).not.toMatch(MOVE);
     expect(finishText(v.finish, false)).toMatch(/акта приёмки/);
-    const text = plansText({ ...v, finishLabel: finishLabel(v.finish) }, plansOf('oy')).flat().filter((p) => typeof p === 'string').join(' ');
+    const text = plansText({ ...v, finishLabel: finishLabel(v.finish) }, plansOf('oy'))
+      .flat()
+      .filter((p) => typeof p === 'string')
+      .join(' ');
     expect(text).toMatch(PROJECTED);
   });
   it('СГ и СЛ сданы: «заезжать после сделки» можно, площадь — по обмерам, без «проектная» и пересчёта', () => {
     for (const z of ['sg', 'sl'] as const) {
       const v = zhkView(z);
       expect(v.saleState, z).toBe('built');
-      const text = plansText({ ...v, finishLabel: finishLabel(v.finish) }, plansOf(z)).flat().filter((p) => typeof p === 'string').join(' ');
+      const text = plansText({ ...v, finishLabel: finishLabel(v.finish) }, plansOf(z))
+        .flat()
+        .filter((p) => typeof p === 'string')
+        .join(' ');
       expect(text, z).not.toMatch(PROJECTED);
       expect(text, z).toMatch(/по обмерам/);
       // [built] (70 §70.3.6): в блоках сданного нет «эскроу», «проектная декларация», «срок ввода»

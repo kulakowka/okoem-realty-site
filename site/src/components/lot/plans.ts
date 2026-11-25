@@ -191,7 +191,8 @@ export function planFeatures(p: FeatureInput): PlanFeature[] {
   for (const f of p.features) {
     const o = f === 'terrace' ? outdoorOf('terrace') : f === 'garden' ? outdoorOf('garden') : undefined;
     // сад таунхауса — «у дома», не «у квартиры» (ревью lot r3 spec P2-3)
-    const base = f === 'garden' && p.format === 'townhouse' ? { ...FEATURE.garden, text: 'Участок у дома с выходом из гостиной' } : FEATURE[f];
+    const base =
+      f === 'garden' && p.format === 'townhouse' ? { ...FEATURE.garden, text: 'Участок у дома с выходом из гостиной' } : FEATURE[f];
     if (f === 'twoLevel' && p.levels === 3) add(THREE_LEVELS);
     else add(o ? { ...base, title: `${base.title} ${area(o.area)}` } : base);
   }
