@@ -4,10 +4,13 @@
 // hero — HeroUi, первым <link> слота по умолчанию — catalog.css (D76), затем выдача и блоки. CSS импортирует
 // страница: критический critical/listing.css и catalog.css?url ([css-import]). Мета — meta(t, {path}), крошки —
 // crumbs(path), JSON-LD — graph(t, {path}) из Head (core, D120). Конец акций чипов — dates.end (D83). Посадочная из
-// lifecycle.below — плашка со ссылкой на родителя над выдачей (20 §20.8.4, 50 §50.5).
+// lifecycle.below — плашка со ссылкой на родителя над выдачей (20 §20.8.4, 50 §50.5). Рукописный текст B19 — content:
+// T15 catalogText(), T05/T16 landingText(строка landings.json); лид — первый абзац B19 (20 §20.3, DU-10), в hero — только
+// у pod-semeynuyu-ipoteku (20 §20.8.1: «Квартиры до {X}…», цена порога — [data-price] под Dz hero).
 import Base from '~/layouts/Base.astro';
 import Head from '../seo/Head.astro';
 import Quiz from '../quiz/Quiz.astro';
+import { catalogText, landingText } from '../content/content';
 import { crumbs, h1Text, meta } from '~/lib/seo';
 import type { CatalogModel } from './page';
 import { PROMOS_END } from './page';
@@ -29,12 +32,19 @@ const z = m.zhk;
 const tm = z && m.facet === 'taunhausy' ? 'T05t' : m.t;
 const pm = meta(tm, { path: m.path });
 const quiz = m.t === 'T15' || m.t === 'T16';
+const hand =
+  m.t === 'T15'
+    ? await catalogText()
+    : m.facet && (m.t === 'T05' || m.t === 'T16')
+      ? await landingText({ t: m.t === 'T05' && m.facet === 'taunhausy' ? 'T05t' : m.t, zhk: z?.id, facet: m.facet })
+      : undefined;
+const lede = m.heroLead && hand ? hand.lead : undefined;
 const barProfile = m.small ? 'zhk' : 'catalog';
 ---
 
 <Base page="ui" barProfile={barProfile} leadContext={z ? { zhk: z.id } : undefined} dates={{ end: PROMOS_END }}>
   <Head slot="head" title={pm.title} description={pm.description} descOptional={pm.descOptional} h1={h1Text(pm.h1)} />
-  <CatalogHero slot="hero" m={m} h1={pm.h1} crumbs={crumbs(m.path)} />
+  <CatalogHero slot="hero" m={m} h1={pm.h1} crumbs={crumbs(m.path)} lede={lede} />
   <link rel="stylesheet" href={css} />
   {m.below && (
     <p class="status status--info cat-below container">
@@ -45,6 +55,6 @@ const barProfile = m.small ? 'zhk' : 'catalog';
     </p>
   )}
   {m.small ? <SmallList groups={m.small} /> : <LotFilter m={m} />}
-  <CatalogBlocks m={m} />
+  <CatalogBlocks m={m} hand={hand && { html: lede ? hand.body : hand.html, lead: !lede }} />
   {quiz && <Quiz />}
 </Base>

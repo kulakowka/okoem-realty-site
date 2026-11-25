@@ -194,7 +194,7 @@ export function start(root: LotFilter) {
     (sheetMod ??= import('./sheet')).then((m) => {
       if (c.form) c.form.write();
       else c.form = m.bind(c);
-      c.form.lock(failed);
+      lock(failed); // и строка ошибки шторки — она пришла с формой
       return c.form;
     });
   // запись состояния в форму и фасеты — кадром после вставки формы оболочкой (LoAF ≤ 50, ревью r2 perf P1-1): кадр
@@ -300,23 +300,11 @@ export function start(root: LotFilter) {
     list.dataset.state = 'ready';
     document.documentElement.classList.remove('q');
   };
-  // строка ошибки — и в шторке (20 §20.8.4): тот же текст D91 п. 3, над «Сбросить · Показать» — видна при любой
-  // прокрутке тела (в начале тела она уходила вверх, ревью r1 design P2-1); только пока шторка открыта при сбое (DOM T05
-  // без запаса, 1 400 §6.1; закрытая шторка не держит вторую кнопку «Повторить» раньше видимой)
-  const sheetError = () => {
-    const copy = sheet.querySelector('.flt-error');
-    if (failed && sheet.open && !copy) {
-      const x = (root.querySelector('.flt-head ~ .flt-error') as HTMLElement).cloneNode(true) as HTMLElement;
-      x.classList.remove('container');
-      x.hidden = false;
-      sheet.querySelector('.flt-sheet__foot')?.before(x);
-    } else if ((!failed || !sheet.open) && copy) copy.remove();
-  };
-  sheet.addEventListener('toggle', sheetError);
-  sheet.addEventListener('close', sheetError);
+  // строка ошибки — и в шторке (20 §20.8.4): тот же текст D91 п. 3 приходит с формой (<template id="tpl-filters">) и
+  // липнет к низу тела над «Сбросить · Показать» — видна при любой прокрутке (ревью r1 design P2-1); закрытая шторка
+  // её не показывает. Узлов в DOM до первого открытия нет (бюджет 1 400 §6.1)
   const lock = (on: boolean) => {
     failed = on;
-    sheetError();
     for (const x of root.querySelectorAll<HTMLElement>('.flt-error')) x.hidden = !on;
     for (const b of root.querySelectorAll('.flt-bar__btn'))
       on ? b.setAttribute('aria-disabled', 'true') : b.removeAttribute('aria-disabled');

@@ -8,18 +8,16 @@
 // снимает закрытие. Раскладку перерисовка читает только на заходе с ? и до первой записи в DOM (ревью r3 perf P1-2).
 // Чанк — с первой перерисовкой или «Показать ещё».
 import { yieldToMain } from './data';
-import { relax, type Group } from '~/lib/catalog/filter';
+import { relax } from '~/lib/catalog/filter';
 import { cardNode } from './cards';
 import { focusFirst, pressedIds } from './pressed';
-import { buildingOf, finishMask } from '~/lib/catalog/view';
-import { barCount, label, type BarGroup } from './chips';
+import { buildingOf, finishMask, type Item } from '~/lib/catalog/view';
+import { barCount, label, priceFrom, type BarGroup } from './chips';
 import type { Ctx } from './engine';
 
 const PAGE = 24;
 let quiz: Element | null | undefined; // 9-я ячейка (T15, T16): узел переживает перерисовки
 let held = true; // заход с ?: обёртка держит высоту SSR до первого ввода (CLS 0)
-
-const RANGE: Partial<Record<Group, string>> = { price: 'цену', area: 'площадь', floor: 'этаж' };
 
 /** auto — перерисовка без ввода пользователя (boot движка): строки Dz остаются как в SSR */
 export async function render(c: Ctx, append = false, auto = false) {
@@ -38,8 +36,10 @@ export async function render(c: Ctx, append = false, auto = false) {
   // возврат без bfcache на заходе с «?»: позиция до дорисовки (чанк more — только на этом пути)
   const back = auto && c.shown > PAGE ? await import('./more') : null;
   const before = back?.markY();
-  if (!append) list.replaceChildren();
   c.rendered = c.url();
+  // URL — до записи в DOM: replaceState после неё — принудительная раскладка 18–20 мс в кадре (ревью final perf P2-1)
+  c.writeUrl();
+  if (!append) list.replaceChildren();
   const tpl = root.querySelector('#tpl-lot-tile') as HTMLTemplateElement;
   const pressed = pressedIds();
   const fm = finishMask(c.s.finish); // «Отделка — опция» у лотов, попавших в выдачу опцией
@@ -93,7 +93,6 @@ export async function render(c: Ctx, append = false, auto = false) {
     held = false;
     box.style.minBlockSize = '';
   }
-  c.writeUrl();
   // «Показано» больше страницы — позиция перед уходом; возврат без bfcache (заход с «?») — позиция после дорисовки
   if (c.shown > PAGE) void import('./more').then((m) => m.keepY());
   if (back && before) back.restoreY(before);
@@ -178,12 +177,7 @@ function emptyState(c: Ctx) {
       return li;
     }),
   );
-  // подсказка — по группам состояния: диапазоны можно изменить, прочее — убрать
-  const ranges = active.flatMap((g) => RANGE[g] ?? []);
-  const hint = empty.querySelector('.cat-empty__hint') as HTMLElement;
-  hint.textContent = tips.length
-    ? `${ranges.length ? `Измените ${ranges.join(' или ')} — или уберите` : 'Уберите'} один из фильтров:`
-    : 'Сбросьте фильтры или оставьте заявку — подберём вручную.';
+  // подсказка — SSR шаблона: «Уберите один из фильтров:» над ослаблениями, без них — «Сбросьте фильтры…» (CSS :empty)
   const cb = empty.querySelector<HTMLElement>('[value="callback"]');
   if (cb) cb.dataset.ctx = JSON.stringify({ label: `Подбор: ${active.map((g) => label(c, g)).join(', ')}` });
 }
@@ -194,7 +188,7 @@ let dzLater = false;
  * ввода) — строки SSR до первого ввода; открыт поповер или шторка — после закрытия. Раскладку не читает; Dz из одной
  * строки (T04, T05 — один ЖК) не трогает
  */
-function dz(c: Ctx, auto: boolean, all: readonly { id: string }[] = c.results()) {
+function dz(c: Ctx, auto: boolean, all: readonly Item[] = c.results()) {
   const p = document.querySelector<HTMLElement>('.cat-hero [data-disclaimer="zhk"]');
   // строк нет (T04, T05 — один ЖК): чанк dz-live не нужен; <template> строк за абзацем — только у Dz со строками
   if (!p || auto || !(p.nextElementSibling instanceof HTMLTemplateElement)) return;
@@ -214,6 +208,38 @@ function dz(c: Ctx, auto: boolean, all: readonly { id: string }[] = c.results())
     return;
   }
   const live = new Set(all.map((it) => c.cfg.q[buildingOf(it.id)] ?? ''));
-  // чанк строк Dz — с первым вводом: заход с ? (T15q) их не снимает и его не грузит
-  void import('./dz-live').then((m) => m.pruneDz(p, live));
+  // чанк строк Dz — с первым вводом: заход с ? (T15q) их не снимает и его не грузит. ≥ 64em поповер применяет сразу —
+  // строки снимает первая прокрутка: полоса не уезжает из-под курсора, сдвиг над видимым гасит якорь прокрутки (ревью
+  // final design P2-1); до того Dz — с избытком (70 §70.3.6 «⊇»)
+  const go = () => void import('./dz-live').then((m) => m.pruneDz(p, live));
+  if (matchMedia('(width >= 64em)').matches) addEventListener('scroll', go, { once: true });
+  else go();
+  facts(c, all, [...live].join(' '));
+}
+
+let ssr: string[] | undefined;
+/**
+ * Факты hero «{n} в продаже · от X» и порог лида — цены под Dz hero (70 §70.2.2 п. 3): Dz снимает строки ЖК вне выдачи,
+ * поэтому после ввода факты — по выдаче, data-queue цен hero — её очереди `q`; пресет и пустая выдача — как в SSR
+ * (ревью final spec P1-1). Текстовые узлы SSR: число, хвост «… в продаже», «от X»
+ */
+function facts(c: Ctx, all: readonly Item[], q: string) {
+  const hero = document.querySelector('.cat-hero') as Element;
+  const n = hero.querySelector('.cat-hero__facts [data-count]');
+  if (!n) return;
+  const text = [n.firstChild, n.nextSibling, hero.querySelector('.cat-hero__facts [data-price]')?.firstChild] as Text[];
+  const priced = [...hero.querySelectorAll<HTMLElement>('[data-queue]')];
+  ssr ??= [...text.map((t) => t?.data), ...priced.map((e) => e.dataset.queue)] as string[];
+  const k = String(all.length);
+  const v =
+    all.length && !c.pristine()
+      ? [
+          k,
+          c.flats(all.length).slice(k.length) + ' в\u00a0продаже',
+          priceFrom(Math.min(...all.map((it) => it.price))),
+          ...priced.map(() => q),
+        ]
+      : ssr;
+  text.forEach((t, i) => t && (t.data = v[i] ?? ''));
+  priced.forEach((e, i) => (e.dataset.queue = v[i + 3]));
 }

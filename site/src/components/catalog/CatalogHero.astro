@@ -1,6 +1,6 @@
 ---
 // Блок 1 выборщика HeroUi (20 §20.8.1): крошки → H1 (.main · .rest) → «{n} квартир в продаже · от X» → лид посадочной
-// (pod-semeynuyu-ipoteku, D85 п. 5) → Dz + Dp. Dz — строками по очередям SSR-выдачи пресета (QueueDz): движок удаляет
+// (pod-semeynuyu-ipoteku, D85 п. 5: первый абзац текста content, порог — его [data-price][data-queue]) → Dz + Dp. Dz — строками по очередям SSR-выдачи пресета (QueueDz): движок удаляет
 // строки ЖК вне текущей выдачи. Не <section> и не <header>: [legal-zhk] ищет Dz в ближайшей section/dialog цены,
 // а выдача — ниже, в <lot-filter>; [data-count] в header запрещён. LCP — h1 или Dz (D113).
 import { heroFacts, type CatalogModel } from './page';
@@ -9,7 +9,7 @@ import type { H1Parts } from '~/lib/seo';
 import Breadcrumbs from '../layout/Breadcrumbs.astro';
 import Disclaimer from '../ui/Disclaimer.astro';
 import QueueDz from './QueueDz.astro';
-import { NBSP, formatNumber, fromMln } from '~/lib/format';
+import { NBSP, fromMln } from '~/lib/format';
 import { FORMS, pluralForm } from '~/lib/plural';
 import { tp } from '~/lib/typograf';
 
@@ -17,8 +17,10 @@ interface Props {
   m: CatalogModel;
   h1: H1Parts;
   crumbs: Crumb[];
+  /** Лид — HTML первого абзаца content (`<p>…</p>`) */
+  lede?: string;
 }
-const { m, h1, crumbs } = Astro.props;
+const { m, h1, crumbs, lede } = Astro.props;
 const { flats, townhouses: th, count, min } = heroFacts(m);
 // «13 в продаже: 11 квартир и 2 таунхауса» (малый остаток с ТХ) · «236 квартир в продаже» · T05t — «3 таунхауса в продаже»
 const tail =
@@ -26,15 +28,7 @@ const tail =
     ? `в продаже: ${flats}${NBSP}${pluralForm(flats, FORMS.apartment)} и ${th}${NBSP}${pluralForm(th, FORMS.townhouse)}`
     : `${th ? pluralForm(th, FORMS.townhouse) : pluralForm(flats, FORMS.apartment)} в продаже`;
 const queues = m.queues.join(' ');
-// TODO(content): лид — landingText().lead (20 §20.8.1, ящик content); до того — формулировка 20 §20.8.1
-// разметка строкой: «₽.» без пробела перед точкой (форматтер переносит inline-узлы .astro по строкам)
-const cap = m.lead ? `${formatNumber(m.lead.cap / 1e6)}${NBSP}млн${NBSP}₽` : '';
-const calc = 'посчитайте в калькуляторе';
-const lead = m.lead
-  ? `Квартиры до <span class="num" data-price data-queue="${queues}">${cap}</span>. ${tp('Ставка и лимит зависят от числа детей —')} ${
-      m.lead.href ? `<a href="${m.lead.href}">${calc}</a>` : calc
-    }`
-  : '';
+const lead = lede?.replace(/^<p>|<\/p>$/g, '');
 ---
 
 <div class="cat-hero container">
@@ -53,7 +47,7 @@ const lead = m.lead
       </span>
     )}
   </p>
-  {m.lead && <p class="cat-hero__lede" set:html={lead} />}
+  {lead && <p class="cat-hero__lede" set:html={lead} />}
   <div class="cat-hero__legal">
     <QueueDz queues={m.queues} live />
     <Disclaimer kind="price" />

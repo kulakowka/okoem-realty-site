@@ -10,7 +10,7 @@ import { presetOf } from '~/lib/catalog/url-state';
 import { decode, finishMask, type Item } from '~/lib/catalog/view';
 import { FINISH_IDS, type ClientCatalog, type LotView, type ProjectId, type ZhkView } from '~/types/catalog';
 import { facetLabel, ifPublished, pageCtx, pubOf, published } from '~/lib/published';
-import { url, type Tip } from '~/lib/routes';
+import { KV_FACET, url, type Tip } from '~/lib/routes';
 import { ZHK_ORDER, queuesOf, zhkById } from '../layout/chrome-data';
 import { pluralForm, FORMS, type PluralForms } from '~/lib/plural';
 import { viewIcons } from './card';
@@ -70,8 +70,8 @@ export interface CatalogModel {
   queues: string[];
   /** Таунхаусы области вне выдачи квартир (T15: «Ещё 2 таунхауса — в ЖК …») */
   houses: { n: number; zhk: ZhkView; href: string }[];
-  /** Лид HeroUi посадочной (pod-semeynuyu-ipoteku, 20 §20.8.1): «Квартиры до {X}…» → калькулятор */
-  lead: { cap: number; href: string | null } | null;
+  /** Лид HeroUi — первый абзац текста content (pod-semeynuyu-ipoteku, 20 §20.8.1: «Квартиры до {X}…» → калькулятор) */
+  heroLead: boolean;
   /** Опубликованные посадочные области: чипы блока 3, уход с пресета */
   landings: LandingLink[];
   /** Активные акции: подписи фильтра «Акция» (заголовок без чисел, D54) */
@@ -92,10 +92,13 @@ export const viewOf = (id: string): LotView => {
   return v;
 };
 
+/** Порядок чипов подборок — KV_FACET core: студии → 1…4 → пентхаусы → признаки → сроки (ревью final spec P2-4) */
+const facetRank = (f: string) => KV_FACET.indexOf((/^sdacha-\d{4}$/.test(f) ? 'sdacha-{yyyy}' : f) as (typeof KV_FACET)[number]) >>> 0; // вне списка — в конец
 export const landingLinks = (t: 'T05' | 'T16', zhk?: ProjectId): LandingLink[] =>
   published()
     .filter((p) => p.t === t && (!zhk || p.ctx.zhk === zhk))
-    .map((p) => ({ path: p.path, facet: String(p.ctx.facet), label: p.label, zhk: p.ctx.zhk }));
+    .map((p) => ({ path: p.path, facet: String(p.ctx.facet), label: p.label, zhk: p.ctx.zhk }))
+    .sort((a, b) => facetRank(a.facet) - facetRank(b.facet));
 
 /** Очереди сайта в порядке Dz core (ZHK_ORDER → номер очереди): data-queues и строки Dz одинаковы везде */
 const QUEUE_ORDER = ZHK_ORDER.flatMap((z) => queuesOf(z).map((q) => q.id));
@@ -105,14 +108,15 @@ export const queueOrder = (ids: Iterable<string>) => {
 };
 
 /**
- * Счётчик группы малого остаток в тех же единицах, что hero («13 в продаже» — свободные): «5 квартир, 2 в брони»,
- * только бронь — «2 квартиры в брони» (ревью r3 spec P2-2)
+ * Счётчик группы малого остатка в тех же единицах, что hero («13 в продаже» — свободные): «5 квартир в продаже · 2 в
+ * брони» — карточек 7, и число не читается как их общее (ревью r3 spec P2-2, final design P2-6); только свободные —
+ * «5 квартир», только бронь — «2 квартиры в брони»
  */
 export function groupCount(lots: readonly Pick<LotView, 'status'>[], forms: PluralForms): string {
   const res = lots.filter((l) => l.status === 'reserved').length;
   const free = lots.length - res;
   if (!free) return `${res} ${pluralForm(res, forms)} в брони`;
-  return `${free} ${pluralForm(free, forms)}${res ? `, ${res} в брони` : ''}`;
+  return `${free} ${pluralForm(free, forms)}${res ? ` в продаже · ${res} в брони` : ''}`;
 }
 
 /** Малый остаток: группы по спальням (студии первыми), таунхаусы — последней группой; внутри — планировка, цена */
@@ -175,12 +179,6 @@ export function cardConfig(scope: readonly Item[] = ITEMS): CardCfg {
     h: HREFS,
   };
 }
-
-/** Калькулятор семейной (T18 #raschet), если страница опубликована; иначе лид без ссылки */
-const famCalc = () => {
-  const p = ifPublished(url.way('semeynaya-ipoteka'));
-  return p ? `${p}#raschet` : null;
-};
 
 /** Модель страницы; zhk — T04/T05, facet — T05/T16 */
 export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } = {}): CatalogModel {
@@ -256,7 +254,7 @@ export function catalogPage(t: CatalogT, o: { zhk?: ProjectId; facet?: string } 
     inSale: { flats: flats.length, townhouses: saleTh.length, min: found.length ? Math.min(...found.map((it) => it.price)) : null },
     queues: queueOrder(withReserved.map((it) => config.q[CATALOG.dict.b[it.b]?.[0] ?? ''] ?? '')),
     houses,
-    lead: o.facet === 'pod-semeynuyu-ipoteku' ? { cap: CATALOG.fam, href: famCalc() } : null,
+    heroLead: o.facet === 'pod-semeynuyu-ipoteku',
     landings,
     promos: activeOffers().map((x) => ({ id: x.id, title: x.title })),
     hideBadges,

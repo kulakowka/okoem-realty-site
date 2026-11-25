@@ -1,7 +1,9 @@
 ---
 // Блоки 3–10 выборщика (20 §20.8.1): подборки-ссылки (alt) · шахматка, генплан, планировки (T04, T05) · планировки
 // типа (T05, alt) · сравнение ЖК (T16) · жилые комплексы (T15) / тот же тип в других ЖК (T05) · текст B19 · запись
-// на показ B14 (T04, T05 — dark; T15, T16 — tint). Блок с ценой несёт свой Dz (D89 п. 7). FAQ B13 — TODO(content).
+// на показ B14 (T04, T05 — dark; T15, T16 — tint). Блок с ценой несёт свой Dz (D89 п. 7). B19 — рукописный текст
+// content (`hand`: лид первым абзацем, H3 разделов) и под ним сводка выдачи из данных (texts.ts); B13 — <Faq> content,
+// общие ответы faq.yaml (20 §20.8.1 блок 9: T04/T05 q3, q12, q20, q23; T15/T16 q3, q12, q14, q23), без FAQPage.
 import type { CatalogModel } from './page';
 import { PROMOS, ZHK_ROUND, crumbLabel, viewOf } from './page';
 import { portfolioText, zhkText } from './texts';
@@ -18,13 +20,18 @@ import Icon from '../ui/Icon.astro';
 import FinalBlock from './FinalBlock.astro';
 import PlanCard from '../lot/PlanCard.astro';
 import ZhkCard from '../zhk/ZhkCard.astro';
+import Faq from '../content/Faq.astro';
 import type { PlanView, ProjectId } from '~/types/catalog';
 
 interface Props {
   m: CatalogModel;
+  /** Рукописный текст B19 (content): HTML и лид первым абзацем (у семейной лид — в hero, здесь тело) */
+  hand?: { html: string; lead: boolean };
 }
-const { m } = Astro.props;
+const { m, hand } = Astro.props;
 const z = m.zhk;
+// B13 (20 §20.8.1 блок 9)
+const faqRefs = z ? [3, 12, 20, 23] : [3, 12, 14, 23];
 const free = select(m.scope, m.state, PROMOS);
 const typeLabel = m.facet ? facetLabel(m.facet) : undefined;
 
@@ -104,14 +111,17 @@ const shown: [string, boolean][] = [
   ['zhk', zhkCards.length > 0],
   ['same', sameType.length > 0 || !!sameFacet],
   ['text', true],
+  ['faq', true],
 ];
 const bg: Record<string, string | undefined> = {};
 let k = 0;
 for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' : undefined;
+// Блоки-списки ссылок (подборки, «Выбрать по-другому», «… в других ЖК») — <nav> с именем по H2: это навигация по
+// страницам, не текст выдачи (50 §50.13: объём и уникальность — без nav)
 ---
 
 {m.landings.length > 0 && (
-  <section class:list={['cat-sec', 'section', bg.landings]} aria-labelledby="podborki">
+  <nav class:list={['cat-sec', 'section', bg.landings]} aria-labelledby="podborki">
     <div class="container">
       <h2 class="cat-sec__h" id="podborki">
         {z ? tp(`Подборки в ЖК «${z.name}»`) : 'Подборки'}
@@ -133,11 +143,11 @@ for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' 
         )}
       </ul>
     </div>
-  </section>
+  </nav>
 )}
 
 {zlinks.length > 0 && z && (
-  <section class:list={['cat-sec', 'section', bg.links]} aria-labelledby="o-zhk">
+  <nav class:list={['cat-sec', 'section', bg.links]} aria-labelledby="o-zhk">
     <div class="container">
       <h2 class="cat-sec__h" id="o-zhk">
         {tp(`Выбрать по-другому в ЖК «${z.name}»`)}
@@ -154,7 +164,7 @@ for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' 
         ))}
       </ul>
     </div>
-  </section>
+  </nav>
 )}
 
 {plans.length > 0 && z && (
@@ -237,7 +247,7 @@ for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' 
       </h2>
       <div class="cat-zhk">
         {zhkCards.map((x) => (
-          <ZhkCard zhk={x} variant="compact" />
+          <ZhkCard zhk={x} variant="compact" cols={4} />
         ))}
       </div>
     </div>
@@ -245,7 +255,7 @@ for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' 
 )}
 
 {(sameType.length > 0 || sameFacet) && (
-  <section class:list={['cat-sec', 'section', bg.same]} aria-labelledby="drugie">
+  <nav class:list={['cat-sec', 'section', bg.same]} aria-labelledby="drugie">
     <div class="container">
       <h2 class="cat-sec__h" id="drugie">
         {tp(`${typeLabel} в других ЖК`)}
@@ -267,28 +277,39 @@ for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' 
         )}
       </ul>
     </div>
-  </section>
+  </nav>
 )}
 
 <section class:list={['cat-sec', 'section', 'cat-text', bg.text]} aria-labelledby="o-vydache">
-  <div class="container cat-text__in">
+  <div class="container">
     <h2 class="cat-sec__h" id="o-vydache">
       {tp(text.title)}
     </h2>
-    {text.paragraphs.map((p, i) => (
-      <Fragment>
-        <p class:list={[i === 0 && 'lede']}>{glueDash(tp(p))}</p>
-        {text.plans?.after === i && (
-          <ul class="cat-text__plans">
-            {text.plans.items.map((x) => (
-              <li>{glueDash(tp(x))}</li>
-            ))}
-            {text.plans.more && <li class="cat-text__more">{tp(text.plans.more)}</li>}
-          </ul>
-        )}
-      </Fragment>
-    ))}
+    {/* одна колонка .prose (кит content): рукописный текст — лид первым абзацем и разделы H3, сводка — своим H3 тем же
+        ритмом; без текста content (T04) лид — первый абзац сводки */}
+    <div class:list={['prose', (hand?.lead ?? true) && 'prose--lead']}>
+      {hand && <Fragment set:html={hand.html} />}
+      {hand && <h3>Что сейчас в продаже</h3>}
+      {text.paragraphs.map((p, i) => (
+        <Fragment>
+          <p>{glueDash(tp(p))}</p>
+          {text.plans?.after === i && (
+            <ul class="cat-text__plans">
+              {text.plans.items.map((x) => (
+                <li>{glueDash(tp(x))}</li>
+              ))}
+              {text.plans.more && <li class="cat-text__more">{tp(text.plans.more)}</li>}
+            </ul>
+          )}
+        </Fragment>
+      ))}
+    </div>
   </div>
 </section>
+
+{/* обёртка — content-visibility под выдачей (index.css): шторка не пересчитывает стиль B13 */}
+<div class="cat-faq">
+  <Faq refs={faqRefs} surface={bg.faq ? 'alt' : 'base'} />
+</div>
 
 <FinalBlock form="viewing" zhk={z?.id} context={z ? { zhk: z.id } : undefined} surface={z ? 'dark' : 'tint'} />

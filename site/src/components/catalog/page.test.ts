@@ -3,10 +3,10 @@
 // таунхаусов, счётчики — только ТХ.
 import { describe, expect, it } from 'vitest';
 import landings from '../../../seo/landings.json';
-import { catalogPage, groupCount, heroFacts } from './page';
+import { catalogPage, groupCount, heroFacts, landingLinks } from './page';
 import { FORMS } from '~/lib/plural';
 import { pageCtx, published } from '~/lib/published';
-import { url } from '~/lib/routes';
+import { KV_FACET, url } from '~/lib/routes';
 import type { ProjectId } from '~/types/catalog';
 
 describe('T05t · /taunhausy/', () => {
@@ -60,7 +60,7 @@ describe('HeroUi и выдача', () => {
 describe('малый остаток и форма', () => {
   it('счётчик группы — в единицах hero: свободные, бронь — отдельно (ревью r3 spec P2-2)', () => {
     const l = (n: number, r: number) => [...Array(n).fill({ status: 'free' }), ...Array(r).fill({ status: 'reserved' })];
-    expect(groupCount(l(5, 2), FORMS.apartment)).toBe('5 квартир, 2 в брони');
+    expect(groupCount(l(5, 2), FORMS.apartment)).toBe('5 квартир в продаже · 2 в брони');
     expect(groupCount(l(1, 0), FORMS.apartment)).toBe('1 квартира');
     expect(groupCount(l(0, 2), FORMS.townhouse)).toBe('2 таунхауса в брони');
     // сумма свободных в группах = «N в продаже» hero
@@ -78,6 +78,17 @@ describe('малый остаток и форма', () => {
       }
       const all = m.options.finish.every((f) => m.counts.by.finish.get(f) === m.found);
       expect(m.options.finish.length > 0 && all, zhk).toBe(false);
+    }
+  });
+});
+
+describe('чипы «Подборки»', () => {
+  it('порядок KV_FACET: студии → 1…4 → пентхаусы → признаки → сроки (ревью final spec P2-4)', () => {
+    const rank = (f: string) => KV_FACET.indexOf((/^sdacha-\d{4}$/.test(f) ? 'sdacha-{yyyy}' : f) as (typeof KV_FACET)[number]);
+    for (const l of [landingLinks('T16'), landingLinks('T05', 'tz'), landingLinks('T05', 'oy')]) {
+      const r = l.map((x) => rank(x.facet));
+      expect(r).toEqual([...r].sort((a, b) => a - b));
+      expect(l[0]?.facet).toBe('studii');
     }
   });
 });

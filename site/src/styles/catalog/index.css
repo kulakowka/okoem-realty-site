@@ -43,8 +43,11 @@
   }
   /* < 600 — плитка выдачи встаёт строкой (30 §30.9.2 row): план 112 × 98 (< 390 — 88 × 77), только ♡, бейдж ≤ 1 */
   @media (width < 37.5em) {
+    /* содержимое — по центру строки: при 103 px текста в карточке 148 поля 12 и 33 давали «тяжёлый низ» (ревью final
+       design P2-3) */
     .cat-results .lot-card--tile {
       grid-template-columns: 112px minmax(0, 1fr);
+      align-content: center;
       column-gap: var(--space-3);
       min-block-size: 148px;
       padding: var(--space-3);
@@ -116,6 +119,17 @@
   @media (width < 24.375em) {
     .cat-results .lot-card--tile {
       grid-template-columns: 88px minmax(0, 1fr);
+    }
+    /* < 390 вторая строка заголовка доходит до края колонки — под ♡ (нажатое — тёмный круг 40 px у угла, ревью final
+       design P2-2). Распорка на две строки дала бы три строки заголовка; вместо неё ♡ 36 (цель 44 — полем ::before) у
+       самого угла и заголовок на 4 px ниже: круг кончается выше букв второй строки */
+    .cat-results .lot-card--tile .lot-card__fav {
+      inset: 2px 2px auto auto;
+      inline-size: 36px;
+      block-size: 36px;
+    }
+    .cat-results .lot-card--tile .lot-card__h {
+      margin-block-start: 4px;
     }
     .cat-results .lot-card--tile .lot-card__plan {
       inline-size: 88px;
@@ -215,9 +229,17 @@
   .cat-empty__h {
     margin: 0;
   }
-  .cat-empty__hint {
+  .cat-empty__hint,
+  .cat-empty__none {
     margin: 0;
     color: var(--color-text-muted);
+  }
+  /* подсказка «Пусто» — по ослаблениям (render.ts их пишет в список): есть — «Уберите один из фильтров:», нет —
+     «Сбросьте фильтры или оставьте заявку…»; текст — SSR, движок строк не держит */
+  .cat-empty__relax:empty,
+  .cat-empty:has(.cat-empty__relax:empty) .cat-empty__hint,
+  .cat-empty:has(.cat-empty__relax:not(:empty)) .cat-empty__none {
+    display: none;
   }
   .cat-empty__quiz {
     justify-self: stretch;
@@ -560,8 +582,9 @@
     .flt > .flt-bar {
       padding-block-end: var(--space-1);
     }
+    /* ритм 13 / 16 до полосы и плиток (было 5 / 12, ревью final design P2-5); цена первого ряда — в 1Э 1280 × 800 */
     .flt > .flt-th {
-      margin-block: calc(-1 * var(--space-1)) var(--space-2);
+      margin-block: var(--space-1) var(--space-4);
     }
   }
   @media (width < 37.5em) {
@@ -633,8 +656,11 @@
   .flt-error[hidden] {
     display: none;
   }
-  /* в шторке — над «Сбросить · Показать», видна при любой прокрутке тела (ревью r1 design P2-1) */
+  /* в шторке — низом тела над «Сбросить · Показать», видна при любой прокрутке тела (ревью r1 design P2-1) */
   .flt-sheet .flt-error {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
     margin: 0;
     padding: var(--space-3) var(--space-4);
     border-radius: 0;
@@ -819,7 +845,9 @@
     font: 400 1rem/1.5rem var(--font-sans);
     cursor: pointer;
   }
-  .flt-switch input {
+  /* переключатель «Только различия» T29 (.cmp__diff) — свой, в инлайне fav.css: catalog.css идёт позже, и при равной
+     специфичности это правило сжимало его дорожку 44 × 24 до 24 × 24 (ревью final design P1-1) */
+  .flt-switch:not(.cmp__diff) input {
     inline-size: 24px;
     block-size: 24px;
     margin: 0;
@@ -835,8 +863,9 @@
   }
 
   /* ── Блоки 3–10 (20 §20.8.1) ── */
-  /* под выдачей — content-visibility: открытие шторки не пересчитывает их стиль (ревью r1 perf P0-5); «Ещё» выше них */
-  .flt ~ .cat-sec {
+  /* под выдачей — content-visibility: открытие шторки не пересчитывает их стиль (ревью r1 perf P0-5, B13 — final perf
+     P1-1); «Ещё» выше них. B14 (#zayavka) — без него: якорь (ревью r3 perf P0-2) */
+  .flt ~ :is(.cat-sec, .cat-faq) {
     content-visibility: auto;
     contain-intrinsic-size: auto 480px;
   }
@@ -1046,17 +1075,9 @@
     gap: var(--space-2);
     margin-block-start: var(--space-6);
   }
-  .cat-text__in > p {
-    max-inline-size: var(--measure);
-    margin: 0 0 var(--space-4);
-  }
-  /* планировки B19 — списком из пяти частых и строки «ещё N — в фильтре» (ревью r3 design P2-13) */
-  .cat-text__plans {
-    display: grid;
-    gap: var(--space-1);
-    max-inline-size: var(--measure);
-    margin: calc(-1 * var(--space-2)) 0 var(--space-4);
-    padding-inline-start: var(--space-5);
+  /* B19 — .prose content (мера 36em, ритм H3 и абзацев); список планировок — сразу под своим абзацем */
+  .cat-text p + .cat-text__plans {
+    margin-block-start: var(--space-2);
   }
   .cat-text__more {
     color: var(--color-text-muted);

@@ -40,12 +40,18 @@
     max-inline-size: calc(100% - 128px);
     pointer-events: none;
   }
-  /* чип акции — ссылка над растяжкой карточки (70 §70.6.3) */
+  /* чип акции — ссылка над растяжкой карточки (70 §70.6.3); цель касания 44 — полем ::before (бейдж 24, ревью final
+     design P2-4, как у бейджа T26) */
   .lot-card__promo {
     position: relative;
     z-index: var(--z-raised);
     pointer-events: auto;
     text-decoration: none;
+  }
+  .lot-card__promo::before {
+    content: '';
+    position: absolute;
+    inset: -10px 0;
   }
   .lot-card__h {
     margin: 0 0 var(--space-2);

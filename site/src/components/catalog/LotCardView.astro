@@ -4,11 +4,10 @@
 // поэтому в ней оба заголовка (`title`, `titleShort`). Растяжка — ссылка заголовка; ♡ ⇄ и «Рассчитать платёж» — над ней.
 // DOM: row ≤ 20, tile ≤ 24, compact ≤ 16 (+ бейджи). Бейджей ≤ 2 (row, compact — 1); Dz — у контейнера выдачи.
 // Цена и ₽/м² — [data-price][data-queue] (D105); чип акции — ссылка на правила с data-end (70 §70.6.3).
-// План — <img> 240 × 210 (30 §30.9.2), первые 4 — eager и data-lcp: на десктопе T04:sl, T05 план первой плитки крупнее
-// H1 + Dz и становится LCP-узлом — по §6.1 «H1 или карточка» это img[data-lcp] (список lcp — qa). TODO(qa): замена у
-// eager-карточек — <svg viewBox="0 0 240 210" aria-hidden="true"><use href="{plan}#plan" width="240" height="210"/>
-// </svg> (символ plans, 551d167; не LCP-кандидат) — после строки core в §7.3 З (гейт [contract] main пускает в <use>
-// только спрайт иконок). «·» в строках — с неразрывным пробелом перед ним (glue): точка не начинает строку на 320–390.
+// План — <img> 240 × 210 (30 §30.9.2): первые карточки (первый ряд) — eager, первая — fetchpriority="high" и data-lcp:
+// на десктопе план первой плитки — LCP-узел (D139 п. 5, D138: `lcp` — один на странице, `eager` — без data-lcp;
+// templates.json T04, T05, T15, T16 — `img[data-lcp]`). «·» в строках — с неразрывным пробелом перед ним (glue): точка
+// не начинает строку на 320–390.
 // ♡ ⇄ — в порядке взгляда: стоят над заголовком, поэтому и в DOM (Tab) — до него, ⇄ левее ♡ — раньше.
 import Icon from '../ui/Icon.astro';
 import type { CardData, CardVariant } from './card';
@@ -22,7 +21,7 @@ interface Props {
   hLevel?: HLevel;
   /** План — eager (первые карточки выдачи) */
   eager?: boolean;
-  /** Первая карточка: план — fetchpriority="high" (на десктопе T04:sl он LCP-узел, ревью r2 perf P1-2) */
+  /** Первая карточка: план — fetchpriority="high" и data-lcp (на десктопе — LCP-узел, D139 п. 5) */
   first?: boolean;
   /** Пустая карточка шаблона: бейдж-прототип, без data-lot */
   blank?: boolean;
@@ -53,7 +52,7 @@ const th = s.href.includes('/taunhaus/');
     fetchpriority={first ? 'high' : undefined}
     decoding="async"
     data-slot="plan"
-    data-lcp={eager ? '' : undefined}
+    data-lcp={first ? '' : undefined}
   />
   {badges.length > 0 && (
     <p class="lot-card__badges">

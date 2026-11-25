@@ -1,7 +1,9 @@
 // Подписи чипов «Применённые» и sticky-сводки (20 §20.8.1–20.8.2): свои слова групп, неразрывные пробелы.
 import { describe, expect, it } from 'vitest';
 import { state } from '~/lib/catalog/filter';
-import { barCount, groupText, roomsText } from './chips';
+import { barCount, groupText, priceFrom, roomsText } from './chips';
+import { fromMln } from '~/lib/format';
+import { ITEMS } from './page';
 
 const sp = (s: string | null) => s?.replace(/ /g, ' ') ?? null;
 
@@ -36,5 +38,13 @@ describe('кнопки полосы (20 §20.8.3: пресет посадочн�
     expect(barCount(state({ zhk: ['tz', 'oy'] }), 'zhk')).toBe(2);
     expect(barCount(state(), 'price')).toBe(0);
     expect(barCount(state(), 'korpus')).toBe(0);
+  });
+});
+
+describe('«от X» факта hero на клиенте (ревью final spec P1-1)', () => {
+  it('= fromMln() SSR на всех ценах каталога и на значениях полей «Цена» (шаг 0,1 млн)', () => {
+    for (const it of ITEMS) expect(priceFrom(it.price)).toBe(fromMln(it.price));
+    for (let k = 1; k <= 1500; k++)
+      expect(sp(groupText(state({ price: { max: k * 1e5 } }), 'price'))).toBe(`до ${String(k / 10).replace('.', ',')} млн ₽`);
   });
 });

@@ -5,8 +5,10 @@
 import { formatNumber, NBSP, NDASH } from '~/lib/format';
 import type { FilterState, Group, Range } from '~/lib/catalog/filter';
 
-const mlnText = (rub: number) => formatNumber(Math.round(rub / 1e5) / 10);
-function spanText(r: Range, unit: string, f: (n: number) => string = formatNumber): string {
+// вверх до 0,1 млн — как mln() SSR («от X» факта hero после фильтра — тем же округлением, render.ts); значения полей
+// «Цена» кратны 0,1 млн — для них это то же, что Math.round
+const mlnText = (rub: number) => formatNumber(Math.ceil(Math.round(rub) / 1e5) / 10);
+export function spanText(r: Range, unit: string, f: (n: number) => string = formatNumber): string {
   const u = unit ? `${NBSP}${unit}` : '';
   if (r.min !== undefined && r.max !== undefined) return `${f(r.min)}${NDASH}${f(r.max)}${u}`;
   return r.min !== undefined ? `от${NBSP}${f(r.min)}${u}` : `до${NBSP}${f(r.max ?? 0)}${u}`;
@@ -26,6 +28,9 @@ export function roomsText(rooms: readonly number[]): string {
     .join(', ');
   return [xs[0] === 0 ? 'Студия' : '', text ? `${text}${NBSP}комн.` : ''].filter(Boolean).join(', ');
 }
+
+/** «от 9,8 млн ₽» */
+export const priceFrom = (rub: number) => spanText({ min: rub }, `млн${NBSP}₽`, mlnText);
 
 const empty = (r: Range) => r.min === undefined && r.max === undefined;
 

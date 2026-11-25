@@ -110,6 +110,24 @@
       font-size: 0.875rem;
     }
   }
+  /* 64–80em десять столбцов (1 147 px) не влезали в 944–1 100: липкая колонка «Обсудить» ложилась на цену («290981»
+     вместо 29 098 160, ревью final design P1-2). Шапка и «Вход» — в две строки, поля уже: таблица в ширину контейнера,
+     прокрутки и наложения нет */
+  @media (width >= 64em) and (width < 80em) {
+    .comm__table :is(thead th, tbody th, .comm__in) {
+      white-space: normal;
+    }
+    .cat-table.comm__table :is(th, td) {
+      padding-inline: var(--space-2);
+    }
+    /* «№ 3, корпус 4» — строкой, назначение и «с улицы и со двора» — не больше двух строк */
+    .comm__table .comm__u {
+      white-space: nowrap;
+    }
+    .comm__table .comm__in {
+      min-inline-size: 6.5em;
+    }
+  }
   @media (width >= 64em) and (hover: hover) and (pointer: fine) {
     .comm__table tbody tr:not(.comm__g):hover > * {
       background: var(--chalk-50);

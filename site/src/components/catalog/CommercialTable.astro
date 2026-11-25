@@ -1,8 +1,8 @@
 ---
 // Блок T25 «Помещения в продаже» (20 §20.18, 30 §30.9.3, D24): сводка по ЖК («{n} помещений · {м²} · от X с НДС»)
 // → таблица по ЖК (tbody на ЖК, внутри — по цене), столбцы — порядок 20 §20.18: № и корпус, назначение · м² · потолок ·
-// вход · мокрая точка · кВт · цена с НДС · ₽/м² · статус · «Обсудить →» → #zayavka {unit} · Dp; Dz ЖК — под сводкой
-// (20 §20.18, ревью r3 design P2-12). В строке таблицы ≥ 64em — Tertiary со стрелкой и подсветка строки, в карточке
+// вход · мокрая точка · кВт · цена с НДС · ₽/м² · статус · «Обсудить →» → #zayavka {unit}; Dz ЖК и за ними Dp — под
+// сводкой (20 §20.18, 70 §70.2.3; ревью r3 design P2-12, final spec P2-3). В строке таблицы ≥ 64em — Tertiary со стрелкой и подсветка строки, в карточке
 // < 64em — вид Secondary (колонка из 19 Secondary выглядела админкой).
 // Цена и ₽/м² — [data-price][data-queue], счётчик — [data-count][data-queue]: Dz тех же очередей — в этой же section.
 // < 64em строки — карточки (№ и назначение · [Обсудить] · цена с НДС · м² · ₽/м² · остальное с подписями CSS, 37.5–64em
@@ -63,11 +63,13 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
         </li>
       ))}
     </ul>
-    {/* Dz — сразу под сводкой (20 §20.18 «сводка по ЖК + Dz · <table>»): на 390 цены сводки не в 2 500 px от Dz */}
+    {/* Dz — сразу под сводкой (20 §20.18 «сводка по ЖК + Dz · <table>»): на 390 цены сводки не в 2 500 px от Dz; Dp —
+        сразу за Dz (70 §70.2.3: рядом, подряд, сначала zhk; ревью final spec P2-3) */}
     <div class="cat-sec__legal comm__legal">
       {groups.map((g) => (
         <QueueDz zhk={g.id} />
       ))}
+      <Disclaimer kind="price" variant="short" />
     </div>
 
     {/* < 64em строки — карточки, прокрутки нет; ≥ 64em прокрутка вбок (если не влезла) идёт фокусом по [Обсудить] —
@@ -117,7 +119,7 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
                 </th>
                 <td class="cat-table__n comm__a" set:text={formatNumber(p.area)} />
                 <td class="cat-table__n comm__x comm__ceil" set:text={dec1(p.ceiling)} />
-                <td class="comm__x comm__in" set:text={p.entrance === 'street' ? 'с улицы' : 'с улицы и со двора'} />
+                <td class="comm__x comm__in" set:text={p.entrance === 'street' ? 'с улицы' : 'с улицы и\u00a0со\u00a0двора'} />
                 <td class="comm__x comm__wet" set:text={p.wetPoint ? 'есть' : 'нет'} />
                 <td class="cat-table__n comm__x comm__kw" set:text={String(p.powerKw)} />
                 <td class="cat-table__n comm__price" data-price data-queue={p.queue.id} set:text={formatNumber(p.price)} />
@@ -140,9 +142,6 @@ const total = groups.reduce((n, g) => n + g.rows.length, 0);
           </tbody>
         ))}
       </table>
-    </div>
-    <div class="cat-sec__legal">
-      <Disclaimer kind="price" variant="short" />
     </div>
   </div>
 </section>

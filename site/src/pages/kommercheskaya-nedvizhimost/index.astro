@@ -2,7 +2,7 @@
 // T25 Коммерческая недвижимость /kommercheskaya-nedvizhimost/ (§4.1, 20 §20.18, D24): Text hero с лидом (LCP — h1,
 // D113; цен в hero нет — Dz ЖК с помещениями и Dp в блоке, D89 п. 7) → блок
 // «Помещения в продаже»: сводка по ЖК + Dz, <table> (порядок ЖК → цена, «Цена с НДС, ₽», [Обсудить] → #zayavka
-// с context.unit), Dp → B14 `commercial`. Сортировки заголовками нет (острова нет, §7.3 Ж). Цифры — premisesOf() data.
+// с context.unit), Dp → B13 q35 (alt) → B14 `commercial`. Сортировки заголовками нет (острова нет, §7.3 Ж). Цифры — premisesOf() data.
 import '~/styles/catalog/critical/listing.css';
 import '~/styles/catalog/critical/comm.css';
 import catalogCss from '~/styles/catalog/catalog.css?url';
@@ -11,6 +11,7 @@ import Head from '~/components/seo/Head.astro';
 import TextHero from '~/components/catalog/TextHero.astro';
 import CommercialTable from '~/components/catalog/CommercialTable.astro';
 import FinalBlock from '~/components/catalog/FinalBlock.astro';
+import Faq from '~/components/content/Faq.astro';
 import { crumbs, h1Text, meta } from '~/lib/seo';
 
 const path = Astro.url.pathname;
@@ -27,6 +28,6 @@ const pm = meta('T25', { path });
   />
   <link rel="stylesheet" href={catalogCss} />
   <CommercialTable />
-  {/* TODO(content): B13 — <Faq refs={[35]} /> (20 §20.18), alt */}
+  <Faq refs={[35]} />
   <FinalBlock form="commercial" surface="tint" />
 </Base>

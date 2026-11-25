@@ -4,8 +4,9 @@
 // cmp--diff, cmp--pick, cmp--one). Место под список — до низа экрана: футер ниже 1Э в любом состоянии, список из
 // localStorage его не выталкивает (CLS 0, ревью r1 perf P0-2); без JS — строка про JavaScript.
 // mode="cmp" — сравнение: «Только различия», два <select> узкого экрана, <table>; иначе — карточки (h2: над списком
-// T29 других H2 нет, heading-order) и строки снимков. Dp — в hero страницы (LCP — h1 или Dp, D113), Dz — у списка
-// (20 §20.21): строки — только очередей отмеченных (движок удаляет лишние); у пустого списка цен нет — нет и Dz.
+// T29 других H2 нет, heading-order) и строки снимков. Dp — в hero страницы (LCP — h1 или Dp, D113), Dz — первым блоком
+// острова, сразу за Dp (20 §20.21, 70 §70.2.3): строки — только очередей отмеченных (движок удаляет лишние); у пустого
+// списка цен нет — нет и Dz.
 // Тексты «Пусто» и «нет хранилища» — абзацами основного кегля: позже hero и меньше Dp по площади (не LCP-узел).
 import Icon from '../ui/Icon.astro';
 import QueueDz from './QueueDz.astro';
@@ -36,6 +37,11 @@ const picks = cmp ? [] : landingLinks('T16');
     {tp(cmp ? 'Сравнение работает с включённым JavaScript.' : 'Избранное работает с включённым JavaScript.')}
     <a href={url.kvartiry()}>Все квартиры в продаже</a>
   </p>
+
+  {/* Dz — сразу за Dp hero (70 §70.2.3: рядом, подряд; Dp держит LCP — Dz после него, ревью final spec P2-3) */}
+  <div class="fav__legal">
+    <QueueDz queues={queues} live />
+  </div>
 
   {!cmp && (
     <div class="status status--info fav__shared">
@@ -70,12 +76,6 @@ const picks = cmp ? [] : landingLinks('T16');
     </button>
   </div>
 
-  {!cmp && (
-    <div class="fav__legal">
-      <QueueDz queues={queues} live />
-    </div>
-  )}
-
   {cmp ? (
     <div class="cmp__box">
       <div class="cmp__pick">
@@ -107,11 +107,6 @@ const picks = cmp ? [] : landingLinks('T16');
     </div>
   )}
   <ul class="fav__gone" role="list" aria-label="Больше не продаются" />
-  {cmp && (
-    <div class="fav__legal">
-      <QueueDz queues={queues} live />
-    </div>
-  )}
 
   <div class="fav__empty">
     <Icon name={cmp ? 'git-compare-arrows' : 'heart'} />

@@ -106,6 +106,10 @@
     gap: var(--space-2);
     max-inline-size: 36rem;
   }
+  /* Dz — первым блоком острова, вплотную за Dp hero (70 §70.2.3 «рядом, подряд»): поле — как между Dz и Dp в hero */
+  .fav > .fav__legal {
+    margin-block-start: calc(-1 * var(--space-4));
+  }
   .fav--list .fav__legal {
     display: grid;
   }
@@ -341,6 +345,7 @@
     flex: none;
     inline-size: 44px;
     block-size: 24px;
+    margin: 0;
     border-radius: var(--r-pill);
     background: var(--stone-600);
     cursor: pointer;
