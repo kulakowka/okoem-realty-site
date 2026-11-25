@@ -530,3 +530,5 @@ node scripts/zone-guard.mjs complex
 - accept 2026-11-10 19:07 · `b90a408` · verify --zone complex: ❌ красный (dist-report/verify.md) — своих ошибок 0: шаги 1–3 ✅ (check 0/0/0 · 440 файлов, unit 4030/4041, zone-guard, contract, build 28 стр.), шаг 4 — `html-validate`, `iptc`, `media`, `motion`, `contract` ✅, `uniqueness` — только предупреждения; единственный красный — `budget [frame] L2 core ≈ 2,69 КБ > 2,6` (D107): граф L2 — `frame.*.js` 2 606 Б br + `goal.*.js` 146 Б, по sourcemap — только `components/layout/frame/*` (core; передано в `inbox/core.md`)
 
 - accept 2026-11-10 21:16 · `85a6e5c` · verify --zone complex: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-10 21:21 · `2f8948f` · verify --zone complex: ❌ красный (dist-report/verify.md)
