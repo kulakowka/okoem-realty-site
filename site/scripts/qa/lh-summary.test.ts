@@ -50,6 +50,11 @@ describe('lcpMatches ([lcp-element], 60 §60.16 п. 10)', () => {
     ['img[data-lcp]', '<img data-lcpx>', false],
     ['[data-price]', '<span class="price" data-price="12000000">', true],
     ['[data-price]', '<span class="price">', false],
+    // D133: лид hero `.lede` — узел LCP текстовых шаблонов
+    ['.lede', '<p class="hero__lede lede">', true],
+    ['.lede', '<p class="ledex">', false],
+    ['p.lede', '<p class="lede">', true],
+    ['p.lede', '<div class="lede">', false],
   ])('%s ~ %s → %s', (sel, snippet, ok) => expect(lcpMatches(sel, snippet)).toBe(ok));
   it('потомок h1 (H1-split .main) засчитывается за h1; атрибутный селектор потомка не берёт', () => {
     const path = '1,HTML,1,BODY,2,MAIN,0,SECTION,1,H1,0,SPAN';
@@ -62,6 +67,8 @@ describe('lcpMatches ([lcp-element], 60 §60.16 п. 10)', () => {
     expect(lcpMatches(list, '<p class="disclaimer" data-disclaimer="zhk" data-queues="tz-1">')).toBe(true);
     expect(lcpMatches(list, '<span class="main">', '1,HTML,1,BODY,2,MAIN,0,SECTION,1,H1,0,SPAN')).toBe(true);
     expect(lcpMatches(list, '<p class="cookie">')).toBe(false);
+    expect(lcpMatches('h1, .lede', '<p class="lede">')).toBe(true);
+    expect(lcpMatches('h1, .lede', '<p class="consent">')).toBe(false);
   });
   it('сложный селектор не поддержан', () => expect(() => lcpMatches('main > h1', '<h1>')).toThrow());
 });

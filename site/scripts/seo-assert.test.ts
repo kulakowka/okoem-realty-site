@@ -537,9 +537,10 @@ describe('seo-assert: подправила сайта (мутанты ревью
       ).errors,
     ).toContain('[imgloc] /zhk/tihiy-zaton/: <image:image> 11 > 10');
   });
-  it('[llms] > 4 КБ — байты UTF-8', () => {
-    expect(gate((f) => edit(f, 'llms.txt', '## Компания\n', `## Компания\n${'ж'.repeat(2100)}\n`)).errors).toEqual([
-      '[llms] /llms.txt: 4.5 КБ > 4',
+  it('[llms] > 8 КБ — байты UTF-8 (D140)', () => {
+    expect(gate((f) => edit(f, 'llms.txt', '## Компания\n', `## Компания\n${'ж'.repeat(2100)}\n`)).errors).toEqual([]);
+    expect(gate((f) => edit(f, 'llms.txt', '## Компания\n', `## Компания\n${'ж'.repeat(4200)}\n`)).errors).toEqual([
+      expect.stringMatching(/^\[llms\] \/llms\.txt: 8\.\d КБ > 8$/),
     ]);
   });
   it('[redirect-chain] цепочка — своим сообщением', () => {

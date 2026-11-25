@@ -112,7 +112,7 @@ describe('checkTemplates по dist', () => {
   it('нет в dist, неверный t и lcp — ошибки; pending с файлом — предупреждение', () => {
     const r = checkTemplates(list, dist);
     expect(r.errors).toEqual([
-      '[templates] T15 /kvartiry/studii/: lcp «h2» вне img[data-lcp] · h1 · [data-price] · [data-disclaimer]',
+      '[templates] T15 /kvartiry/studii/: lcp «h2» вне img[data-lcp] · h1 · [data-price] · [data-disclaimer] · .lede',
       '[templates] T15 /kvartiry/studii/: match(url).t = T16',
       '[templates] T15 /kvartiry/studii/: сдан, нет в dist',
       '[templates] T02 /zhk/: сдан, нет в dist',
