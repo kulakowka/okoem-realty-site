@@ -12,9 +12,14 @@
   .lot-act[data-act='fav'][aria-pressed='true'] svg {
     fill: currentColor;
   }
+  /* кольцо пункта сегмента — внутрь 3 px, цветом против своего фона: ink на chalk-0, chalk-0 на выбранном ink-900 (pine
+     2 px на ink давал 1,64:1 — e2e keyboard T08t) */
   .lot-seg__i:has(:focus-visible) {
-    outline: 2px solid var(--pine-700);
-    outline-offset: -4px;
+    outline: 3px solid var(--ink-900);
+    outline-offset: -3px;
+  }
+  .lot-seg__i:has(:checked:focus-visible) {
+    outline-color: var(--chalk-0);
   }
   /* Черновой план (D110): площадей нет — только расшифровка номеров */
   .lot-marks {
@@ -85,9 +90,14 @@
     min-inline-size: 0;
     margin-block-start: var(--space-9);
   }
+  /* ≥ 64em — в левой колонке под «Характеристиками», 2 × 2: во всю ширину её карточки заезжали под sticky-сводку
+     (её блок — вся сетка hero; e2e keyboard «фокус перекрыт .lot-top__buy») */
   @media (min-width: 64em) {
     .lot-top__sim {
-      grid-area: 4 / 1 / auto / -1;
+      grid-area: 4 / 1 / auto / span 7;
+    }
+    .lot-top__sim .lot-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   /* «Вид из окон» T08 (#gorizont): цель якоря — под шапкой и подменю (из критического: в 1Э не нужен) */
@@ -451,13 +461,15 @@
 
   /* ── Лот T08: B20 — мобайл snap-ряд, ≥ 64em — 4 в ряд (30 §30.13.4) ── */
   @media (width < 64em) {
+    /* поле 6 сверху и снизу — под кольцо фокуса карточки (30 §30.6: контейнер с overflow); proximity — фокус с клавиатуры
+       не отбрасывается привязкой к краю (кольцо срезалось справа на 23 px) */
     .lot-similar__list {
       display: flex;
       gap: var(--gutter);
-      margin-inline: calc(-1 * var(--space-4));
-      padding-inline: var(--space-4);
+      margin: -6px calc(-1 * var(--space-4));
+      padding: 6px var(--space-4);
       overflow-x: auto;
-      scroll-snap-type: x mandatory;
+      scroll-snap-type: x proximity;
       scroll-padding-inline: var(--space-4);
       scrollbar-width: none;
     }
