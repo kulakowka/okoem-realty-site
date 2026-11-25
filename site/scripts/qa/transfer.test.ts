@@ -64,7 +64,7 @@ describe('transfer: сводка и бюджеты 60 §60.14', () => {
     expect(jsBudget('T18')).toEqual([6, 6]);
     expect(jsBudget(null)).toEqual([6, 6]);
     const sum = { startJs: 7, startJson: 0, fonts: 71, traffic: 950, third: ['cdn.example'], byKind: {} };
-    const j = judge({ t: 'T29e', form: 'mobile', dom: 1200, cls: 0.02, sum, intents: [{ id: 'form', js: 6.5, json: 0 }] });
+    const j = judge({ t: 'T29e', form: 'mobile', dom: 1200, cls: 0.02, sum, intents: [{ id: 'form', js: 8.5, json: 0 }] });
     expect(j.errors).toEqual([
       '[js-start] 7.0 КБ > 6',
       '[fonts] 71.0 КБ > 70',
@@ -72,7 +72,7 @@ describe('transfer: сводка и бюджеты 60 §60.14', () => {
       '[third-party] запрос на cdn.example',
       '[cls] 0.020 > 0.01 (загрузка и прокрутка до футера)',
       '[dom] 1200 узлов ≥ 1150 (бюджет 1000 + 15 %)',
-      '[js-intent] form: 6.5 КБ > 6',
+      '[js-intent] form: 8.5 КБ > 8',
     ]);
     const warn = judge({
       t: 'T01',
@@ -122,9 +122,33 @@ describe('T15q: заход с ? (D46)', () => {
     expect(q.intent).toEqual({ id: 'query', js: 17.7 - 4.2, json: 6.6 });
     expect(isQuery('T15q')).toBe(true);
     expect(isQuery('T15')).toBe(false);
-    // опыт ревью на .builds/catalog: [js-start] 17,7 > 6 и [dom] 1216 ≥ 1150 — ложные; верно — [js-intent] query > 8
+    // опыт ревью на .builds/catalog: [js-start] 17,7 > 6 и [dom] 1216 ≥ 1150 — ложные; query ≤ 16 (D127)
     const j = judge({ t: 'T15q', form: 'mobile', dom: 1216, cls: 0, sum: q.sum, intents: [q.intent] });
-    expect(j.errors).toEqual(['[js-intent] query: 13.5 КБ > 8']);
+    expect(j.errors).toEqual([]);
     expect(j.warnings).toEqual([]);
+    const big = judge({ t: 'T15q', form: 'mobile', dom: 1216, cls: 0, sum: q.sum, intents: [{ id: 'query', js: 16.6, json: 6.6 }] });
+    expect(big.errors).toEqual(['[js-intent] query: 16.6 КБ > 16']);
+  });
+});
+
+describe('D127, D128: исключения бюджетов JS', () => {
+  const sum = { startJs: 13.6, startJson: 4, fonts: 30, traffic: 300, third: [], byKind: {} };
+  it('T29 с отметками — старт ≤ 14; T09 — старт ≤ 11; прочие — 6', () => {
+    expect(jsBudget('T29')).toEqual([14, 6]);
+    expect(jsBudget('T09')).toEqual([11, 7]);
+    expect(judge({ t: 'T29', form: 'mobile', dom: 900, cls: 0, sum, intents: [] }).errors).toEqual([]);
+    expect(judge({ t: 'T27', form: 'mobile', dom: 900, cls: 0, sum, intents: [] }).errors).toEqual(['[js-start] 13.6 КБ > 6']);
+  });
+  it('форма через #lead — ≤ 8 на любом шаблоне, не ниже бюджета шаблона (T01 — 15)', () => {
+    const s = { ...sum, startJs: 5 };
+    const form = (t: string, js: number) =>
+      judge({ t, form: 'mobile', dom: 900, cls: 0, sum: s, intents: [{ id: 'form', js, json: 0 }] }).errors;
+    expect(form('T08', 7.7)).toEqual([]);
+    expect(form('T18', 8.2)).toEqual(['[js-intent] form: 8.2 КБ > 8']);
+    expect(form('T01', 9.2)).toEqual([]);
+    expect(form('T08', 6.1).length).toBe(0);
+    expect(judge({ t: 'T08', form: 'mobile', dom: 900, cls: 0, sum: s, intents: [{ id: 'plan-open', js: 6.1, json: 0 }] }).errors).toEqual([
+      '[js-intent] plan-open: 6.1 КБ > 6',
+    ]);
   });
 });

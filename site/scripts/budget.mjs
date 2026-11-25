@@ -32,20 +32,28 @@ export const PAGE_BUDGET = {
   T16: [36, 1400],
   T09: [40, 1500],
   T09k: [40, 1500],
-  T07: [25, 1200],
+  T07: [28, 1200], // D130: те же <Raschet>, формы и B14, что у T08
   T08: [28, 1400],
   T08t: [28, 1400],
   T18: [25, 1000],
 };
 export const DEFAULT_BUDGET = [25, 1000];
 export const OVER = 1.15; // ошибка при превышении бюджета HTML и DOM на ≥ 15 % (D76)
-export const CSS_BUDGET = { site: 12, catalog: 8, buy: 5, total: 25, inline: 9 };
+/** HTML статьи и новости с `#raschet` (Г1, D85 п. 6) — как у T08 (D130) */
+export const RASCHET_HTML = { T22: 28, T23a: 28 };
+/** CSS (D76, D129): четыре файла; на странице ≤ 25, на T06–T10 (+ lot.css) ≤ 28 */
+export const CSS_BUDGET = { site: 12, catalog: 8, lot: 3, buy: 5, total: 25, totalLot: 28, inline: 9 };
 export const FONTS_TOTAL = 70;
 export const DEPTH_MAX = 32;
 export const CHROME_MAX = 450;
 /** Шаблоны с catalog.css (60 §60.7); T29 — разрешён, не обязателен (избранное и сравнение — да, «Спасибо» — нет) */
 const CATALOG = new Set(['T04', 'T05', 'T05t', 'T06', 'T07', 'T08', 'T08t', 'T09', 'T09k', 'T10', 'T15', 'T16', 'T25', 'T26']);
 const BUY = new Set(['T17', 'T18', 'T19', 'T20']);
+/** D129: разрешены, не обязательны — catalog.css (LotCard) на T29, T18, T20; lot.css — только T06–T10; buy.css — блоки
+ * B07, B15, EscrowSteps на T01, T03, T14 */
+const CATALOG_OK = new Set(['T29', 'T18', 'T20']);
+const LOT = new Set(['T06', 'T07', 'T08', 'T08t', 'T09', 'T09k', 'T10']);
+const BUY_OK = new Set(['T01', 'T03', 'T14']);
 /** Корни инлайн-плана по шаблону (`[svg-inline]`, 60 §60.14) */
 const PLAN_ROOTS = { T07: 1, T08: 2, T08t: 2, T10: 1, T12: 1 };
 const ICON_SYMBOLS = 5; // ☎ ♡ ≡ ✕ ▶ (D77); символы бренда (`brand-*`) — не иконки
@@ -143,14 +151,17 @@ export function chunkGraph(astroDir, entry, sizes = new Map(), exclude = new Set
     modes[d.split('.')[0]] = { files, br: sum(files) };
   }
   const all = new Set([...stat, ...Object.values(modes).flatMap((m) => m.files)]);
-  return { files: [...all], br: sum(all), static: { files: [...stat], br: sum(stat) }, modes };
+  /** br каждого файла графа — для уникального объединения режимов (граф движка без повторов общих чанков) */
+  const fileBr = Object.fromEntries([...all].map((n) => [n, size(n)]));
+  return { files: [...all], br: sum(all), static: { files: [...stat], br: sum(stat) }, modes, fileBr };
 }
 
 /**
  * Бюджеты острова §7.3 Ж по графу: оболочка (статика) + самый тяжёлый режим ≤ br острова; lot-filter — оболочка ≤ 3,
- * движок ≤ 5, режим `chess` (mode="chess", T09) — оболочка + chess ≤ 4,5
+ * граф движка ≤ 18, режим `chess` (mode="chess", T09) — оболочка + chess ≤ 4,5; острова ступенями (D127) — оболочка
+ * и каждый режим порознь
  * @param {string} tag
- * @param {ReturnType<typeof chunkGraph>} g
+ * @param {Omit<ReturnType<typeof chunkGraph>, 'fileBr'> & { fileBr?: Record<string, number> }} g — fileBr нет у ручного графа
  * @param {number} budget КБ
  * @returns {string[]}
  */
@@ -160,13 +171,26 @@ export function islandIssues(tag, g, budget) {
   const shell = g.static.br;
   const modes = Object.entries(g.modes);
   const desc = (/** @type {[string, { br: number }][]} */ list) => list.map(([k, m]) => `${k} ${kb(m.br)}`).join(' + ');
+  const staged = STAGED[/** @type {keyof typeof STAGED} */ (tag)];
+  if (staged) {
+    if (shell > staged.shell * KB) errors.push(`[island] ${tag}: оболочка ${kb(shell)} КБ > ${staged.shell}`);
+    for (const [k, m] of modes)
+      if (m.br > staged.mode * KB) errors.push(`[island] ${tag}: режим ${k} ${kb(m.br)} КБ > ${staged.mode} (D127)`);
+    return errors;
+  }
   // движок lot-filter — все его не-chess режимы вместе (грузятся одним намерением)
   if (tag === 'lot-filter') {
     const chess = g.modes.chess;
     const engine = modes.filter(([k]) => k !== 'chess');
-    const eng = engine.reduce((a, [, m]) => a + m.br, 0);
+    // уникальный граф: общие чанки режимов — один раз (сумма режимов с повторами давала 46–51 КБ вместо 16,9; ревью
+    // catalog r3 perf); без fileBr (ручной граф тестов) — сумма режимов
+    const fb = g.fileBr;
+    const eng = fb
+      ? [...new Set(engine.flatMap(([k]) => g.modes[k].files))].reduce((a, f) => a + (fb[f] ?? 0), 0)
+      : engine.reduce((a, [, m]) => a + m.br, 0);
     if (shell > LOT_FILTER.shell * KB) errors.push(`[island] lot-filter: оболочка ${kb(shell)} КБ > ${LOT_FILTER.shell}`);
-    if (eng > LOT_FILTER.engine * KB) errors.push(`[island] lot-filter: движок ${kb(eng)} КБ > ${LOT_FILTER.engine} (${desc(engine)})`);
+    if (eng > LOT_FILTER.engine * KB)
+      errors.push(`[island] lot-filter: граф движка ${kb(eng)} КБ > ${LOT_FILTER.engine} (${desc(engine)})`);
     if (chess && shell + chess.br > LOT_FILTER.chess * KB)
       errors.push(
         `[island] lot-filter mode="chess": ${kb(shell + chess.br)} КБ > ${LOT_FILTER.chess} (оболочка ${kb(shell)} + chess ${kb(chess.br)})`,
@@ -180,8 +204,11 @@ export function islandIssues(tag, g, budget) {
     );
   return errors;
 }
-/** §7.3 Ж: lot-filter — оболочка ≤ 3 + движок ≤ 5; chess ≤ 4,5 */
-export const LOT_FILTER = { shell: 3, engine: 5, chess: 4.5 };
+/** §7.3 Ж, D127: lot-filter — оболочка ≤ 3, граф движка (все режимы, кроме chess) ≤ 18 — потолок кода; шаг намерения
+ * ≤ 8 и `query` T15q ≤ 16 меряет transfer; chess ≤ 4,5 */
+export const LOT_FILTER = { shell: 3, engine: 18, chess: 4.5 };
+/** D127: острова ступенями — оболочка (открытие) и каждый режим import() порознь, КБ br */
+export const STAGED = { 'fav-list': { shell: 3, mode: 10 }, 'quiz-flow': { shell: 6, mode: 6 } };
 
 /** Канонический порядок каскадных слоёв — оператор `@layer a, b, …;` первой строки `src/styles/reset.css` (core) */
 export const LAYER_ORDER = (/^@layer\s+([^;{]+);/m.exec(readFileSync(join(SITE, 'src/styles/reset.css'), 'utf8'))?.[1] ?? '')
@@ -219,7 +246,9 @@ export function checkPage({ url, html, t, css, fonts, fontBudget, cssText = new 
   const htmlBr = br(Buffer.from(html));
   const dom = domCount(root);
   const depth = domDepth(root);
-  const [hb, db] = PAGE_BUDGET[t] ?? DEFAULT_BUDGET;
+  const raschet = findAll(root, (n) => n.attrs.id === 'raschet' || (n.tag === 'section' && n.attrs['data-ad'] === 'mortgage')).length > 0;
+  const [hb0, db] = PAGE_BUDGET[t] ?? DEFAULT_BUDGET;
+  const hb = raschet && RASCHET_HTML[t] ? Math.max(hb0, RASCHET_HTML[t]) : hb0;
   const limit = (name, value, budget, unit) => {
     if (value > budget * OVER) errors.push(`[${name}] ${value}${unit} > ${budget}${unit} + 15 %`);
     else if (value > budget) warnings.push(`[${name}] ${value}${unit} > ${budget}${unit}`);
@@ -240,7 +269,7 @@ export function checkPage({ url, html, t, css, fonts, fontBudget, cssText = new 
   const set = new Set();
   let cssTotal = 0;
   for (const href of links) {
-    const name = /\/_astro\/(site|catalog|buy)\.[\w-]+\.css$/.exec(href)?.[1];
+    const name = /\/_astro\/(site|catalog|lot|buy)\.[\w-]+\.css$/.exec(href)?.[1];
     if (!name) {
       errors.push(`[css-set] посторонний CSS ${href}`);
       continue;
@@ -250,13 +279,15 @@ export function checkPage({ url, html, t, css, fonts, fontBudget, cssText = new 
     cssTotal += size;
     if (size > CSS_BUDGET[name] * KB) errors.push(`[css] ${name}.css ${(size / KB).toFixed(1)} КБ > ${CSS_BUDGET[name]}`);
   }
-  if (cssTotal > CSS_BUDGET.total * KB) errors.push(`[css] на странице ${(cssTotal / KB).toFixed(1)} КБ > ${CSS_BUDGET.total}`);
+  const total = LOT.has(t) ? CSS_BUDGET.totalLot : CSS_BUDGET.total;
+  if (cssTotal > total * KB) errors.push(`[css] на странице ${(cssTotal / KB).toFixed(1)} КБ > ${total}`);
   errors.push(...layerOrder([...styles.map((st) => st.text), ...links.map((h) => cssText.get(h) ?? '')]));
-  const raschet = findAll(root, (n) => n.attrs.id === 'raschet' || (n.tag === 'section' && n.attrs['data-ad'] === 'mortgage')).length > 0;
-  const need = { site: true, catalog: CATALOG.has(t), buy: BUY.has(t) || raschet };
-  for (const k of ['site', 'catalog', 'buy']) {
+  const need = { site: true, catalog: CATALOG.has(t), lot: false, buy: BUY.has(t) || raschet };
+  // разрешены, не обязательны (D129): lot.css владелец подключает на своих шаблонах сам
+  const ok = { site: true, catalog: CATALOG.has(t) || CATALOG_OK.has(t), lot: LOT.has(t), buy: need.buy || BUY_OK.has(t) };
+  for (const k of /** @type {const} */ (['site', 'catalog', 'lot', 'buy'])) {
     if (need[k] && !set.has(k)) errors.push(`[css-set] нет ${k}.css`);
-    if (!need[k] && set.has(k) && !(k === 'catalog' && t === 'T29')) errors.push(`[css-set] лишний ${k}.css`);
+    if (!ok[k] && set.has(k)) errors.push(`[css-set] лишний ${k}.css`);
   }
 
   // шрифты: файлы @font-face инлайн-CSS ≤ 70 КБ, пороги файлов — tokens.json (D40)

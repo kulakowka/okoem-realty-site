@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { match } from '../../src/lib/routes.ts';
 
 export const TEMPLATES_FILE = fileURLToPath(new URL('../../src/data/templates.json', import.meta.url));
-/** Селекторы LCP-узла (D98 п. 3, D113): один или список через запятую */
-export const LCP = ['img[data-lcp]', 'h1', '[data-price]', '[data-disclaimer]'];
+/** Селекторы LCP-узла (D98 п. 3, D113, D133 — лид hero `.lede`): один или список через запятую */
+export const LCP = ['img[data-lcp]', 'h1', '[data-price]', '[data-disclaimer]', '.lede'];
 const lcpOk = (v) => typeof v === 'string' && v.split(',').every((x) => LCP.includes(x.trim()));
 /** Состояния эталона (`states`): a11y меряет axe в каждом (e2e/a11y.spec.ts), first-screen — нет (это не 1Э) */
 export const STATE_IDS = ['filters-open', 'tab-floor', 'tab-genplan'];

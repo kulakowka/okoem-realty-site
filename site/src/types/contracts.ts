@@ -328,11 +328,11 @@ export interface IslandSpec {
 export const ISLANDS = {
   'lot-filter': { zone: 'catalog', dir: 'catalog', load: ['idle', 'query'], br: 8 },
   'fav-list': { zone: 'catalog', dir: 'catalog', load: ['idle'], br: 3 },
-  'chess-grid': { zone: 'lot', dir: 'chess', load: ['intent'], br: 3 },
+  'chess-grid': { zone: 'lot', dir: 'chess', load: ['visible'], br: 3 }, // D128: + data-media="(pointer: coarse)"
   'plan-viewer': { zone: 'lot', dir: 'lot', load: ['intent'], br: 2 },
   'genplan-map': { zone: 'lot', dir: 'lot', load: ['intent'], br: 1.5 },
   'tab-set': { zone: 'core', dir: 'ui', load: ['intent'], br: 0.8 },
-  'cookie-banner': { zone: 'core', dir: 'layout', load: ['idle'], br: 0.85 },
+  'cookie-banner': { zone: 'core', dir: 'layout', load: ['idle'], br: 0.75 },
   'mortgage-calc': { zone: 'buy', dir: 'buy', load: ['intent'], br: 3.4 },
   'installment-calc': { zone: 'buy', dir: 'buy', load: ['intent'], br: 2.5 },
   'family-check': { zone: 'buy', dir: 'buy', load: ['intent'], br: 1.5 },
@@ -343,5 +343,5 @@ export const ISLANDS = {
 } as const satisfies Record<string, IslandSpec>;
 export type IslandTag = keyof typeof ISLANDS;
 
-/** Бюджеты слоёв JS, КБ brotli (D46, 60 §60.8.1; D107: L0 с preload JSON, L1 с картой 14 островов). Каркас = 6,0 */
-export const JS_LAYERS = { l0: 0.55, l1: 1.2, l2: 3.4, cookie: 0.85, motion: 0.8 } as const;
+/** Бюджеты слоёв JS, КБ brotli (D46, 60 §60.8.1; D107: L0 с preload JSON; D126: L1 1,3, cookie 0,75). Каркас = 6,0 */
+export const JS_LAYERS = { l0: 0.55, l1: 1.3, l2: 3.4, cookie: 0.75, motion: 0.8 } as const;

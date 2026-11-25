@@ -15,13 +15,16 @@ export const JS_BUDGET = {
   T05: [11, 8],
   T05t: [11, 8],
   T16: [11, 8],
-  T09: [9, 7],
-  T09k: [9, 7],
+  T09: [11, 7], // D128: на касании chess-grid по visible
+  T09k: [11, 7],
   T07: [9, 6],
   T08: [9, 6],
   T08t: [9, 6],
+  T29: [14, 6], // D127: избранное и сравнение с отметками — вид списка на старте (пустой T29 ≈ 4)
 };
 export const JS_DEFAULT = [6, 6];
+/** D127: намерения с собственным пределом (не ниже бюджета шаблона): заход с `?` T15q, форма (открыть + ввод, в т. ч. #lead) */
+export const INTENT_BY_ID = { query: 16, form: 8 };
 /** На любой странице: старт ≤ 15, сумма намерений ≤ 30; JSON ≤ 16; шрифты ≤ 70; CLS ≤ 0,01 */
 export const START_ANY = 15;
 export const INTENT_SUM = 30;
@@ -141,7 +144,8 @@ export function judge({ t, form, dom, cls, sum, intents }) {
     else if (dom > db) warnings.push(`[dom] ${dom} узлов > ${db}`);
   }
   for (const i of intents) {
-    if (i.js > intent) errors.push(`[js-intent] ${i.id}: ${f(i.js)} КБ > ${intent}`);
+    const lim = Math.max(intent, INTENT_BY_ID[/** @type {keyof typeof INTENT_BY_ID} */ (i.id)] ?? 0);
+    if (i.js > lim) errors.push(`[js-intent] ${i.id}: ${f(i.js)} КБ > ${lim}`);
     if (i.json > JSON_MAX) errors.push(`[json] ${i.id}: ${f(i.json)} КБ > ${JSON_MAX}`);
   }
   const total = intentTotal(intents);

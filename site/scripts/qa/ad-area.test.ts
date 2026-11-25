@@ -26,11 +26,13 @@ describe('ad-area: правило 5 % (70 §70.4.6)', () => {
   it('группы токена: s < 37.5em ≤ m < 64em ≤ l', () => expect([360, 390, 768, 1280, 1440].map(groupOf)).toEqual(['s', 's', 'm', 'l', 'l']));
   it('секция 1 000 px, полосы по 60 px — 5,8 %: без ошибок', () => expect(judgeAd(sec(1000, [warn(60), warn(60)]), 360)).toEqual([]));
   it('мелкая полоса, узкая, с полями, с min-block-size, высокая секция — ошибки', () => {
-    const e = judgeAd(sec(1500, [warn(40), warn(80, { w: 300, padTop: 16, textH: 40, minH: '80px' })]), 360);
+    // D132: худшее состояние на 360 — ≤ 2 500 (было 1 400)
+    expect(judgeAd(sec(2400, [warn(140), warn(140)]), 360)).toEqual([]);
+    const e = judgeAd(sec(2600, [warn(40), warn(80, { w: 300, padTop: 16, textH: 40, minH: '80px' })]), 360);
     expect(e).toEqual([
-      '[ad-area] mortgage: секция 1500 px > 1400 на 360',
-      expect.stringMatching(/^\[ad-area\] mortgage \.ad-warn 1 «Изучите.*»: 2\.4 % площади секции < 5 %$/),
-      expect.stringMatching(/^\[ad-area\] mortgage \.ad-warn 2 .*: 4\.4 % площади секции < 5 %$/),
+      '[ad-area] mortgage: секция 2600 px > 2500 на 360',
+      expect.stringMatching(/^\[ad-area\] mortgage \.ad-warn 1 «Изучите.*»: 1\.4 % площади секции < 5 %$/),
+      expect.stringMatching(/^\[ad-area\] mortgage \.ad-warn 2 .*: 2\.6 % площади секции < 5 %$/),
       expect.stringMatching(/ширина 300 < 328 \(во всю ширину\)$/),
       expect.stringMatching(/padding-block 16 > 12$/),
       expect.stringMatching(/текст 50 % высоты полосы < 70 %$/),
