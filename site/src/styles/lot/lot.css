@@ -428,6 +428,11 @@
       flex: 0 0 min(240px, 76%);
       scroll-snap-align: start;
     }
+    /* фокус с клавиатуры — без привязки (как .zhk-snap complex): прокрутка к карточке «nearest» короче шага, и привязка
+       возвращала ленту к первой — кольцо второй срезано справа на 23–91 px (e2e keyboard 412, final) */
+    .lot-similar__list:has(:focus-visible) {
+      scroll-snap-type: none;
+    }
   }
 
   /* ── Лот: «Паркинг и кладовые» ── */
