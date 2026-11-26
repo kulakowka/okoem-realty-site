@@ -66,8 +66,8 @@ const vSpan = (v: (typeof vars)[number], i: 0 | 1 | 2): string | undefined => (V
 
 // Чип (80 §80.7): лот · планировка · избранное, сравнение, подборка · label как есть; ✕ — у лота и планировки только в
 // показе: у `lot` (бронь и «сообщить») lotId обязателен (80 §80.6.2), без него заявка — 422 (ревью r2 spec P2-1)
-// Цена лота — в <span data-price data-queue> после « ·» и пробела разметки (D105 п. 3, [price-attr]), рядом Dz очереди
-// (80 §80.7: «чип + Dz»; #lead — своя секция-диалог, Dz страницы её не покрывает, [legal-zhk]); в aria-label ✕ — без
+// Цена лота — в <span data-price data-queue> после « ·» и пробела разметки (D105 п. 3, [price-attr]); Dz очереди — в
+// той же форме (бронь — под чипом, прочие — под кнопкой: #lead — своя секция-диалог, [legal-zhk]); в aria-label ✕ — без
 // цены. U+00A0 перед «·» ставим после tp(): за «)» и «м²» он делает из него пробел
 const n = (ids?: string[]) => ids?.length ?? 0;
 const chip = !def.chip
@@ -180,7 +180,7 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
           </button>
         )}
       </p>
-      {lot && <Disclaimer kind="zhk" queue={lot.queue.id} />}
+      {lot && intent === 'book' && <Disclaimer kind="zhk" queue={lot.queue.id} />}
       {lot && intent === 'book' && <Disclaimer kind="price" variant="short" />}
     </div>
   )}

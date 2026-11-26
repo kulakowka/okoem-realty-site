@@ -187,7 +187,7 @@ describe('формы в DOM (Chrome)', () => {
     expect(show).toContain('lead__chip-x');
   });
 
-  it('чип лота: цена — в [data-price][data-queue], рядом Dz очереди; бронь и «сообщить» — data-queue (интеграция r1, lint-ads)', async () => {
+  it('чип лота: цена — в [data-price][data-queue], Dz очереди в форме; бронь и «сообщить» — data-queue (интеграция r1, lint-ads)', async () => {
     const c = await AstroContainer.create();
     const pages = lotsOf({ scope: 'pages' } as never);
     const free = pages.find((u) => u.status === 'free')!;
@@ -204,7 +204,7 @@ describe('формы в DOM (Chrome)', () => {
       expect(chip, `${form}: цена в [data-price]`).toMatch(new RegExp(`<span data-price data-queue="${q}">[^<]*₽\\s*</span>`));
       expect(chip.replace(/<span data-price[\s\S]*?<\/span>/, ''), `${form}: «₽» только в [data-price]`).not.toContain('₽');
       expect(chip, `${form}: « ·» неразрывно перед ценой`).toMatch(/\u00a0·\s*<span data-price/);
-      expect(html, `${form}: Dz очереди у чипа`).toMatch(new RegExp(`data-disclaimer="zhk" data-queues="${q}"`));
+      expect(html.match(new RegExp(`data-disclaimer="zhk" data-queues="${q}"`, 'g')), `${form}: одна Dz очереди в форме`).toHaveLength(1);
       const tag = /<lead-form[^>]*>/.exec(html)![0];
       if (form === 'lot') expect(tag, 'бронь, «сообщить» — с очередью').toContain(`data-queue="${q}"`);
       else expect(tag).not.toContain('data-queue');
