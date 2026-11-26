@@ -4,6 +4,7 @@
   "rules": {
     "no-inline-style": "error",
     "long-title": ["error", { "maxlength": 70 }],
+    "form-dup-name": ["error", { "shared": ["radio", "checkbox", "button", "reset", "submit"] }],
     "no-trailing-whitespace": "off",
     "attribute-boolean-style": "off",
     "attribute-empty-style": "off",

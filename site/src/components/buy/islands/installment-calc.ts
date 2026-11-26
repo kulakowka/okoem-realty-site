@@ -78,7 +78,8 @@ class InstallmentCalc extends HTMLElement {
   #update(save = true) {
     const qi = Number(this.querySelector<HTMLSelectElement>('[name="q"]')?.value ?? 0);
     const q = this.#cfg.q[qi]!;
-    const down = this.#el('down')!;
+    // имя i-down, не down: на лоте (T07, T08) <Raschet> ставит ипотеку и рассрочку рядом, вне <form> — html-validate form-dup-name
+    const down = this.#el('i-down')!;
     const months = this.#el('months')!;
     // смена ЖК: пределы взноса и срока, раскрытие очереди; нетронутое — по очереди, тронутое браузер приводит к пределам
     if (qi !== this.#qi) {
@@ -88,7 +89,7 @@ class InstallmentCalc extends HTMLElement {
       const fresh = (n: string) => !this.#touched.has(n);
       down.min = String(q.downMin);
       months.max = String(q.max);
-      if (fresh('down')) down.value = String(q.downMin);
+      if (fresh('i-down')) down.value = String(q.downMin);
       if (fresh('months')) months.value = String(q.max);
       const price = this.#el('price');
       if (price && q.from && fresh('price')) price.value = num(q.from);
