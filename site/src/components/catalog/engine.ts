@@ -188,6 +188,7 @@ export function start(root: LotFilter) {
 
   // ── Шторка: форма и фасеты (sheet.ts), запись шторки в истории; любое закрытие = «Показать» ──
   let pushed = false;
+  let closing = false; // шторка закрывается: «назад» по её записи — URL пишет apply() после кадра закрытия
   /** Форма — при первом открытии (bind: состояние → поля → ввод до движка); дальше — запись состояния */
   let failed = false; // сбой JSON: чипы формы aria-disabled — и если форма появилась после сбоя
   const bindForm = () =>
@@ -233,15 +234,21 @@ export function start(root: LotFilter) {
       addEventListener('popstate', () => r(), { once: true });
       setTimeout(r, 400);
     });
-    history.back(); // запись шторки; URL выдачи вернёт popstate ниже
+    closing = true;
+    history.back(); // запись шторки; URL выдачи запишет перерисовка (render.ts), а не popstate ниже
     await popped;
+    closing = false;
+    // кадр закрытия (снятие inert — пересчёт стиля всей страницы) — без перерисовки выдачи и без replaceState: запись
+    // URL в нём же принудительно считала раскладку (18–20 мс), и кадр «Показать N» выходил за 50 мс (LoAF show-n 67,
+    // интеграция r1); выдача и URL — задачей следующего кадра, раскладка к ней уже посчитана
+    await afterPaint();
     void apply(true);
   });
   addEventListener('popstate', () => {
     if (sheet.open && pushed) {
       pushed = false;
       sheet.close();
-    } else c.writeUrl();
+    } else if (!closing) c.writeUrl(); // поповер ≥ 64em (desk.ts) и «назад» пользователя — URL выдачи
   });
 
   // ── Делегирование: сброс, «Ещё», чипы «Применённые», ослабления, вид дальше 5 км, повтор ──

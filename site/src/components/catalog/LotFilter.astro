@@ -15,7 +15,7 @@ import { cardOf } from './card';
 import FilterForm from './FilterForm.astro';
 import Icon from '../ui/Icon.astro';
 import { SORT_LABELS, sortsOf } from '~/lib/catalog/filter';
-import { dateText } from '~/lib/format';
+import { dateLegal } from '~/lib/format';
 import { legend } from '~/lib/legend';
 import { FORMS, pluralForm } from '~/lib/plural';
 import { tp } from '~/lib/typograf';
@@ -48,8 +48,8 @@ const bar: Btn[] = [
 const far = o.view.includes('far');
 // группа задана пресетом посадочной — кнопка выбрана с первой отрисовки (20 §20.8.3; движок ведёт то же по состоянию)
 const on = (g: BarGroup) => barCount(m.state, g);
-const asOf = dateText(legend().asOf());
-const errText = tp(`Не получилось обновить список. Показаны квартиры на ${asOf}`);
+// видимая дата — «… года» (D135, {x:text} 70 §70.0): dateLegal() core
+const errText = tp(`Не получилось обновить список. Показаны квартиры на ${dateLegal(legend().asOf())}`);
 // прототип <template>: настоящая первая карточка (валидная разметка: текст ссылки, src плана), движок переписывает слоты
 const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
 ---

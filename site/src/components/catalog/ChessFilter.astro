@@ -9,7 +9,7 @@ import { state } from '~/lib/catalog/filter';
 import { CATALOG, CATALOG_URL, PROMOS } from './page';
 import { decode } from '~/lib/catalog/view';
 import { VIEW_LABELS } from './labels';
-import { dateText, mln } from '~/lib/format';
+import { dateLegal, mln } from '~/lib/format';
 import { legend } from '~/lib/legend';
 import { tp } from '~/lib/typograf';
 import Icon from '../ui/Icon.astro';
@@ -25,7 +25,7 @@ const scope = decode(CATALOG).filter((it) => it.zhk === zhk && (korpus === undef
 const o = options(scope, PROMOS, [zhk]);
 const k = counts(scope, state({ reserved: true }), PROMOS);
 const config = JSON.stringify({ z: zhk, k: korpus ?? null, j: CATALOG_URL });
-const errText = tp(`Не получилось обновить список. Показаны квартиры на ${dateText(legend().asOf())}`);
+const errText = tp(`Не получилось обновить список. Показаны квартиры на ${dateLegal(legend().asOf())}`);
 ---
 
 <lot-filter class="flt flt--chess" mode="chess" data-load="query" data-json={config}>
