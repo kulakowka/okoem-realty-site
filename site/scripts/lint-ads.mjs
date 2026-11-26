@@ -46,6 +46,7 @@ import {
   stubOf,
   walkJson,
   xtext,
+  exitFlushed,
 } from './seo-assert.mjs';
 
 // ═════════ нормализация и регулярки 70 §70.8 — в seo-assert.mjs (общая библиотека гейтов, без цикла импортов) ═════════
@@ -1418,4 +1419,4 @@ async function main() {
   return finish('lint-ads', res, args, `${res.pages} страниц, ${res.files} файлов`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

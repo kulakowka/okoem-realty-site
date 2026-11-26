@@ -40,6 +40,7 @@ import {
   textOf,
   visibleSkip,
   words,
+  exitFlushed,
 } from './seo-assert.mjs';
 
 export const SHINGLE = 5;
@@ -384,4 +385,4 @@ async function main() {
   return finish('uniqueness', res, args, info);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

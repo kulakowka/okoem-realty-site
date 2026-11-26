@@ -645,6 +645,17 @@ export class Report {
   }
 }
 
+/**
+ * Выход гейта после слива stdout/stderr. `process.exit()` сразу после тысяч строк в трубу обрезал вывод (на macOS запись
+ * в трубу асинхронная): verify считает ✗ по строкам — `lint-ads` дал 1 802 из 2 642, `lint-content` без итоговой строки
+ * (accept qa-gates, интеграция r1)
+ * @param {number} code
+ */
+export function exitFlushed(code) {
+  process.exitCode = code;
+  process.stdout.write('', () => process.stderr.write('', () => process.exit(code)));
+}
+
 /** --only с кодом вне списка гейта: опечатка дала бы 0 проверок и ✓ — печать и exit 2 */
 export function onlyGuard(name, only, codes) {
   const bad = only.filter((c) => !codes.includes(c));
@@ -2599,4 +2610,4 @@ async function main() {
   return finish('seo-assert', res, args, `${res.pages} страниц, ${o.mode}`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

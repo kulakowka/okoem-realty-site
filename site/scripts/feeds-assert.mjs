@@ -59,6 +59,7 @@ import {
   xkid,
   xkids,
   xtext,
+  exitFlushed,
 } from './seo-assert.mjs';
 import { match } from '../src/lib/routes.ts';
 import { parseLock } from './seo-lock.mjs';
@@ -962,4 +963,4 @@ async function main() {
   return finish('feeds-assert', res, args, `профиль ${profile}, офферов ${res.offers}`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

@@ -13,7 +13,18 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { frameOfSrc, loadManifest } from '../lint-ads.mjs';
-import { Report, SITE_DIR, cliArgs, distMissing, finish, gateOptions, isIntegrated, onlyGuard, walkDist } from '../seo-assert.mjs';
+import {
+  Report,
+  SITE_DIR,
+  cliArgs,
+  distMissing,
+  finish,
+  gateOptions,
+  isIntegrated,
+  onlyGuard,
+  walkDist,
+  exitFlushed,
+} from '../seo-assert.mjs';
 
 /** Коды iptc-check (--only сверяется с ними) */
 export const CODES = ['iptc', 'iptc-extra', 'iptc-manifest'];
@@ -240,4 +251,4 @@ async function main() {
   return finish('iptc-check', res, args, `кадров ИИ ${res.ai}, с меткой ${res.tagged}`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

@@ -29,6 +29,7 @@ import {
   loadSite,
   onlyGuard,
   pendingOf,
+  exitFlushed,
 } from './seo-assert.mjs';
 
 /** Коды lint-content: dist и --src (--only сверяется с ними) */
@@ -398,4 +399,4 @@ async function main() {
   return finish('lint-content', res, args, `${res.pages} страниц, ${res.files} файлов`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

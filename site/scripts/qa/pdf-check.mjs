@@ -27,6 +27,7 @@ import {
   oneHits,
   onlyGuard,
   walkDist,
+  exitFlushed,
 } from '../seo-assert.mjs';
 
 export const PDF_MAX = 150 * 1024;
@@ -244,4 +245,4 @@ async function main() {
   return finish('pdf-check', res, args, `PDF ${res.pdfs}`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

@@ -2266,5 +2266,19 @@
     "file": "scripts/feeds-assert.mjs",
     "from": "\\d{4}(?! года)/u;",
     "to": "\\d{4}(?! г)/u;"
+  },
+  {
+    "id": "seo-assert integration r1: выход без слива вывода",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "process.stdout.write('', () => process.stderr.write('', () => process.exit(code)));",
+    "to": "process.exit(code);"
+  },
+  {
+    "id": "seo-assert integration r1: asOf с « года»",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "norm(s).replace(/ года$/u, '')",
+    "to": "norm(s)"
   }
 ]

@@ -1,5 +1,5 @@
 // seo-assert: образцовый мини-сайт чист; каждая поломка даёт свой код правила (50 §50.14, SPEC §6.4).
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -2273,5 +2273,37 @@ describe('seo-assert: asOf словами без « года» (D135, письм
     expect(asOfWords('1 ноября 2026')).toBe('1 ноября 2026');
     // «года» — только хвост: середина строки не трогается
     expect(asOfWords('года 1 ноября 2026')).toBe('года 1 ноября 2026');
+  });
+});
+
+describe('seo-assert: выход гейта после слива вывода (accept qa-gates, интеграция r1)', () => {
+  it('exitFlushed: 20 000 строк в трубу, читатель отстаёт — итоговая строка на месте, код выхода сохранён', async () => {
+    const lib = join(fileURLToPath(new URL('.', import.meta.url)), 'seo-assert.mjs');
+    // строки — в трубу, которую родитель пока не читает (буфер полон, остаток — в очереди процесса); «готово» — в stderr
+    const code = `import { exitFlushed } from ${JSON.stringify(lib)};
+for (let i = 0; i < 20000; i++) console.log('✗ [x] строка ' + i + ' ' + 'x'.repeat(100));
+console.log('ИТОГ');
+process.stderr.write('READY\\n');
+exitFlushed(3);`;
+    const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const closed = new Promise<number | null>((r) => child.on('close', r));
+    let err = '';
+    await new Promise<void>((r) => {
+      child.stderr.setEncoding('utf8');
+      child.stderr.on('data', (d: string) => {
+        err += d;
+        if (err.includes('READY')) r();
+      });
+      child.on('close', () => r());
+    });
+    // читатель отстаёт: process.exit() здесь потерял бы всё, что не влезло в буфер трубы
+    await new Promise((r) => setTimeout(r, 200));
+    let out = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (d: string) => (out += d));
+    expect(await closed).toBe(3);
+    const lines = out.trim().split('\n');
+    expect(lines.length).toBe(20001);
+    expect(lines.at(-1)).toBe('ИТОГ');
   });
 });

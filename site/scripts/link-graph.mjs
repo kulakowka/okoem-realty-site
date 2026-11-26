@@ -38,6 +38,7 @@ import {
   pendingOf,
   relOf,
   siteFooter,
+  exitFlushed,
 } from './seo-assert.mjs';
 
 export const BANNED = ['подробнее', 'здесь', 'тут', 'далее', 'читать', 'читать далее', 'узнать больше', 'смотреть', 'перейти', 'еще'];
@@ -554,4 +555,4 @@ async function main() {
   return finish('link-graph', res, args, `${res.pages} страниц, глубина ≤ ${res.maxDepth}`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);
