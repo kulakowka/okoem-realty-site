@@ -48,11 +48,13 @@
     color: var(--ink-900);
   }
   /* Полосы ч. 2.1 и 3.1 (70 §70.4.6): во всю ширину секции, текст — ≥ 70 % высоты, кегль — --ad-warn-fs-{s|m|l} */
-  /* < 37.5em поля 12 (предел гейта): площадь полосы растёт без min-block-size; ≥ 37.5em — 8 (высота секции ≤ 900) */
+  /* < 37.5em поля 12 (предел гейта): площадь полосы растёт без min-block-size; ≥ 37.5em — 8 (высота секции ≤ 900).
+     Колонка < 37.5em — 10.5em (D132: 10–11em): обе фразы в 4 строки. С 12.3em вторая шла в 3 — T18 комбо на 360 4,9 % < 5
+     (секция выросла на 2 416 после переноса Dm, integration r1); с 10.5em — 6,2 %, секция 2 448 ≤ 2 500 */
   .ad-body .ad-warn {
     max-inline-size: none;
     margin-inline: calc(-1 * var(--calc-pad));
-    padding: var(--space-3) max(var(--calc-pad), 100% - 13em) var(--space-3) var(--calc-pad);
+    padding: var(--space-3) max(var(--calc-pad), 100% + var(--calc-pad) - 10.5em) var(--space-3) var(--calc-pad);
     background: var(--chalk-200);
     color: var(--ink-900);
     font: 600 var(--ad-warn-fs-s) / 1.33 var(--font-sans);
@@ -369,6 +371,7 @@
     }
     .ad-body .ad-warn {
       padding-block: var(--space-2);
+      padding-inline-end: max(var(--calc-pad), 100% - 13em);
       font-size: var(--ad-warn-fs-m);
     }
     .calc__dl {
