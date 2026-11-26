@@ -284,7 +284,7 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
                 ] as const
               ).map(([v, l]) => (
                 <label>
-                  <input type="radio" name="program" value={v} checked={v === program} />
+                  <input class="vh" type="radio" name="program" value={v} checked={v === program} />
                   {l}
                 </label>
               ))}
@@ -304,7 +304,7 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
                 ] as const
               ).map(([v, l]) => (
                 <label>
-                  <input type="radio" name="app" value={v} checked={v === 'max'} />
+                  <input class="vh" type="radio" name="app" value={v} checked={v === 'max'} />
                   {l}
                 </label>
               ))}
@@ -320,7 +320,7 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
             <div class="seg">
               {['Студия', '1', '2', '3', '4+'].map((l, i) => (
                 <label>
-                  <input type="radio" name="tradeRooms" value={i} />
+                  <input class="vh" type="radio" name="tradeRooms" value={i} />
                   {l}
                 </label>
               ))}
@@ -340,7 +340,7 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
                 ] as const
               ).map(([v, l]) => (
                 <label>
-                  <input type="radio" name="parkingKind" value={v} checked={v === 'parking'} />
+                  <input class="vh" type="radio" name="parkingKind" value={v} checked={v === 'parking'} />
                   {tp(l) /* «Машино‑место» — U+2011, не рвётся в сегменте на 320–390 ([hyphen]) */}
                 </label>
               ))}

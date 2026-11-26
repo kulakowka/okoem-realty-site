@@ -1,7 +1,7 @@
 // Мета страниц T27 зоны (kontakty, zapis-na-prosmotr, partneram; 50 §50.8, D113): H1 = meta().h1.main + .rest в 2–4
-// строки на 360–412 — LCP-узел h1. TODO(core): .rest — в companyMeta (просьба в inbox core); пока его нет, .rest
-// задаёт страница, а WebPage.name JSON-LD получает тот же полный H1 ([jsonld-visible]). С .rest в meta() фолбэк
-// и правка графа отключаются сами.
+// строки на 360–412 — LCP-узел h1. .rest — в companyMeta core (zone/core 84ea955, SPEC 1.4): пока его нет в ветке,
+// .rest задаёт страница, а WebPage.name JSON-LD получает тот же полный H1 ([jsonld-visible]). С .rest в meta()
+// фолбэк и правка графа не срабатывают — после синка core это мёртвая ветка, её можно убрать.
 import type { Graph, Thing } from 'schema-dts';
 import { INDEXING_MODE } from 'astro:env/server';
 import { PUBLIC_SITE_URL } from 'astro:env/client';

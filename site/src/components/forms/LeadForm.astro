@@ -44,7 +44,7 @@ const segs = segments?.length && segments.includes(form) ? segments : undefined;
         <legend class="vh">Что нужно</legend>
         {segs.map((s) => (
           <label>
-            <input type="radio" name="seg" value={s} checked={s === form} />
+            <input class="vh" type="radio" name="seg" value={s} checked={s === form} />
             {SEGS[s]?.[0]}
           </label>
         ))}

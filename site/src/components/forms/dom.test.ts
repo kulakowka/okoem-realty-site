@@ -401,7 +401,7 @@ describe('формы в DOM (Chrome)', () => {
       [...document.querySelectorAll<HTMLInputElement>('#zayavka [name="day"]')].map((x) => [
         Number(x.value),
         x.parentElement!.querySelector('span')!.textContent,
-        x.parentElement!.querySelector('.vh')!.textContent,
+        x.parentElement!.querySelector('span.vh')!.textContent,
       ]),
     );
     const want = weekDays(Date.now(), { from: '10:00', to: '21:00', off: [] });

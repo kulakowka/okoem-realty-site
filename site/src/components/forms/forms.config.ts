@@ -2,7 +2,7 @@
 // Только SSR (данные — chrome-data и lib/catalog); остров читает готовую разметку и ctx.
 import type { FormId, LeadContext, ZhkId } from '~/types/contracts';
 import { leadGoal, type GoalName } from '~/data/goals';
-import { dateText, hoursText } from '~/lib/format';
+import { dateLegal, hoursText } from '~/lib/format';
 import { FORMS as PL, plural } from '~/lib/plural';
 import { lotView, planView } from '~/lib/catalog/indexes';
 import type { LotView, PlanView, ZhkView } from '~/types/catalog';
@@ -108,7 +108,7 @@ export const SALES_OPEN = 'Продажи 1-й очереди открыты —
 /** Подпись зала (D9) до и после старта продаж (D83) */
 export const showroomSub = (date: string) => ({
   date,
-  before: `Покажем макет, материалы и вид с участка. Квартиры начнём бронировать со старта продаж — ${dateText(date)}.`,
+  before: `Покажем макет, материалы и вид с участка. Квартиры начнём бронировать со старта продаж — ${dateLegal(date)}.`,
   after: SALES_OPEN,
 });
 /** Успех и /spasibo/ в проде (80 §80.5; в демо ссылки нет, D84) */
@@ -250,7 +250,7 @@ export function textsFor(
         heading: o.mode === 'template' && z ? `Старт продаж «${z.name}»` : 'Узнать о старте продаж первым',
         button: 'Сообщить о старте продаж',
         note: start
-          ? `Позвоним или напишем, когда откроются продажи — ${dateText(start)}`
+          ? `Позвоним или напишем, когда откроются продажи — ${dateLegal(start)}`
           : 'Позвоним или напишем, когда откроются продажи',
         // после старта (D83, 70 §70.6.4 п. 2): форма уходит звонком — текст 70 и [Перезвоните мне]
         after: start ? { heading: SALES_OPEN, button: 'Перезвоните мне', note: CALLBACK_NOTE } : undefined,
@@ -368,7 +368,7 @@ export function okTexts(form: FormId, o: { intent?: 'book' | 'notify'; demo: boo
       return o.zhk?.salesStart
         ? {
             title: 'Готово.',
-            text: `Сообщим о старте продаж «${o.zhk.name}» — ${dateText(o.zhk.salesStart)}`,
+            text: `Сообщим о старте продаж «${o.zhk.name}» — ${dateLegal(o.zhk.salesStart)}`,
             after: 'Продажи уже открыты — менеджер позвонит и расскажет о квартирах {when}',
           }
         : generic;
