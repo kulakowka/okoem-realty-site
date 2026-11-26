@@ -765,7 +765,8 @@
   }
 
   /* ── Блоки соседей в секциях зоны (B07 + B15 buy, B13 content) ── */
-  /* B14 LeadFinal convert на dark: подпись зала (--color-text-2) не переопределена поверхностью — до правки convert/core */
+  /* B14 LeadFinal convert на dark: --color-text-2 тёмной поверхности для подписи зала — то же, что .surface--dark core
+     (D143, zone/core); с ним в main правило и обёртки T03, T12–T14 — лишние, снимаются в merge main */
   .zhk-b14 {
     --color-text-2: var(--night-muted);
 
