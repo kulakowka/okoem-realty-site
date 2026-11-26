@@ -359,4 +359,6 @@ npx vitest run scripts/media
 
 - accept 2026-11-10 18:06 · `53fde85` · verify --zone media: ✅ зелёный (dist-report/verify.md) — 644 с при load 110–157: check 0/0/0 (363), unit 3088 из 3093 (85 файлов), zone-guard (28 файлов, TODO 0), contract src/dist, build (3 страницы), html-validate, budget, url-lock, media, glyphs — ✅; предупреждения — известные чужие (`lint` core × 6, `lint-content` × 2, e2e известных 27, `iptc` × 38 — postbuild без `iptc-dist.sh` у core). Своё сверх: `import-media --check` 0, `--budget` 548 замеров сверх предела 0, `build-icons --check` чист; глазами — главная 390 (`vl-EXT~4x5` из исходной области) и 1440 (мастер, небо rt2)
 
-- accept 2026-11-26 11:17 · `374adc5` · verify --zone media: ❌ красный (dist-report/verify.md)
+- accept 2026-11-26 11:17 · `374adc5` · verify --zone media: ❌ красный (dist-report/verify.md) — 196 с: чужие гейты статики — `lint-styles [css-import] lot.css?url` × 4 (qa, D129), `unit` 3 из 4 803 (`ad-area.test` × 2, `first-screen.test` — qa, `pending` живого `templates.json`); check 0/0/0, lint, contrast, zone-guard (14 файлов, TODO 0), contract ✅; до сборки не дошёл
+
+- accept 2026-11-26 12:58 · `d7cbc7c` · verify --zone media: ❌ красный (dist-report/verify.md) — 159 с: своё — `lint [prettier] scripts/media/icons.test.ts` (исправлено в следующем коммите); чужие — те же `lint-styles` × 4 и `unit` × 3 (qa); check 0/0/0, zone-guard (22 файла, TODO 0) ✅

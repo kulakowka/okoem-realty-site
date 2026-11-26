@@ -164,7 +164,13 @@ describe('фавиконы 30 §30.16.2', () => {
     expect(svg).toMatch(/fill="none"><style>[^<]*<\/style><circle class="b" cx="16" cy="16" r="15"\/><g>/);
     // знак целиком внутри круга: кольцо r 11 + 1,5 у cy 15 и линия горизонта y 19 ± 1 от x 2 до 30
     expect(Math.hypot(0, 15 - 16) + 11 + 1.5).toBeLessThanOrEqual(15);
-    for (const [x, y] of [[2, 18], [2, 20], [30, 18], [30, 20]]) expect(Math.hypot(x - 16, y - 16)).toBeLessThanOrEqual(15);
+    for (const [x, y] of [
+      [2, 18],
+      [2, 20],
+      [30, 18],
+      [30, 20],
+    ])
+      expect(Math.hypot(x - 16, y - 16)).toBeLessThanOrEqual(15);
     expect(readFileSync(join(SITE, 'public/favicon.svg'), 'utf8')).toBe(svg);
   });
   it('markIcon: доля знака и непрозрачный фон', () => {
