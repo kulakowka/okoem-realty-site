@@ -20,8 +20,10 @@ interface Props {
   price: number;
   /** цена лота — без поля ввода */
   fixed?: boolean;
-  /** подпись примера: «кв. 118, корп. 4»; по умолчанию «квартира» */
+  /** подпись примера: «кв. 118, корп. 4»; по умолчанию «квартира» (у таунхауса — «таунхаус») */
   label?: string;
+  /** объект — таунхаус (T08t, T07 ТХ): «Стоимость таунхауса», пример «таунхаус, …» (ревью lot r3 spec) */
+  th?: boolean;
   /** вкладки программ; combo — остаток сверх лимита семейной рыночным договором */
   programs?: ('market' | 'family' | 'combo')[];
   prog?: Prog;
@@ -42,7 +44,8 @@ interface Props {
 const {
   price,
   fixed = false,
-  label = 'квартира',
+  th = false,
+  label = th ? 'таунхаус' : 'квартира',
   programs = ['market', 'family', 'combo'],
   children = 1,
   downPct: down0,
@@ -64,7 +67,8 @@ const prog: Prog =
     ? Astro.props.prog
     : defaultProg(t, progs, { price, downPct, termYears, children, insurance: true });
 const cr = creditorOf(prog);
-const cfg: CalcConfig = { t, texts: CALC_TEXTS, creditor: cr.name, label };
+// «Банк-партнёр» в p.calc__cr не рвётся на дефисе (layout [hyphen], 320): остров пишет слот без typograf — U+2011 здесь
+const cfg: CalcConfig = { t, texts: CALC_TEXTS, creditor: cr.name.replace(/-/g, '‑'), label };
 const x: MortgageInput = { price, downPct, termYears, prog, children, insurance: true };
 const r = calcMortgage(t, x);
 const { s, parts, budget, ctx } = calcView(cfg, x, r);
@@ -73,6 +77,7 @@ const alt = progs.filter((p) => p !== prog).map((p) => ({ p, d: mortgageDisclosu
 const kidsMax = t.family?.tiers.length ?? 5;
 const H = `h${level}` as 'h2' | 'h3';
 const DOWN_MAX = 90;
+const what = th ? 'таунхауса' : 'квартиры';
 const ranges = [
   { name: 'down', label: 'Первый взнос', min: t.minDownPct, max: DOWN_MAX, value: downPct },
   { name: 'term', label: 'Срок кредита', min: t.minTermYears, max: t.maxTermYears, value: termYears },
@@ -94,7 +99,7 @@ const ranges = [
           <div class="seg">
             {progs.map((p) => (
               <label>
-                <input type="radio" name={`${uid}prog`} value={p} checked={p === prog} />
+                <input class="vh" type="radio" name={`${uid}prog`} value={p} checked={p === prog} />
                 {p === 'family' ? 'Семейная' : 'Рыночная'}
               </label>
             ))}
@@ -108,6 +113,7 @@ const ranges = [
             {Array.from({ length: kidsMax }, (_, i) => (
               <label>
                 <input
+                  class="vh"
                   type="radio"
                   name={`${uid}children`}
                   value={i + 1}
@@ -122,12 +128,12 @@ const ranges = [
       )}
       {fixed ? (
         <p class="calc__fix">
-          Стоимость квартиры <span class="num">{rubS(price)}</span>
+          {`Стоимость ${what}`} <span class="num">{rubS(price)}</span>
         </p>
       ) : (
         <div class="field">
           <label class="field__label" for={`${uid}m-price`}>
-            Стоимость квартиры, ₽
+            {`Стоимость ${what}, ₽`}
           </label>
           <input
             class="field__input num"

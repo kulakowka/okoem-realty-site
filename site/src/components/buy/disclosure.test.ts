@@ -1,11 +1,10 @@
-// Раскрытие (70 §70.4.3–70.4.4, §70.5, §70.6.3): эталоны побуквенно после tp(); числа — из данных на 01.11.2026
+// Раскрытие (70 §70.4.3–70.4.4, §70.5, §70.6.3): эталоны побуквенно после tpAd() (tp() + перенос после запятой, D135); числа — из данных на 01.11.2026
 import { describe, expect, it } from 'vitest';
-import { tp } from '~/lib/typograf';
 import { activeOffers } from '~/lib/catalog/indexes';
-import { disclosureFor, formatPsk, installmentDisclosure, mortgageDisclosure, offerDisclosure } from './disclosure';
+import { disclosureFor, formatPsk, installmentDisclosure, mortgageDisclosure, offerDisclosure, tpAd } from './disclosure';
 
 const texts = (ls: { cls?: string; text: string }[]) => ls.map((l) => [l.cls ?? '', l.text]);
-const at = (cls: string, text: string) => [cls, tp(text)];
+const at = (cls: string, text: string) => [cls, tpAd(text)];
 
 describe('ипотека: head (70 §70.4.3)', () => {
   it('семейная и комбо — диапазоны ПСК 4,500–13,366 и 19,240–19,740, ставки 4–12 → 8–16 %', () => {
@@ -71,6 +70,16 @@ describe('ипотека: body (70 §70.4.4)', () => {
     );
     expect(b.slice(2).map(([c]) => c)).toEqual(['', '', '', 'ad-warn', 'ad-warn']);
   });
+  // integration r1 (overflow-360, layout, LH CLS): перечень ставок по числу детей рвётся после запятой (D135) — самая
+  // длинная неразрывная цепочка строки не длиннее «5 и более — 4 % годовых;» (≈ 180 px 16/24 на 320 при колонке 254)
+  it('ступени семейной переносятся после запятой: нет «,U+00A0число», цепочки ≤ 24 знаков', () => {
+    for (const p of ['family', 'market'] as const)
+      for (const l of [...mortgageDisclosure(p).head, ...mortgageDisclosure(p).body]) {
+        expect(l.text, l.text).not.toMatch(/,\u00a0\d/u);
+        const runs = l.text.split(/[ \u2009]/u).map((w) => [...w].length);
+        expect(Math.max(...runs), l.text).toBeLessThanOrEqual(24);
+      }
+  });
   it('по умолчанию <Disclaimer kind="mortgage"> — семейная', () => {
     expect(disclosureFor('mortgage')).toEqual(mortgageDisclosure('family'));
   });
@@ -88,7 +97,7 @@ describe('рассрочка (70 §70.5)', () => {
         'Все платежи вносятся на эскроу-счёт в АО «Банк-партнёр» (демо).',
         'За просрочку платежа ДДУ предусматривает неустойку; при систематической просрочке застройщик вправе расторгнуть договор в случаях, указанных в законе.',
         'Расчёт предварительный и не является офертой. Условия на 1 ноября 2026 года.',
-      ].map(tp),
+      ].map(tpAd),
     );
   });
   it('сданная очередь — без рассрочки (D50)', () => expect(() => installmentDisclosure('sg-1')).toThrow(/рассрочка только у sale/));
@@ -99,10 +108,10 @@ describe('акция (70 §70.6.3)', () => {
     'Скидка 5 % от цены квартиры с террасой в ЖК «Тихий затон» при подписании ДДУ в срок акции. Цена со скидкой указана в карточке квартиры. Действует при любом способе оплаты и не суммируется с другими акциями. Срок акции — с 1 ноября 2026 года по 1 марта 2027 года включительно. Организатор — ООО «СЗ „Окоём Затон“».';
   it('tz-terrasy-5 в карточке: условия, срок включительно, организатор, источник правил (ст. 9 38-ФЗ)', () => {
     const o = activeOffers().find((x) => x.id === 'tz-terrasy-5')!;
-    expect(offerDisclosure(o).body[0]?.text).toBe(tp(`${TZ} Правила — на странице акции.`));
+    expect(offerDisclosure(o).body[0]?.text).toBe(tpAd(`${TZ} Правила — на странице акции.`));
   });
   it('на T20 — без фразы о правилах: страница и есть правила', () => {
     const o = activeOffers().find((x) => x.id === 'tz-terrasy-5')!;
-    expect(offerDisclosure(o, { rules: false }).body[0]?.text).toBe(tp(TZ));
+    expect(offerDisclosure(o, { rules: false }).body[0]?.text).toBe(tpAd(TZ));
   });
 });

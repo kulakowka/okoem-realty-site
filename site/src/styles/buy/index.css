@@ -20,15 +20,19 @@
   .calc__h {
     margin: 0;
   }
+  /* колонка — не шире секции: неявный трек по min-content самой длинной цепочки растягивал .ad-body и страницу на
+     320–430 (454 px, integration r1); слово длиннее строки — переносом внутри, а не за край */
   .ad-head,
   .ad-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     max-inline-size: none;
   }
   :is(.ad-head, .ad-body) p {
     margin: 0;
     max-inline-size: var(--measure);
+    overflow-wrap: break-word;
   }
   .ad-psk {
     font: var(--ad-psk);
@@ -674,15 +678,17 @@
   /* 3 карточки (T19, B15) — 2 колонки, первая во всю ширину: кадр 4:3 у верха ячейки, текст рядом. Без сироты с пустой
      половиной, на 1024 карточки не 3 × 299 px, и первая — главный кадр экрана (LCP, img[data-lcp]: не делит площадь с
      соседями). Прочее число карточек — 3 в ряд с 80em. sizes — OfferCard cols */
+  /* Одна карточка (--n1, --wide: B15 complex, T19) — та же широкая раскладка: в треть ряда ⅔ оставались пустыми
+     (ревью complex final design P2-3). OfferCard у широкой — cols 2 (кадр в половине) */
   @media (width >= 37.5em) {
-    .offer-grid--n3 > .offer:first-child {
+    :is(.offer-grid--n3, .offer-grid--n1, .offer-grid--wide) > .offer:first-child {
       grid-column: 1 / -1;
       grid-template: none / repeat(2, minmax(0, 1fr));
       align-items: start;
     }
   }
   @media (width >= 80em) {
-    .offer-grid:not(.offer-grid--n3) {
+    .offer-grid:not(.offer-grid--n3, .offer-grid--n1, .offer-grid--wide) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
@@ -1044,6 +1050,26 @@
       grid-area: auto;
     }
   }
+  /* B07 на T01/T03 < 37.5em — snap-полосой (D131, длина на 360: 6 карточек стопкой ≈ 1 000 px); поля 6 px — кольцо не
+     срезано overflow, в фокусе без snap — лента не прыгает при Tab */
+  @media (width < 37.5em) {
+    .way-cards--strip {
+      display: flex;
+      margin-inline: calc(-1 * var(--page-margin));
+      padding: 6px var(--page-margin);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--page-margin);
+      scrollbar-width: none;
+    }
+    .way-cards--strip:has(:focus-visible) {
+      scroll-snap-type: none;
+    }
+    .way-cards--strip > li {
+      flex: 0 0 min(80%, 18rem);
+      scroll-snap-align: start;
+    }
+  }
   /* 3 в ряд — с 64em (B07 в колонке ЖК); 4 в ряд (T17) — с 80em: на 1024 плитка 218 px, «Семейная / ипотека» в 2 строки */
   @media (width >= 64em) {
     .way-cards--3 {
@@ -1221,26 +1247,6 @@
     .calc__act > *
   ) {
     min-block-size: var(--control-tap);
-  }
-
-  /* B13 до content и B14 до convert — заглушки; форма — 8/12 */
-  .way-faq {
-    display: grid;
-    gap: var(--space-5);
-  }
-  .way-faq :is(h2, ul) {
-    margin: 0;
-  }
-  .way-faq__refs {
-    display: grid;
-    gap: var(--space-2);
-    padding-inline-start: 1.1em;
-  }
-  .way-faq > a {
-    justify-self: start;
-  }
-  .way-final > * {
-    max-inline-size: 48rem;
   }
 
   /* forced-colors: фоны трека, заливки и сегментов прогресса система снимает — трек рамкой, заливка и шаги «Highlight» */

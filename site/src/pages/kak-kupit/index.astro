@@ -12,8 +12,8 @@ import WayProse from '~/components/buy/WayProse.astro';
 import WayCards from '~/components/buy/WayCards.astro';
 import EscrowSteps from '~/components/buy/EscrowSteps.astro';
 import Offers from '~/components/buy/Offers.astro';
-import Faq from '~/components/buy/stub/Faq.astro';
-import LeadFinal from '~/components/buy/stub/LeadFinal.astro';
+import Faq from '~/components/content/Faq.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { HUB, WAY_CARDS } from '~/components/buy/ways';
 import { offerDates, offersLastEnd, offersOf } from '~/components/buy/offers';
 import { getCatalog } from '~/lib/catalog/load';
@@ -60,7 +60,7 @@ const lastEnd = offersLastEnd(undefined, 3, cat);
   </section>
   <div class="section surface--alt">
     <div class="container">
-      <EscrowSteps />
+      <EscrowSteps installment />
     </div>
   </div>
   {offers.length > 0 && (

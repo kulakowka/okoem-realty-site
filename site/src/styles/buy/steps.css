@@ -1,6 +1,5 @@
-/* Шаги и «Как работает эскроу-счёт» (30 §30.13.3) — отдельно от калькуляторов: EscrowSteps стоит и на T14 (complex),
-   где buy.css нет (D76 [css-set]). Сейчас — через buy.css (index.css); TODO(core): @import в site.css, тогда строку
-   импорта из index.css убрать (просьба в inbox/core.md). */
+/* Шаги и «Как работает эскроу-счёт» (30 §30.13.3) — отдельно от калькуляторов, в buy.css (index.css): EscrowSteps
+   стоит и на T01, T03 (B07), T14 (complex) — buy.css там разрешён (D129), в site.css не нужен. */
 @layer components {
   .escrow__h {
     margin: 0;

@@ -23,9 +23,9 @@ const { cards, building, builtText } = buyWays(zhk, cat, new Set(installmentQueu
 ---
 
 <div class="way-buy">
-  <WayCards cards={cards} cols={3} />
+  <WayCards cards={cards} cols={3} strip />
   {builtText && <p class="way-buy__built">{tp(builtText)}</p>}
-  {building && <EscrowSteps hLevel={3} id={zhk ? `escrow-${zhk}` : 'escrow-h'} />}
+  {building && <EscrowSteps hLevel={3} id={zhk ? `escrow-${zhk}` : 'escrow-h'} installment={cards.some((c) => c.id === 'rassrochka')} />}
   <p class="way-buy__act">
     <a class="btn btn--secondary" href={`${url.way('ipoteka')}#raschet`}>
       Рассчитать платёж

@@ -4,8 +4,8 @@
 // «Начнётся …» и чип «с …», после — «Действует до …» (data-before / data-after = start); после конца карточка скрыта
 // (data-before = end). Страница кладёт даты в Base dates — offerDates() из offers.ts. Завершённая на сборке — без дат.
 // Где: T19 (buy), «Акция» на лоте (lot), B15 (complex). Сетка .offer-grid: из трёх — 2 колонки, первая во всю ширину
-// (кадр в половине) — cols 2; иначе 2 колонки до 80em и 3 с 80em — cols 3; sizes — по ней. priority — первая
-// карточка T19 в 1Э (LCP-кадр, img[data-lcp]).
+// (кадр в половине) — cols 2, так же одна (--n1, --wide); иначе 2 колонки до 80em и 3 с 80em — cols 3; sizes — по
+// ней. priority — первая карточка T19 в 1Э (LCP-кадр, img[data-lcp]).
 import type { Promo } from '~/types/catalog';
 import type { HLevel } from '~/types/contracts';
 import Img from '../ui/Img.astro';
@@ -24,7 +24,7 @@ interface Props {
   hLevel?: HLevel;
   /** кадр — LCP страницы (один на странице) */
   priority?: boolean;
-  /** колонок сетки с 80em: 2 — сетка из трёх (offer-grid--n3), 3 — прочие */
+  /** колонок сетки с 80em: 2 — первая карточка широкая (offer-grid--n3, --n1, --wide), 3 — прочие */
   cols?: 2 | 3;
 }
 const { offer: o, hLevel = 3, priority = false, cols = 3 } = Astro.props;

@@ -28,6 +28,7 @@ import { url } from '~/lib/routes';
 import { crumbs, meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
 import buyCss from '~/styles/buy/buy.css?url';
+import catalogCss from '~/styles/catalog/catalog.css?url';
 import '~/styles/buy/critical/hero.css';
 
 export function getStaticPaths() {
@@ -72,8 +73,10 @@ const call = {
   'data-place': 'akcii',
   'data-ctx': JSON.stringify({ label: o.title, zhk: zhk.id }),
 } as const;
-/** с точкой — дословно 70 §70.6.4 п. 2 (T20 с ключом end + 1) */
-const ended = `Акция завершилась ${dateLong(o.end)}.`;
+/** статус после конца — без точки (D134 п. 4: 70 §70.6.3–70.6.4 читать так) */
+const ended = `Акция завершилась ${dateLong(o.end)}`;
+/** LotCard и PlanCard участников — стили catalog.css (D129: разрешён на T20), только когда карточки есть */
+const cards = lots.length > 0 || plans.length > 0;
 /** кадр ЖК в hero — LCP страницы (priority: img[data-lcp], preload, AVIF q45 — 90 §90.15.3). < 37.5em — 3:2 во всю
  *  колонку до 720w (на DPR ≥ 2,6 1080w весил бы 46–51 КБ при бюджете LCP-ресурса 42, ревью r3 perf P2-2); 37.5–64em —
  *  21:9 во всю ширину; ≥ 64em — 3:2 в колонке 5/12 справа от H1. sizes — по контейнеру (поля и гаттеры — layout.css) */
@@ -121,6 +124,7 @@ const plansLede = {
     </Hero>
   </Fragment>
   <link rel="stylesheet" href={buyCss} />
+  {cards && <link rel="stylesheet" href={catalogCss} />}
   <section class="section way-first surface--alt" data-ad="offer" data-end={o.end} aria-labelledby="offer-terms">
     <div class="container way-sec">
       <SecHead id="offer-terms" title="Условия акции" />
@@ -140,7 +144,6 @@ const plansLede = {
   </section>
   {live && (
     <section class="section" aria-labelledby="offer-scope" data-before={o.end}>
-      {/* TODO(core): LotCard без catalog.css — D76 [css-set] не даёт его T20 (просьба в inbox/core.md) */}
       <div class="container way-sec way-sec--wide offer-scope">
         {scope.kind === 'lots' && (
           <>
