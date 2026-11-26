@@ -9,7 +9,10 @@ export type Zhk = (typeof ZHK)[number];
 /** Не попадают в site/ (90 §90.15.1): сцена, борды, рамы; видео — отдельная запись V1 */
 export const SKIP_KINDS = new Set(['scene', 'board', 'frame', 'video']);
 
-/** Суффиксы кропов 90 §90.15.3 → пропорция (og — по таблице: 2560 × 1340 из 16:9) */
+/**
+ * Суффиксы кропов 90 §90.15.3 → пропорция; `og` — окно кадра OG `zhk-*` 680 × 630 правее плиты (D142 п. 3: «кадр — окно
+ * 680 × 630 по `focus`», было 1,91 : 1 под плитой — видна правая 57 %)
+ */
 export const RATIO = {
   '21x9': 21 / 9,
   '5x3': 5 / 3,
@@ -19,11 +22,18 @@ export const RATIO = {
   '1x1': 1,
   '4x5': 4 / 5,
   m115: 1.15,
-  og: 1.91,
+  og: 680 / 630,
 } as const;
 export type BaseSuffix = keyof typeof RATIO;
-export type Suffix = BaseSuffix | 'win-21x9' | 'win-3x2' | 'win-4x5';
-export const SUFFIXES = [...(Object.keys(RATIO) as BaseSuffix[]), 'win-21x9', 'win-3x2', 'win-4x5'] as const satisfies readonly Suffix[];
+/** Кропы вида по раме (90 §90.9): `win-4x3` — вьюер вида на лоте ≥ 37.5em (D142 п. 1) */
+export type Suffix = BaseSuffix | 'win-21x9' | 'win-3x2' | 'win-4x3' | 'win-4x5';
+export const SUFFIXES = [
+  ...(Object.keys(RATIO) as BaseSuffix[]),
+  'win-21x9',
+  'win-3x2',
+  'win-4x3',
+  'win-4x5',
+] as const satisfies readonly Suffix[];
 const isSuffix = (s: string): s is Suffix => (SUFFIXES as readonly string[]).includes(s);
 
 /** Допуск «пропорция кропа = пропорции мастера» — кроп и есть мастер */
@@ -43,8 +53,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), h
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /**
- * Бокс кропа из мастера W × H (90 §90.15.3): по фокусу; `win-*` — фиксированный по раме вида
- * (21x9 — полоса y 11,6–88,4 %, 3x2 — центр x 0,58, 4x5 — по правому краю); пропорция мастера — весь мастер;
+ * Бокс кропа из мастера W × H (90 §90.15.3): по фокусу; `win-*` — фиксированный по раме вида (21x9 — полоса y 11,6–88,4 %,
+ * 3x2 — центр x 0,58, 4x3 и 4x5 — по правому краю: в кадре вертикаль рамы справа, перекладина и подоконник — D142 п. 1
+ * «кроп по раме», штора слева не помещается); пропорция мастера — весь мастер;
  * `zoom` — доля наибольшего бокса (по умолчанию 1); `minY` — бокс не выше этой строки мастера.
  */
 export function cropBox(W: number, H: number, suffix: Suffix, [fx, fy]: Focus = [0.5, 0.5], zoom = 1, minY = 0): Box {
@@ -58,7 +69,7 @@ export function cropBox(W: number, H: number, suffix: Suffix, [fx, fy]: Focus = 
   const [w, h] = zoom === 1 ? [Math.round(w0), Math.round(h0)] : [Math.round(w0 * zoom), Math.round((w0 * zoom) / r)];
   if (win && key === '21x9') return { x: 0, y: clamp(Math.round(0.116 * H), 0, H - h), w, h };
   if (win && key === '3x2') return { x: clamp(Math.round(0.58 * W - w / 2), 0, W - w), y: 0, w, h };
-  if (win && key === '4x5') return { x: W - w, y: 0, w, h };
+  if (win && (key === '4x5' || key === '4x3')) return { x: W - w, y: 0, w, h };
   return { x: clamp(Math.round(fx * W - w / 2), 0, W - w), y: clamp(Math.round(fy * H - h / 2), minY, H - h), w, h };
 }
 
@@ -70,9 +81,10 @@ export const SKY_SEAM = 3;
 export const skyTopRow = (H: number, skyTop?: number) => (skyTop ? Math.ceil((H * skyTop) / (1 + skyTop)) + SKY_SEAM : 0);
 
 /**
- * Достроенное небо нужно только местам, где над кадром шапка или текст: hero (кроп мест `PLACES`, мастер) и OG; прочие
- * кропы режутся из исходной области кадра (ревью r3 P2-1): обложка `~16x9` — исходный кадр, `~4x3`, `~4x5`, `~1x1`,
- * `~5x3` — с тем же передним планом, что до неба
+ * Достроенное небо нужно только местам, где над кадром шапка (hero — кроп мест `PLACES`, мастер) и окну OG: оно во всю
+ * высоту картинки 630 рядом с вордмарком и именем — над кровлей воздух, а не обрез (D142 п. 3); прочие кропы режутся из
+ * исходной области кадра (ревью r3 P2-1): обложка `~16x9` — исходный кадр, `~4x3`, `~4x5`, `~1x1`, `~5x3` — с тем же
+ * передним планом, что до неба
  */
 export const needsSky = (s: Suffix) => s === 'og' || PLACES.some((p) => p.crop === s);
 
@@ -193,8 +205,6 @@ export const PLACES: readonly Place[] = [
  * complex `*--fy{0…100}`: inline style запрещён) — фокус записи годен и после округления к шагу
  */
 export const PLACE_RULE = { sky: 0.22, roofPad: 0.025, platePad: 0.025, step: 0.25 } as const;
-/** Плита OG `zhk-*` (30 §30.16.3): x 0–520 из 1200 — главный объём кропа `~og` правее неё с полем (`[crop-plate]`) */
-export const OG_PLATE = 520 / 1200;
 
 /** Места кропа `s` (null — мастер) для кадра `id` (нет — любого) */
 export const placesOf = (s: Suffix | null, id?: string) =>
@@ -245,7 +255,7 @@ const plateBoxes = (s: Suffix | null, id?: string) => placesOf(s, id).flatMap((p
 /**
  * Плита бокса `p` при фокусе x записи: видна полоса кропа `[a, a + k]` (доли ширины кропа; `k` = 1 — бокс не уже кропа,
  * виден весь кроп, и фокус ничего не двигает). Главный объём — правее кромки плиты с полем и целиком в полосе; сосед,
- * которого режет кромка, — под плитой целиком или виден не меньше `sliver` ширины бокса (как у OG, ревью r2 P2-1) —
+ * которого режет кромка, — под плитой целиком или виден не меньше `sliver` ширины бокса (как у края кропа, ревью r2 P2-1) —
  * в боксах не уже кропа: там рез — свойство кропа; в боксах уже него рез двигает высота плиты complex (решение 34)
  */
 function plateIssuesAt(p: PlaceBox, W: number, b: Box, v: Volumes, fx: number): string[] {
@@ -307,8 +317,8 @@ export function placeFocus(s: Suffix, W: number, H: number, b: Box, f: Focus, v?
 
 /**
  * Нарушения мест кропа `s` (null — мастер кадра `id`): кровля под шапкой или в верхних 22 % (`[crop-roof]`); главный
- * объём под плитой hero T03 или OG, обрубок соседа у кромки плиты (`[crop-plate]`) — «при любом фокусе», если ни один
- * x фокуса не спасает (бокс не уже кропа: виден весь кроп)
+ * объём под плитой hero T03, обрубок соседа у кромки плиты (`[crop-plate]`) — «при любом фокусе», если ни один x фокуса не
+ * спасает (бокс не уже кропа: виден весь кроп). Окно OG (D142 п. 3) плитой не закрыто — его держит правило объёмов
  */
 export function placeIssues(s: Suffix | null, W: number, H: number, b: Box, v: Volumes, focus: Focus, id?: string): string[] {
   const out: string[] = [];
@@ -333,7 +343,6 @@ export function placeIssues(s: Suffix | null, W: number, H: number, b: Box, v: V
         : `[crop-plate] ${name} при любом фокусе (cropZoom или сдвиг кропа): ${why}`,
     );
   }
-  if (s === 'og') out.push(...ogIssues(W, b, v).map((e) => `[crop-plate] ${e}`));
   return out;
 }
 
@@ -358,28 +367,6 @@ export function volumeIssues(W: number, b: Box, v: Volumes): string[] {
   return out;
 }
 
-/**
- * Плита OG `zhk-*` (30 §30.16.3) для бокса `~og`: главный объём правее кромки с полем; сосед, которого кромка режет, — под
- * плитой целиком или виден не меньше `sliver` ширины кропа (ревью r2 P2-1: обрубок у кромки — тот же обрубок, что у края)
- */
-export function ogIssues(W: number, b: Box, v: Volumes): string[] {
-  const [l, r, cw] = [b.x / W, (b.x + b.w) / W, b.w / W];
-  const edge = l + OG_PLATE * cw;
-  const out: string[] = [];
-  if (v.main && v.main[0] < edge + PLACE_RULE.platePad * cw - 1e-9)
-    out.push(
-      `главный объём с ${((v.main[0] - l) / cw).toFixed(3)} кропа ~og — под плитой OG (до ${(OG_PLATE + PLACE_RULE.platePad).toFixed(3)})`,
-    );
-  for (const s of v.near ?? []) {
-    if (s[0] - EDGE_PAD >= edge) continue; // кромка его не режет
-    const seen = Math.min(s[1] + EDGE_PAD, r) - edge;
-    if (seen <= 0 || seen >= VOLUME_RULE.sliver * cw) continue;
-    const raw = Math.max(0, Math.min(s[1], r) - edge);
-    out.push(`обрубок ${s.join('–')} у кромки плиты OG: ${Math.round((raw / cw) * 100)} % ширины < ${VOLUME_RULE.sliver * 100} %`);
-  }
-  return out;
-}
-
 /** Полоса по x, которую закрывает фигура (доли мастера) */
 const spanOf = (sh: Shape): Span =>
   'poly' in sh
@@ -390,7 +377,7 @@ const spanOf = (sh: Shape): Span =>
 
 /**
  * Объёмы для `~og` после заливки `ogRetouch`: у ближних корпусов залитые полосы по x вычтены (корпус короче или
- * распался на части); главный объём не трогается — его заливать нельзя
+ * распался на части); главный объём не трогается — его заливать нельзя. Окно OG выбирает правило объёмов по ним
  */
 export function ogVolumes(v: Volumes | undefined, r?: Pick<Retouch, 'fill'>): Volumes | undefined {
   if (!v?.near || !r?.fill?.length) return v;
@@ -409,18 +396,18 @@ export function ogVolumes(v: Volumes | undefined, r?: Pick<Retouch, 'fill'>): Vo
 }
 
 /**
- * Нарушения бокса кропа, которые чинит сдвиг по x: правило объёмов, у `~og` — плита OG, у кропа места с плитой (T03) —
- * плита, которую не спасает ни один фокус x
+ * Нарушения бокса кропа, которые чинит сдвиг по x: правило объёмов, у кропа места с плитой (T03) — плита, которую не
+ * спасает ни один фокус x
  */
 function boxIssues(s: Suffix, W: number, b: Box, v: Volumes): string[] {
-  const out = [...volumeIssues(W, b, v), ...(s === 'og' ? ogIssues(W, b, v) : [])];
+  const out = volumeIssues(W, b, v);
   const boxes = plateBoxes(s);
   if (boxes.length && v.main && !FX_GRID.some((x) => plateOk(boxes, W, b, v, x))) out.push('плита при любом фокусе');
   return out;
 }
 
 /**
- * Бокс кропа с учётом объёмов и мест: бокс по фокусу, если правило объёмов (у `~og` и T03 — и плита) выполнено; иначе
+ * Бокс кропа с учётом объёмов и мест: бокс по фокусу, если правило объёмов (у T03 — и плита) выполнено; иначе
  * ближайший к нему годный сдвиг по x (px); затем — вверх, если кровля иначе под шапкой места (`placeLimits` y).
  * Годного нет или бокс во всю ширину — по фокусу (`--check` покажет нарушение). `win-*` не двигаются. `minY` — верх
  * исходной области кадра (небо `skyTop` — только местам, которым оно нужно)
@@ -649,13 +636,13 @@ export interface FactFrame {
   volumes?: Volumes;
   /** Паспорт: фокус кропа поверх фокуса мастера (арт-дирекция; правило объёмов всё равно действует) */
   cropFocus?: Partial<Record<Suffix, Focus>>;
-  /** Паспорт: доля наибольшего бокса кропа (0 < z ≤ 1) — кадрирование плотнее, например правее плиты OG */
+  /** Паспорт: доля наибольшего бокса кропа (0 < z ≤ 1) — кадрирование плотнее (арт-дирекция места) */
   cropZoom?: Partial<Record<Suffix, number>>;
   /** Паспорт: ретушь исходника при импорте (заливка областей, небо сверху) — retouch.ts; `retouch` — журнал правок АД */
   importRetouch?: Retouch;
   /**
-   * Паспорт: заливка только в OG (make-og, фигуры — доли мастера): полоса соседа у кромки плиты, которую не спрятать
-   * кадрированием (ревью r2 P2-1, `sl-EXT`); правило плиты OG считает залитое по x закрытым (`ogVolumes`)
+   * Паспорт: заливка только в OG (make-og, фигуры — доли мастера): полоса соседа у края окна, которую не спрятать
+   * кадрированием (ревью r2 P2-1); правило объёмов окна считает залитое по x закрытым (`ogVolumes`)
    */
   ogRetouch?: Pick<Retouch, 'fill'>;
   /** Паспорт: тот же вид, что у другого кадра (виды с соседних высот) — лента и T13 показывают одну плиту на пару */
@@ -809,7 +796,7 @@ export interface CheckInput {
   rejectedVideo?: ReadonlySet<string>;
   /** Объёмы кадров из паспорта — правило кропов `[crop-volume]` */
   volumes?: Readonly<Record<string, Volumes | undefined>>;
-  /** Заливки только в OG из паспорта — правило плиты `~og` (`ogVolumes`) */
+  /** Заливки только в OG из паспорта — правило объёмов окна `~og` (`ogVolumes`) */
   ogRetouch?: Readonly<Record<string, Pick<Retouch, 'fill'> | undefined>>;
 }
 
@@ -853,8 +840,8 @@ export function checkManifest({
     const m = site[id];
     if (v && suffix && m && !suffix.startsWith('win-')) {
       const b = boxOfRecord(m, suffix, r);
-      for (const e of volumeIssues(m.w, b, v)) errors.push(`[crop-volume] ${key}: ${e}`);
       const pv = suffix === 'og' ? (ogVolumes(v, ogRetouch[id]) ?? v) : v;
+      for (const e of volumeIssues(m.w, b, pv)) errors.push(`[crop-volume] ${key}: ${e}`);
       for (const e of placeIssues(suffix, m.w, m.h, b, pv, r.focus, id)) errors.push(tagged(e, key));
     }
     // мастер в месте hero (T01 ≥ 64em): фокус записи — фокус кадра, место его только проверяет
@@ -879,9 +866,10 @@ export function checkManifest({
  * сверку держит budget-presets.test.ts. `upTo` — наибольшая ширина srcset, за которую ручается правило (ряд `widths`
  * места в 90 §90.15.3): источник шире — другое место, ему нужно своё правило. `lab` — ширина, которую берёт лаборатория
  * (LH mobile 412 @1,75 по `sizes` места), если она больше контрольной. `pending` — места нет в 90 §90.15.3, предел ждёт
- * решения ядра. lab и pending — замер с предупреждением, не ошибкой. `cover` — только кадры с `use ∋ cover`, `frames` —
- * только эти кадры. `awaits` — кроп места ещё не взял пресет зоны (просьба media): предел меряется уже сейчас, обратная
- * сверка «кроп правила берёт образец» его не ищет, пока модуль зоны его не возьмёт.
+ * решения ядра (после D142 таких нет). lab и pending — замер с предупреждением, не ошибкой. `cover` — только кадры с
+ * `use ∋ cover`, `article` — только кадры статей (`:::frame {id}` в `src/content/**`), `frames` — только эти кадры.
+ * `awaits` — кроп места ещё не взял пресет зоны (просьба media): предел меряется уже сейчас, обратная сверка «кроп
+ * правила берёт образец» его не ищет, пока модуль зоны его не возьмёт.
  */
 export interface BudgetRule {
   place: string;
@@ -894,6 +882,7 @@ export interface BudgetRule {
   kb: number;
   lab?: number;
   cover?: true;
+  article?: true;
   frames?: readonly string[];
   pending?: string;
   awaits?: string;
@@ -927,7 +916,23 @@ export const BUDGET: readonly BudgetRule[] = [
   { place: 'ZhkCard menu', presets: ['zhkMenu'], kinds: ['ext'], crop: '4x3', width: 320, upTo: 640, q: 50, kb: 12 },
   { place: 'B04 / G mob', presets: ['interior'], kinds: B04, crop: '4x5', width: 1080, upTo: 1440, q: 50, kb: 160 },
   { place: 'B04 / G', presets: ['interior'], kinds: B04, crop: null, width: 1440, upTo: 1440, q: 50, kb: 160 },
+  // B04 complex `textPreset` ≥ 37.5em и карточка snap-ряда < 37.5em — 3:2-форма (`~3x2`: у 3:2-мастера — он сам), то же
+  // место «мастер 3:2» 90 §90.15.3 (1440w ≤ 160)
+  { place: 'B04 / G 3:2', presets: ['interior'], kinds: B04, crop: '3x2', width: 1440, upTo: 1440, q: 50, kb: 160 },
   { place: 'вид mob', presets: ['view'], kinds: ['view'], crop: 'win-3x2', width: 1080, upTo: 2560, q: 50, kb: 90 },
+  // вьюер вида на лоте T07/T08 ≥ 37.5em — бокс 4 : 3 (30 §30.13.4): кроп по раме `~win-4x3` [540, 755, 1080, 1510] вместо
+  // `~win-21x9` под cover (×1,57 без рамы) — D142 п. 1; пресет `VIEW` lot (`components/lot/presets.ts`, имя `view`)
+  {
+    place: 'вид лота 4:3',
+    presets: ['view'],
+    kinds: ['view'],
+    crop: 'win-4x3',
+    width: 755,
+    upTo: 1510,
+    q: 50,
+    kb: 50,
+    awaits: 'lot',
+  },
   // панорама вида в сетке T13 (`desk: 3`, complex `gridPreset`) — тот же `~win-21x9` 1440w, что у вида T12
   { place: 'вид', presets: ['view', 'galleryGrid'], kinds: ['view'], crop: 'win-21x9', width: 1440, upTo: 2560, q: 50, kb: 90 },
   // стройка B08 / T11 (90 §90.15.3: 1440w q50 ≤ 60): мастер и `~16x9` месяца-дубля (`cropZoom` 0,7, просьба complex —
@@ -961,21 +966,22 @@ export const BUDGET: readonly BudgetRule[] = [
   { place: 'лента · сетка T13 3:2', presets: STRIP, kinds: GALLERY, crop: '3x2', width: 540, upTo: 720, q: 50, kb: 40 },
   { place: 'лента вид 4:5', presets: STRIP, kinds: ['view'], crop: 'win-4x5', width: 540, upTo: 1080, q: 50, kb: 40, lab: 720 },
   { place: 'лента вид 3:2', presets: STRIP, kinds: ['view'], crop: 'win-3x2', width: 540, upTo: 720, q: 50, kb: 40 },
-  // сетка T13 complex: 3:2-плитки ≥ 37.5em шире ряда 90 (1080w у плитки в колонку, 1440w у плиток на 2–3 колонки);
-  // предел — после решения ядра (ратифицировать место или вернуть [360, 540, 720]); до него — B04 и «вид» на 1440w
+  // B09 «Фото готового ЖК» и T24 «Сданы» (complex `photoPreset`, `builtCardPreset`, имя `photo`): snap-ряд 3:2 < 64em
+  // (85 %, с 37.5em — 45 %) и 3 в ряд — место ленты T03 (90 §90.15.3, 540w ≤ 40), ряд до 1080w; LH mobile берёт 720w
   {
-    place: 'сетка T13 3:2 крупная',
-    presets: ['galleryGrid'],
-    kinds: GALLERY,
+    place: 'фото ЖК B09 · T24',
+    presets: ['photo'],
+    kinds: ['ext', 'yard', 'amen', 'th'],
     crop: '3x2',
-    width: 1440,
-    upTo: 1440,
+    width: 540,
+    upTo: 1080,
     q: 50,
-    kb: 160,
-    pending: 'core',
+    kb: 40,
+    lab: 720,
   },
-  // панорама 3 : 1 сетки T13 (последний кадр один в ряду ≥ 64em, complex `gridPreset` → `~21x9` 720–1440w): в 90 места
-  // нет — предел как у крупной 3:2-плитки
+  // крупные плитки сетки T13 ≥ 37.5em (2 × 2, на 2–3 колонки; complex `gridPreset` [720, 1080, 1440]) — D142 п. 2:
+  // 3:2-форма (у вида — `~win-3x2`) и панорама `~21x9` 1440w ≤ 160; панорама вида `~win-21x9` — правило «вид» (≤ 90)
+  { place: 'сетка T13 3:2 крупная', presets: ['galleryGrid'], kinds: GALLERY, crop: '3x2', width: 1440, upTo: 1440, q: 50, kb: 160 },
   {
     place: 'сетка T13 панорама 21:9',
     presets: ['galleryGrid'],
@@ -985,7 +991,6 @@ export const BUDGET: readonly BudgetRule[] = [
     upTo: 1440,
     q: 50,
     kb: 160,
-    pending: 'core',
   },
   {
     place: 'сетка T13 вид 3:2 крупная',
@@ -995,15 +1000,14 @@ export const BUDGET: readonly BudgetRule[] = [
     width: 1440,
     upTo: 1440,
     q: 50,
-    kb: 90,
-    pending: 'core',
+    kb: 160,
   },
   // мастер [1440, 2560], ширина не больше источника (sharp не увеличивает). q42 — ступень пресета места (90 §90.15.3
   // «превышение → q42»): при q50 7 мастеров из 69 тяжелее 260 (sg-TH 450, sl-YARD 436 …); LIGHTBOX — complex
   { place: 'лайтбокс T13', presets: ['lightbox'], kinds: [...GALLERY, 'view'], crop: null, width: 2560, upTo: 2560, q: 42, kb: 260 },
   { place: 'NewsCard 4:3', presets: ['cover'], kinds: '*', crop: '4x3', width: 540, upTo: 1080, q: 50, kb: 45, lab: 720 },
   // кадр офиса продаж G-OFFICE (convert `OFFICE_IMG`): полоса 21 : 9 во всю ширину контейнера ≥ 64em (до 2528w, lazy)
-  // и 3:2 — полоса < 64em и карточка B14. В 90 места нет — предел как у hero T03 desk (тот же 21 : 9 1920w) и OfferCard
+  // и 3:2 — полоса < 64em и карточка B14 (D142 п. 2: 1920w q50 ≤ 150, 540w ≤ 45)
   {
     place: 'офис полоса 21:9',
     presets: ['officeBand'],
@@ -1014,7 +1018,6 @@ export const BUDGET: readonly BudgetRule[] = [
     upTo: 2528,
     q: 50,
     kb: 150,
-    pending: 'core',
   },
   {
     place: 'офис 3:2',
@@ -1027,7 +1030,6 @@ export const BUDGET: readonly BudgetRule[] = [
     q: 50,
     kb: 45,
     lab: 720,
-    pending: 'core',
   },
   // плитка ленты T21 и B16 (30 §30.9.3, content `NEWS_TILE`): < 37.5em — строка 96 × 72 (правило ниже), шире — SIZES_3
   { place: 'плитка ленты', presets: ['newsTile'], kinds: '*', crop: '4x3', width: 540, upTo: 1080, q: 50, kb: 45 },
@@ -1081,17 +1083,31 @@ export const BUDGET: readonly BudgetRule[] = [
     q: 45,
     kb: 150,
   },
-  // кадр в тексте статьи T23a (content `ARTICLE_FRAME`, `~3x2` до 1320w, lazy): в 90 места нет — предел как у обложки
+  // раскладка `block` (T21 при n % 3 = 0, T23; content `NEWS_LEAD_BLOCK`, ревью content r3 perf P2-1): ≥ 64em бокс кадра
+  // почти квадратный — кроп `~1x1` [720, 1080, 1440], предел и ширина замера — как у 4:3 того же места
+  {
+    place: 'первая карточка ленты LCP desk',
+    presets: ['newsLead'],
+    kinds: '*',
+    cover: true,
+    crop: '1x1',
+    width: 1440,
+    upTo: 1440,
+    q: 45,
+    kb: 150,
+  },
+  // кадр в тексте статьи T23a (content `ARTICLE_FRAME`, `~3x2` [360, 800, 1080, 1320], lazy) — D142 п. 2: 1320w ≤ 120.
+  // Только кадры статей (`:::frame`): место не у каждого кадра с `~3x2`, как обложка — не у каждого с `~16x9`
   {
     place: 'кадр в статье T23a',
     presets: ['articleFrame'],
     kinds: '*',
+    article: true,
     crop: '3x2',
     width: 1320,
     upTo: 1320,
     q: 50,
     kb: 120,
-    pending: 'core',
   },
 ];
 
@@ -1115,7 +1131,7 @@ export const isSoft = (p: Pick<BudgetProbe, 'lab' | 'pending'>) => !!(p.lab || p
  * Замеры кадра вида `kind` с кропами `crops` (правило без своего кропа у кадра — не применяется): одинаковые
  * (кроп, ширина, q) — один раз, предел — строжайший; мягкий замер (lab, pending) не дублирует обычный той же ширины
  */
-export function budgetPlan(kind: string, crops: ReadonlySet<Suffix>, { cover = false, id = '' } = {}): BudgetProbe[] {
+export function budgetPlan(kind: string, crops: ReadonlySet<Suffix>, { cover = false, article = false, id = '' } = {}): BudgetProbe[] {
   const out = new Map<string, BudgetProbe>();
   const put = (p: BudgetProbe) => {
     const key = `${p.suffix ?? ''}@${p.width}q${p.q}`;
@@ -1123,7 +1139,8 @@ export function budgetPlan(kind: string, crops: ReadonlySet<Suffix>, { cover = f
     if (!prev || (isSoft(prev) && !isSoft(p)) || (isSoft(prev) === isSoft(p) && p.kb < prev.kb)) out.set(key, p);
   };
   for (const r of BUDGET) {
-    if ((r.kinds !== '*' && !r.kinds.includes(kind)) || (r.cover && !cover) || (r.frames && !r.frames.includes(id))) continue;
+    if (r.kinds !== '*' && !r.kinds.includes(kind)) continue;
+    if ((r.cover && !cover) || (r.article && !article) || (r.frames && !r.frames.includes(id))) continue;
     if (r.crop && !crops.has(r.crop)) continue;
     const base = { suffix: r.crop, width: r.width, q: r.q, kb: r.kb, place: r.place };
     put(r.pending ? { ...base, pending: r.pending } : base);

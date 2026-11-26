@@ -48,6 +48,15 @@ const places: { title: string; id: string; preset: ImgPreset }[] = [
   { title: 'Hero T03 (m115 · 3x2 · 21x9)', id: 'tz-EXT', preset: IMG.heroZhk },
   { title: 'ZhkCard feature (4x5 · мастер · 5x3)', id: 'vl-EXT', preset: IMG.zhkFeature },
   { title: 'Вид на лоте (win-3x2 · win-21x9)', id: 'tz-VIEW-water-high', preset: IMG.view },
+  // D142 п. 1: вьюер вида на лоте ≥ 37.5em — бокс 4 : 3, кроп по раме (пресет lot `VIEW` — после их прохода)
+  {
+    title: 'Вид лота 4:3 (win-3x2 · win-4x3)',
+    id: 'tz-VIEW-water-high',
+    preset: {
+      ...IMG.view,
+      sources: [IMG.view.sources[0], { media: '(width >= 37.5em)', crop: 'win-4x3', widths: [540, 755, 1080, 1510] }],
+    },
+  },
   { title: 'Отделка B04 (4x5 · мастер)', id: 'tz-INT1', preset: IMG.interior },
   { title: 'Стройка B08 (мастер)', id: 'tz-BUILD-4', preset: IMG.construction },
   { title: 'Лента T03 (4x5 · 3x2)', id: 'sl-YARD', preset: IMG.gallery },

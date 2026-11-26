@@ -3599,6 +3599,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -3678,6 +3679,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -3761,6 +3763,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -3845,6 +3848,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -3926,6 +3930,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -4006,6 +4011,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -4087,6 +4093,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -5833,14 +5840,7 @@
    ],
    "source": "manifest-sl.json",
    "cropZoom": {
-    "og": 0.8,
     "21x9": 0.815
-   },
-   "cropFocus": {
-    "og": [
-     0.3,
-     0.485
-    ]
    },
    "importRetouch": {
     "skyTop": 0.1946
@@ -5911,47 +5911,7 @@
      "file": null,
      "date": "2026-11-10"
     }
-   ],
-   "ogRetouch": {
-    "fill": [
-     {
-      "poly": [
-       [
-        0.3,
-        0.52
-       ],
-       [
-        0.3758,
-        0.52
-       ],
-       [
-        0.3758,
-        0.6444
-       ],
-       [
-        0.3754,
-        0.6444
-       ],
-       [
-        0.3754,
-        0.703
-       ],
-       [
-        0.375,
-        0.703
-       ],
-       [
-        0.375,
-        0.7642
-       ],
-       [
-        0.3,
-        0.7642
-       ]
-      ]
-     }
-    ]
-   }
+   ]
   },
   {
    "id": "sl-AER",
@@ -6350,7 +6310,6 @@
    ],
    "source": "manifest-sg.json",
    "cropZoom": {
-    "og": 0.84,
     "21x9": 0.8
    }
   },
@@ -7675,6 +7634,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -7775,6 +7735,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -7861,6 +7822,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -7954,6 +7916,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -8012,6 +7975,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ]
   },
@@ -8086,6 +8050,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -8169,6 +8134,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -8209,6 +8175,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ]
   },
@@ -8288,6 +8255,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -8373,6 +8341,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -8456,6 +8425,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -8548,6 +8518,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -8640,6 +8611,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -8735,6 +8707,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -8824,6 +8797,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -8911,6 +8885,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -9004,6 +8979,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -9100,6 +9076,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -9140,6 +9117,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ]
   },
@@ -9228,6 +9206,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -9315,6 +9294,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -9366,6 +9346,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ]
   },
@@ -9447,6 +9428,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -9540,6 +9522,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -9637,6 +9620,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -9750,6 +9734,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -9877,6 +9862,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -9993,6 +9979,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -10106,6 +10093,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -10227,6 +10215,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [
@@ -10352,6 +10341,7 @@
    "crops": [
     "win-3x2",
     "win-21x9",
+    "win-4x3",
     "win-4x5"
    ],
    "use": [

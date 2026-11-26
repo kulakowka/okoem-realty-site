@@ -799,14 +799,14 @@
     "alt": "ИИ-визуализация: корпуса ЖК «Ольховый яр» у лесного оврага, утро",
     "caption": null,
     "dominant": "#f8f8f8",
-    "focus": [0.68, 0.5],
-    "h": 1340,
+    "focus": [0.555, 0.54],
+    "h": 1707,
     "horizonY": 0.464,
     "kind": "ext",
     "placeholder": false,
     "sha256": "5872f6b06c242010259629f64d19fb588b65245be40184fb90eb83e8880b1257",
-    "src": ".cache/media-crops/olhovyy-yar-fasad-og.92d6e598.jpg",
-    "w": 2560,
+    "src": ".cache/media-crops/olhovyy-yar-fasad-og.fa90dc39.jpg",
+    "w": 1842,
     "zhk": "oy"
   },
   "oy-INT1": {
@@ -1019,6 +1019,21 @@
     "w": 2144,
     "zhk": "oy"
   },
+  "oy-VIEW-park-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на парк из квартир верхних этажей ЖК «Ольховый яр»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.33,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "d3a34ec12b9ad41bae3cc2a95763e05a9f10f6b5d4ee066fe359d04c5532201b",
+    "src": ".cache/media-crops/olhovyy-yar-vid-na-park-verhnie-etazhi-win-4x3.526d7b8f.jpg",
+    "w": 1905,
+    "zhk": "oy"
+  },
   "oy-VIEW-park-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на парк из квартир верхних этажей ЖК «Ольховый яр»",
@@ -1092,6 +1107,21 @@
     "sha256": "2c519e4b957961504f8e4b4e9be9c7db80fbfd7cb5d9525e02a76e499bd2a04b",
     "src": ".cache/media-crops/olhovyy-yar-vid-na-park-nizhnie-etazhi-win-3x2.ed998a73.jpg",
     "w": 2127,
+    "zhk": "oy"
+  },
+  "oy-VIEW-park-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на парк из квартир нижних этажей ЖК «Ольховый яр»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.333, 0.45],
+    "h": 1418,
+    "horizonY": 0.35,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "2c519e4b957961504f8e4b4e9be9c7db80fbfd7cb5d9525e02a76e499bd2a04b",
+    "src": ".cache/media-crops/olhovyy-yar-vid-na-park-nizhnie-etazhi-win-4x3.c1cbd495.jpg",
+    "w": 1891,
     "zhk": "oy"
   },
   "oy-VIEW-park-low~win-4x5": {
@@ -1169,6 +1199,21 @@
     "w": 1874,
     "zhk": "oy"
   },
+  "oy-VIEW-park-mid~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на парк из квартир средних этажей ЖК «Ольховый яр»",
+    "caption": "Иллюстрация вида со средних этажей. Фактический вид может отличаться",
+    "dominant": "#e8e8e8",
+    "focus": [0.333, 0.45],
+    "h": 1249,
+    "horizonY": 0.3,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "99b13d3356cfa21c039d85b8142f6f899060ce89d51a69f606c9895ff2f93c89",
+    "src": ".cache/media-crops/olhovyy-yar-vid-na-park-srednie-etazhi-win-4x3.97fcbe61.jpg",
+    "w": 1665,
+    "zhk": "oy"
+  },
   "oy-VIEW-park-mid~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на парк из квартир средних этажей ЖК «Ольховый яр»",
@@ -1242,6 +1287,21 @@
     "sha256": "7cb1bfab80d8db0ac058dfcfa00f8b13bc0c33923be51bdc7504d5c71c1dfcfc",
     "src": ".cache/media-crops/olhovyy-yar-vid-na-ovrag-verhnie-etazhi-win-3x2.1ea4ec2c.jpg",
     "w": 1796,
+    "zhk": "oy"
+  },
+  "oy-VIEW-ravine-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на овраг из квартир верхних этажей ЖК «Ольховый яр»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.333, 0.45],
+    "h": 1197,
+    "horizonY": 0.31,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "7cb1bfab80d8db0ac058dfcfa00f8b13bc0c33923be51bdc7504d5c71c1dfcfc",
+    "src": ".cache/media-crops/olhovyy-yar-vid-na-ovrag-verhnie-etazhi-win-4x3.7935ee45.jpg",
+    "w": 1596,
     "zhk": "oy"
   },
   "oy-VIEW-ravine-high~win-4x5": {
@@ -1319,6 +1379,21 @@
     "w": 2025,
     "zhk": "oy"
   },
+  "oy-VIEW-ravine-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на овраг из квартир нижних этажей ЖК «Ольховый яр»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.333, 0.5],
+    "h": 1350,
+    "horizonY": 0.34,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "8ad2d93e9739e7301f22a4540b6b554d7ee6903fb36e7fbf71e85036e13285ff",
+    "src": ".cache/media-crops/olhovyy-yar-vid-na-ovrag-nizhnie-etazhi-win-4x3.ea204fa4.jpg",
+    "w": 1800,
+    "zhk": "oy"
+  },
   "oy-VIEW-ravine-low~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на овраг из квартир нижних этажей ЖК «Ольховый яр»",
@@ -1392,6 +1467,21 @@
     "sha256": "2fd187e6a32b54a2de3a7be6bc5a276fc5f6145c1c58b5cde65b715bdeaf3844",
     "src": ".cache/media-crops/olhovyy-yar-vid-na-ovrag-srednie-etazhi-win-3x2.f587e828.jpg",
     "w": 1890,
+    "zhk": "oy"
+  },
+  "oy-VIEW-ravine-mid~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на овраг из квартир средних этажей ЖК «Ольховый яр»",
+    "caption": "Иллюстрация вида со средних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.333, 0.5],
+    "h": 1260,
+    "horizonY": 0.305,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "2fd187e6a32b54a2de3a7be6bc5a276fc5f6145c1c58b5cde65b715bdeaf3844",
+    "src": ".cache/media-crops/olhovyy-yar-vid-na-ovrag-srednie-etazhi-win-4x3.539f56e2.jpg",
+    "w": 1680,
     "zhk": "oy"
   },
   "oy-VIEW-ravine-mid~win-4x5": {
@@ -1469,6 +1559,21 @@
     "w": 1887,
     "zhk": "oy"
   },
+  "oy-VIEW-street-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на улицу из квартир верхних этажей ЖК «Ольховый яр»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.333, 0.45],
+    "h": 1258,
+    "horizonY": 0.31,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "d84a7de8e590340e256c866a8bed9c2ecbfb8c4a3f60ecbc47174318c7697ce4",
+    "src": ".cache/media-crops/olhovyy-yar-vid-na-ulicu-verhnie-etazhi-win-4x3.03a2bbd1.jpg",
+    "w": 1677,
+    "zhk": "oy"
+  },
   "oy-VIEW-street-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на улицу из квартир верхних этажей ЖК «Ольховый яр»",
@@ -1542,6 +1647,21 @@
     "sha256": "a6aac47965963dda14ca4136d9d84f159dce12df7d9db6332b36291c1bfa606e",
     "src": ".cache/media-crops/olhovyy-yar-vid-na-ulicu-nizhnie-etazhi-win-3x2.d9e35da9.jpg",
     "w": 2160,
+    "zhk": "oy"
+  },
+  "oy-VIEW-street-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на улицу из квартир нижних этажей ЖК «Ольховый яр»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.333, 0.45],
+    "h": 1440,
+    "horizonY": 0.353,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "a6aac47965963dda14ca4136d9d84f159dce12df7d9db6332b36291c1bfa606e",
+    "src": ".cache/media-crops/olhovyy-yar-vid-na-ulicu-nizhnie-etazhi-win-4x3.19751d2f.jpg",
+    "w": 1920,
     "zhk": "oy"
   },
   "oy-VIEW-street-low~win-4x5": {
@@ -1619,6 +1739,21 @@
     "w": 2144,
     "zhk": "oy"
   },
+  "oy-VIEW-yard-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида во двор из квартир верхних этажей ЖК «Ольховый яр»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.33,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "84dee606053464e04a4bb8bfa3c1919d481881d2b52c70eb38b739e1b906564b",
+    "src": ".cache/media-crops/olhovyy-yar-vid-vo-dvor-verhnie-etazhi-win-4x3.8ceb26c9.jpg",
+    "w": 1905,
+    "zhk": "oy"
+  },
   "oy-VIEW-yard-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида во двор из квартир верхних этажей ЖК «Ольховый яр»",
@@ -1692,6 +1827,21 @@
     "sha256": "6497d85ce3962ece1ced5e5a8b2fb544ecf5f64e780cf28bfb6848e1ded49a53",
     "src": ".cache/media-crops/olhovyy-yar-vid-vo-dvor-nizhnie-etazhi-win-3x2.b43fbb2d.jpg",
     "w": 1512,
+    "zhk": "oy"
+  },
+  "oy-VIEW-yard-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида во двор из квартир нижних этажей ЖК «Ольховый яр»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.333, 0.45],
+    "h": 1008,
+    "horizonY": 0.356,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "6497d85ce3962ece1ced5e5a8b2fb544ecf5f64e780cf28bfb6848e1ded49a53",
+    "src": ".cache/media-crops/olhovyy-yar-vid-vo-dvor-nizhnie-etazhi-win-4x3.1ce6cbc6.jpg",
+    "w": 1344,
     "zhk": "oy"
   },
   "oy-VIEW-yard-low~win-4x5": {
@@ -2029,14 +2179,14 @@
     "alt": "ИИ-визуализация: клубные дома ЖК «Сосновая гряда» в сосновом бору, утро",
     "caption": null,
     "dominant": "#f8f8f8",
-    "focus": [0.548, 0.5],
-    "h": 1126,
+    "focus": [0.5, 0.52],
+    "h": 1429,
     "horizonY": 0.68,
     "kind": "ext",
     "placeholder": false,
     "sha256": "9fe5c5878770ec6c8ccfdfb915ca4e6a8edc7a2dbfffb0d87ce14fbca86b23cc",
-    "src": ".cache/media-crops/sosnovaya-gryada-fasad-og.x410y180.343cd078.jpg",
-    "w": 2150,
+    "src": ".cache/media-crops/sosnovaya-gryada-fasad-og.2ba9e251.jpg",
+    "w": 1542,
     "zhk": "sg"
   },
   "sg-INT1": {
@@ -2249,6 +2399,21 @@
     "w": 2144,
     "zhk": "sg"
   },
+  "sg-VIEW-forest-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на лес из квартир верхних этажей ЖК «Сосновая гряда»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#e8f8f8",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.34,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "02074d9624523677df994954abddbd1bad1751726492f2bb582cdca79a459a04",
+    "src": ".cache/media-crops/sosnovaya-gryada-vid-na-les-verhnie-etazhi-win-4x3.a93d9735.jpg",
+    "w": 1905,
+    "zhk": "sg"
+  },
   "sg-VIEW-forest-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на лес из квартир верхних этажей ЖК «Сосновая гряда»",
@@ -2322,6 +2487,21 @@
     "sha256": "6113beb8b9591a6be4a1533c43efb0d798dc2155b34158a55308eedd263aac5c",
     "src": ".cache/media-crops/sosnovaya-gryada-vid-na-les-nizhnie-etazhi-win-3x2.9ad684e0.jpg",
     "w": 1991,
+    "zhk": "sg"
+  },
+  "sg-VIEW-forest-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на лес из квартир нижних этажей ЖК «Сосновая гряда»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.333, 0.55],
+    "h": 1327,
+    "horizonY": 0.34,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "6113beb8b9591a6be4a1533c43efb0d798dc2155b34158a55308eedd263aac5c",
+    "src": ".cache/media-crops/sosnovaya-gryada-vid-na-les-nizhnie-etazhi-win-4x3.ce6ee87a.jpg",
+    "w": 1769,
     "zhk": "sg"
   },
   "sg-VIEW-forest-low~win-4x5": {
@@ -2399,6 +2579,21 @@
     "w": 1884,
     "zhk": "sg"
   },
+  "sg-VIEW-yard-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида во двор из квартир верхних этажей ЖК «Сосновая гряда»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.333, 0.45],
+    "h": 1256,
+    "horizonY": 0.34,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "c3d3ba52ef895eb8c073d45e38ecb2d1794cb0a17545bc04cf7445a041065c4b",
+    "src": ".cache/media-crops/sosnovaya-gryada-vid-vo-dvor-verhnie-etazhi-win-4x3.3be9c8d1.jpg",
+    "w": 1675,
+    "zhk": "sg"
+  },
   "sg-VIEW-yard-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида во двор из квартир верхних этажей ЖК «Сосновая гряда»",
@@ -2472,6 +2667,21 @@
     "sha256": "a125fe001f7bd81173a38160ba411b9af78298060b730f4d5c318a2a393f6ede",
     "src": ".cache/media-crops/sosnovaya-gryada-vid-vo-dvor-nizhnie-etazhi-win-3x2.34b93851.jpg",
     "w": 1614,
+    "zhk": "sg"
+  },
+  "sg-VIEW-yard-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида во двор из квартир нижних этажей ЖК «Сосновая гряда»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.333, 0.45],
+    "h": 1076,
+    "horizonY": 0.34,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "a125fe001f7bd81173a38160ba411b9af78298060b730f4d5c318a2a393f6ede",
+    "src": ".cache/media-crops/sosnovaya-gryada-vid-vo-dvor-nizhnie-etazhi-win-4x3.9f38cadf.jpg",
+    "w": 1435,
     "zhk": "sg"
   },
   "sg-VIEW-yard-low~win-4x5": {
@@ -2809,14 +3019,14 @@
     "alt": "ИИ-визуализация: клубный дом ЖК «Старые липы» в липовом парке, утро",
     "caption": null,
     "dominant": "#d8d8e8",
-    "focus": [0.375, 0.5],
-    "h": 1072,
+    "focus": [0.5, 0.515],
+    "h": 1707,
     "horizonY": 0.766,
     "kind": "ext",
     "placeholder": false,
     "sha256": "b78e4b8176dbfd2e2a66a011a3c2c3ac1d68d756e1ff71221a9de8f15c0eb6ba",
-    "src": ".cache/media-crops/starye-lipy-fasad-og.x0y292.0c626ef6.jpg",
-    "w": 2048,
+    "src": ".cache/media-crops/starye-lipy-fasad-og.0833eaae.jpg",
+    "w": 1842,
     "zhk": "sl"
   },
   "sl-FIN-shell": {
@@ -3029,6 +3239,21 @@
     "w": 2144,
     "zhk": "sl"
   },
+  "sl-VIEW-park-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на парк из квартир верхних этажей ЖК «Старые липы»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#f8f8f8",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.33,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "b71f863c66058d63a0df861c01a671fdff0406065750159c42bc812abc7378e5",
+    "src": ".cache/media-crops/starye-lipy-vid-na-park-verhnie-etazhi-win-4x3.7005e8e2.jpg",
+    "w": 1905,
+    "zhk": "sl"
+  },
   "sl-VIEW-park-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на парк из квартир верхних этажей ЖК «Старые липы»",
@@ -3102,6 +3327,21 @@
     "sha256": "14c59f1cb0eb8db3ef0865a3529d75bdfe47bafa4393f465a945d1a80bf713d5",
     "src": ".cache/media-crops/starye-lipy-vid-na-park-nizhnie-etazhi-win-3x2.e4d63c6f.jpg",
     "w": 1620,
+    "zhk": "sl"
+  },
+  "sl-VIEW-park-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на парк из квартир нижних этажей ЖК «Старые липы»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#988878",
+    "focus": [0.333, 0.45],
+    "h": 1080,
+    "horizonY": 0.36,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "14c59f1cb0eb8db3ef0865a3529d75bdfe47bafa4393f465a945d1a80bf713d5",
+    "src": ".cache/media-crops/starye-lipy-vid-na-park-nizhnie-etazhi-win-4x3.39fa24fc.jpg",
+    "w": 1440,
     "zhk": "sl"
   },
   "sl-VIEW-park-low~win-4x5": {
@@ -3179,6 +3419,21 @@
     "w": 2144,
     "zhk": "sl"
   },
+  "sl-VIEW-yard-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида во двор из квартир верхних этажей ЖК «Старые липы»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#988878",
+    "focus": [0.194, 0.5],
+    "h": 1429,
+    "horizonY": 0.35,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "2a2d42d718e160bdae01c81448fffdf92a65da625563b238e10c59aa7f4478f5",
+    "src": ".cache/media-crops/starye-lipy-vid-vo-dvor-verhnie-etazhi-win-4x3.d160fb32.jpg",
+    "w": 1905,
+    "zhk": "sl"
+  },
   "sl-VIEW-yard-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида во двор из квартир верхних этажей ЖК «Старые липы»",
@@ -3254,6 +3509,21 @@
     "w": 2144,
     "zhk": "sl"
   },
+  "sl-VIEW-yard-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида во двор из квартир нижних этажей ЖК «Старые липы»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#988878",
+    "focus": [0.328, 0.55],
+    "h": 1429,
+    "horizonY": 0.345,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "54b1a27275a641b22ac032ed4283151826bd9f5cb3fb8d5b1d8803af1cf63564",
+    "src": ".cache/media-crops/starye-lipy-vid-vo-dvor-nizhnie-etazhi-win-4x3.0e158e85.jpg",
+    "w": 1905,
+    "zhk": "sl"
+  },
   "sl-VIEW-yard-low~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида во двор из квартир нижних этажей ЖК «Старые липы»",
@@ -3295,7 +3565,7 @@
     "kind": "yard",
     "placeholder": false,
     "sha256": "5056c16aea75d806a90215203612f796c04b234174df2302f0d0e8701ccce0ad",
-    "src": ".cache/media-crops/starye-lipy-dvor-16x9.m3.aee16af4.jpg",
+    "src": ".cache/media-crops/starye-lipy-dvor-16x9.a8b2ff8b.jpg",
     "w": 2304,
     "zhk": "sl"
   },
@@ -3310,7 +3580,7 @@
     "kind": "yard",
     "placeholder": false,
     "sha256": "5056c16aea75d806a90215203612f796c04b234174df2302f0d0e8701ccce0ad",
-    "src": ".cache/media-crops/starye-lipy-dvor-1x1.ffdcce66.jpg",
+    "src": ".cache/media-crops/starye-lipy-dvor-1x1.m3.cd3301ff.jpg",
     "w": 1546,
     "zhk": "sl"
   },
@@ -3814,14 +4084,14 @@
     "alt": "ИИ-визуализация: корпуса ЖК «Тихий затон» на берегу Пестовского водохранилища, утро",
     "caption": null,
     "dominant": "#f8f8f8",
-    "focus": [0.65, 0.5],
-    "h": 1340,
+    "focus": [0.514, 0.54],
+    "h": 1707,
     "horizonY": 0.464,
     "kind": "ext",
     "placeholder": false,
     "sha256": "4fe9534ef4bb6575ecee235cb71ba21265a93320d87128c483e2b202c92feb35",
-    "src": ".cache/media-crops/tihiy-zaton-fasad-og.c8faecbc.jpg",
-    "w": 2560,
+    "src": ".cache/media-crops/tihiy-zaton-fasad-og.a98891b5.jpg",
+    "w": 1842,
     "zhk": "tz"
   },
   "tz-FIN-pre": {
@@ -4139,6 +4409,21 @@
     "w": 2144,
     "zhk": "tz"
   },
+  "tz-VIEW-forest-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на лес из квартир верхних этажей ЖК «Тихий затон»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.31,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "71e1cf5867613730cb11a4ece0ce83d779b462197e2444ed58f573da03129eed",
+    "src": ".cache/media-crops/tihiy-zaton-vid-na-les-verhnie-etazhi-win-4x3.ede444a9.jpg",
+    "w": 1905,
+    "zhk": "tz"
+  },
   "tz-VIEW-forest-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на лес из квартир верхних этажей ЖК «Тихий затон»",
@@ -4212,6 +4497,21 @@
     "sha256": "5d836ff63bd31793b1c7a1ec82fe8602c63ef4ddc939493dc7b1f99ffe149544",
     "src": ".cache/media-crops/tihiy-zaton-vid-na-les-nizhnie-etazhi-win-3x2.f45ac149.jpg",
     "w": 2144,
+    "zhk": "tz"
+  },
+  "tz-VIEW-forest-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на лес из квартир нижних этажей ЖК «Тихий затон»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.33,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "5d836ff63bd31793b1c7a1ec82fe8602c63ef4ddc939493dc7b1f99ffe149544",
+    "src": ".cache/media-crops/tihiy-zaton-vid-na-les-nizhnie-etazhi-win-4x3.d3a33f5d.jpg",
+    "w": 1905,
     "zhk": "tz"
   },
   "tz-VIEW-forest-low~win-4x5": {
@@ -4289,6 +4589,21 @@
     "w": 2144,
     "zhk": "tz"
   },
+  "tz-VIEW-street-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на улицу из квартир верхних этажей ЖК «Тихий затон»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.315,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "dbd5dbc953fdb885682c6b300b83eed0c8b9a3e4d43a7c5cc9016079d5bd89b5",
+    "src": ".cache/media-crops/tihiy-zaton-vid-na-ulicu-verhnie-etazhi-win-4x3.f75a999c.jpg",
+    "w": 1905,
+    "zhk": "tz"
+  },
   "tz-VIEW-street-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на улицу из квартир верхних этажей ЖК «Тихий затон»",
@@ -4362,6 +4677,21 @@
     "sha256": "87f0fa05bed9f68ba67dd3b41eb77c1b00ce80206055e215839533aec96fbf15",
     "src": ".cache/media-crops/tihiy-zaton-vid-na-ulicu-nizhnie-etazhi-win-3x2.fae95201.jpg",
     "w": 2144,
+    "zhk": "tz"
+  },
+  "tz-VIEW-street-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на улицу из квартир нижних этажей ЖК «Тихий затон»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.31,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "87f0fa05bed9f68ba67dd3b41eb77c1b00ce80206055e215839533aec96fbf15",
+    "src": ".cache/media-crops/tihiy-zaton-vid-na-ulicu-nizhnie-etazhi-win-4x3.f08d2165.jpg",
+    "w": 1905,
     "zhk": "tz"
   },
   "tz-VIEW-street-low~win-4x5": {
@@ -4439,6 +4769,21 @@
     "w": 2144,
     "zhk": "tz"
   },
+  "tz-VIEW-water-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на воду из квартир верхних этажей ЖК «Тихий затон»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.32,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "4bf0367691c4a850be834211295ee39d352f83f25cc4b931d607b5fe3569a4b6",
+    "src": ".cache/media-crops/tihiy-zaton-vid-na-vodu-verhnie-etazhi-win-4x3.c3b35141.jpg",
+    "w": 1905,
+    "zhk": "tz"
+  },
   "tz-VIEW-water-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на воду из квартир верхних этажей ЖК «Тихий затон»",
@@ -4512,6 +4857,21 @@
     "sha256": "613118b99c3b29403ca892b0dec2a809a21849bcb29f7e9899c0cb79e442a96d",
     "src": ".cache/media-crops/tihiy-zaton-vid-na-vodu-nizhnie-etazhi-win-3x2.fad16295.jpg",
     "w": 2078,
+    "zhk": "tz"
+  },
+  "tz-VIEW-water-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на воду из квартир нижних этажей ЖК «Тихий затон»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.334, 0.45],
+    "h": 1385,
+    "horizonY": 0.34,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "613118b99c3b29403ca892b0dec2a809a21849bcb29f7e9899c0cb79e442a96d",
+    "src": ".cache/media-crops/tihiy-zaton-vid-na-vodu-nizhnie-etazhi-win-4x3.977965ff.jpg",
+    "w": 1847,
     "zhk": "tz"
   },
   "tz-VIEW-water-low~win-4x5": {
@@ -4589,6 +4949,21 @@
     "w": 2144,
     "zhk": "tz"
   },
+  "tz-VIEW-water-mid~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на воду из квартир средних этажей ЖК «Тихий затон»",
+    "caption": "Иллюстрация вида со средних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.32,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "b74780a53b979c36f9e80d9564d5ee65ea9a8a2f2a1579e76951bb9ff949fd6d",
+    "src": ".cache/media-crops/tihiy-zaton-vid-na-vodu-srednie-etazhi-win-4x3.99225f73.jpg",
+    "w": 1905,
+    "zhk": "tz"
+  },
   "tz-VIEW-water-mid~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на воду из квартир средних этажей ЖК «Тихий затон»",
@@ -4664,6 +5039,21 @@
     "w": 2144,
     "zhk": "tz"
   },
+  "tz-VIEW-yard-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида во двор из квартир верхних этажей ЖК «Тихий затон»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.33,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "d8ab17442e04ec711350a2c65a7f815c29fc8ddfc317390dc774d7b69a9ec34f",
+    "src": ".cache/media-crops/tihiy-zaton-vid-vo-dvor-verhnie-etazhi-win-4x3.c2d4b72e.jpg",
+    "w": 1905,
+    "zhk": "tz"
+  },
   "tz-VIEW-yard-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида во двор из квартир верхних этажей ЖК «Тихий затон»",
@@ -4737,6 +5127,21 @@
     "sha256": "347ea0d41b2cd18eb2c1c4ee0f3171a63f51481e9056fd073e14a89bd40fe829",
     "src": ".cache/media-crops/tihiy-zaton-vid-vo-dvor-nizhnie-etazhi-win-3x2.da9bbab4.jpg",
     "w": 2144,
+    "zhk": "tz"
+  },
+  "tz-VIEW-yard-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида во двор из квартир нижних этажей ЖК «Тихий затон»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#383838",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.33,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "347ea0d41b2cd18eb2c1c4ee0f3171a63f51481e9056fd073e14a89bd40fe829",
+    "src": ".cache/media-crops/tihiy-zaton-vid-vo-dvor-nizhnie-etazhi-win-4x3.e8eb078f.jpg",
+    "w": 1905,
     "zhk": "tz"
   },
   "tz-VIEW-yard-low~win-4x5": {
@@ -5149,14 +5554,14 @@
     "alt": "ИИ-визуализация: клубные дома ЖК «Высокий луг» на высоком берегу Москвы-реки, утро",
     "caption": "Визуализация 1-й очереди. Дома 2-й очереди показаны условно: проект на стадии проектирования, продажи не ведутся",
     "dominant": "#f8f8f8",
-    "focus": [0.68, 0.5],
-    "h": 1340,
+    "focus": [0.555, 0.52],
+    "h": 1707,
     "horizonY": 0.565,
     "kind": "ext",
     "placeholder": false,
     "sha256": "44ca24319aac98f248a9811ff41be4c7b3a3b9e00b01f98a7242b2faf37b18d1",
-    "src": ".cache/media-crops/vysokiy-lug-fasad-og.0b6e2864.jpg",
-    "w": 2560,
+    "src": ".cache/media-crops/vysokiy-lug-fasad-og.16b0d02b.jpg",
+    "w": 1842,
     "zhk": "vl"
   },
   "vl-FIN-final": {
@@ -5549,6 +5954,21 @@
     "w": 2144,
     "zhk": "vl"
   },
+  "vl-VIEW-meadow-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на луг из квартир верхних этажей ЖК «Высокий луг»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#988878",
+    "focus": [0.328, 0.45],
+    "h": 1429,
+    "horizonY": 0.33,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "da7380256aa60b888273ad37f77f6f7e2cae91353c15d4b1fe6a89902f0d1453",
+    "src": ".cache/media-crops/vysokiy-lug-vid-na-lug-verhnie-etazhi-win-4x3.ae0c7ba3.jpg",
+    "w": 1905,
+    "zhk": "vl"
+  },
   "vl-VIEW-meadow-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на луг из квартир верхних этажей ЖК «Высокий луг»",
@@ -5622,6 +6042,21 @@
     "sha256": "fc8032b81f508396f4c23fb458ab57f5db1d71bf32c68f6880ce4bc41063dabe",
     "src": ".cache/media-crops/vysokiy-lug-vid-na-lug-nizhnie-etazhi-win-3x2.42f0d3c7.jpg",
     "w": 1908,
+    "zhk": "vl"
+  },
+  "vl-VIEW-meadow-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на луг из квартир нижних этажей ЖК «Высокий луг»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#988878",
+    "focus": [0.333, 0.45],
+    "h": 1272,
+    "horizonY": 0.34,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "fc8032b81f508396f4c23fb458ab57f5db1d71bf32c68f6880ce4bc41063dabe",
+    "src": ".cache/media-crops/vysokiy-lug-vid-na-lug-nizhnie-etazhi-win-4x3.cd531b91.jpg",
+    "w": 1696,
     "zhk": "vl"
   },
   "vl-VIEW-meadow-low~win-4x5": {
@@ -5699,6 +6134,21 @@
     "w": 2070,
     "zhk": "vl"
   },
+  "vl-VIEW-valley-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на долину из квартир верхних этажей ЖК «Высокий луг»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#988878",
+    "focus": [0.333, 0.45],
+    "h": 1380,
+    "horizonY": 0.32,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "1c6a89a08cd72a4ab88276bf9663b45eea6bff635ec8494d2447115298541d7b",
+    "src": ".cache/media-crops/vysokiy-lug-vid-na-dolinu-verhnie-etazhi-win-4x3.57bfe2fb.jpg",
+    "w": 1840,
+    "zhk": "vl"
+  },
   "vl-VIEW-valley-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на долину из квартир верхних этажей ЖК «Высокий луг»",
@@ -5772,6 +6222,21 @@
     "sha256": "e46487576889646ab715f762800cc30120ee33d3c8913768d6f7c225ff540294",
     "src": ".cache/media-crops/vysokiy-lug-vid-na-dolinu-nizhnie-etazhi-win-3x2.7ca64a18.jpg",
     "w": 2070,
+    "zhk": "vl"
+  },
+  "vl-VIEW-valley-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на долину из квартир нижних этажей ЖК «Высокий луг»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#988878",
+    "focus": [0.333, 0.45],
+    "h": 1380,
+    "horizonY": 0.32,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "e46487576889646ab715f762800cc30120ee33d3c8913768d6f7c225ff540294",
+    "src": ".cache/media-crops/vysokiy-lug-vid-na-dolinu-nizhnie-etazhi-win-4x3.a9fe03c5.jpg",
+    "w": 1840,
     "zhk": "vl"
   },
   "vl-VIEW-valley-low~win-4x5": {
@@ -5849,6 +6314,21 @@
     "w": 2070,
     "zhk": "vl"
   },
+  "vl-VIEW-valley-roof~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида на долину из квартир дома на крыше ЖК «Высокий луг»",
+    "caption": "Иллюстрация вида из дома на крыше. Фактический вид может отличаться",
+    "dominant": "#988878",
+    "focus": [0.333, 0.45],
+    "h": 1380,
+    "horizonY": 0.32,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "58dbd7503f5d13daad15ab3db4c0e52e045b1b603dfc80cdb7b37c5c6ee166c4",
+    "src": ".cache/media-crops/vysokiy-lug-vid-na-dolinu-iz-doma-na-kryshe-win-4x3.6219c507.jpg",
+    "w": 1840,
+    "zhk": "vl"
+  },
   "vl-VIEW-valley-roof~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида на долину из квартир дома на крыше ЖК «Высокий луг»",
@@ -5924,6 +6404,21 @@
     "w": 2144,
     "zhk": "vl"
   },
+  "vl-VIEW-yard-high~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида во двор из квартир верхних этажей ЖК «Высокий луг»",
+    "caption": "Иллюстрация вида с верхних этажей. Фактический вид может отличаться",
+    "dominant": "#988878",
+    "focus": [0.261, 0.5],
+    "h": 1429,
+    "horizonY": 0.335,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "994f3611c858280fbdb4ef00245f469703c28937d16cb4b4408e1d1095bfd3bc",
+    "src": ".cache/media-crops/vysokiy-lug-vid-vo-dvor-verhnie-etazhi-win-4x3.d924769a.jpg",
+    "w": 1905,
+    "zhk": "vl"
+  },
   "vl-VIEW-yard-high~win-4x5": {
     "ai": true,
     "alt": "ИИ-иллюстрация вида во двор из квартир верхних этажей ЖК «Высокий луг»",
@@ -5997,6 +6492,21 @@
     "sha256": "c242c1cbfa8b18134fb8d7e10dc18af7d5247cc737840b8e1438de315f5396a7",
     "src": ".cache/media-crops/vysokiy-lug-vid-vo-dvor-nizhnie-etazhi-win-3x2.87fda70d.jpg",
     "w": 2160,
+    "zhk": "vl"
+  },
+  "vl-VIEW-yard-low~win-4x3": {
+    "ai": true,
+    "alt": "ИИ-иллюстрация вида во двор из квартир нижних этажей ЖК «Высокий луг»",
+    "caption": "Иллюстрация вида с нижних этажей. Фактический вид может отличаться",
+    "dominant": "#f8f8f8",
+    "focus": [0.333, 0.45],
+    "h": 1440,
+    "horizonY": 0.35,
+    "kind": "view",
+    "placeholder": false,
+    "sha256": "c242c1cbfa8b18134fb8d7e10dc18af7d5247cc737840b8e1438de315f5396a7",
+    "src": ".cache/media-crops/vysokiy-lug-vid-vo-dvor-nizhnie-etazhi-win-4x3.5cb721e4.jpg",
+    "w": 1920,
     "zhk": "vl"
   },
   "vl-VIEW-yard-low~win-4x5": {
