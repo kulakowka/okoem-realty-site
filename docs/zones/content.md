@@ -3,6 +3,32 @@
 > Тексты ЖК и посадочных, FAQ, юр. документы, новости, гайды, страницы компании (SPEC §7.2; модули 50 §50.13, 70, 20 §20.17–20.20).
 > Пути — от `site/`. Порт — 4408, `astro dev` — 4308. Владение — `scripts/zones.json` → `content.own`.
 
+## Интеграция r1 (26.11.2026; `docs/reviews/integration-r1.md`, фаза 2 SPEC §7.4; merge `main` `fbe144c` — fast-forward, `4de6fd5`)
+
+| Пункт сортировки | Что сделано | Итог |
+|---|---|---|
+| 1. `ad-area` 10 + e2e `legal/mortgage` Г1 | Заглушка `GuideRaschet.astro` удалена; `#raschet` — `MortgageSection` buy (`price` — медиана подходящих квартир, `prog="family"`, H2 «Расчёт ипотеки»). Секция — во всю ширину контейнера сразу после статьи, не в колонке 8/12: там на 1280–1440 она была 1 018 (SSR) – 1 429 (комбо) px > 900 и полосы Dm 4,0–4,5 % < 5 % (замер `ad-area` по сборке зоны). Обёртка `.guide-raschet` — `overflow-wrap: anywhere` (цепочка ставок Dm на 320) | `ad-area` Г1 — ✓ 1 стр. × 5 ширин × 3 состояния; overflow 320/360/412 — 0; HTML Г1 25,9 КБ ≤ 28 (D130) |
+| 2. e2e ♡ ⇄ 24 px на T23a | `<link>` `catalog.css` на T23a при «Подходящих квартирах» (как T18/T20 по D129): `LotCard` со своими стилями, ♡ ⇄ — 44 | CSS T23a 20,1 КБ ≤ 25; `budget` — `[css-set] лишний catalog.css` × 3 до `CATALOG_OK += 'T23a'` (qa) и строки D129 (core) |
+| 3. Ящик | **q40** «Когда начнутся продажи и как узнать о старте?» (T07 `presale` вместо q3, D134 п. 11) и **q41** «Может измениться площадь квартиры в сданном доме?» (ДКП, цена окончательная; ревью lot final spec); q23 — «…в строящемся доме?». Номера не перенумерованы, новые — в конце своих тем, FAQPage /faq/ — в порядке страницы; /faq/ — 41 ответ. `sosnovaya-gryada` 2-/3-комнатные — **210 / 206** рукописных слов (было ≈ 95). `legal.ts` `ROLE_RU` — без метки (D135: роль по-русски в данных, data) | /faq/ HTML 24,6 КБ ≤ 25 (D130) |
+| 4. H1 T27/T28 ≠ `meta().h1` | Страницы передают `entry {h1, h1Rest}` (`PageEntry.h1Rest` core) — `meta().h1 = {main, rest}`. Хаб T28 — лид абзацем `p.lede` (D133, 70 §70.12.1: обе фразы, ссылка ↗), H1 = «Правовая информация» = значению по умолчанию core. e2e зовёт `meta()` без `entry` — для T27 нужны значения по умолчанию core = видимому H1: точные строки — `inbox/core.md` | T28 — ✓; T27 × 4 — ждут core |
+
+**Ящик 25–26.11:** D133 — хаб T28 `p.lede` (`lcp: h1, .lede` уже в `templates.json`); D130 — Г1 25,9 ≤ 28, `/faq/` 24,6 ≤ 25; D129 — доля content в склейке `site.css` **1 047 Б br** ≤ 1,05 КБ (маржинальный br: склейка 11 587 − без `content/index.css` 10 540); D134 п. 11 — q40; D135 — видимые даты зоны только через `dateText()` core («года» придёт с ним), `{{verified}}` — `dateLegal()`, «CRM» — у data; D138 — `data-kind="guide"`, `<Disclaimer kind="offer" offer>` — как было; complex — `line` у `TrustBlock`/`NewsBlock` и слот `legal` у `<Faq>`; lot — номера q40, q41; catalog — тексты `sg`, q41 для T04/T05 сданных.
+
+**Метки `TODO(`** своих — 2 (было 5): остались `styles/content/critical/kit-{pager,data-table}.css` — `TODO(qa)` (`[css-import]`). Сняты: `GuideRaschet.astro` (удалён), `legal.ts` (D135), `critical/guide.css` (обёртка — постоянная защита колонки).
+
+**Письма:** lot (q40, q41), catalog (тексты `sg`, q41), complex (`line`, слот `legal`), core (H1 T27 по умолчанию, D129 T23a, FAQ 41 в журнал, D135 даты и NBSP), qa (`CATALOG_OK`, Г1 без заглушки, `[css-import]`), data (D135 «CRM»), buy (Г1 — их `MortgageSection`).
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 0 / 0 / 0 (716 файлов) |
+| vitest зоны (`src/components/content`) | ✅ 131 (было 130): q40/q41 и порядок тем, хаб T28 без `.rest` и с лидом 70 §70.12.1 |
+| `zone-guard content` · lint-content `--src` · prettier | ✅ 19 файлов, `TODO(` в изменённых 0, ждут зону 2 (`lot/plans.ts:429` — q40 дан, `buy/stub/Faq.astro` — `Faq` в `main`) · ✅ 0 / 0 (672 файла) · ✅ |
+| lint-styles | 4 ✗ чужих — `lot.css?url` (`URL_CSS`, qa; интеграция r1) |
+| overflow 320/360/412 — Г1, T23a, T28, /faq/, /o-kompanii/ | ✅ 0 из 15 |
+| `budget` по сборке зоны | ✗ только `[css-set] лишний catalog.css` × 3 (T23a, ждёт qa); мои страницы HTML 17,9–25,9 КБ, CSS 11,3 (T23a — 16,1 и 20,1 у Г1) + инлайн 6,8–7,5 |
+| accept | ACCEPT_TBD |
+| Скриншоты (`scratchpad/cnt-int1/`) | Г1 `#raschet` 360/1440, «Подходящие квартиры» T23a 412/1440 (♡ в кружке 44), хаб T28 360/1440 |
+
 ## Готовность — правки ревью r3 (10.11.2026, после merge main `5519f36` и синка core `59d3a69`; `c5e22d1`, `4487fa9`, `c07284b`, `3b44a9a`; после accept — merge main `c32790d` с синком convert и buy, `81de80f`)
 
 | Проверка | Итог |
@@ -340,19 +366,21 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 | buy, convert, lot | B13 | `<Faq refs={[1, 14, 15, 17, 39]}>` (T17) и др. по 20 |
 | core (Base), convert (формы) | версии документов (D59) | `legalRef('soglasie-pd' \| 'soglasie-reklama' \| 'cookies')` → `soglasie-pd@1` — `components/content/legal-ref.ts` |
 | convert, buy | ссылки форм и брони | `url.legalDoc('soglasie-pd')` и т. д. — опубликованы (5 документов + хаб `url.legal()`) |
+| lot, catalog (B13 по стадии) | вопросы SPEC 1.4 | q40 — старт продаж (T07 `presale` вместо q3, D134 п. 11); q41 — площадь в сданном доме (`built` вместо q23); q23 — «…в строящемся доме?» |
+| complex (T01, T03) | линия B16/B18, оговорки B13 | `<TrustBlock line={false}>`, `<NewsBlock line={false}>`; `<Faq>` + `<Fragment slot="legal">…Disclaimer…</Fragment>` — `div.faq-block__legal` под списком |
 
 ## Заглушки и TODO (в своих файлах)
 
 - ~~`dict.ts` · `classOf()`, `SERVICE` — `TODO(data)`~~: сняты на этапе 2 — `ZhkView.classSpec`, `ZhkView.ukTariff`, `company.service` data.
 - Порог семейной ипотеки `{cap}` — `familyLimitPrice()` data (там `TODO(buy)` — из `mortgage-programs.json`).
-- `GuideRaschet.astro` — `TODO(buy)`: блок расчёта Г1 с сигнатурой `MortgageSection` (`section#raschet[data-ad="mortgage"]`, без чисел кредита, Dm `part="body"`).
+- ~~`GuideRaschet.astro` — `TODO(buy)`: блок расчёта Г1 с сигнатурой `MortgageSection`~~: удалён на интеграции r1 — `MortgageSection` buy во всю ширину контейнера после статьи.
 - ~~`images.ts` — `TODO(core)` (пресеты ленты и статьи), `index.css` — метка «ИИ» строки ленты~~: сняты после синка core — реэкспорт `~/lib/images`, `.img--ai-auto` core.
 - ~~`pages/{novosti,zhurnal}/[slug].astro` — `TODO(core)`: крошки раскрывают `{{d}}` сами~~: снято — `published()` core раскрывает `title`.
-- Чужие заглушки на моих страницах: `LotCard` (catalog, «Подходящие квартиры»), `LeadForm` (convert, B14 и CTA) — заменятся слиянием зон.
+- ~~Чужие заглушки на моих страницах: `LotCard`, `LeadForm`~~: настоящие после синков catalog и convert; `LotCard` на T23a — с `catalog.css` (интеграция r1, `CATALOG_OK` — у qa).
 - ~~`storage-registry.ts` — `TODO(convert)`: копия `STORAGE`~~: после синка convert — переэкспорт `~/lib/storage`.
-- `critical/guide.css` `.guide-raschet` — `TODO(buy)`: `overflow-wrap: anywhere`, пока ставки по числу детей в Dm buy — одна неразрывная цепочка (письма buy и core).
+- ~~`critical/guide.css` `.guide-raschet` — `TODO(buy)`~~: обёртка расчёта Г1 с `overflow-wrap: anywhere` — постоянная защита контейнера 288 на 320 от чужих неразрывных цепочек (до D135 core — ставки в Dm), без метки.
 - ~~`Base.astro` (core) — версии документов литералами~~: `legalVer()` core берёт `legalRef()` зоны (в `main` с синком core).
-- `legal.ts` · `ROLE_RU` — `TODO(core)` (просьба data): роль «CRM» обработчика показываем «Система учёта клиентов» ([latin], 168-ФЗ), пока ядро не решит — роль по-русски в данных или «CRM» в списке 70 §70.9.
+- ~~`legal.ts` · `ROLE_RU` — `TODO(core)`~~: D135 решил — роль по-русски в данных (data, `company.ts:38`); словарь остаётся страховкой и после правки data ничего не меняет, метки нет.
 - `styles/content/critical/kit-{pager,data-table}.css` — `TODO(qa)`: партиалы кита core подключены обёрткой с `@import` (страницы T21/T21p и `/o-kompanii/`), потому что `[css-import]` lint-styles пускает только `critical/` и каркас; после правки гейта (просьба `inbox/qa.md`) — импорт прямо в странице, обёртки удалить.
 
 ## Просьбы (`.builds/inbox/`)
@@ -384,6 +412,8 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
   - **complex** — ответ: B04 «Архитектура» без чисел «Класса в цифрах».
   - **qa-gates** — `legal/dates.spec` `[fuse]`: локатор `[data-end]` ловит `<html>` (повтор письма qa 10.11: `e2e/legal/**` — их).
   - **buy, core** — Dm ипотеки: «1 ребёнок — 12 %, 2 — 10 %, …» типограф склеивает «, N» в цепочку 405 px (Г1 на 320–412); core — не ставить U+00A0 между запятой и числом (Cookie — то же).
+
+- **(интеграция r1)** core — H1 T27 по умолчанию = видимому, D129 T23a, FAQ 41 в журнал, D135; qa — `CATALOG_OK += 'T23a'`, `[css-import]`; data — «CRM» (D135); buy — Г1 на `MortgageSection`; lot — q40/q41; catalog — q41, тексты `sg`; complex — `line`, слот `legal`.
 
 ## Входящие
 
@@ -423,6 +453,8 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 - **(ревью r3) core r3 и core r3 perf → CSS по месту, пресеты ленты и статьи:** сделано после синка core — `styles/content/opt/prose__table.css`, реэкспорт `NEWS_TILE`, `NEWS_LEAD`, `ARTICLE_FRAME`, `articleCover` из `~/lib/images`; `TODO(core)` сняты. Склейка `site.css` — 12 114 из 12 288.
 - **(ревью r3) синхронизация core → main (`b58d5f5`):** влито; кит `pager`/`data-table` — через обёртки `critical/kit-*.css` (`TODO(qa)`), крошки без своего `expand`, метка «ИИ» строки ленты — `.img--ai-auto` core; `unit` с новостями зоны зелёный (`seo.test.ts`, `schema/index.test.ts`).
 
+- **(интеграция r1, 25–26.11) ядро D126–D143, complex, lot, ревью lot final, catalog:** разобраны — раздел «Интеграция r1» выше (q40, q41, `p.lede` хаба, `line`, слот `legal`, тексты `sg`); ответы — `inbox/{lot,catalog,complex}.md`.
+
 ## Решения и отклонения
 
 1. **Свой Markdown-рендер вместо Sätteri** для тел и строк коллекций: одна функция и в сборке, и в тестах — слова, уникальность и `[kw-stuff]` считаются по тому HTML, что уходит на страницу; токены подставляются в HTML (цена — `[data-price]`).
@@ -454,6 +486,9 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 27. **«Что строим сейчас» < 64em мышью — видимая тонкая полоса, а не сетка** (ревью r3 п. 11): 3 колонки на 37.5–64em — карточка 165–264 px и `sizes` `ZhkCard compact` complex не по месту; полоса даёт и колесо с Shift, и перетаскивание, касание остаётся без полосы.
 28. **Первая карточка раскладки `block` ≥ 64em — кроп `~1x1`** (`NEWS_LEAD_BLOCK`, ревью r3 п. 19): бокс 2 × 2 почти квадратный; `wide` и `row` остаются 4:3 (`NEWS_LEAD`), выбор — по `leadLayout()` в `NewsCard layout`.
 29. **Партиалы кита — обёрткой `critical/kit-*.css`** до правки `[css-import]` qa: прямой импорт партиала во frontmatter (как велит шапка кита) гейт считает нарушением; обёртка даёт тот же инлайн маршрута, `TODO(qa)` снимет её.
+30. **Расчёт Г1 — во всю ширину контейнера сразу после статьи, не в колонке 8/12** (интеграция r1): `MortgageSection` buy в колонке статьи на 1280–1440 выше 900 и с полосами Dm < 5 % (D132, `ad-area`), а во всю ширину он — как на T18. «В конце статьи» (D85 п. 6) — сразу за источниками и оговорками статьи, до «Подходящих квартир»; липкое оглавление кончается вместе со статьёй и расчёт не перекрывает.
+31. **Новые вопросы FAQ — новыми номерами в конце своих тем** (q40 «Покупка», q41 «Квартира»): `q{n}` — якорь /faq/ и `data-faq-ref` в B13 чужих зон, перенумерация сломала бы их ссылки; FAQPage /faq/ — в порядке страницы.
+32. **`catalog.css` на T23a** — ради `LotCard` «Подходящих квартир» (20 §20.17), как T18/T20 в D129; без него карточки без стилей и ♡ ⇄ < 44. Список D129 и `CATALOG_OK` — у core и qa.
 
 - accept 2026-11-03 23:16 · `df74b27` · verify --zone content: ❌ красный (dist-report/verify.md)
 
@@ -490,3 +525,6 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 
 - accept 2026-11-10 20:47 · `3b44a9a` · verify --zone content: ❌ красный (dist-report/verify.md)
   (красный только `e2e` — чужие: «◇ viewing» на /o-kompanii/ — заглушка `LeadForm` convert; `[fuse]` Н5 — `[data-end]` ловит `<html>`, спека qa-gates; LH 11 из 11)
+
+- accept 2026-11-26 12:12 · `4de6fd5` · verify --zone content: ❌ красный (dist-report/verify.md)
+  (остановлен на шаге 2 чужим красным из сортировки интеграции r1: `lint-styles` 4 — `lot.css?url` (`URL_CSS`, qa); `unit` 4 из 4 790 — `make-pdf` «детерминизм» (data, Chrome m158), `ad-area.test` × 2 и `first-screen.test` × 1 (qa, тесты на живом `pending`). Свои гейты шага 2 зелёные: check 0/0/0 (716), lint, contrast, lint-content, zone-guard (19 файлов, TODO 0), contract. Дальше — `verify --zone content --keep-going`, строка ниже)
