@@ -1,9 +1,9 @@
 // Посадочные на эпохе (D94 × D7). seo/landings.json считается на эпохе публикации: seo/epoch.lock (re-anchor) или
 // ANCHOR. Сборка на другой эпохе (LEGEND_EPOCH, deploy-demo --closed, verify и зоны на ANCHOR после re-anchor) сдвигает
 // кварталы на round(Δ/91) — годы sdacha-* уезжают, и опубликованная подборка перестаёт проходить D94. landingsDrift()
-// это видит, landingsGate() решает: в публикационной сборке (open/prod вне audit) — ошибка; иначе лотов 1…порог−1
-// (страница вышла бы тонкой) — ошибка, 0 лотов и прочее — предупреждение: посадочную без лотов не публикует published()
-// (гейт landing на asOf, 50 §50.3, решение core r2 10.11).
+// это видит, landingsGate() решает (D136): в публикационной сборке (open/prod вне audit) — ошибка; в verify, зонах,
+// closed и preview — предупреждение: строку с лотами меньше порога D94 (и без лотов) на эпохе сборки не публикует
+// published() (core, гейт landing на asOf, 50 §50.3).
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LANDING_RULES, landings, lotsOf, type Landing, type NearLanding } from '../../src/lib/catalog/indexes.ts';
@@ -101,13 +101,12 @@ export interface LandingsGate {
 const why = (r: DriftOut) => r.fail.map((f) => (f === 'count' ? `лотов ${r.count} < ${r.min}` : f)).join(', ');
 
 /**
- * Вердикт prebuild по расхождению; пусто — ok.
- * - Публикационная сборка (эпоха — lock): любое расхождение — error.
- * - Иначе опубликованная посадочная с лотами 1…порог−1 — error в любой сборке (страница вышла бы тонкой); без лотов —
- *   warn: её не публикует published() (гейт landing на asOf); доли, `zhks`, корпуса — warn.
+ * Вердикт prebuild по расхождению; пусто — ok. D136:
+ * - Публикационная сборка (open/prod, эпоха — lock): любое расхождение — error.
+ * - verify, зоны, closed, preview — warn, в том числе посадочная с лотами меньше порога D94 и без лотов: такую строку
+ *   на эпохе сборки не публикует published() (core, D136 «D94 × D7»); доли, `zhks`, корпуса — тоже warn.
  * Подсказка — по направлению. Сборка позже эпохи файла (closed, новая дата публикации) — re-anchor на неё. Раньше
- * (verify и зоны на ANCHOR после re-anchor) re-anchor назад — откат демо: такой подсказки нет, тонкая посадочная
- * там ждёт решения D7 у ядра (verify на lock — вопрос в ящике core).
+ * (verify и зоны на ANCHOR после re-anchor) re-anchor назад — откат демо: такой подсказки нет, ничего делать не нужно.
  */
 export function landingsGate(o: { base: string; build: string; drift: LandingsDrift; publication: boolean }): LandingsGate {
   const { base, build, drift, publication } = o;
@@ -127,23 +126,8 @@ export function landingsGate(o: { base: string; build: string; drift: LandingsDr
     const fix = behind ? [`${back}; публикация — на lock ${base} (D7), без LEGEND_EPOCH`] : reanchor;
     return { level: 'error', lines: [`[landings] ${head}`, ...list, ...fix] };
   }
-  const thin = drift.removed.filter((r) => r.fail.includes('count') && r.count > 0);
-  if (thin.length) {
-    const fix = behind
-      ? [`  ${back}; нужно решение D7 у ядра (verify и зоны на lock)`]
-      : [`  собирайте на эпохе публикации (LEGEND_EPOCH=${base}) или`, ...reanchor];
-    const counts = thin.map((r) => r.count).join(', ');
-    return {
-      level: 'error',
-      lines: [
-        `[landings] ${head}`,
-        ...list,
-        `опубликованная посадочная с лотами меньше порога D94 (${counts}) — ошибка в любой сборке: страница вышла бы тонкой;`,
-        ...fix,
-      ],
-    };
-  }
   const gone = drift.removed.filter((r) => r.count === 0).map((r) => r.path);
+  const thin = drift.removed.filter((r) => r.fail.includes('count') && r.count > 0);
   return {
     level: 'warn',
     lines: [
@@ -151,6 +135,12 @@ export function landingsGate(o: { base: string; build: string; drift: LandingsDr
       ...list,
       ...(gone.length
         ? [`  без лотов (${gone.join(', ')}) — не публикуется: published() снимает посадочную без лотов на эпохе сборки (50 §50.3)`]
+        : []),
+      ...(thin.length
+        ? [
+            `  лотов меньше порога D94 (${thin.map((r) => `${r.path} — ${r.count}`).join(', ')}) — не публикуется:` +
+              ' published() снимает тонкую строку на эпохе сборки (D136); в публикации — ошибка',
+          ]
         : []),
       behind
         ? `  ${back}; посадочные — по файлу ${base}, ничего делать не нужно`

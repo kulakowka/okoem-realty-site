@@ -116,7 +116,7 @@ describe('гейт: эпохи, публикационная сборка, ве�
     ];
     for (const [env, want] of table) expect([env, isPublication(env)]).toEqual([env, want]);
   });
-  it('landingsGate: пусто — ok; публикационная — error; вне неё лотов 1…порог−1 — error, 0 лотов и доли — warn', () => {
+  it('landingsGate (D136): пусто — ok; публикационная — error; вне неё всё — warn (0 и 1…порог−1 лотов снимает published())', () => {
     const shares: DriftOut = { path: SDACHA_2027, count: 82, min: 5, fail: ['zhks', 'zhkShare'] };
     const empty: DriftOut = { path: SDACHA_2029, count: 0, min: 5, fail: ['count'] };
     const thin: DriftOut = { path: '/zhk/tihiy-zaton/kvartiry/studii/', count: 2, min: 3, fail: ['count', 'parentShare'] };
@@ -142,17 +142,18 @@ describe('гейт: эпохи, публикационная сборка, ве�
       level: 'warn',
       lines: [`[landings] предупреждение: ${HEAD}`, SHARES, `  − ${SDACHA_2029} — не проходит D94: лотов 0 < 5`, GONE, AHEAD],
     });
-    // 1…порог−1 — error и вне публикации (verify, зоны, closed): страница вышла бы тонкой
+    // 1…порог−1 вне публикации (verify, зоны, closed, preview) — тоже warn (D136, было error): тонкую строку снимает
+    // published() на эпохе сборки
     expect(landingsGate({ ...o, drift: { added: [], removed: [shares, thin, empty] }, publication: false })).toEqual({
-      level: 'error',
+      level: 'warn',
       lines: [
-        `[landings] ${HEAD}`,
+        `[landings] предупреждение: ${HEAD}`,
         SHARES,
         `  − ${thin.path} — не проходит D94: лотов 2 < 3, parentShare`,
         `  − ${SDACHA_2029} — не проходит D94: лотов 0 < 5`,
-        'опубликованная посадочная с лотами меньше порога D94 (2) — ошибка в любой сборке: страница вышла бы тонкой;',
-        '  собирайте на эпохе публикации (LEGEND_EPOCH=2026-11-01) или',
-        ...REANCHOR,
+        GONE,
+        `  лотов меньше порога D94 (${thin.path} — 2) — не публикуется: published() снимает тонкую строку на эпохе сборки (D136); в публикации — ошибка`, // prettier-ignore
+        AHEAD,
       ],
     });
     for (const out of [empty, thin])
@@ -172,10 +173,13 @@ describe('гейт: эпохи, публикационная сборка, ве�
       `  ${BACK}; посадочные — по файлу 2028-03-25, ничего делать не нужно`,
     ]);
     expect(dead(warn.lines)).toEqual([]);
-    // 1…порог−1 — error, но совет — решение D7 у ядра, а не откат демо
-    const err = landingsGate({ ...o, drift: { added: [], removed: [thin] }, publication: false });
-    expect([err.level, err.lines.at(-1)]).toEqual(['error', `  ${BACK}; нужно решение D7 у ядра (verify и зоны на lock)`]);
-    expect(dead(err.lines)).toEqual([]);
+    // 1…порог−1 — warn (D136), совет — тот же: откат демо не нужен
+    const thinWarn = landingsGate({ ...o, drift: { added: [], removed: [thin] }, publication: false });
+    expect([thinWarn.level, thinWarn.lines.at(-1)]).toEqual([
+      'warn',
+      `  ${BACK}; посадочные — по файлу 2028-03-25, ничего делать не нужно`,
+    ]);
+    expect(dead(thinWarn.lines)).toEqual([]);
     // публикационная сборка раньше lock (LEGEND_EPOCH в open) — на lock, без LEGEND_EPOCH
     const pub = landingsGate({ ...o, drift: { added: [], removed: [empty] }, publication: true });
     expect([pub.level, pub.lines.at(-1)]).toEqual(['error', `${BACK}; публикация — на lock 2028-03-25 (D7), без LEGEND_EPOCH`]);

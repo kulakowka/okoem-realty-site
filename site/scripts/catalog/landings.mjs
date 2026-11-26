@@ -5,8 +5,8 @@
 //   node scripts/catalog/landings.mjs --epoch YYYY-MM-DD  пересчитать на эпохе re-anchor (до записи epoch.lock)
 //   node scripts/catalog/landings.mjs --check             prebuild: 1) файл = расчёт на эпохе публикации (воспроизводим);
 //        2) пути посадочных на эпохе сборки (LEGEND_EPOCH; в open/prod — lock) = файлу: в публикационной сборке
-//        (open/prod вне audit) расхождение — ошибка; в verify, зонах и closed опубликованная посадочная с лотами
-//        1…порог−1 — ошибка, без лотов (её снимает published()) и прочее — предупреждение (landingsGate)
+//        (open/prod вне audit) расхождение — ошибка; в verify, зонах, closed и preview — предупреждение (D136):
+//        строку с лотами меньше порога D94 и без лотов снимает published() (landingsGate)
 // Коды выхода: 0 — ок, 1 — файл устарел или гейт, 2 — кривой вход (аргумент, LEGEND_EPOCH, lock), одной строкой.
 // Каталог site/ — OKOEM_SITE_DIR, иначе от файла скрипта; файл, lock и эпоха сборки читаются из одного места.
 // Расчёт — lib/catalog/indexes.ts → landings(); scripts/seo/landings.mjs (core) читает тот же.
