@@ -6,12 +6,7 @@
   "layout": {},
   "seo-assert": {},
   "link-graph": {},
-  "e2e": {
-    "[e2e] lot.spec.ts › печать лота: каркас скрыт, H1, цена, план и Dz на листе [chromium-1440]": {
-      "zone": "plans",
-      "n": 1
-    }
-  },
+  "e2e": {},
   "lint-content": {},
   "iptc": {},
   "consent": {}
