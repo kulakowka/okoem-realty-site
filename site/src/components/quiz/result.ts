@@ -4,7 +4,7 @@
 // тексты шагов и хранилище остров передаёт аргументами — у чанка нет общих с островом зависимостей (обёртку
 // __vitePreload с __vite__mapDeps плагин core пока не снимает). Ссылки на лот — шаблоны SSR (card.ts), без routes.
 import { inCatalog, match, quizProgram, quizTokens, wantHits, type MatchResult, type ZhkInfo } from '~/lib/match';
-import { cardSlots, type CardSlots, type Hrefs } from './card';
+import { cardSlots, type CardSlots, type LotHrefs } from './card';
 import { pluralForm } from '~/lib/plural';
 import type { QuizAnswers, QuizState } from '~/lib/storage';
 import type { ClientCatalog } from '~/types/catalog';
@@ -28,7 +28,7 @@ export interface RenderIn {
   query: string;
   /** Адрес каталога, шаблоны ссылок на лот и старт продаж ВЛ (SSR) */
   cat: string;
-  hrefs: Hrefs;
+  hrefs: LotHrefs;
   vlStart?: string;
   now?: number;
 }
