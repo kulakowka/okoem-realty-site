@@ -54,8 +54,9 @@ export const CHROME_MAX = 450;
 const CATALOG = new Set(['T04', 'T05', 'T05t', 'T06', 'T07', 'T08', 'T08t', 'T09', 'T09k', 'T10', 'T15', 'T16', 'T25', 'T26']);
 const BUY = new Set(['T17', 'T18', 'T19', 'T20']);
 /** D129: разрешены, не обязательны — catalog.css (LotCard) на T29, T18, T20; lot.css — только T06–T10; buy.css — блоки
- * B07, B15, EscrowSteps на T01, T03, T14 */
-const CATALOG_OK = new Set(['T29', 'T18', 'T20']);
+ * B07, B15, EscrowSteps на T01, T03, T14. T23a — по смыслу D129 («ради LotCard»): статья держит «Подходящие квартиры»
+ * (3 `LotCard compact`, 20 §20.17 и таблица компонентов); буквы ещё нет — просьба content к core, интеграция r1 */
+const CATALOG_OK = new Set(['T29', 'T18', 'T20', 'T23a']);
 const LOT = new Set(['T06', 'T07', 'T08', 'T08t', 'T09', 'T09k', 'T10']);
 const BUY_OK = new Set(['T01', 'T03', 'T14']);
 /** Корни инлайн-плана по шаблону (`[svg-inline]`, 60 §60.14) */

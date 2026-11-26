@@ -152,7 +152,12 @@ test('фокус в текстовом поле прячет бар (экран�
   await settle(page);
   await expect.poll(() => bottomLayers(page), { message: `${key}: бар скрыт, пока фокус в поле` }).toEqual([]);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.evaluate(() => scrollBy(0, 200));
+  // бар возвращается, когда фокуса в поле нет и ◀ не в окне (D88 п. 3): на /zapis-na-prosmotr/ ◀ — кнопка той же формы,
+  // после фокуса она в окне и .cta-in-view законно прячет бар (письмо core, интеграция r1) — уводим ◀ выше окна на 200 px
+  await page.evaluate(() => {
+    const b = document.querySelector('[data-hero-cta]')?.getBoundingClientRect().bottom ?? -Infinity;
+    scrollBy(0, b > -200 ? b + 200 : 200);
+  });
   await expect.poll(async () => (await bottomLayers(page)).length, { message: 'фокус ушёл — бар вернулся' }).toBe(1);
 });
 

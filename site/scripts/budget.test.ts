@@ -66,7 +66,7 @@ describe('budget: страница каркаса', () => {
     expect(check('T29', page({ links: ['site.a1', 'catalog.b2'] })).errors).toEqual([]);
     expect(check('T02', page({ links: ['site.a1', 'other.d4'] })).errors).toEqual(['[css-set] посторонний CSS /_astro/other.d4.css']);
   });
-  it('[css-set] D129: lot.css — только T06–T10; catalog.css разрешён на T18, T20; buy.css — на T01, T03, T14', () => {
+  it('[css-set] D129: lot.css — только T06–T10; catalog.css разрешён на T18, T20, T23a; buy.css — на T01, T03, T14', () => {
     const lotCss = new Map([...css, ['/_astro/lot.e5.css', 2.5 * 1024]]);
     const chk = (t: string, html: string) => checkPage({ url: '/x/', html, t, css: lotCss, fonts, fontBudget });
     expect(chk('T07', page({ links: ['site.a1', 'catalog.b2', 'lot.e5'] })).errors).toEqual([]);
@@ -74,6 +74,8 @@ describe('budget: страница каркаса', () => {
     expect(chk('T04', page({ links: ['site.a1', 'catalog.b2', 'lot.e5'] })).errors).toEqual(['[css-set] лишний lot.css']);
     expect(check('T20', page({ links: ['site.a1', 'catalog.b2', 'buy.c3'] })).errors).toEqual([]);
     expect(check('T18', page({ links: ['site.a1', 'catalog.b2', 'buy.c3'] })).errors).toEqual([]);
+    expect(check('T23a', page({ links: ['site.a1', 'catalog.b2'] })).errors).toEqual([]); // «Подходящие квартиры» — LotCard
+    expect(check('T23', page({ links: ['site.a1', 'catalog.b2'] })).errors).toEqual(['[css-set] лишний catalog.css']);
     for (const t of ['T01', 'T03', 'T14']) expect(check(t, page({ links: ['site.a1', 'buy.c3'] })).errors).toEqual([]);
     expect(check('T13', page({ links: ['site.a1', 'buy.c3'] })).errors).toEqual(['[css-set] лишний buy.css']);
   });

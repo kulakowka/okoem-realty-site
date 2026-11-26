@@ -199,6 +199,10 @@ export const SCENARIOS: readonly Scenario[] = [
     on: ['T09', 'T09k'],
     owner: 'catalog', // lot-filter[mode="chess"] — остров catalog
     async act(page) {
+      // панель фильтра шахматки закрыта: кнопка тулбара [Фильтры · {n}] → #filters (20 §20.11 п. 3, 30 §30.14.4;
+      // просьба lot, интеграция r1 — «нет видимого чипа» × 5 e2e, transfer T09, T09k); в 1Э М/Д кнопки нет
+      const flt = page.locator('chess-grid .chess-tools__flt[aria-expanded="false"]').filter({ visible: true });
+      if (await flt.count()) await flt.first().click();
       await (await need(page, 'lot-filter[mode="chess"] label:has([name^="rooms"][value="2"])')).click();
       return waitFor(page, 'main td.c--match');
     },

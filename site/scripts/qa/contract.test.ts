@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkFile, checkHtml, contractIssues, distIssues, stripComments } from './contract.mjs';
+import { checkFile, checkHtml, contractIssues, distIssues, mediaIssue, stripComments } from './contract.mjs';
 
 describe('qa/contract: канон §7.3 по src', () => {
   it('data-* — только из §7.3 Е (и data-nosnippet); комментарии не считаются', () => {
@@ -155,6 +155,19 @@ describe('qa/contract: канон §7.3 по dist', () => {
       '[contract] /l/ <button>: [commandfor="lead"][value="mortgage"] — на странице нет формы mortgage (template#tpl-lead-mortgage или lead-form.lead--mortgage)',
     ]);
   });
+  it('data-media острова — по канону ISLANDS[tag].media (D128, D138); канон без media — не сверяем', () => {
+    const v11 = { 'chess-grid': { media: '(pointer: coarse)' }, 'fav-list': {} };
+    expect(mediaIssue('chess-grid', '(pointer: coarse)', v11)).toBeNull();
+    expect(mediaIssue('fav-list', undefined, v11)).toBeNull();
+    expect(mediaIssue('chess-grid', undefined, v11)).toBe('data-media="" — у <chess-grid> «(pointer: coarse)» (§7.3 Ж, D128)');
+    expect(mediaIssue('chess-grid', '(hover: none)', v11)).toBe(
+      'data-media="(hover: none)" — у <chess-grid> «(pointer: coarse)» (§7.3 Ж, D128)',
+    );
+    expect(mediaIssue('fav-list', '(min-width: 64em)', v11)).toBe(
+      'data-media="(min-width: 64em)" — у <fav-list> без data-media (§7.3 Ж, D128)',
+    );
+    expect(mediaIssue('chess-grid', undefined, { 'chess-grid': {} })).toBeNull(); // до contracts-v1.1
+  });
   it('сборка: имена файлов /og/ и /plans/ — по §7.3 З', () => {
     const dir = mkdtempSync(join(tmpdir(), 'okoem-contract-'));
     try {
@@ -164,7 +177,13 @@ describe('qa/contract: канон §7.3 по dist', () => {
       writeFileSync(join(dir, 'og', 'default.jpg'), '');
       writeFileSync(join(dir, 'og', 'home.jpg'), '');
       writeFileSync(join(dir, 'plans', 'genplan-tz-k2.svg'), '');
-      expect(distIssues(dir)).toEqual(['[contract] файл /og/home.jpg — имя вне §7.3 З']);
+      // D141 п. 4: файл блока ТХ — genplan-{zhk}-t{n}.svg; иная буква — нет
+      writeFileSync(join(dir, 'plans', 'genplan-sl-t2.svg'), '');
+      writeFileSync(join(dir, 'plans', 'genplan-sl-x2.svg'), '');
+      expect(distIssues(dir)).toEqual([
+        '[contract] файл /og/home.jpg — имя вне §7.3 З',
+        '[contract] файл /plans/genplan-sl-x2.svg — имя вне §7.3 З',
+      ]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

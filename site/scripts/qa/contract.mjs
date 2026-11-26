@@ -118,6 +118,20 @@ const VALUES = {
 const HTML_ONLY = new Set(['pd-ver', 'ad-ver', 'store']);
 /** Формы без проверки --leads: callback — запасная форма openLead(), viewing — правило 80 §80.1 (e2e) */
 const LEAD_FREE = new Set(['callback', 'viewing']);
+/**
+ * D128, D138: `data-media` острова — строкой канона `ISLANDS[tag].media` (contracts-v1.1): нет в каноне — нет и атрибута,
+ * есть — тот же запрос (`chess-grid` — `(pointer: coarse)`, `hero-video` — `(min-width: 64em)`). Канон без единого
+ * `media` (до тега `contracts-v1.1`) — не сверяем
+ * @param {string} tag
+ * @param {string | undefined} value
+ * @param {Record<string, { media?: string }>} [islands]
+ */
+export function mediaIssue(tag, value, islands = ISLANDS) {
+  if (!Object.values(islands).some((s) => 'media' in s)) return null;
+  const want = islands[tag]?.media;
+  if (value === want) return null;
+  return `data-media="${value ?? ''}" — у <${tag}> ${want ? `«${want}»` : 'без data-media'} (§7.3 Ж, D128)`;
+}
 /** Атрибуты на своём элементе (§7.3 Е): data-kind — у <article> гайда (D105) */
 const ON_TAG = { kind: 'article' };
 /** Варианты пропсов в классах компонентов (§7.3 Г): префикс → допустимые модификаторы */
@@ -134,7 +148,7 @@ const VARIANTS = {
 const PATHS = [
   [
     /^\/plans\//,
-    /^\/plans\/(?:[a-z]{2}-[\w-]+?(?:-m)?\.(?:svg|png)|genplan-[a-z]{2}(?:-k\d+)?\.svg|lokaciya-(?:[a-z]{2}|portfolio)\.svg)$/,
+    /^\/plans\/(?:[a-z]{2}-[\w-]+?(?:-m)?\.(?:svg|png)|genplan-[a-z]{2}(?:-[kt]\d+)?\.svg|lokaciya-(?:[a-z]{2}|portfolio)\.svg)$/,
   ],
   [/^\/og\//, /^\/og\/(?:zhk-[a-z-]+|razdel-[a-z-]+|default)\.jpg$/],
   [/^\/video\//, /^\/video\/v1\.[0-9a-f]{8}\.(?:av1|h264)-1080\.mp4$/],
@@ -187,8 +201,12 @@ export function checkHtml(url, html, { leads = false } = {}) {
     if (n.tag.includes('-')) {
       const spec = ISLANDS[n.tag];
       if (!spec) out.push(`[contract] ${at(n)}: custom element <${n.tag}> вне островов §7.3 Ж`);
-      else if (!n.inTemplate && !spec.load.some((l) => l === n.attrs['data-load']))
-        out.push(`[contract] ${at(n)}: data-load="${n.attrs['data-load'] ?? ''}" — у <${n.tag}> ${spec.load.join('·')}`);
+      else if (!n.inTemplate) {
+        if (!spec.load.some((l) => l === n.attrs['data-load']))
+          out.push(`[contract] ${at(n)}: data-load="${n.attrs['data-load'] ?? ''}" — у <${n.tag}> ${spec.load.join('·')}`);
+        const media = mediaIssue(n.tag, n.attrs['data-media']);
+        if (media) out.push(`[contract] ${at(n)}: ${media}`);
+      }
     } else if ('data-load' in n.attrs) out.push(`[contract] ${at(n)}: data-load не на острове`);
     for (const attr of ['commandfor', 'popovertarget']) {
       const id = n.attrs[attr];
