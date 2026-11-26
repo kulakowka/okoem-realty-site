@@ -2,6 +2,40 @@
 
 > Планировки T06–T07, лот T08/T08t, шахматка T09, генплан-страница T10; `PlanCard`, `<plan-viewer>`, `<chess-grid>` + `#cell-preview`, `<genplan-map>`. Ядро — SPEC §7.2–7.3, D45, D65, D77, D90, D110–D113; модули 20 §20.9–20.12, 30 §30.9.2, §30.13.4, §30.14, 40 §40.7.3. Порт — 4411, `astro dev` — 4311. Пути — от `site/`.
 
+## Интеграция r1 (26.11.2026) — красное общего прогона `main`
+
+`git merge main` → fast-forward до `fbe144c` (790bf6e → fbe144c, синк catalog/lot и сортировка `docs/reviews/integration-r1.md`), конфликтов нет, `$generated` не задет. Коммиты `0ed811b`, `2766a2d`. Замеры — Playwright (Chrome stable) по `dist-audit` `main` до правок и по `.builds/lot` после (843 стр.), скрипты — scratchpad `lot-int/`.
+
+### Пункты сортировки
+
+| Пункт | Итог |
+| --- | --- |
+| 1. e2e × 5 + transfer `chess-filter` T09, T09k — «нет `lot-filter[mode=chess]`» | ◐ **диагноз другой:** `ChessFilter` в `main` подключён и раньше (через `optional.ts`; `<lot-filter mode="chess">` есть во всех T09/T09k `dist-audit`). Хук qa ищет видимый чип сразу, а панель фильтра — по кнопке [Фильтры · {n}] (20 §20.11 п. 3, 30 §30.14.4; в 1Э М/Д панели нет, открытой держать нельзя — CLS 0,243 спайка c). Просьба qa — открыть панель в `chess-filter.act` (2 строки в `inbox/qa.md`; пробно с ними по `.builds/lot`: `chess.spec` фильтр 412/1440/webkit-iphone ✓, axe «шахматка с фильтром» 412/1440 — 0 нарушений). С открытием: чип «2» → `td.c--match` 12 (ТЗ К1) на 360/412/1440, `pageerror` 0, JS намерения 2,8 / 4,4 КБ + JSON 6,6 (≤ 7 + JSON). **У lot:** `TODO(catalog)` снята — `ChessFilter` прямым импортом, `optional.ts` удалён |
+| ↳ найдено попутно (дефект lot) | `c--miss` писал «, не подходит под фильтр» и в видимое число ячейки (`span::after` ловил `.chess-t__v`): текст вылезал из ячеек, layout viewport 360 → 418, 412 → 434 после фильтра. Теперь `.chess-t__v > span::after` (только `.vh`): 360/412 — `scrollWidth` = окну |
+| 2. Цели касания T09, T09k — `.chess-tools__flt` 81 × 46 | ✅ 48 (зона 54): `min-block-size: 48px`. Причина в ките — `.btn--s::before` `inset: -4px` от padding-box, у S с рамкой 46 (→ core). e2e `a11y-modes` «цели касания» T09, T09k по `.builds/lot` — ✓ |
+| ↳ тулбар T09 (1Э М 20 §20.11 «тулбар 48») | с боевым фильтром тулбар переносился на 320–390 всегда (104 px) и на 412 с числом фильтров. Теперь поле «В ячейке» 14/20 по выбранному пункту (`field-sizing: content`, 143 px), «Фильтры» padding 12: одна строка с 360 («Цена»), с числом — с 390 (Chrome; WebKit iPhone 15 Pro 393 — 143 px, 48 ✓); без `field-sizing` (Firefox) — по длинному пункту ≈ 170 px, одна строка с 390. Край: вход с `?cell=area` на ≤ 375 — поле при подъёме острова 143 → 170 px, тулбар уходит во вторую строку (сдвиг 56 px); у эталонов без query сдвига нет |
+| 3. Ждут других | без изменений, просьбы повторены: D138 `PlanCardProps.priority`, `<HorizonMeter reveal>` (core → `PlanCard`, `HmStatic`); D139 п. 8 `<Disclaimer variant="line">` (core → `CellPreview`); номер вопроса FAQ T07 `presale` D134 п. 11 (content → `plans.ts`; просьбу о варианте q23 для `built` сняли — у сданных q12, q24); файл `/plans/genplan-{zhk}-t{n}.svg` D141 (plans + `genplanFile` data → `lot-page.ts`); кроп `~win-4x3` D142 (media → `presets.ts`); ± 35 % добора B20 D137 п. 3 (data, `similar()`) |
+
+Метки `TODO(` в файлах lot: 7 → **6** (core 3, content 1, plans 1, media 1).
+
+### Ящик 25–26.11
+
+D126–D143 — сверено: D128, D129, D137 (вид поверх `similar()`), D139 п. 5, 11 и порядок фокуса T08 — сделаны в r3/final; D130/D131 — пороги, у lot без ошибок; D138, D139 п. 8, D141, D142, D134 п. 11 — ждут соседей (выше). catalog — `@import '../lot/index.css'` остаётся (к сведению). Синк 26.11 (`687a514`, `bda2391`) — к сведению.
+
+### Проверки
+
+| Проверка | Итог |
+| --- | --- |
+| `astro check` · vitest зоны (lot, chess) | ✅ 0 · 0 · 0 (716 файлов) · 89 из 89 |
+| `zone-guard lot` | ✅ 3 файла, меток TODO в изменённых 0, ждут зону 0 |
+| `accept lot` (`0ed811b`) | ❌ чужое, шаг 2: `lint-styles` 4 — `[css-import] lot.css?url` (`URL_CSS` qa, D129; просьба с r2); `unit` 3 из 4 789 — `ad-area.test` × 2, `first-screen.test` × 1 (тесты qa держатся за `pending` живого `templates.json`, методика qa по сортировке r1). `check`, `lint`, `contrast`, `lint-content`, `zone-guard`, `contract` — ✓. Дальше accept не идёт |
+| Гейты dist по `.builds/lot` (`2766a2d`, 843 стр.) | `verify --zone lot --dist --keep-going` не дождался семафора (≈ 30 ждущих `slot.sh`, слоты заняты прогонами зон по 1–2 ч) — те же скрипты гейтов напрямую: `budget` ✅ 0 ошибок, 699 △ (как `main`); T09/T09k × 12 — инлайн-CSS max 8 814 (+23 Б), HTML max 25 325, DOM max 1 432 ≤ 1 500. `overflow` T09/T09k × 12 на 320/360/390 — 0 из 36. LH mobile T09 и T09k — 100 × 4, LCP 942 / 963, TBT 0, CLS 0 (D128) |
+| e2e по `.builds/lot` | `a11y-modes` цели касания: T09, T09k, T06, T08t × 2, T08:sl × 2, T10 ✓; T07 × 2, T08:free/reserved — таймаут клика по бару: layout viewport 459 от `section.calc` `.disclaimer` `p.ad-title` (buy, как в сортировке r1). `chess.spec` касание — превью × 3 ✓ |
+
+### Передано (`.builds/inbox/`)
+
+qa — `chess-filter.act` открыть панель «Фильтры» (готовые 2 строки); core — `.btn--s::before` 46 у S с рамкой, напоминание D138 и D139 п. 8; content — только номер вопроса T07 `presale`, вариант q23 для `built` не нужен.
+
 ## Ревью final (25.11.2026) — правки
 
 Влит `main` 1c4c275 (синк complex: боевые `ZhkCard`, B04/B13 content, 46 коммитов) — без конфликтов, `$generated` не задет. Отчёты: `docs/reviews/zone-lot-final-{spec,design,perf}.md` — P0 0, P1 4, P2 15. Коммиты `3c57960`, `07df17c`. Замеры — сборка lot после правок (`.builds/lot`, 807 стр. со склейкой `main`), скрипты — scratchpad `lot-ffix/`.
@@ -476,7 +510,7 @@ DEV_PORT=4311 npm run dev                                             # витр
 
 ## Заглушки и `TODO`
 
-- `TODO(catalog)` — `lot/optional.ts`: `ChessFilter` берётся `import.meta.glob` — в `main` его ещё нет, тулбар T09 до влития catalog — без кнопки «Фильтры» (без JS она скрыта и так); после влития подхватится без правок (проверено в спайке c).
+- ~~`TODO(catalog)` — `lot/optional.ts`~~ снята в интеграции r1: `ChessFilter` в `main`, `ChessPage` импортирует его прямо, `optional.ts` удалён.
 - ~~`TODO(content)` — `LotFaq.astro`~~ — снято в r2: `LotFaq` — обёртка над `<Faq>` content (Dp T08 строкой под ним).
 - `TODO(core)` — `PlanCard.astro` (`PlanCardProps.priority`), `HmStatic.astro` (`<HorizonMeter reveal={false}>`): D138 принят, в `main` ещё нет.
 - ~~`TODO(complex)` — `LotFinish.astro`~~ — снято в r3: B04 — своя строка по стадии (`finishText`), секция `finish` — T03.
@@ -566,3 +600,5 @@ DEV_PORT=4311 npm run dev                                             # витр
 - accept 2026-11-25 21:41 · `3c57960` · verify --zone lot: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-26 00:05 · `07df17c` · verify --zone lot: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-26 10:51 · `0ed811b` · verify --zone lot: ❌ красный (dist-report/verify.md)
