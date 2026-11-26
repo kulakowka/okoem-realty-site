@@ -375,7 +375,17 @@ export const Building = z
   .strict();
 const Stack = z.string().regex(/^(?:[LT]\d{2}[TRBL]+)(?: [LT]\d{2}[TRBL]+)*$/); // 'L04TL L03T …', pos = порядок
 export const FloorTemplate = z
-  .object({ id: id(), first: Stack, typ: Stack, sb: Stack.optional(), top: Stack, roof: Stack.optional() })
+  .object({
+    id: id(),
+    first: Stack,
+    typ: Stack,
+    sb: Stack.optional(),
+    top: Stack,
+    roof: Stack.optional(),
+    // раскладка, по которой шли продажи (D137 п. 5): исправили угол окон планировки — вид и цена новые, а статусы
+    // (score 10 §10.10 п. 4) — по прежней раскладке: номера, URL и квоты статусов те же; планировки по pos — те же
+    statusAs: z.object({ first: Stack, typ: Stack, sb: Stack, top: Stack, roof: Stack }).partial().strict().optional(),
+  })
   .strict();
 export const FloorPlan = z
   .object({
@@ -548,6 +558,7 @@ export const DocFiles = z
   .object({
     version: z.literal(2),
     epoch: isoDate(),
+    browser: z.string().min(1).optional(), // «chrome 158.0.8127.38» — чем отрисованы (ключ кеша make-pdf)
     files: z.record(
       id(),
       z
@@ -835,6 +846,8 @@ export const GenplanFile = z
     green: z.array(z.array(XY)).optional(),
     entrances: z.array(XY).optional(),
     labels: z.array(z.object({ text: text(), xy: XY }).strict()).optional(),
+    // постройки без продажи (флигель с бассейном СЛ): контур и подпись (D138, D141 п. 4)
+    structures: z.array(z.object({ text: text(), poly: z.array(XY).min(3) }).strict()).optional(),
   })
   .strict();
 export const LocationFile = z
@@ -1047,7 +1060,8 @@ export interface BuildingView {
   finish: FinishId;
   /** Шахматка корпуса, если опубликована (D44): корпус 1 — `shahmatka/`, n ≥ 2 — `shahmatka/k{n}/` */
   chess: string | null;
-  /** Файл генплана с подсветкой корпуса `/plans/genplan-{zhk}-k{n}.svg`; у блоков ТХ — null */
+  /** Файл генплана с подсветкой: корпус — `/plans/genplan-{zhk}-k{n}.svg`, блок ТХ — `…-t{n}.svg` (D141 п. 4); есть ли
+   *  файл — `hasGenplanFile()` plans */
   genplanFile: string | null;
 }
 

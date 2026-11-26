@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, LAYOUTS } from '../../../data/catalog.config.ts';
-import { dateText } from '../../../lib/format.ts';
+import { dateLegal } from '../../../lib/format.ts';
 import { ANCHOR, legendAt } from '../../../lib/legend.ts';
 import { feedDescription, lotStats, lotView, lotsOf, planView, quarterEnd, zhkView } from '../../../lib/catalog/indexes.ts';
 import { finishLabel, loadCatalog, type Catalog } from '../../../lib/catalog/load.ts';
@@ -324,7 +324,7 @@ describe('YML «Квартиры в ЖК»: структура и данные',
     expect(cat.company.legal.name).not.toBe(cat.company.brand);
   });
   it('дата цен в описании — ровно один раз: у строящихся в концовке D92, у сданных — в фактах (ревью data r3)', () => {
-    const date = dateText(cat.asOf).replace(/[\u00a0\u202f]/g, ' ');
+    const date = dateLegal(cat.asOf).replace(/[\u00a0\u202f]/g, ' '); // «1 ноября 2026 года» (D135)
     const times = (s: string) => s.split(date).length - 1;
     expect(offersYml.filter((o) => times(t(o, 'description')!) !== 1).map((o) => o.attrs.id)).toEqual([]);
     // концовка с датой — у ЖК, где не все очереди сданы; факты тогда без «на {asOf}»

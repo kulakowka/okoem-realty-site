@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { FORMS, plural, pluralForm } from '../plural.ts';
-import { NBSP, NDASH, dateShort, dateText, formatNumber, fromMln, hoursText, quarterText } from '../format.ts';
+import { NBSP, NDASH, dateLegal, dateShort, dateText, formatNumber, fromMln, hoursText, quarterText } from '../format.ts';
 import { expand } from '../legend.ts';
 import { TIP, url, type Tip } from '../routes.ts';
 import {
@@ -195,17 +195,19 @@ export function lotStats(set: readonly Unit[], cat: Catalog = getCatalog()): Lot
 export const fromLabel = (min: number) => fromMln(min);
 
 /**
- * Похожие (B20 на T08, 20 §20.10; D90 п. 3 — 4 карточки): свободные лоты, внутри ступени ближе по цене — раньше.
- * Ступени по букве B20 — без условия вида (квартира / ТХ), его в B20 нет: 0 — тот же ЖК, ± 15 % площади, ± 20 % цены
- * (10 §10.26); 1 — «< 4 — добор тем же roomsLegal из других ЖК» (студия — к студиям), без пределов цены и стадии:
- * карточки строящихся на странице сданного законны (`[built]` их не считает, 70 §70.3.6). Сверх буквы, если и так
- * меньше n: 2 — прочие своего ЖК.
+ * Похожие (B20 на T08, 20 §20.10; D90 п. 3 — 4 карточки; D137 п. 3): свободные лоты того же вида (квартира ↔ квартира,
+ * ТХ ↔ ТХ) во всех ступенях, внутри ступени ближе по цене — раньше. 0 — тот же ЖК, ± 15 % площади, ± 20 % цены
+ * (10 §10.26); 1 — другие ЖК, тот же `roomsLegal` (студия — к студиям; у ТХ — любой), цена ± 35 %. Меньше n — сколько
+ * нашлось, 0 — блока нет. Карточки строящихся на странице сданного допустимы со своей Dz (D137 п. 3, 70 §70.3.6)
  */
 export function similar(lot: Unit, n = 8, cat: Catalog = getCatalog()): Unit[] {
-  const SKIP = 3;
+  const SKIP = 2;
+  // ± pct % без деления: цена в рублях — целое, граница включительно точно (1,35 × p / p − 1 > 0,35 в double)
+  const within = (x: number, base: number, pct: number) => Math.abs(x - base) * 100 <= pct * base;
   const tier = (u: Unit): number => {
-    if (u.projectId !== lot.projectId) return u.roomsLegal === lot.roomsLegal ? 1 : SKIP;
-    return Math.abs(u.area / lot.area - 1) <= 0.15 && Math.abs(u.price / lot.price - 1) <= 0.2 ? 0 : 2;
+    if (u.kind !== lot.kind) return SKIP;
+    if (u.projectId === lot.projectId) return within(u.area, lot.area, 15) && within(u.price, lot.price, 20) ? 0 : SKIP;
+    return (lot.kind === 'townhouse' || u.roomsLegal === lot.roomsLegal) && within(u.price, lot.price, 35) ? 1 : SKIP;
   };
   return lotsOf({}, cat)
     .filter((u) => u.id !== lot.id)
@@ -249,25 +251,23 @@ export interface QuizBuckets {
 export const quizRound = (v: number) => (v <= 30e6 ? Math.round(v / 1e6) * 1e6 : Math.round(v / 5e6) * 5e6);
 
 /**
- * Корзины бюджета квиза по ценам (80 §80.10.2): чистая функция — те же правила для любого набора цен. Границы —
- * P20…P80 (nearest-rank, `quizRound`) ∪ {50, 80, 120} млн по возрастанию, без > максимума и < 1,15 × предыдущей.
- * Сверх буквы: граница ≤ минимума выпадает (корзина под ней пуста — тест 80 «в не-VIP ≥ 3»); `vipFrom` — тоже граница
- * и при < 1,15 × уступает не она, а предыдущий квантиль: VIP по D52 — «бюджет ≥ vipThreshold», корзина [75; 120)
- * увела бы лоты 80–120 млн из VIP-ветки.
+ * Корзины бюджета квиза по ценам (80 §80.10.2, D137 п. 4): чистая функция — те же правила для любого набора цен.
+ * Границы — P20…P80 (nearest-rank, `quizRound`) ∪ {50, 80, 120} млн; граница ≤ минимума цены и > максимума выпадает.
+ * Ближе 1,15 × к соседней — выпадает менее важная: `vipThreshold` — граница всегда (D52: VIP — «бюджет ≥ порога»),
+ * {50, 80, 120} важнее квантилей, из двух квантилей остаётся нижний.
  */
 export function bucketsOf(prices: readonly number[], vipFrom: number): QuizBuckets {
   const s = [...prices].sort((a, b) => a - b);
   const [min, max] = [s[0], s.at(-1)];
   if (min === undefined || max === undefined) return { edges: [], buckets: [], vip: -1, vipFrom };
   const rank = (p: number) => s[Math.max(0, Math.ceil(p * s.length) - 1)] ?? max; // nearest-rank
-  const raw = [...new Set([...[0.2, 0.4, 0.6, 0.8].map((p) => quizRound(rank(p))), 50e6, 80e6, 120e6, vipFrom])].sort((a, b) => a - b);
+  const quantiles = [0.2, 0.4, 0.6, 0.8].map((p) => quizRound(rank(p))).sort((a, b) => a - b);
   const edges: number[] = [];
-  for (const e of raw) {
-    if (e <= min || e > max) continue;
-    const prev = edges.at(-1);
-    if (prev === undefined || e >= 1.15 * prev) edges.push(e);
-    else if (e === vipFrom) edges[edges.length - 1] = e; // prev ≥ 1,15 × того, что перед ним, — e тем более
-  }
+  // по важности: порог VIP → {50, 80, 120} → квантили по возрастанию; берётся, если в пределах цен и не ближе 1,15 ×
+  // к уже взятой (ни снизу, ни сверху)
+  for (const e of [vipFrom, 50e6, 80e6, 120e6, ...quantiles])
+    if (e > min && e <= max && !edges.includes(e) && edges.every((x) => (x < e ? e >= 1.15 * x : x >= 1.15 * e))) edges.push(e);
+  edges.sort((a, b) => a - b);
   const buckets = [0, ...edges].map((lo, i): [number, number | null] => [lo, edges[i] ?? null]);
   return { edges, buckets, vip: buckets.findIndex(([lo]) => lo >= vipFrom), vipFrom };
 }
@@ -291,7 +291,7 @@ export function quizIssues(q: QuizBuckets, prices: readonly number[]): string[] 
 }
 
 /**
- * Корзины квиза по свободным лотам (P20…P80, {50, 80, 120} млн, 80 §80.10.2); VIP — от `vipThreshold`. Нарушение
+ * Корзины квиза по свободным лотам (P20…P80, {50, 80, 120} млн, 80 §80.10.2, D137 п. 4); VIP — от `vipThreshold`. Нарушение
  * самопроверки — исключение: prebuild (`client.mjs`) и SSR квиза падают, а не показывают пустую корзину
  */
 export function quizBuckets(cat: Catalog = getCatalog()): QuizBuckets {
@@ -404,35 +404,50 @@ export const plainText = (s: string) =>
 /** «1 ноября 2026 года» — `{x:text}` 70 §70.0: образцы документов и токены юр. текстов */
 export const dateLong = (iso: string) => tokenText({ kind: 'date', value: iso }, 'text');
 
+/** Манифест кадров media (§7.3 А5): `{id: {zhk, ai, …}}` — data читает только признак ИИ */
+export const MEDIA_MANIFEST = join(DATA_DIR, 'media-manifest.json');
+let aiMemo: { at: string; mtime: number; v: ReadonlySet<string> } | undefined;
+/** ЖК, у которых есть кадры `ai: true` (рендеры, ИИ-визуализации) — по манифесту media; нет файла — пусто */
+export function aiZhks(at = MEDIA_MANIFEST): ReadonlySet<string> {
+  const mtime = existsSync(at) ? statSync(at).mtimeMs : -1;
+  if (aiMemo?.at !== at || aiMemo.mtime !== mtime) {
+    const frames = mtime < 0 ? {} : (JSON.parse(readFileSync(at, 'utf8')) as Record<string, { zhk?: string | null; ai?: boolean }>);
+    const v = new Set(Object.values(frames).flatMap((f) => (f.ai && f.zhk ? [f.zhk] : [])));
+    aiMemo = { at, mtime, v };
+  }
+  return aiMemo.v;
+}
+
 /**
  * Концовка описаний фидов, групп и строки ЖК в llms.txt (D92, 10 §10.25, ч. 7 ст. 28) — `feeds-assert` сверяет
- * побуквенно. Текст — D92 буквально: строящиеся — «… Цена на {asOf}, не оферта.», сданные — «… Дом введён в
- * эксплуатацию {date}.»; дата — как в Dz на сайте (`disclaimer.ts`: «20 декабря 2022»). № РВЭ и «года» из 70 §70.3.3 В
- * сюда не идут: +186 байт концовок вытесняют пояснения из llms.txt (≤ 4 КБ, 50 §50.11) — решение за ядром.
+ * побуквенно. Строящиеся — «Застройщик — … Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на
+ * {asOf}, не оферта.», сданные — «Продавец — … Дом введён в эксплуатацию {date}.» и, если у ЖК есть ИИ-кадры (`ai: true`,
+ * D137 п. 7), «Изображения — визуализация.». Даты — `{x:text}` с «года» (D135, `dateLegal`; llms.txt ≤ 8 КБ, D140).
  * Простой текст: обычные пробелы (plainText).
  */
-export function feedDescription(target: Unit | ProjectId, o: { demo?: boolean } = {}, cat: Catalog = getCatalog()): string {
-  return plainText(feedTail(target, o.demo ?? true, cat));
+export function feedDescription(target: Unit | ProjectId, o: { demo?: boolean; ai?: boolean } = {}, cat: Catalog = getCatalog()): string {
+  const zhk = typeof target === 'string' ? target : target.projectId;
+  return plainText(feedTail(target, o.demo ?? true, o.ai ?? aiZhks().has(zhk), cat));
 }
 const tailQueues = (target: Unit | ProjectId, cat: Catalog) =>
   typeof target === 'string' ? queuesOf(target, cat) : [getQueueLegal(target.phaseId, cat)];
 /** Концовка feedDescription() с датой цен «Цена на {asOf}» — у строящихся; у сданных (все очереди built) — без даты */
 export const feedTailDated = (target: Unit | ProjectId, cat: Catalog = getCatalog()) =>
   !tailQueues(target, cat).every((q) => q.saleState === 'built');
-function feedTail(target: Unit | ProjectId, demoOn: boolean, cat: Catalog): string {
+function feedTail(target: Unit | ProjectId, demoOn: boolean, ai: boolean, cat: Catalog): string {
   const queues = tailQueues(target, cat);
   const built = queues.filter((q) => q.saleState === 'built');
   const demo = demoOn ? ' Демо-проект: компания вымышленная.' : '';
   const first = need(queues[0], 'очередей');
   if (!feedTailDated(target, cat)) {
-    const date = (q: QueueLegal) => dateText(need(q.rve, `РВЭ ${q.id}`).date);
+    const date = (q: QueueLegal) => dateLegal(need(q.rve, `РВЭ ${q.id}`).date);
     const when =
       built.length === 1
         ? `Дом введён в эксплуатацию ${date(built[0]!)}.`
         : `Дома введены в эксплуатацию: ${built.map((q) => `${q.n}-я очередь — ${date(q)}`).join('; ')}.`;
-    return `Продавец — ${first.developerName}. ${when}${demo}`;
+    return `Продавец — ${first.developerName}. ${when}${ai ? ' Изображения — визуализация.' : ''}${demo}`;
   }
-  return `Застройщик — ${first.developerName}. Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на ${dateText(cat.asOf)}, не оферта.${demo}`;
+  return `Застройщик — ${first.developerName}. Проектная декларация — на наш.дом.рф. Изображения — визуализация. Цена на ${dateLegal(cat.asOf)}, не оферта.${demo}`;
 }
 
 // ── Факты (D100, 50 §50.13) ──
@@ -770,7 +785,8 @@ export function buildingView(id: string, cat: Catalog = getCatalog()): BuildingV
     builtDate: ph.saleState === 'built' ? (ph.rve?.date ?? null) : null,
     finish: p.finish.base,
     chess,
-    genplanFile: b.kind === 'house' ? `/plans/genplan-${p.id}-k${b.n}.svg` : null,
+    // файл генплана с подсветкой корпуса (k) или блока ТХ (t) — D141 п. 4, §7.3 З; есть ли он — решает plans
+    genplanFile: `/plans/genplan-${p.id}-${b.kind === 'house' ? 'k' : 't'}${b.n}.svg`,
   };
 }
 /** Корпуса и блоки ТХ ЖК на сайте (без concept), по порядку */

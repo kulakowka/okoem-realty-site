@@ -6,7 +6,8 @@ import { ANCHOR, legendAt } from '../legend.ts';
 import { isUnit, loadCatalog, type Catalog, type CatalogLot, type PhaseInfo, type Unit } from './load.ts';
 import { LEGEND, invariants, priceSub } from './schema.ts';
 import { legendSync } from './indexes.ts';
-import { Company, type Project, type ProjectId } from '../../types/catalog.ts';
+import { Company, FloorTemplate, GenplanFile, type Project, type ProjectId } from '../../types/catalog.ts';
+import { readFileSync } from 'node:fs';
 import { company as companyRaw } from '../../data/company.ts';
 
 const cat = loadCatalog(legendAt(ANCHOR));
@@ -272,5 +273,28 @@ describe('Company.salesOffices[].geo — координаты офиса (prod, 
     ['строка вместо числа', { lat: '55.75', lng: 37.62 }, false],
   ] as const)('%s', (_, geo, ok) => {
     expect(parse(geo).success).toBe(ok);
+  });
+});
+
+describe('contracts-v1.1 (D138): GenplanFile.structures и FloorTemplate.statusAs — аддитивно, .strict()', () => {
+  const sl = JSON.parse(readFileSync(new URL('../../data/genplan/sl.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+  const poly = [
+    [10, 10],
+    [40, 10],
+    [40, 25],
+  ];
+  it('structures?: {text, poly ≥ 3}[] — флигель СЛ (D141 п. 4); без поля файлы plans — как прежде', () => {
+    expect(GenplanFile.safeParse(sl).success).toBe(true);
+    expect(GenplanFile.safeParse({ ...sl, structures: [{ text: 'Флигель с бассейном', poly }] }).success).toBe(true);
+    expect(GenplanFile.safeParse({ ...sl, structures: [{ text: 'Флигель', poly: poly.slice(0, 2) }] }).success).toBe(false);
+    expect(GenplanFile.safeParse({ ...sl, structures: [{ text: 'Флигель', poly, label: [0, 0] }] }).success).toBe(false);
+    expect(GenplanFile.safeParse({ ...sl, structures: [{ poly }] }).success).toBe(false);
+  });
+  it('statusAs?: раскладка продаж по видам этажей (D137 п. 5); лишний ключ и кривая строка — ошибка', () => {
+    const t = { id: 'x', first: 'L10T', typ: 'L06BL', top: 'L16T' };
+    expect(FloorTemplate.safeParse(t).success).toBe(true);
+    expect(FloorTemplate.safeParse({ ...t, statusAs: { typ: 'L06TR' } }).success).toBe(true);
+    expect(FloorTemplate.safeParse({ ...t, statusAs: { mid: 'L06TR' } }).success).toBe(false);
+    expect(FloorTemplate.safeParse({ ...t, statusAs: { typ: 'L06 TR' } }).success).toBe(false);
   });
 });
