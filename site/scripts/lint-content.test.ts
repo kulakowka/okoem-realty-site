@@ -298,9 +298,33 @@ describe('lint-content: файлы сборки', () => {
   });
 });
 
+describe('pdf-check: без poppler', () => {
+  it('PDF в сборке без pdftotext/pdfinfo — ✗ [pdf-tools]; PDF нет — тихо', async () => {
+    const dist = mkdtempSync(join(tmpdir(), 'pdf-'));
+    const empty = mkdtempSync(join(tmpdir(), 'pdf-'));
+    copyFileSync(join(FIX, 'ok.pdf'), join(dist, 'ok.pdf'));
+    try {
+      const no = await runPdf({ dist, mode: 'open' }, [], { tools: false });
+      const tools = (x: { errors: string[] }) => x.errors.filter((e) => e.startsWith('[pdf-tools]'));
+      expect(tools(no)).toEqual(['[pdf-tools] /: нет pdftotext/pdfinfo (brew install poppler) — PDF не проверены']);
+      expect(tools(await runPdf({ dist: empty, mode: 'open' }, [], { tools: false }))).toEqual([]);
+    } finally {
+      for (const d of [dist, empty]) rmSync(d, { recursive: true, force: true });
+    }
+  });
+});
+
 describe.skipIf(!hasPdfTools())('pdf-check: файлы (poppler)', () => {
   const dirs: string[] = [];
   afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+  it('[review] в тексте PDF — предупреждение, не ошибка (как на страницах)', async () => {
+    const dist = mkdtempSync(join(tmpdir(), 'pdf-'));
+    dirs.push(dist);
+    copyFileSync(join(FIX, 'review.pdf'), join(dist, 'review.pdf'));
+    const res = await runPdf({ dist, mode: 'open' });
+    expect(res.warnings).toContain('[review] /review.pdf: стр. 1: «Таунхаус» — на проверку юристу (D37)');
+    expect(res.errors.filter((e: string) => e.startsWith('[review]'))).toEqual([]);
+  });
   it('pdftotext: страницы по \\f; pdfinfo: Title; /Lang из каталога', () => {
     const pages = pdfPages(join(FIX, 'ok.pdf'))!;
     expect(pages).toHaveLength(2);

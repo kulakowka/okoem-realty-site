@@ -184,8 +184,11 @@ export function loadDocuments(dir = SITE_DIR) {
   }));
 }
 
-/** Гейт: все PDF сборки + сверка с documents.json рабочей копии ctx.root */
-export async function run(ctx, only = []) {
+/**
+ * Гейт: все PDF сборки + сверка с documents.json рабочей копии ctx.root
+ * @param {{ tools?: boolean }} [o] — есть ли poppler (по умолчанию — hasPdfTools(); тест подставляет «нет»)
+ */
+export async function run(ctx, only = [], o = {}) {
   const r = new Report(only);
   const root = ctx.root ?? SITE_DIR;
   const files = walkDist(ctx.dist).filter((f) => f.endsWith('.pdf'));
@@ -197,7 +200,7 @@ export async function run(ctx, only = []) {
       if (delivered) r.add('pdf-docs', d.file, 'documents.json: файла нет в сборке');
       else r.warn('pdf-docs', d.file, 'data ещё не сдала PDF (scripts/docs/make-pdf.mjs)');
     }
-  if (!hasPdfTools()) {
+  if (!(o.tools ?? hasPdfTools())) {
     if (files.length) r.add('pdf-tools', '/', 'нет pdftotext/pdfinfo (brew install poppler) — PDF не проверены');
     return { pdfs: files.length, errors: r.errors, warnings: r.warnings };
   }

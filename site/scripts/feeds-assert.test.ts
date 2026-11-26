@@ -768,6 +768,10 @@ describe('feeds-assert: ревью r2 — значения строк YML, пр�
     expect(one((f) => inYml(f, w.id, `${w.areaNominal} м² в ЖК`, `${w.areaNominal! + 2} м² в ЖК`))).toEqual([
       `[price-sync] ${Y}: name «Планировка, ${w.areaNominal! + 2} м² в ЖК «${w.zhkName}»» без «${w.areaNominal} м²»`,
     ]);
+    // name строки — «… в ЖК «{Z}»» (50 §50.10): площадь на месте, хвост — без «ЖК»
+    expect(one((f) => inYml(f, w.id, `м² в ЖК «${w.zhkName}»`, `м² в «${w.zhkName}»`))).toEqual([
+      `[yml] ${Y}: name «Планировка, ${w.areaNominal} м² в «${w.zhkName}»» не кончается «в ЖК «${w.zhkName}»»`,
+    ]);
     const th = exp.yml.find((x) => x.kind === 'plan' && x.townhouse)!;
     expect(one((f) => inYml(f, th.id, `<param name="Этажи">1–${th.levels}`, '<param name="Этажи">1'))).toEqual([
       `[price-sync] /feeds/yml-realty.xml#${th.id}: param «Этажи» = «1» ≠ 1–${th.levels} (этажи, занятые свободными лотами)`,

@@ -34,7 +34,7 @@ import {
 import { jpeg } from '../seo/fixtures/mini-site.mjs';
 import { AI_SOURCE, digitalSourceType, expectations, run as runIptc, xmpOf } from './qa/iptc-check.mjs';
 import { pdfLang, pdfString } from './qa/pdf-check.mjs';
-import { compare, inlineScripts, probeUrls, scanJs } from './qa/storage-check.mjs';
+import { compare, inlineScripts, probeUrls, run as runStorage, scanJs } from './qa/storage-check.mjs';
 import { Report, baseContext, find, findAll, parseHtml, parsePage } from './seo-assert.mjs';
 
 type Pub = { path: string; t: string; ix: string; canonical: string; ctx: Record<string, string> };
@@ -1388,6 +1388,19 @@ const REG = [
 ];
 
 describe('storage-check', () => {
+  it('run: нет реестра STORAGE (src/lib/storage.ts) — △ с ключами JS; есть — сверка', async () => {
+    const dist = mkdtempSync(join(tmpdir(), 'st-'));
+    const root = mkdtempSync(join(tmpdir(), 'st-root-'));
+    try {
+      mkdirSync(join(dist, '_astro'), { recursive: true });
+      writeFileSync(join(dist, '_astro/a.js'), 'localStorage.setItem("fav.v1","[]")');
+      const r = await runStorage({ dist, root });
+      expect(r.errors).toEqual([]);
+      expect(r.warnings).toEqual(['[storage-registry] src/lib/storage.ts: convert ещё не сдала реестр STORAGE; ключей в JS: fav.v1']);
+    } finally {
+      for (const d of [dist, root]) rmSync(d, { recursive: true, force: true });
+    }
+  });
   it('инлайн-<script> страниц тоже читаются; JSON-LD, importmap и внешние — нет (r2)', () => {
     const html =
       '<script>localStorage.setItem("fav.v1","[]")</script><script type="application/ld+json">{"a":1}</script><script src="/x.js"></script><script type="module">sessionStorage.setItem("form:draft","1")</script>';
