@@ -89,7 +89,9 @@ const ranges = [
     {heading}
   </H>
   <Disclaimer kind="mortgage" part="head" disclosure={d} />
-  <p class="calc__nojs">Расчёт работает с JavaScript — ниже пример для значений по умолчанию.</p>
+  <p class="calc__nojs">
+    Чтобы считать свои значения, включите в браузере выполнение скриптов. Ниже показан пример для значений по умолчанию.
+  </p>
   <mortgage-calc class="calc__grid" data-load="intent" data-json={JSON.stringify({ ...cfg, price, prog } satisfies CalcIsland)}>
     <div class="calc__in">
       {progs.length === 1 && <input type="hidden" name={`${uid}prog`} value={prog} />}

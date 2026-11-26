@@ -66,7 +66,9 @@ const what = th ? 'таунхауса' : 'квартиры';
       {heading}
     </H>
     <Disclaimer kind="installment" part="head" disclosure={r.d} />
-    <p class="calc__nojs">Расчёт работает с JavaScript — ниже пример для значений по умолчанию.</p>
+    <p class="calc__nojs">
+      Чтобы считать свои значения, включите в браузере выполнение скриптов. Ниже показан пример для значений по умолчанию.
+    </p>
     <installment-calc class="calc__grid" data-load="intent" data-json={JSON.stringify(cfg)}>
       <div class="calc__in">
         {q.length > 1 && (
