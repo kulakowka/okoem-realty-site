@@ -89,7 +89,7 @@ const aside = !withOffice && Astro.slots.has('aside');
             data-place="final"
             data-ctx={JSON.stringify({ zhk: z.id, format: 'showroom' })}
           >
-            <Fragment set:html={BTN_HTML.showroom} />
+            <span set:html={BTN_HTML.showroom} />
           </button>
         )}
       </div>
