@@ -10,7 +10,7 @@ import Disclaimer from '~/components/ui/Disclaimer.astro';
 import CellPreview from './CellPreview.astro';
 import LotPara from '~/components/lot/LotPara.astro';
 import { chessPage } from './chess';
-import { ChessFilter } from '~/components/lot/optional';
+import ChessFilter from '~/components/catalog/ChessFilter.astro';
 import { genplanAlt, genplanSize, hasGenplanFile } from '~/lib/plan/genplan';
 import { ifPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
@@ -82,20 +82,16 @@ const LIST_FIRST = 12;
           <option value="area">Площадь в ячейке</option>
         </select>
       </label>
-      {ChessFilter && (
-        <button class="btn btn--secondary btn--s chess-tools__flt" type="button" aria-expanded="false" aria-controls="filters">
-          Фильтры<span class="chess-tools__n num"></span>
-        </button>
-      )}
+      <button class="btn btn--secondary btn--s chess-tools__flt" type="button" aria-expanded="false" aria-controls="filters">
+        Фильтры<span class="chess-tools__n num"></span>
+      </button>
       <a class="btn btn--tertiary btn--s" href="#spisok">
         Списком ↓
       </a>
     </div>
-    {ChessFilter && (
-      <div class="chess-flt" id="filters">
-        <ChessFilter zhk={zhk.id} korpus={korpus} />
-      </div>
-    )}
+    <div class="chess-flt" id="filters">
+      <ChessFilter zhk={zhk.id} korpus={korpus} />
+    </div>
     <ul class="chess-legend" role="list" aria-label="Обозначения">
       <li class="chess-legend__i chess-legend__i--free">Свободна</li>
       <li class="chess-legend__i chess-legend__i--reserved">Бронь</li>
