@@ -28,11 +28,17 @@ describe('inp: окно сценария и вердикт', () => {
     expect(windowInp(ev, 1000)).toBeNull();
     const frames = [
       { start: 10, duration: 200 },
-      { start: 105, duration: 60 }, // проверки Playwright до клика — не пересекают событие
+      { start: 105, duration: 60 }, // задачи CDP до касания — кончились до события
       { start: 150, duration: 38 },
     ];
     expect(windowLoaf(frames, 100)).toBe(60); // прокрутка: все кадры окна
     expect(windowLoaf(frames, 100, [{ id: 7, start: 170, duration: 20 }])).toBe(38);
+    // отложенный кадр ответа (перерисовка после popstate, +120 мс) — в счёт; до первого события — нет
+    expect(windowLoaf([...frames, { start: 300, duration: 57 }], 100, [{ id: 7, start: 170, duration: 20 }])).toBe(57);
+    // кадр позже хвоста ответа (событие кончилось на 190, хвост 500) — не ответ
+    expect(windowLoaf([...frames, { start: 700, duration: 80 }], 100, [{ id: 7, start: 170, duration: 20 }])).toBe(38);
+    // взаимодействия в окне нет — 0 (не кадры до него)
+    expect(windowLoaf(frames, 100, [{ id: 0, start: 170, duration: 20 }])).toBe(0);
   });
   it('пороги INP 100 и LoAF 50 — по медиане прогонов', () => {
     expect(

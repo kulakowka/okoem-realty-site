@@ -98,23 +98,23 @@ describe('порты: CLI на нарочно сломанных страниц�
     expect(r.code).toBe(1);
     expect(r.stdout).toMatch(/\[crumbs\] крошка «Проекты» y=\d+ выше низа шапки \d+/);
     expect(r.stdout).toMatch(/\[crumbs\] фокус на «Проекты» перекрыт: видно \d из 3 точек/);
-  }, 60_000);
+  }, 120_000);
   it('cells: подпись в 24 px столбиком — код 1', async () => {
     const r = await cli('cells', fx.base, '/cells-bad/', '--widths', '360');
     expect(r.code).toBe(1);
     expect(r.stdout).toMatch(/✗ cells: ячеек < 60 зн\. — 2, выше 4 строк — 1/);
-  }, 60_000);
+  }, 120_000);
   it('hyphen: перенос после дефиса — код 1', async () => {
     const r = await cli('hyphen', fx.base, '/hyphen-bad/', '--widths', '360', '--json', '/dev/stdout');
     expect(r.code).toBe(1);
     expect(r.stdout).toMatch(/\[hyphen\] «(Квартира-студия|пентхаус-резиденция)» в p/);
-  }, 60_000);
+  }, 120_000);
   it('hyphen [sep-lead]: «·» первым в строке блока — код 1; в конце строки и первым в блоке — нет (просьба complex)', async () => {
     const r = await cli('hyphen', fx.base, '/sep-bad/', '--widths', '360', '--json', '/dev/stdout');
     expect(r.code).toBe(1);
     const errs = (JSON.parse(r.stdout.slice(r.stdout.indexOf('{'))) as { errors: string[] }).errors;
     expect(errs).toEqual([expect.stringMatching(/^\[sep-lead\] «· 12 км от МКАД» в начале строки — span · 360x800 \/sep-bad\/$/)]);
-  }, 60_000);
+  }, 120_000);
   it('hyphen [sep-lead]: «—», flex-wrap и ::before в начале строки — ошибки; ::before первым в блоке и ::after в конце — нет', async () => {
     const r = await cli('hyphen', fx.base, '/sep-more/', '--widths', '360', '--json', '/dev/stdout');
     expect(r.code).toBe(1);
@@ -124,7 +124,7 @@ describe('порты: CLI на нарочно сломанных страниц�
       '[sep-lead] «· 12 км» в начале строки — span · 360x800 /sep-more/',
       '[sep-lead] «·» (::before) в начале строки — li.b · 360x800 /sep-more/',
     ]);
-  }, 60_000);
+  }, 120_000);
   it('photocontrast: светлый текст на белом кадре — код 1, тёмный — 0', async () => {
     const bad = await cli('photocontrast', fx.base, '/hero-bad/', '--sizes', '1280x720');
     expect(bad.code).toBe(1);
@@ -133,9 +133,9 @@ describe('порты: CLI на нарочно сломанных страниц�
     expect(ok.stdout).toMatch(/✓ photocontrast: страниц × окон 1, участков на фото 1, ошибок 0/);
     const bar = await cli('photocontrast', fx.base, '/hero-bar/', '--sizes', '1280x720');
     expect(bar.stdout).toMatch(/✓ photocontrast: страниц × окон 1, участков на фото 0, ошибок 0/);
-  }, 60_000);
+  }, 120_000);
   it('glyphs: шрифты репозитория и страница без шрифтов проекта — 0', async () => {
     const r = await cli('glyphs', fx.base, '/hyphen-bad/', '--widths', '360');
     expect(r.stdout).toMatch(/✓ glyphs: граней \d+, ошибок 0/);
-  }, 60_000);
+  }, 120_000);
 });

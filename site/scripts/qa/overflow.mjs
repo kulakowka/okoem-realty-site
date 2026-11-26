@@ -16,13 +16,15 @@
 //      разорванные между строками без дефиса (overflow-wrap: break-word в узкой колонке; ревью complex r1 и content r1
 //      design — 1024 и 1280). Вычисленный hyphens: auto — перенос браузера с дефисом, которого нет в тексте: не разрыв.
 //   4. --dialogs (только URL эталонов templates.json): открытые шторки #filters, #lead, #menu, #napisat — первой видимой
-//      кнопкой команды; `dialog[open]` в окне, scrollWidth ≤ clientWidth у него и у .sheet__body (ревью catalog r1 design).
+//      кнопкой команды не из уходящего бара (D143), открытие ждём ≤ 3 с (qa/reach.mjs); `dialog[open]` в окне,
+//      scrollWidth ≤ clientWidth у него и у .sheet__body (ревью catalog r1 design).
 //      Кнопка есть, а шторка не открылась — нарушение (у pending verify делает его предупреждением).
 // Плюс ошибки консоли, pageerror и ответы ≥ 400 (в вывод; гейт — [no-console] e2e и LH).
 // --jobs — страниц параллельно (по умолчанию 4: машина общая). --json <file> — итог для verify:
 // {checked, failed, bad: [{w, url, problems[], warns[], errs[]}]} — warns: [clip].
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { launch, seed } from './cli.mjs';
+import { firstReachable, settleBar, waitOpen } from './reach.mjs';
 import { loadTemplates } from './templates.mjs';
 
 const args = process.argv.slice(2);
@@ -193,15 +195,19 @@ async function check(/** @type {number} */ w, /** @type {string} */ u) {
     const sheets = [];
     if (dialogs && tpl)
       for (const id of SHEETS) {
-        const btn = page
+        const all = page
           .locator(`[commandfor="${id}"]:is([command="show-modal"], [command="show-popover"], :not([command]))`)
           .filter({ visible: true });
-        if (!(await btn.count())) continue;
-        await btn
-          .first()
-          .click({ timeout: 3_000 })
-          .catch(() => {});
-        await page.waitForTimeout(400); // въезд шторки и вставка формы оболочкой
+        if (!(await all.count())) continue;
+        // наверх (прошлая шторка могла открыться кнопкой футера: шапка /zhk/** внизу не возвращается) и первая видимая
+        // кнопка не из уходящего бара (D143: visibility с задержкой; интеграция r1 — 35 ложных «не открылась»)
+        await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+        await settleBar(page);
+        const btn = await firstReachable(all);
+        if (!btn) continue;
+        await btn.click({ timeout: 3_000 }).catch(() => {});
+        // открытие ≤ 3 с и конец въезда, а не фиксированные 400 мс (под нагрузкой не хватало — ревью lot final spec)
+        await waitOpen(page, id);
         const p = await page.evaluate(sheetProbe, id);
         // кнопка есть, а шторка закрыта — не тихий пропуск (ревью qa r1 P1-12)
         if (!p) sheets.push(`#${id}: видимая кнопка команды есть, шторка не открылась`);

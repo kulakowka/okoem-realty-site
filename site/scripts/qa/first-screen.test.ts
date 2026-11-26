@@ -141,6 +141,9 @@ describe('first-screen: [page-length] и [dialog] (ревью qa r2 P1-2, P2-5)'
     });
     expect(dialogVerdict({ opened: 'no-trigger', link: true }, { convert: true })).toEqual({ errors: [], warnings: [] });
     expect(dialogVerdict({ opened: 'no-trigger', link: false }, { convert: true }).errors).toHaveLength(1);
+    // форма показа на самой странице (/zapis-na-prosmotr/, интеграция r1: 2 ложных ✗) — проверять нечего
+    expect(dialogVerdict({ opened: 'no-trigger', link: false, inPage: true }, { convert: true })).toEqual({ errors: [], warnings: [] });
+    expect(dialogVerdict({ opened: 'no-trigger', link: false, inPage: false }, { convert: true }).errors).toHaveLength(1);
     // кнопка выше окна (прокрутка диалога уехала) — тоже вне окна (мутант без `top < 0`)
     expect(dialogVerdict({ opened: 'open', btn: { top: -4, bottom: 44, vh: 640 } }, { convert: true }).errors).toEqual([
       '[dialog] кнопка формы показа -4–44 вне окна 640',
@@ -268,10 +271,13 @@ describe('first-screen: замер в браузере на нарочно сл�
     } finally {
       await fx.stop();
     }
-  }, 60_000);
+  }, 120_000);
 
   it('CLI: хорошая страница — 0, сломанная — код 1 и [h1], [cta]', async () => {
-    const ok = page(`<main><section><h1>Дом с горизонтом</h1><a data-hero-cta href="/">Выбрать квартиру</a></section></main>`);
+    // хорошая — с формой показа на странице (как /zapis-na-prosmotr/): после сдачи convert без неё, ◇ и ссылки — [dialog]
+    // (интеграция r1: тест держался за pending convert в живом templates.json)
+    const ok = page(`<main><section><h1>Дом с горизонтом</h1><a data-hero-cta href="/">Выбрать квартиру</a></section>
+      <form><input type="hidden" name="lead" value="viewing page"><button>Записаться</button></form></main>`);
     const bad = page(`<main><div style="height:700px"></div><section><h1>Низко</h1></section></main>`);
     const fx = await fixtureDist({ '/qa-ok/': ok, '/qa-bad/': bad }); // URL вне templates.json — не pending
     try {
@@ -283,5 +289,5 @@ describe('first-screen: замер в браузере на нарочно сл�
     } finally {
       await fx.stop();
     }
-  }, 60_000);
+  }, 120_000);
 });

@@ -25,15 +25,32 @@ export async function openQuiz(page: Page, key?: string): Promise<Locator> {
   return q;
 }
 
-export const RESULT = /Подобрали|Подходящих квартир сейчас нет|Точных совпадений нет|Не получилось подобрать/;
+export const RESULT = /Подобрали|Подходящих\sквартир\sсейчас\sнет|Точных\sсовпадений\sнет|Не\sполучилось\sподобрать/;
 /** Видимый экран результата (скрытые статусы с тем же текстом — не в счёт) */
 export const result = (q: Locator) => q.getByText(RESULT).filter({ visible: true }).first();
 
-/** «Шаг N из M» или '' (результат) */
-export const stepNo = async (q: Locator) => (await q.innerText()).match(/Шаг \d+ из \d+/)?.[0] ?? '';
+/**
+ * «Шаг N из M» или '' (результат). Типограф ставит NBSP («из\u00a06», интеграция r1) — в регулярках `\s`, итог
+ * нормализован к обычным пробелам: сравнения `startsWith('Шаг 3 из')` от него не зависят
+ */
+export const stepNo = async (q: Locator) => (await q.innerText()).match(/Шаг\s\d+\sиз\s\d+/)?.[0].replace(/\s/g, ' ') ?? '';
+
+/**
+ * Экран шага: номер и вопросы видимых групп. Шаг 3а (`pay=family` → дети и «младше 7», 80 §80.10.2) идёт под тем же
+ * «Шаг 3 из 6» — смену экрана видно только по вопросам (интеграция r1: проход стоял 12 с на 3а)
+ */
+const screenOf = async (q: Locator) =>
+  `${await stepNo(q)}|${(
+    await q.evaluate((root) =>
+      [...root.querySelectorAll('fieldset')]
+        .filter((fs) => fs.checkVisibility())
+        .map((fs) => fs.querySelector(':scope > legend')?.textContent?.trim() ?? '')
+        .join('·'),
+    )
+  ).replace(/\s+/g, ' ')}`;
 
 /** Ответы с запасом (≥ 6 лотов в подборе): спальни и срок — «не важно», бюджет 25–50 млн */
-export const WIDE = { спален: /Пока не знаю/, бюджет: /^25\D+50\D/, въезжать: /Не важно/, детей: /^2$/ };
+export const WIDE = { спален: /Пока\sне\sзнаю/, бюджет: /^25\D+50\D/, въезжать: /Не\sважно/, детей: /^2$/ };
 
 /**
  * Пройти шаги до результата (или до шага `until`). Шаг — одна или несколько групп радио (`<fieldset>` с `<legend>`,
@@ -49,12 +66,12 @@ export async function walk(
 ): Promise<void> {
   let prev = '';
   for (let i = 0; i < 12; i++) {
-    await expect.poll(async () => (await result(q).isVisible()) || (await stepNo(q)) !== prev, { timeout: 12_000 }).toBe(true);
+    await expect.poll(async () => (await result(q).isVisible()) || (await screenOf(q)) !== prev, { timeout: 12_000 }).toBe(true);
     if (await result(q).isVisible()) {
       if (until) throw new Error(`квиз: результат раньше шага ${until}`);
       return;
     }
-    prev = await stepNo(q);
+    prev = await screenOf(q);
     if (until && prev.startsWith(`Шаг ${until} из`)) return;
     // группы шага: вопрос и варианты — только свои, без вложенной группы
     const groups = await q.evaluate((root) =>
@@ -73,18 +90,21 @@ export async function walk(
         .filter((g) => g.opts.length),
     );
     for (const g of groups) {
-      const want = Object.entries(prefer).find(([k]) => g.q.includes(k))?.[1];
+      // вопрос — с NBSP типографа: ключ `prefer` сверяем по нормализованным пробелам
+      const legend = g.q.replace(/\s+/g, ' ');
+      const want = Object.entries(prefer).find(([k]) => legend.includes(k))?.[1];
       const o = (want && g.opts.find((x) => want.test(x.text))) || g.opts[0];
-      const input = q.locator(`input[name="${o.name}"][value="${o.value}"]`);
+      const sel = `input[name="${o.name}"][value="${o.value}"]`;
       if (how === 'keyboard') {
-        await input.focus();
+        await q.locator(sel).focus();
         await page.keyboard.press('Space');
-      } else await q.locator('label').filter({ has: input }).click();
+        // `has:` — локатор относительно label: `q.locator(sel)` (от #quiz) внутри label не находился, клик ждал до таймаута
+      } else await q.locator(`label:has(${sel})`).first().click();
     }
     await page.waitForTimeout(350);
     const next = q.getByRole('button', { name: /^(Далее|Показать|Подобрать)/ }).first();
     // с клавиатуры автоперехода нет — «Далее» Enter (convert: автопереход только от указателя, 3.2.2)
-    if ((await stepNo(q)) === prev && (await next.isVisible()) && (await next.isEnabled()))
+    if ((await screenOf(q)) === prev && (await next.isVisible()) && (await next.isEnabled()))
       if (how === 'keyboard') {
         await next.focus();
         await page.keyboard.press('Enter');

@@ -172,6 +172,34 @@ test('≥ 64em: кнопка группы полосы — поповер в о�
   await expect.poll(() => btn.evaluate((b) => b === document.activeElement), { message: 'Esc — фокус на кнопку группы' }).toBe(true);
 });
 
+// просьба catalog r3 (25.11, ревью design P1-3; WCAG 2.4.3, 2.4.11): поповер группы ≥ 64em с клавиатуры — Tab с последнего
+// поля закрывает (= применён) и ведёт на следующую кнопку полосы, Shift+Tab с первого поля / <legend> — на кнопку группы
+test('≥ 64em: поповер группы с клавиатуры — Tab с последнего поля → следующая кнопка, Shift+Tab → кнопка группы', async ({
+  page,
+}, info) => {
+  only(info, 'chromium-1440');
+  await visit(page, 'T15');
+  const price = await need(page, 'main [commandfor="filters"][value="price"]', 'нет кнопки группы «Цена» в полосе');
+  const next = page.locator('main [commandfor="filters"][value="area"]');
+  const activeIs = (l: typeof price) => l.evaluate((b) => b === document.activeElement);
+  await price.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => isOpen(page, 'filters')).toBe(true);
+  // поля группы вставляет оболочка после открытия: Tab до выхода из поповера (≤ 8 полей)
+  for (let i = 0; i < 8 && (await isOpen(page, 'filters')); i++) {
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(100);
+  }
+  await expect.poll(() => isOpen(page, 'filters'), { message: 'Tab с последнего поля — поповер закрыт' }).toBe(false);
+  await expect.poll(() => activeIs(next), { message: 'фокус — на следующей кнопке полосы («Площадь»)' }).toBe(true);
+  await price.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => isOpen(page, 'filters')).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('#filters')), { message: 'фокус в поповере' }).toBe(true);
+  await page.keyboard.press('Shift+Tab');
+  await expect.poll(() => activeIs(price), { message: 'Shift+Tab с первого поля — на кнопку группы «Цена»' }).toBe(true);
+});
+
 // просьба catalog r2 design (P1-1): 320–599, посадочная «с террасой» — бейджи карточки не наезжают на заголовок
 test('320–599: бейджи карточки не пересекают заголовок (s-terrasoy)', async ({ page }, info) => {
   only(info, 'chromium-360', 'chromium-412');

@@ -23,7 +23,9 @@ for (const [act, key, page2] of [
   ['fav', 'fav.v1', '/izbrannoe/'],
   ['cmp', 'cmp.v1', '/sravnenie/'],
 ] as const)
-  test(`${act === 'fav' ? '♡' : '⇄'} на карточке → ${key} → ${page2}`, async ({ page }) => {
+  test(`${act === 'fav' ? '♡' : '⇄'} на карточке → ${key} → ${page2}`, async ({ page }, info) => {
+    // < 37.5em карточка `row` — только ♡ (30 §30.9.2); ⇄ — с 600 и в избранном (интеграция r1); тест «только ♡» — ниже
+    if (act === 'cmp') only(info, 'chromium-1440');
     await visit(page, 'T15');
     const { btn, id } = await firstAct(page, act);
     await expect(btn).toHaveAttribute('aria-pressed', 'false');
@@ -49,7 +51,8 @@ for (const [act, key, page2] of [
     await expect(page.locator(`main [data-lot="${id}"]`).first()).toBeVisible({ timeout: 10_000 });
   });
 
-test('⇄ повторный клик снимает отметку', async ({ page }) => {
+test('⇄ повторный клик снимает отметку', async ({ page }, info) => {
+  only(info, 'chromium-1440'); // ⇄ на карточке — с 600 (30 §30.9.2)
   await visit(page, 'T15');
   const { btn } = await firstAct(page, 'cmp');
   await btn.click();
@@ -57,6 +60,13 @@ test('⇄ повторный клик снимает отметку', async ({ p
   await btn.click();
   await expect(btn).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(() => readLocal<Stored>(page, 'cmp.v1')).toMatchObject({ v: 1, items: [] });
+});
+
+test('< 600: карточка выдачи — только ♡, ⇄ нет (30 §30.9.2, `row`)', async ({ page }, info) => {
+  only(info, 'chromium-412', 'webkit-iphone');
+  await visit(page, 'T15');
+  await need(page, 'main [data-act="fav"]');
+  await expect(page.locator('main .lot-card [data-act="cmp"]').filter({ visible: true }), '⇄ на карточке < 600').toHaveCount(0);
 });
 
 test.describe('фикстура cmp-2', () => {
@@ -87,9 +97,10 @@ test.describe('фикстура fav-2', () => {
 test('♡ на лоте T08: fav.v1 — цена лота, планировка {zhk}-{plan} из крошек (не генплан)', async ({ page }) => {
   await visit(page, 'T08:free');
   const { btn, id } = await firstAct(page, 'fav');
+  // планировка — последняя ссылка `/planirovki/{slug}/` крошек (T07), а не «Планировки» подменю ЖК (T06; интеграция r1)
   const plan = await page
-    .locator('nav a[href*="/planirovki/"]')
-    .first()
+    .locator('nav.crumbs a[href*="/planirovki/"]')
+    .last()
     .getAttribute('href')
     .catch(() => null);
   const price = await page

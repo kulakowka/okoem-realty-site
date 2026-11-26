@@ -5,7 +5,7 @@
 //     (или <template id="tpl-{id}">), closedby диалогов (Д), классы <html> (Е), варианты пропсов в классах компонентов
 //     (Г: zhk-card--, lot-card--, plan-card--, hm--, badge--, disclaimer--, zhk--{id}), пути /plans/, /og/, /video/,
 //     спрайт иконок (З), #cell-preview — <section popover="manual">; у любого <dialog> и #cell-preview — aria-labelledby
-//     на узел внутри (§6.2); src: в components/*/islands/ — только <тег>.ts островов (D121).
+//     на узел внутри (§6.2); src: в components/*/islands/ — только <тег>.ts островов (D121), без импорта layout/frame/* (D126).
 //   · dist --leads (verify — когда convert сдан): у `[commandfor="lead"][value=X]` на странице есть форма X.
 //   node scripts/qa/contract.mjs [--dist dir] [--leads] [--json file]   код 1 — есть нарушения, строки «✗ …»
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -17,8 +17,8 @@ import { findAll, parseHtml } from './html-tree.mjs';
 const SITE = fileURLToPath(new URL('../..', import.meta.url));
 /** Стандартные атрибуты вне канона: data-nosnippet — директива поисковиков (слой бара и cookie, 60 §60.5) */
 const EXTERNAL = new Set(['nosnippet']);
-/** Локальные якоря страниц (§7.3 Д): #spisok (T09), #q{n} (/faq/), #k{n}, #k{n}-e{m} (T10) */
-const LOCAL_ANCHOR = /^(?:spisok|q\d+|k\d+|k\d+-e\d+)$/;
+/** Локальные якоря страниц (§7.3 Д): #spisok (T09), #q{n} (/faq/), #k{n}, #k{n}-e{m}, #t{n} (T10; блок ТХ — D141 п. 4) */
+const LOCAL_ANCHOR = /^(?:spisok|q\d+|k\d+|k\d+-e\d+|t\d+)$/;
 /** Состояние в hash (SPEC §4.1 «Без своего URL»): калькулятор `#prog=family&children=2`, генплан — не якорь §7.3 Д */
 const HASH_STATE = /^[a-z]+=[^&]*(?:&[a-z]+=[^&]*)*$/;
 const KNOWN_ANCHORS = new Set([...DIALOG_IDS, ...ANCHORS]);
@@ -70,6 +70,11 @@ export function checkFile(file, src) {
     const defined = [...code.matchAll(/customElements\.define\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
     if (!defined.includes(tag)) out.push(`[contract] ${file}: нет customElements.define('${tag}')`);
   }
+  // D126: острова не импортируют layout/frame/* — общий модуль с каркасом Rollup выносит в отдельный чанк L2 (hero-video
+  // и `frame/goal` откалывали чанк 2 752 > 2 662 Б); цели и параметры — событиями `goal`/`param`
+  if (inIslands)
+    for (const m of code.matchAll(/\b(?:import|export)\b[^'"`;]*?(?:from\s*)?\(?\s*['"`]([^'"`]*\blayout\/frame\/[^'"`]*)['"`]/g))
+      out.push(`[contract] ${at(m.index)}: остров импортирует «${m[1]}» — каркас L2 только событиями goal/param (D126)`);
   return out;
 }
 

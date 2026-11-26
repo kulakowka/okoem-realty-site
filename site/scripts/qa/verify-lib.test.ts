@@ -12,6 +12,7 @@ import {
   lhMissing,
   lhPartial,
   mergedZones,
+  parseLinks,
   pickTemplates,
   scriptMarks,
   stampFresh,
@@ -323,5 +324,16 @@ describe('qa/verify-lib: оркестровка verify (ревью qa r1)', () =
     expect(stampFresh({ sha: 'old', dirty: false, env: now.env }, now)).toBe(false);
     expect(stampFresh({ sha: 'abc', dirty: false, env: now.env }, { ...now, dirty: true })).toBe(false);
     expect(stampFresh({ sha: 'abc', dirty: false, env: { PUBLIC_YM_ID: 'test' } }, now)).toBe(false);
+  });
+});
+
+describe('parseLinks: отчёт linkinator (интеграция r1)', () => {
+  it('JSON между предупреждениями node и хвостом; падение без отчёта — null', () => {
+    const rep = { passed: true, links: [{ url: 'https://localhost:4410/', state: 'OK', status: 200 }] };
+    expect(parseLinks(`(node:1) Warning: NODE_TLS_REJECT_UNAUTHORIZED\n${JSON.stringify(rep)}\n`)).toEqual(rep);
+    expect(parseLinks("node:events:505\n    throw er; // Unhandled 'error' event\nDOMException [TimeoutError]")).toBeNull();
+    expect(parseLinks('')).toBeNull();
+    expect(parseLinks('{"links": [')).toBeNull();
+    expect(parseLinks('{"passed": true}')).toBeNull();
   });
 });

@@ -198,7 +198,8 @@ export function scriptMarks(id, out, code) {
 export const tail = (/** @type {string} */ s, n = 25) => s.trim().split('\n').slice(-n);
 
 /**
- * Ожидаемые замеры LH: эталон × форма; desktop у зоны — только DESKTOP (D98 п. 2)
+ * Ожидаемые замеры LH: эталон × форма; `zone` — desktop только у шаблонов `desktop` (до D140 п. 9; verify теперь
+ * зовёт без zone — desktop на всех эталонах зоны)
  * @param {Template[]} entries
  * @param {readonly ('mobile' | 'desktop')[]} forms
  * @param {{ zone?: boolean, desktop: ReadonlySet<string> }} o
@@ -359,4 +360,23 @@ export function integrationIssues(templates, known) {
 export function stampFresh(stamp, now) {
   if (!stamp || now.dirty || stamp.dirty || stamp.sha !== now.sha) return false;
   return JSON.stringify(Object.entries(stamp.env ?? {}).sort()) === JSON.stringify(Object.entries(now.env).sort());
+}
+
+/**
+ * Отчёт linkinator `--format json` из вывода процесса: JSON между первой `{` и последней `}`; нет или не разбирается —
+ * null (linkinator 8 падает на `--timeout` с необработанным TimeoutError и пустым выводом — интеграция r1: гейт писал
+ * «Unexpected end of JSON input» вместо причины)
+ * @param {string} out
+ * @returns {{ links: { url: string, state: string, status?: number, parent?: string }[] } | null}
+ */
+export function parseLinks(out) {
+  const a = out.indexOf('{');
+  const b = out.lastIndexOf('}');
+  if (a < 0 || b < a) return null;
+  try {
+    const j = JSON.parse(out.slice(a, b + 1));
+    return j && Array.isArray(j.links) ? j : null;
+  } catch {
+    return null;
+  }
 }

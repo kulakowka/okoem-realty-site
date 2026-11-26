@@ -6,7 +6,8 @@
 //     его наблюдатели под CPU × 4 сами удлиняют кадр взаимодействия (тривиальный клик 56 → 128 мс);
 //   · сценарии с полем inp в e2e/scenarios.ts: filter-open, chip-2k, show-n, more-24 (T15), chess-cell (T09k — ТЗ К4,
 //     самая тяжёлая), calc-slider (T18), plan-open (T08); pre и warm (прогрев острова) — без замера; окно — от act()
-//     до +1 с, ответ UI (ready) — после окна;
+//     до +1 с, ответ UI (ready) — после окна; действие — касанием по координатам после паузы в кадр (setTapInput:
+//     проверки Playwright не в кадре взаимодействия, интеграция r1);
 //   · scroll:T01, scroll:T03:tz, scroll:T15 — LoAF на прокрутке до футера (400 px / 100 мс);
 //   · медиана × runs; нет страницы или элемента: эталон pending — пропуск (шаблон не сдан), сдан — ошибка [scenario];
 //     эталон pending — предупреждения;
@@ -23,7 +24,7 @@ import { args, context, launch, line, seed, targets, writeReport } from './cli.m
 import { judge, observers, RUNS, windowInp, windowLoaf } from './inp-lib.mjs';
 import { acquireLock, releaseLock } from './lock.mjs';
 import { delivered, loadTemplates, zoneDone } from './templates.mjs';
-import { prepare, SCENARIOS, ScenarioSkip, warmUp } from '../../e2e/scenarios.ts';
+import { prepare, SCENARIOS, ScenarioSkip, setTapInput, warmUp } from '../../e2e/scenarios.ts';
 
 const require = createRequire(import.meta.url);
 // IIFE рядом с CJS-сборкой (путь dist/ закрыт полем exports пакета); init-скрипт Playwright исполняется в своей
@@ -85,8 +86,15 @@ async function once(browser, { it, s }, vitals = false) {
     const t0 = await page.evaluate(() => performance.now());
     /** @type {import('../../e2e/scenarios.ts').Ready | null} */
     let ready = null;
-    if (s) ready = await s.act(page);
-    else
+    // действие замера — касанием по координатам после паузы в кадр (задачи CDP — вне кадра взаимодействия)
+    if (s) {
+      setTapInput(true);
+      try {
+        ready = await s.act(page);
+      } finally {
+        setTapInput(false);
+      }
+    } else
       await page.evaluate(async () => {
         for (let i = 0; i < 400 && scrollY + innerHeight < document.documentElement.scrollHeight - 2; i++) {
           scrollBy(0, 400);

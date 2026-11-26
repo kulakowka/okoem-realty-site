@@ -74,11 +74,17 @@ describe('ad-area: CLI --dist на нарочно сломанной секци�
 });
 
 describe('ad-area: цели по умолчанию — эталоны с расчётом и Г1 (ревью qa r1 P1-20)', () => {
+  // pending — из списка, а не из живого templates.json: интегратор снимает pending (64ccaeb), тест не должен краснеть
   it('T07, T08, T08t, T18 из templates.json + Г1; Г1 pending, пока pending T23a', () => {
-    const t = adTargets(loadTemplates());
+    const live = loadTemplates();
+    const t = adTargets(live);
     expect([...new Set(t.map((x) => x.t))]).toEqual(['T07', 'T08', 'T08t', 'T18', 'T23a']);
-    expect(t.at(-1)).toMatchObject({ key: 'Г1', url: G1, pending: true });
-    expect(adTargets(loadTemplates().map((e) => ({ ...e, pending: false }))).at(-1)?.pending).toBe(false);
+    expect(t.at(-1)).toMatchObject({ key: 'Г1', url: G1, t: 'T23a', pending: live.some((e) => e.t === 'T23a' && e.pending) });
+    const withT23a = (pending: boolean) => live.map((e) => (e.t === 'T23a' ? { ...e, pending } : { ...e, pending: false }));
+    expect(adTargets(withT23a(true)).at(-1)?.pending).toBe(true);
+    expect(adTargets(withT23a(false)).at(-1)?.pending).toBe(false);
+    // T23a нет в списке — Г1 ждёт сдачи
+    expect(adTargets(live.filter((e) => e.t !== 'T23a')).at(-1)?.pending).toBe(true);
   });
   it('плюс любой эталон, чья страница несёт section[data-ad] (ревью qa r1 P2-19): тизер расчёта на T03 — в целях', () => {
     const t = adTargets(loadTemplates(), (e) => e.url === '/zhk/tihiy-zaton/');
@@ -96,14 +102,26 @@ describe('ad-area: цели по умолчанию — эталоны с рас
       writeFileSync(join(dir, 'index.html'), page('<main><h1>Главная</h1></main>'));
       mkdirSync(join(dir, 'kak-kupit', 'semeynaya-ipoteka'), { recursive: true });
       writeFileSync(join(dir, 'kak-kupit', 'semeynaya-ipoteka', 'index.html'), page('<main><h1>Семейная</h1></main>'));
+      // фикстура списка эталонов (QA_TEMPLATES): T18 и T23a pending — исход не зависит от живого templates.json
+      const tpl = join(dir, 'templates.json');
+      const live = loadTemplates();
+      const fx = live.filter((e) => e.t === 'T18' || e.t === 'T23a').map(({ key: _k, ...e }) => ({ ...e, pending: true }));
+      expect(fx.filter((e) => e.t === 'T18').map((e) => e.url)).toEqual(
+        expect.arrayContaining(['/kak-kupit/rassrochka/', '/kak-kupit/semeynaya-ipoteka/']),
+      );
+      writeFileSync(tpl, JSON.stringify(fx));
+      const env = { ...process.env, QA_TEMPLATES: tpl };
       const r = await run(process.execPath, ['scripts/qa/ad-area.mjs', '--dist', dir], {
-        env: { ...process.env, QA_DELIVERED: 'T18' },
+        env: { ...env, QA_DELIVERED: 'T18' },
       }).catch((e) => e);
       expect(r.code).toBe(1);
       expect(r.stdout).toMatch(/✗ \[ad-area\] T18:rassrochka \/kak-kupit\/rassrochka\/: сдан, нет в dist/);
       expect(r.stdout).toMatch(/✗ \[ad-area\] T18:semeynaya-ipoteka \/kak-kupit\/semeynaya-ipoteka\/: нет section\[data-ad\] · 360/);
-      const p = await run(process.execPath, ['scripts/qa/ad-area.mjs', '--dist', dir], { env: { ...process.env, QA_DELIVERED: '' } });
+      // Г1 pending (T23a не сдан) — без страницы не ошибка
+      expect(r.stdout).not.toMatch(/Г1 .*сдан, нет в dist/);
+      const p = await run(process.execPath, ['scripts/qa/ad-area.mjs', '--dist', dir], { env: { ...env, QA_DELIVERED: '' } });
       expect(p.stdout).toMatch(/\(pending, диагностика\)/);
+      expect(p.stdout).not.toMatch(/rassrochka.*сдан, нет в dist/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

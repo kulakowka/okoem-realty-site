@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,6 +18,8 @@ import {
   mediaMatches,
   OVER,
   PAGE_BUDGET,
+  SITE_SHARES,
+  siteShares,
   sourceShares,
   staticImports,
   urlOf,
@@ -346,4 +349,33 @@ describe('budget [frame] по долям D107 (ревью core r1 perf)', () => 
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+describe('budget [css-share]: доли site.css по D129 (просьба core 25.11)', () => {
+  it('склейка src/styles/site.css: четыре зоны с квотами, доля — маржинальный br, в пределах сборки', async () => {
+    const r = await siteShares();
+    expect(Object.keys(r.shares).sort()).toEqual(Object.keys(SITE_SHARES).sort());
+    for (const b of Object.values(r.shares)) expect(b).toBeGreaterThan(0);
+    // маржинальные доли меньше суммы (общий словарь brotli), но не больше склейки
+    expect(Object.values(r.shares).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(r.total);
+  }, 60_000);
+  it('доля сверх квоты — ошибка, импорт без владельца — ошибка, склейка > 95 % — предупреждение', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'okoem-share-'));
+    try {
+      // вне src/ — владельца нет: «без квоты D129»
+      writeFileSync(join(dir, 'a.css'), '.a{color:red}');
+      writeFileSync(join(dir, 'site.css'), "@import './a.css';\n.b{color:blue}");
+      const r = await siteShares(join(dir, 'site.css'));
+      expect(r.errors).toEqual([expect.stringMatching(/^\[css-share\] site\.css: доля зоны \? [\d.]+ КБ — без квоты D129$/)]);
+      expect(r.warnings).toEqual([]);
+      // ≈ 16 КБ случайных байтов (base64 brotli не сжимает) — склейка > 95 % от 12
+      const noise = `.n{--x:"${randomBytes(16_000).toString('base64')}"}`;
+      writeFileSync(join(dir, 'site.css'), `${noise}`);
+      expect((await siteShares(join(dir, 'site.css'))).warnings).toEqual([
+        expect.stringMatching(/^\[css-share\] site\.css [\d.]+ КБ > 95 % квоты 12 \(D129\)$/),
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

@@ -26,18 +26,23 @@ export function windowInp(events, t0) {
   return by.size ? Math.max(...by.values()) : null;
 }
 
+/** Хвост ответа после последнего события окна, мс: отложенная перерисовка (show-n +90–180 мс) — в нём */
+export const LOAF_TAIL = 500;
 /**
- * Самый длинный кадр LoAF окна. С events — только кадры, пересекающие взаимодействия окна: кадры с действиями
- * Playwright (проверки элемента перед кликом под CPU × 4) — не кадры страницы. Без events (прокрутка) — все с t0.
+ * Самый длинный кадр LoAF окна. С events — кадры ответа: от первого взаимодействия окна до LOAF_TAIL после конца
+ * последнего; кадры до ввода (задачи CDP — bbox, пауза перед касанием) не считаются, а отложенный кадр ответа —
+ * считается (show-n: перерисовка после `popstate` не пересекала спан события — ревью catalog r3 и final perf, интеграция
+ * r1). Без взаимодействий в окне — 0 (вердикт даст «не зафиксировано»). Без events (прокрутка) — все с t0.
  * @param {{ start: number, duration: number }[]} frames
  * @param {number} t0
  * @param {{ id: number, start: number, duration: number }[]} [events]
  */
 export function windowLoaf(frames, t0, events) {
-  const spans = events?.filter((e) => e.id > 0 && e.start >= t0).map((e) => [e.start, e.start + e.duration]);
-  const hit = (/** @type {{ start: number, duration: number }} */ f) =>
-    !spans || spans.some(([a, b]) => f.start < b && f.start + f.duration > a);
-  return frames.filter((f) => f.start >= t0 && hit(f)).reduce((m, f) => Math.max(m, f.duration), 0);
+  const ev = events?.filter((e) => e.id > 0 && e.start >= t0);
+  if (ev && !ev.length) return 0;
+  const a0 = ev ? Math.min(...ev.map((e) => e.start)) : t0;
+  const z = ev ? Math.max(...ev.map((e) => e.start + e.duration)) + LOAF_TAIL : Infinity;
+  return frames.filter((f) => f.start >= t0 && f.start + f.duration > a0 && f.start < z).reduce((m, f) => Math.max(m, f.duration), 0);
 }
 
 /**

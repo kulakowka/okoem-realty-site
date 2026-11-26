@@ -2,11 +2,19 @@
 // Запись: {t, url, variant, lcp, states?, fixture?, pending?}; pending — шаблон зона ещё не сдала (URL — план).
 // Сдача зоны (verify --zone, D112): QA_DELIVERED="T04:tz,T05" снимает pending у этих ключей и шаблонов.
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { match } from '../../src/lib/routes.ts';
 
-export const TEMPLATES_FILE = fileURLToPath(new URL('../../src/data/templates.json', import.meta.url));
+/**
+ * Живой список эталонов. QA_TEMPLATES — фикстура списка для CLI-тестов (интеграция r1: тесты держались за `pending`
+ * живого файла и сломались, когда интегратор его снял); действует только под vitest (VITEST в env) — verify и accept
+ * её не видят
+ */
+export const TEMPLATES_FILE =
+  process.env.QA_TEMPLATES && process.env.VITEST
+    ? resolve(process.env.QA_TEMPLATES)
+    : fileURLToPath(new URL('../../src/data/templates.json', import.meta.url));
 /** Селекторы LCP-узла (D98 п. 3, D113, D133 — лид hero `.lede`): один или список через запятую */
 export const LCP = ['img[data-lcp]', 'h1', '[data-price]', '[data-disclaimer]', '.lede'];
 const lcpOk = (v) => typeof v === 'string' && v.split(',').every((x) => LCP.includes(x.trim()));

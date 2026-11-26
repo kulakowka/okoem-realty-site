@@ -5,7 +5,7 @@
 // Шаги: 1 env · 2 static · 3 build · 4 dist · 5 serve · 6 browser · 7 closed · 8 ym · 9 report.
 //   · полный (финал, D98): LH mobile и desktop × 3, медиана, все эталоны templates.json; overflow всех URL 320/360/390;
 //   · --zone z: эталоны зоны (zones.json) считаются сданными — их провалы LH и раскладки — ошибки, pending — только у чужих
-//     (D112); LH mobile × 1, desktop × 1 — только T01, T03, T07, T08, T13, T22, провал — повтор × 3 и медиана; zone-guard z;
+//     (D112); LH mobile × 1 и desktop × 1 на всех эталонах зоны (D140 п. 9), провал — повтор × 3 и медиана; zone-guard z;
 //   · --quick: шаги 1–3, budget, LH T01, T04, T08 mobile × 1;
 //   · --dist: без сборки, проверяется переданная сборка (шаги 7–8 — только без --dist); --mode — её режим;
 //   · id гейтов: env check lint lint-styles lint-content contrast unit zone-guard todo mutate contract build templates
@@ -50,6 +50,7 @@ import {
   lhFaults,
   lhPartial,
   lhMissing,
+  parseLinks,
   mergedZones,
   ownersOf as templateOwners,
   pickTemplates,
@@ -66,9 +67,15 @@ import { loadZones, ownersOf as fileOwners } from './zone-guard.mjs';
 
 const SITE = fileURLToPath(new URL('..', import.meta.url));
 const REPORT = join(SITE, 'dist-report');
+// Mac общей машины уходит в Maintenance Sleep каждые ≈ 16 мин: браузерный CLI-тест «через сон» длится 600–990 с при
+// тайм-ауте 60–180 (синк lot 26.11, интеграция r1: feeds-assert, overflow, ports). Пока жив verify — машина бодрая
+// (`caffeinate -i -w pid`; не macOS или нет caffeinate — ничего)
+if (process.platform === 'darwin')
+  spawn('caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore', detached: true })
+    .on('error', () => {})
+    .unref();
 const require = createRequire(import.meta.url);
 const EPOCH = '2026-11-01'; // verify, зоны, тесты — без сдвига легенды (D7)
-const DESKTOP = new Set(['T01', 'T03', 'T07', 'T08', 'T13', 'T22']); // D98 п. 2: desktop × 1 у зон
 const CLOSED = ['T01', 'T03:tz', 'T08:free']; // §6.1: LH SEO = 100 в closed
 const YM = ['T01', 'T08:free']; // §6.1: audit-ym
 const QUICK = ['T01', 'T04:tz', 'T08:free']; // 60 §60.15.2
@@ -442,7 +449,8 @@ async function lighthouse(id, out, entries, { forms, cats, runsN = runs }) {
           .filter(Boolean)
           .map((l) => JSON.parse(l))
       : [];
-  const expected = lhExpected(entries, forms, { zone: !!zone, desktop: DESKTOP });
+  // D140 п. 9 (D98 п. 2 читать так): зона при сдаче — desktop × 1 на всех своих эталонах, не только T01, T03, T07, T08, T13, T22
+  const expected = lhExpected(entries, forms, { zone: false, desktop: new Set() });
   for (const form of forms) {
     const keys = expected.filter((x) => x.form === form).map((x) => x.key);
     if (keys.length) await run(form, keys, runsN);
@@ -866,15 +874,25 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
     writeFileSync(join(REPORT, 'urls.txt'), `${urls.join('\n')}\n`);
     await gate(6, 'links', async () => {
       const f = join(REPORT, 'links.json');
-      await sh(
-        'links',
-        'npx',
-        ['linkinator', `${base}/`, '--recurse', '--skip', `^(?!${base.replace(/\./g, '\\.')})`, '--format', 'json', '--timeout', '15000'],
-        {
-          env: { NODE_TLS_REJECT_UNAUTHORIZED: '0' },
-        },
-      ).then((r) => writeFileSync(f, r.out.slice(r.out.indexOf('{'))));
-      const j = JSON.parse(readFileSync(f, 'utf8') || '{"links":[]}');
+      // linkinator 8: TimeoutError при --timeout — необработанное событие потока, процесс падает без отчёта (интеграция r1,
+      // load 80+). Первый проход — таймаут 30 с и 16 соединений; упал — повтор без таймаута (сервер локальный) и 8
+      // соединений; снова без отчёта — ошибка с хвостом вывода, а не «Unexpected end of JSON input»
+      const crawl = (/** @type {string[]} */ extra) =>
+        sh(
+          'links',
+          'npx',
+          ['linkinator', `${base}/`, '--recurse', '--skip', `^(?!${base.replace(/\./g, '\\.')})`, '--format', 'json', ...extra],
+          { env: { NODE_TLS_REJECT_UNAUTHORIZED: '0' } },
+        );
+      let r = await crawl(['--timeout', '30000', '--concurrency', '16', '--retry-errors', '--retry-errors-count', '2']);
+      let j = parseLinks(r.out);
+      const retried = !j;
+      if (!j) {
+        r = await crawl(['--concurrency', '8', '--retry-errors', '--retry-errors-count', '2']);
+        j = parseLinks(r.out);
+      }
+      if (!j) return { errors: [`[links] linkinator без отчёта дважды (код ${r.code}): ${tail(r.out, 2).join(' ⏎ ')}`] };
+      writeFileSync(f, JSON.stringify(j));
       const errors = [];
       const warnings = [];
       const seen = new Set();
@@ -888,6 +906,7 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
         if (t && !allDelivered && awaited(path, t)) warnings.push(`${msg} (${t} ещё не сдан)`);
         else errors.push(msg);
       }
+      if (retried) warnings.push('[links] первый проход linkinator упал без отчёта (таймаут под нагрузкой) — повтор без таймаута');
       return { errors, warnings, note: `ссылок ${j.links.length}, битых путей ${seen.size}` };
     });
     await gate(6, 'overflow-360', async () => {
@@ -1176,9 +1195,10 @@ await gate(8, 'ym-diag', async () => {
   if (b.errors.length) return b;
   const f = join(REPORT, 'budget-ym.json');
   await sh('ym-diag', process.execPath, ['scripts/budget.mjs', '--dist', 'dist-ym', '--no-templates', '--json', f]);
-  // [chrome-dom] по dist-ym (каркас с cookie ≤ 450, 60 §60.14): в полном прогоне — ошибка (ответ core r2: каркас 418 с
-  // cookie, прогноз склейки ≤ 447), в --only — диагностика
-  const dom = (readJson(f)?.errors ?? []).filter((e) => e.startsWith('[chrome-dom]')).map((e) => `ym: ${e}`);
+  // [chrome-dom] по dist-ym (каркас с cookie ≤ 450, 60 §60.14) и [css-inline] (инлайн с cookie.css postbuild ≤ 9 КБ, §6.1,
+  // D129; ревью lot r3 perf: T08t 9 225 > 9 216 уходил в прод молча): в полном прогоне — ошибка (ответ core r2: каркас
+  // 418 с cookie, прогноз склейки ≤ 447), в --only — диагностика
+  const dom = (readJson(f)?.errors ?? []).filter((e) => /^\[(?:chrome-dom|css-inline)\]/.test(e)).map((e) => `ym: ${e}`);
   const errors = full ? dom : [];
   const warnings = full ? [] : dom;
   const set = pick(['T08:sl-free', 'T29e'], d);
@@ -1194,7 +1214,7 @@ await gate(8, 'ym-diag', async () => {
   return {
     errors,
     warnings,
-    note: `chrome-dom dist-ym (полный — ошибка), LH desktop × 1 — ${set.map((e) => e.key).join(', ') || 'нет эталонов'}`,
+    note: `chrome-dom и css-inline dist-ym (полный — ошибка), LH desktop × 1 — ${set.map((e) => e.key).join(', ') || 'нет эталонов'}`,
   };
 });
 // 70 §70.11 (D42): cookie и Метрика по сборке с PUBLIC_YM_ID=test — спек сам видит баннер в сборке (qa-gates)

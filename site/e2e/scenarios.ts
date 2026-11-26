@@ -6,6 +6,7 @@
 // warm() — прогрев острова `intent` до действия (фокус → import() → customElements.define): INP меряет ответ острова,
 // а не нативного контрола; transfer считает прогрев частью намерения (JS острова — в его сумме).
 import type { Locator, Page } from 'playwright';
+import { firstReachable } from '../scripts/qa/reach.mjs';
 
 export const SCENARIO_IDS = [
   'filter-open',
@@ -42,6 +43,11 @@ export interface Scenario {
   pre?: readonly ScenarioId[];
   /** Зона-владелец хука (остров §7.3 Ж): нет хука, пока она не сдана, — пропуск и на сданной странице чужой зоны */
   owner: string;
+  /**
+   * Сценарий к странице не относится по спецификации (не «хук не найден»): есть `selector` — пропуск с причиной `why`;
+   * `max` — предел карточек `main [data-lot]`, сверх него разметка «не относится» сама ошибка (страница не та)
+   */
+  notOn?: { selector: string; why: string; max?: number };
   /** Прогрев острова до действия: INP и e2e — вне замера, transfer — в намерении */
   warm?(page: Page): Promise<void>;
   act(page: Page): Promise<Ready>;
@@ -52,13 +58,34 @@ const TIMEOUT = 5_000;
 /** Первый видимый элемент по селектору, с ожиданием до TIMEOUT (форму шторки вставляют после открытия — ревью catalog r1
  *  perf); нет — ScenarioSkip */
 async function need(page: Page, selector: string): Promise<Locator> {
-  const first = page.locator(selector).filter({ visible: true }).first();
+  const all = page.locator(selector).filter({ visible: true });
+  const first = all.first();
   try {
     await first.waitFor({ state: 'visible', timeout: TIMEOUT });
   } catch {
     throw new ScenarioSkip(`нет видимого ${selector}`);
   }
-  return first;
+  // не кнопка уходящего или ушедшего за окно бара (D143; T08 при странице шире окна — бар ниже видимого): клик ждал 30 с
+  return (await firstReachable(all)) ?? first;
+}
+/**
+ * Ввод замера INP (qa/inp.mjs): касание по координатам, а не `locator.click()`. Проверки и bbox Playwright (задачи CDP)
+ * попадали в кадр взаимодействия и прибавляли 5–15 мс к LoAF (`filter-open` T15 50 > 50 — ревью catalog final perf,
+ * интеграция r1): координаты — до паузы в кадр, затем `touchscreen.tap` (412 — touch-контекст, как у человека)
+ */
+let tapInput = false;
+export const setTapInput = (on: boolean): void => {
+  tapInput = on;
+};
+/** Нажать цель сценария: в замере INP — касанием (см. setTapInput), иначе клик Playwright */
+async function press(page: Page, el: Locator): Promise<void> {
+  const touch = tapInput && (await page.evaluate(() => navigator.maxTouchPoints > 0));
+  if (!touch) return el.click();
+  await el.scrollIntoViewIfNeeded();
+  const b = await el.boundingBox();
+  if (!b) return el.click();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50)))));
+  await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
 }
 const waitFor =
   (page: Page, selector: string, state: 'visible' | 'attached' = 'attached') =>
@@ -74,7 +101,7 @@ const openDialog =
   (id: string, { whole = false } = {}) =>
   async (page: Page): Promise<Ready> => {
     const open = `[commandfor="${id}"]:not([command="close"], [command="request-close"])`;
-    await (await need(page, whole ? `${open}:is(:not([value]), [value=""])` : open)).click();
+    await press(page, await need(page, whole ? `${open}:is(:not([value]), [value=""])` : open));
     return opened(page, id);
   };
 /** Остров определён (`customElements.define` после import() по намерению) */
@@ -95,15 +122,21 @@ const slide = (selector: string) => async (page: Page) => {
 const CALC = ['mortgage-calc', 'installment-calc'] as const;
 
 const CATALOG = ['T04', 'T05', 'T15', 'T16'] as const;
+/**
+ * Малый остаток T04/T05 (`lotsInSale` ≤ 24: `sg`, `sl`; 20 §20.8.5, D139 п. 7): все лоты в SSR без шторки, JSON и «Ещё»,
+ * бар `zhk` — сценариев выборщика нет (интеграция r1: T04:sl × 4 «хук не найден»)
+ */
+const SMALL = { selector: 'main .cat-small', why: 'малый остаток — без #filters и «Ещё» (20 §20.8.5, D139 п. 7)', max: 24 };
 const LOTS = ['T07', 'T08', 'T08t'] as const;
 
 export const SCENARIOS: readonly Scenario[] = [
-  { id: 'filter-open', on: CATALOG, inp: 'T15', owner: 'catalog', act: openDialog('filters', { whole: true }) },
+  { id: 'filter-open', on: CATALOG, inp: 'T15', owner: 'catalog', notOn: SMALL, act: openDialog('filters', { whole: true }) },
   {
     id: 'chip-2k',
     on: CATALOG,
     inp: 'T15',
     owner: 'catalog',
+    notOn: SMALL,
     pre: ['filter-open'],
     async act(page) {
       // чипы шторки рисует движок после JSON (первый ввод): ждём их, иначе предусловие show-n кликало бы в пустоту
@@ -115,7 +148,7 @@ export const SCENARIOS: readonly Scenario[] = [
         ? await need(page, '#filters label:has([name^="rooms"][value="2"]:not(:checked))')
         : await need(page, '#filters label:has([name^="rooms"]:not(:checked))');
       const value = await chip.locator('[name^="rooms"]').getAttribute('value');
-      await chip.click();
+      await press(page, chip);
       return waitFor(page, `#filters [name^="rooms"][value="${value}"]:checked`);
     },
   },
@@ -124,10 +157,11 @@ export const SCENARIOS: readonly Scenario[] = [
     on: CATALOG,
     inp: 'T15',
     owner: 'catalog',
+    notOn: SMALL,
     pre: ['filter-open', 'chip-2k'],
     async act(page) {
       // «Показать {n}» — команда закрытия без aria-label (✕ — с подписью «Закрыть»); D91 п. 2
-      await (await need(page, '#filters button[command="close"]:not([aria-label]), #filters button[type="submit"]:not(.vh)')).click();
+      await press(page, await need(page, '#filters button[command="close"]:not([aria-label]), #filters button[type="submit"]:not(.vh)'));
       return waitFor(page, '#filters:not([open])');
     },
   },
@@ -136,9 +170,10 @@ export const SCENARIOS: readonly Scenario[] = [
     on: CATALOG,
     inp: 'T15',
     owner: 'catalog',
+    notOn: SMALL,
     async act(page) {
       const before = await page.locator('main [data-lot]').count();
-      await (await need(page, 'main button:has-text("Показать ещё")')).click();
+      await press(page, await need(page, 'main button:has-text("Показать ещё")'));
       return waitFor(page, `main [data-lot] >> nth=${before}`);
     },
   },
@@ -274,6 +309,18 @@ export async function prepare(page: Page, s: Scenario): Promise<void> {
 /** Прогрев острова сценария (если есть) */
 export async function warmUp(page: Page, s: Scenario): Promise<void> {
   await s.warm?.(page);
+}
+
+/**
+ * Сценарий к странице не относится (`notOn`): причина пропуска или null; разметка «не относится» при карточках сверх
+ * `max` — ошибка (бросает Error: не прячем выборщик, пропавший на большой выдаче)
+ */
+export async function notApplicable(page: Page, s: Scenario): Promise<string | null> {
+  if (!s.notOn || !(await page.locator(s.notOn.selector).count())) return null;
+  const n = await page.locator('main [data-lot]').count();
+  if (s.notOn.max !== undefined && n > s.notOn.max)
+    throw new Error(`${s.notOn.selector} при ${n} карточках > ${s.notOn.max} — «${s.notOn.why}» не про эту страницу`);
+  return s.notOn.why;
 }
 
 /** Сценарий целиком: действие и ответ UI (e2e, transfer) */

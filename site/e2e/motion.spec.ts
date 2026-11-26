@@ -171,7 +171,10 @@ test.describe('[motion-reduce] действия (40 §40.12 п. 4)', () => {
     });
     expect(moved).toEqual([]);
   });
-  test('тап по ячейке шахматки T09', async ({ page }) => {
+  test('тап по ячейке шахматки T09', async ({ page }, info) => {
+    // превью ячейки — только касание (20 §20.11, scenarios.ts chess-cell): мышью на 1440 клик ведёт на лот, ждать
+    // #cell-preview там ложно (интеграция r1) — только touch-проект
+    only(info, 'chromium-412');
     expect(await reduceAction(page, 'T09', () => run(page, 'chess-cell'))).toEqual([]);
   });
   // просьба buy r2 design: шаг FamilyCheck ехал 8 → 0 px при reduce (translate вне no-preference)

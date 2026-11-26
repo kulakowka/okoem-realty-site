@@ -18,6 +18,25 @@ describe('qa/contract: канон §7.3 по src', () => {
     ]);
     expect(checkFile('src/a.astro', '<a href="#raschet">x</a><a href="#k2-e7">y</a><a href="#q12">z</a>')).toEqual([]);
     expect(checkFile('src/a.astro', '<a class="x" href="#calc">x</a>')).toEqual(['[contract] src/a.astro:1: якорь #calc вне §7.3 Д']);
+    // D141 п. 4: блок ТХ на T10 — #t{n} (ссылка T08t → genplan/#t2); #t без номера и #tx — нет
+    expect(checkFile('src/a.astro', '<a href="#t2">x</a><a href="#t12">y</a>')).toEqual([]);
+    expect(checkFile('src/a.astro', '<a href="#t">x</a><a href="#tx2">y</a>')).toEqual([
+      '[contract] src/a.astro:1: якорь #t вне §7.3 Д',
+      '[contract] src/a.astro:1: якорь #tx2 вне §7.3 Д',
+    ]);
+  });
+  it('D126: остров не импортирует layout/frame/* (статически, динамически, реэкспортом); вне islands/ — можно', () => {
+    const f = 'src/components/zhk/islands/hero-video.ts';
+    const def = "\ncustomElements.define('hero-video', class extends HTMLElement {});";
+    expect(checkFile(f, `// без импорта layout/frame/goal: событие goal${def}`)).toEqual([]);
+    expect(checkFile(f, `import { goal } from '../../layout/frame/goal';${def}`)).toEqual([
+      '[contract] src/components/zhk/islands/hero-video.ts:1: остров импортирует «../../layout/frame/goal» — каркас L2 только событиями goal/param (D126)',
+    ]);
+    expect(checkFile(f, `const g = await import('~/components/layout/frame/goal.ts');${def}`)).toHaveLength(1);
+    expect(checkFile(f, `export { goal } from "../../layout/frame/goal";${def}`)).toHaveLength(1);
+    expect(checkFile(f, `import '../../layout/frame/toast';${def}`)).toHaveLength(1);
+    expect(checkFile(f, `import { fmt } from '../../layout/format';${def}`)).toEqual([]);
+    expect(checkFile('src/components/zhk/hero.ts', "import { goal } from '../layout/frame/goal';")).toEqual([]);
   });
   it('остров: тег и папка — по ISLANDS, define с тем же тегом', () => {
     const ok = "customElements.define('fav-list', class extends HTMLElement {});";
