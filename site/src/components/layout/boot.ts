@@ -89,15 +89,10 @@ addEventListener(
     }
     const el = isl(t);
     if (!el || customElements.get(el.localName) || t.closest('a[href]')) return;
-    // радио, флажок и их label (D126): отметка — сразу, нативно, без preventDefault; после define поле ещё раз шлёт
-    // input и change — остров, который слушает ввод, а не читает поля при подключении, не теряет выбор (calc.spec)
-    const f = t.closest?.('label,input[type=radio],input[type=checkbox]');
-    if (f) {
+    // радио, флажок и их label (D126 б): отметка — сразу, нативно, без preventDefault, только up(); остров читает поля
+    // при подключении (повтор input/change после define — не в L1: −42 Б br, L1 1 365 > 1 331)
+    if (t.closest?.('label,input[type=radio],input[type=checkbox]')) {
       up(el.localName);
-      if (f.localName === 'input')
-        void customElements
-          .whenDefined(el.localName)
-          .then(() => setTimeout(() => ['input', 'change'].map((n) => f.dispatchEvent(new Event(n, { bubbles: true })))));
       return;
     }
     e.preventDefault();
@@ -109,10 +104,8 @@ addEventListener(
   },
   true,
 );
-// тост событием (D126) до L2 — повтор после frame: слушатель в frame/actions.ts (T29 «Сохранить себе» — первый клик)
-document.addEventListener('toast', (e) => {
-  if (!ready) void frame().then(() => document.dispatchEvent(new CustomEvent('toast', { detail: (e as CustomEvent).detail })));
-});
+// тост событием (D126) слушает L2 (frame/actions.ts): L1 запрашивает frame раньше любого острова (намерение и idle),
+// и L2 меньше острова-источника тоста — повтора тоста в L1 нет (−41 Б br; L1 ≤ 1 331, D126)
 if (!('command' in HTMLButtonElement.prototype) || !('closedBy' in HTMLDialogElement.prototype)) void import('../ui/dialog-fallback');
 document.querySelectorAll('.q [data-load="query"]').forEach((el) => up(el.localName));
 // #prog=… (заход с параметрами калькулятора): остров сразу — он не трогает тронутые до загрузки поля, а на экране без

@@ -6,6 +6,7 @@
 // [data-carry] — фильтр в query ссылки.
 // Ключи и формат = fav/cmp из lib/storage.ts convert: после его синка в main писатель переходит на них (заметки core).
 import type { FavItem } from './acts';
+import { ev } from './goal';
 
 const acts = () => import('./acts');
 const toastMod = () => import('./toast');
@@ -76,7 +77,7 @@ function toggle(k: Kind, id: string, b: HTMLElement) {
   write(k, was ? items.filter((x) => x.id !== id) : [{ id, t: Date.now() }, ...items]);
   // параметр визита (80 §80.14): fav_add · fav_remove · cmp_add — Метрика convert слушает `param`
   const name = k === 'fav' ? (was ? 'fav_remove' : 'fav_add') : was ? '' : 'cmp_add';
-  if (name) document.dispatchEvent(new CustomEvent('param', { detail: { name, value: { lot: id } } }));
+  if (name) ev('param', { name, value: { lot: id } });
   if (was) return;
   pop([b, ...document.querySelectorAll(`.hdr__n--${k}, .bar__n--${k}`)]);
   if (k !== 'fav') return;
