@@ -15,12 +15,17 @@ export function parseMark(svg: string): Mark {
   return { body: (m[2] ?? '').trim(), size: Number(vb[1]) };
 }
 
-/** favicon.svg: pine-700, в тёмной теме браузера — chalk-50 (вкладка, 30 §30.16.2) */
+/**
+ * favicon.svg (30 §30.16.2, D142 п. 4): pine-700 без фона; в тёмной теме браузера — кольцо chalk-50 на круге pine-700
+ * r 15 по центру (знак держит свой тон на любой тёмной вкладке). Круг без заливки в светлой теме — один файл, без JS
+ */
 export function faviconSvg(svg: string, ink: string, paper: string): string {
   const { body, size } = parseMark(svg);
+  const c = size / 2;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" fill="none">` +
-    `<style>g{stroke:${ink}}@media (prefers-color-scheme:dark){g{stroke:${paper}}}</style><g>${body}</g></svg>\n`
+    `<style>g{stroke:${ink}}@media (prefers-color-scheme:dark){g{stroke:${paper}}.b{fill:${ink}}}</style>` +
+    `<circle class="b" cx="${c}" cy="${c}" r="${c - 1}"/><g>${body}</g></svg>\n`
   );
 }
 

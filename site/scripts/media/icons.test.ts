@@ -1,4 +1,4 @@
-// Иконки и фавиконы (30 §30.15–30.16.2, D77): набор 95, разбор файлов, символы спрайта, файлы в git = сборке.
+// Иконки и фавиконы (30 §30.15–30.16.2, D77, D134 п. 2): набор 96, разбор файлов, символы спрайта, файлы в git = сборке.
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
@@ -36,10 +36,11 @@ const sprite = readFileSync(join(SITE, 'src/assets/media/icons.svg'), 'utf8');
 const SHARED = lstatSync(join(SITE, 'src/assets/media')).isSymbolicLink();
 
 describe('набор 30 §30.15', () => {
-  it('95 = 78 Lucide + 14 своих + 3 бренда, без дублей', () => {
-    expect(ICONS).toHaveLength(95);
-    expect(new Set(ICONS).size).toBe(95);
-    expect(ICONS.filter((n) => sourceOf(n) === 'lucide')).toHaveLength(78);
+  it('96 = 79 Lucide + 14 своих + 3 бренда, без дублей (D134 п. 2: + mail — почта строкой в #menu)', () => {
+    expect(ICONS).toHaveLength(96);
+    expect(new Set(ICONS).size).toBe(96);
+    expect(ICONS.filter((n) => sourceOf(n) === 'lucide')).toHaveLength(79);
+    expect(ICON_GROUPS.actions).toContain('mail');
     expect(ICON_GROUPS.own).toHaveLength(14);
     expect(ICON_GROUPS.brand).toEqual(['telegram', 'vk', 'max']);
   });
@@ -116,7 +117,7 @@ describe.skipIf(SHARED)('спрайт src/assets/media/icons.svg', () => {
   it('= сборке из файлов (build-icons.mjs запускали после правки)', () => {
     expect(sprite).toBe(buildSprite(files));
   });
-  it('[icon-set]: 95 символов i-{name} в порядке набора; ≤ 12 КБ br; 1Э ≤ 1,5 КБ', () => {
+  it('[icon-set]: 96 символов i-{name} в порядке набора; ≤ 12 КБ br; 1Э ≤ 1,5 КБ', () => {
     const symbols = symbolsOf(sprite);
     expect([...symbols.keys()]).toEqual(ICONS);
     expect(brotliCompressSync(sprite).length).toBeLessThanOrEqual(SPRITE_MAX_BR);
@@ -156,9 +157,14 @@ describe('фавиконы 30 §30.16.2', () => {
     expect(m.size).toBe(32);
     expect(m.body).toMatch(/<circle[^>]+r="11"/);
   });
-  it('favicon.svg: pine-700, в тёмной теме — chalk-50', () => {
+  it('favicon.svg: pine-700; в тёмной теме — кольцо chalk-50 на круге pine-700 r 15 (D142 п. 4)', () => {
     const svg = faviconSvg(mark, '#2A4535', '#F6F4EE');
-    expect(svg).toContain('g{stroke:#2A4535}@media (prefers-color-scheme:dark){g{stroke:#F6F4EE}}');
+    expect(svg).toContain('g{stroke:#2A4535}@media (prefers-color-scheme:dark){g{stroke:#F6F4EE}.b{fill:#2A4535}}');
+    // круг — под знаком (до <g>), по центру viewBox 32, без заливки вне тёмной темы (fill="none" корня)
+    expect(svg).toMatch(/fill="none"><style>[^<]*<\/style><circle class="b" cx="16" cy="16" r="15"\/><g>/);
+    // знак целиком внутри круга: кольцо r 11 + 1,5 у cy 15 и линия горизонта y 19 ± 1 от x 2 до 30
+    expect(Math.hypot(0, 15 - 16) + 11 + 1.5).toBeLessThanOrEqual(15);
+    for (const [x, y] of [[2, 18], [2, 20], [30, 18], [30, 20]]) expect(Math.hypot(x - 16, y - 16)).toBeLessThanOrEqual(15);
     expect(readFileSync(join(SITE, 'public/favicon.svg'), 'utf8')).toBe(svg);
   });
   it('markIcon: доля знака и непрозрачный фон', () => {
