@@ -259,6 +259,34 @@
 
 **Inbox r3:** qa (ответы 10.11) — «черновик `#lead` на 1440»: там ◇ шапки ведёт на `#zayavka` inline-формы, инициализированной до черновика; `toZayavka()` шлёт острову `lead:fill` — черновик и префилл подставляются ✅. core r3 design — `#napisat` строки без иконки: в сборке зоны текст «Написать на почту» — с x 52, как у строк с иконкой (отступ колонки), «Перезвоните мне» — кнопка-действие по центру (решение r1) ✅ без правки. core r3 perf — доля форм в L2 ✅ (№ 29), `site.css` ✅ (№ 32). catalog r2 — `quiz.css` на T15/T16 и `bedrooms` — к сведению. data — `quizBuckets()` ✅ (№ 9). Новые просьбы: core (D по квизу, `.rest` T27, строки 70, контракт L1 на ранний submit), data (`status.ts` без `routes`), qa (кадр `#lead` в a11y-modes, путь формы).
 
+## Интеграция r1 (26.11.2026)
+
+Пункты — `docs/reviews/integration-r1.md` (строка convert) и ящик `.builds/inbox/convert.md` 25–26.11; `main` @ `fbe144c` влит (fast-forward, конфликтов нет; после — `main` не двигался). Коммиты `bfd1b29`, `fa05ed3`, `b2e97b8`, `6f866aa` (агент, остановлен по лимиту в 13:45), `aea4512` (продолжение).
+
+| № | Гейт | Итог |
+|---|---|---|
+| 1 | `lint-ads [price-attr]` 2 010 | ✅ цена лота в `p.lead__chip` — `<span data-price data-queue="{очередь}">` после « ·» (U+00A0 ставится после `tp()`: за «)» и «м²» он менял его на пробел); в `aria-label` ✕ цены нет. Проверка — страница `.builds/main` T08 с новой разметкой: `lint-ads --zone lot --only price-attr,legal-zhk` 4 ✗ → 0 |
+| 2 | `lint-ads [legal-zhk]` 627 | ✅ `<lead-form>` с `data-intent` (`book`, `notify`) — `data-queue` очереди лота (`LeadForm.astro`). Dz — в той же форме (бронь — под чипом, прочие лотовые — под кнопкой; дубля нет). Тест DOM: 4 формы × лот — цена только в `[data-price]`, одна Dz, `data-queue` у брони |
+| 3 | `motion [motion-css]` | ✅ `.quiz__bar i` — заливка `::before` `transform: scaleX(0 → 1)` (`transform-origin: left`, переход `transform` только в `no-preference`); `quiz.css` 1 780 → 1 790 Б br. ⏸ **D129 «`quiz.css` в `site.css`» не сделан:** склейка `site.css` с квизом 12 657 Б br > 12 288 (без — 11 626), доля convert с квизом 3 274 при квоте 2 250 (без — 2 243 ✅) — `budget [css]` краснел бы на всех страницах. Вопрос — core (вместе с ревью complex final perf), варианты — `forms/opt/quiz.css` по классу `quiz`, квота, или как есть |
+| 4 | `layout [sep-lead]` × 15 | ✅ «· Текст согласия ↗»: перед «·» — U+2060 (`Consent.astro`). Причина — пробел внутри `<label>` после текста и пробел до `span.lead__doc`: `nowrap` у `.lead__agree` чинил только WebKit, U+00A0 — ни один. Замер `probeSepLead` на `.builds/main` (T02, T03 ТЗ, T10, T24, `/kontakty/`, T07 presale) × 320/360/390 × Chrome/WebKit: 5 → 0, переполнений 0 |
+| 5 | `layout [hyphen]` T26 × 3 | ✅ «Машино‑место» в сегменте `parking` — через `tp()` (U+2011) |
+| 6 | `todo` | ✅ `TODO(catalog)` в `quiz/card.ts` снят, но **без** `slotsOf()` catalog (`b2e97b8`): с ним сборка 843 стр. — `budget [island]` `quiz-flow` `result` 6,08 > 6 (D127: `slotsOf` везёт `viewLine`, ppm и промо) и общий чанк `slots` поднимал граф `lot-filter` до 18,09 > 18. Карточка — свои слоты на функциях catalog (`slotLotOfRow`, `unitTitle`, `typo`, `rub`, `quarterText`), ссылка — шаблон `url.lot()` с метками из SSR (`hrefs.ts`); равенство с `lotSlots()` на всех строках `catalog.json` — `quiz.test.ts`. Своих `TODO(` — 0; `TODO(convert)` у соседей — 2: `catalog/critical/quiz.css` (ждёт D129), `buy/stub/LeadFinal.astro` (в `zone/buy` заглушка уже удалена) |
+| 7а | e2e «черновик `#lead`» 1440 | ✅ дефект: черновик писался через 300 мс после ввода, повторное открытие было быстрее. Теперь — сразу на `focusout` поля и перед отправкой (`#save()`), таймер — как был. Тест DOM (Chrome, 1440): ввод → blur → close → open < 300 мс — номер на месте; без правки — красный |
+| 7б | e2e `data-store` webkit-iPhone | ✗ не convert: playwright webkit (iPhone 13) по `.builds/main` T08 — ранний клик по ♡ теряется и **с** хранилищем; через 3 с без хранилища — `data-store="0"`, ♡ нажат ✅. Ранний `[data-act]` до L2 `frame/actions.ts` — core (L1) или ожидание в тесте — `inbox/core.md`, `inbox/qa.md` |
+| 7в | D135 | ✅ `<noscript>` форм — «Чтобы отправить форму, включите в браузере выполнение скриптов или позвоните: {phone}. Написать в MAX»; подсказка квиза без JS — «…включите в браузере выполнение скриптов». `e2e/nojs.spec.ts:51` ждёт старый текст — просьба qa |
+| 7г | `waitlist` ВЛ после старта | ✅ чип «Старт продаж «{zhk}»» — `hidden` (label остров по-прежнему кладёт в `ctx`, 80 §80.4); рекламное согласие — по желанию, как у любого `callback` (70 §70.3.5) |
+| 8 | D134 п. 10 | ✅ < 37.5em — «Записаться в зал» (B14 ВЛ, павильон `/kontakty/`, кнопка `#lead` зала, блок ВЛ квиза), «Приватный показ» (низ VIP-квиза): хвост — `span.lead__lg` (`BTN_HTML`, `forms.config.ts`), прячет `forms.css` |
+| 9 | ящик buy — e2e `keyboard` webkit-1440 | ✅ радио `.seg`/`.choice` форм и квиза — `input.vh` (`program`, `seg`, `app`, `tradeRooms`, `parkingKind`, `format`, `day`, `slot`): кольцо кита на подписи, зонд меряет её (`6f866aa`) |
+| 10 | ящик core — D135 даты | ✅ видимые даты зоны — `dateLegal()` («14 ноября 2026 года»): подпись зала до старта, чип и подзаголовок `waitlist`, «Скоро: …» квиза; `dateText()` — только меты |
+| 11 | ящик core — `page-meta.ts` | ✅ `TODO(core)` снят: `.rest` в `companyMeta` core (`84ea955`); фолбэк страницы после синка core не срабатывает сам |
+| 12 | `layout [overflow]` `/kontakty/` 1024 (accept 26.11) | ✅ дефект пункта 8: в `.btn` (flex) `BTN_HTML` без обёртки — три flex-элемента («Записаться в», хвост, «зал») без переноса, кнопка павильона 331 > 267 px колонки. Теперь `<span set:html={BTN_HTML.*}>` (/kontakty/, `LeadFinal`, `QuizResult` × 2); замер в браузере: 697–1028 → 697–964 (`aea4512`) |
+
+**Без правок (проверено):** D130 (`callback` шаблоном в `.lead-slot`) — так и есть; D133 — принято; D134 п. 9 — `/kontakty/` «Офис → Павильоны → Как добраться», строка D81 по букве; ошибки `partner` — по букве; D137 — корзины квиза — `quizBuckets()` data как есть; `[date-text]` в подписи зала — `dateText()` с «года» по D135 у core. Метрика из `<cookie-banner>` (core r3) — в `main` её ещё нет, подписка frame оставлена.
+
+**Проверки:** `astro check` 0/0/0 (717 файлов) · vitest зоны (`components/{forms,quiz}`, `lib/{lead,storage,attr,metrika,match,mask,code,hours}`, `catalog/slots`, `pages`) 17 файлов · 313 ✓ · prettier, stylelint `styles/forms/**`, `lint-content --src` 0 · zone-guard ✓ (17 файлов). `lint-styles` 4 ✗ — `[css-import] lot.css?url` (qa, `URL_CSS`).
+
+**Ящики:** core — D129 и ранний ♡ webkit; qa — `nojs.spec`, черновик, ♡ webkit, кнопки < 37.5em; catalog — `slotsOf`, `[motion-css]`, инлайн квиза до D; complex — то же и `[sep-lead]` B14; lot — `[price-attr]`, `data-queue`, `[sep-lead]`, `waitlist`; buy — `input.vh` радио форм, `BTN_HTML` только в `span`.
+
 ## Как запускать
 
 ```bash
@@ -309,11 +337,11 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/z
 
 ## Заглушки и TODO
 
-- `TODO(core)` в `forms/page-meta.ts` (`t27Meta()` для `pages/{kontakty,partneram,zapis-na-prosmotr}`): `.rest` H1 — в `companyMeta` (фолбэк и правка `WebPage.name` отключатся сами; строки — в просьбе). До этого e2e `pages-structure` «H1 = meta().h1» на этих эталонах разошёлся бы (сейчас они `pending` — диагностика).
-- `TODO(core)` в `/partneram/`: Primary бара «Фиксация» → `#zayavka` (D97, `MobileBar`).
+- ~~`TODO(core)` в `forms/page-meta.ts`~~ — снят в интеграции r1: `.rest` в `companyMeta` core (`84ea955`); фолбэк страницы после синка core — мёртвая ветка, убрать.
+- ~~`TODO(core)` в `/partneram/`~~ (Primary бара «Фиксация» → `#zayavka`, D97) — меток `TODO(` в своих файлах 0 (zone-guard).
 - `TODO(convert)` у соседей закрываются: `MobileBar` (core) — `#quiz` готов; `actions.ts` (core) → `lib/storage.ts`; `zhk/stub/QuizBlock` (complex); `catalog/store.ts`, `FinalBlock` (catalog) — см. «Входящие».
 - `LocationScheme portfolio` на `/kontakty/` — заглушка plans («Схема локации появится вместе с зоной plans»).
-- `TODO(catalog)` в `quiz/card.ts`: `lotSlots()` без таблицы маршрутов (просьба r1) — тогда слоты карточки квиза станут вызовом. Разбор строк `catalog.json` квиза (`quiz/lots.ts`) — свой, пока `decode()` catalog нет в `main`.
+- ~~`TODO(catalog)` в `quiz/card.ts`~~ — снят в интеграции r1: `slotsOf()` catalog не взят (`result` 6,08 > 6, `lot-filter` 18,09 > 18), карточка — свои слоты на функциях catalog, равенство с `lotSlots()` — тест.
 - `/zapis-na-prosmotr/`: скрипт `cta-in-view` в слоте hero — до пропа `heroCta` у `Base` (просьба core r2).
 - Прод-тексты успеха (`{code}`, `{when}`) готовы, проверены только тестами (в демо не показываются, D86 п. 4). E2E квиза (80 §80.17 п. 6) — у qa (хуки ниже).
 
@@ -372,3 +400,7 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/z
 - accept 2026-11-10 18:39 · `f14bf5f` · verify --zone convert: ❌ красный (dist-report/verify.md) — единственный красный гейт — `budget [island]` **только `quiz-flow`** 10,78 (5,00 + 5,78; ⏸ D ядра); `lead-form` 5,87 ✅. check 0/0/0 (430), lint, contrast, lint-styles, lint-content, unit 3370/3384, zone-guard, contract src/dist, build, templates, html-validate, url-lock, media — ✅; seo-assert, lint-ads, feeds-assert, link-graph, uniqueness, iptc — предупреждения (чужое)
 
 - accept 2026-11-10 19:07 · `e43e2cd` · verify --zone convert: ❌ красный (dist-report/verify.md) — единственный красный гейт — `budget [island]` `quiz-flow` 10,78 (⏸ D ядра; `lead-form` 5,87 ✅); check, lint, contrast, lint-styles, lint-content, unit 3370/3384, zone-guard, contract src/dist, build, templates, html-validate, url-lock, media — ✅
+
+- accept 2026-11-26 12:27 · `fa05ed3` · verify --zone convert: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-26 13:37 · `aea4512` · verify --zone convert: ❌ красный (dist-report/verify.md)
