@@ -807,6 +807,20 @@ describe('feeds-assert: границы чисел спецификации (му
     expect(at1(1200)).toEqual([]);
     expect(at1(1199)).toEqual([`[yrl] ${at(l().id)}: PNG плана 1199 px < 1200`]);
   });
+  it('без yrlDates() data (старый каталог) — last-update-date не раньше updatedAt (D93); с ней — сверка с ней', () => {
+    const lot = l();
+    const dates = lot.dates;
+    const at1 = `[yrl] ${at(lot.id)}: last-update-date раньше updatedAt ${lot.updatedAt} (D93)`;
+    const old = (to: string) => gate((f) => inOffer(f, lot.id, /<last-update-date>\d{4}-\d{2}-\d{2}/, `<last-update-date>${to}`)).errors;
+    try {
+      lot.dates = null;
+      expect(old('2020-01-01')).toContain(at1);
+      expect(old(lot.updatedAt.slice(0, 10))).not.toContain(at1);
+    } finally {
+      lot.dates = dates;
+    }
+    expect(old('2020-01-01')).not.toContain(at1);
+  });
   it('creation-date — ровно T10:00:00+03:00, не «любое T10»; T00:05 — только у даты эпохи (D136)', () => {
     const c = l().dates!.creation;
     const errs = (to: string) =>
