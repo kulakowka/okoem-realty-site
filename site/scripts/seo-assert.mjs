@@ -103,6 +103,11 @@ export const norm = (s) =>
     .replace(/[\u00ad\u200b\u2060\ufeff]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+/**
+ * asOf словами для сверки «на {d}» (`[price-sync]`): без хвоста « года» — `dateText()` с D135 даст «1 ноября 2026 года»,
+ * а мета и `AT_DATE`/`DATE_AT` берут дату без него (50 §50.7; письмо core, интеграция r1)
+ */
+export const asOfWords = (s) => norm(s).replace(/ года$/u, '');
 export const low = (s) => norm(s).toLocaleLowerCase('ru').replace(/ё/g, 'е');
 const seg = new Intl.Segmenter('ru', { granularity: 'grapheme' });
 export const graphemes = (s) => [...seg.segment(String(s ?? ''))].length;
@@ -1063,7 +1068,7 @@ export async function loadData(root = SITE_DIR) {
   return {
     asOf: cat.asOf,
     /** asOf текстом (dateText data, пробелы — обычные): «Цены на …», «… на {asOf}» в мете и llms.txt */
-    asOfText: norm(dateText(cat.asOf)),
+    asOfText: asOfWords(dateText(cat.asOf)),
     zhks: zhks.map((z) => ({ id: z.id, slug: z.slug, name: z.name, saleState: z.saleState })),
     zhk: (slug) => bySlug.get(slug) ?? null,
     /** «от X» и «N в продаже» выдачи страницы; null — у шаблона нет сводки */

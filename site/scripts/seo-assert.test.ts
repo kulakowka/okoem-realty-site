@@ -12,6 +12,7 @@ import { cleanParam } from '../src/lib/query.ts';
 import {
   AI_BOTS,
   CODES,
+  asOfWords,
   Report,
   STUDIO_ROOMS,
   loadData,
@@ -2263,5 +2264,14 @@ describe('seo-assert: заглушки D125 для e2e (ревью r2·10.11 P1-
     expect(ppmOfText('323 тыс. ₽/м²')).toEqual({ k: 323 });
     expect(ppmOfText('323 456 ₽ / м²')).toEqual({ rub: 323456 });
     expect(ppmOfText('27 737 110 ₽')).toBeNull();
+  });
+});
+
+describe('seo-assert: asOf словами без « года» (D135, письмо core — интеграция r1)', () => {
+  it('dateText() с «года» и без — одна дата для «на {d}»; NBSP типографа — пробел', () => {
+    expect(asOfWords('1\u00a0ноября 2026\u00a0года')).toBe('1 ноября 2026');
+    expect(asOfWords('1 ноября 2026')).toBe('1 ноября 2026');
+    // «года» — только хвост: середина строки не трогается
+    expect(asOfWords('года 1 ноября 2026')).toBe('года 1 ноября 2026');
   });
 });

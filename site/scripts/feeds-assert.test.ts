@@ -862,7 +862,8 @@ describe('feeds-assert: границы правил r2 (живые мутант�
   });
 });
 
-describe('feeds-assert: ревью r1·10.11 — контракт фида (14 пропущенных мутаций), floors-total ТХ, Этажи', () => {
+// десятки прогонов гейта по образцу в одном тесте: под нагрузкой полного verify (load 80+) 30 с не хватает (письмо qa 26.11)
+describe('feeds-assert: ревью r1·10.11 — контракт фида (14 пропущенных мутаций), floors-total ТХ, Этажи', { timeout: 120_000 }, () => {
   const lotOf = (kind: string) => exp.lots.find((x) => x.kind === kind)!;
   const at = (id: string) => `/feeds/yrl-realty.xml#${id}`;
   const inOffer = (f: Files, id: string, from: string | RegExp, to: string) =>
