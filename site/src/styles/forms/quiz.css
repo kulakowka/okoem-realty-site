@@ -4,7 +4,9 @@
    (навигация шага или кнопки заявки результата). Ответы — радио-карточки кита (.choice), результат — карточки
    строкой (план 112 + текст, 30 §30.13.3 «по ширине»). VIP — SS4 в заголовке и в блоке «Скоро».
    Не в site.css: CSS страниц с квизом (T01 — complex, T15/T16 — catalog; 60 §60.7) — импорт страницы может встать
-   в инлайн раньше reset.css, поэтому первой строкой — порядок слоёв, как в critical/*.css. */
+   в инлайн раньше reset.css, поэтому первой строкой — порядок слоёв, как в critical/*.css. D129 («quiz.css остаётся в
+   site.css», доля convert ≤ 2,25) буквально не сходится: site.css с квизом — 12 657 Б br > 12 288, доля convert с ним
+   3 274 (без — 2 243) — ждёт D ядра (интеграция r1, inbox core). */
 @layer reset, tokens, base, layout, components, utilities;
 @layer components {
   .quiz-block {
@@ -102,14 +104,24 @@
     display: flex;
     gap: var(--space-1);
   }
+  /* сегмент: подложка chalk, заливка — ::before scaleX 0 → 1 от начала строки (40 §40.11.2: только transform) */
   .quiz__bar i {
     flex: 1;
     block-size: 4px;
     border-radius: 2px;
-    background: linear-gradient(var(--pine-700) 0 0) 0 / 0 100% no-repeat var(--chalk-200);
+    overflow: hidden;
+    background: var(--chalk-200);
   }
-  .quiz__bar .is-on {
-    background-size: 100% 100%;
+  .quiz__bar i::before {
+    content: '';
+    display: block;
+    block-size: 100%;
+    background: var(--pine-700);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .quiz__bar .is-on::before {
+    transform: none;
   }
   .quiz__body {
     flex: 1 1 auto;
@@ -350,8 +362,8 @@
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .quiz__bar i {
-      transition: background-size var(--dur-2) var(--ease-out);
+    .quiz__bar i::before {
+      transition: transform var(--dur-2) var(--ease-out);
     }
     .quiz-step {
       transition:

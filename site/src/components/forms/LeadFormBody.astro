@@ -2,7 +2,7 @@
 // Тело <LeadForm> (80 §80.2.1, §80.4, §80.7, 70 §70.10, §70.14.6): <form method="post" novalidate data-place> → H2 →
 // чип контекста → поля → согласия → honeypot → кнопка, подпись, Политика, демо-строка → <details> показа → строка
 // статуса → <template> успеха. Без JS кнопка disabled (`data-nojs-off`, снимает frame), рядом — <noscript> с tel: и
-// MAX. Скрытые поля: `lead` — «{form} {segment} {provider}» (провайдер — PUBLIC_FORM_PROVIDER: остров не тянет
+// MAX (текст D135 — без «JavaScript», 70 §70.9). Скрытые поля: `lead` — «{form} {segment} {provider}» (провайдер — PUBLIC_FORM_PROVIDER: остров не тянет
 // astro:env), `ctx` — JSON LeadContext (open.ts сливает в него data-ctx кнопки). Варианты по контексту (зал, VIP,
 // prices): тексты всех — в разметке (.lead__d — базовый, .lead__v--{вариант}), видимый выбирает CSS по классу формы
 // lead--{вариант} (SSR — по контексту страницы, open.ts — по data-ctx кнопки); data-json — признаки (formJson()).
@@ -23,6 +23,7 @@ import Input from './fields/Input.astro';
 import ViewingDetails from './fields/ViewingDetails.astro';
 import { programOf } from './program';
 import {
+  BTN_HTML,
   CONTINUE_MAX,
   FORMS,
   V,
@@ -65,11 +66,14 @@ const vSpan = (v: (typeof vars)[number], i: 0 | 1 | 2): string | undefined => (V
 
 // Чип (80 §80.7): лот · планировка · избранное, сравнение, подборка · label как есть; ✕ — у лота и планировки только в
 // показе: у `lot` (бронь и «сообщить») lotId обязателен (80 §80.6.2), без него заявка — 422 (ревью r2 spec P2-1)
+// Цена лота — в <span data-price data-queue> после « ·» и пробела разметки (D105 п. 3, [price-attr]), рядом Dz очереди
+// (80 §80.7: «чип + Dz»; #lead — своя секция-диалог, Dz страницы её не покрывает, [legal-zhk]); в aria-label ✕ — без
+// цены. U+00A0 перед «·» ставим после tp(): за «)» и «м²» он делает из него пробел
 const n = (ids?: string[]) => ids?.length ?? 0;
 const chip = !def.chip
   ? undefined
   : lot
-    ? [`Кв. ${lot.number}, корп. ${lot.building.n}`, lot.titleShort, rub(lot.price)].join('\u00a0· ') // « ·» не начинает строку
+    ? [`Кв. ${lot.number}, корп. ${lot.building.n}`, lot.titleShort].join('\u00a0· ') // « ·» не начинает строку
     : plan
       ? `Планировка ${plan.titleShort}`
       : n(ctx.favorites)
@@ -80,7 +84,8 @@ const chip = !def.chip
             ? `${plural(n(ctx.quizLots), PL.apartment)} из подборки`
             : ctx.label;
 const chipX = (lot || plan) && form === 'viewing';
-// waitlist после старта (80 §80.4): чип «Старт продаж «{zhk}»» — версией data-after; label в ctx ставит остров
+// waitlist после старта (80 §80.4): label «Старт продаж «{zhk}»» — версией data-after, остров кладёт его в ctx; на виду
+// чипа нет (70 §70.3.5: после старта — «Продажи 1-й очереди открыты…» + [Перезвоните мне]; ревью lot final spec)
 const startChip = waitStart && zhk ? `Старт продаж «${zhk.name}»` : undefined;
 
 // Допы брони (D25): только при свободных машино-местах и кладовых ЖК
@@ -152,7 +157,7 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
     )
   )}
   {startChip && (
-    <div class="lead__ctx" data-after={waitStart}>
+    <div class="lead__ctx" data-after={waitStart} hidden>
       <p class="lead__chip">
         <span>{tp(startChip)}</span>
       </p>
@@ -161,14 +166,21 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
   {chip && (
     <div class="lead__ctx">
       <p class="lead__chip">
-        <span>{tp(chip)}</span>
+        <span>
+          {`${tp(chip).replaceAll(' ·', '\u00a0·')}${lot ? '\u00a0·' : ''}`}
+          {lot && (
+            <span data-price data-queue={lot.queue.id}>
+              {rub(lot.price)}
+            </span>
+          )}
+        </span>
         {chipX && (
           <button class="lead__chip-x" type="button" aria-label={`Убрать: ${chip}`}>
             <Icon name="x" />
           </button>
         )}
       </p>
-      {lot && intent === 'book' && <Disclaimer kind="zhk" queue={lot.queue.id} />}
+      {lot && <Disclaimer kind="zhk" queue={lot.queue.id} />}
       {lot && intent === 'book' && <Disclaimer kind="price" variant="short" />}
     </div>
   )}
@@ -329,7 +341,7 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
               ).map(([v, l]) => (
                 <label>
                   <input type="radio" name="parkingKind" value={v} checked={v === 'parking'} />
-                  {l}
+                  {tp(l) /* «Машино‑место» — U+2011, не рвётся в сегменте на 320–390 ([hyphen]) */}
                 </label>
               ))}
             </div>
@@ -416,7 +428,15 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
         ) : (
           <Fragment>
             <span class="lead__d">{tp(t.button)}</span>
-            {vars.map((v) => vSpan(v, 1) && <span class:list={['lead__v', `lead__v--${v}`]}>{tp(vSpan(v, 1)!)}</span>)}
+            {vars.map(
+              (v) =>
+                vSpan(v, 1) &&
+                (v === 'showroom' ? (
+                  <span class="lead__v lead__v--showroom" set:html={BTN_HTML.showroom} />
+                ) : (
+                  <span class:list={['lead__v', `lead__v--${v}`]}>{tp(vSpan(v, 1)!)}</span>
+                )),
+            )}
           </Fragment>
         )}
       </button>
@@ -447,8 +467,8 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
   {form === 'viewing' && <ViewingDetails id={p} zhk={ctx.zhk} />}
   <noscript>
     <p class="lead__nojs">
-      Форма работает с JavaScript. Позвоните <a href={telHref(company.phone)}>{phoneText(company.phone)}</a> или{' '}
-      <a href={max}>напишите в MAX</a>
+      {tp('Чтобы отправить форму, включите в браузере выполнение скриптов или позвоните:')}{' '}
+      <a href={telHref(company.phone)}>{phoneText(company.phone)}</a>. <a href={max}>Написать в MAX</a>
     </p>
   </noscript>
   <template class="lead__fail">

@@ -14,7 +14,7 @@ import { company, zhkById } from '../layout/chrome-data';
 import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
 import LeadForm from './LeadForm.astro';
-import { addr, showroomSub } from './forms.config';
+import { BTN_HTML, addr, showroomSub } from './forms.config';
 import { OFFICE_IMG } from './office-img';
 
 interface Props {
@@ -89,7 +89,7 @@ const aside = !withOffice && Astro.slots.has('aside');
             data-place="final"
             data-ctx={JSON.stringify({ zhk: z.id, format: 'showroom' })}
           >
-            {tp('Записаться в демонстрационный зал')}
+            <Fragment set:html={BTN_HTML.showroom} />
           </button>
         )}
       </div>

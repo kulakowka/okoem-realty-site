@@ -225,14 +225,14 @@ describe('заявка «Прислать подборку» из результ
   });
 });
 
-describe('карточка результата (card.ts) = lotSlots() catalog без таблицы маршрутов', () => {
+describe('карточка результата (card.ts) = slotsOf() catalog = lotSlots() data без таблицы маршрутов', () => {
   it('ссылка, заголовок, цена, строка места, ключи и план — как у выдачи, на всех строках', () => {
     const hrefs = lotHrefs();
-    expect(hrefs.apartment).toMatch(/\{zhk\}.*\{k\}.*\{n\}/);
+    expect(hrefs.a).toMatch(/\{z\}.*\{k\}.*\{n\}/);
     for (let i = 0; i < cat.rows.length; i++) {
-      const { lot, ...c } = cardSlots(cat, i, hrefs);
+      const { lot, href, titleShort, price, placeRow, keys, plan } = cardSlots(cat, i, hrefs);
       const s = lotSlots(slotLotOfRow(cat, i));
-      expect(c, `строка ${i}`).toEqual({
+      expect({ href, titleShort, price, placeRow, keys, plan }, `строка ${i}`).toEqual({
         href: s.href,
         titleShort: s.titleShort,
         price: s.price,

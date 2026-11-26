@@ -220,6 +220,12 @@
   .lead__policy a {
     white-space: nowrap;
   }
+  /* кнопки зала и VIP < 37.5em — короткая строка 70 (D134 п. 10): «Записаться в зал», «Приватный показ» */
+  @media (width < 37.5em) {
+    .lead__lg {
+      display: none;
+    }
+  }
 
   /* Honeypot: вне экрана, не в фокусе */
   .lead__hp {

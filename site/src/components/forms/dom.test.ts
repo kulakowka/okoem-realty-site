@@ -9,7 +9,7 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import LeadForm from './LeadForm.astro';
 import LeadDialog from './LeadDialog.astro';
-import { lotsOf } from '~/lib/catalog/indexes';
+import { lotView, lotsOf } from '~/lib/catalog/indexes';
 import { weekDays } from '~/lib/hours';
 
 type Browser = import('playwright').Browser;
@@ -185,6 +185,61 @@ describe('формы в DOM (Chrome)', () => {
       props: { form: 'viewing', place: 'lot', mode: 'inline', id: 'zayavka', context: { lotId: free.id } },
     });
     expect(show).toContain('lead__chip-x');
+  });
+
+  it('чип лота: цена — в [data-price][data-queue], рядом Dz очереди; бронь и «сообщить» — data-queue (интеграция r1, lint-ads)', async () => {
+    const c = await AstroContainer.create();
+    const pages = lotsOf({ scope: 'pages' } as never);
+    const free = pages.find((u) => u.status === 'free')!;
+    const reserved = pages.find((u) => u.status === 'reserved')!;
+    for (const [form, lot] of [
+      ['callback', free],
+      ['viewing', free],
+      ['lot', free],
+      ['lot', reserved],
+    ] as const) {
+      const html = await c.renderToString(LeadForm, { props: { form, place: 'lot', mode: 'template', context: { lotId: lot.id } } });
+      const chip = /<p class="lead__chip">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '';
+      const q = lotView(lot.id)!.queue.id;
+      expect(chip, `${form}: цена в [data-price]`).toMatch(new RegExp(`<span data-price data-queue="${q}">[^<]*₽\\s*</span>`));
+      expect(chip.replace(/<span data-price[\s\S]*?<\/span>/, ''), `${form}: «₽» только в [data-price]`).not.toContain('₽');
+      expect(chip, `${form}: « ·» неразрывно перед ценой`).toMatch(/\u00a0·\s*<span data-price/);
+      expect(html, `${form}: Dz очереди у чипа`).toMatch(new RegExp(`data-disclaimer="zhk" data-queues="${q}"`));
+      const tag = /<lead-form[^>]*>/.exec(html)![0];
+      if (form === 'lot') expect(tag, 'бронь, «сообщить» — с очередью').toContain(`data-queue="${q}"`);
+      else expect(tag).not.toContain('data-queue');
+      expect(/aria-label="Убрать: [^"]*"/.exec(html)?.[0] ?? '', `${form}: ✕ без цены`).not.toContain('₽');
+    }
+  });
+
+  it('черновик #lead — сразу при уходе из поля: Esc и повторное открытие быстрее 300 мс (e2e dialogs, 1440)', async (t) => {
+    if (!browser) return t.skip();
+    // sessionStorage нужен origin: страница — с адреса, который отдаёт route
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const p = await ctx.newPage();
+    const btn = `<button id="cb" type="button" commandfor="lead" command="show-modal" value="callback">Перезвоните мне</button>`;
+    await p.route('https://forms.test/', (r) =>
+      r.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="ru"><body>${btn}${html}</body></html>` }),
+    );
+    await p.goto('https://forms.test/');
+    await p.addScriptTag({ content: js, type: 'module' });
+    await p.waitForFunction(() => !!customElements.get('lead-form') && !!(window as never as { __open?: object }).__open);
+    const v = await p.evaluate(() => {
+      const o = (window as never as { __open: typeof import('./open') }).__open;
+      const d = document.getElementById('lead') as HTMLDialogElement;
+      const cb = document.getElementById('cb')!;
+      o.openLead(cb);
+      const x = d.querySelector<HTMLInputElement>('[name="phone"]')!;
+      x.focus();
+      x.value = '9167654321';
+      x.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      x.blur(); // уход из поля — черновик сразу, таймер 300 мс ещё не сработал
+      d.close();
+      o.openLead(cb);
+      return d.querySelector<HTMLInputElement>('[name="phone"]')!.value;
+    });
+    await ctx.close();
+    expect(v.replace(/\D/g, '')).toContain('9167654321');
   });
 
   it('form_abandon — одно событие на одно прерывание, сколько бы раз #lead ни закрывали (ревью r2 spec P2-2)', async (t) => {

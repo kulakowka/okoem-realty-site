@@ -11,14 +11,14 @@
 import { QT, answered, apply, catalogQuery, stepNo, stepsFor, summary, valuesOf, type Group, type QuizData } from '../quiz.config';
 import { fav, lsSet, readQuiz, type QuizAnswers, type QuizState } from '~/lib/storage';
 import type { Data, RenderOut } from '../result';
-import type { LotHrefs } from '../card';
+import type { Hrefs } from '../card';
 
 interface Cfg extends QuizData {
   src: string;
   /** /kvartiry/ и /izbrannoe/ (url.* на сборке) */
   cat: string;
   fav: string;
-  hrefs: LotHrefs;
+  hrefs: Hrefs;
   vip: number;
   zhk: Record<string, [number, number, number]>;
   vlStart?: string;
