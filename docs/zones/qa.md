@@ -2,6 +2,72 @@
 
 > Гейты §6 одним прогоном (`verify`), владение файлами (`zones.json`, `zone-guard`), эталоны (`templates.json`), LH, раскладка, бюджеты, скриншоты. Ядро — `docs/spec/SPEC.md` §6, §7.2; модуль — `docs/spec/60-tech.md` §60.14–60.16, §60.18–60.19. Пути — от `site/`. Порт зоны — 4410.
 
+## Интеграция r1 (фаза 2, 26.11.2026)
+
+Сортировка: `docs/reviews/integration-r1.md` (полный `verify` по `main` @ `64ccaeb`, 18 красных гейтов). `main` влит (`fbe144c`, fast-forward, конфликтов нет; повтор после остановки по лимиту — `main` не двигался). Код — `83ad285`, после остановки — `ca16b44` (ящик 26.11), `373dd31` (`known.json`). Проверка правок — по копии `dist-audit` и `dist-ym` полного прогона (`main` @ `fbe144c`), h2 на 4410/4419.
+
+### Пункты qa (12 из 12)
+
+| № | Гейт · что | Итог |
+|---|---|---|
+| 1 | `lint-styles` 4 · `[css-import] lot.css?url` | ✅ `URL_CSS` += `lot/lot` (D129), текст ошибки и кейс в тесте; `lint-styles`: новых 0 |
+| 2 | `integration` 142 · `known.json` | ✅ 141 устаревшая запись снята (все — «исправлено?» в полном прогоне, e2e — `passed`); осталась 1 живая — печать лота (plans), письмо plans |
+| 3 | `unit` · тесты на живом `pending` | ✅ `QA_TEMPLATES` — фикстура списка эталонов (только под vitest: `VITEST` в env, verify её не видит); `ad-area.test` × 2 — фикстура T18/T23a, `first-screen.test` — «хорошая» страница с формой показа |
+| 4 | `e2e` ≈ 93 · методика | ✅ NBSP — `\s` в регулярках квиза и брони, шаг 3а квиза (смена экрана по вопросам, `screenOf`), клик по подписи (`label:has()` — прежний `has:` не находил); уходящий бар — `qa/reach.mjs` (`firstReachable`, `settleBar`, `waitOpen`) в `need()`, сценариях, `a11y-modes`, `overflow`; кольцо предка через `:has(:focus-visible)` и прозрачный контрол (`.seg input`) — в `keyboard` и forced-colors; `video` без V1 — skip `media:V1`, инвариант «ни кнопки, ни запросов» — и без V1; `page.clock` на эпоху (waitlist ВЛ, «Скоро» в квизе); ⇄ — только 1440 + тест «< 600 только ♡»; крошки `.last()`; тап по ячейке T09 — только 412; префилл формы после отправки («{Имя}, {телефон} · Изменить») |
+| 5 | `overflow-360` 35 · SHEET «не открылась» | ✅ перед шторкой — наверх (шапка `/zhk/**` внизу не возвращается) и покой бара, кнопка не из уходящего бара, `dialog[open]` ≤ 3 с и конец въезда вместо 400 мс: 9 URL × 3 ширины — SHEET 0 (было 50 строк SHEET в полном прогоне); остаток — `.ad-body` buy |
+| 6 | `layout [dialog]` `/zapis-na-prosmotr/` × 2 | ✅ форма показа в `<main>` вне `<dialog>` (`inPage`) — проверять нечего |
+| 7 | `layout [page-length]` | ✅ после прокрутки до конца шагами 600 px (D131) — эталоны и `--length` |
+| 8 | `transfer` T04:sl × 4, `show-n` 22,2 | ✅ `notOn` сценария: `main .cat-small` (малый остаток, 20 §20.8.5) — пропуск «не относится», при > 24 карточках — ошибка; намерение — только новые URL (повтор графа после `location.replace` при выключенном кеше не в счёт) |
+| 9 | `inp` `filter-open` LoAF 50 > 50 | ✅ действие замера — `touchscreen.tap` по координатам после паузы в кадр (`setTapInput`); LoAF — кадры ответа от первого события до +500 мс (просьба catalog r3/final: отложенный кадр `show-n`). Замер (412, CPU × 4, × 3, load ≈ 20): `filter-open` INP 48 · LoAF 0 ✓; `show-n` LoAF 67 ✗ — дефект catalog (`writeUrl`), письмо; `chip-2k` 54 (под нагрузкой) |
+| 10 | `links` таймаут; CLI-тесты под нагрузкой | ✅ linkinator: `--timeout 30000 --concurrency 16 --retry-errors`, упал без отчёта — повтор без таймаута (8 соединений), разбор `parseLinks()`, иначе ошибка с хвостом вывода; прогон — 2 307 ссылок, битых 0. `verify` держит Mac бодрым (`caffeinate -i -w pid`); тайм-ауты CLI-тестов qa ×2 (`ports` 120, `overflow` 180, `first-screen` 120 с) |
+| 11 | `consent` 24 · `layers` в `dist-ym` | ✅ решение без core: строка cookie — законный слой бара до ответа (D42, D88 п. 4), её проверяет describe «cookie в слоте бара»; прочим тестам `layers` в `dist-ym` — ответ «Отклонить» до теста. `dist-ym`: `layers` + `cookie` — ✓ 252 · ✗ 3 (core: бар после blur поля) |
+| 12 | ящик | ✅ `LOCAL_ANCHOR` += `t\d+` (D141) + тест; `ym-diag` — `[css-inline]` ошибкой в полном прогоне (T01 `dist-ym` 9 328 > 9 216 — письма core, complex); `lcp` T11, T13 (`img[data-lcp], h1, [data-disclaimer], .lede`), T24 (`h1, .lede, img[data-lcp]`); `TODO(qa)` × 2 в `kit-*.css` content — `[css-import]` пускает `components/ui/kit/*.css` (D115), письмо content снять обёртки |
+
+### Ящик 25–26.11 (сверх сортировки)
+
+| От | Просьба | Итог |
+|---|---|---|
+| core 25.11 (SPEC 1.4) | D131 длина; D126 `[contract]`; D129 доли `site.css`; D140 п. 9; `known.json` | ✅ D131 — п. 7; **D126** — остров с импортом `layout/frame/*` (статический, `import()`, реэкспорт) — ошибка `[contract]`, тест; **D129** — `budget [css-share]`: склейка `src/styles/site.css` (lightningcss bundle, br — ±2 Б от сборки) и маржинальный br верхних `@import` по владельцу: core 4,40 · complex 2,59 · convert 2,17 · content 1,02 КБ (квоты 5,6 · 3,1 · 2,25 · 1,05), всего 11,31 из 12 (> 95 % — предупреждение); **D140 п. 9** — LH desktop × 1 на всех эталонах зоны; `known.json` — п. 2 |
+| синк media / lot 26.11 | таймауты CLI-тестов, `caffeinate` | ✅ п. 10 |
+| ревью core r1 spec | `dates.spec` «Старт продаж · {d}» | ↪ файл qa-gates (`e2e/legal`) — переслано в `inbox/qa-gates.md` |
+| complex 25.11 | known `place-self`; e2e и гейты в accept | ✅ п. 2, 4, 5, 7, 8 |
+| complex final | `lcp` T11, T13, T24; SHEET | ✅ п. 12, 5 |
+| lot 25.11, lot final | `URL_CSS`; `overflow --dialogs` | ✅ п. 1, 5 |
+| ревью lot r3 perf / spec | `ym-diag [css-inline]`; `#t{n}` | ✅ п. 12 |
+| catalog r3 25.11 | e2e поповера с клавиатуры (1440) | ✅ `catalog.spec`: Tab с последнего поля «Цены» — закрыт, фокус на «Площадь»; Shift+Tab — на «Цена» (✓ на `main`). Замечено: Shift+Tab дальше — поповер открыт (письмо catalog) |
+| catalog final perf / final | LoAF `filter-open` касанием; `show-n` | ✅ п. 9 |
+| content r3 | `[css-import]` и кит core | ✅ п. 12 |
+| синк lot 26.11 (`bda2391`) | `form-dup-name` shared += checkbox; браузерные CLI-тесты под `caffeinate` | ✅ правка интегратора принята; `caffeinate` — п. 10 |
+| plans 26.11 | `[contract]` `genplan-{zhk}-t{n}.svg` (D141 п. 4); `known.json` печати | ✅ `genplan-[a-z]{2}(?:-[kt]\d+)?\.svg` + тест; запись снята — `known.json` пуст (`373dd31`; до влития `zone/plans` e2e печати красный — ожидаемо) |
+| lot 26.11 | `chess-filter`: сначала «Фильтры» (панель `#filters` закрыта) | ✅ 2 строки в `chess-filter.act`; `chess.spec` «фильтр шахматки» по `.builds/main` — 412, 1440, webkit-iphone ✓ 3 |
+| convert 26.11 | `nojs.spec` — текст D135; черновик `#lead`; ♡ webkit | ✅ `/включите\sв\sбраузере\sвыполнение\sскриптов/`; черновик — правка convert; ♡ до L2 — правка core `84ea955`, тест не трогаю |
+| content 26.11 | `CATALOG_OK` += T23a; `[css-import]` кит | ✅ T23a — по смыслу D129 (LotCard «Подходящие квартиры», 20 §20.17), буква — у core; кит — п. 12 |
+| buy 26.11 | `keyboard` `lot-card__a`, бар T17, `ad-area` в `known.json` | ✅ п. 4; записей `ad-area` нет |
+| core 26.11 (`84ea955`) | D142 `fx`; `layers` «фокус в поле»; `ISLANDS[tag].media`; мета `[date-text]` | ✅ `zones.json` `core.css` += `fx`; `layers`: после blur ◀ уводится выше окна — на /zapis-na-prosmotr/ `.cta-in-view` законно прячет бар (D88 п. 3): `.builds/main` 360/412 ✓ 2, прежний вариант ✗ 2 — дефекта core нет; `[contract]` `data-media` по канону (с `contracts-v1.1`, до него выключено) + тест; `[date-text]` — `lint-content` qa-gates, переслано |
+| qa-gates 26.11 | `mutate` по кругу; `param-href` на хелперах qa; `stepNo` и NBSP | ✅ `stepNo` по `\s` — уже в `83ad285`; `mutate` — их файл |
+
+### Прогоны
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 718 файлов, 0 / 0 / 0 |
+| vitest зоны (`scripts/qa`, `budget`, `lint-styles`, `zone-guard`) | ✅ 32 файла, 328 из 328; после `373dd31` — 329 (+ `data-media`): в прогоне параллельно с тремя `verify` других зон (load 42) ✗ 2 — `overflow --dialogs`, `ad-area` (нагрузка, не правки), отдельно ✓ 15 из 15; в `unit` accept — ✓ |
+| `zone-guard qa` | ✅ чисто, меток своих 0 (ждут зону 2 — чужие); после `373dd31` — 40 файлов, чисто |
+| `slot.sh … zone.sh accept qa` (`83ad285`) | ❌ только чужие гейты: ✓ check (718), lint (известных 0 — 6 устаревших сняты), lint-styles, lint-content, unit 4 784 из 4 793 (159 файлов), zone-guard, contract src и dist, build 843, templates 54 из 54, html-validate 843, seo-assert, url-lock, feeds-assert, link-graph, iptc, media; △ budget 699 (`[html]`, `[dom]`; `[css-share]` в пределах); ✗ lint-ads 2 637 (convert), uniqueness 4 (qa-gates · content), motion 1 (convert `.quiz__bar i`), ad-area 10 (content Г1) — все из сортировки. Шаги 5–6 accept не идут после красного шага 4 — браузерные гейты отдельно (строка ниже) |
+| `transfer` T04:sl, T05, T16 (копия `main`) | ✅ 0 ошибок: T04:sl — сценариев выборщика пропущено 4 («малый остаток»); `show-n` T05, T16 — 3,3 КБ (было 22,2) |
+| `slot.sh … zone.sh accept qa` (`373dd31`, 533 с) | ❌ только чужие гейты, свои ✓: check 718, lint, contrast, lint-styles, unit 4 786 из 4 794, zone-guard, contract src и dist (новые правила — 0 ошибок), build 843, templates 54 из 54, html-validate 843, seo-assert, url-lock, feeds-assert, link-graph, iptc, media; △ budget 699, lint-content 3 857; ✗ lint-ads 368 (convert: `data-queue` брони, `[data-price]` — в `zone/convert` `bfd1b29`), uniqueness 4 (qa-gates · content), motion 1 (convert `.quiz__bar i`), ad-area 10 (content Г1) — те же, что в сортировке |
+| Точечно после остановки (26.11) | `layers` «фокус в поле» по `.builds/main` 360/412 ✓ 2 (прежний ✗ 2); `chess.spec` «фильтр шахматки» 412/1440/webkit-iphone ✓ 3; `transfer` T09, T09k mobile — 0 ошибок, `chess-filter` 2,7 КБ; мега-меню D130 (`<template>`) по `.builds/core`: `keyboard` + `a11y` + `motion` ✓ 7 — тесты qa к шаблону готовы; `nojs` — ждёт влития convert (`.builds/convert` от 10.11) |
+| e2e по копии `main` (`fbe144c`) | `quiz` ✓ 15 (было ✗ 15); `dialogs` ✓ 143 · ✗ 0; `fav` + `video` + `motion` ✓ 356 · ✗ 1 (♡ T08 webkit-iPhone — ранний клик до L2, core правит в `zone/core` `84ea955`); `keyboard` + `a11y-modes`: 412 ✓ 214 · ✗ 6 (lot 2 — `.chess-tools__flt` 46 px; buy/content 3 — ♡ ⇄ 24 px без `catalog.css`; core 1 — `.tabs__tab`), прочие проекты ✓ 333 · ✗ 2 (core `.tabs__tab`); `a11y` состояния квиза ✓ 6; `layers` + `cookie` по `dist-ym` ✓ 252 · ✗ 3 (core) |
+
+### Не моё — письма
+
+- **catalog:** `show-n` LoAF 67 (кадр после `popstate`, `writeUrl`); поповер при Shift+Tab мимо не закрывается; класс `.cat-small` — маркер малого остатка.
+- **content:** снять обёртки `kit-{pager,data-table}.css` и 2 метки `TODO(qa)`.
+- **qa-gates:** `param-href` (4 ✗) — взять `quiz-walk.ts` и `need()`/`reach.mjs`; `dates.spec` (пересылка core r1); предел `feeds-assert.test`.
+- **core, complex:** T01 `dist-ym` инлайн 9 328 > 9 216; core — `.tabs__tab`, бар после blur.
+- **plans:** запись `known.json` печати снята (`373dd31`), `[contract]` знает `genplan-*-t{n}.svg`.
+- **26.11 после остановки:** core — `fx`, `layers` (не дефект), `data-media`, T23a; qa-gates — `[date-text]` по мете (пересылка core), `stepNo`; lot — `chess-filter`; convert — `nojs`; content — `CATALOG_OK`.
+
 ## Фаза 1 · ревью r3 (10.11.2026) — правки
 
 Отчёты: `docs/reviews/zone-qa-r3-spec.md`, `docs/reviews/zone-qa-r3-adversary.md` (18 находок: 4 P1, 14 P2). main подтянут (уже был влит, `5e8ec6f`). P1 — 4 из 4, P2 — 14 из 14 (п. 8 — склейка разовая, по сдаче не гоняется; п. 13 — блок flex/grid — контейнер, как предложено). Код — `053a609`, `cec74f2` (мутанты ring-lib, `place-self`), `f5988b6` (VT по сдаче T03), `a72befa` (`hookTimeout` 90 с).
@@ -633,3 +699,7 @@ Worktree во временной папке, ветка от `main`. Комми�
 - accept 2026-11-10 16:41 · `f5988b6` · verify --zone qa: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-10 16:52 · `a72befa` · verify --zone qa: ✅ зелёный (dist-report/verify.md)
+
+- accept 2026-11-26 12:25 · `83ad285` · verify --zone qa: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-26 13:16 · `373dd31` · verify --zone qa: ❌ красный (dist-report/verify.md)
