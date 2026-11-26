@@ -269,9 +269,9 @@ export function schemeModel(section: string, floor: number, highlight?: string, 
   return block ? blockModel(section, highlight, cat) : floorModel(section, floor, highlight, cat);
 }
 
-// ── Рендер (инлайн, классы plan-fl-*; CSS — styles/plans/critical/plan.css) ──
+// ── Рендер (инлайн, классы plan-fl-*; CSS — styles/plans/floor.css) ──
 
-/** --plan-k схемы, при котором видна вторая строка (≥ 480 px; plan.css): по нему — влезает ли она в ячейку */
+/** --plan-k схемы, при котором видна вторая строка (≥ 480 px; floor.css): по нему — влезает ли она в ячейку */
 const DETAIL_K = 0.62;
 const DETAIL_FS = 12;
 /** Вторая строка влезает (метрики Onest 500 — шире 400 на экране): ширина строки при DETAIL_K + поле 3 с каждой стороны, высота ячейки — под три строки */
@@ -305,7 +305,7 @@ export function renderFloor(m: FloorModel): string {
   }
   // ячейка: прямоугольник по статусу (30 §30.3.3), бронь — штриховка и замок, продана — крест; номер — у текущей,
   // свободных и брони; в широкой ячейке ≥ 480 px — вторая строка «2к · 64,2 м²». Текст и значки — группа в px с
-  // центром в центре ячейки, масштаб --plan-k (plan.css). У ссылки под ячейкой — кольцо фокуса (plan-fl-f): та же
+  // центром в центре ячейки, масштаб --plan-k (floor.css). У ссылки под ячейкой — кольцо фокуса (plan-fl-f): та же
   // рамка, штрих 7 px снаружи виден на 3 px (§6.2; WebKit не рисует outline у <a> в SVG)
   for (const c of [...m.cells].sort(reading)) {
     const [x, y, w, h] = [n1(c.x), n1(c.y), n1(c.w), n1(c.h)];

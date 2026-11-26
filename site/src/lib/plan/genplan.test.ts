@@ -301,7 +301,7 @@ describe.each(GENPLAN_IDS.map((zk) => [zk] as const))('рендер генпла
         expect(file).toContain(`>${b.short}</text>`);
         // alt — полным названием, без сокращений «К4», «Д7» (ревью plans r2 spec P2-2)
         const alt = genplanAlt(zk, r.highlight);
-        expect(alt).toMatch(/: (корпус|дом) \d+ выделен$/);
+        expect(alt).toMatch(/: (корпус|дом|блок таунхаусов) \d+ выделен$/);
         expect(alt).not.toContain(b.short);
       }
     }
@@ -328,12 +328,30 @@ describe('СГ: блоки ТХ (ревью plans r1 P1-5, P2-5)', () => {
   });
 });
 
-describe('файлы корпусов для вкладки «Генплан» лота (D65)', () => {
+describe('файлы корпусов для вкладки «Генплан» лота (D65, D141 п. 4)', () => {
   it('у каждого корпуса очередей не concept есть /plans/genplan-{zhk}-k{n}.svg', () => {
     for (const zk of GENPLAN_IDS)
       for (const b of buildingsOf(zk, cat).filter((x) => x.kind === 'house')) expect(hasGenplanFile(b.genplanFile!), b.id).toBe(true);
     expect(hasGenplanFile('/plans/genplan-vl-k4.svg')).toBe(false);
-    expect(genplanFileRefs()).toHaveLength(5 + 31);
+  });
+  it('у каждого блока ТХ очередей не concept — /plans/genplan-{zhk}-t{n}.svg: блок залит pine-700, номер «Т{n}»', () => {
+    const blocks = GENPLAN_IDS.flatMap((zk) =>
+      buildingsOf(zk, cat)
+        .filter((x) => x.kind === 'townhouseBlock')
+        .map((b) => [zk, b] as const),
+    );
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const [zk, b] of blocks) {
+      expect(hasGenplanFile(`/plans/genplan-${zk}-t${b.n}.svg`), b.id).toBe(true);
+      // поле data `genplanFile` у блока — после правки data (indexes.ts); есть — то же имя
+      if (b.genplanFile) expect(b.genplanFile).toBe(`/plans/genplan-${zk}-t${b.n}.svg`);
+      const file = genplanSvg(zk, { mode: 'file', highlight: b.id });
+      expect(file).toContain(`fill="#2A4535"`);
+      expect(file).toContain(`>Т${b.n}</text>`);
+      expect(genplanAlt(zk, b.id)).toMatch(new RegExp(`: блок таунхаусов ${b.n} выделен$`));
+    }
+    expect(genplanFileRefs().filter((r) => /-t\d+$/.test(r.file))).toHaveLength(blocks.length);
+    expect(genplanFileRefs()).toHaveLength(5 + 31 + blocks.length);
   });
 });
 
@@ -765,9 +783,11 @@ describe('файлы генплана читаются в мобильных б�
   });
 });
 
+/** CSS зоны: критические файлы и вне 1Э (схема этажа, затухание слоёв, печать) */
+const ZONE_CSS = ['critical/plan.css', 'floor.css', 'index.css', 'critical/genplan.css', 'critical/location.css', 'critical/map.css'];
 describe('hover — только мышью (30 §30.6; ревью plans r2 P2-2): :hover в CSS зоны — внутри (hover: hover) and (pointer: fine)', () => {
-  it.each(['plan.css', 'genplan.css', 'location.css', 'map.css'])('%s', (name) => {
-    const css = readFileSync(fileURLToPath(new URL(`../../styles/plans/critical/${name}`, import.meta.url)), 'utf8');
+  it.each(ZONE_CSS)('%s', (name) => {
+    const css = readFileSync(fileURLToPath(new URL(`../../styles/plans/${name}`, import.meta.url)), 'utf8');
     // вырезать блоки media hover и проверить, что вне них :hover нет
     let rest = css;
     const open = '@media (hover: hover) and (pointer: fine) {';

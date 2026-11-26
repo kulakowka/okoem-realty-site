@@ -32,6 +32,7 @@ const css = (f: string) => readFileSync(fileURLToPath(new URL(`../../styles/${f}
 const STYLE = [
   'tokens.css',
   'plans/critical/plan.css',
+  'plans/floor.css',
   'plans/critical/map.css',
   'plans/critical/genplan.css',
   'plans/critical/location.css',
