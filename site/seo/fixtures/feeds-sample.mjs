@@ -31,9 +31,12 @@ export function yrlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
         el('property-type', 'жилая'),
         el('category', l.kind === 'townhouse' ? 'таунхаус' : 'квартира'),
         el('url', `${site}${l.url}`),
-        el('creation-date', `${l.salesStart ?? '2026-01-15'}T10:00:00+03:00`),
-        // дата, равная эпохе, — время фида 00:05: last-update-date ≤ generation-date (data r1)
-        el('last-update-date', `${l.updatedAt.slice(0, 10)}T${l.updatedAt.slice(0, 10) === epoch ? '00:05' : '10:00'}:00+03:00`),
+        // даты — yrlDates() data (D136); без неё — старт продаж и updatedAt (дата, равная эпохе, — время фида 00:05)
+        el('creation-date', l.dates?.creation ?? `${l.salesStart ?? '2026-01-15'}T10:00:00+03:00`),
+        el(
+          'last-update-date',
+          l.dates?.lastUpdate ?? `${l.updatedAt.slice(0, 10)}T${l.updatedAt.slice(0, 10) === epoch ? '00:05' : '10:00'}:00+03:00`,
+        ),
         el(
           'location',
           el('country', 'Россия') +
@@ -109,7 +112,7 @@ export function ymlXml(exp, { site = 'https://localhost', epoch = '2026-11-01' }
       el('currencyId', 'RUR'),
     ];
     const from = (Math.ceil(w.price / 1e5) / 10).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
-    const facts = `Факты: ${w.count} в продаже от ${from} млн ₽ на 1 ноября 2026.`;
+    const facts = `Факты: ${w.count} в продаже от ${from} млн ₽ на 1 ноября 2026 года.`;
     const tail = [el('description', x(`${facts} ${exp.descZhk(w.zhk)}`)), param('Конверсия', '1'), param('Тип предложения', 'Продажа')];
     if (w.kind === 'zhk')
       return el(

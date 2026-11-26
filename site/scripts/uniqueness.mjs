@@ -7,8 +7,10 @@
 //               Шингл с > половины страниц сайта или с ≥ 75 % группы (блоки шаблона) в сравнение не идёт; у T07 шаблон
 //               подгруппы ЖК — только шингл, который есть и у T07 другого ЖК. Копия: сырые шинглы (до фильтра) совпали
 //               на ≥ 90 % — ✗ при любом числе копий (фильтр шаблона съел бы массовый дубль). Своих шинглов после фильтра
-//               < 30 % — △ (текст почти весь из блоков шаблона). Лоты не проверяются
-//  [words]      слова <main> без nav, form, dialog, template, крошек, сетки шахматки и карточек — по таблице 50 §50.13;
+//               < 30 % — △ (текст почти весь из блоков шаблона). Общие блоки компонентов — шаблон при любом размере
+//               группы: ответы faq.yaml `details[data-faq-ref]`, `.escrow`, `.way-cards` buy (integration r1). Лоты не проверяются
+//  [words]      слова <main> без nav, form, dialog, template, крошек, сетки шахматки и карточек (и `section.offer`) — по
+//               таблице 50 §50.13; T07 — ещё без расчёта buy (`.calc-box`, `#raschet`) и `.faq-block` (integration r1);
 //               D94 п. 5 (шаблоны из данных) — предупреждение, остальное — ошибка; выше максимума — предупреждение.
 //               Рукописные (тело Markdown content, по исходнику: токен данных — одно слово): T03 ≥ 500 —
 //               src/content/zhk/{slug}.md, T15 ≥ 150 — src/content/pages/kvartiry/index.md — по файлу для каждой
@@ -139,7 +141,21 @@ export const WORDS = {
   T24: [100, undefined, true],
 };
 const WORDS_PATH = { '/kak-kupit/eskrou/': [600, 900] };
-const CARD = /^(?:lot|zhk|plan|offer|news)-card$/;
+/** Карточки: `offer` — корень `OfferCard` buy (`section.offer`, ревью complex 25.11: `offer-card` в разметке нет) */
+const CARD = /^(?:(?:lot|zhk|plan|offer|news)-card|offer)$/;
+/**
+ * Общие блоки компонентов — в [text] шаблон при любом размере группы (в [words] остаются): общие ответы `faq.yaml`
+ * `details[data-faq-ref]` (B13, D89 п. 5; ревью catalog final 25.11 — в группе из 3 страниц шаблон от копии не отличить,
+ * а 3–4 ответа ≈ 170 слов при минимуме 250 делают 0,6 недостижимым), шаги эскроу и способы покупки buy (B07 на T03,
+ * ревью complex 25.11) — одинаковы на любой странице, где стоят
+ */
+const SHARED = new Set(['escrow', 'way-cards']);
+export const isShared = (n) =>
+  (n.tag === 'details' && n.attrs['data-faq-ref'] !== undefined) || (n.attrs.class ?? '').split(/\s+/).some((c) => SHARED.has(c));
+/** [words] T07 (50 §50.13: экспликация, ≥ 3 `Layout.features`) — без блоков соседей: расчёт buy (`#raschet` — вкладка
+ * ипотеки, корень `<Raschet>` — `.calc-box` с обеими вкладками в SSR) и FAQ content `.faq-block` (ревью lot r3 spec P2-7,
+ * integration r1) */
+export const notWordsT07 = (n) => n.attrs.id === 'raschet' || hasClass(n, 'calc-box') || hasClass(n, 'faq-block');
 /** Шахматка по контракту lot: сетка `<chess-grid>`, таблица `chess-t`, строка лота списка `chess-list__i` (как карточка);
  * «О корпусе» (chess-about) и hero шахматки — текст (ревью lot r1: префикс `chess*` съедал их, T09 = 0 слов) */
 const CHESS = new Set(['chess-t', 'chess-list__i']);
@@ -148,11 +164,16 @@ const NOT_TEXT = new Set(['nav', 'form', 'dialog', 'template', 'aside']);
 
 /**
  * Текст <main> для объёма и уникальности: без навигации, форм, диалогов, крошек, шахматки, карточек; legal — с оговорками
- * (`[data-disclaimer]`): в объём они входят, в уникальность — нет (одинаковы у всех страниц очереди, 70 §70.3.3)
+ * (`[data-disclaimer]`): в объём они входят, в уникальность — нет (одинаковы у всех страниц очереди, 70 §70.3.3);
+ * shared — с общими блоками компонентов (isShared); skip — ещё узлы вне текста (T07 в [words] — notWordsT07)
+ * @param {{ main: any }} p
+ * @param {{ details?: boolean, legal?: boolean, shared?: boolean, skip?: (n: any) => boolean }} [o]
  */
-export function mainText(p, { details = true, legal = true } = {}) {
+export function mainText(p, { details = true, legal = true, shared = true, skip: more } = {}) {
   const skip = (n) =>
     visibleSkip(n) ||
+    (!!more && more(n)) ||
+    (!shared && isShared(n)) ||
     NOT_TEXT.has(n.tag) ||
     (!details && n.tag === 'details') ||
     (!legal && n.attrs['data-disclaimer'] !== undefined) ||
@@ -226,7 +247,7 @@ export function run(ctx, only = [], o = {}) {
   for (const p of idx) {
     const lim = WORDS_PATH[p.path] ?? WORDS[p.t ?? ''];
     if (lim) {
-      const n = words(mainText(p, { details: p.t !== 'T03' })).length;
+      const n = words(mainText(p, { details: p.t !== 'T03', skip: p.t === 'T07' ? notWordsT07 : undefined })).length;
       const [min, max, soft] = lim;
       if (n < min && soft) r.warn('words', p.path, `слов ${n} < ${min} (D94 п. 5)`);
       else if (n < min) r.add('words', p.path, `слов ${n} < ${min}`, textWait(p));
@@ -246,6 +267,8 @@ export function run(ctx, only = [], o = {}) {
 
   // [text]
   const sets = new Map(idx.map((p) => [p.path, shingles(mainText(p, { legal: false }))]));
+  // свой текст для сравнения — без общих блоков компонентов (isShared); сырые шинглы (копия, доля своих) — с ними
+  const owns = new Map(idx.map((p) => [p.path, shingles(mainText(p, { legal: false, shared: false }))]));
   const freq = new Map();
   for (const s of sets.values()) for (const x of s) freq.set(x, (freq.get(x) ?? 0) + 1);
   const limit = idx.length / 2;
@@ -282,7 +305,7 @@ export function run(ctx, only = [], o = {}) {
           (!!e && (e.freq.get(x) ?? 0) >= share(e.n) && (subsOf.get(x)?.size ?? 0) > 1)
         );
       };
-      const clean = new Map(all.map((p) => [p.path, new Set([...(sets.get(p.path) ?? [])].filter((x) => !tpl(p, x)))]));
+      const clean = new Map(all.map((p) => [p.path, new Set([...(owns.get(p.path) ?? [])].filter((x) => !tpl(p, x)))]));
       for (const a of list) {
         const raw = sets.get(a.path) ?? new Set();
         const own = raw.size ? (clean.get(a.path)?.size ?? 0) / raw.size : 1;

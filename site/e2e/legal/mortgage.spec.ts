@@ -401,17 +401,27 @@ test.describe('[ad-disclosure] раскрытие ипотеки', () => {
         return m;
       };
       // матрица состояний 70 §70.4.8: все состояния и высота худшего — на 360 и 1440; на 390, 768, 1280 — худшее
-      // «комбо + ошибка» (70 §70.4.6; недостижимо при цене лота — «комбо»): все проверки замера
+      // «комбо + ошибка» (70 §70.4.6; недостижимо при цене лота — «комбо»): все проверки замера. Лот дешевле лимита
+      // семейной (ОЯ k1-12: 13,6 млн, кредит ≤ 10,9 < 12) комбо не даёт вовсе — его худшее — самое высокое измеренное
+      // на 360 состояние (integration r1): его и меряем на промежуточных ширинах, с пометкой в отчёте
+      let tallest = '';
       for (const w of WIDTHS) {
         const full = w === 360 || w === 1440;
         let worst = { h: 0, state: '' };
-        const list = full ? STATES : WORST.map((n) => STATES.find((x) => x.name === n)!);
+        const fallback = !full && tallest && !WORST.includes(tallest) ? [tallest] : [];
+        const list = full ? STATES : [...WORST, ...fallback].map((n) => STATES.find((x) => x.name === n)!);
         for (const st of list) {
           const m = await run(w, st);
           if (m && m.height > worst.h) worst = { h: m.height, state: st.name };
           if (!full && m) break; // промежуточная ширина: первое измеренное худшее
         }
-        expect.soft(worst.state, `${url} @${w}: ни одно худшее состояние (${WORST.join(', ')}) не измерено`).not.toBe('');
+        if (w === 360) tallest = worst.state;
+        if (!full && fallback.includes(worst.state))
+          test.info().annotations.push({
+            type: 'warning',
+            description: `[ad-disclosure] ${url} @${w}: комбо недостижимо при цене лота — худшее «${worst.state}» (самое высокое на 360)`,
+          });
+        expect.soft(worst.state, `${url} @${w}: ни одно худшее состояние (${[...WORST, ...fallback].join(', ')}) не измерено`).not.toBe('');
         if (!full) continue; // предел высоты 70 §70.4.6 — только 360 (≤ 2 500, D132) и 1440 (≤ 900)
         const max = w === 360 ? 2500 : 900;
         expect

@@ -79,8 +79,9 @@ const LATIN_OK = [
   /(?<![\p{L}\d])[IVX]{1,4}(?![\p{L}\d])/gu, // римские
   /(?<![\p{L}\d])(?:MAX|IT|PDF|VK|Telegram|Firebase|Google LLC|Higgsfield|Astro|WCAG|AA|VoiceOver|iOS|axe)(?![\p{L}\d])/gu,
   /(?<![\p{L}\d])cookies?(?![\p{L}\d])/giu,
-  /(?<![\p{L}\d])JavaScript(?![\p{L}\d])/gu, // <noscript> форм — нормативный текст 80 §80.4 (вопрос к ядру — docs/zones/qa-gates.md)
-  /(?<![\p{L}\d])IP(?=-адрес)/gu, // «IP-адрес» — финальный текст 70 §70.14.3 и баннера документов (вопрос к ядру — список 70 §70.9)
+  // D135 (70 §70.9): «IP» — только в «IP-адрес»; «CRM» и «JavaScript» — не исключения («система учёта клиентов»,
+  // «…включите в браузере выполнение скриптов…» в <noscript> форм, 80 §80.4)
+  /(?<![\p{L}\d])IP(?=-адрес)/gu,
 ];
 /** Токен острова «{choice}» — можно только в <template> (подставит JS); в живом тексте — [token] */
 const ISLAND_TOKEN = /\{[A-Za-z_]+\}/gu;

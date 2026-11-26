@@ -1168,9 +1168,12 @@ export async function loadData(root = SITE_DIR) {
     },
     /** Класс ЖК (Project.class) по слагу: «того же класса» в B12 (50 §50.12) */
     zhkClass: (slug) => cat.projects.find((p) => p.slug === slug)?.class ?? null,
-    /** Строка вида (D66) и подпись отделки data — факты описания оффера YRL (feeds-assert) */
+    /** Строка вида (D66) и подпись отделки data — факты описания оффера YRL (feeds-assert); ветка строки — sun, km, природа */
     viewLine: status.viewLine,
+    viewLineKind: status.viewLineKind,
     finishLabel,
+    /** Даты оффера YRL (D136: одна функция data — её же берёт гейт) */
+    yrlDates: status.yrlDates,
     idx,
     cat,
   };

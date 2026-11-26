@@ -452,7 +452,17 @@ describe('lint-ads: [offers]', () => {
     );
     expectErrors(vl(base), []);
     expectErrors(vl(base.replace('Начнётся 14 ноября 2026 года. ', '')), [
-      '[offers] /akcii/vl-pervye-20/: акция ещё не началась: нет «Начнётся 14 ноября 2026» (70 §70.6.4)',
+      '[offers] /akcii/vl-pervye-20/: акция ещё не началась: нет «Начнётся 14 ноября 2026» (70 §70.6.4, D134 п. 4)',
+    ]);
+    // D134 п. 4: «Акция завершилась {end:text}» — без точки, с датой end (вариант data-after в SSR)
+    const end = (t: string) => vl(base.replace('</h1>', `</h1><p><span data-after="2026-12-15">${t}</span></p>`));
+    expectErrors(end('Акция завершилась 15 декабря 2026 года'), []);
+    expectErrors(end('Акция завершилась 15 декабря 2026'), []);
+    expectErrors(end('Акция завершилась 15 декабря 2026 года.'), [
+      '[offers] /akcii/vl-pervye-20/: «Акция завершилась 15 декабря 2026 года. Начнётся» ≠ «Акция завершилась 15 декабря 2026» без точки (D134 п. 4)',
+    ]);
+    expectErrors(end('Акция завершилась 14 декабря 2026 года'), [
+      /«Акция завершилась 14 декабря 2026 года Начнётся .*» ≠ «Акция завершилась 15 декабря 2026» без точки \(D134 п\. 4\)$/,
     ]);
     expectErrors(vl(base.replace('Скидка 3 % от цены на 20 квартир', 'Скидка')), [
       '[offers] /akcii/vl-pervye-20/: нет условий акции (conditions)',
@@ -1016,7 +1026,7 @@ describe('lint-ads: правки r2 — [built], заглушки D125, шабл
     expectErrors(zhk(`<section><span data-after="2026-11-14">${price}${DZ_TZ}</span></section>`), []);
     expectErrors(zhk(`<section>${price}<span data-before="2026-11-14">${DZ_TZ}</span></section>`), []);
   });
-  it('[offers] T20: акции нет в publishedOffers — ✗; «Акция начнётся …» строчными — принят', () => {
+  it('[offers] T20: акции нет в publishedOffers — ✗; «Акция начнётся …» — ✗ (D134 п. 4: «Начнётся {start:text}»)', () => {
     expectErrors(lint(page({ title: 'Скидка | Окоём · демо', main: '<h1>Скидка</h1>' }), '/akcii/net-takoy/').errors, [
       '[offers] /akcii/net-takoy/: акции «net-takoy» нет в publishedOffers() — страница T20 без правил в данных',
     ]);
@@ -1028,14 +1038,17 @@ describe('lint-ads: правки r2 — [built], заглушки D125, шабл
       'Скидка 5 % от цены квартиры с террасой в ЖК «Тихий затон» при подписании ДДУ в срок акции.',
       'Скидка 3 % от цены на 20 квартир 1-й очереди ЖК «Высокий луг» из списка акции.',
     );
-    expectErrors(lint(page({ title: 'Скидка на первые квартиры | Окоём · демо', main: base }), '/akcii/vl-pervye-20/').errors, []);
+    expectErrors(lint(page({ title: 'Скидка на первые квартиры | Окоём · демо', main: base }), '/akcii/vl-pervye-20/').errors, [
+      '[offers] /akcii/vl-pervye-20/: акция ещё не началась: нет «Начнётся 14 ноября 2026» (70 §70.6.4, D134 п. 4)',
+      '[offers] /akcii/vl-pervye-20/: «Акция начнётся …» — по D134 п. 4 статус «Начнётся {start:text}»',
+    ]);
     // «перенача­тся» и прочие слова с «начнётся» внутри — не старт
     expectErrors(
       lint(
         page({ title: 'Скидка на первые квартиры | Окоём · демо', main: base.replace('Акция начнётся', 'Акция неначнётся') }),
         '/akcii/vl-pervye-20/',
       ).errors,
-      ['[offers] /akcii/vl-pervye-20/: акция ещё не началась: нет «Начнётся 14 ноября 2026» (70 §70.6.4)'],
+      ['[offers] /akcii/vl-pervye-20/: акция ещё не началась: нет «Начнётся 14 ноября 2026» (70 §70.6.4, D134 п. 4)'],
     );
   });
   it('[demo-first]: tabindex > 0 где угодно — ✗ (порядок Tab, не DOM); 0 и −1 — можно', () => {
@@ -1694,6 +1707,50 @@ describe('lint-ads: ревью r1 (10.11) — корень LeadForm, владе�
       '[legal-zhk] /zhk/: «236 в продаже» ЖК tihiy-zaton: в data-queue нет tz-2 (все продаваемые очереди)',
     ]);
     expect(sum(`<h1>Жилые комплексы</h1>${card('tz-1 tz-2')}`)).toEqual([]);
+  });
+  it('[legal-zhk] hero T02 — строка «…у каждого проекта ниже» (D134 п. 7): без шаблона А–Г, сводку покрывают Dz ниже вместе', () => {
+    const LINE = '<p class="disclaimer disclaimer--line">Застройщики, декларации и разрешения&nbsp;— у&nbsp;каждого проекта ниже</p>';
+    const DZ_OY = DZ_TZ.replace('data-queues="tz-1 tz-2"', 'data-queues="oy-1"').replace('Окоём Затон', 'Окоём Яр');
+    const t02 = (legal: string, below = `${DZ_TZ}${DZ_SG}${DZ_OY}`) =>
+      lint(
+        page({
+          main:
+            '<section class="hero"><h1>Жилые комплексы «Окоёма»</h1>' +
+            `<p><span data-count="612" data-queue="tz-1 tz-2 sg-1 oy-1">612 в продаже</span></p>${legal}</section>` +
+            `<section class="zhk-cmp"><h2>Сравнение проектов</h2><table><tr><td>ЖК</td></tr></table>${below}</section>`,
+        }),
+        '/zhk/',
+      ).errors.filter((e) => e.startsWith('[legal-zhk]'));
+    expect(t02(LINE)).toEqual([]);
+    // строка — с data-disclaimer (вариант Disclaimer): тоже не Dz по шаблону и не покрытие
+    expect(t02(LINE.replace('<p class', '<p data-disclaimer="zhk" data-queues="tz-1" class'))).toEqual([]);
+    // Dz проектов ниже вместе не покрывают sg-1
+    expect(t02(LINE, `${DZ_TZ}${DZ_OY}`)).toEqual([
+      '[legal-zhk] /zhk/: [data-count] «612 в продаже» (tz-1 tz-2 sg-1 oy-1): нет видимой Dz с этими очередями в своей <main> (Dz карточек и «Сравнения», D134 п. 7)',
+    ]);
+    // полная Dz в hero вместо строки (как до D134)
+    const FULL = DZ_TZ.replace('data-queues="tz-1 tz-2"', 'data-queues="tz-1 tz-2 sg-1 oy-1"');
+    expect(t02(FULL).filter((e) => e.includes('D134'))).toEqual([
+      '[legal-zhk] /zhk/: сводка hero «612 в продаже»: нет строки «Застройщики, декларации и разрешения — у каждого проекта ниже» (D134 п. 7)',
+      '[legal-zhk] /zhk/: полная Dz в hero T02 — там одна строка «…у каждого проекта ниже», Dz — у карточек и в «Сравнении» (D134 п. 7)',
+    ]);
+    expect(t02(`${LINE}${FULL}`).filter((e) => e.includes('D134'))).toEqual([
+      '[legal-zhk] /zhk/: полная Dz в hero T02 — там одна строка «…у каждого проекта ниже», Dz — у карточек и в «Сравнении» (D134 п. 7)',
+    ]);
+    // строка скрыта — не строка; другой текст — не строка
+    expect(t02(LINE.replace('<p class', '<p hidden class'))[0]).toBe(
+      '[legal-zhk] /zhk/: сводка hero «612 в продаже»: строка скрыта «Застройщики, декларации и разрешения — у каждого проекта ниже» (D134 п. 7)',
+    );
+    expect(t02(LINE.replace('ниже', 'выше'))[0]).toMatch(/нет строки/);
+    // вне T02 строка ничего не покрывает: на T03 счётчик ждёт Dz своей секции
+    const t03 = lint(
+      page({
+        main: `<section class="hero"><h1>ЖК</h1><p><span data-count data-queue="tz-1 tz-2">236 в продаже</span></p>${LINE}</section>${DZ_TZ}`,
+      }),
+    ).errors.filter((e) => e.startsWith('[legal-zhk]'));
+    expect(t03).toContain(
+      '[legal-zhk] /zhk/tihiy-zaton/: [data-count] «236 в продаже» (tz-1 tz-2): нет видимой Dz с этими очередями в своей <section>',
+    );
   });
   it('[forms-no-pii-url]: method и formmethod — без регистра; action с # — ✗; звёздочка в конце подписи согласия снимается', () => {
     const N = (m: string) => `[forms-no-pii-url] /zhk/tihiy-zaton/: форма viewing: ${m}`;

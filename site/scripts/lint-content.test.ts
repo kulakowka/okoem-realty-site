@@ -75,7 +75,11 @@ describe('lint-content: эталоны 70 §70.9', () => {
     expect(
       rules('Пишите на sales@okoem.ru или https://okoem.ru/; IV кв. 2027; MAX, VK Звонки, PDF, cookie; Firebase (Google LLC, США)'),
     ).toEqual([]);
-    expect(rules('Форма работает с JavaScript. Хостинг получает IP-адрес.')).toEqual([]);
+    expect(rules('Хостинг получает IP-адрес.')).toEqual([]);
+    // D135: «IP» — только в «IP-адрес»; «JavaScript» и «CRM» — латиница
+    expect(rules('Форма работает с JavaScript.')).toEqual(['latin']);
+    expect(rules('Роль: CRM.')).toEqual(['latin']);
+    expect(rules('Ваш IP записан.')).toEqual(['latin']);
     expect(contentHits('Вы выбрали: {choice}.', { full: true, narrow: true, tpl: true })).toEqual([]);
     expect(rules('Вы выбрали: {choice}.')).toEqual(['latin', 'token']);
     expect(rules('Smart home')).toEqual(['latin']);

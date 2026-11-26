@@ -583,3 +583,77 @@ ${prose(120, 1)}
     expect(handwrittenWords(join(dir, 'a.md'))).toBe(13);
   });
 });
+
+describe('uniqueness: integration r1 — общие блоки компонентов и [words] T07', () => {
+  const codes = (xs: string[], code: string) => xs.filter((x) => x.startsWith(`[${code}]`));
+  const t05 = (path: string, h1: string, own: string, more = '') => page({ path, title: `${h1} · демо`, h1, main: `<p>${own}</p>${more}` });
+  const faq = (refs: boolean, body: string) =>
+    `<section class="section faq-block"><details class="faq-item"${refs ? ' data-faq-ref="q3"' : ''}><summary>Вопрос</summary><p>${body}</p></details></section>`;
+  /** T04 и 2 × T05 одного ЖК (группа из 3 — шаблон по доле не определить) с одним блоком ответов */
+  const sg = (refs: boolean) => (f: Files) => {
+    const answers = faq(refs, prose(200, 900));
+    f['zhk/tihiy-zaton/kvartiry/index.html'] = t05('/zhk/tihiy-zaton/kvartiry/', 'Квартиры в ЖК', prose(200, 61), answers);
+    f['zhk/tihiy-zaton/kvartiry/2-komnatnye/index.html'] = t05(
+      '/zhk/tihiy-zaton/kvartiry/2-komnatnye/',
+      '2-комнатные',
+      prose(200, 62),
+      answers,
+    );
+    f['zhk/tihiy-zaton/kvartiry/3-komnatnye/index.html'] = t05(
+      '/zhk/tihiy-zaton/kvartiry/3-komnatnye/',
+      '3-комнатные',
+      prose(200, 63),
+      answers,
+    );
+  };
+  it('[text] общие ответы faq.yaml (details[data-faq-ref]) — шаблон и в группе из 3; свой <details> — текст (ревью catalog final)', () => {
+    const r = gate(sg(true));
+    expect(codes(r.errors, 'text')).toEqual([]);
+    // в [words] ответы остаются: 200 своих + 200 ответов ≥ 250 (50 §50.13 T05 — «3–4 FAQ»)
+    expect(codes(r.errors, 'words')).toEqual([]);
+    const own = codes(gate(sg(false)).errors, 'text');
+    expect(own).toHaveLength(4); // 2 × T05 против соседа и родителя
+    expect(own.every((e) => /ЖК × тип: уникальность против .* 0\.[45]\d < 0\.6$/.test(e))).toBe(true);
+  });
+  it('[text] шаги эскроу и способы покупки buy (.escrow, .way-cards) на T03 — шаблон; тот же текст в <section> — нет (ревью complex)', () => {
+    const block = prose(400, 650);
+    const two = (wrap: (b: string) => string) => (f: Files) => {
+      f['zhk/tihiy-zaton/index.html'] = zhk('tihiy-zaton', 1, wrap(block));
+      f['zhk/drugoy/index.html'] = zhk('drugoy', 2, wrap(block));
+    };
+    expect(codes(gate(two((b) => `<section class="escrow"><p>${b}</p></section>`)).errors, 'text')).toEqual([]);
+    expect(codes(gate(two((b) => `<ul class="way-cards way-cards--3"><li>${b}</li></ul>`)).errors, 'text')).toEqual([]);
+    const plain = codes(gate(two((b) => `<section class="steps"><p>${b}</p></section>`)).errors, 'text');
+    expect(plain).toHaveLength(2);
+    expect(plain.every((e) => /ЖК: уникальность против .* 0\.[67]\d < 0\.8$/.test(e))).toBe(true);
+  });
+  it('карточка акции buy (section.offer) — карточка: ни в [words], ни в [text]', () => {
+    const offer = `<section class="offer" data-ad="offer"><h3>Акция</h3><p>${prose(700, 640)}</p></section>`;
+    const r = gate((f) => (f['zhk/tihiy-zaton/index.html'] = zhk('tihiy-zaton', 1, offer)));
+    expect(codes(r.warnings, 'words')).toEqual([]);
+    // без правила — 1 654 > 1 500; «offer» в имени класса — не карточка
+    const near = gate((f) => (f['zhk/tihiy-zaton/index.html'] = zhk('tihiy-zaton', 1, offer.replace('class="offer"', 'class="offer-x"'))));
+    expect(codes(near.warnings, 'words')).toEqual(['[words] /zhk/tihiy-zaton/: слов 1654 > 1500']);
+  });
+  it('[words] T07 — без расчёта buy (.calc-box, #raschet) и FAQ (.faq-block); у T05 они считаются (ревью lot r3 P2-7)', () => {
+    const extra =
+      `<div class="section lot-raschet"><div class="calc-box"><p>${prose(150, 71)}</p></div></div>` +
+      `<section id="raschet"><p>${prose(60, 74)}</p></section>${faq(true, prose(150, 72))}`;
+    const r = gate((f) => {
+      f['zhk/tihiy-zaton/planirovki/3e-72m/index.html'] = page({
+        path: '/zhk/tihiy-zaton/planirovki/3e-72m/',
+        title: 'Планировка · демо',
+        h1: 'Планировка 72 м²',
+        main: `<p>${prose(200, 70)}</p>${extra}`,
+      });
+      f['zhk/tihiy-zaton/kvartiry/2-komnatnye/index.html'] = t05(
+        '/zhk/tihiy-zaton/kvartiry/2-komnatnye/',
+        '2-комнатные',
+        prose(200, 73),
+        extra,
+      );
+    });
+    expect(codes(r.warnings, 'words')).toEqual(['[words] /zhk/tihiy-zaton/kvartiry/2-komnatnye/: слов 563 > 500']);
+    expect(codes(r.errors, 'words')).toEqual([]);
+  });
+});
