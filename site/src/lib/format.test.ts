@@ -5,6 +5,7 @@ import {
   dateLegal,
   dateShort,
   dateText,
+  quartersText,
   dayMonth,
   formatNumber,
   fromMln,
@@ -76,9 +77,15 @@ describe('format: даты', () => {
     expect(dateShort('2026-11-01')).toBe('01.11.2026');
     expect(isoMsk('2026-11-01')).toBe('2026-11-01T00:00:00+03:00');
   });
-  it('{x:text} юр. строк 70 — с «года», мета 50 — без', () => {
+  it('{x:text} видимого текста — с «года» (D135), {asOf} меты 50 — без', () => {
     expect(dateLegal('2026-11-01')).toBe(`1${NB}ноября 2026${NB}года`);
     expect(dateText('2026-11-01')).not.toMatch(/года/);
+  });
+  it('срок из нескольких очередей (D134 п. 5)', () => {
+    expect(quartersText(['2027-Q4', '2027-Q2'])).toBe(`II и IV${NB}кв.${NB}2027`);
+    expect(quartersText(['2027-Q4', '2028-Q3'])).toBe(`IV${NB}кв.${NB}2027 и III${NB}кв.${NB}2028`);
+    expect(quartersText(['2027-Q2', '2028-Q3', '2027-Q4'])).toBe(`с II${NB}кв.${NB}2027 по III${NB}кв.${NB}2028`);
+    expect(quartersText(['2027-Q2', '2027-Q2'])).toBe(`II${NB}кв.${NB}2027`);
   });
   it('месяц и квартал', () => {
     expect(monthText('2026-10')).toBe('октябрь 2026');

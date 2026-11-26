@@ -29,6 +29,7 @@ import { pageLeadForms } from '~/components/layout/bar';
 import { pageBar } from '~/components/layout/bar-page';
 import { legalVer } from '~/components/layout/legal-ver';
 import { DEMO_PRINT_TEXT } from '~/components/ui/disclaimer';
+import { chipStarts, offerEnds, salesStarts } from '~/components/zhk/data';
 import DemoBar from '~/components/layout/DemoBar.astro';
 import Header from '~/components/layout/Header.astro';
 import SubNav from '~/components/layout/SubNav.astro';
@@ -51,10 +52,12 @@ const path = Astro.url.pathname;
 const t = match(path)?.route.t;
 const zhk = path.startsWith('/zhk/') ? zhkBySlug(path.split('/')[2] ?? '') : undefined;
 // D83: даты страницы + старт продаж ВЛ у бара presale (вариант Primary после старта); дата — не в обоих списках.
+// D138: на каждой странице — старты продаж presale-ЖК (подвал, #menu, мега-меню: пара «Старт продаж · {d}»), старты и
+// концы акций чипов портфеля (ZhkCard на любой странице, complex) — `salesStarts()`, `chipStarts()`, `offerEnds()`.
 // Даты ZhkView уже сдвинуты на эпоху (lib/legend.ts)
 const salesStart = (barProfile === 'presale' ? zhkBySlug('vysokiy-lug')?.salesStart : undefined) ?? undefined;
-const start = [...new Set([...(dates.start ?? []), ...(salesStart ? [salesStart] : [])])].sort();
-const end = [...new Set(dates.end ?? [])].filter((d) => !start.includes(d)).sort();
+const start = [...new Set([...(dates.start ?? []), ...salesStarts(), ...chipStarts(), ...(salesStart ? [salesStart] : [])])].sort();
+const end = [...new Set([...(dates.end ?? []), ...offerEnds()])].filter((d) => !start.includes(d)).sort();
 // ◀ в слоте hero: SSR ставит cta-in-view (бар спрятан с первой отрисовки), кроме профиля lot; нет ◀ — hero-passed
 // ◀ — в слоте hero или в контенте: форма записи /zapis-na-prosmotr/ — первым блоком <main>, не в слоте (ревью convert r2
 // spec: без этого SSR ставил hero-passed, L2 — cta-in-view, и CTA шапки переходил Primary → Secondary в 1Э)

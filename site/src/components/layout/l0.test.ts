@@ -15,7 +15,7 @@ function run(code: string, o: { start?: string; end?: string; search?: string; p
     }
     static override now = () => T;
   }
-  new Function('document', 'location', 'Date', 'localStorage', code)(document, location, FakeDate, undefined);
+  new Function('document', 'location', 'Date', 'localStorage', 'addEventListener', code)(document, location, FakeDate, undefined, () => {});
   return classes;
 }
 

@@ -57,7 +57,8 @@ export type Query = Partial<Record<QueryKey, string>>;
 
 const list = (v: string) => new RegExp(`^(?:${v})(?:,(?:${v}))*$`);
 const range = (n: string) => new RegExp(`^(?:(?:${n})-(?:${n})?|-(?:${n}))$`); // 15.5-30 · 40- · -25.8
-const N1 = '\\d{1,3}(?:\\.\\d)?';
+// D139 п. 1 (50 §50.2): цена и участок — до двух знаков после точки (лимит 18,75 млн не теряется)
+const N1 = '\\d{1,3}(?:\\.\\d{1,2})?';
 
 // верхний уровень — с @__PURE__: импорт QUERY_KEYS или parse() не тянет то, чем не пользуется (клиентские чанки)
 export const GRAMMAR: Record<QueryKey, RegExp> = /* @__PURE__ */ (() => ({

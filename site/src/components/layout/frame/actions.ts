@@ -116,6 +116,11 @@ export function initActions() {
     if ((act === 'fav' || act === 'cmp') && b.dataset.lot) toggle(act, b.dataset.lot, b);
     else if (act) void Promise.all([acts(), act !== 'print' && toastMod()]).then(([m]) => m.run(act)); // print · copy · share
   });
+  // тост событием (D126: острова не импортируют layout/frame/*): detail — { text, link?: { href, label } }
+  document.addEventListener('toast', (e) => {
+    const d = (e as CustomEvent<{ text?: string; link?: { href: string; label: string } }>).detail;
+    if (d?.text) toast(d.text, d.link);
+  });
   addEventListener('pageshow', (e) => e.persisted && counts());
   addEventListener('store:change', counts);
   addEventListener('storage', (e) => (e.key === KEYS.fav || e.key === KEYS.cmp) && counts());

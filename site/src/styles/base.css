@@ -40,7 +40,7 @@
     font: 500 var(--fs-h4)/var(--lh-h4) var(--font-sans);
   }
   h3 {
-    font: 600 var(--fs-lead)/var(--lh-lead) var(--font-sans);
+    font: 500 var(--fs-lead)/var(--lh-lead) var(--font-sans); /* D133: H3 .page--ui — 500, не тяжелее H2 */
   }
   h4 {
     font: 600 var(--fs-body)/var(--lh-body) var(--font-sans);
@@ -65,6 +65,11 @@
     color: var(--color-text-2);
     font: 500 var(--fs-body)/var(--lh-body) var(--font-sans);
     letter-spacing: 0;
+  }
+  /* D133 (30 §30.4.3): .rest H1 текстовых страниц — кеглем лида: LCP-узел — H1, а не абзац под ним */
+  .page--ui h1 .rest {
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
   }
   .page--show h1 .rest {
     font: 500 var(--fs-h4)/var(--lh-h4) var(--font-sans);
@@ -234,10 +239,11 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
+  /* зона 48 и у S с рамкой: ::before считается от padding-box (40 + 2 × 4 = 46 с рамкой 1; ящик lot 26.11) */
   .btn--s::before {
     content: '';
     position: absolute;
-    inset: -4px 0;
+    inset: -5px -1px;
   }
   .btn--primary {
     --btn-bg: var(--color-primary);
@@ -284,11 +290,15 @@
   /* 1Э (спайк a, фаза 0): вкладки, чипы и HorizonMeter line стоят в первом экране T01, T04–T08 — их стили
      в критическом CSS, иначе до прихода site.css они рисуются без стилей и сдвигают раскладку */
   /* Вкладки (APG, 30 §30.7.2): без JS — панели подряд; с JS — только .is-on */
+  /* Лента прокручивается (overflow) — поле 6 px под кольцо фокуса 2 + 3 (30 §30.6 «контейнеры с overflow — padding: 6px»,
+     D143): поле компенсировано отрицательным отступом, линия под вкладками — фоном на месте прежней рамки */
   .tabs__list {
     display: flex;
     gap: var(--space-4);
     overflow-x: auto;
-    border-block-end: 1px solid var(--chalk-300);
+    padding: 6px;
+    margin: -6px -6px -5px;
+    background: linear-gradient(var(--chalk-300) 0 0) no-repeat left 6px bottom 5px / calc(100% - 12px) 1px;
     scrollbar-width: none;
   }
   .tabs__tab {
@@ -517,6 +527,7 @@
     .tabs__tab[aria-selected='true'] {
       border-block-end: 2px solid Highlight;
     }
+
     .subnav__item[aria-current='page'],
     .crumbs [aria-current] {
       text-decoration: underline 2px;

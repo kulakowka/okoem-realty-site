@@ -1,6 +1,6 @@
 /* Кит: таблица данных (30 §30.7.5) — партиал вне site.css. Подключают страницы с таблицей во frontmatter:
    `import '~/components/ui/kit/data-table.css'` — /o-kompanii/ (content), /partneram/ (convert). */
-@layer components {
+@layer components.kit {
   /* Таблица данных: 14/20 tnum, строки ≥ 56; < 37.5em — регион со скроллом, первая колонка sticky */
   .data-table {
     overflow-x: auto;

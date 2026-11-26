@@ -38,9 +38,10 @@ const cta = (p: BarPrimary, extra?: Record<string, string>) => ({
           {s.label}
         </button>
       ) : (
-        <a class="bar__slot" href={s.href} aria-label={s.fav ? 'Избранное' : undefined}>
+        <a class="bar__slot" href={s.href}>
           <Icon name={s.icon} />
-          {s.fav ? <span class="bar__n bar__n--fav" hidden /> : s.label}
+          {s.label}
+          {s.fav && <span class="bar__n bar__n--fav" hidden />}
         </a>
       ),
     )}

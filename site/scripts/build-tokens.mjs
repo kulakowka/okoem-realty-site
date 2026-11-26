@@ -61,7 +61,7 @@ export function render(t) {
 @media (min-width:64em){:root:has(.has-subnav){--subnav-h:${px(L['subnav-h'][1])}}}
 ${zhk.join('\n')}
 .surface--alt{--color-bg:var(--chalk-100)}.surface--tint{--color-bg:var(--zhk-tint)}
-.surface--dark{--color-bg:var(--pine-900);--color-text:var(--night-text);--color-text-muted:var(--night-muted);--color-border:var(--pine-800);--color-link:var(--pine-300);--zhk-fg:var(--night-muted)}
+.surface--dark{--color-bg:var(--pine-900);--color-text:var(--night-text);--color-text-2:var(--night-muted);--color-text-muted:var(--night-muted);--color-border:var(--pine-800);--color-link:var(--pine-300);--zhk-fg:var(--night-muted)}
 :is(.surface--alt,.surface--tint,.surface--dark){background:var(--color-bg);color:var(--color-text)}}
 `;
 }

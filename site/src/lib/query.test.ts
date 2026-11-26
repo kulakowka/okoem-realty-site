@@ -27,6 +27,8 @@ describe('query: parse()', () => {
     ['price', '15.5-30', true],
     ['price', '40-', true],
     ['price', '-25.8', true],
+    ['price', '-18.75', true], // D139 п. 1: два знака
+    ['price', '-18.755', false],
     ['price', '1000-2000', false],
     ['area', '36-80', true],
     ['term', '30', true],

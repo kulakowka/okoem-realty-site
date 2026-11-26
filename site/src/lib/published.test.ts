@@ -12,6 +12,7 @@ import {
   indexable,
   isIndexable,
   landingLots,
+  landingMin,
   landingRows,
   pageCtx,
   pageText,
@@ -43,7 +44,7 @@ describe('published(): реестр', () => {
   // ждём строки файла с лотами на эпохе сборки, а снятие строки без лотов — отдельно
   it('посадочные T05, T05t, T16 = строки landings.json с лотами на эпохе сборки (D94, 50 §50.3)', () => {
     const mine = pages.filter((p) => ['T05', 'T05t', 'T16'].includes(p.t)).map((p) => p.path);
-    const live = landingRows().filter((r) => landingLots(r).length);
+    const live = landingRows().filter((r) => landingLots(r).length >= landingMin(r)); // D136: порог D94, не только 0
     expect(mine.sort()).toEqual(live.map((r) => r.path).sort());
     expect(live.length).toBeGreaterThan(landings.pages.length / 2); // файл и эпоха не разъехались целиком
   });

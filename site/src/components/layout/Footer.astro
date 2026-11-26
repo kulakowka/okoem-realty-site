@@ -16,6 +16,7 @@ import { legend } from '~/lib/legend';
 import Disclaimer from '../ui/Disclaimer.astro';
 import { SITE_DEMO, company } from './chrome-data';
 import { footerColumns } from './nav';
+import { SALES_OPEN_SHORT } from '../zhk/overview';
 import { viewingCta, type ViewingTo } from './cta';
 
 interface Props {
@@ -85,7 +86,19 @@ const channels = [
               <li>
                 <a href={l.href}>
                   {tp(l.label)}
-                  {'note' in l && l.note && <span class="ftr__note">{l.note}</span>}
+                  {/* D83, D138: старт продаж ВЛ — парой версий (дата — в <html data-start> каждой страницы, Base) */}
+                  {'note' in l && l.note && l.noteDate ? (
+                    <>
+                      <span class="ftr__note" data-before={l.noteDate}>
+                        {l.note}
+                      </span>
+                      <span class="ftr__note" data-after={l.noteDate}>
+                        {SALES_OPEN_SHORT}
+                      </span>
+                    </>
+                  ) : (
+                    'note' in l && l.note && <span class="ftr__note">{l.note}</span>
+                  )}
                 </a>
               </li>
             ))}

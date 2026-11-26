@@ -154,7 +154,8 @@ T29e /404.html n - - -`),
 
 /** Файлы и их заголовки (D92, 60 §60.11). ix: a — X-Robots-Tag: noindex всегда · o — только в closed · f — без заголовка */
 export type FileIx = 'a' | 'o' | 'f';
-export type CacheKind = 'imm' | 'day' | 'hour';
+/** `swr` — сутки + stale-while-revalidate неделя (D139 п. 12: файлы планов /plans/*.svg) */
+export type CacheKind = 'imm' | 'day' | 'swr' | 'hour';
 export type IndexingMode = 'closed' | 'open' | 'prod';
 export interface FileRule {
   p: string; // глоб Firebase (picomatch, extglob)
@@ -171,7 +172,7 @@ export const FILES: readonly FileRule[] = [
   { p: '/files/**', ix: 'a', cache: 'day' },
   { p: '/og/*.jpg', ix: 'a', cache: 'day' },
   { p: '/_astro/catalog.*.json', ix: 'a' },
-  { p: '/plans/**', ix: 'o', cache: 'day' },
+  { p: '/plans/**', ix: 'o', cache: 'swr' },
   { p: '/video/*.mp4', ix: 'o', cache: 'imm' },
   { p: '/_astro/**/*.@(jpg|jpeg|png|avif|svg)', ix: 'o' },
   { p: '/_astro/**', ix: 'f', cache: 'imm' },

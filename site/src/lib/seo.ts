@@ -6,13 +6,13 @@
 import { WAYS, url, type IndexingMode, type Ix } from './routes.ts';
 import type { Crumb } from '../types/contracts.ts';
 import { tpMeta } from './typograf.ts';
-import { area, areaRange, dateText, formatNumber, hoursText, mln, quarterText, rub } from './format.ts';
+import { area, areaRange, dateLegal, dateText, formatNumber, hoursText, mln, quarterText, quartersText, rub } from './format.ts';
 import { FORMS, plural, type PluralForms } from './plural.ts';
 import { expand } from './legend.ts';
 import { facetForms, typeForms } from './morph.ts';
 import { getCatalog } from './catalog/load.ts';
 import { buildingView, familyLimitPrice, parking, plansOf, storage, zhkFacts } from './catalog/indexes.ts';
-import { SITE_DEMO, ZHK, company, frameAlt, galleryCount } from '../components/layout/chrome-data.ts';
+import { SITE_DEMO, ZHK, company, frameAlt, galleryCount, galleryKinds, queuesOf } from '../components/layout/chrome-data.ts';
 import {
   LEGAL_LABELS,
   byFacet,
@@ -240,7 +240,7 @@ export function intentOf(t: string, ctx: Pick<PageCtx, 'facet' | 'way' | 'euro'>
 
 // Токены 50 §50.8
 const Z = (z: Pick<ZhkView, 'name'>) => `ЖК «${z.name}»`;
-const on = (iso: string) => `на ${dateText(iso)}`;
+const on = (iso: string) => `на ${dateText(iso)}`; // {asOf} меты — без «года» (50 §50.7)
 const asOf = () => getCatalog().asOf;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const HOUSE: PluralForms = ['дом', 'дома', 'домов'];
@@ -259,14 +259,29 @@ function lotsText(count: number, townhouses = 0): string {
 }
 /** Застройщик — первое необязательное у страниц ЖК с очередью sale/presale (50 §50.8 п. 4) */
 const developer = (z: ZhkView) => (z.saleState === 'sale' || z.saleState === 'presale' ? [`Застройщик — ${z.developerName}.`] : []);
-/** Срок: ближайший ввод строящейся очереди или «дома сданы» */
-const ready = (z: ZhkView) => (z.readyQuarter ? `Сдача — ${quarterText(z.readyQuarter)}.` : 'Дома введены в эксплуатацию.');
+/**
+ * Срок ЖК (T03, T04, T06, T09, T10 …): одна строящаяся очередь — «Сдача — IV кв. 2027.»; ≥ 2 с разными сроками (D134 п. 5) —
+ * «Ввод — II и IV кв. 2027.», «Ввод — IV кв. 2027 и III кв. 2028.», три и больше — «Ввод — с … по ….»; всё сдано — «дома сданы»
+ */
+const ready = (z: ZhkView) => {
+  const qs = [
+    ...new Set(
+      queuesOf(z.id)
+        .filter((q) => q.saleState !== 'built')
+        .map((q) => q.readyQuarter),
+    ),
+  ];
+  if (qs.length > 1) return `Ввод — ${quartersText(qs)}.`;
+  const q = qs[0] ?? z.readyQuarter;
+  return q ? `Сдача — ${quarterText(q)}.` : 'Дома введены в эксплуатацию.';
+};
 /** Срок корпуса (T09, T09k): ввод его очереди — у ЖК из двух очередей он не равен сроку ЖК (§6.4, 70 §70.7) */
 const readyOf = (id: string) => {
   const b = buildingView(id);
   return b.builtDate || b.queue.saleState === 'built' ? 'Корпус введён в эксплуатацию.' : `Сдача — ${quarterText(b.readyQuarter)}.`;
 };
-const salesStart = (z: ZhkView) => (z.salesStart ? dateText(z.salesStart) : '');
+/** Старт продаж: в мете — {asOf}-форма без «года» (50 §50.7), в llms.txt — {x:text} с «года» (D135) */
+const salesStart = (z: ZhkView, f: (iso: string) => string = dateText) => (z.salesStart ? f(z.salesStart) : '');
 /** Участники акции T20 (50 §50.8: «квартиры-участники»): у акции на машино-места — они, не квартиры (ревью buy r1) */
 const participants = (kinds: readonly string[]) =>
   kinds.every((k) => k === 'parking')
@@ -497,7 +512,7 @@ const t09: Builder = (c) => {
       `Шахматка ${Z(z)}: свободные квартиры по корпусам и этажам, ${saleLine(c)}`,
       `Шахматка ${Z(z)} по корпусам и этажам: ${saleLine(c)}`,
     ),
-    [...developer(z), ready(z)], // срок ЖК из двух очередей на T03, T04, T09, T10 — вопрос ядру № 23
+    [...developer(z), ready(z)], // срок ЖК из ≥ 2 очередей — D134 п. 5 (ready())
   );
 };
 
@@ -584,13 +599,27 @@ const t12: Builder = (c) => {
 const t13: Builder = (c) => {
   const z = needZhk(c);
   const n = plural(galleryCount(z.id), FORMS.image);
+  // рубрики — только те, где есть кадры (50 §50.13 «одна правда»): у СГ нет холлов (ревью complex final spec, 25.11)
+  const k = galleryKinds(z.id);
+  const has = (...xs: string[]) => xs.some((x) => k.has(x));
+  const list = (xs: (string | false)[]) => {
+    const w = xs.filter((x): x is string => !!x);
+    return w.length > 1 ? `${w.slice(0, -1).join(', ')} и ${w.at(-1)}` : (w[0] ?? '');
+  };
+  const short = list([has('yard') && 'двор', has('lobby') && 'холлы', has('int', 'fin') && 'квартиры']);
+  const long = list([has('ext', 'aer') && 'фасады', has('yard') && 'двор', has('lobby') && 'холлы', has('int', 'fin') && 'интерьеры']);
+  const mid = list([has('ext', 'aer') && 'фасады', has('yard') && 'двор', has('lobby') && 'холлы']);
   return page(
-    [`Галерея ${Z(z)}: двор, холлы и квартиры`, `Галерея ${Z(z)}: визуализации`],
+    [...(short.includes(' и ') ? [`Галерея ${Z(z)}: ${short}`] : []), `Галерея ${Z(z)}: визуализации`],
     { main: `Галерея ${Z(z)}` },
     reqZ(
       z,
-      `Галерея ${Z(z)}: фасады, двор, холлы и интерьеры — ${n}. Изображения созданы с помощью ИИ.`,
-      `Галерея ${Z(z)}: ${n} — фасады, двор и холлы. Изображения созданы с помощью ИИ.`,
+      long
+        ? `Галерея ${Z(z)}: ${long} — ${n}. Изображения созданы с помощью ИИ.`
+        : `Галерея ${Z(z)}: ${n}. Изображения созданы с помощью ИИ.`,
+      mid
+        ? `Галерея ${Z(z)}: ${n} — ${mid}. Изображения созданы с помощью ИИ.`
+        : `Галерея ${Z(z)}: ${n}. Изображения созданы с помощью ИИ.`,
     ),
     [...developer(z)],
   );
@@ -726,7 +755,8 @@ function companyMeta(s: CompanyPage): Defaults {
       [`Записаться на показ квартиры в офисе или ЖК${B}`],
       {
         main: 'Запись на показ',
-        rest: 'В офисе продаж, павильоне ЖК или онлайн по видео. Нужны только имя и телефон — менеджер перезвонит',
+        // «павильоне ЖК» неразрывно: на 320–390 «ЖК» уезжал строкой ниже (ревью convert r3 design P2-12)
+        rest: 'В офисе продаж, павильоне\u00a0ЖК или онлайн по видео. Нужны только имя и телефон — менеджер перезвонит',
       },
       'Запишитесь на показ квартиры в офисе продаж, павильоне жилого комплекса или по видео: выберите удобные дату и время, менеджер перезвонит.',
     ],
@@ -925,7 +955,7 @@ const BUILDERS: Readonly<Record<string, Builder>> = {
         : '';
     return page(
       [`Коммерческие помещения от застройщика в Подмосковье${B}`, `Коммерческие помещения в Подмосковье${B}`],
-      { main: 'Коммерческие помещения в ЖК «Окоёма»' },
+      { main: 'Коммерческие помещения в проектах «Окоёма»' }, // D134 п. 3
       req(
         `Коммерческие помещения на первых этажах ЖК «Окоёма» со входом с улицы: ${line}`,
         `Коммерческие помещения в ЖК «Окоёма»: ${line}`,
@@ -933,8 +963,10 @@ const BUILDERS: Readonly<Record<string, Builder>> = {
     );
   },
   T26: () => {
-    const p = ZHK.reduce((s, z) => s + parking(z.id).free, 0);
-    const st = ZHK.reduce((s, z) => s + storage(z.id).free, 0);
+    // в продаже — только ЖК sale и built: у presale (ВЛ до старта) места «Со старта продаж» (70 §70.3.1, D9; ящик catalog 25.11)
+    const open = ZHK.filter((z) => z.saleState === 'sale' || z.saleState === 'built');
+    const p = open.reduce((s, z) => s + parking(z.id).free, 0);
+    const st = open.reduce((s, z) => s + storage(z.id).free, 0);
     return page(
       [`Машино-места и кладовые в ЖК от застройщика${B}`],
       { main: 'Паркинг и кладовые' },
@@ -1107,7 +1139,7 @@ export function llmsTxt(site: string, mode: IndexingMode, o: { feedDescription: 
     const floors = f.floors[0] === f.floors[1] ? `по ${plural(f.floors[0], FLOOR)}` : `${f.floors[0]}–${f.floors[1]} этажей`;
     const sale =
       z.saleState === 'presale'
-        ? `старт продаж ${salesStart(z)}${z.priceFrom ? `, цены от ${mln(z.priceFrom)} млн ₽` : ''}`
+        ? `старт продаж ${salesStart(z, dateLegal)}${z.priceFrom ? `, цены от ${mln(z.priceFrom)} млн ₽` : ''}`
         : z.priceFrom
           ? `${lotsText(z.counts.free, z.counts.freeTownhouses)} в продаже от ${mln(z.priceFrom)} млн ₽`
           : 'квартир в продаже нет';

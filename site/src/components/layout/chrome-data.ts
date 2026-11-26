@@ -65,5 +65,7 @@ export function galleryFrames(zhk: ProjectId): string[] {
     .map(([id]) => id);
 }
 export const galleryCount = (zhk: ProjectId): number => galleryFrames(zhk).length;
+/** Виды кадров галереи ЖК (рубрики T13 в title и description — только те, где есть кадры; ревью complex final spec) */
+export const galleryKinds = (zhk: ProjectId): ReadonlySet<string> => new Set(galleryFrames(zhk).map((id) => manifest()[id]?.kind ?? ''));
 /** alt кадра манифеста («ИИ-визуализация: …», D80) — og:image:alt (90 §90.15.6) */
 export const frameAlt = (id: string): string | undefined => manifest()[id]?.alt;

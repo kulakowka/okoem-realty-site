@@ -79,47 +79,66 @@ function initFit(header: HTMLElement, desk: MediaQueryList) {
   for (const el of [row, ...row.children]) ro.observe(el);
 }
 
-type Pair = readonly [button: HTMLButtonElement, panel: HTMLElement];
+type Pair = [button: HTMLButtonElement, panel: HTMLElement | null];
 
 function initMega(header: HTMLElement) {
-  const pairs = [...header.querySelectorAll<HTMLButtonElement>('button[aria-controls^="mega-"]')]
-    .map((b) => [b, document.getElementById(b.getAttribute('aria-controls') ?? '')] as const)
-    .filter((x): x is Pair => !!x[1]);
   const hover = mq('(hover: hover) and (pointer: fine)').matches;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Открытая панель и прокрутка в момент открытия */
   let cur: Pair | undefined;
   let y0 = 0;
+  const later = (fn: () => void, ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(fn, ms);
+  };
   // кадры ZhkCard menu грузятся уже во время задержки 150 мс (40 §40.6.5)
-  const eager = (p: HTMLElement) => p.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((i) => (i.loading = 'eager'));
+  const eager = (p: HTMLElement | null) =>
+    p?.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((i) => (i.loading = 'eager'));
+  const pairs: Pair[] = [...header.querySelectorAll<HTMLButtonElement>('button[aria-controls^="mega-"]')].map((b) => [b, null]);
+  // D130: панели — <template id="tpl-mega-{группа}"> в <li> за кнопкой (−154 узла и −1,1 КБ DOM каждой страницы); клон
+  // всех — по первому наведению или фокусу в шапке и по клику на кнопку группы. Без JS кнопок нет — ссылки на обзорные
+  const build = () => {
+    for (const x of pairs) {
+      if (x[1]) continue;
+      const id = x[0].getAttribute('aria-controls') ?? '';
+      const t = document.getElementById(`tpl-${id}`);
+      if (t instanceof HTMLTemplateElement) t.replaceWith(t.content.cloneNode(true));
+      const p = (x[1] = document.getElementById(id));
+      if (p && hover) {
+        p.addEventListener('pointerenter', () => later(() => (closeAll(x), set(x, true)), 150));
+        p.addEventListener('pointerleave', () => later(() => set(x, false), 300));
+      }
+    }
+  };
   const set = (x: Pair, open: boolean) => {
+    const p = x[1];
+    if (!p) return;
     x[0].ariaExpanded = String(open);
-    x[1].hidden = !open;
+    p.hidden = !open;
     if (open) {
-      eager(x[1]);
+      eager(p);
       cur = x;
       y0 = scrollY;
     } else if (cur === x) cur = undefined;
   };
   const closeAll = (except?: Pair) => pairs.forEach((x) => x !== except && set(x, false));
-  const later = (fn: () => void, ms: number) => {
-    clearTimeout(timer);
-    timer = setTimeout(fn, ms);
-  };
+  for (const ev of ['pointerenter', 'focusin']) header.addEventListener(ev, build, { once: true });
+  if (header.contains(document.activeElement)) build();
   for (const x of pairs) {
     x[0].addEventListener('click', () => {
+      build();
       const open = cur !== x;
       closeAll(x);
       set(x, open);
     });
-    if (hover)
-      for (const el of x) {
-        el.addEventListener('pointerenter', () => {
-          eager(x[1]);
-          later(() => (closeAll(x), set(x, true)), 150);
-        });
-        el.addEventListener('pointerleave', () => later(() => set(x, false), 300));
-      }
+    if (hover) {
+      x[0].addEventListener('pointerenter', () => {
+        build();
+        eager(x[1]);
+        later(() => (closeAll(x), set(x, true)), 150);
+      });
+      x[0].addEventListener('pointerleave', () => later(() => set(x, false), 300));
+    }
   }
   header.addEventListener('keydown', (e) => {
     const x = cur;

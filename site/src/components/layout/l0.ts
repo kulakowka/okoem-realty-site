@@ -1,5 +1,5 @@
-// L0 (D46, D83, 60 §60.8.1): единственный скрипт в <head>, ≤ 0,35 КБ br, текст одинаков на всех страницах — один хеш CSP.
-// html.js; предохранитель дат — started-/ended-{yyyymmdd} по data-start/data-end <html> («сегодня» — МСК);
+// L0 (D46, D83, 60 §60.8.1): единственный скрипт в <head>, ≤ 0,55 КБ br, текст одинаков на всех страницах — один хеш CSP.
+// html.js; прерванный переход M8 гасится (pagereveal/pageswap); предохранитель дат — started-/ended-{yyyymmdd} по data-start/data-end <html> («сегодня» — МСК);
 // заход с ?фильтрами на T04, T05, T09, T15, T16 — html.q и preload JSON каталога; при PUBLIC_YM_ID — consent-set.
 import { QUERY_RE } from '../../lib/query.ts';
 
@@ -24,6 +24,9 @@ export function l0({ json, consentVersion }: L0Options = {}): string {
     : '';
   return (
     `(()=>{const h=document.documentElement,c=h.classList,t=new Date(Date.now()+108e5).toISOString().slice(0,10);c.add('js');` +
+    // переход M8 (@view-transition, 40 §40.8.1), прерванный сменой окна (поворот, клавиатура), — не ошибка страницы:
+    // Chrome отклоняет ready/finished без обработчика → pageerror (интеграция r1, e2e noConsole calc, catalog 412)
+    `for(const n of['pagereveal','pageswap'])addEventListener(n,e=>{const v=e.viewTransition;v&&[v.ready,v.finished].map(p=>p.catch(()=>{}))});` +
     `for(const[k,p]of[['start','started-'],['end','ended-']])for(const x of(h.dataset[k]||'').split(' '))` +
     `if(x&&(k<'s'?x<t:x<=t))c.add(p+x.replace(/-/g,''));` +
     `if(${QUERY_RE}.test(location.search)&&${P}.test(location.pathname)){c.add('q');${pre}}${consent}})()`
