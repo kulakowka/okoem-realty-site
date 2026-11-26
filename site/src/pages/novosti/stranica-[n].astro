@@ -4,7 +4,7 @@
 import type { GetStaticPaths } from 'astro';
 import NewsPage from '~/components/content/NewsPage.astro';
 import '~/styles/content/critical/feed.css'; // порядок @layer — первой строкой файла
-import '~/styles/content/critical/kit-pager.css'; // партиал кита core вне site.css (D76, D115)
+import '~/components/ui/kit/pager.css'; // партиал кита core вне site.css (D76, D115; [css-import] KIT_CSS)
 import { newsArticles } from '~/components/content/content';
 import { newsPages } from '~/components/content/articles';
 
