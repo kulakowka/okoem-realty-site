@@ -1,6 +1,6 @@
 /* Правовая информация T28 и документы T28d — общий hero страниц (инлайн; 20 §20.20, 70 §70.12.1, D113): H1 по шкале
-   .page--ui (--fs-h1-ui, 30 §30.4.3) и у хаба, и у документа; подзаголовок .rest — кеглем лида 500 (лид страницы:
-   LCP-узел h1 на мобайле, D113), редакция, строка-пометка. Задан до site.css: геометрия первого экрана не меняется
+   .page--ui (--fs-h1-ui, 30 §30.4.3) и у хаба, и у документа; лид хаба — абзацем `.lede` core (D133, lcp «h1, .lede»),
+   редакция документа. Задан до site.css: геометрия первого экрана не меняется
    (CLS 0). Документ — legal-doc.css (врезка демо — LCP-узел ≥ 37.5em), хаб — legal-hub.css. */
 @layer components {
   .legal-hero {
@@ -10,11 +10,10 @@
   .legal-hero h1 {
     max-inline-size: 22em;
   }
-  .legal-hero h1 .rest {
+  /* Лид хаба: кегль и цвет — .lede core (--fs-lead, 30 §30.4.3); здесь только мера строки и отступ от H1 */
+  .legal-hero__lede {
     max-inline-size: 34em;
-    margin-block-start: var(--space-4);
-    color: var(--color-text-2);
-    font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
+    margin: calc(var(--space-4) - var(--space-5)) 0 0;
   }
   /* Лид документа T28d (summary) — абзацем под H1 = title (70 §70.12.1): кегль текста, мельче H1 и врезки демо — LCP-узел
      остаётся «h1, [data-disclaimer]» */
@@ -31,16 +30,11 @@
     font: 500 var(--fs-sm) / var(--lh-sm) var(--font-sans);
     font-variant-numeric: tabular-nums lining-nums;
   }
-  .legal-hero__note {
-    margin: 0;
-    color: var(--color-text-muted);
-    font: 400 var(--fs-sm) / var(--lh-sm) var(--font-sans);
-  }
   /* внешняя ссылка: иконка «↗» не отрывается от подписи */
-  :is(.legal-hero__note, .legal-demo, .legal-agent__queues) a[target='_blank'] {
+  :is(.legal-hero__lede, .legal-demo, .legal-agent__queues) a[target='_blank'] {
     white-space: nowrap;
   }
-  .legal-hero__note svg {
+  .legal-hero__lede svg {
     display: inline-block;
     inline-size: 14px;
     block-size: 14px;

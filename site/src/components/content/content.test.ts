@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FACET_LABELS, isPublished } from '../../lib/published.ts';
-import { match } from '../../lib/routes.ts';
+import { match, url } from '../../lib/routes.ts';
 import { graph } from '../../lib/schema/index.ts';
 import { faqEntries, guideEntries, newsEntries, pageEntries, zhkEntries } from './fs.ts';
 import {
@@ -279,11 +279,28 @@ describe('ссылки текстов (50 §50.12)', () => {
 });
 
 describe('FAQ (08b §5, 70 §70.14.4, D89 п. 5)', () => {
-  it('39 ответов q1…q39 в 8 группах по порядку', () => {
-    expect(faq.map((i) => i.id)).toEqual(Array.from({ length: 39 }, (_, i) => `q${i + 1}`));
+  it('41 ответ q1…q41 в 8 группах: q1…q39 по SPEC §5 подряд, q40 и q41 (SPEC 1.4) — в своих темах', () => {
+    expect(faq.map((i) => i.id)).toEqual(Array.from({ length: 41 }, (_, i) => `q${i + 1}`));
     const groups = faqGroups(faq);
     expect(groups.map((g) => g.key)).toEqual(FAQ_GROUPS.map((g) => g.key));
-    expect(groups.flatMap((g) => g.items.map((i) => i.n))).toEqual(faq.map((i) => i.n)); // группы — подряд
+    // номера — якоря и data-faq-ref других зон: новые не перенумеровывают старые, а встают в конец своей темы
+    const order = groups.flatMap((g) => g.items.map((i) => i.n));
+    expect(order.filter((n) => n <= 39)).toEqual(Array.from({ length: 39 }, (_, i) => i + 1));
+    expect(groups.find((g) => g.key === 'pokupka')?.items.at(-1)?.id).toBe('q40');
+    expect(groups.find((g) => g.key === 'kvartira')?.items.at(-1)?.id).toBe('q41');
+  });
+  it('вопросы по стадии ЖК: q40 — старт продаж без брони, дат и цен (D134 п. 11); q41 — ДКП, цена окончательная', () => {
+    const q = (id: string) => faq.find((i) => i.id === id);
+    const q40 = norm(q('q40')?.a.text ?? '');
+    expect(q40).toMatch(/нельзя забронировать/);
+    expect(q40).toMatch(/Узнать о старте продаж первым/); // подпись waitlist 70 §70.14.6
+    expect(q40).not.toMatch(/лист[а-я]* ожидания|\d|₽/); // «лист ожидания» — нельзя в подписях; без дат и цен
+    expect(q('q40')?.a.html).toContain(`<a href="${url.news()}">`);
+    const q41 = norm(q('q41')?.a.text ?? '');
+    expect(q41).toMatch(/договору купли-продажи/);
+    expect(q41).toMatch(/цена окончательная/);
+    expect(q41).not.toMatch(/ДДУ|эскроу|\d/);
+    expect(q('q23')?.q).toMatch(/в строящемся доме\?$/);
   });
   it('ответ со ссылкой на текущую страницу — текстом (q25 в B13 /vladelcam/), якорь и прочие ссылки — как есть', () => {
     const q25 = faq.find((i) => i.id === 'q25')?.a.html ?? '';
@@ -303,7 +320,7 @@ describe('FAQ (08b §5, 70 §70.14.4, D89 п. 5)', () => {
     const g = graph('T27', { path: '/faq/', page: 'faq', site: 'https://localhost', faq: faq.map((i) => ({ q: i.q, a: i.a.text })) });
     const node = (g['@graph'] as { '@type': string; '@id': string; mainEntity: Q[] }[]).find((n) => n['@type'] === 'FAQPage');
     expect(node?.['@id']).toBe('https://localhost/faq/#faq');
-    expect(node?.mainEntity).toHaveLength(39);
+    expect(node?.mainEntity).toHaveLength(41);
     expect(node?.mainEntity[2]?.name).toBe('Можно забронировать квартиру?');
     expect(norm(node?.mainEntity[2]?.acceptedAnswer.text ?? '')).toMatch(/^Да, бесплатно\. Бронь действует 72 часа/);
     expect(node?.mainEntity.every((q) => !/[<>{}\u2060\u2011]/.test(q.acceptedAnswer.text))).toBe(true);

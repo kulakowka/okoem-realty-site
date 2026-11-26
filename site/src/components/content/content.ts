@@ -86,8 +86,8 @@ export async function faqItems(ns?: readonly number[]): Promise<FaqItem[]> {
 /**
  * Мета и лид страницы T27/T28 из pages/{id}.md (50 §50.8): даты и годы легенды {{d}} {{y}} раскрываются (как у meta()
  * core), токены компании (`{company.founded}`, 70 §70.14.2 п. 1) — словарём компании + `extra`, как у лида и секций:
- * H1 и title не расходятся с данными. `entry` — для `meta(t, {path, entry})` и `graph()` core: H1 в нём — видимый
- * целиком (`.main` + `.rest`), иначе JSON-LD `name` ≠ H1 ([jsonld-visible], 50 §50.9 п. 2).
+ * H1 и title не расходятся с данными. `entry` — для `meta(t, {path, entry})` и `graph()` core: `h1` — `.main`, `h1Rest` —
+ * `.rest` (PageEntry core): meta().h1 = {main, rest}, полный H1 = видимому и = JSON-LD `name` ([jsonld-visible], 50 §50.9 п. 2).
  */
 export async function pageMeta(id: string, extra: Dict = {}) {
   const e = await getEntry('pages', id);
@@ -97,7 +97,7 @@ export async function pageMeta(id: string, extra: Dict = {}) {
   const { lead } = e.data;
   return {
     ...m,
-    entry: { title: m.title, h1: m.h1Rest ? `${m.h1} ${m.h1Rest}` : m.h1, description: m.description },
+    entry: { title: m.title, h1: m.h1, h1Rest: m.h1Rest, description: m.description },
     lead: lead ? renderMd(lead, dict, `pages/${id}.md#lead`) : undefined,
   };
 }

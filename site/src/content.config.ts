@@ -1,7 +1,7 @@
 // Коллекции контента (SPEC §3 п. 5, §7.3 А1, D94; схемы — components/content/schema.ts и types/catalog.ts):
 //   zhk    — src/content/zhk/{slug}.md: секции T03 и тексты посадочных T05/T05t (frontmatter `landings`);
 //   pages  — src/content/pages/**: тексты T15/T16 (`kvartiry/{facet}.md`), мета и лиды T27/T28;
-//   faq    — src/content/faq.yaml: 39 ответов /faq/ (#q{n}) и блоков B13;
+//   faq    — src/content/faq.yaml: 41 ответ /faq/ (#q{n}) и блоков B13 (39 по SPEC §5 + q40, q41 SPEC 1.4);
 //   news   — src/content/news/{slug}.md: новости T22 (NewsItem), лента T21 и B16;
 //   guides — src/content/guides/{slug}.md: статьи журнала T23a (GuideItem);
 //   legal  — src/content/legal/{doc}.md: документы T28d (LegalEntry, 70 §70.12.1), id = слаг LEGAL (D26).

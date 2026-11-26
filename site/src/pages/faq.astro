@@ -2,9 +2,9 @@
 // T27 /faq/ (20 §20.19, 70 §70.14.4, 50 §50.8–50.9): Text-hero — крошки → H1 с подзаголовком .rest (LCP-узел, D113);
 // hero только на критическом .site-hero: site.css приходит после него, своя геометрия hero дала бы сдвиг H1 (CLS) →
 // крупная цифра «ответов · тем» →
-// темы-якоря (#q{n} — первый вопрос темы, §7.3 Д) → 8 групп H2 с <details id="q{n}"> × 39 → «Не нашли ответ?» +
+// темы-якоря (#q{n} — первый вопрос темы, §7.3 Д) → 8 групп H2 с <details id="q{n}"> × 41 → «Не нашли ответ?» +
 // [Перезвоните мне] ◇ callback (80 §80.1). Мета — meta('T27', {path, entry}) по pages/faq.md; FAQPage — graph('T27',
-// {faq}) core, все 39 = видимым <details> (D89 п. 5). ≥ 64em — темы в липкой колонке слева 4/12, ответы — 8/12;
+// {faq}) core, все 41 = видимым <details> (D89 п. 5). ≥ 64em — темы в липкой колонке слева 4/12, ответы — 8/12;
 // < 64em темы — строкой над ответами, у шапки каждой группы, кроме первой, — «Все темы» → #main (якорь канона §7.3 Д:
 // начало страницы, строка тем — в первом экране; ревью design r2).
 import Base from '~/layouts/Base.astro';
@@ -27,7 +27,8 @@ const path = Astro.url.pathname;
 const items = await faqItems();
 const groups = faqGroups(items);
 const pm = await pageMeta('faq');
-const ctx = { path, page: 'faq', entry: pm.entry, faq: items.map((i) => ({ q: i.q, a: i.a.text })) };
+// FAQPage — в порядке страницы (темы подряд): q40, q41 стоят в конце своих тем, не в конце списка
+const ctx = { path, page: 'faq', entry: pm.entry, faq: groups.flatMap((g) => g.items).map((i) => ({ q: i.q, a: i.a.text })) };
 const topics = plural(groups.length, ['тема', 'темы', 'тем']);
 ---
 

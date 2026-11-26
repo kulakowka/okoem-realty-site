@@ -269,9 +269,11 @@ describe('хаб T28: агент и застройщики (D81, D32, D82)', () 
     expect(rows.find((r) => r.zhk === 'vl')?.queues.map((q) => q.label)).toEqual(['1-я очередь']); // vl-2 — concept, D82
     expect(agentRows(['tz', 'sg']).map((r) => r.zhk)).toEqual(['tz', 'sg']);
   });
-  it('мета и тексты хаба: H1 «Правовая информация» с подзаголовком, title ≠ H1, секции рендерятся', () => {
+  it('мета и тексты хаба: H1 «Правовая информация» без .rest, лид абзацем (D133), title ≠ H1, секции рендерятся', () => {
     const p = pageEntries().find((e) => e.id === 'pravovaya-informaciya');
     expect(p?.data.h1).toBe('Правовая информация');
+    expect(p?.data.h1Rest).toBeUndefined(); // полный H1 = H1 meta('T28') core по умолчанию (e2e pages-structure)
+    expect(p?.data.lead).toBe('Документы о персональных данных, cookie, доступности и условиях брони.'); // 70 §70.12.1
     expect(p?.data.title).toBe('Правовая информация: политика и согласия | Окоём');
     const s = buildPageSections(p?.body ?? '', ['agent', 'oferta', 'vopros'] as const, companyTokens(), 'т');
     expect(s.vopros.html).toContain(`<a href="mailto:${getCatalog().company.email.privacy}">`);
