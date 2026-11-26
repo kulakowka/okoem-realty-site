@@ -243,6 +243,24 @@
     .zhk-min .zhk-map {
       display: none;
     }
+    /* B03 presale: 6 PlanCard — snap-полосой, как прочие ряды карточек T03 (D131: сеткой 2 × 3 блок ВЛ 1 338 px, полосой
+       ≈ 900); видны полторы карточки — ряд читается как прокручиваемый. При фокусе snap снят (30 §30.6) */
+    ul.zhk-apt__plans {
+      display: flex;
+      margin-inline: calc(-1 * var(--page-margin));
+      padding: 6px var(--page-margin);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--page-margin);
+      scrollbar-width: none;
+    }
+    ul.zhk-apt__plans:has(:focus-visible) {
+      scroll-snap-type: none;
+    }
+    .zhk-apt__plans > li {
+      flex: 0 0 min(62%, 15rem);
+      scroll-snap-align: start;
+    }
   }
   @media (width >= 37.5em) {
     .zhk-trio {

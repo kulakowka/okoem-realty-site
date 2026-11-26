@@ -8,6 +8,44 @@
   .zhk-hz--dark + section {
     padding-block-start: var(--section-y-lg);
   }
+  /* Оценка высоты блоков с content-visibility < 37.5em — по замеру 360 × 640 (контент без поля секции; общие 800 px
+     каркаса ошибались на −400…+420): документ до прокрутки той же длины, что после (D131), якоря подменю и ползунок не
+     прыгают. auto — после первой отрисовки браузер берёт реальную. section. — специфичность выше правила каркаса */
+  @media (width < 37.5em) {
+    section.zhk-geo {
+      contain-intrinsic-block-size: auto 1200px;
+    }
+    section.zhk-apt {
+      contain-intrinsic-block-size: auto 900px;
+    }
+    section.zhk-gp {
+      contain-intrinsic-block-size: auto 840px;
+    }
+    section.build {
+      contain-intrinsic-block-size: auto 780px;
+    }
+    section.zhk-hz {
+      contain-intrinsic-block-size: auto 770px;
+    }
+    section.zhk-sets {
+      contain-intrinsic-block-size: auto 730px;
+    }
+    section.zhk-oth {
+      contain-intrinsic-block-size: auto 715px;
+    }
+    section.gal-strip {
+      contain-intrinsic-block-size: auto 655px;
+    }
+    section.zhk-min {
+      contain-intrinsic-block-size: auto 590px;
+    }
+    section.docs {
+      contain-intrinsic-block-size: auto 510px;
+    }
+    section.zhk-photo {
+      contain-intrinsic-block-size: auto 380px;
+    }
+  }
 
   /* ── ZhkCard (30 §30.9.1) ── */
   .zhk-card {
