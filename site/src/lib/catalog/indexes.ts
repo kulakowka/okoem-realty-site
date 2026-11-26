@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { FORMS, plural, pluralForm } from '../plural.ts';
-import { NBSP, NDASH, dateLegal, dateShort, dateText, formatNumber, fromMln, hoursText, quarterText } from '../format.ts';
+import { NBSP, NDASH, dateLegal, dateShort, formatNumber, fromMln, hoursText, quarterText } from '../format.ts';
 import { expand } from '../legend.ts';
 import { TIP, url, type Tip } from '../routes.ts';
 import {
@@ -798,14 +798,14 @@ export const buildingsOf = (zhk: ProjectId, cat: Catalog = getCatalog()) => {
 const SECTION_FORMS = ['секция', 'секции', 'секций'] as const;
 /**
  * Строка фактов корпуса T09 (50 §50.13): «Корпус 4: 9 этажей, 2 секции, 53 из 146 в продаже, ввод II кв. 2027,
- * отделка предчистовая»; сданный — «дом введён в эксплуатацию 14 октября 2024». Обычные пробелы — набор у вёрстки.
+ * отделка предчистовая»; сданный — «дом введён в эксплуатацию 14 октября 2024 года» (D135). Обычные пробелы — набор у вёрстки.
  */
 export function buildingLine(b: BuildingView): string {
   const parts = [
     plural(b.floors, FORMS.floor),
     ...(b.kind === 'house' ? [plural(b.sections.length, SECTION_FORMS)] : []),
     `${b.counts.free} из ${b.counts.total} в продаже`,
-    b.builtDate ? `дом введён в эксплуатацию ${dateText(b.builtDate)}` : `ввод ${quarterText(b.readyQuarter)}`,
+    b.builtDate ? `дом введён в эксплуатацию ${dateLegal(b.builtDate)}` : `ввод ${quarterText(b.readyQuarter)}`,
     FINISH_ADJ[b.finish],
   ];
   return plainText(`${b.name}: ${parts.join(', ')}`);
@@ -1487,7 +1487,7 @@ export function tokenText(t: Token, fmt?: string): string {
     case 'number':
       return fmt ? bad() : formatNumber(t.value, { group4: false });
     case 'date':
-      if (!fmt || fmt === 'text') return `${dateText(t.value)} года`;
+      if (!fmt || fmt === 'text') return dateLegal(t.value); // D135: одна форма «… года» (core 26.11)
       if (fmt === 'date') return dateShort(t.value);
       return fmt === 'iso' ? t.value : bad();
     case 'quarter': {

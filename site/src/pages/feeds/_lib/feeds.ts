@@ -19,7 +19,7 @@ import {
   zhkView,
 } from '../../../lib/catalog/indexes.ts';
 import { finishLabel, type Catalog, type Unit } from '../../../lib/catalog/load.ts';
-import { feedBuildingState, feedStamp, viewLine, yrlDates } from '../../../lib/catalog/status.ts';
+import { feedBuildingState, feedStamp, floorsRange, viewLine, yrlDates } from '../../../lib/catalog/status.ts';
 import { PROJECT_IDS, type FinishId, type Project, type ProjectId } from '../../../types/catalog.ts';
 import { DESCRIPTION_MAX, YML_CATEGORIES, YRL_NS } from './spec.ts';
 import { child, kids, parse, serialize, text, x, type XNode } from './xml.ts';
@@ -204,7 +204,6 @@ const MARKET = 'Первичный';
 const YML_FINISH: Readonly<Record<FinishId, string>> = { none: 'Черновая', prefinish: 'Черновая', final: 'Чистовая', design: 'Под ключ' };
 const LEVELS: PluralForms = ['уровень', 'уровня', 'уровней'];
 const param = (name: string, value: string | number) => x('param', { name }, plainText(String(value)));
-const range = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
 const mlnText = (n: number) => plainText(fromMln(n));
 /**
  * « на 1 ноября 2026 года» (D135) после цены «от» в фактах описания — только если концовки с датой нет: у строящихся
@@ -277,8 +276,8 @@ function ymlPlan(p: Project, fpId: string, ctx: FeedCtx): XNode {
   const th = v.format === 'townhouse';
   const category = th ? 2 : v.studio || v.roomsLegal === null ? 10 : 10 + Math.min(4, v.roomsLegal);
   const name = `${v.title.replace(' · ', ', ')} в ЖК «${p.name}»`;
-  // «Этажи» — этажи, которые занимают свободные лоты: нижний этаж — верхний этаж + уровни − 1 (ТХ в 3 уровня — «1–3»)
-  const floors = range(Math.min(...free.map((u) => u.floor)), Math.max(...free.map((u) => u.floor + u.levels - 1)));
+  // «Этажи» — этажи, которые занимают свободные лоты (D140 п. 2): одна функция с feeds-assert
+  const floors = floorsRange(free);
   const where = th ? `${v.levels} ${pluralForm(v.levels, LEVELS)}` : floors.includes('–') ? `этажи ${floors}` : `${floors}-й этаж`;
   const facts = `${name}: ${unitsText(free)} в продаже, ${where}, ${mlnText(v.priceFrom ?? 0)}${priceAsOf(p, ctx.cat)}.`;
   return x(

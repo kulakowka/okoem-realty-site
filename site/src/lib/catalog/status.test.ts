@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bandOf,
   feedBuildingState,
+  floorsRange,
   hasPage,
   horizonOf,
   inSale,
@@ -57,6 +58,25 @@ describe('статусы очередей (10 §10.11)', () => {
     const late = feedBuildingState as (s: Parameters<typeof feedBuildingState>[0], ...rest: unknown[]) => string;
     expect(late('unfinished', '2026-Q4', '2027-01-01')).toBe('unfinished');
     expect(late('constructed', '2027-Q2', '2027-07-01')).toBe('built');
+  });
+  it('floorsRange (50 §50.10, D140 п. 2): от нижнего этажа до этаж + уровни − 1 верхнего; одна функция с feeds-assert', () => {
+    expect(floorsRange([{ floor: 7, levels: 1 }])).toBe('7');
+    expect(
+      floorsRange([
+        { floor: 3, levels: 1 },
+        { floor: 9, levels: 1 },
+        { floor: 5, levels: 1 },
+      ]),
+    ).toBe('3–9');
+    expect(floorsRange([{ floor: 1, levels: 3 }])).toBe('1–3'); // ТХ в 3 уровня
+    expect(
+      floorsRange([
+        { floor: 2, levels: 1 },
+        { floor: 8, levels: 2 },
+      ]),
+    ).toBe('2–9'); // двухуровневый пентхаус на 8-м
+    expect(floorsRange([{ floor: 4, levels: 0 }, { floor: 4 }])).toBe('4'); // уровней нет — один этаж
+    expect(floorsRange([])).toBe('');
   });
   it('promoChip (70 §70.6.2): {end:date} и {start:date} — «01.03.2027»', () => {
     const p = { start: '2026-11-01', end: '2027-03-01' };

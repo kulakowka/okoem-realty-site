@@ -155,6 +155,18 @@ export function yrlDates(o: { asOf: string; statusDate: string; updatedAt: strin
   return { creation: stamp(created), lastUpdate: stamp(updated), generation };
 }
 
+/**
+ * YML «Этажи» строки-планировки (50 §50.10 «{a}–{b}», D140 п. 2) — одна функция для фида и feeds-assert: от нижнего
+ * этажа свободных лотов до `этаж + уровни − 1` верхнего (ТХ в 3 уровня — «1–3», двухуровневый пентхаус на 8-м — «…–9»);
+ * один этаж — «7». Уровней нет или 0 — один этаж. Лотов нет — пустая строка (строки без свободных в фиде нет).
+ */
+export function floorsRange(lots: readonly { floor: number; levels?: number }[]): string {
+  if (!lots.length) return '';
+  const lo = Math.min(...lots.map((u) => u.floor));
+  const hi = Math.max(...lots.map((u) => u.floor + Math.max(1, u.levels ?? 1) - 1));
+  return lo === hi ? `${lo}` : `${lo}–${hi}`;
+}
+
 // ── Паспорт вида (10 §10.12, D48, D66) ──
 
 export const NATURE: ReadonlySet<ViewId> = new Set<ViewId>(['water', 'valley', 'forest', 'ravine', 'park', 'meadow']);
