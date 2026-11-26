@@ -645,3 +645,55 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 - accept 2026-11-10 16:55 · `50a8f55` · verify --zone plans: ❌ красный (dist-report/verify.md) — только unit: чужой `scripts/feeds-assert.test.ts`, хук 30 с под нагрузкой (load ≈ 240); отдельно 78 / 78 ✓, повтор ниже — зелёный
 
 - accept 2026-11-10 17:06 · `50a8f55` · verify --zone plans: ✅ зелёный (dist-report/verify.md)
+
+## Фаза 2 · Интеграция r1 (26.11.2026)
+
+> Отчёт сортировки: `docs/reviews/integration-r1.md` (строка plans). `main` подтянут (`fbe144c`, перемотка: своего сверх `main` не было). Ящик 25–26.11: решения ядра D126–D143, просьба lot D129, ревью lot r3 perf; ответ data 26.11 (`d922145`). Коммит зоны — `1778530`.
+
+### Интеграция r1
+
+| № | Пункт | Итог |
+|---|---|---|
+| 1 | e2e `lot.spec` «печать лота» — `g.plan-dims` с `opacity: 0` в `main` (40 §40.12 п. 9; единственная живая запись `known.json`) | ✅ выключенный слой — `visibility: hidden` (`critical/plan.css`: `.plan-dims`; `.plan-furn` при снятой «Мебели»), прозрачности и переходов в критическом нет. Затухание M13 (`--dur-2`) — в `plans/index.css` только `@media screen and (prefers-reduced-motion: no-preference)`: прозрачность + `visibility … allow-discrete`, туда же переход `.plan-lf`. В печати `opacity < 1` нет, включённые «Размеры» печатаются. e2e «печать лота» на сборке зоны (Chrome 1440) — ✓. Тест `css.test.ts` (WebKit): печать — ни одного элемента с `opacity < 1`, слои по чекбоксам; экран — слой скрыт и прозрачен; reduce — без прозрачности |
+| 2а | D129: `plans/critical/plan.css` ≤ 1 400 Б br в инлайне T08 (было 1 560; T08t с cookie 9 225 > 9 216) | ✅ `.plan-floor`/`.plan-fl*` — в `styles/plans/floor.css`, вход `plans/index.css` → `catalog.css` (`<link>` на T08/T08t уже есть; схема во вкладке «Этаж»/«Участок», до клика скрыта). `plan.css`: 8 382 → **4 767 Б min, 1 560 → 956 Б br**; `floor.css` 3 460 / 800; `index.css` с ним 4 093 / 965. Прогноз (база 6 377 + `lot/critical/lot.css` + `plan.css`, lightningcss + br 11, как `base.test.ts`): T08 8 729 → 8 231, с cookie 8 980 → 8 493, T08t с cookie 9 162 → **8 645** (≤ 9 216). Сборка зоны (audit, 843 стр.): инлайн T07 8 133–8 176, T08 8 223–8 256 (было 9 111), T08t 8 401 (было 8 968) Б br; `catalog.css` 5 567 Б br (≤ 8 192). Кадры вкладок «Этаж» `tz-k4-118` 360 и «Участок» `sg-t2-1` 1440 — стили на месте. Тест: квота, нет `.plan-fl` в критическом, `floor.css` через `index.css` и `catalog.css` |
+| 2б | D141 п. 4: `/plans/genplan-{zhk}-t{n}.svg` (было 0) | ✅ `genplanFileRefs()` — блоки ТХ очередей не concept: **9 файлов** (`sg-t1…t6`, `vl-t1…t3`), файлов генплана 36 → 45; блок залит `pine-700`, дома — линиями `chalk-0`, номер «Т{n}» в круге; alt — «Генплан ЖК «…»: блок таунхаусов N выделен» (не «блок Т2» — диктор). Кадры `sg-t2`, `vl-t1` (`--preview`) — глазами. `hasGenplanFile()` их знает; `genplanFile` блока data сделала (`d922145`) — вкладка «Генплан» T08t появится после синка data без правок lot. Якорь `#t{n}` на T10 у lot уже есть |
+| 2в | D138: флигель СЛ в `GenplanFile.structures` | ⏳ поле есть в `zone/data` (`d922145`), в `main` — нет (схема `.strict()`): перенос из `STRUCTURES` (`genplan.ts:570`) в `src/data/genplan/sl.json` — после синка data. Слияние `zone/plans` + `zone/data` чистое; на нём `src/lib/plan` 10 файлов ✓, `genplan --check` ✓ |
+| ящик | D137 п. 5 (ряд B по буквам L/R при `L06BL`) и п. 6 (`office-vl` на схеме района ВЛ) | ✅ уже так: `floor.ts` ставит ряд по буквам (L — слева, R — справа), пин `office-vl` — в `location/vl.json`; на слиянии с data (`L06BL` у 54 лотов ТЗ) тесты схем этажа зелёные |
+
+### Решения интеграции r1 (в рамках 10, 20, 30, 40 — ядро не меняют)
+
+1. **Выключенный слой плана** — `visibility`, прозрачность — только как затухание на экране (`@media screen`), не как состояние: печать и 30 §30.18.
+2. **Схема этажа и блока ТХ** — некритический CSS (`plans/floor.css` в `catalog.css`): первой отрисовке T08 она не нужна (D129).
+3. **Файл блока ТХ** — тот же рендер файла корпуса с подсветкой блока целиком (дома — линиями), без отдельного кадрирования.
+
+### Проверки интеграции r1
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 0 / 0 / 0 (718 файлов) |
+| vitest зоны (`src/lib/plan` + `layout/critical/base.test.ts` + `components/lot`) | ✅ 19 файлов · 2 177; новый `css.test.ts` (5: квота D129, критический без `.plan-fl`/opacity, печать и экран в WebKit); `genplan.test` +1 (блоки ТХ), hover — и по `floor.css`, `index.css`; `axe.test` — с `floor.css`. Прогноз `base.test.ts` T08 (≤ 9 116, с cookie ≤ 9 216) — ✓ |
+| zone-guard · prettier · lint-styles | ✅ 11 файлов, TODO 0 (ждут зону 1 — метка TODO plans в `lot-page.ts:210`, снимает lot) · чисто · своих 0 (4 чужих `[css-import] lot.css?url` — qa, `URL_CSS`) |
+| `genplan --check` | ✅ 11 файлов; `--preview` — 45 PNG, блоки `sg-t2`, `vl-t1` глазами |
+| `accept` (`slot.sh`, `caffeinate`) | ❌ красный на шаге 2 только чужим: `lint-styles` 4 (qa, D129 `URL_CSS`), `unit` 3 (qa: `ad-area.test` × 2, `first-screen.test` — тесты на живом `pending`); до сборки не дошёл |
+| `verify --zone plans --keep-going` (тот же коммит, 5 600 с) | сборка audit 843 стр. ✓, `templates` 54/54, `html-validate` 843 ✓, `budget` 0 ошибок (686 △ `[html]`/`[dom]` — core D130), `seo-assert`, `url-lock`, `feeds-assert`, `link-graph`, `media`, `iptc`, `glyphs` ✓. Красные — чужие, как в `integration-r1.md`: `lint-ads` 371 (convert), `uniqueness` 4 (qa-gates), `motion` 1 (convert), `ad-area` 10 (content), `links` (qa), e2e 137 (≈ те же 134 + 2 сводки; plans — 0, «печать лота» ✓ на 360/412/1440), и **`contract` dist 9 — имена `/plans/genplan-{zhk}-t{n}.svg`: регулярка `contract.mjs:132` знает только `-k\d+`** (SPEC §7.3 З с D141 их называет; просьба qa) |
+| e2e «печать лота» отдельно (Chrome 1440, сборка зоны) | ✅ было ✗ (`g.plan-dims 0`) |
+| Слияние с `zone/data` `d922145` (дерево `merge-tree`, вне worktree) | ✅ без конфликтов; `src/lib/plan` 10 файлов ✓, `genplan --check` ✓; красные там — `lot-page.test` × 2 (ждёт `null` у файла блока ТХ, `similar()`) — lot и data, письмо lot |
+
+### Входящие (интеграция r1)
+
+| От | Что | Ответ |
+|---|---|---|
+| ядро | D126–D143: D141 (норма отклонений plans; файл блока ТХ), D138 (`structures`), D129 (≤ 1 400), D137 п. 5–6 | ✅ п. 2а, 2б, ящик; ⏳ 2в (после синка data) |
+| lot | D129: `.plan-fl*` из критического | ✅ п. 2а |
+| ревью lot r3 perf | T08t с cookie 9 225 > 9 216 | ✅ прогноз 8 645, сборка без cookie 8 401 |
+| data (26.11) | `structures`, `genplanFile` блока, `L06BL` | ✅ файлы блоков есть; флигель — после синка data |
+
+### Просьбы другим зонам (интеграция r1)
+
+| Зона | Что |
+|---|---|
+| qa | `[contract]` `contract.mjs:132` — `genplan-[a-z]{2}(?:-[kt]\d+)?\.svg`; запись `known.json` e2e «печать лота» (plans) — снять после влития |
+| data | `genplanFile` блока и `GenplanFile.structures` — сделано у data (`d922145`); флигель СЛ в `sl.json` — за plans после синка data |
+| lot | снять метку TODO plans в `lot-page.ts:210`, комментарии «у блока ТХ файла нет» (`LotMedia.astro:4`, `LotPage.astro:43`), тест `lot-page.test.ts:42` |
+
+- accept 2026-11-26 10:46 · `1778530` · verify --zone plans: ❌ красный (dist-report/verify.md) — только чужие гейты шага 2: `lint-styles` 4 (qa, `URL_CSS` D129), `unit` 3 (qa, тесты на живом `pending`); прогон `--keep-going` — в таблице выше
