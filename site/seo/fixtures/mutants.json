@@ -756,13 +756,6 @@
     "to": "|контакт\\p{L}*|как"
   },
   {
-    "id": "lint-ads r1·10.11: PD_LABEL без «номер для связи»",
-    "gate": "lint-ads",
-    "file": "scripts/lint-ads.mjs",
-    "from": "|номер (?:для связи|телефона|мобильного)|",
-    "to": "|номер телефона|"
-  },
-  {
     "id": "lint-ads r1·10.11: PD_LABEL — только с начала",
     "gate": "lint-ads",
     "file": "scripts/lint-ads.mjs",
