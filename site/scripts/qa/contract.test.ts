@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkFile, checkHtml, contractIssues, distIssues, stripComments } from './contract.mjs';
+import { checkFile, checkHtml, contractIssues, distIssues, mediaIssue, stripComments } from './contract.mjs';
 
 describe('qa/contract: канон §7.3 по src', () => {
   it('data-* — только из §7.3 Е (и data-nosnippet); комментарии не считаются', () => {
@@ -18,6 +18,25 @@ describe('qa/contract: канон §7.3 по src', () => {
     ]);
     expect(checkFile('src/a.astro', '<a href="#raschet">x</a><a href="#k2-e7">y</a><a href="#q12">z</a>')).toEqual([]);
     expect(checkFile('src/a.astro', '<a class="x" href="#calc">x</a>')).toEqual(['[contract] src/a.astro:1: якорь #calc вне §7.3 Д']);
+    // D141 п. 4: блок ТХ на T10 — #t{n} (ссылка T08t → genplan/#t2); #t без номера и #tx — нет
+    expect(checkFile('src/a.astro', '<a href="#t2">x</a><a href="#t12">y</a>')).toEqual([]);
+    expect(checkFile('src/a.astro', '<a href="#t">x</a><a href="#tx2">y</a>')).toEqual([
+      '[contract] src/a.astro:1: якорь #t вне §7.3 Д',
+      '[contract] src/a.astro:1: якорь #tx2 вне §7.3 Д',
+    ]);
+  });
+  it('D126: остров не импортирует layout/frame/* (статически, динамически, реэкспортом); вне islands/ — можно', () => {
+    const f = 'src/components/zhk/islands/hero-video.ts';
+    const def = "\ncustomElements.define('hero-video', class extends HTMLElement {});";
+    expect(checkFile(f, `// без импорта layout/frame/goal: событие goal${def}`)).toEqual([]);
+    expect(checkFile(f, `import { goal } from '../../layout/frame/goal';${def}`)).toEqual([
+      '[contract] src/components/zhk/islands/hero-video.ts:1: остров импортирует «../../layout/frame/goal» — каркас L2 только событиями goal/param (D126)',
+    ]);
+    expect(checkFile(f, `const g = await import('~/components/layout/frame/goal.ts');${def}`)).toHaveLength(1);
+    expect(checkFile(f, `export { goal } from "../../layout/frame/goal";${def}`)).toHaveLength(1);
+    expect(checkFile(f, `import '../../layout/frame/toast';${def}`)).toHaveLength(1);
+    expect(checkFile(f, `import { fmt } from '../../layout/format';${def}`)).toEqual([]);
+    expect(checkFile('src/components/zhk/hero.ts', "import { goal } from '../layout/frame/goal';")).toEqual([]);
   });
   it('остров: тег и папка — по ISLANDS, define с тем же тегом', () => {
     const ok = "customElements.define('fav-list', class extends HTMLElement {});";
@@ -136,6 +155,19 @@ describe('qa/contract: канон §7.3 по dist', () => {
       '[contract] /l/ <button>: [commandfor="lead"][value="mortgage"] — на странице нет формы mortgage (template#tpl-lead-mortgage или lead-form.lead--mortgage)',
     ]);
   });
+  it('data-media острова — по канону ISLANDS[tag].media (D128, D138); канон без media — не сверяем', () => {
+    const v11 = { 'chess-grid': { media: '(pointer: coarse)' }, 'fav-list': {} };
+    expect(mediaIssue('chess-grid', '(pointer: coarse)', v11)).toBeNull();
+    expect(mediaIssue('fav-list', undefined, v11)).toBeNull();
+    expect(mediaIssue('chess-grid', undefined, v11)).toBe('data-media="" — у <chess-grid> «(pointer: coarse)» (§7.3 Ж, D128)');
+    expect(mediaIssue('chess-grid', '(hover: none)', v11)).toBe(
+      'data-media="(hover: none)" — у <chess-grid> «(pointer: coarse)» (§7.3 Ж, D128)',
+    );
+    expect(mediaIssue('fav-list', '(min-width: 64em)', v11)).toBe(
+      'data-media="(min-width: 64em)" — у <fav-list> без data-media (§7.3 Ж, D128)',
+    );
+    expect(mediaIssue('chess-grid', undefined, { 'chess-grid': {} })).toBeNull(); // до contracts-v1.1
+  });
   it('сборка: имена файлов /og/ и /plans/ — по §7.3 З', () => {
     const dir = mkdtempSync(join(tmpdir(), 'okoem-contract-'));
     try {
@@ -145,7 +177,13 @@ describe('qa/contract: канон §7.3 по dist', () => {
       writeFileSync(join(dir, 'og', 'default.jpg'), '');
       writeFileSync(join(dir, 'og', 'home.jpg'), '');
       writeFileSync(join(dir, 'plans', 'genplan-tz-k2.svg'), '');
-      expect(distIssues(dir)).toEqual(['[contract] файл /og/home.jpg — имя вне §7.3 З']);
+      // D141 п. 4: файл блока ТХ — genplan-{zhk}-t{n}.svg; иная буква — нет
+      writeFileSync(join(dir, 'plans', 'genplan-sl-t2.svg'), '');
+      writeFileSync(join(dir, 'plans', 'genplan-sl-x2.svg'), '');
+      expect(distIssues(dir)).toEqual([
+        '[contract] файл /og/home.jpg — имя вне §7.3 З',
+        '[contract] файл /plans/genplan-sl-x2.svg — имя вне §7.3 З',
+      ]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -8,8 +8,9 @@
 //     или в баре; [lcp] LCP-узел в 1Э; [dz] Dz по D89 п. 7 на /zhk/**; [motion-1e] 0 анимаций, 0 .reveal-on и /video/;
 //     [bar-fit] 320/360/390/412; [header-fit] 1024 и 1280, номер в шапке 1280 и 1440; [dialog] кнопка формы показа
 //     видна в #lead на 360×640 и 375×553 (пока convert не сдан, «#lead не открылся» и «нет кнопки» — предупреждения,
-//     после сдачи — ошибки; ревью qa r2 P2-5); [overflow]; [page-length] на 360×640 — длина T01, T03, T08, T08t
-//     (20 §20.25 п. 11), замер — предупреждением; храповик с величиной: запись known.json с `max` глушит, пока длина
+//     после сдачи — ошибки; ревью qa r2 P2-5; форма показа на самой странице — проверять нечего); [overflow];
+//     [page-length] на 360×640 — длина T01, T03, T08, T08t после прокрутки до конца (D131: 15 500 · 16 500 · 11 000),
+//     замер — предупреждением; храповик с величиной: запись known.json с `max` глушит, пока длина
 //     ≤ max + 2 % (ревью qa r3 P2-3);
 //   · --length url,… — только [page-length] на 360×640 (verify: все ЖК и самые длинные лоты, ревью qa r3 P2-2);
 //   · [header-fit] с text-spacing 1.4.12 на 1024–1600 по странице на шаблон (без --viewports; просьба core r2 design):
@@ -120,23 +121,25 @@ try {
       }
       if (HEADER_FIT_WIDTHS.includes(w) || PHONE_WIDTHS.includes(w))
         got.errors.push(...judgeHeader(m, { fit: HEADER_FIT_WIDTHS.includes(w), phone: PHONE_WIDTHS.includes(w) }));
+      if (DIALOG_VIEWPORTS.some(([dw, dh]) => dw === w && dh === h)) {
+        const d = dialogVerdict(await viewingDialog(page), { convert: convertDone });
+        got.errors.push(...d.errors);
+        got.warnings.push(...d.warnings);
+      }
+      // длина — последней: прокрутка до конца меняет состояние страницы (бар, reveal)
       if (w === LENGTH_VIEWPORT[0] && h === LENGTH_VIEWPORT[1]) {
-        const l = judgeLength(m, t);
+        const docH = await fullLength(page);
+        const l = judgeLength({ ...m, docH }, t);
         got.errors.push(...l.errors);
         got.warnings.push(...l.warnings);
         got.errors.push(
           ...lengthGrowth(
             l.errors.map((e) => `${e} · ${vp} ${it.key} ${it.url}`),
-            m.docH,
+            docH,
             knownLayout,
             keyOf,
           ).map((e) => e.split(' · ')[0]),
         );
-      }
-      if (DIALOG_VIEWPORTS.some(([dw, dh]) => dw === w && dh === h)) {
-        const d = dialogVerdict(await viewingDialog(page), { convert: convertDone });
-        got.errors.push(...d.errors);
-        got.warnings.push(...d.warnings);
       }
       const coordVp = t && CATALOG_D.has(t) && w >= 1024 ? '1280x800' : vp;
       if (vp === coordVp) for (const s of coordsDiag(m, COORDS[t ?? '']?.[vp])) diag.push(`${it.key} ${vp} ${s}`);
@@ -201,7 +204,7 @@ try {
         continue;
       }
       await page.waitForTimeout(1000);
-      const docH = await page.evaluate(() => document.documentElement.scrollHeight);
+      const docH = await fullLength(page);
       const tag = it.lot ? `${vp} ${it.key}` : `${vp} ${it.key} ${it.url}`;
       const l = judgeLength(/** @type {any} */ ({ vw: w, docH }), it.t);
       const errs = [...l.errors.map((e) => `${e} · ${tag}`)];
@@ -225,6 +228,30 @@ writeReport(json, { checked, errors, warnings, diag });
 process.exit(errors.length ? 1 : 0);
 
 /**
+ * [page-length] (D131): высота документа с футером **после прокрутки до конца** — блоки `content-visibility: auto`
+ * (`contain-intrinsic-size: auto 800px`) до отрисовки стоят заглушкой, после — запоминают реальную высоту. Шаг 600 px
+ * с паузой (кадр отрисовки), конец — пересчитанный scrollHeight (растёт по ходу); затем наверх
+ * @param {import('playwright').Page} page
+ */
+async function fullLength(page) {
+  await page.evaluate(() => document.fonts.ready);
+  return page.evaluate(async () => {
+    const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
+    const H = () => document.documentElement.scrollHeight;
+    for (let y = 0, i = 0; y < H() && i < 200; y += 600, i++) {
+      scrollTo({ top: y, behavior: 'instant' });
+      await frame();
+    }
+    scrollTo({ top: H(), behavior: 'instant' });
+    await frame();
+    await frame();
+    const h = H();
+    scrollTo({ top: 0, behavior: 'instant' });
+    return h;
+  });
+}
+
+/**
  * Форма показа (80 §80.6, D98 п. 4): замер кнопки отправки в #lead; вердикт — dialogVerdict()
  * @param {import('playwright').Page} page
  * @returns {Promise<import('./first-screen-lib.mjs').DialogProbe>}
@@ -240,7 +267,15 @@ async function viewingDialog(page) {
     }
     return 'closed';
   });
-  if (opened === 'no-trigger') return { opened, link: (await page.locator('a[href="/zapis-na-prosmotr/"]').count()) > 0 };
+  if (opened === 'no-trigger')
+    return {
+      opened,
+      link: (await page.locator('a[href="/zapis-na-prosmotr/"]').count()) > 0,
+      // форма показа прямо на странице (вне <dialog>): /zapis-na-prosmotr/ — ◇ и ссылка на себя там не нужны
+      inPage: await page.evaluate(() =>
+        [...document.querySelectorAll('main form [name="lead"][value^="viewing"]')].some((i) => !i.closest('dialog')),
+      ),
+    };
   if (opened === 'closed') return { opened };
   await page.waitForTimeout(400); // шаблон формы и шторка
   const btn = await page.evaluate(() => {

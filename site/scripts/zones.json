@@ -99,7 +99,8 @@
       "pager",
       "empty",
       "skel",
-      "fy"
+      "fy",
+      "fx"
     ],
     "templates": ["T27:karta-sayta", "T29e"]
   },

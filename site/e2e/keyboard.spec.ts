@@ -69,7 +69,13 @@ function ringProbe(): {
     }
   // скрытый контрол (`input.vh` в чипе) — кольцо рисует его подпись: меряем её
   const r0 = a.getBoundingClientRect();
-  const t = (r0.width < 4 || r0.height < 4 ? (a.closest('label') ?? a.parentElement) : a) as HTMLElement;
+  const own = (r0.width < 4 || r0.height < 4 ? (a.closest('label') ?? a.parentElement) : a) as HTMLElement;
+  // кольцо на предке через :has(:focus-visible) (карточка лота `.lot-card:has(.lot-card__a:focus-visible)`, `.choice`,
+  // `.chip` — рамка всей зоны нажатия; интеграция r1: 33 ложных «нет кольца»): у самого элемента стиль не меняется —
+  // берём ближайшего предка (≤ 5 уровней, до main), у которого outline или тень в фокусе другие
+  const chain: HTMLElement[] = [];
+  for (let el: HTMLElement | null = own; el && el !== document.body && el.localName !== 'main' && chain.length < 6; el = el.parentElement)
+    chain.push(el);
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const rgba = (c: string): [number, number, number, number] => {
     ctx.clearRect(0, 0, 1, 1);
@@ -101,8 +107,8 @@ function ringProbe(): {
       return { inset: /\binset\b/.test(part), x: n[0] ?? 0, y: n[1] ?? 0, blur: n[2] ?? 0, spread: n[3] ?? 0, color: rgba(color) };
     });
   };
-  const read = (): RingStyle => {
-    const cs = getComputedStyle(t);
+  const read = (el: HTMLElement): RingStyle => {
+    const cs = getComputedStyle(el);
     return {
       outlineStyle: cs.outlineStyle,
       outlineWidth: parseFloat(cs.outlineWidth) || 0,
@@ -112,13 +118,33 @@ function ringProbe(): {
       shadows: shadows(cs.boxShadow),
     };
   };
-  const f = read();
-  const tr = t.style.transition;
-  t.style.transition = 'none';
+  const fs = chain.map(read);
+  const tr = chain.map((el) => el.style.transition);
+  for (const el of chain) el.style.transition = 'none';
   a.blur();
-  const p = read();
+  const ps = chain.map(read);
   a.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
-  t.style.transition = tr;
+  chain.forEach((el, i) => (el.style.transition = tr[i] ?? ''));
+  const same = (x: RingStyle, y: RingStyle) =>
+    x.outlineStyle === y.outlineStyle &&
+    x.outlineWidth === y.outlineWidth &&
+    x.outlineColor.join() === y.outlineColor.join() &&
+    x.shadow === y.shadow;
+  // прозрачный контрол поверх подписи (`.seg input` opacity 0) — его собственный outline не виден: тоже к предку
+  const ghost = parseFloat(getComputedStyle(own).opacity) < 0.1;
+  const up = chain.findIndex((_, i) => i > 0 && !same(fs[i]!, ps[i]!));
+  const k = (same(fs[0]!, ps[0]!) || ghost) && up > 0 ? up : 0;
+  const t = chain[k]!;
+  const f = fs[k]!;
+  const p = ps[k]!;
+  // кольцо у карточки в горизонтальной ленте: лента со snap после фокуса встаёт к карточке (scroll-snap-align), а не
+  // к ссылке-заголовку — к ней и докручиваем (иначе ложное «срезано справа» у второй карточки «Похожих»)
+  if (t !== own)
+    for (let el = t.parentElement; el && el !== document.body; el = el.parentElement)
+      if (getComputedStyle(el).overflowX !== 'visible' && el.scrollWidth > el.clientWidth) {
+        t.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        break;
+      }
   // фон: ближайший предок с непрозрачным background-color; картинка по пути — контраст не меряем. Кольцо внутрь
   // (outline-offset < 0, ревью qa r2 P2-24) лежит на фоне самого элемента — с него и начинаем
   let bg: [number, number, number, number] | null = null;

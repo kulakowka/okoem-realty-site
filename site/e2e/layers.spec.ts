@@ -1,8 +1,9 @@
 // Нижний слой (SPEC §6.7, D88, 20 §20.2.7 «Видимость», 40 §40.6.4): внизу экрана один фиксированный слой — бар · cookie ·
 // превью ячейки; `.cta-in-view` (◀ в окне), `dialog[open]` и фокус в текстовом поле прячут бар; на T04, T08, T09 бар виден
 // с первой отрисовки;
-// cookie (dist-ym, verify шаг 8, QA_YM=1) встаёт в слот бара, после ответа слот — бару. Слои ищем по геометрии, а не по
-// классам зон. Тест на эталон (ревью qa r2 P1-13): запись known.json не глушит другие эталоны.
+// cookie (dist-ym, verify шаг 8, QA_YM=1) встаёт в слот бара, после ответа слот — бару; прочие тесты в dist-ym — после
+// ответа «Отклонить». Слои ищем по геометрии, а не по классам зон. Тест на эталон (ревью qa r2 P1-13): запись known.json
+// не глушит другие эталоны.
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { TEMPLATES, eachTemplate, exists, isOpen, need, notDelivered, only, qaSkip, run, settle, urlOf, visit } from './helpers.ts';
@@ -10,6 +11,23 @@ import { TEMPLATES, eachTemplate, exists, isOpen, need, notDelivered, only, qaSk
 const YM = process.env.QA_YM === '1';
 
 test.beforeEach(({}, info) => only(info, 'chromium-360', 'chromium-412', 'webkit-iphone'));
+
+/**
+ * dist-ym: строка cookie стоит в слоте бара до ответа (D42, D88 п. 4 «бар · cookie» — один слой) — тесты бара в этом
+ * прогоне видели cookie вместо бара (интеграция r1, consent 24 ✗). До них — ответ «Отклонить» (consent.v1 на весь
+ * контекст), строку cookie как слой проверяет describe «cookie в слоте бара»
+ */
+const COOKIE_DESCRIBE = 'cookie в слоте бара (dist-ym)';
+test.beforeEach(async ({ page }, info) => {
+  if (!YM || info.titlePath.includes(COOKIE_DESCRIBE)) return;
+  await page.goto('/');
+  const no = page.locator('.cookie button[value="0"]'); // «Отклонить» / «Только обязательные»
+  await no.waitFor({ state: 'visible', timeout: 10_000 }).catch(() => {});
+  if (await no.isVisible()) {
+    await no.click();
+    await expect(page.locator('.cookie'), 'ответ в строке cookie закрыл её').toBeHidden();
+  }
+});
 
 /** Видимые фиксированные слои у нижнего края окна (вне открытых диалогов), без вложенных друг в друга */
 const bottomLayers = (page: Page) =>
@@ -134,7 +152,12 @@ test('фокус в текстовом поле прячет бар (экран�
   await settle(page);
   await expect.poll(() => bottomLayers(page), { message: `${key}: бар скрыт, пока фокус в поле` }).toEqual([]);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.evaluate(() => scrollBy(0, 200));
+  // бар возвращается, когда фокуса в поле нет и ◀ не в окне (D88 п. 3): на /zapis-na-prosmotr/ ◀ — кнопка той же формы,
+  // после фокуса она в окне и .cta-in-view законно прячет бар (письмо core, интеграция r1) — уводим ◀ выше окна на 200 px
+  await page.evaluate(() => {
+    const b = document.querySelector('[data-hero-cta]')?.getBoundingClientRect().bottom ?? -Infinity;
+    scrollBy(0, b > -200 ? b + 200 : 200);
+  });
   await expect.poll(async () => (await bottomLayers(page)).length, { message: 'фокус ушёл — бар вернулся' }).toBe(1);
 });
 
@@ -154,7 +177,7 @@ test('T09: превью ячейки — в слоте бара, бар скры
   expect(l[0]).toMatch(/#cell-preview/);
 });
 
-test.describe('cookie в слоте бара (dist-ym)', () => {
+test.describe(COOKIE_DESCRIBE, () => {
   test.beforeEach(() => {
     if (!YM) qaSkip('ym', 'cookie — только по сборке dist-ym (verify шаг 8, QA_YM=1)');
   });

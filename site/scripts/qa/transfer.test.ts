@@ -47,6 +47,17 @@ describe('transfer: сводка и бюджеты 60 §60.14', () => {
       json: 2,
       files: { '/_astro/island.js': 4096 },
     });
+    // только новые URL: повтор файла старта и повтор внутри намерения (навигация при выключенном кеше) — не в счёт
+    expect(
+      intentOf([
+        req('/_astro/frame.js', 3072, 'start', 'Script'),
+        req('/_astro/engine.js', 8192, 'start', 'Script'),
+        req('/_astro/frame.js', 3072, 'intent', 'Script'),
+        req('/_astro/engine.js', 8192, 'intent', 'Script'),
+        req('/_astro/render.js', 2048, 'intent', 'Script'),
+        req('/_astro/render.js', 2048, 'intent', 'Script'),
+      ]),
+    ).toEqual({ js: 2, json: 0, files: { '/_astro/render.js': 2048 } });
     // сумма намерений — без повторов: общий движок в двух холодных сценариях считается раз
     expect(
       intentTotal([

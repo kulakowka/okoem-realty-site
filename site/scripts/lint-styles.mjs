@@ -8,7 +8,8 @@
 //                forced-colors, print; остальное — container queries;
 //   [important]  !important — только в @media (prefers-reduced-motion: reduce), @media print и сбросах [hidden], .vh (D115);
 //   [css-rule]   внешний @import, backdrop-filter, #id в селекторе;
-//   [css-import] CSS импортируют только pages/ и layouts/ (каркас и critical/); ?url — только site.css, catalog.css, buy.css;
+//   [css-import] CSS импортируют только pages/ и layouts/ (каркас, critical/ и кит core components/ui/kit/*.css — D115);
+//                ?url — только site.css, catalog.css, lot.css (D129), buy.css;
 //   [css-owner]  класс в CSS зоны — с её префиксом (zones.json css, самый длинный префикс);
 //   [no-sink]    innerHTML/outerHTML (и `el["innerHTML"]`), insertAdjacentHTML, setHTMLUnsafe, parseHTMLUnsafe,
 //                createContextualFragment, document.write, eval, Function / new Function, setTimeout и setInterval строкой,
@@ -32,7 +33,9 @@ const FREE_CLASS = /^(?:js|q|consent-set|cta-in-view|hero-passed|motion-ready|st
 /** Под-темы ЖК (30 §30.3.1) — токены core, хотя префикс zhk у complex (D115) */
 const CORE_THEME = /^zhk--(?:sg|sl|tz|oy|vl)$/;
 const CORE_FRAME = /(?:^|\/)styles\/(?:reset|tokens|fonts|base|layout|utilities)\.css$/;
-const URL_CSS = /(?:^|\/)(?:styles\/site|catalog\/catalog|buy\/buy)\.css\?url$/;
+const URL_CSS = /(?:^|\/)(?:styles\/site|catalog\/catalog|lot\/lot|buy\/buy)\.css\?url$/;
+/** Партиалы кита core вне site.css (D115: `components/ui/kit/{pager,data-table,slider}.css`) — страница импортирует сама */
+const KIT_CSS = /(?:^|\/)components\/ui\/kit\/[\w-]+\.css$/;
 
 // симлинки (src/assets/media в worktree зоны → main: кадры, ни CSS, ни .astro) — мимо: иначе EISDIR
 const walk = (dir) =>
@@ -264,13 +267,13 @@ export function lintCssImports(file, code) {
     const spec = m[1];
     const line = lineOf(code, m.index);
     if (spec.endsWith('?url')) {
-      if (!URL_CSS.test(spec)) errors.push(`[css-import] ${line}: ?url только у site.css, catalog.css, buy.css — «${spec}»`);
+      if (!URL_CSS.test(spec)) errors.push(`[css-import] ${line}: ?url только у site.css, catalog.css, lot.css, buy.css — «${spec}»`);
       continue;
     }
     if (!/^src\/(?:pages|layouts|dev)\//.test(file))
       errors.push(`[css-import] ${line}: CSS импортируют только pages/ и layouts/ — «${spec}»`);
-    else if (!/\/critical\//.test(spec) && !CORE_FRAME.test(spec))
-      errors.push(`[css-import] ${line}: только critical/ и каркас — «${spec}»`);
+    else if (!/\/critical\//.test(spec) && !CORE_FRAME.test(spec) && !KIT_CSS.test(spec))
+      errors.push(`[css-import] ${line}: только critical/, каркас и кит core — «${spec}»`);
   }
   return errors;
 }

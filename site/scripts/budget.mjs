@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 // Статические бюджеты страниц dist (SPEC §6.1, D76, D46, D77, 60 §60.14; порт budget.mjs «Сажени» 🔧). usage:
 //   node scripts/budget.mjs [--dist dist-audit] [--json file] [--no-templates]
-// Ошибка CI: инлайн-CSS, CSS и [css-set], шрифты, [preload], [charset-1024], [boot-inline], [frame], [island], [client-deps],
+// Ошибка CI: инлайн-CSS, CSS и [css-set], [css-share] (доли site.css D129; склейка > 95 % — предупреждение), шрифты, [preload], [charset-1024], [boot-inline], [frame], [island], [client-deps],
 // [svg-inline], [chrome-dom], [depth], [fuse], [templates], [layer-order]. HTML и DOM — предупреждение на бюджете, ошибка при ≥ 15 %
 // сверху (D76); DOM здесь — статично по HTML (без <template>), после load — qa/transfer.mjs. [img] — гейт verify `img`
 // (import-media --budget). Острова §7.3 Ж — граф чанка со статическими import и import() (режим острова — каждый
 // динамический чанк со своими зависимостями), без чанков каркаса L2; [templates] — с QA_DELIVERED (verify --zone).
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { match } from '../src/lib/routes.ts';
 import { JS_LAYERS } from '../src/types/contracts.ts';
 import { closest, domCount, domDepth, findAll, parseHtml } from './qa/html-tree.mjs';
 import { checkTemplates, delivered, loadTemplates } from './qa/templates.mjs';
+import { loadZones, ownersOf } from './zone-guard.mjs';
 
 const SITE = fileURLToPath(new URL('..', import.meta.url));
 const KB = 1024;
@@ -43,6 +44,9 @@ export const OVER = 1.15; // ошибка при превышении бюдже
 export const RASCHET_HTML = { T22: 28, T23a: 28 };
 /** CSS (D76, D129): четыре файла; на странице ≤ 25, на T06–T10 (+ lot.css) ≤ 28 */
 export const CSS_BUDGET = { site: 12, catalog: 8, lot: 3, buy: 5, total: 25, totalLot: 28, inline: 9 };
+/** D129: доли `site.css` — маржинальный br склейки (без импорта зоны минус с ним), КБ; склейка > 95 % квоты — предупреждение */
+export const SITE_SHARES = { core: 5.6, complex: 3.1, convert: 2.25, content: 1.05 };
+export const SITE_FULL = 0.95;
 export const FONTS_TOTAL = 70;
 export const DEPTH_MAX = 32;
 export const CHROME_MAX = 450;
@@ -50,8 +54,9 @@ export const CHROME_MAX = 450;
 const CATALOG = new Set(['T04', 'T05', 'T05t', 'T06', 'T07', 'T08', 'T08t', 'T09', 'T09k', 'T10', 'T15', 'T16', 'T25', 'T26']);
 const BUY = new Set(['T17', 'T18', 'T19', 'T20']);
 /** D129: разрешены, не обязательны — catalog.css (LotCard) на T29, T18, T20; lot.css — только T06–T10; buy.css — блоки
- * B07, B15, EscrowSteps на T01, T03, T14 */
-const CATALOG_OK = new Set(['T29', 'T18', 'T20']);
+ * B07, B15, EscrowSteps на T01, T03, T14. T23a — по смыслу D129 («ради LotCard»): статья держит «Подходящие квартиры»
+ * (3 `LotCard compact`, 20 §20.17 и таблица компонентов); буквы ещё нет — просьба content к core, интеграция r1 */
+const CATALOG_OK = new Set(['T29', 'T18', 'T20', 'T23a']);
 const LOT = new Set(['T06', 'T07', 'T08', 'T08t', 'T09', 'T09k', 'T10']);
 const BUY_OK = new Set(['T01', 'T03', 'T14']);
 /** Корни инлайн-плана по шаблону (`[svg-inline]`, 60 §60.14) */
@@ -510,6 +515,50 @@ export function checkAssets(astroDir, islands) {
   return { errors, warnings, layers: Object.fromEntries(Object.entries(layers).filter(([, v]) => v)) };
 }
 
+/**
+ * Доли `site.css` (D129): склейка исходника `src/styles/site.css` (lightningcss bundle + minify, br q11 — в пределах
+ * байтов от `site.*.css` сборки) и маржинальный br каждого верхнего `@import` — склейка без него; владелец — zones.json
+ * @returns {Promise<{ total: number, shares: Record<string, number>, errors: string[], warnings: string[] }>}
+ */
+export async function siteShares(entry = join(SITE, 'src/styles/site.css')) {
+  const { bundleAsync } = await import('lightningcss');
+  const src = readFileSync(entry, 'utf8');
+  const imports = [...src.matchAll(/@import\s+['"]([^'"]+)['"]\s*;/g)].map((m) => m[1]);
+  const size = async (/** @type {string | null} */ drop) => {
+    const r = await bundleAsync({
+      filename: entry,
+      minify: true,
+      resolver: {
+        read: (f) =>
+          f === entry && drop
+            ? src.replace(new RegExp(`@import\\s+['"]${drop.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}['"]\\s*;`), '')
+            : readFileSync(f, 'utf8'),
+        resolve: (spec, from) => resolve(dirname(from), spec),
+      },
+    });
+    return br(Buffer.from(r.code));
+  };
+  const zones = loadZones();
+  const total = await size(null);
+  /** @type {Record<string, number>} */
+  const shares = {};
+  for (const imp of imports) {
+    const owner = ownersOf(relative(SITE, resolve(dirname(entry), imp)).replace(/\\/g, '/'), zones)[0] ?? '?';
+    shares[owner] = (shares[owner] ?? 0) + (total - (await size(imp)));
+  }
+  const errors = [];
+  const warnings = [];
+  const f = (/** @type {number} */ b) => (b / KB).toFixed(2);
+  for (const [z, b] of Object.entries(shares)) {
+    const lim = SITE_SHARES[/** @type {keyof typeof SITE_SHARES} */ (z)];
+    if (lim === undefined) errors.push(`[css-share] site.css: доля зоны ${z} ${f(b)} КБ — без квоты D129`);
+    else if (b > lim * KB) errors.push(`[css-share] site.css: доля ${z} ${f(b)} КБ > ${lim} (D129)`);
+  }
+  if (total > SITE_FULL * CSS_BUDGET.site * KB)
+    warnings.push(`[css-share] site.css ${f(total)} КБ > ${SITE_FULL * 100} % квоты ${CSS_BUDGET.site} (D129)`);
+  return { total, shares, errors, warnings };
+}
+
 export async function runBudget(dist, { templates = true } = {}) {
   const astroDir = join(dist, '_astro');
   const { ISLANDS } = await import('../src/types/contracts.ts');
@@ -540,14 +589,31 @@ export async function runBudget(dist, { templates = true } = {}) {
       .sort((a, b) => b[k] - a[k])
       .slice(0, 10)
       .map((p) => ({ url: p.url, t: p.t, [k]: p[k] }));
+  const site = await siteShares();
   const errors = [
     ...pages.flatMap((p) => p.errors.map((e) => `${e} · ${p.url}`)),
     ...assets.errors,
     ...checkVideo(join(dist, 'video')),
     ...tpl.errors,
+    ...site.errors,
   ];
-  const warnings = [...pages.flatMap((p) => p.warnings.map((e) => `${e} · ${p.url}`)), ...assets.warnings, ...tpl.warnings];
-  return { dist, pages: pages.length, errors, warnings, layers: assets.layers, top: { html: top('html'), dom: top('dom') }, list: pages };
+  const warnings = [
+    ...pages.flatMap((p) => p.warnings.map((e) => `${e} · ${p.url}`)),
+    ...assets.warnings,
+    ...tpl.warnings,
+    ...site.warnings,
+  ];
+  const siteCss = { total: site.total, shares: site.shares };
+  return {
+    dist,
+    pages: pages.length,
+    errors,
+    warnings,
+    layers: assets.layers,
+    siteCss,
+    top: { html: top('html'), dom: top('dom') },
+    list: pages,
+  };
 }
 
 if (import.meta.main) {
@@ -577,6 +643,11 @@ if (import.meta.main) {
           : ''
       } — ${v.files.join(', ')}`,
     );
+  console.log(
+    `  site.css (склейка src): ${(r.siteCss.total / KB).toFixed(2)} КБ br, доли ${Object.entries(r.siteCss.shares)
+      .map(([z, b]) => `${z} ${(b / KB).toFixed(2)}`)
+      .join(' · ')} (D129)`,
+  );
   for (const e of r.errors.filter((x) => !x.includes(' · /'))) console.log(`✗ ${e}`);
   for (const w of r.warnings.filter((x) => !x.includes(' · /'))) console.log(`△ ${w}`);
   console.log(`\n${r.pages} страниц · ошибок ${r.errors.length} · предупреждений ${r.warnings.length}`);

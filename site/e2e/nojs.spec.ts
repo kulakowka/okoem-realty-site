@@ -48,7 +48,8 @@ test('форма показа без JS: кнопка disabled, <noscript> с н
   await visit(page, 'T27:zapis-na-prosmotr');
   const form = await need(page, 'main form:has([name="lead"][value^="viewing"])', 'нет inline-формы — convert не сдан');
   await expect(form.locator('button[type="submit"][data-nojs-off]')).toBeDisabled();
-  await expect(page.getByText(/Форма работает с JavaScript/).first()).toBeVisible();
+  // D135 (70 §70.9): «Чтобы отправить форму, включите в браузере выполнение скриптов или позвоните: {phone}» — без латиницы
+  await expect(page.getByText(/включите\sв\sбраузере\sвыполнение\sскриптов/).first()).toBeVisible();
   await expect(page.locator('main a[href^="tel:+7"]').first()).toBeVisible();
 });
 

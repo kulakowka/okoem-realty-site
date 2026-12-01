@@ -4,7 +4,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures.ts';
-import { awaitMedia, DIST, need, needAttached, only, visit } from './helpers.ts';
+import { awaitMedia, DIST, inMediaManifest, need, needAttached, only, visit } from './helpers.ts';
+
+/**
+ * hero-video на T01: есть только при V1 в media-manifest. V1 отклонён media (главная — фолбэк без видео, 40 §40.9.6):
+ * тесты воспроизведения — skip `media:V1` (отчёт сверяет с манифестом), после выпуска V1 — провал без острова
+ */
+async function heroVideo(page: import('@playwright/test').Page, why: string) {
+  if (!inMediaManifest('V1') && !(await page.locator('hero-video').count())) awaitMedia('V1', `нет hero-video на T01 (${why})`);
+  return needAttached(page, 'hero-video', `нет hero-video, хотя V1 в media-manifest (${why})`);
+}
 
 const videoReqs = (page: import('@playwright/test').Page) => {
   const out: string[] = [];
@@ -18,7 +27,7 @@ test('≥ 64em: до клика 0 запросов; ▶ — играет, ⏸ �
   only(info, 'chromium-1440');
   const reqs = videoReqs(page);
   await visit(page, 'T01');
-  await needAttached(page, 'hero-video', 'нет hero-video — V1 нет в манифесте или T01 не сдан');
+  await heroVideo(page, '▶ / ⏸');
   await page.waitForTimeout(2_500); // idle-загрузка острова
   expect(reqs, 'источники в <template> до клика инертны').toEqual([]);
   const btn = await need(page, 'hero-video button[aria-pressed]');
@@ -56,7 +65,8 @@ for (const [name, setup] of [
     if (setup === '3g' || setup === '2g') await connection(page, { saveData: false, effectiveType: setup });
     const reqs = videoReqs(page);
     await visit(page, 'T01');
-    await needAttached(page, 'hero-video', 'нет hero-video — V1 нет или T01 не сдан');
+    // без V1 (фолбэк без видео) инвариант «ни кнопки, ни запросов» проверяем так же — острова нет вовсе
+    if (inMediaManifest('V1')) await needAttached(page, 'hero-video', 'нет hero-video, хотя V1 в media-manifest');
     await page.waitForTimeout(2_500);
     await expect(page.locator('hero-video button')).toBeHidden();
     expect(reqs).toEqual([]);
@@ -66,7 +76,7 @@ test('3 цикла → кроссфейд в <picture> и пауза (40 §40.9.
   only(info, 'chromium-1440');
   test.setTimeout(90_000);
   await visit(page, 'T01');
-  await needAttached(page, 'hero-video', 'нет hero-video — V1 нет в манифесте или T01 не сдан');
+  await heroVideo(page, '3 цикла');
   const btn = await need(page, 'hero-video button[aria-pressed]');
   await btn.click();
   await expect(page.locator('hero-video')).toHaveClass(/\bis-on\b/, { timeout: 10_000 });

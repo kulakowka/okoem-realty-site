@@ -6,6 +6,7 @@
 import type { Locator, Page, Request } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import {
+  atEpoch,
   awaitZone,
   catchStub,
   exists,
@@ -48,11 +49,17 @@ async function leadForm(page: Page) {
     .catch(() => awaitZone('convert', '#lead без формы'));
   return form.first();
 }
-/** Имя, телефон, согласие на ПДн (D86: согласия не отмечены по умолчанию) */
+/**
+ * Имя, телефон, согласие на ПДн (D86: согласия не отмечены по умолчанию). После отправки в этом визите форма приходит
+ * с префиллом «{Имя}, {телефон} · Изменить» без полей (80 §80.3 «Повторный ввод», 3.3.7) — сверяем строку префилла
+ */
 async function fill(form: ReturnType<Page['locator']>, { name = 'Анна', phone = '9161234567' } = {}) {
-  const n = form.locator('[name="name"]');
-  if (await n.isVisible()) await n.fill(name);
-  await form.locator('[name="phone"]').fill(phone);
+  const ph = form.locator('[name="phone"]');
+  if (await ph.isVisible()) {
+    const n = form.locator('[name="name"]');
+    if (await n.isVisible()) await n.fill(name);
+    await ph.fill(phone);
+  } else await expect(form, 'префилл: телефон из прошлой заявки и «Изменить»').toContainText(/123\D*45\D*67[\s\S]*Изменить/);
   const pd = form.locator('[name="consent_pd"]');
   await expect(pd).not.toBeChecked();
   await pd.check();
@@ -363,7 +370,7 @@ test.describe('бронь, notify, waitlist (80 §80.8, §80.17 п. 2–3)', () 
     await form.locator('button[type="submit"]').click();
     await expect.poll(async () => (await stub()).length).toBe(1);
     expect((await stub())[0].payload).toMatchObject({ form: 'lot', intent: 'book', lotStatus: 'free' });
-    await expect(page.locator('#lead').getByText(/бронь не оформляется/)).toBeVisible();
+    await expect(page.locator('#lead').getByText(/бронь\sне\sоформляется/)).toBeVisible();
   });
 
   test('T08 reserved: «Сообщить, если освободится» — только телефон, брони нет', async ({ page }) => {
@@ -376,6 +383,8 @@ test.describe('бронь, notify, waitlist (80 §80.8, §80.17 п. 2–3)', () 
   });
 
   test('T03 vl: брони нет, показ — showroom; waitlist без рекламного согласия — ошибка', async ({ page }) => {
+    // до старта продаж ВЛ (D83): без часов «сегодня» 25.11 > 14.11 — waitlist скрыт, видна «Перезвоните мне» (интеграция r1)
+    await atEpoch(page);
     await visit(page, 'T03:vl');
     await expect(page.locator('[data-intent="book"]')).toHaveCount(0);
     const stub = await catchStub(page);

@@ -5,7 +5,7 @@
 //     (или <template id="tpl-{id}">), closedby диалогов (Д), классы <html> (Е), варианты пропсов в классах компонентов
 //     (Г: zhk-card--, lot-card--, plan-card--, hm--, badge--, disclaimer--, zhk--{id}), пути /plans/, /og/, /video/,
 //     спрайт иконок (З), #cell-preview — <section popover="manual">; у любого <dialog> и #cell-preview — aria-labelledby
-//     на узел внутри (§6.2); src: в components/*/islands/ — только <тег>.ts островов (D121).
+//     на узел внутри (§6.2); src: в components/*/islands/ — только <тег>.ts островов (D121), без импорта layout/frame/* (D126).
 //   · dist --leads (verify — когда convert сдан): у `[commandfor="lead"][value=X]` на странице есть форма X.
 //   node scripts/qa/contract.mjs [--dist dir] [--leads] [--json file]   код 1 — есть нарушения, строки «✗ …»
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -17,8 +17,8 @@ import { findAll, parseHtml } from './html-tree.mjs';
 const SITE = fileURLToPath(new URL('../..', import.meta.url));
 /** Стандартные атрибуты вне канона: data-nosnippet — директива поисковиков (слой бара и cookie, 60 §60.5) */
 const EXTERNAL = new Set(['nosnippet']);
-/** Локальные якоря страниц (§7.3 Д): #spisok (T09), #q{n} (/faq/), #k{n}, #k{n}-e{m} (T10) */
-const LOCAL_ANCHOR = /^(?:spisok|q\d+|k\d+|k\d+-e\d+)$/;
+/** Локальные якоря страниц (§7.3 Д): #spisok (T09), #q{n} (/faq/), #k{n}, #k{n}-e{m}, #t{n} (T10; блок ТХ — D141 п. 4) */
+const LOCAL_ANCHOR = /^(?:spisok|q\d+|k\d+|k\d+-e\d+|t\d+)$/;
 /** Состояние в hash (SPEC §4.1 «Без своего URL»): калькулятор `#prog=family&children=2`, генплан — не якорь §7.3 Д */
 const HASH_STATE = /^[a-z]+=[^&]*(?:&[a-z]+=[^&]*)*$/;
 const KNOWN_ANCHORS = new Set([...DIALOG_IDS, ...ANCHORS]);
@@ -70,6 +70,11 @@ export function checkFile(file, src) {
     const defined = [...code.matchAll(/customElements\.define\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
     if (!defined.includes(tag)) out.push(`[contract] ${file}: нет customElements.define('${tag}')`);
   }
+  // D126: острова не импортируют layout/frame/* — общий модуль с каркасом Rollup выносит в отдельный чанк L2 (hero-video
+  // и `frame/goal` откалывали чанк 2 752 > 2 662 Б); цели и параметры — событиями `goal`/`param`
+  if (inIslands)
+    for (const m of code.matchAll(/\b(?:import|export)\b[^'"`;]*?(?:from\s*)?\(?\s*['"`]([^'"`]*\blayout\/frame\/[^'"`]*)['"`]/g))
+      out.push(`[contract] ${at(m.index)}: остров импортирует «${m[1]}» — каркас L2 только событиями goal/param (D126)`);
   return out;
 }
 
@@ -113,6 +118,20 @@ const VALUES = {
 const HTML_ONLY = new Set(['pd-ver', 'ad-ver', 'store']);
 /** Формы без проверки --leads: callback — запасная форма openLead(), viewing — правило 80 §80.1 (e2e) */
 const LEAD_FREE = new Set(['callback', 'viewing']);
+/**
+ * D128, D138: `data-media` острова — строкой канона `ISLANDS[tag].media` (contracts-v1.1): нет в каноне — нет и атрибута,
+ * есть — тот же запрос (`chess-grid` — `(pointer: coarse)`, `hero-video` — `(min-width: 64em)`). Канон без единого
+ * `media` (до тега `contracts-v1.1`) — не сверяем
+ * @param {string} tag
+ * @param {string | undefined} value
+ * @param {Record<string, { media?: string }>} [islands]
+ */
+export function mediaIssue(tag, value, islands = ISLANDS) {
+  if (!Object.values(islands).some((s) => 'media' in s)) return null;
+  const want = islands[tag]?.media;
+  if (value === want) return null;
+  return `data-media="${value ?? ''}" — у <${tag}> ${want ? `«${want}»` : 'без data-media'} (§7.3 Ж, D128)`;
+}
 /** Атрибуты на своём элементе (§7.3 Е): data-kind — у <article> гайда (D105) */
 const ON_TAG = { kind: 'article' };
 /** Варианты пропсов в классах компонентов (§7.3 Г): префикс → допустимые модификаторы */
@@ -129,7 +148,7 @@ const VARIANTS = {
 const PATHS = [
   [
     /^\/plans\//,
-    /^\/plans\/(?:[a-z]{2}-[\w-]+?(?:-m)?\.(?:svg|png)|genplan-[a-z]{2}(?:-k\d+)?\.svg|lokaciya-(?:[a-z]{2}|portfolio)\.svg)$/,
+    /^\/plans\/(?:[a-z]{2}-[\w-]+?(?:-m)?\.(?:svg|png)|genplan-[a-z]{2}(?:-[kt]\d+)?\.svg|lokaciya-(?:[a-z]{2}|portfolio)\.svg)$/,
   ],
   [/^\/og\//, /^\/og\/(?:zhk-[a-z-]+|razdel-[a-z-]+|default)\.jpg$/],
   [/^\/video\//, /^\/video\/v1\.[0-9a-f]{8}\.(?:av1|h264)-1080\.mp4$/],
@@ -182,8 +201,12 @@ export function checkHtml(url, html, { leads = false } = {}) {
     if (n.tag.includes('-')) {
       const spec = ISLANDS[n.tag];
       if (!spec) out.push(`[contract] ${at(n)}: custom element <${n.tag}> вне островов §7.3 Ж`);
-      else if (!n.inTemplate && !spec.load.some((l) => l === n.attrs['data-load']))
-        out.push(`[contract] ${at(n)}: data-load="${n.attrs['data-load'] ?? ''}" — у <${n.tag}> ${spec.load.join('·')}`);
+      else if (!n.inTemplate) {
+        if (!spec.load.some((l) => l === n.attrs['data-load']))
+          out.push(`[contract] ${at(n)}: data-load="${n.attrs['data-load'] ?? ''}" — у <${n.tag}> ${spec.load.join('·')}`);
+        const media = mediaIssue(n.tag, n.attrs['data-media']);
+        if (media) out.push(`[contract] ${at(n)}: ${media}`);
+      }
     } else if ('data-load' in n.attrs) out.push(`[contract] ${at(n)}: data-load не на острове`);
     for (const attr of ['commandfor', 'popovertarget']) {
       const id = n.attrs[attr];

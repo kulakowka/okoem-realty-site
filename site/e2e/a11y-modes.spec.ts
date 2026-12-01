@@ -6,7 +6,8 @@
 // P1-13); эталон pending — предупреждением (D112).
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { eachTemplate, isOpen, only, settle } from './helpers.ts';
+import { firstReachable, leavingBar } from '../scripts/qa/reach.mjs';
+import { eachTemplate, isOpen, only, settle, settleBar, waitOpen } from './helpers.ts';
 
 test.describe('forced-colors: active', () => {
   test.beforeEach(async ({ page }, info) => {
@@ -25,7 +26,26 @@ test.describe('forced-colors: active', () => {
         const r0 = f.getBoundingClientRect();
         const a = (r0.width < 4 || r0.height < 4 ? (f.closest('label') ?? f.parentElement) : f) as HTMLElement;
         const cs = getComputedStyle(a);
-        let ok = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 1;
+        const outlined = (el: Element) => {
+          const c = getComputedStyle(el);
+          return c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 1;
+        };
+        let ok = outlined(a) && parseFloat(cs.opacity) >= 0.1;
+        // кольцо на предке через :has(:focus-visible) (`.lot-card`, `.choice`, `.seg label`; интеграция r1): outline у
+        // предка ≤ 5 уровней есть в фокусе и пропадает без него
+        if (!ok && !a.closest('svg')) {
+          const chain: Element[] = [];
+          for (let el = a.parentElement; el && el !== document.body && el.localName !== 'main' && chain.length < 5; el = el.parentElement)
+            chain.push(el);
+          const withRing = chain.filter(outlined);
+          if (withRing.length) {
+            for (const el of withRing) (el as HTMLElement).style.transition = 'none';
+            f.blur();
+            ok = withRing.some((el) => !outlined(el));
+            f.focus({ preventScroll: true });
+            for (const el of withRing) (el as HTMLElement).style.transition = '';
+          }
+        }
         // ссылка внутри SVG (генплан, схема) показывает фокус обводкой фигуры, а не outline: сверяем с blur()
         if (!ok && a.closest('svg')) {
           const shapes = [a, ...a.querySelectorAll('path, polygon, rect, circle, ellipse')];
@@ -197,23 +217,25 @@ eachTemplate(
           if (z.w < t.w - 0.5 || z.h < t.h - 0.5) bad.push(`${where}: ${t.what} ${z.w} × ${z.h} < ${t.w} × ${t.h}: ${z.id}`);
     };
     await measure('страница', PAGE_SCOPE);
-    for (const z of await hitZone(page, '.mobile-bar :is(a, button)'))
-      if (z.w < 47.5 || z.h < 47.5) bad.push(`бар: кнопка ${z.w} × ${z.h} < 48 × 48: ${z.id}`);
+    // бар — в покое и на месте: ниже hero (◀ ушёл из окна — бар виден, D88 п. 3), после конца перехода; уходящий бар
+    // (D143) давал «кнопка 64 × 25» — пол-бара за краем окна (интеграция r1)
+    await page.evaluate(() => scrollTo({ top: Math.min(document.documentElement.scrollHeight, innerHeight * 2), behavior: 'instant' }));
+    await settleBar(page);
+    const barBtn = page.locator('.mobile-bar :is(a, button)').filter({ visible: true }).first();
+    if ((await barBtn.count()) && !(await barBtn.evaluate(leavingBar)))
+      for (const z of await hitZone(page, '.mobile-bar :is(a, button)'))
+        if (z.w < 47.5 || z.h < 47.5) bad.push(`бар: кнопка ${z.w} × ${z.h} < 48 × 48: ${z.id}`);
     for (const d of SHEETS) {
       if (!d.all && !['T01', 'T29e'].includes(e.key)) continue;
-      const btn = page.locator(`[commandfor="${d.id}"]:not([command="close"], [command="request-close"])`).filter({ visible: true });
-      if (!(await btn.count())) continue;
+      const all = page.locator(`[commandfor="${d.id}"]:not([command="close"], [command="request-close"])`).filter({ visible: true });
+      if (!(await all.count())) continue;
       await page.evaluate(() => scrollTo(0, 0));
-      await btn.first().click();
-      if (
-        !(await expect
-          .poll(() => isOpen(page, d.id), { timeout: 3_000 })
-          .toBe(true)
-          .then(
-            () => true,
-            () => false,
-          ))
-      ) {
+      // наверху ◀ в окне — бар уходит (D143): его кнопка «видима», но клик по ней ждал до таймаута теста (интеграция r1)
+      await settleBar(page);
+      const btn = await firstReachable(all);
+      if (!btn) continue;
+      await btn.click();
+      if (!(await waitOpen(page, d.id))) {
         // кнопка есть, а шторка не открылась — не тихий пропуск (ревью qa r1 P1-12): у сданного эталона — провал
         bad.push(`#${d.id}: видимая кнопка команды есть, шторка не открылась за 3 с`);
         continue;

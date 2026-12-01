@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { parse as parseYaml } from 'yaml';
+import { firstReachable, settleBar, waitOpen } from '../scripts/qa/reach.mjs';
+import { epochOf } from '../scripts/seo-assert.mjs';
 import { delivered, distFile, loadTemplates, pendingAt, templateOf, zoneDone } from '../scripts/qa/templates.mjs';
 import { ownersOf } from '../scripts/qa/verify-lib.mjs';
 import { expect as qaExpect, isFixture, test as qaTest } from './fixtures.ts';
@@ -170,15 +172,26 @@ const needOpts = (o: string | NeedOpts | undefined, why: string): NeedOpts =>
   typeof o === 'string' ? { why: o } : { why: o?.why ?? why, owner: o?.owner };
 
 /**
- * Первый видимый элемент по селектору; нет — skip, пока не сдан владелец (owner или шаблон страницы), иначе провал
+ * Первый видимый элемент по селектору, который можно нажать: кнопки уходящего бара — мимо (D143: visibility с задержкой,
+ * клик по ним ждал до таймаута — интеграция r1, ≈ 19 ✗); нет — skip, пока не сдан владелец (owner или шаблон
+ * страницы), иначе провал
  * @param o причина или { why, owner }
  */
 export async function need(page: Page | Locator, selector: string, o?: string | NeedOpts): Promise<Locator> {
   const { why, owner } = needOpts(o, 'нет видимого элемента контракта');
-  const all = page.locator(selector);
-  const n = await all.count();
-  for (let i = 0; i < n; i++) if (await all.nth(i).isVisible()) return all.nth(i);
+  const hit = await firstReachable(page.locator(selector));
+  if (hit) return hit;
   return notDelivered(pageOf(page).url(), `${selector}: ${why}`, owner);
+}
+
+export { settleBar, waitOpen };
+
+/**
+ * Часы страницы — на эпоху легенды (LEGEND_EPOCH → seo/epoch.lock → 2026-11-01, полдень МСК), до навигации: состояния
+ * «до старта продаж ВЛ» (waitlist, «Скоро» в квизе, D83) не зависят от сегодняшней даты (интеграция r1: 25.11 > 14.11)
+ */
+export async function atEpoch(page: Page): Promise<void> {
+  await page.clock.setFixedTime(new Date(`${epochOf()}T12:00:00+03:00`));
 }
 
 /** Элемент есть в DOM (видимый или нет); нет — skip, пока не сдан владелец (owner или шаблон), иначе провал */

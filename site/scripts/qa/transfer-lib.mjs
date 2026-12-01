@@ -101,7 +101,12 @@ export function summarize(reqs, origin, inlineJs = 0) {
 
 /** Прирост сценария: JS и JSON фазы intent, КБ; files — JS по пути (байт) для суммы намерений без повторов */
 export function intentOf(/** @type {Req[]} */ reqs) {
-  const of = (/** @type {string} */ k) => reqs.filter((r) => r.phase === 'intent' && kindOf(r) === k);
+  // только новые URL: файл, уже скачанный до намерения (старт, предусловия) или раньше в нём же, — повтор после
+  // навигации при выключенном кеше замера (show-n посадочной: смена пресета — `location.replace`, весь граф заново;
+  // ревью catalog r2 perf, интеграция r1 — ложные 22,2 КБ), у человека он из кеша
+  const seen = new Set(reqs.filter((r) => r.phase !== 'intent').map((r) => r.url));
+  const fresh = reqs.filter((r) => r.phase === 'intent' && !seen.has(r.url) && (seen.add(r.url), true));
+  const of = (/** @type {string} */ k) => fresh.filter((r) => kindOf(r) === k);
   const s = (/** @type {string} */ k) => of(k).reduce((a, r) => a + r.bytes, 0) / KB;
   const files = Object.fromEntries(of('js').map((r) => [new URL(r.url).pathname, r.bytes]));
   return { js: s('js'), json: s('json'), files };

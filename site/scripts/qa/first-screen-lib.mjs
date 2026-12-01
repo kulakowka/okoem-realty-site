@@ -374,12 +374,13 @@ export function lengthTargets(slugs, pagesIn, { top = 2 } = {}) {
 }
 
 /**
- * @typedef {{ opened: 'no-trigger' | 'closed' | 'open', link?: boolean, btn?: { top: number, bottom: number, vh: number } | null }} DialogProbe
+ * @typedef {{ opened: 'no-trigger' | 'closed' | 'open', link?: boolean, inPage?: boolean, btn?: { top: number, bottom: number, vh: number } | null }} DialogProbe
  */
 /**
  * [dialog] (80 §80.6, D98 п. 4): кнопка формы показа видна в #lead без прокрутки. Пока convert не сдан, #lead — заглушка
  * каркаса: «не открылся» и «нет кнопки» — предупреждения; после сдачи — ошибки (ревью qa r2 P2-5). Без ◇ viewing —
- * ссылка /zapis-na-prosmotr/ (80 §80.1), проверять нечего
+ * ссылка /zapis-na-prosmotr/ (80 §80.1), проверять нечего; форма показа на самой странице (`inPage`: T27
+ * /zapis-na-prosmotr/ — форма в `<main>`, ни ◇, ни ссылки на себя; интеграция r1) — тоже
  * @param {DialogProbe} d
  * @param {{ convert: boolean }} o — convert сдан
  * @returns {{ errors: string[], warnings: string[] }}
@@ -388,7 +389,7 @@ export function dialogVerdict(d, { convert }) {
   const soft = (/** @type {string} */ msg) =>
     convert ? { errors: [msg], warnings: [] } : { errors: [], warnings: [`${msg} (convert ещё не сдан)`] };
   if (d.opened === 'no-trigger')
-    return d.link
+    return d.link || d.inPage
       ? { errors: [], warnings: [] }
       : soft('[dialog] нет ни кнопки [commandfor="lead"][value="viewing"], ни ссылки /zapis-na-prosmotr/');
   if (d.opened === 'closed') return soft('[dialog] #lead не открылся по команде');

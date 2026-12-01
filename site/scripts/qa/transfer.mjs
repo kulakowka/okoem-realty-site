@@ -16,7 +16,7 @@ import { args, context, launch, line, seed, targets, writeReport } from './cli.m
 import { delivered, loadTemplates, zoneDone } from './templates.mjs';
 import { clsOf, intentOf, isQuery, judge, kindOf, splitQuery, summarize } from './transfer-lib.mjs';
 import { staticImports } from '../budget.mjs';
-import { play, prepare, ScenarioSkip, scenariosFor, warmUp } from '../../e2e/scenarios.ts';
+import { notApplicable, play, prepare, ScenarioSkip, scenariosFor, warmUp } from '../../e2e/scenarios.ts';
 
 const a = args();
 const json = a.opt('--json');
@@ -182,6 +182,12 @@ try {
           try {
             await p.page.goto(base + it.url, { waitUntil: 'load' });
             await settle(p);
+            // не относится к странице по спецификации (малый остаток T04/T05) — пропуск, а не «хук не найден»
+            const na = await notApplicable(p.page, s);
+            if (na) {
+              skipped.push(`${s.id}: ${na}`);
+              continue;
+            }
             await prepare(p.page, s);
             await p.quiet();
             p.state.phase = 'intent';

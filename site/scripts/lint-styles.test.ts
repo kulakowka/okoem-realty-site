@@ -106,7 +106,7 @@ describe('[no-sink] и [css-import]', () => {
       '[no-sink] 5: new Function(',
     ]);
   });
-  it('CSS импортируют pages/ и layouts/: каркас и critical/; ?url — три файла', () => {
+  it('CSS импортируют pages/ и layouts/: каркас и critical/; ?url — четыре файла (D129: lot.css)', () => {
     expect(lintCssImports('src/layouts/Base.astro', "import '~/styles/reset.css';\nimport s from '~/styles/site.css?url';")).toEqual([]);
     expect(
       lintCssImports(
@@ -114,13 +114,42 @@ describe('[no-sink] и [css-import]', () => {
         "import '~/styles/lot/critical/lot.css';\nimport c from '~/styles/catalog/catalog.css?url';",
       ),
     ).toEqual([]);
+    // D129: lot.css — четвёртый файл ?url (T06–T10: LotPage, genplan, planirovki), в т. ч. относительным путём
+    expect(
+      lintCssImports(
+        'src/pages/zhk/[zhk]/planirovki/index.astro',
+        "import l from '~/styles/lot/lot.css?url';\nimport b from '../../styles/buy/buy.css?url';",
+      ),
+    ).toEqual([]);
+    expect(
+      lintCssImports('src/pages/genplan.astro', "import x from '~/styles/lot/plan-card.css?url';\nimport y from '~/styles/lot.css?url';"),
+    ).toEqual([
+      '[css-import] 1: ?url только у site.css, catalog.css, lot.css, buy.css — «~/styles/lot/plan-card.css?url»',
+      '[css-import] 2: ?url только у site.css, catalog.css, lot.css, buy.css — «~/styles/lot.css?url»',
+    ]);
+    // кит core вне site.css (D115): страница импортирует партиал сама; компонент — нет; чужой каталог components/ — нет
+    expect(
+      lintCssImports(
+        'src/pages/novosti/index.astro',
+        "import '~/components/ui/kit/pager.css';\nimport '../../components/ui/kit/data-table.css';",
+      ),
+    ).toEqual([]);
+    expect(lintCssImports('src/components/content/News.astro', "import '~/components/ui/kit/pager.css';")).toEqual([
+      '[css-import] 1: CSS импортируют только pages/ и layouts/ — «~/components/ui/kit/pager.css»',
+    ]);
+    expect(
+      lintCssImports('src/pages/faq.astro', "import '~/components/ui/kits/pager.css';\nimport '~/components/ui/kit/x/y.css';"),
+    ).toEqual([
+      '[css-import] 1: только critical/, каркас и кит core — «~/components/ui/kits/pager.css»',
+      '[css-import] 2: только critical/, каркас и кит core — «~/components/ui/kit/x/y.css»',
+    ]);
     expect(lintCssImports('src/components/lot/LotCard.astro', "import '~/styles/lot/critical/lot.css';")).toEqual([
       '[css-import] 1: CSS импортируют только pages/ и layouts/ — «~/styles/lot/critical/lot.css»',
     ]);
     expect(lintCssImports('src/pages/index.astro', "import '~/styles/zhk/index.css';\nimport u from '~/styles/zhk/hero.css?url';")).toEqual(
       [
-        '[css-import] 1: только critical/ и каркас — «~/styles/zhk/index.css»',
-        '[css-import] 2: ?url только у site.css, catalog.css, buy.css — «~/styles/zhk/hero.css?url»',
+        '[css-import] 1: только critical/, каркас и кит core — «~/styles/zhk/index.css»',
+        '[css-import] 2: ?url только у site.css, catalog.css, lot.css, buy.css — «~/styles/zhk/hero.css?url»',
       ],
     );
   });
