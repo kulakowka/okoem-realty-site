@@ -877,8 +877,7 @@
         "width": 1440,
         "q": 50,
         "kb": 59.2,
-        "limit": 160,
-        "pending": "core"
+        "limit": 160
       },
       {
         "key": "oy-EXT~21x9",
@@ -886,8 +885,7 @@
         "width": 1440,
         "q": 50,
         "kb": 45.7,
-        "limit": 160,
-        "pending": "core"
+        "limit": 160
       },
       {
         "key": "oy-EXT",
@@ -955,13 +953,12 @@
         "limit": 150
       },
       {
-        "key": "oy-EXT~3x2",
-        "place": "кадр в статье T23a",
-        "width": 1320,
-        "q": 50,
-        "kb": 50,
-        "limit": 120,
-        "pending": "core"
+        "key": "oy-EXT~1x1",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 85.4,
+        "limit": 150
       }
     ]
   },
@@ -1144,6 +1141,14 @@
         "limit": 90
       },
       {
+        "key": "oy-VIEW-park-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 25.3,
+        "limit": 50
+      },
+      {
         "key": "oy-VIEW-park-high~win-21x9",
         "place": "вид",
         "width": 1440,
@@ -1177,6 +1182,14 @@
         "limit": 40
       },
       {
+        "key": "oy-VIEW-park-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 76.7,
+        "limit": 160
+      },
+      {
         "key": "oy-VIEW-park-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -1202,6 +1215,14 @@
         "q": 50,
         "kb": 52.2,
         "limit": 90
+      },
+      {
+        "key": "oy-VIEW-park-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 28.8,
+        "limit": 50
       },
       {
         "key": "oy-VIEW-park-low~win-21x9",
@@ -1237,6 +1258,14 @@
         "limit": 40
       },
       {
+        "key": "oy-VIEW-park-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 90.2,
+        "limit": 160
+      },
+      {
         "key": "oy-VIEW-park-low",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -1262,6 +1291,14 @@
         "q": 50,
         "kb": 54.5,
         "limit": 90
+      },
+      {
+        "key": "oy-VIEW-park-mid~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 30.8,
+        "limit": 50
       },
       {
         "key": "oy-VIEW-park-mid~win-21x9",
@@ -1297,6 +1334,14 @@
         "limit": 40
       },
       {
+        "key": "oy-VIEW-park-mid~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 93.5,
+        "limit": 160
+      },
+      {
         "key": "oy-VIEW-park-mid",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -1322,6 +1367,14 @@
         "q": 50,
         "kb": 40.8,
         "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 24.1,
+        "limit": 50
       },
       {
         "key": "oy-VIEW-ravine-high~win-21x9",
@@ -1357,6 +1410,14 @@
         "limit": 40
       },
       {
+        "key": "oy-VIEW-ravine-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 73.6,
+        "limit": 160
+      },
+      {
         "key": "oy-VIEW-ravine-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -1382,6 +1443,14 @@
         "q": 50,
         "kb": 53.5,
         "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 32.3,
+        "limit": 50
       },
       {
         "key": "oy-VIEW-ravine-low~win-21x9",
@@ -1417,6 +1486,14 @@
         "limit": 40
       },
       {
+        "key": "oy-VIEW-ravine-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 81.7,
+        "limit": 160
+      },
+      {
         "key": "oy-VIEW-ravine-low",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -1442,6 +1519,14 @@
         "q": 50,
         "kb": 41.1,
         "limit": 90
+      },
+      {
+        "key": "oy-VIEW-ravine-mid~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 24,
+        "limit": 50
       },
       {
         "key": "oy-VIEW-ravine-mid~win-21x9",
@@ -1477,6 +1562,14 @@
         "limit": 40
       },
       {
+        "key": "oy-VIEW-ravine-mid~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 71.4,
+        "limit": 160
+      },
+      {
         "key": "oy-VIEW-ravine-mid",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -1502,6 +1595,14 @@
         "q": 50,
         "kb": 31.1,
         "limit": 90
+      },
+      {
+        "key": "oy-VIEW-street-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 17.5,
+        "limit": 50
       },
       {
         "key": "oy-VIEW-street-high~win-21x9",
@@ -1537,6 +1638,14 @@
         "limit": 40
       },
       {
+        "key": "oy-VIEW-street-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 50.8,
+        "limit": 160
+      },
+      {
         "key": "oy-VIEW-street-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -1562,6 +1671,14 @@
         "q": 50,
         "kb": 45.8,
         "limit": 90
+      },
+      {
+        "key": "oy-VIEW-street-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 25.5,
+        "limit": 50
       },
       {
         "key": "oy-VIEW-street-low~win-21x9",
@@ -1597,6 +1714,14 @@
         "limit": 40
       },
       {
+        "key": "oy-VIEW-street-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 75.9,
+        "limit": 160
+      },
+      {
         "key": "oy-VIEW-street-low",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -1622,6 +1747,14 @@
         "q": 50,
         "kb": 37.2,
         "limit": 90
+      },
+      {
+        "key": "oy-VIEW-yard-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 21.1,
+        "limit": 50
       },
       {
         "key": "oy-VIEW-yard-high~win-21x9",
@@ -1657,6 +1790,14 @@
         "limit": 40
       },
       {
+        "key": "oy-VIEW-yard-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 64.4,
+        "limit": 160
+      },
+      {
         "key": "oy-VIEW-yard-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -1682,6 +1823,14 @@
         "q": 50,
         "kb": 49.1,
         "limit": 90
+      },
+      {
+        "key": "oy-VIEW-yard-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 29.6,
+        "limit": 50
       },
       {
         "key": "oy-VIEW-yard-low~win-21x9",
@@ -1715,6 +1864,14 @@
         "q": 50,
         "kb": 16.3,
         "limit": 40
+      },
+      {
+        "key": "oy-VIEW-yard-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 72.3,
+        "limit": 160
       },
       {
         "key": "oy-VIEW-yard-low",
@@ -2002,8 +2159,7 @@
         "width": 1440,
         "q": 50,
         "kb": 93.5,
-        "limit": 160,
-        "pending": "core"
+        "limit": 160
       },
       {
         "key": "sg-EXT~21x9",
@@ -2011,8 +2167,7 @@
         "width": 1440,
         "q": 50,
         "kb": 52.8,
-        "limit": 160,
-        "pending": "core"
+        "limit": 160
       },
       {
         "key": "sg-EXT",
@@ -2080,13 +2235,12 @@
         "limit": 150
       },
       {
-        "key": "sg-EXT~3x2",
-        "place": "кадр в статье T23a",
-        "width": 1320,
-        "q": 50,
-        "kb": 78.3,
-        "limit": 120,
-        "pending": "core"
+        "key": "sg-EXT~1x1",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 106.2,
+        "limit": 150
       }
     ]
   },
@@ -2288,6 +2442,14 @@
         "limit": 90
       },
       {
+        "key": "sg-VIEW-forest-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 21.1,
+        "limit": 50
+      },
+      {
         "key": "sg-VIEW-forest-high~win-21x9",
         "place": "вид",
         "width": 1440,
@@ -2321,6 +2483,14 @@
         "limit": 40
       },
       {
+        "key": "sg-VIEW-forest-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 63.9,
+        "limit": 160
+      },
+      {
         "key": "sg-VIEW-forest-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -2346,6 +2516,14 @@
         "q": 50,
         "kb": 43,
         "limit": 90
+      },
+      {
+        "key": "sg-VIEW-forest-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 24.8,
+        "limit": 50
       },
       {
         "key": "sg-VIEW-forest-low~win-21x9",
@@ -2381,6 +2559,14 @@
         "limit": 40
       },
       {
+        "key": "sg-VIEW-forest-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 76,
+        "limit": 160
+      },
+      {
         "key": "sg-VIEW-forest-low",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -2406,6 +2592,14 @@
         "q": 50,
         "kb": 58.4,
         "limit": 90
+      },
+      {
+        "key": "sg-VIEW-yard-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 33.3,
+        "limit": 50
       },
       {
         "key": "sg-VIEW-yard-high~win-21x9",
@@ -2441,6 +2635,14 @@
         "limit": 40
       },
       {
+        "key": "sg-VIEW-yard-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 98.7,
+        "limit": 160
+      },
+      {
         "key": "sg-VIEW-yard-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -2466,6 +2668,14 @@
         "q": 50,
         "kb": 47.7,
         "limit": 90
+      },
+      {
+        "key": "sg-VIEW-yard-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 28.5,
+        "limit": 50
       },
       {
         "key": "sg-VIEW-yard-low~win-21x9",
@@ -2499,6 +2709,14 @@
         "q": 50,
         "kb": 15.5,
         "limit": 40
+      },
+      {
+        "key": "sg-VIEW-yard-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 73.6,
+        "limit": 160
       },
       {
         "key": "sg-VIEW-yard-low",
@@ -2784,8 +3002,7 @@
         "width": 1440,
         "q": 50,
         "kb": 64.7,
-        "limit": 160,
-        "pending": "core"
+        "limit": 160
       },
       {
         "key": "sl-EXT~21x9",
@@ -2793,8 +3010,7 @@
         "width": 1440,
         "q": 50,
         "kb": 22,
-        "limit": 160,
-        "pending": "core"
+        "limit": 160
       },
       {
         "key": "sl-EXT",
@@ -2862,13 +3078,12 @@
         "limit": 150
       },
       {
-        "key": "sl-EXT~3x2",
-        "place": "кадр в статье T23a",
-        "width": 1320,
-        "q": 50,
-        "kb": 55,
-        "limit": 120,
-        "pending": "core"
+        "key": "sl-EXT~1x1",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 91.4,
+        "limit": 150
       }
     ]
   },
@@ -3070,6 +3285,14 @@
         "limit": 90
       },
       {
+        "key": "sl-VIEW-park-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 21.3,
+        "limit": 50
+      },
+      {
         "key": "sl-VIEW-park-high~win-21x9",
         "place": "вид",
         "width": 1440,
@@ -3103,6 +3326,14 @@
         "limit": 40
       },
       {
+        "key": "sl-VIEW-park-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 60.1,
+        "limit": 160
+      },
+      {
         "key": "sl-VIEW-park-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -3128,6 +3359,14 @@
         "q": 50,
         "kb": 53.3,
         "limit": 90
+      },
+      {
+        "key": "sl-VIEW-park-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 29.1,
+        "limit": 50
       },
       {
         "key": "sl-VIEW-park-low~win-21x9",
@@ -3163,6 +3402,14 @@
         "limit": 40
       },
       {
+        "key": "sl-VIEW-park-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 92,
+        "limit": 160
+      },
+      {
         "key": "sl-VIEW-park-low",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -3188,6 +3435,14 @@
         "q": 50,
         "kb": 40.2,
         "limit": 90
+      },
+      {
+        "key": "sl-VIEW-yard-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 23.6,
+        "limit": 50
       },
       {
         "key": "sl-VIEW-yard-high~win-21x9",
@@ -3223,6 +3478,14 @@
         "limit": 40
       },
       {
+        "key": "sl-VIEW-yard-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 68.3,
+        "limit": 160
+      },
+      {
         "key": "sl-VIEW-yard-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -3248,6 +3511,14 @@
         "q": 50,
         "kb": 43,
         "limit": 90
+      },
+      {
+        "key": "sl-VIEW-yard-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 24.3,
+        "limit": 50
       },
       {
         "key": "sl-VIEW-yard-low~win-21x9",
@@ -3283,6 +3554,14 @@
         "limit": 40
       },
       {
+        "key": "sl-VIEW-yard-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 76.7,
+        "limit": 160
+      },
+      {
         "key": "sl-VIEW-yard-low",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -3301,7 +3580,7 @@
     "level": "s2304",
     "recipes": {
       "4x5": "m3b8",
-      "16x9": "m3"
+      "1x1": "m3"
     },
     "weights": [
       {
@@ -3315,6 +3594,14 @@
       {
         "key": "sl-YARD",
         "place": "B04 / G",
+        "width": 1440,
+        "q": 50,
+        "kb": 146.3,
+        "limit": 160
+      },
+      {
+        "key": "sl-YARD~3x2",
+        "place": "B04 / G 3:2",
         "width": 1440,
         "q": 50,
         "kb": 146.3,
@@ -3344,6 +3631,23 @@
         "q": 50,
         "kb": 21.6,
         "limit": 40
+      },
+      {
+        "key": "sl-YARD~3x2",
+        "place": "фото ЖК B09 · T24 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 35.9,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "sl-YARD~21x9",
+        "place": "сетка T13 панорама 21:9",
+        "width": 1440,
+        "q": 50,
+        "kb": 92.7,
+        "limit": 160
       },
       {
         "key": "sl-YARD",
@@ -3382,8 +3686,8 @@
         "key": "sl-YARD~16x9",
         "place": "обложка T22/T23",
         "width": 1440,
-        "q": 50,
-        "kb": 93.2,
+        "q": 45,
+        "kb": 99.6,
         "limit": 120
       },
       {
@@ -3391,8 +3695,32 @@
         "place": "обложка T22/T23 LCP",
         "width": 768,
         "q": 45,
-        "kb": 26.3,
+        "kb": 28.1,
         "limit": 42
+      },
+      {
+        "key": "sl-YARD~4x3",
+        "place": "первая карточка ленты LCP",
+        "width": 720,
+        "q": 45,
+        "kb": 35.2,
+        "limit": 42
+      },
+      {
+        "key": "sl-YARD~4x3",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 138.4,
+        "limit": 150
+      },
+      {
+        "key": "sl-YARD~1x1",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 125.1,
+        "limit": 150
       }
     ]
   },
@@ -3922,8 +4250,7 @@
         "width": 1440,
         "q": 50,
         "kb": 49.3,
-        "limit": 160,
-        "pending": "core"
+        "limit": 160
       },
       {
         "key": "tz-EXT~21x9",
@@ -3931,8 +4258,7 @@
         "width": 1440,
         "q": 50,
         "kb": 40.7,
-        "limit": 160,
-        "pending": "core"
+        "limit": 160
       },
       {
         "key": "tz-EXT",
@@ -4000,13 +4326,12 @@
         "limit": 150
       },
       {
-        "key": "tz-EXT~3x2",
-        "place": "кадр в статье T23a",
-        "width": 1320,
-        "q": 50,
-        "kb": 42.6,
-        "limit": 120,
-        "pending": "core"
+        "key": "tz-EXT~1x1",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 84.8,
+        "limit": 150
       }
     ]
   },
@@ -4309,6 +4634,14 @@
         "limit": 90
       },
       {
+        "key": "tz-VIEW-forest-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 24.5,
+        "limit": 50
+      },
+      {
         "key": "tz-VIEW-forest-high~win-21x9",
         "place": "вид",
         "width": 1440,
@@ -4342,6 +4675,14 @@
         "limit": 40
       },
       {
+        "key": "tz-VIEW-forest-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 75.6,
+        "limit": 160
+      },
+      {
         "key": "tz-VIEW-forest-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -4367,6 +4708,14 @@
         "q": 50,
         "kb": 55.1,
         "limit": 90
+      },
+      {
+        "key": "tz-VIEW-forest-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 30.7,
+        "limit": 50
       },
       {
         "key": "tz-VIEW-forest-low~win-21x9",
@@ -4402,6 +4751,14 @@
         "limit": 40
       },
       {
+        "key": "tz-VIEW-forest-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 87.4,
+        "limit": 160
+      },
+      {
         "key": "tz-VIEW-forest-low",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -4427,6 +4784,14 @@
         "q": 50,
         "kb": 33.5,
         "limit": 90
+      },
+      {
+        "key": "tz-VIEW-street-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 20.1,
+        "limit": 50
       },
       {
         "key": "tz-VIEW-street-high~win-21x9",
@@ -4462,6 +4827,14 @@
         "limit": 40
       },
       {
+        "key": "tz-VIEW-street-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 56.4,
+        "limit": 160
+      },
+      {
         "key": "tz-VIEW-street-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -4487,6 +4860,14 @@
         "q": 50,
         "kb": 45.9,
         "limit": 90
+      },
+      {
+        "key": "tz-VIEW-street-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 26.1,
+        "limit": 50
       },
       {
         "key": "tz-VIEW-street-low~win-21x9",
@@ -4522,6 +4903,14 @@
         "limit": 40
       },
       {
+        "key": "tz-VIEW-street-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 78,
+        "limit": 160
+      },
+      {
         "key": "tz-VIEW-street-low",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -4547,6 +4936,14 @@
         "q": 50,
         "kb": 23.5,
         "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 14.1,
+        "limit": 50
       },
       {
         "key": "tz-VIEW-water-high~win-21x9",
@@ -4582,6 +4979,14 @@
         "limit": 40
       },
       {
+        "key": "tz-VIEW-water-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 36.8,
+        "limit": 160
+      },
+      {
         "key": "tz-VIEW-water-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -4607,6 +5012,14 @@
         "q": 50,
         "kb": 49.4,
         "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 29.4,
+        "limit": 50
       },
       {
         "key": "tz-VIEW-water-low~win-21x9",
@@ -4642,6 +5055,14 @@
         "limit": 40
       },
       {
+        "key": "tz-VIEW-water-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 80.3,
+        "limit": 160
+      },
+      {
         "key": "tz-VIEW-water-low",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -4667,6 +5088,14 @@
         "q": 50,
         "kb": 35.6,
         "limit": 90
+      },
+      {
+        "key": "tz-VIEW-water-mid~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 21.3,
+        "limit": 50
       },
       {
         "key": "tz-VIEW-water-mid~win-21x9",
@@ -4702,6 +5131,14 @@
         "limit": 40
       },
       {
+        "key": "tz-VIEW-water-mid~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 59,
+        "limit": 160
+      },
+      {
         "key": "tz-VIEW-water-mid",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -4727,6 +5164,14 @@
         "q": 50,
         "kb": 46.3,
         "limit": 90
+      },
+      {
+        "key": "tz-VIEW-yard-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 27.6,
+        "limit": 50
       },
       {
         "key": "tz-VIEW-yard-high~win-21x9",
@@ -4762,6 +5207,14 @@
         "limit": 40
       },
       {
+        "key": "tz-VIEW-yard-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 74,
+        "limit": 160
+      },
+      {
         "key": "tz-VIEW-yard-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -4787,6 +5240,14 @@
         "q": 50,
         "kb": 61.9,
         "limit": 90
+      },
+      {
+        "key": "tz-VIEW-yard-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 39,
+        "limit": 50
       },
       {
         "key": "tz-VIEW-yard-low~win-21x9",
@@ -4820,6 +5281,14 @@
         "q": 50,
         "kb": 20.1,
         "limit": 40
+      },
+      {
+        "key": "tz-VIEW-yard-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 93.9,
+        "limit": 160
       },
       {
         "key": "tz-VIEW-yard-low",
@@ -5206,8 +5675,7 @@
         "width": 1440,
         "q": 50,
         "kb": 64.3,
-        "limit": 160,
-        "pending": "core"
+        "limit": 160
       },
       {
         "key": "vl-EXT~21x9",
@@ -5215,8 +5683,7 @@
         "width": 1440,
         "q": 50,
         "kb": 42.4,
-        "limit": 160,
-        "pending": "core"
+        "limit": 160
       },
       {
         "key": "vl-EXT",
@@ -5284,13 +5751,12 @@
         "limit": 150
       },
       {
-        "key": "vl-EXT~3x2",
-        "place": "кадр в статье T23a",
-        "width": 1320,
-        "q": 50,
-        "kb": 55.4,
-        "limit": 120,
-        "pending": "core"
+        "key": "vl-EXT~1x1",
+        "place": "первая карточка ленты LCP desk",
+        "width": 1440,
+        "q": 45,
+        "kb": 91,
+        "limit": 150
       }
     ]
   },
@@ -5750,6 +6216,14 @@
         "limit": 90
       },
       {
+        "key": "vl-VIEW-meadow-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 23.9,
+        "limit": 50
+      },
+      {
         "key": "vl-VIEW-meadow-high~win-21x9",
         "place": "вид",
         "width": 1440,
@@ -5783,6 +6257,14 @@
         "limit": 40
       },
       {
+        "key": "vl-VIEW-meadow-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 76.1,
+        "limit": 160
+      },
+      {
         "key": "vl-VIEW-meadow-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -5808,6 +6290,14 @@
         "q": 50,
         "kb": 51.7,
         "limit": 90
+      },
+      {
+        "key": "vl-VIEW-meadow-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 27.6,
+        "limit": 50
       },
       {
         "key": "vl-VIEW-meadow-low~win-21x9",
@@ -5843,6 +6333,14 @@
         "limit": 40
       },
       {
+        "key": "vl-VIEW-meadow-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 92.4,
+        "limit": 160
+      },
+      {
         "key": "vl-VIEW-meadow-low",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -5868,6 +6366,14 @@
         "q": 50,
         "kb": 25,
         "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 15.9,
+        "limit": 50
       },
       {
         "key": "vl-VIEW-valley-high~win-21x9",
@@ -5903,6 +6409,14 @@
         "limit": 40
       },
       {
+        "key": "vl-VIEW-valley-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 41,
+        "limit": 160
+      },
+      {
         "key": "vl-VIEW-valley-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -5928,6 +6442,14 @@
         "q": 50,
         "kb": 30.8,
         "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 18.5,
+        "limit": 50
       },
       {
         "key": "vl-VIEW-valley-low~win-21x9",
@@ -5963,6 +6485,14 @@
         "limit": 40
       },
       {
+        "key": "vl-VIEW-valley-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 50.5,
+        "limit": 160
+      },
+      {
         "key": "vl-VIEW-valley-low",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -5988,6 +6518,14 @@
         "q": 50,
         "kb": 23,
         "limit": 90
+      },
+      {
+        "key": "vl-VIEW-valley-roof~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 14.7,
+        "limit": 50
       },
       {
         "key": "vl-VIEW-valley-roof~win-21x9",
@@ -6023,6 +6561,14 @@
         "limit": 40
       },
       {
+        "key": "vl-VIEW-valley-roof~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 35.3,
+        "limit": 160
+      },
+      {
         "key": "vl-VIEW-valley-roof",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -6048,6 +6594,14 @@
         "q": 50,
         "kb": 40.8,
         "limit": 90
+      },
+      {
+        "key": "vl-VIEW-yard-high~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 23.6,
+        "limit": 50
       },
       {
         "key": "vl-VIEW-yard-high~win-21x9",
@@ -6083,6 +6637,14 @@
         "limit": 40
       },
       {
+        "key": "vl-VIEW-yard-high~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 69.7,
+        "limit": 160
+      },
+      {
         "key": "vl-VIEW-yard-high",
         "place": "лайтбокс T13",
         "width": 2560,
@@ -6108,6 +6670,14 @@
         "q": 50,
         "kb": 43.3,
         "limit": 90
+      },
+      {
+        "key": "vl-VIEW-yard-low~win-4x3",
+        "place": "вид лота 4:3",
+        "width": 755,
+        "q": 50,
+        "kb": 24.2,
+        "limit": 50
       },
       {
         "key": "vl-VIEW-yard-low~win-21x9",
@@ -6141,6 +6711,14 @@
         "q": 50,
         "kb": 12.9,
         "limit": 40
+      },
+      {
+        "key": "vl-VIEW-yard-low~win-3x2",
+        "place": "сетка T13 вид 3:2 крупная",
+        "width": 1440,
+        "q": 50,
+        "kb": 71.3,
+        "limit": 160
       },
       {
         "key": "vl-VIEW-yard-low",

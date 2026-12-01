@@ -6,10 +6,18 @@ export const OG_H = 630;
 /** Безопасная зона 30 §30.16.3: всё важное — внутри (мессенджеры режут края по-разному) */
 export const SAFE = { x0: 60, x1: 1140, y0: 45, y1: 585 } as const;
 export const OG_MAX_BYTES = 120 * 1024;
-/** Кадр под плитой (30 §30.16.3): `zhk-*` — `{zhk}-EXT`, default — `vl-EXT`; кроп `~og` манифеста (бокс и сдвиг — его) */
+/** Кадр окна (30 §30.16.3): `zhk-*` — `{zhk}-EXT`, default — `vl-EXT`; кроп `~og` манифеста (бокс и сдвиг — его) */
 export const OG_FRAME = { default: 'vl-EXT', zhk: (zhk: string) => `${zhk}-EXT` } as const;
-/** Плита `zhk-*` и default: x 0–520 (30 §30.16.3) — край для `[crop-plate]` и раскладки */
+/** Плита `zhk-*` и default: x 0–520 (30 §30.16.3) — край раскладки */
 export const PLATE_W = 520;
+/**
+ * Окно кадра правее плиты: 680 × 630, кроп `~og` по `focus` (D142 п. 3) — кадр виден целиком, плита его не закрывает
+ * (было: бокс 1,91 : 1 под плитой, видна правая 57 %, у `sl` фасад уходил под плиту)
+ */
+export const OG_WINDOW = { x: PLATE_W, y: 0, w: 1200 - PLATE_W, h: 630 } as const;
+/** Низ слогана — y 400 (D142 п. 3): блок «имя → локация → слоган» стоит на линии горизонта y 430 */
+export const OG_BLOCK_BOTTOM = 400;
+export const OG_RULE_Y = 430;
 export const OG_QUALITY = [82, 78, 74] as const;
 
 /** Шрифт для раскладки: ширина строки в px при размере `size` и проверка глифов подмножества */
@@ -140,6 +148,15 @@ export interface Palette {
   nightMuted: string;
   nightRule: string;
 }
+/**
+ * Ширина и высота viewBox: после svgo числа идут без разделителя перед минусом («0-174 836.5 210.5») — регуляркой, не
+ * split по пробелам (split давал NaN ширины вордмарка, и resvg уводил его с плиты на кадр — интеграция r1)
+ */
+export function viewBoxSize(vb: string): [number, number] {
+  const n = (vb.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
+  return [n[2] ?? Number.NaN, n[3] ?? Number.NaN];
+}
+
 /** Вордмарк 40 px по высоте бокса viewBox, центр — y 69 (30 §30.16.1, §30.16.3) */
 export const WORDMARK_H = 40;
 export const wordmarkBox = (aspect: number): Box => ({ x: SAFE.x0, y: 69 - WORDMARK_H / 2, w: round(WORDMARK_H * aspect), h: WORDMARK_H });
@@ -152,6 +169,8 @@ export const OG_LINE = { rule: 2, ring: 3, ringOpacity: 0.7 } as const;
 
 const TEXT_X = SAFE.x0;
 const PLATE_TEXT_MAX = 480 - TEXT_X;
+/** Строки под линией горизонта — 20/26 (D142 п. 3: 18 px в превью мессенджера 480 px — 7 px, 20 — 8) */
+export const OG_NOTE = { size: 20, lead: 26 } as const;
 /** Нижний блок оговорок: последняя базовая линия так, чтобы вынос кончался на y 585 */
 const notesBlock = (notes: string[], s: Style): TextLine[] => {
   const last = SAFE.y1 - Math.ceil(s.font.descent * s.size);
@@ -171,25 +190,39 @@ export interface ZhkOg {
   notes: string[];
 }
 
-/** zhk-{slug}, default: плита chalk-50 x 0–520 поверх кадра (30 §30.16.3) */
+/** Строки абзаца без позиции: перенос до раскладки — блок ставится снизу вверх */
+const wrapped = (text: string, maxLines: number, s: Style) => wrap(text, PLATE_TEXT_MAX, (t) => s.font.advance(t, s.size), maxLines);
+
+/**
+ * zhk-{slug}, default: плита chalk-50 x 0–520 и окно кадра 680 × 630 правее (30 §30.16.3, D142 п. 3). Блок «имя → локация
+ * → слоган» — снизу вверх от линии: низ слогана (вынос последней строки) на y 400, шаги прежние — слоган и локация 32,
+ * от имени до локации 52, имя 68; под линией y 430 — оговорки 20/26 до y 585
+ */
 export function layoutZhk(o: ZhkOg, fonts: Fonts, c: Palette, wordmarkAspect: number): OgLayout {
   const serif: Style = { font: fonts.serif, size: 64, lead: 68, fill: c.ink };
   const sans24: Style = { font: fonts.sans, size: 24, lead: 32, fill: c.muted };
-  const lines = block(o.title, TEXT_X, 200, PLATE_TEXT_MAX, 2, serif);
-  let y = (lines.at(-1)?.y ?? 200) + 52;
-  if (o.where) {
-    lines.push(...block(o.where, TEXT_X, y, PLATE_TEXT_MAX, 1, sans24));
-    y += 32;
-  }
-  lines.push(...block(o.slogan, TEXT_X, y, PLATE_TEXT_MAX, 2, { ...sans24, fill: o.accent }));
-  lines.push(...notesBlock(o.notes, { font: fonts.sans, size: 18, lead: 24, fill: c.muted }));
+  const slogan = wrapped(o.slogan, 2, sans24);
+  const where = o.where ? wrapped(o.where, 1, sans24) : [];
+  const title = wrapped(o.title, 2, serif);
+  const lastSlogan = OG_BLOCK_BOTTOM - Math.ceil(sans24.font.descent * sans24.size);
+  const firstSlogan = lastSlogan - (slogan.length - 1) * sans24.lead;
+  // от имени до следующей строки — 52 (локация, у default — слоган), локация → слоган — 32
+  const whereY = firstSlogan - sans24.lead;
+  const lastTitle = (where.length ? whereY : firstSlogan) - 52;
+  const firstTitle = lastTitle - (title.length - 1) * serif.lead;
+  const lines = [
+    ...title.map((t, i) => lineOf(t, TEXT_X, firstTitle + i * serif.lead, serif)),
+    ...where.map((t) => lineOf(t, TEXT_X, whereY, sans24)),
+    ...slogan.map((t, i) => lineOf(t, TEXT_X, firstSlogan + i * sans24.lead, { ...sans24, fill: o.accent })),
+  ];
+  lines.push(...notesBlock(o.notes, { font: fonts.sans, size: OG_NOTE.size, lead: OG_NOTE.lead, fill: c.muted }));
   return {
     name: o.name,
     bg: null,
     plate: { x: 0, y: 0, w: PLATE_W, h: OG_H, fill: c.paper },
     wordmark: { ...wordmarkBox(wordmarkAspect), fill: c.brand },
     lines,
-    rules: [{ x0: TEXT_X, x1: 480, y: 430, stroke: c.rule, width: OG_LINE.rule }],
+    rules: [{ x0: TEXT_X, x1: 480, y: OG_RULE_Y, stroke: c.rule, width: OG_LINE.rule }],
     rings: [],
   };
 }

@@ -10,7 +10,7 @@
 // Исходники — media/raw/ корня main (вне git): OKOEM_ROOT, иначе своя media/raw, иначе по git common dir.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import prettier from 'prettier';
@@ -244,15 +244,32 @@ const coverIds = () =>
   );
 
 /**
+ * Кадры статей — места «кадр в статье T23a» (D142 п. 2): `:::frame {id} Подпись` в markdown `src/content/**` (синтаксис
+ * content — `components/content/md.ts`); правило меряет только их, как обложку — только кадры `use ∋ cover`
+ */
+export function articleIds(root = join(SITE, 'src/content')) {
+  const out = new Set();
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.md')) for (const m of readFileSync(p, 'utf8').matchAll(/^:::frame ([A-Za-z0-9-]+) /gm)) out.add(m[1]);
+    }
+  };
+  if (existsSync(root)) walk(root);
+  return out;
+}
+
+/**
  * Веса мест кадра по budgetPlan: [{key, place, width, q, kb, limit, whole, lab?, pending?}]; whole — замер мастера (кроп =
  * мастер), lab и pending — предупреждения; boxOf(suffix, W, H) — бокс кропа; recipes — рецепты кропов, only — один
  * суффикс; cache — кеш замеров (ключ — байты мастера, бокс, рецепт, ширина, q, кодек)
  */
-async function weightsOf(master, f, { boxOf, cover = false, recipes = {}, only = undefined, cache = null }) {
+async function weightsOf(master, f, { boxOf, cover = false, article = false, recipes = {}, only = undefined, cache = null }) {
   const { width: W, height: H } = await sharp(master).metadata();
   const masterSha = cache ? sha256(master) : '';
   const out = [];
-  for (const p of budgetPlan(f.kind, new Set(cropsOf(f, W, H)), { cover, id: f.id })) {
+  for (const p of budgetPlan(f.kind, new Set(cropsOf(f, W, H)), { cover, article, id: f.id })) {
     if (only !== undefined && p.suffix !== only) continue;
     const b = p.suffix ? boxOf(p.suffix, W, H) : null;
     const whole = !b || isWhole(W, H, b);
@@ -300,7 +317,13 @@ async function importFrame(f, ctx) {
   // мастер: ступень, при которой влезают места самого мастера (у вида — все: плита общая для его кропов)
   const masterFits = (ws) => fits(view ? ws : ws.filter((w) => w.whole));
   // бокс кропа — как у записи манифеста: cropFocus паспорта и правило объёмов (размеры — закодированного мастера)
-  const opts = (extra = {}) => ({ cover: ctx.covers.has(f.id), boxOf: (s, W, H) => cropPlan(f, W, H, s).box, cache: ctx.cache, ...extra });
+  const opts = (extra = {}) => ({
+    cover: ctx.covers.has(f.id),
+    article: ctx.articles.has(f.id),
+    boxOf: (s, W, H) => cropPlan(f, W, H, s).box,
+    cache: ctx.cache,
+    ...extra,
+  });
   let buf;
   let level;
   let weights;
@@ -348,6 +371,7 @@ async function runImport(ids, force) {
     force,
     frames: new Map(frames),
     covers: coverIds(),
+    articles: articleIds(),
     cache: budgetCache(),
     warnings: [],
     log: [],
@@ -486,11 +510,13 @@ async function runBudget(jsonOut) {
   const masters = new Map();
   const cache = budgetCache();
   const covers = coverIds();
+  const articles = articleIds();
   const ids = Object.keys(site).filter((k) => !k.includes('~'));
   const weigh = (id) =>
     weightsOf(masterBytes(site, id, masters), frameFrom(site, id), {
       boxOf: recordBox(site, id),
       cover: covers.has(id),
+      article: articles.has(id),
       recipes: recipesFrom(site, id),
       cache,
     });
@@ -510,17 +536,8 @@ async function runBudget(jsonOut) {
   );
   for (const r of [...gate].sort((a, b) => b.kb / b.limit - a.kb / a.limit).slice(0, 6))
     console.log(`  · ${r.key} ${r.place} ${r.width}w: ${r.kb} / ${r.limit} КБ`);
-  // --json для гейта img (qa, verify.mjs): строки с `lab: true` — предупреждения; место, чей предел ждёт ядро, — тоже
-  // (`lab: true` + `pending` — причина), пока гейт не читает `pending` сам (просьба qa в docs/zones/media.md)
-  if (jsonOut)
-    writeFileSync(
-      jsonOut,
-      `${JSON.stringify(
-        rows.map((r) => (r.pending ? { ...r, lab: true } : r)),
-        null,
-        2,
-      )}\n`,
-    );
+  // --json для гейта img (qa, verify.mjs): `lab` и `pending` — предупреждения, гейт читает оба поля сам (просьба qa 10.11)
+  if (jsonOut) writeFileSync(jsonOut, `${JSON.stringify(rows, null, 2)}\n`);
   return over.length ? 1 : 0;
 }
 

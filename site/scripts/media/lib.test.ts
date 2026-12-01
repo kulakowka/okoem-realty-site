@@ -25,8 +25,6 @@ import {
   needsSky,
   originOf,
   phCell,
-  OG_PLATE,
-  ogIssues,
   ogVolumes,
   phPixels,
   PIPELINE,
@@ -69,9 +67,10 @@ describe('cropBox — таблица 90 §90.15.3', () => {
     ['1x1', '1429×1429'],
     ['4x5', '1143×1429'],
     ['m115', '1643×1429'],
-    ['og', '2560×1340'],
+    ['og', '1542×1429'], // окно OG 680 × 630 (D142 п. 3)
     ['win-21x9', '2560×1097'],
     ['win-3x2', '2144×1429'],
+    ['win-4x3', '1905×1429'], // вьюер вида на лоте (D142 п. 1)
     ['win-4x5', '1143×1429'],
   ] as const)('16:9 2560 × 1429 → ~%s %s', (s, want) => expect(size(2560, 1429, s)).toBe(want));
   it.each([
@@ -87,6 +86,8 @@ describe('cropBox — таблица 90 §90.15.3', () => {
     expect(cropBox(2560, 1429, 'win-21x9', [0.1, 0.9])).toEqual({ x: 0, y: 166, w: 2560, h: 1097 }); // y 11,6–88,4 %
     expect(cropBox(2560, 1429, 'win-3x2', [0.1, 0.9]).x).toBe(413); // центр x 0,58
     expect(cropBox(2560, 1429, 'win-4x5').x).toBe(2560 - 1143); // по правому краю
+    expect(cropBox(2560, 1429, 'win-4x3', [0.1, 0.9])).toEqual({ x: 655, y: 0, w: 1905, h: 1429 }); // по правому краю: рама справа
+    expect(cropBox(2453, 1380, 'win-4x3')).toEqual({ x: 2453 - 1840, y: 0, w: 1840, h: 1380 }); // мастер вида vl
   });
   it('фокус сдвигает бокс и упирается в край', () => {
     expect(cropBox(2560, 1429, '1x1', [0.65, 0.45]).x).toBe(Math.round(0.65 * 2560 - 1429 / 2));
@@ -273,12 +274,13 @@ describe('budgetPlan — 90 §90.15.3', () => {
     budgetPlan(kind, new Set(crops), o).map(
       (x) => `${x.suffix ?? 'мастер'}@${x.width}q${x.q}:${x.kb}${x.lab ? ' lab' : ''}${x.pending ? ` ждёт ${x.pending}` : ''}`,
     );
-  it('вид: места по win-*, лайтбокс — мастер 2560w ≤ 260, лента — и lab-ширина 720, крупная плитка T13 — ждёт ядро', () => {
-    expect(plan('view', ['win-3x2', 'win-21x9', 'win-4x5']).sort()).toEqual([
+  it('вид: места по win-*, лайтбокс — мастер 2560w ≤ 260, лента — и lab-ширина 720, крупная плитка T13 и лот 4:3 — D142', () => {
+    expect(plan('view', ['win-3x2', 'win-21x9', 'win-4x3', 'win-4x5']).sort()).toEqual([
       'win-21x9@1440q50:90',
       'win-3x2@1080q50:90',
-      'win-3x2@1440q50:90 ждёт core',
+      'win-3x2@1440q50:160',
       'win-3x2@540q50:40',
+      'win-4x3@755q50:50',
       'win-4x5@540q50:40',
       'win-4x5@720q50:40 lab',
       'мастер@2560q42:260',
@@ -301,12 +303,17 @@ describe('budgetPlan — 90 §90.15.3', () => {
     expect(plan('yard', ['16x9']).filter((x) => x.startsWith('16x9'))).toEqual([]);
     expect(plan('yard', ['16x9'], { cover: true }).filter((x) => x.startsWith('16x9'))).toEqual(['16x9@1440q45:120', '16x9@768q45:42']);
   });
-  it('мягкий замер (ждёт ядро) не вытесняет обычный той же ширины; обычный вытесняет мягкий', () => {
+  it('D142: мест «ждёт ядро» нет — B04 3:2 и крупная плитка T13 на 1440w — один обычный замер ≤ 160', () => {
     const p = budgetPlan('int', new Set<Suffix>(['3x2']));
     const at1440 = p.filter((x) => x.suffix === '3x2' && x.width === 1440);
-    expect(at1440).toEqual([{ suffix: '3x2', width: 1440, q: 50, kb: 160, place: 'сетка T13 3:2 крупная', pending: 'core' }]);
-    expect(isSoft(at1440[0]!)).toBe(true);
-    expect(p.filter((x) => x.suffix === '4x3' || (x.suffix === '3x2' && x.width === 540)).every((x) => !isSoft(x))).toBe(true);
+    expect(at1440).toEqual([{ suffix: '3x2', width: 1440, q: 50, kb: 160, place: 'B04 / G 3:2' }]);
+    expect(p.filter((x) => x.pending)).toEqual([]);
+    expect(isSoft({ pending: 'core' })).toBe(true); // гейт img (qa) читает pending и lab как предупреждения
+  });
+  it('кадр в статье T23a — только кадры статей (`article`), как обложка — только cover', () => {
+    const has = (o: { article?: boolean; cover?: boolean }) =>
+      budgetPlan('yard', new Set<Suffix>(['3x2']), o).some((x) => x.place === 'кадр в статье T23a' && x.width === 1320);
+    expect([has({}), has({ article: true })]).toEqual([false, true]);
   });
   it('ключ кеша --budget меняется от байтов мастера, бокса, рецепта, ширины, q и кодека', () => {
     const base = {
@@ -430,32 +437,23 @@ describe('масштаб кропа и места hero / OG (ревью r1 10.11
   // sl-EXT после неба сверху: мастер 2560 × 1707 (3:2), главный корпус 0,371–0,696, верх 0,25
   const sl: Volumes = { main: [0.371, 0.696], top: 0.25, near: [[0.175, 0.371]] };
   it('cropBox: zoom — та же пропорция, доля наибольшего бокса, позиция по фокусу; 1 — как раньше', () => {
-    expect(cropBox(2560, 1707, 'og', [0.3, 0.485], 0.8)).toEqual({ x: 0, y: 292, w: 2048, h: 1072 });
+    expect(cropBox(2560, 1707, 'og', [0.3, 0.485], 0.8)).toEqual({ x: 31, y: 145, w: 1474, h: 1366 });
     expect(cropBox(2560, 1429, '4x5', [0.5, 0.5], 1)).toEqual(cropBox(2560, 1429, '4x5', [0.5, 0.5]));
     expect(cropBox(2528, 1696, '3x2', [0.5, 0.5], 0.5)).toEqual({ x: 632, y: 427, w: 1264, h: 843 }); // и у формы мастера
   });
-  it('OG: главный объём правее плиты 520 / 1200 с полем — иначе [crop-plate]', () => {
-    const whole = cropBox(2560, 1707, 'og', [0.3, 0.485]);
-    expect(placeIssues('og', 2560, 1707, whole, sl, [0.5, 0.5])).toContainEqual(
-      expect.stringMatching(/^\[crop-plate\] главный объём с 0\.371/),
-    );
-    expect(OG_PLATE).toBeCloseTo(0.433, 3);
-  });
-  it('OG: сосед у кромки плиты — под плитой целиком или ≥ 15 % ширины кропа (ревью r2 P2-1)', () => {
-    // sg-EXT: главный 0,564–0,889, ближний 0,3–0,519; ~og во всю ширину — полоса ближнего 8,6 % у кромки
+  it('OG — окно 680 × 630 по фокусу (D142 п. 3): плиты над кадром нет, держит правило объёмов', () => {
+    const whole = cropBox(2560, 1707, 'og', [0.5, 0.485]);
+    expect(placeIssues('og', 2560, 1707, whole, sl, [0.5, 0.5])).toEqual([]); // [crop-plate] у окна нет
+    expect(volumeIssues(2560, whole, sl)).toEqual([]);
+    // sg-EXT: главный 0,564–0,889; окно по фокусу 0,45 режет главный — fitBox двигает окно к нему
     const sg: Volumes = { main: [0.564, 0.889], top: 0.247, near: [[0.3, 0.519]] };
-    expect(ogIssues(2560, { x: 0, y: 0, w: 2560, h: 1340 }, sg)).toEqual([
-      expect.stringMatching(/^обрубок 0\.3–0\.519 у кромки плиты OG: 9 %/),
+    expect(volumeIssues(2560, cropBox(2560, 1429, 'og', [0.45, 0.5]), sg)).toEqual([
+      expect.stringMatching(/^главный объём 0\.564–0\.889 не целиком/),
     ]);
-    // zoom 0,84 и бокс правее: ближний под плитой, главный целиком (решатель fitBox)
-    const b = fitBox(2560, 1429, 'og', [0.62, 0.52], sg, 0.84);
-    expect(b.x + 0.433 * b.w).toBeGreaterThanOrEqual(0.519 * 2560);
-    expect([ogIssues(2560, b, sg), volumeIssues(2560, b, sg)]).toEqual([[], []]);
-    // сосед виден ≥ 15 % — годен; правее кромки целиком — не обрубок кромки
-    expect(ogIssues(2560, { x: 0, y: 0, w: 2560, h: 1340 }, { main: [0.6, 0.9], near: [[0.3, 0.6]] })).toEqual([]);
-    expect(ogIssues(2560, { x: 0, y: 0, w: 2560, h: 1340 }, { main: [0.7, 0.9], near: [[0.5, 0.6]] })).toEqual([]);
+    const b = fitBox(2560, 1429, 'og', [0.45, 0.5], sg);
+    expect([b.w, b.h, volumeIssues(2560, b, sg)]).toEqual([1542, 1429, []]);
   });
-  it('OG: заливка ogRetouch вычитает полосу соседа по x — sl-EXT: К2 у кромки плиты закрыт дымкой', () => {
+  it('OG: заливка ogRetouch вычитает полосу соседа по x — обрубок у края окна закрыт дымкой', () => {
     const fill = [
       {
         poly: [
@@ -473,9 +471,10 @@ describe('масштаб кропа и места hero / OG (ревью r1 10.11
       [0.35, 0.5],
     ]);
     expect(ogVolumes(sl)).toBe(sl);
-    const b = cropBox(2560, 1707, 'og', [0.3, 0.485], 0.8);
-    expect(ogIssues(2560, b, sl)).toEqual([expect.stringMatching(/^обрубок 0\.175–0\.371 у кромки плиты OG: 3 %/)]);
-    expect(ogIssues(2560, b, ogVolumes(sl, { fill })!)).toEqual([]);
+    // окно с левым краем на 0,35: от соседа 0,175–0,371 видна полоса 4 % — обрубок; залитый до 0,3 — вне окна
+    const b = { x: Math.round(0.35 * 2560), y: 0, w: 1474, h: 1366 };
+    expect(volumeIssues(2560, b, sl)).toEqual([expect.stringMatching(/^обрубок 0\.175–0\.371: 4 %/)]);
+    expect(volumeIssues(2560, b, ogVolumes(sl, { fill })!)).toEqual([]);
   });
   it('места: кровля ниже max(шапка / высота, 22 %) + поле в худших реальных боксах (ревью r2 P1-1)', () => {
     expect(PLACE_RULE).toMatchObject({ sky: 0.22, roofPad: 0.025, step: 0.25 });

@@ -102,11 +102,12 @@ describe('media-manifest.json', () => {
         const b = boxOfRecord(m, s, site[k]!);
         const main = passports.get(id)?.volumes?.main;
         if (main) expect([b.x <= main[0] * m.w, b.x + b.w >= main[1] * m.w], `${k}: bbox главного объёма внутри`).toEqual([true, true]);
-        expect(volumeIssues(m.w, b, passports.get(id)!.volumes!), k).toEqual([]);
+        const v = passports.get(id)!.volumes!;
+        expect(volumeIssues(m.w, b, s === 'og' ? ogVolumes(v, passports.get(id)?.ogRetouch)! : v), k).toEqual([]);
       }
     }
   });
-  it('места hero и OG: кровля ниже шапки и верхних 22 %, дом правее плиты (ревью r1 10.11 P2-1, P2-2; r2 P1-1, P2-1)', () => {
+  it('места hero и окно OG: кровля ниже шапки и верхних 22 %, дом правее плиты T03 (ревью r1 10.11 P2-1, P2-2; r2 P1-1, P2-1)', () => {
     const ext = frames.filter((id) => site[id]!.kind === 'ext');
     expect(ext).toHaveLength(5);
     for (const id of ext) {

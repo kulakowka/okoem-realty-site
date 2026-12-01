@@ -11,6 +11,7 @@ import {
   OG_H,
   OG_MAX_BYTES,
   OG_W,
+  OG_WINDOW,
   SAFE,
   adsProblems,
   bboxOf,
@@ -19,6 +20,7 @@ import {
   layoutRazdel,
   layoutZhk,
   overlaySvg,
+  viewBoxSize,
   wrap,
   type Fonts,
   type Metrics,
@@ -69,22 +71,44 @@ describe('wrap', () => {
 });
 
 describe('раскладка 30 §30.16.3', () => {
-  it('zhk: плита 0–520, вордмарк, имя SS4 64 на y 200, линия y 430, оговорки до y 585', () => {
+  it('zhk (D142 п. 3): плита 0–520 и окно кадра 680 × 630, блок стоит на линии — низ слогана y 400, линия y 430', () => {
     const l = layoutZhk(zhk, fonts, C, 3346 / 842);
     expect(l.plate).toMatchObject({ x: 0, w: 520, h: OG_H, fill: C.paper });
+    expect(OG_WINDOW).toEqual({ x: 520, y: 0, w: 680, h: 630 });
     expect(l.wordmark).toMatchObject({ x: 60, y: 49, h: 40 });
-    expect(l.lines[0]).toMatchObject({ text: 'Тихий затон', y: 200, size: 64, family: 'Source Serif 4' });
-    expect(l.lines.find((t) => t.text === zhk.slogan)?.fill).toBe(zhk.accent);
+    const slogan = l.lines.find((t) => t.text === zhk.slogan)!;
+    expect(slogan.fill).toBe(zhk.accent);
+    // моно-метрика: вынос 0,3 × 24 = 7,2 → базовая 392; локация на 32 выше, имя — на 52 выше локации
+    expect(slogan.y).toBe(392);
+    expect(bboxOf(slogan).y + bboxOf(slogan).h).toBeLessThanOrEqual(400);
+    expect(l.lines.slice(0, 2).map((t) => [t.text, t.y, t.size])).toEqual([
+      ['Тихий затон', 308, 64],
+      [zhk.where, 360, 24],
+    ]);
+    expect(l.lines[0]?.family).toBe('Source Serif 4');
     expect(l.rules).toEqual([{ x0: 60, x1: 480, y: 430, stroke: C.rule, width: 2 }]); // ревью r1 P2-6: 1,5 таяли в превью
     const notes = l.lines.slice(-2);
-    expect(notes.map((t) => t.text)).toEqual([DEMO_OG, DEMO_LINE]);
+    expect(notes.map((t) => [t.text, t.size])).toEqual([
+      [DEMO_OG, 20],
+      [DEMO_LINE, 20],
+    ]);
+    expect(notes[1]!.y - notes[0]!.y).toBe(26);
     expect(bboxOf(notes[1]!).y + bboxOf(notes[1]!).h).toBeLessThanOrEqual(SAFE.y1);
+    expect(bboxOf(notes[0]!).y).toBeGreaterThan(430);
     expect(checkLayout(l)).toEqual([]);
   });
-  it('имя в две строки сдвигает локацию и слоган вниз', () => {
-    const l = layoutZhk({ ...zhk, title: 'Очень длинное имя' }, fonts, C, 4);
-    expect(l.lines.slice(0, 2).map((t) => t.y)).toEqual([200, 268]);
-    expect(l.lines[2]?.y).toBe(320);
+  it('имя и слоган в две строки поднимают блок вверх, низ слогана — на месте', () => {
+    const l = layoutZhk({ ...zhk, title: 'Очень длинное имя', slogan: 'Набережная и пирс у самого дома с террасой' }, fonts, C, 4);
+    expect(l.lines.slice(0, 5).map((t) => t.y)).toEqual([208, 276, 328, 360, 392]);
+    expect(checkLayout(l)).toEqual([]);
+  });
+  it('default без локации: от имени до слогана 52', () => {
+    const l = layoutZhk({ ...zhk, where: undefined, title: 'Дом с горизонтом' }, fonts, C, 4);
+    expect(l.lines.slice(0, 3).map((t) => [t.text, t.y])).toEqual([
+      ['Дом с', 272],
+      ['горизонтом', 340],
+      [zhk.slogan, 392],
+    ]);
   });
   it('vl и default — с оговоркой D82', () => {
     expect(zhkNotes('vl')).toEqual([DEMO_OG, DEMO_LINE, VL2_LINE]);
@@ -108,6 +132,14 @@ describe('раскладка 30 §30.16.3', () => {
     const e = checkLayout(l).join('\n');
     expect(e).toMatch(/вне безопасной зоны/);
     expect(e).toMatch(/пересекает линию y 430/);
+  });
+  it('viewBox вордмарка после svgo: «0-174 836.5 210.5» — ширина и высота (без NaN)', () => {
+    expect(viewBoxSize('0-174 836.5 210.5')).toEqual([836.5, 210.5]);
+    expect(viewBoxSize('0 -696 3346 842')).toEqual([3346, 842]);
+    expect(viewBoxSize('0,0,.5,1e2')).toEqual([0.5, 100]);
+    const wm = readFileSync(join(SITE, 'src/components/ui/brand/wordmark.svg'), 'utf8');
+    const [w, h] = viewBoxSize(/viewBox="([^"]+)"/.exec(wm)?.[1] ?? '');
+    expect(w / h).toBeGreaterThan(2);
   });
   it('overlaySvg: текст экранирован, вордмарк вложенным svg, 1200 × 630', () => {
     const l = layoutZhk({ ...zhk, slogan: 'A & B' }, fonts, C, 4);

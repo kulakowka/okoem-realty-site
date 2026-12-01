@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Иконки и фавиконы (30 §30.15, §30.16.2, D77; 0 кр.). usage (из site/):
-//   node scripts/media/build-icons.mjs           спрайт src/assets/media/icons.svg (95 символов) + фавиконы и
+//   node scripts/media/build-icons.mjs           спрайт src/assets/media/icons.svg (96 символов) + фавиконы и
 //                                                site.webmanifest в public/ из знака core (brand/mark.svg)
-//   node scripts/media/build-icons.mjs --sync    78 файлов Lucide из lucide-static@1.66.0 как есть → src/assets/media/icons/
+//   node scripts/media/build-icons.mjs --sync    79 файлов Lucide из lucide-static@1.66.0 как есть → src/assets/media/icons/
 //   node scripts/media/build-icons.mjs --check   то же без записи: exit 1, если файлы в git отстали от источников
 // Растр — resvg (как у OG и планов): детерминирован, без системных шрифтов.
 import { createHash } from 'node:crypto';

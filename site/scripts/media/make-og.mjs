@@ -2,7 +2,8 @@
 // OG-картинки (D62, 30 §30.16.3, 90 §90.15.8; 0 кр.). usage (из site/):
 //   node scripts/media/make-og.mjs            10 файлов public/og/*.jpg 1200 × 630, JPEG q82 ≤ 120 КБ
 //   node scripts/media/make-og.mjs --cached   шаг prebuild: пропуск файла, если входы те же (.cache/og/index.json)
-// zhk-{slug} × 5 и default — кадр {z}-EXT~og (бокс 90 §90.15.3 от мастера) + плита chalk-50; razdel-* × 4 — pine-950.
+// zhk-{slug} × 5 и default — плита chalk-50 x 0–520 и окно кадра {z}-EXT~og 680 × 630 правее (D142 п. 3, бокс 90
+// §90.15.3 от мастера по focus); razdel-* × 4 — pine-950.
 // Текст — <text> в SVG-слое, resvg с TTF из build-fonts.sh, loadSystemFonts: false (D77). IPTC — у кадров ИИ.
 // Раскладка (bbox строк) → .cache/og/og-layout.json для [og] (qa-gates); public/og/ — вне git.
 import { createHash } from 'node:crypto';
@@ -21,12 +22,14 @@ import {
   OG_MAX_BYTES,
   OG_QUALITY,
   OG_W,
+  OG_WINDOW,
   adsProblems,
   bboxOf,
   checkLayout,
   layoutRazdel,
   layoutZhk,
   overlaySvg,
+  viewBoxSize,
 } from './og.ts';
 import { DEFAULT_OG, RAZDEL, RAZDEL_NOTE, zhkNotes } from './og.config.mjs';
 import { tp } from '../../src/lib/typograf.ts';
@@ -35,7 +38,7 @@ const SITE = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(SITE, 'public/og');
 const CACHE = join(SITE, '.cache/og');
 const cached = process.argv.includes('--cached');
-const VERSION = 'og-v1';
+const VERSION = 'og-v2';
 
 const read = (rel) => readFileSync(join(SITE, rel));
 const sha = (...parts) => createHash('sha256').update(parts.join('\0')).digest('hex');
@@ -59,7 +62,8 @@ const FONT_FILES = ['src/assets/fonts/ss4-48-400.ttf', 'src/assets/fonts/onest-5
 const wordmarkSrc = read('src/components/ui/brand/wordmark.svg').toString();
 const wm = /<svg[^>]*viewBox="([^"]+)"[^>]*>([\s\S]*)<\/svg>/.exec(wordmarkSrc) ?? fail('brand/wordmark.svg: нет viewBox');
 const wordmark = { viewBox: wm[1], body: wm[2].trim() };
-const [, , vbW, vbH] = wordmark.viewBox.split(/\s+/).map(Number);
+const [vbW, vbH] = viewBoxSize(wordmark.viewBox);
+if (!(vbW > 0 && vbH > 0)) fail(`brand/wordmark.svg: viewBox «${wordmark.viewBox}» — нет ширины и высоты`);
 
 /** Метрики fontkit: ширина с кернингом, как shaping resvg; вынос — от hhea */
 function metrics(file) {
@@ -129,8 +133,8 @@ function render(svg) {
 }
 
 /**
- * Кадр под плитой: бокс кропа `{id}~og` манифеста (90 §90.15.3; сдвиг и масштаб паспорта — из него) — режем от мастера,
- * не из `.cache/media-crops`: make-og не зависит от порядка шагов prebuild → cover 1200 × 630
+ * Окно кадра: бокс кропа `{id}~og` манифеста (90 §90.15.3; сдвиг и масштаб паспорта — из него) — режем от мастера,
+ * не из `.cache/media-crops`: make-og не зависит от порядка шагов prebuild → cover 680 × 630 (D142 п. 3)
  */
 async function photo(id) {
   const rec = manifest[id] ?? fail(`нет кадра ${id} в media-manifest.json`);
@@ -148,7 +152,7 @@ async function photo(id) {
   }
   // PNG без потерь до наложения слоя (сырой вход sharp иначе отдаёт сырые байты, JPEG — второй круг сжатия)
   const buf = await img
-    .resize(OG_W, OG_H, { fit: 'cover', position: 'centre', kernel: 'lanczos3' })
+    .resize(OG_WINDOW.w, OG_WINDOW.h, { fit: 'cover', position: 'centre', kernel: 'lanczos3' })
     .png({ compressionLevel: 1 })
     .toBuffer();
   return { rec, buf };
@@ -197,15 +201,11 @@ for (const job of jobs) {
     continue;
   }
   const overlay = render(overlaySvg(layout, wordmark));
-  const base = job.frame
-    ? sharp((await photo(job.frame)).buf)
-    : sharp({ create: { width: OG_W, height: OG_H, channels: 3, background: palette.night } });
-  const flat = await base
-    .composite([{ input: overlay }])
-    .removeAlpha()
-    .toColorspace('srgb')
-    .png()
-    .toBuffer();
+  const canvas = sharp({ create: { width: OG_W, height: OG_H, channels: 3, background: job.frame ? palette.paper : palette.night } });
+  const layers = job.frame
+    ? [{ input: (await photo(job.frame)).buf, left: OG_WINDOW.x, top: OG_WINDOW.y }, { input: overlay }]
+    : [{ input: overlay }];
+  const flat = await canvas.composite(layers).removeAlpha().toColorspace('srgb').png().toBuffer();
   let jpg;
   let q;
   for (q of OG_QUALITY) {

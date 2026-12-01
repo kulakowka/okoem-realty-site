@@ -1,8 +1,8 @@
 // Правила --budget = пресеты мест (ревью media r1 perf P1-1, P2-2; r1 10.11 P2-1; r3 P2-1): у каждого места — все
 // кандидаты пресета (кроп или мастер), ширина замера и q — из пресета, lab-ширина — та, что берёт LH mobile (412 @1,75).
 // Пресеты — `IMG` core и пресеты зон (complex — `components/zhk/{gallery,presets}.ts`, content —
-// `components/content/images.ts`, convert — `components/forms/office-img.ts`): модуль зоны появится в ветке после
-// слияния — до того его проверки пропускаются. Модули берутся в рантайме, не `import.meta.glob`: итог glob залипает
+// `components/content/images.ts`, convert — `components/forms/office-img.ts`, lot — `components/lot/presets.ts`): модуль
+// зоны появится в ветке после слияния — до того его проверки пропускаются. Модули берутся в рантайме, не `import.meta.glob`: итог glob залипает
 // в кеше трансформов vitest и не видит файл, появившийся позже (ревью r2 perf P2-1).
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -20,15 +20,25 @@ type Gallery = {
   stripPreset?: (m: typeof manifest, id: string) => ImgPreset;
   gridPreset?: (m: typeof manifest, id: string, q?: number, span?: Span) => ImgPreset;
 };
-/** Пресеты мест complex по ширине колонки: стройка (B08, T11, LCP T11 — q45), вид B02, ZhkCard list */
-type ZhkPresets = Partial<Record<'BUILD_WIDE' | 'BUILD_LCP' | 'BUILD_HALF' | 'VIEW' | 'ZHK_LIST', ImgPreset>>;
+/** Пресеты мест complex по ширине колонки: стройка (B08, T11, LCP T11 — q45), вид B02, ZhkCard list и compact, hero T03 */
+type ZhkConst = 'BUILD_WIDE' | 'BUILD_LCP' | 'BUILD_HALF' | 'VIEW' | 'ZHK_LIST' | 'ZHK_COMPACT4' | 'HERO_ZHK';
+type ZhkPresets = Partial<Record<ZhkConst, ImgPreset>> & {
+  /** B04: кадр n из пары, i — номер, card — карточка snap-ряда < 37.5em */
+  textPreset?: (m: typeof manifest, id: string, n: 1 | 2, i: 0 | 1, card?: boolean) => ImgPreset;
+  /** B09 «Фото готового ЖК» и T24 «Сданы» — имя `photo` */
+  photoPreset?: (m: typeof manifest, id: string) => ImgPreset;
+  builtCardPreset?: (m: typeof manifest, id: string) => ImgPreset;
+};
 type Content = {
   NEWS_TILE?: ImgPreset;
   NEWS_LEAD?: ImgPreset;
+  NEWS_LEAD_BLOCK?: ImgPreset;
   ARTICLE_FRAME?: ImgPreset;
   articleCover?: (id: string) => ImgPreset;
 };
 type Office = { OFFICE_IMG?: Record<string, ImgPreset> };
+/** Пресеты lot: вкладка «Вид» T08 (D142 п. 1 — `~win-4x3` ≥ 37.5em) и B04 «Отделка» T07, T08 */
+type Lot = { VIEW?: ImgPreset; INTERIOR?: ImgPreset };
 const SITE = fileURLToPath(new URL('../../', import.meta.url));
 /** Модули зон, как их видит тест: путь от корня site/ */
 const ZONE_FILES = {
@@ -36,6 +46,7 @@ const ZONE_FILES = {
   zhkPresets: 'src/components/zhk/presets.ts',
   content: 'src/components/content/images.ts',
   office: 'src/components/forms/office-img.ts',
+  lot: 'src/components/lot/presets.ts',
 } as const;
 type ZoneFile = keyof typeof ZONE_FILES;
 /** Модуль зоны, если файл есть в ветке; импорт — от корня проекта vite (`/src/…`) */
@@ -46,6 +57,7 @@ const complex = await zoneModule<Gallery>(ZONE_FILES.gallery);
 const zhk = await zoneModule<ZhkPresets>(ZONE_FILES.zhkPresets);
 const content = await zoneModule<Content>(ZONE_FILES.content);
 const office = await zoneModule<Office>(ZONE_FILES.office);
+const lot = await zoneModule<Lot>(ZONE_FILES.lot);
 
 /** Пресеты зон по имени (`ImgPreset.name`) → модуль-владелец: имя правила без пресета — ждёт этот модуль */
 const ZONE_PRESETS: Record<string, ZoneFile> = {
@@ -57,10 +69,23 @@ const ZONE_PRESETS: Record<string, ZoneFile> = {
   articleCover: 'content',
   officeBand: 'office',
   officeCard: 'office',
+  photo: 'zhkPresets',
 };
 /** Зона-владелец модуля — для `awaits` правила */
-const ZONE_OF: Record<ZoneFile, string> = { gallery: 'complex', zhkPresets: 'complex', content: 'content', office: 'convert' };
-const loaded: Record<ZoneFile, boolean> = { gallery: !!complex, zhkPresets: !!zhk, content: !!content, office: !!office };
+const ZONE_OF: Record<ZoneFile, string> = {
+  gallery: 'complex',
+  zhkPresets: 'complex',
+  content: 'content',
+  office: 'convert',
+  lot: 'lot',
+};
+const loaded: Record<ZoneFile, boolean> = {
+  gallery: !!complex,
+  zhkPresets: !!zhk,
+  content: !!content,
+  office: !!office,
+  lot: !!lot,
+};
 
 /** Образцы пресета: сам пресет и вид кадра (у пресетов по id — по одному кадру каждого вида, `span` 1–3) */
 interface Sample {
@@ -77,13 +102,26 @@ const SPANS: Span[] = [
   { desk: 3, tab: 1 },
 ];
 const coverIds = masters.filter(([k]) => manifest[`${k}~16x9`] || manifest[`${k}~4x3`]).map(([k]) => k);
-/** Вид кадра пресетов complex по месту: стройка, вид, карточка ЖК */
-const ZHK_KIND: Record<keyof ZhkPresets, string> = {
+/** Вид кадра пресетов complex по месту: стройка, вид, карточка ЖК, hero */
+const ZHK_KIND: Record<ZhkConst, string> = {
   BUILD_WIDE: 'build',
   BUILD_LCP: 'build',
   BUILD_HALF: 'build',
   VIEW: 'view',
   ZHK_LIST: 'ext',
+  ZHK_COMPACT4: 'ext',
+  HERO_ZHK: 'ext',
+};
+/** B04 (complex `textPreset`): виды кадров текстовых блоков; B09 «Фото готового ЖК» — EXT, YARD, бассейн или таунхаусы */
+const TEXT_KINDS = ['aer', 'yard', 'lobby', 'amen', 'int', 'fin', 'th', 'roof', 'det'];
+const PHOTO_KINDS = ['ext', 'yard', 'amen', 'th'];
+/** Пресет по id кадра: кадра нужной формы у первого кадра вида может не быть (`[img-crop]`) — тогда образца нет */
+const tryPreset = (f: () => ImgPreset): ImgPreset | undefined => {
+  try {
+    return f();
+  } catch {
+    return undefined;
+  }
 };
 
 function samples(): Map<string, Sample[]> {
@@ -98,12 +136,35 @@ function samples(): Map<string, Sample[]> {
     for (const span of SPANS) if (complex?.gridPreset) add({ preset: complex.gridPreset(manifest, id, undefined, span), kind, id });
   }
   for (const [k, kind] of Object.entries(ZHK_KIND)) {
-    const p = zhk?.[k as keyof ZhkPresets];
+    const p = zhk?.[k as ZhkConst];
     if (p) add({ preset: p, kind });
   }
-  for (const p of [content?.NEWS_TILE, content?.NEWS_LEAD, content?.ARTICLE_FRAME]) if (p) add({ preset: p });
+  // B04 (просьба complex r3): один кадр и пара (n/i 1/0, 2/1), карточка snap-ряда — да/нет
+  for (const kind of TEXT_KINDS) {
+    const id = firstOf(kind);
+    if (!id || !zhk?.textPreset) continue;
+    for (const [n, i] of [
+      [1, 0],
+      [2, 1],
+    ] as const)
+      for (const card of [false, true]) {
+        const p = tryPreset(() => zhk.textPreset!(manifest, id, n, i, card));
+        if (p) add({ preset: p, kind, id });
+      }
+  }
+  for (const kind of PHOTO_KINDS) {
+    const id = firstOf(kind);
+    if (!id) continue;
+    for (const f of [zhk?.photoPreset, zhk?.builtCardPreset]) {
+      const p = f && tryPreset(() => f(manifest, id));
+      if (p) add({ preset: p, kind, id });
+    }
+  }
+  for (const p of [content?.NEWS_TILE, content?.NEWS_LEAD, content?.NEWS_LEAD_BLOCK, content?.ARTICLE_FRAME]) if (p) add({ preset: p });
   if (content?.articleCover) for (const id of coverIds.filter((k) => manifest[`${k}~16x9`])) add({ preset: content.articleCover(id), id });
   for (const p of Object.values(office?.OFFICE_IMG ?? {})) add({ preset: p, kind: 'gen', id: 'G-OFFICE' });
+  if (lot?.VIEW) add({ preset: lot.VIEW, kind: 'view' });
+  if (lot?.INTERIOR) for (const kind of ['int', 'fin']) add({ preset: lot.INTERIOR, kind });
   return out;
 }
 const SAMPLES = samples();
@@ -211,12 +272,14 @@ describe('правила --budget ⇄ пресеты мест', () => {
     );
     expect(stale.map((r) => r.place)).toEqual([]);
   });
+  // `awaits` не красит тест, когда зона взяла кроп: её коммит не должен ронять unit всех (интеграция); снять awaits —
+  // дело media при следующем проходе (тогда правило проверит и обратная сверка выше)
   it.each(BUDGET.filter((r) => r.awaits).map((r) => [r.place, r.crop, r] as const))(
-    '%s ~%s ждёт зону: когда её пресет берёт кроп — awaits снять',
+    '%s ~%s ждёт зону: модуль зоны виден тесту, правило меряется заранее',
     (_, __, r) => {
-      const zoneLoaded = Object.entries(ZONE_OF).every(([f, z]) => z !== r.awaits || loaded[f as ZoneFile]);
+      expect(Object.values(ZONE_OF), `${r.place}: зона ${r.awaits} без модуля в ZONE_FILES`).toContain(r.awaits);
       const taken = r.presets.some((n) => (SAMPLES.get(n) ?? []).some((x) => x.preset.sources.some((s) => cropOf(s) === cropOf(r))));
-      expect(zoneLoaded && taken, `${r.place} ~${r.crop}: пресет зоны ${r.awaits} уже берёт кроп`).toBe(false);
+      if (taken) console.info(`[budget-presets] ${r.place} ~${r.crop}: пресет зоны ${r.awaits} уже берёт кроп — awaits можно снять`);
     },
   );
 
@@ -254,15 +317,30 @@ describe('пресеты зон', () => {
     expect(complex?.LIGHTBOX?.q ?? 50, 'LIGHTBOX.q в components/zhk/gallery.ts').toBe(rule?.q);
     expect(complex?.LIGHTBOX?.sources.map(cropOf)).toEqual(['мастер']);
   });
-  it.skipIf(!complex?.gridPreset)('сетка T13: крупные плитки и панорама (1080–1440w) — правило с пределом, который ждёт ядро', () => {
+  it.skipIf(!complex?.gridPreset)('сетка T13: крупные плитки и панорама 1440w — пределы D142 п. 2', () => {
     const big = BUDGET.filter((r) => r.presets.includes('galleryGrid') && r.upTo >= 1440);
-    expect(big.map((r) => [r.crop, r.pending ?? r.place])).toEqual([
-      ['win-21x9', 'вид'], // панорама вида = вид T12 1440w (90 §90.15.3)
-      ['3x2', 'core'],
-      ['21x9', 'core'],
-      ['win-3x2', 'core'],
+    expect(big.map((r) => [r.crop, r.width, r.kb])).toEqual([
+      ['win-21x9', 1440, 90], // панорама вида = вид T12 1440w (90 §90.15.3)
+      ['3x2', 1440, 160],
+      ['21x9', 1440, 160],
+      ['win-3x2', 1440, 160], // 3:2-форма вида — та же крупная плитка
     ]);
   });
+  it('D142 п. 2: у мест нет предела «ждёт ядро» — все ратифицированы', () => {
+    expect(BUDGET.filter((r) => r.pending).map((r) => r.place)).toEqual([]);
+  });
+  it('D142 п. 1: вид лота 4:3 — `~win-4x3` 755w q50 ≤ 50, ряд до 1510w', () => {
+    const r = BUDGET.find((x) => x.crop === 'win-4x3');
+    expect(r && [r.place, r.presets, r.width, r.upTo, r.q, r.kb]).toEqual(['вид лота 4:3', ['view'], 755, 1510, 50, 50]);
+  });
+  it.skipIf(!content?.NEWS_LEAD_BLOCK)(
+    'первая карточка ленты, раскладка block ≥ 64em — `~1x1` 1440w q45 ≤ 150 (просьба content r3)',
+    () => {
+      const block = content?.NEWS_LEAD_BLOCK?.sources.find((s) => s.crop === '1x1');
+      const r = BUDGET.find((x) => x.presets.includes('newsLead') && x.crop === '1x1');
+      expect([block?.widths.at(-1), r?.width, r?.q, r?.kb, r?.cover]).toEqual([1440, 1440, 45, 150, true]);
+    },
+  );
   it.skipIf(!content?.NEWS_TILE)('плитка ленты newsTile: строка 96 × 72 < 37.5em и плитка 4:3 шире (30 §30.9.3)', () => {
     const rules = BUDGET.filter((r) => r.presets.includes('newsTile'));
     expect(rules.map((r) => [r.crop, r.width])).toEqual([
