@@ -282,7 +282,8 @@ describe('meta(): все страницы published() (50 §50.8, D90, D97)', ()
       `О компании «Окоём» Кварталы и клубные дома у воды и леса в Подмосковье — с ${getCatalog().company.founded} года`,
     );
     expect(h('/faq/', 'T27')).toMatch(/^Вопросы и ответы о покупке квартиры/);
-    expect(h('/pravovaya-informaciya/', 'T28')).toMatch(/^Правовая информация Документы/);
+    // хаб T28 — H1 без .rest, лид абзацем p.lede (D133, 70 §70.12.1; frontmatter content)
+    expect(h('/pravovaya-informaciya/', 'T28')).toBe('Правовая информация');
     expect(meta('T27', { path: '/vladelcam/' }).h1.rest).toMatch(/^Управляющая компания/);
     // страницы без файла — значения по умолчанию 50 §50.8
     expect(meta('T27', { path: '/kontakty/' }).h1.main).toBe('Контакты');

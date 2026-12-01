@@ -1133,7 +1133,15 @@ describe('feeds-assert: правила SPEC 1.4 своей копией (рев�
     try {
       exp.ai = new Set(['sosnovaya-gryada-1', 'tihiy-zaton-1']);
       const sg = exp.lots.filter((l) => l.zhk === 'sg').map((l) => l.id);
-      expect(desc(gate().errors)).toEqual([
+      // data (D137 п. 7) уже пишет концовку у всех ЖК с ИИ-кадрами — у СГ её снимаем, ТЗ остаётся с раскрытием
+      const noAi = (f: Files, rel: string, offer: RegExp) =>
+        (f[rel] = String(f[rel]).replace(offer, (o) => o.replaceAll(` ${AI_NOTE}`, '').replaceAll(AI_NOTE, '')));
+      const strip = (f: Files) => {
+        noAi(f, YRL, /<offer internal-id="sg-[^"]*">[\s\S]*?<\/offer>/g);
+        noAi(f, YML, /<offer id="zhk-sg">[\s\S]*?<\/offer>/g);
+      };
+      // концовка без ИИ ≠ feedDescription() — своё правило у каждого оффера; здесь — строка правила ИИ на фид
+      expect(desc(gate(strip).errors).filter((e) => e.includes('кадры ИИ'))).toEqual([
         `[feed-desc] ${at('yrl')}: кадры ИИ без «${AI_NOTE}» (D137 п. 7, ч. 7 ст. 28): офферов ${sg.length} (${sg.slice(0, 3).join(', ')} …)`,
         `[feed-desc] ${at('yml')}: кадры ИИ без «${AI_NOTE}» (D137 п. 7, ч. 7 ст. 28): офферов 1 (zhk-sg)`,
       ]);
