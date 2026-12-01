@@ -116,13 +116,34 @@ const korpusOf = (path) => {
 };
 
 /**
+ * Число похожих B20 лота по similar() data (≤ 4; D137 п. 3: меньше — сколько нашлось, 0 — блока нет); нет данных — undefined
+ * @param {any} data — ctx.data (seo-assert loadData: idx, cat)
+ * @returns {((lot: string) => number | null) | undefined}
+ */
+function similarCounter(data) {
+  if (!data?.idx?.similar || !data.idx.lotsOf) return undefined;
+  /** @type {Map<string, any> | null} */
+  let units = null;
+  return (lot) => {
+    try {
+      units ??= new Map(data.idx.lotsOf({ scope: 'all' }, data.cat).map((u) => [u.id, u]));
+      const u = units.get(lot);
+      return u ? Math.min(4, data.idx.similar(u, 4, data.cat).length) : null;
+    } catch {
+      return null;
+    }
+  };
+}
+
+/**
  * Обязательные цели шаблона (50 §50.12) по published(): [{what, paths, min?}]
  * @param {any} p — страница
  * @param {Map<string, any> | null} pubs
  * @param {{ builtZhk?: (slug: string) => boolean, lotPaths?: (q: object) => string[] | null,
  *   planTip?: (id: string) => string | null, zhkClass?: (slug: string) => string | null,
- *   newsDate?: (path: string) => string | null }} [o] — данные data: сданный ЖК (у T04 — все лоты, а не 24), лоты
- *   выдачи, тип планировки, класс ЖК; дата новости (content)
+ *   newsDate?: (path: string) => string | null, similarCount?: (lot: string) => number | null }} [o] — данные data:
+ *   сданный ЖК (у T04 — все лоты, а не 24), лоты выдачи, тип планировки, класс ЖК, число похожих B20 (≤ 4, D137 п. 3);
+ *   дата новости (content)
  */
 export function mustLinks(p, pubs, o = {}) {
   if (!pubs) return [];
@@ -275,7 +296,10 @@ export function mustLinks(p, pubs, o = {}) {
       // B20 «Похожие» — 4 лота в продаже того же рода (квартира или таунхаус), вне таблицы «на других этажах»
       const th = (x) => /\/taunhaus\//.test(x);
       const pool = lotsBy({}).filter((x) => x !== p.path && th(x) === th(p.path));
-      rules.push({ ...some('4 похожих', pool, 4), outside: (x) => x.tag === 'table' });
+      // D137 п. 3: меньше 4 — сколько нашла similar() data, 0 — блока нет; без данных — 4
+      const lot = pubs.get(p.path)?.ctx?.lot;
+      const want = (lot && o.similarCount?.(String(lot))) ?? 4;
+      rules.push({ ...some('4 похожих', pool, want), outside: (x) => x.tag === 'table' });
       if (plan && plan !== p.path) {
         rules.push(all('планировка', [plan]));
         // «Эта планировка на других этажах» — <table> ≤ 8 строк (D90 п. 3); похожие B20 — вне таблицы
@@ -479,6 +503,7 @@ export function run(ctx, only = []) {
     lotPaths: ctx.data?.lotPaths,
     planTip: ctx.data?.planTip,
     zhkClass: ctx.data?.zhkClass,
+    similarCount: similarCounter(ctx.data),
     newsDate: (path) => newsDate(ctx.root ?? '', path),
   };
   for (const p of pages) {

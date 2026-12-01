@@ -141,7 +141,8 @@ const VARIANTS = {
   'plan-card': ['tile', 'row'],
   hm: ['line', 'scale', 'block'],
   badge: ['ok', 'warn', 'brand', 'promo', 'outline', 'ai', 's'],
-  disclaimer: [...VALUES.disclaimer, 'full', 'short', 'bar', 'footer', 'form', 'pdf', 'og'],
+  // variant (DisclaimerVariant §7.3, `line` — D139 п. 8) и `lines` — Dz строками по ЖК (contracts-v1.1, D138)
+  disclaimer: [...VALUES.disclaimer, 'full', 'short', 'bar', 'footer', 'form', 'pdf', 'og', 'line', 'lines'],
   zhk: [...ZHK_IDS],
 };
 /** Файлы §7.3 З и §4.1 «Файлы и эндпоинты» */
