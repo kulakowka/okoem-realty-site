@@ -2,7 +2,7 @@
 // модуль: «Показать ещё» без движка (more.ts) карточки берёт, а Dz не трогает.
 // Инвариант гейта [legal-zhk] (70 §70.3.6): текст Dz = zhkText(data-queues) побуквенно, data-queues ⊇ очередей цен.
 // Строка — ЖК целиком (все его очереди пресета), поэтому снятие строк сохраняет текст Б/Г; остался один ЖК — текст
-// А или В этого ЖК из <template> сразу за абзацем (QueueDz live, ревью r3 spec P1-2); ссылка «наш.дом.рф» группы — та
+// А или В этого ЖК из <template> сразу за абзацем (<Disclaimer lines> core через QueueDz live, D138; ревью r3 spec P1-2); ссылка «наш.дом.рф» группы — та
 // же, что в тексте «один ЖК» первой оставшейся строки (декларация её первой очереди, как у zhkText).
 
 /** Строка Dz: очереди ЖК и его текст «один ЖК» (узел из <template>; в тестах — строка) */
@@ -38,7 +38,7 @@ export function pruneDz(p: Element, live: ReadonlySet<string>): Element {
   let src = pristine.get(p);
   if (!src) {
     const tpl = p.nextElementSibling;
-    if (!(tpl instanceof HTMLTemplateElement) || !p.querySelector('.cat-dz__i')) return p;
+    if (!(tpl instanceof HTMLTemplateElement) || !p.querySelector('.disclaimer__i')) return p;
     const ones = [...tpl.content.children].map((x) => [(x as HTMLElement).dataset.queues ?? '', x] as const);
     src = { proto: p.cloneNode(true) as Element, ones: new Map(ones) };
     pristine.set(p, src);
@@ -46,8 +46,8 @@ export function pruneDz(p: Element, live: ReadonlySet<string>): Element {
   const d = src.proto.cloneNode(true) as HTMLElement;
   const el = p as HTMLElement;
   const qs = (x: HTMLElement) => x.dataset.queues ?? '';
-  const groups = [...d.querySelectorAll<HTMLElement>('.cat-dz__g')];
-  const rows = groups.map((g) => [...g.querySelectorAll<HTMLElement>('.cat-dz__i')]);
+  const groups = [...d.querySelectorAll<HTMLElement>('.disclaimer__g')];
+  const rows = groups.map((g) => [...g.querySelectorAll<HTMLElement>('.disclaimer__i')]);
   const models = rows.map((g) => g.map((i) => ({ q: qs(i).split(' '), one: src.ones.get(qs(i)), i })));
   const plan = planDz(models, live);
   if ('one' in plan) {
@@ -74,7 +74,7 @@ export function pruneDz(p: Element, live: ReadonlySet<string>): Element {
     if (href && a) a.href = href;
     for (const i of items) keep.push(...qs(i).split(' '));
   });
-  const head = d.querySelector('.cat-dz__g')?.firstChild as Text | null;
+  const head = d.querySelector('.disclaimer__g')?.firstChild as Text | null;
   if (head) head.data = head.data.trimStart();
   p.replaceChildren(...d.childNodes);
   el.dataset.queues = keep.join(' ');

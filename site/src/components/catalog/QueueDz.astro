@@ -1,27 +1,19 @@
 ---
-// Dz выдачи (70 §70.2.2 п. 4, §70.3.3): корень p.disclaimer[data-disclaimer="zhk"][data-queues] — как <Disclaimer> core,
-// текст — dzOf() (= zhkText побуквенно); строки застройщиков и сданных ЖК — span[data-queues]: их удаляет движок
-// по очередям текущей выдачи (20 §20.8.3). С `zhk` — Dz блока ЖК (сводки, плиты T25/T26): «№ …» разрешения одним куском
-// (.nowrap, [hyphen]), чего у <Disclaimer> core пока нет. `live` — Dz, который снимает клиент (hero выдачи, T29): сразу
-// за абзацем — <template> с текстом «один ЖК» каждой строки (dz-live.ts; data-* вне §7.3 Е не нужны).
-// TODO(core): <Disclaimer kind="zhk" queues lines> (D138) — см. dz.ts.
-import { dzHtml, dzOf, dzOneHtml } from './dz';
-import { queuesOf } from '../layout/chrome-data';
+// Dz выдачи (70 §70.2.2 п. 4, §70.3.3) — <Disclaimer kind="zhk"> core (contracts-v1.1, D138): `queues` — очереди
+// выдачи, `zhk` — все очереди ЖК (сводки, плиты T25/T26). `live` — Dz, который снимает клиент (hero выдачи, T29):
+// `lines` — строки по ЖК span[data-queues] и <template> с текстом «один ЖК» каждой строки сразу за абзацем (dz-live.ts).
+import Disclaimer from '../ui/Disclaimer.astro';
 import type { ProjectId } from '~/types/catalog';
 
 interface Props {
-  /** Очереди выдачи; или `zhk` — все очереди ЖК (= <Disclaimer kind="zhk" zhk> core, текст тот же — тест dz) */
+  /** Очереди выдачи; или `zhk` — все очереди ЖК */
   queues?: readonly string[];
   zhk?: ProjectId;
-  /** Строки снимает клиент: <template> с текстом «один ЖК» строк сразу за абзацем */
+  /** Строки снимает клиент: строки по ЖК и <template> с текстом «один ЖК» за абзацем */
   live?: boolean;
-  class?: string;
 }
-const { zhk, live, class: cls } = Astro.props;
-const queues = Astro.props.queues ?? (zhk ? queuesOf(zhk).map((q) => q.id) : []);
-const dz = dzOf(queues);
-const ones = live ? dzOneHtml(dz) : '';
+const { zhk, live } = Astro.props;
+const queues = Astro.props.queues ? [...Astro.props.queues] : undefined;
 ---
 
-<p class:list={['disclaimer', 'disclaimer--zhk', cls]} data-disclaimer="zhk" data-queues={queues.join(' ')} set:html={dzHtml(dz)} />
-{ones && <template set:html={ones} />}
+<Disclaimer kind="zhk" zhk={zhk} queues={queues} lines={live} />

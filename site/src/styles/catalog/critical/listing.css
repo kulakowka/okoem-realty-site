@@ -112,10 +112,11 @@
     .cat-hero:not(.cat-hero--text) .cat-hero__legal {
       grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     }
-    .cat-hero:not(.cat-hero--text) .cat-hero__legal > [data-disclaimer='zhk']:has(.cat-dz__g + .cat-dz__g) {
+    /* группы — span[data-queues] абзаца Dz строками (<Disclaimer lines> core, D138) */
+    .cat-hero:not(.cat-hero--text) .cat-hero__legal > [data-disclaimer='zhk']:has(> [data-queues] + [data-queues]) {
       max-inline-size: none;
     }
-    .cat-dz__g + .cat-dz__g::before {
+    .cat-hero__legal > [data-disclaimer='zhk'] > [data-queues] + [data-queues]::before {
       content: '\A';
       white-space: pre;
     }

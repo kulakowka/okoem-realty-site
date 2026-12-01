@@ -1,8 +1,6 @@
 // Действия и строки «больше не продаётся» избранного и сравнения (20 §20.21, D91 п. 5) — чанк по делу, не в старте T29
 // (D127 ≤ 14, ревью r3 perf P0-1): строки проданных — только когда они есть, «Сохранить себе» и «Отправить близким» —
-// по клику. Тост — чанк core. TODO(core): D126 «острова не импортируют layout/frame/*» — тост событием, как goal и param
-// (просьба в inbox/core.md, ревью final perf P2-5); до того — импорт чанка core (байтов не стоит: toast — свой чанк).
-import { toast } from '../layout/frame/toast';
+// по клику. Тост — событием `toast` core (D126: острова не импортируют layout/frame/*; L2 слушает, L1 повторяет до L2).
 import { fav, type FavItem } from './store';
 import { lotLabel } from './shared';
 import type { Hrefs } from './slots';
@@ -10,6 +8,8 @@ import type { Loaded } from './data';
 import type { Item } from '~/lib/catalog/view';
 import type { ClientCatalog } from '~/types/catalog';
 
+/** Тост core событием (D126): detail — { text } */
+const toast = (text: string) => document.dispatchEvent(new CustomEvent('toast', { detail: { text } }));
 const $ = <T extends Element = HTMLElement>(root: ParentNode, sel: string) => root.querySelector<T>(sel) as T;
 
 /** «Кв. 118, корп. 4 · Тихий затон» — `l` снимка ♡ (так пишет frame core) и строка проданной; ЖК вне каталога — без имени */
