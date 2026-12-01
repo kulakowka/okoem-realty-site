@@ -13,8 +13,10 @@ interface Props {
   /** Eyebrow — только на `.page--show` (D89 п. 4) */
   eyebrow?: string;
   id?: string;
+  /** Линия горизонта над заголовком (`SectionHeader line`, только `.page--show`): на T01 их ≤ 6 (30 §30.1 п. 1) — complex */
+  line?: boolean;
 }
-const { surface = 'alt', zhk, eyebrow, id = 'novosti-blok' } = Astro.props;
+const { surface = 'alt', zhk, eyebrow, id = 'novosti-blok', line = true } = Astro.props;
 const all = await newsArticles();
 const own = zhk ? all.filter((a) => a.projectIds.includes(zhk)) : [];
 const items = [...own, ...all.filter((a) => !own.includes(a))].slice(0, 3);
@@ -23,7 +25,7 @@ const items = [...own, ...all.filter((a) => !own.includes(a))].slice(0, 3);
 {items.length > 0 && (
   <section class:list={['section', 'news-block', surface === 'alt' && 'surface--alt']} aria-labelledby={id}>
     <div class="container">
-      <SectionHeader id={id} eyebrow={eyebrow} title="Новости" all={{ href: url.news(), label: 'Все новости' }} />
+      <SectionHeader id={id} eyebrow={eyebrow} title="Новости" all={{ href: url.news(), label: 'Все новости' }} line={line} />
       <ul class="news-list news-list--block" role="list">
         {items.map((a, i) => (
           <li class="news-list__item">

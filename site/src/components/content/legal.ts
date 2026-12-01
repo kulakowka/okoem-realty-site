@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { getCatalog } from '../../lib/catalog/load.ts';
 import { TOKEN_RE, legalTokens, queuesOf, tokenText, zhkView } from '../../lib/catalog/indexes.ts';
 import { tp } from '../../lib/typograf.ts';
-import { dateShort, dateText } from '../../lib/format.ts';
+import { dateLegal, dateShort } from '../../lib/format.ts';
 import { LEGAL, url, type LegalDoc } from '../../lib/routes.ts';
 import { ZHK_IDS, type ZhkId } from '../../types/contracts.ts';
 import type { MdLink } from './md.ts';
@@ -105,9 +105,9 @@ const storageRows = (rows: readonly StorageEntry[]) => rows.map((s) => [`\`${s.k
 type Raw = (value: string) => string;
 const isDemoName = (name: string) => /^\(демо/.test(name);
 /**
- * Роль обработчика по-русски: «CRM» в `company.processors` — латиница вне списка [latin] 70 §70.9 (168-ФЗ).
- * TODO(core): решение ядра — роль по-русски в данных (data заменит одной строкой) или «CRM» в списке 70 §70.9
- * (inbox/core.md, этап 3 п. 5); после него карта не нужна.
+ * Роль обработчика по-русски (70 §70.9 [latin], 168-ФЗ; D135: «CRM» → «система учёта клиентов» в `company.processors`,
+ * правка data). Таблица документа берёт роль из данных как есть; словарь — страховка, чтобы латиница из данных любой
+ * версии не попала в текст политики: после правки data он ничего не меняет (тест — роль без латиницы).
  */
 const ROLE_RU: Readonly<Record<string, string>> = { CRM: 'Система учёта клиентов' };
 const roleOf = (role: string) => ROLE_RU[role] ?? role;
@@ -166,9 +166,12 @@ function tables(src: string, source: string, raw: Raw): string {
 
 // ── Значения сборки {{name}} ──
 
-/** `{{verified}}` — « — 3 ноября 2026 года» или пусто (70 §70.12.6: нет отчёта — без даты) */
+/**
+ * `{{verified}}` — « — 3 ноября 2026 года» или пусто (70 §70.12.6: нет отчёта — без даты). «года» — от core
+ * (`dateLegal()`; D135 — `dateText()` с «года» везде): своё «года» после даты удвоилось бы
+ */
 function vars(src: string, ctx: LegalCtx, source: string): string {
-  const v: Record<string, string> = { verified: ctx.verified ? ` — ${dateText(ctx.verified)} года` : '' };
+  const v: Record<string, string> = { verified: ctx.verified ? ` — ${dateLegal(ctx.verified)}` : '' };
   // даты легенды {{d 2026-11-14}} — с пробелом, их раскрывает legend.ts
   return src.replace(/\{\{([a-z]+)\}\}/g, (all, name: string) => {
     if (!(name in v)) throw new Error(`[legal] ${source}: нет значения ${all}`);

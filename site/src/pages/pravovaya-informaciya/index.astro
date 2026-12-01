@@ -1,6 +1,7 @@
 ---
-// T28 /pravovaya-informaciya/ (20 §20.20, 70 §70.12.1, D26, D81, D32): крошки → H1 «Правовая информация» с `.rest`
-// (лид; LCP-узел — h1, D113) → «Раскрытие информации о строительстве — на наш.дом.рф ↗» → указатель пяти документов
+// T28 /pravovaya-informaciya/ (20 §20.20, 70 §70.12.1, D26, D81, D32): крошки → H1 «Правовая информация» → лид абзацем
+// `p.lede` (D133: lcp «h1, .lede») «Документы о … брони. Раскрытие информации о строительстве — на наш.дом.рф ↗» →
+// указатель пяти документов
 // (редакция и «прошлых редакций нет») → «Агент и застройщики»: строка футера D81, по ЖК — СЗ, ИНН и ОГРН (демо),
 // очереди с договором, декларация ↗ или разрешение на ввод, «Документы ЖК» → «Условия покупки»: не оферта,
 // «Условия бронирования», «Реквизиты», Dp short → вопросы о данных: почта, [Перезвоните мне], [Настройки cookie]
@@ -30,6 +31,8 @@ import type { ZhkId } from '~/types/contracts';
 
 const path = Astro.url.pathname;
 const pm = await pageMeta('pravovaya-informaciya');
+const lead = pm.lead;
+if (!lead) throw new Error('[content] pages/pravovaya-informaciya.md: нет lead — лид хаба (70 §70.12.1, D133)');
 const s = await pageSections('pravovaya-informaciya', ['agent', 'oferta', 'vopros'] as const);
 const docs = await legalDocs();
 const rows = agentRows(ZHK_ORDER as readonly ZhkId[]);
@@ -48,8 +51,9 @@ const count = plural(docs.length, ['документ', 'документа', 'д
 
 <Base page="ui" barProfile="default">
   <Head slot="head" {...meta('T28', ctx)} jsonld={graph('T28', ctx)} />
-  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="legal-hero">
-    <p class="legal-hero__note">
+  <TextHero slot="hero" path={path} h1={pm.h1} class="legal-hero">
+    <p class="lede legal-hero__lede">
+      <Fragment set:html={inner(lead.html)} />
       {tpv('Раскрытие информации о строительстве — на')}
       <ExtLink href={domRfUrl()} text="наш.дом.рф" icon="arrow-up-right" />
     </p>

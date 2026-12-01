@@ -1,8 +1,10 @@
 ---
 // T23a /zhurnal/{slug}/ (20 §20.17, 50 §50.13, D85 п. 6, D105): крошки → hero (дата · Редакция «Окоёма», H1, лид,
 // обложка — LCP) → оглавление при ≥ 4 разделах (мобайл — <details>, ≥ 64em — липкое в колонке, сразу под ним
-// коммерческие ссылки: видны с первого экрана, при прокрутке уходят под оглавление) → текст в article[data-kind="guide"] → у Г1 — блок расчёта #raschet в конце статьи (buy) → источники →
-// «Подходящие квартиры» (3 LotCard compact + Dz) → B13 → «Подобрать квартиру» → /kvartiry/#podbor · [Перезвоните мне].
+// коммерческие ссылки: видны с первого экрана, при прокрутке уходят под оглавление) → текст в article[data-kind="guide"] →
+// источники → у Г1 — расчёт `MortgageSection` buy (section#raschet[data-ad="mortgage"], полный Dm) сразу после статьи, во
+// всю ширину контейнера, как на T18: в колонке статьи 8/12 секция на 1280–1440 выше 900 и полосы Dm < 5 % (D132, ad-area)
+// → «Подходящие квартиры» (3 LotCard compact + Dz) → B13 → «Подобрать квартиру» → /kvartiry/#podbor · [Перезвоните мне].
 // Мета — meta('T23a', {path, entry}) по frontmatter; JSON-LD — graph('T23a', {path, entry, images}) core: Article,
 // author и publisher → #org.
 import type { GetStaticPaths } from 'astro';
@@ -20,7 +22,7 @@ import ArticleToc from '~/components/content/ArticleToc.astro';
 import ArticleSources from '~/components/content/ArticleSources.astro';
 import MoneyLinks from '~/components/content/MoneyLinks.astro';
 import SuitableLots from '~/components/content/SuitableLots.astro';
-import GuideRaschet from '~/components/content/GuideRaschet.astro';
+import MortgageSection from '~/components/buy/MortgageSection.astro';
 import { guideArticles, type Article } from '~/components/content/content';
 import { GUIDE_FAQ, GUIDE_RASCHET } from '~/components/content/articles';
 import { suitableLots } from '~/components/content/links';
@@ -32,6 +34,7 @@ import { graph } from '~/lib/schema';
 import { crumbs, meta } from '~/lib/seo';
 import { tpv } from '~/components/content/typo';
 import buyCss from '~/styles/buy/buy.css?url'; // блок расчёта #raschet — CSS buy (D76, [css-set])
+import catalogCss from '~/styles/catalog/catalog.css?url'; // LotCard «Подходящих квартир» — CSS catalog (D129, как T18 и T20)
 
 export const getStaticPaths = (async () =>
   (await guideArticles()).map((a) => ({ params: { slug: a.slug }, props: { a } }))) satisfies GetStaticPaths;
@@ -52,6 +55,9 @@ const prices = suitableLots(a.money, 9)
   .sort((x, y) => x - y);
 const price = prices[Math.floor(prices.length / 2)] ?? 0;
 const raschet = GUIDE_RASCHET.has(a.slug) && price > 0;
+// LotCard — только с catalog.css (♡ ⇄ ≥ 44, кадр, бейджи): без него карточки без стилей. Порядок <link> — как у T07:
+// site.css (Base) → catalog.css → buy.css; Base ставит им preload в <head>
+const lots = suitableLots(a.money).length > 0;
 const podbor = ifPublished(url.kvartiry());
 ---
 
@@ -62,12 +68,12 @@ const podbor = ifPublished(url.kvartiry());
     <ArticleHero article={a} />
   </Fragment>
 
+  {lots && <link rel="stylesheet" href={catalogCss} />}
   {raschet && <link rel="stylesheet" href={buyCss} />}
   <div class="news-art news-art--guide container">
     <ArticleToc headings={a.body.headings} variant="mobile" />
     <article class="news-art__body" data-kind="guide" aria-labelledby="art-title">
       <ArticleProse html={a.body.html} class="news-art__prose" toc={a.body.headings.length >= TOC_MIN} />
-      {raschet && <GuideRaschet price={price} level={2} heading="Расчёт ипотеки" prog="family" />}
       <ArticleSources sources={a.sources} market={a.market} />
       {a.priced.length > 0 && (
         <div class="news-art__legal">
@@ -83,6 +89,12 @@ const podbor = ifPublished(url.kvartiry());
       <MoneyLinks money={a.money} />
     </aside>
   </div>
+
+  {raschet && (
+    <div class="container guide-raschet">
+      <MortgageSection price={price} level={2} heading="Расчёт ипотеки" prog="family" />
+    </div>
+  )}
 
   <div class="container">
     <SuitableLots money={a.money} />

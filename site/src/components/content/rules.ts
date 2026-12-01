@@ -37,9 +37,8 @@ export const AD_RE = new RegExp(
 /**
  * Латиница вне разрешённого (70 §70.9 [latin]): почта и домены — да, слова — нет. IP — из финальных текстов 70
  * §70.12.1 и §70.14.3 («получает IP-адрес»): в списке [latin] его нет — вопрос к core и qa-gates (docs/zones/content.md).
- * `pending` — слова из данных, ждущие решения ядра (CRM в `company.processors`).
  */
-export const latinWords = (text: string, pending: readonly string[] = []) =>
+export const latinWords = (text: string) =>
   (
     text
       .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '')
@@ -47,9 +46,7 @@ export const latinWords = (text: string, pending: readonly string[] = []) =>
       .replace(/Google LLC/g, '')
       .match(/[A-Za-z]{2,}/g) ?? []
   ).filter(
-    (w) =>
-      !/^(?:MAX|IT|PDF|VK|Telegram|Firebase|Higgsfield|Astro|WCAG|AA|VoiceOver|iOS|axe|cookies?|Cookies?|IP|[IVX]{1,4})$/.test(w) &&
-      !pending.includes(w),
+    (w) => !/^(?:MAX|IT|PDF|VK|Telegram|Firebase|Higgsfield|Astro|WCAG|AA|VoiceOver|iOS|axe|cookies?|Cookies?|IP|[IVX]{1,4})$/.test(w),
   );
 export const norm = (s: string) =>
   s
@@ -63,8 +60,6 @@ export const adFree = (t: string) => t.replace(/₽\/м²\s+в\s+месяц|ра
 export interface LintOptions {
   /** Статья журнала: «элитн…» можно (Г4 объясняет термин, как в lint-content qa-gates) */
   guide?: boolean;
-  /** Латиница из данных до решения ядра (latinWords) */
-  pending?: readonly string[];
 }
 /** Нарушения правил в тексте: [правило, найденное] */
 export function violations(text: string, o: LintOptions = {}): string[] {
@@ -74,7 +69,7 @@ export function violations(text: string, o: LintOptions = {}): string[] {
   if (ban) out.push(`[ban] ${ban}`);
   const ad = AD_RE.exec(adFree(t))?.[0];
   if (ad) out.push(`[ad] ${ad}`);
-  for (const w of latinWords(t, o.pending)) out.push(`[latin] ${w}`);
+  for (const w of latinWords(t)) out.push(`[latin] ${w}`);
   if (t.includes('!')) out.push('[bang] !');
   for (const w of t.match(/\p{Lu}{5,}/gu)?.filter((x) => !['ЕИСЖС', 'ЕГРЮЛ', 'СНИЛС'].includes(x)) ?? []) out.push(`[caps] ${w}`);
   if (/Окоем/.test(t)) out.push('[yo] Окоем');

@@ -17,8 +17,10 @@ interface Props {
   /** Фон блока по столбцу «Фон» 20 */
   surface?: 'base' | 'alt' | 'tint';
   id?: string;
+  /** Линия горизонта над заголовком (`SectionHeader line`, только `.page--show`): на T01 их ≤ 6 (30 §30.1 п. 1) — complex */
+  line?: boolean;
 }
-const { surface = 'base', id = 'proverte-nas' } = Astro.props;
+const { surface = 'base', id = 'proverte-nas', line = true } = Astro.props;
 const f = companyFacts();
 const w = company.warranty;
 const years = (n: number) => pluralForm(n, FORMS.year);
@@ -49,7 +51,7 @@ const items = [
 
 <section class:list={['section', 'about-trust', surface !== 'base' && `surface--${surface}`]} aria-labelledby={id}>
   <div class="container">
-    <SectionHeader title="Проверьте нас сами" id={id} />
+    <SectionHeader title="Проверьте нас сами" id={id} line={line} />
     <ul class="about-trust__list" role="list">
       {items.map((i) => (
         <li class="about-trust__item">

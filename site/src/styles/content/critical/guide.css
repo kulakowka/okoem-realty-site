@@ -201,25 +201,14 @@
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
   }
-  /* раскрытие Dm — во всю ширину секции (ad-area: предупреждения ≥ 5 % площади и во всю ширину, 70 §70.4.2) */
+  /* Г1: расчёт MortgageSection buy сразу после статьи (D85 п. 6) во всю ширину контейнера — своя рамка и раскрытие Dm у
+     секции buy, здесь только обёртка. На 320 контейнер 288: неразрывная цепочка чужого текста — ставки по числу детей в
+     Dm, номер, адрес — переносится внутри, а не раздвигает страницу горизонтальной прокруткой (1.4.10). После D135 (без
+     U+00A0 после запятой, core) цепочки ставок уходят; правило остаётся защитой от любого чужого текста */
   .guide-raschet {
     display: grid;
-    gap: var(--space-4);
-    max-inline-size: var(--measure); /* = ширине оговорки (.disclaimer — 66ch кеглем 14/20): Dm во всю ширину секции */
-    padding-block-start: var(--space-6);
-    border-block-start: 1px solid var(--color-border); /* не горизонт stone-600 — на .page--ui только тонкие линии (30 §30.1 п. 1) */
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-    /* TODO(buy): ставки по числу детей в Dm («1 ребёнок — 12 %, 2 — 10 %, …») типограф core склеивает «, 2» в одну
-       неразрывную цепочку 405 px — шире колонки 288 на 320 (overflow после синка buy). До правки текста — перенос внутри
-       цепочки, а не горизонтальная прокрутка страницы (1.4.10) */
+    padding-block-end: var(--section-y);
     overflow-wrap: anywhere;
-  }
-  .guide-raschet > * {
-    margin: 0;
-  }
-  .guide-raschet__go {
-    justify-self: start;
   }
   .guide-lots {
     padding-block: var(--section-y);
