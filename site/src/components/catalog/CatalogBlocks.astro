@@ -30,8 +30,8 @@ interface Props {
 }
 const { m, hand } = Astro.props;
 const z = m.zhk;
-// B13 (20 §20.8.1 блок 9)
-const faqRefs = z ? [3, 12, 20, 23] : [3, 12, 14, 23];
+// B13 (20 §20.8.1 блок 9); сданный ЖК (СГ, СЛ: ДКП, площадь по обмерам) — q41 вместо q23 «…в строящемся доме?» (faq.yaml content)
+const faqRefs = z ? [3, 12, 20, z.saleState === 'built' ? 41 : 23] : [3, 12, 14, 23];
 const free = select(m.scope, m.state, PROMOS);
 const typeLabel = m.facet ? facetLabel(m.facet) : undefined;
 
