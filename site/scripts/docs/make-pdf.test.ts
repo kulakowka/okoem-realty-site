@@ -1,17 +1,32 @@
 // PDF-образцы по-настоящему (10 §10.20, 70 §70.15.4): makePdfs() во временный каталог (public/ и манифест сборки тест
-// не трогает; кеш .cache/pdf общий — ключ по sha256 HTML) → 29 PDF ≤ 150 КБ, страниц = doc.pages, «Образец · демо»
-// в pdftotext каждой страницы, Title и Lang=ru, tagged, шрифты — встроенные подмножества CID без Type 3, лексика 70
-// §70.8–70.9 по тексту PDF, манифест = файлы; детерминизм (даты = эпоха, Creator без ОС) и checkPdfs(). Без poppler — пропуск.
+// не трогает; кеш .cache/pdf общий — папка версии браузера, ключ по sha256 HTML) → 29 PDF ≤ 150 КБ, страниц = doc.pages,
+// «Образец · демо» в pdftotext каждой страницы, Title и Lang=ru, tagged, шрифты — встроенные подмножества CID без Type 3,
+// лексика 70 §70.8–70.9 по тексту PDF, манифест = файлы; детерминизм (даты = эпоха, Creator без ОС, кеш той же версии
+// Chrome) и checkPdfs(). Без poppler — пропуск.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getCatalog } from '../../src/lib/catalog/load.ts';
 import { docFiles, docPage, docView } from '../../src/lib/catalog/indexes.ts';
 import { lexicon, normalize } from './lexicon.ts';
-import { MAX_BYTES, RENDER_VERSION, checkPdfs, makePdfs, pdfPages, renderPdfs, sampleHtml, stampPdf, type MakeResult } from './pdf.ts';
+import {
+  MAX_BYTES,
+  RENDER_VERSION,
+  checkPdfs,
+  chromeVersion,
+  engineTag,
+  makePdfs,
+  pdfPages,
+  pruneCache,
+  renderEngine,
+  renderPdfs,
+  sampleHtml,
+  stampPdf,
+  type MakeResult,
+} from './pdf.ts';
 
 const ROOT = process.cwd();
 const SITE = 'https://okoem.demo.antonkulakov.com';
@@ -39,6 +54,61 @@ describe('stampPdf: метаданные без часов и ОС машины 
   });
   it('нет полей Skia — ошибка, а не молча недетерминированный файл', () => {
     expect(() => stampPdf(Buffer.from('%PDF-1.4\n', 'latin1'), '2026-11-01')).toThrow(/CreationDate/);
+  });
+});
+
+describe('ключ кеша: версия браузера (Chrome m156 → m158 дал другие байты при том же HTML)', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'okoem-pdf-engine-'));
+  afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+  it('chromeVersion(): версия из файлов браузера без запуска; нет файла или версии — null', () => {
+    let bin: string;
+    if (process.platform === 'darwin') {
+      const app = join(tmp, 'Google Chrome.app', 'Contents');
+      mkdirSync(join(app, 'MacOS'), { recursive: true });
+      bin = join(app, 'MacOS', 'Google Chrome');
+      writeFileSync(bin, '');
+      writeFileSync(
+        join(app, 'Info.plist'),
+        '<plist><dict><key>CFBundleName</key><string>Chrome</string>\n\t<key>CFBundleShortVersionString</key>\n\t<string>158.0.8127.38</string></dict></plist>',
+      );
+    } else if (process.platform === 'win32') {
+      mkdirSync(join(tmp, '156.0.8078.1'), { recursive: true });
+      mkdirSync(join(tmp, '158.0.8127.38'), { recursive: true });
+      bin = join(tmp, 'chrome.exe');
+      writeFileSync(bin, '');
+    } else {
+      bin = join(tmp, 'chrome');
+      writeFileSync(bin, '#!/bin/sh\necho "Google Chrome 158.0.8127.38 "\n');
+      chmodSync(bin, 0o755);
+    }
+    expect(chromeVersion(bin)).toBe('158.0.8127.38');
+    expect(chromeVersion(join(tmp, 'нет'))).toBeNull();
+  });
+
+  it('engineTag — полная версия; renderEngine() — та же версия, что запущенный браузер', async () => {
+    expect(engineTag({ name: 'chrome', version: '158.0.8127.38' })).toBe('chrome-158.0.8127.38');
+    const e = await renderEngine();
+    expect(e.version).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
+    if (e.name === 'chrome') expect(chromeVersion()).toBe(e.version);
+  });
+
+  it('pruneCache: папки других версий и плоские <sha>.pdf прежней раскладки — прочь, своя папка и чужие файлы — на месте', () => {
+    const cache = join(tmp, 'cache');
+    const sha = 'a'.repeat(64);
+    for (const d of ['chrome-156.0.8078.1', 'chrome-158.0.8127.38', 'chromium-140.0.1.2']) {
+      mkdirSync(join(cache, d), { recursive: true });
+      writeFileSync(join(cache, d, `${sha}.pdf`), '%PDF');
+    }
+    writeFileSync(join(cache, `${sha}.pdf`), '%PDF');
+    writeFileSync(join(cache, 'README'), 'x');
+    expect(pruneCache(cache, 'chrome-158.0.8127.38')).toBe(3);
+    expect(existsSync(join(cache, 'chrome-158.0.8127.38', `${sha}.pdf`))).toBe(true);
+    expect(existsSync(join(cache, 'chrome-156.0.8078.1'))).toBe(false);
+    expect(existsSync(join(cache, 'chromium-140.0.1.2'))).toBe(false);
+    expect(existsSync(join(cache, `${sha}.pdf`))).toBe(false);
+    expect(existsSync(join(cache, 'README'))).toBe(true);
+    expect(pruneCache(join(tmp, 'нет'), 'x')).toBe(0);
   });
 });
 
@@ -147,8 +217,21 @@ describe.skipIf(!poppler)('make-pdf: 29 PDF-образцов', () => {
       cat.asOf,
     );
     expect(sha(a!)).toBe(sha(b!));
+    // кеш — той же версии браузера: манифест пишет её, PDF лежит в её папке
+    const e = await renderEngine();
+    expect(made.manifest.browser).toBe(`${e.name} ${e.version}`);
+    expect(existsSync(join(ROOT, '.cache', 'pdf', engineTag(e), `${made.manifest.files[d.id]!.html}.pdf`))).toBe(true);
     expect(sha(a!)).toBe(made.manifest.files[d.id]!.sha256);
   }, 120_000);
+
+  it('браузер другой версии, чем ключ кеша, — ошибка, а не PDF в чужой папке', async () => {
+    const d = cat.documents.find((x) => x.id === 'booking-sample')!;
+    const { html } = sampleHtml(d.id, { root: ROOT, site: SITE })!;
+    const e = await renderEngine();
+    await expect(renderPdfs([{ id: d.id, html, pages: d.pages }], cat.asOf, { ...e, version: '0.0.0.0' })).rejects.toThrow(
+      /ключ кеша — 0\.0\.0\.0/,
+    );
+  }, 60_000);
 
   it('docView: размер — только из манифеста той же эпохи (сборочный манифест тест не меняет)', () => {
     const real = docFiles();

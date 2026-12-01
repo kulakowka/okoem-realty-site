@@ -137,6 +137,10 @@ function fail(msg: string): never {
 export const LAYOUTS: Readonly<Record<string, Layout>> = Object.fromEntries(Object.entries(ROWS).map(([k, r]) => [k, layout(k, r)]));
 
 // ── 21 шаблон этажей (10 §10.5): first — 1, typ — 2…n−1 (ТЗ 2…n−2), sb — ТЗ n−1, top — n, roof — ВЛ n+1 ──
+// D137 п. 5 (вариант А): в tz-a, tz-b, tz-c L06 стоит углом B–L (L06BL), а не TR — у L06TR и L14TB был один торец;
+// у лотов L06 меняются вид и цена; статусы — по раскладке продаж (statusAs: прежний L06TR), поэтому номера, стояки,
+// URL и квоты статусов те же (без statusAs score вида переставил бы 44 статуса в группах евро-3 ТЗ, эталон T08
+// tz-k4-118 стал бы закрытым)
 
 export const FLOOR_TEMPLATES: readonly FloorTemplate[] = [
   {
@@ -158,23 +162,26 @@ export const FLOOR_TEMPLATES: readonly FloorTemplate[] = [
   {
     id: 'tz-a',
     first: 'L10T L10B L02B',
-    typ: 'L04TL L03T L06TR L14TB L08B L05B',
+    typ: 'L04TL L03T L06BL L14TB L08B L05B',
     sb: 'L04TL L15T L15T L14TB L08B L05B',
     top: 'L17TLB L16T L15B L17TRB',
+    statusAs: { typ: 'L04TL L03T L06TR L14TB L08B L05B' },
   },
   {
     id: 'tz-b',
     first: 'L10T L10T L10B L03B',
-    typ: 'L04TL L03T L09T L06TR L14TB L09B L05B',
-    sb: 'L04TL L15T L15T L06TR L14TB L09B L05B',
+    typ: 'L04TL L03T L09T L06BL L14TB L09B L05B',
+    sb: 'L04TL L15T L15T L06BL L14TB L09B L05B',
     top: 'L16T L15T L16B L15B',
+    statusAs: { typ: 'L04TL L03T L09T L06TR L14TB L09B L05B', sb: 'L04TL L15T L15T L06TR L14TB L09B L05B' },
   },
   {
     id: 'tz-c',
     first: 'L10T L10B L02B',
-    typ: 'L04TL L02T L06TR L14TB L13B L05B',
+    typ: 'L04TL L02T L06BL L14TB L13B L05B',
     sb: 'L04TL L15T L15T L14TB L13B L05B',
     top: 'L16T L15T L16B',
+    statusAs: { typ: 'L04TL L02T L06TR L14TB L13B L05B' },
   },
   {
     id: 'tz-d',

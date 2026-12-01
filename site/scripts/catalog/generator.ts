@@ -92,6 +92,8 @@ export interface Slot {
   pos: number;
   layoutId: string;
   at: string;
+  /** стороны окон для score статуса, если у шаблона есть `statusAs` (D137 п. 5); нет — `at` */
+  statusAt?: string;
 }
 
 const ALLOWED: Readonly<Record<Layout['kLayout'], readonly FloorKind[]>> = {
@@ -157,8 +159,13 @@ export function slotsOf(cfg: GenConfig, projects: readonly Project[]): Slot[] {
         const t = tpl.get(s.templateId);
         if (!t) throw new Error(`${b.id}: нет шаблона ${s.templateId}`);
         const sectionId = `${b.id}-s${si + 1}`;
-        for (const [floorKind, floor] of floorsOf(t, b.floors))
-          parseStack(t[floorKind]).forEach(({ layoutId, at }, i) =>
+        for (const [floorKind, floor] of floorsOf(t, b.floors)) {
+          const row = parseStack(t[floorKind]);
+          const was = t.statusAs?.[floorKind];
+          const sold = was ? parseStack(was) : undefined;
+          if (sold && (sold.length !== row.length || sold.some((x, i) => x.layoutId !== row[i]?.layoutId)))
+            throw new Error(`шаблон ${t.id}: statusAs.${floorKind} — другие планировки по pos, чем ${floorKind}`);
+          row.forEach(({ layoutId, at }, i) =>
             slots.push({
               projectId: p.id,
               phaseId: b.phaseId,
@@ -170,8 +177,10 @@ export function slotsOf(cfg: GenConfig, projects: readonly Project[]): Slot[] {
               pos: i + 1,
               layoutId,
               at,
+              ...(sold && sold[i]!.at !== at ? { statusAt: sold[i]!.at } : {}),
             }),
           );
+        }
       });
   return slots;
 }
@@ -365,7 +374,9 @@ export function generate(input: GenInput): GenResult {
       };
       const floorNorm = Math.min(1, (s.floor - 1) / (b.floors - 1));
       const group = mixGroup(l);
-      work.push({ lot, group, score: score(floorNorm, kv, group, uStatus), uDate, ppmBase });
+      // статус — по раскладке продаж (statusAs, D137 п. 5), вид и цена — по нынешней
+      const kvStatus = s.statusAt ? kView([...new Set([...s.statusAt].map((c) => viewAt(p, b, c as Side, s.floor)))]) : kv;
+      work.push({ lot, group, score: score(floorNorm, kvStatus, group, uStatus), uDate, ppmBase });
     }
 
     // таунхаусы: номер в блоке

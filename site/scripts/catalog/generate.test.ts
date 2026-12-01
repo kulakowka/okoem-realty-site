@@ -125,6 +125,41 @@ describe('generate', () => {
     for (const l of rest) if (l.kind !== 'commercial') expect(key(l), l.id).toBe(before.get(l.id));
   });
 
+  it('D137 п. 5: L06BL в tz-a…c — у L06 новые вид и цена, статусы — по раскладке продаж (statusAs): номера и URL те же', () => {
+    // прототип: L06TR без statusAs — как до исправления угла
+    const proto = FLOOR_TEMPLATES.map(({ statusAs, ...t }) => (statusAs ? { ...t, ...statusAs } : t));
+    expect(proto.filter((t) => /^tz-[abc]$/.test(t.id)).every((t) => /L06TR/.test(t.typ) && !/L06BL/.test(t.typ))).toBe(true);
+    const was = Object.values(generate({ ...input, config: { ...cfg, templates: proto } }).lots).flat();
+    const now = new Map(all.map((l) => [l.id, l]));
+    expect(was.map((l) => l.id)).toEqual(all.map((l) => l.id));
+    const changed = was.filter((l) => JSON.stringify(l) !== JSON.stringify(now.get(l.id)));
+    // меняются только 54 лота L06 корпусов 1–4 — вид, стороны, цена; статус, дата статуса, акции, номер — у всех те же
+    type Apt = Extract<LotInput, { kind: 'apartment' }>;
+    const l06 = was.filter((l): l is Apt => l.kind === 'apartment' && l.layoutId === 'L06' && /^tz-k[1-4]-/.test(l.id));
+    const apt = (id: string) => now.get(id) as Apt;
+    expect(l06).toHaveLength(54);
+    expect(changed.map((l) => l.id).sort()).toEqual(l06.map((l) => l.id).sort());
+    for (const l of was) {
+      const n = now.get(l.id)!;
+      expect([n.status, n.statusDate, n.number, n.promoIds.join()], l.id).toEqual([l.status, l.statusDate, l.number, l.promoIds.join()]);
+    }
+    for (const l of l06) expect(apt(l.id).at, l.id).toBe('BL');
+    expect(l06.every((l) => l.price !== apt(l.id).price && l.view.side !== apt(l.id).view.side)).toBe(true);
+    const ppm = l06.reduce((s, l) => s + now.get(l.id)!.ppm / l.ppm - 1, 0) / l06.length;
+    expect(ppm).toBeCloseTo(-0.0345, 3); // все 54 — во двор (были вода и лес)
+    // без statusAs score вида переставил бы статусы в группах евро-3 ТЗ: 77 лотов другие (54 L06 + 23 только статусом —
+    // их и считал D137 «у 77 лотов, ppm −2,4 %»), 44 статуса, эталон T08 tz-k4-118 — закрыт
+    const bare = Object.values(generate({ ...input, config: { ...cfg, templates: FLOOR_TEMPLATES.map(({ statusAs: _, ...t }) => t) } }).lots).flat(); // prettier-ignore
+    const naive = was.filter((l, i) => JSON.stringify(l) !== JSON.stringify(bare[i]));
+    expect(naive).toHaveLength(77);
+    expect(naive.reduce((s, l, _, xs) => s + (bare.find((b) => b.id === l.id)!.ppm / l.ppm - 1) / xs.length, 0)).toBeCloseTo(-0.0242, 3);
+    expect(bare.filter((l) => l.status !== now.get(l.id)!.status).length).toBe(44);
+    expect(bare.find((l) => l.id === 'tz-k4-118')!.status).toBe('closed');
+    // statusAs с другой планировкой по pos — ошибка шаблона
+    const broken = FLOOR_TEMPLATES.map((t) => (t.id === 'tz-a' ? { ...t, statusAs: { typ: 'L04TL L03T L09TR L14TB L08B L05B' } } : t));
+    expect(() => generate({ ...input, config: { ...cfg, templates: broken } })).toThrow(/statusAs\.typ/);
+  });
+
   it('наибольший остаток: сумма = квота, равенство — порядок групп', () => {
     const r = largestRemainder(10, [['a', 1], ['b', 1], ['c', 1]]); // prettier-ignore
     expect([...r.values()]).toEqual([4, 3, 3]);

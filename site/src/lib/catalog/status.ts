@@ -119,19 +119,12 @@ export const hasPage = (l: { kind: string; status: string }, s: SaleState) =>
 export const inSale = (l: { status: string }, s: SaleState) => l.status === 'free' && isPublicState(s);
 
 export type FeedBuildingState = 'unfinished' | 'built' | 'hand-over';
-/** Первый день после квартала «2027-Q2» → «2027-07-01» */
-export const afterQuarter = (q: string) => {
-  const [y, n] = q.split('-Q').map(Number) as [number, number];
-  return n === 4 ? `${y + 1}-01-01` : `${y}-${String(n * 3 + 1).padStart(2, '0')}-01`;
-};
 /**
- * YRL building-state (50 §50.10, 02 §11) — одна функция для фида и feeds-assert: constructed → built; commissioned или
- * прошедший квартал ввода (`asOf` ≥ первого дня следующего квартала) → hand-over; иначе unfinished. Без `readyQuarter`
- * и `asOf` — только по стадии (10 §10.26).
+ * YRL building-state (50 §50.10, 02 §11, D137 п. 7) — одна функция для фида и feeds-assert: commissioned (есть РВЭ) →
+ * hand-over; constructed → built; иначе unfinished — и при прошедшем квартале ввода: «сдан» без РВЭ — недостоверно
  */
-export function feedBuildingState(s: BuildState, readyQuarter?: string, asOf?: string): FeedBuildingState {
+export function feedBuildingState(s: BuildState): FeedBuildingState {
   if (s === 'commissioned') return 'hand-over';
-  if (readyQuarter && asOf && asOf >= afterQuarter(readyQuarter)) return 'hand-over';
   return s === 'constructed' ? 'built' : 'unfinished';
 }
 
@@ -160,6 +153,18 @@ export function yrlDates(o: { asOf: string; statusDate: string; updatedAt: strin
       .at(-1) ?? o.statusDate;
   const updated = o.updatedAt > created ? o.updatedAt : created;
   return { creation: stamp(created), lastUpdate: stamp(updated), generation };
+}
+
+/**
+ * YML «Этажи» строки-планировки (50 §50.10 «{a}–{b}», D140 п. 2) — одна функция для фида и feeds-assert: от нижнего
+ * этажа свободных лотов до `этаж + уровни − 1` верхнего (ТХ в 3 уровня — «1–3», двухуровневый пентхаус на 8-м — «…–9»);
+ * один этаж — «7». Уровней нет или 0 — один этаж. Лотов нет — пустая строка (строки без свободных в фиде нет).
+ */
+export function floorsRange(lots: readonly { floor: number; levels?: number }[]): string {
+  if (!lots.length) return '';
+  const lo = Math.min(...lots.map((u) => u.floor));
+  const hi = Math.max(...lots.map((u) => u.floor + Math.max(1, u.levels ?? 1) - 1));
+  return lo === hi ? `${lo}` : `${lo}–${hi}`;
 }
 
 // ── Паспорт вида (10 §10.12, D48, D66) ──
@@ -293,13 +298,17 @@ export function viewLineKind(v: ViewLineInput): ViewLineKind {
 }
 
 /**
- * Строка HorizonMeter line, карточек и мета — D66 буквально: «Вид на 3 км» · «Окна на лес» · «{h} ч солнца в марте»
- * (у окон на север — «0 ч»; другая формулировка — только решением ядра, просьба в ящике core)
+ * Строка HorizonMeter line, карточек, мета и фидов — D66: «Вид на 3 км» · «Окна на лес» · «{h} ч солнца в марте»;
+ * D134 п. 12: < 0,5 ч — «Без прямого солнца в марте», 0,5 ч и до 1 ч — «Меньше 1 ч солнца в марте» (ветка и иконка те же)
  */
 export function viewLine(v: ViewLineInput): string {
   const k = viewLineKind(v);
   if (k === 'km') return `Вид на ${km(v.horizonKm)}`;
-  if (k === 'sun') return `${formatNumber(v.sunHoursMarch)}${NBSP}ч солнца в марте`;
+  if (k === 'sun') {
+    if (v.sunHoursMarch < 0.5) return 'Без прямого солнца в марте';
+    if (v.sunHoursMarch < 1) return `Меньше 1${NBSP}ч солнца в марте`;
+    return `${formatNumber(v.sunHoursMarch)}${NBSP}ч солнца в марте`;
+  }
   return `Окна на ${ON[k]}`;
 }
 
@@ -553,15 +562,16 @@ type ZhkBadgeInput = { saleState: SaleState; salesStart: string | null; keysQuar
 type LotBadgeInput = Pick<LotView, 'status' | 'promo' | 'finish'> & { outdoor: readonly Pick<LotView['outdoor'][number], 'type'>[] };
 
 /**
- * Стадия ЖК: «Сдан · ключи сразу» ok + key-round · «Строится · {quarter}» neutral + hard-hat · «Старт продаж · {date}»
- * brand — presale и 30 дней после старта (30 §30.10): в sale `ZhkView.salesStart` есть только эти 30 дней
+ * Стадия ЖК: «Сдан · ключи сразу» ok + key-round · «Строится · ключи с {quarter}» neutral + hard-hat (D134 п. 5) ·
+ * «Старт продаж · {date}» brand — presale и 30 дней после старта (30 §30.10): в sale `ZhkView.salesStart` есть только
+ * эти 30 дней
  */
 export function zhkStage(z: ZhkBadgeInput): BadgeView | null {
   if (z.saleState === 'concept') return null;
   if (z.saleState === 'built') return { kind: 'ok', text: 'Сдан · ключи сразу', icon: 'key-round' };
   if ((z.saleState === 'presale' || z.saleState === 'sale') && z.salesStart)
     return { kind: 'brand', text: `Старт продаж · ${dayMonth(z.salesStart)}`, date: z.salesStart };
-  return { kind: 'neutral', text: z.keysQuarter ? `Строится · ${quarterText(z.keysQuarter)}` : 'Строится', icon: 'hard-hat' };
+  return { kind: 'neutral', text: z.keysQuarter ? `Строится · ключи с ${quarterText(z.keysQuarter)}` : 'Строится', icon: 'hard-hat' };
 }
 
 /**

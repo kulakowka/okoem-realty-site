@@ -1,9 +1,9 @@
 // Статусы, паспорт вида и строка вида (10 §10.11–10.12, D48, D66), названия и слаги (D20, D21), слоты карточки.
 import { describe, expect, it } from 'vitest';
 import {
-  afterQuarter,
   bandOf,
   feedBuildingState,
+  floorsRange,
   hasPage,
   horizonOf,
   inSale,
@@ -50,22 +50,33 @@ describe('статусы очередей (10 §10.11)', () => {
     expect(inSale({ status: 'free' }, 'sale')).toBe(true);
     expect(feedBuildingState('commissioned')).toBe('hand-over');
   });
-  it('feedBuildingState (50 §50.10): стадия и граница квартала ввода', () => {
+  it('feedBuildingState (50 §50.10, D137 п. 7): hand-over — только при РВЭ, квартал ввода не в счёт', () => {
     expect(feedBuildingState('unfinished')).toBe('unfinished');
     expect(feedBuildingState('constructed')).toBe('built');
-    expect(feedBuildingState('commissioned', '2030-Q4', '2026-11-01')).toBe('hand-over');
-    // квартал ввода идёт — ещё строится; со следующего дня после квартала — hand-over
-    expect(feedBuildingState('unfinished', '2026-Q4', '2026-12-31')).toBe('unfinished');
-    expect(feedBuildingState('unfinished', '2026-Q4', '2027-01-01')).toBe('hand-over');
-    expect(feedBuildingState('unfinished', '2027-Q2', '2027-06-30')).toBe('unfinished');
-    expect(feedBuildingState('constructed', '2027-Q2', '2027-07-01')).toBe('hand-over');
-    expect(feedBuildingState('constructed', '2027-Q3', '2027-07-01')).toBe('built');
-    expect(['2026-Q1', '2026-Q2', '2026-Q3', '2026-Q4'].map(afterQuarter)).toEqual([
-      '2026-04-01',
-      '2026-07-01',
-      '2026-10-01',
-      '2027-01-01',
-    ]);
+    expect(feedBuildingState('commissioned')).toBe('hand-over');
+    // прошедший квартал ввода без РВЭ — не «сдан» (было hand-over со следующего дня после квартала)
+    const late = feedBuildingState as (s: Parameters<typeof feedBuildingState>[0], ...rest: unknown[]) => string;
+    expect(late('unfinished', '2026-Q4', '2027-01-01')).toBe('unfinished');
+    expect(late('constructed', '2027-Q2', '2027-07-01')).toBe('built');
+  });
+  it('floorsRange (50 §50.10, D140 п. 2): от нижнего этажа до этаж + уровни − 1 верхнего; одна функция с feeds-assert', () => {
+    expect(floorsRange([{ floor: 7, levels: 1 }])).toBe('7');
+    expect(
+      floorsRange([
+        { floor: 3, levels: 1 },
+        { floor: 9, levels: 1 },
+        { floor: 5, levels: 1 },
+      ]),
+    ).toBe('3–9');
+    expect(floorsRange([{ floor: 1, levels: 3 }])).toBe('1–3'); // ТХ в 3 уровня
+    expect(
+      floorsRange([
+        { floor: 2, levels: 1 },
+        { floor: 8, levels: 2 },
+      ]),
+    ).toBe('2–9'); // двухуровневый пентхаус на 8-м
+    expect(floorsRange([{ floor: 4, levels: 0 }, { floor: 4 }])).toBe('4'); // уровней нет — один этаж
+    expect(floorsRange([])).toBe('');
   });
   it('promoChip (70 §70.6.2): {end:date} и {start:date} — «01.03.2027»', () => {
     const p = { start: '2026-11-01', end: '2027-03-01' };
@@ -143,10 +154,16 @@ describe('паспорт вида (10 §10.12)', () => {
     expect(v('yard', 0.05)).toBe('9,4 ч солнца в марте');
     expect(v('street', 0.8)).toBe('9,4 ч солнца в марте');
     expect(viewLineKind({ side: 'yard', horizonKm: 0.05, sunHoursMarch: 0 })).toBe('sun');
-    // D66 буквально: «{h} ч солнца в марте» и при h < 1 (другая строка — только решением ядра)
-    expect(sp(viewLine({ side: 'yard', horizonKm: 0.05, sunHoursMarch: 0 }))).toBe('0 ч солнца в марте');
-    expect(sp(viewLine({ side: 'street', horizonKm: 0.3, sunHoursMarch: 0.6 }))).toBe('0,6 ч солнца в марте');
-    expect(sp(viewLine({ side: 'street', horizonKm: 0.3, sunHoursMarch: 1 }))).toBe('1 ч солнца в марте');
+    // D134 п. 12: < 0,5 — «Без прямого солнца в марте», [0,5; 1) — «Меньше 1 ч …», от 1 ч — «{h} ч …»; ветка та же
+    const sun = (h: number) => sp(viewLine({ side: 'street', horizonKm: 0.3, sunHoursMarch: h }));
+    expect(sun(0)).toBe('Без прямого солнца в марте');
+    expect(sun(0.4)).toBe('Без прямого солнца в марте');
+    expect(sun(0.5)).toBe('Меньше 1 ч солнца в марте');
+    expect(sun(0.9)).toBe('Меньше 1 ч солнца в марте');
+    expect(sun(1)).toBe('1 ч солнца в марте');
+    expect(sun(1.1)).toBe('1,1 ч солнца в марте');
+    expect(viewLine({ side: 'yard', horizonKm: 0.05, sunHoursMarch: 0.6 })).toBe('Меньше 1\u00a0ч солнца в марте');
+    expect(viewLineKind({ side: 'street', horizonKm: 0.3, sunHoursMarch: 0.2 })).toBe('sun');
   });
 });
 
@@ -249,7 +266,7 @@ describe('badgesFor (30 §30.10): ≤ 2, порядок и виды', async () =
     ]);
     expect(zhkStage({ saleState: 'sale', salesStart: null, keysQuarter: '2027-Q3' })).toEqual({
       kind: 'neutral',
-      text: `Строится · ${quarterText('2027-Q3')}`,
+      text: `Строится · ключи с ${quarterText('2027-Q3')}`, // D134 п. 5
       icon: 'hard-hat',
     });
     expect(zhkStage({ saleState: 'presale', salesStart: '2026-11-14', keysQuarter: null })?.kind).toBe('brand');

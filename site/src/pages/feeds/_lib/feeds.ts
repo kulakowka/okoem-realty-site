@@ -2,7 +2,7 @@
 // в ЖК» — чистые функции каталога. Офферы — свободные квартиры и ТХ sale/built (627); бронь, presale, concept,
 // коммерция, паркинг — нет. Описание = факты + feedDescription() (ч. 7 ст. 28) ≤ 1 000 знаков, простой текст.
 // Картинки ЖК (JPEG ≈ 1440w) и реестр опубликованного передаёт эндпоинт: здесь нет astro:assets и lib/published.
-import { dateText, fromMln } from '../../../lib/format.ts';
+import { dateLegal, fromMln } from '../../../lib/format.ts';
 import { facetForms } from '../../../lib/morph.ts';
 import { FORMS, pluralForm, type PluralForms } from '../../../lib/plural.ts';
 import { url, type Tip } from '../../../lib/routes.ts';
@@ -19,7 +19,7 @@ import {
   zhkView,
 } from '../../../lib/catalog/indexes.ts';
 import { finishLabel, type Catalog, type Unit } from '../../../lib/catalog/load.ts';
-import { feedBuildingState, feedStamp, viewLine, yrlDates } from '../../../lib/catalog/status.ts';
+import { feedBuildingState, feedStamp, floorsRange, viewLine, yrlDates } from '../../../lib/catalog/status.ts';
 import { PROJECT_IDS, type FinishId, type Project, type ProjectId } from '../../../types/catalog.ts';
 import { DESCRIPTION_MAX, YML_CATEGORIES, YRL_NS } from './spec.ts';
 import { child, kids, parse, serialize, text, x, type XNode } from './xml.ts';
@@ -104,7 +104,7 @@ function yrlOffer(u: Unit, ctx: FeedCtx): XNode {
   const ph = need(byId(cat).phase.get(u.phaseId), `очереди ${u.phaseId}`);
   const p = need(byId(cat).project.get(u.projectId), `ЖК ${u.projectId}`);
   const b = need(byId(cat).building.get(u.buildingId), `корпуса ${u.buildingId}`);
-  const state = feedBuildingState(ph.state, ph.readyQuarter, cat.asOf);
+  const state = feedBuildingState(ph.state);
   const dates = yrlDates({
     asOf: cat.asOf,
     statusDate: u.statusDate,
@@ -112,7 +112,7 @@ function yrlOffer(u: Unit, ctx: FeedCtx): XNode {
     salesStart: ph.salesStart,
     firstSeen: ctx.firstSeen?.(v.url),
   });
-  // год постройки: сданный — год РВЭ, строящийся (и hand-over без РВЭ) — год квартала ввода
+  // год постройки: сданный (hand-over — только с РВЭ, D137 п. 7) — год РВЭ, прочие — год квартала ввода
   const builtYear = state === 'hand-over' && ph.rve ? ph.rve.date.slice(0, 4) : ph.readyQuarter.slice(0, 4);
   const apartment = v.kind === 'apartment';
   const space = (tag: string, value: number | null) =>
@@ -204,13 +204,12 @@ const MARKET = 'Первичный';
 const YML_FINISH: Readonly<Record<FinishId, string>> = { none: 'Черновая', prefinish: 'Черновая', final: 'Чистовая', design: 'Под ключ' };
 const LEVELS: PluralForms = ['уровень', 'уровня', 'уровней'];
 const param = (name: string, value: string | number) => x('param', { name }, plainText(String(value)));
-const range = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
 const mlnText = (n: number) => plainText(fromMln(n));
 /**
- * « на 1 ноября 2026» после цены «от» в фактах описания — только если концовки с датой нет: у строящихся дату цен
- * даёт концовка D92 «Цена на {asOf}, не оферта.», у сданных её нет (ревью data r3: дата дважды у 12 из 26)
+ * « на 1 ноября 2026 года» (D135) после цены «от» в фактах описания — только если концовки с датой нет: у строящихся
+ * дату цен даёт концовка D92 «Цена на {asOf}, не оферта.», у сданных её нет (ревью data r3: дата дважды у 12 из 26)
  */
-const priceAsOf = (p: Project, cat: Catalog) => (feedTailDated(p.id, cat) ? '' : ` на ${plainText(dateText(cat.asOf))}`);
+const priceAsOf = (p: Project, cat: Catalog) => (feedTailDated(p.id, cat) ? '' : ` на ${plainText(dateLegal(cat.asOf))}`);
 
 function ymlZhkOffer(p: Project, ctx: FeedCtx): XNode {
   const z = zhkView(p.id, ctx.cat);
@@ -277,8 +276,8 @@ function ymlPlan(p: Project, fpId: string, ctx: FeedCtx): XNode {
   const th = v.format === 'townhouse';
   const category = th ? 2 : v.studio || v.roomsLegal === null ? 10 : 10 + Math.min(4, v.roomsLegal);
   const name = `${v.title.replace(' · ', ', ')} в ЖК «${p.name}»`;
-  // «Этажи» — этажи, которые занимают свободные лоты: нижний этаж — верхний этаж + уровни − 1 (ТХ в 3 уровня — «1–3»)
-  const floors = range(Math.min(...free.map((u) => u.floor)), Math.max(...free.map((u) => u.floor + u.levels - 1)));
+  // «Этажи» — этажи, которые занимают свободные лоты (D140 п. 2): одна функция с feeds-assert
+  const floors = floorsRange(free);
   const where = th ? `${v.levels} ${pluralForm(v.levels, LEVELS)}` : floors.includes('–') ? `этажи ${floors}` : `${floors}-й этаж`;
   const facts = `${name}: ${unitsText(free)} в продаже, ${where}, ${mlnText(v.priceFrom ?? 0)}${priceAsOf(p, ctx.cat)}.`;
   return x(

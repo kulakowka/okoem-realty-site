@@ -2,7 +2,7 @@
 // 70 §70.8–70.9, сдвиг эпохи; вёрстка — колонтитул на каждой странице, Lang и Title, без капса. Без Chrome.
 import { describe, expect, it } from 'vitest';
 import { ANCHOR, legendAt } from '../../src/lib/legend.ts';
-import { dateText } from '../../src/lib/format.ts';
+import { dateLegal } from '../../src/lib/format.ts';
 import { getCatalog, isUnit, loadCatalog } from '../../src/lib/catalog/load.ts';
 import {
   constructionOf,
@@ -237,7 +237,7 @@ describe('отчёт застройщика: период закончился �
         const table = blocks.find((b) => b.t === 'table' && b.head.includes('Этажей возведено'));
         if (table?.t !== 'table') throw new Error('нет таблицы хода стройки');
         expect(table.rows.map((row) => sp(row[2]))).toEqual(r.rows.map((x) => `${x.pct} %`));
-        expect(blocks.some((b) => b.t === 'note' && sp(b.text) === `По данным застройщика на ${sp(dateText(r.date!))} года.`)).toBe(true);
+        expect(blocks.some((b) => b.t === 'note' && sp(b.text) === `По данным застройщика на ${sp(dateLegal(r.date!))}.`)).toBe(true);
       }
   });
   it('«Этажей возведено»: каркас закрыт (стадия после frame) — этажность корпуса, а не «—»', () => {
