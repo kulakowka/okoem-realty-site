@@ -12,7 +12,8 @@ import { formCtx } from './forms.config';
 type Props = LeadFormProps;
 const { form, place, mode = 'inline', context = {}, segments, heading, headingTag = 'h2', id } = Astro.props;
 const p = mode === 'template' ? 'lead' : (id ?? form);
-const { intent, waitStart } = formCtx(form, context);
+const { intent, waitStart, lot } = formCtx(form, context);
+// Бронь и «сообщить» несут очередь лота (70 §70.3.6, [legal-zhk]: [data-intent="book"] — с data-queue)
 const SEGS: Partial<Record<FormId, [string, string]>> = {
   viewing: ['Показ', '#zayavka'],
   callback: ['Звонок', `${url.company('kontakty')}#zayavka`],
@@ -26,6 +27,7 @@ const segs = segments?.length && segments.includes(form) ? segments : undefined;
   id={mode === 'inline' ? id : undefined}
   data-load="intent"
   data-intent={intent}
+  data-queue={intent && lot?.queue.id}
   data-start={waitStart}
 >
   {segs && (
@@ -42,7 +44,7 @@ const segs = segments?.length && segments.includes(form) ? segments : undefined;
         <legend class="vh">Что нужно</legend>
         {segs.map((s) => (
           <label>
-            <input type="radio" name="seg" value={s} checked={s === form} />
+            <input class="vh" type="radio" name="seg" value={s} checked={s === form} />
             {SEGS[s]?.[0]}
           </label>
         ))}

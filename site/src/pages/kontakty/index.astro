@@ -22,7 +22,7 @@ import Icon from '~/components/ui/Icon.astro';
 import Img from '~/components/ui/Img.astro';
 import { company, SITE_DEMO, zhkById } from '~/components/layout/chrome-data';
 import { OFFICE_IMG } from '~/components/forms/office-img';
-import { addr } from '~/components/forms/forms.config';
+import { BTN_HTML, addr } from '~/components/forms/forms.config';
 import { hoursText } from '~/lib/format';
 import { phoneText, telHref } from '~/lib/phone';
 import { locationPins } from '~/lib/plan/location';
@@ -131,7 +131,7 @@ const pins = locationPins('portfolio').flatMap((p) => {
                 data-place="kontakty"
                 data-ctx={JSON.stringify({ zhk: z.id, format: 'showroom' })}
               >
-                {tp('Записаться в демонстрационный зал')}
+                <span set:html={BTN_HTML.showroom} />
               </button>
             )}
           </li>

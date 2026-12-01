@@ -1,7 +1,9 @@
 // Слоты карточки результата квиза (80 §80.10.4, 30 §30.13.3): тексты — те же функции catalog, что у lotSlots()
 // (unitTitle, typo, rub, quarterText, строка строки JSON — slotLotOfRow), но без таблицы маршрутов lib/routes.ts
 // (≈ 1,4 КБ br в чанке result, ревью r1 perf P0-1): ссылка на лот — по шаблону из SSR (url.lot с метками, Quiz.astro).
-// TODO(catalog): lotSlots() без url (href — аргументом) — тогда здесь останется только вызов.
+// slotsOf() catalog (catalog/slots.ts) сюда не берём (интеграция r1, замер сборки 843 стр.): он везёт viewLine, ppm и
+// промо — `result` 6,08 > 6 (D127), а общий чанк slots с выдачей поднимает граф движка lot-filter до 18,09 > 18.
+// Равенство с lotSlots() на всех строках catalog.json держит quiz.test.ts.
 import { slotLotOfRow, typo, unitTitle, type SlotLot } from '~/lib/catalog/status';
 import { NBSP, formatNumber, quarterText, rub } from '~/lib/format';
 import type { ClientCatalog } from '~/types/catalog';

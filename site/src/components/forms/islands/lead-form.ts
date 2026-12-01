@@ -289,9 +289,13 @@ class LeadForm extends HTMLElement {
     if (this.#bound) return;
     this.#bound = true;
     this.addEventListener('input', (e) => this.#input(e));
+    // уход из поля (и закрытие #lead: фокус уходит на кнопку) — черновик сразу, не через 300 мс: повторное открытие
+    // быстрее таймера видело пустую форму (e2e dialogs «черновик переживает Esc», 1440)
     this.addEventListener('focusout', (e) => {
       const f = (e.target as Element).closest?.('form');
-      if (f && isField(e.target) && st(f).dirty.has(e.target)) void check(e.target, f);
+      if (!f || !isField(e.target)) return;
+      this.#save(f);
+      if (st(f).dirty.has(e.target)) void check(e.target, f);
     });
     this.addEventListener('change', (e) => this.#change(e));
     this.addEventListener('toggle', (e) => toggle(e.target as HTMLDetailsElement), true);
@@ -311,6 +315,7 @@ class LeadForm extends HTMLElement {
     });
     this.addEventListener('submit', (e) => {
       e.preventDefault();
+      this.#save(e.target as HTMLFormElement); // до успеха: send.ts стирает черновик, таймер не вернёт его после
       void submit(this, e.target as HTMLFormElement);
     });
     // form_abandon (80 §80.2.2): один слушатель на диалог — клон формы в #lead новый на каждое открытие, а событие —
@@ -343,7 +348,13 @@ class LeadForm extends HTMLElement {
     s.dirty.add(x);
     if (x.getAttribute('aria-invalid') && !message(x, f)) setError(x, '');
     clearTimeout(this.#t);
-    this.#t = window.setTimeout(() => draft(f, true), 300);
+    this.#t = window.setTimeout(() => this.#save(f), 300);
+  }
+  /** Черновик, если ввод его ещё ждёт */
+  #save(f: HTMLFormElement) {
+    if (this.#t) draft(f, true);
+    clearTimeout(this.#t);
+    this.#t = 0;
   }
   #change(e: Event) {
     const x = e.target as HTMLInputElement;

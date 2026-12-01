@@ -7,12 +7,13 @@
 // блок «Скоро: «Высокий луг»» (зал и старт продаж, Dz vl-1; после старта — cfg.vlStart — остров его убирает). «Сохранить в избранное»,
 // «Отправить близким» (/izbrannoe/?ids=…), [Ещё {N − 6} в каталоге]. Пусто — [Перезвоните мне] (callback, label).
 // Кнопки заявки (.quiz-res__acts) остров переносит в низ диалога — они видны без прокрутки списка.
-import { dateText } from '~/lib/format';
+import { dateLegal } from '~/lib/format';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import { ZHK, zhkById } from '../layout/chrome-data';
 import Disclaimer from '../ui/Disclaimer.astro';
 import Icon from '../ui/Icon.astro';
+import { BTN_HTML } from '../forms/forms.config';
 import { QT } from './quiz.config';
 
 const vl = zhkById('vl');
@@ -88,7 +89,7 @@ const nb = (s: string) => s.replaceAll(' ', '\u00a0');
     <p class="quiz-res__status" role="status"></p>
     <div class="quiz-res__acts">
       <button class="btn btn--primary quiz-res__vip" type="button" value="viewing" {...lead}>
-        {tp('Приватный показ с персональным менеджером')}
+        <span set:html={BTN_HTML.vip} />
       </button>
       <button class="btn btn--primary quiz-res__send" type="button" value="quiz" {...lead}>
         Прислать подборку
@@ -103,10 +104,10 @@ const nb = (s: string) => s.replaceAll(' ', '\u00a0');
     </div>
     {vl?.salesStart && (
       <div class="quiz-res__vl zhk--vl">
-        <p class="quiz-res__vl-h">{tp(`Скоро: «${nb(vl.name)}», старт продаж — ${dateText(vl.salesStart)}`)}</p>
+        <p class="quiz-res__vl-h">{tp(`Скоро: «${nb(vl.name)}», старт продаж — ${dateLegal(vl.salesStart)}`)}</p>
         <p class="quiz-res__vl-acts">
           <button class="btn btn--secondary" type="button" value="viewing" data-ctx='{"zhk":"vl","format":"showroom"}' {...lead}>
-            {tp('Записаться в демонстрационный зал')}
+            <span set:html={BTN_HTML.showroom} />
           </button>
           <a class="btn btn--tertiary" href={`${url.zhk(vl)}#zayavka`}>
             Сообщить о старте продаж

@@ -2,7 +2,8 @@
 // Согласие (70 §70.10.3, D86, [forms-consent]): чекбокс 24 без checked, текст — <label>; «Текст согласия ↗» — вне
 // <label>, но в той же строке, что конец текста (ревью r1 design P2-5: −24 px на согласие в первом экране), зона 32,
 // новая вкладка. Префилл согласия не отмечает. Подпись — через tp(): «и предложения», «в СМС» не висят на конце
-// строки (ревью r2 design P2-8; lint-ads сверяет текст 70 §70.10.3 с U+00A0 как с пробелом).
+// строки (ревью r2 design P2-8; lint-ads сверяет текст 70 §70.10.3 с U+00A0 как с пробелом). Перед «·» — U+2060:
+// пробел за <label> переносом не станет, «·» не начинает строку ([sep-lead] на 320; nowrap и U+00A0 Chrome не держат).
 import { tp } from '~/lib/typograf';
 import ExtLink from '../../ui/ExtLink.astro';
 
@@ -23,7 +24,7 @@ const { id, name, label, href, required = false } = Astro.props;
   </label>
   {href && (
     <span class="lead__doc">
-      {' · '}
+      {' \u2060· '}
       <ExtLink href={href} text="Текст согласия" icon="arrow-up-right" />
     </span>
   )}

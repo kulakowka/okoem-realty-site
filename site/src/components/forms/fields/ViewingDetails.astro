@@ -51,7 +51,7 @@ const APPS = [
       <div class="seg lead__fmt">
         {formats.map((f) => (
           <label>
-            <input type="radio" name="format" value={f} checked={f === def} />
+            <input class="vh" type="radio" name="format" value={f} checked={f === def} />
             {LABEL[f]}
           </label>
         ))}
@@ -68,7 +68,7 @@ const APPS = [
       <div class="seg">
         {APPS.map(([v, t]) => (
           <label>
-            <input type="radio" name="app" value={v} checked={v === 'max'} />
+            <input class="vh" type="radio" name="app" value={v} checked={v === 'max'} />
             {t}
           </label>
         ))}
@@ -104,7 +104,7 @@ const APPS = [
       <div class="lead__days">
         {DAYS.map((d, i) => (
           <label class="choice lead__pick">
-            <input type="radio" name="day" value={i + 1} />
+            <input class="vh" type="radio" name="day" value={i + 1} />
             <span aria-hidden="true">{d}</span>
             <span class="vh">{DAY_FULL[i]}</span>
           </label>
@@ -116,7 +116,7 @@ const APPS = [
       <div class="lead__slots">
         {slots.map((s) => (
           <label class="choice lead__pick">
-            <input type="radio" name="slot" value={s} />
+            <input class="vh" type="radio" name="slot" value={s} />
             {s.replace('-', NDASH)}
             <Icon name="check" />
           </label>

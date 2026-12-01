@@ -2,7 +2,7 @@
 // Только SSR (данные — chrome-data и lib/catalog); остров читает готовую разметку и ctx.
 import type { FormId, LeadContext, ZhkId } from '~/types/contracts';
 import { leadGoal, type GoalName } from '~/data/goals';
-import { dateText, hoursText } from '~/lib/format';
+import { dateLegal, hoursText } from '~/lib/format';
 import { FORMS as PL, plural } from '~/lib/plural';
 import { lotView, planView } from '~/lib/catalog/indexes';
 import type { LotView, PlanView, ZhkView } from '~/types/catalog';
@@ -94,12 +94,23 @@ export const V = {
   prices: ['Пришлём планировки и цены «{zhk}»', 'Прислать планировки и цены', 'Менеджер пришлёт в MAX или СМС'],
 } as const satisfies Record<Variant, readonly string[]>;
 
+/**
+ * Кнопки зала и VIP (D134 п. 10, 70 §70.14.6): < 37.5em — «Записаться в зал», «Приватный показ» (кнопка 30 §30.7.1 —
+ * в строку; полное — H2 диалога). HTML для set:html: хвост в span.lead__lg, его прячет forms.css. В кнопку — только
+ * внутри <span set:html>: .btn — flex, и без обёртки «Записаться в», хвост и «зал» становятся тремя flex-элементами без
+ * переноса между ними (/kontakty/ 1024: кнопка павильона 331 > 267 px колонки — layout [overflow], интеграция r1)
+ */
+export const BTN_HTML = {
+  showroom: 'Записаться в<span class="lead__lg">\u00a0демонстрационный</span> зал',
+  vip: 'Приватный показ<span class="lead__lg"> с\u00a0персональным менеджером</span>',
+} as const;
+
 /** vl-1 после старта (70 §70.6.4 п. 2) */
 export const SALES_OPEN = 'Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж';
 /** Подпись зала (D9) до и после старта продаж (D83) */
 export const showroomSub = (date: string) => ({
   date,
-  before: `Покажем макет, материалы и вид с участка. Квартиры начнём бронировать со старта продаж — ${dateText(date)}.`,
+  before: `Покажем макет, материалы и вид с участка. Квартиры начнём бронировать со старта продаж — ${dateLegal(date)}.`,
   after: SALES_OPEN,
 });
 /** Успех и /spasibo/ в проде (80 §80.5; в демо ссылки нет, D84) */
@@ -241,7 +252,7 @@ export function textsFor(
         heading: o.mode === 'template' && z ? `Старт продаж «${z.name}»` : 'Узнать о старте продаж первым',
         button: 'Сообщить о старте продаж',
         note: start
-          ? `Позвоним или напишем, когда откроются продажи — ${dateText(start)}`
+          ? `Позвоним или напишем, когда откроются продажи — ${dateLegal(start)}`
           : 'Позвоним или напишем, когда откроются продажи',
         // после старта (D83, 70 §70.6.4 п. 2): форма уходит звонком — текст 70 и [Перезвоните мне]
         after: start ? { heading: SALES_OPEN, button: 'Перезвоните мне', note: CALLBACK_NOTE } : undefined,
@@ -359,7 +370,7 @@ export function okTexts(form: FormId, o: { intent?: 'book' | 'notify'; demo: boo
       return o.zhk?.salesStart
         ? {
             title: 'Готово.',
-            text: `Сообщим о старте продаж «${o.zhk.name}» — ${dateText(o.zhk.salesStart)}`,
+            text: `Сообщим о старте продаж «${o.zhk.name}» — ${dateLegal(o.zhk.salesStart)}`,
             after: 'Продажи уже открыты — менеджер позвонит и расскажет о квартирах {when}',
           }
         : generic;
