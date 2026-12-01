@@ -8,13 +8,13 @@
 
 | Проверка | Итог |
 |---|---|
-| `git merge main` | ✅ fast-forward до `fbe144c` (конфликтов нет) |
+| `git merge main` | ✅ fast-forward до `fbe144c` (конфликтов нет); повтор 26.11 после остановки по лимиту — уже актуально, `main` не двигался |
 | `astro check` | ✅ 0 / 0 / 0 (717 файлов) |
-| vitest зоны (7 файлов) | ✅ 613 ✓ (seo-assert, seo-lock, link-graph, uniqueness 37, lint-ads 230, lint-content, feeds-assert 95) |
-| `zone-guard qa-gates` | ✅ 16 файлов, чисто |
-| мутанты `integration r1` | ✅ 26 новых ручных + 3 якоря: 29 из 29 убиты (2 живых добиты тестами: «0,7 ч солнца» без ветки, «2026 г.») |
+| vitest зоны (7 файлов) | ✅ 619 ✓ (seo-assert 152, seo-lock, link-graph, uniqueness 37, lint-ads 230, lint-content, feeds-assert 95) |
+| `zone-guard qa-gates` | ✅ 21 файл, меток TODO 0, ждут зону 0 |
+| мутанты `integration r1` | ✅ 28 ручных + 3 якоря убиты (2 живых добиты тестами: «0,7 ч солнца» без ветки, «2026 г.»; 2 новых — выход без слива, asOf с « года»). **Круг изменений** (`mutate.mjs` без флагов, как зовёт verify; merge-base `fbe144c`): 43 мутанта — 43 убиты, живых 0, таймаутов 0, 501 с |
 | `accept` | см. «Сдача» ниже |
-| полный круг `mutate --full` | см. «Сдача» ниже |
+| полный круг `mutate --full` | не прогонялся (826 мутантов; под нагрузкой фазы 2 — часы): база `mutate-base.json` не записана, verify берёт круг от merge-base с `main` — ночной прогон `--full --write-base` |
 
 ### Пункты
 
@@ -36,8 +36,19 @@
 | complex: D134 п. 7 (×2), блоки buy на T03 | ✅ п. 2, 3 выше |
 | lot r3 P2-7: `[words]` T07 | ✅ без расчёта и FAQ; остаток — вопрос D ядру |
 | catalog final: B13 в группе из 3 | ✅ п. 2 выше |
+| data 26.11: `building-state`, концовка, «года», солнце | ✅ hand-over — только при РВЭ (своя копия, не `idx.feedBuildingState`: гейт не проверяет код им же; `commissioned` без РВЭ — тоже ✗); концовку сданных с ИИ, «года», строку солнца гейт сверяет своими правилами (п. 3) |
+| core 26.11: `[price-sync]` и «года» в `dateText()` | ✅ `asOfText` — `asOfWords()`: хвост « года» снят (мета и `AT_DATE`/`DATE_AT` — без него), тест и ручной мутант |
+| qa 26.11: `param-href`, `dates.spec` (core r1 spec), `feeds-assert.test` | ✅ `param-href` — на хелперах qa (п. 4); `dates.spec`: в момент «старт + 1 с» «Старт продаж · {dayMonth(d)}» (d из `salesStarts()`) — только внутри `[data-before]` ≤ сегодня, в `<body>` и в `<template>` (мега-меню D130); `html[data-start]` ⊇ `salesStarts()` (D138); страницы — эталоны [fuse], до 6 прочих, `/zhk/`, `/karta-sayta/`; describe «контракт фида» — `timeout: 120_000` |
 
-- **Отправлено:** complex (строка T02, ✗ до переключения), buy (D134 п. 4, D135), data (правила 1.4 в фидах), convert (D135), catalog (B13, D135), lot (T07), content (СГ без 200 слов), core (D для нормы T07), qa (`mutate` в verify, `param-href` на хелперах, `stepNo` и NBSP).
+- **Отправлено:** complex (строка T02, ✗ до переключения), buy (D134 п. 4, D135), data (правила 1.4 в фидах), convert (D135), catalog (B13, D135), lot (T07), content (СГ без 200 слов), core (D для нормы T07), qa (`mutate` в verify, `param-href` на хелперах, `stepNo` и NBSP). Продолжение 26.11: core (стадия на карте сайта без пары D83), complex (`ZhkCard menu` в мега-меню — `pageDated`), qa (`dates.spec` и `feeds-assert.test` сделаны; `process.exit()` обрезает вывод их гейтов).
+
+### Сдача (26.11, `fc4b301` → `bf0e32d`)
+
+- **Нашёл при сдаче:** `process.exit()` сразу после тысяч строк ✗ в трубу (macOS — запись асинхронная) обрезал вывод гейта: в `verify --keep-going` `lint-ads` дал 1 802 ✗ из 2 642, `lint-content` — 3 723 из 3 771 без итоговой строки (verify считает ✗ по строкам). Все 9 гейтов — `exitFlushed()` (`seo-assert.mjs`): выход после слива stdout и stderr; тест с отстающим читателем (мутант «без слива» убит 4 из 4). Тот же риск у скриптов qa — письмо.
+- **`accept qa-gates`** (`fc4b301`): ❌ на шаге 2 — только методика qa, ждёт синка `zone/qa` `83ad285`: `lint-styles [css-import]` × 4 (`lot.css?url`, D129), `unit` × 3 (`ad-area.test` × 2, `first-screen.test` — живой `pending` `templates.json`). Свои: `check` 0/0/0, `zone-guard` ✓; до гейтов сборки accept не доходит. ACCEPT2_LINE
+- **`verify --zone qa-gates --keep-going`** (сборка `.builds/qa-gates.kg`, 843 стр., без e2e/LH/раскладки; 735 с) и повтор `lint-ads`/`lint-content` с `exitFlushed`: `seo-assert` ✓ 0, `url-lock` ✓, `link-graph` ✓ 0 (843 стр., глубина ≤ 3), `uniqueness` ✓ 0 ✗ (△ 74 `[words]` — вопрос D ядру), `iptc` ✓ (1 357 кадров), `storage-check` △ 1 (`cookie-banner` удаляет `_ym*` при отзыве — ручная сверка). Красные — **чужие дефекты**, правила гейтов по SPEC 1.4: `lint-ads` 2 642 — convert 2 010 `[price-attr]` (`p.lead__chip`) + 627 `[legal-zhk]` (`tpl-lead-lot` без `data-queue`), complex 2 (`/zhk/` — строка D134 п. 7 не поставлена), buy 3 `[offers]` (T20 «Акция завершилась … года.» — с точкой); `lint-content` 3 771 `[latin]` «JavaScript» (D135) — convert 2 379 (формы, квиз), buy 1 380 (`Mortgage/Installment/FamilyCheck`), catalog 2 (`/izbrannoe/`, `/sravnenie/`); △ 3 638 `[date-text]` ждёт `dateText()` core; `feeds-assert` 6 — data (ИИ 19 + 2, «года» 627 + 26, солнце 116 + 20; исправлено в `zone/data`, ждёт синка).
+- **e2e `legal` + `seo`** по `.builds/qa-gates.kg` (735 тестов): ✓ 201 · ✗ 18 · skip 516. `param-href` ✓ все, `mortgage` ОЯ k1-12 ✓. ✗ — чужие: `dates` стадия × 7 (на `main` нет D138 core — `.ftr__note`, `#menu`, `html[data-start]` на 6 стр.; мега-меню `ZhkCard menu` — complex; карта сайта — core; на `.builds/core` остаются только последние два), `mortgage` Г1 × 1 (content — заглушка `GuideRaschet`), `pages-structure` H1 T27/T28 × 10 (core).
+- **Открыто:** полный круг `mutate --full --write-base` (ночью); зелёный `accept` — после синка qa (`lint-styles`, `unit`); красные гейты сборки — после синков convert, buy, catalog, data, complex, core.
 
 ## Ревью r3 (10.11.2026): правки по `docs/reviews/zone-qa-gates-r3-{spec,adversary}.md`
 
@@ -524,3 +535,9 @@ BASE_URL=https://localhost:4412 OUT_DIR=../.builds/qa-gates npx playwright test 
 - accept 2026-11-10 15:02 · `03edd98` · verify --zone qa-gates: ✅ зелёный (dist-report/verify.md)
 
 - accept 2026-11-10 17:03 · `ec44828` · verify --zone qa-gates: ✅ зелёный (dist-report/verify.md)
+
+- accept 2026-11-26 12:29 · `abe7950` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-26 14:27 · `fc4b301` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-26 14:59 · `bf0e32d` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
