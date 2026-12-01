@@ -23,8 +23,9 @@ customElements.define(
           this.res = fetch(j, { signal: AbortSignal.timeout(8000), credentials: 'same-origin' });
           this.res.catch(() => {}); // сбой покажет вид (fav--error)
         }
-        // вид и format одной волной: status → format иначе шёл бы ещё одним кругом сети (fav-format.ts)
-        if (!cmp) void import('../fav-format');
+        // карточка — той же волной, что вид: её status и format приходят второй волной, а не третьей-четвёртой (rolldown
+        // транзитивные импорты в чанк вида не поднимает); чанк уже есть — без фасада и лишнего запроса старта T29 (D127)
+        if (!cmp) void import('../cards');
       }
       const m = has ? (cmp ? import('../compare-view') : import('../fav-view')) : cmp ? import('../compare') : import('../fav');
       void m.then((x) => x.start(this));

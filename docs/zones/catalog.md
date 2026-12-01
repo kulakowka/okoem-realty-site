@@ -2,6 +2,39 @@
 
 > Выборщик (каталог, посадочные, подборки), карточка лота, фильтр и его движок; дальше — избранное, сравнение, коммерция, паркинг. Ядро — `docs/spec/SPEC.md` §7.2–7.3 (D18, D21, D46, D85, D89, D91, D94, D113, D121); модули 20 §20.8, 30 §30.9–30.10, 40 §40.7.1, 60 §60.8.3. Пути — от `site/`. Порт — 4404, `astro dev` — 4304.
 
+## Интеграция r1 (26.11.2026): красное полного `verify` `main` и ящик 25–26.11
+
+> Ветка `zone/catalog` = `main` `fbe144c` (merge `main` — «Already up to date») + работа прерванного агента 13:45 (`fav-list` без фасада `fav-format` — доделана, вошла в `73f31f5`). Пункты — строка **catalog** в «По зонам» `docs/reviews/integration-r1.md` и ящик `.builds/inbox/catalog.md` 25–26.11. Замеры — сборка `.builds/catalog` 26.11 14:38 (`h2.mjs` :4404, Chrome stable, 412 touch, CPU × 4, load машины 12–20: рядом шли 3 verify других зон).
+
+| Проверка | Итог |
+| --- | --- |
+| `astro check` · vitest зоны (catalog, compare, lib/catalog, quiz) · prettier | ✅ 0/0/0 (716 файлов) · 280 тестов · 0 |
+| `zone-guard catalog` | ✅ 8 файлов, меток `TODO(` в своих 0 (в коде — 3 `TODO(core)` и 1 `TODO(convert)`, ждут зону) |
+| `budget` (D127) | ✅ 0 ошибок; граф движка `lot-filter` 18 432 из 18 432 Б (до правок — 18 392; после — `render` без `yieldToMain`, чуть меньше); `fav-list` оболочка 0,35, вид 9,06 |
+| `transfer` T29 mobile | ✅ старт **13,91** `izbrannoe` / 13,54 `sravnenie` ≤ 14 (accept 10:45 — 14,0 ✗) |
+| `inp` T15 по методике qa (`zone/qa` `83ad285`: касание, LoAF до +500 мс), × 5 | ✅ `show-n` LoAF **0** (0/0/54/0/0; до правок 52–57, у qa 67), INP 48; `filter-open` 0, INP 40–80. ⚠ `chip-2k` 54–73 под нагрузкой — кадр клика по чипу вне скриптов (скрипты 8–11 мс), код не менялся; по методике `main` на сборке до правок — медиана 0 |
+
+### По пунктам
+
+| Пункт | Итог |
+| --- | --- |
+| Старт T29 `[js-start]` 14,0 > 14 | ✅ фасад `fav-format.ts` снят: оболочка `<fav-list>` берёт `import('../cards')` той же волной, что вид (status и format карточки — второй волной), без лишнего чанка и запроса |
+| `inp show-n` (письмо qa 26.11) | ✅ «назад» по записи шторки: `popstate` во время закрытия URL не пишет (флаг `closing`), выдача и URL — задачей после кадра закрытия (`afterPaint`), `replaceState` 2–3 мс вместо 18–20. Выдача по вводу — по 8 карточек за кадр (`render.ts`, `seq` против наложения двух вводов), «Ещё» и возврат — по 24. Разбор кадра (трасса Chrome): вставка ссылок будит document rules `speculationrules` (core, `seo/Head.astro`) — Chrome микрозадачей считает стиль ≈ 860 элементов и раскладку всей страницы (20–25 мс под CPU × 4); без правила — длинных кадров 0 из 3. Письмо core |
+| Поповер ≥ 64em: Shift+Tab дальше «Цены» (письмо qa 26.11) | ✅ фокус с клавиатуры (`:focus-visible`) на соседнюю кнопку группы закрывает (= применяет) поповер; мышь по соседней группе — смена на месте, как было. Playwright 1440, Chromium и WebKit ✓; выдача 412 «Комнаты 2 → Показать» и 1440 два чипа подряд — 23 карточки + квиз 9-й, дублей 0 |
+| D135 `[latin]` «JavaScript» в `FavList` (письмо qa-gates) | ✅ «Чтобы открыть избранное (сравнить квартиры), включите в браузере выполнение скриптов.» — по образцу 80 §80.4 D135 |
+| D135 видимая дата (письмо core) | ✅ «Показаны квартиры на … года» — `dateLegal()` (есть в `main`) в строке ошибки выдачи и шахматки |
+| ♡ T08 webkit-iPhone (`fav.spec`, `states.spec`) | ⏳ не catalog: ранний клик по ♡ лота до L2 теряется в L1 (письмо core 26.11); правка core — `zone/core` `84ea955`, в `main` нет. Перепроверить после влития |
+| 3 метки `TODO(core)` (`QueueDz.astro`, `dz.ts`, `fav-acts.ts`) | ⏳ D138 `<Disclaimer kind="zhk" queues lines>` и D126 событие `toast` — в `zone/core` `84ea955`, в `main` нет; снимаю после синка (`QueueDz` → одна строка, `dz.ts` — прочь, тост — событием) |
+| D139 п. 1: `STEP.price` 1e4, `mlnQ` с двумя знаками | ⏳ `N1` с двумя знаками — в `zone/core`; в `main` разбор query отбросил бы вторую цифру |
+| q41 у сданных (письмо content) | ⏳ q41 в `main` нет, `faqItems()` бросает — после влития content T04/T05 `sg`, `sl` → `[3, 12, 20, 41]` (ответ — `inbox/content.md`) |
+| `slotsOf()` для квиза (письмо convert) | отклонено: граф движка без запаса на новую границу чанка; карточка квиза с равенством на всех строках — достаточно (ответ — `inbox/convert.md`); `TODO(convert)` в `critical/quiz.css` — до D по `site.css` |
+| Методика qa | у qa (`zone/qa` `83ad285`): `inp` касанием, «не относится» по `main .cat-small` (класс не переименовываю), ложные `show-n` 22,2, кольцо `a.lot-card__a`, `fav.spec` ⇄ < 600 и крошки, «SHEET #menu», `links` |
+| Чужое в accept catalog | convert — `lint-ads` (`lead__chip`, `tpl-lead-lot`), `motion` `.quiz__bar i`, `[sep-lead] lead__doc`, «Машино-место» T26 (`LeadFormBody.astro:325`); content — `ad-area` Г1; qa-gates/content — `uniqueness [text]` СГ (сделано в их ветках); qa — `lint-styles` `lot.css?url`; core — axe T29 `label-content-name-mismatch`, `pageerror` View Transition |
+
+### Просьбы (`.builds/inbox/*.md`, 26.11, интеграция r1)
+
+- **core:** вставка ссылок островами будит `speculationrules` (стиль и раскладка всей страницы микрозадачей) — сузить правила или принять как цену prefetch. **qa:** `show-n` < 50, тест поповера с клавиатуры в `catalog.spec`, `chip-2k` — на спокойной машине. **content:** q41 — после влития. **convert:** `slotsOf()` — не сейчас.
+
 ## Ревью final (25.11.2026): правки по `docs/reviews/zone-catalog-final-{spec,design,perf}.md`
 
 > Ветка `zone/catalog` после merge `main` (`d192d4f`: синк complex `1c4c275` — `ZhkCard cols`, 46 коммитов). Номера — по отчётам: S — spec, D — design, P — perf. Замеры — сборка `.builds/catalog` 22:27–22:35, `h2.mjs` :4404, Chrome stable.
@@ -594,3 +627,5 @@ bash scripts/qa/zone.sh dev catalog                                      # ви�
 - accept 2026-11-25 21:34 · `eab1215` · verify --zone catalog: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-25 23:56 · `1f0a6e1` · verify --zone catalog: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-26 10:45 · `fbe144c` · verify --zone catalog: ❌ красный (dist-report/verify.md)

@@ -116,12 +116,14 @@ export function start(c: Ctx) {
       next?.focus();
     }
   });
-  // касание или фокус мимо поповера (мышь, Tab из сводки) — закрыть; кнопки групп — мимо: смена группы идёт на месте
-  // (root.pop), без гонки close → back() и нового pushState
+  // касание или фокус мимо поповера (мышь, Tab из сводки) — закрыть; кнопки групп под мышью — мимо: смена группы идёт
+  // на месте (root.pop), без гонки close → back() и нового pushState. С клавиатуры (Shift+Tab с кнопки группы на
+  // соседнюю, :focus-visible) — тоже мимо: поповер закрыт (= применён), фокус остаётся, где он есть (письмо qa 26.11)
   for (const ev of ['pointerdown', 'focusin'])
     document.addEventListener(ev, (e) => {
       const t = e.target as Element;
-      if (pop && !sheet.contains(t) && !t.closest?.('.flt-bar__g')) close();
+      if (!pop || sheet.contains(t) || t === from) return;
+      if (!t.closest?.('.flt-bar__g') || (e.type === 'focusin' && t.matches(':focus-visible'))) close();
     });
   // ширина экрана упала ниже 64em — поповер закрыть (шторка — снизу)
   matchMedia('(width >= 64em)').addEventListener('change', close);

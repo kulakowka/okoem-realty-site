@@ -7,7 +7,7 @@
 // поповер или шторка, строки Dz не трогаем — полоса с поповером не уезжает из-под пальца (ревью r2 design P1-2), их
 // снимает закрытие. Раскладку перерисовка читает только на заходе с ? и до первой записи в DOM (ревью r3 perf P1-2).
 // Чанк — с первой перерисовкой или «Показать ещё».
-import { yieldToMain } from './data';
+import { afterPaint } from './data';
 import { relax } from '~/lib/catalog/filter';
 import { cardNode } from './cards';
 import { focusFirst, pressedIds } from './pressed';
@@ -18,6 +18,7 @@ import type { Ctx } from './engine';
 const PAGE = 24;
 let quiz: Element | null | undefined; // 9-я ячейка (T15, T16): узел переживает перерисовки
 let held = true; // заход с ?: обёртка держит высоту SSR до первого ввода (CLS 0)
+let seq = 0; // перерисовка по кадрам: новый ввод до её конца — прежняя дальше не пишет
 
 /** auto — перерисовка без ввода пользователя (boot движка): строки Dz остаются как в SSR */
 export async function render(c: Ctx, append = false, auto = false) {
@@ -45,10 +46,16 @@ export async function render(c: Ctx, append = false, auto = false) {
   const fm = finishMask(c.s.finish); // «Отделка — опция» у лотов, попавших в выдачу опцией
   const from = append ? list.querySelectorAll('.cat-results__li').length : 0;
   const to = Math.min(n, c.shown - (quiz && n > 8 ? 1 : 0)); // квиз — 9-я ячейка: карточек на одну меньше
-  for (let k = from; k < to; k += PAGE) {
-    if (k > from) await yieldToMain();
+  // выдача по вводу («Показать N», чипы, сортировка) — по 8 карточек за кадр, «Ещё» и возврат — по 24: вставка ссылок
+  // будит document rules speculationrules core, и Chrome микрозадачей считает стиль и раскладку всей страницы (≈ 860
+  // элементов, 20–25 мс под CPU × 4) — с 24 карточками кадр «Показать» выходил за 50 (LoAF show-n 52–57, интеграция r1)
+  const step = append || auto ? PAGE : 8;
+  const g = ++seq;
+  for (let k = from; k < to; k += step) {
+    if (k > from) await afterPaint(); // часть за кадр (не yieldToMain: продолжение успевало до отрисовки)
+    if (g !== seq) return;
     const frag = document.createDocumentFragment();
-    for (const it of all.slice(k, Math.min(to, k + PAGE))) {
+    for (const it of all.slice(k, Math.min(to, k + step))) {
       const li = cardNode(tpl, c.data.c, it, c.cfg, pressed, fm);
       if (!auto) li.classList.add('is-in'); // fade — только карточкам по вводу (40 §40.7.1)
       frag.append(li);
