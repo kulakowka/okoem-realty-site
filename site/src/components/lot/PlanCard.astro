@@ -10,9 +10,9 @@ import { planThumbSize } from '~/lib/plan';
 import { typo } from '~/lib/catalog/status';
 import { dotNb, freeText } from './plans';
 
-// priority — внутризонное (T06): первый ряд в 1Э — eager, первая плитка — fetchpriority и data-lcp (60 §60.9; ревью lot r1
-// P1-39). TODO(core): `PlanCardProps.priority?` в контракте §7.3 Г (просьба этапа 1) — тогда тип отсюда убрать.
-type Props = PlanCardProps & { priority?: 'lcp' | 'eager' };
+// priority (§7.3 Г, contracts-v1.1 D138; T06): первый ряд в 1Э — eager, первая плитка — fetchpriority и data-lcp (60 §60.9;
+// ревью lot r1 P1-39).
+type Props = PlanCardProps;
 const { plan, variant, priority } = Astro.props;
 const { w, h } = planThumbSize(plan.layoutId);
 // общий масштаб миниатюр по площади (ревью lot r1 P2-31): студия не рисуется размером евро-3

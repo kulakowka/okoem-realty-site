@@ -416,7 +416,7 @@ const nth = (n) => `${n}-я очередь`;
  * @param {Queue[]} qs — очереди в порядке data-queues
  * @param {{ demo?: boolean, phasesOf: (projectId: string) => number }} o
  */
-export function zhkTextExpected(qs, { demo = true, phasesOf }) {
+export function zhkTextExpected(qs, { demo = true, phasesOf, line = false }) {
   const live = qs.filter((q) => q.saleState !== 'built');
   const built = qs.filter((q) => q.saleState === 'built');
   const tail = demo ? ' (демо: юрлица вымышлены)' : '';
@@ -427,6 +427,8 @@ export function zhkTextExpected(qs, { demo = true, phasesOf }) {
   });
   if (builders.length === 1 && !built.length) {
     const { q, queue } = builders[0];
+    // variant="line" (D139 п. 8, #cell-preview): «{застройщик} · проектная декларация — на наш.дом.рф ↗» одной строкой
+    if (line) return `${q.developerName} · проектная декларация — на наш.дом.рф ↗${tail}`;
     return `Застройщик${queue ? ` (${queue})` : ''} — ${q.developerName}. Проектная декларация — на наш.дом.рф ↗${tail}.`;
   }
   const parts = [];
@@ -841,7 +843,8 @@ function legalZhk(p, ctx, add) {
       add('legal-zhk', `Dz: очереди ${bad.join(', ')} нет среди sale·presale·built (concept — никогда)`, dz);
       continue;
     }
-    for (const e of zhkIssues(visibleTextIn(dz), /** @type {Queue[]} */ (qs), { demo: ctx.demo, phasesOf, developers: L.developers }))
+    const line = /(?:^|\s)disclaimer--line(?:\s|$)/.test(dz.attrs.class ?? ''); // D139 п. 8
+    for (const e of zhkIssues(visibleTextIn(dz), /** @type {Queue[]} */ (qs), { demo: ctx.demo, phasesOf, developers: L.developers, line }))
       add('legal-zhk', `Dz «${ids.join(' ')}»: ${e}`, dz);
     const link = find(dz, (n) => n.tag === 'a' && /наш\.дом\.рф/u.test(textIn(n)));
     const want = qs.find((q) => q?.declarationUrl)?.declarationUrl;

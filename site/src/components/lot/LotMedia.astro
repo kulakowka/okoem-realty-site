@@ -11,7 +11,6 @@ import Img from '~/components/ui/Img.astro';
 import Tabs from '~/components/ui/Tabs.astro';
 import LotPlan from './LotPlan.astro';
 import HorizonMeter from '~/components/ui/HorizonMeter.astro';
-import HmStatic from './HmStatic.astro';
 import { manifest } from '~/lib/images';
 import { VIEW } from './presets';
 import { genplanAlt, genplanSize } from '~/lib/plan/genplan';
@@ -92,9 +91,7 @@ const gp = m.genplan ? { ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, lot.bui
           {viewCap && <figcaption class="lot-media__vcap">{tp(viewCap)}</figcaption>}
         </figure>
         <div class="lot-media__hm">
-          <HmStatic>
-            <HorizonMeter view={lot.view} variant="scale" />
-          </HmStatic>
+          <HorizonMeter view={lot.view} variant="scale" reveal={false} />
         </div>
       </div>
     )}

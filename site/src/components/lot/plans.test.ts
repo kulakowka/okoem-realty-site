@@ -206,7 +206,7 @@ describe('тексты по стадии: отделка B04 и площадь B
     // у сданной чистовой выбирать палитру нечего
     expect(finishText('final', true)).not.toMatch(/Палитр/);
   });
-  it('B13 по стадии: у сданных нет q22 «до ввода» и q23 «по ДДУ» (ревью lot final spec P1-2), presale T07 — без q3', () => {
+  it('B13 по стадии: у сданных нет q22 «до ввода» и q23 «по ДДУ» (ревью lot final spec P1-2), presale T07 — q40 вместо q3', () => {
     for (const t of ['T06', 'T07', 'T08'] as const) {
       expect(faqRefs(t, 'built'), t).not.toEqual(expect.arrayContaining([22]));
       expect(faqRefs(t, 'built'), t).not.toEqual(expect.arrayContaining([23]));
@@ -217,7 +217,7 @@ describe('тексты по стадии: отделка B04 и площадь B
     expect(faqRefs('T06', 'sale')).toEqual([20, 22, 23]);
     expect(faqRefs('T07', 'sale')).toEqual([3, 22, 23]);
     expect(faqRefs('T08', 'sale')).toEqual([3, 4, 12, 23]);
-    expect(faqRefs('T07', 'presale')).not.toContain(3);
+    expect(faqRefs('T07', 'presale')).toEqual([40, 22, 23]);
   });
   it('у строящегося и presale — по проекту', () => {
     expect(areaNote('sale')).toMatch(PROJECTED);

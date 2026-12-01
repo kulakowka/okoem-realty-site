@@ -42,15 +42,16 @@ describe('planPage (T07, 20 §20.9)', () => {
     expect(m.queues).toEqual(['vl-1']);
   });
 
-  it('soldout: нет цены и расчёта; B20 — 4 похожие квартиры в продаже', () => {
+  it('soldout: нет цены и расчёта; B20 — до 4 похожих квартир в продаже (D137 п. 3: меньше — сколько нашлось)', () => {
     for (const id of ['sg-4k-112m', 'sl-penthaus-248m', 'sl-penthaus-318m']) {
       const m = planPage(id);
       expect(m.plan.state).toBe('soldout');
       expect(m.price).toBeNull();
       expect(m.raschet).toBeNull();
-      expect(m.similarLots.length).toBe(SIMILAR_N);
+      expect(m.similarLots.length, id).toBeLessThanOrEqual(SIMILAR_N);
       expect(m.similarLots.every((v) => v.inSale)).toBe(true);
     }
+    expect(planPage('sg-4k-112m').similarLots.length + planPage('sl-penthaus-248m').similarLots.length).toBeGreaterThan(0);
   });
 
   it('похожие: квартиры — свой ЖК; таунхаусы — все ТХ сайта (50 §50.12), сначала свой ЖК', () => {

@@ -207,7 +207,7 @@ export function lotPage(id: string, deps: LotPageDeps): LotPage {
   const built = lot.queue.saleState === 'built';
   const viewId = `${zhk.id}-VIEW-${lot.view.side}-${lot.view.band}`;
   const viewFrame = deps.hasFrame(viewId) ? viewId : null;
-  // TODO(plans): файл блока ТХ /plans/genplan-{zhk}-t{n}.svg (D141) — у T08t вкладка «Генплан» появится сама
+  // генплан корпуса или блока ТХ (/plans/genplan-{zhk}-{k|t}{n}.svg, D141 п. 4): вкладка — только если файл есть у plans
   const genplan = building.genplanFile && deps.hasGenplan?.(building.genplanFile) ? building.genplanFile : null;
   const tabs: LotTab[] = [
     { id: 'plan', label: 'План' },

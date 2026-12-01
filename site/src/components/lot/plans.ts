@@ -420,14 +420,14 @@ export function finishText(finish: ZhkView['finish'], built: boolean): string {
  * B13 по шаблону (20 §20.9 T06 q20, q22, q23 · T07 q3, q22, q23; §20.10.2 T08 q3, q4, q12, q23) и стадии. У сданных
  * (ДКП, площадь по обмерам) q22 «до ввода дома» и q23 «пересчитают по цене м² из ДДУ» спорят с B19 и «Ввод и ключи» той
  * же страницы (70 §70.7 «Готовый») — вместо них q12 «Что входит в цену» и q24 «Когда можно начинать ремонт?» (ревью lot
- * final spec P1-2; буква — D у ядра). T07 `presale` — без q3: брони до старта нет (70 §70.3.1, D134 п. 11)
+ * final spec P1-2; буква — D у ядра). T07 `presale` — q40 вместо q3: брони до старта нет (70 §70.3.1, D134 п. 11)
  */
 export function faqRefs(t: 'T06' | 'T07' | 'T08', stage: 'built' | 'presale' | 'sale'): number[] {
   const built = stage === 'built';
   if (t === 'T08') return [3, 4, 12, built ? 24 : 23];
   const tail = built ? [12, 24] : [22, 23];
-  // TODO(content): вопрос о старте продаж и листе ожидания (D134 п. 11) — номер в faq.yaml, у presale вместо q3
-  if (t === 'T07') return stage === 'presale' ? tail : [3, ...tail];
+  // T07 presale: q40 «Когда начнутся продажи и как узнать о старте?» вместо q3 (D134 п. 11, faq.yaml content)
+  if (t === 'T07') return [stage === 'presale' ? 40 : 3, ...tail];
   return [20, ...tail];
 }
 

@@ -1,7 +1,0 @@
----
-// Шкала HorizonMeter в hero лота без рисования (40 §40.6.3: data-reveal на и внутри hero запрещён, qa [motion-scope]):
-// разметка core из слота, у шкалы снят data-reveal. TODO(core): проп `reveal={false}` у <HorizonMeter> — обёртку убрать.
-const html = (await Astro.slots.render('default')).replace(/\sdata-reveal="draw"/g, '');
----
-
-<Fragment set:html={html} />

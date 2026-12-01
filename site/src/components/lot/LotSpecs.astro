@@ -4,7 +4,6 @@
 // (#gorizont), подпись «оценка, не гарантия» — в нём. Черновой план (D110) — только расшифровка номеров.
 import type { LotPage } from './lot-page';
 import HorizonMeter from '~/components/ui/HorizonMeter.astro';
-import HmStatic from './HmStatic.astro';
 import LotExpl from './LotExpl.astro';
 import { markerLegend } from './explication';
 import { tp } from '~/lib/typograf';
@@ -26,9 +25,7 @@ const legend = m.expl ? [] : markerLegend({ layoutId: m.lot.plan.layoutId });
           <div class:list={['lot-specs__row', 'lot-specs__row--view', m.viewFrame && 'lot-specs__row--tabbed']} id="gorizont">
             <dt>{s.k}</dt>
             <dd>
-              <HmStatic>
-                <HorizonMeter view={m.lot.view} variant="scale" />
-              </HmStatic>
+              <HorizonMeter view={m.lot.view} variant="scale" reveal={false} />
             </dd>
           </div>
         ) : (

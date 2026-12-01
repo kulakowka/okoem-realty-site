@@ -39,7 +39,8 @@ describe('lotPage (T08, T08t, 20 §20.10)', () => {
     expect(lotPage('tz-k4-118', deps).genplan).toBeNull();
     const m = lotPage('tz-k4-118', { ...deps, hasGenplan: (f) => f === '/plans/genplan-tz-k4.svg' });
     expect(m.genplan).toBe('/plans/genplan-tz-k4.svg');
-    expect(lotPage('sg-t2-1', { ...deps, hasGenplan: () => true }).genplan).toBeNull(); // у блока ТХ файла нет
+    // у блока ТХ — свой файл генплана (D141 п. 4: genplanFile data, файл plans)
+    expect(lotPage('sg-t2-1', { ...deps, hasGenplan: (f) => f === '/plans/genplan-sg-t2.svg' }).genplan).toBe('/plans/genplan-sg-t2.svg');
   });
 
   it('экспликация лота: видимые строки (комнаты + засчитанное наружное) = площадь лота точно (D90 п. 2)', () => {
@@ -109,7 +110,9 @@ describe('lotPage (T08, T08t, 20 §20.10)', () => {
     expect(m.similar[0]?.zhk.id).toBe('tz');
     expect(Math.abs((m.similar[0]?.area ?? 0) / m.lot.area - 1)).toBeLessThanOrEqual(0.15);
     // тот же вид (D137 п. 3): у 5-комн. СЛ — без ТХ, у ТХ — только ТХ
-    for (const id of ['sl-k1-5', 'sl-k2-16', 'sg-t2-1']) {
+    // меньше n — сколько нашлось, 0 — блока нет (D137 п. 3; у sg-t2-1, sg-t6-4, sl-k2-17 — 0)
+    expect(lotPage('sg-t2-1', deps).similar).toHaveLength(0);
+    for (const id of ['sl-k1-5', 'sl-k2-16', 'sg-t3-1']) {
       const x = lotPage(id, deps);
       expect(x.similar.length, id).toBeGreaterThan(0);
       expect(
