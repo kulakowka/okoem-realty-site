@@ -15,7 +15,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadTemplates } from './templates.mjs';
-import { Report, SITE_DIR, cliArgs, distMissing, finish, gateOptions, onlyGuard, pathOf, walkDist } from '../seo-assert.mjs';
+import { Report, SITE_DIR, cliArgs, distMissing, finish, gateOptions, onlyGuard, pathOf, walkDist, exitFlushed } from '../seo-assert.mjs';
 
 /** Коды storage-check (--only сверяется с ними: опечатка — exit 2, а не ✓ при 0 проверок) */
 export const CODES = ['storage-registry', 'storage-cookie'];
@@ -233,4 +233,4 @@ async function main() {
   return finish('storage-check', res, args, `ключей ${res.keys}, cookie-записей ${res.cookies}`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

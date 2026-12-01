@@ -46,6 +46,7 @@ import {
   stubOf,
   walkJson,
   xtext,
+  exitFlushed,
 } from './seo-assert.mjs';
 
 // ═════════ нормализация и регулярки 70 §70.8 — в seo-assert.mjs (общая библиотека гейтов, без цикла импортов) ═════════
@@ -512,6 +513,12 @@ const LOT_T = new Set(['T07', 'T08', 'T08t']);
 const SUMMARY_T = new Set(['T03', 'T04']); // «от X» ЖК вне карточек лотов и планировок
 /** Шаблоны со сводкой портфеля в hero: T01, T02 (20 §20.6) */
 const PORTFOLIO_T = new Set(['T01', 'T02']);
+/**
+ * D134 п. 7: в hero T02 — не Dz, а одна строка-указатель; оговорки — у карточек ЖК и в секции таблицы «Сравнение».
+ * Строка без реквизитов: шаблоны А–Г (70 §70.3.3) к ней не применяются, сводку hero покрывают Dz проектов ниже
+ */
+export const T02_LINE = 'Застройщики, декларации и разрешения — у каждого проекта ниже';
+const isT02Line = (n) => normalize(visibleTextIn(n)).trim().replace(/\.$/u, '') === T02_LINE;
 /** Узел в hero страницы — секции (или header) с H1 <main> */
 const inHero = (p, e) => {
   const h1 = p.main ? find(p.main, (n) => n.tag === 'h1' && !inTemplate(n)) : null;
@@ -776,9 +783,16 @@ function offerRules(p, ctx, add, segs) {
         add('offers', `нет организатора «${o.organizer}»`);
       if (!all.includes(normalize(o.conditions).slice(0, 80))) add('offers', 'нет условий акции (conditions)');
       if (!new RegExp(`Действует до ${day(o.end)}`, 'u').test(all)) add('offers', `нет «Действует до ${dateText(o.end)}» (70 §70.6.3)`);
-      // «Начнётся {start:text}» (70 §70.6.4) и «Акция начнётся {start}» (20 §T20) — оба, без регистра, до D ядра
-      if (o.start > ctx.epoch && !new RegExp(`(?:^|[^\\p{L}])начн[её]тся ${day(o.start)}`, 'iu').test(all))
-        add('offers', `акция ещё не началась: нет «Начнётся ${dateText(o.start)}» (70 §70.6.4)`);
+      // статус (D134 п. 4, 70 §70.6.4): «Начнётся {start:text}» — не «Акция начнётся»; «Акция завершилась {end:text}» — без точки
+      if (o.start > ctx.epoch && !new RegExp(`(?<!Акция )Начн[её]тся ${day(o.start)}`, 'u').test(all))
+        add('offers', `акция ещё не началась: нет «Начнётся ${dateText(o.start)}» (70 §70.6.4, D134 п. 4)`);
+      if (/Акция начн[её]тся/iu.test(all)) add('offers', '«Акция начнётся …» — по D134 п. 4 статус «Начнётся {start:text}»');
+      // « года» — необязательный, но без отката на точку: «… 2027 года.» не проходит как «… 2027» + « года.»
+      const ended = new RegExp(`^Акция завершилась ${escape(dateText(o.end))}(?: года(?!\\.)|(?! года)(?!\\.))`, 'u');
+      for (const m of all.matchAll(/Акция завершилась/gu)) {
+        const rest = all.slice(m.index);
+        if (!ended.test(rest)) add('offers', `«${rest.slice(0, 48)}» ≠ «Акция завершилась ${dateText(o.end)}» без точки (D134 п. 4)`);
+      }
       const dl = find(p.main ?? p.body, (n) => n.tag === 'dl');
       const row = find(dl, (n) => n.tag === 'dt' || n.tag === 'dd');
       if (!row || !/^Размер/u.test(textIn(row))) add('offers', '<dl> акции: первая строка — «Размер — …» (70 §70.6.3)');
@@ -807,7 +821,12 @@ function legalZhk(p, ctx, add) {
   const L = ctx.legal;
   const epoch = ctx.epoch;
   const phasesOf = (id) => L.projectPhases?.get(id) ?? 1;
-  for (const dz of findAll(p.body, isDz)) {
+  // T02 (D134 п. 7): строка в hero вместо Dz; сводку hero покрывают Dz карточек и «Сравнения» вместе
+  const t02 = p.t === 'T02' && p.main ? t02Hero(p, epoch) : null;
+  if (t02?.missing) add('legal-zhk', t02.missing, t02.at);
+  for (const dz of t02?.full ?? [])
+    add('legal-zhk', 'полная Dz в hero T02 — там одна строка «…у каждого проекта ниже», Dz — у карточек и в «Сравнении» (D134 п. 7)', dz);
+  for (const dz of findAll(p.body, (n) => isDz(n) && !(t02?.line && n === t02.line))) {
     const ids = attrList(dz, 'data-queues');
     if (!ids.length) {
       add('legal-zhk', 'Dz без data-queues', dz);
@@ -883,18 +902,42 @@ function legalZhk(p, ctx, add) {
           e,
         );
     }
-    const scope = area === 'bar' ? (p.main ?? p.body) : (closest(e.parent, isCard) ?? p.body);
+    // сводка hero T02 при строке D134 п. 7 — Dz всех её очередей в <main> вместе (у карточек и в «Сравнении»)
+    const summary = !!t02?.line && what === '[data-count]' && !inZhkCard && inHero(p, e);
+    const scope = area === 'bar' || summary ? (p.main ?? p.body) : (closest(e.parent, isCard) ?? p.body);
     // Dz покрывает цену, если видна всякий раз, когда видна цена: скрытое выше их общего предка (шаблон, диалог) — общее
     const covers = (dz) => hiddenBy(dz, { epoch, until: commonAncestor(dz, e) }) === null;
-    const covered = findAll(scope, (n) => isDz(n) && areaOf(n) !== 'footer' && covers(n)).some((dz) =>
-      want.every((q) => attrList(dz, 'data-queues').includes(q)),
-    );
+    const dzs = findAll(scope, (n) => isDz(n) && n !== t02?.line && areaOf(n) !== 'footer' && covers(n));
+    const got = new Set(dzs.flatMap((dz) => attrList(dz, 'data-queues')));
+    const covered = summary ? want.every((q) => got.has(q)) : dzs.some((dz) => want.every((q) => attrList(dz, 'data-queues').includes(q)));
     if (!covered) {
-      const where = area === 'bar' ? 'странице (бар)' : scope === p.body ? 'странице' : `<${scope.tag}>`;
+      const where = summary
+        ? '<main> (Dz карточек и «Сравнения», D134 п. 7)'
+        : area === 'bar'
+          ? 'странице (бар)'
+          : scope === p.body
+            ? 'странице'
+            : `<${scope.tag}>`;
       add('legal-zhk', `${what} «${textIn(e).slice(0, 40)}» (${want.join(' ')}): нет видимой Dz с этими очередями в своей ${where}`, e);
     }
   }
   dzPlace(p, add, epoch);
+}
+
+/**
+ * Hero T02 (D134 п. 7): видимая строка T02_LINE при сводке «{n} в продаже» в hero; полная Dz в hero — нарушение
+ * @returns {{ line: any, missing: string | null, at: any, full: any[] }}
+ */
+function t02Hero(p, epoch) {
+  const line = find(p.main, (n) => live(n) && inHero(p, n) && isT02Line(n) && !find(n, (c) => c !== n && isT02Line(c))) ?? null;
+  const shown = line && hiddenBy(line, { epoch }) === null;
+  const counts = findAll(p.main, (n) => has(n, 'data-count') && live(n) && inHero(p, n) && !closest(n, (x) => hasClass(x, 'zhk-card')));
+  const missing =
+    counts.length && !shown
+      ? `сводка hero «${textIn(counts[0]).slice(0, 30)}»: ${line ? 'строка скрыта' : 'нет строки'} «${T02_LINE}» (D134 п. 7)`
+      : null;
+  const full = findAll(p.main, (n) => isDz(n) && n !== line && live(n) && inHero(p, n));
+  return { line: shown ? line : null, missing, at: counts[0] ?? null, full };
 }
 
 /** Место Dz на /zhk/{slug}/** (D89 п. 7): первый блок — T07, T08, T08t сразу после цены, прочие — под H1 (до первого H2) */
@@ -1376,4 +1419,4 @@ async function main() {
   return finish('lint-ads', res, args, `${res.pages} страниц, ${res.files} файлов`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

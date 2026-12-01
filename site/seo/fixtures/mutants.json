@@ -42,11 +42,11 @@
     "to": "* (/млн/.test(v) ? 1e6 : 1);"
   },
   {
-    "id": "seo-assert ручной: llms ≤ 4 КБ",
+    "id": "seo-assert ручной: llms ≤ 8 КБ (D140)",
     "gate": "seo-assert",
     "file": "scripts/seo-assert.mjs",
-    "from": "if (Buffer.byteLength(txt) > 4096)",
-    "to": "if (Buffer.byteLength(txt) > 40960)"
+    "from": "if (Buffer.byteLength(txt) > 8192)",
+    "to": "if (Buffer.byteLength(txt) > 81920)"
   },
   {
     "id": "seo-assert ручной: imgloc ≤ 10",
@@ -96,13 +96,6 @@
     "file": "scripts/feeds-assert.mjs",
     "from": "if (jpegs < 2 || jpegs > 4)",
     "to": "if (jpegs < 1 || jpegs > 4)"
-  },
-  {
-    "id": "feeds-assert ручной: прошедший readyQuarter → hand-over",
-    "gate": "feeds-assert",
-    "file": "scripts/feeds-assert.mjs",
-    "from": "if (state === 'commissioned' || (end && asOf && end < asOf)) return 'hand-over';",
-    "to": "if (state === 'commissioned') return 'hand-over';"
   },
   {
     "id": "feeds-assert ручной: класс без завышения",
@@ -339,8 +332,8 @@
     "id": "r2 (ревью) feeds-assert: creation-date T10:00:00+03:00",
     "gate": "feeds-assert",
     "file": "scripts/feeds-assert.mjs",
-    "from": "!xtext(kid('creation-date')).endsWith('T10:00:00+03:00')",
-    "to": "!xtext(kid('creation-date')).includes('T10')"
+    "from": "!v.endsWith('T10:00:00+03:00')",
+    "to": "!v.includes('T10')"
   },
   {
     "id": "r2 (ревью) feeds-assert: описание ≤ 1000",
@@ -761,13 +754,6 @@
     "file": "scripts/lint-ads.mjs",
     "from": "|контакт\\p{L}*|инн|как",
     "to": "|контакт\\p{L}*|как"
-  },
-  {
-    "id": "lint-ads r1·10.11: PD_LABEL без «номер для связи»",
-    "gate": "lint-ads",
-    "file": "scripts/lint-ads.mjs",
-    "from": "|номер (?:для связи|телефона|мобильного)|",
-    "to": "|номер телефона|"
   },
   {
     "id": "lint-ads r1·10.11: PD_LABEL — только с начала",
@@ -1519,13 +1505,6 @@
     "to": "&& x.path !== p.path"
   },
   {
-    "id": "link-graph r2·10.11: T07 → T05 типа без ожидания D",
-    "gate": "link-graph",
-    "file": "scripts/link-graph.mjs",
-    "from": "          wait: WAIT_T07_T05,\n",
-    "to": ""
-  },
-  {
     "id": "link-graph r2·10.11: новости: смешение шкал",
     "gate": "link-graph",
     "file": "scripts/link-graph.mjs",
@@ -2079,13 +2058,6 @@
     "to": "const CHESS = new Set(['chess-list__i']);"
   },
   {
-    "id": "link-graph r3·10.11: G5 правило ждёт D — ✗",
-    "gate": "link-graph",
-    "file": "scripts/link-graph.mjs",
-    "from": "const wait = pend ?? rule.wait ?? null;",
-    "to": "const wait = pend;"
-  },
-  {
     "id": "link-graph r3·10.11: якорь не сверяется",
     "gate": "link-graph",
     "file": "scripts/link-graph.mjs",
@@ -2112,5 +2084,201 @@
     "file": "scripts/feeds-assert.mjs",
     "from": "String(Math.round((m2 / 100) * 100) / 100)",
     "to": "String(Math.floor((m2 / 100) * 100) / 100)"
+  },
+  {
+    "id": "uniqueness integration r1: section.offer — не карточка",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "const CARD = /^(?:(?:lot|zhk|plan|offer|news)-card|offer)$/;",
+    "to": "const CARD = /^(?:lot|zhk|plan|offer|news)-card$/;"
+  },
+  {
+    "id": "uniqueness integration r1: details[data-faq-ref] — текст",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "(n.tag === 'details' && n.attrs['data-faq-ref'] !== undefined) ||",
+    "to": "false ||"
+  },
+  {
+    "id": "uniqueness integration r1: .way-cards — текст",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "const SHARED = new Set(['escrow', 'way-cards']);",
+    "to": "const SHARED = new Set(['escrow']);"
+  },
+  {
+    "id": "uniqueness integration r1: .escrow — текст",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "const SHARED = new Set(['escrow', 'way-cards']);",
+    "to": "const SHARED = new Set(['way-cards']);"
+  },
+  {
+    "id": "uniqueness integration r1: clean по сырым шинглам",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "[...(owns.get(p.path) ?? [])]",
+    "to": "[...(sets.get(p.path) ?? [])]"
+  },
+  {
+    "id": "uniqueness integration r1: notWordsT07 на всех шаблонах",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "skip: p.t === 'T07' ? notWordsT07 : undefined",
+    "to": "skip: notWordsT07"
+  },
+  {
+    "id": "uniqueness integration r1: T07 считает расчёт и FAQ",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "skip: p.t === 'T07' ? notWordsT07 : undefined",
+    "to": "skip: undefined"
+  },
+  {
+    "id": "uniqueness integration r1: T07 без .calc-box",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "n.attrs.id === 'raschet' || hasClass(n, 'calc-box') || hasClass(n, 'faq-block')",
+    "to": "n.attrs.id === 'raschet' || hasClass(n, 'faq-block')"
+  },
+  {
+    "id": "uniqueness integration r1: T07 без .faq-block",
+    "gate": "uniqueness",
+    "file": "scripts/uniqueness.mjs",
+    "from": "n.attrs.id === 'raschet' || hasClass(n, 'calc-box') || hasClass(n, 'faq-block')",
+    "to": "n.attrs.id === 'raschet' || hasClass(n, 'calc-box')"
+  },
+  {
+    "id": "lint-ads integration r1: сводка T02 — Dz своей секции",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "const summary = !!t02?.line && what === '[data-count]' && !inZhkCard && inHero(p, e);",
+    "to": "const summary = false;"
+  },
+  {
+    "id": "lint-ads integration r1: сводка T02 — без сверки очередей",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "summary ? want.every((q) => got.has(q)) :",
+    "to": "summary ? true :"
+  },
+  {
+    "id": "lint-ads integration r1: строка D134 п. 7 вне T02",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "  const t02 = p.t === 'T02' && p.main ? t02Hero(p, epoch) : null;",
+    "to": "  const t02 = p.main ? t02Hero(p, epoch) : null;"
+  },
+  {
+    "id": "lint-ads integration r1: строка T02 сверяется с А–Г",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "findAll(p.body, (n) => isDz(n) && !(t02?.line && n === t02.line))",
+    "to": "findAll(p.body, isDz)"
+  },
+  {
+    "id": "lint-ads integration r1: скрытая строка T02 — строка",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "  const shown = line && hiddenBy(line, { epoch }) === null;",
+    "to": "  const shown = line;"
+  },
+  {
+    "id": "lint-ads integration r1: «Акция начнётся» — статус",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "(?<!Акция )Начн[её]тся",
+    "to": "(?:Акция )?[Нн]ачн[её]тся"
+  },
+  {
+    "id": "lint-ads integration r1: точка после «Акция завершилась …»",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "(?: года(?!\\\\.)|(?! года)(?!\\\\.))",
+    "to": "(?: года)?"
+  },
+  {
+    "id": "lint-content integration r1: «IP» вне «IP-адрес»",
+    "gate": "lint-content",
+    "file": "scripts/lint-content.mjs",
+    "from": "  /(?<![\\p{L}\\d])IP(?=-адрес)/gu,",
+    "to": "  /(?<![\\p{L}\\d])IP(?![\\p{L}\\d])/gu,"
+  },
+  {
+    "id": "feeds-assert integration r1: hand-over без РВЭ",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "  if (rve?.date) return 'hand-over';",
+    "to": "  if (rve?.date || state === 'commissioned') return 'hand-over';"
+  },
+  {
+    "id": "feeds-assert integration r1: граница 0,5",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "  if (h < 0.5) return 'Без прямого солнца в марте';",
+    "to": "  if (h < 0.4) return 'Без прямого солнца в марте';"
+  },
+  {
+    "id": "feeds-assert integration r1: граница 1 ч",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "  if (h < 1) return 'Меньше 1 ч солнца в марте';",
+    "to": "  if (h <= 1) return 'Меньше 1 ч солнца в марте';"
+  },
+  {
+    "id": "feeds-assert integration r1: T00:05 у любой даты",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "      if (v && !v.endsWith('T10:00:00+03:00') && v !== `${ctx.epoch}T00:05:00+03:00`)",
+    "to": "      if (v && !v.endsWith('T10:00:00+03:00') && !v.endsWith('T00:05:00+03:00'))"
+  },
+  {
+    "id": "feeds-assert integration r1: creation-date без yrlDates",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "        if (xtext(kid('creation-date')) !== lot.dates.creation)",
+    "to": "        if (false)"
+  },
+  {
+    "id": "feeds-assert integration r1: солнце лота не сверяется",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "      sun: v.view && data.viewLineKind?.(v.view) === 'sun' ? v.view.sunHoursMarch : null,",
+    "to": "      sun: null,"
+  },
+  {
+    "id": "link-graph integration r1: T05 типа — любой T05 ЖК",
+    "gate": "link-graph",
+    "file": "scripts/link-graph.mjs",
+    "from": "            of('T05', (x) => inZhk(x) && x.ctx?.facet === tip),",
+    "to": "            of('T05', (x) => inZhk(x)),"
+  },
+  {
+    "id": "feeds-assert integration r1: «0,7 ч солнца» без ветки",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "(?<![\\d,])0(?:,\\d+)? ч солнца",
+    "to": "(?<![\\d,])0 ч солнца"
+  },
+  {
+    "id": "feeds-assert integration r1: «2026 г.» вместо «года»",
+    "gate": "feeds-assert",
+    "file": "scripts/feeds-assert.mjs",
+    "from": "\\d{4}(?! года)/u;",
+    "to": "\\d{4}(?! г)/u;"
+  },
+  {
+    "id": "seo-assert integration r1: выход без слива вывода",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "process.stdout.write('', () => process.stderr.write('', () => process.exit(code)));",
+    "to": "process.exit(code);"
+  },
+  {
+    "id": "seo-assert integration r1: asOf с « года»",
+    "gate": "seo-assert",
+    "file": "scripts/seo-assert.mjs",
+    "from": "norm(s).replace(/ года$/u, '')",
+    "to": "norm(s)"
   }
 ]

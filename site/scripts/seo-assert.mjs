@@ -103,6 +103,11 @@ export const norm = (s) =>
     .replace(/[\u00ad\u200b\u2060\ufeff]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+/**
+ * asOf словами для сверки «на {d}» (`[price-sync]`): без хвоста « года» — `dateText()` с D135 даст «1 ноября 2026 года»,
+ * а мета и `AT_DATE`/`DATE_AT` берут дату без него (50 §50.7; письмо core, интеграция r1)
+ */
+export const asOfWords = (s) => norm(s).replace(/ года$/u, '');
 export const low = (s) => norm(s).toLocaleLowerCase('ru').replace(/ё/g, 'е');
 const seg = new Intl.Segmenter('ru', { granularity: 'grapheme' });
 export const graphemes = (s) => [...seg.segment(String(s ?? ''))].length;
@@ -640,6 +645,17 @@ export class Report {
   }
 }
 
+/**
+ * Выход гейта после слива stdout/stderr. `process.exit()` сразу после тысяч строк в трубу обрезал вывод (на macOS запись
+ * в трубу асинхронная): verify считает ✗ по строкам — `lint-ads` дал 1 802 из 2 642, `lint-content` без итоговой строки
+ * (accept qa-gates, интеграция r1)
+ * @param {number} code
+ */
+export function exitFlushed(code) {
+  process.exitCode = code;
+  process.stdout.write('', () => process.stderr.write('', () => process.exit(code)));
+}
+
 /** --only с кодом вне списка гейта: опечатка дала бы 0 проверок и ✓ — печать и exit 2 */
 export function onlyGuard(name, only, codes) {
   const bad = only.filter((c) => !codes.includes(c));
@@ -1063,7 +1079,7 @@ export async function loadData(root = SITE_DIR) {
   return {
     asOf: cat.asOf,
     /** asOf текстом (dateText data, пробелы — обычные): «Цены на …», «… на {asOf}» в мете и llms.txt */
-    asOfText: norm(dateText(cat.asOf)),
+    asOfText: asOfWords(dateText(cat.asOf)),
     zhks: zhks.map((z) => ({ id: z.id, slug: z.slug, name: z.name, saleState: z.saleState })),
     zhk: (slug) => bySlug.get(slug) ?? null,
     /** «от X» и «N в продаже» выдачи страницы; null — у шаблона нет сводки */
@@ -1168,9 +1184,12 @@ export async function loadData(root = SITE_DIR) {
     },
     /** Класс ЖК (Project.class) по слагу: «того же класса» в B12 (50 §50.12) */
     zhkClass: (slug) => cat.projects.find((p) => p.slug === slug)?.class ?? null,
-    /** Строка вида (D66) и подпись отделки data — факты описания оффера YRL (feeds-assert) */
+    /** Строка вида (D66) и подпись отделки data — факты описания оффера YRL (feeds-assert); ветка строки — sun, km, природа */
     viewLine: status.viewLine,
+    viewLineKind: status.viewLineKind,
     finishLabel,
+    /** Даты оффера YRL (D136: одна функция data — её же берёт гейт) */
+    yrlDates: status.yrlDates,
     idx,
     cat,
   };
@@ -2591,4 +2610,4 @@ async function main() {
   return finish('seo-assert', res, args, `${res.pages} страниц, ${o.mode}`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

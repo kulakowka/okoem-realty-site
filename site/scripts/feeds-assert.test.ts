@@ -5,7 +5,21 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { png, writeSite } from '../seo/fixtures/mini-site.mjs';
 import { feedFiles } from '../seo/fixtures/feeds-sample.mjs';
 import { SITE_DIR, baseContext, loadData } from './seo-assert.mjs';
-import { buildingStateOf, categoryOf, descStats, feedExpect, floorsRange, quarterEnd, run, sampleParams, sot } from './feeds-assert.mjs';
+import {
+  AI_NOTE,
+  DATE_NO_YEAR,
+  buildingStateOf,
+  categoryOf,
+  descStats,
+  feedExpect,
+  floorsRange,
+  quarterEnd,
+  run,
+  sampleParams,
+  sot,
+  sunLine,
+  tailRules,
+} from './feeds-assert.mjs';
 
 type Files = Record<string, string | Buffer>;
 type Exp = ReturnType<typeof feedExpect>;
@@ -13,9 +27,24 @@ let exp: Exp;
 let base: Files;
 /** Образец (≈ 700 файлов: 627 страниц лотов, планы, кадры) пишется один раз; gate() меняет в нём только правленые файлы */
 let site = '';
+/**
+ * Ожидания по правилам SPEC 1.4, пока data их не сделала (D135 «года», D134 п. 12 солнце): образец — фид, каким он должен
+ * быть; после правок data — без изменений (регулярки ничего не находят)
+ */
+const withYear = (s: string) => s.replace(new RegExp(DATE_NO_YEAR.source, 'gu'), '$& года');
+function spec14(e: Exp) {
+  for (const l of e.lots) {
+    l.description = withYear(l.description);
+    const sun = l.sun === null ? null : sunLine(l.sun);
+    if (sun) l.view = sun;
+  }
+  const descZhk = e.descZhk;
+  e.descZhk = (id) => withYear(descZhk(id));
+  return e;
+}
 beforeAll(async () => {
   const landings = JSON.parse(readFileSync(join(SITE_DIR, 'seo/landings.json'), 'utf8')).pages;
-  exp = feedExpect(await loadData(), landings);
+  exp = spec14(feedExpect(await loadData(), landings));
   base = feedFiles(exp);
   site = writeSite(base);
 });
@@ -297,12 +326,13 @@ describe('feeds-assert: значения = данные (мутанты ревь
       `[price-sync] ${Z}: описание: «от …» ≠ минимум ${z.price} (lotStats)`,
     ]);
   });
-  it('buildingStateOf (50 §50.10), quarterEnd, descStats', () => {
-    expect(buildingStateOf('commissioned', '2027-Q4', '2026-11-01')).toBe('hand-over');
-    expect(buildingStateOf('constructed', '2026-Q2', '2026-11-01')).toBe('hand-over');
-    expect(buildingStateOf('constructed', '2027-Q2', '2026-11-01')).toBe('built');
-    expect(buildingStateOf('unfinished', '2026-Q3', '2026-11-01')).toBe('hand-over');
-    expect(buildingStateOf('unfinished', '2026-Q4', '2026-11-01')).toBe('unfinished');
+  it('buildingStateOf (D137 п. 7: hand-over — только при РВЭ), quarterEnd, descStats', () => {
+    const rve = { date: '2025-11-20' };
+    expect(buildingStateOf('commissioned', rve)).toBe('hand-over');
+    expect(buildingStateOf('unfinished', rve)).toBe('hand-over');
+    expect(buildingStateOf('commissioned', null)).toBe('unfinished'); // без РВЭ — не сдан
+    expect(buildingStateOf('constructed', undefined)).toBe('built');
+    expect(buildingStateOf('unfinished', { date: '' })).toBe('unfinished');
     expect(quarterEnd('2027-Q2')).toBe('2027-06-30');
     expect(descStats('ЖК у воды. 11 квартир и 2 таунхауса в продаже от 15,8 млн ₽ на 1 ноября')).toEqual({
       count: 13,
@@ -350,7 +380,7 @@ describe('feeds-assert: подправила YRL', () => {
     [
       'creation-date не 10:00',
       () => ['T10:00:00+03:00</creation-date>', 'T11:00:00+03:00</creation-date>'],
-      'creation-date не T10:00:00+03:00 (D93)',
+      /^creation-date \d{4}-\d{2}-\d{2}T11:00:00\+03:00: время не T10:00:00\+03:00 \(T00:05 — только у даты эпохи, D136\)$/,
     ],
     [
       'план не /plans/',
@@ -386,9 +416,9 @@ describe('feeds-assert: подправила YRL', () => {
       (l) => `ceiling-height 30 ≠ ${l.ceiling}`,
     ],
     [
-      'last-update-date ≠ updatedAt',
-      (l: Lot) => [`<last-update-date>${l.updatedAt.slice(0, 10)}`, '<last-update-date>2020-01-01'],
-      (l) => `last-update-date ≠ updatedAt ${l.updatedAt} (D93)`,
+      'last-update-date ≠ yrlDates()',
+      (l: Lot) => [`<last-update-date>${l.dates!.lastUpdate.slice(0, 10)}`, '<last-update-date>2020-01-01'],
+      (l) => `last-update-date 2020-01-01${l.dates!.lastUpdate.slice(10)} ≠ yrlDates() ${l.dates!.lastUpdate} (D136)`,
     ],
     [
       'yandex-building-id',
@@ -738,6 +768,10 @@ describe('feeds-assert: ревью r2 — значения строк YML, пр�
     expect(one((f) => inYml(f, w.id, `${w.areaNominal} м² в ЖК`, `${w.areaNominal! + 2} м² в ЖК`))).toEqual([
       `[price-sync] ${Y}: name «Планировка, ${w.areaNominal! + 2} м² в ЖК «${w.zhkName}»» без «${w.areaNominal} м²»`,
     ]);
+    // name строки — «… в ЖК «{Z}»» (50 §50.10): площадь на месте, хвост — без «ЖК»
+    expect(one((f) => inYml(f, w.id, `м² в ЖК «${w.zhkName}»`, `м² в «${w.zhkName}»`))).toEqual([
+      `[yml] ${Y}: name «Планировка, ${w.areaNominal} м² в «${w.zhkName}»» не кончается «в ЖК «${w.zhkName}»»`,
+    ]);
     const th = exp.yml.find((x) => x.kind === 'plan' && x.townhouse)!;
     expect(one((f) => inYml(f, th.id, `<param name="Этажи">1–${th.levels}`, '<param name="Этажи">1'))).toEqual([
       `[price-sync] /feeds/yml-realty.xml#${th.id}: param «Этажи» = «1» ≠ 1–${th.levels} (этажи, занятые свободными лотами)`,
@@ -777,10 +811,31 @@ describe('feeds-assert: границы чисел спецификации (му
     expect(at1(1200)).toEqual([]);
     expect(at1(1199)).toEqual([`[yrl] ${at(l().id)}: PNG плана 1199 px < 1200`]);
   });
-  it('creation-date — ровно T10:00:00+03:00 (D93), не «любое T10»', () => {
-    expect(gate((f) => inOffer(f, l().id, /T10:00:00\+03:00<\/creation-date>/, 'T10:30:00+03:00</creation-date>')).errors).toEqual([
-      `[yrl] ${at(l().id)}: creation-date не T10:00:00+03:00 (D93)`,
+  it('без yrlDates() data (старый каталог) — last-update-date не раньше updatedAt (D93); с ней — сверка с ней', () => {
+    const lot = l();
+    const dates = lot.dates;
+    const at1 = `[yrl] ${at(lot.id)}: last-update-date раньше updatedAt ${lot.updatedAt} (D93)`;
+    const old = (to: string) => gate((f) => inOffer(f, lot.id, /<last-update-date>\d{4}-\d{2}-\d{2}/, `<last-update-date>${to}`)).errors;
+    try {
+      lot.dates = null;
+      expect(old('2020-01-01')).toContain(at1);
+      expect(old(lot.updatedAt.slice(0, 10))).not.toContain(at1);
+    } finally {
+      lot.dates = dates;
+    }
+    expect(old('2020-01-01')).not.toContain(at1);
+  });
+  it('creation-date — ровно T10:00:00+03:00, не «любое T10»; T00:05 — только у даты эпохи (D136)', () => {
+    const c = l().dates!.creation;
+    const errs = (to: string) =>
+      gate((f) => inOffer(f, l().id, new RegExp(`<creation-date>${c.replace(/[+]/g, '\\+')}<`), `<creation-date>${to}<`)).errors;
+    expect(errs(c.replace('T10:00:00', 'T10:30:00'))).toEqual([
+      `[yrl] ${at(l().id)}: creation-date ${c.replace('T10:00:00', 'T10:30:00')}: время не T10:00:00+03:00 (T00:05 — только у даты эпохи, D136)`,
+      `[yrl] ${at(l().id)}: creation-date ${c.replace('T10:00:00', 'T10:30:00')} ≠ yrlDates() ${c} (D136)`,
     ]);
+    expect(errs(c.replace('T10:00:00', 'T00:05:00'))[0]).toMatch(/время не T10:00:00\+03:00/);
+    // дата эпохи с временем фида — по времени не ошибка (сверка с yrlDates() — отдельно)
+    expect(errs('2026-11-01T00:05:00+03:00').filter((e) => e.includes('время не'))).toEqual([]);
   });
 });
 
@@ -807,7 +862,8 @@ describe('feeds-assert: границы правил r2 (живые мутант�
   });
 });
 
-describe('feeds-assert: ревью r1·10.11 — контракт фида (14 пропущенных мутаций), floors-total ТХ, Этажи', () => {
+// десятки прогонов гейта по образцу в одном тесте: под нагрузкой полного verify (load 80+) 30 с не хватает (письмо qa 26.11)
+describe('feeds-assert: ревью r1·10.11 — контракт фида (14 пропущенных мутаций), floors-total ТХ, Этажи', { timeout: 120_000 }, () => {
   const lotOf = (kind: string) => exp.lots.find((x) => x.kind === kind)!;
   const at = (id: string) => `/feeds/yrl-realty.xml#${id}`;
   const inOffer = (f: Files, id: string, from: string | RegExp, to: string) =>
@@ -1044,5 +1100,61 @@ describe('feeds-assert: сотки участка — округление до 
     expect(sot(308.6)).toBe('3,09'); // floor дал бы 3,08
     expect(sot(312.4)).toBe('3,12');
     expect(sot(1000)).toBe('10');
+  });
+});
+
+describe('feeds-assert: правила SPEC 1.4 своей копией (ревью data r1 spec)', () => {
+  const at = (f: string) => `/feeds/${f}-realty.xml`;
+  const desc = (list: string[]) => list.filter((e) => e.startsWith('[feed-desc]'));
+  it('tailRules: кадры ИИ — «Изображения — визуализация.»; солнце < 1 ч словами; дата с «года»', () => {
+    const e = { ai: new Set(['sosnovaya-gryada-fasad']) };
+    const ok = `Продавец — ООО «СЗ». Дом введён в эксплуатацию 20 декабря 2022 года. ${AI_NOTE}`;
+    expect(tailRules(ok, ['/_astro/sosnovaya-gryada-fasad.TfX_UQFE.jpg'], e)).toEqual([]);
+    expect(tailRules(ok.replace(AI_NOTE, ''), ['/_astro/sosnovaya-gryada-fasad.TfX_UQFE.jpg'], e)).toEqual([
+      `кадры ИИ без «${AI_NOTE}» (D137 п. 7, ч. 7 ст. 28)`,
+    ]);
+    expect(tailRules(ok.replace(AI_NOTE, ''), ['/_astro/sosnovaya-gryada-dvor.x.jpg'], e)).toEqual([]); // кадр не ИИ
+    expect(tailRules(ok.replace(' года', ''), [], e)).toEqual(['дата словами без «года» (D135: «1 ноября 2026 года»)']);
+    expect(tailRules('Цена на 1 ноября 2026 г., не оферта.', [], e)).toEqual(['дата словами без «года» (D135: «1 ноября 2026 года»)']);
+    expect(sunLine(0.49)).toBe('Без прямого солнца в марте');
+    expect(sunLine(0.5)).toBe('Меньше 1 ч солнца в марте');
+    expect(sunLine(0.99)).toBe('Меньше 1 ч солнца в марте');
+    expect(sunLine(1)).toBeNull();
+    expect(tailRules('Кв. 0 ч солнца в марте.', [], e, 0.2)).toEqual(['солнце < 1 ч без «Без прямого солнца в марте» (D134 п. 12)']);
+    expect(tailRules('Кв. Меньше 1 ч солнца в марте.', [], e, 0.7)).toEqual([]);
+    expect(tailRules('Кв. 0,7 ч солнца в марте.', [], e, 0.7)).toEqual(['солнце < 1 ч без «Меньше 1 ч солнца в марте» (D134 п. 12)']);
+    // ветка не «солнце» (sun = null) — строку не ждём, но «0 ч» цифрами — ✗ всегда
+    expect(tailRules('Кв. 0 ч солнца в марте.', [], e)).toEqual(['«0 ч солнца в марте» — меньше часа словами (D134 п. 12)']);
+    expect(tailRules('Кв. 0,7 ч солнца в марте.', [], e)).toEqual(['«0 ч солнца в марте» — меньше часа словами (D134 п. 12)']);
+    expect(tailRules('Кв. 10,5 ч солнца в марте.', [], e)).toEqual([]);
+  });
+  it('фид: кадры ИИ сданного ЖК без раскрытия — одна строка на фид с числом офферов; строящиеся — с раскрытием', () => {
+    const ai = exp.ai;
+    try {
+      exp.ai = new Set(['sosnovaya-gryada-1', 'tihiy-zaton-1']);
+      const sg = exp.lots.filter((l) => l.zhk === 'sg').map((l) => l.id);
+      expect(desc(gate().errors)).toEqual([
+        `[feed-desc] ${at('yrl')}: кадры ИИ без «${AI_NOTE}» (D137 п. 7, ч. 7 ст. 28): офферов ${sg.length} (${sg.slice(0, 3).join(', ')} …)`,
+        `[feed-desc] ${at('yml')}: кадры ИИ без «${AI_NOTE}» (D137 п. 7, ч. 7 ст. 28): офферов 1 (zhk-sg)`,
+      ]);
+    } finally {
+      exp.ai = ai;
+    }
+  });
+  it('фид: дата без «года» и «0 ч солнца» в одном оффере — по строке на правило', () => {
+    const l = exp.lots.find((x) => x.sun !== null && x.sun < 0.5)!;
+    const r = gate((f) =>
+      edit(
+        f,
+        YRL,
+        new RegExp(`(<offer internal-id="${l.id}">[\\s\\S]*?)Без прямого солнца в марте([\\s\\S]*?) года`),
+        '$10 ч солнца в марте$2',
+      ),
+    );
+    // одна строка на правило по фиду (концовку ≠ feedDescription() сверяет своё правило — у оффера)
+    expect(desc(r.errors).filter((e) => e.startsWith(`[feed-desc] ${at('yrl')}:`))).toEqual([
+      `[feed-desc] ${at('yrl')}: солнце < 1 ч без «Без прямого солнца в марте» (D134 п. 12): офферов 1 (${l.id})`,
+      `[feed-desc] ${at('yrl')}: дата словами без «года» (D135: «1 ноября 2026 года»): офферов 1 (${l.id})`,
+    ]);
   });
 });

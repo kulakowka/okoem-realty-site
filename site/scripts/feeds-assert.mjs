@@ -28,6 +28,12 @@
 //                и отделка; floors-total ТХ — уровни (LotView.levels). YML — currencies с RUR rate 1, без
 //                available="false", shop/name и shop/company — company.ts; Этажи строки-планировки — этажи, занятые
 //                свободными лотами (нижний — верхний + уровни − 1), как у ТХ «1–3»
+//  SPEC 1.4 (своя копия правил, не побуквенное сравнение с feedDescription() data — ревью data r1 spec):
+//                [feed-desc] кадры ИИ (`ai: true` манифеста media) — в описании «Изображения — визуализация.» (D137 п. 7,
+//                ч. 7 ст. 28; у сданных ЖК тоже); строка солнца < 1 ч — «Без прямого солнца в марте» / «Меньше 1 ч
+//                солнца в марте», «0 ч» и «0,x ч солнца» — нет (D134 п. 12); дата словами — с «года» (D135);
+//                [price-sync] building-state hand-over — только при РВЭ очереди (D137 п. 7); [yrl] creation-date и
+//                last-update-date = yrlDates() data (D136: время T10:00, у даты, равной эпохе, — T00:05)
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -53,8 +59,10 @@ import {
   xkid,
   xkids,
   xtext,
+  exitFlushed,
 } from './seo-assert.mjs';
 import { match } from '../src/lib/routes.ts';
+import { parseLock } from './seo-lock.mjs';
 
 export const YRL_NS = 'http://webmaster.yandex.ru/schemas/feed/realty/2010-06';
 export const SAMPLE = join(SITE_DIR, 'seo/fixtures/yml-sample.xml');
@@ -104,11 +112,54 @@ export const quarterEnd = (q) => {
   const m = /^(\d{4})-Q([1-4])$/.exec(String(q ?? ''));
   return m ? `${m[1]}-${['03-31', '06-30', '09-30', '12-31'][Number(m[2]) - 1]}` : null;
 };
-/** building-state YRL (50 §50.10): commissioned или прошедший readyQuarter → hand-over; constructed → built; иначе unfinished */
-export function buildingStateOf(state, readyQuarter, asOf) {
-  const end = quarterEnd(readyQuarter);
-  if (state === 'commissioned' || (end && asOf && end < asOf)) return 'hand-over';
+/**
+ * building-state YRL: hand-over — только при РВЭ очереди (D137 п. 7; прошедший readyQuarter без РВЭ — нет, как и
+ * commissioned без РВЭ); constructed → built (10, feedBuildingState); иначе unfinished
+ * @param {string} state
+ * @param {{ date?: string } | null | undefined} rve
+ */
+export function buildingStateOf(state, rve) {
+  if (rve?.date) return 'hand-over';
   return state === 'constructed' ? 'built' : 'unfinished';
+}
+/** D134 п. 12 (D66): строка солнца меньше часа — словами; null — час и больше (число, как viewLine) */
+export function sunLine(/** @type {number} */ h) {
+  if (h < 0.5) return 'Без прямого солнца в марте';
+  if (h < 1) return 'Меньше 1 ч солнца в марте';
+  return null;
+}
+/** «0 ч», «0,4 ч солнца» — число меньше часа цифрами (D134 п. 12) */
+export const SUN_ZERO = /(?<![\d,])0(?:,\d+)? ч солнца/u;
+/** Дата словами без «года» (D135: {x:text} = «1 ноября 2026 года» — и в фидах) */
+export const DATE_NO_YEAR =
+  /(?<!\d)\d{1,2} (?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря) \d{4}(?! года)/u;
+/** Раскрытие кадров ИИ в описании (D137 п. 7, ч. 7 ст. 28) */
+export const AI_NOTE = 'Изображения — визуализация.';
+/**
+ * Кадры ИИ манифеста media: основы имён файлов (`src/assets/media/…/{основа}.jpg` → `/_astro/{основа}.{хеш}.jpg`) с `ai: true`
+ * @param {string} root — site/ рабочей копии
+ */
+export function aiStems(root) {
+  const f = join(root, 'src/data/media-manifest.json');
+  if (!existsSync(f)) return new Set();
+  const m = JSON.parse(readFileSync(f, 'utf8'));
+  const out = new Set();
+  for (const e of Object.values(m))
+    if (e && typeof e === 'object' && e.ai === true && typeof e.src === 'string')
+      out.add(
+        e.src
+          .split('/')
+          .pop()
+          .replace(/\.[a-z0-9]+$/i, ''),
+      );
+  return out;
+}
+/** Основа имени кадра фида: `/_astro/sosnovaya-gryada-fasad.TfX_UQFE.jpg` → `sosnovaya-gryada-fasad` */
+export const stemOf = (/** @type {string} */ path) => (path.split('/').pop() ?? '').replace(/\..*$/, '');
+/** Первая дата пути в seo/published-urls.lock (D93 creation-date); нет lock — пусто */
+export function lockDates(root) {
+  const f = join(root, 'seo/published-urls.lock');
+  return existsSync(f) ? parseLock(readFileSync(f, 'utf8')).entries : new Map();
 }
 /** «N в продаже» описания (сумма чисел фразы: «11 квартир и 2 таунхауса в продаже») и «от X» после него */
 export function descStats(desc) {
@@ -203,21 +254,26 @@ export function sampleParams(file = SAMPLE) {
  *   yandexHouseId?: string, description: string, builtYear: string | null, zhkName?: string, floorsTotal?: number,
  *   ceiling?: number, living: number | null, kitchen: number | null, organization: string | null, district: string | null,
  *   slug: string, address: string | null, locality: string | null, section: string, renovation: string | null,
- *   view: string | null, finishText: string | null, floors?: number, title: string }} FeedLot
+ *   view: string | null, finishText: string | null, floors?: number, title: string,
+ *   dates: { creation: string, lastUpdate: string, generation: string } | null, sun: number | null }} FeedLot
  * @typedef {{ id: string, kind: 'zhk' | 'group' | 'plan', zhk: string, slug: string, zhkName: string, url: string,
  *   price: number, count: number, category?: string, png?: string, params?: Record<string, string | null>,
  *   address?: string[], rooms?: number, areaMin?: number | null, areaNominal?: number, townhouse?: boolean, levels?: number,
  *   floors?: [number, number][] }} YmlRow
  * @typedef {{ lots: FeedLot[], yml: YmlRow[], zhks: { id: string, slug: string, name: string, saleState: string }[],
- *   descZhk: (id: string) => string, company: { brand: string, legal: string, phone: string } }} FeedExpect
+ *   descZhk: (id: string) => string, company: { brand: string, legal: string, phone: string }, ai: Set<string> }} FeedExpect
  */
 
 /**
  * Ожидания фидов из данных (data, §7.3 А2)
+ * @param {any} data
+ * @param {any[]} landings
+ * @param {{ ai?: Set<string>, lock?: Map<string, string> }} [o] — кадры ИИ (aiStems) и lock публикации (lockDates)
  * @returns {FeedExpect}
  */
-export function feedExpect(data, landings) {
+export function feedExpect(data, landings, o = {}) {
   const { idx, cat } = data;
+  const lock = o.lock ?? new Map();
   const zhks = data.zhks.filter((z) => z.saleState === 'sale' || z.saleState === 'built');
   const lots = idx.lotsOf({}, cat).map((u) => {
     const v = idx.lotView(u, cat);
@@ -239,7 +295,19 @@ export function feedExpect(data, landings) {
       plot: v.plotArea,
       png: v.plan.png,
       updatedAt: v.updatedAt,
-      buildingState: buildingStateOf(phase?.state ?? 'unfinished', phase?.readyQuarter, cat.asOf),
+      // даты оффера — yrlDates() data (D136), firstSeen — своё чтение lock
+      dates: data.yrlDates
+        ? data.yrlDates({
+            asOf: cat.asOf,
+            statusDate: u.statusDate,
+            updatedAt: v.updatedAt,
+            salesStart: phase?.salesStart,
+            firstSeen: lock.get(v.url),
+          })
+        : null,
+      buildingState: buildingStateOf(phase?.state ?? 'unfinished', phase?.rve),
+      // солнце в марте (D134 п. 12) — только у ветки «солнце» строки вида
+      sun: v.view && data.viewLineKind?.(v.view) === 'sun' ? v.view.sunHoursMarch : null,
       builtYear: phase?.rve?.date ? String(phase.rve.date).slice(0, 4) : String(phase?.readyQuarter ?? '').slice(0, 4) || null,
       zhkName: project?.name,
       // floors-total: квартира — этажность корпуса, ТХ — уровни своего дома (data r3: LotView.levels)
@@ -356,7 +424,39 @@ export function feedExpect(data, landings) {
     yml.push(...plans.values());
   }
   const company = { brand: cat.company.brand, legal: cat.company.legal?.name, phone: phoneOf(cat.company.phone) };
-  return { lots, yml, zhks, descZhk: (id) => plain(idx.feedDescription(id, { demo: true }, cat)), company };
+  return {
+    lots,
+    yml,
+    zhks,
+    descZhk: (id) => plain(idx.feedDescription(id, { demo: true }, cat)),
+    company,
+    ai: o.ai ?? new Set(),
+  };
+}
+
+/**
+ * Правила SPEC 1.4 к описанию оффера — своей копией, не feedDescription() data: кадры ИИ → «Изображения — визуализация.»
+ * (D137 п. 7), солнце < 1 ч словами (D134 п. 12), даты с «года» (D135). Нарушения копятся по правилу (см. tailReport)
+ * @param {string} desc
+ * @param {string[]} pics — пути кадров оффера (без плана)
+ * @param {{ ai: Set<string> }} exp
+ * @param {number | null} [sun] — часы солнца в марте лота (ветка «солнце»)
+ * @returns {string[]} правила, которые нарушены
+ */
+export function tailRules(desc, pics, exp, sun = null) {
+  const out = [];
+  const ai = pics.map(stemOf).filter((x) => exp.ai.has(x));
+  if (ai.length && !desc.includes(AI_NOTE)) out.push(`кадры ИИ без «${AI_NOTE}» (D137 п. 7, ч. 7 ст. 28)`);
+  const want = sun === null ? null : sunLine(sun);
+  if (want && !desc.includes(want)) out.push(`солнце < 1 ч без «${want}» (D134 п. 12)`);
+  else if (SUN_ZERO.test(desc)) out.push('«0 ч солнца в марте» — меньше часа словами (D134 п. 12)');
+  if (DATE_NO_YEAR.test(desc)) out.push('дата словами без «года» (D135: «1 ноября 2026 года»)');
+  return out;
+}
+/** Нарушения tailRules по правилу → одна строка на фид: число офферов и первые id (627 одинаковых строк — шум) */
+function tailReport(r, at, bag) {
+  for (const [rule, ids] of bag)
+    r.add('feed-desc', at, `${rule}: офферов ${ids.length} (${ids.slice(0, 3).join(', ')}${ids.length > 3 ? ' …' : ''})`);
 }
 
 function checkYrl(xml, ctx, r, site, exp) {
@@ -371,6 +471,8 @@ function checkYrl(xml, ctx, r, site, exp) {
   const byId = new Map(exp?.lots.map((l) => [l.id, l]) ?? []);
   const seen = new Set();
   const minBy = new Map();
+  /** @type {Map<string, string[]>} нарушения правил SPEC 1.4 → id офферов */
+  const tail = new Map();
   for (const o of offers) {
     const id = o.attrs['internal-id'];
     const here = `${at}#${id ?? `строка ${o.line}`}`;
@@ -416,8 +518,12 @@ function checkYrl(xml, ctx, r, site, exp) {
       r.add('yrl', here, 'ТХ без lot-area в сотках');
     for (const k of ['creation-date', 'last-update-date'])
       if (xtext(kid(k)) && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+03:00$/.test(xtext(kid(k)))) r.add('yrl', here, `${k} не ISO с +03:00`);
-    if (xtext(kid('creation-date')) && !xtext(kid('creation-date')).endsWith('T10:00:00+03:00'))
-      r.add('yrl', here, 'creation-date не T10:00:00+03:00 (D93)');
+    // время T10:00, у даты, равной эпохе, — T00:05 (D136)
+    for (const k of ['creation-date', 'last-update-date']) {
+      const v = xtext(kid(k));
+      if (v && !v.endsWith('T10:00:00+03:00') && v !== `${ctx.epoch}T00:05:00+03:00`)
+        r.add('yrl', here, `${k} ${v}: время не T10:00:00+03:00 (T00:05 — только у даты эпохи, D136)`);
+    }
     if (xtext(kid('creation-date')).slice(0, 10) > ctx.epoch) r.add('yrl', here, 'creation-date позже эпохи');
     const lud = xtext(kid('last-update-date'));
     if (lud && gen && Date.parse(lud) > Date.parse(gen)) r.add('yrl', here, `last-update-date ${lud} позже generation-date ${gen}`);
@@ -463,6 +569,10 @@ function checkYrl(xml, ctx, r, site, exp) {
     // описание
     const desc = xtext(kid('description'));
     checkDesc(desc, here, r, byId.get(id)?.description);
+    if (exp) {
+      const pics = images.slice(1).map((im) => internalPath(xtext(im), '/', ctx.site) ?? '');
+      for (const rule of tailRules(desc, pics, exp, byId.get(id)?.sun ?? null)) tail.set(rule, [...(tail.get(rule) ?? []), id]);
+    }
     // сверка с данными
     const lot = byId.get(id);
     if (exp && !lot) r.add('count-sync', here, 'оффер не свободный лот sale/built');
@@ -549,8 +659,13 @@ function checkYrl(xml, ctx, r, site, exp) {
       if (lot.kind === 'apartment' && Number(xtext(kid('floor'))) !== lot.floor)
         r.add('yrl', here, `floor ${xtext(kid('floor')) || '—'} ≠ ${lot.floor}`);
       if (xtext(kid('deal-status')) !== lot.dealStatus) r.add('yrl', here, `deal-status ≠ ${lot.dealStatus}`);
-      if (xtext(kid('last-update-date')).slice(0, 10) !== lot.updatedAt.slice(0, 10))
-        r.add('yrl', here, `last-update-date ≠ updatedAt ${lot.updatedAt} (D93)`);
+      if (lot.dates) {
+        // D136: одна функция yrlDates() data — гейт сверяет фид с ней на тех же входах (lock читает сам)
+        if (xtext(kid('creation-date')) !== lot.dates.creation)
+          r.add('yrl', here, `creation-date ${xtext(kid('creation-date')) || '—'} ≠ yrlDates() ${lot.dates.creation} (D136)`);
+        if (lud !== lot.dates.lastUpdate) r.add('yrl', here, `last-update-date ${lud || '—'} ≠ yrlDates() ${lot.dates.lastUpdate} (D136)`);
+      } else if (lud.slice(0, 10) < lot.updatedAt.slice(0, 10))
+        r.add('yrl', here, `last-update-date раньше updatedAt ${lot.updatedAt} (D93)`);
       if (lot.salesStart && xtext(kid('creation-date')).slice(0, 10) < lot.salesStart)
         r.add('yrl', here, `creation-date раньше старта продаж ${lot.salesStart}`);
       if (first && internalPath(xtext(first), '/', ctx.site) !== lot.png) r.add('yrl', here, `план ${xtext(first)} ≠ ${lot.png}`);
@@ -558,6 +673,7 @@ function checkYrl(xml, ctx, r, site, exp) {
       if (xtext(kid('yandex-house-id')) !== lot.yandexHouseId) r.add('yrl', here, 'yandex-house-id ≠ Building.feed');
     }
   }
+  tailReport(r, at, tail);
   if (exp) {
     const missing = exp.lots.filter((l) => !seen.has(l.id));
     if (missing.length || offers.length !== exp.lots.length)
@@ -664,6 +780,8 @@ function checkYml(xml, ctx, r, site, exp, names, yrlMin) {
   const want = new Map(exp?.yml.map((x) => [x.id, x]) ?? []);
   const seen = new Set();
   const inSet = new Map(); // сет → Set(url | picture)
+  /** @type {Map<string, string[]>} нарушения правил SPEC 1.4 → id офферов */
+  const tail = new Map();
   for (const o of offers) {
     const id = o.attrs.id;
     const here = `${at}#${id ?? `строка ${o.line}`}`;
@@ -738,6 +856,10 @@ function checkYml(xml, ctx, r, site, exp, names, yrlMin) {
     const w = want.get(id);
     if (exp && !w) r.add('yml', here, 'строки нет в ожидаемых (D92: ЖК, группы комнатных T05, планировки)');
     checkDesc(xtext(xkid(o, 'description')), here, r, w ? exp?.descZhk(w.zhk) : undefined);
+    if (exp) {
+      const pics = xkids(o, 'picture').map((pc) => internalPath(xtext(pc), '/', ctx.site) ?? '');
+      for (const rule of tailRules(xtext(xkid(o, 'description')), pics, exp)) tail.set(rule, [...(tail.get(rule) ?? []), id]);
+    }
     if (w) {
       const v = Number(xtext(price));
       if (v !== w.price) r.add('price-sync', here, `price ${v} ≠ минимум свободных ${w.price}`);
@@ -785,6 +907,7 @@ function checkYml(xml, ctx, r, site, exp, names, yrlMin) {
       if (ds?.price && !priceMatches(ds.price, w.price)) r.add('price-sync', here, `описание: «от …» ≠ минимум ${w.price} (lotStats)`);
     }
   }
+  tailReport(r, at, tail);
   if (exp) for (const id of want.keys()) if (!seen.has(id)) r.add('yml', at, `нет строки ${id}`);
 }
 
@@ -835,9 +958,9 @@ async function main() {
   if (!['realty', 'yml', 'yrl', 'direct'].includes(profile)) throw new Error(`--profile ${profile}`);
   if (distMissing('feeds-assert', o.dist)) return 1;
   const ctx = await loadContext(o);
-  const exp = ctx.data ? feedExpect(ctx.data, ctx.landings) : null;
+  const exp = ctx.data ? feedExpect(ctx.data, ctx.landings, { ai: aiStems(o.root), lock: lockDates(o.root) }) : null;
   const res = run(ctx, { profile, exp, only: o.only });
   return finish('feeds-assert', res, args, `профиль ${profile}, офферов ${res.offers}`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

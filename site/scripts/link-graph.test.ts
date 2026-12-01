@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { goodFiles, goodPubs, page, prose, SITE, writeSite } from '../seo/fixtures/mini-site.mjs';
 import { baseContext } from './seo-assert.mjs';
-import { BANNED, WAIT_T07_T05, chromeLinks, mustLinks, newsDate, run } from './link-graph.mjs';
+import { BANNED, chromeLinks, mustLinks, newsDate, run } from './link-graph.mjs';
 
 type Files = Record<string, string | Buffer>;
 type Opts = Parameters<typeof baseContext>[0];
@@ -415,12 +415,11 @@ describe('link-graph: [must-link] по таблице 50 §50.12 (ревью r1�
     expect(rule('T15', '/kvartiry/')['24 ячейки выдачи (лоты)'].min).toBe(23);
     expect(rule('T03', '/zhk/tz/', 'tz')['лоты ЖК (B07, D85 п. 4)']).toMatchObject({ min: 1, areas: new Set(['main']) });
   });
-  it('T07 → T05 типа (50 §50.12): по planTip, △ до буквы ядра (20 §20.9 блока не даёт)', () => {
+  it('T07 → T05 типа (50 §50.12, D140 п. 3): по planTip, ≥ 1 — обязательна', () => {
     expect(rule('T07', '/zhk/tz/planirovki/studiya-36m/', 'tz')['T05 типа']).toEqual({
       what: 'T05 типа',
       paths: ['/zhk/tz/kvartiry/studii/'],
       min: 1,
-      wait: WAIT_T07_T05,
     });
     expect(rule('T07', '/zhk/tz/planirovki/3e-62m/', 'tz')['T05 типа'].paths).toEqual(['/zhk/tz/kvartiry/2-komnatnye/']);
   });
@@ -528,7 +527,7 @@ describe('link-graph: [must-link] — якорь и ожидание D в run() 
     expect(errs(WAY)).toEqual([`[must-link] ${SEM}: семейная ипотека #raschet: 0 из 1 (${WAY})`]);
     expect(errs(`${WAY}#usloviya`)).toHaveLength(1);
   });
-  it('правило с ожиданием D (T07 → «T05 типа») в run() — △, не ✗ (мутант G5)', () => {
+  it('T07 без «T05 типа» в run() — ✗ (D140 п. 3; до D — △, мутант G5)', () => {
     const PLAN = '/zhk/tihiy-zaton/planirovki/3e-72m/';
     const T05 = '/zhk/tihiy-zaton/kvartiry/2-komnatnye/';
     const pubs = goodPubs({ lots: true }).set(T05, { ...pub(T05, 'T05'), ctx: { zhk: 'tz', facet: '2-komnatnye' } });
@@ -554,8 +553,8 @@ describe('link-graph: [must-link] — якорь и ожидание D в run() 
       { pubs, data: { planTip: () => '2-komnatnye', zhk: () => null } as never },
     );
     const t05 = (xs: string[]) => xs.filter((e) => e.includes('T05 типа'));
-    expect(t05(r.errors)).toEqual([]);
-    expect(t05(r.warnings)).toEqual([`[must-link] ${PLAN}: T05 типа: 0 из 1 (${T05}) (${WAIT_T07_T05})`]);
+    expect(t05(r.warnings)).toEqual([]);
+    expect(t05(r.errors)).toEqual([`[must-link] ${PLAN}: T05 типа: 0 из 1 (${T05})`]);
   });
 });
 

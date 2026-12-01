@@ -14,8 +14,7 @@
 //  [must-link]   обязательные ссылки шаблонов (таблица 50 §50.12): каркас (с T27; T16 — 1–6), T01 (3 последние T22 по
 //                date content — по frontmatter slug; нет даты у всех — по lastmod у всех), T03 (из <main>: все T03 того
 //                же класса и всего ≥ 2 других, выдача или лоты ЖК — B07), T04, T05 (T07 типа, все T05 ЖК, T05 типа в других
-//                ЖК, 24 лота типа), T07 (1–24 лота планировки, 4 похожих T07; T05 типа — △ до буквы ядра: 20 §20.9 блока не
-//                даёт), T08 (таблица «на других этажах» 1–8 лотов планировки — D90; 4 похожих того же рода вне таблицы),
+//                ЖК, 24 лота типа), T07 (1–24 лота планировки, 4 похожих T07, ≥ 1 T05 типа — D140 п. 3), T08 (таблица «на других этажах» 1–8 лотов планировки — D90; 4 похожих того же рода вне таблицы),
 //                T09/T09k (лоты корпуса; проданные — <span>; T09k корпусов с ≥ 1 свободной), T10, T15 и T16 (24 ячейки: при
 //                > 8 лотах 9-я — квиз, лотов 23 — 30 §30.9.1, 80 §80.3; T16 — T05 фасета по ЖК и соседние T16), T17, T18
 //  [karta]       /karta-sayta/ = все i из published(), кроме T21p; без лотов и T09k
@@ -39,6 +38,7 @@ import {
   pendingOf,
   relOf,
   siteFooter,
+  exitFlushed,
 } from './seo-assert.mjs';
 
 export const BANNED = ['подробнее', 'здесь', 'тут', 'далее', 'читать', 'читать далее', 'узнать больше', 'смотреть', 'перейти', 'еще'];
@@ -248,17 +248,16 @@ export function mustLinks(p, pubs, o = {}) {
       const lots = lotsOfPlan(p.path);
       rules.push({ what: 'свободные лоты планировки (≤ 24)', paths: lots, min: Math.min(1, lots.length), max: 24 });
       // похожие — того же рода: таунхаус к таунхаусам, квартира к квартирам (пул меньше 4 — все из пула)
-      // T05 типа (50 §50.12 «T06 · T07 · T08»): в 20 §20.9 такого блока нет — модули расходятся, △ до буквы ядра
+      // T05 типа (50 §50.12 «T06 · T07 · T08») — обязательна, ≥ 1 (D140 п. 3; было △ до буквы ядра)
       const tip = o.planTip && pubs.get(p.path)?.ctx?.plan ? o.planTip(String(pubs.get(p.path).ctx.plan)) : null;
       if (tip)
-        rules.push({
-          ...some(
+        rules.push(
+          some(
             'T05 типа',
             of('T05', (x) => inZhk(x) && x.ctx?.facet === tip),
             1,
           ),
-          wait: WAIT_T07_T05,
-        });
+        );
       const th = (x) => /\/planirovki\/taunhaus-/.test(x);
       rules.push(
         some(
@@ -366,7 +365,6 @@ export function mustLinks(p, pubs, o = {}) {
 }
 
 /** Причина △ правила T07 → «T05 типа»: 50 §50.12 требует, 20 §20.9 блока не даёт (ревью r2·10.11, inbox core) */
-export const WAIT_T07_T05 = 'ждёт D ядра: «T05 типа» у T07 — 50 §50.12 ↔ 20 §20.9';
 
 /** Каркас (шапка, меню, футер, #menu): 50 §50.12, строка 1 */
 export function chromeLinks(pubs) {
@@ -504,7 +502,7 @@ export function run(ctx, only = []) {
           ? pageLinks(p, ctx.site, { withTemplate: true, within: rule.within, areas: rule.areas, outside: rule.outside, hash: rule.hash })
           : all;
       const have = rule.paths.filter((x) => set.has(x)).length;
-      const wait = pend ?? rule.wait ?? null; // правило без буквы ядра — △
+      const wait = pend;
       if (rule.max !== undefined && have > rule.max) r.add('must-link', p.path, `${rule.what}: ${have} > ${rule.max}`, wait);
       if (have < rule.min) {
         const miss = rule.paths.filter((x) => !set.has(x));
@@ -557,4 +555,4 @@ async function main() {
   return finish('link-graph', res, args, `${res.pages} страниц, глубина ≤ ${res.maxDepth}`);
 }
 
-if (import.meta.main) main().then((code) => process.exit(code));
+if (import.meta.main) main().then(exitFlushed);

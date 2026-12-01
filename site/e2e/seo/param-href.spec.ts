@@ -1,10 +1,15 @@
 // [param-href] после клиентского рендера (80 §80.17, 50 §50.2 п. 1, ревью convert r1): link-graph видит только SSR —
 // здесь результат квиза (#quiz, подбор по JSON), диалоги #lead и #napisat после открытия: внутренних <a href> с «?» нет
-// (query фильтра собирается по клику, 80 §80.10.4); внешние с ?text= — можно. Нет квиза или диалога в сборке — skip с
-// причиной (convert не сдан). Проекты chromium-412 и chromium-1440.
+// (query фильтра собирается по клику, 80 §80.10.4); внешние с ?text= — можно. Проекты chromium-412 и chromium-1440.
+// Страница и кнопка — общими хелперами qa (integration r1): эталон с квизом (QUIZ_ON) или T01, первый видимый открыватель
+// (need: нет — skip, пока convert не сдан). Клик — командой кнопки (el.click()): у бара кнопка бывает за краем окна
+// (уходящий бар D143), а проверяем содержимое диалога, а не досягаемость кнопки. Шаги квиза — без текста «Шаг N из M»
+// (NBSP типографа): группы, первый вариант, «Далее» или автопереход.
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures.ts';
-import { distPages, onlyIn } from '../legal/legal-ctx.ts';
+import { exists, isOpen, need, urlOf, visit } from '../helpers.ts';
+import { onlyIn } from '../legal/legal-ctx.ts';
+import { QUIZ_ON, RESULT } from '../quiz-walk.ts';
 
 /** Внутренние ссылки с query под узлом (и в его открытых теневых шаблонах нет — только живой DOM) */
 const paramHrefs = (root: Locator) =>
@@ -15,16 +20,24 @@ const paramHrefs = (root: Locator) =>
       .filter((u) => u.origin === location.origin && u.search)
       .map((u) => `${u.pathname}${u.search}`),
   );
-const firstPage = (re: RegExp) => distPages().find((p) => re.test(p.html))?.path ?? null;
-const QUIZ = firstPage(/commandfor="quiz"/);
-const LEAD = firstPage(/commandfor="lead"[^>]*command="show-modal"/);
-const NAPISAT = firstPage(/commandfor="napisat"/);
-const RESULT = /Подобрали|Подходящих квартир сейчас нет|Точных совпадений нет|Не получилось подобрать/;
+/** Открывающая кнопка диалога (не close/request-close) */
+const opener = (id: string) => `[commandfor="${id}"]:not([command="close"], [command="request-close"])`;
 
-/** Пройти квиз первым вариантом каждой группы до экрана результата (≤ 12 шагов) */
+/** Первый видимый открыватель → команда кнопки → диалог открыт (≤ 7 с: остров формы грузится по намерению) */
+async function openBy(page: Page, id: string): Promise<Locator> {
+  const btn = await need(page, opener(id), { why: `нет видимой кнопки #${id}`, owner: 'convert' });
+  await btn.evaluate((b) => (b as HTMLButtonElement).click());
+  await expect.poll(() => isOpen(page, id), { message: `#${id} открыт (${page.url()})` }).toBe(true);
+  return page.locator(`#${id}`);
+}
+
+/**
+ * Пройти квиз первым вариантом каждой группы без ответа до экрана результата (≤ 16 проходов). Вложенная группа
+ * («младше 7» у семейной, 80 §80.10.2) появляется после ответа — «Далее» до неё неактивна: следующий проход её отвечает
+ */
 async function walkQuiz(page: Page, q: Locator) {
   const result = q.getByText(RESULT).filter({ visible: true }).first();
-  for (let i = 0; i < 12 && !(await result.isVisible()); i++) {
+  for (let i = 0; i < 16 && !(await result.isVisible()); i++) {
     const groups = q.locator('fieldset').filter({ visible: true });
     const n = await groups.count();
     if (!n) {
@@ -32,12 +45,19 @@ async function walkQuiz(page: Page, q: Locator) {
       continue;
     }
     for (let g = 0; g < n; g++) {
-      const opt = groups.nth(g).locator('input[type="radio"], input[type="checkbox"]').first();
-      if (await opt.count()) await opt.check({ force: true });
+      const own = groups.nth(g).locator('input[type="radio"], input[type="checkbox"]');
+      if (!(await own.count()) || (await groups.nth(g).locator('input:checked').count())) continue;
+      await own.first().check({ force: true });
     }
     const next = q.getByRole('button', { name: /^(?:Далее|Показать|Подобрать)/ }).filter({ visible: true });
-    if (await next.count()) await next.first().click();
-    else await page.waitForTimeout(400); // одна группа — автопереход 250 мс (80 §80.10.2)
+    // «Далее» могла смениться кнопкой следующего шага (автопереход одной группы 250 мс, 80 §80.10.2) и снова стать
+    // неактивной между проверкой и кликом: клик с коротким ожиданием, промах — следующий проход
+    if ((await next.count()) && (await next.first().isEnabled()))
+      await next
+        .first()
+        .click({ timeout: 2_000 })
+        .catch(() => {});
+    else await page.waitForTimeout(400); // одна группа — автопереход; вложенная группа — следующий проход
   }
   await expect(result, 'экран результата квиза').toBeVisible({ timeout: 12_000 });
 }
@@ -46,28 +66,25 @@ test.describe('[param-href] клиентский рендер без «?» во 
   test.beforeEach(({}, info) => onlyIn(info, 'chromium-412', 'chromium-1440'));
 
   test('результат квиза', async ({ page }) => {
-    test.skip(!QUIZ, 'в сборке нет кнопки квиза (convert не сдан)');
-    await page.goto(QUIZ!, { waitUntil: 'load' });
-    await page.locator('[commandfor="quiz"]').filter({ visible: true }).first().click();
-    const q = page.locator('#quiz');
-    await expect(q, '#quiz открыт').toBeVisible();
+    // эталон с <Quiz> (T15, T16, T01 — как openQuiz qa): на 404 и прочих квиз только в меню и баре — на 1440 не виден
+    let at = QUIZ_ON[0]!;
+    for (const k of QUIZ_ON)
+      if (await exists(page, urlOf(k))) {
+        at = k;
+        break;
+      }
+    await visit(page, at);
+    const q = await openBy(page, 'quiz');
     const steps = await q.locator('input[type="radio"], input[type="checkbox"]').count();
     test.skip(!steps, '#quiz без шагов — заглушка convert (D125)');
     await walkQuiz(page, q);
-    expect(await paramHrefs(q), `${QUIZ}: ссылки результата квиза с «?» (80 §80.10.4: query — по клику)`).toEqual([]);
+    expect(await paramHrefs(q), `${urlOf(at)}: ссылки результата квиза с «?» (80 §80.10.4: query — по клику)`).toEqual([]);
   });
 
-  for (const [id, url] of [
-    ['lead', LEAD],
-    ['napisat', NAPISAT],
-  ] as const)
+  for (const id of ['lead', 'napisat'] as const)
     test(`диалог #${id}`, async ({ page }) => {
-      test.skip(!url, `в сборке нет кнопки #${id} (convert не сдан)`);
-      await page.goto(url!, { waitUntil: 'load' });
-      const btn = page.locator(`[commandfor="${id}"]`).first();
-      await btn.evaluate((b) => (b as HTMLButtonElement).click()); // кнопка может быть в баре или меню — команда та же
-      const dlg = page.locator(`dialog#${id}`);
-      await expect(dlg, `#${id} открыт`).toBeVisible();
-      expect(await paramHrefs(dlg), `${url} #${id}: внутренние ссылки с «?»`).toEqual([]);
+      await visit(page, 'T01');
+      const dlg = await openBy(page, id);
+      expect(await paramHrefs(dlg), `${urlOf('T01')} #${id}: внутренние ссылки с «?»`).toEqual([]);
     });
 });

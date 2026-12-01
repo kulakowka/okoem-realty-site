@@ -2,6 +2,54 @@
 
 > Гейты SPEC §6.3–6.5 по `dist`. Этап 1 — `seo-assert`, `link-graph`, `uniqueness`, `feeds-assert`, `seo-lock` (+ `[url-lock]`), образец `seo/fixtures/yml-sample.xml`, `e2e/seo/**`. Этап 2 — `lint-ads`, `lint-content`, `qa/{iptc,pdf,storage}-check`, `e2e/legal/**`. Ядро — SPEC §6.3–6.5, §7.2; модули — `50-seo.md` §50.3–§50.14, `70-legal.md` §70.3–§70.15 (D7, D11, D33, D37, D60, D62, D79–D86, D89, D90, D92–D94, D101, D105, D106). Пути — от `site/`. Порт зоны — 4412, `astro dev` — 4312.
 
+## Интеграция r1 (26.11.2026): красные пункты сортировки `docs/reviews/integration-r1.md` и ящик 25–26.11
+
+### Итог
+
+| Проверка | Итог |
+|---|---|
+| `git merge main` | ✅ fast-forward до `fbe144c` (конфликтов нет); повтор 26.11 после остановки по лимиту — уже актуально, `main` не двигался |
+| `astro check` | ✅ 0 / 0 / 0 (717 файлов) |
+| vitest зоны (7 файлов) | ✅ 619 ✓ (seo-assert 152, seo-lock, link-graph, uniqueness 37, lint-ads 230, lint-content, feeds-assert 95) |
+| `zone-guard qa-gates` | ✅ 21 файл, меток TODO 0, ждут зону 0 |
+| мутанты `integration r1` | ✅ 28 ручных + 3 якоря убиты (2 живых добиты тестами: «0,7 ч солнца» без ветки, «2026 г.»; 2 новых — выход без слива, asOf с « года»). **Круг изменений** (`mutate.mjs` без флагов, как зовёт verify; merge-base `fbe144c`): 43 мутанта — 43 убиты, живых 0, таймаутов 0, 501 с |
+| `accept` | см. «Сдача» ниже |
+| полный круг `mutate --full` | не прогонялся (826 мутантов; под нагрузкой фазы 2 — часы): база `mutate-base.json` не записана, verify берёт круг от merge-base с `main` — ночной прогон `--full --write-base` |
+
+### Пункты
+
+| # | Пункт сортировки | Сделано |
+|---|---|---|
+| 1 | `mutate` в полном verify ≈ 715 × 5 мин ≈ 60 ч | ✅ `seo/fixtures/mutate.mjs` без флагов (так зовёт verify) — **круг изменений**: guard-мутанты на строках, изменённых после базы полного круга (`seo/fixtures/mutate-base.json` → `rev`; нет базы — merge-base с `main`), и ручные, чья строка изменена или которых не было на базе. Полный круг (826) — `--full --write-base` ночью: при 0 живых и 0 таймаутов пишет базу (rev, с которого скопирована песочница; грязные `scripts/`, `seo/fixtures/` — не пишет). Тесты фидов (≈ 15 с, каталог data) — второй ступенью, только если быстрые не убили. Таймаут 300 с — не «убит» (в прогоне интегратора таймауты под нагрузкой шли в убитые), а `✗ ТАЙМАУТ`; живой — `✗ ЖИВ` (строки ошибок `scriptMarks`). На ветке (после merge-base с `main`): круг изменений — 43 мутанта (12 guard + 31 ручной) |
+| 2 | `uniqueness [text]` ×4 СГ 2-/3-комнатные 0,50–0,54 | ✅ `details[data-faq-ref]` (общие ответы `faq.yaml`) и `.escrow`, `.way-cards` buy — шаблон в `[text]` при любом размере группы (сырые шинглы — копия и доля своих — с ними; в `[words]` — остаются); `section.offer` (корень `OfferCard`) — карточка (`CARD`). `[words]` T07 — без `#raschet`, `.calc-box` (корень `<Raschet>`, обе вкладки в SSR) и `.faq-block`. `.builds/main`: ✗ 4 → 0, пары СГ 0,81–0,87; `.builds/catalog --zone catalog` — 0 ✗. △ 74 остаётся: T07 > 250 — 50 (медиана 453: таблица «Свободные квартиры» ≈ 220 и Dz ≈ 120 — вопрос D ядру, inbox core), T05 > 500 — 14, T16 > 700 — 10 |
+| 3 | `[legal-zhk]` строка Dz hero T02 (D134 п. 7) | ✅ строка «Застройщики, декларации и разрешения — у каждого проекта ниже» в hero `/zhk/` — не Dz (шаблоны А–Г не применяются, с `data-disclaimer` или без); сводку hero `[data-count]` при строке покрывают видимые Dz `<main>` вне подвала **вместе** (у карточек и в «Сравнении»). ✗: сводка hero T02 без видимой строки и полная Dz в hero T02. `.builds/main` — 2 ✗ `/zhk/` до переключения complex; копия со строкой — чисто. Complex уведомлён |
+| 3 | `feeds-assert` — правила SPEC 1.4 | ✅ своя копия (не `feedDescription()` data): кадры `ai: true` манифеста → «Изображения — визуализация.» (D137 п. 7); солнце < 0,5 — «Без прямого солнца в марте», 0,5–1 — «Меньше 1 ч солнца в марте», «0 ч»/«0,x ч» цифрами — ✗ (D134 п. 12); дата словами — с «года» (D135); hand-over — только при РВЭ (D137 п. 7); даты оффера = `yrlDates()` data, lock читает гейт (D136), T00:05 — только у даты эпохи. Нарушение правила — одна строка на фид с числом офферов. `.builds/main`: 6 ✗ (YRL: ИИ 19, «года» 627, солнце 116 + 20; YML: ИИ 2, «года» 26) — у data (P1-3, P1-4, P1-7 её ревью r1) |
+| 4 | e2e `legal/mortgage` ОЯ k1-12 @390 | ✅ лот 13,6 млн: кредит ≤ 10,9 млн < лимита семейной 12 млн — комбо недостижимо ни при каком взносе. На 390, 768, 1280 меряется самое высокое состояние 360 («дети 1») с пометкой в отчёте. Локально по `.builds/main` — ✓ |
+| 4 | e2e `param-href` × 4 | ✅ причина — не NBSP: `/404.html` (первая страница по алфавиту) — на 1440 нет видимой кнопки квиза, первая `[commandfor=lead]` — внутри закрытого `#napisat`. Теперь — хелперы qa: `visit`, `need` (первая видимая открывающая кнопка), `isOpen`; квиз — эталон `QUIZ_ON`, `RESULT` из `quiz-walk.ts`; клик — командой кнопки (бар за краем окна, D143); проход квиза без «Шаг N из M» и без вечного клика по «Далее», ставшей неактивной. Локально 18 из 18 (412, 1440 × 3 повтора) |
+
+### Ящик 25–26.11
+
+| Письмо | Сделано |
+|---|---|
+| core: D126–D143 | ✅ D140 п. 3 — T07 → «T05 типа» ✗ (`WAIT_T07_T05` снят; на `main` 0 нарушений); D134 п. 4 — «Начнётся {start:text}», «Акция начнётся» — ✗, «Акция завершилась {end:text}» — без точки (`main`: 3 ✗ T20 у buy); D135 — `[latin]`: «JavaScript» не исключение, «IP» — только «IP-адрес» (`main`: ✗ у convert — формы 612, квиз 12; buy — расчёт 336; catalog — 2); D136 — `yrlDates()` в гейте, `lastmod` «ЖК» — только T03 (было); `[date-text]` «года» — △, ✗ после влития `dateText()` core |
+| data r1 spec: feeds-assert без 1.4 | ✅ п. 3 выше |
+| complex: D134 п. 7 (×2), блоки buy на T03 | ✅ п. 2, 3 выше |
+| lot r3 P2-7: `[words]` T07 | ✅ без расчёта и FAQ; остаток — вопрос D ядру |
+| catalog final: B13 в группе из 3 | ✅ п. 2 выше |
+| data 26.11: `building-state`, концовка, «года», солнце | ✅ hand-over — только при РВЭ (своя копия, не `idx.feedBuildingState`: гейт не проверяет код им же; `commissioned` без РВЭ — тоже ✗); концовку сданных с ИИ, «года», строку солнца гейт сверяет своими правилами (п. 3) |
+| core 26.11: `[price-sync]` и «года» в `dateText()` | ✅ `asOfText` — `asOfWords()`: хвост « года» снят (мета и `AT_DATE`/`DATE_AT` — без него), тест и ручной мутант |
+| qa 26.11: `param-href`, `dates.spec` (core r1 spec), `feeds-assert.test` | ✅ `param-href` — на хелперах qa (п. 4); `dates.spec`: в момент «старт + 1 с» «Старт продаж · {dayMonth(d)}» (d из `salesStarts()`) — только внутри `[data-before]` ≤ сегодня, в `<body>` и в `<template>` (мега-меню D130); `html[data-start]` ⊇ `salesStarts()` (D138); страницы — эталоны [fuse], до 6 прочих, `/zhk/`, `/karta-sayta/`; describe «контракт фида» — `timeout: 120_000` |
+
+- **Отправлено:** complex (строка T02, ✗ до переключения), buy (D134 п. 4, D135), data (правила 1.4 в фидах), convert (D135), catalog (B13, D135), lot (T07), content (СГ без 200 слов), core (D для нормы T07), qa (`mutate` в verify, `param-href` на хелперах, `stepNo` и NBSP). Продолжение 26.11: core (стадия на карте сайта без пары D83), complex (`ZhkCard menu` в мега-меню — `pageDated`), qa (`dates.spec` и `feeds-assert.test` сделаны; `process.exit()` обрезает вывод их гейтов).
+
+### Сдача (26.11, `fc4b301` → `bf0e32d`)
+
+- **Нашёл при сдаче:** `process.exit()` сразу после тысяч строк ✗ в трубу (macOS — запись асинхронная) обрезал вывод гейта: в `verify --keep-going` `lint-ads` дал 1 802 ✗ из 2 642, `lint-content` — 3 723 из 3 771 без итоговой строки (verify считает ✗ по строкам). Все 9 гейтов — `exitFlushed()` (`seo-assert.mjs`): выход после слива stdout и stderr; тест с отстающим читателем (мутант «без слива» убит 4 из 4). Тот же риск у скриптов qa — письмо.
+- **`accept qa-gates`** (`fc4b301`): ❌ на шаге 2 — только методика qa, ждёт синка `zone/qa` `83ad285`: `lint-styles [css-import]` × 4 (`lot.css?url`, D129), `unit` × 3 (`ad-area.test` × 2, `first-screen.test` — живой `pending` `templates.json`). Свои: `check` 0/0/0, `zone-guard` ✓; до гейтов сборки accept не доходит. ACCEPT2_LINE
+- **`verify --zone qa-gates --keep-going`** (сборка `.builds/qa-gates.kg`, 843 стр., без e2e/LH/раскладки; 735 с) и повтор `lint-ads`/`lint-content` с `exitFlushed`: `seo-assert` ✓ 0, `url-lock` ✓, `link-graph` ✓ 0 (843 стр., глубина ≤ 3), `uniqueness` ✓ 0 ✗ (△ 74 `[words]` — вопрос D ядру), `iptc` ✓ (1 357 кадров), `storage-check` △ 1 (`cookie-banner` удаляет `_ym*` при отзыве — ручная сверка). Красные — **чужие дефекты**, правила гейтов по SPEC 1.4: `lint-ads` 2 642 — convert 2 010 `[price-attr]` (`p.lead__chip`) + 627 `[legal-zhk]` (`tpl-lead-lot` без `data-queue`), complex 2 (`/zhk/` — строка D134 п. 7 не поставлена), buy 3 `[offers]` (T20 «Акция завершилась … года.» — с точкой); `lint-content` 3 771 `[latin]` «JavaScript» (D135) — convert 2 379 (формы, квиз), buy 1 380 (`Mortgage/Installment/FamilyCheck`), catalog 2 (`/izbrannoe/`, `/sravnenie/`); △ 3 638 `[date-text]` ждёт `dateText()` core; `feeds-assert` 6 — data (ИИ 19 + 2, «года» 627 + 26, солнце 116 + 20; исправлено в `zone/data`, ждёт синка).
+- **e2e `legal` + `seo`** по `.builds/qa-gates.kg` (735 тестов): ✓ 201 · ✗ 18 · skip 516. `param-href` ✓ все, `mortgage` ОЯ k1-12 ✓. ✗ — чужие: `dates` стадия × 7 (на `main` нет D138 core — `.ftr__note`, `#menu`, `html[data-start]` на 6 стр.; мега-меню `ZhkCard menu` — complex; карта сайта — core; на `.builds/core` остаются только последние два), `mortgage` Г1 × 1 (content — заглушка `GuideRaschet`), `pages-structure` H1 T27/T28 × 10 (core).
+- **Открыто:** полный круг `mutate --full --write-base` (ночью); зелёный `accept` — после синка qa (`lint-styles`, `unit`); красные гейты сборки — после синков convert, buy, catalog, data, complex, core.
+
 ## Ревью r3 (10.11.2026): правки по `docs/reviews/zone-qa-gates-r3-{spec,adversary}.md`
 
 ### Итог
@@ -487,3 +535,9 @@ BASE_URL=https://localhost:4412 OUT_DIR=../.builds/qa-gates npx playwright test 
 - accept 2026-11-10 15:02 · `03edd98` · verify --zone qa-gates: ✅ зелёный (dist-report/verify.md)
 
 - accept 2026-11-10 17:03 · `ec44828` · verify --zone qa-gates: ✅ зелёный (dist-report/verify.md)
+
+- accept 2026-11-26 12:29 · `abe7950` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-26 14:27 · `fc4b301` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-26 14:59 · `bf0e32d` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
