@@ -1,8 +1,9 @@
 ---
 // B15 «Особые условия» (20 §20.5 T01 блок 7, T03, T17 блок 4; D54): ≤ 3 OfferCard — идут, затем скоро; истёкшие не
-// показываем. Без zhk — все акции сайта, с zhk — акции ЖК. Пусто — блока нет. Страница кладёт даты в Base dates —
-// offerDates(offersOf(zhk), asOf) из offers.ts — и подключает buy.css. Заголовок — снаружи (SectionHeader страницы);
-// её секция — с data-end и data-before = offersLastEnd(zhk): после конца последней акции блок прячется целиком.
+// показываем. Без zhk — все акции сайта, с zhk — акции ЖК. Пусто — блока нет. Одна и три — первая широкая (cols 2).
+// Страница кладёт даты в Base dates — offerDates(offersOf(zhk), asOf) из offers.ts — и подключает buy.css. Заголовок —
+// снаружи (SectionHeader страницы); её секция — с data-end и data-before = offersLastEnd(zhk): после конца последней
+// акции блок прячется целиком.
 import type { ZhkId } from '~/types/contracts';
 import OfferCard from './OfferCard.astro';
 import { offersOf } from './offers';
@@ -10,15 +11,18 @@ import { offersOf } from './offers';
 interface Props {
   zhk?: ZhkId;
   limit?: number;
+  /** класс ряда страницы (полоса complex `.zhk-otrack` < 37.5em) */
+  class?: string;
 }
-const { zhk, limit = 3 } = Astro.props;
+const { zhk, limit = 3, class: cls } = Astro.props;
 const list = offersOf(zhk, limit);
+const n = Math.min(list.length, 3);
 ---
 
-{list.length > 0 && (
-  <div class:list={['offer-grid', `offer-grid--n${Math.min(list.length, 3)}`]}>
+{n > 0 && (
+  <div class:list={['offer-grid', `offer-grid--n${n}`, cls]}>
     {list.map((o) => (
-      <OfferCard offer={o} cols={list.length === 3 ? 2 : 3} />
+      <OfferCard offer={o} cols={n === 2 ? 3 : 2} />
     ))}
   </div>
 )}

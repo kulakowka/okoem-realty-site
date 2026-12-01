@@ -90,7 +90,7 @@ const LABEL: Record<FamActionId, string> = {
       <div class:list={['fam__opts', Q[name].a.length > 3 && 'fam__opts--row']}>
         {Q[name].a.map(([value, label, aria]) => (
           <label class="choice">
-            <input type="radio" name={`fam-${name}`} value={value} aria-label={aria} />
+            <input class="vh" type="radio" name={`fam-${name}`} value={value} aria-label={aria} />
             {tp(label)}
             <Icon name="check" />
           </label>
@@ -107,7 +107,9 @@ const LABEL: Record<FamActionId, string> = {
     </button>
   </div>
   <p class="fam__nojs">
-    {tp('Проверка работает с JavaScript. Условия программы — выше, а подходит ли она вашей семье, подскажет менеджер.')}
+    {tp(
+      'Чтобы пройти проверку, включите в браузере выполнение скриптов. Условия программы — выше, а подходит ли она вашей семье, подскажет менеджер.',
+    )}
     {zayavka && (
       <>
         {' '}

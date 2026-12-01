@@ -18,6 +18,8 @@ interface Props {
   price: number;
   fixed?: boolean;
   label?: string;
+  /** объект — таунхаус: «Стоимость таунхауса», пример «таунхаус, …» */
+  th?: boolean;
   /** очередь лота; нет — выбор среди всех очередей с рассрочкой */
   queue?: string;
   months?: number;
@@ -32,7 +34,8 @@ const {
   id = 'rassrochka',
   price,
   fixed = false,
-  label = 'квартира',
+  th = false,
+  label = th ? 'таунхаус' : 'квартира',
   queue,
   step = 1,
   level = 3,
@@ -54,6 +57,7 @@ const view = (x: NonNullable<typeof q0>) => {
 const r = q0 ? view(q0) : undefined;
 const H = `h${level}` as 'h2' | 'h3';
 const DOWN_MAX = 90;
+const what = th ? 'таунхауса' : 'квартиры';
 ---
 
 {q0 && r && (
@@ -62,7 +66,9 @@ const DOWN_MAX = 90;
       {heading}
     </H>
     <Disclaimer kind="installment" part="head" disclosure={r.d} />
-    <p class="calc__nojs">Расчёт работает с JavaScript — ниже пример для значений по умолчанию.</p>
+    <p class="calc__nojs">
+      Чтобы считать свои значения, включите в браузере выполнение скриптов. Ниже показан пример для значений по умолчанию.
+    </p>
     <installment-calc class="calc__grid" data-load="intent" data-json={JSON.stringify(cfg)}>
       <div class="calc__in">
         {q.length > 1 && (
@@ -87,12 +93,12 @@ const DOWN_MAX = 90;
         )}
         {fixed ? (
           <p class="calc__fix">
-            Стоимость квартиры <span class="num">{rubS(price)}</span>
+            {`Стоимость ${what}`} <span class="num">{rubS(price)}</span>
           </p>
         ) : (
           <div class="field">
             <label class="field__label" for="i-price">
-              Стоимость квартиры, ₽
+              {`Стоимость ${what}, ₽`}
             </label>
             <input
               class="field__input num"
@@ -142,11 +148,11 @@ const DOWN_MAX = 90;
           <legend class="field__label">Платежи</legend>
           <div class="seg">
             <label>
-              <input type="radio" name="step" value="1" checked={step === 1} />
+              <input class="vh" type="radio" name="step" value="1" checked={step === 1} />
               Ежемесячно
             </label>
             <label>
-              <input type="radio" name="step" value="3" checked={step === 3} />
+              <input class="vh" type="radio" name="step" value="3" checked={step === 3} />
               Ежеквартально
             </label>
           </div>

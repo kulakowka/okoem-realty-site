@@ -38,7 +38,8 @@ export interface InstView {
 /** Тексты по входу; s — готовый график (иначе считаем) */
 export function instView(c: InstConfig, x: InstInput, s: Schedule = schedule({ ...x, start: c.q[x.qi]!.start })): InstView {
   const q = c.q[x.qi]!;
-  const lastDate = `${dateText(s.dates.at(-1) ?? q.start)} года`;
+  // = dateLegal() (D135, «… года» с U+00A0); импорт dateLegal — +21 Б br в граф installment-calc при бюджете 2 560 (сейчас 2 557)
+  const lastDate = `${dateText(s.dates.at(-1) ?? q.start)}${NB}года`;
   const kind =
     x.step === 3
       ? plural(s.count, 'ежеквартальный платёж', 'ежеквартальных платежа', 'ежеквартальных платежей')

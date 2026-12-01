@@ -13,7 +13,14 @@ import { rateAfterOf, type MortgageTerms, type Prog } from '~/lib/mortgage';
 import type { PskRange } from '~/lib/psk';
 import { PROGRAMS, creditorOf, mortgageTerms, pskRanges } from './programs';
 
-const line = (text: string, cls?: DisclosureLine['cls']): DisclosureLine => (cls ? { cls, text: tp(text) } : { text: tp(text) });
+/**
+ * tp() раскрытия: после запятой перед числом — обычный пробел (D135: перенос после запятой — норма). Типограф core пока
+ * склеивает «, 2» (U+00A0), и перечень «1 ребёнок — 12 %, 2 — 10 %, …» шёл одной неразрывной цепочкой 405 px: колонка
+ * .ad-body и вся страница на 320–430 — шире окна (overflow-360, layout, LH CLS бара лота — integration r1). Десятичная
+ * запятая («18,74») без пробела — не задета. Когда tp() core станет таким сам, замена — холостая.
+ */
+export const tpAd = (text: string) => tp(text).replace(new RegExp(`,${NBSP}(?=\\d)`, 'g'), ', ');
+const line = (text: string, cls?: DisclosureLine['cls']): DisclosureLine => (cls ? { cls, text: tpAd(text) } : { text: tpAd(text) });
 
 /** «4,500–13,366» — ПСК тремя знаками (D14) */
 export const formatPsk = ([a, b]: PskRange) => `${formatNumber(a, { decimals: 3 })}${NDASH}${formatNumber(b, { decimals: 3 })}`;

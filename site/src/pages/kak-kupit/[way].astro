@@ -16,8 +16,8 @@ import MortgageSection from '~/components/buy/MortgageSection.astro';
 import InstallmentSection from '~/components/buy/InstallmentSection.astro';
 import FamilyCheck from '~/components/buy/FamilyCheck.astro';
 import EscrowSteps from '~/components/buy/EscrowSteps.astro';
-import Faq from '~/components/buy/stub/Faq.astro';
-import LeadFinal from '~/components/buy/stub/LeadFinal.astro';
+import Faq from '~/components/content/Faq.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { WAY_TEXT, revisionText, type WayBlock } from '~/components/buy/ways';
 import { PROGRAMS, familyLimitMln, familyLots, partnerBanks } from '~/components/buy/programs';
 import { defaultQueue, installmentQueues, queuePriceFrom } from '~/components/buy/installment-terms';
@@ -29,6 +29,7 @@ import { url, WAYS, type Way } from '~/lib/routes';
 import { crumbs, meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
 import buyCss from '~/styles/buy/buy.css?url';
+import catalogCss from '~/styles/catalog/catalog.css?url';
 import '~/styles/buy/critical/hero.css';
 
 export function getStaticPaths() {
@@ -83,6 +84,8 @@ const first = (i: number) => i === 0 && 'way-first';
     </Hero>
   </Fragment>
   <link rel="stylesheet" href={buyCss} />
+  {/* LotCard блока «Квартиры до …» (semeynaya-ipoteka) — стили catalog.css (D129: разрешён на T18) */}
+  {lots.length > 0 && <link rel="stylesheet" href={catalogCss} />}
   {blocks.map(({ b, s }, i) =>
     b.kind === 'raschet' ? (
       <div class:list={['section', 'surface--tint', first(i)]}>
@@ -106,12 +109,11 @@ const first = (i: number) => i === 0 && 'way-first';
     ) : b.kind === 'escrow' ? (
       <div class:list={['section', s === 'alt' && 'surface--alt', first(i)]}>
         <div class="container">
-          <EscrowSteps />
+          <EscrowSteps installment />
         </div>
       </div>
     ) : b.kind === 'lots' ? (
       <>
-        {/* TODO(core): LotCard без catalog.css — D76 [css-set] не даёт его T18 (просьба в inbox/core.md) */}
         <section class:list={['section', s === 'alt' && 'surface--alt', first(i)]} aria-labelledby="way-lots">
           <div class="container way-sec way-sec--wide way-lots">
             <div class="way-sec__head">

@@ -4,26 +4,34 @@
 // SSR-значения по цене лота (или «от» планировки на T07), полный Dm/Di. На T03 не ставится (D85 п. 4).
 // Страница подключает buy.css (<link> на ~/styles/buy/buy.css?url) — D76.
 import type { RaschetProps } from '~/types/contracts';
-import { lotView } from '~/lib/catalog/indexes';
-import { getQueueLegal } from '~/lib/catalog/indexes';
+import { getQueueLegal, lotView } from '~/lib/catalog/indexes';
+import { getCatalog } from '~/lib/catalog/load';
 import Tabs from '../ui/Tabs.astro';
 import MortgageSection from './MortgageSection.astro';
 import InstallmentSection from './InstallmentSection.astro';
 import { installmentQueue } from './installment-terms';
 
 type Props = RaschetProps;
-const { price, queue, lotId, programs = ['market', 'family', 'combo', 'installment'] } = Astro.props;
+const { price, zhk, queue, lotId, programs = ['market', 'family', 'combo', 'installment'] } = Astro.props;
 
 const lot = lotId ? lotView(lotId) : null;
+/** Таунхаус (ревью lot r3 spec): у лота — kind, у планировки T07 (контракт без lotId и вида) — формат раскладки по slug
+ *  страницы `/zhk/{zhk}/planirovki/{slug}/`; иначе — квартира */
+const planSlug = lot ? undefined : /\/planirovki\/([^/]+)\/?$/.exec(Astro.url.pathname)?.[1];
+const cat = getCatalog();
+const fp = planSlug ? cat.floorPlans.find((f) => f.projectId === zhk && f.slug === planSlug) : undefined;
+const th = lot ? lot.kind === 'townhouse' : cat.layouts[fp?.layoutId ?? '']?.format === 'townhouse';
 const label = !lot
-  ? 'квартира'
-  : lot.kind === 'townhouse'
+  ? th
+    ? 'таунхаус'
+    : 'квартира'
+  : th
     ? `таунхаус № ${lot.number}, блок ${lot.building.n}`
     : `кв. ${lot.number}, корп. ${lot.building.n}`;
 const built = getQueueLegal(queue).saleState === 'built';
 const inst = programs.includes('installment') && !built ? installmentQueue(queue) : null;
 const mortgage = programs.filter((p): p is 'market' | 'family' | 'combo' => p !== 'installment');
-const what = lot ? 'для этой квартиры' : 'для этой планировки';
+const what = !lot ? 'для этой планировки' : th ? 'для этого таунхауса' : 'для этой квартиры';
 const ctx = JSON.stringify({ purchase: 'installment', ...(lotId ? { lotId } : {}) });
 ---
 
@@ -38,11 +46,11 @@ const ctx = JSON.stringify({ purchase: 'installment', ...(lotId ? { lotId } : {}
         { id: 'rassrochka', label: 'Рассрочка' },
       ]}
     >
-      <MortgageSection slot="ipoteka" price={price} fixed label={label} programs={mortgage} />
-      <InstallmentSection slot="rassrochka" price={price} fixed label={label} queue={queue} />
+      <MortgageSection slot="ipoteka" price={price} fixed th={th} label={label} programs={mortgage} />
+      <InstallmentSection slot="rassrochka" price={price} fixed th={th} label={label} queue={queue} />
     </Tabs>
   ) : (
-    <MortgageSection price={price} fixed label={label} programs={mortgage} />
+    <MortgageSection price={price} fixed th={th} label={label} programs={mortgage} />
   )}
   {built && (
     <p class="calc-box__note">

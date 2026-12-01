@@ -9,7 +9,7 @@ import Hero from '~/components/buy/Hero.astro';
 import SecHead from '~/components/buy/SecHead.astro';
 import Steps from '~/components/buy/Steps.astro';
 import OfferCard from '~/components/buy/OfferCard.astro';
-import LeadFinal from '~/components/buy/stub/LeadFinal.astro';
+import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { listedOffers, offerDates } from '~/components/buy/offers';
 import { OFFER_RULES, OFFER_STEPS, OFFERS_LEDE } from '~/components/buy/offer-texts';
 import { getCatalog } from '~/lib/catalog/load';
@@ -39,7 +39,7 @@ const m = meta('T19', { path });
       {live.length > 0 && (
         <div class:list={['offer-grid', `offer-grid--n${Math.min(live.length, 3)}`]}>
           {live.map((o, i) => (
-            <OfferCard offer={o} priority={i === 0} cols={live.length === 3 ? 2 : 3} />
+            <OfferCard offer={o} priority={i === 0} cols={live.length === 2 ? 3 : 2} />
           ))}
         </div>
       )}
@@ -66,7 +66,7 @@ const m = meta('T19', { path });
         <SecHead id="offers-ended" title="Завершённые акции" />
         <div class:list={['offer-grid', 'offer-grid--ended', `offer-grid--n${Math.min(ended.length, 3)}`]}>
           {ended.map((o) => (
-            <OfferCard offer={o} cols={ended.length === 3 ? 2 : 3} />
+            <OfferCard offer={o} cols={ended.length === 2 ? 3 : 2} />
           ))}
         </div>
       </div>
