@@ -96,7 +96,10 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* поле — по выбранному пункту (field-sizing), 14/20 как кнопки строки: тулбар в одну строку с 360 (с числом
+     фильтров — с 390), как 1Э М 20 §20.11; без field-sizing — по длинному пункту, с 390 (интеграция r1) */
   .chess-tools__sel {
+    field-sizing: content;
     block-size: 48px;
     padding: 0 var(--space-7) 0 var(--space-3);
     border: 1px solid var(--stone-600);
@@ -107,8 +110,14 @@
       var(--chalk-0);
     background-position-y: calc(50% - 2px);
     color: var(--ink-900);
-    font: 500 0.9375rem/1.25rem var(--font-sans);
+    font: 500 0.875rem/1.25rem var(--font-sans);
     appearance: none;
+  }
+  /* «Фильтры» — вид S, цель 48 как у поля и «Списком» (D102): зона S ::before −4 px считается от padding-box, у S с
+     рамкой — 46 (e2e цели касания T09, T09k — интеграция r1) */
+  .chess-tools__flt {
+    min-block-size: 48px;
+    padding-inline: var(--space-3);
   }
   /* Фильтр catalog — панель по кнопке «Фильтры · {n}» (30 §30.14.4); без JS скрыт вместе с кнопкой (D91 п. 1) */
   .chess-flt {
@@ -346,7 +355,9 @@
   .chess-t [class~='c--miss']::before {
     content: none;
   }
-  .chess-t [class~='c--miss'] span::after {
+  /* только в .vh числа (`.chess-t__v > span`): `span` ловил и само число — «, не подходит под фильтр» вылезало из ячеек и
+     раздвигало страницу (360 → 418, с боевым ChessFilter — интеграция r1) */
+  .chess-t [class~='c--miss'] .chess-t__v > span::after {
     content: ', не подходит под фильтр';
   }
   /* Ячейка открытого превью — кольцо 2 */
