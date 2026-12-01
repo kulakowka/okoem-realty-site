@@ -6,7 +6,12 @@ import lifecycle from './seo/lifecycle.json' with { type: 'json' };
 export const PROJECT = 'antonkulakov';
 export const SITE_ID = 'okoem-demo';
 export const DOMAIN = 'okoem.demo.antonkulakov.com';
-export const CC = { imm: 'public, max-age=31536000, immutable', day: 'public, max-age=86400', hour: 'public, max-age=3600' };
+export const CC = {
+  imm: 'public, max-age=31536000, immutable',
+  day: 'public, max-age=86400',
+  swr: 'public, max-age=86400, stale-while-revalidate=604800', // D139 п. 12: /plans/*.svg
+  hour: 'public, max-age=3600',
+};
 const kv = (key, value) => ({ key, value });
 const o = (u) => (u ? new URL(u).origin : '');
 

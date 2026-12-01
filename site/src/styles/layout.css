@@ -204,6 +204,11 @@
     text-decoration: underline 2px transparent;
     text-underline-offset: 0.35em;
   }
+  /* D130: с JS — кнопка мега-меню, ссылка на обзорную группы скрыта (L0 ставит html.js до разметки); без JS кнопку
+     прячет site.css (ui.css) — базе инлайна не хватает места */
+  .js .hdr__item--nojs {
+    display: none;
+  }
   /* Шеврон «▾» — рамкой псевдоэлемента (каркас ≤ 450 узлов, [chrome-dom]); открыт — вверх */
   :is(.hdr__item--more, .subnav__toggle)::after {
     content: '';

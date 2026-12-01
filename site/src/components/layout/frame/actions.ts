@@ -6,6 +6,7 @@
 // [data-carry] — фильтр в query ссылки.
 // Ключи и формат = fav/cmp из lib/storage.ts convert: после его синка в main писатель переходит на них (заметки core).
 import type { FavItem } from './acts';
+import { ev } from './goal';
 
 const acts = () => import('./acts');
 const toastMod = () => import('./toast');
@@ -76,7 +77,7 @@ function toggle(k: Kind, id: string, b: HTMLElement) {
   write(k, was ? items.filter((x) => x.id !== id) : [{ id, t: Date.now() }, ...items]);
   // параметр визита (80 §80.14): fav_add · fav_remove · cmp_add — Метрика convert слушает `param`
   const name = k === 'fav' ? (was ? 'fav_remove' : 'fav_add') : was ? '' : 'cmp_add';
-  if (name) document.dispatchEvent(new CustomEvent('param', { detail: { name, value: { lot: id } } }));
+  if (name) ev('param', { name, value: { lot: id } });
   if (was) return;
   pop([b, ...document.querySelectorAll(`.hdr__n--${k}, .bar__n--${k}`)]);
   if (k !== 'fav') return;
@@ -115,6 +116,11 @@ export function initActions() {
     const act = b.dataset.act;
     if ((act === 'fav' || act === 'cmp') && b.dataset.lot) toggle(act, b.dataset.lot, b);
     else if (act) void Promise.all([acts(), act !== 'print' && toastMod()]).then(([m]) => m.run(act)); // print · copy · share
+  });
+  // тост событием (D126: острова не импортируют layout/frame/*): detail — { text, link?: { href, label } }
+  document.addEventListener('toast', (e) => {
+    const d = (e as CustomEvent<{ text?: string; link?: { href: string; label: string } }>).detail;
+    if (d?.text) toast(d.text, d.link);
   });
   addEventListener('pageshow', (e) => e.persisted && counts());
   addEventListener('store:change', counts);

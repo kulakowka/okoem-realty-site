@@ -100,7 +100,8 @@ export interface BaseProps {
 }
 
 export type DisclaimerKind = 'zhk' | 'mortgage' | 'installment' | 'offer' | 'price' | 'render' | 'demo';
-export type DisclaimerVariant = 'full' | 'short' | 'bar' | 'footer' | 'form' | 'pdf' | 'og';
+/** `line` — zhk одной строкой «{developerName} · проектная декларация — наш.дом.рф ↗» (70 §70.2.3, D139 п. 8: #cell-preview) */
+export type DisclaimerVariant = 'full' | 'short' | 'bar' | 'footer' | 'form' | 'pdf' | 'og' | 'line';
 export interface DisclaimerProps {
   kind: DisclaimerKind;
   zhk?: ZhkId;
@@ -111,13 +112,23 @@ export interface DisclaimerProps {
   part?: 'head' | 'body';
   /** Раскрытие из buy/disclosure.ts; нет — раскрытие по умолчанию вида (buy) */
   disclosure?: Disclosure;
-  offer?: string; // id акции
+  /** id акции (`kind="offer"`): текст — `offerDisclosure(promo)` buy; неизвестный id — ошибка сборки (D138) */
+  offer?: string;
+  /** zhk: очереди списком (выдача по нескольким ЖК, D138); вместе с `zhk`/`queue` — объединение */
+  queues?: string[];
+  /**
+   * zhk: строки по ЖК — `span.disclaimer__line[data-queues]` на каждый ЖК (Б/Г — построчно); за абзацем —
+   * `<template>` с текстом А/В на каждую строку: клиент, сняв строки, ставит текст одного ЖК (70 §70.3.6, D138)
+   */
+  lines?: boolean;
 }
 
 /** Строка раскрытия: класс 70 (`ad-psk`, `ad-rates`, `ad-warn`…) и текст после tp() */
 export interface DisclosureLine {
   cls?: `ad-${string}`;
   text: string;
+  /** Ссылка строки («Правила — на странице акции ↗», D138): внутренняя — без ↗ */
+  href?: string;
 }
 /** Раскрытие ипотеки, рассрочки или акции (buy/disclosure.ts, 70 §70.4–70.6): `head` от ввода не меняется */
 export interface Disclosure {
@@ -131,6 +142,8 @@ export interface ImgProps {
   sizes: string; // пресет lib/images.ts
   priority?: boolean;
   aiLabel?: 'render' | 'photo';
+  /** Хвост alt через « · » (D138): «ИИ-визуализация: фасад · вид с юга»; `[ai-alt]` — «ИИ-» в начале */
+  altSuffix?: string;
 }
 
 export type BadgeKind = 'ok' | 'warn' | 'neutral' | 'brand' | 'promo' | 'outline' | 'ai';
@@ -161,9 +174,11 @@ export type HorizonVariant = 'line' | 'scale' | 'block';
 export interface HorizonMeterProps {
   view: LotView['view'];
   variant: HorizonVariant;
+  /** false — без `data-reveal` (в 1Э, D138); по умолчанию — шкала проявляется (M-draw) */
+  reveal?: boolean;
 }
 
-// ── Компоненты зон (§7.3 Г): заглушки с этими пропсами лежат по путям владельцев с меткой TODO(<зона>) ──
+// ── Компоненты зон (§7.3 Г): пропсы канона (contracts-v1.1, D138); реализации — по путям владельцев ──
 
 export type HLevel = 2 | 3 | 4;
 /** catalog · src/components/catalog/LotCard.astro */
@@ -172,18 +187,25 @@ export interface LotCardProps {
   variant: 'row' | 'tile' | 'compact';
   showZhk?: boolean;
   hLevel?: HLevel;
+  /** План карточки: `lcp` — eager + fetchpriority="high" + data-lcp (один на странице), `eager` — первый ряд (D138, D139 п. 5) */
+  priority?: CardPriority;
 }
+/** Приоритет кадра карточки (D138): `lcp` — один на странице, `eager` — первый ряд 1Э */
+export type CardPriority = 'lcp' | 'eager';
 /** complex · src/components/zhk/ZhkCard.astro */
 export interface ZhkCardProps {
   zhk: ZhkView;
   variant: 'feature' | 'grid' | 'list' | 'compact' | 'menu';
   hLevel?: HLevel;
   priority?: boolean;
+  /** Колонок сетки ≥ 64em (D138): sizes кадра под ширину ячейки */
+  cols?: 3 | 4;
 }
 /** lot · src/components/lot/PlanCard.astro */
 export interface PlanCardProps {
   plan: PlanView;
   variant: 'tile' | 'row';
+  priority?: CardPriority;
 }
 /** convert · src/components/forms/LeadForm.astro */
 export interface LeadFormProps {
@@ -294,6 +316,8 @@ export type Reveal = 'up' | 'up-1' | 'up-2' | 'up-3' | 'frame' | 'draw';
 export type DataLoad = 'idle' | 'visible' | 'intent' | 'query';
 export type DataAct = 'fav' | 'cmp' | 'share' | 'copy' | 'print';
 export type DataIntent = 'book' | 'ask' | 'notify';
+/** `data-kind` (§7.3 Е, D105, D138): `guide` — на `<article>` статьи журнала */
+export type DataKind = 'guide';
 
 export const HTML_CLASSES = ['js', 'q', 'consent-set', 'cta-in-view', 'hero-passed', 'motion-ready'] as const; // + started-{yyyymmdd}, ended-{yyyymmdd}
 
@@ -324,11 +348,13 @@ export interface IslandSpec {
   load: readonly DataLoad[];
   /** бюджет brotli, КБ */
   br: number;
+  /** `data-media` острова (D128, D138): остров грузится, только если запрос совпал; `[contract]` сверяет по канону */
+  media?: string;
 }
 export const ISLANDS = {
   'lot-filter': { zone: 'catalog', dir: 'catalog', load: ['idle', 'query'], br: 8 },
   'fav-list': { zone: 'catalog', dir: 'catalog', load: ['idle'], br: 3 },
-  'chess-grid': { zone: 'lot', dir: 'chess', load: ['visible'], br: 3 }, // D128: + data-media="(pointer: coarse)"
+  'chess-grid': { zone: 'lot', dir: 'chess', load: ['visible'], br: 3, media: '(pointer: coarse)' }, // D128
   'plan-viewer': { zone: 'lot', dir: 'lot', load: ['intent'], br: 2 },
   'genplan-map': { zone: 'lot', dir: 'lot', load: ['intent'], br: 1.5 },
   'tab-set': { zone: 'core', dir: 'ui', load: ['intent'], br: 0.8 },
@@ -338,7 +364,7 @@ export const ISLANDS = {
   'family-check': { zone: 'buy', dir: 'buy', load: ['intent'], br: 1.5 },
   'lead-form': { zone: 'convert', dir: 'forms', load: ['intent'], br: 6 },
   'quiz-flow': { zone: 'convert', dir: 'quiz', load: ['intent'], br: 6 },
-  'hero-video': { zone: 'complex', dir: 'zhk', load: ['idle'], br: 0.9 },
+  'hero-video': { zone: 'complex', dir: 'zhk', load: ['idle'], br: 0.9, media: '(min-width: 64em)' },
   'gallery-view': { zone: 'complex', dir: 'zhk', load: ['intent'], br: 1.5 },
 } as const satisfies Record<string, IslandSpec>;
 export type IslandTag = keyof typeof ISLANDS;

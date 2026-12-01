@@ -118,7 +118,8 @@ export function columns(links: NavLink[]): { sec: string; links: NavLink[] }[] {
 export interface FooterCol {
   key: 'proekty' | 'kvartiry' | 'pokupka' | 'kompaniya';
   title: string;
-  links: (NavLink & { note?: string })[];
+  /** `noteDate` — старт продаж presale-ЖК: строка «Старт продаж · {d}» парой D83 с «Продажи 1-й очереди открыты» */
+  links: (NavLink & { note?: string; noteDate?: string })[];
 }
 /** Колонки футера (20 §20.2.8) после «Связи»: группы мега-меню + «Стройка» и «Акции» — каждая ссылка #menu есть здесь */
 export function footerColumns(): FooterCol[] {
@@ -127,7 +128,13 @@ export function footerColumns(): FooterCol[] {
     {
       key: 'proekty',
       title: 'Проекты',
-      links: [...zhkList().map((z) => ({ href: url.zhk(z), label: `ЖК «${z.name}»`, note: stage(z).text })), ...(proekty?.links ?? [])],
+      links: [
+        ...zhkList().map((z) => {
+          const s = stage(z);
+          return { href: url.zhk(z), label: `ЖК «${z.name}»`, note: s.text, ...(s.kind === 'brand' && s.date ? { noteDate: s.date } : {}) };
+        }),
+        ...(proekty?.links ?? []),
+      ],
     },
     {
       key: 'kvartiry',

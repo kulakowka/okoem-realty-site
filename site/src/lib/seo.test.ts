@@ -24,8 +24,9 @@ import { ROUTES, WAYS, url } from './routes.ts';
 import { cleanParam } from './query.ts';
 import { buildingsOf, feedDescription } from './catalog/indexes.ts';
 import { getCatalog } from './catalog/load.ts';
-import { quarterText } from './format.ts';
-import { zhkBySlug } from '../components/layout/chrome-data.ts';
+import { formatNumber, quarterText, quartersText } from './format.ts';
+import { parking } from './catalog/indexes.ts';
+import { ZHK, queuesOf, zhkBySlug } from '../components/layout/chrome-data.ts';
 import type { Way } from './routes.ts';
 
 const MODES = ['closed', 'open', 'prod'] as const;
@@ -186,7 +187,9 @@ describe('meta(): все страницы published() (50 §50.8, D90, D97)', ()
   it('без мусора, латиницы, «г. о.»; цены, %, ставок — нет в title и H1; у акций — ни одной цифры (D12, D54)', () => {
     for (const { p, m } of all) {
       const h1 = h1Text(m.h1);
-      const text = [...m.title, h1, m.description, ...m.descOptional].join(' | ').replace(/cookie|\b[IVX]+(?=[\s\u00a0]кв\.)/g, ''); // «Файлы cookie» — термин 70; «IV кв.» — римские цифры
+      const text = [...m.title, h1, m.description, ...m.descOptional]
+        .join(' | ')
+        .replace(/cookie|\b[IVX]+(?=[\s\u00a0](?:и[\s\u00a0][IVX]+[\s\u00a0])?кв\.)/g, ''); // «Файлы cookie» — термин 70; «IV кв.» — римские цифры
       expect(text, p.path).not.toMatch(/undefined|NaN|null|\{|\}|г\. о\.|[A-Za-z]/);
       for (const x of [...m.title, h1]) expect(x, p.path).not.toMatch(/₽|%|ставк|взнос|\/мес/u);
       if (p.t === 'T19' || p.t === 'T20') expect([...m.title, h1, m.description].join(' '), p.path).not.toMatch(/\d/);
@@ -272,6 +275,45 @@ describe('meta(): все страницы published() (50 §50.8, D90, D97)', ()
     expect(sp(m.title[0])).toBe('Старт продаж «Высокого луга» — 14 ноября 2026');
     expect(sp(m.h1.main)).toBe('Продажи «Высокого луга» начинаются 14 ноября 2026');
     expect(m).toMatchObject({ ogType: 'article', published: '2026-10-30', modified: '2026-10-30' });
+  });
+  it('T27, T28 по пути без entry — frontmatter pages/{id}.md: H1 = видимый (.main + .rest), как у страницы (интеграция r1)', () => {
+    const h = (path: string, t: string) => sp(h1Text(meta(t, { path }).h1));
+    expect(h('/o-kompanii/', 'T27')).toBe(
+      `О компании «Окоём» Кварталы и клубные дома у воды и леса в Подмосковье — с ${getCatalog().company.founded} года`,
+    );
+    expect(h('/faq/', 'T27')).toMatch(/^Вопросы и ответы о покупке квартиры/);
+    expect(h('/pravovaya-informaciya/', 'T28')).toMatch(/^Правовая информация Документы/);
+    expect(meta('T27', { path: '/vladelcam/' }).h1.rest).toMatch(/^Управляющая компания/);
+    // страницы без файла — значения по умолчанию 50 §50.8
+    expect(meta('T27', { path: '/kontakty/' }).h1.main).toBe('Контакты');
+  });
+  it('T25 H1 (D134 п. 3), T26 без presale (ящик catalog 25.11), T13 — только рубрики с кадрами (ревью complex final)', () => {
+    expect(meta('T25', { path: '/kommercheskaya-nedvizhimost/' }).h1.main).toBe('Коммерческие помещения в проектах «Окоёма»');
+    const d26 = sp(meta('T26', { path: '/parking-i-kladovye/' }).description);
+    const open = ZHK.filter((z) => z.saleState === 'sale' || z.saleState === 'built');
+    const p = open.reduce((s, z) => s + parking(z.id).free, 0);
+    expect(d26).toContain(`${formatNumber(p).replace(/\u202f/g, ' ')} машино-мест`);
+    const sg = zhkBySlug('sosnovaya-gryada')!;
+    const m13 = meta('T13', { path: `/zhk/${sg.slug}/galereya/` });
+    expect([...m13.title, m13.description].join(' ')).not.toMatch(/холл/);
+  });
+  it('срок ЖК из ≥ 2 очередей с разными сроками (D134 п. 5): «Ввод — II и IV кв. 2027» в description T03, T04, T09, T10', () => {
+    for (const z of ZHK) {
+      const qs = [
+        ...new Set(
+          queuesOf(z.id)
+            .filter((q) => q.saleState !== 'built')
+            .map((q) => q.readyQuarter),
+        ),
+      ];
+      if (qs.length < 2) continue;
+      for (const t of ['T03', 'T04', 'T09', 'T10']) {
+        const p = published().find((x) => x.t === t && x.ctx.zhk === z.id);
+        if (!p) continue;
+        const d = meta(t, { path: p.path });
+        expect(sp([d.description, ...d.descOptional].join(' ')), `${t} ${z.id}`).toContain(sp(`Ввод — ${quartersText(qs)}.`));
+      }
+    }
   });
   it('часть проекции (форма contracts-v1: zhk {name, developerName}, lot {titleShort, number, building {n}}) — поверх pageCtx', () => {
     for (const p of published()

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { GALLERY_MIN, ZHK, galleryCount, zhkById } from '../components/layout/chrome-data.ts';
 import { DATA_DIR, getCatalog, type Unit } from './catalog/load.ts';
-import { commercial, lotStats, lotView, lotsOf, planView, plansOf, publishedOffers, zhkFacts } from './catalog/indexes.ts';
+import { LANDING_RULES, commercial, lotStats, lotView, lotsOf, planView, plansOf, publishedOffers, zhkFacts } from './catalog/indexes.ts';
 import {
   GuideItem,
   NewsItem,
@@ -186,6 +186,16 @@ export const landingRows = (): LandingRow[] => readJson<{ pages: LandingRow[] }>
  * Лоты строки landings.json на эпохе сборки — гейт landing на asOf (50 §50.3): строка без лотов не публикуется
  * (sdacha-{год}, ушедшая с эпохой; 301 — re-anchor). Одно правило для T05, T05t и T16
  */
+/**
+ * Порог D94 строки по числу лотов (D136): T05, T05t — tipMin; T16 — facetMin, датированные (gotovye, sdacha-*) — dateMin.
+ * На эпохе сборки строка с лотами меньше порога (и без лотов) не публикуется — как гейт landing data на эпохе lock
+ */
+export const landingMin = (r: Pick<LandingRow, 't' | 'facet'>) =>
+  r.t !== 'T16'
+    ? LANDING_RULES.tipMin
+    : r.facet === 'gotovye' || r.facet.startsWith('sdacha-')
+      ? LANDING_RULES.dateMin
+      : LANDING_RULES.facetMin;
 export const landingLots = (r: Pick<LandingRow, 't' | 'zhk' | 'facet'>) =>
   r.t === 'T16'
     ? lotsOf({ facet: r.facet })
@@ -314,7 +324,7 @@ function zhkPages(z: ZhkView, rows: readonly LandingRow[], lock: ReadonlyMap<str
     out.push({ ...pub('T04', url.catalog(ref), L.T04, ctx), lastmod: maxDate([...updatedAts(lotsOf({ projectId: z.id })), text], cap) });
   for (const r of rows.filter((x) => x.zhk === z.id)) {
     const set = landingLots(r);
-    if (!set.length) continue; // гейт landing на asOf (50 §50.3): строка файла без лотов на эпохе сборки не публикуется
+    if (set.length < landingMin(r)) continue; // гейт landing на asOf (50 §50.3, D136): ниже порога D94 — не публикуется
     out.push({ ...pub(r.t, r.path, facetLabel(r.facet), { ...ctx, facet: r.facet }), lastmod: maxDate([...updatedAts(set), text], cap) });
   }
   out.push(pub('T06', url.plans(ref), L.T06, ctx));
@@ -382,7 +392,7 @@ function compute(): Pub[] {
     ...rows
       .filter((r) => r.t === 'T16')
       .map((r) => [r, landingLots(r)] as const)
-      .filter(([, set]) => set.length) // гейт landing на asOf: sdacha-{год}, ушедшая с эпохой, — без страницы (301 — re-anchor)
+      .filter(([r, set]) => set.length >= landingMin(r)) // гейт landing на asOf (D136): ниже порога D94 — без страницы (301 — re-anchor)
       .map(([r, set]) => ({
         ...pub('T16', r.path, facetLabel(r.facet), { facet: r.facet }),
         // текст подборки сдачи — один на все годы: pages/kvartiry/sdacha.md
@@ -496,6 +506,35 @@ const entryOf = (e: NewsItem | GuideItem): PageEntry => ({
   date: e.date,
   ...(e.updatedDate ? { updatedDate: e.updatedDate } : {}),
 });
+/**
+ * Frontmatter `pages/{id}.md` (T27, T28) → PageEntry: мета по пути без страницы (`meta(t, {path})` гейтов и e2e, llms.txt,
+ * карта) = мета страницы content (`pageMeta()`), иначе H1 по умолчанию 50 §50.8 без `.rest` и кавычек расходился с
+ * видимым (интеграция r1, e2e T27, T28 × 10). Токены — `{{d …}}` легенды и `{company.<поле>}` (значение поля компании);
+ * неизвестный токен — ошибка сборки, как у `fill()` content. Нет файла или полей — undefined (значения по умолчанию)
+ */
+export function pageEntry(id: string): PageEntry | undefined {
+  const file = join(CONTENT_DIR, 'pages', `${id}.md`);
+  if (!existsSync(file)) return undefined;
+  const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(file, 'utf8'))?.[1];
+  const d = (fm ? parseYaml(fm) : null) as Partial<Record<'title' | 'h1' | 'h1Rest' | 'description', unknown>> | null;
+  if (!d || typeof d.title !== 'string' || typeof d.h1 !== 'string' || typeof d.description !== 'string') return undefined;
+  const co = getCatalog().company as unknown as Record<string, unknown>;
+  const x = (s: string) =>
+    expand(s).replace(/\{company\.([A-Za-z0-9.]+)\}/g, (all, k: string) => {
+      const v = k.split('.').reduce<unknown>((o, p) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[p] : undefined), co);
+      if (typeof v !== 'string' && typeof v !== 'number') throw new Error(`[published] pages/${id}.md: токен ${all} — нет поля компании`);
+      return String(v);
+    });
+  return {
+    title: x(d.title),
+    h1: x(d.h1),
+    ...(typeof d.h1Rest === 'string' ? { h1Rest: x(d.h1Rest) } : {}),
+    description: x(d.description),
+  };
+}
+/** Страница content шаблона T27, T28 по пути: слаг T27, правовой хаб T28 */
+const pageEntryId = (t: string, page?: string) => (t === 'T27' ? page : t === 'T28' ? 'pravovaya-informaciya' : undefined);
+
 /** Контекст meta(t, ctx) и graph(t, ctx): подпись Pub + проекции data; страница может дополнить своим */
 export interface PageCtx {
   path?: string;
@@ -585,6 +624,8 @@ export function pageCtx(path: string, extra: Partial<PageCtx> = {}): PageCtx & {
     : c.article
       ? guideItems().find((g) => g.slug === c.article)
       : undefined;
+  const pid = pageEntryId(t, params.s);
+  const pe = pid ? pageEntry(pid) : undefined;
   const out: PageCtx & { t: string } = {
     path,
     t,
@@ -601,7 +642,7 @@ export function pageCtx(path: string, extra: Partial<PageCtx> = {}): PageCtx & {
     ...(c.n ? { n: c.n } : {}),
     ...(set ? statsOf(set) : {}),
     // T22, T23a: frontmatter — мета по пути и без страницы (allMeta, гейты); страница может передать свой entry
-    ...(entry ? { entry: entryOf(entry) } : {}),
+    ...(entry ? { entry: entryOf(entry) } : pe ? { entry: pe } : {}),
     ...extra,
   };
   return out;

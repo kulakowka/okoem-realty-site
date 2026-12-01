@@ -9,8 +9,10 @@ import { tp } from '~/lib/typograf';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
 import Icon from '../ui/Icon.astro';
+import { hasIcon } from '../ui/icons';
 import { company } from './chrome-data';
 import { groups, stage, topLinks, zhkList } from './nav';
+import { SALES_OPEN_SHORT } from '../zhk/overview';
 import { isPublished } from '~/lib/published';
 import Group from './MenuGroup.astro';
 import { viewingCta, type ViewingTo } from './cta';
@@ -59,7 +61,18 @@ const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
           <li>
             <a class="menu__zhk" href={url.zhk(z)}>
               {tp(`ЖК «${z.name}»`)}
-              <span class="menu__stage">{stage(z).text}</span>
+              {stage(z).kind === 'brand' && stage(z).date ? (
+                <>
+                  <span class="menu__stage" data-before={stage(z).date}>
+                    {stage(z).text}
+                  </span>
+                  <span class="menu__stage" data-after={stage(z).date}>
+                    {SALES_OPEN_SHORT}
+                  </span>
+                </>
+              ) : (
+                <span class="menu__stage">{stage(z).text}</span>
+              )}
             </a>
           </li>
         ))}
@@ -99,8 +112,12 @@ const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
           Написать во ВКонтакте
         </a>
       </li>
+      {/* D134 п. 2: почта — строка 48 с иконкой mail и адресом (иконки нет в спрайте media — пока без неё, отступ колонки) */}
       <li>
-        <a href={`mailto:${company.email.sales}`}>Электронная почта</a>
+        <a href={`mailto:${company.email.sales}`}>
+          {hasIcon('mail') && <Icon name="mail" />}
+          {company.email.sales}
+        </a>
       </li>
     </ul>
     <p class="menu__tg">

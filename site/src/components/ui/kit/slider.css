@@ -1,6 +1,6 @@
 /* Кит: ползунок «от–до» (30 §30.7.2, 2.5.7) — партиал, не в site.css (D76, ревью core r2 perf п. 1). Подключает вход
    зоны, где он есть (`@import '../../components/ui/kit/slider.css'` в catalog.css / buy.css) или страница. */
-@layer components {
+@layer components.kit {
   /* Ползунок «от–до» (2.5.7): два range поверх одного трека + поля; зона 44, трек 4, бегунок 24 */
   .slider {
     display: grid;

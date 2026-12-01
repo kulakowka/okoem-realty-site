@@ -4,6 +4,7 @@
 // («Акции» — в верхнем уровне с 80em, «Стройка» — со 100em),
 // CTA видимо «Записаться». Над фото-hero T01/T03 прозрачная до html.hero-passed; CTA — Secondary, после ◀ — Primary
 // (T07, T08, T08t — всегда Secondary). Без цен и счётчиков «в продаже»; счётчик ♡ ⇄ — из хранилища (frame).
+// Мега-меню (D130) — <template> за кнопкой группы; без JS вместо кнопки — ссылка на обзорную страницу группы.
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
 import Icon from '../ui/Icon.astro';
@@ -55,10 +56,17 @@ const Cta = cta.tag;
                 </li>
               ))}
             <li>
+              {/* D130: без JS — ссылка на обзорную группы (все ссылки панелей — в футере); с JS — кнопка disclosure,
+                  панель — <template>, клон в initHeader() (L2) по первому наведению, фокусу или клику */}
+              <a class="hdr__item hdr__item--nojs" href={g.links[0]?.href}>
+                {g.label}
+              </a>
               <button class="hdr__item hdr__item--more" type="button" aria-expanded="false" aria-controls={`mega-${g.key}`}>
                 {g.label}
               </button>
-              <MegaMenu group={g} quiz={quiz} />
+              <template id={`tpl-mega-${g.key}`}>
+                <MegaMenu group={g} quiz={quiz} />
+              </template>
             </li>
           </>
         ))}
@@ -73,12 +81,15 @@ const Cta = cta.tag;
     <button class="btn btn--tertiary hdr__write" type="button" commandfor="napisat" command="show-modal">
       Написать
     </button>
-    <a class="hdr__icon" href={url.service('izbrannoe')} aria-label="Избранное">
+    {/* имя — скрытым текстом, не aria-label: видимое число счётчика входит в имя (2.5.3, axe label-content-name-mismatch) */}
+    <a class="hdr__icon" href={url.service('izbrannoe')}>
       <Icon name="heart" />
+      <span class="vh">Избранное</span>
       <span class="hdr__n hdr__n--fav" hidden></span>
     </a>
-    <a class="hdr__icon hdr__cmp" href={url.service('sravnenie')} aria-label="Сравнение">
+    <a class="hdr__icon hdr__cmp" href={url.service('sravnenie')}>
       <Icon name="git-compare-arrows" />
+      <span class="vh">Сравнение</span>
       <span class="hdr__n hdr__n--cmp" hidden></span>
     </a>
     <Cta

@@ -3,26 +3,57 @@
 // Место — D89 п. 7: в той же section/dialog, что цена. zhk без zhk и queue — все очереди сайта (текст Г: выдача, футер).
 // mortgage, installment, offer — раскрытие buy (buy/disclosure.ts): многострочное — div.disclaimer, части .ad-head и
 // .ad-body (70 §70.2.2 п. 4). Внешняя ссылка — rel noopener, ↗ и «(откроется в новой вкладке)»; пробелов в <a> нет.
+// contracts-v1.1 (D138): zhk `queues` — очереди списком; `lines` — строки по ЖК (span.disclaimer__g/__i[data-queues]) и
+// `<template>` с текстом «один ЖК» сразу за абзацем (клиент только удаляет строки, 70 §70.3.6); `variant="line"` —
+// одной строкой (D139 п. 8); offer + `offer` (id) — offerDisclosure() buy, неизвестный id — ошибка сборки; строка
+// раскрытия с `href` — ссылкой. Номера документов — span.nowrap (D135).
 import type { DisclaimerProps } from '~/types/contracts';
 import { legend } from '~/lib/legend';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
+import { getCatalog } from '~/lib/catalog/load';
 import { MARKET_FETCHED_AT } from '../layout/chrome-data';
-import { disclosureFor } from '../buy/disclosure';
+import { disclosureFor, offerDisclosure } from '../buy/disclosure';
 import { PUBLIC_DEMO_AUTHOR_URL } from 'astro:env/client';
-import { RENDER_TEXT, DEMO_FORM_TEXT, DEMO_OG_TEXT, demoFooterText, priceText, queuesFor, zhkText, type Part } from './disclaimer';
+import {
+  RENDER_TEXT,
+  DEMO_FORM_TEXT,
+  DEMO_OG_TEXT,
+  demoFooterText,
+  partsHtml,
+  priceText,
+  queuesFor,
+  zhkLine,
+  zhkLines,
+  zhkLinesHtml,
+  zhkOneHtml,
+  zhkText,
+  type Part,
+} from './disclaimer';
 import ExtLink from './ExtLink.astro';
 
 type Props = DisclaimerProps;
-const { kind, zhk, queue, asOf = legend().asOf(), variant, part, disclosure } = Astro.props;
+const { kind, zhk, queue, queues: ids, lines: byLines, offer, asOf = legend().asOf(), variant, part, disclosure } = Astro.props;
 
 let parts: Part[] = [];
 let queues: string | undefined;
-const ad = kind === 'mortgage' || kind === 'installment' || kind === 'offer' ? (disclosure ?? disclosureFor(kind)) : undefined;
+let linesHtml = '';
+let oneHtml = '';
+const promo = kind === 'offer' && offer && !disclosure ? getCatalog().offers.find((o) => o.id === offer) : undefined;
+if (kind === 'offer' && offer && !disclosure && !promo) throw new Error(`[Disclaimer] нет акции «${offer}» (D138)`);
+const ad =
+  kind === 'mortgage' || kind === 'installment' || kind === 'offer'
+    ? (disclosure ?? (promo ? offerDisclosure(promo) : disclosureFor(kind)))
+    : undefined;
 if (kind === 'zhk') {
-  const qs = queuesFor({ zhk, queue });
+  const qs = queuesFor({ zhk, queue, queues: ids });
   queues = qs.map((q) => q.id).join(' ');
-  parts = zhkText(qs);
+  if (variant === 'line') parts = zhkLine(qs);
+  else if (byLines) {
+    const d = zhkLines(qs);
+    linesHtml = zhkLinesHtml(d);
+    oneHtml = zhkOneHtml(d);
+  } else parts = zhkText(qs);
 } else if (kind === 'price') parts = [priceText(asOf, variant === 'short' ? 'short' : 'full')];
 else if (kind === 'render') parts = [RENDER_TEXT];
 else if (kind === 'demo' && variant === 'footer') parts = [demoFooterText(legend().epoch, MARKET_FETCHED_AT)];
@@ -48,12 +79,21 @@ const author = PUBLIC_DEMO_AUTHOR_URL?.startsWith('https://') ? PUBLIC_DEMO_AUTH
   </p>
 ) : ad ? (
   <div class:list={['disclaimer', `disclaimer--${kind}`, part && `ad-${part}`, variant && `disclaimer--${variant}`]} data-disclaimer={kind}>
-    {lines.map((l) => (
-      <p class={l.cls}>{l.text}</p>
-    ))}
+    {lines.map((l) =>
+      l.href ? (
+        <p class={l.cls}>{/^https?:/.test(l.href) ? <ExtLink href={l.href} text={l.text} /> : <a href={l.href}>{l.text}</a>}</p>
+      ) : (
+        <p class={l.cls}>{l.text}</p>
+      ),
+    )}
   </div>
+) : linesHtml ? (
+  <>
+    <p class="disclaimer disclaimer--zhk disclaimer--lines" data-disclaimer={kind} data-queues={queues} set:html={linesHtml} />
+    {oneHtml && <template set:html={oneHtml} />}
+  </>
 ) : (
   <p class:list={['disclaimer', `disclaimer--${kind}`, variant && `disclaimer--${variant}`]} data-disclaimer={kind} data-queues={queues}>
-    {parts.map((p) => (typeof p === 'string' ? p : <ExtLink href={p.href} text={p.text} />))}
+    {parts.map((p) => (typeof p === 'string' ? <Fragment set:html={partsHtml([p])} /> : <ExtLink href={p.href} text={p.text} />))}
   </p>
 )}

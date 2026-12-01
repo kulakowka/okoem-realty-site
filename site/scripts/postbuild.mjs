@@ -5,7 +5,8 @@
 //  0b. Порядок слоёв (§7.3 В): первым правилом первого инлайн-<style> — `@layer reset, …, utilities;` — критический
 //     CSS страницы зоны встаёт в инлайн раньше каркаса, а lightningcss выкидывает строку порядка из reset.css.
 //  1. Дефисы: U+2011 в h1–h6 и <a> → span.nowrap с обычным дефисом, длинные составные слова — span.hy; в <title>,
-//     JSON-LD и атрибутах — обычный дефис, U+2060 убираем.
+//     JSON-LD и атрибутах — обычный дефис, U+2060 убираем. Номера документов («50-00-000003-2026», «25-67381-01850-Р»)
+//     в тексте <body> — span.nowrap с обычным дефисом (D135: не рвутся и копируются в поиск наш.дом.рф как есть).
 //  2. Предохранитель дат (D83): правило вне слоёв в первый инлайн-<style> по data-start/data-end этой <html>:
 //     data-before/data-after и [data-end="{d}"] (чипы, карточки и [data-ad="offer"] акций, 70 §70.6.4) после конца.
 //  2b. CSS по месту (ревью core r2 perf п. 5): components/layout/critical/{hero,site-hero}.css — в инлайн только страниц,
@@ -149,6 +150,8 @@ const isNumeric = (w) => /^[\d-]+$/.test(w);
 const wrapShort = (w) => (isNumeric(w) ? w : `<span class="nowrap">${w}</span>`);
 const wrapLong = (w) => (isNumeric(w) || w.length > 24 || !w.split('-').some((x) => x.length > 10) ? w : `<span class="hy">${w}</span>`);
 const restText = (t) => t.replace(/<span class="(?:nowrap|hy)">[^<]*<\/span>/g, '');
+/** Номер документа (D135; = DOC_CODE lib/typograf.ts): цифры через ≥ 2 дефиса, в конце может быть заглавная буква */
+const DOC_CODE = /(?<![\p{L}\d\u2011-])\d+(?:[-\u2011]\d+){2,}(?:[-\u2011]\p{Lu}+)?(?![\p{L}\d]|[-\u2011][\p{L}\d])/gu;
 
 export function fixHyphens(html) {
   html = html
@@ -177,6 +180,8 @@ export function fixHyphens(html) {
       if (t.includes('-') && parts[i - 1] !== '<span class="nowrap">') t = t.replace(SHORT_COMPOUND, wrapShort);
       if (t.includes('‑')) t = t.replace(/[^\s<>\u0000]*‑[^\s<>\u0000]*/g, (w) => `<span class="nowrap">${w.replace(/‑/g, '-')}</span>`);
     }
+    if (inBody && /\d[-‑]\d/.test(t) && parts[i - 1] !== '<span class="nowrap">')
+      t = t.replace(DOC_CODE, (w) => `<span class="nowrap">${w.replace(/‑/g, '-')}</span>`);
     if (inBody && t.includes('-') && parts[i - 1] !== '<span class="hy">') t = t.replace(ANY_COMPOUND, wrapLong);
     // во flex-родителе span делил бы текст на анонимные элементы и съедал пробелы — весь текстовый узел в один <span>
     if (t !== p && /\S/.test(restText(t))) {

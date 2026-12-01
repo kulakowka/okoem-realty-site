@@ -59,13 +59,20 @@ const parts = (iso: string) => {
   return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
 };
 
-/** «1 ноября 2026» */
+/**
+ * «1 ноября 2026» — токен `{asOf}` меты 50 §50.7–50.8 (title, description «… на {asOf}.»: «года» вытесняло бы из 160
+ * графем «Застройщик — …» и «Сдача — …») и `{{d}}` легенды. Видимый текст, Dz, фиды, llms.txt — dateLegal() (D135)
+ */
 export function dateText(iso: string): string {
   const { y, m, d } = parts(iso);
   return `${d}${NBSP}${MONTHS_GEN[m - 1]} ${y}`;
 }
 
-/** «1 ноября 2026 года» — {x:text} юр. строк 70 (оговорки, футер, вид); мета 50 и чипы — dateText() без «года» */
+/**
+ * «1 ноября 2026 года» — {x:text} 70 §70.0 везде, где текст видит человек (D135): видимый текст, Dz, фиды, llms.txt.
+ * Переопределить dateText() с «года» (буква D135) сразу нельзя: у data, buy, content, complex, lot после dateText() стоит
+ * ручное « года» — 19 тестов и «года года» в текстах; зоны переходят на dateLegal(), затем dateText — без мета-формы
+ */
 export const dateLegal = (iso: string) => `${dateText(iso)}${NBSP}года`;
 
 /** «14 ноября» — без года (чипы, тексты в пределах года) */
@@ -96,6 +103,20 @@ export function quarterText(q: string): string {
   const m = /^(\d{4})-Q([1-4])$/.exec(q);
   if (!m) throw new Error(`format: не квартал «${q}»`);
   return `${ROMAN[Number(m[2]) - 1]}${NBSP}кв.${NBSP}${m[1]}`;
+}
+/**
+ * Срок ввода из нескольких очередей (D134 п. 5): «II и IV кв. 2027», «IV кв. 2027 и III кв. 2028», три и больше —
+ * «с II кв. 2027 по III кв. 2028»; повторы схлопываются, порядок — по времени; один квартал — quarterText()
+ */
+export function quartersText(qs: readonly string[]): string {
+  const xs = [...new Set(qs)].sort();
+  const [a, b] = xs;
+  if (!a) throw new Error('format: нет кварталов');
+  if (!b) return quarterText(a);
+  if (xs.length > 2) return `с ${quarterText(a)} по ${quarterText(xs.at(-1)!)}`;
+  return a.slice(0, 4) === b.slice(0, 4)
+    ? `${ROMAN[Number(a.slice(-1)) - 1]} и ${quarterText(b)}`
+    : `${quarterText(a)} и ${quarterText(b)}`;
 }
 
 export interface Hours {

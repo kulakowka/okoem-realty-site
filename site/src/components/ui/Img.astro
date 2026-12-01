@@ -15,9 +15,11 @@ interface Props {
   aiLabel?: 'render' | 'photo';
   /** Видимые на старте соседи LCP (1Э) — eager без fetchpriority */
   eager?: boolean;
+  /** Хвост alt через « · » (D138): уточнение места кадра; «ИИ-» в начале alt остаётся ([ai-alt]) */
+  altSuffix?: string;
   class?: string;
 }
-const { id, sizes: preset, priority = false, aiLabel = 'render', eager = false, class: cls } = Astro.props;
+const { id, sizes: preset, priority = false, aiLabel = 'render', eager = false, altSuffix, class: cls } = Astro.props;
 const r = await render(id, preset);
 if (priority) {
   if (Astro.locals.preload?.length) throw new Error(`[img] второй priority на странице: ${id}`);
@@ -40,7 +42,7 @@ const showPh = r.placeholder && (PUBLIC_SITE_ENV === 'dev' || PUBLIC_SITE_ENV ==
       src={r.img.src}
       width={r.img.width}
       height={r.img.height}
-      alt={tpAttr(r.frame.alt)}
+      alt={tpAttr(altSuffix ? `${r.frame.alt} · ${altSuffix}` : r.frame.alt)}
       loading={priority || eager ? 'eager' : 'lazy'}
       decoding={priority ? undefined : 'async'}
       fetchpriority={priority ? 'high' : undefined}

@@ -158,7 +158,10 @@
       text-decoration-thickness: 2px;
     }
   }
+}
 
+/* D129: кит (диалоги, шторки, тост, поля) — подслой components.kit: правила зон прямо в components выигрывают */
+@layer components.kit {
   /* Диалоги и шторки (30 §30.7.3): padding 0, контент — во внутренней обёртке; ::backdrop без blur */
   .dlg,
   .sheet {
@@ -278,7 +281,9 @@
       padding: var(--space-3) var(--space-6) var(--space-5);
     }
   }
+}
 
+@layer components {
   /* #menu (30 §30.8): на весь экран, шапка 56, пункты 56, sticky Primary L */
   .menu {
     display: grid;
@@ -471,6 +476,16 @@
   .surface--dark .hm__fill {
     fill: var(--pine-300);
   }
+  /* forced-colors: заливки SVG система не трогает — заполнение CanvasText, остаток Canvas с контуром (D143, 1.4.11) */
+  @media (forced-colors: active) {
+    .hm__fill {
+      fill: CanvasText;
+    }
+    .hm__track {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+  }
 
   /* Футер (30 §30.8, 20 §20.2.8): pine-950; < 64em — <details> 56, «Связь» первая и открыта; ≥ 64em — вордмарк и
      «Дом с горизонтом» над линией горизонта, 5 колонок (связь шире), юр. полоса во всю ширину */
@@ -481,6 +496,14 @@
     padding-block-end: calc(var(--space-7) + var(--bar-h));
     font-size: 0.875rem;
     line-height: 1.25rem;
+    /* D143: футер всегда ниже 1Э — не пересчитывается в кадрах showModal шторок (≈ 160 узлов); высота — замер 360/1440 */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 1800px;
+  }
+  @media (width >= 64em) {
+    .ftr {
+      contain-intrinsic-size: auto 640px;
+    }
   }
   /* первая строка: вордмарк и «Дом с горизонтом» (без обёртки), остальное — во всю ширину */
   .ftr__in {
@@ -850,7 +873,10 @@
       grid-column: auto;
     }
   }
+}
 
+/* D129: кит (диалоги, шторки, тост, поля) — подслой components.kit: правила зон прямо в components выигрывают */
+@layer components.kit {
   /* Тост (30 §30.7.3) */
   .toast {
     inset: auto auto calc(var(--dock-base, 0px) + 16px) 50%;
@@ -878,7 +904,9 @@
       translate: none;
     }
   }
+}
 
+@layer components {
   /* Каркас после первой отрисовки (раскладку не меняет — вне критического CSS, бюджет инлайна лотов) */
   /* хранилище недоступно (80 §80.12): ♡ ⇄ работают в памяти вкладки, счётчиков нет */
   [data-store='0'] :is(.hdr__n, .bar__n) {
@@ -1270,8 +1298,9 @@
 /* Кит полей, выбора и мелочей (30 §30.7.2, §30.7.5, ревью дизайна P1-5): поля 52, чекбокс и радио 24 в зоне 48,
    радио-карточка, сегмент, <details> 56, строка статуса, SectionHeader с горизонтом, «Пусто», скелетон. Ошибка —
    по :user-invalid и aria-invalid (до ввода не красим). Ползунок, .data-table и пагинация — партиалы
-   components/ui/kit/ (подключает страница или вход зоны, не каждая страница сайта: site.css ≤ 12 КБ br, D76). */
-@layer components {
+   components/ui/kit/ (подключает страница или вход зоны, не каждая страница сайта: site.css ≤ 12 КБ br, D76).
+   D129: подслой components.kit — правила зон прямо в components выигрывают при любой специфичности */
+@layer components.kit {
   /* Колонка формы: поля, группы и строка статуса через 20, ширина — до 30rem */
   .field-stack {
     display: grid;
@@ -1695,6 +1724,22 @@
    (инлайн T08 ≤ 9 КБ, ревью core r3 perf п. 1) — до прихода site.css навести и открыть нечего. Слои — прежние: base
    и layout, правила зон в своих слоях перебивают их так же, как раньше */
 @layer base {
+  /* D143: многострочная кнопка (white-space: normal у зон) не висит одним словом; text-wrap-style, а не text-wrap —
+     тот снял бы nowrap. Вне критического: однострочным кнопкам 1Э не нужно */
+  .btn {
+    text-wrap-style: balance;
+  }
+  /* forced-colors (вне критического — базе не хватает места, ревью core r3 perf п. 1): линия вкладок фоном система
+     снимает — рамкой под полем кольца; --color-text-2 на тёмной поверхности (D129) — системный */
+  @media (forced-colors: active) {
+    .tabs__list {
+      background: none;
+      border-block-end: 1px solid CanvasText;
+    }
+    .surface--dark {
+      --color-text-2: CanvasText;
+    }
+  }
   @media (hover: hover) and (pointer: fine) {
     a:hover,
     .btn--tertiary:hover {
@@ -1718,6 +1763,10 @@
   }
 }
 @layer layout {
+  /* без JS шторки фильтров нет (20 §20.2.7): Primary «Фильтры» бара скрыта; кнопки мега-меню — ссылки на обзорные (D130) */
+  html:not(.js) :is(.bar__cta[commandfor='filters'], .hdr__item--more) {
+    display: none;
+  }
   .hdr__item--more[aria-expanded='true']::after {
     rotate: -135deg;
     translate: 0 1px;

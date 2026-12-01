@@ -32,7 +32,8 @@ const up = (n: string) => {
 };
 const $ = (id: string) => document.getElementById(id);
 let fr: Promise<unknown> | undefined;
-const frame = () => (fr ??= import('./frame/frame'));
+let ready = 0;
+const frame = () => (fr ??= import('./frame/frame').then(() => (ready = 1)));
 const wait: Record<string, () => Promise<unknown>> = {
   lead: frame,
   quiz: () => (up('quiz-flow'), customElements.whenDefined('quiz-flow')),
@@ -45,13 +46,14 @@ const menu = (t: EventTarget | null) => {
   const m = tpl('menu');
   if (m && !$('menu') && (t as Element | null)?.closest?.('[commandfor=menu]')) document.body.append(m.content.cloneNode(true));
 };
-for (const ev of ['pointerdown', 'focusin', 'keydown'])
-  // pointerdown покрывает касание
+// pointerdown покрывает касание; pointerover (D126) — наведение мышью будит остров intent (genplan-map, plan-viewer,
+// калькуляторы) до клика
+for (const ev of ['pointerdown', 'focusin', 'keydown', 'pointerover'])
   addEventListener(
     ev,
     (e) => {
       void frame();
-      if (ev !== 'focusin') menu(e.target);
+      if (ev[0] !== 'f') menu(e.target);
       const el = isl(e.target);
       if (el) up(el.localName);
     },
@@ -76,8 +78,23 @@ addEventListener(
       });
       return;
     }
+    // ♡ ⇄ ↗ (data-act — L2 frame/actions.ts) до L2: клик гасится и повторяется после frame (интеграция r1: первый тап
+    // по ♡ лота в WebKit на касании пропадал); повтор попадёт в ветку острова, если кнопка в неопределённом острове
+    const a = !ready && t.closest?.<HTMLElement>('[data-act]');
+    if (a) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      void frame().then(() => setTimeout(() => a.click()));
+      return;
+    }
     const el = isl(t);
     if (!el || customElements.get(el.localName) || t.closest('a[href]')) return;
+    // радио, флажок и их label (D126 б): отметка — сразу, нативно, без preventDefault, только up(); остров читает поля
+    // при подключении (повтор input/change после define — не в L1: −42 Б br, L1 1 365 > 1 331)
+    if (t.closest?.('label,input[type=radio],input[type=checkbox]')) {
+      up(el.localName);
+      return;
+    }
     e.preventDefault();
     e.stopImmediatePropagation();
     up(el.localName);
@@ -87,6 +104,8 @@ addEventListener(
   },
   true,
 );
+// тост событием (D126) слушает L2 (frame/actions.ts): L1 запрашивает frame раньше любого острова (намерение и idle),
+// и L2 меньше острова-источника тоста — повтора тоста в L1 нет (−41 Б br; L1 ≤ 1 331, D126)
 if (!('command' in HTMLButtonElement.prototype) || !('closedBy' in HTMLDialogElement.prototype)) void import('../ui/dialog-fallback');
 document.querySelectorAll('.q [data-load="query"]').forEach((el) => up(el.localName));
 // #prog=… (заход с параметрами калькулятора): остров сразу — он не трогает тронутые до загрузки поля, а на экране без
@@ -99,8 +118,11 @@ const hash = () => {
 };
 hash();
 addEventListener('hashchange', hash);
-// крошки на мобайле — прокрутка к концу (30 §30.7.5): текущая страница в поле зрения с первой отрисовки
-document.querySelectorAll('.crumbs ol').forEach((o) => (o.scrollLeft = o.scrollWidth));
+// крошки на мобайле — прокрутка к концу (30 §30.7.5) после первого кадра: L1 не читает раскладку синхронно (D126,
+// forced reflow 30–40 мс на T18, T07, T08) — во втором кадре она уже посчитана
+requestAnimationFrame(() =>
+  requestAnimationFrame(() => document.querySelectorAll('.crumbs ol').forEach((o) => (o.scrollLeft = o.scrollWidth))),
+);
 const start = () =>
   (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(
     () => {

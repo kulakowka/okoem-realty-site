@@ -20,7 +20,8 @@ describe('barModel (20 §20.2.7, §1.2 А)', () => {
       const wi = labels.indexOf('Написать');
       expect(ci, profile).toBeGreaterThanOrEqual(0);
       if (wi >= 0) expect(wi, profile).toBe(ci + 1);
-      for (const l of labels) expect([...l].length, `${profile}: ${l}`).toBeLessThanOrEqual(8);
+      // «Избранное» (9) — исключение 30 §30.8 (D134 п. 13)
+      for (const l of labels) expect([...l].length, `${profile}: ${l}`).toBeLessThanOrEqual(l === 'Избранное' ? 9 : 8);
       expect(m.primary.full.startsWith(m.primary.short), profile).toBe(true); // 2.5.3
       expect(
         barTargets(m).anchors.filter((a) => a !== '#zayavka'),

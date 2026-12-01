@@ -86,7 +86,8 @@ export function barModel(i: BarInput): BarModel {
       after = { short: 'Перезвоните', full: 'Перезвоните мне', form: 'callback' };
       break;
     case 'catalog': {
-      slots = [{ href: url.service('izbrannoe'), icon: 'heart', label: '♡', fav: true }, call, write];
+      // подпись ♡ — «Избранное» (9 знаков — исключение 30 §30.8, D134 п. 13): видимое имя, число счётчика — в нём же (2.5.3)
+      slots = [{ href: url.service('izbrannoe'), icon: 'heart', label: 'Избранное', fav: true }, call, write];
       // шторка #filters — только у выдачи с фильтрами: не T29 и не малый остаток ЖК (20 §20.8.5)
       const small = !!z && z.counts.free <= SMALL_REMAINDER;
       if (i.t !== 'T29' && !small) primary = { short: 'Фильтры', full: 'Фильтры', command: 'filters' };
