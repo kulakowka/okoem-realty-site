@@ -298,6 +298,19 @@ describe('T13, T02, T01, T24', () => {
     expect(chips.length).toBeGreaterThanOrEqual(3);
     expect(chips.every((t) => / · \d+$/.test(t))).toBe(true);
   });
+  test('T02: в hero — строка «…у каждого проекта ниже» вместо Dz (D134 п. 7), Dz всех очередей сводки — у карточек и в «Сравнении»', async () => {
+    const html = await c.renderToString(T02);
+    const hero = /<section[^>]*class="hero hero--text[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+    const legal = /<div class="hero__legal">[\s\S]*?<\/div>/.exec(hero)?.[0] ?? '';
+    expect(text(legal).replace(/\s+/g, ' ')).toContain('Застройщики, декларации и разрешения — у каждого проекта ниже');
+    expect(hero).not.toContain('data-disclaimer="zhk"');
+    expect(legal).toContain('data-disclaimer="price"');
+    const want = /data-count="\d+" data-queue="([^"]+)"/.exec(hero)?.[1]?.split(' ') ?? [];
+    const rest = html.slice(html.indexOf('class="zhk-pf'));
+    const got = new Set([...rest.matchAll(/data-disclaimer="zhk" data-queues="([^"]+)"/g)].flatMap((m) => m[1]!.split(' ')));
+    expect(want.length).toBeGreaterThanOrEqual(5);
+    for (const q of want) expect(got.has(q), q).toBe(true);
+  });
   test('ZhkCard: перед «·» в фактах — один U+00A0, без пробела-узла (ревью r3 spec P2-6)', async () => {
     const htmls = [await c.renderToString(T01), await c.renderToString(T02), pages.get('tihiy-zaton') ?? ''];
     let n = 0;

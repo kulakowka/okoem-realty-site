@@ -39,6 +39,11 @@ describe('critical', () => {
     expect(css('./critical/t01.css')).toMatch(/\.quiz-block\{/);
   });
   test('hero: имя ЖК в H1 ниже 64em не рвётся (ревью r3 P2-2)', () => {
-    expect(css('./critical/hero.css')).toMatch(/@media \(width<64em\)\{\.hero__h1-name\{white-space:nowrap\}/);
+    expect(css('./critical/t03.css')).toMatch(/@media \(width<64em\)\{\.hero__h1-name\{white-space:nowrap\}/);
+  });
+  test('hero.css — только общее T01 и T03: своё hero T03 — в t03.css (инлайн T01 в dist-ym ≤ 9 КБ br, ym-diag)', () => {
+    const hero = css('./critical/hero.css');
+    expect(hero).not.toMatch(/\.hero__(?:stage|h1-name|offer|promo|where|facts|legal)\b|\.hero--zhk \.hero__(?:plate|wrap)/);
+    expect(css('./critical/t03.css')).toMatch(/\.hero--zhk \.hero__plate\{grid-column:1\/7;container-type:inline-size\}/);
   });
 });
