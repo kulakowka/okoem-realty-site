@@ -1004,7 +1004,10 @@ export function fileSize(f: GenplanFile): { w: number; h: number } {
 
 export type GenplanFileRef = { file: string; zk: ProjectId; highlight: string | null };
 
-/** Файлы генпланов: превью ЖК и корпус с подсветкой — у корпусов очередей не concept (D65, D82) */
+/**
+ * Файлы генпланов: превью ЖК и корпус с подсветкой — у корпусов очередей не concept (D65, D82): дом —
+ * `genplan-{zhk}-k{n}`, блок ТХ — `genplan-{zhk}-t{n}` (вкладка «Генплан» T08t, D141 п. 4, §7.3 З)
+ */
 export function genplanFileRefs(cat: Catalog = getCatalog()): GenplanFileRef[] {
   const out: GenplanFileRef[] = [];
   for (const zk of GENPLAN_IDS) {
@@ -1014,7 +1017,8 @@ export function genplanFileRefs(cat: Catalog = getCatalog()): GenplanFileRef[] {
     for (const g of f.buildings) {
       const b = cat.buildings.find((x) => x.id === g.buildingId);
       const ph = b && cat.phases.find((p) => p.id === b.phaseId);
-      if (b?.kind === 'house' && ph && ph.saleState !== 'concept') out.push({ file: `genplan-${zk}-k${b.n}`, zk, highlight: b.id });
+      if (!b || !ph || ph.saleState === 'concept') continue;
+      out.push({ file: `genplan-${zk}-${b.kind === 'house' ? 'k' : 't'}${b.n}`, zk, highlight: b.id });
     }
   }
   return out;
@@ -1035,7 +1039,7 @@ export function genplanSize(zk: ProjectId): { w: number; h: number } {
 
 /**
  * alt превью генплана: «Генплан ЖК «Сосновая гряда»: 14 домов и 6 блоков таунхаусов — номера как в списке рядом»; файла
- * корпуса — «Генплан ЖК «Тихий затон»: корпус 4 выделен»
+ * корпуса — «Генплан ЖК «Тихий затон»: корпус 4 выделен», блока ТХ — «…: блок таунхаусов 2 выделен»
  */
 export function genplanAlt(zk: ProjectId, highlight?: string): string {
   const m = genplanModel(zk);
@@ -1043,8 +1047,9 @@ export function genplanAlt(zk: ProjectId, highlight?: string): string {
   if (highlight) {
     const b = live.find((x) => x.id === highlight);
     if (!b) throw new Error(`genplan ${zk}: нет корпуса ${highlight}`);
-    // полным названием: диктор читает «К4» как «К четыре» (ревью plans r2 spec P2-2)
-    return `Генплан ЖК «${m.name}»: ${lowerFirst(b.name)} выделен`;
+    // полным названием: диктор читает «К4» как «К четыре» (ревью plans r2 spec P2-2); блок ТХ «Блок Т2» — тоже
+    const name = b.kind === 'townhouseBlock' ? `блок таунхаусов ${b.n}` : lowerFirst(b.name);
+    return `Генплан ЖК «${m.name}»: ${name} выделен`;
   }
   const houses = live.filter((b) => b.kind === 'house');
   const blocks = live.length - houses.length;

@@ -3,7 +3,7 @@
 //   full    — инлайн T10: корпуса в продаже — <a> на шахматку или #k{n}, ТХ — на лот; CSS —
 //             styles/plans/critical/genplan.css (импортирует страница), подсветка из списка — <genplan-map> (lot);
 //   preview — файл /plans/genplan-{zhk}.svg: <img loading="lazy" width height alt>, HTML-список корпусов — у страницы.
-// Файл корпуса для вкладки «Генплан» лота — /plans/genplan-{zhk}-k{n}.svg (hasGenplanFile, genplanSize в lib/plan).
+// Файл корпуса для вкладки «Генплан» лота — /plans/genplan-{zhk}-k{n}.svg, блока ТХ — -t{n}.svg (hasGenplanFile, genplanSize).
 import type { GenplanSvgProps } from '~/types/contracts';
 import { genplanAlt, genplanSize, genplanSvg } from '~/lib/plan/genplan';
 

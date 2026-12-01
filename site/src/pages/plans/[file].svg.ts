@@ -1,6 +1,7 @@
 // Файлы /plans/*.svg (SPEC §7.3 З, 30 §30.14): только атрибуты, без <style>, class и внешних ссылок.
 //   {zhk}-{plan}{-m}.svg        — миниатюра плана для <img> и <use href="…#plan"> (без текста и мебели);
-//   genplan-{zhk}.svg           — превью генплана ЖК; genplan-{zhk}-k{n}.svg — корпус залит pine-700 (вкладка лота);
+//   genplan-{zhk}.svg           — превью генплана ЖК; genplan-{zhk}-k{n}.svg — корпус, genplan-{zhk}-t{n}.svg — блок ТХ
+//                               (D141) залит pine-700 (вкладка «Генплан» лота);
 //   lokaciya-{zhk|portfolio}.svg — схема района и портфеля.
 // Заголовки (noindex в closed, кеш) — FILES в lib/routes.ts.
 import type { APIRoute, GetStaticPaths } from 'astro';
