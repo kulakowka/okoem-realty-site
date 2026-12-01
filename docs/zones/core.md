@@ -3,6 +3,53 @@
 > Каркас Astro, токены, шрифты, слои JS, каркас страницы, UI-компоненты §7.3 Г, маршруты и SEO-основа. Ядро — `docs/spec/SPEC.md` §3, §6, §7; модули 30, 40, 50, 60, 70.
 > Пути — от `site/`. Порт зоны — 4401, `astro dev` — 4300 (`DEV_PORT`).
 
+## Фаза 2 · Интеграция r1 — красное core и SPEC 1.4 (26.11.2026)
+
+Отчёт сортировки — `docs/reviews/integration-r1.md` (пункты core 1–9), ящик `inbox/core.md` 25–26.11. `git merge main` — fast-forward на `fbe144c` (без конфликтов, `$generated` не трогали). Код — `84ea955`, тег `contracts-v1.1`.
+
+### Готовность
+
+{READY}
+
+### По пунктам r1
+
+| № | Пункт | Итог |
+|---|---|---|
+| 1 | e2e H1 T27 (`o-kompanii`, `o-proekte`, `vladelcam`, `faq`), T28 ≠ `meta().h1` × 10 | ✅ `pageCtx(path)` для T27/T28 читает frontmatter `pages/{id}.md` (`pageEntry()`, как у T22/T23a): `meta(t, {path})` без `entry` даёт тот же H1 (`.main` «О компании «Окоём»» + `.rest`), title и description, что страница content. Токены — `{{d}}` и `{company.<поле>}`; иной — ошибка сборки. Тест `seo.test` |
+| 2 | e2e кольцо `.tabs__tab` срезано `div.tabs__list` × 3 (D143) | ✅ лента — `padding: 6px`, `margin: −6px −6px −5px`, линия под вкладками — фоном на месте рамки (forced-colors — рамкой) |
+| 3 | axe `label-content-name-mismatch` T29 × 3 | ✅ ♡ и ⇄ шапки — имя скрытым текстом `.vh` вместо `aria-label` (число счётчика входит в имя); ♡ бара — видимая подпись «Избранное» (D134 п. 13), счётчик — значком |
+| 4 | e2e `layers` — бар не возвращается после blur × 3 | → qa (методика): замер на сборке core, 360 × 640 `/zapis-na-prosmotr/` — фокус в поле (y 56), blur и `scrollBy(200)` → кнопка формы `[data-hero-cta]` (◀) в окне целиком (402–458 из 640) → `html.cta-in-view` → бар скрыт по D88 (40 §40.6.4), `:has(:focus)` снят верно. Тесту — страница без ◀ рядом с полем или ◀ вне окна (письмо qa) |
+| 5 | `pageerror` «Transition was aborted… Viewport size changed» × 2 | ✅ L0: `pagereveal`/`pageswap` → `viewTransition.ready/finished.catch()` — прерванный переход M8 (смена окна: клавиатура, поворот, переполнение `.ad-body` buy на 412) не ошибка страницы |
+| 6 | `budget` △ HTML/DOM, D130 | DOM ✅ (12 △ → 0): T01 1 497 → 1 377, T03 ТЗ 1 481 → 1 380, ОЯ 1 354 (≤ 1 400). HTML △ 687 → 654: T01 30,3 из 30, T03 ТЗ 30,2, ВЛ 30,1, T08 × 648 (28,1–29,6 из 28), T08t × 3 (28,5–28,8) — `<template>` меги br HTML почти не уменьшает (−0,9 КБ у T01); дальше — D по норме HTML с боевыми блоками соседей (просьбы complex и lot 25.11) |
+| 7 | SPEC 1.4 | см. ниже |
+| 8 | Ящик 25.11 | см. ниже |
+| 9 | 11 меток `TODO(core)` | `contracts.ts:166` — снята (текст комментария); 10 — в файлах зон, контракт для снятия готов (письма в ящиках), сами метки снимают владельцы |
+
+### SPEC 1.4 (D126–D143)
+
+| D | Сделано |
+|---|---|
+| D126 | L1: `pointerover` в событиях намерения; клик по радио, флажку и `label` в неопределённом острове — без `preventDefault`, только `up()`; крошки к концу — во втором кадре (без синхронного чтения раскладки); ранний клик `[data-act]` до L2 — гасится и повторяется после frame (ящик catalog, convert 26.11); тост событием `toast` (L2 слушает, L1 повторяет до L2) |
+| D129 | `.surface--dark` — `--color-text-2: var(--night-muted)` (`build-tokens.mjs`, forced-colors — `CanvasText`); кит (диалоги, шторки, тост, поля, `kit/*.css`) — `@layer components.kit`; база инлайна ≤ 6 450 (тест; `text-wrap-style` кнопки, forced-colors вкладок, «Фильтры» без JS — в `site.css`) |
+| D130 | мега-меню — `<template id="tpl-mega-{группа}">` за кнопкой, клон в `initHeader()` по первому `pointerenter`/`focusin` шапки или клику; без JS — ссылка `.hdr__item--nojs` на обзорную группы |
+| D133 | токен `--fs-h1-text` 32→56 (`--lh-h1-text` 1,12; `tokens.json`, `contrast` сверяет по `fs`); `.page--ui h1 .rest` — `--fs-lead`; H3 — 500 |
+| D134 | п. 1 (бар presale) — было; п. 2 — почта в `#menu` строкой с адресом (иконка `mail` — у media); п. 3 — H1 T25; п. 5 — `quartersText()`, description T03, T04, T09, T10 «Ввод — II и IV кв. 2027»; п. 13 — «Избранное» у ♡ бара |
+| D135 | `tp()`: U+00A0 после «корпус», «секция», «этаж», «блок», «кв.», «эт.»; после запятой перед числом — нет; номера документов — обычный дефис, `nowrapCodes()`/`DOC_CODE` в `lib/typograf.ts`, `<Disclaimer>` и postbuild (текст `<body>`) — `span.nowrap`. Даты: {x:text} — `dateLegal()` («… года»), llms.txt — тоже; `dateText()` = `{asOf}` меты 50 §50.7 без «года». ◐ Буквально «`dateText()` с «года»» — отложено: пробный прогон дал 27 ✗ unit в 11 файлах пяти зон и «года года» в текстах (у data, buy, content, complex, lot после `dateText()` — ручное « года»); зоны переходят на `dateLegal()` (письма), затем одна строка в `format.ts` |
+| D136 | `published()` снимает строку `landings.json` ниже порога D94 на эпохе сборки (`landingMin()`) |
+| D138 | `contracts-v1.1`: `Disclaimer {queues, lines, variant 'line', offer → offerDisclosure()}` (неизвестный id — ошибка), `DisclosureLine.href`, `ImgProps.altSuffix` (+ `<Img altSuffix>`), `LotCardProps.priority`, `PlanCardProps.priority` (`CardPriority`), `ZhkCardProps.cols`, `HorizonMeterProps.reveal`, `IslandSpec.media` (`chess-grid`, `hero-video`), `DataKind`; `Base` — `salesStarts() ∪ chipStarts()` в `dates.start`, `offerEnds()` в `dates.end` на каждой странице; подвал и `#menu` — пара D83 у старта ВЛ |
+| D139 | п. 1 `N1` с двумя знаками; п. 8 `<Disclaimer variant="line">`; п. 10 `lot_view` — L2 `frame/goal.ts`; п. 12 `/plans/**` — `max-age=86400, stale-while-revalidate=604800` |
+| D142 | `render()` уже прижимает ширины (`clampWidths`); `.fx-*` — ждёт префикс `fx` в `zones.json` (qa), пока `.img--fx-*` |
+| D143 | `HorizonMeter` в forced-colors; `text-wrap-style: balance` у `.btn`; кольцо вкладок; `btn--tertiary` 48 — было; `.btn--s::before` −5/−1 — зона 48 и с рамкой (ящик lot 26.11); `footer.ftr` `content-visibility: auto` (1 800 / 640) |
+
+### Ящик 25–26.11
+
+- **catalog final spec:** «Фильтры» в баре без JS — скрыта (`html:not(.js)`); description T26 — только `sale`/`built` (522 машино-места, 328 кладовых). **complex final spec:** T13 — рубрики по кадрам (`galleryKinds()`), у СГ без «холлов». **catalog 26.11:** ранний ♡ ⇄ — L1. **lot 26.11:** `.btn--s`. **complex 26.11:** `--color-text-2`. **data 26.11:** `dateLegal()` прежний — «года года» нет. **media 26.11:** вордмарк парсится регэкспом без split — ок.
+- **Ждут D ядра (не код core):** D131 — нормы длины T01/T03 по боевым блокам (complex: T01 17 816, ТЗ 17 874, ОЯ 17 629, ВЛ 16 710); HTML T08/T08t ≈ 31 КБ (lot), T01 31,2 > 30 (шаблон меги в HTML не уменьшает байты br — `budget` считает `<template>`); якорь «Похожие планировки ↓» T07 `soldout` в §7.3 Д; D129 `quiz.css` (convert, complex); B13 сданных ЖК (lot, content); D137 п. 5 (data); буквы 30 §30.16.3, 90 §90.15.3 (media).
+
+### Письма зонам (26.11)
+
+catalog, lot, complex, content, buy, data, convert, qa, qa-gates, media — что снимать после влития `zone/core` (метки `TODO(core)`, «года года», селекторы строк Dz, обёртки `--color-text-2`, `fx`, `mail`, `[price-sync]`).
+
 ## Фаза 1 · ревью r3 (запуск 10.11) — правки (10.11.2026)
 
 Отчёты — `docs/reviews/zone-core-r3-{spec,design,perf}.md` (10.11). Сначала `git merge main` (`c67c048`: синк data, без конфликтов), код — `2169c7c`; второй `git merge main` (`60e3e90`: синк qa, media, qa-gates — без конфликтов) и `galleryFrames()` по `same-as.json` media — `f342e01`.
@@ -763,3 +810,7 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 - accept 2026-11-10 16:05 · `153b704` · verify --zone core: ✅ зелёный (dist-report/verify.md)
 
 - accept 2026-11-10 18:04 · `f342e01` · verify --zone core: ✅ зелёный (dist-report/verify.md)
+
+- accept 2026-11-26 12:26 · `84ea955` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-11-26 12:53 · `84ea955` · verify --zone core: ❌ красный (dist-report/verify.md)
