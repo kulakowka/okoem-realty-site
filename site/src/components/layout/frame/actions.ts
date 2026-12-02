@@ -6,6 +6,7 @@
 // [data-carry] — фильтр в query ссылки.
 // Ключи и формат = fav/cmp из lib/storage.ts convert: после его синка в main писатель переходит на них (заметки core).
 import type { FavItem } from './acts';
+import { root, reduce } from './env';
 import { ev } from './goal';
 
 const acts = () => import('./acts');
@@ -38,7 +39,7 @@ const write = (k: Kind, items: Item[]) => {
     delete mem[k];
   } catch {
     mem[k] = items;
-    document.documentElement.dataset.store = '0'; // хранилище недоступно (80 §80.12)
+    root.dataset.store = '0'; // хранилище недоступно (80 §80.12)
   }
   dispatchEvent(new CustomEvent('store:change', { detail: { key: KEYS[k] } }));
 };
@@ -60,7 +61,7 @@ function counts() {
 
 /** M24 (40 §40.7.5): pop — от клика, не от состояния (восстановленные из хранилища ♡ не «прыгают») */
 const pop = (els: Iterable<Element>) => {
-  if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+  if (reduce.matches) return;
   for (const el of els) {
     el.classList.add('is-pop');
     el.addEventListener('animationend', () => el.classList.remove('is-pop'), { once: true });

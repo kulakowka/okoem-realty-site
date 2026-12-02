@@ -1,6 +1,7 @@
 // L2 frame (D46, D107, 60 §60.8.1; L2 ≤ 3,4 КБ br, доля core ≤ 2,6): шапка и подменю, бар, ♡ ⇄ ↗ и data-carry, цели,
 // фокус в лентах; тост — отдельным чанком по первому сообщению, мега-меню — по первому намерению в шапке ≥ 64em (D146).
 // Грузится на load + idle (timeout 2 с) или первым вводом (L1). Без JS контент виден целиком.
+import { root, reduce } from './env';
 import { initHeader } from './header';
 import { initMobilebar } from './mobilebar';
 import { initActions } from './actions';
@@ -15,7 +16,6 @@ initGoals();
 initTrackFocus();
 initFocusReturn();
 initForms();
-if (document.querySelector('[data-reveal]') && matchMedia('(prefers-reduced-motion: no-preference)').matches)
-  void import('../../ui/motion');
+if (document.querySelector('[data-reveal]') && !reduce.matches) void import('../../ui/motion');
 // Постоянные слои: состояние до motion-ready — без перехода (40 §40.4 п. 4)
-requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('motion-ready')));
+requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('motion-ready')));

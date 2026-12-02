@@ -6,11 +6,11 @@
 //   «При нехватке» в рантайме (D88 п. 1, WCAG 1.4.12): ряд ≥ 64em шире себя (межбуквенные, крупный шрифт) — ступени
 //   .is-fit-1…4 на .site-header (накопительно): хвост CTA → «Написать» → «Акции» и «Стройка» в «О компании ▾» →
 //   номер текстом — иконкой ☎ (как < 64em).
-import { syncDock } from './mobilebar';
+import { root, reduce } from './env';
+import { bar, syncDock } from './mobilebar';
 
 const megaMod = () => import('./mega');
 
-const root = document.documentElement;
 const mq = (q: string) => matchMedia(q);
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
 // addEventListener одним словом: доля core в L2 меряется по знакам исходника (D107, budget [frame])
@@ -24,7 +24,6 @@ export function initHeader() {
   const subnav = $('.subnav');
   const H = parseFloat(getComputedStyle(root).getPropertyValue('--header-h')) || 56;
   const desk = mq('(width >= 64em)');
-  const reduce = mq('(prefers-reduced-motion: reduce)');
   let lastY = scrollY;
   let ticking = false;
   const busy = () => header.contains(document.activeElement) || !!$('dialog[open], :popover-open');
@@ -60,7 +59,15 @@ export function initHeader() {
     new IntersectionObserver(
       ([e]) => {
         if (!e) return;
-        rc.toggle('cta-in-view', e.intersectionRatio >= 0.99);
+        const was = rc.contains('cta-in-view');
+        // бар выехал (◀ ушёл из окна; в т. ч. первый замер L2, когда страницу уже докрутили — SSR держал бар спрятанным):
+        // касание в первые 200 мс (короче выезда --dur-3) — тому, что было под пальцем, а не кнопке бара («Звонок» вместо
+        // кнопки футера — интеграция r2, dialogs.spec webkit-iphone)
+        if (!rc.toggle('cta-in-view', e.intersectionRatio >= 0.99) && was && bar) {
+          const st = bar.style;
+          st.pointerEvents = 'none';
+          setTimeout(() => (st.pointerEvents = ''), 200);
+        }
         rc.toggle('hero-passed', !!e.rootBounds && e.boundingClientRect.bottom <= e.rootBounds.top);
         syncDock();
       },

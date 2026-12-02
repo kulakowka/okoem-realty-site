@@ -2,8 +2,10 @@
 // #cell-preview и фокусе в текстовом поле. Здесь — только --dock-base: сколько снизу окна занимает нижний слой — бар или
 // cookie (что выше; cookie видна и при спрятанном баре, SPEC §6.2 «не под … cookie») — для scroll-padding-bottom и тоста.
 // Пишется без анимации; cookie ≥ 64em — карточка с отступом 24: берём расстояние от её верха до низа окна.
-const root = document.documentElement;
-let bar: HTMLElement | null = null;
+import { root } from './env';
+
+/** Нижний бар (после initMobilebar; header.ts читает его в IO ◀) */
+export let bar: HTMLElement | null = null;
 let cookie: HTMLElement | null = null;
 
 const shown = (el: HTMLElement | null): el is HTMLElement => !!el && getComputedStyle(el).display !== 'none';
