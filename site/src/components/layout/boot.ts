@@ -54,13 +54,11 @@ for (const ev of ['pointerdown', 'focusin', 'keydown', 'pointerover'])
     (e) => {
       void frame();
       if (ev[0] !== 'f') menu(e.target);
-      const n = isl(e.target)?.localName;
-      if (!n) return;
-      up(n);
-      // ← → Home End во вкладках до define острова (intent): повтор после него — первая стрелка не теряется (ревью r1
-      // perf-a11y п. 5); у прочих островов клавиши не повторяем (ввод в поля уже случился нативно)
-      if (ev == 'keydown' && n == 'tab-set' && !customElements.get(n))
-        void customElements.whenDefined(n).then(() => e.target?.dispatchEvent(new KeyboardEvent(ev, e)));
+      const el = isl(e.target);
+      if (!el) return;
+      up(el.localName);
+      // последняя клавиша — на остров: <tab-set> при подключении выполнит стрелку, нажатую до define (ревью r1 perf-a11y п. 5)
+      if (ev[0] == 'k') (el as HTMLElement & { k?: Event }).k = e;
     },
     { capture: true, passive: true },
   );
