@@ -1,19 +1,22 @@
 ---
 // B13 «Частые вопросы» (20 §20.3, D89 п. 5): общие ответы faq.yaml по номерам `refs` — без FAQPage, с data-faq-ref;
 // свои вопросы страницы `items` (T03: 6 шаблонов complex + до 2 из zhk/{slug}.md — их FAQPage ставит T03 через
-// graph('T03', {faq}) core). Слот `legal` — оговорки под списком (Dz + Dp, когда в ответах цены `[data-price]`: D89 п. 7 —
+// graph('T03', {faq}) core); `facet` — вопросы посадочной T05/T16 из pages/kvartiry/{facet}.md (1–2, перед общими:
+// ревью сайта r1 seo P2-9 — на выдачах 2 общих и 1–2 по фасету вместо одинаковых 4). Слот `legal` — оговорки под списком (Dz + Dp, когда в ответах цены `[data-price]`: D89 п. 7 —
 // в той же секции, один раз; просьба complex для T03). Внизу — ссылка на /faq/, если он опубликован. Фон блока —
 // `surface` (столбец «Фон» 20).
 import { isPublished } from '~/lib/published';
 import { url } from '~/lib/routes';
 import { tpv } from './typo';
-import { faqItems } from './content';
+import { facetFaq, faqItems } from './content';
 import FaqItem from './FaqItem.astro';
 import Icon from '../ui/Icon.astro';
 
 interface Props {
   /** Номера общих вопросов faq.yaml: `[3, 12, 20, 23]` */
   refs?: number[];
+  /** Посадочная T05/T16: ключ фасета (`m.facet` catalog: `studii`, `s-terrasoy`, `sdacha-2027`…) — её вопросы первыми */
+  facet?: string;
   /** Свои вопросы страницы: вопрос (`qText` — с tp(), иначе tpv(q)) и HTML ответа (render.ts) */
   items?: { q: string; qText?: string; a: { html: string } }[];
   /** H2 блока */
@@ -26,9 +29,11 @@ interface Props {
   /** ≥ 64em: заголовок на 4 колонки (по умолчанию) или на 3 — под сетку «заголовок 3/12 — текст 4/12» страницы */
   cols?: 3 | 4;
 }
-const { refs = [], items = [], title = 'Частые вопросы', id = 'faq-block', surface = 'alt', more = true, cols = 4 } = Astro.props;
+const { refs = [], items = [], facet, title = 'Частые вопросы', id = 'faq-block', surface = 'alt', more = true, cols = 4 } = Astro.props;
 const common = await faqItems(refs);
+const own = facet ? await facetFaq(facet) : [];
 const list: { q: string; html: string; ref?: string }[] = [
+  ...own.map((i) => ({ q: i.qText, html: i.a.html })),
   ...items.map((i) => ({ q: i.qText ?? tpv(i.q), html: i.a.html })),
   ...common.map((i) => ({ q: i.qText, html: i.a.html, ref: i.id })),
 ];

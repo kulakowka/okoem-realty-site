@@ -4,7 +4,8 @@
 // коммерческие ссылки: видны с первого экрана, при прокрутке уходят под оглавление) → текст в article[data-kind="guide"] →
 // источники → у Г1 — расчёт `MortgageSection` buy (section#raschet[data-ad="mortgage"], полный Dm) сразу после статьи, во
 // всю ширину контейнера, как на T18: в колонке статьи 8/12 секция на 1280–1440 выше 900 и полосы Dm < 5 % (D132, ad-area)
-// → «Подходящие квартиры» (3 LotCard compact + Dz) → B13 → «Подобрать квартиру» → /kvartiry/#podbor · [Перезвоните мне].
+// → «Подходящие квартиры» (3 LotCard compact + Dz) → «Читайте также» (2 другие статьи журнала строками; ревью сайта r1
+// seo P2-3) → B13 → «Подобрать квартиру» → /kvartiry/#podbor · [Перезвоните мне].
 // Мета — meta('T23a', {path, entry}) по frontmatter; JSON-LD — graph('T23a', {path, entry, images}) core: Article,
 // author и publisher → #org.
 import type { GetStaticPaths } from 'astro';
@@ -22,6 +23,7 @@ import ArticleToc from '~/components/content/ArticleToc.astro';
 import ArticleSources from '~/components/content/ArticleSources.astro';
 import MoneyLinks from '~/components/content/MoneyLinks.astro';
 import SuitableLots from '~/components/content/SuitableLots.astro';
+import ArticleMore from '~/components/content/ArticleMore.astro';
 import MortgageSection from '~/components/buy/MortgageSection.astro';
 import { guideArticles, type Article } from '~/components/content/content';
 import { GUIDE_FAQ, GUIDE_RASCHET } from '~/components/content/articles';
@@ -45,6 +47,7 @@ interface Props {
 const { a } = Astro.props;
 const path = Astro.url.pathname;
 const images = await coverJpegs(a.cover);
+const guides = await guideArticles();
 const entry = { title: a.title, h1: a.h1, description: a.description, date: a.date, updatedDate: a.updatedDate };
 const ctx = { path, entry, images };
 const trail = crumbs(path); // подпись Pub статьи — title с раскрытым {{d}} (published() core)
@@ -98,6 +101,7 @@ const podbor = ifPublished(url.kvartiry());
 
   <div class="container">
     <SuitableLots money={a.money} />
+    <ArticleMore article={a} guides={guides} />
   </div>
 
   <Faq refs={[...(GUIDE_FAQ[a.slug] ?? [])]} id="guide-faq" surface="alt" />

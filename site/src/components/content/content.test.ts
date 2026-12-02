@@ -15,6 +15,7 @@ import {
   buildZhkText,
   faqGroups,
   facetPageId,
+  ownFaq,
   pageMetaOf,
   renderLanding,
   splitSections,
@@ -27,6 +28,7 @@ import { AD_RE, adFree, cardCellErrors, hangErrors, norm, quoteErrors, violation
 import { companyTokens } from './dict.ts';
 import { tokenKeys } from './tokens.ts';
 import {
+  GUIDE_CHECKED,
   GUIDE_FAQ,
   GUIDE_RASCHET,
   buildArticle,
@@ -73,6 +75,10 @@ const catalog = (() => {
   return renderMd(e.body, companyTokens(), 'kvartiry/index.md');
 })();
 const faq = buildFaq(faqEntries());
+/** Свои вопросы посадочных (B13 T05/T16 — `<Faq facet>`): по файлу pages/kvartiry/{facet}.md */
+const facetFaqs = [...pages.values()]
+  .filter((e) => e.id.startsWith('kvartiry/') && e.data.faq)
+  .map((e) => ({ id: e.id, items: ownFaq(e.data.faq ?? [], companyTokens(), e.id, e.id) }));
 
 /** Шинглы по 5 слов (uniqueness «Сажени»): уникальность A = доля шинглов, которых нет у остальных */
 const shingles = (text: string) => {
@@ -238,6 +244,21 @@ describe('язык и право (70 §70.8–70.9, ядро §2.3)', () => {
   it('FAQ', () => {
     for (const i of faq) lint(i.id, `${i.q} ${i.a.text}`);
   });
+  it('свои вопросы посадочных: у каждой опубликованной T05/T16 — 1–2, правила 70 и ссылки как у /faq/ (ревью сайта r1 seo P2-9)', () => {
+    for (const r of L.pages)
+      expect(
+        pages.get(facetPageId(r.facet))?.data.faq?.length ?? 0,
+        `${r.path}: нет faq в pages/${facetPageId(r.facet)}.md`,
+      ).toBeGreaterThan(0);
+    for (const f of facetFaqs)
+      for (const i of f.items) {
+        lint(`${f.id}#${i.id}`, `${i.q} ${i.a.text}`);
+        links(`${f.id}#${i.id}`, i.a.html);
+        expect(hangErrors(i.qText), i.id).toEqual([]);
+        expect(nameErrors(i.qText), i.id).toEqual([]);
+        expect(quoteErrors(`${i.qText} ${i.a.text}`), i.id).toEqual([]);
+      }
+  });
   it('в исходниках ЖК и подборок числа — только токены', () => {
     for (const e of zhk) sourceDigits(e.file, readFileSync(e.file, 'utf8').replace(/^---[\s\S]*?\nzhk:/m, 'zhk:'));
     for (const [, e] of pages) if (e.id.startsWith('kvartiry')) sourceDigits(e.file, e.body);
@@ -310,8 +331,12 @@ describe('FAQ (08b §5, 70 §70.14.4, D89 п. 5)', () => {
     expect(unlinkSelf(q25, '/faq/')).toBe(q25);
     expect(unlinkSelf('<a href="/vladelcam/#garantii">гарантия</a>', '/vladelcam/')).toBe('<a href="/vladelcam/#garantii">гарантия</a>');
   });
-  it('вопросы уникальны по сайту: /faq/ и свои вопросы ЖК не пересекаются ([question])', () => {
-    const qs = [...faq.map((i) => i.q), ...zt.flatMap((z) => z.faq.map((f) => f.q))].map((q) => norm(q).toLowerCase());
+  it('вопросы уникальны по сайту: /faq/, свои вопросы ЖК и посадочных не пересекаются ([question])', () => {
+    const qs = [
+      ...faq.map((i) => i.q),
+      ...zt.flatMap((z) => z.faq.map((f) => f.q)),
+      ...facetFaqs.flatMap((f) => f.items.map((i) => i.q)),
+    ].map((q) => norm(q).toLowerCase());
     expect(new Set(qs).size).toBe(qs.length);
     for (const z of zt) expect(z.faq.length).toBeLessThanOrEqual(2);
   });
@@ -512,10 +537,25 @@ describe('журнал T23a (20 §20.17, D85 п. 6)', () => {
     expect(guides.filter((g) => g.body.html.includes('prose__short')).length).toBeGreaterThanOrEqual(2);
     expect(guides.flatMap((g) => [...g.body.html.matchAll(FRAME_SLOT)]).length).toBeGreaterThanOrEqual(2);
   });
+  it('E-E-A-T статьи (ревью сайта r1 seo P2-12): кто проверил — роль у каждой, «обновлено» и ссылка у каждого внешнего документа', () => {
+    for (const g of guides) {
+      expect(GUIDE_CHECKED[g.slug], g.slug).toMatch(/^[а-яё ]+$/);
+      expect(g.updatedDate, g.slug).toBeDefined();
+      expect((g.updatedDate ?? '') > g.date, g.slug).toBe(true);
+    }
+    // источник без ссылки — только свои документы «Окоёма» (демо)
+    for (const e of guideEntries()) for (const s of e.data.sources) if (!s.url) expect(s.title, e.id).toMatch(/\(.*демо.*\)/);
+    // битые адреса (ревью сайта r1 functional P2-12): legalacts.ru отдавал 404 — первоисточники с consultant.ru и сайтов ведомств
+    expect(
+      guideEntries()
+        .flatMap((e) => e.data.sources.map((s) => s.url ?? ''))
+        .filter((u) => u.includes('legalacts.ru')),
+    ).toEqual([]);
+  });
   it('B13 статьи — номера из faq.yaml, без повторов', () => {
     for (const g of guides) {
       const refs = GUIDE_FAQ[g.slug] ?? [];
-      expect(refs.length, g.slug).toBeGreaterThanOrEqual(3);
+      expect(refs.length, g.slug).toBeGreaterThanOrEqual(2);
       for (const n of refs)
         expect(
           faq.some((i) => i.n === n),

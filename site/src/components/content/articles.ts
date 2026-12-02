@@ -145,14 +145,27 @@ export function related(a: Article, all: readonly Article[], k = 3): Article[] {
 }
 
 /**
- * B13 статьи журнала (20 §20.17): общие ответы faq.yaml по теме статьи, без FAQPage (D89 п. 5) — три самых близких к
- * теме (бюджет HTML T23a, D76: четвёртый ответ — ≈ 150 Б br). Схема GuideItem строгая (§7.3 А1) — поля для вопросов в
+ * B13 статьи журнала (20 §20.17): общие ответы faq.yaml по теме статьи, без FAQPage (D89 п. 5) — самые близкие к теме,
+ * не пересказ самой статьи. Ответ — ≈ 100–230 Б br HTML: у Г4 и Г5 (бюджет 25 КБ, D76) их два — место отдано «Читайте
+ * также» и источникам со ссылками (ревью сайта r1 seo P2-3, P2-12; q20 «Какая отделка» повторял Г5, q25 о тарифе УК —
+ * не о классе), у Г1 (бюджет с расчётом 28 КБ, D130) — три. Схема GuideItem строгая (§7.3 А1) — поля для вопросов в
  * frontmatter нет, поэтому подбор живёт здесь.
  */
 export const GUIDE_FAQ: Readonly<Record<string, readonly number[]>> = {
   'semeynaya-ipoteka-s-1-oktyabrya-2026': [16, 18, 13],
-  'klassy-zhilya': [12, 25, 38],
-  'otdelka-predchistovaya-chistovaya-dizaynerskaya': [20, 24, 32],
+  'klassy-zhilya': [12, 38],
+  'otdelka-predchistovaya-chistovaya-dizaynerskaya': [24, 32],
+};
+
+/**
+ * Кто проверил статью журнала (E-E-A-T, ревью сайта r1 seo P2-12): отдел или роль — без имени и без `Person` в JSON-LD
+ * (D56: роли без имён), видимо в hero рядом с «Редакция «Окоёма»» и «обновлено». Схема GuideItem строгая — поля во
+ * frontmatter нет, подбор живёт здесь, как GUIDE_FAQ; у каждой статьи журнала запись есть (тест).
+ */
+export const GUIDE_CHECKED: Readonly<Record<string, string>> = {
+  'semeynaya-ipoteka-s-1-oktyabrya-2026': 'ипотечный отдел и юрист',
+  'klassy-zhilya': 'служба технического надзора',
+  'otdelka-predchistovaya-chistovaya-dizaynerskaya': 'служба технического надзора и юрист',
 };
 
 /**

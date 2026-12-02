@@ -4,12 +4,12 @@
 // над кнопкой, в подписи — `span.vh` после видимого текста (label-in-name), у акции так же — её имя; у двух карточек — видимо («Ход
 // строительства ЖК «…»», имя без разрыва — tpv) → [Перезвоните мне] ◇ callback. У ЖК до
 // старта продаж — плашка D83 с микрокопи `waitlist` 70 §70.14.6: обе версии в SSR (`data-before` / `data-after` =
-// salesStart), страница передаёт дату в Base `dates.start`. У карточек цена «от …» — Dz их очередей сразу после
-// карточек (D89 п. 7, 70 §70.3.6) и Dp. ≥ 37.5em и < 64em — карточка и действия в две колонки (critical/news.css).
+// salesStart), страница передаёт дату в Base `dates.start`. У карточек цена «от …» — Dz их очередей и Dp уже внутри
+// ZhkCard (`.zhk-card__legal`, D89 п. 7, 70 §70.3.6): второй раз под карточками не повторяем (ревью сайта r1 desktop
+// P2-14 — «один Dz на контейнер»). ≥ 37.5em и < 64em — карточка и действия в две колонки (critical/news.css).
 import type { ZhkId } from '~/types/contracts';
 import ZhkCard from '../zhk/ZhkCard.astro';
 import Button from '../ui/Button.astro';
-import Disclaimer from '../ui/Disclaimer.astro';
 import { dateLong, zhkView } from '~/lib/catalog/indexes';
 import { getCatalog } from '~/lib/catalog/load';
 import { ifPublished } from '~/lib/published';
@@ -91,12 +91,6 @@ const start = a.newsKind === 'sales' ? zhks.find((x) => x.saleState === 'presale
       </li>
     ))}
   </ul>
-  <div class="news-aside__legal">
-    {zhks.map((v) => (
-      <Disclaimer kind="zhk" zhk={v.id} />
-    ))}
-    <Disclaimer kind="price" variant="short" />
-  </div>
   <div class="news-aside__actions">
     {action && (
       <Button href={action.href} variant={start ? 'secondary' : 'primary'} arrow>

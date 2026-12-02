@@ -9,6 +9,7 @@ description: >-
   Условия семейной ипотеки теперь зависят от числа детей. Кто может получить кредит, на какое жильё и что проверить
   до сделки.
 date: '2026-10-05'
+updatedDate: '2026-11-01'
 lead: >-
   С 1 октября 2026 года ставка и лимит семейной ипотеки зависят от числа детей. Разбираем, кому доступна программа и
   что проверить до сделки.
@@ -29,7 +30,7 @@ sources:
     url: https://www.cbr.ru/hd_base/KeyRate/
     asOf: '2026-10-23'
   - title: Налоговый кодекс РФ, статья 220
-    url: https://legalacts.ru/kodeks/NK-RF-chast-2/razdel-viii/glava-23/statja-220/
+    url: https://www.consultant.ru/document/cons_doc_LAW_28165/62f621e5835790398a88f80270fe2cf0b3710b3c/
     asOf: '2026-11-01'
 money:
   - /kak-kupit/semeynaya-ipoteka/

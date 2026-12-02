@@ -21,6 +21,20 @@ export const NEWS_LEAD_BLOCK = {
   ],
 } as const satisfies ImgPreset;
 
+/**
+ * Кадр первого экрана /o-kompanii/ (ревью сайта r1 desktop P2-24: у витрины `.page--show` — кадр в 1Э), LCP (q45):
+ * < 48em — во всю ширину контейнера под H1, 48–64em — 6/12 справа, ≥ 64em — 5/12 справа (critical/company.css).
+ * Слоты: ≥ 100em 581 (контейнер 1440, гаттер 32), 80–100em 5/12 от 100vw − 128, 64–80em — от 100vw − 80, 48–64em —
+ * половина 100vw − 64 без полугаттера. Кроп `~3x2` (мастер G-MAKET — 1662 × 1108); LH mobile 412 @1,75 → 720w.
+ */
+export const ABOUT_HERO = {
+  name: 'aboutHero',
+  q: 45,
+  sizes:
+    '(min-width:100em) 581px, (min-width:80em) calc(41.67vw - 67px), (min-width:64em) calc(41.67vw - 47px), (min-width:48em) calc(50vw - 42px), (min-width:37.5em) calc(100vw - 64px), calc(100vw - 40px)',
+  sources: [{ crop: '3x2', widths: [540, 720, 1080] }],
+} as const satisfies ImgPreset;
+
 /** Пресет первой карточки ленты по её раскладке ≥ 64em */
 export const newsLead = (layout: LeadLayout | undefined): ImgPreset => (layout === 'block' ? NEWS_LEAD_BLOCK : NEWS_LEAD);
 

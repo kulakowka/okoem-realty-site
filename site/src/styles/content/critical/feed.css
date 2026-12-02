@@ -37,7 +37,6 @@
     .news-feed:has([value='sales']:checked) .news-list > :nth-child(1 of .news-list__item--sales),
     .news-feed:has([value='company']:checked) .news-list > :nth-child(1 of .news-list__item--company) {
       --nc-cols: initial;
-      --nc-r: initial;
       --nc-fs: initial;
       --nc-lh: initial;
       --nc-lead: initial;
