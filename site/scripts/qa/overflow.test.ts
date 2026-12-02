@@ -47,7 +47,8 @@ describe('qa/overflow.mjs: CLI на нарочно сломанных стран
       // текст срезан предком без прокрутки — контент потерян (предупреждение); карусель (auto) — норма
       '/clip/': page(
         `<main><div class="strip" style="overflow-x:hidden;width:100%"><p class="t" style="${FONT};white-space:nowrap;width:900px">Скидка на квартиры с террасой в «Тихом затоне» до конца месяца</p></div>
-         <div class="carousel" style="overflow-x:auto;width:100%"><p style="${FONT};white-space:nowrap;width:900px">Лента карточек прокручивается пальцем</p></div></main>`,
+         <div class="carousel" style="overflow-x:auto;width:100%"><p style="${FONT};white-space:nowrap;width:900px">Лента карточек прокручивается пальцем</p></div>
+         <table><thead class="sr" style="position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap"><tr><th style="${FONT}">Год ввода дома в эксплуатацию по разрешению</th><th style="${FONT}">Квартир в доме по проектной декларации</th></tr></thead><tbody><tr><td>2024</td><td>310</td></tr></tbody></table></main>`,
       ),
       // URL эталонов templates.json: шторки меряются только на них
       '/kvartiry/': page(`<main><h1>Квартиры</h1>${sheet('filters', '<form style="min-width:700px">чип акции nowrap</form>')}</main>`),
@@ -69,7 +70,7 @@ describe('qa/overflow.mjs: CLI на нарочно сломанных стран
     expect(r.at('/ok/')?.problems ?? []).toEqual([]);
   }, 180_000);
 
-  it('текст, срезанный overflow-x: hidden, — предупреждение [clip], не провал; карусель auto — ничего', async () => {
+  it('текст, срезанный overflow-x: hidden, — предупреждение [clip], не провал; карусель auto и визуально скрытая шапка таблицы — ничего', async () => {
     const r = await overflow(fx.base, '/clip/', '360');
     expect(r.code).toBe(0);
     expect(r.at('/clip/')?.problems).toEqual([]);

@@ -198,6 +198,12 @@ test('≥ 64em: поповер группы с клавиатуры — Tab с �
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('#filters')), { message: 'фокус в поповере' }).toBe(true);
   await page.keyboard.press('Shift+Tab');
   await expect.poll(() => activeIs(price), { message: 'Shift+Tab с первого поля — на кнопку группы «Цена»' }).toBe(true);
+  // просьба catalog 26.11 (`73f31f5`): фокус с клавиатуры дальше, на соседнюю кнопку полосы, закрывает (= применяет) поповер
+  await expect.poll(() => isOpen(page, 'filters'), { message: 'на кнопке «Цена» поповер ещё открыт' }).toBe(true);
+  await page.keyboard.press('Shift+Tab');
+  const rooms = page.locator('main [commandfor="filters"][value="rooms"]');
+  await expect.poll(() => activeIs(rooms), { message: 'Shift+Tab с «Цены» — на «Комнаты»' }).toBe(true);
+  await expect.poll(() => isOpen(page, 'filters'), { message: 'фокус на соседней кнопке — поповер закрыт' }).toBe(false);
 });
 
 // просьба catalog r2 design (P1-1): 320–599, посадочная «с террасой» — бейджи карточки не наезжают на заголовок
