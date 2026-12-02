@@ -38,6 +38,7 @@ import {
   skyTopRow,
   stepOf,
   recipeOf,
+  cropTwins,
   recordsOf,
   slugOf,
   sortManifest,
@@ -137,6 +138,18 @@ describe('имена 90 §90.15.1', () => {
     expect(recipeOf(r)).toBe('m3b8');
     expect(recipeOf(a)).toBe('d0');
     expect(cropSrc('.cache/media-ph/tz-INT2.0123abcd.jpg', '4x5', 'x', b)).toMatch(/media-crops\/tz-INT2-4x5\./);
+  });
+  it('cropTwins: файл не из манифеста с тем же h8 — двойник прежнего имени (ревью сайта r1, G-COM)', () => {
+    const used = ['.cache/media-crops/tihiy-zaton-kommercheskoe-pomeshchenie-4x5.d61127e0.jpg', '.cache/media-crops/a-3x2.m3.0badc0de.jpg'];
+    const files = [
+      'tihiy-zaton-kommercheskoe-pomeshchenie-4x5.d61127e0.jpg',
+      'okoem-kommercheskoe-pomeshchenie-4x5.d61127e0.jpg',
+      'a-3x2.m3.0badc0de.jpg',
+      'b-3x2.12345678.jpg',
+      'README',
+    ];
+    expect(cropTwins(files, used)).toEqual(['okoem-kommercheskoe-pomeshchenie-4x5.d61127e0.jpg']);
+    expect(cropTwins(files, [])).toEqual([]);
   });
 });
 

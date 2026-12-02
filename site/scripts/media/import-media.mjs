@@ -10,7 +10,7 @@
 // Исходники — media/raw/ корня main (вне git): OKOEM_ROOT, иначе своя media/raw, иначе по git common dir.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import prettier from 'prettier';
@@ -25,6 +25,7 @@ import {
   CROP_JPEG,
   CROP_LADDER,
   cropPlan,
+  cropTwins,
   cropsOf,
   DENOISE,
   frameOf,
@@ -478,6 +479,13 @@ export async function runCrops() {
     atomic(join(SITE, r.src), await cutCrop(masterBytes(site, masterId(key), cache), b, `okoem-crop ${key}`, recipeOf(r.src)));
   });
   if (todo.length) console.log(`[crops] кропов ${todo.length} → .cache/media-crops/`);
+  const dir = join(SITE, '.cache/media-crops');
+  const used = Object.values(site)
+    .map((r) => r.src)
+    .filter((src) => src.startsWith('.cache/media-crops/'));
+  const twins = existsSync(dir) ? cropTwins(readdirSync(dir), used) : [];
+  for (const f of twins) rmSync(join(dir, f), { force: true });
+  if (twins.length) console.log(`[crops] двойников прежних имён удалено ${twins.length}: ${twins.join(', ')}`);
   return 0;
 }
 
