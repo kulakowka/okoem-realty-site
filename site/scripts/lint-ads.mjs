@@ -413,8 +413,9 @@ const nth = (n) => `${n}-я очередь`;
 /**
  * Текст Dz по очередям блока (70 §70.3.3): А — один строящийся ЖК, Б — несколько, В — сданный, Г — Б + сданные.
  * «{n}-я очередь» — если у ЖК есть очередь вне блока (ВЛ — всегда: vl-2 в concept); в А — «Застройщик (1-я очередь)».
+ * line — `<Disclaimer variant="line">` (D139 п. 8): вместо А строка «{застройщик} · проектная декларация — …»; Б–Г — как есть
  * @param {Queue[]} qs — очереди в порядке data-queues
- * @param {{ demo?: boolean, phasesOf: (projectId: string) => number }} o
+ * @param {{ demo?: boolean, phasesOf: (projectId: string) => number, line?: boolean }} o
  */
 export function zhkTextExpected(qs, { demo = true, phasesOf, line = false }) {
   const live = qs.filter((q) => q.saleState !== 'built');
@@ -469,7 +470,7 @@ export const canonDz = (s) =>
  * Нарушения текста Dz (70 §70.3.3, §70.3.6 «побуквенно»): лишний застройщик, ИНН/ОГРН, текст ≠ шаблону
  * @param {string} text — видимый текст Dz (без `.vh`)
  * @param {Queue[]} queues
- * @param {{ demo?: boolean, phasesOf: (projectId: string) => number, developers?: string[] }} o
+ * @param {{ demo?: boolean, phasesOf: (projectId: string) => number, developers?: string[], line?: boolean }} o
  */
 export function zhkIssues(text, queues, o) {
   const t = normalize(text);

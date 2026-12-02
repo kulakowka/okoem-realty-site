@@ -1,7 +1,8 @@
 // Предохранитель дат (D83, 70 §70.6.4, 60 §60.8 п. 6): `Date` = старт продаж vl-1 + 1 с, эпоха + 20 дней и конец самой
 // ранней акции + 1 с на T01, T03 `vl`, T07 `presale`, T19, T20 (и прочих страницах с data-before/data-after/data-end) —
-// прошедших дат «в будущем» нет: [data-before="d"] при d ≤ сегодня (МСК) скрыт, [data-after="d"] — показан; истёкшие
-// [data-end] скрыты (кроме T20), html несёт started-/ended-; CLS ≤ 0,01. До даты — наоборот. Эталоны T01, T03 vl,
+// прошедших дат «в будущем» нет: [data-before="d"] при d ≤ сегодня (МСК) скрыт, [data-after="d"] — показан (узел с
+// атрибутом hidden — состояние владельца, не предохранитель: не считается); истёкшие [data-end] скрыты (кроме T20),
+// html несёт started-/ended-; CLS ≤ 0,01. До даты — наоборот. Эталоны T01, T03 vl,
 // T07 presale, T19, T20 — все, через requireEtalon (сданный без страницы или без дат — ✗, pending — skip); прочие
 // страницы с датами — до 6, одним тестом на момент (заголовки не зависят от сборки). Один проект — chromium-1440.
 // Стадия (ревью core r1 spec, D138): в момент «старт + 1 с» строка «Старт продаж · {dayMonth(d)}» прошедшего старта
@@ -62,19 +63,24 @@ const stageArgs = (today: string) => {
 const DATED = (h: string) => /data-(?:before|after|end)="/.test(h);
 const pages = pagesFor(DATED, etalons(['T01', 'T03:vl', 'T07:presale', 'T19', 'T20']), 6);
 
-/** Состояние предохранителя на странице для «сегодня» (МСК) */
+/**
+ * Состояние предохранителя на странице для «сегодня» (МСК). Узел со своим атрибутом `hidden` не считается (интеграция
+ * r2): предохранитель прячет версии только CSS `display: none` по классам html (postbuild, L0), атрибут `hidden` — состояние
+ * владельца (`div.lead__ctx[data-after][hidden]` convert — источник подписи, видна только в контексте формы). Его дата
+ * всё равно проверена: она в html[data-start|data-end] (budget [fuse]), а классы started-/ended- — ниже
+ */
 function fuse(today: string) {
   const shown = (el: Element) => getComputedStyle(el).display !== 'none';
   const list = (el: Element, a: string) => (el.getAttribute(a) ?? '').split(/\s+/).filter(Boolean);
   const bad: string[] = [];
   const cls = document.documentElement.classList;
-  for (const el of document.querySelectorAll('[data-before]')) {
+  for (const el of document.querySelectorAll('[data-before]:not([hidden])')) {
     if (el.closest('template')) continue;
     const d = list(el, 'data-before')[0]!;
     if (d <= today && shown(el)) bad.push(`[data-before="${d}"] виден после даты: «${(el.textContent ?? '').trim().slice(0, 50)}»`);
     if (d > today && !shown(el)) bad.push(`[data-before="${d}"] скрыт до даты`);
   }
-  for (const el of document.querySelectorAll('[data-after]')) {
+  for (const el of document.querySelectorAll('[data-after]:not([hidden])')) {
     if (el.closest('template')) continue;
     const d = list(el, 'data-after')[0]!;
     if (d <= today && !shown(el)) bad.push(`[data-after="${d}"] скрыт после даты`);
