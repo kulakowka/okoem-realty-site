@@ -2,6 +2,68 @@
 
 > Гейты §6 одним прогоном (`verify`), владение файлами (`zones.json`, `zone-guard`), эталоны (`templates.json`), LH, раскладка, бюджеты, скриншоты. Ядро — `docs/spec/SPEC.md` §6, §7.2; модуль — `docs/spec/60-tech.md` §60.14–60.16, §60.18–60.19. Пути — от `site/`. Порт зоны — 4410.
 
+## Ревью сайта r1 (фаза 3, 02.12.2026)
+
+Отчёты — `docs/reviews/round-1-*.md`; у qa по триажу одна находка — mobile **P2-11**; P0 у qa нет, из P1 — часть qa в perf-a11y **P1-2** «core (+ qa)» (гейт CLS загрузки, просьба core в ящике) — сделана. `main` (`rc-1` @ `711f937`) влит fast-forward, конфликтов 0. Замеры — по сборке `rc-1` (`.builds/rc1`, h2 на 4410, `--mode open`).
+
+### P2-11 (mobile): гейты не поймали P1-2, P1-3, P1-4, P1-6 — ✅
+
+| Что просили | Сделано | Ловит на `rc-1` |
+|---|---|---|
+| `overflow` для `webkit-iphone` на 320 | `overflow.mjs --engine webkit` (`qa/cli.mjs`: `launch(engine)`, телефон WebKit — UA и DPR 3 iPhone 15 Pro; ширина содержимого — `scrollWidth`, в Chromium — CDP). `verify` `overflow-360`: после Chromium 320–412 — WebKit 320 × 568 со шторками по выборке шаблонов (`sampleUrls`: эталоны, ≤ 12 URL шаблона, лоты риска) — полный прогон 161 URL из 843, `--zone` — из URL зоны | T06 `FULL-PAGE 322 > 320`, `div.plan-card__fig` R322 ×18 (P1-4); в Chromium — 0 |
+| `layout` для `webkit-iphone` на 320 | `first-screen.mjs --engine webkit` (окно в строках — «webkit 320x568», координаты 20 — только Chromium); `verify` `layout`: эталоны прогона ещё и в WebKit 320 × 568 (54 эталона — 88 с) | T06 `[overflow] scrollWidth 322 > 320`; T24 △ `[lcp]` (как в r3) |
+| проверка `select` и полей < 16 px | `qa/fit-lib.mjs` `fitProbe()` из `overflow.mjs` (страница и открытая шторка, оба движка): **`[field-font]`** — текстовые `input`, `select`, `textarea` < 16 px на телефоне (и невидимые на этой ширине: кегль вычисляется; honeypot `inert`/`aria-hidden` — мимо) | `.flt-sort__sel` 14 px — T04:tz, T05, T15, T15q, T16; `.chess-tools__sel` 14 px — T09, T09k (P1-6) |
+| (P1-2 и P1-3 — тем же сканом) | **`[seg-fill]`** — подпись `.seg` ниже min(44, рамка) (D102 п. 2); **`[control-fit]`** — текст `.chip`, `.btn`, `button`, `.seg > label`, `[role=tab]` с видимой рамкой или фоном ближе 4 px к краю или за ним (текст в паддинге ≥ 4 px от края — норма: кнопка T08 с паддингом 24 и залезшим текстом 5,8 px визуально цела) | `[seg-fill]` T01 B14 `fieldset.seg.lead__seg` 20 из 46 px — Chromium 320–1024 (P1-2); `[control-fit]` WebKit чипы `.chip__check` «в 0 px от рамки» — T02, T06, T13, T21 (P1-3); **новое:** T26 «Машино‑место» за рамкой сегмента на 16 px (320, оба движка), 3 px (360) |
+| снимок B14 на T01 в Chromium | `shot.mjs --engine`, `--selector` без фиксированных слоёв и без `content-visibility`, нет элемента — пропуск; `verify` `shots` (полный): `section.lead-final` T01 — `shots/b14/` (Chromium 320, 360, 390, 412) и `shots/b14-webkit/` (320, 393), лист `sheet.png` | глазами — `.builds/…/shots/b14` |
+| CSP `style-src-attr` в WebKit на `<select>` (T01 — 3, T04 — 1): Safari 26 и noConsole | Проверено: WebKit Playwright 27.2 — одно нарушение на каждый `<select>` и на голой странице `<select><option>` под `style-src 'self'` (у `date`, `range`, `details`, `meter`, `progress` — нет). **Safari 26.5.2** (macOS 26.5.2, `open -g`, отчёт слушателем через `fetch` на локальный сервер) — `/`, `/kvartiry/`, шахматка `rc-1` и голый `<select>`: **0 нарушений**; контроль `<div style>` и `<style>` — 2 нарушения (слушатель рабочий). Вывод: стиль теневого дерева UA в сборке WebKit Playwright, не сайт и не Safari. noConsole сужен (`qa/csp-noise.mjs`): шум — только WebKit, `style-src-attr`, `<select>` без своего `style`; раньше глушилось любое `style-src*` с целью `<select>` в любом движке | `csp-noise.test` — `<select style>` и `<div style>` → `[csp]` в обоих движках |
+
+Пороги и формулировки — `fit-lib.mjs` (`FIELD_FONT_MIN` 16, `SEG_MIN` 44, `FRAME_GAP` 4); одинаковые нарушения ленты — одной строкой «×N». Ложных на 54 эталонах: Chromium 1440, 768, 1024 — 0 `[control-fit]`; Chromium 320 — только T26.
+
+### perf-a11y P1-2 (core + qa): CLS загрузки — гейт его не видел — ✅
+
+- **`qa/cls-load.mjs`** + `verify` гейт `cls-load` (шаг 6, после `inp`; полный — все эталоны, `--zone` — свои): профиль ревью — 1,6 Мбит/с вниз, 750 Кбит/с вверх, RTT 150, CPU × 4 (CDP), холодный кеш (контекст на страницу), 412 × 823 (DPR 1,75) и 1440 × 900; CLS по окнам сессии (`clsOf`) до load + `fonts.ready` + 1,5 с; **✗ > 0,1** («good» Web Vitals), **△ > 0,01** (§6.1); в строке — узлы самого большого сдвига; под lock LH.
+- **Ловушка:** Chromium с эмуляцией телефона (`isMobile`, `hasTouch`) метит сдвиги загрузки `hadRecentInput: true` — с фильтром по нему `/kvartiry/2-komnatnye/` 412 давал 0 (без эмуляции — 0,1147). Гейт ввода не шлёт, поэтому считает все сдвиги. `cls-load.test` × 3.
+- **На `rc-1`** (54 эталона × 2 = 108 замеров, 4,5 мин при load ≈ 100): ✗ 1 — T16 `/kvartiry/2-komnatnye/` 412 **0,115** (у ревьюера 0,1147); △ 22, max 412 — T15/T15q 0,081, max 1440 — T25 0,060, ТЗ `kvartiry/2-komnatnye` 0,049 (у ревьюера 0,049). Причина — фолбэки шрифтов, правка у core (`bcf18d0`, в `rc-1` не влита): после влития ✗ ожидается 0.
+
+### Отложено (r2)
+
+- **lot perf P2-1:** `T09k` → ОЯ К4 и `inp: 'T09k'` у `chess-filter` — после влития правки lot `.c--*` (на `rc-1` LoAF 79 > 50 — гейт покраснел бы до правки); смена эталона двигает LH, `budget` DOM, `transfer` — нужен полный прогон.
+- **△ `cls-load` 1440** (ТЗ, шахматки, T25 до 0,060) — предупреждения, не ✗; если после фолбэков core останутся > 0,01 — вопрос порога к Антону (§6.1 CLS ≤ 0,01 сформулирован для LH simulate).
+
+### Ящик (r3 и после)
+
+| От | Просьба | Итог |
+|---|---|---|
+| интегратор r3 | `verify --only` затирает `verify.{json,md}` полного прогона | ✅ `--only` пишет `dist-report/verify-only.{json,md}` (`reportName` + тест); полный и `--zone` — как было |
+| core 02.12 (r2) | `dialogs.spec` webkit-iphone: цель до L2, Playwright докручивает к краю под бар | ✅ `reach.mjs` `firstReachable`: ждёт `html.motion-ready` (≤ 3 с; без `html.js` — сразу), цель — `scrollIntoView({ block: 'center' })`, покой бара, `elementFromPoint` в центре (`hitCenter`, подпись поля — тоже попадание); перекрыта — следующая видимая, все — первая (как раньше). Ранний клик D46 — `need(…, { early: true })`: без правки `need()` ждал L2, и тест «frame не пришёл за 1 с» на 1440 упал (поймано прогоном). `reach.test` × 4 |
+| catalog 02.12 (ревью r1) | гейт полей < 16 px; `.flt-show`, имена чипов, «Фильтры · {n}» | ✅ `[field-font]`; e2e ищет чипы по `[name][value]`, `SHOW` совпадает — правок нет |
+| buy 02.12 (business P2-19) | по умолчанию 2 ребёнка — `calc.spec`, `a11y.spec` кликают отмеченное | ✅ клик «3», ждём `children=3` (работает при SSR 1 и 2); `templates.json` T19 `lcp` += `.lede` (D133) |
+| core 02.12 (perf-a11y P1-2) | замер CLS загрузки под DevTools-троттлингом в `verify` | ✅ гейт `cls-load` — раздел выше |
+| core 02.12 (seo P2-7) | `h2.mjs` отдаёт 200 на `/index.html`, Firebase — 301 | ✅ `h2-resolve.mjs` `redirector()`: `hosting().redirects` раньше файлов, как Firebase — `regex` RE2 (`(?P<p>…)` → `:p`), `source` с сегментами `:имя`, `**`; 301/302 с query; `h2-resolve.test` × 3. Правило `/index.html` — в `hosting.config.mjs` core (до влития — 200, lifecycle MVP пуст) |
+| data через core 02.12 | `$generated` += выходы `genplan.mjs` | ✅ `src/data/genplan/*.json`, `src/data/location/*.json`, `by` += `node scripts/plans/genplan.mjs` (`--check` в prebuild); `zone-guard.test` зелёный |
+| content 02.12 (desktop P2-24) | `/o-kompanii/` — кадр в 1Э, `lcp` → `img[data-lcp]` | ✅ `templates.json` T27:o-kompanii (D113); на `rc-1` до влития content — △ `[lcp]` в `layout` |
+| lot 02.12 (perf P2-1) | `T09k` → ОЯ К4 (или второй эталон `chess-filter`) | ⏸ r2 — «Отложено» |
+| convert 02.12 | `#lead`/`#napisat` < 37.5em пишут историю; B14 — `div.seg`; квиз | к сведению: e2e «закрыть → сразу goto» в qa нет; снимок B14 после влития convert — ровный (`[seg-fill]` на `rc-1` — 20 из 46) |
+| (сам) | снимок `--selector` в WebKit: липкая шапка ложилась на верх B14 | ✅ `shot.mjs` прячет и `sticky` вне блока; проверено глазами (Chromium 320, 390; WebKit 320) |
+
+### Прогоны
+
+- `2c8e4c7` (P2-11, до остановки по лимиту 16:42): accept 15:41 МСК оборван на e2e 4 757 / 5 410 — без отчёта, строка «❌» внизу — от обрыва, не от гейта.
+- `77dc3b2` (ящик): accept 16:51 МСК — check 0 (720 файлов), lint, lint-styles, lint-content, contrast ✅, unit 4 888 из 4 896 ✅ (8 skip), красный только `zone-guard` — незакоммиченный `cls-load.mjs` (сдача по коммиту) → коммит `d882363`.
+- `d882363`: `astro check` 0 / 0 / 0 (722 файла); vitest `cls-load`, `h2-resolve`, `verify-lib`, `zone-guard` — 48 + 34 ✅; `cls-load` по `rc-1` — 108 замеров, ✗ 1, △ 22 (4,5 мин); снимки B14 `rc-1` глазами: Chromium 320 — подписи сегмента 20 из 46 (P1-2, до convert), WebKit 320 — без шапки поверх кадра. accept — ниже.
+
+### Не моё — письма
+
+| Кому | Что |
+|---|---|
+| core | `[control-fit]` WebKit-чипы `.chip__check` (P1-3; core сделал); `.seg` кита — колонки `minmax(0, 1fr)`; ответ: `cls-load` с цифрами `rc-1`, редиректы `h2`, `$generated` |
+| convert | `[seg-fill]` T01 B14 20 из 46 (P1-2; convert сделал `div.seg`); **новое** `[control-fit]` T26 «Машино‑место» за рамкой сегмента +16 px на 320, 3 px на 360 (форма `LeadFormBody`) |
+| lot | T06 WebKit 320 `FULL-PAGE 322` (P1-4), `[field-font]` `.chess-tools__sel` 14 px (P1-6) — lot сделал; `T09k` → ОЯ К4 — отложено; △ `cls-load` T08 |
+| catalog | `[field-font]` `.flt-sort__sel` 14 px — T04:tz, T05, T15, T15q, T16 (P1-6); e2e под их правки не меняется |
+| buy | e2e «3 ребёнка», T19 `lcp` += `.lede` |
+| content | T27:o-kompanii `lcp` → `img[data-lcp]` сделан; `cls-load` в их accept |
+| data | `$generated` genplan/location сделан |
+
 ## Интеграция r2 (фаза 2, 02.12.2026)
 
 Сортировка: `docs/reviews/integration-r2.md` (`main` @ `ef22cbf` → `a9bad48`; полный прогон остановлен — сон крышкой с 00:03). `main` влит (`e8c7e59`, fast-forward, конфликтов 0). Код — `1cf12f3`, `3a15e4c`, `b811d21`, `70257b6`, `9ba5839` и коммит заметок. Машина: крышка закрыта и 02.12 (`AppleClamshellState` = Yes, DarkWake «CPU Network»); `caffeinate -i` DarkWake не держит, `caffeinate -s` (PreventSystemSleep, от сети) — держит: сна с 06:45:54 до конца работы не было (`kern.sleeptime`). Перепрогон и accept — под `caffeinate -s -i … slot.sh`.
@@ -743,3 +805,7 @@ Worktree во временной папке, ветка от `main`. Комми�
 - accept 2026-11-26 13:16 · `373dd31` · verify --zone qa: ❌ красный (dist-report/verify.md)
 
 - accept 2026-12-02 07:31 · `9ba5839` · verify --zone qa: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 15:41 · `2c8e4c7` · verify --zone qa: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 16:55 · `77dc3b2` · verify --zone qa: ❌ красный (dist-report/verify.md)
