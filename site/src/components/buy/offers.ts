@@ -70,6 +70,14 @@ export function offerDates(list: readonly Dated[], asOf: string): { start: strin
   };
 }
 
+/**
+ * Обложка `OfferCard` (90 «Обложки акций», ревью сайта r1 desktop P1-6): кадр по теме акции, не повтор `{zhk}-EXT` hero и
+ * карточки ЖК; акции вне таблицы — `{zhk}-EXT`
+ */
+const OFFER_COVER: Readonly<Record<string, string>> = { 'vl-pervye-20': 'vl-EXT', 'tz-terrasy-5': 'tz-INT1', 'oy-parking-30': 'G-PARK' };
+export const offerCover = (o: { id: string; appliesTo: { projectIds: readonly string[] } }): string =>
+  OFFER_COVER[o.id] ?? `${o.appliesTo.projectIds[0]}-EXT`;
+
 /** Чип: «−5 % · до 01.03.2027»; до старта — «−3 % · с 14.11.2026» (70 §70.6.4) */
 export function chipText(o: Omit<Dated, 'id'> & { chip: string }, when: 'before' | 'after'): string {
   const d = (iso: string) => iso.split('-').reverse().join('.');

@@ -12,12 +12,12 @@ import Img from '../ui/Img.astro';
 import Badge from '../ui/Badge.astro';
 import Disclaimer from '../ui/Disclaimer.astro';
 import Icon from '../ui/Icon.astro';
-import { IMG, SIZES_2 } from '~/lib/images';
+import { IMG, SIZES_2, manifest, type ImgPreset } from '~/lib/images';
 import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import { legend } from '~/lib/legend';
 import { dateLong, offerDisclosure } from './disclosure';
-import { chipText, offerState } from './offers';
+import { chipText, offerCover, offerState } from './offers';
 
 interface Props {
   offer: Promo;
@@ -29,8 +29,12 @@ interface Props {
 }
 const { offer: o, hLevel = 3, priority = false, cols = 3 } = Astro.props;
 /** кадр по сетке карточек (поля и гаттеры — layout.css, SIZES_2 / SIZES_3 30 §30.9.4): до 80em — 2 колонки */
-const COVER = {
+/** кадр по теме акции (offerCover); нет кропа 4:3 (`G-PARK` — мастер 3:2) — 3:2 в боксе 4:3 с `cover` (90 §90.15.3) */
+const cover = offerCover(o);
+const crop = manifest[`${cover}~4x3`] ? '4x3' : '3x2';
+const COVER: ImgPreset = {
   ...IMG.cover,
+  sources: [{ crop, widths: IMG.cover.sources[0].widths }],
   name: cols === 2 ? 'offerCover2' : 'offerCover',
   sizes:
     cols === 2
@@ -40,13 +44,13 @@ const COVER = {
 /** LCP-кадр (priority, AVIF q45 — 90 §90.15.3): < 37.5em — до 720w: на DPR ≥ 2,6 браузер брал 1080w (46 КБ при бюджете
  *  LCP-ресурса 42, ревью r2 perf P2-1), у кадра 245–278 px высоты разницы не видно; с 37.5em — до 1440w (ретина 1440:
  *  кадр 655 px × 2 получал 1080w) */
-const LCP = {
+const LCP: ImgPreset = {
   ...COVER,
   name: `${COVER.name}Lcp`,
   q: 45,
   sources: [
-    { media: '(width < 37.5em)', crop: '4x3', widths: [360, 540, 720] },
-    { media: '(width >= 37.5em)', crop: '4x3', widths: [540, 720, 1080, 1440] },
+    { media: '(width < 37.5em)', crop, widths: [360, 540, 720] },
+    { media: '(width >= 37.5em)', crop, widths: [540, 720, 1080, 1440] },
   ],
 };
 const H = `h${hLevel}` as 'h2' | 'h3' | 'h4';
@@ -57,7 +61,7 @@ const id = `offer-${o.id}`;
 
 <section class="offer" data-ad="offer" data-end={o.end} data-before={state === 'ended' ? undefined : o.end} aria-labelledby={id}>
   <div class="offer__img">
-    <Img id={`${zhk}-EXT`} sizes={priority ? LCP : COVER} priority={priority} />
+    <Img id={cover} sizes={priority ? LCP : COVER} priority={priority} />
   </div>
   <div class="offer__body">
     {state !== 'ended' && (

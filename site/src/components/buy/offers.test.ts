@@ -5,6 +5,7 @@ import { lotsOf } from '~/lib/catalog/indexes';
 import {
   chipText,
   listedOffers,
+  offerCover,
   offersOf,
   offerDates,
   offersLastEnd,
@@ -60,6 +61,13 @@ describe('B15', () => {
     expect(offersOf('tz', 3, cat).map((o) => o.id)).toEqual(['tz-terrasy-5']);
     expect(offersOf('sl', 3, cat)).toEqual([]);
     expect(offersOf(undefined, 1, cat)).toHaveLength(1);
+  });
+});
+
+describe('обложка OfferCard (90 «Обложки акций», ревью сайта r1 desktop P1-6)', () => {
+  it('кадр по теме акции; вне таблицы — {zhk}-EXT', () => {
+    expect(['vl-pervye-20', 'tz-terrasy-5', 'oy-parking-30'].map((id) => offerCover(byId(id)))).toEqual(['vl-EXT', 'tz-INT1', 'G-PARK']);
+    expect(offerCover({ id: 'x', appliesTo: { projectIds: ['sg'] } })).toBe('sg-EXT');
   });
 });
 

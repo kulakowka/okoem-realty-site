@@ -654,6 +654,8 @@
   .offer__img > * {
     aspect-ratio: 4 / 3;
   }
+  /* кадр 3:2 (`G-PARK`, offerCover) заполняет бокс 4:3: picture во всю высоту, иначе под img полоса фона */
+  .offer__img picture,
   .offer__img img {
     block-size: 100%;
     object-fit: cover;
