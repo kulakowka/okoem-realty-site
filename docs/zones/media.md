@@ -30,6 +30,10 @@
 
 Не моё и передано: complex — `overview.test.ts` «порядок kind; виды — сторона, полоса снизу вверх» ждёт у ТЗ воду `['low', 'mid', 'high']`, а плита одна. Порядок полос проверять на `galleryFrames(m, 'tz', {})` (`inbox/complex.md`). Остальные 455 тестов `components/zhk`, `layout`, `scripts/media` зелёные. core — справка о `galleryCount` (`inbox/core.md`).
 
+**Отложено:** V1 (P1 desktop 7) — до решения Антона (карточка выше); других P2 у media в r1 нет.
+
+Проверки (`e3b5fb8`): `astro check` 0 / 0 / 0 (716 файлов); vitest `scripts/media` + `components/zhk` — 14 файлов, 417 из 418 (красный — тот же тест complex). Accept 16:51 — ❌ только `unit` (1 из 4 879, тот же `overview.test.ts:275`); прочие гейты статики ✅ (check, lint, contrast, lint-styles, lint-content, zone-guard 12 файлов / TODO 0, contract). Сборка зоны — `zone.sh build media`: 843 страницы, iptc-dist пометил 1 216 файлов; `iptc-check` по ней — **1 216 из 1 216, ошибок 0** (двойник `okoem-kommercheskoe-…` ушёл, в `_astro/` 0 файлов прежнего имени); `import-media --check` — 442 записи, 0 ошибок; `lint-ads` (`[ai-badge]` и др.) — 843 страницы, ошибок 0, △ 6 (те же, что на `13f0dd2`). Глазами 1440: T13 ТЗ — 12 кадров («Дома и двор» 4, виды 4, без дублей островов), T13 ОЯ — 9 (виды 4), лента B21 T03 ТЗ — аэро, лобби, `G-COM`, интерьер; ОЯ — аэро, двор, лобби, интерьер.
+
 ## Интеграция r1 (26.11.2026)
 
 Пункт сортировки `docs/reviews/integration-r1.md` (media): «SPEC 1.4 не начат: кроп `~win-4x3` (D142), снять `pending: core` в `--budget` (`img` △ 25), OG `zhk-*`» + ящик 25–26.11 и хвосты ящика 10.11. `git merge main` (`fbe144c`) — без конфликтов, `$generated` не задет. Кредиты не тратил: всё — кадрированием и правилами.
@@ -392,3 +396,5 @@ npx vitest run scripts/media
 - accept 2026-11-26 14:24 · `2af4fed` · verify --zone media: ❌ красный (dist-report/verify.md) — 167 с: красные только чужие гейты статики — `lint-styles [css-import] lot.css?url` × 4 (qa, D129) и `unit` 3 из 4 803 (`ad-area.test` × 2, `first-screen.test` — qa, `pending` живого `templates.json`; оба в `integration-r1.md` за qa); своё ✅ — check 0/0/0 (717), lint, contrast, zone-guard (22 файла, TODO 0), contract. Гейты сборки — прогоном `verify --zone media --keep-going` того же коммита (3 670 с, сборка в scratchpad): build ✅ (843 страницы), html-validate ✅ (843), url-lock ✅, iptc ✅, media ✅, glyphs ✅, links ✅ (2 307, битых 0), contract dist ✅; `img` (только полный прогон) — `import-media --budget --json` руками: **807 замеров, сверх предела 0, ждут ядро 0**, lab тяжелее 18 (△). Красные там — чужие и те же, что в `integration-r1.md`: lint-ads 2 637 (convert), uniqueness 4 (qa-gates), motion 1 (convert), ad-area 10 (content), e2e 134 (qa · core · buy · lot — те же причины; иконок, фавиконов и кадров среди них нет)
 
 - accept 2026-12-02 14:20 · `a1ea1ff` · verify --zone media: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 16:51 · `e3b5fb8` · verify --zone media: ❌ красный (dist-report/verify.md) — 233 с: красный только `unit` 1 из 4 879 — `components/zhk/overview.test.ts:275` (complex: ждёт у ТЗ три плиты воды, правка — в `inbox/complex.md`); статика ✅ (check 0/0/0, zone-guard 12 файлов, TODO 0); до сборки прогон не дошёл — сборка и `iptc-check` отдельно (раздел «Ревью сайта r1»): 843 страницы, ИИ 1 216 / 1 216, ошибок 0
