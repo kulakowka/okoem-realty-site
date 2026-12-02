@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadTemplates } from './templates.mjs';
 import {
   awaitedFn,
   dirtyIssues,
   gateResult,
+  generatedIssues,
   integrationIssues,
   lastRows,
   lhExpected,
@@ -19,6 +20,7 @@ import {
   templateIssues,
   todoIssues,
   expectedFails,
+  UNIT_GENERATED,
   unitIssues,
   unknownIds,
   zoneUrls,
@@ -335,5 +337,29 @@ describe('parseLinks: отчёт linkinator (интеграция r1)', () => {
     expect(parseLinks('')).toBeNull();
     expect(parseLinks('{"links": [')).toBeNull();
     expect(parseLinks('{"passed": true}')).toBeNull();
+  });
+});
+
+// интеграция r2: unit (шаг 2) шёл до prebuild — src/.generated/catalog.json от 26.11 дал ложный ✗ quiz.test
+describe('generatedIssues: файлы src/.generated/ для тестов шага 2 (интеграция r2)', () => {
+  const G = ['', 'generated'].join('.'); // без буквального пути: verify сканирует и этот файл
+  it('импорт с генератором — чисто; без генератора — ошибка один раз на файл; ?url и import() — тоже', () => {
+    const tests = [
+      { rel: 'src/a.test.ts', text: `import raw from '~/${G}/catalog.json';\nimport c from '../../${G}/catalog.json';` },
+      { rel: 'src/b.test.ts', text: `import d from '~/${G}/documents.json';\nconst u = await import('~/${G}/documents.json?url');` },
+      { rel: 'scripts/c.test.ts', text: `expect(w).toEqual([expect.stringMatching(/\\/src\\/\\${G}\\/catalog\\.json$/)]);` },
+    ];
+    expect(generatedIssues(tests)).toEqual([
+      `[unit] src/b.test.ts: читает src/${G}/documents.json, генератора перед unit нет (verify-lib UNIT_GENERATED) — тест увидит файл прошлой сборки`,
+    ]);
+    expect(generatedIssues(tests, { ...UNIT_GENERATED, 'documents.json': ['x.mjs'] })).toEqual([]);
+  });
+  it('генераторы — файлы сайта; всё, что читают тесты сайта, покрыто', () => {
+    const site = new URL('../../', import.meta.url);
+    for (const cmd of Object.values(UNIT_GENERATED)) expect(existsSync(new URL(cmd[0], site)), cmd[0]).toBe(true);
+    const tests = ['src', 'scripts']
+      .flatMap((d) => readdirSync(new URL(d, site), { recursive: true, encoding: 'utf8' }).map((n) => `${d}/${n}`))
+      .filter((n) => /\.test\.(?:ts|mjs)$/.test(n));
+    expect(generatedIssues(tests.map((rel) => ({ rel, text: readFileSync(new URL(rel, site), 'utf8') })))).toEqual([]);
   });
 });

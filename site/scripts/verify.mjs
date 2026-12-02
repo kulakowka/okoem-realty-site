@@ -44,6 +44,7 @@ import {
   awaitedFn,
   dirtyIssues,
   gateResult,
+  generatedIssues,
   integrationIssues,
   lastRows,
   lhExpected,
@@ -59,6 +60,7 @@ import {
   tail,
   templateIssues,
   todoIssues,
+  UNIT_GENERATED,
   unitIssues,
   unknownIds,
   zoneUrls,
@@ -580,6 +582,15 @@ await gate(2, 'unit', async () => {
   const f = join(REPORT, 'vitest.json');
   const ff = join(REPORT, 'vitest-fails.json');
   rmSync(ff, { force: true });
+  // src/.generated/* — до vitest, а не из prebuild шага 3: тесты читали файл прошлой сборки (интеграция r2, quiz.test)
+  const tests = ['src', 'scripts']
+    .flatMap((d) => readdirSync(join(SITE, d), { recursive: true, encoding: 'utf8' }).map((n) => join(d, n)))
+    .filter((n) => /\.test\.(?:ts|mjs)$/.test(n) && !n.includes('node_modules'));
+  const pre = generatedIssues(tests.map((rel) => ({ rel, text: readFileSync(join(SITE, rel), 'utf8') })));
+  for (const [file, cmd] of Object.entries(UNIT_GENERATED)) {
+    const g = await sh('unit', process.execPath, cmd);
+    if (g.code) pre.push(`[unit] ${cmd.join(' ')} → ${g.code} (src/.generated/${file}): ${tail(g.out, 2).join(' ⏎ ')}`);
+  }
   // CI=1: vitest allowOnly = false — `it.only` не гасит молча остальные тесты файла (ревью qa r2 P1-15)
   const r = await sh('unit', 'npx', ['vitest', 'run', '--allowOnly=false'], { env: { VITEST_JSON: f, VITEST_FAILS: ff, CI: '1' } });
   const j = readJson(f);
@@ -593,7 +604,10 @@ await gate(2, 'unit', async () => {
   });
   // подмена исхода в коде тестов (ревью qa r3 P1-10): ctx.task.fails = true, result.state = 'pass' — JSON vitest «passed»
   errors.push(...tamperScan(SITE, 'unit'));
-  return { errors, warnings, note: j ? `${j.numPassedTests} из ${j.numTotalTests} тестов, файлов ${j.testResults.length}` : '' };
+  errors.unshift(...pre);
+  const gen = Object.keys(UNIT_GENERATED).join(', ');
+  const tested = j ? `${j.numPassedTests} из ${j.numTotalTests} тестов, файлов ${j.testResults.length} · ` : '';
+  return { errors, warnings, note: `${tested}перед vitest — .generated/{${gen}}` };
 });
 await gate(2, 'zone-guard', async () => {
   const errors = [];

@@ -262,6 +262,28 @@ export function unitIssues(j, { code = 0, out = '', rel = (f) => f, mine = () =>
   return { errors, warnings };
 }
 const SKIPPED = new Set(['skipped', 'pending', 'todo', 'disabled']);
+
+/**
+ * src/.generated/* (gitignore) пишет prebuild шага 3, а тесты шага 2 их импортируют: файл прошлой сборки давал ложный ✗
+ * (интеграция r2: catalog.json от 26.11 — quiz.test на ценах до SPEC 1.4 data). Файл → генератор без браузера, verify
+ * зовёт его перед vitest
+ */
+export const UNIT_GENERATED = /** @type {Record<string, string[]>} */ ({ 'catalog.json': ['scripts/catalog/client.mjs'] });
+/**
+ * Тест читает src/.generated/<файл>, а генератора перед unit нет — ошибка: новый генерируемый файл снова дал бы ложный ✗
+ * @param {{ rel: string, text: string }[]} tests — файлы *.test.{ts,mjs}
+ * @param {Record<string, string[]>} [gens]
+ */
+export function generatedIssues(tests, gens = UNIT_GENERATED) {
+  const errors = new Set();
+  for (const t of tests)
+    for (const m of t.text.matchAll(/['"`][^'"`\n]*\.generated\/([\w.-]+?)(?:\?[^'"`\n]*)?['"`]/g))
+      if (!Object.hasOwn(gens, m[1]))
+        errors.add(
+          `[unit] ${t.rel}: читает src/.generated/${m[1]}, генератора перед unit нет (verify-lib UNIT_GENERATED) — тест увидит файл прошлой сборки`,
+        );
+  return [...errors];
+}
 /** «Tests  1 passed | 4 expected fail (5)» — итог vitest (ANSI снят) */
 export const expectedFails = (/** @type {string} */ out) =>
   Number(/(\d+) expected fail/.exec(out.replace(/\u001b\[[0-9;]*m/g, ''))?.[1] ?? 0);
