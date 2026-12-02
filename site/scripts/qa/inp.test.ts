@@ -115,12 +115,13 @@ describe('inp: CLI на нарочно медленном обработчике
   }, 120_000);
 
   // интеграция r2: после scrollIntoView раскладка сдвигает кнопку (content-visibility соседей + якорь прокрутки) —
-  // касание по рамке до сдвига шло мимо, more-24 падал по таймауту 5 с
+  // касание по рамке до сдвига шло мимо, more-24 падал по таймауту 5 с. Обработчик 30 мс — взаимодействие длиннее порога
+  // Event Timing 16 мс при любой загрузке машины (пустой клик в полном vitest не попадал в замер)
   it('more-24: кнопка уезжает на 64 px после прокрутки — касание по рамке после покоя, замер есть', async () => {
     const shift = page(`<main style="overflow-anchor:none"><div data-lot>1</div><div id="gap" style="height:2400px"></div>
       <button type="button" style="height:48px">Показать ещё 24</button><div style="height:1200px"></div></main>
       <script>addEventListener('scroll',()=>setTimeout(()=>{document.getElementById('gap').style.height='2464px'},30),{once:true});
-      document.querySelector('button').addEventListener('click',()=>{const d=document.createElement('div');d.setAttribute('data-lot','');d.textContent='2';document.querySelector('main').prepend(d)})</script>`);
+      document.querySelector('button').addEventListener('click',()=>{const t=performance.now();while(performance.now()-t<30){}const d=document.createElement('div');d.setAttribute('data-lot','');d.textContent='2';document.querySelector('main').prepend(d)})</script>`);
     const fx = await fixtureDist({ '/qa-shift/': shift });
     const env = { ...process.env, LH_LOCK: join(tmpdir(), `okoem-inp-test-${process.pid}.lock`) };
     try {

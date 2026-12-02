@@ -2,6 +2,44 @@
 
 > Гейты §6 одним прогоном (`verify`), владение файлами (`zones.json`, `zone-guard`), эталоны (`templates.json`), LH, раскладка, бюджеты, скриншоты. Ядро — `docs/spec/SPEC.md` §6, §7.2; модуль — `docs/spec/60-tech.md` §60.14–60.16, §60.18–60.19. Пути — от `site/`. Порт зоны — 4410.
 
+## Интеграция r2 (фаза 2, 02.12.2026)
+
+Сортировка: `docs/reviews/integration-r2.md` (`main` @ `ef22cbf` → `a9bad48`; полный прогон остановлен — сон крышкой с 00:03). `main` влит (`e8c7e59`, fast-forward, конфликтов 0). Код — `1cf12f3`, `3a15e4c`, `b811d21`, `70257b6`, `9ba5839` и коммит заметок. Машина: крышка закрыта и 02.12 (`AppleClamshellState` = Yes, DarkWake «CPU Network»); `caffeinate -i` DarkWake не держит, `caffeinate -s` (PreventSystemSleep, от сети) — держит: сна с 06:45:54 до конца работы не было (`kern.sleeptime`). Перепрогон и accept — под `caffeinate -s -i … slot.sh`.
+
+### Пункты qa (4 из 4)
+
+| № | Гейт · что | Итог |
+|---|---|---|
+| 1 | `glyphs` — падение `page.goto` 30 с на T07 (сон) | ✅ `qa/cli.mjs` `eachPage` (glyphs, cells, crumbs, hyphen, photocontrast): исключение на странице (таймаут, `Target closed`, сбой проверки) — повтор на новой вкладке; второй — строка `[page] … сбой × 2 — <причина>` и следующая страница, отчёт `--json` пишется. Тест — заглушка браузера (таймаут, сбой fn, pending, 404, сбой `close`). Перепрогон: `glyphs` ✓ 30 с (54 эталона × 360, 1440) |
+| 2 | `inp` `more-24` T15 — `locator.waitFor` 5 с | ✅ не сон: повторилось на бодрой машине. Касание замера (`press`, `e2e/scenarios.ts`) брало рамку сразу после `scrollIntoView`, а прокрутка будит `content-visibility` соседей T15, и якорь прокрутки сдвигал «Показать ещё» на 64 px — касание шло мимо. Рамка — после покоя (два равных замера), узел сверху цели — ошибка с его именем; `inp.mjs` — сбой прогона ✗ с причиной (было «△ … ошибка: ошибка», а verify считал его «пропуском: шаблон не сдан»). Тест — кнопка уезжает на 64 px (старый `press` — ✗). `verify --only inp`: ✓ 10 из 10, `more-24` INP 32 · LoAF 0 |
+| 3 | `lh`, `shots`, `lh-closed`, `seo-mode`, `lh-ym`, `ym-diag`, `consent`, `pdf-check`, `integration` — не измерены | ✅ перепрогон `verify --only build,lh,shots,lh-closed,seo-mode,lh-ym,ym-diag,consent,pdf-check,storage-check,glyphs,inp,integration --keep-going` (3 541 с, `dist-audit` 843 страницы): **lh** 108 из 108 × 3 ✓ — Performance 100 везде, LCP mobile 0,92–1,36 с, desktop 0,25–0,37 с, TBT 0, CLS 0, крит. ≤ 121 / 155 КБ, сбоев LH 0; **shots** ✓ (54 × 4, forced-colors 4 × 2); **lh-closed** 3 из 3 ✓ (SEO 100); **seo-mode** ✓; **lh-ym** 2 из 2 ✓ (T01 1,35 с, T08 0,98 с); **ym-diag** △ 12 — в полном прогоне ✗ × 12: инлайн T09, T09k в `dist-ym` 9 222 > 9 216 Б br (без YM 8 964, `cookie.css` +258) — письма lot, core; LH desktop T08:sl-free, T29e ✓; **consent** △ 1 (✓ 261 · ✗ 0); **pdf-check** — внутри `lint-ads`; **storage-check** △ 1 (`[storage-cookie]`, диагностика); **integration** ✓ (pending 0, `known.json` 0); `inp` ✗ 1 — п. 2. Причина падения LH в r2 — у нас: отказ CDP в обработчике событий Lighthouse (`Target.setAutoAttach timed out`) — unhandledRejection, процесс умирал после 4 из 54. `lh-summary.mjs` `strayTrap` + `lh.mjs`: такой отказ и исключение прогона — сбой в `faults`, перезапуск Chrome и повтор (до 2, как `runFault`); тест — в отдельном node |
+| 4 | методика `unit` — `src/.generated/catalog.json` от 26.11 | ✅ `verify` `unit`: перед vitest — `scripts/catalog/client.mjs` (0,3 с, без браузера); тест, читающий `src/.generated/<файл>` без генератора в `UNIT_GENERATED` (`verify-lib`), — ✗ `[unit]` (сейчас тесты читают только `catalog.json`: `fav-view`, `quiz`, `rows`); тест `generatedIssues` + сверка по всем `*.test.*` сайта |
+
+### Сверх сортировки
+
+| Что | Итог |
+|---|---|
+| Команда перезапуска из отчёта r2 — без `build` | В worktree она взяла `dist-audit` от 03.11 (эталонов 3 из 54), прогон остановлен и повторён с `build`. `templates` (спутник гейтов по сборке): сборка без `build` в этом прогоне и со штампом не с HEAD / грязного дерева / без штампа — △ `[dist] … в --only добавьте build` (`distStale` + тест). Интегратору: в `--only` перезапуска — `build` |
+| ящик catalog 26.11 — тест поповера | ✅ `catalog.spec` (1440): «Цена» → Shift+Tab → кнопка «Цена» (поповер открыт) → Shift+Tab → «Комнаты», `#filters` закрыт; по `dist-audit` `main` `e8c7e59` ✓ |
+| ящик catalog 26.11 — `[clip]` у `.vh`-предка | ✅ `overflow.mjs`: срезающий предок 1 × 1 px (образец `.vh`, `clip-path: inset(50%)`) — текст для чтения с экрана, не потеря; снимает 20 △ шапки таблицы `/o-kompanii/` < 37.5em; кейс в `overflow.test` (без правки — ✗) |
+| ящик qa-gates 26.11 — `process.exit()` обрезает вывод | Правка не нужна: гейты qa verify читает из `--json` (`overflow`, `budget`, `lint-styles`, `qa/*` через `qaJson`), строки stdout в счёт не идут |
+
+### Прогоны
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 713 файлов, 0 / 0 / 0 |
+| vitest зоны (`scripts/qa`, `budget`, `zone-guard`, `lint-styles`) | ✅ 32 файла, 337 из 337 (+ 8: `eachPage` × 2, `generatedIssues` × 2, `distStale`, `strayTrap` × 2, `more-24` сдвиг) |
+| `zone-guard qa` | ✅ чисто, меток своих 0 |
+| перепрогон r2 (`--only`, `zone/qa` @ `70257b6` = `main` `e8c7e59` + гейты) | ❌ только `inp` 1 (п. 2, исправлено) · ✓ build 843, templates 54/54, glyphs, lh 108/108 × 3, shots, lh-closed, seo-mode, lh-ym, integration · △ storage-check 1, ym-diag 12, consent 1 |
+| `verify --only inp` (`9ba5839`) | ✅ 10 из 10: filter-open 32, chip-2k 48, show-n 32, more-24 32, chess-cell 56, calc-slider 16, plan-open 24 мс; LoAF 0 везде |
+| `slot.sh … zone.sh accept qa` (`9ba5839`, 512 с) | ❌ только чужой: `budget [frame] L2 core ≈ 2,62 > 2,6` (D107, core — пункт r2). Свои ✓: check 713, lint, contrast, lint-styles, unit 4 857 из 4 865 (161 файл; `.generated/catalog.json` перед vitest), zone-guard, contract src и dist, build 843, templates 54/54, html-validate 843, seo-assert, url-lock, feeds-assert, link-graph, iptc, media, motion, ad-area; △ lint-ads 6, lint-content 3 066, uniqueness 75. Браузерные гейты accept не идут после красного шага 4 (у qa эталонов нет) |
+
+### Не моё — письма
+
+- **lot** (+ **core**): `ym-diag [css-inline]` T09, T09k — 9 222 > 9 216 Б br в `dist-ym` (полный verify — ✗ × 12); запас T01 — 5 Б (9 211).
+- **core:** `storage-check` △ `[storage-cookie]` баннера — к сведению.
+
 ## Интеграция r1 (фаза 2, 26.11.2026)
 
 Сортировка: `docs/reviews/integration-r1.md` (полный `verify` по `main` @ `64ccaeb`, 18 красных гейтов). `main` влит (`fbe144c`, fast-forward, конфликтов нет; повтор после остановки по лимиту — `main` не двигался). Код — `83ad285`, после остановки — `ca16b44` (ящик 26.11), `373dd31` (`known.json`). Проверка правок — по копии `dist-audit` и `dist-ym` полного прогона (`main` @ `fbe144c`), h2 на 4410/4419.
@@ -703,3 +741,5 @@ Worktree во временной папке, ветка от `main`. Комми�
 - accept 2026-11-26 12:25 · `83ad285` · verify --zone qa: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-26 13:16 · `373dd31` · verify --zone qa: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 07:31 · `9ba5839` · verify --zone qa: ❌ красный (dist-report/verify.md)
