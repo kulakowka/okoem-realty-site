@@ -34,6 +34,10 @@ export async function render(c: Ctx, append = false, auto = false) {
   // возврат без bfcache («Показано» больше страницы); остальные перерисовки («Показать N», ввод) раскладку не читают
   const hold = !append && q && held;
   const ssrH = hold ? box.offsetHeight : 0;
+  // факты hero T15q пишет первая же перерисовка (ревью сайта r1 functional P2-1): высота строки SSR — до первого ввода,
+  // иначе «627 в продаже: …» в две строки → «110 квартир …» в одну сдвигали всё ниже (CLS 0, 20 §20.8.3)
+  const fp = document.querySelector<HTMLElement>('.cat-hero__facts');
+  if (hold && fp) fp.style.minBlockSize = `${fp.offsetHeight}px`;
   // возврат без bfcache на заходе с «?»: позиция до дорисовки (чанк more — только на этом пути)
   const back = auto && c.shown > PAGE ? await import('./more') : null;
   const before = back?.markY();
@@ -85,9 +89,6 @@ export async function render(c: Ctx, append = false, auto = false) {
   }
   chips(c, auto);
   dz(c, auto, all);
-  // «Ещё 2 таунхауса — в ЖК …» — про выдачу SSR; с фильтрами (ЖК, комнаты…) подсказка уже не о ней
-  const th = root.querySelector<HTMLElement>('.flt-th');
-  if (th) th.hidden = !c.pristine();
   // высота: заход с ? (T15q) — низ выдачи не выше низа окна, пока не было ввода: блоки под ней остаются за краем
   // экрана, а сдвиг вне вьюпорта в CLS не идёт; не больше SSR и без экрана пустоты под «Пусто» (ревью r1 design P2-2);
   // дальше — по содержимому (20 §20.8.3)
@@ -99,6 +100,7 @@ export async function render(c: Ctx, append = false, auto = false) {
   } else if (!append && !q) {
     held = false;
     box.style.minBlockSize = '';
+    if (fp) fp.style.minBlockSize = '';
   }
   // «Показано» больше страницы — позиция перед уходом; возврат без bfcache (заход с «?») — позиция после дорисовки
   if (c.shown > PAGE) void import('./more').then((m) => m.keepY());
@@ -132,12 +134,10 @@ function chips(c: Ctx, auto = false) {
     }),
   );
   applied.hidden = !groups.length;
-  const bar = new Set<string>();
   for (const b of root.querySelectorAll<HTMLButtonElement>('.flt-bar__btn')) {
     const g = b.value;
     if (g === 'far') b.setAttribute('aria-pressed', String(c.s.view.includes('far')));
     else if (g) {
-      bar.add(g);
       // задана своим фильтром или пресетом посадочной (20 §20.8.3) — инверсия и число значений (диапазон — 1)
       const k = barCount(c.s, g as BarGroup);
       b.classList.toggle('is-on', k > 0);
@@ -149,9 +149,8 @@ function chips(c: Ctx, auto = false) {
       }
     }
   }
-  // «Ещё · {n}» — группы вне полосы (20 §20.8.1)
-  const rest = groups.filter((g) => !bar.has(g)).length;
-  for (const n of root.querySelectorAll<HTMLElement>('.flt-bar__all-n')) n.textContent = rest ? ` · ${rest}` : '';
+  // «Ещё · {n}», «Фильтры · {n}» бара, сортировка и «Ещё 2 таунхауса» — по чипам «Применённые»: пишет оболочка по
+  // событию lot-filter:render (граф движка — у потолка D127)
 }
 
 /** Блок «Пусто» — из <template id="tpl-cat-empty"> при первой пустой выдаче, перед «Показать ещё» */
@@ -191,11 +190,14 @@ function emptyState(c: Ctx) {
 
 let dzLater = false;
 /**
- * Строки Dz HeroUi — только очередей выдачи; пустая выдача — все строки пресета (цены hero остаются). auto (без
- * ввода) — строки SSR до первого ввода; открыт поповер или шторка — после закрытия. Раскладку не читает; Dz из одной
- * строки (T04, T05 — один ЖК) не трогает
+ * Факты hero — по выдаче сразу, и без ввода (T15q), и при открытом поповере; строки Dz HeroUi — только очередей
+ * выдачи; пустая выдача — все строки пресета (цены hero остаются). auto (без ввода) — строки SSR до первого ввода: их
+ * снятие без ввода — сдвиг всего ниже (CLS, 20 §20.8.3), а Dz с избытком законен (70 §70.3.6 «⊇»); открыт поповер или
+ * шторка — после закрытия. Раскладку не читает; Dz из одной строки (T04, T05 — один ЖК) не трогает
  */
 function dz(c: Ctx, auto: boolean, all: readonly Item[] = c.results()) {
+  const live = new Set(all.map((it) => c.cfg.q[buildingOf(it.id)] ?? ''));
+  facts(c, all, [...live].join(' '));
   const p = document.querySelector<HTMLElement>('.cat-hero [data-disclaimer="zhk"]');
   // строк нет (T04, T05 — один ЖК): чанк dz-live не нужен; <template> строк за абзацем — только у Dz со строками
   if (!p || auto || !(p.nextElementSibling instanceof HTMLTemplateElement)) return;
@@ -214,14 +216,12 @@ function dz(c: Ctx, auto: boolean, all: readonly Item[] = c.results()) {
     }
     return;
   }
-  const live = new Set(all.map((it) => c.cfg.q[buildingOf(it.id)] ?? ''));
   // чанк строк Dz — с первым вводом: заход с ? (T15q) их не снимает и его не грузит. ≥ 64em поповер применяет сразу —
   // строки снимает первая прокрутка: полоса не уезжает из-под курсора, сдвиг над видимым гасит якорь прокрутки (ревью
   // final design P2-1); до того Dz — с избытком (70 §70.3.6 «⊇»)
   const go = () => void import('./dz-live').then((m) => m.pruneDz(p, live));
   if (matchMedia('(width >= 64em)').matches) addEventListener('scroll', go, { once: true });
   else go();
-  facts(c, all, [...live].join(' '));
 }
 
 let ssr: string[] | undefined;

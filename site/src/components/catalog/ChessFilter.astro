@@ -36,14 +36,17 @@ const errText = tp(`Не получилось обновить список. П�
         {o.rooms.map((r) => (
           <label class="chip flt-chip">
             <input class="vh" type="checkbox" name="rooms[]" value={String(r)} />
-            {r === 0 ? 'Студия' : r === 4 ? '4+' : String(r)}
+            {[
+              r === 0 ? 'Студия' : r === 4 ? '4+' : String(r),
+              <span class="vh">{(r === 0 ? '' : r === 1 ? ' комната' : ' комнаты') + ', квартир: '}</span>,
+            ]}
             <span class="chip__n">{k.by.rooms.get(String(r)) ?? 0}</span>
           </label>
         ))}
         {o.view.includes('far') && (
           <label class="chip flt-chip">
             <input class="vh" type="checkbox" name="view[]" value="far" />
-            {VIEW_LABELS.far}
+            {[VIEW_LABELS.far, <span class="vh">, квартир: </span>]}
             <span class="chip__n">{k.by.view.get('far') ?? 0}</span>
           </label>
         )}

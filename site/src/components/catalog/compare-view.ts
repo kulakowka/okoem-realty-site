@@ -153,10 +153,11 @@ export function mount(root: HTMLElement, res?: Promise<Response>) {
     stick();
   }
 
-  // sticky-шапка: пока таблица на экране, её высота — в --sticky-extra (фокус не уходит под шапку, D102)
+  // sticky-шапка: пока таблица на экране, её высота — в --sticky-extra (фокус не уходит под шапку, D102); ≥ 64em план
+  // уезжает под шапку сайта — липнет шапка без него (--cmp-hide, fav.css)
   let onScreen = false;
   const stick = () => {
-    const h = onScreen ? (table.tHead?.offsetHeight ?? 0) : 0;
+    const h = onScreen ? (table.tHead?.offsetHeight ?? 0) - (parseFloat(getComputedStyle(table).getPropertyValue('--cmp-hide')) || 0) : 0;
     document.documentElement.style.setProperty('--sticky-extra', `${h}px`);
   };
   new IntersectionObserver(([e]) => {

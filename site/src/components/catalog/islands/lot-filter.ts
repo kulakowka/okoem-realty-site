@@ -29,7 +29,7 @@ class LotFilter extends HTMLElement {
   #url = '';
   #json() {
     if (this.res) return;
-    this.res = fetch(this.#url, { signal: AbortSignal.timeout(8000), credentials: 'same-origin' });
+    this.res = fetch(this.#url, { signal: AbortSignal.timeout(8000) });
     this.res.catch(() => {}); // сбой разберёт движок (строка ошибки), до него — не «unhandled rejection»
   }
   /** «Показать ещё» без движка (SSR-состояние); `upto` — дорисовать до «Показано» из history.state */
@@ -78,7 +78,7 @@ class LotFilter extends HTMLElement {
       'click',
       (e) => {
         const b = (e.target as Element).closest?.<HTMLButtonElement>('button');
-        if (b?.matches('[commandfor="filters"][command="show-modal"]')) this.want = b.value;
+        if (b?.matches('[commandfor=filters]')) this.want = b.value; // «Фильтры» и кнопки полосы (value — группа)
         if (!b || !mine(b)) return;
         if (b.matches('.cat-more__btn') && !this.#eng && !location.search && !this.touched.size) {
           e.stopImmediatePropagation(); // SSR-выдача: «Ещё» без движка
@@ -86,9 +86,10 @@ class LotFilter extends HTMLElement {
         } else if (b.matches('.flt-bar__g') && desk.matches) {
           e.preventDefault(); // ≥ 64em — поповер группы вместо панели (20 §20.8.2)
           void this.go('sheet').then(() => this.pop?.(b.value, b));
-        } else if (this.#ready || b.hasAttribute('commandfor')) go();
+        } else if (this.#ready || b.matches('[commandfor], .flt-show')) go();
         else {
-          // кнопки выдачи до движка: придержать, нажать повторно после start() (submit шахматки — тоже)
+          // кнопки выдачи до движка: придержать, нажать повторно после start() (submit шахматки — тоже; «Показать»
+          // шторки не держим — её submit гасит оболочка, ниже)
           e.preventDefault();
           e.stopImmediatePropagation();
           if (!held.includes(b)) held.push(b);
@@ -104,10 +105,33 @@ class LotFilter extends HTMLElement {
       this.touched.set(t, t.type === 'checkbox' ? t.checked : t.value);
       go();
     });
-    if (chess) return;
+    // шахматка с «?» (заход, перезагрузка, «назад» без bfcache): L1 подняла оболочку по html.q — движок сам прочтёт
+    // query (chessFrom) и покрасит ячейки (ревью сайта r1 functional P1-3, письмо lot)
+    const q = document.documentElement.classList.contains('q');
+    if (chess) {
+      if (q) go();
+      return;
+    }
+    // после перерисовки — по чипам «Применённые» (их value — группа): «Ещё · {n}» — группы вне полосы (20 §20.8.1);
+    // «Фильтры · {n}» кнопки бара core (SPEC §1.2 А, ревью сайта r1 mobile P2-2); сортировка — с фильтрами «По
+    // проектам» нет, порядок и подпись — «Сначала дешевле» (D139 п. 2, D91 п. 4, functional P2-2). В оболочке, а не в
+    // виде выдачи: граф движка — у потолка D127. «Ещё 2 таунхауса» при фильтрах прячет CSS (видны «Применённые»)
+    const sort = this.querySelector<HTMLSelectElement>('.flt-sort__sel');
+    this.addEventListener('lot-filter:render', () => {
+      const on = this.querySelectorAll<HTMLButtonElement>('.flt-x');
+      const n = on.length;
+      let rest = 0;
+      for (const b of on) if (!this.querySelector(`.flt-bar__g[value="${b.value}"]`)) rest++;
+      for (const x of this.querySelectorAll('.flt-bar__all-n')) x.textContent = rest ? ` · ${rest}` : '';
+      for (const b of document.querySelectorAll<HTMLElement>('.bar__cta[commandfor=filters]'))
+        b.textContent = b.ariaLabel = `Фильтры${n ? ` · ${n}` : ''}`;
+      const pj = sort?.querySelector<HTMLOptionElement>('[value=proj]');
+      if (!pj) return;
+      pj.disabled = n > 0;
+      if (n && pj.selected) sort!.value = 'price-asc';
+    });
     // сортировку выбрали до подключения оболочки (L1 будит её по idle): событие ушло мимо — поле уже не SSR, остров
     // читает его при подключении (D126) и будит движок
-    const sort = this.querySelector<HTMLSelectElement>('.flt-sort__sel');
     if (sort?.selectedOptions[0]?.defaultSelected === false) {
       this.touched.set(sort, sort.value);
       go();
@@ -118,10 +142,20 @@ class LotFilter extends HTMLElement {
     // отдельным кадром после вычисления модулей движка (ждём его ≤ 150 мс: на медленной сети форма не ждёт);
     // запись состояния и фасеты — ещё кадром позже (engine.ts ждёт события lot-filter:form)
     const sheet = this.querySelector('dialog');
+    // «Показать» и Enter в поле — закрыть шторку (любое закрытие = «Показать», D91 п. 2). «Показать» — submit формы
+    // (WCAG H32) без command (у submit — предупреждение Chrome, perf-a11y P2-8), Enter в поле — неявная отправка той же
+    // кнопкой: обе — событием submit, его гасим здесь, в оболочке, а не в движке: нативная отправка GET до движка
+    // теряла фильтр (ревью сайта r1 functional P1-1), движок применит изменённые поля. Закрытие — кадром после нажатия,
+    // а не в нём: close() модального <dialog> снимает inert — пересчёт стиля всей страницы (LoAF ≤ 50, ревью r3 perf
+    // P1-2). Нативной отправки формы нет вовсе
+    this.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void afterPaint().then(() => sheet?.close());
+    });
     const tpl = this.querySelector<HTMLTemplateElement>('#tpl-filters');
     let focused = false; // фокус на легенду — один раз за открытие (showModal уже поставил его на ✕)
     const fill = () => {
-      if (!sheet?.open || !sheet.matches(':modal')) return;
+      if (!sheet?.matches(':modal')) return; // :modal — только открытая showModal()
       const body = sheet.querySelector('.flt-sheet__body');
       if (tpl && body && !body.querySelector('form')) {
         body.prepend(tpl.content.cloneNode(true));
@@ -136,7 +170,7 @@ class LotFilter extends HTMLElement {
     };
     let pending = false;
     const opened = () => {
-      if (pending || !sheet?.open || !sheet.matches(':modal')) return;
+      if (pending || !sheet?.matches(':modal')) return;
       pending = true;
       const eng = this.go('sheet').catch(() => {});
       void Promise.race([eng, new Promise((r) => setTimeout(r, 150))])
@@ -170,7 +204,6 @@ class LotFilter extends HTMLElement {
     // возврат без bfcache (20 §20.8.4): «Показано» из history.state — дорисовать SSR-выдачу без движка (позицию вернёт
     // more.ts, back.ts); при «?» — движок (render.ts)
     const st = history.state as { shown?: number } | null;
-    const q = document.documentElement.classList.contains('q');
     if (!q && st?.shown && st.shown > PAGE) void this.more(st.shown);
     if (q) go('render');
     else {
@@ -178,7 +211,7 @@ class LotFilter extends HTMLElement {
       const idle = () =>
         setTimeout(() => {
           if (!this.res && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData)
-            void fetch(this.#url, { credentials: 'same-origin', priority: 'low' }).catch(() => {});
+            void fetch(this.#url, { priority: 'low' }).catch(() => {});
         }, 3000);
       if (document.readyState === 'complete') idle();
       else addEventListener('load', idle, { once: true });

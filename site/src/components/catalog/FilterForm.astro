@@ -23,14 +23,20 @@ const { m, id } = Astro.props;
 const o = m.options;
 const s = m.state;
 const by = m.counts.by;
-type Chip = { name: string; value: string; label: string; n: number; checked: boolean };
-const chip = (name: string, value: string | number, label: string, n: number, checked: boolean): Chip => ({
+/** `unit` — хвост имени для чтения с экрана («2» → «2 комнаты»): без него имя чекбокса «2 229» читалось как «две тысячи
+ * двести двадцать девять» (ревью сайта r1 perf-a11y P1-3); счётчик — после «, в продаже:» (`IN_SALE`), число — в
+ * .chip__n (его переписывает sheet.ts) */
+type Chip = { name: string; value: string; label: string; n: number; checked: boolean; unit?: string };
+const chip = (name: string, value: string | number, label: string, n: number, checked: boolean, unit?: string): Chip => ({
   name: `${name}[]`,
   value: String(value),
   label,
   n,
   checked,
+  unit,
 });
+const IN_SALE = ', в продаже: ';
+const roomUnit = (r: number) => (r === 0 ? undefined : r === 1 ? ' комната' : ' комнаты');
 const zhkName = (z: ProjectId) => zhkById(z)?.name ?? z;
 const groups: { key: string; title: string; chips: Chip[]; more?: Chip[] }[] = [];
 if (!m.zhk && o.zhk.length > 1)
@@ -49,7 +55,7 @@ groups.push({
   key: 'rooms',
   title: 'Комнаты',
   chips: o.rooms.map((r) =>
-    chip('rooms', r, r === 0 ? 'Студия' : r === 4 ? '4+' : String(r), by.rooms.get(String(r)) ?? 0, s.rooms.includes(r)),
+    chip('rooms', r, r === 0 ? 'Студия' : r === 4 ? '4+' : String(r), by.rooms.get(String(r)) ?? 0, s.rooms.includes(r), roomUnit(r)),
   ),
 });
 const tail: typeof groups = [];
@@ -127,7 +133,8 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
               checked={c.checked}
               aria-disabled={!c.n && !c.checked ? 'true' : undefined}
             />
-            {c.label}
+            {/* имя без пробела перед запятой: подпись и хвост .vh — одним выражением */}
+            {[c.label, <span class="vh">{(c.unit ?? '') + IN_SALE}</span>]}
             <span class="chip__n">{c.n}</span>
           </label>
         ))}
@@ -135,7 +142,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
       {g.key === 'rooms' && o.euro && (
         <label class="flt-switch">
           <input type="checkbox" name="euro" value="1" checked={s.euro} />
-          Только евроформат <span class="chip__n">{k.euro}</span>
+          Только евроформат<span class="vh">{IN_SALE}</span> <span class="chip__n">{k.euro}</span>
         </label>
       )}
     </fieldset>
@@ -218,11 +225,11 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
     <div class="flt-g__chips">
       <label class="chip flt-chip">
         <input class="vh" type="checkbox" name="etazh[]" value="not-first" checked={s.notFirst} />
-        Не первый <span class="chip__n">{k.notFirst}</span>
+        Не первый<span class="vh">{IN_SALE}</span> <span class="chip__n">{k.notFirst}</span>
       </label>
       <label class="chip flt-chip">
         <input class="vh" type="checkbox" name="etazh[]" value="not-last" checked={s.notLast} />
-        Не последний <span class="chip__n">{k.notLast}</span>
+        Не последний<span class="vh">{IN_SALE}</span> <span class="chip__n">{k.notLast}</span>
       </label>
     </div>
   </fieldset>
@@ -242,7 +249,8 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
               checked={c.checked}
               aria-disabled={!c.n && !c.checked ? 'true' : undefined}
             />
-            {c.label}
+            {/* имя без пробела перед запятой: подпись и хвост .vh — одним выражением */}
+            {[c.label, <span class="vh">{(c.unit ?? '') + IN_SALE}</span>]}
             <span class="chip__n">{c.n}</span>
           </label>
         ))}
@@ -264,7 +272,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
                   checked={c.checked}
                   aria-disabled={!c.n && !c.checked ? 'true' : undefined}
                 />
-                {c.label}
+                {[c.label, <span class="vh">{IN_SALE}</span>]}
                 <span class="chip__n">{c.n}</span>
               </label>
             ))}
@@ -280,7 +288,7 @@ const val = (n: number | undefined, f: (x: number) => string) => (n === undefine
       </legend>
       <label class="flt-switch">
         <input type="checkbox" name="status" value="reserved" checked={s.reserved} />
-        Показать забронированные <span class="chip__n">{k.reserved}</span>
+        Показать забронированные<span class="vh">, в брони: </span> <span class="chip__n">{k.reserved}</span>
       </label>
     </fieldset>
   )}

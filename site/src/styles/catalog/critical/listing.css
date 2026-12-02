@@ -38,6 +38,23 @@
     font: 400 var(--fs-body) / var(--lh-body) var(--font-sans);
     text-wrap: pretty;
   }
+  /* < 64em — 1Э М выдачи (20 §20.8.1: H1 от 120, первая карточка — до 576 + 40–80): Dz + Dp T15/T16 — 300 px, и всё
+     остальное hero — по минимуму (ревью сайта r1 mobile P1-5, business 3). Ритм 8 вместо 12; крошки — вплотную к H1:
+     их поле касания 44 заходит под него на 8 px (ссылка остаётся ≥ 32, D102); под шапку — нет (гейт crumbs: в низком
+     окне липкая шапка перекрывала бы верх ссылки); факты — 15/20 */
+  @media (width < 64em) {
+    .cat-hero:not(.cat-hero--text) {
+      gap: var(--space-2);
+      padding-block: 0 var(--space-3);
+    }
+    .cat-hero:not(.cat-hero--text) > nav {
+      margin-block: 0 -8px;
+    }
+    .cat-hero__facts {
+      font-size: 0.9375rem;
+      line-height: 1.25rem;
+    }
+  }
   /* < 600 лид Text hero (T25) — мельче H1 по площади: LCP-узел — h1 (D113), а не лид (ревью r2 spec P2-7) */
   @media (width < 37.5em) {
     .cat-hero--text .cat-hero__lede {
