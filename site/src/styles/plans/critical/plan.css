@@ -2,7 +2,7 @@
    при боксе 328 (кегль — атрибутом группы в единицах плана), --plan-k по контейнеру .plan-box; тонкие линии —
    non-scaling-stroke. Слои «Мебель» (вкл.) и «Размеры» (выкл.) — чекбоксы name="plan-furn" / "plan-dims" внутри
    .plan-box или общей обёртки .plan-view (:has(), 0 JS — 40 §40.7.3). Схема этажа и блока ТХ (<FloorScheme>,
-   plan-fl-*) — plans/floor.css, затухание слоёв и печать — plans/index.css (оба — в catalog.css; D129: ≤ 1 400 Б br). */
+   plan-fl-*) — plans/floor.css, переходы слоёв и печать — plans/index.css (оба — в catalog.css; D129: ≤ 1 400 Б br). */
 /* порядок слоёв каркаса (reset.css) — первой строкой: файл может оказаться на странице раньше Base */
 @layer reset, tokens, base, layout, components, utilities;
 @layer components {
@@ -294,6 +294,18 @@
   }
   :is(.plan-box, .plan-view):has(input[name='plan-dims']:checked) .plan-dims {
     visibility: visible;
+  }
+  /* на экране выключенный слой ещё и прозрачен (затухание 40 M13; переходы — plans/index.css в catalog.css). Прозрачность —
+     здесь, с первой отрисовки: из позднего catalog.css она менялась после отрисовки и запускала переход в 1Э ([motion-1e],
+     интеграция r2) */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .plan-dims,
+    :is(.plan-box, .plan-view):has(input[name='plan-furn']:not(:checked)) .plan-furn {
+      opacity: 0;
+    }
+    :is(.plan-box, .plan-view):has(input[name='plan-dims']:checked) .plan-dims {
+      opacity: 1;
+    }
   }
   .plan-dims path {
     stroke: var(--stone-600);

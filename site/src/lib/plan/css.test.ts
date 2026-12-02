@@ -1,5 +1,6 @@
 // CSS зоны plans: доля инлайна T08 (D129) и слои плана в печати (40 §40.12 п. 9, 30 §30.18; известная запись qa
-// `lot.spec` «печать лота» — `g.plan-dims` с opacity 0). Слои — в настоящем WebKit, как прочие браузерные тесты зоны
+// `lot.spec` «печать лота» — `g.plan-dims` с opacity 0) и в 1Э ([motion-1e]: поздний catalog.css не запускает переходов,
+// интеграция r2). Слои — в настоящем WebKit, как прочие браузерные тесты зоны
 // (e2e печати — Chrome): нет бинаря (`npx playwright install webkit`) — браузерная часть пропущена.
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -45,22 +46,26 @@ describe('D129: plans/critical/plan.css в инлайне T08', () => {
     const idx = built('plans/index.css');
     for (const cls of ['plan-floor', 'plan-fl-c--cur', 'plan-fl-a', 'plan-fl-tb']) expect(idx, cls).toContain(`.${cls}`);
   });
-  it('слои плана выключаются visibility; opacity и переходы — только в index.css под @media screen', () => {
-    expect(crit).not.toMatch(/opacity|transition/);
-    const idx = raw('plans/index.css').replace(/\/\*[\s\S]*?\*\//g, '');
-    const screen = idx.indexOf('@media screen and (prefers-reduced-motion: no-preference)');
+  it('слои плана выключаются visibility; экранная opacity — в критическом под @media screen, переходы — в index.css', () => {
+    const SCREEN = '@media screen and (prefers-reduced-motion: no-preference)';
+    const src = raw('plans/critical/plan.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(src).not.toMatch(/transition/);
+    const screen = src.indexOf(SCREEN);
     expect(screen).toBeGreaterThan(0);
-    for (const m of idx.matchAll(/opacity\s*:/g)) {
-      const before = idx.slice(0, m.index);
-      expect(before.lastIndexOf('@media screen'), `opacity на ${m.index}`).toBe(screen);
-      expect(before.lastIndexOf('@media print')).toBeLessThan(screen);
-    }
+    for (const m of src.matchAll(/opacity\s*:/g)) expect(src.lastIndexOf('@media', m.index), `opacity на ${m.index}`).toBe(screen);
+    // [motion-1e] (интеграция r2): index.css приходит с catalog.css после отрисовки — значений слоёв он не меняет
+    const idx = raw('plans/index.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(idx).not.toMatch(/opacity\s*:|visibility\s*:/);
+    expect(idx.indexOf(SCREEN)).toBeGreaterThan(0);
+    for (const m of idx.matchAll(/transition\s*:/g))
+      expect(idx.lastIndexOf('@media', m.index), `transition на ${m.index}`).toBe(idx.indexOf(SCREEN));
   });
 });
 
 describe.skipIf(!hasWebkit)('слои плана в WebKit: печать без opacity < 1, переключатели (40 §40.12 п. 9, 40 M13)', () => {
   let page: Page;
   let close: () => Promise<void>;
+  let fresh: () => Promise<Page>;
   /** Видимые элементы рисунка с opacity < 1 и состояние слоёв */
   const state = () =>
     page.evaluate(() => {
@@ -85,6 +90,7 @@ describe.skipIf(!hasWebkit)('слои плана в WebKit: печать без 
   beforeAll(async () => {
     const browser = await pw.webkit.launch();
     close = () => browser.close();
+    fresh = () => browser.newPage({ viewport: { width: 800, height: 600 } });
     page = await browser.newPage({ viewport: { width: 800, height: 600 } });
     const css = [
       raw('tokens.css'),
@@ -123,5 +129,38 @@ describe.skipIf(!hasWebkit)('слои плана в WebKit: печать без 
     await set('plan-furn', false);
     expect(await state()).toMatchObject({ faint: [], dims: 'hidden', furn: 'hidden' });
     await set('plan-furn', true);
+  });
+  it('[motion-1e]: index.css (catalog.css) после отрисовки не запускает переходов; затухание — по вводу', async () => {
+    const p = await fresh();
+    try {
+      await p.emulateMedia({ media: 'screen', reducedMotion: 'no-preference' });
+      const svg = renderPlan(readPlan('L03') as PlanFile, { mode: 'inline', level: 1, north: 30 });
+      await p.setContent(
+        `<!doctype html><html lang="ru"><head><title>1Э</title><style>${raw('tokens.css')}\n${raw('plans/critical/plan.css')}</style></head>` +
+          `<body><main><div class="plan-box" style="width:328px"><input type="checkbox" name="plan-furn" checked>` +
+          `<input type="checkbox" name="plan-dims">${svg}</div></main></body></html>`,
+      );
+      const started = () => p.evaluate(() => (window as unknown as { __t: string[] }).__t);
+      await p.evaluate(async () => {
+        const w = window as unknown as { __t: string[] };
+        w.__t = [];
+        addEventListener(
+          'transitionstart',
+          (e) => w.__t.push(`${(e.target as Element).localName}.${(e.target as Element).classList[0]} ${e.propertyName}`),
+          true,
+        );
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      });
+      await p.addStyleTag({ content: raw('plans/index.css').replace(/@import [^;]+;/, '') });
+      await p.waitForTimeout(300);
+      expect(await started()).toEqual([]);
+      await p.evaluate(() => {
+        (document.querySelector('input[name="plan-dims"]') as HTMLInputElement).checked = true;
+      });
+      await p.waitForTimeout(300);
+      expect(await started()).toContain('g.plan-dims opacity');
+    } finally {
+      await p.close();
+    }
   });
 });

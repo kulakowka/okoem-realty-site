@@ -697,3 +697,37 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 | lot | снять метку TODO plans в `lot-page.ts:210`, комментарии «у блока ТХ файла нет» (`LotMedia.astro:4`, `LotPage.astro:43`), тест `lot-page.test.ts:42` |
 
 - accept 2026-11-26 10:46 · `1778530` · verify --zone plans: ❌ красный (dist-report/verify.md) — только чужие гейты шага 2: `lint-styles` 4 (qa, `URL_CSS` D129), `unit` 3 (qa, тесты на живом `pending`); прогон `--keep-going` — в таблице выше
+
+## Фаза 2 · Интеграция r2 (02.12.2026)
+
+> Отчёт: `docs/reviews/integration-r2.md` (строка layout `[motion-1e]` — plans). `main` подтянут (`e8c7e59`), незакоммиченного не было. Ящик plans — без новых писем после 26.11. Коммит зоны — `e561549`.
+
+### Интеграция r2
+
+| № | Пункт | Итог |
+|---|---|---|
+| 1 | layout `[motion-1e]` × 71 — `g transition opacity` в 1Э на T07 sale/presale, T08 free/reserved (ТЗ, СЛ), T08t free/reserved, 11 окон: `catalog.css` (`plans/index.css`) приходит после отрисовки и меняет `opacity` `.plan-dims` 1 → 0 вместе с `transition` | ✅ экранная прозрачность выключенных слоёв (`.plan-dims`; `.plan-furn` при снятой «Мебели») и `opacity: 1` включённых «Размеров» — в `critical/plan.css` под `@media screen and (prefers-reduced-motion: no-preference)`: значение есть с первой отрисовки, поздний `index.css` добавляет только `transition` (значения не меняются — перехода нет). В `index.css` — переходы (`opacity`, `visibility … allow-discrete`, `.plan-lf`) и печать; `opacity`/`visibility` в нём нет. Печать по-прежнему без `opacity < 1`, reduce — без прозрачности. `plan.css` 4 767 → 5 006 Б min, **956 → 1 005 Б br** (D129 ≤ 1 400); `index.css` 965 → 941. `first-screen` на сборке зоны, 8 URL отчёта × 11 окон (+ `header-fit`), 116 проверок: **`[motion-1e]` 0** (было 71); остались 3 `[cta]` T07 320×568 / 375×553 — lot, как в отчёте |
+
+### Решения интеграции r2 (в рамках 10, 20, 30, 40 — ядро не меняют)
+
+1. **Значения слоёв плана — только в критическом CSS** (`visibility` и экранная `opacity`), некритический `index.css` несёт лишь `transition`: файл из `catalog.css` не меняет вычисленных значений после первой отрисовки (40 §40.4 п. 1, `[motion-1e]`). Дополняет решение 1 интеграции r1.
+
+### Проверки интеграции r2
+
+| Проверка | Итог |
+|---|---|
+| `astro check` | ✅ 0 / 0 / 0 (713 файлов) |
+| vitest зоны | ✅ `css.test.ts` 6 (было 5): правило файлов (opacity — только в критическом под `@media screen … no-preference`, переходы — только в `index.css` под ней же) и WebKit «поздний `index.css` не запускает переходов, по вводу — `g.plan-dims opacity`»; контроль на прежнем CSS — ✗ `["g.plan-dims opacity"]`, как гейт. `base.test.ts` прогноз T08 — ✓ |
+| zone-guard · prettier · stylelint | ✅ 3 файла, TODO 0, ждут зону 0 · чисто · чисто |
+| `accept` (`slot.sh`, `caffeinate`), 06:06 | ❌ `unit` 1 — `quiz.test` на устаревшем `src/.generated/catalog.json` worktree (26.11; gitignore — qa, «`unit` до prebuild» в `integration-r2.md`); перегенерирован `client.mjs` (= `main`) — 21 / 21 ✓ |
+| `accept`, 06:15 | ❌ только чужой `budget` 1 — `[frame] L2 core ≈ 2,62 КБ > 2,6` (D107, core — в отчёте r2). Зелёные: `check`, `lint`, `contrast`, `lint-styles`, `lint-content`, `unit` 4 850 / 4 858, `zone-guard`, `contract` src и dist, `build` 843, `templates` 54/54, `html-validate` 843, `seo-assert`, `url-lock`, `feeds-assert`, `link-graph`, `iptc`, `media`, `motion`, `ad-area`; △ `lint-ads` 6, `lint-content` 3 066, `uniqueness` 75 |
+| Инлайн CSS на сборке зоны, Б br | T07 `tz 3e-72m` 8 318, T08 `tz k4-118` / `sl k1-5` 8 414, T08t `sg t2-1` 8 593 (≤ 9 216) |
+
+### Открыто у зоны (не гейт)
+
+- D138: флигель СЛ из `STRUCTURES` (`genplan.ts:570`) в `src/data/genplan/sl.json` — поле `GenplanFile.structures` в `main` уже есть (`types/catalog.ts:850`); отдельным пунктом.
+
+
+- accept 2026-12-02 06:06 · `e561549` · verify --zone plans: ❌ красный (dist-report/verify.md) — чужое: `unit` `quiz.test` на устаревшем `src/.generated/catalog.json` (перегенерирован)
+
+- accept 2026-12-02 06:15 · `e561549` · verify --zone plans: ❌ красный (dist-report/verify.md) — только чужой `budget` 1 (core, `[frame]` L2 D107); `[motion-1e]` на сборке — 0
