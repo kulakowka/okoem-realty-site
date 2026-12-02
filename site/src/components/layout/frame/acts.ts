@@ -69,9 +69,14 @@ export function run(act: string) {
   if (act === 'print') return print();
   const url = location.href.split('#')[0] ?? location.href;
   if (act === 'share' && navigator.share) void navigator.share({ url, title: document.title }).catch(() => {});
+  // без navigator.share — копия и [ВКонтакте] в тосте (20 §20.10.4 «Скопировать ссылку · ВКонтакте»; ревью r1, lot)
   else if (act === 'share' || act === 'copy')
     void navigator.clipboard?.writeText(url).then(
-      () => toast('Ссылка скопирована'),
+      () =>
+        toast(
+          'Ссылка скопирована',
+          act === 'share' ? { href: 'https://vk.com/share.php?url=' + encodeURIComponent(url), label: 'ВКонтакте' } : undefined,
+        ),
       () => toast('Не получилось скопировать ссылку'),
     );
 }
