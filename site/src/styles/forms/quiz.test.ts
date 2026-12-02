@@ -20,7 +20,9 @@ describe('квиз — страничный CSS (D144)', () => {
     expect(src('../catalog/critical/quiz.css')).toMatch(IMPORT);
   });
   it('первая строка — порядок слоёв (импорт страницы может встать в инлайн раньше reset.css)', () => {
-    const css = src('./quiz.css').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+    const css = src('./quiz.css')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .trim();
     expect(css.split('\n')[0]).toBe('@layer reset, tokens, base, layout, components, utilities;');
   });
 });
