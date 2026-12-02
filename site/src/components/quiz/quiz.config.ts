@@ -207,19 +207,3 @@ export function summary(a: QuizAnswers): string[] {
     ...(a.want ?? []).map((w) => t(WANT, w)),
   ].filter((x): x is string => !!x);
 }
-
-/** Query каталога по ответам (50 §50.2): ключи в порядке QUERY_KEYS lib/query.ts — строка URLSearchParams уже
- *  нормализована (тест сверяет с normalize()), сам lib/query.ts острову не нужен */
-export function catalogQuery(a: QuizAnswers, zhk?: string): Record<string, string> {
-  const q: Record<string, string> = {};
-  if (zhk) q.zhk = zhk;
-  if (a.bed && /^[1-4]$/.test(a.bed)) q.bedrooms = a.bed;
-  if (a.budget) {
-    const [min, max] = a.budget;
-    const m = (x: number) => String(Math.round((x / MLN) * 10) / 10);
-    q.price = `${min ? m(min) : ''}-${max === null ? '' : m(max)}`;
-    if (q.price === '-') delete q.price;
-  }
-  if (a.ready && a.ready !== 'any') q.ready = a.ready;
-  return q;
-}

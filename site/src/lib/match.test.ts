@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { company } from '../data/company';
 import { lotsOf, lotView, parking } from './catalog/indexes';
 import { zhkView } from './catalog/indexes';
-import { inCatalog, isVip, kindOf, match, quizProgram, quizTokens, type MatchLot, type ZhkInfo } from './match';
+import { TOL, catalogQuery, inCatalog, isVip, kindOf, match, quizProgram, quizTokens, type MatchLot, type ZhkInfo } from './match';
 import { quizBuckets } from './catalog/indexes';
-import { catalogQuery } from '../components/quiz/quiz.config';
+import { normalize } from './query';
 import type { QuizAnswers } from './storage';
 
 // Каталог клиента в форме MatchLot: те же лоты, что в catalog.<hash>.json (страница есть, sale/built)
@@ -122,8 +122,8 @@ describe('quizProgram и quizTokens (D52)', () => {
   });
 });
 
-describe('inCatalog — [Ещё N в каталоге] по query квиза (ревью r1 spec P2-4)', () => {
-  const q = (a: QuizAnswers, zhk?: string) => catalogQuery(a, zhk);
+describe('catalogQuery и inCatalog — [Ещё N − n в каталоге] (80 §80.10.4)', () => {
+  const q = (a: QuizAnswers, zhk?: string) => catalogQuery(a, LOTS, [], zhk);
   const flat = (l: MatchLot) => l.free && !/^(taunhaus|siti-villa)/.test(l.plan.slice(l.zhk.length + 1));
   it('пустой query — все свободные квартиры (без таунхаусов)', () => {
     expect(inCatalog(LOTS, {})).toBe(LOTS.filter(flat).length);
@@ -137,13 +137,33 @@ describe('inCatalog — [Ещё N в каталоге] по query квиза (р
     expect(inCatalog(LOTS, q({ bed: '4' }))).toBe(LOTS.filter((l) => flat(l) && l.bedrooms >= 4).length);
     expect(inCatalog(LOTS, q({}, 'oy'))).toBe(LOTS.filter((l) => flat(l) && l.zhk === 'oy').length);
   });
-  it('лоты подборки, не попавшие в query (±1 спальня, бюджет × 1,1), «Ещё N» не уменьшают', () => {
-    const a: QuizAnswers = { who: 'couple', bed: '2', budget: buckets[1]!, ready: 'any' };
-    const r = run(a);
-    expect(r.lots.length).toBeGreaterThan(0);
-    expect(inCatalog(r.lots, q(a))).toBeLessThanOrEqual(r.lots.length);
-    expect(inCatalog(r.lots, q(a))).toBe(
-      r.lots.filter((l) => flat(l) && l.bedrooms === 2 && l.price <= buckets[1]![1]! && l.price >= buckets[1]![0]).length,
-    );
+  it('«Сдача в {yyyy}» — сданные и годы ввода не позже yyyy, как readyScore() match()', () => {
+    const y = '2027';
+    const r = q({ ready: y }).ready!.split(',');
+    expect(r).toContain('built');
+    expect(r.every((x) => x === 'built' || x <= y)).toBe(true);
+    expect(inCatalog(LOTS, q({ ready: y }))).toBe(LOTS.filter((l) => flat(l) && (l.built || (l.ready ?? '9') <= `${y}-Q4`)).length);
+  });
+  it('ответы, расширенные до показанных: подборка — в каталоге по ссылке, «из N» = «Найдено N» (ревью сайта r1 functional 9)', () => {
+    let widened = 0;
+    for (const a of SCENARIOS.filter((x) => x.bed !== 'any')) {
+      const r = run(a);
+      const cq = catalogQuery(a, LOTS, r.lots);
+      expect(inCatalog(r.lots, cq)).toBe(r.lots.filter(flat).length);
+      expect(cq.bedrooms?.split(',')).toContain(a.bed);
+      expect(inCatalog(LOTS, cq)).toBeGreaterThanOrEqual(inCatalog(LOTS, q(a)));
+      if (inCatalog(LOTS, cq) > inCatalog(LOTS, q(a))) widened++;
+      // строка ссылки острова = нормализованная (normalize() не переставит и не отбросит)
+      expect(new URLSearchParams(cq).toString().replace(/%2C/g, ',')).toBe(normalize(cq));
+    }
+    expect(widened).toBeGreaterThan(0);
+    // «Пока не знаю» семье — от двух спален (bedScore()), прочим — без спален
+    expect(q({ who: 'family', bed: 'any' }).bedrooms).toBe('2,3,4');
+    expect(q({ who: 'couple', bed: 'any' }).bedrooms).toBeUndefined();
+  });
+  it('чипы ослабления — от допуска при ослаблении (TOL): бюджет +21 %, срок +4 квартала, спальни ±2', () => {
+    expect(TOL.budget).toEqual([1.1, 1.21]);
+    expect(TOL.ready).toEqual([2, 4]);
+    expect(TOL.bed).toEqual([1, 2]);
   });
 });

@@ -4,7 +4,8 @@
 // открывается сразу (отклик в кадре клика) со скелетом формы (класс lead-wait), содержимое — когда чанк придёт; строки
 // #napisat из <template> и чанк часов — так же на кнопке «Написать» (в кадре клика остаётся только showModal), «Сейчас
 // на связи» пишет чанк часов после кадра открытия. Кнопки без JS — снимаем disabled; tel: — копия на десктопе (текст
-// ссылки — чанк links.ts), почта и Telegram — click_messenger; attr — idle.
+// ссылки — чанк links.ts), почта и Telegram — click_messenger; attr — idle. #lead и #napisat < 37.5em — запись истории,
+// «назад» их закрывает (40 M16).
 // Ревью r3 perf P0-2 (доля форм в L2 после склейки с core 945 Б > 819): submit до острова повторяет L1 core — ранний клик
 // по кнопке (и неявная отправка Enter — это тоже click по кнопке) он гасит, будит остров и повторяет клик после define;
 // #podbor будит квиз скрипт <Quiz> на трёх шаблонах с ним; фокус после #lead из шторки — нативный (шторка закрывается
@@ -100,6 +101,34 @@ export function initForms(): void {
     },
     true,
   );
+  // «Назад» закрывает #lead и #napisat < 37.5em (40 M16; ревью сайта r1 mobile P2-3, functional P1-2): запись истории
+  // при открытии, закрытие — back(). «Перезвоните мне» из шторки (napisat → lead) — та же запись: шторка закрыта, когда
+  // #lead уже открыт. toggle не всплывает — ловим на захвате
+  const S = ['lead', 'napisat'];
+  const opened = () => S.some((id) => (document.getElementById(id) as HTMLDialogElement | null)?.open);
+  let hist = false;
+  document.addEventListener(
+    'toggle',
+    (e) => {
+      const d = e.target as HTMLDialogElement;
+      if (!S.includes(d.id)) return;
+      if (d.open) {
+        if (!hist && matchMedia('(width < 37.5em)').matches) {
+          history.pushState({ ...(history.state as object), sheet: d.id }, '');
+          hist = true;
+        }
+      } else if (hist && !opened()) {
+        hist = false;
+        history.back();
+      }
+    },
+    true,
+  );
+  addEventListener('popstate', () => {
+    if (!hist || (history.state as { sheet?: string } | null)?.sheet) return;
+    hist = false;
+    for (const id of S) (document.getElementById(id) as HTMLDialogElement | null)?.close();
+  });
   const ym = () => void metrika().then((m) => m.loadMetrika(PUBLIC_YM_ID!));
   if (PUBLIC_YM_ID) document.addEventListener('consent', (e) => (e as CustomEvent<{ analytics: boolean }>).detail.analytics && ym());
   (window.requestIdleCallback ?? setTimeout)(() => {

@@ -1,7 +1,7 @@
 ---
 // Тело <LeadForm> (80 §80.2.1, §80.4, §80.7, 70 §70.10, §70.14.6): <form method="post" novalidate data-place> → H2 →
 // чип контекста → поля → согласия → honeypot → кнопка, подпись, Политика, демо-строка → <details> показа → строка
-// статуса → <template> успеха. Без JS кнопка disabled (`data-nojs-off`, снимает frame), рядом — <noscript> с tel: и
+// статуса → <template> успеха. Без JS кнопка disabled (`data-nojs-off`, снимает frame), под ней — <noscript> с tel: и
 // MAX (текст D135 — без «JavaScript», 70 §70.9). Скрытые поля: `lead` — «{form} {segment} {provider}» (провайдер — PUBLIC_FORM_PROVIDER: остров не тянет
 // astro:env), `ctx` — JSON LeadContext (open.ts сливает в него data-ctx кнопки). Варианты по контексту (зал, VIP,
 // prices): тексты всех — в разметке (.lead__d — базовый, .lead__v--{вариант}), видимый выбирает CSS по классу формы
@@ -441,6 +441,13 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
         )}
       </button>
     </div>
+    {/* без JS — сразу под неактивной кнопкой, а не после деталей показа вне первого экрана (ревью сайта r1 functional 8) */}
+    <noscript>
+      <p class="lead__nojs">
+        {tp('Чтобы отправить форму, включите в браузере выполнение скриптов или позвоните:')}{' '}
+        <a href={telHref(company.phone)}>{phoneText(company.phone)}</a>. <a href={max}>Написать в MAX</a>
+      </p>
+    </noscript>
     {waitStart && t.after ? (
       <p class="lead__note">
         <span data-before={waitStart}>{tp(t.note)}</span>
@@ -465,12 +472,6 @@ const hoursLine = `${hoursText(company.hours)} по Москве`;
     {lot && intent !== 'book' && <Disclaimer kind="zhk" queue={lot.queue.id} />}
   </div>
   {form === 'viewing' && <ViewingDetails id={p} zhk={ctx.zhk} />}
-  <noscript>
-    <p class="lead__nojs">
-      {tp('Чтобы отправить форму, включите в браузере выполнение скриптов или позвоните:')}{' '}
-      <a href={telHref(company.phone)}>{phoneText(company.phone)}</a>. <a href={max}>Написать в MAX</a>
-    </p>
-  </noscript>
   <template class="lead__fail">
     <div class="status status--err">
       <Icon name="triangle-alert" />

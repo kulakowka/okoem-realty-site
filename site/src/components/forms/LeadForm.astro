@@ -40,15 +40,16 @@ const segs = segments?.length && segments.includes(form) ? segments : undefined;
           </Fragment>
         ))}
       </p>
-      <fieldset class="seg lead__seg">
-        <legend class="vh">Что нужно</legend>
+      {/* группа — <div role="radiogroup">, как у прочих .seg: grid на <fieldset> в Chromium не тянет анонимный бокс до
+           min-block-size — пункты 20 px в рамке 48 (ревью сайта r1 desktop 1, mobile P1-2) */}
+      <div class="seg lead__seg" role="radiogroup" aria-label="Что нужно">
         {segs.map((s) => (
           <label>
             <input class="vh" type="radio" name="seg" value={s} checked={s === form} />
             {SEGS[s]?.[0]}
           </label>
         ))}
-      </fieldset>
+      </div>
     </div>
   )}
   <LeadFormBody form={form} place={place} mode={mode} context={context} heading={heading} headingTag={headingTag} p={p} />

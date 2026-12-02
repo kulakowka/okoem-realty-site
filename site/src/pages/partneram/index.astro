@@ -14,7 +14,7 @@ import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
 import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { t27Meta } from '~/components/forms/page-meta';
-import Badge from '~/components/ui/Badge.astro';
+import StageBadge from '~/components/zhk/StageBadge.astro';
 import Img from '~/components/ui/Img.astro';
 import { OFFICE_IMG } from '~/components/forms/office-img';
 import { company, ZHK } from '~/components/layout/chrome-data';
@@ -29,15 +29,9 @@ const { commissionPct, fixDays, fixAfterViewingDays } = company.partner;
 const fee = ZHK.map((z) => ({ z, pct: commissionPct[z.id] })).filter((x) => x.pct);
 const maxPct = Math.max(...fee.map((x) => x.pct![1]));
 const pct = ([a, b]: readonly [number, number]) => `${formatNumber(a)}–${formatNumber(b)} %`;
-// Стадия ЖК: у presale — две версии бейджа по старту продаж (D83: data-before / data-after + <html data-start>)
-const stages = (z: (typeof ZHK)[number]) => {
-  const s = stage(z);
-  if (!s.date) return [{ ...s, before: undefined, after: undefined }];
-  return [
-    { ...s, before: s.date, after: undefined },
-    { ...stage({ ...z, saleState: 'sale' }), before: undefined, after: s.date },
-  ];
-};
+// Стадия ЖК — бейдж complex (D83: до старта «Старт продаж · {date}», со старта — «Продажи 1-й очереди открыты»; дата —
+// в Base dates.start). Было: версия after — stage() с sale, а у sale в 30 дней после старта тот же «Старт продаж»
+// (ревью сайта r1 business 1)
 const starts = [...new Set(ZHK.flatMap((z) => (stage(z).date ? [stage(z).date!] : [])))];
 const { m, h1, jsonld } = t27Meta(
   Astro.url.pathname,
@@ -110,13 +104,7 @@ const facts = [
                 <th scope="row">
                   <div class="contact-fee__zhk">
                     <a href={url.zhk(z)}>«{z.name}»</a>
-                    {stages(z).map((b) => (
-                      <span data-before={b.before} data-after={b.after}>
-                        <Badge kind={b.kind} icon={b.icon}>
-                          {b.text}
-                        </Badge>
-                      </span>
-                    ))}
+                    <StageBadge view={stage(z)} dated />
                   </div>
                 </th>
                 <td class="num contact-fee__pct">{pct(p!)}</td>

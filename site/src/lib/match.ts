@@ -56,15 +56,22 @@ export const kindOf = (l: Pick<MatchLot, 'plan' | 'zhk' | 'features'>): 'premium
 /** «2027-Q4» → номер квартала */
 const qn = (q: string) => Number(q.slice(0, 4)) * 4 + Number(q.slice(-1)) - 1;
 
-/** Ввод: built → сдан; {yyyy} → не позже IV кв. года (+ запас кварталов); any — всё */
-function readyScore(l: MatchLot, ready: string | undefined, extra: number): number {
+/**
+ * Допуски подбора (80 §80.10.3): [обычный, при ослаблении] — цена до k × max, ввод до + кварталов после IV кв. года
+ * ответа, спальни ±. Подписи чипов ослабления (result.ts) — от значения при ослаблении: «Бюджет +21 %», а не «+10 %»
+ * при k = 1,21 (ревью сайта r1 business 5)
+ */
+export const TOL = { budget: [1.1, 1.21], ready: [2, 4], bed: [1, 2] } as const;
+
+/** Ввод: built → сдан; {yyyy} → не позже IV кв. года (+ до q кварталов — 0,5); any — всё */
+function readyScore(l: MatchLot, ready: string | undefined, q: number): number {
   if (!ready || ready === 'any') return 1;
   if (ready === 'built') return l.built ? 1 : 0;
   if (l.built) return 1;
   if (!l.ready) return 0;
   const lim = Number(ready) * 4 + 3;
   const d = qn(l.ready) - lim;
-  return d <= 0 ? 1 : d <= 2 + extra ? 0.5 : 0;
+  return d <= 0 ? 1 : d <= q ? 0.5 : 0;
 }
 
 function bedScore(l: MatchLot, a: QuizAnswers, tol: number): number {
@@ -112,21 +119,23 @@ export const isVip = (i: Pick<MatchInput, 'answers' | 'vipFrom' | 'zhk' | 'conte
 
 const STEPS: Relax[] = ['budget', 'ready', 'bed', 'want'];
 
-/** Подбор: ≤ 6 лотов, ослабление при < 3 (бюджет × 1,1 → срок + 2 кв. → спальни ± 2 → без «Что важно») */
+/** Подбор: ≤ 6 лотов, ослабление при < 3 (бюджет × 1,21 → срок + 4 кв. → спальни ± 2 → без «Что важно»; TOL) */
 export function match<L extends MatchLot>(i: MatchInput<L>): MatchResult<L> {
   const vip = isVip(i);
   const budget = i.answers.budget ?? [0, null];
   const run = (relaxed: Relax[]) => {
     const r = new Set(relaxed);
-    const k = r.has('budget') ? 1.21 : 1.1;
-    const tol = r.has('bed') ? 2 : 1;
+    const t = (x: keyof typeof TOL): number => TOL[x][r.has(x) ? 1 : 0];
+    const k = t('budget');
+    const tol = t('bed');
+    const rq = t('ready');
     const want = r.has('want') ? [] : (i.answers.want ?? []);
     const scored: { l: L; s: number }[] = [];
     for (const l of i.lots) {
       if (!l.free) continue;
       const B = budgetScore(l.price, budget, k);
       const R = bedScore(l, i.answers, tol);
-      const D = readyScore(l, i.answers.ready, r.has('ready') ? 2 : 0);
+      const D = readyScore(l, i.answers.ready, rq);
       if (B < 0 || R === 0 || D === 0) continue;
       const F = wantScore(l, want, i.zhk[l.zhk]);
       const Z = i.context ? (l.zhk === i.context ? 1 : 0.5) : 0.5;
@@ -164,9 +173,38 @@ export function match<L extends MatchLot>(i: MatchInput<L>): MatchResult<L> {
 const TOWNHOUSE = /^(taunhaus|siti-villa)/;
 
 /**
+ * Query каталога для [Ещё N в каталоге] (80 §80.10.4; ревью сайта r1 functional 9): ответы — ЖК контекста, спальни,
+ * бюджет, срок («Сдача в {yyyy}» — сданные и годы ввода до yyyy, как считает match()), расширенные до показанных лотов
+ * (±1 спальня, бюджет × 1,1, ввод + 2 кв.). Каталог по ссылке содержит всю подборку: «Подобрали n из N», «Ещё N − n» и
+ * «Найдено N» каталога — одна выборка. Ключи — в порядке QUERY_KEYS lib/query.ts, списки — по возрастанию (normalize())
+ */
+export function catalogQuery(a: QuizAnswers, lots: readonly MatchLot[], shown: readonly MatchLot[], zhk?: string): Record<string, string> {
+  const q: Record<string, string> = {};
+  if (zhk) q.zhk = zhk;
+  // спальни ответа («Пока не знаю» семье — от двух, как bedScore())
+  const beds = /^[1-4]$/.test(a.bed ?? '') ? [Number(a.bed)] : a.bed === 'any' && a.who === 'family' ? [2, 3, 4] : null;
+  if (beds) q.bedrooms = [...new Set([...beds, ...shown.map((l) => Math.min(l.bedrooms, 4))])].sort().join(',');
+  if (a.budget) {
+    const [min, max] = a.budget;
+    const ps = shown.map((l) => l.price);
+    // млн с шагом 0,1 (шаг цены каталога): нижняя граница — вниз, верхняя — вверх
+    const m = (x: number, up?: boolean) => String((up ? Math.ceil : Math.floor)(Math.round(x / 1e3) / 100) / 10);
+    q.price = `${min ? m(Math.min(min, ...ps)) : ''}-${max === null ? '' : m(Math.max(max, ...ps), true)}`;
+    if (q.price === '-') delete q.price;
+  }
+  if (a.ready && a.ready !== 'any') {
+    const key = (l: MatchLot) => (l.built ? 'built' : (l.ready ?? '').slice(0, 4));
+    const r = new Set(['built', ...shown.map(key)]);
+    if (a.ready !== 'built') for (const l of lots) if (l.ready && !l.built && key(l) <= a.ready) r.add(key(l));
+    q.ready = [...r].sort().join(',');
+  }
+  return q;
+}
+
+/**
  * Сколько квартир покажет каталог по query квиза (catalogQuery(): zhk, bedrooms, price, ready) — как выдача по
  * умолчанию: свободные, квартиры (не таунхаусы), спальни «4» — 4 и больше, цена в млн включительно, срок — «built»
- * или год ввода. Для [Ещё N в каталоге] (80 §80.10.4): N не обещает лотов, которых по ссылке не будет
+ * или год ввода
  */
 export function inCatalog(lots: readonly MatchLot[], q: Readonly<Record<string, string>>): number {
   const [lo = '', hi = ''] = (q.price ?? '').split('-');

@@ -3,7 +3,7 @@
 // P0-1: открытие квиза — только остров). Только модули, которых нет в самом острове (match, lots, слоты карточки):
 // тексты шагов и хранилище остров передаёт аргументами — у чанка нет общих с островом зависимостей (обёртку
 // __vitePreload с __vite__mapDeps плагин core пока не снимает). Ссылки на лот — шаблоны SSR (card.ts), без routes.
-import { inCatalog, match, quizProgram, quizTokens, wantHits, type MatchResult, type ZhkInfo } from '~/lib/match';
+import { TOL, catalogQuery, inCatalog, match, quizProgram, quizTokens, wantHits, type MatchResult, type ZhkInfo } from '~/lib/match';
 import { cardSlots, type CardSlots, type LotHrefs } from './card';
 import { pluralForm } from '~/lib/plural';
 import type { QuizAnswers, QuizState } from '~/lib/storage';
@@ -23,9 +23,8 @@ export interface RenderIn {
   vip: number;
   /** ЖК контекста (QuizCard) */
   context?: string;
-  /** Подписи ответов (summary()) и query каталога без «?» */
+  /** Подписи ответов (summary()) */
   answers: string[];
-  query: string;
   /** Адрес каталога, шаблоны ссылок на лот и старт продаж ВЛ (SSR) */
   cat: string;
   hrefs: LotHrefs;
@@ -53,7 +52,13 @@ const RT = {
   more: 'Ещё {n} в каталоге',
   open: 'Открыть каталог',
 } as const;
-const RELAX = { budget: 'Бюджет +10 %', ready: 'Срок сдачи +2 квартала', bed: 'Спальни ±2', want: 'Без «Что важно»' } as const;
+/** Чипы ослабления — допуск при ослаблении от ответа (TOL match.ts): «+21 %», а не «+10 %» (ревью сайта r1 business 5) */
+const RELAX = {
+  budget: `Бюджет +${Math.round((TOL.budget[1] - 1) * 100)} %`,
+  ready: `Срок сдачи +${TOL.ready[1]} квартала`,
+  bed: `Спальни ±${TOL.bed[1]}`,
+  want: 'Без «Что важно»',
+} as const;
 /** Бейджи совпадений «Что важно» (≤ 3 на карточке) */
 const HIT: Readonly<Record<string, string>> = {
   water: 'Вид на воду',
@@ -108,8 +113,14 @@ export function render(o: RenderIn): RenderOut {
   const root = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const n = r.lots.length;
+  // N «Подобрали n из N» — выборка ссылки [Ещё N − n в каталоге]: query — ответы, расширенные до показанных лотов,
+  // «Найдено» каталога = N (+ показанные вне query — таунхаус при «Пока не знаю», лот другого ЖК при контексте). У
+  // «Пентхаус, дом на крыше или таунхаус» признака в query нет — N пула match(), ссылка без числа (ревью сайта r1
+  // functional 9: было «6 из 13» → «Ещё 4» → «Найдено 6»)
+  const q = catalogQuery(a, o.d.lots, r.lots, o.context);
+  const N = a.bed === 'premium' ? r.count : inCatalog(o.d.lots, q) + n - inCatalog(r.lots, q);
   $('.quiz-res__h').textContent = n
-    ? sub(n < r.count ? RT.found : RT.foundAll, { n: plural(n, ['квартиру', 'квартиры', 'квартир']), N: r.count })
+    ? sub(n < N ? RT.found : RT.foundAll, { n: plural(n, ['квартиру', 'квартиры', 'квартир']), N })
     : RT.none;
   $('.quiz-res__ans span').textContent = o.answers.join(' · ');
   if (r.relaxed.length) {
@@ -186,19 +197,17 @@ export function render(o: RenderIn): RenderOut {
       $('.quiz-res__send').classList.replace('btn--primary', 'btn--secondary');
     } else drop('.quiz-res__vip');
   }
-  // [Ещё N в каталоге]: N — сколько ещё квартир покажет каталог по тому же query (ревью r1 spec P2-4: не пул match(),
-  // который шире — ±1 спальня, бюджет ×1,1); href без query ([param-href], 80 §80.10.4) — query остров добавит по клику.
-  // Только когда query описывает подбор: у «Пентхаус, дом на крыше или таунхаус» признака в query нет — каталог показал
-  // бы обычные квартиры, поэтому там «Открыть каталог» без N; при 0 лотов ссылки нет — только [Перезвоните мне] (ревью
-  // r3 spec P2-5)
+  // [Ещё N − n в каталоге]: href без query ([param-href], 80 §80.10.4) — query остров добавит по клику. У «Пентхаус, дом
+  // на крыше или таунхаус» — «Открыть каталог» без N; при 0 лотов ссылки нет — только [Перезвоните мне] (ревью r3 spec
+  // P2-5)
   const cat = $<HTMLAnchorElement>('.quiz-res__cat');
   cat.href = o.cat;
-  const q = Object.fromEntries(new URLSearchParams(o.query));
-  const more = n && a.bed !== 'premium' ? inCatalog(o.d.lots, q) - inCatalog(r.lots, q) : 0;
+  const more = n && a.bed !== 'premium' ? N - n : 0;
+  const query = new URLSearchParams(q).toString().replace(/%2C/g, ',');
   if (!n) cat.remove();
   else if (more > 0) {
     cat.textContent = sub(RT.more, { n: more });
-    if (o.query) cat.dataset.json = JSON.stringify(o.query);
+    if (query) cat.dataset.json = JSON.stringify(query);
   } else cat.textContent = RT.open;
   if (r.vip) root.classList.add('quiz-res--vip');
   const vl = root.querySelector('.quiz-res__vl');

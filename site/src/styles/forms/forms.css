@@ -1,7 +1,8 @@
 /* <LeadForm>, #lead, B14 (80 §80.2–80.8, 30 §30.7.2, 40 §40.7.6). Поля и выбор — кит core (.field, .check, .seg,
    .fold, .status): здесь только раскладка форм зоны (префикс lead), без классов чужих зон — через структуру.
    Первый экран диалога показа (D86 п. 3, first-screen): кнопка видна на 360×640 и 375×553 с чипом лота —
-   поэтому шаги 12–16, согласия 14/20 и «Текст согласия ↗» в той же строке, «другая страна» — в строке лейбла
+   поэтому шаги 12–16, согласия 14/20 и «Текст согласия ↗» в той же строке (на касании — своей, цель 44; кнопка
+   #lead — липкая полоса), «другая страна» — в строке лейбла
    телефона, код страны — в строке с номером. */
 @layer components {
   .lead {
@@ -156,8 +157,11 @@
       display: none;
     }
   }
+  /* цель 44 — сама summary (поля 12 по высоте, отрицательные поля — место в строке лейбла то же; axe target-size меряет
+     бокс, не ::before — ревью сайта r1 mobile P2-4, perf-a11y 3) */
   .lead__cc > summary {
-    position: relative;
+    margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
+    padding: var(--space-3) var(--space-2);
     color: var(--color-link);
     text-decoration: underline 1px;
     text-underline-offset: 0.2em;
@@ -166,11 +170,6 @@
   }
   .lead__cc > summary::-webkit-details-marker {
     display: none;
-  }
-  .lead__cc > summary::before {
-    content: '';
-    position: absolute;
-    inset: -12px -8px;
   }
 
   /* Согласия 14/20: чекбокс 24 слева, текст строкой, «· Текст согласия ↗» — в той же строке, что конец текста (вне
@@ -210,6 +209,22 @@
     content: '';
     position: absolute;
     inset: -4px;
+  }
+  /* касание (70 §70.10.3 «вне <label>, цель 44»; ревью сайта r1 mobile P2-4): «Текст согласия ↗» — своей строкой под
+     текстом согласия, цель 44 не задевает <label> — промах не открывает вкладку вместо галочки; «·» не виден */
+  @media (pointer: coarse) {
+    .lead__doc {
+      display: block;
+      font-size: 0;
+    }
+    .lead__doc > a {
+      display: inline-block;
+      padding-block: var(--space-3);
+      font-size: var(--fs-sm);
+    }
+    .lead__doc > a::before {
+      inset-block: 0;
+    }
   }
   :is(.lead__doc, .lead__policy) svg {
     display: inline-block;
@@ -656,7 +671,11 @@
     inline-size: 16px;
     block-size: 16px;
   }
+  /* цель ≥ 44 (D102 ≥ 24, axe target-size; ревью сайта r1 perf-a11y 3): поля по высоте, отрицательные — строка та же */
   .lead-final__tel {
+    display: inline-block;
+    margin-block: -9px;
+    padding-block: 9px;
     color: inherit;
     font: 500 var(--fs-lead) / var(--lh-lead) var(--font-sans);
     font-variant-numeric: tabular-nums;
