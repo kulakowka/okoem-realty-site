@@ -24,6 +24,8 @@ import {
   UNIT_GENERATED,
   unitIssues,
   unknownIds,
+  reportName,
+  sampleUrls,
   zoneUrls,
 } from './verify-lib.mjs';
 
@@ -149,6 +151,32 @@ describe('qa/verify-lib: оркестровка verify (ревью qa r1)', () =
     expect(risk.sampled).toEqual(['T08: 4 из 9 + риск 1']);
     expect(risk.urls).toContain('/kv/09/');
     expect(risk.urls).not.toContain('/novosti/a/');
+  });
+  it('ревью r1 mobile P2-11: WebKit 320 — выборка по шаблонам (эталоны, до cap на шаблон, риск), URL без шаблона — все', () => {
+    const tOf = (u: string) => (u.startsWith('/kv/') ? 'T08' : u.startsWith('/zhk/') ? 'T07' : u === '/x/' ? null : 'T27');
+    const lots = Array.from({ length: 10 }, (_, i) => `/kv/${String(i).padStart(2, '0')}/`);
+    const urls = ['/', '/404.html', '/x/', '/zhk/tz/planirovki/a/', '/zhk/tz/planirovki/c/', ...lots];
+    const tpl = [...list, { key: 'T08', t: 'T08', url: '/kv/03/', variant: 'free', lcp: 'h1' }];
+    const r = sampleUrls(urls, tpl, tOf, 4, ['/kv/09/', '/kv/00/', '/nope/']);
+    // эталон /kv/03/ — всегда (вне счёта шаблона), 9 прочих лотов — 4 равномерно + риск /kv/09/; /nope/ нет в списке
+    expect(r.sampled).toEqual(['T08: 4 из 9 + риск 1']);
+    expect(r.urls).toEqual([
+      '/',
+      '/404.html',
+      '/kv/00/',
+      '/kv/02/',
+      '/kv/03/',
+      '/kv/05/',
+      '/kv/07/',
+      '/kv/09/',
+      '/x/',
+      '/zhk/tz/planirovki/a/',
+      '/zhk/tz/planirovki/c/',
+    ]);
+  });
+  it('интеграция r3: --only пишет verify-only.{json,md}, полный и --zone — verify.{json,md}', () => {
+    expect(reportName(['inp'])).toBe('verify-only');
+    expect(reportName([])).toBe('verify');
   });
   it('r1 P1-10: unit — код ≠ 0 без упавших в JSON, skip/todo в файлах qa — ошибки', () => {
     const j = (assertions: { status: string; fullName: string }[], name = '/s/scripts/qa/a.test.ts') => ({

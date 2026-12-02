@@ -3,6 +3,7 @@
 // сегмент сверяется со списком своего каталога (без realpath: симлинки сборки, /tmp → /private/tmp — не помеха).
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
+import picomatch from 'picomatch';
 
 /** Путь внутри root существует с тем же регистром каждого сегмента */
 export function existsExact(root, rel) {
@@ -53,6 +54,53 @@ export function resolveFile(dist, urlPath) {
   // файл со слэшем на конце (`/404.html/`) — Firebase отдаёт 404, statSync дал бы ENOTDIR
   if (urlPath.endsWith('/')) return { status: 404 };
   return { status: 200, file: p.replace(/[\\/]+$/, '') };
+}
+
+/**
+ * Редиректы Firebase Hosting (`hosting().redirects`) — раньше файлов, как в проде (порядок Firebase: редиректы → файлы;
+ * ревью r1 seo P2-7: `/index.html` → `/`). `regex` — RE2 с `(?P<имя>…)`; `source` — глоб, сегмент `:имя` (`:имя*` —
+ * хвост) — захват; в `destination` `:имя` подставляется. Первое совпадение; query сохраняет вызывающий.
+ * @param {{ source?: string, regex?: string, destination: string, type?: number }[]} rules
+ * @returns {(urlPath: string) => { status: 301 | 302, location: string } | null}
+ */
+export function redirector(rules) {
+  const esc = (/** @type {string} */ t) => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+  const list = rules.map((r) => {
+    /** @type {(p: string) => Record<string, string> | null} */
+    let match;
+    if (r.regex) {
+      const re = new RegExp(r.regex.replace(/\(\?P</g, '(?<'));
+      match = (p) => {
+        const m = re.exec(p);
+        return m ? { ...m.groups } : null;
+      };
+    } else if (/(^|\/):\w/.test(r.source ?? '')) {
+      const src = /** @type {string} */ (r.source)
+        .split('/')
+        .map((seg) => {
+          const c = /^:(\w+)(\*)?$/.exec(seg);
+          if (c) return c[2] ? `(?<${c[1]}>.*)` : `(?<${c[1]}>[^/]+)`;
+          return seg === '**' ? '.*' : esc(seg).replace(/\*/g, '[^/]*');
+        })
+        .join('/');
+      const re = new RegExp(`^${src}$`);
+      match = (p) => {
+        const m = re.exec(p);
+        return m ? { ...m.groups } : null;
+      };
+    } else {
+      const is = picomatch(r.source ?? '', { dot: true });
+      match = (p) => (is(p) ? {} : null);
+    }
+    return { match, to: r.destination, status: /** @type {301 | 302} */ (r.type === 302 ? 302 : 301) };
+  });
+  return (urlPath) => {
+    for (const r of list) {
+      const g = r.match(urlPath);
+      if (g) return { status: r.status, location: r.to.replace(/:(\w+)\*?/g, (all, k) => g[k] ?? all) };
+    }
+    return null;
+  };
 }
 
 /**

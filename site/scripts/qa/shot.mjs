@@ -1,20 +1,19 @@
 #!/usr/bin/env node
 // Скриншот-матрица (SPEC §6.7; порт qa/shot.mjs «Сажени» 🔧): эталоны × ширины, полные страницы. usage:
-//   node scripts/qa/shot.mjs <base> <outdir> [--widths 360,390,1024,1440] [--viewport] [--selector css] [T01 T08:free /url …]
+//   node scripts/qa/shot.mjs <base> <outdir> [--widths 360,390,1024,1440] [--viewport] [--selector css] [--engine webkit]
+//                            [T01 T08:free /url …]
 //   · без аргументов — все эталоны templates.json; страница с 404 (pending) — пропуск;
-//   · --viewport — только первый экран; --selector — снимок элемента;
+//   · --viewport — только первый экран; --selector — снимок элемента (verify shots: B14 на T01 — ревью r1 mobile P2-11,
+//     сегмент «Показ · Звонок · Ипотека» в Chromium); --engine webkit — WebKit, телефон как iPhone 15 Pro, файл -webkit;
 //   · --forced — forced-colors: active + тёмная схема (ревью plans r1 design: стены и плашки планов, генплана, локации);
 //   · страница целиком — без фиксированных слоев (бар, cookie, превью впечатались бы посреди страницы — ревью qa r2
 //     P2-23) плюс отдельный кадр первого экрана как есть (<key>@<w>-1e.png);
 //   · вывод: <outdir>/<key>@<w>.png (+ -1e.png) + <outdir>/shots.json (вход qa/sheet.mjs).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createRequire } from 'node:module';
 import { FIXTURES, isFixture } from '../../e2e/fixture-data.ts';
+import { context, engineOf, launch } from './cli.mjs';
 import { loadTemplates, selectTemplates } from './templates.mjs';
-
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 
 const argv = process.argv.slice(2);
 const opt = (name, def) => {
@@ -29,6 +28,7 @@ const widths = opt('--widths', '360,390,1024,1440').split(',').map(Number);
 const selector = opt('--selector');
 const viewportOnly = flag('--viewport');
 const forced = flag('--forced');
+const engine = engineOf(opt('--engine'));
 const [base, out = 'dist-report/shots', ...rest] = argv;
 if (!base) {
   console.error('usage: node scripts/qa/shot.mjs <base> <outdir> [--widths …] [--viewport] [--selector css] [T01 /url …]');
@@ -44,19 +44,12 @@ const items = rest.length
 const heightOf = (w) => (w < 390 ? 800 : w < 768 ? 844 : 900);
 
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const browser = await launch(engine);
 const shots = [];
 try {
   for (const w of widths) {
-    const mobile = w < 768;
-    const ctx = await browser.newContext({
-      viewport: { width: w, height: heightOf(w) },
-      locale: 'ru-RU',
-      timezoneId: 'Europe/Moscow',
-      ignoreHTTPSErrors: true,
-      deviceScaleFactor: 1,
-      isMobile: mobile,
-      hasTouch: mobile,
+    // < 768 — телефон (isMobile, touch; WebKit — UA и DPR iPhone 15 Pro), DPR 1 у Chromium (qa/cli.mjs context)
+    const ctx = await context(browser, w, heightOf(w), {
       // стиль снимка (content-visibility ниже) инлайном — CSP страниц его режет (просьба catalog r2 design)
       bypassCSP: true,
       ...(forced ? { forcedColors: /** @type {const} */ ('active'), colorScheme: /** @type {const} */ ('dark') } : {}),
@@ -89,15 +82,28 @@ try {
         scrollTo(0, 0);
       });
       await page.waitForTimeout(300);
-      const stem = `${it.key.replace(/[:/]/g, '-')}@${w}${forced ? '-forced' : ''}`;
+      const stem = `${it.key.replace(/[:/]/g, '-')}@${w}${forced ? '-forced' : ''}${engine === 'webkit' ? '-webkit' : ''}`;
       const file = `${stem}.png`;
       let first = null;
-      if (selector)
-        await page
-          .locator(selector)
-          .first()
-          .screenshot({ path: join(out, file) });
-      else if (viewportOnly) await page.screenshot({ path: join(out, file) });
+      if (selector) {
+        const el = page.locator(selector).first();
+        if (!(await el.count())) {
+          shots.push({ key: it.key, url: it.url, w, status: 'нет элемента', file: null });
+          console.log(`– ${w} ${it.key} ${it.url}  нет ${selector} — пропуск`);
+          await page.close();
+          continue;
+        }
+        // блок без фиксированных и липких слоёв вне него (бар над формой B14 — ревью r1 mobile P2-1; шапка sticky
+        // в WebKit ложилась на верх блока) и без отложенной отрисовки
+        await page.evaluate((sel) => {
+          const own = document.querySelector(sel);
+          for (const x of document.querySelectorAll('body *'))
+            if (/^(fixed|sticky)$/.test(getComputedStyle(x).position) && !own?.contains(x) && !x.contains(own))
+              /** @type {HTMLElement} */ (x).style.setProperty('visibility', 'hidden', 'important');
+        }, selector);
+        await page.addStyleTag({ content: '*{content-visibility:visible!important}' });
+        await el.screenshot({ path: join(out, file) });
+      } else if (viewportOnly) await page.screenshot({ path: join(out, file) });
       else {
         // 1Э — как видит человек (шапка, бар, cookie); затем страница целиком без фиксированных слоёв
         first = `${stem}-1e.png`;

@@ -139,6 +139,51 @@ export function zoneUrls(urls, zone, zones, templates, templateOf, cap = 60, ris
 }
 
 /**
+ * Выборка URL по шаблонам для прогона WebKit (overflow 320, ревью r1 mobile P2-11): дефекты движка — в CSS шаблона,
+ * а не в данных страницы, — все URL эталонов, до cap URL каждого шаблона routes.ts (равномерно по сортировке) и risk
+ * (лоты риска раскладки), если они в списке; URL без шаблона — все
+ * @param {readonly string[]} urls
+ * @param {Template[]} templates
+ * @param {(url: string) => string | null} templateOf
+ * @param {number} [cap]
+ * @param {readonly string[]} [risk]
+ * @returns {{ urls: string[], sampled: string[] }} sampled — «T08: 12 из 717 + риск 3»
+ */
+export function sampleUrls(urls, templates, templateOf, cap = 12, risk = []) {
+  const pinned = new Set(templates.map((e) => e.url));
+  const all = new Set(urls);
+  const out = new Set();
+  /** @type {Map<string, string[]>} */
+  const byT = new Map();
+  for (const u of urls) {
+    const t = pinned.has(u) ? null : templateOf(u);
+    if (!t) out.add(u);
+    else byT.set(t, [...(byT.get(t) ?? []), u]);
+  }
+  const sampled = [];
+  for (const [t, list] of byT) {
+    const sorted = [...list].sort();
+    if (sorted.length <= cap) {
+      sorted.forEach((u) => out.add(u));
+      continue;
+    }
+    for (let i = 0; i < cap; i++) out.add(sorted[Math.floor((i * sorted.length) / cap)]);
+    const mine = new Set(sorted);
+    const extra = risk.filter((u) => all.has(u) && mine.has(u) && !out.has(u));
+    extra.forEach((u) => out.add(u));
+    sampled.push(`${t}: ${cap} из ${sorted.length}${extra.length ? ` + риск ${extra.length}` : ''}`);
+  }
+  return { urls: [...out].sort(), sampled };
+}
+
+/**
+ * Имя отчёта verify в dist-report: `--only` пишет `verify-only.{json,md}` — перезапуск гейтов не затирает отчёт полного
+ * прогона (интеграция r3: затёрт отчёт прогона № 1, пришлось гнать второй, 2 ч 20 мин)
+ * @param {readonly string[]} only
+ */
+export const reportName = (only) => (only.length ? 'verify-only' : 'verify');
+
+/**
  * Сдан ли шаблон цели ссылки: эталон с этим URL — по нему; иначе шаблон ждёт, пока pending хоть один его вариант (T27)
  * @param {Template[]} templates
  */

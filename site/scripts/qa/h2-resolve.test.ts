@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decodePath, existsExact, parseRange, resolveFile } from './h2-resolve.mjs';
+import { decodePath, existsExact, parseRange, redirector, resolveFile } from './h2-resolve.mjs';
 
 function dist() {
   const d = mkdtempSync(join(tmpdir(), 'okoem-h2-'));
@@ -67,5 +67,28 @@ describe('qa/h2-resolve: края запросов (ревью qa r1 P2-26)', ()
     expect(parseRange('bytes=-', 5000)).toBeNull();
     expect(parseRange('items=0-1', 5000)).toBeNull();
     expect(parseRange(undefined, 5000)).toBeNull();
+  });
+});
+
+describe('qa/h2-resolve: редиректы hosting() раньше файлов (ревью r1 seo P2-7)', () => {
+  const go = redirector([
+    { source: '/index.html', destination: '/', type: 301 },
+    { regex: '^/(?P<p>.+)/index\\.html$', destination: '/:p/', type: 301 },
+    { source: '/zhk/:zk/staroe/', destination: '/zhk/:zk/', type: 301 },
+    { source: '/arhiv/**', destination: '/novosti/', type: 302 },
+  ]);
+  it('/index.html → /, /{путь}/index.html → /{путь}/ (RE2 (?P<p>) → :p)', () => {
+    expect(go('/index.html')).toEqual({ status: 301, location: '/' });
+    expect(go('/zhk/tihiy-zaton/index.html')).toEqual({ status: 301, location: '/zhk/tihiy-zaton/' });
+    expect(go('/zhk/tihiy-zaton/')).toBeNull();
+    expect(go('/index.htm')).toBeNull();
+  });
+  it('source: сегмент :имя — захват, ** — глоб; type 302', () => {
+    expect(go('/zhk/olhovyy-yar/staroe/')).toEqual({ status: 301, location: '/zhk/olhovyy-yar/' });
+    expect(go('/zhk/a/b/staroe/')).toBeNull();
+    expect(go('/arhiv/2025/x/')).toEqual({ status: 302, location: '/novosti/' });
+  });
+  it('без правил — null (lifecycle MVP пуст)', () => {
+    expect(redirector([])('/index.html')).toBeNull();
   });
 });

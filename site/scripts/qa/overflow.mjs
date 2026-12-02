@@ -1,6 +1,9 @@
 // Обрезка и переполнение по ширине (SPEC §6.7; порт qa/overflow.mjs «Сажени» 🔧). usage:
-//   node overflow.mjs <base> <urls.txt | /path/,…> <widths> [height] [--words] [--dialogs] [--jobs N] [--shots <dir>] [--json file]
-//     widths — одна или несколько через запятую: 320,360,390,414 (по умолчанию высота 800)
+//   node overflow.mjs <base> <urls.txt | /path/,…> <widths> [height] [--words] [--dialogs] [--engine chromium|webkit]
+//                     [--jobs N] [--shots <dir>] [--json file]
+//     widths — одна или несколько через запятую: 320,360,390,414 (по умолчанию высота 800);
+//     --engine webkit — WebKit Playwright, телефон как iPhone 15 Pro (UA, DPR 3; ревью r1 mobile P2-11: P1-3, P1-4 видны
+//     только в WebKit); по умолчанию — Chrome stable
 // Каждый URL — в свежем контексте (ревью content r1 spec: в длинном общем контексте переполнение Н3/Н4 пряталось),
 // хранилище — фикстура эталона по URL (T29 — cmp-2, fav-2), замер — после document.fonts.ready и прогона до низа.
 // Проверки (провал → код выхода 1):
@@ -19,11 +22,15 @@
 //      кнопкой команды не из уходящего бара (D143), открытие ждём ≤ 3 с (qa/reach.mjs); `dialog[open]` в окне,
 //      scrollWidth ≤ clientWidth у него и у .sheet__body (ревью catalog r1 design).
 //      Кнопка есть, а шторка не открылась — нарушение (у pending verify делает его предупреждением).
+//   5. qa/fit-lib.mjs (ревью r1 mobile P2-11) — на странице и в открытой шторке: [field-font] поле мельче 16 px на
+//      телефоне (iOS увеличивает страницу), [seg-fill] подпись сегмента не заполняет рамку, [control-fit] текст у края
+//      рамки контрола или за ней.
 // Плюс ошибки консоли, pageerror и ответы ≥ 400 (в вывод; гейт — [no-console] e2e и LH).
 // --jobs — страниц параллельно (по умолчанию 4: машина общая). --json <file> — итог для verify:
-// {checked, failed, bad: [{w, url, problems[], warns[], errs[]}]} — warns: [clip].
+// {checked, failed, engine, bad: [{w, url, problems[], warns[], errs[]}]} — warns: [clip].
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { launch, seed } from './cli.mjs';
+import { context, engineOf, launch, seed } from './cli.mjs';
+import { fitProbe } from './fit-lib.mjs';
 import { firstReachable, settleBar, waitOpen } from './reach.mjs';
 import { loadTemplates } from './templates.mjs';
 
@@ -40,9 +47,13 @@ const dialogs = !!flag('--dialogs');
 const shots = flag('--shots');
 const json = flag('--json');
 const jobs = Math.max(1, Number(flag('--jobs') ?? 4) || 4);
+const engineFlag = flag('--engine');
+const engine = engineOf(typeof engineFlag === 'string' ? engineFlag : undefined);
 const [base, list, widthsArg = '360', h = '800'] = args;
 if (!base || !list) {
-  console.error('usage: node overflow.mjs <base> <urls.txt | /path/> <widths> [height] [--words] [--dialogs] [--jobs N] [--shots <dir>]');
+  console.error(
+    'usage: node overflow.mjs <base> <urls.txt | /path/> <widths> [height] [--words] [--dialogs] [--engine chromium|webkit] [--jobs N] [--shots <dir>]',
+  );
   process.exit(2);
 }
 const urls = existsSync(list) ? readFileSync(list, 'utf8').trim().split('\n').filter(Boolean) : list.split(',');
@@ -157,7 +168,7 @@ async function settle(page) {
   await page.waitForTimeout(300);
 }
 
-const browser = await launch();
+const browser = await launch(engine);
 let failed = 0;
 let checked = 0;
 const report = [];
@@ -165,15 +176,8 @@ const report = [];
 /** Одна страница на одной ширине — свежий контекст */
 async function check(/** @type {number} */ w, /** @type {string} */ u) {
   const mobile = w < 768;
-  const ctx = await browser.newContext({
-    viewport: { width: w, height: +h },
-    locale: 'ru-RU',
-    timezoneId: 'Europe/Moscow',
-    ignoreHTTPSErrors: true,
-    deviceScaleFactor: 1,
-    isMobile: mobile,
-    hasTouch: mobile,
-  });
+  // телефон < 768: isMobile и touch; в WebKit — UA и DPR iPhone 15 Pro (qa/cli.mjs context)
+  const ctx = await context(browser, w, +h);
   try {
     const page = await ctx.newPage();
     const tpl = byUrl.get(u);
@@ -189,9 +193,15 @@ async function check(/** @type {number} */ w, /** @type {string} */ u) {
     await page.goto(base + u, { waitUntil: 'load' });
     await settle(page);
     const res = await page.evaluate(scan, words);
-    const cdp = await ctx.newCDPSession(page);
-    const metrics = await cdp.send('Page.getLayoutMetrics');
-    const contentW = Math.round(metrics.cssContentSize?.width ?? metrics.contentSize.width);
+    // ширина содержимого: Chromium — CDP (body { overflow-x: clip } прячет её от scrollWidth), WebKit — scrollWidth
+    // (раскладка телефона растягивает layout viewport: T06 320 — 322, ревью r1 mobile P1-4)
+    let contentW;
+    if (engine === 'chromium') {
+      const cdp = await ctx.newCDPSession(page);
+      const metrics = await cdp.send('Page.getLayoutMetrics');
+      contentW = Math.round(metrics.cssContentSize?.width ?? metrics.contentSize.width);
+    } else contentW = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
+    const fit = await page.evaluate(fitProbe, { phone: mobile });
     const sw = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     const wide = contentW > res.vw + 1 || sw > 0;
     if (wide && typeof shots === 'string')
@@ -215,11 +225,26 @@ async function check(/** @type {number} */ w, /** @type {string} */ u) {
         const p = await page.evaluate(sheetProbe, id);
         // кнопка есть, а шторка закрыта — не тихий пропуск (ревью qa r1 P1-12)
         if (!p) sheets.push(`#${id}: видимая кнопка команды есть, шторка не открылась`);
-        else sheets.push(...p);
+        else {
+          sheets.push(...p);
+          // поля, сегменты и рамки в шторке (форма #lead приходит из <template> при открытии — на странице её нет)
+          const f = await page.evaluate(fitProbe, { phone: mobile, scope: `#${id}` });
+          fit.field.push(...f.field.map((x) => `#${id} ${x}`));
+          fit.seg.push(...f.seg.map((x) => `#${id} ${x}`));
+          fit.frame.push(...f.frame.map((x) => `#${id} ${x}`));
+        }
         await page.keyboard.press('Escape').catch(() => {});
         await page.waitForTimeout(150);
       }
-    const bad = res.out.length > 0 || wide || res.broken.length > 0 || sheets.length > 0;
+    // поле шторки, уже посчитанное на странице (кегль вычисляется и у закрытой), — один раз
+    const fitParts = [
+      ...[...new Set(fit.field)]
+        .filter((x) => !(/^#\S+ /.test(x) && fit.field.includes(x.replace(/^#\S+ /, ''))))
+        .map((x) => `[field-font] ${x}`),
+      ...fit.seg.map((x) => `[seg-fill] ${x}`),
+      ...fit.frame.map((x) => `[control-fit] ${x}`),
+    ];
+    const bad = res.out.length > 0 || wide || res.broken.length > 0 || sheets.length > 0 || fitParts.length > 0;
     checked++;
     if (bad) failed++;
     const parts = [];
@@ -227,6 +252,7 @@ async function check(/** @type {number} */ w, /** @type {string} */ u) {
     if (res.out.length) parts.push(`OVERFLOW ${res.out.join(' | ')}${res.more ? ` (+${res.more})` : ''}`);
     if (res.broken.length) parts.push(`[mid-word] ${res.broken.join(' | ')}`);
     if (sheets.length) parts.push(`SHEET ${sheets.join(' | ')}`);
+    parts.push(...fitParts);
     const warns = res.clip.map((c) => `[clip] ${c}`);
     if (bad || errs.length || warns.length) report.push({ w, url: u, problems: parts, warns, errs: [...new Set(errs)] });
     console.log(
@@ -257,6 +283,8 @@ try {
   await browser.close();
 }
 report.sort((a, b) => a.w - b.w || a.url.localeCompare(b.url));
-console.log(`итого: ${failed} из ${checked} с нарушениями${words ? ' (вкл. [mid-word])' : ''}${dialogs ? ' (вкл. шторки)' : ''}`);
-if (typeof json === 'string') writeFileSync(json, JSON.stringify({ checked, failed, bad: report }, null, 2));
+console.log(
+  `итого${engine === 'webkit' ? ' (WebKit)' : ''}: ${failed} из ${checked} с нарушениями${words ? ' (вкл. [mid-word])' : ''}${dialogs ? ' (вкл. шторки)' : ''}`,
+);
+if (typeof json === 'string') writeFileSync(json, JSON.stringify({ checked, failed, engine, bad: report }, null, 2));
 process.exit(failed ? 1 : 0);

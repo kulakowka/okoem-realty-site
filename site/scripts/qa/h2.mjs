@@ -3,6 +3,7 @@
 // usage: node scripts/qa/h2.mjs <dist> <port> [--mode closed|open|prod]   (port 0 — свободный, печатается фактический)
 //   · TLS — scripts/qa/{key,cert}.pem (npm run qa:cert); заголовки — hosting({mode, local: true}) без HSTS;
 //   · br q11 с кешем .cache/br/{sha256}.br (qa/br-cache.mjs: сжатие в пуле libuv, одно обещание на файл, атомарная запись);
+//   · редиректы hosting().redirects (source, regex RE2) — раньше файлов, как Firebase (ревью r1 seo P2-7);
 //   · каталог без слэша → 301 на слэш; нет файла, другой регистр, файл со слэшем → 404 с 404.html (qa/h2-resolve.mjs);
 //     битый %-код → 400; Range → 206, неудовлетворимый — 416; HEAD; dot-файлы → 404.
 import http2 from 'node:http2';
@@ -13,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import picomatch from 'picomatch';
 import { hosting } from '../../hosting.config.mjs';
 import { brCache } from './br-cache.mjs';
-import { decodePath, parseRange, resolveFile } from './h2-resolve.mjs';
+import { decodePath, parseRange, redirector, resolveFile } from './h2-resolve.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const site = fileURLToPath(new URL('../..', import.meta.url));
@@ -56,6 +57,7 @@ const rules = hosting({ mode, local: true }).headers.map((r) => ({
     : picomatch(r.source, { dot: true }),
   headers: r.headers,
 }));
+const redirectFor = redirector(hosting({ mode, local: true }).redirects ?? []);
 const headersFor = (path) => {
   const h = {};
   for (const r of rules) if (r.test(path)) for (const { key, value } of r.headers) h[key.toLowerCase()] = value;
@@ -69,6 +71,8 @@ async function handle(method, raw, reqHeaders) {
   const [pathPart = '/', query] = raw.split('?');
   const urlPath = decodePath(pathPart);
   if (urlPath === null) return { status: 400, headers: { 'content-type': 'text/plain; charset=utf-8' }, body: Buffer.from('400') };
+  const rd = redirectFor(urlPath);
+  if (rd) return { status: rd.status, headers: { location: rd.location + (query ? `?${query}` : ''), ...headersFor(urlPath) } };
   const r = resolveFile(dist, urlPath);
   if (r.status === 301) return { status: 301, headers: { location: r.location + (query ? `?${query}` : ''), ...headersFor(urlPath) } };
   const file = r.status === 200 ? r.file : join(dist, '404.html');

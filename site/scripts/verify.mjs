@@ -2,17 +2,20 @@
 // Все гейты SPEC §6 одним прогоном (60 §60.15.2, §60.15.4) → dist-report/verify.{json,md}. usage:
 //   node scripts/verify.mjs [--quick] [--zone <z>] [--dist <dir>] [--mode open|closed] [--only ids] [--skip ids]
 //                           [--runs N] [--port P] [--keep-going] [--verbose]
-// Шаги: 1 env · 2 static · 3 build · 4 dist · 5 serve · 6 browser · 7 closed · 8 ym · 9 report.
-//   · полный (финал, D98): LH mobile и desktop × 3, медиана, все эталоны templates.json; overflow всех URL 320/360/390;
+// Шаги: 1 env · 2 static · 3 build · 4 dist · 5 serve · 6 browser · 7 closed · 8 ym · 9 report. --only пишет
+// dist-report/verify-only.{json,md} — отчёт полного прогона не затирается (интеграция r3).
+//   · полный (финал, D98): LH mobile и desktop × 3, медиана, все эталоны templates.json; overflow всех URL 320/360/390
+//     и WebKit-телефон 320 по выборке шаблонов (ревью r1 mobile P2-11);
 //   · --zone z: эталоны зоны (zones.json) считаются сданными — их провалы LH и раскладки — ошибки, pending — только у чужих
 //     (D112); LH mobile × 1 и desktop × 1 на всех эталонах зоны (D140 п. 9), провал — повтор × 3 и медиана; zone-guard z;
 //   · --quick: шаги 1–3, budget, LH T01, T04, T08 mobile × 1;
 //   · --dist: без сборки, проверяется переданная сборка (шаги 7–8 — только без --dist); --mode — её режим;
 //   · id гейтов: env check lint lint-styles lint-content contrast unit zone-guard todo mutate contract build templates
 //     html-validate budget img motion seo-assert url-lock lint-ads feeds-assert link-graph uniqueness iptc media ad-area links
-//     overflow-360 layout e2e transfer inp glyphs photocontrast lh lh:<T> shots lh-closed seo-mode lh-ym ym-diag consent
-//     pdf-check storage-check integration (contract — шаг 2 по src и шаг 4 по dist;
-//     layout — first-screen, [bar-fit], [header-fit], crumbs, cells, hyphen и [price-line]; в полном — ещё overflow
+//     overflow-360 layout e2e transfer inp cls-load glyphs photocontrast lh lh:<T> shots lh-closed seo-mode lh-ym ym-diag
+//     consent pdf-check storage-check integration (contract — шаг 2 по src и шаг 4 по dist;
+//     overflow-360 и layout — ещё [field-font], [seg-fill], [control-fit] (qa/fit-lib.mjs) и WebKit 320;
+//     layout — first-screen (+ WebKit 320), [bar-fit], [header-fit], crumbs, cells, hyphen и [price-line]; в полном — ещё overflow
 //     768–1600 и h1-lines; motion — 40 §40.12 п. 1, 2, 8: [motion-css] CSS сборки, [motion-scope] и [lcp] HTML,
 //     [video-assets]);
 //   · гейт без скрипта (зона не сдана) — «skip» с причиной (skip с ошибками — провал); известные нарушения
@@ -64,6 +67,8 @@ import {
   UNIT_GENERATED,
   unitIssues,
   unknownIds,
+  reportName,
+  sampleUrls,
   zoneUrls,
 } from './qa/verify-lib.mjs';
 import { loadZones, ownersOf as fileOwners } from './zone-guard.mjs';
@@ -137,6 +142,7 @@ const GATE_IDS = [
   'e2e',
   'transfer',
   'inp',
+  'cls-load',
   'glyphs',
   'photocontrast',
   'lh',
@@ -193,6 +199,8 @@ const runs = Number(runsArg ?? (quick || zone ? 1 : 3));
 const port = Number(opt('--port') ?? (zone ? zones[zone].port : portOf()));
 const full = !quick && !zone && !only.length;
 const kind = quick ? 'quick' : zone ? `zone ${zone}` : only.length ? `only ${only.join(',')}` : 'full';
+/** Имя отчёта: --only — verify-only.{json,md}, отчёт полного прогона не затирается (интеграция r3) */
+const REPORT_NAME = reportName(only);
 const dist = resolve(SITE, distArg ?? process.env.OUT_DIR ?? 'dist-audit');
 const base = `https://localhost:${port}`;
 
@@ -286,7 +294,7 @@ async function gate(step, id, fn) {
     `${mark}  [${step}] ${id.padEnd(13)} ${sec(res.ms).padStart(7)}${counts ? `  ${counts}` : ''}${res.note ? `  — ${res.note}` : ''}`,
   );
   for (const e of res.errors.slice(0, 8)) console.log(`      ${e}`);
-  if (res.errors.length > 8) console.log(`      … ещё ${res.errors.length - 8} (dist-report/verify.md)`);
+  if (res.errors.length > 8) console.log(`      … ещё ${res.errors.length - 8} (dist-report/${REPORT_NAME}.md)`);
 }
 const stepFailed = (step) => results.some((r) => r.step === step && r.status === 'fail');
 
@@ -515,6 +523,9 @@ await gate(1, 'env', async () => {
   if (!has('scripts/qa/key.pem') || !has('scripts/qa/cert.pem')) errors.push('[env] нет scripts/qa/{key,cert}.pem — npm run qa:cert');
   const { Launcher } = await import(require.resolve('chrome-launcher'));
   if (!Launcher.getInstallations().length) errors.push('[env] нет Google Chrome stable (LH, qa/*)');
+  // WebKit Playwright: e2e webkit-*, overflow и layout WebKit 320, снимок B14 (ревью r1 mobile P2-11)
+  if (!existsSync(require('playwright').webkit.executablePath()))
+    errors.push('[env] нет WebKit Playwright — npx playwright install webkit (e2e webkit-*, overflow и layout WebKit 320)');
   for (const bin of ['exiftool', 'ffmpeg', 'pdftotext'])
     try {
       execFileSync('which', [bin], { stdio: 'ignore' });
@@ -700,7 +711,7 @@ function stepGates(step) {
       'ad-area',
       'contract',
     ],
-    6: ['links', 'overflow-360', 'layout', 'e2e', 'storage-check', 'transfer', 'inp', 'glyphs', 'photocontrast', 'lh', 'shots'],
+    6: ['links', 'overflow-360', 'layout', 'e2e', 'storage-check', 'transfer', 'inp', 'cls-load', 'glyphs', 'photocontrast', 'lh', 'shots'],
   }[step];
 }
 if (!stop(1) && !stop(2) && needsBuild)
@@ -933,7 +944,8 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
       // §6.7: все URL на 320/360/390; --zone — URL маршрутов зоны (routes.ts × zones.json, ревью qa r2 P1-17) на 320/360,
       // массовый шаблон (T08 — 717 лотов) — выборкой; шторки #filters, #lead, #menu, #napisat — на URL эталонов
       // + лоты риска (самые длинные H1, адрес, цена — ревью qa r1 P2-16); 390 и 412 ([bar-fit]) и в --zone (ревью catalog r1)
-      const zs = zone ? zoneUrls(urls, zone, zones, templates, templateOf, 60, riskLots(dist, 3)) : null;
+      const risk = riskLots(dist, 3);
+      const zs = zone ? zoneUrls(urls, zone, zones, templates, templateOf, 60, risk) : null;
       const scope = zs ? zs.urls : urls;
       if (!scope.length) return { skip: 'нет страниц зоны в dist' };
       const widths = '320,360,390,412';
@@ -949,18 +961,44 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
       ]);
       const j = readJson(f);
       if (!j) return { errors: [`[overflow] → ${r.code}: ${tail(r.out, 2).join(' ⏎ ')}`] };
-      const bad = j.bad.filter((b) => b.problems.length);
-      const to = (b) => (pendingAt(templates, b.url) ? warnings : errors);
       const errors = [];
       const warnings = [];
-      for (const b of bad)
-        to(b).push(`[overflow] ${b.w} ${b.url}: ${b.problems.join('; ')}${pendingAt(templates, b.url) ? ' (pending, диагностика)' : ''}`);
-      // текст, срезанный предком overflow-x: hidden | clip (§6.2 «без потери контента») — предупреждение
-      for (const b of j.bad) for (const w of b.warns ?? []) warnings.push(`[overflow] ${b.w} ${b.url}: ${w}`);
+      const to = (b) => (pendingAt(templates, b.url) ? warnings : errors);
+      /** Отчёт overflow.mjs → строки гейта; WebKit — с префиксом движка */
+      const take = (/** @type {{ bad: any[] }} */ rep, tag = '') => {
+        for (const b of rep.bad.filter((x) => x.problems.length))
+          to(b).push(
+            `[overflow] ${tag}${b.w} ${b.url}: ${b.problems.join('; ')}${pendingAt(templates, b.url) ? ' (pending, диагностика)' : ''}`,
+          );
+        // текст, срезанный предком overflow-x: hidden | clip (§6.2 «без потери контента») — предупреждение
+        for (const b of rep.bad) for (const w of b.warns ?? []) warnings.push(`[overflow] ${tag}${b.w} ${b.url}: ${w}`);
+      };
+      take(j);
+      // WebKit-телефон 320 × 568 (ревью r1 mobile P2-11: чипы P1-3 и T06 P1-4 ломаются только в WebKit) — выборка по
+      // шаблонам (CSS шаблона, а не данные страницы): эталоны, до 12 URL шаблона и лоты риска; со шторками
+      const wk = sampleUrls(scope, templates, templateOf, 12, risk);
+      const fw = join(REPORT, 'overflow-webkit.json');
+      rmSync(fw, { force: true });
+      writeFileSync(join(REPORT, 'overflow-webkit-urls.txt'), `${wk.urls.join('\n')}\n`);
+      const rw = await sh('overflow-360', process.execPath, [
+        'scripts/qa/overflow.mjs',
+        base,
+        join(REPORT, 'overflow-webkit-urls.txt'),
+        '320',
+        '568',
+        '--engine',
+        'webkit',
+        '--dialogs',
+        '--json',
+        fw,
+      ]);
+      const jw = readJson(fw);
+      if (jw) take(jw, 'webkit ');
+      else errors.push(`[overflow] webkit → ${rw.code}: ${tail(rw.out, 2).join(' ⏎ ')}`);
       return {
         errors,
         warnings,
-        note: `${j.checked} проверок (${scope.length} URL × ${widths})${zs?.sampled.length ? `; выборка ${zs.sampled.join(', ')}` : ''}`,
+        note: `${j.checked} проверок (${scope.length} URL × ${widths})${zs?.sampled.length ? `; выборка ${zs.sampled.join(', ')}` : ''}; WebKit 320 — ${jw?.checked ?? 0} (${wk.urls.length} URL${wk.sampled.length ? `, ${wk.sampled.join(', ')}` : ''})`,
       };
     });
     await gate(6, 'layout', async () => {
@@ -1022,17 +1060,24 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
         'first-screen',
       );
       extra.firstScreen = fs.diag ?? [];
+      // WebKit-телефон 320 × 568 (ревью r1 mobile P2-11): инварианты 1Э, [bar-fit], [overflow] — метрики шрифтов и
+      // раскладка движка iOS (координаты 20 — только Chromium)
+      const fsw = await qaJson(
+        'layout',
+        ['scripts/qa/first-screen.mjs', base, ...keys, '--engine', 'webkit', '--viewports', '320x568'],
+        'first-screen-webkit',
+      );
       // §6.7: переносы и [data-price] в одну строку — на 320/360/390 (+412 для цены)
       const ports = await Promise.all(
         ['crumbs', 'cells', 'hyphen'].map((g) =>
           qaJson('layout', [`scripts/qa/${g}.mjs`, base, ...keys, ...(g === 'hyphen' ? ['--widths', '320,360,390,412'] : [])], g),
         ),
       );
-      for (const r of [fs, ...ports]) (errors.push(...(r.errors ?? [])), warnings.push(...(r.warnings ?? [])));
+      for (const r of [fs, fsw, ...ports]) (errors.push(...(r.errors ?? [])), warnings.push(...(r.warnings ?? [])));
       return {
         errors,
         warnings,
-        note: `${set.length} эталонов: first-screen × 11 окон, crumbs, cells, hyphen и цена 320–412, [mid-word] ${full || only.includes('layout') ? `× ${WIDE}; overflow × ${WIDE}, h1-lines` : '1024, 1280'}`,
+        note: `${set.length} эталонов: first-screen × 11 окон и WebKit 320, crumbs, cells, hyphen и цена 320–412, [mid-word] ${full || only.includes('layout') ? `× ${WIDE}; overflow × ${WIDE}, h1-lines` : '1024, 1280'}`,
       };
     });
     await gate(6, 'e2e', async () => {
@@ -1100,6 +1145,14 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
       const skipped = (j.rows ?? []).filter((r) => r.skip).length;
       return { ...j, note: `сценариев ${ids.length}${skipped ? `, пропущено ${skipped} (шаблон не сдан)` : ''}` };
     });
+    await gate(6, 'cls-load', async () => {
+      // ревью r1 perf-a11y P1-2: CLS загрузки под DevTools-троттлингом (шрифты после FCP), 412 и 1440, холодный кеш;
+      // ✗ > 0,1, △ > 0,01; под lock LH
+      const set = full || only.includes('cls-load') ? pick(null) : zone ? pick(zoneTemplates()) : [];
+      if (!set.length) return { skip: zone ? `нет эталонов зоны ${zone} в dist` : 'только в полном прогоне и --zone' };
+      const j = await qaJson('cls-load', ['scripts/qa/cls-load.mjs', base, ...set.map((e) => e.key)]);
+      return { ...j, note: `${set.length} эталонов × 412, 1440` };
+    });
     await gate(6, 'glyphs', async () => {
       // 30 §30.4.1: unicode-range ⊆ cmap, U+2011, курсив; подписи планов; видимый текст эталонов 360/1440
       const set = full || only.includes('glyphs') ? pick(null) : zone ? pick(zoneTemplates()) : [];
@@ -1154,9 +1207,32 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
             ...forced,
           ])
         : { code: 0, out: '' };
+      // блок B14 на T01 (ревью r1 mobile P2-11: сегмент «Показ · Звонок · Ипотека» в Chromium — подписи 20 px в рамке
+      // 48, P1-2): телефоны Chromium 320–412 и WebKit 320, 393 рядом — лист shots/b14/sheet.png
+      const b14 = set.some((e) => e.key === 'T01')
+        ? [
+            ['b14', ['--widths', '320,360,390,412']],
+            ['b14-webkit', ['--widths', '320,393', '--engine', 'webkit']],
+          ]
+        : [];
+      const r4 = [];
+      for (const [dir, extraArgs] of b14) {
+        rmSync(join(out, dir), { recursive: true, force: true });
+        const d = relative(SITE, join(out, dir));
+        const rs = await sh('shots', process.execPath, [
+          'scripts/qa/shot.mjs',
+          base,
+          d,
+          ...extraArgs,
+          '--selector',
+          'section.lead-final',
+          'T01',
+        ]);
+        r4.push(rs.code ? rs : await sh('shots', process.execPath, ['scripts/qa/sheet.mjs', d, '--crop', '0']));
+      }
       return {
-        errors: [r2, r3].filter((x) => x.code).map((x) => `[shots] → ${x.code}: ${tail(x.out, 2).join(' ⏎ ')}`),
-        note: `контактный лист — dist-report/shots/sheet.png (${set.length} × 4)${forced.length ? `; forced-colors dark — shots/forced (${forced.length} × 2)` : ''}`,
+        errors: [r2, r3, ...r4].filter((x) => x.code).map((x) => `[shots] → ${x.code}: ${tail(x.out, 2).join(' ⏎ ')}`),
+        note: `контактный лист — dist-report/shots/sheet.png (${set.length} × 4)${forced.length ? `; forced-colors dark — shots/forced (${forced.length} × 2)` : ''}${b14.length ? '; B14 T01 — shots/b14 (Chromium 320–412), shots/b14-webkit (320, 393)' : ''}`,
       };
     });
   }
@@ -1304,10 +1380,10 @@ const report = {
     ? { status: extra.firstScreen.length ? 'warn' : 'ok', diag: extra.firstScreen }
     : { status: 'skip', diag: [], note: 'first-screen не запускался (layout вне прогона)' },
 };
-writeFileSync(join(REPORT, 'verify.json'), JSON.stringify(report, null, 2));
-writeFileSync(join(REPORT, 'verify.md'), markdown(report));
+writeFileSync(join(REPORT, `${REPORT_NAME}.json`), JSON.stringify(report, null, 2));
+writeFileSync(join(REPORT, `${REPORT_NAME}.md`), markdown(report));
 console.log(
-  `\n${report.ok ? '✓ verify зелёный' : `✗ verify: красных гейтов ${failed.length} (${failed.map((r) => r.id).join(', ')})`} · ${sec(report.ms)} → dist-report/verify.{json,md}`,
+  `\n${report.ok ? '✓ verify зелёный' : `✗ verify: красных гейтов ${failed.length} (${failed.map((r) => r.id).join(', ')})`} · ${sec(report.ms)} → dist-report/${REPORT_NAME}.{json,md}`,
 );
 process.exit(report.ok ? 0 : 1);
 
