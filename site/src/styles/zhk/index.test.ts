@@ -19,6 +19,17 @@ describe('zhk/index.css (site.css)', () => {
     expect(b).toMatch(/display:inline-block/);
     expect(b).toMatch(/white-space:nowrap/);
   });
+  test('документы: «Скачать PDF» прижат к низу плитки — кнопки ряда на одной высоте (ревью сайта r1 desktop P2-16)', () => {
+    expect(rule(src, '.docs__card:not(.docs__card--row)')).toMatch(/display:flex/);
+    expect(rule(src, '.docs__card:not(.docs__card--row)>.docs__acts')).toMatch(/margin-block-start:auto/);
+  });
+  test('стройка: кадр месяца — 16:9 у всех ЖК (ревью сайта r1 desktop P2-17)', () => {
+    expect(rule(src, '.build__media')).toMatch(/aspect-ratio:16\/9/);
+    expect(rule(src, '.build__media img')).toMatch(/object-fit:cover/);
+  });
+  test('мега-меню: кадр карточки — последний в DOM, первой строкой сетки (ревью сайта r1 perf-a11y P2-9)', () => {
+    expect(rule(src, '.zhk-card--menu>:last-child')).toMatch(/grid-row:1/);
+  });
   test('forced-colors: полосы стройки — заполнение CanvasText, остаток Canvas с обводкой (ревью r3 P2-3)', () => {
     const fc = /@media \(forced-colors:active\)\{[^@]*?\.build__fill[^@]*?\}\}/.exec(src)?.[0] ?? '';
     expect(fc).toMatch(/\.build__fill\{fill:canvastext\}/i);
@@ -40,6 +51,24 @@ describe('critical', () => {
   });
   test('hero: имя ЖК в H1 ниже 64em не рвётся (ревью r3 P2-2)', () => {
     expect(css('./critical/t03.css')).toMatch(/@media \(width<64em\)\{\.hero__h1-name\{white-space:nowrap\}/);
+  });
+  test('hero: плита и горизонт — от левого края окна, бейдж — по краю контейнера (ревью сайта r1 desktop P2-10, P2-11)', () => {
+    const hero = css('./critical/hero.css');
+    expect(hero).toMatch(/\.hero__plate:before\{[^}]*inset:0 0 0 -100vw/);
+    expect(hero).toMatch(/\.hero__plate:before\{[^}]*background:var\(--chalk-50\)/);
+    expect(hero).toMatch(/\.hero__badge\{[^}]*max\(var\(--page-margin\),\s*\(100% - var\(--container-max\)\)\s*\/\s*2\)/);
+  });
+  test('hero: видео V1 — модуль по месту opt/hero__vbtn.css, не инлайн каждой T01 и T03', () => {
+    expect(css('./critical/hero.css')).not.toMatch(/hero__video|hero__vbtn/);
+    expect(css('./opt/hero__vbtn.css')).toMatch(/\.hero__vbtn:not\(\[hidden\]\)\{/);
+  });
+  test('B03 presale: бокс PlanCard и сетка 3 × 2 — модуль по месту opt/zhk-apt__plans.css, не t03.css', () => {
+    expect(css('./critical/t03.css')).not.toMatch(/zhk-apt__plans/);
+    const opt = css('./opt/zhk-apt__plans.css');
+    expect(opt).toMatch(/\.zhk-apt__plans article\{[^}]*border:1px solid var\(--chalk-300\)/);
+    expect(opt).toMatch(/\.zhk-apt__plans article>div\{[^}]*aspect-ratio:8\/7/);
+    expect(opt).toMatch(/grid-template-rows:subgrid/);
+    expect(opt).not.toMatch(/repeat\(6/);
   });
   test('hero.css — только общее T01 и T03: своё hero T03 — в t03.css (инлайн T01 в dist-ym ≤ 9 КБ br, ym-diag)', () => {
     const hero = css('./critical/hero.css');

@@ -85,11 +85,13 @@
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
+  /* Лайтбокс во весь экран (viewport-fit=cover): полоса — под вырезом и «чёлкой», счётчик и стрелки < 64em — над
+     индикатором «домой» (env(safe-area-inset-*), ревью сайта r1 mobile P2-8) */
   .gal__bar {
     display: flex;
     align-items: center;
     gap: var(--space-4);
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--page-margin);
+    padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-right)) var(--space-2) var(--page-margin);
   }
   .gal__dlg .gal__title {
     flex: 1;
@@ -101,7 +103,7 @@
   }
   .gal__count {
     justify-self: center;
-    padding-block: 0 var(--space-4);
+    padding-block: 0 max(var(--space-4), env(safe-area-inset-bottom));
     color: var(--night-muted);
     font-size: var(--fs-sm);
   }
@@ -165,14 +167,14 @@
     translate: 0 -50%;
   }
   .gal__nav--prev {
-    inset-inline-start: var(--space-3);
+    inset-inline-start: max(var(--space-3), env(safe-area-inset-left));
   }
   .gal__nav--next {
-    inset-inline-end: var(--space-3);
+    inset-inline-end: max(var(--space-3), env(safe-area-inset-right));
   }
   @media (width < 64em) {
     .gal__nav {
-      inset-block: auto var(--space-3);
+      inset-block: auto max(var(--space-3), env(safe-area-inset-bottom));
       translate: none;
     }
   }

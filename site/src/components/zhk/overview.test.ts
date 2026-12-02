@@ -271,45 +271,55 @@ describe('галерея T13 и GalleryStrip', () => {
   test('порядок kind; виды — сторона, полоса снизу вверх', () => {
     expect(frames[0]?.id).toBe('tz-EXT');
     expect(frames.some((f) => f.id.includes('BUILD') || f.id.includes('~'))).toBe(false);
-    const water = frames.filter((f) => f.id.startsWith('tz-VIEW-water')).map((f) => f.id.split('-').at(-1));
+    // полосы — без плит same-as.json (media: одна плита вида на сторону, ревью сайта r1 desktop P2-23)
+    const water = galleryFrames(m, 'tz', {})
+      .filter((f) => f.id.startsWith('tz-VIEW-water'))
+      .map((f) => f.id.split('-').at(-1));
     expect(water).toEqual(['low', 'mid', 'high']);
   });
   test('рубрики покрывают все кадры', () => {
     expect(rubricsOf(frames).reduce((s, r) => s + r.count, 0)).toBe(frames.length);
   });
-  test('лента B21: 6 по порядку T13 без EXT, видов ≤ 2 (стороны разные), все рубрики галереи (ревью r2 design P1-2)', () => {
+  test('лента B21: без EXT и без кадров блоков страницы; свои кадры по порядку T13, виды — стороны по кругу (ревью сайта r1 P1-6)', () => {
     for (const z of ['vl', 'tz', 'oy', 'sl', 'sg'] as const) {
       const all = galleryFrames(manifest, z);
       const used = pageFrames(z, (id) => !!manifest[id]);
       const strip = stripFrames(all, z, used);
       const ids = strip.map((f) => f.id);
-      expect(strip).toHaveLength(Math.min(6, all.length - 1));
+      const fresh = all.filter((f) => f.id !== `${z}-EXT` && !used.has(f.id));
       expect(ids).not.toContain(`${z}-EXT`);
-      const views = strip.filter((f) => f.kind === 'view');
-      expect(views.length).toBeLessThanOrEqual(2);
-      expect(new Set(views.map((f) => f.id.split('-')[2])).size).toBe(views.length);
-      // порядок T13
+      expect(strip.length).toBeLessThanOrEqual(6);
+      expect(strip.length).toBe(Math.min(6, Math.max(3, fresh.length)));
+      // кадр страницы — только добором до трёх (своих меньше, чем плиток ряда ≥ 64em)
+      if (fresh.length >= 3) expect(strip.filter((f) => used.has(f.id))).toEqual([]);
+      // свои кадры других видов — первыми и по порядку T13
       const rank = (id: string) => all.findIndex((f) => f.id === id);
-      expect(ids.map(rank)).toEqual(ids.map(rank).toSorted((a, b) => a - b));
-      // все рубрики, что есть в галерее (без EXT), хотя бы одним кадром
-      const want = new Set(all.filter((f) => f.id !== `${z}-EXT`).map((f) => f.rubric));
-      expect(new Set(strip.map((f) => f.rubric))).toEqual(want);
-      expect(want.size).toBeGreaterThanOrEqual(3);
-      // кадр страницы — только если в его рубрике нет своего или ленту иначе не набрать
-      const fresh = all.filter((f) => f.id !== `${z}-EXT` && !used.has(f.id) && (f.kind !== 'view' || views.includes(f)));
-      for (const f of strip.filter((x) => used.has(x.id)))
-        expect(fresh.every((x) => strip.includes(x)) || !fresh.some((x) => x.rubric === f.rubric)).toBe(true);
+      const other = strip.filter((f) => f.kind !== 'view').map((f) => rank(f.id));
+      expect(other).toEqual(other.toSorted((a, b) => a - b));
+      expect(strip.slice(other.length).every((f) => f.kind === 'view')).toBe(true);
+      // ряд ≥ 64em (первые 4): виды — с разных сторон, пока сторон хватает
+      const row = strip.slice(0, 4).filter((f) => f.kind === 'view');
+      const sides = new Set(fresh.filter((f) => f.kind === 'view').map((f) => f.id.split('-')[2]));
+      expect(new Set(row.map((f) => f.id.split('-')[2])).size).toBe(Math.min(row.length, sides.size));
     }
   });
-  test('лента ВЛ: рубрика «Холлы и сервис» — повтором кадра B04, если своих кадров нет; виды — природные стороны', () => {
+  test('лента ТЗ: ни одного кадра «Концепции», «Двора», «Сервиса», «Отделки» и B02; виды — природные стороны первыми', () => {
+    const all = galleryFrames(manifest, 'tz');
+    const used = pageFrames('tz', (id) => !!manifest[id]);
+    const strip = stripFrames(all, 'tz', used);
+    expect(strip.some((f) => used.has(f.id))).toBe(false);
+    const sides = strip.filter((f) => f.kind === 'view').map((f) => f.id.split('-')[2]);
+    expect(sides.slice(0, 2).toSorted()).toEqual(['forest', 'water']);
+  });
+  test('лента ВЛ: свои кадры (таунхаус, интерьер, чистовая) — до видов; «Холлы и сервис» не повторяет B04', () => {
     const all = galleryFrames(manifest, 'vl');
     const strip = stripFrames(
       all,
       'vl',
       pageFrames('vl', (id) => !!manifest[id]),
     );
-    expect(strip.filter((f) => f.rubric === 'servis')).toHaveLength(1);
-    expect(strip.filter((f) => f.kind === 'view').every((f) => !/-yard-/.test(f.id))).toBe(true);
+    expect(strip.slice(0, 3).map((f) => f.id)).toEqual(['vl-TH', 'vl-INT2', 'vl-FIN-final']);
+    expect(strip.some((f) => f.id === 'vl-LOBBY')).toBe(false);
   });
   test('панорама 3 : 1 (desk 3) ≥ 64em — кроп 21:9, у видов ~win-21x9; плитки поменьше — 3:2', () => {
     const view = frames.find((f) => f.kind === 'view' && wideCrop(m, f.id));

@@ -8,6 +8,8 @@ import type { ZhkView } from '~/types/catalog';
 import { mln, ppmText } from '~/lib/format';
 import { finishLabel } from '~/lib/catalog/load';
 import { zhkFacts } from '~/lib/catalog/indexes';
+import { ifPublished } from '~/lib/published';
+import { url } from '~/lib/routes';
 import { tp } from '~/lib/typograf';
 import Disclaimer from '../ui/Disclaimer.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
@@ -40,11 +42,18 @@ const rows = list.map((z) => {
 const HEAD = ['Класс', 'Направление', 'Этажей', 'Потолки', 'Отделка', 'Стадия', 'Квартир'];
 /** presale: цена и ₽/м² — «со старта продаж» (20 §20.6, 70 §70.3.1), строкой над числом */
 const FROM = tp('со старта продаж');
+/** Г4 «Классы жилья» — анкор с объектом (50 §50.12, письмо content: ревью сайта r1 seo P2-3) */
+const classes = ifPublished(url.article('klassy-zhilya'));
 ---
 
 <section class="zhk-cmp section surface--alt" aria-labelledby="zhk-cmp-h">
   <div class="container">
-    <SectionHeader id="zhk-cmp-h" eyebrow="Сравнение" title="Сравнение проектов" />
+    <SectionHeader
+      id="zhk-cmp-h"
+      eyebrow="Сравнение"
+      title="Сравнение проектов"
+      all={classes ? { href: classes, label: 'Чем отличаются классы жилья' } : undefined}
+    />
     <figure class="data-table zhk-cmp__wrap" tabindex="0" aria-label="Таблица сравнения проектов">
       <table>
         <thead>

@@ -89,11 +89,16 @@ const { intro, road, nature, daily, transport, note } = loc.text;
     </div>
   </section>
 
+  {/* «Время в пути»: слева заголовок и описание, справа — числа дороги, «как считаем» и точки на машине (колонки
+      одной высоты; числа в левой колонке растягивали её до 600 px при двух строках справа — ревью сайта r1 desktop
+      P2-25). Порядок в одну колонку < 48rem тот же: описание → числа → как считаем → строки */}
   <section class="zhk-loc section surface--alt" aria-labelledby="zhk-loc-road">
     <div class="container zhk-split">
       <div>
         <SectionHeader id="zhk-loc-road" title="Время в пути" />
         <p>{tp(intro)}</p>
+      </div>
+      <div>
         <div class="zhk-loc__road">
           <p class="zhk-stat">
             <span class="zhk-stat__v num">{loc.road.am}</span>
@@ -105,19 +110,19 @@ const { intro, road, nature, daily, transport, note } = loc.text;
           </p>
         </div>
         <p class="zhk-note">{tp(road)}</p>
-      </div>
-      <ul class="zhk-rows" role="list">
-        <li>
-          <span>{tp(`МКАД${SEP}${z.highway}`)}</span>
-          <span class="num">{tp(`${z.km}${NBSP}км`)}</span>
-        </li>
-        {loc.drive.map((r) => (
+        <ul class="zhk-rows" role="list">
           <li>
-            <span>{tp(r.name)}</span>
-            <span class="num">{tp(r.time)}</span>
+            <span>{tp(`МКАД${SEP}${z.highway}`)}</span>
+            <span class="num">{tp(`${z.km}${NBSP}км`)}</span>
           </li>
-        ))}
-      </ul>
+          {loc.drive.map((r) => (
+            <li>
+              <span>{tp(r.name)}</span>
+              <span class="num">{tp(r.time)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   </section>
 

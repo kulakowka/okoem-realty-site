@@ -1,0 +1,56 @@
+/* Фоновое видео V1 hero T01 (D39, 40 §40.9.1): кнопка ▶/❚❚ и слой видео над кадром — ≥ 64em и без reduce, по клику.
+   CSS по месту (D129, postbuild шаг 2b): инлайном только странице с кнопкой `class="hero__vbtn"` — пока V1 нет в
+   манифесте media, Hero её не рисует, и T01, T03 за эти правила не платят (запас инлайна T01 — десятки байт, ym-diag
+   [css-inline]). Кадр, фокус кадра и плита — critical/hero.css. */
+@layer components {
+  .hero__video {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: 50% var(--fy, 50%);
+  }
+  .hero__video,
+  .hero__vbtn {
+    display: none;
+  }
+  @media (width >= 64em) {
+    .hero__video {
+      object-position: var(--fx, 50%) var(--dy, 50%);
+    }
+  }
+  @media (width >= 64em) and (prefers-reduced-motion: no-preference) {
+    .hero__video {
+      display: block;
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur-5) var(--ease-in-out);
+    }
+    hero-video.is-on .hero__video {
+      opacity: 1;
+    }
+    .hero__vbtn:not([hidden]) {
+      display: grid;
+      place-items: center;
+      position: absolute;
+      inset: auto var(--space-6) calc(var(--space-6) + 32px) auto;
+      z-index: 2;
+      inline-size: 44px;
+      block-size: 44px;
+      border: 0;
+      border-radius: var(--r-pill);
+      background: var(--label-bg);
+      color: var(--ink-900);
+      cursor: pointer;
+    }
+    .hero__vbtn svg {
+      inline-size: 20px;
+      block-size: 20px;
+    }
+    .hero__vbtn[aria-pressed='true'] svg:first-of-type,
+    .hero__vbtn[aria-pressed='false'] svg:last-of-type {
+      display: none;
+    }
+  }
+}

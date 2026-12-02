@@ -1,10 +1,15 @@
 /* «Локация» T12 — страничный CSS (инлайн после text.css; 20 §20.14): схема во всю ширину (< 64em 4:3, шире 21:9),
-   два числа дороги в ряд, вид точки над именем. В site.css не входит (доля complex, ревью r1 perf P1-1). */
+   два числа дороги в ряд (правая колонка «Времени в пути»), вид точки над именем. В site.css не входит (доля complex, ревью r1 perf P1-1). */
 @layer components {
+  /* числа дороги — в правой колонке «Времени в пути» над «как считаем» и строками (ревью сайта r1 desktop P2-25): поле
+     сверху даёт сетка .zhk-split, не свой отступ числа */
   .zhk-loc__road {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--space-8);
+    gap: var(--space-3) var(--space-8);
+  }
+  .zhk-loc__road .zhk-stat {
+    margin-block-start: 0;
   }
   .zhk-loc__kind {
     display: block;

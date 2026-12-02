@@ -142,7 +142,7 @@ const surf = (i: number) => (i % 2 === 0 ? 'surface--alt' : undefined);
               {groupRows(mo.rows).map((g) => (
                 <li>
                   <span>{tp(`${g.houses}${SEP}${g.stage}`)}</span>
-                  <span>{tp(pct(g.pct))}</span>
+                  <span>{tp(g.pct)}</span>
                 </li>
               ))}
             </ul>

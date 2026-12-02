@@ -3,7 +3,8 @@
 // ссылка целиком). Кроме menu: кадр {zhk}-EXT (стадия → акция ↗, метка ИИ ↙) → H3 — растяжка на T03 → слоган →
 // где → HorizonMeter line → очереди → факты ([data-price], [data-count] с data-queue) → CTA (z 1) → Dz + Dp short.
 // compact — без слогана, вида и очередей, CTA Tertiary. menu — кадр 4:3, имя, «{шоссе} · {км} км», стадия; без цен,
-// счётчиков и Dz, бейдж без иконки (каркас ≤ 450 узлов: 9 узлов на карточку). Ряды сетки: кадр · текст · CTA · Dz —
+// счётчиков и Dz, бейдж без иконки (каркас ≤ 450 узлов: 9 узлов на карточку); кадр — последним в DOM (на экране — первой
+// строкой, index.css): имя ссылки начинается с имени ЖК, а не с alt «ИИ-визуализация: …» (ревью сайта r1 perf-a11y P2-9). Ряды сетки: кадр · текст · CTA · Dz —
 // 4 строки (subgrid у T01: CTA и Dz соседних карточек на одной высоте). Reveal кадра (M2) — feature и list, не у
 // LCP-кадра; grid на T01 входит каскадом группы (M1 на li страницы, вложение frame в up запрещено [motion-scope]).
 import type { ZhkCardProps } from '~/types/contracts';
@@ -53,10 +54,10 @@ const data = (f: CardFact) =>
 
 {variant === 'menu' ? (
   <a class:list={['zhk-card', 'zhk-card--menu', `zhk--${zhk.id}`]} href={zhk.url}>
-    <Img id={`${zhk.id}-EXT`} sizes={IMG.zhkMenu} />
     <span class="zhk-card__name">{name}</span>
     <span class="zhk-card__where">{whereLine(zhk)}</span>
     <StageBadge view={s} dated icon={false} />
+    <Img id={`${zhk.id}-EXT`} sizes={IMG.zhkMenu} />
   </a>
 ) : (
   m && (
