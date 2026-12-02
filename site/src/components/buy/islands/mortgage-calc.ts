@@ -6,7 +6,8 @@
 // своего модуля (L1 зовёт import() на том же pointerdown; FamilyCheck будит остров синтетическим focusin с первым ответом —
 // окно тогда считается от старта загрузки модуля, а касание было на круг сети раньше: ревью r3 perf; ревью r2 perf P1-1:
 // при RTT 600 остров приходит через 710 мс, сдвиг ±594 px давал CLS 0,2), иначе — на следующем касании. Любой ввод (и
-// FamilyCheck: поля + input) отменяет отложенное состояние. head и body раскрытия — из <template> по программе.
+// FamilyCheck: поля + input) отменяет отложенное состояние; поле, тронутое до загрузки (L1 не повторяет клик по радио —
+// D126 б), — тот же ввод: при подключении расчёт по полям и hash. head и body раскрытия — из <template> по программе.
 // Цена вне 1–500 млн: расчёт держит последнюю верную, полю — aria-invalid (строку .field__err показывает кит), в aria-live —
 // текст этой строки (SSR, в JS его нет).
 import type { Prog } from '~/lib/mortgage';
@@ -21,6 +22,8 @@ const fresh = () => {
   const e = performance.getEntriesByName(import.meta.url)[0];
   return !!e && performance.now() - e.startTime <= 400;
 };
+/** поле тронуто пользователем — не значение SSR */
+const moved = (el: HTMLInputElement) => el.checked !== el.defaultChecked || el.value !== el.defaultValue;
 
 class MortgageCalc extends HTMLElement {
   #ac?: AbortController;
@@ -84,7 +87,11 @@ class MortgageCalc extends HTMLElement {
     // касание, которое разбудило остров, своих pointerdown/click уже не даст (ползунок на тач — и focusin): оно — активация
     // или :active, клавиатура — фокус; пришли позже окна ввода — ждём следующего касания
     const woke = navigator.userActivation?.isActive || this.matches(':focus-within,:active');
-    if (r.bottom < 0 || r.top > innerHeight || (woke && fresh())) this.#hash();
+    // ввод до загрузки (D126 б): отложенное состояние отменено, расчёт и hash — по полям
+    if ([...this.#all('input')].some(moved)) {
+      this.#h = undefined;
+      this.#update();
+    } else if (r.bottom < 0 || r.top > innerHeight || (woke && fresh())) this.#hash();
     else this.#update(false);
   }
 
@@ -113,7 +120,7 @@ class MortgageCalc extends HTMLElement {
     this.#h = undefined;
     for (const [k, v] of Object.entries(h)) {
       const g = [...this.#all(`[name$="${k}"]`)];
-      if (g.some((el) => el.checked !== el.defaultChecked || el.value !== el.defaultValue)) continue;
+      if (g.some(moved)) continue;
       for (const el of g)
         if (el.type === 'range')
           el.value = `${v}`; // браузер сам приводит к [min; max]

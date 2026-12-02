@@ -3,7 +3,8 @@
 // <template data-slot="r-…">, итог — famVerdict() (family.ts). С первым вводом в проверку грузим <mortgage-calc>
 // (намерение L1: focusin в острове; 1,1 + 3,4 КБ ≤ 6) — к итогу он уже здесь: [Рассчитать…] и итог «льготная уже есть»
 // (10 §10.18.2: рыночная, «Программа» скрыта до «Пройти заново») меняют программу калькулятора в том же вводе — сдвиг
-// смены раскрытия попадает в окно ввода (CLS 0). Остров ещё грузится — ждём его ≤ 1 с.
+// смены раскрытия попадает в окно ввода (CLS 0). Остров ещё грузится — ждём его ≤ 1 с. Ответ, отмеченный до загрузки
+// (L1 не повторяет клик по радио — D126 б), остров читает при подключении: итог или автопереход, как после выбора.
 import { FAM_ORDER, famVerdict, type FamAnswers, type FamQ } from '../family';
 
 const CALC = 'mortgage-calc';
@@ -36,6 +37,8 @@ class FamilyCheck extends HTMLElement {
     this.addEventListener('keydown', () => (this.#kb = true), o);
     // намерение: калькулятор — следующий шаг; L1 грузит остров по focusin внутри [data-load]
     calc()?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const t = this.querySelector<HTMLInputElement>('.fam__q.is-on input:checked');
+    if (t) this.#pick(!t.matches(':focus-visible'));
   }
 
   disconnectedCallback() {
@@ -54,13 +57,9 @@ class FamilyCheck extends HTMLElement {
 
   #click(e: MouseEvent) {
     const t = e.target as HTMLElement;
-    if (t instanceof HTMLInputElement) {
-      clearTimeout(this.#timer);
-      // клик L1 до загрузки повторяется программно (detail 0): указатель ли это — по кольцу фокуса (стрелки дают
-      // :focus-visible, касание и мышь — нет)
-      if (e.detail > 0 || !(this.#kb ?? t.matches(':focus-visible'))) this.#timer = window.setTimeout(() => this.#go(1), 250);
-      return;
-    }
+    // клик без detail (стрелки, программный): указатель ли это — по кольцу фокуса (стрелки дают :focus-visible, касание
+    // и мышь — нет)
+    if (t instanceof HTMLInputElement) return this.#pick(e.detail > 0 || !(this.#kb ?? t.matches(':focus-visible')));
     const s = t.closest<HTMLElement>('[data-slot]')?.dataset.slot;
     if (s === 'next') this.#go(1);
     else if (s === 'back') this.#go(-1);
@@ -85,7 +84,14 @@ class FamilyCheck extends HTMLElement {
     }
   }
 
+  /** выбор ответа: указателем — автопереход через 250 мс, с клавиатуры — «Далее» */
+  #pick(ptr: boolean) {
+    clearTimeout(this.#timer);
+    if (ptr) this.#timer = window.setTimeout(() => this.#go(1), 250);
+  }
+
   #go(d: 1 | -1) {
+    clearTimeout(this.#timer); // «Далее» раньше автоперехода — шаг один
     const steps = [...this.querySelectorAll<HTMLElement>('.fam__q')];
     const a = this.#answers();
     if (d > 0 && !a[FAM_ORDER[this.#i] as FamQ]) {
