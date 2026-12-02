@@ -27,6 +27,11 @@
     min-inline-size: 7rem;
     padding-inline: var(--space-3);
   }
+  /* короткие/длинные строки: < 64em — короткие (≥ 64em — ниже). Правило стоит здесь, а не после медиа 24.375em, ради br
+     инлайна: шахматка в dist-ym 9 222 → 9 215 из 9 216 (интеграция r3, порядок каскада не меняется) */
+  .cookie__long {
+    display: none;
+  }
   /* « все» у «Принять» — flex-элемент кнопки: pre сохраняет пробел из DOM (без обёртки, каркас ≤ 450 узлов) */
   .cookie .btn .cookie__long {
     white-space: pre;
@@ -37,9 +42,6 @@
       padding-inline: var(--space-2);
       font-size: 0.875rem;
     }
-  }
-  .cookie__long {
-    display: none;
   }
   /* планшет: ряд ≤ 30rem по центру, как .bar__row — после согласия раскладка слоя не меняется */
   @media (width >= 37.5em) {
