@@ -8,11 +8,13 @@
 // была 11,7 экрана, до «Покупки» — 7 экранов без навигации (ревью core r2 design п. 9). Подпись «Планировки» — <h4>
 // вне summary (как у соседних колонок); summary — только < 37.5em, шире его нет: ни Tab-остановки без действия, ни
 // «свёрнуто» при видимых ссылках (4.1.2, ревью core r3 п. 4, 14).
+// Стадия ЖК — `StageBadge dated`: «Старт продаж · {d}» парой D83 с «Продажи 1-й очереди открыты» (дата старта — в
+// <html data-start> каждой страницы, Base D138; e2e dates.spec, интеграция r2).
 import '~/components/layout/critical/site-map.css';
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Breadcrumbs from '~/components/layout/Breadcrumbs.astro';
-import Badge from '~/components/ui/Badge.astro';
+import StageBadge from '~/components/zhk/StageBadge.astro';
 import { stage } from '~/components/layout/nav';
 import { siteMap, type MapLink } from '~/lib/published';
 import { crumbs, meta } from '~/lib/seo';
@@ -109,9 +111,7 @@ const jump = [{ href: '#map-zhk', label: 'ЖК' }, ...groups.map((g) => ({ href:
                 </h3>
                 <p class="site-map__note">
                   {tp(`${z.zhk.highway} · ${z.zhk.km} км`)}
-                  <Badge kind={s.kind} icon={s.icon}>
-                    {tp(s.text)}
-                  </Badge>
+                  <StageBadge view={{ ...s, text: tp(s.text) }} dated />
                 </p>
               </div>
               <div class="site-map__cols">
