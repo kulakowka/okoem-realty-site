@@ -290,4 +290,25 @@ describe('first-screen: замер в браузере на нарочно сл�
       await fx.stop();
     }
   }, 120_000);
+
+  it('CLI --engine webkit (ревью r1 mobile P2-11): окно с префиксом «webkit», [overflow] страницы шире 320', async () => {
+    const wide = page(`<main><section><h1>Дом</h1><a data-hero-cta href="/">Выбрать</a></section>
+      <div style="width:340px;height:10px"></div><form><input type="hidden" name="lead" value="viewing page"><button>Записаться</button></form></main>`);
+    const fx = await fixtureDist({ '/qa-wide/': wide });
+    try {
+      const r = await run(process.execPath, [
+        'scripts/qa/first-screen.mjs',
+        fx.base,
+        '--engine',
+        'webkit',
+        '--viewports',
+        '320x568',
+        '/qa-wide/',
+      ]).catch((e) => e);
+      expect(r.code).toBe(1);
+      expect(r.stdout).toMatch(/✗ webkit 320x568 \/qa-wide\/ \/qa-wide\/ — .*\[overflow\] scrollWidth 34\d > 320/);
+    } finally {
+      await fx.stop();
+    }
+  }, 120_000);
 });

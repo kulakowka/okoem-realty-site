@@ -154,7 +154,8 @@ const STATES: State[] = [
     key: 'T18:semeynaya-ipoteka',
     open: async (p) => {
       const c = await need(p, 'mortgage-calc');
-      await c.locator('label:has([name$="children"][value="2"])').click();
+      // «3», а не SSR-значение (по умолчанию 2 ребёнка — buy 02.12, business P2-19): состояние после ввода
+      await c.locator('label:has([name$="children"][value="3"])').click();
       return '#raschet';
     },
   },

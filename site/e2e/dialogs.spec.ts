@@ -329,7 +329,7 @@ test.describe('ранний клик (D46)', () => {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await visit(page, LEAD_PAGE(), { wait: 'domcontentloaded' });
-    const btn = await need(page, '[commandfor="lead"][value="viewing"]', LEAD_OWNER);
+    const btn = await need(page, '[commandfor="lead"][value="viewing"]', { ...LEAD_OWNER, early: true }); // до frame — нарочно
     const t0 = Date.now();
     await btn.click({ noWaitAfter: true });
     await page.locator('#lead[open]').waitFor({ state: 'visible', timeout: 3_000 });
@@ -347,7 +347,7 @@ test.describe('ранний клик (D46)', () => {
       await r.continue().catch(() => {});
     });
     await visit(page, LEAD_PAGE(), { wait: 'domcontentloaded' });
-    const btn = await need(page, '[commandfor="lead"][value="viewing"]', LEAD_OWNER);
+    const btn = await need(page, '[commandfor="lead"][value="viewing"]', { ...LEAD_OWNER, early: true }); // до frame — нарочно
     const t0 = Date.now();
     await btn.click({ noWaitAfter: true });
     await page.locator('#lead[open]').waitFor({ state: 'visible', timeout: 3_000 });

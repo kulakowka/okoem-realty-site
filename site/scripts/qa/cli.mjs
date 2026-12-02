@@ -68,14 +68,35 @@ export const VIEWPORTS_1E = /** @type {const} */ ([
 /** Мобайл — ширина < 64em (шапка 56, бар), как в CSS проекта */
 export const isMobile = (/** @type {number} */ w) => w < 1024;
 
-/** Chrome stable (как LH и qa/*): Playwright из node_modules сайта */
-export async function launch() {
-  const { chromium } = require('playwright');
+/** Движки браузерных гейтов: Chrome stable (как LH) и WebKit Playwright — телефон как iPhone 15 Pro (ревью r1 mobile P2-11) */
+export const ENGINES = /** @type {const} */ (['chromium', 'webkit']);
+/** Устройство телефона в WebKit: UA и DPR iPhone 15 Pro (проект webkit-iphone в playwright.config.ts) */
+export const WEBKIT_PHONE = 'iPhone 15 Pro';
+
+/**
+ * Движок из `--engine` (по умолчанию chromium); неизвестный — ошибка
+ * @param {string | undefined} v
+ * @returns {'chromium' | 'webkit'}
+ */
+export function engineOf(v) {
+  const e = v ?? 'chromium';
+  if (!(/** @type {readonly string[]} */ (ENGINES).includes(e))) throw new Error(`--engine ${e}: ожидается ${ENGINES.join(' | ')}`);
+  return /** @type {'chromium' | 'webkit'} */ (e);
+}
+
+/**
+ * Браузер гейта: Chrome stable (как LH и qa/*) или WebKit Playwright (`npx playwright install webkit`, шаг env)
+ * @param {'chromium' | 'webkit'} [engine]
+ */
+export async function launch(engine = 'chromium') {
+  const { chromium, webkit } = require('playwright');
+  if (engine === 'webkit') return webkit.launch({ headless: true });
   return chromium.launch({ channel: 'chrome', headless: true, args: ['--ignore-certificate-errors'] });
 }
 
 /**
- * Контекст окна: < 768 — телефон (isMobile, touch); DPR 1, если не задан; ru-RU, Москва
+ * Контекст окна: < 768 — телефон (isMobile, touch); DPR 1, если не задан; ru-RU, Москва. WebKit-телефон — UA и DPR
+ * iPhone 15 Pro (у ревьюера WebKit 320 и 390 — 3x: ширины из aspect-ratio и метрики шрифта, P1-3, P1-4)
  * @param {import('playwright').Browser} browser
  * @param {number} w
  * @param {number} h
@@ -83,9 +104,11 @@ export async function launch() {
  */
 export function context(browser, w, h, extra = {}) {
   const phone = w < 768;
+  const iphone = phone && browser.browserType?.().name() === 'webkit' ? require('playwright').devices[WEBKIT_PHONE] : null;
   return browser.newContext({
     viewport: { width: w, height: h },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: iphone?.deviceScaleFactor ?? 1,
+    ...(iphone ? { userAgent: iphone.userAgent } : {}),
     isMobile: phone,
     hasTouch: phone,
     locale: 'ru-RU',

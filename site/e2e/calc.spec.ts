@@ -1,4 +1,4 @@
-// Калькуляторы (SPEC §6.7, 10 §10.18, 80 §80.11, §4.1 «калькулятор — hash»): семейная с 2 детьми → «Покажу квартиры
+// Калькуляторы (SPEC §6.7, 10 §10.18, 80 §80.11, §4.1 «калькулятор — hash»): семейная с 3 детьми → «Покажу квартиры
 // до X» → каталог с ценой (data-carry); комбо — два договора и «Покажу квартиры до X»; рассрочка — ползунок меняет результат;
 // FamilyCheck fit → `#prog=family&children=N` в калькулятор, not_fit → рыночная. Числа — эталоны vitest buy.
 import type { Page } from '@playwright/test';
@@ -11,11 +11,12 @@ test.beforeEach(({}, info) => only(info, 'chromium-412', 'chromium-1440', 'webki
 const resultText = (page: Page, sel: string) =>
   page.locator(sel).evaluate((el) => [...el.querySelectorAll('[data-slot]')].map((x) => x.textContent?.trim()).join('|'));
 
-test('семейная, 2 детей → hash и «Покажу квартиры до X» → каталог с ценой', async ({ page }) => {
+// «3»: по умолчанию в калькуляторе 2 ребёнка (business P2-19, buy 02.12) — клик по отмеченному радио не даёт input/change
+test('семейная, 3 детей → hash и «Покажу квартиры до X» → каталог с ценой', async ({ page }) => {
   await visit(page, 'T18:semeynaya-ipoteka');
   const calc = await need(page, 'mortgage-calc');
-  await calc.locator('label:has([name$="children"][value="2"])').click();
-  await expect(page).toHaveURL(/#prog=family&children=2\b/, { timeout: 5_000 });
+  await calc.locator('label:has([name$="children"][value="3"])').click();
+  await expect(page).toHaveURL(/#prog=family&children=3\b/, { timeout: 5_000 });
   const budget = calc.locator('[data-slot="budget"]');
   await expect(budget).toBeVisible();
   await expect(budget).toHaveText(/Покажу квартиры до\s+[\d,]+\s*млн/);

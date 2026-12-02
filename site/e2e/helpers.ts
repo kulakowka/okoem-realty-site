@@ -167,19 +167,22 @@ const pageOf = (p: Page | Locator): Page => ('page' in p && typeof p.page === 'f
 export interface NeedOpts {
   why?: string;
   owner?: string;
+  /** До каркаса L2: не ждать `html.motion-ready` (ранний клик D46 — тест нарочно действует до frame) */
+  early?: boolean;
 }
 const needOpts = (o: string | NeedOpts | undefined, why: string): NeedOpts =>
-  typeof o === 'string' ? { why: o } : { why: o?.why ?? why, owner: o?.owner };
+  typeof o === 'string' ? { why: o } : { why: o?.why ?? why, owner: o?.owner, early: o?.early };
 
 /**
- * Первый видимый элемент по селектору, который можно нажать: кнопки уходящего бара — мимо (D143: visibility с задержкой,
- * клик по ним ждал до таймаута — интеграция r1, ≈ 19 ✗); нет — skip, пока не сдан владелец (owner или шаблон
- * страницы), иначе провал
- * @param o причина или { why, owner }
+ * Первый видимый элемент по селектору, который можно нажать: после каркаса L2 (`html.motion-ready`, письмо core 02.12),
+ * кнопки уходящего бара — мимо (D143: visibility с задержкой, клик по ним ждал до таймаута — интеграция r1, ≈ 19 ✗),
+ * цель — в центре окна и не перекрыта (qa/reach.mjs); нет — skip, пока не сдан владелец (owner или шаблон страницы),
+ * иначе провал
+ * @param o причина или { why, owner, early }
  */
 export async function need(page: Page | Locator, selector: string, o?: string | NeedOpts): Promise<Locator> {
-  const { why, owner } = needOpts(o, 'нет видимого элемента контракта');
-  const hit = await firstReachable(page.locator(selector));
+  const { why, owner, early } = needOpts(o, 'нет видимого элемента контракта');
+  const hit = await firstReachable(page.locator(selector), { frame: !early });
   if (hit) return hit;
   return notDelivered(pageOf(page).url(), `${selector}: ${why}`, owner);
 }

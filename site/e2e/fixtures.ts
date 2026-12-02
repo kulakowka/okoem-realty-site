@@ -1,11 +1,13 @@
 // Фикстуры e2e (60 §60.15.5, SPEC §6.7): `test` с noConsole, forceFallbacks и хранилищем эталонов.
 // · noConsole — тест падает на console.error, pageerror, requestfailed, ответ ≥ 400, securitypolicyviolation;
 //   исключения — `allowErrors` (только тест ошибки JSON: route.abort). Отмена запроса уходом со страницы — не ошибка.
+//   Шум движка CSP — только `style-src-attr` теневого <select> в WebKit Playwright (qa/csp-noise.mjs; Safari 26.5.2 чист).
 // · forceFallbacks (проекты WebKit) — нет `command`/`commandForElement`/`closedBy` и событий `command`: страница
 //   обязана работать на фолбэках core (`dialog-fallback.ts`), как в браузере без Invoker Commands.
 // · fixture — localStorage до первой загрузки (templates.json `fixture`; те же данные ставит qa/lh.mjs через CDP —
 //   e2e/fixture-data.ts): `cmp-2`, `fav-2`.
 import { test as base, expect, type BrowserContextOptions, type Page } from '@playwright/test';
+import { cspInitScript } from '../scripts/qa/csp-noise.mjs';
 import { FIXTURES, type FixtureId } from './fixture-data.ts';
 
 export { FIXTURE_LOTS, FIXTURES, isFixture, type FixtureId, type StoreFixture } from './fixture-data.ts';
@@ -80,14 +82,9 @@ export const test = base.extend<Options & Fixtures>({
   },
   page: async ({ page, browserName, forceFallbacks, allowErrors, pageErrors }, use) => {
     if (forceFallbacks) await page.addInitScript(dropInvokers);
-    await page.addInitScript(() =>
-      addEventListener('securitypolicyviolation', (e) => {
-        // WebKit (Playwright) красит теневой UA-стиль <select> как style-src страницы — не нарушение сайта
-        if (e.target instanceof HTMLSelectElement && e.violatedDirective.startsWith('style-src')) return;
-        const t = e.target instanceof Element ? e.target.localName : '';
-        console.error(`[csp] ${e.violatedDirective} ${e.blockedURI} ${t}`);
-      }),
-    );
+    // нарушения CSP → console.error [csp]; шум WebKit Playwright — style-src-attr теневого дерева <select> без своего
+    // style (Safari 26.5.2 его не шлёт; ревью r1 mobile P2-11) — qa/csp-noise.mjs
+    await page.addInitScript({ content: cspInitScript(browserName === 'webkit') });
     page.on('console', (m) => {
       if (m.type() !== 'error') return;
       // в WebKit то же нарушение CSP приходит ещё и текстом без адреса — источник истины выше, событие [csp]

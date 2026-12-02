@@ -2,7 +2,7 @@
 // вкладке, следующая вкладка того же контекста — с чистым хранилищем, переходы внутри вкладки ввод не сбрасывают.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FIXTURES } from '../../e2e/fixture-data.ts';
-import { context, eachPage, fixtureOf, launch, seed } from './cli.mjs';
+import { context, eachPage, engineOf, fixtureOf, launch, seed } from './cli.mjs';
 import { fixtureDist } from './fixture-dist.ts';
 
 describe('qa/cli: fixtureOf', () => {
@@ -48,6 +48,33 @@ describe('qa/cli: seed в браузере', () => {
       await ctx.close();
     }
   }, 90_000);
+});
+
+// ревью r1 mobile P2-11: WebKit-телефон в гейтах — как проект webkit-iphone (UA и DPR iPhone 15 Pro), десктоп — DPR 1
+describe('qa/cli: движок', () => {
+  it('engineOf: по умолчанию chromium, webkit, прочее — ошибка', () => {
+    expect(engineOf(undefined)).toBe('chromium');
+    expect(engineOf('webkit')).toBe('webkit');
+    expect(() => engineOf('firefox')).toThrow(/--engine firefox/);
+  });
+  it('WebKit < 768 — iPhone (UA, DPR 3, touch); ≥ 768 — DPR 1 без touch', async () => {
+    const browser = await launch('webkit');
+    try {
+      const phone = await context(browser, 320, 568);
+      const p = await phone.newPage();
+      await p.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><p>т</p>');
+      expect(
+        await p.evaluate(() => [/iPhone/.test(navigator.userAgent), devicePixelRatio, matchMedia('(pointer: coarse)').matches, innerWidth]),
+      ).toEqual([true, 3, true, 320]);
+      await phone.close();
+      const desk = await context(browser, 1440, 900);
+      const d = await desk.newPage();
+      expect(await d.evaluate(() => [/iPhone/.test(navigator.userAgent), devicePixelRatio])).toEqual([false, 1]);
+      await desk.close();
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
 });
 
 // интеграция r2: glyphs упал на `page.goto` 30 с (сон машины) и не проверил остальные эталоны — сбой страницы не роняет гейт

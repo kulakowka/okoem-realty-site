@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Первый экран — инварианты (гейт, SPEC §6.7, D98 п. 4, 20 §20.25 п. 5, 40 [motion-1e]). usage:
-//   node scripts/qa/first-screen.mjs <base> [T01 T08:free /url … | urls.txt] [--viewports 360x640,…] [--json file]
+//   node scripts/qa/first-screen.mjs <base> [T01 T08:free /url … | urls.txt] [--viewports 360x640,…] [--engine webkit] [--json file]
+//   · --engine webkit — WebKit Playwright, телефон как iPhone 15 Pro (ревью r1 mobile P2-11: verify — 320×568); в строках
+//     окно с префиксом «webkit», координаты 20 — только Chromium;
 //   · окна — 11 вьюпортов 03 §4 (+ 1024×768 для [header-fit], 1280×800 — координаты каталога); prefers-reduced-motion:
 //     no-preference (40 §40.4: LH и first-screen — без reduce); замер через 1 с после load, старты анимаций — с начала
 //     навигации (recordMotion: animationstart, transitionstart, Element.animate);
@@ -18,7 +20,7 @@
 //   · эталон pending — всё предупреждениями (диагностика); координаты 20 — first-screen.coords.json, > 24 px — diag.
 // --json: {checked, errors[], warnings[], diag[]} для verify; код 1 — есть ошибки.
 import { readFileSync } from 'node:fs';
-import { args, context, delivered, launch, line, seed, targets, VIEWPORTS_1E, writeReport } from './cli.mjs';
+import { args, context, delivered, engineOf, launch, line, seed, targets, VIEWPORTS_1E, writeReport } from './cli.mjs';
 import { match } from '../../src/lib/routes.ts';
 import {
   BAR_FIT_WIDTHS,
@@ -43,6 +45,9 @@ const a = args();
 const json = a.opt('--json');
 const vpArg = a.opt('--viewports');
 const lengthArg = a.opt('--length');
+const engine = engineOf(a.opt('--engine'));
+/** Подпись окна в строках: WebKit — с префиксом (те же ключи эталонов и окна в обоих движках) */
+const vpTag = (/** @type {string} */ vp) => (engine === 'webkit' ? `webkit ${vp}` : vp);
 const [base, ...rest] = a.rest;
 if (!base) {
   console.error('usage: node scripts/qa/first-screen.mjs <base> [T01 /url … | urls.txt] [--viewports 360x640,…] [--json file]');
@@ -89,7 +94,7 @@ const errors = [];
 const warnings = [];
 const diag = [];
 let checked = 0;
-const browser = await launch();
+const browser = await launch(engine);
 try {
   for (const [w, h] of viewports) {
     const vp = `${w}x${h}`;
@@ -103,7 +108,7 @@ try {
       const res = await page.goto(base + it.url, { waitUntil: 'load' }).catch((e) => e);
       if (!res || res instanceof Error || res.status() >= 400) {
         (it.pending ? warnings : errors).push(
-          `[first-screen] ${vp} ${it.key}: ${res instanceof Error ? res.message.split('\n')[0] : res?.status()}`,
+          `[first-screen] ${vpTag(vp)} ${it.key}: ${res instanceof Error ? res.message.split('\n')[0] : res?.status()}`,
         );
         await page.close();
         continue;
@@ -142,9 +147,9 @@ try {
         );
       }
       const coordVp = t && CATALOG_D.has(t) && w >= 1024 ? '1280x800' : vp;
-      if (vp === coordVp) for (const s of coordsDiag(m, COORDS[t ?? '']?.[vp])) diag.push(`${it.key} ${vp} ${s}`);
+      if (vp === coordVp && engine === 'chromium') for (const s of coordsDiag(m, COORDS[t ?? '']?.[vp])) diag.push(`${it.key} ${vp} ${s}`);
 
-      const tag = `${vp} ${it.key} ${it.url}`;
+      const tag = `${vpTag(vp)} ${it.key} ${it.url}`;
       const errs = got.errors.map((e) => `${e} · ${tag}${it.pending ? ' (pending, диагностика)' : ''}`);
       const warns = got.warnings.map((e) => `${e} · ${tag}`);
       if (it.pending) warnings.push(...errs, ...warns);
