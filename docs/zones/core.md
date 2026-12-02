@@ -9,7 +9,7 @@
 
 ### Готовность
 
-ГОТОВНОСТЬ_R1
+accept `0253b52` (02.12, 4 634 с, load 16–45) — ❌ только `e2e` **1 ✗ чужой**: `keyboard.spec` T01 webkit-1440 «фокус виден…» — таймаут 90 с (`scrollIdle`/`keyboard.press`); отдельно воспроизводится и на сборке `rc1` (1:38, тот же таймаут) — методика qa под нагрузкой (письмо). Своё зелёное: `check` 0, `lint`, `lint-styles`, `unit` 4 877 ✓, `zone-guard` ✓, сборка 843 стр., `budget` 0 ошибок, `seo-assert`, `feeds-assert`, `link-graph`, `links` 2 312 / битых 0, `overflow-360`, `layout`, `transfer`, `glyphs`, LH `/karta-sayta/` и `/404.html` 4 из 4; e2e ✓ 2 038. Путь к нему: прогон `83ed3cf` — ✗ `feeds-assert` 10 (город в H1 T05 ≠ имени фида, откатил), ✗ e2e 37 (33 `pages-structure` — `.vh`-знак H1 в innerText, 3 `#napisat` — перенос бара из L2; исправлено/откатано), два unit под нагрузкой (`inp.test`, `plan/css.test` — чужие, отдельно ✓). Точечно по сборке `0253b52`: `pages-structure` + `dialogs` chromium-360/webkit-iphone — 84 ✓. Глазами (Chrome/WebKit, dev 4301): мега 1440 — шапка `rgb(246 244 238)`; чипы T02 390 — 100/99 px Chromium/WebKit, текст по центру; reveal на тёмной — `pine-950`; фокус «Шахматка» 1440 — кольцо внутри пункта; имя ЖК 320 — 2 строки 128 px; альбом 740×360 — «Фильтры» 95×40 справа внизу; «О проекте» 24, «MAX» 44; разряды «11 878 440 ₽» видны.
 
 ### По находкам
 
@@ -43,7 +43,7 @@
 
 ### Бюджеты
 
-ИНЛАЙН_R1
+Сборка зоны (open, 843 стр.) против `rc1`, br 11: **инлайн-CSS** T01 `/` 8 921 → **8 864** (−57), шахматка T09k К4 8 964 → **8 924** (−40), T03 ТЗ 8 573 → 8 543, лот k4-118 8 416 → 8 356 — запас `dist-ym` (T09 1 Б, T01 13 Б по r3) вырос; лицо U+202F, ✓ чипа, `.vh-sep` — в инлайне, фокус подменю, альбом, мега — после отрисовки (`ui.css`). **L2 frame** 3 106 → **3 297 Б** (+191: `menu-history`, IO формы B14, мега/шапка; доля core ≈ 2,49 КБ ≤ 2,6), **L1** +22 Б (клавиша вкладок на остров). `budget` — 0 ошибок (предупреждения `[html]` T03/T08 > 28–30 КБ — как в rc-1).
 
 ### Входящие (ревью r1, 02.12)
 
@@ -922,3 +922,5 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 - accept 2026-12-02 20:04 · `589e6fa` · verify --zone core: ❌ красный (dist-report/verify.md)
 
 - accept 2026-12-02 20:07 · `589e6fa` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 21:25 · `0253b52` · verify --zone core: ❌ красный (dist-report/verify.md)
