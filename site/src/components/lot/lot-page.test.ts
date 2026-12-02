@@ -122,15 +122,18 @@ describe('lotPage (T08, T08t, 20 §20.10)', () => {
     }
   });
 
-  it('B20 — сначала другие планировки, своя — только добором (ревью r1 desktop P2-20: 4 клона таблицы «на других этажах»)', () => {
-    const m = lotPage('tz-k4-118', deps);
-    expect(m.similar.some((u) => u.plan.floorPlanId === m.lot.plan.floorPlanId)).toBe(false);
-    // своя планировка — после всех чужих: у ТЗ 1-го этажа и СЛ других кандидатов меньше 4
-    for (const id of ['tz-k1-46', 'sl-k1-5']) {
-      const fp = lotPage(id, deps);
-      const own = fp.similar.map((u) => u.plan.floorPlanId === fp.lot.plan.floorPlanId);
-      expect(own.indexOf(true) === -1 || !own.slice(own.indexOf(true)).includes(false), id).toBe(true);
+  it('B20 — одна своя планировка первой, дальше другие, своя — добором (ревью r1 desktop P2-20: 4 клона таблицы)', () => {
+    for (const id of ['tz-k4-118', 'tz-k1-7', 'tz-k4-22', 'tz-k1-46', 'sl-k1-5']) {
+      const m = lotPage(id, deps);
+      const own = m.similar.map((u) => u.plan.floorPlanId === m.lot.plan.floorPlanId);
+      // после первой карточки своя планировка — только хвостом (добор), чужие — подряд
+      const rest = own.slice(1);
+      expect(rest.indexOf(true) === -1 || !rest.slice(rest.indexOf(true)).includes(false), id).toBe(true);
     }
+    // у лота с другими кандидатами — не больше одной своей
+    const m = lotPage('tz-k4-118', deps);
+    expect(m.similar.filter((u) => u.plan.floorPlanId === m.lot.plan.floorPlanId).length).toBeLessThanOrEqual(1);
+    expect(m.similar.length).toBe(4);
   });
 
   it('контекст формы и расчёт: цена и очередь лота; built — только ипотека', () => {

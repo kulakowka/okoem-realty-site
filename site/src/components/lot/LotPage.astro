@@ -84,71 +84,36 @@ const bg = (b: Block) => surfaceClass(at(b));
     </span>
   </p>
   <section class="lot-top container" slot="hero">
-    {/* <article> внутри hero: снимок ♡ (acts.ts core: closest('article, [popover], main')) берёт цену и планировку
-         {zhk}-{slug} из hero — крошки T07, а не карточку B20 другой планировки ниже (ревью r1: fav.spec, fp tz-3e-68m);
-         section снаружи — hero для гейтов (motion-scope, first-screen, legal clones) */}
-    <article class="lot-top__in">
-      <Breadcrumbs items={crumbs(lot.url)} />
-      <div class="lot-top__grid">
-        <header class="lot-top__head">
-          <h1>
-            <span class="main">{tp(typo(pm.h1.main))}</span>
-            {pm.h1.rest && <span class="rest">{tp(typo(pm.h1.rest))}</span>}
-          </h1>
-          <div class="lot-meta">
-            <div class="lot-meta__info">
-              {free ? (
-                <p class="lot-meta__st">{th ? 'Свободен' : 'Свободна'}</p>
-              ) : (
-                <Badge kind="warn" icon="lock">
-                  Бронь
+    <Breadcrumbs items={crumbs(lot.url)} />
+    <div class="lot-top__grid">
+      <header class="lot-top__head">
+        <h1>
+          <span class="main">{tp(typo(pm.h1.main))}</span>
+          {pm.h1.rest && <span class="rest">{tp(typo(pm.h1.rest))}</span>}
+        </h1>
+        <div class="lot-meta">
+          <div class="lot-meta__info">
+            {free ? (
+              <p class="lot-meta__st">{th ? 'Свободен' : 'Свободна'}</p>
+            ) : (
+              <Badge kind="warn" icon="lock">
+                Бронь
+              </Badge>
+            )}
+            {promo ? (
+              <a class="badge badge--promo lot-meta__promo" href={url.offer(promo.slug)} data-end={promo.end}>
+                {promo.chip}
+              </a>
+            ) : (
+              badge && (
+                <Badge kind={badge.kind} icon={badge.icon}>
+                  {badge.text}
                 </Badge>
-              )}
-              {promo ? (
-                <a class="badge badge--promo lot-meta__promo" href={url.offer(promo.slug)} data-end={promo.end}>
-                  {promo.chip}
-                </a>
-              ) : (
-                badge && (
-                  <Badge kind={badge.kind} icon={badge.icon}>
-                    {badge.text}
-                  </Badge>
-                )
-              )}
-              <HorizonMeter view={lot.view} variant="line" />
-            </div>
-            <div class="lot-meta__acts">
-              <button
-                class="btn btn--icon lot-act"
-                type="button"
-                data-act="fav"
-                data-lot={lot.id}
-                aria-pressed="false"
-                aria-label="В избранное"
-              >
-                <Icon name="heart" />
-              </button>
-              <button
-                class="btn btn--icon lot-act"
-                type="button"
-                data-act="cmp"
-                data-lot={lot.id}
-                aria-pressed="false"
-                aria-label="Сравнить"
-              >
-                <Icon name="git-compare-arrows" />
-              </button>
-            </div>
+              )
+            )}
+            <HorizonMeter view={lot.view} variant="line" />
           </div>
-        </header>
-        <div class="lot-top__media">
-          <LotMedia m={m} />
-        </div>
-        <div class="lot-top__buy">
-          {/* ≥ 64em, сводка прилипла (scroll-state, lot.css): строка H1 и ♡ над ней — H1 и мета ушли под шапку (ревью r1
-             desktop P2-20); без поддержки и до прилипания — скрыта */}
-          <p class="lot-stuck">
-            <span class="lot-stuck__t">{tp(typo(pm.h1.main))}</span>
+          <div class="lot-meta__acts">
             <button
               class="btn btn--icon lot-act"
               type="button"
@@ -159,107 +124,130 @@ const bg = (b: Block) => surfaceClass(at(b));
             >
               <Icon name="heart" />
             </button>
-          </p>
-          <p class="lot-price">
-            <span class="lot-price__v num" data-price data-queue={q}>
-              {rub(lot.price)}
-            </span>
-            {lot.priceOld !== null && lot.priceOld > lot.price && (
-              <span class="lot-price__old num">
-                <span class="vh">Было </span>
-                <s data-price data-queue={q}>
-                  {rub(lot.priceOld)}
-                </s>
-              </span>
-            )}
-          </p>
-          <p class="lot-price__sub num">
-            <span data-price data-queue={q}>
-              {ppmText(lot.ppm)}
-            </span>
-            <a href="#raschet">Рассчитать платёж&nbsp;↓</a>
-          </p>
-          {m.upgrade && (
-            <p class="lot-price__upg num">
-              {m.upgrade.text}&nbsp;—{' '}
-              <span data-price data-queue={q}>
-                {rub(m.upgrade.total)}
-              </span>
-            </p>
-          )}
-          <div class="lot-legal">
-            <Disclaimer kind="zhk" queue={lot.queue.id} />
-            <Disclaimer kind="price" />
-            <LotPrintCalc path={lot.url} installment={!m.raschet.built} />
-          </div>
-          {free ? (
-            <div class="lot-cta" data-hero-cta>
-              <button
-                class="btn btn--primary btn--l lot-cta__b"
-                type="button"
-                commandfor="lead"
-                command="show-modal"
-                value="viewing"
-                data-place="hero"
-                data-ctx={ctxAttr}
-              >
-                Записаться на показ
-              </button>
-              <button
-                class="btn btn--secondary lot-cta__b"
-                type="button"
-                commandfor="lead"
-                command="show-modal"
-                value="lot"
-                data-intent="book"
-                data-queue={q}
-                data-place="hero"
-                data-ctx={ctxAttr}
-              >
-                Запросить бронь
-              </button>
-              <p class="lot-cta__note">{`Бесплатно\u00A0· ${plural(company.sales.bookingHours, FORMS.hour)} после звонка менеджера`}</p>
-            </div>
-          ) : (
-            <div class="lot-cta lot-cta--one" data-hero-cta>
-              <p class="lot-cta__state">
-                {tp(`По данным на ${asOf} ${what} ${th ? 'забронирован' : 'забронирована'}.`)}{' '}
-                <a href={plan.url}>Похожие — в этой планировке</a>
-              </p>
-              <button
-                class="btn btn--primary btn--l lot-cta__b"
-                type="button"
-                commandfor="lead"
-                command="show-modal"
-                value="lot"
-                data-intent="notify"
-                data-place="hero"
-                data-ctx={ctxAttr}
-              >
-                Сообщить, если освободится
-              </button>
-            </div>
-          )}
-          <div class="lot-tools">
-            <button class="btn btn--icon lot-tools__i" type="button" data-act="share" aria-label="Поделиться">
-              <Icon name="share-2" />
+            <button class="btn btn--icon lot-act" type="button" data-act="cmp" data-lot={lot.id} aria-pressed="false" aria-label="Сравнить">
+              <Icon name="git-compare-arrows" />
             </button>
-            <button class="btn btn--icon lot-tools__i" type="button" data-act="print" aria-label="Распечатать">
-              <Icon name="printer" />
-            </button>
-            {free && remote && (
-              <a class="btn btn--tertiary lot-tools__b" href={`${remote}#zayavka`}>
-                Купить без визита
-              </a>
-            )}
           </div>
         </div>
-        {!free && m.similar.length > 0 && <LotSimilar lots={m.similar} th={th} zhk={zhk} inHero />}
-        <div class="lot-top__info">
-          <LotSpecs m={m} />
+      </header>
+      <div class="lot-top__media">
+        <LotMedia m={m} />
+      </div>
+      <div class="lot-top__buy">
+        {/* ≥ 64em, сводка прилипла (scroll-state, lot.css): строка H1 и ♡ над ней — H1 и мета ушли под шапку (ревью r1
+             desktop P2-20); без поддержки и до прилипания — скрыта */}
+        <p class="lot-stuck">
+          <span class="lot-stuck__t">{tp(typo(pm.h1.main))}</span>
+          <button
+            class="btn btn--icon lot-act"
+            type="button"
+            data-act="fav"
+            data-lot={lot.id}
+            aria-pressed="false"
+            aria-label="В избранное"
+          >
+            <Icon name="heart" />
+          </button>
+        </p>
+        <p class="lot-price">
+          <span class="lot-price__v num" data-price data-queue={q}>
+            {rub(lot.price)}
+          </span>
+          {lot.priceOld !== null && lot.priceOld > lot.price && (
+            <span class="lot-price__old num">
+              <span class="vh">Было </span>
+              <s data-price data-queue={q}>
+                {rub(lot.priceOld)}
+              </s>
+            </span>
+          )}
+        </p>
+        <p class="lot-price__sub num">
+          <span data-price data-queue={q}>
+            {ppmText(lot.ppm)}
+          </span>
+          <a href="#raschet">Рассчитать платёж&nbsp;↓</a>
+        </p>
+        {m.upgrade && (
+          <p class="lot-price__upg num">
+            {m.upgrade.text}&nbsp;—{' '}
+            <span data-price data-queue={q}>
+              {rub(m.upgrade.total)}
+            </span>
+          </p>
+        )}
+        <div class="lot-legal">
+          <Disclaimer kind="zhk" queue={lot.queue.id} />
+          <Disclaimer kind="price" />
+          <LotPrintCalc path={lot.url} installment={!m.raschet.built} />
+        </div>
+        {free ? (
+          <div class="lot-cta" data-hero-cta>
+            <button
+              class="btn btn--primary btn--l lot-cta__b"
+              type="button"
+              commandfor="lead"
+              command="show-modal"
+              value="viewing"
+              data-place="hero"
+              data-ctx={ctxAttr}
+            >
+              Записаться на показ
+            </button>
+            <button
+              class="btn btn--secondary lot-cta__b"
+              type="button"
+              commandfor="lead"
+              command="show-modal"
+              value="lot"
+              data-intent="book"
+              data-queue={q}
+              data-place="hero"
+              data-ctx={ctxAttr}
+            >
+              Запросить бронь
+            </button>
+            <p class="lot-cta__note">{`Бесплатно\u00A0· ${plural(company.sales.bookingHours, FORMS.hour)} после звонка менеджера`}</p>
+          </div>
+        ) : (
+          <div class="lot-cta lot-cta--one" data-hero-cta>
+            <p class="lot-cta__state">
+              {tp(`По данным на ${asOf} ${what} ${th ? 'забронирован' : 'забронирована'}.`)}{' '}
+              <a href={plan.url}>Похожие — в этой планировке</a>
+            </p>
+            <button
+              class="btn btn--primary btn--l lot-cta__b"
+              type="button"
+              commandfor="lead"
+              command="show-modal"
+              value="lot"
+              data-intent="notify"
+              data-place="hero"
+              data-ctx={ctxAttr}
+            >
+              Сообщить, если освободится
+            </button>
+          </div>
+        )}
+        <div class="lot-tools">
+          <button class="btn btn--icon lot-tools__i" type="button" data-act="share" aria-label="Поделиться">
+            <Icon name="share-2" />
+          </button>
+          <button class="btn btn--icon lot-tools__i" type="button" data-act="print" aria-label="Распечатать">
+            <Icon name="printer" />
+          </button>
+          {free && remote && (
+            <a class="btn btn--tertiary lot-tools__b" href={`${remote}#zayavka`}>
+              Купить без визита
+            </a>
+          )}
         </div>
       </div>
-    </article>
+      {!free && m.similar.length > 0 && <LotSimilar lots={m.similar} th={th} zhk={zhk} inHero />}
+      <div class="lot-top__info">
+        <LotSpecs m={m} />
+      </div>
+    </div>
   </section>
 
   <link rel="stylesheet" href={catalogCss} />

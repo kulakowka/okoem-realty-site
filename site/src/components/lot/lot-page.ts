@@ -227,12 +227,15 @@ export function lotPage(id: string, deps: LotPageDeps): LotPage {
   const unit = unitOf(lot);
   const floors = sameLayoutOtherFloors(unit);
   const others = (floors.length ? floors : sameLayoutElsewhere(unit)).map((u) => lotView(u));
-  // B20 — сначала другие планировки (порядок similar() data, D137 п. 3), своя — только добором: её лоты уже в таблице
-  // «на других этажах», «Похожие» из 4 клонов ничего не добавляли (ревью r1 desktop P2-20); без добора у 15 лотов (СЛ,
-  // ТХ, ТЗ 1-го этажа) блок пустел бы при ненулевом similar() ([must-link] link-graph)
+  // B20 — одна карточка своей планировки (первая в порядке similar() data, D137 п. 3), дальше другие планировки, своя —
+  // добором: её лоты уже в таблице «на других этажах», «Похожие» из 4 клонов ничего не добавляли (ревью r1 desktop
+  // P2-20). Своя — первой: у брони (B20 в hero) это ближайшая замена, и снимок ♡ core (planOf: первый план /plans/ в
+  // <main>) берёт планировку лота, а не чужой карточки (fav.spec; письмо core — сначала крошки). Без добора у 15 лотов
+  // (СЛ, ТХ, ТЗ 1-го этажа) блок пустел бы при ненулевом similar() ([must-link] link-graph)
   const cand = similarTo(unit, Infinity);
   const own = (x: Unit) => x.floorPlanId === unit.floorPlanId;
-  const similar = sameKind(unit, [...cand.filter((x) => !own(x)), ...cand.filter(own)]).map((u) => lotView(u));
+  const mine = cand.filter(own);
+  const similar = sameKind(unit, [...mine.slice(0, 1), ...cand.filter((x) => !own(x)), ...mine.slice(1)]).map((u) => lotView(u));
   const opt = lot.finishOptions.find((f) => f.total > lot.price);
   const ends = [
     ...activeOffers()
