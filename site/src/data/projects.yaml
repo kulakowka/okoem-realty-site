@@ -155,6 +155,7 @@ projects:
     seo:
       place: { prep: на Новорижском шоссе, text: у соснового бора в Истринском округе }
       okrug: городской округ Истра
+      city: Истра
     feed: { yandexBuildingId: '0', locality: Павловская Слобода } # населённый пункт YRL (в locality — только округ)
     developerId: sz-sg
     salesOfficeId: office-main
@@ -247,6 +248,7 @@ projects:
     seo:
       place: { prep: на Рублёвке, text: у липового парка в Одинцовском округе }
       okrug: Одинцовский городской округ
+      city: Одинцово
     feed: { yandexBuildingId: '0', locality: Жуковка } # населённый пункт YRL (в locality — только округ)
     developerId: sz-sl
     salesOfficeId: office-main
@@ -312,7 +314,8 @@ projects:
       corridor: [300000, 390000]
       budget: [11800000, 72500000]
     views:
-      azimuthDeg: 120
+      # 118°, не 120° (ревью сайта r1, бизнес P1-2): ряд B (298°) и на нижних этажах — ≥ 2 ч солнца в марте (СанПиН 1.2.3685-21)
+      azimuthDeg: 118
       sides: { T: water, R: forest, B: yard, L: street }
       sectorDeg: [120, 180]
       horizonKm: { water: [1.4, 4, 7], forest: [0.06, 0.8, 2.5], yard: [0.05, 0.05, 0.06], street: [0.1, 0.3, 0.8] }
@@ -320,6 +323,7 @@ projects:
     seo:
       place: { prep: на Дмитровском шоссе, text: у Пестовского водохранилища в Мытищинском округе }
       okrug: городской округ Мытищи
+      city: Мытищи
     feed: { yandexBuildingId: '0', locality: Пестово } # населённый пункт YRL (в locality — только округ)
     developerId: sz-tz
     salesOfficeId: office-tz
@@ -358,6 +362,7 @@ projects:
       - { id: tz-clinic, kind: clinic, name: Поликлиника, driveMin: 12, xy: [780, 520], source: *poi }
       - { id: tz-station, kind: transport, name: Железнодорожная станция, driveMin: 15, xy: [860, 600], source: *poi }
     # Ход строительства (10 §10.21): единственный источник процентов и стадий для T11 и промптов BUILD-* (D47, D95)
+    # Проценты — свои у каждого корпуса: меньший дом впереди, разброс в очереди 5–7 п. п. (ревью сайта r1, бизнес P2-16)
     construction:
       - id: tz-2026-07
         date: '2026-07-25'
@@ -366,12 +371,12 @@ projects:
           Во втором ряду бетонируют каркасы: корпус 4 дошёл до седьмого этажа, корпуса 5 и 6 — до шестого и пятого.
           На набережной размечают прогулочную дорожку, у берега начали забивку свай под пирс.
         progress:
-          - { buildingId: tz-k1, stage: facade, pct: 62 }
-          - { buildingId: tz-k2, stage: facade, pct: 62 }
-          - { buildingId: tz-k3, stage: facade, pct: 62 }
-          - { buildingId: tz-k4, stage: frame, pct: 38, floorsDone: 7 }
-          - { buildingId: tz-k5, stage: frame, pct: 38, floorsDone: 6 }
-          - { buildingId: tz-k6, stage: frame, pct: 38, floorsDone: 5 }
+          - { buildingId: tz-k1, stage: facade, pct: 63 }
+          - { buildingId: tz-k2, stage: facade, pct: 65 }
+          - { buildingId: tz-k3, stage: facade, pct: 59 }
+          - { buildingId: tz-k4, stage: frame, pct: 37, floorsDone: 7 }
+          - { buildingId: tz-k5, stage: frame, pct: 39, floorsDone: 6 }
+          - { buildingId: tz-k6, stage: frame, pct: 40, floorsDone: 5 }
         media: [tz-BUILD-1]
       - id: tz-2026-08
         date: '2026-08-25'
@@ -380,12 +385,12 @@ projects:
           этаж, корпуса 5 и 6 — на седьмой и шестой. На набережной забили сваи под пирс и уложили основание
           прогулочной дорожки. Вдоль будущего бульвара прокладывают ливнёвку и кабельные линии.
         progress:
-          - { buildingId: tz-k1, stage: facade, pct: 66 }
-          - { buildingId: tz-k2, stage: facade, pct: 66 }
-          - { buildingId: tz-k3, stage: facade, pct: 66 }
-          - { buildingId: tz-k4, stage: frame, pct: 43, floorsDone: 8 }
-          - { buildingId: tz-k5, stage: frame, pct: 43, floorsDone: 7 }
-          - { buildingId: tz-k6, stage: frame, pct: 43, floorsDone: 6 }
+          - { buildingId: tz-k1, stage: facade, pct: 67 }
+          - { buildingId: tz-k2, stage: facade, pct: 69 }
+          - { buildingId: tz-k3, stage: facade, pct: 63 }
+          - { buildingId: tz-k4, stage: frame, pct: 42, floorsDone: 8 }
+          - { buildingId: tz-k5, stage: frame, pct: 44, floorsDone: 7 }
+          - { buildingId: tz-k6, stage: frame, pct: 45, floorsDone: 6 }
         media: [tz-BUILD-2]
       - id: tz-2026-09
         date: '2026-09-25'
@@ -394,12 +399,12 @@ projects:
           Каркасы второй очереди закрыты — девять, восемь и семь этажей. На набережной собрали настил пирса, у воды
           высаживают первые деревья. Во дворе первой очереди размечают детскую и спортивную площадки.
         progress:
-          - { buildingId: tz-k1, stage: engineering, pct: 70 }
-          - { buildingId: tz-k2, stage: engineering, pct: 70 }
-          - { buildingId: tz-k3, stage: engineering, pct: 70 }
-          - { buildingId: tz-k4, stage: frame, pct: 48, floorsDone: 9 }
-          - { buildingId: tz-k5, stage: frame, pct: 48, floorsDone: 8 }
-          - { buildingId: tz-k6, stage: frame, pct: 48, floorsDone: 7 }
+          - { buildingId: tz-k1, stage: engineering, pct: 71 }
+          - { buildingId: tz-k2, stage: engineering, pct: 73 }
+          - { buildingId: tz-k3, stage: engineering, pct: 67 }
+          - { buildingId: tz-k4, stage: frame, pct: 47, floorsDone: 9 }
+          - { buildingId: tz-k5, stage: frame, pct: 49, floorsDone: 8 }
+          - { buildingId: tz-k6, stage: frame, pct: 51, floorsDone: 7 }
         media: [tz-BUILD-3]
       - id: tz-2026-10
         date: '2026-10-25'
@@ -408,12 +413,12 @@ projects:
           Во второй очереди после закрытия каркасов готовят кладку наружных стен. Пирс готов к установке понтонов
           весной. Во дворе первой очереди уложили основание под покрытие площадок и дорожек.
         progress:
-          - { buildingId: tz-k1, stage: engineering, pct: 74 }
-          - { buildingId: tz-k2, stage: engineering, pct: 74 }
-          - { buildingId: tz-k3, stage: engineering, pct: 74 }
-          - { buildingId: tz-k4, stage: frame, pct: 53, floorsDone: 9 }
-          - { buildingId: tz-k5, stage: frame, pct: 53, floorsDone: 8 }
-          - { buildingId: tz-k6, stage: frame, pct: 53, floorsDone: 7 }
+          - { buildingId: tz-k1, stage: engineering, pct: 75 }
+          - { buildingId: tz-k2, stage: engineering, pct: 78 }
+          - { buildingId: tz-k3, stage: engineering, pct: 71 }
+          - { buildingId: tz-k4, stage: frame, pct: 51, floorsDone: 9 }
+          - { buildingId: tz-k5, stage: frame, pct: 54, floorsDone: 8 }
+          - { buildingId: tz-k6, stage: frame, pct: 56, floorsDone: 7 }
         media: [tz-BUILD-4]
 
   # ── Ольховый яр: строится, ДДУ, эскроу ──
@@ -454,7 +459,9 @@ projects:
       corridor: [255000, 330000]
       budget: [9400000, 38900000]
     views:
-      azimuthDeg: 160
+      # 115°, не 160° (ревью сайта r1, бизнес P1-2): секции повёрнуты на 45° — у однобоких квартир ряда B окна на СЗ (295°),
+      # а не на С; у каждой квартиры ≥ 2 ч солнца в марте (СанПиН 1.2.3685-21)
+      azimuthDeg: 115
       sides: { T: ravine, R: park, B: yard, L: street }
       sectorDeg: [90, 150]
       horizonKm: { ravine: [0.06, 1.5, 3], park: [0.05, 0.6, 1.2], yard: [0.05, 0.05, 0.06], street: [0.1, 0.3, 0.6] }
@@ -462,6 +469,7 @@ projects:
     seo:
       place: { prep: в Апрелевке, text: у лесного оврага в Апрелевке }
       okrug: Наро-Фоминский городской округ
+      city: Апрелевка
     feed: { yandexBuildingId: '0' }
     developerId: sz-oy
     salesOfficeId: office-oy
@@ -499,6 +507,8 @@ projects:
       - { id: oy-clinic, kind: clinic, name: Поликлиника, driveMin: 8, xy: [740, 500], source: *poi }
       - { id: oy-shop, kind: shop, name: Супермаркет, walkMin: 7, xy: [620, 460], source: *poi }
       - { id: oy-station, kind: transport, name: Станция «Апрелевка», driveMin: 10, xy: [820, 580], source: *poi }
+    # Проценты — свои у каждого корпуса, как в текстах отчётов: кровля К3 отстаёт от К1–К2, каркас К6 — на этаж ниже К4–К5;
+    # разброс в очереди 5–6 п. п. (ревью сайта r1, бизнес P2-16)
     construction:
       - id: oy-2026-07
         date: '2026-07-25'
@@ -507,12 +517,12 @@ projects:
           Во второй очереди на корпусах 4–6 бетонируют первые этажи. Над ручьём в овраге начали ставить опоры
           пешеходного моста. На участке детского сада размечают оси и готовят основание.
         progress:
-          - { buildingId: oy-k1, stage: roof, pct: 41 }
-          - { buildingId: oy-k2, stage: roof, pct: 41 }
-          - { buildingId: oy-k3, stage: roof, pct: 41 }
-          - { buildingId: oy-k4, stage: frame, pct: 12, floorsDone: 1 }
-          - { buildingId: oy-k5, stage: frame, pct: 12, floorsDone: 1 }
-          - { buildingId: oy-k6, stage: frame, pct: 12, floorsDone: 1 }
+          - { buildingId: oy-k1, stage: roof, pct: 44 }
+          - { buildingId: oy-k2, stage: roof, pct: 42 }
+          - { buildingId: oy-k3, stage: roof, pct: 38 }
+          - { buildingId: oy-k4, stage: frame, pct: 13, floorsDone: 1 }
+          - { buildingId: oy-k5, stage: frame, pct: 14, floorsDone: 1 }
+          - { buildingId: oy-k6, stage: frame, pct: 10, floorsDone: 1 }
         media: [oy-BUILD-1]
       - id: oy-2026-08
         date: '2026-08-25'
@@ -521,12 +531,12 @@ projects:
           на второй этаж, на корпусе 6 бетонируют перекрытие первого. Мост через ручей собран на опорах, рядом
           прокладывают дорожку вдоль оврага. На участке детского сада залили фундаментную плиту.
         progress:
-          - { buildingId: oy-k1, stage: roof, pct: 46 }
-          - { buildingId: oy-k2, stage: roof, pct: 46 }
-          - { buildingId: oy-k3, stage: roof, pct: 46 }
-          - { buildingId: oy-k4, stage: frame, pct: 16, floorsDone: 2 }
-          - { buildingId: oy-k5, stage: frame, pct: 16, floorsDone: 2 }
-          - { buildingId: oy-k6, stage: frame, pct: 16, floorsDone: 1 }
+          - { buildingId: oy-k1, stage: roof, pct: 49 }
+          - { buildingId: oy-k2, stage: roof, pct: 47 }
+          - { buildingId: oy-k3, stage: roof, pct: 42 }
+          - { buildingId: oy-k4, stage: frame, pct: 17, floorsDone: 2 }
+          - { buildingId: oy-k5, stage: frame, pct: 18, floorsDone: 2 }
+          - { buildingId: oy-k6, stage: frame, pct: 13, floorsDone: 1 }
         media: [oy-BUILD-2]
       - id: oy-2026-09
         date: '2026-09-25'
@@ -535,12 +545,12 @@ projects:
           Каркасы корпусов 4–6 стоят на уровне второго этажа — бетонируют стены и колонны третьего. У детского сада
           поднимают стены первого этажа, в овраге закончили тропу вдоль ручья.
         progress:
-          - { buildingId: oy-k1, stage: roof, pct: 51 }
-          - { buildingId: oy-k2, stage: roof, pct: 51 }
-          - { buildingId: oy-k3, stage: roof, pct: 51 }
-          - { buildingId: oy-k4, stage: frame, pct: 21, floorsDone: 2 }
-          - { buildingId: oy-k5, stage: frame, pct: 21, floorsDone: 2 }
-          - { buildingId: oy-k6, stage: frame, pct: 21, floorsDone: 2 }
+          - { buildingId: oy-k1, stage: roof, pct: 54 }
+          - { buildingId: oy-k2, stage: roof, pct: 52 }
+          - { buildingId: oy-k3, stage: roof, pct: 48 }
+          - { buildingId: oy-k4, stage: frame, pct: 22, floorsDone: 2 }
+          - { buildingId: oy-k5, stage: frame, pct: 23, floorsDone: 2 }
+          - { buildingId: oy-k6, stage: frame, pct: 19, floorsDone: 2 }
         media: [oy-BUILD-3]
       - id: oy-2026-10
         date: '2026-10-25'
@@ -549,12 +559,12 @@ projects:
           вышли на третий этаж, корпус 6 — на второй. Мост через ручей открыт для строителей, тропа вдоль оврага
           готова. Во дворе первой очереди начали подготовку грунта под озеленение.
         progress:
-          - { buildingId: oy-k1, stage: roof, pct: 56 }
+          - { buildingId: oy-k1, stage: roof, pct: 59 }
           - { buildingId: oy-k2, stage: roof, pct: 56 }
-          - { buildingId: oy-k3, stage: roof, pct: 56 }
-          - { buildingId: oy-k4, stage: frame, pct: 26, floorsDone: 3 }
-          - { buildingId: oy-k5, stage: frame, pct: 26, floorsDone: 3 }
-          - { buildingId: oy-k6, stage: frame, pct: 26, floorsDone: 2 }
+          - { buildingId: oy-k3, stage: roof, pct: 53 }
+          - { buildingId: oy-k4, stage: frame, pct: 27, floorsDone: 3 }
+          - { buildingId: oy-k5, stage: frame, pct: 29, floorsDone: 3 }
+          - { buildingId: oy-k6, stage: frame, pct: 23, floorsDone: 2 }
         media: [oy-BUILD-4]
 
   # ── Высокий луг: vl-1 presale (старт продаж — anchor + 13), vl-2 concept (D8, D10, D82) ──
@@ -564,8 +574,10 @@ projects:
     class: premium
     formats: [club, roofHouse, townhouse]
     locality: Одинцовский г. о., Звенигород
-    address: Звенигородское шоссе, 46 км, квартал «Высокий луг»
-    highway: Звенигородское шоссе
+    # Можайское (ревью сайта r1, бизнес P2-18): «Звенигородского» направления в классификаторах МО нет; к Звенигороду ведут
+    # Можайское (через Голицыно) и Новорижское — Новорижское уже у «Сосновой гряды»
+    address: Можайское шоссе, 46 км, квартал «Высокий луг»
+    highway: Можайское шоссе
     kmFromMkad: 46
     minsToMkad: { am: 45, pm: 60, method: 'Яндекс Карты, вт–чт, медиана 4 недель, 7:30 и 19:00 (оценка)', asOf: '2026-10-29' }
     usp: [Берег 38 м над рекой, Луг 9 га, Вид до 12 км]
@@ -595,7 +607,8 @@ projects:
       townhouse: { base: 367000, lambda: 0.60, corridor: [360000, 420000], budget: [74000000, 119000000] }
       roof: { base: 595000, lambda: 1.00, corridor: [600000, 690000], budget: [125000000, 221000000] }
     views:
-      azimuthDeg: 150
+      # 115°, не 150° (ревью сайта r1, бизнес P1-2): дома повёрнуты на 35° вместе с блоками ТХ — ряд B на СЗ (295°), ≥ 2 ч
+      azimuthDeg: 115
       sides: { T: valley, R: yard, B: yard, L: meadow }
       sectorDeg: [150, 220]
       horizonKm: { valley: [8, 12, 14], meadow: [0.4, 1.2, 14], yard: [0.05, 0.06] }
@@ -603,6 +616,7 @@ projects:
     seo:
       place: { prep: в Звенигороде, text: на берегу Москвы-реки в Звенигороде }
       okrug: Одинцовский городской округ
+      city: Звенигород
     feed: { yandexBuildingId: '0' }
     developerId: sz-vl
     salesOfficeId: office-vl

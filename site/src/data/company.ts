@@ -30,7 +30,7 @@ export const company = {
     fixDays: 30,
     fixAfterViewingDays: 90,
   },
-  sales: { vipThreshold: 80_000_000, bookingHours: 72, bookingExtendHours: 72 }, // VIP — только отсюда (D87)
+  sales: { vipThreshold: 80_000_000, bookingHours: 72, bookingExtendHours: 72, tradeInFixDays: 60 }, // VIP — только отсюда (D87)
   service: { warrantyVisitDays: 3 }, // гарантийный выезд УК, рабочих дней (01 §5.9, 20 §20.19)
   // Обработчики ПДн в демо — категории, без телефонии и записи звонков (70)
   processors: [

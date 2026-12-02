@@ -531,7 +531,7 @@ describe('проекции §7.3 А2', () => {
       band: 'mid',
       horizonKm: 1.5,
       openSectorDeg: 120,
-      sunHoursMarch: 9.4,
+      sunHoursMarch: 6.5,
       note: null,
       asOf: '2026-11-01',
     });
@@ -629,9 +629,9 @@ describe('проекции §7.3 А2', () => {
 
 describe('паспорт вида на лотах каталога (10 §10.12)', () => {
   const units = cat.lots.filter(isUnit);
-  it('ОЯ к1 эт. 7, фасад T (160°) → high, 3 км, 150°, 9,9 ч, «Вид на 3 км»', () => {
+  it('ОЯ к1 эт. 7, фасад T (115°) → high, 3 км, 150°, 7 ч, «Вид на 3 км»', () => {
     const l = units.find((u) => u.buildingId === 'oy-k1' && u.floor === 7 && u.at === 'T');
-    expect(l?.view).toMatchObject({ side: 'ravine', band: 'high', horizonKm: 3, openSectorDeg: 150, sunHoursMarch: 9.9 });
+    expect(l?.view).toMatchObject({ side: 'ravine', band: 'high', horizonKm: 3, openSectorDeg: 150, sunHoursMarch: 7 });
     expect(sp(viewLine(l!.view))).toBe('Вид на 3 км');
   });
   it('ВЛ эт. 4, долина → «Вид на 12 км»; ДнК — roof, 14 км', () => {
@@ -771,7 +771,7 @@ describe('проекции фазы 1 (20 §20.4, §20.9–20.12, 50 §50.13): �
     expect(constructionOf('oy', cat)[0]?.progress[0]).toEqual({
       building: { id: 'oy-k1', n: 1, name: 'Корпус 1' },
       stage: 'roof',
-      pct: 56,
+      pct: 59,
       floorsDone: null,
     });
     expect(constructionOf('sg', cat)).toEqual([]);

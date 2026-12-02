@@ -49,7 +49,18 @@ describe('файлы данных — схемы .strict()', () => {
         .find((p) => p.id === 'tz')
         ?.construction.at(-1)
         ?.progress.map((p) => p.pct),
-    ).toEqual([74, 74, 74, 53, 53, 53]);
+    ).toEqual([75, 78, 71, 51, 54, 56]);
+    // у корпусов очереди — свои проценты (ревью сайта r1, бизнес P2-16): в отчёте очередь не «74/74/74»
+    for (const p of cat.projects)
+      for (const c of p.construction) {
+        const byPhase = new Map<string, number[]>();
+        for (const x of c.progress) {
+          const ph = cat.buildings.find((b) => b.id === x.buildingId)?.phaseId ?? '?';
+          byPhase.set(ph, [...(byPhase.get(ph) ?? []), x.pct]);
+        }
+        for (const [ph, pcts] of byPhase)
+          if (pcts.length > 1) expect(new Set(pcts).size, `${c.id} ${ph}: ${pcts.join('/')}`).toBe(pcts.length);
+      }
   });
   it('POI — по 6 на ЖК (у ВЛ 5: демонстрационный зал — офис продаж, не POI), в viewBox 1000 × 750', () => {
     for (const p of cat.projects) {

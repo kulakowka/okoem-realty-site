@@ -2,7 +2,6 @@
 // viewLine(), названия лота и слоты карточки lotSlots(). Модуль безопасен для клиента: его читают генератор (Node),
 // load.ts, страницы и острова catalog (`lib/catalog/view.ts` реэкспортирует lotSlots — одна функция для SSR и клиента).
 import { NBSP, area as fmtArea, dateShort, dayMonth, formatNumber, km, ppmText, quarterText, rub } from '../format.ts';
-import { url } from '../routes.ts';
 import type {
   Band,
   BuildState,
@@ -411,6 +410,17 @@ export interface LotSlots {
 /** Участок в сотках с шагом 0,1: 158 м² → «1,6» */
 const sotki = (m2: number) => formatNumber(Math.round(m2 / 10) / 10);
 
+/**
+ * Пути лота T08/T08t и акции T20 — буква `lotPath()` и `url.offer()` из routes.ts (равенство по всем лотам и акциям —
+ * status.test). Без импорта routes: модуль идёт в клиентские чанки выдачи, избранного и квиза, а импорт оставлял в них
+ * побочную ссылку на чанк routes — граф движка lot-filter 18,01 КБ > 18 (ревью сайта r1, бюджет [island])
+ */
+const lotHref = (l: Pick<SlotLot, 'kind' | 'zhk' | 'korpus' | 'number'>) =>
+  l.kind === 'townhouse'
+    ? `/zhk/${l.zhk.slug}/taunhaus/t${l.korpus}-${l.number}/`
+    : `/zhk/${l.zhk.slug}/kvartira/k${l.korpus}-${l.number}/`;
+const offerHref = (slug: string) => `/akcii/${slug}/`;
+
 /** Тексты слотов `data-slot` (рендер — клон <template> + textContent) */
 export function lotSlots(l: SlotLot): LotSlots {
   const th = l.kind === 'townhouse';
@@ -420,7 +430,7 @@ export function lotSlots(l: SlotLot): LotSlots {
     : `эт.${NBSP}${l.floor}${l.floorTo ? `–${l.floorTo}` : ''}/${l.floors}`;
   const korpus = `${th ? 'блок' : 'корп.'}${NBSP}${l.korpus}`;
   return {
-    href: url.lot({ zhk: l.zhk.slug, kind: l.kind, korpus: l.korpus, number: l.number }),
+    href: lotHref(l),
     title: typo(unitTitle(u, l.area)),
     titleShort: typo(unitTitle(u, l.area, true)),
     price: rub(l.price),
@@ -435,7 +445,7 @@ export function lotSlots(l: SlotLot): LotSlots {
     status: l.status === 'reserved' ? 'Бронь' : '',
     finish: l.finishOption ? 'Отделка — опция' : '',
     promo: l.promo ? l.promo.chip : '',
-    promoHref: l.promo ? url.offer(l.promo.slug) : '',
+    promoHref: l.promo ? offerHref(l.promo.slug) : '',
     promoEnd: l.promo ? l.promo.end : '',
     plan: `/plans/${l.planFile}.svg`,
   };

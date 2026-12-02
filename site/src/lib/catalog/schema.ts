@@ -18,6 +18,9 @@ export const isActive = (o: { start: string; end: string }, asOf: string): boole
 export const priceSub = (l: Unit): 'main' | 'townhouse' | 'roof' =>
   l.kind === 'townhouse' ? 'townhouse' : l.format === 'roofHouse' ? 'roof' : 'main';
 
+/** Минимум часов солнца в марте у лота (СанПиН 1.2.3685-21: ≥ 2 ч хотя бы в одной комнате) */
+export const SUN_MIN_H = 2;
+
 /** Структурные инварианты — на любой эпохе; пустой список — ок */
 export function invariants(cat: Catalog): string[] {
   const e: string[] = [];
@@ -99,6 +102,11 @@ export function invariants(cat: Catalog): string[] {
       if (prev && cur && ppmBaseOf(cur) < ppmBaseOf(prev)) e.push(`стояк ${key}: ppm эт. ${cur.floor} < эт. ${prev.floor}`);
     }
   }
+
+  // инсоляция (ревью сайта r1, бизнес P1-2): у каждой квартиры и ТХ ≥ 2 ч солнца в марте по модели 10 §10.12
+  // (sunHours) — норма СанПиН 1.2.3685-21 для 1–3-комнатных; однобоких северных квартир нет ни в одном ЖК
+  for (const l of units)
+    if (l.view.sunHoursMarch < SUN_MIN_H) e.push(`${l.id}: ${l.view.sunHoursMarch} ч солнца в марте < ${SUN_MIN_H} ч (СанПиН)`);
 
   // экспликация лота: Σ комнат + Σ строк наружного (outdoorPart, до сотых) = area (D90, SPEC §6.6)
   for (const l of units)

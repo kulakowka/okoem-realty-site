@@ -23,6 +23,7 @@ import {
   viewLineKind,
   type SlotLot,
 } from './status.ts';
+import { readFileSync } from 'node:fs';
 import { LAYOUTS } from '../../data/catalog.config.ts';
 
 /** Неразрывные пробелы (U+00A0, U+202F) → обычный: сравниваем текст, набор проверяет format.test (core) */
@@ -246,6 +247,24 @@ describe('lotSlots', () => {
     expect(s.href).toBe('/zhk/tihiy-zaton/taunhaus/t2-118/');
     expect(sp(s.place)).toBe('Тихий затон · блок 2 · 3 уровня · участок 3 сот.');
     expect(s.keys).toBe('Дом сдан');
+  });
+  it('href и promoHref — буква routes.ts (lotPath, url.offer) на всех лотах и акциях: status.ts routes не импортирует', async () => {
+    const { lotPath, url } = await import('../routes.ts');
+    const { getCatalog, isUnit } = await import('./load.ts');
+    const cat = getCatalog();
+    const units = cat.lots.filter(isUnit);
+    expect(units.length).toBeGreaterThan(1900);
+    for (const u of units) {
+      const zhk = cat.projects.find((p) => p.id === u.projectId)!;
+      const ref = { zhk: zhk.slug, kind: u.kind, korpus: cat.buildings.find((b) => b.id === u.buildingId)!.n, number: u.number };
+      expect(lotSlots({ ...base, ...ref, zhk: { slug: zhk.slug, name: zhk.name } }).href, u.id).toBe(lotPath(ref));
+    }
+    expect(cat.offers.length).toBeGreaterThan(0);
+    for (const o of cat.offers) {
+      const promo = { slug: o.id, chip: 'x', end: o.end }; // slug акции = id (lotView)
+      expect(lotSlots({ ...base, promo }).promoHref, o.id).toBe(url.offer(o.id));
+    }
+    expect(readFileSync(new URL('./status.ts', import.meta.url), 'utf8')).not.toMatch(/from '\.\.\/routes/);
   });
 });
 

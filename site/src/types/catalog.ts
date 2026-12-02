@@ -276,7 +276,8 @@ export const Project = z
         near: z.partialRecord(ViewId, z.string().includes('{m}')),
       })
       .strict(),
-    seo: z.object({ place: z.object({ prep: text(20), text: text(60) }).strict(), okrug: text() }).strict(),
+    // city — короткий гео-токен title T03, T04, T05, T07 (ревью сайта r1, seo P1-1; читает core `lib/seo.ts`)
+    seo: z.object({ place: z.object({ prep: text(20), text: text(60) }).strict(), okrug: text(), city: text(20) }).strict(),
     // демо '0'; locality — населённый пункт YRL `locality-name`, если в `locality` его нет (СГ, СЛ, ТЗ: там только округ)
     feed: z
       .object({
@@ -694,7 +695,15 @@ export const Company = z
     partner: z
       .object({ commissionPct: z.record(ProjectId, pair(z.number())), fixDays: z.literal(30), fixAfterViewingDays: z.literal(90) })
       .strict(),
-    sales: z.object({ vipThreshold: z.literal(80_000_000), bookingHours: z.literal(72), bookingExtendHours: z.literal(72) }).strict(),
+    /** tradeInFixDays — закрепление новой квартиры при обмене (08b §2.4 `{tradein.fixDays}`, 02 «фиксация 60 дней»; ревью сайта r1, business P2-10) */
+    sales: z
+      .object({
+        vipThreshold: z.literal(80_000_000),
+        bookingHours: z.literal(72),
+        bookingExtendHours: z.literal(72),
+        tradeInFixDays: z.literal(60),
+      })
+      .strict(),
     /** Сервис УК (01 §5.9, 20 §20.19 «Гарантийный выезд — за 3 рабочих дня») */
     service: z.object({ warrantyVisitDays: z.literal(3) }).strict(),
     processors: z.array(z.object({ role: text(), name: text(), address: text() }).strict()).min(1),
