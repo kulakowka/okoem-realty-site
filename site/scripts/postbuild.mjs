@@ -203,7 +203,7 @@ const plainText = (h) =>
     .replace(/&nbsp;/g, '\u00a0')
     .replace(/&[#\w]+;/g, ' ');
 /**
- * `<span class="main">…</span>` + `<span class="rest">` в <h1>: между ними — `<span class="vh">{знак}</span>` по h1Sep(),
+ * `<span class="main">…</span>` + `<span class="rest">` в <h1>: в конце `.main` — `<span class="h1-sep">{знак}</span>` по h1Sep(),
  * тому же правилу, что h1Text() для name/headline JSON-LD: textContent «Дом с горизонтом. Новостройки…», а не одна фраза
  * (`[jsonld-visible]` сверяет name с текстом <h1>). Зоны рисуют части без знака — он ставится здесь, один раз на сайт
  */
@@ -214,7 +214,11 @@ export function injectH1Sep(html) {
     if (main < 0 || rest < main) return h1;
     const head = h1.slice(0, rest).trimEnd();
     const sep = h1Sep(plainText(h1.slice(main, rest)), plainText(h1.slice(rest)));
-    return sep && head.endsWith('</span>') ? `${head}<span class="vh">${sep}</span>${h1.slice(head.length)}` : h1;
+    // знак — последним в `.main`, строчным `.h1-sep` (кегль 0): `.vh` (absolute) блокифицируется, и innerText давал
+    // «Окоёма» . Новостройки» вместо textContent «Окоёма». Новостройки» (e2e pages-structure, 50 §50.14)
+    return sep && head.endsWith('</span>')
+      ? `${head.slice(0, -7)}<span class="h1-sep">${sep}</span></span>${h1.slice(head.length)}`
+      : h1;
   });
 }
 

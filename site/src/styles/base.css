@@ -59,6 +59,10 @@
   :is(h1, h2) .main {
     display: block;
   }
+  /* знак h1Sep между .main и .rest (postbuild 1b): строчный и без ширины — в textContent и innerText, не на экране */
+  .h1-sep {
+    font-size: 0;
+  }
   :is(h1, h2) .rest {
     display: block;
     margin-block-start: var(--space-3);
