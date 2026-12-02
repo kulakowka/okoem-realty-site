@@ -2,6 +2,7 @@
 // тест сверяет текст сообщения, а не только код (мутант, снявший одно подправило, тест роняет).
 // Здесь же qa/iptc-check и qa/storage-check: scripts/qa/** по глобам — зона qa (просьба исключить их тесты — inbox/qa.md).
 import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -34,7 +35,7 @@ import {
 import { jpeg } from '../seo/fixtures/mini-site.mjs';
 import { AI_SOURCE, digitalSourceType, expectations, run as runIptc, xmpOf } from './qa/iptc-check.mjs';
 import { pdfLang, pdfString } from './qa/pdf-check.mjs';
-import { compare, inlineScripts, probeUrls, run as runStorage, scanJs } from './qa/storage-check.mjs';
+import { compare, inlineScripts, probeUrls, run as runStorage, scanJs, visit } from './qa/storage-check.mjs';
 import { Report, baseContext, find, findAll, parseHtml, parsePage } from './seo-assert.mjs';
 
 type Pub = { path: string; t: string; ix: string; canonical: string; ctx: Record<string, string> };
@@ -247,6 +248,17 @@ describe('lint-ads: Dz по шаблонам 70 §70.3.3', () => {
     expect(zhkTextExpected(q('sg-1'), { phasesOf })).toBe(
       'Продавец — ООО «СЗ „Окоём Гряда“». Дом введён в эксплуатацию 20 декабря 2022, разрешение № 50-00-000101-2022.',
     );
+  });
+  it('строка Dz variant="line" (D139 п. 8, #cell-preview): один застройщик — «{застройщик} · проектная декларация…»; сданный и два застройщика — откат к А–Г', () => {
+    expect(zhkTextExpected(q('tz-1', 'tz-2'), { phasesOf, line: true })).toBe(
+      'ООО «СЗ „Окоём Затон“» · проектная декларация — на наш.дом.рф ↗ (демо: юрлица вымышлены)',
+    );
+    expect(zhkTextExpected(q('vl-1'), { phasesOf, line: true, demo: false })).toBe(
+      'ООО «СЗ „Окоём Луг“» · проектная декларация — на наш.дом.рф ↗',
+    );
+    // сданный (В), сданный + строящийся (Б + Г), два застройщика (Б) — строки нет, полный шаблон как без line
+    for (const ids of [['sg-1'], ['tz-1', 'tz-2', 'sg-1'], ['tz-1', 'tz-2', 'vl-1']])
+      expect(zhkTextExpected(q(...ids), { phasesOf, line: true })).toBe(zhkTextExpected(q(...ids), { phasesOf }));
   });
   it('сверка: пробелы у ↗ и « года» не различаются; лишний застройщик, ИНН и иной текст — свои сообщения', () => {
     expect(canonDz('на наш.дом.рф (x)↗ (демо).')).toBe(canonDz('на наш.дом.рф (x) ↗(демо).'));
@@ -470,6 +482,10 @@ describe('lint-ads: [offers]', () => {
   });
 });
 
+/** Dz-строка превью шахматки (D139 п. 8, `<Disclaimer variant="line">`) — разметка сборки main */
+const DZ_LINE = DZ_TZ.replace('disclaimer--zhk', 'disclaimer--zhk disclaimer--line')
+  .replace('Застройщик — ООО «СЗ „Окоём Затон“». Проектная декларация — на', 'ООО «СЗ „Окоём Затон“» · проектная декларация — на')
+  .replace('(демо: юрлица вымышлены).</p>', '(демо: юрлица вымышлены)</p>');
 describe('lint-ads: [legal-zhk]', () => {
   const sec = (inner: string) => `<section>${inner}</section>`;
   const price = (q = 'tz-1 tz-2', t = 'от 11,8 млн ₽') => `<p><span data-price data-queue="${q}">${t}</span></p>`;
@@ -511,6 +527,20 @@ describe('lint-ads: [legal-zhk]', () => {
     ['Dz в aria-hidden', `<div aria-hidden="true">${DZ_TZ}</div>`, [/скрыта \(aria-hidden\)/]],
     ['Dz в закрытом details', `<details><summary>Оговорка</summary>${DZ_TZ}</details>`, [/скрыта \(закрытый <details>\)/]],
     ['Dz в шаблоне — не ошибка', `<template>${DZ_TZ}</template>`, []],
+    // variant="line" (D139 п. 8): строка превью шахматки сверяется со своей формой; класс без формы и форма без класса — ✗
+    ['Dz-строка .disclaimer--line — чисто', DZ_LINE, []],
+    [
+      'Dz-строка с полным текстом А',
+      DZ_TZ.replace('disclaimer--zhk', 'disclaimer--zhk disclaimer--line'),
+      [/Dz «tz-1 tz-2»: текст ≠ шаблону/],
+    ],
+    ['строка без класса --line', DZ_LINE.replace(' disclaimer--line', ''), [/Dz «tz-1 tz-2»: текст ≠ шаблону/]],
+    ['Dz-строка у сданного — шаблон В', DZ_SG.replace('disclaimer--zhk', 'disclaimer--zhk disclaimer--line'), []],
+    [
+      'Dz-строка у двух застройщиков — шаблон Б, не строка',
+      DZ_LINE.replace('tz-1 tz-2', 'tz-1 tz-2 vl-1'),
+      [/Dz «tz-1 tz-2 vl-1»: текст ≠ шаблону 70 §70\.3\.3: «ООО .* · проектная декларация.*» ≠ «Застройщики: /],
+    ],
   ] as const)('%s', (_, extra, want) => expectErrors(zhk(extra as string), [...want]));
   it.each([
     [
@@ -1439,6 +1469,56 @@ describe('storage-check', () => {
       '[storage-registry] d: ключ «cmp.v1» (область ?) не в реестре STORAGE (lib/storage.ts)',
     ]);
   });
+  it('visit: таймаут goto — повтор тем же пределом, второй — причина строкой; иная ошибка — без повтора; HTTP ≥ 400 (интеграция r2)', async () => {
+    const timeout = Object.assign(new Error('page.goto: Timeout 30000ms exceeded.\nCall log: …'), { name: 'TimeoutError' });
+    const fake = (...steps: (Error | number)[]) => {
+      const calls: { timeout: number }[] = [];
+      return {
+        calls,
+        goto: async (u: string, o: { timeout: number }) => {
+          if (u === 'about:blank') return null; // снятие зависшего перехода перед повтором
+          calls.push(o);
+          const s = steps.shift();
+          if (s instanceof Error) throw s;
+          return { status: () => s ?? 200 };
+        },
+      };
+    };
+    const once = fake(timeout, 200);
+    expect(await visit(once, '/a/', 30_000)).toBeNull();
+    expect(once.calls.map((c) => c.timeout)).toEqual([30_000, 30_000]);
+    const twice = fake(timeout, timeout, 200);
+    expect(await visit(twice, '/a/')).toBe('page.goto: Timeout 30000ms exceeded. (попыток 2)');
+    expect(twice.calls).toHaveLength(2);
+    const refused = fake(new Error('net::ERR_CONNECTION_REFUSED'), 200);
+    expect(await visit(refused, '/a/')).toBe('net::ERR_CONNECTION_REFUSED');
+    expect(refused.calls).toHaveLength(1);
+    expect(await visit(fake(404), '/a/')).toBe('HTTP 404');
+  });
+  it('зонд в Chromium: страница не ответила или 404 — ✗ [storage-probe] строкой, прогон идёт дальше; открытая — ключи сверены (интеграция r2)', async () => {
+    const srv = createServer((req, res) => {
+      if (req.url === '/ok/') res.end('<!doctype html><script>localStorage.setItem("zzz.v9","1")</script>');
+      else if (req.url === '/net/') res.writeHead(404).end('<!doctype html><p>нет</p>');
+      // прочее — молчит (сон машины): goto ждёт до таймаута; сокет снимается потом, чтобы не держать закрытие Chrome
+      else setTimeout(() => req.socket.destroy(), 2_000);
+    });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    const dist = mkdtempSync(join(tmpdir(), 'st-probe-'));
+    try {
+      const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+      const r = await runStorage({ dist, base, urls: ['/spit/', '/net/', '/ok/'], timeout: 400 });
+      expect(r.errors).toEqual([
+        '[storage-probe] /spit/: зонд не открыл страницу — page.goto: Timeout 400ms exceeded. (попыток 2); её записи не проверены',
+        '[storage-probe] /net/: зонд не открыл страницу — HTTP 404; её записи не проверены',
+        '[storage-registry] /ok/: ключ «zzz.v9» (local) не в реестре STORAGE (lib/storage.ts)',
+      ]);
+      expect(r.probed).toBe(1);
+    } finally {
+      srv.closeAllConnections();
+      srv.close();
+      rmSync(dist, { recursive: true, force: true });
+    }
+  }, 60_000);
   it('URL зонда: эталоны templates.json из сборки — первыми, затем прочие', () => {
     const files = ['a/index.html', 'kvartiry/index.html', 'zhk/index.html', 'index.html'];
     const t = [

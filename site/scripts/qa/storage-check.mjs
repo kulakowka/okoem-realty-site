@@ -9,7 +9,8 @@
 // с --base. В браузере (Chromium): перехват Storage.prototype.setItem, Proxy на localStorage/sessionStorage (запись
 // свойством) и document.cookie; страницы — эталоны templates.json из сборки + ♡ ⇄, фильтр выдачи, квиз, ввод в форму,
 // согласие в баннере. `document.cookie =` в статике — предупреждение (удаление `_ym*` при отзыве согласия — норма).
-// Правила: [storage-registry] ключ вне реестра, не в своей области, ключ-переменная без --base · [storage-cookie] cookie из JS.
+// Правила: [storage-registry] ключ вне реестра, не в своей области, ключ-переменная без --base · [storage-cookie] cookie из JS
+// · [storage-probe] страница зонда не открылась (таймаут — повтор раз; не вышло — ✗ строкой, прогон идёт дальше).
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -18,7 +19,7 @@ import { loadTemplates } from './templates.mjs';
 import { Report, SITE_DIR, cliArgs, distMissing, finish, gateOptions, onlyGuard, pathOf, walkDist, exitFlushed } from '../seo-assert.mjs';
 
 /** Коды storage-check (--only сверяется с ними: опечатка — exit 2, а не ✓ при 0 проверок) */
-export const CODES = ['storage-registry', 'storage-cookie'];
+export const CODES = ['storage-registry', 'storage-cookie', 'storage-probe'];
 
 const AREA = { localStorage: 'local', sessionStorage: 'session' };
 /**
@@ -91,8 +92,33 @@ const ACTIONS = [
   ['телефон', (p) => p.locator('form input[type="tel"]').first().fill('+7 900 000-00-00', { timeout: 1500 })],
 ];
 
-/** В браузере: перехват записей на страницах и простых действиях пользователя */
-export async function probe(base, urls) {
+/**
+ * Переход зонда: таймаут `page.goto` (машина спала, перегрузка — интеграция r2: прогон падал целиком на 30 с) — ещё раз
+ * тем же пределом после about:blank; другая ошибка — сразу. Открылась — null, нет — причина одной строкой (HTTP ≥ 400 —
+ * тоже причина)
+ * @param {{ goto: (u: string, o: { timeout: number, waitUntil?: 'load' }) => Promise<any> }} page
+ * @returns {Promise<string | null>}
+ */
+export async function visit(page, href, timeout = 30_000, tries = 2) {
+  for (let i = 1; ; i++) {
+    try {
+      const res = await page.goto(href, { waitUntil: 'load', timeout });
+      return res && res.status() >= 400 ? `HTTP ${res.status()}` : null;
+    } catch (e) {
+      const err = /** @type {Error} */ (e);
+      if (err?.name !== 'TimeoutError' || i >= tries) return `${String(err?.message ?? e).split('\n')[0]}${i > 1 ? ` (попыток ${i})` : ''}`;
+      // зависший переход — снять: повтор того же URL поверх него Chromium обрывает net::ERR_ABORTED
+      await page.goto('about:blank', { timeout: 5_000 }).catch(() => {});
+    }
+  }
+}
+
+/**
+ * В браузере: перехват записей на страницах и простых действиях пользователя. Страница, которая не открылась или
+ * упала посреди зонда, — в failed, прогон идёт дальше (гейт не падает трассой)
+ * @returns {Promise<{ seen: {key: string, area: string, file: string}[], failed: {url: string, why: string}[] }>}
+ */
+export async function probe(base, urls, { timeout = 30_000 } = {}) {
   const require = createRequire(import.meta.url);
   const { chromium } = require('playwright');
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -137,20 +163,34 @@ export async function probe(base, urls) {
       });
   });
   const seen = [];
-  for (const u of urls) {
-    const page = await ctx.newPage();
-    try {
-      await page.goto(new URL(u, base).href, { waitUntil: 'load', timeout: 30_000 });
-      for (const [, act] of ACTIONS) await act(page).catch(() => {}); // нет элемента на странице — действие пропущено
-      await page.keyboard.press('Tab').catch(() => {});
-      await page.waitForTimeout(400);
-      for (const s of await page.evaluate(() => /** @type {any} */ (window).__store)) seen.push({ ...s, file: u });
-    } finally {
-      await page.close();
+  const failed = [];
+  try {
+    for (const u of urls) {
+      const page = await ctx.newPage().catch((e) => e);
+      if (page instanceof Error) {
+        failed.push({ url: u, why: page.message.split('\n')[0] });
+        continue;
+      }
+      try {
+        const why = await visit(page, new URL(u, base).href, timeout);
+        if (why) {
+          failed.push({ url: u, why });
+          continue;
+        }
+        for (const [, act] of ACTIONS) await act(page).catch(() => {}); // нет элемента на странице — действие пропущено
+        await page.keyboard.press('Tab').catch(() => {});
+        await page.waitForTimeout(400);
+        for (const s of await page.evaluate(() => /** @type {any} */ (window).__store)) seen.push({ ...s, file: u });
+      } catch (e) {
+        failed.push({ url: u, why: String(/** @type {Error} */ (e)?.message ?? e).split('\n')[0] });
+      } finally {
+        await page.close().catch(() => {});
+      }
     }
+  } finally {
+    await browser.close().catch(() => {});
   }
-  await browser.close();
-  return seen;
+  return { seen, failed };
 }
 
 /** CLI: без top-level await */
@@ -168,7 +208,7 @@ export function inlineScripts(html) {
 /**
  * Гейт: ключи хранилищ в JS сборки (бандлы и инлайн-скрипты) против реестра STORAGE; base — живой зонд (Proxy на
  * Storage, сценарии), без него ключ-переменная — ✗ «нужен --base». Витрина зовёт статику, CLI — и зонд
- * @param {{ dist: string, root?: string, base?: string, urls?: string[] }} ctx
+ * @param {{ dist: string, root?: string, base?: string, urls?: string[], timeout?: number }} ctx
  */
 export async function run(ctx, only = []) {
   const root = ctx.root ?? SITE_DIR;
@@ -192,12 +232,16 @@ export async function run(ctx, only = []) {
     for (const c of s.cookies)
       r.warn('storage-cookie', c.file, 'document.cookie = … — проверить: только удаление _ym* при отзыве согласия');
   }
+  let probed = 0;
   if (ctx.base) {
     const templates = loadTemplates(JSON.parse(readFileSync(join(root, 'src/data/templates.json'), 'utf8')));
-    const live = await probe(ctx.base, ctx.urls ?? probeUrls(files, templates));
-    for (const c of live.filter((x) => x.area === 'cookie'))
+    const urls = ctx.urls ?? probeUrls(files, templates);
+    const live = await probe(ctx.base, urls, { timeout: ctx.timeout });
+    probed = urls.length - live.failed.length;
+    for (const f of live.failed) r.add('storage-probe', f.url, `зонд не открыл страницу — ${f.why}; её записи не проверены`);
+    for (const c of live.seen.filter((x) => x.area === 'cookie'))
       r.add('storage-cookie', c.file, `JS ставит cookie «${c.key}» (согласие — consent.v1 в localStorage)`);
-    seen.push(...live.filter((x) => x.area !== 'cookie'));
+    seen.push(...live.seen.filter((x) => x.area !== 'cookie'));
   } else
     for (const [file, list] of Map.groupBy(dynamic, (d) => d.file))
       r.add(
@@ -213,7 +257,7 @@ export async function run(ctx, only = []) {
       `convert ещё не сдала реестр STORAGE; ключей в JS: ${[...new Set(seen.map((s) => s.key))].join(', ') || '—'}`,
     );
   else compare(seen, registry, r);
-  return { errors: r.errors, warnings: r.warnings, keys: [...new Set(seen.map((s) => s.key))].length, cookies };
+  return { errors: r.errors, warnings: r.warnings, keys: [...new Set(seen.map((s) => s.key))].length, cookies, probed };
 }
 
 async function main() {
@@ -230,7 +274,12 @@ async function main() {
     },
     o.only,
   );
-  return finish('storage-check', res, args, `ключей ${res.keys}, cookie-записей ${res.cookies}`);
+  return finish(
+    'storage-check',
+    res,
+    args,
+    `ключей ${res.keys}, cookie-записей ${res.cookies}${args.base ? `, страниц зонда ${res.probed}` : ''}`,
+  );
 }
 
 if (import.meta.main) main().then(exitFlushed);
