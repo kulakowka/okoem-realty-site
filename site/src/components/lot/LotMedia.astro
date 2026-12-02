@@ -2,7 +2,7 @@
 // Вкладки лота 1Э (20 §20.10.2, 30 §30.13.4, D65): «План · Этаж (ТХ — Участок) · Генплан · Вид» — <Tabs> core (APG,
 // tab-set по намерению; без JS панели подряд). Все панели — один бокс 328 × 224 (≥ 64em — 4:3): цена под ним при смене
 // вкладки не прыгает. «Вид» — только при кадре в манифесте; «Генплан» — файл корпуса plans (`genplan-{zhk}-k{n}.svg`),
-// у блока ТХ его нет — подпись блока и ссылка на генплан ЖК.
+// у блока ТХ его нет — подпись блока и ссылка на генплан ЖК. Экспликация лота — в панели «План» под боксом (30 §30.14.1).
 import { levelsText, type LotPage } from './lot-page';
 import { dotNb } from './plans';
 import FloorScheme from '~/components/floor/FloorScheme.astro';
@@ -10,6 +10,7 @@ import Icon from '~/components/ui/Icon.astro';
 import Img from '~/components/ui/Img.astro';
 import Tabs from '~/components/ui/Tabs.astro';
 import LotPlan from './LotPlan.astro';
+import LotExpl from './LotExpl.astro';
 import HorizonMeter from '~/components/ui/HorizonMeter.astro';
 import { manifest } from '~/lib/images';
 import { VIEW } from './presets';
@@ -34,9 +35,13 @@ const gp = m.genplan ? { ...genplanSize(zhk.id), alt: genplanAlt(zhk.id, lot.bui
 
 <div class="lot-media">
   <Tabs label={`${what}: план и расположение`} prefix="lt" items={m.tabs}>
-    <div slot="plan" class="lot-media__box lot-media__box--plan">
-      <LotPlan layoutId={lot.plan.layoutId} levels={m.levels} mirror={lot.plan.mirrored} north={m.north} inBox />
-    </div>
+    <Fragment slot="plan">
+      <div class="lot-media__box lot-media__box--plan">
+        <LotPlan layoutId={lot.plan.layoutId} levels={m.levels} mirror={lot.plan.mirrored} north={m.north} inBox explChip={!!m.expl} />
+      </div>
+      {/* экспликация — под планом (30 §30.14.1): < 64em по чипу «Площади», ≥ 64em всегда (lot/critical/lot.css) */}
+      {m.expl && <LotExpl expl={m.expl} />}
+    </Fragment>
     {m.th ? (
       <div slot="plot" class="lot-media__box lot-media__box--scheme">
         <FloorScheme section={lot.building.id} floor={1} highlight={lot.id} />

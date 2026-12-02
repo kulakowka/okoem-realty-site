@@ -1,7 +1,7 @@
 /* План 1Э T07 и T08 (30 §30.13.4, §30.14.1, 40 §40.7.3): бокс инлайн-плана, «Мебель» / «Размеры» — :has() без JS;
    T08 (.lot-plan--box, план во весь бокс панели вкладок) — lot.css. Общая часть критических lot/critical/{plan,lot}.css.
-   Уровни ТХ — plan-lvls.css (T07, T08t: у квартир T08 уровней нет), экспликация — expl.css (T07 — инлайн, T08 — ниже
-   1Э, в catalog.css): инлайн T08 ≤ 9 КБ br (ревью lot r1 P0-1). */
+   Уровни ТХ — plan-lvls.css (T07, T08t: у квартир T08 уровней нет), экспликация — expl.css (T07 и T08 — инлайн: под
+   планом, ≥ 64em в 1Э; ревью r1 mobile P1-7). */
 /* Порядок слоёв — и здесь: общий с другими страницами файл Vite выносит в отдельный чанк, а он встаёт в инлайн-CSS
    первым, раньше чанка Base ([layer-order] budget) */
 @layer reset, tokens, base, layout, components, utilities;
@@ -35,8 +35,9 @@
   .lot-plan__zoom {
     margin-inline-start: auto;
   }
-  /* «Мебель», «Размеры» выбраны — pine-50 + рамка pine-700 (тише плана, как тумблеры вьюера) */
-  .lot-plan__chips > label:has(:checked) {
+  /* «Мебель», «Размеры», «Площади» выбраны — pine-50 + рамка pine-700 (тише плана, как тумблеры вьюера); чипы в обёртке
+     ширины (.lot-plan__dims, .lot-plan__xp) — тоже */
+  .lot-plan__chips label:has(:checked) {
     border-color: var(--pine-700);
     background: var(--pine-50);
     color: var(--ink-900);
@@ -52,7 +53,7 @@
     min-inline-size: 0;
   }
   /* поля чипа 12: [Мебель] [Зеркально] [⛶] — одной полосой на 320 (296 → 280 из 288; ревью lot r3 design P1-2) */
-  .lot-plan__chips > label {
+  .lot-plan__chips label {
     padding-inline: var(--space-3);
   }
   @media (width < 37.5em) {

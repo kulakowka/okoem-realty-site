@@ -14,9 +14,14 @@
     background: var(--chalk-0);
     color: var(--ink-900);
   }
-  /* миниатюра вписана абсолютно: у бокса с aspect-ratio минимальная высота — по содержимому, высокий план растянул бы его */
+  /* миниатюра вписана абсолютно: у бокса с aspect-ratio минимальная высота — по содержимому, высокий план растянул бы его.
+     Ширина — колонки, высота — от неё (align-self: start): в строке subgrid T06 WebKit брал растянутую высоту ряда и
+     считал ширину от неё — 172 px в карточке 167, на 320 страница уезжала вбок (ревью r1 mobile P1-4) */
   .plan-card__fig {
     position: relative;
+    align-self: start;
+    inline-size: 100%;
+    min-inline-size: 0;
     aspect-ratio: 8 / 7;
     margin-block-end: var(--space-1);
     overflow: clip;

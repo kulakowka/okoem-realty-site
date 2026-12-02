@@ -122,6 +122,17 @@ describe('lotPage (T08, T08t, 20 §20.10)', () => {
     }
   });
 
+  it('B20 — сначала другие планировки, своя — только добором (ревью r1 desktop P2-20: 4 клона таблицы «на других этажах»)', () => {
+    const m = lotPage('tz-k4-118', deps);
+    expect(m.similar.some((u) => u.plan.floorPlanId === m.lot.plan.floorPlanId)).toBe(false);
+    // своя планировка — после всех чужих: у ТЗ 1-го этажа и СЛ других кандидатов меньше 4
+    for (const id of ['tz-k1-46', 'sl-k1-5']) {
+      const fp = lotPage(id, deps);
+      const own = fp.similar.map((u) => u.plan.floorPlanId === fp.lot.plan.floorPlanId);
+      expect(own.indexOf(true) === -1 || !own.slice(own.indexOf(true)).includes(false), id).toBe(true);
+    }
+  });
+
   it('контекст формы и расчёт: цена и очередь лота; built — только ипотека', () => {
     const m = lotPage('tz-k4-22', deps);
     expect(m.status).toBe('reserved');

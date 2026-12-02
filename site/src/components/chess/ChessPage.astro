@@ -75,11 +75,13 @@ const LIST_FIRST = 12;
     <div class="chess-tools">
       <label class="chess-tools__cell">
         <span class="chess-tools__k">В ячейке</span>
+        {/* единица числа ячейки — видимым текстом пункта (ревью r1 mobile P2-9: «25,4» без «млн ₽»; .vh ячейки — для
+             чтения с экрана), «В ячейке» — подпись поля */}
         <select class="chess-tools__sel" name="cell">
           <option value="price" selected>
-            Цена в ячейке
+            Цена, млн ₽
           </option>
-          <option value="area">Площадь в ячейке</option>
+          <option value="area">Площадь, м²</option>
         </select>
       </label>
       <button class="btn btn--secondary btn--s chess-tools__flt" type="button" aria-expanded="false" aria-controls="filters">

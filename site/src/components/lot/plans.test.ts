@@ -122,6 +122,13 @@ describe('особенности (20 §20.9 блок 3)', () => {
     ).map((x) => x.title);
     expect(f).toEqual(['Терраса 12\u00a0м²', 'Лоджия 5,2\u00a0м²', 'Кухня-гостиная', '2\u00a0спальни']);
   });
+  it('сад квартиры — «Сад у квартиры», не в общей площади; у таунхауса — «Сад у дома» (ревью r1 business P1-4)', () => {
+    const g = planFeatures(plan({ features: ['garden'], outdoor: [{ type: 'garden', area: 30, k: 0, part: 0 }] }))[0];
+    expect(g).toEqual({ title: 'Сад у квартиры 30\u00a0м²', text: 'Выход из гостиной; в общую площадь сад не входит' });
+    expect(planFeatures(plan({ features: ['garden'], format: 'townhouse', outdoor: [] }))[0]?.title).toBe('Сад у дома');
+    for (const z of PROJECT_IDS)
+      for (const p of plansOf(z)) for (const f of planFeatures(p)) expect(f.title, p.id).not.toMatch(/^Свой сад/);
+  });
 });
 
 describe('текст T06 (D94 п. 5)', () => {
@@ -142,6 +149,22 @@ describe('текст T06 (D94 п. 5)', () => {
         .join(' ');
       expect(text, z).not.toMatch(/₽|%|\d{2}\.\d{2}\.\d{4}|январ|феврал|март|апрел|июн|июл|август|сентябр|октябр|ноябр|декабр/);
       expect(paras.flat().some((p) => typeof p !== 'string')).toBe(true);
+    }
+  });
+});
+
+describe('сад в общей площади (ревью r1 business P1-4)', () => {
+  it('B19 T06: сад с коэфф. 0 — «не входит в общую площадь», терраса — с понижающим коэффициентом', () => {
+    for (const z of PROJECT_IDS) {
+      const v = zhkView(z);
+      if (v.saleState === 'concept') continue;
+      const text = plansText({ ...v, finishLabel: finishLabel(v.finish) }, plansOf(z))
+        .flat()
+        .filter((p): p is string => typeof p === 'string')
+        .join(' ');
+      expect(text, z).not.toMatch(/сада входит в общую|[Сс]вой сад/);
+      const gar0 = plansOf(z).some((p) => p.outdoor.some((o) => o.type === 'garden' && o.k === 0));
+      expect(/Сад квартиры в общую площадь не входит/.test(text), z).toBe(gar0);
     }
   });
 });
@@ -269,11 +292,20 @@ describe('строка состава «Особенностей» T07 (uniquene
           ],
         },
       ],
-      outdoor: [{ name: 'Терраса', area: 12 }],
+      outdoor: [{ name: 'Терраса', area: 12, k: 0.3 }],
     });
     expect(t).toBe(
       '4\u00a0помещения, в том числе кухня-гостиная 18,7\u00a0м², спальня 12,3\u00a0м², прихожая 8,2\u00a0м² и санузел 4\u00a0м². Терраса 12\u00a0м² — в общей площади с понижающим коэффициентом.',
     );
+    // сад с коэфф. 0 в общую площадь не входит (ревью r1 business P1-4)
+    const sad = compositionText({
+      levels: [{ level: 1, rows: [{ name: 'Спальня', area: 12 }] }],
+      outdoor: [{ name: 'Сад', area: 30, k: 0 }],
+    });
+    expect(sad).toBe(
+      '1\u00a0помещение, в том числе спальня 12\u00a0м². Сад 30\u00a0м² не входит в общую площадь: он в пользовании владельца квартиры.',
+    );
+    expect(sad).not.toMatch(/в общей площади/);
     expect(compositionText(null)).toBeNull();
     const two = compositionText({
       levels: [

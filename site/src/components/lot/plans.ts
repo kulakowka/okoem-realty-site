@@ -157,7 +157,8 @@ export interface PlanFeature {
 }
 const FEATURE: Readonly<Record<Feature, PlanFeature>> = {
   terrace: { title: 'Терраса', text: 'Открытая терраса — продолжение гостиной на свежем воздухе' },
-  garden: { title: 'Свой сад', text: 'Участок у квартиры с выходом из гостиной' },
+  // сад квартиры — не «свой»: земля под МКД — общее имущество, в общую площадь он не входит (коэфф. 0; ревью r1 business P1-4)
+  garden: { title: 'Сад у квартиры', text: 'Выход из гостиной; в общую площадь сад не входит' },
   twoLevel: { title: 'Два уровня', text: 'Внутренняя лестница: гостиная внизу, спальни наверху' },
   penthouse: { title: 'Пентхаус', text: 'Верхний этаж и панорамное остекление' },
   fireplace: { title: 'Камин', text: 'Место под камин в гостиной заложено проектом' },
@@ -192,9 +193,13 @@ export function planFeatures(p: FeatureInput): PlanFeature[] {
   const outdoorOf = (type: 'terrace' | 'garden') => p.outdoor.find((o) => o.type === type);
   for (const f of p.features) {
     const o = f === 'terrace' ? outdoorOf('terrace') : f === 'garden' ? outdoorOf('garden') : undefined;
-    // сад таунхауса — «у дома», не «у квартиры» (ревью lot r3 spec P2-3)
+    // сад таунхауса — «у дома», не «у квартиры» (ревью lot r3 spec P2-3); сад с коэффициентом > 0 — в общей площади
     const base =
-      f === 'garden' && p.format === 'townhouse' ? { ...FEATURE.garden, text: 'Участок у дома с выходом из гостиной' } : FEATURE[f];
+      f === 'garden' && p.format === 'townhouse'
+        ? { title: 'Сад у дома', text: 'Участок у дома с выходом из гостиной' }
+        : f === 'garden' && o && o.k > 0
+          ? { ...FEATURE.garden, text: `Выход из гостиной; в общей площади — с коэффициентом ${String(o.k).replace('.', ',')}` }
+          : FEATURE[f];
     if (f === 'twoLevel' && p.levels === 3) add(THREE_LEVELS);
     else add(o ? { ...base, title: `${base.title} ${area(o.area)}` } : base);
   }
@@ -220,7 +225,7 @@ export function planFeatures(p: FeatureInput): PlanFeature[] {
 /** Экспликация для строки состава (структурно = Explication из explication.ts, без его зависимостей от lib/plan) */
 export interface CompositionInput {
   levels: { level: number; rows: { name: string; area: number }[] }[];
-  outdoor: { name: string; area: number }[];
+  outdoor: { name: string; area: number; k: number }[];
 }
 const ROOM_FORMS = ['помещение', 'помещения', 'помещений'] as const;
 const andJoin = (xs: readonly string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} и ${xs.at(-1)}` : (xs[0] ?? ''));
@@ -230,6 +235,8 @@ const dec1 = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
  * «6 помещений, в том числе кухня-гостиная 18,7 м², спальня 12,3 м², спальня 12,1 м² и прихожая 8,2 м². Терраса
  * 12 м² — в общей площади с понижающим коэффициентом.»; у двух-трёх уровней — по четыре крупных на каждом (у ТХ ВЛ
  * общий состав блоков и зала — уникальность держат помещения уровней; запрет-лист 70: без превосходной степени).
+ * Наружное с коэффициентом 0 (сад) в общую площадь не входит — так и пишем (ревью r1 business P1-4: «в общей площади
+ * с понижающим коэффициентом» при «коэфф. 0 → 0 м²» в экспликации — недостоверно о площади, 38-ФЗ ст. 5).
  */
 export function compositionText(e: CompositionInput | null): string | null {
   if (!e) return null;
@@ -250,8 +257,14 @@ export function compositionText(e: CompositionInput | null): string | null {
             '.',
         ]
       : [`${plural(rows.length, ROOM_FORMS)}, в том числе ${big(rows, 4)}.`];
-  if (e.outdoor.length)
-    out.push(`${e.outdoor.map((o) => `${o.name} ${dec1(o.area)}\u00a0м²`).join(', ')} — в общей площади с понижающим коэффициентом.`);
+  const ods = (k0: boolean) =>
+    e.outdoor
+      .filter((o) => (o.k === 0) === k0)
+      .map((o) => `${o.name} ${dec1(o.area)}\u00a0м²`)
+      .join(', ');
+  const [inA, outA] = [ods(false), ods(true)];
+  if (inA) out.push(`${inA} — в общей площади с понижающим коэффициентом.`);
+  if (outA) out.push(`${outA} не входит в общую площадь: он в пользовании владельца квартиры.`);
   return out.join(' ');
 }
 
@@ -325,7 +338,7 @@ export function plansMix(plans: readonly Pick<PlanView, 'studio' | 'roomsLegal' 
 type TextZhk = Pick<ZhkView, 'name' | 'saleState' | 'ceiling' | 'finish'> & Partial<Pick<ZhkView, 'salesStart'>> & { finishLabel: string };
 type TextPlan = Pick<
   PlanView,
-  'studio' | 'roomsLegal' | 'format' | 'euro' | 'areaNominal' | 'state' | 'priceFrom' | 'freeCount' | 'features'
+  'studio' | 'roomsLegal' | 'format' | 'euro' | 'areaNominal' | 'state' | 'priceFrom' | 'freeCount' | 'features' | 'outdoor'
 >;
 const dec = (n: number) => String(n).replace('.', ',');
 
@@ -379,10 +392,16 @@ export function plansText(z: TextZhk, plans: readonly TextPlan[]): Para[] {
     ]);
   const ter = plans.filter((p) => p.features.includes('terrace')).length;
   const gar = plans.filter((p) => p.features.includes('garden')).length;
+  // сад квартиры (коэфф. 0) в общую площадь не входит; терраса — с коэффициентом 0,3 (ревью r1 business P1-4: «площадь
+  // террасы и сада входит в общую» при «коэфф. 0 → 0 м²» в экспликации); сад таунхауса — участок, в экспликации его нет
+  const kIn = (t: 'terrace' | 'garden') => plans.some((p) => p.outdoor.some((o) => o.type === t && o.k > 0));
+  const gar0 = plans.some((p) => p.outdoor.some((o) => o.type === 'garden' && o.k === 0));
+  const inArea = [kIn('terrace') && 'террасы', kIn('garden') && 'сада'].filter((x): x is string => !!x);
   if (ter || gar)
     out.push([
-      `${[ter ? `Террасы есть в ${plural(ter, ['планировке', 'планировках', 'планировках'])}` : '', gar ? `${ter ? 'свой сад — в' : 'Свой сад есть в'} ${plural(gar, ['планировке', 'планировках', 'планировках'])}` : ''].filter(Boolean).join(', ')}. ` +
-        'Площадь террасы и сада входит в общую с понижающим коэффициентом — он указан в экспликации.',
+      `${[ter ? `Террасы есть в ${plural(ter, ['планировке', 'планировках', 'планировках'])}` : '', gar ? `${ter ? 'сад — в' : 'Сад есть в'} ${plural(gar, ['планировке', 'планировках', 'планировках'])}` : ''].filter(Boolean).join(', ')}.` +
+        (inArea.length ? ` Площадь ${inArea.join(' и ')} входит в общую с понижающим коэффициентом — он указан в экспликации.` : '') +
+        (gar0 ? ' Сад квартиры в общую площадь не входит: он в пользовании её владельца.' : ''),
     ]);
   const [c1, c2] = z.ceiling;
   // «Без отделки — в цене квартиры» смысла не имеет (ревью lot final spec P2-2)

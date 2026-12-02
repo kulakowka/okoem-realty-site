@@ -68,7 +68,9 @@ const moreHtml =
           <tr>
             <th scope="col">{th ? 'Таунхаус' : 'Квартира'}</th>
             <th scope="col">Этаж</th>
-            <th scope="col">Вид из окон</th>
+            {/* строка D66 — вид, природа или часы солнца: «Вид из окон» над «4 ч солнца в марте» не читался (ревью r1
+                 desktop P2-20, business P2-11) */}
+            <th scope="col">Вид и солнце</th>
             {status && <th scope="col">Статус</th>}
             <th scope="col" class="lot-lots__num">
               Цена

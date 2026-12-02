@@ -5,6 +5,7 @@
 /* Порядок слоёв — первой строкой (см. plan.css, просьба core) */
 @layer reset, tokens, base, layout, components, utilities;
 @import './plan-box.css';
+@import '../expl.css';
 
 @layer components {
   .lot-top {
@@ -131,6 +132,19 @@
   .lot-plan--box .lot-plan__zoom {
     inset-inline-end: 0;
   }
+  /* Экспликация — под планом в панели «План» (30 §30.14.1, 20 §20.10.2; ревью r1 mobile P1-7: была в «Характеристиках»,
+     на 1 635–1 753 px ниже плана). < 64em — по чипу «Площади» в полосе под боксом: панели одной высоты, цена под ними при
+     смене вкладки не прыгает (D65); ≥ 64em — всегда, под полосой. Поле сверху — над полосой 48, снизу — минус поле
+     панели под полосу (она занята таблицей) */
+  .lot-media .lot-expl {
+    margin-block: calc(var(--control-tap) + var(--space-4)) calc(-1 * var(--control-tap));
+  }
+  /* печать — всегда (H1, план, экспликация — 20 §20.10.4) */
+  @media screen and (width < 64em) {
+    .lot-media:not(:has([name='lot-expl']:checked)) .lot-expl {
+      display: none;
+    }
+  }
   @media (width < 37.5em) {
     .lot-plan--box .lot-plan__svg > svg {
       inset: var(--space-2);
@@ -145,6 +159,10 @@
     align-content: start;
     min-inline-size: 0;
     margin-block-start: var(--space-3);
+  }
+  /* строка H1 и ♡ прилипшей сводки — только ≥ 64em в состоянии stuck (lot.css) */
+  .lot-stuck {
+    display: none;
   }
   .lot-price {
     display: flex;
@@ -228,8 +246,8 @@
   }
 
   /* Блок 2 «Характеристики»: место, заголовок и строки dl — здесь. ≥ 64em блок в левой колонке hero и на 1280 × 1024,
-     1920 × 1080 виден в 1Э: из lot.css сетка dt/dd съезжала на 20 px (CLS 0,048, ревью lot r2 perf P0-1). Таблица
-     экспликации и B20 брони — lot.css: их верх стоит на месте, пока сетка не двигается */
+     1920 × 1080 виден в 1Э: из lot.css сетка dt/dd съезжала на 20 px (CLS 0,048, ревью lot r2 perf P0-1). B20 брони —
+     lot.css: её верх стоит на месте, пока сетка не двигается; экспликация — под планом, expl.css здесь же (≥ 64em в 1Э) */
   .lot-top__info {
     min-inline-size: 0;
     margin-block-start: var(--space-8);
@@ -356,7 +374,8 @@
       grid-row: 3;
       margin-block-start: var(--space-9);
     }
-    .lot-price__upg {
+    .lot-price__upg,
+    .lot-plan__xp {
       display: none;
     }
     /* 64–80em: две кнопки в колонке 5/12 (≈ 363) не встают в ряд (≈ 418) — Primary во всю ширину, [Запросить бронь]

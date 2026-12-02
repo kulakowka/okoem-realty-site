@@ -135,7 +135,12 @@ export function specsOf(v: LotView, o: { contract: 'ddu' | 'dkp'; developer: str
   if (v.bedrooms > 0) rows.push({ k: 'Спальни', v: String(v.bedrooms) });
   rows.push({ k: 'Санузлы', v: String(v.bathrooms) });
   rows.push({ k: 'Потолок', v: `${dec(v.ceiling)} м` });
-  for (const x of v.outdoor) rows.push({ k: OUTDOOR[x.type], v: `${area(x.area)}, в общей площади ${area(x.part)} (коэфф. ${dec(x.k)})` });
+  // коэфф. 0 (сад) — «не входит в общую площадь», а не «в общей площади 0 м²» (ревью r1 business P1-4)
+  for (const x of v.outdoor)
+    rows.push({
+      k: OUTDOOR[x.type],
+      v: x.k ? `${area(x.area)}, в общей площади ${area(x.part)} (коэфф. ${dec(x.k)})` : `${area(x.area)}, в общую площадь не входит`,
+    });
   if (th && v.plotArea !== null) rows.push({ k: 'Участок', v: `${sotki(v.plotArea)} сот.` });
   if (v.orientation.length) rows.push({ k: 'Окна на', v: v.orientation.map((r) => RUMB_WORD[r]).join(', ') });
   const opts = v.upgrades.map((u) => u.label.toLowerCase());
@@ -222,7 +227,12 @@ export function lotPage(id: string, deps: LotPageDeps): LotPage {
   const unit = unitOf(lot);
   const floors = sameLayoutOtherFloors(unit);
   const others = (floors.length ? floors : sameLayoutElsewhere(unit)).map((u) => lotView(u));
-  const similar = sameKind(unit, similarTo(unit, Infinity)).map((u) => lotView(u));
+  // B20 — сначала другие планировки (порядок similar() data, D137 п. 3), своя — только добором: её лоты уже в таблице
+  // «на других этажах», «Похожие» из 4 клонов ничего не добавляли (ревью r1 desktop P2-20); без добора у 15 лотов (СЛ,
+  // ТХ, ТЗ 1-го этажа) блок пустел бы при ненулевом similar() ([must-link] link-graph)
+  const cand = similarTo(unit, Infinity);
+  const own = (x: Unit) => x.floorPlanId === unit.floorPlanId;
+  const similar = sameKind(unit, [...cand.filter((x) => !own(x)), ...cand.filter(own)]).map((u) => lotView(u));
   const opt = lot.finishOptions.find((f) => f.total > lot.price);
   const ends = [
     ...activeOffers()

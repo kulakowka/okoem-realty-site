@@ -1,13 +1,17 @@
 ---
 // Превью ячейки `#cell-preview` (§7.3 Д, D91 п. 6, 30 §30.14.4, 40 §40.7.2): немодальная <section popover="manual"> в
 // слоте бара, только на касании — открывает <chess-grid>. SSR — первая свободная квартира страницы (валидная разметка
-// без JS); остров меняет слоты по `data-json` ячейки. ✕ — popovertarget (без JS), Esc и возврат фокуса — остров.
+// без JS); остров меняет слоты по `data-json` ячейки и строку брони по классу ячейки. ✕ — popovertarget (без JS), Esc
+// и возврат фокуса — остров.
+import Badge from '~/components/ui/Badge.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
 import HorizonMeter from '~/components/ui/HorizonMeter.astro';
 import Icon from '~/components/ui/Icon.astro';
 import type { LotView } from '~/types/catalog';
 import { previewTitle } from './cell';
 import { cellData } from './chess';
+import { dayMonth } from '~/lib/format';
+import { legend } from '~/lib/legend';
 
 interface Props {
   lot: LotView;
@@ -24,6 +28,14 @@ const d = cellData(lot);
     </h2>
     <p class="cell-preview__price num" data-price data-queue={lot.queue.id}>
       {d[5]}
+    </p>
+    {/* бронь — словом и замком (20 §20.10.4): цена и «Открыть квартиру» без статуса читались как свободная (ревью r1
+         functional P2-3); показывает остров по классу ячейки */}
+    <p class="cell-preview__st" hidden>
+      <Badge kind="warn" icon="lock">
+        Бронь
+      </Badge>
+      {` по данным на ${dayMonth(legend().asOf())}`}
     </p>
     <HorizonMeter view={lot.view} variant="line" />
     <a class="btn btn--primary cell-preview__go" href={lot.url}>
