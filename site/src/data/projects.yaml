@@ -155,6 +155,7 @@ projects:
     seo:
       place: { prep: на Новорижском шоссе, text: у соснового бора в Истринском округе }
       okrug: городской округ Истра
+      city: Истра
     feed: { yandexBuildingId: '0', locality: Павловская Слобода } # населённый пункт YRL (в locality — только округ)
     developerId: sz-sg
     salesOfficeId: office-main
@@ -247,6 +248,7 @@ projects:
     seo:
       place: { prep: на Рублёвке, text: у липового парка в Одинцовском округе }
       okrug: Одинцовский городской округ
+      city: Одинцово
     feed: { yandexBuildingId: '0', locality: Жуковка } # населённый пункт YRL (в locality — только округ)
     developerId: sz-sl
     salesOfficeId: office-main
@@ -321,6 +323,7 @@ projects:
     seo:
       place: { prep: на Дмитровском шоссе, text: у Пестовского водохранилища в Мытищинском округе }
       okrug: городской округ Мытищи
+      city: Мытищи
     feed: { yandexBuildingId: '0', locality: Пестово } # населённый пункт YRL (в locality — только округ)
     developerId: sz-tz
     salesOfficeId: office-tz
@@ -466,6 +469,7 @@ projects:
     seo:
       place: { prep: в Апрелевке, text: у лесного оврага в Апрелевке }
       okrug: Наро-Фоминский городской округ
+      city: Апрелевка
     feed: { yandexBuildingId: '0' }
     developerId: sz-oy
     salesOfficeId: office-oy
@@ -612,6 +616,7 @@ projects:
     seo:
       place: { prep: в Звенигороде, text: на берегу Москвы-реки в Звенигороде }
       okrug: Одинцовский городской округ
+      city: Звенигород
     feed: { yandexBuildingId: '0' }
     developerId: sz-vl
     salesOfficeId: office-vl
