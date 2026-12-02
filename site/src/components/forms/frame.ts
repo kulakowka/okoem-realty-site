@@ -4,7 +4,8 @@
 // открывается сразу (отклик в кадре клика) со скелетом формы (класс lead-wait), содержимое — когда чанк придёт; строки
 // #napisat из <template> и чанк часов — так же на кнопке «Написать» (в кадре клика остаётся только showModal), «Сейчас
 // на связи» пишет чанк часов после кадра открытия. Кнопки без JS — снимаем disabled; tel: — копия на десктопе (текст
-// ссылки — чанк links.ts), почта и Telegram — click_messenger; attr — idle.
+// ссылки — чанк links.ts), почта и Telegram — click_messenger; attr — idle. История шторок (#lead и #napisat < 37.5em,
+// «назад» закрывает, 40 M16) — в чанке open.ts: openLead() ставит её сам, для #napisat frame зовёт track().
 // Ревью r3 perf P0-2 (доля форм в L2 после склейки с core 945 Б > 819): submit до острова повторяет L1 core — ранний клик
 // по кнопке (и неявная отправка Enter — это тоже click по кнопке) он гасит, будит остров и повторяет клик после define;
 // #podbor будит квиз скрипт <Quiz> на трёх шаблонах с ним; фокус после #lead из шторки — нативный (шторка закрывается
@@ -79,6 +80,7 @@ export function initForms(): void {
       if (wb) {
         fillWrite(); // capture-фаза: до нативного command (обычно строки уже вставил pointerover)
         void hours().then((h) => h.air()); // «Сейчас на связи» — чанк часов, после кадра открытия
+        void open().then((m) => m.track()); // «назад» закрывает шторку (40 M16)
       }
       const a = t.closest?.<HTMLAnchorElement>('a[href]');
       if (!a) return;

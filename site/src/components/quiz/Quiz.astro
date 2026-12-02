@@ -60,8 +60,9 @@ const cfg = {
         <Icon name="x" />
       </button>
       <div class="quiz__prog" hidden>
-        <p class="quiz__n"></p>
-        <progress class="vh" max="1" value="0"></progress>
+        <p class="quiz__n" id="quiz-n"></p>
+        {/* доступное имя progressbar — «Шаг N из M» (ревью сайта r1 perf-a11y 10) */}
+        <progress class="vh" max="1" value="0" aria-labelledby="quiz-n"></progress>
         <div class="quiz__bar" aria-hidden="true"></div>
       </div>
     </div>

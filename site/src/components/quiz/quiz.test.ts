@@ -3,7 +3,7 @@ import catalogJson from '../../.generated/catalog.json';
 import { company } from '../../data/company';
 import { lotsOf } from '../../lib/catalog/indexes';
 import { lotSlots, slotLotOfRow } from '../../lib/catalog/status';
-import { match, quizTokens } from '../../lib/match';
+import { RELAX, TOL, catalogQuery, match, quizTokens } from '../../lib/match';
 import { normalize, parse } from '../../lib/query';
 import { leadSchema } from '../../lib/lead';
 import { leadRules } from '../forms/forms.config';
@@ -16,7 +16,6 @@ import {
   apply,
   budgetText,
   budgetValue,
-  catalogQuery,
   parseBudget,
   stepNo,
   stepsFor,
@@ -153,12 +152,12 @@ describe('подписи и ссылка в каталог', () => {
   });
   it('query каталога проходит грамматику lib/query.ts без потерь', () => {
     const cases: [QuizAnswers, string | undefined, string][] = [
-      [{ bed: '2', budget: [15e6, 19e6], ready: '2027' }, undefined, 'bedrooms=2&price=15-19&ready=2027'],
+      [{ bed: '2', budget: [15e6, 19e6], ready: 'built' }, undefined, 'bedrooms=2&price=15-19&ready=built'],
       [{ bed: 'any', budget: [0, 14e6], ready: 'built' }, 'tz', 'zhk=tz&price=-14&ready=built'],
       [{ bed: 'premium', budget: [80e6, null], ready: 'any' }, undefined, 'price=80-'],
     ];
     for (const [a, z, q] of cases) {
-      const s = normalize(catalogQuery(a, z));
+      const s = normalize(catalogQuery(a, [], [], z));
       expect(s).toBe(q);
       expect(normalize(parse(s))).toBe(s);
     }
@@ -264,5 +263,13 @@ describe('«Шаг N из M» (ревью r1 design P2-18)', () => {
       [5, 6],
       [6, 6],
     ]);
+  });
+});
+
+describe('чипы ослабления (ревью сайта r1 business 5)', () => {
+  it('подпись = допуск при ослаблении TOL match.ts: бюджет +21 %, срок +4 квартала, спальни ±2', () => {
+    expect(RELAX.budget).toBe(`Бюджет +${Math.round((TOL.budget[1] - 1) * 100)}\u00a0%`);
+    expect(RELAX.ready).toBe(`Срок сдачи +${TOL.ready[1]} квартала`);
+    expect(RELAX.bed).toBe(`Спальни ±${TOL.bed[1]}`);
   });
 });

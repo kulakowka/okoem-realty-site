@@ -286,6 +286,9 @@ class LeadForm extends HTMLElement {
   #bound = false;
   connectedCallback() {
     this.querySelectorAll('form').forEach((f) => init(this, f));
+    // сегмент T01 выбран до define (первый клик будит остров — его change раньше слушателя): форма по выбору
+    const sg = this.querySelector<HTMLInputElement>('[name=seg]:checked');
+    if (sg && !sg.defaultChecked) void segs().then((m) => m.segment(this, sg, init));
     if (this.#bound) return;
     this.#bound = true;
     this.addEventListener('input', (e) => this.#input(e));

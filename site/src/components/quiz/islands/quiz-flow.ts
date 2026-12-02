@@ -8,7 +8,7 @@
 // [Открыть каталог]. «Шаг N из M»: 3а «Дети» — тем же номером, что «Как покупать» (M не прыгает). Ответ шага 1 из
 // B17 (кнопка с value) — квиз сразу на шаге 2. Цели — DOM-событиями (их слушает lib/metrika.ts после согласия).
 // import() — через функцию-«шлюз», у чанка нет общих с островом модулей (см. result.ts).
-import { QT, answered, apply, catalogQuery, stepNo, stepsFor, summary, valuesOf, type Group, type QuizData } from '../quiz.config';
+import { QT, answered, apply, stepNo, stepsFor, summary, valuesOf, type Group, type QuizData } from '../quiz.config';
 import { fav, lsSet, readQuiz, type QuizAnswers, type QuizState } from '~/lib/storage';
 import type { Data, RenderOut } from '../result';
 import type { LotHrefs } from '../card';
@@ -339,7 +339,6 @@ class QuizFlow extends HTMLElement {
         vip: cfg.vip,
         context: this.#zhk,
         answers: summary(this.#a),
-        query: new URLSearchParams(catalogQuery(this.#a, this.#zhk)).toString(),
         cat: cfg.cat,
         hrefs: cfg.hrefs,
         vlStart: cfg.vlStart,
