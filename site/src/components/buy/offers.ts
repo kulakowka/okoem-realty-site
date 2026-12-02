@@ -3,8 +3,9 @@
 // чисел в title, seoTitle и мете нет — размер скидки только в первой строке <dl> и в чипе.
 import type { ProjectId, Promo } from '~/types/catalog';
 import { getCatalog, type Catalog } from '~/lib/catalog/load';
-import { lotsOf, lotView, plansOf, publishedOffers } from '~/lib/catalog/indexes';
+import { lotsOf, lotView, planView, plansOf, publishedOffers } from '~/lib/catalog/indexes';
 import { formatNumber } from '~/lib/format';
+import { FORMS, pluralForm } from '~/lib/plural';
 import { dateLong } from './disclosure';
 
 export type OfferState = 'active' | 'soon' | 'ended';
@@ -142,3 +143,61 @@ export function offerLots(o: Promo, n = 8, cat: Catalog = getCatalog()) {
 
 /** Планировки presale ЖК акции — до n (ВЛ: «на T20 — планировки», 70 §70.6.2) */
 export const offerPlans = (o: Promo, n = 6, cat: Catalog = getCatalog()) => plansOf(o.appliesTo.projectIds[0]!, cat).slice(0, n);
+
+/**
+ * Квартиры акции с лимитом (10 §10.19, D54: `vl-pervye-20` — `limit` первых по price ↑, id ↑ среди appliesTo в очередях
+ * не concept). До продаж лотов на сайте нет (presale) — список публикуем номерами (ревью сайта r1 business № 9: «список
+ * назовёт менеджер» — условия не раскрыты). Без limit — пусто: участники — LotCard по promoIds.
+ */
+export function offerUnits(o: Promo, cat: Catalog = getCatalog()) {
+  const a = o.appliesTo;
+  if (!o.limit) return [];
+  return lotsOf({ scope: 'all' }, cat)
+    .filter(
+      (u) =>
+        a.projectIds.includes(u.projectId) &&
+        (a.kinds as string[]).includes(u.kind) &&
+        u.saleState !== 'concept' &&
+        (!a.formats || a.formats.includes(u.format as 'flat')) &&
+        (!a.features || a.features.every((f) => u.features.includes(f))),
+    )
+    .sort((x, y) => x.price - y.price || x.id.localeCompare(y.id))
+    .slice(0, o.limit);
+}
+
+export interface OfferList {
+  /** «В акции 20 квартир по планировке «…» на 2–3 этажах домов 1, 2 и 3.» */
+  lede: string;
+  floors: number[];
+  /** строка таблицы — дом, ячейки — номера квартир по этажам */
+  rows: { house: string; cells: number[][] }[];
+  /** планировки участников — PlanCard */
+  plans: string[];
+}
+/** Список квартир акции таблицей «дом × этаж» и строкой-сводкой; null — списка нет */
+export function offerList(o: Promo, cat: Catalog = getCatalog()): OfferList | null {
+  const units = offerUnits(o, cat);
+  if (!units.length) return null;
+  const floors = [...new Set(units.map((u) => u.floor))].sort((x, y) => x - y);
+  const houses = cat.buildings.filter((b) => units.some((u) => u.buildingId === b.id)).sort((x, y) => x.n - y.n);
+  const plans = [...new Set(units.map((u) => u.floorPlanId))];
+  const and = (xs: (string | number)[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} и ${xs.at(-1)}` : `${xs[0]}`);
+  const n = units.length;
+  const what = and(plans.map((id) => `«${planView(id, cat).title}»`));
+  const fl = floors.length > 1 ? `${floors[0]}–${floors.at(-1)} этажах` : `${floors[0]}-м этаже`;
+  const hs = houses.length > 1 ? `домов ${and(houses.map((b) => b.n))}` : `дома ${houses[0]!.n}`;
+  return {
+    lede: `В акции ${n} ${pluralForm(n, FORMS.apartment)} по ${plans.length > 1 ? 'планировкам' : 'планировке'} ${what} на ${fl} ${hs}.`,
+    floors,
+    rows: houses.map((b) => ({
+      house: b.name,
+      cells: floors.map((f) =>
+        units
+          .filter((u) => u.buildingId === b.id && u.floor === f)
+          .map((u) => u.number)
+          .sort((x, y) => x - y),
+      ),
+    })),
+    plans,
+  };
+}

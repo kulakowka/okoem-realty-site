@@ -1,5 +1,5 @@
 ---
-// Текст блока «Как купить»: абзацы ≤ 66ch и подразделы H3 (ways.ts). Чисел кредита нет (D12).
+// Текст блока «Как купить»: абзацы ≤ 66ch и подразделы H3 (ways.ts) со ссылкой more в конце. Чисел кредита нет (D12).
 import { tp } from '~/lib/typograf';
 import type { Sub } from './ways';
 
@@ -20,6 +20,11 @@ const { p, sub = [] } = Astro.props;
       {s.p.map((x) => (
         <p>{tp(x)}</p>
       ))}
+      {s.more && (
+        <p>
+          <a href={s.more.href}>{tp(s.more.text)}</a>
+        </p>
+      )}
     </>
   ))}
 </div>

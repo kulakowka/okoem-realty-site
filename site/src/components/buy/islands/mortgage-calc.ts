@@ -9,7 +9,9 @@
 // FamilyCheck: поля + input) отменяет отложенное состояние; поле, тронутое до загрузки (L1 не повторяет клик по радио —
 // D126 б), — тот же ввод: при подключении расчёт по полям и hash. head и body раскрытия — из <template> по программе.
 // Цена вне 1–500 млн: расчёт держит последнюю верную, полю — aria-invalid (строку .field__err показывает кит), в aria-live —
-// текст этой строки (SSR, в JS его нет).
+// текст этой строки (SSR, в JS его нет); результат той цены — .calc__res aria-hidden = aria-invalid поля (CSS приглушает
+// его, сумму взноса и прячет «Покажу квартиры до X»; ревью сайта r1 functional № 10). Пустое поле — последняя верная
+// цена (10 §10.18.2), «0» — ошибка, как < 1 млн.
 import type { Prog } from '~/lib/mortgage';
 import { calcView, type CalcIsland, type CalcView } from '../calc-view';
 import { quizHash, readHash, writeHash, type CalcHash } from '../hash';
@@ -30,7 +32,7 @@ class MortgageCalc extends HTMLElement {
   #cfg!: CalcIsland;
   #price = 0;
   #prog = '';
-  #timer = 0;
+  #timer?: ReturnType<typeof setTimeout>;
   /** состояние hash или квиза, отложенное до первого касания */
   #h?: CalcHash;
   /** раскрытие по программе: [head, body] — текущее в DOM, другие — из <template data-slot> секции */
@@ -66,11 +68,12 @@ class MortgageCalc extends HTMLElement {
       (e) => {
         const f = this.#el('price');
         if (f && e.target === f) {
-          const raw = this.#num(f.value);
-          f.value = num(raw || this.#price);
-          // ошибка — полю и (пересчётом без записи hash) в aria-live после паузы
-          if (raw && raw !== this.#price) {
-            f.ariaInvalid = 'true';
+          // пусто — последняя верная (10 §10.18.2); «0» — введённое значение, ошибка
+          const raw = /\d/.test(f.value) ? this.#num(f.value) : this.#price;
+          f.value = num(raw);
+          // ошибка — полю и (пересчётом без записи hash) в aria-live после паузы; восстановленная цена её снимает
+          if (raw !== this.#price || f.ariaInvalid == 'true') {
+            f.ariaInvalid = `${raw !== this.#price}`;
             this.#update(false);
           }
         }
@@ -110,7 +113,7 @@ class MortgageCalc extends HTMLElement {
     return (this.querySelector<HTMLInputElement>(`[name$="${name}"]:checked`) ?? this.#el(name))?.value;
   }
   #num(s?: string | null) {
-    return Number(s?.replace(/\D/g, '')) || 0;
+    return +(s?.replace(/\D/g, '') ?? 0) || 0;
   }
 
   /** отложенный hash → поля (значения проверил readHash): тронутое пользователем (не по умолчанию SSR) — мимо */
@@ -147,10 +150,9 @@ class MortgageCalc extends HTMLElement {
     };
     const v = (this.#v = calcView(this.#cfg, x));
     const slot = (k: string) => this.#s.get(k);
+    if (f) slot('res')!.ariaHidden = f.ariaInvalid;
 
-    // программа: дети и раскрытие (head, body) — только при смене
-    const kids = this.querySelector<HTMLElement>('.calc__kids');
-    if (kids) kids.hidden = x.prog !== 'family';
+    // программа: раскрытие (head, body) — только при смене; «Детей в семье» прячет CSS по отмеченной программе
     if (x.prog !== this.#prog) {
       const to = this.#ad.get(x.prog);
       if (to) this.#ad.get(this.#prog)!.forEach((el, i) => el.replaceWith(to[i]!));
@@ -173,11 +175,11 @@ class MortgageCalc extends HTMLElement {
       b.hidden = !v.budget;
       b.dataset.carry = JSON.stringify({ price: `-${v.budget}` });
     }
-    const z = this.querySelector<HTMLElement>('[data-ctx]');
+    const z = slot('z');
     if (z) z.dataset.ctx = v.ctx;
     // озвучка, hash и calc_change — после паузы ввода (Safari ограничивает частоту replaceState); в параметре — только программа
     clearTimeout(this.#timer);
-    this.#timer = window.setTimeout(() => {
+    this.#timer = setTimeout(() => {
       slot('live')!.textContent = f?.ariaInvalid == 'true' ? slot('price-err')!.textContent! : v.live;
       if (!save) return;
       history.replaceState(null, '', writeHash({ prog: x.prog, children: x.children, down: x.downPct, term: x.termYears }));

@@ -186,6 +186,20 @@
     border-radius: var(--r-card);
     background: var(--chalk-50);
   }
+  /* «Детей в семье» — только у семейной: CSS по отмеченной программе — и до загрузки острова, и без JS */
+  mortgage-calc:has([name$='prog'][value='market']:checked) .calc__kids {
+    display: none;
+  }
+  /* цена вне 1–500 млн (ревью сайта r1 functional № 10): результат, сумма взноса у ползунка и «Покажу квартиры до X» —
+     от прошлой верной цены. Остров ставит .calc__res aria-hidden = aria-invalid поля: результат и сумму приглушаем (AT
+     их не читает, ошибку озвучивает aria-live), ссылку бюджета прячем — она вела бы в выдачу по старой цене */
+  .calc__res[aria-hidden='true'],
+  .calc__grid:has(.calc__res[aria-hidden='true']) [data-slot='down-v'] {
+    opacity: 0.35;
+  }
+  .calc__res[aria-hidden='true'] ~ .calc__act .calc__budget {
+    visibility: hidden;
+  }
   .calc__k {
     display: grid;
     gap: var(--space-2);
@@ -795,6 +809,34 @@
   .offer-terms__dl > div:first-child dd {
     font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
   }
+  /* T20 vl-pervye-20: номера квартир акции — дом × этаж (ревью сайта r1 business № 9); 14/20 tnum, строки ≥ 48 */
+  .offer-list {
+    inline-size: 100%;
+    max-inline-size: 40rem;
+    margin-block-end: var(--space-6);
+    border-collapse: collapse;
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
+  .offer-list caption {
+    padding-block-end: var(--space-3);
+    font: 500 1rem/1.5rem var(--font-sans);
+    text-align: start;
+  }
+  .offer-list :is(th, td) {
+    block-size: 48px;
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    border-block-end: 1px solid var(--color-border);
+    text-align: start;
+    vertical-align: middle;
+  }
+  .offer-list thead th {
+    color: var(--color-text-muted);
+    font-weight: 400;
+  }
+  .offer-list tbody th {
+    font-weight: 500;
+    white-space: nowrap;
+  }
   .offer-scope__start {
     margin: 0 0 var(--space-6);
     font-weight: 500;
@@ -968,7 +1010,7 @@
     border-block-start: 2px solid var(--pine-700);
   }
 
-  /* Карточки способов оплаты: без чисел; карточка — ссылка целиком; ≥ 37.5em — 2 колонки, ≥ 64em — 3 или 4 */
+  /* Карточки способов оплаты: без чисел; карточка — ссылка целиком; ≥ 37.5em — 2 колонки, ≥ 64em — 3, ≥ 80em — 4 */
   .way-cards {
     display: grid;
     gap: var(--gutter);
@@ -1082,6 +1124,30 @@
   @media (width >= 80em) {
     .way-cards--4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* T17 «Способы покупки»: кадр сделки G-KEYS и карточки (ревью сайта r1 desktop № 22: страница без кадров). < 64em —
+     кадр 2:1 над карточками (3:2 источника режет cover, бокс задан до загрузки — CLS 0); ≥ 64em — 5/7 (30 §30.1 п. 3):
+     кадр 4:5 слева липнет под шапкой, пока справа идут 8 карточек в две колонки. Углы кадра — 0 (30 §30.5.2) */
+  .way-pick {
+    display: grid;
+    gap: var(--gutter);
+  }
+  @media (width < 64em) {
+    .way-pick__media img {
+      aspect-ratio: 2;
+      object-fit: cover;
+    }
+  }
+  @media (width >= 64em) {
+    .way-pick {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      align-items: start;
+    }
+    .way-pick__media {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-6));
     }
   }
 

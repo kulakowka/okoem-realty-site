@@ -2,8 +2,9 @@
 // Карточки способов оплаты (20 §20.15 T17 блок 2, B07): без чисел (70 §70.14.1) — иконка 24 pine-700 (30 §30.15) →
 // название 500 20/26 → строка 14/20 → стрелка; карточка целиком — ссылка <a> (кольцо фокуса base.css — у самой ссылки
 // = у карточки, 30 §30.6).
-// ≥ 37.5em — 2 колонки, ≥ 64em — 4 (T17) или 3 (B07). strip — < 37.5em snap-полосой (B07 на T01/T03, D131: 6 карточек
-// стопкой ≈ 1 000 px на 360); ссылки внутри — полоса в Tab, кольцо не срезано (поля 6 px).
+// ≥ 37.5em — 2 колонки, ≥ 64em — 3 (B07), ≥ 80em — 4; cols 2 — две и шире (T17: справа от кадра 5/12). strip —
+// < 37.5em snap-полосой (B07 на T01/T03, D131: 6 карточек стопкой ≈ 1 000 px на 360); ссылки внутри — полоса в Tab,
+// кольцо не срезано (поля 6 px).
 import { tp } from '~/lib/typograf';
 import Icon from '../ui/Icon.astro';
 import type { WayCard } from './ways';
@@ -11,7 +12,7 @@ import type { WayCard } from './ways';
 interface Props {
   cards: WayCard[];
   hLevel?: 3 | 4;
-  cols?: 3 | 4;
+  cols?: 2 | 3 | 4;
   strip?: boolean;
 }
 const { cards, hLevel = 3, cols = 4, strip = false } = Astro.props;

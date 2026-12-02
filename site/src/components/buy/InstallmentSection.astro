@@ -9,7 +9,7 @@ import Icon from '../ui/Icon.astro';
 import { MIN_MONTHS, schedule, type Step } from '~/lib/installment';
 import { installmentDisclosure } from './disclosure';
 import { defaultQueue, installmentQueue, installmentQueues } from './installment-terms';
-import { instView, type InstConfig } from './inst-view';
+import { instView, type InstConfig, type InstIsland } from './inst-view';
 import { NB, monthsS, rubS } from './fmt';
 import { PRICE_ERR } from './calc-texts';
 
@@ -69,7 +69,7 @@ const what = th ? 'таунхауса' : 'квартиры';
     <p class="calc__nojs">
       Чтобы считать свои значения, включите в браузере выполнение скриптов. Ниже показан пример для значений по умолчанию.
     </p>
-    <installment-calc class="calc__grid" data-load="intent" data-json={JSON.stringify(cfg)}>
+    <installment-calc class="calc__grid" data-load="intent" data-json={JSON.stringify({ ...cfg, sel, price } satisfies InstIsland)}>
       <div class="calc__in">
         {q.length > 1 && (
           <div class="field calc__q">
@@ -159,7 +159,8 @@ const what = th ? 'таунхауса' : 'квартиры';
         </fieldset>
       </div>
       <div class="calc__side">
-        <div class="calc__res">
+        {/* цена вне 1–500 млн — как у ипотеки: .calc__res aria-hidden от aria-invalid поля, озвучка — вне .calc__res */}
+        <div class="calc__res" data-slot="res">
           <p class="calc__pay calc__pay--inst">
             <span class="calc__big num" data-slot="pay">
               {r.v.pay}
@@ -189,12 +190,12 @@ const what = th ? 'таунхауса' : 'квартиры';
           <p class="calc__ex" data-slot="ex">
             {r.v.ex}
           </p>
-          <p class="vh" aria-live="polite" data-slot="live" />
         </div>
+        <p class="vh" aria-live="polite" data-slot="live" />
         {/* следующий шаг после графика — заявка (B14 «Обсудить рассрочку»), вне результата; data-ctx меняет остров */}
         {zayavka && (
           <div class="calc__act">
-            <a class="btn btn--tertiary" href="#zayavka" data-place="kak-kupit" data-ctx={r.v.ctx}>
+            <a class="btn btn--tertiary" href="#zayavka" data-place="kak-kupit" data-ctx={r.v.ctx} data-slot="z">
               Обсудить рассрочку
               <Icon name="arrow-right" />
             </a>

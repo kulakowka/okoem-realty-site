@@ -12,6 +12,14 @@ export interface InstConfig {
   label: string;
 }
 
+/** Конфиг острова (data-json): + очередь и цена SSR — остров не ищет их в разметке */
+export interface InstIsland extends InstConfig {
+  /** индекс очереди SSR (раскрытие в DOM — её, даже если ЖК сменили до загрузки) */
+  sel: number;
+  /** цена SSR — последняя верная до ввода */
+  price: number;
+}
+
 export interface InstInput {
   price: number;
   downPct: number;

@@ -2,7 +2,8 @@
 // кредита вне #raschet, карточки T17, статья эскроу 600–900 слов с источником у каждого числа.
 import { describe, expect, it } from 'vitest';
 import { WAYS, url } from '~/lib/routes';
-import { HUB, WAY_CARDS, WAY_TEXT, buyWays, revisionText, type WayBlock, type WayText } from './ways';
+import { HUB, PAY_CARDS, TRADE_IN_DAYS, WAY_CARDS, WAY_TEXT, buyWays, revisionText, type WayBlock, type WayText } from './ways';
+import { partnerBanks } from './programs';
 import { installmentQueues } from './installment-terms';
 import { hasIcon } from '~/components/ui/icons';
 
@@ -108,6 +109,33 @@ describe('карточки T17 (20 §20.15)', () => {
     expect(c.find((x) => x.id === 'matkap')?.href).toBe(`${url.company('faq')}#q18`);
     const ways = c.map((x) => x.href).filter((h) => h.startsWith(url.kakKupit()));
     expect(new Set(ways)).toEqual(new Set(WAYS.map((w) => url.way(w))));
+  });
+});
+
+describe('ревью сайта r1: тексты по факту', () => {
+  it('лид хаба «Шесть способов оплаты» = карточки оплаты; бронь и покупка без визита — «Способы покупки»', () => {
+    const ids = WAY_CARDS().map((c) => c.id);
+    expect(PAY_CARDS.every((id) => (ids as string[]).includes(id))).toBe(true);
+    expect(ids.filter((id) => !(PAY_CARDS as readonly string[]).includes(id))).toEqual(['bronirovanie', 'distancionno']);
+    expect(PAY_CARDS).toHaveLength(6);
+    expect(HUB().lede).toMatch(/^Шесть способов оплаты/u);
+    expect(HUB().waysH).toBe('Способы покупки');
+  });
+  it('банки: «в несколько банков» — только при ≥ 2 банках-партнёрах', () => {
+    const many = partnerBanks().length > 1;
+    const all = [...texts(T.ipoteka), WAY_CARDS().find((c) => c.id === 'ipoteka')!.text].join(' ');
+    expect(/несколько банков|в банки/u.test(all)).toBe(many);
+    expect(T.ipoteka.blocks.find((b) => b.kind === 'banks')).toMatchObject({ h: many ? 'Банки-партнёры' : 'Банк-партнёр' });
+  });
+  it('рассрочка вне [data-ad]: кто даёт — да, условий цены нет', () => {
+    const card = WAY_CARDS().find((c) => c.id === 'rassrochka')!.text;
+    expect(card).toMatch(/застройщик жилого комплекса/u);
+    for (const s of [card, T.rassrochka.lede]) expect(s).not.toMatch(/цена|оплат|переплат|наценк/iu);
+  });
+  it(`обмен: срок закрепления — до ${TRADE_IN_DAYS} дней, кто платит агентству`, () => {
+    const all = texts(T['trade-in']).join(' ');
+    expect(all).toContain(`до ${TRADE_IN_DAYS} дней`);
+    expect(all).toMatch(/Услуги агентства оплачиваете вы/u);
   });
 });
 
