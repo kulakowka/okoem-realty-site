@@ -2,6 +2,36 @@
 
 > Гейты SPEC §6.3–6.5 по `dist`. Этап 1 — `seo-assert`, `link-graph`, `uniqueness`, `feeds-assert`, `seo-lock` (+ `[url-lock]`), образец `seo/fixtures/yml-sample.xml`, `e2e/seo/**`. Этап 2 — `lint-ads`, `lint-content`, `qa/{iptc,pdf,storage}-check`, `e2e/legal/**`. Ядро — SPEC §6.3–6.5, §7.2; модули — `50-seo.md` §50.3–§50.14, `70-legal.md` §70.3–§70.15 (D7, D11, D33, D37, D60, D62, D79–D86, D89, D90, D92–D94, D101, D105, D106). Пути — от `site/`. Порт зоны — 4412, `astro dev` — 4312.
 
+## Интеграция r2 (02.12.2026): красные пункты `docs/reviews/integration-r2.md` и ящик 01.12
+
+### Итог
+
+| Проверка | Итог |
+|---|---|
+| `git merge main` | ✅ до `e8c7e59` (отчёт r2), конфликтов 0; незакоммиченного не было |
+| `astro check` | ✅ 0 / 0 / 0 (713 файлов); по пути — 7 ошибок типов в тестах сняты: JSDoc `zhkTextExpected`/`zhkIssues` без `line?` (правка интегратора `7f55075`), тип страницы `visit()` |
+| vitest зоны (7 файлов) | ✅ 627 ✓ (+8: `visit`, зонд в Chromium, строка Dz × 6 случаев) |
+| `zone-guard qa-gates` | ✅ 5 файлов, меток TODO 0, ждут зону 0 |
+| мутанты | ✅ 5 новых ручных (331) — 5 убиты, 47 с; guard-мутантов в круге изменений нет |
+| `accept` | ❌ только чужим, по пути — 2 прогона. 1-й (06:32): `unit` ✗ 1 — `quiz.test` на устаревшем `src/.generated/catalog.json` (gitignore, 26.11; `unit` идёт до prebuild — известное qa, в «Не гейт» r2) → `node scripts/catalog/client.mjs` в worktree. 2-й (`ab06641`, 618 с): шаги 1–2 ✓ (`check` 0/0/0, `unit` 4 857 из 4 865, `zone-guard` 5 файлов), `build` 843, `templates` 54/54, `html-validate`, `seo-assert`, `url-lock`, `feeds-assert`, `link-graph`, `iptc`, `media`, `motion`, `ad-area`, `contract` dist — ✓; `lint-ads` △ 6, `lint-content` △ 3 066, `uniqueness` △ 75; ✗ **`budget` 1 — `[frame] L2 core ≈ 2,62 КБ > 2,6` (D107, core)** — verify стоит на шаге 4, до шага 6 (`e2e`, `storage-check`) не доходит: оба пункта проверены напрямую по сборке `main` (ниже) |
+
+### Пункты
+
+| # | Пункт | Сделано |
+|---|---|---|
+| 1 | e2e `legal/dates.spec [fuse]` ×9 — «`[data-after]` скрыт после даты» на T07:presale, T03:vl, T19, T20 @ 11-14 / 11-21 / 12-15 | ✅ `fuse()` не считает узел со **своим** атрибутом `hidden` (`[data-before]:not([hidden])`, `[data-after]:not([hidden])`): предохранитель прячет версии только CSS `display: none` по `html.started-/ended-` (postbuild, L0), `hidden` — состояние владельца (`div.lead__ctx[data-after][hidden]` convert — источник подписи чипа, виден только в контексте формы). Дата такого узла всё равно проверена: она в `html[data-start\|data-end]` (budget `[fuse]`), классы — тем же `fuse()`. По сборке `main` @ `ef22cbf` (`site/dist-audit`, только чтение, `h2` на 4412): 25 тестов — **20 ✓ · 5 ✗**, ложных `[fuse]` — 0 (было 9). 5 ✗ — все в момент «старт + 1 с» и только по стадии: мега-меню `<template>` `ZhkCard menu` (complex) × 4 — T07:presale, T19, T20, «прочие»; `/karta-sayta/` (core) × 1 |
+| 2 | `storage-check` — падение на `page.goto` 30 с `/zhk/tihiy-zaton/shahmatka/k4/` (сон) | ✅ `visit()`: таймаут — повтор тем же пределом после `about:blank` (повтор поверх зависшего перехода Chromium обрывает `net::ERR_ABORTED` — поймано тестом), другая ошибка — сразу; HTTP ≥ 400 — причина. Страница не открылась или упала посреди зонда — `✗ [storage-probe] {url}: зонд не открыл страницу — {причина}; её записи не проверены`, прогон идёт дальше, браузер закрывается в `finally`; итог CLI — «страниц зонда N». Тест на живом Chromium (молчащий сервер, 404, страница с ключом вне реестра). **Перепрогон** по `main` (54 эталона, как `verify`): ✓ 0 ✗, △ 1 (`cookie-banner` удаляет `_ym*` — норма), ключей 5, страниц зонда 54 из 54, 504 с |
+
+### Ящик 01.12
+
+| Письмо | Сделано |
+|---|---|
+| интегратор: `lint-ads [legal-zhk]` — строка Dz `.disclaimer--line` (`7f55075`) | ✅ тесты: `zhkTextExpected(…, { line })` — А строкой «{застройщик} · проектная декларация — …», В/Б/Г — откат к полному шаблону; страница — строка чиста, полный текст А в `--line` ✗, строка без класса ✗, сданный с `--line` — В ✓, два застройщика — Б ✗ на строке. Мутант «`line = false`» убит |
+| интегратор: `feeds-assert.test` «кадры ИИ» (`ef22cbf`) | ✅ принято как своё, правок нет |
+
+- **Отправлено:** complex (стадия в `ZhkCard menu` — после `[fuse]` в момент старта красное только из-за неё, 4 теста).
+- **Открыто (не моё):** `dates.spec` стадия — complex (мега-меню), core (`/karta-sayta/`, письмо r1); зонд `storage-check` медленный (≈ 9 с на страницу: 7 действий ждут отсутствующий элемент по 1,5 с) — терпимо, не трогал; полный круг `mutate --full --write-base` — ночью.
+
 ## Интеграция r1 (26.11.2026): красные пункты сортировки `docs/reviews/integration-r1.md` и ящик 25–26.11
 
 ### Итог
@@ -541,3 +571,7 @@ BASE_URL=https://localhost:4412 OUT_DIR=../.builds/qa-gates npx playwright test 
 - accept 2026-11-26 14:27 · `fc4b301` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-26 14:59 · `bf0e32d` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 06:32 · `ab06641` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 07:20 · `ab06641` · verify --zone qa-gates: ❌ красный (dist-report/verify.md)
