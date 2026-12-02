@@ -22,10 +22,11 @@ interface Props {
   chess: { n: number; href: string }[];
   catalogHref?: string;
   zhk: ZhkId;
-  queue?: string;
   class?: string;
 }
-const { lots, shown, free, chess, catalogHref, zhk, queue, class: cls } = Astro.props;
+const { lots, shown, free, chess, catalogHref, zhk, class: cls } = Astro.props;
+// Dz — очереди цен таблицы (D89 п. 7): `zhk` вместе с `queue` у Disclaimer — объединение со всеми очередями ЖК (D138)
+const queues = [...new Set(shown.map((v) => v.queue.id))];
 const reserved = lots.length - free;
 // таунхаус — «дом», не «квартира» (ревью lot r3 spec P2-3; [count-sync] — основа «свободн», как freeText)
 const th = shown.some((v) => v.kind === 'townhouse') || lots.some((v) => v.kind === 'townhouse');
@@ -116,7 +117,7 @@ const moreHtml =
       </p>
     )}
     <div class="lot-legal">
-      <Disclaimer kind="zhk" zhk={zhk} queue={queue} />
+      <Disclaimer kind="zhk" {...(queues.length ? { queues } : { zhk })} />
       <Disclaimer kind="price" variant="short" />
     </div>
   </div>

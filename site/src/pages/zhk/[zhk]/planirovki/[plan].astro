@@ -73,7 +73,6 @@ const pm = meta('T07', { path: plan.url });
 const lead: LeadContext = { zhk: zhk.id, plan: plan.id };
 const ctxAttr = JSON.stringify(lead);
 const start = plan.salesStart ?? undefined;
-const queue = m.queues.length === 1 ? m.queues[0] : undefined;
 const free = freeText(m.free, plan.format === 'townhouse'); // как в PlanCard (§7.3 Г, со склонением)
 // таунхаус — не этаж: «3 уровня · участок 2,9–3,4 сот.» (ревью lot final design P2-2, 70 §70.7)
 const plots = [
@@ -217,7 +216,7 @@ const ends = [
           </p>
         )}
         <div class="lot-legal">
-          <Disclaimer kind="zhk" zhk={zhk.id} queue={queue} />
+          <Disclaimer kind="zhk" {...(m.queues.length ? { queues: m.queues } : { zhk: zhk.id })} />
           {state !== 'soldout' && <Disclaimer kind="price" />}
           {m.raschet && <LotPrintCalc path={plan.url} installment={m.raschet.installment} />}
         </div>
@@ -314,16 +313,7 @@ const ends = [
   {m.raschet && <link rel="stylesheet" href={buyCss} />}
 
   {blocks.includes('lots') && (
-    <PlanLots
-      lots={m.lots}
-      shown={m.shown}
-      free={m.free}
-      chess={m.chess}
-      catalogHref={url.catalog(zhk)}
-      zhk={zhk.id}
-      queue={queue}
-      class={bg('lots')}
-    />
+    <PlanLots lots={m.lots} shown={m.shown} free={m.free} chess={m.chess} catalogHref={url.catalog(zhk)} zhk={zhk.id} class={bg('lots')} />
   )}
   <PlanFeatures items={m.features} lede={[compositionText(expl), places].filter(Boolean).join(' ')} class={bg('feats')} />
   {m.raschet && (
@@ -380,7 +370,7 @@ const ends = [
       )}
       <div class="lot-legal">
         {similarZhk.map((d) => (
-          <Disclaimer kind="zhk" zhk={d.id} queue={d.queue} />
+          <Disclaimer kind="zhk" {...(d.queue ? { queue: d.queue } : { zhk: d.id })} />
         ))}
         <Disclaimer kind="price" variant="short" />
       </div>

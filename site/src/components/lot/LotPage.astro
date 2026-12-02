@@ -162,7 +162,7 @@ const bg = (b: Block) => surfaceClass(at(b));
           </p>
         )}
         <div class="lot-legal">
-          <Disclaimer kind="zhk" zhk={zhk.id} queue={lot.queue.id} />
+          <Disclaimer kind="zhk" queue={lot.queue.id} />
           <Disclaimer kind="price" />
           <LotPrintCalc path={lot.url} installment={!m.raschet.built} />
         </div>
@@ -259,7 +259,7 @@ const bg = (b: Block) => surfaceClass(at(b));
     ) : b === 'similar' ? (
       <LotSimilar lots={m.similar} th={th} zhk={zhk} class={bg(b)} />
     ) : b === 'addons' && m.addons ? (
-      <LotAddons addons={m.addons} zhk={zhk.id} queue={lot.queue.id} class={bg(b)} />
+      <LotAddons addons={m.addons} queue={lot.queue.id} class={bg(b)} />
     ) : b === 'about' ? (
       <LotAbout zhk={zhk} queue={lot.queue.n} docs={m.docs} class={bg(b)} />
     ) : (
