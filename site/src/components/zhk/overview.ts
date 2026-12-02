@@ -238,6 +238,12 @@ export const presalePlans = (z: ZhkView, n = 6) =>
     .toSorted((a, b) => (a.priceFrom ?? Infinity) - (b.priceFrom ?? Infinity) || a.areaNominal - b.areaNominal)
     .slice(0, n);
 
+/**
+ * Масштаб миниатюры плитки B03 по площади — пороги PlanCard lot (ревью lot r1 P2-31: студия не рисуется размером евро-3):
+ * ≤ 45 · ≤ 65 · ≤ 90 м² — `s1` · `s2` · `s3` (70 · 80 · 90 % бокса, opt/zhk-apt__plans.css), крупнее — во весь бокс
+ */
+export const planScale = (area: number): 's1' | 's2' | 's3' | null => (area <= 45 ? 's1' : area <= 65 ? 's2' : area <= 90 ? 's3' : null);
+
 // ── B05 «Генплан»: корпуса → T10, шахматка корпуса ──
 
 export interface HouseRow {

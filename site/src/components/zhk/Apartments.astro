@@ -1,7 +1,8 @@
 ---
 // B03 «Квартиры в продаже» (20 §20.3, 50 §50.13 «Квартиры в ЖК», 80 §80.1): sale/built — лид цифрами, строки по типам
 // «3-комнатные · 41 · от … ₽» → T05 (нет посадочной — T04), «Все {n}» → T04, шахматка, генплан; [Прислать планировки и
-// цены] ◇ callback {topic: prices, label}. presale — H2 «Планировки», 6 PlanCard → T06. Dz + Dp short в секции.
+// цены] ◇ callback {topic: prices, label}. presale — H2 «Планировки», 6 PlanCard → T06 (бокс tile и сетка 3 × 2 —
+// styles/zhk/opt/zhk-apt__plans.css, инлайном только этой странице). Dz + Dp short в секции.
 import type { ZhkView } from '~/types/catalog';
 import { fromMln } from '~/lib/format';
 import { ifPublished } from '~/lib/published';
@@ -12,7 +13,7 @@ import PlanCard from '../lot/PlanCard.astro';
 import Disclaimer from '../ui/Disclaimer.astro';
 import Icon from '../ui/Icon.astro';
 import SectionHeader from '../ui/SectionHeader.astro';
-import { aptLead, aptRows, featureLinks, freeWhat, presaleCopy, presalePlans } from './overview';
+import { aptLead, aptRows, featureLinks, freeWhat, planScale, presaleCopy, presalePlans } from './overview';
 import Parts from './Parts.astro';
 
 interface Props {
@@ -53,11 +54,14 @@ const prices: LeadContext = { zhk: zhk.id, topic: 'prices', label: `Планир
           )}
         </p>
         <ul class="zhk-apt__plans u-track" role="list">
-          {plans.map((p) => (
-            <li>
-              <PlanCard plan={p} variant="tile" />
-            </li>
-          ))}
+          {plans.map((p) => {
+            const k = planScale(p.areaNominal);
+            return (
+              <li class={k ? `zhk-apt__plan--${k}` : undefined}>
+                <PlanCard plan={p} variant="tile" />
+              </li>
+            );
+          })}
         </ul>
       </>
     ) : (

@@ -28,8 +28,7 @@
   }
   /* фокус кадра (манифест media, запись кропа брейкпоинта): вертикаль — fy < 37.5em, ty 37.5–64em, dy ≥ 64em;
      горизонталь — ≥ 64em, где бокс шире или уже кропа */
-  .hero__img img,
-  .hero__video {
+  .hero__img img {
     inline-size: 100%;
     block-size: 100%;
     object-fit: cover;
@@ -88,15 +87,12 @@
   .hero__img--dy100 {
     --dy: 100%;
   }
-  .hero__video,
-  .hero__vbtn {
-    display: none;
-  }
   /* Бейдж-ссылка ВЛ: под шапкой справа — у нижнего края кадра 360 рядом с меткой ИИ не помещается; после старта продаж
-     текст длиннее — переносится, а не вылезает за кадр на 320 */
+     текст длиннее — переносится, а не вылезает за кадр на 320. Правый край — край контейнера (как CTA шапки): на 1920 он
+     стоял у поля окна, 1856 против 1680 (ревью сайта r1 desktop P2-11) */
   .hero__badge {
     position: absolute;
-    inset: calc(var(--header-h) + var(--space-2)) var(--page-margin) auto auto;
+    inset: calc(var(--header-h) + var(--space-2)) max(var(--page-margin), (100% - var(--container-max)) / 2) auto auto;
     z-index: 2;
     display: inline-flex;
     align-items: center;
@@ -165,8 +161,7 @@
       position: absolute;
       inset: 0;
     }
-    .hero__img img,
-    .hero__video {
+    .hero__img img {
       object-position: var(--fx, 50%) var(--dy, 50%);
     }
     /* Кадр тянется за плитой (не ниже max(640px, 88svh) · 21:9): на низких окнах плита не уходит под шапку */
@@ -193,16 +188,17 @@
       z-index: 2;
       grid-column: 1 / 8;
       padding: var(--space-8);
-      background: var(--chalk-50);
     }
-    /* Горизонт: верх плиты от левого края вьюпорта (30 §30.1 п. 1); hero — overflow: clip */
+    /* Плита и горизонт по её верху — от левого края вьюпорта (30 §30.1 п. 1): слева от контейнера кадр полосой 80–240 px
+       не торчит (1600–1920, ревью сайта r1 desktop P2-10). Фон плиты — этот слой под текстом (z −1 в контексте плиты);
+       hero — overflow: clip */
     .hero__plate::before {
       content: '';
       position: absolute;
-      inset: 0 0 auto auto;
-      left: -100vw;
-      block-size: 1px;
-      background: var(--color-horizon);
+      inset: 0 0 0 -100vw;
+      z-index: -1;
+      border-block-start: 1px solid var(--color-horizon);
+      background: var(--chalk-50);
     }
     /* T01 64–80em: .rest 20/28, ◀ L и M в ряд (плита 7/12) */
     .hero--home .hero__h1 .rest {
@@ -268,41 +264,6 @@
     @media (hover: hover) and (pointer: fine) {
       .hero__field select:hover {
         border-color: var(--stone-600);
-      }
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .hero__video {
-        display: block;
-        position: absolute;
-        inset: 0;
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity var(--dur-5) var(--ease-in-out);
-      }
-      hero-video.is-on .hero__video {
-        opacity: 1;
-      }
-      .hero__vbtn:not([hidden]) {
-        display: grid;
-        place-items: center;
-        position: absolute;
-        inset: auto var(--space-6) calc(var(--space-6) + 32px) auto;
-        z-index: 2;
-        inline-size: 44px;
-        block-size: 44px;
-        border: 0;
-        border-radius: var(--r-pill);
-        background: var(--label-bg);
-        color: var(--ink-900);
-        cursor: pointer;
-      }
-      .hero__vbtn svg {
-        inline-size: 20px;
-        block-size: 20px;
-      }
-      .hero__vbtn[aria-pressed='true'] svg:first-of-type,
-      .hero__vbtn[aria-pressed='false'] svg:last-of-type {
-        display: none;
       }
     }
   }

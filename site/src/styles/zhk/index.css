@@ -70,9 +70,12 @@
     block-size: 100%;
     object-fit: cover;
   }
+  /* бейджи — в пределах кадра: в узкой плитке (compact в 4 колонки на 1024, T15) стадия и акция переносятся строкой, а не
+     срезаются краем кадра слева (layout [clip], интеграция r3). Бейдж и пара D83 (<Badge> core) — первые два уровня
+     вложенности; «1-й» внутри — со своим nowrap */
   .zhk-card__badges {
     position: absolute;
-    inset: var(--space-3) var(--space-3) auto auto;
+    inset: var(--space-3) var(--space-3) auto;
     z-index: 2;
     display: flex;
     flex-wrap: wrap;
@@ -91,12 +94,18 @@
     color: var(--chalk-0);
     font: 500 var(--fs-xs) / 1rem var(--font-sans);
     text-decoration: none;
-    white-space: nowrap;
   }
   .zhk-card__promo::before {
     content: '';
     position: absolute;
     inset: -12px -4px; /* зона касания ≥ 44 */
+  }
+  /* строкой, пока бейдж помещается в кадр (флекс-элемент — по max-content); шире кадра — перенос, не срез */
+  .zhk-card__badges > *,
+  .zhk-card__badges > * > * {
+    max-inline-size: 100%;
+    white-space: normal;
+    text-wrap: balance;
   }
   .zhk-card__body {
     min-inline-size: 0;
@@ -252,13 +261,16 @@
     color: var(--ink-900);
     text-decoration: none;
   }
-  /* кадр — первый ребёнок карточки (<Img> core), бейдж — последний (<Badge> core): классы core здесь не трогаем */
-  .zhk-card--menu > :first-child {
+  /* кадр (<Img> core) — последний в DOM, а на экране первой строкой: имя ссылки начинается с имени ЖК, alt «ИИ-…»
+     (D80) — в конце (ревью сайта r1 perf-a11y P2-9); бейдж стадии (<Badge> core, пара D83) — перед ним. Классы core
+     здесь не трогаем */
+  .zhk-card--menu > :last-child {
+    grid-row: 1;
     aspect-ratio: 4 / 3;
     overflow: hidden;
     margin-block-end: var(--space-2);
   }
-  .zhk-card--menu > :first-child img {
+  .zhk-card--menu > :last-child img {
     block-size: 100%;
     object-fit: cover;
   }
@@ -269,7 +281,7 @@
   .zhk-card--menu .zhk-card__where {
     margin: 0;
   }
-  .zhk-card--menu > :last-child {
+  .zhk-card--menu > :not(.zhk-card__name, .zhk-card__where, :last-child) {
     place-self: end start;
   }
 
@@ -673,6 +685,20 @@
     display: grid;
     align-content: start;
   }
+  /* кадр месяца — 16:9 у всех ЖК: кропы и мастера разной высоты (ТЗ 362, ОЯ 359 на 1440) сдвигали имена ЖК ряда
+     (ревью сайта r1 desktop P2-17) */
+  .build__media {
+    aspect-ratio: 16 / 9;
+    overflow: clip;
+  }
+  .build__media picture {
+    display: block;
+    block-size: 100%;
+  }
+  .build__media img {
+    block-size: 100%;
+    object-fit: cover;
+  }
   /* метка ИИ «ИИ-изображение, не реальная съёмка» на 320 шире кадра — переносим (бейдж core — nowrap) */
   .build__media > span {
     max-inline-size: calc(100% - 2 * var(--space-3));
@@ -992,7 +1018,8 @@
     font: 500 var(--fs-h4) / var(--lh-h4) var(--font-sans);
   }
 
-  /* B10 «Документы»: карточки лентой (≥ 64em — 4 колонки) */
+  /* B10 «Документы»: карточки лентой (≥ 64em — 4 колонки). Плитка — колонкой, «Скачать PDF» прижат к низу: кнопки ряда
+     на одной высоте при заголовке в 1–3 строки (T03, T14, ревью сайта r1 desktop P2-16); строка T14 — сетка (docs.css) */
   .docs__card {
     position: relative;
     display: grid;
@@ -1002,6 +1029,16 @@
     border: 1px solid var(--color-border);
     border-radius: var(--r-card);
     background: var(--chalk-0);
+  }
+  .docs__card:not(.docs__card--row) {
+    display: flex;
+    flex-direction: column;
+  }
+  .docs__card:not(.docs__card--row) > :has(+ .docs__acts) {
+    margin-block-end: var(--space-3);
+  }
+  .docs__card:not(.docs__card--row) > .docs__acts {
+    margin-block-start: auto;
   }
   .docs__card > svg {
     inline-size: 24px;

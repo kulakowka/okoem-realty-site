@@ -1,0 +1,148 @@
+/* B03 presale «Планировки» T03 (ВЛ): 6 PlanCard tile. CSS по месту (D129, postbuild шаг 2b): инлайном только странице
+   с `class="zhk-apt__plans"` — прочие T03 за ленту планировок не платят. Плитка — бокс PlanCard tile, как на T06
+   (lot plan-card.css: chalk-0, рамка chalk-300, радиус 8, миниатюра 8:7 contain, заголовок 500 16/22 в две строки,
+   строка цены 14/20): catalog.css на T03 не подключается (D129), а классов lot в CSS зоны нет ([css-owner]) — правила по
+   разметке PlanCard (article › div › img · h3 › a · p). Масштаб миниатюр по площади — класс плитки зоны (пороги lot:
+   ≤ 45 · ≤ 65 · ≤ 90 м² — 70 · 80 · 90 % бокса). С 37.5em — сетка 3 × 2, строки карточки (план · заголовок · цена) общие
+   на ряд (subgrid, как T06): подписи с одной базовой линии (ревью сайта r1 desktop P1-5); < 37.5em — snap-полоса. */
+@layer components {
+  .zhk-apt__plans {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gutter);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .zhk-apt__plans article {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    block-size: 100%;
+    padding: var(--space-3);
+    border: 1px solid var(--chalk-300);
+    border-radius: var(--r-card);
+    background: var(--chalk-0);
+    color: var(--ink-900);
+  }
+  /* миниатюра вписана абсолютно: высокий план не растягивает бокс 8:7 */
+  .zhk-apt__plans article > div {
+    position: relative;
+    aspect-ratio: 8 / 7;
+    margin-block-end: var(--space-1);
+    overflow: clip;
+  }
+  .zhk-apt__plans img {
+    position: absolute;
+    inset: var(--space-1);
+    inline-size: calc(100% - 2 * var(--space-1));
+    block-size: calc(100% - 2 * var(--space-1));
+    object-fit: contain;
+  }
+  .zhk-apt__plans h3 {
+    min-block-size: 2.75rem;
+    font: 500 1rem/1.375rem var(--font-sans);
+    text-wrap: pretty;
+  }
+  .zhk-apt__plans h3 a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .zhk-apt__plans article > p {
+    font: 400 0.875rem/1.25rem var(--font-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .zhk-apt__plans [data-price] {
+    font-weight: 600;
+  }
+  /* «Цена со старта продаж» и «N свободно» — строкой над и под ценой, stone-700 */
+  .zhk-apt__plans article > p > span:not([data-price]) {
+    display: block;
+    color: var(--stone-700);
+  }
+  .zhk-apt__plans .is-soldout > p {
+    color: var(--stone-700);
+  }
+  /* Кольцо фокуса — у всей плитки (как .lot-card catalog), не у ссылки-заголовка (единственная ссылка плитки, растяжка):
+     в полосе < 37.5em она частью за краем ленты, и её кольцо срезал overflow справа (интеграция r2, keyboard 412).
+     Ленту к плитке в фокусе ведёт track-focus каркаса (.u-track) */
+  .zhk-apt__plans > li {
+    border-radius: var(--r-card);
+  }
+  .zhk-apt__plans a:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .zhk-apt__plans > li:has(a:focus-visible) {
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
+  @media (width < 37.5em) {
+    /* snap-полосой, как прочие ряды карточек T03 (D131: сеткой 2 × 3 блок ВЛ 1 338 px, полосой ≈ 900); видны полторы
+       карточки — ряд читается как прокручиваемый. При фокусе snap снят (30 §30.6); поле 8 px — под кольцо плитки 2 + 5 */
+    ul.zhk-apt__plans {
+      display: flex;
+      margin-inline: calc(-1 * var(--page-margin));
+      padding: 8px var(--page-margin);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--page-margin);
+      scrollbar-width: none;
+    }
+    ul.zhk-apt__plans:has(:focus-visible) {
+      scroll-snap-type: none;
+    }
+    .zhk-apt__plans > li {
+      flex: 0 0 min(62%, 15rem);
+      scroll-snap-align: start;
+    }
+  }
+  @media (width >= 37.5em) {
+    .zhk-apt__plans > li,
+    .zhk-apt__plans article {
+      display: grid;
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+    }
+    .zhk-apt__plans > li {
+      row-gap: 0;
+    }
+    .zhk-apt__plans article {
+      padding: var(--space-4);
+    }
+    .zhk-apt__plan--s1 img {
+      inset: 15%;
+      inline-size: 70%;
+      block-size: 70%;
+    }
+    .zhk-apt__plan--s2 img {
+      inset: 10%;
+      inline-size: 80%;
+      block-size: 80%;
+    }
+    .zhk-apt__plan--s3 img {
+      inset: 5%;
+      inline-size: 90%;
+      block-size: 90%;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .zhk-apt__plans article:is(:hover, :focus-within) {
+      border-color: var(--stone-600);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .zhk-apt__plans img {
+      transition: scale var(--dur-4) var(--ease-out);
+    }
+    .zhk-apt__plans article:is(:hover, :focus-within) img {
+      scale: 1.02;
+    }
+  }
+  @media (forced-colors: active) {
+    .zhk-apt__plans article {
+      border-color: CanvasText;
+    }
+  }
+}

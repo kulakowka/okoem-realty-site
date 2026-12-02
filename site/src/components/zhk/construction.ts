@@ -32,12 +32,13 @@ export interface BuildMonth {
   media: string | null;
   rows: BuildRow[];
 }
-/** Строка «корпус · этап · %» T11: подряд идущие корпуса с тем же этапом и процентом — одной строкой */
+/** Строка «корпус · этап · %» T11: подряд идущие корпуса одной очереди с тем же этапом — одной строкой */
 export interface BuildGroup {
   /** «Корпуса 1–3», «Корпус 4» */
   houses: string;
   stage: string;
-  pct: number;
+  /** «74 %», «71–78 %» (pctRange) */
+  pct: string;
 }
 export interface QueueBuild {
   id: string;
@@ -74,17 +75,21 @@ export const monthsOf = (zhk: ProjectId, has: HasFrame): BuildMonth[] => constru
 /** Последний месяц стройки ЖК (B08): нет стройки (сданные, presale) — null */
 export const lastBuild = (zhk: ProjectId, has: HasFrame): BuildMonth | null => monthsOf(zhk, has)[0] ?? null;
 
-/** Корпуса подряд с тем же этапом и процентом — одной строкой (имена — housesText data: «корпуса 1–3») */
+/**
+ * Корпуса подряд одной очереди с тем же этапом — одной строкой, готовность — диапазоном (имена — housesText data:
+ * «Корпуса 1–3 · инженерные системы · 71–78 %»). У каждого корпуса свой процент (data, ревью сайта r1 бизнес P2-16):
+ * склейка только по равному проценту дала бы 6 строк на очередь из 3 + 3 корпусов
+ */
 export function groupRows(rows: readonly BuildRow[]): BuildGroup[] {
-  const out: { names: string[]; stage: string; pct: number }[] = [];
+  const out: { rows: BuildRow[] }[] = [];
   for (const r of rows) {
-    const last = out.at(-1);
-    if (last && last.stage === r.stage && last.pct === r.pct) last.names.push(r.name);
-    else out.push({ names: [r.name], stage: r.stage, pct: r.pct });
+    const last = out.at(-1)?.rows.at(-1);
+    if (last && last.stage === r.stage && last.queue === r.queue) out.at(-1)!.rows.push(r);
+    else out.push({ rows: [r] });
   }
-  return out.map((g) => ({ houses: upper1(housesText(g.names.map((name) => ({ name })))), stage: g.stage, pct: g.pct }));
+  return out.map((g) => ({ houses: upper1(housesText(g.rows)), stage: g.rows[0]!.stage, pct: pctRange(g.rows) }));
 }
-export const groupLine = (g: BuildGroup) => [g.houses, g.stage, pct(g.pct)].join(SEP);
+export const groupLine = (g: BuildGroup) => [g.houses, g.stage, g.pct].join(SEP);
 
 /** Готовность по очередям (T11 блок 1): корпуса очереди и срок ввода по декларации */
 export function queuesBuild(zhk: ProjectId, month: BuildMonth): QueueBuild[] {
