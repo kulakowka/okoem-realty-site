@@ -21,8 +21,9 @@
 //     страницы (≤ 10, порядок DOM): в карте ровно те кадры, что видит робот на странице (урок «Сажени», раунд 2).
 //  7. IPTC DigitalSourceType у кадров ИИ и OG (90 §90.15.4): scripts/media/iptc-dist.sh (media), нужен exiftool.
 //  8. Scroll-driven анимации (40 §40.5): lightningcss сворачивает `animation` + `animation-timeline` в шорткат
-//     «animation:… scroll(…)», а в шорткате timeline — reset-only: Chrome отбрасывает всю декларацию (M3 hero, маска
-//     крошек; ревью complex r1 design). В _astro/*.css и инлайн-<style> — обратно в шорткат + longhand.
+//     «animation:… scroll(…)» или «animation:… --имя», а в шорткате timeline — reset-only: Chrome и WebKit отбрасывают всю
+//     декларацию (M3 hero, маска крошек; ревью complex r1 design, r1 mobile P2-7). В _astro/*.css и инлайн-<style> —
+//     обратно в шорткат + longhand.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -364,14 +365,36 @@ const splitTop = (v) => {
   return out;
 };
 const TIMELINE = /\b(?:scroll|view)\([^()]*\)/;
-/** Шаг 8: `animation:linear both x scroll(root)` → `animation:linear both x;animation-timeline:scroll(root)` */
+/** Слова значения вне скобок: `var(--x)` и `scroll(root)` — одним словом */
+const wordsTop = (v) => {
+  const out = [''];
+  let depth = 0;
+  for (const ch of v) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (/\s/.test(ch) && !depth) out.push('');
+    else out[out.length - 1] += ch;
+  }
+  return out.filter(Boolean);
+};
+/** Таймлайн одной анимации шортката: scroll()/view() или имя `--x` (scroll-timeline, timeline-scope) — вне var() */
+const timelineOf = (part) => TIMELINE.exec(part)?.[0] ?? wordsTop(part).find((w) => /^--[\w-]+$/.test(w));
+/**
+ * Шаг 8: `animation:linear both x scroll(root)` → `animation:linear both x;animation-timeline:scroll(root)`; так же
+ * именованный `animation:linear both crumbs-fade --crumbs` (маска крошек: Chrome и WebKit отбрасывали шорткат целиком —
+ * ревью r1 mobile P2-7 «крошки без маски»)
+ */
 export function fixAnimationTimeline(css) {
   return css.replace(/([{;\s])animation:([^;{}]*)(?=[;}])/g, (m, pre, value) => {
-    if (!TIMELINE.test(value)) return m;
     const parts = splitTop(value);
-    const timelines = parts.map((p) => TIMELINE.exec(p)?.[0] ?? 'auto');
-    const rest = parts.map((p) => p.replace(TIMELINE, '').replace(/\s+/g, ' ').trim());
-    return `${pre}animation:${rest.join(',')};animation-timeline:${timelines.join(',')}`;
+    const timelines = parts.map(timelineOf);
+    if (!timelines.some(Boolean)) return m;
+    const rest = parts.map((p, i) =>
+      wordsTop(p.replace(TIMELINE, ''))
+        .filter((w) => w !== timelines[i])
+        .join(' '),
+    );
+    return `${pre}animation:${rest.join(',')};animation-timeline:${timelines.map((t) => t ?? 'auto').join(',')}`;
   });
 }
 const fixStyles = (html) => html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/g, (_, a, css, b) => a + fixAnimationTimeline(css) + b);

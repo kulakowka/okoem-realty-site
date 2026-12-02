@@ -4,14 +4,6 @@
 import { reduce } from './env';
 
 export function initTrackFocus() {
-  // крошки без scroll-timeline (WebKit до 26): край ленты тает классом .is-cut, пока она прокручена от начала (маска
-  // layout.css — только scroll-driven; ревью r1 mobile P2-7: у края обрубок глифа)
-  if (!CSS.supports('animation-timeline: scroll()'))
-    for (const o of document.querySelectorAll('.crumbs ol')) {
-      const cut = () => o.parentElement?.classList.toggle('is-cut', o.scrollLeft > 0);
-      cut();
-      o.addEventListener('scroll', cut, { passive: true });
-    }
   document.addEventListener('focusin', (e) => {
     const el = e.target as Element | null;
     const track = el?.closest?.('.crumbs ol, .subnav__list, .chips, .u-track');

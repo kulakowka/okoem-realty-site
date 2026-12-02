@@ -271,6 +271,17 @@ describe('postbuild: scroll-driven анимации (шаг 8, ревью comple
       '.r{animation:a 1s cubic-bezier(.2,0,0,1),b linear;animation-timeline:auto,view(block 10px)}',
     );
   });
+  it('именованный timeline (--x, timeline-scope) — тоже в longhand; var(--x) — не timeline (ревью r1 mobile P2-7)', () => {
+    expect(fixAnimationTimeline('.crumbs:before{content:"";animation:linear both crumbs-fade --crumbs;position:absolute}')).toBe(
+      '.crumbs:before{content:"";animation:linear both crumbs-fade;animation-timeline:--crumbs;position:absolute}',
+    );
+    expect(fixAnimationTimeline('.x{animation:a var(--dur-3) var(--ease-out),b 1s --t}')).toBe(
+      '.x{animation:a var(--dur-3) var(--ease-out),b 1s;animation-timeline:auto,--t}',
+    );
+    expect(fixAnimationTimeline('.y{animation:fade var(--dur-2) var(--ease-out) both}')).toBe(
+      '.y{animation:fade var(--dur-2) var(--ease-out) both}',
+    );
+  });
   it('без timeline и не-свойство animation — как есть', () => {
     for (const css of [
       '.a{animation:1s x}',

@@ -925,19 +925,6 @@
   [data-store='0'] :is(.hdr__n, .bar__n) {
     display: none;
   }
-  /* крошки без scroll-timeline (WebKit до 26): тот же тающий край 24, что у scroll-driven маски layout.css, — классом
-     .is-cut от L2 (track-focus.ts), пока лента прокручена от начала (ревью r1 mobile P2-7) */
-  .crumbs.is-cut {
-    position: relative;
-  }
-  .crumbs.is-cut::before {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 -6px;
-    inline-size: 24px;
-    background: linear-gradient(90deg, var(--color-bg), transparent);
-    pointer-events: none;
-  }
   /* Подменю ЖК: текущий пункт в фокусе — полоса и кольцо одной тенью (layout.css перебивал :focus-visible, WCAG 2.4.7,
      ревью r1 perf-a11y P1-1). ≥ 64em кольцо внешнее резали лента overflow-x и шапка над полосой — там оно внутри пункта:
      ink 3 у края, белое 2 за ним (30 §30.6 наоборот, как в поле), поле пункта 8 (поле −8 — раскладка та же) */
