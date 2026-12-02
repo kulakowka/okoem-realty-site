@@ -43,6 +43,7 @@ import { distFile, loadTemplates, pendingAt, selectTemplates, templateOf, zoneDo
 import {
   awaitedFn,
   dirtyIssues,
+  distStale,
   gateResult,
   generatedIssues,
   integrationIssues,
@@ -735,6 +736,10 @@ if (!stop(1) && !stop(2) && !stop(3)) {
     const ownerMerged = (e) => templateOwners(zones, e).some((z) => merged.has(z));
     const { errors, warnings } = templateIssues(templates, (e) => exists(e), { zone, own, ownerMerged });
     const present = templates.filter((e) => exists(e)).length;
+    // --only без build меряет готовую сборку — с чужого коммита предупреждением
+    const rel = relative(SITE, dist);
+    const stale = distArg || builtNow.has(rel) ? null : distStale(readJson(stampOf(rel)), gitState(), rel);
+    if (stale) warnings.push(stale);
     return {
       errors,
       warnings,

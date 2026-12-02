@@ -4,6 +4,7 @@ import { loadTemplates } from './templates.mjs';
 import {
   awaitedFn,
   dirtyIssues,
+  distStale,
   gateResult,
   generatedIssues,
   integrationIssues,
@@ -361,5 +362,18 @@ describe('generatedIssues: файлы src/.generated/ для тестов шаг
       .flatMap((d) => readdirSync(new URL(d, site), { recursive: true, encoding: 'utf8' }).map((n) => `${d}/${n}`))
       .filter((n) => /\.test\.(?:ts|mjs)$/.test(n));
     expect(generatedIssues(tests.map((rel) => ({ rel, text: readFileSync(new URL(rel, site), 'utf8') })))).toEqual([]);
+  });
+});
+
+describe('distStale: --only без build по готовой сборке (интеграция r2)', () => {
+  it('штамп с HEAD и чистым деревом — молчит; чужой коммит, грязь, нет штампа — строка [dist]', () => {
+    const now = { sha: 'b811d21', dirty: false };
+    expect(distStale({ sha: 'b811d21', dirty: false, env: { INDEXING_MODE: 'open' } } as never, now, 'dist-audit')).toBeNull();
+    expect(distStale({ sha: '0a1b2c3', dirty: false }, now, 'dist-audit')).toBe(
+      '[dist] dist-audit собрана не с HEAD b811d21: штамп 0a1b2c3 — гейты меряют старую сборку, в --only добавьте build',
+    );
+    expect(distStale({ sha: 'b811d21', dirty: true }, now, 'dist-audit')).toMatch(/штамп b811d21 \(грязное дерево\)/);
+    expect(distStale({ sha: 'b811d21', dirty: false }, { ...now, dirty: true }, 'd')).toMatch(/HEAD b811d21 \(дерево грязное\)/);
+    expect(distStale(null, now, 'dist-audit')).toMatch(/: штампа нет — /);
   });
 });

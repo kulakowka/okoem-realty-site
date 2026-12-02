@@ -385,6 +385,19 @@ export function stampFresh(stamp, now) {
 }
 
 /**
+ * Готовая сборка без build в этом прогоне (--only без build): не с HEAD или с грязного дерева — предупреждение
+ * (интеграция r2: перезапуск списком гейтов в worktree взял dist-audit от 03.11 — эталонов 3 из 54)
+ * @param {{ sha?: string, dirty?: boolean } | null} stamp — штамп .cache/qa-build
+ * @param {{ sha: string, dirty: boolean }} now
+ * @param {string} rel — каталог сборки
+ */
+export function distStale(stamp, now, rel) {
+  if (stamp && stampFresh(stamp, { ...now, env: /** @type {any} */ (stamp).env ?? {} })) return null;
+  const was = stamp ? `штамп ${stamp.sha}${stamp.dirty ? ' (грязное дерево)' : ''}` : 'штампа нет';
+  return `[dist] ${rel} собрана не с HEAD ${now.sha}${now.dirty ? ' (дерево грязное)' : ''}: ${was} — гейты меряют старую сборку, в --only добавьте build`;
+}
+
+/**
  * Отчёт linkinator `--format json` из вывода процесса: JSON между первой `{` и последней `}`; нет или не разбирается —
  * null (linkinator 8 падает на `--timeout` с необработанным TimeoutError и пустым выводом — интеграция r1: гейт писал
  * «Unexpected end of JSON input» вместо причины)
