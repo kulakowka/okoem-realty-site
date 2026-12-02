@@ -30,6 +30,17 @@
 
 **Проверки:** `astro check` 0/0/0 (717) · vitest зоны 133 ✓ (было 131: вопросы фасетов, E-E-A-T) · lint-content `--src` 0/0 (672) · prettier ✓ · скриншоты dev (`scratchpad/r1/dev/`): `/o-kompanii/` 1Э 1440 и 390, «Что строим» 1440, T22 «По теме», T23a hero 1440/390, «Читайте также», «Источники».
 
+**Доделка 02.12 (после остановки по лимиту):** accept по `c43607a` нашёл в hero `/o-kompanii/` (`261d262`) три своих: `lint-styles` `[css-owner]` × 2 (`.company-hero` без префикса зоны) и `[media]` `48em` (нет в 30 §30.2) — `.about-hero`, 6/6 с 37.5em, слот `ABOUT_HERO` `(min-width:37.5em) calc(50vw - 42px)`, кадр без растяжки на высоту ряда (`c43607a`); `layout` `[h1]` — верх H1 363 > 329 на 1366 × 657 (H1 по нижнему краю кадра) — H1 и кадр по середине ряда (`d517c8e`): first-screen по dev — 17 проверок, ошибок 0 (верх H1: 1366 × 657 — 274, 1280 × 720 — 225, 1440 × 900 — 282, 1920 × 1080 — 314). Скриншоты (`scratchpad/r1b/`, `r1c/`): 1Э 390, 600, 768, 1024, 1366, 1440.
+
+| accept `c43607a` (61 мин) | Итог |
+|---|---|
+| шаг 2 | ✅ check 0/0/0 (717), lint, contrast 36, lint-styles 0, lint-content, unit 4 871 из 4 879 (8 skip), zone-guard (44 файла, ждут зону 0), contract |
+| сборка и гейты dist | ✅ build 843, templates 54/54, html-validate 843, budget 0 ошибок (△ 693: у content — `/faq/` 25,16 > 25, было), seo-assert, url-lock, lint-ads 0, feeds, link-graph, iptc, media, motion, ad-area, contract, links 2 314 / 0, overflow 84 / 0, e2e 2 039 ✓ / 0 ✗, storage △ 1 |
+| ❌ `layout` 1 | `[h1]` `/o-kompanii/` 1366 × 657 — своё, закрыто `d517c8e` (замер dev выше; повтор accept — после очереди слотов) |
+| ❌ `lh` 2 | `[lcp-element]` `T27:o-kompanii` mobile/desktop: узел — кадр `img[data-lcp]`, эталон в `main` — `h1`. Строка `lcp: "img[data-lcp]"` — в `zone/qa` (`templates.json:53`), уйдёт с merge qa; LH 20 из 20 замеров, остальное ✓ |
+
+HTML (КБ br): `/o-kompanii/` 23,29 ≤ 25; Г1 26,50 ≤ 28; Г4 24,87, Г5 25,01 (было 25,16 и 25,22; у `budget` предупреждений по Г4/Г5 нет); `/faq/` 25,16. Доля content в `site.css` — 1 031 Б br (было 1 047).
+
 ## Интеграция r1 (26.11.2026; `docs/reviews/integration-r1.md`, фаза 2 SPEC §7.4; merge `main` `fbe144c` — fast-forward, `4de6fd5`; доделка после остановки по лимиту — `6bcdbea`, `22d51f4`, merge `main` — already up to date: `main` с `fbe144c` не двигался)
 
 | Пункт сортировки | Что сделано | Итог |
@@ -562,3 +573,6 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 
 - accept 2026-11-26 13:04 · `22d51f4` · verify --zone content: ❌ красный (dist-report/verify.md)
   (стоп на шаге 2 чужим: `lint-styles` 7 — `lot.css?url` × 4 и `KIT_CSS` × 3, оба ждут синка qa `83ad285`; `unit` 4 из 4 790 — `make-pdf` data, `ad-area.test` × 2 и `first-screen.test` qa. Свои шага 2 ✓. Дальше `verify --zone content --keep-going` по `22d51f4`: красные только чужие — `budget` 3 (`CATALOG_OK` qa), `lint-ads` 2 637 и `motion` 1 (convert), `e2e` 136 (у content — H1 T27 × 8 до core `84ea955`, T23a `lot-card__a` × 3 — методика qa); `ad-area`, overflow, layout, transfer, LH 11/11 — ✓; сборка — в `.builds/content`)
+
+- accept 2026-12-02 17:55 · `d517c8e` · verify --zone content: ❌ красный (dist-report/verify.md)
+  (сборка — дерево `c43607a`, `d517c8e` закоммичен во время прогона. Красные: `layout` `[h1]` `/o-kompanii/` — своё, закрыто `d517c8e`; `lh` `[lcp-element]` T27:o-kompanii × 2 — эталон `lcp` в `zone/qa`. Подробно — «Ревью сайта r1», «Доделка 02.12»)
