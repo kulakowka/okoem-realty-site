@@ -183,17 +183,17 @@
   .zhk-apt__legal {
     margin-block-start: var(--space-6);
   }
-  /* PlanCard B03: кольцо фокуса — у всей плитки (как .lot-card catalog), не у ссылки-заголовка: в полосе < 37.5em
-     растяжка .u-stretch частью за краем ленты, и кольцо ссылки срезалось overflow справа (интеграция r2, keyboard 412).
-     Ленту к плитке в фокусе ведёт track-focus каркаса (.u-track) */
+  /* PlanCard B03: кольцо фокуса — у всей плитки (как .lot-card catalog), не у ссылки-заголовка (единственная ссылка
+     плитки, растяжка): в полосе < 37.5em она частью за краем ленты, и её кольцо срезал overflow справа (интеграция r2,
+     keyboard 412). Ленту к плитке в фокусе ведёт track-focus каркаса (.u-track) */
   .zhk-apt__plans > li {
     border-radius: var(--r-card);
   }
-  .zhk-apt__plans .u-stretch:focus-visible {
+  .zhk-apt__plans a:focus-visible {
     outline: none;
     box-shadow: none;
   }
-  .zhk-apt__plans > li:has(.u-stretch:focus-visible) {
+  .zhk-apt__plans > li:has(a:focus-visible) {
     outline: 2px solid var(--chalk-0);
     box-shadow: 0 0 0 5px var(--ink-900);
   }
