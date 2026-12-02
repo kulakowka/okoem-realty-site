@@ -1,0 +1,30 @@
+---
+// «Читайте также» статьи журнала T23a (ревью сайта r1 seo P2-3: у статей по 2 входящих ссылки) — другие статьи журнала
+// (related(): общий ЖК → рубрика → свежие, ≤ 2) строками без кадров и подписей: HTML Г4 и Г5 держит бюджет 25 КБ (D76),
+// кадры — у ленты /zhurnal/. Анкор — H1 цели (50 §50.12: с объектом). Новости получают ссылки от T11 и B16 (complex).
+// Стили — critical/guide.css.
+import SectionHeader from '../ui/SectionHeader.astro';
+import { related, type Article } from './articles';
+
+interface Props {
+  article: Article;
+  guides: readonly Article[];
+}
+const { article: a, guides } = Astro.props;
+const items = related(a, guides, 2);
+---
+
+{items.length > 0 && (
+  <section class="guide-more" aria-labelledby="guide-more-h">
+    <SectionHeader id="guide-more-h" title="Читайте также" />
+    <ul class="guide-more__list" role="list">
+      {items.map((b) => (
+        <li>
+          <a class="guide-more__link" href={b.url}>
+            {b.h1Text}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

@@ -3,6 +3,44 @@
 > Тексты ЖК и посадочных, FAQ, юр. документы, новости, гайды, страницы компании (SPEC §7.2; модули 50 §50.13, 70, 20 §20.17–20.20).
 > Пути — от `site/`. Порт — 4408, `astro dev` — 4308. Владение — `scripts/zones.json` → `content.own`.
 
+## Ревью сайта r1 (02.12.2026; фаза 3 SPEC §7.4, `docs/reviews/round-1-*.md`; merge `main` `711f937` (rc-1) — fast-forward)
+
+Мои находки — 10 × P2 (P0 и P1 у content нет); плюс бизнес P1-1 (часть content — текст `/o-proekte/`) и functional P2-6 (lot — текст q40 мой). Сделано 12 из 12, отклонено 0; чужие части — письмами.
+
+| # | Находка (линза) | Что сделано | Итог |
+|---|---|---|---|
+| 1 | Dz дважды: T22 «По теме», `/o-kompanii/` «Что строим» (desktop P2-14, business P2-14) | ZhkCard (complex) сам рисует Dz + Dp short в `.zhk-card__legal`; мои блоки под карточками удалены — `NewsAside` (`.news-aside__legal`) и `/o-kompanii/` (`.about-now__legal`), CSS тоже | один Dz на карточку; T22 и `/o-kompanii/` — без повтора 3 Dz + «Цены на…» |
+| 2 | Кадры со скруглением 8 (desktop P2-15) | 30 §30.5.2 «0 кадры»: без `border-radius` — обложка T22/T23a (`.news-hero__img`), плитки ленты и B16 (`.news-card__media`, `--nc-r` снят), кадр в статье (`.prose__frame-img`), «Кто строит». Кадр «Отделка» T08 — `inbox/lot.md` | `index.css` (доля `site.css`) — минус 2 правила |
+| 3 | `/o-kompanii/` без кадра в 1Э (desktop P2-24) | hero: H1 7/12 + G-MAKET 5/12 (48–64em — 6/6, < 48em — под H1), `<Img priority>` → `img[data-lcp]`, пресет `ABOUT_HERO` (`aboutHero`, q45, `~3x2` 540/720/1080); «Кто строит» — G-OFFICE (кадр не повторяется). `templates.json` `lcp` эталона → `img[data-lcp]` — `inbox/qa.md`; правило `--budget` — `inbox/media.md` | LCP 1350 × 940 — кадр ≈ 497 × 331 (было `span.main` 72 870 px²) |
+| 4 | «1 121» и «1121» (desktop P2-24, business P2-15) | `TrustBlock` — `formatNumber(n)` с разрядом, как `/o-kompanii/`; других 4-значных количеств без разряда в текстах нет (обход rc-1) | «1 121» на T01, T02, `/o-kompanii/` |
+| 5 | «1 121 квартир…» (functional P2-13) | «столько квартир и таунхаусов передано владельцам по актам, без броней» — как B18 на T01, не зависит от последней цифры | — |
+| 6 | «Расположение» ≠ «Локация» (business P2-14) | `pages/o-kompanii.md` — «на странице «Локация» каждого ЖК» (вкладка подменю) | — |
+| 7 | legalacts.ru 404 (functional P2-12) | НК РФ ст. 220 → consultant.ru (`cons_doc_LAW_28165/62f6…`, 200) | тест: legalacts.ru в источниках нет |
+| 8 | E-E-A-T статей (seo P2-12) | ссылки у внешних источников: СП 54.13330.2022 и СП 51.13330.2011 (приказы Минстроя на consultant.ru), 214-ФЗ ст. 7; без ссылки — только свои «(демо)»; `updatedDate: 2026-11-01` у 3 статей → «обновлено 1 ноября 2026» в hero (= `dateModified` core); «проверено: ипотечный отдел и юрист / служба технического надзора (и юрист)» — `GUIDE_CHECKED` (роль, без `Person`, D56) | тест E-E-A-T: роль, `updatedDate > date`, ссылка у каждого не-демо |
+| 9 | Журнал и новости не перелинкованы (seo P2-3) | T03 × 5: B04 «Архитектура» → Г4 (класс токеном `{zhk.class}`), B04 «Отделка» → Г5 — формулировки разные; T16 `pod-semeynuyu-ipoteku` → Г1 (текст и вопрос B13), `s-otdelkoy` → Г5; T23a — «Читайте также» (2 другие статьи, строками). T18 → Г1 — `inbox/buy.md`; T02 → Г4 и T11 → `NewsBlock zhk` — `inbox/complex.md`; T04 → Г5 — `inbox/catalog.md` | входящих у Г4 и Г5 — 2 → 9, у Г1 — 2 → 5 (+ T18 после buy) |
+| 10 | Один FAQ на 721 странице (seo P2-9) | `pages/kvartiry/{facet}.md` → `faq` (1 вопрос × 11 опубликованных фасетов: евродвушка, евротрёшка, евро-4, евро-5, сад (коэфф. 0), терраса (0,3), пентхаус, готовые, сдача, семейная ипотека, студия); `<Faq facet>` ставит его первым, `facetFaq()` в `content.ts`. Подключение (2 общих + фасет) — одна строка `CatalogBlocks.astro` — `inbox/catalog.md`; для T07 по типу — `inbox/lot.md` | тест: у каждой строки `landings.json` `pages` вопрос есть, правила 70, ссылки, уникальность с `/faq/` |
+| + | `/o-proekte/` «сайт не стареет» (business P1-1, часть content) | «даты … отсчитаны от дня публикации демо и сдвигаются, когда демо публикуют заново» — без обещания, неверного в `open` | страж эпохи в деплое — core |
+| + | q40 после старта продаж ВЛ (functional P2-6, lot) | ответ верен до и после `salesStart`: «До неё … нельзя забронировать… Когда продажи открыты, свободные квартиры очереди и бронь — у менеджера офиса продаж» | lot: правка не нужна (письмо) |
+
+**Ящик 02.12 (ревью r1):** buy — q15 «сразу в несколько банков» при одном банке в данных (business P2-7): «С банком, который аккредитовал наши дома, — он же кредитор и эскроу-агент…» (`899a9c6`); q19 — верно и так; T18 → Г1 у buy сделано. core — `/o-proekte/` (мой текст — то же по смыслу, страж эпохи `seo/epoch.mjs --deploy` у core); `.rest` длинными предложениями (`o-proekte`, `vladelcam`) в лид **не выношу**: лид абзацем крупнее `.rest` становится LCP-узлом, `[lcp-element]` по D113 краснеет (замер r1 — п. 22 «Решений»); знак между `.main` и `.rest` ставит postbuild core. lot — кадр «Отделка» T07/T08 без скругления (`6b5ffe6`), q40 принят, `<Faq facet>` на T07 — не в этом раунде (HTML ВЛ 29,9 > 28). data — к сведению.
+
+**Отложено (своих 0; ждут чужие зоны):** catalog — `<Faq facet>` в `CatalogBlocks.astro` (T05/T16: 2 общих + вопрос фасета), T16 `pod-semeynuyu-ipoteku` → Г1 и T04 → Г5; complex — T02 → Г4, T11 → `NewsBlock zhk`; lot — `<Faq facet>` на T07 (после похудения HTML ВЛ, perf P2-5). Компоненты и тексты в ветке есть — у владельцев по одной строке.
+
+**Бюджеты (сборка зоны, КБ br HTML):** Г4 24,73 → 25,16 и Г5 24,81 → 25,22 после «Читайте также» и источников со ссылками — выше 25: B13 у Г4/Г5 — 2 ответа вместо 3 (q25 о тарифе УК — не о классе, q20 «Какая отделка» пересказывал Г5), «Читайте также» без подписей и без новости; Г1 — 3 ответа (бюджет 28). `/o-kompanii/` 23,00 → 23,28 ≤ 25; T03 ТЗ 31,48 → 31,70 (предупреждение > 30 было — complex). Инлайн CSS ≤ 7,7. `/faq/` 25,13 → 25,17 (предупреждение было в r3: рост чужого каркаса; q40 +0,04).
+
+**Проверки:** `astro check` 0/0/0 (717) · vitest зоны 133 ✓ (было 131: вопросы фасетов, E-E-A-T) · lint-content `--src` 0/0 (672) · prettier ✓ · скриншоты dev (`scratchpad/r1/dev/`): `/o-kompanii/` 1Э 1440 и 390, «Что строим» 1440, T22 «По теме», T23a hero 1440/390, «Читайте также», «Источники».
+
+**Доделка 02.12 (после остановки по лимиту):** accept по `c43607a` нашёл в hero `/o-kompanii/` (`261d262`) три своих: `lint-styles` `[css-owner]` × 2 (`.company-hero` без префикса зоны) и `[media]` `48em` (нет в 30 §30.2) — `.about-hero`, 6/6 с 37.5em, слот `ABOUT_HERO` `(min-width:37.5em) calc(50vw - 42px)`, кадр без растяжки на высоту ряда (`c43607a`); `layout` `[h1]` — верх H1 363 > 329 на 1366 × 657 (H1 по нижнему краю кадра) — H1 и кадр по середине ряда (`d517c8e`): first-screen по dev — 17 проверок, ошибок 0 (верх H1: 1366 × 657 — 274, 1280 × 720 — 225, 1440 × 900 — 282, 1920 × 1080 — 314). Скриншоты (`scratchpad/r1b/`, `r1c/`): 1Э 390, 600, 768, 1024, 1366, 1440.
+
+| accept `c43607a` (61 мин) | Итог |
+|---|---|
+| шаг 2 | ✅ check 0/0/0 (717), lint, contrast 36, lint-styles 0, lint-content, unit 4 871 из 4 879 (8 skip), zone-guard (44 файла, ждут зону 0), contract |
+| сборка и гейты dist | ✅ build 843, templates 54/54, html-validate 843, budget 0 ошибок (△ 693: у content — `/faq/` 25,16 > 25, было), seo-assert, url-lock, lint-ads 0, feeds, link-graph, iptc, media, motion, ad-area, contract, links 2 314 / 0, overflow 84 / 0, e2e 2 039 ✓ / 0 ✗, storage △ 1 |
+| ❌ `layout` 1 | `[h1]` `/o-kompanii/` 1366 × 657 — своё, закрыто `d517c8e` (замер dev выше; повтор accept — после очереди слотов) |
+| ❌ `lh` 2 | `[lcp-element]` `T27:o-kompanii` mobile/desktop: узел — кадр `img[data-lcp]`, эталон в `main` — `h1`. Строка `lcp: "img[data-lcp]"` — в `zone/qa` (`templates.json:53`), уйдёт с merge qa; LH 20 из 20 замеров, остальное ✓ |
+
+HTML (КБ br): `/o-kompanii/` 23,29 ≤ 25; Г1 26,50 ≤ 28; Г4 24,87, Г5 25,01 (было 25,16 и 25,22; у `budget` предупреждений по Г4/Г5 нет); `/faq/` 25,16. Доля content в `site.css` — 1 031 Б br (было 1 047).
+
 ## Интеграция r1 (26.11.2026; `docs/reviews/integration-r1.md`, фаза 2 SPEC §7.4; merge `main` `fbe144c` — fast-forward, `4de6fd5`; доделка после остановки по лимиту — `6bcdbea`, `22d51f4`, merge `main` — already up to date: `main` с `fbe144c` не двигался)
 
 | Пункт сортировки | Что сделано | Итог |
@@ -535,3 +573,6 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash site/scripts
 
 - accept 2026-11-26 13:04 · `22d51f4` · verify --zone content: ❌ красный (dist-report/verify.md)
   (стоп на шаге 2 чужим: `lint-styles` 7 — `lot.css?url` × 4 и `KIT_CSS` × 3, оба ждут синка qa `83ad285`; `unit` 4 из 4 790 — `make-pdf` data, `ad-area.test` × 2 и `first-screen.test` qa. Свои шага 2 ✓. Дальше `verify --zone content --keep-going` по `22d51f4`: красные только чужие — `budget` 3 (`CATALOG_OK` qa), `lint-ads` 2 637 и `motion` 1 (convert), `e2e` 136 (у content — H1 T27 × 8 до core `84ea955`, T23a `lot-card__a` × 3 — методика qa); `ad-area`, overflow, layout, transfer, LH 11/11 — ✓; сборка — в `.builds/content`)
+
+- accept 2026-12-02 17:55 · `d517c8e` · verify --zone content: ❌ красный (dist-report/verify.md)
+  (сборка — дерево `c43607a`, `d517c8e` закоммичен во время прогона. Красные: `layout` `[h1]` `/o-kompanii/` — своё, закрыто `d517c8e`; `lh` `[lcp-element]` T27:o-kompanii × 2 — эталон `lcp` в `zone/qa`. Подробно — «Ревью сайта r1», «Доделка 02.12»)

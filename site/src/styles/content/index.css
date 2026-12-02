@@ -281,10 +281,10 @@
     align-content: start;
     gap: var(--space-4);
   }
+  /* Кадр — без скругления (30 §30.5.2: «0 кадры»; ревью сайта r1 desktop P2-15); overflow — под scale картинки M6 */
   .news-card__media {
     overflow: clip;
     aspect-ratio: 4 / 3;
-    border-radius: var(--nc-r, var(--r-card));
   }
   .news-card__media img {
     block-size: 100%;
@@ -366,7 +366,6 @@
   @media (width < 37.5em) {
     :is(.news-list--feed, .news-list--block) > :not(:first-child) {
       --nc-cols: 96px minmax(0, 1fr);
-      --nc-r: var(--r-control);
       --nc-fs: 1rem;
       --nc-lh: 1.375rem;
       --nc-lead: none;

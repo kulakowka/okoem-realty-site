@@ -8,7 +8,7 @@ import Badge from '../ui/Badge.astro';
 import { dateText } from '~/lib/format';
 import { tpv } from './typo';
 import type { Article } from './articles';
-import { readingMinutes } from './articles';
+import { GUIDE_CHECKED, readingMinutes } from './articles';
 import { aiLabelOf, articleCover } from './images';
 
 interface Props {
@@ -17,16 +17,20 @@ interface Props {
 const { article: a } = Astro.props;
 const photo = aiLabelOf(a.cover) === 'photo';
 const updated = a.updatedDate && a.updatedDate !== a.date ? a.updatedDate : undefined;
-// Статья журнала (20 §20.17): «{date} · Редакция «Окоёма»» и минуты чтения, без бейджа «Журнал» — его дают крошки;
+// Статья журнала (20 §20.17): «{date} · Редакция «Окоёма»» · «обновлено {дата}» · «проверено: {кто}» (E-E-A-T, ревью
+// сайта r1 seo P2-12: роль, не имя) и минуты чтения, без бейджа «Журнал» — его дают крошки;
 // новость — бейдж рубрики и дата. Части строки — в nowrap, «·» держится за предыдущую (U+00A0): строка не начинается
 // с «·». Минуты на мобайле — своей строкой без разделителя (иначе строка кончалась «·» на 320–390), шире — через «·»
 const guide = a.kind === 'guide';
 const minutes = guide ? readingMinutes(a.body.words) : undefined;
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const time = (d: string) => `<time datetime="${d}">${esc(dateText(d))}</time>`;
+const checked = guide ? GUIDE_CHECKED[a.slug] : undefined;
+// «проверено: …» — без nowrap: роль длиннее строки на 320 (переносится по словам, «·» перед ней держится U+00A0)
 const info = [time(a.date), guide && esc(tpv('Редакция «Окоёма»')), updated && `обновлено ${time(updated)}`]
   .filter(Boolean)
   .map((p) => `<span class="nowrap">${p}</span>`)
+  .concat(checked ? [`<span>${esc(tpv(`проверено: ${checked}`))}</span>`] : [])
   .join('\u00a0· ');
 // минуты — вплотную к строке: пробел шаблона перед « ·» давал двойной пробел (ревью r2); U+00A0 — константой
 const NBSP = '\u00a0';

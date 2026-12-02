@@ -17,6 +17,7 @@ const noDemoPrefix = (s: string) => !/^Демо-проект/.test(s);
 
 /** Свой вопрос ЖК для FAQPage T03 (≤ 2, D89 п. 5); ответ — Markdown-подмножество без H3 и списков */
 export const ZhkFaq = z.object({ q: text().max(110), a: text().max(480) }).strict();
+export type ZhkFaq = z.infer<typeof ZhkFaq>;
 
 /** Frontmatter текста ЖК: id ЖК, тексты посадочных T05/T05t по ключу facet (≥ 80 слов — тест), ≤ 2 своих вопроса */
 export const ZhkEntry = z
@@ -41,6 +42,11 @@ export const PageEntry = z
     lead: text().max(320).optional(),
     /** /vladelcam/: состав услуг УК по ЖК (тариф — из данных, `ukTariff`) */
     uk: z.record(z.enum(ZHK_IDS), text().max(140)).optional(),
+    /**
+     * `kvartiry/{facet}.md`: свои вопросы посадочной (≤ 2) — B13 T05/T16 ставит их перед двумя общими (`<Faq facet>`;
+     * ревью сайта r1 seo P2-9: один и тот же FAQ на всех выдачах). Без FAQPage (D89 п. 5), токены — компании
+     */
+    faq: z.array(ZhkFaq).min(1).max(2).optional(),
   })
   .strict()
   .refine((p) => !p.title || !p.h1 || p.title.replace(/ \| Окоём$/, '') !== [p.h1, p.h1Rest].filter(Boolean).join(' '), 'h1 ≠ title');

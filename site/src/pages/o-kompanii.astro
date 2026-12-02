@@ -1,11 +1,13 @@
 ---
 // T27 /o-kompanii/ (20 §20.19, 70 §70.14.2, D81, D55, D56, D100, D32), `.page--show`: крошки → H1 «О компании «Окоём»»
-// с `.rest` (LCP-узел — h1, D113: пояснение под цифрами — в одну строку, иначе абзац крупнее .rest) → факты
-// companyFacts() крупными цифрами → «Что для нас важно» (5 принципов) →
-// «Сданные дома» #sdannye (9 очередей) → «Что строим сейчас» (ZhkCard compact ЖК с недостроенными очередями + фраза
-// D10 очереди concept в [data-queue-status=concept] + Dz) → «Как устроена
-// компания» (агент и застройщики) → «Раскрытие информации» и «Гарантии» → «Команда» (роли без имён) → «Реквизиты»
-// #rekvizity (ИНН и ОГРН нулями — только здесь и в юр. документах) → [Записаться на показ] · [Перезвоните мне].
+// с `.rest` и кадр G-MAKET (макет квартала в руках архитектора) — < 37.5em под H1, шире — справа от него; кадр — LCP
+// (`img[data-lcp]`, D113; ревью сайта r1 desktop P2-24: у витрины `.page--show` кадр в 1Э) → факты companyFacts()
+// крупными цифрами → «Что для нас важно» (5 принципов) → «Сданные дома» #sdannye (9 очередей) → «Что строим сейчас»
+// (ZhkCard compact ЖК с недостроенными очередями — их Dz и Dp внутри карточек, под сеткой не повторяем: ревью r1
+// desktop P2-14, business P2-14; + фраза D10 очереди concept в [data-queue-status=concept]) → «Как устроена
+// компания» (агент и застройщики) → «Раскрытие информации» и «Гарантии» → «Команда» (роли без имён, кадр офиса
+// G-OFFICE) → «Реквизиты» #rekvizity (ИНН и ОГРН нулями — только здесь и в юр. документах) → [Записаться на показ] ·
+// [Перезвоните мне].
 // Горизонтов SectionHeader — 6 (M27: ≤ 6 на `.page--show`), каждый во всю ширину контейнера; «Кто строит» — H2 без
 // горизонта. Тексты — pages/o-kompanii.md (секции `## key`), числа — токены; мета — meta('T27', {path, entry}),
 // JSON-LD — graph('T27') core (AboutPage, полный #org).
@@ -14,7 +16,6 @@ import '~/styles/content/critical/company.css'; // после Base: порядо
 import '~/components/ui/kit/data-table.css'; // партиал кита core вне site.css (D76, D115; [css-import] KIT_CSS)
 import Head from '~/components/seo/Head.astro';
 import SectionHeader from '~/components/ui/SectionHeader.astro';
-import Disclaimer from '~/components/ui/Disclaimer.astro';
 import Button from '~/components/ui/Button.astro';
 import Img from '~/components/ui/Img.astro';
 import ZhkCard from '~/components/zhk/ZhkCard.astro';
@@ -22,6 +23,7 @@ import Prose from '~/components/content/Prose.astro';
 import TextHero from '~/components/content/TextHero.astro';
 import { pageMeta, pageSections } from '~/components/content/content';
 import { buildingNow, deliveredRows, developers, inZhk } from '~/components/content/company';
+import { ABOUT_HERO } from '~/components/content/images';
 import { companyFacts, zhkView } from '~/lib/catalog/indexes';
 import { company } from '~/components/layout/chrome-data';
 import { IMG } from '~/lib/images';
@@ -43,7 +45,9 @@ const n = (v: number) => formatNumber(v);
 // «Что строим сейчас» — ЖК с недостроенными очередями сайта (без concept, D82), из данных, как buildingM2 фактов
 const { building, concept } = buildingNow();
 const facts: { pre?: string; num: string; text: string }[] = [
-  { num: n(f.handedOver), text: 'квартир и таунхаусов передано владельцам по актам, без броней' },
+  // «столько …» — как B18 на T01: число в именительном падеже не согласуется с «квартир» («1 121 квартира…», ревью сайта
+  // r1 functional P2-13), а формулировка не зависит от последней цифры
+  { num: n(f.handedOver), text: 'столько квартир и таунхаусов передано владельцам по актам, без броней' },
   { num: `${f.keys.onTime} из ${f.keys.total}`, text: 'очередей — ключи переданы не позже срока по договору' },
   { pre: 'более', num: n(f.deliveredM2Floor), text: 'квадратных метров в сданных домах' },
   { pre: 'около', num: n(f.buildingM2Floor), text: `квадратных метров строится ${inZhk(building.length)}` },
@@ -66,7 +70,9 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
 
 <Base page="show" barProfile="default" leadForms={['viewing']}>
   <Head slot="head" {...meta('T27', ctx)} jsonld={graph('T27', ctx)} />
-  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} />
+  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="about-hero">
+    <Img id="G-MAKET" sizes={ABOUT_HERO} priority class="about-hero__img" />
+  </TextHero>
 
   <section class="about-facts" aria-label="Компания в цифрах">
     <div class="container">
@@ -178,12 +184,6 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
           <strong>{tpv(`${q.n}-я очередь ЖК «${q.zhk}».`)}</strong> {tpv('Проект на стадии проектирования. Продажи не ведутся.')}
         </p>
       ))}
-      <div class="about-now__legal">
-        {building.map((id) => (
-          <Disclaimer kind="zhk" zhk={id} />
-        ))}
-        <Disclaimer kind="price" variant="short" />
-      </div>
     </div>
   </section>
 
@@ -229,9 +229,10 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
 
   <section class="section about-team" aria-labelledby="about-team-h">
     <div class="container about-team__grid">
-      {/* колонка 6/12 (≈ 45vw), а не 58vw пресета: на ≥ 64em хватает 720w; 37.5–64em — контейнер с полями 32 (600@2 — 1080w) */}
+      {/* колонка 6/12 (≈ 45vw), а не 58vw пресета: на ≥ 64em хватает 720w; 37.5–64em — контейнер с полями 32 (600@2 — 1080w).
+         Кадр — офис «Окоёма» с макетом квартала: G-MAKET уже в 1Э, второй раз на странице кадр не повторяем */}
       <Img
-        id="G-MAKET"
+        id="G-OFFICE"
         sizes={{ ...IMG.interior, sizes: '(min-width:64em) 45vw, (min-width:37.5em) calc(100vw - 64px), calc(100vw - 32px)' }}
         class="about-team__img"
       />

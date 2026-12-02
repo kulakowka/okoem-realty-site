@@ -33,7 +33,8 @@ const items = [
     link: sdannye && { href: `${sdannye}#sdannye`, label: 'Сроки по каждой очереди' },
   },
   {
-    num: formatNumber(f.handedOver, { group4: false }),
+    // с разрядом, как на /o-kompanii/ и в остальных числах-витринах сайта (lib/format; ревью сайта r1 business P2-15)
+    num: formatNumber(f.handedOver),
     text: 'столько квартир и таунхаусов в сданных домах передано владельцам',
     link: sdannye && { href: `${sdannye}#sdannye`, label: 'Сданные дома' },
   },

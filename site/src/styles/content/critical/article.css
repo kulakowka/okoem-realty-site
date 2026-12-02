@@ -55,10 +55,6 @@
     .news-hero__cover {
       margin-inline: 0;
     }
-    .news-hero__img {
-      overflow: clip;
-      border-radius: var(--r-card);
-    }
     .news-hero__caption {
       margin-inline: 0;
     }

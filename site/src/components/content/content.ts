@@ -20,6 +20,7 @@ import {
   buildZhkText,
   facetPageId,
   faqNumber,
+  ownFaq,
   pageMetaOf,
   renderLanding,
   type FaqItem,
@@ -60,6 +61,24 @@ export async function landingText(ref: LandingRef): Promise<LandingText> {
   const e = await getEntry('pages', id);
   if (!e?.body) throw new Error(`[facet-text] нет src/content/pages/${id}.md`);
   return renderLanding(e.body, ref, `pages/${id}.md`);
+}
+
+const facetFaqCache = new Map<string, Promise<FaqItem[]>>();
+/**
+ * Свои вопросы посадочной (`faq` в pages/kvartiry/{facet}.md, ≤ 2; T05 — по типу, T16 — по фасету, `sdacha-{yyyy}` —
+ * общий `sdacha`): B13 T05/T16 ставит их перед общими (`<Faq facet>`). Фасета без файла или без вопросов — пусто
+ */
+export function facetFaq(facet: string): Promise<FaqItem[]> {
+  let hit = facetFaqCache.get(facet);
+  if (!hit) {
+    hit = (async () => {
+      const id = facetPageId(facet);
+      const e = await getEntry('pages', id);
+      return ownFaq(e?.data.faq ?? [], companyTokens(), `facet-${facet}`, `pages/${id}.md`);
+    })();
+    facetFaqCache.set(facet, hit);
+  }
+  return hit;
 }
 
 /** Текст T15 `/kvartiry/` (50 §50.13: ≥ 150 рукописных слов) */

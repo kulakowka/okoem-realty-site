@@ -6,7 +6,16 @@ import { tpMeta } from '../../lib/typograf.ts';
 import type { ZhkId } from '../../types/contracts.ts';
 import { companyTokens, landingTokens, zhkTokens, type LandingRef } from './dict.ts';
 import { renderMd, splitLead, type Rendered, type RenderOptions } from './render.ts';
-import { FAQ_GROUPS, ZHK_SECTIONS, type FaqEntry, type FaqGroup, type LandingKey, type ZhkEntry, type ZhkSection } from './schema.ts';
+import {
+  FAQ_GROUPS,
+  ZHK_SECTIONS,
+  type FaqEntry,
+  type FaqGroup,
+  type LandingKey,
+  type ZhkEntry,
+  type ZhkFaq,
+  type ZhkSection,
+} from './schema.ts';
 import { fill, n, type Dict } from './tokens.ts';
 import { tpv } from './typo.ts';
 
@@ -87,19 +96,23 @@ const landing = (r: Rendered): LandingText => ({ ...r, ...splitLead(r.html) });
 export const renderLanding = (src: string, ref: LandingRef, source: string): LandingText =>
   landing(renderMd(src, landingTokens(ref), source));
 
+/** Свои вопросы страницы (ЖК — FAQPage T03, посадочная — B13 T05/T16): id `{prefix}-faq-{n}`, ответ — renderMd */
+export const ownFaq = (list: readonly ZhkFaq[], dict: Dict, prefix: string, source: string): FaqItem[] =>
+  list.map((f, i) => ({
+    id: `${prefix}-faq-${i + 1}`,
+    n: i + 1,
+    q: tpMeta(f.q),
+    qText: tpv(f.q),
+    a: renderMd(f.a, dict, `${source}#faq-${i + 1}`),
+  }));
+
 /** Текст ЖК: секции, свои вопросы, посадочные T05/T05t */
 export function buildZhkText(entry: { data: ZhkEntry; body: string }, source: string): ZhkText {
   const { zhk } = entry.data;
   const dict: Dict = { ...companyTokens(), ...zhkTokens(zhk) };
   const src = splitSections(entry.body, source, ZHK_SECTIONS);
   const sections = Object.fromEntries(ZHK_SECTIONS.map((k) => [k, renderMd(src[k], dict, `${source}#${k}`)])) as ZhkText['sections'];
-  const faq = entry.data.faq.map((f, i) => ({
-    id: `${zhk}-faq-${i + 1}`,
-    n: i + 1,
-    q: tpMeta(f.q),
-    qText: tpv(f.q),
-    a: renderMd(f.a, dict, `${source}#faq-${i + 1}`),
-  }));
+  const faq = ownFaq(entry.data.faq, dict, zhk, source);
   const landings: ZhkText['landings'] = {};
   for (const [facet, text] of Object.entries(entry.data.landings) as [LandingKey, string][])
     landings[facet] = renderLanding(text, { t: facet === 'taunhausy' ? 'T05t' : 'T05', zhk, facet }, `${source}#landings.${facet}`);

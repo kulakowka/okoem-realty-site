@@ -1,7 +1,39 @@
 /* /o-kompanii/ — CSS страницы (инлайн; 20 §20.19, 70 §70.14.2): цифры, принципы, сданные дома, что строим, устройство,
    команда, реквизиты. Вне site.css (бюджет 12 КБ br, ревью core r1 perf). */
 @layer components {
-  /* ── «О компании» (.page--show): цифры, принципы, сданные дома, что строим, устройство, команда, реквизиты ── */
+  /* ── «О компании» (.page--show): hero с кадром, цифры, принципы, сданные дома, что строим, устройство, команда,
+     реквизиты ── */
+  /* Hero: H1 и кадр G-MAKET 3:2 (LCP; кроп 3:2 — бокс задают width/height <img>). < 37.5em — кадр под H1 во всю ширину;
+     37.5–64em — 6/6, ≥ 64em — H1 7/12, кадр 5/12; H1 и кадр — по середине ряда: по нижнему краю кадра верх H1
+     на 1366 × 657 уходил ниже середины окна (layout [h1], 363 > 329). Ширины колонок = слоты ABOUT_HERO */
+  .about-hero__img {
+    justify-self: stretch;
+  }
+  @media (width >= 37.5em) {
+    .about-hero {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+    .about-hero > h1 {
+      grid-row: 1;
+      grid-column: 1 / span 6;
+      align-self: center;
+    }
+    /* без растяжки на высоту ряда: на 37.5–48em H1 в две строки выше кадра 3:2 */
+    .about-hero__img {
+      grid-row: 1;
+      grid-column: 7 / -1;
+      align-self: center;
+    }
+  }
+  @media (width >= 64em) {
+    .about-hero > h1 {
+      grid-column-end: span 7;
+    }
+    .about-hero__img {
+      grid-column-start: 8;
+    }
+  }
   .about-facts {
     padding-block: 0 var(--section-y);
   }
@@ -180,12 +212,6 @@
     padding: 0;
     list-style: none;
   }
-  .about-now__legal {
-    display: grid;
-    gap: var(--space-2);
-    max-inline-size: var(--measure);
-    margin-block-start: var(--space-5);
-  }
   /* 37.5–64em, три карточки и больше: лента — две и край третьей (кадр — по sizes пресета compact на 2 колонки; три
      плитки по 165–221 px мельчили карточку и тянули 540–720w, ревью design и perf r2). Поле 6 px — под кольцо фокуса;
      relative — блок-контейнер для .vh карточек. Три колонки — с 64em */
@@ -269,9 +295,6 @@
   }
   .about-team__title {
     margin: 0 0 var(--space-5);
-  }
-  .about-team__img img {
-    border-radius: var(--r-card);
   }
   .about-req__list {
     display: grid;
