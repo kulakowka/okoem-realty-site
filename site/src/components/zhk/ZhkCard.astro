@@ -14,19 +14,19 @@ import HorizonMeter from '../ui/HorizonMeter.astro';
 import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
 import { stage } from '../layout/nav';
-import { cardModel, pageDated, SEP, slogan, whereLine, zhkChip, zhkHorizon, type CardFact } from './data';
+import { cardModel, SEP, slogan, whereLine, zhkChip, zhkHorizon, type CardFact } from './data';
 import { ZHK_COMPACT4, ZHK_LIST } from './presets';
 import PromoChip from './PromoChip.astro';
 import StageBadge from './StageBadge.astro';
 
 /**
  * `cols` — compact в сетке 4 колонки ≥ 64em (T15 catalog): sizes ¼ контейнера (ZHK_COMPACT4), не ⅓ — 360w вместо 540w.
- * Принят D138 (contracts-v1.1, тип ZhkCardProps — core). Пропа `dated` нет (D138): пара D83 и чип — по странице
- * (`pageDated`: T01, T02, T03 кладут даты карточек в Base dates; мега-меню и compact на чужих страницах — без пары)
+ * Принят D138 (contracts-v1.1, тип ZhkCardProps — core). Пропа `dated` нет (D138): `Base` кладёт `salesStarts()`,
+ * `chipStarts()`, `offerEnds()` в даты каждой страницы — пара D83 и чип у всех вариантов и на любой странице, мега-меню
+ * (`<template>` D130) тоже (интеграция r2: `dates.spec`)
  */
 type Props = ZhkCardProps & { cols?: 3 | 4 };
 const { zhk, variant, hLevel = 3, priority = false, cols = 3 } = Astro.props;
-const dated = pageDated(Astro.url.pathname);
 const s = stage(zhk);
 const H = `h${hLevel}` as const;
 const name = `ЖК «${zhk.name}»`;
@@ -40,8 +40,8 @@ const PRESET = {
 const show = variant === 'feature' || variant === 'list';
 const m = variant === 'menu' ? undefined : cardModel(zhk);
 // Акция ЖК — ссылка-чип на правила (70 §70.6.3, ст. 9): одна, идущая или ближайшая (`zhkChip`); после end её прячет
-// предохранитель D83 (страница передаёт end в Base dates.end — offerEnds()); где дат нет — чипа нет ([fuse])
-const chip = variant === 'menu' || !dated ? undefined : zhkChip(zhk.id);
+// предохранитель D83 (Base кладёт end в dates.end каждой страницы — offerEnds(), D138)
+const chip = variant === 'menu' ? undefined : zhkChip(zhk.id);
 /** Атрибуты факта: цена и счётчик — с data-queue (предохранитель цен D69) */
 const data = (f: CardFact) =>
   f.price !== undefined
@@ -56,7 +56,7 @@ const data = (f: CardFact) =>
     <Img id={`${zhk.id}-EXT`} sizes={IMG.zhkMenu} />
     <span class="zhk-card__name">{name}</span>
     <span class="zhk-card__where">{whereLine(zhk)}</span>
-    <StageBadge view={s} dated={dated} icon={false} />
+    <StageBadge view={s} dated icon={false} />
   </a>
 ) : (
   m && (
@@ -64,7 +64,7 @@ const data = (f: CardFact) =>
       <div class="zhk-card__frame" data-reveal={show && !priority ? 'frame' : undefined}>
         <Img id={`${zhk.id}-EXT`} sizes={PRESET[variant]} priority={priority} class="zhk-card__media" />
         <p class="zhk-card__badges">
-          <StageBadge view={s} dated={dated} />
+          <StageBadge view={s} dated />
           {chip && <PromoChip chip={chip} class="zhk-card__promo" />}
         </p>
       </div>

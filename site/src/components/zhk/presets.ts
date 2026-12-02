@@ -65,8 +65,10 @@ export function textSizes(n: 1 | 2, i: 0 | 1, card = false): string {
 }
 
 /**
- * Пресет кадра B04 (30 §30.9.4, 90 §90.15.3): < 37.5em ~4x5 (карточка snap-ряда — 3:2, короче на 160 px), шире — мастер
- * 3:2 или ~3x2; ряд ≥ 37.5em с 540w у одного кадра и у пары (ревью r1/r2 perf: кадр 270–537 css брал 720w)
+ * Пресет кадра B04 (30 §30.9.4, 90 §90.15.3): < 37.5em ~4x5 — интерьер и двор (карточка snap-ряда — 3:2, короче на 160 px);
+ * аэросъёмка «Концепции» (`aer`, мастер 16:9) — ~3x2: 4:5 у панорамы оставлял узкий вырез, а 30 §30.9.4 держит 4:5 за
+ * интерьером и двором (интеграция r2, длина на 360 D131: −191 px на каждой T03). Шире — мастер 3:2 или ~3x2; ряд
+ * ≥ 37.5em с 540w у одного кадра и у пары (ревью r1/r2 perf: кадр 270–537 css брал 720w)
  */
 export function textPreset(m: Manifest, id: string, n: 1 | 2, i: 0 | 1, card = false): ImgPreset {
   return {
@@ -75,7 +77,7 @@ export function textPreset(m: Manifest, id: string, n: 1 | 2, i: 0 | 1, card = f
     sources: [
       card
         ? { media: '(width < 37.5em)', crop: cropFor(m, id, '3x2'), widths: [360, 540, 720] }
-        : { media: '(width < 37.5em)', crop: cropFor(m, id, '4x5'), widths: [540, 720, 1080] },
+        : { media: '(width < 37.5em)', crop: cropFor(m, id, m[id]?.kind === 'aer' ? '3x2' : '4x5'), widths: [540, 720, 1080] },
       { media: '(min-width: 37.5em)', crop: cropFor(m, id, '3x2'), widths: [540, 720, 1080, 1440] },
     ],
   };

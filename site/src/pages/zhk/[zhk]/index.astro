@@ -118,7 +118,7 @@ const images = await Promise.all(
 const schemaCtx = { path, images, faq: faq.map((f) => ({ q: f.q, a: partsText(f.a) })) };
 
 // Даты предохранителя D83 (postbuild [fuse] — все data-before/after): старты продаж портфеля — свой (hero, B03, B14) и
-// бейдж «Старт продаж» парой в «Других проектах» и мега-меню (pageDated); старты и концы акций B15 (offerDates buy);
+// бейдж «Старт продаж» парой в «Других проектах» и мега-меню (их даты кладёт и Base, D138); старты и концы акций B15 (offerDates buy);
 // чип hero и чипы ZhkCard (chipStarts, offerEnds — по портфелю, с чипом hero)
 const od = offerDates(offers, asOf);
 const starts = [...new Set([...salesStarts(), ...(presale && z.salesStart ? [z.salesStart] : []), ...od.start, ...chipStarts()])];
@@ -243,9 +243,5 @@ const ends = [...new Set([...od.end, ...offerEnds()])].sort();
   <DocsBlock zhk={z} surface={s('B10')} line={false} />
   <Others zhk={z} surface={s('B12')} />
   <ZhkFaq zhk={z} items={zhkFaq(z)} own={own} surface={s('B13')} />
-  {/* B14 на dark: обёртка (display: contents) даёт .lead-final__sub --color-text-2 тёмной поверхности — то же значение,
-      что у .surface--dark core (D143, zone/core 84ea955); пока его нет в main, без неё ink-800 на pine-900 ≈ 1,3 : 1 */}
-  <div class="zhk-b14">
-    <LeadFinal form={presale ? 'waitlist' : 'viewing'} zhk={z.id} surface="dark" />
-  </div>
+  <LeadFinal form={presale ? 'waitlist' : 'viewing'} zhk={z.id} surface="dark" />
 </Base>

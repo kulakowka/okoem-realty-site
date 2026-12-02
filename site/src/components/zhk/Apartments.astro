@@ -52,7 +52,7 @@ const prices: LeadContext = { zhk: zhk.id, topic: 'prices', label: `Планир
             tp('Цены — со старта продаж.')
           )}
         </p>
-        <ul class="zhk-apt__plans" role="list">
+        <ul class="zhk-apt__plans u-track" role="list">
           {plans.map((p) => (
             <li>
               <PlanCard plan={p} variant="tile" />
