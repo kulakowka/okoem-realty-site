@@ -1,6 +1,6 @@
 // Реестр published() (D79, 50 §50.3–50.5, §50.11–50.12): гейты, посадочные = landings.json, lastmod (D93),
 // lifecycle (below, 301), sitemap и карта сайта
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -207,6 +207,9 @@ describe('published-urls.lock (D79, D93)', () => {
       ['/', '2026-11-01'],
       ['/zhk/tihiy-zaton/kvartira/k4-118/', '2026-11-14'],
     ]);
-    expect(firstSeen('/')).toBeUndefined();
+    // фаза 2 (D79): lock записан на прибитой эпохе — firstSeen из него; до записи — undefined
+    const lock = new URL('../../seo/published-urls.lock', import.meta.url);
+    expect(firstSeen('/')).toBe(existsSync(lock) ? parseLock(readFileSync(lock, 'utf8')).get('/') : undefined);
+    expect(firstSeen('/net-takogo-puti/')).toBeUndefined();
   });
 });
