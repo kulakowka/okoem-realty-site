@@ -1,1 +1,21 @@
-{ "vl-VIEW-meadow-high": "vl-VIEW-meadow-low", "vl-VIEW-valley-roof": "vl-VIEW-valley-high" }
+{
+  "oy-VIEW-park-high": "oy-VIEW-park-low",
+  "oy-VIEW-park-mid": "oy-VIEW-park-low",
+  "oy-VIEW-ravine-high": "oy-VIEW-ravine-mid",
+  "oy-VIEW-ravine-low": "oy-VIEW-ravine-mid",
+  "oy-VIEW-street-low": "oy-VIEW-street-high",
+  "oy-VIEW-yard-low": "oy-VIEW-yard-high",
+  "sg-VIEW-forest-high": "sg-VIEW-forest-low",
+  "sg-VIEW-yard-low": "sg-VIEW-yard-high",
+  "sl-VIEW-park-high": "sl-VIEW-park-low",
+  "sl-VIEW-yard-low": "sl-VIEW-yard-high",
+  "tz-VIEW-forest-low": "tz-VIEW-forest-high",
+  "tz-VIEW-street-high": "tz-VIEW-street-low",
+  "tz-VIEW-water-high": "tz-VIEW-water-low",
+  "tz-VIEW-water-mid": "tz-VIEW-water-low",
+  "tz-VIEW-yard-low": "tz-VIEW-yard-high",
+  "vl-VIEW-meadow-high": "vl-VIEW-meadow-low",
+  "vl-VIEW-valley-high": "vl-VIEW-valley-low",
+  "vl-VIEW-valley-roof": "vl-VIEW-valley-low",
+  "vl-VIEW-yard-low": "vl-VIEW-yard-high"
+}

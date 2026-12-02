@@ -218,14 +218,31 @@ describe('media-manifest.json', () => {
     }
     expect(new Set(builds.map((id) => site[id]!.alt)).size).toBe(builds.length);
   });
-  it('same-as.json = пары паспорта: вид того же ЖК, без цепочек (ревью r1 10.11 P2-4)', () => {
+  it('same-as.json = плиты паспорта: вид той же стороны того же ЖК, без цепочек (ревью r1 10.11 P2-4, сайта r1 P2-23)', () => {
     const same = JSON.parse(read('../../src/assets/media/same-as.json')) as Record<string, string>;
     const want = Object.fromEntries([...passports.values()].filter((f) => f.sameAs).map((f) => [f.id, f.sameAs]));
     expect(same).toEqual(want);
-    expect(same).toEqual({ 'vl-VIEW-meadow-high': 'vl-VIEW-meadow-low', 'vl-VIEW-valley-roof': 'vl-VIEW-valley-high' });
+    const side = (id: string) => /-VIEW-([a-z]+)-[a-z]+$/.exec(id)?.[1];
     for (const [a, b] of Object.entries(same)) {
       expect([site[a]?.kind, site[b]?.kind, site[a]?.zhk === site[b]?.zhk, b in same]).toEqual(['view', 'view', true, false]);
+      expect(side(a), `${a} → ${b}`).toBe(side(b));
     }
+  });
+  it('T13 и лента: одна плита вида на сторону, видов ≤ 4, «Дома и двор» у ТЗ ≥ 4 (ревью сайта r1, desktop P2-23)', () => {
+    const same = JSON.parse(read('../../src/assets/media/same-as.json')) as Record<string, string>;
+    const DOM = ['ext', 'aer', 'yard', 'th', 'det'];
+    for (const z of ['vl', 'tz', 'oy', 'sl', 'sg']) {
+      const views = frames.filter((id) => site[id]!.zhk === z && site[id]!.kind === 'view');
+      const tiles = views.filter((id) => !same[id]);
+      const sides = new Set(views.map((id) => id.split('-')[2]));
+      expect(tiles.map((id) => id.split('-')[2]).toSorted(), z).toEqual([...sides].toSorted());
+      expect(tiles.length, z).toBeLessThanOrEqual(4);
+    }
+    // плита главной стороны (D89) — не полоса high: её показывает B02 на T03, и лента B21 повторяла бы кадр страницы
+    const MAIN = { tz: 'water', oy: 'ravine', vl: 'valley', sl: 'park', sg: 'forest' } as const;
+    for (const [z, side] of Object.entries(MAIN)) expect(same[`${z}-VIEW-${side}-high`], z).toBeTruthy();
+    expect(frames.filter((id) => site[id]!.zhk === 'tz' && DOM.includes(site[id]!.kind))).toHaveLength(4);
+    expect(site['G-COM']).toMatchObject({ zhk: 'tz', kind: 'det' });
   });
   it('cover-кадры: ~4x3, ~1x1 и 16:9-форма (D95 п. 3)', () => {
     for (const s of shots.filter((x) => x.use.includes('cover') && site[x.id]))

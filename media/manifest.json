@@ -3689,7 +3689,8 @@
     "GalleryStrip, T13 vl"
    ],
    "retouch": [],
-   "source": "manifest-vl.json"
+   "source": "manifest-vl.json",
+   "sameAs": "vl-VIEW-valley-low"
   },
   {
    "id": "vl-VIEW-valley-roof",
@@ -3772,7 +3773,7 @@
    ],
    "retouch": [],
    "source": "manifest-vl.json",
-   "sameAs": "vl-VIEW-valley-high"
+   "sameAs": "vl-VIEW-valley-low"
   },
   {
    "id": "vl-VIEW-meadow-low",
@@ -4019,7 +4020,8 @@
     "GalleryStrip, T13 vl"
    ],
    "retouch": [],
-   "source": "manifest-vl.json"
+   "source": "manifest-vl.json",
+   "sameAs": "vl-VIEW-yard-high"
   },
   {
    "id": "vl-VIEW-yard-high",
@@ -7650,7 +7652,8 @@
      "what": "кадр сдвинут вниз на 112 px (горизонт 0,25 → 0,32), сверху достроено небо МНК-поверхностью + шум σ 0,9; нижние 112 px (газон) ушли за край. Верх плиты при композите закрывает перекладина рамы"
     }
    ],
-   "source": "manifest-tz.json"
+   "source": "manifest-tz.json",
+   "sameAs": "tz-VIEW-water-low"
   },
   {
    "id": "tz-VIEW-water-mid",
@@ -7751,7 +7754,8 @@
      "file": "media/raw/work/tz-VIEW-water-mid.r2.shed.png"
     }
    ],
-   "source": "manifest-tz.json"
+   "source": "manifest-tz.json",
+   "sameAs": "tz-VIEW-water-low"
   },
   {
    "id": "tz-VIEW-water-low",
@@ -8058,7 +8062,8 @@
     "GalleryStrip, T13 tz"
    ],
    "retouch": [],
-   "source": "manifest-tz.json"
+   "source": "manifest-tz.json",
+   "sameAs": "tz-VIEW-forest-high"
   },
   {
    "id": "tz-VIEW-yard-high",
@@ -8263,7 +8268,8 @@
     "GalleryStrip, T13 tz"
    ],
    "retouch": [],
-   "source": "manifest-tz.json"
+   "source": "manifest-tz.json",
+   "sameAs": "tz-VIEW-yard-high"
   },
   {
    "id": "tz-VIEW-street-high",
@@ -8349,7 +8355,8 @@
     "GalleryStrip, T13 tz"
    ],
    "retouch": [],
-   "source": "manifest-tz.json"
+   "source": "manifest-tz.json",
+   "sameAs": "tz-VIEW-street-low"
   },
   {
    "id": "tz-VIEW-street-low",
@@ -8533,7 +8540,8 @@
      "what": "кроп 16:9 сверху: горизонт 0,242 → 0,310 (п. 11); без апскейла, мастер 2128 px — srcset до 1920"
     }
    ],
-   "source": "manifest-oy.json"
+   "source": "manifest-oy.json",
+   "sameAs": "oy-VIEW-ravine-mid"
   },
   {
    "id": "oy-VIEW-ravine-mid",
@@ -8721,7 +8729,8 @@
      "what": "кроп 16:9 сверху: скрытый горизонт (просвет дымки над склоном, L max в центре на 0,41–0,47) → ≈ 0,34; без апскейла, мастер 2400 px"
     }
    ],
-   "source": "manifest-oy.json"
+   "source": "manifest-oy.json",
+   "sameAs": "oy-VIEW-ravine-mid"
   },
   {
    "id": "oy-VIEW-park-high",
@@ -8805,7 +8814,8 @@
     "GalleryStrip, T13 oy"
    ],
    "retouch": [],
-   "source": "manifest-oy.json"
+   "source": "manifest-oy.json",
+   "sameAs": "oy-VIEW-park-low"
   },
   {
    "id": "oy-VIEW-park-mid",
@@ -8899,7 +8909,8 @@
      "what": "кроп 16:9 сверху: горизонт (дальний лес) 0,244 → 0,30 (п. 11); низ кадра — под подоконником рамы; без апскейла, мастер 2221 px"
     }
    ],
-   "source": "manifest-oy.json"
+   "source": "manifest-oy.json",
+   "sameAs": "oy-VIEW-park-low"
   },
   {
    "id": "oy-VIEW-park-low",
@@ -9220,7 +9231,8 @@
      "what": "кроп 16:9 снизу: высота глаза 4,9 м = середина 2-го этажа дома напротив (y 887 из 1536, 0,58) → 0,356; без апскейла, мастер 1792 px (вид на лоте — widths ≤ 1440)"
     }
    ],
-   "source": "manifest-oy.json"
+   "source": "manifest-oy.json",
+   "sameAs": "oy-VIEW-yard-high"
   },
   {
    "id": "oy-VIEW-street-high",
@@ -9442,7 +9454,8 @@
      "what": "кроп 16:9 снизу: кровля павильона ≈ уровень глаза 4,9 м (y 0,393) → 0,353"
     }
    ],
-   "source": "manifest-oy.json"
+   "source": "manifest-oy.json",
+   "sameAs": "oy-VIEW-street-high"
   },
   {
    "id": "sl-VIEW-park-high",
@@ -9539,7 +9552,8 @@
      "file": "media/raw/work/sl-VIEW-park-high.shift.png"
     }
    ],
-   "source": "manifest-sl.json"
+   "source": "manifest-sl.json",
+   "sameAs": "sl-VIEW-park-low"
   },
   {
    "id": "sl-VIEW-park-low",
@@ -9900,7 +9914,8 @@
      "prev": "media/raw/work/sl-VIEW-yard-low.preseam.png"
     }
    ],
-   "source": "manifest-sl.json"
+   "source": "manifest-sl.json",
+   "sameAs": "sl-VIEW-yard-high"
   },
   {
    "id": "sg-VIEW-forest-high",
@@ -9995,7 +10010,8 @@
      "file": "media/raw/work/sg-VIEW-forest-high.rise.png"
     }
    ],
-   "source": "manifest-sg.json"
+   "source": "manifest-sg.json",
+   "sameAs": "sg-VIEW-forest-low"
   },
   {
    "id": "sg-VIEW-forest-low",
@@ -10356,7 +10372,8 @@
      "file": "media/raw/work/sg-VIEW-yard-low.fall.png"
     }
    ],
-   "source": "manifest-sg.json"
+   "source": "manifest-sg.json",
+   "sameAs": "sg-VIEW-yard-high"
   },
   {
    "id": "tz-BUILD-4",
@@ -11803,8 +11820,8 @@
   },
   {
    "id": "G-COM",
-   "zhk": null,
-   "kind": "gen",
+   "zhk": "tz",
+   "kind": "det",
    "tier": "B",
    "status": "approved",
    "file": "media/raw/G-COM.png",
@@ -11872,7 +11889,7 @@
       "note": "4x5 по focus 0,45 — витрина, вход и липа"
      }
     },
-    "notes": null,
+    "notes": "Ревью сайта r1 (02.12, desktop P2-23): кадр сделан по рефам tz-EXT и tz-BOARD (песочный кирпич, графитовые рамы tz) — деталь фасада ТЗ в T13 и ленте (zhk tz, kind det, alt с ЖК); T25 кадр не берёт. 0 кр.",
     "remarks": null,
     "ad_final": {
      "verdict": "approved",
@@ -11880,7 +11897,7 @@
      "date": "2026-11-03"
     }
    },
-   "alt": "ИИ-визуализация: коммерческое помещение на первом этаже жилого дома",
+   "alt": "ИИ-визуализация: витрины коммерческих помещений на первом этаже, ЖК «Тихий затон»",
    "caption": null,
    "focus": [
     0.45,
@@ -11897,7 +11914,8 @@
     "4x5"
    ],
    "use": [
-    "T25 /kommercheskaya-nedvizhimost/ лид-кадр"
+    "T13 tz «Дома и двор» (деталь фасада), GalleryStrip tz",
+    "T25 /kommercheskaya-nedvizhimost/ лид-кадр (не взят: LCP — H1)"
    ],
    "retouch": [
     {
