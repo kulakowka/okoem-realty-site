@@ -22,8 +22,8 @@ const fresh = () => {
   const e = performance.getEntriesByName(import.meta.url)[0];
   return !!e && performance.now() - e.startTime <= 400;
 };
-/** поле тронуто пользователем — не значение SSR */
-const moved = (el: HTMLInputElement) => el.checked !== el.defaultChecked || el.value !== el.defaultValue;
+/** поле тронуто пользователем — не значение SSR (у флажка без value: value «on», defaultValue «») */
+const moved = (el: HTMLInputElement) => el.checked !== el.defaultChecked || (el.type != 'checkbox' && el.value !== el.defaultValue);
 
 class MortgageCalc extends HTMLElement {
   #ac?: AbortController;
