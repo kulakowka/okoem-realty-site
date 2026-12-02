@@ -3,8 +3,8 @@
 // сегмент радио, «Мебель» / «Размеры» / «Зеркально» — чекбоксы и :has() без JS (40 §40.7.3); [⛶] — <plan-viewer>
 // с <dialog id="plan-viewer"> внутри той же .plan-view: вьюер клонирует видимый план, уровень и слои ведут те же поля.
 // T07 — панель под боксом; T08 (inBox) — план во весь бокс панели вкладок 328 × 224 (D65: цена не прыгает), управление —
-// поверх плана в углах: уровни ТХ — слева сверху, «Мебель» / «Размеры» — слева снизу, [⛶] — справа снизу (роза plans —
-// справа сверху).
+// поверх плана в углах: уровни ТХ — слева сверху, «Мебель» / «Размеры» (и «Площади» < 64em) — слева снизу, [⛶] — справа
+// снизу (роза plans — справа сверху). Во вьюере — легенда номеров в кружках (остров собирает её из экспликации).
 // Без JS вьюер не нужен — план целиком в боксе.
 import PlanSvg from '~/components/plan/PlanSvg.astro';
 import Chip from '~/components/ui/Chip.astro';
@@ -20,8 +20,10 @@ interface Props {
   north?: number;
   /** Управление поверх бокса (T08) */
   inBox?: boolean;
+  /** Чип «Площади» — экспликация под боксом панели (T08 < 64em, ревью r1 mobile P1-7) */
+  explChip?: boolean;
 }
-const { layoutId, levels, mirror, north, inBox = false } = Astro.props;
+const { layoutId, levels, mirror, north, inBox = false, explChip = false } = Astro.props;
 const multi = levels.length > 1;
 const toggle = mirror === 'toggle';
 // «Зеркально» T07 — тот же инлайн-план, отражённый CSS (подписи — обратно, plan.css): второй корень на уровень удваивал
@@ -67,6 +69,13 @@ const title = planTitle(layoutId).replace(/,.*$/, '');
           <Chip type="checkbox" name="lot-mirror" value="1">
             Зеркально
           </Chip>
+        )}
+        {explChip && (
+          <span class="lot-plan__xp">
+            <Chip type="checkbox" name="lot-expl" value="1">
+              Площади
+            </Chip>
+          </span>
         )}
       </div>
       <button
@@ -114,6 +123,9 @@ const title = planTitle(layoutId).replace(/,.*$/, '');
         >
           <div class="viewer__stage"></div>
         </div>
+        {/* легенда номеров в кружках — из экспликации страницы по уровню клона (остров): при 250 % номера остаются
+             номерами (ревью r1 mobile P1-7) */}
+        <ul class="lot-marks viewer__lg" role="list" aria-label="Номера помещений на плане" hidden></ul>
         <div class="viewer__tools">
           <output class="viewer__out">Масштаб 100&nbsp;%</output>
           <button class="btn btn--secondary btn--icon" type="button" value="out" aria-label="Уменьшить">

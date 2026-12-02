@@ -138,7 +138,11 @@ function rowOf(b: BuildingView, mode: GpMode, cat: Catalog): GpRow {
     text: dotNb(text),
     // одна свободная — её цена, без «от» (ревью lot r1 P2-32)
     // у блока ТХ с одним свободным цена — в строке его дома: в строке блока она повторялась (ревью lot r2 design P2-11)
-    from: state === 'sale' && b.priceFrom !== null && !(th && free === 1) ? `${free === 1 ? '' : `от${NBSP}`}${price(b.priceFrom)}` : null,
+    // «от 10 млн ₽», не «от 10,0»: «,0» — только у колонок цен (ячейки, списки этажей), как mln T03 (ревью r1 functional P2-5)
+    from:
+      state === 'sale' && b.priceFrom !== null && !(th && free === 1)
+        ? `${free === 1 ? '' : `от${NBSP}`}${mln(b.priceFrom)}${NBSP}млн${NBSP}₽`
+        : null,
     units,
   };
 }

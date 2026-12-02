@@ -6,7 +6,12 @@
 //     повторный тап по той же — переход (клик не трогаем); мышь, клавиатура (detail 0) и Ctrl/⌘-клик — сразу на лот;
 //   · Esc и ✕ закрывают превью, фокус — обратно на ячейку;
 //   · «В ячейке» (query `cell`, replaceState) — тексты ячеек и их .vh; «Фильтры · {n}» — панель фильтра
-//     catalog и число активных условий по `lot-filter:change`.
+//     catalog и число активных условий по `lot-filter:change`;
+//   · фильтр в query при подъёме (ссылка, перезагрузка, «назад» без bfcache) — будим движок catalog: он красит ячейки по
+//     URL (20 §20.11 «cell и фильтр — в query»; ревью r1 functional P1-3);
+//   · ссылки корпусов — с фильтром и «В ячейке»: свои ключи query дописываем в момент перехода, SSR-ссылка чистая (ревью
+//     r1 functional P2-4, как data-carry).
+import type { LotFilter } from '../../catalog/islands/lot-filter';
 import { cellText, cellVh, modeOf, previewTitle, type CellData, type CellMode } from '../cell';
 
 const coarse = matchMedia('(pointer: coarse)');
@@ -21,6 +26,15 @@ const favs = (): string[] => {
   }
 };
 const dataOf = (a: HTMLElement) => JSON.parse(a.dataset.json ?? '[]') as CellData;
+/** Ключи query шахматки: фильтр (chess.ts catalog) и «В ячейке» */
+const KEYS = ['rooms', 'price', 'view', 'cell'];
+/** Ссылка корпуса — с текущим фильтром и «В ячейке» (обычный клик, Ctrl/⌘ и средняя кнопка) */
+const carry = (e: Event) => {
+  const a = (e.target as Element).closest?.<HTMLAnchorElement>('.chess-houses a[href]');
+  if (!a) return;
+  const q = new URLSearchParams(location.search);
+  a.search = KEYS.flatMap((k) => (q.get(k) ? [`${k}=${encodeURIComponent(q.get(k) ?? '').replace(/%2C/g, ',')}`] : [])).join('&');
+};
 
 customElements.define(
   'chess-grid',
@@ -37,6 +51,11 @@ customElements.define(
       this.addEventListener('pointerdown', (e) => (this.#last = e.pointerType), { ...o, capture: true, passive: true });
       this.addEventListener('click', (e) => this.#click(e, pv), o);
       this.addEventListener('lot-filter:change', () => this.#count(), o);
+      for (const ev of ['click', 'auxclick']) document.addEventListener(ev, carry, { ...o, capture: true });
+      // фильтр из query — движок сразу: без него ячейки не красились до первого ввода (оболочка mode="chess" ждёт намерения)
+      if (/(?:^|[?&])(?:rooms|price|view)=/.test(location.search))
+        void customElements.whenDefined('lot-filter').then(() => this.querySelector<LotFilter>('lot-filter')?.go());
+      this.#count();
       sel?.addEventListener('change', () => this.#mode(sel.value === 'area' ? 'area' : 'price', true), o);
       pv?.addEventListener(
         'toggle',
@@ -97,6 +116,8 @@ customElements.define(
       if (h) h.textContent = previewTitle(d);
       const price = $<HTMLElement>('[data-price]');
       if (price) price.textContent = d[5];
+      const st = $<HTMLElement>('.cell-preview__st'); // бронь — словом и замком (ревью r1 functional P2-3)
+      if (st) st.hidden = !a.parentElement?.classList.contains('c--reserved');
       const img = $<HTMLImageElement>('.cell-preview__plan');
       if (img) img.src = `/plans/${d[6]}.svg`;
       const use = $<SVGUseElement>('.hm use');

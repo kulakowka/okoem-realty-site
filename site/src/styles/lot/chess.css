@@ -63,6 +63,11 @@
   .cell-preview__go {
     margin-block-start: var(--space-1);
   }
+  /* бронь: «[🔒 Бронь] по данным на 1 ноября» 14/20 (ревью r1 functional P2-3) */
+  .cell-preview__st {
+    color: var(--stone-700);
+    font: 400 0.875rem/1.25rem var(--font-sans);
+  }
   /* Dz — 14/20, как везде (70 §70.2.2 п. 2; ревью lot r2 design P1-4): не сворачивается — в 40svh низкого окна виден
      прокруткой превью; одной строкой — после <Disclaimer variant="line"> core (D139 п. 8) */
   .cell-preview [data-disclaimer] {
@@ -76,16 +81,24 @@
     inset-inline-end: var(--space-1);
     display: flex;
   }
-  /* низкое окно (640 × 360): план 64, CTA справа от цены — всё в 40svh */
+  /* низкое окно (640 × 360, 740 × 360): шире (до 720), план 64 на три строки, CTA справа от цены, Dz одной строкой правее
+     плана — всё в 40svh (142 px на 360: было 164, Dz уходил за край — ревью r1 mobile P2-9; у брони + строка статуса —
+     прокрутка превью) */
   @media (max-height: 30em) {
+    .cell-preview {
+      max-inline-size: 45rem;
+    }
     .cell-preview:popover-open {
       grid-template-columns: 64px minmax(0, 1fr) auto;
     }
     .cell-preview__h {
       min-block-size: 0;
     }
+    .cell-preview [data-disclaimer] {
+      grid-column: 2 / -1;
+      margin: 0;
+    }
     .cell-preview__plan {
-      grid-row-end: span 2;
       inline-size: 64px;
       block-size: 64px;
     }

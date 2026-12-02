@@ -4,7 +4,8 @@
 // Уровень, «Мебель» и «Размеры» вьюера переключают поля hero (радио plan-lvl, чекбоксы) — диалог внутри той же
 // .plan-view: видимый план и слои клона следуют за ними, сторона («Зеркально» T07 или сторона лота T08) — тоже.
 // Клик [⛶] раскладку не читает (LoAF plan-open): план выбирается по полям, холст меряет ResizeObserver после открытия.
-// Открытие — параметр визита plan_zoom (80 §80.14) событием `param`.
+// Открытие — параметр визита plan_zoom (80 §80.14) событием `param`. Легенда номеров в кружках — строки экспликации
+// страницы (или списка номеров черновика) уровня клона: при 250 % номера остаются номерами (ревью r1 mobile P1-7).
 import { ARROW, STEP, ZERO, bound, fit, pan, pinch, tap2, wheelK, zoomAt, zoomText, type Frame, type P, type Zoom } from '../viewer';
 
 const PAD = 16; // поле холста = inset .plan (plans/critical/plan.css)
@@ -19,6 +20,7 @@ class PlanViewer extends HTMLElement {
     const cv = dlg.querySelector('.viewer__canvas') as HTMLElement;
     const st = cv.firstElementChild as HTMLElement;
     const out = dlg.querySelector('output') as HTMLOutputElement;
+    const lg = dlg.querySelector('.viewer__lg') as HTMLElement;
     const hero = this.querySelector('.lot-plan__view') as HTMLElement;
     const check = (root: Element, n: string) => root.querySelector<HTMLInputElement>(`input[name="${n}"]`);
     let z: Zoom = ZERO;
@@ -34,6 +36,9 @@ class PlanViewer extends HTMLElement {
     const draw = () => {
       raf = 0;
       st.style.transform = `translate(${z.x}px,${z.y}px) scale(${z.s})`;
+      // масштаб ≥ 2 — флаг для plans: названия помещений вместо номеров (ревью r1 mobile P1-7; контейнер plan под transform
+      // ширину не меняет, --plan-k не знает о зуме)
+      st.classList.toggle('is-near', z.s >= 2);
     };
     const set = (n: Zoom, anim = false, free = false) => {
       z = free ? n : bound(n, f);
@@ -61,6 +66,16 @@ class PlanViewer extends HTMLElement {
           if (a.name === 'id' || a.name === 'aria-labelledby') el.setAttribute(a.name, `z-${a.value}`);
           else if (a.value.includes('url(#')) el.setAttribute(a.name, a.value.replaceAll('url(#', 'url(#z-'));
       st.replaceChildren(c);
+      const t = document.querySelector<HTMLTableElement>('.lot-expl, .lot-marks:not(.viewer__lg)');
+      const rows = t?.querySelector('.lot-expl__lvl') ? t.tBodies[+level() - 1] : t;
+      lg.replaceChildren(
+        ...[...(rows?.querySelectorAll('.lot-expl__n:not(.lot-expl__n--none)') ?? [])].map((n) => {
+          const li = document.createElement('li');
+          li.append(...(n.parentNode as Element).cloneNode(true).childNodes);
+          return li;
+        }),
+      );
+      lg.hidden = !lg.childElementCount;
       const vb = c.viewBox.baseVal;
       aspect = vb.width / vb.height || 1;
       for (const b of dlg.querySelectorAll('button[aria-pressed]')) {

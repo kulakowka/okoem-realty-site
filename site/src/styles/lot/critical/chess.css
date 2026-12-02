@@ -1,13 +1,21 @@
 /* T09 1Э (20 §20.11, 30 §30.3.3, §30.14.4, 40 §40.7.2, D43): крошки → H1 → Dz → корпуса → тулбар → легенда → таблицы
    секций. Всё в первом экране — критическое; превью, список и «О корпусе» — lot/chess.css (тоже инлайн, импорт ниже).
-   Классы статусов ячеек c--* — канон 30 §30.3.3 без префикса зоны: в селекторах — [class~=…] (просьба qa: префикс c). */
+   Классы статусов ячеек c--* — канон 30 §30.3.3, префикс c у lot в zones.json: селекторы — классами. Было [class~=…]:
+   атрибут class в :has() легенды «Подходит» превращал каждую смену класса ячейки в проверку :has() всех предков и
+   пересчёт стиля документа (930–1 065 узлов дважды на касание чипа — LoAF фильтра ОЯ К4 51–65 мс, ревью r1 perf P2-1). */
 /* Порядок слоёв — первой строкой (см. lot/critical/plans.css) */
 @layer reset, tokens, base, layout, components, utilities;
-@import './head.css';
-/* превью, #spisok и «О корпусе» — тоже инлайн: catalog.css общий для T04–T10 и сверх 8 КБ (ревью lot r1 P0-2) */
+/* превью, #spisok и «О корпусе» — тоже инлайн: catalog.css общий для T04–T10 и сверх 8 КБ (ревью lot r1 P0-2). head.css
+   (hero планировок) шахматке не нужен — из него только .lot-legal, своим правилом ниже (запас инлайна T09 с cookie был
+   1 Б из 9 216, интеграция r3) */
 @import '../chess.css';
 
 @layer components {
+  .lot-legal {
+    display: grid;
+    gap: var(--space-1);
+    max-inline-size: var(--measure);
+  }
   .chess-hero {
     display: grid;
     gap: var(--space-2);
@@ -113,6 +121,13 @@
     font: 500 0.875rem/1.25rem var(--font-sans);
     appearance: none;
   }
+  /* касание — 16 px: мельче iOS Safari увеличивает страницу при фокусе поля и не возвращает (ревью r1 mobile P1-6);
+     пункты короче («Цена, млн ₽») — тулбар в одну строку с 360, как был */
+  @media (pointer: coarse) {
+    .chess-tools__sel {
+      font-size: 1rem;
+    }
+  }
   /* «Фильтры» — вид S, цель 48 как у поля и «Списком» (D102): зона S ::before −4 px считается от padding-box, у S с
      рамкой — 46 (e2e цели касания T09, T09k — интеграция r1) */
   .chess-tools__flt {
@@ -186,7 +201,7 @@
   .chess-legend__i--match {
     display: none;
   }
-  .chess:has([class~='c--match']) .chess-legend__i--match {
+  .chess:has(.c--match) .chess-legend__i--match {
     display: inline-flex;
   }
 
@@ -278,55 +293,56 @@
 
   /* Статусы (30 §30.3.3): штриховка — только у брони; opacity не используем. Свободная — громче проданной: рамка 1,5 и
      тип в ячейке pine-700 600 */
-  .chess-t [class~='c--free'] {
+  .chess-t .c--free {
     border-color: var(--pine-700);
     background: var(--pine-50);
     box-shadow: inset 0 0 0 0.5px var(--pine-700);
   }
   /* цвет типа — переменной ячейки: наведение и фокус меняют её у td (правило ::first-line с :has() пересчитывало строки
      всех 146 ячеек — LoAF chess-cell 53–58, ревью lot r2 perf P0-2) */
-  .chess-t [class~='c--free'] > a {
+  .chess-t .c--free > a {
     color: var(--chess-num, var(--pine-700));
   }
-  .chess-t [class~='c--reserved'] {
+  .chess-t .c--reserved {
     border-color: var(--stone-600);
     background: var(--status-warn-bg);
   }
-  .chess-t [class~='c--reserved']::before {
+  .chess-t .c--reserved::before {
     content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
     background: var(--hatch);
   }
-  /* замок 12 у брони: дужка и корпус */
-  .chess-t [class~='c--reserved'] > a::before,
-  .chess-t [class~='c--reserved'] > a::after {
+  /* замок у брони — в углу с полем 2 (рамка ячейки 1 + 1): дужка и корпус 7 × 9; на ≤ 390 он стоял на 3–4 px от края и
+     задевал тип «1к» (ревью r1 mobile P2-9) */
+  .chess-t .c--reserved > a::before,
+  .chess-t .c--reserved > a::after {
     content: '';
     position: absolute;
-    inset-inline-end: 3px;
+    inset-inline-end: 2px;
     color: var(--ink-800);
   }
-  .chess-t [class~='c--reserved'] > a::before {
+  .chess-t .c--reserved > a::before {
     inset-block-start: 2px;
-    inset-inline-end: 4px;
-    inline-size: 6px;
-    block-size: 5px;
+    inset-inline-end: 3px;
+    inline-size: 5px;
+    block-size: 4px;
     border: 1.5px solid currentColor;
     border-block-end: 0;
     border-radius: 3px 3px 0 0;
   }
-  .chess-t [class~='c--reserved'] > a::after {
+  .chess-t .c--reserved > a::after {
     inset-block-start: 6px;
-    inline-size: 8px;
-    block-size: 6px;
+    inline-size: 7px;
+    block-size: 5px;
     border-radius: 1px;
     background: currentColor;
   }
-  .chess-t [class~='c--sold'] {
+  .chess-t .c--sold {
     background: var(--sold-100);
   }
-  .chess-t [class~='c--sold']::before {
+  .chess-t .c--sold::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -337,27 +353,27 @@
       linear-gradient(45deg, transparent calc(50% - 0.75px), var(--stone-600) 0 calc(50% + 0.75px), transparent 0),
       linear-gradient(-45deg, transparent calc(50% - 0.75px), var(--stone-600) 0 calc(50% + 0.75px), transparent 0);
   }
-  .chess-t [class~='c--closed'] {
+  .chess-t .c--closed {
     border-style: dashed;
     border-color: var(--stone-600);
     background: var(--chalk-50);
   }
   /* Фильтр: подходит — рамка 2 pine-700; не подходит — --cell-muted, рамка chalk-300, stone-700, без штриховки */
-  .chess-t [class~='c--match'] {
+  .chess-t .c--match {
     border-color: var(--pine-700);
     box-shadow: inset 0 0 0 1px var(--pine-700);
   }
-  .chess-t [class~='c--miss'] {
+  .chess-t .c--miss {
     border-color: var(--chalk-300);
     background: var(--cell-muted);
     color: var(--stone-700);
   }
-  .chess-t [class~='c--miss']::before {
+  .chess-t .c--miss::before {
     content: none;
   }
   /* только в .vh числа (`.chess-t__v > span`): `span` ловил и само число — «, не подходит под фильтр» вылезало из ячеек и
      раздвигало страницу (360 → 418, с боевым ChessFilter — интеграция r1) */
-  .chess-t [class~='c--miss'] .chess-t__v > span::after {
+  .chess-t .c--miss .chess-t__v > span::after {
     content: ', не подходит под фильтр';
   }
   /* Ячейка открытого превью — кольцо 2 */
@@ -389,7 +405,7 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .chess-t [class~='c--free']:hover {
+    .chess-t .c--free:hover {
       --chess-num: var(--chalk-0);
       --chess-fg: var(--chalk-0);
 
@@ -397,7 +413,7 @@
       background: var(--pine-700);
       color: var(--chalk-0);
     }
-    .chess-t [class~='c--reserved']:hover {
+    .chess-t .c--reserved:hover {
       box-shadow: inset 0 0 0 1px var(--pine-700);
       border-color: var(--pine-700);
     }
@@ -405,7 +421,7 @@
       border-color: var(--ink-900);
     }
   }
-  .chess-t [class~='c--free']:has(> a:focus-visible) {
+  .chess-t .c--free:has(> a:focus-visible) {
     --chess-num: var(--chalk-0);
     --chess-fg: var(--chalk-0);
 

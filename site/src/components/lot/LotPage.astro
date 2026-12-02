@@ -134,6 +134,21 @@ const bg = (b: Block) => surfaceClass(at(b));
         <LotMedia m={m} />
       </div>
       <div class="lot-top__buy">
+        {/* ≥ 64em, сводка прилипла (scroll-state, lot.css): строка H1 и ♡ над ней — H1 и мета ушли под шапку (ревью r1
+             desktop P2-20); без поддержки и до прилипания — скрыта */}
+        <p class="lot-stuck">
+          <span class="lot-stuck__t">{tp(typo(pm.h1.main))}</span>
+          <button
+            class="btn btn--icon lot-act"
+            type="button"
+            data-act="fav"
+            data-lot={lot.id}
+            aria-pressed="false"
+            aria-label="В избранное"
+          >
+            <Icon name="heart" />
+          </button>
+        </p>
         <p class="lot-price">
           <span class="lot-price__v num" data-price data-queue={q}>
             {rub(lot.price)}
@@ -259,7 +274,7 @@ const bg = (b: Block) => surfaceClass(at(b));
     ) : b === 'similar' ? (
       <LotSimilar lots={m.similar} th={th} zhk={zhk} class={bg(b)} />
     ) : b === 'addons' && m.addons ? (
-      <LotAddons addons={m.addons} queue={lot.queue.id} class={bg(b)} />
+      <LotAddons addons={m.addons} queue={lot.queue.id} queueN={lot.queue.n} class={bg(b)} />
     ) : b === 'about' ? (
       <LotAbout zhk={zhk} queue={lot.queue.n} docs={m.docs} class={bg(b)} />
     ) : (

@@ -1,8 +1,7 @@
 /* lot.css — вход <link> на T06, T07, T08, T08t, T10 (D129: ≤ 3 КБ br, только стили lot, только T06–T10; <link> после
    hero, как catalog.css). Критическое 1Э — lot/critical/*.css у страниц; PlanCard — в catalog.css (lot/index.css).
    Здесь — блоки ниже 1Э, вьюер плана, скрытые до клика панели вкладок T08 и печать. Шахматка (chess.css) — инлайном
-   T09: ей нужен только отступ .lot-legal. */
-@import './expl.css';
+   T09: ей нужен только отступ .lot-legal. Экспликация (expl.css) — только T07, T08, и у обоих инлайном (под планом). */
 
 @layer components {
   /* Из критического T07, T08 (инлайн ≤ 9 КБ br): состояния после загрузки и черновой план (D110) */
@@ -289,9 +288,9 @@
     color: var(--zhk-fg);
     font: 600 var(--fs-lead)/var(--lh-lead) var(--font-sans);
   }
+  /* кадр — без скругления, как кадры ЖК (30 §30.5.2 «0 кадры»; ревью r1 desktop P2-15) */
   .lot-finish__img {
     overflow: clip;
-    border-radius: var(--r-card);
   }
 
   /* ── Текст T06 (B19) ── */
@@ -312,11 +311,9 @@
     padding-block-end: var(--section-y);
   }
 
-  /* ── B14 T06, T07 presale, T10 — LeadFinal convert на dark (80 §80.2, ревью lot r2 spec P1-3): подпись зала
-     (--color-text-2) поверхность пока не переопределяет — до правки core (D143), как у complex ── */
+  /* ── B14 T06, T07 presale, T10 — LeadFinal convert на dark (80 §80.2): подпись зала (--color-text-2) переопределяет
+     сама .surface--dark (D143 core) — обёртка без своего бокса ── */
   .lot-b14 {
-    --color-text-2: var(--night-muted);
-
     display: contents;
   }
 
@@ -581,6 +578,33 @@
      e2e keyboard «фокус перекрыт .lot-top__buy»); Dp B13 — под списком вопросов (сетка <Faq>: заголовок 4/12, список
      5 / -1); «На других этажах» — таблица 8/12 */
   @media (min-width: 64em) {
+    /* прилипшая сводка: H1 и мета ушли под шапку — над ценой строка «{H1} ♡» (ревью r1 desktop P2-20). Место — полосой
+       3,5rem над сводкой (отступ прилипания больше на неё): строка появляется поверх ушедшего H1, сводку не двигает */
+    @supports (container-type: scroll-state) {
+      .lot-top__buy {
+        container-type: scroll-state;
+        inset-block-start: calc(var(--header-h) + var(--subnav-h) + var(--space-4) + 3.5rem);
+      }
+      @container scroll-state(stuck: top) {
+        .lot-stuck {
+          position: absolute;
+          inset: auto 0 100% var(--space-4);
+          display: flex;
+          align-items: center;
+          gap: var(--space-2);
+          block-size: 3.5rem;
+          background: var(--color-bg);
+          font-weight: 600;
+        }
+      }
+    }
+    .lot-stuck__t {
+      flex: 1;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .lot-top__sim {
       grid-area: 4 / 1 / auto / span 7;
     }
@@ -643,8 +667,9 @@
   }
 
   /* ── Вьюер плана #plan-viewer (D45, 30 §30.14.1, 40 §40.7.3): весь экран chalk-50, вход — только opacity. Без JS
-     [⛶] скрыт: нативный commandfor открыл бы пустой диалог — план в него кладёт остров (ревью lot final spec P2-4) ── */
-  html:not(.js) .lot-plan__zoom {
+     [⛶] скрыт: нативный commandfor открыл бы пустой диалог — план в него кладёт остров (ревью lot final spec P2-4);
+     ♡ ⇄ ↗ 🖨 — тоже: их ведёт L2 (20 §20.23, ревью r1 functional P2-7) ── */
+  html:not(.js) :is(.lot-plan__zoom, .lot-act, .lot-tools__i) {
     display: none;
   }
   .viewer {
@@ -662,8 +687,15 @@
   .viewer__in {
     position: relative;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     block-size: 100%;
+  }
+  /* легенда номеров — под холстом строкой .lot-marks (ревью r1 mobile P1-7); много помещений — прокрутка */
+  .viewer__lg {
+    max-block-size: 25svh;
+    padding: var(--space-2) var(--space-4);
+    overflow-y: auto;
+    border-block-start: 1px solid var(--chalk-300);
   }
   .viewer__head {
     display: grid;
@@ -707,16 +739,21 @@
       padding-block-end: var(--space-1);
     }
   }
-  /* низкое окно: кнопки масштаба — плавающими над холстом, холст — на всю высоту под заголовком */
+  /* низкое окно: кнопки масштаба — плавающим столбцом у правого края (строкой закрывали план — ревью r1 mobile P2-10, письмо
+     core), холст — на всю высоту под заголовком; легенда — левее столбца */
   @media (max-height: 30em) {
     .viewer__tools {
       position: absolute;
       inset: auto var(--space-2) var(--space-2) auto;
+      flex-direction: column;
       padding: 0;
       border: 0;
     }
     .viewer__out {
       display: none;
+    }
+    .viewer__lg {
+      padding-inline-end: 6.5rem;
     }
   }
   /* тумблеры — чипы кита (.chip: 44, капсула, иконка 16), как «Мебель», «Размеры» на странице; включён — pine-50 + рамка

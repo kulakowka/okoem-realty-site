@@ -108,6 +108,9 @@ describe('genplanPage (T10, 20 §20.12)', () => {
     for (const z of ids)
       for (const r of genplanPage(z as 'tz').rows.filter((x) => x.from))
         expect(r.from?.startsWith('от'), `${z} ${r.short}`).toBe(!/· 1\u00A0свобод/u.test(r.text));
+    // «,0» не пишем (ревью r1 functional P2-5: «от 10,0 млн ₽», «от 97,0 млн ₽» на ОЯ и СЛ)
+    for (const z of ['tz', 'oy', 'sg', 'sl', 'vl'])
+      for (const r of genplanPage(z as 'tz').rows) expect(r.from ?? '', `${z} ${r.short}`).not.toMatch(/,0\s/u);
     const text = genplanPage('sg')
       .text.flat()
       .filter((x) => typeof x === 'string')

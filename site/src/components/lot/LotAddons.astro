@@ -1,5 +1,5 @@
 ---
-// Блок 7 лота «Паркинг и кладовые» (20 §20.10.2, D25): агрегат очереди — «Машино-мест в продаже: {free} из {count},
+// Блок 7 лота «Паркинг и кладовые {n}-й очереди» (20 §20.10.2, D25): агрегат очереди — «Машино-мест в продаже: {free} из {count},
 // {priceFrom}–{priceTo} ₽ с НДС» · «Кладовых: {free}, от {priceFrom} ₽ с НДС» · «Добавить можно при брони» → T26; Dz + Dp.
 import type { LotPage } from './lot-page';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
@@ -12,9 +12,12 @@ import { tp } from '~/lib/typograf';
 interface Props {
   addons: NonNullable<LotPage['addons']>;
   queue: string;
+  /** Номер очереди — в заголовке: агрегат D25 — по очереди лота, на T26 — по всему ЖК («130 из 240» против «290 из 490»,
+   *  ревью r1 business P2-12) */
+  queueN: number;
   class?: string;
 }
-const { addons, queue, class: cls } = Astro.props;
+const { addons, queue, queueN, class: cls } = Astro.props;
 const { parking: p, storage: s } = addons;
 const range = (a?: number, b?: number) => (a === undefined ? '' : b === undefined || a === b ? rub(a) : `${formatNumber(a)}–${rub(b)}`);
 const href = ifPublished(url.parking());
@@ -23,7 +26,7 @@ const href = ifPublished(url.parking());
 <section class:list={['section', 'lot-addons', cls]} aria-labelledby="lot-addons-h">
   <div class="container">
     <header class="lot-head">
-      <h2 id="lot-addons-h">Паркинг и кладовые</h2>
+      <h2 id="lot-addons-h">{`Паркинг и кладовые ${queueN}-й очереди`}</h2>
       <p class="lot-head__lede">Добавить можно при брони</p>
     </header>
     <ul class="lot-addons__list" role="list">
