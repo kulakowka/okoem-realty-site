@@ -28,6 +28,42 @@ const json = <T>(s?: string): T => {
   }
 };
 
+// «Назад» закрывает #lead и #napisat < 37.5em (40 M16; ревью сайта r1 mobile P2-3, functional P1-2): запись истории
+// при открытии, закрытие — back(), popstate — close(); «Перезвоните мне» (napisat → lead) — та же запись (шторка
+// закрывается, когда #lead уже открыт). Здесь, а не в L2 (доля форм ≤ 0,8 КБ, D107): openLead() ставит сам, для
+// #napisat track() зовёт frame. Чанк мог прийти после открытия — push() по факту; toggle не всплывает — на захвате
+const S = ['lead', 'napisat'];
+const opened = () => S.some((id) => ($(id) as HTMLDialogElement | null)?.open);
+let hist = false;
+let on = false;
+const push = () => {
+  if (hist || !opened() || !matchMedia('(width < 37.5em)').matches) return;
+  history.pushState({ ...(history.state as object), sheet: 'forms' }, '');
+  hist = true;
+};
+export function track(): void {
+  push();
+  if (on) return;
+  on = true;
+  document.addEventListener(
+    'toggle',
+    (e) => {
+      if (!S.includes((e.target as Element).id)) return;
+      if (opened()) push();
+      else if (hist) {
+        hist = false;
+        history.back();
+      }
+    },
+    true,
+  );
+  addEventListener('popstate', () => {
+    if (!hist || (history.state as { sheet?: string } | null)?.sheet === 'forms') return;
+    hist = false;
+    for (const id of S) ($(id) as HTMLDialogElement | null)?.close();
+  });
+}
+
 /** Разбудить остров через L1: focusin внутри [data-load] → import() острова */
 export const wake = (el?: Element | null) => el?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
 
@@ -157,6 +193,7 @@ export function openLead(src?: HTMLElement): void {
   slot.replaceChildren(node);
   ($('napisat') as HTMLDialogElement | null)?.close(); // «Перезвоните мне» из шторки: один модальный слой
   if (!d.open) d.showModal();
+  track();
   wake(node);
 }
 

@@ -62,6 +62,13 @@ const qn = (q: string) => Number(q.slice(0, 4)) * 4 + Number(q.slice(-1)) - 1;
  * при k = 1,21 (ревью сайта r1 business 5)
  */
 export const TOL = { budget: [1.1, 1.21], ready: [2, 4], bed: [1, 2] } as const;
+/** Чипы ослабления (result.ts) — допуск при ослаблении от ответа; тест сверяет с TOL */
+export const RELAX: Readonly<Record<Relax, string>> = {
+  budget: 'Бюджет +21\u00a0%',
+  ready: 'Срок сдачи +4 квартала',
+  bed: 'Спальни ±2',
+  want: 'Без\u00a0«Что важно»',
+};
 
 /** Ввод: built → сдан; {yyyy} → не позже IV кв. года (+ до q кварталов — 0,5); any — всё */
 function readyScore(l: MatchLot, ready: string | undefined, q: number): number {
@@ -188,14 +195,14 @@ export function catalogQuery(a: QuizAnswers, lots: readonly MatchLot[], shown: r
     const [min, max] = a.budget;
     const ps = shown.map((l) => l.price);
     // млн с шагом 0,1 (шаг цены каталога): нижняя граница — вниз, верхняя — вверх
-    const m = (x: number, up?: boolean) => String((up ? Math.ceil : Math.floor)(Math.round(x / 1e3) / 100) / 10);
-    q.price = `${min ? m(Math.min(min, ...ps)) : ''}-${max === null ? '' : m(Math.max(max, ...ps), true)}`;
-    if (q.price === '-') delete q.price;
+    const m = (x: number, up?: boolean) => (up ? Math.ceil : Math.floor)(x / 1e5) / 10;
+    q.price = `${min ? m(Math.min(min, ...ps)) : ''}-${max === null ? '' : m(Math.max(max, ...ps), true)}`; // корзина не «0–∞»
   }
   if (a.ready && a.ready !== 'any') {
-    const key = (l: MatchLot) => (l.built ? 'built' : (l.ready ?? '').slice(0, 4));
+    // у сданных ready — null
+    const key = (l: MatchLot) => l.ready?.slice(0, 4) ?? 'built';
     const r = new Set(['built', ...shown.map(key)]);
-    if (a.ready !== 'built') for (const l of lots) if (l.ready && !l.built && key(l) <= a.ready) r.add(key(l));
+    if (a.ready !== 'built') for (const l of lots) if (key(l) <= a.ready) r.add(key(l));
     q.ready = [...r].sort().join(',');
   }
   return q;

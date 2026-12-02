@@ -3,7 +3,7 @@ import catalogJson from '../../.generated/catalog.json';
 import { company } from '../../data/company';
 import { lotsOf } from '../../lib/catalog/indexes';
 import { lotSlots, slotLotOfRow } from '../../lib/catalog/status';
-import { catalogQuery, match, quizTokens } from '../../lib/match';
+import { RELAX, TOL, catalogQuery, match, quizTokens } from '../../lib/match';
 import { normalize, parse } from '../../lib/query';
 import { leadSchema } from '../../lib/lead';
 import { leadRules } from '../forms/forms.config';
@@ -263,5 +263,13 @@ describe('«Шаг N из M» (ревью r1 design P2-18)', () => {
       [5, 6],
       [6, 6],
     ]);
+  });
+});
+
+describe('чипы ослабления (ревью сайта r1 business 5)', () => {
+  it('подпись = допуск при ослаблении TOL match.ts: бюджет +21 %, срок +4 квартала, спальни ±2', () => {
+    expect(RELAX.budget).toBe(`Бюджет +${Math.round((TOL.budget[1] - 1) * 100)}\u00a0%`);
+    expect(RELAX.ready).toBe(`Срок сдачи +${TOL.ready[1]} квартала`);
+    expect(RELAX.bed).toBe(`Спальни ±${TOL.bed[1]}`);
   });
 });

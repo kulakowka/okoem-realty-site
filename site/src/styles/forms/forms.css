@@ -517,6 +517,10 @@
   .lead__seg {
     max-inline-size: 30rem;
   }
+  /* «Машино‑место» шире трети на 320–360 (ревью сайта r1 qa [control-fit] T26): пункты по содержимому */
+  .lead--parking .seg {
+    grid-auto-columns: auto;
+  }
 
   @media (width >= 24.375em) {
     .lead__slots {

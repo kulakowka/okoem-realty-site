@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { company } from '../data/company';
 import { lotsOf, lotView, parking } from './catalog/indexes';
 import { zhkView } from './catalog/indexes';
-import { TOL, catalogQuery, inCatalog, isVip, kindOf, match, quizProgram, quizTokens, type MatchLot, type ZhkInfo } from './match';
+import { catalogQuery, inCatalog, isVip, kindOf, match, quizProgram, quizTokens, type MatchLot, type ZhkInfo } from './match';
 import { quizBuckets } from './catalog/indexes';
 import { normalize } from './query';
 import type { QuizAnswers } from './storage';
@@ -160,10 +160,5 @@ describe('catalogQuery и inCatalog — [Ещё N − n в каталоге] (80
     // «Пока не знаю» семье — от двух спален (bedScore()), прочим — без спален
     expect(q({ who: 'family', bed: 'any' }).bedrooms).toBe('2,3,4');
     expect(q({ who: 'couple', bed: 'any' }).bedrooms).toBeUndefined();
-  });
-  it('чипы ослабления — от допуска при ослаблении (TOL): бюджет +21 %, срок +4 квартала, спальни ±2', () => {
-    expect(TOL.budget).toEqual([1.1, 1.21]);
-    expect(TOL.ready).toEqual([2, 4]);
-    expect(TOL.bed).toEqual([1, 2]);
   });
 });

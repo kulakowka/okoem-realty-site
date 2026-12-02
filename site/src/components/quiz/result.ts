@@ -3,7 +3,7 @@
 // P0-1: открытие квиза — только остров). Только модули, которых нет в самом острове (match, lots, слоты карточки):
 // тексты шагов и хранилище остров передаёт аргументами — у чанка нет общих с островом зависимостей (обёртку
 // __vitePreload с __vite__mapDeps плагин core пока не снимает). Ссылки на лот — шаблоны SSR (card.ts), без routes.
-import { TOL, catalogQuery, inCatalog, match, quizProgram, quizTokens, wantHits, type MatchResult, type ZhkInfo } from '~/lib/match';
+import { RELAX, catalogQuery, inCatalog, match, quizProgram, quizTokens, wantHits, type MatchResult, type ZhkInfo } from '~/lib/match';
 import { cardSlots, type CardSlots, type LotHrefs } from './card';
 import { pluralForm } from '~/lib/plural';
 import type { QuizAnswers, QuizState } from '~/lib/storage';
@@ -51,13 +51,6 @@ const RT = {
   invest: 'На странице квартиры — характеристики и документы',
   more: 'Ещё {n} в каталоге',
   open: 'Открыть каталог',
-} as const;
-/** Чипы ослабления — допуск при ослаблении от ответа (TOL match.ts): «+21 %», а не «+10 %» (ревью сайта r1 business 5) */
-const RELAX = {
-  budget: `Бюджет +${Math.round((TOL.budget[1] - 1) * 100)} %`,
-  ready: `Срок сдачи +${TOL.ready[1]} квартала`,
-  bed: `Спальни ±${TOL.bed[1]}`,
-  want: 'Без «Что важно»',
 } as const;
 /** Бейджи совпадений «Что важно» (≤ 3 на карточке) */
 const HIT: Readonly<Record<string, string>> = {
@@ -203,7 +196,7 @@ export function render(o: RenderIn): RenderOut {
   const cat = $<HTMLAnchorElement>('.quiz-res__cat');
   cat.href = o.cat;
   const more = n && a.bed !== 'premium' ? N - n : 0;
-  const query = new URLSearchParams(q).toString().replace(/%2C/g, ',');
+  const query = new URLSearchParams(q).toString();
   if (!n) cat.remove();
   else if (more > 0) {
     cat.textContent = sub(RT.more, { n: more });
