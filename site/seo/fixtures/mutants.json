@@ -2280,5 +2280,40 @@
     "file": "scripts/seo-assert.mjs",
     "from": "norm(s).replace(/ года$/u, '')",
     "to": "norm(s)"
+  },
+  {
+    "id": "storage-check integration r2: таймаут goto без повтора",
+    "gate": "lint-ads",
+    "file": "scripts/qa/storage-check.mjs",
+    "from": "timeout = 30_000, tries = 2)",
+    "to": "timeout = 30_000, tries = 1)"
+  },
+  {
+    "id": "storage-check integration r2: повтор поверх зависшего перехода (без about:blank)",
+    "gate": "lint-ads",
+    "file": "scripts/qa/storage-check.mjs",
+    "from": "await page.goto('about:blank', { timeout: 5_000 }).catch(() => {});",
+    "to": "void 0;"
+  },
+  {
+    "id": "storage-check integration r2: HTTP ≥ 400 — открылась",
+    "gate": "lint-ads",
+    "file": "scripts/qa/storage-check.mjs",
+    "from": "res && res.status() >= 400 ?",
+    "to": "res && res.status() >= 500 ?"
+  },
+  {
+    "id": "storage-check integration r2: не открылась — без ✗",
+    "gate": "lint-ads",
+    "file": "scripts/qa/storage-check.mjs",
+    "from": "for (const f of live.failed) r.add(",
+    "to": "for (const f of []) r.add("
+  },
+  {
+    "id": "lint-ads integration r2: Dz-строка без своей формы",
+    "gate": "lint-ads",
+    "file": "scripts/lint-ads.mjs",
+    "from": "const line = /(?:^|\\s)disclaimer--line(?:\\s|$)/.test(dz.attrs.class ?? '');",
+    "to": "const line = false;"
   }
 ]
