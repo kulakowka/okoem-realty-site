@@ -38,6 +38,7 @@ import { measure } from './fonts.ts';
 import { GENPLAN_IDS } from './genplan-src.ts';
 import {
   axisOf,
+  collisions,
   LABEL_STEPS,
   layoutMarks,
   MAP_STEPS,
@@ -284,7 +285,7 @@ const unit = (v: XY): XY => {
  * всего, ревью plans r1 P2-8), касаясь его, затем с выноской 12 и 24 px (q — единиц на px: в файле выноски растут с
  * кеглем); в центре — последним
  */
-function pinCands(poly: readonly XY[], r: number, q = 1, hw = r): Cand[] {
+function pinCands(poly: readonly XY[], r: number, q = 1, hw = r, screen = false): Cand[] {
   const ax = axisOf(poly);
   // опорное расстояние капсулы по направлению d (у круга — r)
   const ext = (d: XY) => (hw - r) * Math.abs(d[0]) + r;
@@ -309,6 +310,20 @@ function pinCands(poly: readonly XY[], r: number, q = 1, hw = r): Cand[] {
     out.push({ at, off: [d[0] * (e + 25 * q), d[1] * (e + 25 * q)], lead: [d[0] * 24 * q, d[1] * 24 * q], cost: cost + 9 });
     out.push({ at, off: [d[0] * (e + 41 * q), d[1] * (e + 41 * q)], lead: [d[0] * 40 * q, d[1] * 40 * q], cost: cost + 13 });
   }
+  // превью: ещё по осям кадра — у повёрнутого корпуса пин у кромки рамки не задевает угол своей фигуры (рамка метки —
+  // прямоугольник; ВЛ после поворота data 02.12: «Д3» на 288 лежал на своём доме на 24 %)
+  if (screen)
+    for (const [d, cost] of [
+      [[1, 0], 2.2],
+      [[-1, 0], 2.7],
+      [[0, 1], 3.2],
+      [[0, -1], 3.7],
+    ] as [XY, number][]) {
+      const at = support(poly, ax.c, d);
+      const e = Math.abs(d[0]) ? hw : r;
+      out.push({ at, off: [d[0] * (e + q), d[1] * (e + q)], cost });
+      out.push({ at, off: [d[0] * (e + 13 * q), d[1] * (e + 13 * q)], lead: [d[0] * 12 * q, d[1] * 12 * q], cost: cost + 6 });
+    }
   out.push({ at: ax.c, off: [0, 0], cost: 24 });
   return out;
 }
@@ -1046,7 +1061,10 @@ export function previewLayout(m: GenplanModel): PreviewLayout {
     [v.x1 - mx - len, v.y1 - my],
     [v.x0 + mx, v.y0 + my + 20 * s0],
   ];
-  const [bx, by] = spots.find(([x, y]) => free(barBox(x, y))) ?? (spots[0] as [number, number]);
+  // и не на стрелке въезда: дорога, уходящая в угол рамки, сажала стрелку на «50 м» (ВЛ после поворота data, 02.12)
+  const gates = genplanGates(m).map(arrowMark);
+  const freeBar = (b: Box) => free(b) && gates.every((g) => overlap(b, markBox(g, s0)) === 0);
+  const [bx, by] = spots.find(([x, y]) => freeBar(barBox(x, y))) ?? (spots[0] as [number, number]);
   const northAt = (left: boolean): Placed => ({ at: [left ? v.x0 : v.x1, v.y0], off: [left ? 22 : -22, 26], w: 20, h: 38 });
   const left = !free(markBox(northAt(false), s0)) && free(markBox(northAt(true), s0));
   const frame: Placed[] = [
@@ -1054,32 +1072,51 @@ export function previewLayout(m: GenplanModel): PreviewLayout {
     { at: [bx + len / 2, by], off: [0, -11], w: 40, h: 18 },
     { at: [bx, by], off: [0, -2], w: 6, h: 8 },
     { at: [bx + len, by], off: [0, -2], w: 6, h: 8 },
-    ...genplanGates(m).map(arrowMark),
+    ...gates,
   ];
   const targets = filePins(m);
   const plain = targets.length > FILE_DENSE;
   const boxes = new Map(m.buildings.map((b) => [b.id, boxOf(b.poly)]));
-  const placed = layoutMarks(
-    targets.map((b): MarkSpec => {
-      // номер без круга — не цель касания: без поля PIN_GAP (СГ: 11 номеров в боксе 288)
-      const [w, h] = plain ? [prevTextW(b.short), 14] : [prevPinW(b.short), 2 * PIN.r];
-      const gap = plain ? 0 : PIN_GAP;
-      return {
-        w: w + 2 * gap,
-        h: h + 2 * gap,
-        cands: pinCands(b.poly, h / 2, 1, w / 2),
-        avoid: [...boxes].filter(([k]) => k !== b.id).map(([, x]) => x),
-        block: m.buildings.filter((x) => x.id !== b.id).map((x) => x.poly),
-        own: b.poly,
-        // номер без круга на своём доме прячет его (ревью plans r1 P1-4) — дороже, чем пину
-        ownW: plain ? 400 : 60,
-        nearest: true,
-      };
-    }),
-    steps,
-    v,
-    frame,
-  );
+  const run = (screen: boolean) =>
+    layoutMarks(
+      targets.map((b): MarkSpec => {
+        // номер без круга — не цель касания: без поля PIN_GAP (СГ: 11 номеров в боксе 288)
+        const [w, h] = plain ? [prevTextW(b.short), 14] : [prevPinW(b.short), 2 * PIN.r];
+        const gap = plain ? 0 : PIN_GAP;
+        return {
+          w: w + 2 * gap,
+          h: h + 2 * gap,
+          cands: pinCands(b.poly, h / 2, 1, w / 2, screen),
+          avoid: [...boxes].filter(([k]) => k !== b.id).map(([, x]) => x),
+          block: m.buildings.filter((x) => x.id !== b.id).map((x) => x.poly),
+          own: b.poly,
+          // номер без круга на своём доме прячет его (ревью plans r1 P1-4) — дороже, чем пину
+          ownW: plain ? 400 : 60,
+          nearest: true,
+        };
+      }),
+      steps,
+      v,
+      frame,
+    );
+  // пин сбоку от повёрнутого корпуса задевает рамкой его угол: если хоть один лежит на своём доме больше 10 %, —
+  // вторая раскладка с кандидатами по осям кадра, когда она чистая (в кадре, без наложений) и своё не закрывает
+  const onOwn = (pl: Placed[]) =>
+    pl.some((p, i) => (p.lead || p.off[0] || p.off[1]) && ownShare((targets[i] as GpBuilding).poly, p, steps) > 0.1);
+  const clean = (pl: Placed[]) =>
+    !collisions(pl, steps).length &&
+    steps.every((st) =>
+      pl.every((p) => {
+        const b = markBox(p, st);
+        const inView = b.x0 >= v.x0 - 0.5 && b.y0 >= v.y0 - 0.5 && b.x1 <= v.x1 + 0.5 && b.y1 <= v.y1 + 0.5;
+        return inView && frame.every((q) => overlap(b, markBox(q, st)) <= 0.5);
+      }),
+    );
+  let placed = run(false);
+  if (onOwn(placed)) {
+    const alt = run(true);
+    if (clean(alt) && !onOwn(alt)) placed = alt;
+  }
   const out: PreviewLayout = { v, steps, targets, placed, plain, bar: { x0: bx, y: by }, north: { left }, frame };
   previewMemo.set(f.zk, out);
   return out;
