@@ -267,7 +267,8 @@ function block(
 }
 const SG_A = [1.02, 1.01, 1.0, 0.99, 0.98, 0.99, 1.0, 1.01];
 const SG_B = [1.02, 1.01, 1.0, 0.99];
-const VL_TH = { azimuthDeg: 60, views: { T: 'meadow', R: 'yard', L: 'yard' } } satisfies Pick<Building, 'azimuthDeg' | 'views'>;
+/** Блоки ТХ ВЛ — поперёк домов (азимут ЖК − 90°): 25°, не 60° — повёрнуты вместе с домами (ревью сайта r1, бизнес P1-2) */
+const VL_TH = { azimuthDeg: 25, views: { T: 'meadow', R: 'yard', L: 'yard' } } satisfies Pick<Building, 'azimuthDeg' | 'views'>;
 
 export const BUILDINGS: readonly Building[] = [
   ...SG_A.map((k, i) => house(`sg-k${i + 1}`, 'sg-1', `Дом ${i + 1}`, 4, 3.0, [['sg-a', k]])),

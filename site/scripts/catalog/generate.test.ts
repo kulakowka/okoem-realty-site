@@ -103,7 +103,7 @@ describe('generate', () => {
     expect(Math.min(...promo.map((l) => l.ppm))).toBe(316_900);
   });
 
-  it('пример строки 10 §10.14: oy-k1-26 — L03, эт. 5, 43,9 м², 13 657 290 ₽, овраг 1,5 км, 120°, 9,4 ч', () => {
+  it('пример строки 10 §10.14: oy-k1-26 — L03, эт. 5, 43,9 м², 13 657 290 ₽, овраг 1,5 км, 120°, 6,5 ч (фасад T 115°)', () => {
     const l = all.find((x) => x.id === 'oy-k1-26');
     expect(l).toMatchObject({ layoutId: 'L03', floor: 5, area: 43.9, price: 13_657_290, ppm: 311_100 });
     expect(l?.kind === 'apartment' && l.view).toEqual({
@@ -111,7 +111,7 @@ describe('generate', () => {
       band: 'mid',
       horizonKm: 1.5,
       openSectorDeg: 120,
-      sunHoursMarch: 9.4,
+      sunHoursMarch: 6.5,
       note: null,
     });
   });

@@ -88,6 +88,11 @@ const INVARIANTS: [rule: string, broken: () => Catalog, error: RegExp][] = [
   ],
   ['ppm стояка убывает', () => lot(riser.hi.id, { ppm: riser.lo.ppm - 1_000 }), /^стояк .*: ppm эт\. \d+ < эт\. \d+$/],
   [
+    'инсоляция < 2 ч (СанПиН)',
+    () => lot(A.id, { view: { ...A.view, sunHoursMarch: 1.9 } }),
+    /^tz-k4-118: 1\.9 ч солнца в марте < 2 ч \(СанПиН\)$/,
+  ],
+  [
     'экспликация ≠ area',
     () => lot(withEx.id, { explication: withEx.explication!.map((r, i) => (i ? r : { ...r, area: r.area + 0.5 })) }),
     new RegExp(`^${withEx.id}: экспликация .* ≠ ${withEx.area}$`),
