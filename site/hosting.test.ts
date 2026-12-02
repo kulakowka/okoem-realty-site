@@ -63,4 +63,17 @@ describe('hosting()', () => {
     expect(hsts(false)).toHaveLength(1);
     expect(hsts(true)).toBeUndefined();
   });
+  it('/index.html и /{путь}/index.html — 301 на каталог, сам каталог — нет (ревью r1 seo № 7)', () => {
+    type Redirect = { source?: string; regex?: string; destination: string; type: number };
+    const r = (hosting({ mode: 'open' }) as { redirects: Redirect[] }).redirects;
+    expect(r).toContainEqual({ source: '/index.html', destination: '/', type: 301 });
+    const rx = r.find((x) => x.regex);
+    const re = new RegExp((rx?.regex ?? '').replace('(?P<', '(?<')); // RE2 Firebase → JS
+    const to = (p: string) => p.replace(re, (rx?.destination ?? '').replace(':p', '$<p>'));
+    expect(to('/zhk/tihiy-zaton/index.html')).toBe('/zhk/tihiy-zaton/');
+    expect(to('/kvartiry/2-komnatnye/index.html')).toBe('/kvartiry/2-komnatnye/');
+    expect(re.test('/zhk/tihiy-zaton/')).toBe(false);
+    expect(re.test('/404.html')).toBe(false);
+    expect(rx?.type).toBe(301);
+  });
 });

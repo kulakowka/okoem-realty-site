@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AI_BOTS,
   B,
+  CITY,
   INTENT_H1,
   canonical,
   crumbs,
@@ -221,7 +222,7 @@ describe('meta(): все страницы published() (50 §50.8, D90, D97)', ()
     expect(at('/zhk/sosnovaya-gryada/kvartiry/').h1.main).toBe('Квартиры и таунхаусы в ЖК «Сосновая гряда»');
     expect(at('/zhk/tihiy-zaton/kvartiry/1-komnatnye/').h1).toEqual({
       main: '1-комнатные квартиры и евродвушки',
-      rest: 'в ЖК «Тихий затон»',
+      rest: 'в ЖК «Тихий затон», Мытищи', // город в .rest (ревью r1 seo P1-1)
     });
     expect(at('/zhk/tihiy-zaton/planirovki/2e-44m/').h1).toEqual({
       main: 'Планировка 1-комнатной квартиры (евро-2) 43,8 м²',
@@ -276,10 +277,28 @@ describe('meta(): все страницы published() (50 §50.8, D90, D97)', ()
     expect(sp(m.h1.main)).toBe('Продажи «Высокого луга» начинаются 14 ноября 2026');
     expect(m).toMatchObject({ ogType: 'article', published: '2026-10-30', modified: '2026-10-30' });
   });
+  it('H1: знак между .main и .rest (ревью r1 seo № 2) — «.» перед прописной, «,» перед цифрой и не предлогом, с предлога — без', () => {
+    expect(h1Text({ main: 'Дом с горизонтом', rest: 'Новостройки в Подмосковье' })).toBe('Дом с горизонтом. Новостройки в Подмосковье');
+    expect(h1Text({ main: 'Квартира-студия № 3', rest: '35,8 м² · 3-й этаж' })).toBe('Квартира-студия № 3, 35,8 м² · 3-й этаж');
+    expect(h1Text({ main: 'Шахматка ЖК «Тихий затон»', rest: 'корпус 4' })).toBe('Шахматка ЖК «Тихий затон», корпус 4');
+    expect(h1Text({ main: 'Квартиры', rest: 'в\u00a0ЖК «Тихий затон»' })).toBe('Квартиры в\u00a0ЖК «Тихий затон»');
+    expect(h1Text({ main: 'Вопросы и ответы', rest: 'о покупке' })).toBe('Вопросы и ответы о покупке');
+    expect(h1Text({ main: 'Итоги года:', rest: 'Новое' })).toBe('Итоги года: Новое');
+  });
+  it('город — в title T03, T04, T05 (ревью r1 seo P1-1); у T05 — и в .rest H1', () => {
+    const title = (t: string, path: string) => {
+      const m = meta(t, { path });
+      return fitTitle(m.title, 'open', h1Text(m.h1));
+    };
+    expect(title('T03', '/zhk/tihiy-zaton/')).toBe('ЖК «Тихий затон», Мытищи — сайт застройщика · демо');
+    expect(title('T04', '/zhk/tihiy-zaton/kvartiry/')).toBe('Квартиры в ЖК «Тихий затон», Мытищи: цены и наличие · демо');
+    expect(title('T05', '/zhk/tihiy-zaton/kvartiry/1-komnatnye/')).toBe('1-комнатные квартиры в ЖК «Тихий затон», Мытищи: цены · демо');
+    for (const z of ZHK) expect(CITY[z.id], z.id).toMatch(/^\p{Lu}\p{Ll}+$/u);
+  });
   it('T27, T28 по пути без entry — frontmatter pages/{id}.md: H1 = видимый (.main + .rest), как у страницы (интеграция r1)', () => {
     const h = (path: string, t: string) => sp(h1Text(meta(t, { path }).h1));
     expect(h('/o-kompanii/', 'T27')).toBe(
-      `О компании «Окоём» Кварталы и клубные дома у воды и леса в Подмосковье — с ${getCatalog().company.founded} года`,
+      `О компании «Окоём». Кварталы и клубные дома у воды и леса в Подмосковье — с ${getCatalog().company.founded} года`,
     );
     expect(h('/faq/', 'T27')).toMatch(/^Вопросы и ответы о покупке квартиры/);
     // хаб T28 — H1 без .rest, лид абзацем p.lede (D133, 70 §70.12.1; frontmatter content)

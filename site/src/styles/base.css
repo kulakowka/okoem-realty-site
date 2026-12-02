@@ -348,11 +348,18 @@
     cursor: pointer;
   }
   .chip .icon {
+    flex: none;
     inline-size: 16px;
     block-size: 16px;
   }
-  /* ✓ держит место всегда (40 §40.7.1: ширина не меняется при выборе — ряд не перестраивается) */
+  /* ✓ — вне потока, в левом поле: ширина при выборе та же (40 §40.7.1), без выбора текст по центру (поля 26/26),
+     с выбором — 36/16, как «✓ текст» (ревью r1 desktop № 13); WebKit не теряет 16 px иконки в ширине (mobile P1-3) */
+  .chip:has(> .chip__check) {
+    padding-inline: 26px;
+  }
   .chip__check {
+    position: absolute;
+    inset-inline-start: 16px;
     opacity: 0;
     scale: 0.6;
   }
@@ -361,6 +368,9 @@
     background: var(--ink-900);
     border-color: var(--ink-900);
     color: var(--chalk-0);
+  }
+  .chip:has(> .chip__check):has(:checked) {
+    padding-inline: 36px 16px;
   }
   .chip:has(:checked) .chip__check {
     opacity: 1;

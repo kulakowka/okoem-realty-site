@@ -132,12 +132,16 @@ cat > "$CSS" <<CSSEOF
 @font-face{font-family:"Onest";src:url("/fonts/$N_ONEST") format("woff2");font-weight:400 600;font-style:normal;font-display:swap}
 @font-face{font-family:"SS4";src:url("/fonts/$N_CYR") format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:$SS4_CYR}
 @font-face{font-family:"SS4";src:url("/fonts/$N_LAT") format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:$SS4_LAT}
-/* Фолбэки с метриками: Onest — из «Сажени» (Arial 102,9 %, Roboto 102 %), SS4 — 30 §30.4.1 */
-@font-face{font-family:"Onest Fallback";src:local("Arial"),local("ArialMT"),local("Liberation Sans"),local("Arimo");size-adjust:102.9%;ascent-override:94.2%;descent-override:29.6%;line-gap-override:0%}
+/* Разряды U+202F (ревью r1 desktop № 8): в Onest 0,11 em, в SS4 0,125 em — цифры «22849820 ₽» читались слитно. Тот же файл, только U+202F, глиф шире до ≈ 0,2 em; вертикальные метрики — как у шрифта (override ÷ size-adjust), строка не растёт */
+@font-face{font-family:"Onest";src:url("/fonts/$N_ONEST") format("woff2");font-weight:400 600;font-style:normal;font-display:swap;unicode-range:U+202F;size-adjust:182%;ascent-override:53.3%;descent-override:16.8%;line-gap-override:0%}
+@font-face{font-family:"SS4";src:url("/fonts/$N_CYR") format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+202F;size-adjust:160%;ascent-override:64.8%;descent-override:20.9%;line-gap-override:0%}
+/* Фолбэки с метриками по кириллице сайта (ревью r1 perf-a11y P1-2): Onest/Arial 102,2 % (400), 104 % (500–600), Roboto — 102 %; SS4/Georgia 93,4 %, Times 102,8 %, Noto Serif 86,1 % */
+@font-face{font-family:"Onest Fallback";src:local("Arial"),local("ArialMT"),local("Liberation Sans"),local("Arimo");size-adjust:102.2%;ascent-override:94.9%;descent-override:29.8%;line-gap-override:0%}
+@font-face{font-family:"Onest Fallback";font-weight:500 600;src:local("Arial"),local("ArialMT"),local("Liberation Sans"),local("Arimo");size-adjust:104%;ascent-override:93.3%;descent-override:29.3%;line-gap-override:0%}
 @font-face{font-family:"Onest Fallback R";src:local("Roboto"),local("Roboto-Regular");size-adjust:102%;ascent-override:95.1%;descent-override:29.9%;line-gap-override:0%}
-@font-face{font-family:"SS4 Fallback";src:local("Georgia");size-adjust:90.4%;ascent-override:114.6%;descent-override:37.1%;line-gap-override:0%}
-@font-face{font-family:"SS4 Fallback N";src:local("Noto Serif"),local("NotoSerif-Regular");size-adjust:83.3%;ascent-override:124.4%;descent-override:40.2%;line-gap-override:0%}
-@font-face{font-family:"SS4 Fallback T";src:local("Times New Roman"),local("Liberation Serif"),local("Tinos");size-adjust:98.8%;ascent-override:104.9%;descent-override:33.9%;line-gap-override:0%}
+@font-face{font-family:"SS4 Fallback";src:local("Georgia");size-adjust:93.4%;ascent-override:110.9%;descent-override:35.9%;line-gap-override:0%}
+@font-face{font-family:"SS4 Fallback N";src:local("Noto Serif"),local("NotoSerif-Regular");size-adjust:86.1%;ascent-override:120.3%;descent-override:38.9%;line-gap-override:0%}
+@font-face{font-family:"SS4 Fallback T";src:local("Times New Roman"),local("Liberation Serif"),local("Tinos");size-adjust:102.8%;ascent-override:100.8%;descent-override:32.6%;line-gap-override:0%}
 @layer tokens{:root{--font-sans:"Onest","Onest Fallback","Onest Fallback R",system-ui,sans-serif;--font-serif:"SS4","SS4 Fallback","SS4 Fallback N","SS4 Fallback T",serif}}
 CSSEOF
 

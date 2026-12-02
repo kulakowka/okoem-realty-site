@@ -7,6 +7,7 @@
 //  1. Дефисы: U+2011 в h1–h6 и <a> → span.nowrap с обычным дефисом, длинные составные слова — span.hy; в <title>,
 //     JSON-LD и атрибутах — обычный дефис, U+2060 убираем. Номера документов («50-00-000003-2026», «25-67381-01850-Р»)
 //     в тексте <body> — span.nowrap с обычным дефисом (D135: не рвутся и копируются в поиск наш.дом.рф как есть).
+//  1b. H1: между `.main` и `.rest` — скрытый знак h1Sep() (lib/typograf.ts), как в полном H1 JSON-LD (h1Text, ревью r1 seo № 2).
 //  2. Предохранитель дат (D83): правило вне слоёв в первый инлайн-<style> по data-start/data-end этой <html>:
 //     data-before/data-after и [data-end="{d}"] (чипы, карточки и [data-ad="offer"] акций, 70 §70.6.4) после конца.
 //  2b. CSS по месту (ревью core r2 perf п. 5): components/layout/critical/{hero,site-hero}.css — в инлайн только страниц,
@@ -31,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { transform } from 'lightningcss';
 import { match } from '../src/lib/routes.ts';
+import { h1Sep } from '../src/lib/typograf.ts';
 
 const sha = (s) => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
 export const brSize = (s) => brotliCompressSync(Buffer.from(s), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
@@ -191,6 +193,28 @@ export function fixHyphens(html) {
     parts[i] = t;
   }
   return restore(parts.join(''));
+}
+
+// ── 1b. Знак между частями H1 (ревью r1 seo № 2) ──
+const plainText = (h) =>
+  h
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, '\u00a0')
+    .replace(/&[#\w]+;/g, ' ');
+/**
+ * `<span class="main">…</span>` + `<span class="rest">` в <h1>: между ними — `<span class="vh">{знак}</span>` по h1Sep(),
+ * тому же правилу, что h1Text() для name/headline JSON-LD: textContent «Дом с горизонтом. Новостройки…», а не одна фраза
+ * (`[jsonld-visible]` сверяет name с текстом <h1>). Зоны рисуют части без знака — он ставится здесь, один раз на сайт
+ */
+export function injectH1Sep(html) {
+  return html.replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/, (h1) => {
+    const main = h1.indexOf('<span class="main">');
+    const rest = h1.indexOf('<span class="rest">');
+    if (main < 0 || rest < main) return h1;
+    const head = h1.slice(0, rest).trimEnd();
+    const sep = h1Sep(plainText(h1.slice(main, rest)), plainText(h1.slice(rest)));
+    return sep && head.endsWith('</span>') ? `${head}<span class="vh">${sep}</span>${h1.slice(head.length)}` : h1;
+  });
 }
 
 // ── 2. Предохранитель дат ──
@@ -383,6 +407,7 @@ export default function postbuild() {
           if (left) kept.add(left);
           html = injectLayerOrder(html);
           html = fixHyphens(html);
+          html = injectH1Sep(html);
           html = injectFuse(html);
           html = injectOptCss(html);
           html = fixStyles(html);

@@ -54,26 +54,30 @@ export function initHeader() {
   onScroll();
   on(header, 'focusin', () => hc.remove('is-hidden'));
 
+  // ◀ целиком в окне или встроенная форма заявки (B14, #zayavka) в кадре — бар спрятан: его CTA дублирует их и закрывал
+  // сводку ошибок формы (ревью r1 mobile P2-1). Формы диалогов (#lead) — не в <main>
   const cta = $('[data-hero-cta]');
-  if (cta) {
-    new IntersectionObserver(
-      ([e]) => {
-        if (!e) return;
-        const was = rc.contains('cta-in-view');
-        // бар выехал (◀ ушёл из окна; в т. ч. первый замер L2, когда страницу уже докрутили — SSR держал бар спрятанным):
-        // касание в первые 200 мс (короче выезда --dur-3) — тому, что было под пальцем, а не кнопке бара («Звонок» вместо
-        // кнопки футера — интеграция r2, dialogs.spec webkit-iphone)
-        if (!rc.toggle('cta-in-view', e.intersectionRatio >= 0.99) && was && bar) {
-          const st = bar.style;
-          st.pointerEvents = 'none';
-          setTimeout(() => (st.pointerEvents = ''), 200);
-        }
-        rc.toggle('hero-passed', !!e.rootBounds && e.boundingClientRect.bottom <= e.rootBounds.top);
-        syncDock();
-      },
-      { rootMargin: `-${H}px 0px 0px 0px`, threshold: [0, 0.99] },
-    ).observe(cta);
-  }
+  const seen = new Map<Element, boolean>();
+  const io = new IntersectionObserver(
+    (es) => {
+      for (const e of es) {
+        seen.set(e.target, e.target === cta ? e.intersectionRatio >= 0.99 : e.isIntersecting);
+        if (e.target === cta) rc.toggle('hero-passed', !!e.rootBounds && e.boundingClientRect.bottom <= e.rootBounds.top);
+      }
+      const was = rc.contains('cta-in-view');
+      // бар выехал (◀ ушёл из окна; в т. ч. первый замер L2, когда страницу уже докрутили — SSR держал бар спрятанным):
+      // касание в первые 200 мс (короче выезда --dur-3) — тому, что было под пальцем, а не кнопке бара («Звонок» вместо
+      // кнопки футера — интеграция r2, dialogs.spec webkit-iphone)
+      if (!rc.toggle('cta-in-view', [...seen.values()].includes(true)) && was && bar) {
+        const st = bar.style;
+        st.pointerEvents = 'none';
+        setTimeout(() => (st.pointerEvents = ''), 200);
+      }
+      syncDock();
+    },
+    { rootMargin: `-${H}px 0px 0px 0px`, threshold: [0, 0.99] },
+  );
+  for (const el of [cta, ...document.querySelectorAll('main lead-form')]) if (el) io.observe(el);
   // мега-меню — чанком mega.ts по первому намерению ≥ 64em (наведение, фокус в шапке) или клику по кнопке группы:
   // на старте его нет (интеграция r2, D107 — L2 core ≤ 2,6; transfer [js-start] ≤ 6)
   let mega: Promise<(b: HTMLButtonElement) => void> | undefined;

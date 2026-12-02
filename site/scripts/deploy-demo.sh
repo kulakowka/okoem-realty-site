@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Деплой демо (60 §60.17, ядро §6.9, D72, D106, D123) — только после «ок» Антона в чате: без OKOEM_DEPLOY_APPROVED=yes падает.
-#   scripts/deploy-demo.sh             публичное демо: INDEXING_MODE=open (D106), эпоха — seo/epoch.lock (D7)
+#   scripts/deploy-demo.sh             публичное демо: INDEXING_MODE=open (D106), эпоха — seo/epoch.lock (D7), не старше
+#                                      7 дней и до старта presale (seo/epoch.mjs --deploy), иначе — сначала re-anchor
 #   scripts/deploy-demo.sh --closed    демо в closed: эпоха — сегодня по МСК (staging)
 #   scripts/deploy-demo.sh --preview   preview-канал rc на 7 дней — всегда closed
 # Гейты D72 на собранном dist (verify --dist); красный — загрузки нет. Lock URL не пишется (seo-lock --write — фаза 2, D79).
@@ -25,6 +26,9 @@ GATES=html-validate,budget,seo-assert,lint-ads,lint-content,feeds-assert,link-gr
 if [[ $MODE == open ]]; then
   [[ -f seo/epoch.lock ]] || { echo "deploy-demo: open — эпоха только из seo/epoch.lock (D7): коммит «re-anchor» с published-urls.lock"; exit 1; }
   EPOCH="$(tr -d '[:space:]' <seo/epoch.lock)"
+  # страж (ревью r1 business P1-1): эпоха не старше 7 дней и ни один старт продаж presale на ней не наступил — иначе
+  # «цены на 1 ноября» в декабре и ВЛ «Продажи открыты» без квартир; команда re-anchor — в сообщении
+  node scripts/seo/epoch.mjs --deploy
   GATES="$GATES,url-lock"
 else
   EPOCH="$(TZ=Europe/Moscow date +%F)"

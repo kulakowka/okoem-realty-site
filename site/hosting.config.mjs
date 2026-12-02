@@ -58,6 +58,12 @@ export function hosting({ mode = 'closed', local = false, publicDir = 'dist' } =
     trailingSlash: true,
     ignore: ['firebase.json', '**/.*'],
     headers,
-    redirects: lifecycle.redirects.map((r) => ({ source: r.from, destination: r.to, type: 301 })),
+    // /index.html и /{путь}/index.html — дубли канонических /{путь}/ при cleanUrls: false (ревью r1 seo № 7): 301 на
+    // каталог; regex — RE2 Firebase, именованная группа в destination — `:p`
+    redirects: [
+      { source: '/index.html', destination: '/', type: 301 },
+      { regex: '^/(?P<p>.+)/index\\.html$', destination: '/:p/', type: 301 },
+      ...lifecycle.redirects.map((r) => ({ source: r.from, destination: r.to, type: 301 })),
+    ],
   };
 }

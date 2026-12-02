@@ -5,7 +5,7 @@
 // (Head.astro): модуль без astro:env, его читают тесты и скрипты гейтов.
 import { WAYS, url, type IndexingMode, type Ix } from './routes.ts';
 import type { Crumb } from '../types/contracts.ts';
-import { tpMeta } from './typograf.ts';
+import { h1Sep, tpMeta } from './typograf.ts';
 import { area, areaRange, dateLegal, dateText, formatNumber, hoursText, mln, quarterText, quartersText, rub } from './format.ts';
 import { FORMS, plural, type PluralForms } from './plural.ts';
 import { expand } from './legend.ts';
@@ -26,7 +26,7 @@ import {
   type Pub,
 } from './published.ts';
 import type { CompanyPage, LegalDoc, ServicePage, Way } from './routes.ts';
-import type { ZhkView } from '../types/catalog.ts';
+import type { ZhkId, ZhkView } from '../types/catalog.ts';
 
 export const BRAND = 'Окоём';
 export const B = ` | ${BRAND}`; // только общие страницы (50 §50.8, токен {B})
@@ -151,7 +151,8 @@ export function ogImage(t: string, zhk?: Pick<ZhkView, 'id' | 'slug' | 'name'>):
 
 // ── meta(t, ctx) — контракт D120 ──
 
-/** H1 (50 §50.8 п. 5): полный = main + ' ' + rest; страница рисует разбиение .main / .rest */
+/** H1 (50 §50.8 п. 5): полный = main + знак h1Sep + ' ' + rest; страница рисует разбиение .main / .rest, знак — скрытым
+ *  span (postbuild 1b) */
 export interface H1Parts {
   main: string;
   rest?: string;
@@ -190,7 +191,7 @@ function overlay<T>(base: T | undefined, part: unknown): T | undefined {
   for (const [k, v] of Object.entries(part)) out[k] = overlay(base[k], v);
   return out as T;
 }
-export const h1Text = (h: H1Parts) => (h.rest ? `${h.main} ${h.rest}` : h.main);
+export const h1Text = (h: H1Parts) => (h.rest ? `${h.main}${h1Sep(h.main, h.rest)} ${h.rest}` : h.main);
 
 /** Ключ интента в каждом варианте title (и в полном H1 у T01, T02, T04–T09, T15, T16) — `[intent-kw]` (50 §50.8 п. 2) */
 export const INTENT: Readonly<Record<string, RegExp>> = {
@@ -240,6 +241,13 @@ export function intentOf(t: string, ctx: Pick<PageCtx, 'facet' | 'way' | 'euro'>
 
 // Токены 50 §50.8
 const Z = (z: Pick<ZhkView, 'name'>) => `ЖК «${z.name}»`;
+/**
+ * Город ЖК — короткий гео-токен title (ревью r1 seo P1-1: ось «город» брифа, неброндовый спрос «новостройки Мытищи»): у
+ * `seo.place.prep` («на Дмитровском шоссе») города нет, а вариант с ним выпадает первым. Источник — data, `Project.seo.city`
+ * (просьба в ящике data); до него — здесь, по округу и населённому пункту projects.yaml
+ */
+export const CITY: Readonly<Record<ZhkId, string>> = { tz: 'Мытищи', sg: 'Истра', oy: 'Апрелевка', sl: 'Одинцово', vl: 'Звенигород' };
+const ZC = (z: Pick<ZhkView, 'id' | 'name'>) => `${Z(z)}, ${CITY[z.id]}`;
 const on = (iso: string) => `на ${dateText(iso)}`; // {asOf} меты — без «года» (50 §50.7)
 const asOf = () => getCatalog().asOf;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -338,6 +346,8 @@ const t03: Builder = (c) => {
   const title = [
     `${Z(z)} ${p.prep} — официальный сайт застройщика`,
     `${Z(z)} ${p.prep} — сайт застройщика`,
+    `${ZC(z)} — официальный сайт застройщика`,
+    `${ZC(z)} — сайт застройщика`,
     `${Z(z)} — официальный сайт застройщика`,
   ];
   const f = c.facts ?? zhkFacts(z.id);
@@ -364,7 +374,13 @@ const t04: Builder = (c) => {
   const s = c.stats;
   const range = s?.Smin && s.Smax ? `Площади — ${areaRange(s.Smin, s.Smax)}.` : '';
   return page(
-    [`${H} в ${Z(z)}: цены и наличие от застройщика`, `${H} в ${Z(z)}: цены и наличие`, `${H} в ${Z(z)}: цены`],
+    [
+      `${H} в ${ZC(z)}: цены и наличие от застройщика`,
+      `${H} в ${ZC(z)}: цены и наличие`,
+      `${H} в ${ZC(z)}: цены`,
+      `${H} в ${Z(z)}: цены и наличие`,
+      `${H} в ${Z(z)}: цены`,
+    ],
     { main: `${H} в ${Z(z)}` },
     reqZ(z, `${H} в ${Z(z)} ${z.seo.place.prep}: ${saleLine(c)}`, `${H} в ${Z(z)}: ${saleLine(c)}`),
     [...developer(z), ready(z), range].filter(Boolean),
@@ -381,11 +397,13 @@ const t05: Builder = (c) => {
   return page(
     [
       `${f.h1} в ${Z(z)} ${z.seo.place.prep}: цены`,
+      `${f.h1} в ${ZC(z)}: цены`,
+      `${f.h1b} в ${ZC(z)}: цены`,
       `${f.h1} в ${Z(z)}: цены и планировки`,
       `${f.h1} в ${Z(z)}: цены`,
       `${f.h1b} в ${Z(z)}: цены`,
     ],
-    { main: f.h1, rest: `в ${Z(z)}` },
+    { main: f.h1, rest: `в ${ZC(z)}` },
     reqZ(
       z,
       `${f.h1} в ${Z(z)} ${z.seo.place.text}: ${line}`,
@@ -441,6 +459,7 @@ const t07: Builder = (c) => {
   return page(
     [
       `${what} в ${Z(z)} ${z.seo.place.prep}: планировка`,
+      `${what} в ${ZC(z)}: планировка`,
       `${what} в ${Z(z)}: планировка и цена`,
       `${what} в ${Z(z)}: планировка`,
       `Планировка: ${what}, ${Z(z)}`,
@@ -688,7 +707,7 @@ const WAY_META: Readonly<Record<Way, [title: string[], h1: string, desc: string]
   ipoteka: [
     ['Ипотека на квартиру в новостройке: программы и расчёт', `Ипотека на квартиру в новостройке${B}`],
     'Ипотека на квартиру в новостройке',
-    'Ипотека на квартиру в новостройке «Окоёма»: программы банков-партнёров, расчёт платежа в калькуляторе и заявка сразу в несколько банков.',
+    'Ипотека на квартиру в новостройке «Окоёма»: программы банка-партнёра, расчёт платежа в калькуляторе и заявка через ипотечный отдел.',
   ],
   'semeynaya-ipoteka': [
     [`Семейная ипотека на новостройку: условия и расчёт${B}`, `Семейная ипотека на новостройку${B}`],

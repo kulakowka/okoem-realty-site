@@ -37,9 +37,11 @@ export const AD_KEYS = [
   'utm_content',
   'utm_term',
   'utm_referrer',
+  'utm_id',
   'yclid',
   'ysclid',
   'gclid',
+  'fbclid',
   '_gl',
   'cm_id',
   'yadclid',
@@ -50,6 +52,7 @@ export const AD_KEYS = [
   'etext',
   'erid',
   'rb_clickid',
+  'ref',
   '_ym_debug',
 ] as const;
 export type QueryKey = (typeof QUERY_KEYS)[number];

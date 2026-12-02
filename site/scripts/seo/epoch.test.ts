@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { ANCHOR, epochErrors, pathsAt, reanchorRedirects, sdachaRedirects, todayMsk } from './epoch.mjs';
+import {
+  ANCHOR,
+  MAX_AGE,
+  deployErrors,
+  epochErrors,
+  pathsAt,
+  presaleStartsAt,
+  reanchorRedirects,
+  sdachaRedirects,
+  todayMsk,
+} from './epoch.mjs';
 
 describe('seo/epoch.lock (D7, §7.3 А7)', () => {
   it('эпоха — реальная ISO-дата не раньше ANCHOR и не в будущем', () => {
@@ -13,6 +23,16 @@ describe('seo/epoch.lock (D7, §7.3 А7)', () => {
   it('сегодня — по Москве', () => {
     expect(todayMsk(Date.parse('2026-11-03T21:30:00Z'))).toBe('2026-11-04');
     expect(todayMsk(Date.parse('2026-11-03T20:30:00Z'))).toBe('2026-11-03');
+  });
+  it(`страж деплоя: эпоха не старше ${MAX_AGE} дней, старты presale впереди (ревью r1 business P1-1)`, () => {
+    expect(deployErrors('2026-11-01', '2026-11-08', ['2026-11-14'])).toEqual([]);
+    expect(deployErrors('2026-11-01', '2026-11-09', ['2026-11-14'])[0]).toMatch(
+      /старше 7 дней .* re-anchor: node scripts\/seo\/epoch\.mjs --write 2026-11-09/,
+    );
+    const late = deployErrors('2026-11-10', '2026-11-14', ['2026-11-14', '2027-03-01']);
+    expect(late).toHaveLength(1);
+    expect(late[0]).toMatch(/старт продаж presale 2026-11-14 .* уже наступил/);
+    expect(deployErrors('2026-12-05', '2026-12-02', [])[0]).toMatch(/в будущем/);
   });
   it('re-anchor: 301 только для исчезнувших sdacha-* на /kvartiry/', () => {
     const before = new Map([
@@ -29,6 +49,13 @@ describe('seo/epoch.lock (D7, §7.3 А7)', () => {
 });
 
 // Сквозная проверка на данных (отдельные процессы published(), ≈ 2–4 с каждый)
+describe('старты presale на эпохе (страж деплоя)', () => {
+  it('ВЛ: 14.11 на ANCHOR, +31 день на 2026-12-02', () => {
+    expect(presaleStartsAt(ANCHOR)).toContain('2026-11-14');
+    expect(presaleStartsAt('2026-12-02')).toContain('2026-12-15');
+  }, 60_000);
+});
+
 describe('re-anchor на данных: 2026-11-01 → 2027-11-01', () => {
   it('published() снимает посадочную без лотов на asOf (гейт landing, 50 §50.3)', () => {
     const at = pathsAt('2027-11-01');

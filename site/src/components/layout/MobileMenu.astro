@@ -3,8 +3,9 @@
 // Номер текстом → [Подобрать квартиру] Secondary L → Проекты (ЖК со стадией строкой 14/20) → Квартиры → Покупка →
 // Стройка → Акции → Коммерческая → Паркинг и кладовые → О компании → Контакты (20 §20.2.4) → «Написать в MAX»,
 // «Написать во ВКонтакте», «Электронная почта» → «Новости в Telegram» (telegram 20) → sticky Primary L «Записаться на показ».
-// Каждая ссылка #menu есть в футере (link-graph, nav.test.ts). Без цен и счётчиков. Фокус при открытии — на скрытый
-// заголовок (autofocus): кольцо не загорается на номере, Tab ведёт по порядку. В демо мессенджеры → /o-proekte/#messendzhery (D84).
+// Каждая ссылка #menu есть в футере (link-graph, nav.test.ts). Без цен и счётчиков. Фокус при открытии — на «Закрыть»
+// (autofocus): видимая цель, не номер и не скрытый заголовок, где фокуса не видно (ревью r1 perf-a11y п. 6). В демо
+// мессенджеры → /o-proekte/#messendzhery (D84).
 import { tp } from '~/lib/typograf';
 import { phoneText, telHref } from '~/lib/phone';
 import { url } from '~/lib/routes';
@@ -31,13 +32,13 @@ const rest = [...topLinks(), ...(proekty?.links.slice(1) ?? [])];
 
 <dialog class="dlg dlg--full menu" id="menu" closedby="any" aria-labelledby="menu-title">
   <div class="menu__head">
-    <h2 class="vh" id="menu-title" tabindex="-1" autofocus>
+    <h2 class="vh" id="menu-title">
       Меню
     </h2>
     <a class="menu__phone num" href={telHref(company.phone)}>
       {phoneText(company.phone)}
     </a>
-    <button class="btn btn--icon" type="button" commandfor="menu" command="close" aria-label="Закрыть">
+    <button class="btn btn--icon" type="button" commandfor="menu" command="close" aria-label="Закрыть" autofocus>
       <Icon name="x" />
     </button>
   </div>

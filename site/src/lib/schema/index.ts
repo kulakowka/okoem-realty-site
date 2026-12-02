@@ -236,11 +236,13 @@ export function graph(t: string, ctx: SchemaCtx = {}): Graph {
       break;
     default: {
       const list = ['T02', 'T06', 'T21', 'T23'].includes(t) ? listItems(t, c) : [];
+      // T13: кадры галереи — ImageObject с подписью и пометкой ИИ (ревью r1 seo № 11; кадры передаёт страница complex)
+      const gallery = t === 'T13' && c.gallery?.length ? { image: c.gallery.map((g) => imageObject(s, g)) } : {};
       nodes.push(
         webPage(pageType(t, c.page), s, u, name, {
           crumbs: withCrumbs,
           lastmod,
-          extra: list.length ? { mainEntity: ref(ID.page(u, 'list')) } : {},
+          extra: { ...(list.length ? { mainEntity: ref(ID.page(u, 'list')) } : {}), ...gallery },
         }),
       );
       if (list.length) nodes.push(itemList(s, u, list));
@@ -254,3 +256,12 @@ export function graph(t: string, ctx: SchemaCtx = {}): Graph {
 }
 
 const wrap = (nodes: Thing[]): Graph => ({ '@context': 'https://schema.org', '@graph': nodes });
+
+/** Кадр ИИ для JSON-LD: contentUrl, caption = alt кадра, creditText «ИИ-визуализация» (D80) */
+const imageObject = (s: string, g: { url: string; caption: string }): Thing =>
+  ({
+    '@type': 'ImageObject',
+    contentUrl: g.url.startsWith('http') ? g.url : abs(s, g.url),
+    caption: tpMeta(g.caption),
+    creditText: 'ИИ-визуализация',
+  }) as Thing;

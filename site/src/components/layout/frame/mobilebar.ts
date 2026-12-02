@@ -19,6 +19,14 @@ export function syncDock() {
 export function initMobilebar() {
   bar = document.querySelector<HTMLElement>('.mobile-bar');
   cookie = document.querySelector<HTMLElement>('.cookie');
+  // Порядок Tab (2.4.3, ревью r1 perf-a11y п. 6): SSR держит бар до <main> ради первой отрисовки (спайк a), L2 переносит
+  // его в конец <body> — в своей обёртке data-nosnippet; слой fixed, вид тот же. Фокус уже в баре — не трогаем
+  if (bar && !bar.contains(document.activeElement)) {
+    const w = document.createElement('div');
+    w.dataset.nosnippet = '';
+    w.append(bar);
+    document.body.append(w);
+  }
   // размер, согласие (cookie → display: none) и «Настройки cookie» (снова видна) меняют размер слоя
   const ro = new ResizeObserver(() => requestAnimationFrame(syncDock));
   for (const el of [bar, cookie]) if (el) ro.observe(el);
